@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib
 import math
 from dataclasses import dataclass
 
@@ -30,6 +31,7 @@ class ReturnSpec:
     commit: float = 0.03  # s: no replan once the contact is closer (its window's half and a frame)
     every: float = 0.03  # s between replans of a flight (a plan ~10 ms: the live RTF), and the last frame before the commit
     plan_delay: float = 0.015  # s from a frame's arrival to its plan in force (the planner: ~9 ms on oscar)
+    early_delay: float = 0.03  # s from a told launch to its plan in force (`expect`: up to 1 + PER_TOLD plans, ≤ 20 ms on oscar)
     lag: float = LAG  # s: setpoint ahead of the plan (catching/stroke.py)
     rise: float = 0.5  # s from where it starts to the wait pose
     learn: bool = True  # κ from the contacts seen (returning/restitution.py)
@@ -41,6 +43,10 @@ class ReturnSpec:
 SPEC = ReturnSpec()
 
 
+def _load(name: str) -> None:
+    importlib.import_module(name)
+
+
 class ReturnOff:
     """What catching/offtick.py needs to plan Return off the tick thread (`offtick(Return)`): the tick thread's own
     state, not sent (the filter, the learners, the way home: a lambda); a pending plan takes over paths and strike;
@@ -48,7 +54,7 @@ class ReturnOff:
     law and σ are the learner's, which the tick thread updates meanwhile)."""
 
     OFF_KEEP = frozenset({"flight", "stats", "past", "seen", "_off", "frames", "contacts", "level", "kappa", "approach",
-                          "glide", "held", "came", "early"})
+                          "glide", "held", "came", "early", "learn_out"})
     OFF_TAKES = (("pending", ("paths", "strike")),)
     OFF_LOCAL = ("planner",)
 
@@ -59,6 +65,14 @@ class ReturnOff:
             return {}
         _, paths, strike = state["pending"]
         return {"paths": paths, "strike": strike, "pending": None}
+
+    def off_started(self) -> None:
+        """The contact fits' worker (host/retlearn.py), its modules loaded before the first contact."""
+        from catching.offwire import reply, worker  # noqa: PLC0415
+
+        conn = worker("calls")
+        conn.send((_load, ("host.retlearn",)))
+        reply(conn)
 
     @staticmethod
     def off_warm() -> None:

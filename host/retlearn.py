@@ -1,21 +1,28 @@
 """Return's κ learning (returning/restitution.py on the live flight): the frames around each contact the
 filter sees, measured SPAN s after it (or when the next flight starts), the planner's law and σ_e updated;
 a flight's first contact also measures the plate's level error (host/level.py, `spec.level`).
-A mixin of host/returner.py Return (its flight, paths, strikes, planner, kappa)."""
+A mixin of host/returner.py Return (its flight, paths, strikes, planner, kappa).
+
+Off the tick (catching/offtick.py: Return planned in a worker) the fit (`learned`: ~2 ms, the level's ~0.5 ms) runs
+in the "calls" worker (catching/offwire.py), one contact at a time in the tick's order, on copies of κ and the level;
+its result is applied as the plans' are ("proc": at once, the tick's own bit for bit; "model": at the call + its
+round trip), and a new flight takes any result out first (as the tick: the last flight's contacts, then new_throw)."""
 
 from __future__ import annotations
 
+import time
 from collections import deque
 from dataclasses import replace
 
 import numpy as np
 
 from balance.ball import Ball
+from catching.offwire import reply, worker
 from catching.oracle import WINDOW
+from catching.traj import Path
 from returning.limits import tilt_n
 from returning.plan import Planner, Strike
-from returning.restitution import Restitution
-from returning.restitution import SPAN
+from returning.restitution import SPAN, Restitution
 from returning.solve import SIGMAS
 
 from .flight import Flight
@@ -38,6 +45,8 @@ class Learner:
     ball: Ball
     z_b: float
     spec: ReturnSpec
+    stats: dict
+    learn_out: tuple | None
 
     def _learn(self, f, R, reset: bool, host=None) -> None:
         """The frame's point into the contacts' window; a contact SPAN s old (or the flight's last ones, when the
@@ -45,6 +54,7 @@ class Learner:
         the filter's bounce count past the last frame's (`b_seen`, per flight): an external camera's views move
         the filter between frames (host/extfeed.py), its bounces too."""
         if reset:  # a new flight: the last one's contacts get what frames it had, the ball maybe changed
+            self._learnt(np.inf)
             self._contacts(np.inf)
             self.frames.clear()
             self.kappa.new_throw()
@@ -66,28 +76,93 @@ class Learner:
         self._contacts(f.t)
 
     def _contacts(self, now: float) -> None:
+        """The contacts SPAN s old, in order: learned here (on the tick) or sent (off it), one out at a time."""
+        off = getattr(self, "_off", None)
         while self.contacts and now > self.contacts[0][0] + SPAN:
+            if off is not None and self.learn_out is not None:
+                return  # (taken at a tick: `_learnt`, which sends the next)
             t_b, nth, paths, trim = self.contacts.pop(0)
             if not self.frames:
                 continue
             t, z, C = zip(*self.frames)
-            law0 = self.planner.law  # (the level's prediction: κ before this contact's own update)
-            m = self.kappa.observe(t, z, C, t_b, self._plate)
-            if m is None:
+            lv = self.level if self.level is not None and nth == 0 and paths is not None else None  # (the first: spin 0)
+            args = (self.kappa, lv, t, z, C, t_b, _Plate(paths, self._strikes(), t_b), self.z_b, self.ball,
+                    self.planner.law, trim)  # (the law: κ before this contact's own update, the level's prediction)
+            if off is None:
+                self._apply(learned(*args), lv)
                 continue
-            self.planner.law = self.kappa.law()
-            self.planner.sig = replace(SIGMAS, e=self.kappa.sd)
-            if self.level is not None and nth == 0 and paths is not None:  # (spin 0: the flight's first contact)
-                a, b, s = paths
-                tc = m["t"]
-                pose = _pose(self.z_b, a.at(tc), b.at(tc), s.at(tc))
-                self.level.observe(m, pose, s.at(tc, 1), law0, self.ball, trim)
+            t0 = time.perf_counter()
+            conn = worker("calls")
+            conn.send((learned, args))
+            out, dt = reply(conn)
+            rtt = time.perf_counter() - t0
+            off["waited"] += rtt  # (the worker's time, not the tick's: catching/offtick.py timed)
+            self.stats["learn_s"].append(dt)
+            self.learn_out = (now if np.isfinite(now) else -np.inf, rtt, out, lv)
+            if off["mode"] == "proc" or not np.isfinite(now):
+                self._learnt(np.inf)
+
+    def _learnt(self, t: float) -> None:
+        """At a tick: the contact's result that is back (model: its call + round trip), applied; the next sent."""
+        if self.learn_out is None:
+            return
+        at, rtt, out, lv = self.learn_out
+        if t < at + rtt:
+            return
+        self.learn_out = None
+        self._apply(out, lv)
+        if np.isfinite(t):
+            self._contacts(t)
+
+    def _apply(self, out: tuple, lv) -> None:
+        kappa, level, used = out
+        self.kappa = kappa
+        if lv is not None and level is not lv:  # (the host's Level, updated in place: the host holds it)
+            lv.__dict__.update({k: v for k, v in level.__dict__.items() if k not in ("ik", "q0")})
+        if used:
+            self.planner.law = kappa.law()
+            self.planner.sig = replace(SIGMAS, e=kappa.sd)
+
+    def _strikes(self) -> tuple:
+        return tuple(x.t_c for x in (self.strike, self.past[-1] if self.past else None) if x is not None)
 
     def _plate(self, t: float) -> tuple[np.ndarray, float, str]:
         """The plate at t as planned: normal, speed along it, and the contact's kind (a strike's window or not)."""
+        return _Plate(self.paths, self._strikes())(t)
+
+
+def learned(kappa: Restitution, level: Level | None, t, z, C, t_b: float, plate: "_Plate", z_b: float, ball: Ball,
+            law0, trim) -> tuple:
+    """One contact: κ measured and updated (returning/restitution.py observe), then, for a flight's first, the
+    level (host/level.py observe) -> (κ, level, κ used). In the worker, on copies; on the tick, in place."""
+    m = kappa.observe(t, z, C, t_b, plate)
+    if m is None:
+        return kappa, level, False
+    if level is not None:
+        a, b, s = plate.paths
+        tc = m["t"]
+        level.observe(m, _pose(z_b, a.at(tc), b.at(tc), s.at(tc)), s.at(tc, 1), law0, ball, trim)
+    return kappa, level, True
+
+
+def _window(p: Path, t0: float, t1: float) -> Path:
+    """p over [t0, t1] (the same segments: values there bit for bit), so a contact's plate crosses the pipe small."""
+    out = Path.__new__(Path)
+    out.segs = [x for x in p.segs if x.t1 >= t0 and x.t0 <= t1] or p.segs[-1:]
+    out.state, out.t = p.state, p.t
+    return out
+
+
+class _Plate:
+    """The plate as planned around a contact (paths; the strikes' contact times): Restitution.measure's `plate`."""
+
+    def __init__(self, paths, strikes: tuple, t_b: float | None = None):
+        self.paths = paths if paths is None or t_b is None else tuple(_window(p, t_b - 0.1, t_b + 0.1) for p in paths)
+        self.strikes = strikes
+
+    def __call__(self, t: float) -> tuple[np.ndarray, float, str]:
         if self.paths is None:
             return np.array([0.0, 0.0, 1.0]), 0.0, "passive"
         a, b, s = self.paths
-        st = [x for x in (self.strike, self.past[-1] if self.past else None) if x is not None]
-        kind = "strike" if any(abs(t - x.t_c) <= WINDOW for x in st) else "passive"
+        kind = "strike" if any(abs(t - tc) <= WINDOW for tc in self.strikes) else "passive"
         return tilt_n(a.at(t), b.at(t)), s.at(t, 1), kind

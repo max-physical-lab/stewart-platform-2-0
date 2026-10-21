@@ -22,6 +22,7 @@ keeps what it learned: κ); the metrics are the last throw's, the earlier ones' 
 
 from __future__ import annotations
 
+import gc
 from dataclasses import replace
 
 import numpy as np
@@ -29,6 +30,7 @@ import numpy as np
 from balance.ball import BALLS, Ball
 from balance.plant import Plant
 from balance.sensor import CameraSpec
+from catching.tickwarm import warm_flight
 from catching.offtick import metrics as offtick_metrics, offtick, timed
 from catching.stroke import Log, sensed
 from host.flight import FlightSpec
@@ -66,6 +68,7 @@ def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | No
     if ext is not None:  # external cameras feed the flight filter (balance/exttrack.py ExtOpt; host/extfeed.py)
         ret.use_ext(ext.only)
     host.mode = ret  # pyright: ignore[reportAttributeAccessIssue] — Host.mode is typed as its first mode (Hold)
+    warm_flight(ret, host, nominal.radius * 1e3)  # (the filter's kernels loaded off the tick, as Catch's trial)
     return p, Runner(host, sim, sensor, link=link()), ret
 
 
@@ -78,7 +81,14 @@ def run(case: dict, target, ball: str = "golf", truth: Ball | None = None, camer
     None or "exact": as commanded); `told`: the host is told the command's release (Return.expect)."""
     target = np.asarray(target, float)
     p, runner, ret = setup(ball, truth, camera, spec, FlightSpec(), seed, level, target, ext, j0, zero, servo, planner)
-    runner.advance(p.t + spec.rise + WARMUP)
+    try:
+        return _run(p, runner, ret, case, target, duration, poses, throws, launch, told, seed)
+    finally:
+        gc.unfreeze()  # (warm_flight froze the setup: a pool worker's plants would never be collected)
+
+
+def _run(p, runner, ret, case, target, duration, poses, throws, launch, told, seed) -> tuple[dict, dict]:
+    runner.advance(p.t + ret.spec.rise + WARMUP)
     before = []
     for _ in range(throws - 1):
         m, _ = _throw(p, runner, ret, case, target, duration, False, launch, told, seed)
