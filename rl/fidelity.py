@@ -31,7 +31,7 @@ from host.runner import Runner
 
 from . import law as L
 from .cascade import constants
-from .drivekern import RING, drive, frame
+from .drivekern import RING, drive, frame, no_reads
 from .excite import stream
 from .kernels import truth
 from .model import POSE_OF_JOINT, SI, SUBSTEPS, build, home_qpos
@@ -140,7 +140,7 @@ def replay(law: dict, rec: dict, ball: bool) -> dict:
             ring[0, ti % RING] = ticks[ti]
         drive(ring, tick0, per, sub, tick, base, np.zeros((1, 2)), jq, jx, q, qd, delays, c["kp"] * one, c["kv"] * one,
               c["vcap"], c["amax"], c["dw"], c["acc_t"], c["brk_t"], c["minv"], one.copy(), one.copy(), c["g"], c["n_gear"],
-              c["j0"], POSE_OF_JOINT, SI, np.asarray(law["inertia"], float), U, load)
+              c["j0"], POSE_OF_JOINT, SI, np.asarray(law["inertia"], float), U, load, *no_reads(1))
         rollout.rollout([m], d, S, U, control_spec=cspec, skip_checks=True, nstep=per * sub, state=st)
         S = st[:, -1].copy()
         rows.append(st[0].copy())

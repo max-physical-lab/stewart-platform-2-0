@@ -29,11 +29,12 @@ RING = 128
 
 @numba.njit(cache=True, parallel=True, nogil=True)
 def drive(ring, tick0, per, sub, tick, base, level, jq, jx, q, qd, delay, kp, kv, vcap, amax, dw, acc_t, brk_t, minv,
-          ceil_s, inert_s, g, n_gear, j0, pidx, si, m_pose, out, load):
+          ceil_s, inert_s, g, n_gear, j0, pidx, si, m_pose, out, load, rs, qs):
     """out (B, per·sub, ≥ 12): columns 0–5 the trackers' targets, 6–11 the feedforward forces (joint order, SI);
     q, qd (B, 6) crank state in place. delay (B, 6) s; kp, kv, ceil_s, inert_s (B,) per env scales; level (B, 2) deg
     the hidden zero error on roll, pitch (the drives carry it: the plate sits that far off every setpoint); load (B,)
-    out: the step's mean of rl/cascade.py drive_step's torque use (the wear and heat proxy)."""
+    out: the step's mean of rl/cascade.py drive_step's torque use (the wear and heat proxy). rs (B, 6, K): the
+    substeps at whose end each drive's encoder is read (rl/encoder.py; -1 none), qs the crank angles read there."""
     B, ns = out.shape[0], per * sub
     h = tick / sub
     hi = h / INNER
@@ -57,6 +58,10 @@ def drive(ring, tick0, per, sub, tick, base, level, jq, jx, q, qd, delay, kp, kv
                 r[k] = acc
             for _ in range(INNER):
                 ld += drive_step(q[e], qd[e], qdd, r, hi, kp[e], kv[e], vcap, amax * ceil_s[e], dw, at, bt, mi, g, n_gear, j0)
+            for k in range(6):
+                for j in range(rs.shape[2]):
+                    if rs[e, k, j] == s:
+                        qs[e, k, j] = q[e, k]
             for jn in range(6):
                 d = pidx[jn]
                 x = v = a = 0.0
@@ -68,6 +73,11 @@ def drive(ring, tick0, per, sub, tick, base, level, jq, jx, q, qd, delay, kp, kv
                 out[e, s, 6 + jn] = m_pose[d] * a
         load[e] = ld / (ns * INNER)
     return out
+
+
+def no_reads(B: int) -> tuple[np.ndarray, np.ndarray]:
+    """drive's rs, qs for a caller that reads no encoders."""
+    return np.full((B, 6, 1), -1, np.int64), np.zeros((B, 6, 1))
 
 
 def frame(law: dict) -> tuple[np.ndarray, np.ndarray]:

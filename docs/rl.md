@@ -50,7 +50,7 @@
 
 ## 觀測、獎勵
 
-- actor（58）：主機濾波器估計（8）、最近 8 幀的讀數＋時戳年齡＋有效旗標（32）、最近 3 個執行的動作（18）。critic 再加（33）：真值位置與速度、板姿態、水平、延遲、雜訊、驅動 DR、真實擾動現在與 0.1／0.2／0.4 s 後、0.2 s 內的衝量。
+- actor（70）：主機濾波器估計（8）、最近 8 幀的讀數＋時戳年齡＋有效旗標（32）、最近 3 個執行的動作（18）、編碼器讀數的姿態（盒）與每顆讀數年齡（12；`rl/encoder.py`：每顆 100 Hz 讀取槽、0x31/0x3E/0x3A 輪替、服務抖動 ≤ 1 ms、USB 轉送 2 ms（ASSUMED）、0x31 量化、零點誤差看不到；部署由 host `reads` 經 Balance 交給 `RLPose.see`；`enc: false` 補零＝消融）。critic 再加（33）：真值位置與速度、板姿態、水平、延遲、雜訊、驅動 DR、真實擾動現在與 0.1／0.2／0.4 s 後、0.2 s 內的衝量。
 - 獎勵只有任務／磨耗／安全：ALIVE·(½ + ½·exp(−|e|²/2·20²)) − 0.2·驅動轉矩使用率 − 0.5·(Σ|裁掉的量| + 板超出 CERT 的量)；每個動作族都付（rate 連同保持的設定點被裁的量；tilt 的 cap 是它自己的包裝）；非有限動作直接報錯。各項權重由 config `reward` 給（`rl/reward.py`：alive、precision、speed、wear、rate、shield；預設即上式），每項每活步記在 progress（`r_<項>`）。掉落終止（失去的未來就是懲罰）；10 s 截斷並 bootstrap。
 
 ## 探索與訓練診斷（`rl/diag.py`、`rl/profiles.py`）
@@ -91,6 +91,7 @@ uv run python -m rl.fidelity                          # 縮減模型 vs 全機
 | 動作變化率 −c·Σ\|Δa\|²·dt，配 FOH | Rudin et al. 2022（CoRL, *Learning to Walk in Minutes*）的 action-rate 項（0.25·dt 量級，三點掃）；不加事後低通（會改變 actor 看到的動作） | `rate`、`hold: foh` | 0 |
 | 學習的狀態無關 log-std，起手 0.5、下限 | SB3／rsl_rl 的狀態無關 σ；下限防止 σ 塌到學不動（d3：σ 0.05 前緣 0） | `log_std_init`、`std_floor`（每次更新後 clamp） | −1.386（σ 0.25）、無下限 |
 | 報告：IQM、P(較好)、成對 bootstrap、分類 | Agarwal et al. 2021（NeurIPS, *Deep RL at the Edge of the Statistical Precipice*, rliable）；rliable 的 bootstrap 在 task 內重抽 run，這裡每設定一個 run、變異來自關卡，故重抽成對關卡（多種子時改 rliable 分層 bootstrap） | `rl/regret.py` `paired` | 開 |
+| 觀測加編碼器讀數的姿態（含讀取路徑模型） | 1.0 與 G474 的實際資料流（controller-g474 §5：每顆最新 0x31 與時戳每 tick 上送）；不知板子實際在哪，策略只能從自己 30 ms 的動作歷史猜驅動的落後與過衝（實測 1.6–2×） | `enc` | 開（`false` 為消融） |
 | 粉紅噪聲（低優先） | Eberhard et al. 2023（ICLR）：在 off-policy 驗證，PPO 未驗證 | `noise_beta` | 關 |
 
 ## 數字（2026-10-21）

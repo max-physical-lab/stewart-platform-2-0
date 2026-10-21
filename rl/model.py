@@ -91,3 +91,21 @@ def home_qpos(m: mujoco.MjModel, base) -> np.ndarray:
     q = m.qpos0.copy()
     q[:6] = np.asarray(base, float)[POSE_OF_JOINT] * SI[POSE_OF_JOINT]
     return q
+
+
+def start_state(template: np.ndarray, nq: int, pose: np.ndarray, x0: np.ndarray, v0: np.ndarray, center, lift: float) -> np.ndarray:
+    """(k, state) mj state rows (`template`'s layout: time, qpos, qvel, …): the plate at pose (k, 6) (mm, deg), the
+    ball on it at plate-frame x0 (k, 2) mm, `lift` mm above the plate frame, moving at v0 (k, 2) mm/s along it."""
+    k = len(pose)
+    S = np.tile(template, (k, 1))
+    S[:, 1:7] = pose[:, POSE_OF_JOINT] * SI[POSE_OF_JOINT]
+    r, p = np.radians(pose[:, 3]), np.radians(pose[:, 4])
+    cr, sr, cp, sp = np.cos(r), np.sin(r), np.cos(p), np.sin(p)
+    Rm = np.stack([np.stack([cp, sp * sr, sp * cr], -1), np.stack([0 * r, cr, -sr], -1), np.stack([-sp, cp * sr, cp * cr], -1)], 1)
+    local = np.c_[x0, np.full(k, lift)]
+    world = center + pose[:, :3] + np.einsum("kij,kj->ki", Rm, local)
+    qa, da = 1 + 6, 1 + nq + 6  # the ball's free joint after the plate's six
+    S[:, qa:qa + 3], S[:, qa + 3:qa + 7] = world * 1e-3, [1.0, 0, 0, 0]
+    S[:, da:da + 6] = 0.0
+    S[:, da:da + 2] = np.einsum("kij,kj->ki", Rm[:, :2, :2], v0) * 1e-3
+    return S

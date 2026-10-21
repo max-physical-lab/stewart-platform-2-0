@@ -77,7 +77,7 @@ def test_the_shield_clips_and_the_actor_sees_it(env):
         o, r, *_ = env.step(raw)
         sp = env.ring[np.arange(16), (env.tick0 - 1) % RING]
         np.testing.assert_allclose(sp, env.base + np.clip(raw, -1, 1) * env.box, atol=1e-12)  # the box, nothing else
-        np.testing.assert_allclose(o[:, ACTOR - 6:ACTOR], np.clip(raw, -1, 1), atol=1e-6)  # the executed action
+        np.testing.assert_allclose(o[:, ACTOR - 18:ACTOR - 12], np.clip(raw, -1, 1), atol=1e-6)  # the executed action
 
 
 def test_the_plate_follows_a_held_setpoint():
@@ -88,6 +88,25 @@ def test_the_plate_follows_a_held_setpoint():
     for _ in range(40):
         o, *_ = e.step(a)
     np.testing.assert_allclose(o[:, ACTOR + 4:ACTOR + 10], np.tile(a, (2, 1))[:2], atol=0.02)  # within 2 % of the box
+
+
+def test_the_encoders_read_the_plate_on_their_slots():
+    from rl.encoder import LINK, READ_P, SERVE
+
+    e = PoseEnv(num_envs=4, law=LAW, dr=DRSpec(on=False), seed=1, teacher=Fixed(0.0))
+    e.reset(seed=1)
+    a = np.zeros((4, 6))
+    a[:, 1], a[:, 4] = -0.4, 0.3
+    ages = []
+    for _ in range(60):
+        o, *_ = e.step(a)
+        ages.append(o[:, ACTOR - 6:ACTOR] * 0.02)
+    ages = np.array(ages[5:])  # the reads that arrived: never newer than the link, never older than two slots
+    assert ages.min() >= LINK - 1e-6 and ages.max() <= 2 * READ_P + SERVE + LINK + e.tick / e.sub + 1e-6
+    np.testing.assert_allclose(o[:, ACTOR - 12:ACTOR - 6], a, atol=0.02)  # held: the reads' pose is the setpoint's
+    z = PoseEnv(num_envs=2, law=LAW, dr=DRSpec(on=False), seed=1, teacher=Fixed(0.0), enc=False)
+    o, _ = z.reset(seed=1)
+    assert (o[:, ACTOR - 12:ACTOR] == 0).all()
 
 
 def test_nominal_draws_are_fixed():
@@ -114,6 +133,7 @@ def test_deployed_policy_sees_what_the_env_actor_saw(env):
         frames = [SimpleNamespace(t=h[0], ready=h[1], xy=h[2:4]) for h in env.hist[e] if h[1] > 0]
         pol.attach(SimpleNamespace(frames=frames))
         pol.acts[:] = env.acts[e]
+        pol.see((env.enc.pose([e], env.ep.level[[e]])[0], env.enc.age([e], t[[e]])[0]))
         np.testing.assert_allclose(pol.obs(float(t[e]), est)[0], o[e, :ACTOR], rtol=1e-5, atol=1e-5)
 
 

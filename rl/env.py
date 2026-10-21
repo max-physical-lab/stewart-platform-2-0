@@ -34,10 +34,11 @@ from .cascade import constants
 from .disturb import Levels
 from .dr import DRSpec, adr, episode, episode_each, physics
 from .drivekern import RING, drive, frame
+from .encoder import Encoders
 from .forcing import apply
 from .kernels import FRAMES, expose, pose_ticks, truth
 from .kf import Batch
-from .model import POSE_OF_JOINT, SI, SUBSTEPS, ball_of, build, home_qpos
+from .model import POSE_OF_JOINT, SI, SUBSTEPS, ball_of, build, home_qpos, start_state
 from .region import BOX, CERT, unit
 from .reward import TERMS, Reward
 from .teacher import Fixed
@@ -52,7 +53,7 @@ class PoseEnv(gym.vector.VectorEnv):
 
     def __init__(self, num_envs: int = 64, law: dict | None = None, dr: DRSpec = DRSpec(), seed: int = 0, nthread: int = 1,
                  episode_s: float = EPISODE, teacher=None, action: str = "pose", tilt: dict | None = None,
-                 hold: str = "zoh", policy_hz: int = POLICY_HZ, reward: dict | None = None):
+                 hold: str = "zoh", policy_hz: int = POLICY_HZ, reward: dict | None = None, enc: bool = True):
         """action "rate": a moves the held setpoint by a·RATE_BOX/POLICY_HZ boxes a step (clipped to the box; the
         executed action = the setpoint / BOX); "tilt": the named ablation (rl/tilt.py: a 2-D tilt rate about the ball's pivot, integrated every
         tick with its wrappers; `tilt` overrides its slew (deg/s), lift (× g), s_min (mm), cap (deg)); its executed
@@ -89,6 +90,7 @@ class PoseEnv(gym.vector.VectorEnv):
         self.mm_per_px = self.cam_dist / cam.f
         self.c = constants(lw)
         self.jq, self.jx = frame(lw)
+        self.enc, self.enc_obs = Encoders(B, 1.0 / policy_hz, self.c["n_gear"], self.jx, SI), enc  # obs: the ablation
         self.m_pose = np.asarray(lw["inertia"], float)
         d = mujoco.MjData(m)
         d.qpos[:] = home_qpos(m, self.base)
@@ -162,18 +164,8 @@ class PoseEnv(gym.vector.VectorEnv):
         pose[:, 3:5] += ep.level
         off = (pose - self.base) * np.array([1e-3, 1e-3, 1e-3, *np.radians([1.0, 1.0, 1.0])])
         self.q[idx], self.qd[idx] = off @ self.jq.T, 0.0
-        S = np.tile(self.template, (k, 1))
-        S[:, 1:7] = pose[:, POSE_OF_JOINT] * SI[POSE_OF_JOINT]
-        r, p = np.radians(pose[:, 3]), np.radians(pose[:, 4])
-        cr, sr, cp, sp = np.cos(r), np.sin(r), np.cos(p), np.sin(p)
-        Rm = np.stack([np.stack([cp, sp * sr, sp * cr], -1), np.stack([0 * r, cr, -sr], -1), np.stack([-sp, cp * sr, cp * cr], -1)], 1)
-        local = np.c_[lv.x0, np.full(k, self.top + self.rb)]
-        world = self.center + pose[:, :3] + np.einsum("kij,kj->ki", Rm, local)
-        qa, da = 1 + 6, 1 + self.models[0].nq + 6  # the ball's free joint after the plate's six
-        S[:, qa:qa + 3], S[:, qa + 3:qa + 7] = world * 1e-3, [1.0, 0, 0, 0]
-        S[:, da:da + 6] = 0.0
-        S[:, da:da + 2] = np.einsum("kij,kj->ki", Rm[:, :2, :2], lv.v0) * 1e-3
-        self.S[idx] = S
+        self.enc.reset(idx, self.q[idx], self.rng)
+        self.S[idx] = start_state(self.template, self.models[0].nq, pose, lv.x0, lv.v0, self.center, self.top + self.rb)
         self.prev[idx] = self._truth(idx)[0]
 
     def reset(self, *, seed: int | None = None, options=None):
@@ -212,12 +204,14 @@ class PoseEnv(gym.vector.VectorEnv):
             pose_ticks(self.sp if self.foh else sp, sp, self.tick0, self.per, self.tick, self.ball.k, self.law["kf_lag"], self.expd,
                        self.ring, self.fq, self.fn, self.hist, self.kf.args())
             self.sp = sp
+        self.enc.schedule(self.tick0 * self.tick, self.per * self.tick, self.tick / self.sub, self.rng)
         clock("host")
         ds = self.ep.drive
         drive(self.ring, self.tick0, self.per, self.sub, self.tick, self.base, self.ep.level, self.jq, self.jx, self.q, self.qd,
               self.delays, c["kp"] * ds[:, 0], c["kv"] * ds[:, 1], c["vcap"], c["amax"], c["dw"], c["acc_t"], c["brk_t"],
               c["minv"], ds[:, 2].copy(), ds[:, 3].copy(), c["g"], c["n_gear"], c["j0"], POSE_OF_JOINT, SI, self.m_pose,
-              self.U, self.load)
+              self.U, self.load, self.enc.rs, self.enc.qs)
+        self.enc.arrive((self.tick0 + self.per) * self.tick)
         F = apply(self.lv, self.tick0, self.per, self.sub, self.tick, self.ou, self.mass, self.kball,
                   np.empty((B, self.per * self.sub, 3)))
         self.U[:, :, self.xcol:self.xcol + 3] = F
@@ -288,7 +282,8 @@ class PoseEnv(gym.vector.VectorEnv):
             pos = self._truth(idx)[0]
         o = np.zeros((len(idx), O.ACTOR + O.CRITIC), np.float32)
         t_now = self.tick0[idx] * self.tick
-        O.actor(o, self.kf, idx, self.hist[idx], t_now, self.acts[idx])
+        enc = (unit(self.enc.pose(idx, self.ep.level[idx])), self.enc.age(idx, t_now)) if self.enc_obs else None
+        O.actor(o, self.kf, idx, self.hist[idx], t_now, self.acts[idx], enc)
         pose = self.S[idx][:, 1:7]  # joint order, SI
         pose_off = np.empty((len(idx), 6))
         pose_off[:, POSE_OF_JOINT] = pose / SI[POSE_OF_JOINT]

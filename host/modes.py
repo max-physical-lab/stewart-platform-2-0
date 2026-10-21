@@ -67,6 +67,9 @@ class Balance:
         self.last = t
         if self.est.x is not None and t - self.est.seen > LOST:
             self.est = BallKF(self.k, self.kf)  # forgotten
+        see = getattr(self.policy, "see", None)  # a policy that reads the encoders (rl/policy.py RLPose)
+        if see is not None:
+            see(host.reads(t, self.base))
         return self.base + np.asarray(self.policy(t, self.est.state()), float)  # a translation: tilts add as they are
 
     def frame(self, f, host) -> None:

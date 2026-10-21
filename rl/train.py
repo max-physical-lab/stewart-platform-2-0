@@ -65,7 +65,7 @@ class Loop:
         self.next_eval, self.best = cfg["eval_every"], -np.inf  # best: −(validation regret)
         self.lqr: dict | None = None
         self.env_kw = {"action": cfg.get("action", "pose"), "tilt": cfg.get("tilt"), "hold": cfg.get("hold", "zoh"),
-                       "policy_hz": cfg.get("policy_hz", 100)}
+                       "policy_hz": cfg.get("policy_hz", 100), "enc": cfg.get("enc", True)}
         self.drng = np.random.default_rng(0)  # diagnostics' subsample only (not part of the run's state)
 
     def state(self, model) -> dict:
@@ -103,9 +103,9 @@ class Loop:
     def frontier(self, model) -> None:
         if self.cfg.get("algo", "ppo") == "sac":
             from .sac import actor_weights as sac_weights
-            act = Actor(*sac_weights(model), law=self.law["inputs"], out="tanh", hz=self.env.hz, hold=self.env_kw["hold"])
+            act = Actor(*sac_weights(model), law=self.law["inputs"], out="tanh", hz=self.env.hz, hold=self.env_kw["hold"], enc=self.env_kw["enc"])
         else:
-            act = Actor(*actor_weights(model), law=self.law["inputs"], hz=self.env.hz, hold=self.env_kw["hold"])
+            act = Actor(*actor_weights(model), law=self.law["inputs"], hz=self.env.hz, hold=self.env_kw["hold"], enc=self.env_kw["enc"])
         srv = frontier_run(lambda env: act, self.ev, self.law, self.cfg["threads"], self.cfg["eval_envs"], **self.env_kw)
         c = report(self.ev_mc, srv.result, self.ev_fam)
         val = (self.ev_fam & (1 << FAMILIES.index(HELD_OUT))) == 0  # selection: unseen levels of the trained families
@@ -156,7 +156,8 @@ def main(argv=None) -> None:
     teacher = Teacher(lv.take(pool), m[pool], float(law["plate"]["radius"]), cfg["seed"], cfg["episode_s"], hold_out=(HELD_OUT,))
     env = PoseEnv(cfg["envs"], law, seed=cfg["seed"], nthread=cfg["threads"], episode_s=cfg["episode_s"], teacher=teacher,
                   action=cfg.get("action", "pose"), tilt=cfg.get("tilt"), hold=cfg.get("hold", "zoh"),
-                  policy_hz=cfg.get("policy_hz", 100), reward=cfg.get("reward"))
+                  policy_hz=cfg.get("policy_hz", 100), reward=cfg.get("reward"),
+                  enc=cfg.get("enc", True))
     vec = Vec(env)
     loop = Loop(run, cfg, env, vec, teacher, law, lv.take(ei), m[ei, 1], lv.family[ei])
     base = run.path / "frontier_baselines.json"

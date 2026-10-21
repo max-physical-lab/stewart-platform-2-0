@@ -2,7 +2,8 @@
 
 The actor (numpy, no torch at deploy: rl/sb3.py actor_weights) decides at POLICY_HZ from what the env's actor
 sees (rl/obs.py): the host's filter estimate, the last H frames that reached the host (their readings, stamps,
-arrival), its own last A executed actions. Each decision a ∈ [−1, 1]⁶ is the shield's: clipped to the action
+arrival), its own last A executed actions, the encoders' pose and read ages (`see`: host/modes.py Balance hands
+it the host's latest reads). Each decision a ∈ [−1, 1]⁶ is the shield's: clipped to the action
 box, the setpoint base + a·BOX held until the next (Balance adds the base). The host's safety on top
 (deployment: project() per tick, host/wallgate.py) is the host's, not the actor's. Order as the env's: the
 decision every `per`-th tick from the estimate the host has just predicted to it.
@@ -16,17 +17,17 @@ from pathlib import Path
 import numpy as np
 
 from .obs import ACTOR, A, H, actor as actor_obs
-from .region import BOX, INTERIM
+from .region import BOX, INTERIM, unit
 
 
 class Actor:
     def __init__(self, layers: list[tuple[np.ndarray, np.ndarray]], act: str = "tanh", law: str | None = None, out: str = "clip",
-                 box=None, hz: int = 100, hold: str = "zoh"):
+                 box=None, hz: int = 100, hold: str = "zoh", enc: bool = True):
         """law: the stamp of the RL law it was trained on (rl/law.py); out: the head's squashing, "clip" (PPO's mean,
         clipped by the env) or "tanh" (SAC's deterministic action)."""
         self.layers, self.act, self.law, self.out = layers, act, law, out
         self.box = BOX.copy() if box is None else np.asarray(box, float)  # the region it was trained in (rl/region.py)
-        self.hz, self.hold = int(hz), hold  # its decision rate and setpoint hold (rl/env.py ablations)
+        self.hz, self.hold, self.enc = int(hz), hold, enc  # decision rate, setpoint hold, encoders seen (rl/env.py ablations)
 
     def __call__(self, obs: np.ndarray) -> np.ndarray:
         x = obs[..., :self.layers[0][0].shape[1]]  # the actor's part (the env appends the critic's)
@@ -38,14 +39,15 @@ class Actor:
 
     def save(self, path: Path) -> None:
         path.write_text(json.dumps({"law": self.law, "act": self.act, "out": self.out, "box": self.box.tolist(), "hz": self.hz,
-                                    "hold": self.hold,
+                                    "hold": self.hold, "enc": self.enc,
                                     "layers": [[W.tolist(), b.tolist()] for W, b in self.layers]}))
 
     @classmethod
     def load(cls, path: Path) -> Actor:
         d = json.loads(Path(path).read_text())
         return cls([(np.array(W), np.array(b)) for W, b in d["layers"]], d["act"], d.get("law"), d.get("out", "clip"),
-                   d.get("box", INTERIM.tolist()), d.get("hz", 100), d.get("hold", "zoh"))  # older actors: interim, 100 Hz, held
+                   d.get("box", INTERIM.tolist()), d.get("hz", 100), d.get("hold", "zoh"),
+                   d.get("enc", False))  # older actors: interim, 100 Hz, held, no encoders
 
     def check(self, law: dict) -> Actor:
         """Refused unless trained on this law (the machine it will drive: rl/law.py's stamp)."""
@@ -77,11 +79,15 @@ class RLPose:
         """rate: the host's (Hz); law: the machine's (rl/law.py load): the actor is checked against it and the shield's
         region, always. It decides at its own hz and holds (or, "foh", ramps to) each setpoint as the env did."""
         self.actor, self.per = actor.check(law), int(round(rate / actor.hz))
-        self.mode = None
+        self.mode, self.reads = None, None
         self.reset()
 
     def attach(self, mode) -> None:
         self.mode = mode
+
+    def see(self, reads: tuple[np.ndarray, np.ndarray] | None) -> None:
+        """The host's latest encoder reads: (their pose off the base (mm, deg), each drive's age (s)), or None."""
+        self.reads = reads
 
     def reset(self, t: float | None = None) -> None:
         del t
@@ -93,7 +99,12 @@ class RLPose:
         for j, f in enumerate(frames):
             hist[0, H - len(frames) + j] = f.t, f.ready, f.xy[0], f.xy[1]
         o = np.zeros((1, ACTOR), np.float32)
-        actor_obs(o, _KF(est), np.array([0]), hist, np.array([t]), self.acts[None])
+        enc = None
+        if self.actor.enc:
+            if self.reads is None:
+                raise RuntimeError("the actor sees the encoders and the host gave it no reads (host/modes.py Balance: see)")
+            enc = (unit(self.reads[0])[None], np.asarray(self.reads[1], float)[None])
+        actor_obs(o, _KF(est), np.array([0]), hist, np.array([t]), self.acts[None], enc)
         return o
 
     def __call__(self, t: float, est: dict) -> np.ndarray:

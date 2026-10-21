@@ -219,6 +219,13 @@ class Host:
         pose = self.pose_at(t, kind)
         return pose_rotation(*pose[3:]), self.center + pose[:3]
 
+    def reads(self, t: float, base) -> tuple[np.ndarray, np.ndarray] | None:
+        """The latest encoder reads at host time t: (their pose off `base` (mm, deg), each drive's age (s)), or None
+        (a drive not read yet). Unlike `measured`, the reads as they are, not carried to t (as rl/encoder.py)."""
+        if self.enc is None or not np.isfinite(self.enc.q).all():
+            return None
+        return self.fk(self.enc.q) - np.asarray(base, float), self.sync.local(t) - self.enc.t
+
     def _solve(self, q) -> tuple[np.ndarray, str | None]:
         """(pose of crank angles q, None), from the last pose, else from pose 0;
         a platform with legs folded through the line of their rod (released at a

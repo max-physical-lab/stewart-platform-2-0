@@ -25,7 +25,7 @@ import numpy as np
 from . import law as L
 from .cascade import constants
 from .dr import DRSpec, episode
-from .drivekern import RING, drive, frame
+from .drivekern import RING, drive, frame, no_reads
 from .model import POSE_OF_JOINT, SI, SUBSTEPS
 from .region import BOX, CERT, SHRINK
 
@@ -65,7 +65,7 @@ def measure(law: dict, envs: int = 256, seconds: float = 10.0, seed: int = 0, ho
             ring[:, (tick0 + j) % RING] = base + tgt * BOX
         drive(ring, tick0, per, SUBSTEPS, tick, base, np.zeros((envs, 2)), jq, jx, q, qd, delay, c["kp"] * ep.drive[:, 0],
               c["kv"] * ep.drive[:, 1], c["vcap"], c["amax"], c["dw"], c["acc_t"], c["brk_t"], c["minv"], ep.drive[:, 2].copy(),
-              ep.drive[:, 3].copy(), c["g"], c["n_gear"], c["j0"], POSE_OF_JOINT, SI, m_pose, out, load)
+              ep.drive[:, 3].copy(), c["g"], c["n_gear"], c["j0"], POSE_OF_JOINT, SI, m_pose, out, load, *no_reads(envs))
         tick0 += per
         off = (q @ jx.T) / SI  # the plate's pose off the base (mm, deg), pose order
         worst = np.maximum(worst, np.abs(off))
