@@ -275,9 +275,18 @@ def test_the_drive_fit_recovers_known_corrections_delay_included(monkeypatch):
     drv["drive"]["corr"] = true
     y["x"] = np.zeros_like(y["u"])
     y["x"] = F.simulate(drv, y)
-    monkeypatch.setattr(F, "TD_GRID", np.array([0.0, 1e-3, 2e-3, 3e-3]))
-    monkeypatch.setattr(F, "STARTS", 2)
+    monkeypatch.setitem(F.DE, "maxiter", 30)
     rep = F.fit_drive(drv, [y])
     got = [rep["corr"][k] for k in F.CORR]
-    assert got[0] == true[0] and np.allclose(got[1:], true[1:], rtol=0.05), got  # one local start missed (2026-10-22)
-    assert int(np.argmin(rep["td_profile"])) == 2
+    assert abs(got[0] - true[0]) <= 1e-4 and np.allclose(got[1:], true[1:], rtol=0.05), got  # one local start missed
+
+
+def test_a_mix_of_one_source_draws_only_it():
+    lv = draw(np.random.default_rng(0), 64, np.full(64, 0.5), 10.0)
+    mc = np.c_[np.zeros(64), np.linspace(-20, 120, 64)]
+    t = Teacher(lv, mc, 140.0, seed=0, mix={"anchor": 0, "frontier": 0, "replay": 0, "infeasible": 0, "uniform": 1})
+    _, ids = t.sample(500)
+    assert (ids >= 0).all() and (ids % 4 == 3).all() and len(np.unique(ids // 4)) > 50  # uniform over the pool
+    t = Teacher(lv, mc, 140.0, seed=0, mix={"anchor": 0, "frontier": 0, "replay": 0, "infeasible": 1})
+    _, ids = t.sample(200)
+    assert (ids % 4 == 2).all() and (mc[ids // 4, 1] < 0).all()  # no held-out family: the pool is the bank

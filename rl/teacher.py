@@ -8,12 +8,14 @@ Mixture per sampled episode (docs/rl.md, Curriculum):
 - REPLAY (25 %): prioritized level replay (Jiang et al. 2021) over the bank levels played so far, by regret
   (mc − the agent's margin)/R ≥ 0 (the oracle's closest approach against the agent's: a fall counts its full
   shortfall), rank-based P ∝ rank^(−1/β), mixed with staleness ρ;
-- INFEASIBLE (5 %): bank levels with mc < 0 (scored on damage only by the benchmark; here they teach recovery).
+- INFEASIBLE (5 %): bank levels with mc < 0 (scored on damage only by the benchmark; here they teach recovery);
+- UNIFORM (0 %): a bank level uniformly (`mix` sets the shares: an ablation, e.g. a benign-only pool).
+A source with no level to give leaves the episode its anchor.
 ADR (Akkaya et al. 2019) per axis of the per-env draws (rl/dr.py: latency, noise, level, delay, the drive's four
 scales): a width λ ∈ [λ_min, 1] of the physically plausible range (DRSpec's: bringup §7's 2σ); a fraction
 P_BOUNDARY of episodes puts one axis at its current boundary; boundary success over ADR_WINDOW episodes ≥ ADR_HI
 widens it by ADR_STEP, ≤ ADR_LO narrows it.
-`ids` encode the source: bank index·4 + source (0 frontier, 1 replay, 2 infeasible), −1 anchor. The whole state
+`ids` encode the source: bank index·4 + source (0 frontier, 1 replay, 2 infeasible, 3 uniform), −1 anchor. The whole state
 is a dict of arrays (`state`, `load`): a checkpoint resumes it exactly.
 """
 
@@ -24,7 +26,7 @@ import numpy as np
 from .disturb import FAMILIES, Levels, draw
 from .dr import ADR_AXES
 
-MIX = {"anchor": 0.25, "frontier": 0.45, "replay": 0.25, "infeasible": 0.05}
+MIX = {"anchor": 0.25, "frontier": 0.45, "replay": 0.25, "infeasible": 0.05, "uniform": 0.0}
 ANCHOR_D = (0.2, 1.0)
 M0, STEP, DELTA, WINDOW, PROMOTE, DEMOTE = 80.0, 5.0, 10.0, 256, 0.8, 0.5
 BETA, RHO = 0.3, 0.3
@@ -33,9 +35,12 @@ LAM_MIN, P_BOUNDARY, ADR_WINDOW, ADR_HI, ADR_LO, ADR_STEP = 0.25, 0.2, 64, 0.8, 
 
 
 class Teacher:
-    def __init__(self, bank: Levels, margins: np.ndarray, R: float, seed: int = 0, duration: float = 10.0, hold_out=()):
+    def __init__(self, bank: Levels, margins: np.ndarray, R: float, seed: int = 0, duration: float = 10.0, hold_out=(),
+                 mix: dict | None = None):
         """hold_out: families no episode may contain (the frontier's held-out family): bank levels with them are
-        dropped here, and the anchors are drawn without them."""
+        dropped here, and the anchors are drawn without them. mix: the sources' shares over MIX's (normalized)."""
+        self.mix = np.array(list({**MIX, **(mix or {})}.values()), float)
+        self.mix /= self.mix.sum()
         held = sum(1 << FAMILIES.index(f) for f in hold_out)
         keep = np.flatnonzero((bank.family & held) == 0)
         self.bank, self.mc, self.R, self.duration = bank.take(keep), margins[keep, 1], R, duration
@@ -54,10 +59,10 @@ class Teacher:
     # -- sampling --------------------------------------------------------------------------------
     def sample(self, k: int, rng: np.random.Generator | None = None) -> tuple[Levels, np.ndarray]:
         del rng  # the teacher's own generator: its state is checkpointed with it
-        src = self.rng.choice(len(MIX), size=k, p=list(MIX.values()))
+        src = self.rng.choice(len(MIX), size=k, p=self.mix)
         ids = np.full(k, -1)
         out = draw(self.rng, k, self.rng.uniform(*ANCHOR_D, k), self.duration, hold_out=self.hold_out)
-        for s, name in ((1, "frontier"), (2, "replay"), (3, "infeasible")):
+        for s, name in ((1, "frontier"), (2, "replay"), (3, "infeasible"), (4, "uniform")):
             j = np.flatnonzero(src == s)
             if not len(j):
                 continue
@@ -91,6 +96,9 @@ class Teacher:
     def _infeasible(self, k: int):
         bad = np.flatnonzero(self.mc < 0)
         return self.rng.choice(bad, k) if len(bad) else None
+
+    def _uniform(self, k: int):
+        return self.rng.choice(len(self.bank), k) if len(self.bank) else None
 
     # -- feedback --------------------------------------------------------------------------------
     def report(self, ids, survived, margin, ret) -> None:

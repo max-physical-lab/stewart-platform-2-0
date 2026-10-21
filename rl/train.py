@@ -156,7 +156,11 @@ def main(argv=None) -> None:
     th.set_num_threads(cfg["torch_threads"])
     ei = evalset(lv, m[:, 1], cfg["eval_per_cell"], np.random.default_rng(7))
     pool = np.setdiff1d(np.arange(len(lv)), ei)  # the evaluation's levels are never trained on
-    teacher = Teacher(lv.take(pool), m[pool], float(law["plate"]["radius"]), cfg["seed"], cfg["episode_s"], hold_out=(HELD_OUT,))
+    if cfg.get("pool_mc"):  # an ablation: only bank levels with mc in [lo, hi) (None: open)
+        lo, hi = (-np.inf if v is None else v for v in cfg["pool_mc"])
+        pool = pool[(m[pool, 1] >= lo) & (m[pool, 1] < hi)]
+    teacher = Teacher(lv.take(pool), m[pool], float(law["plate"]["radius"]), cfg["seed"], cfg["episode_s"], hold_out=(HELD_OUT,),
+                      mix=cfg.get("mix"))
     env = PoseEnv(cfg["envs"], law, seed=cfg["seed"], nthread=cfg["threads"], episode_s=cfg["episode_s"], teacher=teacher,
                   action=cfg.get("action", "pose"), tilt=cfg.get("tilt"), hold=cfg.get("hold", "zoh"),
                   policy_hz=cfg.get("policy_hz", 100), reward=cfg.get("reward"),
