@@ -15,7 +15,6 @@ from pathlib import Path
 
 import numpy as np
 import torch as th
-from stable_baselines3 import PPO
 from stable_baselines3.common.callbacks import BaseCallback
 
 from . import law as L
@@ -95,7 +94,7 @@ def main(argv=None) -> None:
     base = {"hold": evaluate(eval_env, Hold(), a.eval_episodes, seed=12345),
             "lqr": evaluate(eval_env, LQR(eval_env), a.eval_episodes, seed=12345)}
     print(json.dumps(base), flush=True)
-    model = (OverlapPPO if a.overlap else PPO)(AsymPolicy, Vec(env), n_steps=a.n_steps, batch_size=a.batch, n_epochs=a.epochs, learning_rate=a.lr,
+    model = OverlapPPO(AsymPolicy, Vec(env), n_steps=a.n_steps, batch_size=a.batch, n_epochs=a.epochs, learning_rate=a.lr,
                 gamma=a.gamma, gae_lambda=0.95, clip_range=0.2, ent_coef=0.0, vf_coef=0.5, max_grad_norm=0.5,
                 policy_kwargs={"log_std_init": -1.0, "act": a.act, "pi": a.pi, "vf": a.vf}, seed=a.seed, verbose=0, device="cpu")
     cb = Every(a.o, int(a.eval_every), eval_env, a.eval_episodes)

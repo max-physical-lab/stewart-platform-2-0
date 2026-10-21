@@ -30,12 +30,14 @@ class OverlapPPO(PPO):
     def _collect(self, policy, buffer: RolloutBuffer) -> None:
         """SB3's collect_rollouts with `policy` (a frozen copy) instead of self.policy, no callbacks."""
         env = self.env
-        assert env is not None and self._last_obs is not None
+        assert env is not None and isinstance(self._last_obs, np.ndarray)
+        obs: np.ndarray = self._last_obs
+        starts = self._last_episode_starts
         buffer.reset()
         low, high = self.action_space.low, self.action_space.high  # pyright: ignore[reportAttributeAccessIssue]
         for _ in range(self.n_steps):
             with th.no_grad():
-                actions, values, log_probs = policy(obs_as_tensor(self._last_obs, self.device))
+                actions, values, log_probs = policy(obs_as_tensor(obs, self.device))
             actions = actions.cpu().numpy()
             new_obs, rewards, dones, infos = env.step(np.clip(actions, low, high))
             self.num_timesteps += env.num_envs
@@ -45,11 +47,12 @@ class OverlapPPO(PPO):
                     with th.no_grad():
                         v = policy.predict_values(policy.obs_to_tensor(info["terminal_observation"])[0])[0]
                     rewards[idx] += self.gamma * float(v)
-            buffer.add(self._last_obs, actions, rewards, self._last_episode_starts, values, log_probs)  # pyright: ignore[reportArgumentType]
-            self._last_obs, self._last_episode_starts = new_obs, dones
+            buffer.add(obs, actions, rewards, starts, values, log_probs)  # pyright: ignore[reportArgumentType]
+            obs, starts = new_obs, dones  # pyright: ignore[reportAssignmentType]  # Vec returns arrays
+        self._last_obs, self._last_episode_starts = obs, starts
         with th.no_grad():
-            last = policy.predict_values(obs_as_tensor(new_obs, self.device))
-        buffer.compute_returns_and_advantage(last_values=last, dones=dones)
+            last = policy.predict_values(obs_as_tensor(obs, self.device))
+        buffer.compute_returns_and_advantage(last_values=last, dones=starts)  # pyright: ignore[reportArgumentType]
 
     def learn_overlapped(self, total_timesteps: int, on_iteration=None) -> OverlapPPO:
         self._setup_learn(total_timesteps, reset_num_timesteps=True)
