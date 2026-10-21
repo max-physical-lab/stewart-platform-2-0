@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 import torch as th
 
-from . import law as L
+from . import diag, law as L
 from .bank import load as load_bank
 from .disturb import FAMILIES
 from .env import PoseEnv
@@ -60,6 +60,7 @@ class Loop:
         self.t0, self.last_ckpt, self.wall0 = time.time(), time.time(), 0.0
         self.next_eval, self.best = cfg["eval_every"], -np.inf
         self.env_kw = {"action": cfg.get("action", "pose"), "tilt": cfg.get("tilt")}
+        self.drng = np.random.default_rng(0)  # diagnostics' subsample only (not part of the run's state)
 
     def state(self, model) -> dict:
         return {"teacher": self.teacher.state(), "env_rng": self.env.rng.bit_generator.state, "torch_rng": th.get_rng_state(),
@@ -80,7 +81,11 @@ class Loop:
         if eps:
             cat = {k: np.concatenate([e[k] for e in eps]) for k in eps[0]}
             row.update({"episodes": int(len(cat["id"])), "survival": float(cat["survived"].mean()),
-                        "margin": float(cat["margin"].mean()), "ret": float(cat["ret"].mean()), "load": float(cat["load"].mean())})
+                        "margin": float(cat["margin"].mean()), "ret": float(cat["ret"].mean()), "load": float(cat["load"].mean()),
+                        "len": float(cat["len"].mean()), **diag.sources(cat)})
+        row.update({**diag.train_scalars(model), **diag.terms(self.env)})
+        if self.cfg.get("algo", "ppo") == "ppo":
+            row.update(diag.rollout(model, self.env.box, self.drng))
         self.run.log("progress", row, model.num_timesteps)
         if model.num_timesteps >= self.next_eval:
             self.next_eval += self.cfg["eval_every"]

@@ -35,7 +35,6 @@ class OverlapPPO(PPO):
         obs: np.ndarray = self._last_obs
         starts = self._last_episode_starts
         buffer.reset()
-        low, high = self.action_space.low, self.action_space.high  # pyright: ignore[reportAttributeAccessIssue]
         if self.use_sde:
             policy.reset_noise(env.num_envs)
         for i in range(self.n_steps):
@@ -44,7 +43,7 @@ class OverlapPPO(PPO):
             with th.no_grad():
                 actions, values, log_probs = policy(obs_as_tensor(obs, policy.device))
             actions = actions.cpu().numpy()
-            new_obs, rewards, dones, infos = env.step(np.clip(actions, low, high))
+            new_obs, rewards, dones, infos = env.step(actions)  # unclipped: the env is the shield, it clips and charges the clip
             self.num_timesteps += env.num_envs
             for idx in np.flatnonzero(dones):  # a time limit: bootstrap with the value of the last observation
                 info = infos[idx]

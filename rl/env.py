@@ -124,6 +124,7 @@ class PoseEnv(gym.vector.VectorEnv):
         self.single_observation_space = gym.spaces.Box(-np.inf, np.inf, (O.ACTOR + O.CRITIC,), np.float32)
         self.action = action
         self.held = np.zeros((B, 6))
+        self.terms, self.nterm = np.zeros(3), 0  # the reward's terms summed over live env-steps (rl/diag.py drains them)
         if action == "tilt":
             from .tilt import LIFT, SLEW, S_MIN
             t = {"slew": SLEW, "lift": LIFT, "s_min": S_MIN, "cap": float(min(BOX[3], BOX[4])), **(tilt or {})}
@@ -238,8 +239,11 @@ class PoseEnv(gym.vector.VectorEnv):
         e = np.hypot(pos[:, 0], pos[:, 1])
         self.emax = np.maximum(self.emax, e)
         off = (e > self.R) | (gap < -self.rb)
-        rew = ALIVE * (0.5 + 0.5 * np.exp(-(e / SCALE_E) ** 2 / 2)) - WEAR * self.load - SHIELD * np.abs(raw - a).sum(1)
-        rew = np.where(off, 0.0, rew)
+        alive, wear, shield = ALIVE * (0.5 + 0.5 * np.exp(-(e / SCALE_E) ** 2 / 2)), WEAR * self.load, SHIELD * np.abs(raw - a).sum(1)
+        rew = np.where(off, 0.0, alive - wear - shield)
+        on = ~off
+        self.terms += (alive[on].sum(), wear[on].sum(), shield[on].sum())
+        self.nterm += int(on.sum())
         self.ret += rew
         trunc = (self.steps >= self.steps_max) & ~off
         obs = self._obs(np.arange(B), pos)
