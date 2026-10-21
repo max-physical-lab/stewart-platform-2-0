@@ -30,7 +30,7 @@ import numpy as np
 from balance.ball import AIR, BALLS, Ball, add_ball, unpark
 
 MM = 1e-3
-SUBSTEPS = 3  # MuJoCo steps per host tick (800 Hz → 4.17e-4 s; the full plant's MuJoCo steps 5e-4)
+SUBSTEPS = 2  # MuJoCo steps per host tick (800 Hz → 6.25e-4 s); 3 with implicitfast fits the full machine no better (rl.fidelity A/B)
 JOINTS = (("x", 0, [1, 0, 0]), ("y", 1, [0, 1, 0]), ("z", 2, [0, 0, 1]),  # (name, pose index, axis)
           ("yaw", 5, [0, 0, 1]), ("pitch", 4, [0, 1, 0]), ("roll", 3, [1, 0, 0]))
 POSE_OF_JOINT = np.array([j[1] for j in JOINTS])  # ctrl[i] = pose[POSE_OF_JOINT[i]] (SI)
@@ -56,12 +56,13 @@ def ball_of(law: dict, draw: Draw = Draw()) -> Ball:
                    cd=b.cd * draw.cd)
 
 
-def build(law: dict, draw: Draw = Draw(), substeps: int = SUBSTEPS) -> mujoco.MjModel:
+def build(law: dict, draw: Draw = Draw(), substeps: int = SUBSTEPS, euler: bool = True) -> mujoco.MjModel:
+    """`substeps` MuJoCo steps per host tick; `euler`: MuJoCo's semi-implicit Euler (else implicitfast: ~1 µs a step dearer, no closer to the full machine)."""
     spec = mujoco.MjSpec()
     o = spec.option
     o.timestep = 1.0 / (law["rate"] * substeps)
     o.cone = mujoco.mjtCone.mjCONE_ELLIPTIC
-    o.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
+    o.integrator = mujoco.mjtIntegrator.mjINT_EULER if euler else mujoco.mjtIntegrator.mjINT_IMPLICITFAST
     o.density, o.viscosity = AIR, 0.0
     pl = law["plate"]
     plate = spec.worldbody.add_body(name="plate", pos=[c * MM for c in pl["center"]])

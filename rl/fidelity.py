@@ -33,7 +33,7 @@ from balance.plant import MM, Plant
 from balance.scenarios import WARMUP, lag
 
 from . import law as L
-from .model import POSE_OF_JOINT, SI, build
+from .model import POSE_OF_JOINT, SI, SUBSTEPS, build
 from .replay import controls
 
 CASES = {"offset": {"xy": (60.0, -40.0)}, "offset2": {"xy": (-40.0, 30.0)}, "flick": {"speed": 400.0, "angle": 30.0}}
@@ -69,10 +69,10 @@ def record(case: str, duration: float = 3.0, seed: int = 0, ball: str = "golf") 
     return {"ticks": np.array(ticks), "truth": np.array(truth)}
 
 
-def replay(law: dict, rec: dict, no_delay: bool = False, t_from: float | None = None) -> np.ndarray:
+def replay(law: dict, rec: dict, no_delay: bool = False, t_from: float | None = None, **model) -> np.ndarray:
     """The RL model's truth rows (t, pose 6, ball qpos 7, qvel 6) under rec's setpoints from its truth sample at t_from.
     `no_delay`: without the fitted delay (the ablation: what the delay is worth)."""
-    m = build(law)
+    m = build(law, **model)
     d = mujoco.MjData(m)
     tk, tr = rec["ticks"], rec["truth"]
     i0 = 0 if t_from is None else int(np.searchsorted(tr[:, 0], t_from))
@@ -120,18 +120,27 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--law", type=Path, default=L.LAW)
     ap.add_argument("--starts", type=float, nargs="+", default=[0.0, 0.5, 1.0, 1.5], help="s into the trace where open-loop replays start")
+    ap.add_argument("--substeps", type=int, default=SUBSTEPS)
+    ap.add_argument("--implicit", action="store_true", help="implicitfast instead of Euler")
     ap.add_argument("-o", type=Path, default=L.LAW.parent / "fidelity.json")
     a = ap.parse_args(argv)
     law = L.load(a.law)
-    out = {"law": law["inputs"], "cases": {}}
+    out = {"law": law["inputs"], "substeps": a.substeps, "euler": not a.implicit, "cases": {}}
     for case in CASES:
-        rec = record(case)
+        cache = a.o.parent / f"fidelity_{case}_{law['inputs']}.npz"  # the full machine's trace: once per law
+        if cache.exists():
+            rec = dict(np.load(cache))
+        else:
+            rec = record(case)
+            a.o.parent.mkdir(parents=True, exist_ok=True)
+            np.savez(cache, **rec)
         t_place = rec["truth"][0, 0]
         res = {}
         for s in a.starts:
             t_from = t_place + s
-            res[f"from_{s}s"] = {"fitted": compare(rec, replay(law, rec, t_from=t_from), t_from),
-                                 "no_delay": compare(rec, replay(law, rec, no_delay=True, t_from=t_from), t_from)}
+            mk = {"substeps": a.substeps, "euler": not a.implicit}
+            res[f"from_{s}s"] = {"fitted": compare(rec, replay(law, rec, t_from=t_from, **mk), t_from),
+                                 "no_delay": compare(rec, replay(law, rec, no_delay=True, t_from=t_from, **mk), t_from)}
         out["cases"][case] = res
         print(case, json.dumps(res["from_0.0s"]))
     a.o.parent.mkdir(parents=True, exist_ok=True)
