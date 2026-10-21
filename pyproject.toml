@@ -7,6 +7,7 @@ dependencies = [
     "build123d>=0.13.0",
     "cloudpickle>=3.1.2",
     "coal>=3.0.3",
+    "gymnasium>=1.4.0",
     "mujoco==3.16.0",
     "numba>=0.68.0",
     "numpy>=2.5.4",
@@ -27,6 +28,10 @@ dev = [
     "pytest-xdist>=3.8.0",
     "ruff==0.17.1",
     "vulture>=2.16",
+]
+rl = [
+    "stable-baselines3>=2.9.0",
+    "torch>=2.14.1",
 ]
 
 [tool.pytest.ini_options]
