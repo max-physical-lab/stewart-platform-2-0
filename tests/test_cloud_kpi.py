@@ -41,15 +41,26 @@ def test_the_numbers_of_a_synthetic_batch(tmp_path):
     d, u = _batch(tmp_path)
     k = kpi.analyze(d, usage=[str(u)])
     assert (k["box_h"], k["bought_vcpu_h"], k["cost_usd"]) == (1.0, 8.0, 0.5)
-    assert (k["done"], k["failed"], k["useful_pct"], k["failed_pct"]) == (1, 1, 31.2, 31.2)  # 5 x 1800 s = 2.5 vCPU·h of 8
+    assert (k["done"], k["failed"], k["useful_pct"], k["failed_pct"]) == (1, 1, 25.0, 25.0)  # the box burned 4 vCPU·h; a and b held 2.5 slot·h each
     assert k["slot_use_pct"] == 50.0 and k["low_busy_pct"] == 33.3  # nothing at all from 2400 s to the end
     assert k["starved_pct"] == 8.3  # 600 s with b waiting and 5 of 10 slots idle
     assert (k["queue_wait_mean_s"], k["queue_wait_max_s"]) == (350, 600)  # a: 100 s, b: 600 s
     assert k["overhead_s"] == {"boot": 0, "ship": 60, "setup": 20, "publish": 30, "back": 40}
     assert k["overhead_pct"] == 2.6 and k["cpu_busy_pct"] == 50.0 and k["peak_mem_gb"] == 20.0
-    assert k["usd_per_useful_vcpu_h"] == 0.2 and k["tail_s"] == 3000
+    assert k["usd_per_useful_vcpu_h"] == 0.25 and k["tail_s"] == 3000
     assert k["top_waste"]["name"] == "no_work"  # 50 % of the slots held by nobody beats 31 % failed
     assert "top waste: no_work" in kpi.text(k)
+
+
+def test_useful_is_never_more_than_the_box_when_the_slots_outrun_it(tmp_path):
+    """r5 read useful 183 % of the box: n x wall of 96 time-sliced slots on 32 vCPU. The box's CPU is what is shared out."""
+    d, u = _batch(tmp_path)
+    (d / "starts").write_text("a 40 cmd busy=40\nb 40 cmd busy=80\n")  # 80 slots on 8 vCPU
+    k = kpi.analyze(d, usage=[str(u)])
+    assert k["useful_pct"] + k["failed_pct"] <= k["cpu_busy_pct"] + 0.1 and k["useful_pct"] == 25.0
+    u.write_text("")
+    k = kpi.analyze(d, usage=[str(u)])  # no CPU samples: the slot-time scaled down to the box
+    assert k["useful_pct"] + k["failed_pct"] <= 100.1
 
 
 def test_an_old_batch_without_meta_journal_or_overhead_lines_still_replays(tmp_path):

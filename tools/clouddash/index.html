@@ -39,14 +39,14 @@ h1 { font-size:18px; margin:0 12px 0 0; }
     <span class="kpi">RAM <b id="nowm">–</b></span>
     <span class="kpi">load <b id="nowl">–</b></span>
     <span class="kpi">batch <b id="batch">–</b></span>
-    <span class="kpi">budget <b id="spent">–</b></span>
+    <span class="kpi">spent in all <b id="spent">–</b></span>
     <span class="ranges" id="ranges"></span>
   </header>
   <div id="err"></div>
   <div class="card"><h2>CPU: busy cores by session</h2><div class="chart"><canvas id="cpu"></canvas></div></div>
   <div class="card"><h2>Memory: GB in use by session</h2><div class="chart"><canvas id="mem"></canvas></div></div>
   <div class="card"><h2>Batches: where the capacity went (% of the box)</h2><div class="chart"><canvas id="kpi"></canvas></div>
-    <table id="kpit"></table></div>
+    <div id="kerr" class="kpi"></div><table id="kpit"></table></div>
 </main>
 <script>
 // Read-only: the page only GETs /api/usage (tools/clouddash/server.py) every 5 s.
@@ -157,14 +157,17 @@ const kc = new Chart(document.getElementById('kpi'), { type: 'line', data: { lab
   plugins: { legend: { position: 'bottom', labels: { color: css('--fg'), boxWidth: 12 } } } } });
 async function kpis() {
   try {
-    const k = await (await fetch('/api/kpi')).json();
+    const res = await fetch('/api/kpi');
+    if (!res.ok) throw new Error(`/api/kpi ${res.status} (a server older than the page? restart tools/clouddash/server.py)`);
+    const k = await res.json();
+    document.getElementById('kerr').textContent = k.length ? '' : 'no batch has finished yet (design/out/cloud/kpi.jsonl is empty)';
     kc.data.labels = k.map(r => r.batch.replace('batch-', '').slice(4, 11));
     kc.data.datasets = KPI.map(([f, label, c]) => ({ label, data: k.map(r => r[f]), borderColor: c, backgroundColor: c }));
     kc.update('none');
     document.getElementById('kpit').innerHTML = '<tr><th>batch</th><th>box h</th><th>$</th><th>$/useful vCPU·h</th><th>top waste</th></tr>' +
       k.slice(-6).reverse().map(r => `<tr><td>${r.batch.replace('batch-', '')}</td><td>${r.box_h}</td><td>${r.cost_usd}</td>` +
         `<td>${r.usd_per_useful_vcpu_h ?? '–'}</td><td>${r.top_waste.name} ${r.top_waste.pct}%</td></tr>`).join('');
-  } catch (e) { /* the trend card is optional */ }
+  } catch (e) { document.getElementById('kerr').textContent = 'batch KPIs: ' + e.message; }
 }
 tick(); setInterval(tick, 5000); kpis(); setInterval(kpis, 60000);
 </script>

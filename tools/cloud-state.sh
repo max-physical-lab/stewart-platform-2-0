@@ -7,19 +7,17 @@
 #                          (a box that stops and starts again gets a line a start: only running time bills; the rate is that
 #                          box's own, from the price table, CLOUD_RATE when the line has none)
 #   $CLOUD_STATE/{type,vcpu,mem}  the lane box's instance type, vCPUs and GB RAM (cloud_record_shape: the size varies with the queue)
-#   $CLOUD_STATE/budget    "<cap $> <since epoch>": the manual budget (tools/cloud-budget.sh): the spend since <since> may not pass <cap>
+#   $CLOUD_STATE/budget    "<cap $>": the manual budget (tools/cloud-budget.sh): the total spend may not pass it
+#   $CLOUD_STATE/billed    what AWS has billed so far (tools/cloud-bill.sh)
 CLOUD_STATE=${SP2_CLOUD_STATE:-$HOME/.cache/sp2-cloud}
 CLOUD_RATE=${CLOUD_RATE:-0.673}      # $/h of a box whose type the price table does not know: spot c8g.8xlarge ~0.66 + EBS and IPv4 ~0.013
 CLOUD_FIXED_H=${CLOUD_FIXED_H:-0.013}  # $/h per box whatever its size: the root disk and the public IPv4
 CLOUD_PRICES=${CLOUD_PRICES:-$(dirname "${BASH_SOURCE[0]}")/cloud-prices.tsv}
-# The budget is a MANUAL cap, not a daily one (user 2026-10-20: no daily reset; the user raises it by hand, first $30): the estimated
-# spend since the budget's start may not pass the cap. CLOUD_CAP / CLOUD_CAP_SINCE override the file (tests); with no start set
-# (no file, no override) the spend is today's (from local midnight), what the old daily budget counted: never the whole ledger,
-# whose first line may be any age (a test's 1970 line once read as $3734 of disk).
-read -r _cap _since _ 2>/dev/null < "$CLOUD_STATE/budget" || :
+# The budget is a MANUAL cap on the TOTAL (user 2026-10-20: no daily reset, raised by hand; 2026-10-21: the spend is the total, everything
+# counted, no notion of time): what the cloud has cost in all (tools/cloud-bill.sh cloud_spent) may not pass it. CLOUD_CAP overrides the file.
+read -r _cap _ 2>/dev/null < "$CLOUD_STATE/budget" || :  # (an old file's second field, a period start, is ignored)
 CLOUD_CAP=${CLOUD_CAP:-${_cap:-30}}
-CLOUD_CAP_SINCE=${CLOUD_CAP_SINCE:-${_since:-0}}
-unset _cap _since
+unset _cap
 CLOUD_EBS_DAY=${CLOUD_EBS_DAY:-0.18}  # $/day: the stopped warm box's disk (~58 GB x $0.096/GB-month), a flat line
 mkdir -p "$CLOUD_STATE" 2>/dev/null || :
 
@@ -78,16 +76,7 @@ cloud_record_shape() {
 ledger_seen() { ledger_edit "$1" seen; }
 ledger_close() { ledger_edit "$1" close "${2:-0}"; }  # now, or the epoch it was last seen alive
 
-# cloud_spent: the estimated dollars since the budget's start (CLOUD_CAP_SINCE; none set: local midnight). An open entry counts to now; the stopped
-# box's disk is a flat CLOUD_EBS_DAY a day from that start (or the ledger's first line, if later).
-cloud_spent() {
-  local m=$CLOUD_CAP_SINCE
-  [ -f "$CLOUD_STATE/ledger" ] || { echo 0.00; return; }
-  [ "$m" -gt 0 ] 2>/dev/null || m=$(perl -MPOSIX -e '@t = localtime; print mktime(0, 0, 0, @t[3, 4, 5])')
-  awk -v m="$m" -v n="$(date +%s)" -v r="$CLOUD_RATE" -v d="$CLOUD_EBS_DAY" \
-    '{ s = ($2 > m) ? $2 : m; e = ($3 > 0) ? $3 : n; if (e > s) t += (e - s) / 3600 * (NF >= 5 ? $5 : r); if (!f || $2 < f) f = $2 }
-     END { if (f < m) f = m; printf "%.2f", t + ((f && n > f) ? (n - f) / 86400 * d : 0) }' "$CLOUD_STATE/ledger"
-}
+. "$(dirname "${BASH_SOURCE[0]}")/cloud-bill.sh"  # cloud_spent: the total (billed + the tail not billed yet)
 # cloud_budget_ok: refuse (return 1) to start a box once the estimate has reached the cap (tools/cloud-budget.sh raises it).
 cloud_budget_ok() {
   local s; s=$(cloud_spent)

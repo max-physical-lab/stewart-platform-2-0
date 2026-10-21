@@ -151,17 +151,37 @@ def test_user_data_installs_persistent_units_so_a_restart_keeps_the_clocks(tmp_p
     assert subprocess.run(["sh", "-n", str(ud)]).returncode == 0
 
 
-def test_the_estimate_sums_running_intervals_plus_the_disk_line_from_the_budget_start(tmp_path):
-    """Running intervals at their rate, plus the stopped box's disk pro rata ($0.18 a day) from the later of the budget's start
-    and the ledger's first line; nothing before the start counts (the manual cap, tools/cloud-budget.sh)."""
+def test_the_total_is_the_bill_then_the_ledger_after_it_plus_the_disk(tmp_path):
+    """The spend is the TOTAL (no period): what AWS billed up to its `through`, then the ledger's running intervals after it at their
+    rate, plus the stopped box's disk pro rata ($0.18 a day) from `through` (tools/cloud-bill.sh). A test's state never asks AWS."""
     e = Env(tmp_path)
     e.state.mkdir()
     now = int(time.time())
-    start = now - 6 * 3600
-    (e.state / "ledger").write_text(f"i-a {start - 7200} {start - 3600} 0\ni-a {start + 3600} {start + 7200} 0\ni-a {start + 10800} {start + 14400} 0\n")
-    env = e.env | {"CLOUD_RATE": "1", "CLOUD_CAP_SINCE": str(start)}
-    r = subprocess.run(["bash", "-c", f". {TOOLS}/cloud-state.sh; cloud_spent"], env=env, capture_output=True, text=True)
-    assert abs(float(r.stdout) - (2 + 0.18 / 4)) < 0.011, (r.stdout, r.stderr)  # 2 h x $1 (the hour before the start is out) + 6 h of disk
+    cut = now - 6 * 3600
+    (e.state / "ledger").write_text(f"i-a {cut - 7200} {cut - 3600} 0\ni-a {cut - 1800} {cut + 1800} 0\ni-a {cut + 10800} {cut + 14400} 0\n")
+    env = e.env | {"CLOUD_RATE": "1"}
+    spent = lambda: float(subprocess.run(["bash", "-c", f". {TOOLS}/cloud-state.sh; cloud_spent"], env=env, capture_output=True,
+                                         text=True).stdout)
+    assert abs(spent() - (3 + 0.18 * (now - (cut - 7200)) / 86400)) < 0.011  # no bill: the whole ledger, the disk from its first line
+    (e.state / "billed").write_text(f"3.00 {cut} {now}\n")
+    assert abs(spent() - (3 + 1.5 + 0.18 / 4)) < 0.011  # billed $3 to the cut, 1.5 h after it, 6 h of disk
+
+
+def test_the_bill_comes_from_cost_explorer_only_when_asked_for_a_test_state(tmp_path):
+    e = Env(tmp_path)
+    e.state.mkdir()
+    (tmp_path / "bin").mkdir(exist_ok=True)
+    aws = tmp_path / "bin" / "aws"
+    aws.write_text('#!/bin/sh\necho "$@" >> "$AWS_LOG"\necho "1.25"\necho "2.50"\n')
+    aws.chmod(0o755)
+    env = e.env | {"PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "AWS_LOG": str(tmp_path / "aws.log"), "CLOUD_BILL_START": "2026-01-01"}
+    run = lambda extra: subprocess.run(["bash", "-c", f". {TOOLS}/cloud-state.sh; cloud_spent"], env=env | extra, capture_output=True, text=True)
+    assert float(run({}).stdout) == 0 and not (tmp_path / "aws.log").exists()  # a test's SP2_CLOUD_STATE: no AWS
+    assert float(run({"SP2_BILL": "1"}).stdout) == 3.75  # the months' usage summed (no ledger: nothing after it)
+    args = (tmp_path / "aws.log").read_text()
+    assert "ce get-cost-and-usage" in args and "Start=2026-01-01" in args and "RECORD_TYPE" in args
+    run({"SP2_BILL": "1"})
+    assert len((tmp_path / "aws.log").read_text().splitlines()) == 1  # cached for SP2_BILL_REFRESH_S (6 h)
 
 
 def _gc(tmp_path, hours_ago):

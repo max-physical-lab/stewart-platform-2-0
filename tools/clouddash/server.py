@@ -166,7 +166,7 @@ class Box:
             self.status, self.err = "unreachable", str(e)[:200]
 
     def extras(self):
-        """The newest batch's status file and today's spend (tools/cloud-state.sh cloud_spent)."""
+        """The newest batch's status file and the total spend against the cap (tools/cloud-bill.sh cloud_spent)."""
         dirs = sorted(glob.glob(os.path.join(ROOT, "design/out/cloud/batch-*/status")))
         batch = {}
         if dirs:
@@ -176,7 +176,7 @@ class Box:
                 batch["name"] = os.path.basename(os.path.dirname(dirs[-1]))
             except OSError:
                 pass
-        r = subprocess.run(["bash", "-c", ". tools/cloud-state.sh && cloud_spent && echo \" $CLOUD_CAP\""],
+        r = subprocess.run(["bash", "-c", ". tools/cloud-state.sh && echo \"$(cloud_spent) $CLOUD_CAP\""],
                            cwd=ROOT, capture_output=True, text=True)
         self.batch, self.spent = batch, r.stdout.strip()
 

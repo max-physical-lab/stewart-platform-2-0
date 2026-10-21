@@ -12,7 +12,9 @@ its summary. Stdlib only. Everything is derived from what a batch leaves behind,
   replay [<bdir>] [--queue base] [--usage f] [--vcpu n] [--rate $/h] [--json]    the same for a batch dir that has no meta
 
 Capacity terms: the box's vCPUs are what is bought (bought_vcpu_h, cost); slots (1.25 x vCPU) are what the scheduler hands out.
-useful = done jobs' n x wall; failed = failed and stalled jobs' n x wall. top_waste is the biggest of four shares of the box's
+useful / failed = the box's CPU (cpu_busy) the done / the failed and stalled jobs burned, shared out by their slot-time (n x wall): never more
+than the box (the scheduler runs up to 96 slots on 32 vCPUs, time-sliced, so n x wall itself read 183 % of the box in r5); with no CPU
+samples, n x wall scaled down to the box when the slots outran it. top_waste is the biggest of four shares of the box's
 capacity: no_work (slots nobody held), held_idle (held but not burning CPU), failed, overhead (ship, setup, publish, copy-back)."""
 
 import argparse
@@ -147,7 +149,7 @@ def analyze(bdir, queue=None, usage=None, vcpu=None, rate=None):
     done = [j for j in jobs if j["st"] == "done"]
     bad = [j for j in jobs if j["st"] in ("failed", "stalled")]
     vh = lambda js: sum(j["n"] * j["wall"] for j in js) / 3600  # noqa: E731
-    useful, failed = vh(done), vh(bad)
+    useful, failed = vh(done), vh(bad)  # slot-time for now: shared out of the box's CPU below
     # the slot curve: busy slots over time from the job intervals (a retried job counts once, its last try)
     ev: list[tuple[int, int]] = sorted([(j["t0"], j["n"]) for j in jobs] + [(j["t0"] + j["wall"], -j["n"]) for j in jobs])
     area = low = idle_work = 0.0
@@ -166,6 +168,10 @@ def analyze(bdir, queue=None, usage=None, vcpu=None, rate=None):
     slot_use = min(100.0, 100 * area / (slots * window))
     cpu = [s["cores"] / s["ncpu"] for s in samples if s.get("ncpu")]
     cpu_busy = 100 * sum(cpu) / len(cpu) if cpu else None
+    held = area / 3600  # all jobs' slot-time in the window (vCPU-h if each slot were a vCPU)
+    burned = cpu_busy / 100 * bought if cpu_busy is not None else min(held, bought)
+    if held > 0:
+        useful, failed = useful / held * burned, failed / held * burned
     over = {k: sum(j.get(k, 0) for j in jobs) for k in KEYS}
     over_vh = sum(j["n"] * sum(j.get(k, 0) for k in KEYS) for j in jobs) / 3600
     waits = [j["t0"] - j["added"] for j in jobs if j["added"]]

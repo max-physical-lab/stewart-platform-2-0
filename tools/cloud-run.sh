@@ -112,7 +112,7 @@ main() {
       [ $tests -eq 1 ] || { echo "$tool: refused: tests marked timing measure this Mac's clock (-m 'not timing' leaves them out; npm run test:changed -- --remote). --allow-tests overrides." >&2; exit 2; } ;;
   esac
   # unavail <reason> <message>: no box for this job (exit 69). The reason is a tag callers read: nokey (there is no cloud on this machine at
-  # all), budget (today's spend is at the limit), ship (the code or build products did not reach the box), box (anything else: AWS, boot, ssh).
+  # all), budget (the total spend is at the cap), ship (the code or build products did not reach the box), box (anything else: AWS, boot, ssh).
   # Exit 66 (`@@SP2 unavailable=gone`, SET-GONE): the --assets set a queued job was made with is no longer in S3 (confirmed by a 404, not a failed link): it never comes back, so no retry.
   unavail() { echo "$tool: $2" >&2; echo "@@SP2 unavailable=$1" >&2; exit 69; }
   why_not() { cloud_budget_ok >/dev/null 2>&1 && echo "$1" || echo budget; }  # why_not <default reason>: a launch that failed over the budget is budget
