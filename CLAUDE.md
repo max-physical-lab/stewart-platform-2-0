@@ -48,6 +48,7 @@
 | `uv run python -m returning.reach`；`sh tools/lane.sh 16 uv run python -m returning.bench -n 3` | Return 可達集；Monte Carlo |
 | `npm run study`；`uv run python -m design.threshold`／`design.select`／`design.run <spec>`／`design.plot_method` | 背：設計掃描與規格驅動研究 |
 | `uv run python -m twin.drawing` | 頂板 1:1 切割圖 |
+| `uv run python -m rl.fit`／`rl.fidelity`；`sh tools/lane.sh 16 uv run python -m rl.train`／`rl.evaluate`；`rl.bench` | RL（phase 3，Balance）：擬合驅動（sysid 輸入一變就拒跑）→ 訓練 → 全機成對評估；env-steps/s（[`rl.md`](docs/rl.md)） |
 
 - **預覽**：`preview_start` → `twin`（port 8710）；使用者的即時機器是 oscar 本機的 `twin`。worktree 的 session 別用 preview_start，背景跑 `uv run python -m host.server <port>`。截圖常落後一幀，等 ~1.5 s。
 - **辨識零件**：`twin.colorize('legs/leg_0', 0.15)` + `twin.view(az, el, dist, [x,y,z])`。
@@ -135,6 +136,7 @@ CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（假設 ±25
 | [`docs/catching.md`](docs/catching.md) | Catch 模式 |
 | [`docs/catching-frontier.md`](docs/catching-frontier.md) | Catch 的前緣：可接集合、綁住它的（水平誤差、飽和）、側滑與轉向、配對 Monte Carlo 的數字 |
 | [`docs/return.md`](docs/return.md) | Return 模式：撞擊律、打擊面、規劃器 |
+| [`docs/rl.md`](docs/rl.md) | RL 管線：模型、擬合鏈（sysid → refit → 訓練）、PPO、全機評估、吞吐量 |
 | [`docs/impulse-singularity.md`](docs/impulse-singularity.md) | 錘擊響應、驅動器模態、失效門檻、Type-2 奇異地圖與建議的條件邊際 |
 | [`docs/workflow.md`](docs/workflow.md) | 指令全說明、合併閘、預覽、CAD 更新 |
 | [`docs/compute.md`](docs/compute.md) | lane、雲端、cloud-batch、rtf.sh、felix 歷史 |
