@@ -210,7 +210,7 @@ schedule() {  # runs until the queue is drained (and, with --follow M, has staye
         elif infra_failure "$i" "$rc" "$wall"; then requeue_job "$i" "$rc" "$wall"
         else record_end "$i" "$rc" failed; fi
       else  # still running: a log that has not grown for $stall s is a stalled job
-        sz=$(( $(wc -c < "$bdir/${J_id[i]}.log" 2>/dev/null || echo 0) ))
+        sz=$(( $(wc -c 2>/dev/null < "$bdir/${J_id[i]}.log" || echo 0) ))
         if [ "$sz" != "${J_osz[i]}" ]; then J_osz[i]=$sz J_oat[i]=$now J_save[i]=0
         elif [ $((now - J_oat[i])) -ge "$stall" ] && stall_check "$i" "$now" "$stall"; then  # (tools/cloud-batch-stall.sh: silent AND no CPU on the box)
           echo "cloud-batch: ${J_id[i]} silent for $((now - J_oat[i]))s and $why: killing (stalled)" >&2

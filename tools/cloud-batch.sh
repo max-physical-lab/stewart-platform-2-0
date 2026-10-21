@@ -91,10 +91,10 @@ vcpus() { cat "$CLOUD_STATE/vcpu" 2>/dev/null || echo 32; }
 
 cmd_running() {  # the live run: busy/slots from its status file, then every running job with its elapsed time
   local pid= bd= f id e now busy slots running queued t
-  read -r pid bd < "$Q.run" 2>/dev/null || :
+  read -r pid bd 2>/dev/null < "$Q.run" || :
   if [ -z "$pid" ] || ! kill -0 "$pid" 2>/dev/null; then echo "no run in progress ($Q.run)"; return 0; fi
   busy=0 slots=0 running=0 queued=0
-  eval "$(tr ' ' '\n' < "$bd/status" 2>/dev/null | grep '^[a-z]*=[0-9]*$' || :)"
+  eval "$(tr ' ' '\n' 2>/dev/null < "$bd/status" | grep '^[a-z]*=[0-9]*$' || :)"
   echo "run $(basename "$bd"): busy $busy/$slots slots, $running running, $queued queued"
   now=$(bnow)
   for f in "$bd"/*.t0; do

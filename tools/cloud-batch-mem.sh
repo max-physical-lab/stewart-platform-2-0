@@ -35,7 +35,7 @@ gate_scan() {  # gates_live, gates_age, gates_need_mb: the gates of this machine
     pid=${f##*gate.}
     if ! kill -0 "$pid" 2>/dev/null; then rm -f "$f"; continue; fi
     t=$now need=
-    read -r t need < "$f" 2>/dev/null || :
+    read -r t need 2>/dev/null < "$f" || :
     case "$t" in ''|*[!0-9]*) t=$now ;; esac
     case "$need" in ''|*[!0-9]*) need=$((MEMFULL - MEMRES)) ;; esac
     age=$((now - t)); [ "$age" -ge 0 ] || age=0

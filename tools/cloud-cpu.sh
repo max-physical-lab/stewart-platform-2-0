@@ -7,7 +7,7 @@
 set -eu
 tool=cloud-cpu
 . "$(dirname "$0")/cloud-lib.sh"
-read -r _ ip < "$CLOUD_STATE/lane" 2>/dev/null || exit 1
+read -r _ ip 2>/dev/null < "$CLOUD_STATE/lane" || exit 1
 [ -n "${ip:-}" ] && [ "$ip" != None ] || exit 1
 # (CLOUD_MUX: one shared connection, so a reading every 10 s is a round trip, not a handshake. A box at load 54 on 32 cores answers a handshake slowly: 15 s to connect, and a connection that goes
 # quiet is dropped after 3 x 10 s, so a hung reading ends by itself before the scheduler's own 60 s kill.)

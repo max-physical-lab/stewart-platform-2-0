@@ -30,7 +30,7 @@ cpu_collect() {  # the finished probe's reading goes to cpu.log (stamped when it
   wait "$cpu_pid" 2>/dev/null || rc=$?
   cpu_pid=
   [ $rc -eq 0 ] || return 0
-  read -r b c mt ma la < "$bdir/cpu.new" 2>/dev/null || :
+  read -r b c mt ma la 2>/dev/null < "$bdir/cpu.new" || :
   case "$b" in ''|*[!0-9]*) return 0 ;; esac
   case "$c" in ''|*[!0-9]*) return 0 ;; esac
   case "$mt$ma" in ''|*[!0-9]*) mt= ma= ;; esac  # (the memory is optional: kB, MemTotal and MemAvailable)
