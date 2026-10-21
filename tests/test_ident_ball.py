@@ -33,7 +33,7 @@ def test_a_hidden_law_is_found_from_noisy_arcs(scale, mu):
     rec = fit_law("golf", v_in, v_out)
     got = np.array(rec["e_val"])
     want = np.interp(rec["e_v"], truth.e_v, truth.e_val)
-    assert np.abs(got / want - 1).max() < 0.03, (got / want)
+    assert np.abs(got / want - 1).max() < 0.02, (got / want)  # Return: ±2 % for precise hits (measured max 1.3 %)
     # μ is not there to find: a strike's tangential impulse sticks (λ·k/(1+k)·v_t < μ·j_n) in all but a few throws
     # (returning/law.json: slid 1 of 120), so only the residual says the law is right
     assert rec["lam"] == pytest.approx(truth.lam, abs=0.15)
