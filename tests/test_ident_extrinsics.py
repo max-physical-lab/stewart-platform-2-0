@@ -64,3 +64,16 @@ def test_the_camera_is_found_in_the_sim_from_the_plate_standing_at_the_homing_po
     assert before["rms"] > 1.0
     assert after["rms"] < 0.3 and after["max"] < 0.6, (before, after, d, hidden)
     assert rms < 0.6, rms
+
+
+def test_the_pose_set_is_24_distinct_poses_and_the_camera_keeps_its_sensor():
+    import json
+    assert len(POSES) == 24 and len({tuple(np.round(p, 6)) for p in POSES}) == 24
+    cam0 = Camera(json.load(open("web/assets/rig.json")))
+    c = X.moved(cam0, np.r_[np.zeros(7), 5.0, -3.0])
+    assert (c.w, c.h) == (cam0.w, cam0.h)  # the principal point moves the pixels, not the sensor
+    assert c.in_image(np.array([cam0.w - 1.0, 1.0]))
+    px = cam0.project(cam0.center + np.array([10.0, 5.0, cam0.plate_top]), np.eye(3))
+    assert c.project(cam0.center + np.array([10.0, 5.0, cam0.plate_top]), np.eye(3)) == pytest.approx(px + [5.0, -3.0], abs=1e-9)
+    with pytest.raises(ValueError):
+        X.moved(cam0, np.zeros(8))
