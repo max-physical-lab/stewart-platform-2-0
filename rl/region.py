@@ -37,8 +37,9 @@ INTERIM = np.array([12.0, 12.0, 8.0, 8.0, 8.0, 6.0])  # ± about home
 # the file's bytes, so a law, bank or actor of one box is refused under another)
 CERTIFIED = Path(os.environ.get("SP2_BOX") or ROOT / "web" / "assets" / "box.json")
 REGION = os.environ.get("SP2_REGION", "certified")  # the shield's region: "interim" | "certified"
-EXCITE = np.array([12.0, 12.0, 8.0, 15.0, 15.0, 6.0])  # ± about home: the drive fit's excitation (rl/excite.py),
-# the union of the candidate regions (the 2026-10-22 boxes reach 12 mm and 15°): one set of recordings for any
+EXCITE = np.array([12.0, 12.0, 8.0, 15.0, 15.0, 6.0])  # ± about home: the drive fit's excitation's cap (the union of
+# the 2026-10-22 candidate boxes); the excitation itself is excite() (rl/excite.py)
+OVER = 2.0  # the excitation reaches this × the region (the drives' overshoot on full-box jumps: 1.5–3.2×)
 POSE = ("x", "y", "z", "roll", "pitch", "yaw")
 OUT = ROOT / "design" / "out" / "rl" / "region.json"
 
@@ -60,12 +61,21 @@ def certified(path: Path = CERTIFIED) -> np.ndarray:
     return half
 
 
+def excite() -> np.ndarray:
+    """The drive fit's excitation half-widths: where the plate goes under this region (OVER × CERT, capped by EXCITE).
+    Not the union of every candidate: the reduced model's corrections depend on how far it is driven (the linearized
+    crank frame; a union fit to 15° gave td 0.7 ms, kp 0.60, ceiling 1.11 against 2.9 ms, 1.25, 2.8 on a 2.75° box)."""
+    return np.minimum(EXCITE, OVER * CERT)
+
+
 def region(kind: str = REGION) -> np.ndarray:
     return {"interim": lambda: INTERIM.copy(), "certified": certified}[kind]()
 
 
 CERT = region()  # the region's half-widths (mm, deg about the base)
-SHRINK = np.ones(6)  # per axis: the shield's box inside CERT so the plate, overshooting a jump, stays in CERT (rl/overshoot.py)
+# per axis: the shield's box inside CERT so the plate, overshooting a jump, stays in CERT (rl/overshoot.py); SP2_SHRINK
+# ("a,b,c,d,e,f") sets it for a candidate region's study
+SHRINK = np.array([float(v) for v in os.environ["SP2_SHRINK"].split(",")]) if os.environ.get("SP2_SHRINK") else np.ones(6)
 BOX = CERT * SHRINK  # the shield's box: every setpoint inside it
 
 

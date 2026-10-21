@@ -41,7 +41,7 @@ from host.runner import Runner
 from . import law as L
 from .cascade import CORR, constants, run
 from .excite import stream
-from .region import BOX
+from .region import BOX, excite
 
 SAMPLE = 5  # plant steps (DT 1e-4) between recorded samples
 APPROACH = 1.0  # s: pose 0 -> home, smoothstep, before the excitation
@@ -128,7 +128,7 @@ def simulate(law: dict, y: dict) -> np.ndarray:
 
 BOUNDS = [(0.0, 6e-3), (0.3, 5.0), (0.3, 5.0), (0.3, 5.0), (0.3, 5.0)]  # CORR: extra delay (s), the four scales (at 0–3 ms, ×3 the
 # delay and ceiling sat at their bounds, 2026-10-22)
-DE = {"popsize": 12, "maxiter": 60, "tol": 1e-6, "seed": 0}  # scipy differential_evolution: the cost is discrete in the
+DE = {"popsize": 12, "maxiter": 150, "tol": 1e-6, "seed": 0}  # scipy differential_evolution: the cost is discrete in the
 # delay (0.1 ms ticks: no finite-difference gradient) and non-smooth with several minima in the rest (saturations):
 # local least squares stopped where it began (delay 0, cost 13.6 vs 8.2 on the same runs), multi-starts disagreed
 # between seedings (2026-10-22); DE needs no gradient and searches all five at once
@@ -184,13 +184,17 @@ def main(argv=None) -> None:
     a = ap.parse_args(argv)
     mach = L.machine(json.loads(a.servo.read_text()) if a.servo else None)
     t0 = time.time()
+    box = excite()
     if a.runs and a.runs.exists():
         z = np.load(a.runs, allow_pickle=True)
+        if "box" not in z or not np.array_equal(z["box"], box):
+            raise RuntimeError(f"{a.runs} was recorded under excitation {z['box'].tolist() if 'box' in z else None}, this region's "
+                               f"is {box.tolist()}: record afresh (another --runs)")
         runs = list(z["runs"])
     else:
         runs = [record(s, a.duration, mach, a.ball) for s in range(a.seeds)]
         if a.runs:
-            np.savez(a.runs, runs=np.array(runs, dtype=object))
+            np.savez(a.runs, runs=np.array(runs, dtype=object), box=box)
     rig = json.loads((L.ASSETS / "rig.json").read_text())
     r0 = runs[0]
     fr = drive_frame(rig, r0["base"])
@@ -198,7 +202,7 @@ def main(argv=None) -> None:
     drv = {"drive": drive_law(fr, mach, r0["ratio"]), "jq": fr["jq"]}
     report = fit_drive(drv, yr, workers=a.workers)
     law = {"inputs": L.inputs(mach, a.ball), "ball": a.ball, "machine": mach, "rate": RATE, "belief_lag": LAG,
-           "kf_lag": fit_lag(a.ball, servo=mach["servo"], j0=mach["j0"])["tau"], "cap": r0["cap"], "pivot": r0["c"], "base": r0["base"], "box": BOX.tolist(),
+           "kf_lag": fit_lag(a.ball, servo=mach["servo"], j0=mach["j0"])["tau"], "cap": r0["cap"], "pivot": r0["c"], "base": r0["base"], "box": BOX.tolist(), "excite": excite().tolist(),
            **fr, "plate": r0["plate"], "drive": drv["drive"], "drive_fit": report, "seeds": a.seeds, "duration": a.duration,
            "fit_wall_s": round(time.time() - t0, 1)}
     L.save(law, a.o)
