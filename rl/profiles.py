@@ -6,13 +6,16 @@
   every 5 min (sleep, battery or a reboot loses at most that);
 - cloud: a c8g box through tools/lane.sh, the run dir synced to S3 after every checkpoint;
 - gpu: the JAX/MJX or MuJoCo Warp backend (rl/backend.py: not built yet; the profile names what it will need).
+Exploration: gSDE (Raffin et al. 2022; SB3's use_sde), the noise a function of the state redrawn every sde_freq steps:
+i.i.d. Gaussian actions at 100 Hz (log σ −1: ±0.37 of the box every 10 ms) shook the ball off by themselves (run o1:
+4 % survival at 6.5 M steps, the drives at 65 % torque use).
 A run's config file overrides any of these, and the command line overrides the config.
 """
 
 from __future__ import annotations
 
 PPO = {"n_steps": 64, "batch": 8192, "epochs": 5, "lr": 3e-4, "gamma": 0.99, "gae_lambda": 0.95, "ent_coef": 0.0,
-       "clip": 0.2, "log_std_init": -1.0, "pi": [256, 256], "vf": [512, 512], "act": "relu"}
+       "clip": 0.2, "log_std_init": -2.0, "use_sde": True, "sde_freq": 8, "pi": [256, 256], "vf": [512, 512], "act": "relu"}
 
 PROFILES = {
     "oscar": {"backend": "cpu", "envs": 512, "threads": 6, "torch_threads": 2, "device": "mps", "qos": True, "caffeinate": True,

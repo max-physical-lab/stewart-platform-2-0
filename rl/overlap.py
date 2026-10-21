@@ -36,7 +36,11 @@ class OverlapPPO(PPO):
         starts = self._last_episode_starts
         buffer.reset()
         low, high = self.action_space.low, self.action_space.high  # pyright: ignore[reportAttributeAccessIssue]
-        for _ in range(self.n_steps):
+        if self.use_sde:
+            policy.reset_noise(env.num_envs)
+        for i in range(self.n_steps):
+            if self.use_sde and self.sde_sample_freq > 0 and i > 0 and i % self.sde_sample_freq == 0:
+                policy.reset_noise(env.num_envs)  # SB3's collect_rollouts' schedule
             with th.no_grad():
                 actions, values, log_probs = policy(obs_as_tensor(obs, policy.device))
             actions = actions.cpu().numpy()
@@ -59,7 +63,8 @@ class OverlapPPO(PPO):
         """Until num_timesteps reaches total_timesteps (a resumed model counts from its checkpoint: reset False)."""
         total_timesteps = self._setup_learn(total_timesteps - (0 if reset else self.num_timesteps), reset_num_timesteps=reset)[0]
         bufs = [self.rollout_buffer, copy.deepcopy(self.rollout_buffer)]
-        snap = self.policy_class(self.observation_space, self.action_space, self.lr_schedule, **self.policy_kwargs).to("cpu")
+        snap = self.policy_class(self.observation_space, self.action_space, self.lr_schedule, use_sde=self.use_sde,
+                                 **self.policy_kwargs).to("cpu")
         snap.set_training_mode(False)  # the collector's copy on the CPU (small-batch inference each step) whatever the learner's device
 
         def freeze():  # θ as it is now, into the collector's copy (a module of non-leaf tensors does not deepcopy)

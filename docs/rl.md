@@ -1,85 +1,88 @@
 # 物理對齊 RL（第 3 階段）：Balance
 
-模擬訓練、能搬到實機的策略。全虛擬機（host + 韌體 + 時鐘化 CAN + plant + 相機）仍是保真度的參考；RL 用一個可批次的模型，對它擬合、對它驗證。
+模擬訓練、能搬到實機的策略。全虛擬機（host + 韌體 + 時鐘化 CAN + plant + 相機）是保真度的參考；RL 用一個可批次的模型，對它擬合、對它驗證，並以「離物理上限多遠」而非通過率衡量。
 
-## 一條線（sysid → refit → RL）
+## 設計原則：與 LQR 完全去耦（使用者規則，2026-10-21）
+
+- RL 堆疊只依賴物理（plant 的擬合）、驅動模型、感測／主機 I/O、安全盾。**不**做 LQR 殘差、不做行為複製、不用 LQR 衍生的動作族；`rl/` 不 import `balance/control.py`、不抄它的常數（SLEW、LIFT、S_MIN、煞車規則）。
+- LQR 只出現在基準：`rl/baselines.py`（Balancer 原封不動當尺）、`rl/evaluate.py`（全機成對）。
+- 傾斜速率動作族（phase 1 的 Balancer 姿態族與其包裝）保留為**具名消融**（`rl/tilt.py`，自己的設定值，RL 預設路徑不讀）。
+- 可訓練性靠課程、只有任務的獎勵、物理單位正規化、大批次，不靠控制器形狀的包裝。
+
+## 第一原理
+
+**球在板座標**（滾動不滑、I = k·m·r²，高爾夫 k = 0.4）：m(1+k)·ẍ = −m·g_eff·n − m·a_p + F，摩擦 f = −k·m·ẍ。
+
+- **傾斜通道**：n = 板法向的水平分量（|n| = sin θ），持續的權限：a = g·sin θ/(1+k)；8° → 0.97 m/s²。
+- **平移通道**：板加速度 a_p 直接給 −a_p/(1+k)，暫態權限大（不滑上限 |ẍ| ≤ μ·g/k = 9.8 m/s²，μ 0.4），但行程有限：板速度最後回零，所以**平移不給淨速度改變**，只給位置偏移 ≤ 2P/(1+k)（P = 12 mm → 17 mm）。踢一下的速度只能靠傾斜收掉：停止距離 v²/(2a)。
+- **垂直**：g_eff = g + a_pz − F_z/m 同時乘傾斜權限與摩擦上限；向上的衝量 Δv_z 讓球跳 2Δv_z/g，期間板管不到球。
+- **板半徑 140 mm**（`plate.radius`）；球心過緣即掉。11.3° 只是 Balance 在 home 的樞軸 cap（home.cone 17.2°；z 變大時更大，別處可認證到 > 30°），不是板的極限。
+
+## 動作與安全盾
+
+- 動作 a ∈ [−1, 1]⁶ → 設定點 base + a·BOX（`rl/region.py`，x y z roll pitch yaw），100 Hz 保持。盾：裁到盒子；執行的動作進 actor 觀測；獎勵按裁掉的量扣。沒有 slew、煞車、θ̈ 上限：**驅動模型是唯一的限制**。
+- **BOX = 12/12/8 mm、8/8/6°**（暫用，待碰撞 session 的 certify_box）：fast wall 從 home 走 64 角 + 12 面心 + 2048 個內部點，2124/2124 走到。**只驗角不夠**：15/15/8 mm、10/10/6° 的盒子 64 角全過，內部 1024 點有 3 個撞（leg–leg rod yoke，傾斜與平移疊加處）：空間不是凸的。部署時主機每 tick 再 project()（`host/wallgate.py`），實機不會離開認證空間。
+- **發現：驅動的過衝會把板帶出設定點區**。全箱跳動的激勵下全機板到 17–20 mm（盒子 12）：盾只裁設定點不夠，部署的 project() 與 certify_box 要算上驅動過衝（或盒子留過衝餘量）。已回報主 session。
+
+## 驅動模型（`rl/cascade.py`、`rl/drivekern.py`、`rl/fit.py`）
+
+- 舊的每 DOF 二階擬合只在 Balancer 的平滑族裡成立；全箱跳動下殘差 1/3 訊號、x 的 ω 從 266 掉到 62：**飽和在曲柄，不在姿態 DOF**。
+- 現在是 SERVO42D 的級聯（`balance/servo.py`：速度參考 clip(kp·(r − θ), v_cap)、α = kv·(w − ω) 在 dq 天花板內，F5 acc = 0 目標跳），每個曲柄一個，曲柄經 home 的曲柄空間慣量耦合：q̈ = M⁻¹(N·J0·α − g)；設定點經 Jq 線性化（IK 曲率誤差 0.00075 rad rms，訊號的 3 %）。單一無耦合驅動與 `Servo` 逐步相同（< 1e-9 rad，`tests/test_rl_parts.py`）。
+- 五個共用修正（額外延遲、kp、kv、天花板、慣量倍率）在全機上擬合：kp ×0.65、有效 kv·ρ ×0.76、有效天花板／慣量 ×0.81（kv、天花板、慣量三者部分簡併，只有比值可辨）；4 台機器樣本、全姿態激勵（`rl/excite.py`）殘差 7–14 %（最兇的一段 13.9 %）。
+- MuJoCo 的板是硬追蹤器（kp = M·ω_t²、kv = 2M·ω_t、ω_t 500 rad/s，目標加速度前饋 M·ẍ），接觸看到真的移動板；球對板的反作用不回饋驅動（46 g 對 ~5 kg 反射慣量）。
+- **保真度**（`rl/fidelity.py`，擬合沒用過的種子）：板姿態誤差 5–13 % 訊號，六個 DOF 比例一致（無符號、單位錯）；開迴路球 0.5／1／2 s 誤差多數 < 1 mm、一段 4–11 mm。
+- 驅動的 DR 是每 env 陣列（kp、kv、天花板、慣量、各曲柄延遲），每回合重抽；MuJoCo 變體只帶球參數。
+
+## 擾動與 oracle（`rl/disturb.py`、`rl/oracle.py`、`rl/bank.py`）
+
+- **關卡** = F(t) 的參數組（固定形狀陣列）：衝量（Poisson）、推（轉向）、OU 頻帶噪聲（0.2–10 Hz）、正弦／chirp、桌面震動（−m·a_b）；3-D；一個難度 d 縮放所有族。OU 的亂數是 counter-based（`rl/crng.py`：splitmix64，(種子, tick) 的純函數），任何後端、任何順序都重播同一個 F(t)。
+- **oracle** = 每關一個 LP（HiGHS，20 ms 格點）：最大化離緣最近距離 m，滿足球動力學、盒子、驅動速率／加速度（由曲柄極限經 Jq 映到各軸，偏樂觀）、不滑（軟：每 mm/s² 滑動扣 1 mm 邊際——推力超過摩擦時球就是會滑，是物理不是不可行）、跳。
+- **兩個邊際**：m（**先知**，主 session 的規格）會為已知要來的踢預先把球往上游送：726 mm/s 的踢在 0.5 s 時，先知 +96 mm、反應式閉式解 −130 mm——太鬆，幾乎每關都「可行」。mc（**事件因果**）在每個衝量／推的開始重規劃、事件發生前不反應：同一踢 −137.5 mm（多出的是驅動速率限制），300 mm/s 為 +90.9 mm 對閉式 93.8 mm。**課程與前緣都用 mc**。
+- 驗證：零擾動 m = 140；衝量對 v²/2a（一格內）；穩定推超過傾斜權限 → m < 0；因果 oracle 不能預先移位（`tests/test_rl_oracle.py`）。
+
+## 課程（`rl/teacher.py`）
+
+- 每回合抽：25 % ANCHOR（新的標稱關，d 0.2–1）、45 % FRONTIER（mc ∈ [m* ± 10 mm]，跨族分層；每 256 個前緣回合成功 ≥ 0.8 → m* −5、< 0.5 → +5，夾在 [0, 140]）、25 % REPLAY（PLR：遺憾 (mc − 智能體邊際)/R、rank 制 β 0.3、staleness 0.3）、5 % INFEASIBLE（mc < 0）。
+- ADR 每軸（延遲、雜訊、水平、延遲抖動、kp、kv、天花板、慣量）：寬度 λ ∈ [0.25, 1] 乘物理可信範圍（bringup §7 的 2σ）；20 % 回合把一軸放在邊界，64 回合成功 ≥ 0.8 擴 0.05、≤ 0.5 縮。
+- 狀態全是陣列字典，checkpoint 完整續跑。**尚未做**：ACCEL 變異的即時標註、從 oracle 軌跡的危機中途起始（Florensa 2017）、GRU（現在用 8 幀相機歷史 + 3 個動作歷史的 MLP）。
+
+## 觀測、獎勵
+
+- actor（58）：主機濾波器估計（8）、最近 8 幀的讀數＋時戳年齡＋有效旗標（32）、最近 3 個執行的動作（18）。critic 再加（33）：真值位置與速度、板姿態、水平、延遲、雜訊、驅動 DR、真實擾動現在與 0.1／0.2／0.4 s 後、0.2 s 內的衝量。
+- 獎勵只有任務／磨耗／安全：ALIVE·(½ + ½·exp(−|e|²/2·20²)) − 0.2·驅動轉矩使用率 − 0.5·Σ|裁掉的量|；掉落終止（失去的未來就是懲罰）；10 s 截斷並 bootstrap。
+
+## 基準：前緣曲線（`rl/frontier.py`）
+
+存活率對 mc 分箱（0–5、5–10、10–20、20–40、> 40 mm），每箱 × 每族分層抽樣；面積 = 各箱平均；mc < 0 的關只計損傷（越緣多遠）；保留族（sine/chirp）不進訓練。同關同 DR 抽樣下比 RL、LQR（Balancer）、hold。
+
+## 一條線與三個 profile
 
 ```bash
-uv run python -m rl.fit [--servo refit.json]  # ~30 s：在全虛擬機上擬合驅動響應 → design/out/rl/law.json（蓋輸入雜湊）
-uv run python -m rl.fidelity                  # RL 模型 vs 全機（板、球、相機讀數），同一串設定點 → design/out/rl/fidelity.json
-sh tools/lane.sh 16 uv run --group rl python -m rl.train --steps 3e7 --envs 1024 --threads 24 --overlap   # PPO → design/out/rl/run/
-sh tools/lane.sh 16 uv run python -m rl.evaluate --actor design/out/rl/run/actor.json -n 200 -j 16        # 全機成對 MC
-SP2_LOCAL=1 sh tools/lane.sh 6 uv run python -m rl.robust --actor design/out/rl/run/actor.json --vm      # DR 邊界
-SP2_LOCAL=1 sh tools/rtf.sh uv run python -m rl.bench   # µs/step、env-steps/s、各階段
+uv run python -m rl.fit [--servo refit.json]          # 全機擬合驅動 → design/out/rl/law.json（蓋章）
+uv run python -m rl.region                            # 動作盒子的 fast-wall 檢查
+sh tools/lane.sh 10 uv run python -m rl.bank --n 10000 -j 10 --law <law>   # oracle 標註關卡庫（雲端：design/out 不出貨，--law 帶）
+uv run --group rl python -m rl.train --profile oscar --run design/out/rl/runs/<名>   # 或 --resume <run>（任何機器）
+uv run --group rl python -m rl.frontier --actor <run>/actor.json --lqr
+sh tools/lane.sh 16 uv run python -m rl.evaluate --actor <run>/actor.json      # 全機成對（RL 主機模式 RLPose vs Balancer）
+SP2_LOCAL=1 sh tools/rtf.sh uv run --group rl python -m rl.bench [--learner]
+uv run python -m rl.fidelity                          # 縮減模型 vs 全機
 ```
 
-`rl` 依賴組（torch、SB3）是選用的：只有訓練要 `--group rl`；測試與 lane 箱不裝。
-
-**蓋章**（`rl/law.py`）：`law.json` 的 `inputs` = `rig.json`、`servo.json`、`motion_space.json`、`stewart.xml` + 機器覆寫 `machine`（sysid refit 的 `{"servo": Plant(servo=…), "j0": …}`，`ident/sim.py` World 的形狀，存在 law 裡）+ 球 + `rl/fit.py` 整個 import 閉包的程式指紋（`source/closure.py` code_fingerprint：plant 的常數、主機的速率與 lag、fit_lag、激勵）。env、evaluate 依 law 自己的 `machine` 重算，不符就拒絕；actor 帶它的 law 的章（`actor.json` 的 `law`），`RLBalancer(law=…)`、evaluate 拒絕別的 law 訓練出來的 actor。refit 的驅動一路傳下去：fit 的 plant、filter 的 lag（`balance/loop.py` fit_lag、`balance/scenarios.py` lag）、evaluate 的全機（`scenarios.run(servo, j0)`）。實機上的順序：`ident.validate --real` → refit → `rl.fit --servo <refit>` → train → 全機評估 → 硬體；`tests/test_rl_chain.py` 跑整條（refit → fit → 接受；舊 actor、改過的輸入 → 拒絕）。
-
-## 設計（`rl/`）
-
-| 層 | 內容 |
-|---|---|
-| 動作（`tilt.py`） | 板法向的傾斜速率 a ∈ [−1, 1]²（× ControlSpec.slew），100 Hz（`POLICY_HZ`，主機 800 Hz 的 1/8）；主機每 tick 用 Balancer 自己的限制（ControlSpec 的 slew、lift、s_min：煞車、θ̈ ≤ lift·g/s、cap）積分，姿態 = home + [c − R·c, roll, pitch, 0]（繞球的樞軸）。與 `Balancer._call_py` 的運算逐 tick 相同（換單位的捨入 < 1e-6，`tests/test_rl_parts.py`）。cap = min(ControlSpec.tilt_max, `Plant.tilt_cap`)，訓練與評估同一個。這就是 phase 1 Balance 串流的那一族：**不用逐步碰撞檢查**。cap 目前是 72 條射線認證、之間取樣；整片錐的認證（`space/cone.py` certify_cone）由碰撞 session 做，落地後接上 |
-| 觀測 | actor（14）：主機自己的濾波器估計（`kf.py` = `BallKF` 批次化，≤ 1e-9）pos、vel、bias、σ、ok，加傾斜、傾斜速率、上一個動作：實機主機都有。critic 另加（12）：球的真實位置與速度、板傾角對設定點的誤差、水平誤差、相機延遲、雜訊、ω 倍率、慣量倍率（非對稱 actor-critic） |
-| 獎勵、回合 | exp(−\|e\|²/2·10²) − 0.05\|Δa\|² − 0.02(\|n\|/sin cap)²；球離板 −20 終止；5 s 截斷。起始照 `balance/montecarlo.py`（offset、flick、push、drop） |
-| 物理（`model.py`） | 頂板在六個姿態關節上（armature = home 的姿態空間慣量，`host/dynamics.py`），每個 DOF 一個位置致動器 kp = M·ω²、kv = 2ζω·M，設定點晚 T（`kernels.py` 依 DOF），曲柄摩擦經 IK Jacobian 成每 DOF 的 frictionloss；球就是 `balance/ball.py` 的（接觸、摩擦），空氣用 MuJoCo 的 ellipsoid fluid（blunt = Cd）。Euler、每 tick 2 步。只有球–板接觸：認證的指令路徑沒有代理接觸 |
-| 驅動擬合（`fit.py`） | 全虛擬機（`host/live.py` 的接線）串流隨機傾斜速率動作，θ̈ 上限的 s 在 [S_MIN, 60 mm] 抽（策略自己的範圍）；每 DOF 擬合 ẍ = ω²(u(t−T) − x) − 2ζωẋ（最小平方） |
-| 相機 | 120 fps、隨機相位；讀數 = 球心經主機的信念（setpoint 早 `LAG`）讀到板上 + 雜訊（px × mm/px）+ 校準偏差；延遲後才到主機，可能掉幀 |
-| Env（`env.py`） | `gymnasium.vector.VectorEnv`：每步一次 `mujoco.rollout`（全部 env、各自的物理變體），主機 tick／相機／控制在 numba `prange`（nogil）；沒有逐 env 的 Python。自動重置 SAME_STEP |
-| 學習（`sb3.py`、`overlap.py`、`train.py`） | Stable-Baselines3 PPO；`--overlap`：下一段 rollout 在執行緒裡以「這次更新開始時」凍結的策略收集，同時訓練這一段（落後一次更新，logprob 是行為策略的）。部署：`policy.py` 的 numpy actor 當 host/modes.py 的 Balance policy（`RLBalancer`） |
-
-## DR 稽核：佔位值清單（`docs/simulation.md`）與其他 ASSUMED
-
-| 項目（來源） | RL 怎麼處理 | 範圍 |
-|---|---|---|
-| 質量（OCCT × 密度，列印件佔位） | 隨機：姿態空間慣量 | ×(1 ± 0.10) |
-| 不在 CAD 裡的東西（螺栓、線材） | 併入慣量的 ±10 % | — |
-| 致動器擬合（kp、kv、td） | 隨機：每 DOF 的 ω、ζ、延遲（一組抽） | ω ±5 %、ζ ±4 %（1σ，截 2σ）；延遲 ±0.15 ms 共同 + ±0.1 ms 各 DOF |
-| 驅動器的積分 Ki | **不隨機**：Ki 只消掉重力下垂（0.033 mm、0.009°），τ ≈ 1 s，平衡頻寬（~1.3 Hz）內不起作用；水平誤差 ±1.5° 涵蓋它的量級 | — |
-| 馬達轉矩上限（電壓） | **不隨機、不建模**：閉迴路 Balance 在全機上（4 個情境 × 3 s，LQR 與 RL 各一）驅動負載峰值 0.46、24 000 個取樣沒有一個碰上限（p99 0.21–0.33）；只有 `rl.fit` 的隨機激勵（比任何策略都兇）短暫到 1.0 | — |
-| 1500 RPM 以上的極限環 | 不相關：閉迴路馬達峰值 449–460 RPM（激勵 776） | — |
-| 反射慣量 J0 | 經 ω、慣量 | 同上 |
-| 阻尼／關節摩擦（未建模） | 隨機：每曲柄庫倫摩擦 → 每 DOF frictionloss | 0–0.15 N·m／曲柄（§7 的反驅先驗） |
-| 失能驅動的反驅、定位力矩 | 不相關：Balance 只在通電時 | — |
-| 頂座鎖合軟度（weld） | 在擬合的閉迴路響應裡 | — |
-| 碰撞 μ（代理） | 不相關：沒有代理接觸 | — |
-| 球（`balance/ball.py`：除尺寸、質量外都是佔位） | 隨機 | 質量 ±5 %、k ±10 %、μ ×0.5–1.5、滾阻 ×0.5–2、扭轉 ×0.5–2、Cd ×0.7–1.3、e ×0.875–1.125 |
-| 相機延遲、雜訊（ASSUMED） | 隨機 | 10–40 ms、0.2–1 px |
-| 相機時戳 | 隨機 | ±1 ms |
-| 相機外參（位置、角度） | 隨機：讀數的固定偏差 | 位置 ±0.5 mm／軸 + 角度 ±0.2°（D·tan δ，任意方向） |
-| 掉幀（USB 遺失 1e-4、偵測漏失） | 隨機：每回合機率 | 0–2 % |
-| 平板水平／曲柄零點 | 隨機：水平誤差 | ±1.5°／軸 |
-| USB／CAN 時序抖動 | 併入延遲的 ±；每幀抖動只在全機評估裡 | — |
-
-**邊界上的表現**（R2 的 actor，`rl.robust`）：env 裡每個參數單獨放在邊界（其餘標稱）、256 回合：17 個邊界全部 0 掉落；最終誤差中位 0.45–0.62 mm（LQR 律 0.23–0.43；水平 1.5° 時 RL 0.52、LQR 1.41；雜訊 1 px：RL 0.86、LQR 0.73）。全機（12 個高爾夫抽樣 × 13 個邊界：kp ×0.9／1.1、kv ×0.92、td ×1.37、J0 ×1.1、球 k ×1.1、滾阻 ×2、相機 +0.5 mm／0.2°、時戳 +1 ms、延遲 40 ms、雜訊 1 px）：RL 每個邊界 0 掉落、11–12/12 沉降（同一個慢沉降的抽樣）、最終 rms 1.23–1.57 mm；LQR 12/12、1.26–1.83 mm。
+- **profile**（`rl/profiles.py`；機器差異只在這、在 run 的 config 檔）：oscar（utility QoS + nice 10、6 env 執行緒 + 2 torch、learner 在 MPS、collector 在 CPU、`caffeinate -i` 只在跑時、每 5 min checkpoint）、cloud（lane、run 目錄每次 checkpoint 同步到 S3）、gpu（MJX／Warp 後端，尚未做：env 的運算已是固定形狀陣列、無逐 env Python、顯式 RNG 鍵）。
+- **run 目錄**（`rl/run.py`）：config、manifest（git SHA、law 與 bank 的章、主機、續跑紀錄）、TensorBoard、`ckpt/latest`（SB3 模型含優化器 + teacher 與所有 RNG 的狀態，原子寫入）、progress／frontier jsonl、最佳 actor。續跑在迭代邊界，環境重開回合。
+- **蓋章**（`rl/law.py`）：law 的 `inputs` = 資產 + 機器覆寫 + 球 + `rl/fit.py` import 閉包的程式指紋；env、evaluate 不符就拒；actor 帶 law 的章。
 
 ## 數字（2026-10-21）
 
-**驅動擬合**（3 台機器樣本 × 6 s）：roll/pitch ω 326／327 rad/s、ζ 0.41、延遲 1.94／1.96 ms，殘差 0.008° / 訊號 6.9°；x/y ω 266／267、ζ 0.33；z ω 515、延遲 2.8 ms。
+**oscar 的 QoS**（1024 env，env-steps/s；6／8／10 執行緒）：預設 62k／72k／80k；nice 10 62k／70k／80k；utility 60k／68k／72k；`taskpolicy -b` 14k（E 核、節流，1/5）。**env**（全姿態、級聯驅動）：1 執行緒 15.2k（物理 55 µs、驅動核心 4.7 µs／env-step）、8 執行緒 72.8k：與舊 env 相同。**learner**（256² actor、512² critic）：CPU 401k samples/s、MPS 716k（1.8×）。端到端 oscar profile ≈ 31k env-steps/s（含 collector 推論、PPO 5 epoch）。
 
-**保真度**（LQR 在全機上平衡的軌跡，同一串設定點開迴路重播）：板傾斜誤差 0.028–0.030° rms（訊號 2.1–3.1°）；球位置誤差 offset 0.22–0.32 mm／2 s、flick（踢之後起算）1.1 mm／1 s。拿掉擬合的延遲（ω、ζ 保留）板傾斜一樣好（0.028°）：這個頻帶內延遲貢獻很小。**相機讀數**：env 的讀數模型對全機的幀（兩層壓克力、主機反投影）殘差 0.092 mm rms = 0.3 px 雜訊本身（0.093 mm），偏差 ≤ 0.006 mm。Euler + 每 tick 2 步與 implicitfast + 3 步一樣（0.03–0.4 mm），所以用前者（2.2 倍快）。
+**LQR 尺**（env，DR 開）：d 0／0.5 → 存活 100 %、d 1 → 91 %；前緣（小庫）> 40 mm 箱 81 %、20–40 36 %、10–20 14 %、< 10 mm 0。
 
-**Env 中的基準**（DR 開、256 回合）：hold-level 全部掉落（平均 1.2 s）；LQR 律 0 掉落、回報 425、最終誤差中位 1.40 mm。
-
-**PPO**（R2：3000 萬步、1024 env、雲端 c8g.8xlarge 半台、27 min；舊 3 步物理、舊 DR，actor 沒有章）：400 萬步就超過 LQR；最佳 actor 1024 回合 0 掉落、回報 440、最終誤差中位 0.75 mm。**run2**（本機 oscar，`--overlap`，800 萬步、4.4 min，現行 law `f1c55a17` 與 DR，actor 有章）：回報 439、最終誤差 1.23 mm。
-
-**全虛擬機成對評估**（R2 的 actor；montecarlo 200 抽中的 100 個高爾夫情境，Balancer vs actor 同抽同種子；一個 seed）：
-
-| | 沉降（Wilson 95 %） | 掉落 | 沉降中位／p90 s | 最終 rms 中位 mm |
-|---|---|---|---|---|
-| LQR（Balancer） | 100／100（96.3–100 %） | 0 | 0.769／1.195 | 1.63 |
-| RL | 99／100（94.6–99.8 %） | 0 | 0.784／1.227 | 1.14 |
-
-run2（同 100 抽）：沉降 99／100、掉落 0、最終 rms 中位 1.46 mm（LQR 1.63）、RL 較低 54／100：訓練短（800 萬步 vs 3000 萬步），差距縮小；長訓練要雲端。R2 成對：沉降 McNemar（1 個不一致）p = 1，分不出；最終 rms RL 較低 75／100（符號檢定 p = 6e-7），成對差中位 −0.32 mm（bootstrap 95 % −0.44…−0.25）。沉降差中位 −0.005 s；push 快 0.07 s，flick 慢 0.25 s。
-
-**sim-to-sim（同一個統計量）**：最後 0.5 s 的誤差 rms 中位，env 用 montecarlo 的抽樣範圍（延遲、雜訊、水平；其餘標稱）512 回合 → 全機 100 個：RL 0.88 → 1.14 mm（+0.25）、LQR 1.50 → 1.63 mm（+0.13）。
-
-**吞吐**（oscar，1024 env）：env 1 執行緒 16.4k、8 執行緒 71k env-steps/s（hold-level 動作；像策略的動作 ~54k：球在滾、接觸求解變貴）。PPO 端到端（同一時段交錯）：同步 25.5k、`--overlap` 33.3k（+30 %）、overlap + ReLU critic 128² 38.7k；400 萬步的回報 437／425／412（一個 seed）。剩下的界：oscar 的 10 核同時給 env（8 執行緒）與 learner（4 執行緒）；再來是物理（每 env-step 16 個 `mj_step`，球–板一個接觸 ~3.5 µs）。PufferLib 3.0 釘 gymnasium 0.29、numpy 1.26，與專案衝突，不用。
+R2（舊 tilt env、per-DOF 驅動）的歷史數字見 git 歷史（7b53f2aa 的本檔）：全機 99/100 沉降、rms 1.14 vs 1.63 mm。
 
 ## 待辦
 
-- 整片 Balance 錐的認證（`space/cone.py`，碰撞 session）→ cap 換成認證值。
-- 乒乓球：另一份 law（`rl.fit --ball pingpong`）與訓練。
-- 若全機差距變大：RMA 式的歷史編碼器；驅動飽和（快速動作）超出擬合區時加轉矩上限。
+- certify_box（碰撞 session）→ 取代暫用盒子，並算入驅動過衝。
+- ACCEL 變異即時標註、危機中途起始、GRU；PPO vs SAC；消融（傾斜族 vs 全姿態、速率 vs 設定點、煞車、SLEW vs 驅動限制、KF vs 歷史、100 vs 800 Hz）。
+- 驅動耦合的姿態依賴、速度項（最兇段 13.9 % 殘差）；曲柄摩擦進級聯。
+- JAX／MJX 後端與 parity 測試框架。
