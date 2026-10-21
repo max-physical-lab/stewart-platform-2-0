@@ -11,6 +11,7 @@ from host.host import Hold, Host
 from host.level import RAMP, Level
 from host.machine import Status
 from host.retlearn import Learner
+from catching.traj import Path  # (no segments: z0 at every t, speed 0)
 from host.returnbits import _pose
 
 
@@ -68,14 +69,6 @@ class Stub(Learner):  # pyright: ignore[reportIncompatibleVariableOverride] — 
                                      observe=lambda *a: {"t": 0.5, "v_in": 0, "v_out": 0}, sd=0.02)
         self.planner = SimpleNamespace(law="before", sig=None)  # pyright: ignore[reportAttributeAccessIssue] — stand-ins
         self.b_flight, self.b_seen = None, 0
-
-
-class Path:
-    def __init__(self, v):
-        self.v = v
-
-    def at(self, t, d=0):
-        return 0.0 if d else self.v
 
 
 def test_a_bounce_counted_between_frames_is_a_contact(rig_json):

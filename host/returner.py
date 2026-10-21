@@ -78,7 +78,7 @@ class Return(Learner, ReturnExt, ZoneAim, ReturnOff):
         self.kappa = Restitution(self.planner.law)
         self.aim, self.zone_q, self.zone_flight, self.zone_tried = np.zeros(3), None, None, 0  # (host/retzone.py)
         self.aim_used = 0.0
-        self.b_flight, self.b_seen = None, 0  # the flight and its bounces the contacts were counted to (retlearn)
+        self.b_flight, self.b_seen, self.learn_out = None, 0, None  # (retlearn: the contacts' count, a fit out)
         self.z_b = self.planner.z_b
         if base is not None and np.abs(np.asarray(base, float) - sheet_pose_ab(self.z_b, 0, 0, 0)).max() > 1e-6:
             raise ValueError(f"Return waits at the sheets' origin {sheet_pose_ab(self.z_b, 0, 0, 0)}, not {base}")
@@ -104,7 +104,7 @@ class Return(Learner, ReturnExt, ZoneAim, ReturnOff):
         self.last = -np.inf  # host time of the last plan tried
         self.info: dict = {}
         self.stats = {"tick_s": deque(maxlen=STATS), "plan_s": deque(maxlen=STATS), "plans": 0, "failed": 0,
-                      "jumps": 0, "binding": {}, "early": 0}
+                      "jumps": 0, "binding": {}, "early": 0, "learn_s": deque(maxlen=STATS)}
         self.early: dict | None = None  # the last launch's decision (`expect`)
 
     def set_target(self, target) -> None:
@@ -133,6 +133,7 @@ class Return(Learner, ReturnExt, ZoneAim, ReturnOff):
 
     def pose(self, t: float, host) -> np.ndarray:
         self.now = t
+        self._learnt(t)  # (a contact's fit back from the worker: host/retlearn.py)
         if self.approach is not None:
             plan, ta = self.approach
             if t - ta < plan.T:
@@ -222,24 +223,29 @@ class Return(Learner, ReturnExt, ZoneAim, ReturnOff):
             self.early = out
             return out
         out["commit"] = True
-        t_in = t + self.spec.plan_delay
+        out["planned"] = self._early(t, np.asarray(p, float), np.asarray(v, float))
+        self.early = out
+        return out
+
+    def _early(self, t: float, p, v) -> bool | None:
+        """The strike on a told launch, in force `early_delay` s after it (off the tick: catching/offtick.py)."""
+        t_in = t + self.spec.early_delay
         cut = t_in + self.spec.lag
+        assert self.paths is not None
         start = tuple(path_until(q, cut) for q in self.paths)
         t0 = time.perf_counter()
         if self.spec.zone:
             self._zone_reset(EARLY)
-        new, self.info = self.planner.plan(cut, start, t, np.asarray(p, float), np.asarray(v, float))
+        new, self.info = self.planner.plan(cut, start, t, p, v)
         if new is None and self.spec.zone:
-            new, self.info = self._zone(self.spec.zone, lambda: self.planner.plan(cut, start, t, np.asarray(p, float),
-                                                                                  np.asarray(v, float)), p, v, PER_TOLD)
+            new, self.info = self._zone(self.spec.zone, lambda: self.planner.plan(cut, start, t, p, v), p, v, PER_TOLD)
         self.stats["plan_s"].append(time.perf_counter() - t0)
-        if new is not None:
-            self.pending, self.phase = (t_in, (new.a, new.b, new.s), new), EARLY
-            self.aim_used = float(np.hypot(*self.aim[:2]))
-            self.stats["early"] += 1
-            out["planned"] = True
-        self.early = out
-        return out
+        if new is None:
+            return False
+        self.pending, self.phase = (t_in, (new.a, new.b, new.s), new), EARLY
+        self.aim_used = float(np.hypot(*self.aim[:2]))
+        self.stats["early"] += 1
+        return True
 
     def _plan(self, now: float) -> None:
         s, est = self.spec, self.flight.at(now)

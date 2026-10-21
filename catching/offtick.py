@@ -55,6 +55,8 @@ class OffTick:
                      "reset": True}
         self.stats.update(late=0, stale=0, busy=0, rtt_s=deque(maxlen=STATS), step_s=deque(maxlen=STATS),
                           step_t=deque(maxlen=STATS))
+        if (start := getattr(type(self), "off_started", None)) is not None:  # (a mode's own workers, started now)
+            start(self)
 
     def __getstate__(self) -> dict:
         """Pickled without its pipe (the live session's snapshot, host/snapshot.py): its next call takes this process's
@@ -67,6 +69,12 @@ class OffTick:
     def _aim(self, now: float, xy) -> None:
         due = now + self.spec.plan_delay  # pyright: ignore[reportAttributeAccessIssue]
         self._call("_aim", now, due, (now if self._off["mode"] == "proc" else due, xy))
+
+    def _early(self, t: float, p, v) -> bool | None:
+        """Return's told launch (host/returner.py `_early`): planned in the worker; known at once only in "proc"."""
+        before = self.__dict__.get("pending")
+        self._call("_early", t, t + self.spec.early_delay, (t, p, v))  # pyright: ignore[reportAttributeAccessIssue]
+        return self.__dict__.get("pending") is not before if self._off["mode"] == "proc" else None
 
     def _call(self, kind: str, now: float, due: float, args: tuple) -> None:
         o = self._off
@@ -177,9 +185,9 @@ def timed(host, catch) -> None:
         acc[0] += time.perf_counter() - t0 - o["waited"]
 
     def tick_(t: float, status):
-        t0 = time.perf_counter()
-        q = tick(t, status)
-        catch.stats["step_s"].append(time.perf_counter() - t0 + acc[0])
+        t0, w0 = time.perf_counter(), o["waited"]
+        q = tick(t, status)  # (a mode may wait for a worker in its tick too: Return's contact fits, host/retlearn.py)
+        catch.stats["step_s"].append(time.perf_counter() - t0 - (o["waited"] - w0) + acc[0])
         catch.stats["step_t"].append(t)
         acc[0] = 0.0
         return q

@@ -22,7 +22,7 @@ from host.flightkernel import PlanSurface
 
 from .traj import Seg
 
-_WORKER: dict = {}  # pid -> (process, connection): one per process, its kernels and tables loaded once
+_WORKER: dict = {}  # (pid, name) -> (process, connection): one of each per process, its kernels and tables loaded once
 _LOCK = threading.Lock()  # one start at a time (prestart's thread and the first call)
 TIMEOUT = 10.0  # s: no answer in this long (proc and model wait for one) is a stuck worker (a plan takes ≤ ~0.1 s)
 START = 120.0  # s: its start (numba's cache, the assets' tables; a cold cache compiles)
@@ -133,13 +133,13 @@ def _job(wire: Wire, Catch, fresh, cls, blob, kind, args, early, reset):
         state.update(getattr(cls, "off_promoted", promoted)(state))
         c.__dict__.update(state)
     before = {k: wire.dumps(v) for k, v in state.items()}
-    c.stats = {"plan_s": deque(), "plans": 0, "failed": 0, "jumps": 0, "binding": {}}
+    c.stats = {"plan_s": deque(), "plans": 0, "failed": 0, "jumps": 0, "binding": {}, "early": 0}
     t0 = time.perf_counter()
     getattr(cls, kind)(c, *args)
     dt = time.perf_counter() - t0
     out = {k: v for k, v in c.__dict__.items()
            if k not in ("stats", "flight") and (k not in before or wire.dumps(v) != before[k])}
-    return wire.dumps(out), dt, {k: c.stats[k] for k in ("plans", "failed", "jumps", "binding") if c.stats[k]}
+    return wire.dumps(out), dt, {k: c.stats[k] for k in ("plans", "failed", "jumps", "binding", "early") if c.stats[k]}
 
 
 def _serve(conn) -> None:
@@ -174,7 +174,7 @@ def reply(conn, timeout: float = TIMEOUT):
     """The worker's answer: its exception raised here with its traceback; a dead or silent worker raised as such."""
     try:
         if not conn.poll(timeout):
-            w = _WORKER.get(os.getpid())
+            w = _WORKER.get((os.getpid(), "plan"))
             raise WorkerError(f"no answer from the planner worker in {timeout} s (alive: {w is not None and w[0].is_alive()})")
         msg = conn.recv()
     except (EOFError, OSError) as e:
@@ -184,12 +184,13 @@ def reply(conn, timeout: float = TIMEOUT):
     return msg
 
 
-def worker():
+def worker(name: str = "plan"):
     """This process's worker (per pid: a forked child starts its own), started on first use and again if it died;
     stopped and joined at exit. The caller compares the connection it holds with this one: a new worker has no
-    segments (offwire.Wire), so the next call resets."""
+    segments (offwire.Wire), so the next call resets. "plan": the modes' plans (`_serve`); "calls": plain calls
+    (`_serve_calls`: host/retlearn.py's contact fits, kept off the planner's queue)."""
     with _LOCK:
-        return _worker()
+        return _worker(name)
 
 
 def prestart() -> None:
@@ -197,35 +198,47 @@ def prestart() -> None:
     threading.Thread(target=worker, name="planner-worker-start", daemon=True).start()
 
 
-def _worker():
+def _worker(name: str = "plan"):
     pid = os.getpid()
-    w = _WORKER.get(pid)
+    w = _WORKER.get((pid, name))
     if w is not None and w[0].is_alive():
         return w[1]
     if w is not None:
         w[1].close()
     ctx = mp.get_context("spawn")
     a, b = ctx.Pipe()
-    p = ctx.Process(target=_serve, args=(b,), daemon=True)
+    p = ctx.Process(target=_serve if name == "plan" else _serve_calls, args=(b,), daemon=True)
     p.start()
     b.close()
     if reply(a, START) != "ready":
         raise WorkerError("the planner worker did not start")
     if not _WORKER:
         atexit.register(_stop)
-    _WORKER[pid] = (p, a)
+    _WORKER[(pid, name)] = (p, a)
     return a
 
 
 def _stop() -> None:
-    w = _WORKER.pop(os.getpid(), None)
-    if w is None:
-        return
-    p, a = w
-    try:
-        a.send(None)
-    except (OSError, ValueError):
-        pass
-    p.join(2.0)
-    if p.is_alive():
-        p.terminate()
+    for key in [k for k in _WORKER if k[0] == os.getpid()]:
+        p, a = _WORKER.pop(key)
+        try:
+            a.send(None)
+        except (OSError, ValueError):
+            pass
+        p.join(2.0)
+        if p.is_alive():
+            p.terminate()
+
+
+def _serve_calls(conn) -> None:
+    """The "calls" worker: (function, args) in (a module-level function: pickled by name); (its result, its wall
+    time) out; an exception out as ("error", its traceback)."""
+    conn.send("ready")
+    while (msg := conn.recv()) is not None:
+        try:
+            fn, args = msg
+            t0 = time.perf_counter()
+            out = fn(*args)
+            conn.send((out, time.perf_counter() - t0))
+        except Exception:  # noqa: BLE001 — the host thread raises it (reply)
+            conn.send(("error", traceback.format_exc()))
