@@ -89,6 +89,7 @@ uv run python -m rl.fidelity                          # 縮減模型 vs 全機
 |---|---|---|---|
 | 精度梯度 −c·(\|e\|/R)²、速度 −c_v·\|v\|/1000 | Eschmann et al. 2024（RA-L, *Learning to Fly in Seconds*）、Kaufmann et al. 2023（Nature, *Champion-level drone racing*）：平方距離＋速度的稠密項；alive 鐘形在 ~2·20 mm 外是平的，板邊沒有梯度 | `precision`、`speed`（`rl/reward.py`） | 0（掃 2–3 個權重） |
 | 動作變化率 −c·Σ\|Δa\|²·dt，配 FOH | Rudin et al. 2022（CoRL, *Learning to Walk in Minutes*）的 action-rate 項（0.25·dt 量級，三點掃）；不加事後低通（會改變 actor 看到的動作） | `rate`、`hold: foh` | 0 |
+| CAPS：λ_T‖μ(s_t)−μ(s_{t+1})‖ + λ_S‖μ(s)−μ(s+ε)‖ | Mysore et al. 2021（ICRA, *Regularizing Action Policies for Smooth Control*）：平滑性加在策略本身，不在驅動前加低通；`rl/caps.py` 是 SB3 2.9.0 PPO.train（釘版本）加兩項，λ=0 時與 SB3 逐位元相同（測試） | `caps: {lt, ls, sigma}` | 關（λ≈0.002 起掃） |
 | 學習的狀態無關 log-std，起手 0.5、下限 | SB3／rsl_rl 的狀態無關 σ；下限防止 σ 塌到學不動（d3：σ 0.05 前緣 0） | `log_std_init`、`std_floor`（每次更新後 clamp） | −1.386（σ 0.25）、無下限 |
 | 報告：IQM、P(較好)、成對 bootstrap、分類 | Agarwal et al. 2021（NeurIPS, *Deep RL at the Edge of the Statistical Precipice*, rliable）；rliable 的 bootstrap 在 task 內重抽 run，這裡每設定一個 run、變異來自關卡，故重抽成對關卡（多種子時改 rliable 分層 bootstrap） | `rl/regret.py` `paired` | 開 |
 | 觀測加編碼器讀數的姿態（含讀取路徑模型） | 1.0 與 G474 的實際資料流（controller-g474 §5：每顆最新 0x31 與時戳每 tick 上送）；不知板子實際在哪，策略只能從自己 30 ms 的動作歷史猜驅動的落後與過衝（實測 1.6–2×） | `enc` | 開（`false` 為消融） |

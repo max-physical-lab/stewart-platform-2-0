@@ -215,3 +215,31 @@ def test_std_floor_clamps_only_below():
     assert np.allclose(P.log_std.exp().detach().numpy(), [0.05, 0.1, 0.5])
     floor_std(P, None)
     assert np.allclose(P.log_std.exp().detach().numpy(), [0.05, 0.1, 0.5])
+
+
+def test_caps_at_zero_is_sb3_ppo_and_its_terms_are_logged():
+    import copy
+
+    import torch as th
+    from stable_baselines3 import PPO
+    from stable_baselines3.common.callbacks import CallbackList
+    from stable_baselines3.common.env_util import make_vec_env
+
+    from rl import caps
+
+    m = PPO("MlpPolicy", make_vec_env("Pendulum-v1", n_envs=2, seed=0), n_steps=32, batch_size=16, n_epochs=2, seed=0)
+    _, cb = m._setup_learn(64, CallbackList([]))
+    env = m.get_env()
+    assert env is not None
+    m.collect_rollouts(env, cb, m.rollout_buffer, m.n_steps)
+    pol, opt, buf = copy.deepcopy(m.policy.state_dict()), copy.deepcopy(m.policy.optimizer.state_dict()), copy.deepcopy(m.rollout_buffer)
+    np.random.seed(1)
+    m.train()
+    ref = [p.detach().clone() for p in m.policy.parameters()]
+    m.policy.load_state_dict(pol)
+    m.policy.optimizer.load_state_dict(opt)
+    m.rollout_buffer, m._n_updates = buf, 0
+    np.random.seed(1)
+    caps.train(m, {"lt": 0.0, "ls": 0.0})
+    assert all(th.equal(a, b) for a, b in zip(ref, m.policy.parameters()))
+    assert m.logger.name_to_value["train/caps_t"] > 0 and m.logger.name_to_value["train/caps_s"] > 0

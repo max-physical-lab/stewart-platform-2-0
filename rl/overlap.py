@@ -60,6 +60,13 @@ def floor_std(policy, floor: float | None) -> None:
 class OverlapPPO(PPO):
     colored: Colored | None = None  # the exploration's temporal color (None: SB3's i.i.d. Gaussian)
     std_floor: float | None = None  # the learned state-independent σ never below it (boxes)
+    caps: dict | None = None  # CAPS smoothness terms (rl/caps.py; None: SB3's PPO update)
+
+    def train(self) -> None:
+        if self.caps is None:
+            return super().train()
+        from .caps import train
+        train(self, self.caps)
 
     def _collect(self, policy, buffer: RolloutBuffer) -> None:
         """SB3's collect_rollouts with `policy` (a frozen copy) instead of self.policy, no callbacks."""

@@ -195,7 +195,7 @@ def main(argv=None) -> None:
     if cfg.get("noise_beta"):  # colored exploration (an ablation): β 1 pink
         from .colored import Colored
         model.colored = Colored(cfg["envs"], 2 if cfg.get("action") == "tilt" else 6, cfg["noise_beta"], seed=cfg["seed"])
-    model.std_floor = cfg.get("std_floor")
+    model.std_floor, model.caps = cfg.get("std_floor"), cfg.get("caps")
     if cfg.get("kl_target"):  # SB3's load rebuilds lr_schedule: a resumed run takes its lr from the loop's state
         model.lr_schedule = AdaptiveLR((ck[1].get("lr") if ck is not None else None) or cfg["lr"], cfg["kl_target"])
     model.learn_overlapped(int(cfg["steps"]), on_iteration=loop, reset=ck is None)
