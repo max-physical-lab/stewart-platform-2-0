@@ -41,8 +41,9 @@ class KFSpec:
     bias_walk: float = 50.0  # mm/s² per √s, how fast the bias may drift
     v0: float = 500.0  # mm/s, initial velocity uncertainty
     b0: float = 300.0  # mm/s², initial bias uncertainty (~2.4° of level error)
-    adapt_scale: float = 1.0  # × the σ the frames show that the gain is told (the controller wants more smoothing than the noise alone)
-    adapt: float = 0.0  # per frame: how fast the measurement noise follows what three successive frames show (≥ meas_mm; 0: fixed)
+    adapt: float = 0.02  # per frame: how fast the measurement noise follows what three successive frames show (≥ meas_mm; 0: fixed)
+    adapt_scale: float = 2.0  # × the σ the frames show that the gain is told: the loop wants more smoothing than the noise alone
+    #   (noise 2–4 px: 20 % of the Monte Carlo settles with meas_mm alone, 99 % at 2×, 100 % at 3×; nominal unchanged at 2×)
 
 
 def ball_accel(pose, k: float) -> np.ndarray:
