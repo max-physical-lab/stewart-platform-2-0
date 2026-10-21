@@ -32,19 +32,21 @@ from .policy import Actor, RLBalancer
 _actor: dict = {}
 
 
-def _init(path: str) -> None:
-    _actor["a"] = Actor.load(Path(path))
+def _init(path: str, mach: dict | None = None) -> None:
+    _actor["a"], _actor["m"] = Actor.load(Path(path)), mach or {"servo": None, "j0": None}
 
 
 def _rl(nominal, plant, control):
     return RLBalancer(_actor["a"], pivot(plant), control.tilt_max)
 
 
-def trial(args) -> dict:
+def trial(args, perturb=None) -> dict:
+    """One draw, the Balancer then the actor; `perturb`: the truth off the nominal for both (balance/perturb.py)."""
     i, case, ball, cam = args
     out = {"i": i, "case": case, "latency": cam.latency, "noise_px": cam.noise_px}
     for name, pol in (("lqr", None), ("rl", _rl)):
-        m, _ = run(case, ball, camera=cam, seed=i, policy=pol)
+        mach = _actor["m"]
+        m, _ = run(case, ball, camera=cam, seed=i, policy=pol, perturb=perturb, servo=mach["servo"], j0=mach["j0"])
         out[name] = {k: m[k] for k in ("settle", "lost", "max_r", "final_rms", "peak_tilt")}
     return out
 
@@ -80,10 +82,12 @@ def main(argv=None) -> None:
     ap.add_argument("-j", type=count, default=None)
     ap.add_argument("-o", type=Path, default=None)
     a = ap.parse_args(argv)
-    L.load()  # refused when the RL model is stale against the machine
+    law = L.load()  # refused when the RL model is stale against the machine
+    Actor.load(a.actor).check(law)  # and an actor trained on another law
+    mach = law.get("machine")
     rng = np.random.default_rng(a.seed)
     jobs = [(i, *d) for i in range(a.n) if (d := draw(rng))[1] == "golf"]
-    with ProcessPoolExecutor(a.j or workers(), initializer=_init, initargs=(str(a.actor),)) as ex:
+    with ProcessPoolExecutor(a.j or workers(), initializer=_init, initargs=(str(a.actor), mach)) as ex:
         trials = list(ex.map(trial, jobs))
     res = {"actor": str(a.actor), "n_draws": a.n, "seed": a.seed, "summary": summarize(trials), "trials": trials}
     out = a.o or a.actor.parent / "vm_eval.json"

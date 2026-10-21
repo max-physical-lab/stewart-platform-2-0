@@ -16,6 +16,8 @@ Balancer's limits on its rate w (balance/control.py `_call_py`):
 - θ̈ ≤ lift·g/max(s, s_min): the rate changes by at most θ̈·dt (the ball
   s mm out must not be thrown off a plate falling faster than g);
 - n integrates and is clipped at sin(cap).
+In the Balancer's own units (a = n·g/(1+k), its w = ṅ·g/(1+k)) these are its
+operations; tests/test_rl_parts.py drives both with the same rate commands.
 These keep the tilt continuous (the drives follow it: the region the RL
 drive model is fitted and validated in, rl/fit.py).
 
@@ -29,15 +31,21 @@ import math
 import numba
 import numpy as np
 
+from balance.control import ControlSpec
 from balance.estimator import G_MM
 from balance.kinkernel import DEG
+from host.rate import RATE
 from source.jitcache import fresh
 
 fresh(__file__)
 
-SLEW = 100.0  # deg/s: the Balancer's ControlSpec.slew
-LIFT = 0.5  # × g: ControlSpec.lift
-S_MIN = 10.0  # mm: ControlSpec.s_min
+_SPEC = ControlSpec()
+SLEW, LIFT, S_MIN = _SPEC.slew, _SPEC.lift, _SPEC.s_min  # deg/s, × g, mm: the Balancer's own limits
+TILT_MAX = _SPEC.tilt_max  # deg: the Balancer's spec cap (the ball's certified cap may be lower)
+POLICY_HZ = 100  # decisions per second (the camera gives 120 frames/s)
+PER = int(round(RATE / POLICY_HZ))  # host ticks per decision
+if PER * POLICY_HZ != RATE:
+    raise ValueError(f"host rate {RATE} Hz is not a multiple of the policy's {POLICY_HZ} Hz")
 
 
 @numba.njit(cache=True, inline="always")
@@ -62,11 +70,8 @@ def advance(n, w, a0, a1, s, dt, cap_sin, slew, lift, s_min):
     w[0], w[1] = w[0] + d0, w[1] + d1
     n0, n1 = n[0] + w[0] * dt, n[1] + w[1] * dt
     nn = math.hypot(n0, n1)
-    if nn > cap_sin:
+    if nn > cap_sin:  # clipped at the cap, the rate kept (the Balancer's `_clip(a + w·dt, a_cap)`)
         n0, n1 = n0 * cap_sin / nn, n1 * cap_sin / nn
-        r = (w[0] * n0 + w[1] * n1) / cap_sin  # the rate into the cap stops there
-        if r > 0.0:
-            w[0], w[1] = w[0] - r * n0 / cap_sin, w[1] - r * n1 / cap_sin
     n[0], n[1] = n0, n1
 
 

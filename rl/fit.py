@@ -14,8 +14,10 @@ a position actuator kp = M·ω², kv = 2ζω·M, fed the setpoint T late.
 
     uv run python -m rl.fit [--seeds 3] [--duration 6] [--servo refit.json]
 
-`--servo`: the drive a sysid refit describes (ident/validate.py refit_world's
-Plant(servo=…)); the law is stamped with it (rl/law.py).
+`--servo`: the drive a sysid refit describes (ident/validate.py refit_world →
+ident/sim.py World: {"servo": Plant(servo=…)'s dict, "j0": kg·m²}, or a bare
+servo dict); the machine, the filter's lag (fit_lag) and the law's stamp all
+use it (rl/law.py).
 """
 
 from __future__ import annotations
@@ -31,6 +33,7 @@ from scipy.optimize import least_squares
 from balance.control import pivot
 from balance.loop import fit_lag
 from balance.plant import MM, Plant
+from balance.whatif import set_j0
 from host.dynamics import Dynamics
 from host.host import Follow, Host, LAG
 from host.machine import machine_clocks, wired
@@ -43,6 +46,8 @@ from .tilt import LIFT, SLEW, S_MIN, advance, pose
 SAMPLE = 5  # plant steps (DT 1e-4) between recorded samples
 APPROACH = 1.0  # s: pose 0 -> home, smoothstep, before the excitation
 ACTION_TAU = 0.05  # s: the random actions' correlation time (AR(1) at the 100 Hz policy rate)
+S_SPAN = (S_MIN, 60.0)  # mm: the ball distances the excitation's θ̈ cap is drawn from (lift·g/max(s, S_MIN):
+#   the policy's own range, down to S_MIN where it is loosest)
 
 
 def excitation(seed: int, duration: float, cap: float, c, base, rate: float = RATE) -> np.ndarray:
@@ -52,20 +57,25 @@ def excitation(seed: int, duration: float, cap: float, c, base, rate: float = RA
     n, w, a = np.zeros(2), np.zeros(2), np.zeros(2)
     rho = np.exp(-0.01 / ACTION_TAU)
     out = np.empty((ticks, 6))
+    s = S_SPAN[0]
     for i in range(ticks):
         if i % per == 0:
             a = rho * a + np.sqrt(1 - rho ** 2) * rng.normal(0, 0.8, 2)
-        advance(n, w, float(a[0]), float(a[1]), 30.0, 1 / rate, np.sin(np.radians(cap)), SLEW, LIFT, S_MIN)
+        if i % (10 * per) == 0:
+            s = float(rng.uniform(*S_SPAN))
+        advance(n, w, float(a[0]), float(a[1]), s, 1 / rate, np.sin(np.radians(cap)), SLEW, LIFT, S_MIN)
         out[i] = pose(n, c, base)
     return out
 
 
-def record(seed: int, duration: float, servo: dict | None = None, ball: str = "golf") -> dict:
+def record(seed: int, duration: float, mach: dict, ball: str = "golf") -> dict:
     """The live machine of `seed` streaming excitation(seed): t, setpoint, pose (sampled every SAMPLE steps), its geometry."""
     rng = np.random.default_rng(seed)
     abs0 = rng.uniform(0, 2 * np.pi, 6)
     clocks, tim = machine_clocks(rng)
-    p = Plant(ball, clocks=clocks, abs0=abs0, servo=servo)
+    p = Plant(ball, clocks=clocks, abs0=abs0, servo=mach["servo"])
+    if mach["j0"] is not None:
+        set_j0(p, mach["j0"])
     machine, link = wired(p, tim, rng)
     if p.tilt_cap is None:
         raise RuntimeError(f"no certified tilt cap for {ball}: run `npm run space`")
@@ -89,6 +99,7 @@ def record(seed: int, duration: float, servo: dict | None = None, ball: str = "g
             ts.append(p.t)
             us.append(host.setpoint.copy())
             xs.append(p.pose())
+
     g = p.m.geom("plate")
     plate = {"center": (p.m.body("plate").pos / MM).tolist(), "radius": float(g.size[0] / MM),
              "half": float(g.size[1] / MM), "z": float(g.pos[2] / MM), "top": float(p.plate_top)}
@@ -130,10 +141,12 @@ def fit_dof(runs: list[dict], j: int) -> dict:
             "rms": float(np.sqrt(np.mean(sol.fun ** 2))), "signal_rms": float(np.sqrt(np.mean(sig ** 2)))}
 
 
-def inertia(rig: dict, base) -> list[float]:
-    """diag of the pose-space inertia Jqᵀ·M·Jq at `base` (kg, kg·m²; drives reflected as armature)."""
+def inertia(rig: dict, base) -> tuple[list[float], list[float]]:
+    """(diag of the pose-space inertia Jqᵀ·M·Jq at `base` (kg, kg·m²; drives reflected as armature),
+    Σ_j |∂q_j/∂x_i| per pose DOF: a crank friction τ seen by DOF i is τ times this (rl/model.py `friction`))."""
     m = Dynamics(rig).model(np.asarray(base, float))
-    return np.diag(m["Jq"].T @ m["M"] @ m["Jq"]).tolist()
+    J = m["Jq"]
+    return np.diag(J.T @ m["M"] @ J).tolist(), np.abs(J).sum(0).tolist()
 
 
 def main(argv=None) -> None:
@@ -144,16 +157,17 @@ def main(argv=None) -> None:
     ap.add_argument("--servo", type=Path, help="the refit drive (JSON dict for Plant(servo=…))")
     ap.add_argument("-o", type=Path, default=L.LAW)
     a = ap.parse_args(argv)
-    servo = json.loads(a.servo.read_text()) if a.servo else None
+    mach = L.machine(json.loads(a.servo.read_text()) if a.servo else None)
     t0 = time.time()
-    runs = [record(s, a.duration, servo, a.ball) for s in range(a.seeds)]
+    runs = [record(s, a.duration, mach, a.ball) for s in range(a.seeds)]
     dofs = {d: fit_dof(runs, j) for j, d in enumerate(L.DOFS[:5])}
     dofs["yaw"] = {**dofs["roll"], "note": "not excited (yaw 0 in the tilt family): roll's"}
     rig = json.loads((L.ASSETS / "rig.json").read_text())
     r0 = runs[0]
-    law = {"inputs": L.inputs(servo, a.ball), "ball": a.ball, "servo": servo, "rate": RATE, "belief_lag": LAG,
-           "kf_lag": fit_lag(a.ball)["tau"], "cap": r0["cap"], "pivot": r0["c"], "base": r0["base"],
-           "inertia": inertia(rig, r0["base"]), "plate": r0["plate"], "dofs": dofs, "seeds": a.seeds, "duration": a.duration,
+    M, jsum = inertia(rig, r0["base"])
+    law = {"inputs": L.inputs(mach, a.ball), "ball": a.ball, "machine": mach, "rate": RATE, "belief_lag": LAG,
+           "kf_lag": fit_lag(a.ball, servo=mach["servo"], j0=mach["j0"])["tau"], "cap": r0["cap"], "pivot": r0["c"], "base": r0["base"],
+           "inertia": M, "jq_abs_sum": jsum, "plate": r0["plate"], "dofs": dofs, "seeds": a.seeds, "duration": a.duration,
            "fit_wall_s": round(time.time() - t0, 1)}
     L.save(law, a.o)
     for d, v in dofs.items():

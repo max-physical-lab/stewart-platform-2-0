@@ -38,6 +38,13 @@ class DRSpec:
     mu: tuple[float, float] = (0.5, 1.5)  # × μ: not narrowed by any measurement (§7)
     roll: tuple[float, float] = (0.5, 2.0)  # × rolling resistance [placeholder]
     cd: tuple[float, float] = (0.7, 1.3)  # × Cd [placeholder]
+    restitution: tuple[float, float] = (0.875, 1.125)  # × e [placeholder: golf 0.80 → 0.70–0.90]
+    spin: tuple[float, float] = (0.5, 2.0)  # × torsional friction [placeholder]
+    friction_nm: tuple[float, float] = (0.0, 0.15)  # per crank [assumed]: §7's back-drive friction prior (0.146 N·m = gravity at home)
+    cam_mm: float = 0.5  # uniform ±, per axis: the ball camera's position error (§7: 0.2 mm assumed real; balance/perturb.py cam_mm)
+    cam_deg: float = 0.2  # uniform ±: its axis error (§7: 0.1° assumed real; perturb's cam_deg), as the reading's offset D·tan δ
+    #   (D the camera-to-ball distance) in a random direction
+    drop: float = 0.02  # per-episode frame-drop probability, uniform in [0, drop] (USB loss 1e-4 ASSUMED, missed detections unknown)
     pool: int = 64  # physics variants per env instance
     on: bool = True  # False: every env the nominal law (evaluation of the nominal)
 
@@ -51,6 +58,8 @@ class Episode:
     stamp: np.ndarray = field(default_factory=lambda: np.zeros(0))  # s
     ddelay: np.ndarray = field(default_factory=lambda: np.zeros((0, 6)))  # s, per joint
     variant: np.ndarray = field(default_factory=lambda: np.zeros(0, np.int64))
+    cam_bias: np.ndarray = field(default_factory=lambda: np.zeros((0, 2)))  # mm, added to every reading
+    drop: np.ndarray = field(default_factory=lambda: np.zeros(0))  # probability a frame never reaches the host
 
 
 def physics(spec: DRSpec, rng: np.random.Generator) -> list[Draw]:
@@ -59,15 +68,26 @@ def physics(spec: DRSpec, rng: np.random.Generator) -> list[Draw]:
     u = rng.uniform
     return [Draw(omega=1 + float(_tn(rng, spec.omega)), zeta=1 + float(_tn(rng, spec.zeta)),
                  inertia=1 + u(-spec.inertia, spec.inertia), ball_mass=1 + u(-spec.ball_mass, spec.ball_mass),
-                 ball_k=1 + u(-spec.ball_k, spec.ball_k), mu=u(*spec.mu), roll=u(*spec.roll), cd=u(*spec.cd))
+                 ball_k=1 + u(-spec.ball_k, spec.ball_k), mu=u(*spec.mu), roll=u(*spec.roll), cd=u(*spec.cd),
+                 restitution=u(*spec.restitution), spin=u(*spec.spin), friction=u(*spec.friction_nm))
             for _ in range(spec.pool)]
 
 
-def episode(spec: DRSpec, rng: np.random.Generator, n: int, nvariants: int) -> Episode:
+def episode(spec: DRSpec, rng: np.random.Generator, n: int, nvariants: int, cam_dist_mm: float = 0.0) -> Episode:
     if not spec.on:
         mid = 0.5 * (spec.latency_ms[0] + spec.latency_ms[1]) * 1e-3
-        return Episode(np.full(n, mid), np.full(n, 0.3), np.zeros((n, 2)), np.zeros(n), np.zeros((n, 6)), np.zeros(n, np.int64))
+        return Episode(np.full(n, mid), np.full(n, 0.3), np.zeros((n, 2)), np.zeros(n), np.zeros((n, 6)), np.zeros(n, np.int64),
+                       np.zeros((n, 2)), np.zeros(n))
     common = _tn(rng, spec.delay_ms * 1e-3, n)
     return Episode(rng.uniform(*spec.latency_ms, n) * 1e-3, rng.uniform(*spec.noise_px, n),
                    rng.uniform(-spec.level_deg, spec.level_deg, (n, 2)), rng.uniform(-1, 1, n) * spec.stamp_ms * 1e-3,
-                   common[:, None] + _tn(rng, spec.delay_leg_ms * 1e-3, (n, 6)), rng.integers(nvariants, size=n))
+                   common[:, None] + _tn(rng, spec.delay_leg_ms * 1e-3, (n, 6)), rng.integers(nvariants, size=n),
+                   rng.uniform(-spec.cam_mm, spec.cam_mm, (n, 2)) + _tilt_offset(rng, spec.cam_deg, cam_dist_mm, n),
+                   rng.uniform(0, spec.drop, n))
+
+
+def _tilt_offset(rng, deg: float, dist: float, n: int) -> np.ndarray:
+    """(n, 2) mm: a camera axis off by up to ±deg reads the ball D·tan δ off, in some direction."""
+    r = dist * np.tan(np.radians(rng.uniform(-deg, deg, n)))
+    a = rng.uniform(0, 2 * np.pi, n)
+    return np.stack([r * np.cos(a), r * np.sin(a)], 1)

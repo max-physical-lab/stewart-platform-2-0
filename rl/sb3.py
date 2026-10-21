@@ -59,6 +59,7 @@ class Vec(VecEnv):
         return [getattr(self.env, method_name)(*args, **kwargs)]
 
     def env_is_wrapped(self, wrapper_class, indices=None):
+        del wrapper_class  # SB3's signature: nothing here is wrapped
         return [False] * len(self._idx(indices))
 
     def _idx(self, indices):

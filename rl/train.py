@@ -1,6 +1,6 @@
 """PPO (Stable-Baselines3) on the Balance env; the deterministic actor evaluated against hold-level and the LQR law.
 
-    uv run python -m rl.train [--steps 2e7] [--envs 256] [--threads 8] [-o design/out/rl/run]
+    uv run --group rl python -m rl.train [--steps 2e7] [--envs 256] [--threads 8] [-o design/out/rl/run]
 
 Writes <out>/model.zip (SB3), <out>/actor.json (the deployed actor, rl/policy.py), <out>/progress.jsonl
 (per evaluation: env-steps, wall, env-steps/s, time in the env vs the learner, the eval) and <out>/summary.json.
@@ -34,6 +34,7 @@ class Every(BaseCallback):
         self.out, self.every, self.eval_env, self.episodes = out, every, eval_env, episodes
         self.next, self.t0, self.env_s = every, time.time(), 0.0
         self.best = -np.inf
+        self.law = eval_env.law["inputs"]
 
     def _on_rollout_start(self) -> None:
         self._r0 = time.time()
@@ -50,7 +51,7 @@ class Every(BaseCallback):
         if model.num_timesteps < self.next:
             return True
         self.next += self.every
-        actor = Actor(*actor_weights(self.model))
+        actor = Actor(*actor_weights(self.model), law=self.law)
         ev = evaluate(self.eval_env, actor, self.episodes, seed=12345)
         wall = time.time() - self.t0
         row = {"steps": model.num_timesteps, "wall_s": round(wall, 1), "env_steps_per_s": round(model.num_timesteps / wall),
@@ -105,7 +106,7 @@ def main(argv=None) -> None:
     else:
         model.learn(total_timesteps=int(a.steps), callback=cb)
     wall = time.time() - t0
-    best = Actor.load(a.o / "actor.json") if (a.o / "actor.json").exists() else Actor(*actor_weights(model))
+    best = Actor.load(a.o / "actor.json") if (a.o / "actor.json").exists() else Actor(*actor_weights(model), law=law["inputs"])
     final = evaluate(eval_env, best, 4 * a.eval_episodes, seed=777)
     summary = {"law": law["inputs"], "args": {k: str(v) for k, v in vars(a).items()}, "wall_s": round(wall, 1),
                "env_steps_per_s": round(a.steps / wall), "env_share": round(cb.env_s / wall, 3), "baselines": base,

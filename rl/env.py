@@ -3,7 +3,7 @@
 Per step (100 Hz) for the whole batch: the host's 8 ticks (rl/kernels.py
 host_ticks: frames → the host's own filter → the Balancer's tilt limits →
 setpoints), the actuator inputs (`controls`), one `mujoco.rollout` call over
-every env (24 substeps each, its thread pool; each env its physics variant,
+every env (per·SUBSTEPS = 16 substeps each, its thread pool; each env its physics variant,
 rl/dr.py), the camera's frames (`expose`). No per-env Python in a step;
 resets are vectorized over the envs that end.
 
@@ -39,11 +39,10 @@ from .kernels import FRAMES, RING, controls, expose, host_ticks, truth
 from .kf import Batch
 from .model import POSE_OF_JOINT, SI, SUBSTEPS, ball_of, build, home_qpos
 from .starts import Starts
-from .tilt import LIFT, SLEW, S_MIN
+from .tilt import LIFT, POLICY_HZ, SLEW, S_MIN, TILT_MAX
 
 OBS_ACTOR, OBS_CRITIC = 14, 12
 EPISODE = 5.0  # s
-POLICY_HZ = 100
 SCALE_E = 10.0  # mm: the reward's position scale
 OFF = 20.0  # penalty when the ball leaves
 
@@ -76,7 +75,8 @@ class BalanceEnv(gym.vector.VectorEnv):
         self.ball_qadr, self.ball_dadr = m.joint("ball").qposadr[0], m.joint("ball").dofadr[0]
         self.base = np.asarray(lw["base"], float)
         self.c = np.asarray(lw["pivot"], float)
-        self.cap_sin = float(np.sin(np.radians(lw["cap"])))
+        self.cap_deg = min(TILT_MAX, lw["cap"])  # the Balancer's: min(spec, the ball's certified cap) (balance/scenarios.py)
+        self.cap_sin = float(np.sin(np.radians(self.cap_deg)))
         pl = lw["plate"]
         self.center, self.top = np.asarray(pl["center"], float), float(pl["top"])
         self.ball = ball_of(lw)
@@ -84,7 +84,8 @@ class BalanceEnv(gym.vector.VectorEnv):
         cam = Camera(json.loads((L.ASSETS / "rig.json").read_text()))
         self.fps = float(json.loads((L.ASSETS / "rig.json").read_text())["camera"]["fps"])
         z_ball = self.center[2] + self.base[2] + self.top + self.rb
-        self.mm_per_px = float(abs((z_ball - cam.eye[2]) / cam.dir[2]) / cam.f)
+        self.cam_dist = float(abs((z_ball - cam.eye[2]) / cam.dir[2]))  # mm, camera to a ball on the plate's center
+        self.mm_per_px = self.cam_dist / cam.f
         self.delay0 = np.array([lw["dofs"][n]["delay"] for n in ("x", "y", "z", "yaw", "pitch", "roll")])
         B = num_envs
         self.template = np.empty(self.nstate)
@@ -118,10 +119,10 @@ class BalanceEnv(gym.vector.VectorEnv):
         if not len(idx):
             return
         k = len(idx)
-        ep = episode(self.dr, self.rng, k, len(self.models))
+        ep = episode(self.dr, self.rng, k, len(self.models), self.cam_dist)
         if not len(self.ep.latency):
-            self.ep = episode(self.dr, self.rng, self.num_envs, len(self.models))
-        for f in ("latency", "noise_px", "level", "stamp", "ddelay", "variant"):
+            self.ep = episode(self.dr, self.rng, self.num_envs, len(self.models), self.cam_dist)
+        for f in ("latency", "noise_px", "level", "stamp", "ddelay", "variant", "cam_bias", "drop"):
             getattr(self.ep, f)[idx] = getattr(ep, f)
         self.delays[idx] = np.maximum(0.0, self.delay0 + ep.ddelay)
         self.noise_mm[idx] = ep.noise_px * self.mm_per_px
@@ -140,6 +141,7 @@ class BalanceEnv(gym.vector.VectorEnv):
         self.prev_pos[idx] = self._truth(idx)[0]
 
     def reset(self, *, seed: int | None = None, options=None):
+        del options  # the gymnasium signature; this env takes none
         if seed is not None:
             self.rng = np.random.default_rng(seed)
             self.starts.rng = self.rng
@@ -175,7 +177,8 @@ class BalanceEnv(gym.vector.VectorEnv):
         st = self.st
         self.S = st[:, -1].copy()
         rz = self.rng.standard_normal((B, 8, 2))
-        expose(st, 1, self.tick0, self.tick / self.sub, self.nexp, self.fps, self.ep.latency, self.ep.stamp, self.noise_mm,
+        ru = self.rng.uniform(size=(B, 8))
+        expose(st, 1, self.tick0, self.tick / self.sub, self.nexp, self.fps, self.ep.latency, self.ep.stamp, self.noise_mm, self.ep.cam_bias, self.ep.drop, ru,
                lw["belief_lag"], self.tick, self.ring, self.center, self.top, self.rb, rz, self.fq, self.fn)
         clock("camera")
         self.tick0 += self.per

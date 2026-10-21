@@ -46,6 +46,7 @@ from .loop import Trial, fit_lag
 from .perturb import Perturb, apply_plant, host_camera, tilt_cap, truth_ball
 from .plant import Plant
 from .sensor import CameraSpec
+from .whatif import set_j0
 
 ROOT = Path(__file__).resolve().parent.parent
 SETTLE_MM = 5.0
@@ -76,16 +77,17 @@ NAMED = {
     "level": {"kind": "level", "level": [1.5, -1.0]},
 }
 
-_LAG: dict[tuple, float] = {}  # (ball, the build products' stamp) -> tau: a rebuilt stewart.xml is fitted anew
+_LAG: dict[tuple, float] = {}  # (ball, the build products' stamp, the drive) -> tau: a rebuilt stewart.xml or a refit drive is fitted anew
 _LAG_LOCK = threading.Lock()  # the live session's thread and the /api/ runs' fit concurrently
 
 
-def lag(ball: str) -> float:
+def lag(ball: str, servo: dict | None = None, j0: float | None = None) -> float:
     built = stamp()  # before the plant reads stewart.xml
-    with _LAG_LOCK:  # one fit per (ball, build), whoever asks
-        tau = _LAG.get((ball, built))
+    key = (ball, built, json.dumps(servo, sort_keys=True), j0)
+    with _LAG_LOCK:  # one fit per (ball, build, drive), whoever asks
+        tau = _LAG.get(key)
         if tau is None:
-            tau = _LAG[ball, built] = fit_lag(ball)["tau"]
+            tau = _LAG[key] = fit_lag(ball, servo=servo, j0=j0)["tau"]
             for k in [k for k in _LAG if k[1] != built]:
                 del _LAG[k]  # an older build's: never asked again
     return tau
@@ -93,19 +95,23 @@ def lag(ball: str) -> float:
 
 def run(case: dict, ball: str = "golf", camera: CameraSpec | None = None, kf: KFSpec = KFSpec(),
         control: ControlSpec = ControlSpec(), seed: int = 0, duration: float = DURATION,
-        belief: str = "lagged", perturb: Perturb | None = None, policy=None) -> tuple[dict, dict]:
+        belief: str = "lagged", perturb: Perturb | None = None, policy=None, servo: dict | None = None,
+        j0: float | None = None) -> tuple[dict, dict]:
     """One trial: (metrics, log). `policy`: (nominal ball, plant, control) -> the host's Balance policy
-    (host/modes.py Policy; e.g. rl/policy.py RLBalancer); None: the Balancer of `control`."""
+    (host/modes.py Policy; e.g. rl/policy.py RLBalancer); None: the Balancer of `control`. `servo`, `j0`: a refit
+    machine's drive (ident/sim.py World's), the host's filter lag fitted on it."""
     pt = perturb or Perturb()  # the truth off the nominal the host plans with (balance/perturb.py)
     nominal = BALLS[ball]
     truth = truth_ball(nominal, pt)
-    p = Plant(truth)
+    p = Plant(truth, servo=servo)
+    if j0 is not None:
+        set_j0(p, j0)
     apply_plant(p, pt)
     cap = tilt_cap(p, nominal)
     control = replace(control, tilt_max=control.tilt_max if cap is None else min(control.tilt_max, cap))  # certified at home, per ball
     camera = replace(CameraSpec() if camera is None else camera, stamp=pt.stamp_ms * 1e-3)
     law = Balancer(nominal.k, pivot(p), control) if policy is None else policy(nominal, p, control)
-    trial = Trial(p, law, camera=camera, kf=kf, lag=lag(ball),
+    trial = Trial(p, law, camera=camera, kf=kf, lag=lag(ball, servo, j0),
                   seed=seed, level=tuple(case.get("level", (0.0, 0.0))), base=tuple(p.home), belief=belief,
                   host_ball=nominal, host_cam=host_camera(Camera(p.rig), pt) if pt.cam_mm or pt.cam_deg else None)
     trial.run(trial.t_base - p.t + WARMUP)  # no ball yet: home, then held there

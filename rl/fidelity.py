@@ -34,6 +34,7 @@ from balance.scenarios import WARMUP, lag
 
 from . import law as L
 from .model import POSE_OF_JOINT, SI, SUBSTEPS, build
+from .kernels import plate_local
 from .replay import controls
 
 CASES = {"offset": {"xy": (60.0, -40.0)}, "offset2": {"xy": (-40.0, 30.0)}, "flick": {"speed": 400.0, "angle": 30.0}}
@@ -66,7 +67,28 @@ def record(case: str, duration: float = 3.0, seed: int = 0, ball: str = "golf") 
         if p.s % 5 == 0:
             v = p.view()
             truth.append((p.t, *p.pose(), *v.qpos[qa:qa + 7], *v.qvel[da:da + 6]))
-    return {"ticks": np.array(ticks), "truth": np.array(truth)}
+    frames = [(f.t, *f.xy) for f in tr.mode.frames if f.xy is not None]
+    return {"ticks": np.array(ticks), "truth": np.array(truth), "frames": np.array(frames).reshape(-1, 3)}
+
+
+def camera(law: dict, rec: dict) -> dict:
+    """The env's reading model (rl/kernels.py expose: the ball's center read onto the plate the host believes in, the
+    setpoint `belief_lag` earlier) against the full machine's frames (pixels through both acrylic slabs, back-projected
+    by the host): the residual is what the env's camera leaves out besides its noise. mm."""
+    tk, tr, fr = rec["ticks"], rec["truth"], rec["frames"]
+    fr = fr[(fr[:, 0] >= tr[0, 0]) & (fr[:, 0] <= tr[-1, 0])]
+    pl = law["plate"]
+    res = []
+    for t, x, y in fr:
+        i = max(0, int(np.searchsorted(tk[:, 0], t - law["belief_lag"] - 1e-12, side="right")) - 1)
+        sp = tk[i, 1:]
+        ball = [np.interp(t, tr[:, 0], tr[:, k]) for k in (7, 8, 9)]
+        q = np.array([*(sp[:3] * MM), 0.0, np.radians(sp[4]), np.radians(sp[3]), *ball])
+        loc = plate_local(q, np.asarray(pl["center"], float), pl["top"], BALLS[law["ball"]].radius / MM, np.empty(3))
+        res.append((x - loc[0], y - loc[1]))
+    r = np.array(res)
+    return {"frames": len(r), "bias_mm": r.mean(0).tolist(), "rms_mm": float(np.sqrt(np.mean(r ** 2))),
+            "rms_debiased_mm": float(np.sqrt(np.mean((r - r.mean(0)) ** 2)))}
 
 
 def replay(law: dict, rec: dict, no_delay: bool = False, t_from: float | None = None, **model) -> np.ndarray:
@@ -141,6 +163,7 @@ def main(argv=None) -> None:
             mk = {"substeps": a.substeps, "euler": not a.implicit}
             res[f"from_{s}s"] = {"fitted": compare(rec, replay(law, rec, t_from=t_from, **mk), t_from),
                                  "no_delay": compare(rec, replay(law, rec, no_delay=True, t_from=t_from, **mk), t_from)}
+        res["camera"] = camera(law, rec)
         out["cases"][case] = res
         print(case, json.dumps(res["from_0.0s"]))
     a.o.parent.mkdir(parents=True, exist_ok=True)

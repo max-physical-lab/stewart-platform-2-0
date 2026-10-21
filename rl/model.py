@@ -48,12 +48,15 @@ class Draw:
     mu: float = 1.0  # × sliding friction
     roll: float = 1.0  # × rolling resistance
     cd: float = 1.0  # × drag
+    restitution: float = 1.0  # × e
+    spin: float = 1.0  # × torsional friction
+    friction: float = 0.0  # N·m of Coulomb friction per crank (joint and belt losses the servo fit does not hold), as each DOF's frictionloss
 
 
 def ball_of(law: dict, draw: Draw = Draw()) -> Ball:
     b = BALLS[law["ball"]]
     return replace(b, mass=b.mass * draw.ball_mass, k=b.k * draw.ball_k, mu=b.mu * draw.mu, roll=b.roll * draw.roll,
-                   cd=b.cd * draw.cd)
+                   cd=b.cd * draw.cd, restitution=min(0.99, b.restitution * draw.restitution), spin=b.spin * draw.spin)
 
 
 def build(law: dict, draw: Draw = Draw(), substeps: int = SUBSTEPS, euler: bool = True) -> mujoco.MjModel:
@@ -70,7 +73,8 @@ def build(law: dict, draw: Draw = Draw(), substeps: int = SUBSTEPS, euler: bool 
     M = np.array(law["inertia"]) * draw.inertia  # pose order
     for name, k, axis in JOINTS:
         kind = mujoco.mjtJoint.mjJNT_SLIDE if k < 3 else mujoco.mjtJoint.mjJNT_HINGE
-        plate.add_joint(name=name, type=kind, axis=axis, armature=float(M[k]))
+        fl = draw.friction * law.get("jq_abs_sum", [0.0] * 6)[k]  # crank friction seen along DOF k
+        plate.add_joint(name=name, type=kind, axis=axis, armature=float(M[k]), frictionloss=float(fl))
     plate.add_geom(name="plate", type=mujoco.mjtGeom.mjGEOM_CYLINDER, size=[pl["radius"] * MM, pl["half"] * MM, 0],
                    pos=[0, 0, pl["z"] * MM], mass=1e-6)  # its mass and inertia are in the armature
     for name, k, _ in JOINTS:

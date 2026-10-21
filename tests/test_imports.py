@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import ast
 import importlib
+import importlib.util
 import pkgutil
 import subprocess
 from pathlib import Path
@@ -23,6 +24,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 SELECTED_BY = ("*.py",)  # every module: source/affected.py selects this for any Python change
 PACKAGES = ("balance", "bench", "catching", "design", "host", "ident", "mech", "returning", "rl", "source", "space", "twin")
+OPT_IN = {"rl.overlap": "torch", "rl.sb3": "torch", "rl.train": "torch"}  # pyproject's opt-in `rl` group: parsed where it is not installed
 NOT_PACKAGES = ("tests", "tools")  # tracked .py files outside PACKAGES: pytest's own; tools/ scripts run by path (clouddash's sampler on the box)
 
 def _walk_failed(name: str) -> None:
@@ -57,7 +59,7 @@ def _headless_plots(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.parametrize("name", modules())
 def test_imports(name: str) -> None:
-    if is_main(name):
+    if is_main(name) or (name in OPT_IN and importlib.util.find_spec(OPT_IN[name]) is None):
         ast.parse((ROOT / (name.replace(".", "/") + ".py")).read_text(), name)
     else:
         importlib.import_module(name)

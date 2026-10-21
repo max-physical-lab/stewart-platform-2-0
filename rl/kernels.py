@@ -107,6 +107,7 @@ def controls(ring, tick0, per, sub, tick, delays, level, pidx, si, out):
                     acc += ring[e, i % RING, pk] * (nxt - x)
                     x = nxt
                 out[e, s, jn] = (acc / dt + off) * si[pk]
+    return out
 
 
 @numba.njit(cache=True)
@@ -138,10 +139,11 @@ def truth(S, qadr, center, top, rb, out):
 
 
 @numba.njit(cache=True, parallel=True, nogil=True)
-def expose(states, qadr, tick0, dt, nexp, fps, latency, stamp, noise, belief_lag, tick, ring, center, top, rb, rng_z, fq, fn):
+def expose(states, qadr, tick0, dt, nexp, fps, latency, stamp, noise, bias, drop, rng_u, belief_lag, tick, ring, center, top, rb, rng_z, fq, fn):
     """Frames exposed in env e's step [t0, t0 + nsub·dt), t0 = tick0[e]·tick: nexp (B,) the next exposure time,
     advanced by 1/fps; each frame's reading = the ball's center in the plate frame of the host's belief + noise
-    (rng_z: standard normals, (B, 8, 2)), stamped `stamp` off its exposure (the host's clock error)."""
+    (rng_z: standard normals, (B, 8, 2)) + `bias` (the camera calibration error), stamped `stamp` off its exposure;
+    dropped with probability drop[e] (rng_u: uniforms, (B, 8))."""
     B, nsub = states.shape[0], states.shape[1]
     for e in numba.prange(B):
         loc = np.empty(3)
@@ -157,10 +159,10 @@ def expose(states, qadr, tick0, dt, nexp, fps, latency, stamp, noise, belief_lag
             r, p = sp[3] * DEG, sp[4] * DEG
             q[0], q[1], q[2], q[3], q[4], q[5] = sp[0] * 1e-3, sp[1] * 1e-3, sp[2] * 1e-3, 0.0, p, r
             plate_local(q, center, top, rb, loc)
-            if fn[e] < fq.shape[1]:
+            if fn[e] < fq.shape[1] and rng_u[e, u] >= drop[e]:  # a dropped frame never reaches the host
                 f = fq[e, fn[e]]
                 f[0], f[1] = te + stamp[e], te + latency[e]
-                f[2], f[3] = loc[0] + noise[e] * rng_z[e, u, 0], loc[1] + noise[e] * rng_z[e, u, 1]
+                f[2], f[3] = loc[0] + bias[e, 0] + noise[e] * rng_z[e, u, 0], loc[1] + bias[e, 1] + noise[e] * rng_z[e, u, 1]
                 fn[e] += 1
             u = min(u + 1, rng_z.shape[1] - 1)
             nexp[e] = te + 1.0 / fps

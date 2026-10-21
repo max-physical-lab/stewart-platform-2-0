@@ -44,7 +44,7 @@ markers = [
 ]
 
 [tool.uv]
-default-groups = ["dev", "bench", "rl"]
+default-groups = ["dev", "bench"]  # rl (torch, SB3) is opt-in: `uv run --group rl` where training runs
 
 [tool.ruff]
 target-version = "py313"
@@ -83,7 +83,7 @@ extraPaths = [".venv/lib/python3.13/site-packages/cmeel.prefix/lib/python3.13/si
 [tool.vulture]
 # `uv run vulture`: dead code at >= 80 % confidence. Names it cannot know are used: numba intrinsics' typingctx, the
 # mtime/size arguments that key an lru_cache, __exit__'s *exc, a pytest fixture requested by name.
-paths = ["balance", "bench", "catching", "design", "host", "mech", "returning", "source", "space", "tools", "twin", "tests"]
+paths = ["balance", "bench", "catching", "design", "host", "mech", "returning", "rl", "source", "space", "tools", "twin", "tests"]
 min_confidence = 80
 ignore_names = ["typingctx", "mtime", "mtime_ns", "exc", "no_figure"]
 
