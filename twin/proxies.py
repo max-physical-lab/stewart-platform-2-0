@@ -10,9 +10,8 @@ with every other (dynamic contacts, bit DYN) but on their own body, its parent
 or child, and the body pairs `excludes` names (a crank in its drive's bore,
 the bodies welded rigid to the plate); the world's are static bodies of their
 own (each leg's drive, the frame). Every pair the machine can bring together
-collides, wherever it gets there: pairs declared from surveyed collapses let
-a dragged unpowered platform pass two legs through each other
-(docs/pitfalls.md#contact-proxy-dynamic). Each is grown by PAD, the chord
+collides, wherever it gets there (pairs declared from surveyed collapses let a
+dragged platform pass two legs through each other: docs/pitfalls.md#contact-proxy-dynamic). Each is grown by PAD, the chord
 error (the true surface may bulge that far past the vertices): conservative
 of the true surface; contacts act at contact (margin 0: MJX has no margin
 between meshes) where the bare hulls are 2 PAD apart.
@@ -270,8 +269,9 @@ def static(px: dict) -> str:
 
 
 def excludes(root: ET.Element, legs, proxies: dict) -> None:
-    """<contact><exclude>: each leg's crank and its drive (the bore), each mount and the plate, and every
-    two mounts (welded rigid to it): pairs that touch by design, or never move apart."""
+    """<contact><exclude>, each with its proof (balance/through.py `apart` checks every non-colliding pair):
+    crank<i> × drive<i>: one joint (A) moves them; swept over ±180° (joint_limits.json) the crank's parts meet
+    its drive's only in the bore, by design; mount<i> × plate, mount × mount: bolted, rigid together."""
     contact = root.find("contact")
     if contact is None:
         contact = ET.SubElement(root, "contact")

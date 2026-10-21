@@ -16,13 +16,14 @@ let go: the page's hand, host/kinds.py; when the pairs were the ones these
 collapses had met, a drag passed two legs through each other,
 docs/pitfalls.md#contact-proxy-dynamic). Each run is sampled until it rests
 (balance/collapse.py) and walked through the exact-mesh collider
-(space/trajectory.py: the parts where the plant has them, on whichever crank
-branch). Refuses: two parts of two bodies whose meshes intersect while no
+(space/trajectory.py: every part where the plant has it, each joint the
+plant's, the state its proxies are in). Refuses: two parts of two bodies whose meshes intersect while no
 proxies covering them collide (`collidable`) or those are apart (passed
-through), or that still intersect where the run rests (held too softly; a
-press gives within the contacts' stiffness and comes back: the deepest give
-is said); parts that meet with no proxy covering one (add a rule in
-twin/proxies.py); a joint the model does not limit past its table; a run
+through), or that press their proxies deeper than SINK_MM into each other
+(REST_MM where the run rests: balance/through.py; the deepest give is said); parts that meet with no proxy covering one (add a rule in
+twin/proxies.py); two bodies the model does not collide with no proof that
+they cannot meet (balance/through.py `apart`: rigid together, or one joint
+the model limits where its sweep closes); a joint the model does not limit past its table; a run
 whose loops open (GAP_MM). A collapse need not come to rest (free shafts,
 no joint damping, the worst case: a pendulum); its first T_MAX is checked,
 and it is named. Passed: stewart.xml's <text name="contacts"> is the motion
@@ -54,7 +55,7 @@ from twin.space import Space
 from .collapse import drag, release
 from .kin import pose_of, pose_rotation
 from .plant import ASSETS
-from .through import judge
+from .through import apart, judge, samples
 
 MEET = 0.5  # mm: parts this close meet (balance/collapse.PATH: a contact between two samples);
 # not the motion space's 1.5 mm clearance, which a collapse starting at its edge begins inside
@@ -190,10 +191,13 @@ def survey(xml: Path, log=print) -> list:
     gone = sorted(s for s in covered if not pieces(s, names))
     if gone:  # twin/proxies.py has rules this build does not
         raise RuntimeError(f"stewart.xml has no proxy {', '.join(gone)}: run `npm run assets` (build, then space)")
+    m = mujoco.MjModel.from_xml_path(str(xml))
+    table = json.loads((ASSETS / "joint_limits.json").read_text())["table"]
+    for (a, b), why in apart(m, rig, table).items():  # no pair left out unproven
+        log(f"not collided: {a} × {b}: {why}")
     body, space = _body(rig, ids), json.loads((ASSETS / "motion_space.json").read_text())
     jobs = scenarios(space, log)
     ats = place([p for _, p, _ in jobs])
-    m = mujoco.MjModel.from_xml_path(str(xml))
     d, limited = mujoco.MjData(m), enforced(m)
     handled = [[a, b] for a in ids for b in ids if a < b and covering(a) and covering(b)]  # the model holds every pair
     procs = workers()  # space/cores.py
@@ -204,7 +208,7 @@ def survey(xml: Path, log=print) -> list:
             runs += list(ex.map(_drag, [(xml, p, DRAG_N * np.r_[u, 0.0]) for p, u in DRAGS]))
         names_ = [n for n, _, _ in jobs] + [f"dragged {DRAG_N:.0f} N at {np.round(p, 1).tolist()} toward "
                                             f"{np.round(u, 2).tolist()}" for p, u in DRAGS]
-        walked = _walk(pool, [[{"pose": p, "q": q} for p, q in zip(f["poses"], f["lows"])] for f in runs], handled, limited)
+        walked = _walk(pool, [samples(m, rig, f) for f in runs], handled, limited)
     finally:
         pool.shutdown(cancel_futures=True)
     out, bad, missing = [], [], {}

@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 
 from balance import fidelity, hit
+from twin.proxies import DYN
 from balance.ball import BALLS, CONTACT_W, damping_ratio
 from balance.plant import Plant
 from catching.flight import fly
@@ -100,7 +101,8 @@ def test_nothing_of_the_machine_is_above_the_plate_inside(powered):
 
 def test_the_parts_are_in_the_world_only_where_the_ball_can_reach_them():
     p = Plant("golf")
-    ct = lambda: int(p.m.geom_contype[p._px[0]].max())  # noqa: E731
+    ct = lambda: int((p.m.geom_contype[p._px[0]] & hit.PARTS).max())  # noqa: E731 — the ball's bit
+    assert (p.m.geom_contype[p._px[0]] & DYN).all()  # each other's, always (twin/proxies.py)
     assert p.hits[3] == 0 and ct() == 0  # parked
     p.place_ball((0, 0))
     assert ct() == 2  # in play: Python's own checks (host/world.py _let_go) see them
@@ -114,6 +116,7 @@ def test_the_parts_are_in_the_world_only_where_the_ball_can_reach_them():
     p.release_ball([150.0, 0, top + 5], [0, 0, 0])  # over the rim
     p.run(p.s + 10)
     assert p.hits[3] == 1 and ct() == 2
+    assert (p.m.geom_contype[p._px[0]] & DYN).all()
 
 
 def test_the_approach_is_along_the_normal_of_what_it_comes_at():

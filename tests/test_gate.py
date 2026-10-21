@@ -1,7 +1,11 @@
 """balance/gate.py: the bounds hold (no geom moves farther than D_g between two configurations, no
 point of a geom farther than `_moved` reads off its poses), and a plant whose pairs are gated is the
 ungated one bit for bit, through falls onto its own parts (the pairs in contact) and onto its stops,
-and through fast heaves (pairs shut, renewed from their poses and opened at pace)."""
+and through fast heaves (pairs shut, renewed from their poses and opened at pace).
+
+The built model declares no pairs (every proxy a dynamic contact: twin/proxies.py), so the gate is off
+there; it gates a model with declared pairs (an MJX model needs its pairs listed): PAIRED, the built one
+pair-only, its pairs the ones these falls touch in it."""
 
 import json
 import math
@@ -22,13 +26,45 @@ from space.trajectory import place
 from twin.proxies import declare
 
 pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
+PAIRED: list = []  # the pair-only model's path (the `paired` fixture, autouse)
+
+
+def _beside(tmp, xml: str):
+    """stewart.xml at tmp with the built assets beside it (balance/fresh.py reads them there)."""
+    for f in ASSETS.iterdir():
+        if f.name != "stewart.xml":
+            (tmp / f.name).symlink_to(f)
+    (tmp / "stewart.xml").write_text(xml)
+    return tmp / "stewart.xml"
+
+
+@pytest.fixture(scope="module", autouse=True)
+def paired(tmp_path_factory):
+    """The built model pair-only (the proxies off the dynamic contacts, the plate the ball's alone) with the
+    proxy pairs the dynamic model touches through the FALLS declared."""
+    touched = set()
+    for how in FALLS:
+        p = Plant(None, powered=False, fast=False)
+        if FALLS[how] is not None:
+            put(p, place([json.loads(CARRIED.read_text())["poses"][FALLS[how]]])[0])
+        for _ in range(1200):
+            p.step()
+            names = [(p.m.geom(int(c.geom1)).name, p.m.geom(int(c.geom2)).name) for c in p.d.contact[:p.d.ncon]]
+            touched |= {tuple(sorted(n)) for n in names if all(x.startswith("px_") or x == "plate" for x in n)}
+    assert touched
+    xml = re.sub(r'(<geom [^>]*name="px_[^"]*"[^>]*?)contype="\d+" conaffinity="\d+"', r'\1contype="0" conaffinity="0"',
+                 (ASSETS / "stewart.xml").read_text())
+    xml = re.sub(r'(<geom name="plate" [^>]*?)contype="\d+" conaffinity="\d+"', r'\1contype="1" conaffinity="1"', xml)
+    PAIRED[:] = [_beside(tmp_path_factory.mktemp("paired"), declare(xml, touched))]
+    yield
+    PAIRED.clear()
 
 
 @pytest.mark.parametrize("dofs", [4, None])
 def test_no_geom_moves_farther_than_its_bound(dofs):
     """Random walks (4 dofs at a time, or all of them by up to a radian): every geom of a pair moves by
     at most its D_g."""
-    p = Plant(None, fast=False)
+    p = Plant(None, xml=PAIRED[0], fast=False)
     m, d, g = p.m, p.d, Gate(p.m, p.d)
     rng = np.random.default_rng(0)
     mujoco.mj_kinematics(m, d)
@@ -72,7 +108,7 @@ def test_no_geom_moves_farther_than_its_bound(dofs):
 def test_no_point_of_a_geom_moves_farther_than_its_poses_say():
     """_moved (a shut pair's bound renewed from its geoms' poses) against points of each geom at its
     bounding radius, across random configurations (up to a radian per dof)."""
-    p = Plant(None, fast=False)
+    p = Plant(None, xml=PAIRED[0], fast=False)
     m, d, g = p.m, p.d, Gate(p.m, p.d)
     rng = np.random.default_rng(2)
     u = rng.normal(size=(64, 3))
@@ -96,13 +132,9 @@ def _chain_pairs_plant(tmp_path):
     surveyed: each leg's mount (px_mount_lower<i>) against every piece of both its rod yokes
     (px_rod_yoke_{a,b}<i>.<k>): a mount and a yoke on one leg share joints above them, so the gate keeps
     the yoke's pose in the mount's frame (_moved_rel). Returns (plant, {(mount, piece)})."""
-    for f in ASSETS.iterdir():
-        if f.name != "stewart.xml":
-            (tmp_path / f.name).symlink_to(f)
     xml = (ASSETS / "stewart.xml").read_text()
     pairs = {(f"px_mount_lower{i}", y) for i in range(6) for y in re.findall(rf'name="(px_rod_yoke_[ab]{i}\.\d+)"', xml)}
-    (tmp_path / "stewart.xml").write_text(declare(xml, pairs))
-    return Plant(None, xml=tmp_path / "stewart.xml", fast=False), pairs
+    return Plant(None, xml=_beside(tmp_path, declare(xml, pairs)), fast=False), pairs
 
 
 def test_no_point_moves_farther_in_its_pair_frame_than_the_poses_say(tmp_path):
@@ -145,7 +177,7 @@ def test_no_point_moves_farther_in_its_pair_frame_than_the_poses_say(tmp_path):
 
 def test_the_reaches_are_the_same_at_every_configuration():
     """R_jg (anchor to anchor, then to the geom) read at random configurations is the one taken at qpos0."""
-    p = Plant(None, fast=False)
+    p = Plant(None, xml=PAIRED[0], fast=False)
     m, g = p.m, Gate(p.m, p.d)
     d = mujoco.MjData(m)
     rng = np.random.default_rng(1)
@@ -181,7 +213,7 @@ FALLS = {"zero": None, "low": 2, "pitched": 8, "yawed": 9}
 def test_a_gated_plant_is_the_ungated_one(how):
     """Unpowered, released at pose zero (onto the R1 stops) or at a carried pose (onto the parts:
     the pairs touch), the gated plant is the ungated one bit for bit."""
-    ref, fast = Plant("golf", powered=False, fast=False), Plant("golf", powered=False)
+    ref, fast = Plant("golf", xml=PAIRED[0], powered=False, fast=False), Plant("golf", xml=PAIRED[0], powered=False)
     assert fast._stepper is not None and fast._stepper.gate is not None and ref._stepper is None
     if FALLS[how] is not None:
         at, = place([json.loads(CARRIED.read_text())["poses"][FALLS[how]]])
@@ -205,7 +237,7 @@ def test_a_gated_plant_is_the_ungated_one(how):
 def test_a_gated_plant_is_the_ungated_one_through_heaves():
     """Powered, heaving ±30 mm at 4 Hz (pairs measured, shut and opened at pace): the gated plant is
     the ungated one bit for bit."""
-    gated, ref = Plant("golf"), Plant("golf")
+    gated, ref = Plant("golf", xml=PAIRED[0]), Plant("golf", xml=PAIRED[0])
     ref._stepper = Stepper(ref, ref.bank, (DETENT, DETENTS, FRICTION, OMEGA_C), gating=False)
     ik = CrankIK(gated.rig)
     for p in (gated, ref):

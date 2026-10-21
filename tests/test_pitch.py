@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from balance.ball import BALLS
+from balance.hit import PARTS
 from balance.plant import Plant
 from catching.drop import terminal
 from catching.flight import crossing, fly
@@ -131,7 +132,8 @@ def test_a_throw_lets_go_and_a_release_inside_the_plate_is_refused(plant):
     with pytest.raises(ValueError, match="inside the machine"):
         world.ball(plant, None, rng, "throw", {"p": inside.tolist(), "v": [0, 0, 0]})
     assert np.allclose(plant.ball_state()["world"], was)  # as it was, its contact state too
-    assert (plant.hits == contact[0]).all() and contact[0][3] == 0 and not plant.m.geom_contype[plant._px[0]].any()
+    assert (plant.hits == contact[0]).all() and contact[0][3] == 0 \
+        and not (plant.m.geom_contype[plant._px[0]] & PARTS).any()  # the parts out of the ball's world
     plant.park_ball()
     with pytest.raises(ValueError, match="inside the machine"):
         world.ball(plant, None, rng, "throw", {"p": inside.tolist(), "v": [0, 0, 0]})
