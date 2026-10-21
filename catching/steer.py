@@ -56,7 +56,10 @@ class SteerCatch(InterceptCatch):
         if self.tilt is not None and not self.depth:  # (on past the hand-off too: level RAMP after the last contact)
             s = t + self.spec.lag
             nx, ny, lift = (p.at(s) for p in self.tilt)
-            self.stats["steer_n_max"] = max(self.stats["steer_n_max"], math.hypot(nx, ny))
+            n = math.hypot(nx, ny)
+            if n > TILT_MAX:  # (the plans keep it on _rates_ok's 5 ms samples; between them a quintic peaked 0.002° over)
+                nx, ny, n = nx * TILT_MAX / n, ny * TILT_MAX / n, TILT_MAX
+            self.stats["steer_n_max"] = max(self.stats["steer_n_max"], n)
             pose[4] += math.degrees(math.asin(nx))  # pitch: the normal toward +x
             pose[3] -= math.degrees(math.asin(ny))  # roll: toward +y
             pose[2] += lift
