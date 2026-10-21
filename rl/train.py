@@ -117,7 +117,9 @@ class Loop:
                **{f"fam_{k}": v["survival"] for k, v in c["family"].items()}}
         if self.lqr is not None:
             d = paired(self.ev_mc, c["levels"], self.lqr)
-            row.update({"rl_minus_lqr": d["mean"], "rl_minus_lqr_ci": d["ci"]})
+            row.update({"rl_minus_lqr": d["mean"], "rl_minus_lqr_ci": d["ci"], "rl_minus_lqr_iqm": d["iqm"],
+                        "p_rl_better": d["better"],
+                        **{f"rl_minus_lqr_{k}": v["mean"] for k, v in d["classes"].items()}})
         self.run.log("frontier", row, model.num_timesteps)
         print(json.dumps(row), flush=True)
         if rv["mean"] is not None and -rv["mean"] > self.best:  # the lowest validation regret

@@ -62,7 +62,7 @@
 
 ## 基準：成對遺憾與前緣曲線（`rl/regret.py`、`rl/frontier.py`）
 
-- **主分數 = 對因果 oracle 的成對遺憾**（mm）：每關策略的實現邊際 m_pol = 回合中最近離緣 min(R − |x|)（掉落：掉落當步越緣多遠，最多 0），遺憾 = mc − m_pol；報平均（bootstrap 95 %）、各 mc 箱的平均遺憾，頭條是 **RL − LQR 的逐關差**（同關、同 DR 抽樣，bootstrap）：二元存活太粗（都接住的兩個策略差在留了多少空間，掉落差在掉多遠）。離中心 RMS 只報不計分（危機時讓球跑出去再拉回是對的，會被它罰）。最佳 actor 取驗證遺憾最低。評估集大小：逐關差的標準差 sd → 2 mm 可分（±1 mm）要 (1.96·sd)² 關（`levels_needed`），每個 mc 箱 ≥ ~30 關（10k 庫）。**第一次量**（舊小庫 86 關，d6 actor 對 LQR，同關同抽樣；逐關差 m_LQR − m_RL 與標註無關）：**RL − LQR = +4.6 mm [1.6, 8.4]：RL 顯著比 LQR 差**；RMS RL 52.7 vs LQR 45.2 mm；sd 16.3 mm → ±1 mm 要 ~1016 關：oscar profile 每格 6 關（10k 庫上 ~1100）。
+- **主分數 = 對因果 oracle 的成對遺憾**（mm）：每關策略的實現邊際 m_pol = 回合中最近離緣 min(R − |x|)（掉落：掉落當步越緣多遠，最多 0），遺憾 = mc − m_pol；報平均（bootstrap 95 %）、各 mc 箱的平均遺憾，頭條是 **RL − LQR 的逐關差**（同關、同 DR 抽樣，bootstrap）：平均、IQM、P(RL 較好)，整體與分三類（benign mc ≥ 40、前緣帶 0–40、infeasible < 0）；二元存活太粗（都接住的兩個策略差在留了多少空間，掉落差在掉多遠）。離中心 RMS 只報不計分（危機時讓球跑出去再拉回是對的，會被它罰）。最佳 actor 取驗證遺憾最低。評估集大小：逐關差的標準差 sd → 2 mm 可分（±1 mm）要 (1.96·sd)² 關（`levels_needed`），每個 mc 箱 ≥ ~30 關（10k 庫）。**第一次量**（舊小庫 86 關，d6 actor 對 LQR，同關同抽樣；逐關差 m_LQR − m_RL 與標註無關）：**RL − LQR = +4.6 mm [1.6, 8.4]：RL 顯著比 LQR 差**；RMS RL 52.7 vs LQR 45.2 mm；sd 16.3 mm → ±1 mm 要 ~1016 關：oscar profile 每格 6 關（10k 庫上 ~1100）。
 - 存活率前緣曲線保留為可讀的圖：
 存活率對 mc 分箱（0–5、5–10、10–20、20–40、> 40 mm），每箱 × 每族分層抽樣；面積 = 各箱平均；mc < 0 的關只計損傷（越緣多遠）；保留族（sine/chirp）不進訓練。同關同 DR 抽樣下比 RL、LQR（Balancer）、hold。
 
@@ -90,6 +90,7 @@ uv run python -m rl.fidelity                          # 縮減模型 vs 全機
 | 精度梯度 −c·(\|e\|/R)²、速度 −c_v·\|v\|/1000 | Eschmann et al. 2024（RA-L, *Learning to Fly in Seconds*）、Kaufmann et al. 2023（Nature, *Champion-level drone racing*）：平方距離＋速度的稠密項；alive 鐘形在 ~2·20 mm 外是平的，板邊沒有梯度 | `precision`、`speed`（`rl/reward.py`） | 0（掃 2–3 個權重） |
 | 動作變化率 −c·Σ\|Δa\|²·dt，配 FOH | Rudin et al. 2022（CoRL, *Learning to Walk in Minutes*）的 action-rate 項（0.25·dt 量級，三點掃）；不加事後低通（會改變 actor 看到的動作） | `rate`、`hold: foh` | 0 |
 | 學習的狀態無關 log-std，起手 0.5、下限 | SB3／rsl_rl 的狀態無關 σ；下限防止 σ 塌到學不動（d3：σ 0.05 前緣 0） | `log_std_init`、`std_floor`（每次更新後 clamp） | −1.386（σ 0.25）、無下限 |
+| 報告：IQM、P(較好)、成對 bootstrap、分類 | Agarwal et al. 2021（NeurIPS, *Deep RL at the Edge of the Statistical Precipice*, rliable）；rliable 的 bootstrap 在 task 內重抽 run，這裡每設定一個 run、變異來自關卡，故重抽成對關卡（多種子時改 rliable 分層 bootstrap） | `rl/regret.py` `paired` | 開 |
 | 粉紅噪聲（低優先） | Eberhard et al. 2023（ICLR）：在 off-policy 驗證，PPO 未驗證 | `noise_beta` | 關 |
 
 ## 數字（2026-10-21）
