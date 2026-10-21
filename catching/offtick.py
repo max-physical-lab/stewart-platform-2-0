@@ -25,6 +25,7 @@ while one is out is skipped (`busy`): the next frame replans. `timed` keeps the 
 
 from __future__ import annotations
 
+import threading
 import time
 from collections import deque
 
@@ -61,7 +62,7 @@ class OffTick:
     def __getstate__(self) -> dict:
         """Pickled without its pipe (the live session's snapshot, host/snapshot.py): its next call takes this process's
         worker and resets the segments' keys (they are ids of this process's objects)."""
-        return {**self.__dict__, "_off": {**self._off, "conn": None}}
+        return {**self.__dict__, "_off": {**{k: v for k, v in self._off.items() if k != "thread"}, "conn": None}}
 
     def _plan(self, now: float) -> None:
         self._call("_plan", now, now + self.spec.plan_delay, (now,))  # pyright: ignore[reportAttributeAccessIssue]
@@ -70,16 +71,13 @@ class OffTick:
         due = now + self.spec.plan_delay  # pyright: ignore[reportAttributeAccessIssue]
         self._call("_aim", now, due, (now if self._off["mode"] == "proc" else due, xy))
 
-    def _early(self, t: float, p, v) -> bool | None:
-        """Return's told launch (host/returner.py `_early`): planned in the worker; known at once only in "proc"."""
-        before = self.__dict__.get("pending")
-        self._call("_early", t, t + self.spec.early_delay, (t, p, v))  # pyright: ignore[reportAttributeAccessIssue]
-        return self.__dict__.get("pending") is not before if self._off["mode"] == "proc" else None
-
     def _call(self, kind: str, now: float, due: float, args: tuple) -> None:
         o = self._off
+        th = threading.get_ident()  # one thread plans (the session's: its commands are queued to it, host/live.py);
+        assert o.setdefault("thread", th) == th, "catching/offtick.py: a second thread called the mode's planning"
         if o["out"] is not None:
             self.stats["busy"] += 1
+            self._lost(kind)
             return
         t0 = time.perf_counter()
         keep = getattr(type(self), "OFF_KEEP", KEEP)
@@ -92,7 +90,7 @@ class OffTick:
             o["wire"].reset()
         o["conn"].send((self._base, o["wire"].dumps(state), kind, args, o["mode"] != "proc", o["reset"]))
         o["reset"] = False
-        o["out"] = {"due": due, "refs": state, "gen": o["gen"], "t0": t0, "at": now, "back": None}
+        o["out"] = {"due": due, "refs": state, "gen": o["gen"], "t0": t0, "at": now, "back": None, "kind": kind}
         out = o["out"]
         self._back(out, reply(o["conn"]))
         o["waited"] += out["rtt"]
@@ -117,18 +115,19 @@ class OffTick:
         blob, _, st = out["msg"]
         if t > out["due"] + 1e-12:
             self.stats["late"] += 1
+            self._lost(out.get("kind", ""))
             return
         if out["gen"] != o["gen"]:  # re-armed or handed off since (its segment keys are the old ones too)
             self.stats["stale"] += 1
+            self._lost(out.get("kind", ""))
             return
-        changed, refs = o["wire"].loads(blob), out["refs"]
-        for k in getattr(type(self), "OFF_LOCAL", ()):
-            changed.pop(k, None)
+        changed, refs = o["wire"].loads(blob), out["refs"]  # (OFF_LOCAL: not sent back, catching/offwire.py _job)
         early = getattr(type(self), "off_promoted", promoted)(refs) if o["mode"] != "proc" else {}  # what this thread's own take-over of it leaves
         if any(self.__dict__.get(k, _MISSING) is not refs.get(k, _MISSING)
                                          and (k not in early or self.__dict__.get(k, _MISSING) is not early[k])
                                          for k in changed):
             self.stats["stale"] += 1
+            self._lost(out.get("kind", ""))
             return
         for k, keys in getattr(type(self), "OFF_TAKES", TAKES):  # the one replaced takes over first
             if k in changed and k in early and self.__dict__.get(k) is refs.get(k):  # (here, where the worker did)
@@ -140,6 +139,11 @@ class OffTick:
                     self.stats[k][b] = self.stats[k].get(b, 0) + n
             else:
                 self.stats[k] += v
+
+    def _lost(self, kind: str) -> None:
+        """A call's result dropped (busy, late, stale), by its kind: stats["lost"] (Return's told launch: "_early")."""
+        lost = self.stats.setdefault("lost", {})
+        lost[kind] = lost.get(kind, 0) + 1
 
     def expect(self, *a, **k) -> dict:
         """host/extfeed.py expect: in model its plan is the worker's, applied at a tick (if in time): not known
@@ -207,4 +211,4 @@ def metrics(catch, t0: float = 0.0) -> dict:
     return {"planner": catch._off["mode"], "step_us_max": 1e6 * float(step.max()),
             "step_max_at": float(s["step_t"][i]) - t0 if s["step_t"] else None,  # s from the release
             "step_us_p99": 1e6 * float(np.percentile(step, 99)), "late": s["late"], "stale": s["stale"],
-            "busy": s["busy"], "rtt_ms_max": 1e3 * max(s["rtt_s"], default=0.0)}
+            "busy": s["busy"], "lost": dict(s.get("lost", {})), "rtt_ms_max": 1e3 * max(s["rtt_s"], default=0.0)}

@@ -191,6 +191,9 @@ cmd_run() {
   [ $giveup -eq 0 ] || exit 75  # (finish still runs: running jobs are killed and stay queued, the summary and KPI are written)
 }
 
+# (in braces, with the exit inside: bash reads a script as it runs it, so a run that outlives an edit of this file read a torn tail
+# at its end, "syntax error near unexpected token" (r5, 10-21); a braced block is parsed whole before it runs, and nothing after it is read)
+{
 case "${1:-}" in
   add) shift; cmd_add "$@" ;;
   cancel|hold|release) op=$1; shift; q_event "$op" "$@" ;;
@@ -202,3 +205,5 @@ case "${1:-}" in
   kpi) shift; exec uv run python "$here/cloud_kpi.py" replay "$@" ;;
   *) echo "usage: bash tools/cloud-batch.sh add|cancel|hold|release|prio|edit|retry|list|run|kpi (see the header)" >&2; exit 2 ;;
 esac
+exit
+}
