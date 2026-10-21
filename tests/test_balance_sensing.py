@@ -187,16 +187,57 @@ def test_camera_fps_has_one_owner(rig_json):
     assert Onboard.from_rig(rig_json).fps == fps
 
 
-def test_adapted_measurement_noise_follows_the_frames_scatter_and_never_goes_below_meas_mm():
-    from balance.estimator import BallKF, KFSpec
+def _still(kf, rng, sigma, n, t0=0.0, dt=0.01, at=(0.0, 0.0)):
+    """n frames of a ball at rest read with noise sigma (mm), each after the filter has predicted to it."""
+    for i in range(n):
+        t = t0 + dt * i
+        kf.predict(t, np.zeros(2))
+        kf.correct(t, np.array(at) + rng.normal(size=2) * sigma)
+    return t0 + dt * n
+
+
+def test_the_adaptive_noise_is_the_default_at_scale_two():
+    from balance.estimator import KFSpec
+    assert KFSpec().adapt == 0.02 and KFSpec().adapt_scale == 2.0
+
+
+def test_the_gain_follows_the_frames_scatter_and_never_uses_less_than_meas_mm():
     rng = np.random.default_rng(0)
-    out = {}
+    var = {}
     for sigma in (0.2, 3.0):
-        kf = BallKF(0.4, KFSpec(adapt=0.02))
-        for i in range(1500):
-            t = 0.01 * i
-            kf.predict(t, np.zeros(2))
-            kf.correct(t, rng.normal(size=2) * sigma)
-        out[sigma] = max(kf.r, kf.spec.meas_mm ** 2)  # (the gain's: the floor over the estimate)
-    assert out[0.2] == 0.5 ** 2  # quieter than meas_mm: the floor
-    assert 0.5 * 3.0 ** 2 < out[3.0] < 2 * 3.0 ** 2
+        kf = BallKF(0.4)
+        _still(kf, rng, sigma, 1500)
+        var[sigma] = kf._noise_var()
+    assert var[0.2] == kf.spec.meas_mm ** 2  # quieter than meas_mm: its own
+    assert 0.5 * 4 * 3.0 ** 2 < var[3.0] < 2 * 4 * 3.0 ** 2  # adapt_scale² · σ²
+
+
+def test_the_first_frames_use_meas_mm_not_a_multiple_of_it():
+    kf = BallKF(0.4)
+    assert kf._noise_var() == kf.spec.meas_mm ** 2
+    _still(kf, np.random.default_rng(1), 0.3, 6)  # nothing adapts before the fourth frame, little after
+    assert kf._noise_var() == kf.spec.meas_mm ** 2
+
+
+@pytest.mark.parametrize("outlier_mm", [10.0, 20.0, 100.0])
+def test_one_misdetected_frame_does_not_blind_the_filter(outlier_mm):
+    rng = np.random.default_rng(2)
+    kf = BallKF(0.4)
+    t = _still(kf, rng, 0.8, 400)  # a noisy camera, long settled
+    base = kf._noise_var()
+    kf.predict(t, np.zeros(2))
+    kf.correct(t, np.array([outlier_mm, 0.0]))  # the camera found something else
+    peak = kf._noise_var()
+    _still(kf, rng, 0.8, 10, t0=t + 0.01)  # 0.1 s of ordinary frames
+    assert peak < 1.5 * base and kf._noise_var() <= 1.5 * base, (outlier_mm, base, peak, kf._noise_var())
+
+
+def test_a_gap_in_the_frames_does_not_read_as_noise():
+    rng = np.random.default_rng(3)
+    kf = BallKF(0.4)
+    t = _still(kf, rng, 0.8, 400)
+    before = kf.r
+    _still(kf, rng, 0.8, 1, t0=t + 0.12, at=(60.0, 0.0))  # 0.12 s without a frame (occluded; past it the host forgets the ball), the ball elsewhere
+    assert len(kf._z) == 1  # the parabola over the gap was not drawn
+    _still(kf, rng, 0.8, 8, t0=t + 0.13, at=(60.0, 0.0))
+    assert kf.r < 1.5 * before
