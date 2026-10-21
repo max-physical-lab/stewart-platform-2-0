@@ -86,27 +86,27 @@ class Rule(NamedTuple):
 RULES = {
     # cut at its steps along A: its end walls reach 12 mm past the body between them, and one hull filled
     # that slot, where its own rod passes at the roll −35° extreme (the hull 6.6 mm off the block there;
-    # meshes 2.0 mm apart, the proxies 1.26 mm into each other; cut: 1.74 mm apart). 10 pieces; over the
-    # SEARCH 13 space's certified poses the rod's ≥ 1.16 mm clear, every declared pair ≥ 0.21 mm
+    # meshes 2.0 mm apart, the proxies 1.26 mm into each other; cut: 1.74 mm apart). 10 pieces; over zero, home
+    # and the SEARCH 13 space's 37 certified poses ≥ 0.212 mm from every proxy it collides with
     "motor_block": Rule(["drive/motor_block"], "hull", "A"),
     "crank_hub": Rule(["crank/hub"], "hull"),  # meets a rod's end plate at the machine's roll −36° extreme
     "gear_output": Rule(["drive/gearbox/output"], "hull"),  # meets the next leg's rod end plates past a power cut
-    # hull 2.63× the part, kept (the build refuses past 2×): over zero, home and the 37 certified poses its
-    # declared pairs (the plate) stay ≥ 27.8 mm apart (clamp_b: 31.4 mm), nothing passes near
-    "crank_yoke_a": Rule(["crank_yoke/clamp_a"], "hull", fat_ok="2.63x the part; pairs >= 27.8 mm apart at the certified poses"),
-    "crank_yoke_b": Rule(["crank_yoke/clamp_b"], "hull", fat_ok="2.63x the part; pairs >= 31.4 mm apart at the certified poses"),
+    # hull 2.63× the part, kept (the build refuses past 2×): over zero, home and the 37 certified poses ≥ 7.3 mm
+    # from every proxy it collides with (the motor block; clamp_b: 12.9 mm), nothing passes near
+    "crank_yoke_a": Rule(["crank_yoke/clamp_a"], "hull", fat_ok="2.63x the part; >= 7.3 mm from every proxy at the certified poses"),
+    "crank_yoke_b": Rule(["crank_yoke/clamp_b"], "hull", fat_ok="2.63x the part; >= 12.9 mm from every proxy at the certified poses"),
     # a hull, not the least capsule on Rr it was: its caps stood 2.6 mm past the tube's flat ends (the
     # survey declared 346 pairs with it, 326 without, on the one-hull block; 426 on the cut one)
     "rod": Rule(["rod/rod"], "hull"),
     # a 60 × 22 × 5.4 mm bent plate: its hull is 2.4× the part's volume (5588 vs 2333 mm³), the grown proxy reached
     # 4.7 mm past the plate where the motor block's last piece passes at the SEARCH 13 pitch −36.6° extreme
     # (17.2, 47.0, 16.6, 0.9, −36.6, −23.1): the meshes 1.81 mm apart, the proxies 0.119 mm into each other. In
-    # 3 slabs along its long axis (3885 mm³): over zero, home and the 37 certified poses its pairs stay ≥ 0.36 mm
-    # apart (every declared pair ≥ 0.21 mm)
+    # 3 slabs along its long axis (3885 mm³): over zero, home and the 37 certified poses ≥ 0.36 mm from every
+    # proxy it collides with
     "end_plate_a": Rule(["rod/end_plate_a"], "hull", split=3),
-    # hull 2.40× the part, kept: over zero, home and the 37 certified poses its pairs stay ≥ 0.212 mm apart (the
-    # motor block's last piece, leg 1, cert pose 14: the declared minimum, ≥ 0.2); split it if a space reaches closer
-    "end_plate_b": Rule(["rod/end_plate_b"], "hull", fat_ok="2.40x the part; pairs >= 0.212 mm apart at the certified poses"),
+    # hull 2.40× the part, kept: over zero, home and the 37 certified poses ≥ 0.212 mm from every proxy it collides
+    # with (leg 1's motor block, cert pose 14; split it if a space reaches closer; unpowered: balance/contacts.py)
+    "end_plate_b": Rule(["rod/end_plate_b"], "hull", fat_ok="2.40x the part; >= 0.212 mm from every proxy at the certified poses"),
     # each half an L along the rod: a wide base, a narrower prong; one hull
     # filled the step, where its own mount's flange passes (0.004 mm off the
     # hull at the SEARCH 7 space's pitch extreme, the meshes 0.345 mm apart)

@@ -123,8 +123,9 @@ def test_sheet_version_follows_its_code():
 
 
 def test_the_plant_hash_is_the_ball_plate_contact_not_the_parts_proxies(tmp_path):
-    """returning/strike.py plant_hash: a collision rebuild (the parts' px_* proxies, their pairs, the space's
-    signature) keeps law.json's stamp; the plate's own contact moves it."""
+    """returning/strike.py plant_hash: a collision rebuild (the parts' px_* proxies, any pair or exclude, the static
+    bodies holding the world's proxies, the space's signature, the plate's bits but the ball's and the contact
+    parameters its priority-1 ball overrides) keeps law.json's stamp; the plate's own contact (its margin) moves it."""
     import shutil
 
     from returning.strike import PLANT, ROOT, plant_hash
@@ -136,6 +137,13 @@ def test_the_plant_hash_is_the_ball_plate_contact_not_the_parts_proxies(tmp_path
     assert h0 == plant_hash()
     xml.write_text(text.replace('<mesh name="px_top_plate.0" vertex="', '<mesh name="px_top_plate.0" vertex="0 0 0 ', 1)
                    .replace('data="', 'data="x', 1))
+    assert plant_hash(tmp_path) == h0
+    mod = (text.replace("  <contact>\n", '  <contact>\n    <exclude body1="crank0" body2="rod3" />\n', 1)
+                   .replace('<body name="frame">', '<body name="frame">\n<geom name="px_x" mesh="px_x" />', 1)
+                   .replace('contype="5" conaffinity="5" group="3" rgba="0.5 0.5 0.5 0.2" condim="3"',
+                            'contype="13" conaffinity="13" group="3" rgba="0.5 0.5 0.5 0.2" condim="6"', 1))
+    assert mod.count("<exclude") > text.count("<exclude") and "px_x" in mod and 'condim="6"' in mod  # all three edits
+    xml.write_text(mod)
     assert plant_hash(tmp_path) == h0
     xml.write_text(text.replace('name="plate" type="cylinder"', 'name="plate" type="cylinder" margin="0.001"'))
     assert plant_hash(tmp_path) != h0

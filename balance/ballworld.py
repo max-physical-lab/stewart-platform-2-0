@@ -22,17 +22,17 @@ MM = 1e-3
 
 
 def lowest(m: mujoco.MjModel) -> float:
-    """m: the lowest point of the world body's geoms (meshes by their vertices) at the model's pose."""
-    z = np.inf
-    for g in np.flatnonzero(m.geom_bodyid == 0):
-        R = np.zeros(9)
-        mujoco.mju_quat2Mat(R, m.geom_quat[g])
+    """m: the lowest point of the geoms welded to the world (the world body's and the static bodies holding the
+    world's proxies, frame and drive<i>: twin/proxies.py; meshes by their vertices) at the model's pose."""
+    d, z = mujoco.MjData(m), np.inf
+    mujoco.mj_kinematics(m, d)
+    for g in np.flatnonzero(m.body_weldid[m.geom_bodyid] == 0):
         if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH:
             k = m.geom_dataid[g]
             v = m.mesh_vert[m.mesh_vertadr[k]:m.mesh_vertadr[k] + m.mesh_vertnum[k]]
-            z = min(z, float((v @ R.reshape(3, 3).T)[:, 2].min() + m.geom_pos[g, 2]))
+            z = min(z, float((v @ d.geom_xmat[g].reshape(3, 3).T)[:, 2].min() + d.geom_xpos[g, 2]))
         elif m.geom_type[g] != mujoco.mjtGeom.mjGEOM_PLANE:
-            z = min(z, float(m.geom_pos[g, 2] - m.geom_rbound[g]))
+            z = min(z, float(d.geom_xpos[g, 2] - m.geom_rbound[g]))
     return z
 
 

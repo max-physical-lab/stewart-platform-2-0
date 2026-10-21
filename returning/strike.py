@@ -57,11 +57,27 @@ def nominal(ball: Ball) -> Law:
 
 ROOT = Path(__file__).resolve().parent.parent
 PLANT = ("web/assets/stewart.xml", "twin/materials.json", "balance/ball.py", "balance/hit.py")  # what the law is of
-# The parts' contact proxies (px_*: contype 0, the ball's only near the machine and never over the plate's inside,
-# balance/ballworld.py) are not the law's: the strike is on the plate (geom "plate"), and every collision rebuild moved
-# them (three refits in a row changed the hash alone, |Δe|/e < 1e-13), so the warning came at every start.
-PROXY = re.compile(rb'<mesh name="px_[^"]*"[^>]*/>|<geom [^>]*mesh="px_[^"]*"[^>]*/>|<pair [^>]*"px_[^"]*"[^>]*/>'
-                   rb'|<text name="(?:motion_space|contacts)" [^>]*/>')  # (+ their pairs, the space's signature)
+# The parts' contact proxies are not the law's: the strike is on the plate (geom "plate"), and every collision rebuild
+# moved them (three refits in a row changed the hash alone, |Δe|/e < 1e-13), so the warning came at every start. Left
+# out: the proxies (px_* meshes, geoms; contype DYN, colliding with each other: twin/proxies.py), any <pair>, the
+# <exclude>s and the static bodies holding the world's proxies (frame, drive<i>), the space's signature, and on the
+# plate cylinder its bits but the ball's (1) and its condim, friction, solref, solimp: the ball has priority 1
+# (balance/ball.py), so a ball–plate contact takes the ball's, never the plate's. Its margin stays: MuJoCo takes the
+# larger of the two geoms' margins whatever their priority.
+PROXY = re.compile(rb'<mesh name="px_[^"]*"[^>]*/>|<geom [^>]*mesh="px_[^"]*"[^>]*/>|<pair [^>]*/>|<exclude [^>]*/>'
+                   rb'|<text name="(?:motion_space|contacts)" [^>]*/>')
+HOLDERS = re.compile(rb'<body name="(?:frame|drive\d+)">\s*</body>|<contact>\s*</contact>')
+PLATE = re.compile(rb'<geom name="plate" type="cylinder"[^>]*/>')
+BLANK = re.compile(rb'\n[ \t]*(?=\n)')
+
+
+def _ball_plate(b: bytes) -> bytes:
+    """stewart.xml as the ball–plate contact sees it (PROXY, HOLDERS, PLATE above)."""
+    def plate(g):
+        g = re.sub(rb' (?:condim|solref|solimp|friction)="[^"]*"', b"", g[0])
+        return re.sub(rb' (contype|conaffinity)="(\d+)"', lambda a: b' %s="%d"' % (a[1], int(a[2]) & 1), g)
+    b = BLANK.sub(b"", PROXY.sub(b"", b))
+    return BLANK.sub(b"", PLATE.sub(plate, HOLDERS.sub(b"", b)))
 
 
 def plant_hash(root: Path = ROOT) -> str | None:
@@ -72,7 +88,7 @@ def plant_hash(root: Path = ROOT) -> str | None:
         if not p.exists():
             return None
         b = p.read_bytes()
-        h.update(PROXY.sub(b"", b) if f.endswith(".xml") else b)
+        h.update(_ball_plate(b) if f.endswith(".xml") else b)
     return h.hexdigest()[:16]
 
 

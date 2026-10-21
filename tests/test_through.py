@@ -3,10 +3,14 @@ collide are proven unable to meet (`apart`): rigid together, or one joint the mo
 Nothing is left out because no run met it (docs/pitfalls.md#contact-proxy-dynamic)."""
 
 import itertools
+import math
 
 import mujoco
+import numpy as np
 import pytest
 
+from balance.kin import CrankIK
+from balance.plant import Plant
 from balance.through import apart, collidable
 
 TOY = """<mujoco><worldbody>
@@ -65,3 +69,23 @@ def test_an_unproven_exclude_is_refused(mjcf_path, rig_json, joint_limits_json):
     spec.joint("R10").range[0] -= 0.087  # in place: the spec's own array
     with pytest.raises(RuntimeError, match="crank_yoke0 × rod0"):
         apart(spec.compile(), rig_json, joint_limits_json["table"])
+
+
+def test_commanded_motion_meets_no_proxy(motion_space_json):
+    """What makes commanded runs bit for bit the surveyed-pairs model's (Balance MC, Catch drop, Return bench,
+    perfmodes --inline digests, compared when the proxies became all-dynamic): powered, streamed around home in
+    heave, roll, pitch and yaw at once, no two proxies (nor a proxy and the plate cylinder) ever touch, so the
+    extra pairs add no constraint and change no step."""
+    p = Plant("golf", fast=False)
+    ik, home = CrankIK(p.rig), np.asarray(motion_space_json["home"]["pose"], float)
+    names = [p.m.geom(i).name for i in range(p.m.ngeom)]
+    part = [n.startswith("px_") or n == "plate" for n in names]
+    touched = set()
+    while p.s < 6000:
+        w = 2 * math.pi * p.t
+        q = ik.solve(home + [0, 0, 20 * math.sin(2 * w), 5 * math.sin(3 * w), 5 * math.cos(3 * w), 8 * math.sin(w)])
+        p.f5(p.ratio * q, 3000.0, 0)
+        for _ in range(12):
+            p.step()
+            touched |= {(names[c.geom1], names[c.geom2]) for c in p.d.contact[:p.d.ncon] if part[c.geom1] and part[c.geom2]}
+    assert not touched, sorted(touched)[:8]
