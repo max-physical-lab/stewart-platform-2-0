@@ -8,7 +8,7 @@
 world ─A→ crank ─Rc→ crank_yoke ─R1→ rod ─Rr→ rod_yoke ─R2→ fork ─R3→ mount ●tip  ⇄ weld ⇄  ●up  plate（freejoint）
 ```
 
-- 每腿完整的 6R 鏈，每個運動學剛體都是自己的 MJCF body（CAD 質量）；mount 由一條 site 對 site 的 `weld`（`bolt{i}`：mount 的 `tip{i}` 對頂板的 `up{i}`，6 列，solref `0.001 1` = 2 個步長）鎖在頂板上，就是頂座的螺栓。約束 36 列（舊的 connect 18 列）、nv 42（舊 24）。weld 只在 Rr∥R3（上萬向節 gimbal lock）時退化：動作空間內最近仍差 10.8°，layout home 38.78°（rig.json `home_Rr_vs_R3_deg`）。
+- 每腿完整的 6R 鏈，每個運動學剛體都是自己的 MJCF body（CAD 質量）；mount 由一條 site 對 site 的 `weld`（`bolt{i}`：mount 的 `tip{i}` 對頂板的 `up{i}`，6 列，solref `0.001 1` = 2 個步長）鎖在頂板上，就是頂座的螺栓。約束 36 列、nv 42。weld 只在 Rr∥R3（上萬向節 gimbal lock）時退化：動作空間內最近仍差 10.8°，layout home 38.78°（rig.json `home_Rr_vs_R3_deg`）。
 - 以前把 rod_yoke 併進 rod、fork 與 mount 併進 plate（connect = 理想球關節），兩件的碰撞代理每步由 Python 擺正（`balance/riders.py`，已刪）；現在它們隨自己的關節轉，每步就是一個 `mj_step`，沒有逐步的 Python，可以批次（`mujoco.rollout`、MJX）。
 - 每個剛體都在 home 位置建立，所以 qpos0 就是閉合的。
 
@@ -40,8 +40,6 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 | 開重力（kp = 30） | 迴路間隙 ≤ 0.019 mm（隨 `CONNECT_SOLREF`）；球心下垂 0.08–0.24 mm、曲柄落後 ≤ 0.20°，主要是佔位伺服的 P 誤差（0.20° × 68.8 mm ≈ 0.24 mm），隨 kp 與佔位質量而變 |
 | home 網格 | 76 個網格的世界座標頂點，全部落在主機 IK 算出的剛體變換上（誤差 < 1e-3 mm，STL 是 float32） |
 
-圖：[`process/115`](process/115-mujoco-combined-pose.jpg) 是複合姿態，[`process/116`](process/116-mujoco-eye-combined-pose.jpg) 是同一姿態的 `eye` 相機視角，取景和 viewer 的 [`process/114`](process/114-camera-eye-combined-pose.jpg) 一致。
-
 ## 佔位值與尚未建模的項目（不可據此下物理結論）
 
 | 項目 | 現況 | 補齊條件 |
@@ -50,7 +48,7 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 | 不在 CAD 裡的東西 | 頂座螺栓、線材。608ZZ 軸承已由 build 裝入（`twin/bearings.py`：每腿 10 顆，[`process/128`](process/128-bearings-lower-joint.jpg)、[`129`](process/129-bearings-upper-joint.jpg)） | 秤重或查規格 |
 | 致動器 | `stewart.xml` 本身仍是曲柄端的理想位置伺服（kp 30、kv 0.5，供 `test_mjcf` 驗運動學）；`balance/plant.py` 載入時換成擬合的 SERVO42D（`balance/servo.py`，與已刪的 `web/sim/servo.js` 逐步相同：錄下的軌跡 ≤ 1e-9）＋ 1:16 皮帶（gear = η·N）；馬達已定 42D，擬合與逐資料集誤差見 `docs/mechanics.md` §2 | 帶齒輪箱＋曲柄重做步階與正弦（E4），改用 PID 時重擬（K6） |
 | 驅動器的積分（Ki） | 擬合的串級只有比例（位置環 P → 速度環 P）：靜止時重力讓每個曲柄偏 g/K，K = η·N²·J0·KV·KP = 518 N·m/rad（`host/dynamics.py` `stiffness`、`sag`）；yaw 38.75° 時 L1/3/5 偏 4.80e-4 rad，頂板 z −0.033 mm、yaw +0.009°，編碼器 FK 對上到 2e-6，另有 weld 軟度的 0.009 mm（`tests/test_host_release.py` 以 `sag` 為準，不是手設容差）。**bench 定不出 Ki**：Ki = 0／10／100 三組步階（id3 raw）與 id3、n0 的串流共用 KI = c·Ki 一起擬合，c 從 3 到 13 誤差都相同（RMS 0.0796，比純 P 只少 0.2 %；有沒有積分，Ki = 0 與 Ki = 100 兩組誤差都是 0.120／0.100）：0.25–0.4 s 的步階窗看不到 τ ≈ 1 s 的積分；prot err39_decay 的殘差衰減（τ 0.8–1 s）要配死區／靜摩擦模型才解得開，這兩者都沒量 | 軸水平、臂上掛已知負載（E2／L1 的裝置），Ki = 0、10、100 各保持 ≥ 5 s，讀 0x39／0x31：Ki = 0 的靜差驗 KV·KP 的靜態剛度，Ki > 0 的衰減率（連同死區）定 Ki |
-| 馬達轉矩上限（電壓） | 定功率 P/\|ω\|（加速 14.6 W、煞車 30.8 W，bench 擬合，預設）。dq 馬達模型（`balance/motor_dq.py`：規格書 R 1.575 Ω、L 3.0 mH、50 極對、3 A、弱磁；Kt 0.190 N·m/A 取 bench 1 A 的低速轉矩；上限 0.387 N·m）擬合 bench 的加速點得 **Vdc = 13.55 V**（RMS 2.5 %，`servo.json` 的 `dq`；規格書 Kt 0.235 得 11.8 V）；沒用到的煞車點低估 ~36 %（再生不在這個模型裡）。**機器預設 24 V**（使用者 2026-10-19，`MACHINE_VDC`）：plant 加速側換成 dq 上限表，煞車 = 擬合的 pbrk/|ω| × dq 煞車在 24 V 與 13.55 V 之比（只借模型的電壓敏感度；在 13.55 V 時與擬合在表的格點上逐位相同，格點間線性內插差 ~1e-5）；主機預算用 dq 上限從離開 A_MAX 到 1500 RPM 的定功率下包絡（27.6 W，`plan._power`）；`mech/sim.py` 走同一台 plant（24 V），`mech/rigid.py` 的設計變體也預設 24 V；`Plant(vdc=None)`、`rigidrun.run(vdc=None)` 是 bench 的擬合上限（錄下的 JS 對照、`balance/validate.py` 對照用） 即時機器（host/simulate.py 的路徑，`Simulator._run`，現行預算）13.55 V → 24 V：sway 峰值負載 1.00 → 0.96、飽和幀 2.1 % → 0、峰值轉矩 0.371 N·m 不變（抖動主導）、誤差 0.552 mm 不變；fast 飽和幀 54.9 % → 38.3 %、誤差 1.685 → 1.645 mm／1.011 → 0.876°、仍碰上限；dq 13.55 V 與 bench 擬合的兩情境逐項相同（驗證） | bench 電源電壓（推定 12–14 V 級）；24 V 時 dq 給 770 / 1250 RPM 0.343 / 0.212 N·m，擬合的 0.181 / 0.111 |
+| 馬達轉矩上限（電壓） | 定功率 P/\|ω\|（加速 14.6 W、煞車 30.8 W，bench 擬合，預設）。dq 馬達模型（`balance/motor_dq.py`：規格書 R 1.575 Ω、L 3.0 mH、50 極對、3 A、弱磁；Kt 0.190 N·m/A 取 bench 1 A 的低速轉矩；上限 0.387 N·m）擬合 bench 的加速點得 **Vdc = 13.55 V**（RMS 2.5 %，`servo.json` 的 `dq`；規格書 Kt 0.235 得 11.8 V）；沒用到的煞車點低估 ~36 %（再生不在這個模型裡）。**機器預設 24 V**（使用者 2026-10-19，`MACHINE_VDC`）：plant 加速側換成 dq 上限表，煞車 = 擬合的 pbrk/|ω| × dq 煞車在 24 V 與 13.55 V 之比（只借模型的電壓敏感度；在 13.55 V 時與擬合在表的格點上逐位相同，格點間線性內插差 ~1e-5）；主機預算用 dq 上限從離開 A_MAX 到 1500 RPM 的定功率下包絡（27.6 W，`plan._power`）；`mech/sim.py` 走同一台 plant（24 V），`mech/rigid.py` 的設計變體也預設 24 V；`Plant(vdc=None)`、`rigidrun.run(vdc=None)` 是 bench 的擬合上限（錄下的 JS 對照、`balance/validate.py` 對照用） 即時機器（host/simulate.py 的路徑，`Simulator._run`，現行預算）24 V：sway 峰值負載 0.96、飽和幀 0、峰值轉矩 0.371 N·m（抖動主導）、誤差 0.552 mm；fast 飽和幀 38.3 %、誤差 1.645 mm／0.876°、仍碰上限（13.55 V 時 sway 1.00、飽和幀 2.1 %；fast 54.9 %、1.685 mm／1.011°）；dq 13.55 V 與 bench 擬合的兩情境逐項相同（驗證） | bench 電源電壓（推定 12–14 V 級）；24 V 時 dq 給 770 / 1250 RPM 0.343 / 0.212 N·m，擬合的 0.181 / 0.111 |
 | 1500 RPM 以上的速度環極限環（K8） | **不建模**：plant 照 dq 上限跑到任何轉速。bench（空載、12–14 V 級電源）：2000 RPM ±20 %（68 Hz）、3000 RPM ±25 %（28 Hz），頻率隨轉速降、電流越低越糟，id3 判讀為電壓飽和。主機上限因此取起點：`smooth_rpm` = 1500 × Vdc／bench 推定電壓（24 V：2657，**假設**起點隨電壓等比），`rpm_cap` 留 5 % = 2500 RPM；兩點數據（單一電源、空載）定不出負載下的頻率與幅度，所以不注入擾動 | servo42d-model L5：24 V、帶負載，F6 與 F5 串流掃 1500–3000 RPM，量極限環起點、幅度、頻率 |
 | 反射慣量 | plant 把轉子、皮帶輪、皮帶的 N²·J 當 crank 關節的 armature（`balance/params.py`，與 `mech/model.py` 的 `drive_inertia` 位元相同：3.07e-3 kg·m²，J0 128，`tests/test_balance_parts.py`） | J0 實測（`docs/mechanics.md` §6） |
 | 阻尼 | `stewart.xml`：A 0.02、被動關節 1e-4 N·m·s/rad（佔位）；plant 全部歸零（驅動損失已在伺服擬合裡，關節摩擦未建模，與剛體模型相同） | 實機辨識 |
@@ -80,7 +78,7 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 
 | 對照 | 結果 |
 |---|---|
-| 主機串流同一串設定點，plant 與剛體模型（`mech/rigid.py`，獨立的閉鏈動力學）的平台位姿 | heave／tilt／sway／fast 繞 home（原本的振幅；兩邊都從零位靜止起跑、同一條 min-jerk 走到 home，`balance/validate.py` `rigid_trace`：與原 JS `balance/js_trace.mjs` 的軌跡差 ≤ 1.3e-11 mm，故下列數字不變；零位 → home 那段也受同樣的 1 % 上限，heave z 0.0105 mm）最大差 ≤ 0.0153 mm、0.0040°（fast；其餘 ≤ 0.0108 mm、0.0023°；沒有任何關節碰到 range；[`process/172`](process/172-plant-vs-js-home.png)；繞零位的縮小版 [144](process/144-plant-vs-js-feasible.png)、越過 R1 的舊情境 [130](process/130-plant-vs-js.png)） |
+| 主機串流同一串設定點，plant 與剛體模型（`mech/rigid.py`，獨立的閉鏈動力學）的平台位姿 | heave／tilt／sway／fast 繞 home（原本的振幅；兩邊都從零位靜止起跑、同一條 min-jerk 走到 home，`balance/validate.py` `rigid_trace`：與原 JS `balance/js_trace.mjs` 的軌跡差 ≤ 1.3e-11 mm，故下列數字不變；零位 → home 那段也受同樣的 1 % 上限，heave z 0.0105 mm）最大差 ≤ 0.0153 mm、0.0040°（fast；其餘 ≤ 0.0108 mm、0.0023°；沒有任何關節碰到 range；[`process/172`](process/172-plant-vs-js-home.png)） |
 | 頂板撐在 5°，球從中心放開 vs g(sinθ − c_r cosθ)/(1+k) | 乒乓球 +0.19 %、高爾夫球 +0.08 %（[`131`](process/131-ball-roll.png)） |
 | 30 mm 落下的反彈 e | 乒乓球 0.878（設 0.87）、高爾夫球 0.783（設 0.80，頂板退讓）（[`132`](process/132-ball-bounce.png)） |
 | 球靜置在水平頂板 1 s | 漂移 < 1e-4 mm |
@@ -99,31 +97,12 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 
 剛性面（桌面）上，設定值 e 乒乓 0.87、高爾夫 0.80（彈簧解析值 0.873、0.808）：
 
-| 球 | v_in m/s | e | 接觸時間 ms（Hertz） | 壓入 mm（彈簧解析） |
-|---|---|---|---|---|
-| 乒乓 | 0.91 | 0.879 | 1.563（彈簧 1.572） | 0.43（0.43） |
-| 乒乓 | 3.08 | 0.874 | 1.206（1.210） | 1.10（1.11） |
-| 乒乓 | 8.93 | 0.878 | 0.972（0.978） | 2.60（2.60） |
-| 高爾夫 | 0.92 | 0.805 | 1.561（彈簧 1.575） | 0.41（0.41） |
-| 高爾夫 | 4.98 | 0.809 | 0.676（0.683） | 0.97（0.97） |
-| 高爾夫 | 17.66 | 0.802 | 0.523（0.530） | 2.66（2.67） |
-| 高爾夫 | 32.34 | 0.804 | 0.463（0.470） | 4.30（4.33） |
+- 乒乓：v_in 0.91／3.08／8.93 m/s → e 0.879／0.874／0.878，接觸時間 1.563／1.206／0.972 ms，壓入 0.43／1.10／2.60 mm（彈簧解析：1.572／1.210／0.978 ms，0.43／1.11／2.60 mm）。
+- 高爾夫：v_in 0.92／4.98／17.66／32.34 m/s → e 0.805／0.809／0.802／0.804，接觸時間 1.561／0.676／0.523／0.463 ms，壓入 0.41／0.97／2.66／4.30 mm（彈簧解析：1.575／0.683／0.530／0.470 ms，0.41／0.97／2.67／4.33 mm）。
 
 通電、停在零位的頂板上 e 相同（乒乓 0.867–0.878、高爾夫 0.789–0.818），沒有一次穿透（球始終在頂面上方）；高爾夫 32 m/s 把頂板撞低 1.52 mm，驅動器飽和（load 1.0，17.7 m/s 起 ≥ 0.97）。零件：高爾夫 15 m/s 撞 rod 壓入 2.11 mm、以 7.7 m/s 彈開（連桿會動，吃掉動量），撞 rod_yoke 6.0 m/s，撞底座 `px_top_plate` e 0.80（12.0／15）；瞄準馬達座的球先擦到 crank_hub。測試：`tests/test_hit.py`（e、Hertz 時間、壓入、不穿透、零件、Magnus 對 `fly`、零件進出、桌面反彈、kernel 對 Python 逐位）。
 
-成本（felix，`thread_time`、user-interactive QoS，兩輪取各自的值；撞擊窗 = 60 ms 含撞擊前後）：
-
-| µs／plant 步 | 改前（e261e05：只碰頂板、固定彈簧） | 現在（5a4fe41） |
-|---|---|---|
-| 停放 | 高爾夫 34.1、乒乓 32.5 | 33.2–34.2、34.2–35.6 |
-| 靜置在頂板上 | 47.4、49.2 | 49.2–49.4、48.8–50.0 |
-| 遠處飛行 | 32.7、31.6 | 37.1–37.9、32.9–33.1 |
-| 撞擊窗 3 m/s | 39.3、34.1 | 37.2–39.4、34.9–39.5 |
-| 撞擊窗 9 m/s | 45.3、40.5 | 44.2–47.0、39.9–42.3 |
-| 撞擊窗 18 m/s | 42.7、42.3 | 50.5–50.6、42.8–46.0 |
-| `host.perf`：plant／tick／即時 session | 42.8 µs、607 µs、1.63 sim s／CPU s | 40.7–41.7 µs、622–624 µs、1.62–1.63 |
-
-中間版（012d8d3 起，零件常駐碰撞、整個機器包圍盒內都子步）曾是靜置 105 µs、撞擊窗 9 m/s 126–263 µs、即時 1.06：零件移出與子步只在接觸時，回到改前的成本。
+成本（felix，`thread_time`，µs／plant 步，高爾夫、乒乓）：停放 33.2–34.2、34.2–35.6；靜置在頂板上 49.2–49.4、48.8–50.0；遠處飛行 37.1–37.9、32.9–33.1；撞擊窗（60 ms）3 m/s 37.2–39.4、34.9–39.5，9 m/s 44.2–47.0、39.9–42.3，18 m/s 50.5–50.6、42.8–46.0；`host.perf`：plant 40.7–41.7 µs、tick 622–624 µs、即時 session 1.62–1.63 sim s／CPU s。零件移出與子步只在接觸時，成本與只碰頂板、固定彈簧的舊版持平。
 
 已知限制：Hertz 的 τ_ref 是 ASSUMED（`catching/drop.py`）；頂板與零件被當成剛性面算 τ（頂板是壓克力，實際會更長）；子步之間驅動器轉矩不變（≤ 0.1 ms）。
 
@@ -137,8 +116,8 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 | `firmware.py` | 虛擬 STM32G474（`controller-g474.md` §5–6），只經 drive 的幀與讀數認識馬達。每顆一個原點 c：讀數 r ↔ 曲柄 r/N + c，目標 q ↔ F5 N·(q − c)，每次送 0x92 都把原點搬過去（送出後 2 ms 內不讀；匯流排上 0x92／0x3D 之前發出的讀取回覆也作廢（epoch））。匯流排上 F5 由 G474 自己的 800 Hz 計時器送最新目標（§5：與 USB 解耦，多 0–1.25 ms，兩個時脈會拍頻；晶振 ±50 ppm）；讀取一次一個未回、150 ms 放棄、放棄後 3 ms 不送、連 3 次 → fault（C2、§6）；on 時某顆失能（0x3A = 0）也是 fault。狀態與命令在 `fwpower.py`：fault 的出口是 release（先 F5 到各自現位再 F3 0，免得落後被拒）；clear 只解純失速跳脫（0x3D、300 ms 內不讀、1.4 s 後 0x92 重同步 → stopped；沒重新使能或期間又出事 → 回 fault）；enable 要靜止；stop 在 fault／clearing 也有效（停掉保持心跳、煞住）；開機失敗沒有原點，只能重新上電。狀態：booting（設 0x9D 129°/202 ms（`fwboot.py` `stall_err`：上限 2500 RPM 穩態落後的 3 倍，待 bench 驗證）、0x98 0.3026 s；讀 0x35，依降落位的已知曲柄角 ±半圈馬達決定圈數 → 原點；0x92）→ off（失能、照讀）→ enabling（每顆 0x92 → F3 1 → F5 0：就地致能不跳）→ on（主機的曲柄角 → F5；主機沒送時以 800 Hz 重送目前目標當 0x98 心跳；主機靜默 0.25 s → fault）；stop = F7 全煞住保持（stopped，enable 從原地續行）；release 在 on／stopped 須靜止（曲柄速率 < 0.02 rad/s），在 fault 不必，先 F5 到現位、10 ms 後 F3 0，被馬達拒絕就轉 fault；某顆 0x9D 跳脫 → fault，其餘以現位保持（E-stop 之後的 fault 不送 F5：煞車做完），clear 對跳脫的送 0x3D，1.4 s 後在原地 0x92 重同步 → stopped（其餘沒在跑就 → off，F3 0 並檢查）；開機（`fwboot.py`，每顆各自、一次一個未回請求，收到回覆就送下一步）：0x00 讀回 0x9D → 不同才寫 0x9D（C4：寫 flash，回覆晚 5.4 ms）→ 0x98（每次開機都寫：ASSUMED 不存 flash）→ 0x35 → 原點、0x92；放棄的請求在該顆的讀取時槽重問（連 3 次 → fault；0x9D 的寫入放棄了就從讀回重來，3 次 → fault）。實測（測試，三條匯流排）：要寫 0x9D 的開機約 10 ms，已寫過的 3.8 ms；lumped 的開機在第一步就完成（請求都立即回覆）。讀取（`fwreads.py`）的時槽在匯流排上是 F5 計時器的 tick（TIM 中斷發出，每顆每 8 個 tick 一次、六顆錯開；lumped 仍是 plant 步；audit A30b），每個時槽只問一個暫存器、各自一幀：輪替 0x31、0x31、0x3E、0x31、0x31、0x3A（0x31 每顆 66.7 Hz、旗標各 16.7 Hz；輪替樣式 ASSUMED。§3 寫「0x31 為主，0x3E/0x39 穿插」，這裡用 0x3A 取代 0x39：§6 的跳脫判定要 0x3A，韌體沒有用到 0x39 的決策）；檢查 F3 是否生效（enable、release、clear）時，要等「F3 之後才發出的」0x3A 回覆才判定（沒到就插隊問 0x3A、10 ms 後再看）；on 時讀到 0x3A = 0，先問 0x3E 分辨是跳脫（可 clear）還是單純失能，才進 fault；clear 的檢查從 0x3D 後 1.40 s（實測重新使能 1.28–1.38 s 之後）才發的 0x3A 算起，最多等 0.5 s（`CHECK_FOR`：超過一顆失聯腿連 3 次放棄的時間）；等不到的腿不判、不送 0x92（不拿舊讀數當原點），標 off，fault「no 0x3A after 0x3D」。未建模：F3、0x92、F7 的回覆（各 3 位元組，`8C 00 00` 也照回）不上線、也不算未回請求。實測（冷開機、無誤差）：躺在擋塊上 z −20.32 mm、原點誤差 1.7e-16 rad；致能時位移 2.5e-10 mm；放開後 0.13 s 落回擋塊 |
 | `host.py` | 每 tick（800 Hz）：模式給設定點 → 每腿都要能閉合，否則保持上一個設定點並標 `unreachable` → 曲柄角（每 tick 不做幾何安全檢查：網格查詢一次 36 ms。安全在下指令前認證：串流目標走牆 `host/wallgate.py`，Go、Script 回 home、way out 走 `host/safety.py`／`host/certify.py`，Balance 的傾斜受 home 認證的上限限制）（`balance/kin.py`，每腿依名稱保持零位的分支，與 `space/platform.py` 相同）。存最近 0.15 s 的設定點與編碼器讀數，供晚到的相機幀查「曝光當時的頂板姿態」（`belief`；編碼器讀數各自依速度外推到曝光時刻）。模式：`Hold`、`Follow`（腳本軌跡原樣串流）、`Balance`、`Motion`。電源：機器不是 on 時不問模式，設定點跟著編碼器（送出的曲柄角 = 讀數，被韌體忽略）；每次轉成 on 就以量到的姿態 `Hold`（`resynced` 計數），不從舊目標跳過去。編碼器讀數沒有任何姿態對得上（FK 從上一個姿態、再從零位都不收斂）→ `lost`：只由 tick 判定，曲柄凍結在失去的那一刻，模式與 Enable 都被拒，找回來時以那裡 `Hold` |
 | `modes.py` | `Balance`：相機 → 濾波器 → 平衡器（下兩節），圍繞 `base` 平衡（即時機器 = `motion_space.json` 的 home (0, 0, 30)：傾斜錐 18.0°，零位只有 9.4°；平衡器的輸出是相對零位的平移與傾角，加上 base 的平移） |
-| `dynamics.py` | 主機自己的動力學模型（同一份 `stewart.xml`，驅動慣量當 armature，無球）：樹（nv 42）的 M、bias 經 36 列 weld 約束（每腿位置 3 列 + 轉角 3 列：R_a·R_bᵀ 的四元數向量部 ×2·sign(w)）精確化約到曲柄座標，T = [I; X]，Jc_o·X = −Jc_a（LU，奇異時 lstsq），h 的 J̇c·v 用 `mj_jacDot`（含轉動部）；Jq 由 T 的頂板列換成姿態率。`place` 先從目前的被動關節、失敗再從 qpos0 做批次 Gauss–Newton（正規方程，退化時 pinv），被動關節以 arctan2 歸位：3000 個隨機遠跳、144 組動作空間極值間的跳躍全部閉合。對 `mech/dynamics.py`（另一套推導，原 `web/sim/dynamics.js` 的移植，`tests/test_host_motion.py`）：M ≤ 1.2e-3、g、h ≤ 2.7e-3（相對；併體模型的 h 差到 12 %），Jq < 1e-4；felix 308 µs／次（含 qd 377 µs；併體 234／269），串流 REFRESH 8 ms 內 |
-| `plan.py`、`streambudget.py` | `plan_move`：直線 min-jerk，T_min 由轉速（`Dynamics.rpm_max`：主機參數，預設 2500 RPM＝`balance/servo.py` `rpm_cap`）與轉矩（含 F5 階梯抖動，佔上限 0.8）閉式求得。抖動 = KV·KP·ω·(1/rate + spread)/2：軸以迴路頻寬跟著，α_cmd 回應參考離它多遠；均勻送達時帶寬是一步 ω/rate（集總驅動器實測 112 對 109.5）。實際上幀經過 USB、G474 的送達（2026-10-19 起鎖每顆驅動器自己的 tick、5 tick 送 4，目標取主機軌跡在該幀保持中點的值：`host/fwsend.py`、[`hardware/g474-delivery.md`](hardware/g474-delivery.md)；之前是 800 Hz 計時器送手上最新的一幀：會覆蓋一幀、下一幀撐兩格）、CAN 匯流排、各顆驅動器的 tick（讀取也佔 tick），參考值的陳舊度一直在變；手算各項會重複又漏算，所以 spread **在模擬機器上量**（`host/delivery.py` → `web/assets/delivery.json`，`npm run delivery`）：1 Hz yaw 掃到 ~330 RPM，3 組驅動器時脈抽樣 × 16 個 G474 相位各 2.5 s（48 次；只有 1 組 × 8 相位時峰值落在相位之間，少 2 %），漣波 = α_cmd 減它的 20 ms 平均（5 ms 平均會把時序拍出的 50–200 Hz 藏掉），取最差一次的峰值：48 次 196–199（馬達 rad/s² 每 rad/s，均勻步距 109.5 的 1.8 倍；空檔的兩 tick 保持，理論 KV·KP·tick = 174；與相位無關）→ spread 1.02 ms（舊計時器：334–660，3.1–6.0 倍，6.29 ms）；驅動器碰到上限的一次會被拒絕（α 被截斷會讀低）；任何時序、CAN、驅動器服務、量測協定或伺服參數改了，資產即過期、拒用；USB 偶發延遲（LATE、PC tick 晚、掉幀，假設 1e-3/幀）不在內：疊起來的幀讓驅動器飽和一兩個 tick（舊預算 T 0.301 s 時，一次 LATE 讓移動到負載 0.98）。全是**假設**的時序，實機幀到達沒量過。效果（24 V、轉速上限 2500 RPM；均勻步距時 W 848 RPM、T 0.118 s）：串流 W 580 RPM（舊計時器 175），測試移動 T 0.156 s（舊 0.400；兩者都被抖動綁住，轉速上限 1500 → 2500 不改變它們；舊預算下綁定時刻軌跡只佔上限 3 %、抖動 77 %）；設計比較 `host/delivery_study.py`；即時測試用量測沒用過的時脈抽樣（seed 4）在最差相位跑；舊預算的 T 在即時時序上讓五顆驅動器飽和（負載 1.0）。`StreamBudget`：串流濾波器在當下姿態的關節空間預算：W、C，每腿加速度餘量 = W 處上限的一半 − 重力，濾波器限制的是伺服追趕的**峰值**而非穩態 A·a（`catch_up`：參考加速度階躍後 α_cmd(t) = H(t)·α_ss，H = V·diag(y_k)·Vᵀ，在馬達端慣量矩陣 Jr = per_torque·M/N 的模態上逐一閉式解；F5 acc = 0 時驅動器的 ṙ = 0，FF 不作用。峰值是穩態的 1.25–1.40 倍；六顆擬合伺服耦合在偏心姿態上的實跑與 H(t) 差 < 1 %，`tests/test_host_motion.py`）；沒有它時快速滑桿的峰值負載 0.85 > 0.8，有了 0.68（均勻步距抖動、12 V 時量；現行預算在即時時序上見下） |
+| `dynamics.py` | 主機自己的動力學模型（同一份 `stewart.xml`，驅動慣量當 armature，無球）：樹（nv 42）的 M、bias 經 36 列 weld 約束（每腿位置 3 列 + 轉角 3 列：R_a·R_bᵀ 的四元數向量部 ×2·sign(w)）精確化約到曲柄座標，T = [I; X]，Jc_o·X = −Jc_a（LU，奇異時 lstsq），h 的 J̇c·v 用 `mj_jacDot`（含轉動部）；Jq 由 T 的頂板列換成姿態率。`place` 先從目前的被動關節、失敗再從 qpos0 做批次 Gauss–Newton（正規方程，退化時 pinv），被動關節以 arctan2 歸位：3000 個隨機遠跳、144 組動作空間極值間的跳躍全部閉合。對 `mech/dynamics.py`（另一套推導，原 `web/sim/dynamics.js` 的移植，`tests/test_host_motion.py`）：M ≤ 1.2e-3、g、h ≤ 2.7e-3（相對），Jq < 1e-4；felix 308 µs／次（含 qd 377 µs），串流 REFRESH 8 ms 內 |
+| `plan.py`、`streambudget.py` | `plan_move`：直線 min-jerk，T_min 由轉速（`Dynamics.rpm_max`：主機參數，預設 2500 RPM＝`balance/servo.py` `rpm_cap`）與轉矩（含 F5 階梯抖動，佔上限 0.8）閉式求得。抖動 = KV·KP·ω·(1/rate + spread)/2：軸以迴路頻寬跟著，α_cmd 回應參考離它多遠；均勻送達時帶寬是一步 ω/rate（集總驅動器實測 112 對 109.5）。實際上幀經過 USB、G474 的送達（2026-10-19 起鎖每顆驅動器自己的 tick、5 tick 送 4，目標取主機軌跡在該幀保持中點的值：`host/fwsend.py`、[`hardware/g474-delivery.md`](hardware/g474-delivery.md)）、CAN 匯流排、各顆驅動器的 tick（讀取也佔 tick），參考值的陳舊度一直在變；手算各項會重複又漏算，所以 spread **在模擬機器上量**（`host/delivery.py` → `web/assets/delivery.json`，`npm run delivery`）：1 Hz yaw 掃到 ~330 RPM，3 組驅動器時脈抽樣 × 16 個 G474 相位各 2.5 s（48 次；只有 1 組 × 8 相位時峰值落在相位之間，少 2 %），漣波 = α_cmd 減它的 20 ms 平均（5 ms 平均會把時序拍出的 50–200 Hz 藏掉），取最差一次的峰值：48 次 196–199（馬達 rad/s² 每 rad/s，均勻步距 109.5 的 1.8 倍；空檔的兩 tick 保持，理論 KV·KP·tick = 174；與相位無關）→ spread 1.02 ms；驅動器碰到上限的一次會被拒絕（α 被截斷會讀低）；任何時序、CAN、驅動器服務、量測協定或伺服參數改了，資產即過期、拒用；USB 偶發延遲（LATE、PC tick 晚、掉幀，假設 1e-3/幀）不在內：疊起來的幀讓驅動器飽和一兩個 tick（舊預算 T 0.301 s 時，一次 LATE 讓移動到負載 0.98）。全是**假設**的時序，實機幀到達沒量過。效果（24 V、轉速上限 2500 RPM；均勻步距時 W 848 RPM、T 0.118 s）：串流 W 580 RPM，測試移動 T 0.156 s（兩者都被抖動綁住，轉速上限 1500 → 2500 不改變它們）；設計比較 `host/delivery_study.py`；即時測試用量測沒用過的時脈抽樣（seed 4）在最差相位跑。`StreamBudget`：串流濾波器在當下姿態的關節空間預算：W、C，每腿加速度餘量 = W 處上限的一半 − 重力，濾波器限制的是伺服追趕的**峰值**而非穩態 A·a（`catch_up`：參考加速度階躍後 α_cmd(t) = H(t)·α_ss，H = V·diag(y_k)·Vᵀ，在馬達端慣量矩陣 Jr = per_torque·M/N 的模態上逐一閉式解；F5 acc = 0 時驅動器的 ṙ = 0，FF 不作用。峰值是穩態的 1.25–1.40 倍；六顆擬合伺服耦合在偏心姿態上的實跑與 H(t) 差 < 1 %，`tests/test_host_motion.py`）；有它時快速滑桿的峰值負載 0.68（沒有時 0.85 > 0.8；均勻步距抖動、12 V 時量） |
 | `setpoint.py`、`setpoint_kernel.py`、`motion.py` | 串流濾波器（臨界阻尼二階，加速度、速度依預算等比縮放）；每 tick 的純量算術是 numba 核心（`setpoint_kernel.py`，與 numpy 版逐位元相同：`A·u` 與 `(y∘c)·Vᵀ` 照 Accelerate BLAS 的加總順序手寫，`tests/test_setpoint_kernel.py` 釘住；800 Hz 下每 tick 55 → 6 µs），剩下的成本是每 REFRESH（8 ms）一次的 `StreamBudget.at`（~315 µs，約 48 µs／tick）；`Motion` 模式：`stream(pose)`、`move(start, target, speed)`（靜止才接受），move 結束交給濾波器，串流命令在移動中以原速度接手 |
 | `runner.py` | 主機 + 模擬機器 + 相機跑在 plant 的時鐘上：擾動 → 主機 tick（若到期，同一步送出）→ 一步 → 收到的幀；有 `link`（`usb.py`，即時 session）時主機依 PC 自己抖動的時程 tick，曲柄角經 USB 管線到機器，讀到的是 G474 最後送出、已到達的狀態；沒有 link（lumped、驗證）照舊：同一步送到、讀機器的現況 |
 | `usb.py` | PC ↔ G474 的 USB 連線與 PC 的 tick（即時 session 預設開、可給 `Live(seed=…)` 重現；驗證類的 lumped 執行不用，結果不變）：兩個方向各一條依序的管線（bulk 端點），一幀在送出後 0.125 ms + U(0, 1 ms) 到（USB FS 等自己的 1 ms 幀），不會超車；每幀 1e-3 機率晚 1–5 ms（PC 沒輪到寫：後面的幀一起等）、1e-4 機率遺失；G474 每個 F5 計時器 tick 回報一次讀數（主機用已到達的最新一份）；PC 的 tick 偏離時程 σ 30 µs，1e-3 機率晚 0.3–2 ms。**數字全部 ASSUMED**（PC、作業系統、G474 的 USB 堆疊都還沒定）。亂數成塊預抽，沒有東西到期的步不做事。PC tick 落在 plant 的 0.1 ms 步格上（σ 30 µs 實際上量化成整步）；晚超過一個週期的 tick，下一個在下一步補上（不跳 tick）。G474 的 mode／power 檢查與 frame 的電源狀態仍直接讀機器（沒經過 link，差 ~1–4 ms）。測試：順序、延遲下限、晚到與遺失比例、tick 抖動、管線同種子同結果、上行每 tick 一份回報、主機讀數的年齡上限；沒有 link 時走原本的程式路徑。綁在 banked 機器上時（`usbring.py`），兩條管線是陣列環（`balance/usblink.py`），韌體 on 且 playout 在跑時，主機 tick 之間的回報與下行幀由 plant 的 kernel 處理（每 tick 少一次 kernel 出口），其餘 Python 用同一組 numba 函式；亂數多預抽一塊，kernel 照生成器的順序取；`SP2_KLINK=0` 回到 Python 管線（參考實作，`tests/test_klink.py` 逐位元對照） |
@@ -165,11 +144,11 @@ FK（`balance/kin.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton�
 - **配重**：頂板的子剛體 `load`（無關節、立在板面上），執行期改質量、質心、慣量與幾何（鋼圓柱 h = 2r），再在暫存 MjData 上 `mj_setConst` 重算 invweight0、M0、meaninertia；接觸只對球。沒放時幾何在 group 3（相機的射線略過；曾經在板中心遮住球，平衡器失球），放了回 group 0（真的會擋相機）。這些模型欄位都在快照的 MUTABLE 裡。
 - **種類**（`host/kinds.py`）：敲擊（衝量）、推、階躍負載、配重、正弦、chirp（對數掃頻）、風（帶限雜訊，種子決定）、繞軸力偶、桌面搖晃；每個時間形狀可套在力、力偶或底座上。上限高於機器失敗處（敲擊 20 N·s、力 300 N、力偶 30 N·m、底座 50 m/s²、配重 10 kg），讓電池的梯子找得到失敗。
 - **一個原語**（`host/primitive.py`）：`{target: plate|ball|base, kind: force|torque|accel|mass, profile: impulse|hold|stream|periodic|noise, size, point, dir}`；九種配方是它的別名（`lower`／`expand`，`tests/test_host_primitive.py` 證明每個配方 = 它的原語，限制是同一組，電池走原路徑）。新的 profile：hold（按著不放直到停）、stream（頁面即時送位準 `{action: stream, vec}`，`id` 省略 = 最新的一條，`end` 結束；夾在手勢上限 `STREAM`，頁面靜默超過 `TTL` 1 s 自動結束）；球上的力（kick = 衝量、nudge/blow = `plant.push`）。頁面的手勢（`web/control/disturb/gesture.js`）：點板 = 鎚擊（按得越久越重，環填滿，上限 `HIT` 2.5 N·s）、在板上拖 = 手推（力 ∝ 拖長，上限 60 N），事後 Disturb 卡顯示「≈ Tap 0.04 N·s @ (30, −12)」與 copy as command（`phrase`）。
-- **回應**（`host/response.py`）：峰值偏差（mm、°）、settle（從擾動結束到最後一次離開帶：0.1 mm／0.05° 或擾動前 1.5 倍的基線；Balance 看球回到目標 5 mm 內；放著不拿的配重看它停下的偏差附近）、驅動轉矩佔比與是否飽和、韌體故障（0x9D、0x3E）、球的去向、是否留在動作空間（真實姿態、關節與網格 margin，不含操作誤差球）。即時 session 在模擬時鐘上每 2.5 ms 取樣：主機 tick 第一次越過 SAMPLE 的整數倍時（`runner.on_tick`，在該 tick 設新設定點之前，與舊的 `runner.at` 事件同位置：偏差減去的是上一個 tick 的設定點；主機本來就要回 Python 的那一步，不另開事件），取樣時刻只依模擬時間，與回應何時開始無關；一次讀一次姿態。2026-10-19 前是每 2 ms 的 `runner.at`，取樣點移動，報告的數字略有變。frame 取走的驅動器負載峰值（`take_load` 會歸零）帶到下一次取樣。網格檢查每秒一次（每次 ~12–25 ms），交給 certify worker（`host/nominal.py`、`Walks.inside`，工作行程啟動時暖好，暖不起來只警告），session 執行緒不跑網格查詢（原本建好後第一次檢查 219 ms，之後每秒 12–13 ms）；答案晚到不擋回應結束，但要等到：worker 還在建或在走脫困時，回應要等答案（牆鐘最多 60 s）；等不到或失敗，`inSpace` 維持已知的、`survived` 為 null（未知不算存活，頁面顯示 ?）。快照不存在途中的檢查（Future 不能 pickle）：還原後重問。
+- **回應**（`host/response.py`）：峰值偏差（mm、°）、settle（從擾動結束到最後一次離開帶：0.1 mm／0.05° 或擾動前 1.5 倍的基線；Balance 看球回到目標 5 mm 內；放著不拿的配重看它停下的偏差附近）、驅動轉矩佔比與是否飽和、韌體故障（0x9D、0x3E）、球的去向、是否留在動作空間（真實姿態、關節與網格 margin，不含操作誤差球）。即時 session 在模擬時鐘上每 2.5 ms 取樣：主機 tick 第一次越過 SAMPLE 的整數倍時（`runner.on_tick`，在該 tick 設新設定點之前，與舊的 `runner.at` 事件同位置：偏差減去的是上一個 tick 的設定點；主機本來就要回 Python 的那一步，不另開事件），取樣時刻只依模擬時間，與回應何時開始無關；一次讀一次姿態。frame 取走的驅動器負載峰值（`take_load` 會歸零）帶到下一次取樣。網格檢查每秒一次（每次 ~12–25 ms），交給 certify worker（`host/nominal.py`、`Walks.inside`，工作行程啟動時暖好，暖不起來只警告），session 執行緒不跑網格查詢（原本建好後第一次檢查 219 ms，之後每秒 12–13 ms）；答案晚到不擋回應結束，但要等到：worker 還在建或在走脫困時，回應要等答案（牆鐘最多 60 s）；等不到或失敗，`inSpace` 維持已知的、`survived` 為 null（未知不算存活，頁面顯示 ?）。快照不存在途中的檢查（Future 不能 pickle）：還原後重問。
 
 ### RL 迴圈：哪些層可以略過
 
-`sh tools/rtf.sh uv run python -m host.perf`（計時一律經 rtf.sh：獨占、不 nice、等安靜）：即時機器的組態（clocked 驅動器走匯流排、固定種子）的三個總數（plant 步、800 Hz tick、即時 session 的模擬秒／CPU 秒）；`uv run python -m host.perfsplit`：各層分開計時、換成佔比。都是 CPU 時間，但忙碌的 Mac 會把工作排到較慢的核心，絕對值仍會放大 1.5–4 倍，**比佔比、或同一時間交錯跑**。一個 tick = 12.5 個 0.1 ms plant 步。條件：Hold 零位、球停放（沒有球的接觸、相機沒有視線檢查、沒有 Balance 的濾波與控制器；平衡時 `mj_step` 與主機的佔比會變）。2026-10-18 felix（`perfsplit` 三次一致）：plant 步 55 µs、tick 820–840 µs，安靜時 `perf` 是 plant 51–54 µs、tick 750–800 µs、即時 session 1.5–1.6 模擬秒／CPU 秒。以下表格是 Python plant 的佔比；換成步進核心與配對閘門之後見下〈步進核心與配對閘門〉。
+`sh tools/rtf.sh uv run python -m host.perf`（計時一律經 rtf.sh：獨占、不 nice、等安靜）：即時機器的組態（clocked 驅動器走匯流排、固定種子）的三個總數（plant 步、800 Hz tick、即時 session 的模擬秒／CPU 秒）；`uv run python -m host.perfsplit`：各層分開計時、換成佔比。都是 CPU 時間，但忙碌的 Mac 會把工作排到較慢的核心，絕對值仍會放大 1.5–4 倍，**比佔比、或同一時間交錯跑**。一個 tick = 12.5 個 0.1 ms plant 步。條件：Hold 零位、球停放（沒有球的接觸、相機沒有視線檢查、沒有 Balance 的濾波與控制器；平衡時 `mj_step` 與主機的佔比會變）。以下表格是 Python plant 的佔比；換成步進核心與配對閘門之後見下〈步進核心與配對閘門〉。
 
 | 層 | 成本 | RL 可略過？ | 略過的誤差／代價 |
 |---|---|---|---|
@@ -198,19 +177,9 @@ FK（`balance/kin.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton�
 | 鎖定送達的時槽（`balance/f5slots.py`、`host/fwkernel.py`） | 韌體的時槽狀態改成陣列（Python 經 view 讀寫，匯流排最近的幀是環形緩衝，Playout 的幀寫穿）。兩顆都鎖定、都 on、沒有保留幀的匯流排：例行 F5、不讀取的空檔（`_partner_read`、`_yields` 照抄），以及六顆都鎖定時 F5 計時器的 tick 與讀取時槽（`_lock`、`_slots` 那時什麼都不做），都由核心照 `_dispatch`／`_slot`／`Playout.at` 的運算與順序處理。某步若有空檔讀取（請求幀與帳務是 Python 的）或某顆的 tick 擬合過期，`ready` 先在副本上試跑派送，把整步交回 Python；Python 自己的步裡到期的時槽也走同一個 njit 派送（`send_bus`） | 逐位相同（`tests/test_fwsend_pin.py`：即時機器與忙碌機器（每個空檔讀取、幀瞄 0.35 tick：略過、等回覆、讓讀），各在兩種 plant 上，digest 與移植前（e91e63d）相同；`npm run delivery` 重跑，`delivery.json` 逐位元組相同；它跑的是 Python plant（`fast=False`），核心那一路的逐位相同只由 pin 測試證明） |
 | 進入核心（`host/runner.py`、`balance/stepper.py`） | runner 的 Python 步與其後的批次合成一次核心呼叫（`force`：該步的韌體已跑，先走這步，再照門檻續走；步後的讀取時槽與相機只在門檻擋下時才有事）；`steps` 直接呼叫已編譯的 overload（numba 的 dispatcher 每次呼叫都重判 73 個參數的型別：oscar 負載下 12 對 8 µs） | 同上 |
 
-鎖定送達的成本（oscar，heavy lane，與移植前交錯跑，2026-10-19）：tick 585 → 420 µs、即時 session 2.20 → 2.95 模擬秒／CPU 秒（`host.perf 6`）；每 tick 的 `_events` 8.4 → 3.1 次（main 4.0），剩下的是主機 tick、空檔讀取、讀取的請求與回覆（CB 幀）。對照：同一份重建資產上 main（39c988f）的 tick 是 337 µs，舊資產 308 µs（plant 步 20.0 → 22.1 µs）；integration 的 plant 步是 23.2 µs。
+鎖定送達的成本（oscar，heavy lane，2026-10-19）：tick 420 µs、即時 session 2.95 模擬秒／CPU 秒（`host.perf 6`）；每 tick 的 `_events` 3.1 次，剩下的是主機 tick、空檔讀取、讀取的請求與回覆（CB 幀）；integration 的 plant 步 23.2 µs。
 
-felix（2026-10-18，nice 10、負載 45–58：別的 session 的測試與 5–8 worker 的研究同時在跑）：`perfsplit`；`Live` k = 4、有電、golf 停放，三種輪流 6 輪、每輪換順序，8 s 窗：
-
-| 量 | Python 參考 | 核心、不閘 | 核心 + 閘門 |
-|---|---|---|---|
-| plant 步（Hold 零位） | 86.8 µs | 70.8 µs | 49.0 µs（批次 37.4 µs） |
-| 即時 session 全速 rt | 1.11–1.28（一輪 0.36：負載尖峰） | 1.28–1.48 | 1.83–2.10 |
-| 每輪比值 | — | — | 對參考 1.55、1.54、1.60、1.77、1.86（尖峰那輪不計）→ 中位 1.60；對不閘 1.39、1.23、1.37、1.43、1.61、1.33 → 1.38 |
-
-同一時段部署中的伺服器（main，Python plant，負載 ~56）k = 4：rt 中位 1.11（0.84–1.30）。
-
-felix 重開機後安靜時（2026-10-19，負載 2–3，同一支 A/B，前三輪；後三輪別的 session 的測試開跑、負載升到 13–15）：Python 參考 1.58–1.62×、不閘 1.91–1.98×、核心 + 閘門 **2.73–2.86×** 實時（後三輪 2.12–2.39×）；每輪對參考 1.78、1.76、1.69，對不閘 1.44、1.48、1.41。`perfsplit`：plant 步 51.2 µs（批次 43.3）、不閘 77.5、Python 90.7。
+即時 session 的 A/B（`perfsplit`；felix 重開機後安靜時，2026-10-19，負載 2–3，前三輪）：Python 參考 1.58–1.62×、不閘 1.91–1.98×、核心 + 閘門 **2.73–2.86×** 實時；每輪對參考 1.78、1.76、1.69，對不閘 1.44、1.48、1.41；plant 步 核心 + 閘門 51.2 µs（批次 43.3）、不閘 77.5、Python 90.7。負載 45–58 時（nice 10）：核心 + 閘門 1.83–2.10×，中位對參考 1.60、對不閘 1.38；plant 步 49.0 µs（批次 37.4）、不閘 70.8、Python 86.8。
 
 剩下的：閘門後的核心 plant 步幾乎全是 `mj_step`（驅動器 4 %、阻力 5 %），大頭是約束（Newton，nefc ~42；負載下 43 µs，narrowphase 從 49 µs 降到幾乎沒有）。不改結果的選項都量過，全部更慢（felix，對基準的成本倍數）：稠密 Jacobian 1.06、稀疏 1.37、關 island 1.07、關 midphase 1.21、2／4 執行緒 ~40（一步太小）、libccd 1.30；改結果的也沒有更快：關 warmstart 1.09（軌跡差 4.6e-8）、tolerance 1e-6 1.21（1.9e-4）、CG 1.17（1.1e-5）。solver 選項在核心上重量（felix，有電、golf 停放、從 home 串流 1 s 擺動，三輪輪流）：Newton 每步 1 次就收斂（沒有接觸時只剩 weld，代價是二次的，Newton 一步精確），所以 iterations 3、ls_iterations 5、tolerance 1e-6／1e-4 逐位不變，成本 0.87–1.13（負載 55–126 的雜訊內）；noslip 3（0.96–1.20）、關 warmstart（0.97–0.99，差 1e-13 mm）、pyramidal 錐（1.04–1.11；改變球的滾動）也都沒有更快：剩下的是那一次的 Hessian 分解，選項碰不到。把頂板鎖成 mount0 的子剛體（拿掉頂板的自由關節與 bolt0：nv 48 → 42、nefc 36 → 30）plant 步便宜 12 %，平台在 20–38 mm、5–8° 的擺動裡和 weld 版差 ≤ 9 µm、0.002°，但球的接觸變了：接觸點的切向滑動中位 0.07 → 7.8 mm/s（最大 0.23 → 13.3）、互穿 0.1 → 0.5 µm，`test_ball_state_follows_a_moving_plate` 不過。頂板掛在一條腿的開鏈末端，接觸在樹裡看到的頂板輕得多，直接式 solref 的剛度在加速度空間，等於接觸變軟；把 weld 版的 `body_invweight0`／`dof_invweight0` 搬過去沒有用。所以沒做。代理的容差也不再是槓桿：閘門後 narrowphase 幾乎不跑（不閘 78 µs → 50 µs），只有零件真的靠近（放開、落下）時才算。tick 其餘 ~19 %：韌體與 CAN 的 Python（讀取請求與回覆、F5 的送出）、主機 IK 5 %、相機。
 
@@ -246,21 +215,13 @@ A = ∂q̈_crank/∂τ_crank（6×6，含 armature、平台、weld、接觸：�
 
 **驗證**（`uv run python -m balance.mrvalidate`，雲端 24 workers ~12 min；每個 case 在自己的行程裡以 `SP2_MACRO` 跑 1 與 5；有種子的取 1–6（Balance 電池 1–3）的中位數，容差至少是舊版種子之間的半全距：那些跑只差機器的抽樣——相機雜訊、時脈、USB）：**338/338** 在容差內（`design/out/multirate/report.md`）。摘要：
 
-| 檢查 | 量 | macro 1 | macro 5 | 容差 |
-|---|---|---|---|---|
-| validate：對剛體模型 | sway x、fast z 最大誤差 mm | 0.0032、0.0066 | 0.0029、0.0047 | ≤ 舊 + 0.02（測試：1 % 振幅） |
-| validate：解析 | roll 加速度相對誤差 golf／pingpong | 0.08 %／0.12 % | 0.08 %／0.20 % | ±0.5 %（測試 1 %） |
-| | 反彈 e golf／pingpong | 0.783／0.878 | 0.778／0.873 | ±0.02（測試 ±0.04 對目標） |
-| | 移動頂板上的球：fd−vel、滑動（÷ 速度） | 0.28 %、0.18 % | 0.58 %、0.20 % | ≤ 1 %、≤ 2 %（測試） |
-| fidelity（122 項撞擊） | 剛性面 golf 33 m/s：e、接觸 ms、深 mm | 0.804、0.463、4.30 | 相同 | e ±0.02、時間與深度 ±5 % |
-| | 頂板 golf 2 m/s：e、ms、mm | 0.798、0.802、0.485 | 0.795、0.802、0.484 | 同上 |
-| mech.sim sway／fast | 追蹤 x 最大 mm／z 最大 mm | 0.503／1.533 | 0.503／1.533 | ±5 % |
-| | 峰值轉矩 N·m、峰值負載、dτ/dt RMS | 0.1355、0.350、133.7／0.2776、1.00、380.9 | 0.1356、0.350、134.0／0.2773、1.00、381.6 | ±5 %、±5 %、±10 % |
-| catch 100 mm 落下（6 種子） | 掉球、land_v_rel mm/s、hop mm、settle s | 0／6、273、2.42、0.40 | 0／6、268、2.12、0.38 | 種子半全距（111、1.7、0.29） |
-| Disturb shake 5 m/s² 3 s（6 種子） | 存活、peak mm、peak °、球最遠 mm | 6／6、14.63、11.45、38.95 | 6／6、14.63、11.44、39.03 | ±5 % |
-| 電池 Balance（9 梯 × 3 階 × 3 種子） | tap 側 0.2／0.4 N·s peak ° | 0.211／0.325 | 0.204／0.341 | 種子半全距 0.017／0.030 |
-| | push 20 N、step 20 N、wind、table shake 4 m/s² | 0.255 mm、0.102 mm、0.225 mm、11.41° | 0.255、0.102、0.221、11.42° | ±5 % |
-| delivery.json（`npm run delivery`） | spread、峰值 α 漣波 /(rad/s) | 1.0247 ms、199.24 | 1.0304 ms、199.74 | — |
+- validate 對剛體模型（sway x／fast z 最大誤差 mm）：0.0032／0.0066 → 0.0029／0.0047（容差 ≤ 舊 + 0.02；測試 1 % 振幅）。
+- validate 解析：roll 加速度相對誤差 golf／pingpong 0.08 %／0.12 % → 0.08 %／0.20 %（±0.5 %，測試 1 %）；反彈 e golf／pingpong 0.783／0.878 → 0.778／0.873（±0.02，測試 ±0.04 對目標）；移動頂板上的球 fd−vel、滑動（÷ 速度）0.28 %、0.18 % → 0.58 %、0.20 %（測試 ≤ 1 %、≤ 2 %）。
+- fidelity（122 項撞擊）：剛性面 golf 33 m/s e、接觸 ms、深 mm 0.804、0.463、4.30（兩者相同）；頂板 golf 2 m/s 0.798、0.802、0.485 → 0.795、0.802、0.484；容差 e ±0.02、時間與深度 ±5 %。
+- mech.sim sway／fast（±5 %）：追蹤 x 最大 mm／z 最大 mm 0.503／1.533（兩者相同）；峰值轉矩 N·m、峰值負載、dτ/dt RMS 0.1355、0.350、133.7／0.2776、1.00、380.9 → 0.1356、0.350、134.0／0.2773、1.00、381.6（±5 %、±5 %、±10 %）。
+- catch 100 mm 落下（6 種子）：掉球、land_v_rel mm/s、hop mm、settle s 0／6、273、2.42、0.40 → 0／6、268、2.12、0.38（種子半全距 111、1.7、0.29）；Disturb shake 5 m/s² 3 s（6 種子）：存活、peak mm、peak °、球最遠 mm 6／6、14.63、11.45、38.95 → 6／6、14.63、11.44、39.03（±5 %）。
+- 電池 Balance（9 梯 × 3 階 × 3 種子）：tap 側 0.2／0.4 N·s peak ° 0.211／0.325 → 0.204／0.341（種子半全距 0.017／0.030）；push 20 N、step 20 N、wind、table shake 4 m/s² 0.255 mm、0.102 mm、0.225 mm、11.41° → 0.255、0.102、0.221、11.42°（±5 %）。
+- delivery.json（`npm run delivery`）spread、峰值 α 漣波 /(rad/s)：1.0247 ms、199.24 → 1.0304 ms、199.74。
 
 Balance 裡側敲的傾角峰值是平衡器對球被敲動的反應（純平台 Stream 只有 0.02°），它放大了球的差異：沒有滑動規則時差 −30 %，加上後 −3 %／+5 %（球最遠位移相同到 1 %）。`follow fd-vel, every DT` 2.8 %：大步裡的讀數是外推的，大步結束時跳 ≤ 1 µm，逐 DT 差分就放大；在 MuJoCo 自己的狀態上差分是 0.58 %。
 
@@ -306,12 +267,7 @@ Balance 裡側敲的傾角峰值是平衡器對球被敲動的反應（純平台
 
 驗證摘要（球在水平頂板上方，領先量 = 閘門 n ≥ 4 條觀測且 σ_vz ≤ 80 mm/s 成立後到觸板剩下的時間，ms；中位數 4 seeds，`uv run python -m design.extcam_validate` → `design/out/extcam/validation.{json,md,png}`）：
 
-| 落下 | 板下（今天） | ext3 | ext3_fast | ext3_ideal | ext3_best |
-|---|---|---|---|---|---|
-| 0.5 m | 152 | 274 | 295 | 304 | 290 |
-| 1 m | 127 | 367 | 404 | 422 | 388 |
-| 2 m | 48 | 446 | 529 | 570 | 478 |
-| 4 m | 0（看不到） | 174 | 241 | 282 | 171 |
+領先量（ms），板下（今天）／ext3／ext3_fast／ext3_ideal／ext3_best：0.5 m 落下 152／274／295／304／290；1 m 127／367／404／422／388；2 m 48／446／529／570／478；4 m 0（看不到）／174／241／282／171。
 
 三角化 σ（300 mm 高）：ext3 0.12/0.12/0.26 mm（x/y/z），ideal 0.02/0.02/0.03；對 `Stereo` 閉式深度比 1.01。最佳佈局（`uv run python -m design.extcam_layout`，322 個，無 plant 代理）：仰角 ~45°、直式、2.4 mm/102° 鏡頭（`ext3_best`：az 7.5°，320×240@480 為**假設的模式**；`ext3_listed`：規格表模式 1280×960@120，3 條 USB）；預設（瞄上方 300 mm）最後 100 mm 只有 36 % 被 ≥ 2 顆看到，最佳 98 %。三顆 20 g 使傾斜慣量 +25 %、質量 +10 %（`design/extcam_hw.py`；stewart.xml 未改）；機身到腿/連桿最小距離 18–35 mm（258 個可解姿態）。
 
@@ -319,13 +275,11 @@ Balance 裡側敲的傾角峰值是平衡器對球被敲動的反應（純平台
 
 | 項目 | 內容 |
 |---|---|
-| 模型 | 每軸積分器鏈 ṗ = v、v̇ = a + b、ȧ = w；a 是傾斜給球的加速度（控制器自己的狀態，平台 ~5.5 ms 跟上：`fit_lag` 在即時機器上（clocked 驅動器、G474 計時器、USB、F5 速度 2500，種子 0 依 `host/live.py` 的順序抽）量到 4 Hz 增益 1.00、相位 −7.8°、τ 5.45 ms（2026-10-19 前在集總機器上 fit：−5.3°、3.72 ms，少算 1.73 ms）；繞零位量的，平衡在 home，主機與試驗都用它），w 是輸入 |
+| 模型 | 每軸積分器鏈 ṗ = v、v̇ = a + b、ȧ = w；a 是傾斜給球的加速度（控制器自己的狀態，平台 ~5.5 ms 跟上：`fit_lag` 在即時機器上（clocked 驅動器、G474 計時器、USB、F5 速度 2500，種子 0 依 `host/live.py` 的順序抽）量到 4 Hz 增益 1.00、相位 −7.8°、τ 5.45 ms；繞零位量的，平衡在 home，主機與試驗都用它），w 是輸入 |
 | 律 | LQR（連續 Riccati），狀態 [∫e, e, v, a + b]，Bryson 權重 i 3 mm·s、e 10 mm、v 200 mm/s、a 1000 mm/s²、j 5000 mm/s³；積分只在離目標 40 mm 內、球慢於 60 mm/s、且不在傾斜上限時累積（風的極限 0.48 → 1.13 m/s²）；`_guard` 在大偏置下依傾角速率上限提早煞車（60 mm 沉降 0.70 → 0.46 s）；量測、基準、沒用的路見 [`balance-limits.md`](balance-limits.md) |
 | 傾斜 → 姿態 | a = g/(1+k)·(sin pitch, −sin roll·cos pitch) 的精確反解，上限 12° |
 | **支點** | 球在繞「頂板下 h」的軸轉動的頂板上：(1+k)·s̈ = (h + (1+k)·r)·θ̈ + s·θ̇² − g sin θ（Lagrange）。姿態原點在頂面下 43 mm：快速傾斜會把球甩出去。改繞頂面上 (1+k)·r 的點轉（高爾夫球 29.9 mm），θ̈ 項消失。同一個 60 ms、6° 的斜坡：繞原點球被甩 94 mm/s，繞支點 2.9 mm/s（`tests/test_balance_control.py`）。兩軸同時傾斜時 Ry·Rx 會讓頂板繞法向扭 −sin(roll)·θ̇_pitch：roll 10° 下同一斜坡，60 mm 外的球被甩 ~15 mm/s（仍遠小於 94）；改用無扭轉的傾斜可降成二階，目前不需要。代價：平移 (I − R)·c，12° 時 ~15 mm |
 | 限制 | 傾斜速率 100°/s（速率與 θ̈ 限制用小角度斜率 g/(1+k) 換算，12° 時鬆 ~2 %）；θ̈ ≤ 0.5·g/max(s, 10 mm)（頂板在離中心 s 的球下以 s·θ̈ 下墜，超過 g 球就離板：沒有這條，回轉與撞上限時跳 0.7–1.2 mm）；接近 12° 上限前先煞車 |
-
-走過的路（數據見 commit 訊息）：一階延遲 + 傾斜步階 → 12° 上下抖動（指令跳變，平台跟不上，主機對姿態的認知錯了，估計值被污染）；繞原點轉 → 球被甩飛；`accel` 300 → 彈指、推的衝量被偏差 b 吸走、再慢慢吐回來，球停在 4 mm 外（e = K_b·b̂/K_e）；固定 θ̈ 上限 → 把迴路自己的小修正也限速，0.37 mm 極限環。
 
 擾動（`uv run python -m balance.scenarios`；每次主機先從零位移到 home（`motion_space.json`）並在那裡平衡 0.3 s（沒有球；與即時機器相同，傾角上限 = min(12°, 該球在 home 認證的上限)：在零位傾斜會撞上自己的馬達座——接觸代理（MJCF）擋下之後才看得出來），再放球；「收斂」＝從此一直在目標 5 mm 內且貼著頂板（間隙 < 0.5 mm），且至少維持到結束前 0.5 s）：
 

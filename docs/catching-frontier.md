@@ -16,9 +16,9 @@ Catch 的唯一參數是**球的初始位置**：在板心 (r, φ)、板頂上�
 
 **最終標題（main e637b0de：steer 傾斜上限 4° 之後，1296 次／球／列，Wilson 95 %）：bring-up 校準後 golf 98.5 %［97.6, 99.0］（σ 0.023°）／97.9 %［97.0, 98.6］（σ 0.05°），pingpong 97.9 %［97.0, 98.6］／97.6 %［96.6, 98.3］**；最大指令傾斜 4.000°，0 錯誤。拋接（golf，h 100–2000 mm、r 0–120 mm，336 次／列）：vh 500 mm/s 迎面 57.1 %［51.8, 62.3］、側向 37.8 %［32.8, 43.1］；vh 1000 迎面 5.4 %［3.4, 8.3］、側向 0.9 %［0.3, 2.6］。重現：`uv run python -m catching.frontier --ball golf --level-scale 0.0577 -n 24 -j 16 -o design/out/catching/final-golf`；拋接加 `--h 100 300 1000 2000 --r 0 40 80 120 --phi 0 30 -n 12 --vh 500 --psi 180`。
 
-舊標題（608bc9a，432 次／球，Wilson 95 %）：bring-up 校準後（水平殘差 σ 0.023–0.05°，calib-sysid，docs/bringup.md §1–§3）預期接住 golf 94.9–96.5 %［92.4, 97.9］、pingpong 96.3–96.8 %［94.1, 98.1］**，與完全水平（96.5／97.0 %）配對差 −1.6 [−3.7, +0.2]～+0.0，不顯著；水平照抽（σ 0.866°）64.6／65.5 %。水平 σ 掃描（5a7c241，steer25_acc_half，同行為）：σ 0.1° 91.4／96.1 %、0.25° 82.9／90.5 %、0.5° 73.4／78.5 %（golf 在 σ 0.25° 未達 90 %，要 ~0.1°；校準給 0.023–0.05°，所以不綁）。剩下的 3–4 % 是 4 m 落下的撞擊飽和（力矩 × 3 也不消，見下）。重現：`uv run python -m catching.frontier --ball golf --level-scale 0.0577 -n 8 -j 8 -o design/out/catching/calib-golf`（雲端 ~15 min）。
+舊標題（608bc9a，432 次）golf 94.9–96.5 %、pingpong 96.3–96.8 %，已被上面取代。水平 σ 的教訓仍成立：照抽（σ 0.866°）只 64.6／65.5 %，σ 0.25° golf 82.9 %，要 ~0.1° 才 > 90 %；校準給 0.023–0.05°，所以不綁。資料：[`results.md`](results.md)。
 
-**校準需求**（`uv run python -m catching.sensitivity design/out/cloud/7116811d/design/out/catching/sens-*`；σ 0.25° 的機器上一次動一個量、配對；容許 = 損失 ≤ 2 點且不顯著，跨 ~30 列不做多重比較校正；校準要做到約一半；7116811d 的列每列有 1–2 次 steer 的 asin 例外，已修，配對時剔除）：相機安裝位置 **0.5 mm**（0.25、0.5 mm 兩顆球都 ✓，692e476；1 mm −6.2／−5.3 點，最緊）；曲柄零點（歸零殘差）golf 0.5°、pingpong 0.25°（1° −7.4／−8.8）；相機安裝角 0.5°（1° −7.4／−4.4）；pose-0 高度 −1～+3 mm（−3 mm golf −3.7）；影格時間戳 ±2–5 ms；J0 0.5–2×、e 誤差 0–2×：不綁；固定延遲 5–60 ms：golf 全容許，pingpong 40 ms −5.3 [−8.6, −2.1] 但 60 ms −0.7（非單調，未定；實機無關：`ident.validate` 量延遲到 ≤ 0.03 ms，固定延遲誤差到不了 40 ms）。
+**校準需求**（`uv run python -m catching.sensitivity <sens-* 目錄>`；資料在 S3 `jobs/7116811d-*/out/design/out/catching/sens-*`；σ 0.25° 的機器上一次動一個量、配對；容許 = 損失 ≤ 2 點且不顯著，跨 ~30 列不做多重比較校正；校準要做到約一半；7116811d 的列每列有 1–2 次 steer 的 asin 例外，已修，配對時剔除）：相機安裝位置 **0.5 mm**（0.25、0.5 mm 兩顆球都 ✓，692e476；1 mm −6.2／−5.3 點，最緊）；曲柄零點（歸零殘差）golf 0.5°、pingpong 0.25°（1° −7.4／−8.8）；相機安裝角 0.5°（1° −7.4／−4.4）；pose-0 高度 −1～+3 mm（−3 mm golf −3.7）；影格時間戳 ±2–5 ms；J0 0.5–2×、e 誤差 0–2×：不綁；固定延遲 5–60 ms：golf 全容許，pingpong 40 ms −5.3 [−8.6, −2.1] 但 60 ms −0.7（非單調，未定；實機無關：`ident.validate` 量延遲到 ≤ 0.03 ms，固定延遲誤差到不了 40 ms）。
 
 **現行預設 = steer25_acc_half**（129b2b7 起是主機的 Catch、frontier 的 `--variant default`；與舊 steer25_acc_half 逐位元相同：18/18 次）。下表其餘列都已連程式刪除（today、today_blend、intercept、speed、acc、acc_half、acc_quarter、speed_low、walls、camera、lagged、wait／intercept／steer 等在 z 10/40/60），數字留作「試過沒進」的紀錄。另：steer25_acc_quarter 水平 golf 365/432，低於 acc_half 的 377–410（同為水平，不同版本）。A_PLAN 減半的代價：從靜止零撞擊 dock 的落高由 ~10 mm 降到 ~4 mm（10 mm 落下改成先 touch），在格點 h ≥ 30 mm 之下。
 
@@ -42,9 +42,7 @@ Catch 的唯一參數是**球的初始位置**：在板心 (r, φ)、板頂上�
 | today，水平（× 0；Δ 對 ×1） | 78.9 % [74.8, 82.5] | +34.5 [+28.5, +40.5] | 74.3 % [70.0, 78.2] | +31.2 [+25.5, +36.8] |
 | **steer25_acc_half，水平**（268e114） | **94.9 % [92.4, 96.6]** | （無同版本 today × 0） | **96.5 % [94.4, 97.9]** | — |
 
-對水平照抽的 today（規劃器與水平合計）：steer25 × 0.5 +24.1 / +31.9，steer25_acc_half × 0.5 pingpong +37.0，steer25_acc_half 水平 +52.8 [+47.9, +57.6] / +54.6 [+49.8, +59.3]（對 cfe2320 的 today，跨版本）。
-
-版本：today 與消融在 f8f3730；acc_half、speed_low、today × 0 在 149ba65；steer25、intercept25 在 2ee1f1a；× 0.5 的 today/steer25 在 ec91035；steer25_acc_half 照抽在 cfe2320（與同版本 today 配對），水平在 268e114（cfe2320 的祖先：Catch 的差別只有 belief 欄位；268e114 照抽 65.5 / 66.9 %，同為低跳規則版，差在 main 的合併）。**today 的程式路徑在 main 的合併之間有變**：today 照抽 44.4 / 43.1 %（f8f3730）→ 42.1 / 41.9 %（cfe2320）；today × 0 golf 341/432（149ba65）→ 329/432（3e23007）。e357088 的 steer25_acc_half（低跳規則前）是 63.2 / 65.5 %、水平 91.4 / 94.2 %：低跳規則主要加在水平列。
+版本：表中各列跨 f8f3730–268e114 量，today 的程式路徑在合併間有變（照抽 44.4 → 42.1 %），列間比較只看同版本的 Δ。
 
 **主機的板位姿信念**（`lagged`：讀 4 ms 前的 setpoint，即實板所在；cfe2320、432 次配對）：today 0.0 / 0.0（golf 250、pingpong 261 次的指標有微差，沒有一次翻轉），steer25_acc_half +0.5 [−1.6, +2.5] / −0.2 [−2.5, +1.9]：不綁前緣，維持 `command`。
 
@@ -84,7 +82,7 @@ Catch 的唯一參數是**球的初始位置**：在板心 (r, φ)、板頂上�
 - 同一版本（含 e357088 之後）重跑整張表：st、ck、j43–j65 列；`today_blend`（交棒混合用在 today）。
 - 感測階梯（外部三相機 ext3…ext3_listed、魚眼 fish160/180、oracle 告知釋放）× 水平 0/照抽：`cs`、`fs` 列。外部相機看得早，但 1 m 以上的損失主要是水平，預期水平照抽時增益小。
 - **線上水平估計**（Return 的 `host/level.py` EKF，3 次接觸 ±0.05°；`Host.trim`）：Catch 用 `trims` 開啟後，用同一張表量「照抽水平 + 學習」離水平上限（91–94 %）多近。
-- 離 tick 規劃的舊 A/B（下段的 34 對 32）有混雜：acc_half 是在試驗行程裡改模組常數，spawn 的 worker 沒有，worker 用 A_PLAN 30 000 規劃。129b2b7 改成常數後重跑（b8d9451，golf 54 次，model 在 oscar、tick 在雲端）：model 34 對 tick 32（配對 +2 −0），late 36、stale 3、busy 88，往返中位 4.4 ms、最大 16 ms；主機執行緒每試驗最大 tick 中位 286 µs、p95 1.7 ms，4/54 > 1.25 ms（最大 4.7 ms；oscar 負載 4.3），這四次單獨重跑 222–389 µs、結果相同：排程雜訊。即時 session 已用 `model`（模擬時鐘與牆鐘脫鉤：`wall` 會讓接球時序隨 session 的步調變，已刪）；實機主機到時要的是牆鐘套用與排程隔離（獨占核心／QoS）。
+- 離 tick 規劃：129b2b7 修掉 worker 的 A_PLAN 混雜後重跑（b8d9451，golf 54 次）model 34 對 tick 32，tick 中位 286 µs、4/54 > 1.25 ms 是排程雜訊；即時 session 用 `model`。實機主機要的是牆鐘套用與排程隔離（獨占核心／QoS）。
 - 主機在不可達姿態保持 q、回到可達時一步跳過去：實機上是階躍命令（主機的後續工作）。
 
 ## 7. 重現
