@@ -1,16 +1,13 @@
 """The env's per-step work over the batch, in numba: the host's ticks, the actuator inputs, the camera's frames.
 
 One policy step = `per` host ticks = per·sub MuJoCo substeps. Before the
-physics (`host_ticks`), per env and tick, in host/modes.py Balance's order:
+physics (`pose_ticks`; rl/tilt.py host_ticks for the tilt ablation), per env and tick:
 frames that have reached the host are read into the filter (rl/kf.py
 correct), the filter is advanced to the tick with the ball acceleration of
 the pose the host expects (balance/estimator.py ball_accel of the setpoint
-through the first-order lag `kf_lag`), the tilt is advanced under the
-action (rl/tilt.py advance) and its pose becomes the tick's setpoint, kept
-in a ring (the drives' delay and the host's belief read it back). Then
-`controls` turns the ring into each substep's actuator input (per DOF its
-own delay, a switch inside a substep weighted by time, rl/replay.py) plus
-the hidden level error. After the physics, `expose` renders the frames
+through the first-order lag `kf_lag`), and the action's setpoint is kept
+in a ring (the drives' delay and the host's belief read it back); the drive
+(rl/drivekern.py) turns the ring into each substep's actuator inputs. After the physics, `expose` renders the frames
 whose exposures fell in the step: the ball's center read onto the plate
 through the host's belief (the setpoint `belief_lag` earlier: host/host.py
 "lagged") plus pixel noise in mm, due at the host `latency` later.
@@ -30,7 +27,6 @@ from balance.kinkernel import DEG, fma
 from source.jitcache import fresh
 
 from .kf import correct, predict
-from .tilt import advance, pose_of
 
 fresh(__file__)
 
@@ -49,27 +45,28 @@ def ball_accel(roll, pitch, k):
 
 
 @numba.njit(cache=True, parallel=True, nogil=True)
-def host_ticks(act, tick0, per, tick, k, kf_lag, cap_sin, slew, lift, s_min, c, base,
-               n, w, expd, ring, fq, fn, kfa):
-    """Every env's `per` ticks from its own tick tick0[e] (t = tick·i): frames in, filter, tilt, setpoint into ring."""
-    B = act.shape[0]
-    x, tt, ok = kfa[0], kfa[2], kfa[3]
-    for e in numba.prange(B):  # envs are independent: each touches only its own rows
-        sp = np.empty(6)
+def pose_ticks(target, tick0, per, tick, k, kf_lag, expd, ring, fq, fn, hist, kfa):
+    """Every env's `per` ticks from tick0[e]: frames in (into the filter and the raw history `hist` (B, H, 4):
+    exposure stamp, arrival, x, y, newest last), the filter advanced, the held setpoint target (B, 6) into ring."""
+    B, H = target.shape[0], hist.shape[1]
+    for e in numba.prange(B):
         for j in range(per):
             ti = tick0[e] + j
             t = ti * tick
-            m = 0  # frames due by t, in exposure order (they are queued so)
+            m = 0
             for q in range(fn[e]):
                 if fq[e, q, 1] <= t + 1e-12:
                     correct(e, fq[e, q, 0], fq[e, q, 2], fq[e, q, 3], *kfa)
+                    for h in range(H - 1):
+                        hist[e, h] = hist[e, h + 1]
+                    hist[e, H - 1] = fq[e, q]
                     m += 1
                 else:
                     break
             for q in range(m, fn[e]):
                 fq[e, q - m] = fq[e, q]
             fn[e] -= m
-            dt = t - tt[e]
+            dt = t - kfa[2][e]
             a0, a1 = ball_accel(expd[e, 0], expd[e, 1], k)
             predict(e, t, a0, a1, *kfa)
             if kf_lag > 0 and dt > 0:
@@ -77,37 +74,9 @@ def host_ticks(act, tick0, per, tick, k, kf_lag, cap_sin, slew, lift, s_min, c, 
                 prev = ring[e, (ti - 1) % RING]
                 expd[e, 0] += (prev[3] - expd[e, 0]) * g
                 expd[e, 1] += (prev[4] - expd[e, 1]) * g
-            s = math.hypot(x[e, 0, 0], x[e, 1, 0]) if ok[e] else 0.0
-            advance(n[e], w[e], act[e, 0], act[e, 1], s, tick, cap_sin, slew, lift, s_min)
-            pose_of(n[e, 0], n[e, 1], c, base, sp)
-            ring[e, ti % RING] = sp
+            ring[e, ti % RING] = target[e]
             if kf_lag <= 0:
-                expd[e, 0], expd[e, 1] = sp[3], sp[4]
-
-
-@numba.njit(cache=True, parallel=True, nogil=True)
-def controls(ring, tick0, per, sub, tick, delays, level, pidx, si, out):
-    """out (B, per·sub, 6): actuator inputs (SI, joint order) over the step's substeps.
-    delays (B, 6) s per joint; level (B, 2) deg added to roll, pitch (the hidden zero error)."""
-    B, ns = out.shape[0], per * sub
-    dt = tick / sub
-    for e in numba.prange(B):
-        t0 = tick0[e] * tick
-        for jn in range(6):
-            pk = pidx[jn]
-            off = level[e, 0] if pk == 3 else (level[e, 1] if pk == 4 else 0.0)
-            for s in range(ns):
-                a = t0 + s * dt - delays[e, jn]
-                b = a + dt
-                acc = 0.0
-                x = a
-                while x < b - 1e-15:
-                    i = int(math.floor(x / tick + 1e-9))
-                    nxt = min(b, (i + 1) * tick)
-                    acc += ring[e, i % RING, pk] * (nxt - x)
-                    x = nxt
-                out[e, s, jn] = (acc / dt + off) * si[pk]
-    return out
+                expd[e, 0], expd[e, 1] = target[e, 3], target[e, 4]
 
 
 @numba.njit(cache=True)
@@ -157,7 +126,7 @@ def expose(states, qadr, tick0, dt, nexp, fps, latency, stamp, noise, bias, drop
                 q[j] = states[e, kk, qadr + j]
             sp = ring[e, int(math.floor((te - belief_lag) / tick + 1e-9)) % RING]  # host/host.py "lagged": the setpoint then
             r, p = sp[3] * DEG, sp[4] * DEG
-            q[0], q[1], q[2], q[3], q[4], q[5] = sp[0] * 1e-3, sp[1] * 1e-3, sp[2] * 1e-3, 0.0, p, r
+            q[0], q[1], q[2], q[3], q[4], q[5] = sp[0] * 1e-3, sp[1] * 1e-3, sp[2] * 1e-3, sp[5] * DEG, p, r
             plate_local(q, center, top, rb, loc)
             if fn[e] < fq.shape[1] and rng_u[e, u] >= drop[e]:  # a dropped frame never reaches the host
                 f = fq[e, fn[e]]

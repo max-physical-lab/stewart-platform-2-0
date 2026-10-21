@@ -1,0 +1,140 @@
+"""The benchmark: survival against the oracle's causal margin, binned, policy against policy on the same levels.
+
+A level's causal margin mc (rl/bank.py) says how much room the best reactive controller has left; the frontier
+curve is a policy's survival rate per mc bin (BINS, mm), its area the mean over the bins (each bin equally: a
+policy that only survives the easy levels scores low). Levels with mc < 0 (no reactive controller survives
+them) score damage only: the mean of how far past the rim the ball got (the closest-approach shortfall). The
+evaluation set is stratified, PER_CELL levels per (bin, family) where the bank has them, and the held-out family
+(HELD_OUT) never trains (rl/train.py filters it from the teacher's bank): its curve says what generalizes.
+
+    uv run --group rl python -m rl.frontier --actor design/out/rl/run/actor.json [--lqr] [--per-cell 8]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+
+from . import law as L
+from .bank import load as load_bank
+from .disturb import FAMILIES, Levels
+
+BINS = (0.0, 5.0, 10.0, 20.0, 40.0, np.inf)
+HELD_OUT = "sine"
+
+
+class Serve:
+    """A teacher that plays a fixed list of levels in order (each once), recording how each ended."""
+
+    def __init__(self, levels: Levels):
+        self.levels, self.next = levels, 0
+        self.result = np.full((len(levels), 2), np.nan)  # survived, margin
+
+    def sample(self, k: int, rng=None):
+        del rng
+        idx = (self.next + np.arange(k)) % len(self.levels)
+        self.next += k
+        return self.levels.take(idx), np.where(self.next - k + np.arange(k) < len(self.levels), idx, -1)
+
+    def report(self, ids, survived, margin, ret) -> None:
+        del ret
+        for i, s, m in zip(np.asarray(ids).tolist(), np.asarray(survived).tolist(), np.asarray(margin).tolist()):
+            if i >= 0 and np.isnan(self.result[i, 0]):
+                self.result[i] = s, m
+
+
+def evalset(lv: Levels, mc: np.ndarray, per_cell: int, rng: np.random.Generator) -> np.ndarray:
+    """Bank indices: per_cell per (mc bin, family bitmask) where present, plus as many infeasible (mc < 0)."""
+    out = []
+    bins = np.digitize(mc, BINS) - 1
+    for b in range(len(BINS) - 1):
+        for f in np.unique(lv.family):
+            cell = np.flatnonzero((bins == b) & (lv.family == f))
+            out += rng.choice(cell, min(per_cell, len(cell)), replace=False).tolist()
+    bad = np.flatnonzero(mc < 0)
+    out += rng.choice(bad, min(len(bad), per_cell * len(np.unique(lv.family))), replace=False).tolist()
+    return np.array(out)
+
+
+def wilson(k: float, n: int, z: float = 1.96) -> tuple[float, float]:
+    if n == 0:
+        return float("nan"), float("nan")
+    p = k / n
+    c = (p + z * z / (2 * n)) / (1 + z * z / n)
+    h = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return float(c - h), float(c + h)
+
+
+def curve(mc: np.ndarray, survived: np.ndarray, margin: np.ndarray, family: np.ndarray) -> dict:
+    """Per bin: n, survival, its 95 % interval; the area; infeasible damage; per family (held out marked)."""
+    rows = []
+    for lo, hi in zip(BINS[:-1], BINS[1:]):
+        sel = (mc >= lo) & (mc < hi)
+        n, k = int(sel.sum()), float(survived[sel].sum())
+        rows.append({"bin": [lo, hi], "n": n, "survival": k / n if n else None, "ci": wilson(k, n)})
+    vals = [r["survival"] for r in rows if r["survival"] is not None]
+    bad = mc < 0
+    fam = {}
+    for i, name in enumerate(FAMILIES):
+        sel = ((family >> i) & 1).astype(bool) & ~bad
+        fam[name] = {"n": int(sel.sum()), "survival": float(survived[sel].mean()) if sel.any() else None,
+                     "held_out": name == HELD_OUT}
+    return {"bins": rows, "area": float(np.mean(vals)) if vals else None,
+            "infeasible_damage_mm": float(np.mean(np.minimum(margin[bad], 0))) if bad.any() else None, "family": fam}
+
+
+def run(policy_of, levels: Levels, law: dict, threads: int = 4, envs: int = 128, seed: int = 999) -> Serve:
+    """Play every level once with the policy policy_of(env) builds (full-width DR, the same draws for any policy:
+    the env's seed fixes them)."""
+    from .env import PoseEnv
+
+    srv = Serve(levels)
+    env = PoseEnv(envs, law, seed=seed, nthread=threads, teacher=srv)
+    pol = policy_of(env)
+    obs, _ = env.reset(seed=seed)
+    if hasattr(pol, "reset"):
+        pol.reset(np.arange(envs))
+    while np.isnan(srv.result[:, 0]).any():
+        obs, _, _, _, info = env.step(pol(obs))
+        if "final_idx" in info and hasattr(pol, "reset"):
+            pol.reset(info["final_idx"])
+    return srv
+
+
+def main(argv=None) -> None:
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    ap.add_argument("--actor", type=Path)
+    ap.add_argument("--lqr", action="store_true")
+    ap.add_argument("--per-cell", type=int, default=8)
+    ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("-o", type=Path)
+    a = ap.parse_args(argv)
+    law = L.load()
+    lv, m, h = load_bank()
+    idx = evalset(lv, m[:, 1], a.per_cell, np.random.default_rng(7))
+    ev = lv.take(idx)
+    out = {"bank": h, "levels": len(idx)}
+    pols = {}
+    if a.actor:
+        from .policy import Actor
+        act = Actor.load(a.actor)
+        act.check(law)
+        pols["rl"] = lambda env: act
+    if a.lqr:
+        from .baselines import LQR
+        pols["lqr"] = LQR
+    from .baselines import Hold
+    pols["hold"] = lambda env: Hold()
+    for name, mk in pols.items():
+        srv = run(mk, ev, law, a.threads)
+        out[name] = curve(m[idx, 1], srv.result[:, 0], srv.result[:, 1], lv.family[idx])
+    path = a.o or (a.actor.parent / "frontier.json" if a.actor else L.LAW.parent / "frontier.json")
+    path.write_text(json.dumps(out, indent=1))
+    print(json.dumps({k: (v["area"] if isinstance(v, dict) and "area" in v else v) for k, v in out.items()}))
+
+
+if __name__ == "__main__":
+    main()

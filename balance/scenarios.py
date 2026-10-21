@@ -98,7 +98,7 @@ def run(case: dict, ball: str = "golf", camera: CameraSpec | None = None, kf: KF
         belief: str = "lagged", perturb: Perturb | None = None, policy=None, servo: dict | None = None,
         j0: float | None = None) -> tuple[dict, dict]:
     """One trial: (metrics, log). `policy`: (nominal ball, plant, control) -> the host's Balance policy
-    (host/modes.py Policy; e.g. rl/policy.py RLBalancer); None: the Balancer of `control`. `servo`, `j0`: a refit
+    (host/modes.py Policy; e.g. rl/policy.py RLPose); None: the Balancer of `control`. `servo`, `j0`: a refit
     machine's drive (ident/sim.py World's), the host's filter lag fitted on it."""
     pt = perturb or Perturb()  # the truth off the nominal the host plans with (balance/perturb.py)
     nominal = BALLS[ball]
@@ -114,6 +114,9 @@ def run(case: dict, ball: str = "golf", camera: CameraSpec | None = None, kf: KF
     trial = Trial(p, law, camera=camera, kf=kf, lag=lag(ball, servo, j0),
                   seed=seed, level=tuple(case.get("level", (0.0, 0.0))), base=tuple(p.home), belief=belief,
                   host_ball=nominal, host_cam=host_camera(Camera(p.rig), pt) if pt.cam_mm or pt.cam_deg else None)
+    attach = getattr(law, "attach", None)
+    if attach is not None:  # a policy that reads the host's frames itself (rl/policy.py RLPose)
+        attach(trial.mode)
     trial.run(trial.t_base - p.t + WARMUP)  # no ball yet: home, then held there
     kind, t0 = case["kind"], p.t
     start = 0.0

@@ -1,4 +1,4 @@
-"""The RL policy's action set: the Balancer's own pose family, streamed at the host rate.
+"""Ablation: the tilt-rate action family (phase 1's Balancer pose family and its wrappers), streamed at the host rate.
 
 The policy never commands a free pose. It commands the rate at which the
 plate's normal tilts, n = (sin pitch, −sin roll·cos pitch) (balance/control.py
@@ -31,17 +31,20 @@ import math
 import numba
 import numpy as np
 
-from balance.control import ControlSpec
 from balance.estimator import G_MM
 from balance.kinkernel import DEG
 from host.rate import RATE
 from source.jitcache import fresh
 
+from .kernels import RING, ball_accel
+from .kf import correct, predict
+
 fresh(__file__)
 
-_SPEC = ControlSpec()
-SLEW, LIFT, S_MIN = _SPEC.slew, _SPEC.lift, _SPEC.s_min  # deg/s, × g, mm: the Balancer's own limits
-TILT_MAX = _SPEC.tilt_max  # deg: the Balancer's spec cap (the ball's certified cap may be lower)
+# The ablation's wrapper settings (docs/rl.md: each is a named ablation, never the RL stack's default): the
+# values phase 1's Balancer used, so the ablation reproduces the old env; the RL stack itself reads none of them.
+SLEW, LIFT, S_MIN = 100.0, 0.5, 10.0  # deg/s, × g, mm
+TILT_MAX = 12.0  # deg
 POLICY_HZ = 100  # decisions per second (the camera gives 120 frames/s)
 PER = int(round(RATE / POLICY_HZ))  # host ticks per decision
 if PER * POLICY_HZ != RATE:
@@ -99,3 +102,40 @@ def pose_of(n0, n1, c, base, out):
 def pose(n, c, base) -> np.ndarray:
     """pose_of for one env, numpy in and out."""
     return pose_of(float(n[0]), float(n[1]), np.asarray(c, float), np.asarray(base, float), np.empty(6))
+
+
+@numba.njit(cache=True, parallel=True, nogil=True)
+def host_ticks(act, tick0, per, tick, k, kf_lag, cap_sin, slew, lift, s_min, c, base,
+               n, w, expd, ring, fq, fn, kfa):
+    """Every env's `per` ticks from its own tick tick0[e] (t = tick·i): frames in, filter, tilt, setpoint into ring."""
+    B = act.shape[0]
+    x, tt, ok = kfa[0], kfa[2], kfa[3]
+    for e in numba.prange(B):  # envs are independent: each touches only its own rows
+        sp = np.empty(6)
+        for j in range(per):
+            ti = tick0[e] + j
+            t = ti * tick
+            m = 0  # frames due by t, in exposure order (they are queued so)
+            for q in range(fn[e]):
+                if fq[e, q, 1] <= t + 1e-12:
+                    correct(e, fq[e, q, 0], fq[e, q, 2], fq[e, q, 3], *kfa)
+                    m += 1
+                else:
+                    break
+            for q in range(m, fn[e]):
+                fq[e, q - m] = fq[e, q]
+            fn[e] -= m
+            dt = t - tt[e]
+            a0, a1 = ball_accel(expd[e, 0], expd[e, 1], k)
+            predict(e, t, a0, a1, *kfa)
+            if kf_lag > 0 and dt > 0:
+                g = 1 - math.exp(-dt / kf_lag)
+                prev = ring[e, (ti - 1) % RING]
+                expd[e, 0] += (prev[3] - expd[e, 0]) * g
+                expd[e, 1] += (prev[4] - expd[e, 1]) * g
+            s = math.hypot(x[e, 0, 0], x[e, 1, 0]) if ok[e] else 0.0
+            advance(n[e], w[e], act[e, 0], act[e, 1], s, tick, cap_sin, slew, lift, s_min)
+            pose_of(n[e, 0], n[e, 1], c, base, sp)
+            ring[e, ti % RING] = sp
+            if kf_lag <= 0:
+                expd[e, 0], expd[e, 1] = sp[3], sp[4]

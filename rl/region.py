@@ -1,0 +1,73 @@
+"""The RL action's region: a box of poses about home that the shield clamps every action into.
+
+Interim, until the collision stack certifies a box wholesale (certify_box): BOX is checked here by the fast
+wall's own walks (space/project.py project) from home to each of its 64 corners and 12 face centers and to
+random interior points. A walk that reaches its target certifies the segment (the error balls' cover), so the
+box's skeleton is certified; the interior between the segments is not proven. Corners do not suffice: a
+15/15/8/10/10/6 box passed all 64 and failed 3 of 1024 interior walks (leg–leg rod yokes where tilt and
+translation combine: the space is not convex), so BOX is the largest of those tried with every one of 2124
+walks through: 12/12/8/8/8/6 (21 s). Deployment adds project() per
+tick (host/wallgate.py), so the real machine never leaves the certified space whatever the box says.
+
+    uv run python -m rl.region [--random 2048]       # writes design/out/rl/region.json
+
+Units: mm, deg; offsets from home (pose order x y z roll pitch yaw).
+"""
+
+from __future__ import annotations
+
+import argparse
+import itertools
+import json
+import time
+from pathlib import Path
+
+import numpy as np
+
+BOX = np.array([12.0, 12.0, 8.0, 8.0, 8.0, 6.0])  # ± about home
+OUT = Path(__file__).resolve().parent.parent / "design" / "out" / "rl" / "region.json"
+
+
+def targets(box: np.ndarray, n_random: int, rng: np.random.Generator) -> np.ndarray:
+    corners = np.array(list(itertools.product((-1.0, 1.0), repeat=6))) * box
+    faces = np.concatenate([np.diag(box), -np.diag(box)])
+    return np.concatenate([corners, faces, rng.uniform(-1, 1, (n_random, 6)) * box])
+
+
+def check(box: np.ndarray = BOX, n_random: int = 64, seed: int = 0) -> dict:
+    from space.project import project_many
+    from space.space import FAST
+    from twin.space import server
+
+    sp = server().space
+    home = np.asarray(json.loads((Path(__file__).resolve().parent.parent / "web" / "assets" / "motion_space.json")
+                                 .read_text())["home"]["pose"], float)
+    to = home + targets(box, n_random, np.random.default_rng(seed))
+    plats = [sp.platform() for _ in to]
+    for P in plats:
+        if sp.check(P, home, FAST)["stop"] is not None:
+            raise RuntimeError("home is not certified")
+    t0 = time.perf_counter()
+    r = project_many(sp, plats, to)
+    short = np.flatnonzero(~r["reached"])
+    return {"box": box.tolist(), "home": home.tolist(), "walks": len(to), "reached": int(r["reached"].sum()),
+            "short": [{"target": (to[i] - home).tolist(), "u": float(r["u"][i]), "stop": str(r["stop"][i])} for i in short],
+            "wall_s": round(time.perf_counter() - t0, 2)}
+
+
+def main(argv=None) -> None:
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    ap.add_argument("--random", type=int, default=2048)
+    ap.add_argument("--box", type=lambda v: np.array([float(x) for x in v.split(",")]), default=BOX)
+    ap.add_argument("-o", type=Path, default=OUT)
+    a = ap.parse_args(argv)
+    rep = check(a.box, n_random=a.random)
+    a.o.parent.mkdir(parents=True, exist_ok=True)
+    a.o.write_text(json.dumps(rep, indent=1))
+    print(f"{rep['reached']}/{rep['walks']} walks reach their target ({rep['wall_s']} s) -> {a.o}")
+    for s in rep["short"][:10]:
+        print(f"  short at u {s['u']:.3f} toward {np.round(s['target'], 1)}: {s['stop']}")
+
+
+if __name__ == "__main__":
+    main()

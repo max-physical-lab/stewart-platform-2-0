@@ -1,150 +1,125 @@
 """rl/: the parts the pipeline's claims rest on, each against its reference."""
 
 import json
-from dataclasses import replace
+import math
 from pathlib import Path
 
 import numpy as np
 
-from balance.control import Balancer, ControlSpec, gains
-from balance.estimator import G_MM
-from rl.evaluate import summarize
-from rl.fit import fit_dof, respond
-from rl.kernels import RING, controls, expose, plate_local
-from rl.policy import Actor, RLBalancer
-from rl.replay import controls as controls_ref
-from rl.tilt import PER, advance, pose_of
+from balance.servo import MACHINE_VDC, RPM, Servo, load, with_vdc
+from rl.cascade import drive_step
+from rl.crng import normals
+from rl.disturb import draw, series
+from rl.forcing import apply
+from rl.frontier import curve, wilson
+from rl.teacher import DEMOTE, PROMOTE, STEP, WINDOW, Teacher
 
 LAW = json.loads((Path(__file__).parent / "rl_law.json").read_text())
-K_GOLF = 0.4
 
 
-def test_tilt_is_the_balancers_integrator():
-    """rl/tilt.py advance + pose_of = balance/control.py Balancer._call_py's limits and pose, fed the same rate commands
-    (the certification argument: the RL streams the Balancer's own pose family under its own limits)."""
-    spec = replace(ControlSpec(), i_band=0.0, guard=0.0, tilt_max=11.3)  # no integral, no braking guard: w is −K·z alone
-    c = np.array([0.0, 0.0, 72.87])
-    bal = Balancer(K_GOLF, c, spec)
-    bal.reset(0.0)
-    K, scale = gains(spec), G_MM / (1 + K_GOLF)
-    n, w = np.zeros(2), np.zeros(2)
-    rng = np.random.default_rng(0)
-    dt, t = 1 / 800, 0.0
-    pos, vel = np.array([60.0, -40.0]), np.zeros(2)
+def test_cascade_is_the_servo_model():
+    """rl/cascade.py drive_step on one uncoupled drive (M⁻¹ diagonal, no gravity) = balance/servo.py Servo's α_cmd
+    (F5 acc = 0, the speed cap) applied to a shaft of inertia J0/ρ, step for step."""
+    p, fixed = load()
+    q = with_vdc(p, fixed, MACHINE_VDC)
+    dw, acc_t, brk_t = q["dq"]
+    n, j0, rho, h = 16.0, fixed["j0"], 0.6, q["dt"]
+    minv = np.eye(6) * rho / (n * n * j0)  # the crank's q̈ = ρ·α/N for τ = N·J0·α
+    sv = Servo(q, 0.0, td=0.0)
+    sv.command(0.0, 3.0, 3000, 0)  # motor rad: a jump the ceiling and the speed cap both bind on
+    qc, qd, qdd = np.zeros(6), np.zeros(6), np.zeros(6)
+    th, om = 0.0, 0.0
+    r = np.full(6, 3.0 / n)
     worst = 0.0
-    for i in range(4000):
-        t += dt
-        if i % 50 == 0:
-            vel = rng.normal(0, 300, 2)
-        pos = pos + vel * dt
-        est = {"ok": True, "pos": pos.copy(), "vel": vel.copy(), "bias": np.array([30.0, -20.0])}
-        w_raw = -(K[1] * pos + K[2] * vel + K[3] * (bal.a + est["bias"]))  # _call_py's w before its limits
-        a_cmd = w_raw / bal.w_cap
-        pb = bal._call_py(t, est)
-        advance(n, w, float(a_cmd[0]), float(a_cmd[1]), float(np.hypot(*pos)), dt, np.sin(np.radians(spec.tilt_max)),
-                spec.slew, spec.lift, spec.s_min)
-        pr = pose_of(n[0], n[1], c, np.zeros(6), np.empty(6))
-        worst = max(worst, float(np.abs(n * scale - bal.a).max()) / scale, float(np.abs(pr - pb).max()))
-    assert np.hypot(*bal.a) > 0.9 * bal.a_cap  # the run reaches the cap and its braking
-    assert worst < 1e-6  # the same operations in other units (n vs mm/s²): rounding over 4000 ticks, 9e-8 seen
+    for i in range(3000):
+        a = sv.step(i * h, th, om) * rho
+        om += a * h
+        th += om * h
+        drive_step(qc, qd, qdd, r, h, q["kp"], q["kv"], 3000 * RPM, q["amax"], dw, np.asarray(acc_t), np.asarray(brk_t), minv,
+                   np.zeros(6), n, j0)
+        worst = max(worst, abs(qc[0] * n - th))
+    assert abs(th - 3.0) < 1e-3 and worst < 1e-9
 
 
-def test_respond_is_the_second_order_step():
-    om, ze, dt = 300.0, 0.4, 5e-4
-    x = respond(np.ones(400), dt, om, ze, 0.0, 0.0)
-    t = dt * np.arange(400)
-    wd = om * np.sqrt(1 - ze ** 2)
-    ref = 1 - np.exp(-ze * om * t) * (np.cos(wd * t) + ze / np.sqrt(1 - ze ** 2) * np.sin(wd * t))
-    assert np.abs(x - ref).max() < 1e-9
-    u = np.r_[np.zeros(10), np.ones(390)]  # (respond holds u[0] before the record starts)
-    xd = respond(u, dt, om, ze, 2e-3, 0.0)  # a step at sample 10, seen 4 samples late
-    assert np.abs(xd[14:] - ref[:-14]).max() < 1e-9 and np.all(xd[:15] == 0)
+def test_counter_rng_replays_from_any_step():
+    keys = np.array([7, 2**60 + 3], np.uint64)
+    a = normals(keys, 5, 3, 2, np.empty((2, 3, 2)))
+    b = normals(keys, 0, 8, 2, np.empty((2, 8, 2)))
+    assert np.array_equal(a, b[:, 5:8])
+    z = normals(np.arange(100, dtype=np.uint64), 0, 2000, 2, np.empty((100, 2000, 2)))
+    assert abs(z.mean()) < 0.01 and abs(z.std() - 1) < 0.01
 
 
-def test_fit_dof_recovers_a_known_drive():
-    rng, dt = np.random.default_rng(1), 5e-4
-    runs = []
-    for _ in range(2):
-        u = np.repeat(rng.normal(0, 5, 160), 25)
-        x = respond(u, dt, 320.0, 0.41, 1.9e-3, 0.0) + rng.normal(0, 1e-3, len(u))
-        runs.append({"u": u[:, None], "x": x[:, None]})
-    f = fit_dof(runs, 0)
-    assert abs(f["omega"] - 320) < 1 and abs(f["zeta"] - 0.41) < 0.005 and abs(f["delay"] - 1.9e-3) < 2e-5
+def test_forcing_kernel_is_the_series():
+    """rl/forcing.py (the env's per-substep force) = rl/disturb.py series (the oracle's), tick by tick, impulses aside."""
+    lv = draw(np.random.default_rng(1), 8, 1.0, 2.0)
+    lv.imp_t[:] = np.inf
+    rate, per, sub = 800.0, 8, 2
+    acc, _ = series(lv, rate, 2.0)
+    mass, k = np.full(8, 0.046), np.full(8, 0.4)
+    ou = np.zeros((8, 2))
+    for step in range(20):
+        F = apply(lv, np.full(8, step * per), per, sub, 1 / rate, ou, mass, k, np.empty((8, per * sub, 3)))
+        a_h = F[:, ::sub, :2] / (mass * (1 + k))[:, None, None] * 1e3
+        np.testing.assert_allclose(a_h, acc[:, step * per:(step + 1) * per, :2], rtol=1e-9, atol=1e-6)
 
 
-def test_summarize_pairs_the_draws():
-    def t(kind, lqr, rl):
-        return {"case": {"kind": kind}, "lqr": {"settle": lqr, "lost": False, "final_rms": 1.0},
-                "rl": {"settle": rl, "lost": rl is None, "final_rms": 2.0}}
-    s = summarize([t("offset", 0.5, 0.6), t("offset", 0.7, None), t("push", 0.9, 0.8)])
-    assert s["all"]["lqr"]["ok"] == 3 and s["all"]["rl"]["ok"] == 2 and s["all"]["rl"]["lost"] == 1
-    assert s["all"]["paired"] == {"rl_only": 0, "lqr_only": 1, "settle_diff_median": 0.0}
-    assert s["offset"]["n"] == 2 and abs(s["push"]["paired"]["settle_diff_median"] + 0.1) < 1e-12
+def _teacher(mc):
+    lv = draw(np.random.default_rng(0), len(mc), 1.0)
+    return Teacher(lv, np.c_[mc, mc], 140.0, seed=0)
 
 
-def test_actor_steps_as_the_env_does():
-    """RLBalancer: the tilt advances every tick with the held action; a new action after every PER-th tick."""
-    rng = np.random.default_rng(2)
-    actor = Actor([(rng.normal(0, 0.5, (2, 14)), rng.normal(0, 0.1, 2))], law="x")
-    rb = RLBalancer(actor, [0, 0, 72.87], 11.3)
-    est = {"ok": True, "pos": np.array([20.0, 5.0]), "vel": np.array([-50.0, 10.0]), "bias": np.zeros(2), "sigma": 0.4}
-    n, w, a = np.zeros(2), np.zeros(2), np.zeros(2)
-    cap = np.sin(np.radians(11.3))
-    for k in range(5 * PER):
-        p = rb(k / 800, est)
-        if k > 0:
-            advance(n, w, float(a[0]), float(a[1]), float(np.hypot(*est["pos"])), 1 / 800, cap, 100.0, 0.5, 10.0)
-        if (k + 1) % PER == 0:
-            o = rb.obs(est)
-            o[8:10], o[10:12], o[12:14] = n / cap, w / np.radians(100.0), a  # the state the decision saw (before it)
-            a = actor(o[None].astype(np.float32).astype(np.float64))[0]  # as the env's float32 observation
-            np.testing.assert_allclose(a, rb.a, atol=1e-6)
-        np.testing.assert_allclose(p, pose_of(n[0], n[1], np.array([0, 0, 72.87]), np.zeros(6), np.empty(6)), atol=1e-12)
+def test_teacher_promotes_and_demotes():
+    t = _teacher(np.linspace(-20, 140, 400))
+    m0 = t.m_star
+    ids = np.arange(WINDOW) * 4  # frontier-sourced
+    t.report(ids, np.ones(WINDOW, bool), np.full(WINDOW, 50.0), np.zeros(WINDOW))
+    assert t.m_star == m0 - STEP  # success ≥ PROMOTE: harder
+    t.report(ids, np.arange(WINDOW) < DEMOTE * WINDOW - 1, np.zeros(WINDOW), np.zeros(WINDOW))
+    assert t.m_star == m0  # success < DEMOTE: easier again
+    t.report(ids, np.arange(WINDOW) < (PROMOTE - 0.1) * WINDOW, np.zeros(WINDOW), np.zeros(WINDOW))
+    assert t.m_star == m0  # between: stays
 
 
-def test_actor_trained_on_another_law_is_refused():
-    a = Actor([(np.zeros((2, 14)), np.zeros(2))], law="old")
-    try:
-        RLBalancer(a, [0, 0, 70], 11.3, law={"inputs": "new"})
-    except RuntimeError as e:
-        assert "retrain" in str(e)
-    else:
-        raise AssertionError("a stale actor was accepted")
+def test_plr_prefers_regret():
+    t = _teacher(np.full(64, 100.0))
+    ids = np.arange(64) * 4 + 1
+    margin = np.full(64, 100.0)
+    margin[:4] = -20.0  # four levels lost: the largest regret
+    t.report(ids, margin > 0, margin, np.zeros(64))
+    picks = t._replay(4000)
+    assert picks is not None
+    share = np.isin(picks, np.arange(4)).mean()
+    assert share > 0.5  # rank-based (β 0.3) with staleness 0.3: the four dominate
+    st = t.state()
+    t2 = _teacher(np.full(64, 100.0))
+    t2.load(st)
+    a, b = t2._replay(50), t._replay(50)
+    assert a is not None and b is not None and np.array_equal(a, b)  # a checkpoint resumes the teacher exactly
 
 
-def test_controls_kernel_is_the_replay_reference():
-    rng = np.random.default_rng(3)
-    B, per, sub, tick = 3, 8, 2, 1 / 800
-    ring = rng.normal(0, 5, (B, RING, 6))
-    tick0 = np.array([40, 57, 90])
-    delays = rng.uniform(0, 3e-3, (B, 6))
-    pidx, si = np.array([0, 1, 2, 5, 4, 3]), np.array([1e-3, 1e-3, 1e-3, np.pi / 180, np.pi / 180, np.pi / 180])
-    out = controls(ring, tick0, per, sub, tick, delays, np.zeros((B, 2)), pidx, si, np.empty((B, per * sub, 6)))
-    for e in range(B):
-        sp = ring[e, np.arange(tick0[e] - 60, tick0[e] + per) % RING][:, pidx] * si[pidx]
-        ref = controls_ref(sp, (tick0[e] - 60) * tick, tick, tick0[e] * tick, per * sub, tick / sub, delays[e])
-        np.testing.assert_allclose(out[e], ref, rtol=0, atol=1e-12)
+def test_adr_widens_and_narrows():
+    from rl.teacher import ADR_STEP, ADR_WINDOW, LAM_MIN
+    t = _teacher(np.full(16, 50.0))
+    for _ in range(ADR_WINDOW):
+        t.adr_report(0, True)
+    assert math.isclose(t.lam[0], LAM_MIN + ADR_STEP)
+    for _ in range(ADR_WINDOW):
+        t.adr_report(0, False)
+    assert math.isclose(t.lam[0], LAM_MIN)
 
 
-def test_expose_reads_the_ball_through_the_belief():
-    """Without noise, bias or drops a frame's reading is plate_local of the ball in the plate the host believes in."""
-    B, sub, tick = 2, 2, 1 / 800
-    center, top, rb = np.array([0.0, 0.0, 148.57]), 43.0, 21.3
-    ring = np.zeros((B, RING, 6))
-    ring[:, :, 2], ring[:, :, 3], ring[:, :, 4] = 30.0, 2.0, -1.5
-    states = np.zeros((B, 8 * sub, 20))
-    states[:, :, 7:10] = [0.03, -0.01, 0.245]
-    fq, fn = np.zeros((B, 16, 4)), np.zeros(B, np.int64)
-    nexp = np.array([0.0021, 0.0051])
-    z = np.zeros((B, 8, 2))
-    expose(states, 1, np.zeros(B, np.int64), tick / sub, nexp, 120.0, np.full(B, 0.02), np.zeros(B), np.zeros(B),
-           np.zeros((B, 2)), np.zeros(B), np.ones((B, 8)), 0.004, tick, ring, center, top, rb, z, fq, fn)
-    assert (fn == 1).all()
-    q = np.array([0.0, 0.0, 0.03, 0.0, np.radians(-1.5), np.radians(2.0), 0.03, -0.01, 0.245])
-    ref = plate_local(q, center, top, rb, np.empty(3))
-    np.testing.assert_allclose(fq[:, 0, 2:], np.tile(ref[:2], (B, 1)), atol=1e-12)
-    np.testing.assert_allclose(fq[:, 0, 1] - fq[:, 0, 0], 0.02)
+def test_frontier_curve_bins_and_damage():
+    mc = np.array([2.0, 3.0, 7.0, 15.0, 30.0, 60.0, -5.0])
+    surv = np.array([0, 1, 1, 1, 1, 1, 0], float)
+    margin = np.array([-1.0, 5, 6, 10, 20, 50, -12])
+    fam = np.ones(7, int)
+    c = curve(mc, surv, margin, fam)
+    assert [b["survival"] for b in c["bins"]] == [0.5, 1.0, 1.0, 1.0, 1.0]
+    assert math.isclose(c["area"], 0.9) and c["infeasible_damage_mm"] == -12.0
+    lo, hi = wilson(5, 10)
+    assert lo < 0.5 < hi and math.isclose(lo, 0.2366, abs_tol=1e-3)
 
 
 def test_fixture_law_is_a_fit_output():
-    assert {"dofs", "inertia", "jq_abs_sum", "plate", "kf_lag", "machine"} <= set(LAW)
+    assert {"drive", "jq", "m_q", "inertia", "plate", "kf_lag", "machine", "box"} <= set(LAW)

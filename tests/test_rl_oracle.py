@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from rl.oracle import DT, G, Authority, Ball, grid, solve
+from rl.oracle import DT, G, Authority, Ball, causal, grid, solve
 
 FAST = Authority(cap=10.0, W=1e4, Wdot=1e7, P=0.0, V=0.0, A=0.0)  # tilt at once, no translation
 GRIP = Ball(mu=10.0)  # no slip limit
@@ -44,3 +44,12 @@ def test_grid_averages_and_sums():
     acc, kick = np.arange(64 * 3, dtype=float).reshape(64, 3), np.ones((64, 3))
     a, k = grid(acc, kick, rate=800.0)
     assert a.shape == (4, 3) and np.allclose(a[0], acc[:16].mean(0)) and np.allclose(k, 16)
+
+
+def test_causal_oracle_cannot_preposition():
+    """Event-causal: the same kick at 1 s is met only when it lands, so the margin is the reactive v²/(2a) again."""
+    z, k = np.zeros((150, 3)), np.zeros((150, 3))
+    k[50, 0] = 500.0
+    a = G * np.sin(np.radians(10.0)) / 1.4
+    m = causal(z, z, k, [0, 0], [0, 0], FAST, GRIP)["m"]
+    assert 140 - 500.0 ** 2 / (2 * a) - 500.0 * DT <= m <= 140 - 500.0 ** 2 / (2 * a) + 1.0

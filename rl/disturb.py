@@ -23,6 +23,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .crng import normals
+
 IMP, PUSH, SIN = 6, 3, 2  # most events of each kind per level
 FAMILIES = ("impulse", "push", "noise", "sine", "base")
 
@@ -57,6 +59,16 @@ class Levels:
 
     def take(self, i) -> Levels:
         return Levels(**{k: v[i] for k, v in vars(self).items()})
+
+    def put(self, idx, src: Levels) -> None:
+        """Rows idx of every array from src's (an env's batch taking new levels)."""
+        for k, v in vars(src).items():
+            getattr(self, k)[idx] = v
+
+    @classmethod
+    def empty(cls, n: int) -> Levels:
+        """n levels with nothing in them (no events, ball at the center)."""
+        return draw(np.random.default_rng(0), n, 0.0)
 
     def save(self, path) -> None:
         np.savez_compressed(path, **vars(self))
@@ -150,9 +162,10 @@ def kicks(lv: Levels, t0: np.ndarray, t1: np.ndarray) -> np.ndarray:
     return np.sum(due[..., None] * lv.imp_dv, 1)
 
 
-def ou_noise(lv: Levels, steps: int) -> np.ndarray:
-    """(n, steps, 2) the standard normals of each level's OU process, from its own seed (a level replays the same)."""
-    return np.stack([np.random.default_rng(int(s)).standard_normal((steps, 2)) for s in lv.ou_seed])
+def ou_noise(lv: Levels, steps: int, start: int = 0) -> np.ndarray:
+    """(n, steps, 2) the standard normals of each level's OU process at steps start.. (rl/crng.py: a pure function of
+    the level's seed and the step, so a level replays the same in any backend, from any step)."""
+    return normals(lv.ou_seed.astype(np.uint64), start, steps, 2, np.empty((len(lv), steps, 2)))
 
 
 def series(lv: Levels, rate: float, duration: float) -> tuple[np.ndarray, np.ndarray]:

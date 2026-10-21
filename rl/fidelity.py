@@ -1,173 +1,221 @@
-"""Fidelity of the RL model against the full virtual machine, on identical setpoint streams.
+"""Fidelity of the RL model against the full virtual machine, on identical open-loop setpoint streams (no controller).
 
-The full machine (host + firmware + clocked CAN + plant + camera) balances a
-ball with the phase-1 LQR (balance/scenarios.py's setup, the live machine's
-draws); every host tick's setpoint and the truth (plate pose, ball state)
-are logged. The RL model (rl/model.py) then gets the same setpoints,
-open loop, from the same plate and ball state, and the two are compared:
-plate pose error over the whole trace, ball position error at horizons
-(open loop the ball's error grows: the plate's tilt integrates twice, so
-the horizon numbers say how far apart the two worlds drift per second of
-an episode). Also without the fitted delay (ω, ζ kept), the ablation that
-says what the delay is worth. A replay that spans the flick misses the kick
-(an event of the full machine's, not a setpoint): read the flick from after it.
+The full machine (rl/fit.py's wiring: clocked drives, firmware, USB, the host at 800 Hz) follows a full-pose
+excitation (rl/excite.py stream; `gentle` = home + 0.3·(stream − home)) from a settled home; its host setpoints are
+then fed tick by tick into the RL model's own path (rl/drivekern.py drive → MuJoCo plate and ball, the law's
+constants, all DR scales 1, level 0), from the same plate pose.
+1. plate: per pose DOF the rms of (reduced − full) pose, bias, and the signal's rms about home (mm, deg), ball parked;
+2. ball: a ball placed at rest on the plate at t0 in both worlds, open loop: the plate-frame position error at
+   horizons (mm; the travel is the full machine's distance from the start).
 
-    uv run python -m rl.fidelity [--law design/out/rl/law.json] [-o design/out/rl/fidelity.json]
+    uv run python -m rl.fidelity [--jobs 3] [-o design/out/rl/fidelity.json]
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-from dataclasses import replace
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import mujoco
 import numpy as np
 from mujoco import rollout  # pyright: ignore[reportAttributeAccessIssue]  # the typings/ stubs lack mujoco.rollout
 
-from balance.ball import BALLS
-from balance.control import Balancer, ControlSpec, pivot
-from balance.loop import Trial
+from balance.kin import pose_rotation
 from balance.plant import MM, Plant
-from balance.scenarios import WARMUP, lag
+from balance.whatif import set_j0
+from host.host import Follow, Host
+from host.machine import machine_clocks, wired
+from host.rate import RATE
+from host.runner import Runner
 
 from . import law as L
-from .model import POSE_OF_JOINT, SI, SUBSTEPS, build
-from .kernels import plate_local
-from .replay import controls
+from .cascade import constants
+from .drivekern import RING, drive, frame
+from .excite import stream
+from .kernels import truth
+from .model import POSE_OF_JOINT, SI, SUBSTEPS, build, home_qpos
 
-CASES = {"offset": {"xy": (60.0, -40.0)}, "offset2": {"xy": (-40.0, 30.0)}, "flick": {"speed": 400.0, "angle": 30.0}}
-HORIZONS = (0.25, 0.5, 1.0, 2.0)  # s
+APPROACH, SETTLE = 1.0, 0.6  # s: pose 0 -> home, then held at home before t0
+SAMPLE = 5  # plant steps (1e-4 s) between recorded samples
+GENTLE = 0.3  # excitation amplitude factor
+HORIZONS = (0.5, 1.0, 2.0)  # s
+DOFS = ("x", "y", "z", "roll", "pitch", "yaw")
+BALL_XY = (30.0, -20.0)  # mm, plate frame
 
 
-def record(case: str, duration: float = 3.0, seed: int = 0, ball: str = "golf") -> dict:
-    """The full machine's LQR balancing `case`: ticks (t, setpoint), truth samples every MuJoCo step of the plant."""
-    p = Plant(ball)
-    cap = p.tilt_cap
-    if cap is None:
-        raise RuntimeError(f"no certified tilt cap for {ball}: run `npm run space`")
-    ctl = replace(ControlSpec(), tilt_max=min(12.0, cap))
-    tr = Trial(p, Balancer(BALLS[ball].k, pivot(p), ctl), lag=lag(ball), seed=seed, base=tuple(p.home))
-    tr.run(tr.t_base - p.t + WARMUP)
-    c = CASES[case]
-    p.place_ball(c.get("xy", (0.0, 0.0)))
-    if "speed" in c:
-        u = np.radians(c["angle"])
-        tr.runner.at(p.t + 0.3, lambda q: q.kick(c["speed"] * np.array([np.cos(u), np.sin(u)])))
+def record(spec: dict, mach: dict, ball: str) -> dict:
+    """The full machine from t0 = APPROACH + SETTLE on: t (s from t0), u (host setpoint), x (pose, mm/deg), the ball
+    in the plate frame `b` (mm, x y z gap) when spec["ball_xy"] is set; x0, u0 at t0."""
+    seed, dur = spec["seed"], spec["duration"]
+    rng = np.random.default_rng(seed)
+    clocks, tim = machine_clocks(rng)
+    p = Plant(ball, clocks=clocks, abs0=rng.uniform(0, 2 * np.pi, 6), servo=mach["servo"])
+    if mach["j0"] is not None:
+        set_j0(p, mach["j0"])
+    machine, link = wired(p, tim, rng)
+    base = np.asarray(p.home, float)
+    seq = base + spec["amp"] * (stream(seed, dur, base, RATE) - base)
+    host = Host(p.rig, RATE)
+    t_on = APPROACH + SETTLE
+
+    def f(t: float) -> np.ndarray:
+        if t < APPROACH:
+            s = t / APPROACH
+            return base * (s * s * (3 - 2 * s))
+        return seq[min(max(int((t - t_on) * RATE), 0), len(seq) - 1)] if t >= t_on else base
+
+    host.mode = Follow(f)
+    run = Runner(host, machine, link=link)
+    while p.t < t_on:
+        run.step()
+    t0, x0, u0 = p.t, p.pose(), host.setpoint.copy()
+    pl = p.m.geom("plate")
+    plate = {"center": (p.m.body("plate").pos / MM).tolist(), "top": float(p.plate_top), "radius": float(pl.size[0] / MM)}
+    xy = spec["ball_xy"]
+    if xy is not None:
+        p.place_ball(xy)
     j = p.m.joint("ball")
-    qa, da = j.qposadr[0], j.dofadr[0]
-    ticks, truth = [], []
-    t_end, last = p.t + duration, None
-    while p.t < t_end - 1e-12:
-        tr.runner.step()
-        if tr.host.t != last:
-            last = tr.host.t
-            ticks.append((tr.host.t, *tr.host.setpoint))
-        if p.s % 5 == 0:
-            v = p.view()
-            truth.append((p.t, *p.pose(), *v.qpos[qa:qa + 7], *v.qvel[da:da + 6]))
-    frames = [(f.t, *f.xy) for f in tr.mode.frames if f.xy is not None]
-    return {"ticks": np.array(ticks), "truth": np.array(truth), "frames": np.array(frames).reshape(-1, 3)}
+    qa = j.qposadr[0]
+    assert p.ball is not None
+    rb = p.ball.radius * 1e3
+    ts, us, xs, bs = [], [], [], []
+    while p.t < t0 + dur:
+        run.step()
+        if p.s % SAMPLE == 0:
+            ts.append(p.t - t0)
+            us.append(host.setpoint.copy())
+            xs.append(p.pose())
+            if xy is not None:
+                v = p.view()
+                bs.append((*v.qpos[qa:qa + 3] / MM, *xs[-1]))
+    return {"spec": spec, "t": np.array(ts), "u": np.array([u0, *us]), "x": np.array(xs), "x0": x0, "base": base,
+            "b": np.array(bs), "plate": plate, "rb": rb, "t_u": np.array([0.0, *ts])}
 
 
-def camera(law: dict, rec: dict) -> dict:
-    """The env's reading model (rl/kernels.py expose: the ball's center read onto the plate the host believes in, the
-    setpoint `belief_lag` earlier) against the full machine's frames (pixels through both acrylic slabs, back-projected
-    by the host): the residual is what the env's camera leaves out besides its noise. mm."""
-    tk, tr, fr = rec["ticks"], rec["truth"], rec["frames"]
-    fr = fr[(fr[:, 0] >= tr[0, 0]) & (fr[:, 0] <= tr[-1, 0])]
-    pl = law["plate"]
-    res = []
-    for t, x, y in fr:
-        i = max(0, int(np.searchsorted(tk[:, 0], t - law["belief_lag"] - 1e-12, side="right")) - 1)
-        sp = tk[i, 1:]
-        ball = [np.interp(t, tr[:, 0], tr[:, k]) for k in (7, 8, 9)]
-        q = np.array([*(sp[:3] * MM), 0.0, np.radians(sp[4]), np.radians(sp[3]), *ball])
-        loc = plate_local(q, np.asarray(pl["center"], float), pl["top"], BALLS[law["ball"]].radius / MM, np.empty(3))
-        res.append((x - loc[0], y - loc[1]))
-    r = np.array(res)
-    return {"frames": len(r), "bias_mm": r.mean(0).tolist(), "rms_mm": float(np.sqrt(np.mean(r ** 2))),
-            "rms_debiased_mm": float(np.sqrt(np.mean((r - r.mean(0)) ** 2)))}
+def ball_local(world_mm: np.ndarray, pose: np.ndarray, plate: dict, rb: float) -> np.ndarray:
+    """Per row the ball's center (world mm) in the plate frame of `pose` (mm, deg): x, y, gap (rl/kernels.py plate_local)."""
+    out = np.array([(w - np.asarray(plate["center"]) - x[:3]) @ pose_rotation(*x[3:6]) for w, x in zip(world_mm, pose)])
+    out[:, 2] -= plate["top"] + rb
+    return out
 
 
-def replay(law: dict, rec: dict, no_delay: bool = False, t_from: float | None = None, **model) -> np.ndarray:
-    """The RL model's truth rows (t, pose 6, ball qpos 7, qvel 6) under rec's setpoints from its truth sample at t_from.
-    `no_delay`: without the fitted delay (the ablation: what the delay is worth)."""
-    m = build(law, **model)
+def replay(law: dict, rec: dict, ball: bool) -> dict:
+    """The RL model under rec's setpoints (tick by tick through the ring) from rec's pose at t0: t, pose (mm, deg),
+    ball in the plate frame."""
+    c, tick = constants(law), 1.0 / law["rate"]
+    per, sub = int(law["rate"] // 100), SUBSTEPS
+    base, m = np.asarray(law["base"], float), build(law)
+    jq, jx = frame(law)
     d = mujoco.MjData(m)
-    tk, tr = rec["ticks"], rec["truth"]
-    i0 = 0 if t_from is None else int(np.searchsorted(tr[:, 0], t_from))
-    row = tr[i0]
-    t0 = row[0]
-    pose = row[1:7]
-    d.qpos[:6] = pose[POSE_OF_JOINT] * SI[POSE_OF_JOINT]
-    d.qpos[6:13], d.qvel[6:12] = row[7:14], row[14:20]
-    if i0 > 0:  # the plate's rate from the truth's own difference
-        prev = tr[i0 - 1]
-        d.qvel[:6] = ((pose - prev[1:7]) / (t0 - prev[0]))[POSE_OF_JOINT] * SI[POSE_OF_JOINT]
-    dt = m.opt.timestep
-    nstep = int((tr[-1, 0] - t0) / dt)
-    delays = [0.0 if no_delay else law["dofs"][n]["delay"] for n in ("x", "y", "z", "yaw", "pitch", "roll")]
-    u = controls(tk[:, 1:][:, POSE_OF_JOINT] * SI[POSE_OF_JOINT], tk[0, 0], 1 / law["rate"], t0, nstep, dt, delays)
-    state0 = np.empty(mujoco.mj_stateSize(m, mujoco.mjtState.mjSTATE_FULLPHYSICS))
-    mujoco.mj_getState(m, d, state0, mujoco.mjtState.mjSTATE_FULLPHYSICS)
-    st, _ = rollout.rollout(m, d, state0[None], u[None])
-    q = st[0, :, 1:1 + m.nq]
-    v = st[0, :, 1 + m.nq:1 + m.nq + m.nv]
-    t = t0 + dt * np.arange(1, nstep + 1)
-    pose_r = np.zeros((nstep, 6))
-    pose_r[:, POSE_OF_JOINT] = q[:, :6] / SI[POSE_OF_JOINT]
-    return np.column_stack([t, pose_r, q[:, 6:13], v[:, 6:12]])
+    d.qpos[:] = home_qpos(m, rec["x0"])
+    pose = rec["x0"]
+    if ball:
+        R = pose_rotation(*pose[3:6])
+        xy = rec["spec"]["ball_xy"]
+        world = np.asarray(law["plate"]["center"]) + pose[:3] + R @ [*xy, law["plate"]["top"] + rec["rb"]]
+        d.qpos[6:9] = world * MM
+    else:
+        d.qpos[6:9] = 50.0  # far off the plate: no contact
+    mujoco.mj_forward(m, d)
+    sspec = mujoco.mjtState.mjSTATE_FULLPHYSICS
+    S = np.empty((1, mujoco.mj_stateSize(m, sspec)))
+    mujoco.mj_getState(m, d, S[0], sspec)
+    cspec = int(mujoco.mjtState.mjSTATE_CTRL | mujoco.mjtState.mjSTATE_XFRC_APPLIED)
+    steps = int(rec["spec"]["duration"] * 100)
+    U = np.zeros((1, per * sub, m.nu + 6 * m.nbody))
+    st = np.empty((1, per * sub, S.shape[1]))
+    ring = np.tile(base, (1, RING, 1))
+    q = (((pose - base) * np.array([1e-3, 1e-3, 1e-3, *np.radians([1.0, 1.0, 1.0])])) @ jq.T)[None]
+    qd, load, one = np.zeros((1, 6)), np.zeros(1), np.ones(1)
+    delays, tick0 = np.full((1, 6), c["td"]), np.zeros(1, np.int64)
+    tu = np.arange(steps * per) * tick
+    iu = np.clip(np.searchsorted(rec["t_u"], tu + 1e-9, side="right") - 1, 0, len(rec["u"]) - 1)
+    ticks = rec["u"][iu]
+    rows = []
+    for _ in range(steps):
+        for j in range(per):
+            ti = int(tick0[0]) + j
+            ring[0, ti % RING] = ticks[ti]
+        drive(ring, tick0, per, sub, tick, base, np.zeros((1, 2)), jq, jx, q, qd, delays, c["kp"] * one, c["kv"] * one,
+              c["vcap"], c["amax"], c["dw"], c["acc_t"], c["brk_t"], c["minv"], one.copy(), one.copy(), c["g"], c["n_gear"],
+              c["j0"], POSE_OF_JOINT, SI, np.asarray(law["inertia"], float), U, load)
+        rollout.rollout([m], d, S, U, control_spec=cspec, skip_checks=True, nstep=per * sub, state=st)
+        S = st[:, -1].copy()
+        rows.append(st[0].copy())
+        tick0 += per
+    st_all = np.concatenate(rows)
+    h = tick / sub
+    pl = np.zeros((len(st_all), 6))
+    pl[:, POSE_OF_JOINT] = st_all[:, 1:7] / SI[POSE_OF_JOINT]
+    out = {"t": h * np.arange(1, len(st_all) + 1), "x": pl}
+    if ball:
+        p = law["plate"]
+        out["b"] = truth(st_all, 1, np.asarray(p["center"], float), float(p["top"]), rec["rb"], np.empty((len(st_all), 3)))
+    return out
 
 
-def compare(rec: dict, rows: np.ndarray, t_from: float) -> dict:
-    tr = rec["truth"]
-    tr = tr[tr[:, 0] >= t_from - 1e-9]
-    sim = np.column_stack([np.interp(tr[:, 0], rows[:, 0], rows[:, k]) for k in range(1, rows.shape[1])])
-    ok = tr[:, 0] <= rows[-1, 0]
-    tr, sim = tr[ok], sim[ok]
-    dpose = sim[:, :6] - tr[:, 1:7]
-    dball = (sim[:, 6:9] - tr[:, 7:10]) / MM
-    out = {"plate_mm_rms": float(np.sqrt(np.mean(dpose[:, :3] ** 2))), "plate_deg_rms": float(np.sqrt(np.mean(dpose[:, 3:5] ** 2))),
-           "plate_deg_max": float(np.abs(dpose[:, 3:5]).max()), "tilt_signal_deg_rms": float(np.sqrt(np.mean((tr[:, 4:6] - tr[:, 4:6].mean(0)) ** 2)))}
+def plate_report(rec: dict, rep: dict) -> dict:
+    t = rep["t"]
+    ok = t <= rec["t"][-1]
+    full = np.column_stack([np.interp(t[ok], rec["t"], rec["x"][:, k]) for k in range(6)])
+    err = rep["x"][ok] - full
+    sig = full - rec["base"]
+    return {"err_rms": np.sqrt(np.mean(err ** 2, 0)), "bias": err.mean(0), "sig_rms": np.sqrt(np.mean(sig ** 2, 0))}
+
+
+def ball_report(rec: dict, rep: dict) -> dict:
+    b = rec["b"]
+    full = ball_local(b[:, :3], b[:, 3:], rec["plate"], rec["rb"])
+    out = {}
     for h in HORIZONS:
-        k = np.searchsorted(tr[:, 0], t_from + h)
-        if k < len(tr):
-            out[f"ball_mm_at_{h}s"] = float(np.hypot(*dball[k, :2]))
+        if h <= min(rec["t"][-1], rep["t"][-1]):
+            a = np.array([np.interp(h, rec["t"], full[:, k]) for k in range(3)])
+            r = np.array([np.interp(h, rep["t"], rep["b"][:, k]) for k in range(3)])
+            out[f"{h}s"] = {"err_mm": float(np.hypot(*(r - a)[:2])), "travel_mm": float(np.hypot(*(a[:2] - full[0, :2]))),
+                            "full_xy": a[:2].round(2).tolist(), "reduced_xy": r[:2].round(2).tolist()}
     return out
 
 
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--law", type=Path, default=L.LAW)
-    ap.add_argument("--starts", type=float, nargs="+", default=[0.0, 0.5, 1.0, 1.5], help="s into the trace where open-loop replays start")
-    ap.add_argument("--substeps", type=int, default=SUBSTEPS)
-    ap.add_argument("--implicit", action="store_true", help="implicitfast instead of Euler")
+    ap.add_argument("--jobs", type=int, default=3)
+    ap.add_argument("--duration", type=float, default=4.0)
     ap.add_argument("-o", type=Path, default=L.LAW.parent / "fidelity.json")
     a = ap.parse_args(argv)
     law = L.load(a.law)
-    out = {"law": law["inputs"], "substeps": a.substeps, "euler": not a.implicit, "cases": {}}
-    for case in CASES:
-        cache = a.o.parent / f"fidelity_{case}_{law['inputs']}.npz"  # the full machine's trace: once per law
-        if cache.exists():
-            rec = dict(np.load(cache))
+    specs = [{"seed": s, "amp": amp, "duration": a.duration, "ball_xy": None, "kind": k} for k, amp in (("gentle", GENTLE), ("full", 1.0))
+             for s in (100, 101, 102)]
+    specs += [{"seed": s, "amp": GENTLE, "duration": min(a.duration, 3.0), "ball_xy": BALL_XY, "kind": "ball"} for s in (200, 201, 202)]
+    cache = a.o.parent / f"fidelity_vm_{law['inputs']}_{int(a.duration * 10)}.npz"  # the full machine's runs: once per law
+    if cache.exists():
+        recs = list(np.load(cache, allow_pickle=True)["recs"])
+    else:
+        with ProcessPoolExecutor(a.jobs) as ex:
+            recs = list(ex.map(record, specs, [law["machine"]] * len(specs), [law["ball"]] * len(specs)))
+        a.o.parent.mkdir(parents=True, exist_ok=True)
+        np.savez(cache, recs=np.array(recs, dtype=object))
+    out: dict = {"law": law["inputs"], "plate": {}, "ball": []}
+    for r in recs:
+        k, seed = r["spec"]["kind"], r["spec"]["seed"]
+        rep = replay(law, r, k == "ball")
+        if k == "ball":
+            out["ball"].append({"seed": seed, "plate": {n: float(v) for n, v in zip(DOFS, plate_report(r, rep)["err_rms"])},
+                                **ball_report(r, rep)})
         else:
-            rec = record(case)
-            a.o.parent.mkdir(parents=True, exist_ok=True)
-            np.savez(cache, **rec)
-        t_place = rec["truth"][0, 0]
-        res = {}
-        for s in a.starts:
-            t_from = t_place + s
-            mk = {"substeps": a.substeps, "euler": not a.implicit}
-            res[f"from_{s}s"] = {"fitted": compare(rec, replay(law, rec, t_from=t_from, **mk), t_from),
-                                 "no_delay": compare(rec, replay(law, rec, no_delay=True, t_from=t_from, **mk), t_from)}
-        res["camera"] = camera(law, rec)
-        out["cases"][case] = res
-        print(case, json.dumps(res["from_0.0s"]))
+            rpt = plate_report(r, rep)
+            out["plate"].setdefault(k, []).append({"seed": seed, **{f: dict(zip(DOFS, v.round(4).tolist())) for f, v in rpt.items()}})
     a.o.parent.mkdir(parents=True, exist_ok=True)
     a.o.write_text(json.dumps(out, indent=1) + "\n")
+    print("plate pose error rms / signal rms (mm for x y z, deg for roll pitch yaw)")
+    for k, runs in out["plate"].items():
+        for r in runs:
+            print(f"{k:7s} {r['seed']}  " + "  ".join(f"{n} {r['err_rms'][n]:.3f}/{r['sig_rms'][n]:.3f}" for n in DOFS))
+    for r in out["ball"]:
+        print(f"ball {r['seed']}  " + "  ".join(f"{h} err {r[h]['err_mm']:.1f} mm (travel {r[h]['travel_mm']:.0f})" for h in
+                                                   (f"{x}s" for x in HORIZONS) if h in r))
     print(f"-> {a.o}")
 
 

@@ -10,7 +10,8 @@ APPO / IMPALA-style learners, here exactly one). The env side runs in
 nogil code (mujoco.rollout's thread pool, the numba kernels), torch's ops
 release the GIL, so the two threads overlap on separate cores.
 
-Same hyperparameters and buffer as PPO; per-step callbacks are not called
+The collector's copy lives on the CPU (one small batch per env step), the learner on its own device (MPS on
+oscar: rl/bench.py --learner). Same hyperparameters and buffer as PPO; per-step callbacks are not called
 (only `on_iteration(model)` between iterations: rl/train.py's evaluation).
 """
 
@@ -37,7 +38,7 @@ class OverlapPPO(PPO):
         low, high = self.action_space.low, self.action_space.high  # pyright: ignore[reportAttributeAccessIssue]
         for _ in range(self.n_steps):
             with th.no_grad():
-                actions, values, log_probs = policy(obs_as_tensor(obs, self.device))
+                actions, values, log_probs = policy(obs_as_tensor(obs, policy.device))
             actions = actions.cpu().numpy()
             new_obs, rewards, dones, infos = env.step(np.clip(actions, low, high))
             self.num_timesteps += env.num_envs
@@ -51,17 +52,18 @@ class OverlapPPO(PPO):
             obs, starts = new_obs, dones  # pyright: ignore[reportAssignmentType]  # Vec returns arrays
         self._last_obs, self._last_episode_starts = obs, starts
         with th.no_grad():
-            last = policy.predict_values(obs_as_tensor(obs, self.device))
+            last = policy.predict_values(obs_as_tensor(obs, policy.device))
         buffer.compute_returns_and_advantage(last_values=last, dones=starts)  # pyright: ignore[reportArgumentType]
 
-    def learn_overlapped(self, total_timesteps: int, on_iteration=None) -> OverlapPPO:
-        self._setup_learn(total_timesteps, reset_num_timesteps=True)
+    def learn_overlapped(self, total_timesteps: int, on_iteration=None, reset: bool = True) -> OverlapPPO:
+        """Until num_timesteps reaches total_timesteps (a resumed model counts from its checkpoint: reset False)."""
+        total_timesteps = self._setup_learn(total_timesteps - (0 if reset else self.num_timesteps), reset_num_timesteps=reset)[0]
         bufs = [self.rollout_buffer, copy.deepcopy(self.rollout_buffer)]
-        snap = self.policy_class(self.observation_space, self.action_space, self.lr_schedule, **self.policy_kwargs)
-        snap.set_training_mode(False)
+        snap = self.policy_class(self.observation_space, self.action_space, self.lr_schedule, **self.policy_kwargs).to("cpu")
+        snap.set_training_mode(False)  # the collector's copy on the CPU (small-batch inference each step) whatever the learner's device
 
         def freeze():  # θ as it is now, into the collector's copy (a module of non-leaf tensors does not deepcopy)
-            snap.load_state_dict(self.policy.state_dict())
+            snap.load_state_dict({k: v.to("cpu") for k, v in self.policy.state_dict().items()})
             return snap
 
         self._collect(freeze(), bufs[0])

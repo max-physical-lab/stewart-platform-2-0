@@ -4,7 +4,7 @@ Every trial is balance/montecarlo.py's: its draws (disturbance, camera
 latency and noise, the hidden level error) in its order from --seed, run by
 balance/scenarios.py (the full host + firmware + clocked CAN + plant +
 camera, about home, the ball's certified cap), once with the Balancer and
-once with the actor (rl/policy.py RLBalancer) on the same draw and seed.
+once with the actor (rl/policy.py RLPose: the RL host mode) on the same draw and seed.
 Golf draws only (the actor is trained on the law's ball). Per kind: settled,
 lost, settle median and p90; paired: trials one settles and the other not,
 the settle difference's median.
@@ -21,13 +21,13 @@ from pathlib import Path
 
 import numpy as np
 
-from balance.control import pivot
 from balance.montecarlo import KINDS, draw
 from balance.scenarios import run
 from space.cores import count, workers
 
 from . import law as L
-from .policy import Actor, RLBalancer
+from .env import POLICY_HZ
+from .policy import Actor, RLPose
 
 _actor: dict = {}
 
@@ -37,7 +37,9 @@ def _init(path: str, mach: dict | None = None) -> None:
 
 
 def _rl(nominal, plant, control):
-    return RLBalancer(_actor["a"], pivot(plant), control.tilt_max)
+    del nominal, plant, control  # the actor's world is the law's, checked at load
+    from host.rate import RATE
+    return RLPose(_actor["a"], int(RATE // POLICY_HZ))
 
 
 def trial(args, perturb=None) -> dict:
