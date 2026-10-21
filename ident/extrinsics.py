@@ -63,10 +63,10 @@ def solve(cam0: Camera, obs: list, local=None, sd_px: float = 0.3, iters: int = 
     d = np.zeros(n)
     for _ in range(iters):
         r0 = f(d)
-        J = np.stack([(f(d + h * e) - r0) / h for e, h in zip(np.eye(n), STEP)], 1)
+        J = np.stack([(f(d + h * e) - r0) / h for e, h in zip(np.eye(n), STEP[:n])], 1)
         step = np.linalg.lstsq(J, y - r0, rcond=None)[0]
         d = d + step
-        if np.abs(step / STEP).max() < 1e-2:
+        if np.abs(step / STEP[:n]).max() < 1e-2:
             break
     r = y - f(d)
     return d, np.linalg.inv(J.T @ J) * sd_px ** 2, float(np.sqrt(np.mean(r ** 2)))
