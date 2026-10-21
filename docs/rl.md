@@ -63,7 +63,13 @@
 - **訓練存活率是被噪聲壓低的**：d1 的確定性 actor 在 d = 0 存活 98–100 %（LQR 100 %），同時訓練回合存活近 0：老師拿行為策略判 m*，噪聲太大 m* 永遠升不了。
 - 每個 progress 列：噪聲（盒、mm、°）、clamp 比例、|Δa|、SB3 的 value loss／EV／KL／lr、獎勵各項（每活步）、各來源（anchor／frontier／replay／infeasible）存活率。`OverlapPPO` 原本先裁再送 env，盾的扣分從不發生：現在 env 收原始動作。
 
-## 基準：成對遺憾與前緣曲線（`rl/regret.py`、`rl/frontier.py`）
+## +15 mm 平台的二分（2026-10-22，interim 1k 庫、r2 的 law 與程式碼，成對 mm）
+
+RL（r2）落後 LQR ~15 mm，全在 benign 關（mc ≥ 40）。依序排除：取樣動作比確定性均值差 +17.9（沒有與噪聲共適應）；只訓練 benign 關，10 M 步時與 r2 逐點相同（不是課程）；γ 0.995 0.0、actor 3×256 +3.7、KF bias 通道歸零 −1.6（小、真）；關掉 level DR 只從 14.7 降到 12.9（不是零點誤差）。**行為複製 LQR**（同一 256×256 網路、RL actor 觀測、LQR 自己開的狀態）對 LQR −0.5 [−1.2, 0.3]、benign RMS 28.8、存活 0.68：**觀測與網路表示得出 LQR 等級的策略**；在 r2 自己的獎勵下 LQR 與複製品的回報比 r2 多 ~90（+30 %、88 % 的關較高）：**獎勵是對齊的**。→ 是 PPO 的最佳化沒找到。（β < 1 的 DAgger 輪變差：有狀態的 Balancer 不開車時內部 a、w 積分的是自己沒執行的指令，標籤失真。）
+
+**複製只是診斷**（使用者的去耦規則）：證明表示力足夠，**絕不**當 RL 的初始化、輔助損失、示範緩衝或獎勵。
+
+（`rl/regret.py`、`rl/frontier.py`）
 
 - **主分數 = 對因果 oracle 的成對遺憾**（mm）：每關策略的實現邊際 m_pol = 回合中最近離緣 min(R − |x|)（掉落：掉落當步越緣多遠，最多 0），遺憾 = mc − m_pol；報平均（bootstrap 95 %；**只取可行關 mc ≥ 0**：infeasible 的 mc 是最佳計畫越緣多遠，到 −900 mm，對上掉落最多 0，會淹沒平均——第一次在 1k 庫上量 LQR 的全關平均是 −622 mm；infeasible 自成一類）、各 mc 箱的平均遺憾，頭條是 **RL − LQR 的逐關差**（同關、同 DR 抽樣，bootstrap）：平均、IQM、P(RL 較好)，整體與分三類（benign mc ≥ 40、前緣帶 0–40、infeasible < 0）；二元存活太粗（都接住的兩個策略差在留了多少空間，掉落差在掉多遠）。離中心 RMS 只報不計分（危機時讓球跑出去再拉回是對的，會被它罰）。最佳 actor 取驗證遺憾最低。評估集大小：逐關差的標準差 sd → 2 mm 可分（±1 mm）要 (1.96·sd)² 關（`levels_needed`），每個 mc 箱 ≥ ~30 關（10k 庫）。**第一次量**（舊小庫 86 關，d6 actor 對 LQR，同關同抽樣；逐關差 m_LQR − m_RL 與標註無關）：**RL − LQR = +4.6 mm [1.6, 8.4]：RL 顯著比 LQR 差**；RMS RL 52.7 vs LQR 45.2 mm；sd 16.3 mm → ±1 mm 要 ~1016 關：oscar profile 每格 6 關（10k 庫上 ~1100）。
 - 存活率前緣曲線保留為可讀的圖：
@@ -97,6 +103,8 @@ uv run python -m rl.fidelity                          # 縮減模型 vs 全機
 | 報告：IQM、P(較好)、成對 bootstrap、分類 | Agarwal et al. 2021（NeurIPS, *Deep RL at the Edge of the Statistical Precipice*, rliable）；rliable 的 bootstrap 在 task 內重抽 run，這裡每設定一個 run、變異來自關卡，故重抽成對關卡（多種子時改 rliable 分層 bootstrap） | `rl/regret.py` `paired` | 開 |
 | 觀測加編碼器讀數的姿態（含讀取路徑模型） | 1.0 與 G474 的實際資料流（controller-g474 §5：每顆最新 0x31 與時戳每 tick 上送）；不知板子實際在哪，策略只能從自己 30 ms 的動作歷史猜驅動的落後與過衝（實測 1.6–2×） | `enc` | 開（`false` 為消融） |
 | 動作族 delta：設定點＝編碼器姿態 + a·0.25 盒 | 機械臂常用的 delta 位置動作（相對量測位置，非相對上一個設定點：既有的 rate 族是設定點的一步積分器） | `action: delta` | pose |
+| σ 依排程退火（σ0 → σ1，線性） | Eschmann et al. 2024（RA-L）的遞減探索噪聲、Andrychowicz et al. 2021（ICLR, *What Matters in On-Policy RL*）：精密控制後期要低噪聲 | `std_anneal: [σ0, σ1, steps]` | 關 |
+| SAC 的目標熵 | Haarnoja et al. 2018（自動熵調整）；低維連續控制上 off-policy 常較精細 | `algo: sac`、`target_entropy` | auto |
 | 粉紅噪聲（低優先） | Eberhard et al. 2023（ICLR）：在 off-policy 驗證，PPO 未驗證 | `noise_beta` | 關 |
 
 ## 數字（2026-10-21）

@@ -50,6 +50,15 @@ class AdaptiveLR:
             self.lr = min(self.hi, self.lr * 1.5)
 
 
+def anneal_std(policy, sched, t: int) -> None:
+    """σ on a schedule (σ0, σ1, steps): linear from σ0 to σ1 over `steps` env-steps, then held; the learned log σ
+    overwritten after each update (Eschmann et al. 2024's decayed exploration noise for precise control)."""
+    if sched and isinstance(getattr(policy, "log_std", None), th.nn.Parameter):
+        s0, s1, n = sched
+        with th.no_grad():
+            policy.log_std.fill_(float(np.log(s0 + (s1 - s0) * min(1.0, t / n))))
+
+
 def floor_std(policy, floor: float | None) -> None:
     """Clamp a state-independent Gaussian head's log σ to log(floor) (boxes) in place; gSDE / no floor: no-op."""
     if floor and isinstance(getattr(policy, "log_std", None), th.nn.Parameter) and not getattr(policy, "use_sde", False):
@@ -61,6 +70,7 @@ class OverlapPPO(PPO):
     colored: Colored | None = None  # the exploration's temporal color (None: SB3's i.i.d. Gaussian)
     std_floor: float | None = None  # the learned state-independent σ never below it (boxes)
     caps: dict | None = None  # CAPS smoothness terms (rl/caps.py; None: SB3's PPO update)
+    std_anneal: tuple | None = None  # (σ0, σ1, steps): σ on a schedule (anneal_std)
 
     def train(self) -> None:
         if self.caps is None:
@@ -137,6 +147,7 @@ class OverlapPPO(PPO):
             self._update_current_progress_remaining(self.num_timesteps, total_timesteps)
             self.train()
             floor_std(self.policy, self.std_floor)
+            anneal_std(self.policy, self.std_anneal, self.num_timesteps)
             if isinstance(self.lr_schedule, AdaptiveLR):
                 self.lr_schedule.update(self.logger.name_to_value.get("train/approx_kl"))
             t.join()

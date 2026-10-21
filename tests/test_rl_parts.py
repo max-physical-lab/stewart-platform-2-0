@@ -301,3 +301,16 @@ def test_a_mix_of_one_source_draws_only_it():
     t = Teacher(lv, mc, 140.0, seed=0, mix={"anchor": 0, "frontier": 0, "replay": 0, "infeasible": 1})
     _, ids = t.sample(200)
     assert (ids % 4 == 2).all() and (mc[ids // 4, 1] < 0).all()  # no held-out family: the pool is the bank
+
+
+def test_std_anneal_is_linear_then_held():
+    import torch as th
+
+    from rl.overlap import anneal_std
+
+    class P:
+        log_std = th.nn.Parameter(th.zeros(6))
+
+    for t, want in ((0, 0.25), (15_000_000, 0.14), (30_000_000, 0.03), (60_000_000, 0.03)):
+        anneal_std(P, (0.25, 0.03, 30e6), t)
+        assert np.allclose(P.log_std.exp().detach().numpy(), want)
