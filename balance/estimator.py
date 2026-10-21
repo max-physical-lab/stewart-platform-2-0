@@ -41,7 +41,7 @@ class KFSpec:
     bias_walk: float = 50.0  # mm/s² per √s, how fast the bias may drift
     v0: float = 500.0  # mm/s, initial velocity uncertainty
     b0: float = 300.0  # mm/s², initial bias uncertainty (~2.4° of level error)
-    adapt: float = 0.0  # per frame: how fast the measurement noise follows the innovations' (≥ meas_mm; 0: fixed meas_mm)
+    adapt: float = 0.0  # per frame: how fast the measurement noise follows what three successive frames show (≥ meas_mm; 0: fixed)
 
 
 def ball_accel(pose, k: float) -> np.ndarray:
@@ -62,7 +62,8 @@ class BallKF:
         self.t = 0.0
         self.hist: deque = deque()  # (t, x, P, a over the step that starts at t)
         self.seen = -np.inf  # exposure time of the last frame with the ball
-        self.r = spec.meas_mm ** 2  # mm², the measurement noise the gain uses (spec.adapt: follows the innovations)
+        self.r = spec.meas_mm ** 2  # mm², the measurement noise the gain uses (spec.adapt: what the frames show)
+        self._z: deque = deque(maxlen=2)  # the last two frames (t, xy)
         self._F, self._g, self._Q = np.eye(3), np.zeros(3), np.zeros((3, 3))  # _fq's, filled in place: only dt changes
 
     def _fq(self, dt: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -103,6 +104,17 @@ class BallKF:
                 self.hist.popleft()
         self.t = t
 
+    def _noise(self, t: float, xy: np.ndarray) -> None:
+        """R from the frames themselves: the middle of three successive ones misses the line through its neighbours by noise
+        alone (w: its place between them; var = R·(1 + w² + (1−w)²)) plus the ball's own bend, which only makes R larger."""
+        z = self._z
+        if len(z) == 2 and t > z[1][0] > z[0][0]:
+            (t0, p0), (t1, p1) = z
+            w = (t1 - t0) / (t - t0)
+            miss = p1 - (p0 + (xy - p0) * w)
+            self.r += self.spec.adapt * (float(np.mean(miss ** 2)) / (1 + w * w + (1 - w) ** 2) - self.r)
+        z.append((t, xy.copy()))
+
     def correct(self, t_meas: float, xy: np.ndarray) -> None:
         """A frame exposed at t_meas (<= self.t) saw the ball at xy (mm)."""
         if t_meas > self.t + 1e-12:
@@ -114,6 +126,8 @@ class BallKF:
         if i is None and self.x is not None:  # older than the history: too late to use
             return
         self.seen = max(self.seen, t_meas)
+        if s.adapt > 0:
+            self._noise(t_meas, xy)
         a = hist[i][3] if i is not None else np.zeros(2)
         if self.x is None or i is None or hist[i][1] is None:  # (no entry, with a state: returned above)  # the first frame: start at its exposure
             x = np.column_stack([xy, np.zeros(2), np.zeros(2)])
@@ -121,11 +135,8 @@ class BallKF:
         else:
             t0, x, P, _ = hist[i]
             x, P = self._step(x, P, a, t_meas - t0) if t_meas > t0 else (x, P)
-            nu = xy - x[:, 0]
-            if s.adapt > 0:  # E[ν²] = P00 + R: R follows what the innovations show, never below meas_mm
-                self.r += s.adapt * (max(float(np.mean(nu ** 2)) - P[0, 0], 0.0) - self.r)
             K = P[:, 0] / (P[0, 0] + max(s.meas_mm ** 2, self.r))
-            x = x + np.outer(nu, K)
+            x = x + np.outer(xy - x[:, 0], K)
             P = P - np.outer(K, P[0, :])
         # keep the corrected state as its own entry, then replay to now (balance/kfkernel.py replay: `_step` after
         # `_step` into one array; the entries hold its rows)

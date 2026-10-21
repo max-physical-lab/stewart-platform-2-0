@@ -187,7 +187,7 @@ def test_camera_fps_has_one_owner(rig_json):
     assert Onboard.from_rig(rig_json).fps == fps
 
 
-def test_adapted_measurement_noise_follows_the_innovations_and_never_goes_below_meas_mm():
+def test_adapted_measurement_noise_follows_the_frames_scatter_and_never_goes_below_meas_mm():
     from balance.estimator import BallKF, KFSpec
     rng = np.random.default_rng(0)
     out = {}
