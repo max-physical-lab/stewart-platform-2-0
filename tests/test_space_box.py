@@ -124,3 +124,17 @@ def test_the_pool_gives_the_serial_box():
     finally:
         boxrun._closer = None
     assert any(" 0 refined" not in m for m in logs), logs  # the refine path ran
+
+
+def test_boxrun_writes_its_asset(tmp_path):
+    """space/boxrun.py main end to end on one axis: the box.json it writes loads (the write came after a 1.7 h run
+    and failed on a mappingproxy, 2026-10-21; nothing had run main whole before)."""
+    import json
+
+    from space import boxrun
+
+    out = tmp_path / "box.json"
+    got = boxrun.main(["--axes", "z", "--limit", "20", "--workers", "1", "--out", str(out)])
+    data = json.loads(out.read_text())
+    assert data["lo"] == got["lo"] and data["hi"] == got["hi"] and data["err"]["e"] > 0
+    assert data["lo"][0] < 0 < data["hi"][0]
