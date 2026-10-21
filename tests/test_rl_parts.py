@@ -137,3 +137,20 @@ def test_frontier_curve_bins_and_damage():
 
 def test_fixture_law_is_a_fit_output():
     assert {"drive", "jq", "m_q", "inertia", "plate", "kf_lag", "machine", "box"} <= set(LAW)
+
+
+def _threads_env(_):
+    import os
+
+    return os.environ.get("OMP_NUM_THREADS"), os.environ.get("NUMBA_NUM_THREADS")
+
+
+def test_pool_workers_run_one_thread_and_the_parent_keeps_its_env():
+    import os
+
+    from rl.pool import ONE, pool
+
+    before = {k: os.environ.get(k) for k in ONE}
+    with pool(2) as ex:
+        assert set(ex.map(_threads_env, range(4))) == {("1", "1")}
+    assert {k: os.environ.get(k) for k in ONE} == before
