@@ -9,7 +9,7 @@ accelerates at most N·J0·amax·M⁻¹ (its own row, the others idle), so along
 min_k q̇max/|Jq[k, i]| (likewise the acceleration): per axis alone, optimistic for combined moves (the oracle
 bounds what is possible, so optimism is on the safe side of a frontier).
 
-    uv run python -m rl.bank [--n 10000] [--d 0.1 3] [-j 6] [-o design/out/rl/bank.npz]
+    uv run python -m rl.bank [--n 10000] [--d 0.1 3] [-j cores] [-o design/out/rl/bank.npz]   # rerun to resume
 
 Writes the levels' arrays plus m (mm) and the bank's hash (sha256 of its arrays, the run manifest's).
 """
@@ -20,7 +20,9 @@ import argparse
 import hashlib
 import json
 import time
-from concurrent.futures import ProcessPoolExecutor
+import os
+import shutil
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 import numpy as np
@@ -31,6 +33,7 @@ from .oracle import Authority, Ball, causal, grid, solve
 from .region import BOX
 
 OUT = L.LAW.parent / "bank.npz"
+HERE = Path(__file__).resolve().parent
 RATE, DURATION = 800.0, 10.0
 
 
@@ -71,12 +74,38 @@ def _label(args) -> np.ndarray:
     return out
 
 
-def label(lv: Levels, au: Authority, ball: Ball, jobs: int = 1, chunk: int = 32) -> np.ndarray:
-    parts = [(lv.take(slice(i, i + chunk)), au, ball) for i in range(0, len(lv), chunk)]
+def label(lv: Levels, au: Authority, ball: Ball, jobs: int = 1, chunk: int = 32, parts: Path | None = None) -> np.ndarray:
+    """(n, 2) [m, mc]; with `parts` (a directory) each chunk is saved as it is labelled and a rerun skips the saved
+    ones (resume after a stop: the chunks are a pure function of the levels, the authority and the ball)."""
+    starts = list(range(0, len(lv), chunk))
+    out: dict[int, np.ndarray] = {}
+    if parts is not None:
+        parts.mkdir(parents=True, exist_ok=True)
+        out = {i: np.load(f) for i in starts if (f := parts / f"{i:07d}.npy").exists()}
+    todo = [i for i in starts if i not in out]
+    t0, done = time.time(), 0
+
+    def keep(i: int, r: np.ndarray) -> None:
+        nonlocal done
+        out[i], done = r, done + 1
+        if parts is not None:
+            tmp = parts / f"{i:07d}.tmp.npy"
+            np.save(tmp, r)
+            tmp.replace(parts / f"{i:07d}.npy")
+        if done % 10 == 0 or done == len(todo):
+            el = time.time() - t0
+            print(f"bank: {len(out)}/{len(starts)} chunks ({el:.0f} s, ~{el / done * (len(todo) - done):.0f} s left)", flush=True)
+
+    args = [(lv.take(slice(i, i + chunk)), au, ball) for i in todo]
     if jobs <= 1:
-        return np.concatenate([_label(p) for p in parts])
-    with ProcessPoolExecutor(jobs) as ex:
-        return np.concatenate(list(ex.map(_label, parts)))
+        for i, a in zip(todo, args):
+            keep(i, _label(a))
+    else:
+        with ProcessPoolExecutor(jobs) as ex:
+            futs = {ex.submit(_label, a): i for i, a in zip(todo, args)}
+            for f in as_completed(futs):
+                keep(futs[f], f.result())
+    return np.concatenate([out[i] for i in starts])
 
 
 def digest(arrays: dict) -> str:
@@ -100,7 +129,7 @@ def main(argv=None) -> None:
     ap.add_argument("--d", type=float, nargs=2, default=[0.1, 3.0])
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--hold-out", nargs="*", default=[])
-    ap.add_argument("-j", type=int, default=6)
+    ap.add_argument("-j", type=int, default=os.cpu_count() or 1)
     ap.add_argument("--law", type=Path, help="the law to label with (default design/out/rl/law.json; the cloud lane does not ship design/out)")
     ap.add_argument("-o", type=Path, default=OUT)
     a = ap.parse_args(argv)
@@ -109,7 +138,11 @@ def main(argv=None) -> None:
     lv = draw(rng, a.n, rng.uniform(a.d[0], a.d[1], a.n), DURATION, hold_out=tuple(a.hold_out))
     au, ball = authority(law), ball_of(law)
     t0 = time.time()
-    m = label(lv, au, ball, a.j)
+    key = digest({"levels": np.concatenate([np.ravel(v).astype(float) for v in vars(lv).values()]),
+                  "au": np.array(list(vars(au).values())), "ball": np.array(list(vars(ball).values())),
+                  "code": np.frombuffer(b"".join((HERE / f).read_bytes() for f in ("oracle.py", "disturb.py", "bank.py")), np.uint8)})
+    parts = a.o.parent / f"{a.o.stem}.parts" / key  # resumable: rerun the same command after a stop
+    m = label(lv, au, ball, a.j, parts=parts)
     arrays = {**vars(lv), "m": m}
     h = digest(arrays)
     np.savez_compressed(a.o, **arrays, hash=h)
@@ -120,6 +153,7 @@ def main(argv=None) -> None:
             "mc_pct": np.percentile(m[:, 1], [5, 25, 50, 75, 95]).round(1).tolist()}
     a.o.with_suffix(".json").write_text(json.dumps(meta, indent=1))
     print(json.dumps(meta))
+    shutil.rmtree(parts.parent)
 
 
 if __name__ == "__main__":

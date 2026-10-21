@@ -21,6 +21,7 @@
 ## 動作與安全盾
 
 - 動作 a ∈ [−1, 1]⁶ → 設定點 base + a·BOX（`rl/region.py`，x y z roll pitch yaw），100 Hz 保持。盾：裁到盒子；執行的動作進 actor 觀測；獎勵按裁掉的量扣。沒有 slew、煞車、θ̈ 上限：**驅動模型是唯一的限制**。
+- **一個介面**：所有使用者（env、oracle 權限、基準、actor）只經 `rl/region.py` 的 `BOX`／`unit` 讀區域，`REGION` 一行決定來源：`"interim"`（下述）或 `"certified"`（`space/box.py` certify_box 的 `web/assets/box.json`：每軸取 min(−lo, hi) 的對稱半寬，沒認證的軸固定在 home＝0）。actor 記著訓練時的盒子，換盒子就拒（`rl/policy.py`）；關卡庫的標註跟著權限變（`rl/bank.py` 的續跑鍵含權限）。**現用 interim**。
 - **BOX = 12/12/8 mm、8/8/6°**（暫用，待碰撞 session 的 certify_box）：fast wall 從 home 走 64 角 + 12 面心 + 2048 個內部點，2124/2124 走到。**只驗角不夠**：15/15/8 mm、10/10/6° 的盒子 64 角全過，內部 1024 點有 3 個撞（leg–leg rod yoke，傾斜與平移疊加處）：空間不是凸的。部署時主機每 tick 再 project()（`host/wallgate.py`），實機不會離開認證空間。
 - **發現：驅動的過衝會把板帶出設定點區**。全箱跳動的激勵下全機板到 17–20 mm（盒子 12）：盾只裁設定點不夠，部署的 project() 與 certify_box 要算上驅動過衝（或盒子留過衝餘量）。已回報主 session。
 
@@ -60,7 +61,7 @@
 ```bash
 uv run python -m rl.fit [--servo refit.json]          # 全機擬合驅動 → design/out/rl/law.json（蓋章）
 uv run python -m rl.region                            # 動作盒子的 fast-wall 檢查
-sh tools/lane.sh 10 uv run python -m rl.bank --n 10000 -j 10 --law <law>   # oracle 標註關卡庫（雲端：design/out 不出貨，--law 帶）
+uv run python -m rl.bank --n 10000                    # oracle 標註關卡庫（oscar 全核；每 32 關一塊存在 bank.parts/，停了重跑同指令即續）
 uv run --group rl python -m rl.train --profile oscar --run design/out/rl/runs/<名>   # 或 --resume <run>（任何機器）
 uv run --group rl python -m rl.frontier --actor <run>/actor.json --lqr
 sh tools/lane.sh 16 uv run python -m rl.evaluate --actor <run>/actor.json      # 全機成對（RL 主機模式 RLPose vs Balancer）
