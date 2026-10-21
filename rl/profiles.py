@@ -10,15 +10,17 @@ Exploration: a state-independent Gaussian (SB3's default head), σ in box units.
 latent's norm times its σ matrix, so log σ −2 on a 256-ReLU latent explored at 0.67 box at init and 1.1 box (9°,
 13 mm) by 0.2 M steps, growing with the features; PPO's KL ran 0.1–1.2 and the mean went bang-bang (|Δa| 0.6 box a
 step, drive load 0.7): runs o2 and d2 (d2 calibrated to 0.1 box at init and still collapsed after 3 M steps). The
-i.i.d. head at 0.135 (d1) stayed stable (KL 0.005–0.02) and moved the curriculum. i.i.d. at log σ −1 (o1) shook the
-ball off by itself.
+i.i.d. head at 0.135 (d1) stayed stable (KL 0.005–0.02) and moved the curriculum. σ is the first-order knob, 16 M
+steps each on the same levels: 0.05 (d3) learned nothing (frontier 0), 0.135 (d1) 0.08, 0.25 (d6) 0.20 (the LQR
+0.18 there: matched at ~12 M, passed by 16 M; m* 140 → 120). A KL-steered lr (d5, kl_target 0.01, rsl_rl's rule)
+ran the lr to 1e-2 and the σ down to 0.05 and learned nothing: off by default. γ 0.995 (d4) ≈ 0.99.
 A run's config file overrides any of these, and the command line overrides the config.
 """
 
 from __future__ import annotations
 
 PPO = {"n_steps": 64, "batch": 8192, "epochs": 5, "lr": 3e-4, "gamma": 0.99, "gae_lambda": 0.95, "ent_coef": 0.0,
-       "clip": 0.2, "log_std_init": -2.0, "use_sde": False, "sde_freq": 8, "pi": [256, 256], "vf": [512, 512], "act": "relu"}
+       "clip": 0.2, "log_std_init": -1.386, "use_sde": False, "sde_freq": 8, "pi": [256, 256], "vf": [512, 512], "act": "relu"}
 
 PROFILES = {
     "oscar": {"backend": "cpu", "envs": 512, "threads": 6, "torch_threads": 2, "device": "mps", "qos": True, "caffeinate": True,
