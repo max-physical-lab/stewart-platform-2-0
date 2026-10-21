@@ -133,7 +133,7 @@ to_local() {  # to_local <reason> <warn 0|1>
 all="$*"
 may_pin() {  # 0 (and $why): the command may run tests marked timing (oscar only)
   local a skip=0 nfile=0 ndir=0
-  case $all in *"npm test"*|*"npm run test"*|*test:changed*|*test:felix*) why="the test suite"; return 0 ;; esac
+  case $all in *"npm test"*|*"npm run test"*|*test:changed*) why="the test suite"; return 0 ;; esac
   case $all in *pytest*) ;; *) return 1 ;; esac
   if printf '%s' "$all" | sed 's/not  *timing//g' | grep -Eq "(^|[ '\"=(])timing([ '\"):]|\$)"; then why="timing tests"; return 0; fi
   printf '%s' "$all" | grep -Eq 'not  *timing' && skip=1

@@ -2,7 +2,7 @@
 // asked the host for every slider pose (host/place.py over the network),
 // paced as a drag would be (web/control/pace.js: ≤ 30 Hz, the latest wins,
 // each from the last answer). Node, against a host that serves the pages
-// (npm run serve; felix over WiFi: tools/felix-serve.sh):
+// (npm run serve; another computer over the network):
 //   HOST=http://100.118.39.104:8710 node tools/ghostlat.mjs 20   # seconds
 // or `const { run } = await import('./tools/ghostlat.mjs'); await run({ seconds: 20 })`.
 // A slider swept at `hz` input events a second (axis `axis`, ±amp about

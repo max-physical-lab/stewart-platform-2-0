@@ -1,7 +1,7 @@
 """The G474's delivery designs compared on the machine model
 (docs/hardware/g474-delivery.md §3): `uv run python -m host.delivery_study
 [-j n] [--seeds 1,2,3]` -> design/out/delivery/compare.json and a table
-(heavy: felix, tools/felix-run.sh).
+(heavy: sh tools/lane.sh <n> …).
 
 Each design (DESIGNS: host/fwsend.py's parameters) runs SCENARIOS on the
 live machine (clocked drives, G474, USB without its rare hiccups, as the

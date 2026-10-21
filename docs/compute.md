@@ -103,4 +103,4 @@ bash tools/cloud-batch.sh list [--running|--done]     run [--slots S] [--keep] [
 
 ## 歷史：felix（已退役）
 
-felix（M3 Air 常駐機）2026-10-19 起不再是重工作通道，被上面的 AWS 箱取代；`tools/felix-run.sh`、`felix-gc.sh`、`felix-lib.sh`、`felix-slot.sh`、`felix-deploy.sh`、`felix-serve.sh`、`felix-test.sh` 與 launch.json 的 `twin-felix`／`twin-felix-ref` 仍留在 repo 但不用。`tools/felix-run.sh <ref> '<指令>' [路徑…]` 的做法（ref 的 checkout 解到 /tmp/sp2-run-*，nice 10，排 2 個 run 槽，完事複製回 `design/out/felix/<短 ref>/`，清掉 felix 上的 worktree 與 refs/runs）是 cloud-run 的前身。
+felix（M3 Air 常駐機）2026-10-19 起不再是重工作通道，被上面的 AWS 箱取代；它的腳本（`tools/felix-*.sh`、launchd plist、`twin-felix` 預覽）已刪（`git log -- tools/felix-run.sh` 可找回）。`felix-run.sh` 是 cloud-run 的前身；文件裡「felix 上量的」數字是歷史值。

@@ -4,7 +4,7 @@ frequency response from chirps (host/frf.py), on the live session's own
 code (host/trial.py: the same host, firmware, drives and plant).
 
     uv run python -m host.battery [--quick] [--modes balance,stream,move] [--only tap,…] [-j N] [--shard i/k] [-o DIR]
-    npm run battery                               # the same (felix: sh tools/felix-run.sh HEAD 'npm run battery' design/out/stability)
+    sh tools/lane.sh 8 npm run battery            # the same, on the cloud box
 
 Each LADDER raises one field of a disturbance geometrically (×STEP from its
 start) until a trial fails (host/response.py `survived`: no fault, the ball
