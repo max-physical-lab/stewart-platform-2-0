@@ -62,11 +62,14 @@ class SteerCatch(InterceptCatch):
 
     def _rates_ok(self, tilt, t0: float, t1: float, heave: Path) -> bool:
         """The heave, the slide and the tilt together within the cranks' reach and rate share (catching/slide.py
-        crank_ok)."""
+        crank_ok). A tilt whose normal leaves the unit disk is no tilt: a replan cut from a ramp mid-way inherits its
+        acceleration, and over a long quintic that overshot to |n| 1.66 (h 4000, 7116811d sensitivity rows: asin raised)."""
         xs, ys = self._slide_paths()
         poses, rates = [], []
         for s in np.arange(t0, t1, DT):
             nx, ny, lift = (p.at(s) for p in tilt)
+            if abs(nx) >= 1.0 or abs(ny) >= 1.0:
+                return False
             poses.append((xs.at(s) if xs else 0.0, ys.at(s) if ys else 0.0, heave.at(s) + lift,
                           -math.degrees(math.asin(ny)), math.degrees(math.asin(nx)), 0.0))
             rates.append((xs.at(s, 1) if xs else 0.0, ys.at(s, 1) if ys else 0.0, heave.at(s, 1) + tilt[2].at(s, 1),
