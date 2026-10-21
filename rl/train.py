@@ -10,7 +10,7 @@ a checkpoint every ckpt_s (rl/run.py), the frontier (rl/frontier.py: survival pe
 evaluation set, RL against the LQR yardstick and hold-level, measured once) every eval_every env-steps; the actor
 with the best validation area (the evaluation levels, never trained on, less the held-out family: that one is the test) is
 <run>/actor.json. On oscar the process re-executes itself under
-`caffeinate -i taskpolicy -c utility nice -n 10` (darwin only; SP2_RL_WRAPPED marks the re-executed one).
+`caffeinate -i` (and with `qos`, `taskpolicy -c utility nice -n 10`) (darwin only; SP2_RL_WRAPPED marks the re-executed one).
 """
 
 from __future__ import annotations
@@ -40,10 +40,10 @@ from .teacher import Teacher
 
 
 def _wrap(cfg: dict, argv: list[str]) -> None:
-    if cfg["qos"] and sys.platform == "darwin" and not os.environ.get("SP2_RL_WRAPPED"):
+    if (cfg["qos"] or cfg["caffeinate"]) and sys.platform == "darwin" and not os.environ.get("SP2_RL_WRAPPED"):
         os.environ["SP2_RL_WRAPPED"] = "1"
-        cmd = (["caffeinate", "-i"] if cfg["caffeinate"] else []) + ["taskpolicy", "-c", "utility", "nice", "-n", "10",
-                                                                   sys.executable, "-m", "rl.train", *argv]
+        cmd = ((["caffeinate", "-i"] if cfg["caffeinate"] else []) + (["taskpolicy", "-c", "utility", "nice", "-n", "10"]
+               if cfg["qos"] else []) + [sys.executable, "-m", "rl.train", *argv])
         os.execvp(cmd[0], cmd)
 
 

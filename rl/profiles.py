@@ -1,9 +1,10 @@
 """Where a run executes: everything machine-specific lives here (and in a run's config file), none in the code.
 
-- oscar: the M4 Air (4 P + 6 E cores, 16 GB, fanless, the user's live twin on it): utility QoS + nice 10 (≈5 %
-  slower than default, measured; `taskpolicy -b` pins it to the E-cores at 1/5 the speed), 6 env threads and 2 for
-  torch (the rest left to the twin and the user), the learner on MPS (1.8× the CPU's samples/s at these nets: rl/bench.py), under ~8 GB, `caffeinate -i` while the run lives, a checkpoint
-  every 5 min (sleep, battery or a reboot loses at most that);
+- oscar: the M4 Air (4 P + 6 E cores, 16 GB, fanless), the whole machine for RL since 2026-10-21 (the live twin
+  paused): default QoS (`qos`: utility + nice 10 when the twin shares it, ≈5 % slower; `taskpolicy -b` pins to the
+  E-cores at 1/5 the speed), 8 env threads and 2 for torch, the learner on MPS (1.8× the CPU's samples/s at these
+  nets: rl/bench.py), under ~12 GB, `caffeinate -i` while the run lives, a checkpoint every 5 min (sleep, battery or
+  a reboot loses at most that), 3 evaluation levels per (margin bin, family) cell;
 - cloud: a c8g box through tools/lane.sh, the run dir synced to S3 after every checkpoint;
 - gpu: the JAX/MJX or MuJoCo Warp backend (rl/backend.py: not built yet; the profile names what it will need).
 Exploration: a state-independent Gaussian (SB3's default head), σ in box units. Not gSDE: SB3's gSDE σ is the
@@ -23,8 +24,8 @@ PPO = {"n_steps": 64, "batch": 8192, "epochs": 5, "lr": 3e-4, "gamma": 0.99, "ga
        "clip": 0.2, "log_std_init": -1.386, "use_sde": False, "sde_freq": 8, "pi": [256, 256], "vf": [512, 512], "act": "relu"}
 
 PROFILES = {
-    "oscar": {"backend": "cpu", "envs": 512, "threads": 6, "torch_threads": 2, "device": "mps", "qos": True, "caffeinate": True,
-              "mem_gb": 8.0, "ckpt_s": 300, "eval_every": 5e6, "eval_per_cell": 1, "eval_envs": 128, "sync_s3": False},
+    "oscar": {"backend": "cpu", "envs": 1024, "threads": 8, "torch_threads": 2, "device": "mps", "qos": False, "caffeinate": True,
+              "mem_gb": 12.0, "ckpt_s": 300, "eval_every": 5e6, "eval_per_cell": 3, "eval_envs": 256, "sync_s3": False},
     "cloud": {"backend": "cpu", "envs": 2048, "threads": 24, "torch_threads": 6, "device": "cpu", "qos": False, "caffeinate": False,
               "mem_gb": 48.0, "ckpt_s": 300, "eval_every": 1e7, "eval_per_cell": 2, "eval_envs": 256, "sync_s3": True},
     "gpu": {"backend": "mjx", "envs": 16384, "threads": 1, "torch_threads": 8, "device": "cuda", "qos": False, "caffeinate": False,
