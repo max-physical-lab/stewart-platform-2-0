@@ -45,3 +45,13 @@ def test_paired_across_sigma():
     _, sim1, _, _ = _world(WorldErr(zero=0.5))
     _, sim2, _, _ = _world(WorldErr(zero=1.0))
     np.testing.assert_allclose(sim2.zero - sim0.zero, 2 * (sim1.zero - sim0.zero), rtol=1e-9, atol=1e-15)
+
+
+def test_torque_raises_every_ceiling_the_kernel_reads():
+    p0, _, _, _ = _world(NOMINAL)
+    p, _, _, _ = _world(WorldErr(torque=2.0))
+    for k in ("amax", "pacc", "pbrk"):
+        assert p.servo_p[k] == 2 * p0.servo_p[k]
+    assert p.bank is not None and p0.bank is not None
+    assert not np.array_equal(p.bank.P, p0.bank.P)
+    np.testing.assert_array_equal(np.asarray(p.servo_p["dq"][1]), 2 * np.asarray(p0.servo_p["dq"][1]))

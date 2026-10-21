@@ -126,7 +126,15 @@ publish() {  # the results to s3://…/jobs/<id>/out/, then status.json (its exi
 }
 
 case $mode in
-lease) mkdir -p ~/lease && : > ~/lease/"$id" ;;
+lease) mkdir -p ~/lease && : > ~/lease/"$id"
+  # a held box is not stopped by its own hard cap either: each renewal re-arms `shutdown -h +MAX` (cloud_userdata), so MAX counts from the last
+  # renewal, a dead-man for a batch that died (2026-10-20 r5: the cap stopped the box 4 h after its boot under a live batch, 14 jobs lost)
+  # (a failed re-arm is written to ~/cap-rearm.err and to stderr: `cloud-up.sh --lease` passes it on; not into ~/lease, every file there is a hold)
+  cap=${SP2_CAP_FILE:-/etc/sp2-max-min}
+  if [ -r "$cap" ] && ! sudo -n shutdown --no-wall -h +"$(cat "$cap")" > ~/cap-rearm.err 2>&1; then
+    echo "cloud-job: lease $id: re-arming the hard cap failed: $(head -c 300 ~/cap-rearm.err)" >&2; exit 1
+  fi
+  rm -f ~/cap-rearm.err ;;
 release) rm -f ~/lease/"$id" ;;
 busy)
   b=1

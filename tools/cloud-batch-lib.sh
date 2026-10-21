@@ -54,7 +54,7 @@ refresh_jobs() {  # re-read the queue (under the lock): unseen ids are appended 
       fi
       i=$N; N=$((N + 1)); [ "$paths" != - ] || paths=; newjobs=1
       J_id[i]=$id J_owner[i]=$owner J_ref[i]=$ref J_n[i]=$n J_est[i]=$est J_paths[i]=$paths J_cmd[i]=$cmd
-      J_dir[i]=${dir:-$top}; J_st[i]=0; J_try[i]=0; J_blk[i]=0; J_prio[i]=$prio J_mem[i]=$mem J_ah[i]=$ah J_add[i]=$added
+      J_dir[i]=${dir:-$top}; J_st[i]=0; J_try[i]=0; J_free[i]=0; J_blk[i]=0; J_prio[i]=$prio J_mem[i]=$mem J_ah[i]=$ah J_add[i]=$added
       J_mb[i]=2000 J_mk[i]=default J_cf[i]=800 J_noopp[i]=0 J_save[i]=0
       ! awk -F'\t' -v id="$id" '$2 == "noopp" && $3 == id { f = 1 } END { exit !f }' "$J" 2>/dev/null || J_noopp[i]=1  # (a job the box took back once, in an earlier run too)
     fi
@@ -102,14 +102,6 @@ record_end() {  # record_end <index> <exit> <status>: done/failed/stalled leave 
   echo "cloud-batch: end $id $st exit=$rc wall=${wall}s"
 }
 
-infra_failure() {  # infra_failure <index> <exit> <wall s>: 0 when the exit is the box's, not the job's (exit 69 = could not ship, 255 = ssh):
-  # within SP2_BATCH_INFRA_S (60) of its start, or the box does not answer now; at most SP2_BATCH_RETRIES (2) times a job
-  case $2 in 69|255) ;; *) return 1 ;; esac  # (75, "the job may or may not have started", is a failure to look at, never a blind rerun)
-  [ "${J_try[$1]:-0}" -lt "${SP2_BATCH_RETRIES:-2}" ] || return 1
-  [ "$3" -ge "${SP2_BATCH_INFRA_S:-60}" ] || return 0
-  bash "$UP" --check >/dev/null 2>&1 && return 1 || return 0
-}
-
 unstart_job() {  # unstart_job <index>: the run did not happen (the box's fault): its slots, memory and pid files back
   local i=$1 id=${J_id[$1]}
   rm -f "$bdir/$id.pid" "$bdir/$id.t0"
@@ -119,9 +111,15 @@ unstart_job() {  # unstart_job <index>: the run did not happen (the box's fault)
 
 requeue_job() {  # requeue_job <index> <exit> <wall>: back to the queue's not-started jobs (never recorded as a failure)
   local i=$1 id=${J_id[$1]}
-  J_try[i]=$(( ${J_try[i]:-0} + 1 ))
-  echo "cloud-batch: $id exit $2 after ${3}s is the box, not the job: requeued (${J_try[i]}/${SP2_BATCH_RETRIES:-2}); scheduling pauses until the box answers"
-  mv -f "$bdir/$id.log" "$bdir/$id.try${J_try[i]}.log" 2>/dev/null || :
+  if [ "$infra_free" = 1 ]; then
+    J_free[i]=$(( ${J_free[i]:-0} + 1 ))
+    mv -f "$bdir/$id.log" "$bdir/$id.box${J_free[i]}.log" 2>/dev/null || :
+    echo "cloud-batch: $id exit $2 after ${3}s: the box restarted under it (up ${infra_up}s), not the job: requeued, no retry spent (${J_free[i]}/${SP2_BATCH_FREE:-3})"
+  else
+    J_try[i]=$(( ${J_try[i]:-0} + 1 ))
+    mv -f "$bdir/$id.log" "$bdir/$id.try${J_try[i]}.log" 2>/dev/null || :
+    echo "cloud-batch: $id exit $2 after ${3}s is the box, not the job: requeued (${J_try[i]}/${SP2_BATCH_RETRIES:-2}); scheduling pauses until the box answers"
+  fi
   unstart_job "$i"
   last_ok=0 retry_at=0
 }
@@ -218,7 +216,8 @@ schedule() {  # runs until the queue is drained (and, with --follow M, has staye
           echo "cloud-batch: ${J_id[i]} silent for $((now - J_oat[i]))s and $why: killing (stalled)" >&2
           stall_kills=$((stall_kills + 1))
           kill_tree "$pid"; wait "$pid" 2>/dev/null || :
-          record_end "$i" 124 stalled
+          wall=$((now - $(cat "$bdir/${J_id[i]}.t0")))
+          if infra_failure "$i" 124 "$wall"; then requeue_job "$i" 124 "$wall"; else record_end "$i" 124 stalled; fi  # (a box that went away under it)
         fi
       fi
     done

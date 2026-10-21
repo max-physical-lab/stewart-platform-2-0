@@ -91,6 +91,45 @@ def test_exit_69_after_a_long_wall_with_the_box_up_is_the_jobs_own_failure(tmp_p
     assert len(b.starts()) == 1 and b.exit_codes() == {"j1": "69"}
 
 
+def test_a_job_whose_box_restarted_under_it_is_requeued_without_spending_a_retry(tmp_path):
+    """r5 (10-20): the box's hard cap stopped it 4 h after its boot under a live batch; the running jobs were killed as stalled and recorded
+    failed. A box that answers with an uptime shorter than a job's wall restarted under it: any exit is the box's, and costs no retry."""
+    b = Batch(tmp_path)
+    b.add("a", 2, 5, "a")
+    r = Run(b)
+    r.step()
+    (b.state / "uptime").write_text("50\n")
+    for _ in range(3):  # more than SP2_BATCH_RETRIES (2): none is spent
+        r.step(100)
+        r.finish("a", rc=1)
+        (b.state / "finish.a").unlink()
+        assert r.step()
+    (b.state / "uptime").write_text("999999\n")
+    r.finish("a")
+    out = r.drain()
+    assert out.count("the box restarted under it (up 50s), not the job: requeued, no retry spent") == 3
+    assert len(b.starts()) == 4 and b.exit_codes() == {"j1": "0"} and len(b.done()) == 1
+    assert sorted(p.name for p in (tmp_path / "out").glob("*/j1.box*.log")) == ["j1.box1.log", "j1.box2.log", "j1.box3.log"]
+
+
+def test_free_requeues_are_bounded_then_a_restart_counts_like_any_box_failure(tmp_path):
+    """A job that takes the box down with it every time (OOM, panic) must not rerun forever: past SP2_BATCH_FREE it spends retries."""
+    b = Batch(tmp_path)
+    b.add("a", 2, 5, "a")
+    r = Run(b, env={"SP2_BATCH_FREE": "1"})
+    r.step()
+    (b.state / "uptime").write_text("50\n")
+    for _ in range(4):
+        r.step(100)
+        r.finish("a", rc=1)
+        (b.state / "finish.a").unlink()
+        if not r.step():
+            break
+    out = r.drain()
+    assert "no retry spent (1/1)" in out and "requeued (2/2)" not in out  # exit 1 with the box up after the free one: the job's own failure
+    assert len(b.starts()) == 2 and b.exit_codes() == {"j1": "1"}
+
+
 def test_a_box_that_does_not_come_back_pauses_scheduling_instead_of_failing_the_queue(tmp_path):
     b = Batch(tmp_path)
     b.add("a", 6, 40, "downstay:a")  # the box goes away and a plain `up` cannot bring it back

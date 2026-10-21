@@ -36,3 +36,17 @@ def set_servo(plant, kp: float = 1.0, kv: float = 1.0, td: float = 1.0) -> None:
     plant.servo_p.update(kp=plant.servo_p["kp"] * kp, kv=plant.servo_p["kv"] * kv)
     plant.bank.P = pack(plant.servo_p)
     plant.bank.F[:, TD] *= td
+
+
+def set_torque(plant, k: float) -> None:
+    """Every drive's torque and power ceilings × k (a stronger motor, the same rotor and gains): its saturation moved,
+    nothing else (the kernel reads them from `bank.P`)."""
+    if plant.bank is None:
+        raise ValueError("set_torque: the drives as arrays only (Plant(fast=True))")
+    plant.flush()
+    p = plant.servo_p
+    p.update(amax=p["amax"] * k, pacc=p["pacc"] * k, pbrk=p["pbrk"] * k)
+    if "dq" in p:
+        dw, acc, brk = p["dq"]
+        p["dq"] = (dw, [a * k for a in acc], [b * k for b in brk])
+    plant.bank.P = pack(p)

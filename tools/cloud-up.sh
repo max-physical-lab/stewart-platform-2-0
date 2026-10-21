@@ -3,8 +3,8 @@
 # spot, c8g.8xlarge) and bootstraps it (tools/cloud-boot.sh), or finds the one
 # already up and says so. tools/cloud-run.sh sends its jobs there while it is up.
 # It STOPS itself (not terminates: the disk keeps ~/assets, the venvs, sp2.git and the caches) after
-# --idle-min minutes of no activity (default 5: tools/cloud-idle.sh) and, whatever happens, after
-# --max-min (default 240); the next cloud-up/lane starts the stopped box again (new IP) and only launches
+# --idle-min minutes of no activity (default 5: tools/cloud-idle.sh) and after --max-min (default 240) from
+# its start or the last batch lease renewal, whichever is later (cloud-job.sh lease re-arms it); the next cloud-up/lane starts the stopped box again (new IP) and only launches
 # a new one when there is none or it cannot start (tools/cloud-gc.sh terminates one stopped > 24 h).
 # `bash tools/cloud-up.sh --down` stops it now, `--terminate` terminates it: both REFUSE (exit 3) while a cloud-batch run or a
 # job is using the box (tools/cloud-guard.sh) unless --force; only a batch run's own end passes (--batch-finish <lease name>).
@@ -13,7 +13,7 @@
 # Flags:  -t TYPE   instance type (default c8g.8xlarge)     --on-demand / --fallback  as in cloud-run.sh
 #         --idle-min N   --max-min N   --down (stop)   --terminate   --dry-run (validate the launch spec, spend nothing)
 #         --force (stop/terminate although busy)   --batch-finish NAME (cloud-batch's own end)
-#         --check   exit 0 when the lane box is running and answers ssh (cloud-batch asks before it starts each job)
+#         --check   exit 0 when the lane box is running and answers ssh, printing its uptime in s (cloud-batch asks before it starts each job)
 #         --lease NAME / --release NAME   hold the running box (cloud-batch renews one every minute) / drop the hold
 set -eu
 main() {
@@ -49,7 +49,7 @@ main() {
   if [ $check -eq 1 ]; then
     [ -n "$lane_id" ] && [ "$lane_ip" != None ] || exit 1
     cloud_open_door 2>/dev/null || :
-    CLOUD_CT=5 ssh_ "ubuntu@$lane_ip" true 2>/dev/null; exit $?
+    CLOUD_CT=5 ssh_ "ubuntu@$lane_ip" "cut -d. -f1 /proc/uptime" 2>/dev/null; exit $?  # (prints the box's uptime in s: cloud-batch tells a box that restarted under a job)
   fi
   if [ -n "$lease$release" ]; then  # hold the running box / drop the hold (no box: nothing to hold, the caller finds out at its next job)
     [ -n "$lane_id" ] || { echo "$tool: no lane up to hold" >&2; exit 1; }

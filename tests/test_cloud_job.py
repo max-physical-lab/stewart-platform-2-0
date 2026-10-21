@@ -30,8 +30,11 @@ class Home:
         _fake_systemctl(self, [])
         (self.home / ".local" / "bin" / "sudo").write_text('#!/bin/sh\n[ "$1" != -n ] || shift\nexec "$@"\n')
         (self.home / ".local" / "bin" / "sudo").chmod(0o755)
+        # a lease re-arms the box's hard cap through sudo shutdown: never the real one (a gate runs on the lane box itself)
+        (self.home / ".local" / "bin" / "shutdown").write_text('#!/bin/sh\necho "$@" > "$HOME/shutdown.args"\n')
+        (self.home / ".local" / "bin" / "shutdown").chmod(0o755)
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("SP2_")} | {
-            "HOME": str(self.home), "PATH": os.environ['PATH'], "SP2_NO_SYSTEMD": "1", "SP2_LANE_MEMGB": "50"}
+            "HOME": str(self.home), "PATH": os.environ['PATH'], "SP2_NO_SYSTEMD": "1", "SP2_LANE_MEMGB": "50", "SP2_CAP_FILE": str(self.home / "max-min")}
 
     def job(self, *args: str) -> subprocess.CompletedProcess:
         return subprocess.run(["sh", str(self.home / "job.sh"), *args], env=self.env, cwd=self.home, capture_output=True, text=True, timeout=60)
@@ -265,3 +268,17 @@ def test_under_systemd_the_cpu_seconds_are_the_units_cgroup_usage(tmp_path):
     h.wait_exit()
     got = _cpu_line(h)
     assert got and got[0] < 5, (got, (h.home / "jobs" / "j1.log").read_text())
+
+
+def test_a_lease_re_arms_the_boxs_hard_cap(tmp_path):
+    """The hard cap (`shutdown -h +MAX` at boot) stopped a box under a live batch (r5): a renewal pushes it MAX minutes past itself."""
+    h = Home(tmp_path)
+    assert h.job("lease", "batch-x").returncode == 0 and not (h.home / "shutdown.args").exists()  # no cap file: not a lane box
+    (h.home / "max-min").write_text("240\n")
+    assert h.job("lease", "batch-x").returncode == 0
+    assert (h.home / "shutdown.args").read_text().split() == ["--no-wall", "-h", "+240"]
+    assert (h.home / "lease" / "batch-x").exists()
+    (h.home / ".local" / "bin" / "shutdown").write_text('#!/bin/sh\necho "Failed to schedule" >&2\nexit 1\n')
+    r = h.job("lease", "batch-x")
+    assert r.returncode == 1 and "re-arming the hard cap failed: Failed to schedule" in r.stderr  # never silent: r5's bug would come back unseen
+    assert sorted(p.name for p in (h.home / "lease").iterdir()) == ["batch-x"]  # (every file there is a hold)
