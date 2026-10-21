@@ -137,7 +137,7 @@ class BallKF:
         else:
             t0, x, P, _ = hist[i]
             x, P = self._step(x, P, a, t_meas - t0) if t_meas > t0 else (x, P)
-            K = P[:, 0] / (P[0, 0] + max(s.meas_mm ** 2, (s.adapt_scale ** 2) * self.r))
+            K = P[:, 0] / (P[0, 0] + (max(s.meas_mm ** 2, s.adapt_scale ** 2 * self.r) if s.adapt > 0 else s.meas_mm ** 2))
             x = x + np.outer(xy - x[:, 0], K)
             P = P - np.outer(K, P[0, :])
         # keep the corrected state as its own entry, then replay to now (balance/kfkernel.py replay: `_step` after
