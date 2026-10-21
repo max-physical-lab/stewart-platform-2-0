@@ -7,7 +7,7 @@ from ident.homing import Homing
 
 ik = CrankIK(json.load(open("web/assets/rig.json")))
 SD = np.radians(level.FLOOR)
-for name, bases in (("5 fast", [C.BASES[i] for i in C.FAST]), ("7", C.BASES)):
+for name, bases in (("14 = 7 twice", list(C.BASES) * 2), ("21 = 7 thrice", list(C.BASES) * 3)):
     err, pe, cs = [], [], []
     for seed in range(40):
         rng = np.random.default_rng(seed)
