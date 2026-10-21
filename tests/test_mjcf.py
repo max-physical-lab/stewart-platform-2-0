@@ -167,10 +167,26 @@ def test_camera_is_the_rig_camera(model, rig_json):
     assert (model.vis.global_.offwidth, model.vis.global_.offheight) == tuple(cam["resolution"])
 
 
+def _moving(model) -> list[int]:
+    """Bodies that move: the world's static proxy bodies (frame, drive<i>: twin/proxies.py `static`) carry no mass."""
+    return [b for b in range(1, model.nbody) if model.body_weldid[b] != 0]
+
+
+def test_static_bodies_are_only_proxy_holders(model, mjcf_path):
+    static = {model.body(b).name for b in range(1, model.nbody) if model.body_weldid[b] == 0}
+    assert static == {"frame", *(f"drive{i}" for i in range(6))}
+    for el in ET.parse(mjcf_path).iter("body"):
+        if el.get("name") in static:
+            assert el.find("inertial") is None and all(g.get("name", "").startswith("px_") for g in el.findall("geom"))
+
+
 def test_inertials_compile_as_written(model, mjcf_path):
     """fullinertia (ixx iyy izz ixy ixz iyz, body frame) -> MuJoCo's principal
     form must give back the same tensor, center of mass and mass."""
+    moving = {model.body(b).name for b in _moving(model)}
     for el in ET.parse(mjcf_path).iter("body"):
+        if el.get("name") not in moving:
+            continue
         inert, b = el.find("inertial"), model.body(el.get("name"))
         assert inert is not None
         xx, yy, zz, xy, xz, yz = map(float, inert.attrib["fullinertia"].split())
@@ -184,7 +200,7 @@ def test_inertials_compile_as_written(model, mjcf_path):
 
 
 def test_masses_are_physical(model):
-    masses = {model.body(b).name: model.body_mass[b] for b in range(1, model.nbody)}
+    masses = {model.body(b).name: model.body_mass[b] for b in _moving(model)}
     assert all(v > 0 for v in masses.values())
     disk = 227e-6 * 1190  # the acrylic plate alone: 227 cm³ at 1.19 g/cm³, r = 110 mm
     assert masses["plate"] > disk
