@@ -54,20 +54,22 @@ def boot(x: np.ndarray, stats: tuple = ("mean",)) -> dict:
 
 
 def scores(mc: np.ndarray, survived: np.ndarray, margin: np.ndarray, rms: np.ndarray, bins) -> dict:
-    """Mean regret (bootstrap CI), regret per mc bin (the infeasible mc < 0 as its own), mean RMS (mm)."""
+    """Mean regret over the feasible levels (mc ≥ 0; bootstrap CI), regret per mc bin (the infeasible mc < 0 as its
+    own: there mc is how far past the rim the best plan goes, hundreds of mm, against a fall's at most 0, so it would
+    swamp the mean), mean RMS (mm)."""
     reg = mc - realized(survived, margin)
     edges = [-np.inf, *bins]
     per = [{"bin": [lo, hi], **boot(reg[(mc >= lo) & (mc < hi)])} for lo, hi in zip(edges[:-1], edges[1:])]
-    return {"regret": boot(reg), "regret_bins": per, "rms_mm": float(np.mean(rms)) if len(rms) else None}
+    return {"regret": boot(reg[mc >= 0]), "regret_bins": per, "rms_mm": float(np.mean(rms)) if len(rms) else None}
 
 
 def paired(mc: np.ndarray, a: dict, b: dict) -> dict:
     """regret(a) − regret(b) per level (negative: a keeps more room): mean, IQM, P(a better), each with its bootstrap
-    interval, overall and per class; a and b are per-level results {survived, margin} on the same levels and draws."""
+    interval, over the feasible levels (mc ≥ 0, as `scores`) and per class (infeasible its own); a and b are per-level results {survived, margin} on the same levels and draws."""
     ra = mc - realized(np.asarray(a["survived"]), np.asarray(a["margin"]))
     rb = mc - realized(np.asarray(b["survived"]), np.asarray(b["margin"]))
     d, st = ra - rb, ("mean", "iqm", "better")
-    return {**boot(d, st), "classes": {k: boot(d[(mc >= lo) & (mc < hi)], st) for k, (lo, hi) in CLASSES.items()}}
+    return {**boot(d[mc >= 0], st), "classes": {k: boot(d[(mc >= lo) & (mc < hi)], st) for k, (lo, hi) in CLASSES.items()}}
 
 
 def levels_needed(diff_sd: float, half_width: float = 1.0) -> int:

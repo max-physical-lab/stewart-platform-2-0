@@ -164,13 +164,13 @@ def test_regret_is_paired_and_counts_a_fall_at_most_zero():
     b = {"survived": [1, 1, 0, 1], "margin": [45.0, 5.0, -20.0, 60.0]}
     np.testing.assert_array_equal(realized(np.array(a["survived"]), np.array(a["margin"])), [40.0, 0.0, -30.0, 70.0])
     d = paired(mc, a, b)
-    assert d["mean"] == np.mean([5.0, 5.0, 10.0, -10.0]) and d["ci"][0] <= d["mean"] <= d["ci"][1]
+    assert d["mean"] == np.mean([5.0, 5.0, -10.0]) and d["ci"][0] <= d["mean"] <= d["ci"][1]  # the feasible levels
     assert paired(mc, b, a)["mean"] == -d["mean"]
-    assert d["iqm"] == 5.0 and d["better"] == 0.25 and d["better_ci"][0] <= 0.25 <= d["better_ci"][1]
+    assert d["iqm"] == 0.0 and np.isclose(d["better"], 1 / 3) and d["better_ci"][0] <= 1 / 3 <= d["better_ci"][1]
     c = d["classes"]
     assert (c["benign"]["n"], c["benign"]["mean"], c["frontier"]["mean"], c["infeasible"]["mean"]) == (2, -2.5, 5.0, 10.0)
     s = scores(mc, np.array(a["survived"]), np.array(a["margin"]), np.ones(4), (0.0, 40.0, np.inf))
-    assert s["regret"]["mean"] == np.mean([10.0, 20.0, 20.0, 10.0]) and [r["n"] for r in s["regret_bins"]] == [1, 1, 2]
+    assert s["regret"]["mean"] == np.mean([10.0, 20.0, 10.0]) and [r["n"] for r in s["regret_bins"]] == [1, 1, 2]
     assert levels_needed(10.0, 1.0) == 385
 
 
