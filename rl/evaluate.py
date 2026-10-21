@@ -57,7 +57,7 @@ def summarize(trials: list[dict]) -> dict:
     out = {}
     for kind in (*KINDS, "all"):
         ts = [t for t in trials if kind == "all" or t["case"]["kind"] == kind]
-        row = {"n": len(ts)}
+        row: dict = {"n": len(ts)}
         for who in ("lqr", "rl"):
             st = [t[who]["settle"] for t in ts if _ok(t[who])]
             row[who] = {"ok": len(st), "lost": sum(bool(t[who]["lost"]) for t in ts),
@@ -73,7 +73,7 @@ def summarize(trials: list[dict]) -> dict:
 
 
 def main(argv=None) -> None:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--actor", type=Path, required=True)
     ap.add_argument("-n", type=int, default=200, help="montecarlo draws (golf's kept: about half)")
     ap.add_argument("--seed", type=int, default=0)

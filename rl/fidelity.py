@@ -24,7 +24,7 @@ from pathlib import Path
 
 import mujoco
 import numpy as np
-from mujoco import rollout
+from mujoco import rollout  # pyright: ignore[reportAttributeAccessIssue]  # the typings/ stubs lack mujoco.rollout
 
 from balance.ball import BALLS
 from balance.control import Balancer, ControlSpec, pivot
@@ -44,6 +44,8 @@ def record(case: str, duration: float = 3.0, seed: int = 0, ball: str = "golf") 
     """The full machine's LQR balancing `case`: ticks (t, setpoint), truth samples every MuJoCo step of the plant."""
     p = Plant(ball)
     cap = p.tilt_cap
+    if cap is None:
+        raise RuntimeError(f"no certified tilt cap for {ball}: run `npm run space`")
     ctl = replace(ControlSpec(), tilt_max=min(12.0, cap))
     tr = Trial(p, Balancer(BALLS[ball].k, pivot(p), ctl), lag=lag(ball), seed=seed, base=tuple(p.home))
     tr.run(tr.t_base - p.t + WARMUP)
@@ -115,7 +117,7 @@ def compare(rec: dict, rows: np.ndarray, t_from: float) -> dict:
 
 
 def main(argv=None) -> None:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--law", type=Path, default=L.LAW)
     ap.add_argument("--starts", type=float, nargs="+", default=[0.0, 0.5, 1.0, 1.5], help="s into the trace where open-loop replays start")
     ap.add_argument("-o", type=Path, default=L.LAW.parent / "fidelity.json")

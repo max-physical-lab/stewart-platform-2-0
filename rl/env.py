@@ -28,7 +28,7 @@ import gymnasium as gym
 import mujoco
 import numpy as np
 from gymnasium.vector import AutoresetMode
-from mujoco import rollout
+from mujoco import rollout  # pyright: ignore[reportAttributeAccessIssue]  # the typings/ stubs lack mujoco.rollout
 
 from balance.camera import Camera
 

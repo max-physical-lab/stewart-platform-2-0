@@ -61,7 +61,7 @@ class Every(BaseCallback):
 
 
 def main(argv=None) -> None:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--steps", type=float, default=2e7)
     ap.add_argument("--envs", type=int, default=256)
     ap.add_argument("--threads", type=int, default=8)

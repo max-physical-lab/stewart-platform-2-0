@@ -58,6 +58,8 @@ ignore = ["B905"]  # zip 缺 strict：約 126 處假設等長，另開 strict �
 # frozen dataclass 規格當預設引數是不可變值，B008 誤報
 extend-immutable-calls = [
     "balance.control.ControlSpec",
+    "rl.dr.DRSpec",
+    "rl.model.Draw",
     "balance.estimator.KFSpec",
     "balance.sensor.CameraSpec",
     "host.catch.CatchSpec",

@@ -34,7 +34,7 @@ def run(envs: int, threads: int, steps: int, warm: int = 20) -> dict:
 
 
 def main(argv=None) -> None:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--envs", type=int, nargs="+", default=[256, 1024])
     ap.add_argument("--threads", type=int, nargs="+", default=[1, 4, 8])
     ap.add_argument("--steps", type=int, default=200)

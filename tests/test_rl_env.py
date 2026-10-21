@@ -46,6 +46,8 @@ def test_seeded_runs_repeat(env):
 
 def test_autoreset_same_step(env):
     env.reset(seed=2)
+    te = tr = np.zeros(16, bool)
+    r, info = np.zeros(16), {}
     for _ in range(400):
         o, r, te, tr, info = env.step(np.ones((16, 2)))  # full tilt one way: every ball leaves
         if te.any():
@@ -82,3 +84,18 @@ def test_nominal_draws_are_fixed():
     e = BalanceEnv(num_envs=4, law=LAW, dr=DRSpec(on=False), seed=0)
     e.reset(seed=0)
     assert len(e.models) == 1 and (e.ep.level == 0).all() and np.ptp(e.ep.latency) == 0
+
+
+def test_deployed_policy_sees_what_the_env_actor_saw(env):
+    """rl/policy.py RLBalancer builds the env's actor observation from the host's estimate dict."""
+    from rl.policy import Actor, RLBalancer
+
+    o, *_ = env.reset(seed=6)
+    for _ in range(30):
+        o, *_ = env.step(np.full((16, 2), 0.1))
+    rb = RLBalancer(Actor([(np.zeros((2, 14)), np.zeros(2))]), env.c, env.law["cap"])
+    for e in np.flatnonzero(env.kf.ok)[:4]:
+        x = env.kf.x[e]
+        est = {"ok": True, "pos": x[:, 0], "vel": x[:, 1], "bias": x[:, 2], "sigma": float(np.sqrt(env.kf.P[e, 0, 0]))}
+        rb.n, rb.w, rb.a = env.n[e].copy(), env.w[e].copy(), env.last[e].copy()
+        np.testing.assert_allclose(rb.obs(est), o[e, :14], rtol=1e-6, atol=1e-6)

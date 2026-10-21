@@ -53,7 +53,7 @@ def host_ticks(act, tick0, per, tick, k, kf_lag, cap_sin, slew, lift, s_min, c, 
                n, w, expd, ring, fq, fn, kfa):
     """Every env's `per` ticks from its own tick tick0[e] (t = tick·i): frames in, filter, tilt, setpoint into ring."""
     B = act.shape[0]
-    x, P, tt, ok = kfa[0], kfa[1], kfa[2], kfa[3]
+    x, tt, ok = kfa[0], kfa[2], kfa[3]
     sp = np.empty(6)
     for e in range(B):
         for j in range(per):

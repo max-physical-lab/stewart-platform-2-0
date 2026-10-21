@@ -28,7 +28,6 @@ from pathlib import Path
 import numpy as np
 from scipy.optimize import least_squares
 
-from balance.ball import BALLS
 from balance.control import pivot
 from balance.loop import fit_lag
 from balance.plant import MM, Plant
@@ -68,6 +67,8 @@ def record(seed: int, duration: float, servo: dict | None = None, ball: str = "g
     clocks, tim = machine_clocks(rng)
     p = Plant(ball, clocks=clocks, abs0=abs0, servo=servo)
     machine, link = wired(p, tim, rng)
+    if p.tilt_cap is None:
+        raise RuntimeError(f"no certified tilt cap for {ball}: run `npm run space`")
     cap, c, base = float(p.tilt_cap), pivot(p), np.asarray(p.home, float)
     seq = excitation(seed, duration, cap, c, base)
     host = Host(p.rig, RATE)
@@ -136,7 +137,7 @@ def inertia(rig: dict, base) -> list[float]:
 
 
 def main(argv=None) -> None:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--duration", type=float, default=6.0)
     ap.add_argument("--ball", default="golf")

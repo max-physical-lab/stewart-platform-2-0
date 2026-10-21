@@ -17,7 +17,7 @@ import numpy as np
 from .model import Draw
 
 
-def _tn(rng, sigma: float, n: int | None = None):
+def _tn(rng, sigma: float, n: int | tuple[int, ...] | None = None):
     """N(0, σ) truncated at 2σ."""
     return np.clip(rng.normal(0, sigma, n), -2 * sigma, 2 * sigma)
 

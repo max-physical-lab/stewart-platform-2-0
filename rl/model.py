@@ -64,7 +64,7 @@ def build(law: dict, draw: Draw = Draw(), substeps: int = SUBSTEPS) -> mujoco.Mj
     o.integrator = mujoco.mjtIntegrator.mjINT_IMPLICITFAST
     o.density, o.viscosity = AIR, 0.0
     pl = law["plate"]
-    plate = spec.worldbody.add_body(name="plate", pos=np.array(pl["center"]) * MM)
+    plate = spec.worldbody.add_body(name="plate", pos=[c * MM for c in pl["center"]])
     plate.gravcomp = 1  # the drives hold its weight (their sag: 0.03 mm, host/dynamics.py sag)
     M = np.array(law["inertia"]) * draw.inertia  # pose order
     for name, k, axis in JOINTS:
@@ -81,7 +81,7 @@ def build(law: dict, draw: Draw = Draw(), substeps: int = SUBSTEPS) -> mujoco.Mj
     add_ball(spec, b)
     g = spec.geom("ball")
     g.fluid_ellipsoid = 1
-    g.fluid_coefs = [b.cd, 0.0, 0.0, 0.0, 1.0]  # blunt drag = Cd; slender, angular, Kutta off; Magnus 1
+    g.fluid_coefs = np.array([b.cd, 0.0, 0.0, 0.0, 1.0])  # blunt drag = Cd; slender, angular, Kutta off; Magnus 1
     m = spec.compile()
     unpark(m, b)
     return m
