@@ -134,6 +134,10 @@ DE = {"popsize": 12, "maxiter": 150, "tol": 1e-6, "seed": 0}  # scipy differenti
 # between seedings (2026-10-22); DE needs no gradient and searches all five at once
 
 
+PRIOR = 0.05  # ½·PRIOR·Σ log(scale)²: the ceiling and the inertia trade off (torque over inertia is what the runs see;
+# unregularized, DE drifted along it to the bounds: ceiling 4.93, inertia 5.0, 2026-10-22); against costs of 7–19
+
+
 class Cost:
     """½‖residual‖² of the corrections over the runs (a picklable callable: DE's workers)."""
 
@@ -142,7 +146,8 @@ class Cost:
 
     def res(self, th) -> np.ndarray:
         law = {**self.law, "drive": {**self.law["drive"], "corr": list(th)}}
-        return np.concatenate([(simulate(law, y) - y["x"]).ravel() for y in self.ys])
+        prior = np.sqrt(PRIOR) * np.log(np.asarray(th[1:], float))
+        return np.concatenate([(simulate(law, y) - y["x"]).ravel() for y in self.ys] + [prior])
 
     def __call__(self, th) -> float:
         r = self.res(th)
