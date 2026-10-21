@@ -8,16 +8,18 @@
 
 | 配置 | P(≤ 300 mm) | 來源 |
 |---|---|---|
-| **今天的板下相機（後備）** | **0.336 [0.301, 0.371]**（範圍瞄準開；關：0.318） | 755ffee Z1'／Z0' |
-| **fish180 頂板邊緣三顆魚眼（硬體需求 H1）** | **0.537 [0.501, 0.574]**（關：0.533）；水平學習＋lagged belief：0.569 [0.532, 0.606] | 755ffee Z3'；371b366f L0 |
+| **今天的板下相機（後備）** | **0.332 [0.297, 0.367]**（範圍瞄準關：0.318） | 88387f21 `_p1b` |
+| **fish180 頂板邊緣三顆魚眼（硬體需求 H1）** | **0.554 [0.518, 0.592]**（範圍瞄準關：0.550） | 88387f21 `_p1b` |
 | oracle（被告知確切放手：感測上界） | 0.517 [0.481, 0.554] | 27dad0b |
 | 校準後的水平誤差（σ 0.023–0.05°，同 Catch） | 與水平板分不出：0.25° 對 0 的配對 Δ 0.0 點（今天 0.322 vs 0.322，n 360）；fish180 在水平板 0.558–0.569 | 5746a937 S08／S00 |
 
 **預設＝量到最好的**（`host/returnbits.py` ReturnSpec）：
-- `zone = 300`：中心規劃不出時在範圍內找瞄準點（`host/retzone.py`）。配對 Δ 今天 **+1.8 點 [+0.6, +3.1]**、fish180 +0.4 [−1.1, +1.9]（不輸）。主機上規劃移到 tick 外（`catching/offtick.py` 的 worker，live session 用 "model"），p99 plan_ms 見 §6.6。
+- `zone = 300`：中心規劃不出時在範圍內找瞄準點（`host/retzone.py`，每次重規劃至多 BUDGET 2 個規劃）。配對 Δ（88387f21，現行預設全開）今天 **+1.4 點 [+0.1, +2.6]**（贏 15 輸 5）、fish180 +0.4 [−1.1, +2.1]（不輸）；代價是 ≤ 100 mm 少 1–3 點（瞄準點離中心）。規劃在 tick 外（見下）。
 - `level = True`：主機由每段飛行的第一次接觸學頂板水平誤差並在等待時修 trim（`host/level.py`）。≤ 300 mm 今天 +0.3 點 [0, +0.7]、fish180 +0.6 [−0.4, +1.5]（不輸）；**≤ 100 mm 今天 0.221 → 0.260、fish180 0.257 → 0.381**，落點誤差 −22 mm。
 - lagged belief：主機預設（Disturbance 的 371b366f）；Return 不變差（fish180 +0.6 點 [+0.1, +1.2]、≤ 100 mm +8.8 點）。
 - σ_vz 150、κ 線上學習、提早承諾（`expect`）：沿用（§5.2、§6.1、§6.2）。
+- **tick 外規劃**：Return 的 `_plan`（每幀、每個外部視角）送到 Catch 的規劃 worker（`catching/offtick.py`，ReturnOff 的掛鉤：tick 執行緒自留飛行濾波與學習器，planner 的速率表以鍵傳），live session 用 "model"（實測往返在模擬時鐘上套用，晚於 plan_delay 15 ms 的丟掉）。`proc` 與 tick 上規劃逐位元相同（`tests/test_return_offtick.py`）。oscar（`SP2_LOCAL=1 sh tools/rtf.sh … bench -n 1 --workers 1 --balls golf --planner model`，90 擲）：**每次呼叫的規劃 p99 14.9 ms（範圍瞄準關 13.9）**、往返中位 8.8 ms，late 20／busy 528（每幀至多 4 個規劃時 p99 20.2 ms、late 176 → 改 BUDGET 2）；≤ 300 mm 0.322 對 tick 0.333（n 90，差 1 擲）。雲端滿載（30 試驗 + 30 worker 擠 32 vCPU）的 model 只剩 0.11：時序是牆鐘的，只在 oscar 量。RTF（oscar，`host.perfmodes return`）6.73×、186 µs/tick。
+- 已知：主機執行緒每擲最大 tick 中位 2.4 ms（> 1.25 ms），範圍瞄準開關都一樣：是 κ／水平學習在 tick 上擬合接觸（每次 ~2.7 ms，`host/retlearn.py`），不是規劃；`expect`（被告知發射，PER_TOLD 8）的提早規劃也還在 tick 上。
 
 **剩下的瓶頸＝打擊包絡（衝程牆），不是感測**：fish180 已超過 oracle；有計畫的擲幾乎全落在 300 mm 內，限制是規劃得出與否。180 格裡 73 格在範圍內沒有可達瞄準點（`returning/envelope.py`，標稱飛行、提前 0.2 s）；先綁的是**衝程牆**：牆放寬 ±5／10／20 mm 救回 +0.056／+0.083／+0.128 的格，單放傾角（+10°）或曲柄速度（+100 %）≤ +0.006；三項合 +0.150／+0.217／+0.283。牆被誰綁（`returning/culprits.py`，d3bfb190）：每條線開 20 mm 時 **motor_block × end_plate_a（s_lo）+11 格**、clamp_b × clamp_b（s_hi，1.6 mm 間隙）+5、crank_yoke／clamp_a × motor_block +3、可達 +2、其餘 ≤ 1；誤差球（ERR）的份額 0。cert-chord 的認證放寬只還 2 格（105 → 107/180）。要拿這塊得改機構（馬達座與連桿端板的干涉），不是改演算法。
 
