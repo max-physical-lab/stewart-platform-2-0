@@ -4,7 +4,8 @@
   paused): default QoS (`qos`: utility + nice 10 when the twin shares it, ≈5 % slower; `taskpolicy -b` pins to the
   E-cores at 1/5 the speed), 8 env threads and 2 for torch, the learner on MPS (1.8× the CPU's samples/s at these
   nets: rl/bench.py), under ~12 GB, `caffeinate -i` while the run lives, a checkpoint every 5 min (sleep, battery or
-  a reboot loses at most that), 3 evaluation levels per (margin bin, family) cell;
+  a reboot loses at most that), 6 evaluation levels per (margin bin, family) cell (~1100 on the 10k bank: the paired
+  RL − LQR regret's per-level sd 16.3 mm wants ~1016 for ±1 mm, rl/regret.py levels_needed);
 - cloud: a c8g box through tools/lane.sh, the run dir synced to S3 after every checkpoint;
 - gpu: the JAX/MJX or MuJoCo Warp backend (rl/backend.py: not built yet; the profile names what it will need).
 Exploration: a state-independent Gaussian (SB3's default head), σ in box units. Not gSDE: SB3's gSDE σ is the
@@ -25,7 +26,7 @@ PPO = {"n_steps": 64, "batch": 8192, "epochs": 5, "lr": 3e-4, "gamma": 0.99, "ga
 
 PROFILES = {
     "oscar": {"backend": "cpu", "envs": 1024, "threads": 8, "torch_threads": 2, "device": "mps", "qos": False, "caffeinate": True,
-              "mem_gb": 12.0, "ckpt_s": 300, "eval_every": 5e6, "eval_per_cell": 3, "eval_envs": 256, "sync_s3": False},
+              "mem_gb": 12.0, "ckpt_s": 300, "eval_every": 5e6, "eval_per_cell": 6, "eval_envs": 512, "sync_s3": False},
     "cloud": {"backend": "cpu", "envs": 2048, "threads": 24, "torch_threads": 6, "device": "cpu", "qos": False, "caffeinate": False,
               "mem_gb": 48.0, "ckpt_s": 300, "eval_every": 1e7, "eval_per_cell": 2, "eval_envs": 256, "sync_s3": True},
     "gpu": {"backend": "mjx", "envs": 16384, "threads": 1, "torch_threads": 8, "device": "cuda", "qos": False, "caffeinate": False,

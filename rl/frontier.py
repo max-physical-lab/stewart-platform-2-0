@@ -1,4 +1,5 @@
-"""The benchmark: survival against the oracle's causal margin, binned, policy against policy on the same levels.
+"""The benchmark: paired regret against the oracle (rl/regret.py, the primary score) and survival against its causal
+margin, binned (the readable picture), policy against policy on the same levels and DR draws.
 
 A level's causal margin mc (rl/bank.py) says how much room the best reactive controller has left; the frontier
 curve is a policy's survival rate per mc bin (BINS, mm), its area the mean over the bins (each bin equally: a
@@ -21,6 +22,7 @@ import numpy as np
 from . import law as L
 from .bank import load as load_bank
 from .disturb import FAMILIES, Levels
+from .regret import paired, scores
 
 BINS = (0.0, 5.0, 10.0, 20.0, 40.0, np.inf)
 HELD_OUT = "sine"
@@ -31,7 +33,7 @@ class Serve:
 
     def __init__(self, levels: Levels):
         self.levels, self.next = levels, 0
-        self.result = np.full((len(levels), 2), np.nan)  # survived, margin
+        self.result = np.full((len(levels), 3), np.nan)  # survived, margin (mm), RMS distance from the centre (mm)
 
     def sample(self, k: int, rng=None):
         del rng
@@ -43,7 +45,7 @@ class Serve:
         del ret
         for i, s, m in zip(np.asarray(ids).tolist(), np.asarray(survived).tolist(), np.asarray(margin).tolist()):
             if i >= 0 and np.isnan(self.result[i, 0]):
-                self.result[i] = s, m
+                self.result[i, :2] = s, m
 
 
 def evalset(lv: Levels, mc: np.ndarray, per_cell: int, rng: np.random.Generator) -> np.ndarray:
@@ -97,11 +99,22 @@ def run(policy_of, levels: Levels, law: dict, threads: int = 4, envs: int = 128,
     obs, _ = env.reset(seed=seed)
     if hasattr(pol, "reset"):
         pol.reset(np.arange(envs))
-    while np.isnan(srv.result[:, 0]).any():
+    while np.isnan(srv.result[:, 0]).any() or np.isnan(srv.result[:, 2]).any():
         obs, _, _, _, info = env.step(pol(obs))
         if "final_idx" in info and hasattr(pol, "reset"):
             pol.reset(info["final_idx"])
+        if "episode" in info:
+            for i, r in zip(info["episode"]["id"].tolist(), info["episode"]["rms"].tolist()):
+                if i >= 0 and np.isnan(srv.result[i, 2]):
+                    srv.result[i, 2] = r
     return srv
+
+
+def report(mc: np.ndarray, result: np.ndarray, family: np.ndarray) -> dict:
+    """The survival curve (readable), the regret scores (primary, rl/regret.py) and the per-level results (for
+    pairing)."""
+    return {**curve(mc, result[:, 0], result[:, 1], family), **scores(mc, result[:, 0], result[:, 1], result[:, 2], BINS),
+            "levels": {"survived": result[:, 0].tolist(), "margin": result[:, 1].tolist(), "rms": result[:, 2].tolist()}}
 
 
 def main(argv=None) -> None:
@@ -130,10 +143,12 @@ def main(argv=None) -> None:
     pols["hold"] = lambda env: Hold()
     for name, mk in pols.items():
         srv = run(mk, ev, law, a.threads)
-        out[name] = curve(m[idx, 1], srv.result[:, 0], srv.result[:, 1], lv.family[idx])
+        out[name] = report(m[idx, 1], srv.result, lv.family[idx])
+    if "rl" in out and "lqr" in out:
+        out["rl_minus_lqr"] = paired(m[idx, 1], out["rl"]["levels"], out["lqr"]["levels"])
     path = a.o or (a.actor.parent / "frontier.json" if a.actor else L.LAW.parent / "frontier.json")
     path.write_text(json.dumps(out, indent=1))
-    print(json.dumps({k: (v["area"] if isinstance(v, dict) and "area" in v else v) for k, v in out.items()}))
+    print(json.dumps({k: (v["regret"] if isinstance(v, dict) and "regret" in v else v) for k, v in out.items()}))
 
 
 if __name__ == "__main__":

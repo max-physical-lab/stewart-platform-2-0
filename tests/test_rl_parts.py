@@ -154,3 +154,18 @@ def test_pool_workers_run_one_thread_and_the_parent_keeps_its_env():
     with pool(2) as ex:
         assert set(ex.map(_threads_env, range(4))) == {("1", "1")}
     assert {k: os.environ.get(k) for k in ONE} == before
+
+
+def test_regret_is_paired_and_counts_a_fall_at_most_zero():
+    from rl.regret import levels_needed, paired, realized, scores
+
+    mc = np.array([50.0, 20.0, -10.0, 80.0])
+    a = {"survived": [1, 0, 0, 1], "margin": [40.0, 3.0, -30.0, 70.0]}  # a fall inside the rim counts 0, not 3
+    b = {"survived": [1, 1, 0, 1], "margin": [45.0, 5.0, -20.0, 60.0]}
+    np.testing.assert_array_equal(realized(np.array(a["survived"]), np.array(a["margin"])), [40.0, 0.0, -30.0, 70.0])
+    d = paired(mc, a, b)
+    assert d["mean"] == np.mean([5.0, 5.0, 10.0, -10.0]) and d["ci"][0] <= d["mean"] <= d["ci"][1]
+    assert paired(mc, b, a)["mean"] == -d["mean"]
+    s = scores(mc, np.array(a["survived"]), np.array(a["margin"]), np.ones(4), (0.0, 40.0, np.inf))
+    assert s["regret"]["mean"] == np.mean([10.0, 20.0, 20.0, 10.0]) and [r["n"] for r in s["regret_bins"]] == [1, 1, 2]
+    assert levels_needed(10.0, 1.0) == 385

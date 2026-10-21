@@ -6,9 +6,11 @@
 
 Each iteration: the teacher's levels (rl/teacher.py over the oracle-labelled bank, rl/bank.py, the held-out family
 removed), overlapped PPO (rl/overlap.py), episode stats and the teacher's state to TensorBoard and progress.jsonl,
-a checkpoint every ckpt_s (rl/run.py), the frontier (rl/frontier.py: survival per causal-margin bin on the held-out
-evaluation set, RL against the LQR yardstick and hold-level, measured once) every eval_every env-steps; the actor
-with the best validation area (the evaluation levels, never trained on, less the held-out family: that one is the test) is
+a checkpoint every ckpt_s (rl/run.py), the benchmark (rl/frontier.py: regret against the causal oracle, paired
+with the LQR yardstick and hold-level, measured once, and survival per causal-margin bin) every eval_every
+env-steps; the actor
+with the lowest validation regret (rl/regret.py; the evaluation levels, never trained on, less the held-out family:
+that one is the test) is
 <run>/actor.json. On oscar the process re-executes itself under
 `caffeinate -i` (and with `qos`, `taskpolicy -c utility nice -n 10`) (darwin only; SP2_RL_WRAPPED marks the re-executed one).
 """
@@ -30,10 +32,11 @@ from . import diag, law as L
 from .bank import OUT as BANK, load as load_bank
 from .env import PoseEnv
 from .disturb import FAMILIES
-from .frontier import HELD_OUT, curve, evalset, run as frontier_run
+from .frontier import BINS, HELD_OUT, evalset, report, run as frontier_run
 from .overlap import AdaptiveLR, OverlapPPO
 from .policy import Actor
 from .profiles import S3, resolve
+from .regret import paired, scores
 from .run import Run
 from .sb3 import AsymPolicy, Vec, actor_weights
 from .teacher import Teacher
@@ -59,7 +62,8 @@ class Loop:
         self.run, self.cfg, self.env, self.vec, self.teacher, self.law = run, cfg, env, vec, teacher, law
         self.ev, self.ev_mc, self.ev_fam = ev, ev_mc, ev_fam
         self.t0, self.last_ckpt, self.wall0 = time.time(), time.time(), 0.0
-        self.next_eval, self.best = cfg["eval_every"], -np.inf
+        self.next_eval, self.best = cfg["eval_every"], -np.inf  # best: −(validation regret)
+        self.lqr: dict | None = None
         self.env_kw = {"action": cfg.get("action", "pose"), "tilt": cfg.get("tilt")}
         self.drng = np.random.default_rng(0)  # diagnostics' subsample only (not part of the run's state)
 
@@ -102,16 +106,21 @@ class Loop:
         else:
             act = Actor(*actor_weights(model), law=self.law["inputs"])
         srv = frontier_run(lambda env: act, self.ev, self.law, self.cfg["threads"], self.cfg["eval_envs"], **self.env_kw)
-        c = curve(self.ev_mc, srv.result[:, 0], srv.result[:, 1], self.ev_fam)
+        c = report(self.ev_mc, srv.result, self.ev_fam)
         val = (self.ev_fam & (1 << FAMILIES.index(HELD_OUT))) == 0  # selection: unseen levels of the trained families
-        cv = curve(self.ev_mc[val], srv.result[val, 0], srv.result[val, 1], self.ev_fam[val])
-        row = {"steps": model.num_timesteps, "area": c["area"], "area_val": cv["area"], "damage": c["infeasible_damage_mm"],
+        rv = scores(self.ev_mc[val], srv.result[val, 0], srv.result[val, 1], srv.result[val, 2], BINS)["regret"]
+        row = {"steps": model.num_timesteps, "regret": c["regret"]["mean"], "regret_ci": c["regret"]["ci"],
+               "regret_val": rv["mean"], "area": c["area"], "rms_mm": c["rms_mm"], "damage": c["infeasible_damage_mm"],
                **{f"bin_{r['bin'][0]:g}": r["survival"] for r in c["bins"]},
+               **{f"regret_{r['bin'][0]:g}": r["mean"] for r in c["regret_bins"]},
                **{f"fam_{k}": v["survival"] for k, v in c["family"].items()}}
+        if self.lqr is not None:
+            d = paired(self.ev_mc, c["levels"], self.lqr)
+            row.update({"rl_minus_lqr": d["mean"], "rl_minus_lqr_ci": d["ci"]})
         self.run.log("frontier", row, model.num_timesteps)
         print(json.dumps(row), flush=True)
-        if cv["area"] is not None and cv["area"] > self.best:
-            self.best = cv["area"]
+        if rv["mean"] is not None and -rv["mean"] > self.best:  # the lowest validation regret
+            self.best = -rv["mean"]
             act.save(self.run.path / "actor.json")
 
 
@@ -152,9 +161,10 @@ def main(argv=None) -> None:
         out = {}
         for name, mk in (("lqr", LQR), ("hold", lambda env: Hold())):
             srv = frontier_run(mk, loop.ev, law, cfg["threads"], cfg["eval_envs"])
-            out[name] = curve(loop.ev_mc, srv.result[:, 0], srv.result[:, 1], loop.ev_fam)
+            out[name] = report(loop.ev_mc, srv.result, loop.ev_fam)
         base.write_text(json.dumps(out, indent=1))
-        print(json.dumps({k: v["area"] for k, v in out.items()}), flush=True)
+        print(json.dumps({k: v["regret"] for k, v in out.items()}), flush=True)
+    loop.lqr = json.loads(base.read_text())["lqr"].get("levels")  # the pairing's other side (same levels, draws)
     ck = run.checkpoint()
     if cfg.get("algo", "ppo") == "sac":
         from stable_baselines3 import SAC

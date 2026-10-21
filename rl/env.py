@@ -105,7 +105,7 @@ class PoseEnv(gym.vector.VectorEnv):
         self.delays, self.noise_mm = np.zeros((B, 6)), np.zeros(B)
         self.lv, self.ids, self.ou = Levels.empty(B), np.full(B, -1), np.zeros((B, 2))
         self.mass, self.kball = np.full(B, self.ball.mass), np.full(B, self.ball.k)
-        self.emax, self.ret, self.prev = np.zeros(B), np.zeros(B), np.zeros((B, 2))
+        self.emax, self.ret, self.prev, self.e2 = np.zeros(B), np.zeros(B), np.zeros((B, 2)), np.zeros(B)
         self.models_env: list = [m] * B
         self.adr_axis = np.full(B, -1)
         self.prof: dict | None = None
@@ -147,7 +147,7 @@ class PoseEnv(gym.vector.VectorEnv):
         self.kf.reset(idx, 0.0)
         self.expd[idx], self.ring[idx] = self.base[3:5], self.base
         self.fn[idx], self.hist[idx], self.tick0[idx], self.steps[idx] = 0, 0.0, 0, 0
-        self.acts[idx], self.emax[idx], self.ret[idx] = 0.0, 0.0, 0.0
+        self.acts[idx], self.emax[idx], self.ret[idx], self.e2[idx] = 0.0, 0.0, 0.0, 0.0
         self.held[idx] = 0.0
         if self.action == "tilt":
             self.tn[idx], self.tw[idx] = 0.0, 0.0
@@ -233,7 +233,7 @@ class PoseEnv(gym.vector.VectorEnv):
         clip += unit(np.maximum(np.abs(plate - self.base) - CERT, 0.0)).sum(1)  # the plate outside the region (overshoot)
         pos, gap = self._truth(np.arange(B))
         e = np.hypot(pos[:, 0], pos[:, 1])
-        self.emax = np.maximum(self.emax, e)
+        self.emax, self.e2 = np.maximum(self.emax, e), self.e2 + e * e
         off = (e > self.R) | (gap < -self.rb)
         alive, wear, shield = ALIVE * (0.5 + 0.5 * np.exp(-(e / SCALE_E) ** 2 / 2)), WEAR * self.load, SHIELD * clip
         rew = np.where(off, 0.0, alive - wear - shield)
@@ -250,7 +250,8 @@ class PoseEnv(gym.vector.VectorEnv):
         if len(done):
             info["final_obs"], info["final_idx"] = obs[done].copy(), done
             info["episode"] = {"id": self.ids[done].copy(), "survived": trunc[done].copy(), "margin": self.R - self.emax[done],
-                               "ret": self.ret[done].copy(), "len": self.steps[done].copy(), "load": self.load[done].copy()}
+                               "ret": self.ret[done].copy(), "len": self.steps[done].copy(), "load": self.load[done].copy(),
+                               "rms": np.sqrt(self.e2[done] / np.maximum(self.steps[done], 1))}
             ep = info["episode"]
             self.teacher.report(ep["id"], ep["survived"], ep["margin"], ep["ret"])
             adr_report = getattr(self.teacher, "adr_report", None)
