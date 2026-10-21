@@ -62,15 +62,6 @@ def single_rate():
         yield
 
 
-@pytest.fixture
-def frozen_servo():
-    """(params, fixed) of the servo the JS ran on, read by the code under test for this test only
-    (tests/jsfixture.py frozen_servo): a JS-parity test lists it, a refit of servo.json leaves it alone."""
-    from tests import jsfixture  # noqa: PLC0415
-    with jsfixture.frozen_servo() as servo:
-        yield servo
-
-
 @pytest.hookimpl(wrapper=True)
 def pytest_runtest_makereport(item, call):
     rep = yield
@@ -89,35 +80,6 @@ def _no_batch_scheduler_survives(request):
     left = drv.reap() if drv else []
     rep = getattr(request.node, "rep_call", None)
     assert not left or (rep is not None and rep.failed), f"the test left cloud-batch scheduler(s) running (killed): pids {left}"
-
-
-STALE = "STALE-SKIP"
-
-
-def skip_stale(why: str) -> None:
-    """Skip a check whose inputs moved on from what it was written against (a JS-parity fixture after a CAD
-    change, motion_space.json after a geometry change), loudly: the run's summary lists it and SP2_STRICT_SKIPS=1
-    (tools/felix-test.sh) fails the run. A plain skip is one count among the dots; this one is never missed."""
-    pytest.skip(f"{STALE}: {why}")
-
-
-def _stale(reporter) -> list:
-    return [r for r in reporter.stats.get("skipped", []) if STALE in str(r.longrepr)]
-
-
-def pytest_terminal_summary(terminalreporter) -> None:
-    if lost := _stale(terminalreporter):
-        terminalreporter.section("checks NOT RUN (skipped on stale inputs)", sep="!", red=True, bold=True)
-        for r in lost:
-            terminalreporter.write_line(f"{r.nodeid}: {str(r.longrepr[-1]).split(STALE + ': ', 1)[-1]}", red=True)
-
-
-@pytest.hookimpl(trylast=True)
-def pytest_sessionfinish(session, exitstatus) -> None:
-    """SP2_STRICT_SKIPS=1: a run with a stale-skipped check fails (the controller's verdict, not a worker's)."""
-    if os.environ.get("SP2_STRICT_SKIPS") and not hasattr(session.config, "workerinput") and exitstatus == 0:
-        if _stale(session.config.pluginmanager.get_plugin("terminalreporter")):
-            session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 
 @pytest.hookimpl(optionalhook=True)  # pytest-xdist's: absent without the dev group

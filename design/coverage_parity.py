@@ -1,6 +1,6 @@
 """Coverage parity of two studies of the same designs and rays (two
-design.study results; tests/test_coverage_parity.py holds one to the JS
-study.mjs's frozen answers): per design and ray, the reach s and the stop.
+design.study results; once held to the JS study.mjs's answers, deleted
+with it): per design and ray, the reach s and the stop.
 
     uv run python -m design.coverage_parity <a.json|.jsonl> <b.json|.jsonl> [--json out.json]
 

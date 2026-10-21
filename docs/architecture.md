@@ -45,7 +45,7 @@ design/（設計研究，Python，用 space/、mech/）
    coverage.py 射線覆蓋 + Jacobian（碰撞在 coal）· fullmodel.py 全模型指標 · study.py 平行掃描（`npm run study`；studypool.py：spawn 的 worker 各自快取每個 e 的場景與 BVH，死一個只丟它手上的設計）
    threshold.py 每個 (e, r) 二分最小無碰撞 β · select.py 合併 study、Q = J·s_min² 排序與 Pareto · coverage_parity.py 兩份 study 逐射線比對 · run.py 規格驅動的研究（`design.run`）· cli.py 範圍參數、設計鍵 · plot_study.py 圖（學術格式）
    method/ 研究方法（spec.py 規格與雜湊、search.py、funnel.py、decide.py、certify.py、evaluator.py、worker.py、cache.py…；docs/mechanics.md §7）
-   JS 原版（variant、evaluate、fullmodel、scene、study、threshold、select、cli、method/*、mech、sim）與 web/collide、web/motion、web/sim 於 2026-10-19 刪除；它們的答案凍結在 tests/fixtures/js/（tests/jsfixture.py：鍵是每個輸入的解碼內容與測試自己的案例，輸入變了就跳過並指名），parity 測試照舊比對
+   JS 原版（variant、evaluate、fullmodel、scene、study、threshold、select、cli、method/*、mech、sim）與 web/collide、web/motion、web/sim 於 2026-10-19 刪除；它們的答案曾凍結在 tests/fixtures/js/；鍵在建好的資產（網格、catalog、rig、關節表、材質）上的那批，資產一動就再也錄不出來，已連同其 parity 測試退役（git 歷史留著）。留下的只有鍵在不會動的輸入上的（凍結的伺服、測試自己的案例：method、select、scenarios、servo 軌跡）；`tests/jsfixture.py` 的鍵不符是測試失敗並指名
 space/（Python 動作空間：主機的安全閘、資產、設計檢查的唯一判定，見〈動作空間的 Python 實作〉）
    scene.py GLB 直讀 · ik.py + nbgeom.py numba 核心 · kin.py、platform.py IK 分支追蹤、零件擺位 · pairs.py、tritri.py、collide.py coal 精確網格碰撞 + 間隙 · depth.py 互穿深度（下界） · limits.py 關節表 · error.py、drift.py、probe.py 操作誤差下的證明（calibrate.py：κ 的取樣校準） · kinematic.py、space.py walk/path/slice · extent.py、home.py、pipeline.py 極值與 home · symmetry.py 機器的 至多 6 個對稱、explore.py 隨機樹、reseed.py 從對稱像再爬 · trajectory.py 模擬軌跡過碰撞器（接觸對的放開測試） · oracle.py 獨立驗證（真實誤差球取樣）· bench.py 成本 · jsjson.py JS 的數字與 JSON 格式（簽章、檔案逐位元相同）
 mech/（Python）
@@ -74,7 +74,7 @@ mech/（Python）
 | 曲柄 hub | `cad/crank_hub.step`（使用者的 Shapr3D 匯出，一個腿的 `主體 125`） | e 做在零件裡（齒輪箱側凸台加長）；build 量每腿的 e 並與設計比對，不符就失敗；`rig.json` 的 `crank_hub` |
 | 頂板成對方位 | `rig.json` 的 `platform.pairs`（由 CAD 頂板量出） | 不寫死；`design/variant.py` 讀它 |
 | 齒輪箱 | `cad/full_gearbox.step`（使用者的設計圖） | 齒數、比、軸、軸承都由它量；`rig.json` 的 `gearbox` 與 `legs[i].drive` |
-| 伺服模型 | `web/assets/servo.json`（`npm run servo`，資料來自 `bench/results/`） | 生成物；`balance/servo.py` 和 `mech/servo_fit.py` 同一組方程，測試比對到 1e-9（原 JS `web/sim/servo.js` 的軌跡凍結比對）；JS 參考是在重擬合（9299a60）前的伺服上錄的，所以 JS 對照測試（servo 軌跡、mech、rigid、fullmodel、coverage）讀凍結的 `tests/fixtures/js/servo_frozen.json`（`tests/jsfixture.py` `frozen_servo`），不讀現行 `servo.json`；凍結對照被 skip 時（輸入變了、JS 已刪無法重錄）執行結尾會點名（`tests/conftest.py` `skip_stale`），`SP2_STRICT_SKIPS=1`（felix-test）判失敗 |
+| 伺服模型 | `web/assets/servo.json`（`npm run servo`，資料來自 `bench/results/`） | 生成物；`balance/servo.py` 和 `mech/servo_fit.py` 同一組方程，測試比對到 1e-9（原 JS `web/sim/servo.js` 的軌跡凍結比對）；JS 參考是在重擬合（9299a60）前的伺服上錄的，所以 servo 軌跡的 JS 對照測試讀凍結的 `tests/fixtures/js/servo_frozen.json`（`tests/jsfixture.py`），不讀現行 `servo.json`；凍結檔的輸入變了（JS 已刪無法重錄）就是測試失敗 |
 | 密度、效率 | `twin/materials.json`（唯一讀取者 `twin/materials.py`，不載入 OCCT；`twin/mass.py`、`mech/model.py`（連帶 `balance/params.py`）都經它） | **假設值**（列印件填充 0.5）；要換成量測值見 `docs/mechanics.md` §6 |
 | 轉子慣量 J0 | `web/assets/servo.json` 的 `fixed.j0` = `mech/model.py` `ASSUMED.rotor_inertia`（測試核對相等） | 實測值，範圍 80–165 g·cm² |
 | 關節極限 | `web/assets/joint_limits.json`（`npm run limits`） | 生成物。`table` 只依腿部 CAD（`legSignature`）；`partners`（A、R3 的夥伴範圍，在 `CLEAR` 間隙下掃）還依頂板（零件、home、中心）、頂座鎖合位置與每個參與碰撞零件的 id、名稱、體積、形心、包圍盒（`partnerSignature`）。不符就拒用；設計變體不傳 catalog，夥伴對回到網格 |
@@ -85,7 +85,7 @@ mech/（Python）
 
 ## 動作空間的 Python 實作（`space/`）
 
-主機的安全閘（`host/safety.py` 經 `twin/space.py`）、資產（`npm run limits`、`npm run space`、`balance/envelope.py`）、`npm run reach`／`collide` 都走這一份；判定的定義見下節。設計研究（`npm run study`、`design.threshold`、`design.select`、`design.run`）也是：變體是帶 rest 變換的場景，`Collider` 把它組進擺位（`check()` 認得它；`Probe`／`Space` 的界還不認得，遇到就拒用）。它原是 JS 版（`web/motion/`、`web/collide/`、`design/*.mjs`）的移植，JS 於 2026-10-19 刪除：刪除前 JS 對 parity 測試案例的回答凍結在 `tests/fixtures/js/`，以輸入的指紋為鍵（`tests/jsfixture.py`：解碼後的網格、catalog 欄位、rig、關節表…），輸入變了就跳過。
+主機的安全閘（`host/safety.py` 經 `twin/space.py`）、資產（`npm run limits`、`npm run space`、`balance/envelope.py`）、`npm run reach`／`collide` 都走這一份；判定的定義見下節。設計研究（`npm run study`、`design.threshold`、`design.select`、`design.run`）也是：變體是帶 rest 變換的場景，`Collider` 把它組進擺位（`check()` 認得它；`Probe`／`Space` 的界還不認得，遇到就拒用）。它原是 JS 版（`web/motion/`、`web/collide/`、`design/*.mjs`）的移植，JS 於 2026-10-19 刪除（其 parity 測試與凍結答案的下場見上）。
 
 - **組成**：coal（hpp-fcl 的後繼）對每個零件的原始三角網格建 OBBRSS BVH：精確距離、布林的「margin 內有沒有點」、接觸段（`tritri.py`：三角面交線，共面與點接觸算碰到，規則同舊 JS 版的 three-mesh-bvh）。IK（closed-form，分支追蹤）、零件擺位、誤差球的 27 個狀態與它們的界（`nbfall.py`）、slab／Gilbert／小球界都是 numba 純量核心（`ik.py`、`nbgeom.py`），不配置陣列、不用 `@`（numba 對 3×3 的 `@` 走 BLAS，~0.5 µs 一次）：一隻腿的 IK 1.8 µs。
 - **判定與查詢歷史無關**：探針的記憶（距離、軸、上次的 culprit）由同一個 collider 上所有 Space 共用，但只用來省工：每條靠記憶通過的捷徑都推得出「現在重算的網格距離 ≥ base + more」（`bound` ≤ 兩件的 pad，記憶距離與任何 slab 都 ≤ 距離），這時重算的證明也會通過；回報的停止原因是依零件對順序的第一個違規（culprit 只是先試）。`tests/test_space_history.py`：四條停在網格零件對上的弦，全新 collider 與先走過三條鄰近弦之後，pose、u、stop 逐位元相同（舊的探針在這個測試上停止原因不同）。所以沒有 `forget()`（不需要清記憶），串流游標、`npm run space` 的極值與 home、平衡上限都可重現。
@@ -266,6 +266,6 @@ agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所
 ## 生成物與工具
 
 - `npm run build`（= `uv run python -m twin.build`）：約 70 s，**一律放背景跑**。
-- `npm test`：pytest（含載入整份 STEP 的整合測試，約 25 s；MJCF 測試需要先 build）+ `node --test tests/*.test.mjs`（頁面的 JS：kin、control、合批、視角方塊…；kin 測試需要先 build 出 `rig.json`）。JS 的動作空間、碰撞與設計研究已刪，它們對 parity 測試案例的回答凍結在 `tests/fixtures/js/`（`tests/jsfixture.py`）。
+- `npm test`：pytest（含載入整份 STEP 的整合測試，約 25 s；MJCF 測試需要先 build）+ `node --test tests/*.test.mjs`（頁面的 JS：kin、control、合批、視角方塊…；kin 測試需要先 build 出 `rig.json`）。JS 的動作空間、碰撞與設計研究已刪，它們凍結的答案只留鍵在不變輸入上的那幾份（`tests/fixtures/js/`、`tests/jsfixture.py`）。
   - 驅動 live session 的測試共用 `tests/session.py` 的 `drive(live, s)`（一次推 `clock.TICK` 一個 chunk，順序同 `host/clock.py` 的 `run`，`tests/test_harness.py` 釘住）；YAW 墜落後的機器由 conftest 的 `collapsed(out)` 從一次建好的快照還原（逐位元相同）；背景 session 用 `stopping(live)`（結尾停掉，模組結束時還有 `wall` 子行程就失敗）；`golf_offset_run` 共用一次錄製。控制頁／回放頁的 JS 測試用 `tests/fake_dom.mjs`；標 `todo` 的是審查（A39）已知、尚未修的頁面行為，修好後拿掉 `todo`。
 - 預覽：`.claude/launch.json` 的 `twin`（port 8710，`host/server.py`：靜態伺服 `web/`，送 `Cache-Control: no-cache`：沒有它，瀏覽器會沿用啟發式快取的舊 ES module；`/ws` 即時模擬機器與它的主機；`/runs/` 錄製的模擬）；手動跑則用 `npm run serve`。agent 頁 `/`，使用者頁 `/control.html`，回放頁 `/replay.html`。
