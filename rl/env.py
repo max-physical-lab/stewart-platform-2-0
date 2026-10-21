@@ -38,7 +38,7 @@ from .forcing import apply
 from .kernels import FRAMES, expose, pose_ticks, truth
 from .kf import Batch
 from .model import POSE_OF_JOINT, SI, SUBSTEPS, ball_of, build, home_qpos
-from .region import BOX
+from .region import BOX, unit
 
 POLICY_HZ = 100
 EPISODE = 10.0  # s
@@ -203,7 +203,7 @@ class PoseEnv(gym.vector.VectorEnv):
             from .tilt import host_ticks
             host_ticks(a, self.tick0, self.per, self.tick, self.ball.k, self.law["kf_lag"], *self.tilt_args, self.pivot,
                        self.base, self.tn, self.tw, self.expd, self.ring, self.fq, self.fn, self.hist, self.kf.args())
-            a = (self.ring[np.arange(B), (self.tick0 + self.per - 1) % RING] - self.base) / self.box
+            a = unit(self.ring[np.arange(B), (self.tick0 + self.per - 1) % RING] - self.base)
             raw = a
         else:
             if self.action == "rate":

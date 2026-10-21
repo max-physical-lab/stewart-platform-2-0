@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .region import BOX
+from .region import unit
 
 
 class Hold:
@@ -46,7 +46,7 @@ class LQR:
         for i in range(e.num_envs):
             est = {"ok": bool(kf.ok[i]), "pos": kf.x[i, :, 0].copy(), "vel": kf.x[i, :, 1].copy(), "bias": kf.x[i, :, 2].copy(),
                    "sigma": float(np.sqrt(max(kf.P[i, 0, 0], 0.0)))}
-            out[i] = self.bal[i](float(t[i]), est) / BOX
+            out[i] = unit(self.bal[i](float(t[i]), est))
         return np.clip(out, -1, 1)
 
 

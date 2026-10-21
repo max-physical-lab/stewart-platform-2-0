@@ -16,14 +16,16 @@ from pathlib import Path
 import numpy as np
 
 from .obs import ACTOR, A, H, actor as actor_obs
-from .region import BOX
+from .region import BOX, INTERIM
 
 
 class Actor:
-    def __init__(self, layers: list[tuple[np.ndarray, np.ndarray]], act: str = "tanh", law: str | None = None, out: str = "clip"):
+    def __init__(self, layers: list[tuple[np.ndarray, np.ndarray]], act: str = "tanh", law: str | None = None, out: str = "clip",
+                 box=None):
         """law: the stamp of the RL law it was trained on (rl/law.py); out: the head's squashing, "clip" (PPO's mean,
         clipped by the env) or "tanh" (SAC's deterministic action)."""
         self.layers, self.act, self.law, self.out = layers, act, law, out
+        self.box = BOX.copy() if box is None else np.asarray(box, float)  # the region it was trained in (rl/region.py)
 
     def __call__(self, obs: np.ndarray) -> np.ndarray:
         x = obs[..., :self.layers[0][0].shape[1]]  # the actor's part (the env appends the critic's)
@@ -34,18 +36,22 @@ class Actor:
         return np.tanh(x) if self.out == "tanh" else np.clip(x, -1.0, 1.0)
 
     def save(self, path: Path) -> None:
-        path.write_text(json.dumps({"law": self.law, "act": self.act, "out": self.out,
+        path.write_text(json.dumps({"law": self.law, "act": self.act, "out": self.out, "box": self.box.tolist(),
                                     "layers": [[W.tolist(), b.tolist()] for W, b in self.layers]}))
 
     @classmethod
     def load(cls, path: Path) -> Actor:
         d = json.loads(Path(path).read_text())
-        return cls([(np.array(W), np.array(b)) for W, b in d["layers"]], d["act"], d.get("law"), d.get("out", "clip"))
+        return cls([(np.array(W), np.array(b)) for W, b in d["layers"]], d["act"], d.get("law"), d.get("out", "clip"),
+                   d.get("box", INTERIM.tolist()))  # actors saved before the box was recorded: the interim one
 
     def check(self, law: dict) -> Actor:
         """Refused unless trained on this law (the machine it will drive: rl/law.py's stamp)."""
         if self.law != law["inputs"]:
             raise RuntimeError(f"the actor was trained on law {self.law}, the machine's law is {law['inputs']}: retrain (rl.train)")
+        if not np.array_equal(self.box, BOX):
+            raise RuntimeError(f"the actor was trained in the region {self.box.tolist()}, the shield's is {BOX.tolist()} (rl/region.py "
+                               "REGION): retrain")
         return self
 
 

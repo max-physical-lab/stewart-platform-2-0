@@ -9,6 +9,12 @@ translation combine: the space is not convex), so BOX is the largest of those tr
 walks through: 12/12/8/8/8/6 (21 s). Deployment adds project() per
 tick (host/wallgate.py), so the real machine never leaves the certified space whatever the box says.
 
+The one interface: every consumer (env, oracle authority, baselines, actor) reads the region as BOX (half-widths
+about the base, pose order) or `unit` (an offset in boxes), and REGION names which: "interim" (the box above) or
+"certified" (space/box.py certify_box's asset web/assets/box.json: symmetric half-widths min(−lo, hi) per axis, an
+axis it did not certify held at home, 0). Swapping is REGION's one line; an actor carries the box it was
+trained in and is refused in another (rl/policy.py), and the bank's labels follow it (rl/bank.py authority).
+
     uv run python -m rl.region [--random 2048]       # writes design/out/rl/region.json
 
 Units: mm, deg; offsets from home (pose order x y z roll pitch yaw).
@@ -24,8 +30,33 @@ from pathlib import Path
 
 import numpy as np
 
-BOX = np.array([12.0, 12.0, 8.0, 8.0, 8.0, 6.0])  # ± about home
-OUT = Path(__file__).resolve().parent.parent / "design" / "out" / "rl" / "region.json"
+ROOT = Path(__file__).resolve().parent.parent
+INTERIM = np.array([12.0, 12.0, 8.0, 8.0, 8.0, 6.0])  # ± about home
+CERTIFIED = ROOT / "web" / "assets" / "box.json"  # space/boxrun.py's asset (claude/collide-opt)
+REGION = "interim"  # the shield's region: "interim" | "certified"
+POSE = ("x", "y", "z", "roll", "pitch", "yaw")
+OUT = ROOT / "design" / "out" / "rl" / "region.json"
+
+
+def certified(path: Path = CERTIFIED) -> np.ndarray:
+    """Symmetric half-widths (mm, deg) inside certify_box's [lo, hi] about home; an axis it does not hold: 0."""
+    d = json.loads(path.read_text())
+    half = np.zeros(6)
+    for ax, lo, hi in zip(d["axes"], d["lo"], d["hi"]):
+        half[POSE.index(ax)] = min(-lo, hi)
+    return half
+
+
+def region(kind: str = REGION) -> np.ndarray:
+    return {"interim": lambda: INTERIM.copy(), "certified": certified}[kind]()
+
+
+BOX = region()
+
+
+def unit(x: np.ndarray) -> np.ndarray:
+    """An offset from the base in boxes (an axis the region holds at home: 0)."""
+    return np.asarray(x, float) / np.where(BOX > 0, BOX, np.inf)
 
 
 def targets(box: np.ndarray, n_random: int, rng: np.random.Generator) -> np.ndarray:
@@ -40,8 +71,7 @@ def check(box: np.ndarray = BOX, n_random: int = 64, seed: int = 0) -> dict:
     from twin.space import server
 
     sp = server().space
-    home = np.asarray(json.loads((Path(__file__).resolve().parent.parent / "web" / "assets" / "motion_space.json")
-                                 .read_text())["home"]["pose"], float)
+    home = np.asarray(json.loads((ROOT / "web" / "assets" / "motion_space.json").read_text())["home"]["pose"], float)
     to = home + targets(box, n_random, np.random.default_rng(seed))
     plats = [sp.platform() for _ in to]
     for P in plats:
