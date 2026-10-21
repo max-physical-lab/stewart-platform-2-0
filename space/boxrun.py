@@ -173,7 +173,7 @@ def main(argv=None) -> dict:
                              initargs=(srv.signature, home, axes, own)) as ex:
         box = certify_box(srv.space, home, axes, limit, own,
                           Pool(ex, n, axes, home, limit, err["e"], err["rho"], own))
-    out = {"signature": srv.signature, "home": home, "err": err, "wall": "fast", "ladder": LADDER,
+    out = {"signature": srv.signature, "home": home, "err": dict(err), "wall": "fast", "ladder": LADDER,
            "depth": DEPTH, "limit": limit, **box,
            "assumed": "balls above e (ladder 2e, 4e) rest on FORM fitted at e and audited at 2e, 4e "
                       "(space/climbaudit.py), not proven: the same as the sliders' ranges"}
