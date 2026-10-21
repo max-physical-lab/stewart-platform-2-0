@@ -56,7 +56,7 @@
 ## 運算資源
 
 - **oscar 只跑即時 `twin`、RTF 量測與輕工作**；重工作一律走雲端：載入模擬堆疊的 process（含單檔 pytest）一律 `sh tools/lane.sh <n> <指令>`，它預設自動轉發暖機 AWS 箱；多工作經主 session 的 `tools/cloud-batch.sh` 佇列。
-- 計時：`SP2_LOCAL=1 sh tools/rtf.sh <cmd>`；小改動的速度 A/B 用 `host.perfab`。
+- 計時：`SP2_LOCAL=1 sh tools/rtf.sh <cmd>`；小改動的速度 A/B 用 `host.perfab`，動作空間（FAST 牆、網格測試）的 A/B 與判定雜湊用 `space.wallab`。
 - 雲端預算是**總花費**的手動上限（AWS 帳單＋未入帳的 ledger 估算，沒有時間概念；使用者手動上調；`sh tools/cloud-budget.sh` 查／`set`／`refresh`）；不要預先開箱（`cloud-up.sh` 由 lane／batch 代開）。felix 已於 2026-10-19 退役。
 - **Agent 與 session 不准停／終止 lane 箱**（不跑 `cloud-up.sh --down|--terminate|--force`、不直接 aws stop/terminate）：只有閒置看門狗與 `cloud-batch run` 的收尾能停；停著的 lane 箱由 lane／batch 自動開回來，不另開新箱（細節〈箱子的生命週期〉）。
 - 細節（槽數、排隊、cloud-*、felix 歷史）：[`docs/compute.md`](docs/compute.md)。

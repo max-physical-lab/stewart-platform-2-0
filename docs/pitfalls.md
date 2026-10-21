@@ -87,7 +87,7 @@
 - **一對的 slack 是兩件各自最大 slack 的和，不是兩者取大**（`space/collide.py` `Collider.pslack` = min(s_i + s_k, SLACK)）：兩件的網格可以各自往對方偏，所以網格距離與真實曲面距離最多差兩件之和；取 max 會讓兩個都凸出的面以真實間隙不到 CLEAR 的距離通過。同腿 self 對不加（設計接觸）。
 
 <a id="on-meshes"></a>
-- **網格距離比 margin 一律經 `on_meshes(margin, slack)`**：報告的每一對帶自己的 `slack`，消費端（`host/wayout.py` `rims`、`space/wall.py`、`design/coverage.py`）拿它換算，不准直接拿網格距離比 CLEAR，也不准統一加 SLACK（沒給 slack 時 `on_meshes(margin)` 才是最寬的 margin + SLACK，只給寬相用）。改了這條規則，`SLACK_RULE` 加一（進 `space/limits.py` `slacked` 與動作空間簽章）。
+- **網格距離比 margin 一律經 `on_meshes(margin, slack)`**：報告的每一對帶自己的 `slack`，消費端（`host/wayout.py` `rims`、`design/coverage.py`）拿它換算，不准直接拿網格距離比 CLEAR，也不准統一加 SLACK（沒給 slack 時 `on_meshes(margin)` 才是最寬的 margin + SLACK，只給寬相用）。改了這條規則，`SLACK_RULE` 加一（進 `space/limits.py` `slacked` 與動作空間簽章）。
 
 <a id="numba"></a>
 ## numba 與位元重現

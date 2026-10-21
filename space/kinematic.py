@@ -1,4 +1,4 @@
-"""The kinematic side of the motion space (web/motion/kinematic.js): what
+"""The kinematic side of the motion space: what
 needs no meshes.
   IK closes on the tracked branch (space/platform.py, no branch jump)
   every joint inside its swept range, and every partner range (space/limits.py)

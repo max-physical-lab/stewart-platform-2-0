@@ -1,4 +1,4 @@
-"""The machine's symmetry (web/motion/symmetry.js): the legs sit 3-fold about
+"""The machine's symmetry: the legs sit 3-fold about
 the plate's axis (rotation by 120°: legs 0→2→4 and 1→3→5) and in mirror
 pairs across x = 0 (0↔1, 2↔5, 3↔4). The poses and cranks of one are the
 poses and cranks of another, so a pose the search found for one leg is a

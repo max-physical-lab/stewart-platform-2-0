@@ -1,6 +1,5 @@
 """The legs' closed-form IK and forward chain as compiled scalar kernels
-(numba): the former web/kin/leg.js line by line (deleted with the
-browser's IK), so a solve costs microseconds, not numpy's per-call
+(numba), so a solve costs microseconds, not numpy's per-call
 overhead (~150 small array operations: ~0.9 ms).
 
 Arrays per leg (space/kin.Legs builds them): P, W 6×3 joint points and unit
@@ -96,8 +95,13 @@ def _rot(w, q, R):
 @njit()
 def forward(P, W, q, R, t):
     """Body transforms T_k = screw(J1,q1)·…·screw(Jk,qk) -> R 6×3×3, t 6×3 (filled)."""
-    S, st = np.empty((3, 3)), np.empty(3)
-    for k in range(6):
+    _chain(P, W, q, R, t, 0, 6, np.empty((3, 3)), np.empty(3))
+
+
+@njit()
+def _chain(P, W, q, R, t, k0, k1, S, st):
+    """forward's bodies k0 … k1 − 1 (those before k0 already in R, t), on scratch S, st: the same sums."""
+    for k in range(k0, k1):
         _rot(W[k], q[k], S)
         for i in range(3):  # screw: rotate about the line through P[k]
             st[i] = P[k, i] - (S[i, 0] * P[k, 0] + S[i, 1] * P[k, 1] + S[i, 2] * P[k, 2])
@@ -141,14 +145,17 @@ def _pk2_nearest(w1, w2, p, q, prev0, prev1):
     return ba, bb, best < math.inf, g2
 
 
+@njit(inline="always")
+def _abt(A, B, i, j):
+    """(A·Bᵀ)[i, j]."""
+    return A[i, 0] * B[j, 0] + A[i, 1] * B[j, 1] + A[i, 2] * B[j, 2]
+
+
 @njit()
 def _rot_dist(A, B):
-    M = np.empty((3, 3))
-    for i in range(3):
-        for j in range(3):
-            M[i, j] = A[i, 0] * B[j, 0] + A[i, 1] * B[j, 1] + A[i, 2] * B[j, 2]
-    s = math.sqrt((M[2, 1] - M[1, 2]) ** 2 + (M[0, 2] - M[2, 0]) ** 2 + (M[1, 0] - M[0, 1]) ** 2) / 2
-    return math.atan2(s, (M[0, 0] + M[1, 1] + M[2, 2] - 1) / 2)
+    s = math.sqrt((_abt(A, B, 2, 1) - _abt(A, B, 1, 2)) ** 2 + (_abt(A, B, 0, 2) - _abt(A, B, 2, 0)) ** 2
+                  + (_abt(A, B, 1, 0) - _abt(A, B, 0, 1)) ** 2) / 2
+    return math.atan2(s, (_abt(A, B, 0, 0) + _abt(A, B, 1, 1) + _abt(A, B, 2, 2) - 1) / 2)
 
 
 @njit()
@@ -156,11 +163,11 @@ def gimbal(P, W, ref, a, rc, r1, Rt, prev, q, work):
     """The upper gimbal [Rr, R2, R3] taking the rod, set by the lower joints
     (a, rc, r1), to the mount at Rt, nearest prev -> q filled (all six), (ok,
     its PK2's discriminant). Exact only where the lower joints close the loop
-    (solve_leg)."""
-    S, G, A, B, M, R, t, _ = work
+    (solve_leg). Leaves bodies 0–2 in work's R, t (solve_leg chains on from them)."""
+    S, G, A, B, M, R, t, _, C, st = work
     q[:] = 0.0
     q[0], q[1], q[2] = a, rc, r1
-    forward(P, W, q, R, t)
+    _chain(P, W, q, R, t, 0, 3, C, st)  # the rod's: the gimbal's bodies follow from it (solve_leg _chain from 3)
     _mtm(R[2], Rt, G)  # Rot(Rr)·Rot(R2)·Rot(R3) must equal G
     u0, u1, ok, g2 = _pk2_nearest(W[3], W[4], W[5], _mv(G, W[5]), prev[3], prev[4])
     if not ok:
@@ -189,7 +196,7 @@ def solve_leg(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, Rt, tt, prev, 
     the branch taken — the crank's reach (h² − k²)/2h, the lower pair's and the
     gimbal's discriminants + G2_TOL; −inf past the first that fails (reach's
     own bits on branch ±1 and a finite prev)."""
-    S, G, A, B, M, R, t, qq = work
+    S, G, A, B, M, R, t, qq, C, st = work
     q[:] = prev
     res[0], res[1], res[2] = -math.inf, -math.inf, -math.inf
     ut = _add(_mv(Rt, upper), tt)
@@ -219,7 +226,7 @@ def solve_leg(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, Rt, tt, prev, 
     res[2] = g2 + G2_TOL
     if not ok:
         return False, 0, False
-    forward(P, W, qq, R, t)
+    _chain(P, W, qq, R, t, 3, 6, C, st)  # bodies 0–2: gimbal's, from the same joints
     pe = _sub(_add(_mv(R[5], upper), t[5]), ut)
     if not (math.sqrt(_dot(pe, pe)) < POS_TOL and _rot_dist(Rt, R[5]) < ROT_TOL):
         return False, 0, False
@@ -230,7 +237,7 @@ def solve_leg(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, Rt, tt, prev, 
 @njit()
 def _work():
     return (np.empty((3, 3)), np.empty((3, 3)), np.empty((3, 3)), np.empty((3, 3)), np.empty((3, 3)),
-            np.empty((6, 3, 3)), np.empty((6, 3)), np.empty(6))
+            np.empty((6, 3, 3)), np.empty((6, 3)), np.empty(6), np.empty((3, 3)), np.empty(3))
 
 
 @njit()
@@ -248,6 +255,7 @@ def solve_legs(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, Rt, tt, prev,
 @njit()
 def forward_legs(P, W, q, R, t):
     """q B×6×6 -> R B×6×6×3×3, t B×6×6×3 (filled)."""
+    S, st = np.empty((3, 3)), np.empty(3)
     for n in range(q.shape[0]):
         for i in range(6):
-            forward(P[i], W[i], q[n, i], R[n, i], t[n, i])
+            _chain(P[i], W[i], q[n, i], R[n, i], t[n, i], 0, 6, S, st)

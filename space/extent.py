@@ -1,4 +1,4 @@
-"""Extremes of the motion space (web/motion/extent.js): the largest value of
+"""Extremes of the motion space: the largest value of
 an objective over the poses reachable from zero (pose 0), by a pattern
 search that slides along the boundary — a local optimum, so a lower bound
 of the true extreme. From the current pose: push along the objective's

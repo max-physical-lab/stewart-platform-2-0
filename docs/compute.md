@@ -35,6 +35,7 @@ sh tools/lane.sh [-m GB] <n> <指令…>
 
 - RTF/計時量測一律 `sh tools/rtf.sh <cmd>`（獨占、不 nice、等安靜）：`lockf /tmp/sp2-rtf.lock` 全機一次一個（等待者印持有者）、不 nice 並以 `taskpolicy -t 0 -l 0` 要最高 QoS（nice 10 會被排到效率核，同一核心 110 µs/step 對 P 核 56）、等 1 分鐘 load < P 核數（`--quiet-min`，預設 5 分鐘，逾時警告後照跑）、stderr 與環境記錄 load 前後／twin :8710 是否閒置／其他 sim process、固定 `SP2_LOCAL=1 SP2_WORKERS=1` 不轉雲端。
 - 成對的速度 A/B：`SP2_LOCAL=1 sh tools/rtf.sh uv run python -m host.perfab <base ref> [mode …] [--sessions 2] [--window 0.05]`（`host/perfab.py`）：小改動（幾 µs/tick）要用它證明，不要拿兩次 perfmodes 的數字相減——load 2–3 時同一模式跑兩次就差 ±5 µs/tick。base 是 ref 的暫時 worktree（共用本工作樹的 web/assets），兩邊各一個常駐行程、同一個確定性的 session，perfmodes 計時的 3 s 切成 0.05 s 的窗、ABBA 輪流跑，每窗的差 B − A 是一個樣本；印出兩邊的 µs/tick、差，與各窗差的中位數及其 95 % 區間（sign test，分布無關）；total、kernel、Python 分開，並比對兩邊結尾的 digest。解析度（2026-10-20，load 2.1–3.6、twin 忙）：A/A 空跑的 total 區間 ±2.5 µs、kernel ±1 µs（120 窗）；c6c8c1f 的 Balance Python −2.4 [−5.0, −0.7] µs/tick 可分辨。每多 4 倍 sessions 區間約減半。
+- 動作空間的 A/B 與判定雜湊：`sh tools/rtf.sh uv run python -m space.wallab <base ref> [--rounds 6]`（`space/wallab.py`）：兩邊各一個常駐行程，在同一組 FAST 牆的工作上輪流跑（串流事件、ranges、從 home 的射線投影，加網格測試的 walk）；每個 check／probe 的姿態、停止原因、通過時的關節、誤差球的擺幅與比值、IK 狀態與擺位都進雜湊，行為不變的改寫要 `identical`（規則 8 的軌跡雜湊），速度看各項每個 check 的成對差中位數與 95 % 區間（≥ 6 輪）。
 
 ## 雲端箱（AWS Graviton）
 

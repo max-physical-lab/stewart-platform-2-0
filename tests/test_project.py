@@ -10,7 +10,7 @@ import pytest
 
 from host.live import Live
 from host.safety import Safety
-from space.project import project, ranges
+from space.project import project, project_many, ranges
 from space.space import FAST, run
 from twin.space import server
 from tests.built import home
@@ -113,3 +113,32 @@ def test_a_box_bounds_the_walks_its_ends_free(raw, home_ranges):
     far[k] += 60
     r = run(ranges(sp, P, home(), (home() - near, far)))
     assert abs(r["hi"][k] - home_ranges["hi"][k]) < 0.02 and r["why"]["hi"][k]
+
+
+def test_project_many_is_project_per_platform(raw):
+    """An RL batch's clamp: each platform projected as project alone would, each left at its pose; a
+    malformed batch refused."""
+    sp, _ = raw
+    rng = np.random.default_rng(4)
+    targets = home() + rng.normal(0, 1, (4, 6)) * [30, 30, 20, 10, 10, 15]
+    starts = [home(), home() + [5, -8, 3, 2, -1, 6], home(), [0.0] * 6]  # each env from its own pose
+    many, one = [sp.platform() for _ in targets], [sp.platform() for _ in targets]
+    for P, s in zip(many + one, starts + starts):
+        assert sp.check(P, s, FAST)["stop"] is None
+    got = project_many(sp, many, targets)
+    for n, (P, to) in enumerate(zip(one, targets)):
+        want = project(sp, P, to)
+        assert np.array_equal(got["pose"][n], want["pose"]) and got["u"][n] == want["u"]
+        assert got["reached"][n] == (want["stop"] is None) and (got["stop"][n] is None) == (want["stop"] is None)
+        assert np.array_equal(many[n].last(), P.last())
+    assert not got["reached"].all(), "some targets are past the wall"
+    with pytest.raises(ValueError):
+        project_many(sp, many, targets[:2])
+    before = [P.last() for P in many]
+    with pytest.raises(ValueError):  # refused before any platform moves
+        project_many(sp, many, np.vstack([targets[:3], [np.nan] * 6]))
+    assert all(np.array_equal(P.last(), b) for P, b in zip(many, before))
+    with pytest.raises(ValueError):
+        project_many(sp, [many[0], many[0]], targets[:2])
+    empty = project_many(sp, [], [])
+    assert empty["pose"].shape == (0, 6) and empty["reached"].shape == (0,)

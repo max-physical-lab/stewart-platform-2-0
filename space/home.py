@@ -1,4 +1,4 @@
-"""Home (web/motion/home.js): the pose the platform rests at between motions —
+"""Home: the pose the platform rests at between motions —
 where it has the most room to tilt (roll and pitch: what a balanced ball and
 an aimed camera need). The CAD pose, pose 0 ("zero"), is only the
 coordinates' origin and the IK branch's reference. By the legs' three-fold

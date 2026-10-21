@@ -1,4 +1,4 @@
-"""Which part pairs can collide, and what decides them (web/collide/pairs.js).
+"""Which part pairs can collide, and what decides them.
 
 Every part belongs to a rigid body of the mechanism: S, everything that
 does not move (the frame and every leg's drive), P, the plate with every

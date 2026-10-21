@@ -1,5 +1,4 @@
-"""Triangle–triangle intersection segments, vectorized (the contact rule of
-web/collide/engine.js, three-mesh-bvh's ExtendedTriangle.intersectsTriangle):
+"""Triangle–triangle intersection segments, vectorized (the contact rule):
 two triangles penetrate where each crosses the other's plane and the two
 crossings overlap along the planes' common line; that overlap is the
 contact segment. Coplanar triangles and a single shared point are touching,
@@ -16,8 +15,7 @@ ON = 1e-10  # mm: a vertex this close to the other plane lies on it
 
 
 def _normal(T):
-    """Unit normals; nan for a zero-area facet (it then meets nothing: three-mesh-bvh
-    reports a spurious contact for one, a deliberate difference)."""
+    """Unit normals; nan for a zero-area facet (it then meets nothing)."""
     n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
     with np.errstate(invalid="ignore", divide="ignore"):
         return n / np.linalg.norm(n, axis=1, keepdims=True)

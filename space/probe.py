@@ -1,4 +1,4 @@
-"""The collider's boolean side (web/collide/probe.js): probe(state), the first
+"""The collider's boolean side: probe(state), the first
 violation or None — the motion space's mesh test: boolean queries that stop
 at the first hit; under the operational error, space/drift.py's certificates.
 
@@ -27,7 +27,7 @@ table (space/clearance.py: every cell its joints can reach over the ball
 clears its base). Its Gilbert runs longer (REFINE) than the screen's, so it
 can clear a pair the screen cannot (phase 2 on felix: 23 of 300 ray stops);
 the mesh test tries it on every pair the screen leaves, from the same broad
-phase (nbprobe.boxed), so a pose the fast test passes the mesh test passes
+phase (nbbroad.boxed), so a pose the fast test passes the mesh test passes
 by construction (the one wall's inner side: host/safety.py). It reads
 nothing remembered, so its verdict is the pose's by construction.
 """
@@ -41,7 +41,8 @@ from .bvh import Transforms
 from .collide import CLEAR, Collider
 from .cleartables import Tables
 from .drift import GILBERT, Drift
-from .nbprobe import boxed, first
+from .nbbroad import Grouped, boxed
+from .nbprobe import first
 from .need import Later, finish
 
 REACH = 3.0  # mm: a distance query looks this far past the need, so a pair well apart stays clear that long
@@ -64,7 +65,7 @@ class Probe:
         self.seen_leaf = np.full((n, 2), -1, np.int64)  # the trees' last short leaf pair (k's node, i's)
         self.culprit = -1  # the pair that hit last: tried first (a bisection keeps hitting it)
         self._bolted = {}
-        self._meshed = {}  # the pairs the meshes decide (per tables' use)
+        self._meshed, self._groups = {}, {}  # the pairs the meshes decide (per tables' use), by slot pair
         self._out = np.empty(n, np.int64)  # the error ball's broad phase (both tests)
         self.c_whole, self.r_whole = self.drift.c_whole, self.drift.r_whole
         self._w = nbscreen.scratch()
@@ -94,14 +95,11 @@ class Probe:
         m = np.linalg.norm(v)
         return d, (R[i].T @ (v / m) if m > 1e-6 else None)
 
-    def _rel(self, R, t, i, k):
-        return R[i].T @ R[k], R[i].T @ (t[k] - t[i])
-
     def remember(self, n, d, axis, R, t):
         i, k = self.C.pairs[n][:2]
         self.seen_d[n] = d
         self.seen_ax[n] = np.nan if axis is None else axis
-        self.seen_R[n], self.seen_t[n] = self._rel(R, t, i, k)
+        self.seen_R[n], self.seen_t[n] = R[i].T @ R[k], R[i].T @ (t[k] - t[i])  # k's placement in i's frame
 
     def bolted_hit(self, margin):
         """Mount–mount pairs at their bolted placement, once per margin (between the true surfaces): the first
@@ -127,7 +125,7 @@ class Probe:
 
     @classmethod
     def of(cls, collider) -> "Probe":
-        """The collider's one probe: every space on it shares its memory and culprit (as the JS collider)."""
+        """The collider's one probe: every space on it shares its memory and culprit."""
         if getattr(collider, "_probe", None) is None:
             collider._probe = cls(collider)
         return collider._probe
@@ -162,12 +160,12 @@ class Probe:
             return fixed
         D = self.drift.at_ball(state, *C.placement.ball_states(err["ball"]), err["ratio"], err["rigid"]) if err else None
         R, t = C.placed(state)
-        among = self._among((limits is not None, partners))
-        if D is not None:  # one broad phase for both tests (space/nbprobe.py), so the mesh test's pairs are the fast one's
+        among = self._among(key := (limits is not None, partners))
+        if D is not None:  # one broad phase for both tests (space/nbbroad.py), so the mesh test's pairs are the fast one's
             if not np.isfinite(D.pad).all():  # boxes grown by NaN overlap nothing: they would pass every pair
                 raise RuntimeError("probe: the error ball's pads are not finite (a NaN pose or ratio)")  # not a refusal
             n = boxed(np.ascontiguousarray(R), np.ascontiguousarray(t), C.corners, on / 2 + D.pad, C.I, C.K,
-                      among, self._out)
+                      self._out, *self._groups[key].args)
             cand = self._out[:n].copy()
             if fast:
                 return self._bounded(cand, B, D, state.leg_q, err["dq"])
@@ -205,6 +203,7 @@ class Probe:
             C = self.C
             tabled = (C.joint >= 0) | (C.partner & key[1]) if key[0] else np.zeros(len(C.pairs), bool)
             self._meshed[key] = np.flatnonzero(~C.mount & ~tabled).astype(np.int64)
+            self._groups[key] = Grouped(C.slot, C.I, C.K, self._meshed[key])  # by slot pair: boxed's first pass
         return self._meshed[key]
 
     def _first(self, order, B, D: Drift, q, dq) -> int:
@@ -212,7 +211,8 @@ class Probe:
         C = self.C
         return first(np.ascontiguousarray(order, np.int64), C.I, C.K, B, D.R, D.t, D.rr, D.pad,
                      D.c_whole, D.r_whole, D.cH, D.coff, D.pc, D.pr, D.pn, *D.cT, D.cnodes, D.eps, GILBERT,
-                     *self.tables.args, np.ascontiguousarray(q, float), np.ascontiguousarray(dq, float))
+                     *self.tables.args, np.ascontiguousarray(q, float), np.ascontiguousarray(dq, float),
+                     D.cgraph.args)
 
     def _bounded(self, order, B, D, q, dq):
         """The pairs by the bounds alone (fast, space/nbprobe.py): the first whose
@@ -232,8 +232,8 @@ class Probe:
         The memory only skips work: each shortcut implies the fresh test
         d ≥ base + more (bound ≤ the pads; far and any slab gap ≤ d), so a
         verdict is a function of the pose and the error alone, never of what
-        was asked before (the JS also passed on a remembered axis's own
-        closure, s0 − s1 ≥ base: an answer that depended on history)."""
+        was asked before (passing on a remembered axis's own closure,
+        s0 − s1 ≥ base, would be an answer that depends on history)."""
         at = np.flatnonzero(order == self.culprit)
         if len(at):
             c = at[0]

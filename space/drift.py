@@ -1,27 +1,27 @@
-"""The operational error on the meshes (web/collide/drift.js; space/error.py
-has the pose side): how close two parts can come over the error ball around
-a pose, cheapest certificate first. Each is a lower bound on the pair's
+"""The operational error on the meshes (space/error.py has the pose side):
+how close two parts can come over the error ball around a pose, cheapest
+certificate first. Each is a lower bound on the pair's
 distance anywhere in the ball: every point of a part bounded by its own
 fall over the ball's states (space/nbfall.py), past second order by the
 ratio of the joints that carry the two parts (space/error.py ratios: a
 part's body's, the plate's and the mounts' the ball's own turn).
   pad[i]: part i's whole bounding sphere carried in the world (the broad
     phase: a pair farther apart than base + pad[i] + pad[k] is clear);
-  bound(i, k, base): how far the pair can close in — the pieces of one part
+  the pieces' bound: how far the pair can close in — the pieces of one part
     (≤ 2^DEPTH spheres over its triangles) near the other, carried by their
-    placement relative to it: a bound on any motion, sliding included, but
-    blind to direction;
+    placement relative to it (nbgeom.within): a bound on any motion, sliding
+    included, but blind to direction;
   slab(i, k, axis): the pair's gap along a direction fixed in part i — the
     support of k's convex hull less i's, a lower bound on their distance at
     any placement — here and its lower bound over the ball, hull vertex by
     hull vertex (so it holds where the lowest vertex changes);
-  separate(i, k): an axis for the slab from the hulls alone (Gilbert);
+  an axis for the slab from the hulls alone (Gilbert, nbgeom.separate);
   least(i, k, base): the two parts' triangle trees walked together, spheres
     and node slabs (space/nbtree.py) — the last resort and the tightest: it
     sees the near features themselves, not the hulls.
-The probe runs pad, the memory's slab, bound and separate compiled in one
-kernel per pair (space/nbscreen.py); the methods here are that chain one
-call at a time (tests, tests/test_space_screen.py's reference).
+The probe runs pad, the memory's slab, the pieces' bound and Gilbert compiled
+in one kernel per pair (space/nbscreen.py, space/nbprobe.py); slab, least and
+witness here are the mesh test's calls past it (space/probe.py _mesh).
 Spheres and hulls are in CAD coordinates; transforms are (R, t).
 """
 
@@ -36,6 +36,7 @@ from source.jitcache import fresh
 from . import nbgeom as nb
 from . import nbtree
 from .ik import njit
+from .nbclimb import Graph
 from .nbfall import NS
 from .nbtree import Packed
 
@@ -118,6 +119,7 @@ class Drift:
         chulls = [hull_points(p["cert"][0]) for p in self.parts]
         self.cH = np.ascontiguousarray(np.concatenate(chulls))
         self.coff = np.concatenate([[0], np.cumsum([len(h) for h in chulls])])
+        self.cgraph = Graph(self.cH, self.coff)  # their vertex graphs: Gilbert's support points climbed (nbclimb)
         self.cT = nbtree.pack([nbtree.build(p["cert"][0], p["cert"][1]) for p in self.parts])
         self.cnodes = np.diff(np.append(self.cT[7], len(self.cT[1])))
         self.eps = np.array([p["cert"][2] for p in self.parts], float)
@@ -127,16 +129,10 @@ class Drift:
                               for s in collider.slot])  # (leg, body crank … mount), or (−1, ·): the frame, the plate
         self.group = np.unique(collider.slot, return_inverse=True)[1].ravel()  # a slot's parts: one placement, one ratio
 
-    def at(self, st, ball_states, ratio, rigid):
-        """The ball around state st (ball_states: the placements at its other
-        states, space/nbfall.py; ratio: each body's 6×6, rigid: the plate's,
-        space/error.py slack) -> self, ready for pad/bound/slab/separate/least."""
-        R, t = np.stack([s.R for s in ball_states]), np.stack([s.t for s in ball_states])
-        return self.at_ball(st, R, t, ratio, rigid)
-
     def at_ball(self, st, R, t, ratio, rigid):
-        """at, the ball's other states as slot arrays (R B×slots×3×3, t B×slots×3:
-        space/platform.py Placement.ball_states)."""
+        """The ball around state st, its other states as slot arrays (R B×slots×3×3, t B×slots×3:
+        space/platform.py Placement.ball_states; ratio: each body's 6×6, rigid: the plate's,
+        space/error.py slack) -> self, ready for pad/slab/least."""
         if len(R) + 1 != NS:  # the kernels' scratch (nbscreen, nbgeom) holds NS states
             raise ValueError(f"Drift: {len(R) + 1} states, want the pose and its ball's {NS - 1}")
         n = len(st.R)  # _gather reads unchecked: the slot arrays must agree
@@ -162,25 +158,11 @@ class Drift:
             self._rels[key] = nb.rel(self.R, self.t, i, k)
         return self._rels[key]
 
-    def bound(self, i, k, base: float = 0.0) -> float:
-        """How far parts i and k can close in over the ball (mm): k held in i's
-        frame, i in k's, or both carried in the world, whichever is least."""
-        R, t = self.rel(i, k)
-        Ri, ti, rr = *nb.inverse(R, t), self._rr(i, k)
-        return min(self.pad[i] + self.pad[k], nb.within(self.pc, self.pr, self.pn, i, k, R, t, base, rr),
-                   nb.within(self.pc, self.pr, self.pn, k, i, Ri, ti, base, rr))
-
     def slab(self, i, k, axis) -> tuple:
         """Gap of i and k along `axis` (unit, fixed in i's CAD frame, i toward k)
         -> (gap here, its lower bound over the ball); gap ≤ distance."""
         R, t = self.rel(i, k)
         return nb.slab(self.H, self.off, i, k, np.asarray(axis, float), R, t, self._rr(i, k))
-
-    def separate(self, i, k):
-        """The direction from i's convex hull to k's here (Gilbert), or None where they overlap."""
-        R, t = self.rel(i, k)
-        v, ok = nb.separate(self.H, self.off, i, k, R[0], t[0], GILBERT)
-        return v if ok else None
 
     def least(self, i, k, base: float, early: bool = True, leaf=None) -> float:
         """A lower bound on the pair's distance over the ball from their

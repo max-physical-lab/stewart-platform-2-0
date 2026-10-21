@@ -1,7 +1,7 @@
-"""Part-level collision at any platform state (web/collide/engine.js) on coal:
-exact triangle meshes in oriented-box BVHs (OBBRSS), so a part tilted in
-the CAD frame prunes as well as an aligned one (three-mesh-bvh's
-axis-aligned boxes needed per-part frames and split facets for that).
+"""Part-level collision at any platform state on coal: exact triangle
+meshes in oriented-box BVHs (OBBRSS), so a part tilted in the CAD frame
+prunes as well as an aligned one (axis-aligned boxes need per-part frames
+and split facets for that: docs/pitfalls.md#obb-bvh).
 
 Every pair of parts that can move relative to each other (space/pairs.py)
 is tested on its meshes: triangle–triangle intersections give contact

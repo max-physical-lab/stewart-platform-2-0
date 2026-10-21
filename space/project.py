@@ -13,7 +13,8 @@ passing samples, at most COVER·e apart in the ball's own measure
 most the sum of their changes), lies in one of their balls, so it is
 feasible too: nothing between samples to miss, no kinematic march first.
 The first sample that fails is bisected to TOL.
-project(sp, P, to): walk's result, run through.
+project(sp, P, to): walk's result, run through; project_many: N platforms, N
+targets (an RL batch).
 ranges(sp, P, pose, box): per pose axis, the connected interval [lo, hi]
 around pose with the other five fixed: the walks along the axis both ways,
 each at most to the box's end (a slider's track: an end the walk reaches is
@@ -141,6 +142,23 @@ def project(sp, P, to) -> dict:
     u, stop} (P ends there): for the stream, scripts and an RL action's clamp."""
     from .space import FAST, run
     return run(sp.walk(P, np.asarray(to, float), meshes=FAST))
+
+
+def project_many(sp, platforms, targets) -> dict:
+    """project for N platforms at once (an RL batch's action clamp: each env walks its own platform, its IK
+    branch; distinct objects) -> {pose N×6, u N, reached N (no stop), stop [N: the stop, None where reached]};
+    each platform ends at its pose. One verdict per platform, each project's (the batch only shares the call).
+    A malformed batch is refused before any platform moves."""
+    platforms, targets = list(platforms), np.asarray(targets, float)
+    if targets.size == 0:
+        targets = targets.reshape(0, 6)
+    if targets.ndim != 2 or targets.shape[1] != 6 or len(targets) != len(platforms):
+        raise ValueError(f"project_many: {len(platforms)} platforms, targets {targets.shape}: want N×6 for N")
+    if not np.isfinite(targets).all() or sp.err is None or len({id(P) for P in platforms}) != len(platforms):
+        raise ValueError("project_many: want finite targets, a Space with the error ball, distinct platforms")
+    out = [project(sp, P, to) for P, to in zip(platforms, targets)]
+    return {"pose": np.array([r["pose"] for r in out]).reshape(-1, 6), "u": np.array([r["u"] for r in out]),
+            "reached": np.array([r["stop"] is None for r in out], bool), "stop": [r["stop"] for r in out]}
 
 
 def ranges(sp, P, pose, box=None):

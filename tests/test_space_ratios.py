@@ -46,7 +46,7 @@ def test_each_part_takes_its_bodys_ratio():
     C = Collider(scene)
     st = C.placement.cad_state()
     ratio = np.arange(36, dtype=float).reshape(6, 6) / 100
-    D = Drift(C).at(st, [st] * 27, ratio, RIGID)
+    D = Drift(C).at_ball(st, np.stack([st.R] * 27), np.stack([st.t] * 27), ratio, RIGID)
     rr = dict(zip((p["name"] for p in C.parts), D.rr))
     assert rr["legs/leg_3/crank/hub"] == ratio[3, 0] and rr["legs/leg_2/fork/half_a"] == ratio[2, 4]
     assert rr["legs/leg_5/rod_yoke/clamp_a"] == ratio[5, 3] and rr["legs/leg_1/mount/core"] == ratio[1, 5]

@@ -1,4 +1,4 @@
-"""The motion space (web/motion/space.js): every pose the platform can take,
+"""The motion space: every pose the platform can take,
 reached continuously from zero (pose 0).
   feasible = the kinematic constraints (space/kinematic.py)
            ∧ no part contact outside a joint's bearing zone

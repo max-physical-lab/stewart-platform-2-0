@@ -10,7 +10,7 @@ import pytest
 from host.wallgate import WallGate
 from host.live import Live
 from host.safety import Safety
-from space.wall import rays
+from tests.rays import rays
 from twin.space import Space
 from tests.built import home
 
@@ -76,7 +76,7 @@ def test_a_refused_start_ends_the_stream_an_old_ones_refusal_does_not(safety):
 def _between(safety):
     """A pose just past the fast wall the mesh test still passes (pointwise: its
     walk certifies balls, so it stops short of it too; the walls part by ≤ 0.02 mm).
-    Found on the first of space.wall's rays whose fast stop has one (the assets decide which)."""
+    Found on the first of tests/rays.py's rays whose fast stop has one (the assets decide which)."""
     s = Space(safety.srv)  # the fast wall's platform of its own (Safety's stream platform is the wall's)
     for ray in rays(24, 11):
         target = home() + 200 * ray

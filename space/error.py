@@ -1,4 +1,4 @@
-"""The operational error (web/motion/error.js): the machine's true pose differs
+"""The operational error: the machine's true pose differs
 from the command (tracking, homing residual, backlash) by up to e of part
 motion, |Δc| + rho·angle (mm; c the plate's rotation center). A pose belongs
 to the motion space only if every pose of that ball is feasible with the

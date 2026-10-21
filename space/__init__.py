@@ -1,6 +1,5 @@
 """The machine's geometry in Python: kinematics, exact-mesh collision and
-(phase by phase) the motion space, replacing web/kin, web/collide and
-web/motion so that Python owns every simulation duty and the pages only
+the motion space: Python owns every simulation duty and the pages only
 render (docs/architecture.md).
 
   scene     web/assets: meshes from model.glb, catalog, rig
