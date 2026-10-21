@@ -134,7 +134,8 @@ def close(nodes: Nodes, lo, axes, e, rho, own) -> tuple[bool, int, object]:
 
 
 class Closer:
-    """Base cells -> [(closed, cells, why: the failing node's stop or None)], one Nodes kept across calls."""
+    """Base cells -> [(closed, cells, why: the failing node's stop or None)] in order, up to the first failing
+    one (certify_box's run protocol), one Nodes kept across calls."""
 
     def __init__(self, sp, home, axes, own):
         if sp.err is None:
@@ -148,6 +149,8 @@ class Closer:
         for c in cells:
             ok, m, key = close(self.nodes, c, self.axes, self.e, self.rho, self.own)
             out.append((ok, m, None if ok else _why(self.nodes, key)))
+            if not ok:  # a face stops at its layer's first failing cell: the rest are not asked
+                break
         return out
 
     def checks(self) -> int:
@@ -157,7 +160,7 @@ class Closer:
 def certify_box(sp, home, axes=AXES[:5], limit=(25, 25, 25, 12, 12), own=True, run=None) -> dict:
     """The box on `axes` around home, grown face by face to at most `limit` (mm, deg, per axis) ->
     {axes, lo, hi (mm, deg from home), faces: {"x-": stop or "limit", ...}, base (half-widths), own, nodes,
-    cells}. run: base cells -> [(closed, cells, why)] and .checks() (space/boxrun.py spreads it over
+    cells}. run: base cells -> [(closed, cells, why)] in order up to the first failing one, and .checks() (space/boxrun.py spreads it over
     processes; default here, serially). A face's stop is its layer's first failing cell in order, so the box
     does not depend on how run splits the work."""
     if sp.err is None:

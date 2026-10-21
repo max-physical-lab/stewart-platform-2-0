@@ -28,9 +28,14 @@ def test_a_box_holds_to_the_oracle_and_is_its_own_whatever_the_split():
     whole = box.certify_box(sp, home, axes, limit)
     one = box.Closer(sp, home, axes, True)
 
-    class Split:  # each layer in odd pieces, one cell at a time
+    class Split:  # each layer in odd pieces, one cell at a time, to the first failing one
         def __call__(self, cells):
-            return [r for c in cells for r in one([c])]
+            out = []
+            for c in cells:
+                out += one([c])
+                if not out[-1][0]:
+                    break
+            return out
 
         def checks(self):
             return one.checks()
