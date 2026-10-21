@@ -2,7 +2,7 @@
 collidable body pair whose relative pose depends on at most two joints — through the frame (a crank and a
 drive or the frame: A; a crank_yoke and the world, two legs' cranks: A, Rc / A_i, A_j) or along one leg (bodies
 two joints apart) — swept over those joints' whole ranges in the model (a joint the model does not limit: a
-full turn; a limited one widened by SOFT, the limit's give), the rest of the chain wherever it is: their
+full turn; a limited one widened by SOFT, past the soft limit's give), the rest of the chain wherever it is: their
 relative pose does not depend on it. Not the plate's side (a pair through P needs the plate's pose, the loop:
 balance/through.py `apart` is the gate that would accept these, with the rebuild).
 
@@ -13,7 +13,7 @@ The proof, per cell of the joints' box (center q, half-widths h): every proxy po
   two, on two bodies:    each body's own one-joint bound
 so dist(cell) ≥ dist(q) − (bound of i + bound of k) − TOL (dist: mj_geomDistance between the convex proxies,
 GJK within its tolerance: TOL above it). A cell whose bound is positive is clear; one whose center touches
-(dist ≤ 0) disproves the pair; else it splits (the joint whose term is largest), to DEPTH; a pair is apart
+(dist ≤ 0) disproves the pair; else it splits (its widest joint), to DEPTH; a pair is apart
 when every cell clears. A distance to an axis is convex, so its maximum over a convex proxy is at a vertex.
 
     uv run python -m balance.sweep [xml]   (prints the proven pairs; with_excludes writes them into an MJCF)"""
@@ -35,7 +35,8 @@ from space.pairs import _node
 from .through import collidable, member
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
-SOFT = math.radians(1.0)  # a limited joint's range widened by its soft limit's give (tests: R1 0.1° at rest)
+SOFT = math.radians(10.0)  # a limited joint's range widened by its soft limit's give (0.1° at rest; the pairs
+# it proves stay apart to 30°: the margin under impact)
 TOL = 2e-6  # m: GJK's distance error allowed for (MuJoCo's convex distance is within ~1e-9 m; 2 µm above it)
 DEPTH = 18  # splits of a pair's box at most (a cell of a full turn split 18 times: 0.0014°)
 
@@ -151,7 +152,8 @@ def proven_apart(m, rig) -> dict:
             if r and r[0]:
                 names = ", ".join(m.joint(j).name for j in r[3])
                 out[(m.body(ba).name, m.body(bb).name)] = \
-                    f"swept over {names} (model ranges, unlimited: a full turn): {r[1]} cells, closest {r[2] / 1e-3:.2f} mm"
+                    f"swept over {names} (limited: range ± SOFT; else a full turn): {r[1]} cells, " \
+                    f"least cell-center distance {r[2] / 1e-3:.2f} mm"
     return out
 
 

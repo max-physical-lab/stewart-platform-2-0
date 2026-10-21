@@ -4,14 +4,14 @@ Every parallel job sizes itself here (space/pipeline.py, space/audit.py,
 balance/envelope.py, balance/contacts.py, balance/montecarlo.py, and `npm test`:
 pytest -n auto through tests/conftest.py, node --test-concurrency). The jobs
 are CPU-bound, so processes past the idle cores only time-slice (more memory,
-a numba JIT each, nothing sooner): seven sessions' suites side by side are
-seven times the same cores, not more of them.
+a numba JIT each, nothing sooner): another suite's workers beside a running
+one are more slices of the same cores.
 
 idle = cores × the idle fraction over the next WINDOW s, not the load average:
 that lags a minute, so a suite starting as the one before it ends would see
 that one's workers still there. The cap is SP2_WORKERS, else 2: oscar, the
-laptop, runs the sessions and is CPU-bound; a heavy job's lane sets it (below,
-here and on the cloud box alike). The caps are ceilings, not reservations (workers()
+laptop, runs the sessions and is CPU-bound; tools/lane.sh sets it for a heavy job
+(below), on oscar and on the cloud box. The caps are ceilings, not reservations (workers()
 still takes only the idle cores), and no half is set aside for the live twin:
 it keeps its priority through the lanes' nice 10.
 tools/lane.sh <n> sets n for a heavy job here (slots of a memory-sized pool) and SP2_LANE_GRANT: the

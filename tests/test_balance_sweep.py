@@ -63,3 +63,12 @@ def test_a_proven_real_pair_holds_at_random_joint_values():
                 d.qpos[m.jnt_qposadr[j]] = rng.uniform(lo, hi)
         mujoco.mj_kinematics(m, d)
         assert min(mujoco.mj_geomDistance(m, d, x, y, 1.0, None) for x in ga for y in gb) > 0, (a, b)
+
+
+def test_every_eligible_pair_but_crank_and_own_rod_is_proven():
+    """The 111 S-side pairs within two joints (cranks of two legs, frame/drive × crank_yoke, along one leg):
+    105 apart; each leg's crank × rod touches at R1's widened limit, so it stays collided."""
+    m = mujoco.MjModel.from_xml_path(str(sweep.ASSETS / "stewart.xml"))
+    out = sweep.proven_apart(m, json.loads((sweep.ASSETS / "rig.json").read_text()))
+    assert len(out) == 105 and not any(a == f"crank{i}" and b == f"rod{i}" for a, b in out for i in range(6))
+    assert ("crank0", "crank1") in out and ("crank_yoke0", "rod_yoke0") in out

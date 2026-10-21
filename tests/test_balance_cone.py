@@ -23,13 +23,14 @@ def _m(d, rho):
 
 def test_the_rate_bound_holds_on_the_family():
     """m(x(θ, φ) − x(θ', φ')) ≤ (|c| + ρ)·(La·|Δθ| + Lb·|Δφ|) with La, Lb at the larger θ, on random pairs up
-    to 25° and across φ's wrap."""
+    to 40°, cell-sized steps, and across φ's wrap."""
     rng, rho, home, worst = np.random.default_rng(3), ERR["rho"], np.zeros(6), 0.0
     for _ in range(20_000):
-        t1 = rng.uniform(0, math.radians(25))
-        t0 = t1 - rng.uniform(0, math.radians(1)) * rng.random()
+        big = rng.random() < 0.5  # half the pairs cell-sized (the first grid: cap/4 × π/4)
+        t1 = rng.uniform(0, math.radians(40))
+        t0 = t1 - rng.uniform(0, math.radians(4 if big else 1)) * rng.random()
         p0 = rng.uniform(0, 2 * math.pi)
-        p1 = p0 + rng.uniform(-0.05, 0.05)
+        p1 = p0 + rng.uniform(-1, 1) * (math.pi / 4 if big else 0.05)
         a, b = (balance_pose(home, C, math.degrees(t), math.degrees(p)) for t, p in ((max(t0, 0), p0), (t1, p1)))
         la, lb = cone._rate(C, rho, t1)
         bound = la * abs(t1 - max(t0, 0)) + lb * abs(p1 - p0)

@@ -16,7 +16,8 @@ so La = 2 + sin²θ1/cos θ1, Lb = tan θ1·(2 + sin θ1·tan θ1) (both grow wi
 closes when its four corners pass with balls ≥ that radius; the ball each asks for is the least ladder
 level that holds it (space/project.py ladder: e·2^k, k ≤ LADDER — the same balls as the sliders' ranges,
 whose bounds above e are audited, not proven: space/climbaudit.py), else the cell splits; a corner that
-fails at the least ball a cell asks (e; own: 2e) fails its cell (worst: the lowest such). cap_certified is cap where every cell closes; else the
+fails at the least ball a cell asks (e; own: 2e) fails its cell (worst: the lowest such, on this grid: a
+search bound, not a proof that no grid covers it; a cell still open at DEPTH fails too, with no worst). cap_certified is cap where every cell closes; else the
 θ0 of the lowest failing cell, floored to 0.01°, and certified again below it, until all close.
 
 Each corner is checked from home on the platform's tracked branch (the family is continuous from home),
@@ -79,6 +80,7 @@ def _cells(corners, e, rho, cap, own):
         t0, p0, t1, p1, depth = todo.pop()
         la, lb = _rate(corners.c, rho, t1)
         need = la * (t1 - t0) / 2 + lb * (p1 - p0) / 2 + (e if own else 0.0)
+        need *= 1 + 1e-9  # the float error of the bound (project.py's COVER margin)
         k = max(0, math.ceil(math.log2(need / e))) if need > e else 0
         corner = [(t, p) for t in (t0, t1) for p in (p0, p1)]
         ok = k <= LADDER and all(corners.passes(t, p, k) for t, p in corner)
@@ -100,9 +102,11 @@ def _cells(corners, e, rho, cap, own):
 def certify_cone(sp, home, c, cap: float, own: bool = False) -> dict:
     """The tilt cone θ ≤ cap (deg) about pivot c (mm, the pose's frame) at home, every azimuth, on sp's fast
     wall (a Space with the error ball) -> {ok (cap itself), cap_certified (deg), worst (the lowest pose that
-    fails at the least ball: {theta, push} deg, or None), nodes (corners checked), cells (closed)}. own False: every pose
+    fails at the least ball: {theta, push} deg, or None), nodes (corners checked), cells (closed: at cap_certified's run)}. own False: every pose
     of the cone inside a certified ball (a walk's guarantee, the envelope's: nominally feasible); True: every
     pose's own error ball inside one (each pose in the machine's motion space, as if it passed itself)."""
+    if not 0 < cap < 90:
+        raise ValueError("certify_cone: cap must be in (0°, 90°): the cover's rate grows as tan θ")
     if sp.err is None:
         raise ValueError("certify_cone: the fast wall's cover needs the error ball (a Space with err)")
     e, rho = sp.err["e"], sp.err["rho"]
