@@ -2,6 +2,8 @@
 the oracle (space/oracle.py: the real ball sampled, the full exact check) at poses inside it, the box does not
 depend on how its work is split, and a face that meets the wall names what binds it."""
 
+from typing import cast
+
 import numpy as np
 
 from space import box
@@ -53,3 +55,41 @@ def test_a_face_at_the_wall_names_its_stop():
     r = box.certify_box(sp, home, ("z",), (200,))
     assert r["faces"]["z-"] != "limit" and r["faces"]["z+"] != "limit", r
     assert -200 < r["lo"][0] < 0 < r["hi"][0] < 200
+
+
+class _Stub:
+    """Nodes for close(): every node at level `top`, but those `bad` says."""
+
+    def __init__(self, axes, own, top, bad=lambda key: False):
+        self.step, self.least = 2 * box.base(axes, 1.5, 150, own) / 2 ** box.DEPTH, 1 if own else 0
+        self.top, self.bad, self.seen = top, bad, set()
+
+    def level(self, key):
+        self.seen.add(key)
+        return -1 if self.bad(key) else self.top
+
+
+def _close(stub, *a):
+    return box.close(cast(box.Nodes, stub), *a)
+
+
+def test_a_cell_closes_splits_or_fails_as_its_corners_allow():
+    axes, one = ("x", "pitch"), 2 ** box.DEPTH
+    for own in (False, True):
+        assert _close(_Stub(axes, own, LADDER), (0, 0), axes, 1.5, 150, own)[:2] == (True, 1)
+        ok, cells, _ = _close(_Stub(axes, own, LADDER - 1), (0, 0), axes, 1.5, 150, own)  # half the ball: splits
+        assert ok and cells > 1
+        ok, _, key = _close(_Stub(axes, own, LADDER, lambda k: k == (one, one)), (0, 0), axes, 1.5, 150, own)
+        assert not ok and key == (one, one)  # a corner below the least ball fails its cell at once
+    ok, _, key = _close(_Stub(axes, False, 0), (0, 0), axes, 1.5, 150, False)  # e only: down to DEPTH
+    assert ok
+    ok, _, key = _close(_Stub(axes, True, 1), (0, 0), axes, 1.5, 150, True)  # own at 2e: the cells ask > e
+    assert ok
+
+
+def test_a_face_stops_at_its_wall_while_the_others_grow():
+    sp, home = server().space, np.asarray(built_home(), float)
+    r = box.certify_box(sp, home, ("z", "pitch"), (200, 5), own=False)
+    assert r["faces"]["pitch-"] == r["faces"]["pitch+"] == "limit", r["faces"]
+    assert "limit" not in (r["faces"]["z-"], r["faces"]["z+"]), r["faces"]
+    assert r["hi"][1] <= 5 and -5 <= r["lo"][1]

@@ -90,6 +90,9 @@ def main(argv=None) -> dict:
 
     srv, t0 = server(), time.time()
     ms = json.loads((ASSETS / "motion_space.json").read_text())
+    if ms["signature"] != srv.signature:
+        raise SystemExit(f"motion_space.json is of another motion space ({ms['signature']} vs {srv.signature}): "
+                         "run `npm run space`")
     home, own = ms["home"]["pose"], not a.cover
     with ProcessPoolExecutor(n, mp.get_context("spawn"), initializer=_start,
                              initargs=(srv.signature, home, axes, own)) as ex:

@@ -17,7 +17,7 @@ ask (e; own: 2e) fails every cell it bounds. Nodes are integer keys on the base 
 node met again (another cell, another face) is the same key: checked once.
 
 The box grows from home's 2^n base cells: each face in turn takes the next layer of base cells, kept when all
-of them close, else the face stops there and records the first failing node's stop (what binds that face).
+of them close, else the face stops there and records the first failing node's stop at the least ball (what binds that face).
 A face also stops at `limit`. Deterministic: the same space and arguments give the same box."""
 
 from __future__ import annotations
@@ -55,7 +55,7 @@ def need(h, axes, rho) -> float:
 
 
 class Nodes:
-    """Each node's best certified ladder level (−1: none) and the stop at e, checked once, from home."""
+    """Each node's best certified ladder level (−1: none) and its stop at the least ball, checked once, from home."""
 
     def __init__(self, sp, home, axes, half, own):
         self.L, self.home, self.P = ladder(sp), np.asarray(home, float), sp.platform()
@@ -102,8 +102,10 @@ def close(nodes: Nodes, lo, axes, e, rho, own) -> tuple[bool, int, object]:
         bad = [c for c, v in zip(corners, levels) if v < nodes.least]
         if bad:
             return False, cells, bad[0]
-        s = int(np.argmax([h[i] * (1.0 if AXES.index(a) < 3 else rho * math.pi / 180) for i, a in enumerate(axes)]))
-        if size[s] == 1:
+        terms = [h[i] * (1.0 if AXES.index(a) < 3 else rho * math.pi / 180) if size[i] > 1 else -1.0
+                 for i, a in enumerate(axes)]
+        s = int(np.argmax(terms))
+        if terms[s] < 0:
             return False, cells, None
         half = size[s] // 2
         a, b = list(size), list(k0)
@@ -140,10 +142,15 @@ def certify_box(sp, home, axes=AXES[:5], limit=(25, 25, 25, 12, 12), own=True, r
     cells}. run: base cells -> [(closed, cells, why)] and .checks() (space/boxrun.py spreads it over
     processes; default here, serially). A face's stop is its layer's first failing cell in order, so the box
     does not depend on how run splits the work."""
-    serial = Closer(sp, home, axes, own)
-    run = run or serial
-    half, n = serial.half, len(axes)
-    reach = [max(1, math.floor(limit[i] / (2 * half[i]))) for i in range(n)]
+    if sp.err is None:
+        raise ValueError("certify_box: the cover needs the error ball (a Space with err)")
+    if not set(axes) <= set(AXES) or len(set(axes)) != len(axes) or len(limit) != len(axes):
+        raise ValueError(f"certify_box: axes {axes} / limit {limit}: distinct axes of {AXES}, one limit each")
+    half, n = base(axes, sp.err["e"], sp.err["rho"], own), len(axes)
+    reach = [math.floor(limit[i] / (2 * half[i])) for i in range(n)]
+    if min(reach) < 1:
+        raise ValueError(f"certify_box: limit {limit} below one base cell {[round(2 * v, 3) for v in half]} on an axis")
+    run = run or Closer(sp, home, axes, own)
     lo, hi, faces, cells = [-1] * n, [1] * n, {}, 0
     for ok, m, why in run(list(itertools.product(*[range(-1, 1)] * n))):  # home's own cells
         cells += m
@@ -166,8 +173,9 @@ def certify_box(sp, home, axes=AXES[:5], limit=(25, 25, 25, 12, 12), own=True, r
                 hi[i] += 1
             else:
                 lo[i] -= 1
-    return {"axes": list(axes), "lo": [round(lo[i] * 2 * half[i], 4) for i in range(n)],
-            "hi": [round(hi[i] * 2 * half[i], 4) for i in range(n)], "faces": faces,
+    inward = lambda v: math.copysign(math.floor(abs(v) * 1e4) / 1e4, v)  # noqa: E731  rounded into the box
+    return {"axes": list(axes), "lo": [inward(lo[i] * 2 * half[i]) for i in range(n)],
+            "hi": [inward(hi[i] * 2 * half[i]) for i in range(n)], "faces": faces,
             "base": [float(v) for v in half], "own": own, "nodes": run.checks(), "cells": cells}
 
 
