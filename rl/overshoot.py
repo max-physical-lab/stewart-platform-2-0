@@ -10,8 +10,11 @@ CERT (≤ 1: inside), and the SHRINK that would put it at 1 (a jump's overshoot 
 1.12–1.25× of a quarter-box corner jump, 1.2–1.5× of a full one, 1.4–2.0× of a corner-to-corner swing, nominal).
 Faster alternation pumps it (holds of 0.03–0.5 s: up to 3.5×): the env charges the plate outside CERT (rl/env.py),
 and deployment's per-tick project() bounds the commanded pose, not this overshoot.
+`--family delta` (rl/env.py's "delta": the setpoint is the encoders' pose + a·DELTA_BOX boxes): no jump can be
+larger than DELTA_BOX off where the plate was read (the last step's pose), so the worst stream is a policy
+driving full-on toward the targets above, a = clip((target − read)/DELTA_BOX, ±1), every step.
 
-    uv run python -m rl.overshoot [--envs 256] [--seconds 10]     # -> design/out/rl/overshoot.json
+    uv run python -m rl.overshoot [--envs 256] [--seconds 10] [--family delta]     # -> design/out/rl/overshoot.json
 """
 
 from __future__ import annotations
@@ -27,7 +30,8 @@ from .cascade import constants
 from .dr import DRSpec, episode
 from .drivekern import RING, drive, frame, no_reads
 from .model import POSE_OF_JOINT, SI, SUBSTEPS
-from .region import BOX, CERT, SHRINK
+from .env import DELTA_BOX
+from .region import BOX, CERT, SHRINK, unit
 
 POLICY_HZ = 100
 OUT = L.LAW.parent / "overshoot.json"
@@ -43,7 +47,7 @@ def targets(rng: np.random.Generator, n: int, prev: np.ndarray) -> np.ndarray:
     return np.where(kind[:, None] == 0, corner, np.where(kind[:, None] == 1, one, opp))
 
 
-def measure(law: dict, envs: int = 256, seconds: float = 10.0, seed: int = 0, hold=(0.3, 1.0)) -> dict:
+def measure(law: dict, envs: int = 256, seconds: float = 10.0, seed: int = 0, hold=(0.3, 1.0), family: str = "pose") -> dict:
     rng = np.random.default_rng(seed)
     c, (jq, jx) = constants(law), frame(law)
     ep = episode(DRSpec(), rng, envs, 1)
@@ -61,8 +65,13 @@ def measure(law: dict, envs: int = 256, seconds: float = 10.0, seed: int = 0, ho
         if new.any():
             tgt[new] = targets(rng, int(new.sum()), tgt[new])
             until[new] = t + np.exp(rng.uniform(np.log(hold[0]), np.log(hold[1]), int(new.sum())))
+        if family == "delta":
+            read = unit((q @ jx.T) / SI)  # the last step's plate, in boxes
+            sp = np.clip(read + np.clip((tgt - read) / DELTA_BOX, -1, 1) * DELTA_BOX, -1, 1)
+        else:
+            sp = tgt
         for j in range(per):
-            ring[:, (tick0 + j) % RING] = base + tgt * BOX
+            ring[:, (tick0 + j) % RING] = base + sp * BOX
         drive(ring, tick0, per, SUBSTEPS, tick, base, np.zeros((envs, 2)), jq, jx, q, qd, delay, c["kp"] * ep.drive[:, 0],
               c["kv"] * ep.drive[:, 1], c["vcap"], c["amax"], c["dw"], c["acc_t"], c["brk_t"], c["minv"], ep.drive[:, 2].copy(),
               ep.drive[:, 3].copy(), c["g"], c["n_gear"], c["j0"], POSE_OF_JOINT, SI, m_pose, out, load, *no_reads(envs))
@@ -74,7 +83,7 @@ def measure(law: dict, envs: int = 256, seconds: float = 10.0, seed: int = 0, ho
     return {"cert": CERT.tolist(), "shrink": SHRINK.tolist(), "box": BOX.tolist(), "plate_max": worst.max(0).round(3).tolist(),
             "over_cert": ratio.round(4).tolist(), "over_box": over.round(4).tolist(),
             "shrink_to_fit": np.where(over > 0, 1.0 / np.maximum(over, 1e-9), 1.0).round(4).tolist(),
-            "inside": bool((ratio <= 1.0).all()), "envs": envs, "seconds": seconds, "hold_s": list(hold)}
+            "inside": bool((ratio <= 1.0).all()), "envs": envs, "seconds": seconds, "hold_s": list(hold), "family": family}
 
 
 def main(argv=None) -> None:
@@ -82,9 +91,10 @@ def main(argv=None) -> None:
     ap.add_argument("--envs", type=int, default=256)
     ap.add_argument("--seconds", type=float, default=10.0)
     ap.add_argument("--hold", type=float, nargs=2, default=[0.3, 1.0], help="s: each target held this long (log-uniform)")
+    ap.add_argument("--family", default="pose", choices=("pose", "delta"))
     ap.add_argument("-o", type=Path, default=OUT)
     a = ap.parse_args(argv)
-    rep = measure(L.load(), a.envs, a.seconds, hold=tuple(a.hold))
+    rep = measure(L.load(), a.envs, a.seconds, hold=tuple(a.hold), family=a.family)
     a.o.write_text(json.dumps(rep, indent=1))
     print(json.dumps(rep))
 

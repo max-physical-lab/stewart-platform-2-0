@@ -276,6 +276,7 @@ def test_the_drive_fit_recovers_known_corrections_delay_included(monkeypatch):
     y["x"] = np.zeros_like(y["u"])
     y["x"] = F.simulate(drv, y)
     monkeypatch.setitem(F.DE, "maxiter", 30)
+    monkeypatch.setattr(F, "PRIOR", 0.0)  # the synthetic runs pin every scale: no flat direction to regularize
     rep = F.fit_drive(drv, [y])
     got = [rep["corr"][k] for k in F.CORR]
     assert abs(got[0] - true[0]) <= 1e-4 and np.allclose(got[1:], true[1:], rtol=0.05), got  # one local start missed
