@@ -19,10 +19,10 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import time
 import os
 import shutil
-from concurrent.futures import ProcessPoolExecutor, as_completed
+import time
+from concurrent.futures import as_completed
 from pathlib import Path
 
 import numpy as np
@@ -31,6 +31,7 @@ from . import law as L
 from .disturb import Levels, draw, series
 from .dr import DRSpec
 from .oracle import Authority, Ball, causal, grid, solve
+from .pool import pool
 from .region import BOX
 
 OUT = L.LAW.parent / "bank.npz"
@@ -110,7 +111,7 @@ def label(lv: Levels, au: Authority, ball: Ball, jobs: int = 1, chunk: int = 32,
         for i, a in zip(todo, args):
             keep(i, _label(a))
     else:
-        with ProcessPoolExecutor(jobs) as ex:
+        with pool(jobs) as ex:
             futs = {ex.submit(_label, a): i for i, a in zip(todo, args)}
             for f in as_completed(futs):
                 keep(futs[f], f.result())

@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import argparse
 import json
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -28,6 +27,7 @@ from space.cores import count, workers
 from . import law as L
 from .env import POLICY_HZ
 from .policy import Actor, RLPose
+from .pool import pool
 
 _actor: dict = {}
 
@@ -89,7 +89,7 @@ def main(argv=None) -> None:
     mach = law.get("machine")
     rng = np.random.default_rng(a.seed)
     jobs = [(i, *d) for i in range(a.n) if (d := draw(rng))[1] == "golf"]
-    with ProcessPoolExecutor(a.j or workers(), initializer=_init, initargs=(str(a.actor), mach)) as ex:
+    with pool(a.j or workers(), _init, (str(a.actor), mach)) as ex:
         trials = list(ex.map(trial, jobs))
     res = {"actor": str(a.actor), "n_draws": a.n, "seed": a.seed, "summary": summarize(trials), "trials": trials}
     out = a.o or a.actor.parent / "vm_eval.json"
