@@ -24,7 +24,7 @@ def build(live, mode: str, home: list):
     there = plan_path(live.motion.planner, RATE, home, 0.5), live.runner.next
     if mode == "return":
         ret = returner.of(live, there, LiveReturn)
-        ret.offtick("model")  # (as Catch's: its plans in the planner process)
+        ret.offtick("model")  # pyright: ignore[reportAttributeAccessIssue] — as Catch's: its plans in the planner process
         return ret
     bal = Balance(Balancer(p.ball.k, pivot(p), live.spec), p.ball.k, p.ball.radius * 1e3, live.sensor.cam, kf=live.kf, lag=live.lag,
                   log=False, base=p.home, approach=there if mode == "balance" else None)
