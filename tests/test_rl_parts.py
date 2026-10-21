@@ -197,3 +197,18 @@ def test_default_reward_is_alive_wear_shield_and_new_terms_are_penalties():
     k = {n: w[i] for i, n in enumerate(TERMS)}
     assert np.allclose(k["precision"], -(e / 140.0) ** 2)
     assert np.all(k["speed"] <= 0) and np.allclose(k["rate"], -0.25 * (da * da).sum(1) * 0.01)
+
+
+def test_std_floor_clamps_only_below():
+    import torch as th
+
+    from rl.overlap import floor_std
+
+    class P:
+        use_sde = False
+        log_std = th.nn.Parameter(th.log(th.tensor([0.01, 0.1, 0.5])))
+
+    floor_std(P, 0.05)
+    assert np.allclose(P.log_std.exp().detach().numpy(), [0.05, 0.1, 0.5])
+    floor_std(P, None)
+    assert np.allclose(P.log_std.exp().detach().numpy(), [0.05, 0.1, 0.5])

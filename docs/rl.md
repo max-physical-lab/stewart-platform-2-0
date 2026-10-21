@@ -89,6 +89,7 @@ uv run python -m rl.fidelity                          # 縮減模型 vs 全機
 |---|---|---|---|
 | 精度梯度 −c·(\|e\|/R)²、速度 −c_v·\|v\|/1000 | Eschmann et al. 2024（RA-L, *Learning to Fly in Seconds*）、Kaufmann et al. 2023（Nature, *Champion-level drone racing*）：平方距離＋速度的稠密項；alive 鐘形在 ~2·20 mm 外是平的，板邊沒有梯度 | `precision`、`speed`（`rl/reward.py`） | 0（掃 2–3 個權重） |
 | 動作變化率 −c·Σ\|Δa\|²·dt，配 FOH | Rudin et al. 2022（CoRL, *Learning to Walk in Minutes*）的 action-rate 項（0.25·dt 量級，三點掃）；不加事後低通（會改變 actor 看到的動作） | `rate`、`hold: foh` | 0 |
+| 學習的狀態無關 log-std，起手 0.5、下限 | SB3／rsl_rl 的狀態無關 σ；下限防止 σ 塌到學不動（d3：σ 0.05 前緣 0） | `log_std_init`、`std_floor`（每次更新後 clamp） | −1.386（σ 0.25）、無下限 |
 | 粉紅噪聲（低優先） | Eberhard et al. 2023（ICLR）：在 off-policy 驗證，PPO 未驗證 | `noise_beta` | 關 |
 
 ## 數字（2026-10-21）

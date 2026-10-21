@@ -50,8 +50,16 @@ class AdaptiveLR:
             self.lr = min(self.hi, self.lr * 1.5)
 
 
+def floor_std(policy, floor: float | None) -> None:
+    """Clamp a state-independent Gaussian head's log σ to log(floor) (boxes) in place; gSDE / no floor: no-op."""
+    if floor and isinstance(getattr(policy, "log_std", None), th.nn.Parameter) and not getattr(policy, "use_sde", False):
+        with th.no_grad():
+            policy.log_std.clamp_(min=float(np.log(floor)))
+
+
 class OverlapPPO(PPO):
     colored: Colored | None = None  # the exploration's temporal color (None: SB3's i.i.d. Gaussian)
+    std_floor: float | None = None  # the learned state-independent σ never below it (boxes)
 
     def _collect(self, policy, buffer: RolloutBuffer) -> None:
         """SB3's collect_rollouts with `policy` (a frozen copy) instead of self.policy, no callbacks."""
@@ -121,6 +129,7 @@ class OverlapPPO(PPO):
             self.rollout_buffer = bufs[k % 2]
             self._update_current_progress_remaining(self.num_timesteps, total_timesteps)
             self.train()
+            floor_std(self.policy, self.std_floor)
             if isinstance(self.lr_schedule, AdaptiveLR):
                 self.lr_schedule.update(self.logger.name_to_value.get("train/approx_kl"))
             t.join()
