@@ -8,7 +8,8 @@ in even chunks (each checked once in the whole run; neighbouring cells share 2^(
 cells in chunks would check a node once per chunk that meets it, and a chunk of the cells by a wall ran
 alone for most of a layer). The parent keeps every base node's level; a cell whose corners cover it closes
 there, a corner below the least ball fails it there (close()'s first step, the same verdict and stop), and
-only the rest go out one at a time to refine (space/box.py close, seeded with their corners). The box (lo,
+only the rest go out to refine (space/box.py close, seeded with their corners), in blocks of neighbours, and
+only those before the layer's first cell failing at its corners (the face stops there). The box (lo,
 hi, faces, cells) is the same for any split, and the same as certify_box's serial run; `nodes` (the checks
 paid) is not: a refined cell's sub-nodes are memoised per worker, so two workers may check one twice."""
 
@@ -33,7 +34,8 @@ from .project import LADDER
 from .scene import ASSETS
 
 ASSET = ASSETS / "box.json"
-CHUNKS = 16  # node chunks per worker in a layer (even work: the slowest chunk sets the layer's time)
+CHUNKS = 16  # node and refine chunks per worker in a layer (even work: the slowest chunk sets the layer's time)
+BLOCK = 4  # base cells a side of a block of cells to refine sent to one worker
 
 _closer: Closer | None = None  # a worker process's own (coal holds the GIL, so not threads)
 
@@ -55,13 +57,14 @@ def _probe(keys):
     return [_closer.nodes.probe(k) for k in keys], _closer.checks() - before
 
 
-def _refine(job):
+def _refine(jobs):
     assert _closer is not None
-    lo, seeds = job
-    for k, v in seeds:
-        _closer.nodes.got.setdefault(k, (v, None))
-    before = _closer.checks()
-    return _closer([lo])[0], _closer.checks() - before
+    before, out = _closer.checks(), []
+    for lo, seeds in jobs:
+        for k, v in seeds:
+            _closer.nodes.got.setdefault(k, (v, None))
+        out += _closer([lo])
+    return out, _closer.checks() - before
 
 
 class Pool:
@@ -108,18 +111,26 @@ class Pool:
         for i, lo in enumerate(cells):
             if closed[i]:
                 out.append((True, 1, None))
-            elif low[i].any():
+            elif low[i].any():  # fails at its corners: the face stops here, the cells after it are not asked
                 q = c[i, int(np.argmax(low[i]))]
                 out.append((False, 0, why(self.stop[tuple(int(x) for x in q)], pose_of(self.home, self.idx, self.step, q * self.one))))
+                break
             else:
                 out.append(len(jobs))
                 jobs.append((tuple(lo), [(tuple(int(v) * self.one for v in q), int(x)) for q, x in zip(c[i], lv[i])]))
-        refined = []
-        for res, checks in self.ex.map(_refine, jobs):
-            refined.append(res)
+        # the cells to refine go out in blocks of neighbours (BLOCK base cells a side): a worker's memo then
+        # holds the sub-nodes they share
+        order = sorted(range(len(jobs)), key=lambda j: (tuple(v // BLOCK for v in jobs[j][0]), jobs[j][0]))
+        k = max(1, -(-len(order) // (self.n * CHUNKS)))
+        groups = [order[i:i + k] for i in range(0, len(order), k)]
+        refined: list = [None] * len(jobs)
+        for g, (got, checks) in zip(groups, self.ex.map(_refine, [[jobs[j] for j in g] for g in groups])):
+            for j, r in zip(g, got):
+                refined[j] = r
             self.total += checks
         self.log(f"box: {len(cells)} cells, {len(new)} nodes, {len(jobs)} refined, {time.time() - t0:.0f} s")
-        return [refined[x] if isinstance(x, int) else x for x in out]
+        res = [refined[x] if isinstance(x, int) else x for x in out]
+        return res[:next((i + 1 for i, r in enumerate(res) if not r[0]), len(res))]
 
     def checks(self) -> int:
         return self.total
