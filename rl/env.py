@@ -22,6 +22,7 @@ Autoreset: same step (gymnasium AutoresetMode.SAME_STEP); the ended envs' last o
 from __future__ import annotations
 
 import json
+import time
 
 import gymnasium as gym
 import mujoco
@@ -103,6 +104,8 @@ class BalanceEnv(gym.vector.VectorEnv):
         self.starts = Starts(self, self.rng)
         self.models_env: list = [m] * B
         self.prev_pos = np.zeros((B, 2))
+        self.prof: dict | None = None
+        self._t = 0.0
         self.single_observation_space = gym.spaces.Box(-np.inf, np.inf, (OBS_ACTOR + OBS_CRITIC,), np.float32)
         self.single_action_space = gym.spaces.Box(-1.0, 1.0, (2,), np.float32)
         self.observation_space = gym.vector.utils.batch_space(self.single_observation_space, B)
@@ -149,24 +152,30 @@ class BalanceEnv(gym.vector.VectorEnv):
         return out[:, :2], out[:, 2]
 
     def step(self, actions):
+        clock = self._clock
+        clock(None)
         a = np.clip(np.asarray(actions, float), -1.0, 1.0)
         B, lw = self.num_envs, self.law
         kfa = self.kf.args()
         host_ticks(a, self.tick0, self.per, self.tick, self.ball.k, lw["kf_lag"], self.cap_sin, SLEW, LIFT, S_MIN,
                    self.c, self.base, self.n, self.w, self.expd, self.ring, self.fq, self.fn, kfa)
+        clock("host")
         nu = self.models[0].nu
         controls(self.ring, self.tick0, self.per, self.sub, self.tick, self.delays, self.ep.level, POSE_OF_JOINT, SI,
                  self.U[:, :, :nu])
         self.starts.forces(self.U, nu)
+        clock("controls")
         if self.runner is not None:
             self.runner.rollout(self.models_env, self.datas, self.S, self.U, control_spec=self.cspec, skip_checks=True, nstep=self.U.shape[1], state=self.st)
         else:
             rollout.rollout(self.models_env, self.datas[0], self.S, self.U, control_spec=self.cspec, skip_checks=True, nstep=self.U.shape[1], state=self.st)
+        clock("physics")
         st = self.st
         self.S = st[:, -1].copy()
         rz = self.rng.standard_normal((B, 8, 2))
         expose(st, 1, self.tick0, self.tick / self.sub, self.nexp, self.fps, self.ep.latency, self.ep.stamp, self.noise_mm,
                lw["belief_lag"], self.tick, self.ring, self.center, self.top, self.rb, rz, self.fq, self.fn)
+        clock("camera")
         self.tick0 += self.per
         self.steps += 1
         self.starts.events()
@@ -180,13 +189,24 @@ class BalanceEnv(gym.vector.VectorEnv):
         obs = self._obs(np.arange(B), pos)
         self.prev_pos = pos
         info: dict = {}
+        clock("reward_obs")
         done = np.flatnonzero(off | trunc)
         if len(done):
             info["final_obs"] = obs[done].copy()
             info["final_idx"] = done
             self._reset_envs(done)
             obs[done] = self._obs(done)
+        clock("reset")
         return obs, rew.astype(np.float32), off, trunc, info
+
+    def _clock(self, stage: str | None) -> None:
+        """Stage timer (rl/bench.py sets `prof` to a dict): seconds per stage since the previous call."""
+        if self.prof is None:
+            return
+        now = time.perf_counter()
+        if stage is not None:
+            self.prof[stage] = self.prof.get(stage, 0.0) + now - self._t
+        self._t = now
 
     def _obs(self, idx, pos=None) -> np.ndarray:
         k = self.kf

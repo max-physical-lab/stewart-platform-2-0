@@ -93,8 +93,9 @@ def lag(ball: str) -> float:
 
 def run(case: dict, ball: str = "golf", camera: CameraSpec | None = None, kf: KFSpec = KFSpec(),
         control: ControlSpec = ControlSpec(), seed: int = 0, duration: float = DURATION,
-        belief: str = "lagged", perturb: Perturb | None = None) -> tuple[dict, dict]:
-    """One trial: (metrics, log)."""
+        belief: str = "lagged", perturb: Perturb | None = None, policy=None) -> tuple[dict, dict]:
+    """One trial: (metrics, log). `policy`: (nominal ball, plant, control) -> the host's Balance policy
+    (host/modes.py Policy; e.g. rl/policy.py RLBalancer); None: the Balancer of `control`."""
     pt = perturb or Perturb()  # the truth off the nominal the host plans with (balance/perturb.py)
     nominal = BALLS[ball]
     truth = truth_ball(nominal, pt)
@@ -103,7 +104,8 @@ def run(case: dict, ball: str = "golf", camera: CameraSpec | None = None, kf: KF
     cap = tilt_cap(p, nominal)
     control = replace(control, tilt_max=control.tilt_max if cap is None else min(control.tilt_max, cap))  # certified at home, per ball
     camera = replace(CameraSpec() if camera is None else camera, stamp=pt.stamp_ms * 1e-3)
-    trial = Trial(p, Balancer(nominal.k, pivot(p), control), camera=camera, kf=kf, lag=lag(ball),
+    law = Balancer(nominal.k, pivot(p), control) if policy is None else policy(nominal, p, control)
+    trial = Trial(p, law, camera=camera, kf=kf, lag=lag(ball),
                   seed=seed, level=tuple(case.get("level", (0.0, 0.0))), base=tuple(p.home), belief=belief,
                   host_ball=nominal, host_cam=host_camera(Camera(p.rig), pt) if pt.cam_mm or pt.cam_deg else None)
     trial.run(trial.t_base - p.t + WARMUP)  # no ball yet: home, then held there
