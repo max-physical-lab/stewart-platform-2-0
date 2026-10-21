@@ -154,7 +154,7 @@ def main(argv=None) -> None:
     teacher = Teacher(lv.take(pool), m[pool], float(law["plate"]["radius"]), cfg["seed"], cfg["episode_s"], hold_out=(HELD_OUT,))
     env = PoseEnv(cfg["envs"], law, seed=cfg["seed"], nthread=cfg["threads"], episode_s=cfg["episode_s"], teacher=teacher,
                   action=cfg.get("action", "pose"), tilt=cfg.get("tilt"), hold=cfg.get("hold", "zoh"),
-                  policy_hz=cfg.get("policy_hz", 100))
+                  policy_hz=cfg.get("policy_hz", 100), reward=cfg.get("reward"))
     vec = Vec(env)
     loop = Loop(run, cfg, env, vec, teacher, law, lv.take(ei), m[ei, 1], lv.family[ei])
     base = run.path / "frontier_baselines.json"

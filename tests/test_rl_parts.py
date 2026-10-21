@@ -182,3 +182,18 @@ def test_colored_noise_is_unit_variance_and_pink_is_slow():
     c = Colored(4, 6, 1.0, chunk=8)
     seq = np.stack([c.next() for _ in range(20)])  # crosses chunk ends: restarts, never runs out
     assert seq.shape == (20, 4, 6) and np.isfinite(seq).all()
+
+
+def test_default_reward_is_alive_wear_shield_and_new_terms_are_penalties():
+    from rl.reward import TERMS, Reward
+
+    rng = np.random.default_rng(0)
+    e, load, clip = rng.uniform(0, 140, 64), rng.uniform(0, 1, 64), rng.uniform(0, 2, 64)
+    v, da = rng.normal(0, 300, (64, 2)), rng.normal(0, 0.1, (64, 6))
+    t = Reward()(e, v, load, clip, da, 140.0, 0.01)
+    old = 1.0 * (0.5 + 0.5 * np.exp(-(e / 20.0) ** 2 / 2)) - 0.2 * load - 0.5 * clip
+    assert t.shape == (len(TERMS), 64) and np.allclose(t.sum(0), old)
+    w = Reward(precision=1.0, speed=1.0, rate=0.25)(e, v, load, clip, da, 140.0, 0.01)
+    k = {n: w[i] for i, n in enumerate(TERMS)}
+    assert np.allclose(k["precision"], -(e / 140.0) ** 2)
+    assert np.all(k["speed"] <= 0) and np.allclose(k["rate"], -0.25 * (da * da).sum(1) * 0.01)

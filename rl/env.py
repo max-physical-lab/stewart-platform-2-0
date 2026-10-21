@@ -10,8 +10,7 @@ Action: a ∈ [−1, 1]⁶ → the setpoint base + a·BOX (rl/region.py; pose or
 step (`hold` "foh": ramped from the last over the step's ticks instead; `policy_hz` the decision rate: ablations). The shield: a is clipped to the box (the executed action, which the actor observes); the reward pays
 SHIELD per unit of clip (every action family: "rate" also for its held setpoint's clip; "tilt"'s own cap is its
 named wrapper's, not the shield). Non-finite actions raise. No rate limit, no slew, no braking rule: the drive model is the only limit.
-Reward (task, wear, safety only): ALIVE·(½ + ½·exp(−|e|²/2·SCALE_E²)) − WEAR·(the drives' torque use) − SHIELD·(Σ|clip| + the plate past the region CERT, in boxes: overshoot, rl/overshoot.py);
-the ball off the plate ends the episode (terminated; the lost future is the penalty). Episodes EPISODE s
+Reward: rl/reward.py (task, wear and safety terms, weighted by `reward`); the ball off the plate ends the episode (terminated; the lost future is the penalty). Episodes EPISODE s
 (truncated: bootstrapped). Levels (rl/disturb.py) come from `teacher` (rl/teacher.py), which also hears how each
 ended (`report`). Observation: rl/obs.py (actor first, then the critic's privileged rest).
 """
@@ -40,11 +39,11 @@ from .kernels import FRAMES, expose, pose_ticks, truth
 from .kf import Batch
 from .model import POSE_OF_JOINT, SI, SUBSTEPS, ball_of, build, home_qpos
 from .region import BOX, CERT, unit
+from .reward import TERMS, Reward
 from .teacher import Fixed
 
 POLICY_HZ = 100
 EPISODE = 10.0  # s
-SCALE_E, ALIVE, WEAR, SHIELD = 20.0, 1.0, 0.2, 0.5
 RATE_BOX = 4.0  # boxes per second at full rate action (the "rate" family)
 
 
@@ -53,7 +52,7 @@ class PoseEnv(gym.vector.VectorEnv):
 
     def __init__(self, num_envs: int = 64, law: dict | None = None, dr: DRSpec = DRSpec(), seed: int = 0, nthread: int = 1,
                  episode_s: float = EPISODE, teacher=None, action: str = "pose", tilt: dict | None = None,
-                 hold: str = "zoh", policy_hz: int = POLICY_HZ):
+                 hold: str = "zoh", policy_hz: int = POLICY_HZ, reward: dict | None = None):
         """action "rate": a moves the held setpoint by a·RATE_BOX/POLICY_HZ boxes a step (clipped to the box; the
         executed action = the setpoint / BOX); "tilt": the named ablation (rl/tilt.py: a 2-D tilt rate about the ball's pivot, integrated every
         tick with its wrappers; `tilt` overrides its slew (deg/s), lift (× g), s_min (mm), cap (deg)); its executed
@@ -117,7 +116,8 @@ class PoseEnv(gym.vector.VectorEnv):
         self.single_observation_space = gym.spaces.Box(-np.inf, np.inf, (O.ACTOR + O.CRITIC,), np.float32)
         self.action = action
         self.held, self.sp = np.zeros((B, 6)), np.tile(self.base, (B, 1))  # sp: the last setpoint (the hold's start)
-        self.terms, self.nterm = np.zeros(3), 0  # the reward's terms summed over live env-steps (rl/diag.py drains them)
+        self.reward = Reward(**(reward or {}))  # rl/reward.py: its terms summed over live env-steps (rl/diag.py drains them)
+        self.terms, self.nterm = np.zeros(len(TERMS)), 0
         if action == "tilt":
             from .tilt import LIFT, SLEW, S_MIN
             t = {"slew": SLEW, "lift": LIFT, "s_min": S_MIN, "cap": float(min(BOX[3], BOX[4])), **(tilt or {})}
@@ -235,6 +235,7 @@ class PoseEnv(gym.vector.VectorEnv):
         clock("camera")
         self.tick0 += self.per
         self.steps += 1
+        da = a - self.acts[:, -1]
         self.acts[:, :-1], self.acts[:, -1] = self.acts[:, 1:], a
         plate = np.empty((B, 6))
         plate[:, POSE_OF_JOINT] = self.S[:, 1:7] / SI[POSE_OF_JOINT]
@@ -243,10 +244,10 @@ class PoseEnv(gym.vector.VectorEnv):
         e = np.hypot(pos[:, 0], pos[:, 1])
         self.emax, self.e2 = np.maximum(self.emax, e), self.e2 + e * e
         off = (e > self.R) | (gap < -self.rb)
-        alive, wear, shield = ALIVE * (0.5 + 0.5 * np.exp(-(e / SCALE_E) ** 2 / 2)), WEAR * self.load, SHIELD * clip
-        rew = np.where(off, 0.0, alive - wear - shield)
+        terms = self.reward(e, (pos - self.prev) * self.hz, self.load, clip, da, self.R, 1.0 / self.hz)
+        rew = np.where(off, 0.0, terms.sum(0))
         on = ~off
-        self.terms += (alive[on].sum(), wear[on].sum(), shield[on].sum())
+        self.terms += terms[:, on].sum(1)
         self.nterm += int(on.sum())
         self.ret += rew
         trunc = (self.steps >= self.steps_max) & ~off

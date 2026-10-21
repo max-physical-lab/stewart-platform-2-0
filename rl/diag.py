@@ -16,6 +16,8 @@ from __future__ import annotations
 import numpy as np
 import torch as th
 
+from .reward import TERMS
+
 SOURCES = ("frontier", "replay", "infeasible")
 TRAIN = ("learning_rate", "value_loss", "explained_variance", "approx_kl", "clip_fraction", "entropy_loss", "std", "policy_gradient_loss")
 SAMPLE = 4096
@@ -52,7 +54,7 @@ def train_scalars(model) -> dict:
 
 def terms(env) -> dict:
     n = max(env.nterm, 1)
-    out = {f"r_{k}": float(s / n) for k, s in zip(("alive", "wear", "shield"), env.terms)}
+    out = {f"r_{k}": float(s / n) for k, s in zip(TERMS, env.terms)}
     env.terms[:], env.nterm = 0.0, 0
     return out
 

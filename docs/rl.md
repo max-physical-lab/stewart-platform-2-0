@@ -51,7 +51,7 @@
 ## 觀測、獎勵
 
 - actor（58）：主機濾波器估計（8）、最近 8 幀的讀數＋時戳年齡＋有效旗標（32）、最近 3 個執行的動作（18）。critic 再加（33）：真值位置與速度、板姿態、水平、延遲、雜訊、驅動 DR、真實擾動現在與 0.1／0.2／0.4 s 後、0.2 s 內的衝量。
-- 獎勵只有任務／磨耗／安全：ALIVE·(½ + ½·exp(−|e|²/2·20²)) − 0.2·驅動轉矩使用率 − 0.5·(Σ|裁掉的量| + 板超出 CERT 的量)；每個動作族都付（rate 連同保持的設定點被裁的量；tilt 的 cap 是它自己的包裝）；非有限動作直接報錯。掉落終止（失去的未來就是懲罰）；10 s 截斷並 bootstrap。
+- 獎勵只有任務／磨耗／安全：ALIVE·(½ + ½·exp(−|e|²/2·20²)) − 0.2·驅動轉矩使用率 − 0.5·(Σ|裁掉的量| + 板超出 CERT 的量)；每個動作族都付（rate 連同保持的設定點被裁的量；tilt 的 cap 是它自己的包裝）；非有限動作直接報錯。各項權重由 config `reward` 給（`rl/reward.py`：alive、precision、speed、wear、rate、shield；預設即上式），每項每活步記在 progress（`r_<項>`）。掉落終止（失去的未來就是懲罰）；10 s 截斷並 bootstrap。
 
 ## 探索與訓練診斷（`rl/diag.py`、`rl/profiles.py`）
 
@@ -82,6 +82,14 @@ uv run python -m rl.fidelity                          # 縮減模型 vs 全機
 - **profile**（`rl/profiles.py`；機器差異只在這、在 run 的 config 檔）：oscar（utility QoS + nice 10、6 env 執行緒 + 2 torch、learner 在 MPS、collector 在 CPU、`caffeinate -i` 只在跑時、每 5 min checkpoint）、cloud（lane、run 目錄每次 checkpoint 同步到 S3）、gpu（MJX／Warp 後端，尚未做：env 的運算已是固定形狀陣列、step 無逐 env Python（reset 只剩 MuJoCo 模型清單的指派：rollout 收模型清單）、顯式 RNG 鍵）。
 - **run 目錄**（`rl/run.py`）：config、manifest（git SHA、law 與 bank 的章、主機、續跑紀錄）、TensorBoard、`ckpt/latest`（SB3 模型含優化器 + teacher 與所有 RNG 的狀態，原子寫入）、progress／frontier jsonl、最佳 actor。續跑在迭代邊界，環境重開回合。
 - **蓋章**（`rl/law.py`）：law 的 `inputs` = 資產 + 機器覆寫 + 球 + `rl/fit.py` import 閉包的程式指紋；env、evaluate 不符就拒；actor 帶 law 的章。
+
+## Literature（每個選擇一列；消融以成對遺憾對 base 與 LQR 量）
+
+| 選擇 | 依據 | 設定（`reward`／config） | 預設 |
+|---|---|---|---|
+| 精度梯度 −c·(\|e\|/R)²、速度 −c_v·\|v\|/1000 | Eschmann et al. 2024（RA-L, *Learning to Fly in Seconds*）、Kaufmann et al. 2023（Nature, *Champion-level drone racing*）：平方距離＋速度的稠密項；alive 鐘形在 ~2·20 mm 外是平的，板邊沒有梯度 | `precision`、`speed`（`rl/reward.py`） | 0（掃 2–3 個權重） |
+| 動作變化率 −c·Σ\|Δa\|²·dt，配 FOH | Rudin et al. 2022（CoRL, *Learning to Walk in Minutes*）的 action-rate 項（0.25·dt 量級，三點掃）；不加事後低通（會改變 actor 看到的動作） | `rate`、`hold: foh` | 0 |
+| 粉紅噪聲（低優先） | Eberhard et al. 2023（ICLR）：在 off-policy 驗證，PPO 未驗證 | `noise_beta` | 關 |
 
 ## 數字（2026-10-21）
 
