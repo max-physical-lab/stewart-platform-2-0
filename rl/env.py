@@ -43,6 +43,7 @@ from .region import BOX
 POLICY_HZ = 100
 EPISODE = 10.0  # s
 SCALE_E, ALIVE, WEAR, SHIELD = 20.0, 1.0, 0.2, 0.5
+RATE_BOX = 4.0  # boxes per second at full rate action (the "rate" family)
 
 
 class Fixed:
@@ -64,7 +65,8 @@ class PoseEnv(gym.vector.VectorEnv):
 
     def __init__(self, num_envs: int = 64, law: dict | None = None, dr: DRSpec = DRSpec(), seed: int = 0, nthread: int = 1,
                  episode_s: float = EPISODE, teacher=None, action: str = "pose", tilt: dict | None = None):
-        """action "tilt": the named ablation (rl/tilt.py: a 2-D tilt rate about the ball's pivot, integrated every
+        """action "rate": a moves the held setpoint by a·RATE_BOX/POLICY_HZ boxes a step (clipped to the box; the
+        executed action = the setpoint / BOX); "tilt": the named ablation (rl/tilt.py: a 2-D tilt rate about the ball's pivot, integrated every
         tick with its wrappers; `tilt` overrides its slew (deg/s), lift (× g), s_min (mm), cap (deg)); its executed
         action in the observation is the tick's pose off the base / BOX."""
         self.law = lw = L.load() if law is None else law
@@ -121,6 +123,7 @@ class PoseEnv(gym.vector.VectorEnv):
         self._t = 0.0
         self.single_observation_space = gym.spaces.Box(-np.inf, np.inf, (O.ACTOR + O.CRITIC,), np.float32)
         self.action = action
+        self.held = np.zeros((B, 6))
         if action == "tilt":
             from .tilt import LIFT, SLEW, S_MIN
             t = {"slew": SLEW, "lift": LIFT, "s_min": S_MIN, "cap": float(min(BOX[3], BOX[4])), **(tilt or {})}
@@ -155,6 +158,7 @@ class PoseEnv(gym.vector.VectorEnv):
         self.expd[idx], self.ring[idx] = self.base[3:5], self.base
         self.fn[idx], self.hist[idx], self.tick0[idx], self.steps[idx] = 0, 0.0, 0, 0
         self.acts[idx], self.emax[idx], self.ret[idx] = 0.0, 0.0, 0.0
+        self.held[idx] = 0.0
         if self.action == "tilt":
             self.tn[idx], self.tw[idx] = 0.0, 0.0
         self.nexp[idx] = self.rng.uniform(0, 1 / self.fps, k)
@@ -201,6 +205,9 @@ class PoseEnv(gym.vector.VectorEnv):
             a = (self.ring[np.arange(B), (self.tick0 + self.per - 1) % RING] - self.base) / self.box
             raw = a
         else:
+            if self.action == "rate":
+                self.held = np.clip(self.held + a * RATE_BOX / POLICY_HZ, -1.0, 1.0)
+                raw = a = self.held.copy()
             pose_ticks(self.base + a * self.box, self.tick0, self.per, self.tick, self.ball.k, self.law["kf_lag"], self.expd,
                        self.ring, self.fq, self.fn, self.hist, self.kf.args())
         clock("host")
