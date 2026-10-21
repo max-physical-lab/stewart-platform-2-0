@@ -18,7 +18,8 @@ node met again (another cell, another face) is the same key: checked once.
 
 The box grows from home's 2^n base cells: each face in turn takes the next layer of base cells, kept when all
 of them close, else the face stops there and records the first failing node's stop at the least ball (what binds that face).
-A face also stops at `limit`. Deterministic: the same space and arguments give the same box."""
+A face also stops at `limit`. Deterministic: the same space and arguments give the same box (lo, hi,
+faces, cells; `nodes`, the checks paid, depends on how the work is split)."""
 
 from __future__ import annotations
 
