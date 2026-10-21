@@ -22,7 +22,12 @@ def test_refit_machine_chain(tmp_path):
     Actor([], law=law["inputs"]).check(law)
     with pytest.raises(RuntimeError, match="retrain"):
         Actor([], law="stale").check(law)  # trained on another law
+    with pytest.raises(RuntimeError, match="region"):
+        Actor([], law=law["inputs"], box=[1.0] * 6).check(law)  # trained in another shield region
     changed = {**law, "machine": {**refit, "j0": refit["j0"] * 1.01}}  # the machine moved since the fit
     out.write_text(json.dumps(changed))
     with pytest.raises(RuntimeError, match="rl.fit"):
+        L.load(out)
+    out.write_text(json.dumps({**law, "box": [1.0] * 6}))  # fitted in another region: its excitation spanned that one
+    with pytest.raises(RuntimeError, match="region"):
         L.load(out)

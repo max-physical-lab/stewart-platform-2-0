@@ -105,7 +105,7 @@ def test_deployed_policy_sees_what_the_env_actor_saw(env):
     a = np.full((16, 6), 0.1)
     for _ in range(30):
         o, *_ = env.step(a)
-    pol = RLPose(Actor([(np.zeros((6, ACTOR)), np.zeros(6))]), per=8)
+    pol = RLPose(Actor([(np.zeros((6, ACTOR)), np.zeros(6))], law=LAW["inputs"]), per=8, law=LAW)
     t = env.tick0 * env.tick
     for e in np.flatnonzero(env.kf.ok)[:4]:
         x = env.kf.x[e]

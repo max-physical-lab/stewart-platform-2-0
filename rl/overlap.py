@@ -79,6 +79,13 @@ class OverlapPPO(PPO):
             last = policy.predict_values(obs_as_tensor(obs, policy.device))
         buffer.compute_returns_and_advantage(last_values=last, dones=starts)  # pyright: ignore[reportArgumentType]
 
+    def _collect_into(self, policy, buffer: RolloutBuffer, err: list) -> None:
+        """_collect on the collector thread; its exception is kept for the main thread to re-raise after join."""
+        try:
+            self._collect(policy, buffer)
+        except BaseException as e:
+            err.append(e)
+
     def learn_overlapped(self, total_timesteps: int, on_iteration=None, reset: bool = True) -> OverlapPPO:
         """Until num_timesteps reaches total_timesteps (a resumed model counts from its checkpoint: reset False)."""
         total_timesteps = self._setup_learn(total_timesteps - (0 if reset else self.num_timesteps), reset_num_timesteps=reset)[0]
@@ -95,7 +102,8 @@ class OverlapPPO(PPO):
         k = 0
         while self.num_timesteps < total_timesteps:
             nxt = bufs[(k + 1) % 2]
-            t = threading.Thread(target=self._collect, args=(freeze(), nxt))  # θ as this update begins
+            err: list[BaseException] = []
+            t = threading.Thread(target=self._collect_into, args=(freeze(), nxt, err))  # θ as this update begins
             t.start()
             self.rollout_buffer = bufs[k % 2]
             self._update_current_progress_remaining(self.num_timesteps, total_timesteps)
@@ -103,6 +111,8 @@ class OverlapPPO(PPO):
             if isinstance(self.lr_schedule, AdaptiveLR):
                 self.lr_schedule.update(self.logger.name_to_value.get("train/approx_kl"))
             t.join()
+            if err:
+                raise err[0]
             k += 1
             if on_iteration is not None:
                 on_iteration(self)

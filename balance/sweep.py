@@ -35,8 +35,8 @@ from space.pairs import _node
 from .through import collidable, member
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
-SOFT = math.radians(10.0)  # a limited joint's range widened by its soft limit's give (0.1° at rest; the pairs
-# it proves stay apart to 30°: the margin under impact)
+SOFT = math.radians(10.0)  # ASSUMED: a limited joint's range widened by its soft limit's give under impact (0.1°
+# at rest; 10° is a chosen margin, not a measured bound: the pairs it proves stay apart to 30°)
 TOL = 2e-6  # m: GJK's distance error allowed for (MuJoCo's convex distance is within ~1e-9 m; 2 µm above it)
 DEPTH = 18  # splits of a pair's box at most (a cell of a full turn split 18 times: 0.0014°)
 

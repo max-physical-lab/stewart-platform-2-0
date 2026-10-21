@@ -33,13 +33,13 @@ _actor: dict = {}
 
 
 def _init(path: str, mach: dict | None = None) -> None:
-    _actor["a"], _actor["m"] = Actor.load(Path(path)), mach or {"servo": None, "j0": None}
+    _actor["a"], _actor["m"], _actor["law"] = Actor.load(Path(path)), mach or {"servo": None, "j0": None}, L.load()
 
 
 def _rl(nominal, plant, control):
     del nominal, plant, control  # the actor's world is the law's, checked at load
     from host.rate import RATE
-    return RLPose(_actor["a"], int(RATE // POLICY_HZ))
+    return RLPose(_actor["a"], int(RATE // POLICY_HZ), _actor["law"])
 
 
 def trial(args, perturb=None) -> dict:

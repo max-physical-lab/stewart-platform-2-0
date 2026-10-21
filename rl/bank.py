@@ -29,27 +29,36 @@ import numpy as np
 
 from . import law as L
 from .disturb import Levels, draw, series
+from .dr import DRSpec
 from .oracle import Authority, Ball, causal, grid, solve
 from .region import BOX
 
 OUT = L.LAW.parent / "bank.npz"
 HERE = Path(__file__).resolve().parent
+LABEL_CODE = ("oracle.py", "disturb.py", "crng.py", "bank.py", "dr.py")
 RATE, DURATION = 800.0, 10.0
 
 
-def authority(law: dict) -> Authority:
+def authority(law: dict, dr: DRSpec = DRSpec()) -> Authority:
+    """The machine's authority per pose axis, an upper bound: the drives at the DR's most favourable draw (ceiling
+    + 2σ, inertia − its spread). A crank turns at most v_cap/N; its acceleration, the drives being coupled
+    (q̈ = M⁻¹(N·J0·α − g)), at most Σ_m |M⁻¹|_km·N·J0·α_max + |M⁻¹g|_k (every drive at its ceiling, gravity
+    helping). Along pose axis i alone the rate is at most min_k q̇max_k/|Jq[k, i]| (likewise the acceleration):
+    per axis, optimistic for combined moves. x tilts about pitch, y about roll."""
     d = law["drive"]
     corr = dict(zip(("td_extra", "kp", "kv", "ceiling", "inertia"), d["corr"]))
     jq = np.abs(np.asarray(law["jq"], float))  # crank rad per pose SI unit
-    qd_max = d["vcap"] / d["n_gear"]
-    minv = np.asarray(d["minv"]) / corr["inertia"]
-    qdd_max = d["n_gear"] * d["j0"] * d["amax"] * corr["ceiling"] * np.diag(minv).min()
-    rate = qd_max / jq.max(0)  # per pose axis, SI (m/s, rad/s)
-    acc = qdd_max / jq.max(0)
-    tilt_rate = min(rate[3], rate[4])  # rad/s ≈ |ṅ|
-    tilt_acc = min(acc[3], acc[4])
-    return Authority(cap=float(min(BOX[3], BOX[4])), W=float(tilt_rate), Wdot=float(tilt_acc), P=float(min(BOX[0], BOX[1])),
-                     V=float(min(rate[0], rate[1]) * 1e3), A=float(min(acc[0], acc[1]) * 1e3))
+    minv = np.asarray(d["minv"]) / (corr["inertia"] * (1 - dr.inertia))
+    amax = d["amax"] * corr["ceiling"] * (1 + 2 * dr.ceiling)
+    qd_max = np.full(6, d["vcap"] / d["n_gear"])
+    qdd_max = np.abs(minv).sum(1) * d["n_gear"] * d["j0"] * amax + np.abs(minv @ np.asarray(d["g"]))
+    per = np.where(jq > 0, jq, np.nan)
+    rate, acc = np.nanmin(qd_max[:, None] / per, 0), np.nanmin(qdd_max[:, None] / per, 0)  # per pose axis, SI (m/s, rad/s)
+    def xy(v, i, j, s=1.0):
+        return float(v[i] * s), float(v[j] * s)
+
+    return Authority(cap=xy(BOX, 4, 3), W=xy(rate, 4, 3), Wdot=xy(acc, 4, 3), P=xy(BOX, 0, 1), V=xy(rate, 0, 1, 1e3),
+                     A=xy(acc, 0, 1, 1e3))
 
 
 def ball_of(law: dict) -> Ball:
@@ -116,9 +125,22 @@ def digest(arrays: dict) -> str:
     return h.hexdigest()[:16]
 
 
-def load(path: Path = OUT) -> tuple[Levels, np.ndarray, str]:
-    """(levels, (n, 2) [m, mc], hash)."""
+def code() -> str:
+    """The labels' code: the levels' generator and its noise, the oracle, the authority and its DR."""
+    return hashlib.sha256(b"".join((HERE / f).read_bytes() for f in LABEL_CODE)).hexdigest()[:16]
+
+
+def stamp(law: dict) -> dict:
+    return {"law": law["inputs"], "box": BOX.tolist(), "code": code()}
+
+
+def load(path: Path = OUT, law: dict | None = None) -> tuple[Levels, np.ndarray, str]:
+    """(levels, (n, 2) [m, mc], hash); with `law`, refused unless labelled under it, in this region, by this code."""
     z = np.load(path)
+    if law is not None:
+        got, want = json.loads(str(z["stamp"])) if "stamp" in z else None, stamp(law)
+        if got != want:
+            raise RuntimeError(f"{path.name} was labelled under {got}, now {want}: relabel (`uv run python -m rl.bank -o {path}`)")
     lv = Levels(**{k: z[k] for k in Levels.__dataclass_fields__})
     return lv, z["m"], str(z["hash"])
 
@@ -140,12 +162,12 @@ def main(argv=None) -> None:
     t0 = time.time()
     key = digest({"levels": np.concatenate([np.ravel(v).astype(float) for v in vars(lv).values()]),
                   "au": np.array(list(vars(au).values())), "ball": np.array(list(vars(ball).values())),
-                  "code": np.frombuffer(b"".join((HERE / f).read_bytes() for f in ("oracle.py", "disturb.py", "bank.py")), np.uint8)})
+                  "code": np.frombuffer(code().encode(), np.uint8)})
     parts = a.o.parent / f"{a.o.stem}.parts" / key  # resumable: rerun the same command after a stop
     m = label(lv, au, ball, a.j, parts=parts)
     arrays = {**vars(lv), "m": m}
     h = digest(arrays)
-    np.savez_compressed(a.o, **arrays, hash=h)
+    np.savez_compressed(a.o, **arrays, hash=h, stamp=json.dumps(stamp(law)))
     meta = {"n": a.n, "d": a.d, "seed": a.seed, "hold_out": a.hold_out, "authority": vars(au), "ball": vars(ball),
             "law": law["inputs"], "hash": h, "wall_s": round(time.time() - t0, 1),
             "feasible": [float(np.mean(m[:, 0] >= 0)), float(np.mean(m[:, 1] >= 0))],

@@ -76,7 +76,7 @@ SP2_LOCAL=1 sh tools/rtf.sh uv run --group rl python -m rl.bench [--learner]
 uv run python -m rl.fidelity                          # 縮減模型 vs 全機
 ```
 
-- **profile**（`rl/profiles.py`；機器差異只在這、在 run 的 config 檔）：oscar（utility QoS + nice 10、6 env 執行緒 + 2 torch、learner 在 MPS、collector 在 CPU、`caffeinate -i` 只在跑時、每 5 min checkpoint）、cloud（lane、run 目錄每次 checkpoint 同步到 S3）、gpu（MJX／Warp 後端，尚未做：env 的運算已是固定形狀陣列、無逐 env Python、顯式 RNG 鍵）。
+- **profile**（`rl/profiles.py`；機器差異只在這、在 run 的 config 檔）：oscar（utility QoS + nice 10、6 env 執行緒 + 2 torch、learner 在 MPS、collector 在 CPU、`caffeinate -i` 只在跑時、每 5 min checkpoint）、cloud（lane、run 目錄每次 checkpoint 同步到 S3）、gpu（MJX／Warp 後端，尚未做：env 的運算已是固定形狀陣列、step 無逐 env Python（reset 只剩 MuJoCo 模型清單的指派：rollout 收模型清單）、顯式 RNG 鍵）。
 - **run 目錄**（`rl/run.py`）：config、manifest（git SHA、law 與 bank 的章、主機、續跑紀錄）、TensorBoard、`ckpt/latest`（SB3 模型含優化器 + teacher 與所有 RNG 的狀態，原子寫入）、progress／frontier jsonl、最佳 actor。續跑在迭代邊界，環境重開回合。
 - **蓋章**（`rl/law.py`）：law 的 `inputs` = 資產 + 機器覆寫 + 球 + `rl/fit.py` import 閉包的程式指紋；env、evaluate 不符就拒；actor 帶 law 的章。
 

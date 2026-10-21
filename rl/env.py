@@ -8,7 +8,8 @@ cascade on each crank → the plate's trajectory), the level's F(t) on the ball 
 
 Action: a ∈ [−1, 1]⁶ → the setpoint base + a·BOX (rl/region.py; pose order x y z roll pitch yaw), held for the
 step. The shield: a is clipped to the box (the executed action, which the actor observes); the reward pays
-SHIELD per unit of clip. No rate limit, no slew, no braking rule: the drive model is the only limit.
+SHIELD per unit of clip (every action family: "rate" also for its held setpoint's clip; "tilt"'s own cap is its
+named wrapper's, not the shield). Non-finite actions raise. No rate limit, no slew, no braking rule: the drive model is the only limit.
 Reward (task, wear, safety only): ALIVE·(½ + ½·exp(−|e|²/2·SCALE_E²)) − WEAR·(the drives' torque use) − SHIELD·Σ|clip|;
 the ball off the plate ends the episode (terminated; the lost future is the penalty). Episodes EPISODE s
 (truncated: bootstrapped). Levels (rl/disturb.py) come from `teacher` (rl/teacher.py), which also hears how each
@@ -76,7 +77,8 @@ class PoseEnv(gym.vector.VectorEnv):
         self.per, self.sub, self.tick = int(lw["rate"] // POLICY_HZ), SUBSTEPS, 1.0 / lw["rate"]
         self.steps_max = int(round(episode_s * POLICY_HZ))
         self.models = [build(lw, d) for d in physics(dr, self.rng)]
-        self.balls = [ball_of(lw, d) for d in physics(dr, np.random.default_rng(seed))]  # the same draws (same seed)
+        balls = [ball_of(lw, d) for d in physics(dr, np.random.default_rng(seed))]  # the same draws (same seed)
+        self.ball_mass, self.ball_k = np.array([b.mass for b in balls]), np.array([b.k for b in balls])
         m = self.models[0]
         self.datas = [mujoco.MjData(m) for _ in range(nthread)]
         self.runner = rollout.Rollout(nthread=nthread) if nthread > 1 else None
@@ -149,9 +151,9 @@ class PoseEnv(gym.vector.VectorEnv):
             getattr(self.ep, f)[idx] = getattr(ep, f)
         self.delays[idx] = np.maximum(0.0, self.c["td"] + ep.ddelay)
         self.noise_mm[idx] = ep.noise_px * self.mm_per_px
-        for i, v in zip(idx.tolist(), ep.variant.tolist()):
+        self.mass[idx], self.kball[idx] = self.ball_mass[ep.variant], self.ball_k[ep.variant]
+        for i, v in zip(idx.tolist(), ep.variant.tolist()):  # mujoco.rollout takes a list of models
             self.models_env[i] = self.models[v]
-            self.mass[i], self.kball[i] = self.balls[v].mass, self.balls[v].k
         lv, ids = self.teacher.sample(k, self.rng)
         self.lv.put(idx, lv)
         self.ids[idx], self.ou[idx] = ids, 0.0
@@ -197,18 +199,22 @@ class PoseEnv(gym.vector.VectorEnv):
         clock = self._clock
         clock(None)
         raw = np.asarray(actions, float)
+        if not np.isfinite(raw).all():
+            raise ValueError(f"non-finite actions in envs {np.flatnonzero(~np.isfinite(raw).all(1)).tolist()}")
         a = np.clip(raw, -1.0, 1.0)
+        clip = np.abs(raw - a).sum(1)  # what the shield cut (every family pays it)
         B, c = self.num_envs, self.c
         if self.action == "tilt":
             from .tilt import host_ticks
             host_ticks(a, self.tick0, self.per, self.tick, self.ball.k, self.law["kf_lag"], *self.tilt_args, self.pivot,
                        self.base, self.tn, self.tw, self.expd, self.ring, self.fq, self.fn, self.hist, self.kf.args())
-            a = unit(self.ring[np.arange(B), (self.tick0 + self.per - 1) % RING] - self.base)
-            raw = a
+            a = unit(self.ring[np.arange(B), (self.tick0 + self.per - 1) % RING] - self.base)  # its cap is its own wrapper's
         else:
             if self.action == "rate":
-                self.held = np.clip(self.held + a * RATE_BOX / POLICY_HZ, -1.0, 1.0)
-                raw = a = self.held.copy()
+                want = self.held + a * RATE_BOX / POLICY_HZ
+                self.held = np.clip(want, -1.0, 1.0)
+                clip += np.abs(want - self.held).sum(1)
+                a = self.held.copy()
             pose_ticks(self.base + a * self.box, self.tick0, self.per, self.tick, self.ball.k, self.law["kf_lag"], self.expd,
                        self.ring, self.fq, self.fn, self.hist, self.kf.args())
         clock("host")
@@ -239,7 +245,7 @@ class PoseEnv(gym.vector.VectorEnv):
         e = np.hypot(pos[:, 0], pos[:, 1])
         self.emax = np.maximum(self.emax, e)
         off = (e > self.R) | (gap < -self.rb)
-        alive, wear, shield = ALIVE * (0.5 + 0.5 * np.exp(-(e / SCALE_E) ** 2 / 2)), WEAR * self.load, SHIELD * np.abs(raw - a).sum(1)
+        alive, wear, shield = ALIVE * (0.5 + 0.5 * np.exp(-(e / SCALE_E) ** 2 / 2)), WEAR * self.load, SHIELD * clip
         rew = np.where(off, 0.0, alive - wear - shield)
         on = ~off
         self.terms += (alive[on].sum(), wear[on].sum(), shield[on].sum())

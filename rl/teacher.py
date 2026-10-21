@@ -33,10 +33,15 @@ LAM_MIN, P_BOUNDARY, ADR_WINDOW, ADR_HI, ADR_LO, ADR_STEP = 0.25, 0.2, 64, 0.8, 
 
 
 class Teacher:
-    def __init__(self, bank: Levels, margins: np.ndarray, R: float, seed: int = 0, duration: float = 10.0):
-        self.bank, self.mc, self.R, self.duration = bank, margins[:, 1], R, duration
+    def __init__(self, bank: Levels, margins: np.ndarray, R: float, seed: int = 0, duration: float = 10.0, hold_out=()):
+        """hold_out: families no episode may contain (the frontier's held-out family): bank levels with them are
+        dropped here, and the anchors are drawn without them."""
+        held = sum(1 << FAMILIES.index(f) for f in hold_out)
+        keep = np.flatnonzero((bank.family & held) == 0)
+        self.bank, self.mc, self.R, self.duration = bank.take(keep), margins[keep, 1], R, duration
+        self.hold_out = tuple(hold_out)
         self.rng = np.random.default_rng(seed)
-        n = len(bank)
+        n = len(self.bank)
         self.m_star, self.win = M0, []  # frontier successes since the last move
         self.score, self.seen_at, self.played = np.zeros(n), np.zeros(n, np.int64), np.zeros(n, bool)
         self.clock = 0
@@ -51,7 +56,7 @@ class Teacher:
         del rng  # the teacher's own generator: its state is checkpointed with it
         src = self.rng.choice(len(MIX), size=k, p=list(MIX.values()))
         ids = np.full(k, -1)
-        out = draw(self.rng, k, self.rng.uniform(*ANCHOR_D, k), self.duration)
+        out = draw(self.rng, k, self.rng.uniform(*ANCHOR_D, k), self.duration, hold_out=self.hold_out)
         for s, name in ((1, "frontier"), (2, "replay"), (3, "infeasible")):
             j = np.flatnonzero(src == s)
             if not len(j):

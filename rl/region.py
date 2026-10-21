@@ -12,7 +12,7 @@ tick (host/wallgate.py), so the real machine never leaves the certified space wh
 The one interface: every consumer (env, oracle authority, baselines, actor) reads the region as BOX (half-widths
 about the base, pose order) or `unit` (an offset in boxes), and REGION names which: "interim" (the box above) or
 "certified" (space/box.py certify_box's asset web/assets/box.json: symmetric half-widths min(−lo, hi) per axis, an
-axis it did not certify held at home, 0). Swapping is REGION's one line; an actor carries the box it was
+axis it did not certify held at home, 0; yaw is not certified, so the yaw action does nothing). Swapping is REGION's one line; an actor carries the box it was
 trained in and is refused in another (rl/policy.py), and the bank's labels follow it (rl/bank.py authority).
 
     uv run python -m rl.region [--random 2048]       # writes design/out/rl/region.json
@@ -39,8 +39,16 @@ OUT = ROOT / "design" / "out" / "rl" / "region.json"
 
 
 def certified(path: Path = CERTIFIED) -> np.ndarray:
-    """Symmetric half-widths (mm, deg) inside certify_box's [lo, hi] about home; an axis it does not hold: 0."""
-    d = json.loads(path.read_text())
+    """Symmetric half-widths (mm, deg) inside certify_box's [lo, hi] about home; an axis it does not hold: 0.
+    Refused (space/boxrun.py load) when box.json is of another motion space than the assets'."""
+    from space.boxrun import load
+
+    if not path.exists():
+        raise RuntimeError(f"no {path.name}: `npm run space` certifies it (space.boxrun)")
+    d = load(path)  # its motion space is the assets' (signature)
+    if d.get("wall") != "fast" or not d.get("own") or "assumed" not in d:
+        raise RuntimeError(f"{path.name}: certified on wall {d.get('wall')!r}, own {d.get('own')!r}: the shield needs the fast "
+                           "wall's box with each pose's own error ball (space.boxrun's default)")
     half = np.zeros(6)
     for ax, lo, hi in zip(d["axes"], d["lo"], d["hi"]):
         half[POSE.index(ax)] = min(-lo, hi)
@@ -52,6 +60,11 @@ def region(kind: str = REGION) -> np.ndarray:
 
 
 BOX = region()
+
+
+def source(kind: str = REGION) -> bytes:
+    """What the region is made of, for the law's stamp (rl/law.py): box.json's bytes, or the interim box."""
+    return CERTIFIED.read_bytes() if kind == "certified" else INTERIM.tobytes()
 
 
 def unit(x: np.ndarray) -> np.ndarray:

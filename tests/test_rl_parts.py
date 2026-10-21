@@ -9,7 +9,7 @@ import numpy as np
 from balance.servo import MACHINE_VDC, RPM, Servo, load, with_vdc
 from rl.cascade import drive_step
 from rl.crng import normals
-from rl.disturb import draw, series
+from rl.disturb import FAMILIES, draw, series
 from rl.forcing import apply
 from rl.frontier import curve, wilson
 from rl.teacher import DEMOTE, PROMOTE, STEP, WINDOW, Teacher
@@ -67,6 +67,20 @@ def test_forcing_kernel_is_the_series():
 def _teacher(mc):
     lv = draw(np.random.default_rng(0), len(mc), 1.0)
     return Teacher(lv, np.c_[mc, mc], 140.0, seed=0)
+
+
+def test_teacher_never_plays_the_held_out_family():
+    """Every source (anchor, frontier, replay, infeasible) over a bank that holds the held-out family."""
+    lv = draw(np.random.default_rng(0), 400, 1.0)
+    mc = np.linspace(-20, 140, 400)
+    t = Teacher(lv, np.c_[mc, mc], 140.0, seed=0, hold_out=("sine",))
+    bit = 1 << FAMILIES.index("sine")
+    assert (lv.family & bit).any() and not (t.bank.family & bit).any()
+    t.report(np.arange(64) * 4 + 1, np.zeros(64, bool), np.zeros(64), np.zeros(64))  # some played: replay draws them
+    for _ in range(20):
+        out, ids = t.sample(256)
+        assert not (out.family & bit).any() and not out.sin_a.any(), "a held-out level was played"
+        assert {i % 4 for i in ids[ids >= 0].tolist()} <= {0, 1, 2}
 
 
 def test_teacher_promotes_and_demotes():

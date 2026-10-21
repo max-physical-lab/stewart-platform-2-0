@@ -1,5 +1,5 @@
 """The reduced drive: balance/servo.py's SERVO42D cascade on each crank, the cranks coupled through the machine's
-inertia, numba (one env offline for the fit, every env per step in rl/pose_env.py).
+inertia, numba (one env offline for the fit, every env per step in rl/env.py).
 
 Per drive (motor shaft θ = N·q, q the crank angle from home, linearized: q = Jq·(pose − base)): the F5 target r
 jumps on arrival (acc = 0: host/machine.py ACC), the speed reference w = clip(kp·(r − θ), v_cap) (ff·ṙ = 0

@@ -1,5 +1,9 @@
 """Ablation: the tilt-rate action family (phase 1's Balancer pose family and its wrappers), streamed at the host rate.
 
+NAMED ABLATION ONLY (docs/rl.md, the decoupling rule): SLEW, LIFT, S_MIN and the braking rule below are copied
+from the Balancer (balance/control.py) on purpose, so this family reproduces it; the RL stack's default (action
+"pose") never imports this module, and nothing outside the ablation reads these values.
+
 The policy never commands a free pose. It commands the rate at which the
 plate's normal tilts, n = (sin pitch, −sin roll·cos pitch) (balance/control.py
 tilt_for's n, so n·g/(1+k) is the ball's acceleration), and the host turns

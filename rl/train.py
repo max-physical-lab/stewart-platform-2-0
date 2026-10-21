@@ -8,7 +8,8 @@ Each iteration: the teacher's levels (rl/teacher.py over the oracle-labelled ban
 removed), overlapped PPO (rl/overlap.py), episode stats and the teacher's state to TensorBoard and progress.jsonl,
 a checkpoint every ckpt_s (rl/run.py), the frontier (rl/frontier.py: survival per causal-margin bin on the held-out
 evaluation set, RL against the LQR yardstick and hold-level, measured once) every eval_every env-steps; the actor
-with the best frontier area is <run>/actor.json. On oscar the process re-executes itself under
+with the best validation area (the evaluation levels, never trained on, less the held-out family: that one is the test) is
+<run>/actor.json. On oscar the process re-executes itself under
 `caffeinate -i taskpolicy -c utility nice -n 10` (darwin only; SP2_RL_WRAPPED marks the re-executed one).
 """
 
@@ -26,9 +27,9 @@ import numpy as np
 import torch as th
 
 from . import diag, law as L
-from .bank import load as load_bank
-from .disturb import FAMILIES
+from .bank import OUT as BANK, load as load_bank
 from .env import PoseEnv
+from .disturb import FAMILIES
 from .frontier import HELD_OUT, curve, evalset, run as frontier_run
 from .overlap import AdaptiveLR, OverlapPPO
 from .policy import Actor
@@ -102,13 +103,15 @@ class Loop:
             act = Actor(*actor_weights(model), law=self.law["inputs"])
         srv = frontier_run(lambda env: act, self.ev, self.law, self.cfg["threads"], self.cfg["eval_envs"], **self.env_kw)
         c = curve(self.ev_mc, srv.result[:, 0], srv.result[:, 1], self.ev_fam)
-        row = {"steps": model.num_timesteps, "area": c["area"], "damage": c["infeasible_damage_mm"],
+        val = (self.ev_fam & (1 << FAMILIES.index(HELD_OUT))) == 0  # selection: unseen levels of the trained families
+        cv = curve(self.ev_mc[val], srv.result[val, 0], srv.result[val, 1], self.ev_fam[val])
+        row = {"steps": model.num_timesteps, "area": c["area"], "area_val": cv["area"], "damage": c["infeasible_damage_mm"],
                **{f"bin_{r['bin'][0]:g}": r["survival"] for r in c["bins"]},
                **{f"fam_{k}": v["survival"] for k, v in c["family"].items()}}
         self.run.log("frontier", row, model.num_timesteps)
         print(json.dumps(row), flush=True)
-        if c["area"] is not None and c["area"] > self.best:
-            self.best = c["area"]
+        if cv["area"] is not None and cv["area"] > self.best:
+            self.best = cv["area"]
             act.save(self.run.path / "actor.json")
 
 
@@ -133,16 +136,15 @@ def main(argv=None) -> None:
     cfg = pre or resolve(a.profile, json.loads(a.config.read_text()) if a.config else None, over)
     _wrap(cfg, argv)
     law = L.load()
-    lv, m, bank_hash = load_bank(Path(cfg["bank"])) if cfg.get("bank") else load_bank()
+    lv, m, bank_hash = load_bank(Path(cfg["bank"]) if cfg.get("bank") else BANK, law)  # refused unless labelled under this law
     run = Run(path, cfg, {"law": law["inputs"], "bank": bank_hash}, S3 if cfg["sync_s3"] else None)
     th.set_num_threads(cfg["torch_threads"])
-    held = (lv.family >> FAMILIES.index(HELD_OUT)) & 1
-    train = np.flatnonzero(held == 0)
-    teacher = Teacher(lv.take(train), m[train], float(law["plate"]["radius"]), cfg["seed"], cfg["episode_s"])
+    ei = evalset(lv, m[:, 1], cfg["eval_per_cell"], np.random.default_rng(7))
+    pool = np.setdiff1d(np.arange(len(lv)), ei)  # the evaluation's levels are never trained on
+    teacher = Teacher(lv.take(pool), m[pool], float(law["plate"]["radius"]), cfg["seed"], cfg["episode_s"], hold_out=(HELD_OUT,))
     env = PoseEnv(cfg["envs"], law, seed=cfg["seed"], nthread=cfg["threads"], episode_s=cfg["episode_s"], teacher=teacher,
                   action=cfg.get("action", "pose"), tilt=cfg.get("tilt"))
     vec = Vec(env)
-    ei = evalset(lv, m[:, 1], cfg["eval_per_cell"], np.random.default_rng(7))
     loop = Loop(run, cfg, env, vec, teacher, law, lv.take(ei), m[ei, 1], lv.family[ei])
     base = run.path / "frontier_baselines.json"
     if not base.exists():  # the yardsticks on the same levels and draws, once per run

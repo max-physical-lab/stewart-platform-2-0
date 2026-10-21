@@ -71,8 +71,9 @@ class _KF:
 class RLPose:
     """host/modes.py Policy: (t, estimate) -> pose relative to the base (mm, deg); `attach(mode)` gives it the mode's frames."""
 
-    def __init__(self, actor: Actor, per: int, law: dict | None = None):
-        self.actor, self.per = (actor if law is None else actor.check(law)), per
+    def __init__(self, actor: Actor, per: int, law: dict):
+        """law: the machine's (rl/law.py load): the actor is checked against it and the shield's region, always."""
+        self.actor, self.per = actor.check(law), per
         self.mode = None
         self.reset()
 

@@ -113,7 +113,7 @@ def main(argv=None) -> None:
     ap.add_argument("-o", type=Path)
     a = ap.parse_args(argv)
     law = L.load()
-    lv, m, h = load_bank()
+    lv, m, h = load_bank(law=law)
     idx = evalset(lv, m[:, 1], a.per_cell, np.random.default_rng(7))
     ev = lv.take(idx)
     out = {"bank": h, "levels": len(idx)}

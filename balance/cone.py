@@ -1,5 +1,5 @@
 """The balancer's whole tilt cone certified as a region, not sampled: certify_cone(sp, home, c, cap) -> {ok,
-cap_certified, worst, nodes, cells}. balance/envelope.py walks 72 azimuths and refines around the narrowest;
+cap_certified, worst, nodes, cells, assumed}. balance/envelope.py walks 72 azimuths and refines around the narrowest;
 between azimuths it samples. Here every pose of the family
     x(θ, φ) = home + [c − R·c, roll, pitch, 0],  (roll, pitch) = envelope.tilt(θ, φ),  0 ≤ θ ≤ cap, φ any
 is inside the error ball of a pose the fast wall certified (space/project.py: a pose certified with a ball
@@ -14,8 +14,9 @@ m(y − corner) ≤ (|c| + ρ)·(La·hθ + Lb·hφ), h the cell's half-widths (r
   the plate turns by at most |ṗ| + |ṙ| (R = Ry(p)·Rx(r)), so c − R·c moves at most |c| times that;
 so La = 2 + sin²θ1/cos θ1, Lb = tan θ1·(2 + sin θ1·tan θ1) (both grow with θ: θ1 bounds the cell). A cell
 closes when its four corners pass with balls ≥ that radius; the ball each asks for is the least ladder
-level that holds it (space/project.py ladder: e·2^k, k ≤ LADDER — the same balls as the sliders' ranges,
-whose bounds above e are audited, not proven: space/climbaudit.py), else the cell splits; a corner that
+level that holds it (space/project.py ladder: e·2^k, k ≤ LADDER — the same balls as the sliders' ranges;
+ASSUMED above e: their FORM is fitted at e and audited at 2e, 4e by space/climbaudit.py, not proven, and the
+result says so in `assumed`), else the cell splits; a corner that
 fails at the least ball a cell asks (e; own: 2e) fails its cell (worst: the lowest such, on this grid: a
 search bound, not a proof that no grid covers it; a cell still open at DEPTH fails too, with no worst). cap_certified is cap where every cell closes; else the
 θ0 of the lowest failing cell, floored to 0.01°, and certified again below it, until all close.
@@ -36,6 +37,9 @@ from .envelope import balance_pose, floor2
 
 TH0, PH0 = 4, 8  # the first grid: θ in TH0 cells, φ in PH0 (then each split halves the side that asks more)
 DEPTH = 24  # splits at most (one side halved each): a cell that still asks a ball below e there fails
+
+ASSUMED = ("balls above e (ladder 2e, 4e) rest on FORM fitted at e and audited at 2e, 4e (space/climbaudit.py), "
+           "not proven: the same as the sliders' ranges")
 
 
 def _rate(c, rho, t1):
@@ -117,7 +121,7 @@ def certify_cone(sp, home, c, cap: float, own: bool = False) -> dict:
         if not failed:
             lo, closed = top, n
             if top == cap or hi - lo <= 0.01:
-                return {"ok": top == cap, "cap_certified": top, "worst": worst, "nodes": corners.checks, "cells": n}
+                return {"ok": top == cap, "cap_certified": top, "worst": worst, "nodes": corners.checks, "cells": n, "assumed": ASSUMED}
         else:
             bad = sorted((t, p) for f in failed for t in (f[0], f[2]) for p in (f[1], f[3])  # failing at the
                          if corners.got.get((t, p), (0, LADDER + 1))[1] <= int(own))  # least ball: the wall
@@ -125,5 +129,5 @@ def certify_cone(sp, home, c, cap: float, own: bool = False) -> dict:
                 worst = {"theta": math.degrees(bad[0][0]), "push": math.degrees(bad[0][1]) % 360}
             hi = min(top, math.degrees(bad[0][0])) if bad else top
             if hi - lo <= 0.01:
-                return {"ok": False, "cap_certified": lo, "worst": worst, "nodes": corners.checks, "cells": closed}
+                return {"ok": False, "cap_certified": lo, "worst": worst, "nodes": corners.checks, "cells": closed, "assumed": ASSUMED}
         top = floor2((lo + hi) / 2) if hi - lo > 0.02 else lo + 0.01 if lo + 0.01 < hi else lo

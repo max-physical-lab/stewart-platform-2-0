@@ -5,14 +5,21 @@ plate's rim, min_t (R − |x(t)|), over the plate's motion, subject to the physi
 In the plate frame a ball rolling without slip (I = k·m·r²) on a plate tilted by the normal n (|n| = sin θ) and
 translating with acceleration a_p obeys (m(1+k)·ẍ = −m·g_eff·n − m·a_p + F, the friction f = −k·m·ẍ):
     ẍ = (−g_eff·n − a_p)/(1 + k) + a_d,    g_eff = g − F_z/m,    a_d = F_h/(m(1+k))   (rl/disturb.py's units)
-- tilt: n integrates its rate w, |w| ≤ W per axis, |Δw| ≤ Ẇ·DT, |n| ≤ sin(cap) per axis (the action box's);
+- tilt: n integrates its rate w, |w| ≤ W, |Δw| ≤ Ẇ·DT, |n| ≤ sin(cap), each per axis (x, y) (n_x tilts about
+  pitch, n_y about roll: the action box's per axis);
 - translation: p, ṗ, a_p, |p| ≤ P, |ṗ| ≤ V, |a_p| ≤ A per axis (the region's box and the drives' limits);
+- an impulse Δv at the ball's centre (the env's: m·Δv over one substep, rl/forcing.py) makes it slide, and friction
+  turns it into rolling at Δv/(1 + k) (the angular momentum about the contact point): the plan sees Δv/(1 + k)
+  horizontally from the step it lands (the short slip in between left out); a vertical Δv is a hop;
 - no slip: |ẍ| ≤ μ·g_eff/k (a 16-gon around it), soft: a slack costed SLIP mm of margin per mm/s² (a push the
   plate cannot cancel within friction makes the ball slide: physics, not infeasibility); g_eff ≤ 0 or an upward kick is a hop (2Δv_z/g): the plate has no
   hold on the ball then (its horizontal motion is a_d·(1+k) alone);
-- the rim: a 32-gon inside the disc |x| ≤ R − m (m conservative by R·(1 − cos π/32) ≤ 0.7 mm at most).
-The polygon around the no-slip disc and the per-axis boxes of rate and acceleration make it optimistic (an upper bound on what the
-machine can do); the plate's own heave (z authority) is left out: a stated deviation (docs/rl.md).
+- the rim: a 32-gon around the disc |x| ≤ R − m (circumscribed: m optimistic by R·(1/cos π/32 − 1) ≤ 0.7 mm).
+The polygons around the disc and the no-slip disc, and the per-axis boxes of rate and acceleration make the
+authority optimistic (rl/bank.py authority: every bound the most favourable the machine and its DR allow). One
+exception: slip is costed SLIP mm of margin per mm/s², so where the plan slips the reported m is below the
+free-slip optimum (slip is physics, not a free move). The plate's own heave (z authority) is left out: a stated
+deviation (docs/rl.md).
 m < 0: infeasible (no plate motion keeps the ball on). Units: mm, s; n unitless.
 """
 
@@ -32,12 +39,17 @@ SLIP = 1.0  # mm of margin per mm/s² of slip: the ball slides only where nothin
 
 @dataclass(frozen=True)
 class Authority:
-    cap: float  # deg: the tilt the action box allows per axis about home
-    W: float  # 1/s: |ṅ| per axis
-    Wdot: float  # 1/s²
-    P: float  # mm: translation per axis
-    V: float  # mm/s
-    A: float  # mm/s²
+    cap: tuple[float, float]  # deg: the tilt the action box allows about home, per axis (x: pitch, y: roll)
+    W: tuple[float, float]  # 1/s: |ṅ| per axis
+    Wdot: tuple[float, float]  # 1/s²
+    P: tuple[float, float]  # mm: translation per axis (x, y)
+    V: tuple[float, float]  # mm/s
+    A: tuple[float, float]  # mm/s²
+
+    @classmethod
+    def iso(cls, cap: float, W: float, Wdot: float, P: float, V: float, A: float) -> Authority:
+        """The same bound on both axes."""
+        return cls((cap, cap), (W, W), (Wdot, Wdot), (P, P), (V, V), (A, A))
 
 
 @dataclass(frozen=True)
@@ -59,7 +71,7 @@ def solve(acc: np.ndarray, kick: np.ndarray, x0, v0, au: Authority, ball: Ball, 
     plate's state to start from ({n, p, q, w} (2,) each; default level and still, w the rate before step 0)."""
     T = len(acc)
     init = init or {k: np.zeros(2) for k in ("n", "p", "q", "w")}
-    lim = {"n": np.sin(np.radians(au.cap)), "p": au.P, "q": au.V, "w": au.W}
+    lim = {"n": np.sin(np.radians(au.cap)), "p": np.asarray(au.P), "q": np.asarray(au.V), "w": np.asarray(au.W)}
     init = {k: np.clip(v, -lim[k], lim[k]) for k, v in init.items()}  # a piece's start from the last's end: within the
     #   bounds the solver met only to its tolerance
     geff = G - acc[:, 2]
@@ -69,6 +81,7 @@ def solve(acc: np.ndarray, kick: np.ndarray, x0, v0, au: Authority, ball: Ball, 
         hop[t: t + int(np.ceil(2 * kick[t, 2] / G / dt)) + 1] = True
     c = (~hop).astype(float)  # the plate's hold on the ball
     ad = np.where(hop[:, None], acc[:, :2] * (1 + ball.k), acc[:, :2])
+    kick = np.c_[kick[:, :2] / (1 + ball.k), kick[:, 2:]]  # the rolling share of a kick at the centre (docstring)
     # variables: per axis j: x, v, n, p, q (T+1 each), w, a (T each); then m
     nS, nU = T + 1, T
     off = {}
@@ -121,18 +134,17 @@ def solve(acc: np.ndarray, kick: np.ndarray, x0, v0, au: Authority, ball: Ball, 
         bub.append(rhs)
         r += 1
 
-    cd = np.cos(np.pi / K_DISC)
     th = 2 * np.pi * np.arange(K_DISC) / K_DISC
     for t in range(1, T + 1):
         for a in th:
-            le([(ix("x", t, 0), np.cos(a)), (ix("x", t, 1), np.sin(a)), (im, cd)], ball.R * cd)
+            le([(ix("x", t, 0), np.cos(a)), (ix("x", t, 1), np.sin(a)), (im, 1.0)], ball.R)  # apothem R − m: around
     ts = 2 * np.pi * np.arange(K_SET) / K_SET
     for j in range(2):
         for t in range(T):
             dw = [(ix("w", t, j), 1)] + ([(ix("w", t - 1, j), -1)] if t else [])
             w0 = 0.0 if t else float(init["w"][j])
-            le(dw, au.Wdot * dt + w0)
-            le([(cc, -v) for cc, v in dw], au.Wdot * dt - w0)
+            le(dw, au.Wdot[j] * dt + w0)
+            le([(cc, -v) for cc, v in dw], au.Wdot[j] * dt - w0)
     for t in range(T):  # no slip while held
         if hop[t]:
             continue
@@ -147,7 +159,7 @@ def solve(acc: np.ndarray, kick: np.ndarray, x0, v0, au: Authority, ball: Ball, 
     A_ub = coo_matrix((vals, (rows, cols)), shape=(r, nv)).tocsr()
     lo, hi = np.full(nv, -np.inf), np.full(nv, np.inf)
     for j in range(2):
-        for name, bound in (("p", au.P), ("q", au.V), ("w", au.W), ("a", au.A), ("n", float(np.sin(np.radians(au.cap))))):
+        for name, bound in (("p", au.P[j]), ("q", au.V[j]), ("w", au.W[j]), ("a", au.A[j]), ("n", float(np.sin(np.radians(au.cap[j]))))):
             ln = nU if name in ("w", "a") else nS
             lo[off[name] + j * ln: off[name] + (j + 1) * ln] = -bound
             hi[off[name] + j * ln: off[name] + (j + 1) * ln] = bound

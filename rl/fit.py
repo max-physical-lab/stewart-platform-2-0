@@ -4,12 +4,12 @@ The full machine (host/live.py's wiring: clocked drives on the CAN buses, the
 G474's F5 timer, USB, the host at 800 Hz; balance/plant.py's fitted SERVO42D
 and the closed-chain MuJoCo model) streams full-pose setpoints of the kind a
 6-D policy sends (rl/excite.py: held targets inside the action box, rl/region.py,
-from jitter to full-box jumps). Per pose DOF the platform's response to its
-setpoint is fitted as rl/drive.py's model: a second-order loop behind a delay
-that saturates in acceleration and speed. The reduced RL model (rl/model.py)
-is exactly this per DOF: a plate joint with armature M (the pose-space inertia
-at home, host/dynamics.py), a position actuator kp = M·ω², kv = 2ζω·M,
-forcerange ±M·A, fed the setpoint T late.
+from jitter to full-box jumps). The platform's response, in crank space, is
+fitted as rl/cascade.py's model: the SERVO42D cascade on each crank (speed
+reference, current loop under its dq ceiling, the F5 target jump), the cranks
+coupled through the crank-space inertia at home (q̈ = M⁻¹(N·J0·α − g)), five
+shared corrections (extra delay, kp, kv, ceiling, inertia) fitted by least
+squares. The reduced RL model (rl/drivekern.py, rl/model.py) runs exactly this.
 
     uv run python -m rl.fit [--seeds 3] [--duration 6] [--servo refit.json]
 
