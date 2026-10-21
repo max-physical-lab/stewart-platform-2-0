@@ -24,3 +24,46 @@ def test_a_cap_that_is_not_a_count_is_refused(monkeypatch, v):
     monkeypatch.setenv("SP2_WORKERS", v)
     with pytest.raises(ValueError, match="SP2_WORKERS"):
         cores.workers()
+
+
+_PARENT = """
+import multiprocessing as mp, os, sys, time
+from concurrent.futures import ProcessPoolExecutor
+from space.cores import die_with_parent
+
+def spin(_):
+    print(os.getpid(), flush=True)
+    while True:
+        pass
+
+if __name__ == "__main__":
+    ex = ProcessPoolExecutor(1, mp.get_context("spawn"), initializer=die_with_parent)
+    ex.submit(spin, 0)
+    time.sleep(60)
+"""
+
+
+def test_a_pool_worker_dies_with_its_parent(tmp_path):
+    """space/cores.py die_with_parent: a SIGKILLed parent's busy worker exits within seconds."""
+    import signal
+    import subprocess
+    import sys
+    import time
+    from pathlib import Path
+
+    import psutil
+
+    (tmp_path / "parent.py").write_text(_PARENT)
+    env = {**__import__("os").environ, "PYTHONPATH": str(Path(__file__).parents[1])}
+    proc = subprocess.Popen([sys.executable, str(tmp_path / "parent.py")], stdout=subprocess.PIPE, text=True, env=env)
+    try:
+        assert proc.stdout is not None
+        child = int(proc.stdout.readline())  # the worker is spinning
+        proc.send_signal(signal.SIGKILL)
+        proc.wait(10)
+        t0 = time.time()
+        while psutil.pid_exists(child) and psutil.Process(child).status() != psutil.STATUS_ZOMBIE and time.time() - t0 < 10:
+            time.sleep(0.2)
+        assert not psutil.pid_exists(child) or psutil.Process(child).status() == psutil.STATUS_ZOMBIE, "the worker outlived its parent"
+    finally:
+        proc.kill()

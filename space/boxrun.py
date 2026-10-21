@@ -27,7 +27,7 @@ from pathlib import Path
 import numpy as np
 
 from .box import AXES, COVER, DEPTH, Closer, base, certify_box, need, pose_of, why
-from .cores import workers
+from .cores import die_with_parent, workers
 from .project import LADDER
 from .scene import ASSETS
 
@@ -41,6 +41,7 @@ def _start(signature: str, home, axes, own) -> None:
     global _closer
     from twin.space import server
 
+    die_with_parent()
     srv = server()
     if srv.signature != signature:
         raise SystemExit(f"box: the workers' motion space is another ({srv.signature} vs {signature}): run `npm run space`")
