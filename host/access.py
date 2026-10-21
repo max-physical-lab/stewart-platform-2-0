@@ -9,7 +9,7 @@ files, /api/, /runs/ and /ws alike, passes `guard` (an aiohttp middleware).
   server's own, or a name ALLOW lists: another site's page must not drive the
   machine (cross-site WebSocket hijacking).
 - Peer: loopback is always let in (a page or a tool on this computer: the
-  local preview, tools/felix-serve.sh's ssh tunnel), and so is the bound
+  local preview, an ssh tunnel), and so is the bound
   address itself (this computer by its tailnet address: the deploy's hello
   check); any other address only if ALLOW lists it (an IP or a CIDR: a laptop
   on the tailnet; the tailnet's other machines, a Pi, are not let in by being

@@ -9,7 +9,7 @@
 3. **先壞的是驅動器的 stall 保護（0x9D）或離開動作空間**，不是翻倒或折腿：home 側向 4.9–5.9 N·s、roll/pitch 0.79–0.83 N·m·s 是 stall trip（該腿無力，留下 16–47 mm 偏移）；yaw 0.95 N·m·s、edge 2.8–3.8 N·s、+z 11.7 N·s 是離開空間（零件互穿 0.1–1.8 mm 後完全回位，residual 0）。**失效不隨 J 單調**：12.8 N·s 側擊撞上硬止擋後彈回，沒有 trip。
 4. **經典 Stewart 奇異分析之前沒做完**：只有 `design/coverage.py` 在射線上算運動學 Jacobian 的 σ_min、κ（`docs/mechanism.md` 寫著「Type-II 奇異面還沒計算」）。現在補上（`mech/singular.py`）：**認證動作空間裡有接近 Type-2 奇異的姿態**——σ_min(Ã) < 0.1 佔 2.6 %（95 % CI 2.1–3.2 %），最低 0.001（home 0.93）；0.68 %（0.45–1.03 %）的姿態光是撐住重力就超過驅動器上限。
 5. **在 plant 裡看得到**：近奇異姿態 A（σ_min 0.077）同一記錘擊的位移是 home 的 3.3–9.8 倍，但曲柄轉動每單位衝量幾乎不變（0.6–1.7 倍）——平台在連桿線退化的方向上變軟，驅動器卻「感覺不到」；最低模態 40 → 10 Hz。**A 是雙穩的**：同一個設定點，依進場的時序停在下垂 0.2 mm 或被自重壓到 7.8 mm／2.8° 的另一個平衡（折疊點附近）。D（σ 0.114）自重下垂 9 mm（誤差球度量 30 mm），一靜止就已在空間外——其中 9/10 是 MuJoCo 螺栓 weld 的軟度（§3；`claude/weld-stiff` 後 3.6 mm，線性模型 2.4 mm）。
-6. **主機的 Stream 曾在那裡崩潰（已修，`claude/stream-gravity`）**：串流滑進重力 ≥ 驅動器上限 40 % 的區域時，`host/streambudget.py` 在 host tick 裡丟 ValueError（"gravity alone exceeds the acceleration budget"），即時 session 因而 "simulation failed, restarted"（冷開機），不是拒絕。現在濾波器在那裡停下（煞回最後一個預算撐得住的姿態），頁面收到 `stream: stopped short: gravity …`；之後只接受重力撐得住的目標。Move 沿直線會被牆擋下（正常拒絕）。
+6. **主機的 Stream 在重力 ≥ 驅動器上限 40 % 的區域停下，不崩潰**（`claude/stream-gravity`，§5.4）：濾波器煞回最後一個預算撐得住的姿態，頁面收到 `stream: stopped short: gravity …`；之後只接受重力撐得住的目標。Move 沿直線被牆擋下（正常拒絕）。
 7. **條件邊際：已定案、預設啟用**（`space/condition.py`，SEARCH 13：誤差球上 σ_min(Ã) ≥ 0.25，即姿態本身 σ ≥ 0.33）。量到的代價：認證體積 0.865 倍（−13.5 %，95 % CI −7.9～−18.8 %；200 k 取樣、同 seed 比新舊空間），x 極值 ±125 → ±117 mm、z 下限 −47 → −39 mm、roll −48／+39 → −37／+34°。換到的：空間內 σ ≥ 0.330（原 0.001）、重力最多佔驅動器上限 10.7 %（原可達 28 倍；Stream 的崩潰線 40 %）、線性下垂 ≤ 0.54 mm（原 52 m）、最低模態 ≥ 22.9 Hz（原 0.1 Hz）。§6-1。
 
 ## 1. 方法與工具
@@ -156,17 +156,17 @@ A = home + (−22.5, 113.2, −30.4, 9.0°, 22.9°, 7.9°)，σ_min 0.077（認�
 
 ### 5.4 主機的路徑
 
-- `host/streambudget.py` `at()`：重力 > 驅動器上限 40 % 的姿態丟 `GravityLimit`。以前它直接從 host tick 冒出：串流沿牆滑進這區（例：目標 (−72, 72, −40, 2.7°, 15.4°, −16.7°)，在 (−70.2, 70.4, −9.0 絕對) 崩）→ 即時 session "simulation failed, restarted"。現在 `host/setpoint.py` 接住它：目標退回最後一個預算撐得住的姿態、用那裡的預算煞停（同 reach 的邊），標記 blocked，之後的目標要 `StreamBudget.holds`（另一個 Dynamics，第一次被拒時才建）通過才接受；`commands.walked` 把理由送給頁面一次（`tests/test_stream_gravity.py`：純濾波器從 home 串向那裡，停在 (−69.8, 70.0, −8.7, 2.6°, 14.9°, −16.2°)）。
+- `host/streambudget.py` `at()`：重力 > 驅動器上限 40 % 的姿態丟 `GravityLimit`（例：目標 (−72, 72, −40, 2.7°, 15.4°, −16.7°) 沿牆滑到 (−70.2, 70.4, −9.0 絕對)）。`host/setpoint.py` 接住它：目標退回最後一個預算撐得住的姿態、用那裡的預算煞停（同 reach 的邊），標記 blocked，之後的目標要 `StreamBudget.holds`（另一個 Dynamics，第一次被拒時才建）通過才接受；`commands.walked` 把理由送給頁面一次（`tests/test_stream_gravity.py`：純濾波器從 home 串向那裡，停在 (−69.8, 70.0, −8.7, 2.6°, 14.9°, −16.2°)）。
 - Move（`host/plan.py`）的門檻是 80 %，而且直線被牆擋，正常拒絕。
 
 ## 6. 建議與待辦
 
-決策（都會改預設行為；1、3、4、5 已由後續分支採用）：
-1. **動作空間加條件邊際**（已採用、預設啟用，代價與效果見 §0-7：`space/condition.py`，σ_min(Ã) ≥ 0.25 於整個誤差球（姿態本身的 σ ≥ 0.25 + 0.08），SEARCH 13；任務盒、平衡錐、打擊面最低 0.38，不受影響）：在 `space/` 的姿態判定加一條「線性重力下垂 `sagMm` ≤ 0.5 mm」（`mech/singular.py` 的 Jq、`mech/dynamics.py` 的 g、`drive_loop` 的 k；每姿態 ~1 ms），或等價的 σ_min(Ã) ≥ 0.25。刪 ~11.5 % 的認證體積，全在邊緣；極值（`motion_space.json` extents）會縮。改了要 `SEARCH` 加一、重跑 `npm run space`。若不想動空間，至少 Stream 的接受與 Move 的規劃都要用同一條。
-2. ~~修 Stream 崩潰~~：已修（`claude/stream-gravity`，§5.4）。
-3. ~~扭擊手勢上限~~：已改（`HIT["torque"]` 0.8 → 0.5 N·m·s，`claude/hit-cap-chirp`；roll 的 stall 門檻 0.795）。
-4. ~~電池的 chirp~~：已改（0.5–100 Hz，`claude/hit-cap-chirp`）。
-5. ~~約束柔度~~：已改（weld solimp (0.99, 0.999)，`claude/weld-stiff`，隨 `claude/assets-combo-proof` 的資產重建；`tests/test_weld_fidelity.py`：重建後的 plant 位移是驅動器模型的 1.04 倍）。真實的柔度來源（皮帶彈性、背隙）仍未建模。
+已落地的決策（都改了預設行為）：
+1. **動作空間加條件邊際**（已採用、預設啟用，代價與效果見 §0-7：`space/condition.py`，σ_min(Ã) ≥ 0.25 於整個誤差球（姿態本身的 σ ≥ 0.25 + 0.08），SEARCH 13；任務盒、平衡錐、打擊面最低 0.38，不受影響）。等價於線性重力下垂 `sagMm` ≤ 0.5 mm（`mech/singular.py` 的 Jq、`mech/dynamics.py` 的 g、`drive_loop` 的 k；每姿態 ~1 ms）。
+2. Stream 崩潰：已修（`claude/stream-gravity`，§5.4）。
+3. 扭擊手勢上限：`HIT["torque"]` 0.8 → 0.5 N·m·s（`claude/hit-cap-chirp`；roll 的 stall 門檻 0.795）。
+4. 電池的 chirp：0.5–100 Hz（`claude/hit-cap-chirp`）。
+5. 約束柔度：weld solimp (0.99, 0.999)，`claude/weld-stiff`，隨 `claude/assets-combo-proof` 的資產重建；`tests/test_weld_fidelity.py`：重建後的 plant 位移是驅動器模型的 1.04 倍。真實的柔度來源（皮帶彈性、背隙）仍未建模。
 
 已補：σ 線的錘擊與推梯子（rq-p1，§5.3）。待補（雲端 r5，已排）：近奇異姿態的持續推（rq-p2）、1 M 取樣的地圖與 3000 條射線（rq-j31/32）、標準姿態的 ERA（rq-j35）。它們會加數字，不改上面的結論；落地後更新本頁 §3、§5。
 

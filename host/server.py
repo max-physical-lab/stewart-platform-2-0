@@ -60,7 +60,7 @@ RUNS = ROOT / "design" / "out" / "runs"
 HEARTBEAT = 10.0  # s between pings to a page; one unanswered for half that drops it (gone silently: WiFi, sleep)
 BACKLOG = 6144  # bytes queued to a page past which it skips frames: ~7 deflated Balance frames (docs/architecture.md)
 MAX_MSG = 64 * 1024  # bytes a page's message may be (its largest, a stream target or a throw: < 1 kB)
-SHUTDOWN = 5.0  # s the pages' handlers get to end once the server goes (launchd's ExitTimeOut is longer: tools/felix)
+SHUTDOWN = 5.0  # s the pages' handlers get to end once the server goes (a launchd ExitTimeOut must be longer)
 
 
 @web.middleware

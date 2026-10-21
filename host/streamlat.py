@@ -1,6 +1,6 @@
-"""The Stream's response on the live session (a study; run it on felix:
-tools/felix-run.sh): a page's slider swept at `hz` events a second, each
-target sent as a page would ({type: stream}), the session on its own thread
+"""The Stream's response on the live session (a study; wall-clock bound, so run it
+on oscar: SP2_LOCAL=1 sh tools/rtf.sh uv run python -m host.streamlat): a
+page's slider swept at `hz` events a second, each target sent as a page would ({type: stream}), the session on its own thread
 with the wall's child process (host/wallgate.py) as the server runs it.
 
 Latency: the event sent → the certified pose handed to the host's motion

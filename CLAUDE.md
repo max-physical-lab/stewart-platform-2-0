@@ -130,6 +130,7 @@ CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（假設 ±25
 | [`docs/mechanism.md`](docs/mechanism.md) | 關節拓撲、幾何、慣例、IK |
 | [`docs/mechanics.md`](docs/mechanics.md) | 齒輪箱、SERVO42D 模型、力學、最佳化 |
 | [`docs/simulation.md`](docs/simulation.md) | MuJoCo 模型、驗證、**佔位值清單**、plant |
+| [`docs/results.md`](docs/results.md) | **Phase 1 結果索引**：每個數字的資料（`design/out/`）、重現指令、S3 歸檔 |
 | [`docs/balance-limits.md`](docs/balance-limits.md) | Balance 極限：指標（`host/limits.py`）、基準、試過沒進的 |
 | [`docs/catching.md`](docs/catching.md) | Catch 模式 |
 | [`docs/catching-frontier.md`](docs/catching-frontier.md) | Catch 的前緣：可接集合、綁住它的（水平誤差、飽和）、側滑與轉向、配對 Monte Carlo 的數字 |

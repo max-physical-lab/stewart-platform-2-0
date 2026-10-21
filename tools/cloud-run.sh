@@ -108,7 +108,7 @@ main() {
   esac
   shift 2
   case " $cmd " in
-    *"npm test"*|*"npm run test"*|*pytest*|*test:changed*|*test:felix*)
+    *"npm test"*|*"npm run test"*|*pytest*|*test:changed*)
       [ $tests -eq 1 ] || { echo "$tool: refused: tests marked timing measure this Mac's clock (-m 'not timing' leaves them out; npm run test:changed -- --remote). --allow-tests overrides." >&2; exit 2; } ;;
   esac
   # unavail <reason> <message>: no box for this job (exit 69). The reason is a tag callers read: nokey (there is no cloud on this machine at

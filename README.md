@@ -24,7 +24,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 
 ## 現況
 
-**三個模式（模擬機器，皆無 RL；數字附 95 % 信賴區間，重現指令在各文檔）**
+**三個模式（模擬機器，皆無 RL；數字附 95 % 信賴區間）**：每個數字的資料與重現指令見 [`docs/results.md`](docs/results.md)（`design/out/` 的索引）。
 
 | 模式 | 標題數字 | 綁住它的 | 文檔 |
 |---|---|---|---|
@@ -57,6 +57,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 - [`docs/mechanism.md`](docs/mechanism.md)：拓撲、幾何、慣例、IK、已知特性。
 - [`docs/mechanics.md`](docs/mechanics.md)：齒輪箱、伺服模型、平台力學與模擬、最佳化結論、待做實驗。
 - [`docs/simulation.md`](docs/simulation.md)：MuJoCo 模型、驗證數據、佔位值。
+- [`docs/results.md`](docs/results.md)：phase 1 結果索引（每個數字的資料目錄、重現指令、S3 歸檔）。
 - [`docs/bringup.md`](docs/bringup.md)：實機 bring-up、校準、系統鑑別與硬體需求 H1–H7。
 - [`docs/compute.md`](docs/compute.md)：雲端批次、lane、預算。
 - [`docs/hardware/`](docs/hardware/README.md)：2.0 的硬體清單與待定項、1.0 實機教訓、SERVO42D/42ES CAN 手冊。

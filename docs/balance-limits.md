@@ -2,7 +2,7 @@
 
 Balance 模式（`host/modes.py`）的目標：在**機器樣本**（即時機器的時脈偏斜、USB、相機相位，`host/live.py` 的種子）下，把球穩在目標上，能扛多大的擾動、多快回來。控制器本體見 [`simulation.md`〈平衡器〉](simulation.md)；手勢上限的承諾見最後一節。
 
-數字全部量自**重新定基後的 plant**（main 簽名 `6bcf659f`、plant hash `184d222f`）；每個表標出它的 commit。舊 plant 的數字已刪。
+數字全部量自**重新定基後的 plant**（main 簽名 `6bcf659f`、plant hash `184d222f`）；每個表標出它的 commit，資料在 `design/out/cloud/<commit>/`（索引：[`results.md`](results.md)）。舊 plant 的數字已刪。
 
 ## 結論（Phase 1 的四個目標）
 
@@ -60,7 +60,7 @@ sh tools/lane.sh 16 uv run python -m host.limits --ball pingpong --seeds 3 -j 16
 
 二項誤差 ±7 %：**信念與自適應都解釋不了它**。失敗的樣子：4 m/s² 起球在第一個大擺中被甩出板（最大 6250 mm），2.83–3.36 的 run 留在板上（最大 49–65 mm）；被不被甩出取決於機器樣本的相位，逐種子、逐方向亂跳（+x 的 12 個種子：8, 8, 3.4, 3.4, 3.4, 6.7, 3.4, 8, 8, 8, 8, 3.4）。所以誠實的說法是**分佈**：這顆球在 2 Hz 桌搖下，一半的機器樣本撐到 8 m/s²，另一半只到 3.4；最壞 3.36 比手勢上限 1.5 m/s² 大 2.2 倍（8 則 5.3 倍）。
 
-`53c8ead8` 的 3 種子 × 4 方向 12 條全是 8；現在同樣的 12 條（種子 1–3）只有 5 條是 8。所以 `53c8ead8` 與 `7a6f48c5` 之間有別的東西改了這個分佈（不是信念、不是自適應；那個 commit 已不能在現在的 asset 上重跑：`collision.npz is stale`，沒有二分）。S(f) 在 1 m/s² 沒變（2 Hz 1.6）；頁面與 Stream 不受影響。4 Hz 同樣（22.6／26.9／32，golf）。
+（`53c8ead8` 的同 12 條全是 8，現在 5 條；兩者之間改了什麼未二分，舊 commit 已不能在現在的 asset 上重跑。S(f) 不變；4 Hz 同樣是分佈：22.6／26.9／32。）
 
 **0.5–2 Hz 的桌面搖晃，任何控制器都無法把球留在 5 mm 內**：全傾角能撐的滾動加速度 g/(1+k)·sin 10.9° = 1.325 m/s²（高爾夫 k = 0.4），低頻的桌面加速度（≥ 1.5 m/s²）超過它，所以搖晃中球必然離開頻帶；梯子的「通過」看的是搖晃結束後回到靜止（0.5 Hz 1.68 m/s²），不是搖晃中留在頻帶。`host/capcheck.py` 在 1.5 m/s² 的桌面搖晃 0.5／1／1.5／2 Hz：在頻帶內 0/32，搖晃中最壞球誤差 35／90／36／22 mm（高爾夫），但 32/32 在結束後回到靜止；存活（結束後靜止）才是承諾。
 
@@ -109,7 +109,7 @@ sh tools/lane.sh 8 uv run python -m host.limits --dirs +x,+y --seeds 1 --bisect 
 
 ```bash
 sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12 --latency 80:145 -o design/out/limits/mc_f_lat
-sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12 --noise 2:4 -o design/out/limits/mc_f_n24
+sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12 --noise 2:4 -o design/out/limits/mc_r_n24   # 991 是 f14934bd 的這列；cf1beb72 的 mc_f_n24 是 990
 sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12 --latency 60:120 --noise 0.6:3.0 -o design/out/limits/mc_f_n39
 ```
 

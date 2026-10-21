@@ -1,5 +1,7 @@
 # 數位分身建構過程（2026-10-17）
 
+> 依時間排列的建構紀錄（CLAUDE.md 規則 5：影像全保存）；每列的數字屬當時的模型與程式，**不是現行結果**。現行數字與資料：[`../results.md`](../results.md)。
+
 來源：`cad/simplified.step`（Shapr3D 匯出，212 個 solid）。截圖出自 `web/` 唯讀 viewer（Z-up、mm）；82 起含使用者操作頁 `web/control.html`。
 
 | # | 圖 | 看到什麼 / 得出什麼 |

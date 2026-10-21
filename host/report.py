@@ -168,7 +168,7 @@ def drawn(plant) -> Drawn:
 
 
 def _build() -> str | None:
-    """The commit this host runs (tools/felix-deploy.sh checks a deploy took), None outside git."""
+    """The commit this host runs (a deploy's check that it took), None outside git."""
     try:
         out = subprocess.run(["git", "rev-parse", "HEAD"], cwd=Path(__file__).resolve().parent,
                              capture_output=True, text=True, timeout=5)
