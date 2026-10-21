@@ -56,11 +56,14 @@ def boot(x: np.ndarray, stats: tuple = ("mean",)) -> dict:
 def scores(mc: np.ndarray, survived: np.ndarray, margin: np.ndarray, rms: np.ndarray, bins) -> dict:
     """Mean regret over the feasible levels (mc ≥ 0; bootstrap CI), regret per mc bin (the infeasible mc < 0 as its
     own: there mc is how far past the rim the best plan goes, hundreds of mm, against a fall's at most 0, so it would
-    swamp the mean), mean RMS (mm)."""
+    swamp the mean), mean RMS (mm), overall and per class."""
     reg = mc - realized(survived, margin)
     edges = [-np.inf, *bins]
     per = [{"bin": [lo, hi], **boot(reg[(mc >= lo) & (mc < hi)])} for lo, hi in zip(edges[:-1], edges[1:])]
-    return {"regret": boot(reg[mc >= 0]), "regret_bins": per, "rms_mm": float(np.mean(rms)) if len(rms) else None}
+    rms = np.asarray(rms, float)
+    cls = {k: float(np.mean(rms[w])) if (w := (mc >= lo) & (mc < hi)).any() else None for k, (lo, hi) in CLASSES.items()}
+    return {"regret": boot(reg[mc >= 0]), "regret_bins": per, "rms_mm": float(np.mean(rms)) if len(rms) else None,
+            "rms_classes": cls}
 
 
 def paired(mc: np.ndarray, a: dict, b: dict) -> dict:

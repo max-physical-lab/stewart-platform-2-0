@@ -113,7 +113,8 @@ class Loop:
         val = (self.ev_fam & (1 << FAMILIES.index(HELD_OUT))) == 0  # selection: unseen levels of the trained families
         rv = scores(self.ev_mc[val], srv.result[val, 0], srv.result[val, 1], srv.result[val, 2], BINS)["regret"]
         row = {"steps": model.num_timesteps, "regret": c["regret"]["mean"], "regret_ci": c["regret"]["ci"],
-               "regret_val": rv["mean"], "area": c["area"], "rms_mm": c["rms_mm"], "damage": c["infeasible_damage_mm"],
+               "regret_val": rv["mean"], "area": c["area"], "rms_mm": c["rms_mm"],
+               **{f"rms_{k}": v for k, v in c["rms_classes"].items()}, "damage": c["infeasible_damage_mm"],
                **{f"bin_{r['bin'][0]:g}": r["survival"] for r in c["bins"]},
                **{f"regret_{r['bin'][0]:g}": r["mean"] for r in c["regret_bins"]},
                **{f"fam_{k}": v["survival"] for k, v in c["family"].items()}}

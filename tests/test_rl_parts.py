@@ -170,7 +170,7 @@ def test_regret_is_paired_and_counts_a_fall_at_most_zero():
     c = d["classes"]
     assert (c["benign"]["n"], c["benign"]["mean"], c["frontier"]["mean"], c["infeasible"]["mean"]) == (2, -2.5, 5.0, 10.0)
     s = scores(mc, np.array(a["survived"]), np.array(a["margin"]), np.ones(4), (0.0, 40.0, np.inf))
-    assert s["regret"]["mean"] == np.mean([10.0, 20.0, 10.0]) and [r["n"] for r in s["regret_bins"]] == [1, 1, 2]
+    assert s["regret"]["mean"] == np.mean([10.0, 20.0, 10.0]) and [r["n"] for r in s["regret_bins"]] == [1, 1, 2] and s["rms_classes"]["infeasible"] == 1.0
     assert levels_needed(10.0, 1.0) == 385
 
 
