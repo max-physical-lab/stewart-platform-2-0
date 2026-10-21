@@ -47,6 +47,7 @@ class SteerCatch(InterceptCatch):
         self.theta = np.zeros(2)  # the level error's normal (xy) as learned
         self.tilt: tuple | None = None  # (n x, n y, lift) paths in force
         self.last: tuple | None = None  # (flight phase, v_l, n_cmd, v_rel) of the last steered contact
+        self.stats["steer_n_max"] = 0.0  # |n| of the largest tilt commanded (the safety bound: TILT_MAX)
 
     def _next(self, t: float, host) -> np.ndarray:
         """InterceptCatch's pose with the tilt: in _next, so the hand-off's blend covers it (the blend starts
@@ -55,6 +56,10 @@ class SteerCatch(InterceptCatch):
         if self.tilt is not None and not self.depth:  # (on past the hand-off too: level RAMP after the last contact)
             s = t + self.spec.lag
             nx, ny, lift = (p.at(s) for p in self.tilt)
+            n = math.hypot(nx, ny)
+            if n > TILT_MAX:  # (the plans keep it on _rates_ok's 5 ms samples; between them a quintic peaked 0.002° over)
+                nx, ny, n = nx * TILT_MAX / n, ny * TILT_MAX / n, TILT_MAX
+            self.stats["steer_n_max"] = max(self.stats["steer_n_max"], n)
             pose[4] += math.degrees(math.asin(nx))  # pitch: the normal toward +x
             pose[3] -= math.degrees(math.asin(ny))  # roll: toward +y
             pose[2] += lift
@@ -62,13 +67,13 @@ class SteerCatch(InterceptCatch):
 
     def _rates_ok(self, tilt, t0: float, t1: float, heave: Path) -> bool:
         """The heave, the slide and the tilt together within the cranks' reach and rate share (catching/slide.py
-        crank_ok). A tilt whose normal leaves the unit disk is no tilt: a replan cut from a ramp mid-way inherits its
-        acceleration, and over a long quintic that overshot to |n| 1.66 (h 4000, 7116811d sensitivity rows: asin raised)."""
+        crank_ok), and the tilt within TILT_MAX all along: a replan cut from a ramp mid-way inherits its acceleration, and
+        a long quintic from there overshot to 11° commanded (once |n| 1.66: asin raised; h 4000, 7116811d sensitivity rows)."""
         xs, ys = self._slide_paths()
         poses, rates = [], []
         for s in np.arange(t0, t1, DT):
             nx, ny, lift = (p.at(s) for p in tilt)
-            if abs(nx) >= 1.0 or abs(ny) >= 1.0:
+            if math.hypot(nx, ny) > TILT_MAX:
                 return False
             poses.append((xs.at(s) if xs else 0.0, ys.at(s) if ys else 0.0, heave.at(s) + lift,
                           -math.degrees(math.asin(ny)), math.degrees(math.asin(nx)), 0.0))
