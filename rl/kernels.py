@@ -48,14 +48,14 @@ def ball_accel(roll, pitch, k):
     return g0 / (1 + k), g1 / (1 + k)
 
 
-@numba.njit(cache=True)
+@numba.njit(cache=True, parallel=True)
 def host_ticks(act, tick0, per, tick, k, kf_lag, cap_sin, slew, lift, s_min, c, base,
                n, w, expd, ring, fq, fn, kfa):
     """Every env's `per` ticks from its own tick tick0[e] (t = tick·i): frames in, filter, tilt, setpoint into ring."""
     B = act.shape[0]
     x, tt, ok = kfa[0], kfa[2], kfa[3]
-    sp = np.empty(6)
-    for e in range(B):
+    for e in numba.prange(B):  # envs are independent: each touches only its own rows
+        sp = np.empty(6)
         for j in range(per):
             ti = tick0[e] + j
             t = ti * tick
@@ -85,13 +85,13 @@ def host_ticks(act, tick0, per, tick, k, kf_lag, cap_sin, slew, lift, s_min, c, 
                 expd[e, 0], expd[e, 1] = sp[3], sp[4]
 
 
-@numba.njit(cache=True)
+@numba.njit(cache=True, parallel=True)
 def controls(ring, tick0, per, sub, tick, delays, level, pidx, si, out):
     """out (B, per·sub, 6): actuator inputs (SI, joint order) over the step's substeps.
     delays (B, 6) s per joint; level (B, 2) deg added to roll, pitch (the hidden zero error)."""
     B, ns = out.shape[0], per * sub
     dt = tick / sub
-    for e in range(B):
+    for e in numba.prange(B):
         t0 = tick0[e] * tick
         for jn in range(6):
             pk = pidx[jn]
@@ -126,26 +126,26 @@ def plate_local(q, center, top, rb, out):
     return out
 
 
-@numba.njit(cache=True)
+@numba.njit(cache=True, parallel=True)
 def truth(S, qadr, center, top, rb, out):
     """out (B, 3): every env's ball in its plate frame (plate_local) from states S (B, nstate)."""
-    q = np.empty(9)
-    for e in range(S.shape[0]):
+    for e in numba.prange(S.shape[0]):
+        q = np.empty(9)
         for j in range(9):
             q[j] = S[e, qadr + j]
         plate_local(q, center, top, rb, out[e])
     return out
 
 
-@numba.njit(cache=True)
+@numba.njit(cache=True, parallel=True)
 def expose(states, qadr, tick0, dt, nexp, fps, latency, stamp, noise, belief_lag, tick, ring, center, top, rb, rng_z, fq, fn):
     """Frames exposed in env e's step [t0, t0 + nsub·dt), t0 = tick0[e]·tick: nexp (B,) the next exposure time,
     advanced by 1/fps; each frame's reading = the ball's center in the plate frame of the host's belief + noise
     (rng_z: standard normals, (B, 8, 2)), stamped `stamp` off its exposure (the host's clock error)."""
     B, nsub = states.shape[0], states.shape[1]
-    loc = np.empty(3)
-    q = np.empty(9)
-    for e in range(B):
+    for e in numba.prange(B):
+        loc = np.empty(3)
+        q = np.empty(9)
         t0 = tick0[e] * tick
         u = 0
         while nexp[e] < t0 + nsub * dt - 1e-12:

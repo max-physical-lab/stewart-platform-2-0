@@ -25,6 +25,7 @@ import json
 import time
 
 import gymnasium as gym
+import numba
 import mujoco
 import numpy as np
 from gymnasium.vector import AutoresetMode
@@ -67,6 +68,7 @@ class BalanceEnv(gym.vector.VectorEnv):
         m = self.models[0]
         self.datas = [mujoco.MjData(m) for _ in range(nthread)]
         self.runner = rollout.Rollout(nthread=nthread) if nthread > 1 else None
+        numba.set_num_threads(max(1, min(nthread, numba.config.NUMBA_NUM_THREADS)))  # the kernels' prange over envs
         self.spec_state = mujoco.mjtState.mjSTATE_FULLPHYSICS
         self.nstate = mujoco.mj_stateSize(m, self.spec_state)
         self.cspec = int(mujoco.mjtState.mjSTATE_CTRL | mujoco.mjtState.mjSTATE_XFRC_APPLIED)

@@ -66,13 +66,14 @@ class Vec(VecEnv):
 
 
 class AsymMlp(nn.Module):
-    def __init__(self, n_obs: int, pi=(128, 128), vf=(256, 256)):
+    def __init__(self, n_obs: int, pi=(128, 128), vf=(256, 256), act: str = "tanh"):
         super().__init__()
+        Act = {"tanh": nn.Tanh, "relu": nn.ReLU}[act]
 
         def mlp(n_in, sizes):
             layers, d = [], n_in
             for s in sizes:
-                layers += [nn.Linear(d, s), nn.Tanh()]
+                layers += [nn.Linear(d, s), Act()]
                 d = s
             return nn.Sequential(*layers), d
 
@@ -90,16 +91,17 @@ class AsymMlp(nn.Module):
 
 
 class AsymPolicy(ActorCriticPolicy):
-    def __init__(self, *args, pi=(128, 128), vf=(256, 256), **kwargs):
-        self._sizes = (tuple(pi), tuple(vf))
+    def __init__(self, *args, pi=(128, 128), vf=(256, 256), act: str = "tanh", **kwargs):
+        self._sizes, self._act = (tuple(pi), tuple(vf)), act
         super().__init__(*args, **kwargs)
 
     def _build_mlp_extractor(self) -> None:
-        self.mlp_extractor = AsymMlp(self.features_dim, *self._sizes)
+        self.mlp_extractor = AsymMlp(self.features_dim, *self._sizes, act=self._act)
 
 
-def actor_weights(model) -> list[tuple[np.ndarray, np.ndarray]]:
-    """The deployed actor as (W, b) per layer, tanh between them, the action head last (its mean: deterministic)."""
+def actor_weights(model) -> tuple[list[tuple[np.ndarray, np.ndarray]], str]:
+    """The deployed actor: (W, b) per layer, the activation between them, the action head last (its mean: deterministic)."""
     p = model.policy
     layers = [m for m in p.mlp_extractor.pi if isinstance(m, nn.Linear)] + [p.action_net]
-    return [(m.weight.detach().cpu().numpy().astype(np.float64), m.bias.detach().cpu().numpy().astype(np.float64)) for m in layers]
+    act = "relu" if any(isinstance(m, nn.ReLU) for m in p.mlp_extractor.pi) else "tanh"
+    return [(m.weight.detach().cpu().numpy().astype(np.float64), m.bias.detach().cpu().numpy().astype(np.float64)) for m in layers], act

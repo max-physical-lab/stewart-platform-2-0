@@ -23,23 +23,26 @@ PER = 8  # host ticks per decision (800 Hz host, 100 Hz policy)
 
 
 class Actor:
-    def __init__(self, layers: list[tuple[np.ndarray, np.ndarray]]):
-        self.layers = layers
+    def __init__(self, layers: list[tuple[np.ndarray, np.ndarray]], act: str = "tanh"):
+        self.layers, self.act = layers, act
 
     def __call__(self, obs: np.ndarray) -> np.ndarray:
         x = obs[..., :self.layers[0][0].shape[1]]  # the actor's part (the env appends the critic's)
         for i, (W, b) in enumerate(self.layers):
             x = x @ W.T + b
             if i < len(self.layers) - 1:
-                x = np.tanh(x)
+                x = np.tanh(x) if self.act == "tanh" else np.maximum(x, 0.0)
         return np.clip(x, -1.0, 1.0)
 
     def save(self, path: Path) -> None:
-        path.write_text(json.dumps([[W.tolist(), b.tolist()] for W, b in self.layers]))
+        path.write_text(json.dumps({"act": self.act, "layers": [[W.tolist(), b.tolist()] for W, b in self.layers]}))
 
     @classmethod
     def load(cls, path: Path) -> Actor:
-        return cls([(np.array(W), np.array(b)) for W, b in json.loads(Path(path).read_text())])
+        d = json.loads(Path(path).read_text())
+        if isinstance(d, list):  # the first format: tanh layers only
+            d = {"act": "tanh", "layers": d}
+        return cls([(np.array(W), np.array(b)) for W, b in d["layers"]], d["act"])
 
 
 class RLBalancer:
