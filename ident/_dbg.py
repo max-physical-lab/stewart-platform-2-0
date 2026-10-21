@@ -13,9 +13,13 @@ for name, bases in (("5 fast", [C.BASES[i] for i in C.FAST]), ("7", C.BASES)):
         rng = np.random.default_rng(seed)
         z = rng.normal(0, 0.02, 6)
         h = Homing(ik)
-        for b in bases:
-            h.add_tilt(h.level_setpoint(b, z), rng.normal(0, SD, 2), SD)
-        zh, cov = h.solve()
+        try:
+            for b in bases:
+                h.add_tilt(h.level_setpoint(b, z), rng.normal(0, SD, 2), SD)
+            zh, cov = h.solve()
+        except ValueError:
+            print("skip seed", seed, flush=True)
+            continue
         err.append(np.degrees(z - zh))
         cs.append(np.degrees(np.sqrt(np.diag(cov))))
         e = np.array([h.stands(sp, z - zh) - sp for sp in C.TESTS])
