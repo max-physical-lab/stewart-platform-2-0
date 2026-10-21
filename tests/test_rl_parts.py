@@ -257,3 +257,27 @@ def test_an_actor_carries_its_env_and_only_the_pose_family_deploys(tmp_path):
     assert kw == {"action": "delta", "tilt": None, "hold": "foh", "policy_hz": 200, "enc": False}
     with pytest.raises(RuntimeError, match="pose family"):
         RLPose(a, 800.0, law)
+
+
+def test_the_drive_fit_recovers_known_corrections_delay_included(monkeypatch):
+    import copy
+
+    import rl.fit as F
+    from host.rate import RATE
+    from rl.excite import stream
+
+    law = json.loads((Path(__file__).parent / "rl_law.json").read_text())
+    drv = {"drive": copy.deepcopy(law["drive"]), "jq": law["jq"]}
+    base = np.asarray(law["base"], float)
+    seq = stream(3, 1.5, base, RATE, box=np.array([12.0, 12, 8, 4, 2.5, 0]))
+    y = F.to_cranks([{"u": seq, "x": seq}], np.array(law["jq"]), base)[0]
+    true = [2e-3, 0.8, 1.5, 1.3, 1.8]
+    drv["drive"]["corr"] = true
+    y["x"] = np.zeros_like(y["u"])
+    y["x"] = F.simulate(drv, y)
+    monkeypatch.setattr(F, "TD_GRID", np.array([0.0, 1e-3, 2e-3, 3e-3]))
+    monkeypatch.setattr(F, "STARTS", 2)
+    rep = F.fit_drive(drv, [y])
+    got = [rep["corr"][k] for k in F.CORR]
+    assert got[0] == true[0] and np.allclose(got[1:], true[1:], rtol=0.05), got  # one local start missed (2026-10-22)
+    assert int(np.argmin(rep["td_profile"])) == 2

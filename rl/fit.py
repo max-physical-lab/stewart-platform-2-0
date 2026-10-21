@@ -9,7 +9,7 @@ fitted as rl/cascade.py's model: the SERVO42D cascade on each crank (speed
 reference, current loop under its dq ceiling, the F5 target jump), the cranks
 coupled through the crank-space inertia at home (q̈ = M⁻¹(N·J0·α − g)), five
 shared corrections (extra delay, kp, kv, ceiling, inertia) fitted by least
-squares. The reduced RL model (rl/drivekern.py, rl/model.py) runs exactly this.
+squares (multi-start: the cost has several minima). The reduced RL model (rl/drivekern.py, rl/model.py) runs exactly this.
 
     uv run python -m rl.fit [--seeds 3] [--duration 6] [--servo refit.json]
 
@@ -126,18 +126,35 @@ def simulate(law: dict, y: dict) -> np.ndarray:
                c["brk_t"], c["minv"], c["g"], c["n_gear"], c["j0"], y["x"][0].copy(), np.empty_like(y["u"]))
 
 
-def fit_drive(law: dict, ys: list[dict]) -> dict:
-    """The five shared corrections (rl/cascade.py CORR) by least squares on every run; residual per run (rms of the
-    crank angles over their own rms)."""
-    def res(th):
-        law["drive"]["corr"] = list(th)
-        return np.concatenate([(simulate(law, y) - y["x"]).ravel() for y in ys])
+TD_GRID = np.arange(0.0, 3.01e-3, 2.5e-4)  # s: the extra delay, searched on a grid (it acts in 0.1 ms ticks: no
+# finite-difference gradient, a local solver never moves it)
+STARTS = 4  # Sobol starts per delay (plus the neutral one) for the other four: the cost is non-smooth (saturations)
+# with several minima; one local start landed anywhere from cost 8.8 to 19.5 on the same runs (2026-10-22)
 
-    sol = least_squares(res, [0.0, 1, 1, 1, 1], bounds=([0, 0.3, 0.3, 0.3, 0.3], [0.01, 3, 3, 3, 3]),
-                        x_scale=[1e-3, 0.1, 0.1, 0.1, 0.1], diff_step=1e-3)
+
+def fit_drive(law: dict, ys: list[dict]) -> dict:
+    """The five shared corrections (rl/cascade.py CORR) by least squares on every run: the delay on TD_GRID, the
+    other four from several starts each, the lowest cost kept; residual per run (rms of the crank angles over their
+    own rms); the best cost per delay (the delay's profile)."""
+    from scipy.stats import qmc
+
+    starts = [np.ones(4)] + list(qmc.scale(qmc.Sobol(4, rng=0).random(STARTS), 0.4, 2.5))
+    best, profile = None, []
+    for td in TD_GRID:
+        def res(th, td=td):
+            law["drive"]["corr"] = [td, *th]
+            return np.concatenate([(simulate(law, y) - y["x"]).ravel() for y in ys])
+        sol = min((least_squares(res, x0, bounds=(0.3, 3.0), x_scale=0.1, diff_step=1e-2) for x0 in starts),
+                  key=lambda r: r.cost)
+        profile.append(round(float(sol.cost), 3))
+        if best is None or sol.cost < best[1].cost:
+            best = (td, sol)
+    assert best is not None
+    td, sol = best
+    sol.x = np.r_[td, sol.x]
     law["drive"]["corr"] = sol.x.tolist()
     rel = [float(np.sqrt(np.mean((simulate(law, y) - y["x"]) ** 2) / np.mean((y["x"] - y["x"].mean(0)) ** 2))) for y in ys]
-    return {"corr": dict(zip(CORR, sol.x.tolist())), "rel_rms": rel}
+    return {"corr": dict(zip(CORR, sol.x.tolist())), "rel_rms": rel, "td_profile": profile}
 
 
 def to_cranks(runs: list[dict], jq: np.ndarray, base) -> list[dict]:
