@@ -167,30 +167,3 @@ def first(order, I, K, base, R, t, rrp, pad, cw, rw, H, off, pc, pr, pn,
             continue
         return j
     return -1
-
-
-@njit()
-def boxed(R, t, corners, grow, I, K, among, out) -> int:
-    """Collider.candidates in one pass: pairs `among` whose world boxes, each
-    grown by grow[part], overlap -> out[:count] (pair indices, in order)."""
-    n = len(R)
-    lo, hi = np.empty((n, 3)), np.empty((n, 3))
-    for p in range(n):
-        for a in range(3):
-            lo[p, a], hi[p, a] = math.inf, -math.inf
-        for c in range(8):
-            for a in range(3):
-                x = R[p, a, 0] * corners[p, c, 0] + R[p, a, 1] * corners[p, c, 1] + R[p, a, 2] * corners[p, c, 2] + t[p, a]
-                lo[p, a], hi[p, a] = min(lo[p, a], x), max(hi[p, a], x)
-        for a in range(3):
-            lo[p, a] -= grow[p]
-            hi[p, a] += grow[p]
-    m = 0
-    for j in range(len(among)):
-        q = among[j]
-        i, k = I[q], K[q]
-        if lo[i, 0] <= hi[k, 0] and lo[k, 0] <= hi[i, 0] and lo[i, 1] <= hi[k, 1] and lo[k, 1] <= hi[i, 1] \
-                and lo[i, 2] <= hi[k, 2] and lo[k, 2] <= hi[i, 2]:
-            out[m] = q
-            m += 1
-    return m

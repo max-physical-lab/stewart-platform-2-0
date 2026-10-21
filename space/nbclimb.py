@@ -7,13 +7,18 @@ walk the near plateau — every vertex reachable from there through vertices who
 best found less TAU (a relative tolerance: ≥ 2ε, ε the rounding of a 3-term dot product, 3u·Σ|H_a n_a|) —
 climbing again from any strictly higher vertex met. It stops at the largest height M with no higher vertex
 met; among the plateau's vertices of height exactly M, the first. That is the scan's: on a convex polytope
-the vertices whose true height is ≥ c induce a connected subgraph (the simplex method's property; the
-graph here is qhull's triangulated hull, a superset of the polytope's edges, which keeps it connected). A
+the vertices whose true height is ≥ c induce a connected subgraph (the simplex method's property). The
+graph here is qhull's triangulated hull: every facet polygon's boundary edges, so the polytope's, except
+where qhull merged near-coplanar facets (its tolerance a few ulps of the coordinates), whose triangulation
+may pick another diagonal — heights there differ by about that tolerance, far inside TAU, so the walk
+still crosses them (tests/test_space_climb.py checks the facet normals and their adjacent sums, where it
+would show). A
 vertex of computed height > M, or = M, has true height > M − ε; the vertex the walk is at has true height
 ≥ M − ε too; so the set {true ≥ M − ε} holds them both, is connected, and its every vertex's computed height
 is ≥ M − 2ε ≥ M − TAU: the walk visits them all. Parts whose hull points are not all vertices of the hull
 qhull rebuilds from them (a flat part's fallback, space/drift.py hull_points) are scanned, as is a NaN
-direction (the scan's answer then is its first vertex). tests/test_space_climb.py holds it to the scan."""
+direction or one that makes the tolerance not finite (an inf component) — the scan's answer then.
+tests/test_space_climb.py holds it to the scan."""
 
 from __future__ import annotations
 
@@ -77,6 +82,8 @@ def climb(H, lo, hi, p, j, n0, n1, n2, ptr, idx, ok, hm, seen, stack, stamp):
     if not ok[p] or not m == m:
         return _farthest(H, lo, hi, n0, n1, n2)
     tau = TAU * (abs(n0) * hm[0] + abs(n1) * hm[1] + abs(n2) * hm[2])
+    if not math.isfinite(tau):
+        return _farthest(H, lo, hi, n0, n1, n2)
     while True:
         while True:  # steepest ascent
             bj, bm = -1, m

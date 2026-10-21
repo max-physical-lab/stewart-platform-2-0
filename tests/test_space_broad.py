@@ -88,3 +88,29 @@ def test_reused_coal_queries_answer_as_fresh_ones():
         assert d == dres.min_distance and np.array_equal(pa, dres.getNearestPoint1()) \
             and np.array_equal(pb, dres.getNearestPoint2())
     assert hits > 10 and segs > 0
+
+
+def test_the_slot_pass_drops_no_pair():
+    """nbbroad.boxed with the slots' boxes first (space/probe.py's) gives the pairs the part-by-part test gives
+    (one slot for every part: each pair tested, in `among`'s order), at random poses with per-part pads."""
+    from space.nbbroad import Grouped, boxed
+
+    scene = load_scene()
+    C, P = Collider(scene), Platform(scene.rig)
+    rng = np.random.default_rng(9)
+    among = np.flatnonzero(~C.mount & (C.joint < 0)).astype(np.int64)
+    slots, flat = Grouped(C.slot, C.I, C.K, among), Grouped(np.zeros_like(C.slot), C.I, C.K, among)
+    out_a, out_b = np.empty(len(among), np.int64), np.empty(len(among), np.int64)
+    seen = 0
+    for _ in range(200):
+        P.reset()
+        r = P.solve(rng.uniform(-1, 1, 6) * [40, 40, 40, 15, 15, 30])
+        if not r.ok:
+            continue
+        R, t = C.placed(C.placement.pose_state(r))
+        R, t, grow = np.ascontiguousarray(R), np.ascontiguousarray(t), rng.uniform(0.75, 4, len(R))
+        a = boxed(R, t, C.corners, grow, C.I, C.K, out_a, *slots.args)
+        b = boxed(R, t, C.corners, grow, C.I, C.K, out_b, *flat.args)
+        assert a == b and np.array_equal(out_a[:a], out_b[:b]) and a > 0
+        seen += 1
+    assert seen > 100

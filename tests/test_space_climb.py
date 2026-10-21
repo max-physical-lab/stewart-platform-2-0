@@ -1,7 +1,7 @@
 """The climbed support point (space/nbclimb.py) is the scan's (nbgeom._farthest: the first vertex of the
-largest height), on every certificate hull of the assembly, from any start: random directions, the axes, and
-the hulls' own facet normals and edge directions (where heights tie: a face or an edge square to the
-direction), each also negated and nudged by an ulp-sized turn."""
+largest height), on every certificate hull of the assembly, from any start: random directions, the axes (the
+CAD hulls' faces square to them tie), the hulls' facet normals (a face's vertices tie) and the sums of two
+adjacent facets' normals (an edge's tie), each also negated and nudged by an ulp-sized turn."""
 
 import numpy as np
 import pytest
@@ -22,11 +22,10 @@ def drift():
 def _directions(V, rng):
     hull = ConvexHull(V)
     n = hull.equations[:, :3]
-    edges = np.concatenate([V[s[:, 1]] - V[s[:, 0]] for s in (hull.simplices[:, [0, 1]], hull.simplices[:, [1, 2]])])
-    edges = edges[np.linalg.norm(edges, axis=1) > 0]
-    edges /= np.linalg.norm(edges, axis=1, keepdims=True)
-    m = min(len(n), len(edges), 100)
-    d = np.concatenate([rng.normal(size=(200, 3)), np.eye(3), n, edges[:200], np.cross(n[:m], edges[:m])])
+    nb = hull.neighbors  # facet j's neighbour across each of its edges
+    edge = (n[:, None] + n[nb]).reshape(-1, 3)
+    edge = edge[np.linalg.norm(edge, axis=1) > 1e-9]
+    d = np.concatenate([rng.normal(size=(200, 3)), np.eye(3), n, edge])
     d = np.concatenate([d, -d])
     return np.concatenate([d, d + rng.normal(size=d.shape) * 1e-15])
 
@@ -38,14 +37,14 @@ def test_every_hull_climbs_to_the_scans_vertex(drift):
     checked = 0
     for p in range(len(off) - 1):
         lo, hi = int(off[p]), int(off[p + 1])
-        if hi - lo < 4:
+        if hi - lo < 4 or not G.ok[p]:  # a part qhull does not climb is scanned (climb's first test)
             continue
         for n in _directions(H[lo:hi], rng):
             want = _farthest(H, lo, hi, *n)
             for j in (lo, hi - 1, int(rng.integers(lo, hi)), want):
                 assert climb(H, lo, hi, p, j, *n, *G.args) == want, (p, n.tolist(), j)
             checked += 1
-    assert checked > 50_000
+    assert checked >= 1000 * G.ok.sum()
 
 
 def test_a_nan_direction_or_a_start_outside_scans(drift):
