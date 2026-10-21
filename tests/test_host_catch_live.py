@@ -5,6 +5,7 @@ from functools import lru_cache, partial
 import numpy as np
 import pytest
 
+import host.automodes
 from catching.machine import wait_z
 from host.live import Live
 from tests.session import drive
@@ -12,7 +13,16 @@ from tests.session import drive
 
 @pytest.fixture(scope="module")
 def live(rig_json):
-    return Live(rig_json, [].append, powered=True, seed=0)  # booted, on at pose 0
+    with pytest.MonkeyPatch.context() as mp:  # the plans in the worker, applied at once: no wall clock in the session
+        mp.setattr(host.automodes, "PLANNER", "proc")
+        yield Live(rig_json, [].append, powered=True, seed=0)  # booted, on at pose 0
+
+
+@pytest.fixture(autouse=True)
+def empty_plate(live):
+    """Every test starts with no ball (the session is the module's: a test that ends balancing one left it for the
+    next, which then saw Catch hand it to Balance before its own drop)."""
+    live._apply({"type": "sim", "action": "remove"})
 
 
 @pytest.mark.parametrize("why", ["no home.heave", "z_wait 999"])

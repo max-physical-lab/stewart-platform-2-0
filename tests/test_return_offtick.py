@@ -38,6 +38,7 @@ def test_a_told_launch_is_planned_in_the_worker_as_on_the_tick(target):
     assert np.array_equal(la["pos"], lb["pos"])
 
 
+@pytest.mark.timing  # (model applies a plan after its wall-clock round trip: a loaded box drops them late)
 def test_model_plans_and_reports_its_timing(target):
     m, _ = _throw(target, "model")
     assert m["planner"] == "model" and m["plans"] > 0
