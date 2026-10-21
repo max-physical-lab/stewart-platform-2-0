@@ -32,12 +32,15 @@ from .offwire import Est, Wire, promoted, reply, worker
 
 MODES = ("proc", "model")
 KEEP = frozenset({"balance", "cam", "flight", "stats", "past", "hand_offs", "seen", "approach", "blend", "_off"})
+TAKES = (("pending", ("path", "events")), ("slid", ("xs", "ys")))  # (a plan waiting, what it takes over when in force)
 STATS = 20000  # as host/catch.py's
 _MISSING = object()
 
 
 class OffTick:
-    """Mixed in before a Catch class (`offtick`): its planning calls off the tick thread (module doc)."""
+    """Mixed in before a Catch class (`offtick`): its planning calls off the tick thread (module doc). Another mode
+    (host/returner.py Return) says what differs as class attributes: OFF_KEEP (KEEP), OFF_TAKES (TAKES), OFF_LOCAL
+    (what the worker may change that the tick thread keeps its own of) and `off_promoted` (offwire.promoted)."""
 
     _base: type
     _off: dict
@@ -71,7 +74,8 @@ class OffTick:
             self.stats["busy"] += 1
             return
         t0 = time.perf_counter()
-        state = {k: v for k, v in self.__dict__.items() if k not in KEEP}
+        keep = getattr(self._base, "OFF_KEEP", KEEP)
+        state = {k: v for k, v in self.__dict__.items() if k not in keep}
         state["flight"] = Est(self.flight, now)
         conn = worker()  # (a dead one is started anew: it holds no segments)
         if conn is not o["conn"]:
@@ -110,25 +114,31 @@ class OffTick:
             self.stats["stale"] += 1
             return
         changed, refs = o["wire"].loads(blob), out["refs"]
-        early = promoted(refs) if o["mode"] != "proc" else {}  # what this thread's own take-over of it leaves
+        for k in getattr(self._base, "OFF_LOCAL", ()):
+            changed.pop(k, None)
+        early = getattr(self._base, "off_promoted", promoted)(refs) if o["mode"] != "proc" else {}  # what this thread's own take-over of it leaves
         if any(self.__dict__.get(k, _MISSING) is not refs.get(k, _MISSING)
                                          and (k not in early or self.__dict__.get(k, _MISSING) is not early[k])
                                          for k in changed):
             self.stats["stale"] += 1
             return
-        for k, keys in (("pending", ("path", "events")), ("slid", ("xs", "ys"))):  # the one replaced takes over first
+        for k, keys in getattr(self._base, "OFF_TAKES", TAKES):  # the one replaced takes over first
             if k in changed and k in early and self.__dict__.get(k) is refs.get(k):  # (here, where the worker did)
                 self.__dict__.update({n: early[n] for n in (*keys, k)})
         self.__dict__.update(changed)
         for k, v in st.items():
-            self.stats[k] += v
+            if isinstance(v, dict):  # (counts by key: Return's binding)
+                for b, n in v.items():
+                    self.stats[k][b] = self.stats[k].get(b, 0) + n
+            else:
+                self.stats[k] += v
 
     def expect(self, *a, **k) -> dict:
         """host/extfeed.py expect: in model its plan is the worker's, applied at a tick (if in time): not known
         when it returns, so not "refused" (planned None)."""
         out = super().expect(*a, **k)  # pyright: ignore[reportAttributeAccessIssue]
         if self._off["mode"] != "proc" and self._off["out"] is not None and not out["planned"] \
-                and (out["why"] or "").startswith("refused"):
+                and (out.get("why") or "").startswith("refused"):
             out.update(planned=None, why="sent to the planner (catching/offtick.py): applied at a tick, if in time")
         return out
 

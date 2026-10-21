@@ -123,21 +123,23 @@ def _job(wire: Wire, Catch, fresh, cls, blob, kind, args, early, reset):
     if reset:  # (a re-arm, a hand-off, a new Catch: the assets read anew if a rebuild changed them, as Catch() does)
         wire.reset()
         fresh()
+        if (warm := getattr(cls, "off_warm", None)) is not None:  # (Return's tables and kernels)
+            warm()
     state = wire.loads(blob)
     c = object.__new__(cls)
     c.__dict__.update(state)
     state["flight"].compute(PlanSurface(c, Catch._surface))  # (on the plan in force at the call, before any take-over)
     if early:
-        state.update(promoted(state))
+        state.update(getattr(cls, "off_promoted", promoted)(state))
         c.__dict__.update(state)
     before = {k: wire.dumps(v) for k, v in state.items()}
-    c.stats = {"plan_s": deque(), "plans": 0, "failed": 0, "jumps": 0}
+    c.stats = {"plan_s": deque(), "plans": 0, "failed": 0, "jumps": 0, "binding": {}}
     t0 = time.perf_counter()
     getattr(cls, kind)(c, *args)
     dt = time.perf_counter() - t0
     out = {k: v for k, v in c.__dict__.items()
            if k not in ("stats", "flight") and (k not in before or wire.dumps(v) != before[k])}
-    return wire.dumps(out), dt, {k: c.stats[k] for k in ("plans", "failed", "jumps")}
+    return wire.dumps(out), dt, {k: c.stats[k] for k in ("plans", "failed", "jumps", "binding") if c.stats[k]}
 
 
 def _serve(conn) -> None:

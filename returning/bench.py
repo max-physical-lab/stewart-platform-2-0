@@ -14,8 +14,8 @@ throw's metrics in `before` (the pair isolates what κ buys: same truth, same se
 only its scale; its own draw: the other draws stay paired); returning/pairs.py compares the arms.
 `--launch launcher|hand` draws each release around the command (returning/early.py), `--told` tells the host
 the command (Return.expect: early commitment); the same seeds draw the same releases told or not.
-`--level` the host learns the plate's level error from each flight's first contact (host/level.py; its trim
-ramped while waiting: a second throw's gain, `--throws 2`) -> …_lvl.json.
+`--planner model` plans off the tick thread as the live host does (catching/offtick.py: a plan back after
+plan_delay is dropped; "tick", the default, plans in the frame's call) -> …_model.json.
 `--fix KEY=VALUE` holds one draw (FIX) for the sensitivity sweep, every other as drawn (same seeds, paired).
 `--sensor` the sensing ladder on the same seeds: today (the under-plate camera), a rim preset (ext3, ext3_best,
 ext3_listed…: balance/extcam.py, the external cameras feeding the flight filter, docs/hardware/extcam.md) or
@@ -80,7 +80,7 @@ def job(args) -> dict:
     from balance.exttrack import ExtOpt  # noqa: PLC0415
     name, inc, (d, az), seed, throws, learn, mismatch, launch, told, gates, sensor, lscale = args
     gates = dict(gates)
-    lvl = gates.pop("_level", False)
+    planner = gates.pop("_planner", "tick")
     fix = gates.pop("_fix", {})
     ext = None if sensor in ("today", "oracle") else ExtOpt(rig=sensor)
     label, D, H, T = INCOMING[inc]
@@ -106,7 +106,7 @@ def job(args) -> dict:
     t0 = time.time()
     try:
         m, _ = run(case_of(D, H, T), target, name, truth=truth, camera=cam, seed=seed, level=level, throws=throws, launch=launch,
-                   told=told or sensor == "oracle", spec=replace(SPEC, learn=learn, level=lvl, **gates), ext=ext,
+                   told=told or sensor == "oracle", spec=replace(SPEC, learn=learn, **gates), ext=ext, planner=planner,
                    j0=fix.get("j0"), zero=zero, servo={k: fix[k] for k in ("kp", "kv", "td") if k in fix})
     except Exception as e:  # noqa: BLE001 — a crash is a result of the benchmark
         m = {"error": f"{type(e).__name__}: {e}"}
@@ -158,7 +158,7 @@ def main() -> None:
     ap.add_argument("--zone", type=float, default=None, help="mm: aim within this of the target when it does not plan (host/retzone.py)")
     ap.add_argument("--fix", action="append", default=[], metavar="KEY=VALUE",
                     help=f"hold one draw for the sensitivity sweep: {', '.join(FIX)} (the rest at their nominal)")
-    ap.add_argument("--level", action="store_true", help="the host learns the plate's level error from contacts (host/level.py)")
+    ap.add_argument("--planner", default="tick", help="tick | catching/offtick.py MODES (proc, model: the live host's)")
     ap.add_argument("--level-scale", type=float, default=1.0, help="× the hidden level error (0: a level plate; a diagnostic arm)")
     ap.add_argument("--no-learn", action="store_true", help="the host keeps the law's κ (the pair's control)")
     ap.add_argument("--tag", default="", help="suffix of the output's name (a run split over several lanes)")
@@ -173,9 +173,9 @@ def main() -> None:
                   f"p90 {v['err_p90']} σ_L {v['sigma_L']}")
         return
     out = OUT / (("bench" if a.throws == 1 else f"bench{a.throws}") + ("" if a.sensor == "today" else f"_{a.sensor}")
-                 + ("" if a.level_scale == 1 else f"_lv{a.level_scale:g}") + ("_lvl" if a.level else "") + ("" if a.zone is None else f"_z{a.zone:g}") + a.tag + shard.suffix(a.shard) + ".json")
+                 + ("" if a.level_scale == 1 else f"_lv{a.level_scale:g}") + ("" if a.planner == "tick" else f"_{a.planner}") + ("" if a.zone is None else f"_z{a.zone:g}") + a.tag + shard.suffix(a.shard) + ".json")
     jobs = shard.take([(b, i, tg, s, a.throws, not a.no_learn, a.mismatch, a.launch, a.told,
-                        {**({} if a.sigma_vz is None else {"sigma_vz": a.sigma_vz}), **({"_level": True} if a.level else {}),
+                        {**({} if a.sigma_vz is None else {"sigma_vz": a.sigma_vz}), **({} if a.planner == "tick" else {"_planner": a.planner}),
                          **({} if a.zone is None else {"zone": a.zone}),
                          **({"_fix": fixes(a.fix)} if a.fix else {})}, a.sensor,
                         a.level_scale)

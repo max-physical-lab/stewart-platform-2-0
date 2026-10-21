@@ -70,13 +70,13 @@ class ZoneAim:
         """A replan: at the target itself whenever it plans (an aim off it costs landings: a better estimate often
         brings the target back, bench Z3 at 13f8454 lost 0.032 holding the aim), else at the aim held, else the
         zone's next aims."""
-        if self.aim.any():
+        if self.aim.any():  # (the planner's target set here each time: off the tick, the tick thread's is not the worker's)
             self._at(np.zeros(3))
             new, info = plan()
             if new is not None:
                 self.aim = np.zeros(3)
                 return new, info
-            self._at(self.aim)
+        self._at(self.aim)
         new, info = plan()
         return (new, info) if new is not None else self._zone(zone, plan, p, v, per)
 
