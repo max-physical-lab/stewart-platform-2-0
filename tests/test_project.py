@@ -10,7 +10,7 @@ import pytest
 
 from host.live import Live
 from host.safety import Safety
-from space.project import project, ranges
+from space.project import project, project_many, ranges
 from space.space import FAST, run
 from twin.space import server
 from tests.built import home
@@ -113,3 +113,23 @@ def test_a_box_bounds_the_walks_its_ends_free(raw, home_ranges):
     far[k] += 60
     r = run(ranges(sp, P, home(), (home() - near, far)))
     assert abs(r["hi"][k] - home_ranges["hi"][k]) < 0.02 and r["why"]["hi"][k]
+
+
+def test_project_many_is_project_per_platform(raw):
+    """An RL batch's clamp: each platform projected as project alone would, each left at its pose; a
+    malformed batch refused."""
+    sp, _ = raw
+    rng = np.random.default_rng(4)
+    targets = home() + rng.normal(0, 1, (4, 6)) * [30, 30, 20, 10, 10, 15]
+    many, one = [sp.platform() for _ in targets], [sp.platform() for _ in targets]
+    for P in many + one:
+        assert sp.check(P, home(), FAST)["stop"] is None
+    got = project_many(sp, many, targets)
+    for n, (P, to) in enumerate(zip(one, targets)):
+        want = project(sp, P, to)
+        assert np.array_equal(got["pose"][n], want["pose"]) and got["u"][n] == want["u"]
+        assert got["reached"][n] == (want["stop"] is None) and (got["stop"][n] is None) == (want["stop"] is None)
+        assert np.array_equal(many[n].last(), P.last())
+    assert not got["reached"].all(), "some targets are past the wall"
+    with pytest.raises(ValueError):
+        project_many(sp, many, targets[:2])
