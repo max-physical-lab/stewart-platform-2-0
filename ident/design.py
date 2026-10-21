@@ -1,42 +1,79 @@
-"""study: which Balance bases (x, y, z, yaw; level) pin the zero error best — greedy A-optimal over candidates."""
+"""Which Balance bases (x, y, z, yaw; level) pin the zero error best: greedy A-optimal over the *certified* candidates
+(docs/bringup.md §2). `uv run python -m ident.design` (the space check builds the engine: lane) prints the order that
+`calibrate.PLAN` carries; a prefix of it is the best that many holds."""
+
+from __future__ import annotations
+
 import json
 
 import numpy as np
+
 from balance.kin import CrankIK
-from ident.homing import Homing, H
-from ident import calibrate as C
-ik = CrankIK(json.load(open("web/assets/rig.json")))
-h = Homing(ik)
+
+from . import calibrate as C
+from .homing import H, Homing
+
 SD = np.radians(0.03)
-z0 = np.zeros(6)
-TESTS = list(C.TESTS) + [C.HOME + d for d in ([30, 30, 0, 0, 0, 0], [-30, -30, 20, 0, 0, 0], [0, 0, 25, 8, 8, 0], [0, 0, -20, -10, -10, 15], [20, -20, 10, 12, -8, -18])]
-def jac_row(sp):
-    f = lambda zz: h.normal(sp, zz)
-    return np.stack([(f(z0 + H * e) - f(z0 - H * e)) / (2 * H) for e in np.eye(6)], 1) / SD
-def pose_jac(sp):
-    f = lambda zz: h.stands(sp, zz) - sp
-    return np.stack([(f(z0 + H * e) - f(z0 - H * e)) / (2 * H) for e in np.eye(6)], 1)
-P0 = np.eye(6) / 0.03 ** 2
-JT = [pose_jac(sp) for sp in TESTS]
-scale = np.array([1, 1, 1, 10, 10, 10.0])  # 0.1° counts as 1 mm
-def cost(A):
-    cov = np.linalg.inv(A)
-    return float(np.mean([np.trace((np.diag(scale) @ J) @ cov @ (np.diag(scale) @ J).T) for J in JT]))
-def rows_of(bases):
-    return [jac_row(h.level_setpoint(b, z0)) for b in bases]
-def info(rows): return P0 + sum(r.T @ r for r in rows)
-cands = [C.HOME + np.array([x, y, zz, 0, 0, yw]) for x in (-30, 0, 30) for y in (-30, 0, 30) for zz in (-25, 0, 40) for yw in (-20, 0, 20)]
-good = []
-for b in cands:
-    try:
-        good.append((b, jac_row(h.level_setpoint(b, z0))))
-    except ValueError:
-        pass
-cands, cand_rows = [b for b, _ in good], [r for _, r in good]
-print(len(cands), "reachable candidates")
-print("current 7:", cost(info(rows_of(C.BASES))), "current 5:", cost(info(rows_of([C.BASES[i] for i in C.FAST]))), "home only:", cost(info(rows_of([C.HOME]))))
-chosen = []; A = P0.copy()
-for k in range(10):
-    best = min(range(len(cands)), key=lambda i: cost(A + cand_rows[i].T @ cand_rows[i]))
-    chosen.append(best); A = A + cand_rows[best].T @ cand_rows[best]
-    print(k + 1, "base", np.round(cands[best] - C.HOME, 0).tolist(), "cost %.4f (rms mm-equivalent %.3f)" % (cost(A), np.sqrt(cost(A) / 6)))
+GRID = dict(x=(-30, -15, 0, 15, 30), y=(-30, -15, 0, 15, 30), z=(-25, -10, 5, 20, 40), yaw=(-20, 0, 20))  # home-relative mm, deg
+TESTS = [*C.TESTS, *(C.HOME + d for d in ([30, 30, 0, 0, 0, 0], [-30, -30, 20, 0, 0, 0], [0, 0, 25, 8, 8, 0],
+                                          [0, 0, -20, -10, -10, 15], [20, -20, 10, 12, -8, -18]))]
+SCALE = np.diag([1, 1, 1, 10, 10, 10.0])  # 0.1° counts as 1 mm
+
+
+class Design:
+    def __init__(self, ik: CrankIK):
+        self.h, self.z0 = Homing(ik), np.zeros(6)
+        self.P0 = np.eye(6) / 0.03 ** 2
+        self.JT = [SCALE @ self._jac(lambda zz, sp=sp: self.h.stands(sp, zz) - sp) for sp in TESTS]
+
+    def _jac(self, f) -> np.ndarray:
+        return np.stack([(f(self.z0 + H * e) - f(self.z0 - H * e)) / (2 * H) for e in np.eye(6)], 1)
+
+    def row(self, base) -> np.ndarray:
+        sp = self.h.level_setpoint(base, self.z0)
+        return self._jac(lambda zz: self.h.normal(sp, zz)) / SD
+
+    def cost(self, A) -> float:
+        cov = np.linalg.inv(A)
+        return float(np.mean([np.trace(J @ cov @ J.T) for J in self.JT]))
+
+
+def candidates(space) -> list:
+    """The grid's poses the host would certify (twin.space.Space.check is None: inside the motion space with the error ball)."""
+    out = []
+    for x in GRID["x"]:
+        for y in GRID["y"]:
+            for z in GRID["z"]:
+                for yw in GRID["yaw"]:
+                    b = C.HOME + np.array([x, y, z, 0, 0, yw], float)
+                    space.reset()
+                    if space.check(b) is None:
+                        out.append(b)
+    return out
+
+
+def greedy(d: Design, cands: list, n: int = 14) -> list[tuple[int, float]]:
+    rows, ok = [], []
+    for i, b in enumerate(cands):
+        try:
+            rows.append(d.row(b))
+            ok.append(i)
+        except ValueError:  # no forward solution
+            pass
+    A, order = d.P0.copy(), []
+    for _ in range(n):
+        k = min(range(len(ok)), key=lambda j: d.cost(A + rows[j].T @ rows[j]))
+        A = A + rows[k].T @ rows[k]
+        order.append((ok[k], d.cost(A)))
+    return order
+
+
+if __name__ == "__main__":
+    from twin.space import Space
+    d = Design(CrankIK(json.load(open("web/assets/rig.json"))))
+    cands = candidates(Space())
+    print(len(cands), "certified candidates of", np.prod([len(v) for v in GRID.values()]))
+    print("current PLAN[:7] / [:14] / home only:", [round(d.cost(d.P0 + sum(d.row(b).T @ d.row(b) for b in bs)), 4)
+                                                   for bs in (C.BASES, C.PLAN, [C.HOME])])
+    for k, (i, c) in enumerate(greedy(d, cands), 1):
+        print(k, "base", np.round(cands[i] - C.HOME, 0).tolist(), "cost %.4f (rms mm-equivalent %.3f)" % (c, np.sqrt(c / 6)))
