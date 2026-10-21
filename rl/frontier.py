@@ -124,36 +124,40 @@ def report(mc: np.ndarray, result: np.ndarray, family: np.ndarray) -> dict:
 
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("--actor", type=Path)
+    ap.add_argument("--actor", action="append", default=[], metavar="[NAME=]PATH",
+                    help="repeatable; each plays in the env it was trained in (Actor.env_kw); the first is the base")
     ap.add_argument("--lqr", action="store_true")
+    ap.add_argument("--bank", type=Path, help="the level bank (default rl/bank.py OUT)")
     ap.add_argument("--per-cell", type=int, default=8)
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("-o", type=Path)
     a = ap.parse_args(argv)
+    from .policy import Actor
+
     law = L.load()
-    lv, m, h = load_bank(law=law)
+    lv, m, h = load_bank(a.bank, law) if a.bank else load_bank(law=law)
     idx = evalset(lv, m[:, 1], a.per_cell, np.random.default_rng(7))
-    ev = lv.take(idx)
-    out = {"bank": h, "levels": len(idx)}
-    pols = {}
-    if a.actor:
-        from .policy import Actor
-        act = Actor.load(a.actor)
-        act.check(law)
-        pols["rl"] = lambda env: act
+    ev, mc = lv.take(idx), m[idx, 1]
+    out: dict = {"bank": h, "levels": len(idx)}
+    pols: dict = {}
+    for spec in a.actor:
+        name, _, path = spec.rpartition("=")
+        act = Actor.load(Path(path)).check(law)
+        pols[name or ("rl" if len(a.actor) == 1 else Path(path).parent.name)] = (lambda env, act=act: act, act.env_kw())
     if a.lqr:
         from .baselines import LQR
-        pols["lqr"] = LQR
+        pols["lqr"] = (LQR, {})
     from .baselines import Hold
-    pols["hold"] = lambda env: Hold()
-    for name, mk in pols.items():
-        srv = run(mk, ev, law, a.threads)
-        out[name] = report(m[idx, 1], srv.result, lv.family[idx])
-    if "rl" in out and "lqr" in out:
-        out["rl_minus_lqr"] = paired(m[idx, 1], out["rl"]["levels"], out["lqr"]["levels"])
-    path = a.o or (a.actor.parent / "frontier.json" if a.actor else L.LAW.parent / "frontier.json")
+    pols["hold"] = (lambda env: Hold(), {})
+    for name, (mk, kw) in pols.items():
+        out[name] = report(mc, run(mk, ev, law, a.threads, **kw).result, lv.family[idx])
+    names = list(pols)[:len(a.actor)]
+    out["paired"] = {**({f"{n}-lqr": paired(mc, out[n]["levels"], out["lqr"]["levels"]) for n in names} if a.lqr else {}),
+                     **{f"{n}-{names[0]}": paired(mc, out[n]["levels"], out[names[0]]["levels"]) for n in names[1:]}}
+    path = a.o or (Path(a.actor[0].rpartition("=")[2]).parent / "frontier.json" if a.actor else L.LAW.parent / "frontier.json")
     path.write_text(json.dumps(out, indent=1))
-    print(json.dumps({k: (v["regret"] if isinstance(v, dict) and "regret" in v else v) for k, v in out.items()}))
+    print(json.dumps({k: (v["regret"] if isinstance(v, dict) and "regret" in v else v) for k, v in out.items() if k != "paired"}))
+    print(json.dumps({k: {s: v[s] for s in ("mean", "ci", "iqm", "better")} for k, v in out["paired"].items()}))
 
 
 if __name__ == "__main__":

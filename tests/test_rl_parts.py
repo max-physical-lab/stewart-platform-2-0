@@ -243,3 +243,17 @@ def test_caps_at_zero_is_sb3_ppo_and_its_terms_are_logged():
     caps.train(m, {"lt": 0.0, "ls": 0.0})
     assert all(th.equal(a, b) for a, b in zip(ref, m.policy.parameters()))
     assert m.logger.name_to_value["train/caps_t"] > 0 and m.logger.name_to_value["train/caps_s"] > 0
+
+
+def test_an_actor_carries_its_env_and_only_the_pose_family_deploys(tmp_path):
+    import pytest
+
+    from rl.policy import Actor, RLPose
+
+    law = json.loads((Path(__file__).parent / "rl_law.json").read_text())
+    a = Actor([(np.zeros((6, 70)), np.zeros(6))], law=law["inputs"], hz=200, hold="foh", enc=False, action="delta")
+    a.save(tmp_path / "a.json")
+    kw = Actor.load(tmp_path / "a.json").env_kw()
+    assert kw == {"action": "delta", "tilt": None, "hold": "foh", "policy_hz": 200, "enc": False}
+    with pytest.raises(RuntimeError, match="pose family"):
+        RLPose(a, 800.0, law)

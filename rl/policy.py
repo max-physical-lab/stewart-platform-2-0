@@ -22,12 +22,17 @@ from .region import BOX, INTERIM, unit
 
 class Actor:
     def __init__(self, layers: list[tuple[np.ndarray, np.ndarray]], act: str = "tanh", law: str | None = None, out: str = "clip",
-                 box=None, hz: int = 100, hold: str = "zoh", enc: bool = True):
+                 box=None, hz: int = 100, hold: str = "zoh", enc: bool = True, action: str = "pose", tilt: dict | None = None):
         """law: the stamp of the RL law it was trained on (rl/law.py); out: the head's squashing, "clip" (PPO's mean,
         clipped by the env) or "tanh" (SAC's deterministic action)."""
         self.layers, self.act, self.law, self.out = layers, act, law, out
         self.box = BOX.copy() if box is None else np.asarray(box, float)  # the region it was trained in (rl/region.py)
         self.hz, self.hold, self.enc = int(hz), hold, enc  # decision rate, setpoint hold, encoders seen (rl/env.py ablations)
+        self.action, self.tilt = action, tilt  # its action family (rl/env.py; only "pose" deploys)
+
+    def env_kw(self) -> dict:
+        """The rl/env.py PoseEnv arguments it was trained under (the benchmark plays it in the same env)."""
+        return {"action": self.action, "tilt": self.tilt, "hold": self.hold, "policy_hz": self.hz, "enc": self.enc}
 
     def __call__(self, obs: np.ndarray) -> np.ndarray:
         x = obs[..., :self.layers[0][0].shape[1]]  # the actor's part (the env appends the critic's)
@@ -39,7 +44,7 @@ class Actor:
 
     def save(self, path: Path) -> None:
         path.write_text(json.dumps({"law": self.law, "act": self.act, "out": self.out, "box": self.box.tolist(), "hz": self.hz,
-                                    "hold": self.hold, "enc": self.enc,
+                                    "hold": self.hold, "enc": self.enc, "action": self.action, "tilt": self.tilt,
                                     "layers": [[W.tolist(), b.tolist()] for W, b in self.layers]}))
 
     @classmethod
@@ -47,7 +52,7 @@ class Actor:
         d = json.loads(Path(path).read_text())
         return cls([(np.array(W), np.array(b)) for W, b in d["layers"]], d["act"], d.get("law"), d.get("out", "clip"),
                    d.get("box", INTERIM.tolist()), d.get("hz", 100), d.get("hold", "zoh"),
-                   d.get("enc", False))  # older actors: interim, 100 Hz, held, no encoders
+                   d.get("enc", False), d.get("action", "pose"), d.get("tilt"))  # older: interim, 100 Hz, held, no encoders
 
     def check(self, law: dict) -> Actor:
         """Refused unless trained on this law (the machine it will drive: rl/law.py's stamp)."""
@@ -78,6 +83,8 @@ class RLPose:
     def __init__(self, actor: Actor, rate: float, law: dict):
         """rate: the host's (Hz); law: the machine's (rl/law.py load): the actor is checked against it and the shield's
         region, always. It decides at its own hz and holds (or, "foh", ramps to) each setpoint as the env did."""
+        if actor.action != "pose":
+            raise RuntimeError(f"the host deploys the pose family; this actor's is {actor.action!r} (an ablation)")
         self.actor, self.per = actor.check(law), int(round(rate / actor.hz))
         self.mode, self.reads = None, None
         self.reset()

@@ -73,7 +73,7 @@ uv run python -m rl.fit [--servo refit.json]          # 全機擬合驅動 → d
 uv run python -m rl.region                            # 動作盒子的 fast-wall 檢查
 uv run python -m rl.bank --n 10000                    # oracle 標註關卡庫（oscar 全核；每 32 關一塊存在 bank.parts/，停了重跑同指令即續）
 uv run --group rl python -m rl.train --profile oscar --run design/out/rl/runs/<名>   # 或 --resume <run>（任何機器）
-uv run --group rl python -m rl.frontier --actor <run>/actor.json --lqr
+uv run --group rl python -m rl.frontier --actor base=<run>/actor.json --actor p2=<run2>/actor.json --lqr [--bank <bank.npz>]  # 每個 actor 在自己訓練的 env（Actor.env_kw）；成對：各對 LQR、各對第一個
 sh tools/lane.sh 16 uv run python -m rl.evaluate --actor <run>/actor.json      # 全機成對（RL 主機模式 RLPose vs Balancer）
 SP2_LOCAL=1 sh tools/rtf.sh uv run --group rl python -m rl.bench [--learner]
 uv run python -m rl.fidelity                          # 縮減模型 vs 全機

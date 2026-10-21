@@ -103,9 +103,11 @@ class Loop:
     def frontier(self, model) -> None:
         if self.cfg.get("algo", "ppo") == "sac":
             from .sac import actor_weights as sac_weights
-            act = Actor(*sac_weights(model), law=self.law["inputs"], out="tanh", hz=self.env.hz, hold=self.env_kw["hold"], enc=self.env_kw["enc"])
+            act = Actor(*sac_weights(model), law=self.law["inputs"], out="tanh", hz=self.env.hz, hold=self.env_kw["hold"], enc=self.env_kw["enc"],
+                        action=self.env_kw["action"], tilt=self.env_kw["tilt"])
         else:
-            act = Actor(*actor_weights(model), law=self.law["inputs"], hz=self.env.hz, hold=self.env_kw["hold"], enc=self.env_kw["enc"])
+            act = Actor(*actor_weights(model), law=self.law["inputs"], hz=self.env.hz, hold=self.env_kw["hold"], enc=self.env_kw["enc"],
+                        action=self.env_kw["action"], tilt=self.env_kw["tilt"])
         srv = frontier_run(lambda env: act, self.ev, self.law, self.cfg["threads"], self.cfg["eval_envs"], **self.env_kw)
         c = report(self.ev_mc, srv.result, self.ev_fam)
         val = (self.ev_fam & (1 << FAMILIES.index(HELD_OUT))) == 0  # selection: unseen levels of the trained families
