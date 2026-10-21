@@ -26,6 +26,8 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.buffers import RolloutBuffer
 from stable_baselines3.common.utils import obs_as_tensor
 
+from .colored import Colored
+
 
 class AdaptiveLR:
     """The learning rate PPO's KL steers (Schulman et al. 2017 §4's adaptive rule as rsl_rl applies it to the step
@@ -49,7 +51,7 @@ class AdaptiveLR:
 
 
 class OverlapPPO(PPO):
-    colored = None  # rl/colored.py Colored: the exploration's temporal color (None: SB3's i.i.d. Gaussian)
+    colored: Colored | None = None  # the exploration's temporal color (None: SB3's i.i.d. Gaussian)
 
     def _collect(self, policy, buffer: RolloutBuffer) -> None:
         """SB3's collect_rollouts with `policy` (a frozen copy) instead of self.policy, no callbacks."""

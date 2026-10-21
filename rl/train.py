@@ -191,7 +191,7 @@ def main(argv=None) -> None:
                            policy_kwargs={"log_std_init": cfg["log_std_init"], "act": cfg["act"], "pi": cfg["pi"], "vf": cfg["vf"]})
     if cfg.get("noise_beta"):  # colored exploration (an ablation): β 1 pink
         from .colored import Colored
-        model.colored = Colored(cfg["envs"], env.single_action_space.shape[0], cfg["noise_beta"], seed=cfg["seed"])
+        model.colored = Colored(cfg["envs"], 2 if cfg.get("action") == "tilt" else 6, cfg["noise_beta"], seed=cfg["seed"])
     if cfg.get("kl_target"):  # SB3's load rebuilds lr_schedule: a resumed run takes its lr from the loop's state
         model.lr_schedule = AdaptiveLR((ck[1].get("lr") if ck is not None else None) or cfg["lr"], cfg["kl_target"])
     model.learn_overlapped(int(cfg["steps"]), on_iteration=loop, reset=ck is None)
