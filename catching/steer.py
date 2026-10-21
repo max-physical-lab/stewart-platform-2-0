@@ -47,6 +47,7 @@ class SteerCatch(InterceptCatch):
         self.theta = np.zeros(2)  # the level error's normal (xy) as learned
         self.tilt: tuple | None = None  # (n x, n y, lift) paths in force
         self.last: tuple | None = None  # (flight phase, v_l, n_cmd, v_rel) of the last steered contact
+        self.stats["steer_n_max"] = 0.0  # |n| of the largest tilt commanded (the safety bound: TILT_MAX)
 
     def _next(self, t: float, host) -> np.ndarray:
         """InterceptCatch's pose with the tilt: in _next, so the hand-off's blend covers it (the blend starts
@@ -55,6 +56,7 @@ class SteerCatch(InterceptCatch):
         if self.tilt is not None and not self.depth:  # (on past the hand-off too: level RAMP after the last contact)
             s = t + self.spec.lag
             nx, ny, lift = (p.at(s) for p in self.tilt)
+            self.stats["steer_n_max"] = max(self.stats["steer_n_max"], math.hypot(nx, ny))
             pose[4] += math.degrees(math.asin(nx))  # pitch: the normal toward +x
             pose[3] -= math.degrees(math.asin(ny))  # roll: toward +y
             pose[2] += lift
