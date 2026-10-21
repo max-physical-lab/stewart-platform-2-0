@@ -20,6 +20,7 @@ closed form (n ∥ v' − v), then Newton on the frictional residual, batched.
 from __future__ import annotations
 
 import hashlib
+import re
 import json
 import warnings
 from dataclasses import dataclass, field
@@ -56,16 +57,22 @@ def nominal(ball: Ball) -> Law:
 
 ROOT = Path(__file__).resolve().parent.parent
 PLANT = ("web/assets/stewart.xml", "twin/materials.json", "balance/ball.py", "balance/hit.py")  # what the law is of
+# The parts' contact proxies (px_*: contype 0, the ball's only near the machine and never over the plate's inside,
+# balance/ballworld.py) are not the law's: the strike is on the plate (geom "plate"), and every collision rebuild moved
+# them (three refits in a row changed the hash alone, |Δe|/e < 1e-13), so the warning came at every start.
+PROXY = re.compile(rb'<mesh name="px_[^"]*"[^>]*/>|<geom [^>]*mesh="px_[^"]*"[^>]*/>|<pair [^>]*"px_[^"]*"[^>]*/>'
+                   rb'|<text name="(?:motion_space|contacts)" [^>]*/>')  # (+ their pairs, the space's signature)
 
 
-def plant_hash() -> str | None:
-    """sha256 (16 hex) of the files the plant's contact comes from (None: a checkout without the build)."""
+def plant_hash(root: Path = ROOT) -> str | None:
+    """sha256 (16 hex) of the files the plant's ball–plate contact comes from (None: a checkout without the build)."""
     h = hashlib.sha256()
     for f in PLANT:
-        p = ROOT / f
+        p = root / f
         if not p.exists():
             return None
-        h.update(p.read_bytes())
+        b = p.read_bytes()
+        h.update(PROXY.sub(b"", b) if f.endswith(".xml") else b)
     return h.hexdigest()[:16]
 
 
