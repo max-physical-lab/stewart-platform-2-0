@@ -22,7 +22,7 @@ from balance.extcam import ExtCam
 
 from .marker import pixels
 
-STEP = np.array([0.01, 0.01, 0.01, 1e-3, 1e-3, 1e-3, 1e-5])  # mm, deg, relative: the finite-difference steps
+STEP = np.array([0.01, 0.01, 0.01, 1e-3, 1e-3, 1e-3, 1e-5, 0.01, 0.01])  # mm, deg, relative, px: the finite-difference steps
 
 
 def _rot(r) -> np.ndarray:
@@ -38,17 +38,20 @@ def _rot(r) -> np.ndarray:
 
 def moved(cam: Camera, d) -> Camera:
     """`cam` with its eye shifted by d[:3] mm, its axes turned by the rotation vector d[3:6] deg (about the eye, in the
-    world frame), its focal length scaled by 1 + d[6]."""
+    world frame), its focal length scaled by 1 + d[6], its principal point moved by d[7:9] px (if given; the camera model
+    keeps it at the sensor's centre w/2, h/2, so the sensor is widened by twice the shift)."""
     d = np.asarray(d, float)
     c, R = copy.copy(cam), _rot(d[3:6])
     c.eye = cam.eye + d[:3]
     c.dir, c.up, c.right = R @ cam.dir, R @ cam.up, R @ cam.right
     c.f = cam.f * (1 + d[6])
+    if len(d) > 7:
+        c.w, c.h = cam.w + 2 * d[7], cam.h + 2 * d[8]
     return c
 
 
-def solve(cam0: Camera, obs: list, local=None, sd_px: float = 0.3, iters: int = 8) -> tuple[np.ndarray, np.ndarray, float]:
-    """(δ (7), its covariance, rms px) that makes `cam0` moved by δ show the markers `local` (plate frame; default the
+def solve(cam0: Camera, obs: list, local=None, sd_px: float = 0.3, iters: int = 8, principal_point: bool = True) -> tuple[np.ndarray, np.ndarray, float]:
+    """(δ (9: eye, turn, f, principal point; 7 without it), its covariance, rms px) that makes `cam0` moved by δ show the markers `local` (plate frame; default the
     pattern, ident/marker.py) at the pixels of `obs`: [(plate pose mm/deg the target stood at, pixels (k, 2))]."""
     y = np.concatenate([np.asarray(px, float).ravel() for _, px in obs])
 
@@ -56,10 +59,11 @@ def solve(cam0: Camera, obs: list, local=None, sd_px: float = 0.3, iters: int = 
         c = moved(cam0, d)
         return np.concatenate([pixels(pose, c, local).ravel() for pose, _ in obs])
 
-    d = np.zeros(7)
+    n = 9 if principal_point else 7
+    d = np.zeros(n)
     for _ in range(iters):
         r0 = f(d)
-        J = np.stack([(f(d + h * e) - r0) / h for e, h in zip(np.eye(7), STEP)], 1)
+        J = np.stack([(f(d + h * e) - r0) / h for e, h in zip(np.eye(n), STEP)], 1)
         step = np.linalg.lstsq(J, y - r0, rcond=None)[0]
         d = d + step
         if np.abs(step / STEP).max() < 1e-2:
