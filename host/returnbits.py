@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib
 import math
 from dataclasses import dataclass
 
@@ -43,10 +42,6 @@ class ReturnSpec:
 SPEC = ReturnSpec()
 
 
-def _load(name: str) -> None:
-    importlib.import_module(name)
-
-
 class ReturnOff:
     """What catching/offtick.py needs to plan Return off the tick thread (`offtick(Return)`): the tick thread's own
     state, not sent (the filter, the learners, the way home: a lambda); a pending plan takes over paths and strike;
@@ -68,11 +63,16 @@ class ReturnOff:
 
     def off_started(self) -> None:
         """The contact fits' worker (host/retlearn.py), its modules loaded before the first contact."""
-        from catching.offwire import reply, worker  # noqa: PLC0415
+        from catching.offwire import warm_calls  # noqa: PLC0415
 
-        conn = worker("calls")
-        conn.send((_load, ("host.retlearn",)))
-        reply(conn)
+        warm_calls()
+
+    def _told(self, t: float, p, v) -> bool | None:
+        """A told launch off the tick (host/returner.py `_early` in the planner worker, catching/offtick.py): known at
+        once only in "proc"; dropped busy, late or stale, it is counted (stats["lost"]["_early"])."""
+        before = self.__dict__.get("pending")
+        self._call("_early", t, t + self.spec.early_delay, (t, p, v))  # pyright: ignore[reportAttributeAccessIssue]
+        return self.__dict__.get("pending") is not before if self._off["mode"] == "proc" else None  # pyright: ignore[reportAttributeAccessIssue]
 
     @staticmethod
     def off_warm() -> None:
