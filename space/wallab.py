@@ -12,7 +12,8 @@ and its distribution-free 95 % interval (host/perfab.py sign_ci).
 
 The corpus: STREAM (60 Hz slider events from home along y, x, z, roll, yaw), RANGES (the sliders' intervals at
 home, home tilted, zero) and RAYS (projections from home toward seeded directions on the error ball's measure,
-far past the wall: each ends in a bisection on the wall)."""
+far past the wall: each ends in a bisection on the wall) and MESH (the mesh test's walks along the first rays:
+every probe's verdict digested)."""
 
 from __future__ import annotations
 
@@ -31,7 +32,9 @@ from host.perfab import Side, _base, sign_ci
 STREAM = [(1, 20.0), (0, 20.0), (2, 15.0), (3, 8.0), (5, 15.0)]  # (axis, amplitude mm | deg): 120 events a period
 RANGES = [[0, 0, 0, 0, 0, 0], [0, 0, 0, 6, -4, 10], None]  # offsets from home (None: zero itself)
 RAYS = 8  # projections from home, seeded
-ITEMS = [f"stream{k}" for k in range(len(STREAM))] + [f"ranges{k}" for k in range(len(RANGES))] + [f"ray{k}" for k in range(RAYS)]
+MESH = 4  # the first rays walked 60 (mm, deg·ρ) on the mesh test instead (meshes=True: the pipeline's, a way out's)
+ITEMS = ([f"stream{k}" for k in range(len(STREAM))] + [f"ranges{k}" for k in range(len(RANGES))]
+         + [f"ray{k}" for k in range(RAYS)] + [f"mesh{k}" for k in range(MESH)])
 
 SERVE = r"""
 import hashlib, json, math, sys, time
@@ -52,13 +55,16 @@ real = S.Space.check
 def arr(x):
     return np.ascontiguousarray(np.asarray(x, float)).tobytes()
 
+def text(v):  # a stop: a need not yet computed (space/need.py Later) by its known part, never an address
+    return json.dumps(v, sort_keys=True, default=lambda x: ["later", x.plus] if hasattr(x, "plus") else repr(x)).encode()
+
 def check(self, P_, pose, meshes=True):
     global n
     c = real(self, P_, pose, meshes)
     n += 1
     if h is not None:
         h.update(arr(pose))
-        h.update(json.dumps(c["stop"], sort_keys=True, default=repr).encode())
+        h.update(text(c["stop"]))
         if not c["stop"]:
             r, b = c["r"], c.get("ball")
             for x in (r.q, c.get("dq"), c.get("ratio"), [c.get("rigid") or 0.0], c["st"].R, c["st"].t):
@@ -70,6 +76,15 @@ def check(self, P_, pose, meshes=True):
     return c
 
 S.Space.check = check
+real_probe = S.Space._probe
+
+def probe(self, k, meshes=True):
+    v = real_probe(self, k, meshes)
+    if h is not None:
+        h.update(text(v))
+    return v
+
+S.Space._probe = probe
 g = np.random.default_rng(2026).standard_normal((RAYS, 6))
 g /= np.linalg.norm(g, axis=1, keepdims=True)
 g[:, 3:] /= math.pi / 180 * 150
@@ -88,15 +103,21 @@ def item(name):
     elif name.startswith("ranges"):
         off = RANGES[int(name[6:])]
         r = run(ranges(sp, P, np.zeros(6) if off is None else home + off))
-        h.update(json.dumps(r, sort_keys=True, default=repr).encode())
+        h.update(text(r))
+    elif name.startswith("mesh"):
+        P.reset()
+        sp.check(P, home)
+        r = run(sp.walk(P, home + 60 * g[int(name[4:])]))
+        h.update(arr(r["pose"]))
+        h.update(text(r["stop"]))
     else:
         P.reset()
         sp.check(P, home, FAST)
         r = project(sp, P, home + 260 * g[int(name[3:])])
         h.update(arr(r["pose"]))
-        h.update(json.dumps(r["stop"], sort_keys=True, default=repr).encode())
+        h.update(text(r["stop"]))
 
-for name in ("stream0", "ranges0", "ray0"):  # warm: numba, the tables, the ladder
+for name in ("stream0", "ranges0", "ray0", "mesh0"):  # warm: numba, the tables, the ladder
     h = hashlib.sha256()
     item(name)
 out({"ready": True})

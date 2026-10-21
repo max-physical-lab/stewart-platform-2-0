@@ -76,7 +76,9 @@ def boxed(R, t, corners, grow, I, K, out, slot, ns, ptr, pairs, sa, sb) -> int:
     """Collider.candidates in one pass with the error ball's pads (space/probe.py): the pairs (Grouped.args:
     `among` by slot pair) whose world boxes, each grown by grow[part], overlap -> out[:count] (pair indices,
     ascending, as `among`). A slot pair whose slots' boxes (each the hull of its parts' boxes) do not overlap
-    has no pair that does: its pairs are skipped, the rest tested part by part, the same comparisons."""
+    has no pair that does: its pairs are skipped, the rest tested part by part, the same comparisons (exact for
+    finite boxes: the probe refuses a non-finite pad before it calls this; a NaN part box would drop out of its
+    slot's)."""
     n = len(R)
     lo, hi = np.empty((n, 3)), np.empty((n, 3))
     slo, shi = np.full((ns, 3), math.inf), np.full((ns, 3), -math.inf)

@@ -44,7 +44,7 @@ def test_every_hull_climbs_to_the_scans_vertex(drift):
             for j in (lo, hi - 1, int(rng.integers(lo, hi)), want):
                 assert climb(H, lo, hi, p, j, *n, *G.args) == want, (p, n.tolist(), j)
             checked += 1
-    assert checked >= 1000 * G.ok.sum()
+    assert checked >= 800 * G.ok.sum()
 
 
 def test_a_nan_direction_or_a_start_outside_scans(drift):

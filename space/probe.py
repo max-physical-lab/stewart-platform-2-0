@@ -161,7 +161,7 @@ class Probe:
         D = self.drift.at_ball(state, *C.placement.ball_states(err["ball"]), err["ratio"], err["rigid"]) if err else None
         R, t = C.placed(state)
         among = self._among(key := (limits is not None, partners))
-        if D is not None:  # one broad phase for both tests (space/nbprobe.py), so the mesh test's pairs are the fast one's
+        if D is not None:  # one broad phase for both tests (space/nbbroad.py), so the mesh test's pairs are the fast one's
             if not np.isfinite(D.pad).all():  # boxes grown by NaN overlap nothing: they would pass every pair
                 raise RuntimeError("probe: the error ball's pads are not finite (a NaN pose or ratio)")  # not a refusal
             n = boxed(np.ascontiguousarray(R), np.ascontiguousarray(t), C.corners, on / 2 + D.pad, C.I, C.K,
