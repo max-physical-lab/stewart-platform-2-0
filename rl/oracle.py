@@ -14,6 +14,16 @@ translating with acceleration a_p obeys (m(1+k)·ẍ = −m·g_eff·n − m·a_p
 - no slip: |ẍ| ≤ μ·g_eff/k (a 16-gon around it), soft: a slack costed SLIP mm of margin per mm/s² (a push the
   plate cannot cancel within friction makes the ball slide: physics, not infeasibility); g_eff ≤ 0 or an upward kick is a hop (2Δv_z/g): the plate has no
   hold on the ball then (its horizontal motion is a_d·(1+k) alone);
+- the tie-break (causal pieces): the margin's optimum is not unique (m is a minimum over time: past its instant
+  the plan is free, and many tilt/translation mixes give one ball acceleration), and a piece's plan at its end is
+  the next piece's start, so mc depended on the solver (one level: −220.8 mm simplex, −54.4 interior point). A
+  piece's LP adds EPS·Σ w·|z| over what the label reads: the ball's path to the handover b (the piece's realized
+  margin) and the whole state handed over (x, v, n, p, q at b, w at b − 1), weights HANDOVER, each × a fixed jitter
+  in [1, 1.5) (equal weights let x and y, or two steps, trade exactly and the tie survives), every cost above
+  HiGHS's dual tolerance (one below it is never optimized). Of the margin-optimal plans: the one nearest rest (the
+  most room for the next, unknown event; the task reward's aim). The cost: the piece's objective (−m + SLIP·slip)
+  moves by at most `shift_bound` (≤ 0.40 mm for a 10 s piece at R 140, m ≥ 0); simplex and interior point give
+  one label (tests/test_rl_oracle.py). The clairvoyant m has no chain and no tie-break;
 - the rim: a 32-gon around the disc |x| ≤ R − m (circumscribed: m optimistic by R·(1/cos π/32 − 1) ≤ 0.7 mm).
 The polygons around the disc and the no-slip disc, and the per-axis boxes of rate and acceleration make the
 authority optimistic (rl/bank.py authority: every bound the most favourable the machine and its DR allow). One
@@ -34,6 +44,11 @@ from scipy.sparse import coo_matrix
 G = 9806.65  # mm/s²
 DT = 0.02  # s: the oracle's grid (the levels are averaged onto it from rl/disturb.py `series`)
 K_DISC, K_SET = 32, 16
+METHOD = "highs"  # scipy linprog's HiGHS method (docs/rl.md: the A/B)
+EPS = 1e-6  # per mm·step: the tie-break toward rest (docstring); 0 turns it off
+# the handover state's weights (state, step offset from b, weight): each term costs ≥ ~1e-5 per unit, well above
+# HiGHS's 1e-7 dual tolerance (a cost below it is never optimized: the tie stays the solver's)
+HANDOVER = (("x", 0, 100.0), ("v", 0, 10.0), ("p", 0, 100.0), ("q", 0, 10.0), ("n", 0, 1e4), ("w", -1, 1e4 * DT))
 SLIP = 1.0  # mm of margin per mm/s² of slip: the ball slides only where nothing else keeps it held
 
 
@@ -59,6 +74,31 @@ class Ball:
     R: float = 140.0  # mm: the plate's radius (where the ball leaves it)
 
 
+def _ties(b: int) -> list[tuple[str, int, int, float]]:
+    """(state, axis, step, weight) the tie-break pulls to rest when the plan is kept to step b (a causal piece's
+    handover): the ball's path 1..b (the piece's realized margin) and the whole state at b (the next piece's start;
+    the tilt rate w at b − 1, as handed over), weights HANDOVER."""
+    out = [("x", j, t, 1.0) for j in range(2) for t in range(1, b + 1)]
+    for name, t, w in HANDOVER:
+        out += [(name, j, b + t, w) for j in range(2)]
+    return out
+
+
+def _jitter(n: int) -> np.ndarray:
+    """Fixed weights in [1, 1.5): generic, so no direction along the optimal face keeps the L1 constant (equal
+    weights let x and y, or two steps, trade off exactly: ties the solver then breaks its own way)."""
+    return 1.0 + 0.5 * np.random.default_rng(0).random(n)
+
+
+def shift_bound(b: int, R: float, m: float, au: Authority, v_max: float = 5000.0) -> float:
+    """mm: how far the tie-break can move the objective (−m + SLIP·slip) for a handover at step b (docstring): its
+    largest value at an untie-broken optimum (×1.5, the jitter's top): the path's |x|₁ ≤ √2·(R − m) at each of b
+    steps, the handover state at its bounds (the ball's speed at v_max mm/s)."""
+    top = {"x": np.sqrt(2) * (R - min(m, 0.0)), "v": 2 * v_max, "p": sum(au.P), "q": sum(au.V),
+           "n": float(np.sin(np.radians(au.cap)).sum()), "w": sum(au.W)}
+    return 1.5 * EPS * (b * top["x"] + sum(w * top[name] for name, _, w in HANDOVER))
+
+
 def grid(acc: np.ndarray, kick: np.ndarray, rate: float, dt: float = DT):
     """(steps, 3) forcing and kicks of one level from its canonical series (rate Hz) onto the oracle's grid."""
     per = int(round(dt * rate))
@@ -66,7 +106,8 @@ def grid(acc: np.ndarray, kick: np.ndarray, rate: float, dt: float = DT):
     return acc[: T * per].reshape(T, per, 3).mean(1), kick[: T * per].reshape(T, per, 3).sum(1)
 
 
-def solve(acc: np.ndarray, kick: np.ndarray, x0, v0, au: Authority, ball: Ball, dt: float = DT, init: dict | None = None):
+def solve(acc: np.ndarray, kick: np.ndarray, x0, v0, au: Authority, ball: Ball, dt: float = DT, init: dict | None = None,
+          handover: int | None = None):
     """Margin m (mm) and the plan for one level on the oracle grid: acc (T, 3) mm/s², kick (T, 3) mm/s; init: the
     plate's state to start from ({n, p, q, w} (2,) each; default level and still, w the rate before step 0)."""
     T = len(acc)
@@ -91,7 +132,9 @@ def solve(acc: np.ndarray, kick: np.ndarray, x0, v0, au: Authority, ball: Ball, 
         pos += 2 * ln
     im = pos
     isl = pos + 1  # per step: the no-slip constraint's slack (mm/s²), costed SLIP per unit in the objective
-    nv = pos + 1 + T
+    iu = pos + 1 + T  # one u ≥ |state| per tie-broken (state, axis, step): the tie-break's L1 (docstring)
+    tie = _ties(handover) if EPS and handover is not None else []
+    nv = iu + len(tie)
 
     def ix(name, t, j):
         ln = nU if name in ("w", "a") else nS
@@ -156,6 +199,9 @@ def solve(acc: np.ndarray, kick: np.ndarray, x0, v0, au: Authority, ball: Ball, 
                 terms += [(ix("n", t, j), -g1 * cs), (ix("w", t, j), -g1 * dt / 2 * cs), (ix("a", t, j), -a1 * cs)]
                 rhs -= ad[t, j] * cs
             le(terms + [(isl + t, -1.0)], rhs)
+    for u, (name, j, t, _) in enumerate(tie):
+        le([(ix(name, t, j), 1.0), (iu + u, -1.0)], 0.0)
+        le([(ix(name, t, j), -1.0), (iu + u, -1.0)], 0.0)
     A_ub = coo_matrix((vals, (rows, cols)), shape=(r, nv)).tocsr()
     lo, hi = np.full(nv, -np.inf), np.full(nv, np.inf)
     for j in range(2):
@@ -170,7 +216,9 @@ def solve(acc: np.ndarray, kick: np.ndarray, x0, v0, au: Authority, ball: Ball, 
     cost[im] = -1.0
     cost[isl:isl + T] = SLIP
     lo[isl:isl + T] = 0.0
-    res = linprog(cost, A_ub=A_ub, b_ub=bub, A_eq=A_eq, b_eq=beq, bounds=np.c_[lo, hi], method="highs")
+    lo[iu:] = 0.0
+    cost[iu:] = EPS * np.array([w for *_, w in tie]) * _jitter(len(tie))
+    res = linprog(cost, A_ub=A_ub, b_ub=bub, A_eq=A_eq, b_eq=beq, bounds=np.c_[lo, hi], method=METHOD)
     if res.status != 0:
         return {"m": float("nan"), "status": res.message}
     z = res.x
@@ -198,7 +246,7 @@ def causal(cont: np.ndarray, push: np.ndarray, kick: np.ndarray, x0, v0, au: Aut
         known_push = np.where(_push_known(push, b)[:, None], push, 0.0)
         acc = cont + known_push
         k = np.where((np.arange(T) < b)[:, None], kick, 0.0)
-        r = solve(acc[a:], k[a:], x, v, au, ball, dt, state)
+        r = solve(acc[a:], k[a:], x, v, au, ball, dt, state, handover=b - a)
         if not np.isfinite(r["m"]):
             return {"m": float("nan"), "pieces": len(cuts) - 1}
         n_seg = b - a

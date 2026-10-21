@@ -86,3 +86,51 @@ def test_env_and_oracle_agree_on_an_impulse():
     v_oracle = float(r["v"][10, 0])
     assert abs(v_oracle - 300.0 / (1 + k_ball)) < 1e-6
     assert abs(v_env - v_oracle) < 0.05 * v_oracle, (v_env, v_oracle)  # rolling resistance and the slip's ms
+
+
+def _eventful(n=4, seed=3):
+    """Short levels (2 s) with three impulses and a push each: the causal oracle chains four pieces."""
+    from rl.disturb import draw
+
+    rng = np.random.default_rng(seed)
+    lv = draw(rng, n, 1.5, 2.0, families=("impulse", "push"))
+    lv.imp_t[:] = np.inf
+    lv.imp_t[:, :3] = [0.3, 0.8, 1.3]
+    a = rng.uniform(0, 2 * np.pi, (n, 3))
+    lv.imp_dv[:, :3] = np.stack([450 * np.cos(a), 450 * np.sin(a), np.zeros((n, 3))], -1)
+    lv.push_t0[:], lv.push_t1[:] = np.inf, np.inf
+    lv.push_t0[:, 0], lv.push_t1[:, 0] = 0.5, 1.0
+    return lv
+
+
+AU = Authority.iso(cap=8.0, W=13.0, Wdot=1000.0, P=12.0, V=2000.0, A=1e5)
+
+
+def test_causal_labels_do_not_depend_on_the_solver(monkeypatch):
+    """Without the tie-break the margin-optimal plan is not unique and the next piece starts where the solver's
+    vertex left it; with it, simplex and interior point give one label."""
+    from rl import oracle
+    from rl.bank import label_levels
+
+    lv = _eventful()
+    got = {}
+    for meth in ("highs-ds", "highs-ipm"):
+        monkeypatch.setattr(oracle, "METHOD", meth)
+        got[meth] = label_levels(lv, AU, Ball(), 2.0)
+    np.testing.assert_allclose(got["highs-ds"], got["highs-ipm"], atol=1e-3)
+
+
+def test_the_tie_break_moves_the_margin_within_its_bound():
+    """One causal piece's LP with its handover tie-break against the bare margin LP: the tie-break only costs
+    margin, and at most shift_bound."""
+    from rl.oracle import shift_bound
+
+    rng = np.random.default_rng(1)
+    for _ in range(3):
+        acc, kick = np.zeros((100, 3)), np.zeros((100, 3))
+        acc[:, :2] = rng.uniform(-400, 400, 2)
+        kick[30, :2] = rng.uniform(-500, 500, 2)
+        bare = solve(acc, kick, [0, 0], [0, 0], AU, Ball())["m"]
+        for b in (30, 60, 100):
+            tied = solve(acc, kick, [0, 0], [0, 0], AU, Ball(), handover=b)["m"]
+            assert -1e-6 <= bare - tied <= shift_bound(b, 140.0, bare, AU), (b, bare, tied)

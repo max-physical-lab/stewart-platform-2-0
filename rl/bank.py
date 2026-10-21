@@ -69,12 +69,15 @@ def ball_of(law: dict) -> Ball:
 
 
 def _label(args) -> np.ndarray:
+    return label_levels(*args)
+
+
+def label_levels(lv: Levels, au: Authority, ball: Ball, duration: float = DURATION) -> np.ndarray:
     """(n, 2): m, mc of each level."""
-    lv, au, ball = args
-    acc, kick = series(lv, RATE, DURATION)
+    acc, kick = series(lv, RATE, duration)
     still = Levels(**{k: v.copy() for k, v in vars(lv).items()})
     still.push_t0[:], still.push_t1[:] = np.inf, np.inf
-    cont, _ = series(still, RATE, DURATION)
+    cont, _ = series(still, RATE, duration)
     out = np.empty((len(lv), 2))
     for i in range(len(lv)):
         a, k = grid(acc[i], kick[i], RATE)
@@ -132,11 +135,16 @@ def code() -> str:
 
 
 def stamp(law: dict) -> dict:
-    return {"law": law["inputs"], "box": BOX.tolist(), "code": code()}
+    """What the labels depend on: the authority (the law's drive, frame and the region), the ball, the label code.
+    Not the law's own stamp: that hashes the fit's whole import closure, so an unrelated commit there would void
+    a bank whose every label is unchanged."""
+    return json.loads(json.dumps({"authority": vars(authority(law)), "ball": vars(ball_of(law)), "box": BOX.tolist(),
+                                  "code": code()}))
 
 
 def load(path: Path = OUT, law: dict | None = None) -> tuple[Levels, np.ndarray, str]:
-    """(levels, (n, 2) [m, mc], hash); with `law`, refused unless labelled under it, in this region, by this code."""
+    """(levels, (n, 2) [m, mc], hash); with `law`, refused unless labelled with its authority and ball, in this region,
+    by this code."""
     z = np.load(path)
     if law is not None:
         got, want = json.loads(str(z["stamp"])) if "stamp" in z else None, stamp(law)
