@@ -74,7 +74,7 @@ class OffTick:
             self.stats["busy"] += 1
             return
         t0 = time.perf_counter()
-        keep = getattr(self._base, "OFF_KEEP", KEEP)
+        keep = getattr(type(self), "OFF_KEEP", KEEP)
         state = {k: v for k, v in self.__dict__.items() if k not in keep}
         state["flight"] = Est(self.flight, now)
         conn = worker()  # (a dead one is started anew: it holds no segments)
@@ -114,15 +114,15 @@ class OffTick:
             self.stats["stale"] += 1
             return
         changed, refs = o["wire"].loads(blob), out["refs"]
-        for k in getattr(self._base, "OFF_LOCAL", ()):
+        for k in getattr(type(self), "OFF_LOCAL", ()):
             changed.pop(k, None)
-        early = getattr(self._base, "off_promoted", promoted)(refs) if o["mode"] != "proc" else {}  # what this thread's own take-over of it leaves
+        early = getattr(type(self), "off_promoted", promoted)(refs) if o["mode"] != "proc" else {}  # what this thread's own take-over of it leaves
         if any(self.__dict__.get(k, _MISSING) is not refs.get(k, _MISSING)
                                          and (k not in early or self.__dict__.get(k, _MISSING) is not early[k])
                                          for k in changed):
             self.stats["stale"] += 1
             return
-        for k, keys in getattr(self._base, "OFF_TAKES", TAKES):  # the one replaced takes over first
+        for k, keys in getattr(type(self), "OFF_TAKES", TAKES):  # the one replaced takes over first
             if k in changed and k in early and self.__dict__.get(k) is refs.get(k):  # (here, where the worker did)
                 self.__dict__.update({n: early[n] for n in (*keys, k)})
         self.__dict__.update(changed)
