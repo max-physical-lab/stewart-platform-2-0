@@ -62,7 +62,6 @@ def test_an_unproven_exclude_is_refused(mjcf_path, rig_json, joint_limits_json):
     with pytest.raises(RuntimeError, match="crank0 × rod3"):
         apart(spec.compile(), rig_json, joint_limits_json["table"])
     spec = mujoco.MjSpec.from_file(str(mjcf_path))
-    j = spec.joint("R10")
-    j.range = [j.range[0] - 0.087, j.range[1]]
+    spec.joint("R10").range[0] -= 0.087  # in place: the spec's own array
     with pytest.raises(RuntimeError, match="crank_yoke0 × rod0"):
         apart(spec.compile(), rig_json, joint_limits_json["table"])
