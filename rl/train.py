@@ -64,7 +64,8 @@ class Loop:
         self.t0, self.last_ckpt, self.wall0 = time.time(), time.time(), 0.0
         self.next_eval, self.best = cfg["eval_every"], -np.inf  # best: −(validation regret)
         self.lqr: dict | None = None
-        self.env_kw = {"action": cfg.get("action", "pose"), "tilt": cfg.get("tilt")}
+        self.env_kw = {"action": cfg.get("action", "pose"), "tilt": cfg.get("tilt"), "hold": cfg.get("hold", "zoh"),
+                       "policy_hz": cfg.get("policy_hz", 100)}
         self.drng = np.random.default_rng(0)  # diagnostics' subsample only (not part of the run's state)
 
     def state(self, model) -> dict:
@@ -102,9 +103,9 @@ class Loop:
     def frontier(self, model) -> None:
         if self.cfg.get("algo", "ppo") == "sac":
             from .sac import actor_weights as sac_weights
-            act = Actor(*sac_weights(model), law=self.law["inputs"], out="tanh")
+            act = Actor(*sac_weights(model), law=self.law["inputs"], out="tanh", hz=self.env.hz, hold=self.env_kw["hold"])
         else:
-            act = Actor(*actor_weights(model), law=self.law["inputs"])
+            act = Actor(*actor_weights(model), law=self.law["inputs"], hz=self.env.hz, hold=self.env_kw["hold"])
         srv = frontier_run(lambda env: act, self.ev, self.law, self.cfg["threads"], self.cfg["eval_envs"], **self.env_kw)
         c = report(self.ev_mc, srv.result, self.ev_fam)
         val = (self.ev_fam & (1 << FAMILIES.index(HELD_OUT))) == 0  # selection: unseen levels of the trained families
@@ -152,7 +153,8 @@ def main(argv=None) -> None:
     pool = np.setdiff1d(np.arange(len(lv)), ei)  # the evaluation's levels are never trained on
     teacher = Teacher(lv.take(pool), m[pool], float(law["plate"]["radius"]), cfg["seed"], cfg["episode_s"], hold_out=(HELD_OUT,))
     env = PoseEnv(cfg["envs"], law, seed=cfg["seed"], nthread=cfg["threads"], episode_s=cfg["episode_s"], teacher=teacher,
-                  action=cfg.get("action", "pose"), tilt=cfg.get("tilt"))
+                  action=cfg.get("action", "pose"), tilt=cfg.get("tilt"), hold=cfg.get("hold", "zoh"),
+                  policy_hz=cfg.get("policy_hz", 100))
     vec = Vec(env)
     loop = Loop(run, cfg, env, vec, teacher, law, lv.take(ei), m[ei, 1], lv.family[ei])
     base = run.path / "frontier_baselines.json"
@@ -187,6 +189,9 @@ def main(argv=None) -> None:
                            ent_coef=cfg["ent_coef"], vf_coef=0.5, max_grad_norm=0.5, seed=cfg["seed"], verbose=0, device=cfg["device"],
                            use_sde=cfg.get("use_sde", False), sde_sample_freq=cfg.get("sde_freq", -1),
                            policy_kwargs={"log_std_init": cfg["log_std_init"], "act": cfg["act"], "pi": cfg["pi"], "vf": cfg["vf"]})
+    if cfg.get("noise_beta"):  # colored exploration (an ablation): β 1 pink
+        from .colored import Colored
+        model.colored = Colored(cfg["envs"], env.single_action_space.shape[0], cfg["noise_beta"], seed=cfg["seed"])
     if cfg.get("kl_target"):  # SB3's load rebuilds lr_schedule: a resumed run takes its lr from the loop's state
         model.lr_schedule = AdaptiveLR((ck[1].get("lr") if ck is not None else None) or cfg["lr"], cfg["kl_target"])
     model.learn_overlapped(int(cfg["steps"]), on_iteration=loop, reset=ck is None)

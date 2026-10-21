@@ -25,7 +25,6 @@ from balance.scenarios import run
 from space.cores import count, workers
 
 from . import law as L
-from .env import POLICY_HZ
 from .policy import Actor, RLPose
 from .pool import pool
 
@@ -39,7 +38,7 @@ def _init(path: str, mach: dict | None = None) -> None:
 def _rl(nominal, plant, control):
     del nominal, plant, control  # the actor's world is the law's, checked at load
     from host.rate import RATE
-    return RLPose(_actor["a"], int(RATE // POLICY_HZ), _actor["law"])
+    return RLPose(_actor["a"], RATE, _actor["law"])
 
 
 def trial(args, perturb=None) -> dict:

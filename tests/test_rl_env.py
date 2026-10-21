@@ -106,7 +106,7 @@ def test_deployed_policy_sees_what_the_env_actor_saw(env):
     a = np.full((16, 6), 0.1)
     for _ in range(30):
         o, *_ = env.step(a)
-    pol = RLPose(Actor([(np.zeros((6, ACTOR)), np.zeros(6))], law=LAW["inputs"]), per=8, law=LAW)
+    pol = RLPose(Actor([(np.zeros((6, ACTOR)), np.zeros(6))], law=LAW["inputs"]), 800.0, LAW)
     t = env.tick0 * env.tick
     for e in np.flatnonzero(env.kf.ok)[:4]:
         x = env.kf.x[e]
@@ -115,3 +115,19 @@ def test_deployed_policy_sees_what_the_env_actor_saw(env):
         pol.attach(SimpleNamespace(frames=frames))
         pol.acts[:] = env.acts[e]
         np.testing.assert_allclose(pol.obs(float(t[e]), est)[0], o[e, :ACTOR], rtol=1e-5, atol=1e-5)
+
+
+def test_first_order_hold_ramps_the_setpoint_and_the_benchmark_draws_per_level():
+    from rl.frontier import Serve
+
+    e = PoseEnv(num_envs=2, law=LAW, dr=DRSpec(on=False), seed=0, teacher=Fixed(0.0), hold="foh")
+    e.reset(seed=0)
+    a = np.zeros((2, 6))
+    a[:, 0] = 1.0
+    e.step(a)
+    ring = e.ring[0, (e.tick0[0] - e.per + np.arange(e.per)) % RING, 0] - e.base[0]
+    np.testing.assert_allclose(ring, e.box[0] * (np.arange(1, e.per + 1) / e.per))  # 1/8 … 8/8 of the jump
+    lv = Fixed(0.5).sample(3, np.random.default_rng(0))[0]
+    s1, s2 = Serve(lv, 5), Serve(lv, 5)
+    s2.sample(2)  # another order of play: level 2's draws do not move
+    assert s1.dr_rng(2).random() == s2.dr_rng(2).random()

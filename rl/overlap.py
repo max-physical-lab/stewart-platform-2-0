@@ -49,6 +49,8 @@ class AdaptiveLR:
 
 
 class OverlapPPO(PPO):
+    colored = None  # rl/colored.py Colored: the exploration's temporal color (None: SB3's i.i.d. Gaussian)
+
     def _collect(self, policy, buffer: RolloutBuffer) -> None:
         """SB3's collect_rollouts with `policy` (a frozen copy) instead of self.policy, no callbacks."""
         env = self.env
@@ -62,9 +64,18 @@ class OverlapPPO(PPO):
             if self.use_sde and self.sde_sample_freq > 0 and i > 0 and i % self.sde_sample_freq == 0:
                 policy.reset_noise(env.num_envs)  # SB3's collect_rollouts' schedule
             with th.no_grad():
-                actions, values, log_probs = policy(obs_as_tensor(obs, policy.device))
+                ot = obs_as_tensor(obs, policy.device)
+                if self.colored is None:
+                    actions, values, log_probs = policy(ot)
+                else:  # mean + σ·colored noise: the same marginal, so log_prob is the policy's own (rl/colored.py)
+                    dist = policy.get_distribution(ot)
+                    mu, sd = dist.distribution.mean, dist.distribution.stddev
+                    actions = mu + sd * th.as_tensor(self.colored.next(), dtype=mu.dtype, device=mu.device)
+                    values, log_probs = policy.predict_values(ot), dist.log_prob(actions)
             actions = actions.cpu().numpy()
             new_obs, rewards, dones, infos = env.step(actions)  # unclipped: the env is the shield, it clips and charges the clip
+            if self.colored is not None:
+                self.colored.reset(np.flatnonzero(dones))
             self.num_timesteps += env.num_envs
             for idx in np.flatnonzero(dones):  # a time limit: bootstrap with the value of the last observation
                 info = infos[idx]

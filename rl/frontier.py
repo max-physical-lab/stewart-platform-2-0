@@ -31,8 +31,8 @@ HELD_OUT = "sine"
 class Serve:
     """A teacher that plays a fixed list of levels in order (each once), recording how each ended."""
 
-    def __init__(self, levels: Levels):
-        self.levels, self.next = levels, 0
+    def __init__(self, levels: Levels, seed: int = 999):
+        self.levels, self.next, self.seed = levels, 0, seed
         self.result = np.full((len(levels), 3), np.nan)  # survived, margin (mm), RMS distance from the centre (mm)
 
     def sample(self, k: int, rng=None):
@@ -40,6 +40,10 @@ class Serve:
         idx = (self.next + np.arange(k)) % len(self.levels)
         self.next += k
         return self.levels.take(idx), np.where(self.next - k + np.arange(k) < len(self.levels), idx, -1)
+
+    def dr_rng(self, i: int) -> np.random.Generator:
+        """Level i's DR draws: the same for every policy, however long the earlier episodes ran."""
+        return np.random.default_rng((self.seed, max(i, -1) + 1))
 
     def report(self, ids, survived, margin, ret) -> None:
         del ret
@@ -89,11 +93,12 @@ def curve(mc: np.ndarray, survived: np.ndarray, margin: np.ndarray, family: np.n
 
 
 def run(policy_of, levels: Levels, law: dict, threads: int = 4, envs: int = 128, seed: int = 999, **env_kw) -> Serve:
-    """Play every level once with the policy policy_of(env) builds (full-width DR, the same draws for any policy:
-    the env's seed fixes them)."""
+    """Play every level once with the policy policy_of(env) builds (full-width DR; each level's draws from (seed,
+    level): the same for any policy, so a comparison is paired on levels and draws; the camera's per-frame noise is
+    the env stream's)."""
     from .env import PoseEnv
 
-    srv = Serve(levels)
+    srv = Serve(levels, seed)
     env = PoseEnv(envs, law, seed=seed, nthread=threads, teacher=srv, **env_kw)
     pol = policy_of(env)
     obs, _ = env.reset(seed=seed)

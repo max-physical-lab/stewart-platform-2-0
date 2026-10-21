@@ -45,9 +45,10 @@ def ball_accel(roll, pitch, k):
 
 
 @numba.njit(cache=True, parallel=True, nogil=True)
-def pose_ticks(target, tick0, per, tick, k, kf_lag, expd, ring, fq, fn, hist, kfa):
+def pose_ticks(start, target, tick0, per, tick, k, kf_lag, expd, ring, fq, fn, hist, kfa):
     """Every env's `per` ticks from tick0[e]: frames in (into the filter and the raw history `hist` (B, H, 4):
-    exposure stamp, arrival, x, y, newest last), the filter advanced, the held setpoint target (B, 6) into ring."""
+    exposure stamp, arrival, x, y, newest last), the filter advanced, the setpoint into ring: from start (B, 6)
+    to target (B, 6) in `per` equal steps, at target on the last (start = target: held)."""
     B, H = target.shape[0], hist.shape[1]
     for e in numba.prange(B):
         for j in range(per):
@@ -74,7 +75,7 @@ def pose_ticks(target, tick0, per, tick, k, kf_lag, expd, ring, fq, fn, hist, kf
                 prev = ring[e, (ti - 1) % RING]
                 expd[e, 0] += (prev[3] - expd[e, 0]) * g
                 expd[e, 1] += (prev[4] - expd[e, 1]) * g
-            ring[e, ti % RING] = target[e]
+            ring[e, ti % RING] = start[e] + (target[e] - start[e]) * ((j + 1) / per)
             if kf_lag <= 0:
                 expd[e, 0], expd[e, 1] = target[e, 3], target[e, 4]
 

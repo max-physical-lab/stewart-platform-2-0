@@ -88,6 +88,12 @@ def episode(spec: DRSpec, rng: np.random.Generator, n: int, nvariants: int, cam_
                              1 + rng.uniform(-spec.inertia, spec.inertia, n)], 1))
 
 
+def episode_each(spec: DRSpec, rngs: list, nvariants: int, cam_dist_mm: float = 0.0) -> Episode:
+    """One env's draws per generator (a benchmark's per-level ones), stacked."""
+    eps = [episode(spec, r, 1, nvariants, cam_dist_mm) for r in rngs]
+    return Episode(**{f: np.concatenate([getattr(e, f) for e in eps]) for f in Episode.__dataclass_fields__})
+
+
 def _tilt_offset(rng, deg: float, dist: float, n: int) -> np.ndarray:
     """(n, 2) mm: a camera axis off by up to ±deg reads the ball D·tan δ off, in some direction."""
     r = dist * np.tan(np.radians(rng.uniform(-deg, deg, n)))

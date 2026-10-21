@@ -21,11 +21,12 @@ from .region import BOX, INTERIM
 
 class Actor:
     def __init__(self, layers: list[tuple[np.ndarray, np.ndarray]], act: str = "tanh", law: str | None = None, out: str = "clip",
-                 box=None):
+                 box=None, hz: int = 100, hold: str = "zoh"):
         """law: the stamp of the RL law it was trained on (rl/law.py); out: the head's squashing, "clip" (PPO's mean,
         clipped by the env) or "tanh" (SAC's deterministic action)."""
         self.layers, self.act, self.law, self.out = layers, act, law, out
         self.box = BOX.copy() if box is None else np.asarray(box, float)  # the region it was trained in (rl/region.py)
+        self.hz, self.hold = int(hz), hold  # its decision rate and setpoint hold (rl/env.py ablations)
 
     def __call__(self, obs: np.ndarray) -> np.ndarray:
         x = obs[..., :self.layers[0][0].shape[1]]  # the actor's part (the env appends the critic's)
@@ -36,14 +37,15 @@ class Actor:
         return np.tanh(x) if self.out == "tanh" else np.clip(x, -1.0, 1.0)
 
     def save(self, path: Path) -> None:
-        path.write_text(json.dumps({"law": self.law, "act": self.act, "out": self.out, "box": self.box.tolist(),
+        path.write_text(json.dumps({"law": self.law, "act": self.act, "out": self.out, "box": self.box.tolist(), "hz": self.hz,
+                                    "hold": self.hold,
                                     "layers": [[W.tolist(), b.tolist()] for W, b in self.layers]}))
 
     @classmethod
     def load(cls, path: Path) -> Actor:
         d = json.loads(Path(path).read_text())
         return cls([(np.array(W), np.array(b)) for W, b in d["layers"]], d["act"], d.get("law"), d.get("out", "clip"),
-                   d.get("box", INTERIM.tolist()))  # actors saved before the box was recorded: the interim one
+                   d.get("box", INTERIM.tolist()), d.get("hz", 100), d.get("hold", "zoh"))  # older actors: interim, 100 Hz, held
 
     def check(self, law: dict) -> Actor:
         """Refused unless trained on this law (the machine it will drive: rl/law.py's stamp)."""
@@ -71,9 +73,10 @@ class _KF:
 class RLPose:
     """host/modes.py Policy: (t, estimate) -> pose relative to the base (mm, deg); `attach(mode)` gives it the mode's frames."""
 
-    def __init__(self, actor: Actor, per: int, law: dict):
-        """law: the machine's (rl/law.py load): the actor is checked against it and the shield's region, always."""
-        self.actor, self.per = actor.check(law), per
+    def __init__(self, actor: Actor, rate: float, law: dict):
+        """rate: the host's (Hz); law: the machine's (rl/law.py load): the actor is checked against it and the shield's
+        region, always. It decides at its own hz and holds (or, "foh", ramps to) each setpoint as the env did."""
+        self.actor, self.per = actor.check(law), int(round(rate / actor.hz))
         self.mode = None
         self.reset()
 
@@ -82,7 +85,7 @@ class RLPose:
 
     def reset(self, t: float | None = None) -> None:
         del t
-        self.acts, self.count, self.target = np.zeros((A, 6)), 0, np.zeros(6)
+        self.acts, self.count, self.target, self.start, self.goal = np.zeros((A, 6)), 0, np.zeros(6), np.zeros(6), np.zeros(6)
 
     def obs(self, t: float, est: dict) -> np.ndarray:
         hist = np.zeros((1, H, 4))
@@ -94,9 +97,11 @@ class RLPose:
         return o
 
     def __call__(self, t: float, est: dict) -> np.ndarray:
-        if self.count % self.per == 0:
+        j = self.count % self.per
+        if j == 0:
             a = self.actor(self.obs(t, est).astype(np.float64))[0]
             self.acts[:-1], self.acts[-1] = self.acts[1:], a
-            self.target = a * BOX
+            self.start, self.goal = self.target.copy(), a * BOX
+        self.target = self.start + (self.goal - self.start) * ((j + 1) / self.per) if self.actor.hold == "foh" else self.goal
         self.count += 1
         return self.target
