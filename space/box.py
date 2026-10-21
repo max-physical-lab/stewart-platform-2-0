@@ -67,23 +67,41 @@ class Nodes:
         self.s0, self.got, self.checks = self.P.save(), {}, 0
 
     def pose(self, key):
-        x = self.home.copy()
-        x[self.idx] += np.asarray(key) * self.step
-        return x
+        return pose_of(self.home, self.idx, self.step, key)
+
+    def probe(self, key) -> tuple[int, str | None]:
+        """A node's best ladder level and, at none (−1), its stop at the least ball; not kept (level keeps it)."""
+        x, stop = self.pose(key), None
+        for k in range(LADDER, self.least - 1, -1):
+            self.P.restore(self.s0)
+            self.checks += 1
+            stop = self.L[k].check(self.P, x, FAST)["stop"]
+            if stop is None:
+                return k, None
+        return -1, stop_text(stop)
 
     def level(self, key) -> int:
         if key not in self.got:
-            x, stop = self.pose(key), None
-            for k in range(LADDER, self.least - 1, -1):
-                self.P.restore(self.s0)
-                self.checks += 1
-                stop = self.L[k].check(self.P, x, FAST)["stop"]
-                if stop is None:
-                    self.got[key] = (k, None)
-                    break
-            else:
-                self.got[key] = (-1, stop_text(stop))
+            self.got[key] = self.probe(key)
         return self.got[key][0]
+
+
+def pose_of(home, idx, step, key):
+    """The pose at an integer node key (the base lattice refined 2^DEPTH; step: one key unit per axis)."""
+    x = np.array(home, float)
+    x[idx] += np.asarray(key) * step
+    return x
+
+
+def corners(k0, size) -> list:
+    """A cell's 2^n corner keys, in the order close() reads them."""
+    return [tuple(k0[i] + c[i] * size[i] for i in range(len(k0))) for c in itertools.product((0, 1), repeat=len(k0))]
+
+
+def enough(levels, h, axes, e, rho, own) -> bool:
+    """Whether corners at these ladder levels cover a cell of half-widths h (mm, deg)."""
+    r = need(h, axes, rho) * COVER + (e if own else 0.0)
+    return min(e * 2 ** v if v >= 0 else 0.0 for v in levels) >= r
 
 
 def close(nodes: Nodes, lo, axes, e, rho, own) -> tuple[bool, int, object]:
@@ -93,13 +111,12 @@ def close(nodes: Nodes, lo, axes, e, rho, own) -> tuple[bool, int, object]:
     while todo:
         k0, size = todo.pop()
         h = np.asarray(size) * nodes.step / 2
-        r = need(h, axes, rho) * COVER + (e if own else 0.0)
-        corners = [tuple(k0[i] + c[i] * size[i] for i in range(len(k0))) for c in itertools.product((0, 1), repeat=len(k0))]
-        levels = [nodes.level(c) for c in corners]
-        if min(e * 2 ** v if v >= 0 else 0.0 for v in levels) >= r:
+        cs = corners(k0, size)
+        levels = [nodes.level(c) for c in cs]
+        if enough(levels, h, axes, e, rho, own):
             cells += 1
             continue
-        bad = [c for c, v in zip(corners, levels) if v < nodes.least]
+        bad = [c for c, v in zip(cs, levels) if v < nodes.least]
         if bad:
             return False, cells, bad[0]
         terms = [h[i] * (1.0 if AXES.index(a) < 3 else rho * math.pi / 180) if size[i] > 1 else -1.0
@@ -182,4 +199,9 @@ def certify_box(sp, home, axes=AXES[:5], limit=(25, 25, 25, 12, 12), own=True, r
 def _why(nodes: Nodes, key) -> str:
     if key is None:
         return f"a cell still open at DEPTH {DEPTH}"
-    return f"{nodes.got[key][1]} at {[round(float(v), 3) for v in nodes.pose(key)]}"
+    return why(nodes.got[key][1], nodes.pose(key))
+
+
+def why(stop: str, pose) -> str:
+    """A failing node's stop, where."""
+    return f"{stop} at {[round(float(v), 3) for v in pose]}"

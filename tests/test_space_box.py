@@ -93,3 +93,28 @@ def test_a_face_stops_at_its_wall_while_the_others_grow():
     assert r["faces"]["pitch-"] == r["faces"]["pitch+"] == "limit", r["faces"]
     assert "limit" not in (r["faces"]["z-"], r["faces"]["z+"]), r["faces"]
     assert r["hi"][1] <= 5 and -5 <= r["lo"][1]
+
+
+def test_the_pool_gives_the_serial_box():
+    """space/boxrun.py's Pool (nodes out in chunks, cells closed in the parent, the rest refined in the
+    workers) gives certify_box's serial box: lo, hi, cells and every face's stop, at a wall too."""
+    from space import boxrun
+
+    sp, home = server().space, np.asarray(built_home(), float)
+
+    class Inline:
+        def map(self, f, items):
+            return list(map(f, items))
+
+    logs: list[str] = []
+    try:
+        for axes, limit, own in ((("x", "z", "pitch"), (8, 8, 2.5), True), (("z", "pitch"), (200, 5), False)):
+            serial = box.certify_box(sp, home, axes, limit, own)
+            boxrun._closer = box.Closer(sp, home, axes, own)
+            pool = boxrun.Pool(Inline(), 3, axes, home, limit, sp.err["e"], sp.err["rho"], own, log=logs.append)
+            pooled = box.certify_box(sp, home, axes, limit, own, pool)
+            keys = ("lo", "hi", "faces", "cells")
+            assert {k: serial[k] for k in keys} == {k: pooled[k] for k in keys}, (axes, serial, pooled)
+    finally:
+        boxrun._closer = None
+    assert any(" 0 refined" not in m for m in logs), logs  # the refine path ran

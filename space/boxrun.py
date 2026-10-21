@@ -3,14 +3,20 @@ space it was certified in (its spaceSignature: a consumer that finds another ref
 
     uv run python -m space.boxrun [--axes x,y,z,roll,pitch] [--limit 25,25,25,12,12] [--cover] [--workers n]
 
-Each worker keeps its own nodes (space/box.py Closer); a layer's base cells go out in contiguous chunks, so a
-node two chunks share is checked twice (the verdict is the pose's: the same), and the box is the same for any
-split."""
+The unit of work is a node, not a cell: a layer's base-lattice corners not yet known go out to the workers
+in even chunks (each checked once in the whole run; neighbouring cells share 2^(n-1) of their corners, so
+cells in chunks would check a node once per chunk that meets it, and a chunk of the cells by a wall ran
+alone for most of a layer). The parent keeps every base node's level; a cell whose corners cover it closes
+there, a corner below the least ball fails it there (close()'s first step, the same verdict and stop), and
+only the rest go out one at a time to refine (space/box.py close, seeded with their corners). The box is
+the same for any split, and the same as certify_box's serial run."""
 
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
+import math
 import multiprocessing as mp
 import os
 import tempfile
@@ -18,13 +24,15 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from .box import AXES, DEPTH, Closer, certify_box
+import numpy as np
+
+from .box import AXES, COVER, DEPTH, Closer, base, certify_box, need, pose_of, why
 from .cores import workers
 from .project import LADDER
 from .scene import ASSETS
 
 ASSET = ASSETS / "box.json"
-CHUNKS = 4  # chunks per worker in a layer (the slowest chunk sets a layer's time)
+CHUNKS = 16  # node chunks per worker in a layer (even work: the slowest chunk sets the layer's time)
 
 _closer: Closer | None = None  # a worker process's own (coal holds the GIL, so not threads)
 
@@ -39,25 +47,72 @@ def _start(signature: str, home, axes, own) -> None:
     _closer = Closer(srv.space, home, axes, own)
 
 
-def _run(cells):
+def _probe(keys):
     assert _closer is not None  # set by _start
     before = _closer.checks()
-    return _closer(cells), _closer.checks() - before
+    return [_closer.nodes.probe(k) for k in keys], _closer.checks() - before
+
+
+def _refine(job):
+    assert _closer is not None
+    lo, seeds = job
+    for k, v in seeds:
+        _closer.nodes.got.setdefault(k, (v, None))
+    before = _closer.checks()
+    return _closer([lo])[0], _closer.checks() - before
 
 
 class Pool:
-    """certify_box's run over a process pool: base cells -> results in order, and the checks they cost."""
+    """certify_box's run over a process pool: base cells -> results in order, and the checks they cost.
+    ex: anything with map(f, items) running _probe/_refine against the workers' Closer. The parent's table
+    holds every base node's level (int8 over the lattice `limit` allows; −2: not checked yet)."""
 
-    def __init__(self, ex, n: int):
+    def __init__(self, ex, n: int, axes, home, limit, e: float, rho: float, own: bool, log=None):
         self.ex, self.n, self.total = ex, n, 0
+        self.log = log or (lambda m: print(m, flush=True))
+        self.axes, self.e, self.rho, self.own = tuple(axes), e, rho, own
+        self.half = base(axes, e, rho, own)
+        self.one, self.least = 2 ** DEPTH, 1 if own else 0
+        self.idx, self.step = [AXES.index(a) for a in axes], 2 * self.half / 2 ** DEPTH
+        self.home = np.asarray(home, float)
+        self.reach = np.array([math.floor(limit[i] / (2 * self.half[i])) for i in range(len(axes))])
+        self.level = np.full(2 * self.reach + 1, -2, np.int8)
+        self.stop: dict = {}  # base key -> the stop of a node with no ball
+        self.corner = np.array(list(itertools.product((0, 1), repeat=len(axes))))  # close()'s order
 
     def __call__(self, cells) -> list:
-        k = max(1, -(-len(cells) // (self.n * CHUNKS)))
-        out = []
-        for got, checks in self.ex.map(_run, [cells[i:i + k] for i in range(0, len(cells), k)]):
-            out += got
+        t0 = time.time()
+        c = np.asarray(cells, int)[:, None, :] + self.corner[None]  # (cells, 2^n, n) base keys
+        at = tuple(np.moveaxis(c + self.reach, -1, 0))
+        new = np.unique(c[self.level[at] == -2], axis=0)
+        k = max(1, -(-len(new) // (self.n * CHUNKS)))
+        parts = [new[i:i + k] for i in range(0, len(new), k)]
+        for part, (got, checks) in zip(parts, self.ex.map(_probe, [[tuple(int(v) * self.one for v in q) for q in p] for p in parts])):
+            for q, (v, stop) in zip(part, got):
+                self.level[tuple(q + self.reach)] = v
+                if stop is not None:
+                    self.stop[tuple(int(x) for x in q)] = stop
             self.total += checks
-        return out
+        lv = self.level[at].astype(int)
+        r = need(self.half, self.axes, self.rho) * COVER + (self.e if self.own else 0.0)  # box.enough at a base cell
+        closed = np.where(lv >= 0, np.ldexp(self.e, np.maximum(lv, 0)), 0.0).min(axis=1) >= r
+        low = lv < self.least
+        out, jobs = [], []
+        for i, lo in enumerate(cells):
+            if closed[i]:
+                out.append((True, 1, None))
+            elif low[i].any():
+                q = c[i, int(np.argmax(low[i]))]
+                out.append((False, 0, why(self.stop[tuple(int(x) for x in q)], pose_of(self.home, self.idx, self.step, q * self.one))))
+            else:
+                out.append(len(jobs))
+                jobs.append((tuple(lo), [(tuple(int(v) * self.one for v in q), int(x)) for q, x in zip(c[i], lv[i])]))
+        refined = []
+        for res, checks in self.ex.map(_refine, jobs):
+            refined.append(res)
+            self.total += checks
+        self.log(f"box: {len(cells)} cells, {len(new)} nodes, {len(jobs)} refined, {time.time() - t0:.0f} s")
+        return [refined[x] if isinstance(x, int) else x for x in out]
 
     def checks(self) -> int:
         return self.total
@@ -96,7 +151,8 @@ def main(argv=None) -> dict:
     home, own = ms["home"]["pose"], not a.cover
     with ProcessPoolExecutor(n, mp.get_context("spawn"), initializer=_start,
                              initargs=(srv.signature, home, axes, own)) as ex:
-        box = certify_box(srv.space, home, axes, limit, own, Pool(ex, n))
+        box = certify_box(srv.space, home, axes, limit, own,
+                          Pool(ex, n, axes, home, limit, srv.space.err["e"], srv.space.err["rho"], own))
     out = {"signature": srv.signature, "home": home, "err": srv.space.err, "wall": "fast", "ladder": LADDER,
            "depth": DEPTH, "limit": limit, **box,
            "assumed": "balls above e (ladder 2e, 4e) rest on FORM fitted at e and audited at 2e, 4e "
