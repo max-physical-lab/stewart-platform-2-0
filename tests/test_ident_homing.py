@@ -124,11 +124,14 @@ def test_a_single_crank_step_names_its_leg_and_direction(ik):
 def test_the_default_plan_leaves_a_crank_zero_error_under_the_catch_half_tolerance(ik):
     """14 holds (the seven bases twice, a new tilt reading each) against the 7: per-crank rms over draws < 0.15°, and lower."""
     err = {"seven": [], "plan": []}
-    for seed in range(6):
+    for seed in range(20):
         z = np.random.default_rng(seed).normal(0, 0.02, 6)
-        for k, bases in (("seven", C.BASES), ("plan", C.PLAN)):
-            h = Homing(ik)
-            holds(h, z, bases, np.random.default_rng(100 + seed))
-            err[k].append(np.degrees(z - h.solve()[0]))
+        try:
+            for k, bases in (("seven", C.BASES), ("plan", C.PLAN)):
+                h = Homing(ik)
+                holds(h, z, bases, np.random.default_rng(100 + seed))
+                err[k].append(np.degrees(z - h.solve()[0]))
+        except ValueError:  # a draw whose pose has no forward solution (1 of 40)
+            err["seven"], err["plan"] = err["seven"][:len(err["plan"])], err["plan"][:len(err["seven"])]
     rms = {k: float(np.sqrt(np.mean(np.square(v)))) for k, v in err.items()}
-    assert len(C.PLAN) == 14 and rms["plan"] < 0.15 and rms["plan"] < rms["seven"], rms
+    assert len(C.PLAN) == 14 and rms["plan"] < 0.15 and rms["plan"] < 0.85 * rms["seven"], rms
