@@ -27,6 +27,27 @@ from stable_baselines3.common.buffers import RolloutBuffer
 from stable_baselines3.common.utils import obs_as_tensor
 
 
+class AdaptiveLR:
+    """The learning rate PPO's KL steers (Schulman et al. 2017 §4's adaptive rule as rsl_rl applies it to the step
+    size, Rudin et al. 2022): after an update, KL > 2·target → lr / 1.5, KL < target / 2 → lr × 1.5, within
+    [lo, hi]. SB3 reads it as lr_schedule(progress); a picklable object, so a checkpoint resumes its lr."""
+
+    def __init__(self, lr: float, target: float, lo: float = 1e-5, hi: float = 1e-2):
+        self.lr, self.target, self.lo, self.hi = lr, target, lo, hi
+
+    def __call__(self, progress: float) -> float:
+        del progress  # the KL steers it, not the clock
+        return self.lr
+
+    def update(self, kl: float | None) -> None:
+        if kl is None:
+            return
+        if kl > 2 * self.target:
+            self.lr = max(self.lo, self.lr / 1.5)
+        elif kl < self.target / 2:
+            self.lr = min(self.hi, self.lr * 1.5)
+
+
 class OverlapPPO(PPO):
     def _collect(self, policy, buffer: RolloutBuffer) -> None:
         """SB3's collect_rollouts with `policy` (a frozen copy) instead of self.policy, no callbacks."""
@@ -79,6 +100,8 @@ class OverlapPPO(PPO):
             self.rollout_buffer = bufs[k % 2]
             self._update_current_progress_remaining(self.num_timesteps, total_timesteps)
             self.train()
+            if isinstance(self.lr_schedule, AdaptiveLR):
+                self.lr_schedule.update(self.logger.name_to_value.get("train/approx_kl"))
             t.join()
             k += 1
             if on_iteration is not None:

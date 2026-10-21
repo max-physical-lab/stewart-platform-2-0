@@ -30,7 +30,7 @@ from .bank import load as load_bank
 from .disturb import FAMILIES
 from .env import PoseEnv
 from .frontier import HELD_OUT, curve, evalset, run as frontier_run
-from .overlap import OverlapPPO
+from .overlap import AdaptiveLR, OverlapPPO
 from .policy import Actor
 from .profiles import S3, resolve
 from .run import Run
@@ -65,7 +65,7 @@ class Loop:
     def state(self, model) -> dict:
         return {"teacher": self.teacher.state(), "env_rng": self.env.rng.bit_generator.state, "torch_rng": th.get_rng_state(),
                 "steps": model.num_timesteps, "wall": self.wall0 + time.time() - self.t0, "next_eval": self.next_eval,
-                "best": self.best}
+                "best": self.best, "lr": getattr(model.lr_schedule, "lr", None)}
 
     def load(self, st: dict) -> None:
         self.teacher.load(st["teacher"])
@@ -175,6 +175,8 @@ def main(argv=None) -> None:
                            ent_coef=cfg["ent_coef"], vf_coef=0.5, max_grad_norm=0.5, seed=cfg["seed"], verbose=0, device=cfg["device"],
                            use_sde=cfg.get("use_sde", False), sde_sample_freq=cfg.get("sde_freq", -1),
                            policy_kwargs={"log_std_init": cfg["log_std_init"], "act": cfg["act"], "pi": cfg["pi"], "vf": cfg["vf"]})
+    if cfg.get("kl_target"):  # SB3's load rebuilds lr_schedule: a resumed run takes its lr from the loop's state
+        model.lr_schedule = AdaptiveLR((ck[1].get("lr") if ck is not None else None) or cfg["lr"], cfg["kl_target"])
     model.learn_overlapped(int(cfg["steps"]), on_iteration=loop, reset=ck is None)
     run.save(model, loop.state(model))
     loop.frontier(model)

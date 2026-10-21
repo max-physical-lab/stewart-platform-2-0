@@ -17,7 +17,7 @@ import numpy as np
 import torch as th
 
 SOURCES = ("frontier", "replay", "infeasible")
-TRAIN = ("value_loss", "explained_variance", "approx_kl", "clip_fraction", "entropy_loss", "std", "policy_gradient_loss")
+TRAIN = ("learning_rate", "value_loss", "explained_variance", "approx_kl", "clip_fraction", "entropy_loss", "std", "policy_gradient_loss")
 SAMPLE = 4096
 
 
