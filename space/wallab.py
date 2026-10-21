@@ -6,8 +6,8 @@ by item and round by round (A then B, then B then A), so a drift in load falls o
 
 Per item, both sides digest every check the wall makes — the pose, its stop, and on a pass the solved joints, the
 error ball's joint swings, ratios, IK states and residuals and the placement — so a rewrite that keeps every
-verdict and every number reports `identical` (the P1 gate of docs/workflow.md: a behaviour-preserving rewrite
-proves its decisions unchanged); and its CPU s per check, with the median of the rounds' paired differences
+verdict and every number reports `identical` (CLAUDE.md rule 8: a behaviour-preserving rewrite compares its
+trajectories' hashes); and its CPU ms per check (≥ 6 rounds: the interval needs them), with the median of the rounds' paired differences
 and its distribution-free 95 % interval (host/perfab.py sign_ci).
 
 The corpus: STREAM (60 Hz slider events from home along y, x, z, roll, yaw), RANGES (the sliders' intervals at
@@ -126,7 +126,8 @@ def run(ref: str, rounds: int, work: Path) -> dict:
     sides: list = []
     try:
         root, cmd = _base(ref, work, tmp)
-        sides = [_Side("base", root, cmd), _Side("work", work, [sys.executable])]
+        sides.append(_Side("base", root, cmd))
+        sides.append(_Side("work", work, [sys.executable]))
         got: dict = {k: [] for k in ITEMS}
         for r in range(rounds):
             for name in ITEMS:
@@ -137,7 +138,10 @@ def run(ref: str, rounds: int, work: Path) -> dict:
         return report(got)
     finally:
         for s in sides:
-            s.close()
+            try:
+                s.close()
+            except subprocess.TimeoutExpired:
+                s.proc.kill()
         subprocess.run(["git", "-C", str(work), "worktree", "remove", "--force", str(tmp / "base")], check=False)
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -150,8 +154,8 @@ def report(got: dict) -> dict:
         ok = all(a["digest"] == b["digest"] and a["checks"] == b["checks"] for a, b in rows)
         same &= ok
         n = rows[0][0]["checks"]
-        a = np.array([x["cpu"] for x, _ in rows]) / n * 1e3
-        b = np.array([y["cpu"] for _, y in rows]) / n * 1e3
+        a = np.array([x["cpu"] / x["checks"] for x, _ in rows]) * 1e3
+        b = np.array([y["cpu"] / y["checks"] for _, y in rows]) * 1e3
         ta, tb = ta + float(np.median(a)) * n, tb + float(np.median(b)) * n
         lo, hi = sign_ci(b - a)
         out[name] = {"identical": ok, "checks": n, "base_ms": float(np.median(a)), "work_ms": float(np.median(b)),
@@ -168,7 +172,10 @@ def main(argv: list) -> dict:
     if not argv or argv[0].startswith("-"):
         raise SystemExit(__doc__)
     opt = {k: argv[argv.index(k) + 1] for k in ("--rounds", "--work") if k in argv}
-    return run(argv[0], int(opt.get("--rounds", 6)), Path(opt.get("--work", ".")).resolve())
+    rounds = int(opt.get("--rounds", 6))
+    if rounds < 6:
+        raise SystemExit("--rounds: at least 6 (the paired differences' 95 % interval needs 6)")
+    return run(argv[0], rounds, Path(opt.get("--work", ".")).resolve())
 
 
 if __name__ == "__main__":

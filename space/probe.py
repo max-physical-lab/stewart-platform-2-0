@@ -212,7 +212,8 @@ class Probe:
         C = self.C
         return first(np.ascontiguousarray(order, np.int64), C.I, C.K, B, D.R, D.t, D.rr, D.pad,
                      D.c_whole, D.r_whole, D.cH, D.coff, D.pc, D.pr, D.pn, *D.cT, D.cnodes, D.eps, GILBERT,
-                     *self.tables.args, np.ascontiguousarray(q, float), np.ascontiguousarray(dq, float))
+                     *self.tables.args, np.ascontiguousarray(q, float), np.ascontiguousarray(dq, float),
+                     D.cgraph.args)
 
     def _bounded(self, order, B, D, q, dq):
         """The pairs by the bounds alone (fast, space/nbprobe.py): the first whose

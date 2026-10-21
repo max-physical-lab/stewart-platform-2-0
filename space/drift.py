@@ -36,6 +36,7 @@ from source.jitcache import fresh
 from . import nbgeom as nb
 from . import nbtree
 from .ik import njit
+from .nbclimb import Graph
 from .nbfall import NS
 from .nbtree import Packed
 
@@ -118,6 +119,7 @@ class Drift:
         chulls = [hull_points(p["cert"][0]) for p in self.parts]
         self.cH = np.ascontiguousarray(np.concatenate(chulls))
         self.coff = np.concatenate([[0], np.cumsum([len(h) for h in chulls])])
+        self.cgraph = Graph(self.cH, self.coff)  # their vertex graphs: Gilbert's support points climbed (nbclimb)
         self.cT = nbtree.pack([nbtree.build(p["cert"][0], p["cert"][1]) for p in self.parts])
         self.cnodes = np.diff(np.append(self.cT[7], len(self.cT[1])))
         self.eps = np.array([p["cert"][2] for p in self.parts], float)

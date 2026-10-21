@@ -163,7 +163,7 @@ def gimbal(P, W, ref, a, rc, r1, Rt, prev, q, work):
     """The upper gimbal [Rr, R2, R3] taking the rod, set by the lower joints
     (a, rc, r1), to the mount at Rt, nearest prev -> q filled (all six), (ok,
     its PK2's discriminant). Exact only where the lower joints close the loop
-    (solve_leg)."""
+    (solve_leg). Leaves bodies 0–2 in work's R, t (solve_leg chains on from them)."""
     S, G, A, B, M, R, t, _, C, st = work
     q[:] = 0.0
     q[0], q[1], q[2] = a, rc, r1

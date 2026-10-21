@@ -24,8 +24,9 @@ from source.jitcache import fresh
 
 from .ik import njit
 from .nbclear import clear
+from .nbclimb import climb
 from .nbfall import NS
-from .nbgeom import _mv, _mtv, carry, inverse, lowest, spin, support, within
+from .nbgeom import _farthest, _mv, _mtv, carry, inverse, lowest, spin, support, within
 from .nbtree import least
 
 fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
@@ -47,24 +48,30 @@ def _rel(R, t, i, k, Rr, tr, d):
 
 
 @njit()
-def _start(H, off, i, k, R, t, v, b, m):
-    """v (a direction from i to k) -> the support point of the hulls' difference along −v (a point of it)."""
+def _start(H, off, i, k, R, t, v, b, m, jj):
+    """v (a direction from i to k) -> the support point of the hulls' difference along −v (a point of it);
+    jj: its two vertices (i's, k's), Gilbert's warm start."""
     _mtv(R, v, m)
     jb = _farthest(H, off[k], off[k + 1], -m[0], -m[1], -m[2])
     ja = _farthest(H, off[i], off[i + 1], v[0], v[1], v[2])
+    jj[0], jj[1] = ja, jb
     _mv(R, H[jb], b)
     for a in range(3):
         v[a] = b[a] + t[a] - H[ja, a]
 
 
 @njit()
-def _gilbert(H, off, i, k, R, t, v, steps, w, b, m, axis):
+def _gilbert(H, off, i, k, R, t, v, steps, w, b, m, axis, jj, G):
     """Gilbert's algorithm on the hulls' difference (k at R, t in i's frame),
-    on from v (a point of it, updated) -> found; axis: v's direction."""
+    on from v (a point of it, updated) -> found; axis: v's direction. Each
+    support point climbed from the last step's vertices jj (space/nbclimb.py:
+    the scan's vertex; G its graph's args), left in jj."""
+    ptr, idx, ok, hm, seen, stack, stamp = G
     for _ in range(steps):
         _mtv(R, v, m)
-        jb = _farthest(H, off[k], off[k + 1], -m[0], -m[1], -m[2])
-        ja = _farthest(H, off[i], off[i + 1], v[0], v[1], v[2])
+        jb = climb(H, off[k], off[k + 1], k, jj[1], -m[0], -m[1], -m[2], ptr, idx, ok, hm, seen, stack, stamp)
+        ja = climb(H, off[i], off[i + 1], i, jj[0], v[0], v[1], v[2], ptr, idx, ok, hm, seen, stack, stamp)
+        jj[0], jj[1] = ja, jb
         _mv(R, H[jb], b)
         for a in range(3):
             w[a] = b[a] + t[a] - H[ja, a]
@@ -84,16 +91,6 @@ def _gilbert(H, off, i, k, R, t, v, steps, w, b, m, axis):
 
 
 @njit()
-def _farthest(H, lo, hi, n0, n1, n2):
-    m, at = -math.inf, lo
-    for j in range(lo, hi):
-        x = H[j, 0] * n0 + H[j, 1] * n1 + H[j, 2] * n2
-        if x > m:
-            m, at = x, j
-    return at
-
-
-@njit()
 def _gap(H, off, i, k, v, R, t, m):
     """The slab's gap here: k's hull (at R, t) less i's along v."""
     _mtv(R, v, m)
@@ -105,11 +102,11 @@ def _gap(H, off, i, k, v, R, t, m):
 
 
 @njit()
-def _slab(H, off, i, k, v, steps, Rr, tr, rr, moves, b, w, y, m, ax):
+def _slab(H, off, i, k, v, steps, Rr, tr, rr, moves, b, w, y, m, ax, jj, G):
     """Gilbert on from v (`steps`), then the slab along its axis clears the pair
     at b: its gap here less how far k is carried, or its own lower bound over
     the ball -> (cleared, gap here; -inf: no axis)."""
-    if not _gilbert(H, off, i, k, Rr[0], tr[0], v, steps, w, y, m, ax):
+    if not _gilbert(H, off, i, k, Rr[0], tr[0], v, steps, w, y, m, ax, jj, G):
         return False, -math.inf
     gap = _gap(H, off, i, k, ax, Rr[0], tr[0], m)
     if gap - moves >= b:
@@ -121,7 +118,7 @@ def _slab(H, off, i, k, v, steps, Rr, tr, rr, moves, b, w, y, m, ax):
 @njit()
 def first(order, I, K, base, R, t, rrp, pad, cw, rw, H, off, pc, pr, pn,
           TP, Tlo, Thi, Tl, Tr, Tc, Trad, roots, nodes, eps, steps,
-          tab, tj, tbase, troot, tchild, sn, sa, sb, ss, q, dq):
+          tab, tj, tbase, troot, tchild, sn, sa, sb, ss, q, dq, G):
     """Index into `order` (pair indices) of the first pair no certificate
     clears at its base (base[pair]), or -1. R, t: states×parts placements;
     rrp, pad: each part's ratio and carried whole sphere (space/drift.py at);
@@ -129,11 +126,12 @@ def first(order, I, K, base, R, t, rrp, pad, cw, rw, H, off, pc, pr, pn,
     a part's certificate's, eps[part] how far its mesh lies from it (a
     certificate's bound less eps[i] + eps[k]: one on the meshes); tab … ss: the
     clearance tables (space/cleartables.py Tables.args); q, dq: the joints at
-    the pose and their swing over the ball (6×6 rad)."""
+    the pose and their swing over the ball (6×6 rad); G: the certificate
+    hulls' graphs (space/nbclimb.py Graph.args)."""
     Rr, tr = np.empty((NS, 3, 3)), np.empty((NS, 3))
     f, g, h, x, d = np.empty((NS, 3)), np.empty((6, 3)), np.empty((6, 3)), np.empty(3), np.empty(3)
     v, w, y, m, ax = np.empty(3), np.empty(3), np.empty(3), np.empty(3), np.empty(3)
-    leaf = np.empty(2, np.int64)  # least's stop (unused here)
+    leaf, jj = np.empty(2, np.int64), np.empty(2, np.int64)  # least's stop (unused here); Gilbert's vertices
     for j in range(len(order)):
         n = order[j]
         i, k, b = I[n], K[n], base[n]
@@ -154,10 +152,10 @@ def first(order, I, K, base, R, t, rrp, pad, cw, rw, H, off, pc, pr, pn,
             continue
         v[0], v[1], v[2] = e0, e1, e2
         be = b + (eps[i] + eps[k])  # the certificates' base: their bound less the eps is the meshes'
-        _start(H, off, i, k, Rr[0], tr[0], v, y, m)
-        ok, gap = _slab(H, off, i, k, v, steps, Rr, tr, rr, moves, be, w, y, m, ax)
+        _start(H, off, i, k, Rr[0], tr[0], v, y, m, jj)
+        ok, gap = _slab(H, off, i, k, v, steps, Rr, tr, rr, moves, be, w, y, m, ax, jj, G)
         if not ok and gap > -math.inf:  # a tight pair: Gilbert converges further (it zig-zags between parallel faces)
-            ok, gap = _slab(H, off, i, k, v, REFINE, Rr, tr, rr, moves, be, w, y, m, ax)
+            ok, gap = _slab(H, off, i, k, v, REFINE, Rr, tr, rr, moves, be, w, y, m, ax, jj, G)
         if ok:
             continue
         if gap > -math.inf:
