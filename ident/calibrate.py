@@ -33,6 +33,7 @@ BASES = (_at(0, 0, 40), _at(-30, -30), _at(30, 30, -25, 0, 0, 20), _at(30, 30, 4
 # of the space, where the zero error shows most; a prefix is the best that many (home only: 63, first 5: 0.67, 7: 0.36
 # in the study's mm-equivalent trace; the earlier hand-picked 5 / 7: 2.67 / 1.87)
 FAST = (0, 1, 2, 3, 4)  # the first five do most of the work (docs/bringup.md §2)
+PLAN = BASES * 2  # the bring-up default: the seven bases twice, 14 holds (per-crank zero 0.112° rms against 0.156°: Catch's pingpong half-tolerance, docs/bringup.md §2)
 HOLD_S = level.START + level.WINDOW  # s of Balance a base needs after the ball's release
 TESTS = (HOME, _at(25), _at(0, -25, 0, 0, 0, 12), _at(0, 0, 20, 8, -6, 10), _at(-15, 15, -20, -10, 8, -12))
 
