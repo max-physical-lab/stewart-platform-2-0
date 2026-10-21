@@ -137,3 +137,16 @@ class Teacher:
         self.lam, self.fam_stats, self.history = st["lam"].copy(), st["fam_stats"].copy(), list(st["history"])
         self.adr_hits = {k: list(v) for k, v in st["adr_hits"].items()}
         self.rng.bit_generator.state = st["rng"]
+
+
+class Fixed:
+    """The plainest teacher: fresh levels at one difficulty."""
+
+    def __init__(self, d: float = 0.5, duration: float = 10.0):
+        self.d, self.duration = d, duration
+
+    def sample(self, k: int, rng: np.random.Generator) -> tuple[Levels, np.ndarray]:
+        return draw(rng, k, self.d, self.duration), np.full(k, -1)
+
+    def report(self, ids, survived, margin, ret) -> None:
+        del ids, survived, margin, ret  # nothing to learn from

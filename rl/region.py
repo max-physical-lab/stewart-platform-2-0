@@ -59,7 +59,9 @@ def region(kind: str = REGION) -> np.ndarray:
     return {"interim": lambda: INTERIM.copy(), "certified": certified}[kind]()
 
 
-BOX = region()
+CERT = region()  # the region's half-widths (mm, deg about the base)
+SHRINK = np.ones(6)  # per axis: the shield's box inside CERT so the plate, overshooting a jump, stays in CERT (rl/overshoot.py)
+BOX = CERT * SHRINK  # the shield's box: every setpoint inside it
 
 
 def source(kind: str = REGION) -> bytes:

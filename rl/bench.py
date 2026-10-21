@@ -18,7 +18,8 @@ import time
 
 import numpy as np
 
-from .env import Fixed, PoseEnv
+from .env import PoseEnv
+from .teacher import Fixed
 
 
 def run(envs: int, threads: int, steps: int, warm: int = 20) -> dict:

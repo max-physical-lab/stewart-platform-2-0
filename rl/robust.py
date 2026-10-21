@@ -26,7 +26,8 @@ from balance.perturb import Perturb
 from . import law as L
 from .baselines import LQR, evaluate
 from .dr import DRSpec
-from .env import Fixed, PoseEnv
+from .env import PoseEnv
+from .teacher import Fixed
 from .evaluate import _init, _ok, trial
 from .policy import Actor
 

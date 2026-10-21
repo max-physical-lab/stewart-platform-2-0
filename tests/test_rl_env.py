@@ -8,7 +8,8 @@ import pytest
 
 from rl.dr import DRSpec
 from rl.drivekern import RING
-from rl.env import Fixed, PoseEnv
+from rl.env import PoseEnv
+from rl.teacher import Fixed
 from rl.obs import ACTOR, CRITIC
 
 LAW = json.loads((Path(__file__).parent / "rl_law.json").read_text())

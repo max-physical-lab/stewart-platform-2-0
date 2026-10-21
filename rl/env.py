@@ -10,7 +10,7 @@ Action: a ∈ [−1, 1]⁶ → the setpoint base + a·BOX (rl/region.py; pose or
 step. The shield: a is clipped to the box (the executed action, which the actor observes); the reward pays
 SHIELD per unit of clip (every action family: "rate" also for its held setpoint's clip; "tilt"'s own cap is its
 named wrapper's, not the shield). Non-finite actions raise. No rate limit, no slew, no braking rule: the drive model is the only limit.
-Reward (task, wear, safety only): ALIVE·(½ + ½·exp(−|e|²/2·SCALE_E²)) − WEAR·(the drives' torque use) − SHIELD·Σ|clip|;
+Reward (task, wear, safety only): ALIVE·(½ + ½·exp(−|e|²/2·SCALE_E²)) − WEAR·(the drives' torque use) − SHIELD·(Σ|clip| + the plate past the region CERT, in boxes: overshoot, rl/overshoot.py);
 the ball off the plate ends the episode (terminated; the lost future is the penalty). Episodes EPISODE s
 (truncated: bootstrapped). Levels (rl/disturb.py) come from `teacher` (rl/teacher.py), which also hears how each
 ended (`report`). Observation: rl/obs.py (actor first, then the critic's privileged rest).
@@ -39,26 +39,13 @@ from .forcing import apply
 from .kernels import FRAMES, expose, pose_ticks, truth
 from .kf import Batch
 from .model import POSE_OF_JOINT, SI, SUBSTEPS, ball_of, build, home_qpos
-from .region import BOX, unit
+from .region import BOX, CERT, unit
+from .teacher import Fixed
 
 POLICY_HZ = 100
 EPISODE = 10.0  # s
 SCALE_E, ALIVE, WEAR, SHIELD = 20.0, 1.0, 0.2, 0.5
 RATE_BOX = 4.0  # boxes per second at full rate action (the "rate" family)
-
-
-class Fixed:
-    """The plainest teacher: fresh levels at one difficulty."""
-
-    def __init__(self, d: float = 0.5, duration: float = EPISODE):
-        self.d, self.duration = d, duration
-
-    def sample(self, k: int, rng: np.random.Generator) -> tuple[Levels, np.ndarray]:
-        from .disturb import draw
-        return draw(rng, k, self.d, self.duration), np.full(k, -1)
-
-    def report(self, ids, survived, margin, ret) -> None:
-        del ids, survived, margin, ret  # nothing to learn from
 
 
 class PoseEnv(gym.vector.VectorEnv):
@@ -241,6 +228,9 @@ class PoseEnv(gym.vector.VectorEnv):
         self.tick0 += self.per
         self.steps += 1
         self.acts[:, :-1], self.acts[:, -1] = self.acts[:, 1:], a
+        plate = np.empty((B, 6))
+        plate[:, POSE_OF_JOINT] = self.S[:, 1:7] / SI[POSE_OF_JOINT]
+        clip += unit(np.maximum(np.abs(plate - self.base) - CERT, 0.0)).sum(1)  # the plate outside the region (overshoot)
         pos, gap = self._truth(np.arange(B))
         e = np.hypot(pos[:, 0], pos[:, 1])
         self.emax = np.maximum(self.emax, e)
