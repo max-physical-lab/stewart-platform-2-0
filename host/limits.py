@@ -40,6 +40,7 @@ from space import shard
 from space.cores import count, workers
 
 from . import battery as B, trial as T, world
+from .host import BELIEFS
 from .live import Live
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -66,10 +67,11 @@ S_FREQS = (0.5, 1.0, 2.0, 4.0, 8.0)
 _state: dict = {}
 
 
-def _init(refs: dict, ctl: str = "", kf: str = "", ball: str = "golf") -> None:
+def _init(refs: dict, ctl: str = "", kf: str = "", ball: str = "golf", belief: str = "lagged") -> None:
     from . import live  # noqa: PLC0415
     live.SPEC = replace(live.SPEC, **overrides(ctl))  # the sessions below build their balancer from it
     live.Live.kf = replace(live.KF, **overrides(kf))
+    live.Live.belief = belief
     _state["refs"], _state["ball"] = refs, ball
 
 
@@ -187,6 +189,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--ctl", default="", help="ControlSpec fields, e.g. a=3000,slew=250 (balance/control.py)")
     ap.add_argument("--kf", default="", help="KFSpec fields, e.g. accel=2000 (balance/estimator.py)")
+    ap.add_argument("--belief", default="lagged", choices=BELIEFS, help="the host's plate-pose belief (host/host.py)")
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--ball", default="golf", choices=list(BALLS), help="the ball on the plate")
     ap.add_argument("--only", default=None, help="ladder names containing any of these, |-separated")
@@ -208,9 +211,9 @@ def main() -> None:
             jobs += [(nm, d, s, 4 if a.quick else 10, 0 if a.quick else a.bisect) for s in seeds]
     jobs = shard.take(jobs, a.shard)  # a shard: its jobs, the references and the rest runs it needs
     need = sorted({j[2] for j in jobs if j[0] in PLATE})
-    with ProcessPoolExecutor(n, initializer=_init, initargs=({}, a.ctl, a.kf, a.ball)) as ex:
+    with ProcessPoolExecutor(n, initializer=_init, initargs=({}, a.ctl, a.kf, a.ball, a.belief)) as ex:
         refs = dict(ex.map(_reference, need))
-    with ProcessPoolExecutor(n, initializer=_init, initargs=(refs, a.ctl, a.kf, a.ball)) as ex:
+    with ProcessPoolExecutor(n, initializer=_init, initargs=(refs, a.ctl, a.kf, a.ball, a.belief)) as ex:
         rest = [ex.submit(rest_job, s) for s in shard.take(seeds, a.shard)] if a.only is None and not a.norest else []
         out = []
         for r in ex.map(ladder_job, jobs):

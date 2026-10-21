@@ -6,8 +6,8 @@ from balance.control import PROFILES, ControlSpec, overrides
 
 
 def test_a_profile_expands_to_its_fields_and_explicit_fields_win_over_it():
-    assert overrides("windy") == {"i_band": 40.0, "i_speed": 60.0}
-    assert overrides("windy,i_band=25,guard=0") == {"i_band": 25.0, "i_speed": 60.0, "guard": 0.0}
+    assert overrides("windy") == {"i_band": 40.0, "i_speed": 60.0, "i_dwell": 0.15}
+    assert overrides("windy,i_band=25,guard=0") == {"i_band": 25.0, "i_speed": 60.0, "i_dwell": 0.15, "guard": 0.0}
     assert overrides("") == {}
 
 

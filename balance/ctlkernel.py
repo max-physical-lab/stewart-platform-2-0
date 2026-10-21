@@ -35,12 +35,11 @@ def step(K, r, pos, vel, bias, a, ie, w0, hold, dt, k, a_cap, w_cap, i_band, i_s
     e0, e1 = pos[0] - r[0], pos[1] - r[1]
     i0, i1 = ie[0], ie[1]
     capped = math.hypot(a[0], a[1]) >= a_cap * 0.999
+    open_s = 0.0
     if math.hypot(e0, e1) < i_band and math.hypot(vel[0], vel[1]) < i_speed and not capped:
         open_s = hold + dt
         if open_s >= i_dwell:
             i0, i1 = i0 + e0 * dt, i1 + e1 * dt
-    else:
-        open_s = 0.0
     z0, z1 = a[0] + bias[0], a[1] + bias[1]
     k0, k1, k2, k3 = -K[0], -K[1], -K[2], -K[3]
     wx = fma(k3, z0, fma(k2, vel[0], fma(k1, e0, k0 * i0)))

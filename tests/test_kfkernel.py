@@ -94,7 +94,7 @@ def test_correct_replays_as_it_did():
     """A host's run: a tick each 1.25 ms (inputs drawn), frames exposed every 8.3 ms reaching it 20 ms late
     (some a tick apart, one at a tick's instant: a zero-length step), the first before any state."""
     rng = np.random.default_rng(13)
-    new, ref = BallKF(0.4), _Ref(0.4)
+    new, ref = BallKF(0.4, KFSpec(adapt=0.0)), _Ref(0.4, KFSpec(adapt=0.0))  # (the reference has the fixed meas_mm gain)
     t, frames = 0.0, []
     for n in range(2400):
         t += 1.25e-3
