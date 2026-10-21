@@ -60,9 +60,10 @@ def greedy(d: Design, cands: list, n: int = 14) -> list[tuple[int, float]]:
             ok.append(i)
         except ValueError:  # no forward solution
             pass
-    A, order = d.P0.copy(), []
-    for _ in range(n):
-        k = min(range(len(ok)), key=lambda j: d.cost(A + rows[j].T @ rows[j]))
+    A, order, used = d.P0.copy(), [], set()
+    for _ in range(n):  # a base once: a repeat would repeat its placement bias (the rolling dead band), not average it
+        k = min((j for j in range(len(ok)) if j not in used), key=lambda j: d.cost(A + rows[j].T @ rows[j]))
+        used.add(k)
         A = A + rows[k].T @ rows[k]
         order.append((ok[k], d.cost(A)))
     return order
