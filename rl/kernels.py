@@ -48,7 +48,7 @@ def ball_accel(roll, pitch, k):
     return g0 / (1 + k), g1 / (1 + k)
 
 
-@numba.njit(cache=True, parallel=True)
+@numba.njit(cache=True, parallel=True, nogil=True)
 def host_ticks(act, tick0, per, tick, k, kf_lag, cap_sin, slew, lift, s_min, c, base,
                n, w, expd, ring, fq, fn, kfa):
     """Every env's `per` ticks from its own tick tick0[e] (t = tick·i): frames in, filter, tilt, setpoint into ring."""
@@ -85,7 +85,7 @@ def host_ticks(act, tick0, per, tick, k, kf_lag, cap_sin, slew, lift, s_min, c, 
                 expd[e, 0], expd[e, 1] = sp[3], sp[4]
 
 
-@numba.njit(cache=True, parallel=True)
+@numba.njit(cache=True, parallel=True, nogil=True)
 def controls(ring, tick0, per, sub, tick, delays, level, pidx, si, out):
     """out (B, per·sub, 6): actuator inputs (SI, joint order) over the step's substeps.
     delays (B, 6) s per joint; level (B, 2) deg added to roll, pitch (the hidden zero error)."""
@@ -126,7 +126,7 @@ def plate_local(q, center, top, rb, out):
     return out
 
 
-@numba.njit(cache=True, parallel=True)
+@numba.njit(cache=True, parallel=True, nogil=True)
 def truth(S, qadr, center, top, rb, out):
     """out (B, 3): every env's ball in its plate frame (plate_local) from states S (B, nstate)."""
     for e in numba.prange(S.shape[0]):
@@ -137,7 +137,7 @@ def truth(S, qadr, center, top, rb, out):
     return out
 
 
-@numba.njit(cache=True, parallel=True)
+@numba.njit(cache=True, parallel=True, nogil=True)
 def expose(states, qadr, tick0, dt, nexp, fps, latency, stamp, noise, belief_lag, tick, ring, center, top, rb, rng_z, fq, fn):
     """Frames exposed in env e's step [t0, t0 + nsub·dt), t0 = tick0[e]·tick: nexp (B,) the next exposure time,
     advanced by 1/fps; each frame's reading = the ball's center in the plate frame of the host's belief + noise

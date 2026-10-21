@@ -22,6 +22,7 @@ from . import law as L
 from .baselines import LQR, Hold, evaluate
 from .dr import DRSpec
 from .env import BalanceEnv
+from .overlap import OverlapPPO
 from .policy import Actor
 from .sb3 import AsymPolicy, Vec, actor_weights
 
@@ -42,13 +43,18 @@ class Every(BaseCallback):
         self.env_s += time.time() - self._r0
 
     def _on_step(self) -> bool:
-        if self.num_timesteps < self.next:
+        return self.check(self.model)
+
+    def check(self, model) -> bool:
+        """The evaluation, if due (also OverlapPPO's on_iteration)."""
+        self.model = model
+        if model.num_timesteps < self.next:
             return True
         self.next += self.every
         actor = Actor(*actor_weights(self.model))
         ev = evaluate(self.eval_env, actor, self.episodes, seed=12345)
         wall = time.time() - self.t0
-        row = {"steps": self.num_timesteps, "wall_s": round(wall, 1), "env_steps_per_s": round(self.num_timesteps / wall),
+        row = {"steps": model.num_timesteps, "wall_s": round(wall, 1), "env_steps_per_s": round(model.num_timesteps / wall),
                "env_share": round(self.env_s / wall, 3), **{k: (round(v, 4) if isinstance(v, float) else v) for k, v in ev.items()}}
         with open(self.out / "progress.jsonl", "a") as f:
             f.write(json.dumps(row) + "\n")
@@ -77,6 +83,7 @@ def main(argv=None) -> None:
     ap.add_argument("--pi", type=int, nargs="+", default=[128, 128])
     ap.add_argument("--vf", type=int, nargs="+", default=[256, 256])
     ap.add_argument("--torch-threads", type=int, default=4)
+    ap.add_argument("--overlap", action="store_true", help="collect the next rollout while training on this one (rl/overlap.py)")
     ap.add_argument("-o", type=Path, default=L.LAW.parent / "run")
     a = ap.parse_args(argv)
     a.o.mkdir(parents=True, exist_ok=True)
@@ -88,12 +95,16 @@ def main(argv=None) -> None:
     base = {"hold": evaluate(eval_env, Hold(), a.eval_episodes, seed=12345),
             "lqr": evaluate(eval_env, LQR(eval_env), a.eval_episodes, seed=12345)}
     print(json.dumps(base), flush=True)
-    model = PPO(AsymPolicy, Vec(env), n_steps=a.n_steps, batch_size=a.batch, n_epochs=a.epochs, learning_rate=a.lr,
+    model = (OverlapPPO if a.overlap else PPO)(AsymPolicy, Vec(env), n_steps=a.n_steps, batch_size=a.batch, n_epochs=a.epochs, learning_rate=a.lr,
                 gamma=a.gamma, gae_lambda=0.95, clip_range=0.2, ent_coef=0.0, vf_coef=0.5, max_grad_norm=0.5,
                 policy_kwargs={"log_std_init": -1.0, "act": a.act, "pi": a.pi, "vf": a.vf}, seed=a.seed, verbose=0, device="cpu")
     cb = Every(a.o, int(a.eval_every), eval_env, a.eval_episodes)
     t0 = time.time()
-    model.learn(total_timesteps=int(a.steps), callback=cb)
+    if a.overlap:
+        cb.init_callback(model)
+        model.learn_overlapped(int(a.steps), on_iteration=cb.check)
+    else:
+        model.learn(total_timesteps=int(a.steps), callback=cb)
     wall = time.time() - t0
     best = Actor.load(a.o / "actor.json") if (a.o / "actor.json").exists() else Actor(*actor_weights(model))
     final = evaluate(eval_env, best, 4 * a.eval_episodes, seed=777)

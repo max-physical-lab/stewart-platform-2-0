@@ -1,0 +1,77 @@
+"""PPO whose collection overlaps its update: SB3's PPO, with the next rollout gathered while it trains on this one.
+
+SB3 alternates: collect n_steps (the env busy, the learner idle), then train
+(the learner busy, the env idle). Here a background thread collects rollout
+k + 1 with a frozen copy of the policy as it was when rollout k's update
+began, while the main thread trains on rollout k. Each rollout keeps the
+log-probabilities and values of the policy that collected it, so PPO's ratio
+is taken against the behavior policy, one update stale (the policy lag of
+APPO / IMPALA-style learners, here exactly one). The env side runs in
+nogil code (mujoco.rollout's thread pool, the numba kernels), torch's ops
+release the GIL, so the two threads overlap on separate cores.
+
+Same hyperparameters and buffer as PPO; per-step callbacks are not called
+(only `on_iteration(model)` between iterations: rl/train.py's evaluation).
+"""
+
+from __future__ import annotations
+
+import copy
+import threading
+
+import numpy as np
+import torch as th
+from stable_baselines3 import PPO
+from stable_baselines3.common.buffers import RolloutBuffer
+from stable_baselines3.common.utils import obs_as_tensor
+
+
+class OverlapPPO(PPO):
+    def _collect(self, policy, buffer: RolloutBuffer) -> None:
+        """SB3's collect_rollouts with `policy` (a frozen copy) instead of self.policy, no callbacks."""
+        env = self.env
+        assert env is not None and self._last_obs is not None
+        buffer.reset()
+        low, high = self.action_space.low, self.action_space.high  # pyright: ignore[reportAttributeAccessIssue]
+        for _ in range(self.n_steps):
+            with th.no_grad():
+                actions, values, log_probs = policy(obs_as_tensor(self._last_obs, self.device))
+            actions = actions.cpu().numpy()
+            new_obs, rewards, dones, infos = env.step(np.clip(actions, low, high))
+            self.num_timesteps += env.num_envs
+            for idx in np.flatnonzero(dones):  # a time limit: bootstrap with the value of the last observation
+                info = infos[idx]
+                if info.get("terminal_observation") is not None and info.get("TimeLimit.truncated", False):
+                    with th.no_grad():
+                        v = policy.predict_values(policy.obs_to_tensor(info["terminal_observation"])[0])[0]
+                    rewards[idx] += self.gamma * float(v)
+            buffer.add(self._last_obs, actions, rewards, self._last_episode_starts, values, log_probs)  # pyright: ignore[reportArgumentType]
+            self._last_obs, self._last_episode_starts = new_obs, dones
+        with th.no_grad():
+            last = policy.predict_values(obs_as_tensor(new_obs, self.device))
+        buffer.compute_returns_and_advantage(last_values=last, dones=dones)
+
+    def learn_overlapped(self, total_timesteps: int, on_iteration=None) -> OverlapPPO:
+        self._setup_learn(total_timesteps, reset_num_timesteps=True)
+        bufs = [self.rollout_buffer, copy.deepcopy(self.rollout_buffer)]
+        snap = self.policy_class(self.observation_space, self.action_space, self.lr_schedule, **self.policy_kwargs)
+        snap.set_training_mode(False)
+
+        def freeze():  # θ as it is now, into the collector's copy (a module of non-leaf tensors does not deepcopy)
+            snap.load_state_dict(self.policy.state_dict())
+            return snap
+
+        self._collect(freeze(), bufs[0])
+        k = 0
+        while self.num_timesteps < total_timesteps:
+            nxt = bufs[(k + 1) % 2]
+            t = threading.Thread(target=self._collect, args=(freeze(), nxt))  # θ as this update begins
+            t.start()
+            self.rollout_buffer = bufs[k % 2]
+            self._update_current_progress_remaining(self.num_timesteps, total_timesteps)
+            self.train()
+            t.join()
+            k += 1
+            if on_iteration is not None:
+                on_iteration(self)
+        return self
