@@ -8,8 +8,9 @@ in even chunks (each checked once in the whole run; neighbouring cells share 2^(
 cells in chunks would check a node once per chunk that meets it, and a chunk of the cells by a wall ran
 alone for most of a layer). The parent keeps every base node's level; a cell whose corners cover it closes
 there, a corner below the least ball fails it there (close()'s first step, the same verdict and stop), and
-only the rest go out one at a time to refine (space/box.py close, seeded with their corners). The box is
-the same for any split, and the same as certify_box's serial run."""
+only the rest go out one at a time to refine (space/box.py close, seeded with their corners). The box (lo,
+hi, faces, cells) is the same for any split, and the same as certify_box's serial run; `nodes` (the checks
+paid) is not: a refined cell's sub-nodes are memoised per worker, so two workers may check one twice."""
 
 from __future__ import annotations
 
@@ -77,6 +78,8 @@ class Pool:
         self.idx, self.step = [AXES.index(a) for a in axes], 2 * self.half / 2 ** DEPTH
         self.home = np.asarray(home, float)
         self.reach = np.array([math.floor(limit[i] / (2 * self.half[i])) for i in range(len(axes))])
+        if (self.reach < 1).any():
+            raise ValueError(f"box: limit {limit} below one base cell {[round(2 * v, 3) for v in self.half]} on an axis")
         self.level = np.full(2 * self.reach + 1, -2, np.int8)
         self.stop: dict = {}  # base key -> the stop of a node with no ball
         self.corner = np.array(list(itertools.product((0, 1), repeat=len(axes))))  # close()'s order
@@ -84,6 +87,7 @@ class Pool:
     def __call__(self, cells) -> list:
         t0 = time.time()
         c = np.asarray(cells, int)[:, None, :] + self.corner[None]  # (cells, 2^n, n) base keys
+        assert (np.abs(c) <= self.reach).all(), "box: a corner outside the table (a negative index would wrap)"
         at = tuple(np.moveaxis(c + self.reach, -1, 0))
         new = np.unique(c[self.level[at] == -2], axis=0)
         k = max(1, -(-len(new) // (self.n * CHUNKS)))
@@ -95,7 +99,9 @@ class Pool:
                     self.stop[tuple(int(x) for x in q)] = stop
             self.total += checks
         lv = self.level[at].astype(int)
-        r = need(self.half, self.axes, self.rho) * COVER + (self.e if self.own else 0.0)  # box.enough at a base cell
+        # box.enough at a base cell, bit for bit: close()'s h = 2^DEPTH·step/2 with step = 2·half/2^DEPTH is half
+        # exactly (scalings by powers of two), and ldexp(e, v) is e·2**v
+        r = need(self.half, self.axes, self.rho) * COVER + (self.e if self.own else 0.0)
         closed = np.where(lv >= 0, np.ldexp(self.e, np.maximum(lv, 0)), 0.0).min(axis=1) >= r
         low = lv < self.least
         out, jobs = [], []
