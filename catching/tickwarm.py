@@ -23,30 +23,46 @@ EVERY = 1 / 120  # s between the frames shown
 def warm(catch, host) -> None:
     """A ball falling onto the plate center seen by copies of Catch's flight filter, then handed to a copy of its
     Balance, which reads it on the plate and poses."""
-    t0 = host.t
-    R, _ = host.belief(t0)
-    top = np.asarray(catch.cam.center, float) + [0.0, 0.0, catch.cam.plate_top + catch.r]
-
-    def frame(t: float, h: float) -> Frame:
-        p = top + [0.0, 0.0, h]
-        px = catch.cam.project(p, R)
-        return Frame(t, t, px, np.zeros(2), d_px=catch.cam.diameter(p, R, catch.r, px))
-
-    keep = {id(catch): catch, id(catch.cam): catch.cam}  # not copied: the filter's surface is Catch's bound method
-    # (a copied Catch's worker connection, garbage-collected, closed the real one's descriptor: catching/offtick.py)
-    flight = copy.deepcopy(catch.flight, dict(keep))
-    for k in range(6):
-        flight.frame(frame(t0 + k * EVERY, 200.0 - 40.0 * k), R)
-        flight.at(t0 + (k + 1) * EVERY)
+    frame, top, t1 = _flight(catch, host, catch.r)
+    keep = {id(catch): catch, id(catch.cam): catch.cam}
     bal = copy.deepcopy(catch.balance, dict(keep))
     bal.log = False
-    t1 = t0 + 6 * EVERY
     bal.take(t1, host, {"pos": top, "vel": np.zeros(3), "seen": t1})
     for k in range(4):
         t = t1 + k * EVERY
         bal.frame(frame(t, 0.0), host)
         bal.pose(t, host)
-    del flight, bal
+    del bal
+    _freeze()
+
+
+def warm_flight(mode, host, r: float) -> None:
+    """The flight filter's part alone (Return: host/returner.py has no Balance), r the ball's radius mm."""
+    _flight(mode, host, r)
+    _freeze()
+
+
+def _flight(mode, host, r: float):
+    """A copy of mode.flight sees a ball fall onto the plate center -> (frame(t, h), the plate top, the time after)."""
+    t0 = host.t
+    R, _ = host.belief(t0)
+    top = np.asarray(mode.cam.center, float) + [0.0, 0.0, mode.cam.plate_top + r]
+
+    def frame(t: float, h: float) -> Frame:
+        p = top + [0.0, 0.0, h]
+        px = mode.cam.project(p, R)
+        return Frame(t, t, px, np.zeros(2), d_px=mode.cam.diameter(p, R, r, px))
+
+    keep = {id(mode): mode, id(mode.cam): mode.cam}  # not copied: the filter's surface is the mode's bound method
+    # (a copied mode's worker connection, garbage-collected, closed the real one's descriptor: catching/offtick.py)
+    flight = copy.deepcopy(mode.flight, dict(keep))
+    for k in range(6):
+        flight.frame(frame(t0 + k * EVERY, 200.0 - 40.0 * k), R)
+        flight.at(t0 + (k + 1) * EVERY)
+    return frame, top, t0 + 6 * EVERY
+
+
+def _freeze() -> None:
     gc.unfreeze()  # (a caller that froze before: its objects collectable again; catching/trial.py run unfreezes after)
     gc.collect()
     gc.freeze()
