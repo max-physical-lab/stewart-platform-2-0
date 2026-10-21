@@ -86,13 +86,13 @@ def curve(mc: np.ndarray, survived: np.ndarray, margin: np.ndarray, family: np.n
             "infeasible_damage_mm": float(np.mean(np.minimum(margin[bad], 0))) if bad.any() else None, "family": fam}
 
 
-def run(policy_of, levels: Levels, law: dict, threads: int = 4, envs: int = 128, seed: int = 999) -> Serve:
+def run(policy_of, levels: Levels, law: dict, threads: int = 4, envs: int = 128, seed: int = 999, **env_kw) -> Serve:
     """Play every level once with the policy policy_of(env) builds (full-width DR, the same draws for any policy:
     the env's seed fixes them)."""
     from .env import PoseEnv
 
     srv = Serve(levels)
-    env = PoseEnv(envs, law, seed=seed, nthread=threads, teacher=srv)
+    env = PoseEnv(envs, law, seed=seed, nthread=threads, teacher=srv, **env_kw)
     pol = policy_of(env)
     obs, _ = env.reset(seed=seed)
     if hasattr(pol, "reset"):

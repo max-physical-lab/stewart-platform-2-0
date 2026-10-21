@@ -59,6 +59,7 @@ class Loop:
         self.ev, self.ev_mc, self.ev_fam = ev, ev_mc, ev_fam
         self.t0, self.last_ckpt, self.wall0 = time.time(), time.time(), 0.0
         self.next_eval, self.best = cfg["eval_every"], -np.inf
+        self.env_kw = {"action": cfg.get("action", "pose"), "tilt": cfg.get("tilt")}
 
     def state(self, model) -> dict:
         return {"teacher": self.teacher.state(), "env_rng": self.env.rng.bit_generator.state, "torch_rng": th.get_rng_state(),
@@ -89,8 +90,12 @@ class Loop:
             self.last_ckpt = time.time()
 
     def frontier(self, model) -> None:
-        act = Actor(*actor_weights(model), law=self.law["inputs"])
-        srv = frontier_run(lambda env: act, self.ev, self.law, self.cfg["threads"], self.cfg["eval_envs"])
+        if self.cfg.get("algo", "ppo") == "sac":
+            from .sac import actor_weights as sac_weights
+            act = Actor(*sac_weights(model), law=self.law["inputs"], out="tanh")
+        else:
+            act = Actor(*actor_weights(model), law=self.law["inputs"])
+        srv = frontier_run(lambda env: act, self.ev, self.law, self.cfg["threads"], self.cfg["eval_envs"], **self.env_kw)
         c = curve(self.ev_mc, srv.result[:, 0], srv.result[:, 1], self.ev_fam)
         row = {"steps": model.num_timesteps, "area": c["area"], "damage": c["infeasible_damage_mm"],
                **{f"bin_{r['bin'][0]:g}": r["survival"] for r in c["bins"]},
@@ -129,7 +134,8 @@ def main(argv=None) -> None:
     held = (lv.family >> FAMILIES.index(HELD_OUT)) & 1
     train = np.flatnonzero(held == 0)
     teacher = Teacher(lv.take(train), m[train], float(law["plate"]["radius"]), cfg["seed"], cfg["episode_s"])
-    env = PoseEnv(cfg["envs"], law, seed=cfg["seed"], nthread=cfg["threads"], episode_s=cfg["episode_s"], teacher=teacher)
+    env = PoseEnv(cfg["envs"], law, seed=cfg["seed"], nthread=cfg["threads"], episode_s=cfg["episode_s"], teacher=teacher,
+                  action=cfg.get("action", "pose"), tilt=cfg.get("tilt"))
     vec = Vec(env)
     ei = evalset(lv, m[:, 1], cfg["eval_per_cell"], np.random.default_rng(7))
     loop = Loop(run, cfg, env, vec, teacher, law, lv.take(ei), m[ei, 1], lv.family[ei])
@@ -143,6 +149,18 @@ def main(argv=None) -> None:
         base.write_text(json.dumps(out, indent=1))
         print(json.dumps({k: v["area"] for k, v in out.items()}), flush=True)
     ck = run.checkpoint()
+    if cfg.get("algo", "ppo") == "sac":
+        from stable_baselines3 import SAC
+
+        from .sac import Every, make
+        model = SAC.load(ck[0], env=vec, device=cfg["device"]) if ck is not None else make(cfg, vec)
+        if ck is not None:
+            loop.load(ck[1])
+        model.learn(int(cfg["steps"]) - (model.num_timesteps if ck is not None else 0), callback=Every(loop),
+                    reset_num_timesteps=ck is None)
+        run.save(model, loop.state(model))
+        loop.frontier(model)
+        return
     if ck is not None:
         model = OverlapPPO.load(ck[0], env=vec, device=cfg["device"], custom_objects={"policy_class": AsymPolicy})
         loop.load(ck[1])

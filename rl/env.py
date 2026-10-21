@@ -63,7 +63,10 @@ class PoseEnv(gym.vector.VectorEnv):
     metadata = {"autoreset_mode": AutoresetMode.SAME_STEP}
 
     def __init__(self, num_envs: int = 64, law: dict | None = None, dr: DRSpec = DRSpec(), seed: int = 0, nthread: int = 1,
-                 episode_s: float = EPISODE, teacher=None):
+                 episode_s: float = EPISODE, teacher=None, action: str = "pose", tilt: dict | None = None):
+        """action "tilt": the named ablation (rl/tilt.py: a 2-D tilt rate about the ball's pivot, integrated every
+        tick with its wrappers; `tilt` overrides its slew (deg/s), lift (× g), s_min (mm), cap (deg)); its executed
+        action in the observation is the tick's pose off the base / BOX."""
         self.law = lw = L.load() if law is None else law
         self.num_envs, self.nthread, B = num_envs, nthread, num_envs
         self.rng = np.random.default_rng(seed)
@@ -117,7 +120,14 @@ class PoseEnv(gym.vector.VectorEnv):
         self.prof: dict | None = None
         self._t = 0.0
         self.single_observation_space = gym.spaces.Box(-np.inf, np.inf, (O.ACTOR + O.CRITIC,), np.float32)
-        self.single_action_space = gym.spaces.Box(-1.0, 1.0, (6,), np.float32)
+        self.action = action
+        if action == "tilt":
+            from .tilt import LIFT, SLEW, S_MIN
+            t = {"slew": SLEW, "lift": LIFT, "s_min": S_MIN, "cap": float(min(BOX[3], BOX[4])), **(tilt or {})}
+            self.tilt_args = (float(np.sin(np.radians(t["cap"]))), float(t["slew"]), float(t["lift"]), float(t["s_min"]))
+            self.pivot = np.array([0.0, 0.0, self.top + (1 + self.ball.k) * self.rb])
+            self.tn, self.tw = np.zeros((B, 2)), np.zeros((B, 2))
+        self.single_action_space = gym.spaces.Box(-1.0, 1.0, (2 if action == "tilt" else 6,), np.float32)
         self.observation_space = gym.vector.utils.batch_space(self.single_observation_space, B)
         self.action_space = gym.vector.utils.batch_space(self.single_action_space, B)
 
@@ -145,6 +155,8 @@ class PoseEnv(gym.vector.VectorEnv):
         self.expd[idx], self.ring[idx] = self.base[3:5], self.base
         self.fn[idx], self.hist[idx], self.tick0[idx], self.steps[idx] = 0, 0.0, 0, 0
         self.acts[idx], self.emax[idx], self.ret[idx] = 0.0, 0.0, 0.0
+        if self.action == "tilt":
+            self.tn[idx], self.tw[idx] = 0.0, 0.0
         self.nexp[idx] = self.rng.uniform(0, 1 / self.fps, k)
         pose = np.tile(self.base, (k, 1))
         pose[:, 3:5] += ep.level
@@ -182,8 +194,15 @@ class PoseEnv(gym.vector.VectorEnv):
         raw = np.asarray(actions, float)
         a = np.clip(raw, -1.0, 1.0)
         B, c = self.num_envs, self.c
-        pose_ticks(self.base + a * self.box, self.tick0, self.per, self.tick, self.ball.k, self.law["kf_lag"], self.expd,
-                   self.ring, self.fq, self.fn, self.hist, self.kf.args())
+        if self.action == "tilt":
+            from .tilt import host_ticks
+            host_ticks(a, self.tick0, self.per, self.tick, self.ball.k, self.law["kf_lag"], *self.tilt_args, self.pivot,
+                       self.base, self.tn, self.tw, self.expd, self.ring, self.fq, self.fn, self.hist, self.kf.args())
+            a = (self.ring[np.arange(B), (self.tick0 + self.per - 1) % RING] - self.base) / self.box
+            raw = a
+        else:
+            pose_ticks(self.base + a * self.box, self.tick0, self.per, self.tick, self.ball.k, self.law["kf_lag"], self.expd,
+                       self.ring, self.fq, self.fn, self.hist, self.kf.args())
         clock("host")
         ds = self.ep.drive
         drive(self.ring, self.tick0, self.per, self.sub, self.tick, self.base, self.ep.level, self.jq, self.jx, self.q, self.qd,

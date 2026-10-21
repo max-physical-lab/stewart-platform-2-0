@@ -106,9 +106,10 @@ def pose(n, c, base) -> np.ndarray:
 
 @numba.njit(cache=True, parallel=True, nogil=True)
 def host_ticks(act, tick0, per, tick, k, kf_lag, cap_sin, slew, lift, s_min, c, base,
-               n, w, expd, ring, fq, fn, kfa):
-    """Every env's `per` ticks from its own tick tick0[e] (t = tick·i): frames in, filter, tilt, setpoint into ring."""
-    B = act.shape[0]
+               n, w, expd, ring, fq, fn, hist, kfa):
+    """Every env's `per` ticks from its own tick tick0[e] (t = tick·i): frames in (the filter and the raw history, as
+    rl/kernels.py pose_ticks), filter, tilt, setpoint into ring."""
+    B, H = act.shape[0], hist.shape[1]
     x, tt, ok = kfa[0], kfa[2], kfa[3]
     for e in numba.prange(B):  # envs are independent: each touches only its own rows
         sp = np.empty(6)
@@ -119,6 +120,9 @@ def host_ticks(act, tick0, per, tick, k, kf_lag, cap_sin, slew, lift, s_min, c, 
             for q in range(fn[e]):
                 if fq[e, q, 1] <= t + 1e-12:
                     correct(e, fq[e, q, 0], fq[e, q, 2], fq[e, q, 3], *kfa)
+                    for h in range(H - 1):
+                        hist[e, h] = hist[e, h + 1]
+                    hist[e, H - 1] = fq[e, q]
                     m += 1
                 else:
                     break

@@ -32,7 +32,7 @@ def resolve(profile: str, config: dict | None = None, overrides: dict | None = N
     """The profile, then the PPO defaults, the run's config file and the command line on top."""
     if profile not in PROFILES:
         raise ValueError(f"profile {profile!r}: one of {sorted(PROFILES)}")
-    out = {"profile": profile, **PROFILES[profile], **PPO, "steps": 1e8, "seed": 0, "episode_s": 10.0}
+    out = {"profile": profile, **PROFILES[profile], **PPO, "steps": 1e8, "seed": 0, "episode_s": 10.0, "action": "pose", "tilt": None, "algo": "ppo"}
     out.update(config or {})
     out.update({k: v for k, v in (overrides or {}).items() if v is not None})
     return out

@@ -20,8 +20,10 @@ from .region import BOX
 
 
 class Actor:
-    def __init__(self, layers: list[tuple[np.ndarray, np.ndarray]], act: str = "tanh", law: str | None = None):
-        self.layers, self.act, self.law = layers, act, law  # law: the stamp of the RL law it was trained on (rl/law.py)
+    def __init__(self, layers: list[tuple[np.ndarray, np.ndarray]], act: str = "tanh", law: str | None = None, out: str = "clip"):
+        """law: the stamp of the RL law it was trained on (rl/law.py); out: the head's squashing, "clip" (PPO's mean,
+        clipped by the env) or "tanh" (SAC's deterministic action)."""
+        self.layers, self.act, self.law, self.out = layers, act, law, out
 
     def __call__(self, obs: np.ndarray) -> np.ndarray:
         x = obs[..., :self.layers[0][0].shape[1]]  # the actor's part (the env appends the critic's)
@@ -29,15 +31,16 @@ class Actor:
             x = x @ W.T + b
             if i < len(self.layers) - 1:
                 x = np.tanh(x) if self.act == "tanh" else np.maximum(x, 0.0)
-        return np.clip(x, -1.0, 1.0)
+        return np.tanh(x) if self.out == "tanh" else np.clip(x, -1.0, 1.0)
 
     def save(self, path: Path) -> None:
-        path.write_text(json.dumps({"law": self.law, "act": self.act, "layers": [[W.tolist(), b.tolist()] for W, b in self.layers]}))
+        path.write_text(json.dumps({"law": self.law, "act": self.act, "out": self.out,
+                                    "layers": [[W.tolist(), b.tolist()] for W, b in self.layers]}))
 
     @classmethod
     def load(cls, path: Path) -> Actor:
         d = json.loads(Path(path).read_text())
-        return cls([(np.array(W), np.array(b)) for W, b in d["layers"]], d["act"], d.get("law"))
+        return cls([(np.array(W), np.array(b)) for W, b in d["layers"]], d["act"], d.get("law"), d.get("out", "clip"))
 
     def check(self, law: dict) -> Actor:
         """Refused unless trained on this law (the machine it will drive: rl/law.py's stamp)."""
