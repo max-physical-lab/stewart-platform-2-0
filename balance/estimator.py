@@ -41,6 +41,7 @@ class KFSpec:
     bias_walk: float = 50.0  # mm/s² per √s, how fast the bias may drift
     v0: float = 500.0  # mm/s, initial velocity uncertainty
     b0: float = 300.0  # mm/s², initial bias uncertainty (~2.4° of level error)
+    adapt_scale: float = 1.0  # × the σ the frames show that the gain is told (the controller wants more smoothing than the noise alone)
     adapt: float = 0.0  # per frame: how fast the measurement noise follows what three successive frames show (≥ meas_mm; 0: fixed)
 
 
@@ -135,7 +136,7 @@ class BallKF:
         else:
             t0, x, P, _ = hist[i]
             x, P = self._step(x, P, a, t_meas - t0) if t_meas > t0 else (x, P)
-            K = P[:, 0] / (P[0, 0] + max(s.meas_mm ** 2, self.r))
+            K = P[:, 0] / (P[0, 0] + max(s.meas_mm ** 2, (s.adapt_scale ** 2) * self.r))
             x = x + np.outer(xy - x[:, 0], K)
             P = P - np.outer(K, P[0, :])
         # keep the corrected state as its own entry, then replay to now (balance/kfkernel.py replay: `_step` after
