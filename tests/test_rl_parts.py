@@ -1,0 +1,125 @@
+"""rl/: the parts the pipeline's claims rest on, each against its reference."""
+
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+
+from balance.servo import MACHINE_VDC, RPM, Servo, load, with_vdc
+from rl.cascade import drive_step
+from rl.crng import normals
+from rl.disturb import draw, series
+from rl.forcing import apply
+from rl.frontier import curve, wilson
+from rl.teacher import DEMOTE, PROMOTE, STEP, WINDOW, Teacher
+
+LAW = json.loads((Path(__file__).parent / "rl_law.json").read_text())
+
+
+def test_cascade_is_the_servo_model():
+    """rl/cascade.py drive_step on one uncoupled drive (M⁻¹ diagonal, no gravity) = balance/servo.py Servo's α_cmd
+    (F5 acc = 0, the speed cap) applied to a shaft of inertia J0/ρ, step for step."""
+    p, fixed = load()
+    q = with_vdc(p, fixed, MACHINE_VDC)
+    dw, acc_t, brk_t = q["dq"]
+    n, j0, rho, h = 16.0, fixed["j0"], 0.6, q["dt"]
+    minv = np.eye(6) * rho / (n * n * j0)  # the crank's q̈ = ρ·α/N for τ = N·J0·α
+    sv = Servo(q, 0.0, td=0.0)
+    sv.command(0.0, 3.0, 3000, 0)  # motor rad: a jump the ceiling and the speed cap both bind on
+    qc, qd, qdd = np.zeros(6), np.zeros(6), np.zeros(6)
+    th, om = 0.0, 0.0
+    r = np.full(6, 3.0 / n)
+    worst = 0.0
+    for i in range(3000):
+        a = sv.step(i * h, th, om) * rho
+        om += a * h
+        th += om * h
+        drive_step(qc, qd, qdd, r, h, q["kp"], q["kv"], 3000 * RPM, q["amax"], dw, np.asarray(acc_t), np.asarray(brk_t), minv,
+                   np.zeros(6), n, j0)
+        worst = max(worst, abs(qc[0] * n - th))
+    assert abs(th - 3.0) < 1e-3 and worst < 1e-9
+
+
+def test_counter_rng_replays_from_any_step():
+    keys = np.array([7, 2**60 + 3], np.uint64)
+    a = normals(keys, 5, 3, 2, np.empty((2, 3, 2)))
+    b = normals(keys, 0, 8, 2, np.empty((2, 8, 2)))
+    assert np.array_equal(a, b[:, 5:8])
+    z = normals(np.arange(100, dtype=np.uint64), 0, 2000, 2, np.empty((100, 2000, 2)))
+    assert abs(z.mean()) < 0.01 and abs(z.std() - 1) < 0.01
+
+
+def test_forcing_kernel_is_the_series():
+    """rl/forcing.py (the env's per-substep force) = rl/disturb.py series (the oracle's), tick by tick, impulses aside."""
+    lv = draw(np.random.default_rng(1), 8, 1.0, 2.0)
+    lv.imp_t[:] = np.inf
+    rate, per, sub = 800.0, 8, 2
+    acc, _ = series(lv, rate, 2.0)
+    mass, k = np.full(8, 0.046), np.full(8, 0.4)
+    ou = np.zeros((8, 2))
+    for step in range(20):
+        F = apply(lv, np.full(8, step * per), per, sub, 1 / rate, ou, mass, k, np.empty((8, per * sub, 3)))
+        a_h = F[:, ::sub, :2] / (mass * (1 + k))[:, None, None] * 1e3
+        np.testing.assert_allclose(a_h, acc[:, step * per:(step + 1) * per, :2], rtol=1e-9, atol=1e-6)
+
+
+def _teacher(mc):
+    lv = draw(np.random.default_rng(0), len(mc), 1.0)
+    return Teacher(lv, np.c_[mc, mc], 140.0, seed=0)
+
+
+def test_teacher_promotes_and_demotes():
+    t = _teacher(np.linspace(-20, 140, 400))
+    m0 = t.m_star
+    ids = np.arange(WINDOW) * 4  # frontier-sourced
+    t.report(ids, np.ones(WINDOW, bool), np.full(WINDOW, 50.0), np.zeros(WINDOW))
+    assert t.m_star == m0 - STEP  # success ≥ PROMOTE: harder
+    t.report(ids, np.arange(WINDOW) < DEMOTE * WINDOW - 1, np.zeros(WINDOW), np.zeros(WINDOW))
+    assert t.m_star == m0  # success < DEMOTE: easier again
+    t.report(ids, np.arange(WINDOW) < (PROMOTE - 0.1) * WINDOW, np.zeros(WINDOW), np.zeros(WINDOW))
+    assert t.m_star == m0  # between: stays
+
+
+def test_plr_prefers_regret():
+    t = _teacher(np.full(64, 100.0))
+    ids = np.arange(64) * 4 + 1
+    margin = np.full(64, 100.0)
+    margin[:4] = -20.0  # four levels lost: the largest regret
+    t.report(ids, margin > 0, margin, np.zeros(64))
+    picks = t._replay(4000)
+    assert picks is not None
+    share = np.isin(picks, np.arange(4)).mean()
+    assert share > 0.5  # rank-based (β 0.3) with staleness 0.3: the four dominate
+    st = t.state()
+    t2 = _teacher(np.full(64, 100.0))
+    t2.load(st)
+    a, b = t2._replay(50), t._replay(50)
+    assert a is not None and b is not None and np.array_equal(a, b)  # a checkpoint resumes the teacher exactly
+
+
+def test_adr_widens_and_narrows():
+    from rl.teacher import ADR_STEP, ADR_WINDOW, LAM_MIN
+    t = _teacher(np.full(16, 50.0))
+    for _ in range(ADR_WINDOW):
+        t.adr_report(0, True)
+    assert math.isclose(t.lam[0], LAM_MIN + ADR_STEP)
+    for _ in range(ADR_WINDOW):
+        t.adr_report(0, False)
+    assert math.isclose(t.lam[0], LAM_MIN)
+
+
+def test_frontier_curve_bins_and_damage():
+    mc = np.array([2.0, 3.0, 7.0, 15.0, 30.0, 60.0, -5.0])
+    surv = np.array([0, 1, 1, 1, 1, 1, 0], float)
+    margin = np.array([-1.0, 5, 6, 10, 20, 50, -12])
+    fam = np.ones(7, int)
+    c = curve(mc, surv, margin, fam)
+    assert [b["survival"] for b in c["bins"]] == [0.5, 1.0, 1.0, 1.0, 1.0]
+    assert math.isclose(c["area"], 0.9) and c["infeasible_damage_mm"] == -12.0
+    lo, hi = wilson(5, 10)
+    assert lo < 0.5 < hi and math.isclose(lo, 0.2366, abs_tol=1e-3)
+
+
+def test_fixture_law_is_a_fit_output():
+    assert {"drive", "jq", "m_q", "inertia", "plate", "kf_lag", "machine", "box"} <= set(LAW)

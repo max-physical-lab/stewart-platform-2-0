@@ -1,13 +1,11 @@
-"""A trained actor as the host's Balance policy (host/modes.py: (t, estimate) -> pose), the same on the real host.
+"""A trained actor as the host's RL mode: host/modes.py Balance with the actor as its policy, the same on the real host.
 
-The actor (numpy, no torch at deploy: rl/sb3.py actor_weights) decides at
-100 Hz from what the env's actor saw: the host's filter estimate, the tilt
-and its rate, its last action. Between decisions the tilt advances every
-host tick under the held action with the Balancer's limits (rl/tilt.py),
-and the pose is the Balancer's family about the ball's pivot. Order as the
-env's (rl/kernels.py host_ticks): each tick the tilt advances with the held
-action; on every `per`-th tick, after it, the next action is computed from
-the estimate the host just predicted to that tick.
+The actor (numpy, no torch at deploy: rl/sb3.py actor_weights) decides at POLICY_HZ from what the env's actor
+sees (rl/obs.py): the host's filter estimate, the last H frames that reached the host (their readings, stamps,
+arrival), its own last A executed actions. Each decision a ∈ [−1, 1]⁶ is the shield's: clipped to the action
+box, the setpoint base + a·BOX held until the next (Balance adds the base). The host's safety on top
+(deployment: project() per tick, host/wallgate.py) is the host's, not the actor's. Order as the env's: the
+decision every `per`-th tick from the estimate the host has just predicted to it.
 """
 
 from __future__ import annotations
@@ -17,14 +15,17 @@ from pathlib import Path
 
 import numpy as np
 
-from .tilt import LIFT, SLEW, S_MIN, advance, pose_of
-
-PER = 8  # host ticks per decision (800 Hz host, 100 Hz policy)
+from .obs import ACTOR, A, H, actor as actor_obs
+from .region import BOX, INTERIM
 
 
 class Actor:
-    def __init__(self, layers: list[tuple[np.ndarray, np.ndarray]], act: str = "tanh"):
-        self.layers, self.act = layers, act
+    def __init__(self, layers: list[tuple[np.ndarray, np.ndarray]], act: str = "tanh", law: str | None = None, out: str = "clip",
+                 box=None):
+        """law: the stamp of the RL law it was trained on (rl/law.py); out: the head's squashing, "clip" (PPO's mean,
+        clipped by the env) or "tanh" (SAC's deterministic action)."""
+        self.layers, self.act, self.law, self.out = layers, act, law, out
+        self.box = BOX.copy() if box is None else np.asarray(box, float)  # the region it was trained in (rl/region.py)
 
     def __call__(self, obs: np.ndarray) -> np.ndarray:
         x = obs[..., :self.layers[0][0].shape[1]]  # the actor's part (the env appends the critic's)
@@ -32,47 +33,69 @@ class Actor:
             x = x @ W.T + b
             if i < len(self.layers) - 1:
                 x = np.tanh(x) if self.act == "tanh" else np.maximum(x, 0.0)
-        return np.clip(x, -1.0, 1.0)
+        return np.tanh(x) if self.out == "tanh" else np.clip(x, -1.0, 1.0)
 
     def save(self, path: Path) -> None:
-        path.write_text(json.dumps({"act": self.act, "layers": [[W.tolist(), b.tolist()] for W, b in self.layers]}))
+        path.write_text(json.dumps({"law": self.law, "act": self.act, "out": self.out, "box": self.box.tolist(),
+                                    "layers": [[W.tolist(), b.tolist()] for W, b in self.layers]}))
 
     @classmethod
     def load(cls, path: Path) -> Actor:
         d = json.loads(Path(path).read_text())
-        if isinstance(d, list):  # the first format: tanh layers only
-            d = {"act": "tanh", "layers": d}
-        return cls([(np.array(W), np.array(b)) for W, b in d["layers"]], d["act"])
+        return cls([(np.array(W), np.array(b)) for W, b in d["layers"]], d["act"], d.get("law"), d.get("out", "clip"),
+                   d.get("box", INTERIM.tolist()))  # actors saved before the box was recorded: the interim one
+
+    def check(self, law: dict) -> Actor:
+        """Refused unless trained on this law (the machine it will drive: rl/law.py's stamp)."""
+        if self.law != law["inputs"]:
+            raise RuntimeError(f"the actor was trained on law {self.law}, the machine's law is {law['inputs']}: retrain (rl.train)")
+        if not np.array_equal(self.box, BOX):
+            raise RuntimeError(f"the actor was trained in the region {self.box.tolist()}, the shield's is {BOX.tolist()} (rl/region.py "
+                               "REGION): retrain")
+        return self
 
 
-class RLBalancer:
-    """Policy for host/modes.py Balance: (t, estimate) -> pose relative to the base (mm, deg)."""
+class _KF:
+    """One estimate in rl/obs.py actor's Batch shape."""
 
-    def __init__(self, actor: Actor, pivot_mm, cap_deg: float, per: int = PER):
-        self.actor, self.c, self.per = actor, np.asarray(pivot_mm, float), per
-        self.cap_sin = float(np.sin(np.radians(cap_deg)))
-        self.zero = np.zeros(6)
+    def __init__(self, est: dict):
+        ok = bool(est.get("ok"))
+        self.ok = np.array([ok])
+        self.x = np.zeros((1, 2, 3))
+        self.P = np.zeros((1, 3, 3))
+        if ok:
+            self.x[0, :, 0], self.x[0, :, 1], self.x[0, :, 2] = est["pos"], est["vel"], est["bias"]
+            self.P[0, 0, 0] = est["sigma"] ** 2
+
+
+class RLPose:
+    """host/modes.py Policy: (t, estimate) -> pose relative to the base (mm, deg); `attach(mode)` gives it the mode's frames."""
+
+    def __init__(self, actor: Actor, per: int, law: dict | None = None):
+        self.actor, self.per = (actor if law is None else actor.check(law)), per
+        self.mode = None
         self.reset()
 
-    def reset(self, t: float | None = None) -> None:
-        self.n, self.w, self.a = np.zeros(2), np.zeros(2), np.zeros(2)
-        self.t, self.count = t, 0
+    def attach(self, mode) -> None:
+        self.mode = mode
 
-    def obs(self, est: dict) -> np.ndarray:
-        o = np.zeros(14)
-        if est.get("ok"):
-            o[0:2], o[2:4], o[4:6] = est["pos"] / 100, est["vel"] / 500, est["bias"] / 500
-            o[6], o[7] = est["sigma"] / 10, 1.0
-        o[8:10], o[10:12], o[12:14] = self.n / self.cap_sin, self.w / np.radians(SLEW), self.a
+    def reset(self, t: float | None = None) -> None:
+        del t
+        self.acts, self.count, self.target = np.zeros((A, 6)), 0, np.zeros(6)
+
+    def obs(self, t: float, est: dict) -> np.ndarray:
+        hist = np.zeros((1, H, 4))
+        frames = [f for f in (self.mode.frames if self.mode is not None else []) if f.xy is not None and f.ready <= t][-H:]
+        for j, f in enumerate(frames):
+            hist[0, H - len(frames) + j] = f.t, f.ready, f.xy[0], f.xy[1]
+        o = np.zeros((1, ACTOR), np.float32)
+        actor_obs(o, _KF(est), np.array([0]), hist, np.array([t]), self.acts[None])
         return o
 
     def __call__(self, t: float, est: dict) -> np.ndarray:
-        dt = 0.0 if self.t is None else t - self.t
-        self.t = t
-        s = float(np.hypot(*est["pos"])) if est.get("ok") else 0.0
-        if dt > 0:
-            advance(self.n, self.w, float(self.a[0]), float(self.a[1]), s, dt, self.cap_sin, SLEW, LIFT, S_MIN)
-        self.count += 1
         if self.count % self.per == 0:
-            self.a = self.actor(self.obs(est)[None].astype(np.float32).astype(np.float64))[0]
-        return pose_of(float(self.n[0]), float(self.n[1]), self.c, self.zero, np.empty(6))
+            a = self.actor(self.obs(t, est).astype(np.float64))[0]
+            self.acts[:-1], self.acts[-1] = self.acts[1:], a
+            self.target = a * BOX
+        self.count += 1
+        return self.target

@@ -1,22 +1,18 @@
-"""Balance as a Gymnasium vector env: the host's view in, a tilt rate out, the RL model in between.
+"""Balance as a Gymnasium vector env: the host's view in, a 6-D pose setpoint out, the RL model in between.
 
-Per step (100 Hz) for the whole batch: the host's 8 ticks (rl/kernels.py
-host_ticks: frames → the host's own filter → the Balancer's tilt limits →
-setpoints), the actuator inputs (`controls`), one `mujoco.rollout` call over
-every env (24 substeps each, its thread pool; each env its physics variant,
-rl/dr.py), the camera's frames (`expose`). No per-env Python in a step;
-resets are vectorized over the envs that end.
+Per step (POLICY_HZ) for the whole batch, no per-env Python: the host's ticks (rl/kernels.py pose_ticks: frames →
+the host's filter and the raw camera history; the setpoint into the ring), the drive (rl/drivekern.py: the SERVO42D
+cascade on each crank → the plate's trajectory), the level's F(t) on the ball (rl/forcing.py), one
+`mujoco.rollout` over every env (its thread pool; each env its ball variant, rl/dr.py), the camera's frames
+(`expose`). Resets are vectorized over the envs that end.
 
-Observation (float32, OBS_ACTOR first: what the real host has; then the
-critic's privileged rest, asymmetric actor-critic):
-  actor  [est pos/100 mm, est vel/500 mm/s, est bias/500 mm/s², σ/10 mm, ok, n/sin cap, w/slew, last action] (14)
-  critic [true pos/100, true vel/500, plate tilt error vs setpoint (roll, pitch)/1°, level/1.5°, latency/40 ms,
-          noise/1 px, ω scale, inertia scale] (12)
-Action: tilt rate, a ∈ [−1, 1]² (rl/tilt.py). Reward: exp(−|e|²/2·10²) − 0.05|Δa|² − 0.02(|n|/sin cap)²,
-−20 when the ball leaves the plate (terminated). Episodes EPISODE s (truncated). Starts as balance/montecarlo.py
-draws them (balance/scenarios.py kinds): offset (≤ 90 mm, at rest), flick (200–600 mm/s), push (300–800 mm/s²
-for 0.2–0.8 s), drop (≤ 60 mm out, 10–40 mm up, ±141 mm/s).
-Autoreset: same step (gymnasium AutoresetMode.SAME_STEP); the ended envs' last observation is info["final_obs"].
+Action: a ∈ [−1, 1]⁶ → the setpoint base + a·BOX (rl/region.py; pose order x y z roll pitch yaw), held for the
+step. The shield: a is clipped to the box (the executed action, which the actor observes); the reward pays
+SHIELD per unit of clip. No rate limit, no slew, no braking rule: the drive model is the only limit.
+Reward (task, wear, safety only): ALIVE·(½ + ½·exp(−|e|²/2·SCALE_E²)) − WEAR·(the drives' torque use) − SHIELD·Σ|clip|;
+the ball off the plate ends the episode (terminated; the lost future is the penalty). Episodes EPISODE s
+(truncated: bootstrapped). Levels (rl/disturb.py) come from `teacher` (rl/teacher.py), which also hears how each
+ended (`report`). Observation: rl/obs.py (actor first, then the critic's privileged rest).
 """
 
 from __future__ import annotations
@@ -25,91 +21,117 @@ import json
 import time
 
 import gymnasium as gym
-import numba
 import mujoco
+import numba
 import numpy as np
 from gymnasium.vector import AutoresetMode
 from mujoco import rollout  # pyright: ignore[reportAttributeAccessIssue]  # the typings/ stubs lack mujoco.rollout
 
 from balance.camera import Camera
 
-from . import law as L
-from .dr import DRSpec, Episode, episode, physics
-from .kernels import FRAMES, RING, controls, expose, host_ticks, truth
+from . import law as L, obs as O
+from .cascade import constants
+from .disturb import Levels
+from .dr import DRSpec, adr, episode, physics
+from .drivekern import RING, drive, frame
+from .forcing import apply
+from .kernels import FRAMES, expose, pose_ticks, truth
 from .kf import Batch
 from .model import POSE_OF_JOINT, SI, SUBSTEPS, ball_of, build, home_qpos
-from .starts import Starts
-from .tilt import LIFT, SLEW, S_MIN
+from .region import BOX, unit
 
-OBS_ACTOR, OBS_CRITIC = 14, 12
-EPISODE = 5.0  # s
 POLICY_HZ = 100
-SCALE_E = 10.0  # mm: the reward's position scale
-OFF = 20.0  # penalty when the ball leaves
+EPISODE = 10.0  # s
+SCALE_E, ALIVE, WEAR, SHIELD = 20.0, 1.0, 0.2, 0.5
+RATE_BOX = 4.0  # boxes per second at full rate action (the "rate" family)
 
 
-class BalanceEnv(gym.vector.VectorEnv):
+class Fixed:
+    """The plainest teacher: fresh levels at one difficulty."""
+
+    def __init__(self, d: float = 0.5, duration: float = EPISODE):
+        self.d, self.duration = d, duration
+
+    def sample(self, k: int, rng: np.random.Generator) -> tuple[Levels, np.ndarray]:
+        from .disturb import draw
+        return draw(rng, k, self.d, self.duration), np.full(k, -1)
+
+    def report(self, ids, survived, margin, ret) -> None:
+        del ids, survived, margin, ret  # nothing to learn from
+
+
+class PoseEnv(gym.vector.VectorEnv):
     metadata = {"autoreset_mode": AutoresetMode.SAME_STEP}
 
     def __init__(self, num_envs: int = 64, law: dict | None = None, dr: DRSpec = DRSpec(), seed: int = 0, nthread: int = 1,
-                 episode_s: float = EPISODE):
-        self.law = L.load() if law is None else law
-        lw = self.law
-        self.num_envs, self.nthread = num_envs, nthread
+                 episode_s: float = EPISODE, teacher=None, action: str = "pose", tilt: dict | None = None):
+        """action "rate": a moves the held setpoint by a·RATE_BOX/POLICY_HZ boxes a step (clipped to the box; the
+        executed action = the setpoint / BOX); "tilt": the named ablation (rl/tilt.py: a 2-D tilt rate about the ball's pivot, integrated every
+        tick with its wrappers; `tilt` overrides its slew (deg/s), lift (× g), s_min (mm), cap (deg)); its executed
+        action in the observation is the tick's pose off the base / BOX."""
+        self.law = lw = L.load() if law is None else law
+        self.num_envs, self.nthread, B = num_envs, nthread, num_envs
         self.rng = np.random.default_rng(seed)
-        self.dr = dr
-        self.per, self.sub = int(lw["rate"] // POLICY_HZ), SUBSTEPS
-        self.tick = 1.0 / lw["rate"]
+        self.dr, self.teacher = dr, teacher or Fixed(duration=episode_s)
+        self.per, self.sub, self.tick = int(lw["rate"] // POLICY_HZ), SUBSTEPS, 1.0 / lw["rate"]
         self.steps_max = int(round(episode_s * POLICY_HZ))
-        self.draws = physics(dr, self.rng)
-        self.models = [build(lw, d) for d in self.draws]
-        self.omega_of = np.array([d.omega for d in self.draws])
-        self.inertia_of = np.array([d.inertia for d in self.draws])
+        self.models = [build(lw, d) for d in physics(dr, self.rng)]
+        self.balls = [ball_of(lw, d) for d in physics(dr, np.random.default_rng(seed))]  # the same draws (same seed)
         m = self.models[0]
         self.datas = [mujoco.MjData(m) for _ in range(nthread)]
         self.runner = rollout.Rollout(nthread=nthread) if nthread > 1 else None
-        numba.set_num_threads(max(1, min(nthread, numba.config.NUMBA_NUM_THREADS)))  # the kernels' prange over envs  # pyright: ignore[reportPrivateImportUsage, reportAttributeAccessIssue]  -- numba fills config at import (no stub)
-        self.spec_state = mujoco.mjtState.mjSTATE_FULLPHYSICS
-        self.nstate = mujoco.mj_stateSize(m, self.spec_state)
+        numba.set_num_threads(max(1, min(nthread, numba.config.NUMBA_NUM_THREADS)))  # pyright: ignore[reportPrivateImportUsage, reportAttributeAccessIssue]  -- numba fills config at import (no stub)
+        self.sspec = mujoco.mjtState.mjSTATE_FULLPHYSICS
         self.cspec = int(mujoco.mjtState.mjSTATE_CTRL | mujoco.mjtState.mjSTATE_XFRC_APPLIED)
-        self.ball_body = m.body("ball").id
-        self.ball_qadr, self.ball_dadr = m.joint("ball").qposadr[0], m.joint("ball").dofadr[0]
-        self.base = np.asarray(lw["base"], float)
-        self.c = np.asarray(lw["pivot"], float)
-        self.cap_sin = float(np.sin(np.radians(lw["cap"])))
+        self.xcol = m.nu + 6 * m.body("ball").id
+        self.base, self.box = np.asarray(lw["base"], float), BOX
         pl = lw["plate"]
-        self.center, self.top = np.asarray(pl["center"], float), float(pl["top"])
+        self.center, self.top, self.R = np.asarray(pl["center"], float), float(pl["top"]), float(pl["radius"])
         self.ball = ball_of(lw)
         self.rb = self.ball.radius * 1e3
-        cam = Camera(json.loads((L.ASSETS / "rig.json").read_text()))
-        self.fps = float(json.loads((L.ASSETS / "rig.json").read_text())["camera"]["fps"])
+        rig = json.loads((L.ASSETS / "rig.json").read_text())
+        cam = Camera(rig)
+        self.fps = float(rig["camera"]["fps"])
         z_ball = self.center[2] + self.base[2] + self.top + self.rb
-        self.mm_per_px = float(abs((z_ball - cam.eye[2]) / cam.dir[2]) / cam.f)
-        self.delay0 = np.array([lw["dofs"][n]["delay"] for n in ("x", "y", "z", "yaw", "pitch", "roll")])
-        B = num_envs
-        self.template = np.empty(self.nstate)
+        self.cam_dist = float(abs((z_ball - cam.eye[2]) / cam.dir[2]))
+        self.mm_per_px = self.cam_dist / cam.f
+        self.c = constants(lw)
+        self.jq, self.jx = frame(lw)
+        self.m_pose = np.asarray(lw["inertia"], float)
         d = mujoco.MjData(m)
         d.qpos[:] = home_qpos(m, self.base)
         mujoco.mj_forward(m, d)
-        mujoco.mj_getState(m, d, self.template, self.spec_state)
+        self.template = np.empty(mujoco.mj_stateSize(m, self.sspec))
+        mujoco.mj_getState(m, d, self.template, self.sspec)
         self.S = np.tile(self.template, (B, 1))
         self.U = np.zeros((B, self.per * self.sub, m.nu + 6 * m.nbody))
-        self.st = np.empty((B, self.per * self.sub, self.nstate))
+        self.st = np.empty((B, self.per * self.sub, len(self.template)))
         self.kf = Batch.new(B)
-        self.n, self.w, self.expd = np.zeros((B, 2)), np.zeros((B, 2)), np.zeros((B, 2))
-        self.ring = np.tile(self.base, (B, RING, 1))
-        self.fq, self.fn = np.zeros((B, FRAMES, 4)), np.zeros(B, np.int64)
+        self.expd, self.ring = np.zeros((B, 2)), np.tile(self.base, (B, RING, 1))
+        self.fq, self.fn, self.hist = np.zeros((B, FRAMES, 4)), np.zeros(B, np.int64), np.zeros((B, O.H, 4))
         self.nexp, self.tick0, self.steps = np.zeros(B), np.zeros(B, np.int64), np.zeros(B, np.int64)
-        self.last = np.zeros((B, 2))
-        self.ep = Episode()
+        self.q, self.qd, self.load = np.zeros((B, 6)), np.zeros((B, 6)), np.zeros(B)
+        self.acts = np.zeros((B, O.A, 6))
+        self.ep = episode(dr, self.rng, B, len(self.models), self.cam_dist)
         self.delays, self.noise_mm = np.zeros((B, 6)), np.zeros(B)
-        self.starts = Starts(self, self.rng)
+        self.lv, self.ids, self.ou = Levels.empty(B), np.full(B, -1), np.zeros((B, 2))
+        self.mass, self.kball = np.full(B, self.ball.mass), np.full(B, self.ball.k)
+        self.emax, self.ret, self.prev = np.zeros(B), np.zeros(B), np.zeros((B, 2))
         self.models_env: list = [m] * B
-        self.prev_pos = np.zeros((B, 2))
+        self.adr_axis = np.full(B, -1)
         self.prof: dict | None = None
         self._t = 0.0
-        self.single_observation_space = gym.spaces.Box(-np.inf, np.inf, (OBS_ACTOR + OBS_CRITIC,), np.float32)
-        self.single_action_space = gym.spaces.Box(-1.0, 1.0, (2,), np.float32)
+        self.single_observation_space = gym.spaces.Box(-np.inf, np.inf, (O.ACTOR + O.CRITIC,), np.float32)
+        self.action = action
+        self.held = np.zeros((B, 6))
+        self.terms, self.nterm = np.zeros(3), 0  # the reward's terms summed over live env-steps (rl/diag.py drains them)
+        if action == "tilt":
+            from .tilt import LIFT, SLEW, S_MIN
+            t = {"slew": SLEW, "lift": LIFT, "s_min": S_MIN, "cap": float(min(BOX[3], BOX[4])), **(tilt or {})}
+            self.tilt_args = (float(np.sin(np.radians(t["cap"]))), float(t["slew"]), float(t["lift"]), float(t["s_min"]))
+            self.pivot = np.array([0.0, 0.0, self.top + (1 + self.ball.k) * self.rb])
+            self.tn, self.tw = np.zeros((B, 2)), np.zeros((B, 2))
+        self.single_action_space = gym.spaces.Box(-1.0, 1.0, (2 if action == "tilt" else 6,), np.float32)
         self.observation_space = gym.vector.utils.batch_space(self.single_observation_space, B)
         self.action_space = gym.vector.utils.batch_space(self.single_action_space, B)
 
@@ -118,84 +140,128 @@ class BalanceEnv(gym.vector.VectorEnv):
         if not len(idx):
             return
         k = len(idx)
-        ep = episode(self.dr, self.rng, k, len(self.models))
-        if not len(self.ep.latency):
-            self.ep = episode(self.dr, self.rng, self.num_envs, len(self.models))
-        for f in ("latency", "noise_px", "level", "stamp", "ddelay", "variant"):
+        ep = episode(self.dr, self.rng, k, len(self.models), self.cam_dist)
+        lam = getattr(self.teacher, "lam", None)
+        if lam is not None and self.dr.on:
+            from .teacher import P_BOUNDARY
+            self.adr_axis[idx] = adr(ep, self.dr, lam, self.rng, P_BOUNDARY)
+        for f in ("latency", "noise_px", "level", "stamp", "ddelay", "variant", "cam_bias", "drop", "drive"):
             getattr(self.ep, f)[idx] = getattr(ep, f)
-        self.delays[idx] = np.maximum(0.0, self.delay0 + ep.ddelay)
+        self.delays[idx] = np.maximum(0.0, self.c["td"] + ep.ddelay)
         self.noise_mm[idx] = ep.noise_px * self.mm_per_px
         for i, v in zip(idx.tolist(), ep.variant.tolist()):
             self.models_env[i] = self.models[v]
+            self.mass[i], self.kball[i] = self.balls[v].mass, self.balls[v].k
+        lv, ids = self.teacher.sample(k, self.rng)
+        self.lv.put(idx, lv)
+        self.ids[idx], self.ou[idx] = ids, 0.0
         self.kf.reset(idx, 0.0)
-        self.n[idx], self.w[idx], self.expd[idx] = 0.0, 0.0, self.base[3:5]
-        self.ring[idx] = self.base
-        self.fn[idx], self.tick0[idx], self.steps[idx], self.last[idx] = 0, 0, 0, 0.0
+        self.expd[idx], self.ring[idx] = self.base[3:5], self.base
+        self.fn[idx], self.hist[idx], self.tick0[idx], self.steps[idx] = 0, 0.0, 0, 0
+        self.acts[idx], self.emax[idx], self.ret[idx] = 0.0, 0.0, 0.0
+        self.held[idx] = 0.0
+        if self.action == "tilt":
+            self.tn[idx], self.tw[idx] = 0.0, 0.0
         self.nexp[idx] = self.rng.uniform(0, 1 / self.fps, k)
-        self.S[idx] = self.template
         pose = np.tile(self.base, (k, 1))
         pose[:, 3:5] += ep.level
-        self.S[idx, 1:7] = pose[:, POSE_OF_JOINT] * SI[POSE_OF_JOINT]
-        self.starts.place(idx, pose)
-        self.prev_pos[idx] = self._truth(idx)[0]
+        off = (pose - self.base) * np.array([1e-3, 1e-3, 1e-3, *np.radians([1.0, 1.0, 1.0])])
+        self.q[idx], self.qd[idx] = off @ self.jq.T, 0.0
+        S = np.tile(self.template, (k, 1))
+        S[:, 1:7] = pose[:, POSE_OF_JOINT] * SI[POSE_OF_JOINT]
+        r, p = np.radians(pose[:, 3]), np.radians(pose[:, 4])
+        cr, sr, cp, sp = np.cos(r), np.sin(r), np.cos(p), np.sin(p)
+        Rm = np.stack([np.stack([cp, sp * sr, sp * cr], -1), np.stack([0 * r, cr, -sr], -1), np.stack([-sp, cp * sr, cp * cr], -1)], 1)
+        local = np.c_[lv.x0, np.full(k, self.top + self.rb)]
+        world = self.center + pose[:, :3] + np.einsum("kij,kj->ki", Rm, local)
+        qa, da = 1 + 6, 1 + self.models[0].nq + 6  # the ball's free joint after the plate's six
+        S[:, qa:qa + 3], S[:, qa + 3:qa + 7] = world * 1e-3, [1.0, 0, 0, 0]
+        S[:, da:da + 6] = 0.0
+        S[:, da:da + 2] = np.einsum("kij,kj->ki", Rm[:, :2, :2], lv.v0) * 1e-3
+        self.S[idx] = S
+        self.prev[idx] = self._truth(idx)[0]
 
     def reset(self, *, seed: int | None = None, options=None):
+        del options  # the gymnasium signature; this env takes none
         if seed is not None:
             self.rng = np.random.default_rng(seed)
-            self.starts.rng = self.rng
-        self.ep = Episode()
         self._reset_envs(np.arange(self.num_envs))
         return self._obs(np.arange(self.num_envs)), {}
 
     # -- the step --------------------------------------------------------------------------------
     def _truth(self, idx) -> tuple[np.ndarray, np.ndarray]:
-        """(plate-frame ball xy mm, gap mm) from S."""
         out = truth(self.S[idx], 1, self.center, self.top, self.rb, np.empty((len(idx), 3)))
         return out[:, :2], out[:, 2]
 
     def step(self, actions):
         clock = self._clock
         clock(None)
-        a = np.clip(np.asarray(actions, float), -1.0, 1.0)
-        B, lw = self.num_envs, self.law
-        kfa = self.kf.args()
-        host_ticks(a, self.tick0, self.per, self.tick, self.ball.k, lw["kf_lag"], self.cap_sin, SLEW, LIFT, S_MIN,
-                   self.c, self.base, self.n, self.w, self.expd, self.ring, self.fq, self.fn, kfa)
-        clock("host")
-        nu = self.models[0].nu
-        controls(self.ring, self.tick0, self.per, self.sub, self.tick, self.delays, self.ep.level, POSE_OF_JOINT, SI,
-                 self.U[:, :, :nu])
-        self.starts.forces(self.U, nu)
-        clock("controls")
-        if self.runner is not None:
-            self.runner.rollout(self.models_env, self.datas, self.S, self.U, control_spec=self.cspec, skip_checks=True, nstep=self.U.shape[1], state=self.st)
+        raw = np.asarray(actions, float)
+        a = np.clip(raw, -1.0, 1.0)
+        B, c = self.num_envs, self.c
+        if self.action == "tilt":
+            from .tilt import host_ticks
+            host_ticks(a, self.tick0, self.per, self.tick, self.ball.k, self.law["kf_lag"], *self.tilt_args, self.pivot,
+                       self.base, self.tn, self.tw, self.expd, self.ring, self.fq, self.fn, self.hist, self.kf.args())
+            a = unit(self.ring[np.arange(B), (self.tick0 + self.per - 1) % RING] - self.base)
+            raw = a
         else:
-            rollout.rollout(self.models_env, self.datas[0], self.S, self.U, control_spec=self.cspec, skip_checks=True, nstep=self.U.shape[1], state=self.st)
+            if self.action == "rate":
+                self.held = np.clip(self.held + a * RATE_BOX / POLICY_HZ, -1.0, 1.0)
+                raw = a = self.held.copy()
+            pose_ticks(self.base + a * self.box, self.tick0, self.per, self.tick, self.ball.k, self.law["kf_lag"], self.expd,
+                       self.ring, self.fq, self.fn, self.hist, self.kf.args())
+        clock("host")
+        ds = self.ep.drive
+        drive(self.ring, self.tick0, self.per, self.sub, self.tick, self.base, self.ep.level, self.jq, self.jx, self.q, self.qd,
+              self.delays, c["kp"] * ds[:, 0], c["kv"] * ds[:, 1], c["vcap"], c["amax"], c["dw"], c["acc_t"], c["brk_t"],
+              c["minv"], ds[:, 2].copy(), ds[:, 3].copy(), c["g"], c["n_gear"], c["j0"], POSE_OF_JOINT, SI, self.m_pose,
+              self.U, self.load)
+        F = apply(self.lv, self.tick0, self.per, self.sub, self.tick, self.ou, self.mass, self.kball,
+                  np.empty((B, self.per * self.sub, 3)))
+        self.U[:, :, self.xcol:self.xcol + 3] = F
+        clock("drive")
+        kw = {"control_spec": self.cspec, "skip_checks": True, "nstep": self.U.shape[1], "state": self.st}
+        if self.runner is not None:
+            self.runner.rollout(self.models_env, self.datas, self.S, self.U, **kw)
+        else:
+            rollout.rollout(self.models_env, self.datas[0], self.S, self.U, **kw)
         clock("physics")
-        st = self.st
-        self.S = st[:, -1].copy()
-        rz = self.rng.standard_normal((B, 8, 2))
-        expose(st, 1, self.tick0, self.tick / self.sub, self.nexp, self.fps, self.ep.latency, self.ep.stamp, self.noise_mm,
-               lw["belief_lag"], self.tick, self.ring, self.center, self.top, self.rb, rz, self.fq, self.fn)
+        self.S = self.st[:, -1].copy()
+        expose(self.st, 1, self.tick0, self.tick / self.sub, self.nexp, self.fps, self.ep.latency, self.ep.stamp,
+               self.noise_mm, self.ep.cam_bias, self.ep.drop, self.rng.uniform(size=(B, 8)), self.law["belief_lag"],
+               self.tick, self.ring, self.center, self.top, self.rb, self.rng.standard_normal((B, 8, 2)), self.fq, self.fn)
         clock("camera")
         self.tick0 += self.per
         self.steps += 1
-        self.starts.events()
+        self.acts[:, :-1], self.acts[:, -1] = self.acts[:, 1:], a
         pos, gap = self._truth(np.arange(B))
         e = np.hypot(pos[:, 0], pos[:, 1])
-        off = (e > self.law["plate"]["radius"]) | (gap < -self.rb)
-        rew = np.exp(-(e / SCALE_E) ** 2 / 2) - 0.05 * np.sum((a - self.last) ** 2, 1) - 0.02 * (np.hypot(*self.n.T) / self.cap_sin) ** 2
-        rew = np.where(off, -OFF, rew)
-        self.last = a
+        self.emax = np.maximum(self.emax, e)
+        off = (e > self.R) | (gap < -self.rb)
+        alive, wear, shield = ALIVE * (0.5 + 0.5 * np.exp(-(e / SCALE_E) ** 2 / 2)), WEAR * self.load, SHIELD * np.abs(raw - a).sum(1)
+        rew = np.where(off, 0.0, alive - wear - shield)
+        on = ~off
+        self.terms += (alive[on].sum(), wear[on].sum(), shield[on].sum())
+        self.nterm += int(on.sum())
+        self.ret += rew
         trunc = (self.steps >= self.steps_max) & ~off
         obs = self._obs(np.arange(B), pos)
-        self.prev_pos = pos
+        self.prev = pos
         info: dict = {}
         clock("reward_obs")
         done = np.flatnonzero(off | trunc)
         if len(done):
-            info["final_obs"] = obs[done].copy()
-            info["final_idx"] = done
+            info["final_obs"], info["final_idx"] = obs[done].copy(), done
+            info["episode"] = {"id": self.ids[done].copy(), "survived": trunc[done].copy(), "margin": self.R - self.emax[done],
+                               "ret": self.ret[done].copy(), "len": self.steps[done].copy(), "load": self.load[done].copy()}
+            ep = info["episode"]
+            self.teacher.report(ep["id"], ep["survived"], ep["margin"], ep["ret"])
+            adr_report = getattr(self.teacher, "adr_report", None)
+            if adr_report is not None:
+                for i, ok in zip(done.tolist(), ep["survived"].tolist()):
+                    if self.adr_axis[i] >= 0:
+                        adr_report(int(self.adr_axis[i]), bool(ok))
             self._reset_envs(done)
             obs[done] = self._obs(done)
         clock("reset")
@@ -211,31 +277,15 @@ class BalanceEnv(gym.vector.VectorEnv):
         self._t = now
 
     def _obs(self, idx, pos=None) -> np.ndarray:
-        k = self.kf
         idx = np.asarray(idx)
         if pos is None:
             pos = self._truth(idx)[0]
-        ok = k.ok[idx]
-        o = np.zeros((len(idx), OBS_ACTOR + OBS_CRITIC), np.float32)
-        x = k.x[idx]
-        o[:, 0:2] = np.where(ok[:, None], x[:, :, 0] / 100, 0)
-        o[:, 2:4] = np.where(ok[:, None], x[:, :, 1] / 500, 0)
-        o[:, 4:6] = np.where(ok[:, None], x[:, :, 2] / 500, 0)
-        o[:, 6] = np.where(ok, np.sqrt(np.maximum(k.P[idx, 0, 0], 0)) / 10, 0)
-        o[:, 7] = ok
-        o[:, 8:10] = self.n[idx] / self.cap_sin
-        o[:, 10:12] = self.w[idx] / (SLEW * np.pi / 180)
-        o[:, 12:14] = self.last[idx]
-        c = OBS_ACTOR
-        o[:, c:c + 2] = pos / 100
-        o[:, c + 2:c + 4] = (pos - self.prev_pos[idx]) * POLICY_HZ / 500
-        sp = self.ring[idx, (self.tick0[idx] - 1) % RING]
-        tilt = self.S[idx][:, [6, 5]] / SI[3]  # plate joints roll, pitch (deg)
-        o[:, c + 4:c + 6] = tilt - sp[:, 3:5] - self.ep.level[idx]
-        o[:, c + 6:c + 8] = self.ep.level[idx] / 1.5
-        o[:, c + 8] = self.ep.latency[idx] / 0.04
-        o[:, c + 9] = self.ep.noise_px[idx]
-        v = self.ep.variant[idx]
-        o[:, c + 10] = self.omega_of[v]
-        o[:, c + 11] = self.inertia_of[v]
+        o = np.zeros((len(idx), O.ACTOR + O.CRITIC), np.float32)
+        t_now = self.tick0[idx] * self.tick
+        O.actor(o, self.kf, idx, self.hist[idx], t_now, self.acts[idx])
+        pose = self.S[idx][:, 1:7]  # joint order, SI
+        pose_off = np.empty((len(idx), 6))
+        pose_off[:, POSE_OF_JOINT] = pose / SI[POSE_OF_JOINT]
+        O.critic(o, pos, (pos - self.prev[idx]) * POLICY_HZ, pose_off - self.base, self.box, self.ep, idx, self.ep.drive[idx],
+                 self.lv.take(idx), t_now, self.ou[idx])
         return o

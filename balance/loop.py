@@ -43,6 +43,7 @@ from .estimator import HISTORY, KFSpec
 from .kin import DEG
 from .plant import Plant
 from .sensor import CameraSpec, Sensor
+from .whatif import set_j0
 
 
 @dataclass
@@ -120,14 +121,17 @@ LAG_SEED = 0  # the machine fit_lag draws (as Live(seed=LAG_SEED) would its own)
 
 
 def fit_lag(ball, f: float = 4.0, amp: float = 3.0, settle: float = 0.5, cycles: int = 4,
-            seed: int = LAG_SEED, rate: float = RATE) -> dict:
+            seed: int = LAG_SEED, rate: float = RATE, servo: dict | None = None, j0: float | None = None) -> dict:
     """Roll sine at f Hz streamed by the host (rate Hz ticks) to a fresh live
     machine with `ball` (drawn from `seed` in host/live.py's order: magnets,
-    clocks, USB); the pose's phase -> τ = tan(−φ)/(2πf)."""
+    clocks, USB); the pose's phase -> τ = tan(−φ)/(2πf). `servo`, `j0`: a refit
+    machine's drive (Plant(servo=…), balance/whatif.py set_j0; ident/sim.py World)."""
     rng = np.random.default_rng(seed)
     abs0 = rng.uniform(0, 2 * np.pi, 6)  # Live.__init__'s, then _build's
     clocks, tim = machine_clocks(rng)
-    p = Plant(ball, clocks=clocks, abs0=abs0)
+    p = Plant(ball, clocks=clocks, abs0=abs0, servo=servo)
+    if j0 is not None:
+        set_j0(p, j0)
     machine, link = wired(p, tim, rng)
     host = Host(p.rig, rate)
     host.mode = Follow(lambda t: [0, 0, 0, amp * np.sin(2 * np.pi * f * t), 0, 0])

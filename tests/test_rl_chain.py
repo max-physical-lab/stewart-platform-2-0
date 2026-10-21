@@ -1,0 +1,28 @@
+"""The physical-alignment chain: a sysid refit → rl.fit → the law accepted, a stale actor and a changed input refused."""
+
+import json
+
+import pytest
+
+from balance.servo import load as servo_load
+from rl import fit
+from rl import law as L
+from rl.policy import Actor
+
+
+def test_refit_machine_chain(tmp_path):
+    p, fixed = servo_load()
+    refit = {"servo": {"kp": p["kp"] * 1.1, "td": p["td"] + 2e-4}, "j0": fixed["j0"] * 1.05}  # ident/sim.py World's shape
+    (tmp_path / "refit.json").write_text(json.dumps(refit))
+    out = tmp_path / "law.json"
+    fit.main(["--seeds", "1", "--duration", "0.5", "--servo", str(tmp_path / "refit.json"), "-o", str(out)])
+    law = L.load(out)  # accepted: stamped with the refit it was fitted on
+    assert law["machine"] == refit and law["inputs"] == L.inputs(refit, "golf")
+    assert law["inputs"] != L.inputs(None, "golf")  # the stock machine's stamp is another
+    Actor([], law=law["inputs"]).check(law)
+    with pytest.raises(RuntimeError, match="retrain"):
+        Actor([], law="stale").check(law)  # trained on another law
+    changed = {**law, "machine": {**refit, "j0": refit["j0"] * 1.01}}  # the machine moved since the fit
+    out.write_text(json.dumps(changed))
+    with pytest.raises(RuntimeError, match="rl.fit"):
+        L.load(out)

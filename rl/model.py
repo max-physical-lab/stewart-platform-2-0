@@ -1,23 +1,19 @@
-"""The RL physics: the plate on six pose joints driven by the fitted drive response, and the ball.
+"""The RL physics: the plate on six pose joints following the drive's trajectory, and the ball.
 
-Contact-reduced on purpose. In Balance the ball touches only the plate (an
-episode ends when it leaves), and a commanded path in the certified tilt
-family makes no proxy contact (tests/test_through.py
-test_commanded_motion_meets_no_proxy), so the legs enter only through the
-plate's response to its setpoint, which rl/fit.py measures on the full
-machine. Per pose DOF (slide x, y, z, then hinge yaw, pitch, roll at the pose
-origin: R = Rz·Ry·Rx = pose_rotation) a joint with armature M (the
-pose-space inertia at the base, drives reflected) and a position actuator
-kp = M·ω², kv = 2ζω·M: per DOF exactly the fitted second-order response,
-and the ball's reaction meets the machine's inertia. The setpoint's delay is
-the env's (rl/env.py), so it can be drawn per env.
+Contact-reduced on purpose. In Balance the ball touches only the plate (an episode ends when it leaves), and
+the action region is certified clear of every proxy contact (rl/region.py), so the legs enter only through
+the plate's motion, which the drive model (rl/cascade.py: the SERVO42D cascade on each crank, the cranks
+coupled through the machine's inertia, fitted and validated on the full machine by rl/fit.py) produces and
+rl/drivekern.py streams in as each substep's inputs. Per pose DOF (slide x, y, z, then hinge yaw, pitch, roll
+at the pose origin: R = Rz·Ry·Rx = pose_rotation) a joint with armature M (the pose-space inertia at the
+base), a stiff position actuator (kp = M·ω_t², kv = 2M·ω_t: the tracker) and a motor (the feedforward force
+M·ẍ). The ball's reaction on the plate (46 g on ~5 kg of reflected inertia) is not fed back to the drive.
 
-The plate's collider is the full model's (cylinder, rl/fit.py `plate`); the
-ball is balance/ball.py add_ball's (its contact solref, solimp, condim 6,
-the elliptic cone, friction), unparked. Air: MuJoCo's ellipsoid fluid model
-with the blunt-drag coefficient = Cd (½ρ·Cd·A·|v|·v, ball.py's drag) and no
-viscosity; the Magnus term of the ellipsoid model stands in for ball.py's.
-Units: MuJoCo's (m, rad); ctrl = the pose in m, rad.
+The plate's collider is the full model's (cylinder, rl/fit.py `plate`); the ball is balance/ball.py
+add_ball's (its contact solref, solimp, condim 6, the elliptic cone, friction), unparked. Air: MuJoCo's
+ellipsoid fluid model with the blunt-drag coefficient = Cd (½ρ·Cd·A·|v|·v, ball.py's drag) and no viscosity;
+the Magnus term of the ellipsoid model stands in for ball.py's.
+Units: MuJoCo's (m, rad); ctrl = [tracker targets (SI), feedforward forces (N, N·m)] in joint order.
 """
 
 from __future__ import annotations
@@ -29,6 +25,8 @@ import numpy as np
 
 from balance.ball import AIR, BALLS, Ball, add_ball, unpark
 
+from .drivekern import OMEGA_T
+
 MM = 1e-3
 SUBSTEPS = 2  # MuJoCo steps per host tick (800 Hz → 6.25e-4 s); 3 with implicitfast fits the full machine no better (rl.fidelity A/B)
 JOINTS = (("x", 0, [1, 0, 0]), ("y", 1, [0, 1, 0]), ("z", 2, [0, 0, 1]),  # (name, pose index, axis)
@@ -39,21 +37,21 @@ SI = np.array([MM, MM, MM, np.pi / 180, np.pi / 180, np.pi / 180])  # pose units
 
 @dataclass(frozen=True)
 class Draw:
-    """One env's physics off the law's nominal (domain randomization: rl/dr.py)."""
-    omega: float = 1.0  # × every DOF's ω
-    zeta: float = 1.0  # × ζ
-    inertia: float = 1.0  # × M (plate mass/inertia, J0)
+    """One model variant's ball off the nominal (domain randomization: rl/dr.py; the drive's draws are per env
+    arrays, rl/dr.py `drive`)."""
     ball_mass: float = 1.0
     ball_k: float = 1.0  # × the ball's inertia ratio k
     mu: float = 1.0  # × sliding friction
     roll: float = 1.0  # × rolling resistance
     cd: float = 1.0  # × drag
+    restitution: float = 1.0  # × e
+    spin: float = 1.0  # × torsional friction
 
 
 def ball_of(law: dict, draw: Draw = Draw()) -> Ball:
     b = BALLS[law["ball"]]
     return replace(b, mass=b.mass * draw.ball_mass, k=b.k * draw.ball_k, mu=b.mu * draw.mu, roll=b.roll * draw.roll,
-                   cd=b.cd * draw.cd)
+                   cd=b.cd * draw.cd, restitution=min(0.99, b.restitution * draw.restitution), spin=b.spin * draw.spin)
 
 
 def build(law: dict, draw: Draw = Draw(), substeps: int = SUBSTEPS, euler: bool = True) -> mujoco.MjModel:
@@ -67,17 +65,17 @@ def build(law: dict, draw: Draw = Draw(), substeps: int = SUBSTEPS, euler: bool 
     pl = law["plate"]
     plate = spec.worldbody.add_body(name="plate", pos=[c * MM for c in pl["center"]])
     plate.gravcomp = 1  # the drives hold its weight (their sag: 0.03 mm, host/dynamics.py sag)
-    M = np.array(law["inertia"]) * draw.inertia  # pose order
+    M = np.array(law["inertia"])  # pose order
     for name, k, axis in JOINTS:
         kind = mujoco.mjtJoint.mjJNT_SLIDE if k < 3 else mujoco.mjtJoint.mjJNT_HINGE
         plate.add_joint(name=name, type=kind, axis=axis, armature=float(M[k]))
     plate.add_geom(name="plate", type=mujoco.mjtGeom.mjGEOM_CYLINDER, size=[pl["radius"] * MM, pl["half"] * MM, 0],
                    pos=[0, 0, pl["z"] * MM], mass=1e-6)  # its mass and inertia are in the armature
     for name, k, _ in JOINTS:
-        f = law["dofs"][("x", "y", "z", "roll", "pitch", "yaw")[k]]
-        om, ze = f["omega"] * draw.omega, f["zeta"] * draw.zeta
         a = spec.add_actuator(name=name, target=name, trntype=mujoco.mjtTrn.mjTRN_JOINT)
-        a.set_to_position(kp=float(M[k] * om ** 2), kv=float(2 * ze * om * M[k]))
+        a.set_to_position(kp=float(M[k] * OMEGA_T ** 2), kv=float(2 * OMEGA_T * M[k]))
+    for name, _, _ in JOINTS:
+        spec.add_actuator(name=name + "_ff", target=name, trntype=mujoco.mjtTrn.mjTRN_JOINT)  # motor, gear 1
     b = ball_of(law, draw)
     add_ball(spec, b)
     g = spec.geom("ball")

@@ -1,4 +1,4 @@
-"""The RL policy's action set: the Balancer's own pose family, streamed at the host rate.
+"""Ablation: the tilt-rate action family (phase 1's Balancer pose family and its wrappers), streamed at the host rate.
 
 The policy never commands a free pose. It commands the rate at which the
 plate's normal tilts, n = (sin pitch, −sin roll·cos pitch) (balance/control.py
@@ -16,6 +16,8 @@ Balancer's limits on its rate w (balance/control.py `_call_py`):
 - θ̈ ≤ lift·g/max(s, s_min): the rate changes by at most θ̈·dt (the ball
   s mm out must not be thrown off a plate falling faster than g);
 - n integrates and is clipped at sin(cap).
+In the Balancer's own units (a = n·g/(1+k), its w = ṅ·g/(1+k)) these are its
+operations; tests/test_rl_parts.py drives both with the same rate commands.
 These keep the tilt continuous (the drives follow it: the region the RL
 drive model is fitted and validated in, rl/fit.py).
 
@@ -31,13 +33,22 @@ import numpy as np
 
 from balance.estimator import G_MM
 from balance.kinkernel import DEG
+from host.rate import RATE
 from source.jitcache import fresh
+
+from .kernels import RING, ball_accel
+from .kf import correct, predict
 
 fresh(__file__)
 
-SLEW = 100.0  # deg/s: the Balancer's ControlSpec.slew
-LIFT = 0.5  # × g: ControlSpec.lift
-S_MIN = 10.0  # mm: ControlSpec.s_min
+# The ablation's wrapper settings (docs/rl.md: each is a named ablation, never the RL stack's default): the
+# values phase 1's Balancer used, so the ablation reproduces the old env; the RL stack itself reads none of them.
+SLEW, LIFT, S_MIN = 100.0, 0.5, 10.0  # deg/s, × g, mm
+TILT_MAX = 12.0  # deg
+POLICY_HZ = 100  # decisions per second (the camera gives 120 frames/s)
+PER = int(round(RATE / POLICY_HZ))  # host ticks per decision
+if PER * POLICY_HZ != RATE:
+    raise ValueError(f"host rate {RATE} Hz is not a multiple of the policy's {POLICY_HZ} Hz")
 
 
 @numba.njit(cache=True, inline="always")
@@ -62,11 +73,8 @@ def advance(n, w, a0, a1, s, dt, cap_sin, slew, lift, s_min):
     w[0], w[1] = w[0] + d0, w[1] + d1
     n0, n1 = n[0] + w[0] * dt, n[1] + w[1] * dt
     nn = math.hypot(n0, n1)
-    if nn > cap_sin:
+    if nn > cap_sin:  # clipped at the cap, the rate kept (the Balancer's `_clip(a + w·dt, a_cap)`)
         n0, n1 = n0 * cap_sin / nn, n1 * cap_sin / nn
-        r = (w[0] * n0 + w[1] * n1) / cap_sin  # the rate into the cap stops there
-        if r > 0.0:
-            w[0], w[1] = w[0] - r * n0 / cap_sin, w[1] - r * n1 / cap_sin
     n[0], n[1] = n0, n1
 
 
@@ -94,3 +102,44 @@ def pose_of(n0, n1, c, base, out):
 def pose(n, c, base) -> np.ndarray:
     """pose_of for one env, numpy in and out."""
     return pose_of(float(n[0]), float(n[1]), np.asarray(c, float), np.asarray(base, float), np.empty(6))
+
+
+@numba.njit(cache=True, parallel=True, nogil=True)
+def host_ticks(act, tick0, per, tick, k, kf_lag, cap_sin, slew, lift, s_min, c, base,
+               n, w, expd, ring, fq, fn, hist, kfa):
+    """Every env's `per` ticks from its own tick tick0[e] (t = tick·i): frames in (the filter and the raw history, as
+    rl/kernels.py pose_ticks), filter, tilt, setpoint into ring."""
+    B, H = act.shape[0], hist.shape[1]
+    x, tt, ok = kfa[0], kfa[2], kfa[3]
+    for e in numba.prange(B):  # envs are independent: each touches only its own rows
+        sp = np.empty(6)
+        for j in range(per):
+            ti = tick0[e] + j
+            t = ti * tick
+            m = 0  # frames due by t, in exposure order (they are queued so)
+            for q in range(fn[e]):
+                if fq[e, q, 1] <= t + 1e-12:
+                    correct(e, fq[e, q, 0], fq[e, q, 2], fq[e, q, 3], *kfa)
+                    for h in range(H - 1):
+                        hist[e, h] = hist[e, h + 1]
+                    hist[e, H - 1] = fq[e, q]
+                    m += 1
+                else:
+                    break
+            for q in range(m, fn[e]):
+                fq[e, q - m] = fq[e, q]
+            fn[e] -= m
+            dt = t - tt[e]
+            a0, a1 = ball_accel(expd[e, 0], expd[e, 1], k)
+            predict(e, t, a0, a1, *kfa)
+            if kf_lag > 0 and dt > 0:
+                g = 1 - math.exp(-dt / kf_lag)
+                prev = ring[e, (ti - 1) % RING]
+                expd[e, 0] += (prev[3] - expd[e, 0]) * g
+                expd[e, 1] += (prev[4] - expd[e, 1]) * g
+            s = math.hypot(x[e, 0, 0], x[e, 1, 0]) if ok[e] else 0.0
+            advance(n[e], w[e], act[e, 0], act[e, 1], s, tick, cap_sin, slew, lift, s_min)
+            pose_of(n[e, 0], n[e, 1], c, base, sp)
+            ring[e, ti % RING] = sp
+            if kf_lag <= 0:
+                expd[e, 0], expd[e, 1] = sp[3], sp[4]

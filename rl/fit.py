@@ -2,20 +2,21 @@
 
 The full machine (host/live.py's wiring: clocked drives on the CAN buses, the
 G474's F5 timer, USB, the host at 800 Hz; balance/plant.py's fitted SERVO42D
-and the closed-chain MuJoCo model) streams the Balancer's pose family
-(rl/tilt.py) driven by band-limited random tilt-rate actions, the way an RL
-policy drives it. Per pose DOF the platform's response to its setpoint is
-fitted as a second-order system behind a delay,
-    ẍ = ω²·(u(t − T) − x) − 2ζω·ẋ,
-u the host's setpoint (held between ticks), by least squares on the
-recorded pose. The reduced RL model (rl/model.py) is exactly this per DOF:
-a plate joint with armature M (the pose-space inertia at home, host/dynamics.py),
-a position actuator kp = M·ω², kv = 2ζω·M, fed the setpoint T late.
+and the closed-chain MuJoCo model) streams full-pose setpoints of the kind a
+6-D policy sends (rl/excite.py: held targets inside the action box, rl/region.py,
+from jitter to full-box jumps). Per pose DOF the platform's response to its
+setpoint is fitted as rl/drive.py's model: a second-order loop behind a delay
+that saturates in acceleration and speed. The reduced RL model (rl/model.py)
+is exactly this per DOF: a plate joint with armature M (the pose-space inertia
+at home, host/dynamics.py), a position actuator kp = M·ω², kv = 2ζω·M,
+forcerange ±M·A, fed the setpoint T late.
 
     uv run python -m rl.fit [--seeds 3] [--duration 6] [--servo refit.json]
 
-`--servo`: the drive a sysid refit describes (ident/validate.py refit_world's
-Plant(servo=…)); the law is stamped with it (rl/law.py).
+`--servo`: the drive a sysid refit describes (ident/validate.py refit_world →
+ident/sim.py World: {"servo": Plant(servo=…)'s dict, "j0": kg·m²}, or a bare
+servo dict); the machine, the filter's lag (fit_lag) and the law's stamp all
+use it (rl/law.py).
 """
 
 from __future__ import annotations
@@ -28,9 +29,9 @@ from pathlib import Path
 import numpy as np
 from scipy.optimize import least_squares
 
-from balance.control import pivot
 from balance.loop import fit_lag
 from balance.plant import MM, Plant
+from balance.whatif import set_j0
 from host.dynamics import Dynamics
 from host.host import Follow, Host, LAG
 from host.machine import machine_clocks, wired
@@ -38,39 +39,34 @@ from host.rate import RATE
 from host.runner import Runner
 
 from . import law as L
-from .tilt import LIFT, SLEW, S_MIN, advance, pose
+from .cascade import CORR, constants, run
+from .excite import stream
+from .region import BOX
 
 SAMPLE = 5  # plant steps (DT 1e-4) between recorded samples
 APPROACH = 1.0  # s: pose 0 -> home, smoothstep, before the excitation
-ACTION_TAU = 0.05  # s: the random actions' correlation time (AR(1) at the 100 Hz policy rate)
 
 
-def excitation(seed: int, duration: float, cap: float, c, base, rate: float = RATE) -> np.ndarray:
-    """(ticks, 6) setpoints: the tilt family under random tilt-rate actions (an RL policy's kind of stream)."""
-    rng = np.random.default_rng(seed)
-    ticks, per = int(duration * rate), int(rate // 100)
-    n, w, a = np.zeros(2), np.zeros(2), np.zeros(2)
-    rho = np.exp(-0.01 / ACTION_TAU)
-    out = np.empty((ticks, 6))
-    for i in range(ticks):
-        if i % per == 0:
-            a = rho * a + np.sqrt(1 - rho ** 2) * rng.normal(0, 0.8, 2)
-        advance(n, w, float(a[0]), float(a[1]), 30.0, 1 / rate, np.sin(np.radians(cap)), SLEW, LIFT, S_MIN)
-        out[i] = pose(n, c, base)
-    return out
+def pivot(plant) -> np.ndarray:
+    """The point (plate frame, mm) a pure tilt turns the plate about without moving a rolling ball's center
+    sideways at first: (1 + k)·r above the plate top (I = k·m·r²); the tilt ablation's family (rl/tilt.py)."""
+    b = plant.ball
+    return np.array([0.0, 0.0, plant.plate_top + (1 + b.k) * b.radius * 1e3])
 
 
-def record(seed: int, duration: float, servo: dict | None = None, ball: str = "golf") -> dict:
+def record(seed: int, duration: float, mach: dict, ball: str = "golf") -> dict:
     """The live machine of `seed` streaming excitation(seed): t, setpoint, pose (sampled every SAMPLE steps), its geometry."""
     rng = np.random.default_rng(seed)
     abs0 = rng.uniform(0, 2 * np.pi, 6)
     clocks, tim = machine_clocks(rng)
-    p = Plant(ball, clocks=clocks, abs0=abs0, servo=servo)
+    p = Plant(ball, clocks=clocks, abs0=abs0, servo=mach["servo"])
+    if mach["j0"] is not None:
+        set_j0(p, mach["j0"])
     machine, link = wired(p, tim, rng)
     if p.tilt_cap is None:
         raise RuntimeError(f"no certified tilt cap for {ball}: run `npm run space`")
     cap, c, base = float(p.tilt_cap), pivot(p), np.asarray(p.home, float)
-    seq = excitation(seed, duration, cap, c, base)
+    seq = stream(seed, duration, base, RATE)
     host = Host(p.rig, RATE)
 
     def f(t: float) -> np.ndarray:
@@ -89,51 +85,65 @@ def record(seed: int, duration: float, servo: dict | None = None, ball: str = "g
             ts.append(p.t)
             us.append(host.setpoint.copy())
             xs.append(p.pose())
+
     g = p.m.geom("plate")
     plate = {"center": (p.m.body("plate").pos / MM).tolist(), "radius": float(g.size[0] / MM),
              "half": float(g.size[1] / MM), "z": float(g.pos[2] / MM), "top": float(p.plate_top)}
     return {"t": np.array(ts), "u": np.array(us), "x": np.array(xs), "cap": cap, "c": c.tolist(), "base": base.tolist(),
-            "plate": plate}
+            "plate": plate, "ratio": float(p.ratio)}
 
 
-def respond(u: np.ndarray, dt: float, omega: float, zeta: float, delay: float, x0: float, v0: float = 0.0) -> np.ndarray:
-    """x of ẍ = ω²(u(t − delay) − x) − 2ζωẋ on samples dt apart (u held per sample, the delay interpolated), exact per sample."""
-    k = delay / dt
-    i0 = int(np.floor(k))
-    fr = k - i0
-    ud = np.concatenate([np.full(i0 + 1, u[0]), u])[: len(u) + 1]
-    ud = (1 - fr) * ud[1:] + fr * ud[:-1]  # u(t − delay) on the samples
-    A = np.array([[0.0, 1.0], [-omega ** 2, -2 * zeta * omega]])
-    from scipy.linalg import expm
-
-    Ad = expm(A * dt)
-    Bd = np.linalg.solve(A, (Ad - np.eye(2))) @ np.array([0.0, omega ** 2])
-    x = np.empty(len(u))
-    s = np.array([x0, v0])
-    for i, ui in enumerate(ud):
-        x[i] = s[0]
-        s = Ad @ s + Bd * ui
-    return x
+INNER = 5  # drive steps per recorded sample (DT 1e-4)
+POSE_SI = np.array([MM, MM, MM, np.pi / 180, np.pi / 180, np.pi / 180])  # pose units (mm, deg) -> SI (m, rad)
 
 
-def fit_dof(runs: list[dict], j: int) -> dict:
-    """(ω, ζ, delay) of DOF j over every run; residual rms and the signal's rms."""
-    dt = SAMPLE * 1e-4
-
-    def resid(th):
-        om, ze, de = th
-        return np.concatenate([respond(r["u"][:, j], dt, om, ze, de, r["x"][0, j]) - r["x"][:, j] for r in runs])
-
-    sol = least_squares(resid, [400.0, 0.5, 0.003], bounds=([50, 0.05, 0.0], [3000, 3.0, 0.02]), x_scale=[100, 0.1, 0.001])
-    sig = np.concatenate([r["x"][:, j] - r["x"][:, j].mean() for r in runs])
-    return {"omega": float(sol.x[0]), "zeta": float(sol.x[1]), "delay": float(sol.x[2]),
-            "rms": float(np.sqrt(np.mean(sol.fun ** 2))), "signal_rms": float(np.sqrt(np.mean(sig ** 2)))}
-
-
-def inertia(rig: dict, base) -> list[float]:
-    """diag of the pose-space inertia Jqᵀ·M·Jq at `base` (kg, kg·m²; drives reflected as armature)."""
+def drive_frame(rig: dict, base) -> dict:
+    """At `base`: Jq = ∂q/∂x (crank rad per pose SI unit), the crank-space inertia M (drives reflected) and gravity
+    g, the pose-space inertia's diagonal (the plate joints' armature), Σ_j |∂q_j/∂x_i| per pose DOF."""
     m = Dynamics(rig).model(np.asarray(base, float))
-    return np.diag(m["Jq"].T @ m["M"] @ m["Jq"]).tolist()
+    J = m["Jq"]
+    return {"jq": J.tolist(), "m_q": m["M"].tolist(), "g_q": m["g"].tolist(), "jq_abs_sum": np.abs(J).sum(0).tolist(),
+            "inertia": np.diag(J.T @ m["M"] @ J).tolist()}
+
+
+def drive_law(fr: dict, mach: dict, gear: float) -> dict:
+    """law["drive"] before the fit: the servo at the machine's supply (balance/servo.py), the gear, the rotor, M⁻¹, g."""
+    from balance.servo import MACHINE_VDC, RPM, load, with_vdc
+    from host.machine import SPEED_RPM
+
+    p, fixed = load()
+    q = with_vdc({**p, **(mach["servo"] or {})}, fixed, MACHINE_VDC)
+    dw, acc, brk = q["dq"]
+    return {"td": q["td"], "kp": q["kp"], "kv": q["kv"], "vcap": SPEED_RPM * RPM, "amax": q["amax"], "dw": dw,
+            "acc": acc, "brk": brk, "minv": np.linalg.inv(np.array(fr["m_q"])).tolist(), "g": fr["g_q"],
+            "n_gear": gear, "j0": mach["j0"] if mach["j0"] is not None else fixed["j0"], "corr": [0.0, 1, 1, 1, 1]}
+
+
+def simulate(law: dict, y: dict) -> np.ndarray:
+    """rl/cascade.py on one run's crank coordinates."""
+    c = constants(law)
+    return run(y["u"], SAMPLE * 1e-4, c["td"], INNER, c["kp"], c["kv"], c["vcap"], c["amax"], c["dw"], c["acc_t"],
+               c["brk_t"], c["minv"], c["g"], c["n_gear"], c["j0"], y["x"][0].copy(), np.empty_like(y["u"]))
+
+
+def fit_drive(law: dict, ys: list[dict]) -> dict:
+    """The five shared corrections (rl/cascade.py CORR) by least squares on every run; residual per run (rms of the
+    crank angles over their own rms)."""
+    def res(th):
+        law["drive"]["corr"] = list(th)
+        return np.concatenate([(simulate(law, y) - y["x"]).ravel() for y in ys])
+
+    sol = least_squares(res, [0.0, 1, 1, 1, 1], bounds=([0, 0.3, 0.3, 0.3, 0.3], [0.01, 3, 3, 3, 3]),
+                        x_scale=[1e-3, 0.1, 0.1, 0.1, 0.1], diff_step=1e-3)
+    law["drive"]["corr"] = sol.x.tolist()
+    rel = [float(np.sqrt(np.mean((simulate(law, y) - y["x"]) ** 2) / np.mean((y["x"] - y["x"].mean(0)) ** 2))) for y in ys]
+    return {"corr": dict(zip(CORR, sol.x.tolist())), "rel_rms": rel}
+
+
+def to_cranks(runs: list[dict], jq: np.ndarray, base) -> list[dict]:
+    """The runs in linearized crank coordinates y = Jq·(pose − base) (rad): the reduced model's (rl/model.py)."""
+    b = np.asarray(base, float)
+    return [{"u": ((r["u"] - b) * POSE_SI) @ jq.T, "x": ((r["x"] - b) * POSE_SI) @ jq.T} for r in runs]
 
 
 def main(argv=None) -> None:
@@ -142,22 +152,30 @@ def main(argv=None) -> None:
     ap.add_argument("--duration", type=float, default=6.0)
     ap.add_argument("--ball", default="golf")
     ap.add_argument("--servo", type=Path, help="the refit drive (JSON dict for Plant(servo=…))")
+    ap.add_argument("--runs", type=Path, help="cache of the recorded runs (npz): read if it exists, else written")
     ap.add_argument("-o", type=Path, default=L.LAW)
     a = ap.parse_args(argv)
-    servo = json.loads(a.servo.read_text()) if a.servo else None
+    mach = L.machine(json.loads(a.servo.read_text()) if a.servo else None)
     t0 = time.time()
-    runs = [record(s, a.duration, servo, a.ball) for s in range(a.seeds)]
-    dofs = {d: fit_dof(runs, j) for j, d in enumerate(L.DOFS[:5])}
-    dofs["yaw"] = {**dofs["roll"], "note": "not excited (yaw 0 in the tilt family): roll's"}
+    if a.runs and a.runs.exists():
+        z = np.load(a.runs, allow_pickle=True)
+        runs = list(z["runs"])
+    else:
+        runs = [record(s, a.duration, mach, a.ball) for s in range(a.seeds)]
+        if a.runs:
+            np.savez(a.runs, runs=np.array(runs, dtype=object))
     rig = json.loads((L.ASSETS / "rig.json").read_text())
     r0 = runs[0]
-    law = {"inputs": L.inputs(servo, a.ball), "ball": a.ball, "servo": servo, "rate": RATE, "belief_lag": LAG,
-           "kf_lag": fit_lag(a.ball)["tau"], "cap": r0["cap"], "pivot": r0["c"], "base": r0["base"],
-           "inertia": inertia(rig, r0["base"]), "plate": r0["plate"], "dofs": dofs, "seeds": a.seeds, "duration": a.duration,
+    fr = drive_frame(rig, r0["base"])
+    yr = to_cranks(runs, np.array(fr["jq"]), r0["base"])
+    drv = {"drive": drive_law(fr, mach, r0["ratio"]), "jq": fr["jq"]}
+    report = fit_drive(drv, yr)
+    law = {"inputs": L.inputs(mach, a.ball), "ball": a.ball, "machine": mach, "rate": RATE, "belief_lag": LAG,
+           "kf_lag": fit_lag(a.ball, servo=mach["servo"], j0=mach["j0"])["tau"], "cap": r0["cap"], "pivot": r0["c"], "base": r0["base"], "box": BOX.tolist(),
+           **fr, "plate": r0["plate"], "drive": drv["drive"], "drive_fit": report, "seeds": a.seeds, "duration": a.duration,
            "fit_wall_s": round(time.time() - t0, 1)}
     L.save(law, a.o)
-    for d, v in dofs.items():
-        print(f"{d:5s} ω {v['omega']:7.1f}  ζ {v['zeta']:.3f}  delay {v['delay'] * 1e3:.2f} ms  rms {v['rms']:.4f} of {v['signal_rms']:.3f}")
+    print("drive corrections", {k: round(v, 4) for k, v in report["corr"].items()}, "rel rms per run", np.round(report["rel_rms"], 3))
     print(f"-> {a.o}")
 
 
