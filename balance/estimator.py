@@ -41,7 +41,7 @@ class KFSpec:
     bias_walk: float = 50.0  # mm/s² per √s, how fast the bias may drift
     v0: float = 500.0  # mm/s, initial velocity uncertainty
     b0: float = 300.0  # mm/s², initial bias uncertainty (~2.4° of level error)
-    adapt: float = 0.02  # per frame: how fast the measurement noise follows what three successive frames show (≥ meas_mm; 0: fixed)
+    adapt: float = 0.02  # per frame: how fast the measurement noise follows what four successive frames show (≥ meas_mm; 0: fixed)
     adapt_scale: float = 2.0  # × the σ the frames show that the gain is told: the loop wants more smoothing than the noise alone
     #   (noise 2–4 px: 20 % of the Monte Carlo settles with meas_mm alone, 99 % at 2×, 100 % at 3×; nominal unchanged at 2×)
 
@@ -65,7 +65,7 @@ class BallKF:
         self.hist: deque = deque()  # (t, x, P, a over the step that starts at t)
         self.seen = -np.inf  # exposure time of the last frame with the ball
         self.r = spec.meas_mm ** 2  # mm², the measurement noise the gain uses (spec.adapt: what the frames show)
-        self._z: deque = deque(maxlen=2)  # the last two frames (t, xy)
+        self._z: deque = deque(maxlen=3)  # the last three frames (t, xy)
         self._F, self._g, self._Q = np.eye(3), np.zeros(3), np.zeros((3, 3))  # _fq's, filled in place: only dt changes
 
     def _fq(self, dt: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -107,14 +107,14 @@ class BallKF:
         self.t = t
 
     def _noise(self, t: float, xy: np.ndarray) -> None:
-        """R from the frames themselves: the middle of three successive ones misses the line through its neighbours by noise
-        alone (w: its place between them; var = R·(1 + w² + (1−w)²)) plus the ball's own bend, which only makes R larger."""
+        """R from the frames themselves: a frame's miss from the parabola through the three before it is noise alone (a ball
+        under a constant acceleration, a table shake's too, lies on one) with variance R·(1 + Σ wᵢ²), wᵢ the parabola's
+        weights at t."""
         z = self._z
-        if len(z) == 2 and t > z[1][0] > z[0][0]:
-            (t0, p0), (t1, p1) = z
-            w = (t1 - t0) / (t - t0)
-            miss = p1 - (p0 + (xy - p0) * w)
-            self.r += self.spec.adapt * (float(np.mean(miss ** 2)) / (1 + w * w + (1 - w) ** 2) - self.r)
+        if len(z) == 3 and t > z[2][0] > z[1][0] > z[0][0]:
+            w = [np.prod([(t - z[j][0]) / (z[i][0] - z[j][0]) for j in range(3) if j != i]) for i in range(3)]
+            miss = xy - sum(wi * zi[1] for wi, zi in zip(w, z))
+            self.r += self.spec.adapt * (float(np.mean(miss ** 2)) / (1 + sum(wi * wi for wi in w)) - self.r)
         z.append((t, xy.copy()))
 
     def correct(self, t_meas: float, xy: np.ndarray) -> None:
