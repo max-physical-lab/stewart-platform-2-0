@@ -212,7 +212,7 @@ r = 117.5、β = 8.8° 在 212 條射線上有一處同對 `rod_yoke` 間隙 1.4
 
 驗證（`tests/test_design_built.py`，原 `tests/ops.test.mjs`）：建好的參數重建分身；頂板＋延伸運算子與 `design_scene` 逐頂點一致（1e-4 mm，float32）；拉長只改該段長度、遠端鏈剛體平移、home 閉合；底座移動對每腿是單一剛體變換。另外在開發時比對過 3 個設計 × 32 條射線，s 與停止原因逐條相同（原型腳本，沒有進測試）。
 
-與已刪的 JS 版的逐數對照（`test_design_parity.py`、`test_coverage_parity.py`，隨 JS 刪除；`tests/fixtures/js/` 只剩 method 的 JSON 與規格雜湊的凍結答案）與並排速度，在刪除前的版本（`git show baab3d4:docs/mechanics.md` §7）。
+與已刪的 JS 版的逐數對照（`test_design_parity.py`、`test_coverage_parity.py`，隨 JS 刪除；`tests/fixtures/js/` 留下的凍結答案由仍在的對照測試讀）與並排速度，在刪除前的版本（`git show baab3d4:docs/mechanics.md` §7）。Python 每次檢查 ~5.5 ms（候選對的包圍盒篩選佔 1/3）；變體的碰撞器 0.1 s（BVH 快取命中，只新建頂板圓盤）。
 
 **底座的實際約束**：建好的分身中，成對兩腿的馬達驅動器外殼（`drive/motor/driver_housing`）相切（最近距離 0.00 mm）。「相交」照碰撞器的定義判（面片穿越，相切不算），逐 0.05° 掃描：建好的 ρ 下 γ 可在 18.75–21.00°（小於下限成對外殼互穿，大於上限換相鄰對）；ρ +2.5 / +5 / +10 / +20 mm 時 γ 18.25–22.80 / 17.80–24.45 / 16.95–27.40 / 15.45–32.15°；建好的 γ 下 ρ ≥ 162.3 mm。
 

@@ -1,5 +1,6 @@
-"""The operational error on the meshes (space/error.py has the pose side): how close two parts can come over the error ball around
-a pose, cheapest certificate first. Each is a lower bound on the pair's
+"""The operational error on the meshes (space/error.py has the pose side):
+how close two parts can come over the error ball around a pose, cheapest
+certificate first. Each is a lower bound on the pair's
 distance anywhere in the ball: every point of a part bounded by its own
 fall over the ball's states (space/nbfall.py), past second order by the
 ratio of the joints that carry the two parts (space/error.py ratios: a
