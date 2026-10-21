@@ -1,8 +1,7 @@
 """The motion space's costs (space/, workloads in space/benchwork.py): wall and
 process CPU time per workload and per item. Scene loading, BVHs, a warm-up
 walk and three checks (numba's compilation in a fresh checkout) are setup,
-timed apart. (Until 2026-10-19 it ran the JS twin side by side: the numbers
-are in docs/architecture.md.)
+timed apart.
 
     uv run python -m space.bench [--quick] [--only a1,c,…] [--out bench.json]
 

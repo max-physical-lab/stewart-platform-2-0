@@ -64,7 +64,8 @@ def test_the_batched_ball_is_solve_many_and_pose_state_bit_for_bit(tw, pose):
     st = C.placement.pose_state(P.solve(P.last()))
     D0, D1 = Drift(C), Drift(C)
     ratio = np.linspace(0.05, 0.3, 36).reshape(6, 6)  # per body (space/error.py ratios), the plate's 0.01
-    D0.at(st, [C.placement.pose_state(r) for r in many], ratio, 0.01)
+    sts = [C.placement.pose_state(r) for r in many]
+    D0.at_ball(st, np.stack([s.R for s in sts]), np.stack([s.t for s in sts]), ratio, 0.01)
     D1.at_ball(st, R, t, ratio, 0.01)
     assert np.array_equal(D0.R, D1.R) and np.array_equal(D0.t, D1.t) and np.array_equal(D0.pad, D1.pad)
     slot = C.slot  # the gather's copy is the numpy expression it replaced

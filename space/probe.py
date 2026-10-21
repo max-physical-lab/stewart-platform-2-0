@@ -1,4 +1,4 @@
-"""The collider's boolean side (web/collide/probe.js): probe(state), the first
+"""The collider's boolean side: probe(state), the first
 violation or None — the motion space's mesh test: boolean queries that stop
 at the first hit; under the operational error, space/drift.py's certificates.
 
@@ -127,7 +127,7 @@ class Probe:
 
     @classmethod
     def of(cls, collider) -> "Probe":
-        """The collider's one probe: every space on it shares its memory and culprit (as the JS collider)."""
+        """The collider's one probe: every space on it shares its memory and culprit."""
         if getattr(collider, "_probe", None) is None:
             collider._probe = cls(collider)
         return collider._probe
@@ -232,8 +232,8 @@ class Probe:
         The memory only skips work: each shortcut implies the fresh test
         d ≥ base + more (bound ≤ the pads; far and any slab gap ≤ d), so a
         verdict is a function of the pose and the error alone, never of what
-        was asked before (the JS also passed on a remembered axis's own
-        closure, s0 − s1 ≥ base: an answer that depended on history)."""
+        was asked before (passing on a remembered axis's own closure,
+        s0 − s1 ≥ base, would be an answer that depends on history)."""
         at = np.flatnonzero(order == self.culprit)
         if len(at):
             c = at[0]

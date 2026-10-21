@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from space.space import FAST
-from space.wall import RHO, rays
+from tests.rays import RHO, rays
 from twin.space import Space
 from tests.built import home
 

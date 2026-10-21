@@ -1,4 +1,4 @@
-"""Joint limits from geometry (web/collide/limits.js, design/limits.mjs).
+"""Joint limits from geometry.
 
 Each joint is swept alone (CAD state, the distal side turned by q) and
 checked for contact outside its bearing zone between the two bodies it
@@ -13,8 +13,8 @@ They are swept in the bolted zero assembly — the moving body turned about
 its joint, its anchor at zero — with the clearance margin, as the meshes
 would judge them; their ranges stand in for those pairs' mesh tests.
 
-Signatures (legSignature, partnerSignature) are the JS ones character for
-character: the files they guard are shared until the JS is gone.
+Signatures (leg_signature, partner_signature) hash space/jsjson.py's
+stringify: its byte format is frozen, so the stored files' signatures hold.
 """
 
 from __future__ import annotations
@@ -64,7 +64,7 @@ def leg_signature(rig: dict) -> str:
 
 
 def slacked() -> list:
-    """[SLACK, collision.npz's key (scene.mesh_key), collide.SLACK_RULE] as signatures hash them; [] at 0 (JS's)."""
+    """[SLACK, collision.npz's key (scene.mesh_key), collide.SLACK_RULE] as signatures hash them; [] at 0 (the signature from before the slack, unchanged)."""
     return [collide.SLACK, mesh_key(), collide.SLACK_RULE] if collide.SLACK else []
 
 

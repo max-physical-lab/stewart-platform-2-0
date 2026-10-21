@@ -5,11 +5,11 @@ real error ball sampled, the IK and the full exact check at each sample).
 
 With the tasks file (`npm run space` writes design/out/space_tasks.json):
 every task's certified path, home's cone, each ball's balance cap. A doc
-without one (the JS's, which kept no paths): its extents' poses, each
+without one (an old one's, which kept no paths): its extents' poses, each
 reached from zero on a straight line (through home where that leaves the
 IK) and checked there only (the line is no claim), then home's cone and
 the caps (their own walks from home, claimed all along; the way from zero
-to home is not). A JS pose neither line reaches is listed n/a
+to home is not). A pose neither line reaches is listed n/a
 (unchecked). Exit 1 if any claim fails.
 """
 
@@ -42,11 +42,11 @@ def _init():
 def _one(label, paths, n, n_path, step, end, skip):
     assert _o is not None
     t0, why = time.perf_counter(), None
-    for path in paths:  # the first that the IK walks (a JS pose: straight, else through home; its end the claim)
+    for path in paths:  # the first that the IK walks (a pathless pose: straight, else through home; its end the claim)
         why, worst, m = _o.path(path, n=n_path, n_end=n, step=step, end=end, skip=skip)
         if not (why and why.endswith("the path leaves the IK")):
             break
-    reached = not (end and why and why.endswith("the path leaves the IK"))  # a JS pose no line here reaches: unchecked
+    reached = not (end and why and why.endswith("the path leaves the IK"))  # a pathless pose no line here reaches: unchecked
     return label, why, worst, m, time.perf_counter() - t0, reached
 
 

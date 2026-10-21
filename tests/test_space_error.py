@@ -11,6 +11,7 @@ import coal
 import numpy as np
 import pytest
 
+from space import nbgeom as nb
 from space.collide import CLEAR, Collider
 from space.drift import Drift
 from space.error import ERR, slack
@@ -51,6 +52,15 @@ def closest(C, st, i, k):
     return d, (R[i].T @ (v / np.linalg.norm(v)) if d > 0 and np.linalg.norm(v) > 1e-9 else None)
 
 
+def bound(D, i, k, base):
+    """How far parts i and k can close in over D's ball (mm): k held in i's frame (its pieces near i), i in
+    k's, or both carried in the world, whichever is least (the pieces' bound of space/nbscreen.py)."""
+    R, t = D.rel(i, k)
+    (Ri, ti), rr = nb.inverse(R, t), float(max(D.rr[i], D.rr[k]))
+    return min(D.pad[i] + D.pad[k], nb.within(D.pc, D.pr, D.pn, i, k, R, t, base, rr),
+               nb.within(D.pc, D.pr, D.pn, k, i, Ri, ti, base, rr))
+
+
 def at_base(tw, base):
     """The machine at `base` -> (P, its state, the ball's reports, a Drift ready there)."""
     m, C = tw["machine"], tw["C"]
@@ -58,7 +68,7 @@ def at_base(tw, base):
     assert m.segment(P, base, meshes=False)["stop"] is None, base
     s = slack(P, ERR)
     st = C.placement.pose_state(P.solve(P.last()))
-    return P, st, s["ball"], tw["drift"].at(st, [C.placement.pose_state(r) for r in s["ball"]], s["ratio"], s["rigid"])
+    return P, st, s["ball"], tw["drift"].at_ball(st, *C.placement.ball_states(s["ball"]), s["ratio"], s["rigid"])
 
 
 @pytest.fixture(scope="module")
@@ -114,7 +124,7 @@ def test_two_parts_close_in_over_the_ball_by_at_most_their_bound(tw, near):
             assert r.ok
             st1 = C.placement.pose_state(r)
             for _, i, k, d0 in rows:
-                b = D.bound(i, k, d0)  # the gap d0 kept to within b
+                b = bound(D, i, k, d0)  # the gap d0 kept to within b
                 closed = d0 - closest(C, st1, i, k)[0]
                 assert closed <= b * 1.05 + 1e-3, (C.names[i], C.names[k], base, closed, b)
                 assert b <= D.pad[i] + D.pad[k] + 1e-9

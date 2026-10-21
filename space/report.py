@@ -1,6 +1,5 @@
-"""The collision report the pages draw (was web/collide/view.js, which ran the
-JS collider in the browser): a pose on its own IK (from zero, as the JS's
-probe did), checked by the exact-mesh collider (space/collide.py) with the
+"""The collision report the pages draw: a pose on its own IK (from zero),
+checked by the exact-mesh collider (space/collide.py) with the
 joint tables, as JSON for the host to serve (host/inspect.py).
 
   report(pose)              {ok, minClearance, collisions, near, contacts, place}
@@ -8,7 +7,7 @@ joint tables, as JSON for the host to serve (host/inspect.py).
   joint(leg, joint, q_deg)  one joint turned alone from the CAD state, its two
                             bodies checked by mesh (what the joint tables sweep)
 
-Field names and meanings are the JS report's: a collision {kind, a, b, count,
+Field names and meanings (the pages read them): a collision {kind, a, b, count,
 at (the contact centroid), bearing (the chain index of the joint the two
 bodies share, contact inside its zone being by design; -1 otherwise), leg};
 a joint stop {kind: 'joint', leg, joint, qDeg, limitDeg, a, b, at (the joint's

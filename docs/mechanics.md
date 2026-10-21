@@ -212,9 +212,7 @@ r = 117.5、β = 8.8° 在 212 條射線上有一處同對 `rod_yoke` 間隙 1.4
 
 驗證（`tests/test_design_built.py`，原 `tests/ops.test.mjs`）：建好的參數重建分身；頂板＋延伸運算子與 `design_scene` 逐頂點一致（1e-4 mm，float32）；拉長只改該段長度、遠端鏈剛體平移、home 閉合；底座移動對每腿是單一剛體變換。另外在開發時比對過 3 個設計 × 32 條射線，s 與停止原因逐條相同（原型腳本，沒有進測試）。
 
-Python 版對 JS（同一批設計，JS 的回答凍結在 `tests/fixtures/js/`）：`tests/test_design_parity.py` 15 個設計（4 個頂板＋延伸含建好的與規格半徑、11 個運算子組合含拉長／底座／scale，4 個不可行）的 rig 逐數 1e-9、每個零件的網格（點數、面數、平均、邊界、取樣頂點）1e-4 mm（運算子 3e-5）、每個解得出的取樣姿態（≥ 20 個）碰撞與 < 1.5 mm 間隙是同一組零件對；`test_coverage_parity.py` 4 個設計 × 15 條射線的 s 與停止原因逐條相同，σ_min、κ 1e-11、全模型 1e-8。刻意的偏離：JS 的 `extend` 平移 float32 網格，Python 用精確的 rest 變換（擺位差 ≤ 1.5e-5 mm，延伸設計的質量性質因此差 1.4e-8，頂板半徑差 1e-5）；底座的驅動相交不把共面面片算成穿越（`space/tritri.py`；three-mesh-bvh 可能把落在共面面片裡的邊算進去），γ 18.7° 相交、18.8° 不相交兩邊一致。
-
-速度（同機、同設計，CPU 秒＝所有行程的 user + sys，不受主機負載影響；`tools/design-bench.sh`，隨 JS 刪除，要重量就在 ef40f5f 上跑）：felix（負載 110–130）上 7 個設計 × 32 條射線、refine 3、單 worker：JS 75.0 s、Python 23.0 s；3 個設計 × 212 條、refine 6：JS 175.2 s、Python 36.3 s；25 個設計、5 個 worker：JS 184.8 s（牆鐘 248 s）、Python 44.5 s（牆鐘 50 s）。oscar 上 3 個設計 × 32 條：每設計 JS 7.6–10.9 s、Python 1.6–3.9 s（第一個含建 BVH 與 JIT），逐條射線相同。Python 每次檢查 ~5.5 ms（候選對的包圍盒篩選佔 1/3）；變體的碰撞器 0.1 s（BVH 快取命中，只新建頂板圓盤）。
+與已刪的 JS 版的逐數對照（`test_design_parity.py`、`test_coverage_parity.py`，隨 JS 刪除；`tests/fixtures/js/` 只剩 method 的 JSON 與規格雜湊的凍結答案）與並排速度，在刪除前的版本（`git show baab3d4:docs/mechanics.md` §7）。
 
 **底座的實際約束**：建好的分身中，成對兩腿的馬達驅動器外殼（`drive/motor/driver_housing`）相切（最近距離 0.00 mm）。「相交」照碰撞器的定義判（面片穿越，相切不算），逐 0.05° 掃描：建好的 ρ 下 γ 可在 18.75–21.00°（小於下限成對外殼互穿，大於上限換相鄰對）；ρ +2.5 / +5 / +10 / +20 mm 時 γ 18.25–22.80 / 17.80–24.45 / 16.95–27.40 / 15.45–32.15°；建好的 γ 下 ρ ≥ 162.3 mm。
 

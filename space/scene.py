@@ -4,7 +4,7 @@ certificate mesh (collision.npz, twin/deflection.py: finer than the page's,
 float64 from OCCT; the enclosed parts, collide: false, the page's),
 catalog.json and rig.json. MESHES = "render" reads the page's meshes instead (model.glb:
 one node per part named by its id, no node transforms; float32 as three.js
-reads them, no slack recorded): what the JS decided on (tests/jsfixture.py).
+reads them, no slack recorded): the mass model's meshes (tests/jsfixture.py).
 """
 
 from __future__ import annotations
@@ -86,7 +86,7 @@ def stamp(assets: Path = ASSETS) -> tuple:
     return tuple(sorted((e.name, e.stat().st_mtime_ns) for e in assets.iterdir()))
 
 
-MESHES = "collision"  # or "render" (the page's, the JS's: the mass model's too, tests/jsfixture.py)
+MESHES = "collision"  # or "render" (the page's: the mass model's, tests/jsfixture.py)
 
 
 def load_collision(path: Path) -> dict:

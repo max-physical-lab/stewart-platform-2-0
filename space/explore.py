@@ -1,11 +1,10 @@
-"""A random tree over the motion space (web/motion/explore.js): n walks, each
+"""A random tree over the motion space: n walks, each
 from a random node of the tree toward a random pose (a Gaussian step,
 0.3–3× its scale), stopped where the space ends it. Coarse and uncertified
 (scan-step meshes), but it goes where a climb's pattern search does not:
 the nodes farthest for each of the 24 objectives (axis ±, crank ±) seed
 climbs (space/reseed.py), and its crank angles are a witness for the crank
-envelope. Deterministic in `seed` (the JS's generator, so the two trees start
-alike; their walks' stops differ at TOL, so they part).
+envelope. Deterministic in `seed` (the generator of the deleted JS explorer, ported).
 """
 
 from __future__ import annotations

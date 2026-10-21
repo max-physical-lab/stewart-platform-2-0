@@ -1,8 +1,10 @@
-"""JSON.stringify, character for character: the signatures hash it (fnv), and
-until the JS is gone the files they guard are written and read by both.
-Numbers print as JS's Number.prototype.toString: the shortest round-trip
-digits (Python's repr has the same digits), placed by ECMA-262's rules —
-plain from 1e-6 up to 1e21, else d.ddde±n — integral values without a
+"""JSON.stringify, character for character: the stored signatures (motion_space.json,
+joint_limits.json, clearance.npz, the design studies' spec hashes) hash its text
+(fnv), so its byte format is frozen — the JS that once shared those files is
+gone, but a change here re-signs every asset (npm run space). It also writes
+the assets' JSON. Numbers print as JS's Number.prototype.toString: the shortest
+round-trip digits (Python's repr has the same digits), placed by ECMA-262's
+rules — plain from 1e-6 up to 1e21, else d.ddde±n — integral values without a
 fraction, −0 as 0.
 """
 
@@ -95,8 +97,8 @@ def fixed(x: float, d: int) -> str:
 
 def hypot(*xs) -> float:
     """Math.hypot as V8 computes it (scaled by the largest, Kahan-summed): C's
-    hypot can differ in the last bits, and a built value the JS printed
-    (a study's spec, its hash) must come out the same."""
+    hypot can differ in the last bits, and a built value printed
+    before (a study's spec, its hash) must come out the same."""
     a = [abs(float(x)) for x in xs]
     if any(math.isinf(x) for x in a):  # V8's order: an infinity wins over a NaN
         return math.inf
