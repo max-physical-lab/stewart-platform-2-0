@@ -1,10 +1,11 @@
-"""Contact proxies (twin/proxies.py) and their pairs (balance/contacts.py).
+"""Contact proxies (twin/proxies.py) and their check (balance/contacts.py).
 
 Every proxy contains its parts: the viewer's meshes (model.glb) carried into
 MuJoCo's own body frames by web/kin-independent home transforms (twin/home),
 not by twin/mjcf.layout; the gimbal's yoke and fork, on their own joints,
-also wherever the IK (space/) puts them across the motion space. The pairs are surveyed for the current motion space and
-stay apart wherever it reaches. A released plant comes to rest on its stops
+also wherever the IK (space/) puts them across the motion space. Every proxy collides with every other but the
+designed exclusions, the model is checked for the current motion space, and no two meet wherever it reaches. A
+released or dragged plant passes no part through another and comes to rest on its stops
 with no part through another: the exact-mesh collider (space/trajectory.py)
 judges the resting pose, and MuJoCo's own contacts and R1 ranges hold within
 their softness.
@@ -18,13 +19,14 @@ import pytest
 from scipy.spatial import ConvexHull
 
 from balance import contacts
-from balance.collapse import fall, release
+from balance.collapse import drag, fall, release
 from balance.contacts import MEET, enforced, survey
+from balance.through import judge
 from balance.plant import Plant
 from space.trajectory import Walker, place
 from twin.home import forward, home_q
 from tests.session import YAW
-from twin.proxies import covering, pieces
+from twin.proxies import DYN, covering, pieces
 
 MM = 1e-3
 TOL_MM = 1e-3  # float32 meshes
@@ -88,17 +90,21 @@ def test_every_proxy_contains_its_parts(model, rig_json, catalog_json, glb_verti
             assert np.min([outside(model, gm, pts) for gm in geoms], axis=0).max() <= TOL_MM * MM, (stem, pid)
 
 
-def test_pairs_are_proxies_surveyed_for_this_motion_space(mjcf_path, model, motion_space_json):
+def test_every_proxy_collides_but_by_design_checked_for_this_motion_space(mjcf_path, model, motion_space_json):
+    """No declared pairs: every proxy and the plate cylinder collide (bit DYN); excluded only a crank and
+    its drive (the bore), each mount and the plate, every two mounts (welded rigid to it)."""
     texts = {t.get("name"): t.get("data") for t in ET.parse(mjcf_path).iter("text")}
     assert texts.get("contacts") == motion_space_json["signature"], \
-        "stewart.xml's contact pairs are not surveyed for motion_space.json: run `npm run space`"
-    assert model.npair > 0
-    for p in range(model.npair):
-        a, b = model.pair_geom1[p], model.pair_geom2[p]
-        assert model.geom_bodyid[a] != model.geom_bodyid[b]
-        assert {model.geom(a).name, model.geom(b).name} <= \
-            {model.geom(i).name for i in range(model.ngeom) if model.geom(i).name.startswith("px_")} | {"plate"}
-    assert model.geom("plate").contype[0] == 1 and model.geom("plate").conaffinity[0] == 1  # the ball's contact
+        "stewart.xml's contacts are not checked for motion_space.json: run `npm run space`"
+    assert model.npair == 0
+    px = [i for i in range(model.ngeom) if model.geom(i).name.startswith("px_")] + [model.geom("plate").id]
+    assert all(model.geom_contype[g] & DYN and model.geom_conaffinity[g] & DYN for g in px)
+    assert model.geom("plate").contype[0] & 1 and model.geom("plate").conaffinity[0] & 1  # the ball's contact
+    body = lambda s: model.body(int(s)).name  # noqa: E731
+    got = {tuple(sorted((body(e >> 16), body(e & 0xFFFF)))) for e in model.exclude_signature.tolist()}
+    want = {tuple(sorted((f"crank{i}", f"drive{i}"))) for i in range(6)} | {(f"mount{i}", "plate") for i in range(6)}
+    want |= {(f"mount{a}", f"mount{b}") for a in range(6) for b in range(a + 1, 6)}
+    assert got == want
 
 
 def _set(model, d, rig, at) -> None:
@@ -115,7 +121,7 @@ def _set(model, d, rig, at) -> None:
     mujoco.mj_forward(model, d)
 
 
-def test_a_build_without_a_rule_s_proxy_is_refused_before_the_survey(mjcf_path, monkeypatch):
+def test_a_build_without_a_rule_s_proxy_is_refused_before_the_survey(mjcf_path, monkeypatch, tmp_path):
     def ran(*_):
         raise AssertionError("the survey started")
     monkeypatch.setattr(contacts, "scenarios", ran)
@@ -123,8 +129,9 @@ def test_a_build_without_a_rule_s_proxy_is_refused_before_the_survey(mjcf_path, 
     for parent in root.iter():
         for g in [g for g in parent.findall("geom") if g.get("name", "").startswith("px_crank_hub")]:
             parent.remove(g)
+    (path := tmp_path / "stewart.xml").write_text(ET.tostring(root, encoding="unicode"))
     with pytest.raises(RuntimeError, match=r"no proxy px_crank_hub0, px_crank_hub1, px_crank_hub2, px_crank_hub3, px_crank_hub4, px_crank_hub5: run `npm run assets`"):
-        survey(ET.tostring(root, encoding="unicode"))
+        survey(path)
 
 
 def test_the_gimbal_turns_on_its_own_joints(model, rig_json, catalog_json, glb_vertices, motion_space_json):
@@ -237,3 +244,21 @@ def test_released_at_zero_it_lies_on_the_r1_vertex(released, joint_limits_json):
 @pytest.mark.parametrize("case", ["0, 1, 2", "yaw"])
 def test_released_anyhow_it_rests_on_its_stops(released, case):
     _rests_on_its_stops(*released[case])
+
+
+def test_dragged_unpowered_no_part_passes_another(mjcf_path, rig_json, catalog_json):
+    """The page's hand on the unpowered machine (balance/contacts.py DRAGS): the user's 60 N drag at
+    (18.5, -101.5) mm passed leg 4's rod and end plate through leg 5's crank hub and motor block while the
+    contacts were the surveyed pairs ("their proxies never collide"; docs/process/385). Every part the collider
+    finds through another is pressed into colliding proxies, and none is at rest."""
+    u = np.array([0.75, 0.66, 0.0])
+    plant, f = drag(mjcf_path, (18.5, -101.5), 60.0 * u / np.linalg.norm(u), 3.0, 3.0)
+    ids = {e["name"]: e["id"] for e in catalog_json["parts"]}
+    body, m = contacts._body(rig_json, ids), plant.m
+    d = mujoco.MjData(m)
+    handled = [[a, b] for a in ids for b in ids if a < b and covering(a) and covering(b)]
+    run = Walker().run([{"pose": p, "q": q} for p, q in zip(f.poses, f.lows)], MEET, enforced(m), handled)
+    bad, missing = [], {}
+    judge("drag", {"qpos": f.qpos, "t": f.t, "rest": f.rest}, run, m, d, body, enforced(m), bad, missing)
+    assert not bad and not missing, (bad[:8], missing)
+    assert len(run) == len(f.poses) and f.rest, (len(run), len(f.poses), run[-1]["hits"])

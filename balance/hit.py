@@ -37,10 +37,10 @@ code: the same bits).
   the applied force can (ACC_FREE): it touched something. A ball touching
   something feels no Magnus lift (a free-flight model: a ball resting or
   rolling on the plate is as before, bit for bit).
-- The parts. Every part's proxy and the table are the ball's alone to hit
-  (contype PARTS, balance/ballworld.py); collidable, their 37 bodies cost
-  MuJoCo's broadphase ~10 µs a step (~11 %) wherever the ball is. They are
-  in the world only while the ball is `near` the machine and not over the
+- The parts. Every part's proxy and the table are the ball's to hit through
+  bit PARTS (balance/ballworld.py; the proxies meet each other through their
+  own, twin/proxies.py DYN, always). The ball meets them only while it is
+  `near` the machine and not over the
   plate's inside (`before`: within its radius less the ball's and two
   steps' closing travel, its center above the top; nothing of the machine is above the
   plate's top there: tests/test_hit.py), where only the plate can be hit.
@@ -147,8 +147,8 @@ def parts(hits, on, gct, bct, PXG, PXB):
     if (hits[3] != 0.0) == on:
         return
     hits[3] = 1.0 if on else 0.0
-    for g in PXG:
-        gct[g] = PARTS if on else 0
+    for g in PXG:  # the bit alone: a proxy's own (twin/proxies.py DYN, its contacts with the machine) stays
+        gct[g] = gct[g] | PARTS if on else gct[g] & ~PARTS
     for i in range(PXB.shape[0]):
         bct[PXB[i, 0]] = PXB[i, 1] if on else PXB[i, 2]
 

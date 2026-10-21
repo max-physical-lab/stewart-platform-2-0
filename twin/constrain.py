@@ -10,8 +10,9 @@ Run by `npm run space`, after python -m space space:
   (tests/test_constrain.py checks it against motion_space.json).
 The partner ranges (two joints together) and every collision stay at the
 command level (twin/space.py, for the host's gate). What stops uncommanded
-motion (a released platform) besides the ranges is the contact proxies'
-pairs, declared by balance/contacts.py, the last step of `npm run space`.
+motion (a released platform) besides the ranges is the contact proxies
+(each against every other, twin/proxies.py), checked by balance/contacts.py,
+the last step of `npm run space`.
 The model is compiled and its loops checked (twin/mjcf.check) before the
 file is replaced.
 

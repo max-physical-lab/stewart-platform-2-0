@@ -2,7 +2,7 @@
 
 Why: the plant's timestep is DT only because the SERVO42D model (balance/servo.py) was fitted
 there; MuJoCo's rigid bodies, the weld (solref 1 ms = 2 steps of 5e-4: twin/mjcf.py, built for
-stewart.xml's own 5e-4) and the machine's contact pairs (2 ms) are resolved at 5e-4 as well.
+stewart.xml's own 5e-4) and the machine's contacts (2 ms) are resolved at 5e-4 as well.
 mj_step is ~90 % of the kernel's step (docs/simulation.md), so the macro step divides it.
 
 The coupling (co-simulation with an interface Jacobian: Kübler & Schiehlen 2000; Arnold 2007,

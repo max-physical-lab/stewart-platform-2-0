@@ -1,38 +1,32 @@
-"""Which contact proxies the plant needs: release it and see what meets.
+"""That the plant's contacts hold where nobody commands it: release it, drag
+it, and see whether anything passes.
 
-The build gives stewart.xml its proxies (twin/proxies.py), paired with
-nothing; this step, the last of `npm run space` (it needs the R1 ranges
-twin/constrain.py writes), declares the pairs. It releases the plant
-where it is likely to lose its drives (`scenarios`: at home, motion_space.json's
-rest pose, each of the 63 sets of released drives, the others holding;
-every drive at once at pose zero, where an unpowered machine boots, at every
-pose the motion space certified (`certified`: each task's, the extents among
-them) and along each axis from home, and at those turned 120° and 240° about
-the machine's axis, walked to from home: the CAD is three-fold only to within
-millimetres, so the turned cases are run, not assumed; and at the poses of
-carried.json, an earlier space's, so a pair found there stays found whatever
-the current search reaches: one this space refuses is said, and released as
-near as home's line goes), records each
-collapse until it rests (balance/collapse.py) and walks it through the
-exact-mesh collider (space/trajectory.py): parts of two MJCF bodies that come
-within MEET of each other, or intersect, put the pair of proxies covering
-them in (of a proxy in pieces, the pieces within MEET of the other proxy
-there: the parts lie in their union, so one is as close as the meshes).
-Then it releases again with those pairs, until a pass adds none (a
-fixed point): declared are the pairs whose meshes meet in these collapses.
-A run is cut at its first state where two parts intersect whose proxies (or
-the pieces of one that cover them) the model did not pair: it let them pass,
-so what follows is not the machine's. The joints the model limits (their
-ranges, twin/constrain.py: R1, R2) are its own stops; the collider judges
-them by its swept table, and stops a run at any other joint past it.
-The collider places the parts where the plant has them (its plate pose and
-each leg's A, Rc, R1; the gimbal solved from them), on whichever crank branch.
-Refuses: parts that meet with no proxy covering one (add a rule in
-twin/proxies.py), a joint the model does not limit past its table, and a
-collapse whose loops open (GAP_MM). A collapse need not come to rest: with
-the released shafts free and no joint damping (balance/plant.py, the worst
-case), one that ends hanging clear of every stop swings on like a pendulum;
-the survey covers its first T_MAX and names it.
+The build gives stewart.xml its contact proxies (twin/proxies.py), each
+colliding with every other but the body pairs it excludes. This step, the
+last of `npm run space` (it needs twin/constrain.py's R1 ranges), runs the
+model where the machine moves on its own: released where it is likely to lose
+its drives (`scenarios`: at home, each of the 63 sets of released drives, the
+others holding; every drive at once at pose zero, where it boots, at every
+pose the motion space certified and along each axis from home, those turned
+120° and 240° about the machine's axis (the CAD is three-fold only to within
+millimetres), and carried.json's, an earlier space's: one this space refuses
+is said, and released as near as home's line goes), and dragged (`DRAGS`:
+booted unpowered, at rest, pushed DRAG_N at a point of the plate for DRAG_S,
+let go: the page's hand, host/kinds.py; when the pairs were the ones these
+collapses had met, a drag passed two legs through each other,
+docs/pitfalls.md#contact-proxy-dynamic). Each run is sampled until it rests
+(balance/collapse.py) and walked through the exact-mesh collider
+(space/trajectory.py: the parts where the plant has them, on whichever crank
+branch). Refuses: two parts of two bodies whose meshes intersect while no
+proxies covering them collide (`collidable`) or those are apart (passed
+through), or that still intersect where the run rests (held too softly; a
+press gives within the contacts' stiffness and comes back: the deepest give
+is said); parts that meet with no proxy covering one (add a rule in
+twin/proxies.py); a joint the model does not limit past its table; a run
+whose loops open (GAP_MM). A collapse need not come to rest (free shafts,
+no joint damping, the worst case: a pendulum); its first T_MAX is checked,
+and it is named. Passed: stewart.xml's <text name="contacts"> is the motion
+space's signature (balance/fresh.py).
 
     uv run python -m balance.contacts
 """
@@ -54,19 +48,22 @@ from space.cores import workers
 from space.limits import Limits
 from space.trajectory import Walker, place
 from twin.mjcf import check
-from twin.proxies import covering, declare, pieces
+from twin.proxies import covering, pieces
 from twin.space import Space
 
-from .collapse import release
+from .collapse import drag, release
 from .kin import pose_of, pose_rotation
-from .plant import ASSETS, MM
+from .plant import ASSETS
+from .through import judge
 
 MEET = 0.5  # mm: parts this close meet (balance/collapse.PATH: a contact between two samples);
 # not the motion space's 1.5 mm clearance, which a collapse starting at its edge begins inside
 GAP_MM = 1.0  # a leg's loop open wider than this: the model came apart, not a collapse (an impact
 # at collapse speed opens the soft weld by about v·τ: 0.5 m/s × 2 ms = 0.5 mm, closed again in ~50 ms)
 T_MAX = 3.0  # s for a collapse to come to rest
-PASSES = 16  # a cap on the passes, not the answer (the fixed point is): 5a60ac8 needed all 8, the collision meshes more
+DRAG_N, DRAG_S = 60.0, 3.0  # N, s: the page's push as the user drags (host/kinds.py caps it at 300 N)
+DRAGS = [(r * np.array([np.cos(a), np.sin(a)]), np.array([np.cos(a + turn), np.sin(a + turn)]))
+         for a in np.radians(np.arange(0, 360, 60)) for r, turn in ((100.0, 0.0), (100.0, np.pi / 2))]  # out, round
 AXES = ["x", "y", "z", "roll", "pitch", "yaw"]
 REACH = [200, 200, 200, 60, 60, 90]  # mm, deg: past every axis's end from home
 TURNS = (120.0, 240.0)  # deg about the machine's axis (world z through pose 0's center)
@@ -143,20 +140,12 @@ def _run(job) -> dict:
             "qpos": f.qpos}
 
 
-def _proxies(m, d, qpos, pa: str, pb: str) -> set:
-    """The proxy pairs (geom names) for parts covered by pa and pb that meet
-    at this state: the two geoms, or the pieces of a proxy in pieces within
-    MEET of the other's (at least the closest)."""
-    names = [m.geom(i).name for i in range(m.ngeom)]
-    A, B = pieces(pa, names), pieces(pb, names)
-    if len(A) == len(B) == 1:
-        return {tuple(sorted((A[0], B[0])))}
-    d.qpos[:] = qpos
-    mujoco.mj_kinematics(m, d)
-    far, fr = 10 * MEET * MM, np.zeros(6)
-    dist = {(a, b): mujoco.mj_geomDistance(m, d, m.geom(a).id, m.geom(b).id, far, fr) for a in A for b in B}
-    near = max(MEET * MM, min(dist.values())) + 1e-5  # 0.01 mm: float32 meshes
-    return {tuple(sorted(k)) for k, v in dist.items() if v <= near}
+def _drag(job) -> dict:
+    """One drag in a worker process."""
+    xml, point, force = job
+    _, f = drag(xml, point, force, DRAG_S, T_MAX)
+    return {"poses": f.poses, "cranks": f.cranks, "lows": f.lows, "rest": f.rest, "t": f.t, "gaps": f.gaps,
+            "qpos": f.qpos}
 
 
 _walker: Walker | None = None
@@ -192,86 +181,58 @@ def _walk(pool, runs: list, handled: list, limited: list) -> list:
     return list(pool.map(_walk_one, [(r, handled, limited) for r in runs], chunksize=4))
 
 
-def survey(xml: str, log=print) -> tuple[set, list]:
-    """(declared proxy pairs, per scenario {name, pose, cranks, t}) at the fixed point."""
+def survey(xml: Path, log=print) -> list:
+    """Every scenario run and checked (the module's refusals): per run {name, pose, cranks, t, gap, rest, give}."""
     rig = json.loads((ASSETS / "rig.json").read_text())
     ids = {e["name"]: e["id"] for e in json.loads((ASSETS / "catalog.json").read_text())["parts"]}
-    names = [g.get("name") for g in ET.fromstring(xml).iter("geom") if g.get("name")]
+    names = [g.get("name") for g in ET.parse(xml).iter("geom") if g.get("name")]
     covered = {c for c in map(covering, ids) if c is not None}
     gone = sorted(s for s in covered if not pieces(s, names))
     if gone:  # twin/proxies.py has rules this build does not
         raise RuntimeError(f"stewart.xml has no proxy {', '.join(gone)}: run `npm run assets` (build, then space)")
     body, space = _body(rig, ids), json.loads((ASSETS / "motion_space.json").read_text())
-    jobs = scenarios(space)
+    jobs = scenarios(space, log)
     ats = place([p for _, p, _ in jobs])
-    pairs: set = set()
-    tmp = ASSETS / "stewart.contacts.xml"  # beside motion_space.json and meshes/
+    m = mujoco.MjModel.from_xml_path(str(xml))
+    d, limited = mujoco.MjData(m), enforced(m)
+    handled = [[a, b] for a in ids for b in ids if a < b and covering(a) and covering(b)]  # the model holds every pair
     procs = workers()  # space/cores.py
     pool = walkers(procs)
     try:
-        for n in range(PASSES):
-            tmp.write_text(declare(xml, pairs))
-            m = mujoco.MjModel.from_xml_path(str(tmp))
-            d, limited = mujoco.MjData(m), enforced(m)
-            with ProcessPoolExecutor(procs, mp_context=get_context("spawn")) as ex:
-                falls = list(ex.map(_run, [(tmp, legs, at) for (_, _, legs), at in zip(jobs, ats)]))
-            stems = {tuple(sorted(g.split(".")[0] for g in p)) for p in pairs}  # a piece's stem: its proxy
-            handled = [[a, b] for a in ids for b in ids if a < b and (ca := covering(a)) and (cb := covering(b))
-                       and tuple(sorted((ca, cb))) in stems]
-            walked = _walk(pool, [[{"pose": p, "q": q} for p, q in zip(f["poses"], f["lows"])] for f in falls], handled, limited)
-            new, missing = {}, {}  # pair -> why: the first collapse it met in
-            for (name, _, _), f, run in zip(jobs, falls, walked):
-                if not f["rest"]:
-                    log(f"  {name}: not at rest after {T_MAX} s")
-                cut = len(run)  # samples that are the machine's
-                for k, (r, qpos, t) in enumerate(zip(run, f["qpos"], f["t"])):
-                    passed = False
-                    for h in r["hits"]:
-                        if h["kind"] == "joint":
-                            if h["joint"] not in limited:
-                                raise RuntimeError(f"{name}: {h['joint']}{h['leg']} past its table, {h['qDeg']:.1f}° ({h['a']} × {h['b']})")
-                            continue
-                        if body[h["a"]] == body[h["b"]]:
-                            continue  # one rigid MJCF body
-                        pa, pb = covering(h["a"]), covering(h["b"])
-                        if not (pa and pb):
-                            missing.setdefault((h["a"], h["b"]), f"{name}, {h['d']:.2f} mm")
-                        else:
-                            prs = _proxies(m, d, qpos, pa, pb)
-                            for pr in prs - pairs:
-                                new.setdefault(pr, f"{name}, t {t:.2f} s: {h['a']} × {h['b']} {h['d']:.2f} mm")
-                            passed |= h["d"] == 0 and not prs <= pairs
-                    if passed:  # the model let them pass (the collider cuts only whole proxies it lacks)
-                        cut = k + 1
-                        break
-                if max(f["gaps"][:cut]) > GAP_MM:  # as far as the run is the machine's
-                    raise RuntimeError(f"{name}: a leg's loop opened {max(f['gaps'][:cut]):.2f} mm")
-            log(f"pass {n + 1}: {len(jobs)} collapses, {len(new)} new pairs"
-                + "".join(f"\n  {a} × {b} ({why})" for (a, b), why in sorted(new.items())))
-            if missing:
-                raise RuntimeError("parts meet with no proxy covering one (add a rule in twin/proxies.py):\n"
-                                   + "\n".join(f"  {a} × {b} ({w})" for (a, b), w in sorted(missing.items())))
-            if not new:
-                return pairs, [{"name": nm, "pose": f["poses"][-1], "cranks": f["cranks"][-1], "t": f["t"][-1],
-                                "gap": max(f["gaps"]), "rest": f["rest"]} for (nm, _, _), f in zip(jobs, falls)]
-            pairs |= set(new)
+        with ProcessPoolExecutor(procs, mp_context=get_context("spawn")) as ex:
+            runs = list(ex.map(_run, [(xml, legs, at) for (_, _, legs), at in zip(jobs, ats)]))
+            runs += list(ex.map(_drag, [(xml, p, DRAG_N * np.r_[u, 0.0]) for p, u in DRAGS]))
+        names_ = [n for n, _, _ in jobs] + [f"dragged {DRAG_N:.0f} N at {np.round(p, 1).tolist()} toward "
+                                            f"{np.round(u, 2).tolist()}" for p, u in DRAGS]
+        walked = _walk(pool, [[{"pose": p, "q": q} for p, q in zip(f["poses"], f["lows"])] for f in runs], handled, limited)
     finally:
         pool.shutdown(cancel_futures=True)
-        tmp.unlink(missing_ok=True)
-    raise RuntimeError(f"no fixed point in {PASSES} passes: {sorted(pairs)}")
+    out, bad, missing = [], [], {}
+    for name, f, run in zip(names_, runs, walked):
+        give = judge(name, f, run, m, d, body, limited, bad, missing)
+        if max(f["gaps"]) > GAP_MM:
+            raise RuntimeError(f"{name}: a leg's loop opened {max(f['gaps']):.2f} mm")
+        out.append({"name": name, "pose": f["poses"][-1], "cranks": f["cranks"][-1], "t": f["t"][-1],
+                    "gap": max(f["gaps"]), "rest": f["rest"], "give": give})
+    if missing:
+        raise RuntimeError("parts meet with no proxy covering one (add a rule in twin/proxies.py):\n"
+                           + "\n".join(f"  {a} × {b} ({w})" for (a, b), w in sorted(missing.items())))
+    if bad:
+        raise RuntimeError("the model let parts pass:\n" + "\n".join(f"  {x}" for x in bad[:40]))
+    return out
 
 
 def main() -> None:
     path = ASSETS / "stewart.xml"
     signature = json.loads((ASSETS / "motion_space.json").read_text())["signature"]
-    pairs, landed = survey(path.read_text())
-    root = ET.fromstring(declare(path.read_text(), pairs))
+    landed = survey(path)
+    root = ET.fromstring(path.read_text())
     custom = root.find("custom")
     assert custom is not None, "stewart.xml has no <custom>"
     for t in custom.findall("text"):
         if t.get("name") == "contacts":
             custom.remove(t)
-    ET.SubElement(custom, "text", name="contacts", data=signature)  # surveyed for this motion space
+    ET.SubElement(custom, "text", name="contacts", data=signature)  # checked for this motion space
     ET.indent(root)
     tmp = path.with_name("stewart.contacts.xml")
     tmp.write_text(ET.tostring(root, encoding="unicode"))
@@ -283,9 +244,10 @@ def main() -> None:
     os.replace(tmp, path)
     rested = [s for s in landed if s["rest"]]
     lowest, gap = min(rested, key=lambda s: s["pose"][2]), max(landed, key=lambda s: s["gap"])
-    print(f"stewart.xml: {len(pairs)} contact pairs from {len(landed)} collapses; lowest rest "
-          f"z {lowest['pose'][2]:.2f} mm ({lowest['name']}); loops open at most {gap['gap']:.2f} mm ({gap['name']}); "
-          f"still moving at {T_MAX} s: {[s['name'] for s in landed if not s['rest']]}")
+    give = max(landed, key=lambda s: s["give"])
+    print(f"stewart.xml: contacts hold {len(landed)} runs; lowest rest z {lowest['pose'][2]:.2f} mm ({lowest['name']}); "
+          f"loops open at most {gap['gap']:.2f} mm ({gap['name']}); proxies give at most {give['give']:.2f} mm "
+          f"({give['name']}); still moving at {T_MAX} s: {[s['name'] for s in landed if not s['rest']]}")
 
 
 if __name__ == "__main__":

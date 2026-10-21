@@ -79,11 +79,12 @@ def _speeds(plant: Plant) -> tuple[float, float, float]:
     return float(np.linalg.norm(v[:3])) / MM, float(np.degrees(np.linalg.norm(v[3:]))), tip
 
 
-def fall(plant: Plant, t_max: float = 2.0) -> Fall:
-    """Step until at rest (or t_max), sampling the way down."""
-    out, still = Fall(), 0.0
+def fall(plant: Plant, t_max: float = 2.0, out: Fall | None = None, until: float | None = None) -> Fall:
+    """Step until at rest (or t_max s from now), sampling the way down (onto `out`'s samples, if
+    given); `until`: step to that time whatever moves (a push acting), sampling the same way."""
+    out = out if out is not None else Fall()
     out.add(plant)
-    crank_len = plant.rig["legs"][0]["crank_len"]
+    crank_len, end, still = plant.rig["legs"][0]["crank_len"], plant.t + t_max, 0.0
     while True:
         for _ in range(CHUNK):
             plant.step()
@@ -93,19 +94,36 @@ def fall(plant: Plant, t_max: float = 2.0) -> Fall:
         if (np.linalg.norm(dp[:3]) > PATH[0] or dp[3:].max() > PATH[1]
                 or np.radians(dc.max()) * crank_len > PATH[0]):
             out.add(plant)
+        if until is not None:
+            if plant.t >= until:
+                out.add(plant)
+                return out
+            continue
         lin, ang, tip = _speeds(plant)
         still = still + CHUNK * plant.m.opt.timestep if lin < REST[0] and tip < REST[0] and ang < REST[1] else 0.0
-        if still >= REST_S or plant.t >= t_max:
+        if still >= REST_S or plant.t >= end:
             out.rest = still >= REST_S
             if out.t[-1] != plant.t:
                 out.add(plant)
             return out
 
 
+def drag(xml: Path, point_mm, force_n, secs: float, t_max: float = 2.0) -> tuple[Plant, Fall]:
+    """A plant (no ball) booted unpowered at zero, at rest on its stops, then pushed (force_n, N in the
+    world, at point_mm on the plate: the page's hand, host/kinds.py) for secs, let go, at rest again."""
+    plant = Plant(ball=None, xml=xml, powered=False, surveyed=False)
+    out = fall(plant, t_max)
+    h = plant.ext.start(plant.s, np.r_[force_n, np.zeros(6)][None], 1, point_m=np.r_[point_mm, 0.0] * MM, hold=True)
+    fall(plant, out=out, until=plant.t + secs)
+    plant.ext.stop(h)
+    out.rest = False
+    return plant, fall(plant, t_max, out)
+
+
 def release(xml: Path, at: dict, legs: Sequence[int] = range(6), t_max: float = 2.0) -> tuple[Plant, Fall]:
     """A plant (no ball) at rest at a placement (space/trajectory.place), `legs` released
     there: the other drives enabled where they stand (they hold)."""
-    plant = Plant(ball=None, xml=xml, powered=False, surveyed=False)  # the survey itself: the model has no pairs yet
+    plant = Plant(ball=None, xml=xml, powered=False, surveyed=False)  # the check itself: not yet for this space
     put(plant, at)
     for i in sorted(set(range(plant.n)) - set(legs)):
         plant.drives[i].f3(plant.t, True)
