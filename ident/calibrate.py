@@ -34,11 +34,13 @@ BASES = (_at(0, 0, 40), _at(-30, -30), _at(30, 30, -25, 0, 0, 20), _at(30, 30, 4
 # in the study's mm-equivalent trace; the earlier hand-picked 5 / 7: 2.67 / 1.87)
 FAST = (0, 1, 2, 3, 4)  # the first five do most of the work (docs/bringup.md §2)
 PLAN = BASES * 2  # the bring-up default: the seven bases twice, 14 holds (per-crank zero 0.112° rms against 0.156°: Catch's pingpong half-tolerance, docs/bringup.md §2)
-_g = np.random.default_rng(7)  # 12 poses spread over the task box (fixed): the camera fit's pose noise averages down with the count
-SPREAD = tuple(HOME + np.r_[_g.uniform(-25, 25, 2), _g.uniform(-20, 35), _g.uniform(-6, 6, 2), _g.uniform(-15, 15)] for _ in range(12))
+_PB12 = np.array([[1, 1, -1, 1, 1, 1, -1, -1, -1, 1, -1]])  # Plackett–Burman 12 runs: the cyclic shifts of this row and an all-low run
+_PB12 = np.vstack([np.roll(_PB12[0], k) for k in range(11)] + [-np.ones(11, int)])[:, :6]
+_LEVEL = np.array([25.0, 25.0, 27.5, 6.0, 6.0, 15.0])  # ± about the centre: x, y mm, z mm, roll, pitch, yaw deg
+SPREAD = tuple(HOME + np.array([0, 0, 7.5, 0, 0, 0]) + row * _LEVEL for row in _PB12)  # a designed set over the task box (every factor balanced)
 HOLD_S = level.START + level.WINDOW  # s of Balance a base needs after the ball's release
 TESTS = (HOME, _at(25), _at(0, -25, 0, 0, 0, 12), _at(0, 0, 20, 8, -6, 10), _at(-15, 15, -20, -10, 8, -12))
-CAM_POSES = (HOME, *BASES, *TESTS, *SPREAD)  # 26 poses the camera extrinsics (ident/extrinsics.py) are fitted at (docs/bringup.md §4.1)
+CAM_POSES = (HOME, *BASES, *TESTS[1:], *SPREAD)  # 24 poses (TESTS[0] is HOME) the camera extrinsics (ident/extrinsics.py) are fitted at (docs/bringup.md §4.1)
 
 
 @dataclass
