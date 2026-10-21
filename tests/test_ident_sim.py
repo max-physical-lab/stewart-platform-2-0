@@ -65,3 +65,35 @@ def test_the_camera_latency_is_recovered(lat, rig_json):
     run, marks, cam = sim.shake(w, 5.0)
     r = latency.estimate(run, CrankIK(rig_json), cam, marks)
     assert abs(r["tau"] - lat) < 2e-4, r  # 0.2 ms; a 120 fps frame is 8.3 ms
+
+
+def plan_holds(seed):
+    from dataclasses import replace
+
+    from ident.record import job
+    w = sim.World(zero=zero(seed), seed=seed)
+    return [job(("hold", k, replace(w, seed=w.seed + 1000 * (k + 1)), None)) for k in range(len(C.PLAN))]
+
+
+def test_the_default_plan_through_the_driver_leaves_the_crank_zero_error_under_half_the_catch_tolerance(pool, rig_json):
+    """ident/record.py's holds (a seed per hold) over the 14 distinct bases of `PLAN`, 4 hidden zero errors: per-crank rms
+    (measured over 12 worlds: 14 holds 0.060°, 7 holds 0.072°, 5 holds 0.115°; Catch's pingpong tolerance 0.25°)."""
+    ik = CrankIK(rig_json)
+    seeds = range(10, 14)
+    err = []
+    for s, eqs in zip(seeds, pool.map(plan_holds, seeds)):
+        assert all(e is not None for e in eqs), "a ball was not held"
+        err.append(np.degrees(zero(s) - C.solve(ik, eqs).zero))
+    assert np.sqrt(np.mean(np.square(err))) < 0.12, np.round(err, 3)
+
+
+def test_the_plan_and_the_camera_poses_are_inside_the_certified_motion_space():
+    """The host certifies a pose before commanding it: a base or a camera pose outside the space (with its error ball) would be
+    refused on the machine, whatever the sim does."""
+    from twin.space import Space
+    sp = Space()
+    stops = []
+    for p in (*C.PLAN, *C.CAM_POSES):
+        sp.reset()
+        stops.append(sp.check(p))
+    assert not any(stops), [str(x)[:100] for x in stops if x]

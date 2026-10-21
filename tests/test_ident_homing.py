@@ -119,3 +119,31 @@ def test_a_single_crank_step_names_its_leg_and_direction(ik):
             delta = J[:, leg] * step + rng.normal(0, [0.05] * 3 + [0.01] * 3)  # marker-camera noise on a 3° step
             m = legmap.match(ik, C.HOME, delta)
             assert (m["leg"], m["sign"]) == (leg, sign) and m["cos"] > 0.99 > m["runner_up"] + 0.2
+
+
+def plan_error(ik, bases, bias_sd: float, draws: int = 39) -> float:
+    """Per-crank rms (deg) of the zero error left over `draws` hidden draws: a fresh tilt reading per hold, and a placement
+    bias per distinct base (bias_sd deg, the same on a repeat: the rolling dead band does not average over a repeat)."""
+    err = []
+    for seed in range(draws):
+        rng = np.random.default_rng(seed)
+        z = rng.normal(0, 0.02, 6)
+        h, bias = Homing(ik), {}
+        try:
+            for b in bases:
+                key = tuple(np.round(b, 6))
+                bias.setdefault(key, rng.normal(0, np.radians(bias_sd), 2))
+                h.add_tilt(h.level_setpoint(b, z), rng.normal(0, SD, 2) + bias[key], SD)
+            err.append(np.degrees(z - h.solve()[0]))
+        except ValueError:  # a draw whose pose has no forward solution (1 of 40)
+            continue
+    return float(np.sqrt(np.mean(np.square(err))))
+
+
+def test_the_default_plan_leaves_a_crank_zero_error_under_the_catch_half_tolerance(ik):
+    """The plan's 14 distinct certified bases against its first 7: Catch's pingpong tolerance is 0.25°, half of it 0.12°
+    (docs/bringup.md §2): 0.099° with the hold's tilt noise alone, 0.14° with a 0.03° placement bias per base."""
+    assert len(C.PLAN) == 14 and len({tuple(b) for b in C.PLAN}) == 14 and C.BASES == C.PLAN[:7]
+    plan, seven = plan_error(ik, C.PLAN, 0.0), plan_error(ik, C.BASES, 0.0)
+    assert plan < 0.12 and plan < 0.75 * seven, (plan, seven)
+    assert plan_error(ik, C.PLAN, 0.03) < 0.16

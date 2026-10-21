@@ -14,6 +14,7 @@ the true camera sees (mm), and `ray_error` for a rim camera (mm at a distance).
 from __future__ import annotations
 
 import copy
+from typing import cast
 
 import numpy as np
 
@@ -22,7 +23,7 @@ from balance.extcam import ExtCam
 
 from .marker import pixels
 
-STEP = np.array([0.01, 0.01, 0.01, 1e-3, 1e-3, 1e-3, 1e-5])  # mm, deg, relative: the finite-difference steps
+STEP = np.array([0.01, 0.01, 0.01, 1e-3, 1e-3, 1e-3, 1e-5, 0.01, 0.01])  # mm, deg, relative, px: the finite-difference steps
 
 
 def _rot(r) -> np.ndarray:
@@ -36,19 +37,45 @@ def _rot(r) -> np.ndarray:
     return np.eye(3) + np.sin(a) * K + (1 - np.cos(a)) * K @ K
 
 
+class ShiftedCamera(Camera):
+    """A camera whose principal point is `pp` px off the sensor's centre (the rig's model keeps it at w/2, h/2): every pixel it
+    reads or is given is the rig model's plus `pp`; the sensor (`w`, `h`, `in_image`) is the real one."""
+
+    pp: np.ndarray
+
+    def project(self, p, R, iters: int = 20):
+        return super().project(p, R, iters) + self.pp
+
+    def backproject(self, px, R, x, height):
+        return super().backproject(np.asarray(px, float) - self.pp, R, x, height)
+
+    def ray_of(self, px):
+        return super().ray_of(np.asarray(px, float) - self.pp)
+
+
+def _shifted(cam: Camera, pp) -> Camera:
+    c = cast(ShiftedCamera, copy.copy(cam))
+    c.__class__ = ShiftedCamera
+    c.pp = np.asarray(pp, float) + (cam.pp if isinstance(cam, ShiftedCamera) else 0.0)
+    return c
+
+
 def moved(cam: Camera, d) -> Camera:
     """`cam` with its eye shifted by d[:3] mm, its axes turned by the rotation vector d[3:6] deg (about the eye, in the
-    world frame), its focal length scaled by 1 + d[6]."""
+    world frame), its focal length scaled by 1 + d[6], its principal point moved by d[7:9] px (if d has 9 entries;
+    `ShiftedCamera`)."""
     d = np.asarray(d, float)
+    if len(d) not in (7, 9):
+        raise ValueError(f"moved: 7 (eye, turn, f) or 9 (and the principal point) numbers, not {len(d)}")
     c, R = copy.copy(cam), _rot(d[3:6])
     c.eye = cam.eye + d[:3]
     c.dir, c.up, c.right = R @ cam.dir, R @ cam.up, R @ cam.right
     c.f = cam.f * (1 + d[6])
-    return c
+    return c if len(d) == 7 else _shifted(c, d[7:9])
 
 
-def solve(cam0: Camera, obs: list, local=None, sd_px: float = 0.3, iters: int = 8) -> tuple[np.ndarray, np.ndarray, float]:
-    """(δ (7), its covariance, rms px) that makes `cam0` moved by δ show the markers `local` (plate frame; default the
+def solve(cam0: Camera, obs: list, local=None, sd_px: float = 0.3, iters: int = 8, principal_point: bool = True) -> tuple[np.ndarray, np.ndarray, float]:
+    """(δ (9: eye, turn, f, principal point; 7 without it), its covariance, rms px) that makes `cam0` moved by δ show the markers `local` (plate frame; default the
     pattern, ident/marker.py) at the pixels of `obs`: [(plate pose mm/deg the target stood at, pixels (k, 2))]."""
     y = np.concatenate([np.asarray(px, float).ravel() for _, px in obs])
 
@@ -56,13 +83,14 @@ def solve(cam0: Camera, obs: list, local=None, sd_px: float = 0.3, iters: int = 
         c = moved(cam0, d)
         return np.concatenate([pixels(pose, c, local).ravel() for pose, _ in obs])
 
-    d = np.zeros(7)
+    n = 9 if principal_point else 7
+    d = np.zeros(n)
     for _ in range(iters):
         r0 = f(d)
-        J = np.stack([(f(d + h * e) - r0) / h for e, h in zip(np.eye(7), STEP)], 1)
+        J = np.stack([(f(d + h * e) - r0) / h for e, h in zip(np.eye(n), STEP[:n])], 1)
         step = np.linalg.lstsq(J, y - r0, rcond=None)[0]
         d = d + step
-        if np.abs(step / STEP).max() < 1e-2:
+        if np.abs(step / STEP[:n]).max() < 1e-2:
             break
     r = y - f(d)
     return d, np.linalg.inv(J.T @ J) * sd_px ** 2, float(np.sqrt(np.mean(r ** 2)))

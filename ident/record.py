@@ -4,6 +4,8 @@ that runs the sim stack; jobs are top-level functions so a process pool (spawn) 
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from . import calibrate as C
 from .dossier import BALANCE, BALANCE_S, HOLDOUT, SCRIPTS, Dossier
 from .sim import World
@@ -14,7 +16,7 @@ def job(a):
     from . import level, servo, sim, suite
     from .marker import MARKS
     if kind == "hold":
-        log = sim.balance_at(w, C.BASES[name], C.HOLD_S + 0.2)
+        log = sim.balance_at(w, C.PLAN[name], C.HOLD_S + 0.2)
         return level.equilibrium(log["t"], log["cmd"], log["est_pos"], log["est_vel"])
     if kind == "servo":
         return sim.stream(w, servo.excite, servo.T_END + 0.5, cal)
@@ -32,19 +34,20 @@ def job(a):
     raise ValueError(kind)
 
 
-def calibrate(w: World, ik, pool) -> C.Cal:
-    """Step 2 on the machine `w`: the five fast Balance holds, solved."""
-    eqs = list(pool.map(job, [("hold", k, w, None) for k in C.FAST]))
+def calibrate(w: World, ik, pool, holds: int = len(C.PLAN)) -> C.Cal:
+    """Step 2 on the machine `w`: the first `holds` of the default plan (`calibrate.PLAN`, 14: the seven bases twice), each
+    its own run of the sim (a seed per hold: a repeated base is a fresh reading, not the same one), solved."""
+    eqs = list(pool.map(job, [("hold", k, replace(w, seed=w.seed + 1000 * (k + 1)), None) for k in range(holds)]))
     if any(e is None for e in eqs):
         raise RuntimeError("a ball was not held")
     return C.solve(ik, eqs)
 
 
-def record(w: World, out, pool, ik, cal: C.Cal | None = None, calibrated: bool = True) -> Dossier:
+def record(w: World, out, pool, ik, cal: C.Cal | None = None, calibrated: bool = True, holds: int = len(C.PLAN)) -> Dossier:
     """Machine `w` through steps 2–6 into the directory `out`. `calibrated`: run step 2 first and let the host trim by it
     (else `cal`, or none: a machine not told its zero error)."""
     d = Dossier(out)
-    cal = calibrate(w, ik, pool) if calibrated and cal is None else cal
+    cal = calibrate(w, ik, pool, holds) if calibrated and cal is None else cal
     cz = None if cal is None else cal.zero
     d.put_cal(cal)
     jobs = [("servo", "servo", w, cz), ("latency", "latency", w, cz), ("tap", "tap", w, cz), ("tap2", "tap2", w, cz)] + [("script", n, w, cz) for n in SCRIPTS] + \

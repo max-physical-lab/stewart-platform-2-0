@@ -7,18 +7,18 @@ import pytest
 from balance.camera import Camera
 from balance.extcam import preset
 from ident import extrinsics as X
-from ident.calibrate import BASES, HOME
+from ident.calibrate import CAM_POSES
 from ident.marker import MARKS, pixels
 
-POSES = [HOME, *BASES]  # the plate where the §2 holds put it
+POSES = list(CAM_POSES)  # the plate where the §2 holds and the spread put it
 
 
-@pytest.mark.parametrize("seed, mm, deg, df", [(0, 1.0, 0.5, 0.002), (1, 3.0, 1.0, 0.005), (2, 5.0, 2.0, -0.008), (3, 3.0, 2.0, 0.01)])
-def test_the_under_plate_camera_is_found_from_the_markers_at_the_homing_poses(seed, mm, deg, df, rig_json):
+@pytest.mark.parametrize("seed, mm, deg, df, pp", [(0, 1.0, 0.5, 0.002, (0, 0)), (1, 3.0, 1.0, 0.005, (0, 0)), (2, 5.0, 2.0, -0.008, (5, -4)), (3, 3.0, 2.0, 0.01, (-8, 6))])
+def test_the_under_plate_camera_is_found_from_the_markers_at_the_homing_poses(seed, mm, deg, df, pp, rig_json):
     rng = np.random.default_rng(seed)
     cam0 = Camera(rig_json)
     hidden = np.r_[rng.normal(0, mm / np.sqrt(3), 3), rng.normal(0, deg / np.sqrt(3), 3), df]
-    truth = X.moved(cam0, hidden)
+    truth = X.moved(cam0, np.r_[hidden, pp])  # (the principal point off the sensor's centre by pp px)
     # the plate stands where §2 left it (0.07 mm / 0.01° rms), the pixels are a hold's mean (0.3 px / √100)
     poses = [np.asarray(p, float) + np.r_[rng.normal(0, 0.1, 3), rng.normal(0, 0.01, 3)] for p in POSES]
     obs = [(p, pixels(q, truth) + rng.normal(0, 0.03, (len(MARKS), 2))) for p, q in zip(POSES, poses)]
@@ -26,7 +26,8 @@ def test_the_under_plate_camera_is_found_from_the_markers_at_the_homing_poses(se
     d, cov, rms = X.solve(cam0, obs, sd_px=0.03)
     after = X.plate_error(truth, X.moved(cam0, d))
     assert before["rms"] > 0.5 * mm  # the offset matters
-    assert after["rms"] < 0.2 and after["max"] < 0.5, (before, after, d, hidden)  # mm on the plate
+    assert after["rms"] < 0.2 and after["max"] < 0.5, (before, after, d, hidden)  # mm on the plate (Catch: 0.25 mm)
+    assert X.plate_error(truth, X.moved(cam0, d), height=60)["rms"] < 0.25  # and at a ball's height
     assert rms < 0.6  # px (the plate-pose noise, 0.1 mm ≈ 0.3 px, is most of it)
 
 
@@ -63,3 +64,16 @@ def test_the_camera_is_found_in_the_sim_from_the_plate_standing_at_the_homing_po
     assert before["rms"] > 1.0
     assert after["rms"] < 0.3 and after["max"] < 0.6, (before, after, d, hidden)
     assert rms < 0.6, rms
+
+
+def test_the_pose_set_is_24_distinct_poses_and_the_camera_keeps_its_sensor():
+    import json
+    assert len(POSES) == 24 and len({tuple(np.round(p, 6)) for p in POSES}) == 24
+    cam0 = Camera(json.load(open("web/assets/rig.json")))
+    c = X.moved(cam0, np.r_[np.zeros(7), 5.0, -3.0])
+    assert (c.w, c.h) == (cam0.w, cam0.h)  # the principal point moves the pixels, not the sensor
+    assert c.in_image(np.array([cam0.w - 1.0, 1.0]))
+    px = cam0.project(cam0.center + np.array([10.0, 5.0, cam0.plate_top]), np.eye(3))
+    assert c.project(cam0.center + np.array([10.0, 5.0, cam0.plate_top]), np.eye(3)) == pytest.approx(px + [5.0, -3.0], abs=1e-9)
+    with pytest.raises(ValueError):
+        X.moved(cam0, np.zeros(8))
