@@ -1,0 +1,107 @@
+"""Stable-Baselines3 glue: the vector env as an SB3 VecEnv, and an asymmetric actor-critic policy.
+
+`Vec` forwards BalanceEnv's batched step (no subprocesses, no per-env env
+objects): SB3's own contract on top (dones = terminated | truncated, the
+ended envs' last observation in info["terminal_observation"], truncation in
+info["TimeLimit.truncated"], so PPO bootstraps a time limit).
+`AsymPolicy`: the actor's MLP reads only the observation's first OBS_ACTOR
+entries (what the real host has), the critic's reads all of them
+(privileged truth and the domain draws; Pinto et al. 2018). Deployed, only
+the actor runs (rl/policy.py).
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import torch as th
+from stable_baselines3.common.policies import ActorCriticPolicy
+from stable_baselines3.common.vec_env import VecEnv
+from torch import nn
+
+from .env import OBS_ACTOR, BalanceEnv
+
+
+class Vec(VecEnv):
+    def __init__(self, env: BalanceEnv):
+        self.env = env
+        super().__init__(env.num_envs, env.single_observation_space, env.single_action_space)
+        self._actions = None
+        self._empty = [{} for _ in range(env.num_envs)]
+
+    def reset(self):
+        obs, _ = self.env.reset(seed=self._seeds[0] if getattr(self, "_seeds", None) else None)
+        self._reset_seeds()
+        return obs
+
+    def step_async(self, actions):
+        self._actions = actions
+
+    def step_wait(self):
+        obs, rew, te, tr, info = self.env.step(self._actions)
+        dones = te | tr
+        infos = self._empty
+        if "final_idx" in info:
+            infos = [{} for _ in range(self.num_envs)]
+            for j, i in enumerate(info["final_idx"].tolist()):
+                infos[i] = {"terminal_observation": info["final_obs"][j], "TimeLimit.truncated": bool(tr[i] and not te[i])}
+        return obs, rew, dones, infos
+
+    def close(self):
+        pass
+
+    def get_attr(self, attr_name, indices=None):
+        return [getattr(self.env, attr_name)] * len(self._idx(indices))
+
+    def set_attr(self, attr_name, value, indices=None):
+        setattr(self.env, attr_name, value)
+
+    def env_method(self, method_name, *args, indices=None, **kwargs):
+        return [getattr(self.env, method_name)(*args, **kwargs)]
+
+    def env_is_wrapped(self, wrapper_class, indices=None):
+        return [False] * len(self._idx(indices))
+
+    def _idx(self, indices):
+        return range(self.num_envs) if indices is None else ([indices] if isinstance(indices, int) else indices)
+
+
+class AsymMlp(nn.Module):
+    def __init__(self, n_obs: int, pi=(128, 128), vf=(256, 256), act: str = "tanh"):
+        super().__init__()
+        Act = {"tanh": nn.Tanh, "relu": nn.ReLU}[act]
+
+        def mlp(n_in, sizes):
+            layers, d = [], n_in
+            for s in sizes:
+                layers += [nn.Linear(d, s), Act()]
+                d = s
+            return nn.Sequential(*layers), d
+
+        self.pi, self.latent_dim_pi = mlp(OBS_ACTOR, pi)
+        self.vf, self.latent_dim_vf = mlp(n_obs, vf)
+
+    def forward(self, x: th.Tensor):
+        return self.forward_actor(x), self.forward_critic(x)
+
+    def forward_actor(self, x: th.Tensor) -> th.Tensor:
+        return self.pi(x[:, :OBS_ACTOR])
+
+    def forward_critic(self, x: th.Tensor) -> th.Tensor:
+        return self.vf(x)
+
+
+class AsymPolicy(ActorCriticPolicy):
+    def __init__(self, *args, pi=(128, 128), vf=(256, 256), act: str = "tanh", **kwargs):
+        self._sizes, self._act = (tuple(pi), tuple(vf)), act
+        super().__init__(*args, **kwargs)
+
+    def _build_mlp_extractor(self) -> None:
+        self.mlp_extractor = AsymMlp(self.features_dim, *self._sizes, act=self._act)
+
+
+def actor_weights(model) -> tuple[list[tuple[np.ndarray, np.ndarray]], str]:
+    """The deployed actor: (W, b) per layer, the activation between them, the action head last (its mean: deterministic)."""
+    p = model.policy
+    layers = [m for m in p.mlp_extractor.pi if isinstance(m, nn.Linear)] + [p.action_net]
+    act = "relu" if any(isinstance(m, nn.ReLU) for m in p.mlp_extractor.pi) else "tanh"
+    return [(m.weight.detach().cpu().numpy().astype(np.float64), m.bias.detach().cpu().numpy().astype(np.float64)) for m in layers], act
