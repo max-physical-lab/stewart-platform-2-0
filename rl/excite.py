@@ -2,7 +2,8 @@
 
 At the policy rate (POLICY_HZ) the target is held; at each decision it is redrawn with a probability that is
 itself drawn per segment (from every step: jitter, to rarely: steps and holds), as an offset from home inside
-the action box (rl/region.py BOX) scaled by a log-uniform amplitude (small corrections to full-box jumps), per
+the region (rl/region.py CERT: where the plate goes, the shield's box plus the drives' overshoot, so the fit
+covers it and one set of recordings serves any SHRINK) scaled by a log-uniform amplitude (small corrections to full-box jumps), per
 DOF independently (some segments move one DOF alone, so cross-talk shows). The host streams it as it is (no
 rate limit: the drives' own limits are what the fit measures).
 Units: mm, deg; (ticks, 6) setpoints in pose order.
@@ -12,13 +13,13 @@ from __future__ import annotations
 
 import numpy as np
 
-from .region import BOX
+from .region import CERT
 
 POLICY_HZ = 100
 SEGMENT = (0.2, 1.5)  # s: how long one way of moving lasts
 
 
-def stream(seed: int, duration: float, home, rate: float, box: np.ndarray = BOX) -> np.ndarray:
+def stream(seed: int, duration: float, home, rate: float, box: np.ndarray = CERT) -> np.ndarray:
     rng = np.random.default_rng(seed)
     per = int(round(rate / POLICY_HZ))
     steps = int(duration * POLICY_HZ)

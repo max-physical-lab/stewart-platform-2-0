@@ -33,7 +33,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 INTERIM = np.array([12.0, 12.0, 8.0, 8.0, 8.0, 6.0])  # ± about home
 CERTIFIED = ROOT / "web" / "assets" / "box.json"  # space/boxrun.py's asset (claude/collide-opt)
-REGION = "interim"  # the shield's region: "interim" | "certified"
+REGION = "certified"  # the shield's region: "interim" | "certified"
 POSE = ("x", "y", "z", "roll", "pitch", "yaw")
 OUT = ROOT / "design" / "out" / "rl" / "region.json"
 

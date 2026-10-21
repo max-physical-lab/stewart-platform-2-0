@@ -11,6 +11,7 @@ from rl.drivekern import RING
 from rl.env import DELTA_BOX, PoseEnv
 from rl.teacher import Fixed
 from rl.obs import ACTOR, CRITIC
+from rl.region import unit
 
 LAW = json.loads((Path(__file__).parent / "rl_law.json").read_text())
 
@@ -108,7 +109,7 @@ def test_the_encoders_read_the_plate_on_their_slots_and_delta_holds_it():
     d.reset(seed=1)
     rng = np.random.default_rng(0)
     for _ in range(20):  # the setpoint: the reads' pose (as the host has it at the decision) + a·DELTA_BOX boxes
-        a, read = rng.uniform(-1, 1, (4, 6)), d.enc.pose(np.arange(4), d.ep.level) / d.box
+        a, read = rng.uniform(-1, 1, (4, 6)), unit(d.enc.pose(np.arange(4), d.ep.level))  # (an axis held at home: 0)
         d.step(a)
         sp = d.ring[np.arange(4), (d.tick0 - 1) % RING]
         np.testing.assert_allclose(sp, d.base + np.clip(read + a * DELTA_BOX, -1, 1) * d.box, atol=1e-12)
