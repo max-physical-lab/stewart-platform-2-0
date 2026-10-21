@@ -29,6 +29,7 @@ def test_proc_is_the_tick_bit_for_bit(target):
     assert b["late"] == 0 and b["stale"] == 0
 
 
+@pytest.mark.timing  # (model applies a plan after its wall-clock round trip: a loaded box drops them late)
 def test_model_plans_and_reports_its_timing(target):
     m, _ = _throw(target, "model")
     assert m["planner"] == "model" and m["plans"] > 0
