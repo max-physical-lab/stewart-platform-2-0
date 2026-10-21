@@ -92,7 +92,7 @@ class Plant(BallWorld, Reads):
         rig = json.loads((xml.parent / "rig.json").read_text())
         self.signature, self.home, envelope = _constrained(xml)  # home: mm, deg, about pose 0
         provenance.check("build", path=xml.parent / "provenance.json")  # its STEPs or materials changed since: refused
-        check_fresh(xml, self.signature, surveyed)  # the assets and contact pairs it was built for (balance/fresh.py)
+        check_fresh(xml, self.signature, surveyed)  # the assets it was built for, its contacts checked for them (balance/fresh.py)
         p, fixed = load()  # vdc: the dq motor's ceiling at this supply; None: the bench's fitted P/|ω|
         self.servo_p = {**(p if vdc is None else with_vdc(p, fixed, vdc)), **(servo or {})}  # servo: ident/sim.py's hidden drive
         self.drive = drive(rig, fixed["j0"])

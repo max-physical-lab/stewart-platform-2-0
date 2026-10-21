@@ -5,14 +5,16 @@ per body and look, twin/mjcf.mesh_groups) would fill every gap between
 parts; a proxy is instead one convex shape around one part (or a few that
 stay convex together), fitted to the part's tessellated vertices, so it
 never lets the part through, at the price of meeting early where the part
-is not convex. Proxies are geoms of their MJCF body with no contacts of
-their own (contype = conaffinity = 0, group 3): a collision exists only as
-a declared <contact><pair> between proxies whose meshes do meet
-(balance/contacts.py decides which by releasing the plant; `declare`
-writes them). Every proxy is grown by PAD, the tessellation's chord error
-(the true surface may bulge that far past the vertices), so it stays
-conservative of the true surface; a pair then acts at contact (margin 0:
-MJX implements no margin between meshes) where the bare hulls are 2 PAD apart.
+is not convex. Proxies are geoms of their MJCF body (group 3) and collide
+with every other (dynamic contacts, bit DYN) but on their own body, its parent
+or child, and the body pairs `excludes` names (a crank in its drive's bore,
+the bodies welded rigid to the plate); the world's are static bodies of their
+own (each leg's drive, the frame). Every pair the machine can bring together
+collides, wherever it gets there (pairs declared from surveyed collapses let a
+dragged platform pass two legs through each other: docs/pitfalls.md#contact-proxy-dynamic). Each is grown by PAD, the chord
+error (the true surface may bulge that far past the vertices): conservative
+of the true surface; contacts act at contact (margin 0: MJX has no margin
+between meshes) where the bare hulls are 2 PAD apart.
 
 A rule covers parts by name within each leg (catalog `legs/leg_<i>/<rest>`,
 RULES) or in the frame (FRAME):
@@ -24,9 +26,8 @@ RULES) or in the frame (FRAME):
 - slab: a non-convex extrusion (a plate, an L-bent wall) as convex prisms
   (twin/slab.py), each grown as a hull, one geom each, `<name>.<k>`.
 A hull may be split into slabs along its long axis (Rule.split, twin/cuts.py), each
-grown on its own, `<name>.<k>`: MuJoCo tests a declared pair's bounding
-spheres before its shapes, and a large part's sphere holds its neighbours
-at every pose; balance/contacts.py then pairs only the pieces that meet.
+grown on its own, `<name>.<k>`: a large part's bounding box holds its
+neighbours at every pose (a narrowphase on every step).
 A hull with a joint (Rule.axis) is cut at its steps instead: every plane of
 its own faces normal to that joint's axis (twin/cuts.py `steps`), where a stepped
 part's hull would fill the corner a neighbour passes through.
@@ -119,10 +120,14 @@ RULES = {
 # named after it (frame/walls/wall_0: px_wall_0)
 FRAME = {"top_plate": Rule(["frame/top_plate"], "slab"), "cover": Rule(["frame/cover"], "hull"),
          "wall": Rule(["frame/walls/*"], "slab")}
-# every declared pair: as stiff as the R1 stop (twin/constrain.py LIMIT_SOLREF,
-# MuJoCo's default solimp); μ ASSUMED (printed PLA on PLA and aluminium)
-PAIR = {"condim": "3", "margin": "0", "solref": "0.002 1", "solimp": "0.9 0.95 0.001",
-        "friction": "0.3 0.3 0.005 0.0001 0.0001"}
+# every proxy contact: as stiff as the R1 stop (twin/constrain.py LIMIT_SOLREF,
+# MuJoCo's default solimp); μ ASSUMED (printed PLA on PLA and aluminium). The ball's
+# geom has priority 1 (balance/ball.py): its own parameters win where it hits a proxy
+CONTACT = {"condim": "3", "margin": "0", "solref": "0.002 1", "solimp": "0.9 0.95 0.001",
+           "friction": "0.3 0.005 0.0001"}
+PAIR = {**CONTACT, "friction": "0.3 0.3 0.005 0.0001 0.0001"}  # the same as an explicit <pair> (`declare`)
+DYN = 4  # the proxies' contype and conaffinity bit (the plate cylinder's too): the ball's is 1, the
+# parts' and table's for the ball PARTS 2 (balance/hit.py), so neither meets a proxy through it
 RGBA = "1 0.4 0.1 0.3"
 
 
@@ -211,7 +216,7 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
         meshes = [mesh_of(where[pid][1]) for pid in ids]
         pts = np.vstack([V @ where[pid][2][0].T + where[pid][2][1] for pid, (V, _) in zip(ids, meshes)])
         faces = np.vstack([F + sum(len(V) for V, _ in meshes[:k]) for k, (_, F) in enumerate(meshes)])
-        px = {"body": body, "parts": ids}
+        px = {"body": body, "parts": ids, "leg": g["index"] if g is not None else None}
         whole = rule.shape == "hull" and rule.split == 1 and not rule.axis
         if whole and not rule.fat_ok and (fat := fatness(pts, faces)) > FAT:
             raise ValueError(f"proxy {nm}: its hull is {fat:.2f}x the part's volume (limit {FAT:g}) and fills the "
@@ -244,22 +249,52 @@ def assets(asset: ET.Element, proxies: dict) -> None:
 
 
 def geoms(parent: ET.Element, body: str, proxies: dict) -> None:
-    """The proxies of `body` as geoms of `parent` (no contacts unless paired)."""
+    """The proxies of `body` as geoms of `parent`, colliding (DYN); the world's in static bodies of their
+    own (`static`), where `excludes` can name them."""
     for nm, px in proxies.items():
         if px["body"] != body:
             continue
-        ET.SubElement(parent, "geom", type="mesh", mesh=nm, name=nm, contype="0", conaffinity="0", group="3",
-                      rgba=RGBA)
+        at = parent
+        if body == "world":
+            want = static(px)
+            at = next((b for b in parent.findall("body") if b.get("name") == want), None) \
+                or ET.SubElement(parent, "body", name=want)
+        ET.SubElement(at, "geom", {"type": "mesh", "mesh": nm, "name": nm, "contype": str(DYN),
+                                   "conaffinity": str(DYN), "group": "3", "rgba": RGBA, **CONTACT})
+
+
+def static(px: dict) -> str:
+    """The static body a world proxy is put in: its leg's drive (drive<i>), or the frame."""
+    return f"drive{px['leg']}" if px["leg"] is not None else "frame"
+
+
+def excludes(root: ET.Element, legs, proxies: dict) -> None:
+    """<contact><exclude>, each with its proof (balance/through.py `apart` checks every non-colliding pair):
+    crank<i> × drive<i>: one joint (A) moves them; swept over ±180° (joint_limits.json) the crank's parts meet
+    its drive's only in the bore, by design; mount<i> × plate, mount × mount: bolted, rigid together."""
+    contact = root.find("contact")
+    if contact is None:
+        contact = ET.SubElement(root, "contact")
+    statics = {static(px) for px in proxies.values() if px["body"] == "world"}
+    for i in legs:
+        if f"drive{i}" in statics:
+            ET.SubElement(contact, "exclude", body1=f"crank{i}", body2=f"drive{i}")
+        ET.SubElement(contact, "exclude", body1=f"mount{i}", body2="plate")
+    for a in legs:
+        for b in legs:
+            if a < b:
+                ET.SubElement(contact, "exclude", body1=f"mount{a}", body2=f"mount{b}")
 
 
 def declare(xml: str, pairs) -> str:
-    """MJCF text with exactly these proxy pairs as <contact><pair> (idempotent)."""
+    """MJCF text with exactly these proxy pairs as <contact><pair> (idempotent; its excludes kept)."""
     root = ET.fromstring(xml)
-    for c in root.findall("contact"):
-        root.remove(c)
-    if pairs:
+    contact = root.find("contact")
+    if contact is None:
         contact = ET.SubElement(root, "contact")
-        for a, b in sorted({tuple(sorted(p)) for p in pairs}):
-            ET.SubElement(contact, "pair", {"geom1": a, "geom2": b, **PAIR})
+    for p in contact.findall("pair"):
+        contact.remove(p)
+    for a, b in sorted({tuple(sorted(p)) for p in pairs}):
+        ET.SubElement(contact, "pair", {"geom1": a, "geom2": b, **PAIR})
     ET.indent(root)
     return ET.tostring(root, encoding="unicode")

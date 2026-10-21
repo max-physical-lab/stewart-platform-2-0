@@ -11,7 +11,9 @@ a leg is where the model put it, on whichever crank branch, closed within
 the model's softness (no IK: near a stretched leg the crank angle is ill-
 conditioned); the upper gimbal solved from them by IK with the mount on
 the plate, nearest the previous sample's, the first's walked from zero (the
-model's own Rr, R2, R3 differ by its weld's softness). Per sample its hits: a pair
+model's own Rr, R2, R3 differ by its weld's softness); or with every joint
+the model's (`joints`: a check of the model's own contacts judges the
+meshes in the state its proxies are in). Per sample its hits: a pair
 of parts closer than the margin, {a, b, kind, d} (d mm; 0: they intersect),
 or a joint past its swept table (joint_limits.json), {kind: 'joint', joint,
 leg, qDeg, limitDeg, a, b}: the pairs one joint alone moves are decided by
@@ -73,8 +75,15 @@ class Walker:
         t = np.concatenate([t[:, :5], mounts[1][:, None]], 1)
         return self.placement.state(compose(Tp, P.home), (R, t), q)
 
+    def joints(self, pose, q):
+        """The placement state of a model sample with every joint its own (q 6×6): the plate at pose, each leg's
+        bodies where its chain puts them (the mount off the plate by the weld's softness), as MuJoCo has them."""
+        R, t = self.P.legs.forward(q)
+        return self.placement.state(compose(pose_T(pose, self.P.center), self.P.home), (R, t), q)
+
     def run(self, samples, margin: float, enforced=(), handled=()) -> list[dict]:
-        """samples [{pose, q: [[A, Rc, R1, …] per leg] rad}] -> per sample {hits}, cut at the first stop."""
+        """samples [{pose, q: [[A, Rc, R1, …] per leg] rad} or {pose, joints: 6×6 rad}] -> per sample {hits}, cut at
+        the first stop."""
         if not margin > 0:
             raise ValueError("runs want a margin > 0 (mm)")
         enforced, handled = set(enforced), {_key(a, b) for a, b in handled}
@@ -84,8 +93,10 @@ class Walker:
         prev = self.P.solve(samples[0]["pose"]).q  # where not ok: the state it kept
         out = []
         for s in samples:
-            low = np.asarray([q[:3] for q in s["q"]], float)
-            st = self.state(s["pose"], low, prev)
+            if "joints" in s:  # every joint the model's: the mount where its chain puts it
+                st = self.joints(s["pose"], np.asarray(s["joints"], float))
+            else:
+                st = self.state(s["pose"], np.asarray([q[:3] for q in s["q"]], float), prev)
             prev = st.leg_q
             rep = self.C.check(st, margin=margin, limits=self.limits)
             hits = [c if c["kind"] == "joint" else {"a": c["a"], "b": c["b"], "kind": c["kind"], "d": 0.0}

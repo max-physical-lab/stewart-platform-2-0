@@ -16,9 +16,10 @@ coordinates and joint axes are rig.json's as they are. Units: m, kg.
 Physics placeholders (docs/simulation.md): masses (twin/mass.py), the
 actuator (an ideal joint-level position servo at the crank; balance/plant.py
 swaps in the fitted SERVO42D and the drive inertia), no joint limits (twin/
-constrain.py adds them). Contacts: the plate cylinder (the ball's), and the
-contact proxies (twin/proxies.py), which collide only in the pairs
-balance/contacts.py declares.
+constrain.py adds them). Contacts: the plate cylinder (the ball's, and the
+moving plate's proxy), and the contact proxies (twin/proxies.py), each with
+every other but the pairs twin/proxies.py excludes (balance/contacts.py
+verifies the collapses).
 """
 
 from __future__ import annotations
@@ -200,13 +201,14 @@ def to_xml(parts, catalog: dict, rig: dict) -> tuple[str, dict]:
     _inertial(pel, inertial(plate, catalog))
     col = plate_collider(parts, catalog, rig)
     _el(pel, "geom", name="plate", type="cylinder", pos=_f(col["pos"]), size=_f(col["size"]),
-        contype=1, conaffinity=1, group=3, rgba="0.5 0.5 0.5 0.2")
+        contype=1 | proxies.DYN, conaffinity=1 | proxies.DYN, group=3, rgba="0.5 0.5 0.5 0.2", **proxies.CONTACT)
     _geoms(pel, "plate", meshes)
     proxies.geoms(pel, "plate", px)
     center = np.asarray(rig["platform"]["center"], float)
     for g in rig["legs"]:
         R = np.asarray(g["mount"]["R"])
         _el(pel, "site", name=f"up{g['index']}", pos=_f(R @ g["upper"] + g["mount"]["t"] - center), quat=_quat(R))
+    proxies.excludes(root, [g["index"] for g in rig["legs"]], px)
     ET.indent(root)
     return ET.tostring(root, encoding="unicode"), meshes
 

@@ -135,12 +135,12 @@ def _assets(tmp_path, contacts=None, signature=None):
     return tmp_path / "stewart.xml"
 
 
-def test_a_plant_refuses_contact_pairs_surveyed_for_another_space(tmp_path):
-    """balance/contacts.py writes the pairs last in npm run space: a failed survey leaves the model's
-    old ones (or none) and a released platform falls through itself. The survey and the certifier before
-    it (surveyed=False) run without."""
+def test_a_plant_refuses_contacts_checked_for_another_space(tmp_path):
+    """balance/contacts.py stamps the model last in npm run space, once released and dragged it passed no
+    part through another: a failed check leaves the old stamp (or none). The check and the certifier
+    before it (surveyed=False) run without."""
     xml = _assets(tmp_path, contacts="deadbeef")
-    with pytest.raises(RuntimeError, match="contact pairs .* not surveyed .*deadbeef"):
+    with pytest.raises(RuntimeError, match="contacts .* not checked .*deadbeef"):
         Plant(None, xml=xml)
     assert Plant(None, xml=xml, surveyed=False).signature == json.loads((ASSETS / "motion_space.json").read_text())["signature"]
 

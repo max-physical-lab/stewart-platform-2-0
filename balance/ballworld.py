@@ -37,12 +37,12 @@ def lowest(m: mujoco.MjModel) -> float:
 
 
 def add_world(spec: mujoco.MjSpec) -> None:
-    """What the ball can hit besides the plate: every part's contact proxy (twin/outer.py px_*: the
-    declared pairs', contype PARTS, conaffinity 0, so still none among themselves) and the table
-    (a plane, placed at `lowest` once compiled)."""
+    """What the ball can hit besides the plate: every part's contact proxy (twin/proxies.py px_*: contype
+    PARTS added to their own DYN, which meets the machine's) and the table (a plane, contype PARTS,
+    conaffinity 0: nothing but the ball; placed at `lowest` once compiled)."""
     for g in spec.geoms:
         if g.name.startswith("px_"):
-            g.contype = PARTS
+            g.contype |= PARTS
     spec.worldbody.add_geom(name="table", type=mujoco.mjtGeom.mjGEOM_PLANE, size=[0, 0, 1], contype=PARTS,
                             conaffinity=0, group=3, rgba=[0, 0, 0, 0])
 
@@ -80,9 +80,8 @@ class BallWorld:
         m = self.m
         px = np.flatnonzero(m.geom_contype & PARTS)  # the proxies and the table (add_world)
         bodies = np.unique(m.geom_bodyid[px])
-        other = m.geom_contype.copy()
-        other[px] = 0
-        rest = [int(np.bitwise_or.reduce(other[m.geom_bodyid == b])) for b in bodies]  # each body's other geoms'
+        other = m.geom_contype & ~PARTS  # each body's bits but the ball's: its proxies' DYN, its other geoms'
+        rest = [int(np.bitwise_or.reduce(other[m.geom_bodyid == b])) for b in bodies]
         self._px = px.astype(np.int64), np.array([[b, r | PARTS, r] for b, r in zip(bodies, rest)], np.int64).reshape(-1, 3)
         if not self.ball or self._drag is None:
             return

@@ -1,14 +1,16 @@
-"""What the contact pairs cost a physics step (balance/plant.py on
+"""What the parts' contacts cost a physics step (balance/plant.py on
 web/assets/stewart.xml): µs per mj_step, timed around mj_step alone, in two
 runs a learner sees — the balancer catching a golf drop (balance/scenarios.py
 "drop"), and the machine unpowered from pose 0, falling onto its stops (the
-contact survey's case, balance/contacts.py) — with the survey's declared
-pairs, with each kind of them alone (frame, same leg, cross leg), with none
-of them (the ball's own contacts kept), and with every contact off.
+contact check's case, balance/contacts.py) — as built (every proxy against
+every other, twin/proxies.py), with none of them (the ball's own contacts
+kept), and with every contact off. No breakdown by kind (frame, same leg,
+cross leg): an exclude acts on weld groups (a mount is welded to the plate,
+a drive's proxies to the world), so it cannot drop one kind alone.
 
     uv run python -m balance.stepcost [--repeat 3]
 
-A variant deletes the other pairs from the MjSpec before it compiles. Each
+A variant clears the proxies' bit (twin/proxies.py DYN) in the MjSpec before it compiles. Each
 run is made once untimed first (the balancer's lag is measured once, on
 its own plant); the best of `repeat` timed runs is kept (noise only adds).
 """
@@ -16,32 +18,23 @@ its own plant); the best of `repeat` timed runs is kept (noise only adds).
 from __future__ import annotations
 
 import argparse
-import re
 import time
 
 import mujoco
 
+from twin.proxies import DYN
+
 from .plant import Plant
 from .scenarios import NAMED, run
 
-def kind(a: str, b: str) -> str:
-    """A declared pair's kind by its geoms: frame (one part off the legs: the
-    plate's pieces px_top_plate.N, the cover), same leg, cross leg (px_<part><leg>,
-    a piece of one px_<part><leg>.N)."""
-    la, lb = (re.search(r"[a-z_](\d)$", re.sub(r"\.\d+$", "", g)) for g in (a, b))
-    if la is None or lb is None:
-        return "frame"
-    return "same leg" if la.group(1) == lb.group(1) else "cross leg"
-
-
 class Timed:
-    """While active: every plant's model built with only the pairs `keep`
-    (kind -> bool) accepts (and every contact off unless `contacts`), and
+    """While active: every plant's model built with the parts' contacts only if
+    `parts` (and every contact off unless `contacts`), and
     mj_step timed, its contacts counted. Its plants step in Python
     (Plant(fast=False)): the kernel calls mj_step past the bindings."""
 
-    def __init__(self, keep, contacts: bool = True):
-        self.keep, self.contacts, self.s, self.n, self.ncon = keep, contacts, 0.0, 0, 0
+    def __init__(self, parts: bool = True, contacts: bool = True):
+        self.parts, self.contacts, self.s, self.n, self.ncon = parts, contacts, 0.0, 0, 0
 
     def __enter__(self):
         real, load, timed = mujoco.mj_step, mujoco.MjSpec.from_file, self
@@ -52,8 +45,8 @@ class Timed:
 
         def from_file(path, *a, **k):
             spec = load(path, *a, **k)
-            for p in [p for p in spec.pairs if not timed.keep(kind(p.geomname1, p.geomname2))]:
-                spec.delete(p)
+            for g in spec.geoms if not timed.parts else []:
+                g.contype, g.conaffinity = g.contype & ~DYN, g.conaffinity & ~DYN
             if not timed.contacts:
                 spec.option.disableflags |= mujoco.mjtDisableBit.mjDSBL_CONTACT
             return spec
@@ -89,9 +82,7 @@ def fall():
         p.step()
 
 
-VARIANTS = [("declared pairs", lambda k: True, True), ("frame only", lambda k: k == "frame", True),
-            ("same leg only", lambda k: k == "same leg", True), ("cross leg only", lambda k: k == "cross leg", True),
-            ("no declared pairs", lambda k: False, True), ("contacts off", lambda k: False, False)]
+VARIANTS = [("as built", True, True), ("no part contacts", False, True), ("contacts off", False, False)]
 
 
 def main() -> None:
@@ -99,16 +90,16 @@ def main() -> None:
     ap.add_argument("--repeat", type=int, default=3)
     a = ap.parse_args()
     m = Plant(ball=None).m
-    kinds = [kind(m.geom(int(m.pair_geom1[n])).name, m.geom(int(m.pair_geom2[n])).name) for n in range(m.npair)]
-    print(f"stewart.xml: {m.npair} declared pairs ({', '.join(f'{k} {kinds.count(k)}' for k in sorted(set(kinds)))}), "
-          f"{m.ngeom} geoms, timestep {m.opt.timestep * 1e3:g} ms")
+    px = sum(m.geom(i).name.startswith("px_") for i in range(m.ngeom))
+    print(f"stewart.xml: {px} proxies, {len(m.exclude_signature)} excluded body pairs, {m.ngeom} geoms, "
+          f"timestep {m.opt.timestep * 1e3:g} ms")
     for name, f in (("golf drop, balanced", drop), ("unpowered fall from pose 0", fall)):
         print(name)
         f()
-        for label, keep, contacts in VARIANTS:
+        for label, parts, contacts in VARIANTS:
             best = None
             for _ in range(a.repeat):
-                with Timed(keep, contacts) as t:
+                with Timed(parts, contacts) as t:
                     f()
                 best = t if best is None or t.us() < best.us() else best
             if best is None:
