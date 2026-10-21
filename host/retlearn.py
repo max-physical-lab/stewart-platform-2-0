@@ -17,7 +17,7 @@ from dataclasses import replace
 import numpy as np
 
 from balance.ball import Ball
-from catching.offwire import reply, worker
+from catching.offwire import call
 from catching.oracle import WINDOW
 from catching.traj import Path
 from returning.limits import tilt_n
@@ -47,6 +47,7 @@ class Learner:
     spec: ReturnSpec
     stats: dict
     learn_out: tuple | None
+    now: float
 
     def _learn(self, f, R, reset: bool, host=None) -> None:
         """The frame's point into the contacts' window; a contact SPAN s old (or the flight's last ones, when the
@@ -54,6 +55,7 @@ class Learner:
         the filter's bounce count past the last frame's (`b_seen`, per flight): an external camera's views move
         the filter between frames (host/extfeed.py), its bounces too."""
         if reset:  # a new flight: the last one's contacts get what frames it had, the ball maybe changed
+            self._new_flight()
             self._learnt(np.inf)
             self._contacts(np.inf)
             self.frames.clear()
@@ -92,15 +94,19 @@ class Learner:
                 self._apply(learned(*args), lv)
                 continue
             t0 = time.perf_counter()
-            conn = worker("calls")
-            conn.send((learned, args))
-            out, dt = reply(conn)
+            out, dt = call(learned, args)
             rtt = time.perf_counter() - t0
             off["waited"] += rtt  # (the worker's time, not the tick's: catching/offtick.py timed)
             self.stats["learn_s"].append(dt)
-            self.learn_out = (now if np.isfinite(now) else -np.inf, rtt, out, lv)
+            self.learn_out = (self.now if np.isfinite(now) else -np.inf, rtt, out, lv)  # (sent at the host's time, as plans)
             if off["mode"] == "proc" or not np.isfinite(now):
                 self._learnt(np.inf)
+
+    def _new_flight(self) -> None:
+        """A flight forgotten or a new one begun: a plan called for the last one is stale when back (catching/offtick.py
+        drops results across `gen`, which Catch bumps at a re-arm or hand-off)."""
+        if (o := self.__dict__.get("_off")) is not None:
+            o["gen"] += 1
 
     def _learnt(self, t: float) -> None:
         """At a tick: the contact's result that is back (model: its call + round trip), applied; the next sent."""

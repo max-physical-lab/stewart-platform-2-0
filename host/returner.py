@@ -165,6 +165,7 @@ class Return(Learner, ReturnExt, ZoneAim, ReturnOff):
         if self.pending is None and (f.x is not None and t - f.seen > f.spec.lost and (st is None or t > paths[2].t)
                                      or f.x is None and st is not None and t > paths[2].t):  # (an early plan never seen)
             self.flight.reset()  # gone: wait for the next one
+            self._new_flight()
             if self.spec.zone:
                 self._zone_reset()
             self.strike, self.phase = None, None
@@ -223,7 +224,7 @@ class Return(Learner, ReturnExt, ZoneAim, ReturnOff):
             self.early = out
             return out
         out["commit"] = True
-        out["planned"] = self._early(t, np.asarray(p, float), np.asarray(v, float))
+        out["planned"] = (self._told if "_off" in self.__dict__ else self._early)(t, np.asarray(p, float), np.asarray(v, float))
         self.early = out
         return out
 

@@ -73,6 +73,7 @@ def opened(pl, where: list, side: str, mm: float):
 def run(args) -> dict:
     from balance.ball import BALLS  # noqa: PLC0415 (in the worker)
     from host.returnbits import target_of  # noqa: PLC0415
+    from host.returner import RADIUS  # noqa: PLC0415
     from returning.plan import Planner  # noqa: PLC0415
     from returning.strike import law  # noqa: PLC0415
 
@@ -85,7 +86,7 @@ def run(args) -> dict:
     out = []
     for b in ("golf", "pingpong"):
         ball = BALLS[b]
-        pl = Planner(ball, law(ball), target_of(cam, z_b, 1e3, 180.0), cam.center, cam.plate_top, 140.0)
+        pl = Planner(ball, law(ball), target_of(cam, z_b, 1e3, 180.0), cam.center, cam.plate_top, RADIUS)
         if where:
             pl = opened(pl, where, side, MM)
         for label, D, H, T in INCOMING:
