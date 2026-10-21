@@ -15,7 +15,7 @@ from tests import conftest, jsfixture, session
 
 def test_a_changed_input_fails_a_js_fixture_naming_it(monkeypatch):
     monkeypatch.setitem(jsfixture.INPUTS, "servo", lambda: "not the recorded one")
-    with pytest.raises(pytest.fail.Exception, match="JS parity: servo changed since the JS was frozen at"):
+    with pytest.raises(pytest.fail.Exception, match="JS parity: .*servo.* changed since the JS was frozen at"):
         jsfixture.load("servo_trace", "servo", cmds=[], T=0, load=0)
 
 
