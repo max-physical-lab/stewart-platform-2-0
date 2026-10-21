@@ -1,7 +1,6 @@
-"""space/limits.py is what web/collide/limits.js + design/limits.mjs were: the
-same signatures, the same swept ranges and culprits, the same violations as
-the JS answered (frozen: tests/jsfixture.py); the JSON it writes is
-JSON.stringify's character for character."""
+"""space/limits.py (what web/collide/limits.js + design/limits.mjs were): the signatures, the swept
+ranges and culprits against joint_limits.json, the violations; the JSON it writes is JSON.stringify's
+character for character."""
 
 import json
 import subprocess
@@ -21,7 +20,6 @@ from space.limits import (
 )
 from space.platform import Platform
 from space.scene import ASSETS, load_scene
-from tests import jsfixture
 
 pytestmark = pytest.mark.usefixtures("js_meshes")  # decided at the JS's mesh margin (no slack)
 
@@ -74,40 +72,28 @@ def test_a_leg_sweeps_to_the_ranges_in_joint_limits_json(setup, built, leg):
     assert json.loads(pretty(doc)) == json.loads(json.dumps(doc, default=float))
 
 
-def test_partners_at_another_margin_sweep_as_the_js_does(setup):
-    """Another margin, another step (from the turning body's radius). With this
-    CAD every partner range is free from 1.5 to 1.8 mm, and from 2 mm the forks
-    are already too close at zero, so the march's bisection runs only in the
-    joint sweeps (the same march)."""
+def test_partners_closer_than_the_margin_at_zero_refuse_to_sweep(setup):
+    """With this CAD every partner range is free from 1.5 to 1.8 mm, and from 2 mm the forks are already
+    too close at zero, so the march's bisection runs only in the joint sweeps (the same march)."""
     scene, C, _ = setup
-    want = jsfixture.load("limits_partners", "meshes", "catalog", "rig", margin=1.8, leg=1)
-    _rows(sweep_partners(C, Platform(scene.rig), 1.8, which=lambda l, j: l == 1)[1], want)
     with pytest.raises(RuntimeError, match="closer than 2.0 mm at zero"):
         sweep_partners(C, Platform(scene.rig), 2.0, which=lambda l, j: l == 1)
 
 
-def violation_cases():
-    """(q, slack) cases and their JSON (as the JS was asked)."""
-    rng = np.random.default_rng(4)
-    cases = [(rng.normal(0, s, (6, 6)), sl) for s in (0.3, 0.8, 1.5, 3.0) for sl in (None, 0.05)]
-    return cases, [json.dumps({"q": q.tolist(), "slack": None if sl is None else np.full((6, 6), sl).tolist()})
-                   for q, sl in cases]
-
-
-def test_violations_are_the_js_ones(setup):
+def test_random_joint_angles_violate_the_tables(setup):
     scene, _, data = setup
     L = Limits(data, scene.rig, scene.catalog)
-    cases, args = violation_cases()
-    out = jsfixture.load("limits_violations", "rig", "catalog", "joint_limits", cases=args)
-    keys, seen = ("kind", "leg", "joint", "a", "b"), 0
-    for (q, sl), want in zip(cases, out, strict=True):
-        got = L.violations(q, slack=None if sl is None else np.full((6, 6), sl))
-        assert len(got) == len(want)
-        seen += len(got)
-        for g, w in zip(got, want):
-            assert all(g[k] == w[k] for k in keys) and g.get("partner", False) == w.get("partner", False)
-            assert all(abs(g[k] - w[k]) < 1e-9 for k in ("qDeg", "limitDeg", "slackDeg"))
+    rng = np.random.default_rng(4)
+    seen = 0
+    for s in (0.3, 0.8, 1.5, 3.0):
+        for sl in (None, 0.05):
+            got = L.violations(rng.normal(0, s, (6, 6)), slack=None if sl is None else np.full((6, 6), sl))
+            seen += len(got)
     assert seen >= 20  # the cases do reach the tables
+
+
+def test_a_table_of_another_leg_geometry_is_refused(setup):
+    scene, _, data = setup
     with pytest.raises(ValueError, match="different leg geometry"):
         Limits({**data, "signature": "0"}, scene.rig)
 

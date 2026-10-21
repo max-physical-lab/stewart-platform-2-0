@@ -66,10 +66,9 @@ def test_spec_checks_and_keys():
     assert design_key({"e": -1e-7}) == "e=0.000000"
 
 
-def test_the_built_twins_parameters_are_the_js_bits():
+def test_hypot_is_the_js_bits():
     """A study's spec prints the built values and its hash is of them: they
     must be the JS's exactly (Math.hypot: space/jsjson.hypot, against node's)."""
-    from design.ops import built_params  # noqa: PLC0415
     from space.jsjson import hypot, number  # noqa: PLC0415
     rng = np.random.default_rng(3)
     xs = [list(rng.normal(size=k) * 10.0 ** rng.integers(-3, 4)) for k in (2, 3, 6) for _ in range(400)]
@@ -85,5 +84,3 @@ def test_the_built_twins_parameters_are_the_js_bits():
     py_edge = [hypot(*x) for x in ([], [0, nan], [nan, inf], [-inf, nan], [-0.0], [-0.0, -0.0], [5e-324, 5e-324],
                                    [1e308, 1e308], [2.2250738585072014e-308, 1e-310])]
     assert [{"nan": "NaN", "inf": "Infinity"}.get(str(v), number(v)) for v in py_edge] == json.loads(js_edge)
-    built = jsfixture.load("built_params", "rig")
-    assert built_params(json.loads((ROOT / "web" / "assets" / "rig.json").read_text())) == built

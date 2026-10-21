@@ -1,6 +1,6 @@
-"""The test harness's own contracts (tests/conftest.py): a check skipped on stale inputs is never
-silent, and SP2_STRICT_SKIPS=1 (tools/felix-test.sh) turns it into a failed run."""
+"""The test harness's own contracts: a JS fixture whose inputs moved fails the run, naming them."""
 
+import json
 import threading
 from types import SimpleNamespace
 from typing import cast
@@ -13,64 +13,17 @@ from host.live import Live
 from tests import conftest, jsfixture, session
 
 
-def _report(reason: str, node="tests/test_x.py::test_y"):
-    return SimpleNamespace(nodeid=node, longrepr=("tests/test_x.py", 3, f"Skipped: {reason}"))
-
-
-def _reporter(*skipped):
-    lines = []
-    return SimpleNamespace(stats={"skipped": list(skipped)}, write_line=lambda s, **kw: lines.append(s),
-                           section=lambda title, **kw: lines.append(f"[{title}]"), lines=lines)
-
-
-def test_skip_stale_is_the_one_reason_the_summary_looks_for():
-    with pytest.raises(pytest.skip.Exception, match=conftest.STALE):
-        conftest.skip_stale("meshes changed")
-    ordinary, stale = _report("needs a display"), _report(f"{conftest.STALE}: JS parity: meshes changed")
-    assert conftest._stale(_reporter(ordinary)) == [] and conftest._stale(_reporter(ordinary, stale)) == [stale]
-
-
-def test_the_summary_names_each_stale_skip_and_why():
-    r = _reporter(_report(f"{conftest.STALE}: JS parity: servo changed since the JS was frozen"), _report("other"))
-    conftest.pytest_terminal_summary(r)
-    assert r.lines[0].startswith("[checks NOT RUN") and len(r.lines) == 2
-    assert "test_y: JS parity: servo changed" in r.lines[1] and "STALE" not in r.lines[1]
-    quiet = _reporter(_report("other"))
-    conftest.pytest_terminal_summary(quiet)
-    assert quiet.lines == []
-
-
-@pytest.mark.parametrize(("strict", "stale", "worker", "want"), [
-    ("1", True, False, pytest.ExitCode.TESTS_FAILED),
-    ("", True, False, pytest.ExitCode.OK),  # not asked for: reported, not failed
-    ("1", False, False, pytest.ExitCode.OK),
-    ("1", True, True, pytest.ExitCode.OK),  # an xdist worker: the controller decides
-])
-def test_strict_skips_fail_the_run(monkeypatch, strict, stale, worker, want):
-    monkeypatch.setenv("SP2_STRICT_SKIPS", strict)
-    reporter = _reporter(*([_report(f"{conftest.STALE}: x")] if stale else []))
-    config = SimpleNamespace(pluginmanager=SimpleNamespace(get_plugin=lambda name: reporter))
-    if worker:
-        config.workerinput = {}
-    session = SimpleNamespace(config=config, exitstatus=pytest.ExitCode.OK)
-    conftest.pytest_sessionfinish(session, pytest.ExitCode.OK)
-    assert session.exitstatus == want
-
-
-def test_a_changed_input_skips_a_js_fixture_loudly(monkeypatch):
-    monkeypatch.setitem(jsfixture.INPUTS, "rig", lambda: "not the recorded one")
-    with pytest.raises(pytest.skip.Exception, match=f"{conftest.STALE}: JS parity: rig changed since the JS was frozen at"):
-        jsfixture.load("built_params", "rig")
+def test_a_changed_input_fails_a_js_fixture_naming_it(monkeypatch):
+    monkeypatch.setitem(jsfixture.INPUTS, "servo", lambda: "not the recorded one")
+    with pytest.raises(pytest.fail.Exception, match="JS parity: servo changed since the JS was frozen at"):
+        jsfixture.load("servo_trace", "servo", cmds=[], T=0, load=0)
 
 
 def test_the_frozen_servo_is_the_one_the_fixtures_were_recorded_on():
-    """servo_frozen.json is what the fixtures were keyed on (mech/servo_fit.py of dd60aa5 rebuilt it: params
-    3d296dbd…, fixed 0b351650…): an edit to it retires every JS-parity test that keys the servo."""
-    import json  # noqa: PLC0415
-    for name in ("servo_trace", "mech", "fullmodel", "coverage_study", "rigid_sim"):
-        key = json.loads((jsfixture.FIXTURES / f"{name}.json").read_text())["key"]
-        assert key["servo"] == jsfixture.INPUTS["servo"](), name
-    assert json.loads((jsfixture.FIXTURES / "rigid_sim.json").read_text())["key"]["servo_fixed"] == jsfixture.INPUTS["servo_fixed"]()
+    """servo_frozen.json is what servo_trace was keyed on (mech/servo_fit.py of dd60aa5 rebuilt it: params
+    3d296dbd…): an edit to it fails the test that reads the trace."""
+    key = json.loads((jsfixture.FIXTURES / "servo_trace.json").read_text())["key"]
+    assert key["servo"] == jsfixture.INPUTS["servo"]()
 
 
 class Spy:
