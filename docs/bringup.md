@@ -171,7 +171,7 @@ What RL may assume it does not know after steps 1–6, per parameter: the **1σ 
 
 | Parameter (sim name) | Centre | 1σ after calibration | Source of the σ | Matters to (Catch sensitivity sweep: `world` knobs `zero`, `z`, `j0`, `t_ms`, `cam_mm/deg`, `lat`, `de`) |
 |---|---|---|---|---|
-| Encoder zero error z, 6 cranks (`SimMachine.zero`) | `Cal.zero` | per crank **0.2–0.3°** from `Cal.cov` (5 holds 0.25–0.34°, 7 holds 0.20–0.23°): plate pose then 0.23–0.44 mm / 0.06–0.10° (model), measured misses are smaller (**0.07 mm rms / 0.009° rms; max 0.16 mm / 0.023°**, 7 holds): sample from `Cal.cov` and the pose error is ~3× conservative | §2 | `zero`, `z`, level: the largest single loss (Catch 65 → 95 %) |
+| Encoder zero error z, 6 cranks (`SimMachine.zero`) | `Cal.zero` | per crank **0.2° rms (5 holds), 0.16° (7), 0.11° (14), 0.095° (21)** (measured, 39 draws, max 0.56 / 0.45 / 0.28 / 0.23°; `Cal.cov` matches): plate pose then 0.23–0.44 mm / 0.06–0.10° (model), measured misses are smaller (**0.07 mm rms / 0.009° rms; max 0.16 mm / 0.023°**, 7 holds): sample from `Cal.cov` and the pose error is ~3× conservative | §2 | `zero`, `z`, level: the largest single loss (Catch 65 → 95 %) |
 | Home tilt after calibration | 0 | ≤ 0.015° (measured, golf, 4 draws) | §2 | Balance, Catch |
 | Dead band of the rolling friction (`level.FLOOR`) | 0.03° **[assumed]** | ±0.03° until §5's tilt ladder | §2, §5 | the level's floor |
 | Camera latency (`CameraSpec.latency`) | fitted | sim **0.03 ms**; real ±0.5 ms (3 repeats) | §4 | `t_ms`, `lat` |
@@ -202,7 +202,19 @@ What RL may assume it does not know after steps 1–6, per parameter: the **1σ 
 | Camera noise | 0.2–1.0 px fine; 1–2 px: 959/1000; 2–4 px breaks the 5 mm settle test | `noise_px` measured to ±10 % (§4), but it is the camera's own: not a calibration lever | measure it first on the real camera; if > 1 px, the hardware or lighting, not bring-up, is what has to change |
 | Latency 40–80 ms | fine | fitted | — |
 
-One bring-up note: Balance wants the stamp too early rather than too late. §4's estimate is the total exposure → host delay; **if the repeats' spread exceeds ±3 ms, use the early end of it.** Return's sweep axes (latency 10–60 ms, plate level to 2.5°, homing residual 0.1–0.5°, kp·kv ×0.7, J0 ×0.7/1.5) are all coarser than §7. **No Balance tolerance that §7 cannot meet; Return's and Catch's lists are still to come.**
+*Catch (sensitivity sweep: one quantity off the host's nominal, 432 trials per ball, tolerated = costs ≤ 2 points of catch rate; calibration should reach about half the tolerance):*
+
+| Catch tolerates | Half of it | §7 / bring-up delivers | Verdict |
+|---|---|---|---|
+| **Crank zero σ per leg**: golf 0.5°, **pingpong 0.25°** (1°: −7.4 / −8.8 points) | 0.12° (pingpong) | **measured over 39 hidden-z draws (kinematics, 0.03°/hold): rms 0.201° with the 5 fast holds, 0.156° with the 7 holds (max 0.56° / 0.45°), 0.112° with 14 (the 7 twice, max 0.28°), 0.095° with 21 (max 0.23°)**; `Cal.cov` agrees (0.223 / 0.162 / 0.115 / 0.094). Plate pose over the test poses: median max 0.18 mm / 0.04° (7 holds), 0.15 mm / 0.03° (14) | golf: met. **Pingpong: met with the 7 holds (1.6×), half-tolerance only with ≥ 14 holds: repeat the 7 holds twice (≈ 7 more minutes)** |
+| Camera mount position σ | not resolved (1 mm: −6.2 / −5.3 points; 0.25, 0.5 mm running) | 0.05 mm sim, 0.3 mm assumed (§4.1) | open: depends on the 0.25 / 0.5 mm result |
+| Camera mount angle σ | 0.5° (1°: −7.4 / −4.4) | 0.01° sim, 0.05° assumed | met, 10× |
+| Pose-0 height | −1…+3 mm | home z error from the cranks: 0.15–0.2 mm (above) | met |
+| Frame timestamp offset | golf ±5 ms, pingpong −2…+5 ms | latency ±0.03 ms sim, ±0.5 ms real | met, 4× (use the early end) |
+| Fixed camera latency | golf 5–60 ms | fitted | met |
+| J0 ×0.5–2, restitution ×0–2 | no requirement | ±5 %, ±3 % | met |
+
+One bring-up note: Balance wants the stamp too early rather than too late. §4's estimate is the total exposure → host delay; **if the repeats' spread exceeds ±3 ms, use the early end of it.** Return's sweep axes (latency 10–60 ms, plate level to 2.5°, homing residual 0.1–0.5°, kp·kv ×0.7, J0 ×0.7/1.5) are all coarser than §7. **No Balance tolerance that §7 cannot meet. Catch: only the pingpong crank zero is tight (seven holds 0.156° against 0.25°; 14 holds for half-tolerance), the camera position waits for Catch's 0.25 / 0.5 mm runs. Return's list is still to come.**
 
 **Rules for the RL range.** (1) Draw z from `Cal.cov` rather than a scalar: it is correlated (a few combinations of the six cranks are what the holds cannot see). (2) Everything marked fitted is a *set* from one log (§3): draw the set's scale factor, not each member independently. (3) Narrow a row only by a measurement in this file; a tolerance set by a mode (the Catch/Return/Balance requirement lists, not yet received) overrides the 2σ range if it is tighter, and then the procedure above is what has to deliver it: the margin between the two is the number to look at.
 
