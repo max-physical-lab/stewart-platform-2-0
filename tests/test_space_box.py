@@ -101,6 +101,7 @@ def test_the_pool_gives_the_serial_box():
     from space import boxrun
 
     sp, home = server().space, np.asarray(built_home(), float)
+    assert sp.err is not None
 
     class Inline:
         def map(self, f, items):

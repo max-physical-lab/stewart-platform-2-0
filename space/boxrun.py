@@ -149,12 +149,14 @@ def main(argv=None) -> dict:
     if ms["signature"] != srv.signature:
         raise SystemExit(f"motion_space.json is of another motion space ({ms['signature']} vs {srv.signature}): "
                          "run `npm run space`")
-    home, own = ms["home"]["pose"], not a.cover
+    home, own, err = ms["home"]["pose"], not a.cover, srv.space.err
+    if err is None:
+        raise SystemExit("box: the motion space has no error ball (the cover needs it): run `npm run space`")
     with ProcessPoolExecutor(n, mp.get_context("spawn"), initializer=_start,
                              initargs=(srv.signature, home, axes, own)) as ex:
         box = certify_box(srv.space, home, axes, limit, own,
-                          Pool(ex, n, axes, home, limit, srv.space.err["e"], srv.space.err["rho"], own))
-    out = {"signature": srv.signature, "home": home, "err": srv.space.err, "wall": "fast", "ladder": LADDER,
+                          Pool(ex, n, axes, home, limit, err["e"], err["rho"], own))
+    out = {"signature": srv.signature, "home": home, "err": err, "wall": "fast", "ladder": LADDER,
            "depth": DEPTH, "limit": limit, **box,
            "assumed": "balls above e (ladder 2e, 4e) rest on FORM fitted at e and audited at 2e, 4e "
                       "(space/climbaudit.py), not proven: the same as the sliders' ranges"}
