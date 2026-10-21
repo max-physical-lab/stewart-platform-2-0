@@ -75,8 +75,8 @@ class ControlSpec:
     s_min: float = 10.0  # mm
     i_band: float = 10.0  # mm: the integral runs only this close to the target ...
     i_dwell: float = 0.0  # s: ... and only after both have held this long (0: at once)
-    i_speed: float = 1e9  # mm/s: ... and only while the ball is slower than this (off). band 40 + speed 60 lifts the
-    #   constant-load limit 0.48 → 1.13 m/s² but slows the Monte Carlo's pushes (median 0.94 → 1.21 s): docs/balance-limits.md
+    i_speed: float = 1e9  # mm/s: ... and only while the ball is slower than this (off). PROFILES["windy"]: band 40, speed 60,
+    #   dwell 0.15 s lifts the constant-load limit 0.48 → 1.04 m/s² (docs/balance-limits.md for what it costs)
     tilt_max: float = 12.0  # deg, cap on the tilt
     target: tuple[float, float] = (0.0, 0.0)  # mm, where the ball should rest
     guard: float = 0.8  # × a_cap: the braking _guard plans a stop with (0: off)
@@ -84,13 +84,10 @@ class ControlSpec:
 
 
 PROFILES: dict[str, dict[str, float]] = {
-    # a load that stays (wind, a tilted table): the integral works over 40 mm and below 60 mm/s. Constant-load limit
-    # 0.48 → 1.13 m/s²; the price: pushes settle ~32 % slower
-    # (Monte Carlo median 0.93 → 1.23 s, p90 1.33 → 1.52 s), offsets, flicks, drops +0–0.1 s at p90 (docs/balance-limits.md)
-    "windy": {"i_band": 40.0, "i_speed": 60.0},
-    # the cheaper half: speed 30 keeps most of the wind gain (limit 0.8 vs 0.95 m/s², same ladder rung) for a quarter of
-    # the push cost (paired median +0.08 s vs +0.33 s, p90 +0.10 vs +0.19; offsets, flicks, drops unchanged)
-    "breezy": {"i_band": 25.0, "i_speed": 30.0},
+    # a load that stays (wind, a tilted table): the integral works over 40 mm, below 60 mm/s, after 0.15 s of both. Constant-load
+    # limit 0.48 → 1.04 m/s²; the price (1000 paired Monte Carlo trials): pushes' settle median +0.01 s but their p90 +0.58 s
+    # (the large ones, 450–780 mm/s² for ~0.45 s, 0.6 → 1.4 s), 1 trial in 1000 not settling (docs/balance-limits.md)
+    "windy": {"i_band": 40.0, "i_speed": 60.0, "i_dwell": 0.15},
 }
 
 

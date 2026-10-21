@@ -185,3 +185,18 @@ def test_camera_fps_has_one_owner(rig_json):
     fps = rig_json["camera"]["fps"]
     assert CameraSpec().fps == fps
     assert Onboard.from_rig(rig_json).fps == fps
+
+
+def test_adapted_measurement_noise_follows_the_frames_scatter_and_never_goes_below_meas_mm():
+    from balance.estimator import BallKF, KFSpec
+    rng = np.random.default_rng(0)
+    out = {}
+    for sigma in (0.2, 3.0):
+        kf = BallKF(0.4, KFSpec(adapt=0.02))
+        for i in range(1500):
+            t = 0.01 * i
+            kf.predict(t, np.zeros(2))
+            kf.correct(t, rng.normal(size=2) * sigma)
+        out[sigma] = max(kf.r, kf.spec.meas_mm ** 2)  # (the gain's: the floor over the estimate)
+    assert out[0.2] == 0.5 ** 2  # quieter than meas_mm: the floor
+    assert 0.5 * 3.0 ** 2 < out[3.0] < 2 * 3.0 ** 2

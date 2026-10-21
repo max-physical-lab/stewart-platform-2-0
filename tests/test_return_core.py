@@ -120,3 +120,22 @@ def test_sheet_version_follows_its_code():
     got = hashlib.sha256((ROOT / "returning" / "sheet.py").read_bytes()).hexdigest()[:16]
     assert (SHEET, got) == (1, SHEET_SOURCE), (SHEET, got)
 
+
+
+def test_the_plant_hash_is_the_ball_plate_contact_not_the_parts_proxies(tmp_path):
+    """returning/strike.py plant_hash: a collision rebuild (the parts' px_* proxies, their pairs, the space's
+    signature) keeps law.json's stamp; the plate's own contact moves it."""
+    import shutil
+
+    from returning.strike import PLANT, ROOT, plant_hash
+    for f in PLANT:
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / f, tmp_path / f)
+    xml = tmp_path / "web/assets/stewart.xml"
+    h0, text = plant_hash(tmp_path), xml.read_text()
+    assert h0 == plant_hash()
+    xml.write_text(text.replace('<mesh name="px_top_plate.0" vertex="', '<mesh name="px_top_plate.0" vertex="0 0 0 ', 1)
+                   .replace('data="', 'data="x', 1))
+    assert plant_hash(tmp_path) == h0
+    xml.write_text(text.replace('name="plate" type="cylinder"', 'name="plate" type="cylinder" margin="0.001"'))
+    assert plant_hash(tmp_path) != h0

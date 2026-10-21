@@ -41,6 +41,9 @@ class KFSpec:
     bias_walk: float = 50.0  # mm/s² per √s, how fast the bias may drift
     v0: float = 500.0  # mm/s, initial velocity uncertainty
     b0: float = 300.0  # mm/s², initial bias uncertainty (~2.4° of level error)
+    adapt: float = 0.02  # per frame: how fast the measurement noise follows what four successive frames show (≥ meas_mm; 0: fixed)
+    adapt_scale: float = 2.0  # × the σ the frames show that the gain is told: the loop wants more smoothing than the noise alone
+    #   (noise 2–4 px: 20 % of the Monte Carlo settles with meas_mm alone, 99 % at 2×, 100 % at 3×; nominal unchanged at 2×)
 
 
 def ball_accel(pose, k: float) -> np.ndarray:
@@ -61,6 +64,8 @@ class BallKF:
         self.t = 0.0
         self.hist: deque = deque()  # (t, x, P, a over the step that starts at t)
         self.seen = -np.inf  # exposure time of the last frame with the ball
+        self.r = spec.meas_mm ** 2  # mm², the measurement noise the gain uses (spec.adapt: what the frames show)
+        self._z: deque = deque(maxlen=3)  # the last three frames (t, xy)
         self._F, self._g, self._Q = np.eye(3), np.zeros(3), np.zeros((3, 3))  # _fq's, filled in place: only dt changes
 
     def _fq(self, dt: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -101,6 +106,17 @@ class BallKF:
                 self.hist.popleft()
         self.t = t
 
+    def _noise(self, t: float, xy: np.ndarray) -> None:
+        """R from the frames themselves: a frame's miss from the parabola through the three before it is noise alone (a ball
+        under a constant acceleration, a table shake's too, lies on one) with variance R·(1 + Σ wᵢ²), wᵢ the parabola's
+        weights at t."""
+        z = self._z
+        if len(z) == 3 and t > z[2][0] > z[1][0] > z[0][0]:
+            w = [np.prod([(t - z[j][0]) / (z[i][0] - z[j][0]) for j in range(3) if j != i]) for i in range(3)]
+            miss = xy - sum(wi * zi[1] for wi, zi in zip(w, z))
+            self.r += self.spec.adapt * (float(np.mean(miss ** 2)) / (1 + sum(wi * wi for wi in w)) - self.r)
+        z.append((t, xy.copy()))
+
     def correct(self, t_meas: float, xy: np.ndarray) -> None:
         """A frame exposed at t_meas (<= self.t) saw the ball at xy (mm)."""
         if t_meas > self.t + 1e-12:
@@ -112,6 +128,8 @@ class BallKF:
         if i is None and self.x is not None:  # older than the history: too late to use
             return
         self.seen = max(self.seen, t_meas)
+        if s.adapt > 0:
+            self._noise(t_meas, xy)
         a = hist[i][3] if i is not None else np.zeros(2)
         if self.x is None or i is None or hist[i][1] is None:  # (no entry, with a state: returned above)  # the first frame: start at its exposure
             x = np.column_stack([xy, np.zeros(2), np.zeros(2)])
@@ -119,7 +137,7 @@ class BallKF:
         else:
             t0, x, P, _ = hist[i]
             x, P = self._step(x, P, a, t_meas - t0) if t_meas > t0 else (x, P)
-            K = P[:, 0] / (P[0, 0] + s.meas_mm ** 2)
+            K = P[:, 0] / (P[0, 0] + (max(s.meas_mm ** 2, s.adapt_scale ** 2 * self.r) if s.adapt > 0 else s.meas_mm ** 2))
             x = x + np.outer(xy - x[:, 0], K)
             P = P - np.outer(K, P[0, :])
         # keep the corrected state as its own entry, then replay to now (balance/kfkernel.py replay: `_step` after

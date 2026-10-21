@@ -9,6 +9,7 @@ known one crosses as its key: only new segments cross whole. Both sides drop the
 from __future__ import annotations
 
 import atexit
+import importlib
 import io
 import multiprocessing as mp
 import os
@@ -23,7 +24,8 @@ from host.flightkernel import PlanSurface
 from .traj import Seg
 
 _WORKER: dict = {}  # (pid, name) -> (process, connection): one of each per process, its kernels and tables loaded once
-_LOCK = threading.Lock()  # one start at a time (prestart's thread and the first call)
+_LOCK = threading.Lock()
+_CALLS = threading.Lock()  # the "calls" worker's pipe: a message and its answer  # one start at a time (prestart's thread and the first call)
 TIMEOUT = 10.0  # s: no answer in this long (proc and model wait for one) is a stuck worker (a plan takes ≤ ~0.1 s)
 START = 120.0  # s: its start (numba's cache, the assets' tables; a cold cache compiles)
 
@@ -137,8 +139,8 @@ def _job(wire: Wire, Catch, fresh, cls, blob, kind, args, early, reset):
     t0 = time.perf_counter()
     getattr(cls, kind)(c, *args)
     dt = time.perf_counter() - t0
-    out = {k: v for k, v in c.__dict__.items()
-           if k not in ("stats", "flight") and (k not in before or wire.dumps(v) != before[k])}
+    local = ("stats", "flight", *getattr(cls, "OFF_LOCAL", ()))  # (the tick thread keeps its own: not sent back)
+    out = {k: v for k, v in c.__dict__.items() if k not in local and (k not in before or wire.dumps(v) != before[k])}
     return wire.dumps(out), dt, {k: c.stats[k] for k in ("plans", "failed", "jumps", "binding", "early") if c.stats[k]}
 
 
@@ -167,20 +169,20 @@ def _serve(conn) -> None:
 
 
 class WorkerError(RuntimeError):
-    """The planner worker failed (its traceback), died or did not answer."""
+    """A worker failed (its traceback), died or did not answer."""
 
 
-def reply(conn, timeout: float = TIMEOUT):
-    """The worker's answer: its exception raised here with its traceback; a dead or silent worker raised as such."""
+def reply(conn, timeout: float = TIMEOUT, name: str = "plan"):
+    """The `name` worker's answer: its exception raised here with its traceback; a dead or silent worker raised as such."""
     try:
         if not conn.poll(timeout):
-            w = _WORKER.get((os.getpid(), "plan"))
-            raise WorkerError(f"no answer from the planner worker in {timeout} s (alive: {w is not None and w[0].is_alive()})")
+            w = _WORKER.get((os.getpid(), name))
+            raise WorkerError(f"no answer from the {name!r} worker in {timeout} s (alive: {w is not None and w[0].is_alive()})")
         msg = conn.recv()
     except (EOFError, OSError) as e:
-        raise WorkerError(f"the planner worker is gone ({type(e).__name__})") from e
+        raise WorkerError(f"the {name!r} worker is gone ({type(e).__name__})") from e
     if isinstance(msg, tuple) and msg and msg[0] == "error":
-        raise WorkerError(f"the planner worker failed:\n{msg[1]}")
+        raise WorkerError(f"the {name!r} worker failed:\n{msg[1]}")
     return msg
 
 
@@ -194,8 +196,33 @@ def worker(name: str = "plan"):
 
 
 def prestart() -> None:
-    """The worker started on a thread now, so the first Catch does not wait for it (the live server: host/server.py)."""
-    threading.Thread(target=worker, name="planner-worker-start", daemon=True).start()
+    """The workers started on a thread now, so the first Catch or Return does not wait for a spawn (the live server:
+    host/server.py): the planner, and the "calls" worker with Return's contact fits loaded (host/retlearn.py)."""
+    threading.Thread(target=_prestart, name="planner-worker-start", daemon=True).start()
+
+
+def _prestart() -> None:
+    worker()
+    warm_calls()
+
+
+def warm_calls() -> None:
+    """The "calls" worker, started if it is not, with host/retlearn.py's modules loaded (its first fit would load them)."""
+    call(load, ("host.retlearn",), START)
+
+
+def call(fn, args: tuple, timeout: float = TIMEOUT) -> tuple:
+    """fn(*args) in the "calls" worker -> (its result, its wall time there); one call at a time on its pipe (the
+    server's prestart and the session's first fit may meet)."""
+    conn = worker("calls")
+    with _CALLS:
+        conn.send((fn, args))
+        return reply(conn, timeout, "calls")
+
+
+def load(name: str) -> None:
+    """A module imported (in the "calls" worker: returns nothing, a module does not pickle)."""
+    importlib.import_module(name)
 
 
 def _worker(name: str = "plan"):
@@ -211,7 +238,7 @@ def _worker(name: str = "plan"):
     p.start()
     b.close()
     if reply(a, START) != "ready":
-        raise WorkerError("the planner worker did not start")
+        raise WorkerError(f"the {name!r} worker did not start")
     if not _WORKER:
         atexit.register(_stop)
     _WORKER[(pid, name)] = (p, a)
