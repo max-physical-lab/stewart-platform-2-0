@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import itertools
 import json
+import os
 import time
 from pathlib import Path
 
@@ -32,8 +33,12 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 INTERIM = np.array([12.0, 12.0, 8.0, 8.0, 8.0, 6.0])  # ± about home
-CERTIFIED = ROOT / "web" / "assets" / "box.json"  # space/boxrun.py's asset (claude/collide-opt)
-REGION = "certified"  # the shield's region: "interim" | "certified"
+# the certified box (space/boxrun.py's output); SP2_BOX picks another (a candidate shape: the law's stamp hashes
+# the file's bytes, so a law, bank or actor of one box is refused under another)
+CERTIFIED = Path(os.environ.get("SP2_BOX") or ROOT / "web" / "assets" / "box.json")
+REGION = os.environ.get("SP2_REGION", "certified")  # the shield's region: "interim" | "certified"
+EXCITE = np.array([12.0, 12.0, 8.0, 15.0, 15.0, 6.0])  # ± about home: the drive fit's excitation (rl/excite.py),
+# the union of the candidate regions (the 2026-10-22 boxes reach 12 mm and 15°): one set of recordings for any
 POSE = ("x", "y", "z", "roll", "pitch", "yaw")
 OUT = ROOT / "design" / "out" / "rl" / "region.json"
 

@@ -9,7 +9,7 @@ fitted as rl/cascade.py's model: the SERVO42D cascade on each crank (speed
 reference, current loop under its dq ceiling, the F5 target jump), the cranks
 coupled through the crank-space inertia at home (q̈ = M⁻¹(N·J0·α − g)), five
 shared corrections (extra delay, kp, kv, ceiling, inertia) fitted by least
-squares (multi-start: the cost has several minima). The reduced RL model (rl/drivekern.py, rl/model.py) runs exactly this.
+squares (differential evolution: the cost has several minima and a discrete delay). The reduced RL model (rl/drivekern.py, rl/model.py) runs exactly this.
 
     uv run python -m rl.fit [--seeds 3] [--duration 6] [--servo refit.json]
 
@@ -126,35 +126,44 @@ def simulate(law: dict, y: dict) -> np.ndarray:
                c["brk_t"], c["minv"], c["g"], c["n_gear"], c["j0"], y["x"][0].copy(), np.empty_like(y["u"]))
 
 
-TD_GRID = np.arange(0.0, 3.01e-3, 2.5e-4)  # s: the extra delay, searched on a grid (it acts in 0.1 ms ticks: no
-# finite-difference gradient, a local solver never moves it)
-STARTS = 4  # Sobol starts per delay (plus the neutral one) for the other four: the cost is non-smooth (saturations)
-# with several minima; one local start landed anywhere from cost 8.8 to 19.5 on the same runs (2026-10-22)
+BOUNDS = [(0.0, 6e-3), (0.3, 5.0), (0.3, 5.0), (0.3, 5.0), (0.3, 5.0)]  # CORR: extra delay (s), the four scales (at 0–3 ms, ×3 the
+# delay and ceiling sat at their bounds, 2026-10-22)
+DE = {"popsize": 12, "maxiter": 60, "tol": 1e-6, "seed": 0}  # scipy differential_evolution: the cost is discrete in the
+# delay (0.1 ms ticks: no finite-difference gradient) and non-smooth with several minima in the rest (saturations):
+# local least squares stopped where it began (delay 0, cost 13.6 vs 8.2 on the same runs), multi-starts disagreed
+# between seedings (2026-10-22); DE needs no gradient and searches all five at once
 
 
-def fit_drive(law: dict, ys: list[dict]) -> dict:
-    """The five shared corrections (rl/cascade.py CORR) by least squares on every run: the delay on TD_GRID, the
-    other four from several starts each, the lowest cost kept; residual per run (rms of the crank angles over their
-    own rms); the best cost per delay (the delay's profile)."""
-    from scipy.stats import qmc
+class Cost:
+    """½‖residual‖² of the corrections over the runs (a picklable callable: DE's workers)."""
 
-    starts = [np.ones(4)] + list(qmc.scale(qmc.Sobol(4, rng=0).random(STARTS), 0.4, 2.5))
-    best, profile = None, []
-    for td in TD_GRID:
-        def res(th, td=td):
-            law["drive"]["corr"] = [td, *th]
-            return np.concatenate([(simulate(law, y) - y["x"]).ravel() for y in ys])
-        sol = min((least_squares(res, x0, bounds=(0.3, 3.0), x_scale=0.1, diff_step=1e-2) for x0 in starts),
-                  key=lambda r: r.cost)
-        profile.append(round(float(sol.cost), 3))
-        if best is None or sol.cost < best[1].cost:
-            best = (td, sol)
-    assert best is not None
-    td, sol = best
-    sol.x = np.r_[td, sol.x]
-    law["drive"]["corr"] = sol.x.tolist()
+    def __init__(self, law: dict, ys: list[dict]):
+        self.law, self.ys = law, ys
+
+    def res(self, th) -> np.ndarray:
+        law = {**self.law, "drive": {**self.law["drive"], "corr": list(th)}}
+        return np.concatenate([(simulate(law, y) - y["x"]).ravel() for y in self.ys])
+
+    def __call__(self, th) -> float:
+        r = self.res(th)
+        return 0.5 * float(r @ r)
+
+
+def fit_drive(law: dict, ys: list[dict], workers: int = 1) -> dict:
+    """The five shared corrections (rl/cascade.py CORR): differential evolution over all five, then the four scales
+    polished by least squares at its delay; residual per run (rms of the crank angles over their own rms)."""
+    from scipy.optimize import differential_evolution
+
+    cost = Cost(law, ys)
+    de = differential_evolution(cost, BOUNDS, polish=False, workers=workers,
+                                updating="immediate" if workers == 1 else "deferred", **DE)
+    td = float(de.x[0])
+    ls = least_squares(lambda th: cost.res([td, *th]), de.x[1:], bounds=(BOUNDS[1][0], BOUNDS[1][1]), x_scale=0.1, diff_step=1e-2)
+    x = np.r_[td, ls.x] if ls.cost < de.fun else np.asarray(de.x)  # the better of the two
+    law["drive"]["corr"] = x.tolist()
     rel = [float(np.sqrt(np.mean((simulate(law, y) - y["x"]) ** 2) / np.mean((y["x"] - y["x"].mean(0)) ** 2))) for y in ys]
-    return {"corr": dict(zip(CORR, sol.x.tolist())), "rel_rms": rel, "td_profile": profile}
+    return {"corr": dict(zip(CORR, x.tolist())), "rel_rms": rel, "de_cost": round(float(de.fun), 4),
+            "polished_cost": round(float(ls.cost), 4), "de_nfev": int(de.nfev)}
 
 
 def to_cranks(runs: list[dict], jq: np.ndarray, base) -> list[dict]:
@@ -170,6 +179,7 @@ def main(argv=None) -> None:
     ap.add_argument("--ball", default="golf")
     ap.add_argument("--servo", type=Path, help="the refit drive (JSON dict for Plant(servo=…))")
     ap.add_argument("--runs", type=Path, help="cache of the recorded runs (npz): read if it exists, else written")
+    ap.add_argument("--workers", type=int, default=-1, help="DE's processes (-1: every core)")
     ap.add_argument("-o", type=Path, default=L.LAW)
     a = ap.parse_args(argv)
     mach = L.machine(json.loads(a.servo.read_text()) if a.servo else None)
@@ -186,7 +196,7 @@ def main(argv=None) -> None:
     fr = drive_frame(rig, r0["base"])
     yr = to_cranks(runs, np.array(fr["jq"]), r0["base"])
     drv = {"drive": drive_law(fr, mach, r0["ratio"]), "jq": fr["jq"]}
-    report = fit_drive(drv, yr)
+    report = fit_drive(drv, yr, workers=a.workers)
     law = {"inputs": L.inputs(mach, a.ball), "ball": a.ball, "machine": mach, "rate": RATE, "belief_lag": LAG,
            "kf_lag": fit_lag(a.ball, servo=mach["servo"], j0=mach["j0"])["tau"], "cap": r0["cap"], "pivot": r0["c"], "base": r0["base"], "box": BOX.tolist(),
            **fr, "plate": r0["plate"], "drive": drv["drive"], "drive_fit": report, "seeds": a.seeds, "duration": a.duration,
