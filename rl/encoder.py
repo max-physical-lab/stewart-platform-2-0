@@ -12,7 +12,7 @@ Reading), per env and drive, batched:
             plate's (host/host.py: "an encoder zero error is invisible")
 
 `pose` is the linear FK of the latest reads that reached the host (x = Jx·q, the env's own plant), off the base
-(mm, deg); `age` per drive (s). The reads are of different instants (≤ READ_P·3/2 + LINK apart): as on the host.
+(mm, deg); `age` per drive (s); the numbers and their sources: docs/hardware/controller-g474.md §3. The reads are of different instants (≤ READ_P·3/2 + LINK apart): as on the host.
 """
 
 from __future__ import annotations

@@ -221,10 +221,15 @@ class Host:
 
     def reads(self, t: float, base) -> tuple[np.ndarray, np.ndarray] | None:
         """The latest encoder reads at host time t: (their pose off `base` (mm, deg), each drive's age (s)), or None
-        (a drive not read yet). Unlike `measured`, the reads as they are, not carried to t (as rl/encoder.py)."""
+        (a drive not read yet, or no pose). Unlike `measured`, the reads as they are, not carried to t (as
+        rl/encoder.py). Read-only: the host's FK state (`_fk`, `folded`) is the tick's alone."""
         if self.enc is None or not np.isfinite(self.enc.q).all():
             return None
-        return self.fk(self.enc.q) - np.asarray(base, float), self.sync.local(t) - self.enc.t
+        try:
+            pose = self.ik.forward(self.enc.q, self._fk)
+        except ValueError:
+            return None
+        return pose - np.asarray(base, float), self.sync.local(t) - self.enc.t
 
     def _solve(self, q) -> tuple[np.ndarray, str | None]:
         """(pose of crank angles q, None), from the last pose, else from pose 0;
