@@ -48,3 +48,35 @@ def test_the_collected_state_is_the_envs_and_the_model_fits_it():
         L.backward()
         opt.step()
     assert float(loss(wm, b)) < 0.3 * first
+
+
+def test_the_stream_is_continuous_and_the_extra_reward_is_the_envs():
+    """Stream: chunks joined on their shared state, windows across them, capped; extra(): the precision term from the
+    stored ball xy equals rl/reward.py's on the same distance."""
+    from rl.reward import Reward
+    from rl.wm.replay import Stream, extra
+
+    env = PoseEnv(2, LAW, dr=DRSpec(), seed=1, teacher=Spread(0.2, 0.4), action="delta", hold="foh", enc=False)
+    pol, rng, st = LQRDelta(env), np.random.default_rng(1), Stream(cap=25)
+    for _ in range(3):
+        st.append(collect_on(env, pol, 10, rng))
+    assert st.d is not None and len(st.d["r"]) == 25 and len(st.d["s"]) == 26
+    assert len(windows(st.d, 20))  # windows longer than one chunk
+    d = st.d
+    e = np.linalg.norm(d["s"][1:, :, BALL_XY] * 100, axis=-1)
+    want = Reward(precision=1.0)(e[0], np.zeros((2, 2)), np.zeros(2), np.zeros(2), np.zeros((2, 6)), 140.0, 0.01)[1]
+    live = ~(d["term"][0] | d["trunc"][0])
+    np.testing.assert_allclose(extra(d, {"precision": 1.0})[0][live], want[live], rtol=1e-5)
+
+
+def collect_on(env, pol, steps, rng):
+    """rl.wm.collect's record, continuing the env where it is (no reset): a stream chunk."""
+    from rl.wm.loop import rollout
+
+    class Noisy:
+        def __call__(self, obs):
+            return pol(obs) + 0.1 * rng.standard_normal((env.num_envs, 6))
+
+        def reset(self, idx):
+            pol.reset(idx)
+    return rollout(env, Noisy(), steps)

@@ -22,8 +22,9 @@ from ..dr import DRSpec
 from ..env import PoseEnv
 from ..teacher import Fixed
 from .collect import LQRDelta, Spread
-from .fit import batch, load, loss, windows
+from .fit import batch, g1, load, loss, windows
 from .model import WM
+from .replay import Stream, extra
 from .shac import NOISE, Actor, Critic, clip_grads, gae_targets, imagine, obs_of, returns
 from .state import context, forcing, state
 
@@ -98,6 +99,8 @@ def main(argv=None) -> None:
     ap.add_argument("--eval-every", type=int, default=100)
     ap.add_argument("--eval-steps", type=int, default=1000)
     ap.add_argument("--ref-actor", type=Path, help="a delta PPO actor (rl/policy.py) to score on the same levels")
+    ap.add_argument("--reward", default="", help="extra terms, recomputed from the states: 'precision=1,speed=0.1,rate=0.25'")
+    ap.add_argument("--cap", type=int, default=8000, help="the stream's steps (× 64 envs)")
     ap.add_argument("--device", default="mps" if th.backends.mps.is_available() else "cpu")
     ap.add_argument("-o", type=Path, required=True)
     a = ap.parse_args(argv)
@@ -106,6 +109,8 @@ def main(argv=None) -> None:
     dev, rng = th.device(a.device), np.random.default_rng(0)
     law = L.load(a.law, check=False)
     d0 = load(a.data)
+    w = {k: float(v) for k, v in (x.split("=") for x in a.reward.split(",") if x)}
+    d0["r"] = d0["r"] + extra(d0, w)
     live = ~(d0["term"] | d0["trunc"])
     s, s1 = d0["s"][:-1][live], d0["s"][1:][live]
     f = lambda x: th.as_tensor(x)  # noqa: E731
@@ -117,7 +122,8 @@ def main(argv=None) -> None:
     env.reset(seed=11)
     cpu = Actor().eval()
     play = Play(cpu, env, 0.1, rng)
-    replay = [d0]
+    stream, w0 = Stream(a.cap), {k: windows(d0, k) for k in (8, a.H)}
+    best = np.inf
     a.o.mkdir(parents=True, exist_ok=True)
     lqr = evaluate(law, LQRDelta, seed=99, steps=a.eval_steps)
     ref = {}
@@ -129,24 +135,22 @@ def main(argv=None) -> None:
     log, t0, n_upd = [{"lqr_delta": lqr, **ref}], time.time(), 0
     for it in range(a.iters):
         cpu.load_state_dict({k: v.cpu() for k, v in actor.state_dict().items()})
-        replay.append(rollout(env, play, a.collect))
-        replay = replay[:1] + replay[1:][-1000:]
+        ch = rollout(env, play, a.collect)
+        ch["r"] = ch["r"] + extra(ch, w)
+        stream.append(ch)
+        assert stream.d is not None
+        sw = {k: windows(stream.d, k) for k in (8, a.H)}
         n_upd += a.utd * a.collect
         while n_upd >= 1:
             n_upd -= 1
-            d = replay[rng.integers(len(replay))] if rng.random() < 0.5 else replay[-1 - rng.integers(min(50, len(replay) - 1))]
-            st = windows(d, 8)
+            d, st = (d0, w0[8]) if rng.random() < 0.3 or not len(sw[8]) else (stream.d, sw[8])
             if len(st):
                 Lw = loss(wm, batch(d, st[rng.integers(len(st), size=512)], 8, dev))
                 o_wm.zero_grad()
                 Lw.backward()
                 th.nn.utils.clip_grad_norm_(wm.parameters(), 1.0)
                 o_wm.step()
-            d = replay[rng.integers(len(replay))] if rng.random() < 0.3 else replay[-1 - rng.integers(min(50, len(replay) - 1))]
-            st = windows(d, a.H)
-            if not len(st):
-                st = windows(replay[0], a.H)
-                d = replay[0]
+            d, st = (d0, w0[a.H]) if rng.random() < 0.2 or not len(sw[a.H]) else (stream.d, sw[a.H])
             pick = st[rng.integers(len(st), size=256)]
             t, e = pick[:, 0][:, None] + np.arange(a.H), pick[:, 1][:, None]
             s0 = f(d["s"][pick[:, 0], pick[:, 1]]).to(dev)
@@ -173,11 +177,15 @@ def main(argv=None) -> None:
             cpu.load_state_dict({k: v.cpu() for k, v in actor.state_dict().items()})
             ev = evaluate(law, lambda env: Play(cpu, env, 0.0, np.random.default_rng(1)), seed=99, steps=a.eval_steps)
             row = {"iter": it + 1, "wall_s": round(time.time() - t0), "J": float(J.detach()), "wm_loss": float(Lw.detach()), "v_loss": float(Lv.detach()),
-                   "env_transitions": int(sum(x["r"].size for x in replay[1:])),
+                   "env_transitions": (it + 1) * a.collect * env.num_envs,
+                   "wm_onpolicy": g1(wm, stream.tail(1000), dev, 512) if len(windows(stream.tail(1000), 33)) else None,
                    "grad_a": [round(grad_a[i], 6) for i in sorted({0, a.H // 4, a.H // 2, 3 * a.H // 4, a.H - 1})], **ev}
             log.append(row)
             print(json.dumps(row), flush=True)
             th.save({"actor": actor.state_dict(), "critic": critic.state_dict(), "wm": wm.state_dict()}, a.o / "state.pt")
+            if ev["falls"] <= 2 and ev["rms_mm"] < best:  # the best deterministic actor on the eval levels
+                best = ev["rms_mm"]
+                th.save({"actor": actor.state_dict(), "iter": it + 1, **ev}, a.o / "best.pt")
             (a.o / "log.json").write_text(json.dumps(log, indent=1))
 
 

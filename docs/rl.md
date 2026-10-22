@@ -104,6 +104,7 @@ uv run --group rl python -m rl.ars --actor <run>/actor.json --run design/out/rl/
 - **模型**（`rl/wm/model.py`）：MLP 3×256（論文 3×2048），LayerNorm + SiLU，輸出正規化的 Δs、獎勵、終止 logit；動作夾在 ±1（盾）。擬合（`rl/wm/fit.py`）：k = 8 步自迴歸窗、狀態 MSE + 獎勵 MSE + 終止 BCE、Adam 2e-4、全域梯度範數 1。
 - **G1**（256k 筆 LQR-as-delta + N(0, 0.1²)，64k 保留，20k 迭代，MPS）：球 xy 開迴路誤差 8 步中位 1.19 mm（p90 2.66）、32 步 5.17 mm（p90 13.0）；「保持上一步速度」5.5／30.7 mm。按窗內事件分：跳起（間隙 > 0.5 mm）8 步 1.89、32 步 9.1 mm（p90 18.9），衝量 1.51／6.0，平靜 1.08／4.5：跳是最難的部分（~2×）。想像速度 1.7 M 步/s（batch 4096，閒置時；負載下 0.56 M），對每臂 env ~5 k 步/s。
 - **G2**（`rl/wm/shac.py`、`rl/wm/loop.py`）：零頭 actor，H = 32，目標 Σγᵗ·Ĉ_t·r̂_t + γᴴ·Ĉ_H·V(ŝ_H)（Ĉ = 預測存活），critic 擬合想像的 GAE(λ 0.95) 目標，梯度範數 1 後逐元 0.1；線上迴圈 UTD 0.4（每收一個 64 env 的 batch-step 做 0.4 次 WM 與策略更新）。G2 的 actor 先看狀態式觀測（球 xy、速度加感測噪聲、讀值、設定點、板速率、上一動作）而非 KF：先問「穿過模型的最佳化行不行」；行了才移植 KF 到 torch（G3 前）。記錄 ∂J/∂a_t 沿視野的範數（爆炸／消失）。
+- **G2 第一輪**（1000 迭代、64 萬 env 步、預設獎勵）：100–500 迭代是模型被利用（想像回報 36 → 77、env 幾乎每回合掉）；600 起 on-policy 資料讓 WM 重學（WM loss 0.53 → 0.15）後掉落 196 → 2，RMS 30 mm（固定關 d 0.5；LQR-as-delta 9.0、long 臂 delta actor 26.0、它 2000 萬步以上）；之後 RMS 漂回 46：預設獎勵不付精度。**缺陷**：重播是 10 步的塊，32 步窗只在初始 LQR 資料找得到 → 想像一律從 LQR 狀態出發。G2b 修：每 env 連續串流（`rl/wm/replay.py`）、r2 的獎勵項由狀態重算（精度、速度、設定點變化率）、記錄 on-policy 的 WM 誤差、保存最佳檢查點。
 - 閘：G1 預測誤差 → G2 從零到 delta 族 PPO actor 的名義 benign RMS → G3 未見集成對 LQR_native（名義、前緣）。
 
 ## 基準：成對遺憾與前緣曲線（`rl/regret.py`、`rl/frontier.py`）
