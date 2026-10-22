@@ -1,14 +1,11 @@
 #!/usr/bin/env python3
-"""Share of its n that a cloud job really burns: what the batch scheduler expects a not-yet-started job to use (tools/cloud-batch-cpu.sh), learned like the memory.
+"""Share of its n that a cloud job really burns, recorded per kind of job like the memory (tools/cloud-batch-cpu.sh measures the box; no admission reads this record).
 
-  cloud_cpu.py est-many                     the share (per mille of n) for each command on stdin: `<permille>\t<kind>` a line (kind: measured | default)
   cloud_cpu.py learn <cmd> <log>            record the run the job's log reports (`@@SP2 cpu_s=<s> wall_s=<s> p=<n>`, tools/cloud-job.sh): cpu_s / wall_s / p
 
 The keys are the memory's (tools/cloud_mem.py `keys`: `tests/<file>.py`, `-m <module>`, `npm run <script>` found anywhere in the command). A run of ONE key
-teaches that key (`exact`); a run of several teaches only that very key set (`set`: a mix says nothing about one of its parts). The estimate is the mean of
-the last KEEP values: a job that idles in a long tail averages low and that is the figure to plan with (the scheduler also looks at what the box really
-burns). A command with several keys: its `set` if it has run before, else the largest `exact` among its keys; nothing known: SP2_CPU_DEFAULT (0.8).
-Learned values live in design/out/cloud/cpu-learned.tsv (SP2_CPU_LEARNED): `<key> <exact|set> <share>…`, tab-separated, newest last."""
+teaches that key (`exact`); a run of several teaches only that very key set (`set`: a mix says nothing about one of its parts). The last KEEP shares are kept.
+Recorded values live in design/out/cloud/cpu-learned.tsv (SP2_CPU_LEARNED): `<key> <exact|set> <share>…`, tab-separated, newest last."""
 
 import os
 import re
@@ -19,7 +16,6 @@ from cloud_mem import keys, set_key
 
 ROOT = Path(__file__).resolve().parent.parent
 LEARNED = Path(os.environ.get("SP2_CPU_LEARNED", ROOT / "design" / "out" / "cloud" / "cpu-learned.tsv"))
-DEFAULT = float(os.environ.get("SP2_CPU_DEFAULT", "0.8"))
 KEEP = 5
 RUN = re.compile(r"@@SP2 cpu_s=([0-9.]+) wall_s=(\d+) p=(\d+)")
 
@@ -31,19 +27,6 @@ def learned() -> dict[tuple[str, str], list[float]]:
         if len(w) >= 3 and w[1] in ("exact", "set"):
             out[(w[0], w[1])] = [float(x) for x in w[2:]]
     return out
-
-
-def mean(v: list[float]) -> float:
-    return sum(v) / len(v)
-
-
-def describe(cmd: str) -> tuple[float, str]:
-    """(share of n, kind) for a command."""
-    ln, ks = learned(), keys(cmd)
-    if len(ks) > 1 and ln.get((set_key(ks), "set")):
-        return mean(ln[(set_key(ks), "set")]), "measured"
-    known = [mean(ln[(k, "exact")]) for k in ks if ln.get((k, "exact"))]
-    return (max(known), "measured") if known else (DEFAULT, "default")
 
 
 def learn(cmd: str, log: str) -> float | None:
@@ -68,11 +51,6 @@ def learn(cmd: str, log: str) -> float | None:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) == 2 and argv[1] == "est-many":
-        for ln in sys.stdin.read().splitlines():
-            share, kind = describe(ln)
-            print(f"{round(share * 1000)}\t{kind}")
-        return 0
     if len(argv) == 4 and argv[1] == "learn":
         try:
             log = Path(argv[3]).read_text(errors="replace")

@@ -9,20 +9,6 @@
 #   measure   busy cores over the last SP2_BATCH_CPU_WIN_S (60) s of readings, in tenths of a core (status cpudc=, the KPI); -1 (unknown) when the newest reading is older than
 #             SP2_BATCH_CPU_STALE_S (30), fewer than SP2_BATCH_CPU_SPAN_S (15) s of readings are in the window, or a counter went back (the box restarted)
 
-cpu_reestimate() {  # the expected share of n for every job that has not started, from the learned table as it is now (one tools/cloud_cpu.py call)
-  local i k=0 out line cf
-  local -a idx=() cmds=()
-  for ((i = 0; i < N; i++)); do [ "${J_st[i]}" = 0 ] && { idx+=("$i"); cmds+=("${J_cmd[i]}"); }; done
-  [ ${#idx[@]} -gt 0 ] || return 0
-  out=$(printf '%s\n' "${cmds[@]}" | uv run --no-project python "$CPUTOOL" est-many 2>/dev/null) || out=
-  for i in "${idx[@]}"; do
-    k=$((k + 1)); line=$(printf '%s\n' "$out" | sed -n "${k}p")
-    cf=${line%%$TAB*}
-    case "$cf" in ''|*[!0-9]*) cf=800 ;; esac
-    J_cf[i]=$cf
-  done
-}
-
 cpu_cmd() { if [ -n "${SP2_BATCH_CPU:-}" ]; then bash -c "$SP2_BATCH_CPU" cpu; else bash "$here/cloud-cpu.sh"; fi; }
 
 cpu_collect() {  # the finished probe's reading goes to cpu.log (stamped when it was asked for)

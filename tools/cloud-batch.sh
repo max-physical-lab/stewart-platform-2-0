@@ -79,9 +79,8 @@ TAB=$(printf '\t')
 . "$here/cloud-queue.sh"
 mkdir -p "$(dirname "$Q")"
 MEMTOOL=${SP2_BATCH_MEM:-$here/cloud_mem.py} CPUTOOL=${SP2_BATCH_CPUTOOL:-$here/cloud_cpu.py}
-CPUFILE=${SP2_CPU_LEARNED:-$top/design/out/cloud/cpu-learned.tsv}  # (what cloud_cpu.py reads: a change re-estimates the queue)
 MEMFILE=${SP2_MEM_LEARNED:-$top/design/out/cloud/mem-learned.tsv} MEMSEED=${SP2_MEM_SEED:-$here/test-gb.txt}  # (what cloud_mem.py reads: a change re-estimates the queue)
-declare -a J_free J_id J_owner J_ref J_n J_est J_paths J_cmd J_dir J_st J_try J_blk J_osz J_oat J_prio J_mem J_ah J_add J_mb J_mk J_chg J_cf J_opp J_noopp J_stop J_save
+declare -a J_free J_id J_owner J_ref J_n J_est J_paths J_cmd J_dir J_st J_try J_blk J_osz J_oat J_prio J_mem J_ah J_add J_mb J_mk J_chg J_opp J_noopp J_stop J_save
 memuse=0 MEMBUDGET=0 MEMFULL=0 MEMRES=0 newjobs=0 mem_sig= gate_hold=0 gates_live=0 gates_age=0 idle_work_slot_s=0 mem_blocked_s=0 gate_held_s=0
 infra_free=0 infra_up= infra_rc=0 infra_at=-1000000 N=0 running= order= busy=0 pend=0 interrupted=0 downed=0 keep=0 follow=0 SLOTS= stamp= bdir= summary= t_start=0 nvcpu=32 last_ok=0 up_pid= gate_since= giveup=0 box_gb=0 box_rate= retry_at=0 paused=0 lease_pid= last_lease=0 lease_name= tick_n=0
 cpu_pid= cpu_at=0 cpu_meas=-1 last_start=0 over_starts=0 over=0

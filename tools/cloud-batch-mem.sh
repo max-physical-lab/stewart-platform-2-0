@@ -20,9 +20,9 @@ reestimate() {  # the GB per process of every job that has not started, from the
 }
 
 mem_sync() {  # reestimate when a job is new or the learned table (or the seed) changed since the last look
-  local sig; sig=$(cat "$MEMFILE" "$MEMSEED" "$CPUFILE" 2>/dev/null | cksum)
+  local sig; sig=$(cat "$MEMFILE" "$MEMSEED" 2>/dev/null | cksum)
   [ "$newjobs" = 1 ] || [ "$sig" != "$mem_sig" ] || return 0
-  mem_sig=$sig newjobs=0; reestimate; cpu_reestimate
+  mem_sig=$sig newjobs=0; reestimate
 }
 
 gate_scan() {  # gates_live, gates_age, gates_need_mb: the gates of this machine (tools/cloud-run.sh --lane-prio 0 leaves $CLOUD_STATE/gate.<pid> = "<its start epoch> <the
