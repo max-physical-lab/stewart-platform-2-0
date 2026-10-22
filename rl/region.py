@@ -115,8 +115,10 @@ def _cert(k: str, path: str) -> np.ndarray:
 # per axis: the shield's box inside CERT so the plate, overshooting a jump, stays in CERT (rl/overshoot.py); SP2_SHRINK
 # ("a,b,c,d,e,f") sets it for a candidate region's study
 # box A's (space.boxrun limits 8, 8, 5 mm / 15, 15°; the 2026-10-22 box study: 80 % causally feasible, median mc
-# 92.5 mm against the default limits' 54 %, 49.7 mm) under the delta family's worst stream (rl.overshoot --family delta)
-SHRINK_A = np.array([0.8737, 0.8983, 0.9117, 0.9301, 0.9427, 1.0])
+# 92.5 mm against the default limits' 54 %, 49.7 mm) under the delta family's worst stream (rl.overshoot --family delta),
+# iterated to its fixed point on the η law (2026-10-23: over_cert 0.997–1.005 at the previous iterate; the drive with η is
+# 1.5 % stronger in Wdot/A, the plate overshoots CERT by up to 12 % at the 10-22 values)
+SHRINK_A = np.array([0.8543, 0.8682, 0.8126, 0.9063, 0.9031, 1.0])
 SHRINK_A_OF = "5722045388e4c341"  # sha256[:16] of the box.json it was measured in: another box needs its own (SP2_SHRINK)
 
 
