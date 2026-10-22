@@ -1,0 +1,50 @@
+"""rl/wm: the world model's data (state, forcing, context, windows inside episodes) and its fit."""
+
+import json
+from pathlib import Path
+
+import numpy as np
+import torch as th
+
+from rl.dr import DRSpec
+from rl.env import PoseEnv
+from rl.wm.collect import LQRDelta, Spread, collect
+from rl.wm.fit import batch, loss, windows
+from rl.wm.model import WM
+from rl.wm.state import BALL_XY, C_DIM, S_DIM
+
+LAW = json.loads((Path(__file__).parent / "rl_law.json").read_text())
+
+
+def test_windows_never_cross_an_episode_end():
+    T, B, k = 50, 3, 8
+    d = {"term": np.zeros((T, B), bool), "trunc": np.zeros((T, B), bool)}
+    d["term"][10, 0], d["trunc"][30, 2] = True, True
+    for t, e in windows(d, k):
+        done = d["term"][t:t + k, e] | d["trunc"][t:t + k, e]
+        assert not done[:-1].any()  # only the last step may end it
+    assert len(windows(d, k)) == 3 * (T - k + 1) - k + 1 - k + 1  # the windows with an end inside them, gone
+
+
+def test_the_collected_state_is_the_envs_and_the_model_fits_it():
+    """collect: states, forcing, context of the right size, the ball's xy as the env's truth; a few hundred WM steps
+    lower the 8-step loss on the same windows."""
+    env = PoseEnv(4, LAW, dr=DRSpec(), seed=0, teacher=Spread(0.3, 0.6), action="delta", hold="foh", enc=False)
+    d = collect(env, LQRDelta(env), 60, 0.1, np.random.default_rng(0))
+    assert d["s"].shape == (61, 4, S_DIM) and d["ctx"].shape == (60, 4, C_DIM) and d["F"].shape == (60, 4, 3)
+    np.testing.assert_allclose(d["s"][-1, :, BALL_XY] * 100, env._truth(np.arange(4))[0], atol=1e-3)
+    assert np.abs(d["F"]).max() > 0  # the levels push
+    th.manual_seed(0)
+    st = windows(d, 8)
+    live = ~(d["term"] | d["trunc"])
+    s, s1 = d["s"][:-1][live], d["s"][1:][live]
+    wm = WM(th.as_tensor(s), th.as_tensor(s1 - s), th.as_tensor(d["F"][live]), th.as_tensor(d["ctx"][live]), (64, 64))
+    b = batch(d, st, 8, th.device("cpu"))
+    opt = th.optim.Adam(wm.parameters(), lr=1e-3)
+    first = float(loss(wm, b))
+    for _ in range(300):
+        L = loss(wm, b)
+        opt.zero_grad()
+        L.backward()
+        opt.step()
+    assert float(loss(wm, b)) < 0.3 * first

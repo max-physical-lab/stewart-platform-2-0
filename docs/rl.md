@@ -97,6 +97,15 @@ OpenAI-ES，Salimans et al. 2017，同族）在 actor 權重上、確定性 roll
 uv run --group rl python -m rl.ars --actor <run>/actor.json --run design/out/rl/runs/ars [--iters 30 --bank <bank.npz>]
 ```
 
+## 世界模型 + 一階策略學習（`rl/wm/`，2026-10-23 實驗）
+
+依 SuperMimic（Liao, Shao, Long, Zakka, Horowitz, Abbeel, Sreenath，arXiv 2610.28480，CoRL 2026 oral）：學一個可微的確定性世界模型 f_ω，策略經它做短視野 BPTT（SHAC 式 actor–critic，Xu et al. 2022）。動機：差距在 PPO 的最佳化（BC 同網路到 LQR 等級、LQR 拿 RL 自己獎勵多 30 %）；精度要的是耦合方向（x = c·θ），一階梯度直接指過去，不靠逐軸探索；物理是 CPU 瓶頸（`sample`：每臂 ~75 % 在 mujoco + 主機步），MPS 閒著。
+- **狀態**（`rl/wm/state.py`，48 維）：板關節與速率、球位置與速度、曲柄角與速率（驅動狀態）、上一設定點、編碼器讀值、球在板座標 xy 與間隙。**擾動是外生輸入**：每步作用在球上的平均力 F（N），論文丟掉推力是因為確定性模型預測不了；我們在模擬裡知道 F（oracle 也是），想像時用重播裡同一窗的 F。脈絡 ξ = 該回合的 DR 抽樣（13 維）。
+- **模型**（`rl/wm/model.py`）：MLP 3×256（論文 3×2048），LayerNorm + SiLU，輸出正規化的 Δs、獎勵、終止 logit；動作夾在 ±1（盾）。擬合（`rl/wm/fit.py`）：k = 8 步自迴歸窗、狀態 MSE + 獎勵 MSE + 終止 BCE、Adam 2e-4、全域梯度範數 1。
+- **G1**（256k 筆 LQR-as-delta + N(0, 0.1²)，64k 保留，20k 迭代，MPS）：球 xy 開迴路誤差 8 步中位 1.19 mm（p90 2.66）、32 步 5.17 mm（p90 13.0）；「保持上一步速度」5.5／30.7 mm。按窗內事件分：跳起（間隙 > 0.5 mm）8 步 1.89、32 步 9.1 mm（p90 18.9），衝量 1.51／6.0，平靜 1.08／4.5：跳是最難的部分（~2×）。想像速度 1.7 M 步/s（batch 4096，閒置時；負載下 0.56 M），對每臂 env ~5 k 步/s。
+- **G2**（`rl/wm/shac.py`、`rl/wm/loop.py`）：零頭 actor，H = 32，目標 Σγᵗ·Ĉ_t·r̂_t + γᴴ·Ĉ_H·V(ŝ_H)（Ĉ = 預測存活），critic 擬合想像的 GAE(λ 0.95) 目標，梯度範數 1 後逐元 0.1；線上迴圈 UTD 0.4（每收一個 64 env 的 batch-step 做 0.4 次 WM 與策略更新）。G2 的 actor 先看狀態式觀測（球 xy、速度加感測噪聲、讀值、設定點、板速率、上一動作）而非 KF：先問「穿過模型的最佳化行不行」；行了才移植 KF 到 torch（G3 前）。記錄 ∂J/∂a_t 沿視野的範數（爆炸／消失）。
+- 閘：G1 預測誤差 → G2 從零到 delta 族 PPO actor 的名義 benign RMS → G3 未見集成對 LQR_native（名義、前緣）。
+
 ## 基準：成對遺憾與前緣曲線（`rl/regret.py`、`rl/frontier.py`）
 
 - **主分數 = 對因果 oracle 的成對遺憾**（mm）：每關策略的實現邊際 m_pol = 回合中最近離緣 min(R − |x|)（掉落：掉落當步越緣多遠，最多 0），遺憾 = mc − m_pol；報平均（bootstrap 95 %；**只取可行關 mc ≥ 0**：infeasible 的 mc 是最佳計畫越緣多遠，到 −900 mm，對上掉落最多 0，會淹沒平均——第一次在 1k 庫上量 LQR 的全關平均是 −622 mm；infeasible 自成一類）、各 mc 箱的平均遺憾，頭條是 **RL − LQR 的逐關差**（同關、同 DR 抽樣，bootstrap）：平均、IQM、P(RL 較好)，整體與分三類（benign mc ≥ 40、前緣帶 0–40、infeasible < 0）；二元存活太粗（都接住的兩個策略差在留了多少空間，掉落差在掉多遠）。離中心 RMS 只報不計分（危機時讓球跑出去再拉回是對的，會被它罰）。最佳 actor 取驗證遺憾最低。評估集大小：逐關差的標準差 sd → 2 mm 可分（±1 mm）要 (1.96·sd)² 關（`levels_needed`），每個 mc 箱 ≥ ~30 關（10k 庫）。**第一次量**（舊小庫 86 關，d6 actor 對 LQR，同關同抽樣；逐關差 m_LQR − m_RL 與標註無關）：**RL − LQR = +4.6 mm [1.6, 8.4]：RL 顯著比 LQR 差**；RMS RL 52.7 vs LQR 45.2 mm；sd 16.3 mm → ±1 mm 要 ~1016 關：oscar profile 每格 6 關（10k 庫上 ~1100）。
