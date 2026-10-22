@@ -18,7 +18,8 @@ node met again (another cell, another face) is the same key: checked once.
 
 The box grows from home's 2^n base cells: each face in turn takes the next layer of base cells, kept when all
 of them close, else the face stops there and records the first failing node's stop at the least ball (what binds that face).
-A face also stops at `limit`. Deterministic: the same space and arguments give the same box."""
+A face also stops at `limit`. Deterministic: the same space and arguments give the same box (lo, hi,
+faces, cells; `nodes`, the checks paid, depends on how the work is split)."""
 
 from __future__ import annotations
 
@@ -32,6 +33,11 @@ from .project import LADDER, ladder
 from .space import FAST
 
 AXES = ("x", "y", "z", "roll", "pitch", "yaw")
+LIMIT = (8.0, 8.0, 5.0, 15.0, 15.0)  # mm, deg on x y z roll pitch: the faces' caps. A box is a product, so translation
+#   and tilt share the clearance: grown evenly to (25, 25, 25, 12, 12) the faces stopped at ±15.6 mm and pitch ±2.75°.
+#   Balance's sustained authority is tilt (a = g·sinθ/(1+k)); translation buys a transient offset only. Of the
+#   boxes T (3.2³ / 15²), A (these) and B (12, 12, 8 / 12²), each with its own drive fit and shrink, A and T label
+#   80 % of 300 levels causally feasible (median margin 92.5 / 92.2 mm), the even box 54 % (49.7): rl/ chose A
 DEPTH = 6  # splits of a base cell per axis at most (a base cell 64× finer: below e near any wall)
 COVER = 1 + 1e-9  # the float error of the cover's bound (project.py's COVER margin)
 
@@ -133,7 +139,8 @@ def close(nodes: Nodes, lo, axes, e, rho, own) -> tuple[bool, int, object]:
 
 
 class Closer:
-    """Base cells -> [(closed, cells, why: the failing node's stop or None)], one Nodes kept across calls."""
+    """Base cells -> [(closed, cells, why: the failing node's stop or None)] in order, up to the first failing
+    one (certify_box's run protocol), one Nodes kept across calls."""
 
     def __init__(self, sp, home, axes, own):
         if sp.err is None:
@@ -147,16 +154,18 @@ class Closer:
         for c in cells:
             ok, m, key = close(self.nodes, c, self.axes, self.e, self.rho, self.own)
             out.append((ok, m, None if ok else _why(self.nodes, key)))
+            if not ok:  # a face stops at its layer's first failing cell: the rest are not asked
+                break
         return out
 
     def checks(self) -> int:
         return self.nodes.checks
 
 
-def certify_box(sp, home, axes=AXES[:5], limit=(25, 25, 25, 12, 12), own=True, run=None) -> dict:
+def certify_box(sp, home, axes=AXES[:5], limit=LIMIT, own=True, run=None) -> dict:
     """The box on `axes` around home, grown face by face to at most `limit` (mm, deg, per axis) ->
     {axes, lo, hi (mm, deg from home), faces: {"x-": stop or "limit", ...}, base (half-widths), own, nodes,
-    cells}. run: base cells -> [(closed, cells, why)] and .checks() (space/boxrun.py spreads it over
+    cells}. run: base cells -> [(closed, cells, why)] in order up to the first failing one, and .checks() (space/boxrun.py spreads it over
     processes; default here, serially). A face's stop is its layer's first failing cell in order, so the box
     does not depend on how run splits the work."""
     if sp.err is None:

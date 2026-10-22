@@ -45,6 +45,8 @@ if __name__ == "__main__":
 
 def test_a_pool_worker_dies_with_its_parent(tmp_path):
     """space/cores.py die_with_parent: a SIGKILLed parent's busy worker exits within seconds."""
+    import os
+    import select
     import signal
     import subprocess
     import sys
@@ -53,17 +55,27 @@ def test_a_pool_worker_dies_with_its_parent(tmp_path):
 
     import psutil
 
+    def alive(pid: int) -> bool:
+        try:
+            return psutil.Process(pid).status() != psutil.STATUS_ZOMBIE
+        except psutil.NoSuchProcess:
+            return False
+
     (tmp_path / "parent.py").write_text(_PARENT)
-    env = {**__import__("os").environ, "PYTHONPATH": str(Path(__file__).parents[1])}
+    env = {**os.environ, "PYTHONPATH": str(Path(__file__).parents[1])}
     proc = subprocess.Popen([sys.executable, str(tmp_path / "parent.py")], stdout=subprocess.PIPE, text=True, env=env)
+    child = None
     try:
         assert proc.stdout is not None
+        assert select.select([proc.stdout], [], [], 60)[0], "the worker never started"
         child = int(proc.stdout.readline())  # the worker is spinning
         proc.send_signal(signal.SIGKILL)
         proc.wait(10)
         t0 = time.time()
-        while psutil.pid_exists(child) and psutil.Process(child).status() != psutil.STATUS_ZOMBIE and time.time() - t0 < 10:
+        while alive(child) and time.time() - t0 < 10:
             time.sleep(0.2)
-        assert not psutil.pid_exists(child) or psutil.Process(child).status() == psutil.STATUS_ZOMBIE, "the worker outlived its parent"
+        assert not alive(child), "the worker outlived its parent"
     finally:
         proc.kill()
+        if child is not None and alive(child):
+            os.kill(child, signal.SIGKILL)
