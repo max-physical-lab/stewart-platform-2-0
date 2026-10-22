@@ -75,7 +75,7 @@ def fig_peaks(ladders: list, pose: str, out: Path) -> None:
         ax.set_xscale("log")
         ax.set_yscale("log")
         if first:  # the slopes through the lowest series' first rung
-            j0, y0, j1 = min(first, key=lambda f: f[1])
+            j0, y0, _ = min(first, key=lambda f: f[1])
             xs = np.geomspace(j0, max(f[2] for f in first), 10)
             for p, ls in ((1, ":"), (2, "--")):
                 ax.plot(xs, 0.5 * y0 * (xs / j0) ** p, color=MUTED, ls=ls, lw=0.8)

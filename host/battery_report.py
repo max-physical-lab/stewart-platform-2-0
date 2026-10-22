@@ -6,11 +6,9 @@ from __future__ import annotations
 
 import numpy as np
 
+from .limits_report import fmt_g
+
 FREQS = (0.8, 1, 2, 5, 10, 20, 40, 50, 60)  # inside the bands (host/frf.py: 0.5–100 Hz less the fades; the drive modes are 41, 50, 55)
-
-
-def _g(x, n=3) -> str:
-    return "—" if x is None else f"{x:.{n}g}"
 
 
 def markdown(rep: dict) -> str:
@@ -28,9 +26,9 @@ def markdown(rep: dict) -> str:
             at = next((x for x in r["runs"] if x[r["field"]] == r["margin"]), {})
             sag = at.get("sag")
             why = r["why"] or next((f"next refused: {x['refused']}" for x in r["runs"] if "refused" in x), "survived to the top")
-            lines.append(f"| {r['mode']} | {_g(r['margin'])} | {_g(r['fails'])} | {why} | "
-                         f"{_g(at.get('peakMm'))} | {_g(at.get('peakDeg'))} | {_g(at.get('settle'))} | "
-                         f"{_g(at.get('load'), 2)} | {_g(None if sag is None else float(np.linalg.norm(sag[:3])))} |")
+            lines.append(f"| {r['mode']} | {fmt_g(r['margin'])} | {fmt_g(r['fails'])} | {why} | "
+                         f"{fmt_g(at.get('peakMm'))} | {fmt_g(at.get('peakDeg'))} | {fmt_g(at.get('settle'))} | "
+                         f"{fmt_g(at.get('load'), 2)} | {fmt_g(None if sag is None else float(np.linalg.norm(sag[:3])))} |")
         lines.append("")
     if rep["frf"]:
         lines += ["## Frequency response (Stream-hold at home, chirp 0.5–100 Hz)", "",

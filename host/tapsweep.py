@@ -29,6 +29,7 @@ import numpy as np
 from space.cores import count, workers
 
 from . import tapstudy as S
+from .battery import geo_bisect
 from .kinds import Refused
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -125,14 +126,7 @@ def ladder(job) -> dict:
             if past > EXTRA:
                 break
     if ok is not None and bad is not None:
-        lo, hi = ok, bad
-        for _ in range(BISECT):
-            mid = round(float(np.sqrt(lo * hi)), 6)
-            got = run(mid)
-            if got is None:
-                break
-            lo, hi = (mid, hi) if got else (lo, mid)
-        ok, bad = lo, hi
+        ok, bad = geo_bisect(run, ok, bad, BISECT, snap=lambda v: round(v, 6))
     first = next((r for r in runs if r["J"] == bad), None)
     return {"pose": pname, "off": off, "dir": dname, "on": _on(base), "margin": ok, "fails": bad,
             "why": None if first is None else why(first), "runs": sorted(runs, key=lambda r: r["J"]), "traces": traces}

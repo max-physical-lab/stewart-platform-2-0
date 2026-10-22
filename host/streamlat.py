@@ -81,7 +81,7 @@ def main() -> None:
     a.add_argument("--amp", type=float, default=20.0)
     a.add_argument("--axis", type=int, default=1)
     a.add_argument("--idle", action="store_true", help="no slider: the session's rt alone")
-    a.add_argument("-o", "--out", default="design/out/streamlat.json")
+    a.add_argument("-o", "--out", default="design/out/streamlat.json", help="the output JSON file (not a directory)")
     o = a.parse_args()
     r = run(o.seconds, o.hz, o.amp, o.axis, idle=o.idle)
     Path(o.out).parent.mkdir(parents=True, exist_ok=True)

@@ -1,7 +1,7 @@
 """The plate's modes from the small taps of host/tapsweep.py modal, and the
 linear model that should explain them.
 
-    uv run python -m host.tapmodes DIR [--pose-file …]    # DIR/modal.npz -> DIR/modes.json, DIR/modes.md, plots
+    uv run python -m host.tapmodes DIR    # DIR/modal.npz -> DIR/modes.json, DIR/modes.md, plots
 
 Identification (no model): the six taps of a pose (force x y z at the plate's
 top center, torque roll pitch yaw) give the 6×6 impulse response (outputs
@@ -52,7 +52,7 @@ def markov(npz, pose: str, k: float, dt: float) -> np.ndarray | None:
 
 def era(h: np.ndarray, dt: float, order: int, rows: int = 50, cols: int = 150) -> list:
     """Modes of an n-state realization of the Markov parameters h[k] (k ≥ 0: the samples after the tap)."""
-    ny, nu = h.shape[1:]
+    ny, _ = h.shape[1:]
     H0 = np.block([[h[i + j] for j in range(cols)] for i in range(rows)])
     H1 = np.block([[h[i + j + 1] for j in range(cols)] for i in range(rows)])
     U, s, Vt = np.linalg.svd(H0, full_matrices=False)

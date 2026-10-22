@@ -52,7 +52,9 @@ import traceback
 from concurrent.futures import Future
 from typing import Any
 
-DEFAULT, UTILITY, BACKGROUND = 0x15, 0x11, 0x09  # QOS_CLASS_* (sys/qos.h), below the live threads' 0x21
+from .qos import set_class
+
+DEFAULT = 0x15  # QOS_CLASS_DEFAULT (sys/qos.h), below the live threads' 0x21
 POLL = 0.02  # s between a held child's looks at its gate
 
 
@@ -227,16 +229,6 @@ class _Call:
             self.conn.send(("progress", self.i, (stage, fraction)))
 
 
-def _qos(cls: int) -> None:
-    import ctypes
-    import sys
-    if sys.platform == "darwin":
-        try:
-            ctypes.CDLL("/usr/lib/libSystem.dylib").pthread_set_qos_class_self_np(cls, 0)
-        except (OSError, AttributeError):
-            pass
-
-
 def _serve(conn, factory: str, args, cancelled, gate, qos: int) -> None:
     module, name = factory.split(":")
     try:
@@ -246,7 +238,7 @@ def _serve(conn, factory: str, args, cancelled, gate, qos: int) -> None:
         if (msg := _recv(conn)) is not None:
             conn.send(("ended", msg[0], f"the worker did not start: {why}"))
         return
-    _qos(qos)
+    set_class(qos)
     conn.send(("ready", 0, None))
     while (msg := _recv(conn)) is not None:
         i, method, a = msg

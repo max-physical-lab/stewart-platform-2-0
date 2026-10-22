@@ -24,16 +24,16 @@ from typing import Callable
 import numpy as np
 
 
-def _smooth(u: float) -> float:
+def smoothstep(u: float) -> float:
     return 0.0 if u <= 0 else 1.0 if u >= 1 else u * u * (3 - 2 * u)
 
 
 def _move(to, T: float):
-    return lambda t: np.asarray(to, float) * _smooth(t / T)
+    return lambda t: np.asarray(to, float) * smoothstep(t / T)
 
 
 def _sine(amp, f: float):  # faded in over its first period (no velocity step at t = 0)
-    return lambda t: np.asarray(amp, float) * _smooth(t * f) * np.sin(2 * np.pi * f * t)
+    return lambda t: np.asarray(amp, float) * smoothstep(t * f) * np.sin(2 * np.pi * f * t)
 
 
 HOME = lambda t: np.zeros(6)  # noqa: E731  (no offset: stay at home)

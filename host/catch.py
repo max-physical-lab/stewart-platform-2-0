@@ -48,7 +48,7 @@ from catching.oracle import SETTLED_HOP, STILL
 from catching.plan import flight, path_until, replan
 from catching.traj import Path
 
-from .catchspec import CatchSpec
+from .catchspec import HAND_HOP, CatchSpec
 from .extfeed import CatchTold
 from .flight import Flight, FlightSpec, PlanSurface
 from .modes import Balance
@@ -56,9 +56,6 @@ from .modes import Balance
 
 HISTORY = 100  # catches whose plan is kept
 STATS = 20000  # wall times kept (a live session runs for hours): 25 s of ticks
-HAND_HOP = 10.0  # mm: a hop lower than this is Balance's: too short (~90 ms) to plan in time
-# (n_min frames 25 ms + latency ≤ 40 + plan_delay 10 + commit 20); a ping-pong ball left hopping 1–8 mm
-# for 0.5 s with nothing in control rolled off at 170 mm/s (gates)
 GLIDE_NEAR = 5.0  # mm below home from where Balance has its full tilt back
 GLIDE_RAMP = 20.0  # mm over which it gets it back
 INCOMING_MM, INCOMING_N = 50.0, 2  # a sighting this high above the plate, this many frames in a row, while

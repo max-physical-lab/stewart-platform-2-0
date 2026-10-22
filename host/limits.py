@@ -41,7 +41,6 @@ from space.cores import count, workers
 
 from . import battery as B, trial as T, world
 from .host import BELIEFS
-from .live import Live
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "design" / "out" / "limits"
@@ -81,14 +80,7 @@ def _unit(deg: float) -> np.ndarray:
 
 def session(seed: int, level=(0.0, 0.0)) -> Any:  # a Live; pyright cannot follow its attributes
     """Balance at home with the ball placed at the center, run to T.T_D."""
-    s: Any = Live(T._rig(), lambda m: None, ball=_state["ball"], powered=True, seed=seed)
-    if any(level):
-        s.runner.machine.level(*level)
-    s._apply({"type": "mode", "mode": "balance"})
-    T._run(s, 1.2)
-    s._apply({"type": "sim", "action": "place"})
-    T._run(s, T.T_D - s.plant.t)
-    return s
+    return T.session("balance", seed, ball=_state["ball"], level=level)
 
 
 def ball_trial(case: str, v: float, angle: float, seed: int, shake: float | None = None) -> dict:

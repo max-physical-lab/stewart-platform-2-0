@@ -27,6 +27,8 @@ import numpy as np
 PAIR_S = 0.05  # s: two rays this close in exposure time make a first fix
 MIN_ANGLE = 0.1  # rad: rays closer to parallel than this make none
 HOP_SIGMA = 3.0
+UNSEAT = 1.5  # mm: a landed ball seen this far (and 3σ) above the surface is hopping again
+HOP_V = 300.0  # mm/s: its vertical speed's σ then
 
 
 def _perp(d: np.ndarray) -> np.ndarray:
@@ -150,8 +152,6 @@ class Observations:
 
     def _hop(self, c: np.ndarray, d: np.ndarray, lat: float) -> None:
         """A landed ball is held by the surface unless the ray puts it clearly above (a hop)."""
-        from .flight import HOP_V, UNSEAT  # noqa: PLC0415 (flight imports this module)
-
         zs = self.surface(self.t)[0] + self.r  # pyright: ignore[reportAttributeAccessIssue]
         dxy = float(np.hypot(d[0], d[1]))
         if dxy < 0.05:
