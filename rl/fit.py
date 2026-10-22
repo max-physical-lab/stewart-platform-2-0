@@ -42,7 +42,7 @@ from host.runner import Runner
 from . import law as L
 from .cascade import CORR, constants, run
 from .excite import stream
-from .region import BOX, excite
+from .region import box, excite
 
 SAMPLE = 5  # plant steps (DT 1e-4) between recorded samples
 APPROACH = 1.0  # s: pose 0 -> home, smoothstep, before the excitation
@@ -206,8 +206,8 @@ def main(argv=None) -> None:
     a = ap.parse_args(argv)
     mach = L.machine(json.loads(a.servo.read_text()) if a.servo else None)
     t0 = time.time()
-    box = excite()
-    rec = json.dumps({"machine": mach, "ball": a.ball, "seeds": a.seeds, "duration": a.duration, "box": box.tolist()})
+    ex = excite()
+    rec = json.dumps({"machine": mach, "ball": a.ball, "seeds": a.seeds, "duration": a.duration, "box": ex.tolist()})
     if a.runs and a.runs.exists():  # the recordings are of this machine, ball, seeds, duration and excitation, or refused
         z = np.load(a.runs, allow_pickle=True)
         if "rec" not in z or str(z["rec"]) != rec:
@@ -225,7 +225,7 @@ def main(argv=None) -> None:
     drv = {"drive": drive_law(fr, mach, r0["ratio"]), "jq": fr["jq"]}
     report = fit_drive(drv, yr, workers=a.workers)
     law = {"inputs": L.inputs(mach, a.ball), "ball": a.ball, "machine": mach, "rate": RATE, "belief_lag": LAG,
-           "kf_lag": fit_lag(a.ball, servo=mach["servo"], j0=mach["j0"])["tau"], "cap": r0["cap"], "pivot": r0["c"], "base": r0["base"], "box": BOX.tolist(), "excite": excite().tolist(),
+           "kf_lag": fit_lag(a.ball, servo=mach["servo"], j0=mach["j0"])["tau"], "cap": r0["cap"], "pivot": r0["c"], "base": r0["base"], "box": box().tolist(), "excite": excite().tolist(),
            **fr, "plate": r0["plate"], "drive": drv["drive"], "drive_fit": report, "seeds": a.seeds, "duration": a.duration,
            "fit_wall_s": round(time.time() - t0, 1)}
     L.save(law, a.o)

@@ -71,3 +71,35 @@ def test_expo_is_not_a_shield_cut():
     for _ in range(10):
         e.step(rng.uniform(-0.3, 0.3, (4, 6)))
     assert e.terms[TERMS.index("shield")] == 0.0
+
+
+def test_rl_imports_without_a_box_and_only_the_region_raises():
+    """`import rl.*` needs no box.json (the region is read where it is used); box() names what is missing."""
+    import os
+    import subprocess
+    import sys
+
+    code = ("import importlib, pkgutil, rl\n"
+            "[importlib.import_module('rl.' + m.name) for m in pkgutil.iter_modules(rl.__path__)]\n"
+            "from rl.region import box\n"
+            "try:\n    box()\nexcept RuntimeError as e:\n    print('raised', e)\n")
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                       env={**os.environ, "SP2_BOX": "/nonexistent/box.json"}, cwd=Path(__file__).parent.parent)
+    assert r.returncode == 0, r.stderr
+    assert "raised no box.json" in r.stdout
+
+
+def test_the_versioned_box_is_shrink_as_and_refused_in_another_motion_space(tmp_path):
+    """design/box_A.json is the box SHRINK_A was measured in (its sha), and space/boxrun.py load refuses it once the
+    motion space is another (a stale certificate)."""
+    import hashlib
+
+    from rl.region import BOX_FILE, SHRINK_A_OF, certified
+
+    assert hashlib.sha256(BOX_FILE.read_bytes()).hexdigest()[:16] == SHRINK_A_OF
+    assert (certified(BOX_FILE) > 0).sum() == 5  # x y z roll pitch; yaw held
+    d = json.loads(BOX_FILE.read_text())
+    d["signature"] = "00000000"
+    (tmp_path / "box.json").write_text(json.dumps(d))
+    with pytest.raises(RuntimeError, match="another motion space"):
+        certified(tmp_path / "box.json")

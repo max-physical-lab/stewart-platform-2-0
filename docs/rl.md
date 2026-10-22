@@ -21,7 +21,7 @@
 ## 動作與安全盾
 
 - 動作 a ∈ [−1, 1]⁶ → 設定點 base + a·BOX（`rl/region.py`，x y z roll pitch yaw），100 Hz 保持。盾：裁到盒子；執行的動作進 actor 觀測；獎勵按裁掉的量扣。沒有 slew、煞車、θ̈ 上限：**驅動模型是唯一的限制**。
-- **一個介面**：所有使用者（env、oracle 權限、基準、actor）只經 `rl/region.py` 的 `BOX`／`unit` 讀區域，`REGION` 一行決定來源：`"interim"`（下述）或 `"certified"`（`space/box.py` certify_box 的 `web/assets/box.json`：每軸取 min(−lo, hi) 的對稱半寬，沒認證的軸固定在 home＝0）。actor 記著訓練時的盒子，換盒子就拒（`rl/policy.py`）；關卡庫的標註跟著權限變（`rl/bank.py` 的續跑鍵含權限）。**現用 interim**。
+- **一個介面**：所有使用者（env、oracle 權限、基準、actor）只經 `rl/region.py` 的 `box()`／`unit` 讀區域（用到時才讀、快取；`import rl.*` 不需要盒檔），`REGION` 一行決定來源：`"interim"`（下述）或 `"certified"`（`space/box.py` certify_box 的盒，版本化在 `design/box_A.json`：每軸取 min(−lo, hi) 的對稱半寬，沒認證的軸固定在 home＝0）。actor 記著訓練時的盒子，換盒子就拒（`rl/policy.py`）；關卡庫的標註跟著權限變（`rl/bank.py` 的續跑鍵含權限）。**現用 interim**。
 - **BOX = 12/12/8 mm、8/8/6°**（暫用，待碰撞 session 的 certify_box）：fast wall 從 home 走 64 角 + 12 面心 + 2048 個內部點，2124/2124 走到。**只驗角不夠**：15/15/8 mm、10/10/6° 的盒子 64 角全過，內部 1024 點有 3 個撞（leg–leg rod yoke，傾斜與平移疊加處）：空間不是凸的。部署時主機每 tick 再 project()（`host/wallgate.py`），實機不會離開認證空間。
 - **驅動過衝**（`rl/overshoot.py`，env 自己的驅動模型）：設定點在盒內，板自己會衝出去，大致與跳動成比例：四分之一盒的角跳 1.12–1.25×、整盒角跳（從靜止）1.2–1.5×、對角擺動 1.4–2.0×；0.03–0.5 s 交替的擺動會打氣到 3.5×（全機在 12 mm 盒的整盒跳到 17–20 mm）。**選擇：盾的盒子 = 區域 CERT × SHRINK（每軸，由 rl.overshoot 量），讓「從靜止的角跳與穩定後的對角擺動」連同 DR 時板仍在 CERT 內；更快的打氣不擋，改由獎勵扣（板超出 CERT 的量，以盒計，同裁切）**；部署的每 tick project() 管指令姿態，不管這個過衝：要對任意動作流保證實際姿態，需要預測式安全濾波（以驅動模型預測峰值再收設定點），待做。
 
@@ -39,7 +39,7 @@
   | T（3.2,3.2,3.2 / 15,15） | 3.1, 3.1, 3.1 mm / 10.3°, 9.6° | 0.80 | 92.2 |
   | **A（8,8,5 / 15,15）** | 6.2, 6.2, 3.1 mm / 10.3°, 8.9° | **0.80** | **92.5** |
   | B（12,12,8 / 12,12） | 9.4, 9.4, 6.2 mm / 10.3°, 7.6° | 0.78 | 92.2 |
-  平衡的權威是傾斜；C 為了 x/y/z 全範圍把 pitch 擠到 ±2.75°。A 的 SHRINK（delta 族）0.87/0.90/0.91/0.93/0.94，盾盒 5.4/5.6/2.8 mm、9.6°/8.4°；`web/assets/box.json` 是 A 的（`npm run space` 的 boxrun 預設 limits 要改成 A 才重現）。A 上擬合的 rel rms 0.15/0.13/0.17（小盒 0.10/0.06/0.11：線性化的曲柄框在 ±9° 傾斜較不準）。
+  平衡的權威是傾斜；C 為了 x/y/z 全範圍把 pitch 擠到 ±2.75°。A 的 SHRINK（delta 族）0.87/0.90/0.91/0.93/0.94，盾盒 5.4/5.6/2.8 mm、9.6°/8.4°；`design/box_A.json` 是 A 的（版本化；重現見 workflow.md：boxrun 預設 limits 已是 A，c9645d90）。A 上擬合的 rel rms 0.15/0.13/0.17（小盒 0.10/0.06/0.11：線性化的曲柄框在 ±9° 傾斜較不準）。
 - **過衝取決於動作族**（`rl.overshoot --family`，2026-10-22，cert 盒 SHRINK 1）：pose 族的角對角全盒跳讓板到 CERT 的 1.5–3.3×（pitch 3.26×、yaw 從 0 耦合到 6.6°：x/y 的跳經驅動飽和把板弄歪，per-axis 縮盒擋不住）；delta 族每步只能離讀到的姿態 0.25 盒，最兇的策略也只到 1.05–1.26×（yaw 0.65°）→ SHRINK 0.8–0.95 而非 0.3–0.66。SHRINK 以 delta 族迭代到不動點（每軸 ×1/over_cert、重擬合、重量）。
 - 擬合的激勵涵蓋 `region.EXCITE`（12, 12, 8 mm、15°, 15°, 6°：候選盒子的聯集，板在任一個下能到的地方含過衝），不只 BOX：一組錄音適用任何候選盒子與 SHRINK；主機到不了的角落它停在可達處，擬合看的是實際送出的。`SP2_BOX` 選盒子檔（law 的章雜湊其位元組），`SP2_REGION` 選 interim／certified。
 - MuJoCo 的板是硬追蹤器（kp = M·ω_t²、kv = 2M·ω_t、ω_t 500 rad/s，目標加速度前饋 M·ẍ），接觸看到真的移動板；球對板的反作用不回饋驅動（46 g 對 ~5 kg 反射慣量）。

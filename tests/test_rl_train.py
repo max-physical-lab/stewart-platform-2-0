@@ -72,7 +72,9 @@ def test_an_actor_carries_its_env_and_the_delta_family_deploys_off_the_reads(tmp
     import pytest
 
     from rl.policy import Actor, RLPose
-    from rl.region import BOX, DELTA_BOX, unit
+    from rl.region import DELTA_BOX, box, unit
+
+    BOX = box()
 
     law = json.loads((Path(__file__).parent / "rl_law.json").read_text())
     a = Actor([(np.zeros((6, 70)), np.zeros(6))], law=law["inputs"], hz=200, hold="foh", enc=False, action="delta")
@@ -119,7 +121,9 @@ def test_std_anneal_is_linear_then_held():
 
 def test_expo_maps_the_action_and_deploys_the_same():
     from rl.policy import Actor, RLPose, expo
-    from rl.region import BOX
+    from rl.region import box
+
+    BOX = box()
 
     a = np.array([-1.0, -0.5, 0.0, 0.25, 0.5, 1.0])
     np.testing.assert_allclose(expo(a, 2.0), [-1.0, -0.25, 0.0, 0.0625, 0.25, 1.0])

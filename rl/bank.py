@@ -34,7 +34,7 @@ from .disturb import Levels, draw, series
 from .dr import DRSpec
 from .oracle import Authority, Ball, causal, grid, solve
 from .pool import pool
-from .region import BOX
+from .region import box
 
 OUT = L.LAW.parent / "bank.npz"
 HERE = Path(__file__).resolve().parent
@@ -60,7 +60,8 @@ def authority(law: dict, dr: DRSpec = DRSpec()) -> Authority:
     def xy(v, i, j, s=1.0):
         return float(v[i] * s), float(v[j] * s)
 
-    return Authority(cap=xy(BOX, 4, 3), W=xy(rate, 4, 3), Wdot=xy(acc, 4, 3), P=xy(BOX, 0, 1), V=xy(rate, 0, 1, 1e3),
+    b = box()
+    return Authority(cap=xy(b, 4, 3), W=xy(rate, 4, 3), Wdot=xy(acc, 4, 3), P=xy(b, 0, 1), V=xy(rate, 0, 1, 1e3),
                      A=xy(acc, 0, 1, 1e3))
 
 
@@ -140,7 +141,7 @@ def stamp(law: dict, code_hash: str | None = None) -> dict:
     """What the labels depend on: the authority (the law's drive, frame and the region), the ball, the label code
     (code_hash: the one the labels were made with; default the code now). Not the law's own stamp: that hashes the
     fit's whole import closure, so an unrelated commit there would void a bank whose every label is unchanged."""
-    return _sig({"authority": vars(authority(law)), "ball": vars(ball_of(law)), "box": BOX.tolist(),
+    return _sig({"authority": vars(authority(law)), "ball": vars(ball_of(law)), "box": box().tolist(),
                  "code": code() if code_hash is None else code_hash})
 
 

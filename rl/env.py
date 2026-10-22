@@ -40,7 +40,7 @@ from .forcing import apply
 from .kernels import FRAMES, expose, pose_ticks, truth
 from .kf import Batch
 from .model import POSE_OF_JOINT, SI, SUBSTEPS, ball_of, build, home_qpos, start_state
-from .region import BOX, CERT, DELTA_BOX, unit
+from .region import DELTA_BOX, box, cert, unit
 from .reward import TERMS, Reward
 from .teacher import Fixed
 
@@ -80,7 +80,7 @@ class PoseEnv(gym.vector.VectorEnv):
         self.sspec = mujoco.mjtState.mjSTATE_FULLPHYSICS
         self.cspec = int(mujoco.mjtState.mjSTATE_CTRL | mujoco.mjtState.mjSTATE_XFRC_APPLIED)
         self.xcol = m.nu + 6 * m.body("ball").id
-        self.base, self.box = np.asarray(lw["base"], float), BOX
+        self.base, self.box, self.cert = np.asarray(lw["base"], float), box(), cert()
         pl = lw["plate"]
         self.center, self.top, self.R = np.asarray(pl["center"], float), float(pl["top"]), float(pl["radius"])
         self.ball = ball_of(lw)
@@ -126,7 +126,7 @@ class PoseEnv(gym.vector.VectorEnv):
         self.terms, self.nterm = np.zeros(len(TERMS)), 0
         if action == "tilt":
             from .tilt import LIFT, SLEW, S_MIN
-            t = {"slew": SLEW, "lift": LIFT, "s_min": S_MIN, "cap": float(min(BOX[3], BOX[4])), **(tilt or {})}
+            t = {"slew": SLEW, "lift": LIFT, "s_min": S_MIN, "cap": float(min(self.box[3], self.box[4])), **(tilt or {})}
             self.tilt_args = (float(np.sin(np.radians(t["cap"]))), float(t["slew"]), float(t["lift"]), float(t["s_min"]))
             self.pivot = np.array([0.0, 0.0, self.top + (1 + self.ball.k) * self.rb])
             self.tn, self.tw = np.zeros((B, 2)), np.zeros((B, 2))
@@ -239,7 +239,7 @@ class PoseEnv(gym.vector.VectorEnv):
         self.acts[:, :-1], self.acts[:, -1] = self.acts[:, 1:], a
         plate = np.empty((B, 6))
         plate[:, POSE_OF_JOINT] = self.S[:, 1:7] / SI[POSE_OF_JOINT]
-        clip += unit(np.maximum(np.abs(plate - self.base) - CERT, 0.0)).sum(1)  # the plate outside the region (overshoot)
+        clip += unit(np.maximum(np.abs(plate - self.base) - self.cert, 0.0)).sum(1)  # the plate outside the region (overshoot)
         pos, gap = self._truth(np.arange(B))
         e = np.hypot(pos[:, 0], pos[:, 1])
         self.emax, self.e2 = np.maximum(self.emax, e), self.e2 + e * e

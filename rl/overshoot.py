@@ -1,6 +1,6 @@
 """How far the plate goes past the shield's box: the drive's overshoot, measured on the env's own drive model.
 
-The shield bounds the setpoint (rl/region.py BOX); the plate follows it through the SERVO42D cascade
+The shield bounds the setpoint (rl/region.py box()); the plate follows it through the SERVO42D cascade
 (rl/drivekern.py) and overshoots a jump (full-box jumps on the interim 12 mm box carried the plate to 17–20 mm).
 So the shield's box is the certified region shrunk per axis (region.SHRINK) until the plate itself stays inside
 the region (region.CERT) under the setpoint streams: held targets (--hold, default 0.3–1 s: a jump lands
@@ -30,7 +30,7 @@ from .cascade import constants
 from .dr import DRSpec, episode
 from .drivekern import RING, drive, frame, no_reads
 from .model import POSE_OF_JOINT, SI, SUBSTEPS
-from .region import BOX, CERT, DELTA_BOX, SHRINK, unit
+from .region import DELTA_BOX, box, cert, shrink, unit
 
 POLICY_HZ = 100
 OUT = L.LAW.parent / "overshoot.json"
@@ -55,6 +55,7 @@ def hold_setpoint(ring: np.ndarray, tick0: np.ndarray, per: int, sp: np.ndarray)
 
 def measure(law: dict, envs: int = 256, seconds: float = 10.0, seed: int = 0, hold=(0.3, 1.0), family: str = "pose") -> dict:
     rng = np.random.default_rng(seed)
+    B, C = box(), cert()
     c, (jq, jx) = constants(law), frame(law)
     ep = episode(DRSpec(), rng, envs, 1)
     base = np.asarray(law["base"], float)
@@ -76,7 +77,7 @@ def measure(law: dict, envs: int = 256, seconds: float = 10.0, seed: int = 0, ho
             sp = np.clip(read + np.clip((tgt - read) / DELTA_BOX, -1, 1) * DELTA_BOX, -1, 1)
         else:
             sp = tgt
-        hold_setpoint(ring, tick0, per, base + sp * BOX)
+        hold_setpoint(ring, tick0, per, base + sp * B)
         drive(ring, tick0, per, SUBSTEPS, tick, base, np.zeros((envs, 2)), jq, jx, q, qd, delay, c["kp"] * ep.drive[:, 0],
               c["kv"] * ep.drive[:, 1], c["vcap"], c["amax"], c["dw"], c["acc_t"], c["brk_t"], c["minv"], ep.drive[:, 2].copy(),
               ep.drive[:, 3].copy(), c["g"], c["n_gear"], c["j0"], POSE_OF_JOINT, SI, m_pose, out, load, *no_reads(envs))
@@ -84,9 +85,9 @@ def measure(law: dict, envs: int = 256, seconds: float = 10.0, seed: int = 0, ho
         plate = np.empty((envs, per * SUBSTEPS, 6))  # every substep's (the plate's trackers' targets), pose order (mm, deg)
         plate[..., POSE_OF_JOINT] = out[..., :6] / SI[POSE_OF_JOINT]
         worst = np.maximum(worst, np.abs(plate - base).max(1))
-    ratio = worst.max(0) / np.where(CERT > 0, CERT, np.inf)
-    over = worst.max(0) / np.where(BOX > 0, BOX, np.inf)
-    return {"cert": CERT.tolist(), "shrink": SHRINK.tolist(), "box": BOX.tolist(), "plate_max": worst.max(0).round(3).tolist(),
+    ratio = worst.max(0) / np.where(C > 0, C, np.inf)
+    over = worst.max(0) / np.where(B > 0, B, np.inf)
+    return {"cert": C.tolist(), "shrink": shrink().tolist(), "box": B.tolist(), "plate_max": worst.max(0).round(3).tolist(),
             "over_cert": ratio.round(4).tolist(), "over_box": over.round(4).tolist(),
             "shrink_to_fit": np.where(over > 0, 1.0 / np.maximum(over, 1e-9), 1.0).round(4).tolist(),
             "inside": bool((ratio <= 1.0).all()), "envs": envs, "seconds": seconds, "hold_s": list(hold), "family": family}

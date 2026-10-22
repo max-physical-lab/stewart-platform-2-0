@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 
 from .obs import ACTOR, A, H, actor as actor_obs
-from .region import BOX, DELTA_BOX, INTERIM, unit
+from .region import DELTA_BOX, INTERIM, box as region_box, unit
 
 
 def expo(a: np.ndarray, p: float = 1.0) -> np.ndarray:
@@ -33,7 +33,7 @@ class Actor:
         """law: the stamp of the RL law it was trained on (rl/law.py); out: the head's squashing, "clip" (PPO's mean,
         clipped by the env) or "tanh" (SAC's deterministic action)."""
         self.layers, self.act, self.law, self.out = layers, act, law, out
-        self.box = BOX.copy() if box is None else np.asarray(box, float)  # the region it was trained in (rl/region.py)
+        self.box = region_box().copy() if box is None else np.asarray(box, float)  # the region it was trained in (rl/region.py)
         self.hz, self.hold, self.enc = int(hz), hold, enc  # decision rate, setpoint hold, encoders seen (rl/env.py ablations)
         self.action, self.tilt, self.expo = action, tilt, float(expo)  # its action family and expo (rl/env.py)
         self.obs_bias = obs_bias  # the filter's bias in its observation (rl/obs.py)
@@ -67,8 +67,8 @@ class Actor:
         """Refused unless trained on this law (the machine it will drive: rl/law.py's stamp)."""
         if self.law != law["inputs"]:
             raise RuntimeError(f"the actor was trained on law {self.law}, the machine's law is {law['inputs']}: retrain (rl.train)")
-        if not np.array_equal(self.box, BOX):
-            raise RuntimeError(f"the actor was trained in the region {self.box.tolist()}, the shield's is {BOX.tolist()} (rl/region.py "
+        if not np.array_equal(self.box, region_box()):
+            raise RuntimeError(f"the actor was trained in the region {self.box.tolist()}, the shield's is {region_box().tolist()} (rl/region.py "
                                "REGION): retrain")
         return self
 
@@ -132,7 +132,7 @@ class RLPose:
                     raise RuntimeError("a delta actor sets off the encoders' pose and the host gave it no reads")
                 a = np.clip(unit(self.reads[0]) + a * DELTA_BOX, -1.0, 1.0)
             self.acts[:-1], self.acts[-1] = self.acts[1:], a
-            self.start, self.goal = self.target.copy(), a * BOX
+            self.start, self.goal = self.target.copy(), a * region_box()
         self.target = self.start + (self.goal - self.start) * ((j + 1) / self.per) if self.actor.hold == "foh" else self.goal
         self.count += 1
         return self.target
