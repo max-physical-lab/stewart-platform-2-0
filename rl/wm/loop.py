@@ -30,6 +30,8 @@ import torch as th
 from .. import law as L
 from ..dr import DRSpec
 from ..env import PoseEnv
+from ..region import DELTA_BOX
+from ..residual import RES_SCALE
 from ..reward import Reward
 from .collect import LQRDelta, Spread, Zero
 from .fit import batch, g1_events, load, loss, windows
@@ -39,6 +41,8 @@ from .replay import Stream, extra
 from .reward import R2, analytic, analytic_res
 from .shac import NOISE, Actor, Critic, clip_grads, gae_targets, imagine, obs_of, returns
 from .state import context, forcing, state
+
+SIGMA_BOX = 0.025  # boxes: the collection noise (G2's 0.1 × DELTA_BOX), per family's action scale
 
 
 class Play:
@@ -120,7 +124,7 @@ def main(argv=None) -> None:
     env = PoseEnv(64, law, dr=DRSpec(), seed=11, teacher=Spread(0.1, 2.0), action=a.family, hold="foh", enc=False, reward=R2)
     env.reset(seed=11)
     cpu = Actor(res=res).eval()
-    play = Play(cpu, env, 0.1, rng)
+    play = Play(cpu, env, SIGMA_BOX / (RES_SCALE if res else DELTA_BOX), rng)  # the same exploration in boxes either family
     stream, w0, best = Stream(a.cap), {k: windows(d0, k) for k in (8, a.H)}, -np.inf
     a.o.mkdir(parents=True, exist_ok=True)
     ev = partial(evaluate, law, steps=a.eval_steps, reward=R2, action=a.family)
