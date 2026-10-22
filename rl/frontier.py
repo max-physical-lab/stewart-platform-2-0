@@ -26,6 +26,8 @@ from .regret import paired, scores
 
 BINS = (0.0, 5.0, 10.0, 20.0, 40.0, np.inf)
 HELD_OUT = "sine"
+EVAL_PER_CELL = 8  # the benchmark's levels per cell: never trained on (rl/train.py, rl/ars.py); a smaller per_cell (a
+# profile's in-training evaluation) takes a subset of them (evalset is nested)
 
 
 class Serve:
@@ -53,16 +55,16 @@ class Serve:
 
 
 def evalset(lv: Levels, mc: np.ndarray, per_cell: int, rng: np.random.Generator) -> np.ndarray:
-    """Bank indices: per_cell per (mc bin, family bitmask) where present, plus as many infeasible (mc < 0)."""
+    """Bank indices: per_cell per (mc bin, family bitmask) where present, plus as many infeasible (mc < 0). Nested:
+    with the same rng seed, per_cell k's set is inside per_cell K's for k ≤ K (each cell's order is drawn whole)."""
     out = []
     bins = np.digitize(mc, BINS) - 1
     for b in range(len(BINS) - 1):
         for f in np.unique(lv.family):
-            cell = np.flatnonzero((bins == b) & (lv.family == f))
-            out += rng.choice(cell, min(per_cell, len(cell)), replace=False).tolist()
+            out += rng.permutation(np.flatnonzero((bins == b) & (lv.family == f)))[:per_cell].tolist()
     bad = np.flatnonzero(mc < 0)
-    out += rng.choice(bad, min(len(bad), per_cell * len(np.unique(lv.family))), replace=False).tolist()
-    return np.array(out)
+    out += rng.permutation(bad)[:per_cell * len(np.unique(lv.family))].tolist()
+    return np.array(out, np.int64)
 
 
 def wilson(k: float, n: int, z: float = 1.96) -> tuple[float, float]:
@@ -129,10 +131,12 @@ def main(argv=None) -> None:
                     help="repeatable; each plays in the env it was trained in (Actor.env_kw); the first is the base")
     ap.add_argument("--lqr", action="store_true")
     ap.add_argument("--bank", type=Path, help="the level bank (default rl/bank.py OUT)")
-    ap.add_argument("--per-cell", type=int, default=8)
+    ap.add_argument("--per-cell", type=int, default=EVAL_PER_CELL, help=f"at most {EVAL_PER_CELL} (more would be trained-on levels)")
     ap.add_argument("--threads", type=int, default=4)
     ap.add_argument("-o", type=Path)
     a = ap.parse_args(argv)
+    if a.per_cell > EVAL_PER_CELL:
+        raise SystemExit(f"--per-cell {a.per_cell}: the training pool excludes only {EVAL_PER_CELL} per cell")
     from .policy import Actor
 
     law = L.load()
@@ -144,7 +148,10 @@ def main(argv=None) -> None:
     for spec in a.actor:
         name, _, path = spec.rpartition("=")
         act = Actor.load(Path(path)).check(law)
-        pols[name or ("rl" if len(a.actor) == 1 else Path(path).parent.name)] = (lambda env, act=act: act, act.env_kw())
+        key = name or ("rl" if len(a.actor) == 1 else Path(path).parent.name)
+        if key in pols or key in ("lqr", "hold"):
+            raise SystemExit(f"actor name {key!r} is taken: name it (--actor NAME=PATH)")
+        pols[key] = (lambda env, act=act: act, act.env_kw())
     if a.lqr:
         from .baselines import LQR
         pols["lqr"] = (LQR, {})

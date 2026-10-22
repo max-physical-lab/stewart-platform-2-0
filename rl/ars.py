@@ -9,7 +9,8 @@ optimises the deterministic policy directly by zero-order search on its weights.
   directions   antithetic θ ± ν·s_l·δ (δ ~ N(0, I)), N per iteration, only the last `--layers` layers; s_l is layer
                l's weight std at the start (the bias shares it)
   objective    the mean over a fixed training set (TRAIN levels, mc ≥ 0, not the benchmark's evalset, not the held-out
-               family), each level with its own DR draws for every direction and iteration (Tasks: common random numbers)
+               family), each level with its own DR draws for every direction and iteration (Tasks: common random numbers; the
+               held-out set's draws its own)
   update       the top b directions by max(r+, r−): θ += α·s_l/(b·σ_R)·Σ (r+ − r−)·δ, σ_R the std of their 2b scores
   selection    θ is scored each iteration on a held-out set (HELD levels, disjoint): the best held-out iterate is the
                output (early stopping against overfit to the training draws); paired against the start actor and the LQR
@@ -22,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import json
 import time
 from pathlib import Path
@@ -31,11 +33,13 @@ import numpy as np
 from . import law as L
 from .bank import load as load_bank
 from .disturb import FAMILIES, Levels
-from .frontier import BINS, HELD_OUT, Serve, evalset, run
+from .frontier import BINS, EVAL_PER_CELL, HELD_OUT, Serve, evalset, run
 from .policy import Actor
 from .regret import paired, realized, scores
 
 SEED = 2026
+TRAIN_SEED, HELD_SEED = 1000, 1001  # the sets' DR draws: each its own, neither the benchmark's (rl/frontier.py 999)
+RESUMABLE = ("iters", "threads", "envs")  # what a resume may change
 
 
 class Tasks(Serve):
@@ -105,9 +109,9 @@ def objective(mc: np.ndarray, srv: Tasks, kind: str) -> np.ndarray:
     return -(m - realized(r[:, 0], r[:, 1])) if kind == "regret" else srv.ret
 
 
-def play(actors, lv: Levels, law, kw, threads: int, envs: int) -> Tasks:
-    srv = Tasks(lv, len(actors))
-    run(lambda env: Batch(env, actors, srv.n), lv, law, threads, min(envs, len(srv.levels)), srv=srv, **kw)
+def play(actors, lv: Levels, law, kw, threads: int, envs: int, seed: int) -> Tasks:
+    srv = Tasks(lv, len(actors), seed)
+    run(lambda env: Batch(env, actors, srv.n), lv, law, threads, min(envs, len(srv.levels)), seed, srv=srv, **kw)
     return srv
 
 
@@ -115,7 +119,7 @@ def sets(lv: Levels, mc: np.ndarray, n_train: int, n_held: int, rng) -> tuple[np
     """Disjoint training and held-out sets: feasible (mc ≥ 0), round robin over the mc bins, off the benchmark's evalset (rl/frontier.py,
     as rl/train.py draws it) and the held-out family."""
     ok = (mc >= 0) & ((lv.family >> FAMILIES.index(HELD_OUT)) & 1 == 0)
-    ok[evalset(lv, mc, 8, np.random.default_rng(7))] = False
+    ok[evalset(lv, mc, EVAL_PER_CELL, np.random.default_rng(7))] = False
     bins = np.digitize(mc, BINS) - 1
     picks = [rng.permutation(np.flatnonzero(ok & (bins == j))) for j in range(len(BINS) - 1)]
     order = [p[k] for k in range(max(map(len, picks))) for p in picks if k < len(p)]  # round robin: a short bin's share
@@ -149,14 +153,23 @@ def main(argv=None) -> None:
     kw = start.env_kw()
     a.run.mkdir(parents=True, exist_ok=True)
     s, base = scale(start.layers, a.layers), flat(start.layers, a.layers)
+    cfg = {**vars(a), "actor": str(a.actor), "run": str(a.run), "bank": h, "bank_path": str(a.bank) if a.bank else None,
+           "actor_sha": hashlib.sha256(a.actor.read_bytes()).hexdigest()[:16], "law": law["inputs"], "train": tr.tolist(),
+           "held": ho.tolist()}
+    cpath = a.run / "config.json"
+    if cpath.exists():  # a resume continues this polish only: same start, bank, sets and steps
+        old = json.loads(cpath.read_text())
+        off = sorted(k for k in {*old, *cfg} if k not in RESUMABLE and old.get(k) != cfg.get(k))
+        if off:
+            raise SystemExit(f"{a.run} is another polish ({', '.join(off)} differ): a new --run")
+    else:
+        cpath.write_text(json.dumps(cfg))
     state = a.run / "state.json"
     if state.exists():  # exact resume: θ and the iteration (each iteration's directions are from (SEED, it))
         st = json.loads(state.read_text())
         it0, theta, best = st["it"], np.array(st["theta"]), st["best"]
     else:
         it0, theta, best = 0, base.copy(), None
-        (a.run / "config.json").write_text(json.dumps({**vars(a), "actor": str(a.actor), "run": str(a.run), "bank": h,
-                                                       "bank_path": str(a.bank) if a.bank else None, "train": tr.tolist(), "held": ho.tolist()}))
 
     def actor(th):
         out = copy.copy(start)
@@ -166,8 +179,8 @@ def main(argv=None) -> None:
     ref = a.run / "ref.json"
     if not ref.exists():  # the start actor and the LQR on the held-out set (fixed draws: paired with every iterate)
         from .baselines import LQR
-        lqr = run(LQR, lh, law, a.threads, min(a.envs, len(ho)), srv=Tasks(lh, 1))
-        ref.write_text(json.dumps({"start": play([start], lh, law, kw, a.threads, a.envs).result.tolist(),
+        lqr = run(LQR, lh, law, a.threads, min(a.envs, len(ho)), HELD_SEED, srv=Tasks(lh, 1, HELD_SEED))
+        ref.write_text(json.dumps({"start": play([start], lh, law, kw, a.threads, a.envs, HELD_SEED).result.tolist(),
                                    "lqr": lqr.result.tolist()}))
     R = {k: np.array(v) for k, v in json.loads(ref.read_text()).items()}
     if best is None:  # the start is the iterate to beat
@@ -181,10 +194,10 @@ def main(argv=None) -> None:
         t0 = time.perf_counter()
         d = np.random.default_rng((SEED, it)).standard_normal((a.dirs, len(theta)))
         pert = [actor(theta + sg * a.noise * s * di) for di in d for sg in (1.0, -1.0)]
-        srv = play(pert, lt, law, kw, a.threads, a.envs)
+        srv = play(pert, lt, law, kw, a.threads, a.envs, TRAIN_SEED)
         r = objective(mt, srv, a.objective).reshape(len(pert), len(tr)).mean(1)
         theta = update(theta, s, d, r[0::2], r[1::2], a.top, a.alpha)
-        held = play([actor(theta)], lh, law, kw, a.threads, a.envs).result
+        held = play([actor(theta)], lh, law, kw, a.threads, a.envs, HELD_SEED).result
         sc = scores(mh, held[:, 0], held[:, 1], held[:, 2], BINS)
         vs = {k: paired(mh, lev(held), lev(R[k])) for k in ("start", "lqr")}
         row = {"it": it + 1, "train_mean": float(r.mean()), "train_best": float(r.max()), "held_regret": sc["regret"]["mean"],
