@@ -126,6 +126,13 @@ uv run --group rl python -m rl.ars --actor <run>/actor.json --run design/out/rl/
   - PPO 輸在 benign（long 存活 0.61 vs 0.68、存活時遺憾 33.4 vs 20.5），前緣帶持平；分類別 long − lqr_native：推 +12.2、安靜 +7.3、衝量 +3.1；PPO 跳 27 % 的步數（LQR 0.9 %）。res 與 LQR 差 ±0.1。
   - 重現：`/private/tmp/claude-501/sp2/decomp/{decomp,analyze}.py`（評估集同 `rl/frontier.py`，每步探測盒邊、驅動、跳、Balancer 的傾斜與轉速上限）。
 
+## 相機的頂板信念（`rl/belief.py`，2026-10-23）
+
+相機固定在框架上（`center_ring` 內、cover 下），像素是世界中的射線；主機把它交在**它相信的**頂板平面上（`host/modes.py:84-88` → `host/host.py:209-213`，「lagged」：LAG 4 ms 前的設定點；環境 `rl/kernels.py:128` 同）。所以殘差一動設定點，量測就沿樞點力臂移動，頂板還沒動：真實存在的路徑，不是環境的錯。
+- 變體（`PoseEnv(belief=...)`、`rl.frontier --belief`）：`encoder`（每顆驅動器到該 tick 為止最新的 0x31 取樣：`rl/encoder.py` 的輪轉槽、服務延遲、量化，戳記精確；線性 FK、扣零點誤差）、`encoder_x`（取樣再加上設定點自取樣後的曲柄運動）。
+- 信念對真實頂板（設定點座標）的 RMS：lagged 傾斜 0.056／0.060°、平移 0.13 mm；encoder 0.34／0.38°、0.64 mm；encoder_x 0.092／0.103°、0.22 mm；即使樂觀地用前後取樣內插，0.086／0.090°。每顆驅動器的位置取樣中位間隔 20 ms（100 Hz 的 6 槽裡 4 槽是 0x31），對行程中的頂板太粗。
+- lqr_cone 成對（η law bbb925dc、1156 個未見關、變體 − lagged，正為差）：encoder 遺憾 +0.89 [0.48, 1.33] mm（benign +1.47、前緣 +0.45）、RMS +1.28 [0.93, 1.71]、存活 −1.1 pp；encoder_x 遺憾 +0.11 [−0.09, 0.32]、RMS +0.33 [0.20, 0.46]。**主機的 lagged 信念維持**；要讓編碼器信念有用得改韌體（更高的 0x31 速率），不是主機的事。
+
 ## 區域的座標、基準與殘差族（2026-10-23）
 
 - **尺：lqr_cone**（`rl/frontier.py --lqr`；殘差族 `"cone"`）＝主機今天實際跑的 Balance：傾斜上限 min(12°, home 認證錐)＝11.3°（golf，`motion_space.json` home.balance），不經盒盾（主機的盾是每 tick 的牆 gate）；只當尺，不收殘差。lqr_native（盒盾內）並列報。盒 A 上 lqr_cone 26.23 對 lqr_native 30.81：**−4.58 [−5.68, −3.58]**（benign −8.94、存活 0.76 對 0.68）：盒 A 本身就讓 LQR 少 4.6 mm。注意：它走出盒 A（驅動在擬合激勵外，樞點平移到 14.3 mm），oracle 的 mc 是盒 A 的權威：只是指標。
