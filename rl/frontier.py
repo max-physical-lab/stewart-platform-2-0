@@ -27,6 +27,7 @@ from .regret import paired, scores
 
 BINS = (0.0, 5.0, 10.0, 20.0, 40.0, np.inf)
 RES_LQR = {"action": "res", "enc": False, "hold": "foh"}  # the LQR at its native rate (800 Hz): a zero residual (rl/residual.py)
+CONE_LQR = {"action": "cone", "enc": False, "hold": "foh"}  # the host's Balance mode today: its certified cone, no box
 HELD_OUT = "sine"
 EVAL_PER_CELL = 8  # the benchmark's levels per cell: never trained on (rl/train.py, rl/ars.py); a smaller per_cell (a
 # profile's in-training evaluation) takes a subset of them (evalset is nested)
@@ -154,14 +155,14 @@ def main(argv=None) -> None:
         name, _, path = spec.rpartition("=")
         act = Actor.load(Path(path)).check(law)
         key = name or ("rl" if len(a.actor) == 1 else Path(path).parent.name)
-        if key in pols or key in ("lqr", "lqr_native", "hold"):
+        if key in pols or key in ("lqr", "lqr_native", "lqr_cone", "hold"):
             raise SystemExit(f"actor name {key!r} is taken: name it (--actor NAME=PATH)")
         pols[key] = (lambda env, act=act: act, act.env_kw())
     for spec in a.gains:
         from .gain import Gains, load as load_gains
         name, _, path = spec.rpartition("=")
         key = name or "gain"
-        if key in pols or key in ("lqr", "lqr_native", "hold"):
+        if key in pols or key in ("lqr", "lqr_native", "lqr_cone", "hold"):
             raise SystemExit(f"gains name {key!r} is taken: name it (--gains NAME=PATH)")
         K = load_gains(Path(path), law)
         pols[key] = (lambda env, K=K: Gains(env, [K]), RES_LQR)
@@ -169,6 +170,7 @@ def main(argv=None) -> None:
         from .baselines import LQR
         pols["lqr"] = (LQR, {})
         pols["lqr_native"] = (lambda env: Hold(), RES_LQR)  # the LQR at its native rate (the host's): the headline's
+        pols["lqr_cone"] = (lambda env: Hold(), CONE_LQR)  # and as the host runs it (no box): the real machine's number
     pols["hold"] = (lambda env: Hold(), {})
     for name, (mk, kw) in pols.items():
         out[name] = report(mc, run(mk, ev, law, a.threads, **kw).result, lv.family[idx])

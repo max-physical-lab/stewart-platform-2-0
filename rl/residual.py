@@ -21,7 +21,7 @@ import math
 import numba
 import numpy as np
 
-from balance.ctlkernel import step, tilt_pose
+from balance.ctlkernel import executed, step, tilt_pose
 from balance.estimator import G_MM
 from balance.kinkernel import DEG
 from source.jitcache import fresh
@@ -29,21 +29,45 @@ from source.jitcache import fresh
 from .kernels import RING, ball_accel
 from .kf import correct, predict
 from .policy import RLPose, expo
-from .region import box as region_box, unit
+from .region import ROOT, box as region_box, unit
 
 fresh(__file__)
 
 RES_SCALE = 2.0  # boxes at full residual: from any u in the box, every box pose (2 = the box's width over its half)
+# the families (rl/env.py `action`): the Balancer + residual through the box shield; the same with anti-windup (ControlSpec
+# antiwindup: its tilt state follows the clipped setpoint); the host's Balance mode as it runs today (its tilt under the
+# cone certified at home, no box: the host's per-tick wall gate is its shield), a yardstick that takes no residual
+RES_FAMILIES = ("res", "res_aw", "cone")
+MODE = {"res": 0, "res_aw": 1, "cone": 2}  # res_ticks: clip to the box; clip + anti-windup; no clip
 
 
-def balancer(law: dict):
+def balancer(law: dict, family: str = "res"):
     """The deployed Balancer (balance/control.py, its default ControlSpec) for the law's ball, about its pivot (the
-    benchmark's LQR, rl/baselines.py, the same)."""
+    benchmark's LQR, rl/baselines.py, the same); "res_aw" with anti-windup, "cone" with the host's tilt cap (cone_cap)."""
+    from dataclasses import replace
+
     from balance.ball import BALLS
     from balance.control import Balancer, ControlSpec
 
     b = BALLS[law["ball"]]
-    return Balancer(b.k, np.array([0.0, 0.0, float(law["plate"]["top"]) + (1 + b.k) * b.radius * 1e3]), ControlSpec())
+    c = np.array([0.0, 0.0, float(law["plate"]["top"]) + (1 + b.k) * b.radius * 1e3])
+    spec = ControlSpec()
+    if family == "res_aw":
+        spec = replace(spec, antiwindup=True)
+    elif family == "cone":
+        spec = replace(spec, tilt_max=cone_cap(law["ball"], float(c[2]), spec.tilt_max))
+    return Balancer(b.k, c, spec)
+
+
+def cone_cap(ball: str, pivot: float, tilt_max: float) -> float:
+    """The tilt cap the host's Balance mode runs (host/live.py): min(tilt_max, the cone certified at home about the
+    ball's pivot, motion_space.json home.balance; balance/plant.py tilt_cap's record, refused for another pivot)."""
+    import json
+
+    rec = json.loads((ROOT / "web" / "assets" / "motion_space.json").read_text())["home"]["balance"]["balls"][ball]
+    if abs(rec["pivot"] - pivot) > 1e-3:
+        raise RuntimeError(f"{ball}: cone certified about a pivot {rec['pivot']:.4f} mm, the law's is {pivot:.4f}: npm run space")
+    return min(tilt_max, float(rec["cap"]))
 
 
 def compose(u: np.ndarray, r: np.ndarray, scale: float = RES_SCALE) -> np.ndarray:
@@ -53,12 +77,14 @@ def compose(u: np.ndarray, r: np.ndarray, scale: float = RES_SCALE) -> np.ndarra
 
 @numba.njit(cache=True, parallel=True, nogil=True)
 def res_ticks(r0, r1, box, base, tick0, per, tick, k, kf_lag, expd, ring, fq, fn, hist, K, ref, c, ctl, st, nx, pose, last,
-              u, charge, log, kfa):
+              u, charge, log, kfa, mode):
     """rl/kernels.py pose_ticks with the Balancer in the tick: frames in, the filter advanced, then the Balancer
     (balance/ctlkernel.py step; without an estimate control.py `_call_py`'s level-off) on the estimate, the setpoint
     clip(u + r·RES_SCALE) into ring (r from r0 to r1 over the step). st (B, 7): a, ie, w, hold; last: its clock (nan:
     unset, dt 0). K (B, 4): each env's gains (rl/gain.py tunes them). u: each env's last tick's u (boxes); charge: the
-    shield's cut per tick, averaged; log (B, per, 7): the estimate it used (ok, pos, vel, bias)."""
+    shield's cut per tick, averaged; log (B, per, 7): the estimate it used (ok, pos, vel, bias). mode (MODE): 0 the box
+    clips u and the setpoint; 1 also anti-windup (the Balancer's tilt state set to the clipped setpoint's tilt:
+    balance/ctlkernel.py executed); 2 no clip (the host's Balance mode)."""
     B, H = r1.shape[0], hist.shape[1]
     x, ok = kfa[0], kfa[3]
     a_cap, w_cap, i_band, i_speed, i_dwell, guard = ctl[0], ctl[1], ctl[2], ctl[3], ctl[4], ctl[5]
@@ -111,14 +137,22 @@ def res_ticks(r0, r1, box, base, tick0, per, tick, k, kf_lag, expd, ring, fq, fn
             for i in range(2):
                 log[e, j, 1 + i], log[e, j, 3 + i], log[e, j, 5 + i] = x[e, i, 0], x[e, i, 1], x[e, i, 2]
             f = (j + 1) / per
+            ex_r, ex_p = 0.0, 0.0
             for i in range(6):
                 ui = pose[e, i] / box[i] if box[i] > 0 else 0.0
-                ui = -1.0 if ui < -1.0 else (1.0 if ui > 1.0 else ui)
+                if mode != 2:
+                    ui = -1.0 if ui < -1.0 else (1.0 if ui > 1.0 else ui)
                 u[e, i] = ui
                 want = ui + (r0[e, i] + (r1[e, i] - r0[e, i]) * f) * RES_SCALE
-                sp = -1.0 if want < -1.0 else (1.0 if want > 1.0 else want)
+                sp = want if mode == 2 else (-1.0 if want < -1.0 else (1.0 if want > 1.0 else want))
                 charge[e] += abs(want - sp) / per
                 ring[e, ti % RING, i] = base[i] + sp * box[i]
+                if i == 3:
+                    ex_r = sp * box[i]
+                elif i == 4:
+                    ex_p = sp * box[i]
+            if mode == 1 and ok[e]:
+                executed(st[e, 0:2], st[e, 4:6], ex_r, ex_p, k)
         if kf_lag <= 0:
             last_sp = ring[e, (tick0[e] + per - 1) % RING]
             expd[e, 0], expd[e, 1] = last_sp[3], last_sp[4]
@@ -128,7 +162,8 @@ class Residual:
     """The env's side (rl/env.py, action "res"): the Balancer's state per env and the step's ticks."""
 
     def __init__(self, env):
-        bal = balancer(env.law)
+        bal = balancer(env.law, env.action)
+        self.mode = MODE[env.action]
         s = bal.spec
         self.env, self.ref, self.c, self.w_cap = env, bal.r, bal.c, bal.w_cap
         self.ctl = np.array([bal.a_cap, bal.w_cap, s.i_band, s.i_speed, s.i_dwell, s.guard, s.allow, s.lift, s.s_min,
@@ -144,10 +179,12 @@ class Residual:
     def ticks(self, a: np.ndarray) -> np.ndarray:
         """The step's ticks for the residual a (B, 6) (shield-clipped to ±1, expo applied): the shield's charge (B,)."""
         e = self.env
+        if self.mode == 2 and np.any(a):
+            raise ValueError("cone: the host's Balance mode, a yardstick: it takes no residual")
         a = np.ascontiguousarray(a, float)
         res_ticks(self.r if e.foh else a, a, e.box, e.base, e.tick0, e.per, e.tick, float(e.ball.k), float(e.law["kf_lag"]),
                   e.expd, e.ring, e.fq, e.fn, e.hist, self.K, self.ref, self.c, self.ctl, self.st, self.nx, self.pose,
-                  self.last, self.u, self.charge, self.log, e.kf.args())
+                  self.last, self.u, self.charge, self.log, e.kf.args(), self.mode)
         self.r = a.copy()
         return self.charge.copy()
 
@@ -162,10 +199,10 @@ class RLResidual(RLPose):
     """The host's residual actor: the Balancer every tick on the host's estimate, the actor's residual on top
     (rl/env.py's composition, tests/test_rl_residual.py parity per tick)."""
 
-    FAMILIES = ("res",)
+    FAMILIES = ("res", "res_aw")
 
     def __init__(self, actor, rate: float, law: dict):
-        self.bal = balancer(law)
+        self.bal = balancer(law, actor.action)
         super().__init__(actor, rate, law)
 
     def reset(self, t: float | None = None) -> None:
@@ -186,5 +223,7 @@ class RLResidual(RLPose):
             self.r0, self.r1 = (self.r1 if self.actor.hold == "foh" else a), a
         self.u = np.clip(unit(self.bal(t, est)), -1.0, 1.0)
         self.target = compose(self.u, self.r0 + (self.r1 - self.r0) * ((j + 1) / self.per)) * region_box()
+        if est["ok"]:  # anti-windup (res_aw; a no-op otherwise): the tilt the shield let through, as the env's tick
+            self.bal.executed(self.target[3], self.target[4])
         self.count += 1
         return self.target

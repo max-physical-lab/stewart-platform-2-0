@@ -97,3 +97,22 @@ def tilt_pose(ax, ay, k, tilt_max, c, pose):
     pose[1] = c[1] - (R10 * c[0] + R11 * c[1] + R12 * c[2])
     pose[2] = c[2] - (R20 * c[0] + R21 * c[1] + R22 * c[2])
     pose[3], pose[4], pose[5] = roll, pitch, 0.0
+
+
+@numba.njit(cache=True)
+def executed(a, w, roll, pitch, k):
+    """Anti-windup (Balancer.executed): a (2,) set in place to the acceleration of the tilt the plate was sent (deg, after
+    a shield downstream), w (2,) losing its part toward the commanded a beyond it (the integrator stops pushing into the
+    clip). Below 1e-6 mm/s² of difference (the tilt round trip's rounding) nothing changes."""
+    p = pitch * DEG
+    x0 = math.sin(p) * G_MM / (1 + k)
+    x1 = -math.sin(roll * DEG) * math.cos(p) * G_MM / (1 + k)
+    d0, d1 = a[0] - x0, a[1] - x1
+    n = math.hypot(d0, d1)
+    if n <= 1e-6:
+        return
+    a[0], a[1] = x0, x1
+    u0, u1 = d0 / n, d1 / n
+    wu = w[0] * u0 + w[1] * u1
+    if wu > 0:
+        w[0], w[1] = w[0] - wu * u0, w[1] - wu * u1

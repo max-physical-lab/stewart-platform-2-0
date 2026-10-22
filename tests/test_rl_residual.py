@@ -18,8 +18,8 @@ LAW = json.loads((Path(__file__).parent / "rl_law.json").read_text())
 BOX = box()
 
 
-def env(n: int, dr: bool = False, seed: int = 0) -> PoseEnv:
-    e = PoseEnv(num_envs=n, law=LAW, dr=DRSpec(on=dr), seed=seed, teacher=Fixed(0.5), action="res", hold="foh", enc=False)
+def env(n: int, dr: bool = False, seed: int = 0, action: str = "res") -> PoseEnv:
+    e = PoseEnv(num_envs=n, law=LAW, dr=DRSpec(on=dr), seed=seed, teacher=Fixed(0.5), action=action, hold="foh", enc=False)
     e.reset(seed=seed)
     return e
 
@@ -89,15 +89,17 @@ def test_a_fresh_residual_actor_plays_the_lqr_exactly():
     assert not any(x.any() for x in p.action_net.parameters())
 
 
-def test_env_and_host_compose_alike_through_the_clip():
+@pytest.mark.parametrize("family", ["res", "res_aw"])
+def test_env_and_host_compose_alike_through_the_clip(family):
     """End to end: one actor (a constant head), the env's per-tick estimates through RLResidual (python Balancer):
-    every tick's setpoint and the actor's aux view (u, w) agree, including a step the shield clips."""
+    every tick's setpoint and the actor's aux view (u, w) agree, including steps the shield clips (res_aw: its
+    anti-windup resets the tilt state there, in the kernel and in the Balancer alike)."""
     from rl.drivekern import RING
     from rl.policy import Actor, RLPose
     from rl.residual import RLResidual
 
-    e = env(1)
-    act = Actor([(np.zeros((6, 70)), np.zeros(6))], law=LAW["inputs"], action="res", hold="foh", enc=False,
+    e = env(1, action=family)
+    act = Actor([(np.zeros((6, 70)), np.zeros(6))], law=LAW["inputs"], action=family, hold="foh", enc=False,
                 hz=int(round(1 / (e.tick * e.per))))
     pol = RLResidual(act, 1 / e.tick, LAW)
     assert pol.per == e.per
@@ -141,3 +143,41 @@ def test_the_critic_warms_up_with_the_actor_frozen():
     assert all(th.equal(x, y) for x, y in zip(pi0, actor_params(m.policy)))
     assert any(not th.equal(x, y) for x, y in zip(vf0, vf_params(m.policy)))
     assert all(x.requires_grad for x in actor_params(m.policy))
+
+
+def test_cone_is_the_hosts_balancer_with_no_box():
+    """"cone" (the host's Balance mode today): every tick's setpoint is the Balancer's pose under the certified cone,
+    unclipped (beyond the box when it tilts), and it refuses a residual."""
+    from rl.drivekern import RING
+    from rl.residual import cone_cap
+
+    e = env(2, dr=True, seed=5, action="cone")
+    bal = [balancer(LAW, "cone") for _ in range(2)]
+    assert bal[0].spec.tilt_max == cone_cap(LAW["ball"], float(bal[0].c[2]), 12.0) < 12.0
+    for b in bal:
+        b.reset()
+    beyond = False
+    for _ in range(80):
+        t0 = e.tick0.copy()
+        e.step(np.zeros((2, 6)))
+        for i in range(2):
+            for j in range(e.per):
+                lg = res(e).log[i, j]
+                est = {"ok": bool(lg[0]), "pos": lg[1:3].copy(), "vel": lg[3:5].copy(), "bias": lg[5:7].copy(), "sigma": 0.0}
+                want = bal[i]((int(t0[i]) + j) * e.tick, est)
+                got = e.ring[i, (int(t0[i]) + j) % RING] - e.base
+                np.testing.assert_allclose(got[:5], want[:5], rtol=0, atol=1e-9)
+                beyond |= bool((np.abs(got[:5]) > box()[:5] + 1e-9).any())
+    assert beyond  # it went where the box would have clipped it
+    with pytest.raises(ValueError):
+        e.step(np.full((2, 6), 0.1))
+
+
+def test_a_yaw_off_by_float_noise_is_no_overshoot():
+    """The region holds yaw at home (half-width 0): `unit` gives it 0 boxes (not a division by 0), so the env's charge
+    for the plate past the region (rl/env.py) is 0 for yaw noise."""
+    from rl.region import cert
+
+    off = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 1e-9])
+    assert box()[5] == 0
+    assert unit(np.maximum(np.abs(off) - cert(), 0.0)).sum() == 0.0

@@ -231,7 +231,7 @@ def main(argv=None) -> None:
     if cfg.get("noise_beta"):  # colored exploration (an ablation): β 1 pink
         from .colored import Colored
         model.colored = Colored(cfg["envs"], 2 if cfg.get("action") == "tilt" else 6, cfg["noise_beta"], seed=cfg["seed"])
-    if ck is None and cfg.get("action") == "res":  # the residual starts at the LQR (rl/residual.py)
+    if ck is None and cfg.get("action") in ("res", "res_aw"):  # the residual starts at the LQR (rl/residual.py)
         zero_head(model.policy)
     model.std_floor, model.caps, model.std_anneal = cfg.get("std_floor"), cfg.get("caps"), cfg.get("std_anneal")
     model.critic_warmup = float(cfg.get("critic_warmup", 0.0))  # value-only updates first (rl/overlap.py)

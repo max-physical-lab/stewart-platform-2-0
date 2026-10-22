@@ -9,7 +9,7 @@ import numpy as np
 from rl.dr import DRSpec
 from rl.env import PoseEnv
 from rl.gain import Gains, calibrate
-from rl.region import BOX, unit
+from rl.region import box, unit
 from rl.residual import Residual, balancer
 from rl.teacher import Fixed
 
@@ -57,7 +57,7 @@ def test_the_host_balancer_with_the_gains_commands_the_envs_setpoints():
         for j in range(e.per):
             lg = res(e).log[0, j]
             est = {"ok": bool(lg[0]), "pos": lg[1:3].copy(), "vel": lg[3:5].copy(), "bias": lg[5:7].copy(), "sigma": 0.0}
-            want = np.clip(unit(bal((t0 + j) * e.tick, est)), -1, 1) * BOX
+            want = np.clip(unit(bal((t0 + j) * e.tick, est)), -1, 1) * box()
             np.testing.assert_allclose(e.ring[0, (t0 + j) % RING] - e.base, want, rtol=0, atol=1e-12)
 
 

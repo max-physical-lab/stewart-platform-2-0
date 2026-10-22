@@ -42,7 +42,7 @@ from .kernels import FRAMES, expose, pose_ticks, truth
 from .kf import Batch
 from .model import POSE_OF_JOINT, SI, SUBSTEPS, ball_of, build, home_qpos, start_state
 from .region import DELTA_BOX, box, cert, unit
-from .residual import Residual
+from .residual import RES_FAMILIES, Residual
 from .reward import TERMS, Reward
 from .teacher import Fixed
 
@@ -62,7 +62,7 @@ class PoseEnv(gym.vector.VectorEnv):
         setpoint / BOX); "delta": the setpoint is the encoders' pose (rl/encoder.py, as the host has it) + a·DELTA_BOX boxes (clipped
         likewise); "tilt": the named ablation (rl/tilt.py: a 2-D tilt rate about the ball's pivot, integrated every tick with its
         wrappers; `tilt` overrides its slew (deg/s), lift (× g), s_min (mm), cap (deg)); its executed action in the observation is the
-        tick's pose off the base / BOX; "res": rl/residual.py."""
+        tick's pose off the base / BOX; "res", "res_aw", "cone": rl/residual.py."""
         self.law = lw = L.load() if law is None else law
         self.num_envs, self.nthread, B = num_envs, nthread, num_envs
         self.rng = np.random.default_rng(seed)
@@ -120,9 +120,9 @@ class PoseEnv(gym.vector.VectorEnv):
         self.held, self.sp = np.zeros((B, 6)), np.tile(self.base, (B, 1))  # sp: the last setpoint (the hold's start)
         self.expo, self.obs_bias = float(expo), obs_bias  # obs_bias False: the filter's bias channel zeroed (an ablation)
         self.pivot_frame, self.pivot = pivot_frame, pivot.of_law(lw)  # rl/pivot.py
-        if (pivot_frame and action != "delta") or (action == "res" and enc):  # rl/pivot.py; rl/obs.py aux: the enc slot
+        if (pivot_frame and action != "delta") or (action in RES_FAMILIES and enc):  # rl/pivot.py; rl/obs.py aux: the enc slot
             raise ValueError(f"the pivot frame is the delta family's, not {action!r}; the residual sees no encoders")
-        self.res = Residual(self) if action == "res" else None  # rl/residual.py: the LQR every tick + the residual
+        self.res = Residual(self) if action in RES_FAMILIES else None  # rl/residual.py: the LQR every tick + the residual
         self.reward = Reward(**(reward or {}))  # rl/reward.py: its terms summed over live env-steps (rl/diag.py drains them)
         self.terms, self.nterm = np.zeros(len(TERMS)), 0
         if action == "tilt":  # the ablation's state (its module is imported only then)
