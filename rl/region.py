@@ -81,11 +81,24 @@ def excite() -> np.ndarray:
     """The drive fit's excitation half-widths: where the plate goes under this region (OVER × CERT, capped by EXCITE).
     Not the union of every candidate: the reduced model's corrections depend on how far it is driven (the linearized
     crank frame; a union fit to 15° gave td 0.7 ms, kp 0.60, ceiling 1.11 against 2.9 ms, 1.25, 2.8 on a 2.75° box)."""
-    c = cert()
+    c = hull(cert())
     ex = np.minimum(EXCITE, OVER * c)
     if (ex < c).any():  # EXCITE caps it below the region: the fit would not see where the plate goes
         raise RuntimeError(f"the excitation {ex.tolist()} does not span the region {c.tolist()}: raise EXCITE")
     return ex
+
+
+def hull(half: np.ndarray) -> np.ndarray:
+    """Per pose axis, the largest |offset| of the region's box `half` in the pose frame (where the plate goes; the
+    pose frame's: half itself): translation corners × a 9-point grid of each angle (a shift's extreme in one angle is
+    at 0 of another, not at a corner)."""
+    if not frame().any():
+        return np.asarray(half, float).copy()
+    g = [np.linspace(-h, h, 9) if h > 0 else np.zeros(1) for h in half[3:]]
+    rot = np.stack(np.meshgrid(*g, indexing="ij"), -1).reshape(-1, 3)
+    xyz = np.array(list(itertools.product(*[(-h, h) for h in half[:3]])))
+    u = np.concatenate([np.repeat(xyz, len(rot), 0), np.tile(rot, (len(xyz), 1))], 1)
+    return np.abs(to_pose(u)).max(0)
 
 
 def kind() -> str:
@@ -115,8 +128,10 @@ def _cert(k: str, path: str) -> np.ndarray:
 # per axis: the shield's box inside CERT so the plate, overshooting a jump, stays in CERT (rl/overshoot.py); SP2_SHRINK
 # ("a,b,c,d,e,f") sets it for a candidate region's study
 # box A's (space.boxrun limits 8, 8, 5 mm / 15, 15°; the 2026-10-22 box study: 80 % causally feasible, median mc
-# 92.5 mm against the default limits' 54 %, 49.7 mm) under the delta family's worst stream (rl.overshoot --family delta)
-SHRINK_A = np.array([0.8737, 0.8983, 0.9117, 0.9301, 0.9427, 1.0])
+# 92.5 mm against the default limits' 54 %, 49.7 mm) under the delta family's worst stream (rl.overshoot --family delta),
+# iterated to its fixed point on the η law (2026-10-23: over_cert 0.997–1.005 at the previous iterate; the drive with η is
+# 1.5 % stronger in Wdot/A, the plate overshoots CERT by up to 12 % at the 10-22 values)
+SHRINK_A = np.array([0.8543, 0.8682, 0.8126, 0.9063, 0.9031, 1.0])
 SHRINK_A_OF = "5722045388e4c341"  # sha256[:16] of the box.json it was measured in: another box needs its own (SP2_SHRINK)
 
 
@@ -156,10 +171,73 @@ def source(k: str | None = None) -> bytes:
     return certified_path().read_bytes() if (k or kind()) == "certified" else INTERIM.tobytes()
 
 
+def frame() -> np.ndarray:
+    """(3,) mm: the region's pivot c. Its coordinates u = [x′, y′, z, roll, pitch, yaw] (offsets about home) map to the
+    pose as pose = home + to_pose(u) = home + u + [(I − R(roll, pitch, yaw))·c, 0, 0, 0]: a pure-tilt u turns the plate
+    about c (box.json "frame": "pivot" with "pivot": c, space/box.py's pivot-frame box), so the half-widths bound the
+    translation the ball's contact feels (the oracle's p, rl/oracle.py: its authority reads box() as is). The pose
+    frame (box A, the interim box): c = 0, to_pose the identity, every caller bit for bit as before."""
+    return _frame(kind(), str(certified_path()))
+
+
+@functools.cache
+def _frame(k: str, path: str) -> np.ndarray:
+    out = np.zeros(3)
+    if k == "certified":
+        d = json.loads(Path(path).read_text())
+        f = d.get("frame", "pose")
+        if f == "pivot":
+            out = np.asarray(d["pivot"], float)
+        elif f != "pose":
+            raise RuntimeError(f"{Path(path).name}: frame {f!r} (pose | pivot)")
+    out.flags.writeable = False
+    return out
+
+
+def shift(rpy: np.ndarray, c: np.ndarray) -> np.ndarray:
+    """(..., 3) mm: (I − R)·c for (..., 3) deg, R = Rz(yaw)·Ry(pitch)·Rx(roll) (balance/kin.py pose_rotation)."""
+    r, p, y = np.moveaxis(np.radians(rpy), -1, 0)
+    cr, sr, cp, sp, cy, sy = np.cos(r), np.sin(r), np.cos(p), np.sin(p), np.cos(y), np.sin(y)
+    rows = ((cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr), (sy * cp, sy * sp * sr + cy * cr, sy * sp * cr - cy * sr),
+            (-sp, cp * sr, cp * cr))
+    return np.stack([c[i] - (R0 * c[0] + R1 * c[1] + R2 * c[2]) for i, (R0, R1, R2) in enumerate(rows)], -1)
+
+
+def to_pose(u: np.ndarray) -> np.ndarray:
+    """(..., 6) pose offsets of the region's coordinates u (mm, deg off home)."""
+    u, c = np.asarray(u, float), frame()
+    if not c.any():
+        return u
+    out = u.copy()
+    out[..., :3] += shift(u[..., 3:], c)
+    return out
+
+
+def from_pose(x: np.ndarray) -> np.ndarray:
+    """(..., 6) the region's coordinates of pose offsets x (to_pose's inverse: the rotation is the same in both)."""
+    x, c = np.asarray(x, float), frame()
+    if not c.any():
+        return x
+    out = x.copy()
+    out[..., :3] -= shift(x[..., 3:], c)
+    return out
+
+
 def unit(x: np.ndarray) -> np.ndarray:
-    """An offset from the base in boxes (an axis the region holds at home: 0)."""
+    """A pose offset from the base in boxes, in the region's coordinates (an axis the region holds at home: 0)."""
     b = box()
-    return np.asarray(x, float) / np.where(b > 0, b, np.inf)
+    return from_pose(x) / np.where(b > 0, b, np.inf)
+
+
+def setpoint(a: np.ndarray) -> np.ndarray:
+    """The pose offset (mm, deg) of a setpoint a in boxes (unit's inverse inside the box)."""
+    return to_pose(np.asarray(a, float) * box())
+
+
+def over(x: np.ndarray) -> np.ndarray:
+    """(..., 6) how far pose offsets x are outside the certified region, in boxes per axis (0 inside)."""
+    b = box()
+    return np.maximum(np.abs(from_pose(x)) - cert(), 0.0) / np.where(b > 0, b, np.inf)
 
 
 def targets(half: np.ndarray, n_random: int, rng: np.random.Generator) -> np.ndarray:
@@ -176,7 +254,7 @@ def check(half: np.ndarray | None = None, n_random: int = 64, seed: int = 0) -> 
 
     sp = server().space
     home = np.asarray(json.loads((ROOT / "web" / "assets" / "motion_space.json").read_text())["home"]["pose"], float)
-    to = home + targets(half, n_random, np.random.default_rng(seed))
+    to = home + to_pose(targets(half, n_random, np.random.default_rng(seed)))  # the region's coordinates
     plats = [sp.platform() for _ in to]
     for P in plats:
         if sp.check(P, home, FAST)["stop"] is not None:

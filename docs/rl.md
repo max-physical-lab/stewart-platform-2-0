@@ -2,12 +2,13 @@
 
 模擬訓練、能搬到實機的策略。全虛擬機（host + 韌體 + 時鐘化 CAN + plant + 相機）是保真度的參考；RL 用一個可批次的模型，對它擬合、對它驗證，並以「離物理上限多遠」而非通過率衡量。
 
-## 設計原則：與 LQR 完全去耦（使用者規則，2026-10-21）
+## 設計原則：與 LQR 去耦，殘差臂例外（使用者規則 2026-10-21；2026-10-22 修訂）
 
-- RL 堆疊只依賴物理（plant 的擬合）、驅動模型、感測／主機 I/O、安全盾。**不**做 LQR 殘差、不做行為複製、不用 LQR 衍生的動作族；`rl/` 不 import `balance/control.py`、不抄它的常數（SLEW、LIFT、S_MIN、煞車規則）。
-- LQR 只出現在基準：`rl/baselines.py`（Balancer 原封不動當尺）、`rl/evaluate.py`（全機成對）。
+- RL 預設堆疊只依賴物理（plant 的擬合）、驅動模型、感測／主機 I/O、安全盾。不做行為複製（只當診斷）、不用 LQR 衍生的動作族；預設路徑不 import `balance/control.py`、不抄它的常數（SLEW、LIFT、S_MIN、煞車規則）。
+- **2026-10-22 使用者決定（推翻 10-21 的「不做 LQR 殘差」）：全權限的 LQR 殘差 RL 是可能的突破口，不只是診斷**（原話：「要改 不要限制可能性；把高自由度的residual RL視為一個可能的突破口」）。依據是精度拆解：LQR 的 x/y 位移是繞球樞點的補償 c·θ（`balance/control.py` pivot），沒有任何 RL actor 學到；殘差臂從 LQR 出發，直接保有它。設計（Silver et al. 2018 Residual Policy Learning；Johannink et al. 2019）：`action: "res"`（`rl/residual.py`）每個主機 tick（800 Hz，Balancer 的原生速率，吃 env 自己的濾波估計）設定點 = clip(clip(u_LQR/BOX) + a·RES_SCALE)·BOX，u_LQR 在 Balancer 自己的 slew／煞車／上限規則之後，殘差加在盾之前，LQR 的限制不約束 RL；RES_SCALE = 2 箱：箱內任一 u 到箱內任一姿態都只要 |a| ≤ 1（1 箱到不了對側）。盾只罰殘差造成的裁切。動作頭權重與偏置歸零（`rl/sb3.py zero_head`）：第 0 步就是原生速率的 LQR（逐位元相等，`tests/test_rl_residual.py`）；σ 從小開始（0.05）；`critic_warmup` 步只更新 value（actor 與 σ 凍結，`rl/overlap.py`），免得隨機 critic 毀掉好起點。actor 另看 u_LQR 與 Balancer 的 w/w_cap（佔 enc 的觀測槽，res 不看編碼器）。主機端 `RLResidual`（Python Balancer + 同樣的合成，逐 tick 對 env 到 1e-9）。基準多一條 `lqr_native`（res env、零殘差 = 原生速率的 LQR）；頭條是 res − LQR 與 res − lqr_native 的成對遺憾（benign／前緣分開）、存活率，CI 不跨 0 才算。
+- 其他臂：LQR 只出現在基準：`rl/baselines.py`（Balancer 原封不動當尺，100 Hz）、`rl/evaluate.py`（全機成對）、`rl/frontier.py RES_LQR`。
 - 傾斜速率動作族（phase 1 的 Balancer 姿態族與其包裝）保留為**具名消融**（`rl/tilt.py`，自己的設定值，RL 預設路徑不讀）。
-- 可訓練性靠課程、只有任務的獎勵、物理單位正規化、大批次，不靠控制器形狀的包裝。
+- 可訓練性靠課程、只有任務的獎勵、物理單位正規化、大批次，不靠控制器形狀的包裝（殘差臂除外）。
 
 ## 第一原理
 
@@ -95,6 +96,34 @@ OpenAI-ES，Salimans et al. 2017，同族）在 actor 權重上、確定性 roll
 ```bash
 uv run --group rl python -m rl.ars --actor <run>/actor.json --run design/out/rl/runs/ars [--iters 30 --bank <bank.npz>]
 ```
+
+## 長訓練（2026-10-23，10k 盒 A 庫 9999 關、law 8c20、成對遺憾 vs 原生 LQR）
+
+六臂 60 M 步（r2 獎勵、delta、FOH、無編碼器；評估集 491 關，lqr_native 28.70、100 Hz LQR 28.96：**頭條一律對原生速率的 LQR**，主機實際跑的）：
+- **σ 不是槓桿**：sA（學習 σ、下限 0.02）34.21 [31.7, 36.9]、sB（log 退火 + lr 衰減）34.70、sC（固定 0.1）34.89，CI 互相重疊；long（線性 0.25→0.03）30 M 時 35.5。
+- **PPO 在 ~34–35 封頂後漂移**：long 35.5（30 M）→ 37.8（40 M），piv 36.0 → 38.0；40 M 停掉，兩者以 ~30 M 的驗證最佳為 PPO 參考。樞點座標（piv）沒有比 long 好。
+- **res（LQR 殘差、零頭、critic 暖身）全程貼著 LQR**：28.8 → 28.4 [26.0, 30.9]（30 M）、res-s1 28.85（20 M）：PPO 沒有把殘差推離 LQR。下一步：從 res 做 ARS（return 目標、action-rms 0.1、對 lqr_native 成對）與 WM-BPTT 的殘差臂。
+
+## 世界模型 + 一階策略學習（`rl/wm/`，2026-10-23 實驗）
+
+依 SuperMimic（Liao, Shao, Long, Zakka, Horowitz, Abbeel, Sreenath，arXiv 2610.28480，CoRL 2026 oral）：學一個可微的確定性世界模型 f_ω，策略經它做短視野 BPTT（SHAC 式 actor–critic，Xu et al. 2022）。動機：差距在 PPO 的最佳化（BC 同網路到 LQR 等級、LQR 拿 RL 自己獎勵多 30 %）；精度要的是耦合方向（x = c·θ），一階梯度直接指過去，不靠逐軸探索；物理是 CPU 瓶頸（`sample`：每臂 ~75 % 在 mujoco + 主機步），MPS 閒著。
+- **狀態**（`rl/wm/state.py`，48 維）：板關節與速率、球位置與速度、曲柄角與速率（驅動狀態）、上一設定點、編碼器讀值、球在板座標 xy 與間隙。**擾動是外生輸入**：每步作用在球上的平均力 F（N），論文丟掉推力是因為確定性模型預測不了；我們在模擬裡知道 F（oracle 也是），想像時用重播裡同一窗的 F。脈絡 ξ = 該回合的 DR 抽樣（13 維）。
+- **模型**（`rl/wm/model.py`）：MLP 3×256（論文 3×2048），LayerNorm + SiLU，輸出正規化的 Δs、獎勵、終止 logit；動作夾在 ±1（盾）。擬合（`rl/wm/fit.py`）：k = 8 步自迴歸窗、狀態 MSE + 獎勵 MSE + 終止 BCE、Adam 2e-4、全域梯度範數 1。
+- **G1**（256k 筆 LQR-as-delta + N(0, 0.1²)，64k 保留，20k 迭代，MPS）：球 xy 開迴路誤差 8 步中位 1.19 mm（p90 2.66）、32 步 5.17 mm（p90 13.0）；「保持上一步速度」5.5／30.7 mm。按窗內事件分：跳起（間隙 > 0.5 mm）8 步 1.89、32 步 9.1 mm（p90 18.9），衝量 1.51／6.0，平靜 1.08／4.5：跳是最難的部分（~2×）。想像速度 1.7 M 步/s（batch 4096，閒置時；負載下 0.56 M），對每臂 env ~5 k 步/s。
+- **G2**（`rl/wm/shac.py`、`rl/wm/loop.py`）：零頭 actor，H = 32，目標 Σγᵗ·Ĉ_t·r̂_t + γᴴ·Ĉ_H·V(ŝ_H)（Ĉ = 預測存活），critic 擬合想像的 GAE(λ 0.95) 目標，梯度範數 1 後逐元 0.1；線上迴圈 UTD 0.4（每收一個 64 env 的 batch-step 做 0.4 次 WM 與策略更新）。G2 的 actor 先看狀態式觀測（球 xy、速度加感測噪聲、讀值、設定點、板速率、上一動作）而非 KF：先問「穿過模型的最佳化行不行」；行了才移植 KF 到 torch（G3 前）。記錄 ∂J/∂a_t 沿視野的範數（爆炸／消失）。
+- **G2 第一輪**（1000 迭代、64 萬 env 步、預設獎勵）：100–500 迭代是模型被利用（想像回報 36 → 77、env 幾乎每回合掉）；600 起 on-policy 資料讓 WM 重學（WM loss 0.53 → 0.15）後掉落 196 → 2，RMS 30 mm（固定關 d 0.5；LQR-as-delta 9.0、long 臂 delta actor 26.0、它 2000 萬步以上）；之後 RMS 漂回 46：預設獎勵不付精度。**缺陷**：重播是 10 步的塊，32 步窗只在初始 LQR 資料找得到 → 想像一律從 LQR 狀態出發。G2b 修：每 env 連續串流（`rl/wm/replay.py`）、r2 的獎勵項由狀態重算（精度、速度、設定點變化率）、記錄 on-policy 的 WM 誤差、保存最佳檢查點。
+- 閘：G1 預測誤差 → G2 從零到 delta 族 PPO actor 的名義 benign RMS → G3 未見集成對 LQR_native（名義、前緣）。
+
+## 文獻掃描與遺憾分解（2026-10-23；全文 [`rl-survey.md`](rl-survey.md)，[R]／[A]／[S] 標示讀到哪一層）
+
+- **沒有 RL 在球平衡上勝過調好的 LQR／MPC 的可信先例**；Agyei et al.（arXiv 2507.08196）[R]：近線性系統上 DRL 輸給 LQI（TMS ISE 6.04 vs 7.13–8.56、Crazyflie 0.83 vs 1.18–2.32），只在飽和、積分飽和（windup）、非最小相位時贏。RL 的空間在飽和／延遲／大擾動區，不在安靜精度。
+- 排序（掃描 → 本專案）：結構化增益 ES（gain-K，`rl/gain.py`，Mania 2018、Fazel 2018）→ 重辨識的 CE-LQR（Tu & Recht 2019）→ 混合 BPTT（真模擬前向、解析球板模型反向，Song et al. CoRL 2024）→ 有界 ES 打磨（TD-ES，arXiv 2511.09923）→ 殘差 PPO 的輸入相依基線（Mao 2018）→ off-policy 殘差（ResFiT，arXiv 2509.19301）。不做：更多 PPO 步數／σ／熵、期待 SAC/TD3 更精確。
+- **遺憾分解**（評估集 826 關、可行 578，盒 A 庫 91dc、law 8c20；lqr_native 30.81、lqr 30.48、long 36.48、piv 35.24、res 30.76）：
+  - **掉落佔 lqr_native 遺憾的 81 %**：可行關 71 % 掉；benign（mc ≥ 40，248 關）存活 0.68，存活時遺憾 20.5、掉時 90；前緣帶（mc 0–40，330 關）每個策略存活 0.00–0.02、遺憾 ≈ mc + 掉落深度：oracle 的完美資訊，反應式策略多半追不到。可追的是 benign 的掉落與存活時的 20 mm。
+  - 擾動類別不集中（衝量 66 %、推 21 %、「安靜」13 %，但只有 noise／sine／base 的關 RMS 也有 39 mm）；最近接近前 0.5 s 全部飽和。lqr_native 50 % 的步數設定點在盒邊、22 % 在自己的 12° 傾斜上限、24 % 在轉速上限；跳 0.9 %。
+  - **基底的結構缺陷**：Balancer 繞球的樞點（c_z 72.87 mm）傾斜，平移 72.87·sin θ 在 **4.3°（軸向）–5.1°（對角）** 就出了盒的 x/y（±5.45／5.60 mm），但它的傾斜上限是 12°、盒的 roll/pitch 是 9.6°／8.4°：之後盾逐軸裁掉平移、旋轉照走，實際動作不再繞樞點（球受未建模的平移加速度），內部傾斜狀態 a 繼續積向 12°（windup）。盒是 `rl/region.py` 的暫用盒（待 certify_box），phase 1 的 `balance/` 沒有它；100 Hz LQR 同病。正是掃描說 RL 有空間的區域，也說明空間來自基底的結構缺陷（Residual MPC，arXiv 2510.12717）。
+  - PPO 輸在 benign（long 存活 0.61 vs 0.68、存活時遺憾 33.4 vs 20.5），前緣帶持平；分類別 long − lqr_native：推 +12.2、安靜 +7.3、衝量 +3.1；PPO 跳 27 % 的步數（LQR 0.9 %）。res 與 LQR 差 ±0.1。
+  - 重現：`/private/tmp/claude-501/sp2/decomp/{decomp,analyze}.py`（評估集同 `rl/frontier.py`，每步探測盒邊、驅動、跳、Balancer 的傾斜與轉速上限）。
 
 ## 基準：成對遺憾與前緣曲線（`rl/regret.py`、`rl/frontier.py`）
 

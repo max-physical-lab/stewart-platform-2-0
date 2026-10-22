@@ -26,6 +26,8 @@ from .disturb import FAMILIES, Levels
 from .regret import paired, scores
 
 BINS = (0.0, 5.0, 10.0, 20.0, 40.0, np.inf)
+RES_LQR = {"action": "res", "enc": False, "hold": "foh"}  # the LQR at its native rate (800 Hz): a zero residual (rl/residual.py)
+CONE_LQR = {"action": "cone", "enc": False, "hold": "foh"}  # the host's Balance mode today: its certified cone, no box
 HELD_OUT = "sine"
 EVAL_PER_CELL = 8  # the benchmark's levels per cell: never trained on (rl/train.py, rl/ars.py); a smaller per_cell (a
 # profile's in-training evaluation) takes a subset of them (evalset is nested)
@@ -130,6 +132,8 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--actor", action="append", default=[], metavar="[NAME=]PATH",
                     help="repeatable; each plays in the env it was trained in (Actor.env_kw); the first is the base")
+    ap.add_argument("--gains", action="append", default=[], metavar="[NAME=]PATH",
+                    help="repeatable: an rl/gain.py run's gains.json, the Balancer at 800 Hz with those gains")
     ap.add_argument("--lqr", action="store_true")
     ap.add_argument("--bank", type=Path, help="the level bank (default rl/bank.py OUT)")
     ap.add_argument("--per-cell", type=int, default=EVAL_PER_CELL, help=f"at most {EVAL_PER_CELL} (more would be trained-on levels)")
@@ -138,6 +142,7 @@ def main(argv=None) -> None:
     a = ap.parse_args(argv)
     if a.per_cell > EVAL_PER_CELL:
         raise SystemExit(f"--per-cell {a.per_cell}: the training pool excludes only {EVAL_PER_CELL} per cell")
+    from .baselines import Hold
     from .policy import Actor
 
     law = L.load()
@@ -150,20 +155,32 @@ def main(argv=None) -> None:
         name, _, path = spec.rpartition("=")
         act = Actor.load(Path(path)).check(law)
         key = name or ("rl" if len(a.actor) == 1 else Path(path).parent.name)
-        if key in pols or key in ("lqr", "hold"):
+        if key in pols or key in ("lqr", "lqr_native", "lqr_cone", "hold"):
             raise SystemExit(f"actor name {key!r} is taken: name it (--actor NAME=PATH)")
         pols[key] = (lambda env, act=act: act, act.env_kw())
+    for spec in a.gains:
+        from .gain import Gains, load as load_gains
+        name, _, path = spec.rpartition("=")
+        key = name or "gain"
+        if key in pols or key in ("lqr", "lqr_native", "lqr_cone", "hold"):
+            raise SystemExit(f"gains name {key!r} is taken: name it (--gains NAME=PATH)")
+        K = load_gains(Path(path), law)
+        pols[key] = (lambda env, K=K: Gains(env, [K]), RES_LQR)
     if a.lqr:
         from .baselines import LQR
         pols["lqr"] = (LQR, {})
-    from .baselines import Hold
+        pols["lqr_native"] = (lambda env: Hold(), RES_LQR)  # the LQR at its native rate (the host's): the headline's
+        pols["lqr_cone"] = (lambda env: Hold(), CONE_LQR)  # and as the host runs it (no box): the real machine's number
     pols["hold"] = (lambda env: Hold(), {})
     for name, (mk, kw) in pols.items():
         out[name] = report(mc, run(mk, ev, law, a.threads, **kw).result, lv.family[idx])
-    names = list(pols)[:len(a.actor)]
+    names = list(pols)[:len(a.actor) + len(a.gains)]
     out["paired"] = {**({f"{n}-lqr": paired(mc, out[n]["levels"], out["lqr"]["levels"]) for n in names} if a.lqr else {}),
+                     **({f"{n}-lqr_native": paired(mc, out[n]["levels"], out["lqr_native"]["levels"]) for n in names}
+                        if "lqr_native" in out else {}),
                      **{f"{n}-{names[0]}": paired(mc, out[n]["levels"], out[names[0]]["levels"]) for n in names[1:]}}
-    path = a.o or (Path(a.actor[0].rpartition("=")[2]).parent / "frontier.json" if a.actor else L.LAW.parent / "frontier.json")
+    first = (a.actor or a.gains or [None])[0]
+    path = a.o or (Path(first.rpartition("=")[2]).parent / "frontier.json" if first else L.LAW.parent / "frontier.json")
     path.write_text(json.dumps(out, indent=1))
     print(json.dumps({k: (v["regret"] if isinstance(v, dict) and "regret" in v else v) for k, v in out.items() if k != "paired"}))
     print(json.dumps({k: {s: v[s] for s in ("mean", "ci", "iqm", "better")} for k, v in out["paired"].items()}))

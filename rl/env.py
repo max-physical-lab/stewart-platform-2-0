@@ -6,10 +6,11 @@ on each crank → the plate's trajectory), the level's F(t) on the ball (rl/forc
 env (its thread pool; each env its ball variant, rl/dr.py), the camera's frames (`expose`). Resets are vectorized.
 
 Action: a ∈ [−1, 1]⁶ → the setpoint base + a·BOX (rl/region.py; pose order x y z roll pitch yaw; `pivot_frame`: the
-translation counted at the ball's pivot, rl/pivot.py), held for the step (`hold` "foh": ramped over the step's ticks;
-`policy_hz` the decision rate: ablations). The shield: a is clipped to the box (the executed action, which the actor
-observes); the reward pays SHIELD per unit of clip (every family: "rate" also for its held setpoint's clip; "tilt"'s cap
-is its named wrapper's). Non-finite actions raise. No rate limit, no slew, no braking rule: the drive model is the limit.
+translation counted at the ball's pivot, rl/pivot.py; "res": the LQR's command every tick + a, rl/residual.py), held for
+the step (`hold` "foh": ramped over the step's ticks; `policy_hz` the decision rate: ablations). The shield: a is
+clipped to the box (the executed action, which the actor observes); the reward pays SHIELD per unit of clip (every
+family: "rate" also for its held setpoint's clip; "tilt"'s cap is its named wrapper's). Non-finite actions raise. No
+rate limit, no slew, no braking rule: the drive model is the limit.
 Reward: rl/reward.py (task, wear and safety terms, weighted by `reward`); the ball off the plate ends the episode
 (terminated; the lost future is the penalty). Episodes EPISODE s (truncated: bootstrapped). Levels (rl/disturb.py) come
 from `teacher` (rl/teacher.py), which also hears how each ended (`report`). Observation: rl/obs.py (actor, then critic).
@@ -40,7 +41,8 @@ from .forcing import apply
 from .kernels import FRAMES, expose, pose_ticks, truth
 from .kf import Batch
 from .model import POSE_OF_JOINT, SI, SUBSTEPS, ball_of, build, home_qpos, start_state
-from .region import DELTA_BOX, box, cert, unit
+from .region import DELTA_BOX, box, over, setpoint, unit
+from .residual import RES_FAMILIES, Residual
 from .reward import TERMS, Reward
 from .teacher import Fixed
 
@@ -56,11 +58,11 @@ class PoseEnv(gym.vector.VectorEnv):
                  episode_s: float = EPISODE, teacher=None, action: str = "pose", tilt: dict | None = None,
                  hold: str = "zoh", policy_hz: int = POLICY_HZ, reward: dict | None = None, enc: bool = True,
                  expo: float = 1.0, obs_bias: bool = True, pivot_frame: bool = False):
-        """action "rate": a moves the held setpoint by a·RATE_BOX/POLICY_HZ boxes a step (clipped to the box; the
-        executed action = the setpoint / BOX); "delta": the setpoint is the encoders' pose (rl/encoder.py, as the
-        host has it) + a·DELTA_BOX boxes (clipped likewise); "tilt": the named ablation (rl/tilt.py: a 2-D tilt rate about the ball's pivot, integrated every
-        tick with its wrappers; `tilt` overrides its slew (deg/s), lift (× g), s_min (mm), cap (deg)); its executed
-        action in the observation is the tick's pose off the base / BOX."""
+        """action "rate": a moves the held setpoint by a·RATE_BOX/POLICY_HZ boxes a step (clipped to the box; the executed action = the
+        setpoint / BOX); "delta": the setpoint is the encoders' pose (rl/encoder.py, as the host has it) + a·DELTA_BOX boxes (clipped
+        likewise); "tilt": the named ablation (rl/tilt.py: a 2-D tilt rate about the ball's pivot, integrated every tick with its
+        wrappers; `tilt` overrides its slew (deg/s), lift (× g), s_min (mm), cap (deg)); its executed action in the observation is the
+        tick's pose off the base / BOX; "res", "res_aw", "cone": rl/residual.py."""
         self.law = lw = L.load() if law is None else law
         self.num_envs, self.nthread, B = num_envs, nthread, num_envs
         self.rng = np.random.default_rng(seed)
@@ -80,7 +82,7 @@ class PoseEnv(gym.vector.VectorEnv):
         self.sspec = mujoco.mjtState.mjSTATE_FULLPHYSICS
         self.cspec = int(mujoco.mjtState.mjSTATE_CTRL | mujoco.mjtState.mjSTATE_XFRC_APPLIED)
         self.xcol = m.nu + 6 * m.body("ball").id
-        self.base, self.box, self.cert = np.asarray(lw["base"], float), box(), cert()
+        self.base, self.box = np.asarray(lw["base"], float), box()
         pl, self.ball = lw["plate"], ball_of(lw)
         self.center, self.top, self.R, self.rb = np.asarray(pl["center"], float), float(pl["top"]), float(pl["radius"]), self.ball.radius * 1e3
         rig = json.loads((L.ASSETS / "rig.json").read_text())
@@ -110,7 +112,7 @@ class PoseEnv(gym.vector.VectorEnv):
         self.mass, self.kball = np.full(B, self.ball.mass), np.full(B, self.ball.k)
         self.emax, self.ret, self.prev, self.e2 = np.zeros(B), np.zeros(B), np.zeros((B, 2)), np.zeros(B)
         self.models_env: list = [m] * B
-        self.acts, self.adr_axis = np.zeros((B, O.A, 6)), np.full(B, -1)
+        self.acts, self.adr_axis, self.tn, self.tw = np.zeros((B, O.A, 6)), np.full(B, -1), np.zeros((B, 2)), np.zeros((B, 2))  # tn, tw: tilt's
         self.prof: dict | None = None
         self._t = 0.0
         self.single_observation_space = gym.spaces.Box(-np.inf, np.inf, (O.ACTOR + O.CRITIC,), np.float32)
@@ -118,15 +120,14 @@ class PoseEnv(gym.vector.VectorEnv):
         self.held, self.sp = np.zeros((B, 6)), np.tile(self.base, (B, 1))  # sp: the last setpoint (the hold's start)
         self.expo, self.obs_bias = float(expo), obs_bias  # obs_bias False: the filter's bias channel zeroed (an ablation)
         self.pivot_frame, self.pivot = pivot_frame, pivot.of_law(lw)  # rl/pivot.py
-        if pivot_frame and action != "delta":  # its cube would not cover the box in the pose family (rl/pivot.py)
-            raise ValueError(f"the pivot frame is the delta family's, not {action!r}")
+        if (pivot_frame and action != "delta") or (action in RES_FAMILIES and enc):  # rl/pivot.py; rl/obs.py aux: the enc slot
+            raise ValueError(f"the pivot frame is the delta family's, not {action!r}; the residual sees no encoders")
+        self.res = Residual(self) if action in RES_FAMILIES else None  # rl/residual.py: the LQR every tick + the residual
         self.reward = Reward(**(reward or {}))  # rl/reward.py: its terms summed over live env-steps (rl/diag.py drains them)
         self.terms, self.nterm = np.zeros(len(TERMS)), 0
-        if action == "tilt":
-            from .tilt import LIFT, SLEW, S_MIN
-            t = {"slew": SLEW, "lift": LIFT, "s_min": S_MIN, "cap": float(min(self.box[3], self.box[4])), **(tilt or {})}
-            self.tilt_args = (float(np.sin(np.radians(t["cap"]))), float(t["slew"]), float(t["lift"]), float(t["s_min"]))
-            self.tn, self.tw = np.zeros((B, 2)), np.zeros((B, 2))
+        if action == "tilt":  # the ablation's state (its module is imported only then)
+            from .tilt import setup
+            self.tilt_args = setup(self.box, tilt)
         self.single_action_space = gym.spaces.Box(-1.0, 1.0, (2 if action == "tilt" else 6,), np.float32)
         self.observation_space = gym.vector.utils.batch_space(self.single_observation_space, B)
         self.action_space = gym.vector.utils.batch_space(self.single_action_space, B)
@@ -158,8 +159,9 @@ class PoseEnv(gym.vector.VectorEnv):
         self.fn[idx], self.hist[idx], self.tick0[idx], self.steps[idx] = 0, 0.0, 0, 0
         self.acts[idx], self.emax[idx], self.ret[idx], self.e2[idx] = 0.0, 0.0, 0.0, 0.0
         self.held[idx], self.sp[idx] = 0.0, self.base
-        if self.action == "tilt":
-            self.tn[idx], self.tw[idx] = 0.0, 0.0
+        self.tn[idx], self.tw[idx] = 0.0, 0.0
+        if self.res is not None:
+            self.res.reset(idx)
         self.nexp[idx] = self.rng.uniform(0, 1 / self.fps, k)
         pose = np.tile(self.base, (k, 1))
         pose[:, 3:5] += ep.level
@@ -196,6 +198,8 @@ class PoseEnv(gym.vector.VectorEnv):
             host_ticks(a, self.tick0, self.per, self.tick, self.ball.k, self.law["kf_lag"], *self.tilt_args, self.pivot,
                        self.base, self.tn, self.tw, self.expd, self.ring, self.fq, self.fn, self.hist, self.kf.args())
             a = unit(self.ring[np.arange(B), (self.tick0 + self.per - 1) % RING] - self.base)  # its cap is its own wrapper's
+        elif self.res is not None:
+            clip += self.res.ticks(a)  # the executed action: the residual (the setpoint is u + it, rl/residual.py)
         else:
             if self.action in ("rate", "delta"):
                 want = (self.held + a * RATE_BOX / self.hz if self.action == "rate" else
@@ -204,7 +208,7 @@ class PoseEnv(gym.vector.VectorEnv):
                 self.held = np.clip(want, -1.0, 1.0)
                 clip += np.abs(want - self.held).sum(1)
                 a = self.held.copy()
-            sp = self.base + a * self.box
+            sp = self.base + setpoint(a)
             pose_ticks(self.sp if self.foh else sp, sp, self.tick0, self.per, self.tick, self.ball.k, self.law["kf_lag"], self.expd,
                        self.ring, self.fq, self.fn, self.hist, self.kf.args())
             self.sp = sp
@@ -237,7 +241,7 @@ class PoseEnv(gym.vector.VectorEnv):
         self.acts[:, :-1], self.acts[:, -1] = self.acts[:, 1:], a
         plate = np.empty((B, 6))
         plate[:, POSE_OF_JOINT] = self.S[:, 1:7] / SI[POSE_OF_JOINT]
-        clip += unit(np.maximum(np.abs(plate - self.base) - self.cert, 0.0)).sum(1)  # the plate outside the region (overshoot)
+        clip += over(plate - self.base).sum(1)  # the plate outside the region (overshoot; rl/region.py over)
         pos, gap = self._truth(np.arange(B))
         e = np.hypot(pos[:, 0], pos[:, 1])
         self.emax, self.e2 = np.maximum(self.emax, e), self.e2 + e * e
@@ -287,7 +291,7 @@ class PoseEnv(gym.vector.VectorEnv):
         o = np.zeros((len(idx), O.ACTOR + O.CRITIC), np.float32)
         t_now = self.tick0[idx] * self.tick
         enc = (unit(self.enc.pose(idx, self.ep.level[idx])), self.enc.age(idx, t_now)) if self.enc_obs else None
-        O.actor(o, self.kf, idx, self.hist[idx], t_now, self.acts[idx], enc, self.obs_bias)
+        O.actor(o, self.kf, idx, self.hist[idx], t_now, self.acts[idx], enc, self.obs_bias, None if self.res is None else self.res.aux(idx))
         pose = self.S[idx][:, 1:7]  # joint order, SI
         pose_off = np.empty((len(idx), 6))
         pose_off[:, POSE_OF_JOINT] = pose / SI[POSE_OF_JOINT]

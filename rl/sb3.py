@@ -119,6 +119,14 @@ class AsymPolicy(ActorCriticPolicy):
         return self.action_dist.proba_distribution(self.action_net(latent_pi), self.log_std_net(latent_pi).clamp(lo, hi))
 
 
+def zero_head(policy) -> None:
+    """The action head's weights and bias to zero: the mean action 0 everywhere (rl/residual.py: the LQR exactly at
+    step 0; the head's gradient is not zero, so it learns from there: Silver et al. 2018)."""
+    with th.no_grad():
+        policy.action_net.weight.zero_()
+        policy.action_net.bias.zero_()
+
+
 def actor_weights(model) -> tuple[list[tuple[np.ndarray, np.ndarray]], str]:
     """The deployed actor: (W, b) per layer, the activation between them, the action head last (its mean: deterministic)."""
     p = model.policy

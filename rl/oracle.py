@@ -49,6 +49,9 @@ G = 9806.65  # mm/s²
 DT = 0.02  # s: the oracle's grid (the levels are averaged onto it from rl/disturb.py `series`)
 K_DISC, K_SET = 32, 16
 METHOD = "highs"  # scipy linprog's HiGHS method (docs/rl.md: the A/B)
+TIME_LIMIT = 60.0  # s per LP (a piece solves in well under 1 s): past it the simplex is cycling (2026-10-22: one 10k-bank level
+#   ran 2.4 h in HiGHS's dual simplex pricing); the LP is then solved by FALLBACK (the label: the tie-break makes it unique)
+FALLBACK = "highs-ipm"  # interior point (+ crossover): no simplex pivoting to cycle in
 EPS = 1e-6  # per mm·step: the tie-break toward rest (docstring); 0 turns it off
 # the handover state's weights (state, step offset from b, weight): each term costs ≥ ~1e-5 per unit, well above
 # HiGHS's 1e-7 dual tolerance (a cost below it is never optimized: the tie stays the solver's)
@@ -231,7 +234,7 @@ def solve(acc: np.ndarray, kick: np.ndarray, x0, v0, au: Authority, ball: Ball, 
     lo[isl:isl + T] = 0.0
     lo[iu:] = 0.0
     cost[iu:] = EPS * np.array([w for *_, w in tie]) * _jitter(len(tie))
-    res = linprog(cost, A_ub=A_ub, b_ub=bub, A_eq=A_eq, b_eq=beq, bounds=np.c_[lo, hi], method=METHOD)
+    res = _lp(cost, A_ub, bub, A_eq, beq, np.c_[lo, hi])
     if res.status != 0:
         return {"m": float("nan"), "status": res.message}
     z = res.x
@@ -241,6 +244,13 @@ def solve(acc: np.ndarray, kick: np.ndarray, x0, v0, au: Authority, ball: Ball, 
 
     return {"m": float(z[im]), "x": get("x", nS), "v": get("v", nS), "n": get("n", nS), "p": get("p", nS), "q": get("q", nS),
             "w": get("w", nU), "a": get("a", nU), "hop": hop}
+
+
+def _lp(cost, A_ub, b_ub, A_eq, b_eq, bounds):
+    """linprog with METHOD under TIME_LIMIT; a time-out (status 1) is solved again by FALLBACK, unlimited."""
+    kw = {"A_ub": A_ub, "b_ub": b_ub, "A_eq": A_eq, "b_eq": b_eq, "bounds": bounds}
+    res = linprog(cost, method=METHOD, options={"time_limit": TIME_LIMIT}, **kw)
+    return linprog(cost, method=FALLBACK, **kw) if res.status == 1 else res
 
 
 def causal(cont: np.ndarray, push: np.ndarray, kick: np.ndarray, x0, v0, au: Authority, ball: Ball, dt: float = DT) -> dict:

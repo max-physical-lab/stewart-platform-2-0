@@ -81,6 +81,7 @@ class ControlSpec:
     target: tuple[float, float] = (0.0, 0.0)  # mm, where the ball should rest
     guard: float = 0.8  # × a_cap: the braking _guard plans a stop with (0: off)
     allow: float = 1.0  # mm: the overshoot _guard lets a stop take
+    antiwindup: bool = False  # the tilt state follows what a shield downstream executed (Balancer.executed)
 
 
 PROFILES: dict[str, dict[str, float]] = {
@@ -163,6 +164,14 @@ class Balancer:
         self.hold = 0.0  # s the integral's gate (band, speed, not capped) has been open
         self.w = np.zeros(2)  # mm/s³, the rate a changes at (∝ θ̇)
         self.t = t
+
+    def executed(self, roll: float, pitch: float) -> None:
+        """The tilt (deg) the plate was actually sent after a shield downstream clipped this tick's pose: with
+        spec.antiwindup the state a follows it and the tilt rate stops pushing past it (balance/ctlkernel.py executed);
+        without, the law keeps integrating toward what it asked (windup against the clip)."""
+        if self.spec.antiwindup:
+            self.a, self.w = np.array(self.a, float), np.array(self.w, float)
+            ctlkernel.executed(self.a, self.w, float(roll), float(pitch), float(self.k))
 
     def _guard(self, w: np.ndarray, e: np.ndarray, est: dict) -> np.ndarray:
         """Brake in time. The linear law is blind to the tilt's rate cap: it arrives at the target too fast to be

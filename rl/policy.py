@@ -18,7 +18,7 @@ import numpy as np
 
 from . import pivot
 from .obs import ACTOR, A, H, actor as actor_obs
-from .region import DELTA_BOX, INTERIM, box as region_box, unit
+from .region import DELTA_BOX, INTERIM, box as region_box, setpoint, unit
 
 
 def expo(a: np.ndarray, p: float = 1.0) -> np.ndarray:
@@ -96,11 +96,14 @@ class _KF:
 class RLPose:
     """host/modes.py Policy: (t, estimate) -> pose relative to the base (mm, deg); `attach(mode)` gives it the mode's frames."""
 
+    FAMILIES = ("pose", "delta")
+
     def __init__(self, actor: Actor, rate: float, law: dict):
         """rate: the host's (Hz); law: the machine's (rl/law.py load): the actor is checked against it and the shield's
         region, always. It decides at its own hz and holds (or, "foh", ramps to) each setpoint as the env did."""
-        if actor.action not in ("pose", "delta"):
-            raise RuntimeError(f"the host deploys the pose and delta families; this actor's is {actor.action!r} (an ablation)")
+        if actor.action not in self.FAMILIES:
+            raise RuntimeError(f"{type(self).__name__} deploys the {' and '.join(self.FAMILIES)} famil{'ies' if len(self.FAMILIES) > 1 else 'y'}; this actor's is {actor.action!r}"
+                               " (rl/residual.py RLResidual: res; else an ablation)")
         self.actor, self.per = actor.check(law), int(round(rate / actor.hz))
         self.mode, self.reads = None, None
         self.reset()
@@ -116,6 +119,10 @@ class RLPose:
         del t
         self.acts, self.count, self.target, self.start, self.goal = np.zeros((A, 6)), 0, np.zeros(6), np.zeros(6), np.zeros(6)
 
+    def aux(self) -> np.ndarray | None:
+        """rl/obs.py's aux view (12,): none in these families (rl/residual.py RLResidual's: the LQR's u)."""
+        return None
+
     def obs(self, t: float, est: dict) -> np.ndarray:
         hist = np.zeros((1, H, 4))
         frames = [f for f in (self.mode.frames if self.mode is not None else []) if f.xy is not None and f.ready <= t][-H:]
@@ -127,7 +134,8 @@ class RLPose:
             if self.reads is None:
                 raise RuntimeError("the actor sees the encoders and the host gave it no reads (host/modes.py Balance: see)")
             enc = (unit(self.reads[0])[None], np.asarray(self.reads[1], float)[None])
-        actor_obs(o, _KF(est), np.array([0]), hist, np.array([t]), self.acts[None], enc, self.actor.obs_bias)
+        actor_obs(o, _KF(est), np.array([0]), hist, np.array([t]), self.acts[None], enc, self.actor.obs_bias,
+                  None if (x := self.aux()) is None else x[None])
         return o
 
     def __call__(self, t: float, est: dict) -> np.ndarray:
@@ -142,7 +150,7 @@ class RLPose:
                             unit(pivot.delta(self.reads[0], a, DELTA_BOX * region_box(), c, region_box()))[0], -1.0, 1.0)
 
             self.acts[:-1], self.acts[-1] = self.acts[1:], a
-            self.start, self.goal = self.target.copy(), a * region_box()
+            self.start, self.goal = self.target.copy(), setpoint(a)
         self.target = self.start + (self.goal - self.start) * ((j + 1) / self.per) if self.actor.hold == "foh" else self.goal
         self.count += 1
         return self.target

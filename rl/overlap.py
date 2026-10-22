@@ -65,6 +65,14 @@ class LinearLR:
         self.lr = self.lr0 * max(0.0, 1.0 - t / self.steps)
 
 
+def actor_params(policy) -> list:
+    """The actor's parameters (rl/sb3.py AsymPolicy: its MLP, the action head, σ or σ's head)."""
+    out = [*policy.mlp_extractor.pi.parameters(), *policy.action_net.parameters()]
+    if isinstance(getattr(policy, "log_std", None), th.nn.Parameter):
+        out.append(policy.log_std)
+    return out + ([*policy.log_std_net.parameters()] if hasattr(policy, "log_std_net") else [])
+
+
 def anneal_std(policy, sched, t: int) -> None:
     """σ on a schedule (σ0, σ1, steps[, "log"]): from σ0 to σ1 over `steps` env-steps, then held, linear in σ (default)
     or in log σ ("log"); the learned log σ overwritten after each update (Eschmann et al. 2024's decayed exploration
@@ -89,12 +97,21 @@ class OverlapPPO(PPO):
     std_floor: float | None = None  # the learned state-independent σ never below it (boxes)
     caps: dict | None = None  # CAPS smoothness terms (rl/caps.py; None: SB3's PPO update)
     std_anneal: tuple | None = None  # (σ0, σ1, steps): σ on a schedule (anneal_std)
+    critic_warmup: float = 0.0  # env-steps of value-only updates (the actor and σ frozen): a good start (rl/residual.py's
+    #   zero head = the LQR) kept while a random critic learns its values, then PPO as usual
 
     def train(self) -> None:
-        if self.caps is None:
-            return super().train()
-        from .caps import train
-        train(self, self.caps)
+        frozen = [p for p in actor_params(self.policy) if p.requires_grad] if self.num_timesteps < self.critic_warmup else []
+        for p in frozen:  # no gradient: Adam leaves them (and its moments) as they are
+            p.requires_grad_(False)
+        try:
+            if self.caps is None:
+                return super().train()
+            from .caps import train
+            train(self, self.caps)
+        finally:
+            for p in frozen:
+                p.requires_grad_(True)
 
     def _collect(self, policy, buffer: RolloutBuffer) -> None:
         """SB3's collect_rollouts with `policy` (a frozen copy) instead of self.policy, no callbacks."""
