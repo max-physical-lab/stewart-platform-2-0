@@ -154,16 +154,3 @@ def f_track(summary, out):
                 ax.semilogx([x["freq_hz"] for x in rows], [tf(x[key]) for x in rows], "o-", color=c, mec="white",
                             mew=0.6, lw=1.5, label=lbl)
         finish(fig, ax, out, name, title, r"Frequency $f$ (Hz)", ylabel)
-
-
-def render_all(summary, docs, out: Path):
-    from . import plots2
-    for old in out.glob("*.png"):
-        old.unlink()
-    jobs = [lambda: f_step_sizes(docs, out), lambda: f_steps(docs, out), lambda: f_overshoot(summary, out),
-            lambda: f_track(summary, out)] + plots2.jobs(summary, docs, out)
-    for fn in jobs:
-        try:
-            fn()
-        except Exception as e:  # 單張失敗不影響其他
-            print("plot failed:", repr(e))

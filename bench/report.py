@@ -1,4 +1,4 @@
-"""彙整：raw/*.json.gz → summary.json + summary.md（表格）+ plots/。
+"""彙整：raw/*.json.gz → summary.json + summary.md（表格）+ plots/（伺服量測圖：plots.py、plots2.py；trip/bus 圖不在此，由 bench.plots3／plots4 各自的 CLI 產生）。
 
 用法：PYTHONPATH=. uv run python -m bench.report <results_dir>
 """
@@ -13,7 +13,7 @@ import numpy as np
 
 from . import metrics as M
 from . import metrics2 as M2
-from . import plots
+from . import render
 
 DISPATCH = [("latency", M.m_latency), ("static", M.m_static), ("steps", M.m_steps),
             ("repeat", M.m_repeat), ("speed_sweep", M.m_speed), ("accel", M.m_accel),
@@ -192,7 +192,7 @@ def main(results: str):
     (root / "summary.json").write_text(json.dumps(clean(summary), ensure_ascii=False, indent=1))
     (root / "summary.md").write_text(tables(summary))
     (root / "plots").mkdir(exist_ok=True)
-    plots.render_all(summary, docs, root / "plots")
+    render.render_all(summary, docs, root / "plots")
     print(f"blocks={len(summary)} tests={sum(len(v) for v in summary.values())}")
 
 

@@ -188,34 +188,6 @@ def create_figure(
     return fig, ax, cax
 
 
-def style_colorbar(
-    ax: Axes,
-    *,
-    axis_style: Mapping[str, Any] | None = None,
-) -> Axes:
-    """Apply the shared inward tick treatment to a colorbar axis."""
-
-    style = dict(SUMMARY_AXES_STYLE if axis_style is None else axis_style)
-    ax.tick_params(
-        axis="y",
-        which="major",
-        direction="in",
-        length=float(style["major_length"]),
-        width=float(style["major_width"]),
-    )
-    ax.tick_params(
-        axis="y",
-        which="minor",
-        direction="in",
-        length=float(style["minor_length"]),
-        width=float(style["minor_width"]),
-    )
-    ax.minorticks_on()
-    for spine in ax.spines.values():
-        spine.set_linewidth(float(style["spine_width"]))
-    return ax
-
-
 __all__ = [
     "FigureLayout",
     "DISTRIBUTION_AXES_STYLE",
@@ -223,5 +195,4 @@ __all__ = [
     "apply_common_style",
     "create_figure",
     "style_axes",
-    "style_colorbar",
 ]
