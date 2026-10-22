@@ -36,15 +36,17 @@ LAM_MIN, P_BOUNDARY, ADR_WINDOW, ADR_HI, ADR_LO, ADR_STEP = 0.25, 0.2, 64, 0.8, 
 
 class Teacher:
     def __init__(self, bank: Levels, margins: np.ndarray, R: float, seed: int = 0, duration: float = 10.0, hold_out=(),
-                 mix: dict | None = None):
+                 mix: dict | None = None, key: str = ""):
         """hold_out: families no episode may contain (the frontier's held-out family): bank levels with them are
-        dropped here, and the anchors are drawn without them. mix: the sources' shares over MIX's (normalized)."""
+        dropped here, and the anchors are drawn without them. mix: the sources' shares over MIX's (normalized). key:
+        the bank's identity (its labels' hash, the pool): a saved state is per bank index, so load refuses another's."""
         self.mix = np.array(list({**MIX, **(mix or {})}.values()), float)
         self.mix /= self.mix.sum()
         held = sum(1 << FAMILIES.index(f) for f in hold_out)
         keep = np.flatnonzero((bank.family & held) == 0)
         self.bank, self.mc, self.R, self.duration = bank.take(keep), margins[keep, 1], R, duration
         self.hold_out = tuple(hold_out)
+        self.key = {"n": len(keep), "bank": key, "hold_out": list(self.hold_out), "mix": self.mix.round(12).tolist()}
         self.rng = np.random.default_rng(seed)
         n = len(self.bank)
         self.m_star, self.win = M0, []  # frontier successes since the last move
@@ -137,9 +139,12 @@ class Teacher:
         return {"m_star": self.m_star, "win": list(self.win), "score": self.score.copy(), "seen_at": self.seen_at.copy(),
                 "played": self.played.copy(), "clock": self.clock, "lam": self.lam.copy(),
                 "adr_hits": {k: list(v) for k, v in self.adr_hits.items()}, "fam_stats": self.fam_stats.copy(),
-                "history": list(self.history), "rng": self.rng.bit_generator.state}
+                "history": list(self.history), "rng": self.rng.bit_generator.state, "key": self.key}
 
     def load(self, st: dict) -> None:
+        if st.get("key") != self.key:
+            raise RuntimeError(f"the teacher's saved state is of another bank or pool ({st.get('key')}, now {self.key}): "
+                               "a fresh run, not a resume")
         self.m_star, self.win, self.clock = st["m_star"], list(st["win"]), st["clock"]
         self.score, self.seen_at, self.played = st["score"].copy(), st["seen_at"].copy(), st["played"].copy()
         self.lam, self.fam_stats, self.history = st["lam"].copy(), st["fam_stats"].copy(), list(st["history"])

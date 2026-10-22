@@ -18,6 +18,7 @@ that one is the test) is
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import resource
@@ -32,7 +33,7 @@ from . import diag, law as L
 from .bank import OUT as BANK, load as load_bank
 from .env import PoseEnv
 from .disturb import FAMILIES
-from .frontier import BINS, HELD_OUT, evalset, report, run as frontier_run
+from .frontier import BINS, EVAL_PER_CELL, HELD_OUT, evalset, report, run as frontier_run
 from .overlap import AdaptiveLR, OverlapPPO
 from .policy import Actor
 from .profiles import S3, resolve
@@ -133,6 +134,19 @@ class Loop:
             act.save(self.run.path / "actor.json")
 
 
+def train_pool(lv, mc: np.ndarray, pool_mc=None) -> np.ndarray:
+    """The bank indices the teacher draws from: never the benchmark's (rl/frontier.py evalset at EVAL_PER_CELL, which
+    rl/ars.py also avoids); pool_mc [lo, hi) an ablation's mc range (None: open)."""
+    pool = np.setdiff1d(np.arange(len(lv)), evalset(lv, mc, EVAL_PER_CELL, np.random.default_rng(7)))
+    if pool_mc:
+        lo, hi = pool_mc
+        lo, hi = -np.inf if lo is None else lo, np.inf if hi is None else hi
+        pool = pool[(mc[pool] >= lo) & (mc[pool] < hi)]
+        if not len(pool):
+            raise ValueError(f"pool_mc {pool_mc}: no bank level in it")
+    return pool
+
+
 def main(argv=None) -> None:
     argv = list(sys.argv[1:] if argv is None else argv)
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
@@ -157,13 +171,13 @@ def main(argv=None) -> None:
     lv, m, bank_hash = load_bank(Path(cfg["bank"]) if cfg.get("bank") else BANK, law)  # refused unless labelled under this law
     run = Run(path, cfg, {"law": law["inputs"], "bank": bank_hash}, S3 if cfg["sync_s3"] else None)
     th.set_num_threads(cfg["torch_threads"])
-    ei = evalset(lv, m[:, 1], cfg["eval_per_cell"], np.random.default_rng(7))
-    pool = np.setdiff1d(np.arange(len(lv)), ei)  # the evaluation's levels are never trained on
-    if cfg.get("pool_mc"):  # an ablation: only bank levels with mc in [lo, hi) (None: open)
-        lo, hi = (-np.inf if v is None else v for v in cfg["pool_mc"])
-        pool = pool[(m[pool, 1] >= lo) & (m[pool, 1] < hi)]
+    if cfg["eval_per_cell"] > EVAL_PER_CELL:
+        raise ValueError(f"eval_per_cell {cfg['eval_per_cell']} > {EVAL_PER_CELL}: its levels would be in the training pool")
+    ei = evalset(lv, m[:, 1], cfg["eval_per_cell"], np.random.default_rng(7))  # inside the benchmark's (nested)
+    pool = train_pool(lv, m[:, 1], cfg.get("pool_mc"))
+    key = f"{bank_hash}:{hashlib.sha256(pool.tobytes()).hexdigest()[:16]}"  # the teacher's state is per pool index
     teacher = Teacher(lv.take(pool), m[pool], float(law["plate"]["radius"]), cfg["seed"], cfg["episode_s"], hold_out=(HELD_OUT,),
-                      mix=cfg.get("mix"))
+                      mix=cfg.get("mix"), key=key)
     env = PoseEnv(cfg["envs"], law, seed=cfg["seed"], nthread=cfg["threads"], episode_s=cfg["episode_s"], teacher=teacher,
                   action=cfg.get("action", "pose"), tilt=cfg.get("tilt"), hold=cfg.get("hold", "zoh"),
                   policy_hz=cfg.get("policy_hz", 100), reward=cfg.get("reward"),
@@ -171,13 +185,16 @@ def main(argv=None) -> None:
     vec = Vec(env)
     loop = Loop(run, cfg, env, vec, teacher, law, lv.take(ei), m[ei, 1], lv.family[ei])
     base = run.path / "frontier_baselines.json"
+    stamp = {"law": law["inputs"], "bank": bank_hash, "eval": hashlib.sha256(np.asarray(ei, np.int64).tobytes()).hexdigest()[:16]}
+    if base.exists() and json.loads(base.read_text()).get("stamp") != stamp:
+        raise RuntimeError(f"{base} is of other levels or labels ({json.loads(base.read_text()).get('stamp')}, now {stamp})")
     if not base.exists():  # the yardsticks on the same levels and draws, once per run
         from .baselines import LQR, Hold
         out = {}
         for name, mk in (("lqr", LQR), ("hold", lambda env: Hold())):
             srv = frontier_run(mk, loop.ev, law, cfg["threads"], cfg["eval_envs"])
             out[name] = report(loop.ev_mc, srv.result, loop.ev_fam)
-        base.write_text(json.dumps(out, indent=1))
+        base.write_text(json.dumps({**out, "stamp": stamp}, indent=1))
         print(json.dumps({k: v["regret"] for k, v in out.items()}), flush=True)
     loop.lqr = json.loads(base.read_text())["lqr"].get("levels")  # the pairing's other side (same levels, draws)
     ck = run.checkpoint()

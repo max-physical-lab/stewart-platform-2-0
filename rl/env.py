@@ -190,8 +190,9 @@ class PoseEnv(gym.vector.VectorEnv):
         raw = np.asarray(actions, float)
         if not np.isfinite(raw).all():
             raise ValueError(f"non-finite actions in envs {np.flatnonzero(~np.isfinite(raw).all(1)).tolist()}")
-        a = expo(np.clip(raw, -1.0, 1.0), self.expo)  # the action's expo curve (rl/policy.py; 1: none)
-        clip = np.abs(raw - a).sum(1)  # what the shield cut (every family pays it)
+        inside = np.clip(raw, -1.0, 1.0)
+        clip = np.abs(raw - inside).sum(1)  # what the shield cut (every family pays it; not the expo curve's reshaping)
+        a = expo(inside, self.expo)  # the action's expo curve (rl/policy.py; 1: none)
         B, c = self.num_envs, self.c
         if self.action == "tilt":
             from .tilt import host_ticks
