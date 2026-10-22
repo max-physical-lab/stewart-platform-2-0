@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from rl.ars import Batch, Tasks, flat, scale, sets, unflat, update
+from rl.ars import Batch, Tasks, calibrate, flat, scale, sets, unflat, update
 from rl.disturb import FAMILIES, Levels, draw
 from rl.frontier import BINS, HELD_OUT, evalset
 from rl.policy import Actor
@@ -68,3 +68,23 @@ def test_sets_are_disjoint_feasible_and_off_the_benchmark():
     assert (mc[both] >= 0).all() and not ((lv.family[both] >> FAMILIES.index(HELD_OUT)) & 1).any()
     assert not set(both) & set(evalset(lv, mc, 8, np.random.default_rng(7)).tolist())
     assert len(np.unique(np.digitize(mc[both], BINS))) == len(BINS) - 1  # every mc bin present
+
+
+def test_calibrated_noise_moves_the_action_by_the_target():
+    """calibrate: perturbations at the returned ν move the actor's action by the target RMS (boxes) on the states given."""
+    import copy
+
+    rng = np.random.default_rng(4)
+    start = Actor(_layers(rng))
+    th, s = flat(start.layers, 2), scale(start.layers, 2)
+
+    def actor(t):
+        a = copy.copy(start)
+        a.layers = unflat(start.layers, 2, t)
+        return a
+
+    obs = rng.standard_normal((512, 70)) * 0.3
+    nu = calibrate(actor, th, s, obs, 0.05)
+    d = np.random.default_rng(9).standard_normal((16, len(th)))
+    rms = np.sqrt(np.mean([(actor(th + nu * s * di)(obs) - start(obs)) ** 2 for di in d]))
+    assert abs(rms / 0.05 - 1) < 0.15
