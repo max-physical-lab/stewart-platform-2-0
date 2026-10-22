@@ -30,7 +30,7 @@ from .cascade import constants
 from .dr import DRSpec, episode
 from .drivekern import RING, drive, frame, no_reads
 from .model import POSE_OF_JOINT, SI, SUBSTEPS
-from .region import DELTA_BOX, box, cert, shrink, unit
+from .region import DELTA_BOX, box, cert, from_pose, setpoint, shrink, unit
 
 POLICY_HZ = 100
 OUT = L.LAW.parent / "overshoot.json"
@@ -77,14 +77,14 @@ def measure(law: dict, envs: int = 256, seconds: float = 10.0, seed: int = 0, ho
             sp = np.clip(read + np.clip((tgt - read) / DELTA_BOX, -1, 1) * DELTA_BOX, -1, 1)
         else:
             sp = tgt
-        hold_setpoint(ring, tick0, per, base + sp * B)
+        hold_setpoint(ring, tick0, per, base + setpoint(sp))
         drive(ring, tick0, per, SUBSTEPS, tick, base, np.zeros((envs, 2)), jq, jx, q, qd, delay, c["kp"] * ep.drive[:, 0],
               c["kv"] * ep.drive[:, 1], c["vcap"], c["amax"], c["dw"], c["acc_t"], c["brk_t"], c["minv"], ep.drive[:, 2].copy(),
               ep.drive[:, 3].copy(), c["g"], c["n_gear"], c["j0"], POSE_OF_JOINT, SI, m_pose, out, load, *no_reads(envs))
         tick0 += per
         plate = np.empty((envs, per * SUBSTEPS, 6))  # every substep's (the plate's trackers' targets), pose order (mm, deg)
         plate[..., POSE_OF_JOINT] = out[..., :6] / SI[POSE_OF_JOINT]
-        worst = np.maximum(worst, np.abs(plate - base).max(1))
+        worst = np.maximum(worst, np.abs(from_pose(plate - base)).max(1))  # in the region's coordinates
     ratio = worst.max(0) / np.where(C > 0, C, np.inf)
     over = worst.max(0) / np.where(B > 0, B, np.inf)
     return {"cert": C.tolist(), "shrink": shrink().tolist(), "box": B.tolist(), "plate_max": worst.max(0).round(3).tolist(),

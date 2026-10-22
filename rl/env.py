@@ -41,7 +41,7 @@ from .forcing import apply
 from .kernels import FRAMES, expose, pose_ticks, truth
 from .kf import Batch
 from .model import POSE_OF_JOINT, SI, SUBSTEPS, ball_of, build, home_qpos, start_state
-from .region import DELTA_BOX, box, cert, unit
+from .region import DELTA_BOX, box, over, setpoint, unit
 from .residual import RES_FAMILIES, Residual
 from .reward import TERMS, Reward
 from .teacher import Fixed
@@ -82,7 +82,7 @@ class PoseEnv(gym.vector.VectorEnv):
         self.sspec = mujoco.mjtState.mjSTATE_FULLPHYSICS
         self.cspec = int(mujoco.mjtState.mjSTATE_CTRL | mujoco.mjtState.mjSTATE_XFRC_APPLIED)
         self.xcol = m.nu + 6 * m.body("ball").id
-        self.base, self.box, self.cert = np.asarray(lw["base"], float), box(), cert()
+        self.base, self.box = np.asarray(lw["base"], float), box()
         pl, self.ball = lw["plate"], ball_of(lw)
         self.center, self.top, self.R, self.rb = np.asarray(pl["center"], float), float(pl["top"]), float(pl["radius"]), self.ball.radius * 1e3
         rig = json.loads((L.ASSETS / "rig.json").read_text())
@@ -208,7 +208,7 @@ class PoseEnv(gym.vector.VectorEnv):
                 self.held = np.clip(want, -1.0, 1.0)
                 clip += np.abs(want - self.held).sum(1)
                 a = self.held.copy()
-            sp = self.base + a * self.box
+            sp = self.base + setpoint(a)
             pose_ticks(self.sp if self.foh else sp, sp, self.tick0, self.per, self.tick, self.ball.k, self.law["kf_lag"], self.expd,
                        self.ring, self.fq, self.fn, self.hist, self.kf.args())
             self.sp = sp
@@ -241,7 +241,7 @@ class PoseEnv(gym.vector.VectorEnv):
         self.acts[:, :-1], self.acts[:, -1] = self.acts[:, 1:], a
         plate = np.empty((B, 6))
         plate[:, POSE_OF_JOINT] = self.S[:, 1:7] / SI[POSE_OF_JOINT]
-        clip += unit(np.maximum(np.abs(plate - self.base) - self.cert, 0.0)).sum(1)  # the plate outside the region (overshoot)
+        clip += over(plate - self.base).sum(1)  # the plate outside the region (overshoot; rl/region.py over)
         pos, gap = self._truth(np.arange(B))
         e = np.hypot(pos[:, 0], pos[:, 1])
         self.emax, self.e2 = np.maximum(self.emax, e), self.e2 + e * e

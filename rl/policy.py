@@ -18,7 +18,7 @@ import numpy as np
 
 from . import pivot
 from .obs import ACTOR, A, H, actor as actor_obs
-from .region import DELTA_BOX, INTERIM, box as region_box, unit
+from .region import DELTA_BOX, INTERIM, box as region_box, setpoint, unit
 
 
 def expo(a: np.ndarray, p: float = 1.0) -> np.ndarray:
@@ -150,7 +150,7 @@ class RLPose:
                             unit(pivot.delta(self.reads[0], a, DELTA_BOX * region_box(), c, region_box()))[0], -1.0, 1.0)
 
             self.acts[:-1], self.acts[-1] = self.acts[1:], a
-            self.start, self.goal = self.target.copy(), a * region_box()
+            self.start, self.goal = self.target.copy(), setpoint(a)
         self.target = self.start + (self.goal - self.start) * ((j + 1) / self.per) if self.actor.hold == "foh" else self.goal
         self.count += 1
         return self.target
