@@ -18,7 +18,7 @@ import numpy as np
 
 from . import pivot
 from .obs import ACTOR, A, H, actor as actor_obs
-from .region import DELTA_BOX, INTERIM, box as region_box, setpoint, unit
+from .region import DELTA_BOX, INTERIM, box as region_box, box_of, setpoint, unit
 
 
 def expo(a: np.ndarray, p: float = 1.0) -> np.ndarray:
@@ -104,6 +104,7 @@ class RLPose:
         if actor.action not in self.FAMILIES:
             raise RuntimeError(f"{type(self).__name__} deploys the {' and '.join(self.FAMILIES)} famil{'ies' if len(self.FAMILIES) > 1 else 'y'}; this actor's is {actor.action!r}"
                                " (rl/residual.py RLResidual: res; else an ablation)")
+        box_of(law)  # the region's pivot is this ball's (rl/region.py)
         self.actor, self.per = actor.check(law), int(round(rate / actor.hz))
         self.mode, self.reads = None, None
         self.reset()

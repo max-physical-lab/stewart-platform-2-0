@@ -109,3 +109,38 @@ def test_shrink_is_data_beside_the_box(pivot_box, monkeypatch):
     region._shrink.cache_clear()
     with pytest.raises(RuntimeError):
         region.shrink()
+
+
+def test_the_critic_reads_the_plate_in_the_region_s_coordinates(pivot_box):
+    """rl/obs.py critic's pose channels are unit(·) like the actor's: a pure tilt about the pivot reads 0 on x, y."""
+    from rl import obs as O
+    from rl.dr import DRSpec
+    from rl.env import PoseEnv
+    from rl.model import POSE_OF_JOINT, SI
+    from rl.teacher import Fixed
+
+    e = PoseEnv(num_envs=1, law=LAW, dr=DRSpec(), seed=0, teacher=Fixed(0.0), action="delta", hold="foh", enc=False)
+    e.reset(seed=0)
+    tilt = to_pose(np.array([0.0, 0.0, 0.0, 0.6, -0.4, 0.0]) * box())
+    e.S[0, 1:7] = ((e.base + tilt)[POSE_OF_JOINT]) * SI[POSE_OF_JOINT]
+    o = e._obs(np.arange(1))
+    np.testing.assert_allclose(o[0, O.ACTOR + 4:O.ACTOR + 6], 0.0, atol=1e-9)
+    np.testing.assert_allclose(o[0, O.ACTOR + 7:O.ACTOR + 9], [0.6, -0.4], atol=1e-9)
+
+
+def test_a_box_about_another_pivot_or_none_is_refused(tmp_path, monkeypatch):
+    """region.box_of: a pivot-frame box about another point than the law's ball's pivot is refused (env, host);
+    a pivot-frame box without a 3-vector "pivot" is refused by name."""
+    from rl.dr import DRSpec
+    from rl.env import PoseEnv
+    from rl.pivot import of_law
+
+    d = json.loads(region.BOX_FILE.read_text())
+    monkeypatch.setenv("SP2_SHRINK", ",".join(map(str, region.SHRINK_A)))
+    for name, extra, match in (("other", {"pivot": (of_law(LAW) + [0, 0, 3.2]).tolist()}, "pivots about"),
+                               ("none", {}, "needs")):
+        p = tmp_path / f"box_{name}.json"
+        p.write_text(json.dumps({**d, "frame": "pivot", **extra}))
+        monkeypatch.setenv("SP2_BOX", str(p))
+        with pytest.raises(RuntimeError, match=match):
+            PoseEnv(num_envs=1, law=LAW, dr=DRSpec(), seed=0, action="res", hold="foh", enc=False)

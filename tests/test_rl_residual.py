@@ -181,3 +181,16 @@ def test_a_yaw_off_by_float_noise_is_no_overshoot():
     off = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 1e-9])
     assert box()[5] == 0
     assert unit(np.maximum(np.abs(off) - cert(), 0.0)).sum() == 0.0
+
+
+def test_antiwindup_feeds_back_the_lqrs_own_command_not_the_residual():
+    """res_aw: where the box does not clip the LQR's own tilt (anti-windup acts on the tilt alone), a residual (even
+    one the shield clips) leaves the Balancer's state alone: res_aw plays exactly as res (the residual stays additive)."""
+    a, b = env(2, seed=7, action="res"), env(2, seed=7, action="res_aw")
+    r = np.array([[0.2, -0.15, 0.05, 0.2, -0.2, 0.0], [1.0, -1.0, 0.0, 0.0, 0.0, 0.0]])  # env 1: translation the box cuts
+    for _ in range(12):
+        a.step(r)
+        b.step(r)
+        assert np.abs(res(a).u[:, 3:5]).max() < 1.0  # the LQR's own tilt inside the box throughout
+    np.testing.assert_array_equal(a.ring, b.ring)
+    assert res(a).charge[1] > 0  # the second env's residual was clipped

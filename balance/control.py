@@ -166,9 +166,10 @@ class Balancer:
         self.t = t
 
     def executed(self, roll: float, pitch: float) -> None:
-        """The tilt (deg) the plate was actually sent after a shield downstream clipped this tick's pose: with
-        spec.antiwindup the state a follows it and the tilt rate stops pushing past it (balance/ctlkernel.py executed);
-        without, the law keeps integrating toward what it asked (windup against the clip)."""
+        """The tilt (deg) of this tick's own command as a shield downstream let it through (its clip only: what a
+        caller adds on top, a residual, is not this law's state): with spec.antiwindup the state a follows it and the
+        tilt rate stops pushing past it (balance/ctlkernel.py executed); without, the law keeps integrating toward
+        what it asked (windup against the clip)."""
         if self.spec.antiwindup:
             self.a, self.w = np.array(self.a, float), np.array(self.w, float)
             ctlkernel.executed(self.a, self.w, float(roll), float(pitch), float(self.k))

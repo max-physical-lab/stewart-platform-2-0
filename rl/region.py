@@ -190,11 +190,28 @@ def _frame(k: str, path: str) -> np.ndarray:
         d = json.loads(Path(path).read_text())
         f = d.get("frame", "pose")
         if f == "pivot":
-            out = np.asarray(d["pivot"], float)
+            c = np.asarray(d.get("pivot", ()), float)
+            if c.shape != (3,) or not np.isfinite(c).all():
+                raise RuntimeError(f"{Path(path).name}: a pivot-frame box needs \"pivot\": [x, y, z] mm, has {d.get('pivot')!r}")
+            out = c
         elif f != "pose":
             raise RuntimeError(f"{Path(path).name}: frame {f!r} (pose | pivot)")
     out.flags.writeable = False
     return out
+
+
+def box_of(law: dict) -> np.ndarray:
+    """box(), refused when the region's pivot is not the law's ball's (rl/pivot.py of_law, within 1e-9 mm): a box of
+    another ball's pivot would turn the plate about the wrong point (its tilts no longer pure rotations about the ball)."""
+    c = frame()
+    if c.any():
+        from .pivot import of_law
+
+        want = of_law(law)
+        if np.abs(c - want).max() > 1e-9:
+            raise RuntimeError(f"{certified_path().name} is in the pivot frame about {c.tolist()}, the law's ball pivots "
+                               f"about {want.tolist()}: certify the box for this ball (space.boxrun --pivot {law['ball']})")
+    return box()
 
 
 def shift(rpy: np.ndarray, c: np.ndarray) -> np.ndarray:

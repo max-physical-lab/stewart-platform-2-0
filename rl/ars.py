@@ -207,6 +207,8 @@ def main(argv=None) -> None:
         nu = calibrate(actor, base, s, np.concatenate(keep)[:KEEP], a.action_rms) if a.action_rms else a.noise
         ref.write_text(json.dumps({"start": st0.tolist(), "lqr": lqr.result.tolist(), "lqr_native": nat.tolist(), "noise": nu}))
     R = {k: np.array(v) for k, v in json.loads(ref.read_text()).items() if k != "noise"}
+    if "lqr_native" not in R:
+        print(f"warning: {ref} predates lqr_native: no pairing against it", flush=True)
     nu = float(json.loads(ref.read_text())["noise"])
     if best is None:  # the start is the iterate to beat
         best = {"it": 0, "held_regret": scores(mh, R["start"][:, 0], R["start"][:, 1], R["start"][:, 2], BINS)["regret"]["mean"]}
