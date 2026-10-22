@@ -70,6 +70,13 @@ def cone_cap(ball: str, pivot: float, tilt_max: float) -> float:
     return min(tilt_max, float(rec["cap"]))
 
 
+def ctl_row(bal) -> np.ndarray:
+    """res_ticks's ctl row of a Balancer: a_cap, w_cap, i_band, i_speed, i_dwell, guard, allow, lift, s_min, tilt_max, level."""
+    s = bal.spec
+    return np.array([bal.a_cap, bal.w_cap, s.i_band, s.i_speed, s.i_dwell, s.guard, s.allow, s.lift, s.s_min, s.tilt_max,
+                     s.level], float)
+
+
 def compose(u: np.ndarray, r: np.ndarray, scale: float = RES_SCALE) -> np.ndarray:
     """The setpoint (boxes): the LQR's u (boxes, in the box) plus the residual r, shield-clipped."""
     return np.clip(u + r * scale, -1.0, 1.0)
@@ -93,7 +100,7 @@ def res_ticks(r0, r1, box, base, tick0, per, tick, k, kf_lag, expd, ring, fq, fn
     """rl/kernels.py pose_ticks with the Balancer in the tick: frames in, the filter advanced, then the Balancer
     (balance/ctlkernel.py step; without an estimate control.py `_call_py`'s level-off) on the estimate, the setpoint
     clip(u + r·RES_SCALE) into ring (r from r0 to r1 over the step). st (B, 7): a, ie, w, hold; last: its clock (nan:
-    unset, dt 0). K (B, 4): each env's gains (rl/gain.py tunes them). u: each env's last tick's u (boxes); charge: the
+    unset, dt 0). K (B, 4), ctl (B, 11): each env's gains and caps (rl/gain.py tunes them). u: each env's last tick's u (boxes); charge: the
     shield's cut per tick, averaged; log (B, per, 7): the estimate it used (ok, pos, vel, bias). mode (MODE): 0 the box
     clips u and the setpoint; 1 also anti-windup (the Balancer's tilt state set to the tilt of its own command u as the
     box clipped it, not the composed setpoint's: the residual stays additive, Silver et al. 2018; balance/ctlkernel.py
@@ -101,9 +108,9 @@ def res_ticks(r0, r1, box, base, tick0, per, tick, k, kf_lag, expd, ring, fq, fn
     0: the pose frame): u and the setpoint are in its coordinates."""
     B, H = r1.shape[0], hist.shape[1]
     x, ok = kfa[0], kfa[3]
-    a_cap, w_cap, i_band, i_speed, i_dwell, guard = ctl[0], ctl[1], ctl[2], ctl[3], ctl[4], ctl[5]
-    allow, lift, s_min, tilt_max, level = ctl[6], ctl[7], ctl[8], ctl[9], ctl[10]
     for e in numba.prange(B):
+        a_cap, w_cap, i_band, i_speed, i_dwell, guard = ctl[e, 0], ctl[e, 1], ctl[e, 2], ctl[e, 3], ctl[e, 4], ctl[e, 5]
+        allow, lift, s_min, tilt_max, level = ctl[e, 6], ctl[e, 7], ctl[e, 8], ctl[e, 9], ctl[e, 10]
         charge[e] = 0.0
         for j in range(per):
             ti = tick0[e] + j
@@ -185,11 +192,9 @@ class Residual:
     def __init__(self, env):
         bal = balancer(env.law, env.action)
         self.mode, self.fc = MODE[env.action], np.array(frame())
-        s = bal.spec
         self.env, self.ref, self.c, self.w_cap = env, bal.r, bal.c, bal.w_cap
-        self.ctl = np.array([bal.a_cap, bal.w_cap, s.i_band, s.i_speed, s.i_dwell, s.guard, s.allow, s.lift, s.s_min,
-                             s.tilt_max, s.level], float)
         B = env.num_envs
+        self.ctl = np.tile(ctl_row(bal), (B, 1))  # per env (rl/gain.py sets the caps per env)
         self.K = np.tile(bal.K, (B, 1))  # the LQR's in every env (rl/gain.py sets its own per env)
         self.st, self.nx, self.pose, self.last = np.zeros((B, 7)), np.zeros((B, 7)), np.zeros((B, 6)), np.full(B, np.nan)
         self.r, self.u, self.charge, self.log = np.zeros((B, 6)), np.zeros((B, 6)), np.zeros(B), np.zeros((B, env.per, 7))
