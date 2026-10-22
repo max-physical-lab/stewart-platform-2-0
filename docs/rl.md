@@ -77,7 +77,23 @@ RL（r2）落後 LQR ~15 mm，全在 benign 關（mc ≥ 40）。依序排除：
 
 **複製只是診斷**（使用者的去耦規則）：證明表示力足夠，**絕不**當 RL 的初始化、輔助損失、示範緩衝或獎勵。
 
-（`rl/regret.py`、`rl/frontier.py`）
+## 第 2 段：參數空間打磨（ES／ARS，`rl/ars.py`；從長訓練的 actor 起）
+
+PPO 的每個旋鈕只買 2–3 mm（σ 退火 −2.7、bias 通道 −1.6），落差 ~15 mm；expo（+20.6／+40.1）、σ(s) 頭（+5.1）都輸。
+病灶是**動作空間的探索**：σ 本身就是平靜關付不起的精度（取樣 vs 均值 +17.9）。部署與評分的都是確定性均值，
+所以直接對它做零階搜尋：**ARS-V1-t**（Mania et al. 2018；不做觀測白化：起點 actor 的輸入尺度已訓練好；
+OpenAI-ES，Salimans et al. 2017，同族）在 actor 權重上、確定性 rollout。仍是去耦的：目標只有任務本身。
+
+- 方向：對稱 θ ± ν·s_l·δ，N 32、取 max(r+, r−) 前 b 16、步長 α 0.02、ν 0.02（s_l = 該層權重的 std，bias 共用）；**只動最後兩層**（便宜、安全；`--layers`）。
+- 目標：固定訓練集（128 關，mc ≥ 0，各 mc 箱輪流取，不含基準評估集與保留族）上的 −遺憾平均（`--objective return` 為回報）；每關的 DR 抽樣對所有方向、每次迭代都相同（`Tasks`：共同隨機數）。
+- 選擇：每次迭代在 128 關不相交的保留集上量 θ；輸出保留集遺憾最低的迭代（防對訓練抽樣過擬合）；每列記對起點 actor 與對 LQR 的成對遺憾（LQR 只是尺，不進目標）與 benign RMS。`state.json` 精確續跑（方向由 (SEED, it) 生成）。
+- 成本：2·32 × 128 關 × ≤ 1000 步 ≈ 8 M env-steps／迭代，~4 min（33k/s）；30 次 ~2 h。若 SAC（f3）在等步數下勝過 PPO，從它的 actor 起。
+
+```bash
+uv run --group rl python -m rl.ars --actor <run>/actor.json --run design/out/rl/runs/ars [--iters 30 --bank <bank.npz>]
+```
+
+## 基準：成對遺憾與前緣曲線（`rl/regret.py`、`rl/frontier.py`）
 
 - **主分數 = 對因果 oracle 的成對遺憾**（mm）：每關策略的實現邊際 m_pol = 回合中最近離緣 min(R − |x|)（掉落：掉落當步越緣多遠，最多 0），遺憾 = mc − m_pol；報平均（bootstrap 95 %；**只取可行關 mc ≥ 0**：infeasible 的 mc 是最佳計畫越緣多遠，到 −900 mm，對上掉落最多 0，會淹沒平均——第一次在 1k 庫上量 LQR 的全關平均是 −622 mm；infeasible 自成一類）、各 mc 箱的平均遺憾，頭條是 **RL − LQR 的逐關差**（同關、同 DR 抽樣，bootstrap）：平均、IQM、P(RL 較好)，整體與分三類（benign mc ≥ 40、前緣帶 0–40、infeasible < 0）；二元存活太粗（都接住的兩個策略差在留了多少空間，掉落差在掉多遠）。離中心 RMS 只報不計分（危機時讓球跑出去再拉回是對的，會被它罰）。最佳 actor 取驗證遺憾最低。評估集大小：逐關差的標準差 sd → 2 mm 可分（±1 mm）要 (1.96·sd)² 關（`levels_needed`），每個 mc 箱 ≥ ~30 關（10k 庫）。**第一次量**（舊小庫 86 關，d6 actor 對 LQR，同關同抽樣；逐關差 m_LQR − m_RL 與標註無關）：**RL − LQR = +4.6 mm [1.6, 8.4]：RL 顯著比 LQR 差**；RMS RL 52.7 vs LQR 45.2 mm；sd 16.3 mm → ±1 mm 要 ~1016 關：oscar profile 每格 6 關（10k 庫上 ~1100）。
 - 存活率前緣曲線保留為可讀的圖：
