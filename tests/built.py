@@ -18,9 +18,10 @@ def _json(name: str) -> dict:
     return json.loads(path.read_text())
 
 
-def _built(name: str, by: str = "npm run assets") -> Path:
+def _built(name: str, by: str | None = None) -> Path:
     path = ASSETS / name
     if not path.exists():
+        by = by or ("npm run build" if name in ("model.glb", "stewart.xml") else "npm run assets")
         pytest.fail(f"{path} missing: run `{by}` first")
     return path
 

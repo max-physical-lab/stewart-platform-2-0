@@ -28,7 +28,7 @@ from pathlib import Path
 import numpy as np
 
 from design.method.poses import HALF
-from space.cores import count, workers
+from space.cores import count, die_with_parent, workers
 
 from .singular import metrics
 
@@ -70,6 +70,12 @@ def _init() -> None:
     _ctx.update(top=plate_top(ASSETS / "stewart.xml"), box=np.array([[e["min"], e["max"]] for e in ms["extents"]]))
     _ctx.update(err=ERR, sp=Space(rig, Collider(scene), limits, err=ERR), K=K, dyn=Dynamics(K, mech), home=home,
                 ceiling=fixed["tau_max"] * mech.ratio * mech.efficiency)
+
+
+def _start() -> None:
+    """A pool worker's initializer: exits with its parent (space/cores.py), then loads the context."""
+    die_with_parent()
+    _init()
 
 
 def sample(P, pose) -> dict | None:
@@ -160,7 +166,7 @@ def point(job) -> list:
 def volume(a) -> None:
     chunks = [(a.seed * 100003 + k, 500) for k in range((a.volume + 499) // 500)][a.shard[0]::a.shard[1]]
     w0, n = time.perf_counter(), 0
-    with ProcessPoolExecutor(a.workers or workers(), initializer=_init) as ex, a.out.open("w") as f:
+    with ProcessPoolExecutor(a.workers or workers(), initializer=_start) as ex, a.out.open("w") as f:
         for k, rows in enumerate(ex.map(point, chunks)):
             for r in rows:
                 f.write(json.dumps(r) + "\n")
@@ -184,7 +190,7 @@ def main() -> None:
         return volume(a)
     jobs = list(enumerate(directions(a.n, a.seed)))[a.shard[0]::a.shard[1]]
     w0 = time.perf_counter()
-    with ProcessPoolExecutor(a.workers or workers(), initializer=_init) as ex, a.out.open("w") as f:
+    with ProcessPoolExecutor(a.workers or workers(), initializer=_start) as ex, a.out.open("w") as f:
         for r in ex.map(ray, jobs):
             f.write(json.dumps(r) + "\n")
             f.flush()

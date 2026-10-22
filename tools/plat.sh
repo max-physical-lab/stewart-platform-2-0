@@ -5,7 +5,7 @@
 #   plat_os              darwin | linux
 #   plat_ncpu            logical CPUs
 #   plat_pcores          performance cores (Apple Silicon: hw.perflevel0; elsewhere: all CPUs)
-#   plat_pcores_physical the same, physical cores (no SMT); what rtf.sh's quiet threshold counts
+#   plat_pcores_physical the same, physical cores (macOS; Linux: all logical CPUs, as `nproc --all` has no SMT split); what rtf.sh's quiet threshold counts
 #   plat_membytes        physical RAM, bytes
 #   plat_memgb           physical RAM, whole GB (rounded down)
 #   plat_loadavg         the 1-minute load average

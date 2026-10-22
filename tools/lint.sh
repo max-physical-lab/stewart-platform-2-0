@@ -11,6 +11,8 @@
 #                           (npm run lint:all) checks everything: before a sweep, or after changing a
 #                           signature other files call. A fixed hit leaves the baseline when
 #                           `uv run basedpyright --writebaseline` rewrites it.
+#                           It runs with `--group rl` (torch, stable-baselines3: rl/ imports them), so lint is green on a fresh
+#                           checkout; the first run installs the group (~1 GB).
 #
 # All three run, each is timed, the exit status is 1 if any failed. A new Python hit is fixed, not
 # baselined: only a hit the checker gets wrong goes in as `# pyright: ignore[rule]` / `# noqa: Bxxx`, with why.
@@ -33,7 +35,7 @@ step tsc npx --no-install tsc -p tsconfig.json
 step baseline uv run python tools/baseline_guard.py  # empty by rule (tools/baseline_guard.py)
 
 if [ -n "$all" ]; then
-  step basedpyright uv run basedpyright
+  step basedpyright uv run --group rl basedpyright
 else
   base=$(git merge-base HEAD origin/main 2>/dev/null || echo HEAD)
   changed=$( { git diff --name-only --diff-filter=ACMR "$base" -- '*.py'; git ls-files --others --exclude-standard -- '*.py'; } | sort -u)
@@ -41,7 +43,7 @@ else
     echo "lint: basedpyright skipped: no .py changed since $(echo "$base" | cut -c1-8) (npm run lint:all checks everything)" >&2
   else
     # shellcheck disable=SC2086 — paths in this repo have no spaces
-    step basedpyright uv run basedpyright $changed
+    step basedpyright uv run --group rl basedpyright $changed
   fi
 fi
 
