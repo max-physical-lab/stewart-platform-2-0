@@ -26,9 +26,11 @@ CRITIC = 33
 AHEAD = (0.0, 0.1, 0.2, 0.4)  # s
 
 
-def actor(o: np.ndarray, kf, idx, hist: np.ndarray, t_now: np.ndarray, acts: np.ndarray, enc=None, bias: bool = True) -> None:
+def actor(o: np.ndarray, kf, idx, hist: np.ndarray, t_now: np.ndarray, acts: np.ndarray, enc=None, bias: bool = True,
+          aux=None) -> None:
     """o[:, :ACTOR] for envs idx; hist (k, H, 4) [stamp, arrival, x, y] (arrival 0: empty); acts (k, A, 6); enc
-    (pose / box (k, 6), age s (k, 6)) or None (zeros)."""
+    (pose / box (k, 6), age s (k, 6)) or None (zeros); aux (k, 12) in the same slot instead (the residual family's:
+    rl/residual.py, its LQR's u and tilt rate; the encoders are then not seen)."""
     ok = kf.ok[idx]
     x = kf.x[idx]
     o[:, 0:2] = np.where(ok[:, None], x[:, :, 0] / 100, 0)
@@ -43,6 +45,10 @@ def actor(o: np.ndarray, kf, idx, hist: np.ndarray, t_now: np.ndarray, acts: np.
     o[:, 8 + 4 * H:c] = acts.reshape(len(idx), -1)
     if enc is not None:
         o[:, c:c + 6], o[:, c + 6:c + 12] = enc[0], enc[1] / ENC_AGE
+    if aux is not None:
+        if enc is not None:
+            raise ValueError("the encoders' slot holds the residual's aux view: not both")
+        o[:, c:c + 12] = aux
 
 
 def critic(o: np.ndarray, pos, vel, pose_off, box, ep, idx, drive_s, lv, t_now, ou) -> None:

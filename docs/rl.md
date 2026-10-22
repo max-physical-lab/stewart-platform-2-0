@@ -2,12 +2,13 @@
 
 模擬訓練、能搬到實機的策略。全虛擬機（host + 韌體 + 時鐘化 CAN + plant + 相機）是保真度的參考；RL 用一個可批次的模型，對它擬合、對它驗證，並以「離物理上限多遠」而非通過率衡量。
 
-## 設計原則：與 LQR 完全去耦（使用者規則，2026-10-21）
+## 設計原則：與 LQR 去耦，殘差臂例外（使用者規則 2026-10-21；2026-10-22 修訂）
 
-- RL 堆疊只依賴物理（plant 的擬合）、驅動模型、感測／主機 I/O、安全盾。**不**做 LQR 殘差、不做行為複製、不用 LQR 衍生的動作族；`rl/` 不 import `balance/control.py`、不抄它的常數（SLEW、LIFT、S_MIN、煞車規則）。
-- LQR 只出現在基準：`rl/baselines.py`（Balancer 原封不動當尺）、`rl/evaluate.py`（全機成對）。
+- RL 預設堆疊只依賴物理（plant 的擬合）、驅動模型、感測／主機 I/O、安全盾。不做行為複製（只當診斷）、不用 LQR 衍生的動作族；預設路徑不 import `balance/control.py`、不抄它的常數（SLEW、LIFT、S_MIN、煞車規則）。
+- **2026-10-22 使用者決定（推翻 10-21 的「不做 LQR 殘差」）：全權限的 LQR 殘差 RL 是可能的突破口，不只是診斷**（原話：「要改 不要限制可能性；把高自由度的residual RL視為一個可能的突破口」）。依據是精度拆解：LQR 的 x/y 位移是繞球樞點的補償 c·θ（`balance/control.py` pivot），沒有任何 RL actor 學到；殘差臂從 LQR 出發，直接保有它。設計（Silver et al. 2018 Residual Policy Learning；Johannink et al. 2019）：`action: "res"`（`rl/residual.py`）每個主機 tick（800 Hz，Balancer 的原生速率，吃 env 自己的濾波估計）設定點 = clip(clip(u_LQR/BOX) + a·RES_SCALE)·BOX，u_LQR 在 Balancer 自己的 slew／煞車／上限規則之後，殘差加在盾之前，LQR 的限制不約束 RL；RES_SCALE = 2 箱：箱內任一 u 到箱內任一姿態都只要 |a| ≤ 1（1 箱到不了對側）。盾只罰殘差造成的裁切。動作頭權重與偏置歸零（`rl/sb3.py zero_head`）：第 0 步就是原生速率的 LQR（逐位元相等，`tests/test_rl_residual.py`）；σ 從小開始（0.05）；`critic_warmup` 步只更新 value（actor 與 σ 凍結，`rl/overlap.py`），免得隨機 critic 毀掉好起點。actor 另看 u_LQR 與 Balancer 的 w/w_cap（佔 enc 的觀測槽，res 不看編碼器）。主機端 `RLResidual`（Python Balancer + 同樣的合成，逐 tick 對 env 到 1e-9）。基準多一條 `lqr_native`（res env、零殘差 = 原生速率的 LQR）；頭條是 res − LQR 與 res − lqr_native 的成對遺憾（benign／前緣分開）、存活率，CI 不跨 0 才算。
+- 其他臂：LQR 只出現在基準：`rl/baselines.py`（Balancer 原封不動當尺，100 Hz）、`rl/evaluate.py`（全機成對）、`rl/frontier.py RES_LQR`。
 - 傾斜速率動作族（phase 1 的 Balancer 姿態族與其包裝）保留為**具名消融**（`rl/tilt.py`，自己的設定值，RL 預設路徑不讀）。
-- 可訓練性靠課程、只有任務的獎勵、物理單位正規化、大批次，不靠控制器形狀的包裝。
+- 可訓練性靠課程、只有任務的獎勵、物理單位正規化、大批次，不靠控制器形狀的包裝（殘差臂除外）。
 
 ## 第一原理
 

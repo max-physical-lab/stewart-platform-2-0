@@ -26,6 +26,7 @@ from .disturb import FAMILIES, Levels
 from .regret import paired, scores
 
 BINS = (0.0, 5.0, 10.0, 20.0, 40.0, np.inf)
+RES_LQR = {"action": "res", "enc": False, "hold": "foh"}  # the LQR at its native rate (800 Hz): a zero residual (rl/residual.py)
 HELD_OUT = "sine"
 EVAL_PER_CELL = 8  # the benchmark's levels per cell: never trained on (rl/train.py, rl/ars.py); a smaller per_cell (a
 # profile's in-training evaluation) takes a subset of them (evalset is nested)
@@ -138,6 +139,7 @@ def main(argv=None) -> None:
     a = ap.parse_args(argv)
     if a.per_cell > EVAL_PER_CELL:
         raise SystemExit(f"--per-cell {a.per_cell}: the training pool excludes only {EVAL_PER_CELL} per cell")
+    from .baselines import Hold
     from .policy import Actor
 
     law = L.load()
@@ -150,18 +152,21 @@ def main(argv=None) -> None:
         name, _, path = spec.rpartition("=")
         act = Actor.load(Path(path)).check(law)
         key = name or ("rl" if len(a.actor) == 1 else Path(path).parent.name)
-        if key in pols or key in ("lqr", "hold"):
+        if key in pols or key in ("lqr", "lqr_native", "hold"):
             raise SystemExit(f"actor name {key!r} is taken: name it (--actor NAME=PATH)")
         pols[key] = (lambda env, act=act: act, act.env_kw())
     if a.lqr:
         from .baselines import LQR
         pols["lqr"] = (LQR, {})
-    from .baselines import Hold
+        if any(kw["action"] == "res" for _, kw in pols.values()):  # the LQR at its native rate: a zero residual
+            pols["lqr_native"] = (lambda env: Hold(), RES_LQR)
     pols["hold"] = (lambda env: Hold(), {})
     for name, (mk, kw) in pols.items():
         out[name] = report(mc, run(mk, ev, law, a.threads, **kw).result, lv.family[idx])
     names = list(pols)[:len(a.actor)]
     out["paired"] = {**({f"{n}-lqr": paired(mc, out[n]["levels"], out["lqr"]["levels"]) for n in names} if a.lqr else {}),
+                     **({f"{n}-lqr_native": paired(mc, out[n]["levels"], out["lqr_native"]["levels"]) for n in names}
+                        if "lqr_native" in out else {}),
                      **{f"{n}-{names[0]}": paired(mc, out[n]["levels"], out[names[0]]["levels"]) for n in names[1:]}}
     path = a.o or (Path(a.actor[0].rpartition("=")[2]).parent / "frontier.json" if a.actor else L.LAW.parent / "frontier.json")
     path.write_text(json.dumps(out, indent=1))

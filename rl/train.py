@@ -33,13 +33,13 @@ from . import diag, law as L
 from .bank import OUT as BANK, load as load_bank
 from .env import PoseEnv
 from .disturb import FAMILIES
-from .frontier import BINS, EVAL_PER_CELL, HELD_OUT, evalset, report, run as frontier_run
+from .frontier import BINS, EVAL_PER_CELL, HELD_OUT, RES_LQR, evalset, report, run as frontier_run
 from .overlap import AdaptiveLR, LinearLR, OverlapPPO
 from .policy import Actor
 from .profiles import S3, resolve
 from .regret import paired, scores
 from .run import Run
-from .sb3 import AsymPolicy, Vec, actor_weights
+from .sb3 import AsymPolicy, Vec, actor_weights, zero_head
 from .teacher import Teacher
 
 
@@ -65,6 +65,7 @@ class Loop:
         self.t0, self.last_ckpt, self.wall0 = time.time(), time.time(), 0.0
         self.next_eval, self.best = cfg["eval_every"], -np.inf  # best: −(validation regret)
         self.lqr: dict | None = None
+        self.lqrn: dict | None = None  # the residual family's: the LQR at its native rate (rl/frontier.py RES_LQR)
         self.env_kw = {"action": cfg.get("action", "pose"), "tilt": cfg.get("tilt"), "hold": cfg.get("hold", "zoh"),
                        "policy_hz": cfg.get("policy_hz", 100), "enc": cfg.get("enc", True),
                        "expo": cfg.get("expo", 1.0), "obs_bias": cfg.get("obs_bias", True), "pivot_frame": cfg.get("pivot_frame", False)}
@@ -127,6 +128,10 @@ class Loop:
             row.update({"rl_minus_lqr": d["mean"], "rl_minus_lqr_ci": d["ci"], "rl_minus_lqr_iqm": d["iqm"],
                         "p_rl_better": d["better"],
                         **{f"rl_minus_lqr_{k}": v["mean"] for k, v in d["classes"].items()}})
+        if self.lqrn is not None:
+            d = paired(self.ev_mc, c["levels"], self.lqrn)
+            row.update({"rl_minus_lqrn": d["mean"], "rl_minus_lqrn_ci": d["ci"], "p_rl_better_lqrn": d["better"],
+                        **{f"rl_minus_lqrn_{k}": v["mean"] for k, v in d["classes"].items()}})
         self.run.log("frontier", row, model.num_timesteps)
         print(json.dumps(row), flush=True)
         if rv["mean"] is not None and -rv["mean"] > self.best:  # the lowest validation regret
@@ -192,12 +197,14 @@ def main(argv=None) -> None:
     if not base.exists():  # the yardsticks on the same levels and draws, once per run
         from .baselines import LQR, Hold
         out = {}
-        for name, mk in (("lqr", LQR), ("hold", lambda env: Hold())):
-            srv = frontier_run(mk, loop.ev, law, cfg["threads"], cfg["eval_envs"])
+        res = {"lqr_native": (lambda env: Hold(), RES_LQR)} if loop.env_kw["action"] == "res" else {}
+        for name, (mk, kw) in {"lqr": (LQR, {}), "hold": (lambda env: Hold(), {}), **res}.items():
+            srv = frontier_run(mk, loop.ev, law, cfg["threads"], cfg["eval_envs"], **kw)
             out[name] = report(loop.ev_mc, srv.result, loop.ev_fam)
         base.write_text(json.dumps({**out, "stamp": stamp}, indent=1))
         print(json.dumps({k: v["regret"] for k, v in out.items()}), flush=True)
     loop.lqr = json.loads(base.read_text())["lqr"].get("levels")  # the pairing's other side (same levels, draws)
+    loop.lqrn = json.loads(base.read_text()).get("lqr_native", {}).get("levels")
     ck = run.checkpoint()
     if cfg.get("algo", "ppo") == "sac":
         from stable_baselines3 import SAC
@@ -224,7 +231,10 @@ def main(argv=None) -> None:
     if cfg.get("noise_beta"):  # colored exploration (an ablation): β 1 pink
         from .colored import Colored
         model.colored = Colored(cfg["envs"], 2 if cfg.get("action") == "tilt" else 6, cfg["noise_beta"], seed=cfg["seed"])
+    if ck is None and cfg.get("action") == "res":  # the residual starts at the LQR (rl/residual.py)
+        zero_head(model.policy)
     model.std_floor, model.caps, model.std_anneal = cfg.get("std_floor"), cfg.get("caps"), cfg.get("std_anneal")
+    model.critic_warmup = float(cfg.get("critic_warmup", 0.0))  # value-only updates first (rl/overlap.py)
     if cfg.get("kl_target"):  # SB3's load rebuilds lr_schedule: a resumed run takes its lr from the loop's state
         model.lr_schedule = AdaptiveLR((ck[1].get("lr") if ck is not None else None) or cfg["lr"], cfg["kl_target"])
     elif cfg.get("lr_decay"):  # lr → 0 linearly over lr_decay env-steps (set from the step count: resumes exactly)

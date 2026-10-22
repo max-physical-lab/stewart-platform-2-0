@@ -38,6 +38,9 @@ def _init(path: str, mach: dict | None = None) -> None:
 def _rl(nominal, plant, control):
     del nominal, plant, control  # the actor's world is the law's, checked at load
     from host.rate import RATE
+    if _actor["a"].action == "res":
+        from .residual import RLResidual
+        return RLResidual(_actor["a"], RATE, _actor["law"])
     return RLPose(_actor["a"], RATE, _actor["law"])
 
 

@@ -55,6 +55,12 @@ if PER * POLICY_HZ != RATE:
     raise ValueError(f"host rate {RATE} Hz is not a multiple of the policy's {POLICY_HZ} Hz")
 
 
+def setup(box: np.ndarray, tilt: dict | None) -> tuple[float, float, float, float]:
+    """rl/env.py PoseEnv's tilt-family settings: sin cap, slew, lift, s_min (`tilt` overrides slew, lift, s_min, cap)."""
+    t = {"slew": SLEW, "lift": LIFT, "s_min": S_MIN, "cap": float(min(box[3], box[4])), **(tilt or {})}
+    return float(np.sin(np.radians(t["cap"]))), float(t["slew"]), float(t["lift"]), float(t["s_min"])
+
+
 @numba.njit(cache=True, inline="always")
 def advance(n, w, a0, a1, s, dt, cap_sin, slew, lift, s_min):
     """One host tick of one env: n (2,), w (2,) in place, from the action (a0, a1), the ball s mm from the center."""
