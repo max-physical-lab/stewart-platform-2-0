@@ -1,7 +1,7 @@
 # G474 的 F5 送達：每顆驅動器鎖相（韌體規格）
 
 > 2026-10-19。使用者：STM32 的目的是把平順度推到最高（低振動、低噪音）。本檔是 G474 把主機的曲柄角變成 F5 幀的方式，精確到可以照著寫韌體。
-> 模擬實作：`host/fwsend.py`（送達）、`host/fwslots.py`（時槽與匯流排派送）、`host/fwplay.py`（軌跡重建、tick 估計）；比較研究 `host/delivery_study.py`；預算量測 `host/delivery.py`（→ `web/assets/delivery.json` → `host/plan.py`）。
+> 模擬實作：`host/fwsend.py`（送達）、`host/fwslots.py`（時槽與匯流排派送）、`host/fwplay.py`（軌跡重建）、`balance/tickfit.py`（tick 估計）；比較研究 `host/delivery_study.py`；預算量測 `host/delivery.py`（→ `web/assets/delivery.json` → `host/plan.py`）。
 > 未在實機驗證的假設標 ⚠️，彙整在 §7。
 
 ## 0. 結論
@@ -126,7 +126,7 @@ CCR1 ← min(所有 send_at, 計時器, 等回覆的釋放)
 - 串流中失鎖（重開機、0x3D 之後的失聰窗、漏數 tick）：
   1. 該顆退回 800 Hz 計時器（目標仍取軌跡）。
   2. 它的讀取改放在**同匯流排另一顆（已鎖定）的空檔**：在對方空檔前最後一個 F5 送出後立刻送請求，匯流排在對方下一個 F5 之前約 1.75 ms 是安靜的；前一個 tick 起暫停它自己的計時器 F5（否則它驅動器佇列裡還排著一幀，請求會晚一 tick 被服務，回覆落到安靜窗外）。
-  3. 它自己的讀取在外時（≤ ACQUIRE ≈ 1.4 ms），同匯流排的計時器幀等回覆進來再送（10 ms 的讀取對 1.25 ms 的計時器每次都撞同一批幀）。
+  3. 它自己的讀取在外時（≤ ACQUIRE ≈ 1.6 ms，`host/fwsend.py:59`），同匯流排的計時器幀等回覆進來再送（10 ms 的讀取對 1.25 ms 的計時器每次都撞同一批幀）。
   模擬：兩顆失鎖後約 0.1 s 重新鎖定，期間其他驅動器沒有任何一幀遲到。
 
 ### 4.5 失效處理
