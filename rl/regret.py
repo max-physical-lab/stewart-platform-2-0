@@ -2,7 +2,8 @@
 
 On each level a policy's realized margin m_pol is its closest approach to the rim over the episode, min_t (R − |x|)
 (rl/env.py's episode margin; a fall: how far past the rim the ball was at the fall, at most 0); the regret is
-mc − m_pol (rl/bank.py's causal margin: what the best reactive plan keeps). Binary survival is coarse: two
+mc − m_pol (rl/bank.py's causal margin: the event-causal oracle's, with the continuous forcing known ahead and no
+latency: an upper bound, not a reachable controller's). Binary survival is coarse: two
 policies that both keep the ball differ by how much room they left, and a fall by how far it went. Policies are
 compared paired: the same levels and the same DR draws (rl/frontier.py run), their per-level difference
 bootstrapped, overall and per class (CLASSES: benign, the frontier band, infeasible), as the mean, the IQM (Agarwal et

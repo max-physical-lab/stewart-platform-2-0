@@ -7,9 +7,10 @@ and the closed-chain MuJoCo model) streams full-pose setpoints of the kind a
 from jitter to full-box jumps). The platform's response, in crank space, is
 fitted as rl/cascade.py's model: the SERVO42D cascade on each crank (speed
 reference, current loop under its dq ceiling, the F5 target jump), the cranks
-coupled through the crank-space inertia at home (q̈ = M⁻¹(N·J0·α − g)), five
-shared corrections (extra delay, kp, kv, ceiling, inertia) fitted by least
-squares (differential evolution: the cost has several minima and a discrete delay). The reduced RL model (rl/drivekern.py, rl/model.py) runs exactly this.
+coupled through the crank-space inertia at home (q̈ = M⁻¹(η·N·J0·α − g)), four
+shared corrections (extra delay, kp, kv, ceiling; the inertia scale held at 1: BOUNDS) fitted
+(differential evolution: the cost has several minima and a discrete delay). The reduced RL model (rl/drivekern.py,
+rl/model.py) runs the same equations at its own step (0.104 ms against the fit's 0.1 ms: ~4 % apart).
 
     uv run python -m rl.fit [--seeds 3] [--duration 6] [--servo refit.json]
 
@@ -177,7 +178,7 @@ def fit_drive(law: dict, ys: list[dict], workers: int = 1) -> dict:
 
     cost = Cost(law, ys)
     de = differential_evolution(cost, BOUNDS, polish=False, workers=workers,
-                                updating="immediate" if workers == 1 else "deferred", **DE)
+                                updating="deferred", **DE)  # deferred at any worker count: the law does not depend on it
     td = float(de.x[0])
     ls = least_squares(lambda th: cost.res([td, *th]), de.x[1:], bounds=(BOUNDS[1][0], BOUNDS[1][1]), x_scale=0.1, diff_step=1e-2)
     x = np.r_[td, ls.x, 1.0] if ls.cost < de.fun else np.r_[de.x, 1.0]  # the better of the two
@@ -206,16 +207,17 @@ def main(argv=None) -> None:
     mach = L.machine(json.loads(a.servo.read_text()) if a.servo else None)
     t0 = time.time()
     box = excite()
-    if a.runs and a.runs.exists():
+    rec = json.dumps({"machine": mach, "ball": a.ball, "seeds": a.seeds, "duration": a.duration, "box": box.tolist()})
+    if a.runs and a.runs.exists():  # the recordings are of this machine, ball, seeds, duration and excitation, or refused
         z = np.load(a.runs, allow_pickle=True)
-        if "box" not in z or not np.array_equal(z["box"], box):
-            raise RuntimeError(f"{a.runs} was recorded under excitation {z['box'].tolist() if 'box' in z else None}, this region's "
-                               f"is {box.tolist()}: record afresh (another --runs)")
+        if "rec" not in z or str(z["rec"]) != rec:
+            raise RuntimeError(f"{a.runs} was recorded under {str(z['rec']) if 'rec' in z else 'no fingerprint'}, now {rec}: "
+                               "record afresh (another --runs)")
         runs = list(z["runs"])
     else:
         runs = [record(s, a.duration, mach, a.ball) for s in range(a.seeds)]
         if a.runs:
-            np.savez(a.runs, runs=np.array(runs, dtype=object), box=box)
+            np.savez(a.runs, runs=np.array(runs, dtype=object), rec=rec)
     rig = json.loads((L.ASSETS / "rig.json").read_text())
     r0 = runs[0]
     fr = drive_frame(rig, r0["base"], mach["j0"])

@@ -1,7 +1,8 @@
 """The benchmark: paired regret against the oracle (rl/regret.py, the primary score) and survival against its causal
 margin, binned (the readable picture), policy against policy on the same levels and DR draws.
 
-A level's causal margin mc (rl/bank.py) says how much room the best reactive controller has left; the frontier
+A level's causal margin mc (rl/bank.py) is the event-causal oracle's margin (rl/oracle.py causal: the continuous forcing known ahead, every event
+only from its onset, no latency, the authority optimistic): an upper bound on a reactive controller's room, not a controller's; the frontier
 curve is a policy's survival rate per mc bin (BINS, mm), its area the mean over the bins (each bin equally: a
 policy that only survives the easy levels scores low). Levels with mc < 0 (no reactive controller survives
 them) score damage only: the mean of how far past the rim the ball got (the closest-approach shortfall). The

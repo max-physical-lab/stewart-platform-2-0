@@ -134,3 +134,32 @@ def test_the_tie_break_moves_the_margin_within_its_bound():
         for b in (30, 60, 100):
             tied = solve(acc, kick, [0, 0], [0, 0], AU, Ball(), handover=b)["m"]
             assert -1e-6 <= bare - tied <= shift_bound(b, 140.0, bare, AU), (b, bare, tied)
+
+
+def test_each_axis_has_its_own_authority():
+    """Authority per axis (x: the pitch's cap, y: the roll's): a push the x tilt holds, the y tilt (a smaller cap)
+    cannot; swapping the axes anywhere in the program flips both."""
+    au = Authority(cap=(10.0, 2.0), W=(1e4, 1e4), Wdot=(1e7, 1e7), P=(0.0, 0.0), V=(0.0, 0.0), A=(0.0, 0.0))
+    z = np.zeros((200, 3))
+    push = 0.6 * G * np.sin(np.radians(10.0)) / 1.4
+    ax, ay = z.copy(), z.copy()
+    ax[:, 0], ay[:, 1] = push, push
+    assert solve(ax, z, [0, 0], [0, 0], au, GRIP)["m"] > 0
+    assert solve(ay, z, [0, 0], [0, 0], au, GRIP)["m"] < 0
+
+
+def test_a_kick_in_the_air_is_the_whole_dv_and_a_hop_spans_the_pieces():
+    """Horizontal Δv during a hop does not roll (no contact): the whole Δv. airborne(): 2·Δv_z/g from each upward kick."""
+    from rl.oracle import airborne
+
+    kz = np.zeros(100)
+    kz[10] = 0.5 * G * 0.1  # in the air 0.1 s
+    n = int(np.ceil(2 * kz[10] / G / DT))
+    air = airborne(kz)
+    assert np.flatnonzero(air).tolist() == list(range(10, 10 + n + 1))
+    z, k = np.zeros((150, 3)), np.zeros((150, 3))
+    k[0, 0], k[0, 2] = 300.0, 1000.0  # up and sideways at once
+    on = solve(z, k, [0, 0], [0, 0], FAST, GRIP)
+    k2 = k.copy()
+    k2[0, 2] = 0.0  # the same sideways kick on the plate: rolls at Δv/(1 + k)
+    assert on["v"][1, 0] > solve(z, k2, [0, 0], [0, 0], FAST, GRIP)["v"][1, 0] * 1.3

@@ -5,7 +5,8 @@ event-causal (no reaction before an event: the difficulty label the curriculum a
 
 The oracle's authority is the machine's as the env has it: the action box (rl/region.py) for tilt and
 translation, and the drive's limits (rl/cascade.py) mapped to the pose axes: a crank turns at most v_cap/N and
-accelerates at most N·J0·amax·M⁻¹ (its own row, the others idle), so along pose axis i the rate is at most
+accelerates at most Σ_m |M⁻¹|_km·η·N·J0·amax + |M⁻¹g|_k (every drive at its ceiling, gravity helping: `authority`),
+so along pose axis i the rate is at most
 min_k q̇max/|Jq[k, i]| (likewise the acceleration): per axis alone, optimistic for combined moves (the oracle
 bounds what is possible, so optimism is on the safe side of a frontier).
 
@@ -24,6 +25,7 @@ import shutil
 import time
 from concurrent.futures import as_completed
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -43,7 +45,7 @@ RATE, DURATION = 800.0, 10.0
 def authority(law: dict, dr: DRSpec = DRSpec()) -> Authority:
     """The machine's authority per pose axis, an upper bound: the drives at the DR's most favourable draw (ceiling
     + 2σ, inertia − its spread). A crank turns at most v_cap/N; its acceleration, the drives being coupled
-    (q̈ = M⁻¹(N·J0·α − g)), at most Σ_m |M⁻¹|_km·N·J0·α_max + |M⁻¹g|_k (every drive at its ceiling, gravity
+    (q̈ = M⁻¹(η·N·J0·α − g)), at most Σ_m |M⁻¹|_km·η·N·J0·α_max + |M⁻¹g|_k (every drive at its ceiling, gravity
     helping). Along pose axis i alone the rate is at most min_k q̇max_k/|Jq[k, i]| (likewise the acceleration):
     per axis, optimistic for combined moves. x tilts about pitch, y about roll."""
     d = law["drive"]
@@ -138,8 +140,19 @@ def stamp(law: dict, code_hash: str | None = None) -> dict:
     """What the labels depend on: the authority (the law's drive, frame and the region), the ball, the label code
     (code_hash: the one the labels were made with; default the code now). Not the law's own stamp: that hashes the
     fit's whole import closure, so an unrelated commit there would void a bank whose every label is unchanged."""
-    return json.loads(json.dumps({"authority": vars(authority(law)), "ball": vars(ball_of(law)), "box": BOX.tolist(),
-                                  "code": code() if code_hash is None else code_hash}))
+    return _sig({"authority": vars(authority(law)), "ball": vars(ball_of(law)), "box": BOX.tolist(),
+                 "code": code() if code_hash is None else code_hash})
+
+
+def _sig(x: Any) -> Any:
+    """Floats to 9 significant digits, recursively: a stamp compares across machines (BLAS's last bits differ)."""
+    if isinstance(x, dict):
+        return {k: _sig(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_sig(v) for v in x]
+    if isinstance(x, (float, np.floating)):
+        return float(f"{float(x):.9g}")
+    return x.item() if isinstance(x, np.generic) else x
 
 
 def load(path: Path = OUT, law: dict | None = None) -> tuple[Levels, np.ndarray, str]:

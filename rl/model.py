@@ -95,7 +95,9 @@ def home_qpos(m: mujoco.MjModel, base) -> np.ndarray:
 
 def start_state(template: np.ndarray, nq: int, pose: np.ndarray, x0: np.ndarray, v0: np.ndarray, center, lift: float) -> np.ndarray:
     """(k, state) mj state rows (`template`'s layout: time, qpos, qvel, …): the plate at pose (k, 6) (mm, deg), the
-    ball on it at plate-frame x0 (k, 2) mm, `lift` mm above the plate frame, moving at v0 (k, 2) mm/s along it."""
+    ball on it at plate-frame x0 (k, 2) mm, `lift` mm above the plate frame (roll and pitch: yaw, held at 0 by the
+    region, is not applied), moving at v0 (k, 2) mm/s: the plate frame's horizontal block of R·v0 in world x, y (the
+    tilt's small vertical part left out)."""
     k = len(pose)
     S = np.tile(template, (k, 1))
     S[:, 1:7] = pose[:, POSE_OF_JOINT] * SI[POSE_OF_JOINT]

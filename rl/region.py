@@ -1,6 +1,7 @@
 """The RL action's region: a box of poses about home that the shield clamps every action into.
 
-Interim, until the collision stack certifies a box wholesale (certify_box): BOX is checked here by the fast
+The default region is the certified box (space/boxrun.py's web/assets/box.json, REGION "certified"). The interim
+box, before it: BOX was checked here by the fast
 wall's own walks (space/project.py project) from home to each of its 64 corners and 12 face centers and to
 random interior points. A walk that reaches its target certifies the segment (the error balls' cover), so the
 box's skeleton is certified; the interior between the segments is not proven. Corners do not suffice: a
@@ -29,6 +30,7 @@ Units: mm, deg; offsets from home (pose order x y z roll pitch yaw).
 from __future__ import annotations
 
 import argparse
+import hashlib
 import itertools
 import json
 import os
@@ -46,7 +48,8 @@ REGION = os.environ.get("SP2_REGION", "certified")  # the shield's region: "inte
 EXCITE = np.array([12.0, 12.0, 8.0, 15.0, 15.0, 6.0])  # ± about home: the drive fit's excitation's cap (the union of
 # the 2026-10-22 candidate boxes); the excitation itself is excite() (rl/excite.py)
 DELTA_BOX = 0.25  # boxes off the encoders' pose at full action (rl/env.py's "delta" family; rl/policy.py deploys it)
-OVER = 2.0  # the excitation reaches this × the region (the drives' overshoot on full-box jumps: 1.5–3.2×)
+OVER = 2.0  # the excitation reaches this × the region: the delta family overshoots 1.05–1.26× (rl/overshoot.py), the pose
+# family's full-box jumps 1.5–3.3× (2× covers most axes of it)
 POSE = ("x", "y", "z", "roll", "pitch", "yaw")
 OUT = ROOT / "design" / "out" / "rl" / "region.json"
 
@@ -72,7 +75,10 @@ def excite() -> np.ndarray:
     """The drive fit's excitation half-widths: where the plate goes under this region (OVER × CERT, capped by EXCITE).
     Not the union of every candidate: the reduced model's corrections depend on how far it is driven (the linearized
     crank frame; a union fit to 15° gave td 0.7 ms, kp 0.60, ceiling 1.11 against 2.9 ms, 1.25, 2.8 on a 2.75° box)."""
-    return np.minimum(EXCITE, OVER * CERT)
+    ex = np.minimum(EXCITE, OVER * CERT)
+    if (ex < CERT).any():  # EXCITE caps it below the region: the fit would not see where the plate goes
+        raise RuntimeError(f"the excitation {ex.tolist()} does not span the region {CERT.tolist()}: raise EXCITE")
+    return ex
 
 
 def region(kind: str = REGION) -> np.ndarray:
@@ -85,7 +91,13 @@ CERT = region()  # the region's half-widths (mm, deg about the base)
 # box A's (space.boxrun limits 8, 8, 5 mm / 15, 15°; the 2026-10-22 box study: 80 % causally feasible, median mc
 # 92.5 mm against the default limits' 54 %, 49.7 mm) under the delta family's worst stream (rl.overshoot --family delta)
 SHRINK_A = np.array([0.8737, 0.8983, 0.9117, 0.9301, 0.9427, 1.0])
-SHRINK = np.array([float(v) for v in os.environ["SP2_SHRINK"].split(",")]) if os.environ.get("SP2_SHRINK") else SHRINK_A
+SHRINK_A_OF = "5722045388e4c341"  # sha256[:16] of the box.json it was measured in: another box needs its own (SP2_SHRINK)
+if os.environ.get("SP2_SHRINK"):
+    SHRINK = np.array([float(v) for v in os.environ["SP2_SHRINK"].split(",")])
+elif REGION == "certified" and hashlib.sha256(CERTIFIED.read_bytes()).hexdigest()[:16] != SHRINK_A_OF:
+    raise RuntimeError(f"SHRINK_A was measured in another {CERTIFIED.name}: re-measure (rl.overshoot --family delta) or set SP2_SHRINK")
+else:
+    SHRINK = SHRINK_A
 BOX = CERT * SHRINK  # the shield's box: every setpoint inside it
 
 

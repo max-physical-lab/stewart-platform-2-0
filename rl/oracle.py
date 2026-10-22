@@ -10,7 +10,8 @@ translating with acceleration a_p obeys (m(1+k)·ẍ = −m·g_eff·n − m·a_p
 - translation: p, ṗ, a_p, |p| ≤ P, |ṗ| ≤ V, |a_p| ≤ A per axis (the region's box and the drives' limits);
 - an impulse Δv at the ball's centre (the env's: m·Δv over one substep, rl/forcing.py) makes it slide, and friction
   turns it into rolling at Δv/(1 + k) (the angular momentum about the contact point): the plan sees Δv/(1 + k)
-  horizontally from the step it lands (the short slip in between left out); a vertical Δv is a hop;
+  horizontally from the step it lands (the short slip in between left out; in the air, no contact to roll on: the
+  whole Δv); a vertical Δv is a hop, which spans the causal pieces it outlasts;
 - no slip: |ẍ| ≤ μ·g_eff/k (a 16-gon around it), soft: a slack costed SLIP mm of margin per mm/s² (a push the
   plate cannot cancel within friction makes the ball slide: physics, not infeasibility); g_eff ≤ 0 or an upward kick is a hop (2Δv_z/g): the plate has no
   hold on the ball then (its horizontal motion is a_d·(1+k) alone);
@@ -22,8 +23,9 @@ translating with acceleration a_p obeys (m(1+k)·ẍ = −m·g_eff·n − m·a_p
   in [1, 1.5) (equal weights let x and y, or two steps, trade exactly and the tie survives), every cost above
   HiGHS's dual tolerance (one below it is never optimized). Of the margin-optimal plans: the one nearest rest (the
   most room for the next, unknown event; the task reward's aim). The cost: the piece's objective (−m + SLIP·slip)
-  moves by at most `shift_bound` (≤ 0.40 mm for a 10 s piece at R 140, m ≥ 0); simplex and interior point give
-  one label (tests/test_rl_oracle.py). The clairvoyant m has no chain and no tie-break;
+  moves by at most `shift_bound` (≤ 0.40 mm for a 10 s piece at R 140, m ≥ 0); simplex and interior point agree
+  on feasible levels to ~2e-3 mm (tests/test_rl_oracle.py), not exactly, and on an infeasible one by a few mm
+  (−121.9 vs −124.2: docs/rl.md). The clairvoyant m has no chain and no tie-break;
 - the rim: a 32-gon around the disc |x| ≤ R − m (circumscribed: m optimistic by R·(1/cos π/32 − 1) ≤ 0.7 mm).
 The polygons around the disc and the no-slip disc, and the per-axis boxes of rate and acceleration make the
 authority optimistic (rl/bank.py authority: every bound the most favourable the machine and its DR allow). One
@@ -106,23 +108,30 @@ def grid(acc: np.ndarray, kick: np.ndarray, rate: float, dt: float = DT):
     return acc[: T * per].reshape(T, per, 3).mean(1), kick[: T * per].reshape(T, per, 3).sum(1)
 
 
+def airborne(kz: np.ndarray, dt: float = DT) -> np.ndarray:
+    """(T,) the steps the ball is in the air after the upward kicks kz (T,) mm/s: 2·Δv_z/g from each."""
+    hop = np.zeros(len(kz), bool)
+    for t in np.flatnonzero(kz > 0):
+        hop[t: t + int(np.ceil(2 * kz[t] / G / dt)) + 1] = True
+    return hop
+
+
 def solve(acc: np.ndarray, kick: np.ndarray, x0, v0, au: Authority, ball: Ball, dt: float = DT, init: dict | None = None,
-          handover: int | None = None):
+          handover: int | None = None, air: np.ndarray | None = None):
     """Margin m (mm) and the plan for one level on the oracle grid: acc (T, 3) mm/s², kick (T, 3) mm/s; init: the
-    plate's state to start from ({n, p, q, w} (2,) each; default level and still, w the rate before step 0)."""
+    plate's state to start from ({n, p, q, w} (2,) each; default level and still, w the rate before step 0); air (T,)
+    the steps still in the air from kicks before step 0 (rl/oracle.py causal: a hop spans its pieces)."""
     T = len(acc)
     init = init or {k: np.zeros(2) for k in ("n", "p", "q", "w")}
     lim = {"n": np.sin(np.radians(au.cap)), "p": np.asarray(au.P), "q": np.asarray(au.V), "w": np.asarray(au.W)}
     init = {k: np.clip(v, -lim[k], lim[k]) for k, v in init.items()}  # a piece's start from the last's end: within the
     #   bounds the solver met only to its tolerance
     geff = G - acc[:, 2]
-    hop = geff <= 0
-    up = np.flatnonzero(kick[:, 2] > 0)
-    for t in up:  # an upward kick: in the air for 2·Δv_z/g
-        hop[t: t + int(np.ceil(2 * kick[t, 2] / G / dt)) + 1] = True
+    hop = (geff <= 0) | airborne(kick[:, 2], dt) | (np.zeros(T, bool) if air is None else air)  # an upward kick: in the air
     c = (~hop).astype(float)  # the plate's hold on the ball
     ad = np.where(hop[:, None], acc[:, :2] * (1 + ball.k), acc[:, :2])
-    kick = np.c_[kick[:, :2] / (1 + ball.k), kick[:, 2:]]  # the rolling share of a kick at the centre (docstring)
+    # the rolling share of a kick at the centre (docstring); in the air there is no contact to roll on: the whole Δv
+    kick = np.c_[np.where(hop[:, None], kick[:, :2], kick[:, :2] / (1 + ball.k)), kick[:, 2:]]
     # variables: per axis j: x, v, n, p, q (T+1 each), w, a (T each); then m
     nS, nU = T + 1, T
     off = {}
@@ -246,7 +255,8 @@ def causal(cont: np.ndarray, push: np.ndarray, kick: np.ndarray, x0, v0, au: Aut
         known_push = np.where(_push_known(push, b)[:, None], push, 0.0)
         acc = cont + known_push
         k = np.where((np.arange(T) < b)[:, None], kick, 0.0)
-        r = solve(acc[a:], k[a:], x, v, au, ball, dt, state, handover=b - a)
+        air = airborne(np.where(np.arange(T) < a, kick[:, 2], 0.0), dt)[a:]  # a hop from before this piece goes on
+        r = solve(acc[a:], k[a:], x, v, au, ball, dt, state, handover=b - a, air=air)
         if not np.isfinite(r["m"]):
             return {"m": float("nan"), "pieces": len(cuts) - 1}
         n_seg = b - a

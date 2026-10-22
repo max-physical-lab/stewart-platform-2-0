@@ -29,7 +29,6 @@ from pathlib import Path
 from source.closure import code_fingerprint, imports
 
 from . import region
-from .region import BOX
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "web" / "assets"
@@ -73,9 +72,10 @@ def load(path: Path = LAW, check: bool = True) -> dict:
     if check and law["inputs"] != (now := inputs(law.get("machine"), law["ball"])):
         raise RuntimeError(f"{path.name} was fitted on inputs {law['inputs']}, its machine files, overrides and the fit's "
                            f"code hash to {now}: run `uv run python -m rl.fit` (a refit machine needs a refit RL model)")
-    if check and law.get("box") != BOX.tolist():
-        raise RuntimeError(f"{path.name} was fitted in the region {law.get('box')}, the shield's is {BOX.tolist()} (rl/region.py): "
-                           "run `uv run python -m rl.fit` (its excitation spans the region)")
+    if check and law.get("excite") != region.excite().tolist():  # the excitation is the region's (OVER × CERT), not the
+        # shield's box: a SHRINK-only change keeps the law
+        raise RuntimeError(f"{path.name} was fitted under excitation {law.get('excite')}, this region's is "
+                           f"{region.excite().tolist()} (rl/region.py excite): run `uv run python -m rl.fit`")
     return law
 
 
