@@ -76,7 +76,10 @@ def region(kind: str = REGION) -> np.ndarray:
 CERT = region()  # the region's half-widths (mm, deg about the base)
 # per axis: the shield's box inside CERT so the plate, overshooting a jump, stays in CERT (rl/overshoot.py); SP2_SHRINK
 # ("a,b,c,d,e,f") sets it for a candidate region's study
-SHRINK = np.array([float(v) for v in os.environ["SP2_SHRINK"].split(",")]) if os.environ.get("SP2_SHRINK") else np.ones(6)
+# box A's (space.boxrun limits 8, 8, 5 mm / 15, 15°; the 2026-10-22 box study: 80 % causally feasible, median mc
+# 92.5 mm against the default limits' 54 %, 49.7 mm) under the delta family's worst stream (rl.overshoot --family delta)
+SHRINK_A = np.array([0.8737, 0.8983, 0.9117, 0.9301, 0.9427, 1.0])
+SHRINK = np.array([float(v) for v in os.environ["SP2_SHRINK"].split(",")]) if os.environ.get("SP2_SHRINK") else SHRINK_A
 BOX = CERT * SHRINK  # the shield's box: every setpoint inside it
 
 
