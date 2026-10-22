@@ -15,6 +15,13 @@ from __future__ import annotations
 import numpy as np
 
 
+def of_law(law: dict) -> np.ndarray:
+    """(3,) mm: the machine's pivot c = [0, 0, top + (1 + k)·r] off the pose origin (the plate's top, the nominal ball)."""
+    from balance.ball import BALLS
+    b = BALLS[law["ball"]]
+    return np.array([0.0, 0.0, float(law["plate"]["top"]) + (1 + b.k) * b.radius * 1e3])
+
+
 def rotation(rpy: np.ndarray) -> np.ndarray:
     """(k, 3, 3) R = Rz(yaw)·Ry(pitch)·Rx(roll) of (k, 3) deg (balance/kin.py pose_rotation, batched)."""
     r, p, y = np.radians(rpy).T

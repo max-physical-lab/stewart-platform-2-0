@@ -58,7 +58,8 @@ def env_sweep(actor: Actor, law: dict, episodes: int, threads: int) -> dict:
         spec = replace(POINT, **f)
         row = {}
         for who in ("rl", "lqr"):
-            env = PoseEnv(num_envs=64, law=law, dr=spec, seed=5, nthread=threads, teacher=Fixed(0.5))
+            env = PoseEnv(num_envs=64, law=law, dr=spec, seed=5, nthread=threads, teacher=Fixed(0.5),
+                          **(actor.env_kw() if who == "rl" else {}))  # the env the actor was trained in
             row[who] = evaluate(env, actor if who == "rl" else LQR(env), episodes, seed=99)
         out[name] = row
         for who in row:

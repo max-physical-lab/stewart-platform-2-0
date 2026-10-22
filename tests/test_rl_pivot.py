@@ -8,12 +8,12 @@ import numpy as np
 from balance.kin import pose_rotation
 from rl.dr import DRSpec
 from rl.env import PoseEnv
-from rl.pivot import delta, rotation, to_pivot, to_pose
+from rl.pivot import delta, of_law, rotation, to_pivot, to_pose
 from rl.region import DELTA_BOX, box, unit
 from rl.teacher import Fixed
 
 LAW = json.loads((Path(__file__).parent / "rl_law.json").read_text())
-C = np.array([0.0, 0.0, 72.9])
+C = of_law(LAW)  # 72.87 mm
 BOX = box()
 
 
@@ -128,3 +128,16 @@ def test_env_and_host_step_alike_with_the_pivot_and_foh_through_the_clip():
         host = np.array([pol(0.0, {"ok": False}) for _ in range(e.per)])
         np.testing.assert_allclose(e.ring[0, (t0 + np.arange(e.per)) % RING] - e.base, host, atol=1e-9)
     assert e.held[0, 0] == 1.0 and e.held[0, 4] == 1.0  # the second step was clipped in x and pitch
+
+
+def test_the_host_refuses_a_wrong_pivot_or_family():
+    """Actor.check: a pivot-frame actor is the delta family's, about this machine's pivot (rl/pivot.py of_law)."""
+    import pytest
+
+    from rl.policy import Actor
+
+    c = of_law(LAW)
+    assert Actor([(np.zeros((6, 70)), np.zeros(6))], law=LAW["inputs"], action="delta", pivot=c).check(LAW)
+    for kw in ({"action": "pose", "pivot": c}, {"action": "delta", "pivot": c + [0, 0, 1.0]}, {"action": "delta", "pivot": c[:2]}):
+        with pytest.raises(RuntimeError):
+            Actor([(np.zeros((6, 70)), np.zeros(6))], law=LAW["inputs"], **kw).check(LAW)

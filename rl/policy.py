@@ -72,6 +72,11 @@ class Actor:
         if not np.array_equal(self.box, region_box()):
             raise RuntimeError(f"the actor was trained in the region {self.box.tolist()}, the shield's is {region_box().tolist()} (rl/region.py "
                                "REGION): retrain")
+        if self.pivot is not None:  # the pivot frame (rl/pivot.py): the delta family's, about this machine's pivot
+            if self.action != "delta":
+                raise RuntimeError(f"a pivot-frame actor must be the delta family's, not {self.action!r}")
+            if self.pivot.shape != (3,) or not np.allclose(self.pivot, pivot.of_law(law), atol=1e-9):
+                raise RuntimeError(f"the actor's pivot {self.pivot.tolist()} is not the machine's {pivot.of_law(law).tolist()}: retrain")
         return self
 
 

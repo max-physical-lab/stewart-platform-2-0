@@ -117,7 +117,7 @@ class PoseEnv(gym.vector.VectorEnv):
         self.action = action
         self.held, self.sp = np.zeros((B, 6)), np.tile(self.base, (B, 1))  # sp: the last setpoint (the hold's start)
         self.expo, self.obs_bias = float(expo), obs_bias  # obs_bias False: the filter's bias channel zeroed (an ablation)
-        self.pivot_frame, self.pivot = pivot_frame, np.array([0.0, 0.0, self.top + (1 + self.ball.k) * self.rb])  # rl/pivot.py
+        self.pivot_frame, self.pivot = pivot_frame, pivot.of_law(lw)  # rl/pivot.py
         if pivot_frame and action != "delta":  # its cube would not cover the box in the pose family (rl/pivot.py)
             raise ValueError(f"the pivot frame is the delta family's, not {action!r}")
         self.reward = Reward(**(reward or {}))  # rl/reward.py: its terms summed over live env-steps (rl/diag.py drains them)
