@@ -14,7 +14,7 @@ export function el(tag, attrs = {}, ...children) {
   return e;
 }
 
-export const heading = (text) => el('h2', {}, text);
+const heading = (text) => el('h2', {}, text);
 
 // A light control card (look/components.css .card) with a small-caps title.
 export const card = (title, ...children) => el('section', { class: 'card' }, heading(title), ...children);

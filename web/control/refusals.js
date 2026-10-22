@@ -5,7 +5,7 @@
 // is followed (the page takes the host's mode again). A refused stream is moot when this page is no longer in Stream
 // (another page left it: its frame says so) or a mode was just refused (the first target after it): it is judged on
 // the next frame, or LATE_MS on when no frame comes (paused).
-export const ROUTE = {
+const ROUTE = {
   stream: 'target', mode: 'mode', stopScript: 'script', move: 'move', power: 'power', return: 'return', sim: 'pitch',
   'sim.pause': 'pause', 'sim.timescale': 'rate', 'sim.disturb': 'disturb', 'sim.undisturb': 'disturb', 'sim.stream': 'disturb',
 };

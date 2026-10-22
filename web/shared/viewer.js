@@ -24,6 +24,8 @@ import { createRender } from './render.js';
 // model moves: every other frame at 60 Hz (the shadow trails the model by at
 // most a frame); the agent page redraws them with every draw (its captures are exact)
 const SHADOW_MS = 29;
+// home: [az, el (deg), dist (mm)]: view()'s default, and the control page's Home (control/camera.js)
+const HOME_VIEW = [-60, 25, 900];
 
 export function createViewer(container, { coalesce = false } = {}) {
   // alpha: the page's CSS background (light/dark theme) shows through. The
@@ -86,7 +88,7 @@ export function createViewer(container, { coalesce = false } = {}) {
   resize();
 
   // az/el in degrees, az measured from +X toward +Y; dist in mm.
-  function view(az = -60, el = 25, dist = 900, at = null) {
+  function view(az = HOME_VIEW[0], el = HOME_VIEW[1], dist = HOME_VIEW[2], at = null) {
     if (lens) {
       lens = null;
       Object.assign(camera, { fov: 35, near: 1 });
@@ -132,5 +134,5 @@ export function createViewer(container, { coalesce = false } = {}) {
 
   view();
   return { warm, THREE, scene, camera, target, renderer, stage, look, load, view, eye, render, flush, moved: stage.moved,
-    later, addPass: (fn, first = false) => (first ? passes.unshift(fn) : passes.push(fn)) };
+    later, homeView: HOME_VIEW, addPass: (fn, first = false) => (first ? passes.unshift(fn) : passes.push(fn)) };
 }

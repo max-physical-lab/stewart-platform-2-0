@@ -16,7 +16,7 @@
 export const M = 12; // px: the view's margin
 export const G = 10; // px: the gap between two windows side by side
 export const SNAP = 14; // px: how near an edge has to be to take the window
-export const NEAR = 48; // px: how near on the other axis another window has to be to count
+const NEAR = 48; // px: how near on the other axis another window has to be to count
 export const KEEP = 80; // px of a window always in the view
 export const TOP = 56; // px: the top boundary of a view that does not say (the desk measures it: view.top, under the top bar)
 // the top boundary of a view: its measured top (what hangs under the top bar, and G below it), else TOP
@@ -27,7 +27,7 @@ export const bottomOf = (view) => view.bottom ?? view.h - M;
 // One axis: the window at v, len long, in [lo, hi], beside the others ({a, b}:
 // their extent on this axis; along(o): near enough on the other axis).
 // -> {v: where it goes, at: where the guide is} | null (nothing within SNAP)
-export function snapAxis(v, len, lo, hi, others, along = (..._a) => true) {
+function snapAxis(v, len, lo, hi, others, along = (..._a) => true) {
   const c = [{ v: lo + M, at: lo + M }, { v: hi - M - len, at: hi - M }];
   for (const o of others) {
     if (!along(o)) continue;

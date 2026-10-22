@@ -15,7 +15,7 @@
 // or no walls: none asked yet, refused) is not covered, and the host's
 // /api/place answer decides (target.js). TOL ≪ e (1.5 mm, ρ 150: 0.57°): the
 // ball covers it. Pure (tests/wall.test.mjs).
-export const TOL = 1e-9;
+const TOL = 1e-9;
 
 // walls: {pose, lo, hi} (absolute, 6 each: the target asked and the reply's
 // intervals) or null; pose: 6 absolute.

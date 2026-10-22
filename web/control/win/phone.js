@@ -16,7 +16,7 @@ import { cover, detents, dragged, settle } from './sheet.js';
 export const PHONE = '(max-width: 640px), (max-height: 520px)'; // portrait, or a phone on its side
 
 // which windows (win-<id>) each half of the sheet holds, in the order shown
-export const GROUPS = { Control: ['power', 'target', 'script', 'collision', 'pitcher', 'return', 'disturb'],
+const GROUPS = { Control: ['power', 'target', 'script', 'collision', 'pitcher', 'return', 'disturb'],
   Monitor: ['now', 'time', 'tracking', 'drives', 'ball', 'camera'] };
 const KEY = 'stewart.phone';
 

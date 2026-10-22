@@ -9,7 +9,7 @@
 // settles on it (¼, ½, 1×…: a log slider is hard to land on a round number by
 // hand), unless that is past kMax.
 export const LO = -6; // log2: 1/64×
-export const SETTLE = 0.12; // log2 units
+const SETTLE = 0.12; // log2 units
 
 // the ceiling, log2: min(kMax, rtMax) (rtMax null: not measured yet, kMax)
 export const ceiling = (kMax, rtMax) => Math.log2(Math.min(kMax, rtMax ?? kMax));

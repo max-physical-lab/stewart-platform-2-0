@@ -11,7 +11,7 @@
 import { words } from './hostwords.js';
 import { powerView } from './power.js';
 
-export const SETTLED = 0.05; // mm and deg: closer counts as there (the servos' P droop is ~0.02 mm)
+const SETTLED = 0.05; // mm and deg: closer counts as there (the servos' P droop is ~0.02 mm)
 
 const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < SETTLED
   && Math.max(...[3, 4, 5].map((k) => Math.abs(a[k] - b[k]))) < SETTLED;
@@ -19,7 +19,7 @@ const near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < SETTL
 // how far a way out's certification is (host/certify.py Job.state): its stage's percent
 export const wayOut = (c) => (c.percent == null ? '' : `${c.percent} %`);
 
-export function detail(f) {
+function detail(f) {
   if (!f.sim) return `host ${f.host.mode}`;
   return `simulated · real time ×${f.sim.rt.toFixed(2)}${f.sim.behind ? ' (this computer is behind)' : ''}`;
 }
