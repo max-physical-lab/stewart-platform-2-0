@@ -67,7 +67,7 @@ def test_the_host_deploys_the_pivot_step_and_the_actor_carries_its_pivot(tmp_pat
     act = Actor([(np.zeros((6, 70)), out)], law=LAW["inputs"], action="delta", pivot=C)
     act.save(tmp_path / "a.json")
     back = Actor.load(tmp_path / "a.json")
-    assert np.array_equal(back.pivot, C) and back.env_kw()["pivot_frame"]
+    assert back.pivot is not None and np.array_equal(back.pivot, C) and back.env_kw()["pivot_frame"]
     pol = RLPose(back, 800.0, LAW)
     pose = np.array([3.0, -2.0, 1.0, 0.5, -1.5, 0.0])
     pol.see((pose, np.full(6, 0.01)))
