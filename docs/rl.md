@@ -97,6 +97,13 @@ OpenAI-ES，Salimans et al. 2017，同族）在 actor 權重上、確定性 roll
 uv run --group rl python -m rl.ars --actor <run>/actor.json --run design/out/rl/runs/ars [--iters 30 --bank <bank.npz>]
 ```
 
+## 長訓練（2026-10-23，10k 盒 A 庫 9999 關、law 8c20、成對遺憾 vs 原生 LQR）
+
+六臂 60 M 步（r2 獎勵、delta、FOH、無編碼器；評估集 491 關，lqr_native 28.70、100 Hz LQR 28.96：**頭條一律對原生速率的 LQR**，主機實際跑的）：
+- **σ 不是槓桿**：sA（學習 σ、下限 0.02）34.21 [31.7, 36.9]、sB（log 退火 + lr 衰減）34.70、sC（固定 0.1）34.89，CI 互相重疊；long（線性 0.25→0.03）30 M 時 35.5。
+- **PPO 在 ~34–35 封頂後漂移**：long 35.5（30 M）→ 37.8（40 M），piv 36.0 → 38.0；40 M 停掉，兩者以 ~30 M 的驗證最佳為 PPO 參考。樞點座標（piv）沒有比 long 好。
+- **res（LQR 殘差、零頭、critic 暖身）全程貼著 LQR**：28.8 → 28.4 [26.0, 30.9]（30 M）、res-s1 28.85（20 M）：PPO 沒有把殘差推離 LQR。下一步：從 res 做 ARS（return 目標、action-rms 0.1、對 lqr_native 成對）與 WM-BPTT 的殘差臂。
+
 ## 世界模型 + 一階策略學習（`rl/wm/`，2026-10-23 實驗）
 
 依 SuperMimic（Liao, Shao, Long, Zakka, Horowitz, Abbeel, Sreenath，arXiv 2610.28480，CoRL 2026 oral）：學一個可微的確定性世界模型 f_ω，策略經它做短視野 BPTT（SHAC 式 actor–critic，Xu et al. 2022）。動機：差距在 PPO 的最佳化（BC 同網路到 LQR 等級、LQR 拿 RL 自己獎勵多 30 %）；精度要的是耦合方向（x = c·θ），一階梯度直接指過去，不靠逐軸探索；物理是 CPU 瓶頸（`sample`：每臂 ~75 % 在 mujoco + 主機步），MPS 閒著。
