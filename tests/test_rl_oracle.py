@@ -204,3 +204,36 @@ def test_a_hop_outlasts_its_piece():
     hop, conv = flights(kick, Ball())
     assert hop[10:35].all() and not hop[35:].any() and not hop[:10].any()
     assert conv[15:, 0].sum() < 0 and np.isclose(conv[:, 0].sum(), -300.0 * 0.4 / 1.4, rtol=1e-6)
+
+
+def test_a_timed_out_lp_is_solved_by_the_fallback_to_the_same_label(monkeypatch):
+    """TIME_LIMIT 0: every LP times out and FALLBACK (interior point) solves it: the labels are the simplex's within
+    1e-3 mm (the tie-break makes the plan unique)."""
+    from rl import oracle
+    from rl.bank import label_levels
+
+    lv = _eventful()
+    want = label_levels(lv, AU, Ball(), 2.0)
+    monkeypatch.setattr(oracle, "TIME_LIMIT", 0.0)
+    calls, real = [], oracle.linprog
+    monkeypatch.setattr(oracle, "linprog", lambda *a, **k: calls.append(k["method"]) or real(*a, **k))
+    got = label_levels(lv, AU, Ball(), 2.0)
+    assert oracle.FALLBACK in calls
+    np.testing.assert_allclose(got, want, atol=1e-3)
+
+
+def test_the_level_that_hung_the_10k_bank_labels(monkeypatch):
+    """Regression (2026-10-22): the 10k box-A bank's level 9388 kept HiGHS's dual simplex cycling for hours; under the
+    time limit its LPs fall back to interior point and the level labels."""
+    from pathlib import Path
+
+    from rl import oracle
+    from rl.bank import DURATION, label_levels
+    from rl.disturb import Levels
+
+    z = np.load(Path(__file__).parent / "fixtures" / "oracle_hang.npz")
+    lv = Levels(**{k: z[f"lv_{k}"] for k in Levels.__dataclass_fields__})
+    au = Authority(**{k: tuple(z[f"au_{k}"].tolist()) for k in Authority.__dataclass_fields__})
+    ball = Ball(**{k: float(z[f"ball_{k}"]) for k in ("k", "mu", "R")})
+    monkeypatch.setattr(oracle, "TIME_LIMIT", 5.0)
+    assert np.isfinite(label_levels(lv, au, ball, DURATION)).all()
