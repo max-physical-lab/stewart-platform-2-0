@@ -134,7 +134,7 @@ class RLPose:
                 if self.reads is None:
                     raise RuntimeError("a delta actor sets off the encoders' pose and the host gave it no reads")
                 a = np.clip(unit(self.reads[0]) + a * DELTA_BOX if c is None else
-                            unit(pivot.delta(self.reads[0], a, DELTA_BOX * BOX, c))[0], -1.0, 1.0)
+                            unit(pivot.delta(self.reads[0], a, DELTA_BOX * BOX, c, BOX))[0], -1.0, 1.0)
 
             self.acts[:-1], self.acts[-1] = self.acts[1:], a
             self.start, self.goal = self.target.copy(), a * BOX
