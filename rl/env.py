@@ -42,6 +42,7 @@ from .kernels import FRAMES, expose, pose_ticks, truth
 from .kf import Batch
 from .model import POSE_OF_JOINT, SI, SUBSTEPS, ball_of, build, home_qpos, start_state
 from .region import DELTA_BOX, box_of, over, setpoint, unit
+from .belief import Belief
 from .residual import RES_FAMILIES, Residual
 from .reward import TERMS, Reward
 from .teacher import Fixed
@@ -57,7 +58,7 @@ class PoseEnv(gym.vector.VectorEnv):
     def __init__(self, num_envs: int = 64, law: dict | None = None, dr: DRSpec = DRSpec(), seed: int = 0, nthread: int = 1,
                  episode_s: float = EPISODE, teacher=None, action: str = "pose", tilt: dict | None = None,
                  hold: str = "zoh", policy_hz: int = POLICY_HZ, reward: dict | None = None, enc: bool = True,
-                 expo: float = 1.0, obs_bias: bool = True, pivot_frame: bool = False):
+                 expo: float = 1.0, obs_bias: bool = True, pivot_frame: bool = False, belief: str = "lagged"):
         """action "rate": a moves the held setpoint by a·RATE_BOX/POLICY_HZ boxes a step (clipped to the box; the executed action = the
         setpoint / BOX); "delta": the setpoint is the encoders' pose (rl/encoder.py, as the host has it) + a·DELTA_BOX boxes (clipped
         likewise); "tilt": the named ablation (rl/tilt.py: a 2-D tilt rate about the ball's pivot, integrated every tick with its
@@ -124,7 +125,7 @@ class PoseEnv(gym.vector.VectorEnv):
             raise ValueError(f"the pivot frame is the delta family's, not {action!r}; the residual sees no encoders")
         self.res = Residual(self) if action in RES_FAMILIES else None  # rl/residual.py: the LQR every tick + the residual
         self.reward = Reward(**(reward or {}))  # rl/reward.py: its terms summed over live env-steps (rl/diag.py drains them)
-        self.terms, self.nterm = np.zeros(len(TERMS)), 0
+        self.terms, self.nterm, self.bel = np.zeros(len(TERMS)), 0, Belief(self, belief)  # rl/belief.py: the camera's plate
         if action == "tilt":  # the ablation's state (its module is imported only then)
             from .tilt import setup
             self.tilt_args = setup(self.box, tilt)
@@ -158,8 +159,7 @@ class PoseEnv(gym.vector.VectorEnv):
         self.expd[idx], self.ring[idx] = self.base[3:5], self.base
         self.fn[idx], self.hist[idx], self.tick0[idx], self.steps[idx] = 0, 0.0, 0, 0
         self.acts[idx], self.emax[idx], self.ret[idx], self.e2[idx] = 0.0, 0.0, 0.0, 0.0
-        self.held[idx], self.sp[idx] = 0.0, self.base
-        self.tn[idx], self.tw[idx] = 0.0, 0.0
+        self.held[idx], self.sp[idx], self.tn[idx], self.tw[idx] = 0.0, self.base, 0.0, 0.0
         if self.res is not None:
             self.res.reset(idx)
         self.nexp[idx] = self.rng.uniform(0, 1 / self.fps, k)
@@ -167,7 +167,7 @@ class PoseEnv(gym.vector.VectorEnv):
         pose[:, 3:5] += ep.level
         off = (pose - self.base) * np.array([1e-3, 1e-3, 1e-3, *np.radians([1.0, 1.0, 1.0])])
         self.q[idx], self.qd[idx] = off @ self.jq.T, 0.0
-        self.enc.reset(idx, self.q[idx], self.rng)
+        self.bel.reset(self, idx)  # the encoders' (rl/encoder.py) and the camera's belief of the plate (rl/belief.py)
         self.S[idx] = start_state(self.template, self.models[0].nq, pose, lv.x0, lv.v0, self.center, self.top + self.rb)
         self.prev[idx] = self._truth(idx)[0]
 
@@ -232,8 +232,8 @@ class PoseEnv(gym.vector.VectorEnv):
         clock("physics")
         self.S = self.st[:, -1].copy()
         expose(self.st, 1, self.tick0, self.tick / self.sub, self.nexp, self.fps, self.ep.latency, self.ep.stamp,
-               self.noise_mm, self.ep.cam_bias, self.ep.drop, self.rng.uniform(size=(B, 8)), self.law["belief_lag"],
-               self.tick, self.ring, self.center, self.top, self.rb, self.rng.standard_normal((B, 8, 2)), self.fq, self.fn)
+               self.noise_mm, self.ep.cam_bias, self.ep.drop, self.rng.uniform(size=(B, 8)), self.bel.view(self),
+               self.tick, self.bel.cur, self.center, self.top, self.rb, self.rng.standard_normal((B, 8, 2)), self.fq, self.fn)
         clock("camera")
         self.tick0 += self.per
         self.steps += 1

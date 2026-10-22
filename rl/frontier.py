@@ -135,6 +135,8 @@ def main(argv=None) -> None:
     ap.add_argument("--gains", action="append", default=[], metavar="[NAME=]PATH",
                     help="repeatable: an rl/gain.py run's gains.json, the Balancer at 800 Hz with those gains")
     ap.add_argument("--lqr", action="store_true")
+    ap.add_argument("--belief", action="append", default=[], choices=("encoder", "encoder_x"),
+                    help="repeatable, with --lqr: lqr_cone with the camera read through this belief (rl/belief.py)")
     ap.add_argument("--bank", type=Path, help="the level bank (default rl/bank.py OUT)")
     ap.add_argument("--per-cell", type=int, default=EVAL_PER_CELL, help=f"at most {EVAL_PER_CELL} (more would be trained-on levels)")
     ap.add_argument("--threads", type=int, default=4)
@@ -171,6 +173,8 @@ def main(argv=None) -> None:
         pols["lqr"] = (LQR, {})
         pols["lqr_native"] = (lambda env: Hold(), RES_LQR)  # the LQR at its native rate (the host's): the headline's
         pols["lqr_cone"] = (lambda env: Hold(), CONE_LQR)  # and as the host runs it (no box): the real machine's number
+        for b in a.belief:
+            pols[f"lqr_cone_{b}"] = (lambda env: Hold(), {**CONE_LQR, "belief": b})
     pols["hold"] = (lambda env: Hold(), {})
     for name, (mk, kw) in pols.items():
         out[name] = report(mc, run(mk, ev, law, a.threads, **kw).result, lv.family[idx])
@@ -178,7 +182,9 @@ def main(argv=None) -> None:
     out["paired"] = {**({f"{n}-lqr": paired(mc, out[n]["levels"], out["lqr"]["levels"]) for n in names} if a.lqr else {}),
                      **({f"{n}-lqr_native": paired(mc, out[n]["levels"], out["lqr_native"]["levels"]) for n in names}
                         if "lqr_native" in out else {}),
-                     **{f"{n}-{names[0]}": paired(mc, out[n]["levels"], out[names[0]]["levels"]) for n in names[1:]}}
+                     **{f"{n}-{names[0]}": paired(mc, out[n]["levels"], out[names[0]]["levels"]) for n in names[1:]},
+                     **{f"lqr_cone_{b}-lqr_cone": paired(mc, out[f"lqr_cone_{b}"]["levels"], out["lqr_cone"]["levels"])
+                        for b in a.belief if a.lqr}}
     first = (a.actor or a.gains or [None])[0]
     path = a.o or (Path(first.rpartition("=")[2]).parent / "frontier.json" if first else L.LAW.parent / "frontier.json")
     path.write_text(json.dumps(out, indent=1))
