@@ -117,7 +117,7 @@ def drive_frame(rig: dict, base, j0: float | None = None) -> dict:
 def drive_law(fr: dict, mach: dict, gear: float) -> dict:
     """law["drive"] before the fit: the servo at the machine's supply (balance/servo.py), the gear, the rotor, M⁻¹, g."""
     from balance.servo import MACHINE_VDC, RPM, load, with_vdc
-    from host.machine import SPEED_RPM
+    from host.machine import RPM_MAX
 
     from balance.servo import at_j0
 
@@ -127,7 +127,9 @@ def drive_law(fr: dict, mach: dict, gear: float) -> dict:
     if mach["j0"] is not None:  # the ceilings at the machine's rotor, as the plant's (balance/whatif.py set_j0)
         q = at_j0(q, fixed, j0)
     dw, acc, brk = q["dq"]
-    return {"td": q["td"], "kp": q["kp"], "kv": q["kv"], "vcap": SPEED_RPM * RPM, "amax": q["amax"], "dw": dw,
+    # the speed cap is the F5 speed field the machine sends (host/machine.py wired: RPM_MAX), the servo's cap; the field's
+    # range (SPEED_RPM 3000) made the drive 20 % fast in saturation, the fit's kv ×0.48 absorbing it (2026-10-23)
+    return {"td": q["td"], "kp": q["kp"], "kv": q["kv"], "vcap": RPM_MAX * RPM, "amax": q["amax"], "dw": dw,
             "acc": acc, "brk": brk, "minv": np.linalg.inv(np.array(fr["m_q"])).tolist(), "g": fr["g_q"],
             "n_gear": gear, "j0": j0, "eta": fr["eta"], "corr": [0.0, 1, 1, 1, 1]}
 
