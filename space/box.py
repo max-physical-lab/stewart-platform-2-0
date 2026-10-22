@@ -33,6 +33,11 @@ from .project import LADDER, ladder
 from .space import FAST
 
 AXES = ("x", "y", "z", "roll", "pitch", "yaw")
+LIMIT = (8.0, 8.0, 5.0, 15.0, 15.0)  # mm, deg on x y z roll pitch: the faces' caps. A box is a product, so translation
+#   and tilt share the clearance: grown evenly to (25, 25, 25, 12, 12) the faces stopped at ±15.6 mm and pitch ±2.75°.
+#   Balance's sustained authority is tilt (a = g·sinθ/(1+k)); translation buys a transient offset only. Of the
+#   boxes T (3.2³ / 15²), A (these) and B (12, 12, 8 / 12²), each with its own drive fit and shrink, A and T label
+#   80 % of 300 levels causally feasible (median margin 92.5 / 92.2 mm), the even box 54 % (49.7): rl/ chose A
 DEPTH = 6  # splits of a base cell per axis at most (a base cell 64× finer: below e near any wall)
 COVER = 1 + 1e-9  # the float error of the cover's bound (project.py's COVER margin)
 
@@ -157,7 +162,7 @@ class Closer:
         return self.nodes.checks
 
 
-def certify_box(sp, home, axes=AXES[:5], limit=(25, 25, 25, 12, 12), own=True, run=None) -> dict:
+def certify_box(sp, home, axes=AXES[:5], limit=LIMIT, own=True, run=None) -> dict:
     """The box on `axes` around home, grown face by face to at most `limit` (mm, deg, per axis) ->
     {axes, lo, hi (mm, deg from home), faces: {"x-": stop or "limit", ...}, base (half-widths), own, nodes,
     cells}. run: base cells -> [(closed, cells, why)] in order up to the first failing one, and .checks() (space/boxrun.py spreads it over
