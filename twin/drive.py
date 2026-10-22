@@ -23,7 +23,8 @@ import re
 import numpy as np
 
 from .catalog import _srgb
-from .gearbox import _moved, mass_props, register
+from .gearbox import _moved, register
+from .mass import solid_props
 from .step_parts import Part
 
 GROUP = {"motor_pulley": "motor", "intermediate": "intermediate", "output": "output",
@@ -64,7 +65,7 @@ def group_inertia(gparts: list[Part], spec: dict) -> dict:
         for p in gparts:
             if GROUP.get(spec["role"][p.id]) != g:
                 continue
-            v, c, inertia = mass_props(p.solid)
+            v, c, inertia = solid_props(p.solid.wrapped)
             d = np.hypot(*(c[:2] - spec["axes"][axis][:2]))
             vol, mom = vol + v, mom + inertia[2, 2] + v * d ** 2
         out[g] = {"volume_mm3": vol, "I_axis_mm5": mom}

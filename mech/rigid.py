@@ -16,7 +16,6 @@ variant runs on until it has a machine (an MJCF) of its own.
 Unlike the machine (mech/machine.py) every F5 takes effect after a fixed delay
 per leg, on time: no drive clocks, no USB, no firmware. The run starts at rest
 at `home`; motor angles are relative to it (the encoder zero taken there).
-tests/test_mech_rigid.py pins it to the JS on recorded runs.
 """
 
 from __future__ import annotations

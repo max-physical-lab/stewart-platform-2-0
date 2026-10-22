@@ -1,6 +1,5 @@
 """Ball–plate impact and roll-out, closed form and batched (m, s, rad).
 
-- `rebound`: 1-D, a plate moving down at u: the ball's world velocity after.
 - `roll_out`: a ball landing with tangential speed v on a plate tilted up
   by θ along its travel: it slides (Coulomb μ, spin-up until rolling), then
   rolls (decel g·sinθ/(1+k)); the distance up-slope until it stops.
@@ -19,12 +18,6 @@ from __future__ import annotations
 import numpy as np
 
 G = 9.81
-
-
-def rebound(v_in, u, e):
-    """World vertical velocity (up +) after a ball falling at v_in > 0 meets a
-    plate going down at u (≥ 0) with restitution e."""
-    return e * (np.asarray(v_in) - u) - u
 
 
 def roll_out(v, theta, mu, k):

@@ -60,7 +60,6 @@ class Strike:
     C: np.ndarray  # mm (world): the ball's center at the contact
     v_in: np.ndarray  # mm/s
     v_out: np.ndarray  # mm/s
-    w_out: np.ndarray  # rad/s
     sigma_L: float  # mm
     use: dict = field(default_factory=dict)
 
@@ -241,7 +240,7 @@ class Planner:
         w1 = s["w"][0]
         v_arr = arrival(C[None] * 1e-3, v1, w1[None], np.array([tf]), self.ball)[0]
         sl = float(sigma(Vin * 1e-3, np.zeros(3), a, b, u * 1e-3, v_arr, tf, self.law, self.ball, self.sig))
-        return Strike(float(tc), float(tf), pa, pb, ps, ph, th, u, C, Vin, v1[0] * 1e3, w1, sl,
+        return Strike(float(tc), float(tf), pa, pb, ps, ph, th, u, C, Vin, v1[0] * 1e3, sl,
                       dict(zip(LIMITS, R.reshape(-1, len(LIMITS))[order[0]].round(3).tolist())))
 
 

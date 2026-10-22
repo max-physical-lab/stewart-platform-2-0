@@ -46,7 +46,6 @@ from .traj import G_MM, Path, ramp_time
 # keeps the tighter 23° so its baseline and meaning do not move with the trip.
 FOLLOW_ERR = math.radians(23)
 
-ROOT = FPath(__file__).resolve().parent.parent
 LAG = 0.0055  # s: the plate behind its setpoint on the live machine (module doc)
 A_MAX = 30000.0  # mm/s²: planned heave acceleration (stroke(): within V(z), 500 mm/s tracked to 0.31 mm)
 Z_STOP = -20.0  # mm: below this the plate is on the R1 stop (stroke(800, 15000) ended at −20.4)

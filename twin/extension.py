@@ -4,7 +4,7 @@ its motor axis A, and a printed spacer — the output hub's radius, i.e. the
 bore of the output pulley's base bearing — fills the gap from the crank
 hub's old gearbox-side face to its new one. The gearbox stays put. Mounts are
 bolted to the plate afterwards (rig.py), so the plate design (r, beta) keeps
-its meaning; home is re-solved there. Same operation as design/variant.mjs
+its meaning; home is re-solved there. Same operation as the old design/variant.mjs
 extend(), which the design study uses on the built twin.
 
 With a redesigned hub (twin/hub.py, cad/crank_hub.step) the extension is in
@@ -75,7 +75,7 @@ def extend(parts: list[Part], catalog: dict, e: float, hub_r: float, new_hub: Pa
         if hub is None:
             raise ValueError(f"leg {i}: no part legs/leg_{i}/crank/hub")
         # gearbox-side end of the hub along A: a planar face normal to A, so its
-        # vertices carry the extreme (design/variant.mjs takes it from the mesh)
+        # vertices carry the extreme (the old design/variant.mjs took it from the mesh)
         s0 = min(float((np.array([v.X, v.Y, v.Z]) - a_pt) @ a_dir) for v in hub.solid.vertices())
         out = [replace(p, solid=_translated(p.solid, a_dir * e)) if names[p.id].startswith(chain) else p
                for p in out]

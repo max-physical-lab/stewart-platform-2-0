@@ -41,9 +41,9 @@ import numpy as np
 
 from balance.ball import BALLS
 from balance.sensor import CameraSpec
+from space import shard
 from space.cores import workers
 
-from . import shard
 from .reach import INCOMING, OUT, setup
 
 TARGETS = [(d, az) for d in (0.5, 1.0, 1.5, 2.0, 3.0) for az in (180.0, 135.0, 90.0)]
@@ -148,7 +148,7 @@ def main() -> None:
     shard.add(ap)
     ap.add_argument("--balls", nargs="*", default=["golf", "pingpong"])
     ap.add_argument("--incoming", nargs="*", type=int, default=list(range(len(INCOMING))))
-    ap.add_argument("--workers", type=int, default=None)
+    ap.add_argument("-j", "--workers", type=int, default=None)
     ap.add_argument("--throws", type=int, default=1)
     ap.add_argument("--mismatch", action="store_true", help="the truth's contact time ×U(0.6, 1.6): a model-mismatch arm")
     ap.add_argument("--launch", default=None, help="the release drawn around the command (returning/early.py PRIORS)")

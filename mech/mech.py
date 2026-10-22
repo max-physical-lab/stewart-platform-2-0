@@ -19,7 +19,7 @@ axial part of F, at the crank radius, counts); F·A is the axial thrust. e is th
 total extension; the built rig carries rig.crank_extension of it (the rod forces
 are the built rig's); e = 0 is the reference without any spacer.
 Crank swing: crank angle range (deg from zero) over the samples; one motor
-encoder turn covers 360°/N of crank. tests/test_mech_mech.py pins it to the JS.
+encoder turn covers 360°/N of crank.
 """
 
 from __future__ import annotations

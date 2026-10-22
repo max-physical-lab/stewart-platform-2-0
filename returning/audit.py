@@ -21,10 +21,10 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
+from space import shard
 from space.cores import workers
 from space.space import FAST
 
-from . import shard
 from .bench import TARGETS, case_of
 from .reach import INCOMING, OUT, setup
 

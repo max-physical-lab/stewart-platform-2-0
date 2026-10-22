@@ -33,9 +33,9 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 
 from balance.ball import BALLS
+from space import shard
 from space.cores import workers
 
-from . import shard
 from .bench import TOL
 from .early import POLICY, PRIORS, perturb
 from .early import ready as early_ready

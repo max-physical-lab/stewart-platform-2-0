@@ -91,7 +91,7 @@ def run(args) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--workers", type=int, default=None)
+    ap.add_argument("-j", "--workers", type=int, default=None)
     a = ap.parse_args()
     with ProcessPoolExecutor(a.workers or len(CONFIGS), mp.get_context("spawn")) as ex:
         res = list(ex.map(run, CONFIGS))

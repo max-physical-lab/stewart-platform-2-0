@@ -174,7 +174,7 @@ def _space_of(data: dict) -> tuple:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("--workers", type=int, default=None)
+    ap.add_argument("-j", "--workers", type=int, default=None)
     a = ap.parse_args()
     a.workers = workers() if a.workers is None else a.workers  # space/cores.py
     if a.workers < 1:

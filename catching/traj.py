@@ -114,10 +114,6 @@ class Path:
         """After the last segment: cruising from (z, v) at t."""
         return float(self.state[0]), float(self.state[1]), float(self.t)
 
-    def sample(self, dt: float = 1e-4) -> tuple[np.ndarray, np.ndarray]:
-        """(t, (3, T) z, v, acc) from the first segment to the last."""
-        return self.span(self.segs[0].t0, dt)
-
 
 def ease_time(v, a: float):
     """Duration of the quintic from a dock (falling at v, acc −g) to rest

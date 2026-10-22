@@ -67,7 +67,7 @@ def cell(args) -> dict:
     out = run(path, rig, ball, (Rt, x, top), seed=seed, believed=(np.eye(3), x), commit=commit, noise=True)
     if out["pred"] is None:
         return {"h": h, "sensor": sensor, "commit": commit, "level": math.hypot(dx, dy), "err_xy": math.nan, "err_t": math.nan}
-    t_hat, p_hat, v_hat = out["pred"]
+    t_hat, p_hat, _ = out["pred"]
     return {"h": h, "sensor": sensor, "commit": commit, "level": math.hypot(dx, dy), "err_xy": float(np.hypot(*(p_hat[:2] - x[:2] - q[:2]))),
             "err_t": 1e3 * (t_hat - t_true), "lead": out["lead"]}
 

@@ -111,7 +111,7 @@ def main() -> None:
     from catching.machine import assets  # noqa: PLC0415  (motion_space.json as the planner reads it)
 
     ap = argparse.ArgumentParser()
-    ap.add_argument("--workers", type=int, default=None)
+    ap.add_argument("-j", "--workers", type=int, default=None)
     a = ap.parse_args()
     strike = assets()[1]["home"]["strike"]
     L = lines(strike)

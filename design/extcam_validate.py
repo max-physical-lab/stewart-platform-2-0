@@ -23,7 +23,8 @@ import numpy as np
 
 from balance.ball import BALLS
 from balance.camera import Camera
-from balance.extcam import EXT3, RIM_PRESETS, ExtCam, ExtRig, ExtSpec, preset, ring, triangulate
+from balance.extcam import EXT3, RIM_PRESETS, ExtCam, ExtRig, ExtSpec, preset, ring
+from balance.exttri import triangulate
 from balance.plant import ASSETS
 from catching.observe import Onboard, Stereo
 

@@ -27,7 +27,7 @@ from pathlib import Path
 
 import numpy as np
 
-from host.perfab import Side, _base, sign_ci
+from host.perfab import Side, base_checkout, sign_ci
 
 STREAM = [(1, 20.0), (0, 20.0), (2, 15.0), (3, 8.0), (5, 15.0)]  # (axis, amplitude mm | deg): 120 events a period
 RANGES = [[0, 0, 0, 0, 0, 0], [0, 0, 0, 6, -4, 10], None]  # offsets from home (None: zero itself)
@@ -149,7 +149,7 @@ def run(ref: str, rounds: int, work: Path) -> dict:
     tmp = Path(tempfile.mkdtemp(prefix="sp2-wallab-"))
     sides: list = []
     try:
-        root, cmd = _base(ref, work, tmp)
+        root, cmd = base_checkout(ref, work, tmp)
         sides.append(_Side("base", root, cmd))
         sides.append(_Side("work", work, [sys.executable]))
         got: dict = {k: [] for k in ITEMS}

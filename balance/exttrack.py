@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .extcam import ExtRig, ExtSpec, preset, ring, spec_of
+from .extcam import ExtRig, ExtSpec, preset, ring, rodrigues, spec_of
 
 MM = 1e-3
 
@@ -56,8 +56,7 @@ def rotate(w: np.ndarray, R: np.ndarray, dt: float) -> np.ndarray:
     if abs(a) < 1e-12:
         return R
     k = w / np.linalg.norm(w)
-    K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
-    return (np.eye(3) + math.sin(a) * K + (1 - math.cos(a)) * K @ K) @ R
+    return rodrigues(k, a) @ R
 
 
 class PlantSource:

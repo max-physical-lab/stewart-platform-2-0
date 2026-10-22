@@ -34,7 +34,6 @@ design (its BVHs). Output is JSON.stringify's, character for character.
 from __future__ import annotations
 
 import json
-import os
 import sys
 import time
 from pathlib import Path
@@ -43,6 +42,7 @@ from space.jsjson import fixed, number, stringify
 
 from .cli import OUT, design_key, read_results, value_range
 from .coverage import COVERAGE, directions, evaluate, reclassify
+from .method.pool import default_size
 from .method.poses import reach_poses, task_poses
 from .studypool import run_pool
 
@@ -106,7 +106,7 @@ def _safe(design: dict) -> dict:
 
 
 def parse(argv: list) -> dict:
-    a = {"e": "", "workers": str(max(1, (os.cpu_count() or 2) - 1)), "out": "study", "dirs": "20", "seed": "11",
+    a = {"e": "", "workers": str(default_size()), "out": "study", "dirs": "20", "seed": "11",
          "refine": "3", "coverage": "1", "full": "1", "home-only": "0", "reuse": "", "radius": ""}
     for i in range(0, len(argv), 2):
         k = argv[i].removeprefix("--")

@@ -39,6 +39,7 @@ from balance.extvis import POSTS, PLATE_TOP
 
 from .extcam_sim import jsonable, run
 from .extcam_throws import Z_CATCH, drops, plate, returns, sides
+from .select import pareto
 
 OUT = FPath(__file__).resolve().parent / "out" / "extcam"
 CAP = 0.4  # s: lead beyond this is not worth more
@@ -152,15 +153,6 @@ def job(lay: Layout) -> dict:
     return {"layout": asdict(lay), "label": lay.label(), **evaluate(lay), **flags(lay.rig(), lay)}
 
 
-def pareto(rows: list[dict]) -> list[dict]:
-    keys = (("L", 1), ("touch_mm", -1), ("near", 1), ("tilt", 1))
-    front = []
-    for a in rows:
-        if not any(all(b[k] * s >= a[k] * s for k, s in keys) and any(b[k] * s > a[k] * s for k, s in keys) for b in rows):
-            front.append(a)
-    return front
-
-
 def as_layout(d: dict) -> Layout:
     return Layout(**{**d, "elev": tuple(d["elev"])})
 
@@ -236,7 +228,7 @@ def main() -> None:
                   ("search best, listed mode", next(r for r in feasible if r["layout"]["mode"] == "1280x960@120"))]
         chosen += [(f"preset {nm}", r) for nm, r in picks.items()]
         sens = list(ex.map(sensitivity, [as_layout(r["layout"]) for _, r in chosen], [a.sens] * len(chosen)))
-    front = pareto(feasible)
+    front = pareto(feasible, keys=(("L", 1), ("touch_mm", -1), ("near", 1), ("tilt", 1)))
     (OUT / "layouts.json").write_text(json.dumps({"rows": rows, "ref": ref, "fixed_ring": fixed, "chosen": chosen, "sens": sens,
                                                   "pareto": [r["label"] for r in front]}, indent=1, default=jsonable))
     md = ["| what | layout | J | lead L | F100 | near | tilt | touch σ mm | USB buses | post° | glare |", "|---|---|---|---|---|---|---|---|---|---|---|"]

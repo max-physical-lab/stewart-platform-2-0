@@ -32,17 +32,11 @@ from __future__ import annotations
 
 import numpy as np
 
-from space.kin import DEG, apply
+from balance.kin import euler_rates
+from space.kin import apply
 
 L = 0.1  # m: the wrench's characteristic length (design/coverage.py's 100 mm)
 MM = 1e-3
-
-
-def euler_rates(pose) -> np.ndarray:
-    """E (3×3): ω = E · d[roll, pitch, yaw]/dt (rad/s) for R = Rz(yaw)·Ry(pitch)·Rx(roll)."""
-    _, p, y = np.asarray(pose, float)[3:] * DEG
-    cy, sy, cp, sp = np.cos(y), np.sin(y), np.cos(p), np.sin(p)
-    return np.array([[cy * cp, -sy, 0.0], [sy * cp, cy, 0.0], [-sp, 0.0, 1.0]])
 
 
 def geometry(P, r, pose) -> dict:
@@ -106,7 +100,7 @@ def metrics(P, r, pose, k_crank: float | None = None, Mq=None, top: float | None
     tau_axis = np.abs(B[:, None] * np.linalg.inv(A.T)).max(0)  # per 1 N / 1 N·m along each axis
     crank = np.linalg.norm(g["lower"] - g["pivot"], axis=-1)
     E = np.eye(6)
-    E[3:, 3:] = euler_rates(pose)
+    E[3:, 3:] = euler_rates(*np.asarray(pose, float)[3:])
     Jp = tr["Jq"] @ E  # dq/d(pose) in SI with Euler rates (mech/dynamics.py's Jq)
     Jn = Jp @ np.diag([MM, MM, MM, *[1 / (L / MM)] * 3])  # rad per mm; per mm of arc at L (design/coverage.py)
     sj = np.linalg.svd(Jn, compute_uv=False)
