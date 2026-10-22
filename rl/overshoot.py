@@ -20,7 +20,9 @@ driving full-on toward the targets above, a = clip((target − read)/DELTA_BOX, 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -30,7 +32,7 @@ from .cascade import constants
 from .dr import DRSpec, episode
 from .drivekern import RING, drive, frame, no_reads
 from .model import POSE_OF_JOINT, SI, SUBSTEPS
-from .region import DELTA_BOX, box, cert, from_pose, setpoint, shrink, unit
+from .region import DELTA_BOX, box, cert, certified_path, from_pose, setpoint, shrink, shrink_path, unit
 
 POLICY_HZ = 100
 OUT = L.LAW.parent / "overshoot.json"
@@ -93,6 +95,28 @@ def measure(law: dict, envs: int = 256, seconds: float = 10.0, seed: int = 0, ho
             "inside": bool((ratio <= 1.0).all()), "envs": envs, "seconds": seconds, "hold_s": list(hold), "family": family}
 
 
+def fix(law: dict, envs: int, seconds: float, hold: tuple, family: str, tol: float = 0.01, iters: int = 6) -> dict:
+    """SHRINK's fixed point: measure, set each axis's SHRINK × 1/over_cert (the plate's worst over CERT), until every
+    over_cert is within tol of 1 (the law is SHRINK's: its excitation is the region's, rl/region.py excite); writes the
+    box's sidecar (rl/region.py shrink_path) with the measurement and what it was measured under."""
+    cur, rep, n = shrink().copy(), {}, 0
+    for n in range(1, iters + 1):
+        os.environ["SP2_SHRINK"] = ",".join(f"{v:.6f}" for v in cur)
+        rep = measure(law, envs, seconds, hold=hold, family=family)
+        over = np.asarray(rep["over_cert"])
+        live = cert() > 0
+        if np.all(np.abs(over[live] - 1.0) <= tol) or n == iters:  # (cur is what rep measured)
+            break
+        cur = np.where(live, cur / np.where(over > 0, over, 1.0), cur)
+    os.environ.pop("SP2_SHRINK")
+    path = certified_path()
+    side = {"shrink": [round(float(v), 6) for v in cur], "of": hashlib.sha256(path.read_bytes()).hexdigest()[:16],
+            "over_cert": rep["over_cert"], "iterations": n, "converged": bool(np.all(np.abs(np.asarray(rep["over_cert"])[cert() > 0] - 1) <= tol)),
+            "family": family, "envs": envs, "seconds": seconds, "hold_s": list(hold), "law": law["inputs"]}
+    shrink_path(path).write_text(json.dumps(side, indent=1))
+    return {**rep, **side}
+
+
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--envs", type=int, default=256)
@@ -100,7 +124,13 @@ def main(argv=None) -> None:
     ap.add_argument("--hold", type=float, nargs=2, default=[0.3, 1.0], help="s: each target held this long (log-uniform)")
     ap.add_argument("--family", default="pose", choices=("pose", "delta"))
     ap.add_argument("-o", type=Path, default=OUT)
+    ap.add_argument("--fix", action="store_true", help="iterate SHRINK to its fixed point and write the box's sidecar")
     a = ap.parse_args(argv)
+    if a.fix:
+        rep = fix(L.load(), a.envs, a.seconds, tuple(a.hold), a.family)
+        a.o.write_text(json.dumps(rep, indent=1))
+        print(json.dumps({k: rep[k] for k in ("shrink", "over_cert", "iterations")}))
+        return
     rep = measure(L.load(), a.envs, a.seconds, hold=tuple(a.hold), family=a.family)
     a.o.write_text(json.dumps(rep, indent=1))
     print(json.dumps(rep))

@@ -71,8 +71,6 @@ def certified(path: Path | None = None) -> np.ndarray:
     if d.get("wall") != "fast" or not d.get("own") or "assumed" not in d:
         raise RuntimeError(f"{path.name}: certified on wall {d.get('wall')!r}, own {d.get('own')!r}: the shield needs the fast "
                            "wall's box with each pose's own error ball (space.boxrun's default)")
-    if d.get("frame", "pose") != "pose":  # a pivot-frame box (space/box.py): its lo/hi are not pose offsets
-        raise RuntimeError(f"{path.name}: a {d['frame']!r}-frame box (pivot {d.get('pivot')}): the shield reads pose boxes only")
     half = np.zeros(6)
     for ax, lo, hi in zip(d["axes"], d["lo"], d["hi"]):
         half[POSE.index(ax)] = min(-lo, hi)
@@ -80,27 +78,16 @@ def certified(path: Path | None = None) -> np.ndarray:
 
 
 def excite() -> np.ndarray:
-    """The drive fit's excitation half-widths: where the plate goes under this region (OVER × CERT, capped by EXCITE).
+    """The drive fit's excitation half-widths, in the region's coordinates (rl/excite.py maps them to poses: a pivot
+    frame's tilts turn about its pivot, as the policies' do): where the plate goes under this region (OVER × CERT,
+    capped by EXCITE).
     Not the union of every candidate: the reduced model's corrections depend on how far it is driven (the linearized
     crank frame; a union fit to 15° gave td 0.7 ms, kp 0.60, ceiling 1.11 against 2.9 ms, 1.25, 2.8 on a 2.75° box)."""
-    c = hull(cert())
+    c = cert()
     ex = np.minimum(EXCITE, OVER * c)
     if (ex < c).any():  # EXCITE caps it below the region: the fit would not see where the plate goes
         raise RuntimeError(f"the excitation {ex.tolist()} does not span the region {c.tolist()}: raise EXCITE")
     return ex
-
-
-def hull(half: np.ndarray) -> np.ndarray:
-    """Per pose axis, the largest |offset| of the region's box `half` in the pose frame (where the plate goes; the
-    pose frame's: half itself): translation corners × a 9-point grid of each angle (a shift's extreme in one angle is
-    at 0 of another, not at a corner)."""
-    if not frame().any():
-        return np.asarray(half, float).copy()
-    g = [np.linspace(-h, h, 9) if h > 0 else np.zeros(1) for h in half[3:]]
-    rot = np.stack(np.meshgrid(*g, indexing="ij"), -1).reshape(-1, 3)
-    xyz = np.array(list(itertools.product(*[(-h, h) for h in half[:3]])))
-    u = np.concatenate([np.repeat(xyz, len(rot), 0), np.tile(rot, (len(xyz), 1))], 1)
-    return np.abs(to_pose(u)).max(0)
 
 
 def kind() -> str:
@@ -141,12 +128,26 @@ def shrink() -> np.ndarray:
     return _shrink(kind(), str(certified_path()), os.environ.get("SP2_SHRINK", ""))
 
 
+def shrink_path(path: Path | None = None) -> Path:
+    """The box file's SHRINK sidecar (<stem>.shrink.json: {"shrink": [6], "of": the box's sha256[:16], ...}): the
+    measured SHRINK as data (rl.overshoot's fixed point), not code: writing it leaves the fit's fingerprint, so the law,
+    alone. Box A's is the SHRINK_A constant (measured before the sidecar existed)."""
+    path = path or certified_path()
+    return path.with_name(f"{path.stem}.shrink.json")
+
+
 @functools.cache
 def _shrink(k: str, path: str, env: str) -> np.ndarray:
+    side = shrink_path(Path(path))
     if env:
         out = np.array([float(v) for v in env.split(",")])
     elif k != "certified":
         raise RuntimeError("SHRINK_A is box A's: the interim region needs its own (SP2_SHRINK)")
+    elif side.exists():
+        d = json.loads(side.read_text())
+        if d["of"] != hashlib.sha256(Path(path).read_bytes()).hexdigest()[:16]:
+            raise RuntimeError(f"{side.name} was measured in another {Path(path).name}: re-measure (rl.overshoot --family delta)")
+        out = np.array(d["shrink"], float)
     elif hashlib.sha256(Path(path).read_bytes()).hexdigest()[:16] != SHRINK_A_OF:
         raise RuntimeError(f"SHRINK_A was measured in another {Path(path).name}: re-measure (rl.overshoot --family delta) "
                            "or set SP2_SHRINK")

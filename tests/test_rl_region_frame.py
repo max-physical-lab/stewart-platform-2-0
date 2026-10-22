@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from rl import region
-from rl.region import box, from_pose, hull, setpoint, shift, to_pose, unit
+from rl.region import box, from_pose, setpoint, shift, to_pose, unit
 
 LAW = json.loads((Path(__file__).parent / "rl_law.json").read_text())
 
@@ -32,12 +32,11 @@ def test_the_pose_frame_is_the_identity():
     x = rng.uniform(-1, 1, (32, 6)) * box()
     assert not region.frame().any()
     assert np.array_equal(to_pose(x), x) and np.array_equal(from_pose(x), x)
-    np.testing.assert_array_equal(hull(box()), box())
 
 
 def test_pivot_coordinates_turn_about_the_pivot(pivot_box):
     """A pure tilt u is a rotation about c (R·c + t = c); to_pose and from_pose invert each other; unit and setpoint
-    too inside the box; the hull holds every pose of the box."""
+    too inside the box."""
     from rl.pivot import rotation
 
     c = pivot_box
@@ -49,7 +48,6 @@ def test_pivot_coordinates_turn_about_the_pivot(pivot_box):
     pose = to_pose(tilt)
     np.testing.assert_allclose(np.einsum("kij,j->ki", rotation(pose[:, 3:]), c) + pose[:, :3], np.tile(c, (64, 1)), atol=1e-12)
     np.testing.assert_allclose(setpoint(unit(to_pose(u))), to_pose(u), atol=1e-12)
-    assert (np.abs(to_pose(u)) <= hull(box()) + 1e-9).all()
     np.testing.assert_allclose(shift(np.zeros(3), c), 0.0, atol=0)
 
 
@@ -83,3 +81,31 @@ def test_the_balancer_tilts_inside_the_pivot_box_and_env_and_host_agree(pivot_bo
             np.testing.assert_allclose(e.res.u[0, :2], 0.0, atol=1e-9)  # pure rotation about the ball's pivot
             tilted = max(tilted, float(np.abs(e.res.u[0, 3:5]).max()))
     assert tilted > 0.05  # it did tilt
+
+
+def test_the_excitation_is_in_the_region_s_coordinates(pivot_box):
+    """rl/excite.py: the fit's setpoints are drawn in u (excite() half-widths) and mapped by to_pose: in the pivot
+    frame a tilt turns about the pivot, inside excite() in u."""
+    from rl.excite import stream
+    from rl.region import excite
+
+    home = np.zeros(6)
+    seq = stream(3, 4.0, home, 800.0)
+    u = from_pose(seq - home)
+    assert (np.abs(u) <= excite() + 1e-9).all()
+    assert np.abs(seq[:, :2]).max() > excite()[:2].max()  # the pose's x/y carry the pivot's shift beyond u's
+
+
+def test_shrink_is_data_beside_the_box(pivot_box, monkeypatch):
+    """The box's sidecar (<stem>.shrink.json) sets SHRINK when SP2_SHRINK does not; one of another box is refused."""
+    import hashlib
+
+    side = region.shrink_path()
+    monkeypatch.delenv("SP2_SHRINK")
+    want = [0.9, 0.9, 0.8, 0.95, 0.95, 1.0]
+    side.write_text(json.dumps({"shrink": want, "of": hashlib.sha256(region.certified_path().read_bytes()).hexdigest()[:16]}))
+    np.testing.assert_array_equal(region.shrink(), want)
+    side.write_text(json.dumps({"shrink": want, "of": "0" * 16}))
+    region._shrink.cache_clear()
+    with pytest.raises(RuntimeError):
+        region.shrink()
