@@ -198,12 +198,14 @@ def main(argv=None) -> None:
 
     ref = a.run / "ref.json"
     if not ref.exists():  # the start actor and the LQR on the held-out set (fixed draws: paired with every iterate)
-        from .baselines import LQR
+        from .baselines import LQR, Hold
+        from .frontier import RES_LQR
         lqr = run(LQR, lh, law, a.threads, min(a.envs, len(ho)), HELD_SEED, srv=Tasks(lh, 1, HELD_SEED))
+        nat = play([Hold()], lh, law, RES_LQR, a.threads, a.envs, HELD_SEED).result  # the LQR at the host's rate
         keep: list = []
         st0 = play([start], lh, law, kw, a.threads, a.envs, HELD_SEED, keep).result
         nu = calibrate(actor, base, s, np.concatenate(keep)[:KEEP], a.action_rms) if a.action_rms else a.noise
-        ref.write_text(json.dumps({"start": st0.tolist(), "lqr": lqr.result.tolist(), "noise": nu}))
+        ref.write_text(json.dumps({"start": st0.tolist(), "lqr": lqr.result.tolist(), "lqr_native": nat.tolist(), "noise": nu}))
     R = {k: np.array(v) for k, v in json.loads(ref.read_text()).items() if k != "noise"}
     nu = float(json.loads(ref.read_text())["noise"])
     if best is None:  # the start is the iterate to beat
@@ -222,7 +224,7 @@ def main(argv=None) -> None:
         theta = update(theta, s, d, r[0::2], r[1::2], a.top, a.alpha or nu)
         held = play([actor(theta)], lh, law, kw, a.threads, a.envs, HELD_SEED).result
         sc = scores(mh, held[:, 0], held[:, 1], held[:, 2], BINS)
-        vs = {k: paired(mh, lev(held), lev(R[k])) for k in ("start", "lqr")}
+        vs = {k: paired(mh, lev(held), lev(R[k])) for k in ("start", "lqr", "lqr_native") if k in R}
         row = {"it": it + 1, "train_mean": float(r.mean()), "train_best": float(r.max()), "held_regret": sc["regret"]["mean"],
                "held_rms_benign": sc["rms_classes"]["benign"], "survival": float(held[:, 0].mean()),
                **{f"vs_{k}": [v["mean"], *v["ci"]] for k, v in vs.items()},

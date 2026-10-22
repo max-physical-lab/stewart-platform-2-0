@@ -57,8 +57,8 @@ def res_ticks(r0, r1, box, base, tick0, per, tick, k, kf_lag, expd, ring, fq, fn
     """rl/kernels.py pose_ticks with the Balancer in the tick: frames in, the filter advanced, then the Balancer
     (balance/ctlkernel.py step; without an estimate control.py `_call_py`'s level-off) on the estimate, the setpoint
     clip(u + r·RES_SCALE) into ring (r from r0 to r1 over the step). st (B, 7): a, ie, w, hold; last: its clock (nan:
-    unset, dt 0). u: each env's last tick's u (boxes); charge: the shield's cut per tick, averaged; log (B, per, 7): the
-    estimate it used (ok, pos, vel, bias)."""
+    unset, dt 0). K (B, 4): each env's gains (rl/gain.py tunes them). u: each env's last tick's u (boxes); charge: the
+    shield's cut per tick, averaged; log (B, per, 7): the estimate it used (ok, pos, vel, bias)."""
     B, H = r1.shape[0], hist.shape[1]
     x, ok = kfa[0], kfa[3]
     a_cap, w_cap, i_band, i_speed, i_dwell, guard = ctl[0], ctl[1], ctl[2], ctl[3], ctl[4], ctl[5]
@@ -92,7 +92,7 @@ def res_ticks(r0, r1, box, base, tick0, per, tick, k, kf_lag, expd, ring, fq, fn
             bdt = 0.0 if math.isnan(last[e]) else t - last[e]
             last[e] = t
             if ok[e]:
-                step(K, ref, x[e, :, 0], x[e, :, 1], x[e, :, 2], st[e, 0:2], st[e, 2:4], st[e, 4:6], st[e, 6], bdt, k, a_cap,
+                step(K[e], ref, x[e, :, 0], x[e, :, 1], x[e, :, 2], st[e, 0:2], st[e, 2:4], st[e, 4:6], st[e, 6], bdt, k, a_cap,
                      w_cap, i_band, i_speed, i_dwell, guard, allow, lift, s_min, tilt_max, c, nx[e, 0:2], nx[e, 2:4],
                      nx[e, 4:6], nx[e, 6:7], pose[e])
                 for i in range(7):
@@ -130,10 +130,11 @@ class Residual:
     def __init__(self, env):
         bal = balancer(env.law)
         s = bal.spec
-        self.env, self.K, self.ref, self.c, self.w_cap = env, bal.K, bal.r, bal.c, bal.w_cap
+        self.env, self.ref, self.c, self.w_cap = env, bal.r, bal.c, bal.w_cap
         self.ctl = np.array([bal.a_cap, bal.w_cap, s.i_band, s.i_speed, s.i_dwell, s.guard, s.allow, s.lift, s.s_min,
                              s.tilt_max, s.level], float)
         B = env.num_envs
+        self.K = np.tile(bal.K, (B, 1))  # the LQR's in every env (rl/gain.py sets its own per env)
         self.st, self.nx, self.pose, self.last = np.zeros((B, 7)), np.zeros((B, 7)), np.zeros((B, 6)), np.full(B, np.nan)
         self.r, self.u, self.charge, self.log = np.zeros((B, 6)), np.zeros((B, 6)), np.zeros(B), np.zeros((B, env.per, 7))
 
