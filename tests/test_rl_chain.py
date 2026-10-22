@@ -28,6 +28,8 @@ def test_refit_machine_chain(tmp_path):
     out.write_text(json.dumps(changed))
     with pytest.raises(RuntimeError, match="rl.fit"):
         L.load(out)
-    out.write_text(json.dumps({**law, "box": [1.0] * 6}))  # fitted in another region: its excitation spanned that one
-    with pytest.raises(RuntimeError, match="region"):
+    out.write_text(json.dumps({**law, "excite": [1.0] * 6}))  # fitted under another region's excitation
+    with pytest.raises(RuntimeError, match="excitation"):
         L.load(out)
+    out.write_text(json.dumps({**law, "box": [1.0] * 6}))  # only the shield's box moved (a SHRINK change): the law holds
+    assert L.load(out)["box"] == [1.0] * 6
