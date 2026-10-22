@@ -14,7 +14,7 @@ import numpy as np
 
 from .calibrate import HOME
 from .marker import pose_from_pixels
-from .servo import square
+from .wave import square
 
 # metric -> (relative tolerance, absolute floor): sim and real agree when |a − b| ≤ max(rel·|b|, floor)
 TOL = {"crank_rms_deg": (0.25, 0.02), "crank_max_deg": (0.30, 0.05), "speed_peak": (0.15, 0.2), "plate_rms_mm": (0.30, 0.15),

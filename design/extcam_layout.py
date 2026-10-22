@@ -39,7 +39,7 @@ from balance.extvis import POSTS, PLATE_TOP
 
 from .extcam_sim import jsonable, run
 from .extcam_throws import Z_CATCH, drops, plate, returns, sides
-from .select import pareto
+from .pareto import pareto
 
 OUT = FPath(__file__).resolve().parent / "out" / "extcam"
 CAP = 0.4  # s: lead beyond this is not worth more

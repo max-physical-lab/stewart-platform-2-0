@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from host.worker import Worker
-from tests.session import wait_for
+from tests.helpers import wait_for
 
 
 class Echo:  # the child's state: built there, from this module

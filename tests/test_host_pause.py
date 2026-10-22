@@ -14,7 +14,7 @@ from host.clock import park
 from host.gate import Gate
 from host.live import Live
 from host.server import SESSION, make_app
-from tests.session import wait_for
+from tests.helpers import wait_for
 
 
 def test_the_gate_opens_only_when_watched_and_not_paused_and_close_opens_it():

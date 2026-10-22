@@ -11,7 +11,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from host import clock, report, snapshot
 from host.live import Live
 from host.server import SESSION, make_app
-from tests.session import wait_for
+from tests.helpers import wait_for
 
 
 def _on(live: Live, seconds: float) -> None:

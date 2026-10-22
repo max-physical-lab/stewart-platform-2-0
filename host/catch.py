@@ -48,7 +48,8 @@ from catching.oracle import SETTLED_HOP, STILL
 from catching.plan import flight, path_until, replan
 from catching.traj import Path
 
-from .catchspec import HAND_HOP, CatchSpec
+from .catchspec import CatchSpec
+from .handoff import HAND_HOP
 from .extfeed import CatchTold
 from .flight import Flight, FlightSpec, PlanSurface
 from .modes import Balance

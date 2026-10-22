@@ -89,4 +89,4 @@ runTime（×10 ms）是**到完全停止的總時間**，含加減速：
 
 程式：`bench/tests6.py`（情境）、`bench/gaps.py`（執行）、`bench/metrics4.py`（解碼）、`bench/plots4.py`（圖）。
 
-`autoreport`、`autoreport_load`、`reach`、`reach_stuck`、`rebase` 的 raw 在 repo 內沒有解碼程式（`metrics4.py` 只解 raw／alerts／service_table），§2、§4、§5 的數字是人工讀 raw 得來，無法經 repo 重跑。
+`autoreport`、`autoreport_load`、`reach`、`reach_stuck`、`rebase` 的 raw 在 repo 內沒有解碼程式（`metrics4.py` 只解 raw／service_table），§2、§4、§5 的數字是人工讀 raw 得來，無法經 repo 重跑。

@@ -25,6 +25,7 @@ from balance.servo import MACHINE_VDC, RPM, load, with_vdc
 
 from .calibrate import HOME
 from .cascade import simulate
+from .wave import square
 
 T_MULTI, T_BIG, T_END = 7.0, 14.0, 19.0  # s: the multisine ends, the big squares end, the small squares end
 SINES = ((2.0, 3.0, 0.0, 0.0), (4.6, 0.0, 1.5, 0.0), (7.3, 0.0, 0.0, 1.2), (11.0, 0.0, 0.0, 0.8),
@@ -41,10 +42,6 @@ def excite(t: float, scale: float = 1.0) -> np.ndarray:
     """The pose (mm, deg) streamed at s after the start; `scale` < 1 shrinks it about home (a dry run: it does not reach
     the ceilings, so only the delay and the gains are fitted from it)."""
     return HOME + scale * (_excite(t) - HOME)
-
-
-def square(t: float, period: float) -> float:
-    return 1.0 if (t // (period / 2)) % 2 == 0 else -1.0
 
 
 def _excite(t: float) -> np.ndarray:

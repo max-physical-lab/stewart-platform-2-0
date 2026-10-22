@@ -23,7 +23,7 @@ from typing import Any
 
 import numpy as np
 
-from .catchspec import HAND_HOP
+from .handoff import HAND_HOP
 from .flight import Flight
 
 KEEP = 0.12  # s of observations kept to put late ones in order (the under-plate camera is 20 ms late)
