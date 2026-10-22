@@ -21,7 +21,7 @@
 ## 動作與安全盾
 
 - 動作 a ∈ [−1, 1]⁶ → 設定點 base + a·BOX（`rl/region.py`，x y z roll pitch yaw），100 Hz 保持。盾：裁到盒子；執行的動作進 actor 觀測；獎勵按裁掉的量扣。沒有 slew、煞車、θ̈ 上限：**驅動模型是唯一的限制**。
-- **一個介面**：所有使用者（env、oracle 權限、基準、actor）只經 `rl/region.py` 的 `box()`／`unit` 讀區域（用到時才讀、快取；`import rl.*` 不需要盒檔），`REGION` 一行決定來源：`"interim"`（下述）或 `"certified"`（`space/box.py` certify_box 的盒，版本化在 `design/box_A.json`：每軸取 min(−lo, hi) 的對稱半寬，沒認證的軸固定在 home＝0）。actor 記著訓練時的盒子，換盒子就拒（`rl/policy.py`）；關卡庫的標註跟著權限變（`rl/bank.py` 的續跑鍵含權限）。**現用 interim**。
+- **一個介面**：所有使用者（env、oracle 權限、基準、actor）只經 `rl/region.py` 的 `box()`／`unit` 讀區域（用到時才讀、快取；`import rl.*` 不需要盒檔），`SP2_REGION`（`kind()`，用到時讀）決定來源：`"interim"`（下述）或 `"certified"`（`space/box.py` certify_box 的盒，版本化在 `design/box_A.json`：每軸取 min(−lo, hi) 的對稱半寬，沒認證的軸固定在 home＝0）。actor 記著訓練時的盒子，換盒子就拒（`rl/policy.py`）；關卡庫的標註跟著權限變（`rl/bank.py` 的續跑鍵含權限）。**預設 certified**（盒 A）；`cert()`／`shrink()`／`box()` 依當下的 `SP2_REGION`／`SP2_BOX`／`SP2_SHRINK` 快取；interim 沒有自己的 SHRINK，要 `SP2_SHRINK`。
 - **BOX = 12/12/8 mm、8/8/6°**（暫用，待碰撞 session 的 certify_box）：fast wall 從 home 走 64 角 + 12 面心 + 2048 個內部點，2124/2124 走到。**只驗角不夠**：15/15/8 mm、10/10/6° 的盒子 64 角全過，內部 1024 點有 3 個撞（leg–leg rod yoke，傾斜與平移疊加處）：空間不是凸的。部署時主機每 tick 再 project()（`host/wallgate.py`），實機不會離開認證空間。
 - **驅動過衝**（`rl/overshoot.py`，env 自己的驅動模型）：設定點在盒內，板自己會衝出去，大致與跳動成比例：四分之一盒的角跳 1.12–1.25×、整盒角跳（從靜止）1.2–1.5×、對角擺動 1.4–2.0×；0.03–0.5 s 交替的擺動會打氣到 3.5×（全機在 12 mm 盒的整盒跳到 17–20 mm）。**選擇：盾的盒子 = 區域 CERT × SHRINK（每軸，由 rl.overshoot 量），讓「從靜止的角跳與穩定後的對角擺動」連同 DR 時板仍在 CERT 內；更快的打氣不擋，改由獎勵扣（板超出 CERT 的量，以盒計，同裁切）**；部署的每 tick project() 管指令姿態，不管這個過衝：要對任意動作流保證實際姿態，需要預測式安全濾波（以驅動模型預測峰值再收設定點），待做。
 
@@ -31,7 +31,7 @@
 - 現在是 SERVO42D 的級聯（`balance/servo.py`：速度參考 clip(kp·(r − θ), v_cap)、α = kv·(w − ω) 在 dq 天花板內，F5 acc = 0 目標跳），每個曲柄一個，曲柄經 home 的曲柄空間慣量耦合：q̈ = M⁻¹(η·N·J0·α − g)（η = 0.95² = 0.9025 齒輪效率，與 plant 的致動器 gear η·N 相同；M 的電樞帶 η²；`tests/test_rl_drive.py`：靜態下垂 = plant 的 −g/K、無負載轉矩 = plant 的，2026-10-22 前漏了 η，驅動強 1.108×）；設定點經 Jq 線性化（IK 曲率誤差 0.00075 rad rms，訊號的 3 %）。單一無耦合驅動與 `Servo` 逐步相同（< 1e-9 rad，`tests/test_rl_parts.py`）。
 - 五個共用修正（額外延遲、kp、kv、天花板、慣量倍率）在全機上擬合：kp ×0.65、有效 kv·ρ ×0.76、有效天花板／慣量 ×0.81（舊數字；見下條的規範對稱）；4 台機器樣本、全姿態激勵（`rl/excite.py`）殘差 7–14 %（最兇的一段 13.9 %）。
 - **慣量倍率固定為 1（規範對稱，不是物理）**：kv、天花板、慣量同乘 s 時 α、它的夾限、1/M⁻¹ 一起乘 s，軌跡只經 g/s 依賴 s，而 g 只有轉矩的 ~2.6 %：一條平谷。只有盒 C 坐在 s ≈ 3（2.86/3.07/3.09），A/B/T 都在 s ≈ 1（A 0.59/1.25/1.32）。**275784b8 的「谷說 g ≈ 3×」是錯的**：g 是曲柄側 N·m、因子 1（Σ g_k·∂q_k/∂z = 12.0 N，在板重 4.3 N 與整個移動質量 15.97 N 之間，`tests/test_rl_drive.py`）。M 是五者中最確定的（CAD 質量＋實測 J0，與 plant 共用），所以釘它；DE 只搜其餘四個。
-- **擬合是 differential evolution**（2026-10-22，`rl/fit.py` `fit_drive`）：成本對延遲以 0.1 ms 一格離散（有限差分沒有梯度）、對其餘四個在飽和處不光滑且多極小。舊的單起點 `least_squares` 停在起點（延遲永遠 0；cert 錄音上成本 13.6，最佳 7.07）；多起點在不同種子間給不同答案（td 2.0 對 2.7 ms）。DE 五個一起搜、兩個種子同一盆地（成本 7.07／7.10：td 2.9 ms、kp ×1.25、kv ×1.9、天花板 ×2.7–2.9、慣量 ×2.5–2.6——天花板與慣量互換，比值穩定 ~1.09），再在該延遲上以 least squares 磨光。**此前所有 law（含 interim 1k 庫與全部消融）用的是延遲 0 的局部解**。測試：已知修正的合成資料能找回（舊單起點找不回）。
+- **擬合是 differential evolution**（2026-10-22，`rl/fit.py` `fit_drive`）：成本對延遲以 0.1 ms 一格離散（有限差分沒有梯度）、對其餘四個在飽和處不光滑且多極小。舊的單起點 `least_squares` 停在起點（延遲永遠 0；cert 錄音上成本 13.6，最佳 7.07）；多起點在不同種子間給不同答案（td 2.0 對 2.7 ms）。DE（當時五個一起搜）兩個種子同一盆地（成本 7.07／7.10：td 2.9 ms、kp ×1.25、kv ×1.9、天花板 ×2.7–2.9、慣量 ×2.5–2.6——天花板與慣量互換：規範對稱，見上條；現在慣量釘 1，DE 搜四個），再在該延遲上以 least squares 磨光其餘三個倍率。DE 一律 `updating="deferred"`：law 與 worker 數無關（測試）。**此前所有 law（含 interim 1k 庫與全部消融）用的是延遲 0 的局部解**。測試：已知修正的合成資料能找回（舊單起點找不回）。
 - **區域 = 盒 A**（2026-10-22 盒子研究：每個候選盒自己的擬合、delta 族過衝迭代 SHRINK、300 關標註）：
   | 盒（boxrun limits x,y,z mm / roll,pitch °） | 認證半寬 | 因果可行 | mc 中位數 |
   |---|---|---|---|
@@ -41,7 +41,7 @@
   | B（12,12,8 / 12,12） | 9.4, 9.4, 6.2 mm / 10.3°, 7.6° | 0.78 | 92.2 |
   平衡的權威是傾斜；C 為了 x/y/z 全範圍把 pitch 擠到 ±2.75°。A 的 SHRINK（delta 族）0.87/0.90/0.91/0.93/0.94，盾盒 5.4/5.6/2.8 mm、9.6°/8.4°；`design/box_A.json` 是 A 的（版本化；重現見 workflow.md：boxrun 預設 limits 已是 A，c9645d90）。A 上擬合的 rel rms 0.15/0.13/0.17（小盒 0.10/0.06/0.11：線性化的曲柄框在 ±9° 傾斜較不準）。
 - **過衝取決於動作族**（`rl.overshoot --family`，2026-10-22，cert 盒 SHRINK 1）：pose 族的角對角全盒跳讓板到 CERT 的 1.5–3.3×（pitch 3.26×、yaw 從 0 耦合到 6.6°：x/y 的跳經驅動飽和把板弄歪，per-axis 縮盒擋不住）；delta 族每步只能離讀到的姿態 0.25 盒，最兇的策略也只到 1.05–1.26×（yaw 0.65°）→ SHRINK 0.8–0.95 而非 0.3–0.66。SHRINK 以 delta 族迭代到不動點（每軸 ×1/over_cert、重擬合、重量）。
-- 擬合的激勵涵蓋 `region.EXCITE`（12, 12, 8 mm、15°, 15°, 6°：候選盒子的聯集，板在任一個下能到的地方含過衝），不只 BOX：一組錄音適用任何候選盒子與 SHRINK；主機到不了的角落它停在可達處，擬合看的是實際送出的。`SP2_BOX` 選盒子檔（law 的章雜湊其位元組），`SP2_REGION` 選 interim／certified。
+- 擬合的激勵是 `region.excite()` = min(`EXCITE`, OVER·cert())（OVER 2：板含過衝能到的地方；`EXCITE` 12, 12, 8 mm、15°, 15°, 6° 只是上限，低於 cert() 就拒）：激勵跟著區域，換盒子要重錄重擬合；只換 SHRINK（`SP2_SHRINK`）law 照用（`law.load` 比的是 excite，不是盾盒；改 `region.py` 的 `SHRINK_A` 常數則改了擬合的程式指紋，law 一樣作廢）。`--runs` 錄音快取帶 law 的 inputs 章（資產、機器、球、擬合程式、區域、seeds、duration）與激勵，任一不同就拒；law 的章也含 seeds／duration。主機到不了的角落它停在可達處，擬合看的是實際送出的。`SP2_BOX` 選盒子檔（law 的章雜湊其位元組），`SP2_REGION` 選 interim／certified。
 - MuJoCo 的板是硬追蹤器（kp = M·ω_t²、kv = 2M·ω_t、ω_t 500 rad/s，目標加速度前饋 M·ẍ），接觸看到真的移動板；球對板的反作用不回饋驅動（46 g 對 ~5 kg 反射慣量）。
 - **保真度**（`rl/fidelity.py`，擬合沒用過的種子）：板姿態誤差 5–13 % 訊號，六個 DOF 比例一致（無符號、單位錯）；開迴路球 0.5／1／2 s 誤差多數 < 1 mm、一段 4–11 mm。
 - 驅動的 DR 是每 env 陣列（kp、kv、天花板、慣量、各曲柄延遲），每回合重抽；MuJoCo 變體只帶球參數。
@@ -49,9 +49,10 @@
 ## 擾動與 oracle（`rl/disturb.py`、`rl/oracle.py`、`rl/bank.py`）
 
 - **關卡** = F(t) 的參數組（固定形狀陣列）：衝量（Poisson）、推（轉向）、OU 頻帶噪聲（0.2–10 Hz）、正弦／chirp、桌面震動（−m·a_b）；3-D；一個難度 d 縮放所有族。OU 的亂數是 counter-based（`rl/crng.py`：splitmix64，(種子, tick) 的純函數），任何後端、任何順序都重播同一個 F(t)。
-- **oracle** = 每關一個 LP（HiGHS，20 ms 格點）：最大化離緣最近距離 m，滿足球動力學、盒子（每軸：x 對 pitch、y 對 roll）、驅動速率／加速度（耦合驅動的上界：Σ|M⁻¹|·N·J0·α_max + |M⁻¹g|，DR 取最有利的一端，經 Jq 映到各軸，偏樂觀）、不滑（軟：每 mm/s² 滑動扣 1 mm 邊際——推力超過摩擦時球就是會滑；計價讓計劃滑動處的 m 低於免費滑動的最佳）、跳；緣用外接 32 邊形（m 樂觀 ≤ 0.7 mm）。**衝量**：env 在球心施 m·Δv（一個子步），球先滑、摩擦把它轉成 Δv/(1+k) 的滾動；oracle 照這個（env 211.5 vs oracle 214.3 mm/s，300 mm/s 的踢；舊標註當 300：衝量關被標難約 1.4×，`tests/test_rl_oracle.py`）。關卡庫帶章（law、BOX、標註程式碼含 crng/dr），train 與 frontier 不符就拒；保留族不進任何抽樣路徑（anchor 亦然）；評估關卡從不訓練，最佳 actor 以「評估關卡去掉保留族」的面積（area_val）選，保留族是測試。
+- **oracle** = 每關一個 LP（HiGHS，20 ms 格點）：最大化離緣最近距離 m，滿足球動力學、盒子（每軸：x 對 pitch、y 對 roll）、驅動速率／加速度（耦合驅動的上界：Σ|M⁻¹|·η·N·J0·α_max + |M⁻¹g|，DR 取最有利的一端，經 Jq 映到各軸，偏樂觀）、不滑（軟：每 mm/s² 滑動扣 1 mm 邊際——推力超過摩擦時球就是會滑；計價讓計劃滑動處的 m 低於免費滑動的最佳）、跳；緣用外接 32 邊形（m 樂觀 ≤ 0.7 mm）。**衝量**：env 在球心施 m·Δv（一個子步），球先滑、摩擦把它轉成 Δv/(1+k) 的滾動；oracle 照這個（env 211.5 vs oracle 214.3 mm/s，300 mm/s 的踢；舊標註當 300：衝量關被標難約 1.4×，`tests/test_rl_oracle.py`）。關卡庫帶章（law、BOX、標註程式碼含 crng/dr），train 與 frontier 不符就拒；保留族不進任何抽樣路徑（anchor 亦然）；評估關卡從不訓練，最佳 actor 以「評估關卡去掉保留族」的面積（area_val）選，保留族是測試。
 - **兩個邊際**：m（**先知**，主 session 的規格）會為已知要來的踢預先把球往上游送：726 mm/s 的踢在 0.5 s 時，先知 +96 mm、反應式閉式解 −130 mm——太鬆，幾乎每關都「可行」。mc（**事件因果**）在每個衝量／推的開始重規劃、事件發生前不反應：同一踢 −137.5 mm（多出的是驅動速率限制），300 mm/s 為 +90.9 mm 對閉式 93.8 mm。**課程與前緣都用 mc**。
 - **mc 曾隨求解器而變（舊的因果標註沒有良好定義）**：每段的邊際最佳解不唯一（m 是時間上的最小值，過了那一刻計劃就自由；許多傾斜／平移的組合給同一個球加速度），而段尾就是下一段的起點，所以 mc 取決於求解器挑哪個頂點：10 s 關卡單純形 vs 內點 −220.8 vs −54.4、91.4 vs 81.3、−39.6 vs −3.6 mm（後者連可行與否都翻）。**修法**：每段 LP 加 EPS·Σ w·|z|，只罩標註讀到的量（到交接點的球路徑、交接的整個狀態 x v n p q w），權重加固定抖動（等權會讓 x/y 或兩步剛好互換而仍平手）且都高於 HiGHS 的對偶容差：同關 −121.9 vs −124.2（不可行關）、95.49 = 95.49、94.85 = 94.85、16.098 vs 16.100 mm；目標的偏移 ≤ `shift_bound`（10 s、R 140：0.40 mm，有測試）；每關 ~20 s（純 LP ~15）。內點不比單純形快（14 vs 15 s），方法不變。
+- **球離板**（`rl/hop.py`，對 env 的 MuJoCo 球量過，2026-10-22）：向上衝量 Δv_z 飛 τ0 = 2Δv_z/g，再以恢復係數 e（golf 0.8）彈跳，共 τ0/(1 − e)；第一段飛行不到一格（20 ms）不算跳（env 的軟接觸吃掉 ~50 mm/s，只升 0.04 mm）。離板時水平衝量是整個 Δv，彈跳的各次接觸把它轉成滾動 Δv/(1 + k)（份額每次 ×e²）；跨因果段的飛行接著算。測試：kz 0／1e-3／1／50／200／500 mm/s 的水平速度與 env 在 0.12／0.21／0.42 s 差 < 35 mm/s、終值 < 3 %。
 - 驗證：零擾動 m = 140；衝量對 v²/2a（一格內）；穩定推超過傾斜權限 → m < 0；因果 oracle 不能預先移位（`tests/test_rl_oracle.py`）。
 
 ## 課程（`rl/teacher.py`）
@@ -85,7 +86,7 @@ PPO 的每個旋鈕只買 2–3 mm（σ 退火 −2.7、bias 通道 −1.6），
 所以直接對它做零階搜尋：**ARS-V1-t**（Mania et al. 2018；不做觀測白化：起點 actor 的輸入尺度已訓練好；
 OpenAI-ES，Salimans et al. 2017，同族）在 actor 權重上、確定性 rollout。仍是去耦的：目標只有任務本身。
 
-- 方向：對稱 θ ± ν·s_l·δ，N 32、取 max(r+, r−) 前 b 16、步長 α 0.02、ν 0.02（s_l = 該層權重的 std，bias 共用）；**只動最後兩層**（便宜、安全；`--layers`）。
+- 方向：對稱 θ ± ν·s_l·δ，N 32、取 max(r+, r−) 前 b 16（s_l = 該層權重的 std，bias 共用）；**只動最後兩層**（便宜、安全；`--layers`）。ν：`--noise`（預設 0.02）或 **`--action-rms`**（在起點自己走過的狀態上校準 ν，使動作移動該 RMS（盒），Gillen 2021）；步長 α 預設 = ν。**pilot 1**（ν 0.02、−遺憾）4 次迭代不動（低於噪聲底）；**pilot 2**（action-rms 0.1 → ν 0.92、回報）8 次後保留集 −6.56 mm，基準集（ARS 沒看過）對 dl −4.45 [−5.86, −3.16]、對 LQR 從 +15.48 到 +11.03，存活 +0.027 [+0.010, +0.046]。
 - 目標：固定訓練集（128 關，mc ≥ 0，各 mc 箱輪流取，不含基準評估集與保留族）上的 −遺憾平均（`--objective return` 為回報）；每關的 DR 抽樣對所有方向、每次迭代都相同（`Tasks`：共同隨機數）。
 - 選擇：每次迭代在 128 關不相交的保留集上量 θ；輸出保留集遺憾最低的迭代（防對訓練抽樣過擬合）；每列記對起點 actor 與對 LQR 的成對遺憾（LQR 只是尺，不進目標）與 benign RMS。`state.json` 精確續跑（方向由 (SEED, it) 生成）。
 - 成本：2·32 × 128 關 × ≤ 1000 步 ≈ 8 M env-steps／迭代，~4 min（33k/s）；30 次 ~2 h。若 SAC（f3）在等步數下勝過 PPO，從它的 actor 起。
@@ -129,7 +130,7 @@ uv run python -m rl.fidelity                          # 縮減模型 vs 全機
 | 報告：IQM、P(較好)、成對 bootstrap、分類 | Agarwal et al. 2021（NeurIPS, *Deep RL at the Edge of the Statistical Precipice*, rliable）；rliable 的 bootstrap 在 task 內重抽 run，這裡每設定一個 run、變異來自關卡，故重抽成對關卡（多種子時改 rliable 分層 bootstrap） | `rl/regret.py` `paired` | 開 |
 | 觀測加編碼器讀數的姿態（含讀取路徑模型） | 1.0 與 G474 的實際資料流（controller-g474 §5：每顆最新 0x31 與時戳每 tick 上送）；不知板子實際在哪，策略只能從自己 30 ms 的動作歷史猜驅動的落後與過衝（實測 1.6–2×） | `enc` | 開（`false` 為消融） |
 | 動作族 delta：設定點＝編碼器姿態 + a·0.25 盒 | 機械臂常用的 delta 位置動作（相對量測位置，非相對上一個設定點：既有的 rate 族是設定點的一步積分器） | `action: delta` | pose |
-| σ 依排程退火（σ0 → σ1，線性） | Eschmann et al. 2024（RA-L）的遞減探索噪聲、Andrychowicz et al. 2021（ICLR, *What Matters in On-Policy RL*）：精密控制後期要低噪聲 | `std_anneal: [σ0, σ1, steps]` | 關 |
+| σ 依排程退火（σ0 → σ1，線性） | Eschmann et al. 2024（RA-L）的遞減探索噪聲、Andrychowicz et al. 2021（ICLR, *What Matters in On-Policy RL*）：精密控制後期要低噪聲 | `std_anneal: [σ0, σ1, steps]`（第 4 項 `"log"`：對 log σ 線性）；`lr_decay: steps`（lr 線性降到 0，依步數設定，續跑一致） | 關 |
 | SAC 的目標熵 | Haarnoja et al. 2018（自動熵調整）；低維連續控制上 off-policy 常較精細 | `algo: sac`、`target_entropy` | auto |
 | 動作 expo 曲線 sign(u)·\|u\|^p | 使用者觀察：易關要細、難關才要大範圍；RC 遙控器的 expo：同一個 σ 在平靜時只是小抖動，±1 仍是全範圍 | `expo: p`（2、3） | 1 |
 | 狀態相依 σ(s) 頭（PPO） | 平靜時安靜、危機時大膽；不是 gSDE（o2 崩過）；夾在 [0.02, 0.5] 盒防塌防爆 | `std_head: true` | 關 |

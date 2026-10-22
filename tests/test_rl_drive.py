@@ -107,3 +107,37 @@ def test_the_drive_fit_recovers_known_corrections_delay_included(monkeypatch):
     rep = F.fit_drive(drv, [y])
     got = [rep["corr"][k] for k in F.CORR]
     assert abs(got[0] - true[0]) <= 1e-4 and np.allclose(got[1:], true[1:], rtol=0.05), got  # one local start missed
+
+
+def test_fit_refuses_runs_recorded_elsewhere(tmp_path):
+    """rl/fit.py --runs: a cache recorded under another stamp (plant, machine, code, settings, excitation) is refused."""
+    from rl import fit
+
+    runs = tmp_path / "runs.npz"
+    np.savez(runs, runs=np.array([], dtype=object), rec=json.dumps({"inputs": "another", "excite": []}))
+    import pytest
+
+    with pytest.raises(RuntimeError, match="record afresh"):
+        fit.main(["--seeds", "1", "--duration", "0.5", "--runs", str(runs), "-o", str(tmp_path / "law.json")])
+
+
+def test_the_drive_fit_does_not_depend_on_the_worker_count(monkeypatch):
+    """differential_evolution 'deferred' at any worker count: one and two workers give the same corrections."""
+    import copy
+
+    import rl.fit as F
+    from host.rate import RATE
+    from rl.excite import stream
+
+    law = json.loads((Path(__file__).parent / "rl_law.json").read_text())
+    drv = {"drive": copy.deepcopy(law["drive"]), "jq": law["jq"]}
+    base = np.asarray(law["base"], float)
+    seq = stream(3, 0.5, base, RATE, box=np.array([12.0, 12, 8, 4, 2.5, 0]))
+    y = F.to_cranks([{"u": seq, "x": seq}], np.array(law["jq"]), base)[0]
+    drv["drive"]["corr"] = [2e-3, 0.8, 1.5, 1.3, 1.0]
+    y["x"] = F.simulate(drv, {**y, "x": np.zeros_like(y["u"])})
+    monkeypatch.setitem(F.DE, "maxiter", 3)
+    monkeypatch.setitem(F.DE, "popsize", 4)
+    one = F.fit_drive(copy.deepcopy(drv), [y], workers=1)["corr"]
+    two = F.fit_drive(copy.deepcopy(drv), [y], workers=2)["corr"]
+    assert one == two

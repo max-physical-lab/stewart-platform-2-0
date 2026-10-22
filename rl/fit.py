@@ -207,8 +207,11 @@ def main(argv=None) -> None:
     mach = L.machine(json.loads(a.servo.read_text()) if a.servo else None)
     t0 = time.time()
     ex = excite()
-    rec = json.dumps({"machine": mach, "ball": a.ball, "seeds": a.seeds, "duration": a.duration, "box": ex.tolist()})
-    if a.runs and a.runs.exists():  # the recordings are of this machine, ball, seeds, duration and excitation, or refused
+    settings = {"seeds": a.seeds, "duration": a.duration}
+    stamp = L.inputs(mach, a.ball, fit=settings)  # the plant's files, the machine, the ball, this code (record() and its
+    # constants included), the region, the seeds and duration
+    rec = json.dumps({"inputs": stamp, "excite": ex.tolist()})
+    if a.runs and a.runs.exists():  # recorded by this code on this plant, machine, ball, seeds, duration, excitation, or refused
         z = np.load(a.runs, allow_pickle=True)
         if "rec" not in z or str(z["rec"]) != rec:
             raise RuntimeError(f"{a.runs} was recorded under {str(z['rec']) if 'rec' in z else 'no fingerprint'}, now {rec}: "
@@ -224,7 +227,7 @@ def main(argv=None) -> None:
     yr = to_cranks(runs, np.array(fr["jq"]), r0["base"])
     drv = {"drive": drive_law(fr, mach, r0["ratio"]), "jq": fr["jq"]}
     report = fit_drive(drv, yr, workers=a.workers)
-    law = {"inputs": L.inputs(mach, a.ball), "ball": a.ball, "machine": mach, "rate": RATE, "belief_lag": LAG,
+    law = {"inputs": stamp, "ball": a.ball, "machine": mach, "rate": RATE, "belief_lag": LAG,
            "kf_lag": fit_lag(a.ball, servo=mach["servo"], j0=mach["j0"])["tau"], "cap": r0["cap"], "pivot": r0["c"], "base": r0["base"], "box": box().tolist(), "excite": excite().tolist(),
            **fr, "plate": r0["plate"], "drive": drv["drive"], "drive_fit": report, "seeds": a.seeds, "duration": a.duration,
            "fit_wall_s": round(time.time() - t0, 1)}

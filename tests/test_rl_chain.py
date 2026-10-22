@@ -17,8 +17,10 @@ def test_refit_machine_chain(tmp_path):
     out = tmp_path / "law.json"
     fit.main(["--seeds", "1", "--duration", "0.5", "--servo", str(tmp_path / "refit.json"), "-o", str(out)])
     law = L.load(out)  # accepted: stamped with the refit it was fitted on
-    assert law["machine"] == refit and law["inputs"] == L.inputs(refit, "golf")
-    assert law["inputs"] != L.inputs(None, "golf")  # the stock machine's stamp is another
+    fs = {"seeds": 1, "duration": 0.5}
+    assert law["machine"] == refit and law["inputs"] == L.inputs(refit, "golf", fit=fs)
+    assert law["inputs"] != L.inputs(None, "golf", fit=fs)  # the stock machine's stamp is another
+    assert law["inputs"] != L.inputs(refit, "golf", fit={**fs, "seeds": 2})  # another fit's settings too
     Actor([], law=law["inputs"]).check(law)
     with pytest.raises(RuntimeError, match="retrain"):
         Actor([], law="stale").check(law)  # trained on another law

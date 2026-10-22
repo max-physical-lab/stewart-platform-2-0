@@ -38,7 +38,7 @@ from .region import box
 
 OUT = L.LAW.parent / "bank.npz"
 HERE = Path(__file__).resolve().parent
-LABEL_CODE = ("oracle.py", "disturb.py", "crng.py", "bank.py", "dr.py")
+LABEL_CODE = ("oracle.py", "hop.py", "disturb.py", "crng.py", "bank.py", "dr.py")
 RATE, DURATION = 800.0, 10.0
 
 
@@ -68,7 +68,7 @@ def authority(law: dict, dr: DRSpec = DRSpec()) -> Authority:
 def ball_of(law: dict) -> Ball:
     from balance.ball import BALLS
     b = BALLS[law["ball"]]
-    return Ball(k=b.k, mu=b.mu, R=float(law["plate"]["radius"]))
+    return Ball(k=b.k, mu=b.mu, R=float(law["plate"]["radius"]), e=b.restitution)
 
 
 def _label(args) -> np.ndarray:

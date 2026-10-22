@@ -12,9 +12,9 @@ walks through: 12/12/8/8/8/6 (21 s). Deployment adds project() per
 tick (host/wallgate.py), so the real machine never leaves the certified space whatever the box says.
 
 The one interface: every consumer (env, oracle authority, baselines, actor) reads the region as box() (half-widths
-about the base, pose order) or `unit` (an offset in boxes), and REGION names which: "interim" (the box above) or
+about the base, pose order) or `unit` (an offset in boxes), and SP2_REGION (kind()) names which: "interim" (the box above) or
 "certified" (space/box.py certify_box's box, design/box_A.json: symmetric half-widths min(−lo, hi) per axis, an
-axis it did not certify held at home, 0; yaw is not certified, so the yaw action does nothing). Swapping is REGION's one line; an actor carries the box it was
+axis it did not certify held at home, 0; yaw is not certified, so the yaw action does nothing). Swapping is SP2_REGION; an actor carries the box it was
 trained in and is refused in another (rl/policy.py), and the bank's labels follow it (rl/bank.py authority).
 
     uv run python -m rl.region [--random 2048]       # writes design/out/rl/region.json
@@ -46,7 +46,6 @@ INTERIM = np.array([12.0, 12.0, 8.0, 8.0, 8.0, 6.0])  # ± about home
 # the certified box: space/boxrun.py's output, versioned (docs/workflow.md: how to reproduce it); SP2_BOX picks another
 # (a candidate shape: the law's stamp hashes the file's bytes, so a law, bank or actor of one box is refused under another)
 BOX_FILE = ROOT / "design" / "box_A.json"
-REGION = os.environ.get("SP2_REGION", "certified")  # the shield's region: "interim" | "certified"
 EXCITE = np.array([12.0, 12.0, 8.0, 15.0, 15.0, 6.0])  # ± about home: the drive fit's excitation's cap (the union of
 # the 2026-10-22 candidate boxes); the excitation itself is excite() (rl/excite.py)
 DELTA_BOX = 0.25  # boxes off the encoders' pose at full action (rl/env.py's "delta" family; rl/policy.py deploys it)
@@ -89,15 +88,26 @@ def excite() -> np.ndarray:
     return ex
 
 
-def region(kind: str = REGION) -> np.ndarray:
-    return {"interim": lambda: INTERIM.copy(), "certified": certified}[kind]()
+def kind() -> str:
+    """The shield's region: SP2_REGION "interim" | "certified" (default), read when used."""
+    return os.environ.get("SP2_REGION", "certified")
 
 
-# The region is read where it is used, once (cached), not at import: `import rl.*` needs no box.json.
-@functools.cache
+def region(k: str | None = None) -> np.ndarray:
+    k = k or kind()
+    return {"interim": lambda: INTERIM.copy(), "certified": certified}[k]()
+
+
+# The region is read where it is used, not at import (`import rl.*` needs no box.json), and cached per what selects it
+# (SP2_REGION, SP2_BOX, SP2_SHRINK as they are at the call): a later change of them is honoured.
 def cert() -> np.ndarray:
     """The region's half-widths (mm, deg about the base)."""
-    out = region()
+    return _cert(kind(), str(certified_path()))
+
+
+@functools.cache
+def _cert(k: str, path: str) -> np.ndarray:
+    out = INTERIM.copy() if k == "interim" else certified(Path(path))
     out.flags.writeable = False
     return out
 
@@ -110,27 +120,40 @@ SHRINK_A = np.array([0.8737, 0.8983, 0.9117, 0.9301, 0.9427, 1.0])
 SHRINK_A_OF = "5722045388e4c341"  # sha256[:16] of the box.json it was measured in: another box needs its own (SP2_SHRINK)
 
 
-@functools.cache
 def shrink() -> np.ndarray:
-    if os.environ.get("SP2_SHRINK"):
-        return np.array([float(v) for v in os.environ["SP2_SHRINK"].split(",")])
-    if REGION == "certified" and hashlib.sha256(certified_path().read_bytes()).hexdigest()[:16] != SHRINK_A_OF:
-        raise RuntimeError(f"SHRINK_A was measured in another {certified_path().name}: re-measure (rl.overshoot --family delta) "
-                           "or set SP2_SHRINK")
-    return SHRINK_A
+    return _shrink(kind(), str(certified_path()), os.environ.get("SP2_SHRINK", ""))
 
 
 @functools.cache
-def box() -> np.ndarray:
-    """The shield's box: every setpoint inside it (cert() × shrink())."""
-    out = cert() * shrink()
+def _shrink(k: str, path: str, env: str) -> np.ndarray:
+    if env:
+        out = np.array([float(v) for v in env.split(",")])
+    elif k != "certified":
+        raise RuntimeError("SHRINK_A is box A's: the interim region needs its own (SP2_SHRINK)")
+    elif hashlib.sha256(Path(path).read_bytes()).hexdigest()[:16] != SHRINK_A_OF:
+        raise RuntimeError(f"SHRINK_A was measured in another {Path(path).name}: re-measure (rl.overshoot --family delta) "
+                           "or set SP2_SHRINK")
+    else:
+        out = SHRINK_A.copy()
     out.flags.writeable = False
     return out
 
 
-def source(kind: str = REGION) -> bytes:
+def box() -> np.ndarray:
+    """The shield's box: every setpoint inside it (cert() × shrink())."""
+    return _box(kind(), str(certified_path()), os.environ.get("SP2_SHRINK", ""))
+
+
+@functools.cache
+def _box(k: str, path: str, env: str) -> np.ndarray:
+    out = _cert(k, path) * _shrink(k, path, env)
+    out.flags.writeable = False
+    return out
+
+
+def source(k: str | None = None) -> bytes:
     """What the region is made of, for the law's stamp (rl/law.py): box.json's bytes, or the interim box."""
-    return certified_path().read_bytes() if kind == "certified" else INTERIM.tobytes()
+    return certified_path().read_bytes() if (k or kind()) == "certified" else INTERIM.tobytes()
 
 
 def unit(x: np.ndarray) -> np.ndarray:
