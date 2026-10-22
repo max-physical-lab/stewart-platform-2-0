@@ -6,12 +6,9 @@ import pytest
 
 from balance.servo import load
 from mech.machine import RecordedPlant
+from tests.helpers import bits
 
 pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
-
-
-def _bits(a, b) -> bool:
-    return np.array_equal(np.asarray(a).view(np.int64), np.asarray(b).view(np.int64))
 
 
 @pytest.mark.parametrize("scale", [0.5, 2.0])
@@ -28,8 +25,8 @@ def test_j0_what_if_applies_the_new_j0_on_both_paths(scale):
         for _ in range(25):
             ref.step()
             fast.step()
-        assert _bits(ref.d.ctrl, fast.d.ctrl) and _bits(ref.d.qpos, fast.d.qpos) and _bits(ref.d.qvel, fast.d.qvel), k
-        assert _bits(ref.alpha, fast.alpha), k
+        assert bits(ref.d.ctrl, fast.d.ctrl) and bits(ref.d.qpos, fast.d.qpos) and bits(ref.d.qvel, fast.d.qvel), k
+        assert bits(ref.alpha, fast.alpha), k
     assert np.abs(fast.alpha).max() > 0
-    assert _bits(fast.d.ctrl, j0 * fast.alpha)  # the torque applied is the new J0's, not the bench's
-    assert _bits(ref.lo, fast.lo) and _bits(ref.hi, fast.hi) and ref.peak == fast.peak == 0.0  # stats_from: inf
+    assert bits(fast.d.ctrl, j0 * fast.alpha)  # the torque applied is the new J0's, not the bench's
+    assert bits(ref.lo, fast.lo) and bits(ref.hi, fast.hi) and ref.peak == fast.peak == 0.0  # stats_from: inf

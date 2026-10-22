@@ -9,7 +9,7 @@ from host.host import Follow, Hold, Host
 from host.level import Level
 from host.machine import READ_HZ, SimMachine
 from host.runner import Runner
-from tests.test_balance_parts import POSES
+from tests.stories import POSES
 
 
 def test_fk_inverts_the_crank_ik(rig_json):

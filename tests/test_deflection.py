@@ -120,11 +120,11 @@ def solids():
 def test_every_true_point_lies_within_its_triangles_slack(solids):
     from twin.deflection import _faces, _nodes, collision_mesh, meshed  # noqa: PLC0415
     assert len(solids) >= 6, sorted(solids)
-    rng, worst = np.random.default_rng(5), -np.inf
-    for solid in solids.values():
+    rng, worst, checked = np.random.default_rng(5), -np.inf, 0
+    for name, solid in solids.items():
         V, F, S, _, tol, _ = collision_mesh(solid)
         assert S.max() <= SLACK_MAX
-        at = 0
+        at, solid_checked = 0, 0
         for f, g in zip(_faces(meshed(solid, tol)), _faces(meshed(solid, CHECK, CHECK_ANGLE)), strict=True):
             got, fine = _nodes(f), _nodes(g)
             if got is None:  # no triangles (the build skips it too)
@@ -138,6 +138,10 @@ def test_every_true_point_lies_within_its_triangles_slack(solids):
             for chunk in np.array_split(Y, max(1, len(Y) // 200)):
                 over = (point_triangle(chunk[:, None], T[:, 0], T[:, 1], T[:, 2]) - s).min(1)
                 worst = max(worst, float(over.max()))
+                solid_checked += len(chunk)
+        assert solid_checked > 0, f"{name}: no point was checked"
+        checked += solid_checked
+    assert checked > 0, "no point was checked"
     assert worst <= 0, f"a true point {worst:.5f} mm past its nearest triangle's slack"
 
 
@@ -188,14 +192,16 @@ def test_every_collision_point_lies_within_its_certificates_eps():
     sampled here inside the triangles, not at the nodes the build measured."""
     from space.scene import load_collision  # noqa: PLC0415
     from twin.deflection import covered  # noqa: PLC0415
-    rng, worst = np.random.default_rng(7), -np.inf
+    rng, worst, certified = np.random.default_rng(7), -np.inf, 0
     for m in load_collision(ASSETS / "collision.npz").values():
         cV, cF, eps = m.cert
         if cV is m.V:  # no certificate: the part's own collision mesh, eps 0
             continue
+        certified += 1
         T = m.V[m.F[rng.integers(0, len(m.F), min(len(m.F), 4000))]]
         u = rng.random((len(T), 2))
         u = np.where(u.sum(1, keepdims=True) > 1, 1 - u, u)  # uniform on each triangle
         Y = T[:, 0] + u[:, :1] * (T[:, 1] - T[:, 0]) + u[:, 1:] * (T[:, 2] - T[:, 0])
         worst = max(worst, float((covered(cV, cF, np.concatenate([Y, (T[:, 0] + T[:, 1]) / 2]))[1] - eps).max()))
+    assert certified > 0, "no part carries a certificate"
     assert worst <= 0, f"a collision point {worst:.5f} mm past its certificate's eps"

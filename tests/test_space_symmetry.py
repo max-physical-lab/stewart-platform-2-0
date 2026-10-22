@@ -1,7 +1,7 @@
 """The machine's symmetry (space/symmetry.py) and what the extents search
 builds on it: the random tree (space/explore.py) inside the crank envelope,
-the climb round the L0 × L1 clamps' wall (tests/symmetry.test.mjs and
-tests/space.test.mjs's, ported)."""
+the climb round the L0 × L1 clamps' wall (ce37fe91^:tests/{symmetry,space}.test.mjs's,
+ported)."""
 
 import json
 
@@ -116,10 +116,10 @@ def machine(scene, limits):
 
 
 @pytest.mark.slow  # 15 s in the merge gate (test:changed 746f2d1, load ~10); the whole suite runs it
-def test_a_random_tree_stays_inside_the_crank_envelope(machine):
+def test_a_random_tree_stays_inside_the_crank_envelope(machine, motion_space_json):
     """The envelope is a soft limit that must never be tighter than a feasible command: the
     searches' angles are lower bounds, so a tree from a seed the build did not use is the witness."""
-    crank = json.loads((ASSETS / "motion_space.json").read_text())["crank"]
+    crank = motion_space_json["crank"]
     nodes = explore(machine, 100, 20261018)["nodes"]
     assert len(nodes) > 30
     for k, x in enumerate(nodes):
@@ -157,7 +157,7 @@ def test_reseed_climbs_an_objective_again_from_an_image_that_beats_it(scene):
 
 @pytest.mark.slow  # 43 s in the merge gate (test:changed 746f2d1, load ~10)
 def test_a_seed_whose_walk_ends_clean_is_climbed_on(machine):
-    """tests/reseed.test.mjs's first case: a seed is climbed on from where its walk ends, not
+    """ce37fe91^:tests/reseed.test.mjs's first case: a seed is climbed on from where its walk ends, not
     returned as it is (the −y seed ends at −20; the climb goes past the clamps' wall)."""
     from space.pipeline import extreme
     seed = [[0.0] * 6, [0, -20, 0, 0, 0, 0]]
@@ -167,7 +167,7 @@ def test_a_seed_whose_walk_ends_clean_is_climbed_on(machine):
 
 
 def test_reseed_returns_what_it_replaced_and_every_seeded_result(scene):
-    """tests/reseed.test.mjs's second case."""
+    """ce37fe91^:tests/reseed.test.mjs's second case."""
     from space.reseed import reseed
     zero = [0.0] * 6
     at = lambda pose: {"pose": pose, "crankDeg": [0.0] * 6, "path": [zero, pose], "stop": None}  # noqa: E731

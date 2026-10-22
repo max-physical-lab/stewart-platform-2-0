@@ -12,12 +12,9 @@ import pytest
 
 from balance.external import NSLOT
 from balance.plant import Plant
+from tests.helpers import bits
 
 pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
-
-
-def _bits(a, b) -> bool:
-    return np.array_equal(np.asarray(a).view(np.int64), np.asarray(b).view(np.int64))
 
 
 @pytest.fixture(scope="module")
@@ -73,7 +70,7 @@ def test_plate_frame_turns_and_base_is_gravity(plant):
     p.run(p.s + 1)
     assert np.allclose(p.m.opt.gravity, g0 - [1.0, -2.0, 3.0])
     p.run(p.s + 10)
-    assert not x.active(j) and _bits(p.m.opt.gravity, g0)  # g back, exactly
+    assert not x.active(j) and bits(p.m.opt.gravity, g0)  # g back, exactly
     R = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1.0]])  # a quarter turn about z: x -> y
     E = np.zeros(29)
     from balance.external import FRAME, W, total
@@ -128,8 +125,8 @@ def test_the_kernel_is_the_python_step_with_every_load():
             ref.step()
         fast.run(fast.s + n)
         for name in ("qpos", "qvel", "qfrc_applied", "xfrc_applied"):
-            assert _bits(getattr(ref.d, name), getattr(fast.d, name)), (ref.s, name)
-        assert _bits(ref.ext.E, fast.ext.E) and _bits(ref.m.opt.gravity, fast.m.opt.gravity), ref.s
+            assert bits(getattr(ref.d, name), getattr(fast.d, name)), (ref.s, name)
+        assert bits(ref.ext.E, fast.ext.E) and bits(ref.m.opt.gravity, fast.m.opt.gravity), ref.s
 
 
 def test_bad_profiles_are_refused_and_a_stale_handle_stops_nothing(plant):

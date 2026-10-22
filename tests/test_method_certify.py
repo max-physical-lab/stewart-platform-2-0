@@ -1,13 +1,11 @@
 """design/method/certify.py on synthetic evaluators (no meshes), ported from
-tests/certify.test.mjs: the bound never falls below the certify Q and
+ce37fe91^:tests/certify.test.mjs: the bound never falls below the certify Q and
 tightens to it; a point whose certify boundary is one β step above the
 screen's is not dropped on the lower design's bound; a stalled β_k+1 is left
 for β_k; k's moves and their checks; the caps."""
 
 import asyncio
 import math
-import sys
-from pathlib import Path
 from types import EllipsisType
 
 import pytest
@@ -17,9 +15,7 @@ from design.method.decide import decide
 from design.method.search import Search
 from design.method.spec import normalize
 from space.jsjson import fixed
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from method_worlds import WithRays, js_round  # noqa: E402
+from tests.method_worlds import WithRays, js_round
 
 SPEC = {"name": "synthetic-certify",
         "design": {"fixed": {"e": 5}, "free": {"r": {"lo": 110, "hi": 130, "step": 5}}, "boundary": {"beta": {"lo": 4, "hi": 29, "step": 0.1}}},
@@ -127,7 +123,7 @@ def test_a_point_is_not_dropped_while_the_next_beta_could_carry_a_higher_q():
 
 class CWorld:
     """Certifier worlds on lattice points: D[id][k] = {home, s, fault, cached,
-    screen, ik} (certify.test.mjs cworld). Unit stiffness and a unit baseline: B = s̄²."""
+    screen, ik} (ce37fe91^:tests/certify.test.mjs cworld). Unit stiffness and a unit baseline: B = s̄²."""
 
     def __init__(self, D, n=24, workers=2):
         self.D, self.events, self.calls = D, [], []

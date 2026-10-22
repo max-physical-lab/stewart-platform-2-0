@@ -1,5 +1,5 @@
-"""The JS references, frozen: what the JS twin (web/collide, web/motion, web/sim,
-design/*.mjs, design/method/*.mjs) answered on the parity tests' cases, recorded
+"""The JS references, frozen: what the JS twin (deleted in f116335d and ce37fe91:
+web/collide, web/motion, web/sim, design/*.mjs, design/method/*.mjs) answered on the parity tests' cases, recorded
 once while it existed (tests/record_js.py, deleted with it: see git history)
 into tests/fixtures/js/<name>.json.
 

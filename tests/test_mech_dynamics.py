@@ -7,7 +7,7 @@ from mech.dynamics import Dynamics, ReachBoundary
 from mech.model import ASSUMED, mech_model
 from space.platform import Platform
 from space.scene import load_scene
-from tests.conftest import _built
+from tests.built import _built
 
 JS_J0 = 129e-7  # kg·m²: the rotor inertia these checks were written on (servo.json's is 128 now)
 

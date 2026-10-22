@@ -15,10 +15,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from tests.built import _built
+
 ROOT = Path(__file__).resolve().parent.parent
 
-
-ASSETS = ROOT / "web" / "assets"
 
 
 def _uses_plant(args: list[str]) -> bool:
@@ -177,11 +177,18 @@ def golf_offset_run() -> dict:
     return record("golf", "offset")
 
 
-def _built(name: str, by: str = "npm run build") -> Path:
-    path = ASSETS / name
-    if not path.exists():
-        pytest.fail(f"{path} missing: run `{by}` first")
-    return path
+def cold_clocks(seed: int = 3) -> list[tuple[float, float]]:
+    """Six drives' (period, phase) clocks, a seeded draw: the firmware tests' plant (ABS0 is theirs)."""
+    rng = np.random.default_rng(seed)
+    return [(0.995e-3 * (1 + rng.uniform(-0.005, 0.005)), rng.uniform(0, 0.995e-3)) for _ in range(6)]
+
+
+def make_link(rng, tim, t: float, status):
+    """The host's USB link (host/usb.py) on the machine's G474 timer tim, from the plant's time t; its
+    own rng is drawn from `rng`."""
+    from host.usb import Link  # noqa: PLC0415
+
+    return Link(np.random.default_rng(rng.integers(2**63)), (tim[0], t + tim[1]), status)
 
 
 @pytest.fixture(scope="session")

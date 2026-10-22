@@ -8,6 +8,7 @@ from concurrent.futures import ProcessPoolExecutor
 import pytest
 
 from balance.params import drive
+from balance.plant import ASSETS
 from balance.servo import load
 from ident import servo, sim
 
@@ -29,7 +30,8 @@ def model_of(p, fixed):
 
 def one(name):
     import json
-    rig = json.load(open("web/assets/rig.json"))
+    with open(ASSETS / "rig.json") as fh:
+        rig = json.load(fh)
     p, fixed = load()
     mod = CASES[name]
     sv = {}

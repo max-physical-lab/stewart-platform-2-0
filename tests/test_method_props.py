@@ -1,12 +1,11 @@
-"""The design method's properties (tests/method.test.mjs, reuse.test.mjs,
-select.test.mjs, cli.test.mjs ported, live on design/): the spec's refusals
+"""The design method's properties (ce37fe91^:tests/{method,reuse,select,cli}.test.mjs
+ported, live on design/): the spec's refusals
 and hash, boundary tracking and the golden-section search on the synthetic
 world (tests/method_worlds.py), the certify level reusing the screen's
 unrefined rays on the built twin's meshes, and the select / CLI refusals."""
 
 import asyncio
 import json
-import sys
 
 import pytest
 
@@ -15,10 +14,7 @@ from design.method.decide import decide
 from design.method.search import Search
 from design.method.spec import canonical, normalize, spec_hash
 from design.select import rows_of, threshold_rows
-from tests.conftest import ROOT
-
-sys.path.insert(0, str(ROOT / "tests"))
-from method_worlds import BUILT, SPEC1, World1  # noqa: E402
+from tests.method_worlds import BUILT, SPEC1, World1
 
 
 def test_the_spec_refusals_defaults_and_hash():

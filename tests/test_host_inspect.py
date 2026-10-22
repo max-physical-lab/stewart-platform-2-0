@@ -14,8 +14,8 @@ from host.server import make_app
 from space.heat import FADE, Heat
 from space.report import Inspector
 
-CLASH = [0, 0, -50, 0, 0, 45]  # motor blocks × rods on the odd legs, clamps 0.46 mm apart (docs/process/203;
-# the counts below are the built CAD's: re-read them off the report after a CAD change)
+CLASH = [0, 0, -50, 0, 0, 45]  # motor blocks × rods on the odd legs, clamps 0.46 mm apart;
+# the counts below are the built CAD's: re-read them off the report after a CAD change.
 
 
 @pytest.fixture(scope="module")

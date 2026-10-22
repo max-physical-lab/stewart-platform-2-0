@@ -1,5 +1,5 @@
 """design/method/evaluator.py: the design a key names (key_design), every task
-carrying it, and the pool's group cancellation (tests/method.test.mjs, ported)."""
+carrying it, and the pool's group cancellation (ce37fe91^:tests/method.test.mjs, ported)."""
 
 import asyncio
 import math

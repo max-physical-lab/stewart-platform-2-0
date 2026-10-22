@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import math
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -16,8 +15,7 @@ from balance.extvis import PLATE_TOP
 from design.extcam_layout import Layout, flags, tilt_coverage
 from host.extfeed import ExtFeed
 from host.flight import Flight, FlightSpec
-
-ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
+from space.scene import ASSETS
 
 
 def test_usb_load_of_the_modes_and_the_buses_three_cameras_need():

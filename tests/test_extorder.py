@@ -3,15 +3,13 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import numpy as np
 
 from balance.ball import BALLS
 from balance.camera import Camera
 from host.flight import Flight, FlightSpec
-
-ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
+from space.scene import ASSETS
 
 
 def flight(spec=FlightSpec()):

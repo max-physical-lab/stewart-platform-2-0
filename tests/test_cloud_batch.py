@@ -1,5 +1,5 @@
 """tools/cloud-batch.sh against stub cloud-run.sh / cloud-up.sh: LPT order, the slot cap, one --down at the end, a stalled job killed,
-the summary and the done file, late adds, --follow, --dir. No AWS and no timers: batch_driver.py runs the scheduler tick by tick on a
+the summary and the done file, late adds, --follow, --dir. No AWS and no timers (the last test runs the real clock): batch_driver.py runs the scheduler tick by tick on a
 fake clock and ends the stub jobs on the test's word, so the result does not depend on CPU load (the merge gate runs at -n 32).
 The box side (lease, a box that went away, wide jobs, ids) is test_cloud_batch_box.py."""
 

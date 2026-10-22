@@ -1,4 +1,4 @@
-"""The motion space's properties (tests/space.test.mjs, tests/error.test.mjs
+"""The motion space's properties (ce37fe91^:tests/{space,error}.test.mjs
 ported, live on space/): the probe decides exactly what check() reports, the
 partner tables replace their pairs' meshes, a walk stops before the first
 violation it samples in steps that cannot skip a contact, and the machine's
@@ -234,7 +234,7 @@ def test_refusals_the_error_without_joint_tables_and_a_path_of_no_poses(tw):
 
 
 def test_a_mesh_without_area_is_refused_not_skipped(tw):
-    """tests/collide.test.mjs: a part whose mesh is one degenerate facet, or none."""
+    """ce37fe91^:tests/collide.test.mjs: a part whose mesh is one degenerate facet, or none."""
     scene = tw["scene"]
     pid = next(e["id"] for e in scene.catalog["parts"] if e["name"] == "legs/leg_0/rod/rod")
     flat = Mesh(np.array([[0, 0, 0], [1, 0, 0], [2, 0, 0]], float), np.array([[0, 1, 2]]))

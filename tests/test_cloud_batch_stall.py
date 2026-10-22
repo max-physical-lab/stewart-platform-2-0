@@ -7,9 +7,8 @@ import json
 import os
 import subprocess
 
-from batch_driver import ROOT, T0, Batch, Run
+from batch_driver import ROOT, T0, Batch, Run, _box, _meta, _opp, _warm
 from lane_remote_box import Box
-from test_cloud_batch_opp import _box, _meta, _opp, _warm
 
 STALL = "120"
 

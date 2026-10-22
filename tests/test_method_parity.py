@@ -10,18 +10,12 @@ import collections
 import json
 import math
 import subprocess
-import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
 
 from design.method.spec import design_key, lattice, load_spec, normalize, spec_hash
-
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "tests"))
-import jsfixture  # noqa: E402
-import method_worlds  # noqa: E402
+from tests import jsfixture, method_worlds
 
 BUILT = {"r": 117.49999996365177, "beta": 8.900000008421681, "e": 5}
 

@@ -14,6 +14,7 @@ from host.clock import park
 from host.gate import Gate
 from host.live import Live
 from host.server import SESSION, make_app
+from tests.session import wait_for
 
 
 def test_the_gate_opens_only_when_watched_and_not_paused_and_close_opens_it():
@@ -56,7 +57,7 @@ def test_a_resume_and_pause_while_parking_is_seen_and_said_again():
     f = Fake()
     t = threading.Thread(target=park, args=(f,))
     t.start()
-    assert _until(lambda: len(f.out) == 2, 5)  # it looked again: said so again
+    assert wait_for(lambda: len(f.out) == 2, 5)  # it looked again: said so again
     time.sleep(0.1)
     assert t.is_alive() and len(f.out) == 2 and f.still is f.out[-1]  # and waits, without waking
     f.gate.pause(False)
@@ -64,23 +65,14 @@ def test_a_resume_and_pause_while_parking_is_seen_and_said_again():
     assert not t.is_alive() and f.still is None
 
 
-def _until(cond, timeout=30.0):
-    end = time.monotonic() + timeout
-    while time.monotonic() < end:
-        if cond():
-            return True
-        time.sleep(0.01)
-    return False
-
-
 def test_pause_parks_the_thread_keeps_the_state_and_resume_continues(rig_json):
     out = []
     live = Live(rig_json, out.append, powered=True, seed=3)
     live.start()
     try:
-        assert _until(lambda: any(m["type"] == "frame" for m in out) and live.plant.t > 0.05)
+        assert wait_for(lambda: any(m["type"] == "frame" for m in out) and live.plant.t > 0.05)
         live.command({"type": "sim", "action": "pause", "on": True}, page=1)
-        assert _until(lambda: live.still is not None)
+        assert wait_for(lambda: live.still is not None)
         frames = [m for m in out if m["type"] == "frame"]
         assert frames[-1]["sim"]["paused"] and frames[-1] is live.still  # the last frame says so
         t, q, n = live.plant.t, live.plant.d.qpos.copy(), len(out)
@@ -99,7 +91,7 @@ def test_pause_parks_the_thread_keeps_the_state_and_resume_continues(rig_json):
         assert out[-1]["type"] == "refused" and out[-1]["re"] == "sim"
 
         live.command({"type": "sim", "action": "pause", "on": False}, page=1)
-        assert _until(lambda: live.plant.t > t + 0.02)
+        assert wait_for(lambda: live.plant.t > t + 0.02)
         after = [m for m in out[n:] if m["type"] == "frame"]
         assert after and not after[-1]["sim"]["paused"] and after[-1]["sim"]["k"] == 0.5
         assert after[-1]["host"]["power"]["state"] != "on"  # the Stop taken while paused acted

@@ -16,12 +16,9 @@ from balance.ball import BALLS, CONTACT_W, damping_ratio
 from balance.plant import Plant
 from catching.flight import fly
 from host import world
+from tests.helpers import bits
 
 pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
-
-
-def _bits(a, b) -> bool:
-    return np.array_equal(np.asarray(a).view(np.int64), np.asarray(b).view(np.int64))
 
 
 def test_balance_speeds_keep_the_contact_spring():
@@ -35,7 +32,7 @@ def test_balance_speeds_keep_the_contact_spring():
     before = p.m.geom_solref[g].copy()
     p.place_ball((20, 0), 30.0, (100.0, 0, 0))  # one of Balance's drops (≤ 0.9 m/s): the spring it always had
     p.run(p.s + 3000)
-    assert _bits(p.m.geom_solref[g], before) and p.hits[0] == CONTACT_W
+    assert bits(p.m.geom_solref[g], before) and p.hits[0] == CONTACT_W
 
 
 @pytest.mark.parametrize("name,v", [("golf", 33.0), ("golf", 9.0), ("pingpong", 9.0)])
@@ -177,8 +174,8 @@ def test_fast_and_python_steps_agree_through_sub_stepped_impacts(start):
             ref.step()
         fast.run(fast.s + 7)
         for name in ("qpos", "qvel", "xfrc_applied"):
-            assert _bits(getattr(ref.d, name), getattr(fast.d, name)), (s, name)
-        assert _bits(ref.hits, fast.hits) and _bits(ref.m.geom_solref, fast.m.geom_solref), s
+            assert bits(getattr(ref.d, name), getattr(fast.d, name)), (s, name)
+        assert bits(ref.hits, fast.hits) and bits(ref.m.geom_solref, fast.m.geom_solref), s
         assert np.array_equal(ref.m.geom_contype, fast.m.geom_contype) and np.array_equal(ref.m.body_contype, fast.m.body_contype)
     assert fast.hits[0] > 2 * CONTACT_W  # it went through a stiffened, sub-stepped contact
     assert start[0][0] < 100 or fast.hits[3] == 1  # off the rim: among the parts

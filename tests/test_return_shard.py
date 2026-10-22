@@ -1,10 +1,10 @@
-"""returning/shard.py: k shards cover the job list once, in order within each."""
+"""Return's suffix on space/shard.py: k shards cover the job list once, in order within each."""
 
 import argparse
 
 import pytest
 
-from returning import shard
+from space import shard
 
 
 def test_shards_partition_the_jobs():

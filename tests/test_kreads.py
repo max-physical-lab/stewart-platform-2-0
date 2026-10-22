@@ -12,7 +12,7 @@ import numpy as np
 
 from balance import f5slots as S
 from host.live import Live
-from tests.test_live_parity import STEPS
+from tests.stories import STEPS
 
 
 def _state(s) -> dict:

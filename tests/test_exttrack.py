@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -11,17 +10,11 @@ import pytest
 from balance.extcam import EXT3, EXT3_FAST, EXT3_IDEAL, ExtSpec, preset, ring, rim
 from balance.exttrack import ExtTracker
 from host.extfeed import ExtFeed
+from tests.helpers import tilt
 
-ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
 ANCHOR = np.array([0.0, 0.0, 191.6])
 BALL_R = 21.35
 G = 9810.0
-
-
-def tilt(a_deg: float, axis=0) -> np.ndarray:
-    a = math.radians(a_deg)
-    c, s = math.cos(a), math.sin(a)
-    return np.array([[1, 0, 0], [0, c, -s], [0, s, c]]) if axis == 0 else np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
 
 
 class Rise:

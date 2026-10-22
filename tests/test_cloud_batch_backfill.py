@@ -4,8 +4,7 @@ and none was offered to the opportunistic tier, which is outside the head's slot
 8 vCPU / 20 GB box (lane share 17.1 GB). H (n=2 x 5 GB = 10 GB) runs; W (n=4 x 3 GB = 12 GB) fits only beside nothing: the head.
 B (n=2 x 1 GB, 40 min) fits the budget beside H, but would keep W out longer than H's 30 min."""
 
-from batch_driver import Batch, Run
-from test_cloud_batch_opp import _opp, _started
+from batch_driver import Batch, Run, _opp, _started
 
 
 def _box(tmp_path, avail):

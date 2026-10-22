@@ -14,16 +14,9 @@ import pytest
 import host.live as live_mod
 from balance.plant import Plant
 from host.live import Live
+from tests.stories import STEPS
 
 pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
-
-STEPS = [  # (command or None, seconds to run after it)
-    (None, 0.05), ({"type": "power", "action": "enable"}, 0.3),
-    ({"type": "mode", "mode": "move"}, 0.0), ({"type": "move", "target": [0] * 6, "speed": 1}, 1.2),
-    ({"type": "mode", "mode": "balance"}, 0.6),
-    ({"type": "sim", "action": "drop", "xy": [20, -10], "height": 20, "v": [30, 0]}, 1.0),
-    ({"type": "power", "action": "stop"}, 0.2), ({"type": "power", "action": "release"}, 0.4),
-]
 
 
 def _session(rig, fast: bool, monkeypatch) -> Live:

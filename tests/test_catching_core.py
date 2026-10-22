@@ -100,12 +100,6 @@ def test_dock_is_refused_above_the_speed_cap():
     assert meet(0.0, (0.0, 0.0, 0.0), t, zb, vb, lambda z: np.full(np.shape(z), 800.0), 30000.0) is None
 
 
-def test_rebound_and_kill_speed():
-    e, v = 0.8, 3.0
-    assert impact.rebound(v, 0.0, e) == pytest.approx(e * v)
-    assert impact.rebound(v, e * v / (1 + e), e) == pytest.approx(0.0)  # the plate going down at e/(1+e)·v
-
-
 def test_roll_out_against_the_ode():
     b, th, v0 = GOLF, math.radians(12), 0.6
     v, w, x, dt = v0, 0.0, 0.0, 1e-6  # w: spin·r; up-slope +

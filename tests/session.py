@@ -4,6 +4,7 @@ and the machine collapsed onto its parts, written once and restored per test (te
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 from host import clock, snapshot, world
@@ -32,6 +33,16 @@ def drive(live: Live, seconds: float) -> dict:
         live._power()
         if live.plant.t >= end - 1e-9:
             return live._frame()
+
+
+def wait_for(cond, timeout: float = 30.0) -> bool:
+    """Whether `cond` holds within `timeout` s (monotonic), polled every 10 ms: a test that waits fails, it does not hang."""
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if cond():
+            return True
+        time.sleep(0.01)
+    return False
 
 
 def move_time(live: Live) -> float:

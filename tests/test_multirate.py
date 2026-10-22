@@ -11,10 +11,7 @@ import numpy as np
 
 from balance import multirate as MR
 from balance.plant import Plant
-
-
-def _bits(a, b) -> bool:
-    return np.array_equal(np.asarray(a).view(np.int64), np.asarray(b).view(np.int64))
+from tests.helpers import bits
 
 
 def _drive(p, n=3000, every=1, look=False):
@@ -38,7 +35,7 @@ def test_macro_one_and_an_all_fine_macro_are_the_single_rate_plant():
     for p in (a, c):
         p.place_ball((10.0, 0.0), 0.0)
         _drive(p, 1000)
-    assert _bits(a.d.qpos, c.d.qpos) and _bits(a.d.qvel, c.d.qvel)
+    assert bits(a.d.qpos, c.d.qpos) and bits(a.d.qvel, c.d.qvel)
     st = c.mr.stats()
     assert st["coarse"] == 0 and st["fine"] == 1000 and st["a_refresh"] >= 20
     b = _drive(Plant(None, macro=5), 1000)
@@ -49,7 +46,7 @@ def test_the_trajectory_does_not_depend_on_the_calls_or_the_reads():
     a, b = _drive(Plant(None, macro=5), every=10), _drive(Plant(None, macro=5), every=1, look=True)
     for p in (a, b):
         p.flush()
-    assert _bits(a.d.qpos, b.d.qpos) and _bits(a.d.qvel, b.d.qvel) and _bits(a.d.qacc_warmstart, b.d.qacc_warmstart)
+    assert bits(a.d.qpos, b.d.qpos) and bits(a.d.qvel, b.d.qvel) and bits(a.d.qacc_warmstart, b.d.qacc_warmstart)
     assert a.mr.stats() == b.mr.stats()
 
 
@@ -58,7 +55,7 @@ def test_within_a_macro():
     mr = p.mr
     assert 0 < mr.pending() < 5 and p._lag() == mr.pending() * p._dt
     q, _ = p.cranks()
-    assert _bits(q, mr.MV[MR.QP]) and not _bits(q, p.d.qpos[p.a_adr])  # the encoders: the predicted shafts
+    assert bits(q, mr.MV[MR.QP]) and not bits(q, p.d.qpos[p.a_adr])  # the encoders: the predicted shafts
     assert np.abs(q - one.cranks()[0]).max() < 5e-5  # rad of crank (2.5e-5: 0.0014°), against the single-rate plant
     pose = p.pose()  # d carried to now
     assert np.abs(pose - one.pose()).max() < 2e-3
@@ -76,7 +73,7 @@ def test_snapshot_and_restore():
     _drive(p, 1500)
     p.restore(*snap[:4])
     assert p.s == 1003 and p.mr.pending() == 0 and p.mr.MI[MR.AOK] == 0
-    assert _bits(p.d.qpos, snap[1])
+    assert bits(p.d.qpos, snap[1])
     _drive(p, 1100)
     assert p.mr.MI[MR.AOK] == 1  # a fine macro first, A measured anew, then coarse
 
@@ -104,4 +101,4 @@ def test_a_base_shake_ending_within_a_macro_leaves_g_as_it_was():
     p.ext.start(p.s, rows, 1, base=True)
     _drive(p, 1200)
     p.flush()
-    assert p.mr.stats()["coarse"] > 0 and _bits(p.m.opt.gravity, g)
+    assert p.mr.stats()["coarse"] > 0 and bits(p.m.opt.gravity, g)

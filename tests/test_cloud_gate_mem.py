@@ -26,7 +26,7 @@ def test_the_median_of_the_learned_gates_and_none_before_three(tmp_path):
     assert r.returncode == 0 and r.stdout.strip() == "0.77", r.stdout  # 0.41, 0.77, 2.22: the median, not the heavy one
 
 
-def test_a_log_without_a_peak_teaches_nothing(tmp_path):
+def test_a_gate_log_without_a_peak_teaches_nothing(tmp_path):
     state = tmp_path / "state"
     state.mkdir()
     log = tmp_path / "x.log"

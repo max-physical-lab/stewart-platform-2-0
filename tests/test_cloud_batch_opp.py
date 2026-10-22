@@ -9,42 +9,7 @@ charged: it runs only alone) is the starved head: the widest job that has not fi
 import json
 import subprocess
 
-from batch_driver import Batch, Run, _dead
-from test_cloud_batch_cpu import _status, _warm
-
-
-def _box(tmp_path, avail=18.0, cores=1.0, c_n=2, c_mem="3", env=None, extra=(), head=True, load=None, ramp=0):
-    b = Batch(tmp_path)
-    if load is not None:
-        b.load(load)
-    (b.tmp / "state" / "mem").write_text("20\n")
-    b.cpu(cores)
-    b.mem_avail(avail)
-    b.env["SP2_BATCH_OPP_RAMP_S"] = str(ramp)  # (0 but in the ramp tests; the others start the opportunistic job beside a job that has long peaked)
-    b.add("x", 2, 30, "h", "out", "--mem", "8")
-    b.add("x", c_n, 20, "c", "out", "--mem", c_mem)
-    if head:
-        b.add("x", c_n + 1, 5, "w", "out", "--mem", "6")  # the head: wider than C, its charge fits only alone
-    for n, est, name, mem in extra:
-        b.add("x", n, est, name, "out", "--mem", mem)
-    return b, Run(b, env=env)
-
-
-def _opp(b):
-    return [ln.split()[1] for ln in b.lines() if ln.startswith("O ")]
-
-
-def _started(b):
-    return [s[2] for s in b.starts()]
-
-
-def _meta(b):
-    return dict(kv.split("=") for kv in (b.run_dir() / "meta").read_text().split())
-
-
-def _end(b, r, cmd, rc=0):  # a run that was killed wrote no end line: wait for its process, not for the line
-    (b.state / f"finish.{cmd}").write_text(f"{rc}\n")
-    r.until(lambda: bool(r._pids(cmd)) and all(_dead(p) for p in r._pids(cmd)), f"{cmd} to be gone")
+from batch_driver import Batch, Run, _box, _dead, _end, _meta, _opp, _started, _status, _warm
 
 
 def test_a_job_the_charge_refuses_starts_on_the_measured_room_and_is_outside_the_books(tmp_path):

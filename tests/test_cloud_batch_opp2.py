@@ -5,9 +5,7 @@ import shutil
 import subprocess
 import time
 
-from batch_driver import ROOT, Run
-from test_cloud_batch_cpu import _warm
-from test_cloud_batch_opp import _box, _end, _opp, _started
+from batch_driver import ROOT, Run, _box, _end, _opp, _started, _warm
 
 
 def test_the_starved_head_is_never_opportunistic_however_much_room_there_is(tmp_path):

@@ -6,8 +6,9 @@ from functools import cache
 from pathlib import Path
 
 import numpy as np
+import pytest
 
-ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
+from space.scene import ASSETS
 
 
 def _json(name: str) -> dict:
@@ -15,6 +16,13 @@ def _json(name: str) -> dict:
     if not path.is_file():
         raise FileNotFoundError(f"{path} is not built: `npm run assets` (`npm run space` for motion_space.json)")
     return json.loads(path.read_text())
+
+
+def _built(name: str, by: str = "npm run assets") -> Path:
+    path = ASSETS / name
+    if not path.exists():
+        pytest.fail(f"{path} missing: run `{by}` first")
+    return path
 
 
 @cache
@@ -26,3 +34,13 @@ def rig() -> dict:
 def home() -> np.ndarray:
     """The motion space's home pose (mm, deg): motion_space.json."""
     return np.array(_json("motion_space.json")["home"]["pose"], float)
+
+
+@cache
+def servo() -> tuple[dict, dict]:
+    """balance/servo.py's load(): (fitted params, fixed bench values) from servo.json (`npm run servo`)."""
+    from balance.servo import load  # noqa: PLC0415
+
+    if not (ASSETS / "servo.json").is_file():
+        raise FileNotFoundError(f"{ASSETS / 'servo.json'} is not built: `npm run servo`")
+    return load()

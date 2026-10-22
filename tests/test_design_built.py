@@ -1,6 +1,6 @@
 """The built design and the design operators, live (design/variant.py,
-design/ops.py, design/legops.py, design/coverage.py): what tests/design.test.mjs
-and ops.test.mjs asserted of the built twin before the JS went. The built rig
+design/ops.py, design/legops.py, design/coverage.py): what ce37fe91^:tests/{design,ops}.test.mjs
+asserted of the built twin before the JS went. The built rig
 realizes cad/plate_design.json, a study extension stacks on the built hub,
 the plate causes no contact along the task axes; the built parameters
 rebuild the twin, the plate and extension operators are design_scene's,
@@ -41,7 +41,7 @@ def _near(u, v, tol, what):
     assert np.abs(u - v).max() <= tol, f"{what}: {u} vs {v}"
 
 
-# --- design.test.mjs --------------------------------------------------------
+# --- ce37fe91^:tests/design.test.mjs ----------------------------------------
 
 def test_the_built_rig_realizes_the_design_parameters(scene):
     d = current_design(scene.rig)
@@ -99,7 +99,7 @@ def test_no_plate_caused_contact_at_home_or_along_any_task_axis_up_to_its_reach(
         assert r["s"] > 0.3, f"axis {r['dir']}: reach {r['s']} of the task half-range"
 
 
-# --- ops.test.mjs -----------------------------------------------------------
+# --- ce37fe91^:tests/ops.test.mjs -------------------------------------------
 
 def test_the_built_parameters_rebuild_the_built_twin(scene, ops):
     """Plate disk: the smallest."""
@@ -202,7 +202,7 @@ def test_overlapping_drives_are_infeasible(ops):
 
 
 def test_the_full_model_acceleration_capability_equals_the_sampled_worst_direction(scene):
-    """design.test.mjs: accT is the exact radius of the ball of translational
+    """ce37fe91^:tests/design.test.mjs: accT is the exact radius of the ball of translational
     accelerations a·u inside the torque box |M·Jq·a·u + g| ≤ τ_lim
     (design/fullmodel.py: min over the drives of (τ_lim − |g_i|)/|(M·Jq)_i,xyz|):
     densely sampled directions only find that worst case, never a worse one."""

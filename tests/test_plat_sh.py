@@ -15,7 +15,7 @@ def test_the_facts_agree_with_python():
     assert int(plat("plat_ncpu")) == os.cpu_count()
     assert 1 <= int(plat("plat_pcores")) <= int(plat("plat_ncpu"))
     assert int(plat("plat_memgb")) >= 1 and int(plat("plat_membytes")) >= 2**30
-    assert float(plat("plat_loadavg")) >= 0
+    assert abs(float(plat("plat_loadavg")) - os.getloadavg()[0]) < max(5, int(plat("plat_ncpu")))  # the load moves between the reads
     assert plat("plat_os") in ("darwin", "linux")
 
 

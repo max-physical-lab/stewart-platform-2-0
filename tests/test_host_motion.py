@@ -20,11 +20,11 @@ from host.plan import RPM_MAX, TORQUE_SHARE, budget, min_jerk, plan_move
 from host.streambudget import StreamBudget, catch_up
 from host.runner import Runner
 from host.setpoint import StreamFilter
-from host.usb import Link
 from mech.dynamics import Dynamics as RigidDynamics
 from mech.model import mech_model
 from space.platform import Platform
 from space.scene import load_scene
+from tests.conftest import make_link
 
 RATE = 800
 FROM, TO = np.zeros(6), np.array([15, -10, 12, 8, -5, 10.0])
@@ -125,7 +125,7 @@ def _live(rig: dict, seed: int = 4) -> tuple[Plant, Host, Runner]:
     tim = (tim[0], worst * FW_TICK)
     plant = Plant(None, clocks=clocks)
     machine, host = SimMachine(plant, speed=RPM_MAX, tim=tim), Host(rig, RATE)
-    link = Link(np.random.default_rng(rng.integers(2**63)), (tim[0], plant.t + tim[1]), machine.status())
+    link = make_link(rng, tim, plant.t, machine.status())
     return plant, host, Runner(host, machine, link=link)
 
 

@@ -6,6 +6,7 @@ table."""
 import json
 import os
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -46,7 +47,7 @@ TRUE = {110: 9.3, 120: 8.15}  # the synthetic collision-free threshold per r
 def _fake_study(cmd, **kw):
     """python -m design.study --designs f --out o …: valid iff β ≥ TRUE[r]."""
     a = dict(zip(cmd[3::2], cmd[4::2]))
-    designs = json.loads(open(a["--designs"]).read())
+    designs = json.loads(Path(a["--designs"]).read_text())
     with open(OUT / f"{a['--out']}.jsonl", "w") as fh:
         for d in [{"r": 117.5, "beta": 8.9, "e": 5, "baseline": True}, *designs]:
             fh.write(json.dumps({"design": d, "home": {"violation": None}, "rays": [], "valid": d["beta"] >= TRUE[d["r"]]}
@@ -54,7 +55,7 @@ def _fake_study(cmd, **kw):
     return subprocess.CompletedProcess(cmd, 0)
 
 
-def test_threshold_bisects_to_the_resolution(monkeypatch, tmp_path):
+def test_threshold_bisects_to_the_resolution(monkeypatch):
     name = f"test_threshold_{os.getpid()}"
     OUT.mkdir(parents=True, exist_ok=True)  # gitignored: a clean checkout (the cloud box) has none
     home = OUT / f"{name}_home.jsonl"
@@ -74,6 +75,6 @@ def test_threshold_bisects_to_the_resolution(monkeypatch, tmp_path):
         assert TRUE[t["r"]] <= t["beta"] < TRUE[t["r"]] + 0.5 + 1e-9
 
 
-def test_threshold_refuses_rewriting_its_reuse(tmp_path):
+def test_threshold_refuses_rewriting_its_reuse():
     with pytest.raises(ValueError, match="rewritten by this run"):
         threshold.args(["h.json", "--out", "x", "--reuse", "X.jsonl"])

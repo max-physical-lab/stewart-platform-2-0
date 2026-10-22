@@ -64,7 +64,7 @@ def test_nbfly_is_catching_flight(name):
     assert miss.max() < 1e-3
 
 
-def test_plan_a_throw():
+def test_plan_a_throw(rig_json):
     from balance.camera import Camera
     from catching.traj import Path as QPath
     from host import launch
@@ -72,8 +72,7 @@ def test_plan_a_throw():
     from returning.plan import Planner
 
     Sheets()  # raises (run `npm run space`) when motion_space.json has no home.strike: a missing build product fails, it does not skip
-    rig = json.loads((ROOT / "web" / "assets" / "rig.json").read_text())
-    cam = Camera(rig)
+    cam = Camera(rig_json)
     ball = BALLS["golf"]
     top = cam.center + [0, 0, 30.0 + cam.plate_top]
     aim_at = top + [0, 0, ball.radius * 1e3 + 40]

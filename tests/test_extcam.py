@@ -4,26 +4,20 @@ from __future__ import annotations
 
 import json
 import math
-from pathlib import Path
 
 import numpy as np
 import pytest
 
-from balance.extcam import (EXT3, EXT3_FAST, EXT3_IDEAL, LENSES, MODES, ExtCam, fov_diag, preset, ring, rim,
-                            triangulate)
+from balance.extcam import (EXT3, EXT3_FAST, EXT3_IDEAL, LENSES, MODES, ExtCam, fov_diag, preset, ring, rim)
+from balance.exttri import triangulate
 from balance.extvis import PLATE_TOP, POSTS, Machine, blocked_by_machine, blocked_by_sphere, blocked_on_plate
 from balance.exttrack import rotate
+from space.scene import ASSETS
+from tests.helpers import tilt
 
-ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
 ANCHOR = np.array([0.0, 0.0, 191.6])
 BALL_R = 21.35
 G = 9810.0
-
-
-def tilt(a_deg: float, axis=0) -> np.ndarray:
-    a = math.radians(a_deg)
-    c, s = math.cos(a), math.sin(a)
-    return np.array([[1, 0, 0], [0, c, -s], [0, s, c]]) if axis == 0 else np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
 
 
 def test_the_default_optics_are_the_rigs():

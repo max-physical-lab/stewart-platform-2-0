@@ -6,9 +6,7 @@ import pytest
 
 from balance.can import F5_TX, Bus, frame_time
 from balance.drive import BENCH_SERVE, REPLY_PROC, RX_DEPTH, TICK, WRITE, Drive
-from balance.servo import load
-
-P, _ = load()
+from tests.built import servo
 
 
 def test_frames_take_their_bits_and_wait_for_their_own_bus():
@@ -21,6 +19,7 @@ def test_frames_take_their_bits_and_wait_for_their_own_bus():
 
 
 def _drive(phase=0.0):
+    P, _ = servo()
     d = Drive(P, abs0=0.0, clock=(TICK, phase))
     d.enabled = True
     return d

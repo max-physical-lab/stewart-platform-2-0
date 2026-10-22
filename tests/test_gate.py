@@ -10,6 +10,7 @@ pair-only, its pairs the ones these falls touch in it."""
 import json
 import math
 import re
+import xml.etree.ElementTree as ET
 
 import mujoco
 import numpy as np
@@ -23,10 +24,25 @@ from balance.params import DETENT, DETENTS, FRICTION, OMEGA_C
 from balance.plant import ASSETS, Plant
 from balance.stepper import Stepper
 from space.trajectory import place
-from twin.proxies import declare
+from twin.proxies import CONTACT
 
 pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
 PAIRED: list = []  # the pair-only model's path (the `paired` fixture, autouse)
+PAIR = {**CONTACT, "friction": "0.3 0.3 0.005 0.0001 0.0001"}  # the same as an explicit <pair>
+
+
+def declare(xml: str, pairs) -> str:
+    """MJCF text with exactly these proxy pairs as <contact><pair> (idempotent; its excludes kept)."""
+    root = ET.fromstring(xml)
+    contact = root.find("contact")
+    if contact is None:
+        contact = ET.SubElement(root, "contact")
+    for p in contact.findall("pair"):
+        contact.remove(p)
+    for a, b in sorted({tuple(sorted(p)) for p in pairs}):
+        ET.SubElement(contact, "pair", {"geom1": a, "geom2": b, **PAIR})
+    ET.indent(root)
+    return ET.tostring(root, encoding="unicode")
 
 
 def _beside(tmp, xml: str):

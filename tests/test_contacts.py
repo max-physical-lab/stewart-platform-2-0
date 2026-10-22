@@ -248,7 +248,7 @@ def test_released_anyhow_it_rests_on_its_stops(released, case):
 
 # The user's drags on the page (host/kinds.py, 60 N): the first passed leg 4's rod and end plate through leg 5's
 # crank hub and motor block while the contacts were the surveyed pairs ("their proxies never collide";
-# docs/process/385); every one of them passed two legs through each other then
+# docs/process/385-legs-crossed-overview.jpg); every one of them passed two legs through each other then
 USER_DRAGS = [((18.5, -101.5), (0.75, 0.66)), ((14.1, -50.3), (0.994, -0.107)), ((-40.8, 1.2), (-0.96, 0.28)),
               ((28.8, 5.3), (0.78, 0.63)), ((-34.5, -64.2), (-0.28, 0.96))]
 

@@ -3,8 +3,6 @@ pose along a segment, and per axis the connected interval around a pose;
 the Stream gate keeps to both (host/safety.py), the pages ask for ranges
 (host/commands.py)."""
 
-import time
-
 import numpy as np
 import pytest
 
@@ -28,9 +26,7 @@ def raw():
 @pytest.fixture(scope="module")
 def home_ranges(raw):
     sp, P = raw
-    t0 = time.perf_counter()
     r = run(ranges(sp, P, home()))
-    print(f"ranges at home: {(time.perf_counter() - t0) * 1e6:.0f} µs")
     return r
 
 
