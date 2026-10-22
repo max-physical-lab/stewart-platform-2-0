@@ -108,7 +108,7 @@ def main(argv: list) -> None:
         if run.returncode or errors:
             raise RuntimeError(f"round {rnd}: study failed" + ("\n  " + "\n  ".join(errors) if errors
                                                                 else f": exit {run.returncode}"))
-        pid = lambda d: f"{_key(d)}/{number(d['beta'])}"  # noqa: E731
+        pid = lambda d: f"{_key(d)}/{number(d['beta'])}"
         asked = {pid(p) for p in probes}
         seen = {pid(x["design"]) for x in got if not x["design"].get("baseline")}
         lost, extra = [p for p in probes if pid(p) not in seen], sorted(seen - asked)

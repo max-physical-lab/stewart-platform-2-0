@@ -69,7 +69,7 @@ def _angle(a, b) -> np.ndarray:
 
 def plate_top(xml) -> float:
     """m: the plate's top face above the platform center (the plate body's origin; MJCF geom `plate`)."""
-    import xml.etree.ElementTree as ET  # noqa: PLC0415
+    import xml.etree.ElementTree as ET
     g = next(e for e in ET.parse(xml).iter("geom") if e.get("name") == "plate")
     return float(str(g.get("pos")).split()[2]) + float(str(g.get("size")).split()[1])
 

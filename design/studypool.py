@@ -20,7 +20,7 @@ from typing import Any
 def _loop(tasks, out, init, run, args) -> None:
     try:
         init(*args)
-    except Exception:  # noqa: BLE001 — told to the parent, which runs on without this worker
+    except Exception:  # told to the parent, which runs on without this worker
         out.send(("fail", traceback.format_exc(limit=3)))
         return
     while (job := tasks.get()) is not None:

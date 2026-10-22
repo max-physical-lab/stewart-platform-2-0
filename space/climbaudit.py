@@ -101,6 +101,6 @@ def main(workers: int, n: int, count: int) -> None:
 
 if __name__ == "__main__":
     a = sys.argv[1:]
-    opt = lambda f, d: int(a[a.index(f) + 1]) if f in a else d  # noqa: E731
+    opt = lambda f, d: int(a[a.index(f) + 1]) if f in a else d
     from .cores import workers
     main(opt("--workers", workers()), opt("--n", 200), opt("--poses", 6))

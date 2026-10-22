@@ -99,12 +99,12 @@ class Homing:
 
     def residual_tilt(self, sp, z, cov, trim=None) -> np.ndarray:
         """1σ of the plate's tilt (deg, x and y) at setpoint sp that z's covariance leaves."""
-        f = lambda zz: self.normal(sp, zz, trim)  # noqa: E731
+        f = lambda zz: self.normal(sp, zz, trim)
         J = central_jacobian(f, z)
         return np.degrees(np.sqrt(np.diag(J @ cov @ J.T)))
 
     def residual_pose(self, sp, z, cov, trim=None) -> np.ndarray:
         """1σ of the plate's pose (mm, deg) at setpoint sp that z's covariance leaves."""
-        f = lambda zz: self.stands(sp, zz, trim) - np.asarray(sp, float)  # noqa: E731
+        f = lambda zz: self.stands(sp, zz, trim) - np.asarray(sp, float)
         J = central_jacobian(f, z)
         return np.sqrt(np.diag(J @ cov @ J.T))

@@ -86,7 +86,7 @@ def test_the_old_lanes_count_while_held(tmp_path, lock, weight):
 
 def free(lock: Path) -> bool:
     """Not held: free on one of two probes 0.2 s apart (the guard's own probe holds it for a few ms)."""
-    probe = lambda: subprocess.run(["lockf", "-k", "-s", "-t", "0", str(lock), "true"]).returncode == 0  # noqa: E731
+    probe = lambda: subprocess.run(["lockf", "-k", "-s", "-t", "0", str(lock), "true"]).returncode == 0
     return probe() or (time.sleep(0.2) or probe())
 
 

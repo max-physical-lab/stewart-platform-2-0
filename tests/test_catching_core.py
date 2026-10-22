@@ -81,7 +81,7 @@ def test_dock_matches_the_ball_and_stays_below():
 def test_touch_cruises_in_and_respects_the_floor():
     t = np.arange(0, 0.5, 1e-4)
     zb, vb = 100.0 - 0.5 * G_MM * t ** 2 - 1500 * t, -1500 - G_MM * t
-    cap = lambda z: np.full(np.shape(z), 800.0)  # noqa: E731
+    cap = lambda z: np.full(np.shape(z), 800.0)
     r = meet(0.0, (0.0, 0.0, 0.0), t, zb, vb, cap, 30000.0, end_frac=1.0, lead=0.015)
     assert r is not None
     assert r["v"] == -800.0 and r["t"] - r["t_end"] == pytest.approx(0.015)
@@ -132,7 +132,7 @@ def test_mirror_head_on_kill_and_momentum():
 
 
 def test_mirror_capability_kills_the_horizontal():
-    caps = lambda t: np.full(np.shape(t), 0.7)  # noqa: E731
+    caps = lambda t: np.full(np.shape(t), 0.7)
     r = impact.mirror_capability(np.array([1.0, 6.0]), np.array([3.0, 3.0]), 0.8, 0.4, 0.4, 30.0, caps)
     assert r["ok"][0] and not r["ok"][1]
     assert abs(r["out_x"][0]) <= 0.3 and 0 < r["out_z"][0] <= 2.5
@@ -198,9 +198,9 @@ def test_the_dock_ceiling_counts_the_planners_ramp():
 def test_the_catching_numbers_that_were_written_twice_are_read_from_their_owners():
     """A34: home's z is motion_space.json's, the camera latency balance/sensor.py CameraSpec's (the values were 30 and 0.02
     in five files); the defaults follow the assets."""
-    from balance.sensor import CameraSpec  # noqa: PLC0415
-    from catching import observe, oracle  # noqa: PLC0415
-    from catching.machine import home_z  # noqa: PLC0415
+    from balance.sensor import CameraSpec
+    from catching import observe, oracle
+    from catching.machine import home_z
 
     assert home_z() == tilt_cone()["home"][2]
     assert oracle.LATENCY == observe.LATENCY == CameraSpec().latency
@@ -209,10 +209,10 @@ def test_the_catching_numbers_that_were_written_twice_are_read_from_their_owners
 
 def test_every_catching_module_imports():
     """A4: catching/tilt.py imported modules and called methods that were gone, and nothing imported it."""
-    import importlib  # noqa: PLC0415
-    import pkgutil  # noqa: PLC0415
+    import importlib
+    import pkgutil
 
-    import catching  # noqa: PLC0415
+    import catching
 
     names = [m.name for m in pkgutil.iter_modules(catching.__path__)]
     assert "tilt" in names

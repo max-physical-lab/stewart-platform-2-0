@@ -119,7 +119,7 @@ def main() -> None:
     md += ["", f"Stereo check (catching/observe.py closed form vs triangulation): {st}", "", tables(rows)]
     (OUT / "validation.md").write_text("\n".join(md))
     print("\n".join(md))
-    from .extcam_plots import validation_figure  # noqa: PLC0415
+    from .extcam_plots import validation_figure
 
     validation_figure(rows, sig, OUT / "validation.png", SENSORS)
 

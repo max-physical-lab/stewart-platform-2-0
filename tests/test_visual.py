@@ -24,7 +24,7 @@ def plants():
 
 def test_the_split_model_has_no_visual_mesh_and_builds_its_own_lazily(plants):
     full, split = plants
-    vis = lambda m: sum(m.geom_group[g] == 2 and m.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH for g in range(m.ngeom))  # noqa: E731
+    vis = lambda m: sum(m.geom_group[g] == 2 and m.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH for g in range(m.ngeom))
     assert vis(full.m) > 100 and vis(split.m) == 0 and full.visual is None and split.visual.m is None
     assert split.m.nq == full.m.nq and split.m.nbody == full.m.nbody
     assert split.m.nbuffer < full.m.nbuffer / 10

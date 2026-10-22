@@ -55,7 +55,7 @@ def _feed(latency: float, seed: int = 3, until: float = 2.0, spec: KFSpec = KFSp
     exposed until 50 ms before `until` so that every one has arrived."""
     rng, kf = np.random.default_rng(seed), BallKF(0.4, spec)
     dt, frame, pending = 1 / 800, 1 / 120, []
-    truth = lambda t: np.array([20 + 30 * t + 200 * t * t, -10 - 15 * t])  # noqa: E731
+    truth = lambda t: np.array([20 + 30 * t + 200 * t * t, -10 - 15 * t])
     noise = {}
     for i in range(round(until / dt) + 1):
         t = i * dt

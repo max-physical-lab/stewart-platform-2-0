@@ -101,7 +101,7 @@ def run(design: dict) -> dict:
 def _safe(design: dict) -> dict:
     try:
         return run(design)
-    except Exception as e:  # noqa: BLE001 — a design's failure is its result
+    except Exception as e:  # a design's failure is its result
         return {"design": design, "error": f"{type(e).__name__}: {e}"}
 
 
@@ -138,7 +138,7 @@ def parse(argv: list) -> dict:
     opts = {"dirs": num("dirs", 0), "seed": num("seed", 1), "refine": num("refine", 0), "coverage": bool(num("coverage", 0)),
             "full": bool(num("full", 0)), "homeOnly": bool(num("home-only", 0))}
     dirs = directions(opts["dirs"], opts["seed"])
-    same = lambda x: (x.get("refine", 3) == opts["refine"] and len(x["rays"]) == len(dirs)  # noqa: E731
+    same = lambda x: (x.get("refine", 3) == opts["refine"] and len(x["rays"]) == len(dirs)
                       and all(abs(v - dirs[i][k]) < 1e-12 for i, r in enumerate(x["rays"]) for k, v in enumerate(r["dir"])))
     reuse, other = {}, 0  # design key -> an earlier result with full-ray coverage on the same rays
     for f in filter(None, a["reuse"].split(",")):

@@ -34,7 +34,7 @@ def tw(joint_limits_json):
 
 def in_ball(rng, pose, center):
     """A pose of the error ball around `pose`: λ of it a translation, the rest a rotation about the center."""
-    unit = lambda: (lambda v: v / np.linalg.norm(v))(rng.uniform(-1, 1, 3))  # noqa: E731
+    unit = lambda: (lambda v: v / np.linalg.norm(v))(rng.uniform(-1, 1, 3))
     lam = float(round(rng.uniform())) if rng.uniform() < 0.3 else rng.uniform()
     d, w = unit(), unit()
     R = rot(w, (1 - lam) * ERR["e"] / ERR["rho"]) @ pose_T(pose, center)[0]

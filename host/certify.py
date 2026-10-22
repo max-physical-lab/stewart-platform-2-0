@@ -87,20 +87,20 @@ class Walks:
     """The worker's state (host/worker.py): its own Safety for the space `signature`."""
 
     def __init__(self, signature: str):
-        from twin.space import Space  # noqa: PLC0415 — in the worker only
-        from .nominal import nominal  # noqa: PLC0415
+        from twin.space import Space  # in the worker only
+        from .nominal import nominal
 
         from .safety import Safety  # in the worker only: its collider, its kernels compiled
         self.safety = Safety(signature, walks=True)
         self.probe = Space(self.safety.srv)  # `inside`'s platform: the walks' stay where they are
         try:
             nominal(self.probe, self.safety.refuge)  # its queries compiled here, not in the first response's check
-        except Exception as e:  # noqa: BLE001 — a warm-up only: the walks go on, `inside` compiles on its first call
+        except Exception as e:  # a warm-up only: the walks go on, `inside` compiles on its first call
             warnings.warn(f"certify: inside() warm-up failed ({type(e).__name__}: {e})", stacklevel=2)
 
     def inside(self, call, pose) -> bool:
         """`pose` inside the motion space as it is (host/nominal.py): what a disturbance's response asks."""
-        from .nominal import nominal  # noqa: PLC0415
+        from .nominal import nominal
         return nominal(self.probe, pose)
 
     def move(self, call, start, target, enter: bool = False) -> list:
@@ -197,7 +197,7 @@ class Certifier:
                     job.commit(points)
                 except (ValueError, KeyError, TypeError) as e:
                     _refuse(live, job, f"{e}")
-                except Exception as e:  # noqa: BLE001 — refused, reported; the session goes on
+                except Exception as e:  # refused, reported; the session goes on
                     _refuse(live, job, f"failed: {type(e).__name__}: {e}")
             elif job.spent > LIMIT:  # dropped: the worker stops it at its next sample (else GRACE)
                 self.cancel(f"it took over {LIMIT:.0f} s of wall time ({job.state().get('stage', 'starting')}): "

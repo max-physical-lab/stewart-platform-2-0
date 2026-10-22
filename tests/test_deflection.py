@@ -45,7 +45,7 @@ def point_triangle(p, A, B, C) -> np.ndarray:
 
 
 def test_the_kernels_nearest_triangle_is_numpys():
-    from twin.deflection import covered  # noqa: PLC0415
+    from twin.deflection import covered
     rng = np.random.default_rng(3)
     X = rng.normal(size=(60, 3))
     T = rng.integers(0, 60, size=(80, 3))
@@ -61,7 +61,7 @@ def test_the_kernels_nearest_triangle_is_numpys():
 def test_the_leaves_bound_a_fine_triangle_past_its_nodes():
     """A saddle's coarse grid against a finer one: a fine triangle's interior lies farther from the coarse
     mesh than its nodes (the union of triangles is not convex), and the leaves' bound covers it."""
-    from twin.deflection import covered, fine_bound  # noqa: PLC0415
+    from twin.deflection import covered, fine_bound
 
     def grid(nu, nv):
         u, v = np.meshgrid(np.linspace(-2, 2, nu), np.linspace(-2, 2, nv), indexing="ij")
@@ -94,14 +94,14 @@ def lifted(face, nodes, rng) -> np.ndarray:
     (u, v), mapped by the surface (the triangle's chord can lie off it: OCCT's torus at CHECK records 0.0069 mm
     on the camera board)."""
     # OCP exports these, its stubs do not
-    from OCP.BRep import BRep_Tool  # noqa: PLC0415  # pyright: ignore[reportAttributeAccessIssue]
-    from OCP.BRepAdaptor import BRepAdaptor_Surface  # noqa: PLC0415  # pyright: ignore[reportAttributeAccessIssue]
-    from OCP.TopLoc import TopLoc_Location  # noqa: PLC0415  # pyright: ignore[reportAttributeAccessIssue]
+    from OCP.BRep import BRep_Tool  # pyright: ignore[reportAttributeAccessIssue]
+    from OCP.BRepAdaptor import BRepAdaptor_Surface  # pyright: ignore[reportAttributeAccessIssue]
+    from OCP.TopLoc import TopLoc_Location  # pyright: ignore[reportAttributeAccessIssue]
     tri = BRep_Tool.Triangulation_s(face, TopLoc_Location())
     assert tri.HasUVNodes()
     UV = np.array([(q.X(), q.Y()) for q in (tri.UVNode(i) for i in range(1, tri.NbNodes() + 1))])
     surf = BRepAdaptor_Surface(face)  # the face's location applied, as its nodes
-    at = lambda uv: np.array([(p.X(), p.Y(), p.Z()) for p in (surf.Value(a, b) for a, b in uv)])  # noqa: E731
+    at = lambda uv: np.array([(p.X(), p.Y(), p.Z()) for p in (surf.Value(a, b) for a, b in uv)])
     assert np.abs(at(UV[:50]) - nodes[0][:50]).max() < 1e-3  # the nodes' own map (an edge node: within its tolerance)
     W = UV[nodes[1]]
     u = rng.random((len(W), 2))
@@ -111,14 +111,14 @@ def lifted(face, nodes, rng) -> np.ndarray:
 
 @pytest.fixture(scope="module")
 def solids():
-    from twin.model import load_model  # noqa: PLC0415 — OCP and the STEP only here
+    from twin.model import load_model  # OCP and the STEP only here
     names = {e["name"]: e["id"] for e in json.loads((ASSETS / "catalog.json").read_text())["parts"]}
     by_id = {p.id: p for p in load_model()}
     return {n: by_id[names[n]].solid.wrapped for n in PARTS if names.get(n) in by_id}
 
 
 def test_every_true_point_lies_within_its_triangles_slack(solids):
-    from twin.deflection import _faces, _nodes, collision_mesh, meshed  # noqa: PLC0415
+    from twin.deflection import _faces, _nodes, collision_mesh, meshed
     assert len(solids) >= 6, sorted(solids)
     rng, worst, checked = np.random.default_rng(5), -np.inf, 0
     for name, solid in solids.items():
@@ -146,7 +146,7 @@ def test_every_true_point_lies_within_its_triangles_slack(solids):
 
 
 def test_the_collision_meshes_load_whole_and_within_slack_max():
-    from space.scene import load_collision  # noqa: PLC0415
+    from space.scene import load_collision
     meshes = load_collision(ASSETS / "collision.npz")
     parts = json.loads((ASSETS / "catalog.json").read_text())["parts"]
     assert set(meshes) == {e["id"] for e in parts if e.get("collide", True) is not False}  # the ones the space tests
@@ -156,7 +156,7 @@ def test_the_collision_meshes_load_whole_and_within_slack_max():
 
 
 def test_a_stale_collision_mesh_is_refused(tmp_path):
-    from space.scene import load_collision  # noqa: PLC0415
+    from space.scene import load_collision
     (tmp_path / "model.glb").write_bytes(b"another build")
     np.savez(tmp_path / "collision.npz", stamp=np.array("old"), ids=np.array(["a"]), voff=np.array([0, 0]),
              foff=np.array([0, 0]), V=np.zeros((0, 3)), F=np.zeros((0, 3), np.int64), S=np.zeros(0))
@@ -167,7 +167,7 @@ def test_a_stale_collision_mesh_is_refused(tmp_path):
 
 
 def test_every_collision_mesh_faces_out_and_holds_its_solids_volume():
-    from space.scene import load_collision  # noqa: PLC0415 — the reversed faces turned
+    from space.scene import load_collision  # the reversed faces turned
     meshes = load_collision(ASSETS / "collision.npz")
     vol = {e["id"]: e["volume"] for e in json.loads((ASSETS / "catalog.json").read_text())["parts"]}
     worst = 0.0
@@ -181,8 +181,8 @@ def test_every_collision_mesh_faces_out_and_holds_its_solids_volume():
 
 
 def test_the_stamp_hashes_the_meshing_code_it_imports():
-    from source.closure import imports  # noqa: PLC0415
-    from twin.tessellation import GENERATOR  # noqa: PLC0415
+    from source.closure import imports
+    from twin.tessellation import GENERATOR
     assert set(GENERATOR) == {f for f in imports(["twin/deflection.py"]) if not f.startswith("source/")}
 
 
@@ -190,8 +190,8 @@ def test_every_collision_point_lies_within_its_certificates_eps():
     """space/drift.py's fast certificates run on each part's coarse mesh: a pass there must be a pass on
     the collision mesh, so every collision point lies within eps (as space/scene.py loads it) of it —
     sampled here inside the triangles, not at the nodes the build measured."""
-    from space.scene import load_collision  # noqa: PLC0415
-    from twin.deflection import covered  # noqa: PLC0415
+    from space.scene import load_collision
+    from twin.deflection import covered
     rng, worst, certified = np.random.default_rng(7), -np.inf, 0
     for m in load_collision(ASSETS / "collision.npz").values():
         cV, cF, eps = m.cert

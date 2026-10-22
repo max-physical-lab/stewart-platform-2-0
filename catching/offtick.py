@@ -204,7 +204,7 @@ def metrics(catch, t0: float = 0.0) -> dict:
     s = catch.stats
     if "step_s" not in s:
         return {}
-    import numpy as np  # noqa: PLC0415
+    import numpy as np
 
     step = np.array(s["step_s"]) if s["step_s"] else np.zeros(1)
     i = int(step.argmax())

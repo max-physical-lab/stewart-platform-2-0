@@ -77,7 +77,7 @@ def test_the_fitted_form_peaks_where_a_square_root_enters_the_ball():
     multiplies G most there and leaves it alone toward r = 1 and r = 0."""
     lin, quad = 1.0, 0.2
     for form in (FORM, FORM_REACH):
-        G = lambda r: (lin * r / 2 + quad) * r / (1 - r)  # noqa: E731
+        G = lambda r: (lin * r / 2 + quad) * r / (1 - r)
         f = {r: (nbfall.rest(lin, quad, r, form) - quad) / G(r) for r in (0.05, 0.2, 0.46, 0.55, 0.8, 0.95)}
         assert f[0.05] == pytest.approx(1) and f[0.95] == pytest.approx(1) and max(f, key=f.__getitem__) in (0.46, 0.55) and f[0.8] < f[0.55]
         assert max(f.values()) <= max(form) and nbfall.rest(lin, quad, 1.0, form) == math.inf

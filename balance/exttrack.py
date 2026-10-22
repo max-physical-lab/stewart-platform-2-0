@@ -83,7 +83,7 @@ class PlantSource:
 
     def plate_vel(self) -> tuple[np.ndarray, np.ndarray]:
         """(linear mm/s of the plate's origin, angular rad/s), world."""
-        import mujoco  # noqa: PLC0415 (a plant is in hand: it is loaded)
+        import mujoco
 
         p = self.p
         vp = np.zeros(6)

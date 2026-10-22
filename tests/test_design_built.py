@@ -64,7 +64,7 @@ def test_a_study_extension_stacks_its_spacer_on_the_built_hub_face(scene):
     ids = {p["name"]: p["id"] for p in scene.catalog["parts"]}
     for i, g in enumerate(rig["legs"]):
         point, w = np.array(g["joints"][0]["point"]), np.array(g["joints"][0]["dir"])
-        span = lambda V: (((V - point) @ w).min(), ((V - point) @ w).max())  # noqa: E731, B023
+        span = lambda V: (((V - point) @ w).min(), ((V - point) @ w).max())  # noqa: B023
         hub_id = ids[f"legs/leg_{i}/crank/hub"]
         hub0 = span(scene.meshes[hub_id].V)[0]
         hub = span(materialize(ext)[hub_id].V)[0]

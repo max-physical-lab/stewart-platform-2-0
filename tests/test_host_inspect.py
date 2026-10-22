@@ -80,8 +80,8 @@ def test_the_routes_answer_this_computers_pages_and_refuse_bad_questions():
 
 
 def test_the_inspector_is_built_anew_from_new_build_products(monkeypatch):
-    import space.scene  # noqa: PLC0415
-    from host.inspect import Answers  # noqa: PLC0415
+    import space.scene
+    from host.inspect import Answers
 
     a = Answers()
     monkeypatch.setattr(space.scene, "stamp", lambda: ("a",))
@@ -93,7 +93,7 @@ def test_the_inspector_is_built_anew_from_new_build_products(monkeypatch):
 
 
 def test_a_failure_of_the_host_is_told_to_the_page(monkeypatch):
-    from host.inspect import Remote  # noqa: PLC0415
+    from host.inspect import Remote
 
     def boom(self, what, body):
         raise RuntimeError("the collider broke")
@@ -107,9 +107,9 @@ def test_a_failure_of_the_host_is_told_to_the_page(monkeypatch):
 
 
 def test_the_stamp_changes_with_a_swapped_directory_and_a_rewritten_file(tmp_path):
-    import os  # noqa: PLC0415
+    import os
 
-    from space.scene import stamp  # noqa: PLC0415
+    from space.scene import stamp
 
     (tmp_path / "meshes").mkdir()
     (tmp_path / "rig.json").write_text("{}")
@@ -124,9 +124,9 @@ def test_the_stamp_changes_with_a_swapped_directory_and_a_rewritten_file(tmp_pat
 def test_questions_are_answered_in_a_process_of_their_own():
     """coal holds the GIL through a query: on a thread of the server every slider release's
     collision check slowed the live session's thread (30–115 ms, ~1 s the first)."""
-    import os  # noqa: PLC0415
+    import os
 
-    from host.inspect import INSPECTOR  # noqa: PLC0415
+    from host.inspect import INSPECTOR
 
     async def go():
         async with TestClient(TestServer(make_app())) as c:

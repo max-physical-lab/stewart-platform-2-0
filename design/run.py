@@ -41,7 +41,7 @@ def _cpu() -> float:
 async def study(file: str, workers: int | None) -> tuple[dict, Path]:
     t0, cpu0 = time.perf_counter(), _cpu()
     rig = json.loads((ROOT / "web" / "assets" / "rig.json").read_text())
-    from .ops import built_params  # noqa: PLC0415
+    from .ops import built_params
     built = built_params(rig)
     spec, h = load_spec(file, built)
     out_dir = ROOT / "design" / "out" / "studies" / f"{spec['name']}-{h}"

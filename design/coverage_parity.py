@@ -75,7 +75,7 @@ def main(argv: list) -> int:
     if len(argv) != 2:
         sys.exit(__doc__)
     r = compare(read_results(argv[0]), read_results(argv[1]))
-    tot = lambda v: sum(t for t in v if t is not None)  # noqa: E731
+    tot = lambda v: sum(t for t in v if t is not None)
     print(f"{r['designs']} designs, {r['rays']} rays: {len(r['diffs'])} differences; "
           f"clearance stops within {r['worstClearance']:.1e} mm, σ/κ within {r['worstSigma']:.1e}")
     print(f"wall: a {tot(r['ms']['a'])} ms, b {tot(r['ms']['b'])} ms over the common designs")

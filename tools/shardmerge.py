@@ -45,8 +45,8 @@ def shards(d: Path, stem: str) -> list[dict]:
 
 
 def montecarlo(d: Path, parts: list[dict]) -> None:
-    from balance.montecarlo import result  # noqa: PLC0415
-    from balance.plots import montecarlo_figure  # noqa: PLC0415
+    from balance.montecarlo import result
+    from balance.plots import montecarlo_figure
     trials = sorted((t for p in parts for t in p["trials"]), key=lambda t: t["i"])
     n = parts[0]["n"]
     if [t["i"] for t in trials] != list(range(n)):
@@ -57,8 +57,8 @@ def montecarlo(d: Path, parts: list[dict]) -> None:
 
 
 def limits(d: Path, parts: list[dict]) -> None:
-    from host.limits import BALL, DIRS, PLATE  # noqa: PLC0415
-    from host.limits_report import markdown  # noqa: PLC0415
+    from host.limits import BALL, DIRS, PLATE
+    from host.limits_report import markdown
     names = [*BALL, *PLATE]
     ladders = sorted((r for p in parts for r in p["ladders"]), key=lambda r: (names.index(r["name"]), list(DIRS).index(r["dir"]), r["seed"]))
     rest = sorted((r for p in parts for r in p["rest"]), key=lambda r: r["seed"])
@@ -69,9 +69,9 @@ def limits(d: Path, parts: list[dict]) -> None:
 
 
 def report(d: Path, parts: list[dict]) -> None:
-    from host import frf  # noqa: PLC0415
-    from host.battery import LADDERS  # noqa: PLC0415
-    from host.battery_report import markdown  # noqa: PLC0415
+    from host import frf
+    from host.battery import LADDERS
+    from host.battery_report import markdown
     modes, names = parts[0]["modes"], list(LADDERS)
     ladders = sorted((r for p in parts for r in p["ladders"]), key=lambda r: (modes.index(r["mode"]), names.index(r["name"])))
     frs = [f for p in parts for f in p["frf"]]

@@ -84,7 +84,7 @@ def test_the_pool_drops_a_cancelled_groups_queued_tasks_and_runs_the_rest():
 
 
 def test_a_pool_is_ready_when_every_worker_has_started():
-    from design.method.pool import Pool  # noqa: PLC0415
+    from design.method.pool import Pool
 
     async def go():
         p = Pool(2, abs, time.sleep, (0.5,))  # each worker's init takes 0.5 s

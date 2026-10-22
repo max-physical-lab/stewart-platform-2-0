@@ -176,7 +176,7 @@ def main() -> None:
         print(f"shard {a.shard[0]}/{a.shard[1]}: {len(out)} ladders -> {a.out} ({report['wall_s']:.0f} s)")
         return
     (a.out / "report.json").write_text(json.dumps(report, indent=1))
-    from .battery_report import markdown  # noqa: PLC0415
+    from .battery_report import markdown
     (a.out / "report.md").write_text(markdown(report))
     if frs:
         frf.plot(frs, a.out / "bode.png")

@@ -112,7 +112,7 @@ def frontier(bench: dict, out: Path, name: str) -> None:
 
 
 def sets(res: dict, prior: dict, out: Path, name: str) -> None:
-    from .prior import HIT, score  # noqa: PLC0415
+    from .prior import HIT, score
     balls = list(res)
     labels = [i["label"] for i in res[balls[0]]["incoming"]]
     fig, axes = plt.subplots(1, len(balls), figsize=(3.3 * len(balls), 2.6), dpi=300, sharey=True, squeeze=False)

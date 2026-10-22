@@ -106,11 +106,11 @@ def frf(h: np.ndarray, dt: float) -> dict:
 
 def model(poses: dict) -> dict:
     """The servo-spring model's modes at home + each offset (mech/singular.py servo_modes): {pose: {fn, zeta}}."""
-    from mech.dynamics import Dynamics  # noqa: PLC0415
-    from mech.model import mech_model  # noqa: PLC0415
-    from mech.singular import drive_loop, servo_modes  # noqa: PLC0415
-    from space.platform import Platform  # noqa: PLC0415
-    from space.scene import ASSETS, load_scene  # noqa: PLC0415
+    from mech.dynamics import Dynamics
+    from mech.model import mech_model
+    from mech.singular import drive_loop, servo_modes
+    from space.platform import Platform
+    from space.scene import ASSETS, load_scene
     scene = load_scene()
     mech = mech_model(load_scene(meshes="render").meshes, scene.catalog, scene.rig)
     sv = json.loads((ASSETS / "servo.json").read_text())

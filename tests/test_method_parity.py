@@ -30,7 +30,7 @@ def test_the_python_search_decides_as_the_js(both, name):
     js, py = both
     assert py[name]["out"] == js[name]["out"]
     if name.startswith("decide"):
-        count = lambda ev: collections.Counter(json.dumps(e, sort_keys=True) for e in ev)  # noqa: E731
+        count = lambda ev: collections.Counter(json.dumps(e, sort_keys=True) for e in ev)
         assert count(py[name]["events"]) == count(js[name]["events"])
 
 
@@ -63,7 +63,7 @@ def test_spec_checks_and_keys():
 def test_hypot_is_the_js_bits():
     """A study's spec prints the built values and its hash is of them: they
     must be the JS's exactly (Math.hypot: space/jsjson.hypot, against node's)."""
-    from space.jsjson import hypot, number  # noqa: PLC0415
+    from space.jsjson import hypot, number
     rng = np.random.default_rng(3)
     xs = [list(rng.normal(size=k) * 10.0 ** rng.integers(-3, 4)) for k in (2, 3, 6) for _ in range(400)]
     js = "const xs = JSON.parse(require('fs').readFileSync(0)); console.log(JSON.stringify(xs.map((x) => Math.hypot(...x))));"

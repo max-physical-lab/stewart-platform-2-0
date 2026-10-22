@@ -119,7 +119,7 @@ class Belief:
 
 
 def test_rim_cameras_on_the_plate_track_a_throw_through_the_hosts_belief_of_the_plate():
-    from host.extfeed import ExtFeed  # noqa: PLC0415
+    from host.extfeed import ExtFeed
 
     class Mode(ExtFeed):
         def __init__(self, f):

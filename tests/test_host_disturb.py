@@ -106,7 +106,7 @@ def test_a_weight_is_carried_and_taken_off(live):
 
 
 def test_the_motion_space_a_response_is_judged_in_has_the_meshes():
-    from twin.space import Space  # noqa: PLC0415
+    from twin.space import Space
     s = Space()
     assert disturb.nominal(s, [0] * 6)
     assert not disturb.nominal(s, [0, 0, -30, 0, 0, 0])  # a joint past its range

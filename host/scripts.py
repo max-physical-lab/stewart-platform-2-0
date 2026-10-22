@@ -36,7 +36,7 @@ def _sine(amp, f: float):  # faded in over its first period (no velocity step at
     return lambda t: np.asarray(amp, float) * smoothstep(t * f) * np.sin(2 * np.pi * f * t)
 
 
-HOME = lambda t: np.zeros(6)  # noqa: E731  (no offset: stay at home)
+HOME = lambda t: np.zeros(6)
 
 
 @dataclass(frozen=True)

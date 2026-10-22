@@ -28,11 +28,11 @@ def digest(m: dict, log: dict) -> str:
 
 
 def main() -> None:
-    from balance.camera import Camera  # noqa: PLC0415
-    from balance.plant import ASSETS  # noqa: PLC0415
-    from catching import trial as catch  # noqa: PLC0415
-    from host.returner import target_of  # noqa: PLC0415
-    from returning import trial as ret  # noqa: PLC0415
+    from balance.camera import Camera
+    from balance.plant import ASSETS
+    from catching import trial as catch
+    from host.returner import target_of
+    from returning import trial as ret
 
     m, log = catch.run({"xy": [20.0, -10.0], "height": 600.0, "v": [50.0, 0, 0]}, "golf", seed=3, level=(0.7, -0.4))
     print("catch ", digest(m, log), {k: m[k] for k in ("lost", "touches", "plans", "failed", "landing", "docked", "land_v_rel")})

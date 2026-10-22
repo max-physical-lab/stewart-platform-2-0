@@ -82,6 +82,6 @@ def mirror_capability(vh, vz, e, mu, k, tilt_max_deg, ncap, v1z_max: float = 2.5
         return np.take_along_axis(np.broadcast_to(a, shp).reshape(vh.shape + (-1,)), i[..., None], -1)[..., 0]
 
     ok = np.isfinite(cost.min(-1))
-    nan = lambda a: np.where(ok, a, np.nan)  # noqa: E731
+    nan = lambda a: np.where(ok, a, np.nan)
     return {"ok": ok, "theta_deg": nan(np.degrees(pick(TH))), "un": nan(pick(UN)), "out_x": nan(pick(ox)),
             "out_z": nan(pick(oz)), "jn": nan(pick(jn)), "slid": pick(slid) & ok}

@@ -63,7 +63,7 @@ class ReturnOff:
 
     def off_started(self) -> None:
         """The contact fits' worker (host/retlearn.py), its modules loaded before the first contact."""
-        from catching.offwire import warm_calls  # noqa: PLC0415
+        from catching.offwire import warm_calls
 
         warm_calls()
 
@@ -76,7 +76,7 @@ class ReturnOff:
 
     @staticmethod
     def off_warm() -> None:
-        from returning.plan import warm  # noqa: PLC0415
+        from returning.plan import warm
 
         warm()
 

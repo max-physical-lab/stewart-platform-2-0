@@ -241,7 +241,7 @@ def head(path: Path = PATH) -> dict | None:
         if not isinstance(h, dict) or h.get("signature") != sig:
             raise ValueError("written by other code or for other assets")
         return h
-    except Exception as e:  # noqa: BLE001 — torn, foreign, not ours, another build's: boot cold
+    except Exception as e:  # torn, foreign, not ours, another build's: boot cold
         print(f"live snapshot not used ({type(e).__name__}: {e}): cold boot", flush=True)
         discard(path)
         return None

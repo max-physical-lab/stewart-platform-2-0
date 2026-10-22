@@ -8,7 +8,7 @@ from space import nbrefine
 from space.heat import COARSE, FADE, FAR, facets, geometry, signed
 from space.nbnear import surface
 
-V = lambda *x: np.array([*x, 0][:3] if len(x) == 2 else x, float)  # noqa: E731
+V = lambda *x: np.array([*x, 0][:3] if len(x) == 2 else x, float)
 I, O = np.eye(3), np.zeros(3)
 
 
@@ -32,7 +32,7 @@ def wedge():
     """A triangular prism, apex half-angle ~10°, its ridge along z at the origin pointing +x; outward winding."""
     L, w, H = 20, 3.5, 10
     P = [[0, 0, -H], [-L, -w, -H], [-L, w, -H], [0, 0, H], [-L, -w, H], [-L, w, H]]
-    quad = lambda a, b, c, d: [[a, b, c], [a, c, d]]  # noqa: E731
+    quad = lambda a, b, c, d: [[a, b, c], [a, c, d]]
     return np.array(P, float), np.array([[0, 1, 2], [3, 5, 4], *quad(0, 3, 4, 1), *quad(1, 4, 5, 2), *quad(2, 5, 3, 0)])
 
 

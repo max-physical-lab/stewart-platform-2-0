@@ -77,7 +77,7 @@ def main() -> None:
     path = ASSETS / "stewart.xml"
     limits = json.loads((ASSETS / "joint_limits.json").read_text())
     space = json.loads((ASSETS / "motion_space.json").read_text())
-    from space.signature import assets_signature  # noqa: PLC0415  (numba: not for constrain() alone)
+    from space.signature import assets_signature
 
     if (now := assets_signature(ASSETS)) != space["signature"]:  # a stale file would be written into the model as current
         raise SystemExit(f"motion_space.json ({space['signature']}) is not the motion space the assets define now ({now}): "

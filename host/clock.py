@@ -94,7 +94,7 @@ def run(live) -> None:
         if not live.gate.open:
             try:
                 park(live)
-            except Exception as e:  # noqa: BLE001 — its frame or a command failed while parked: start anew
+            except Exception as e:  # its frame or a command failed while parked: start anew
                 fatal(live, f"simulation stopped (while parked): {e}")
                 return
             wall_last = last_frame = time.perf_counter()  # the wall it was parked is not simulated
@@ -126,20 +126,20 @@ def run(live) -> None:
                 t_f = time.perf_counter()
                 live.emit(live._frame())
                 live.rt_emit = time.perf_counter() - t_f
-        except Exception as e:  # noqa: BLE001 — any failure of the simulation, its report or the commands' pass
+        except Exception as e:  # any failure of the simulation, its report or the commands' pass
             if restarted is not None and live.plant.t - restarted < RETRY:  # since the restart, not since t 0:
                 fatal(live, f"simulation stopped (failed twice): {e}")  # a cold machine starts at t ≥ LANDING
                 return
             mode, on = live.mode, live.host.power == "on"
             try:
                 live._build(live.ball, on)
-            except Exception as e2:  # noqa: BLE001 — cannot even start again
+            except Exception as e2:  # cannot even start again
                 fatal(live, f"simulation stopped (restart failed): {e2}")
                 return
             said = f"simulation failed, restarted: {e}"
             try:
                 live._set_mode(mode if on else "idle")
-            except Exception as e2:  # noqa: BLE001 — all or nothing: the machine is whole, idle; the mode is the operator's to ask again
+            except Exception as e2:  # all or nothing: the machine is whole, idle; the mode is the operator's to ask again
                 said += f" ({mode} not resumed: {e2})"
             live.emit({"type": "error", "message": said, "restarted": True})
             wall_last = time.perf_counter()  # the rebuild's own time is not simulated
@@ -174,7 +174,7 @@ def park(live) -> None:
         if live.keep is not None:  # kept as it stands: a server restart from here boots nothing (host/snapshot.py)
             try:
                 snapshot.keep(live, live.keep)
-            except Exception as e:  # noqa: BLE001 — not kept; the session goes on
+            except Exception as e:  # not kept; the session goes on
                 print(f"live snapshot not written: {type(e).__name__}: {e}", flush=True)
         gate.wait(v)
     live.still = None

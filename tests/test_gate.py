@@ -208,7 +208,7 @@ def test_the_reaches_are_the_same_at_every_configuration():
 
 def _bound(g, qpos):
     """D_g from the kernel's own update (a pair-less call: only the motion part)."""
-    from balance.gate import update  # noqa: PLC0415
+    from balance.gate import update
     f, i = np.zeros(0), np.zeros(0, np.int64)
     geoms = (g.geom, np.zeros((0, 3)), np.zeros((0, 9)), f)
     update(0, 0, qpos, 0, f, f, f, f, i, i, np.zeros((0, 3), np.int64), geoms, g.gr, g.gj, g.gv, g.jt, g.ja,

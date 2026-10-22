@@ -92,7 +92,7 @@ def level_crb(h: float, rig: ExtRig, spec_cut: float = 0.1, ball=BALLS["golf"], 
         p, v, a_x = th[:3].copy(), th[3:6].copy(), np.array([th[6], th[7], 0.0])
         grid = np.arange(0, ts.max() + 2e-3, 1e-3)
         P = np.empty((len(grid), 3))
-        f = lambda v: np.array([0, 0, -G]) + a_x - c * np.linalg.norm(v) * v  # noqa: E731
+        f = lambda v: np.array([0, 0, -G]) + a_x - c * np.linalg.norm(v) * v
         for i in range(len(grid)):
             P[i] = p
             k1 = f(v)

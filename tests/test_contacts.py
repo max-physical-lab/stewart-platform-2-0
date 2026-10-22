@@ -100,7 +100,7 @@ def test_every_proxy_collides_but_by_design_checked_for_this_motion_space(mjcf_p
     px = [i for i in range(model.ngeom) if model.geom(i).name.startswith("px_")] + [model.geom("plate").id]
     assert all(model.geom_contype[g] & DYN and model.geom_conaffinity[g] & DYN for g in px)
     assert model.geom("plate").contype[0] & 1 and model.geom("plate").conaffinity[0] & 1  # the ball's contact
-    body = lambda s: model.body(int(s)).name  # noqa: E731
+    body = lambda s: model.body(int(s)).name
     got = {tuple(sorted((body(e >> 16), body(e & 0xFFFF)))) for e in model.exclude_signature.tolist()}
     want = {tuple(sorted((f"crank{i}", f"drive{i}"))) for i in range(6)} | {(f"mount{i}", "plate") for i in range(6)}
     want |= {(f"mount{a}", f"mount{b}") for a in range(6) for b in range(a + 1, 6)}

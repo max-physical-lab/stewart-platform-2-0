@@ -62,7 +62,7 @@ def ci(a: np.ndarray, b: np.ndarray, rng) -> dict:
         d50 = np.median(b[i], 1) - np.median(a[i], 1)
     dh = np.mean(b[i] <= TOL, 1) - np.mean(a[i] <= TOL, 1)
     (p0, h0), (p1, h1) = stats(a), stats(b)
-    q = lambda x: [float(v) for v in np.nanpercentile(x, [2.5, 97.5])]  # noqa: E731
+    q = lambda x: [float(v) for v in np.nanpercentile(x, [2.5, 97.5])]
     return {"n": len(a), "p50": [p0, p1], "hit": [h0, h1], "d_p50": p1 - p0, "d_p50_ci": q(d50),
             "d_hit": h1 - h0, "d_hit_ci": q(dh)}
 

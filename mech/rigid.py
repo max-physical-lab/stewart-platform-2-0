@@ -162,7 +162,7 @@ def simulate(P: Platform, mech: Mech, servo: dict, home, trajectory, duration: f
     disturb = None
     if push is not None:
         w, t0, t1 = push
-        disturb = lambda t: list(w) if t - settle >= 0 and t0 <= t - settle < t1 else None  # noqa: E731
+        disturb = lambda t: list(w) if t - settle >= 0 and t0 <= t - settle < t1 else None
     sim = RigidSim(P, mech, servo, home, setpoint, disturb=disturb, stats_from=settle, **opts)
     k = _every(log_every, sim.dt, "log period")
     log = []

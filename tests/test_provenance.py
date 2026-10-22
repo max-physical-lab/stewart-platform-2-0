@@ -49,7 +49,7 @@ def test_repo_inputs_are_named_and_read_from_this_checkout():
 
 
 def test_limits_swept_under_other_terms_are_refused(at, monkeypatch):
-    from space import limits  # noqa: PLC0415
+    from space import limits
 
     provenance.record("joint_limits.json", "space limits", "npm run limits", ["space/limits.py"], [],
                       {**limits.terms(), "step": limits.STEP / 2})

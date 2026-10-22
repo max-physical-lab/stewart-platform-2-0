@@ -156,7 +156,7 @@ def cad():
 
 def test_the_hole_radius_is_the_cads_one():
     """A designed plate's holes are cut at the CAD plate's radius (twin/plate.py), refused unless all agree."""
-    at = lambda holes: Part((0,), ("plate",), plate(holes), None)  # noqa: E731
+    at = lambda holes: Part((0,), ("plate",), plate(holes), None)
     assert hole_radius(at([[10.0, 20.0, 1.7], [0.0, -40.0, 1.7]])) == 1.7
     for odd in ([[10.0, 20.0, 1.8], [0.0, -40.0, 1.6]], [[10.0, 20.0, 3.0]]):  # two radii; none ≤ 2 mm
         with pytest.raises(ValueError, match="one radius"):

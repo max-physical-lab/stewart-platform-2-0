@@ -105,7 +105,7 @@ def test_the_filter_follows_the_frames_while_the_machine_is_stopped():
 
 
 def test_the_fitted_lag_follows_the_build_products(monkeypatch):
-    import balance.scenarios as sc  # noqa: PLC0415
+    import balance.scenarios as sc
 
     fits, built = [], ["a"]
     monkeypatch.setattr(sc, "_LAG", {})

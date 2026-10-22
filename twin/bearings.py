@@ -121,7 +121,7 @@ def install(parts: list[Part], catalog: dict) -> list[Part]:
     out = list(parts)
     for i in range(len(catalog["legs"])):
         root = f"legs/leg_{i}"
-        body = lambda b: [p for p in parts if names[p.id].startswith(f"{root}/{b}/")]  # noqa: E731, B023
+        body = lambda b: [p for p in parts if names[p.id].startswith(f"{root}/{b}/")]  # noqa: B023
         named = {n: p for p in parts if (n := names[p.id]).startswith(root)}
         found: dict[str, list[dict]] = {}
         for housing in dict.fromkeys(h for h, _, _ in JOINTS.values()):

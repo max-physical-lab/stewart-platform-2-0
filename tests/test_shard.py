@@ -112,7 +112,7 @@ def test_two_shards_of_a_montecarlo_are_the_run(tmp_path):
     env = {"OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "VECLIB_MAXIMUM_THREADS": "1", "SP2_WORKERS": "2"}
     import os
     env = {**os.environ, **env}
-    run = lambda *a: subprocess.run([sys.executable, "-m", "balance.montecarlo", "-n", "4", "--seed", "3", *a], cwd=ROOT, env=env,  # noqa: E731
+    run = lambda *a: subprocess.run([sys.executable, "-m", "balance.montecarlo", "-n", "4", "--seed", "3", *a], cwd=ROOT, env=env,
                                     capture_output=True, text=True, check=True)
     run("-j", "2", "-o", str(tmp_path / "whole"))
     for i in (0, 1):

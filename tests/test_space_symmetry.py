@@ -140,7 +140,7 @@ def test_reseed_climbs_an_objective_again_from_an_image_that_beats_it(scene):
     replaced result stays among the returned (its pose is certified)."""
     from space.reseed import EPS, reseed
     G, zero = symmetries(scene.rig), [0.0] * 6
-    r = lambda o, x: {"objective": o, "pose": [x, 0, 20, 0, 0, 0], "crankDeg": [0.0] * 6,  # noqa: E731
+    r = lambda o, x: {"objective": o, "pose": [x, 0, 20, 0, 0, 0], "crankDeg": [0.0] * 6,
                       "path": [zero, [x, 0, 20, 0, 0, 0]]}
     plus, minus = r(("axis", 0, 1), 10.0), r(("axis", 0, -1), -10.0 + EPS + 1)
     calls = []
@@ -170,7 +170,7 @@ def test_reseed_returns_what_it_replaced_and_every_seeded_result(scene):
     """ce37fe91^:tests/reseed.test.mjs's second case."""
     from space.reseed import reseed
     zero = [0.0] * 6
-    at = lambda pose: {"pose": pose, "crankDeg": [0.0] * 6, "path": [zero, pose], "stop": None}  # noqa: E731
+    at = lambda pose: {"pose": pose, "crankDeg": [0.0] * 6, "path": [zero, pose], "stop": None}
     minus_y, plus_x = {"objective": ("axis", 1, -1), **at([0, -10, 0, 0, 0, 0])}, \
         {"objective": ("axis", 0, 1), **at([50, 0, 0, 0, 0, 0])}
     calls = []

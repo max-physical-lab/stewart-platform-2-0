@@ -81,7 +81,7 @@ def test_a_rate_the_delivery_was_not_measured_at_is_refused_before_any_run():
     with pytest.raises(SystemExit, match="800 Hz only"):
         sim.parse("sway:rate=400")
     assert sim.parse("sway:rate=400", rigid=True)[1] == {"rate": 400.0}
-    from balance.loop import Trial  # noqa: PLC0415
+    from balance.loop import Trial
 
     with pytest.raises(ValueError, match="800 Hz only"):
         Trial(None, None, rate=400.0)  # pyright: ignore[reportArgumentType]  # refused on the rate before it reads them

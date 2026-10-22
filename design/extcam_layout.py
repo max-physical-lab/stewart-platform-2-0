@@ -125,7 +125,7 @@ def j_eq(m: dict) -> float:
     tilt coverage as it is. (The plain J averages the throws: Catch's 9 against Return's 6.)"""
     k = np.array(kinds())
     lead, near, touch = np.array(m["lead_list"]), np.nan_to_num(np.array(m["near_list"], float)), np.array(m["touch_list"])
-    half = lambda v: float(0.5 * v[k == "catch"].mean() + 0.5 * v[k == "return"].mean())  # noqa: E731
+    half = lambda v: float(0.5 * v[k == "catch"].mean() + 0.5 * v[k == "return"].mean())
     parts = {"L": half(np.minimum(lead, CAP) / CAP), "F100": half((lead >= 0.1).astype(float)), "near": half(near),
              "tilt": m["tilt"], "touch": half(1 / (1 + touch / 10))}
     return float(sum(WEIGHTS[x] * parts[x] for x in WEIGHTS))
@@ -240,7 +240,7 @@ def main() -> None:
     md += ["", "Pareto (feasible): " + "; ".join(r["label"] for r in front)]
     (OUT / "layouts.md").write_text("\n".join(md))
     print("\n".join(md))
-    from .extcam_plots import layout_figure  # noqa: PLC0415
+    from .extcam_plots import layout_figure
 
     layout_figure(feasible, front, [r for _, r in chosen], OUT / "layouts.png")
 

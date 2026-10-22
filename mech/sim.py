@@ -139,7 +139,7 @@ def simulate(rig: dict, home: list, name: str, opts: dict, model: Dynamics) -> d
 
 def main(argv: list[str]) -> None:
     if "--rigid" in argv:
-        from .rigidrun import main as rigid  # noqa: PLC0415
+        from .rigidrun import main as rigid
         rigid([a for a in argv if a != "--rigid"], parse, OUT)
         return
     if "--design" in argv:

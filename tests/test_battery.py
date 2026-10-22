@@ -10,9 +10,9 @@ from host import battery, frf, trial as T
 
 
 def test_frf_reads_back_a_known_second_order_system():
-    from scipy import signal  # noqa: PLC0415
+    from scipy import signal
     t = np.arange(0, 20, T.SAMPLE)
-    from host.profiles import series  # noqa: PLC0415
+    from host.profiles import series
     u = series("chirp", {"f0": 0.5, "f1": 30, "T": 20}, 1e-4)[0]
     u = np.interp(t, (np.arange(len(u)) + 0.5) * 5e-4, u)
     wn, z, k = 2 * np.pi * 8, 0.1, 0.02  # 8 Hz, ζ 0.1, 0.02 mm/N static

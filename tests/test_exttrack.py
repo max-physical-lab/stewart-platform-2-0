@@ -184,11 +184,11 @@ def test_the_host_puts_a_view_on_the_world_with_its_belief_of_the_plate():
 
 
 def test_the_host_routes_a_frame_to_frame_and_an_external_view_to_ext():
-    from types import SimpleNamespace  # noqa: PLC0415
+    from types import SimpleNamespace
 
-    from balance.exttrack import View  # noqa: PLC0415
-    from balance.sensor import Frame  # noqa: PLC0415
-    from host.host import Host  # noqa: PLC0415
+    from balance.exttrack import View
+    from balance.sensor import Frame
+    from host.host import Host
 
     got = []
     mode = SimpleNamespace(frame=lambda f, h: got.append(("frame", f)), ext=lambda v, h: got.append(("ext", v)))

@@ -51,7 +51,7 @@ def test_dynamics_match_the_rigid_model(dyn):
         P.solve(pose)
         js = RigidDynamics(P, mech).model(pose, qd)  # each pose solved from home, as the JS did
         m = dyn.model(np.array(pose, float), None if qd is None else np.array(qd, float))
-        rel = lambda a, b: np.abs(a - np.array(b)).max() / np.abs(b).max()  # noqa: E731
+        rel = lambda a, b: np.abs(a - np.array(b)).max() / np.abs(b).max()
         assert rel(m["M"], js["M"]) < 2e-3 and rel(m["g"], js["g"]) < 4e-3, pose
         assert rel(m["Jq"], js["Jq"]) < 1e-4, pose
         if qd is not None:
@@ -161,7 +161,7 @@ def _stream_run(dyn_rig, target, seconds=2.0, start=None, w_from=0.0) -> dict:
     dt = 1 / RATE
     x, v = f.at(0), (np.zeros(6) if not start else np.array(start[1], float))
     worst_w = worst_a = true_w = true_a = over = 0.0
-    share = lambda M, u, cap: float(np.max(np.abs(M @ u) / cap))  # noqa: E731
+    share = lambda M, u, cap: float(np.max(np.abs(M @ u) / cap))
     for j in range(1, int(seconds * RATE) + 1):
         y = f.at(j * dt)
         w = (y - x) / dt
@@ -288,7 +288,7 @@ def test_a_settled_stream_filter_is_still_and_refreshes_no_budget(rig_json):
 def test_the_budget_is_the_machines_ceiling_never_the_benches(dyn):
     """host/plan.py _power had a branch for a servo without the dq tables that used the bench supply P; a
     Dynamics never gives one, and a caller that did would plan on a ceiling the machine does not have."""
-    from host.plan import _power  # noqa: PLC0415
+    from host.plan import _power
 
     servo, _ = load()
     with pytest.raises(ValueError, match="no dq ceiling"):

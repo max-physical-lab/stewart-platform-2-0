@@ -146,7 +146,7 @@ class Response:
         return None if self.unknown else True
 
     def metrics(self) -> dict:
-        r = lambda x, n=4: None if x is None else round(float(x), n)  # noqa: E731
+        r = lambda x, n=4: None if x is None else round(float(x), n)
         return {"peakMm": r(self.peak[0]), "peakDeg": r(self.peak[1]), "peakT": r(self.peak_t and self.peak_t - self.t0),
                 "settle": r(self.settle, 3), "load": r(self.load, 3), "saturated": self.load >= 0.999,
                 "fault": self.fault, "ball": self.ball, "ballMaxMm": r(self.ball_max, 2), "inSpace": self.space,

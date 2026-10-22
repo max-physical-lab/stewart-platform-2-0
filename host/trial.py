@@ -85,7 +85,7 @@ def trial(mode: str, dist: dict, seed: int, ref: np.ndarray, trace: bool = False
     s = session(mode, seed, ball_name)
     p, t0 = s.plant, s.plant.t
     ball = (tuple(s.spec.target), SETTLE_MM) if mode == "balance" else None
-    from . import disturb  # noqa: PLC0415 — after the session: its Disturber, its Space
+    from . import disturb  # after the session: its Disturber, its Space
     d = disturb.of(s)
     ev = d.start({"type": "sim", "action": "disturb", **dist}, s.rng, ball)
     r: Response = ev["response"]

@@ -98,7 +98,7 @@ def trial(job) -> dict:
     """One gesture at its cap on one machine sample: -> {name, mode, ball, seed, survived, max_mm, held, fault, fell, size}."""
     name, mode, ball, seed, kind, msg, cap = job
     s = _session(mode, seed, ball)
-    from . import disturb  # noqa: PLC0415 — after the session: its Disturber
+    from . import disturb  # after the session: its Disturber
     d = disturb.of(s, space=False)
     size = d.hit_cap(cap) if kind == "hit" else d.stream_cap(cap)
     p, t0 = s.plant, s.plant.t

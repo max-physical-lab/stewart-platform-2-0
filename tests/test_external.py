@@ -161,8 +161,8 @@ def test_a_weight_is_the_compiled_body_and_comes_off_to_the_compiled_model():
 
 
 def test_a_snapshot_keeps_the_weight_and_the_shaking_base(rig_json, tmp_path):
-    from host import report, snapshot  # noqa: PLC0415
-    from host.live import Live  # noqa: PLC0415
+    from host import report, snapshot
+    from host.live import Live
     path = tmp_path / "snap.pkl"
     a = Live(rig_json, lambda m: None, powered=True, seed=3)
     a.runner.advance(0.2)

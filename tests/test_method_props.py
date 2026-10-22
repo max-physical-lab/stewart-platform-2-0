@@ -86,7 +86,7 @@ class Inline:
     size = 1
 
     def __init__(self):
-        from design.method import worker  # noqa: PLC0415
+        from design.method import worker
         worker.init()
         self.w = worker
 
@@ -114,10 +114,10 @@ def test_unrefined_screen_rays_are_the_certify_rays_and_refined_ones_bracket_the
     certify ray exactly (the evaluator reuses it); a refined one lands at the
     certify level in [s_S, hi_S), hi_S <= s_S + STEP/2^refine_S (an empty
     bisection, s_S > hi_S, on s_S); the per-pose stiffness's minimum is the pose set's."""
-    from design.method.evaluator import Evaluator  # noqa: PLC0415
-    from design.method.poses import reach_poses  # noqa: PLC0415
-    from design.method.rayconst import STEP  # noqa: PLC0415
-    from design.ops import built_params  # noqa: PLC0415
+    from design.method.evaluator import Evaluator
+    from design.method.poses import reach_poses
+    from design.method.rayconst import STEP
+    from design.ops import built_params
     pool = Inline()
     rig = pool.w._W["scene"].rig
     built = built_params(rig)

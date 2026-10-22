@@ -72,7 +72,7 @@ def test_a_stepped_part_is_cut_at_its_step_and_its_corner_stays_empty(seed):
 def test_a_parts_tessellation_faces_out(name):
     """The CAD's own parts (A54: reversed faces were inward, and twin/cuts.py's step
     side flipped): the signed volume of the triangles is the solid's."""
-    from twin.proxies import tessellation  # noqa: PLC0415
+    from twin.proxies import tessellation
     part = _part(name)
     V, F = tessellation(part)
     a, b, c = (V[F[:, i]] for i in range(3))
@@ -85,10 +85,10 @@ _MODEL = []
 
 def _part(name):
     """The CAD part of a catalog name (the STEP loaded once)."""
-    import json  # noqa: PLC0415
+    import json
 
-    from space.scene import ASSETS  # noqa: PLC0415
-    from twin.model import load_model  # noqa: PLC0415 — OCP and the STEP only here
+    from space.scene import ASSETS
+    from twin.model import load_model  # OCP and the STEP only here
     if not _MODEL:
         _MODEL.extend(load_model())
     ids = {e["name"]: e["id"] for e in json.loads((ASSETS / "catalog.json").read_text())["parts"]}
@@ -99,8 +99,8 @@ def _part(name):
 def test_end_plate_a_is_three_slabs_that_hold_the_part(name):
     """The real part, as twin/proxies.py fits it: 3 pieces of volume, their grown hulls holding every vertex and
     the sampled interior of every triangle, the ungrown hulls summing to well under the one hull's 2.4x."""
-    from twin.outer import outer  # noqa: PLC0415
-    from twin.proxies import PAD, RULES, tessellation  # noqa: PLC0415
+    from twin.outer import outer
+    from twin.proxies import PAD, RULES, tessellation
     rule, part = RULES["end_plate_a"], _part(name)
     V, F = tessellation(part)
     cut = split(V, F, rule.split)
@@ -175,7 +175,7 @@ def test_a_face_on_a_cut_plane_keeps_its_vertices():
 
 
 def test_fatness_is_the_hulls_volume_over_the_parts():
-    from twin.proxies import fatness  # noqa: PLC0415
+    from twin.proxies import fatness
     assert fatness(*_box([0, 0, 0], [2, 3, 4])) == pytest.approx(1.0)
     pts, faces = _stepped(np.eye(3), base=10.0)  # an L: 40×20×10 base, 10×20×20 prong (the hull adds a wedge)
     assert fatness(pts, faces) == pytest.approx((40 * 20 * 10 + 10 * 20 * 20 + 0.5 * 30 * 20 * 20) / (40 * 20 * 10 + 10 * 20 * 20))
@@ -187,7 +187,7 @@ LATER = {"crank_hub", "gear_output"}  # parts the build installs over the plain 
 def test_a_whole_hull_past_the_limit_says_why_and_one_within_it_says_nothing():
     """The rules' fat_ok marks (twin/proxies.py): a part whose hull is past FAT is marked, one within it is not
     (a stale mark hides the next growth). The parts the plain STEP has (LATER come over it)."""
-    from twin.proxies import FAT, RULES, fatness, tessellation  # noqa: PLC0415
+    from twin.proxies import FAT, RULES, fatness, tessellation
     seen = 0
     for role, rule in RULES.items():
         if rule.shape != "hull" or rule.split > 1 or rule.axis or role in LATER:

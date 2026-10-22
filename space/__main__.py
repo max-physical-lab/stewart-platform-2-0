@@ -74,7 +74,7 @@ def limits(args: list) -> None:
     out = Path(args[0]) if args else DEFAULT_LIMITS
     scene = load_scene()
     C = Collider(scene)
-    fmt = lambda e: f"{e['q']:.2f}° ({_part(e['a'])} × {_part(e['b'])})" if e else "free"  # noqa: E731
+    fmt = lambda e: f"{e['q']:.2f}° ({_part(e['a'])} × {_part(e['b'])})" if e else "free"
     t = time.perf_counter()
     table = sweep_limits(C, lambda leg, r: print(f"leg {leg} {r['joint']:<2}  min {fmt(r['min'])}  max {fmt(r['max'])}"))
     print(f"joints swept in {time.perf_counter() - t:.1f} s")
@@ -109,7 +109,7 @@ def reach(args: list) -> None:
     from .limits import Limits
     limits = Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig, scene.catalog)
     sp = Space(scene.rig, None if kin_only else Collider(scene), limits, err=err)
-    P, f = sp.platform(), lambda x: fixed(x, 3)  # noqa: E731
+    P, f = sp.platform(), lambda x: fixed(x, 3)
     t = time.perf_counter()
     r = sp.segment(P, pose)
     print(f"stopped at u = {f(r['u'])}: [{','.join(map(f, r['pose']))}]\n  {stop_text(r['stop'])}" if r["stop"]

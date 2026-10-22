@@ -233,7 +233,7 @@ def _serve(conn, factory: str, args, cancelled, gate, qos: int) -> None:
     module, name = factory.split(":")
     try:
         state = getattr(importlib.import_module(module), name)(*args)  # at the default class: someone may wait
-    except Exception:  # noqa: BLE001 — the first call is told why there is no worker; the next starts anew
+    except Exception:  # the first call is told why there is no worker; the next starts anew
         why = traceback.format_exc(limit=3)
         if (msg := _recv(conn)) is not None:
             conn.send(("ended", msg[0], f"the worker did not start: {why}"))
@@ -252,7 +252,7 @@ def _serve(conn, factory: str, args, cancelled, gate, qos: int) -> None:
             conn.send(("ok", i, getattr(state, method)(call, *a)))
         except ValueError as e:
             conn.send(("refused", i, str(e)))
-        except Exception as e:  # noqa: BLE001 — the call fails, the worker serves on
+        except Exception as e:  # the call fails, the worker serves on
             conn.send(("failed", i, f"{type(e).__name__}: {e}"))
 
 

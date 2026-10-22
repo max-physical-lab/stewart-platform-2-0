@@ -7,11 +7,11 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
 
-from .metrics import DEG, labeled, window  # noqa: E402
-from .plot_style import SUMMARY_AXES_STYLE, apply_common_style, create_figure, style_axes  # noqa: E402
+from .metrics import DEG, labeled, window
+from .plot_style import SUMMARY_AXES_STYLE, apply_common_style, create_figure, style_axes
 
 apply_common_style()
 BASE = "vfoc_3000_P1024-10-0-0"
