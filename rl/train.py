@@ -65,7 +65,7 @@ class Loop:
         self.t0, self.last_ckpt, self.wall0 = time.time(), time.time(), 0.0
         self.next_eval, self.best = cfg["eval_every"], -np.inf  # best: −(validation regret)
         self.lqr: dict | None = None
-        self.lqrn: dict | None = None  # the residual family's: the LQR at its native rate (rl/frontier.py RES_LQR)
+        self.lqrn: dict | None = None  # the LQR at its native rate (rl/frontier.py RES_LQR): the headline's (the strongest)
         self.env_kw = {"action": cfg.get("action", "pose"), "tilt": cfg.get("tilt"), "hold": cfg.get("hold", "zoh"),
                        "policy_hz": cfg.get("policy_hz", 100), "enc": cfg.get("enc", True),
                        "expo": cfg.get("expo", 1.0), "obs_bias": cfg.get("obs_bias", True), "pivot_frame": cfg.get("pivot_frame", False)}
@@ -197,8 +197,8 @@ def main(argv=None) -> None:
     if not base.exists():  # the yardsticks on the same levels and draws, once per run
         from .baselines import LQR, Hold
         out = {}
-        res = {"lqr_native": (lambda env: Hold(), RES_LQR)} if loop.env_kw["action"] == "res" else {}
-        for name, (mk, kw) in {"lqr": (LQR, {}), "hold": (lambda env: Hold(), {}), **res}.items():
+        nat = {"lqr_native": (lambda env: Hold(), RES_LQR)}  # the LQR as the host runs it (800 Hz): the headline's yardstick
+        for name, (mk, kw) in {"lqr": (LQR, {}), "hold": (lambda env: Hold(), {}), **nat}.items():
             srv = frontier_run(mk, loop.ev, law, cfg["threads"], cfg["eval_envs"], **kw)
             out[name] = report(loop.ev_mc, srv.result, loop.ev_fam)
         base.write_text(json.dumps({**out, "stamp": stamp}, indent=1))
