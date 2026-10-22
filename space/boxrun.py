@@ -3,6 +3,11 @@ rl/region.py; docs/workflow.md), of the motion space it was certified in (its sp
 finds another refuses it, `load`).
 
     uv run python -m space.boxrun [--axes x,y,z,roll,pitch] [--limit 8,8,5,15,15 (box.py LIMIT)] [--cover] [--workers n]
+        [--pivot <c_z mm> | <ball>] [--out path]
+
+--pivot certifies the box in the pivot frame (space/box.py: u's tilt turns the plate about c = [0, 0, c_z], a
+ball's name reads its pivot from motion_space.json home.balance) and writes design/box_P.json by default;
+without it, the pose box, bit for bit as before, to design/box_A.json.
 
 The unit of work is a node, not a cell: a layer's base-lattice corners not yet known go out to the workers
 in even chunks (each checked once in the whole run; neighbouring cells share 2^(n-1) of their corners, so
@@ -29,19 +34,20 @@ from pathlib import Path
 
 import numpy as np
 
-from .box import AXES, COVER, DEPTH, LIMIT, Closer, base, certify_box, need, pose_of, why
+from .box import AXES, COVER, DEPTH, LIMIT, Closer, arm_of, base, certify_box, frame, need, pose_of, why
 from .cores import die_with_parent, workers
 from .project import LADDER
 from .scene import ASSETS
 
 ASSET = Path(__file__).resolve().parent.parent / "design" / "box_A.json"  # versioned, not a build product: rl/region.py BOX_FILE
+PIVOT_ASSET = ASSET.with_name("box_P.json")  # the pivot frame's (--pivot): versioned beside box A, not read by rl/ yet
 CHUNKS = 16  # node and refine chunks per worker in a layer (even work: the slowest chunk sets the layer's time)
 BLOCK = 4  # base cells a side of a block of cells to refine sent to one worker
 
 _closer: Closer | None = None  # a worker process's own (coal holds the GIL, so not threads)
 
 
-def _start(signature: str, home, axes, own) -> None:
+def _start(signature: str, home, axes, own, pivot=None) -> None:
     global _closer
     from twin.space import server
 
@@ -49,7 +55,7 @@ def _start(signature: str, home, axes, own) -> None:
     srv = server()
     if srv.signature != signature:
         raise SystemExit(f"box: the workers' motion space is another ({srv.signature} vs {signature}): run `npm run space`")
-    _closer = Closer(srv.space, home, axes, own)
+    _closer = Closer(srv.space, home, axes, own, pivot)
 
 
 def _probe(keys):
@@ -73,11 +79,13 @@ class Pool:
     ex: anything with map(f, items) running _probe/_refine against the workers' Closer. The parent's table
     holds every base node's level (int8 over the lattice `limit` allows; −2: not checked yet)."""
 
-    def __init__(self, ex, n: int, axes, home, limit, e: float, rho: float, own: bool, log=None):
+    def __init__(self, ex, n: int, axes, home, limit, e: float, rho: float, own: bool, log=None, pivot=None):
         self.ex, self.n, self.total = ex, n, 0
         self.log = log or (lambda m: print(m, flush=True))
         self.axes, self.e, self.rho, self.own = tuple(axes), e, rho, own
-        self.half = base(axes, e, rho, own)
+        self.c = frame(home, pivot)  # the workers' Closer has the same (main's initargs)
+        self.arm = arm_of(self.c)
+        self.half = base(axes, e, rho, own, self.arm)
         self.one, self.least = 2 ** DEPTH, 1 if own else 0
         self.idx, self.step = [AXES.index(a) for a in axes], 2 * self.half / 2 ** DEPTH
         self.home = np.asarray(home, float)
@@ -105,7 +113,7 @@ class Pool:
         lv = self.level[at].astype(int)
         # box.enough at a base cell, bit for bit: close()'s h = 2^DEPTH·step/2 with step = 2·half/2^DEPTH is half
         # exactly (scalings by powers of two), and ldexp(e, v) is e·2**v
-        r = need(self.half, self.axes, self.rho) * COVER + (self.e if self.own else 0.0)
+        r = need(self.half, self.axes, self.rho, self.arm) * COVER + (self.e if self.own else 0.0)
         closed = np.where(lv >= 0, np.ldexp(self.e, np.maximum(lv, 0)), 0.0).min(axis=1) >= r
         low = lv < self.least
         out, jobs = [], []
@@ -114,7 +122,8 @@ class Pool:
                 out.append((True, 1, None))
             elif low[i].any():  # fails at its corners: the face stops here, the cells after it are not asked
                 q = c[i, int(np.argmax(low[i]))]
-                out.append((False, 0, why(self.stop[tuple(int(x) for x in q)], pose_of(self.home, self.idx, self.step, q * self.one))))
+                at = pose_of(self.home, self.idx, self.step, q * self.one, self.c)
+                out.append((False, 0, why(self.stop[tuple(int(x) for x in q)], at)))
                 break
             else:
                 out.append(len(jobs))
@@ -148,14 +157,27 @@ def load(path: Path = ASSET) -> dict:
     return data
 
 
+def pivot_height(arg: str, ms: dict) -> float:
+    """--pivot's c_z (mm): a number, or a ball's pivot as motion_space.json home.balance recorded it."""
+    try:
+        return float(arg)
+    except ValueError:
+        balls = (ms["home"].get("balance") or {}).get("balls", {})
+        if arg not in balls:
+            raise SystemExit(f"--pivot {arg}: neither mm nor a ball of home.balance ({sorted(balls)})") from None
+        return float(balls[arg]["pivot"])
+
+
 def main(argv=None) -> dict:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--axes", default="x,y,z,roll,pitch")
     ap.add_argument("--limit", default=",".join(f"{v:g}" for v in LIMIT))
     ap.add_argument("--cover", action="store_true", help="every pose inside a certified ball (default: its own ball)")
     ap.add_argument("--workers", type=int, default=None)
-    ap.add_argument("--out", type=Path, default=ASSET)
+    ap.add_argument("--pivot", default=None, help="c_z (mm) or a ball's name: the pivot frame (default: the pose box)")
+    ap.add_argument("--out", type=Path, default=None, help=f"default {ASSET.name}; with --pivot {PIVOT_ASSET.name}")
     a = ap.parse_args(argv)
+    a.out = a.out or (ASSET if a.pivot is None else PIVOT_ASSET)
     axes, limit = a.axes.split(","), [float(v) for v in a.limit.split(",")]
     if not set(axes) <= set(AXES) or len(set(axes)) != len(axes) or len(limit) != len(axes):
         ap.error(f"--axes {a.axes} / --limit {a.limit}: distinct axes of {AXES}, one limit each")
@@ -170,12 +192,13 @@ def main(argv=None) -> dict:
     home, own, err = ms["home"]["pose"], not a.cover, srv.space.err
     if err is None:
         raise SystemExit("box: the motion space has no error ball (the cover needs it): run `npm run space`")
+    pivot = None if a.pivot is None else [0.0, 0.0, pivot_height(a.pivot, ms)]
     with ProcessPoolExecutor(n, mp.get_context("spawn"), initializer=_start,
-                             initargs=(srv.signature, home, axes, own)) as ex:
+                             initargs=(srv.signature, home, axes, own, pivot)) as ex:
         box = certify_box(srv.space, home, axes, limit, own,
-                          Pool(ex, n, axes, home, limit, err["e"], err["rho"], own))
+                          Pool(ex, n, axes, home, limit, err["e"], err["rho"], own, pivot=pivot), pivot)
     out = {"signature": srv.signature, "home": home, "err": dict(err), "wall": "fast", "ladder": LADDER,
-           "depth": DEPTH, "limit": limit, **box,
+           "depth": DEPTH, "limit": limit, **box, "seconds": round(time.time() - t0), "workers": n,
            "assumed": "balls above e (ladder 2e, 4e) rest on FORM fitted at e and audited at 2e, 4e "
                       "(space/climbaudit.py), not proven: the same as the sliders' ranges"}
     fd, tmp = tempfile.mkstemp(dir=a.out.parent, suffix=".tmp")
@@ -189,7 +212,7 @@ def main(argv=None) -> dict:
         raise
     for i, ax in enumerate(axes):
         print(f"{ax:6} {box['lo'][i]:+8.3f} … {box['hi'][i]:+8.3f}   -: {box['faces'][ax + '-']}   +: {box['faces'][ax + '+']}")
-    print(f"-> {a.out}: {box['nodes']} checks, {box['cells']} cells, {time.time() - t0:.0f} s ({n} workers)")
+    print(f"-> {a.out} ({box['frame']} frame, pivot {box['pivot']}): {box['nodes']} checks, {box['cells']} cells, {time.time() - t0:.0f} s ({n} workers)")
     return out
 
 
