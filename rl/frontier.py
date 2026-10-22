@@ -158,8 +158,7 @@ def main(argv=None) -> None:
     if a.lqr:
         from .baselines import LQR
         pols["lqr"] = (LQR, {})
-        if any(kw["action"] == "res" for _, kw in pols.values()):  # the LQR at its native rate: a zero residual
-            pols["lqr_native"] = (lambda env: Hold(), RES_LQR)
+        pols["lqr_native"] = (lambda env: Hold(), RES_LQR)  # the LQR at its native rate (the host's): the headline's
     pols["hold"] = (lambda env: Hold(), {})
     for name, (mk, kw) in pols.items():
         out[name] = report(mc, run(mk, ev, law, a.threads, **kw).result, lv.family[idx])
