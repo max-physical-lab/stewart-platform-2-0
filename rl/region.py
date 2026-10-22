@@ -71,6 +71,8 @@ def certified(path: Path | None = None) -> np.ndarray:
     if d.get("wall") != "fast" or not d.get("own") or "assumed" not in d:
         raise RuntimeError(f"{path.name}: certified on wall {d.get('wall')!r}, own {d.get('own')!r}: the shield needs the fast "
                            "wall's box with each pose's own error ball (space.boxrun's default)")
+    if d.get("frame", "pose") != "pose":  # a pivot-frame box (space/box.py): its lo/hi are not pose offsets
+        raise RuntimeError(f"{path.name}: a {d['frame']!r}-frame box (pivot {d.get('pivot')}): the shield reads pose boxes only")
     half = np.zeros(6)
     for ax, lo, hi in zip(d["axes"], d["lo"], d["hi"]):
         half[POSE.index(ax)] = min(-lo, hi)
