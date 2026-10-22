@@ -76,7 +76,7 @@ if [ -z "${SP2_LANE_SLOTS:-}" ]; then
   elif [ -n "${SP2_LANE_CPU:-}" ]; then  # a lane box without the RAM figure: a slot a vCPU
     SP2_LANE_SLOTS=$(plat_ncpu)
   else
-    SP2_LANE_SLOTS=$(awk -v m="$(plat_memgb)" -v r="${SP2_LANE_RESERVE:-4}" 'BEGIN { x = int(2 * (m - r)); print (x < 2) ? 2 : x }')
+    SP2_LANE_SLOTS=$(plat_laneslots)
   fi
 fi
 # SP2_LANE_CAP, when set, caps the slots here (an exported SP2_LANE_SLOTS too; the lane's own tests).
