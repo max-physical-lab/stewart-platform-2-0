@@ -50,13 +50,31 @@ class AdaptiveLR:
             self.lr = min(self.hi, self.lr * 1.5)
 
 
+class LinearLR:
+    """The learning rate falling linearly from lr to 0 over `steps` env-steps (then 0), set from the step count before
+    each update (`at`): a resumed run gets the same lr at the same step."""
+
+    def __init__(self, lr: float, steps: float):
+        self.lr0, self.steps, self.lr = lr, float(steps), lr
+
+    def __call__(self, progress: float) -> float:
+        del progress  # the step count sets it (SB3's progress restarts with a resume)
+        return self.lr
+
+    def at(self, t: int) -> None:
+        self.lr = self.lr0 * max(0.0, 1.0 - t / self.steps)
+
+
 def anneal_std(policy, sched, t: int) -> None:
-    """σ on a schedule (σ0, σ1, steps): linear from σ0 to σ1 over `steps` env-steps, then held; the learned log σ
-    overwritten after each update (Eschmann et al. 2024's decayed exploration noise for precise control)."""
+    """σ on a schedule (σ0, σ1, steps[, "log"]): from σ0 to σ1 over `steps` env-steps, then held, linear in σ (default)
+    or in log σ ("log"); the learned log σ overwritten after each update (Eschmann et al. 2024's decayed exploration
+    noise for precise control)."""
     if sched and isinstance(getattr(policy, "log_std", None), th.nn.Parameter):
-        s0, s1, n = sched
+        s0, s1, n, *mode = sched
+        u = min(1.0, t / n)
+        log = mode == ["log"]
         with th.no_grad():
-            policy.log_std.fill_(float(np.log(s0 + (s1 - s0) * min(1.0, t / n))))
+            policy.log_std.fill_(float(np.log(s0) + (np.log(s1) - np.log(s0)) * u if log else np.log(s0 + (s1 - s0) * u)))
 
 
 def floor_std(policy, floor: float | None) -> None:
@@ -145,6 +163,8 @@ class OverlapPPO(PPO):
             t.start()
             self.rollout_buffer = bufs[k % 2]
             self._update_current_progress_remaining(self.num_timesteps, total_timesteps)
+            if isinstance(self.lr_schedule, LinearLR):
+                self.lr_schedule.at(self.num_timesteps)
             self.train()
             floor_std(self.policy, self.std_floor)
             anneal_std(self.policy, self.std_anneal, self.num_timesteps)

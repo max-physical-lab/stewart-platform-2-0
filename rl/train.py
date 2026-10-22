@@ -34,7 +34,7 @@ from .bank import OUT as BANK, load as load_bank
 from .env import PoseEnv
 from .disturb import FAMILIES
 from .frontier import BINS, EVAL_PER_CELL, HELD_OUT, evalset, report, run as frontier_run
-from .overlap import AdaptiveLR, OverlapPPO
+from .overlap import AdaptiveLR, LinearLR, OverlapPPO
 from .policy import Actor
 from .profiles import S3, resolve
 from .regret import paired, scores
@@ -226,6 +226,8 @@ def main(argv=None) -> None:
     model.std_floor, model.caps, model.std_anneal = cfg.get("std_floor"), cfg.get("caps"), cfg.get("std_anneal")
     if cfg.get("kl_target"):  # SB3's load rebuilds lr_schedule: a resumed run takes its lr from the loop's state
         model.lr_schedule = AdaptiveLR((ck[1].get("lr") if ck is not None else None) or cfg["lr"], cfg["kl_target"])
+    elif cfg.get("lr_decay"):  # lr → 0 linearly over lr_decay env-steps (set from the step count: resumes exactly)
+        model.lr_schedule = LinearLR(cfg["lr"], cfg["lr_decay"])
     model.learn_overlapped(int(cfg["steps"]), on_iteration=loop, reset=ck is None)
     run.save(model, loop.state(model))
     loop.frontier(model)
