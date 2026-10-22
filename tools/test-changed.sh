@@ -17,7 +17,7 @@
 # The cloud job is a gate: lane priority 0 on the box (before the batch's jobs when memory is short), memory per process from the peaks earlier
 # runs measured (tools/cloud_mem.py; a gate's workers once died of memory beside a full batch), and its own peak is learned for the next run.
 #
-# --remote (the default; --local or SP2_LOCAL=1 opts out): the heavy lane (felix is retired): the test files that are not marked
+# --remote (opt-in: the flag, or SP2_CLOUD=1; the default is this machine's lane): the test files that are not marked
 # `timing` (RTF or wall time, oscar only) run on the AWS box (tools/cloud-run.sh
 # @work: HEAD + the working tree; the warm lane of tools/cloud-up.sh when it is up,
 # else a box of its own for this call) at the same time as the timing ones and the
@@ -33,10 +33,11 @@ cd "$(git rev-parse --show-toplevel)" || exit
 remote=0
 auto=1
 for a in "$@"; do shift; case $a in --remote) remote=1 ;; --local) auto=0; SP2_LOCAL=1; export SP2_LOCAL ;; *) set -- "$@" "$a" ;; esac; done
-# The cloud is available (key, budget; tools/lane-remote.sh --available: 0 yes, 2 no key, 3 the budget is spent): the non-timing files go there
-# (a box is booted when none is up); --local or SP2_LOCAL=1 keeps them here. A spent budget is NOT a reason to run them on this laptop (below).
+# The cloud is opt-in (user, 2026-10-23): only --remote, or SP2_CLOUD=1 when it is available (key, budget; tools/lane-remote.sh --available:
+# 0 yes, 2 no key, 3 the budget is spent), sends the non-timing files there (a box is booted when none is up); otherwise they run here, in
+# the lane. --local or SP2_LOCAL=1 keeps them here even then. A spent budget is NOT a reason to run them on this laptop (below).
 av=0
-if [ $remote -eq 0 ] && [ $auto -eq 1 ] && [ -z "${SP2_LOCAL:-}" ]; then bash tools/lane-remote.sh --available; av=$?; [ $av -ne 0 ] && [ $av -ne 3 ] || remote=1; fi
+if [ $remote -eq 0 ] && [ $auto -eq 1 ] && [ -n "${SP2_CLOUD:-}" ] && [ -z "${SP2_LOCAL:-}" ]; then bash tools/lane-remote.sh --available; av=$?; [ $av -ne 0 ] && [ $av -ne 3 ] || remote=1; fi
 files=$(uv run python -m source.affected --why "$@") || exit
 if [ $av -eq 2 ] && [ -n "$files" ] && [ "$(printf '%s\n' $files | grep -c .)" -gt "${SP2_LOCAL_MAX_FILES:-20}" ]; then  # no cloud key: a few files run here, a pile does not
   echo "test:changed: there is no cloud key here and $(printf '%s\n' $files | grep -c .) pytest files are selected (more than ${SP2_LOCAL_MAX_FILES:-20}); not running them on this laptop. Run them here on purpose: SP2_LOCAL=1 npm run test:changed" >&2
