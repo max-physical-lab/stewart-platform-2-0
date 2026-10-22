@@ -14,7 +14,7 @@ from balance import canbank as CB
 from balance import f5slots as S
 from host import snapshot
 from host.live import Live
-from tests.test_live_parity import STEPS
+from tests.stories import STEPS
 
 ENABLE, MOVE = STEPS[1][0], ({"type": "mode", "mode": "move"}, {"type": "move", "target": [0] * 6, "speed": 1})
 

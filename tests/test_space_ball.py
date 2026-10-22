@@ -6,7 +6,6 @@ so would change the motion space in its last bits, unannounced: SEARCH in
 space/space.py). The screened probe (space/nbscreen.py) gives the Python
 chain's verdicts. Needs the built assets (`npm run assets`)."""
 
-import json
 from typing import TypedDict
 
 import numpy as np
@@ -19,7 +18,7 @@ from space.drift import Drift
 from space.error import ERR, states
 from space.limits import Limits
 from space.platform import Platform
-from space.scene import ASSETS, load_scene
+from space.scene import load_scene
 from space.space import Space
 
 POSES = [[0, 0, 0, 0, 0, 0], [10, -5, 20, 3, -4, 8], [0, 0, 30, -12, 6, 0], [-40, 25, -10, 5, 2, -15],
@@ -32,10 +31,10 @@ class World(TypedDict):
 
 
 @pytest.fixture(scope="module")
-def tw() -> World:
+def tw(joint_limits_json) -> World:
     scene = load_scene()
     C = Collider(scene)
-    limits = Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig, scene.catalog)
+    limits = Limits(joint_limits_json, scene.rig, scene.catalog)
     return {"C": C, "space": Space(scene.rig, C, limits, err=ERR)}
 
 

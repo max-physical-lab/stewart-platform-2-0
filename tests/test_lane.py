@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.lane_harness import stderr, until
+
 ROOT = Path(__file__).resolve().parent.parent
 LANE = ROOT / "tools" / "lane.sh"
 
@@ -31,22 +33,10 @@ def lane(tmp: Path, slots: int, n: int, cmd: str, **kw) -> subprocess.Popen[str]
                             stderr=subprocess.PIPE, text=True, **kw)
 
 
-def stderr(p: subprocess.Popen[str]) -> str:
-    assert p.stderr is not None
-    return p.stderr.read()
-
-
-def until(p: Path, timeout: float = 10) -> None:
-    end = time.monotonic() + timeout
-    while not p.exists():
-        assert time.monotonic() < end, f"{p.name} never appeared"
-        time.sleep(0.05)
-
-
 def test_a_narrow_job_runs_beside_a_wide_one_and_a_wide_one_waits(tmp_path):
     go = tmp_path / "go"
     wide = lane(tmp_path, 3, 2, f'echo $SP2_WORKERS > {tmp_path}/w1; while [ ! -e {go} ]; do sleep 0.05; done')
-    until(tmp_path / "w1")
+    until(tmp_path / "w1", 10)
     narrow = lane(tmp_path, 3, 1, f"echo $SP2_WORKERS > {tmp_path}/n1")
     assert narrow.wait(10) == 0, stderr(narrow)  # the third slot: no wait behind the wide job
     other = lane(tmp_path, 3, 2, f"touch {tmp_path}/w2")
@@ -64,8 +54,8 @@ def test_a_wide_waiter_is_not_starved_by_narrow_ones(tmp_path):
     go1, go2 = tmp_path / "go1", tmp_path / "go2"
     held = [lane(tmp_path, 3, 2, f"touch {tmp_path}/a; while [ ! -e {go1} ]; do sleep 0.05; done"),
             lane(tmp_path, 3, 1, f"touch {tmp_path}/b; while [ ! -e {go2} ]; do sleep 0.05; done")]
-    until(tmp_path / "a")
-    until(tmp_path / "b")
+    until(tmp_path / "a", 10)
+    until(tmp_path / "b", 10)
     wide = lane(tmp_path, 3, 2, f"date +%s.%N > {tmp_path}/w; sleep 1")
     time.sleep(1.5)  # queued first
     narrow = lane(tmp_path, 3, 1, f"touch {tmp_path}/x")
@@ -85,7 +75,7 @@ def test_the_old_lanes_count_while_held(tmp_path, lock, weight):
     path.parent.mkdir(exist_ok=True)
     old = subprocess.Popen(["lockf", "-k", str(path), "sh", "-c",
                             f"touch {tmp_path}/held; while [ ! -e {go} ]; do sleep 0.05; done"])
-    until(tmp_path / "held")
+    until(tmp_path / "held", 10)
     assert lane(tmp_path, weight + 1, 1, "true").wait(10) == 0  # one spare
     two = lane(tmp_path, weight + 1, 2, f"touch {tmp_path}/two")
     time.sleep(3)
@@ -96,7 +86,7 @@ def test_the_old_lanes_count_while_held(tmp_path, lock, weight):
 
 def free(lock: Path) -> bool:
     """Not held: free on one of two probes 0.2 s apart (the guard's own probe holds it for a few ms)."""
-    probe = lambda: subprocess.run(["lockf", "-k", "-s", "-t", "0", str(lock), "true"]).returncode == 0  # noqa: E731
+    probe = lambda: subprocess.run(["lockf", "-k", "-s", "-t", "0", str(lock), "true"]).returncode == 0
     return probe() or (time.sleep(0.2) or probe())
 
 

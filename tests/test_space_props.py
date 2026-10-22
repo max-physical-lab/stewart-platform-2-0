@@ -1,4 +1,4 @@
-"""The motion space's properties (tests/space.test.mjs, tests/error.test.mjs
+"""The motion space's properties (ce37fe91^:tests/{space,error}.test.mjs
 ported, live on space/): the probe decides exactly what check() reports, the
 partner tables replace their pairs' meshes, a walk stops before the first
 violation it samples in steps that cannot skip a contact, and the machine's
@@ -110,8 +110,8 @@ def test_partner_reduction_the_swept_placement_is_the_pose_placement(tw):
     rig, C = tw["rig"], tw["C"]
     P = Platform(rig)
     zero, last = C.placement.pose_state(P.solve(ZERO)), len(rig["chain"]) - 1
-    rel = lambda A, B: (A[0].T @ B[0], A[0].T @ (B[1] - A[1]))  # noqa: E731 (A⁻¹·B)
-    same = lambda A, B: rot_dist(A[0], B[0]) < 1e-9 and np.linalg.norm(A[1] - B[1]) < 1e-9  # noqa: E731
+    rel = lambda A, B: (A[0].T @ B[0], A[0].T @ (B[1] - A[1]))
+    same = lambda A, B: rot_dist(A[0], B[0]) < 1e-9 and np.linalg.norm(A[1] - B[1]) < 1e-9
     n = 0
     for pose in poses(40, 5):
         P.reset()
@@ -234,7 +234,7 @@ def test_refusals_the_error_without_joint_tables_and_a_path_of_no_poses(tw):
 
 
 def test_a_mesh_without_area_is_refused_not_skipped(tw):
-    """tests/collide.test.mjs: a part whose mesh is one degenerate facet, or none."""
+    """ce37fe91^:tests/collide.test.mjs: a part whose mesh is one degenerate facet, or none."""
     scene = tw["scene"]
     pid = next(e["id"] for e in scene.catalog["parts"] if e["name"] == "legs/leg_0/rod/rod")
     flat = Mesh(np.array([[0, 0, 0], [1, 0, 0], [2, 0, 0]], float), np.array([[0, 1, 2]]))
@@ -252,7 +252,7 @@ def test_the_twelve_extremes_are_e_and_e_over_rho_away(tw):
     ball = slack(P, ERR)["ball"][:12]
     center = np.asarray(tw["rig"]["platform"]["center"], float)
     T0 = pose_T(P.last(), center)
-    c = lambda T: T[1] + T[0] @ center  # noqa: E731
+    c = lambda T: T[1] + T[0] @ center
     for k, r in enumerate(ball):
         moved, turned = np.linalg.norm(c(r.Tp) - c(T0)), rot_dist(r.Tp[0], T0[0])
         if k % 6 < 3:

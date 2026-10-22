@@ -12,7 +12,7 @@ from mech.model import mech_model
 from mech.singular import drive_loop, geometry, metrics, servo_modes, transmission
 from space.platform import Platform
 from space.scene import ASSETS, load_scene
-from tests.conftest import _built
+from tests.built import _built
 
 POSES = ([0, 0, 0, 0, 0, 0], [0, 0, 30, 0, 0, 0], [10, -20, 40, 8, -5, 15], [-20, 15, 20, -6, 9, -25])
 

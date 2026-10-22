@@ -85,8 +85,8 @@ def test_a_learned_figure_is_found_again_through_every_form_of_the_same_tool():
 
 
 def test_est_many_answers_a_line_per_command():
-    import io  # noqa: PLC0415
-    import sys  # noqa: PLC0415
+    import io
+    import sys
     cm.learn("python -m returning.bench", "@@SP2 peak_gb=8 p=10\n")
     out = io.StringIO()
     old_in, old_out = sys.stdin, sys.stdout

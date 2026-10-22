@@ -14,7 +14,7 @@
 2. **每個檔案 ≤ 300 行**，超過就拆模組。
 3. **耗時操作一律背景**（build ~70 s、pytest 整合 ~25 s、任何 > ~10 s）。
 4. **結構要親眼看過**：零件是什麼、怎麼連，必須在 viewer 隔離／上色渲染確認；只看特徵數據的結論標「未經目視確認」。
-5. **過程影像全保存**：有意義的截圖依序存 `docs/process/NN-描述.jpg`，並在 `docs/process/README.md` 加一行（原檔 `mcp-Claude_Browser-blob-*.jpg` 在 tool-results）。
+5. **過程影像全保存**：有意義的截圖依序存 `docs/process/NN-描述.jpg`（截圖一律 .jpg；繪圖模組產出的圖表為 .png），並在 `docs/process/README.md` 加一行（原檔 `mcp-Claude_Browser-blob-*.jpg` 在 tool-results）。
 6. **三個頁面，操作分開**：agent 頁（`web/index.html` + `main.js`）唯讀，不加按鈕、滑桿、OrbitControls、事件處理器，只經 `window.twin`／URL 參數操作；UI 只加在 `web/control.html`、`web/replay.html`；共用模組不加輸入處理。**控制只在主機 `host/`**，**頁面不跑 IK**，只依主機的關節向量組 FK（[全文](docs/workflow.md#鐵律全文claudemd-只留摘要)）。
 7. **STEP 與生成物不准手改**：`cad/*.step` 只能由使用者從 Shapr3D 重匯（`simplified`、`crank_hub`、`full_gearbox`；`608zz` 是供應商模型）；`web/assets/` 是 build 產物；幾何數字只取自 `rig.json`，JS 不寫死。
 8. **分階段 commit，每次 commit／合併立刻 `git push`**（新 worktree 從 origin/main 切）。研究專案：LLM 審查為主，合併前只跑 `npm run lint` 與 `npm run test:changed`（[細節](docs/workflow.md#合併閘claudemd-規則-8)；新命中修掉，不塞 baseline；檢查器誤報才用帶理由的 `# noqa`／`# pyright: ignore`；不跑 `ruff format`）；行為不變的改寫另比軌跡雜湊；合併後背景派 agent review（`phased`），問題往前修，不回滾、不阻塞；不跑全套 `npm test`（除非使用者要求）。
@@ -141,9 +141,11 @@ CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（假設 ±25
 | [`docs/workflow.md`](docs/workflow.md) | 指令全說明、合併閘、預覽、CAD 更新 |
 | [`docs/compute.md`](docs/compute.md) | lane、雲端、cloud-batch、rtf.sh、felix 歷史 |
 | [`docs/pitfalls.md`](docs/pitfalls.md) | 坑的原因與數字（依主題分組） |
+| [`docs/bringup.md`](docs/bringup.md) | 實機 bring-up、校準、系統鑑別（`ident/`）與硬體需求 H1–H7 |
 | [`docs/hardware/README.md`](docs/hardware/README.md) | 硬體清單、待定項、手冊索引 |
 | [`docs/hardware/g474-delivery.md`](docs/hardware/g474-delivery.md) | G474 F5 送達韌體規格 |
 | [`docs/hardware/camera.md`](docs/hardware/camera.md) | 相機規格、折射 |
 | [`docs/hardware/extcam.md`](docs/hardware/extcam.md) | 頂板邊緣三顆外部相機：模型、驗證、佈局研究、慣量與間隙、接縫 |
 | [`docs/hardware/lessons-from-1.0.md`](docs/hardware/lessons-from-1.0.md) | **碰硬體前必讀**：CAN、vFOC、安全紀律 |
+| [`docs/hardware/servo42d-model.md`](docs/hardware/servo42d-model.md) | SERVO42D 實測行為模型（bench 量測；與手冊衝突以它為準） |
 | [`docs/process/`](docs/process/README.md) | 建構過程截圖與結論 |

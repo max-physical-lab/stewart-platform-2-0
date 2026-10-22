@@ -38,13 +38,13 @@ TOL = {"impulse": (0.05, 1e-3), "mm": (0.05, 0.02), "deg": (0.05, 0.01), "e": (0
 
 
 def _validate() -> dict:
-    from host.host import Follow, Host  # noqa: PLC0415
-    from host.machine import SimMachine  # noqa: PLC0415
-    from host.runner import Runner  # noqa: PLC0415
+    from host.host import Follow, Host
+    from host.machine import SimMachine
+    from host.runner import Runner
 
-    from .ball import BALLS  # noqa: PLC0415
-    from .plant import Plant  # noqa: PLC0415
-    from .validate import SCENARIOS, bounce, cross_check, rest, roll  # noqa: PLC0415
+    from .ball import BALLS
+    from .plant import Plant
+    from .validate import SCENARIOS, bounce, cross_check, rest, roll
     out = {}
     for s in SCENARIOS:
         r = cross_check(s)
@@ -81,8 +81,8 @@ def _validate() -> dict:
 
 
 def _fidelity() -> dict:
-    from .ball import BALLS  # noqa: PLC0415
-    from .fidelity import PARTS, SPEEDS, TARGETS, face, part, plate  # noqa: PLC0415
+    from .ball import BALLS
+    from .fidelity import PARTS, SPEEDS, TARGETS, face, part, plate
     out = {}
     for b in BALLS:
         for v in SPEEDS[b]:
@@ -98,8 +98,8 @@ def _fidelity() -> dict:
 
 
 def _sim() -> dict:
-    from host.dynamics import Dynamics  # noqa: PLC0415
-    from mech.sim import ASSETS, simulate  # noqa: PLC0415
+    from host.dynamics import Dynamics
+    from mech.sim import ASSETS, simulate
     rig = json.loads((ASSETS / "rig.json").read_text())
     home, out = json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], {}
     for name in ("sway", "fast"):
@@ -118,7 +118,7 @@ def _sim() -> dict:
 
 
 def _catch(seed: int) -> dict:
-    from catching.trial import run  # noqa: PLC0415
+    from catching.trial import run
     m, _ = run({"xy": [20, 0], "height": 100, "v": [0, 0, 0]}, "golf", seed=seed)
     keys = {"lost": "flag", "touches": "flag", "holds": "flag", "tripped": "flag", "land_v_rel": "v", "hop": "mm",
             "settle": "settle", "follow_err_deg": "deg", "r_end": "mm", "first_impulse": "impulse"}
@@ -132,9 +132,9 @@ def _metrics(prefix: str, r: dict) -> dict:
 
 def _battery(seed: int, i: int) -> dict:
     """Ladder i in Balance, the quick one (3 rungs from its start, ×STEP, no bisection)."""
-    from host import trial as T  # noqa: PLC0415
-    from host.battery import HORIZON, LADDERS, STEP  # noqa: PLC0415
-    from host.kinds import Refused  # noqa: PLC0415
+    from host import trial as T
+    from host.battery import HORIZON, LADDERS, STEP
+    from host.kinds import Refused
     name, (base, field, x, top, _) = list(LADDERS.items())[i]
     ref, out = T.reference("balance", seed, HORIZON), {}
     for _ in range(3):
@@ -151,8 +151,8 @@ def _battery(seed: int, i: int) -> dict:
 
 def _shake(seed: int) -> dict:
     """The Disturb panel's table shake (host/kinds.py), at 5 m/s² for 3 s, in Balance."""
-    from host import trial as T  # noqa: PLC0415
-    from host.battery import HORIZON  # noqa: PLC0415
+    from host import trial as T
+    from host.battery import HORIZON
     return _metrics("shake 5 m/s² 3 s", T.trial("balance", {"kind": "shake", "T": 3.0, "size": 5.0}, seed,
                                                T.reference("balance", seed, HORIZON)))
 
@@ -232,12 +232,12 @@ def main() -> None:
         new = vals.get((c, name, a.macro), [])
         ok, tol = judge(name, old, new) if len(new) == len(old) else (False, "missing")
         bad += not ok
-        med = (lambda v: None if any(x is None for x in v) else float(np.median(v)))  # noqa: E731
+        med = (lambda v: None if any(x is None for x in v) else float(np.median(v)))
         rows.append({"case": c, "metric": name, "old": med(old), "new": med(new), "n": len(old), "tol": tol, "ok": ok,
                      "old_all": old, "new_all": new})
     a.out.mkdir(parents=True, exist_ok=True)
     (a.out / "report.json").write_text(json.dumps({"macro": a.macro, "rows": rows}, indent=1))
-    fmt = lambda x: "—" if x is None else f"{x:.4g}"  # noqa: E731
+    fmt = lambda x: "—" if x is None else f"{x:.4g}"
     md = [f"| case | metric | n | macro 1 | macro {a.macro} | tolerance | ok |", "|---|---|---|---|---|---|---|"]
     md += [f"| {r['case']} | {r['metric']} | {r['n']} | {fmt(r['old'])} | {fmt(r['new'])} | {r['tol']} | "
            f"{'✓' if r['ok'] else '✗'} |" for r in rows]

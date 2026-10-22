@@ -9,10 +9,9 @@ import pytest
 
 from balance.drive import AT_TARGET, BRAKE, DEAF, REENABLE, STALL_SENT, Drive
 from balance.plant import Plant
-from balance.servo import RPM, load
+from balance.servo import RPM
+from tests.built import servo
 
-P, _ = load()
-DT = P["dt"]
 STALL = (math.radians(23), 0.202)  # the suggested 0x9D start values (servo42d-model §6)
 
 
@@ -21,12 +20,13 @@ class Shaft:
     on it; a jammed shaft cannot turn."""
 
     def __init__(self, td=2e-3, enabled=True, load=0.0):
-        self.d = Drive(P, td, abs0=1.0)
+        self.d = Drive(servo()[0], td, abs0=1.0)
         self.d.enabled = enabled
         self.t = self.th = self.om = 0.0
         self.load, self.jammed = load, False
 
     def run(self, seconds: float, each=None) -> None:
+        DT = servo()[0]["dt"]
         for _ in range(round(seconds / DT)):
             a = self.d.step(self.t, self.th, self.om)
             self.om = 0.0 if self.jammed else self.om + (a + self.load) * DT
@@ -96,7 +96,7 @@ def test_f3_0_is_taken_at_rest_after_f7_and_after_an_acc_move(how):
 def test_0x9d_trips_on_a_jam_frees_the_shaft_and_stays_tripped():
     s = Shaft()
     t = _tripped(s)
-    assert t == pytest.approx(s.d.td + STALL[1] + STALL_SENT - P["td"], abs=1e-3)  # 23° just after the F5 starts, 202 ms in a row
+    assert t == pytest.approx(s.d.td + STALL[1] + STALL_SENT - servo()[0]["td"], abs=1e-3)  # 23° just after the F5 starts, 202 ms in a row
     lag = s.d.read_err()
     assert lag == pytest.approx(-10.0, abs=1e-9)  # 0x39 = shaft − reference: negative, frozen
     s.run(3.0)

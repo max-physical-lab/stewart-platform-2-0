@@ -5,8 +5,6 @@
 // over the canvas (none: null, the control page's desk of windows).
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
-// Home: [az, el, dist] as viewer.view (az from +X toward +Y, deg; mm), about the first target.
-const HOME = [-60, 25, 900];
 const FOCUS = 380; // mm: how close focus() brings the camera
 const TURN = 320; // ms a turn takes (none with reduced motion)
 const DEG = 180 / Math.PI;
@@ -60,7 +58,7 @@ export function orbit(v) {
   }
   // where the view is going: the end of a turn under way, else where it is (the next key's step starts there)
   const aim = () => toward ?? now();
-  return { controls, now, aim, turning: () => toward !== null, look, focus, stop, home: () => look(HOME[0], HOME[1], { dist: HOME[2], at: home.toArray() }) };
+  return { controls, now, aim, turning: () => toward !== null, look, focus, stop, home: () => look(v.homeView[0], v.homeView[1], { dist: v.homeView[2], at: home.toArray() }) };
 }
 
 // Shift the projection center by half the difference of what the left and

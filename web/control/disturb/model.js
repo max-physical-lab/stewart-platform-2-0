@@ -3,7 +3,7 @@
 // limits are the host's (hello.sim.disturb: host/kinds.py: limits per shape and target, massMax); only how a page
 // edits them is here.
 
-// field: [key, label, unit, min, max, step] per time shape (host/profiles.py)
+// field: [key, label, unit, min, max, step] per time shape: the UI's slider ranges, a subset of what host/profiles.py accepts (the host re-validates)
 export const FIELDS = {
   tap: [['ms', 'for', 'ms', 0.5, 20, 0.5]],
   push: [['rise', 'rise', 's', 0, 2, 0.05], ['hold', 'hold', 's', 0, 10, 0.1]],
@@ -12,9 +12,6 @@ export const FIELDS = {
   wind: [['mean', 'mean', '× rms', 0, 5, 0.1], ['lo', 'from', 'Hz', 0.1, 5, 0.1], ['hi', 'to', 'Hz', 1, 30, 0.5],
     ['T', 'for', 's', 1, 30, 1]],
 };
-export const SHAPES = { tap: 'tap', push: 'push / step', sine: 'sine', chirp: 'chirp', wind: 'noise' };
-// a field's value when a preset of another shape takes this one
-export const DEFAULTS = { ms: 2, rise: 0.15, hold: 1.5, f: 4, T: 4, f0: 0.5, f1: 30, mean: 0, lo: 0.2, hi: 6 };
 
 // the size's unit, label and range: the host's limit for the shape and target (limits[shape][on]); a mass its own
 // (massMax). Null when the host gives no limit for it (a machine without a disturber).
@@ -29,14 +26,6 @@ export function sizeRange(k, limits = {}, massMax = 1) {
 
 // the size of `pct` (0–100) of the range's top: what the card's cap percentage sends
 export const sized = (r, pct) => +(r.top * pct / 100).toPrecision(3);
-
-// The size to reset to when the card's time shape moved from preset `was` to `now` and its unit or range changed (a
-// tenth of its top), else undefined. A unit change counts even when the number happens to fit.
-export function resized(was, now, limits, massMax) {
-  const a = sizeRange(was, limits, massMax), b = sizeRange(now, limits, massMax);
-  if (!b) return undefined;
-  return !a || a.unit !== b.unit || !(was.size >= b.min && was.size <= b.max) ? +(b.max / 10).toPrecision(2) : undefined;
-}
 
 // the command for preset `name` (its host defaults `k`) as edited (`edits`: fields set on the card)
 export function command(name, k, edits) {

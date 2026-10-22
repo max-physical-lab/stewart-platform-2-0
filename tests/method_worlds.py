@@ -1,4 +1,4 @@
-"""The synthetic worlds and scenarios of tests/method_worlds.mjs, through the Python
+"""The synthetic worlds and scenarios of the JS twin (tests/method_worlds.mjs, deleted in ce37fe91; its answers are frozen in tests/fixtures/js/method_worlds.json), through the Python
 port (design/method/): `run_all()` -> {scenario: {out, events}} without wall
 times, as the JS prints them (tests/test_method_parity.py compares)."""
 
@@ -48,7 +48,7 @@ def rate(x, b):
 
 
 class WithRays:
-    """tests/fake_rays.mjs withRays: four directions, the screen running the first two."""
+    """The JS twin (tests/fake_rays.mjs, deleted in ce37fe91) withRays: four directions, the screen running the first two."""
 
     def __init__(self, res, fault, levels=None, n=4):
         self.res, self.fault, self.n = res, fault, n

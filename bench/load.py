@@ -10,7 +10,6 @@
 """
 from __future__ import annotations
 
-import json
 import sys
 import time
 import traceback
@@ -76,7 +75,7 @@ def main(port: str, out: str, n: int, only: list[str]):
     try:
         snap = out_dir / f"config_n{n}_before.json"
         if not snap.exists():
-            json.dump(s.snapshot(), open(snap, "w"), indent=1)
+            s.save_snapshot(snap)
         for name, cfg, tests in blocks():
             if only and not any(o in name for o in only):
                 continue
@@ -105,7 +104,7 @@ def main(port: str, out: str, n: int, only: list[str]):
     finally:
         try:
             restore(s, log)
-            json.dump(s.snapshot(), open(out_dir / f"config_n{n}_after.json", "w"), indent=1)
+            s.save_snapshot(out_dir / f"config_n{n}_after.json")
         finally:
             br.close()
 

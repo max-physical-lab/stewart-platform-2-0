@@ -108,7 +108,7 @@ def main() -> None:
     ap.add_argument("--stage", type=int, nargs="+", default=[0, 1], choices=sorted(STAGES))
     ap.add_argument("-n", type=int, default=200)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("-j", type=count, default=None, help="worker processes (default: space/cores.py)")
+    ap.add_argument("-j", "--workers", dest="j", type=count, default=None, help="worker processes (default: space/cores.py)")
     ap.add_argument("-o", "--out", type=Path, default=Path("design/out/catching"))
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)

@@ -83,11 +83,11 @@ def test_best_breaks_ties_by_area():
 
 
 @pytest.fixture(scope="module")
-def machine():
+def machine(motion_space_json):
     scene = load_scene()
     file = json.loads((ASSETS / "joint_limits.json").read_text())
     sp = Space(scene.rig, Collider(scene), Limits(file, scene.rig, scene.catalog), err=ERR)
-    doc = json.loads((ASSETS / "motion_space.json").read_text())
+    doc = motion_space_json
     if doc["signature"] != space_signature(scene.rig, scene.catalog, file, CLEAR, ERR):
         pytest.fail("motion_space.json is not this geometry's: run `npm run space` first")
     return sp, doc

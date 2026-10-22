@@ -7,8 +7,8 @@ import math
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
 
 COLOR = {"under": "#555555", "ext3": "#0072B2", "ext3_fast": "#E69F00", "ext3_ideal": "#009E73", "ring3": "#CC79A7", "ext3_best": "#D55E00", "ext3_listed": "#56B4E9"}
 

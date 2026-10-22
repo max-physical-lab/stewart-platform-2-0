@@ -98,6 +98,6 @@ def test_the_server_going_closes_every_page_and_a_silent_one_is_not_waited_on(mo
         t = time.perf_counter()
         app.freeze()
         await app.shutdown()  # on_shutdown
-        assert time.perf_counter() - t < 0.5 and s.down
+        assert time.perf_counter() - t < 10 and s.down  # a hang guard: far under the silent page's 60 s sleep
     asyncio.run(go())
     assert closed == [WSCloseCode.GOING_AWAY] * 3

@@ -212,7 +212,7 @@ def main(port: str, out: str, only: list[str]):
     finally:
         try:
             restore(s, log)
-            json.dump(s.snapshot(), open(out_dir / "config_final.json", "w"), indent=1)
+            s.save_snapshot(out_dir / "config_final.json")
         finally:
             br.close()
 

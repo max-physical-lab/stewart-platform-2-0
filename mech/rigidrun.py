@@ -13,8 +13,7 @@ fill, 0–1), skew (seed: per-leg command delay drawn over the drive's tick
 phase, td − 0.09 … td + 0.90 ms, a bus pair's second 0.24 ms later:
 balance/drive.py BENCH_SERVE, servo42d-model.md K7; default the fit's td).
 The drives' ceiling is the dq motor's at the machine's supply (balance/servo.py
-with_vdc, MACHINE_VDC), as the plant's; vdc=None runs the bench's fitted
-P/|ω| (the recorded JS's).
+with_vdc, MACHINE_VDC), as the plant's.
 -> design/out/sim_<scenario>[_<key><value>…][_r<r>_b<beta>_e<e>[_R<radius>]]_rigid.json:
 {simulator: mech.rigid, design, home, log, ratio, q0, saturation, stats}.
 """
@@ -81,20 +80,18 @@ def scene_of(design: dict | None, scene=None):
     return materialize(d), d.catalog, d.rig
 
 
-def run(meshes: dict, catalog: dict, rig: dict, home: list, name: str, opts: dict,
-        vdc: float | None = MACHINE_VDC, delays=None) -> dict:
-    """One scenario -> the sim file's content (without design), plus tdMs and ms;
-    delays(td, seed) -> per-leg delays in place of leg_delays."""
+def run(meshes: dict, catalog: dict, rig: dict, home: list, name: str, opts: dict) -> dict:
+    """One scenario -> the sim file's content (without design), plus tdMs and ms."""
     params, fixed = load()
     j0 = opts["J0"] * 1e-7 if "J0" in opts else None
     mech = mech_model(meshes, catalog, rig, ASSUMED.with_(j0=j0, fill=opts.get("fill")))
-    servo = params if vdc is None else with_vdc(params, fixed, vdc)
+    servo = with_vdc(params, fixed, MACHINE_VDC)
     servo = servo if j0 is None else at_j0(servo, fixed, j0)
     sc = SCRIPTS[name]
     kw = {k: opts[k] for k in ("rate", "speed") if k in opts}
     if "acc" in opts:
         kw["acc"] = int(opts["acc"])
-    td = (delays or leg_delays)(params["td"], opts["skew"]) if "skew" in opts else None
+    td = leg_delays(params["td"], opts["skew"]) if "skew" in opts else None
     t0 = time.perf_counter()
     res = simulate(Platform(rig), mech, servo, home, sc.trajectory, sc.duration, push=sc.push, td=td, **kw)
     return {"simulator": SIMULATOR, "home": home, **res,

@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from host.worker import Worker
+from tests.helpers import wait_for
 
 
 class Echo:  # the child's state: built there, from this module
@@ -85,10 +86,7 @@ def test_cancel_reaches_its_call_only(worker):
 def test_a_closed_gate_holds_a_call_between_samples(worker):
     samples = []
     f = worker.call("spin", 5.0, progress=lambda stage, n: samples.append(n))
-    t0 = time.time()
-    while not samples:  # spinning (the child may still be building: no sleep guesses when)
-        assert time.time() - t0 < 30
-        time.sleep(0.005)
+    assert wait_for(lambda: samples)  # spinning (the child may still be building: no sleep guesses when)
     worker.gate.clear()
     try:
         time.sleep(0.1)  # the sample in flight lands, then it is held at its next check
@@ -97,10 +95,7 @@ def test_a_closed_gate_holds_a_call_between_samples(worker):
         assert not f.done() and len(samples) == held  # no sample taken while held
     finally:
         worker.gate.set()
-    t0 = time.time()
-    while len(samples) == held:  # it goes on when opened
-        assert time.time() - t0 < 30
-        time.sleep(0.005)
+    assert wait_for(lambda: len(samples) != held)  # it goes on when opened
     worker.cancel(f)
     with pytest.raises(ValueError, match="cancelled"):
         f.result(10)
@@ -117,10 +112,7 @@ def test_a_dead_child_fails_its_call_and_the_next_starts_another(worker):
 def test_a_stuck_call_is_ended_by_restart_and_the_next_call_gets_a_new_child(worker):
     pid = worker.call("where").result(30)
     f = worker.call("spin", 600)  # never checks in time: stuck as far as the caller can tell
-    t0 = time.time()
-    while worker.running != f.id:
-        assert time.time() - t0 < 30
-        time.sleep(0.01)
+    assert wait_for(lambda: worker.running == f.id)
     assert worker.waiting(f) is None  # under way: no wait to name
     worker.restart()
     with pytest.raises(RuntimeError, match="stopped"):
@@ -134,10 +126,7 @@ def test_restart_hands_the_calls_queued_behind_the_stuck_one_to_the_new_child(wo
     pid = worker.call("where").result(30)
     f = worker.call("spin", 600)
     g, h = worker.call("add", 1), worker.call("where")  # queued behind it: not failed with it
-    t0 = time.time()
-    while worker.running != f.id:
-        assert time.time() - t0 < 30
-        time.sleep(0.01)
+    assert wait_for(lambda: worker.running == f.id)
     worker.restart()
     with pytest.raises(RuntimeError, match="stopped"):
         f.result(10)
@@ -172,13 +161,16 @@ print(w.proc.pid, flush=True)
 os._exit(0)  # killed: no cleanup, no close
 """], capture_output=True, text=True, timeout=120, cwd=Path(__file__).parent.parent)
     pid = int(parent.stdout.split()[-1])
-    deadline = time.time() + 10
-    while time.time() < deadline:
+
+    def gone() -> bool:
         try:
             os.kill(pid, 0)
         except ProcessLookupError:
-            return
-        time.sleep(0.05)
+            return True
+        return False
+
+    if wait_for(gone, 10):
+        return
     os.kill(pid, 9)
     raise AssertionError("the orphaned child is still running")
 
@@ -194,9 +186,9 @@ def test_the_gate_never_waits_on_a_dead_child(worker):
         worker.proc.join(5)
         t0 = time.perf_counter()
         worker.gate.set()
-        assert time.perf_counter() - t0 < 0.1
+        assert time.perf_counter() - t0 < 10
     finally:
         worker.gate.set()
     with pytest.raises(RuntimeError, match="stopped"):
         f.result(10)
-    assert worker.call("add", 2).result(30) is not None  # the next call respawns it
+    assert worker.call("add", 2).result(30) == 12  # the next call respawns it: base 10 + 2

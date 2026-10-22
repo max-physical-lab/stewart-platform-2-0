@@ -38,7 +38,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 
-from bench.plot_style import (  # noqa: E402
+from bench.plot_style import (
     SUMMARY_AXES_STYLE,
     apply_common_style,
     create_figure,

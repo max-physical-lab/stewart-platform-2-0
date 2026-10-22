@@ -7,18 +7,9 @@ gate is about; the opportunistic tier asks no CPU either (tests/test_cloud_batch
 import json
 import subprocess
 
-from batch_driver import Batch, Run
-from test_cloud_batch_cpu import _status, _warm
+from batch_driver import Batch, Run, _meta, _started, _status, _warm
 
 HARD = {"SP2_BATCH_HARD_PCT": "300"}
-
-
-def _started(b):
-    return [s[2] for s in b.starts()]
-
-
-def _meta(b):
-    return dict(kv.split("=") for kv in (b.run_dir() / "meta").read_text().split())
 
 
 def _box(tmp_path):

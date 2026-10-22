@@ -70,7 +70,7 @@
 | 上限處的轉矩餘量（24 V dq 模型 ÷ home 重力折到馬達端 0.0112 N·m） | 1500 RPM：0.177 N·m（15.8×）；2500：0.106（9.5×）；3000：0.089（7.9×） | `balance/motor_dq.py` |
 | 規劃加速度 A_PLAN（Part A；主機的 Catch 現在用一半 15 m/s²，`oracle.py` A_TRACK/2：oracle 在 15 m/s² 對 100 mm 落下第一次 touch 後找不到 dock、touch 或 hold，Part A 的數字都在 30） | 30 m/s²：V(z) 內 500 mm/s 衝程追蹤誤差 0.23 mm | `stroke.json`（超過 V(z) 的列標 `over_cap`，不算證據） |
 | 驅動飽和（cruise 中 load ≥ 0.999 的比例） | 300 mm/s：4.5 %；500：37 %（650 以上超過 V(z)，不算） | F5 acc=0、800 Hz 串流 → 速度參考每 tick 跳一階 |
-| z 範圍 | 中心線（x = y = 0、水平）在動作空間內含操作誤差 1.5 mm 的區間 [−18.63, 87.13]（下：L0 R1 極限；上：L0×L1 rod_yoke 間隙；`npm run space` 的 `catching/heave.py` 寫進 `motion_space.json` home.heave）；規劃用它再各內縮追隨誤差 0.4 mm：[−18.23, 86.73]，`_meet`／`within` 上下界都檢查（舊：手抄 Z_MIN −15、上界取 6-D extents 的 z 投影 91.9 —— 那點帶 yaw −5.7°，計畫曾升到 89.99，A56）；等球高度只有一個擁有者 `machine.wait_z`：偏好 Z_WAIT 85，CAD 改動讓區間不含它時取最近的端點並警告一次（主機 CatchSpec 預設、oracle、各研究都讀它；明給的 z_wait 在區間外時 Catch 拒絕，模式命令回 refused） | `machine.z_range`、`machine.heave`、`machine.wait_z` |
+| z 範圍 | 中心線（x = y = 0、水平）在動作空間內含操作誤差 1.5 mm 的區間 [−18.63, 87.13]（下：L0 R1 極限；上：L0×L1 rod_yoke 間隙；`npm run space` 的 `catching/heave.py` 寫進 `motion_space.json` home.heave）；規劃用它再各內縮追隨誤差 0.4 mm：[−18.23, 86.73]，`_meet`／`within` 上下界都檢查（舊：手抄 Z_MIN −15、上界取 6-D extents 的 z 投影 91.9 —— 那點帶 yaw −5.7°，計畫曾升到 89.99，A56）；等球高度只有一個擁有者 `machine.wait_z`：偏好 Z_WAIT 25（`catching/machine.py:82`；舊研究在 z 85），CAD 改動讓區間不含它時取最近的端點並警告一次（主機 CatchSpec 預設、oracle、各研究都讀它；明給的 z_wait 在區間外時 Catch 拒絕，模式命令回 refused） | `machine.z_range`、`machine.heave`、`machine.wait_z` |
 | 傾斜速率（home，繞 pose 原點） | pitch 416 °/s、roll 392 °/s；繞球心 415–440 °/s | `speed_cap` |
 | 水平速度上限（home，最差方向） | 1065 mm/s；認證衝程（含誤差球）x -44/+45、y -35/+81、z -49/+59 mm | `tilt.json` authority |
 
@@ -111,7 +111,7 @@
 | 10 | 8.33 / 13.41 | 1919 / 3899 | 4 / 5 | 1.78 / 2.61 | 72 / 103 | 38.9 / 1040.6 | 2.15 / 3.97 | 20.8 / 21.2 |
 | 20 | 8.62 / 18.19 | 2031 / 5692 | 5 / 6 | 2.29 / 1.96 | 85 / 80 | 40.2 / 1432.6 | 2.66 / 6.10 | 21.1 / 25.1 |
 
-**交叉高度**：(a) 單獨在 16.5 mm 失效（plant：10 mm 落下不用 touch、20 mm 起每階都要 touch）；(c) 在 plant 上：乒乓 16/16 階接住（0.01–20 m，8.6 m/s），touch ≤ 5、settle ≤ 2.7 s；高爾夫 16/16 階接住（0.01–20 m，18.2 m/s），touch ≤ 6、settle ≤ 6.1 s。模型的接觸剛性是佔位值：高爾夫實際由壓克力在 1–1.5 m 綁住（下表）。另外 oracle 在 z 85 等球（V 472 mm/s），之後的 touch 若發生在 z 85–92（V ≤ ~300），板子幾乎帶不走能量（1 m 高爾夫第 2、3 次 touch 只有 34、99 mm/s，圖 184）：等球高度該往 z ≈ 35（V 最大）移，是規劃器的改進項。
+**交叉高度**：(a) 單獨在 16.5 mm 失效（plant：10 mm 落下不用 touch、20 mm 起每階都要 touch）；(c) 在 plant 上：乒乓 16/16 階接住（0.01–20 m，8.6 m/s），touch ≤ 5、settle ≤ 2.7 s；高爾夫 16/16 階接住（0.01–20 m，18.2 m/s），touch ≤ 6、settle ≤ 6.1 s。模型的接觸剛性是佔位值：高爾夫實際由壓克力在 1–1.5 m 綁住（下表）。另外當時的 oracle 在 z 85 等球（V 472 mm/s；現行 wait_z() = Z_WAIT 25，`catching/machine.py:82`），之後的 touch 若發生在 z 85–92（V ≤ ~300），板子幾乎帶不走能量（1 m 高爾夫第 2、3 次 touch 只有 34、99 mm/s，圖 184）：等球高度該往 z ≈ 35（V 最大）移，是規劃器的改進項。
 
 **天花板：哪個先到**
 
@@ -152,7 +152,7 @@
 - 延遲 20 ms 在終端速度是 17 cm（乒乓）—靠預測補，σ_t 已含這段外推。
 - **側面平拋**：仰角 < 50°、1 m 外的球在板下相機視野外：要第二套相機（§5）。
 
-### 2.5 能力地圖（`capability.py`；H 0.3 m 釋放、瞄準板中心，平板在 z 85 等）
+### 2.5 能力地圖（`capability.py`；H 0.3 m 釋放、瞄準板中心，平板在 wait_z() 等，現行 z 25，`capability.py` z0）
 
 每格 ✓ = 接得到；字母 = 擋住的限制（C 相機 CRB、V 垂直：超過梯子上通過的最快 v_z、T 切向：滾不停也無法以一次傾斜 touch 消掉）。垂直上限取梯子：乒乓 8.62 m/s、高爾夫 4.41 m/s（壓克力）。換成側面外部立體相機：乒乓 29/44、高爾夫 21/46（多出的全是 C 那格）。
 

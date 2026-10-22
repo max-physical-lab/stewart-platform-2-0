@@ -3,20 +3,19 @@ link, AWS not answering, a spent budget): 927 tests once ran locally for 7 minut
 key at all (at most SP2_LOCAL_MAX_FILES = 20 files) and an explicit SP2_LOCAL=1. Scratch git repo with stub tools, uv and node; the stub uv
 records every local pytest run in local-pytest.log."""
 
-import os
 import subprocess
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parent.parent / "tools" / "test-changed.sh"
+from tests.stubrepo import SCRIPT, stub_repo
+
 SHIP_CAUSE = "ssh: connect to host 3.4.5.6 port 22: Operation timed out"
 
 
 def _run(tmp: Path, *, files: int = 3, available: int = 0, cloud_tag: str = "", cloud_msg: str = "", cloud_exit: int = 69,
          args: tuple[str, ...] = (), env_extra: dict[str, str] | None = None):
-    (tmp / "tools").mkdir()
-    (tmp / "tests").mkdir()
-    (tmp / "bin").mkdir()
     names = [f"tests/test_{i}.py" for i in range(files)]
+    env = stub_repo(tmp, f'#!/bin/sh\ncase "$*" in *"--why"*) printf "%s\\n" {" ".join(names)} ;; *"--heavy"*) exit 1 ;;\n'
+                    f'*"run pytest"*) echo "$*" >> "{tmp}/local-pytest.log" ;; esac\nexit 0\n', env_extra)
     for n in names:
         (tmp / n).write_text("def test_x():\n    pass\n")
     (tmp / "tools" / "test-gb.txt").write_text("")
@@ -24,14 +23,6 @@ def _run(tmp: Path, *, files: int = 3, available: int = 0, cloud_tag: str = "", 
     tag = f"echo '@@SP2 unavailable={cloud_tag}' >&2\n" if cloud_tag else ""
     (tmp / "tools" / "cloud-run.sh").write_text(f"echo \"$@\" > '{tmp}/cloud-called'\necho '{cloud_msg}' >&2\n{tag}exit {cloud_exit}\n")
     (tmp / "tools" / "lane.sh").write_text('shift "$#" 2>/dev/null; exec "$@"\n')
-    (tmp / "bin" / "uv").write_text(
-        f'#!/bin/sh\ncase "$*" in *"--why"*) printf "%s\\n" {" ".join(names)} ;; *"--heavy"*) exit 1 ;;\n'
-        f'*"run pytest"*) echo "$*" >> "{tmp}/local-pytest.log" ;; esac\nexit 0\n')
-    (tmp / "bin" / "node").write_text("#!/bin/sh\nexit 0\n")
-    for f in (tmp / "bin").iterdir():
-        f.chmod(0o755)
-    env = {k: v for k, v in os.environ.items() if not k.startswith("SP2_")} | {"PATH": f"{tmp / 'bin'}:{os.environ['PATH']}"} | (env_extra or {})
-    subprocess.run(["git", "init", "-q"], cwd=tmp, check=True)
     return subprocess.run(["sh", str(SCRIPT), *args], cwd=tmp, env=env, capture_output=True, text=True, timeout=60)
 
 

@@ -1,5 +1,5 @@
-"""The JS references, frozen: what the JS twin (web/collide, web/motion, web/sim,
-design/*.mjs, design/method/*.mjs) answered on the parity tests' cases, recorded
+"""The JS references, frozen: what the JS twin (deleted in f116335d and ce37fe91:
+web/collide, web/motion, web/sim, design/*.mjs, design/method/*.mjs) answered on the parity tests' cases, recorded
 once while it existed (tests/record_js.py, deleted with it: see git history)
 into tests/fixtures/js/<name>.json.
 
@@ -63,7 +63,7 @@ def js_meshes():
     SLACK) off for the decisions, the signatures kept as the assets were built
     (space/limits.py slacked). A generator for a module-scoped fixture
     (tests/conftest.py js_meshes)."""
-    from space import collide, limits, scene  # noqa: PLC0415
+    from space import collide, limits, scene
     built, terms = limits.slacked(), limits.terms()
     with pytest.MonkeyPatch.context() as m:
         m.setattr(collide, "SLACK", 0.0)

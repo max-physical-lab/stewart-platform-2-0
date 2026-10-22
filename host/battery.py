@@ -3,7 +3,7 @@ disturbance (host/disturb.py) in Balance, Stream-hold and Move, and its
 frequency response from chirps (host/frf.py), on the live session's own
 code (host/trial.py: the same host, firmware, drives and plant).
 
-    uv run python -m host.battery [--quick] [--modes balance,stream,move] [--only tap,…] [-j N] [--shard i/k] [-o DIR]
+    uv run python -m host.battery [--quick] [--modes balance,stream,move] [--only tap|…] [-j N] [--shard i/k] [-o DIR]
     sh tools/lane.sh 8 npm run battery            # the same, on the cloud box
 
 Each LADDER raises one field of a disturbance geometrically (×STEP from its
@@ -85,15 +85,22 @@ def climb(run, x: float, top: float, rungs: int, bisect: int) -> tuple:
             break
         x = min(top, x * STEP)
     if ok is not None and bad is not None:
-        for _ in range(bisect):
-            mid = float(np.sqrt(ok * bad))
-            got = run(mid)
-            if got is None:
-                break
-            if got:
-                ok = mid
-            else:
-                bad = mid
+        ok, bad = geo_bisect(run, ok, bad, bisect)
+    return ok, bad
+
+
+def geo_bisect(run, ok: float, bad: float, n: int, snap=lambda v: v) -> tuple:
+    """`n` geometric bisections between a pass `ok` and a fail `bad`: run(mid) -> survived (None: refused, the
+    bisection ends there); each mid is `snap`ped first -> (last pass, first fail)."""
+    for _ in range(n):
+        mid = snap(float(np.sqrt(ok * bad)))
+        got = run(mid)
+        if got is None:
+            break
+        if got:
+            ok = mid
+        else:
+            bad = mid
     return ok, bad
 
 
@@ -169,7 +176,7 @@ def main() -> None:
         print(f"shard {a.shard[0]}/{a.shard[1]}: {len(out)} ladders -> {a.out} ({report['wall_s']:.0f} s)")
         return
     (a.out / "report.json").write_text(json.dumps(report, indent=1))
-    from .battery_report import markdown  # noqa: PLC0415
+    from .battery_report import markdown
     (a.out / "report.md").write_text(markdown(report))
     if frs:
         frf.plot(frs, a.out / "bode.png")

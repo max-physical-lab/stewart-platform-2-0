@@ -64,7 +64,7 @@ class _Worker:
             lo, hi = V.min(0), V.max(0)
             self.corners[n] = [[(hi if m >> a & 1 else lo)[a] for a in range(3)] for m in range(8)]
         at = {s: n for n, s in enumerate(slots)}
-        b = lambda leg, k: at[2 + 6 * leg + k]  # noqa: E731
+        b = lambda leg, k: at[2 + 6 * leg + k]
         self.pairs = np.array([(at[1], b(leg, k)) for leg in range(6) for k in range(5)]
                               + [(b(leg, k), b((leg + 1) % 6, k)) for leg in range(6) for k in range(5)]
                               + [(b(leg, 0), b(leg, 4)) for leg in range(6)] + [(b(leg, 1), b(leg, 3)) for leg in range(6)])

@@ -3,7 +3,7 @@
 // L while dragging loops it as a periodic load at that frequency; holding L and speeding up reads a second frequency
 // and makes it a chirp.
 export const WINDOW_MS = 2500; // the stretch of the hand that counts
-export const MIN_CROSSINGS = 3; // 1.5 cycles
+const MIN_CROSSINGS = 3; // 1.5 cycles
 const MIN_SPAN = 0.15; // peak-to-peak, against the stream's cap, below which the hand is only shaking a little
 
 // samples: [{t (ms), v: [x, y, z]}] in time order; cap: the stream's top. {f (Hz), amp, axis (unit, world)} | null

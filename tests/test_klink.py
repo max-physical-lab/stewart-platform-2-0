@@ -12,7 +12,7 @@ import numpy as np
 from balance import usblink as L
 from host.live import Live
 from tests.test_kreads import _state
-from tests.test_live_parity import STEPS
+from tests.stories import STEPS
 
 
 def _session(rig, klink: bool, monkeypatch) -> Any:  # (Live: its runner is made later)

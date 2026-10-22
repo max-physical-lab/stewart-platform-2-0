@@ -40,7 +40,7 @@ from returning.restitution import SPAN, Restitution
 from returning.strike import law
 
 from .extfeed import ReturnExt
-from .returnbits import SPEC, ReturnOff, ReturnSpec, _Glide, _pose, target_of  # noqa: F401 (moved: this file's line budget)
+from .returnbits import SPEC, ReturnOff, ReturnSpec, _Glide, _pose, target_of
 from .flight import Flight, FlightSpec
 from .plan import plan_path
 from .rate import RATE
@@ -63,7 +63,7 @@ def of(live, approach, cls=None) -> "Return":
     a = live.return_aim
     target = target_of(live.sensor.cam, float(live.plant.home[2]), a["distance"], a["azimuth"], a["height"])
     home = np.asarray(live.plant.home, float)
-    glide = lambda sp: plan_path(live.motion.planner, RATE, [np.asarray(sp, float), home], 0.5)  # noqa: E731
+    glide = lambda sp: plan_path(live.motion.planner, RATE, [np.asarray(sp, float), home], 0.5)
     return (cls or Return)(BALLS[live.ball], live.sensor.cam, target, approach=approach, base=live.plant.home, glide=glide)
 
 

@@ -55,7 +55,7 @@ def _rows(got, want):
 def built(monkeypatch):
     """The collider joint_limits.json was swept with: the collision meshes at their slack
     (for this test only: the module's others are the JS's)."""
-    from twin.tessellation import SLACK_MAX  # noqa: PLC0415
+    from twin.tessellation import SLACK_MAX
     monkeypatch.setattr(collide, "SLACK", 2 * SLACK_MAX)
     return Collider(load_scene(meshes="collision"))
 

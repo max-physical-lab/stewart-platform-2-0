@@ -5,6 +5,8 @@ OOM killer) loses only the design it held, reported as failed; the others
 carry on; designs no worker took are reported `not run`. Ctrl-C stops
 every worker, and what finished is already streamed. Each worker reports
 on its own pipe (a synchronous send: nothing it finished is lost with it).
+A second pool, design/method/pool.py (executor, groups, cancel), differs
+here: a dead worker there fails every task in flight or queued, and later ones.
 """
 
 from __future__ import annotations
@@ -18,7 +20,7 @@ from typing import Any
 def _loop(tasks, out, init, run, args) -> None:
     try:
         init(*args)
-    except Exception:  # noqa: BLE001 — told to the parent, which runs on without this worker
+    except Exception:  # told to the parent, which runs on without this worker
         out.send(("fail", traceback.format_exc(limit=3)))
         return
     while (job := tasks.get()) is not None:

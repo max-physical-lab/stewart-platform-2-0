@@ -5,24 +5,14 @@ with the same `more`, the same memory written. And the trees' early walk
 decides as the full one (space/nbtree.py least: early < base iff full < base),
 and a leaf pair that witnesses it (nbtree.witness) is one the walk would stop at."""
 
-import math
-
 import numpy as np
 
 from space import nbfall, nbscreen, nbtree
 from space import nbgeom as nb
 from space.nbfall import NS
+from tests.rays import rot_vec
 
 GILBERT = 40
-
-
-def _rot(w):
-    th = np.linalg.norm(w)
-    if th == 0:
-        return np.eye(3)
-    k = w / th
-    K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
-    return np.eye(3) + math.sin(th) * K + (1 - math.cos(th)) * K @ K
 
 
 def _chain(order, I, K, base, far, pad, rr, R, t, H, off, pc, pr, pn, seen_d, seen_ax, seen_R, seen_t):
@@ -65,11 +55,11 @@ def test_the_screen_hands_the_meshes_what_the_chain_did():
     I, K = np.array([a for a, _ in pairs], np.int64), np.array([b for _, b in pairs], np.int64)
     n, w, handed = len(pairs), nbscreen.scratch(), 0
     for _ in range(300):
-        R0, t0 = [_rot(rng.normal(0, 1, 3)) for _ in range(P)], rng.normal(0, 20, (P, 3))
+        R0, t0 = [rot_vec(rng.normal(0, 1, 3)) for _ in range(P)], rng.normal(0, 20, (P, 3))
         R, t = np.empty((NS, P, 3, 3)), np.empty((NS, P, 3))
         for s in range(NS):
             for p in range(P):
-                R[s, p] = R0[p] @ (_rot(rng.normal(0, 1e-3, 3)) if s else np.eye(3))
+                R[s, p] = R0[p] @ (rot_vec(rng.normal(0, 1e-3, 3)) if s else np.eye(3))
                 t[s, p] = t0[p] + (rng.normal(0, 0.05, 3) if s else 0)
         rr, pad = rng.uniform(0, 0.3, P), rng.uniform(0, 3, P)
         seen = (np.full(n, np.nan), np.full((n, 3), np.nan), np.zeros((n, 3, 3)), np.zeros((n, 3)))
@@ -103,11 +93,11 @@ def test_the_screen_clears_on_the_pads_sum_as_the_chain_did():
     pn, pc, pr = np.full(2, 4, np.int64), np.ascontiguousarray(np.stack([h[:4] for h in hulls])), np.full((2, 4), 3.0)
     I, K, order, w, tried = np.array([0], np.int64), np.array([1], np.int64), np.array([0], np.int64), nbscreen.scratch(), 0
     for _ in range(400):
-        R0, t0 = [_rot(rng.normal(0, 1, 3)) for _ in range(2)], rng.normal(0, 1, (2, 3))
+        R0, t0 = [rot_vec(rng.normal(0, 1, 3)) for _ in range(2)], rng.normal(0, 1, (2, 3))
         R, t = np.empty((NS, 2, 3, 3)), np.empty((NS, 2, 3))
         for s in range(NS):
             for p in range(2):
-                R[s, p] = R0[p] @ (_rot(rng.normal(0, 1e-3, 3)) if s else np.eye(3))
+                R[s, p] = R0[p] @ (rot_vec(rng.normal(0, 1e-3, 3)) if s else np.eye(3))
                 t[s, p] = t0[p] + (rng.normal(0, 0.05, 3) if s else 0)
         pad = rng.uniform(0, 1e-4, 2)
         if not 1.5 + (pad[0] + pad[1]) < (1.5 + pad[0]) + pad[1]:
@@ -135,7 +125,7 @@ def test_the_trees_early_walk_decides_as_the_full_one():
                          nbtree.build(*_blob(rng, 40, rng.normal(0, 6, 3) + [12, 0, 0]))])
         e, R, t = rng.uniform(0.2, 2), [], []
         for wv in nbfall.W:
-            S = _rot(e / 150 * wv[3:])
+            S = rot_vec(e / 150 * wv[3:])
             R.append(S)
             t.append(e * wv[:3])
         R, t, nk = np.ascontiguousarray(R), np.ascontiguousarray(t), len(T[1]) - T[7][1]

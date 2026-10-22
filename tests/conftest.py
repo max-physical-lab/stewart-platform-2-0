@@ -15,15 +15,15 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from tests.built import _built
+
 ROOT = Path(__file__).resolve().parent.parent
 
-
-ASSETS = ROOT / "web" / "assets"
 
 
 def _uses_plant(args: list[str]) -> bool:
     """Whether the run's test files import the plant (any directory or node id outside a file: yes)."""
-    from source.closure import imports, relative  # noqa: PLC0415
+    from source.closure import imports, relative
 
     files = [Path(a.split("::")[0]) for a in args]
     if not files or not all(f.suffix == ".py" and f.is_file() and f.resolve().is_relative_to(ROOT) for f in files):
@@ -47,7 +47,7 @@ def pytest_configure(config) -> None:
 def js_meshes():
     """A JS-parity module's decisions at the JS's mesh margin (tests/jsfixture.py js_meshes):
     `pytestmark = pytest.mark.usefixtures("js_meshes")`."""
-    from tests import jsfixture  # noqa: PLC0415
+    from tests import jsfixture
     yield from jsfixture.js_meshes()
 
 
@@ -56,7 +56,7 @@ def single_rate():
     """Plants built with MuJoCo at every DT (balance/plant.py MACRO 1): a module comparing the kernel with
     the Python plant (fast=False) bit for bit, or pinned to such a trajectory's digest
     (`pytestmark = pytest.mark.usefixtures("single_rate")`); the multi-rate plant is tests/test_multirate.py's."""
-    from balance import plant  # noqa: PLC0415
+    from balance import plant
     with pytest.MonkeyPatch.context() as mp:  # module scope: before the module's own plant fixtures
         mp.setattr(plant, "MACRO", 1)
         yield
@@ -75,7 +75,7 @@ def _no_batch_scheduler_survives(request):
     orphans after failed tests. A scheduler still alive at teardown is killed with its whole tree, and a test that PASSED while leaving one
     fails (it forgot to end it); a failed test is already reported, the kill is only cleanup."""
     yield
-    import sys  # noqa: PLC0415
+    import sys
     drv = sys.modules.get("batch_driver")
     left = drv.reap() if drv else []
     rep = getattr(request.node, "rep_call", None)
@@ -97,8 +97,8 @@ def _no_session_left_running(monkeypatch):
     left running steps a plant under every later test (balance/stepcost.py
     counts every thread's steps). Fails the test that left it. (The thread holds its Live
     weakly, host/clock.py thread: the sessions are found by watching Live.__init__.)"""
-    import sys  # noqa: PLC0415
-    import weakref  # noqa: PLC0415
+    import sys
+    import weakref
 
     made: list = []
     if (mod := sys.modules.get("host.live")) is not None:  # a test that never imports it needs no watch
@@ -120,7 +120,7 @@ def _no_session_left_running(monkeypatch):
 
 def _walls() -> list:
     """The wall's child processes (host/wallgate.py: a background session's, one per Safety) still alive."""
-    import multiprocessing  # noqa: PLC0415
+    import multiprocessing
     return [p for p in multiprocessing.active_children() if p.name == "wall"]
 
 
@@ -150,7 +150,7 @@ def stopping():
 def collapse_file(rig_json, tmp_path_factory) -> Path:
     """The machine let go at YAW and enabled where it fell (tests/session.py collapse), built once per run and
     written (host/snapshot.py): the 4-8 s of simulated time every test starting there used to spend."""
-    from tests import session  # noqa: PLC0415
+    from tests import session
     path = tmp_path_factory.mktemp("collapse") / "collapsed.pkl"
     session.collapse(rig_json, path)
     return path
@@ -159,7 +159,7 @@ def collapse_file(rig_json, tmp_path_factory) -> Path:
 @pytest.fixture
 def collapsed(rig_json, collapse_file):
     """collapsed(out=None, **Live kwargs) -> a session on from the collapse, bit for bit; stopped at the test's end."""
-    from tests import session  # noqa: PLC0415
+    from tests import session
     made = []
 
     def make(out=None, **kw):
@@ -173,15 +173,22 @@ def collapsed(rig_json, collapse_file):
 @pytest.fixture(scope="session")
 def golf_offset_run() -> dict:
     """host.record.record('golf', 'offset'): ~3 s of simulation, read by several modules (never changed by them)."""
-    from host.record import record  # noqa: PLC0415
+    from host.record import record
     return record("golf", "offset")
 
 
-def _built(name: str, by: str = "npm run build") -> Path:
-    path = ASSETS / name
-    if not path.exists():
-        pytest.fail(f"{path} missing: run `{by}` first")
-    return path
+def cold_clocks(seed: int = 3) -> list[tuple[float, float]]:
+    """Six drives' (period, phase) clocks, a seeded draw: the firmware tests' plant (ABS0 is theirs)."""
+    rng = np.random.default_rng(seed)
+    return [(0.995e-3 * (1 + rng.uniform(-0.005, 0.005)), rng.uniform(0, 0.995e-3)) for _ in range(6)]
+
+
+def make_link(rng, tim, t: float, status):
+    """The host's USB link (host/usb.py) on the machine's G474 timer tim, from the plant's time t; its
+    own rng is drawn from `rng`."""
+    from host.usb import Link
+
+    return Link(np.random.default_rng(rng.integers(2**63)), (tim[0], t + tim[1]), status)
 
 
 @pytest.fixture(scope="session")
@@ -216,9 +223,9 @@ def platform_ik(rig_json):
     crankDeg, Tp, plate, q, bodies}]}, each pose from pose 0 (as a user
     commands it); transforms {R: row-major 9, t} mm, bodies[leg][k] the chain
     body k (crank … mount) on its forward chain."""
-    from space.platform import Platform  # noqa: PLC0415
+    from space.platform import Platform
     P = Platform(rig_json)
-    T = lambda R, t: {"R": np.asarray(R).reshape(9).tolist(), "t": np.asarray(t).tolist()}  # noqa: E731
+    T = lambda R, t: {"R": np.asarray(R).reshape(9).tolist(), "t": np.asarray(t).tolist()}
 
     def run(poses: list) -> dict:
         solved = []

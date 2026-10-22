@@ -34,7 +34,7 @@ from balance.external import puck_radius
 from balance.scenarios import SETTLE_MM
 
 from .kinds import AXES, KINDS, LIMITS, MASS_MAX, Refused, check_peak, resolve
-from .nominal import nominal  # noqa: F401 — also host/trial.py's
+from .nominal import nominal  # also host/trial.py's
 from . import dstream
 from .ballcaps import gesture_caps
 from .primitive import HIT, STREAM, TTL, is_primitive, lower, phrase
@@ -239,7 +239,7 @@ class Disturber:
 
 
 def applied(m: dict, dt: float | None) -> dict:
-    f = lambda v: [round(float(x), 5) for x in v]  # noqa: E731
+    f = lambda v: [round(float(x), 5) for x in v]
     mean = (lambda v: f(v / dt)) if dt else (lambda v: f(v * 0))
     return {"dt": dt, "force": mean(m["impulse"]), "torque": mean(m["angular"]), "now": f(m["force"]),
             "nowTorque": f(m["torque"]), "base": f(m["base"]), "fPeak": round(m["fPeak"], 5), "mPeak": round(m["mPeak"], 5)}
@@ -256,7 +256,7 @@ def of(live, space: bool = True) -> Disturber:
     d.tilt = float(getattr(getattr(live, "spec", None), "tilt_max", d.tilt))
     if (space and d.space is None and getattr(live, "safety", None) is not None
             and getattr(live.certifier, "worker", None) is None):  # a worker answers the checks
-        from twin.space import Space  # noqa: PLC0415 — the session's engine, built by Safety
+        from twin.space import Space  # the session's engine, built by Safety
         d.space = Space(live.safety.srv)
     return d
 

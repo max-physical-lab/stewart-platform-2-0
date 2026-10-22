@@ -24,6 +24,7 @@ from space.jsjson import fixed, number, pretty
 
 from .cli import OUT, _finite, design_key, read_results
 from .coverage import COVERAGE, reclassify
+from .pareto import pareto
 
 
 def _ray_set(x: dict) -> str:
@@ -82,15 +83,6 @@ def threshold_rows(rows: list, table: list, name: str = "threshold table") -> li
     if any("radius" in t for t in table):
         raise ValueError(f"{name}: rows with a plate radius; thresholds are on the smallest disks")
     return [at.get(design_key(t)) or {"design": t, "missing": True} for t in table]
-
-
-def _dominates(b, a) -> bool:
-    return (b["J"] >= a["J"] and b["sMin"] >= a["sMin"] and b["dyn"] >= a["dyn"]
-            and (b["J"] > a["J"] or b["sMin"] > a["sMin"] or b["dyn"] > a["dyn"]))
-
-
-def pareto(rows: list) -> list:
-    return [a for a in rows if not any(b is not a and _dominates(b, a) for b in rows)]
 
 
 def _fmt(r: dict) -> str:

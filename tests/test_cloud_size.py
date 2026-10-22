@@ -8,7 +8,7 @@ import time
 
 import pytest
 from batch_driver import Batch, Run
-from test_cloud_stop import TOOLS, Env
+from cloud_env import TOOLS, Env
 
 
 def _sub(tmp_path, name):

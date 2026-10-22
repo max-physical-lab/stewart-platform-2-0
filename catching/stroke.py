@@ -46,7 +46,6 @@ from .traj import G_MM, Path, ramp_time
 # keeps the tighter 23° so its baseline and meaning do not move with the trip.
 FOLLOW_ERR = math.radians(23)
 
-ROOT = FPath(__file__).resolve().parent.parent
 LAG = 0.0055  # s: the plate behind its setpoint on the live machine (module doc)
 A_MAX = 30000.0  # mm/s²: planned heave acceleration (stroke(): within V(z), 500 mm/s tracked to 0.31 mm)
 Z_STOP = -20.0  # mm: below this the plate is on the R1 stop (stroke(800, 15000) ended at −20.4)
@@ -68,14 +67,14 @@ def sensed(truth, camera=None, seed: int = 0, level=(0.0, 0.0), ext=None, zero=N
     (plant, machine, host, sensor, link()) — catching/trial.py's and returning/trial.py's start.
     `ext` (balance/exttrack.py ExtOpt): external cameras too; `sensor` is then both on one runner (`Sensors`),
     the host's mode told to take the views (`mode.use_ext(ext.only)`: the trial builders do it)."""
-    from balance.sensor import Sensor  # noqa: PLC0415 (the camera: only the trials need it)
+    from balance.sensor import Sensor
 
     p, sim, link = live_machine(truth, seed)
     sim.level(*level, extra=zero)  # (zero: crank rad of homing residual on top of the tilt)
     host = Host(p.rig)  # (Host before Sensor, as the tuple always built them)
     sensor = Sensor(p, camera, seed)
     if ext is not None:
-        from balance.exttrack import Sensors  # noqa: PLC0415
+        from balance.exttrack import Sensors
 
         sensor = Sensors(sensor, ext.build(p, sensor.cam, seed))
     return p, sim, host, sensor, link

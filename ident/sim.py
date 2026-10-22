@@ -21,6 +21,9 @@ from balance.scenarios import WARMUP, lag
 from balance.sensor import CameraSpec
 from balance.whatif import set_j0
 from host.host import Follow
+from host.scripts import smoothstep
+
+from .calibrate import HOME
 
 SETTLE = 1.0  # s a hold is given to reach its pose before it is read
 
@@ -72,9 +75,8 @@ def balance_at(w: World, base, seconds: float, cal=None, xy=(0.0, 0.0)) -> dict:
 def hold_at(w: World, sp, cal=None, move: float = 1.0, read: float = 0.3) -> np.ndarray:
     """The pose (mm, deg) the plate stands at when the host holds setpoint sp, after a min-jerk move of `move` s."""
     sp = np.asarray(sp, float)
-    s = lambda u: 0.0 if u <= 0 else 1.0 if u >= 1 else u * u * (3 - 2 * u)  # noqa: E731
-    t = _trial(plant_of(w), w, lambda t_, e: np.zeros(6), np.zeros(6), cal)  # (the ball stays parked)
-    t.host.mode = Follow(lambda u: sp * s(u / move))  # pyright: ignore[reportAttributeAccessIssue]  # Host.mode takes any mode
+    t = _trial(plant_of(w), w, lambda _, e: np.zeros(6), np.zeros(6), cal)  # (the ball stays parked)
+    t.host.mode = Follow(lambda u: sp * smoothstep(u / move))  # pyright: ignore[reportAttributeAccessIssue]  # Host.mode takes any mode
     log = t.run(move + SETTLE + read)
     return log["pose"][log["t"] >= log["t"][-1] - read].mean(0)
 
@@ -134,13 +136,12 @@ def hold_markers(w: World, setpoints, hold: float = 1.5, move: float = 1.0, mark
     marker camera watching: [(setpoint, mean pixels (k, 2) over the hold's last stretch)], the markers and the camera."""
     from .marker import MARKS
     sp = [np.asarray(x, float) for x in setpoints]
-    s = lambda u: 0.0 if u <= 0 else 1.0 if u >= 1 else u * u * (3 - 2 * u)  # noqa: E731
     seg = move + hold
 
     def pose_of_t(t):
         k = min(int(t // seg), len(sp) - 1)
         prev = sp[k - 1] if k else np.zeros(6)
-        return prev + (sp[k] - prev) * s((t - k * seg) / move)
+        return prev + (sp[k] - prev) * smoothstep((t - k * seg) / move)
 
     run, local, cam = stream_marked(w, pose_of_t, seg * len(sp) + 0.2, MARKS if marks is None else marks, cal)
     t0, out = run.tick_t[0], []
@@ -168,9 +169,7 @@ def tap(w: World, cal=None, impulse: float = 0.2, width: float = 0.002, seconds:
     def off(p):
         p.wrench[:] = 0
 
-    home = np.array([0.0, 0.0, 30.0, 0.0, 0.0, 0.0])
-    s = lambda u: 0.0 if u <= 0 else 1.0 if u >= 1 else u * u * (3 - 2 * u)  # noqa: E731
-    return stream(w, lambda t: home * s(t / LEAD), seconds, cal, [(TAP_AT, hit), (TAP_AT + width, off)])
+    return stream(w, lambda t: HOME * smoothstep(t / LEAD), seconds, cal, [(TAP_AT, hit), (TAP_AT + width, off)])
 
 
 def tap_trace(w: World, cal=None, impulse: float = 0.2, width: float = 0.002, at=(0.0, 0.0), lead: float = 0.8, pre: float = 0.5,
@@ -192,10 +191,8 @@ def tap_trace(w: World, cal=None, impulse: float = 0.2, width: float = 0.002, at
     def sample(p):
         rows.append((p.t, p.cranks()[0].copy()))
 
-    home = np.array([0.0, 0.0, 30.0, 0.0, 0.0, 0.0])
-    sm = lambda u: 0.0 if u <= 0 else 1.0 if u >= 1 else u * u * (3 - 2 * u)  # noqa: E731
     taps = [(hit_at, hit), (hit_at + width, off)] + [(hit_at - 0.15 + k * dt, sample) for k in range(int((0.15 + post) / dt))]
-    stream(w, lambda t: home * sm(t / lead), hit_at + post + 0.01, cal, taps)
+    stream(w, lambda t: HOME * smoothstep(t / lead), hit_at + post + 0.01, cal, taps)
     t = np.array([r[0] for r in rows])
     q = np.array([r[1] for r in rows])
     t0 = t[0] + 0.15  # the plant's clock at the tap

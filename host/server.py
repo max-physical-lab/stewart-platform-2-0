@@ -166,7 +166,7 @@ class Session:
         async with self.lock:
             try:
                 await self._ready()
-            except Exception as e:  # noqa: BLE001 — the first page retries and is told why
+            except Exception as e:  # the first page retries and is told why
                 print(f"live session not prebuilt: {e}", flush=True)
 
     async def leave(self, ws: web.WebSocketResponse) -> None:
@@ -225,7 +225,7 @@ async def socket(request: web.Request) -> web.WebSocketResponse:
     try:
         try:
             me = await session.join(ws, request.transport, told=request.query.get("progress") == "1")
-        except Exception as e:  # noqa: BLE001 — the page is told why there is no session
+        except Exception as e:  # the page is told why there is no session
             if not ws.closed:  # a page gone meanwhile hears nothing
                 await ws.send_str(json.dumps({"type": "error", "message": f"no live session: {e}", "fatal": True}))
                 await ws.close()
@@ -288,7 +288,7 @@ def main() -> None:
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8710
     host = sys.argv[2] if len(sys.argv) > 2 else "127.0.0.1"  # felix's deploy binds its Tailscale address
     qos.interactive()  # the loop that sends the frames, ahead of batch work too
-    from catching import offwire  # noqa: PLC0415 (the server's alone: tests build apps without it)
+    from catching import offwire
 
     offwire.prestart()  # Catch's planner process (catching/offtick.py), started now: the first Catch would wait seconds
     print(f"serving {WEB} at http://{host}:{port}/ (control: /control.html, replay: /replay.html)", flush=True)

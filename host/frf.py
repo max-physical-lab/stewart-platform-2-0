@@ -66,9 +66,9 @@ def response(trace: np.ndarray, u_col: int, y_col: int, f0: float, f1: float, ba
 
 def plot(frfs: list, path) -> None:
     """A Bode plot of every chirp's response (gain normalized to its lowest band)."""
-    import matplotlib  # noqa: PLC0415 — only for the report
+    import matplotlib  # only for the report
     matplotlib.use("Agg")
-    import matplotlib.pyplot as plt  # noqa: PLC0415
+    import matplotlib.pyplot as plt
     fig, (a, b) = plt.subplots(2, 1, figsize=(7, 6), sharex=True)
     for r in frfs:
         g = np.array(r["gain"])

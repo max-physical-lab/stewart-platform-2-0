@@ -7,6 +7,7 @@ import math
 import numpy as np
 
 from balance import f5slots as S
+from tests.conftest import make_link
 
 Q = S.ABS_AXIS / (2 * math.pi)  # counts per motor rad
 
@@ -42,7 +43,6 @@ def test_the_g474_sends_whole_counts_by_default():
     from host.host import Follow, Host
     from host.machine import SimMachine, machine_clocks
     from host.runner import Runner
-    from host.usb import Link
 
     rng = np.random.default_rng(4)
     clocks, tim = machine_clocks(rng)
@@ -50,7 +50,7 @@ def test_the_g474_sends_whole_counts_by_default():
     m = SimMachine(p, speed=F5_RPM, tim=tim)
     assert fwsend.QUANT == "round" and m.fw.quant == "round" and m.fw.KF[S.F5Q] == Q
     host = Host(p.rig, RATE)
-    link = Link(np.random.default_rng(rng.integers(2**63)), (tim[0], p.t + tim[1]), m.status())
+    link = make_link(rng, tim, p.t, m.status())
     run, sent = Runner(host, m, link=link), [[] for _ in range(p.n)]
     host.mode = Follow(lambda t: [3, -2, 1, 1.5, -0.7, 2])  # pyright: ignore[reportAttributeAccessIssue] (mode is inferred Hold from __init__)
     for i, dv in enumerate(p.drives):

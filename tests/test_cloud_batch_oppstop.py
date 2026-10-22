@@ -10,8 +10,7 @@ H holds the charge (guaranteed); W is the starved head (n=5, runs alone); the ot
 import json
 import subprocess
 
-from batch_driver import T0, Batch, Run, _dead
-from test_cloud_batch_opp import _meta
+from batch_driver import T0, Batch, Run, _dead, _meta
 
 GB = 1024
 LOW = 0.8  # GB available: under 6 % of the 20 GB box (1.2 GB)

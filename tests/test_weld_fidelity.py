@@ -12,7 +12,7 @@ from mech.model import mech_model
 from mech.singular import drive_loop, geometry, transmission
 from space.platform import Platform
 from space.scene import ASSETS, load_scene
-from tests.conftest import _built
+from tests.built import _built
 
 LOADS = {"x": ([20.0, 0, 0, 0, 0, 0], 0), "z": ([0, 0, -20.0, 0, 0, 0], 2), "yaw": ([0, 0, 0, 0, 0, 1.0], 5)}
 

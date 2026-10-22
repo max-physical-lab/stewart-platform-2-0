@@ -167,7 +167,7 @@ def test_the_fall_holds_where_a_quantity_curves_between_the_axes():
     ball, within ~2×; past it (rest) grows with the source's ratio,
     infinite from 1."""
     W, S = nbfall.W, _ball_w(20000)
-    f = lambda w: w[..., 0] * w[..., 1] + w[..., 1] * w[..., 3]  # noqa: E731
+    f = lambda w: w[..., 0] * w[..., 1] + w[..., 1] * w[..., 3]
     out = np.empty(1)
     assert np.abs(f(W[1:13])).max() == 0 and np.abs(f(S)).max() > 0.45
     nbfall.falls(np.ascontiguousarray(f(W)[:, None]), np.zeros(1), nbfall.FORM, out)
@@ -175,7 +175,7 @@ def test_the_fall_holds_where_a_quantity_curves_between_the_axes():
     rng, tight = np.random.default_rng(1), []
     for _ in range(100):
         g, H = rng.normal(size=6), rng.normal(size=(6, 6))
-        q = lambda w, g=g, H=H: w @ g + 0.5 * np.einsum("...i,ij,...j->...", w, H + H.T, w)  # noqa: E731
+        q = lambda w, g=g, H=H: w @ g + 0.5 * np.einsum("...i,ij,...j->...", w, H + H.T, w)
         nbfall.falls(np.ascontiguousarray(q(W)[:, None]), np.zeros(1), nbfall.FORM, out)
         tight.append(np.abs(q(S)).max() / out[0])
     assert max(tight) <= 1 and min(tight) > 0.4  # Frobenius norms of the blocks: within ~2×
@@ -208,8 +208,8 @@ def test_a_leg_leaving_its_reach_between_the_extremes_stops_the_slack():
     out is between the axes), and slack stops there; along the way, slack
     passes only where the ball solves."""
     P = Platform(load_scene().rig)
-    ext_ok = lambda: all(r.ok for r in P.solve_many(extremes(P.last(), P.center, ERR)))  # noqa: E731
-    ball_ok = lambda: all(r.ok for r in P.solve_many(ball(P.last(), P.center, ERR, 200)[0]))  # noqa: E731
+    ext_ok = lambda: all(r.ok for r in P.solve_many(extremes(P.last(), P.center, ERR)))
+    ball_ok = lambda: all(r.ok for r in P.solve_many(ball(P.last(), P.center, ERR, 200)[0]))
     x = 0.0
     while P.solve([x - 1, 0, 0, 0, 0, 0]).ok and ext_ok():
         x -= 1

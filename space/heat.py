@@ -39,8 +39,8 @@ def geometry(jobs: list, surfaces: list) -> tuple:
     partner's, zone dict or None)], R, t: the job's frame -> world)],
     surfaces [nbnear.surface] -> the kernels' G (space/nbrefine.py)."""
     rows = [q for partners, _, _ in jobs for q in partners]
-    f = lambda x, *shape: np.ascontiguousarray(np.asarray(x, float).reshape(-1, *shape))  # noqa: E731
-    z = lambda k, none: [q[3][k] if q[3] else none for q in rows]  # noqa: E731
+    f = lambda x, *shape: np.ascontiguousarray(np.asarray(x, float).reshape(-1, *shape))
+    z = lambda k, none: [q[3][k] if q[3] else none for q in rows]
     return (*nbnear.pack(surfaces), np.array([q[0] for q in rows], np.int64), f([q[1] for q in rows], 3, 3),
             f([q[2] for q in rows], 3), np.array([q[3] is not None for q in rows], np.bool_),
             f(z("center", [0.0] * 3), 3), f(z("dir", [0.0] * 3), 3), f(z("radial", 0.0)), f(z("axial", 0.0)),

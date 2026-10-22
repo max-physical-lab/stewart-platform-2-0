@@ -7,7 +7,7 @@
 import { words } from './hostwords.js';
 import { button, el, note } from './ui.js';
 
-export const CAN = {
+const CAN = {
   enable: ['off', 'stopped'], release: ['on', 'stopped', 'fault'],
   stop: ['on', 'enabling', 'fault', 'clearing'], clear: ['fault'],
 };

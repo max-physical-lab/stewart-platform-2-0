@@ -54,11 +54,11 @@ def setup(ball: str = "golf", truth: Ball | None = None, camera: CameraSpec | No
     nominal = BALLS[ball]  # (camera None: CameraSpec(), built here: its default reads rig.json, not at import)
     p, sim, host, sensor, link = sensed(truth or nominal, camera or CameraSpec(), seed, level, ext, zero)
     if j0 is not None:
-        from balance.whatif import set_j0  # noqa: PLC0415
+        from balance.whatif import set_j0
 
         set_j0(p, p.j0 * j0)
     if servo:
-        from balance.whatif import set_servo  # noqa: PLC0415
+        from balance.whatif import set_servo
 
         set_servo(p, **servo)
     ret = (Return if planner == "tick" else offtick(Return))(nominal, sensor.cam, target, spec, flight)

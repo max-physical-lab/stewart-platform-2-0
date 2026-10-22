@@ -4,7 +4,7 @@ aws/ssh/curl (test_cloud_stop.py): FAKE_DOOR_GATE = the box answers only after a
 
 import subprocess
 
-from test_cloud_stop import TOOLS, Env
+from cloud_env import TOOLS, Env
 
 
 def _ssh(e, n=1):

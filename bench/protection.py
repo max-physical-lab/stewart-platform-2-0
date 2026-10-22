@@ -2,7 +2,6 @@
 共用執行器：bench/gaps.py 傳入自己的情境表。"""
 from __future__ import annotations
 
-import json
 import sys
 import time
 import traceback
@@ -56,7 +55,7 @@ def main(port: str, out: str, only: list[str], scenarios=None):
     br = Bridge(port)
     s = Servo(br, 3)
     if not (root / "config_original.json").exists():
-        json.dump(s.snapshot(), open(root / "config_original.json", "w"), indent=1)
+        s.save_snapshot(root / "config_original.json")
     try:
         for name, fn in scenarios:
             f = root / "raw" / f"{name}.json.gz"
@@ -76,7 +75,7 @@ def main(port: str, out: str, only: list[str], scenarios=None):
     finally:
         try:
             restore(s, log)
-            json.dump(s.snapshot(), open(root / "config_final.json", "w"), indent=1)
+            s.save_snapshot(root / "config_final.json")
         finally:
             br.close()
 

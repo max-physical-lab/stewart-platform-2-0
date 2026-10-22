@@ -47,7 +47,7 @@ def build(keep: Path | None, emit) -> Live:
             print(f"live session restored at t {live.plant.t:.3f} s (kept {time.time() - h['saved']:.0f} s ago)",
                   flush=True)
             return live
-        except Exception as e:  # noqa: BLE001 — not restorable: cold, as before
+        except Exception as e:  # not restorable: cold, as before
             print(f"live snapshot not restored ({type(e).__name__}: {e}): cold boot", flush=True)
             snapshot.discard(keep)
             if live is not None:

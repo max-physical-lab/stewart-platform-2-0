@@ -9,7 +9,7 @@ from typing import Any
 
 from balance import f5slots as S
 from host.live import Live
-from tests.test_live_parity import STEPS
+from tests.stories import STEPS
 
 
 def test_a_stopped_kernel_run_leaves_the_firmware_awake_for_its_sends(rig_json):

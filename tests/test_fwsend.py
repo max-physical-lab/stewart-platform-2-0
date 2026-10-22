@@ -17,7 +17,7 @@ from host.fwplay import HOLD, QUAD, Playout, Tick
 from host.host import Follow, Host
 from host.machine import READ_HZ, SimMachine, machine_clocks
 from host.runner import Runner
-from host.usb import Link
+from tests.conftest import make_link
 
 pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
 
@@ -60,7 +60,7 @@ def _live(seed: int, delivery: str = "locked", seconds: float = 1.5, then=None, 
     p = Plant(None, clocks=clocks, fast=False)
     m = SimMachine(p, speed=F5_RPM, tim=tim, delivery=delivery, **fw)
     host = Host(p.rig, RATE)
-    link = Link(np.random.default_rng(rng.integers(2**63)), (tim[0], p.t + tim[1]), m.status())
+    link = make_link(rng, tim, p.t, m.status())
     run = Runner(host, m, link=link)
     host.mode = Follow(lambda t: [0, 0, 0, 0, 0, 10 * (1 - np.cos(2 * np.pi * t))])
     arrived = [[] for _ in range(p.n)]  # each drive's F5 arrivals

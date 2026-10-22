@@ -152,11 +152,11 @@ def warm(rig: dict) -> None:
     Platform(rig).solve([0, 0, 1, 0, 0, 0])
     try:  # Catch's planner (catching/nbmeet.py): its first plan would wait ~2 s after a deploy; only an
         catch_plan.warm()  # optimisation, so a failure is told, not fatal to the build
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         warnings.warn(f"Catch's planner not warmed ({type(e).__name__}: {e}): its first plan compiles", stacklevel=2)
     try:  # Return's (returning/plan.py): its rate table (~10 s once per motion space) and kernels
         return_plan.warm()
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         warnings.warn(f"Return's planner not warmed ({type(e).__name__}: {e})", stacklevel=2)
 
 

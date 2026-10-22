@@ -37,6 +37,7 @@ from .home import compose, forward, home_q, inverse
 from .mass import MM, combine, solid_props
 from .materials import density
 from . import proxies
+from .proxies import fmt_vec
 
 CHAIN = [("crank", 0), ("crank_yoke", 1), ("rod", 2), ("rod_yoke", 3), ("fork", 4), ("mount", 5)]
 TIMESTEP = 5e-4
@@ -53,19 +54,15 @@ RENDER = (1280, 960)  # offscreen buffer = camera resolution
 I3 = (np.eye(3), np.zeros(3))
 
 
-def _f(v, k: float = MM) -> str:
-    return " ".join(f"{x * k:.12g}" for x in np.ravel(v))  # 1e-10 mm
-
-
 def _quat(r) -> str:
     q = np.zeros(4)
     mujoco.mju_mat2Quat(q, np.asarray(r, float).ravel())
-    return _f(q, 1)
+    return fmt_vec(q, 1)
 
 
 def _rgba(hex_color: str, opacity: float) -> str:
     rgb = [int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
-    return _f([*rgb, opacity], 1)
+    return fmt_vec([*rgb, opacity], 1)
 
 
 def layout(parts, rig: dict) -> dict:
@@ -140,14 +137,14 @@ def _el(parent, tag: str, **attrs) -> ET.Element:
 
 def _inertial(el, props: dict) -> None:
     i = props["inertia"]
-    _el(el, "inertial", pos=_f(props["pos"], 1), mass=f"{props['mass']:.9g}",
-        fullinertia=_f([i[0, 0], i[1, 1], i[2, 2], i[0, 1], i[0, 2], i[1, 2]], 1))
+    _el(el, "inertial", pos=fmt_vec(props["pos"], 1), mass=f"{props['mass']:.9g}",
+        fullinertia=fmt_vec([i[0, 0], i[1, 1], i[2, 2], i[0, 1], i[0, 2], i[1, 2]], 1))
 
 
 def _geoms(el, body: str, meshes: dict) -> None:
     for name, (b, rel, rgba, _) in meshes.items():
         if b == body:
-            _el(el, "geom", type="mesh", mesh=name, pos=_f(rel[1]), quat=_quat(rel[0]),
+            _el(el, "geom", type="mesh", mesh=name, pos=fmt_vec(rel[1]), quat=_quat(rel[0]),
                 rgba=rgba, **{"class": "visual"})
 
 
@@ -167,13 +164,13 @@ def to_xml(parts, catalog: dict, rig: dict) -> tuple[str, dict]:
     _el(_el(dflt, "default", **{"class": "visual"}), "geom", group=2)
     asset = _el(root, "asset")
     for name in meshes:
-        _el(asset, "mesh", name=name, file=f"{name}.stl", scale=_f([1, 1, 1]))
+        _el(asset, "mesh", name=name, file=f"{name}.stl", scale=fmt_vec([1, 1, 1]))
     proxies.assets(asset, px)
     world = _el(root, "worldbody")
     _el(world, "light", pos="0 0 1.5", dir="0 0 -1", directional="true")
     cam = rig["camera"]
-    _el(world, "camera", name="eye", pos=_f(cam["position"]),
-        xyaxes=_f([*cam["right"], *cam["up"]], 1), fovy=f"{cam['fov_v_deg']:.9g}")
+    _el(world, "camera", name="eye", pos=fmt_vec(cam["position"]),
+        xyaxes=fmt_vec([*cam["right"], *cam["up"]], 1), fovy=f"{cam['fov_v_deg']:.9g}")
     _geoms(world, "world", meshes)
     proxies.geoms(world, "world", px)
     eq, act = _el(root, "equality"), _el(root, "actuator")
@@ -182,32 +179,32 @@ def to_xml(parts, catalog: dict, rig: dict) -> tuple[str, dict]:
         for b, k in CHAIN:
             body = bodies[f"{b}{i}"]
             rel = compose(inverse(prev), body["frame"])
-            parent = _el(parent, "body", name=f"{b}{i}", pos=_f(rel[1]), quat=_quat(rel[0]))
+            parent = _el(parent, "body", name=f"{b}{i}", pos=fmt_vec(rel[1]), quat=_quat(rel[0]))
             j = g["joints"][k]
-            _el(parent, "joint", name=f"{j['name']}{i}", type="hinge", pos=_f(j["point"]),
-                axis=_f(j["dir"], 1), ref=f"{body['q'][k]:.12g}",
+            _el(parent, "joint", name=f"{j['name']}{i}", type="hinge", pos=fmt_vec(j["point"]),
+                axis=fmt_vec(j["dir"], 1), ref=f"{body['q'][k]:.12g}",
                 damping=DAMPING["A" if k == 0 else "passive"])
             _inertial(parent, inertial(body, catalog))
             _geoms(parent, f"{b}{i}", meshes)
             proxies.geoms(parent, f"{b}{i}", px)
             prev = body["frame"]
-        _el(parent, "site", name=f"tip{i}", pos=_f(g["upper"]))  # the mount frame's axes, at the gimbal center
+        _el(parent, "site", name=f"tip{i}", pos=fmt_vec(g["upper"]))  # the mount frame's axes, at the gimbal center
         _el(eq, "weld", name=f"bolt{i}", site1=f"tip{i}", site2=f"up{i}", solref=WELD_SOLREF,
             solimp=WELD_SOLIMP)
         _el(act, "position", name=f"crank{i}", joint=f"A{i}", kp=KP, kv=KV)
     plate = bodies["plate"]
-    pel = _el(world, "body", name="plate", pos=_f(plate["frame"][1]))
+    pel = _el(world, "body", name="plate", pos=fmt_vec(plate["frame"][1]))
     _el(pel, "freejoint", name="plate")
     _inertial(pel, inertial(plate, catalog))
     col = plate_collider(parts, catalog, rig)
-    _el(pel, "geom", name="plate", type="cylinder", pos=_f(col["pos"]), size=_f(col["size"]),
+    _el(pel, "geom", name="plate", type="cylinder", pos=fmt_vec(col["pos"]), size=fmt_vec(col["size"]),
         contype=1 | proxies.DYN, conaffinity=1 | proxies.DYN, group=3, rgba="0.5 0.5 0.5 0.2", **proxies.CONTACT)
     _geoms(pel, "plate", meshes)
     proxies.geoms(pel, "plate", px)
     center = np.asarray(rig["platform"]["center"], float)
     for g in rig["legs"]:
         R = np.asarray(g["mount"]["R"])
-        _el(pel, "site", name=f"up{g['index']}", pos=_f(R @ g["upper"] + g["mount"]["t"] - center), quat=_quat(R))
+        _el(pel, "site", name=f"up{g['index']}", pos=fmt_vec(R @ g["upper"] + g["mount"]["t"] - center), quat=_quat(R))
     proxies.excludes(root, [g["index"] for g in rig["legs"]], px)
     ET.indent(root)
     return ET.tostring(root, encoding="unicode"), meshes

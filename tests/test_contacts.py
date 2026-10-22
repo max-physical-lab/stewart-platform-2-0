@@ -100,7 +100,7 @@ def test_every_proxy_collides_but_by_design_checked_for_this_motion_space(mjcf_p
     px = [i for i in range(model.ngeom) if model.geom(i).name.startswith("px_")] + [model.geom("plate").id]
     assert all(model.geom_contype[g] & DYN and model.geom_conaffinity[g] & DYN for g in px)
     assert model.geom("plate").contype[0] & 1 and model.geom("plate").conaffinity[0] & 1  # the ball's contact
-    body = lambda s: model.body(int(s)).name  # noqa: E731
+    body = lambda s: model.body(int(s)).name
     got = {tuple(sorted((body(e >> 16), body(e & 0xFFFF)))) for e in model.exclude_signature.tolist()}
     want = {tuple(sorted((f"crank{i}", f"drive{i}"))) for i in range(6)} | {(f"mount{i}", "plate") for i in range(6)}
     want |= {(f"mount{a}", f"mount{b}") for a in range(6) for b in range(a + 1, 6)}
@@ -248,7 +248,7 @@ def test_released_anyhow_it_rests_on_its_stops(released, case):
 
 # The user's drags on the page (host/kinds.py, 60 N): the first passed leg 4's rod and end plate through leg 5's
 # crank hub and motor block while the contacts were the surveyed pairs ("their proxies never collide";
-# docs/process/385); every one of them passed two legs through each other then
+# docs/process/385-legs-crossed-overview.jpg); every one of them passed two legs through each other then
 USER_DRAGS = [((18.5, -101.5), (0.75, 0.66)), ((14.1, -50.3), (0.994, -0.107)), ((-40.8, 1.2), (-0.96, 0.28)),
               ((28.8, 5.3), (0.78, 0.63)), ((-34.5, -64.2), (-0.28, 0.96))]
 

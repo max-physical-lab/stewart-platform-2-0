@@ -12,11 +12,9 @@ import pytest
 
 from balance.bank import DriveBank
 from balance.drive import Drive
-from balance.servo import load
 from tests import test_drive
+from tests.built import servo
 
-P, _ = load()
-DT = P["dt"]
 STATE = ("enabled", "tripped", "stopped", "braking", "theta", "omega", "zero_at", "delta", "heard", "frozen",
          "over_since", "reenable_at", "deaf", "dropped", "refused", "n", "served", "busy", "stall_err",
          "stall_time", "silence")
@@ -62,6 +60,8 @@ def _frame(rng, dv, t, log, tag):
 
 
 def _run(clocks, seed, steps, rate):
+    P, _ = servo()
+    DT = P["dt"]
     n = len(clocks)
     td = [None, 2.5e-3, 1.9e-3][:n]
     abs0 = np.linspace(0.3, 5.0, n)

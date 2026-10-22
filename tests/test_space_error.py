@@ -1,11 +1,9 @@
-"""The operational error on the meshes (tests/error.test.mjs ported, live on
+"""The operational error on the meshes (ce37fe91^:tests/error.test.mjs ported, live on
 space/drift.py and space/space.py): a pose the machine admits has every
 extreme of its ball in the design space, whichever collider judges it; two
 parts close in over the ball by at most their bound; the slab along the
 closest points bounds the distance at every state of the ball. Needs the
 built assets (`npm run assets`)."""
-
-import json
 
 import coal
 import numpy as np
@@ -17,7 +15,7 @@ from space.drift import Drift
 from space.error import ERR, slack
 from space.kin import euler_of, pose_T, rot
 from space.limits import Limits
-from space.scene import ASSETS, load_scene
+from space.scene import load_scene
 from space.space import Space
 
 BASES = [[0, 0, 0, 0, 0, 0], [0, -15, 0, 0, 0, 0], [10, -5, 20, 3, -4, 8], [0, 0, 30, -12, 6, 0]]
@@ -25,10 +23,10 @@ Y60 = [0, -60, 0, 0, 0, 0]
 
 
 @pytest.fixture(scope="module")
-def tw():
+def tw(joint_limits_json):
     scene = load_scene()
     C = Collider(scene)
-    limits = Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig, scene.catalog)
+    limits = Limits(joint_limits_json, scene.rig, scene.catalog)
     return {"scene": scene, "rig": scene.rig, "C": C, "limits": limits, "space": Space(scene.rig, C, limits),
             "machine": Space(scene.rig, C, limits, err=ERR),
             "center": np.asarray(scene.rig["platform"]["center"], float)}
@@ -36,7 +34,7 @@ def tw():
 
 def in_ball(rng, pose, center):
     """A pose of the error ball around `pose`: λ of it a translation, the rest a rotation about the center."""
-    unit = lambda: (lambda v: v / np.linalg.norm(v))(rng.uniform(-1, 1, 3))  # noqa: E731
+    unit = lambda: (lambda v: v / np.linalg.norm(v))(rng.uniform(-1, 1, 3))
     lam = float(round(rng.uniform())) if rng.uniform() < 0.3 else rng.uniform()
     d, w = unit(), unit()
     R = rot(w, (1 - lam) * ERR["e"] / ERR["rho"]) @ pose_T(pose, center)[0]

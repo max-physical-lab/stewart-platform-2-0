@@ -49,13 +49,13 @@ def relaxed(pl, wall: float, tilt: float, rate: float):
 
 
 def run(args) -> dict:
-    from balance.ball import BALLS  # noqa: PLC0415 (in the worker)
-    from host.returnbits import target_of  # noqa: PLC0415
-    from returning.plan import Planner  # noqa: PLC0415
-    from returning.strike import law  # noqa: PLC0415
+    from balance.ball import BALLS
+    from host.returnbits import target_of
+    from returning.plan import Planner
+    from returning.strike import law
 
-    from .reach import INCOMING, LEAD, incoming, one, setup  # noqa: PLC0415
-    from .bench import TARGETS  # noqa: PLC0415
+    from .reach import INCOMING, LEAD, incoming, one, setup
+    from .bench import TARGETS
     wall, tilt, rate = args
     cells = [{"ball": b, "incoming": i[0], "d": d, "az": az} for b in ("golf", "pingpong") for i in INCOMING
              for d, az in TARGETS]
@@ -91,7 +91,7 @@ def run(args) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--workers", type=int, default=None)
+    ap.add_argument("-j", "--workers", type=int, default=None)
     a = ap.parse_args()
     with ProcessPoolExecutor(a.workers or len(CONFIGS), mp.get_context("spawn")) as ex:
         res = list(ex.map(run, CONFIGS))

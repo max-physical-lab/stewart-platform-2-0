@@ -1,10 +1,10 @@
-// Draw-call batching (web/batch.js) on a synthetic model organized like the
+// Draw-call batching (web/shared/batch.js) on a synthetic model organized like the
 // twin (web/shared/parts.js): a styled part draws its batch's parts until restored,
 // and picking still names the part. The rigid sets (kin/placement.js) against
 // the placements they stand for need the built rig.json.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { organize } from '../web/shared/parts.js';
 import { BATCHED, batchModel } from '../web/shared/batch.js';
@@ -121,9 +121,10 @@ test('picking hits the part, not its batch', () => {
   assert.ok(hits.every((h) => !h.object.userData.batch));
 });
 
-test('rigid sets: every set is placed with one transform (built rig)', (t) => {
-  let rig;
-  try { rig = JSON.parse(readFileSync(new URL('../web/assets/rig.json', import.meta.url))); } catch { t.skip('no build'); return; }
+test('rigid sets: every set is placed with one transform (built rig)', () => {
+  const rigPath = new URL('../web/assets/rig.json', import.meta.url);
+  assert.ok(existsSync(rigPath), 'web/assets/rig.json missing: run `npm run assets` first');
+  const rig = JSON.parse(readFileSync(rigPath));
   const sets = rigidSets(rig);
   const ids = sets.flatMap((s) => s.ids);
   assert.equal(new Set(ids).size, ids.length, 'a part in two sets');

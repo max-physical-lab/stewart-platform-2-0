@@ -147,13 +147,13 @@ def _job(wire: Wire, Catch, fresh, cls, blob, kind, args, early, reset):
 def _serve(conn) -> None:
     """The worker: (class, state, method, args, early, reset) in; what the call changed (against the state, taken
     over first when `early`), its wall time and its stats out; an exception out as ("error", its traceback)."""
-    import numpy as np  # noqa: PLC0415
+    import numpy as np
 
-    from host.catch import Catch  # noqa: PLC0415
+    from host.catch import Catch
 
-    from .machine import fresh  # noqa: PLC0415
-    from .plan import warm  # noqa: PLC0415
-    from .slide import crank_ok  # noqa: PLC0415
+    from .machine import fresh
+    from .plan import warm
+    from .slide import crank_ok
 
     fresh()
     warm()
@@ -163,7 +163,7 @@ def _serve(conn) -> None:
     while (msg := conn.recv()) is not None:
         try:
             conn.send(_job(wire, Catch, fresh, *msg))
-        except Exception:  # noqa: BLE001 — the host thread raises it (catching/offtick.py reply)
+        except Exception:  # the host thread raises it (catching/offtick.py reply)
             wire.reset()  # (its keys may be half registered: the host resets on its next call too)
             conn.send(("error", traceback.format_exc()))
 
@@ -267,5 +267,5 @@ def _serve_calls(conn) -> None:
             t0 = time.perf_counter()
             out = fn(*args)
             conn.send((out, time.perf_counter() - t0))
-        except Exception:  # noqa: BLE001 — the host thread raises it (reply)
+        except Exception:  # the host thread raises it (reply)
             conn.send(("error", traceback.format_exc()))

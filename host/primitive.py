@@ -18,7 +18,6 @@ The gestures' own caps (STREAM, HIT) are the verified margins of the stability b
 
 from __future__ import annotations
 
-TARGETS = ("plate", "ball", "base")
 KINDS_P = ("force", "torque", "accel", "mass")
 PROFILES = ("impulse", "hold", "stream", "periodic", "noise")
 OF = {("plate", "force"): "force", ("plate", "torque"): "torque", ("base", "accel"): "base", ("ball", "force"): "ball"}

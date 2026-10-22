@@ -16,7 +16,7 @@ GJK within its tolerance: TOL above it). A cell whose bound is positive is clear
 (dist ≤ 0) disproves the pair; else it splits (its widest joint), to DEPTH; a pair is apart
 when every cell clears. A distance to an axis is convex, so its maximum over a convex proxy is at a vertex.
 
-    uv run python -m balance.sweep [xml]   (prints the proven pairs; with_excludes writes them into an MJCF)"""
+    uv run python -m balance.sweep [xml]   (prints the proven pairs)"""
 
 from __future__ import annotations
 
@@ -24,7 +24,6 @@ import collections
 import json
 import math
 import sys
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import mujoco
@@ -155,19 +154,6 @@ def proven_apart(m, rig) -> dict:
                     f"swept over {names} (limited: range ± SOFT; else a full turn): {r[1]} cells, " \
                     f"least cell-center distance {r[2] / 1e-3:.2f} mm"
     return out
-
-
-def with_excludes(xml: str, pairs) -> str:
-    """MJCF text with <contact><exclude> for these body pairs added (idempotent)."""
-    root = ET.fromstring(xml)
-    contact = root.find("contact")
-    if contact is None:
-        contact = ET.SubElement(root, "contact")
-    have = {tuple(sorted((e.get("body1", ""), e.get("body2", "")))) for e in contact.findall("exclude")}
-    for a, b in sorted({tuple(sorted(p)) for p in pairs} - have):
-        ET.SubElement(contact, "exclude", body1=a, body2=b)
-    ET.indent(root)
-    return ET.tostring(root, encoding="unicode")
 
 
 def main(argv: list) -> dict:

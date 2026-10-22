@@ -105,7 +105,7 @@ def _sync(new, ref) -> None:
 def _call(ik, name, *a):
     try:
         return getattr(ik, name)(*a)
-    except Exception as e:  # noqa: BLE001 — the type and the message are part of the behavior
+    except Exception as e:  # the type and the message are part of the behavior
         return type(e), str(e)
 
 

@@ -31,7 +31,7 @@ def cell(lad: dict) -> dict:
 def rows(line: Path, home: Path) -> tuple[list, dict]:
     """[{pose, sA, dirs: {dir: cell}}] high σ first, one per reached setpoint (the wall stopped several
     of a line at one: once), and home's cells."""
-    from mech.singmap import at  # noqa: PLC0415 — the kinematics only
+    from mech.singmap import at  # the kinematics only
     data = json.loads((line / "ladders.json").read_text())
     m = at({k: v["at"] for k, v in data["reached"].items()})
     out, seen = [], set()
@@ -47,7 +47,7 @@ def rows(line: Path, home: Path) -> tuple[list, dict]:
 
 def table(rs: list, ref: dict) -> str:
     head = "| σ_min(Ã) | " + " | ".join(DIRS) + " |\n|---|" + "---|" * len(DIRS) + "\n"
-    fmt = lambda c: f"{c['gain']:.3g}／{c['margin']:.3g} {c['why']}" if c else "—"  # noqa: E731
+    fmt = lambda c: f"{c['gain']:.3g}／{c['margin']:.3g} {c['why']}" if c else "—"
     body = ["| home | " + " | ".join(fmt(ref.get(d)) for d in DIRS) + " |"]
     body += [f"| {r['sA']:.3f} | " + " | ".join(fmt(r["dirs"].get(d)) for d in DIRS) + " |" for r in rs]
     return head + "\n".join(body) + "\n"

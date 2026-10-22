@@ -55,7 +55,7 @@ def truth_ball(ball: Ball, pt: Perturb) -> Ball:
 
 def apply_plant(plant, pt: Perturb) -> None:
     """The drives the plant has (at rest at pose 0)."""
-    from .whatif import set_servo  # noqa: PLC0415
+    from .whatif import set_servo
     if (pt.kp, pt.kv, pt.td) != (1.0, 1.0, 1.0):
         set_servo(plant, pt.kp, pt.kv, pt.td)
     if pt.j0 != 1.0:

@@ -39,6 +39,7 @@ from balance.extvis import POSTS, PLATE_TOP
 
 from .extcam_sim import jsonable, run
 from .extcam_throws import Z_CATCH, drops, plate, returns, sides
+from .pareto import pareto
 
 OUT = FPath(__file__).resolve().parent / "out" / "extcam"
 CAP = 0.4  # s: lead beyond this is not worth more
@@ -124,7 +125,7 @@ def j_eq(m: dict) -> float:
     tilt coverage as it is. (The plain J averages the throws: Catch's 9 against Return's 6.)"""
     k = np.array(kinds())
     lead, near, touch = np.array(m["lead_list"]), np.nan_to_num(np.array(m["near_list"], float)), np.array(m["touch_list"])
-    half = lambda v: float(0.5 * v[k == "catch"].mean() + 0.5 * v[k == "return"].mean())  # noqa: E731
+    half = lambda v: float(0.5 * v[k == "catch"].mean() + 0.5 * v[k == "return"].mean())
     parts = {"L": half(np.minimum(lead, CAP) / CAP), "F100": half((lead >= 0.1).astype(float)), "near": half(near),
              "tilt": m["tilt"], "touch": half(1 / (1 + touch / 10))}
     return float(sum(WEIGHTS[x] * parts[x] for x in WEIGHTS))
@@ -150,15 +151,6 @@ def evaluate(lay: Layout, belief: ExtRig | None = None, rig: ExtRig | None = Non
 
 def job(lay: Layout) -> dict:
     return {"layout": asdict(lay), "label": lay.label(), **evaluate(lay), **flags(lay.rig(), lay)}
-
-
-def pareto(rows: list[dict]) -> list[dict]:
-    keys = (("L", 1), ("touch_mm", -1), ("near", 1), ("tilt", 1))
-    front = []
-    for a in rows:
-        if not any(all(b[k] * s >= a[k] * s for k, s in keys) and any(b[k] * s > a[k] * s for k, s in keys) for b in rows):
-            front.append(a)
-    return front
 
 
 def as_layout(d: dict) -> Layout:
@@ -236,7 +228,7 @@ def main() -> None:
                   ("search best, listed mode", next(r for r in feasible if r["layout"]["mode"] == "1280x960@120"))]
         chosen += [(f"preset {nm}", r) for nm, r in picks.items()]
         sens = list(ex.map(sensitivity, [as_layout(r["layout"]) for _, r in chosen], [a.sens] * len(chosen)))
-    front = pareto(feasible)
+    front = pareto(feasible, keys=(("L", 1), ("touch_mm", -1), ("near", 1), ("tilt", 1)))
     (OUT / "layouts.json").write_text(json.dumps({"rows": rows, "ref": ref, "fixed_ring": fixed, "chosen": chosen, "sens": sens,
                                                   "pareto": [r["label"] for r in front]}, indent=1, default=jsonable))
     md = ["| what | layout | J | lead L | F100 | near | tilt | touch σ mm | USB buses | post° | glare |", "|---|---|---|---|---|---|---|---|---|---|---|"]
@@ -248,7 +240,7 @@ def main() -> None:
     md += ["", "Pareto (feasible): " + "; ".join(r["label"] for r in front)]
     (OUT / "layouts.md").write_text("\n".join(md))
     print("\n".join(md))
-    from .extcam_plots import layout_figure  # noqa: PLC0415
+    from .extcam_plots import layout_figure
 
     layout_figure(feasible, front, [r for _, r in chosen], OUT / "layouts.png")
 

@@ -4,7 +4,6 @@ comes back to the paused machine as it stood."""
 
 import asyncio
 import json
-import time
 
 import numpy as np
 from aiohttp.test_utils import TestClient, TestServer
@@ -12,6 +11,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from host import clock, report, snapshot
 from host.live import Live
 from host.server import SESSION, make_app
+from tests.helpers import wait_for
 
 
 def _on(live: Live, seconds: float) -> None:
@@ -119,20 +119,11 @@ def test_a_session_that_parks_is_kept_and_resumed_is_not(rig_json, tmp_path):
     live.start()
     try:
         live.command({"type": "sim", "action": "pause", "on": True})
-        assert _wait(lambda: path.exists() and live.still is not None)
+        assert wait_for(lambda: path.exists() and live.still is not None)
         live.command({"type": "sim", "action": "pause", "on": False})
-        assert _wait(lambda: not path.exists())  # running again: a restart must not take it back there
+        assert wait_for(lambda: not path.exists())  # running again: a restart must not take it back there
     finally:
         live.stop()
-
-
-def _wait(cond, timeout=30.0) -> bool:
-    end = time.monotonic() + timeout
-    while time.monotonic() < end:
-        if cond():
-            return True
-        time.sleep(0.01)
-    return False
 
 
 async def _until(ws, pred, timeout=60.0) -> dict:
@@ -207,11 +198,11 @@ print(json.dumps(sorted(mods)))
 def test_the_signature_reads_every_package_the_server_imports_and_the_data_it_builds_from():
     """Code or data the restored session was built from but the signature does not read lets a deploy of
     another commit bring back a session with the old one's state (A15 f: Motion kept a stale chatter budget)."""
-    import subprocess  # noqa: PLC0415
-    import sys  # noqa: PLC0415
+    import subprocess
+    import sys
 
-    from host.delivery import OUT  # noqa: PLC0415
-    from twin.materials import PATH  # noqa: PLC0415
+    from host.delivery import OUT
+    from twin.materials import PATH
 
     out = subprocess.run([sys.executable, "-c", CLOSURE], cwd=snapshot.ROOT, capture_output=True, text=True, check=True)
     packages = json.loads(out.stdout.splitlines()[-1])

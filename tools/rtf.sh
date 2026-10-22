@@ -22,16 +22,17 @@
 # Test hooks: SP2_RTF_LOCK, SP2_RTF_LOAD (a fixed 1-min load), SP2_RTF_PCORES, SP2_RTF_POLL (s),
 # SP2_RTF_NO_TASKPOLICY.
 set -u
+. "$(dirname "$0")/plat.sh"
 lock=${SP2_RTF_LOCK:-/tmp/sp2-rtf.lock}
 usage() { echo "usage: sh tools/rtf.sh [--quiet-min N] <command …>  (a && b: sh -c 'a && b')" >&2; exit 2; }
 
 load1() {
   [ -z "${SP2_RTF_LOAD:-}" ] || { echo "$SP2_RTF_LOAD"; return; }
-  sysctl -n vm.loadavg | tr -d '{}' | awk '{print $1}'
+  plat_loadavg
 }
 pcores() {
   [ -z "${SP2_RTF_PCORES:-}" ] || { echo "$SP2_RTF_PCORES"; return; }
-  sysctl -n hw.perflevel0.physicalcpu 2>/dev/null || sysctl -n hw.physicalcpu
+  plat_pcores_physical
 }
 twin() {  # paused | busy | down
   pid=$(lsof -ti tcp:8710 -sTCP:LISTEN 2>/dev/null | head -1)

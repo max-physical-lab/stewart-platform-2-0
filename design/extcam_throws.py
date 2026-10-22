@@ -45,7 +45,7 @@ def returns(ball: str = "golf") -> list[tuple[Path, tuple]]:
     b, (R, x, top) = BALLS[ball], plate(Z_RETURN)
     out = []
     for label, D, H, T in INCOMING:
-        from balance.camera import Camera  # noqa: PLC0415
+        from balance.camera import Camera
 
         cam = Camera(json.loads((ASSETS / "rig.json").read_text()))
         t, p, v = incoming(cam, Z_RETURN, b, D, H, T)

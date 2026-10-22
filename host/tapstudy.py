@@ -98,7 +98,7 @@ def tap(off, dist: dict, seed: int, ref: dict, trace: bool = True) -> dict:
     """The response to `dist` (a disturb command's fields) at home + off."""
     s = hold(off, seed)
     p, t0 = s.plant, s.plant.t
-    from . import disturb  # noqa: PLC0415 — after the session: its Disturber, its Space
+    from . import disturb  # after the session: its Disturber, its Space
     d = disturb.of(s)
     ev = d.start({"type": "sim", "action": "disturb", **dist}, s.rng, None)
     r: Response = ev["response"]

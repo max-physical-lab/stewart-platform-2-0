@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import time
 
-from .servo import AXIS_PER_REV, Servo, i24
+from .servo import AXIS_PER_REV, Servo
 from .tests import Rec
 
 RUN_MA = 3000
@@ -50,12 +50,6 @@ def autoreport(s: Servo, periods=(1, 5, 10)):
     return s.br.end_capture(), {"periods": list(periods)}
 
 
-def _f5(br, cid: int, axis: int, rpm: int, acc: int, label: str):
-    """F5 送到任意 ID（含廣播 0、群組 ID），CRC 依該 ID 計算。"""
-    fr = Servo(br, cid).frame(0xF5, rpm >> 8, rpm & 0xFF, acc, *i24(axis))
-    br.send(cid, fr, label, expect=False)
-
-
 def sync(s: Servo):
     """0x4A 同步旗標 + 0x4B 廣播觸發；同步中停止指令會不會也被扣住；廣播 ID 0；群組 ID 0x8D。"""
     br = s.br
@@ -64,13 +58,13 @@ def sync(s: Servo):
         try:
             s.zero()
             s.send(0x4A, 1, label="sy:4A:on")
-            _f5(br, s.id, R // 2, 600, 0, "sy:A:F5_buffered")
+            s.f5(R // 2, 600, 0, label="sy:A:F5_buffered")
             time.sleep(0.5)
             br.send(0, bytes([0x4B, 0x4B]), "sy:A:trigger", expect=False)
             time.sleep(0.6)
             # 兩個指令先後扣住 → 觸發後執行哪個
-            _f5(br, s.id, R, 600, 0, "sy:B:F5_first")
-            _f5(br, s.id, 3 * R // 4, 600, 0, "sy:B:F5_second")
+            s.f5(R, 600, 0, label="sy:B:F5_first")
+            s.f5(3 * R // 4, 600, 0, label="sy:B:F5_second")
             time.sleep(0.4)
             br.send(0, bytes([0x4B, 0x4B]), "sy:B:trigger", expect=False)
             time.sleep(0.8)
@@ -90,14 +84,14 @@ def sync(s: Servo):
             s.send(0xF3, 1, label="sy:F3on")
             s.safe_stop()
         # 廣播 ID 0：運動指令會執行嗎；讀取會不會回覆（6 顆同時回會撞）
-        _f5(br, 0, 0, 600, 0, "bc:F5_to_0")
+        Servo(br, 0).f5(0, 600, 0, label="bc:F5_to_0")
         time.sleep(0.6)
         br.send(0, Servo(br, 0).frame(0x32), "bc:read32", expect=False)
         time.sleep(0.1)
         # 群組 ID
         s.send(0x8D, 0x00, 0x50, label="gp:set50")
         g = s.cfg(0x8D)
-        _f5(br, 0x50, R // 4, 600, 0, "gp:F5_to_50")
+        Servo(br, 0x50).f5(R // 4, 600, 0, label="gp:F5_to_50")
         time.sleep(0.6)
         br.send(0x50, Servo(br, 0x50).frame(0x32), "gp:read32", expect=False)
         time.sleep(0.1)
@@ -125,7 +119,7 @@ def reach(s: Servo, thresholds=(200, 20, 2000)):
                 for thr in thresholds:
                     _set_95(s, thr)
                     for tgt in (round(45 * D), 0):
-                        _f5(s.br, s.id, tgt, 300, 240, f"rc:{int(ack)}:{thr}:{tgt}")
+                        s.f5(tgt, 300, 240, label=f"rc:{int(ack)}:{thr}:{tgt}")
                         end = time.time() + 0.6
                         while time.time() < end:
                             s.run_status()
@@ -159,7 +153,7 @@ def reach_stuck(s: Servo, thresholds=(200, 65535)):
             for thr in thresholds:
                 _set_95(s, thr)
                 p0 = s.require_pos()
-                _f5(s.br, s.id, p0 + AXIS_PER_REV // 4, 300, 240, f"rs:{thr}:F5")
+                s.f5(p0 + AXIS_PER_REV // 4, 300, 240, label=f"rs:{thr}:F5")
                 end = time.time() + 1.0
                 while time.time() < end:
                     s.run_status()
@@ -231,7 +225,7 @@ def rebase(s: Servo, lag_s: float = 0.5, rpm: int = 60):
             e_clr = s.err()
             s.set_current(RUN_MA)
             p1 = s.require_pos()
-            _f5(s.br, s.id, p1, 300, 240, f"rb:{how}:F5_to_p1")
+            s.f5(p1, 300, 240, label=f"rb:{how}:F5_to_p1")
             time.sleep(1.0)
             p2 = s.require_pos()
             out.setdefault(how, []).append(dict(err39_lag=e_lag, err39_cleared=e_clr, p1=p1, p2=p2,

@@ -25,7 +25,7 @@ from host.delivery import RATE, quiet_usb
 from host.host import Follow, Host
 from host.machine import SimMachine, machine_clocks
 from host.runner import Runner
-from host.usb import Link
+from tests.conftest import make_link
 
 # class (c): the digest of the trace is this platform's golden (tests/goldens/<key>/, tests/goldens.py: a platform
 # without one fails, "record with --force-regen"); the numba plant and the Python one agree in-process (class b).
@@ -42,7 +42,7 @@ def trace(fast: bool, machine: str = "live", seed: int = 4) -> str:
     p = Plant("golf", clocks=clocks, fast=fast)
     m = SimMachine(p, tim=tim, **MACHINES[machine])
     host = Host(p.rig, RATE)
-    link = Link(np.random.default_rng(rng.integers(2**63)), (tim[0], p.t + tim[1]), m.status())
+    link = make_link(rng, tim, p.t, m.status())
     run = Runner(host, m, link=link)
     host.mode = Follow(lambda t: [0, 0, 0, 0, 0, 10 * (1 - np.cos(2 * np.pi * t))])
     fw = m.fw

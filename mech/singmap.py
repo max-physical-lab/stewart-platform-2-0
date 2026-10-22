@@ -28,7 +28,7 @@ from pathlib import Path
 import numpy as np
 
 from design.method.poses import HALF
-from space.cores import count, workers
+from space.cores import count, die_with_parent, workers
 
 from .singular import metrics
 
@@ -47,29 +47,35 @@ def directions(n: int, seed: int) -> np.ndarray:
 
 
 def _init() -> None:
-    from mech.dynamics import Dynamics  # noqa: PLC0415
-    from mech.model import mech_model  # noqa: PLC0415
-    from space.collide import Collider  # noqa: PLC0415
-    from space.error import ERR  # noqa: PLC0415
-    from space.limits import Limits  # noqa: PLC0415
-    from space.platform import Platform  # noqa: PLC0415
-    from space.scene import ASSETS, load_scene  # noqa: PLC0415
-    from space.space import Space  # noqa: PLC0415
+    from mech.dynamics import Dynamics
+    from mech.model import mech_model
+    from space.collide import Collider
+    from space.error import ERR
+    from space.limits import Limits
+    from space.platform import Platform
+    from space.scene import ASSETS, load_scene
+    from space.space import Space
     scene = load_scene()
     rig = scene.rig
     limits = Limits(json.loads((ASSETS / "joint_limits.json").read_text()), rig, scene.catalog)
     mech = mech_model(load_scene(meshes="render").meshes, scene.catalog, rig)
     sv = json.loads((ASSETS / "servo.json").read_text())
     fixed = sv["fixed"]
-    from .singular import drive_loop  # noqa: PLC0415
+    from .singular import drive_loop
     _ctx["kc"] = drive_loop(mech, sv["params"], fixed)
     ms = json.loads((ASSETS / "motion_space.json").read_text())
     home = np.array(ms["home"]["pose"], float)
     K = Platform(rig)
-    from .singular import plate_top  # noqa: PLC0415
+    from .singular import plate_top
     _ctx.update(top=plate_top(ASSETS / "stewart.xml"), box=np.array([[e["min"], e["max"]] for e in ms["extents"]]))
     _ctx.update(err=ERR, sp=Space(rig, Collider(scene), limits, err=ERR), K=K, dyn=Dynamics(K, mech), home=home,
                 ceiling=fixed["tau_max"] * mech.ratio * mech.efficiency)
+
+
+def _start() -> None:
+    """A pool worker's initializer: exits with its parent (space/cores.py), then loads the context."""
+    die_with_parent()
+    _init()
 
 
 def sample(P, pose) -> dict | None:
@@ -79,7 +85,7 @@ def sample(P, pose) -> dict | None:
         return None
     try:
         dm = _ctx["dyn"].model(np.asarray(pose, float))
-    except Exception:  # noqa: BLE001 — a finite-difference neighbor out of reach: no dynamics there
+    except Exception:  # a finite-difference neighbor out of reach: no dynamics there
         dm = None
     k, c = _ctx["kc"]
     m = metrics(P, r, pose, k, None if dm is None else dm["M"], _ctx["top"], c)
@@ -120,7 +126,7 @@ def ray(job) -> dict:
     w0 = time.perf_counter()
     got = sp.segment(P, home + S_FAR * span)
     s_stop = float(got["u"]) * S_FAR
-    from space.kinematic import stop_text  # noqa: PLC0415
+    from space.kinematic import stop_text
     rows = []
     K.reset()
     K.solve(home)
@@ -160,7 +166,7 @@ def point(job) -> list:
 def volume(a) -> None:
     chunks = [(a.seed * 100003 + k, 500) for k in range((a.volume + 499) // 500)][a.shard[0]::a.shard[1]]
     w0, n = time.perf_counter(), 0
-    with ProcessPoolExecutor(a.workers or workers(), initializer=_init) as ex, a.out.open("w") as f:
+    with ProcessPoolExecutor(a.workers or workers(), initializer=_start) as ex, a.out.open("w") as f:
         for k, rows in enumerate(ex.map(point, chunks)):
             for r in rows:
                 f.write(json.dumps(r) + "\n")
@@ -184,7 +190,7 @@ def main() -> None:
         return volume(a)
     jobs = list(enumerate(directions(a.n, a.seed)))[a.shard[0]::a.shard[1]]
     w0 = time.perf_counter()
-    with ProcessPoolExecutor(a.workers or workers(), initializer=_init) as ex, a.out.open("w") as f:
+    with ProcessPoolExecutor(a.workers or workers(), initializer=_start) as ex, a.out.open("w") as f:
         for r in ex.map(ray, jobs):
             f.write(json.dumps(r) + "\n")
             f.flush()

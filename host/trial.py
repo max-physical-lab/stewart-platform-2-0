@@ -40,9 +40,11 @@ def _rig() -> dict:
     return _RIG
 
 
-def session(mode: str, seed: int, ball: str = "golf") -> Live:
-    """A session in `mode`, set up and run to T_D."""
+def session(mode: str, seed: int, ball: str = "golf", level: tuple[float, float] = (0.0, 0.0)) -> Live:
+    """A session in `mode`, set up and run to T_D (its machine level-tilted first, when `level` is not zero)."""
     s = Live(_rig(), lambda m: None, ball=ball, powered=True, seed=seed)
+    if any(level):
+        s.runner.machine.level(*level)
     if mode == "balance":
         s._apply({"type": "mode", "mode": "balance"})
         _run(s, 1.2)
@@ -83,7 +85,7 @@ def trial(mode: str, dist: dict, seed: int, ref: np.ndarray, trace: bool = False
     s = session(mode, seed, ball_name)
     p, t0 = s.plant, s.plant.t
     ball = (tuple(s.spec.target), SETTLE_MM) if mode == "balance" else None
-    from . import disturb  # noqa: PLC0415 — after the session: its Disturber, its Space
+    from . import disturb  # after the session: its Disturber, its Space
     d = disturb.of(s)
     ev = d.start({"type": "sim", "action": "disturb", **dist}, s.rng, ball)
     r: Response = ev["response"]

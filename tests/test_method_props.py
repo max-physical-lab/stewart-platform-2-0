@@ -1,12 +1,11 @@
-"""The design method's properties (tests/method.test.mjs, reuse.test.mjs,
-select.test.mjs, cli.test.mjs ported, live on design/): the spec's refusals
+"""The design method's properties (ce37fe91^:tests/{method,reuse,select,cli}.test.mjs
+ported, live on design/): the spec's refusals
 and hash, boundary tracking and the golden-section search on the synthetic
 world (tests/method_worlds.py), the certify level reusing the screen's
 unrefined rays on the built twin's meshes, and the select / CLI refusals."""
 
 import asyncio
 import json
-import sys
 
 import pytest
 
@@ -15,10 +14,7 @@ from design.method.decide import decide
 from design.method.search import Search
 from design.method.spec import canonical, normalize, spec_hash
 from design.select import rows_of, threshold_rows
-from tests.conftest import ROOT
-
-sys.path.insert(0, str(ROOT / "tests"))
-from method_worlds import BUILT, SPEC1, World1  # noqa: E402
+from tests.method_worlds import BUILT, SPEC1, World1
 
 
 def test_the_spec_refusals_defaults_and_hash():
@@ -90,7 +86,7 @@ class Inline:
     size = 1
 
     def __init__(self):
-        from design.method import worker  # noqa: PLC0415
+        from design.method import worker
         worker.init()
         self.w = worker
 
@@ -118,10 +114,10 @@ def test_unrefined_screen_rays_are_the_certify_rays_and_refined_ones_bracket_the
     certify ray exactly (the evaluator reuses it); a refined one lands at the
     certify level in [s_S, hi_S), hi_S <= s_S + STEP/2^refine_S (an empty
     bisection, s_S > hi_S, on s_S); the per-pose stiffness's minimum is the pose set's."""
-    from design.method.evaluator import Evaluator  # noqa: PLC0415
-    from design.method.poses import reach_poses  # noqa: PLC0415
-    from design.method.rayconst import STEP  # noqa: PLC0415
-    from design.ops import built_params  # noqa: PLC0415
+    from design.method.evaluator import Evaluator
+    from design.method.poses import reach_poses
+    from design.method.rayconst import STEP
+    from design.ops import built_params
     pool = Inline()
     rig = pool.w._W["scene"].rig
     built = built_params(rig)

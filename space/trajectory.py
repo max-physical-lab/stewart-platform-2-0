@@ -87,7 +87,7 @@ class Walker:
         if not margin > 0:
             raise ValueError("runs want a margin > 0 (mm)")
         enforced, handled = set(enforced), {_key(a, b) for a, b in handled}
-        stops = lambda h: (h["joint"] not in enforced if h["kind"] == "joint"  # noqa: E731
+        stops = lambda h: (h["joint"] not in enforced if h["kind"] == "joint"
                            else h["d"] == 0 and _key(h["a"], h["b"]) not in handled)
         self.P.reset()
         prev = self.P.solve(samples[0]["pose"]).q  # where not ok: the state it kept

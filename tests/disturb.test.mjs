@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { arrowLength, command, mark, resized, sized, sizeRange, verdict } from '../web/control/disturb/model.js';
+import { arrowLength, command, mark, sized, sizeRange, verdict } from '../web/control/disturb/model.js';
 
 // the host's limits (host/kinds.py LIMITS: per shape, then target) and its mass top (MASS_MAX)
 const LIMITS = { tap: { force: 20, torque: 2, base: 2 }, push: { force: 300, torque: 30, base: 50 } };
@@ -53,10 +53,4 @@ test('the verdict says what the host measured', () => {
   const unk = { ...m, survived: null, inSpace: null, fault: null, ball: 'none' }; // the space check never answered
   assert.equal(mark(unk), '?');
   assert.ok(verdict(unk).includes('space unknown'));
-});
-
-test('a change of unit resets the size though the number fits; the same unit keeps it', () => {
-  const wind = { shape: 'wind', on: 'force', size: 5 };
-  assert.equal(resized(wind, { ...wind, shape: 'tap' }, LIMITS, MASS_MAX), 2); // N·s: a tenth of the tap's top
-  assert.equal(resized(wind, { ...wind, shape: 'sine' }, LIMITS, MASS_MAX), undefined);
 });

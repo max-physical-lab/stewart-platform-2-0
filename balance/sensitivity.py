@@ -125,7 +125,7 @@ def main() -> None:
     r = sub.add_parser("run")
     r.add_argument("--group", required=True, choices=list(GRID))
     r.add_argument("-n", type=int, default=400)
-    r.add_argument("-j", type=count, default=None)
+    r.add_argument("-j", "--workers", dest="j", type=count, default=None)
     r.add_argument("-o", "--out", type=Path, default=ROOT / "design" / "out" / "limits" / "sensitivity")
     p = sub.add_parser("report")
     p.add_argument("dirs", nargs="+", type=Path)

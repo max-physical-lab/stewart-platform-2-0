@@ -175,7 +175,7 @@ def _ascend(job):
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--dirs", type=int, default=24)
-    ap.add_argument("--workers", type=count, default=None)
+    ap.add_argument("-j", "--workers", type=count, default=None)
     ap.add_argument("-o", "--out", default="design/out/catching")
     ap.add_argument("--authority", action="store_true", help="only the authority and rates, into tilt.json")
     a = ap.parse_args()

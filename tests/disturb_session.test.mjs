@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { PRESET, endMsg, escapeStep, handsOn, impulseOf, stopOn, streamMsg } from '../web/control/disturb/gmodel.js';
+import { PRESET, endMsg, escapeStep, handsOn, impulseOf, streamMsg } from '../web/control/disturb/gmodel.js';
 import { analyse } from '../web/control/disturb/gloop.js';
 import { TARGETS, holdMsg, levelOf, loopMsg, noiseMsg, startMsg, tapMsg } from '../web/control/disturb/gtarget.js';
 
@@ -72,10 +72,8 @@ test('Escape: a press in progress is pointer.js’s; else Lift off, the kind to 
   assert.equal(escapeStep({ pressing: false, lift: false, kind: 'hit', tool: 'move' }), null);
 });
 
-test('Move and a pause take the hands away; End loads is never off', () => {
+test('Move and a pause take the hands away', () => {
   assert.equal(handsOn('move', false), false); // the dock is inert in Move
   assert.equal(handsOn('disturb', true), false); // paused: "Resume to disturb"
   assert.equal(handsOn('disturb', false), true);
-  assert.equal(stopOn(), true);
-  assert.equal(stopOn(), stopOn());
 });

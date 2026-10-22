@@ -1,6 +1,6 @@
 # Stewart Platform — Mega 進化設計
 
-> **2.0 註記（2026-10-17 由 1.0 `docs/mega-upgrade/` 搬入）**：這是 **1.0 時期**的升級評估，**不是** 2.0 的定案。文中出現的 `server.js`、`kinematics.h`、`angleToCoord`、`web/index.html`、`sysid/kin.js`、`K`/`KS` 指令都是 1.0 的程式碼，2.0 不存在。2.0 的 CAD 已經加入減速箱，但減速比與馬達型號仍未定，見 [`../README.md`](../README.md)。
+> **2.0 註記（2026-10-17 由 1.0 `docs/mega-upgrade/` 搬入）**：這是 **1.0 時期**的升級評估，**不是** 2.0 的定案。文中出現的 `server.js`、`kinematics.h`、`angleToCoord`、`web/index.html`、`sysid/kin.js`、`K`/`KS` 指令都是 1.0 的程式碼，2.0 不存在。2.0 的 CAD 已經加入減速箱；2.0 馬達已定 MKS SERVO42D、減速比已定 N=16（見 [`../README.md`](../README.md)），本文的 1:3 與 42ES 是 1.0 方案。
 
 
 > 調查日期 2026-06-29｜狀態：**評估／設計定案，未採購**

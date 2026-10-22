@@ -125,7 +125,6 @@ FRAME = {"top_plate": Rule(["frame/top_plate"], "slab"), "cover": Rule(["frame/c
 # geom has priority 1 (balance/ball.py): its own parameters win where it hits a proxy
 CONTACT = {"condim": "3", "margin": "0", "solref": "0.002 1", "solimp": "0.9 0.95 0.001",
            "friction": "0.3 0.005 0.0001"}
-PAIR = {**CONTACT, "friction": "0.3 0.3 0.005 0.0001 0.0001"}  # the same as an explicit <pair> (`declare`)
 DYN = 4  # the proxies' contype and conaffinity bit (the plate cylinder's too): the ball's is 1, the
 # parts' and table's for the ball PARTS 2 (balance/hit.py), so neither meets a proxy through it
 RGBA = "1 0.4 0.1 0.3"
@@ -238,14 +237,14 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
     return out
 
 
-def _f(v, k: float = MM) -> str:
+def fmt_vec(v, k: float = MM) -> str:
     return " ".join(f"{x * k:.12g}" for x in np.ravel(v))
 
 
 def assets(asset: ET.Element, proxies: dict) -> None:
     """Each hull as an inline mesh (vertices only: MuJoCo takes their hull)."""
     for nm, px in proxies.items():
-        ET.SubElement(asset, "mesh", name=nm, vertex=_f(px["verts"]))
+        ET.SubElement(asset, "mesh", name=nm, vertex=fmt_vec(px["verts"]))
 
 
 def geoms(parent: ET.Element, body: str, proxies: dict) -> None:
@@ -284,17 +283,3 @@ def excludes(root: ET.Element, legs, proxies: dict) -> None:
         for b in legs:
             if a < b:
                 ET.SubElement(contact, "exclude", body1=f"mount{a}", body2=f"mount{b}")
-
-
-def declare(xml: str, pairs) -> str:
-    """MJCF text with exactly these proxy pairs as <contact><pair> (idempotent; its excludes kept)."""
-    root = ET.fromstring(xml)
-    contact = root.find("contact")
-    if contact is None:
-        contact = ET.SubElement(root, "contact")
-    for p in contact.findall("pair"):
-        contact.remove(p)
-    for a, b in sorted({tuple(sorted(p)) for p in pairs}):
-        ET.SubElement(contact, "pair", {"geom1": a, "geom2": b, **PAIR})
-    ET.indent(root)
-    return ET.tostring(root, encoding="unicode")

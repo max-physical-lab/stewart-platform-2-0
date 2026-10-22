@@ -46,7 +46,7 @@ def test_exclusive_second_job_waits_and_names_the_holder(tmp_path):
     assert first.wait(10) == 0 and second.wait(10) == 0
     assert (tmp_path / "b").exists()
     err = stderr(second)
-    assert "waiting for the RTF lock, held by:" in err and "touch" in err or "while" in err
+    assert "waiting for the RTF lock, held by:" in err and "touch" in err.split("held by:", 1)[1]
 
 
 def test_job_environment_and_status(tmp_path):
