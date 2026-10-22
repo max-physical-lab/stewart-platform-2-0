@@ -84,3 +84,26 @@ def test_bank_stamps_the_code_that_labelled(monkeypatch, tmp_path):
     monkeypatch.setattr(B, "label", lambda lv, *a, **k: np.zeros((len(lv), 2)))
     B.main(["--n", "4", "-j", "1", "-o", str(tmp_path / "b.npz")])
     assert json.loads(str(np.load(tmp_path / "b.npz")["stamp"]))["code"] == "c-start"
+
+
+def test_the_drive_fit_recovers_known_corrections_delay_included(monkeypatch):
+    import copy
+
+    import rl.fit as F
+    from host.rate import RATE
+    from rl.excite import stream
+
+    law = json.loads((Path(__file__).parent / "rl_law.json").read_text())
+    drv = {"drive": copy.deepcopy(law["drive"]), "jq": law["jq"]}
+    base = np.asarray(law["base"], float)
+    seq = stream(3, 1.5, base, RATE, box=np.array([12.0, 12, 8, 4, 2.5, 0]))
+    y = F.to_cranks([{"u": seq, "x": seq}], np.array(law["jq"]), base)[0]
+    true = [2e-3, 0.8, 1.5, 1.3, 1.0]  # the inertia scale is pinned (rl/fit.py BOUNDS: a gauge)
+    drv["drive"]["corr"] = true
+    y["x"] = np.zeros_like(y["u"])
+    y["x"] = F.simulate(drv, y)
+    monkeypatch.setitem(F.DE, "maxiter", 30)
+    monkeypatch.setattr(F, "PRIOR", 0.0)  # the synthetic runs pin every scale: no flat direction to regularize
+    rep = F.fit_drive(drv, [y])
+    got = [rep["corr"][k] for k in F.CORR]
+    assert abs(got[0] - true[0]) <= 1e-4 and np.allclose(got[1:], true[1:], rtol=0.05), got  # one local start missed
