@@ -72,6 +72,11 @@ class Actor:
         if not np.array_equal(self.box, region_box()):
             raise RuntimeError(f"the actor was trained in the region {self.box.tolist()}, the shield's is {region_box().tolist()} (rl/region.py "
                                "REGION): retrain")
+        if self.pivot is not None:  # the pivot frame (rl/pivot.py): the delta family's, about this machine's pivot
+            if self.action != "delta":
+                raise RuntimeError(f"a pivot-frame actor must be the delta family's, not {self.action!r}")
+            if self.pivot.shape != (3,) or not np.allclose(self.pivot, pivot.of_law(law), atol=1e-9):
+                raise RuntimeError(f"the actor's pivot {self.pivot.tolist()} is not the machine's {pivot.of_law(law).tolist()}: retrain")
         return self
 
 
@@ -134,7 +139,7 @@ class RLPose:
                 if self.reads is None:
                     raise RuntimeError("a delta actor sets off the encoders' pose and the host gave it no reads")
                 a = np.clip(unit(self.reads[0]) + a * DELTA_BOX if c is None else
-                            unit(pivot.delta(self.reads[0], a, DELTA_BOX * region_box(), c))[0], -1.0, 1.0)
+                            unit(pivot.delta(self.reads[0], a, DELTA_BOX * region_box(), c, region_box()))[0], -1.0, 1.0)
 
             self.acts[:-1], self.acts[-1] = self.acts[1:], a
             self.start, self.goal = self.target.copy(), a * region_box()
