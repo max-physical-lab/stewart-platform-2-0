@@ -1,5 +1,6 @@
-"""RL's certified pose box (space/box.py) over processes, and its asset: web/assets/box.json, of the motion
-space it was certified in (its spaceSignature: a consumer that finds another refuses it, `load`).
+"""RL's certified pose box (space/box.py) over processes, and its file: design/box_A.json (versioned, read by
+rl/region.py; docs/workflow.md), of the motion space it was certified in (its spaceSignature: a consumer that
+finds another refuses it, `load`).
 
     uv run python -m space.boxrun [--axes x,y,z,roll,pitch] [--limit 8,8,5,15,15 (box.py LIMIT)] [--cover] [--workers n]
 
@@ -33,7 +34,7 @@ from .cores import die_with_parent, workers
 from .project import LADDER
 from .scene import ASSETS
 
-ASSET = ASSETS / "box.json"
+ASSET = Path(__file__).resolve().parent.parent / "design" / "box_A.json"  # versioned, not a build product: rl/region.py BOX_FILE
 CHUNKS = 16  # node and refine chunks per worker in a layer (even work: the slowest chunk sets the layer's time)
 BLOCK = 4  # base cells a side of a block of cells to refine sent to one worker
 
