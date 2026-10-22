@@ -114,6 +114,17 @@ uv run --group rl python -m rl.ars --actor <run>/actor.json --run design/out/rl/
 - **G2 第一輪**（1000 迭代、64 萬 env 步、預設獎勵）：100–500 迭代是模型被利用（想像回報 36 → 77、env 幾乎每回合掉）；600 起 on-policy 資料讓 WM 重學（WM loss 0.53 → 0.15）後掉落 196 → 2，RMS 30 mm（固定關 d 0.5；LQR-as-delta 9.0、long 臂 delta actor 26.0、它 2000 萬步以上）；之後 RMS 漂回 46：預設獎勵不付精度。**缺陷**：重播是 10 步的塊，32 步窗只在初始 LQR 資料找得到 → 想像一律從 LQR 狀態出發。G2b 修：每 env 連續串流（`rl/wm/replay.py`）、r2 的獎勵項由狀態重算（精度、速度、設定點變化率）、記錄 on-policy 的 WM 誤差、保存最佳檢查點。
 - 閘：G1 預測誤差 → G2 從零到 delta 族 PPO actor 的名義 benign RMS → G3 未見集成對 LQR_native（名義、前緣）。
 
+## 文獻掃描與遺憾分解（2026-10-23；全文 [`rl-survey.md`](rl-survey.md)，[R]／[A]／[S] 標示讀到哪一層）
+
+- **沒有 RL 在球平衡上勝過調好的 LQR／MPC 的可信先例**；Agyei et al.（arXiv 2507.08196）[R]：近線性系統上 DRL 輸給 LQI（TMS ISE 6.04 vs 7.13–8.56、Crazyflie 0.83 vs 1.18–2.32），只在飽和、積分飽和（windup）、非最小相位時贏。RL 的空間在飽和／延遲／大擾動區，不在安靜精度。
+- 排序（掃描 → 本專案）：結構化增益 ES（gain-K，`rl/gain.py`，Mania 2018、Fazel 2018）→ 重辨識的 CE-LQR（Tu & Recht 2019）→ 混合 BPTT（真模擬前向、解析球板模型反向，Song et al. CoRL 2024）→ 有界 ES 打磨（TD-ES，arXiv 2511.09923）→ 殘差 PPO 的輸入相依基線（Mao 2018）→ off-policy 殘差（ResFiT，arXiv 2509.19301）。不做：更多 PPO 步數／σ／熵、期待 SAC/TD3 更精確。
+- **遺憾分解**（評估集 826 關、可行 578，盒 A 庫 91dc、law 8c20；lqr_native 30.81、lqr 30.48、long 36.48、piv 35.24、res 30.76）：
+  - **掉落佔 lqr_native 遺憾的 81 %**：可行關 71 % 掉；benign（mc ≥ 40，248 關）存活 0.68，存活時遺憾 20.5、掉時 90；前緣帶（mc 0–40，330 關）每個策略存活 0.00–0.02、遺憾 ≈ mc + 掉落深度：oracle 的完美資訊，反應式策略多半追不到。可追的是 benign 的掉落與存活時的 20 mm。
+  - 擾動類別不集中（衝量 66 %、推 21 %、「安靜」13 %，但只有 noise／sine／base 的關 RMS 也有 39 mm）；最近接近前 0.5 s 全部飽和。lqr_native 50 % 的步數設定點在盒邊、22 % 在自己的 12° 傾斜上限、24 % 在轉速上限；跳 0.9 %。
+  - **基底的結構缺陷**：Balancer 繞球的樞點（c_z 72.87 mm）傾斜，平移 72.87·sin θ 在 **4.3°（軸向）–5.1°（對角）** 就出了盒的 x/y（±5.45／5.60 mm），但它的傾斜上限是 12°、盒的 roll/pitch 是 9.6°／8.4°：之後盾逐軸裁掉平移、旋轉照走，實際動作不再繞樞點（球受未建模的平移加速度），內部傾斜狀態 a 繼續積向 12°（windup）。盒是 `rl/region.py` 的暫用盒（待 certify_box），phase 1 的 `balance/` 沒有它；100 Hz LQR 同病。正是掃描說 RL 有空間的區域，也說明空間來自基底的結構缺陷（Residual MPC，arXiv 2510.12717）。
+  - PPO 輸在 benign（long 存活 0.61 vs 0.68、存活時遺憾 33.4 vs 20.5），前緣帶持平；分類別 long − lqr_native：推 +12.2、安靜 +7.3、衝量 +3.1；PPO 跳 27 % 的步數（LQR 0.9 %）。res 與 LQR 差 ±0.1。
+  - 重現：`/private/tmp/claude-501/sp2/decomp/{decomp,analyze}.py`（評估集同 `rl/frontier.py`，每步探測盒邊、驅動、跳、Balancer 的傾斜與轉速上限）。
+
 ## 基準：成對遺憾與前緣曲線（`rl/regret.py`、`rl/frontier.py`）
 
 - **主分數 = 對因果 oracle 的成對遺憾**（mm）：每關策略的實現邊際 m_pol = 回合中最近離緣 min(R − |x|)（掉落：掉落當步越緣多遠，最多 0），遺憾 = mc − m_pol；報平均（bootstrap 95 %；**只取可行關 mc ≥ 0**：infeasible 的 mc 是最佳計畫越緣多遠，到 −900 mm，對上掉落最多 0，會淹沒平均——第一次在 1k 庫上量 LQR 的全關平均是 −622 mm；infeasible 自成一類）、各 mc 箱的平均遺憾，頭條是 **RL − LQR 的逐關差**（同關、同 DR 抽樣，bootstrap）：平均、IQM、P(RL 較好)，整體與分三類（benign mc ≥ 40、前緣帶 0–40、infeasible < 0）；二元存活太粗（都接住的兩個策略差在留了多少空間，掉落差在掉多遠）。離中心 RMS 只報不計分（危機時讓球跑出去再拉回是對的，會被它罰）。最佳 actor 取驗證遺憾最低。評估集大小：逐關差的標準差 sd → 2 mm 可分（±1 mm）要 (1.96·sd)² 關（`levels_needed`），每個 mc 箱 ≥ ~30 關（10k 庫）。**第一次量**（舊小庫 86 關，d6 actor 對 LQR，同關同抽樣；逐關差 m_LQR − m_RL 與標註無關）：**RL − LQR = +4.6 mm [1.6, 8.4]：RL 顯著比 LQR 差**；RMS RL 52.7 vs LQR 45.2 mm；sd 16.3 mm → ±1 mm 要 ~1016 關：oscar profile 每格 6 關（10k 庫上 ~1100）。
