@@ -7,9 +7,13 @@
 # else 3 (an older branch, or not a checkout). EVERY process that loads the
 # sim stack goes through the lane, single-file pytest included.
 #
-# Memory sets the lane, not cores. The lane holds RAM − 6 GB (the system and
-# the sessions keep 6), in half-GB slots: SP2_LANE_SLOTS, else 2·(RAM − 6),
-# 20 on 16 GB oscar; a job takes ⌈2·n·GB⌉ of them. A sim process held
+# Memory sets the lane, not cores. The lane holds RAM − SP2_LANE_RESERVE GB (default 4: the system and
+# the sessions keep them), in half-GB slots: SP2_LANE_SLOTS, else 2·(RAM − reserve), 24 on a 16 GB
+# Mac (oscar, felix); a job takes ⌈2·n·GB⌉ of them. SP2_LANE_CAP, when set, caps the slots. The slots
+# count the lane's own jobs only; what else uses memory (a multi-hour RL run, the sessions) is read
+# from the machine: a job of n slots (n/2 GB) is admitted only when the available memory
+# (plat_availgb, tools/plat.sh) less n/2 GB stays at or above SP2_LANE_FLOOR_GB (default 2);
+# otherwise it waits in the queue like a slot wait, and says why once. A sim process held
 # 2.1–2.6 GB until the plant and the host's dynamics dropped the visual
 # meshes (balance/visual.py, host/dynamics.py: Plant('golf') 941 → 108 MB);
 # a live session with the camera now peaks at 0.66–0.73 GB (1.5–1.6 GB with the
@@ -42,12 +46,14 @@
 # their lane full. Its holds ($SP2_LANE_DIR/guard/<i> names the guard) are not
 # counted. It never waits on a lock: no cycle with the jobs or the old copies.
 #
-# The warm AWS box (tools/cloud-up.sh) takes the job instead when it is up: tools/lane-remote.sh
-# ships the caller's checkout (@work), runs the command in the caller's cwd under the box's own
-# lane (SP2_LANE_CPU: a slot a vCPU), streams the log, copies back what the job wrote. Here
-# instead: no box; SP2_LOCAL=1 (set it on an RTF / timing measurement: host.perf, timeline
-# scripts: another CPU would make the number meaningless); pytest -m timing; any infrastructure
-# failure (one-line warning). The estimated day's spend caps new boxes (cloud-state.sh, $5).
+# Local by default (user, 2026-10-23: oscar and felix are full lanes, memory-gated; felix's through
+# tools/felix-run.sh). The AWS box (tools/cloud-up.sh) takes the job only when asked, SP2_CLOUD=1
+# (reserved for the formal RL phase): tools/lane-remote.sh ships the caller's checkout (@work), runs
+# the command in the caller's cwd under the box's own lane (SP2_LANE_CPU: a slot a vCPU), streams the
+# log, copies back what the job wrote. Here even with SP2_CLOUD=1: SP2_LOCAL=1 (set it on an RTF /
+# timing measurement: host.perf, timeline scripts: another CPU would make the number meaningless;
+# without SP2_CLOUD it is the default and only keeps the hint below); pytest -m timing; any
+# infrastructure failure (one-line warning).
 #
 #   sh tools/lane.sh 2 npm run space
 #   sh tools/lane.sh 1 uv run python diag.py
@@ -70,16 +76,12 @@ if [ -z "${SP2_LANE_SLOTS:-}" ]; then
   elif [ -n "${SP2_LANE_CPU:-}" ]; then  # a lane box without the RAM figure: a slot a vCPU
     SP2_LANE_SLOTS=$(plat_ncpu)
   else
-    SP2_LANE_SLOTS=$((2 * ($(plat_memgb) - 6)))
-    [ "$SP2_LANE_SLOTS" -ge 2 ] || SP2_LANE_SLOTS=2
+    SP2_LANE_SLOTS=$(plat_laneslots)
   fi
 fi
-# Here (SP2_LOCAL, no box) the lane is small: at most 8 half-GB slots = 4 GB, so a pile of local jobs
-# cannot starve the live twin (the heavy work goes to the AWS box). An exported SP2_LANE_SLOTS is
-# held to it too; SP2_LANE_CAP moves the cap (the lane's own tests).
-if [ -z "${SP2_LANE_CPU:-}" ]; then
-  cap=${SP2_LANE_CAP:-8}
-  [ "$SP2_LANE_SLOTS" -le "$cap" ] || SP2_LANE_SLOTS=$cap
+# SP2_LANE_CAP, when set, caps the slots here (an exported SP2_LANE_SLOTS too; the lane's own tests).
+if [ -z "${SP2_LANE_CPU:-}" ] && [ -n "${SP2_LANE_CAP:-}" ] && [ "$SP2_LANE_SLOTS" -gt "$SP2_LANE_CAP" ]; then
+  SP2_LANE_SLOTS=$SP2_LANE_CAP
 fi
 N=$SP2_LANE_SLOTS
 dir=${SP2_LANE_DIR:-/tmp/sp2-lane-gb}
@@ -157,7 +159,7 @@ case $gb in '' | *[!0-9.]* | .*) usage ;; esac
 case ${1:-} in '' | *[!0-9]* | 0*) usage ;; esac
 p=$1; shift
 [ $# -gt 0 ] || usage
-if [ -z "${SP2_LOCAL:-}" ] && [ -z "${SP2_ON_BOX:-}" ]; then  # the warm AWS box, when it is up (tools/lane-remote.sh)
+if [ -n "${SP2_CLOUD:-}" ] && [ -z "${SP2_LOCAL:-}" ] && [ -z "${SP2_ON_BOX:-}" ]; then  # opt-in: the warm AWS box (tools/lane-remote.sh)
   fb=$(mktemp "${TMPDIR:-/tmp}/sp2-lane-fb.XXXXXX")
   SP2_FWD_GB=$gb_set bash "$(dirname "$0")/lane-remote.sh" "$fb" "$p" "$@" &  # (a -m given is the job's own figure; else the box measures)
   rp=$!
@@ -168,8 +170,8 @@ if [ -z "${SP2_LOCAL:-}" ] && [ -z "${SP2_ON_BOX:-}" ]; then  # the warm AWS box
   trap - INT TERM
   reason=$(cat "$fb"); rm -f "$fb"
   [ -n "$reason" ] || exit $r  # it ran there (or was killed): its status
-  # oscar runs the agents and the live twin, not the work (user, 10-20): a job the box could not take
-  # fails here instead of piling onto oscar; SP2_ALLOW_LOCAL=1 lets it run locally (in the capped lane)
+  # SP2_CLOUD=1 asked for the box: a job it could not take fails here (69) instead of running on this
+  # machine unasked; SP2_ALLOW_LOCAL=1 lets it run in this machine's lane
   case $reason in *timing*|*pinned*|*golden*|*"test suite"*|*"pytest on a directory"*|*"not a git checkout"*) SP2_ALLOW_LOCAL=1 ;; esac  # local by design
   if [ -z "${SP2_ALLOW_LOCAL:-}" ]; then
     echo "lane: the cloud could not take it ($reason); not running it on oscar (SP2_ALLOW_LOCAL=1 to)" >&2
@@ -197,11 +199,15 @@ if [ "$n" -gt "$N" ]; then
   echo "lane: $was processes × $gb GB do not fit the lane ($N slots): running with $p" >&2
 fi
 [ "$n" -ge 1 ] || usage
-if [ -n "${SP2_LOCAL:-}" ]; then  # a niced job sits on the efficiency cores: 2× the µs/step
-  case "$*" in *host.perf* | *perfmodes* | *perfsplit* | *timeline*)
-    echo "lane: hint: this looks like a timing measurement; use 'sh tools/rtf.sh <cmd>' (exclusive, not niced, waits for a quiet machine)" >&2 ;;
-  esac
-fi
+case "$*" in *host.perf* | *perfmodes* | *perfsplit* | *timeline*)  # a niced job sits on the efficiency cores: 2× the µs/step
+  echo "lane: hint: this looks like a timing measurement; use 'sh tools/rtf.sh <cmd>' (exclusive, not niced, waits for a quiet machine)" >&2 ;;
+esac
+floor=${SP2_LANE_FLOOR_GB:-2}
+memok() {  # the real-memory gate: available less this job's n/2 GB stays at or above the floor (sets avail); not on the AWS box (its lane counts its own)
+  [ -z "${SP2_LANE_CPU:-}" ] && [ -z "${SP2_LANE_MEMGB:-}" ] || return 0
+  avail=$(plat_availgb) swapping=$(plat_swapping)
+  [ "$swapping" = 0 ] && awk -v a="$avail" -v n="$n" -v f="$floor" 'BEGIN { exit !(a - n / 2 >= f) }'
+}
 
 # The job as lockf runs it: its own exit status 75 (lockf's "held") becomes 1.
 set -- nice -n 10 env SP2_WORKERS="$p" SP2_LANE_GRANT=1 sh -c '"$@"; r=$?; [ $r -ne 75 ] || r=1; exit $r' lane "$@"
@@ -209,11 +215,23 @@ t0=$(date +%s)
 me="$dir/queue/$((${SP2_LANE_PRIO:-1} * 10000000000 + t0))-$$-$n"
 trap 'rm -f "$me"' EXIT
 trap 'exit 130' INT TERM
-said=
+said= said_mem=
 while :; do
   : >"$me"
   scan
+  fit=0
   if [ "$spare" -ge $((n + $(ahead))) ]; then
+    if memok; then fit=1
+    elif [ -z "$said_mem" ]; then
+      if [ "$swapping" = 1 ]; then echo "lane: waiting for memory: the machine is paging (tools/plat.sh plat_swapping)" >&2
+      else echo "lane: waiting for memory: $n slots ($(awk -v n="$n" 'BEGIN { print n / 2 }') GB) with $avail GB available would leave under the $floor GB floor (SP2_LANE_FLOOR_GB)" >&2; fi
+      said_mem=1
+    fi
+  elif [ -z "$said" ]; then
+    echo "lane: waiting for $n of $N slots ($p × $gb GB; $spare free)" >&2
+    said=1
+  fi
+  if [ $fit -eq 1 ]; then
     pick=$(echo $free | cut -d ' ' -f "1-$n")
     echo "lane: $n of $N slots ($p × $gb GB) after $(($(date +%s) - t0)) s" >&2
     rm -f "$me"  # running: no longer in the way of the queue
@@ -224,9 +242,6 @@ while :; do
     (for s in $pick; do set -- lockf -k -s -t 1 "$dir/$s.lock" "$@"; done; exec "$@")
     r=$?
     [ $r -eq 75 ] || exit $r
-  elif [ -z "$said" ]; then
-    echo "lane: waiting for $n of $N slots ($p × $gb GB; $spare free)" >&2
-    said=1
   fi
   guard_up
   sleep 2

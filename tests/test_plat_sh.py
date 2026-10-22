@@ -40,3 +40,22 @@ def test_mtime_is_the_files_not_a_filesystem_report(tmp_path):
     f.write_text("x")
     os.utime(f, (1_700_000_000, 1_700_000_000))
     assert plat(f'plat_mtime "{f}"') == "1700000000" and plat(f'plat_mtime "{tmp_path}/none"') == "0"
+
+
+def test_available_memory_is_the_platforms_own_and_overridable(tmp_path):
+    """plat_availgb: macOS free + inactive + speculative + purgeable pages, Linux MemAvailable (GB); the test overrides win, the file re-read at each call."""
+    total = int(plat("plat_membytes")) / 2**30
+    assert 0 < float(plat("plat_availgb")) <= total
+    assert plat('SP2_PLAT_AVAIL_GB=7.5 plat_availgb') == "7.5"
+    f = tmp_path / "avail"
+    f.write_text("3.0\n")
+    assert plat(f'SP2_PLAT_AVAIL_FILE="{f}" SP2_PLAT_AVAIL_GB=9 plat_availgb') == "3.0"
+
+
+def test_paging_is_a_yes_or_no_and_overridable(tmp_path):
+    """plat_swapping: 0 or 1 from the kernel (macOS pressure level or swapouts in 1 s; Linux PSI or pswpout); the test overrides win."""
+    assert plat("plat_swapping") in ("0", "1")
+    assert plat("SP2_PLAT_SWAPPING=1 plat_swapping") == "1"
+    f = tmp_path / "s"
+    f.write_text("0\n")
+    assert plat(f'SP2_PLAT_SWAPPING_FILE="{f}" SP2_PLAT_SWAPPING=1 plat_swapping') == "0"

@@ -1,8 +1,8 @@
 #!/bin/bash
 # bash tools/cloud-run.sh [flags] <ref|@work> '<command>' [path …]: run a command
 # of a commit on AWS Graviton (c8g), copy the named paths back to
-# design/out/cloud/<short ref>/. The heavy lane (felix is retired): oscar runs
-# only the live twin and light work.
+# design/out/cloud/<short ref>/. Opt-in since 2026-10-23 (the cloud is reserved for the formal RL phase): the heavy lane is
+# oscar's and felix's own (tools/lane.sh, tools/felix-run.sh).
 #
 #   bash tools/cloud-up.sh                      # once per session: the warm box (idle 20 min, then it terminates itself)
 #   bash tools/cloud-run.sh HEAD 'npm run space' web/assets design/out

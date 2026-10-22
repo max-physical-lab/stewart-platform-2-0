@@ -1,0 +1,67 @@
+#!/bin/sh
+# sh tools/where.sh: where a heavy job fits right now (user, 2026-10-23: oscar and felix are both full,
+# memory-gated lanes; the caller picks). For each machine: lane slots free/total (tools/lane.sh's lock
+# files), available GB (tools/plat.sh plat_availgb: what the lane's memory gate reads), load average
+# and cores, the lane jobs running and waiting, and the other heavy processes (RSS ≥ 0.2 GB, python or
+# node, outside the lane: an RL run, a session's pytest). The other machine is asked over ssh with a
+# 4 s timeout, once; unreachable, it says so (oscar sleeps, that is normal). This script and plat.sh go
+# over ssh on stdin: the other machine needs no checkout of this version.
+#   oscar:  sh tools/where.sh            felix:  sh tools/felix-run.sh [-m GB] <n> <ref> '<cmd>' [path …]
+set -u
+oscar=chenliangyu@100.79.106.79 felix=chenliangyu@100.118.39.104
+dir=${SP2_LANE_DIR:-/tmp/sp2-lane-gb}
+here=$(dirname "$0")
+command -v plat_ncpu >/dev/null 2>&1 || . "$here/plat.sh"
+
+probe() {  # this machine's facts, as lines the report below prints
+  n=$(plat_laneslots) free=0 i=0
+  while [ $i -lt "$n" ]; do
+    lockf -k -s -t 0 "$dir/$i.lock" true && free=$((free + 1))
+    i=$((i + 1))
+  done
+  echo "lane $free $n $(plat_availgb) $(plat_loadavg) $(plat_ncpu) ${SP2_LANE_FLOOR_GB:-2} $(plat_swapping)"
+  # a running job: the outermost lockf of its chain (one lockf a slot, each around the next); its command after ` lane `
+  ps -axwwo pid=,ppid=,etime=,command= | awk -v d="$dir/" '
+    { pid[$1] = $2; cmd[$1] = $0 }
+    END { for (p in cmd) {
+      line = cmd[p]; if (index(line, "lockf -k -s -t 1 " d) == 0 || line !~ /^ *[0-9]+ +[0-9]+ +[^ ]+ +lockf /) continue
+      if (cmd[pid[p]] ~ /lockf -k -s -t 1 /) continue  # inside another job-slot lockf: not the outermost
+      k = gsub(/lockf -k -s -t 1 /, "&", line); split(cmd[p], f, " ")
+      tail = cmd[p]; sub(/.* lane /, "", tail)
+      printf "job %s %d %s %s\n", p, k, f[3], substr(tail, 1, 90) } }'
+  for t in $(ls "$dir/queue" 2>/dev/null); do  # <key>-<pid>-<slots>
+    q=${t#*-}
+    ! kill -0 "${q%-*}" 2>/dev/null || echo "wait ${q%-*} ${t##*-}"
+  done
+  # other heavy python/node: not a lane job's (its environment has SP2_LANE_GRANT=1)
+  if [ "$(plat_os)" = darwin ]; then ps -axwwEo pid=,rss=,command=; else ps -axwwo pid=,rss=,command=; fi | awk '
+    $2 >= 204800 && $3 ~ /(python|node|uv)/ && $0 !~ /SP2_LANE_GRANT=1/ {
+      line = $0; sub(/^ *[0-9]+ +[0-9]+ +/, "", line); printf "heavy %s %.1f %s\n", $1, $2 / 1048576, substr(line, 1, 90) }' | sort -k3 -rn | head -n 8
+}
+
+report() {  # report <name> <this machine?> : the probe's lines (here, or over ssh) as a block
+  name=$1; out=$2
+  [ -n "$out" ] || { echo "$name: unreachable (ssh timed out; not retried)"; return; }
+  echo "$out" | awk -v name="$name" '
+    $1 == "lane" { printf "%s  lane %d/%d slots free (%.1f GB)   available %.1f GB (floor %s)%s   load %s on %d cores\n", name, $2, $3, $2 / 2, $4, $7, ($8 == 1) ? "   PAGING" : "", $5, $6; next }
+    $1 == "job"  { printf "    running pid %s  %d slots  %s  %s\n", $2, $3, $4, substr($0, index($0, $5)); next }
+    $1 == "wait" { w++; ws += $3; next }
+    $1 == "heavy" { printf "    other   pid %s  %s GB  %s\n", $2, $3, substr($0, index($0, $4)); next }
+    END { if (w) printf "    waiting %d job(s), %d slots\n", w, ws }'
+}
+
+if [ "${1:-}" = --probe ]; then probe; exit 0; fi
+
+me=
+for r in oscar felix; do
+  eval "ip=\${$r#*@}"
+  ifconfig 2>/dev/null | grep -q "inet $ip " && me=$r
+done
+for r in oscar felix; do
+  if [ "$r" = "$me" ] || { [ -z "$me" ] && [ "$r" = oscar ]; }; then  # no Tailscale IP of either: this machine reports as oscar
+    report "$r (here)" "$(probe)"
+  else
+    eval "host=\$$r"
+    report "$r" "$(cat "$here/plat.sh" "$0" | ssh -o BatchMode=yes -o ConnectTimeout=4 "$host" 'sh -s -- --probe' 2>/dev/null)"
+  fi
+done

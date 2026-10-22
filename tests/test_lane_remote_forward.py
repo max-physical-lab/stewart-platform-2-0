@@ -272,7 +272,7 @@ def test_an_upload_that_makes_no_progress_is_killed_and_the_forward_exits_69(tmp
     assert "shipping to the box failed" in reason and b.count("run") == 0, (code, reason, err)
     assert "cloud-ship: upload of assets" in err and "stalled" in err and "uplink is saturated" in err, err
     assert not (b.fake / "assets-there").exists()
-    lane = subprocess.run(["sh", str(LANE), "1", "echo", "hi"], env=b.env | env | {"SP2_LANE_MAIN": "1"}, cwd=b.repo,
+    lane = subprocess.run(["sh", str(LANE), "1", "echo", "hi"], env=b.env | env | {"SP2_LANE_MAIN": "1", "SP2_CLOUD": "1"}, cwd=b.repo,
                           capture_output=True, text=True, timeout=60)
     assert lane.returncode == 69 and "stalled" in lane.stderr, lane.stderr
 
