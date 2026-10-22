@@ -282,7 +282,7 @@ def test_the_drive_fit_recovers_known_corrections_delay_included(monkeypatch):
     base = np.asarray(law["base"], float)
     seq = stream(3, 1.5, base, RATE, box=np.array([12.0, 12, 8, 4, 2.5, 0]))
     y = F.to_cranks([{"u": seq, "x": seq}], np.array(law["jq"]), base)[0]
-    true = [2e-3, 0.8, 1.5, 1.3, 1.8]
+    true = [2e-3, 0.8, 1.5, 1.3, 1.0]  # the inertia scale is pinned (rl/fit.py BOUNDS: a gauge)
     drv["drive"]["corr"] = true
     y["x"] = np.zeros_like(y["u"])
     y["x"] = F.simulate(drv, y)
