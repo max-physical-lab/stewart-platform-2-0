@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import numpy as np
 
+from .calibrate import HOME
 from .marker import pose_from_pixels
+from .servo import square
 
 # metric -> (relative tolerance, absolute floor): sim and real agree when |a − b| ≤ max(rel·|b|, floor)
 TOL = {"crank_rms_deg": (0.25, 0.02), "crank_max_deg": (0.30, 0.05), "speed_peak": (0.15, 0.2), "plate_rms_mm": (0.30, 0.15),
@@ -29,8 +31,7 @@ def _ring(t: float) -> np.ndarray:
     """Small square waves about home: every edge is a step the loop answers, whose ringing is what kv sets (the host's
     scripts are all slow: ≤ 3 Hz, kv does not show; docs/bringup.md §3)."""
     z, r, pz, pr = RING
-    s = lambda period: 1.0 if (t // (period / 2)) % 2 == 0 else -1.0  # noqa: E731
-    return np.array([0.0, 0.0, z * s(pz), r * s(pr), 0.0, 0.0])
+    return np.array([0.0, 0.0, z * square(t, pz), r * square(t, pr), 0.0, 0.0])
 
 
 EXTRA = {"ring": (_ring, 2.0)}  # name -> (trajectory about home, seconds): suite-only scripts, beside host/scripts.py
@@ -40,11 +41,10 @@ def scripted(name: str):
     """(pose_of_t, seconds): host/scripts.py's `name` streamed about home after a LEAD s move there from pose 0."""
     from host.scripts import SCRIPTS
     trajectory, duration = EXTRA[name] if name in EXTRA else (SCRIPTS[name].trajectory, SCRIPTS[name].duration)
-    home = np.array([0.0, 0.0, 30.0, 0.0, 0.0, 0.0])
 
     def pose_of_t(t: float) -> np.ndarray:
         u = min(max(t / LEAD, 0.0), 1.0)
-        return home * u * u * (3 - 2 * u) + (trajectory(min(t - LEAD, duration)) if t > LEAD else 0.0)
+        return HOME * u * u * (3 - 2 * u) + (trajectory(min(t - LEAD, duration)) if t > LEAD else 0.0)
 
     return pose_of_t, LEAD + duration + 0.3
 

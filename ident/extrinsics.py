@@ -96,6 +96,10 @@ def solve(cam0: Camera, obs: list, local=None, sd_px: float = 0.3, iters: int = 
     return d, np.linalg.inv(J.T @ J) * sd_px ** 2, float(np.sqrt(np.mean(r ** 2)))
 
 
+def _stats(err: np.ndarray) -> dict:
+    return {"rms": float(np.sqrt(np.mean(err ** 2))), "max": float(err.max())}
+
+
 def plate_error(cam_true: Camera, cam_est: Camera, half: float = 100.0, n: int = 9, height: float = 0.0) -> dict:
     """mm: the plate-plane point `cam_est` reads off the pixel `cam_true` shows a level plate's point at, over an n × n grid of
     ±half mm — what the host's ball position is off by from the camera alone."""
@@ -107,8 +111,7 @@ def plate_error(cam_true: Camera, cam_est: Camera, half: float = 100.0, n: int =
             px = cam_true.project(p, R)
             q = cam_est.backproject(px, R, x, height)
             err.append(np.hypot(q[0] - u, q[1] - v))
-    err = np.array(err)
-    return {"rms": float(np.sqrt(np.mean(err ** 2))), "max": float(err.max())}
+    return _stats(np.array(err))
 
 
 def moved_ext(cam: ExtCam, d) -> ExtCam:
@@ -147,5 +150,4 @@ def ray_error(true: ExtCam, est: ExtCam, pts) -> dict:
         d = est.ray(p)
         v = P - est.pos
         err.append(np.linalg.norm(v - (v @ d) * d))
-    err = np.array(err)
-    return {"rms": float(np.sqrt(np.mean(err ** 2))), "max": float(err.max())}
+    return _stats(np.array(err))

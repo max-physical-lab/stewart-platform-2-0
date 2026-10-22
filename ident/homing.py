@@ -22,6 +22,11 @@ PRIOR = 0.03  # rad per crank (1.7°): the fixture's and magnet's reach; the Mon
 H = 1e-4  # rad: the finite-difference step in z
 
 
+def central_jacobian(f, z, h: float = H) -> np.ndarray:
+    """The Jacobian of f at z by central differences with step h (column i: d f / d z_i)."""
+    return np.stack([(f(z + h * e) - f(z - h * e)) / (2 * h) for e in np.eye(len(z))], 1)
+
+
 @dataclass
 class Homing:
     ik: CrankIK
@@ -74,7 +79,7 @@ class Homing:
         return np.concatenate(out) if out else np.zeros(0)
 
     def _jac(self, z) -> np.ndarray:
-        return np.stack([(self._model(z + H * e) - self._model(z - H * e)) / (2 * H) for e in np.eye(len(z))], 1)
+        return central_jacobian(self._model, z)
 
     def solve(self, z0=None, iters: int = 8) -> tuple[np.ndarray, np.ndarray]:
         """(z, covariance 6×6): the MAP estimate under the prior, from every row added."""
@@ -95,11 +100,11 @@ class Homing:
     def residual_tilt(self, sp, z, cov, trim=None) -> np.ndarray:
         """1σ of the plate's tilt (deg, x and y) at setpoint sp that z's covariance leaves."""
         f = lambda zz: self.normal(sp, zz, trim)  # noqa: E731
-        J = np.stack([(f(z + H * e) - f(z - H * e)) / (2 * H) for e in np.eye(len(z))], 1)
+        J = central_jacobian(f, z)
         return np.degrees(np.sqrt(np.diag(J @ cov @ J.T)))
 
     def residual_pose(self, sp, z, cov, trim=None) -> np.ndarray:
         """1σ of the plate's pose (mm, deg) at setpoint sp that z's covariance leaves."""
         f = lambda zz: self.stands(sp, zz, trim) - np.asarray(sp, float)  # noqa: E731
-        J = np.stack([(f(z + H * e) - f(z - H * e)) / (2 * H) for e in np.eye(len(z))], 1)
+        J = central_jacobian(f, z)
         return np.sqrt(np.diag(J @ cov @ J.T))

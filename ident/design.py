@@ -11,7 +11,7 @@ import numpy as np
 from balance.kin import CrankIK
 
 from . import calibrate as C
-from .homing import H, Homing
+from .homing import Homing, central_jacobian
 
 SD = np.radians(0.03)
 GRID = dict(x=(-30, -15, 0, 15, 30), y=(-30, -15, 0, 15, 30), z=(-25, -10, 5, 20, 40), yaw=(-20, 0, 20))  # home-relative mm, deg
@@ -27,7 +27,7 @@ class Design:
         self.JT = [SCALE @ self._jac(lambda zz, sp=sp: self.h.stands(sp, zz) - sp) for sp in TESTS]
 
     def _jac(self, f) -> np.ndarray:
-        return np.stack([(f(self.z0 + H * e) - f(self.z0 - H * e)) / (2 * H) for e in np.eye(6)], 1)
+        return central_jacobian(f, self.z0)
 
     def row(self, base) -> np.ndarray:
         sp = self.h.level_setpoint(base, self.z0)

@@ -36,7 +36,6 @@ PLAN = (_at(0, -15, 40), _at(0, 30, 5), _at(-30, 30, 20, 0, 0, 20), _at(-30, -30
 # space, where the zero error shows most). A prefix is the best that many (home only 63; 5: 0.81; 7: 0.34; 14: 0.13 in the
 # study's mm-equivalent trace), a base once: a repeat would repeat its placement bias, not average it.
 BASES = PLAN[:7]
-FAST = PLAN[:5]  # the quick check (the sim selftest)
 _PB12 = np.array([[1, 1, -1, 1, 1, 1, -1, -1, -1, 1, -1]])  # Plackett–Burman 12 runs: the cyclic shifts of this row and an all-low run
 _PB12 = np.vstack([np.roll(_PB12[0], k) for k in range(11)] + [-np.ones(11, int)])[:, :6]
 _LEVEL = np.array([17.5, 17.5, 19.25, 4.2, 4.2, 10.5])  # ± about the centre: x, y mm, z mm, roll, pitch, yaw deg (0.7 of the box's: the corners at 1.0 leave the certified space)

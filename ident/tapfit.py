@@ -2,7 +2,7 @@
 
 The vertical tap rings several modes of the plate on the cranks at once (z, roll, pitch near 50 Hz and others, in shares that
 change with the drive), so no (f, σ) of "the" ring is a smooth function of the drive: a single damped sinusoid or two jump
-between modes across the grid of drives (±3–4 % scatter, ident/tap.py `ring`). The simulated machine rings the same modes
+between modes across the grid of drives (±3–4 % scatter, from the single-sinusoid fit since retired). The simulated machine rings the same modes
 the real one does, so its trace is the model: `residuals` is the six legs' reads of a real tap less the plant's crank
 trace of the same hammer (sim.tap_trace) at the reads' times, each leg its own amplitude (the tap's size and exact point are not
 known), one time shift (the read's latency, the onset's 10 ms quantisation). Smooth in the drive, so least squares works.
