@@ -17,6 +17,12 @@ trained in and is refused in another (rl/policy.py), and the bank's labels follo
 
     uv run python -m rl.region [--random 2048]       # writes design/out/rl/region.json
 
+**This file is in the drive fit's import closure** (rl/fit.py → rl/law.py stamps the law with code_fingerprint of
+it): any change to what its code does voids every law, bank and actor stamp (a refit, a relabel, a retrain).
+Comments and docstrings are free (the fingerprint strips them); a helper that is not the region's (an action
+curve, an observation scale) belongs elsewhere (rl/policy.py expo: d0c01b18 put it here and voided the box
+study's laws, f4370606 moved it out).
+
 Units: mm, deg; offsets from home (pose order x y z roll pitch yaw).
 """
 
