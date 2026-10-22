@@ -29,18 +29,19 @@ def expo(a: np.ndarray, p: float = 1.0) -> np.ndarray:
 class Actor:
     def __init__(self, layers: list[tuple[np.ndarray, np.ndarray]], act: str = "tanh", law: str | None = None, out: str = "clip",
                  box=None, hz: int = 100, hold: str = "zoh", enc: bool = True, action: str = "pose", tilt: dict | None = None,
-                 expo: float = 1.0):
+                 expo: float = 1.0, obs_bias: bool = True):
         """law: the stamp of the RL law it was trained on (rl/law.py); out: the head's squashing, "clip" (PPO's mean,
         clipped by the env) or "tanh" (SAC's deterministic action)."""
         self.layers, self.act, self.law, self.out = layers, act, law, out
         self.box = BOX.copy() if box is None else np.asarray(box, float)  # the region it was trained in (rl/region.py)
         self.hz, self.hold, self.enc = int(hz), hold, enc  # decision rate, setpoint hold, encoders seen (rl/env.py ablations)
         self.action, self.tilt, self.expo = action, tilt, float(expo)  # its action family and expo (rl/env.py)
+        self.obs_bias = obs_bias  # the filter's bias in its observation (rl/obs.py)
 
     def env_kw(self) -> dict:
         """The rl/env.py PoseEnv arguments it was trained under (the benchmark plays it in the same env)."""
         return {"action": self.action, "tilt": self.tilt, "hold": self.hold, "policy_hz": self.hz, "enc": self.enc,
-                "expo": self.expo}
+                "expo": self.expo, "obs_bias": self.obs_bias}
 
     def __call__(self, obs: np.ndarray) -> np.ndarray:
         x = obs[..., :self.layers[0][0].shape[1]]  # the actor's part (the env appends the critic's)
@@ -52,7 +53,7 @@ class Actor:
 
     def save(self, path: Path) -> None:
         path.write_text(json.dumps({"law": self.law, "act": self.act, "out": self.out, "box": self.box.tolist(), "hz": self.hz,
-                                    "hold": self.hold, "enc": self.enc, "action": self.action, "tilt": self.tilt, "expo": self.expo,
+                                    "hold": self.hold, "enc": self.enc, "action": self.action, "tilt": self.tilt, "expo": self.expo, "obs_bias": self.obs_bias,
                                     "layers": [[W.tolist(), b.tolist()] for W, b in self.layers]}))
 
     @classmethod
@@ -60,7 +61,7 @@ class Actor:
         d = json.loads(Path(path).read_text())
         return cls([(np.array(W), np.array(b)) for W, b in d["layers"]], d["act"], d.get("law"), d.get("out", "clip"),
                    d.get("box", INTERIM.tolist()), d.get("hz", 100), d.get("hold", "zoh"),
-                   d.get("enc", False), d.get("action", "pose"), d.get("tilt"), d.get("expo", 1.0))  # older: interim, 100 Hz, held, no encoders
+                   d.get("enc", False), d.get("action", "pose"), d.get("tilt"), d.get("expo", 1.0), d.get("obs_bias", True))  # older: interim, 100 Hz, held, no encoders
 
     def check(self, law: dict) -> Actor:
         """Refused unless trained on this law (the machine it will drive: rl/law.py's stamp)."""
@@ -119,7 +120,7 @@ class RLPose:
             if self.reads is None:
                 raise RuntimeError("the actor sees the encoders and the host gave it no reads (host/modes.py Balance: see)")
             enc = (unit(self.reads[0])[None], np.asarray(self.reads[1], float)[None])
-        actor_obs(o, _KF(est), np.array([0]), hist, np.array([t]), self.acts[None], enc)
+        actor_obs(o, _KF(est), np.array([0]), hist, np.array([t]), self.acts[None], enc, self.actor.obs_bias)
         return o
 
     def __call__(self, t: float, est: dict) -> np.ndarray:

@@ -255,7 +255,8 @@ def test_an_actor_carries_its_env_and_the_delta_family_deploys_off_the_reads(tmp
     a = Actor([(np.zeros((6, 70)), np.zeros(6))], law=law["inputs"], hz=200, hold="foh", enc=False, action="delta")
     a.save(tmp_path / "a.json")
     kw = Actor.load(tmp_path / "a.json").env_kw()
-    assert kw == {"action": "delta", "tilt": None, "hold": "foh", "policy_hz": 200, "enc": False, "expo": 1.0}
+    assert kw == {"action": "delta", "tilt": None, "hold": "foh", "policy_hz": 200, "enc": False, "expo": 1.0,
+                  "obs_bias": True}
     with pytest.raises(RuntimeError, match="pose and delta"):
         RLPose(Actor([(np.zeros((6, 70)), np.zeros(6))], law=law["inputs"], action="rate"), 800.0, law)
     out = np.array([0.6, -1.0, 0.2, 1.0, -0.4, 0.0])  # the actor's (clipped) action
@@ -356,3 +357,20 @@ def test_the_std_head_is_state_dependent_clamped_and_trained():
     assert s.std() > 0 and s.min() >= STD_HEAD[0] - 1e-6 and s.max() <= STD_HEAD[1] + 1e-6
     q = AsymPolicy(obs, act, lambda _: 1e-3, pi=[32, 32], vf=[32, 32], act="relu")  # default: SB3's state-independent σ
     assert not hasattr(q, "log_std_net")
+
+
+def test_obs_bias_off_zeroes_the_filters_bias_only():
+    from rl.dr import DRSpec
+    from rl.env import PoseEnv
+    from rl.teacher import Fixed
+
+    law = json.loads((Path(__file__).parent / "rl_law.json").read_text())
+    on, off = (PoseEnv(num_envs=8, law=law, dr=DRSpec(on=False), seed=2, teacher=Fixed(0.5), obs_bias=b) for b in (True, False))
+    for e in (on, off):
+        e.reset(seed=2)
+    for _ in range(40):
+        a = np.full((8, 6), 0.2)
+        o1, *_ = on.step(a)
+        o0, *_ = off.step(a)
+    assert np.abs(o1[:, 4:6]).max() > 0 and (o0[:, 4:6] == 0).all()
+    np.testing.assert_array_equal(np.delete(o1, [4, 5], 1), np.delete(o0, [4, 5], 1))  # nothing else differs

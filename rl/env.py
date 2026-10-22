@@ -55,7 +55,7 @@ class PoseEnv(gym.vector.VectorEnv):
     def __init__(self, num_envs: int = 64, law: dict | None = None, dr: DRSpec = DRSpec(), seed: int = 0, nthread: int = 1,
                  episode_s: float = EPISODE, teacher=None, action: str = "pose", tilt: dict | None = None,
                  hold: str = "zoh", policy_hz: int = POLICY_HZ, reward: dict | None = None, enc: bool = True,
-                 expo: float = 1.0):
+                 expo: float = 1.0, obs_bias: bool = True):
         """action "rate": a moves the held setpoint by a·RATE_BOX/POLICY_HZ boxes a step (clipped to the box; the
         executed action = the setpoint / BOX); "delta": the setpoint is the encoders' pose (rl/encoder.py, as the
         host has it) + a·DELTA_BOX boxes (clipped likewise); "tilt": the named ablation (rl/tilt.py: a 2-D tilt rate about the ball's pivot, integrated every
@@ -121,7 +121,7 @@ class PoseEnv(gym.vector.VectorEnv):
         self.single_observation_space = gym.spaces.Box(-np.inf, np.inf, (O.ACTOR + O.CRITIC,), np.float32)
         self.action = action
         self.held, self.sp = np.zeros((B, 6)), np.tile(self.base, (B, 1))  # sp: the last setpoint (the hold's start)
-        self.expo = float(expo)
+        self.expo, self.obs_bias = float(expo), obs_bias  # obs_bias False: the filter's bias channel zeroed (an ablation)
         self.reward = Reward(**(reward or {}))  # rl/reward.py: its terms summed over live env-steps (rl/diag.py drains them)
         self.terms, self.nterm = np.zeros(len(TERMS)), 0
         if action == "tilt":
@@ -288,7 +288,7 @@ class PoseEnv(gym.vector.VectorEnv):
         o = np.zeros((len(idx), O.ACTOR + O.CRITIC), np.float32)
         t_now = self.tick0[idx] * self.tick
         enc = (unit(self.enc.pose(idx, self.ep.level[idx])), self.enc.age(idx, t_now)) if self.enc_obs else None
-        O.actor(o, self.kf, idx, self.hist[idx], t_now, self.acts[idx], enc)
+        O.actor(o, self.kf, idx, self.hist[idx], t_now, self.acts[idx], enc, self.obs_bias)
         pose = self.S[idx][:, 1:7]  # joint order, SI
         pose_off = np.empty((len(idx), 6))
         pose_off[:, POSE_OF_JOINT] = pose / SI[POSE_OF_JOINT]

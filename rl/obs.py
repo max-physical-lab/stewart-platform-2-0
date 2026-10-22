@@ -26,14 +26,14 @@ CRITIC = 33
 AHEAD = (0.0, 0.1, 0.2, 0.4)  # s
 
 
-def actor(o: np.ndarray, kf, idx, hist: np.ndarray, t_now: np.ndarray, acts: np.ndarray, enc=None) -> None:
+def actor(o: np.ndarray, kf, idx, hist: np.ndarray, t_now: np.ndarray, acts: np.ndarray, enc=None, bias: bool = True) -> None:
     """o[:, :ACTOR] for envs idx; hist (k, H, 4) [stamp, arrival, x, y] (arrival 0: empty); acts (k, A, 6); enc
     (pose / box (k, 6), age s (k, 6)) or None (zeros)."""
     ok = kf.ok[idx]
     x = kf.x[idx]
     o[:, 0:2] = np.where(ok[:, None], x[:, :, 0] / 100, 0)
     o[:, 2:4] = np.where(ok[:, None], x[:, :, 1] / 500, 0)
-    o[:, 4:6] = np.where(ok[:, None], x[:, :, 2] / 500, 0)
+    o[:, 4:6] = np.where(ok[:, None], x[:, :, 2] / 500, 0) if bias else 0  # bias False: the ablation (zeros)
     o[:, 6] = np.where(ok, np.sqrt(np.maximum(kf.P[idx, 0, 0], 0)) / 10, 0)
     o[:, 7] = ok
     have = hist[:, :, 1] > 0
