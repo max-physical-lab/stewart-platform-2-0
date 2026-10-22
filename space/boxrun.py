@@ -1,7 +1,7 @@
 """RL's certified pose box (space/box.py) over processes, and its asset: web/assets/box.json, of the motion
 space it was certified in (its spaceSignature: a consumer that finds another refuses it, `load`).
 
-    uv run python -m space.boxrun [--axes x,y,z,roll,pitch] [--limit 25,25,25,12,12] [--cover] [--workers n]
+    uv run python -m space.boxrun [--axes x,y,z,roll,pitch] [--limit 8,8,5,15,15 (box.py LIMIT)] [--cover] [--workers n]
 
 The unit of work is a node, not a cell: a layer's base-lattice corners not yet known go out to the workers
 in even chunks (each checked once in the whole run; neighbouring cells share 2^(n-1) of their corners, so
@@ -28,7 +28,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .box import AXES, COVER, DEPTH, Closer, base, certify_box, need, pose_of, why
+from .box import AXES, COVER, DEPTH, LIMIT, Closer, base, certify_box, need, pose_of, why
 from .cores import die_with_parent, workers
 from .project import LADDER
 from .scene import ASSETS
@@ -150,7 +150,7 @@ def load(path: Path = ASSET) -> dict:
 def main(argv=None) -> dict:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--axes", default="x,y,z,roll,pitch")
-    ap.add_argument("--limit", default="25,25,25,12,12")
+    ap.add_argument("--limit", default=",".join(f"{v:g}" for v in LIMIT))
     ap.add_argument("--cover", action="store_true", help="every pose inside a certified ball (default: its own ball)")
     ap.add_argument("--workers", type=int, default=None)
     ap.add_argument("--out", type=Path, default=ASSET)
