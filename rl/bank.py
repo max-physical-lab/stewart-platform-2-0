@@ -134,12 +134,12 @@ def code() -> str:
     return hashlib.sha256(b"".join((HERE / f).read_bytes() for f in LABEL_CODE)).hexdigest()[:16]
 
 
-def stamp(law: dict) -> dict:
-    """What the labels depend on: the authority (the law's drive, frame and the region), the ball, the label code.
-    Not the law's own stamp: that hashes the fit's whole import closure, so an unrelated commit there would void
-    a bank whose every label is unchanged."""
+def stamp(law: dict, code_hash: str | None = None) -> dict:
+    """What the labels depend on: the authority (the law's drive, frame and the region), the ball, the label code
+    (code_hash: the one the labels were made with; default the code now). Not the law's own stamp: that hashes the
+    fit's whole import closure, so an unrelated commit there would void a bank whose every label is unchanged."""
     return json.loads(json.dumps({"authority": vars(authority(law)), "ball": vars(ball_of(law)), "box": BOX.tolist(),
-                                  "code": code()}))
+                                  "code": code() if code_hash is None else code_hash}))
 
 
 def load(path: Path = OUT, law: dict | None = None) -> tuple[Levels, np.ndarray, str]:
@@ -169,14 +169,15 @@ def main(argv=None) -> None:
     lv = draw(rng, a.n, rng.uniform(a.d[0], a.d[1], a.n), DURATION, hold_out=tuple(a.hold_out))
     au, ball = authority(law), ball_of(law)
     t0 = time.time()
+    c = code()  # once: the parts' key and the stamp name the code that labelled (an edit mid-run changes neither)
     key = digest({"levels": np.concatenate([np.ravel(v).astype(float) for v in vars(lv).values()]),
                   "au": np.array(list(vars(au).values())), "ball": np.array(list(vars(ball).values())),
-                  "code": np.frombuffer(code().encode(), np.uint8)})
+                  "code": np.frombuffer(c.encode(), np.uint8)})
     parts = a.o.parent / f"{a.o.stem}.parts" / key  # resumable: rerun the same command after a stop
     m = label(lv, au, ball, a.j, parts=parts)
     arrays = {**vars(lv), "m": m}
     h = digest(arrays)
-    np.savez_compressed(a.o, **arrays, hash=h, stamp=json.dumps(stamp(law)))
+    np.savez_compressed(a.o, **arrays, hash=h, stamp=json.dumps(stamp(law, c)))
     meta = {"n": a.n, "d": a.d, "seed": a.seed, "hold_out": a.hold_out, "authority": vars(au), "ball": vars(ball),
             "law": law["inputs"], "hash": h, "wall_s": round(time.time() - t0, 1),
             "feasible": [float(np.mean(m[:, 0] >= 0)), float(np.mean(m[:, 1] >= 0))],
@@ -184,7 +185,7 @@ def main(argv=None) -> None:
             "mc_pct": np.percentile(m[:, 1], [5, 25, 50, 75, 95]).round(1).tolist()}
     a.o.with_suffix(".json").write_text(json.dumps(meta, indent=1))
     print(json.dumps(meta))
-    shutil.rmtree(parts.parent)
+    shutil.rmtree(parts.parent, ignore_errors=True)
 
 
 if __name__ == "__main__":

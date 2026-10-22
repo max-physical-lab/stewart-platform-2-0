@@ -57,7 +57,7 @@ def certified(path: Path = CERTIFIED) -> np.ndarray:
     from space.boxrun import load
 
     if not path.exists():
-        raise RuntimeError(f"no {path.name}: `npm run space` certifies it (space.boxrun)")
+        raise RuntimeError(f"no {path.name}: `uv run python -m space.boxrun` certifies it")
     d = load(path)  # its motion space is the assets' (signature)
     if d.get("wall") != "fast" or not d.get("own") or "assumed" not in d:
         raise RuntimeError(f"{path.name}: certified on wall {d.get('wall')!r}, own {d.get('own')!r}: the shield needs the fast "

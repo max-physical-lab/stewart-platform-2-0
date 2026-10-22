@@ -46,6 +46,13 @@ def targets(rng: np.random.Generator, n: int, prev: np.ndarray) -> np.ndarray:
     return np.where(kind[:, None] == 0, corner, np.where(kind[:, None] == 1, one, opp))
 
 
+def hold_setpoint(ring: np.ndarray, tick0: np.ndarray, per: int, sp: np.ndarray) -> None:
+    """Each env's setpoint sp (B, 6) into its own ring row for its next `per` ticks."""
+    rows = np.arange(len(sp))
+    for j in range(per):
+        ring[rows, (tick0 + j) % RING] = sp
+
+
 def measure(law: dict, envs: int = 256, seconds: float = 10.0, seed: int = 0, hold=(0.3, 1.0), family: str = "pose") -> dict:
     rng = np.random.default_rng(seed)
     c, (jq, jx) = constants(law), frame(law)
@@ -69,14 +76,14 @@ def measure(law: dict, envs: int = 256, seconds: float = 10.0, seed: int = 0, ho
             sp = np.clip(read + np.clip((tgt - read) / DELTA_BOX, -1, 1) * DELTA_BOX, -1, 1)
         else:
             sp = tgt
-        for j in range(per):
-            ring[:, (tick0 + j) % RING] = base + sp * BOX
+        hold_setpoint(ring, tick0, per, base + sp * BOX)
         drive(ring, tick0, per, SUBSTEPS, tick, base, np.zeros((envs, 2)), jq, jx, q, qd, delay, c["kp"] * ep.drive[:, 0],
               c["kv"] * ep.drive[:, 1], c["vcap"], c["amax"], c["dw"], c["acc_t"], c["brk_t"], c["minv"], ep.drive[:, 2].copy(),
               ep.drive[:, 3].copy(), c["g"], c["n_gear"], c["j0"], POSE_OF_JOINT, SI, m_pose, out, load, *no_reads(envs))
         tick0 += per
-        off = (q @ jx.T) / SI  # the plate's pose off the base (mm, deg), pose order
-        worst = np.maximum(worst, np.abs(off))
+        plate = np.empty((envs, per * SUBSTEPS, 6))  # every substep's (the plate's trackers' targets), pose order (mm, deg)
+        plate[..., POSE_OF_JOINT] = out[..., :6] / SI[POSE_OF_JOINT]
+        worst = np.maximum(worst, np.abs(plate - base).max(1))
     ratio = worst.max(0) / np.where(CERT > 0, CERT, np.inf)
     over = worst.max(0) / np.where(BOX > 0, BOX, np.inf)
     return {"cert": CERT.tolist(), "shrink": SHRINK.tolist(), "box": BOX.tolist(), "plate_max": worst.max(0).round(3).tolist(),

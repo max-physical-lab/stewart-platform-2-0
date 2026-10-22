@@ -1,6 +1,7 @@
 """rl/: the reduced drive (rl/cascade.py, rl/fit.py drive_law) against the plant's drive (host/dynamics.py, balance/plant.py)."""
 
 import json
+from pathlib import Path
 
 import numpy as np
 
@@ -57,3 +58,29 @@ def test_gravity_is_the_moving_weight():
     _, fr, _ = _law()
     fz = float(np.asarray(fr["g_q"]) @ np.asarray(fr["jq"])[:, 2])
     assert 4.3 < abs(fz) < 15.97
+
+
+def test_overshoot_holds_each_envs_own_setpoint():
+    """rl/overshoot.py: env i's ring rows carry env i's setpoint (not the last env's for all)."""
+    from rl.drivekern import RING
+    from rl.overshoot import hold_setpoint
+
+    ring = np.zeros((3, RING, 6))
+    sp = np.arange(18.0).reshape(3, 6)
+    hold_setpoint(ring, np.full(3, 5, np.int64), 4, sp)
+    for e in range(3):
+        assert np.array_equal(ring[e, 5:9], np.tile(sp[e], (4, 1)))
+
+
+def test_bank_stamps_the_code_that_labelled(monkeypatch, tmp_path):
+    """rl/bank.py main: the code hash read once at the start names both the parts and the stamp (an edit to the label
+    code during a long labelling does not stamp the old labels with the new code)."""
+    import rl.bank as B
+
+    law = json.loads((Path(__file__).parent / "rl_law.json").read_text())
+    calls = iter(["c-start", "c-edited"])
+    monkeypatch.setattr(B, "code", lambda: next(calls))
+    monkeypatch.setattr(B.L, "load", lambda *a, **k: law)
+    monkeypatch.setattr(B, "label", lambda lv, *a, **k: np.zeros((len(lv), 2)))
+    B.main(["--n", "4", "-j", "1", "-o", str(tmp_path / "b.npz")])
+    assert json.loads(str(np.load(tmp_path / "b.npz")["stamp"]))["code"] == "c-start"
