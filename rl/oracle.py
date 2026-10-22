@@ -11,7 +11,7 @@ translating with acceleration a_p obeys (m(1+k)·ẍ = −m·g_eff·n − m·a_p
 - an impulse Δv at the ball's centre (the env's: m·Δv over one substep, rl/forcing.py) makes it slide, and friction
   turns it into rolling at Δv/(1 + k) (the angular momentum about the contact point): the plan sees Δv/(1 + k)
   horizontally from the step it lands (the short slip in between left out; in the air, no contact to roll on: the
-  whole Δv); a vertical Δv is a hop, which spans the causal pieces it outlasts;
+  whole Δv until it lands, then Δv/(1 + k)); a vertical Δv is a hop, which spans the causal pieces it outlasts;
 - no slip: |ẍ| ≤ μ·g_eff/k (a 16-gon around it), soft: a slack costed SLIP mm of margin per mm/s² (a push the
   plate cannot cancel within friction makes the ball slide: physics, not infeasibility); g_eff ≤ 0 or an upward kick is a hop (2Δv_z/g): the plate has no
   hold on the ball then (its horizontal motion is a_d·(1+k) alone);
@@ -42,6 +42,8 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.optimize import linprog
 from scipy.sparse import coo_matrix
+
+from .hop import flights as hop_flights
 
 G = 9806.65  # mm/s²
 DT = 0.02  # s: the oracle's grid (the levels are averaged onto it from rl/disturb.py `series`)
@@ -74,6 +76,7 @@ class Ball:
     k: float = 0.4
     mu: float = 0.4
     R: float = 140.0  # mm: the plate's radius (where the ball leaves it)
+    e: float = 0.8  # restitution on the plate (balance/ball.py): a hop is a train of bounces τ0·(1 + e + e² …)
 
 
 def _ties(b: int) -> list[tuple[str, int, int, float]]:
@@ -108,30 +111,31 @@ def grid(acc: np.ndarray, kick: np.ndarray, rate: float, dt: float = DT):
     return acc[: T * per].reshape(T, per, 3).mean(1), kick[: T * per].reshape(T, per, 3).sum(1)
 
 
-def airborne(kz: np.ndarray, dt: float = DT) -> np.ndarray:
-    """(T,) the steps the ball is in the air after the upward kicks kz (T,) mm/s: 2·Δv_z/g from each."""
-    hop = np.zeros(len(kz), bool)
-    for t in np.flatnonzero(kz > 0):
-        hop[t: t + int(np.ceil(2 * kz[t] / G / dt)) + 1] = True
-    return hop
+def flights(kick: np.ndarray, ball: Ball, dt: float = DT, other: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """rl/hop.py flights with this ball and gravity."""
+    return hop_flights(kick, ball.k, ball.e, dt, G, other)
 
 
 def solve(acc: np.ndarray, kick: np.ndarray, x0, v0, au: Authority, ball: Ball, dt: float = DT, init: dict | None = None,
-          handover: int | None = None, air: np.ndarray | None = None):
+          handover: int | None = None, air: np.ndarray | None = None, land: np.ndarray | None = None):
     """Margin m (mm) and the plan for one level on the oracle grid: acc (T, 3) mm/s², kick (T, 3) mm/s; init: the
     plate's state to start from ({n, p, q, w} (2,) each; default level and still, w the rate before step 0); air (T,)
-    the steps still in the air from kicks before step 0 (rl/oracle.py causal: a hop spans its pieces)."""
+    the steps still in the air from kicks before step 0, land (T, 2) mm/s their landings' share (rl/oracle.py causal: a
+    hop spans its pieces)."""
     T = len(acc)
     init = init or {k: np.zeros(2) for k in ("n", "p", "q", "w")}
     lim = {"n": np.sin(np.radians(au.cap)), "p": np.asarray(au.P), "q": np.asarray(au.V), "w": np.asarray(au.W)}
     init = {k: np.clip(v, -lim[k], lim[k]) for k, v in init.items()}  # a piece's start from the last's end: within the
     #   bounds the solver met only to its tolerance
     geff = G - acc[:, 2]
-    hop = (geff <= 0) | airborne(kick[:, 2], dt) | (np.zeros(T, bool) if air is None else air)  # an upward kick: in the air
+    other = (geff <= 0) | (np.zeros(T, bool) if air is None else air)
+    flying, conv = flights(kick, ball, dt, other)
+    hop = other | flying  # an upward kick: in the air
     c = (~hop).astype(float)  # the plate's hold on the ball
     ad = np.where(hop[:, None], acc[:, :2] * (1 + ball.k), acc[:, :2])
     # the rolling share of a kick at the centre (docstring); in the air there is no contact to roll on: the whole Δv
-    kick = np.c_[np.where(hop[:, None], kick[:, :2], kick[:, :2] / (1 + ball.k)), kick[:, 2:]]
+    kh = np.where(hop[:, None], kick[:, :2], kick[:, :2] / (1 + ball.k)) + conv
+    kick = np.c_[kh + (0.0 if land is None else land), kick[:, 2:]]
     # variables: per axis j: x, v, n, p, q (T+1 each), w, a (T each); then m
     nS, nU = T + 1, T
     off = {}
@@ -255,8 +259,9 @@ def causal(cont: np.ndarray, push: np.ndarray, kick: np.ndarray, x0, v0, au: Aut
         known_push = np.where(_push_known(push, b)[:, None], push, 0.0)
         acc = cont + known_push
         k = np.where((np.arange(T) < b)[:, None], kick, 0.0)
-        air = airborne(np.where(np.arange(T) < a, kick[:, 2], 0.0), dt)[a:]  # a hop from before this piece goes on
-        r = solve(acc[a:], k[a:], x, v, au, ball, dt, state, handover=b - a, air=air)
+        before = np.where((np.arange(T) < a)[:, None], kick, 0.0)  # a hop from before this piece goes on, lands in it
+        air_all, conv_all = flights(before, ball, dt)
+        r = solve(acc[a:], k[a:], x, v, au, ball, dt, state, handover=b - a, air=air_all[a:], land=conv_all[a:])
         if not np.isfinite(r["m"]):
             return {"m": float("nan"), "pieces": len(cuts) - 1}
         n_seg = b - a

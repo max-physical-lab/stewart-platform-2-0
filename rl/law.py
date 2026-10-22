@@ -51,8 +51,9 @@ def machine(override: dict | None) -> dict:
     return {"servo": o, "j0": None}
 
 
-def inputs(mach: dict | None = None, ball: str = "golf", assets: Path = ASSETS) -> str:
-    """The stamp: sha256 over the machine's files, its overrides, the ball and the fit's code."""
+def inputs(mach: dict | None = None, ball: str = "golf", assets: Path = ASSETS, fit: dict | None = None) -> str:
+    """The stamp: sha256 over the machine's files, its overrides, the ball, the fit's code and settings (fit: {seeds,
+    duration}: they change the corrections, so a law of 3 seeds is not one of 2), the region."""
     h = hashlib.sha256()
     for name in INPUTS:
         h.update(name.encode())
@@ -61,7 +62,14 @@ def inputs(mach: dict | None = None, ball: str = "golf", assets: Path = ASSETS) 
     h.update(ball.encode())
     h.update(code().encode())
     h.update(region.source())  # the region's content, not just its code: the fit's excitation spans it
+    if fit is not None:
+        h.update(json.dumps(fit, sort_keys=True).encode())
     return h.hexdigest()[:16]
+
+
+def fit_settings(law: dict) -> dict:
+    """The fit's settings a law was made with (its stamp hashes them)."""
+    return {"seeds": law.get("seeds"), "duration": law.get("duration")}
 
 
 def load(path: Path = LAW, check: bool = True) -> dict:
@@ -69,11 +77,11 @@ def load(path: Path = LAW, check: bool = True) -> dict:
     if not path.exists():
         raise RuntimeError(f"no {path}: run `uv run python -m rl.fit`")
     law = json.loads(path.read_text())
-    if check and law["inputs"] != (now := inputs(law.get("machine"), law["ball"])):
+    if check and law["inputs"] != (now := inputs(law.get("machine"), law["ball"], fit=fit_settings(law))):
         raise RuntimeError(f"{path.name} was fitted on inputs {law['inputs']}, its machine files, overrides and the fit's "
                            f"code hash to {now}: run `uv run python -m rl.fit` (a refit machine needs a refit RL model)")
-    if check and law.get("excite") != region.excite().tolist():  # the excitation is the region's (OVER × CERT), not the
-        # shield's box: a SHRINK-only change keeps the law
+    if check and law.get("excite") != region.excite().tolist():  # the excitation is the region's (OVER × cert()), not
+        # the shield's box: SP2_SHRINK keeps the law (editing SHRINK_A in region.py changes the fit's code, so not that)
         raise RuntimeError(f"{path.name} was fitted under excitation {law.get('excite')}, this region's is "
                            f"{region.excite().tolist()} (rl/region.py excite): run `uv run python -m rl.fit`")
     return law

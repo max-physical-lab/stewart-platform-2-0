@@ -148,18 +148,59 @@ def test_each_axis_has_its_own_authority():
     assert solve(ay, z, [0, 0], [0, 0], au, GRIP)["m"] < 0
 
 
-def test_a_kick_in_the_air_is_the_whole_dv_and_a_hop_spans_the_pieces():
-    """Horizontal Δv during a hop does not roll (no contact): the whole Δv. airborne(): 2·Δv_z/g from each upward kick."""
-    from rl.oracle import airborne
+def test_a_kick_moves_the_ball_as_in_the_env():
+    """The oracle's kick physics against rl/env.py's MuJoCo ball (golf, plate held, DR off), kick (300, 0, kz) mm/s:
+    the soft contact takes up to ~50 mm/s up (no hop; rolling at Δv/(1 + k) at once), a hop keeps the whole Δv and
+    the bounces turn it to rolling. Horizontal speed (mm/s) after the kick, oracle vs env."""
+    import json
+    from pathlib import Path
 
-    kz = np.zeros(100)
-    kz[10] = 0.5 * G * 0.1  # in the air 0.1 s
-    n = int(np.ceil(2 * kz[10] / G / DT))
-    air = airborne(kz)
-    assert np.flatnonzero(air).tolist() == list(range(10, 10 + n + 1))
-    z, k = np.zeros((150, 3)), np.zeros((150, 3))
-    k[0, 0], k[0, 2] = 300.0, 1000.0  # up and sideways at once
-    on = solve(z, k, [0, 0], [0, 0], FAST, GRIP)
-    k2 = k.copy()
-    k2[0, 2] = 0.0  # the same sideways kick on the plate: rolls at Δv/(1 + k)
-    assert on["v"][1, 0] > solve(z, k2, [0, 0], [0, 0], FAST, GRIP)["v"][1, 0] * 1.3
+    from rl.disturb import Levels
+    from rl.dr import DRSpec
+    from rl.env import PoseEnv
+
+    kzs = [0.0, 1e-3, 1.0, 50.0, 200.0, 500.0]
+    lv = Levels.empty(len(kzs))
+    lv.imp_t[:, 0] = 1.0
+    lv.imp_dv[:, 0] = [(300.0, 0.0, kz) for kz in kzs]
+    lv.x0[:] = (-120.0, 0.0)
+
+    class Each:
+        def sample(self, k, rng=None):
+            return lv.take(np.arange(k) % len(kzs)), np.arange(k) % len(kzs)
+
+        def report(self, *a):
+            pass
+
+    law = json.loads((Path(__file__).parent / "rl_law.json").read_text())
+    e = PoseEnv(num_envs=len(kzs), law=law, dr=DRSpec(on=False), seed=0, teacher=Each(), enc=False)
+    e.reset(seed=0)
+    da, qa = 1 + e.models[0].nq + 6, 1 + 6
+    v, z = [], []
+    for _ in range(150):  # 1.5 s at 100 Hz
+        e.step(np.zeros((len(kzs), 6)))
+        v.append(e.S[:, da] * 1e3)
+        z.append(e.S[:, qa + 2] * 1e3)
+    v, z = np.array(v), np.array(z)
+    held = Authority.iso(cap=1e-6, W=1e4, Wdot=1e7, P=0.0, V=0.0, A=0.0)
+    for i, kz in enumerate(kzs):
+        kick = np.zeros((80, 3))
+        kick[50] = (300.0, 0.0, kz)
+        r = solve(np.zeros((80, 3)), kick, [-120.0, 0.0], [0.0, 0.0], held, Ball())
+        hopped = (z[100:140, i] - z[95, i]).max() > 1.0
+        assert hopped == bool(r["hop"].any()), (kz, hopped)
+        for dt_s in (0.12, 0.21, 0.42):  # env row 99 + 100·dt is t = 1 + dt; oracle state 50 + dt/DT is t = 1 + dt
+            assert abs(r["v"][50 + round(dt_s / DT), 0] - v[99 + round(dt_s * 100), i]) < 35.0, (kz, dt_s)
+        assert abs(r["v"][-1, 0] - v[-1, i]) < 0.03 * 214.3, kz
+
+
+def test_a_hop_outlasts_its_piece():
+    """flights() of the kicks before a causal cut: the bounce train and its conversion run on past the cut (rl/oracle.py
+    causal hands them to the next piece as air and land)."""
+    from rl.oracle import flights
+
+    kick = np.zeros((60, 3))
+    kick[10] = (300.0, 0.0, 500.0)  # τ0 0.10 s, bounces to ~0.5 s: 25 steps
+    hop, conv = flights(kick, Ball())
+    assert hop[10:35].all() and not hop[35:].any() and not hop[:10].any()
+    assert conv[15:, 0].sum() < 0 and np.isclose(conv[:, 0].sum(), -300.0 * 0.4 / 1.4, rtol=1e-6)

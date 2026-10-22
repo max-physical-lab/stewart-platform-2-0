@@ -159,15 +159,16 @@ class OverlapPPO(PPO):
         while self.num_timesteps < total_timesteps:
             nxt = bufs[(k + 1) % 2]
             err: list[BaseException] = []
+            now = self.num_timesteps  # the steps this update has: read before the collector counts on (schedules resume exactly)
             t = threading.Thread(target=self._collect_into, args=(freeze(), nxt, err))  # θ as this update begins
             t.start()
             self.rollout_buffer = bufs[k % 2]
-            self._update_current_progress_remaining(self.num_timesteps, total_timesteps)
+            self._update_current_progress_remaining(now, total_timesteps)
             if isinstance(self.lr_schedule, LinearLR):
-                self.lr_schedule.at(self.num_timesteps)
+                self.lr_schedule.at(now)
             self.train()
             floor_std(self.policy, self.std_floor)
-            anneal_std(self.policy, self.std_anneal, self.num_timesteps)
+            anneal_std(self.policy, self.std_anneal, now)
             if isinstance(self.lr_schedule, AdaptiveLR):
                 self.lr_schedule.update(self.logger.name_to_value.get("train/approx_kl"))
             t.join()

@@ -103,3 +103,27 @@ def test_the_versioned_box_is_shrink_as_and_refused_in_another_motion_space(tmp_
     (tmp_path / "box.json").write_text(json.dumps(d))
     with pytest.raises(RuntimeError, match="another motion space"):
         certified(tmp_path / "box.json")
+
+
+def test_the_region_refuses_a_short_excitation_and_shrink_a_elsewhere(monkeypatch, tmp_path):
+    """excite() below the region raises; SHRINK_A outside its own box (another file, or the interim region) raises unless
+    SP2_SHRINK gives one; the caches follow SP2_* as they are when called."""
+    import rl.region as R
+
+    monkeypatch.setattr(R, "EXCITE", np.full(6, 0.5))
+    with pytest.raises(RuntimeError, match="does not span"):
+        R.excite()
+    other = tmp_path / "box.json"
+    other.write_text(R.BOX_FILE.read_text() + "\n")  # the same box, other bytes: not the file SHRINK_A was measured in
+    monkeypatch.setenv("SP2_BOX", str(other))
+    with pytest.raises(RuntimeError, match="another"):
+        R.shrink()
+    monkeypatch.setenv("SP2_SHRINK", "0.5,0.5,0.5,0.5,0.5,1")
+    assert np.allclose(R.box(), R.cert() * [0.5, 0.5, 0.5, 0.5, 0.5, 1])
+    monkeypatch.delenv("SP2_SHRINK")
+    monkeypatch.setenv("SP2_REGION", "interim")
+    with pytest.raises(RuntimeError, match="interim"):
+        R.shrink()
+    monkeypatch.delenv("SP2_REGION")
+    monkeypatch.delenv("SP2_BOX")
+    assert np.allclose(R.box(), R.cert() * R.SHRINK_A)
