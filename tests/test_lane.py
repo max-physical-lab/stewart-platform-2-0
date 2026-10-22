@@ -228,7 +228,8 @@ def test_a_job_waits_while_the_available_memory_would_fall_under_the_floor(tmp_p
     the available memory rises (a training run ended) and it runs. A job that fits runs at once."""
     avail = tmp_path / "avail"
     avail.write_text("2.5\n")
-    e = env(tmp_path, 8, "0.5") | {"SP2_LANE_FLOOR_GB": "2", "SP2_PLAT_AVAIL_GB": "", "SP2_PLAT_AVAIL_FILE": str(avail)}
+    e = env(tmp_path, 8, "0.5") | {"SP2_LANE_FLOOR_GB": "2", "SP2_PLAT_AVAIL_GB": "", "SP2_PLAT_AVAIL_FILE": str(avail),
+                                   "SP2_LANE_MEMHINT_S": "1"}  # the long-wait hint after 1 s (300)
     job = lambda n: subprocess.Popen(["sh", str(LANE), str(n), "sh", "-c", f"touch {tmp_path}/ran{n}"], env=e,
                                      stderr=subprocess.PIPE, text=True)
     one = job(1)  # 0.5 GB: 2.5 − 0.5 = 2.0, at the floor
@@ -239,7 +240,8 @@ def test_a_job_waits_while_the_available_memory_would_fall_under_the_floor(tmp_p
     avail.write_text("3.0\n")
     assert two.wait(10) == 0 and (tmp_path / "ran2").exists()
     err = stderr(two)
-    assert err.count("waiting for memory") == 1 and "2.5 GB available" in err, err
+    assert err.count("lane: waiting for memory") == 1 and "2.5 GB available" in err, err
+    assert err.count("still waiting for memory after") == 1 and "/usr/bin/time -l" in err, err  # once, with how to measure -m
     assert not list((tmp_path / "lane" / "queue").iterdir())
 
 

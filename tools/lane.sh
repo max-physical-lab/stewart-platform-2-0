@@ -225,7 +225,10 @@ while :; do
     elif [ -z "$said_mem" ]; then
       if [ "$swapping" = 1 ]; then echo "lane: waiting for memory: the machine is paging (tools/plat.sh plat_swapping)" >&2
       else echo "lane: waiting for memory: $n slots ($(awk -v n="$n" 'BEGIN { print n / 2 }') GB) with $avail GB available would leave under the $floor GB floor (SP2_LANE_FLOOR_GB)" >&2; fi
-      said_mem=1
+      said_mem=1 mem0=$(date +%s)
+    elif [ "$said_mem" = 1 ] && [ $(($(date +%s) - mem0)) -ge "${SP2_LANE_MEMHINT_S:-300}" ]; then  # 2026-10-23: two jobs sat 24 min on a guessed -m
+      echo "lane: still waiting for memory after $(($(date +%s) - mem0)) s ($n slots = $(awk -v n="$n" 'BEGIN { print n / 2 }') GB asked, $avail GB available, floor $floor GB): if -m is a guess, measure a process (/usr/bin/time -l: maximum resident set size) and resubmit with it" >&2
+      said_mem=2
     fi
   elif [ -z "$said" ]; then
     echo "lane: waiting for $n of $N slots ($p × $gb GB; $spare free)" >&2
