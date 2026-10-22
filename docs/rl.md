@@ -105,6 +105,8 @@ uv run python -m rl.fidelity                          # 縮減模型 vs 全機
 | 動作族 delta：設定點＝編碼器姿態 + a·0.25 盒 | 機械臂常用的 delta 位置動作（相對量測位置，非相對上一個設定點：既有的 rate 族是設定點的一步積分器） | `action: delta` | pose |
 | σ 依排程退火（σ0 → σ1，線性） | Eschmann et al. 2024（RA-L）的遞減探索噪聲、Andrychowicz et al. 2021（ICLR, *What Matters in On-Policy RL*）：精密控制後期要低噪聲 | `std_anneal: [σ0, σ1, steps]` | 關 |
 | SAC 的目標熵 | Haarnoja et al. 2018（自動熵調整）；低維連續控制上 off-policy 常較精細 | `algo: sac`、`target_entropy` | auto |
+| 動作 expo 曲線 sign(u)·\|u\|^p | 使用者觀察：易關要細、難關才要大範圍；RC 遙控器的 expo：同一個 σ 在平靜時只是小抖動，±1 仍是全範圍 | `expo: p`（2、3） | 1 |
+| 狀態相依 σ(s) 頭（PPO） | 平靜時安靜、危機時大膽；不是 gSDE（o2 崩過）；夾在 [0.02, 0.5] 盒防塌防爆 | `std_head: true` | 關 |
 | 粉紅噪聲（低優先） | Eberhard et al. 2023（ICLR）：在 off-policy 驗證，PPO 未驗證 | `noise_beta` | 關 |
 
 ## 數字（2026-10-21）

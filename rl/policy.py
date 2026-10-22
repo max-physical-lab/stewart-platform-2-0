@@ -17,22 +17,24 @@ from pathlib import Path
 import numpy as np
 
 from .obs import ACTOR, A, H, actor as actor_obs
-from .region import BOX, DELTA_BOX, INTERIM, unit
+from .region import BOX, DELTA_BOX, INTERIM, expo, unit
 
 
 class Actor:
     def __init__(self, layers: list[tuple[np.ndarray, np.ndarray]], act: str = "tanh", law: str | None = None, out: str = "clip",
-                 box=None, hz: int = 100, hold: str = "zoh", enc: bool = True, action: str = "pose", tilt: dict | None = None):
+                 box=None, hz: int = 100, hold: str = "zoh", enc: bool = True, action: str = "pose", tilt: dict | None = None,
+                 expo: float = 1.0):
         """law: the stamp of the RL law it was trained on (rl/law.py); out: the head's squashing, "clip" (PPO's mean,
         clipped by the env) or "tanh" (SAC's deterministic action)."""
         self.layers, self.act, self.law, self.out = layers, act, law, out
         self.box = BOX.copy() if box is None else np.asarray(box, float)  # the region it was trained in (rl/region.py)
         self.hz, self.hold, self.enc = int(hz), hold, enc  # decision rate, setpoint hold, encoders seen (rl/env.py ablations)
-        self.action, self.tilt = action, tilt  # its action family (rl/env.py; only "pose" deploys)
+        self.action, self.tilt, self.expo = action, tilt, float(expo)  # its action family and expo (rl/env.py)
 
     def env_kw(self) -> dict:
         """The rl/env.py PoseEnv arguments it was trained under (the benchmark plays it in the same env)."""
-        return {"action": self.action, "tilt": self.tilt, "hold": self.hold, "policy_hz": self.hz, "enc": self.enc}
+        return {"action": self.action, "tilt": self.tilt, "hold": self.hold, "policy_hz": self.hz, "enc": self.enc,
+                "expo": self.expo}
 
     def __call__(self, obs: np.ndarray) -> np.ndarray:
         x = obs[..., :self.layers[0][0].shape[1]]  # the actor's part (the env appends the critic's)
@@ -44,7 +46,7 @@ class Actor:
 
     def save(self, path: Path) -> None:
         path.write_text(json.dumps({"law": self.law, "act": self.act, "out": self.out, "box": self.box.tolist(), "hz": self.hz,
-                                    "hold": self.hold, "enc": self.enc, "action": self.action, "tilt": self.tilt,
+                                    "hold": self.hold, "enc": self.enc, "action": self.action, "tilt": self.tilt, "expo": self.expo,
                                     "layers": [[W.tolist(), b.tolist()] for W, b in self.layers]}))
 
     @classmethod
@@ -52,7 +54,7 @@ class Actor:
         d = json.loads(Path(path).read_text())
         return cls([(np.array(W), np.array(b)) for W, b in d["layers"]], d["act"], d.get("law"), d.get("out", "clip"),
                    d.get("box", INTERIM.tolist()), d.get("hz", 100), d.get("hold", "zoh"),
-                   d.get("enc", False), d.get("action", "pose"), d.get("tilt"))  # older: interim, 100 Hz, held, no encoders
+                   d.get("enc", False), d.get("action", "pose"), d.get("tilt"), d.get("expo", 1.0))  # older: interim, 100 Hz, held, no encoders
 
     def check(self, law: dict) -> Actor:
         """Refused unless trained on this law (the machine it will drive: rl/law.py's stamp)."""
@@ -117,7 +119,7 @@ class RLPose:
     def __call__(self, t: float, est: dict) -> np.ndarray:
         j = self.count % self.per
         if j == 0:
-            a = self.actor(self.obs(t, est).astype(np.float64))[0]
+            a = expo(self.actor(self.obs(t, est).astype(np.float64))[0], self.actor.expo)
             if self.actor.action == "delta":  # off the encoders' pose, as rl/env.py: the executed action is the setpoint
                 if self.reads is None:
                     raise RuntimeError("a delta actor sets off the encoders' pose and the host gave it no reads")

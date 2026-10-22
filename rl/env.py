@@ -29,7 +29,7 @@ from mujoco import rollout  # pyright: ignore[reportAttributeAccessIssue]  # the
 
 from balance.camera import Camera
 
-from . import law as L, obs as O
+from . import law as L, obs as O, region as R
 from .cascade import constants
 from .disturb import Levels
 from .dr import DRSpec, adr, episode, episode_each, physics
@@ -53,7 +53,8 @@ class PoseEnv(gym.vector.VectorEnv):
 
     def __init__(self, num_envs: int = 64, law: dict | None = None, dr: DRSpec = DRSpec(), seed: int = 0, nthread: int = 1,
                  episode_s: float = EPISODE, teacher=None, action: str = "pose", tilt: dict | None = None,
-                 hold: str = "zoh", policy_hz: int = POLICY_HZ, reward: dict | None = None, enc: bool = True):
+                 hold: str = "zoh", policy_hz: int = POLICY_HZ, reward: dict | None = None, enc: bool = True,
+                 expo: float = 1.0):
         """action "rate": a moves the held setpoint by a·RATE_BOX/POLICY_HZ boxes a step (clipped to the box; the
         executed action = the setpoint / BOX); "delta": the setpoint is the encoders' pose (rl/encoder.py, as the
         host has it) + a·DELTA_BOX boxes (clipped likewise); "tilt": the named ablation (rl/tilt.py: a 2-D tilt rate about the ball's pivot, integrated every
@@ -119,6 +120,7 @@ class PoseEnv(gym.vector.VectorEnv):
         self.single_observation_space = gym.spaces.Box(-np.inf, np.inf, (O.ACTOR + O.CRITIC,), np.float32)
         self.action = action
         self.held, self.sp = np.zeros((B, 6)), np.tile(self.base, (B, 1))  # sp: the last setpoint (the hold's start)
+        self.expo = float(expo)
         self.reward = Reward(**(reward or {}))  # rl/reward.py: its terms summed over live env-steps (rl/diag.py drains them)
         self.terms, self.nterm = np.zeros(len(TERMS)), 0
         if action == "tilt":
@@ -187,7 +189,7 @@ class PoseEnv(gym.vector.VectorEnv):
         raw = np.asarray(actions, float)
         if not np.isfinite(raw).all():
             raise ValueError(f"non-finite actions in envs {np.flatnonzero(~np.isfinite(raw).all(1)).tolist()}")
-        a = np.clip(raw, -1.0, 1.0)
+        a = R.expo(np.clip(raw, -1.0, 1.0), self.expo)  # the action's expo curve (rl/region.py; 1: none)
         clip = np.abs(raw - a).sum(1)  # what the shield cut (every family pays it)
         B, c = self.num_envs, self.c
         if self.action == "tilt":
