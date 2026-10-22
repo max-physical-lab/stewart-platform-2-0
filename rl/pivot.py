@@ -4,9 +4,10 @@ A tilt about the pose origin slides the plate under the ball by c·Δθ (c = the
 lateral jerk on the ball with every tilt change. In the pivot frame the action's rotation turns the plate about the
 pivot c = [0, 0, top + (1 + k)·r] (the plate's top, the ball's radius and k: geometry, rl/env.py; no controller), and
 its translation is the pivot's own: pose = (rot, t + (I − R(rot))·c). A coordinate change: invertible, all six
-channels free, the same shield box (in the pose frame) after it. The delta family's only: its steps integrate, so every
-pose of the box is reachable (tests/test_rl_pivot.py); the pose family's cube would not cover the box (a pose at an x edge
-with a tilt needs |a_x| > 1). Units: offsets off the base, mm and deg, pose order.
+channels free, the same shield box (in the pose frame) after it, the shift taken at the box-clipped rotation (`delta`:
+at the tilt limit the pivot does not slide). The delta family's only: its steps integrate, so every pose of the box is
+reachable (tests/test_rl_pivot.py); the pose family's cube would not cover the box (a pose at an x edge with a tilt
+needs |a_x| > 1). Units: offsets off the base, mm and deg, pose order.
 """
 
 from __future__ import annotations
@@ -40,7 +41,11 @@ def to_pivot(pose: np.ndarray, c: np.ndarray) -> np.ndarray:
     return np.concatenate([pose[:, :3] - shift(pose[:, 3:], c), pose[:, 3:]], 1)
 
 
-def delta(read: np.ndarray, a: np.ndarray, step: np.ndarray, c: np.ndarray) -> np.ndarray:
+def delta(read: np.ndarray, a: np.ndarray, step: np.ndarray, c: np.ndarray, box: np.ndarray) -> np.ndarray:
     """The delta family in the pivot frame: (k, 6) pose offsets of the setpoint `a` steps (each axis `step`, mm/deg)
-    off the read pose (k, 6), the step taken in pivot coordinates."""
-    return to_pose(to_pivot(read, c) + a * step, c)
+    off the read pose (k, 6), the step taken in pivot coordinates. The shift (I − R)·c is the box-clipped rotation's
+    (`box` (6,): the shield's, mm/deg): at the tilt limit the pivot does not slide; the rotation is returned unclipped and
+    the shield's clip (rl/env.py, rl/policy.py) then cuts rotation and translation, charging what it cut."""
+    piv = to_pivot(read, c) + a * step
+    rot = np.clip(piv[:, 3:], -box[3:], box[3:])
+    return np.concatenate([piv[:, :3] + shift(rot, c), piv[:, 3:]], 1)

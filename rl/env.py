@@ -200,7 +200,7 @@ class PoseEnv(gym.vector.VectorEnv):
             if self.action in ("rate", "delta"):
                 want = (self.held + a * RATE_BOX / self.hz if self.action == "rate" else
                         unit(self.enc.pose(np.arange(B), self.ep.level)) + a * DELTA_BOX if not self.pivot_frame else
-                        unit(pivot.delta(self.enc.pose(np.arange(B), self.ep.level), a, DELTA_BOX * self.box, self.pivot)))
+                        unit(pivot.delta(self.enc.pose(np.arange(B), self.ep.level), a, DELTA_BOX * self.box, self.pivot, self.box)))
                 self.held = np.clip(want, -1.0, 1.0)
                 clip += np.abs(want - self.held).sum(1)
                 a = self.held.copy()
