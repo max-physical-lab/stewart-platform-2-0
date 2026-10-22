@@ -7,7 +7,8 @@ optimises the deterministic policy directly by zero-order search on its weights.
 (−regret against the oracle, or the episode return); no controller enters it.
 
   directions   antithetic θ ± ν·s_l·δ (δ ~ N(0, I)), N per iteration, only the last `--layers` layers; s_l is layer
-               l's weight std at the start (the bias shares it)
+               l's weight std at the start (the bias shares it); ν fixed (--noise) or calibrated so the action moves
+               --action-rms (boxes) RMS on the start's own states (calibrate)
   objective    the mean over a fixed training set (TRAIN levels, mc ≥ 0, not the benchmark's evalset, not the held-out
                family), each level with its own DR draws for every direction and iteration (Tasks: common random numbers; the
                held-out set's draws its own)
@@ -38,6 +39,7 @@ from .policy import Actor
 from .regret import paired, realized, scores
 
 SEED = 2026
+KEEP = 4096  # observations kept for the noise's calibration
 TRAIN_SEED, HELD_SEED = 1000, 1001  # the sets' DR draws: each its own, neither the benchmark's (rl/frontier.py 999)
 RESUMABLE = ("iters", "threads", "envs")  # what a resume may change
 
@@ -62,12 +64,15 @@ class Tasks(Serve):
 
 
 class Batch:
-    """Many actors in one env: env i plays actors[task // n] (its task: env.ids, rl/env.py)."""
+    """Many actors in one env: env i plays actors[task // n] (its task: env.ids, rl/env.py); `keep`: a list that
+    gathers a sample of the observations (every 8th row, up to KEEP) for the noise's calibration."""
 
-    def __init__(self, env, actors: list[Actor], n: int):
-        self.env, self.actors, self.n = env, actors, n
+    def __init__(self, env, actors: list[Actor], n: int, keep: list | None = None):
+        self.env, self.actors, self.n, self.keep = env, actors, n, keep
 
     def __call__(self, obs: np.ndarray) -> np.ndarray:
+        if self.keep is not None and sum(map(len, self.keep)) < KEEP:
+            self.keep.append(obs[::8].copy())
         k = np.maximum(self.env.ids, 0) // self.n % len(self.actors)
         out = np.zeros((len(obs), 6))
         for j in np.unique(k):
@@ -94,6 +99,20 @@ def scale(layers, last: int) -> np.ndarray:
     return np.concatenate([np.full(W.size + b.size, W.std()) for W, b in layers[-last:]])
 
 
+def calibrate(actor, theta, s, obs: np.ndarray, target: float, nu0: float = 0.02, k: int = 8) -> float:
+    """ν whose perturbations θ ± ν·s·δ move the actor's action by `target` RMS (boxes) on the observed states (the
+    noise in the action space it acts in, not in weight units: Gillen 2021's calibration of ES on a trained actor).
+    Two secant steps on the RMS's near-linear growth in ν."""
+    base = actor(theta)(obs)
+    rng = np.random.default_rng(SEED)
+    d = rng.standard_normal((k, len(theta)))
+    nu = nu0
+    for _ in range(2):
+        rms = float(np.sqrt(np.mean([(actor(theta + nu * s * di)(obs) - base) ** 2 for di in d])))
+        nu *= target / max(rms, 1e-12)
+    return nu
+
+
 def update(theta, s, deltas, rp, rm, b: int, alpha: float) -> np.ndarray:
     """ARS-t: the top b of N directions by max(r+, r−), normalized by their scores' std."""
     top = np.argsort(-np.maximum(rp, rm))[:b]
@@ -109,9 +128,9 @@ def objective(mc: np.ndarray, srv: Tasks, kind: str) -> np.ndarray:
     return -(m - realized(r[:, 0], r[:, 1])) if kind == "regret" else srv.ret
 
 
-def play(actors, lv: Levels, law, kw, threads: int, envs: int, seed: int) -> Tasks:
+def play(actors, lv: Levels, law, kw, threads: int, envs: int, seed: int, keep: list | None = None) -> Tasks:
     srv = Tasks(lv, len(actors), seed)
-    run(lambda env: Batch(env, actors, srv.n), lv, law, threads, min(envs, len(srv.levels)), seed, srv=srv, **kw)
+    run(lambda env: Batch(env, actors, srv.n, keep), lv, law, threads, min(envs, len(srv.levels)), seed, srv=srv, **kw)
     return srv
 
 
@@ -136,8 +155,9 @@ def main(argv=None) -> None:
     ap.add_argument("--iters", type=int, default=30)
     ap.add_argument("--dirs", type=int, default=32)
     ap.add_argument("--top", type=int, default=16)
-    ap.add_argument("--alpha", type=float, default=0.02)
-    ap.add_argument("--noise", type=float, default=0.02)
+    ap.add_argument("--alpha", type=float, help="the step (default ν: ARS's α ≈ ν, both in s_l units)")
+    ap.add_argument("--noise", type=float, default=0.02, help="ν in weight-std units (when --action-rms is not given)")
+    ap.add_argument("--action-rms", type=float, help="calibrate ν to move the action this RMS (boxes) instead")
     ap.add_argument("--layers", type=int, default=2)
     ap.add_argument("--train", type=int, default=128)
     ap.add_argument("--held", type=int, default=128)
@@ -180,9 +200,12 @@ def main(argv=None) -> None:
     if not ref.exists():  # the start actor and the LQR on the held-out set (fixed draws: paired with every iterate)
         from .baselines import LQR
         lqr = run(LQR, lh, law, a.threads, min(a.envs, len(ho)), HELD_SEED, srv=Tasks(lh, 1, HELD_SEED))
-        ref.write_text(json.dumps({"start": play([start], lh, law, kw, a.threads, a.envs, HELD_SEED).result.tolist(),
-                                   "lqr": lqr.result.tolist()}))
-    R = {k: np.array(v) for k, v in json.loads(ref.read_text()).items()}
+        keep: list = []
+        st0 = play([start], lh, law, kw, a.threads, a.envs, HELD_SEED, keep).result
+        nu = calibrate(actor, base, s, np.concatenate(keep)[:KEEP], a.action_rms) if a.action_rms else a.noise
+        ref.write_text(json.dumps({"start": st0.tolist(), "lqr": lqr.result.tolist(), "noise": nu}))
+    R = {k: np.array(v) for k, v in json.loads(ref.read_text()).items() if k != "noise"}
+    nu = float(json.loads(ref.read_text())["noise"])
     if best is None:  # the start is the iterate to beat
         best = {"it": 0, "held_regret": scores(mh, R["start"][:, 0], R["start"][:, 1], R["start"][:, 2], BINS)["regret"]["mean"]}
         start.save(a.run / "actor.json")
@@ -193,17 +216,17 @@ def main(argv=None) -> None:
     for it in range(it0, a.iters):
         t0 = time.perf_counter()
         d = np.random.default_rng((SEED, it)).standard_normal((a.dirs, len(theta)))
-        pert = [actor(theta + sg * a.noise * s * di) for di in d for sg in (1.0, -1.0)]
+        pert = [actor(theta + sg * nu * s * di) for di in d for sg in (1.0, -1.0)]
         srv = play(pert, lt, law, kw, a.threads, a.envs, TRAIN_SEED)
         r = objective(mt, srv, a.objective).reshape(len(pert), len(tr)).mean(1)
-        theta = update(theta, s, d, r[0::2], r[1::2], a.top, a.alpha)
+        theta = update(theta, s, d, r[0::2], r[1::2], a.top, a.alpha or nu)
         held = play([actor(theta)], lh, law, kw, a.threads, a.envs, HELD_SEED).result
         sc = scores(mh, held[:, 0], held[:, 1], held[:, 2], BINS)
         vs = {k: paired(mh, lev(held), lev(R[k])) for k in ("start", "lqr")}
         row = {"it": it + 1, "train_mean": float(r.mean()), "train_best": float(r.max()), "held_regret": sc["regret"]["mean"],
                "held_rms_benign": sc["rms_classes"]["benign"], "survival": float(held[:, 0].mean()),
                **{f"vs_{k}": [v["mean"], *v["ci"]] for k, v in vs.items()},
-               "step_norm": float(np.linalg.norm((theta - base) / s)), "wall_s": round(time.perf_counter() - t0, 1)}
+               "step_norm": float(np.linalg.norm((theta - base) / s)), "noise": nu, "wall_s": round(time.perf_counter() - t0, 1)}
         if row["held_regret"] < best["held_regret"]:
             best = row
             actor(theta).save(a.run / "actor.json")
