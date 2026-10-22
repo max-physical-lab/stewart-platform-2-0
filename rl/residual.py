@@ -29,7 +29,7 @@ from source.jitcache import fresh
 from .kernels import RING, ball_accel
 from .kf import correct, predict
 from .policy import RLPose, expo
-from .region import ROOT, frame, setpoint, unit
+from .region import ROOT, box as region_box, frame, setpoint, unit
 
 fresh(__file__)
 
@@ -95,8 +95,9 @@ def res_ticks(r0, r1, box, base, tick0, per, tick, k, kf_lag, expd, ring, fq, fn
     clip(u + r·RES_SCALE) into ring (r from r0 to r1 over the step). st (B, 7): a, ie, w, hold; last: its clock (nan:
     unset, dt 0). K (B, 4): each env's gains (rl/gain.py tunes them). u: each env's last tick's u (boxes); charge: the
     shield's cut per tick, averaged; log (B, per, 7): the estimate it used (ok, pos, vel, bias). mode (MODE): 0 the box
-    clips u and the setpoint; 1 also anti-windup (the Balancer's tilt state set to the clipped setpoint's tilt:
-    balance/ctlkernel.py executed); 2 no clip (the host's Balance mode). fc (3,): the region's pivot (rl/region.py frame;
+    clips u and the setpoint; 1 also anti-windup (the Balancer's tilt state set to the tilt of its own command u as the
+    box clipped it, not the composed setpoint's: the residual stays additive, Silver et al. 2018; balance/ctlkernel.py
+    executed); 2 no clip (the host's Balance mode). fc (3,): the region's pivot (rl/region.py frame;
     0: the pose frame): u and the setpoint are in its coordinates."""
     B, H = r1.shape[0], hist.shape[1]
     x, ok = kfa[0], kfa[3]
@@ -150,7 +151,7 @@ def res_ticks(r0, r1, box, base, tick0, per, tick, k, kf_lag, expd, ring, fq, fn
             for i in range(2):
                 log[e, j, 1 + i], log[e, j, 3 + i], log[e, j, 5 + i] = x[e, i, 0], x[e, i, 1], x[e, i, 2]
             f = (j + 1) / per
-            ex_r, ex_p, ex_y = 0.0, 0.0, 0.0
+            ex_r, ex_p, ex_y, aw_r, aw_p = 0.0, 0.0, 0.0, 0.0, 0.0
             piv = fc[0] != 0.0 or fc[1] != 0.0 or fc[2] != 0.0
             for i in range(6):
                 pi = pose[e, i] - _shift(pose[e, 3], pose[e, 4], pose[e, 5], fc, i) if piv and i < 3 else pose[e, i]
@@ -163,16 +164,16 @@ def res_ticks(r0, r1, box, base, tick0, per, tick, k, kf_lag, expd, ring, fq, fn
                 charge[e] += abs(want - sp) / per
                 ring[e, ti % RING, i] = base[i] + sp * box[i]
                 if i == 3:
-                    ex_r = sp * box[i]
+                    ex_r, aw_r = sp * box[i], ui * box[i]
                 elif i == 4:
-                    ex_p = sp * box[i]
+                    ex_p, aw_p = sp * box[i], ui * box[i]
                 elif i == 5:
                     ex_y = sp * box[i]
             if piv:  # the setpoint's translation in the pose frame: + (I − R)·c at its rotation
                 for i in range(3):
                     ring[e, ti % RING, i] += _shift(ex_r, ex_p, ex_y, fc, i)
-            if mode == 1 and ok[e]:
-                executed(st[e, 0:2], st[e, 4:6], ex_r, ex_p, k)
+            if mode == 1 and ok[e]:  # the LQR's own command as the box let it through (the residual is not its state)
+                executed(st[e, 0:2], st[e, 4:6], aw_r, aw_p, k)
         if kf_lag <= 0:
             last_sp = ring[e, (tick0[e] + per - 1) % RING]
             expd[e, 0], expd[e, 1] = last_sp[3], last_sp[4]
@@ -243,7 +244,8 @@ class RLResidual(RLPose):
             self.r0, self.r1 = (self.r1 if self.actor.hold == "foh" else a), a
         self.u = np.clip(unit(self.bal(t, est)), -1.0, 1.0)
         self.target = setpoint(compose(self.u, self.r0 + (self.r1 - self.r0) * ((j + 1) / self.per)))
-        if est["ok"]:  # anti-windup (res_aw; a no-op otherwise): the tilt the shield let through, as the env's tick
-            self.bal.executed(self.target[3], self.target[4])
+        if est["ok"]:  # anti-windup (res_aw; a no-op otherwise): its own command's tilt as the box let it through
+            b = region_box()
+            self.bal.executed(self.u[3] * b[3], self.u[4] * b[4])
         self.count += 1
         return self.target

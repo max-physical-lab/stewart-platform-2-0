@@ -41,7 +41,7 @@ from .forcing import apply
 from .kernels import FRAMES, expose, pose_ticks, truth
 from .kf import Batch
 from .model import POSE_OF_JOINT, SI, SUBSTEPS, ball_of, build, home_qpos, start_state
-from .region import DELTA_BOX, box, over, setpoint, unit
+from .region import DELTA_BOX, box_of, over, setpoint, unit
 from .residual import RES_FAMILIES, Residual
 from .reward import TERMS, Reward
 from .teacher import Fixed
@@ -82,7 +82,7 @@ class PoseEnv(gym.vector.VectorEnv):
         self.sspec = mujoco.mjtState.mjSTATE_FULLPHYSICS
         self.cspec = int(mujoco.mjtState.mjSTATE_CTRL | mujoco.mjtState.mjSTATE_XFRC_APPLIED)
         self.xcol = m.nu + 6 * m.body("ball").id
-        self.base, self.box = np.asarray(lw["base"], float), box()
+        self.base, self.box = np.asarray(lw["base"], float), box_of(lw)
         pl, self.ball = lw["plate"], ball_of(lw)
         self.center, self.top, self.R, self.rb = np.asarray(pl["center"], float), float(pl["top"]), float(pl["radius"]), self.ball.radius * 1e3
         rig = json.loads((L.ASSETS / "rig.json").read_text())
@@ -295,6 +295,6 @@ class PoseEnv(gym.vector.VectorEnv):
         pose = self.S[idx][:, 1:7]  # joint order, SI
         pose_off = np.empty((len(idx), 6))
         pose_off[:, POSE_OF_JOINT] = pose / SI[POSE_OF_JOINT]
-        O.critic(o, pos, (pos - self.prev[idx]) * self.hz, pose_off - self.base, self.box, self.ep, idx, self.ep.drive[idx],
+        O.critic(o, pos, (pos - self.prev[idx]) * self.hz, unit(pose_off - self.base), self.ep, idx, self.ep.drive[idx],
                  self.lv.take(idx), t_now, self.ou[idx])
         return o

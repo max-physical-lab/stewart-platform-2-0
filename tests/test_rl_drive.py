@@ -141,3 +141,16 @@ def test_the_drive_fit_does_not_depend_on_the_worker_count(monkeypatch):
     one = F.fit_drive(copy.deepcopy(drv), [y], workers=1)["corr"]
     two = F.fit_drive(copy.deepcopy(drv), [y], workers=2)["corr"]
     assert one == two
+
+
+def test_the_speed_cap_is_the_f5_speed_the_machine_sends():
+    """drive_law's vcap is the servo's cap on the machine: the F5 speed field wired() sends (RPM_MAX), not the field's
+    range (SPEED_RPM)."""
+    import inspect
+
+    from balance.servo import RPM
+    from host import machine
+
+    _, _, law = _law()
+    assert law["drive"]["vcap"] == machine.RPM_MAX * RPM < machine.SPEED_RPM * RPM
+    assert '"speed": RPM_MAX' in inspect.getsource(machine.wired)

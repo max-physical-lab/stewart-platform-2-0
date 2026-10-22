@@ -51,12 +51,13 @@ def actor(o: np.ndarray, kf, idx, hist: np.ndarray, t_now: np.ndarray, acts: np.
         o[:, c:c + 12] = aux
 
 
-def critic(o: np.ndarray, pos, vel, pose_off, box, ep, idx, drive_s, lv, t_now, ou) -> None:
-    """o[:, ACTOR:] for envs idx; lv the envs' levels (rows idx), ou their OU states."""
+def critic(o: np.ndarray, pos, vel, pose_u, ep, idx, drive_s, lv, t_now, ou) -> None:
+    """o[:, ACTOR:] for envs idx; pose_u the plate's offset in boxes in the region's coordinates (rl/region.py unit:
+    a pivot frame's pure tilt reads 0 on x, y); lv the envs' levels (rows idx), ou their OU states."""
     c = ACTOR
     o[:, c:c + 2] = pos / 100
     o[:, c + 2:c + 4] = vel / 500
-    o[:, c + 4:c + 10] = pose_off / np.where(box > 0, box, np.inf)  # an axis held at home: 0
+    o[:, c + 4:c + 10] = pose_u  # (an axis held at home: 0)
     o[:, c + 10:c + 12] = ep.level[idx] / 1.5
     o[:, c + 12] = ep.latency[idx] / 0.04
     o[:, c + 13] = ep.noise_px[idx]

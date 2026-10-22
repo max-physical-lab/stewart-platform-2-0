@@ -205,6 +205,8 @@ def main(argv=None) -> None:
         print(json.dumps({k: v["regret"] for k, v in out.items()}), flush=True)
     loop.lqr = json.loads(base.read_text())["lqr"].get("levels")  # the pairing's other side (same levels, draws)
     loop.lqrn = json.loads(base.read_text()).get("lqr_native", {}).get("levels")
+    if loop.lqrn is None:
+        print(f"warning: {base} predates lqr_native: no pairing against it (delete it to recompute)", flush=True)
     ck = run.checkpoint()
     if cfg.get("algo", "ppo") == "sac":
         from stable_baselines3 import SAC
