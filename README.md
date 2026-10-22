@@ -11,7 +11,7 @@
 
 ```bash
 uv sync                # Python 3.13 環境（build123d / OCP / numpy）
-npm run assets         # 全部生成物，依序 build（STEP → model.glb/collision.npz/catalog/rig/stewart.xml/meshes，~2 min）→ servo（伺服擬合，space 的 envelope、contacts 建 Plant 時要讀 servo.json）→ space（關節與夥伴範圍、動作空間極值與 home、MJCF 極限、平衡器在 home 的傾斜上限、抬升／側移界、Return 打擊片、接觸對）→ delivery（F5 送達抖動）；重工作走雲端：`bash tools/cloud-run.sh HEAD 'npm run assets' web/assets design/out`（felix 已退役；下列時間是舊 felix 6 workers 量測，約 ~60 min：space ~56 min、delivery ~3 min）；背景跑
+npm run assets         # 全部生成物，依序 build（STEP → model.glb/collision.npz/catalog/rig/stewart.xml/meshes，~2 min）→ servo（伺服擬合，space 的 envelope、contacts 建 Plant 時要讀 servo.json）→ space（關節與夥伴範圍、動作空間極值與 home、MJCF 極限、平衡器在 home 的傾斜上限、抬升／側移界、Return 打擊片、接觸對）→ delivery（F5 送達抖動）；重工作走 lane：`sh tools/lane.sh 6 npm run assets`（本機）或 `sh tools/felix-run.sh 6 HEAD 'npm run assets' web/assets design/out`（felix）；下列時間是舊 felix 6 workers 量測，約 ~60 min：space ~56 min、delivery ~3 min）；背景跑
 npm run test:changed   # 合併閘：node 全部 + 距離 1 的 pytest（重的走雲端）；全套 npm test 不跑，除非使用者要求（規則 8）
 npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作頁）、/replay.html（回放頁）、/（agent 的唯讀頁）
 ```

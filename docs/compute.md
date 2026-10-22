@@ -4,10 +4,10 @@
 
 ## 分工
 
-- **oscar** 只跑即時 `twin`（port 8710）、RTF／計時量測與輕工作，保持不被搶 CPU，所以 RTF 在這裡量才乾淨。重工作不放 oscar。
-- **重工作**（`npm run space`／`assets`／`delivery`、`space.audit`、battery、研究掃描、未標 `timing` 的 pytest 扇出）一律走雲端：經 `tools/lane.sh` 自動轉發（單一工作），或經主 session 的 `tools/cloud-batch.sh` 佇列（多個工作，「開機→灌滿→關機」）。
-- `SP2_LOCAL=1` 是唯一的本機 opt-out（RTF／計時量測必設：host.perf、timeline）；`timing` 測試、伺服器指令永遠本機。
-- 預算：**總花費的手動上限，沒有時間概念**（使用者 2026-10-20 取消每日預算、改手動上調，首期 $30；2026-10-21：花費用總計，全部都算，不分日、不分期）。總花費＝AWS 帳單（Cost Explorer 的 usage、未扣 credit；EC2 運算、EC2-Other（EBS、傳輸）、VPC（公網 IPv4）；專案首日 `CLOUD_BILL_START` 起到昨天 0:00 UTC 為止，昨天還在補帳）＋ 之後的 ledger 估算（各箱自己的費率＋停機磁碟），`tools/cloud-bill.sh`；帳單快取 `~/.cache/sp2-cloud/billed`，至多每 6 h 問一次（每次約 $0.01）。ledger 與帳單在兩者都完整的日子吻合（10-19：ledger 9.33 h、帳單 9.338 spot 小時、$0.633/h）。`sh tools/cloud-budget.sh` 看總花費／上限／餘額，`set <$>` 調上限，`refresh` 立刻重問帳單；上限存在 `~/.cache/sp2-cloud/budget`（`<上限>`）。總花費到上限即拒開，工作不退回本機（`SP2_ALLOW_LOCAL=1` 才在本機跑）；AWS Budgets 月預算 $30（`tools/cloud.env` 的 `CLOUD_BUDGET`）會寄信到 max970228@gmail.com。
+- **oscar（M4 Air，10 核 16 GB）與 felix（M3 Air，8 核 16 GB，常駐）都是滿載、記憶體閘控的 lane**（使用者 2026-10-23：兩台可 24 h 全載，只要記憶體不爆）。**重工作**（`npm run space`／`assets`／`delivery`、`space.audit`、battery、研究掃描、未標 `timing` 的 pytest 扇出）由呼叫者挑一台：先 `sh tools/where.sh`（兩台的空槽、可用 GB、load、在跑的 lane 工作與其他吃記憶體的 process；felix 連不上就說連不上，不重試），oscar 本機用 `sh tools/lane.sh <n> <指令>`，felix 用 `sh tools/felix-run.sh [-m GB] <n> <ref> '<指令>' [路徑…]`（見〈felix〉）。兩邊的 lane 都是同一支 `tools/lane.sh`：記憶體閘不只看自己的槽，也看機器真正還剩多少（RL 訓練、Claude session 這些 lane 外的 process 同樣吃記憶體）。
+- **雲端預設關閉**，只留給正式 RL 階段（使用者 2026-10-23）：`tools/lane.sh` 與 `npm run test:changed` 只有 `SP2_CLOUD=1`（`test:changed` 另有 `--remote`）才轉發雲端，其餘一律本機；`cloud-run.sh`／`cloud-batch.sh` 本來就是明確呼叫。下面雲端各節保留作參考，不是預設路徑。
+- RTF／計時量測一律 `sh tools/rtf.sh <cmd>`（見下，等安靜機器；`SP2_LOCAL=1` 由它設）；`timing` 測試、伺服器指令永遠本機。
+- 預算（只在動用雲端時才有意義）：**總花費的手動上限，沒有時間概念**（使用者 2026-10-20 取消每日預算、改手動上調，首期 $30；2026-10-21：花費用總計，全部都算，不分日、不分期）。總花費＝AWS 帳單（Cost Explorer 的 usage、未扣 credit；EC2 運算、EC2-Other（EBS、傳輸）、VPC（公網 IPv4）；專案首日 `CLOUD_BILL_START` 起到昨天 0:00 UTC 為止，昨天還在補帳）＋ 之後的 ledger 估算（各箱自己的費率＋停機磁碟），`tools/cloud-bill.sh`；帳單快取 `~/.cache/sp2-cloud/billed`，至多每 6 h 問一次（每次約 $0.01）。ledger 與帳單在兩者都完整的日子吻合（10-19：ledger 9.33 h、帳單 9.338 spot 小時、$0.633/h）。`sh tools/cloud-budget.sh` 看總花費／上限／餘額，`set <$>` 調上限，`refresh` 立刻重問帳單；上限存在 `~/.cache/sp2-cloud/budget`（`<上限>`）。總花費到上限即拒開，工作不退回本機（`SP2_ALLOW_LOCAL=1` 才在本機跑）；AWS Budgets 月預算 $30（`tools/cloud.env` 的 `CLOUD_BUDGET`）會寄信到 max970228@gmail.com。
 
 ## `tools/lane.sh`
 
@@ -15,19 +15,21 @@
 sh tools/lane.sh [-m GB] <n> <指令…>
 ```
 
-這台的重工作 lane（npm run space／assets、模擬、battery、診斷腳本、pytest…）：n = 它跑幾個載入模擬堆疊的 process（匯出成它的 SP2_WORKERS；pytest -n 2 算 2）；**載入模擬堆疊的 process 一律走 lane，單檔 pytest 也是**（2026-10-19 七個 agent 各在 lane 外跑 pytest -n 2，16 GB 爆掉、連 Claude 一起被殺）。複合指令包 `sh -c '…'`。
+這台的重工作 lane（npm run space／assets、模擬、battery、診斷腳本、pytest…；**預設本機**，`SP2_CLOUD=1` 才轉發雲端）：n = 它跑幾個載入模擬堆疊的 process（匯出成它的 SP2_WORKERS；pytest -n 2 算 2）；**載入模擬堆疊的 process 一律走 lane，單檔 pytest 也是**（2026-10-19 七個 agent 各在 lane 外跑 pytest -n 2，16 GB 爆掉、連 Claude 一起被殺）。複合指令包 `sh -c '…'`。
 
-**槽數與容量**（由記憶體定）：lane 共 RAM − 6 GB，切成半 GB 的槽（SP2_LANE_SLOTS，預設 2·(RAM − 6)，但本機（無 SP2_LANE_CPU）上限 8 槽 = 4 GB，`SP2_LANE_CAP` 可改；一個工作佔 ⌈2·n·GB⌉ 槽。GB = 每個 process 的峰值：`-m GB` 指定，否則 SP2_LANE_GB，否則看呼叫者的 checkout（$PWD）：HEAD 有 balance/visual.py 取 1（plant 不含 visual meshes，含相機的即時 session 峰值 0.66–0.73 GB，含 meshes 時 1.5–1.6 GB，`footprint` 量），否則取 3（3d3dc1f 之前的分支每個 process 2.1–2.6 GB，或不在 checkout 裡）。槽 = /tmp/sp2-lane-gb/<i>.lock（lockf，崩潰或被殺即釋放），nice 10。
+**槽數與容量**（由記憶體定）：lane 共 RAM − `SP2_LANE_RESERVE` GB（預設 4：系統與 session 留的），切成半 GB 的槽（SP2_LANE_SLOTS，預設 2·(RAM − reserve)，16 GB 的 Mac 是 24 槽；原本的 8 槽上限已移除，`SP2_LANE_CAP` 設了才封頂，測試用）；一個工作佔 ⌈2·n·GB⌉ 槽。GB = 每個 process 的峰值：`-m GB` 指定，否則 SP2_LANE_GB，否則看呼叫者的 checkout（$PWD）：HEAD 有 balance/visual.py 取 1（plant 不含 visual meshes，含相機的即時 session 峰值 0.66–0.73 GB，含 meshes 時 1.5–1.6 GB，`footprint` 量），否則取 3（3d3dc1f 之前的分支每個 process 2.1–2.6 GB，或不在 checkout 裡）。槽 = /tmp/sp2-lane-gb/<i>.lock（lockf，崩潰或被殺即釋放），nice 10。
+
+**真實記憶體閘**（槽之外再加一道）：槽只數 lane 自己的工作，但機器上還有 lane 外的東西吃記憶體（數小時的 RL 訓練、Claude session）。一個佔 n 槽（n/2 GB）的工作，要「可用記憶體 − n/2 GB ≥ `SP2_LANE_FLOOR_GB`（預設 2）」才放行；否則留在佇列等（同槽不夠的等待），並只印一次原因（`lane: waiting for memory: …`）。可用記憶體是 `plat_availgb`（`tools/plat.sh`）：macOS = `vm_stat` 的 (free + inactive + speculative + purgeable) 頁 × 頁大小，Linux = `/proc/meminfo` 的 MemAvailable；測試用 `SP2_PLAT_AVAIL_GB=<GB>` 或 `SP2_PLAT_AVAIL_FILE=<檔>`（每次呼叫重讀）覆蓋。閘只擋新放行的工作，不動已在跑的；AWS 箱的 lane（`SP2_LANE_MEMGB`／`SP2_LANE_CPU`）自己算記憶體，不套這道。
 
 **排隊**：等待者依到達順序排隊（`$SP2_LANE_DIR/queue`）：最老的一等到槽就拿，較晚的只能用扣掉最老者需求後剩下的（寬工作不會被窄工作餓死）。
 
 **舊 lane 相容**：舊 lane 有人持有時照算（3 GB 槽 /tmp/sp2-lane/<0-9>.lock 每個 6 槽、單鎖 /tmp/sp2-heavy.lock 24 槽）；舊 worktree 裡的舊版 lane.sh 看不到本 lane，所以本 lane 騰不出一個舊工作（6 槽）加上隊首的需求時，守衛（`--guard`，每個 lane 一個、自成 session、由任何工作或等待者啟動、lane 清空 5 s 後退出）佔住舊 lane 的空槽檔，讓舊版看到自己的 lane 已滿；守衛的佔用（`$SP2_LANE_DIR/guard/<i>`）不計入，它從不等鎖（不會死結）。
 
-**預設自動轉發到暖機 AWS 箱**（`tools/lane-remote.sh`）：
-- RTF／計時量測（`mech.sim`、`host.record`、`balance.fidelity` 取時間時、`host.perf`）要在前面加 `SP2_LOCAL=1` 留在本機，別的 CPU 會讓數字失真。
+**`SP2_CLOUD=1` 才轉發到暖機 AWS 箱**（`tools/lane-remote.sh`；`SP2_LOCAL=1` 仍可用且優先，現在是預設行為，只保留計時提示）：
+- RTF／計時量測（`mech.sim`、`host.record`、`balance.fidelity` 取時間時、`host.perf`）用 `tools/rtf.sh`，別的 CPU 會讓數字失真。
 - timing 測試、整套 `npm test`、無檔名或目錄的 pytest 自動留本機。
-- 本機 lane 上限 8 槽（4 GB），超過的工作自動縮 process 數（`SP2_WORKERS` 為縮後值）。
-- 箱未就緒會等它開機，不轉本機。
+- 超過 lane 容量的工作自動縮 process 數（`SP2_WORKERS` 為縮後值）。
+- `SP2_CLOUD=1` 時箱未就緒會等它開機；箱接不下的工作失敗（exit 69），不偷偷落到本機（`SP2_ALLOW_LOCAL=1` 才在本機跑）。
 - copy-back 不覆蓋轉發後本機改過的檔（副本放 `design/out/cloud/<ref>/`）。
 - lane.sh 見計時指令（host.perf、perfmodes、perfsplit、timeline）會提示。
 
@@ -39,7 +41,7 @@ sh tools/lane.sh [-m GB] <n> <指令…>
 
 ## 雲端箱（AWS Graviton）
 
-- `bash tools/cloud-up.sh`：重工作的預設通道（停箱的限制見〈箱子的生命週期〉：`--down` 在有工作時拒絕）。開一台暖機 AWS Graviton（東京 ap-northeast-1，spot c8g.8xlarge，32 vCPU／64 GB；帳號資源記在 `tools/cloud.env`）；已有就沿用。閒置 5 分鐘（`--idle-min`，預設）自動終止，硬上限 240 分鐘（`--max-min`）；`--down` 立刻終止；`--dry-run` 只驗證 launch spec、不花錢。成本約 spot $0.66/小時（8xlarge，32 × $0.020625，`tools/cloud-prices.tsv`）+ EBS/IPv4 約 $0.013/小時 ＝ $0.673/小時。**不要預先開機、不要在 session 開頭跑**：`tools/lane.sh`（所有重工作的入口）與 `npm run test:changed` 預設自動轉送雲端，沒機器時才為這個 job 開（約 40 s boot，一次一台，已有就沿用）。手動測試時開機後立刻用完就 `--down`。
+- `bash tools/cloud-up.sh`：雲端的入口，只在 `SP2_CLOUD=1`／正式 RL 階段才用，不是預設（停箱的限制見〈箱子的生命週期〉：`--down` 在有工作時拒絕）。開一台暖機 AWS Graviton（東京 ap-northeast-1，spot c8g.8xlarge，32 vCPU／64 GB；帳號資源記在 `tools/cloud.env`）；已有就沿用。閒置 5 分鐘（`--idle-min`，預設）自動終止，硬上限 240 分鐘（`--max-min`）；`--down` 立刻終止；`--dry-run` 只驗證 launch spec、不花錢。成本約 spot $0.66/小時（8xlarge，32 × $0.020625，`tools/cloud-prices.tsv`）+ EBS/IPv4 約 $0.013/小時 ＝ $0.673/小時。**不要預先開機、不要在 session 開頭跑**：`tools/lane.sh`（所有重工作的入口）與 `npm run test:changed` 預設自動轉送雲端，沒機器時才為這個 job 開（約 40 s boot，一次一台，已有就沿用）。手動測試時開機後立刻用完就 `--down`。
 - `bash tools/cloud-run.sh <ref|@work> '<指令>' [路徑…]`：把指令送上雲端（`bash tools/cloud-run.sh HEAD 'npm run space' web/assets design/out`）：暖機在就用它，多個工作透過箱上的 `tools/lane.sh`（依 RAM 定槽數）同時跑、各有自己的 worktree＋venv，共用 `~/.cache/sp2-numba`。**沒有跑著的 lane 箱時，先把停著的 lane 箱開回來（`cloud_lane_or_resume`：同一時間只有一個呼叫者在開，其餘等它），只有「完全沒有 lane 箱」才另開一台自己的（跑完終止）；停著的那台開不起來就退 69，不另開**（見下〈箱子的生命週期〉）。程式碼與建置產物走〈資料路徑〉（GitHub／S3，不經 oscar 上行）；工作 detached，ssh 斷了不影響；`@work` = HEAD＋工作樹變更（patch）。結果從 S3 取回 `design/out/cloud/<短 ref>/`。測試指令預設拒絕（標 `timing` 的測試只留在本機），不適合量 RTF／計時。
 - `bash tools/cloud-gc.sh [-n]`：掃殘留的 sp2 標記實例／spot 請求／磁碟。`npm run test:changed -- --remote` 把未標 `timing` 的測試檔送上雲端。`~/.secrets/sp2-cloud.pem` 是 SSH 金鑰。
 - 雲端 linux-aarch64-openblas 的 golden 在箱上錄（見 [`pitfalls.md`](pitfalls.md#cross-platform)）。
@@ -102,6 +104,12 @@ bash tools/cloud-batch.sh list [--running|--done]     run [--slots S] [--keep] [
 
 `balance.montecarlo`、`host.limits`、`host.battery` 接受 `--shard i/k`（0 ≤ i < k）：只做工作清單的第 i、i+k、i+2k… 個（輪流分發，各分片貴賤搭配；清單與 k 無關，Monte Carlo 的試驗先抽完再分，所以 k 個分片＝整個 run）。分片在 `-o` 目錄寫 `montecarlo.i-of-k.json`／`limits.i-of-k.json`／`report.i-of-k.json`（不畫圖、不寫 Markdown）；k 個都回到同一目錄後 `uv run python tools/shardmerge.py <目錄>` 合併成整個 run 的 `montecarlo.json`／`limits.json`+`.md`／`report.json`+`.md`+`bode.png`（缺分片、k 不同、設定不同一律拒絕；wall_s 取最慢的分片）。battery 的 chirp 頻率響應在分片 0。排程器自動分片以這個慣例為準：例 `uv run python -m balance.montecarlo -n 1000 --shard 3/8 -j 16 -o design/out/limits/mc`，8 個分片各自 `-o` 同一個 copy-back 目錄即可。
 
-## 歷史：felix（已退役）
+## felix（2026-10-23 回歸）
 
-felix（M3 Air 常駐機）2026-10-19 起不再是重工作通道，被上面的 AWS 箱取代；它的腳本（`tools/felix-*.sh`、launchd plist、`twin-felix` 預覽）已刪（`git log -- tools/felix-run.sh` 可找回）。`felix-run.sh` 是 cloud-run 的前身；文件裡「felix 上量的」數字是歷史值。
+felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）2026-10-19 退役後於 2026-10-23 回來，是第二條 lane：與 oscar 同一支 `tools/lane.sh`（24 槽、記憶體閘），所以 RL 訓練等 lane 外的 process 也算進它的可用記憶體。即時 `twin` 的家是 felix，現在停著（運算吃緊時不佔記憶體；launchd 不動）。
+
+- `sh tools/felix-run.sh [-m GB] <n> <ref> '<指令>' [路徑…]`：`<ref>` 要是 oscar 上有的 commit。felix 用它的 `oscar` remote（`mainlaptop:project/stewart-platform-2-0`）依 sha 取（取不到才試 origin），建 `/tmp/sp2-run-<sha>-<pid>` worktree，在那裡跑 felix main 的 `tools/lane.sh [-m GB] <n> sh -c '<指令>'`（nice 10；工作的記憶體閘與槽都由 felix 自己的 lane 管），輸出即時串回，結束後把 `<路徑>` 複製回 oscar 的 `design/out/felix/<短 ref>/`（絕不覆蓋原處），worktree 與 ref 清掉。取消（INT/TERM）會殺 felix 上整個 process group。
+- 每次跑之前，felix main（`~/project/stewart-platform-2-0`）乾淨且在 main 就快轉到 oscar 的 main：lane.sh 會把工作交給 main checkout 的那份，這樣 felix 的 lane 隨 main 更新。
+- 建置產物：呼叫者的 `web/assets` 與 felix main 的資產簽名（`space/signature.py` 的 `assets_signature`）相同就把 run worktree 的 `web/assets`、`cad/out` 連到 felix main 的（`SP2_FELIX_ASSETS=ship` 強制改用 `tar | ssh` 傳呼叫者的：會改寫它們的工作，例如 `npm run assets`，必須這樣，否則寫進 felix main）；簽名不同就 `tar | ssh` 傳（macOS openrsync 推不過去）。呼叫者沒有 `web/assets` 就不傳。venv 在 worktree 裡 `uv sync --frozen --group rl`（uv cache 讓它很快），`node_modules` 連到 felix main 的。
+- `sh tools/felix-gc.sh [-n]`：清 felix 上 cleanup 沒到的殘留（沒人持有的 run worktree、`refs/runs/*`、舊鎖）；跑著的 run 持有 `/tmp/sp2-lock-<id>`，不會被掃。`sh tools/where.sh` 同時看兩台的空槽與可用記憶體。
+- 文件裡「felix 上量的」數字（6 workers 等）是 2026-10-19 前量的歷史值；現在的 run 槽就是 lane 的槽。

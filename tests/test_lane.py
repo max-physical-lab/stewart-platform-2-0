@@ -1,7 +1,8 @@
 """tools/lane.sh: a job takes ⌈2·n·GB⌉ half-GB slots; a narrow one starts beside a
 wide one, a job that does not fit waits for its slots, the old lanes count while
 held, GB per process defaults by the caller's checkout, and the job's exit status
-comes back."""
+comes back. Local by default (the cloud only with SP2_CLOUD=1); the slots are the RAM less the reserve; a
+job waits while the available memory would fall under the floor."""
 
 import os
 import subprocess
@@ -17,12 +18,11 @@ LANE = ROOT / "tools" / "lane.sh"
 
 
 def env(tmp: Path, slots: int, gb: str | None = "0.5") -> dict:
-    e = {k: v for k, v in os.environ.items() if not k.startswith("SP2_LANE")}
+    e = {k: v for k, v in os.environ.items() if not k.startswith(("SP2_LANE", "SP2_CLOUD", "SP2_PLAT", "SP2_LOCAL"))}
     e["SP2_LANE_MAIN"] = "1"  # run THIS lane.sh, not the main checkout's copy it would hand over to
-    e |= {"SP2_LOCAL": "1",  # these test the local lane, not the forward to the warm box
-          "SP2_LANE_DIR": str(tmp / "lane"), "SP2_LANE_OLD": str(tmp / "old"),
+    e |= {"SP2_LANE_DIR": str(tmp / "lane"), "SP2_LANE_OLD": str(tmp / "old"),
           "SP2_LANE_LEGACY": str(tmp / "heavy.lock"), "SP2_LANE_SLOTS": str(slots),
-          "SP2_LANE_CAP": str(max(slots, 8)),  # the lane tests use lanes wider than the local cap
+          "SP2_PLAT_AVAIL_GB": "1000",  # the real memory gate has its own tests: here the machine's memory is not the question
           "SP2_LANE_GUARD_TICK": "0.1"}  # the guard's look every 0.1 s (1 s): tests count its passes
     return e | ({"SP2_LANE_GB": gb} if gb else {})
 
@@ -171,11 +171,12 @@ def test_the_jobs_exit_status(tmp_path, code, want):
     assert lane(tmp_path, 2, 1, f"exit {code}").wait(10) == want
 
 
-def test_memory_sets_the_slots(tmp_path):
-    """2·(RAM − 6 GB) half-GB slots, at least 2, at most 8."""
+@pytest.mark.parametrize("reserve", [None, "6", "10"])
+def test_memory_less_the_reserve_sets_the_slots(tmp_path, reserve):
+    """2·(RAM − SP2_LANE_RESERVE GB) half-GB slots (reserve 4 unless set), at least 2, no cap."""
     ram = int(subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True).stdout) // 2**30
-    want = min(max(2 * (ram - 6), 2), 8)  # at most 8 (4 GB): the local lane cannot starve the twin
-    e = {k: v for k, v in env(tmp_path, 0).items() if k != "SP2_LANE_SLOTS"}
+    want = max(2 * (ram - int(reserve or 4)), 2)
+    e = {k: v for k, v in env(tmp_path, 0).items() if k != "SP2_LANE_SLOTS"} | ({"SP2_LANE_RESERVE": reserve} if reserve else {})
     r = subprocess.run(["sh", str(LANE), "99", "sh", "-c", "echo $SP2_WORKERS"], env=e, capture_output=True, text=True)
     assert r.returncode == 0 and f"lane: {want} of {want} slots" in r.stderr and r.stdout.strip() == str(want), r.stderr
 
@@ -189,11 +190,57 @@ def test_a_job_wider_than_the_lane_runs_with_the_processes_that_fit(tmp_path):
         assert f"lane: {taken} of {slots} slots" in r.stderr and "do not fit the lane" in r.stderr
 
 
-def test_an_exported_slot_count_cannot_lift_the_local_cap(tmp_path):
-    """SP2_LANE_SLOTS=40 is held to the 8-slot (4 GB) local lane unless SP2_LANE_CAP moves it."""
-    e = {k: v for k, v in env(tmp_path, 40, "0.5").items() if k != "SP2_LANE_CAP"}
+@pytest.mark.parametrize(("cap", "want"), [(None, "40"), ("6", "6")])
+def test_the_slot_cap_applies_only_when_set(tmp_path, cap, want):
+    """No 8-slot cap any more: SP2_LANE_SLOTS=40 stays 40; SP2_LANE_CAP, when set, holds it."""
+    e = env(tmp_path, 40, "0.5") | ({"SP2_LANE_CAP": cap} if cap else {})
     r = subprocess.run(["sh", str(LANE), "40", "sh", "-c", "echo $SP2_WORKERS"], env=e, capture_output=True, text=True)
-    assert r.returncode == 0 and r.stdout.strip() == "8" and "lane: 8 of 8 slots" in r.stderr, r.stderr
+    assert r.returncode == 0 and r.stdout.strip() == want and f"lane: {want} of {want} slots" in r.stderr, r.stderr
+
+
+def fake_tools(tmp: Path) -> Path:
+    """A copy of lane.sh and plat.sh beside a lane-remote.sh that only leaves a mark (the forward was attempted)."""
+    d = tmp / "tools"
+    d.mkdir()
+    for f in ("lane.sh", "plat.sh"):
+        (d / f).write_text((ROOT / "tools" / f).read_text())
+    (d / "lane-remote.sh").write_text(f'touch "{tmp}/forwarded"\nexit 0\n')
+    return d / "lane.sh"
+
+
+def test_the_lane_is_local_unless_the_cloud_is_asked_for(tmp_path):
+    """Without SP2_CLOUD the job runs here and lane-remote.sh is never called; SP2_CLOUD=1 forwards (the
+    fake forwarder took the job: it did not run here); SP2_LOCAL=1 beats SP2_CLOUD=1."""
+    lane_sh = fake_tools(tmp_path)
+    e = env(tmp_path, 4, "0.5")
+    ran = lambda extra: subprocess.run(["sh", str(lane_sh), "1", "echo", "ran-here"], env=e | extra, cwd=tmp_path,
+                                       capture_output=True, text=True, timeout=30)
+    r = ran({})
+    assert r.returncode == 0 and "ran-here" in r.stdout and not (tmp_path / "forwarded").exists(), r.stderr
+    r = ran({"SP2_CLOUD": "1", "SP2_LOCAL": "1"})
+    assert "ran-here" in r.stdout and not (tmp_path / "forwarded").exists(), r.stderr
+    r = ran({"SP2_CLOUD": "1"})
+    assert r.returncode == 0 and "ran-here" not in r.stdout and (tmp_path / "forwarded").exists(), r.stderr
+
+
+def test_a_job_waits_while_the_available_memory_would_fall_under_the_floor(tmp_path):
+    """2 slots = 1 GB with the floor at 2 GB needs 3 GB available. With 2.5 it waits (and says why once);
+    the available memory rises (a training run ended) and it runs. A job that fits runs at once."""
+    avail = tmp_path / "avail"
+    avail.write_text("2.5\n")
+    e = env(tmp_path, 8, "0.5") | {"SP2_LANE_FLOOR_GB": "2", "SP2_PLAT_AVAIL_GB": "", "SP2_PLAT_AVAIL_FILE": str(avail)}
+    job = lambda n: subprocess.Popen(["sh", str(LANE), str(n), "sh", "-c", f"touch {tmp_path}/ran{n}"], env=e,
+                                     stderr=subprocess.PIPE, text=True)
+    one = job(1)  # 0.5 GB: 2.5 − 0.5 = 2.0, at the floor
+    assert one.wait(10) == 0 and (tmp_path / "ran1").exists(), stderr(one)
+    two = job(2)
+    time.sleep(3)  # a few looks
+    assert two.poll() is None and not (tmp_path / "ran2").exists(), "admitted with 2.5 GB available and a 2 GB floor"
+    avail.write_text("3.0\n")
+    assert two.wait(10) == 0 and (tmp_path / "ran2").exists()
+    err = stderr(two)
+    assert err.count("waiting for memory") == 1 and "2.5 GB available" in err, err
+    assert not list((tmp_path / "lane" / "queue").iterdir())
 
 
 @pytest.mark.parametrize("args", [[], ["0", "true"], ["x", "true"], ["2"], ["-m"],

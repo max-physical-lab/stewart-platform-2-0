@@ -8,6 +8,8 @@
 #   plat_pcores_physical the same, physical cores (Linux: distinct package/core pairs of /sys topology, else nproc --all); what rtf.sh's quiet threshold counts
 #   plat_membytes        physical RAM, bytes
 #   plat_memgb           physical RAM, whole GB (rounded down)
+#   plat_availgb         memory available to a new process, GB (macOS: free + inactive + speculative + purgeable pages of vm_stat; Linux: MemAvailable); SP2_PLAT_AVAIL_GB=<GB> or SP2_PLAT_AVAIL_FILE=<file, read at each call> overrides it (tests)
+#   plat_laneslots       tools/lane.sh's half-GB slots here: 2·(RAM GB − SP2_LANE_RESERVE, default 4), at least 2
 #   plat_loadavg         the 1-minute load average
 #   plat_mtime <file>    modification time, epoch seconds (0: missing)
 #   plat_size <file>     size in bytes (0: missing)
@@ -36,6 +38,17 @@ plat_membytes() {
   if [ "$_plat" = darwin ]; then sysctl -n hw.memsize; else awk '/^MemTotal:/ { print $2 * 1024 }' /proc/meminfo; fi
 }
 plat_memgb() { echo $(($(plat_membytes) / 1073741824)); }
+plat_availgb() {  # memory a new process can have without pushing the machine into swap, GB (one decimal)
+  if [ -n "${SP2_PLAT_AVAIL_FILE:-}" ] && [ -r "$SP2_PLAT_AVAIL_FILE" ]; then cat "$SP2_PLAT_AVAIL_FILE"; return; fi  # tests: a file read at each call
+  if [ -n "${SP2_PLAT_AVAIL_GB:-}" ]; then echo "$SP2_PLAT_AVAIL_GB"; return; fi
+  if [ "$_plat" = darwin ]; then  # free + inactive + speculative + purgeable pages (the cache the kernel gives back)
+    vm_stat | awk '/page size of/ { ps = $8 } /^Pages (free|inactive|speculative|purgeable):/ { gsub(/\./, "", $NF); n += $NF }
+      END { printf "%.1f\n", n * ps / 1073741824 }'
+  else awk '/^MemAvailable:/ { printf "%.1f\n", $2 / 1048576 }' /proc/meminfo; fi
+}
+plat_laneslots() {  # the lane's half-GB slots (tools/lane.sh): 2·(RAM − SP2_LANE_RESERVE GB, default 4), at least 2
+  awk -v m="$(plat_memgb)" -v r="${SP2_LANE_RESERVE:-4}" 'BEGIN { x = int(2 * (m - r)); print (x < 2) ? 2 : x }'
+}
 plat_loadavg() {
   if [ "$_plat" = darwin ]; then sysctl -n vm.loadavg | awk '{ print $2 }'; else awk '{ print $1 }' /proc/loadavg; fi
 }

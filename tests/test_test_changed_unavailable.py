@@ -77,7 +77,7 @@ def test_the_local_cap_is_adjustable(tmp_path):
 
 
 def test_a_spent_budget_refuses_up_front_without_calling_the_cloud_or_running_locally(tmp_path):
-    r = _run(tmp_path, files=4, available=3)
+    r = _run(tmp_path, files=4, available=3, env_extra={"SP2_CLOUD": "1"})
     assert r.returncode == 1, (r.stdout, r.stderr)
     assert not _local(tmp_path) and not (tmp_path / "cloud-called").exists()
     assert "budget is spent" in r.stderr and "SP2_LOCAL=1 npm run test:changed" in r.stderr
@@ -86,13 +86,19 @@ def test_a_spent_budget_refuses_up_front_without_calling_the_cloud_or_running_lo
 def test_no_key_at_all_without_the_flag_runs_few_files_here_and_refuses_a_pile(tmp_path):
     few = tmp_path / "few"
     few.mkdir()
-    r = _run(few, files=4, available=2)
+    r = _run(few, files=4, available=2, env_extra={"SP2_CLOUD": "1"})
     assert r.returncode == 0 and _local(few) and not (few / "cloud-called").exists(), (r.stdout, r.stderr)
     pile = tmp_path / "pile"
     pile.mkdir()
-    r = _run(pile, files=30, available=2)
+    r = _run(pile, files=30, available=2, env_extra={"SP2_CLOUD": "1"})
     assert r.returncode == 1 and not _local(pile), (r.stdout, r.stderr)
     assert "no cloud key" in r.stderr and "SP2_LOCAL=1 npm run test:changed" in r.stderr
+
+
+def test_the_cloud_is_not_asked_unless_opted_in(tmp_path):
+    """No --remote and no SP2_CLOUD (user, 2026-10-23): everything runs here in the lane, however many files, and the cloud is not even asked."""
+    r = _run(tmp_path, files=30, available=0)
+    assert r.returncode == 0 and _local(tmp_path) and not (tmp_path / "cloud-called").exists(), (r.stdout, r.stderr)
 
 
 def test_an_explicit_sp2_local_runs_everything_here_whatever_the_count(tmp_path):
