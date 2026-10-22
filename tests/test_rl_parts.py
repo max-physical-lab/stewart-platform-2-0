@@ -317,8 +317,8 @@ def test_std_anneal_is_linear_then_held():
 
 
 def test_expo_maps_the_action_and_deploys_the_same():
-    from rl.policy import Actor, RLPose
-    from rl.region import BOX, expo
+    from rl.policy import Actor, RLPose, expo
+    from rl.region import BOX
 
     a = np.array([-1.0, -0.5, 0.0, 0.25, 0.5, 1.0])
     np.testing.assert_allclose(expo(a, 2.0), [-1.0, -0.25, 0.0, 0.0625, 0.25, 1.0])

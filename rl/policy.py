@@ -17,7 +17,13 @@ from pathlib import Path
 import numpy as np
 
 from .obs import ACTOR, A, H, actor as actor_obs
-from .region import BOX, DELTA_BOX, INTERIM, expo, unit
+from .region import BOX, DELTA_BOX, INTERIM, unit
+
+
+def expo(a: np.ndarray, p: float = 1.0) -> np.ndarray:
+    """The action's expo curve sign(a)·|a|^p (p > 1: fine resolution near 0, the full range at ±1; RC-transmitter
+    expo): the same exploration σ is a small jitter in calm states. p 1: the identity."""
+    return a if p == 1.0 else np.sign(a) * np.abs(a) ** p  # (here, not rl/region.py: the fit's import closure stamps the law)
 
 
 class Actor:

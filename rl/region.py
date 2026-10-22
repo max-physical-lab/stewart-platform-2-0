@@ -85,12 +85,6 @@ def source(kind: str = REGION) -> bytes:
     return CERTIFIED.read_bytes() if kind == "certified" else INTERIM.tobytes()
 
 
-def expo(a: np.ndarray, p: float = 1.0) -> np.ndarray:
-    """The action's expo curve sign(a)·|a|^p (p > 1: fine resolution near 0, the full range at ±1; RC-transmitter
-    expo): the same exploration σ is a small jitter in calm states. p 1: the identity."""
-    return a if p == 1.0 else np.sign(a) * np.abs(a) ** p
-
-
 def unit(x: np.ndarray) -> np.ndarray:
     """An offset from the base in boxes (an axis the region holds at home: 0)."""
     return np.asarray(x, float) / np.where(BOX > 0, BOX, np.inf)

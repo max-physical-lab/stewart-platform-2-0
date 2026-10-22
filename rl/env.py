@@ -29,7 +29,8 @@ from mujoco import rollout  # pyright: ignore[reportAttributeAccessIssue]  # the
 
 from balance.camera import Camera
 
-from . import law as L, obs as O, region as R
+from . import law as L, obs as O
+from .policy import expo
 from .cascade import constants
 from .disturb import Levels
 from .dr import DRSpec, adr, episode, episode_each, physics
@@ -189,7 +190,7 @@ class PoseEnv(gym.vector.VectorEnv):
         raw = np.asarray(actions, float)
         if not np.isfinite(raw).all():
             raise ValueError(f"non-finite actions in envs {np.flatnonzero(~np.isfinite(raw).all(1)).tolist()}")
-        a = R.expo(np.clip(raw, -1.0, 1.0), self.expo)  # the action's expo curve (rl/region.py; 1: none)
+        a = expo(np.clip(raw, -1.0, 1.0), self.expo)  # the action's expo curve (rl/policy.py; 1: none)
         clip = np.abs(raw - a).sum(1)  # what the shield cut (every family pays it)
         B, c = self.num_envs, self.c
         if self.action == "tilt":
