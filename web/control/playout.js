@@ -14,11 +14,11 @@
 // the walls) is queued in its place by after(fn): it runs once every frame the
 // host sent before it has been handed on, never ahead of them. Pure: the clock
 // and the hand-on are injected (tests/playout.test.mjs).
-export const WINDOW = 3; // s of arrivals the base and delay are read from
-export const Q = 0.99; // quantile of the lag spread the delay covers (1 % of frames may come late)
+const WINDOW = 3; // s of arrivals the base and delay are read from
+const Q = 0.99; // quantile of the lag spread the delay covers (1 % of frames may come late)
 export const MAX_DELAY = 0.25; // s
-export const EASE = 0.01; // s per s: how fast base rises and delay falls
-export const MAX_QUEUE = 120; // frames held at most (2 s): past it, all are handed on
+const EASE = 0.01; // s per s: how fast base rises and delay falls
+const MAX_QUEUE = 120; // frames held at most (2 s): past it, all are handed on
 
 export function makePlayout(deliver, now) {
   let q = [], lags = [], base = null, delay = 0, last = null; // q: frames, and after()'s {run} among them

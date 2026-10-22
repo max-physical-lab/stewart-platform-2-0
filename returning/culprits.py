@@ -71,15 +71,15 @@ def opened(pl, where: list, side: str, mm: float):
 
 
 def run(args) -> dict:
-    from balance.ball import BALLS  # noqa: PLC0415 (in the worker)
-    from host.returnbits import target_of  # noqa: PLC0415
-    from host.returner import RADIUS  # noqa: PLC0415
-    from returning.plan import Planner  # noqa: PLC0415
-    from returning.strike import law  # noqa: PLC0415
+    from balance.ball import BALLS
+    from host.returnbits import target_of
+    from host.returner import RADIUS
+    from returning.plan import Planner
+    from returning.strike import law
 
-    from .bench import TARGETS  # noqa: PLC0415
-    from .envelope import ANGLES, RINGS  # noqa: PLC0415
-    from .reach import INCOMING, LEAD, incoming, one, setup  # noqa: PLC0415
+    from .bench import TARGETS
+    from .envelope import ANGLES, RINGS
+    from .reach import INCOMING, LEAD, incoming, one, setup
     name, side, where = args
     cam, z_b = setup()
     top_z = cam.center[2] + z_b + cam.plate_top
@@ -108,10 +108,10 @@ def run(args) -> dict:
 
 
 def main() -> None:
-    from catching.machine import assets  # noqa: PLC0415  (motion_space.json as the planner reads it)
+    from catching.machine import assets
 
     ap = argparse.ArgumentParser()
-    ap.add_argument("--workers", type=int, default=None)
+    ap.add_argument("-j", "--workers", type=int, default=None)
     a = ap.parse_args()
     strike = assets()[1]["home"]["strike"]
     L = lines(strike)

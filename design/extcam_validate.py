@@ -23,7 +23,8 @@ import numpy as np
 
 from balance.ball import BALLS
 from balance.camera import Camera
-from balance.extcam import EXT3, RIM_PRESETS, ExtCam, ExtRig, ExtSpec, preset, ring, triangulate
+from balance.extcam import EXT3, RIM_PRESETS, ExtCam, ExtRig, ExtSpec, preset, ring
+from balance.exttri import triangulate
 from balance.plant import ASSETS
 from catching.observe import Onboard, Stereo
 
@@ -118,7 +119,7 @@ def main() -> None:
     md += ["", f"Stereo check (catching/observe.py closed form vs triangulation): {st}", "", tables(rows)]
     (OUT / "validation.md").write_text("\n".join(md))
     print("\n".join(md))
-    from .extcam_plots import validation_figure  # noqa: PLC0415
+    from .extcam_plots import validation_figure
 
     validation_figure(rows, sig, OUT / "validation.png", SENSORS)
 

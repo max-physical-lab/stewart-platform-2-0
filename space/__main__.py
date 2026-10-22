@@ -1,14 +1,13 @@
 """The motion space's command line (uv run python -m space <command> …).
 
     collide cad | <pose> …   collision report at each pose from zero (pose 0):
-                             part names, kinds, clearances (was design/collide.mjs)
+                             part names, kinds, clearances
     limits [out.json]        sweep every joint's geometric range and the partners
                              of A and R3 at the clearance -> web/assets/joint_limits.json
-                             (was design/limits.mjs)
     clearance [--workers N]  the two-joint clearance tables of every relative-DOF-2
                              pair -> web/assets/clearance.npz (space/cleartables.py)
     space [--workers N] [out.json]   the extremes and home -> web/assets/motion_space.json
-                             (was design/space.mjs); --explorers K --explore-n N: K random trees of
+                             --explorers K --explore-n N: K random trees of
                              N steps each (default K 6, N 400: the assets' search; trees 1–6 are its
                              trees, grown further); another K or N writes nowhere in web/assets
     reach <pose> [--kinematic] [--no-err]   walk from zero (pose 0) straight to the
@@ -16,7 +15,7 @@
                              axis's feasible interval (slice: certified, or IK and
                              tables only with --kinematic); the machine's space
                              (the operational error), or the design's geometry
-                             with --no-err (was design/reach.mjs)
+                             with --no-err
 """
 
 from __future__ import annotations
@@ -75,7 +74,7 @@ def limits(args: list) -> None:
     out = Path(args[0]) if args else DEFAULT_LIMITS
     scene = load_scene()
     C = Collider(scene)
-    fmt = lambda e: f"{e['q']:.2f}° ({_part(e['a'])} × {_part(e['b'])})" if e else "free"  # noqa: E731
+    fmt = lambda e: f"{e['q']:.2f}° ({_part(e['a'])} × {_part(e['b'])})" if e else "free"
     t = time.perf_counter()
     table = sweep_limits(C, lambda leg, r: print(f"leg {leg} {r['joint']:<2}  min {fmt(r['min'])}  max {fmt(r['max'])}"))
     print(f"joints swept in {time.perf_counter() - t:.1f} s")
@@ -110,7 +109,7 @@ def reach(args: list) -> None:
     from .limits import Limits
     limits = Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig, scene.catalog)
     sp = Space(scene.rig, None if kin_only else Collider(scene), limits, err=err)
-    P, f = sp.platform(), lambda x: fixed(x, 3)  # noqa: E731
+    P, f = sp.platform(), lambda x: fixed(x, 3)
     t = time.perf_counter()
     r = sp.segment(P, pose)
     print(f"stopped at u = {f(r['u'])}: [{','.join(map(f, r['pose']))}]\n  {stop_text(r['stop'])}" if r["stop"]

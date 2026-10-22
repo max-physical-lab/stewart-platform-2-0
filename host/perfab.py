@@ -105,7 +105,7 @@ class Side:
         self.proc.wait(timeout=60)
 
 
-def _base(ref: str, work: Path, tmp: Path) -> tuple[Path, list]:
+def base_checkout(ref: str, work: Path, tmp: Path) -> tuple[Path, list]:
     root = tmp / "base"
     subprocess.run(["git", "-C", str(work), "worktree", "add", "-q", "--detach", str(root), ref], check=True)
     for d in ("web/assets", "cad/out"):
@@ -135,7 +135,7 @@ def run(ref: str, modes: list, sessions: int, seconds: float, window: float, wor
     tmp = Path(tempfile.mkdtemp(prefix="sp2-perfab-"))
     sides: list = []
     try:
-        root, cmd = _base(ref, work, tmp)
+        root, cmd = base_checkout(ref, work, tmp)
         sides = [Side("base", root, cmd), Side("work", work, [sys.executable])]
         out = {}
         for mode in modes:

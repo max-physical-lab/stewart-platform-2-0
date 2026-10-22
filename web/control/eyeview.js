@@ -16,7 +16,7 @@ import { el } from './ui.js';
 import { token } from '../shared/tokens.js';
 
 const SHOT_MS = 29; // a moving model is shot at most this often: every other frame at 60 Hz
-export const FOV_RANGE = [30, 150]; // deg across the spec's axis: a pinhole past ~150 is all stretched corners
+const FOV_RANGE = [30, 150]; // deg across the spec's axis: a pinhole past ~150 is all stretched corners
 
 // -> {canvas, fov (the FOV row: label, slider, value, spec), setFov(deg),
 //     show(on) (drawn only while shown), fit() (after its box changed), mark(px)}

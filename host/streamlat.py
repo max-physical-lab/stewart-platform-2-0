@@ -68,7 +68,7 @@ def run(seconds: float, hz: float, amp: float, axis: int, period: float = 2.0, i
                 break
     rt = [f["sim"]["rt"] for f in frames if f.get("type") == "frame" and f.get("sim", {}).get("rt") is not None]
     ms = np.array(lat) * 1e3
-    pct = lambda a, q: float(np.percentile(a, q)) if len(a) else None  # noqa: E731
+    pct = lambda a, q: float(np.percentile(a, q)) if len(a) else None
     return {"idle": idle, "events": len(sent), "handed": len(handed), "matched": matched, "hz": hz, "amp": amp, "axis": axis,
             "latency_ms": {"p50": pct(ms, 50), "p90": pct(ms, 90), "p99": pct(ms, 99), "max": pct(ms, 100)},
             "rt": {"min": min(rt, default=None), "p1": pct(rt, 1), "p50": pct(rt, 50), "n": len(rt)}}
@@ -81,7 +81,7 @@ def main() -> None:
     a.add_argument("--amp", type=float, default=20.0)
     a.add_argument("--axis", type=int, default=1)
     a.add_argument("--idle", action="store_true", help="no slider: the session's rt alone")
-    a.add_argument("-o", "--out", default="design/out/streamlat.json")
+    a.add_argument("-o", "--out", default="design/out/streamlat.json", help="the output JSON file (not a directory)")
     o = a.parse_args()
     r = run(o.seconds, o.hz, o.amp, o.axis, idle=o.idle)
     Path(o.out).parent.mkdir(parents=True, exist_ok=True)

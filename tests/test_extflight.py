@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -14,8 +13,8 @@ from balance.extcam import EXT3, EXT3_FAST, preset, ring
 from balance.exttrack import ExtTracker
 from catching.flight import fly
 from host.flight import Flight, FlightSpec
+from space.scene import ASSETS
 
-ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
 BALL = BALLS["golf"]
 ANCHOR = np.array([0.0, 0.0, 191.6])
 G = 9810.0
@@ -120,7 +119,7 @@ class Belief:
 
 
 def test_rim_cameras_on_the_plate_track_a_throw_through_the_hosts_belief_of_the_plate():
-    from host.extfeed import ExtFeed  # noqa: PLC0415
+    from host.extfeed import ExtFeed
 
     class Mode(ExtFeed):
         def __init__(self, f):

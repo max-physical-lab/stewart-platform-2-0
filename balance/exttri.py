@@ -1,4 +1,4 @@
-"""Triangulation of the external cameras' pixels (pinhole cameras only; balance/extcam.py re-exports `triangulate`)."""
+"""Triangulation of the external cameras' pixels (pinhole cameras only)."""
 
 from __future__ import annotations
 

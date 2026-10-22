@@ -27,8 +27,6 @@ import numpy as np
 from build123d import Solid
 from OCP.BRepAdaptor import BRepAdaptor_Curve
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Section
-from OCP.BRepGProp import BRepGProp
-from OCP.GProp import GProp_GProps
 from OCP.TopAbs import TopAbs_EDGE
 from OCP.TopExp import TopExp_Explorer
 from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
@@ -37,6 +35,7 @@ from OCP.gp import gp_Ax2, gp_Dir, gp_Pln, gp_Pnt, gp_Trsf
 
 from .catalog import slug
 from .features import cylinder_axes
+from .mass import solid_props
 from .step_parts import Part, load_parts
 
 GT2_PLD = 0.254  # mm, GT2 pitch line below the tip (OD = z·p/π − 2·PLD)
@@ -59,15 +58,6 @@ def _role(p: Part) -> str:
         if s == name and abs(p.solid.volume - vol) <= VOL_TOL * vol:
             return role
     return s
-
-
-def mass_props(solid: Solid) -> tuple[float, np.ndarray, np.ndarray]:
-    """Volume (mm³), centroid, inertia tensor about the centroid (mm⁵, ρ=1)."""
-    g = GProp_GProps()
-    BRepGProp.VolumeProperties_s(solid.wrapped, g)
-    c, m = g.CentreOfMass(), g.MatrixOfInertia()
-    return g.Mass(), np.array([c.X(), c.Y(), c.Z()]), \
-        np.array([[m.Value(i, j) for j in (1, 2, 3)] for i in (1, 2, 3)])
 
 
 def _section(solid: Solid, p0, n, per_edge: int = 60) -> np.ndarray:
@@ -122,7 +112,7 @@ def _bands(solid: Solid, foot, axis, lo: float, hi: float) -> list[dict]:
 
 
 def _principal(solid: Solid):
-    v, c, inertia = mass_props(solid)
+    v, c, inertia = solid_props(solid.wrapped)
     w, e = np.linalg.eigh(inertia)
     return v, c, w, e
 

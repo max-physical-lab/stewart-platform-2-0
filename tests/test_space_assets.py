@@ -1,6 +1,6 @@
 """The built assets (web/assets: motion_space.json, joint_limits.json, the
 meshes) and the host's scripts, live on the Python space (space/): what
-tests/space.test.mjs, home.test.mjs and collide.test.mjs asserted of them
+ce37fe91^:tests/{space,home,collide}.test.mjs asserted of them
 before the JS twin went. Run `npm run assets` first."""
 
 import json
@@ -29,8 +29,8 @@ def scene():
 
 
 @pytest.fixture(scope="module")
-def file():
-    return json.loads((ASSETS / "joint_limits.json").read_text())
+def file(joint_limits_json):
+    return joint_limits_json
 
 
 @pytest.fixture(scope="module")
@@ -65,7 +65,7 @@ def kin(scene, limits):
     return Space(scene.rig, None, limits)  # IK and the tables: ms per cone
 
 
-# --- space.test.mjs ---------------------------------------------------------
+# --- ce37fe91^:tests/space.test.mjs -----------------------------------------
 
 def _routes(script) -> list:
     """Target lists to walk (offsets from home): a script on one line through
@@ -109,7 +109,7 @@ def test_motion_space_json_is_current_and_self_consistent(current):
         assert c["min"] < -ms["crankMargin"] and c["max"] > ms["crankMargin"], (leg, c)
 
 
-# --- home.test.mjs ----------------------------------------------------------
+# --- ce37fe91^:tests/home.test.mjs ------------------------------------------
 
 def test_the_tilt_cone_at_zero_is_the_r1_stops_and_widens_with_z0_up_to_reach(kin):
     rows = [run(tilt(kin, kin.platform(), z0)) for z0 in (0, 15, 35, 50)]
@@ -148,7 +148,7 @@ def test_tilt_leaves_p_at_its_base_also_when_abandoned_an_unreachable_base_says_
     assert far["stop"]["type"] == "reach" and "cone" not in far
 
 
-# --- collide.test.mjs -------------------------------------------------------
+# --- ce37fe91^:tests/collide.test.mjs ---------------------------------------
 
 def test_the_cad_file_as_modeled_is_collision_free(C):
     """Designed interfaces (a joint's bearing zone) excluded."""

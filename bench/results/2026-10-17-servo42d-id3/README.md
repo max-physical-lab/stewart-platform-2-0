@@ -86,7 +86,7 @@
 | 路徑 | 內容 |
 |---|---|
 | `raw/<block>__<test>.json.gz` | 每個測試的完整原始紀錄：收到的每一幀（板上時戳）、送出的每一幀（板上時戳、標籤）、逾時、錯誤、參數、前後匯流排狀態 |
-| `raw_discarded/` | 作廢資料：OPEN 第一輪（host 時戳配對錯位，已修韌體回顯）、`*_ms64/ms128` 第一版（漏設細分） |
+| `raw_discarded/`（已移除） | 作廢資料（OPEN 第一輪 host 時戳配對錯位、`*_ms64/ms128` 第一版漏設細分）；目錄已移除，可由 `git log -- bench/results/2026-10-17-servo42d-id3/raw_discarded` 找回 |
 | `summary.md` / `summary.json` | 所有指標 |
 | `plots/f01–f24` | 學術格式圖（`~/files/desktop-misc/學術圖表格式規範.md`） |
 | `campaign.log` | 執行紀錄 |

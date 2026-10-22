@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { AO_VERT, AO_FRAG, COMPOSITE_FRAG } from './render-glsl.js';
 
-export const EXPOSURE = 0.72;
+const EXPOSURE = 0.72;
 const NEAR_PER_DIST = 0.1, NEAR_MAX = 300; // mm
 
 export function quality() {

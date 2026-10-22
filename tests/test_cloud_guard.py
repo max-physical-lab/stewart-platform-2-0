@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 import pytest
-from test_cloud_stop import LANE, TOOLS, Env
+from cloud_env import LANE, TOOLS, Env
 
 
 # --- nobody stops the box under work (tools/cloud-guard.sh) ---
@@ -104,7 +104,8 @@ def test_a_batch_runs_own_end_does_not_count_its_own_status_but_counts_every_oth
     r = e.run("cloud-up.sh", "--down", "--batch-finish", "batch-x")
     assert r.returncode == 0 and e.called("stop-instances"), r.stderr
     _status(co, "batch-y", "busy=8 slots=40 running=1 queued=0 t=1")  # another batch (an old runner has no lease on the box)
-    e2 = Env(tmp_path / "two" if (tmp_path / "two").mkdir() is None else tmp_path, FAKE_LANE_ROW=LANE, SP2_GUARD_ROOTS=str(co))
+    (tmp_path / "two").mkdir()
+    e2 = Env(tmp_path / "two", FAKE_LANE_ROW=LANE, SP2_GUARD_ROOTS=str(co))
     r = e2.run("cloud-up.sh", "--down", "--batch-finish", "batch-x")
     assert r.returncode == 3 and "batch-y" in r.stderr and not _stopped(e2), r.stderr
 
@@ -230,6 +231,7 @@ def test_gc_keeps_a_running_lane_box_and_its_spot_request(tmp_path):
     r = e.run("cloud-gc.sh")
     assert r.returncode == 0 and "keeping running lane box i-up" in r.stdout, (r.stdout, r.stderr)
     assert not e.called("terminate-instances") and not e.called("cancel-spot-instance-requests"), e.calls()
-    e2 = Env(tmp_path / "two" if (tmp_path / "two").mkdir() is None else tmp_path, FAKE_ACTIVE="i-one",
+    (tmp_path / "two").mkdir()
+    e2 = Env(tmp_path / "two", FAKE_ACTIVE="i-one",
              FAKE_ROW="i-one\tc8g.8xlarge\trunning\t2026-10-20T00:00:00.000Z\tspot\toneshot\tNone")
     assert e2.run("cloud-gc.sh").returncode == 0 and e2.called("terminate-instances")  # an orphaned one-shot box still goes

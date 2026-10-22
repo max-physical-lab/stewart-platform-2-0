@@ -10,14 +10,14 @@ from host.firmware import Calibration
 from host.host import Host
 from host.machine import SimMachine
 from host.runner import Runner
+from tests.conftest import cold_clocks
 
 ABS0 = np.linspace(0.3, 5.9, 6)  # each drive's magnet at pose 0: the factory's 0x35 there (the calibration)
 
 
 @pytest.fixture(scope="module")
 def landed():
-    rng = np.random.default_rng(3)
-    clocks = [(0.995e-3 * (1 + rng.uniform(-0.005, 0.005)), rng.uniform(0, 0.995e-3)) for _ in range(6)]
+    clocks = cold_clocks()
     p = Plant(None, powered=False, abs0=ABS0, clocks=clocks)
     p.advance(1.5)
     return clocks, p.snapshot(), p.cranks()[0] - p.q0

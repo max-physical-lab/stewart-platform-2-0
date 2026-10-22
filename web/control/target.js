@@ -42,8 +42,8 @@
 // injected (tests/control_target.test.mjs: invariants over random event orders).
 import { outOfReach } from './status.js';
 
-export const GAP_MS = 1000 / 30;
-export const TIMEOUT_MS = 5000; // a question's deadline, both its tries
+const GAP_MS = 1000 / 30;
+const TIMEOUT_MS = 5000; // a question's deadline, both its tries
 
 const SURE = { ok: true }; // a sure input's standing until its answer
 const same = (a, b) => a.length === b.length && a.every((x, k) => Math.abs(x - b[k]) < 1e-9);

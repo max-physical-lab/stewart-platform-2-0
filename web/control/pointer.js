@@ -1,5 +1,5 @@
 // The one owner of a press on the 3D view. Every handler that wants the canvas — the plate drag (drag.js), the hands
-// (disturb/gesture.js), the slingshot (disturb/sling.js) — registers here as an owner of one tool and nothing else
+// (disturb/gesture.js) — registers here as an owner of one tool and nothing else
 // listens on the canvas. Two tools, one always on: Move (the pose handles: the plate drag) and Disturb (the force
 // targets: plate, rim, ball, table). A press picks exactly ONE owner — the tool's, by priority; only its session gets
 // the moves and the release; a press nobody claims is the orbit's (OrbitControls hears it natively) and, if it did not

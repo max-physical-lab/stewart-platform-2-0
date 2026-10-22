@@ -148,7 +148,7 @@ def analyze(bdir, queue=None, usage=None, vcpu=None, rate=None):
     bought = window / 3600 * nv
     done = [j for j in jobs if j["st"] == "done"]
     bad = [j for j in jobs if j["st"] in ("failed", "stalled")]
-    vh = lambda js: sum(j["n"] * j["wall"] for j in js) / 3600  # noqa: E731
+    vh = lambda js: sum(j["n"] * j["wall"] for j in js) / 3600
     useful, failed = vh(done), vh(bad)  # slot-time for now: shared out of the box's CPU below
     # the slot curve: busy slots over time from the job intervals (a retried job counts once, its last try)
     ev: list[tuple[int, int]] = sorted([(j["t0"], j["n"]) for j in jobs] + [(j["t0"] + j["wall"], -j["n"]) for j in jobs])
@@ -180,7 +180,7 @@ def analyze(bdir, queue=None, usage=None, vcpu=None, rate=None):
     if cpu_busy is not None:
         shares["held_idle"] = max(0.0, min(100.0, slot_use * slots / nv) - cpu_busy)
     top = max(shares, key=lambda k: shares[k])
-    r = lambda x, d=1: None if x is None else round(x, d)  # noqa: E731
+    r = lambda x, d=1: None if x is None else round(x, d)
     return {
         "batch": bdir.name, "t_start": t_start, "t_end": t_end, "box_h": r(window / 3600, 3), "nvcpu": nv, "slots": slots,
         "bought_vcpu_h": r(bought, 2), "cost_usd": r(window / 3600 * rate, 2), "rate": rate, "jobs": len(jobs), "done": len(done), "failed": len(bad),
@@ -217,7 +217,7 @@ def analyze(bdir, queue=None, usage=None, vcpu=None, rate=None):
 
 
 def text(k):
-    f = lambda v, u="": "n/a" if v is None else f"{v}{u}"  # noqa: E731
+    f = lambda v, u="": "n/a" if v is None else f"{v}{u}"
     oh = k["overhead_s"]
     lines = [
         f"KPI: box {k['box_h']} h x {k['nvcpu']} vCPU = {k['bought_vcpu_h']} vCPU·h bought, ${k['cost_usd']} (${f(k['usd_per_useful_vcpu_h'])}/useful vCPU·h)",

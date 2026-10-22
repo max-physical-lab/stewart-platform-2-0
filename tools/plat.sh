@@ -5,6 +5,7 @@
 #   plat_os              darwin | linux
 #   plat_ncpu            logical CPUs
 #   plat_pcores          performance cores (Apple Silicon: hw.perflevel0; elsewhere: all CPUs)
+#   plat_pcores_physical the same, physical cores (Linux: distinct package/core pairs of /sys topology, else nproc --all); what rtf.sh's quiet threshold counts
 #   plat_membytes        physical RAM, bytes
 #   plat_memgb           physical RAM, whole GB (rounded down)
 #   plat_loadavg         the 1-minute load average
@@ -23,6 +24,13 @@ plat_ncpu() {
 }
 plat_pcores() {
   if [ "$_plat" = darwin ]; then sysctl -n hw.perflevel0.logicalcpu 2>/dev/null || sysctl -n hw.ncpu; else nproc --all; fi
+}
+plat_pcores_physical() {
+  if [ "$_plat" = darwin ]; then sysctl -n hw.perflevel0.physicalcpu 2>/dev/null || sysctl -n hw.physicalcpu; return; fi
+  # Linux: the distinct (package, core) pairs of the CPU topology; nproc --all when /sys has none (a container, a VM)
+  if [ -r /sys/devices/system/cpu/cpu0/topology/core_id ]; then
+    for t in /sys/devices/system/cpu/cpu[0-9]*/topology; do echo "$(cat "$t/physical_package_id")-$(cat "$t/core_id")"; done | sort -u | wc -l | tr -d ' '
+  else nproc --all; fi
 }
 plat_membytes() {
   if [ "$_plat" = darwin ]; then sysctl -n hw.memsize; else awk '/^MemTotal:/ { print $2 * 1024 }' /proc/meminfo; fi

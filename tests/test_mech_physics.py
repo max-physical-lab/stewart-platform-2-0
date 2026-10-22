@@ -1,4 +1,4 @@
-"""The rigid model's physics on its own (tests/sim.test.mjs's checks of web/sim,
+"""The rigid model's physics on its own (f116335d^:tests/sim.test.mjs's checks of web/sim,
 ported): they hold on any twin, so they outlive the recorded JS outputs
 (tests/test_mech_dynamics.py skips when the twin changes)."""
 
@@ -12,7 +12,7 @@ from mech.dynamics import SI, Dynamics
 from mech.model import mech_model, mesh_props
 from space.platform import Platform
 from space.scene import load_scene
-from tests.conftest import _built
+from tests.built import _built
 
 RATE = np.array([60, 0, 80, 30, -20, 40.0])  # mm/s, deg/s: a platform velocity to start from
 

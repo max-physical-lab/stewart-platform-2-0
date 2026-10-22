@@ -48,9 +48,6 @@
   --hover: rgba(0, 0, 0, 0.05);
   --shadow-raised: 0 12px 40px rgba(0, 0, 0, 0.35); /* the phone's open bar */
   --shadow-sheet: 0 -8px 30px rgba(0, 0, 0, 0.18);  /* the phone's sheet, rising */
-  --light-min: #febc2e; --light-max: #28c840;       /* the window lights (desk.css) */
-  --light-edge: rgba(0, 0, 0, 0.2);
-  --glyph: rgba(0, 0, 0, 0.55);                     /* a light's glyph on hover */
 
   /* backdrop: soft studio gradient behind the transparent canvas */
   --bg-center: #f7f7f5;

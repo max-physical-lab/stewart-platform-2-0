@@ -8,7 +8,7 @@ import json
 import signal
 import subprocess
 
-from batch_driver import Batch, Run
+from batch_driver import Batch, Run, _status
 
 
 def _box(b, gb=20):  # 20 GB box: the lane's share is 20 x 0.9 x 0.95 = 17.1 GB, the gates' reserve 0.8 of it = 13.68
@@ -18,10 +18,6 @@ def _box(b, gb=20):  # 20 GB box: the lane's share is 20 x 0.9 x 0.95 = 17.1 GB,
 def _files(b):  # the stub names a job's files after its command, which here is a path: tests/<file>.py
     for d in ("finish.tests", "peak.tests"):
         (b.state / d).mkdir()
-
-
-def _status(b):
-    return dict(kv.split("=") for kv in (b.run_dir() / "status").read_text().split())
 
 
 def _gb(b):  # the GB per process each started job was sent to the box with (cloud-run --mem), in start order

@@ -13,12 +13,17 @@ import sys
 USER_INTERACTIVE = 0x21  # QOS_CLASS_USER_INTERACTIVE (sys/qos.h)
 
 
-def interactive() -> bool:
-    """Put the calling thread in the user-interactive class; whether it took."""
+def set_class(cls: int) -> bool:
+    """Put the calling thread in QoS class `cls`; whether it took."""
     if sys.platform != "darwin":
         return False
     try:
         lib = ctypes.CDLL("/usr/lib/libSystem.dylib")
-        return lib.pthread_set_qos_class_self_np(USER_INTERACTIVE, 0) == 0
+        return lib.pthread_set_qos_class_self_np(cls, 0) == 0
     except (OSError, AttributeError):
         return False
+
+
+def interactive() -> bool:
+    """Put the calling thread in the user-interactive class; whether it took."""
+    return set_class(USER_INTERACTIVE)

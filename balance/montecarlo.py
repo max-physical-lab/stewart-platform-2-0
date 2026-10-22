@@ -105,7 +105,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("-n", type=int, default=200)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("-j", type=count, default=None, help="worker processes")
+    ap.add_argument("-j", "--workers", dest="j", type=count, default=None, help="worker processes")
     ap.add_argument("--ctl", default="", help="ControlSpec overrides, k=v,k=v")
     ap.add_argument("--kf", default="", help="KFSpec overrides, k=v,k=v")
     ap.add_argument("--belief", default="lagged", choices=BELIEFS, help="the host's plate pose for reading frames (host/host.py)")

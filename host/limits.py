@@ -41,7 +41,6 @@ from space.cores import count, workers
 
 from . import battery as B, trial as T, world
 from .host import BELIEFS
-from .live import Live
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "design" / "out" / "limits"
@@ -68,7 +67,7 @@ _state: dict = {}
 
 
 def _init(refs: dict, ctl: str = "", kf: str = "", ball: str = "golf", belief: str = "lagged") -> None:
-    from . import live  # noqa: PLC0415
+    from . import live
     live.SPEC = replace(live.SPEC, **overrides(ctl))  # the sessions below build their balancer from it
     live.Live.kf = replace(live.KF, **overrides(kf))
     live.Live.belief = belief
@@ -81,14 +80,7 @@ def _unit(deg: float) -> np.ndarray:
 
 def session(seed: int, level=(0.0, 0.0)) -> Any:  # a Live; pyright cannot follow its attributes
     """Balance at home with the ball placed at the center, run to T.T_D."""
-    s: Any = Live(T._rig(), lambda m: None, ball=_state["ball"], powered=True, seed=seed)
-    if any(level):
-        s.runner.machine.level(*level)
-    s._apply({"type": "mode", "mode": "balance"})
-    T._run(s, 1.2)
-    s._apply({"type": "sim", "action": "place"})
-    T._run(s, T.T_D - s.plant.t)
-    return s
+    return T.session("balance", seed, ball=_state["ball"], level=level)
 
 
 def ball_trial(case: str, v: float, angle: float, seed: int, shake: float | None = None) -> dict:
@@ -106,7 +98,7 @@ def ball_trial(case: str, v: float, angle: float, seed: int, shake: float | None
         p.push[:] = p.ball.mass * (1 + p.ball.k) * v * np.array([*u, 0.0])
         s.runner.at(t0 + WIND_S, lambda q: q.push.__setitem__(slice(None), 0.0))
     elif case == "shake":
-        from . import disturb  # noqa: PLC0415
+        from . import disturb
         disturb.of(s, space=False).start({"type": "sim", "action": "disturb", "kind": "shake", "T": SHAKE_S, "f": shake,
                                           "size": v, "dir": [*u, 0.0]}, s.rng, None)
     ts, err, gap, tilt, fault, fell = [], [], [], 0.0, None, False
@@ -163,7 +155,7 @@ def ladder_job(job) -> dict:
                 d["dir"] = [*_unit(DIRS[direction]), 0.0]
             try:
                 r = T.trial("balance", d, seed, ref, ball_name=_state["ball"])
-            except Exception as e:  # noqa: BLE001 — a refused rung ends the ladder
+            except Exception as e:  # a refused rung ends the ladder
                 runs.append({field: v, "refused": str(e)})
                 return None
             runs.append({field: v, **r["metrics"]})
@@ -227,7 +219,7 @@ def main() -> None:
         print(f"shard {a.shard[0]}/{a.shard[1]}: {len(out)} ladders -> {a.out} ({rep['wall_s']:.0f} s)")
         return
     (a.out / "limits.json").write_text(json.dumps(rep, indent=1))
-    from .limits_report import markdown  # noqa: PLC0415
+    from .limits_report import markdown
     (a.out / "limits.md").write_text(markdown(rep))
     print(f"-> {a.out} ({rep['wall_s']:.0f} s)")
 

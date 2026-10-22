@@ -170,7 +170,7 @@ def test_a_clock_going_back_a_long_gap_and_a_jittery_drag_are_the_numpy_filters(
     ref, new = _pair(budget)
     rng = np.random.default_rng(3)
     commands = {j: rng.uniform(-1, 1, 6) * [20, 20, 12, 8, 8, 12] for j in range(0, 1200, 13)}
-    skew = lambda j: j / RATE - (0.003 if j == 800 else 0.0) + (0.5 if j >= 1000 else 0.0)  # noqa: E731
+    skew = lambda j: j / RATE - (0.003 if j == 800 else 0.0) + (0.5 if j >= 1000 else 0.0)
     _run(ref, new, 1600, commands, skew)
 
 
@@ -196,7 +196,7 @@ def _ratio(got, ref):
 
 
 def _random_local(rng):
-    wide = lambda *shape: rng.normal(size=shape) * 10.0 ** rng.integers(-3, 4, size=shape)  # noqa: E731
+    wide = lambda *shape: rng.normal(size=shape) * 10.0 ** rng.integers(-3, 4, size=shape)
     A, V, y = wide(6, 6), wide(6, 6), wide(600, 6)
     return Local(J=wide(6, 6), A=A, V=V, y=y, VA=V.T @ A, room=np.abs(wide(6)) + 1e-3)
 

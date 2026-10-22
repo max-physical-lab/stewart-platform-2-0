@@ -50,7 +50,7 @@ def test_a_run_does_not_depend_on_what_ran_before(sim):
 
 
 def test_the_runs_go_stale_with_the_build_products(monkeypatch):
-    import space.scene  # noqa: PLC0415
+    import space.scene
 
     sim, made = Simulator(), []
     monkeypatch.setattr(sim, "_run", lambda name, _assets: made.append(name) or {"name": name})

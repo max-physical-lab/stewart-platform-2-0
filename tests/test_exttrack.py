@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -11,17 +10,11 @@ import pytest
 from balance.extcam import EXT3, EXT3_FAST, EXT3_IDEAL, ExtSpec, preset, ring, rim
 from balance.exttrack import ExtTracker
 from host.extfeed import ExtFeed
+from tests.helpers import tilt
 
-ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
 ANCHOR = np.array([0.0, 0.0, 191.6])
 BALL_R = 21.35
 G = 9810.0
-
-
-def tilt(a_deg: float, axis=0) -> np.ndarray:
-    a = math.radians(a_deg)
-    c, s = math.cos(a), math.sin(a)
-    return np.array([[1, 0, 0], [0, c, -s], [0, s, c]]) if axis == 0 else np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
 
 
 class Rise:
@@ -191,11 +184,11 @@ def test_the_host_puts_a_view_on_the_world_with_its_belief_of_the_plate():
 
 
 def test_the_host_routes_a_frame_to_frame_and_an_external_view_to_ext():
-    from types import SimpleNamespace  # noqa: PLC0415
+    from types import SimpleNamespace
 
-    from balance.exttrack import View  # noqa: PLC0415
-    from balance.sensor import Frame  # noqa: PLC0415
-    from host.host import Host  # noqa: PLC0415
+    from balance.exttrack import View
+    from balance.sensor import Frame
+    from host.host import Host
 
     got = []
     mode = SimpleNamespace(frame=lambda f, h: got.append(("frame", f)), ext=lambda v, h: got.append(("ext", v)))

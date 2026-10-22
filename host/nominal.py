@@ -9,7 +9,7 @@ from __future__ import annotations
 
 def nominal(space, pose) -> bool:
     """`pose` inside the motion space, from zero (the branch the machine is on, not the last check's)."""
-    from space.kinematic import kinematic  # noqa: PLC0415 — the engine's process only
+    from space.kinematic import kinematic  # the engine's process only
     sp = space.srv.space
     with space.srv.lock:
         P = space._platform()

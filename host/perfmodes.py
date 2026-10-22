@@ -111,7 +111,7 @@ class _KernelClock:
         setattr(Stepper, "_call", timed)  # noqa: B010 — the kernel call, swapped for the timed one
 
     def close(self) -> None:
-        setattr(Stepper, "_call", self._call)  # noqa: B010
+        setattr(Stepper, "_call", self._call)  # noqa: B010 — a patch of a method, not a use of it
 
 
 def measure(rig: dict, mode: str, seconds: float, prof: cProfile.Profile | None = None, inline: bool = False) -> dict:

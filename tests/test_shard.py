@@ -73,8 +73,9 @@ def test_the_merged_montecarlo_is_the_whole_run(tmp_path, no_figure):
     """In-process (the figure is not drawn): the shards' trials come back in the order of the run and summarise as one."""
     import importlib.util
     spec = importlib.util.spec_from_file_location("shardmerge", MERGE)
-    sm = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
-    spec.loader.exec_module(sm)  # type: ignore[union-attr]
+    assert spec is not None and spec.loader is not None
+    sm = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sm)
     n = 7
     ts = [_trial(i, ("offset", "flick", "push", "drop")[i % 4]) for i in range(n)]
     for i in range(3):
@@ -89,8 +90,9 @@ def test_the_merged_montecarlo_is_the_whole_run(tmp_path, no_figure):
 def test_the_merged_limits_keep_the_runs_order(tmp_path):
     import importlib.util
     spec = importlib.util.spec_from_file_location("shardmerge", MERGE)
-    sm = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
-    spec.loader.exec_module(sm)  # type: ignore[union-attr]
+    assert spec is not None and spec.loader is not None
+    sm = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(sm)
     from host.limits import BALL, DIRS
     names = list(BALL)[:2]
     ladders = [{"name": nm, "dir": d, "seed": s, "unit": "u", "margin": float(s), "fails": [], "runs": []}
@@ -110,7 +112,7 @@ def test_two_shards_of_a_montecarlo_are_the_run(tmp_path):
     env = {"OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", "VECLIB_MAXIMUM_THREADS": "1", "SP2_WORKERS": "2"}
     import os
     env = {**os.environ, **env}
-    run = lambda *a: subprocess.run([sys.executable, "-m", "balance.montecarlo", "-n", "4", "--seed", "3", *a], cwd=ROOT, env=env,  # noqa: E731
+    run = lambda *a: subprocess.run([sys.executable, "-m", "balance.montecarlo", "-n", "4", "--seed", "3", *a], cwd=ROOT, env=env,
                                     capture_output=True, text=True, check=True)
     run("-j", "2", "-o", str(tmp_path / "whole"))
     for i in (0, 1):

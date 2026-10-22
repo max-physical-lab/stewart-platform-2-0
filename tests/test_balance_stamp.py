@@ -1,7 +1,5 @@
 """host/host.py Host.frame: a frame stamped later than it arrived (a clock offset) is clamped to its arrival, so no mode's filter runs ahead of the host."""
 
-import json
-from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -12,11 +10,9 @@ from balance.sensor import Frame
 from host.host import Host
 from host.modes import Balance
 
-ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
 
-
-def test_a_stamp_ahead_of_the_frames_arrival_is_clamped_to_it():
-    rig = json.loads((ASSETS / "rig.json").read_text())
+def test_a_stamp_ahead_of_the_frames_arrival_is_clamped_to_it(rig_json):
+    rig = rig_json
     cam, r = Camera(rig), BALLS["golf"].radius * 1e3
     R, x = np.eye(3), cam.center + np.array([0.0, 0, 30])
     p = x + np.array([40.0, 10.0, cam.plate_top + r])
@@ -31,3 +27,4 @@ def test_a_stamp_ahead_of_the_frames_arrival_is_clamped_to_it():
     bal.pose(0.0, host)
     bal.frame(seen[0], SimpleNamespace(setpoint=host.setpoint, belief=lambda t: (R, x)))
     bal.pose(0.04, host)  # the host's next tick: the filter is not ahead of it
+    assert bal.est.t == 0.04

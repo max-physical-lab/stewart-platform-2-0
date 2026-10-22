@@ -59,7 +59,7 @@ def impact(p: Plant, vn: float, vt: float, spin: float) -> dict:
         raise RuntimeError(f"no contact: vn {vn} vt {vt}")
     p.park_ball()
     p.advance(p.t + 0.08)  # the plate settles
-    to = lambda s: (s["vel"] * MM, s["spin"])  # noqa: E731
+    to = lambda s: (s["vel"] * MM, s["spin"])
     (v0, w0), (v1, w1) = to(before), to(s)
     del r
     return {"vn": vn, "vt": vt, "spin": spin, "v0": v0.tolist(), "w0": w0.tolist(), "v1": v1.tolist(),

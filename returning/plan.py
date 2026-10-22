@@ -60,7 +60,6 @@ class Strike:
     C: np.ndarray  # mm (world): the ball's center at the contact
     v_in: np.ndarray  # mm/s
     v_out: np.ndarray  # mm/s
-    w_out: np.ndarray  # rad/s
     sigma_L: float  # mm
     use: dict = field(default_factory=dict)
 
@@ -127,7 +126,7 @@ class Planner:
             lim = cheap.reshape(-1, 3)[np.argmin(cheap.max(-1))]
             return None, {"binding": LIMITS[int(np.argmax(lim))], "n": 0}
         I, J = idx[:, 0], idx[:, 1]
-        sub = lambda x: x[I, J][:, None]  # noqa: E731
+        sub = lambda x: x[I, J][:, None]
         v_arr = v1[I, J] - np.array([0.0, 0.0, 9.81]) * TFS[J][:, None]  # drag-free arrival: the screen's slope
         sl = sigma(vin[I, J], np.zeros((len(I), 3)), a[I, J], b[I, J], st["u"][I, J], v_arr, TFS[J], self.law,
                    self.ball, self.sig)[:, None]
@@ -151,7 +150,7 @@ class Planner:
         durs = np.array(DURATIONS) if rest else np.array([np.nan])
         T = np.where(rest, np.minimum(durs[None, None, :], (t1 - t_in)[..., None]), (t1 - t_in)[..., None])
         K, F, D = T.shape
-        ex = lambda x: np.broadcast_to(np.asarray(x, float)[..., None], (K, F, D)).reshape(-1)  # noqa: E731
+        ex = lambda x: np.broadcast_to(np.asarray(x, float)[..., None], (K, F, D)).reshape(-1)
         Tf, uf = T.reshape(-1), ex(u)
         sc = ex(s_c) - uf * WINDOW / 2
         tau, A, Av, Aa = _q(np.maximum(Tf, 1e-3), a0, (ex(a), 0.0, 0.0), S_PREP)
@@ -212,7 +211,7 @@ class Planner:
         th, ph = float(np.degrees(s["theta"][0])), float(np.degrees(s["phi"][0]))
         a, b, u = th * np.cos(np.radians(ph)), th * np.sin(np.radians(ph)), float(s["u"][0]) * 1e3
         s_c = float(stroke(C, s["n"][0], self.ball, self.center, self.z_b, self.top))
-        one = lambda x: np.array([[x]], float)  # noqa: E731
+        one = lambda x: np.array([[x]], float)
         use = {"strike": one(0.0), "edge": one(0.0), "tilt": one(th / float(self.sheets.theta_max(ph)))}
         binding, near = self.binding, self._near
         order, R = self._timed(t_in, start, one(tc), one(a), one(b), one(s_c), one(u), t, X, use, one(0.0))
@@ -241,19 +240,19 @@ class Planner:
         w1 = s["w"][0]
         v_arr = arrival(C[None] * 1e-3, v1, w1[None], np.array([tf]), self.ball)[0]
         sl = float(sigma(Vin * 1e-3, np.zeros(3), a, b, u * 1e-3, v_arr, tf, self.law, self.ball, self.sig))
-        return Strike(float(tc), float(tf), pa, pb, ps, ph, th, u, C, Vin, v1[0] * 1e3, w1, sl,
+        return Strike(float(tc), float(tf), pa, pb, ps, ph, th, u, C, Vin, v1[0] * 1e3, sl,
                       dict(zip(LIMITS, R.reshape(-1, len(LIMITS))[order[0]].round(3).tolist())))
 
 
 def warm() -> None:
     """The rate table (built once per motion space, then ~/.cache) and the kernels, off the session thread."""
-    import json  # noqa: PLC0415
+    import json
 
-    from balance.ball import BALLS  # noqa: PLC0415
-    from balance.camera import Camera  # noqa: PLC0415
-    from catching.machine import ASSETS  # noqa: PLC0415
+    from balance.ball import BALLS
+    from balance.camera import Camera
+    from catching.machine import ASSETS
 
-    from .strike import law  # noqa: PLC0415
+    from .strike import law
     cam = Camera(json.loads((ASSETS / "rig.json").read_text()))
     ball = BALLS["golf"]
     pl = Planner(ball, law(ball), cam.center + [-1000, 0, 30 + cam.plate_top], cam.center, cam.plate_top, 140.0)

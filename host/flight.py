@@ -35,7 +35,7 @@ from catching.flight import drag_c
 
 from . import flightkernel
 from .flightkernel import PlanSurface  # noqa: F401  (host/catch.py's surface)
-from .flightobs import Observations
+from .flightobs import HOP_V, UNSEAT, Observations
 
 # In-house, not filterpy/pykalman (or balance/estimator.py's BallKF): the step is hybrid — a bounce off the
 # host's own moving plan inside a propagation step, with its Jacobian (−e on vz) and the e/arrival variance —
@@ -44,8 +44,6 @@ from .flightobs import Observations
 # the place to go to numba if the host needs it.
 G_MM = 9810.0
 SUB = 1e-3  # s: the propagation's step (a contact is found to within it)
-UNSEAT = 1.5  # mm: a landed ball seen this far (and 3σ) above the surface is hopping again
-HOP_V = 300.0  # mm/s: its vertical speed's σ then
 
 Surface = Callable[[float], tuple[float, float]]
 

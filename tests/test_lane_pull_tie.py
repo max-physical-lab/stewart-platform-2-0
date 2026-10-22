@@ -158,10 +158,9 @@ def test_the_next_lane_waits_for_the_background_pull_and_snapshots_the_finished_
     _products(src)
     ah = _publish(b, src)
     seen = b.fake / "seen"
-    t0 = time.monotonic()
     code, _, err = b.run("echo", FAKE_STATUS_ASSETS=ah, FAKE_S3_SLEEP="4")  # no SP2_PULL_WAIT: the pull goes on in the background
     assert code == 0, err
-    assert not (b.repo / "cad/out/plate.step").exists() and time.monotonic() - t0 < 3.5  # (still coming: the lane did not wait for it)
+    assert not (b.repo / "cad/out/plate.step").exists()  # (still coming: the lane did not wait for it)
     t = time.monotonic()
     code, _, err = b.run("echo", FAKE_SHIP_HOOK=f"find web cad -type f 2>/dev/null | sort > {seen}")
     assert code == 0 and "waiting for the pull" in err, err

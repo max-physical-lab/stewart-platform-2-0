@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import copy
-import json
 import time
 
 import numpy as np
@@ -18,8 +17,6 @@ from catching.stroke import free_fall
 from catching.traj import Path
 from host.catch import HAND_HOP
 from host.flight import Flight, FlightSpec
-
-ASSETS = __import__("pathlib").Path(__file__).resolve().parent.parent / "web" / "assets"
 
 
 @pytest.mark.parametrize("ball", ["golf", "pingpong"])
@@ -85,8 +82,8 @@ def _frames(cam, ball, p0, v0, ts, R, rng, sigma=(0.3, 0.5)):
     return out
 
 
-def test_the_flight_estimate_converges_on_a_free_flight():
-    rig = json.loads((ASSETS / "rig.json").read_text())
+def test_the_flight_estimate_converges_on_a_free_flight(rig_json):
+    rig = rig_json
     cam, ball, R = Camera(rig), BALLS["golf"], np.eye(3)
     top = cam.center[2] + cam.plate_top + wait_z()
     f = Flight(cam, ball, lambda t: (top - 500.0, 0.0), FlightSpec(px=0.3, d_px=0.5))
@@ -100,8 +97,8 @@ def test_the_flight_estimate_converges_on_a_free_flight():
     assert est["sigma_vz"] < 80.0 and not est["bounces"]
 
 
-def test_the_estimate_bounces_off_the_plate_and_lands():
-    rig = json.loads((ASSETS / "rig.json").read_text())
+def test_the_estimate_bounces_off_the_plate_and_lands(rig_json):
+    rig = rig_json
     cam, ball = Camera(rig), BALLS["golf"]
     top = cam.center[2] + cam.plate_top + wait_z()
     f = Flight(cam, ball, lambda t: (top, 0.0))
@@ -165,13 +162,13 @@ def test_replans_faster_than_they_take_effect_keep_the_setpoint_continuous():
     assert catch.stats["plans"] > 5
 
 
-def test_balance_reads_no_ball_in_the_air_onto_the_plate():
+def test_balance_reads_no_ball_in_the_air_onto_the_plate(rig_json):
     """A throw still up in the air is not a ball on the plate (Pitcher's phantom: read onto the plate,
     140 mm out, the balancer tilted to its cap): its sighting is kept, not read."""
     from types import SimpleNamespace
     from balance.sensor import Frame
     from host.modes import AIR_MM, Balance
-    rig = json.loads((ASSETS / "rig.json").read_text())
+    rig = rig_json
     cam, r = Camera(rig), BALLS["golf"].radius * 1e3
     R, x = np.eye(3), cam.center + np.array([0.0, 0, 30])
     host = SimpleNamespace(setpoint=np.array([0.0, 0, 30, 0, 0, 0]), belief=lambda t: (R, x))

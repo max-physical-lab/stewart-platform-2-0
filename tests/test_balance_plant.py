@@ -25,7 +25,7 @@ FLOOR = [0.02] * 3 + [0.01] * 3  # mm, deg: axes a scenario barely moves
 
 
 @pytest.mark.parametrize("scenario", SCENARIOS)
-def test_plant_moves_as_the_rigid_model(scenario, rig_json):
+def test_plant_moves_as_the_rigid_model(scenario):
     r = cross_check(scenario)
     for what, part in (("scenario", r), ("approach", r["approach"])):  # about home; the way there from zero
         for k, (err, amp) in enumerate(zip(part["err_max"], part["amp"])):
@@ -86,9 +86,9 @@ def test_an_unplaced_ball_stays_out_of_the_world():
     assert p.d.ncon == 0 and abs(p.d.body("ball").xpos[2] - 1) < 1e-9
 
 
-def test_the_tilt_cap_is_the_one_certified_about_this_balls_pivot():
+def test_the_tilt_cap_is_the_one_certified_about_this_balls_pivot(motion_space_json):
     p = Plant("golf")
-    rec = json.loads((ASSETS / "motion_space.json").read_text())["home"]["balance"]["balls"]["golf"]
+    rec = motion_space_json["home"]["balance"]["balls"]["golf"]
     assert p.tilt_cap is not None and 0 < p.tilt_cap == rec["cap"]  # motion_space.json home.balance: the cap certified at home
     c = pivot(p)[2]
     assert p._certified_cap({"balls": {"golf": {"pivot": c + 5e-7, "cap": 9.0}}}) == 9.0
@@ -135,14 +135,14 @@ def _assets(tmp_path, contacts=None, signature=None):
     return tmp_path / "stewart.xml"
 
 
-def test_a_plant_refuses_contacts_checked_for_another_space(tmp_path):
+def test_a_plant_refuses_contacts_checked_for_another_space(tmp_path, motion_space_json):
     """balance/contacts.py stamps the model last in npm run space, once released and dragged it passed no
     part through another: a failed check leaves the old stamp (or none). The check and the certifier
     before it (surveyed=False) run without."""
     xml = _assets(tmp_path, contacts="deadbeef")
     with pytest.raises(RuntimeError, match="contacts .* not checked .*deadbeef"):
         Plant(None, xml=xml)
-    assert Plant(None, xml=xml, surveyed=False).signature == json.loads((ASSETS / "motion_space.json").read_text())["signature"]
+    assert Plant(None, xml=xml, surveyed=False).signature == motion_space_json["signature"]
 
 
 def test_a_plant_refuses_a_motion_space_older_than_the_assets_beside_it(tmp_path):

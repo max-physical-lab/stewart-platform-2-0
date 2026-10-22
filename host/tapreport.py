@@ -20,8 +20,8 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
 
 SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
 INK, MUTED, GRID = "#0b0b0b", "#52514e", "#e4e3df"
@@ -75,7 +75,7 @@ def fig_peaks(ladders: list, pose: str, out: Path) -> None:
         ax.set_xscale("log")
         ax.set_yscale("log")
         if first:  # the slopes through the lowest series' first rung
-            j0, y0, j1 = min(first, key=lambda f: f[1])
+            j0, y0, _ = min(first, key=lambda f: f[1])
             xs = np.geomspace(j0, max(f[2] for f in first), 10)
             for p, ls in ((1, ":"), (2, "--")):
                 ax.plot(xs, 0.5 * y0 * (xs / j0) ** p, color=MUTED, ls=ls, lw=0.8)
@@ -197,7 +197,7 @@ def line_rows(d: Path) -> list:
     """The σ line (host/tapsweep.py modal on design/studies/taps-line.json): per held pose, σ_min(Ã) and the
     model's lowest mode and linear sag at its setpoint (mech/singmap.py at), the plant's lowest ERA mode
     and its measured sag (the held pose less the setpoint, in the error ball's measure, ρ 150 mm)."""
-    from mech.singmap import at  # noqa: PLC0415 — the kinematics only
+    from mech.singmap import at  # the kinematics only
     meta, modes = json.loads((d / "modal.json").read_text()), json.loads((d / "modes.json").read_text())
     reached = meta["reached"]
     m = at({k: v["target"] for k, v in reached.items()})
@@ -275,7 +275,7 @@ def main() -> None:
         fig_modes(modes, model, out / "modes.png")
     if a.map:
         rows = [json.loads(x) for x in a.map.read_text().splitlines()]
-        from mech.singmap import at  # noqa: PLC0415
+        from mech.singmap import at
         fig_map(rows, out / "singular_map.png", at({"home": [0.0] * 6})["home"])
     if a.line:
         rows = line_rows(a.line)

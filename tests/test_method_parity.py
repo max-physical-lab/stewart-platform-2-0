@@ -10,18 +10,12 @@ import collections
 import json
 import math
 import subprocess
-import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
 
 from design.method.spec import design_key, lattice, load_spec, normalize, spec_hash
-
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "tests"))
-import jsfixture  # noqa: E402
-import method_worlds  # noqa: E402
+from tests import jsfixture, method_worlds
 
 BUILT = {"r": 117.49999996365177, "beta": 8.900000008421681, "e": 5}
 
@@ -36,7 +30,7 @@ def test_the_python_search_decides_as_the_js(both, name):
     js, py = both
     assert py[name]["out"] == js[name]["out"]
     if name.startswith("decide"):
-        count = lambda ev: collections.Counter(json.dumps(e, sort_keys=True) for e in ev)  # noqa: E731
+        count = lambda ev: collections.Counter(json.dumps(e, sort_keys=True) for e in ev)
         assert count(py[name]["events"]) == count(js[name]["events"])
 
 
@@ -69,7 +63,7 @@ def test_spec_checks_and_keys():
 def test_hypot_is_the_js_bits():
     """A study's spec prints the built values and its hash is of them: they
     must be the JS's exactly (Math.hypot: space/jsjson.hypot, against node's)."""
-    from space.jsjson import hypot, number  # noqa: PLC0415
+    from space.jsjson import hypot, number
     rng = np.random.default_rng(3)
     xs = [list(rng.normal(size=k) * 10.0 ** rng.integers(-3, 4)) for k in (2, 3, 6) for _ in range(400)]
     js = "const xs = JSON.parse(require('fs').readFileSync(0)); console.log(JSON.stringify(xs.map((x) => Math.hypot(...x))));"

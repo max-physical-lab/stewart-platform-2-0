@@ -44,8 +44,8 @@ class Placer:
         self._lock = threading.Lock()
 
     def _get(self):
-        from space.platform import Platform  # noqa: PLC0415
-        from space.scene import ASSETS  # noqa: PLC0415
+        from space.platform import Platform
+        from space.scene import ASSETS
         path = ASSETS / "rig.json"
         st = path.stat()
         now = st.st_mtime_ns, st.st_size, st.st_ino  # the only build product it reads

@@ -33,9 +33,9 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 
 from balance.ball import BALLS
+from space import shard
 from space.cores import workers
 
-from . import shard
 from .bench import TOL
 from .early import POLICY, PRIORS, perturb
 from .early import ready as early_ready
@@ -48,8 +48,8 @@ HIT = 0.8  # of samples: a cell in the set
 
 def throws(cam, z_b, ball, D, H, T, prior, n, rng) -> list[tuple]:
     """[(t, p mm, v mm/s)]: the command's own flight first, then n drawn from the prior."""
-    from catching.flight import fly  # noqa: PLC0415
-    from host import launch  # noqa: PLC0415
+    from catching.flight import fly
+    from host import launch
     top = cam.center + [0, 0, z_b + cam.plate_top]
     aim = top + [0, 0, ball.radius * 1e3]
     hand = aim + [D * 1e3, 0, H * 1e3]
@@ -71,7 +71,7 @@ def ready(cam, ball, t, p, rng, spec) -> float | None:
 
 
 def plan_at(pl, t, p, v, t_in, start=None):
-    from catching.traj import Path  # noqa: PLC0415
+    from catching.traj import Path
     e = max(0, int(np.searchsorted(t, t_in)) - 1)
     if start is None:
         start = tuple(Path(0.0, t[e]).cruise(t_in) for _ in range(3))
@@ -80,10 +80,10 @@ def plan_at(pl, t, p, v, t_in, start=None):
 
 def blind(pl, st, t, p, v, target) -> float | None:
     """The landing error (mm) of the strike `st` met by the true flight (t, p, v), or None (no contact)."""
-    from . import nbfly  # noqa: PLC0415
-    from .limits import geometry  # noqa: PLC0415
-    from .strike import strike  # noqa: PLC0415
-    from catching.oracle import WINDOW  # noqa: PLC0415
+    from . import nbfly
+    from .limits import geometry
+    from .strike import strike
+    from catching.oracle import WINDOW
     ts = np.arange(st.t_c - WINDOW / 2, st.t_c + WINDOW / 2, 2e-4)
     a, b, s = (np.array([q.at(x) for x in ts]) for q in (st.a, st.b, st.s))
     n, O = geometry(pl.center, pl.z_b, a, b, s, pl.top)
@@ -111,11 +111,11 @@ def blind(pl, st, t, p, v, target) -> float | None:
 
 
 def job(args) -> dict:
-    from catching.oracle import path_until  # noqa: PLC0415
-    from host.returner import SPEC  # noqa: PLC0415 (replaced by `gates` below)
+    from catching.oracle import path_until
+    from host.returner import SPEC
 
-    from .plan import Planner  # noqa: PLC0415
-    from .strike import law  # noqa: PLC0415
+    from .plan import Planner
+    from .strike import law
     name, inc, prior, n, camera, gates = args
     CAMERA.update(camera)
     SPEC = replace(SPEC, **gates)

@@ -10,6 +10,7 @@ from numba import njit
 
 from space.nbfall import FORM, NS, W, fall, fall_cap
 from space.nbgeom import PRUNE, _mtv, lowest
+from tests.rays import rot_vec
 
 
 @njit()
@@ -28,24 +29,15 @@ def _every_point(V, lo, hi, axis, R, t, rr):  # nbgeom.lowest before the skip (4
     return here, low
 
 
-def _rot(v):
-    a = np.linalg.norm(v)
-    if a == 0:
-        return np.eye(3)
-    k = v / a
-    K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
-    return np.eye(3) + math.sin(a) * K + (1 - math.cos(a)) * K @ K
-
-
 def _states(rng, e, rho):
     """NS placements of a ball-like set: a base placement moved by each state's
     place in the ball (nbfall.W: translations in e, turns in e/ρ), plus noise
     standing for the curvature."""
-    R0, t0 = _rot(rng.normal(size=3)), rng.normal(size=3) * 50
+    R0, t0 = rot_vec(rng.normal(size=3)), rng.normal(size=3) * 50
     R, t = np.empty((NS, 3, 3)), np.empty((NS, 3))
     for s in range(NS):
         w = W[s] * (1 + 0.05 * rng.normal(size=6)) if s else W[s]
-        R[s] = _rot(w[3:] * e / rho) @ R0
+        R[s] = rot_vec(w[3:] * e / rho) @ R0
         t[s] = t0 + w[:3] * e
     return R, t
 
@@ -87,8 +79,8 @@ def test_the_skip_holds_where_the_falls_are_rounding_amplified():
         A /= np.linalg.norm(A)
         th = W[:, 3] * 0.01 * (1 + 0.05 * rng.normal(size=NS))
         th[0] = 0
-        R0 = _rot(A * rng.uniform(0, 3))
-        R = np.stack([_rot(A * th[s]) @ R0 for s in range(NS)])
+        R0 = rot_vec(A * rng.uniform(0, 3))
+        R = np.stack([rot_vec(A * th[s]) @ R0 for s in range(NS)])
         t = np.tile(rng.normal(size=3) * 80, (NS, 1))
         a0 = R0.T @ A
         u = np.cross(a0, [1, 0, 0])

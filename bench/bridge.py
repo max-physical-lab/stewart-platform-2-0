@@ -32,7 +32,6 @@ class Bridge:
         self._recent: deque[tuple[int, int, int, bytes]] = deque(maxlen=256)  # (seq, t, id, data)
         self._frame_seq = 0
         self._status: str | None = None
-        self._poll_done = 0
         self.cap: Capture | None = None
         self.last_k_us = 0
         self._alive = True
@@ -88,8 +87,6 @@ class Bridge:
         elif tag == "X":
             if cap:
                 cap.timeouts.append(int(rest[0]))
-        elif tag == "D":
-            self._poll_done += 1
         elif tag == "S":
             self._status = line
         elif tag in ("E", "A"):  # A <alerts> <t_us>：bus error 等告警，帶板上時戳

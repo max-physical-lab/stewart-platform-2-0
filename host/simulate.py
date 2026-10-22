@@ -56,7 +56,7 @@ class Simulator:
     def run(self, name: str) -> dict:
         if not isinstance(name, str) or name not in SCRIPTS:
             raise Refused(f"scenario {name!r}: one of {list(SCRIPTS)}")
-        from space.scene import ASSETS, stamp  # noqa: PLC0415
+        from space.scene import ASSETS, stamp
         now = stamp()
         if now == self._built and (kept := self._runs.get(name)):
             return kept  # not behind another script's run

@@ -10,7 +10,7 @@ nominal 24 V tables (balance/servo.py with_vdc) shared; td (host tick → the sh
 firmware's, the bus's) and gamma (gravity and friction) per leg. J0 = what the accelerating ceiling says: accel ceiling
 = τ/(J0 + Jr) with the torque curve τ(ω) the nominal's (the bench's Kt, the supply): J0 and Kt are not separable
 without a current read (servo42d-model.md §3), so J0 here is "the rotor inertia under the bench's torque", the quantity
-the sim takes (`j0`). Jr, the plate's and legs' load reflected to the motor, is the host's own model (`reflected`).
+the sim takes (`j0`). Jr, the plate's and legs' load reflected to the motor, is the host's own model (`effective`).
 """
 
 from __future__ import annotations
@@ -23,7 +23,9 @@ from scipy.optimize import least_squares
 from balance.kernel import AMAX, KP, KV, NDQ, NP, pack
 from balance.servo import MACHINE_VDC, RPM, load, with_vdc
 
+from .calibrate import HOME
 from .cascade import simulate
+from .wave import square
 
 T_MULTI, T_BIG, T_END = 7.0, 14.0, 19.0  # s: the multisine ends, the big squares end, the small squares end
 SINES = ((2.0, 3.0, 0.0, 0.0), (4.6, 0.0, 1.5, 0.0), (7.3, 0.0, 0.0, 1.2), (11.0, 0.0, 0.0, 0.8),
@@ -32,7 +34,6 @@ SINES = ((2.0, 3.0, 0.0, 0.0), (4.6, 0.0, 1.5, 0.0), (7.3, 0.0, 0.0, 1.2), (11.0
 # the reads' 50 Hz Nyquist the model sees what aliases
 BIG = (8.0, 3.0, 0.307, 0.431)  # heave mm, roll deg, their periods s
 SMALL = (0.5, 0.08, 0.263, 0.347)
-HOME = np.array([0.0, 0.0, 30.0, 0.0, 0.0, 0.0])
 SKIP = 0.5  # s of the stream not fitted (the fade-in)
 RPM_CAP = 2500.0  # the F5 speed field the host sends (balance/servo.py RPM_MAX)
 
@@ -51,8 +52,7 @@ def _excite(t: float) -> np.ndarray:
                 for i, (hz, z, r, p) in enumerate(SINES))
         return HOME + f * d
     z, r, pz, pr = BIG if t < T_BIG else SMALL
-    s = lambda period: 1.0 if (t // (period / 2)) % 2 == 0 else -1.0  # noqa: E731
-    return HOME + np.array([0, 0, z * s(pz), r * s(pr), 0, 0])
+    return HOME + np.array([0, 0, z * square(t, pz), r * square(t, pr), 0, 0])
 
 
 @dataclass
@@ -85,16 +85,6 @@ def scaled(P0: np.ndarray, kp: float, kv: float, c_acc: float, c_brk: float) -> 
     P[NP:NP + n] *= c_acc
     P[NP + n:NP + 2 * n] *= c_brk
     return P
-
-
-def reflected(rig: dict, pose=HOME) -> np.ndarray:
-    """(6,) the plate's and legs' inertia at each crank seen from its motor (kg·m²): the host's model
-    (host/dynamics.py M less the drive's own armature), through η·N²."""
-    from balance.params import drive
-    from host.dynamics import Dynamics
-    d = drive(rig, load()[1]["j0"])
-    M = Dynamics(rig).model(np.asarray(pose, float))["M"]
-    return (np.diag(M) - d["inertia"]) / (d["efficiency"] * d["ratio"] ** 2)
 
 
 def effective(rig: dict, run, pose=HOME) -> float:

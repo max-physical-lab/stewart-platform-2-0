@@ -21,10 +21,10 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 
+from space import shard
 from space.cores import workers
 from space.space import FAST
 
-from . import shard
 from .bench import TARGETS, case_of
 from .reach import INCOMING, OUT, setup
 
@@ -45,12 +45,12 @@ def _walk(poses: np.ndarray, home) -> dict:
 
 def job(args) -> dict:
     global _space
-    from twin.space import Space  # noqa: PLC0415
+    from twin.space import Space
 
-    from host.returner import target_of  # noqa: PLC0415
+    from host.returner import target_of
 
-    from .limits import Sheets, sheet_pose_ab  # noqa: PLC0415
-    from .trial import run  # noqa: PLC0415
+    from .limits import Sheets, sheet_pose_ab
+    from .trial import run
     if _space is None:
         _space = Space()
     name, inc, (d, az), seed = args

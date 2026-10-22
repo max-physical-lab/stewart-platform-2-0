@@ -49,14 +49,12 @@ def test_a_rim_camera_is_found_from_a_jig_on_the_plate(seed, mm, deg):
 
 
 @pytest.mark.parametrize("seed, mm, deg, df", [(0, 3.0, 1.0, 0.005)])
-def test_the_camera_is_found_in_the_sim_from_the_plate_standing_at_the_homing_poses(seed, mm, deg, df):
+def test_the_camera_is_found_in_the_sim_from_the_plate_standing_at_the_homing_poses(seed, mm, deg, df, rig_json):
     """End to end on the simulated machine: the marker camera has a hidden offset, the host takes the plate through the
     homing poses (zero error calibrated away), the pixels of each hold fit the camera."""
-    import json
-
     from ident import sim
     rng = np.random.default_rng(seed)
-    cam0 = Camera(json.load(open("web/assets/rig.json")))
+    cam0 = Camera(rig_json)
     hidden = np.r_[rng.normal(0, mm / np.sqrt(3), 3), rng.normal(0, deg / np.sqrt(3), 3), df]
     obs, _, _ = sim.hold_markers(sim.World(seed=seed, cam=hidden), POSES)
     d, cov, rms = X.solve(cam0, obs)
@@ -66,10 +64,9 @@ def test_the_camera_is_found_in_the_sim_from_the_plate_standing_at_the_homing_po
     assert rms < 0.6, rms
 
 
-def test_the_pose_set_is_24_distinct_poses_and_the_camera_keeps_its_sensor():
-    import json
+def test_the_pose_set_is_24_distinct_poses_and_the_camera_keeps_its_sensor(rig_json):
     assert len(POSES) == 24 and len({tuple(np.round(p, 6)) for p in POSES}) == 24
-    cam0 = Camera(json.load(open("web/assets/rig.json")))
+    cam0 = Camera(rig_json)
     c = X.moved(cam0, np.r_[np.zeros(7), 5.0, -3.0])
     assert (c.w, c.h) == (cam0.w, cam0.h)  # the principal point moves the pixels, not the sensor
     assert c.in_image(np.array([cam0.w - 1.0, 1.0]))

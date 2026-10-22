@@ -6,7 +6,7 @@
 import { MIN_PX, WIND_S, magnitude } from './gmodel.js';
 
 export const TWIST_RAD = Math.PI / 2; // the sweep about the plate's center for the full torque
-export const LOOP_S = 20; // s a looped wiggle lasts (the ✕ ends it sooner)
+const LOOP_S = 20; // s a looped wiggle lasts (the ✕ ends it sooner)
 
 export const TARGETS = {
   plate: { target: 'plate', kind: 'force', cap: 'force', color: '--accent', unit: 'N', unitS: 'N·s' },

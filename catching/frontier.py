@@ -145,7 +145,7 @@ def main() -> None:
     ap.add_argument("--latency", type=float, default=None, help="s: every trial's camera latency (not drawn 10–40 ms)")
     ap.add_argument("--de-scale", type=float, default=1.0, help="the ball's drawn e error (±0.05) × this")
     ap.add_argument("--shard", default="0/1", help="i/k: this run's every k-th trial from the i-th (outputs merge in compare)")
-    ap.add_argument("-j", type=count, default=None, help="worker processes (default: space/cores.py)")
+    ap.add_argument("-j", "--workers", dest="j", type=count, default=None, help="worker processes (default: space/cores.py)")
     ap.add_argument("-o", "--out", type=Path, default=Path("design/out/catching"))
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)

@@ -41,9 +41,9 @@ import numpy as np
 
 from balance.ball import BALLS
 from balance.sensor import CameraSpec
+from space import shard
 from space.cores import workers
 
-from . import shard
 from .reach import INCOMING, OUT, setup
 
 TARGETS = [(d, az) for d in (0.5, 1.0, 1.5, 2.0, 3.0) for az in (180.0, 135.0, 90.0)]
@@ -74,10 +74,10 @@ def case_of(D: float, H: float, T: float | None) -> dict:
 
 
 def job(args) -> dict:
-    from host.returner import SPEC, target_of  # noqa: PLC0415 (in the worker: spawn)
+    from host.returner import SPEC, target_of
 
-    from .trial import run  # noqa: PLC0415
-    from balance.exttrack import ExtOpt  # noqa: PLC0415
+    from .trial import run
+    from balance.exttrack import ExtOpt
     name, inc, (d, az), seed, throws, learn, mismatch, launch, told, gates, sensor, lscale = args
     gates = dict(gates)
     planner = gates.pop("_planner", "tick")
@@ -108,7 +108,7 @@ def job(args) -> dict:
         m, _ = run(case_of(D, H, T), target, name, truth=truth, camera=cam, seed=seed, level=level, throws=throws, launch=launch,
                    told=told or sensor == "oracle", spec=replace(SPEC, learn=learn, **gates), ext=ext, planner=planner,
                    j0=fix.get("j0"), zero=zero, servo={k: fix[k] for k in ("kp", "kv", "td") if k in fix})
-    except Exception as e:  # noqa: BLE001 — a crash is a result of the benchmark
+    except Exception as e:  # a crash is a result of the benchmark
         m = {"error": f"{type(e).__name__}: {e}"}
     return {"ball": name, "incoming": label, "d": d, "az": az, "seed": seed, "sensor": sensor, "level_true": list(level), "fix": fix, "latency": cam.latency, "px": px,
             "e": truth.restitution, "tau": truth.tau, "mu": truth.mu, "wall_s": time.time() - t0, **m}
@@ -148,7 +148,7 @@ def main() -> None:
     shard.add(ap)
     ap.add_argument("--balls", nargs="*", default=["golf", "pingpong"])
     ap.add_argument("--incoming", nargs="*", type=int, default=list(range(len(INCOMING))))
-    ap.add_argument("--workers", type=int, default=None)
+    ap.add_argument("-j", "--workers", type=int, default=None)
     ap.add_argument("--throws", type=int, default=1)
     ap.add_argument("--mismatch", action="store_true", help="the truth's contact time ×U(0.6, 1.6): a model-mismatch arm")
     ap.add_argument("--launch", default=None, help="the release drawn around the command (returning/early.py PRIORS)")

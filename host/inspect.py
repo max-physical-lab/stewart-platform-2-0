@@ -53,11 +53,11 @@ class Answers:
         self._lock = threading.Lock()
 
     def _get(self) -> tuple[Inspector, Heat]:
-        from space.scene import read_scene, stamp  # noqa: PLC0415 — the meshes load on the first question
+        from space.scene import read_scene, stamp  # the meshes load on the first question
         now = stamp()
         if self._inspector is None or self._heat is None or now != self._built:
-            from space.heat import Heat  # noqa: PLC0415
-            from space.report import Inspector  # noqa: PLC0415
+            from space.heat import Heat
+            from space.report import Inspector
             self._inspector = Inspector(read_scene())  # read anew: the process's cache may hold the old
             self._heat, self._built = Heat(self._inspector), now
         return self._inspector, self._heat
@@ -95,7 +95,7 @@ class Served:
             return {"ok": self.answers.ask(what, body)}
         except Refused as e:
             return {"refused": str(e)}
-        except Exception as e:  # noqa: BLE001 — the host's: said to the page, traced in the log
+        except Exception as e:  # the host's: said to the page, traced in the log
             traceback.print_exc()
             return {"failed": f"{type(e).__name__}: {e}"}
 
@@ -108,7 +108,7 @@ class Remote:
         self._lock = threading.Lock()
 
     def ask(self, what: str, body: dict):
-        from .worker import Worker  # noqa: PLC0415
+        from .worker import Worker
         with self._lock:
             if self.worker is None:
                 self.worker = Worker("host.inspect:Served")
@@ -156,7 +156,7 @@ def handler(what: str, answer):
             return web.json_response({"error": str(e)}, status=400)
         except web.HTTPException:  # aiohttp's own answer (a body too large: 413)
             raise
-        except Exception as e:  # noqa: BLE001 — the host's: the page is told why, the log gets the trace
+        except Exception as e:  # the host's: the page is told why, the log gets the trace
             traceback.print_exc()
             return web.json_response({"error": str(e) if isinstance(e, Failed) else f"{type(e).__name__}: {e}"},
                                      status=500)
@@ -171,7 +171,7 @@ async def _close(app: web.Application) -> None:
 def add_routes(app: web.Application) -> None:
     app[INSPECTOR] = Remote()
     app.on_cleanup.append(_close)
-    ask = lambda what: lambda a, body: a[INSPECTOR].ask(what, body)  # noqa: E731
+    ask = lambda what: lambda a, body: a[INSPECTOR].ask(what, body)
     app.router.add_get("/api/inspect", handler("inspect", ask("inspect")))
     for what in ("report", "joint", "heat"):
         app.router.add_post(f"/api/{what}", handler(what, ask(what)))

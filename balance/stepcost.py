@@ -60,13 +60,13 @@ class Timed:
 
         mujoco.mj_step = step
         setattr(mujoco.MjSpec, "from_file", from_file)  # noqa: B010 — a patch of a method, not a use of it
-        setattr(Plant, "__init__", plain)  # noqa: B010
+        setattr(Plant, "__init__", plain)  # noqa: B010 — a patch of a method, not a use of it
         return self
 
     def __exit__(self, *_):
         mujoco.mj_step = self.real
-        setattr(mujoco.MjSpec, "from_file", self.load)  # noqa: B010
-        setattr(Plant, "__init__", self.init)  # noqa: B010
+        setattr(mujoco.MjSpec, "from_file", self.load)  # noqa: B010 — a patch of a method, not a use of it
+        setattr(Plant, "__init__", self.init)  # noqa: B010 — a patch of a method, not a use of it
 
     def us(self) -> float:
         return 1e6 * self.s / self.n

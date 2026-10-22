@@ -9,6 +9,7 @@ import pytest
 
 from balance import plant as P
 from balance.plant import Plant
+from tests.helpers import bits
 
 pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
 
@@ -18,10 +19,6 @@ def _pair(clocks, vdc=P.MACHINE_VDC):
     for p in (ref, fast):
         p.place_ball((12.0, -7.0), 0.5, (40.0, 0.0, 0.0))
     return ref, fast
-
-
-def _bits(a, b) -> bool:
-    return np.array_equal(np.asarray(a).view(np.int64), np.asarray(b).view(np.int64))
 
 
 @pytest.mark.parametrize("clocked,vdc", [(False, P.MACHINE_VDC), (True, P.MACHINE_VDC), (False, None)])
@@ -52,8 +49,8 @@ def test_stepper_matches_plant_step(clocked, vdc, monkeypatch):
         s += n
         chunks += 1
         for name in ("qpos", "qvel", "ctrl", "qfrc_applied", "xfrc_applied"):
-            assert _bits(getattr(ref.d, name), getattr(fast.d, name)), (s, name)
-        assert _bits(ref.alpha, fast.alpha) and _bits(ref.load, fast.load), s
+            assert bits(getattr(ref.d, name), getattr(fast.d, name)), (s, name)
+        assert bits(ref.alpha, fast.alpha) and bits(ref.load, fast.load), s
         assert ref.s == fast.s
     assert not ref.drives[2].enabled and abs(ref.d.qvel[ref.a_dof[2]]) > 0  # released and moving
 
@@ -92,7 +89,7 @@ def test_stepper_matches_plant_step_through_every_frame_and_callback(clocked):
         while fast.s < ref.s:
             fast.run(ref.s)
         for name in ("qpos", "qvel", "ctrl", "qfrc_applied", "xfrc_applied"):
-            assert _bits(getattr(ref.d, name), getattr(fast.d, name)), (ref.s, name)
-        assert _bits(ref.alpha, fast.alpha) and _bits(ref.load, fast.load) and logs[0] == logs[1], ref.s
+            assert bits(getattr(ref.d, name), getattr(fast.d, name)), (ref.s, name)
+        assert bits(ref.alpha, fast.alpha) and bits(ref.load, fast.load) and logs[0] == logs[1], ref.s
         tripped = tripped or any(dv.tripped for dv in ref.drives)
     assert tripped and len(logs[0]) >= 50

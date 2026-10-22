@@ -72,7 +72,7 @@ def p_zone(rho, sigma, R, n: int = 400) -> np.ndarray:
     disc = R ** 2 - (rho[..., None] * np.sin(th)) ** 2
     q = np.sqrt(np.maximum(disc, 0.0))
     r1, r2 = np.maximum(-c - q, 0.0), np.maximum(-c + q, 0.0)
-    F = lambda r: 1 - np.exp(-r ** 2 / (2 * sigma[..., None] ** 2))  # noqa: E731
+    F = lambda r: 1 - np.exp(-r ** 2 / (2 * sigma[..., None] ** 2))
     pr = np.where(disc > 0, F(r2) - F(r1), 0.0)
     return pr.mean(-1)
 
@@ -89,11 +89,11 @@ def calibrate(bench: str) -> float:
 
 
 def relax(K: float, balls=("golf", "pingpong")) -> dict:
-    from host.returnbits import target_of  # noqa: PLC0415
-    from returning.plan import Planner  # noqa: PLC0415
-    from returning.strike import law  # noqa: PLC0415
+    from host.returnbits import target_of
+    from returning.plan import Planner
+    from returning.strike import law
 
-    from .bench import TARGETS  # noqa: PLC0415
+    from .bench import TARGETS
     cam, z_b = setup()
     top_z = cam.center[2] + z_b + cam.plate_top
     out: dict = {"K": K, "lead": LEAD, "rings": list(RINGS), "angles": ANGLES, "cells": []}

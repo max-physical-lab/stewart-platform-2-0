@@ -1,4 +1,4 @@
-"""design/method/report.py prints as design/run.mjs: integral values without
+"""design/method/report.py prints as ce37fe91^:design/run.mjs: integral values without
 a fraction, toFixed's half-up rounding (not Python's half-even)."""
 
 from design.method.report import report

@@ -54,7 +54,7 @@ def check(ball: str = "golf", belief: str = "lagged", duration: float = 1.5, see
         i = np.searchsorted(ready, t, side="right") - 1
         if i >= 0:
             latest.append(seen[i].xy - truth)
-    rms = lambda a: np.sqrt(np.mean(np.asarray(a) ** 2, axis=0)).tolist()  # noqa: E731
+    rms = lambda a: np.sqrt(np.mean(np.asarray(a) ** 2, axis=0)).tolist()
     return {"ball": ball, "belief": belief, "latency": camera.latency, "fps": camera.fps, "noise_px": camera.noise_px,
             "seen": len(seen) / max(1, len(frames)), "frame_rms": rms(meas), "frame_max": np.abs(meas).max(0).tolist(),
             "est_rms": rms(est), "est_max": np.abs(est).max(0).tolist(), "vel_rms": rms(vel),

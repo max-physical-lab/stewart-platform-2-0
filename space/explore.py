@@ -31,10 +31,10 @@ def _rng(seed: int):
 def explore(space, n: int, seed: int, step: float = SCAN) -> dict:
     """-> {nodes: [{pose, crankDeg, parent}], best: indices of the best node per objective}."""
     rnd = _rng(seed)
-    gauss = lambda: math.sqrt(-2 * math.log(rnd() + 1e-12)) * math.cos(2 * math.pi * rnd())  # noqa: E731
+    gauss = lambda: math.sqrt(-2 * math.log(rnd() + 1e-12)) * math.cos(2 * math.pi * rnd())
     P = space.platform()
     P.reset()
-    crank = lambda: np.degrees(P.last_q()[:, 0])  # noqa: E731
+    crank = lambda: np.degrees(P.last_q()[:, 0])
     nodes, states = [{"pose": P.last(), "crankDeg": crank(), "parent": -1}], [P.save()]
     objectives = [(key, k, sign) for sign in (-1, 1) for k in range(6) for key in ("pose", "crankDeg")]
     best = [0] * len(objectives)

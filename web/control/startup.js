@@ -12,13 +12,13 @@
 // and never goes back (a host build that restarts counts its steps again).
 // Stalled: active stages and no progress for STALL_MS.
 
-export const STALL_MS = 15000;
+const STALL_MS = 15000;
 // [id, label, weight: ms], a cold load of felix's page from oscar (2026-10-19, docs/process 272): the
 // page's code 0.45 s (cold CDN 2.2 s), the files 2.8 s (15.8 MB gzipped, the first request
 // compresses ~1 s), the host's cold build 3.0 s (after a deploy or restart; a reload finds it built:
 // 0.04 s); the rest as measured
 /** @type {[string, string, number][]} */
-export const STAGES = [
+const STAGES = [
   ['code', 'page code', 450],
   ['download', 'model + rig', 2800],
   ['parse', 'parse model', 50],

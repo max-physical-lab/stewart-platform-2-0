@@ -1,5 +1,5 @@
 """mech/rigid.py (the rigid model, mech.sim --rigid): web/sim's own checks of the model
-(tests/sim.test.mjs) and the files mech.sim --rigid writes."""
+(f116335d^:tests/sim.test.mjs) and the files mech.sim --rigid writes."""
 
 import json
 
@@ -21,7 +21,7 @@ def built():
 
 
 def test_a_run_starts_at_rest_at_home_and_plays_the_script_about_it(built):
-    # web/sim's check (tests/sim.test.mjs)
+    # web/sim's check (f116335d^:tests/sim.test.mjs)
     rig, mech, servo = built
     home, sc = np.array([0, 0, 30, 0, 0, 0.0]), SCRIPTS["heave"]
     log = simulate(Platform(rig), mech, servo, home, sc.trajectory, sc.duration, rate=800)["log"]
@@ -35,7 +35,7 @@ def test_a_run_starts_at_rest_at_home_and_plays_the_script_about_it(built):
 
 @pytest.mark.parametrize("name", ["heave", "push"])  # push: the wrench is sampled at model updates (<= 4 ms late)
 def test_a_4ms_model_follows_the_1ms_one(built, name):
-    # web/sim's check (tests/sim.test.mjs): the mechanism model every 4 ms (servo still every DT)
+    # web/sim's check (f116335d^:tests/sim.test.mjs): the mechanism model every 4 ms (servo still every DT)
     rig, mech, servo = built
     sc = SCRIPTS[name]
     runs = [simulate(Platform(rig), mech, servo, np.zeros(6), sc.trajectory, sc.duration, push=sc.push, rate=800,
@@ -64,7 +64,7 @@ def test_plots_compare_reads_what_the_rigid_runs_write(tmp_path, monkeypatch, ca
     f.write_text(json.dumps({**json.loads(f.read_text()), "simulator": "mech.sim"}))
     with pytest.raises(SystemExit, match="rigid model"):
         plots.load_push(["", "_r115_b16_e20"], plate)
-    # the machine's sway/fast: a file of that name from design/sim.mjs (no simulator) is refused
+    # the machine's sway/fast: a file of that name from f116335d^:design/sim.mjs (no simulator) is refused
     (tmp_path / "mech.json").write_text("{}")
     for n in ("sway", "fast"):
         (tmp_path / f"sim_{n}_rate800_skew1.json").write_text(json.dumps({"log": []}))

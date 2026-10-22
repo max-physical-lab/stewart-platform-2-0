@@ -245,7 +245,8 @@ def select(base: str, extra=(), depth: int = DEPTH, why: bool = False) -> list[s
     for t in tests:
         dist = deps(t, ix, fx, memo)
         near = {f: dist[f] for f in touched if f in dist}
-        near |= {f: 1 for f in touched for g in _declared(ast.parse((ROOT / t).read_text())) if fnmatch.fnmatch(f, g)}
+        decl = _declared(ast.parse((ROOT / t).read_text()))
+        near |= {f: 1 for f in touched for g in decl if fnmatch.fnmatch(f, g)}
         if not near:
             continue
         d = min(near.values())

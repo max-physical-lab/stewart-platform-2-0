@@ -1,7 +1,7 @@
 """The plate's modes from the small taps of host/tapsweep.py modal, and the
 linear model that should explain them.
 
-    uv run python -m host.tapmodes DIR [--pose-file …]    # DIR/modal.npz -> DIR/modes.json, DIR/modes.md, plots
+    uv run python -m host.tapmodes DIR    # DIR/modal.npz -> DIR/modes.json, DIR/modes.md, plots
 
 Identification (no model): the six taps of a pose (force x y z at the plate's
 top center, torque roll pitch yaw) give the 6×6 impulse response (outputs
@@ -52,7 +52,7 @@ def markov(npz, pose: str, k: float, dt: float) -> np.ndarray | None:
 
 def era(h: np.ndarray, dt: float, order: int, rows: int = 50, cols: int = 150) -> list:
     """Modes of an n-state realization of the Markov parameters h[k] (k ≥ 0: the samples after the tap)."""
-    ny, nu = h.shape[1:]
+    ny, _ = h.shape[1:]
     H0 = np.block([[h[i + j] for j in range(cols)] for i in range(rows)])
     H1 = np.block([[h[i + j + 1] for j in range(cols)] for i in range(rows)])
     U, s, Vt = np.linalg.svd(H0, full_matrices=False)
@@ -106,11 +106,11 @@ def frf(h: np.ndarray, dt: float) -> dict:
 
 def model(poses: dict) -> dict:
     """The servo-spring model's modes at home + each offset (mech/singular.py servo_modes): {pose: {fn, zeta}}."""
-    from mech.dynamics import Dynamics  # noqa: PLC0415
-    from mech.model import mech_model  # noqa: PLC0415
-    from mech.singular import drive_loop, servo_modes  # noqa: PLC0415
-    from space.platform import Platform  # noqa: PLC0415
-    from space.scene import ASSETS, load_scene  # noqa: PLC0415
+    from mech.dynamics import Dynamics
+    from mech.model import mech_model
+    from mech.singular import drive_loop, servo_modes
+    from space.platform import Platform
+    from space.scene import ASSETS, load_scene
     scene = load_scene()
     mech = mech_model(load_scene(meshes="render").meshes, scene.catalog, scene.rig)
     sv = json.loads((ASSETS / "servo.json").read_text())

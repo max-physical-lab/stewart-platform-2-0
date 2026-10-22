@@ -39,8 +39,8 @@ def waits() -> list[tuple[float, float, float]]:
 
 
 def job(args) -> dict:
-    from .plan import Planner  # noqa: PLC0415
-    from .strike import law  # noqa: PLC0415
+    from .plan import Planner
+    from .strike import law
     name, inc = args
     ball = BALLS[name]
     cam, z_b = setup()

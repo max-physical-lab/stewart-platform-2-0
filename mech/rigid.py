@@ -16,7 +16,6 @@ variant runs on until it has a machine (an MJCF) of its own.
 Unlike the machine (mech/machine.py) every F5 takes effect after a fixed delay
 per leg, on time: no drive clocks, no USB, no firmware. The run starts at rest
 at `home`; motor angles are relative to it (the encoder zero taken there).
-tests/test_mech_rigid.py pins it to the JS on recorded runs.
 """
 
 from __future__ import annotations
@@ -163,7 +162,7 @@ def simulate(P: Platform, mech: Mech, servo: dict, home, trajectory, duration: f
     disturb = None
     if push is not None:
         w, t0, t1 = push
-        disturb = lambda t: list(w) if t - settle >= 0 and t0 <= t - settle < t1 else None  # noqa: E731
+        disturb = lambda t: list(w) if t - settle >= 0 and t0 <= t - settle < t1 else None
     sim = RigidSim(P, mech, servo, home, setpoint, disturb=disturb, stats_from=settle, **opts)
     k = _every(log_every, sim.dt, "log period")
     log = []

@@ -11,12 +11,27 @@ def plat(script: str) -> str:
     return subprocess.run(["sh", "-c", f'. "{ROOT}/tools/plat.sh"; {script}'], capture_output=True, text=True, check=True).stdout.strip()
 
 
+def sysctl(name: str) -> int:
+    return int(subprocess.run(["sysctl", "-n", name], capture_output=True, text=True, check=True).stdout)
+
+
 def test_the_facts_agree_with_python():
     assert int(plat("plat_ncpu")) == os.cpu_count()
-    assert 1 <= int(plat("plat_pcores")) <= int(plat("plat_ncpu"))
     assert int(plat("plat_memgb")) >= 1 and int(plat("plat_membytes")) >= 2**30
-    assert float(plat("plat_loadavg")) >= 0
+    load = os.getloadavg()[0]
+    assert abs(float(plat("plat_loadavg")) - load) <= 0.5 + 0.1 * load  # the 1-minute average barely moves between the reads
     assert plat("plat_os") in ("darwin", "linux")
+
+
+def test_the_core_counts_are_the_platforms_own():
+    ncpu, perf, phys = (int(plat(f)) for f in ("plat_ncpu", "plat_pcores", "plat_pcores_physical"))
+    assert 1 <= phys <= perf <= ncpu
+    if plat("plat_os") == "darwin":
+        assert perf == sysctl("hw.perflevel0.logicalcpu") and phys == sysctl("hw.perflevel0.physicalcpu")
+    else:
+        pairs = {(p.parent.joinpath("topology/physical_package_id").read_text(), p.parent.joinpath("topology/core_id").read_text())
+                 for p in Path("/sys/devices/system/cpu").glob("cpu[0-9]*/topology/core_id")}
+        assert phys == (len(pairs) or ncpu)  # the distinct cores, or nproc --all where /sys has no topology
 
 
 def test_mtime_is_the_files_not_a_filesystem_report(tmp_path):

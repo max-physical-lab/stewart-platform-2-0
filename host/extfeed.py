@@ -23,6 +23,7 @@ from typing import Any
 
 import numpy as np
 
+from .handoff import HAND_HOP
 from .flight import Flight
 
 KEEP = 0.12  # s of observations kept to put late ones in order (the under-plate camera is 20 ms late)
@@ -82,8 +83,6 @@ class CatchTold(ExtFeed):
         return self.handed is None and self.path is not None
 
     def _ext_done(self, now: float) -> None:
-        from .catch import HAND_HOP  # noqa: PLC0415 (catch imports this module)
-
         f = self.flight
         if f.x is not None:
             zs, vs = self._surface(f.t)

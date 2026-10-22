@@ -58,7 +58,7 @@ def load(path: Path) -> tuple[dict, dict, set]:
     head = {k: data.get(k) for k in HEADER}
     for k in ("planner", "vh", "psi"):
         head[k] = sorted({str(t.get(k)) for t in trials})
-    key = lambda t: (t["ball"], t["h"], t["r"], t["phi"], t["i"])  # noqa: E731
+    key = lambda t: (t["ball"], t["h"], t["r"], t["phi"], t["i"])
     return head, {key(t): not t["lost"] for t in trials}, {key(t) for t in trials if "error" in t}
 
 

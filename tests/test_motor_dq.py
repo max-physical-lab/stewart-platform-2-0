@@ -60,9 +60,9 @@ def test_the_machine_runs_the_dq_ceiling_at_24_v(servo):
 def test_a_fit_made_on_other_motor_constants_is_refused(tmp_path):
     """servo.json records the datasheet its dq fit ran on (mech/servo_fit.py); R, L, poles and i_max set the
     ceilings and the bench supply (so the rpm cap), and load() compared only the bench Kt."""
-    import json  # noqa: PLC0415
+    import json
 
-    from balance.servo import SERVO_JSON  # noqa: PLC0415
+    from balance.servo import SERVO_JSON
 
     js = json.loads(SERVO_JSON.read_text())
     path = tmp_path / "servo.json"

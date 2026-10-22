@@ -58,7 +58,7 @@ def trip_figs(docs, out):
     if not rows:
         return
     f = fit_trip(rows)
-    model = lambda r, w, e, K, u, c: (e / (K * r / 60 * SPEED_GAIN) + u * w + c) * 1e3  # noqa: E731
+    model = lambda r, w, e, K, u, c: (e / (K * r / 60 * SPEED_GAIN) + u * w + c) * 1e3
     # E 掃描：60 rpm、W=1
     fig, ax = fig_ax()
     pts = [x for x in rows if x[0] == 60 and x[1] == 1]

@@ -3,7 +3,7 @@
 // (`kind: mass`: host/primitive.py); the page only turns a drop into a place. The weight stays until its ✕ (pins.js).
 import { weightMsg } from './gtarget.js';
 
-export const KG = { min: 0.01, max: 1 }; // the mass's range (kg)
+const KG = { min: 0.01, max: 1 }; // the mass's range (kg)
 export const wheeled = (kg, dy) => +Math.min(KG.max, Math.max(KG.min, kg * (dy < 0 ? 1.15 : 1 / 1.15))).toPrecision(2);
 
 let kept = 0.2; // the session's: the mass last set (kg)

@@ -12,6 +12,7 @@ reports it started: `down:` the box goes away (the stub cloud-up --check fails u
 `up` cannot bring it back until the test removes the `stay` file, `once69:` the first run takes the box down and exits 69."""
 
 import os
+import shutil
 import signal
 import subprocess
 import time
@@ -21,82 +22,18 @@ ROOT = Path(__file__).resolve().parent.parent
 BATCH = ROOT / "tools" / "cloud-batch.sh"
 T0 = 1_000_000
 
-STUB_RUN = r"""#!/bin/bash
-shift; n=$1; shift                      # -w n [--assets AH] [--mem GB] [--lane-prio N] [--opp] ref cmd paths…
-opp=
-while [ "${1#--}" != "$1" ]; do
-  case $1 in --opp) opp=1; shift; continue ;; esac
-  case $1 in --assets) echo "A $2" >> "$STUB_EVENTS" ;; --mem) echo "M $2" >> "$STUB_EVENTS" ;; --lane-prio) echo "L $2" >> "$STUB_EVENTS" ;; esac
-  shift 2
-done
-cmd=$2; name=${cmd#*:}
-[ -z "$opp" ] || echo "O $cmd" >> "$STUB_EVENTS"
-case $cmd in
-  down:*) touch "$STUB_STATE/down" ;;
-  downstay:*) touch "$STUB_STATE/down" "$STUB_STATE/stay" ;;
-  once69:*) if [ ! -e "$STUB_STATE/tried.$name" ]; then
-      : > "$STUB_STATE/tried.$name"; touch "$STUB_STATE/down"
-      echo "S $n $cmd" >> "$STUB_EVENTS"; echo "C $cmd $(pwd -P)" >> "$STUB_EVENTS"; echo "P $cmd $$" >> "$STUB_EVENTS"
-      echo "E $n $cmd" >> "$STUB_EVENTS"; exit 69; fi ;;
-esac
-echo "S $n $cmd" >> "$STUB_EVENTS"; echo "C $cmd $(pwd -P)" >> "$STUB_EVENTS"; echo "P $cmd $$" >> "$STUB_EVENTS"
-case $cmd in
-  stall) echo "one line"; exec sleep 3600 ;;
-  fail) echo "E $n $cmd" >> "$STUB_EVENTS"; exit 7 ;;
-  fail69) echo "E $n $cmd" >> "$STUB_EVENTS"; exit 69 ;;
-  gone:*) echo "cloud-ship: SET-GONE: the build products abc this job was queued with are no longer in S3 (1 missing, first objects/ab web/assets/a.json)"
-    echo "E $n $cmd" >> "$STUB_EVENTS"; exit 66 ;;
-esac
-echo working
-[ ! -e "$STUB_STATE/peak.$name" ] || cat "$STUB_STATE/peak.$name"  # what the box's job.sh appends to a job's log (tools/cloud-job.sh)
-until [ -e "$STUB_STATE/finish.$name" ]; do sleep 0.01; done
-rc=$(cat "$STUB_STATE/finish.$name"); echo "E $n $cmd" >> "$STUB_EVENTS"; exit "${rc:-0}"
-"""
-STUB_UP = r"""#!/bin/bash
-echo "up${1:+ $*}" >> "$STUB_EVENTS"
-case "${1:-}" in
-  -t) case "$2" in  # the box of that size comes up: its shape lands where cloud-up leaves it
-        c8g.16xlarge) echo 64 > "$SP2_CLOUD_STATE/vcpu"; echo 128 > "$SP2_CLOUD_STATE/mem"; echo "$2" > "$SP2_CLOUD_STATE/type" ;;
-        c8g.4xlarge) echo 16 > "$SP2_CLOUD_STATE/vcpu"; echo 32 > "$SP2_CLOUD_STATE/mem"; echo "$2" > "$SP2_CLOUD_STATE/type" ;;
-      esac ;;
-  --check) [ ! -e "$STUB_STATE/down" ] && { [ ! -e "$STUB_STATE/uptime" ] || cat "$STUB_STATE/uptime"; } ;;  # (the box's uptime in s, when the test set one)
-  "") [ -e "$STUB_STATE/budget" ] && { echo "cloud-up: refused: the estimated spend \$10.00 has reached the \$10 budget (CLOUD_CAP)" >&2; exit 1; }
-      [ -e "$STUB_STATE/quota" ] && { echo "An error occurred (MaxSpotInstanceCountExceeded) when calling RunInstances" >&2; exit 1; }
-      [ ! -e "$STUB_STATE/stay" ] && rm -f "$STUB_STATE/down" ;;  # a plain `up` starts a stopped box (fails while it "stays" gone)
-esac
-"""
-
-
-# The size picker: prints $STUB_SIZE_TYPE (nothing and exit 1 when unset, as when AWS would not say the quota) and logs its arguments.
-STUB_SIZE = r"""#!/bin/bash
-echo "size $*" >> "$STUB_EVENTS"
-[ -n "${STUB_SIZE_TYPE:-}" ] && echo "$STUB_SIZE_TYPE"
-"""
-
-
-# The box's CPU counters (tools/cloud-cpu.sh): "<busy jiffies> <total jiffies>" accumulated on the scheduler's fake clock at the cores the test sets
-# ($STUB_STATE/cpu.cores) since the previous reading, 100 jiffies a core-second. $STUB_STATE/cpu.off: the reading fails (no ssh).
-STUB_CPU = r"""#!/bin/bash
-[ ! -e "$STUB_STATE/cpu.off" ] || exit 1
-t=$(cat "$SP2_BATCH_CLOCK"); cores=$(cat "$STUB_STATE/cpu.cores" 2>/dev/null || echo 0); nv=$(cat "$SP2_CLOUD_STATE/vcpu")
-read -r lt b c < "$STUB_STATE/cpu.acc" 2>/dev/null || { lt=$t b=0 c=0; }
-read -r b c <<< "$(awk -v d=$(( (t - lt) * 100 )) -v b="$b" -v c="$c" -v cores="$cores" -v nv="$nv" 'BEGIN { printf "%d %d", b + d * cores, c + d * nv }')"
-echo "$t $b $c" > "$STUB_STATE/cpu.acc"
-# memory (kB): $STUB_STATE/mem.avail = the GB available; the box's total is the state's `mem` (GB). Not set: the reading has no memory fields.
-# and the load (loadavg x 100): $STUB_STATE/cpu.load, else the cores burned
-if [ -e "$STUB_STATE/mem.avail" ]; then echo "$b $c $(( $(cat "$SP2_CLOUD_STATE/mem") * 1048576 )) $(awk -v g="$(cat "$STUB_STATE/mem.avail")" 'BEGIN { printf "%d", g * 1048576 }') $(awk -v l="$(cat "$STUB_STATE/cpu.load" 2>/dev/null || echo "$cores")" 'BEGIN { printf "%d", l * 100 }')"; else echo "$b $c"; fi
-# and the CPU of the job units ("J <unit id> <usec>", tools/cloud-cpu-remote.sh): $STUB_STATE/jcpu.lines as the test left it
-[ ! -e "$STUB_STATE/jcpu.lines" ] || cat "$STUB_STATE/jcpu.lines"
-"""
+# The stub commands (tests/stubs/*.sh) the scheduler is pointed at, copied into each test's tmp dir:
+# run.sh (the job runner), up.sh (cloud-up), size.sh (the size picker: prints $STUB_SIZE_TYPE, nothing and exit 1 when unset,
+# as when AWS would not say the quota), cpu.sh (the box's CPU counters, tools/cloud-cpu.sh: "<busy jiffies> <total jiffies>"
+# accumulated on the scheduler's fake clock at the cores the test sets, 100 jiffies a core-second; $STUB_STATE/cpu.off: no reading).
+STUBS = Path(__file__).resolve().parent / "stubs"
 
 
 class Batch:
     def __init__(self, tmp: Path):
         self.tmp = tmp
-        (tmp / "cpu.sh").write_text(STUB_CPU)
-        (tmp / "run.sh").write_text(STUB_RUN)
-        (tmp / "up.sh").write_text(STUB_UP)
-        (tmp / "size.sh").write_text(STUB_SIZE)
+        for name in ("cpu", "run", "up", "size"):
+            shutil.copyfile(STUBS / f"{name}.sh", tmp / f"{name}.sh")
         (tmp / "state").mkdir()
         (tmp / "state" / "vcpu").write_text("8\n")  # 8 vCPU -> 10 slots (no mem file: the RAM is unknown, memory is not limited)
         self.state = tmp / "box"
@@ -289,3 +226,46 @@ class Run:
     def terminate(self):
         self.p.send_signal(signal.SIGTERM)
         return self.out()
+
+
+def _status(b):
+    return dict(kv.split("=") for kv in (b.run_dir() / "status").read_text().split())
+
+
+def _warm(r, ticks=4, dt=15):  # readings 15 s apart
+    for _ in range(ticks):
+        r.step(dt)
+
+
+def _opp(b):
+    return [ln.split()[1] for ln in b.lines() if ln.startswith("O ")]
+
+
+def _started(b):
+    return [s[2] for s in b.starts()]
+
+
+def _meta(b):
+    return dict(kv.split("=") for kv in (b.run_dir() / "meta").read_text().split())
+
+
+def _end(b, r, cmd, rc=0):  # a run that was killed wrote no end line: wait for its process, not for the line
+    (b.state / f"finish.{cmd}").write_text(f"{rc}\n")
+    r.until(lambda: bool(r._pids(cmd)) and all(_dead(p) for p in r._pids(cmd)), f"{cmd} to be gone")
+
+
+def _box(tmp_path, avail=18.0, cores=1.0, c_n=2, c_mem="3", env=None, extra=(), head=True, load=None, ramp=0):
+    b = Batch(tmp_path)
+    if load is not None:
+        b.load(load)
+    (b.tmp / "state" / "mem").write_text("20\n")
+    b.cpu(cores)
+    b.mem_avail(avail)
+    b.env["SP2_BATCH_OPP_RAMP_S"] = str(ramp)  # (0 but in the ramp tests; the others start the opportunistic job beside a job that has long peaked)
+    b.add("x", 2, 30, "h", "out", "--mem", "8")
+    b.add("x", c_n, 20, "c", "out", "--mem", c_mem)
+    if head:
+        b.add("x", c_n + 1, 5, "w", "out", "--mem", "6")  # the head: wider than C, its charge fits only alone
+    for n, est, name, mem in extra:
+        b.add("x", n, est, name, "out", "--mem", mem)
+    return b, Run(b, env=env)

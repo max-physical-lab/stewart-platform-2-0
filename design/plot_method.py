@@ -45,9 +45,9 @@ import matplotlib
 
 matplotlib.use("Agg")
 
-from matplotlib.ticker import NullLocator  # noqa: E402
+from matplotlib.ticker import NullLocator
 
-from bench.plot_style import apply_common_style, create_figure, style_axes  # noqa: E402
+from bench.plot_style import apply_common_style, create_figure, style_axes
 
 C = matplotlib.colormaps["viridis"]
 LEVEL = {"proxy": (C(0.85), "s", "proxy"), "screen": (C(0.45), "o", "screen"), "certify": (C(0.05), "D", "certify")}
@@ -140,7 +140,7 @@ def bound_trace(log: list[dict], res: dict, spec: dict, path: Path, before: dict
     thr = (1 - spec["decision"]["tie"]) * res["Qmax"]
     lines: dict[str, list[tuple[int, float]]] = {}
     fate: dict[str, str] = {}  # certified: the line ends at its Q
-    nb = lambda b: -math.inf if b is None else b  # noqa: E731  (B of no valid design: -∞, null in older runs)
+    nb = lambda b: -math.inf if b is None else b
     skip = {x["id"] for x in log if x.get("ev") == "nonmonotone" and x.get("tracked")}  # its B* went to ∞
     for x in log:  # certify.py events: B* after each step
         if x.get("ev") == "certify-add":
@@ -205,11 +205,11 @@ def trace(log: list[dict], path: Path) -> None:
 def agree(res: dict, spec: dict, path: Path) -> None:
     free = list(spec["design"]["free"])
     (b,) = spec["design"]["boundary"]
-    pt = lambda d: tuple(round(d[k], 6) for k in free)  # noqa: E731
+    pt = lambda d: tuple(round(d[k], 6) for k in free)
     prox = {pt(r["design"]): r["Q"] for r in res["proxy"]}
     rows = [(r["Q"], prox[pt(r["design"])]) for r in res["screen"] if pt(r["design"]) in prox]
     same = [r for r in res["calibration"]["boundary"] if r["screen"] == r["proxy"]]
-    rays = lambda L: 12 + spec["fidelity"][L]["dirs"]  # noqa: E731  (12 axis rays + seeded random ones)
+    rays = lambda L: 12 + spec["fidelity"][L]["dirs"]
     sym = {"beta": r"\beta"}.get(b, b)
     fig, ax, _ = create_figure()
     lo, hi = min(min(q) for q in rows), max(max(q) for q in rows)
@@ -235,13 +235,13 @@ def main() -> None:
     apply_common_style()
     o.out.mkdir(parents=True, exist_ok=True)
     n = iter(range(o.prefix, o.prefix + 10)) if o.prefix is not None else None
-    name = lambda stem: o.out / (f"{next(n)}-{stem}.png" if n else f"{stem}.png")  # noqa: E731
+    name = lambda stem: o.out / (f"{next(n)}-{stem}.png" if n else f"{stem}.png")
     res, spec = load(o.line)
     line_q(res, spec, name(f"method-{spec['name']}-q-vs-{next(iter(spec['design']['free']))}"))
     if o.before:
         old, ospec = load(o.before)
-        m = lambda s: s["fidelity"]["certify"].get("method", "root")  # noqa: E731
-        lab = lambda s: f"{m(s)} rays,\n{'IK' if m(s) == 'root' else 'screen'} bound"  # noqa: E731
+        m = lambda s: s["fidelity"]["certify"].get("method", "root")
+        lab = lambda s: f"{m(s)} rays,\n{'IK' if m(s) == 'root' else 'screen'} bound"
         cost([(lab(ospec), old), (lab(spec), res)], name(f"method-{spec['name']}-cost"))
     if o.funnel:
         fres, fspec = load(o.funnel)

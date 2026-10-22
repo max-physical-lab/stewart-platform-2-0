@@ -132,10 +132,6 @@ class Learner:
     def _strikes(self) -> tuple:
         return tuple(x.t_c for x in (self.strike, self.past[-1] if self.past else None) if x is not None)
 
-    def _plate(self, t: float) -> tuple[np.ndarray, float, str]:
-        """The plate at t as planned: normal, speed along it, and the contact's kind (a strike's window or not)."""
-        return _Plate(self.paths, self._strikes())(t)
-
 
 def learned(kappa: Restitution, level: Level | None, t, z, C, t_b: float, plate: "_Plate", z_b: float, ball: Ball,
             law0, trim) -> tuple:

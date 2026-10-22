@@ -6,22 +6,13 @@ import importlib.util
 import subprocess
 import sys
 
-from batch_driver import ROOT, Batch, Run
+from batch_driver import ROOT, Batch, Run, _status, _warm
 
 _spec = importlib.util.spec_from_file_location("cloud_cpu", ROOT / "tools" / "cloud_cpu.py")
 assert _spec and _spec.loader
 sys.path.insert(0, str(ROOT / "tools"))
 cc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(cc)
-
-
-def _status(b):
-    return dict(kv.split("=") for kv in (b.run_dir() / "status").read_text().split())
-
-
-def _warm(r, ticks=4, dt=15):  # readings 15 s apart
-    for _ in range(ticks):
-        r.step(dt)
 
 
 def test_the_busy_cores_are_the_counters_growth_over_the_last_minute_and_none_when_stale(tmp_path):
@@ -70,20 +61,15 @@ def test_the_reading_is_one_ssh_to_the_box_the_state_file_names_and_no_aws(tmp_p
 def test_cloud_cpu_learns_the_share_like_the_memory(tmp_path, monkeypatch):
     monkeypatch.setattr(cc, "LEARNED", tmp_path / "cpu.tsv")
     run = "@@SP2 cpu_s={} wall_s={} p={}\n"
-    assert cc.describe("pytest tests/test_a.py") == (0.8, "default")  # nothing measured: the default
     assert cc.learn("pytest tests/test_a.py", run.format("150.0", 100, 30)) == 0.05
     assert cc.learn("pytest tests/test_a.py", "no line here\n") is None and cc.learn("echo hi", run.format("5.0", 10, 1)) is None  # (no key: no kind of job)
-    assert cc.describe("uv run pytest tests/test_a.py -n 4") == (0.05, "measured")
     for cpu in ("2400", "4000", "3000", "3000", "3000", "3000"):  # more cores than its share (threads) is capped at 1; KEEP = 5 runs
         cc.learn("pytest tests/test_a.py", run.format(cpu, 100, 30))
     assert cc.learn("npm run assets", run.format("100.0", 100, 4)) == 0.25
-    share, kind = cc.describe("pytest tests/test_a.py")
-    assert kind == "measured" and share == 1.0 and [ln for ln in (tmp_path / "cpu.tsv").read_text().splitlines() if ln.startswith("tests/")][0].count("\t") == 1 + 5  # key, kind, five values
-    # a mix of keys: its own `set` once it has run, else the largest `exact` among its keys
+    # a mix of keys is taught as its own `set` and says nothing about its parts
     both = "npm run assets && pytest tests/test_a.py"
-    assert cc.describe(both) == (1.0, "measured")
-    cc.learn(both, run.format("200.0", 100, 4))
-    assert cc.describe(both) == (0.5, "measured") and cc.describe("npm run assets") == (0.25, "measured")  # the mix says nothing about one part
-    out = subprocess.run([sys.executable, str(ROOT / "tools" / "cloud_cpu.py"), "est-many"], input=f"{both}\nnpm run assets\necho x\n", text=True, capture_output=True,
-                         env={"SP2_CPU_LEARNED": str(tmp_path / "cpu.tsv"), "PATH": "/usr/bin:/bin"})
-    assert out.stdout.splitlines() == ["500\tmeasured", "250\tmeasured", "800\tdefault"], out
+    assert cc.learn(both, run.format("200.0", 100, 4)) == 0.5
+    rows = {ln.split("\t")[0]: ln.split("\t")[1:] for ln in (tmp_path / "cpu.tsv").read_text().splitlines()}
+    assert rows["tests/test_a.py"] == ["exact", "1", "1", "1", "1", "1"]  # kind, the last five shares
+    assert rows["npm run assets"] == ["exact", "0.25"]
+    assert rows["npm run assets + tests/test_a.py"] == ["set", "0.5"]

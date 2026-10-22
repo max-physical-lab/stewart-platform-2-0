@@ -5,12 +5,13 @@
 """
 from __future__ import annotations
 
+import json
 import time
+from pathlib import Path
 
 from .bridge import Bridge
 
 AXIS_PER_REV = 0x4000
-MODES = {"SR_OPEN": 3, "SR_CLOSE": 4, "SR_vFOC": 5}
 MODE_MAX_RPM = {3: 400, 4: 1500, 5: 3000}
 # 0x00 可讀回的設定碼（實測 2026-10-17 全部有回覆）
 CONFIG_CODES = [0x82, 0x83, 0x9B, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8A, 0x8B,
@@ -108,6 +109,11 @@ class Servo:
         snap["35"] = self.raw35()
         snap["31"] = self.pos()
         return snap
+
+    def save_snapshot(self, path: Path) -> None:
+        snap = self.snapshot()  # 先讀回再開檔：讀取失敗時不留下空檔
+        with open(path, "w") as f:
+            json.dump(snap, f, indent=1)
 
     # ---------- config writes（逐項讀回驗證）----------
     def _verify(self, code: int, want: bytes, sub: int | None = None):

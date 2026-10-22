@@ -26,7 +26,7 @@ def test_the_built_twin_is_free_at_home_and_its_rays_reach_out(built):
     for a, b, c in zip(root["rays"], walked["rays"], ik["rays"]):
         assert 0 < a["s"] <= c["s"] + 1e-9 and 0 < b["s"] <= c["s"] + 1e-9  # the meshes stop no later than IK
         assert abs(a["s"] - b["s"]) < 0.1  # the walk's 0.1 steps, refined, against the root
-    from design.method.spec import design_key  # noqa: PLC0415
+    from design.method.spec import design_key
     x = worker._W["designs"][design_key(built)]
     worker.run({"kind": "home", "design": {**built}, "clear": CLEAR})
     assert worker._W["designs"][design_key(built)] is x and CLEAR in x["home"] and x["C"] is not None  # kept for every task
@@ -49,8 +49,8 @@ def test_a_stretched_design_needs_its_limits_and_a_failure_is_an_answer(built):
 
 
 def test_the_cache_fingerprint_covers_what_the_workers_import(monkeypatch, tmp_path):
-    from source import closure  # noqa: PLC0415
-    from design.method.cache import KEYS_ONLY, fingerprint, sources  # noqa: PLC0415
+    from source import closure
+    from design.method.cache import KEYS_ONLY, fingerprint, sources
     s = set(sources())
     assert {"design/coverage.py", "design/ops.py", "design/fullmodel.py", "space/collide.py", "space/ik.py",
             "mech/model.py", "design/method/rays.py", "web/assets/model.glb", "web/assets/collision.npz",  # imported in functions too

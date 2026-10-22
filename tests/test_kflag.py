@@ -14,7 +14,7 @@ from balance import f5slots as S
 from balance import fwread
 from host.live import Live
 from tests.test_kreads_cases import ENABLE, MOVE
-from tests.test_live_parity import STEPS
+from tests.stories import STEPS
 
 LEG = 2
 

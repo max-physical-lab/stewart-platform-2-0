@@ -217,5 +217,5 @@ def run(live, page, msg) -> None:
         apply(live, msg, page)
     except (ValueError, KeyError, TypeError) as e:
         live.emit({"type": "refused", "to": page, "re": re, **act, "message": f"{e}"})
-    except Exception as e:  # noqa: BLE001 — refused, reported; the session goes on
+    except Exception as e:  # refused, reported; the session goes on
         live.emit({"type": "refused", "to": page, "re": re, **act, "message": f"failed: {type(e).__name__}: {e}"})

@@ -32,7 +32,7 @@ def ready(cam: Camera, ball: Ball, t, p, spec, top_z: float, rng=None, fps: floa
     """t (s) at which the host's estimate of the flight (t, p mm) would pass its gates and its plan be in
     force (+ LATENCY + spec.plan_delay); None if the ball reaches top_z (the plate's top) first. rng: the
     camera's pixel noise on the frames (None: none, the gates' covariance alone)."""
-    from host.flight import Flight  # noqa: PLC0415 (host/flight.py imports nothing of this)
+    from host.flight import Flight
     f = Flight(cam, ball, lambda _t: (-np.inf, 0.0))
     R = np.eye(3)
     r = ball.radius * 1e3

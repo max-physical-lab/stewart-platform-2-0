@@ -19,7 +19,7 @@ that can be bought (2.8 / 3.6 / 6 / 8 mm; 3.6 mm is 79.6° diagonal, near the li
 A ball is seen by a camera when its center projects into the image, it is ≥ `min_px` across, and no
 occluder is in the way (balance/extvis.py).
 
-`triangulate`: ≥ 2 simultaneous pixels -> the ball's center, linear DLT then one Gauss–Newton step on the
+`triangulate` (balance/exttri.py): ≥ 2 simultaneous pixels -> the ball's center, linear DLT then one Gauss–Newton step on the
 reprojection error, with the 3×3 covariance σ²(JᵀJ)⁻¹ from the pixel noise. A free-running rig is not
 simultaneous: the host filter takes each view as a ray (host/flight.py `ray`; its first fix is host/flightobs.py
 `fix`, a least-squares point of two rays); this is the ≤ 1 ms, simultaneous case (tests, validation).
@@ -34,7 +34,6 @@ import numpy as np
 
 from . import extfish
 from .extfish import FISHEYES
-from .exttri import triangulate  # noqa: F401 (re-exported)
 from .extvis import CAM_R, MACHINE, PLATE_TOP, Machine, blocked_by_machine, blocked_by_sphere, blocked_on_plate
 
 SENSOR_MM = (4.8, 3.6)  # ASSUMED 1/3″ (3.75 µm × 1280 × 960); diagonal 6.0 mm
@@ -50,6 +49,12 @@ RIM = 150.0  # mm: the cameras' distance from the axis on the rim (the disc is 1
 def fov_diag(f_mm: float) -> float:
     """deg: the diagonal field of view of lens f_mm on the 1/3″ sensor (any binned mode)."""
     return math.degrees(2 * math.atan(DIAG_MM / 2 / f_mm))
+
+
+def rodrigues(k: np.ndarray, a: float) -> np.ndarray:
+    """The rotation by a rad about the unit axis k."""
+    K = np.array([[0, -k[2], k[1]], [k[2], 0, -k[0]], [-k[1], k[0], 0]])
+    return np.eye(3) + math.sin(a) * K + (1 - math.cos(a)) * K @ K
 
 
 @dataclass(frozen=True)
@@ -210,8 +215,7 @@ class ExtRig:
         for c in self.cams:
             w = rng.normal(0, math.radians(ang_deg), 3)  # a small rotation vector
             th = float(np.linalg.norm(w))
-            K = np.array([[0, -w[2], w[1]], [w[2], 0, -w[0]], [-w[1], w[0], 0]]) / th if th > 0 else np.zeros((3, 3))
-            Q = np.eye(3) + math.sin(th) * K + (1 - math.cos(th)) * K @ K
+            Q = rodrigues(w / th, th) if th > 0 else np.eye(3)
             cams.append(ExtCam(c.pos + rng.normal(0, pos_mm, 3), c.rot @ Q, c.spec))
         return replace(self, cams=tuple(cams))
 

@@ -1,7 +1,7 @@
 // The phone's bottom sheet (win/phone.js): where it settles. Pure, no DOM.
 // Heights in px from the screen's bottom; detents ascending (peek, half, full).
 export const FLICK = 0.6; // px/ms: a release faster than this goes one detent on, whatever is nearest
-export const TAP = 6; // px: a press that moved less is a tap
+const TAP = 6; // px: a press that moved less is a tap
 
 // The detents for a screen h px tall: peek (the head and a line of the first window), half, most.
 export const detents = (h, peek = 168) => [peek, Math.round(h * 0.5), Math.round(h * 0.86)];
