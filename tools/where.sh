@@ -19,7 +19,7 @@ probe() {  # this machine's facts, as lines the report below prints
     lockf -k -s -t 0 "$dir/$i.lock" true && free=$((free + 1))
     i=$((i + 1))
   done
-  echo "lane $free $n $(plat_availgb) $(plat_loadavg) $(plat_ncpu) ${SP2_LANE_FLOOR_GB:-2}"
+  echo "lane $free $n $(plat_availgb) $(plat_loadavg) $(plat_ncpu) ${SP2_LANE_FLOOR_GB:-2} $(plat_swapping)"
   # a running job: the outermost lockf of its chain (one lockf a slot, each around the next); its command after ` lane `
   ps -axwwo pid=,ppid=,etime=,command= | awk -v d="$dir/" '
     { pid[$1] = $2; cmd[$1] = $0 }
@@ -43,7 +43,7 @@ report() {  # report <name> <this machine?> : the probe's lines (here, or over s
   name=$1; out=$2
   [ -n "$out" ] || { echo "$name: unreachable (ssh timed out; not retried)"; return; }
   echo "$out" | awk -v name="$name" '
-    $1 == "lane" { printf "%s  lane %d/%d slots free (%.1f GB)   available %.1f GB (floor %s)   load %s on %d cores\n", name, $2, $3, $2 / 2, $4, $7, $5, $6; next }
+    $1 == "lane" { printf "%s  lane %d/%d slots free (%.1f GB)   available %.1f GB (floor %s)%s   load %s on %d cores\n", name, $2, $3, $2 / 2, $4, $7, ($8 == 1) ? "   PAGING" : "", $5, $6; next }
     $1 == "job"  { printf "    running pid %s  %d slots  %s  %s\n", $2, $3, $4, substr($0, index($0, $5)); next }
     $1 == "wait" { w++; ws += $3; next }
     $1 == "heavy" { printf "    other   pid %s  %s GB  %s\n", $2, $3, substr($0, index($0, $4)); next }

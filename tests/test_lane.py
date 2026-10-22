@@ -22,7 +22,7 @@ def env(tmp: Path, slots: int, gb: str | None = "0.5") -> dict:
     e["SP2_LANE_MAIN"] = "1"  # run THIS lane.sh, not the main checkout's copy it would hand over to
     e |= {"SP2_LANE_DIR": str(tmp / "lane"), "SP2_LANE_OLD": str(tmp / "old"),
           "SP2_LANE_LEGACY": str(tmp / "heavy.lock"), "SP2_LANE_SLOTS": str(slots),
-          "SP2_PLAT_AVAIL_GB": "1000",  # the real memory gate has its own tests: here the machine's memory is not the question
+          "SP2_PLAT_AVAIL_GB": "1000", "SP2_PLAT_SWAPPING": "0",  # the real memory gate has its own tests: here the machine's memory is not the question
           "SP2_LANE_GUARD_TICK": "0.1"}  # the guard's look every 0.1 s (1 s): tests count its passes
     return e | ({"SP2_LANE_GB": gb} if gb else {})
 
@@ -241,6 +241,21 @@ def test_a_job_waits_while_the_available_memory_would_fall_under_the_floor(tmp_p
     err = stderr(two)
     assert err.count("waiting for memory") == 1 and "2.5 GB available" in err, err
     assert not list((tmp_path / "lane" / "queue").iterdir())
+
+
+def test_a_job_waits_while_the_machine_pages_whatever_is_available(tmp_path):
+    """2026-10-23: oscar showed 3 GB "available" (free + inactive) while it thrashed (3.9 GB swap, load 90, CPU 38 % idle).
+    Paging (plat_swapping) holds a job however much is available, says why once, and the job runs when it stops."""
+    swapping = tmp_path / "swapping"
+    swapping.write_text("1\n")
+    e = env(tmp_path, 8, "0.5") | {"SP2_PLAT_SWAPPING": "", "SP2_PLAT_SWAPPING_FILE": str(swapping)}
+    job = subprocess.Popen(["sh", str(LANE), "1", "sh", "-c", f"touch {tmp_path}/ran"], env=e, stderr=subprocess.PIPE, text=True)
+    time.sleep(3)
+    assert job.poll() is None and not (tmp_path / "ran").exists(), "admitted while the machine pages"
+    swapping.write_text("0\n")
+    assert job.wait(10) == 0 and (tmp_path / "ran").exists()
+    err = stderr(job)
+    assert err.count("the machine is paging") == 1, err
 
 
 @pytest.mark.parametrize("args", [[], ["0", "true"], ["x", "true"], ["2"], ["-m"],

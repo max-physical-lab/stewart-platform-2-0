@@ -50,3 +50,12 @@ def test_available_memory_is_the_platforms_own_and_overridable(tmp_path):
     f = tmp_path / "avail"
     f.write_text("3.0\n")
     assert plat(f'SP2_PLAT_AVAIL_FILE="{f}" SP2_PLAT_AVAIL_GB=9 plat_availgb') == "3.0"
+
+
+def test_paging_is_a_yes_or_no_and_overridable(tmp_path):
+    """plat_swapping: 0 or 1 from the kernel (macOS pressure level or swapouts in 1 s; Linux PSI or pswpout); the test overrides win."""
+    assert plat("plat_swapping") in ("0", "1")
+    assert plat("SP2_PLAT_SWAPPING=1 plat_swapping") == "1"
+    f = tmp_path / "s"
+    f.write_text("0\n")
+    assert plat(f'SP2_PLAT_SWAPPING_FILE="{f}" SP2_PLAT_SWAPPING=1 plat_swapping') == "0"

@@ -205,8 +205,8 @@ esac
 floor=${SP2_LANE_FLOOR_GB:-2}
 memok() {  # the real-memory gate: available less this job's n/2 GB stays at or above the floor (sets avail); not on the AWS box (its lane counts its own)
   [ -z "${SP2_LANE_CPU:-}" ] && [ -z "${SP2_LANE_MEMGB:-}" ] || return 0
-  avail=$(plat_availgb)
-  awk -v a="$avail" -v n="$n" -v f="$floor" 'BEGIN { exit !(a - n / 2 >= f) }'
+  avail=$(plat_availgb) swapping=$(plat_swapping)
+  [ "$swapping" = 0 ] && awk -v a="$avail" -v n="$n" -v f="$floor" 'BEGIN { exit !(a - n / 2 >= f) }'
 }
 
 # The job as lockf runs it: its own exit status 75 (lockf's "held") becomes 1.
@@ -223,7 +223,8 @@ while :; do
   if [ "$spare" -ge $((n + $(ahead))) ]; then
     if memok; then fit=1
     elif [ -z "$said_mem" ]; then
-      echo "lane: waiting for memory: $n slots ($(awk -v n="$n" 'BEGIN { print n / 2 }') GB) with $avail GB available would leave under the $floor GB floor (SP2_LANE_FLOOR_GB)" >&2
+      if [ "$swapping" = 1 ]; then echo "lane: waiting for memory: the machine is paging (tools/plat.sh plat_swapping)" >&2
+      else echo "lane: waiting for memory: $n slots ($(awk -v n="$n" 'BEGIN { print n / 2 }') GB) with $avail GB available would leave under the $floor GB floor (SP2_LANE_FLOOR_GB)" >&2; fi
       said_mem=1
     fi
   elif [ -z "$said" ]; then
