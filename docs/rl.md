@@ -143,6 +143,7 @@ R2（舊 tilt env、per-DOF 驅動）的歷史數字見 git 歷史（7b53f2aa �
 
 ## 待辦
 
+- **已知風險：球的接觸在 RL 步長下解析不足**。`balance/ball.py` CONTACT_W 2000 rad/s 的註解假設 dt 1e-4（ω·dt 0.2）；RL 的 MuJoCo 步長 6.25e-4（`rl/model.py`），ω·dt ≈ 1.25，一次接觸（π/ω ≈ 1.6 ms）只有 ~2.5 個子步。落球、彈跳、撞擊的回彈在 RL env 與 1e-4 的 plant 可能不同：`rl.fidelity` 要加一組撞擊的對照（同撞擊、兩個步長的回彈速度與接觸時間）。
 - certify_box（碰撞 session）→ 取代暫用盒子，並算入驅動過衝。
 - ACCEL 變異即時標註、危機中途起始、GRU；PPO vs SAC；消融（傾斜族 vs 全姿態、速率 vs 設定點、煞車、SLEW vs 驅動限制、KF vs 歷史、100 vs 800 Hz）。
 - 驅動耦合的姿態依賴、速度項（最兇段 13.9 % 殘差）；曲柄摩擦進級聯。

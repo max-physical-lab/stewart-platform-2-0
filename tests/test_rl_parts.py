@@ -374,3 +374,14 @@ def test_obs_bias_off_zeroes_the_filters_bias_only():
         o0, *_ = off.step(a)
     assert np.abs(o1[:, 4:6]).max() > 0 and (o0[:, 4:6] == 0).all()
     np.testing.assert_array_equal(np.delete(o1, [4, 5], 1), np.delete(o0, [4, 5], 1))  # nothing else differs
+
+
+def test_profile_refuses_an_unbuilt_backend():
+    """The gpu profile names the MJX backend, which is not built: resolve refuses it rather than run one CPU thread."""
+    import pytest
+
+    from rl.profiles import resolve
+
+    assert resolve("oscar")["backend"] == "cpu"
+    with pytest.raises(NotImplementedError):
+        resolve("gpu")

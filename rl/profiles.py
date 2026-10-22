@@ -33,6 +33,7 @@ PROFILES = {
             "mem_gb": 64.0, "ckpt_s": 300, "eval_every": 5e7, "eval_per_cell": 4, "eval_envs": 1024, "sync_s3": True},
 }
 S3 = "s3://sp2-artifacts-967512079054/rl/runs"
+BACKENDS = ("cpu",)  # the env backends built (rl/env.py); "mjx" is the gpu profile's, not built (rl/backend.py)
 
 
 def resolve(profile: str, config: dict | None = None, overrides: dict | None = None) -> dict:
@@ -42,4 +43,6 @@ def resolve(profile: str, config: dict | None = None, overrides: dict | None = N
     out = {"profile": profile, **PROFILES[profile], **PPO, "steps": 1e8, "seed": 0, "episode_s": 10.0, "action": "delta", "tilt": None, "algo": "ppo"}
     out.update(config or {})
     out.update({k: v for k, v in (overrides or {}).items() if v is not None})
+    if out["backend"] not in BACKENDS:  # not a silent single-thread CPU run (rl/env.py reads no backend)
+        raise NotImplementedError(f"backend {out['backend']!r} is not built (rl/backend.py); built: {BACKENDS}")
     return out
