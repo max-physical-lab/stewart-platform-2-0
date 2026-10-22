@@ -81,7 +81,7 @@ def test_an_actor_carries_its_env_and_the_delta_family_deploys_off_the_reads(tmp
     a.save(tmp_path / "a.json")
     kw = Actor.load(tmp_path / "a.json").env_kw()
     assert kw == {"action": "delta", "tilt": None, "hold": "foh", "policy_hz": 200, "enc": False, "expo": 1.0,
-                  "obs_bias": True}
+                  "obs_bias": True, "pivot_frame": False}
     with pytest.raises(RuntimeError, match="pose and delta"):
         RLPose(Actor([(np.zeros((6, 70)), np.zeros(6))], law=law["inputs"], action="rate"), 800.0, law)
     out = np.array([0.6, -1.0, 0.2, 1.0, -0.4, 0.0])  # the actor's (clipped) action
