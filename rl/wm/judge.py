@@ -16,8 +16,8 @@ REPORT = {"seed": 99, "d": 0.5}  # the reported comparison (G2's eval levels)
 
 
 def evaluate(law: dict, pol_of, seed: int, d: float, envs: int = 64, steps: int = 1000, obs_bias: bool = True,
-             reward: dict | None = None) -> dict:
-    env = PoseEnv(envs, law, dr=DRSpec(), seed=seed, teacher=Fixed(d), action="delta", hold="foh", enc=False,
+             reward: dict | None = None, action: str = "delta") -> dict:
+    env = PoseEnv(envs, law, dr=DRSpec(), seed=seed, teacher=Fixed(d), action=action, hold="foh", enc=False,
                   obs_bias=obs_bias, reward=reward)
     obs, _ = env.reset(seed=seed)
     pol = pol_of(env)

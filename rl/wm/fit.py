@@ -17,7 +17,7 @@ import torch as th
 import torch.nn.functional as Fn
 
 from .model import WM
-from .state import BALL_XY
+from .state import BALL_XY, GAP
 
 
 def load(path: Path) -> dict:
@@ -81,7 +81,7 @@ def g1_events(wm: WM, d: dict, dev, k: int = 8, n: int = 4096, seed: int = 0) ->
     S, _, _ = wm.rollout(s0, a, F, ctx)
     err = (S[:, -1, BALL_XY] - s1[:, -1, BALL_XY]).norm(dim=-1).cpu().numpy() * 100
     t, e = st[:, 0][:, None] + np.arange(k), st[:, 1][:, None]
-    hop = (d["s"][t + 1, e, -1] * 10 > 0.5).any(1)
+    hop = (d["s"][t + 1, e, GAP] * 10 > 0.5).any(1)
     fn = np.linalg.norm(d["F"], axis=-1)
     kick = (fn[t, e] > np.percentile(fn, 99)).any(1)
     out = {}

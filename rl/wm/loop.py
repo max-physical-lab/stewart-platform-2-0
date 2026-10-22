@@ -8,6 +8,11 @@ imagination (the r head learns the rest). Every `eval_every` iterations: the det
 and the WM's error on the policy's newest data against held-out LQR data (quiet / hop / kick); when the policy's is
 more than 2× the LQR's, the collection per iteration doubles (the data refresh).
 
+`--family res`: the residual family (rl/residual.py: the Balancer at 800 Hz plus the actor's residual; the zero
+residual is lqr_native, the start: SuperMimic's recipe on the survey's residual-on-LQR start); the data rl.wm.collect
+--action res, the WM's state with the Balancer's side (rl/wm/state.py), its analytic reward analytic_res; paired
+against lqr_native and the delta LQR.
+
     uv run --group rl python -m rl.wm.loop --law L.json --data train.npz --held held.npz --wm g1/wm.pt -o <dir>
 """
 
@@ -26,12 +31,12 @@ from .. import law as L
 from ..dr import DRSpec
 from ..env import PoseEnv
 from ..reward import Reward
-from .collect import LQRDelta, Spread
+from .collect import LQRDelta, Spread, Zero
 from .fit import batch, g1_events, load, loss, windows
 from .judge import REPORT, SELECT, evaluate, paired
 from .model import WM
 from .replay import Stream, extra
-from .reward import R2, analytic
+from .reward import R2, analytic, analytic_res
 from .shac import NOISE, Actor, Critic, clip_grads, gae_targets, imagine, obs_of, returns
 from .state import context, forcing, state
 
@@ -48,7 +53,7 @@ class Play:
         s = th.as_tensor(state(self.env))
         noise = NOISE * th.randn(len(s), 4)
         with th.no_grad():
-            a = self.actor(obs_of(s, th.as_tensor(self.prev), noise)).numpy()
+            a = self.actor(obs_of(s, th.as_tensor(self.prev), noise, self.actor.res)).numpy()
         a = a + self.sigma * self.rng.standard_normal(a.shape).astype(np.float32)
         self.prev = np.clip(a, -1, 1).astype(np.float32)
         return a
@@ -91,7 +96,8 @@ def main(argv=None) -> None:
     ap.add_argument("--eval-every", type=int, default=100)
     ap.add_argument("--eval-steps", type=int, default=1000)
     ap.add_argument("--cap", type=int, default=8000, help="the stream's steps (× 64 envs)")
-    ap.add_argument("--ref-actor", type=Path, help="a delta PPO actor (rl/policy.py) paired on the REPORT levels")
+    ap.add_argument("--ref-actor", type=Path, help="a PPO actor of the family (rl/policy.py) paired on the REPORT levels")
+    ap.add_argument("--family", choices=("delta", "res"), default="delta")
     ap.add_argument("--device", default="mps" if th.backends.mps.is_available() else "cpu")
     ap.add_argument("-o", type=Path, required=True)
     a = ap.parse_args(argv)
@@ -99,25 +105,28 @@ def main(argv=None) -> None:
     th.manual_seed(0)
     dev, rng = th.device(a.device), np.random.default_rng(0)
     law, task = L.load(a.law, check=False), Reward(**R2)
-    ra = partial(analytic, w=task)
+    res = a.family == "res"
+    ra = partial(analytic_res if res else analytic, w=task)
     d0, held = load(a.data), load(a.held)
     for d in (d0, held):  # collected under the default reward: r2's added terms from the states (exact)
-        d["r"] = d["r"] + extra(d, R2)
+        d["r"] = d["r"] + extra(d, R2, res=res)
     live = ~(d0["term"] | d0["trunc"])
     s, s1 = d0["s"][:-1][live], d0["s"][1:][live]
     f = lambda x: th.as_tensor(x)  # noqa: E731
     wm = WM(f(s), f(s1 - s), f(d0["F"][live]), f(d0["ctx"][live])).to(dev)
     wm.load_state_dict(th.load(a.wm, map_location=dev))
-    actor, critic = Actor().to(dev), Critic(s.shape[1], d0["ctx"].shape[2]).to(dev)
+    actor, critic = Actor(res=res).to(dev), Critic(s.shape[1], d0["ctx"].shape[2]).to(dev)
     o_wm, o_pi, o_v = (th.optim.Adam(m.parameters(), lr=a.lr) for m in (wm, actor, critic))
-    env = PoseEnv(64, law, dr=DRSpec(), seed=11, teacher=Spread(0.1, 2.0), action="delta", hold="foh", enc=False, reward=R2)
+    env = PoseEnv(64, law, dr=DRSpec(), seed=11, teacher=Spread(0.1, 2.0), action=a.family, hold="foh", enc=False, reward=R2)
     env.reset(seed=11)
-    cpu = Actor().eval()
+    cpu = Actor(res=res).eval()
     play = Play(cpu, env, 0.1, rng)
     stream, w0, best = Stream(a.cap), {k: windows(d0, k) for k in (8, a.H)}, -np.inf
     a.o.mkdir(parents=True, exist_ok=True)
-    ev = partial(evaluate, law, steps=a.eval_steps, reward=R2)
-    base = {"lqr_delta": ev(LQRDelta, **REPORT)}
+    ev = partial(evaluate, law, steps=a.eval_steps, reward=R2, action=a.family)
+    base = {"lqr_delta": evaluate(law, LQRDelta, steps=a.eval_steps, reward=R2, **REPORT)}
+    if res:
+        base["lqr_native"] = ev(Zero, **REPORT)
     if a.ref_actor:
         from ..policy import Actor as PPOActor
         ref = PPOActor.load(a.ref_actor)

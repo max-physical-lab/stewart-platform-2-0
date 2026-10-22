@@ -97,3 +97,32 @@ def test_the_analytic_reward_is_the_envs():
     diff = (d["r"] - got)[live]
     assert np.percentile(np.abs(diff), 90) < 1e-5  # exact (float32) on the steps the plate stays in the region
     assert diff.max() < 1e-5  # elsewhere the env charges more: the plate past the region (the learned head's part)
+
+
+def test_the_residual_familys_state_and_analytic_reward_are_the_envs():
+    """--family res: the state's last residual is the clipped action the env took, its u the Balancer's; analytic_res
+    on recorded steps equals the env's r2 (wear off) where nothing is cut by the box or the region (else the env charges
+    more: the r head's part); extra(res=True)'s rate is the env's."""
+    from rl.reward import Reward
+    from rl.wm.collect import Zero
+    from rl.wm.replay import extra
+    from rl.wm.reward import R2, analytic_res
+    from rl.wm.state import RES_DIM, RES_R, RES_U, state
+
+    w = {**R2, "wear": 0.0}
+    env = PoseEnv(4, LAW, dr=DRSpec(), seed=3, teacher=Spread(0.3, 0.8), action="res", hold="foh", enc=False, reward=w)
+    env.reset(seed=3)
+    assert state(env).shape == (4, S_DIM + RES_DIM)
+    d = collect_on(env, Zero(env), 40, np.random.default_rng(3))
+    live = ~(d["term"] | d["trunc"])
+    np.testing.assert_array_equal(d["s"][1:, :, RES_R][live], np.clip(d["a"], -1, 1)[live].astype(np.float32))
+    assert env.res is not None
+    np.testing.assert_array_equal(d["s"][-1, :, RES_U], env.res.u.astype(np.float32))
+    s, a = th.as_tensor(d["s"]), th.as_tensor(d["a"])
+    got = analytic_res(s[:-1], a, s[1:], Reward(**w)).numpy()
+    diff = (d["r"] - got)[live]
+    assert np.percentile(np.abs(diff), 50) < 1e-5 and diff.max() < 1e-5
+    d0 = {**d, "r": np.zeros_like(d["r"])}
+    w_rate = {"rate": 0.25}
+    want = -0.25 * ((np.clip(d["a"], -1, 1) - d["s"][:-1, :, RES_R]) ** 2).sum(-1) / 100
+    np.testing.assert_allclose(extra(d0, w_rate, res=True)[live], want[live], rtol=1e-5, atol=1e-7)
