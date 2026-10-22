@@ -48,6 +48,9 @@ class Run:
         man = self.path / "manifest.json"
         m = json.loads(man.read_text()) if man.exists() else {"created": time.time(), "resumes": []}
         if self.resumed:
+            off = {k: (m.get(k), v) for k, v in (stamps or {}).items() if m.get(k) != v}
+            if off:  # the law or the bank changed under the run (a relabel, a refit): not this run's to continue
+                raise RuntimeError(f"{self.path}: resumed under other stamps {off} (saved, now): a fresh run")
             m["resumes"].append({"t": time.time(), "host": platform.node(), "git": _git("rev-parse", "HEAD")})
         else:
             m.update({"git": _git("rev-parse", "HEAD"), "dirty": bool(_git("status", "--porcelain")), "host": platform.node(), **(stamps or {})})

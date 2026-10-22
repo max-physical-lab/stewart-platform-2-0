@@ -8,8 +8,11 @@ import pytest
 
 from rl.dr import DRSpec
 from rl.drivekern import RING
-from rl.env import Fixed, PoseEnv
+from rl.env import PoseEnv
+from rl.region import DELTA_BOX
+from rl.teacher import Fixed
 from rl.obs import ACTOR, CRITIC
+from rl.region import unit
 
 LAW = json.loads((Path(__file__).parent / "rl_law.json").read_text())
 
@@ -76,7 +79,7 @@ def test_the_shield_clips_and_the_actor_sees_it(env):
         o, r, *_ = env.step(raw)
         sp = env.ring[np.arange(16), (env.tick0 - 1) % RING]
         np.testing.assert_allclose(sp, env.base + np.clip(raw, -1, 1) * env.box, atol=1e-12)  # the box, nothing else
-        np.testing.assert_allclose(o[:, ACTOR - 6:ACTOR], np.clip(raw, -1, 1), atol=1e-6)  # the executed action
+        np.testing.assert_allclose(o[:, ACTOR - 18:ACTOR - 12], np.clip(raw, -1, 1), atol=1e-6)  # the executed action
 
 
 def test_the_plate_follows_a_held_setpoint():
@@ -87,6 +90,33 @@ def test_the_plate_follows_a_held_setpoint():
     for _ in range(40):
         o, *_ = e.step(a)
     np.testing.assert_allclose(o[:, ACTOR + 4:ACTOR + 10], np.tile(a, (2, 1))[:2], atol=0.02)  # within 2 % of the box
+
+
+def test_the_encoders_read_the_plate_on_their_slots_and_delta_holds_it():
+    from rl.encoder import LINK, READ_P, SERVE
+
+    e = PoseEnv(num_envs=4, law=LAW, dr=DRSpec(on=False), seed=1, teacher=Fixed(0.0))
+    e.reset(seed=1)
+    a = np.zeros((4, 6))
+    a[:, 1], a[:, 4] = -0.4, 0.3
+    ages = []
+    for _ in range(60):
+        o, *_ = e.step(a)
+        ages.append(o[:, ACTOR - 6:ACTOR] * 0.02)
+    ages = np.array(ages[5:])  # the reads that arrived: never newer than the link, never older than two slots
+    assert ages.min() >= LINK - 1e-6 and ages.max() <= 2 * READ_P + SERVE + LINK + e.tick / e.sub + 1e-6
+    np.testing.assert_allclose(o[:, ACTOR - 12:ACTOR - 6], a, atol=0.02)  # held: the reads' pose is the setpoint's
+    d = PoseEnv(num_envs=4, law=LAW, dr=DRSpec(on=False), seed=1, teacher=Fixed(0.0), action="delta")
+    d.reset(seed=1)
+    rng = np.random.default_rng(0)
+    for _ in range(20):  # the setpoint: the reads' pose (as the host has it at the decision) + a·DELTA_BOX boxes
+        a, read = rng.uniform(-1, 1, (4, 6)), unit(d.enc.pose(np.arange(4), d.ep.level))  # (an axis held at home: 0)
+        d.step(a)
+        sp = d.ring[np.arange(4), (d.tick0 - 1) % RING]
+        np.testing.assert_allclose(sp, d.base + np.clip(read + a * DELTA_BOX, -1, 1) * d.box, atol=1e-12)
+    z = PoseEnv(num_envs=2, law=LAW, dr=DRSpec(on=False), seed=1, teacher=Fixed(0.0), enc=False)
+    o, _ = z.reset(seed=1)
+    assert (o[:, ACTOR - 12:ACTOR] == 0).all()
 
 
 def test_nominal_draws_are_fixed():
@@ -105,7 +135,7 @@ def test_deployed_policy_sees_what_the_env_actor_saw(env):
     a = np.full((16, 6), 0.1)
     for _ in range(30):
         o, *_ = env.step(a)
-    pol = RLPose(Actor([(np.zeros((6, ACTOR)), np.zeros(6))]), per=8)
+    pol = RLPose(Actor([(np.zeros((6, ACTOR)), np.zeros(6))], law=LAW["inputs"]), 800.0, LAW)
     t = env.tick0 * env.tick
     for e in np.flatnonzero(env.kf.ok)[:4]:
         x = env.kf.x[e]
@@ -113,4 +143,21 @@ def test_deployed_policy_sees_what_the_env_actor_saw(env):
         frames = [SimpleNamespace(t=h[0], ready=h[1], xy=h[2:4]) for h in env.hist[e] if h[1] > 0]
         pol.attach(SimpleNamespace(frames=frames))
         pol.acts[:] = env.acts[e]
+        pol.see((env.enc.pose([e], env.ep.level[[e]])[0], env.enc.age([e], t[[e]])[0]))
         np.testing.assert_allclose(pol.obs(float(t[e]), est)[0], o[e, :ACTOR], rtol=1e-5, atol=1e-5)
+
+
+def test_first_order_hold_ramps_the_setpoint_and_the_benchmark_draws_per_level():
+    from rl.frontier import Serve
+
+    e = PoseEnv(num_envs=2, law=LAW, dr=DRSpec(on=False), seed=0, teacher=Fixed(0.0), hold="foh")
+    e.reset(seed=0)
+    a = np.zeros((2, 6))
+    a[:, 0] = 1.0
+    e.step(a)
+    ring = e.ring[0, (e.tick0[0] - e.per + np.arange(e.per)) % RING, 0] - e.base[0]
+    np.testing.assert_allclose(ring, e.box[0] * (np.arange(1, e.per + 1) / e.per))  # 1/8 … 8/8 of the jump
+    lv = Fixed(0.5).sample(3, np.random.default_rng(0))[0]
+    s1, s2 = Serve(lv, 5), Serve(lv, 5)
+    s2.sample(2)  # another order of play: level 2's draws do not move
+    assert s1.dr_rng(2).random() == s2.dr_rng(2).random()

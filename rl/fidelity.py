@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import json
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import mujoco
@@ -32,10 +31,11 @@ from host.runner import Runner
 
 from . import law as L
 from .cascade import constants
-from .drivekern import RING, drive, frame
+from .drivekern import RING, drive, frame, no_reads
 from .excite import stream
 from .kernels import truth
 from .model import POSE_OF_JOINT, SI, SUBSTEPS, build, home_qpos
+from .pool import pool
 
 APPROACH, SETTLE = 1.0, 0.6  # s: pose 0 -> home, then held at home before t0
 SAMPLE = 5  # plant steps (1e-4 s) between recorded samples
@@ -140,7 +140,7 @@ def replay(law: dict, rec: dict, ball: bool) -> dict:
             ring[0, ti % RING] = ticks[ti]
         drive(ring, tick0, per, sub, tick, base, np.zeros((1, 2)), jq, jx, q, qd, delays, c["kp"] * one, c["kv"] * one,
               c["vcap"], c["amax"], c["dw"], c["acc_t"], c["brk_t"], c["minv"], one.copy(), one.copy(), c["g"], c["n_gear"],
-              c["j0"], POSE_OF_JOINT, SI, np.asarray(law["inertia"], float), U, load)
+              c["j0"], POSE_OF_JOINT, SI, np.asarray(law["inertia"], float), U, load, *no_reads(1))
         rollout.rollout([m], d, S, U, control_spec=cspec, skip_checks=True, nstep=per * sub, state=st)
         S = st[:, -1].copy()
         rows.append(st[0].copy())
@@ -193,7 +193,7 @@ def main(argv=None) -> None:
     if cache.exists():
         recs = list(np.load(cache, allow_pickle=True)["recs"])
     else:
-        with ProcessPoolExecutor(a.jobs) as ex:
+        with pool(a.jobs) as ex:
             recs = list(ex.map(record, specs, [law["machine"]] * len(specs), [law["ball"]] * len(specs)))
         a.o.parent.mkdir(parents=True, exist_ok=True)
         np.savez(cache, recs=np.array(recs, dtype=object))

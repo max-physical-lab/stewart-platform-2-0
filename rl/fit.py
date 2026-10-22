@@ -4,12 +4,13 @@ The full machine (host/live.py's wiring: clocked drives on the CAN buses, the
 G474's F5 timer, USB, the host at 800 Hz; balance/plant.py's fitted SERVO42D
 and the closed-chain MuJoCo model) streams full-pose setpoints of the kind a
 6-D policy sends (rl/excite.py: held targets inside the action box, rl/region.py,
-from jitter to full-box jumps). Per pose DOF the platform's response to its
-setpoint is fitted as rl/drive.py's model: a second-order loop behind a delay
-that saturates in acceleration and speed. The reduced RL model (rl/model.py)
-is exactly this per DOF: a plate joint with armature M (the pose-space inertia
-at home, host/dynamics.py), a position actuator kp = M·ω², kv = 2ζω·M,
-forcerange ±M·A, fed the setpoint T late.
+from jitter to full-box jumps). The platform's response, in crank space, is
+fitted as rl/cascade.py's model: the SERVO42D cascade on each crank (speed
+reference, current loop under its dq ceiling, the F5 target jump), the cranks
+coupled through the crank-space inertia at home (q̈ = M⁻¹(η·N·J0·α − g)), four
+shared corrections (extra delay, kp, kv, ceiling; the inertia scale held at 1: BOUNDS) fitted
+(differential evolution: the cost has several minima and a discrete delay). The reduced RL model (rl/drivekern.py,
+rl/model.py) runs the same equations at its own step (0.104 ms against the fit's 0.1 ms: ~4 % apart).
 
     uv run python -m rl.fit [--seeds 3] [--duration 6] [--servo refit.json]
 
@@ -41,7 +42,7 @@ from host.runner import Runner
 from . import law as L
 from .cascade import CORR, constants, run
 from .excite import stream
-from .region import BOX
+from .region import box, excite
 
 SAMPLE = 5  # plant steps (DT 1e-4) between recorded samples
 APPROACH = 1.0  # s: pose 0 -> home, smoothstep, before the excitation
@@ -97,13 +98,20 @@ INNER = 5  # drive steps per recorded sample (DT 1e-4)
 POSE_SI = np.array([MM, MM, MM, np.pi / 180, np.pi / 180, np.pi / 180])  # pose units (mm, deg) -> SI (m, rad)
 
 
-def drive_frame(rig: dict, base) -> dict:
-    """At `base`: Jq = ∂q/∂x (crank rad per pose SI unit), the crank-space inertia M (drives reflected) and gravity
-    g, the pose-space inertia's diagonal (the plate joints' armature), Σ_j |∂q_j/∂x_i| per pose DOF."""
-    m = Dynamics(rig).model(np.asarray(base, float))
+def drive_frame(rig: dict, base, j0: float | None = None) -> dict:
+    """At `base`: Jq = ∂q/∂x (crank rad per pose SI unit), the crank-space inertia M (drives reflected at rotor j0:
+    the bench's when None) and gravity g, the pose-space inertia's diagonal (the plate joints' armature), Σ_j |∂q_j/∂x_i|
+    per pose DOF, the gear's efficiency η (the drive's torque reaches the crank as η·N·τ_motor: balance/plant.py)."""
+    from balance.params import drive
+
+    dyn = Dynamics(rig)
+    m = dyn.model(np.asarray(base, float))
+    M = np.array(m["M"])
+    if j0 is not None:  # the armature sits on the cranks' own coordinates: M's diagonal moves by its change
+        M += np.eye(6) * (drive(rig, j0)["inertia"] - dyn.drive["inertia"])
     J = m["Jq"]
-    return {"jq": J.tolist(), "m_q": m["M"].tolist(), "g_q": m["g"].tolist(), "jq_abs_sum": np.abs(J).sum(0).tolist(),
-            "inertia": np.diag(J.T @ m["M"] @ J).tolist()}
+    return {"jq": J.tolist(), "m_q": M.tolist(), "g_q": m["g"].tolist(), "jq_abs_sum": np.abs(J).sum(0).tolist(),
+            "inertia": np.diag(J.T @ M @ J).tolist(), "eta": float(dyn.drive["efficiency"])}
 
 
 def drive_law(fr: dict, mach: dict, gear: float) -> dict:
@@ -111,12 +119,17 @@ def drive_law(fr: dict, mach: dict, gear: float) -> dict:
     from balance.servo import MACHINE_VDC, RPM, load, with_vdc
     from host.machine import SPEED_RPM
 
+    from balance.servo import at_j0
+
     p, fixed = load()
     q = with_vdc({**p, **(mach["servo"] or {})}, fixed, MACHINE_VDC)
+    j0 = fixed["j0"] if mach["j0"] is None else mach["j0"]
+    if mach["j0"] is not None:  # the ceilings at the machine's rotor, as the plant's (balance/whatif.py set_j0)
+        q = at_j0(q, fixed, j0)
     dw, acc, brk = q["dq"]
     return {"td": q["td"], "kp": q["kp"], "kv": q["kv"], "vcap": SPEED_RPM * RPM, "amax": q["amax"], "dw": dw,
             "acc": acc, "brk": brk, "minv": np.linalg.inv(np.array(fr["m_q"])).tolist(), "g": fr["g_q"],
-            "n_gear": gear, "j0": mach["j0"] if mach["j0"] is not None else fixed["j0"], "corr": [0.0, 1, 1, 1, 1]}
+            "n_gear": gear, "j0": j0, "eta": fr["eta"], "corr": [0.0, 1, 1, 1, 1]}
 
 
 def simulate(law: dict, y: dict) -> np.ndarray:
@@ -126,18 +139,53 @@ def simulate(law: dict, y: dict) -> np.ndarray:
                c["brk_t"], c["minv"], c["g"], c["n_gear"], c["j0"], y["x"][0].copy(), np.empty_like(y["u"]))
 
 
-def fit_drive(law: dict, ys: list[dict]) -> dict:
-    """The five shared corrections (rl/cascade.py CORR) by least squares on every run; residual per run (rms of the
-    crank angles over their own rms)."""
-    def res(th):
-        law["drive"]["corr"] = list(th)
-        return np.concatenate([(simulate(law, y) - y["x"]).ravel() for y in ys])
+BOUNDS = [(0.0, 6e-3), (0.3, 5.0), (0.3, 5.0), (0.3, 5.0)]  # CORR's first four: extra delay (s), kp, kv, ceiling (at 0–3 ms,
+# ×3 the delay and ceiling sat at their bounds, 2026-10-22). The inertia scale is held at 1: scaling kv, the ceiling
+# and the inertia by one s scales α, its clip and M together, so a trajectory depends on s only through g/s (g is
+# ~2.6 % of the torque): a gauge, not physics (box C fit s ≈ 3, A/B/T s ≈ 1). M is the best known of the five (CAD
+# masses + the measured J0, the plant's own), so it is the one pinned
+DE = {"popsize": 12, "maxiter": 150, "tol": 1e-6, "seed": 0}  # scipy differential_evolution: the cost is discrete in the
+# delay (0.1 ms ticks: no finite-difference gradient) and non-smooth with several minima in the rest (saturations):
+# local least squares stopped where it began (delay 0, cost 13.6 vs 8.2 on the same runs), multi-starts disagreed
+# between seedings (2026-10-22); DE needs no gradient and searches all five at once
 
-    sol = least_squares(res, [0.0, 1, 1, 1, 1], bounds=([0, 0.3, 0.3, 0.3, 0.3], [0.01, 3, 3, 3, 3]),
-                        x_scale=[1e-3, 0.1, 0.1, 0.1, 0.1], diff_step=1e-3)
-    law["drive"]["corr"] = sol.x.tolist()
+
+PRIOR = 0.05  # ½·PRIOR·Σ log(scale)²: the ceiling and the inertia trade off (torque over inertia is what the runs see;
+# unregularized, DE drifted along it to the bounds: ceiling 4.93, inertia 5.0, 2026-10-22); against costs of 7–19
+
+
+class Cost:
+    """½‖residual‖² of the corrections over the runs (a picklable callable: DE's workers)."""
+
+    def __init__(self, law: dict, ys: list[dict]):
+        self.law, self.ys = law, ys
+
+    def res(self, th) -> np.ndarray:
+        law = {**self.law, "drive": {**self.law["drive"], "corr": [*th, 1.0]}}  # the inertia scale pinned (BOUNDS)
+        prior = np.sqrt(PRIOR) * np.log(np.asarray(th[1:], float))
+        return np.concatenate([(simulate(law, y) - y["x"]).ravel() for y in self.ys] + [prior])
+
+    def __call__(self, th) -> float:
+        r = self.res(th)
+        return 0.5 * float(r @ r)
+
+
+def fit_drive(law: dict, ys: list[dict], workers: int = 1) -> dict:
+    """The shared corrections (rl/cascade.py CORR; the inertia scale held at 1, BOUNDS): differential evolution over
+    the four, then the three scales polished by least squares at its delay; residual per run (rms of the crank angles
+    over their own rms)."""
+    from scipy.optimize import differential_evolution
+
+    cost = Cost(law, ys)
+    de = differential_evolution(cost, BOUNDS, polish=False, workers=workers,
+                                updating="deferred", **DE)  # deferred at any worker count: the law does not depend on it
+    td = float(de.x[0])
+    ls = least_squares(lambda th: cost.res([td, *th]), de.x[1:], bounds=(BOUNDS[1][0], BOUNDS[1][1]), x_scale=0.1, diff_step=1e-2)
+    x = np.r_[td, ls.x, 1.0] if ls.cost < de.fun else np.r_[de.x, 1.0]  # the better of the two
+    law["drive"]["corr"] = x.tolist()
     rel = [float(np.sqrt(np.mean((simulate(law, y) - y["x"]) ** 2) / np.mean((y["x"] - y["x"].mean(0)) ** 2))) for y in ys]
-    return {"corr": dict(zip(CORR, sol.x.tolist())), "rel_rms": rel}
+    return {"corr": dict(zip(CORR, x.tolist())), "rel_rms": rel, "de_cost": round(float(de.fun), 4),
+            "polished_cost": round(float(ls.cost), 4), "de_nfev": int(de.nfev)}
 
 
 def to_cranks(runs: list[dict], jq: np.ndarray, base) -> list[dict]:
@@ -153,25 +201,31 @@ def main(argv=None) -> None:
     ap.add_argument("--ball", default="golf")
     ap.add_argument("--servo", type=Path, help="the refit drive (JSON dict for Plant(servo=…))")
     ap.add_argument("--runs", type=Path, help="cache of the recorded runs (npz): read if it exists, else written")
+    ap.add_argument("--workers", type=int, default=-1, help="DE's processes (-1: every core)")
     ap.add_argument("-o", type=Path, default=L.LAW)
     a = ap.parse_args(argv)
     mach = L.machine(json.loads(a.servo.read_text()) if a.servo else None)
     t0 = time.time()
-    if a.runs and a.runs.exists():
+    ex = excite()
+    rec = json.dumps({"machine": mach, "ball": a.ball, "seeds": a.seeds, "duration": a.duration, "box": ex.tolist()})
+    if a.runs and a.runs.exists():  # the recordings are of this machine, ball, seeds, duration and excitation, or refused
         z = np.load(a.runs, allow_pickle=True)
+        if "rec" not in z or str(z["rec"]) != rec:
+            raise RuntimeError(f"{a.runs} was recorded under {str(z['rec']) if 'rec' in z else 'no fingerprint'}, now {rec}: "
+                               "record afresh (another --runs)")
         runs = list(z["runs"])
     else:
         runs = [record(s, a.duration, mach, a.ball) for s in range(a.seeds)]
         if a.runs:
-            np.savez(a.runs, runs=np.array(runs, dtype=object))
+            np.savez(a.runs, runs=np.array(runs, dtype=object), rec=rec)
     rig = json.loads((L.ASSETS / "rig.json").read_text())
     r0 = runs[0]
-    fr = drive_frame(rig, r0["base"])
+    fr = drive_frame(rig, r0["base"], mach["j0"])
     yr = to_cranks(runs, np.array(fr["jq"]), r0["base"])
     drv = {"drive": drive_law(fr, mach, r0["ratio"]), "jq": fr["jq"]}
-    report = fit_drive(drv, yr)
+    report = fit_drive(drv, yr, workers=a.workers)
     law = {"inputs": L.inputs(mach, a.ball), "ball": a.ball, "machine": mach, "rate": RATE, "belief_lag": LAG,
-           "kf_lag": fit_lag(a.ball, servo=mach["servo"], j0=mach["j0"])["tau"], "cap": r0["cap"], "pivot": r0["c"], "base": r0["base"], "box": BOX.tolist(),
+           "kf_lag": fit_lag(a.ball, servo=mach["servo"], j0=mach["j0"])["tau"], "cap": r0["cap"], "pivot": r0["c"], "base": r0["base"], "box": box().tolist(), "excite": excite().tolist(),
            **fr, "plate": r0["plate"], "drive": drv["drive"], "drive_fit": report, "seeds": a.seeds, "duration": a.duration,
            "fit_wall_s": round(time.time() - t0, 1)}
     L.save(law, a.o)

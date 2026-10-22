@@ -38,7 +38,7 @@ class AsymSAC(SACPolicy):
 
 def make(cfg: dict, vec) -> SAC:
     return SAC(AsymSAC, vec, learning_rate=cfg["lr"], buffer_size=int(cfg.get("buffer", 2_000_000)), batch_size=cfg.get("sac_batch", 4096),
-               gamma=cfg["gamma"], tau=0.005, train_freq=1, gradient_steps=cfg.get("gradient_steps", 32), learning_starts=10_000,
+               gamma=cfg["gamma"], tau=0.005, train_freq=1, gradient_steps=cfg.get("gradient_steps", 32), learning_starts=10_000, target_entropy=cfg.get("target_entropy", "auto"),
                use_sde=cfg.get("use_sde", False), sde_sample_freq=cfg.get("sde_freq", -1), seed=cfg["seed"], device=cfg["device"],
                policy_kwargs={"net_arch": {"pi": cfg["pi"], "qf": cfg["vf"]}, "share_features_extractor": False,
                               "activation_fn": {"relu": nn.ReLU, "tanh": nn.Tanh}[cfg["act"]], "log_std_init": cfg["log_std_init"]},

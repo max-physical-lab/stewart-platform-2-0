@@ -15,6 +15,7 @@ from __future__ import annotations
 import numpy as np
 import torch as th
 from stable_baselines3.common.policies import ActorCriticPolicy
+from stable_baselines3.common.preprocessing import get_action_dim
 from stable_baselines3.common.vec_env import VecEnv
 from torch import nn
 
@@ -94,13 +95,28 @@ class AsymMlp(nn.Module):
         return self.vf(x)
 
 
+STD_HEAD = (0.02, 0.5)  # σ(s) clamp (boxes): a floor against collapse, a cap against blow-up
+
+
 class AsymPolicy(ActorCriticPolicy):
-    def __init__(self, *args, pi=(128, 128), vf=(256, 256), act: str = "tanh", **kwargs):
-        self._sizes, self._act = (tuple(pi), tuple(vf)), act
+    def __init__(self, *args, pi=(128, 128), vf=(256, 256), act: str = "tanh", std_head: bool = False, **kwargs):
+        """std_head: σ(s) from a linear head on the actor's latent (state-dependent exploration: quiet when calm,
+        bold in a crisis; not gSDE), clamped to STD_HEAD, its bias starting at log_std_init."""
+        self._sizes, self._act, self._std_head = (tuple(pi), tuple(vf)), act, std_head
         super().__init__(*args, **kwargs)
 
     def _build_mlp_extractor(self) -> None:
         self.mlp_extractor = AsymMlp(self.features_dim, *self._sizes, act=self._act)
+        if self._std_head:  # here, so _build's optimizer takes it
+            self.log_std_net = nn.Linear(self.mlp_extractor.latent_dim_pi, get_action_dim(self.action_space))
+            nn.init.zeros_(self.log_std_net.weight)
+            nn.init.constant_(self.log_std_net.bias, self.log_std_init)
+
+    def _get_action_dist_from_latent(self, latent_pi):
+        if not self._std_head:
+            return super()._get_action_dist_from_latent(latent_pi)
+        lo, hi = np.log(STD_HEAD[0]), np.log(STD_HEAD[1])
+        return self.action_dist.proba_distribution(self.action_net(latent_pi), self.log_std_net(latent_pi).clamp(lo, hi))
 
 
 def actor_weights(model) -> tuple[list[tuple[np.ndarray, np.ndarray]], str]:

@@ -9,7 +9,7 @@ import numpy as np
 from balance.servo import MACHINE_VDC, RPM, Servo, load, with_vdc
 from rl.cascade import drive_step
 from rl.crng import normals
-from rl.disturb import draw, series
+from rl.disturb import FAMILIES, draw, series
 from rl.forcing import apply
 from rl.frontier import curve, wilson
 from rl.teacher import DEMOTE, PROMOTE, STEP, WINDOW, Teacher
@@ -69,6 +69,20 @@ def _teacher(mc):
     return Teacher(lv, np.c_[mc, mc], 140.0, seed=0)
 
 
+def test_teacher_never_plays_the_held_out_family():
+    """Every source (anchor, frontier, replay, infeasible) over a bank that holds the held-out family."""
+    lv = draw(np.random.default_rng(0), 400, 1.0)
+    mc = np.linspace(-20, 140, 400)
+    t = Teacher(lv, np.c_[mc, mc], 140.0, seed=0, hold_out=("sine",))
+    bit = 1 << FAMILIES.index("sine")
+    assert (lv.family & bit).any() and not (t.bank.family & bit).any()
+    t.report(np.arange(64) * 4 + 1, np.zeros(64, bool), np.zeros(64), np.zeros(64))  # some played: replay draws them
+    for _ in range(20):
+        out, ids = t.sample(256)
+        assert not (out.family & bit).any() and not out.sin_a.any(), "a held-out level was played"
+        assert {i % 4 for i in ids[ids >= 0].tolist()} <= {0, 1, 2}
+
+
 def test_teacher_promotes_and_demotes():
     t = _teacher(np.linspace(-20, 140, 400))
     m0 = t.m_star
@@ -123,3 +137,51 @@ def test_frontier_curve_bins_and_damage():
 
 def test_fixture_law_is_a_fit_output():
     assert {"drive", "jq", "m_q", "inertia", "plate", "kf_lag", "machine", "box"} <= set(LAW)
+
+
+def _threads_env(_):
+    import os
+
+    return os.environ.get("OMP_NUM_THREADS"), os.environ.get("NUMBA_NUM_THREADS")
+
+
+def test_pool_workers_run_one_thread_and_the_parent_keeps_its_env():
+    import os
+
+    from rl.pool import ONE, pool
+
+    before = {k: os.environ.get(k) for k in ONE}
+    with pool(2) as ex:
+        assert set(ex.map(_threads_env, range(4))) == {("1", "1")}
+    assert {k: os.environ.get(k) for k in ONE} == before
+
+
+def test_regret_is_paired_and_counts_a_fall_at_most_zero():
+    from rl.regret import levels_needed, paired, realized, scores
+
+    mc = np.array([50.0, 20.0, -10.0, 80.0])
+    a = {"survived": [1, 0, 0, 1], "margin": [40.0, 3.0, -30.0, 70.0]}  # a fall inside the rim counts 0, not 3
+    b = {"survived": [1, 1, 0, 1], "margin": [45.0, 5.0, -20.0, 60.0]}
+    np.testing.assert_array_equal(realized(np.array(a["survived"]), np.array(a["margin"])), [40.0, 0.0, -30.0, 70.0])
+    d = paired(mc, a, b)
+    assert d["mean"] == np.mean([5.0, 5.0, -10.0]) and d["ci"][0] <= d["mean"] <= d["ci"][1]  # the feasible levels
+    assert paired(mc, b, a)["mean"] == -d["mean"]
+    assert d["iqm"] == 0.0 and np.isclose(d["better"], 1 / 3) and d["better_ci"][0] <= 1 / 3 <= d["better_ci"][1]
+    c = d["classes"]
+    assert (c["benign"]["n"], c["benign"]["mean"], c["frontier"]["mean"], c["infeasible"]["mean"]) == (2, -2.5, 5.0, 10.0)
+    s = scores(mc, np.array(a["survived"]), np.array(a["margin"]), np.ones(4), (0.0, 40.0, np.inf))
+    assert s["regret"]["mean"] == np.mean([10.0, 20.0, 10.0]) and [r["n"] for r in s["regret_bins"]] == [1, 1, 2] and s["rms_classes"]["infeasible"] == 1.0
+    assert levels_needed(10.0, 1.0) == 385
+
+
+def test_colored_noise_is_unit_variance_and_pink_is_slow():
+    from rl.colored import Colored, powerlaw
+
+    rng = np.random.default_rng(0)
+    white, pink = powerlaw(rng, (64,), 1024, 0.0), powerlaw(rng, (64,), 1024, 1.0)
+    assert np.allclose(white.std(-1), 1) and np.allclose(pink.std(-1), 1)
+    lag1 = lambda x: np.mean([np.corrcoef(r[:-1], r[1:])[0, 1] for r in x])  # noqa: E731
+    assert abs(lag1(white)) < 0.1 and lag1(pink) > 0.5
+    c = Colored(4, 6, 1.0, chunk=8)
+    seq = np.stack([c.next() for _ in range(20)])  # crosses chunk ends: restarts, never runs out
+    assert seq.shape == (20, 4, 6) and np.isfinite(seq).all()

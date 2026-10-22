@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import argparse
 import json
-from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 
@@ -26,9 +25,11 @@ from balance.perturb import Perturb
 from . import law as L
 from .baselines import LQR, evaluate
 from .dr import DRSpec
-from .env import Fixed, PoseEnv
+from .env import PoseEnv
 from .evaluate import _init, _ok, trial
 from .policy import Actor
+from .pool import pool
+from .teacher import Fixed
 
 POINT = DRSpec(latency_ms=(25.0, 25.0), noise_px=(0.3, 0.3), level_deg=0.0, stamp_ms=0.0, kp=0.0, kv=0.0, ceiling=0.0, delay_ms=0.0,
                delay_leg_ms=0.0, inertia=0.0, ball_mass=0.0, ball_k=0.0, mu=(1.0, 1.0), roll=(1.0, 1.0), cd=(1.0, 1.0),
@@ -79,7 +80,7 @@ def vm_sweep(actor_path: Path, law: dict, n: int, j: int) -> dict:
         lat = rng_kw.get("latency", (10.0, 40.0))
         noise = rng_kw.get("noise", (0.2, 1.0))
         jobs = [(i, *d, Perturb(**pf)) for i in range(4 * n) if (d := draw(rng, lat, noise))[1] == "golf"][:n]
-        with ProcessPoolExecutor(j, initializer=_init, initargs=(str(actor_path), law.get("machine"))) as ex:
+        with pool(j, _init, (str(actor_path), law.get("machine"))) as ex:
             ts = list(ex.map(_vm_trial, jobs))
         row: dict = {w: {"ok": sum(_ok(t[w]) for t in ts), "lost": sum(bool(t[w]["lost"]) for t in ts),
                    "final_rms_median": float(np.median([t[w]["final_rms"] for t in ts]))} for w in ("lqr", "rl")}

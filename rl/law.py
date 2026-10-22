@@ -23,13 +23,16 @@ from __future__ import annotations
 import functools
 import hashlib
 import json
+import os
 from pathlib import Path
 
 from source.closure import code_fingerprint, imports
 
+from . import region
+
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "web" / "assets"
-LAW = ROOT / "design" / "out" / "rl" / "law.json"
+LAW = Path(os.environ.get("SP2_LAW") or ROOT / "design" / "out" / "rl" / "law.json")  # SP2_LAW: a candidate region's (rl/region.py)
 INPUTS = ("rig.json", "servo.json", "motion_space.json", "stewart.xml")
 DOFS = ("x", "y", "z", "roll", "pitch", "yaw")
 
@@ -57,6 +60,7 @@ def inputs(mach: dict | None = None, ball: str = "golf", assets: Path = ASSETS) 
     h.update(json.dumps(machine(mach), sort_keys=True).encode())
     h.update(ball.encode())
     h.update(code().encode())
+    h.update(region.source())  # the region's content, not just its code: the fit's excitation spans it
     return h.hexdigest()[:16]
 
 
@@ -68,6 +72,10 @@ def load(path: Path = LAW, check: bool = True) -> dict:
     if check and law["inputs"] != (now := inputs(law.get("machine"), law["ball"])):
         raise RuntimeError(f"{path.name} was fitted on inputs {law['inputs']}, its machine files, overrides and the fit's "
                            f"code hash to {now}: run `uv run python -m rl.fit` (a refit machine needs a refit RL model)")
+    if check and law.get("excite") != region.excite().tolist():  # the excitation is the region's (OVER × CERT), not the
+        # shield's box: a SHRINK-only change keeps the law
+        raise RuntimeError(f"{path.name} was fitted under excitation {law.get('excite')}, this region's is "
+                           f"{region.excite().tolist()} (rl/region.py excite): run `uv run python -m rl.fit`")
     return law
 
 

@@ -21,15 +21,27 @@
 ## 動作與安全盾
 
 - 動作 a ∈ [−1, 1]⁶ → 設定點 base + a·BOX（`rl/region.py`，x y z roll pitch yaw），100 Hz 保持。盾：裁到盒子；執行的動作進 actor 觀測；獎勵按裁掉的量扣。沒有 slew、煞車、θ̈ 上限：**驅動模型是唯一的限制**。
-- **一個介面**：所有使用者（env、oracle 權限、基準、actor）只經 `rl/region.py` 的 `BOX`／`unit` 讀區域，`REGION` 一行決定來源：`"interim"`（下述）或 `"certified"`（`space/box.py` certify_box 的 `web/assets/box.json`：每軸取 min(−lo, hi) 的對稱半寬，沒認證的軸固定在 home＝0）。actor 記著訓練時的盒子，換盒子就拒（`rl/policy.py`）；關卡庫的標註跟著權限變（`rl/bank.py` 的續跑鍵含權限）。**現用 interim**。
+- **一個介面**：所有使用者（env、oracle 權限、基準、actor）只經 `rl/region.py` 的 `box()`／`unit` 讀區域（用到時才讀、快取；`import rl.*` 不需要盒檔），`REGION` 一行決定來源：`"interim"`（下述）或 `"certified"`（`space/box.py` certify_box 的盒，版本化在 `design/box_A.json`：每軸取 min(−lo, hi) 的對稱半寬，沒認證的軸固定在 home＝0）。actor 記著訓練時的盒子，換盒子就拒（`rl/policy.py`）；關卡庫的標註跟著權限變（`rl/bank.py` 的續跑鍵含權限）。**現用 interim**。
 - **BOX = 12/12/8 mm、8/8/6°**（暫用，待碰撞 session 的 certify_box）：fast wall 從 home 走 64 角 + 12 面心 + 2048 個內部點，2124/2124 走到。**只驗角不夠**：15/15/8 mm、10/10/6° 的盒子 64 角全過，內部 1024 點有 3 個撞（leg–leg rod yoke，傾斜與平移疊加處）：空間不是凸的。部署時主機每 tick 再 project()（`host/wallgate.py`），實機不會離開認證空間。
-- **發現：驅動的過衝會把板帶出設定點區**。全箱跳動的激勵下全機板到 17–20 mm（盒子 12）：盾只裁設定點不夠，部署的 project() 與 certify_box 要算上驅動過衝（或盒子留過衝餘量）。已回報主 session。
+- **驅動過衝**（`rl/overshoot.py`，env 自己的驅動模型）：設定點在盒內，板自己會衝出去，大致與跳動成比例：四分之一盒的角跳 1.12–1.25×、整盒角跳（從靜止）1.2–1.5×、對角擺動 1.4–2.0×；0.03–0.5 s 交替的擺動會打氣到 3.5×（全機在 12 mm 盒的整盒跳到 17–20 mm）。**選擇：盾的盒子 = 區域 CERT × SHRINK（每軸，由 rl.overshoot 量），讓「從靜止的角跳與穩定後的對角擺動」連同 DR 時板仍在 CERT 內；更快的打氣不擋，改由獎勵扣（板超出 CERT 的量，以盒計，同裁切）**；部署的每 tick project() 管指令姿態，不管這個過衝：要對任意動作流保證實際姿態，需要預測式安全濾波（以驅動模型預測峰值再收設定點），待做。
 
 ## 驅動模型（`rl/cascade.py`、`rl/drivekern.py`、`rl/fit.py`）
 
 - 舊的每 DOF 二階擬合只在 Balancer 的平滑族裡成立；全箱跳動下殘差 1/3 訊號、x 的 ω 從 266 掉到 62：**飽和在曲柄，不在姿態 DOF**。
-- 現在是 SERVO42D 的級聯（`balance/servo.py`：速度參考 clip(kp·(r − θ), v_cap)、α = kv·(w − ω) 在 dq 天花板內，F5 acc = 0 目標跳），每個曲柄一個，曲柄經 home 的曲柄空間慣量耦合：q̈ = M⁻¹(N·J0·α − g)；設定點經 Jq 線性化（IK 曲率誤差 0.00075 rad rms，訊號的 3 %）。單一無耦合驅動與 `Servo` 逐步相同（< 1e-9 rad，`tests/test_rl_parts.py`）。
-- 五個共用修正（額外延遲、kp、kv、天花板、慣量倍率）在全機上擬合：kp ×0.65、有效 kv·ρ ×0.76、有效天花板／慣量 ×0.81（kv、天花板、慣量三者部分簡併，只有比值可辨）；4 台機器樣本、全姿態激勵（`rl/excite.py`）殘差 7–14 %（最兇的一段 13.9 %）。
+- 現在是 SERVO42D 的級聯（`balance/servo.py`：速度參考 clip(kp·(r − θ), v_cap)、α = kv·(w − ω) 在 dq 天花板內，F5 acc = 0 目標跳），每個曲柄一個，曲柄經 home 的曲柄空間慣量耦合：q̈ = M⁻¹(η·N·J0·α − g)（η = 0.95² = 0.9025 齒輪效率，與 plant 的致動器 gear η·N 相同；M 的電樞帶 η²；`tests/test_rl_drive.py`：靜態下垂 = plant 的 −g/K、無負載轉矩 = plant 的，2026-10-22 前漏了 η，驅動強 1.108×）；設定點經 Jq 線性化（IK 曲率誤差 0.00075 rad rms，訊號的 3 %）。單一無耦合驅動與 `Servo` 逐步相同（< 1e-9 rad，`tests/test_rl_parts.py`）。
+- 五個共用修正（額外延遲、kp、kv、天花板、慣量倍率）在全機上擬合：kp ×0.65、有效 kv·ρ ×0.76、有效天花板／慣量 ×0.81（舊數字；見下條的規範對稱）；4 台機器樣本、全姿態激勵（`rl/excite.py`）殘差 7–14 %（最兇的一段 13.9 %）。
+- **慣量倍率固定為 1（規範對稱，不是物理）**：kv、天花板、慣量同乘 s 時 α、它的夾限、1/M⁻¹ 一起乘 s，軌跡只經 g/s 依賴 s，而 g 只有轉矩的 ~2.6 %：一條平谷。只有盒 C 坐在 s ≈ 3（2.86/3.07/3.09），A/B/T 都在 s ≈ 1（A 0.59/1.25/1.32）。**275784b8 的「谷說 g ≈ 3×」是錯的**：g 是曲柄側 N·m、因子 1（Σ g_k·∂q_k/∂z = 12.0 N，在板重 4.3 N 與整個移動質量 15.97 N 之間，`tests/test_rl_drive.py`）。M 是五者中最確定的（CAD 質量＋實測 J0，與 plant 共用），所以釘它；DE 只搜其餘四個。
+- **擬合是 differential evolution**（2026-10-22，`rl/fit.py` `fit_drive`）：成本對延遲以 0.1 ms 一格離散（有限差分沒有梯度）、對其餘四個在飽和處不光滑且多極小。舊的單起點 `least_squares` 停在起點（延遲永遠 0；cert 錄音上成本 13.6，最佳 7.07）；多起點在不同種子間給不同答案（td 2.0 對 2.7 ms）。DE 五個一起搜、兩個種子同一盆地（成本 7.07／7.10：td 2.9 ms、kp ×1.25、kv ×1.9、天花板 ×2.7–2.9、慣量 ×2.5–2.6——天花板與慣量互換，比值穩定 ~1.09），再在該延遲上以 least squares 磨光。**此前所有 law（含 interim 1k 庫與全部消融）用的是延遲 0 的局部解**。測試：已知修正的合成資料能找回（舊單起點找不回）。
+- **區域 = 盒 A**（2026-10-22 盒子研究：每個候選盒自己的擬合、delta 族過衝迭代 SHRINK、300 關標註）：
+  | 盒（boxrun limits x,y,z mm / roll,pitch °） | 認證半寬 | 因果可行 | mc 中位數 |
+  |---|---|---|---|
+  | C（25,25,25 / 12,12，預設） | 15.6, 15.6, 15.6 mm / 4.8°, 2.75° | 0.54 | 49.7 |
+  | T（3.2,3.2,3.2 / 15,15） | 3.1, 3.1, 3.1 mm / 10.3°, 9.6° | 0.80 | 92.2 |
+  | **A（8,8,5 / 15,15）** | 6.2, 6.2, 3.1 mm / 10.3°, 8.9° | **0.80** | **92.5** |
+  | B（12,12,8 / 12,12） | 9.4, 9.4, 6.2 mm / 10.3°, 7.6° | 0.78 | 92.2 |
+  平衡的權威是傾斜；C 為了 x/y/z 全範圍把 pitch 擠到 ±2.75°。A 的 SHRINK（delta 族）0.87/0.90/0.91/0.93/0.94，盾盒 5.4/5.6/2.8 mm、9.6°/8.4°；`design/box_A.json` 是 A 的（版本化；重現見 workflow.md：boxrun 預設 limits 已是 A，c9645d90）。A 上擬合的 rel rms 0.15/0.13/0.17（小盒 0.10/0.06/0.11：線性化的曲柄框在 ±9° 傾斜較不準）。
+- **過衝取決於動作族**（`rl.overshoot --family`，2026-10-22，cert 盒 SHRINK 1）：pose 族的角對角全盒跳讓板到 CERT 的 1.5–3.3×（pitch 3.26×、yaw 從 0 耦合到 6.6°：x/y 的跳經驅動飽和把板弄歪，per-axis 縮盒擋不住）；delta 族每步只能離讀到的姿態 0.25 盒，最兇的策略也只到 1.05–1.26×（yaw 0.65°）→ SHRINK 0.8–0.95 而非 0.3–0.66。SHRINK 以 delta 族迭代到不動點（每軸 ×1/over_cert、重擬合、重量）。
+- 擬合的激勵涵蓋 `region.EXCITE`（12, 12, 8 mm、15°, 15°, 6°：候選盒子的聯集，板在任一個下能到的地方含過衝），不只 BOX：一組錄音適用任何候選盒子與 SHRINK；主機到不了的角落它停在可達處，擬合看的是實際送出的。`SP2_BOX` 選盒子檔（law 的章雜湊其位元組），`SP2_REGION` 選 interim／certified。
 - MuJoCo 的板是硬追蹤器（kp = M·ω_t²、kv = 2M·ω_t、ω_t 500 rad/s，目標加速度前饋 M·ẍ），接觸看到真的移動板；球對板的反作用不回饋驅動（46 g 對 ~5 kg 反射慣量）。
 - **保真度**（`rl/fidelity.py`，擬合沒用過的種子）：板姿態誤差 5–13 % 訊號，六個 DOF 比例一致（無符號、單位錯）；開迴路球 0.5／1／2 s 誤差多數 < 1 mm、一段 4–11 mm。
 - 驅動的 DR 是每 env 陣列（kp、kv、天花板、慣量、各曲柄延遲），每回合重抽；MuJoCo 變體只帶球參數。
@@ -37,8 +49,9 @@
 ## 擾動與 oracle（`rl/disturb.py`、`rl/oracle.py`、`rl/bank.py`）
 
 - **關卡** = F(t) 的參數組（固定形狀陣列）：衝量（Poisson）、推（轉向）、OU 頻帶噪聲（0.2–10 Hz）、正弦／chirp、桌面震動（−m·a_b）；3-D；一個難度 d 縮放所有族。OU 的亂數是 counter-based（`rl/crng.py`：splitmix64，(種子, tick) 的純函數），任何後端、任何順序都重播同一個 F(t)。
-- **oracle** = 每關一個 LP（HiGHS，20 ms 格點）：最大化離緣最近距離 m，滿足球動力學、盒子、驅動速率／加速度（由曲柄極限經 Jq 映到各軸，偏樂觀）、不滑（軟：每 mm/s² 滑動扣 1 mm 邊際——推力超過摩擦時球就是會滑，是物理不是不可行）、跳。
+- **oracle** = 每關一個 LP（HiGHS，20 ms 格點）：最大化離緣最近距離 m，滿足球動力學、盒子（每軸：x 對 pitch、y 對 roll）、驅動速率／加速度（耦合驅動的上界：Σ|M⁻¹|·N·J0·α_max + |M⁻¹g|，DR 取最有利的一端，經 Jq 映到各軸，偏樂觀）、不滑（軟：每 mm/s² 滑動扣 1 mm 邊際——推力超過摩擦時球就是會滑；計價讓計劃滑動處的 m 低於免費滑動的最佳）、跳；緣用外接 32 邊形（m 樂觀 ≤ 0.7 mm）。**衝量**：env 在球心施 m·Δv（一個子步），球先滑、摩擦把它轉成 Δv/(1+k) 的滾動；oracle 照這個（env 211.5 vs oracle 214.3 mm/s，300 mm/s 的踢；舊標註當 300：衝量關被標難約 1.4×，`tests/test_rl_oracle.py`）。關卡庫帶章（law、BOX、標註程式碼含 crng/dr），train 與 frontier 不符就拒；保留族不進任何抽樣路徑（anchor 亦然）；評估關卡從不訓練，最佳 actor 以「評估關卡去掉保留族」的面積（area_val）選，保留族是測試。
 - **兩個邊際**：m（**先知**，主 session 的規格）會為已知要來的踢預先把球往上游送：726 mm/s 的踢在 0.5 s 時，先知 +96 mm、反應式閉式解 −130 mm——太鬆，幾乎每關都「可行」。mc（**事件因果**）在每個衝量／推的開始重規劃、事件發生前不反應：同一踢 −137.5 mm（多出的是驅動速率限制），300 mm/s 為 +90.9 mm 對閉式 93.8 mm。**課程與前緣都用 mc**。
+- **mc 曾隨求解器而變（舊的因果標註沒有良好定義）**：每段的邊際最佳解不唯一（m 是時間上的最小值，過了那一刻計劃就自由；許多傾斜／平移的組合給同一個球加速度），而段尾就是下一段的起點，所以 mc 取決於求解器挑哪個頂點：10 s 關卡單純形 vs 內點 −220.8 vs −54.4、91.4 vs 81.3、−39.6 vs −3.6 mm（後者連可行與否都翻）。**修法**：每段 LP 加 EPS·Σ w·|z|，只罩標註讀到的量（到交接點的球路徑、交接的整個狀態 x v n p q w），權重加固定抖動（等權會讓 x/y 或兩步剛好互換而仍平手）且都高於 HiGHS 的對偶容差：同關 −121.9 vs −124.2（不可行關）、95.49 = 95.49、94.85 = 94.85、16.098 vs 16.100 mm；目標的偏移 ≤ `shift_bound`（10 s、R 140：0.40 mm，有測試）；每關 ~20 s（純 LP ~15）。內點不比單純形快（14 vs 15 s），方法不變。
 - 驗證：零擾動 m = 140；衝量對 v²/2a（一格內）；穩定推超過傾斜權限 → m < 0；因果 oracle 不能預先移位（`tests/test_rl_oracle.py`）。
 
 ## 課程（`rl/teacher.py`）
@@ -49,11 +62,43 @@
 
 ## 觀測、獎勵
 
-- actor（58）：主機濾波器估計（8）、最近 8 幀的讀數＋時戳年齡＋有效旗標（32）、最近 3 個執行的動作（18）。critic 再加（33）：真值位置與速度、板姿態、水平、延遲、雜訊、驅動 DR、真實擾動現在與 0.1／0.2／0.4 s 後、0.2 s 內的衝量。
-- 獎勵只有任務／磨耗／安全：ALIVE·(½ + ½·exp(−|e|²/2·20²)) − 0.2·驅動轉矩使用率 − 0.5·Σ|裁掉的量|；掉落終止（失去的未來就是懲罰）；10 s 截斷並 bootstrap。
+- actor（70）：主機濾波器估計（8）、最近 8 幀的讀數＋時戳年齡＋有效旗標（32）、最近 3 個執行的動作（18）、編碼器讀數的姿態（盒）與每顆讀數年齡（12；`rl/encoder.py`：每顆 100 Hz 讀取槽、0x31/0x3E/0x3A 輪替、服務抖動 ≤ 1 ms、USB 轉送 2 ms（ASSUMED）、0x31 量化、零點誤差看不到；部署由 host `reads` 經 Balance 交給 `RLPose.see`；`enc: false` 補零＝消融）。critic 再加（33）：真值位置與速度、板姿態、水平、延遲、雜訊、驅動 DR、真實擾動現在與 0.1／0.2／0.4 s 後、0.2 s 內的衝量。
+- 獎勵只有任務／磨耗／安全：ALIVE·(½ + ½·exp(−|e|²/2·20²)) − 0.2·驅動轉矩使用率 − 0.5·(Σ|裁掉的量| + 板超出 CERT 的量)；每個動作族都付（rate 連同保持的設定點被裁的量；tilt 的 cap 是它自己的包裝）；非有限動作直接報錯。各項權重由 config `reward` 給（`rl/reward.py`：alive、precision、speed、wear、rate、shield；預設即上式），每項每活步記在 progress（`r_<項>`）。掉落終止（失去的未來就是懲罰）；10 s 截斷並 bootstrap。
 
-## 基準：前緣曲線（`rl/frontier.py`）
+## 探索與訓練診斷（`rl/diag.py`、`rl/profiles.py`）
 
+- **o2 崩潰的原因 = gSDE 的實際噪聲**：SB3 gSDE 的 σ = latent 範數 × σ 矩陣，log σ −2、256 ReLU latent 起手就是 0.67 盒（≈5.4°、8 mm），0.2 M 步到 1.1 盒，隨特徵長大；PPO KL 0.1–1.2，均值變 bang-bang（|Δa| 0.6 盒／步），驅動負載 0.7。校準到 0.1 盒起手（d2）3 M 步後照樣崩。現用狀態無關的高斯頭。
+- **σ 是第一階的旋鈕**（同關卡、同評估集，各 16 M 步）：0.05（d3）前緣 0、0.135（d1）0.08、0.25（d6）0.20、0.37（d7）0.15–0.16，LQR 在同集 0.18；m* 140 → 110（d6，33 M 步）。σ 0.25 為預設。**注意**：「0.20 對 0.18」只差約 2 關（10–20 mm 箱 7 關），而且標在求解器相依的舊因果標註上（下述），不算 RL 超過 LQR 的證據；續跑到 38 M 步在 0.16–0.18 平台。重新標註的庫上以成對遺憾重量。KL 調 lr（d5，target 0.01，rsl_rl 的規則）把 lr 推到 1e-2、σ 壓到 0.05，學不到：保留為選項、預設關。γ 0.995（d4）≈ 0.99。
+- **訓練存活率是被噪聲壓低的**：d1 的確定性 actor 在 d = 0 存活 98–100 %（LQR 100 %），同時訓練回合存活近 0：老師拿行為策略判 m*，噪聲太大 m* 永遠升不了。
+- 每個 progress 列：噪聲（盒、mm、°）、clamp 比例、|Δa|、SB3 的 value loss／EV／KL／lr、獎勵各項（每活步）、各來源（anchor／frontier／replay／infeasible）存活率。`OverlapPPO` 原本先裁再送 env，盾的扣分從不發生：現在 env 收原始動作。
+
+## +15 mm 平台的二分（2026-10-22，interim 1k 庫、r2 的 law 與程式碼，成對 mm）
+
+RL（r2）落後 LQR ~15 mm，全在 benign 關（mc ≥ 40）。依序排除：取樣動作比確定性均值差 +17.9（沒有與噪聲共適應）；~~只訓練 benign 關，10 M 步時與 r2 逐點相同（不是課程）~~（**無效**：`pool_mc [40, null]` 的上界 None 被當成 −∞，池子是空的，teacher 退回只用 anchor；b1 實際是「只用 anchor 關」訓練，與 r2 相同只說明 anchor 一個來源就夠到這平台。修正後 `train_pool` 上界 None = +∞、空池報錯；benign-only 待重跑）；γ 0.995 0.0、actor 3×256 +3.7、KF bias 通道歸零 −1.6（小、真）；關掉 level DR 只從 14.7 降到 12.9（不是零點誤差）。**行為複製 LQR**（同一 256×256 網路、RL actor 觀測、LQR 自己開的狀態）對 LQR −0.5 [−1.2, 0.3]、benign RMS 28.8、存活 0.68：**觀測與網路表示得出 LQR 等級的策略**；在 r2 自己的獎勵下 LQR 與複製品的回報比 r2 多 ~90（+30 %、88 % 的關較高）：**獎勵是對齊的**。→ 是 PPO 的最佳化沒找到。（β < 1 的 DAgger 輪變差：有狀態的 Balancer 不開車時內部 a、w 積分的是自己沒執行的指令，標籤失真。）
+
+**複製只是診斷**（使用者的去耦規則）：證明表示力足夠，**絕不**當 RL 的初始化、輔助損失、示範緩衝或獎勵。
+
+## 第 2 段：參數空間打磨（ES／ARS，`rl/ars.py`；從長訓練的 actor 起）
+
+PPO 的每個旋鈕只買 2–3 mm（σ 退火 −2.7、bias 通道 −1.6），落差 ~15 mm；σ(s) 頭（+5.1）輸。expo（+20.6／+40.1）**撤回**：env 把 expo 曲線本身的改形 |raw − expo(raw)| 也當盾的裁切扣分（p 2、σ 0.25 約 −0.41／步），x2/x3 被汙染（p 1 不受影響）；已修（先裁、再算裁切、再 expo），待重跑。
+病灶是**動作空間的探索**：σ 本身就是平靜關付不起的精度（取樣 vs 均值 +17.9）。部署與評分的都是確定性均值，
+所以直接對它做零階搜尋：**ARS-V1-t**（Mania et al. 2018；不做觀測白化：起點 actor 的輸入尺度已訓練好；
+OpenAI-ES，Salimans et al. 2017，同族）在 actor 權重上、確定性 rollout。仍是去耦的：目標只有任務本身。
+
+- 方向：對稱 θ ± ν·s_l·δ，N 32、取 max(r+, r−) 前 b 16、步長 α 0.02、ν 0.02（s_l = 該層權重的 std，bias 共用）；**只動最後兩層**（便宜、安全；`--layers`）。
+- 目標：固定訓練集（128 關，mc ≥ 0，各 mc 箱輪流取，不含基準評估集與保留族）上的 −遺憾平均（`--objective return` 為回報）；每關的 DR 抽樣對所有方向、每次迭代都相同（`Tasks`：共同隨機數）。
+- 選擇：每次迭代在 128 關不相交的保留集上量 θ；輸出保留集遺憾最低的迭代（防對訓練抽樣過擬合）；每列記對起點 actor 與對 LQR 的成對遺憾（LQR 只是尺，不進目標）與 benign RMS。`state.json` 精確續跑（方向由 (SEED, it) 生成）。
+- 成本：2·32 × 128 關 × ≤ 1000 步 ≈ 8 M env-steps／迭代，~4 min（33k/s）；30 次 ~2 h。若 SAC（f3）在等步數下勝過 PPO，從它的 actor 起。
+
+```bash
+uv run --group rl python -m rl.ars --actor <run>/actor.json --run design/out/rl/runs/ars [--iters 30 --bank <bank.npz>]
+```
+
+## 基準：成對遺憾與前緣曲線（`rl/regret.py`、`rl/frontier.py`）
+
+- **主分數 = 對因果 oracle 的成對遺憾**（mm）：每關策略的實現邊際 m_pol = 回合中最近離緣 min(R − |x|)（掉落：掉落當步越緣多遠，最多 0），遺憾 = mc − m_pol；報平均（bootstrap 95 %；**只取可行關 mc ≥ 0**：infeasible 的 mc 是最佳計畫越緣多遠，到 −900 mm，對上掉落最多 0，會淹沒平均——第一次在 1k 庫上量 LQR 的全關平均是 −622 mm；infeasible 自成一類）、各 mc 箱的平均遺憾，頭條是 **RL − LQR 的逐關差**（同關、同 DR 抽樣，bootstrap）：平均、IQM、P(RL 較好)，整體與分三類（benign mc ≥ 40、前緣帶 0–40、infeasible < 0）；二元存活太粗（都接住的兩個策略差在留了多少空間，掉落差在掉多遠）。離中心 RMS 只報不計分（危機時讓球跑出去再拉回是對的，會被它罰）。最佳 actor 取驗證遺憾最低。評估集大小：逐關差的標準差 sd → 2 mm 可分（±1 mm）要 (1.96·sd)² 關（`levels_needed`），每個 mc 箱 ≥ ~30 關（10k 庫）。**第一次量**（舊小庫 86 關，d6 actor 對 LQR，同關同抽樣；逐關差 m_LQR − m_RL 與標註無關）：**RL − LQR = +4.6 mm [1.6, 8.4]：RL 顯著比 LQR 差**；RMS RL 52.7 vs LQR 45.2 mm；sd 16.3 mm → ±1 mm 要 ~1016 關：oscar profile 每格 6 關（10k 庫上 ~1100）。
+- **評估集與訓練池分開**（2026-10-22 修）：`evalset` 是巢狀的（每格順序一次抽完，per_cell k 的集合在 K 的之內）；基準用 `EVAL_PER_CELL` 8，訓練池（`train_pool`）與 ARS 的集合都排除這 8 格，profile 的訓練中評估（oscar 6、cloud 2）取其子集。修之前基準用 8、訓練只排除 6 且不巢狀：**interim 1k 庫上所有消融的成對數字有一部分評在訓練過的關上**（actor 之間的比較同樣受影響；RL − LQR 偏向 RL）。
+- 存活率前緣曲線保留為可讀的圖：
 存活率對 mc 分箱（0–5、5–10、10–20、20–40、> 40 mm），每箱 × 每族分層抽樣；面積 = 各箱平均；mc < 0 的關只計損傷（越緣多遠）；保留族（sine/chirp）不進訓練。同關同 DR 抽樣下比 RL、LQR（Balancer）、hold。
 
 ## 一條線與三個 profile
@@ -63,15 +108,32 @@ uv run python -m rl.fit [--servo refit.json]          # 全機擬合驅動 → d
 uv run python -m rl.region                            # 動作盒子的 fast-wall 檢查
 uv run python -m rl.bank --n 10000                    # oracle 標註關卡庫（oscar 全核；每 32 關一塊存在 bank.parts/，停了重跑同指令即續）
 uv run --group rl python -m rl.train --profile oscar --run design/out/rl/runs/<名>   # 或 --resume <run>（任何機器）
-uv run --group rl python -m rl.frontier --actor <run>/actor.json --lqr
+uv run --group rl python -m rl.frontier --actor base=<run>/actor.json --actor p2=<run2>/actor.json --lqr [--bank <bank.npz>]  # 每個 actor 在自己訓練的 env（Actor.env_kw）；成對：各對 LQR、各對第一個
 sh tools/lane.sh 16 uv run python -m rl.evaluate --actor <run>/actor.json      # 全機成對（RL 主機模式 RLPose vs Balancer）
 SP2_LOCAL=1 sh tools/rtf.sh uv run --group rl python -m rl.bench [--learner]
 uv run python -m rl.fidelity                          # 縮減模型 vs 全機
 ```
 
-- **profile**（`rl/profiles.py`；機器差異只在這、在 run 的 config 檔）：oscar（utility QoS + nice 10、6 env 執行緒 + 2 torch、learner 在 MPS、collector 在 CPU、`caffeinate -i` 只在跑時、每 5 min checkpoint）、cloud（lane、run 目錄每次 checkpoint 同步到 S3）、gpu（MJX／Warp 後端，尚未做：env 的運算已是固定形狀陣列、無逐 env Python、顯式 RNG 鍵）。
+- **profile**（`rl/profiles.py`；機器差異只在這、在 run 的 config 檔）：oscar（utility QoS + nice 10、6 env 執行緒 + 2 torch、learner 在 MPS、collector 在 CPU、`caffeinate -i` 只在跑時、每 5 min checkpoint）、cloud（lane、run 目錄每次 checkpoint 同步到 S3）、gpu（MJX／Warp 後端，尚未做：env 的運算已是固定形狀陣列、step 無逐 env Python（reset 只剩 MuJoCo 模型清單的指派：rollout 收模型清單）、顯式 RNG 鍵）。
 - **run 目錄**（`rl/run.py`）：config、manifest（git SHA、law 與 bank 的章、主機、續跑紀錄）、TensorBoard、`ckpt/latest`（SB3 模型含優化器 + teacher 與所有 RNG 的狀態，原子寫入）、progress／frontier jsonl、最佳 actor。續跑在迭代邊界，環境重開回合。
 - **蓋章**（`rl/law.py`）：law 的 `inputs` = 資產 + 機器覆寫 + 球 + `rl/fit.py` import 閉包的程式指紋；env、evaluate 不符就拒；actor 帶 law 的章。
+
+## Literature（每個選擇一列；消融以成對遺憾對 base 與 LQR 量）
+
+| 選擇 | 依據 | 設定（`reward`／config） | 預設 |
+|---|---|---|---|
+| 精度梯度 −c·(\|e\|/R)²、速度 −c_v·\|v\|/1000 | Eschmann et al. 2024（RA-L, *Learning to Fly in Seconds*）、Kaufmann et al. 2023（Nature, *Champion-level drone racing*）：平方距離＋速度的稠密項；alive 鐘形在 ~2·20 mm 外是平的，板邊沒有梯度 | `precision`、`speed`（`rl/reward.py`） | 0（掃 2–3 個權重） |
+| 動作變化率 −c·Σ\|Δa\|²·dt，配 FOH | Rudin et al. 2022（CoRL, *Learning to Walk in Minutes*）的 action-rate 項（0.25·dt 量級，三點掃）；不加事後低通（會改變 actor 看到的動作） | `rate`、`hold: foh` | 0 |
+| CAPS：λ_T‖μ(s_t)−μ(s_{t+1})‖ + λ_S‖μ(s)−μ(s+ε)‖ | Mysore et al. 2021（ICRA, *Regularizing Action Policies for Smooth Control*）：平滑性加在策略本身，不在驅動前加低通；`rl/caps.py` 是 SB3 2.9.0 PPO.train（釘版本）加兩項，λ=0 時與 SB3 逐位元相同（測試） | `caps: {lt, ls, sigma}` | 關（λ≈0.002 起掃） |
+| 學習的狀態無關 log-std，起手 0.5、下限 | SB3／rsl_rl 的狀態無關 σ；下限防止 σ 塌到學不動（d3：σ 0.05 前緣 0） | `log_std_init`、`std_floor`（每次更新後 clamp） | −1.386（σ 0.25）、無下限 |
+| 報告：IQM、P(較好)、成對 bootstrap、分類 | Agarwal et al. 2021（NeurIPS, *Deep RL at the Edge of the Statistical Precipice*, rliable）；rliable 的 bootstrap 在 task 內重抽 run，這裡每設定一個 run、變異來自關卡，故重抽成對關卡（多種子時改 rliable 分層 bootstrap） | `rl/regret.py` `paired` | 開 |
+| 觀測加編碼器讀數的姿態（含讀取路徑模型） | 1.0 與 G474 的實際資料流（controller-g474 §5：每顆最新 0x31 與時戳每 tick 上送）；不知板子實際在哪，策略只能從自己 30 ms 的動作歷史猜驅動的落後與過衝（實測 1.6–2×） | `enc` | 開（`false` 為消融） |
+| 動作族 delta：設定點＝編碼器姿態 + a·0.25 盒 | 機械臂常用的 delta 位置動作（相對量測位置，非相對上一個設定點：既有的 rate 族是設定點的一步積分器） | `action: delta` | pose |
+| σ 依排程退火（σ0 → σ1，線性） | Eschmann et al. 2024（RA-L）的遞減探索噪聲、Andrychowicz et al. 2021（ICLR, *What Matters in On-Policy RL*）：精密控制後期要低噪聲 | `std_anneal: [σ0, σ1, steps]` | 關 |
+| SAC 的目標熵 | Haarnoja et al. 2018（自動熵調整）；低維連續控制上 off-policy 常較精細 | `algo: sac`、`target_entropy` | auto |
+| 動作 expo 曲線 sign(u)·\|u\|^p | 使用者觀察：易關要細、難關才要大範圍；RC 遙控器的 expo：同一個 σ 在平靜時只是小抖動，±1 仍是全範圍 | `expo: p`（2、3） | 1 |
+| 狀態相依 σ(s) 頭（PPO） | 平靜時安靜、危機時大膽；不是 gSDE（o2 崩過）；夾在 [0.02, 0.5] 盒防塌防爆 | `std_head: true` | 關 |
+| 粉紅噪聲（低優先） | Eberhard et al. 2023（ICLR）：在 off-policy 驗證，PPO 未驗證 | `noise_beta` | 關 |
 
 ## 數字（2026-10-21）
 
@@ -83,6 +145,7 @@ R2（舊 tilt env、per-DOF 驅動）的歷史數字見 git 歷史（7b53f2aa �
 
 ## 待辦
 
+- **已知風險：球的接觸在 RL 步長下解析不足**。`balance/ball.py` CONTACT_W 2000 rad/s 的註解假設 dt 1e-4（ω·dt 0.2）；RL 的 MuJoCo 步長 6.25e-4（`rl/model.py`），ω·dt ≈ 1.25，一次接觸（π/ω ≈ 1.6 ms）只有 ~2.5 個子步。落球、彈跳、撞擊的回彈在 RL env 與 1e-4 的 plant 可能不同：`rl.fidelity` 要加一組撞擊的對照（同撞擊、兩個步長的回彈速度與接觸時間）。
 - certify_box（碰撞 session）→ 取代暫用盒子，並算入驅動過衝。
 - ACCEL 變異即時標註、危機中途起始、GRU；PPO vs SAC；消融（傾斜族 vs 全姿態、速率 vs 設定點、煞車、SLEW vs 驅動限制、KF vs 歷史、100 vs 800 Hz）。
 - 驅動耦合的姿態依賴、速度項（最兇段 13.9 % 殘差）；曲柄摩擦進級聯。

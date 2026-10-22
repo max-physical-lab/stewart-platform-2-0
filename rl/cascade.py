@@ -1,10 +1,11 @@
 """The reduced drive: balance/servo.py's SERVO42D cascade on each crank, the cranks coupled through the machine's
-inertia, numba (one env offline for the fit, every env per step in rl/pose_env.py).
+inertia, numba (one env offline for the fit, every env per step in rl/env.py).
 
 Per drive (motor shaft θ = N·q, q the crank angle from home, linearized: q = Jq·(pose − base)): the F5 target r
 jumps on arrival (acc = 0: host/machine.py ACC), the speed reference w = clip(kp·(r − θ), v_cap) (ff·ṙ = 0
 then), the no-load acceleration command α = kv·(w − ω) within the ceiling at |ω| (the dq motor's at the
-machine's supply: balance/servo.py `ceiling`, tabulated every dw). The drives' torques τ = N·J0·α move the
+machine's supply: balance/servo.py `ceiling`, tabulated every dw). The drives' torques τ = η·N·J0·α (η the gear
+train's efficiency, as the plant's: balance/plant.py; M's armature carries η² on the rotor, mech/model.py) move the
 cranks through the crank-space inertia at home (rotors reflected; host/dynamics.py model):
     q̈ = M⁻¹·(τ − g),
 the plate's own coupling of the cranks (M's off-diagonal) kept, its change with pose and the velocity terms
@@ -84,4 +85,5 @@ def constants(law: dict) -> dict:
     return {"td": d["td"] + c["td_extra"], "kp": d["kp"] * c["kp"], "kv": d["kv"] * c["kv"], "vcap": d["vcap"],
             "amax": d["amax"] * c["ceiling"], "dw": d["dw"], "acc_t": np.asarray(d["acc"]) * c["ceiling"],
             "brk_t": np.asarray(d["brk"]) * c["ceiling"], "minv": np.asarray(d["minv"]) / c["inertia"],
-            "g": np.asarray(d["g"]), "n_gear": d["n_gear"], "j0": d["j0"], "jq": np.asarray(law["jq"])}
+            "g": np.asarray(d["g"]), "n_gear": d["n_gear"], "j0": d["j0"] * d["eta"],  # "j0": the torque scale η·J0
+            "jq": np.asarray(law["jq"])}
