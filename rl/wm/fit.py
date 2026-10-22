@@ -43,9 +43,12 @@ def batch(d: dict, st: np.ndarray, k: int, dev) -> tuple:
             f(d["r"][t, e]), f(d["term"][t, e].astype(np.float32)), f(live.astype(np.float32)))
 
 
-def loss(wm: WM, b: tuple) -> th.Tensor:
+def loss(wm: WM, b: tuple, ra=None) -> th.Tensor:
+    """ra(s_t, a_t, s_{t+1}): the reward's analytic part (rl/wm/reward.py); the r head then fits the rest."""
     s0, a, F, ctx, s1, r, term, live = b
     S, R, Z = wm.rollout(s0, a, F, ctx)
+    if ra is not None:
+        r = r - ra(th.cat([s0[:, None], s1[:, :-1]], 1), a, s1).detach()
     ds = ((wm.ns(S) - wm.ns(s1)) ** 2).mean(-1)
     return (ds * live).sum() / live.sum().clamp_min(1) + Fn.mse_loss(R, r) + Fn.binary_cross_entropy_with_logits(Z, term)
 

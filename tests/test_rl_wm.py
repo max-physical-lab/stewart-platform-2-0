@@ -80,3 +80,20 @@ def collect_on(env, pol, steps, rng):
         def reset(self, idx):
             pol.reset(idx)
     return rollout(env, Noisy(), steps)
+
+
+def test_the_analytic_reward_is_the_envs():
+    """rl/wm/reward.py on recorded (s_t, a_t, s_{t+1}) equals rl/env.py's r2 reward (wear off: the drives' load is not in
+    the state) wherever the plate stays in the region."""
+    from rl.reward import Reward
+    from rl.wm.reward import R2, analytic
+
+    w = {**R2, "wear": 0.0}
+    env = PoseEnv(4, LAW, dr=DRSpec(), seed=2, teacher=Spread(0.3, 0.8), action="delta", hold="foh", enc=False, reward=w)
+    d = collect_on(env, LQRDelta(env), 40, np.random.default_rng(2))
+    s, a = th.as_tensor(d["s"]), th.as_tensor(d["a"])
+    got = analytic(s[:-1], a, s[1:], Reward(**w)).numpy()
+    live = ~(d["term"] | d["trunc"])
+    diff = (d["r"] - got)[live]
+    assert np.percentile(np.abs(diff), 90) < 1e-5  # exact (float32) on the steps the plate stays in the region
+    assert diff.max() < 1e-5  # elsewhere the env charges more: the plate past the region (the learned head's part)

@@ -1,10 +1,14 @@
 """G2: the online loop (SuperMimic §3.3): collect with the current actor (+ N(0, 0.1²)), refit the world model on
 k-step windows of the replay, update the actor through H imagined steps and the critic on their GAE targets; UTD 0.4
-(WM and policy updates per collected batch-step). The replay starts from rl.wm.collect's data and the WM from G1's.
-Every `eval_every` iterations the deterministic actor plays fixed levels in the env against the LQR as a delta action
-(same draws): survival and RMS of the ball off center.
+(WM and policy updates per collected batch-step). The replay: rl.wm.collect's data (the WM from G1's) and one stream
+per env of the loop's own steps (rl/wm/replay.py). The task reward is the long arms' (r2, rl/wm/reward.py R2): the env
+collects under it, the old data's rewards are recomputed from its states, and its closed-form part is analytic in
+imagination (the r head learns the rest). Every `eval_every` iterations: the deterministic actor on the SELECT levels
+(the best kept), the REPORT levels paired against the LQR as a delta action and a reference PPO actor (rl/wm/judge.py),
+and the WM's error on the policy's newest data against held-out LQR data (quiet / hop / kick); when the policy's is
+more than 2× the LQR's, the collection per iteration doubles (the data refresh).
 
-    uv run --group rl python -m rl.wm.loop --law L.json --data train.npz --wm g1/wm.pt -o <dir> [--iters 1000]
+    uv run --group rl python -m rl.wm.loop --law L.json --data train.npz --held held.npz --wm g1/wm.pt -o <dir>
 """
 
 from __future__ import annotations
@@ -12,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import time
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -20,11 +25,13 @@ import torch as th
 from .. import law as L
 from ..dr import DRSpec
 from ..env import PoseEnv
-from ..teacher import Fixed
+from ..reward import Reward
 from .collect import LQRDelta, Spread
-from .fit import batch, g1, load, loss, windows
+from .fit import batch, g1_events, load, loss, windows
+from .judge import REPORT, SELECT, evaluate, paired
 from .model import WM
 from .replay import Stream, extra
+from .reward import R2, analytic
 from .shac import NOISE, Actor, Critic, clip_grads, gae_targets, imagine, obs_of, returns
 from .state import context, forcing, state
 
@@ -68,49 +75,34 @@ def rollout(env: PoseEnv, pol, steps: int) -> dict:
     return {"s": s, **d, "r": r, "term": term, "trunc": trunc}
 
 
-def evaluate(law: dict, pol_of, seed: int, envs: int = 64, steps: int = 1000, d: float = 0.5, obs_bias: bool = True) -> dict:
-    """Fixed levels at difficulty d, the same draws for every policy (seed): survival, RMS (mm) over alive steps."""
-    env = PoseEnv(envs, law, dr=DRSpec(), seed=seed, teacher=Fixed(d), action="delta", hold="foh", enc=False, obs_bias=obs_bias)
-    obs, _ = env.reset(seed=seed)
-    pol = pol_of(env)
-    e2, n, ends, falls = 0.0, 0, 0, 0
-    for _ in range(steps):
-        obs, _, term, trunc, info = env.step(pol(obs))
-        xy = state(env)[:, 45:47] * 100
-        live = ~(term | trunc)
-        e2, n = e2 + float((xy[live] ** 2).sum()), n + int(live.sum())
-        ends, falls = ends + int((term | trunc).sum()), falls + int(term.sum())
-        if "final_idx" in info and hasattr(pol, "reset"):
-            pol.reset(info["final_idx"])
-    return {"rms_mm": (e2 / max(n, 1)) ** 0.5, "falls": falls, "episodes_ended": ends}
-
-
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--law", type=Path, required=True)
     ap.add_argument("--data", type=Path, required=True)
+    ap.add_argument("--held", type=Path, required=True, help="held-out LQR data (the WM error's yardstick)")
     ap.add_argument("--wm", type=Path, required=True)
     ap.add_argument("--iters", type=int, default=1000)
     ap.add_argument("--H", type=int, default=32)
     ap.add_argument("--collect", type=int, default=10, help="env batch-steps per iteration (64 envs each)")
+    ap.add_argument("--collect-max", type=int, default=80)
     ap.add_argument("--utd", type=float, default=0.4)
     ap.add_argument("--gamma", type=float, default=0.99)
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--eval-every", type=int, default=100)
     ap.add_argument("--eval-steps", type=int, default=1000)
-    ap.add_argument("--ref-actor", type=Path, help="a delta PPO actor (rl/policy.py) to score on the same levels")
-    ap.add_argument("--reward", default="", help="extra terms, recomputed from the states: 'precision=1,speed=0.1,rate=0.25'")
     ap.add_argument("--cap", type=int, default=8000, help="the stream's steps (× 64 envs)")
+    ap.add_argument("--ref-actor", type=Path, help="a delta PPO actor (rl/policy.py) paired on the REPORT levels")
     ap.add_argument("--device", default="mps" if th.backends.mps.is_available() else "cpu")
     ap.add_argument("-o", type=Path, required=True)
     a = ap.parse_args(argv)
     th.set_num_threads(1)
     th.manual_seed(0)
     dev, rng = th.device(a.device), np.random.default_rng(0)
-    law = L.load(a.law, check=False)
-    d0 = load(a.data)
-    w = {k: float(v) for k, v in (x.split("=") for x in a.reward.split(",") if x)}
-    d0["r"] = d0["r"] + extra(d0, w)
+    law, task = L.load(a.law, check=False), Reward(**R2)
+    ra = partial(analytic, w=task)
+    d0, held = load(a.data), load(a.held)
+    for d in (d0, held):  # collected under the default reward: r2's added terms from the states (exact)
+        d["r"] = d["r"] + extra(d, R2)
     live = ~(d0["term"] | d0["trunc"])
     s, s1 = d0["s"][:-1][live], d0["s"][1:][live]
     f = lambda x: th.as_tensor(x)  # noqa: E731
@@ -118,56 +110,49 @@ def main(argv=None) -> None:
     wm.load_state_dict(th.load(a.wm, map_location=dev))
     actor, critic = Actor().to(dev), Critic(s.shape[1], d0["ctx"].shape[2]).to(dev)
     o_wm, o_pi, o_v = (th.optim.Adam(m.parameters(), lr=a.lr) for m in (wm, actor, critic))
-    env = PoseEnv(64, law, dr=DRSpec(), seed=11, teacher=Spread(0.1, 2.0), action="delta", hold="foh", enc=False)
+    env = PoseEnv(64, law, dr=DRSpec(), seed=11, teacher=Spread(0.1, 2.0), action="delta", hold="foh", enc=False, reward=R2)
     env.reset(seed=11)
     cpu = Actor().eval()
     play = Play(cpu, env, 0.1, rng)
-    stream, w0 = Stream(a.cap), {k: windows(d0, k) for k in (8, a.H)}
-    best = np.inf
+    stream, w0, best = Stream(a.cap), {k: windows(d0, k) for k in (8, a.H)}, -np.inf
     a.o.mkdir(parents=True, exist_ok=True)
-    lqr = evaluate(law, LQRDelta, seed=99, steps=a.eval_steps)
-    ref = {}
+    ev = partial(evaluate, law, steps=a.eval_steps, reward=R2)
+    base = {"lqr_delta": ev(LQRDelta, **REPORT)}
     if a.ref_actor:
         from ..policy import Actor as PPOActor
-        ra = PPOActor.load(a.ref_actor)
-        ref = {"ref_actor": evaluate(law, lambda env: ra, seed=99, steps=a.eval_steps, obs_bias=ra.obs_bias)}
-    print(json.dumps({"lqr_delta": lqr, **ref}), flush=True)
-    log, t0, n_upd = [{"lqr_delta": lqr, **ref}], time.time(), 0
+        ref = PPOActor.load(a.ref_actor)
+        base["ref_actor"] = ev(lambda env: ref, **REPORT, obs_bias=ref.obs_bias)
+    print(json.dumps({k: {x: v[x] for x in ("rms_mm", "falls", "return")} for k, v in base.items()}), flush=True)
+    log, t0, n_upd = [{k: {x: v[x] for x in ("rms_mm", "falls", "return")} for k, v in base.items()}], time.time(), 0.0
     for it in range(a.iters):
         cpu.load_state_dict({k: v.cpu() for k, v in actor.state_dict().items()})
-        ch = rollout(env, play, a.collect)
-        ch["r"] = ch["r"] + extra(ch, w)
-        stream.append(ch)
+        stream.append(rollout(env, play, a.collect))
         assert stream.d is not None
         sw = {k: windows(stream.d, k) for k in (8, a.H)}
         n_upd += a.utd * a.collect
         while n_upd >= 1:
             n_upd -= 1
             d, st = (d0, w0[8]) if rng.random() < 0.3 or not len(sw[8]) else (stream.d, sw[8])
-            if len(st):
-                Lw = loss(wm, batch(d, st[rng.integers(len(st), size=512)], 8, dev))
-                o_wm.zero_grad()
-                Lw.backward()
-                th.nn.utils.clip_grad_norm_(wm.parameters(), 1.0)
-                o_wm.step()
+            Lw = loss(wm, batch(d, st[rng.integers(len(st), size=512)], 8, dev), ra)
+            o_wm.zero_grad()
+            Lw.backward()
+            th.nn.utils.clip_grad_norm_(wm.parameters(), 1.0)
+            o_wm.step()
             d, st = (d0, w0[a.H]) if rng.random() < 0.2 or not len(sw[a.H]) else (stream.d, sw[a.H])
             pick = st[rng.integers(len(st), size=256)]
             t, e = pick[:, 0][:, None] + np.arange(a.H), pick[:, 1][:, None]
             s0 = f(d["s"][pick[:, 0], pick[:, 1]]).to(dev)
             prev = f(np.where((pick[:, 0] > 0)[:, None], np.clip(d["a"][np.maximum(pick[:, 0] - 1, 0), pick[:, 1]], -1, 1), 0)).to(dev)
-            acts: list = []
-            S, R, P = imagine(wm, actor, s0, prev, f(d["F"][t, e]).to(dev), f(d["ctx"][t, e]).to(dev), keep=acts)
-            ctx = f(d["ctx"][t, e]).to(dev)
-            V_H = critic(S[:, -1], ctx[:, -1])
-            J = returns(R, P, V_H, a.gamma).mean()
+            ctx, acts = f(d["ctx"][t, e]).to(dev), []
+            S, R, P = imagine(wm, actor, s0, prev, f(d["F"][t, e]).to(dev), ctx, keep=acts, ra=ra)
+            J = returns(R, P, critic(S[:, -1], ctx[:, -1]), a.gamma).mean()
             o_pi.zero_grad()
             (-J).backward()
             grad_a = [float(x.grad.norm(dim=-1).mean()) if x.grad is not None else 0.0 for x in acts]
             clip_grads(actor.parameters())
             o_pi.step()
             with th.no_grad():
-                V = critic(S.detach(), th.cat([ctx, ctx[:, -1:]], 1))
-                tgt = gae_targets(R.detach(), P.detach(), V, a.gamma, 0.95)
+                tgt = gae_targets(R.detach(), P.detach(), critic(S.detach(), th.cat([ctx, ctx[:, -1:]], 1)), a.gamma, 0.95)
             Lv = ((critic(S[:, :-1].detach(), ctx) - tgt) ** 2).mean()
             o_v.zero_grad()
             Lv.backward()
@@ -175,17 +160,24 @@ def main(argv=None) -> None:
             o_v.step()
         if (it + 1) % a.eval_every == 0 or it + 1 == a.iters:
             cpu.load_state_dict({k: v.cpu() for k, v in actor.state_dict().items()})
-            ev = evaluate(law, lambda env: Play(cpu, env, 0.0, np.random.default_rng(1)), seed=99, steps=a.eval_steps)
-            row = {"iter": it + 1, "wall_s": round(time.time() - t0), "J": float(J.detach()), "wm_loss": float(Lw.detach()), "v_loss": float(Lv.detach()),
-                   "env_transitions": (it + 1) * a.collect * env.num_envs,
-                   "wm_onpolicy": g1(wm, stream.tail(1000), dev, 512) if len(windows(stream.tail(1000), 33)) else None,
-                   "grad_a": [round(grad_a[i], 6) for i in sorted({0, a.H // 4, a.H // 2, 3 * a.H // 4, a.H - 1})], **ev}
+            mine = partial(lambda env, r: Play(cpu, env, 0.0, r), r=np.random.default_rng(1))
+            sel, rep = ev(mine, **SELECT), ev(mine, **REPORT)
+            pol_err, lqr_err = g1_events(wm, stream.tail(2000), dev, 8, 1024), g1_events(wm, held, dev, 8, 1024)
+            ratio = pol_err.get("quiet", {}).get("median_mm", 0) / max(lqr_err.get("quiet", {}).get("median_mm", 1e-9), 1e-9)
+            row = {"iter": it + 1, "wall_s": round(time.time() - t0), "J": float(J.detach()), "wm_loss": float(Lw.detach()),
+                   "v_loss": float(Lv.detach()), "collect": a.collect, "env_transitions": int(stream.d["r"].size),
+                   "grad_a": [round(grad_a[i], 6) for i in sorted({0, a.H // 4, a.H // 2, 3 * a.H // 4, a.H - 1})],
+                   "select": {x: sel[x] for x in ("rms_mm", "falls", "return")}, "report": {x: rep[x] for x in ("rms_mm", "falls", "return")},
+                   **{f"vs_{k}": {"rms": paired(rep, v), "ret": paired(rep, v, "ret")} for k, v in base.items()},
+                   "wm_err_policy": pol_err, "wm_err_lqr": lqr_err, "wm_err_ratio_quiet": round(ratio, 2)}
+            if ratio > 2 and a.collect < a.collect_max:  # the WM lags the policy: refresh faster
+                a.collect = min(2 * a.collect, a.collect_max)
             log.append(row)
             print(json.dumps(row), flush=True)
             th.save({"actor": actor.state_dict(), "critic": critic.state_dict(), "wm": wm.state_dict()}, a.o / "state.pt")
-            if ev["falls"] <= 2 and ev["rms_mm"] < best:  # the best deterministic actor on the eval levels
-                best = ev["rms_mm"]
-                th.save({"actor": actor.state_dict(), "iter": it + 1, **ev}, a.o / "best.pt")
+            if sel["return"] > best:  # the best by the task's return on the SELECT levels (never the reported ones)
+                best = sel["return"]
+                th.save({"actor": actor.state_dict(), "iter": it + 1, "select": row["select"], "report": row["report"]}, a.o / "best.pt")
             (a.o / "log.json").write_text(json.dumps(log, indent=1))
 
 

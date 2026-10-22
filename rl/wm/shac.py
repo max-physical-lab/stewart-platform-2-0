@@ -56,7 +56,7 @@ class Critic(nn.Module):
         return self.net(th.cat([s, ctx], -1)).squeeze(-1)
 
 
-def imagine(wm: WM, actor: Actor, s0, prev0, F, ctx, sensor: bool = True, keep: list | None = None):
+def imagine(wm: WM, actor: Actor, s0, prev0, F, ctx, sensor: bool = True, keep: list | None = None, ra=None):
     """H = F.shape[1] steps from s0 (B, S): states (B, H + 1, S), rewards (B, H), termination probabilities (B, H);
     `keep` (a list) gets each step's action with its gradient kept (∂J/∂a_t: the gradient through the horizon)."""
     S, R, P, s, prev = [s0], [], [], s0, prev0
@@ -66,7 +66,10 @@ def imagine(wm: WM, actor: Actor, s0, prev0, F, ctx, sensor: bool = True, keep: 
         if keep is not None:
             a.retain_grad()
             keep.append(a)
+        s_prev = s
         s, r, z = wm(s, a, F[:, t], ctx[:, t])
+        if ra is not None:  # the analytic reward on the predicted step: exact form, exact gradient
+            r = r + ra(s_prev, a, s)
         S.append(s)
         R.append(r)
         P.append(th.sigmoid(z))
