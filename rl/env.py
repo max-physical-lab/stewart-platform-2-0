@@ -1,18 +1,18 @@
 """Balance as a Gymnasium vector env: the host's view in, a 6-D pose setpoint out, the RL model in between.
 
-Per step (POLICY_HZ) for the whole batch, no per-env Python: the host's ticks (rl/kernels.py pose_ticks: frames →
-the host's filter and the raw camera history; the setpoint into the ring), the drive (rl/drivekern.py: the SERVO42D
-cascade on each crank → the plate's trajectory), the level's F(t) on the ball (rl/forcing.py), one
-`mujoco.rollout` over every env (its thread pool; each env its ball variant, rl/dr.py), the camera's frames
-(`expose`). Resets are vectorized over the envs that end.
+Per step (POLICY_HZ) for the whole batch, no per-env Python: the host's ticks (rl/kernels.py pose_ticks: frames → the
+host's filter and the raw camera history; the setpoint into the ring), the drive (rl/drivekern.py: the SERVO42D cascade
+on each crank → the plate's trajectory), the level's F(t) on the ball (rl/forcing.py), one `mujoco.rollout` over every
+env (its thread pool; each env its ball variant, rl/dr.py), the camera's frames (`expose`). Resets are vectorized.
 
-Action: a ∈ [−1, 1]⁶ → the setpoint base + a·BOX (rl/region.py; pose order x y z roll pitch yaw), held for the
-step (`hold` "foh": ramped from the last over the step's ticks instead; `policy_hz` the decision rate: ablations). The shield: a is clipped to the box (the executed action, which the actor observes); the reward pays
-SHIELD per unit of clip (every action family: "rate" also for its held setpoint's clip; "tilt"'s own cap is its
-named wrapper's, not the shield). Non-finite actions raise. No rate limit, no slew, no braking rule: the drive model is the only limit.
-Reward: rl/reward.py (task, wear and safety terms, weighted by `reward`); the ball off the plate ends the episode (terminated; the lost future is the penalty). Episodes EPISODE s
-(truncated: bootstrapped). Levels (rl/disturb.py) come from `teacher` (rl/teacher.py), which also hears how each
-ended (`report`). Observation: rl/obs.py (actor first, then the critic's privileged rest).
+Action: a ∈ [−1, 1]⁶ → the setpoint base + a·BOX (rl/region.py; pose order x y z roll pitch yaw; `pivot_frame`: the
+translation counted at the ball's pivot, rl/pivot.py), held for the step (`hold` "foh": ramped over the step's ticks;
+`policy_hz` the decision rate: ablations). The shield: a is clipped to the box (the executed action, which the actor
+observes); the reward pays SHIELD per unit of clip (every family: "rate" also for its held setpoint's clip; "tilt"'s cap
+is its named wrapper's). Non-finite actions raise. No rate limit, no slew, no braking rule: the drive model is the limit.
+Reward: rl/reward.py (task, wear and safety terms, weighted by `reward`); the ball off the plate ends the episode
+(terminated; the lost future is the penalty). Episodes EPISODE s (truncated: bootstrapped). Levels (rl/disturb.py) come
+from `teacher` (rl/teacher.py), which also hears how each ended (`report`). Observation: rl/obs.py (actor, then critic).
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from mujoco import rollout  # pyright: ignore[reportAttributeAccessIssue]  # the
 
 from balance.camera import Camera
 
-from . import law as L, obs as O
+from . import law as L, obs as O, pivot
 from .policy import expo
 from .cascade import constants
 from .disturb import Levels
@@ -55,7 +55,7 @@ class PoseEnv(gym.vector.VectorEnv):
     def __init__(self, num_envs: int = 64, law: dict | None = None, dr: DRSpec = DRSpec(), seed: int = 0, nthread: int = 1,
                  episode_s: float = EPISODE, teacher=None, action: str = "pose", tilt: dict | None = None,
                  hold: str = "zoh", policy_hz: int = POLICY_HZ, reward: dict | None = None, enc: bool = True,
-                 expo: float = 1.0, obs_bias: bool = True):
+                 expo: float = 1.0, obs_bias: bool = True, pivot_frame: bool = False):
         """action "rate": a moves the held setpoint by a·RATE_BOX/POLICY_HZ boxes a step (clipped to the box; the
         executed action = the setpoint / BOX); "delta": the setpoint is the encoders' pose (rl/encoder.py, as the
         host has it) + a·DELTA_BOX boxes (clipped likewise); "tilt": the named ablation (rl/tilt.py: a 2-D tilt rate about the ball's pivot, integrated every
@@ -81,15 +81,12 @@ class PoseEnv(gym.vector.VectorEnv):
         self.cspec = int(mujoco.mjtState.mjSTATE_CTRL | mujoco.mjtState.mjSTATE_XFRC_APPLIED)
         self.xcol = m.nu + 6 * m.body("ball").id
         self.base, self.box = np.asarray(lw["base"], float), BOX
-        pl = lw["plate"]
-        self.center, self.top, self.R = np.asarray(pl["center"], float), float(pl["top"]), float(pl["radius"])
-        self.ball = ball_of(lw)
-        self.rb = self.ball.radius * 1e3
+        pl, self.ball = lw["plate"], ball_of(lw)
+        self.center, self.top, self.R, self.rb = np.asarray(pl["center"], float), float(pl["top"]), float(pl["radius"]), self.ball.radius * 1e3
         rig = json.loads((L.ASSETS / "rig.json").read_text())
         cam = Camera(rig)
         self.fps = float(rig["camera"]["fps"])
-        z_ball = self.center[2] + self.base[2] + self.top + self.rb
-        self.cam_dist = float(abs((z_ball - cam.eye[2]) / cam.dir[2]))
+        self.cam_dist = float(abs((self.center[2] + self.base[2] + self.top + self.rb - cam.eye[2]) / cam.dir[2]))  # to the ball
         self.mm_per_px = self.cam_dist / cam.f
         self.c = constants(lw)
         self.jq, self.jx = frame(lw)
@@ -108,27 +105,27 @@ class PoseEnv(gym.vector.VectorEnv):
         self.fq, self.fn, self.hist = np.zeros((B, FRAMES, 4)), np.zeros(B, np.int64), np.zeros((B, O.H, 4))
         self.nexp, self.tick0, self.steps = np.zeros(B), np.zeros(B, np.int64), np.zeros(B, np.int64)
         self.q, self.qd, self.load = np.zeros((B, 6)), np.zeros((B, 6)), np.zeros(B)
-        self.acts = np.zeros((B, O.A, 6))
         self.ep = episode(dr, self.rng, B, len(self.models), self.cam_dist)
-        self.delays, self.noise_mm = np.zeros((B, 6)), np.zeros(B)
-        self.lv, self.ids, self.ou = Levels.empty(B), np.full(B, -1), np.zeros((B, 2))
+        self.delays, self.noise_mm, self.lv, self.ids, self.ou = np.zeros((B, 6)), np.zeros(B), Levels.empty(B), np.full(B, -1), np.zeros((B, 2))
         self.mass, self.kball = np.full(B, self.ball.mass), np.full(B, self.ball.k)
         self.emax, self.ret, self.prev, self.e2 = np.zeros(B), np.zeros(B), np.zeros((B, 2)), np.zeros(B)
         self.models_env: list = [m] * B
-        self.adr_axis = np.full(B, -1)
+        self.acts, self.adr_axis = np.zeros((B, O.A, 6)), np.full(B, -1)
         self.prof: dict | None = None
         self._t = 0.0
         self.single_observation_space = gym.spaces.Box(-np.inf, np.inf, (O.ACTOR + O.CRITIC,), np.float32)
         self.action = action
         self.held, self.sp = np.zeros((B, 6)), np.tile(self.base, (B, 1))  # sp: the last setpoint (the hold's start)
         self.expo, self.obs_bias = float(expo), obs_bias  # obs_bias False: the filter's bias channel zeroed (an ablation)
+        self.pivot_frame, self.pivot = pivot_frame, np.array([0.0, 0.0, self.top + (1 + self.ball.k) * self.rb])  # rl/pivot.py
+        if pivot_frame and action != "delta":  # its cube would not cover the box in the pose family (rl/pivot.py)
+            raise ValueError(f"the pivot frame is the delta family's, not {action!r}")
         self.reward = Reward(**(reward or {}))  # rl/reward.py: its terms summed over live env-steps (rl/diag.py drains them)
         self.terms, self.nterm = np.zeros(len(TERMS)), 0
         if action == "tilt":
             from .tilt import LIFT, SLEW, S_MIN
             t = {"slew": SLEW, "lift": LIFT, "s_min": S_MIN, "cap": float(min(BOX[3], BOX[4])), **(tilt or {})}
             self.tilt_args = (float(np.sin(np.radians(t["cap"]))), float(t["slew"]), float(t["lift"]), float(t["s_min"]))
-            self.pivot = np.array([0.0, 0.0, self.top + (1 + self.ball.k) * self.rb])
             self.tn, self.tw = np.zeros((B, 2)), np.zeros((B, 2))
         self.single_action_space = gym.spaces.Box(-1.0, 1.0, (2 if action == "tilt" else 6,), np.float32)
         self.observation_space = gym.vector.utils.batch_space(self.single_observation_space, B)
@@ -202,7 +199,8 @@ class PoseEnv(gym.vector.VectorEnv):
         else:
             if self.action in ("rate", "delta"):
                 want = (self.held + a * RATE_BOX / self.hz if self.action == "rate" else
-                        unit(self.enc.pose(np.arange(B), self.ep.level)) + a * DELTA_BOX)
+                        unit(self.enc.pose(np.arange(B), self.ep.level)) + a * DELTA_BOX if not self.pivot_frame else
+                        unit(pivot.delta(self.enc.pose(np.arange(B), self.ep.level), a, DELTA_BOX * self.box, self.pivot)))
                 self.held = np.clip(want, -1.0, 1.0)
                 clip += np.abs(want - self.held).sum(1)
                 a = self.held.copy()
