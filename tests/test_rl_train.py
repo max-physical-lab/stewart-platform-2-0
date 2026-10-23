@@ -91,36 +91,6 @@ def test_std_anneal_is_linear_then_held():
         assert np.allclose(P.log_std.exp().detach().numpy(), want)
 
 
-def sd(policy, x):
-    import torch as th
-
-    d = policy.get_distribution(x).distribution
-    assert isinstance(d, th.distributions.Normal)
-    return d.stddev
-
-
-def test_the_std_head_is_state_dependent_clamped_and_trained():
-    import gymnasium as gym
-    import torch as th
-
-    from rl.obs import ACTOR
-    from rl.sb3 import STD_HEAD, AsymPolicy
-
-    obs = gym.spaces.Box(-np.inf, np.inf, (ACTOR + 33,), np.float32)
-    act = gym.spaces.Box(-1, 1, (6,), np.float32)
-    p = AsymPolicy(obs, act, lambda _: 1e-3, pi=[32, 32], vf=[32, 32], act="relu", std_head=True, log_std_init=np.log(0.25))
-    assert any(q is p.log_std_net.weight for g in p.optimizer.param_groups for q in g["params"])
-    x = th.randn(64, ACTOR + 33)
-    s = sd(p, x)
-    assert th.allclose(s, th.full_like(s, 0.25), atol=1e-5)  # starts at log_std_init everywhere
-    with th.no_grad():
-        p.log_std_net.weight.normal_(0, 5.0)
-    s = sd(p, x)
-    assert s.std() > 0 and s.min() >= STD_HEAD[0] - 1e-6 and s.max() <= STD_HEAD[1] + 1e-6
-    q = AsymPolicy(obs, act, lambda _: 1e-3, pi=[32, 32], vf=[32, 32], act="relu")  # default: SB3's state-independent σ
-    assert not hasattr(q, "log_std_net")
-
-
 def test_obs_bias_off_zeroes_the_filters_bias_only():
     from rl.dr import DRSpec
     from rl.env import PoseEnv

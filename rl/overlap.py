@@ -64,11 +64,11 @@ class LinearLR:
 
 
 def actor_params(policy) -> list:
-    """The actor's parameters (rl/sb3.py AsymPolicy: its MLP, the action head, σ or σ's head)."""
+    """The actor's parameters (rl/sb3.py AsymPolicy: its MLP, the action head, σ)."""
     out = [*policy.mlp_extractor.pi.parameters(), *policy.action_net.parameters()]
     if isinstance(getattr(policy, "log_std", None), th.nn.Parameter):
         out.append(policy.log_std)
-    return out + ([*policy.log_std_net.parameters()] if hasattr(policy, "log_std_net") else [])
+    return out
 
 
 def anneal_std(policy, sched, t: int) -> None:
