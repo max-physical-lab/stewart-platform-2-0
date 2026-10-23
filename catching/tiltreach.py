@@ -1,6 +1,7 @@
 """Catch's certified tilt off the centre line -> motion_space.json home.tilt.
 
     uv run python -m catching.tiltreach [-j N]   (a step of `npm run space`, after catching.lateral; ~0.9 GB a process)
+    … --shard 0,1/3 --part a.json; … --merge a.json b.json   (a build split across machines)
 
 Steer tilts the plate at its touches wherever the slide has it (catching/steer.py), and the glide home carries
 Balance's tilt from there (host/catch.py); home's certified cone (balance/cone.py, home.balance) holds only at
@@ -77,29 +78,65 @@ def ray(job: tuple[float, float]) -> tuple[list[list[float]], int]:
     return out, checks
 
 
-def table(lateral: dict, j: int) -> dict:
+def _jobs(lateral: dict) -> tuple[list[float], list[float], list[tuple[float, float]]]:
     zs, azs = [float(z) for z in lateral["z"]], [float(a) for a in lateral["az"]]
     assert azs[1] - azs[0] == A_STEP and zs[1] - zs[0] == Z_STEP, "home.lateral's grid is this table's"
-    jobs = [(z, a) for z in zs for a in azs]
+    return zs, azs, [(z, a) for z in zs for a in azs]
+
+
+def part(lateral: dict, j: int, picks: list[int], k: int) -> dict:
+    """The rays jobs[i::k] for each i in picks (a shard: two machines split a build; `merge` joins them)."""
+    _, _, jobs = _jobs(lateral)
+    mine = sorted(n for i in picks for n in range(i, len(jobs), k))
     t0 = time.time()
     with ProcessPoolExecutor(j) as ex:
-        got = list(ex.map(ray, jobs, chunksize=1))
-    cap = [[got[i * len(azs) + k][0] for k in range(len(azs))] for i in range(len(zs))]
+        got = list(ex.map(ray, [jobs[n] for n in mine], chunksize=1))
+    return {"version": VERSION, "n": len(jobs), "rays": {str(n): g for n, g in zip(mine, got)},
+            "seconds": round(time.time() - t0, 1)}
+
+
+def merge(lateral: dict, parts: list[dict]) -> dict:
+    zs, azs, jobs = _jobs(lateral)
+    got: dict = {}
+    for pt in parts:
+        if pt["version"] != VERSION or pt["n"] != len(jobs):
+            raise SystemExit("tiltreach: a part of another version or grid")
+        got.update({int(n): g for n, g in pt["rays"].items()})
+    if sorted(got) != list(range(len(jobs))):
+        raise SystemExit(f"tiltreach: the parts cover {len(got)} of {len(jobs)} rays")
+    rows = [got[n] for n in range(len(jobs))]
+    cap = [[rows[i * len(azs) + k][0] for k in range(len(azs))] for i in range(len(zs))]
     return {"version": VERSION, "wall": "fast", "z": zs, "az": azs,
             "d": [float(d) for d in DS], "sectors": SECTORS, "cap_max": CAP,
-            "cap": cap, "err": lateral["err"], "nodes": sum(1 for g in got for row in g[0] if any(row)),
-            "checks": sum(g[1] for g in got), "seconds": round(time.time() - t0, 1)}
+            "cap": cap, "err": lateral["err"], "nodes": sum(1 for g in rows for row in g[0] if any(row)),
+            "checks": sum(g[1] for g in rows), "seconds": round(sum(pt["seconds"] for pt in parts), 1)}
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("-j", "--workers", dest="j", type=count, default=None, help="processes (default: space/cores.py)")
+    ap.add_argument("--shard", default=None, help="i[,i…]/k: only those rays (jobs[i::k]) into --part, not the assets")
+    ap.add_argument("--part", type=Path, default=None, help="the shard's output (JSON)")
+    ap.add_argument("--merge", type=Path, nargs="+", default=None, help="parts that together cover every ray")
     a = ap.parse_args()
     data = json.loads(ASSET.read_text())
     signature = data["signature"]
     if current_signature() != signature or "lateral" not in data["home"]:
         raise SystemExit(f"{ASSET.name}: another motion space than the assets', or no home.lateral: run `npm run space`")
-    tilt = table(data["home"]["lateral"], a.j or workers())
+    lateral = data["home"]["lateral"]
+    if a.shard is not None:
+        picks, k = a.shard.split("/")
+        if a.part is None:
+            raise SystemExit("tiltreach: --shard needs --part")
+        pt = part(lateral, a.j or workers(), [int(x) for x in picks.split(",")], int(k))
+        a.part.parent.mkdir(parents=True, exist_ok=True)
+        a.part.write_text(json.dumps(pt))
+        print(f"-> {a.part}: {len(pt['rays'])} of {pt['n']} rays in {pt['seconds']} s")
+        return
+    if a.merge is not None:
+        tilt = merge(lateral, [json.loads(f.read_text()) for f in a.merge])
+    else:
+        tilt = merge(lateral, [part(lateral, a.j or workers(), [0], 1)])
     data = json.loads(ASSET.read_text())  # again: written meanwhile?
     if data["signature"] != signature:
         raise SystemExit(f"{ASSET.name} changed while the table was certified: run `npm run space`")
@@ -115,8 +152,8 @@ def main() -> None:
         raise
     c = np.array(tilt["cap"])
     print(f"-> {ASSET} home.tilt: {len(tilt['z'])} heights × {len(tilt['az'])} azimuths × {len(tilt['d'])} d × "
-          f"{SECTORS} sectors, {tilt['nodes']} nodes, {tilt['checks']} corner checks in {tilt['seconds']} s; "
-          f"least cap per z (d ≤ 40): {dict(zip(tilt['z'], c[:, :, :5].min((1, 2, 3)).round(2).tolist()))}")
+          f"{SECTORS} sectors, {tilt['nodes']} nodes, {tilt['checks']} corner checks, {tilt["seconds"]} s (the parts' wall time); "
+          f"on the centre line, the least cap per z: {dict(zip(tilt['z'], c[:, :, 0].min((1, 2)).round(2).tolist()))}")
 
 
 if __name__ == "__main__":
