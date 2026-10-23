@@ -13,7 +13,11 @@
 # count the lane's own jobs only; what else uses memory (a multi-hour RL run, the sessions) is read
 # from the machine: a job of n slots (n/2 GB) is admitted only when the available memory
 # (plat_availgb, tools/plat.sh) less n/2 GB stays at or above SP2_LANE_FLOOR_GB (default 2);
-# otherwise it waits in the queue like a slot wait, and says why once. A sim process held
+# otherwise it waits in the queue like a slot wait, and says why once. What a RUNNING job holds is measured, not
+# taken from its -m (2026-10-24: 4 jobs declared 2.5 GB, held 3.3 GB, all admitted, oscar at load 128 / 8.9 GB swap):
+# tools/lane-mem.sh charges max(declared, RSS of its process tree), a young job its declared size plus a ramp
+# allowance, and `--memguard`, a watchdog started like `--guard`, SIGSTOPs the newest job's tree when the machine
+# runs out of memory or pages and SIGCONTs it when there is room (docs/compute.md). A sim process held
 # 2.1–2.6 GB until the plant and the host's dynamics dropped the visual
 # meshes (balance/visual.py, host/dynamics.py: Plant('golf') 941 → 108 MB);
 # a live session with the camera now peaks at 0.66–0.73 GB (1.5–1.6 GB with the
@@ -90,6 +94,8 @@ legacy=${SP2_LANE_LEGACY:-/tmp/sp2-heavy.lock}
 OLD="0 1 2 3 4 5 6 7 8 9"
 mkdir -p "$dir/queue" "$dir/guard"
 me=
+over=0 unreal=0 memacc=  # tools/lane-mem.sh: what the running jobs hold, and the watchdog (not on the AWS box: its lane counts its own RAM)
+if [ -z "${SP2_LANE_CPU:-}" ] && [ -z "${SP2_LANE_MEMGB:-}" ]; then memacc=1; . "$(dirname "$0")/lane-mem.sh"; fi
 
 held() {  # held <lock>: by a job, not by another waiter's probe (two tries 0.2 s apart)
   ! lockf -k -s -t 0 "$1" true && { sleep 0.2; ! lockf -k -s -t 0 "$1" true; }
@@ -97,7 +103,7 @@ held() {  # held <lock>: by a job, not by another waiter's probe (two tries 0.2 
 ours() {  # ours <i>: the guard holds the old lane's slot <i>
   [ -s "$dir/guard/$1" ] && kill -0 "$(cat "$dir/guard/$1")" 2>/dev/null
 }
-scan() {  # free, nfree: this lane's free slots; spare: nfree less what the old lanes hold
+scan() {  # free, nfree: this lane's free slots; spare: nfree less what the old lanes hold and what the running jobs hold beyond their -m
   free= nfree=0 i=0
   while [ $i -lt "$N" ]; do
     lockf -k -s -t 0 "$dir/$i.lock" true && { free="$free $i"; nfree=$((nfree + 1)); }
@@ -106,6 +112,7 @@ scan() {  # free, nfree: this lane's free slots; spare: nfree less what the old 
   spare=$nfree
   for o in $OLD; do [ ! -e "$old/$o.lock" ] || ours $o || ! held "$old/$o.lock" || spare=$((spare - 6)); done
   ! held "$legacy" || spare=$((spare - 24))
+  [ -z "$memacc" ] || { lane_account; spare=$((spare - over)); }
 }
 ahead() {  # the need of the oldest live waiter queued before this one ($me; the guard: the head's)
   for t in $(ls "$dir/queue" | sort -t- -k1,1n -k2,2n); do
@@ -145,6 +152,7 @@ guard_up() {  # one guard: started in its own session (the caller's process grou
     </dev/null >/dev/null 2>&1 &)
 }
 [ "${1:-}" != --guard ] || { guard; exit 0; }
+[ "${1:-}" != --memguard ] || [ -z "$memacc" ] || { memguard; exit 0; }
 
 if [ -n "${SP2_LANE_GB:-}" ]; then
   gb=$SP2_LANE_GB
@@ -203,17 +211,17 @@ case "$*" in *host.perf* | *perfmodes* | *perfsplit* | *timeline*)  # a niced jo
   echo "lane: hint: this looks like a timing measurement; use 'sh tools/rtf.sh <cmd>' (exclusive, not niced, waits for a quiet machine)" >&2 ;;
 esac
 floor=${SP2_LANE_FLOOR_GB:-2}
-memok() {  # the real-memory gate: available less this job's n/2 GB stays at or above the floor (sets avail); not on the AWS box (its lane counts its own)
+memok() {  # the real-memory gate: available less what the running jobs have yet to take (unreal) and this job's n/2 GB stays at or above the floor (sets avail); not on the AWS box (its lane counts its own)
   [ -z "${SP2_LANE_CPU:-}" ] && [ -z "${SP2_LANE_MEMGB:-}" ] || return 0
   avail=$(plat_availgb) swapping=$(plat_swapping)
-  [ "$swapping" = 0 ] && awk -v a="$avail" -v n="$n" -v f="$floor" 'BEGIN { exit !(a - n / 2 >= f) }'
+  [ "$swapping" = 0 ] && awk -v a="$avail" -v u="$unreal" -v n="$n" -v f="$floor" 'BEGIN { exit !(a - u - n / 2 >= f) }'
 }
 
 # The job as lockf runs it: its own exit status 75 (lockf's "held") becomes 1.
 set -- nice -n 10 env SP2_WORKERS="$p" SP2_LANE_GRANT=1 sh -c '"$@"; r=$?; [ $r -ne 75 ] || r=1; exit $r' lane "$@"
 t0=$(date +%s)
 me="$dir/queue/$((${SP2_LANE_PRIO:-1} * 10000000000 + t0))-$$-$n"
-trap 'rm -f "$me"' EXIT
+trap 'rm -f "$me"; [ -z "$memacc" ] || job_del' EXIT
 trap 'exit 130' INT TERM
 said= said_mem=
 while :; do
@@ -224,20 +232,21 @@ while :; do
     if memok; then fit=1
     elif [ -z "$said_mem" ]; then
       if [ "$swapping" = 1 ]; then echo "lane: waiting for memory: the machine is paging (tools/plat.sh plat_swapping)" >&2
-      else echo "lane: waiting for memory: $n slots ($(awk -v n="$n" 'BEGIN { print n / 2 }') GB) with $avail GB available would leave under the $floor GB floor (SP2_LANE_FLOOR_GB)" >&2; fi
+      else echo "lane: waiting for memory: $n slots ($(awk -v n="$n" 'BEGIN { print n / 2 }') GB) with $avail GB available would leave under the $floor GB floor (SP2_LANE_FLOOR_GB), counting the $unreal GB the running jobs have yet to take (tools/lane-mem.sh)" >&2; fi
       said_mem=1 mem0=$(date +%s)
     elif [ "$said_mem" = 1 ] && [ $(($(date +%s) - mem0)) -ge "${SP2_LANE_MEMHINT_S:-300}" ]; then  # 2026-10-23: two jobs sat 24 min on a guessed -m
       echo "lane: still waiting for memory after $(($(date +%s) - mem0)) s ($n slots = $(awk -v n="$n" 'BEGIN { print n / 2 }') GB asked, $avail GB available, floor $floor GB): if -m is a guess, measure a process (/usr/bin/time -l: maximum resident set size) and resubmit with it" >&2
       said_mem=2
     fi
   elif [ -z "$said" ]; then
-    echo "lane: waiting for $n of $N slots ($p × $gb GB; $spare free)" >&2
+    echo "lane: waiting for $n of $N slots ($p × $gb GB; $spare free$([ "$over" -eq 0 ] || echo ", counting $over slots the running jobs hold beyond what they declared"))" >&2
     said=1
   fi
   if [ $fit -eq 1 ]; then
     pick=$(echo $free | cut -d ' ' -f "1-$n")
     echo "lane: $n of $N slots ($p × $gb GB) after $(($(date +%s) - t0)) s" >&2
     rm -f "$me"  # running: no longer in the way of the queue
+    [ -z "$memacc" ] || { job_add "$n"; memguard_up; }  # the lane counts what it holds; the watchdog watches it
     guard_up
     # Each slot one lockf around the next, the highest first (one order for every job: no cycle). Up to
     # 1 s for each: a waiter's or the guard's probe holds a slot for a few ms (with -t 0 it failed 2 of
@@ -245,6 +254,7 @@ while :; do
     (for s in $pick; do set -- lockf -k -s -t 1 "$dir/$s.lock" "$@"; done; exec "$@")
     r=$?
     [ $r -eq 75 ] || exit $r
+    [ -z "$memacc" ] || job_del  # a slot taken since the scan: not running yet
   fi
   guard_up
   sleep 2
