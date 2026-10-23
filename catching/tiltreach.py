@@ -1,20 +1,20 @@
 """Catch's certified tilt off the centre line -> motion_space.json home.tilt.
 
-    uv run python -m catching.tiltreach [-j N]   (a step of `npm run space`, after catching.lateral)
+    uv run python -m catching.tiltreach [-j N]   (a step of `npm run space`, after catching.lateral; ~0.9 GB a process)
 
 Steer tilts the plate at its touches wherever the slide has it (catching/steer.py), and the glide home carries
 Balance's tilt from there (host/catch.py); home's certified cone (balance/cone.py, home.balance) holds only at
 x = y = 0, and home.lateral certifies the level plate. Replayed through space/collide.py, steer's tilted poses
 off the centre went past R1 (same-leg crank_yoke/clamp × rod/end_plate) at 4° already (docs/catching-frontier.md
-§2). This table bounds them: at every node (z, az, d) of the lateral grid (Z_STEP, A_STEP; D_STEP along each ray,
+§2). This table bounds them: at every node (z, az, d) of the lateral grid (Z_STEP, A_STEP; DS along each ray,
 out to where the fast wall's walk from (0, 0, z) stops), the base pose (d·cos az, d·sin az, z, 0, 0, 0) walked
 there and, per push sector (SECTORS of the azimuth φ of the plate normal, balance/envelope.py tilt's
 convention), the largest tilt θ ≤ CAP whose whole cone sector about the pose's origin is certified: balance/cone.py
 certify_sector, its 2-D cover on the fast wall with the operating error (every pose of the sector inside a
 certified ball: a walk's guarantee, home.lateral's and home.balance's; own balls are not asked). A node past the
 walk's stop is 0. Between nodes the planner reads the conservative interpolation (catching/tiltcap.py: the least
-of the bracketing nodes, MARGIN further out along d), as home.lateral's polygon: certified at the nodes, not
-between them.
+of the bracketing nodes), as home.lateral's polygon: certified at the nodes, not between them. DS is 2.5 mm apart
+near the centre line: at the heave's top (z 80–85) the lateral reach is 3–7 mm, and a 10 mm bracket there read 0.
 
 home.tilt = {version, wall, z, az, d (mm, deg), sectors, cap_max, cap (deg: z × az × d × sector), err, nodes,
 checks, seconds}; a consumer refuses another VERSION (this table is not under space's SEARCH: a post-step,
@@ -42,9 +42,9 @@ from twin.space import Space, current_signature
 from .lateral import A_STEP, Z_STEP
 
 ASSET = Path(__file__).resolve().parent.parent / "web" / "assets" / "motion_space.json"
-VERSION = 1  # bump with any change to what the table certifies (catching/tiltcap.py refuses another)
-D_STEP = 10.0  # mm between nodes along a ray
-D_MAX = 140.0  # mm: past every lateral wall (home.lateral r ≤ 113)
+VERSION = 2  # bump with any change to what the table certifies (catching/tiltcap.py refuses another)
+DS = (0.0, 2.5, 5.0, 7.5, 10.0, 12.5, 15.0, 20.0, 25.0, *(10.0 * k for k in range(3, 15)))  # mm: the nodes along a ray (to
+# 140: past every lateral wall, home.lateral r ≤ 113)
 SECTORS = 8  # push sectors (45°: balance/cone.py's first φ cells)
 CAP = 8.0  # deg: the most any Catch tilt asks (steer's conditional 8°)
 RES = 0.25  # deg: each cap to this (the cap search halves its interval: 0.01° costs ~5 more rounds near the walls)
@@ -60,7 +60,7 @@ def ray(job: tuple[float, float]) -> tuple[list[list[float]], int]:
     r = srv.segment(P, [0.0, 0.0, z, 0.0, 0.0, 0.0], meshes=FAST)
     if r["stop"] is not None:
         raise RuntimeError(f"the centre line stops below z {z}: {r['stop']}")
-    ds = np.arange(0.0, D_MAX + 1e-9, D_STEP)
+    ds = DS
     out, checks, c, s = [], 0, math.cos(math.radians(az)), math.sin(math.radians(az))
     for d in ds:
         r = srv.segment(P, [d * c, d * s, z, 0.0, 0.0, 0.0], meshes=FAST)
@@ -86,7 +86,7 @@ def table(lateral: dict, j: int) -> dict:
         got = list(ex.map(ray, jobs, chunksize=1))
     cap = [[got[i * len(azs) + k][0] for k in range(len(azs))] for i in range(len(zs))]
     return {"version": VERSION, "wall": "fast", "z": zs, "az": azs,
-            "d": [float(d) for d in np.arange(0.0, D_MAX + 1e-9, D_STEP)], "sectors": SECTORS, "cap_max": CAP,
+            "d": [float(d) for d in DS], "sectors": SECTORS, "cap_max": CAP,
             "cap": cap, "err": lateral["err"], "nodes": sum(1 for g in got for row in g[0] if any(row)),
             "checks": sum(g[1] for g in got), "seconds": round(time.time() - t0, 1)}
 
