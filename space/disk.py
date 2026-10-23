@@ -96,15 +96,15 @@ def corners_of(lo, hi) -> list:
     return list(itertools.product(*[(a,) if a == b else (a, b) for a, b in zip(lo, hi)]))
 
 
-def cells(corners: Corners, root, e: float, rho: float, own: bool) -> tuple[list, int]:
+def cells(corners: Corners, root, e: float, rho: float, own: bool, pad: float = 0.0) -> tuple[list, int]:
     """One first-grid cell (lo, hi: θ, φ rad, x, y, z mm, ψ rad) closed or split -> (failed [(lo, hi)], closed);
-    cone.py _cells's loop with the extra axes."""
+    cone.py _cells's loop with the extra axes; pad (mm): reach every cell adds (absorbed translation)."""
     todo, failed, closed, least = [(*root, 0)], [], 0, 1 if own else 0
     arm = float(np.linalg.norm(corners.c)) + rho
     while todo:
         lo, hi, depth = todo.pop()
         h = [(b - a) / 2 for a, b in zip(lo, hi)]
-        need = (reach(h, hi[0], corners.c, rho) + (e if own else 0.0)) * (1 + 1e-9)  # project.py's COVER margin
+        need = (reach(h, hi[0], corners.c, rho) + pad + (e if own else 0.0)) * (1 + 1e-9)  # project.py's COVER margin
         k = max(0, math.ceil(math.log2(need / e))) if need > e else 0
         cs = corners_of(lo, hi)
         if k <= LADDER and all(corners.passes(q, k) for q in cs):
@@ -122,18 +122,25 @@ def cells(corners: Corners, root, e: float, rho: float, own: bool) -> tuple[list
     return failed, closed
 
 
-def first_grid(top: float, half) -> list:
-    """cone.py's first grid (θ in TH0, φ in PH0) times one cell of the extra axes (rad for yaw)."""
-    d = [*half[:3], math.radians(half[3])]
+def first_grid(top: float, half, absorb: bool = False) -> list:
+    """cone.py's first grid (θ in TH0, φ in PH0) times one cell of the extra axes (rad for yaw); absorb: the
+    translation held at 0 (its half-widths are the cells' pad instead, pad())."""
+    d = [*(0.0 if absorb else v for v in half[:3]), math.radians(half[3])]
     return [((top * i / TH0, 2 * math.pi * j / PH0, *(-v for v in d)), (top * (i + 1) / TH0, 2 * math.pi * (j + 1) / PH0, *d))
             for i in range(TH0) for j in range(PH0)]
+
+
+def pad(half, absorb: bool) -> float:
+    """--absorb's reach (mm): d enters the pose additively (x = home + [d_xyz + c − R·c, …]), so a pose of
+    translation d is within |d_xyz| ≤ |half_xyz| of the d = 0 pose at its angles (m's position term); no split on it."""
+    return math.hypot(*half[:3]) if absorb else 0.0
 
 
 _corners: Corners | None = None  # a worker's own (coal holds the GIL: processes)
 _job: tuple = ()
 
 
-def _start(signature, home, c, e, rho, own) -> None:
+def _start(signature, home, c, e, rho, own, padding=0.0) -> None:
     global _corners, _job
     from twin.space import server
 
@@ -141,15 +148,15 @@ def _start(signature, home, c, e, rho, own) -> None:
     srv = server()
     if srv.signature != signature:
         raise SystemExit(f"disk: the workers' motion space is another ({srv.signature} vs {signature}): `npm run space`")
-    _corners, _job = Corners(srv.space, home, c), (e, rho, own)
+    _corners, _job = Corners(srv.space, home, c), (e, rho, own, padding)
 
 
 def _run(root):
     """A first-grid cell -> (failed cells, closed, corners failing at the least ball [(key, stop)], checks)."""
     assert _corners is not None
-    e, rho, own = _job
+    e, rho, own, padding = _job
     before = _corners.checks
-    failed, closed = cells(_corners, root, e, rho, own)
+    failed, closed = cells(_corners, root, e, rho, own, padding)
     least, bad = 1 if own else 0, {}
     for lo, hi in failed:
         for q in corners_of(lo, hi):
@@ -158,12 +165,12 @@ def _run(root):
     return failed, closed, sorted(bad.items()), _corners.checks - before
 
 
-def certify_disk(run, half, cap: float) -> dict:
+def certify_disk(run, half, cap: float, absorb: bool = False) -> dict:
     """Θ: the largest lean (deg, to 0.01°) whose disk × half certifies (cone.py certify_cone's search); run(roots) ->
     [_run's result per root] in order."""
     lo, hi, top, worst, nodes, closed = 0.0, float(cap), float(cap), None, 0, 0
     while True:
-        res = run(first_grid(math.radians(top), half))
+        res = run(first_grid(math.radians(top), half, absorb))
         nodes += sum(r[3] for r in res)
         failed, n = [f for r in res for f in r[0]], sum(r[1] for r in res)
         if not failed:
@@ -188,6 +195,7 @@ def main(argv=None) -> dict:
     ap.add_argument("--cap", type=float, default=12.0, help="the largest lean tried (deg)")
     ap.add_argument("--ball", default="golf", help="the pivot: this ball's (motion_space.json home.balance)")
     ap.add_argument("--cover", action="store_true", help="every pose inside a certified ball (default: its own ball)")
+    ap.add_argument("--absorb", action="store_true", help="the translation as a pad on every cell's ball (pad()), not split")
     ap.add_argument("--workers", type=int, default=None)
     ap.add_argument("--out", type=Path, default=OUT)
     a = ap.parse_args(argv)
@@ -207,11 +215,11 @@ def main(argv=None) -> dict:
     c = [0.0, 0.0, float(ms["home"]["balance"]["balls"][a.ball]["pivot"])]
     n = workers() if a.workers is None else a.workers
     with ProcessPoolExecutor(n, mp.get_context("spawn"), initializer=_start,
-                             initargs=(srv.signature, home, c, err["e"], err["rho"], own)) as ex:
-        r = certify_disk(lambda roots: list(ex.map(_run, roots)), half, a.cap)
+                             initargs=(srv.signature, home, c, err["e"], err["rho"], own, pad(half, a.absorb))) as ex:
+        r = certify_disk(lambda roots: list(ex.map(_run, roots)), half, a.cap, a.absorb)
     out = {"signature": srv.signature, "kind": "disk", "home": home, "err": err, "wall": "fast", "ladder": LADDER,
            "own": own, "frame": "pivot", "pivot": c, "ball": a.ball, "cap": a.cap,
-           "half": dict(zip(EXTRA, half)), **r, "seconds": round(time.time() - t0), "workers": n, "assumed": ASSUMED}
+           "half": dict(zip(EXTRA, half)), "absorb": a.absorb, **r, "seconds": round(time.time() - t0), "workers": n, "assumed": ASSUMED}
     fd, tmp = tempfile.mkstemp(dir=a.out.parent, suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:

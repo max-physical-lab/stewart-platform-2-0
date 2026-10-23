@@ -62,3 +62,14 @@ def test_half_zero_is_the_cone_run():
             assert sum(g[1] for g in got) == want[1]
             assert sorted((lo[0], lo[1], hi[0], hi[1]) for g in got for lo, hi in g[0]) == sorted(want[0])
     assert LADDER >= 1
+
+
+def test_absorbed_translation_is_within_its_pad_of_the_centre():
+    """--absorb: a pose with translation d is within pad (|half_xyz|) of the d = 0 pose at the same angles."""
+    rng, half = np.random.default_rng(4), [0.5, 0.7, 0.3, 2.0]
+    for _ in range(500):
+        th, ph, psi = rng.uniform(0, math.radians(12)), rng.uniform(0, 2 * math.pi), rng.uniform(-2, 2)
+        d = rng.uniform(-1, 1, 3) * half[:3]
+        x0 = disk.disk_pose(HOME, C, th, ph, [0, 0, 0, psi])
+        assert ball_measure(disk.disk_pose(HOME, C, th, ph, [*d, psi]) - x0, RHO) <= disk.pad(half, True) + 1e-12
+    assert disk.pad(half, False) == 0.0
