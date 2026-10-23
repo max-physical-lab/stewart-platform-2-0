@@ -37,12 +37,15 @@ import math
 
 import numpy as np
 
+from host.catch import GLIDE_NEAR
+
 from .intercept import InterceptCatch
 from .slide import contact_xy, crank_ok
 from .oracle import path_until
 from .plan import flight
 from .steeraim import CARRY_SEG, DT, HOLD, MIN_V, Aim, meets  # noqa: F401  (meets, CARRY_SEG: their tests import them here)
 from .steerlearn import Reading
+from .tiltcap import fit, within
 from .traj import Path
 
 TILT_MAX = math.sin(math.radians(4.0))  # |n| commanded (8° tried, not in: docs/catching-frontier.md §2; off home the IK checks it, _rates_ok)
@@ -82,6 +85,7 @@ class SteerCatch(Aim, Reading, InterceptCatch):
         self.aim: tuple | None = None  # (first contact, last contact (the carried one), EARLY) the tilt in force aims at
         self.stats["steer_n_max"] = 0.0  # |n| of the largest tilt planned, before _next's clamp (bound: TILT_MAX)
         self.stats["steer_clamps"] = 0  # ticks _next clamped it (a plan past TILT_MAX between _rates_ok's samples)
+        self.stats["steer_cert_clamps"] = self.stats["glide_cert_clamps"] = 0  # ticks the certified table clamped (tiltcap.fit)
         self.stats["steer_off"] = self.stats["steer_off4"] = (0.0, None)  # (mm, pose) the farthest from home tilted (OFF_N, OFF4_N)
         self.stats.update({k_: {} if k_ == "steer_fit" else 0 for k_ in COUNTS})
 
@@ -91,7 +95,15 @@ class SteerCatch(Aim, Reading, InterceptCatch):
         hand-off: Balance's cap governs the plate from there (its glide cap, the glide's feedforward on it), and
         the blend (host/catch.py BLEND) eases the tilt in its first pose out."""
         pose = super()._next(t, host)
-        if self.tilt is not None and not self.depth and self.handed is None:
+        if self.depth:
+            return pose
+        if self.handed is not None:  # the glide's Balance off home: within the certified table too (catching/tiltcap.py)
+            base = self.balance.base
+            if max(self.base[2] - base[2], math.hypot(base[0] - self.base[0], base[1] - self.base[1])) > GLIDE_NEAR:
+                pose, clamped = fit(pose, base)
+                self.stats["glide_cert_clamps"] += clamped
+        elif self.tilt is not None:
+            base = pose.copy()
             s = t + self.spec.lag
             nx, ny, lift = (p.at(s) for p in self.tilt)
             self.stats["steer_n_max"] = max(self.stats["steer_n_max"], math.hypot(nx, ny))
@@ -100,6 +112,8 @@ class SteerCatch(Aim, Reading, InterceptCatch):
             pose[4] += math.degrees(math.asin(nx))  # pitch: the normal toward +x
             pose[3] -= math.degrees(math.asin(ny))  # roll: toward +y
             pose[2] += lift
+            pose, clamped = fit(pose, base)  # (the plans keep to it on _rates_ok's samples: between them, it holds)
+            self.stats["steer_cert_clamps"] += clamped
             n = math.hypot(nx, ny)
             for key, n_min in (("steer_off", OFF_N), ("steer_off4", OFF4_N)):  # where the plate is when it tilts
                 if n > n_min and (off := math.hypot(pose[0], pose[1])) > self.stats[key][0]:
@@ -108,7 +122,8 @@ class SteerCatch(Aim, Reading, InterceptCatch):
 
     def _rates_ok(self, tilt, t0: float, t1: float, heave: Path) -> bool:
         """The heave, the slide and the tilt together within the cranks' reach and rate share (catching/slide.py
-        crank_ok), and the tilt within TILT_MAX all along: a replan cut from a ramp mid-way inherits its acceleration, and
+        crank_ok), the poses within the certified tilt (catching/tiltcap.py within: off the centre line the cranks' IK
+        let tilted poses past R1), and the tilt within TILT_MAX all along: a replan cut from a ramp mid-way inherits its acceleration, and
         a long quintic from there overshot to 11° commanded (once |n| 1.66: asin raised; h 4000, 7116811d sensitivity rows)."""
         xs, ys = self._slide_paths()
         poses, rates = [], []
@@ -120,7 +135,8 @@ class SteerCatch(Aim, Reading, InterceptCatch):
                           -math.degrees(math.asin(ny)), math.degrees(math.asin(nx)), 0.0))
             rates.append((xs.at(s, 1) if xs else 0.0, ys.at(s, 1) if ys else 0.0, heave.at(s, 1) + tilt[2].at(s, 1),
                           -math.degrees(tilt[1].at(s, 1)), math.degrees(tilt[0].at(s, 1)), 0.0))
-        return crank_ok(np.array(poses), np.array(rates))
+        poses_ = np.array(poses)
+        return within(poses_) and crank_ok(poses_, np.array(rates))
 
     def _recheck(self, pending) -> None:
         """A new heave plan under the tilt in force: still within the cranks' rate and reach, else the tilt
