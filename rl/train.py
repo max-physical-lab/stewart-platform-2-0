@@ -93,8 +93,7 @@ class Loop:
                         "margin": float(cat["margin"].mean()), "ret": float(cat["ret"].mean()), "load": float(cat["load"].mean()),
                         "len": float(cat["len"].mean()), **diag.sources(cat)})
         row.update({**diag.train_scalars(model), **diag.terms(self.env)})
-        if self.cfg.get("algo", "ppo") == "ppo":
-            row.update(diag.rollout(model, self.env.box, self.drng))
+        row.update(diag.rollout(model, self.env.box, self.drng))
         self.run.log("progress", row, model.num_timesteps)
         if model.num_timesteps >= self.next_eval:
             self.next_eval += self.cfg["eval_every"]
@@ -104,15 +103,9 @@ class Loop:
             self.last_ckpt = time.time()
 
     def frontier(self, model) -> None:
-        if self.cfg.get("algo", "ppo") == "sac":
-            from .sac import actor_weights as sac_weights
-            act = Actor(*sac_weights(model), law=self.law["inputs"], out="tanh", hz=self.env.hz, hold=self.env_kw["hold"], enc=self.env_kw["enc"],
-                        action=self.env_kw["action"], tilt=self.env_kw["tilt"], expo=self.env_kw["expo"],
-                        obs_bias=self.env_kw["obs_bias"], pivot=self.env.pivot if self.env_kw["pivot_frame"] else None)
-        else:
-            act = Actor(*actor_weights(model), law=self.law["inputs"], hz=self.env.hz, hold=self.env_kw["hold"], enc=self.env_kw["enc"],
-                        action=self.env_kw["action"], tilt=self.env_kw["tilt"], expo=self.env_kw["expo"],
-                        obs_bias=self.env_kw["obs_bias"], pivot=self.env.pivot if self.env_kw["pivot_frame"] else None)
+        act = Actor(*actor_weights(model), law=self.law["inputs"], hz=self.env.hz, hold=self.env_kw["hold"], enc=self.env_kw["enc"],
+                    action=self.env_kw["action"], tilt=self.env_kw["tilt"], expo=self.env_kw["expo"],
+                    obs_bias=self.env_kw["obs_bias"], pivot=self.env.pivot if self.env_kw["pivot_frame"] else None)
         srv = frontier_run(lambda env: act, self.ev, self.law, self.cfg["threads"], self.cfg["eval_envs"], **self.env_kw)
         c = report(self.ev_mc, srv.result, self.ev_fam)
         val = (self.ev_fam & (1 << FAMILIES.index(HELD_OUT))) == 0  # selection: unseen levels of the trained families
@@ -208,18 +201,6 @@ def main(argv=None) -> None:
     if loop.lqrn is None:
         print(f"warning: {base} predates lqr_native: no pairing against it (delete it to recompute)", flush=True)
     ck = run.checkpoint()
-    if cfg.get("algo", "ppo") == "sac":
-        from stable_baselines3 import SAC
-
-        from .sac import Every, make
-        model = SAC.load(ck[0], env=vec, device=cfg["device"]) if ck is not None else make(cfg, vec)
-        if ck is not None:
-            loop.load(ck[1])
-        model.learn(int(cfg["steps"]) - (model.num_timesteps if ck is not None else 0), callback=Every(loop),
-                    reset_num_timesteps=ck is None)
-        run.save(model, loop.state(model))
-        loop.frontier(model)
-        return
     if ck is not None:
         model = OverlapPPO.load(ck[0], env=vec, device=cfg["device"], custom_objects={"policy_class": AsymPolicy})
         loop.load(ck[1])

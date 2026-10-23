@@ -28,12 +28,11 @@ def expo(a: np.ndarray, p: float = 1.0) -> np.ndarray:
 
 
 class Actor:
-    def __init__(self, layers: list[tuple[np.ndarray, np.ndarray]], act: str = "tanh", law: str | None = None, out: str = "clip",
+    def __init__(self, layers: list[tuple[np.ndarray, np.ndarray]], act: str = "tanh", law: str | None = None,
                  box=None, hz: int = 100, hold: str = "zoh", enc: bool = True, action: str = "pose", tilt: dict | None = None,
                  expo: float = 1.0, obs_bias: bool = True, pivot=None):
-        """law: the stamp of the RL law it was trained on (rl/law.py); out: the head's squashing, "clip" (PPO's mean,
-        clipped by the env) or "tanh" (SAC's deterministic action)."""
-        self.layers, self.act, self.law, self.out = layers, act, law, out
+        """law: the stamp of the RL law it was trained on (rl/law.py). The head is PPO's mean, clipped to [−1, 1]."""
+        self.layers, self.act, self.law = layers, act, law
         self.box = region_box().copy() if box is None else np.asarray(box, float)  # the region it was trained in (rl/region.py)
         self.hz, self.hold, self.enc = int(hz), hold, enc  # decision rate, setpoint hold, encoders seen (rl/env.py ablations)
         self.action, self.tilt, self.expo = action, tilt, float(expo)  # its action family and expo (rl/env.py)
@@ -51,17 +50,17 @@ class Actor:
             x = x @ W.T + b
             if i < len(self.layers) - 1:
                 x = np.tanh(x) if self.act == "tanh" else np.maximum(x, 0.0)
-        return np.tanh(x) if self.out == "tanh" else np.clip(x, -1.0, 1.0)
+        return np.clip(x, -1.0, 1.0)
 
     def save(self, path: Path) -> None:
-        path.write_text(json.dumps({"law": self.law, "act": self.act, "out": self.out, "box": self.box.tolist(), "hz": self.hz,
+        path.write_text(json.dumps({"law": self.law, "act": self.act, "box": self.box.tolist(), "hz": self.hz,
                                     "hold": self.hold, "enc": self.enc, "action": self.action, "tilt": self.tilt, "expo": self.expo, "obs_bias": self.obs_bias,
                                     "pivot": None if self.pivot is None else self.pivot.tolist(), "layers": [[W.tolist(), b.tolist()] for W, b in self.layers]}))
 
     @classmethod
     def load(cls, path: Path) -> Actor:
         d = json.loads(Path(path).read_text())
-        return cls([(np.array(W), np.array(b)) for W, b in d["layers"]], d["act"], d.get("law"), d.get("out", "clip"),
+        return cls([(np.array(W), np.array(b)) for W, b in d["layers"]], d["act"], d.get("law"),
                    d.get("box", INTERIM.tolist()), d.get("hz", 100), d.get("hold", "zoh"),
                    d.get("enc", False), d.get("action", "pose"), d.get("tilt"), d.get("expo", 1.0), d.get("obs_bias", True), d.get("pivot"))  # older: interim, 100 Hz, held, no encoders
 
