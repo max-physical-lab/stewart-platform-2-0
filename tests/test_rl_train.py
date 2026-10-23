@@ -117,3 +117,18 @@ def test_profile_refuses_an_unbuilt_backend():
     assert resolve("oscar")["backend"] == "cpu"
     with pytest.raises(NotImplementedError):
         resolve("gpu")
+
+
+def test_a_removed_arms_setting_is_refused_and_its_off_value_still_loads():
+    """Round 1's closed arms (docs/rl.md): an old config or checkpoint with the 'off' value loads; anything else fails
+    loudly instead of training as plain PPO."""
+    import pytest
+
+    from rl.profiles import resolve
+    from rl.sb3 import AsymPolicy
+    assert resolve("oscar", {"expo": 1.0, "std_head": False, "algo": "ppo"})["expo"] == 1.0
+    for bad in ({"algo": "sac"}, {"caps": {"lt": 0.002}}, {"expo": 2.0}, {"std_head": True}, {"noise_beta": 1.0}):
+        with pytest.raises(ValueError, match="removed"):
+            resolve("oscar", bad)
+    with pytest.raises(ValueError, match="std_head"):
+        AsymPolicy.__init__(object.__new__(AsymPolicy), std_head=True)

@@ -36,6 +36,10 @@ S3 = "s3://sp2-artifacts-967512079054/rl/runs"
 BACKENDS = ("cpu",)  # the env backends built (rl/env.py); "mjx" is the gpu profile's, not built (rl/backend.py)
 
 
+# options of the arms removed after RL round 1, with the value that meant "off" (an old config carrying it loads)
+REMOVED = {"algo": "ppo", "caps": None, "noise_beta": None, "expo": 1.0, "std_head": False, "target_entropy": "auto"}
+
+
 def resolve(profile: str, config: dict | None = None, overrides: dict | None = None) -> dict:
     """The profile, then the PPO defaults, the run's config file and the command line on top."""
     if profile not in PROFILES:
@@ -43,6 +47,9 @@ def resolve(profile: str, config: dict | None = None, overrides: dict | None = N
     out = {"profile": profile, **PROFILES[profile], **PPO, "steps": 1e8, "seed": 0, "episode_s": 10.0, "action": "delta", "tilt": None}
     out.update(config or {})
     out.update({k: v for k, v in (overrides or {}).items() if v is not None})
+    gone = {k: out[k] for k in REMOVED if k in out and out[k] != REMOVED[k]}
+    if gone:  # a closed arm's setting would silently train or resume as plain PPO (docs/rl.md, round 1)
+        raise ValueError(f"removed options {gone}: closed in RL round 1 (tag archive/rl-round1/main-docs)")
     if out["backend"] not in BACKENDS:  # not a silent single-thread CPU run (rl/env.py reads no backend)
         raise NotImplementedError(f"backend {out['backend']!r} is not built (rl/backend.py); built: {BACKENDS}")
     return out

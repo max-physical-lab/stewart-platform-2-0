@@ -96,6 +96,8 @@ class AsymMlp(nn.Module):
 
 class AsymPolicy(ActorCriticPolicy):
     def __init__(self, *args, pi=(128, 128), vf=(256, 256), act: str = "tanh", **kwargs):
+        if kwargs.pop("std_head", False):  # checkpoints before round 1's cleanup carry std_head=False: they still load
+            raise ValueError("std_head was removed after RL round 1 (tag archive/rl-round1/main-docs)")
         self._sizes, self._act = (tuple(pi), tuple(vf)), act
         super().__init__(*args, **kwargs)
 
