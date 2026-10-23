@@ -48,10 +48,28 @@ def wait_for(cond, timeout: float, what: str) -> None:
         time.sleep(0.1)
 
 
-def stalled(p: Path, gap: float = 0.7) -> bool:
-    n = p.stat().st_size
-    time.sleep(gap)
-    return p.stat().st_size == n
+def states(tmp: Path, name: str) -> list[str]:
+    """ps states of the processes of the job that beats into hb_<name> (its loop shell, `sleep` aside): by state, not by heartbeats, which a
+    niced job on a loaded machine misses for seconds."""
+    ps = subprocess.run(["ps", "-axo", "stat=,command="], capture_output=True, text=True).stdout.splitlines()
+    rows = [ln.strip().partition(" ") for ln in ps]
+    return [stat for stat, _, cmd in rows if cmd.strip().startswith("sh -c while") and f"{tmp}/hb_{name};" in cmd]
+
+
+def log(tmp: Path) -> str:
+    """memguard.log (an action is logged after it is done: wait for the line, not just the state)."""
+    try:
+        return (tmp / "lane" / "memguard.log").read_text()
+    except FileNotFoundError:
+        return ""
+
+
+def stopped(tmp: Path, name: str) -> bool:
+    return bool(states(tmp, name)) and all(s.startswith("T") for s in states(tmp, name))
+
+
+def running(tmp: Path, name: str) -> bool:
+    return bool(states(tmp, name)) and not any(s.startswith("T") for s in states(tmp, name))
 
 
 def waiter(tmp: Path, e: dict, n: int) -> subprocess.Popen[str]:
@@ -135,17 +153,17 @@ def test_the_watchdog_pauses_the_newest_job_resumes_it_and_touches_nothing_else(
     rss.write_text(f"{pid_b} 1048576\n")
     until(tmp_path / "hb_out", 10)
     avail.write_text("1.0\n")
-    wait_for(lambda: stalled(tmp_path / "hb_b"), 30, "the newest job was never stopped")
+    wait_for(lambda: stopped(tmp_path, "b"), 90, "the newest job was never stopped")
     avail.write_text("2.5\n")  # over the floor: no second stop (the settle is 3 s, the machine already recovered)
-    assert not stalled(tmp_path / "hb_a", 0.5) and not stalled(tmp_path / "hb_out", 0.5), "the older job or the outsider was stopped"
+    assert running(tmp_path, "a") and running(tmp_path, "out"), "the older job or the outsider was stopped"
     probe = subprocess.run(["sh", str(WHERE), "--probe"], env=e, capture_output=True, text=True).stdout
     assert any(ln.startswith("paused") and "under the 2 GB floor" in ln for ln in probe.splitlines()), probe
     time.sleep(4.5)  # past the settle: 2.5 < 2 + 1 (its RSS), still stopped
-    assert stalled(tmp_path / "hb_b"), "resumed with less than the floor plus its RSS available"
+    assert stopped(tmp_path, "b"), "resumed with less than the floor plus its RSS available"
     avail.write_text("3.5\n")
-    wait_for(lambda: not stalled(tmp_path / "hb_b", 0.5), 30, "never resumed")
-    log = (tmp_path / "lane" / "memguard.log").read_text()
-    assert f"PAUSE job={pid_b}" in log and f"RESUME job={pid_b}" in log and "PAUSE job=" + pids[0] not in log, log
+    wait_for(lambda: running(tmp_path, "b"), 90, "never resumed")
+    wait_for(lambda: f"RESUME job={pid_b}" in log(tmp_path), 90, "the resume was never logged")
+    assert f"PAUSE job={pid_b}" in log(tmp_path) and "PAUSE job=" + pids[0] not in log(tmp_path), log(tmp_path)
     assert not (jobs / str(outsider.pid)).exists() and outsider.poll() is None
     (tmp_path / "go").touch()
     assert a.wait(15) == b.wait(15) == outsider.wait(15) == 0
@@ -153,7 +171,7 @@ def test_the_watchdog_pauses_the_newest_job_resumes_it_and_touches_nothing_else(
 
 @pytest.mark.parametrize(("name", "extra", "why"), [
     ("pages", {}, "pages"),
-    ("swap grew", {"SP2_LANE_SWAPWIN_S": "2"}, "swap grew")])
+    ("swap grew", {"SP2_LANE_SWAPWIN_S": "4"}, "swap grew")])
 def test_the_watchdog_pauses_on_paging_and_on_swap_growth(tmp_path, name, extra, why):
     """Plenty of available memory, yet the machine pages (swap-out rate), or the swap used grew 512 MB within the window: the job stops."""
     swapping, used = tmp_path / "swapping", tmp_path / "used"
@@ -161,14 +179,13 @@ def test_the_watchdog_pauses_on_paging_and_on_swap_growth(tmp_path, name, extra,
     used.write_text("100\n")
     e = env(tmp_path, 4, SP2_PLAT_SWAPPING_FILE=str(swapping), SP2_PLAT_SWAPUSED_FILE=str(used)) | extra
     a = start(tmp_path, "a", e)
-    time.sleep(1.5)  # a window of samples at 100 MB
-    assert not stalled(tmp_path / "hb_a", 0.5)
+    time.sleep(2.5)  # samples at 100 MB spanning over half the window
+    assert running(tmp_path, "a")
     swapping.write_text("1\n") if name == "pages" else used.write_text("1500\n")
-    wait_for(lambda: stalled(tmp_path / "hb_a"), 30, f"not stopped on {name}")
-    assert why in (tmp_path / "lane" / "memguard.log").read_text()
+    wait_for(lambda: stopped(tmp_path, "a"), 90, f"not stopped on {name}")
+    wait_for(lambda: why in log(tmp_path), 90, f"the stop on {name} was never logged")
     swapping.write_text("0\n")
-    used.write_text("1500\n")
-    wait_for(lambda: not stalled(tmp_path / "hb_a", 0.5), 40, "never resumed once the machine was quiet")  # (the window slides past the jump)
+    wait_for(lambda: running(tmp_path, "a"), 90, "never resumed once the machine was quiet")  # (the window slides past the jump)
     (tmp_path / "go").touch()
     assert a.wait(15) == 0
 
@@ -182,14 +199,14 @@ def test_a_stopped_job_is_released_when_its_lane_is_gone_or_the_watchdog_ends(tm
     a = start(tmp_path, "a", e)
     b = start(tmp_path, "b", e)
     avail.write_text("1.0\n")
-    wait_for(lambda: stalled(tmp_path / "hb_b"), 30, "the newest job was never stopped")
+    wait_for(lambda: stopped(tmp_path, "b"), 90, "the newest job was never stopped")
     avail.write_text("10\n")
     b.kill()  # SIGKILL: no trap runs, the job's tree is orphaned, stopped
-    wait_for(lambda: not stalled(tmp_path / "hb_b", 0.5), 30, "an orphaned stopped job stayed stopped")
-    assert "its lane.sh is gone" in (tmp_path / "lane" / "memguard.log").read_text()
+    wait_for(lambda: running(tmp_path, "b"), 90, "an orphaned stopped job stayed stopped")
+    wait_for(lambda: "its lane.sh is gone" in log(tmp_path), 90, "the release was never logged")
     avail.write_text("1.0\n")
-    wait_for(lambda: stalled(tmp_path / "hb_a"), 30, "the remaining job was never stopped")
+    wait_for(lambda: stopped(tmp_path, "a"), 90, "the remaining job was never stopped")
     os.kill(int((tmp_path / "lane" / "memguard.pid").read_text()), 15)
-    wait_for(lambda: not stalled(tmp_path / "hb_a", 0.5), 30, "the watchdog ended with a job stopped")
+    wait_for(lambda: running(tmp_path, "a"), 90, "the watchdog ended with a job stopped")
     (tmp_path / "go").touch()
     assert a.wait(15) == 0

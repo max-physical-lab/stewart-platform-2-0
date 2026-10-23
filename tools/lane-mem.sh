@@ -57,9 +57,9 @@ lt() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a < b) }'; }
 
 job_pause() {  # job_pause <lane pid> <reason>: SIGSTOP the job's tree (two passes: a child forked meanwhile is caught by the second)
   _kb=$(plat_tree_rss "$1")
-  echo "$(date +%s) $_kb $2" >"$paused/.$1"
+  echo "$(date +%s) $_kb $2" >"$paused/$1"  # first: the watchdog ending at any point after this still finds what to continue
   for _pass in 1 2; do for _q in $(plat_tree "$1" | awk '{ print $1 }'); do kill -STOP "$_q" 2>/dev/null; done; done
-  plat_tree "$1" | while read -r _q _; do echo "$_q $(plat_pstart "$_q")"; done >>"$paused/.$1"  # who, for a release after its lane.sh is gone
+  { head -n 1 "$paused/$1"; plat_tree "$1" | while read -r _q _; do echo "$_q $(plat_pstart "$_q")"; done; } >"$paused/.$1"  # who, for a release after its lane.sh is gone
   mv -f "$paused/.$1" "$paused/$1"
   mg_log "PAUSE job=$1 rss=$(awk -v k="$_kb" 'BEGIN { printf "%.2f", k / 1048576 }')GB avail=$avail swapping=$sw swapgrow=${grew}MB: $2 :: $(ps -o command= -p "$1" | cut -c1-110)"
 }
@@ -105,14 +105,14 @@ memguard() {
     settled=$(awk -v n="$now" -v l="$last" -v s="$settle" 'BEGIN { print (n - l >= s) ? 1 : 0 }')
     if [ -n "$reason" ]; then
       _p=$(echo "$live" | while read -r p _; do [ -e "$paused/$p" ] || echo "$p"; done | tail -n 1)  # the newest not stopped
-      if [ "$settled" = 1 ] && [ -n "$_p" ]; then job_pause "$_p" "$reason"; last=$now samples=; fi
+      if [ "$settled" = 1 ] && [ -n "$_p" ]; then job_pause "$_p" "$reason"; last=$(plat_now) samples=; fi
     elif [ "$settled" = 1 ]; then
       _p=$(echo "$live" | while read -r p _; do [ ! -e "$paused/$p" ] || { echo "$p"; break; }; done)  # the oldest stopped
       if [ -n "$_p" ]; then
         _kb=$(awk '{ print $2; exit }' "$paused/$_p") _now=$(plat_tree_rss "$_p")
         _gb=$(awk -v a="$_kb" -v b="$_now" 'BEGIN { printf "%.2f", ((a > b) ? a : b) / 1048576 }')
         if ! lt "$avail" "$(awk -v f="$floor" -v g="$_gb" 'BEGIN { print f + g }')"; then
-          job_resume "$_p"; last=$now; mg_log "RESUME job=$_p rss=${_gb}GB avail=$avail (floor $floor GB + its RSS)"
+          job_resume "$_p"; last=$(plat_now); mg_log "RESUME job=$_p rss=${_gb}GB avail=$avail (floor $floor GB + its RSS)"
         fi
       fi
     fi
