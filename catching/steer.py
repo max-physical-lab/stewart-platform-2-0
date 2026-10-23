@@ -44,7 +44,7 @@ from .plan import flight
 from .steerlearn import Reading
 from .traj import Path
 
-TILT_MAX = math.sin(math.radians(8.0))  # |n| commanded: within home's certified cone (11.27°); off home the IK checks it (_rates_ok)
+TILT_MAX = math.sin(math.radians(4.0))  # |n| commanded: within home's certified cone (11.27°); off home the IK checks it (_rates_ok)
 RAMP_MIN = 0.06  # s: the shortest ramp to the contact's tilt (shorter: not steered)
 RAMP = 0.08  # s back to level after it
 HOLD = 0.01  # s past the contact
