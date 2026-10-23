@@ -13,7 +13,11 @@ over its next 0.7 s flight, past what the slide can follow: catching/slide.py re
   its height), replanned from where it is (no step), at n_cmd from the contact to HOLD past it,
   back to level over RAMP; the heave, slide and tilt together within the cranks' rate share
   (catching/slide.py CRANK_SHARE), else the tilt halves (twice), else none;
-- after it, θ learns from what the next flight shows: θ ← θ + GAIN·(Δv_l/((1+e)·v_rel) − n_cmd − θ).
+- the contact aimed at is the next heave plan's first, or, on frames without one, the one the heave in force
+  meets (EARLY: a flight's first plan waits for σ_vz ≤ 80 mm/s, from 2 m 33 ms before the contact, too late
+  to tilt: 40 of 78 lost throws met a contact untilted);
+- after it, θ learns from what the next flight shows, once seen well and across the slip only (_learn):
+  θ ← θ + GAIN·(Δv_l/((1+e)·v_rel) − n_cmd − θ).
 
 SteerCatch is InterceptCatch with that tilt; the heave plan, its band and the slide are unchanged.
 """
@@ -39,6 +43,25 @@ MIN_V = 300.0  # mm/s closing speed below which a contact is not steered (a dock
 V_DES = 300.0  # mm/s: the largest sideways speed aimed for
 T_HOME = 0.2  # s: a bounce's flight shorter than this (a hop under ~50 mm, the hand-off near) is aimed still, not home
 DT = 0.005  # s between the crank-rate checks
+SLIP_MIN = 50.0  # mm/s sideways at a contact above which θ learns across it only (_learn)
+EARLY = True  # steer the contact the heave in force meets on frames without a new plan
+EARLY_SIGMA = 400.0  # mm/s: σ_vz an early aim needs (Catch plans at 80: from 2 m that is 33 ms before the contact)
+
+
+def meets(path: Path, t: np.ndarray, zb: np.ndarray, t0: float) -> float | None:
+    """When the ball's flight (t, its bottom zb: catching/plan.py flight) first comes down to the heave `path` after
+    t0 (it holds its last state after its end: Path.at's), None: not within the flight's grid."""
+    k = t >= t0
+    t, zb = t[k], zb[k]
+    if not t.size:
+        return None
+    z0, v0, t1 = path.tail()
+    z = z0 + v0 * (t - t1)
+    if t1 > t[0]:
+        ts, zz = path.span(t[0])
+        z = np.where(t <= t1, np.interp(t, ts, zz[0]), z)
+    hit = np.flatnonzero(zb <= z)
+    return float(t[hit[0]]) if hit.size else None
 
 
 def capped(nx: float, ny: float) -> tuple[float, float, bool]:
@@ -54,6 +77,7 @@ class SteerCatch(InterceptCatch):
         self.theta = np.zeros(2)  # the level error's normal (xy) as learned
         self.tilt: tuple | None = None  # (n x, n y, lift) paths in force
         self.last: tuple | None = None  # (flight phase, v_l, n_cmd, v_rel) of the last steered contact
+        self.learn: tuple | None = None  # the same, its contact behind: θ reads it off the next flight (_learn)
         self.stats["steer_n_max"] = 0.0  # |n| of the largest tilt planned, before _next's clamp (bound: TILT_MAX)
         self.stats["steer_clamps"] = 0  # ticks _next clamped it (a plan past TILT_MAX between _rates_ok's samples)
 
@@ -115,26 +139,56 @@ class SteerCatch(InterceptCatch):
             eased = tuple(path_until(p, cut).to(cut + RAMP, (0, 0, 0)) for p in self.tilt)
         self.tilt, self.last = eased, None
 
+    def _learn(self, est: dict) -> None:
+        """θ from the last steered contact, read off the flight after it once that is seen as well as Catch needs to
+        plan it (n_min frames, σ_vz): its first estimates still carry the incoming sideways velocity (the filter's bounce
+        is frictionless), and read at once they taught θ ≈ GAIN·n_cmd (59 of 78 lost throws learned > 0.5° against a
+        true ≤ 0.09°). Across the slip only when there is one: friction acts along it and the plant's tangential
+        impulse is not the touch law's (a 2 m drop's took 58 of Routh's 141 mm/s), so along it the reading is friction."""
+        phase = (self.flight.resets, est["bounces"])
+        if self.last and self.last[0] != phase:  # its contact is behind
+            self.learn, self.last = self.last, None
+        if self.learn is None or est["bounces"] != self.flight.bounces:
+            return
+        (resets, b), v_l, n_cmd, v_rel = self.learn
+        if phase != (resets, b + 1):  # not the flight right after it (another bounce first, a reset): nothing to read
+            self.learn = None
+            return
+        if est["n"] < self.spec.n_min or est["sigma_vz"] > self.spec.sigma_vz:
+            return
+        r = (est["vel"][:2] - v_l) / ((1 + self.ball.restitution) * v_rel) - n_cmd - self.theta
+        slip = np.linalg.norm(v_l)
+        if slip > SLIP_MIN:
+            r -= (r @ v_l) * v_l / slip ** 2
+        self.theta += GAIN * r
+        self.learn = None
+
     def _replan(self, now: float) -> None:  # (InterceptCatch._plan times it whole)
         before = self.pending
         est0: dict = self.flight.at(now) if self.flight.x is not None else {"ok": False}
-        if est0["ok"] and self.last and self.last[0] != (self.flight.resets, est0["bounces"]):
-            _, v_l, n_cmd, v_rel = self.last  # the next flight is seen: what the steered contact did
-            k = (1 + self.ball.restitution) * v_rel
-            self.theta += GAIN * ((est0["vel"][:2] - v_l) / k - n_cmd - self.theta)
-            self.last = None
+        if est0["ok"]:
+            self._learn(est0)
         super()._replan(now)
         if self.pending is not None and self.pending is not before and self.tilt is not None:
             self._recheck(self.pending)
-        if self.pending is None or self.pending is before or not est0["ok"]:
+        if not est0["ok"] or est0["landed"]:
             return
-        t_in, path, events = self.pending
-        first = next((e for e in events if e["t"] > t_in), None)
+        t, zb, v = flight(est0["pos"][2] - self.r - self.z_off, est0["vel"][2], self.ball, now)
+        if self.pending is not None and self.pending is not before:  # a new heave plan: its first contact
+            t_in, path, events = self.pending
+            first = next((e for e in events if e["t"] > t_in), None)
+            if first is None or first["kind"] == "dock":
+                return
+            tc = first["t"]
+        else:  # none: the contact the heave in force meets (EARLY: a flight's first plan waits on σ_vz)
+            t_in = now + self.spec.plan_delay
+            path = self.pending[1] if self.pending else self.path
+            if (not EARLY or path is None or est0["sigma_vz"] > EARLY_SIGMA or est0["bounces"] != self.flight.bounces
+                    or (tc := meets(path, t, zb, t_in)) is None):
+                return
         cut = t_in + self.spec.lag
-        if first is None or first["kind"] == "dock" or first["t"] - cut < RAMP_MIN:
+        if tc - cut < RAMP_MIN:
             return
-        tc = first["t"]
-        t, _, v = flight(est0["pos"][2] - self.r - self.z_off, est0["vel"][2], self.ball, now)
         u = path.at(tc, 1)
         v_rel = u - float(np.interp(tc, t, v))
         if v_rel < MIN_V:
