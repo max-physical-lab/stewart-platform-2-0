@@ -16,12 +16,13 @@ it (gap > 0), closing along the plate's normal faster than V_EVENT relative to t
 gap within this step. Then, with v the contact point's velocity relative to the plate's (the ball's ω × (−r·n),
 the plate's own motion at that point), v_n = v·n, s = v − v_n·n:
     J_n = (1 + e)·|v_n|,  P = −(1 + e_x)·k/(1 + k)·s capped at μ·J_n   (per unit mass; k: I = k·m·r²)
-the ball's velocity += P, its spin += (−r·n) × P / (k·r²); the plate takes −m·P over this step at the contact
-point (xfrc_applied at its center of mass; `F`, the caller takes it off after the step); the ball's condim drops to
+the ball's velocity += P, its spin += (−r·n) × P / (k·r²); the plate takes −m·P at the contact point spread evenly
+over the contact time π/ω_d, as the friction of the contact acts (xfrc_applied at its center of mass, step by step:
+`F`, the caller takes it off after each step; all at once it was a 1–5 kN spike for 12 µs); the ball's condim drops to
 1 (frictionless: the solver gives only the normal) until it separates (gap > 0, opening) or HOLD contact times
 pass (a ball that stays: rolling, MuJoCo's friction back). Rigid-plate tangential response: the plate's
 effective mass (≫ the ball's) is not in P. Below V_EVENT the contact is quasi-static (rolling, resting, a
-hop under ~0.1 mm) and stays MuJoCo's: Balance's rolling is unchanged. Event state: `hits[LATCH]`, s left.
+hop under ~0.1 mm) and stays MuJoCo's: Balance's rolling is unchanged. Event state: `hits[LATCH:NH]`.
 """
 
 from __future__ import annotations
@@ -40,8 +41,8 @@ V_EVENT = 0.05  # m/s: the normal approach above which a touchdown is an impact 
 HOLD = 2.0  # contact times (π/ω_d of the latched spring): the friction back after this even if the ball stays
 CONDIM = 6  # the ball geom's (balance/ball.py add_ball): its friction, torsion and rolling
 PQADR = 6  # HB slot after balance/hit.py's: the plate's free joint's qpos address
-LATCH = 4  # hits slot: s left of the latched impact's frictionless contact (0: none)
-NH = 5  # hits slots (balance/hit.py's four, LATCH)
+LATCH, LEFT, WR = 4, 5, 6  # hits slots: s left of the frictionless contact (0: none), s left of the plate's share,
+NH = 12  # its wrench (6: N, N·m, world, about the plate's center of mass); hits slots (balance/hit.py's four, these)
 # B slots after balance/hit.py's: e, μ, e_x, k (I = k·m·r²), the plate's center of mass in its frame (3, m)
 E, MU, EX, KI, IPOS = 14, 15, 16, 17, 18
 NB = 21
@@ -85,9 +86,23 @@ def strike(hits, qpos, qvel, cdim, xplate, B, HB, h, F):
         if gap > 0.0 and vn > 0.0 or hits[LATCH] <= 0.0:
             hits[LATCH] = 0.0
             cdim[g] = CONDIM
+    elif vn < -V_EVENT and gap > 0.0 and gap + vn * h < 0.0 and x * x + y * y < B[RIN] * B[RIN]:
+        _touchdown(hits, qvel, cdim, B, o, g, r, qw, qx, qy, qz, nq, n0, n1, n2, v0, v1, v2, vn, d0, d1, d2,
+                   R00, R01, R02, R10, R11, R12, R20, R21, R22)
+    if hits[LEFT] <= 0.0:
         return False
-    if not (vn < -V_EVENT and gap > 0.0 and gap + vn * h < 0.0 and x * x + y * y < B[RIN] * B[RIN]):
-        return False
+    f = min(1.0, hits[LEFT] / h)  # the last step's share: the impulse exact
+    for i in range(6):
+        F[i] = hits[WR + i] * f
+        xplate[i] += F[i]
+    hits[LEFT] = max(0.0, hits[LEFT] - h)
+    return True
+
+
+@numba.njit(cache=True)
+def _touchdown(hits, qvel, cdim, B, o, g, r, qw, qx, qy, qz, nq, n0, n1, n2, v0, v1, v2, vn, d0, d1, d2,
+               R00, R01, R02, R10, R11, R12, R20, R21, R22):
+    """The impulse (the module's head) on the ball now; the plate's share and the latch into hits."""
     k = B[KI]
     s0, s1, s2 = v0 - vn * n0, v1 - vn * n1, v2 - vn * n2
     f = -(1.0 + B[EX]) * k / (1.0 + k)
@@ -102,15 +117,15 @@ def strike(hits, qpos, qvel, cdim, xplate, B, HB, h, F):
     qvel[o + 3] += e0 + (qw * tx - qy * tz + qz * ty) / nq
     qvel[o + 4] += e1 + (qw * ty - qz * tx + qx * tz) / nq
     qvel[o + 5] += e2 + (qw * tz - qx * ty + qy * tx) / nq
-    m = -B[MASS] / h  # the plate's reaction over this step, at the contact point, about its center of mass
-    F[0], F[1], F[2] = m * P0, m * P1, m * P2
+    tc = math.pi / (hits[0] * math.sqrt(1.0 - B[ZETA] * B[ZETA]))  # the contact time of the latched spring
+    m = -B[MASS] / tc  # the plate's reaction spread over it, at the contact point, about its center of mass
+    F0, F1, F2 = m * P0, m * P1, m * P2
     i0, i1, i2 = B[IPOS], B[IPOS + 1], B[IPOS + 2]
     a0 = d0 - (R00 * i0 + R01 * i1 + R02 * i2)
     a1 = d1 - (R10 * i0 + R11 * i1 + R12 * i2)
     a2 = d2 - (R20 * i0 + R21 * i1 + R22 * i2)
-    F[3], F[4], F[5] = a1 * F[2] - a2 * F[1], a2 * F[0] - a0 * F[2], a0 * F[1] - a1 * F[0]
-    for i in range(6):
-        xplate[i] += F[i]
+    hits[WR], hits[WR + 1], hits[WR + 2] = F0, F1, F2
+    hits[WR + 3], hits[WR + 4], hits[WR + 5] = a1 * F2 - a2 * F1, a2 * F0 - a0 * F2, a0 * F1 - a1 * F0
+    hits[LEFT] = tc
     cdim[g] = 1
-    hits[LATCH] = HOLD * math.pi / (hits[0] * math.sqrt(1.0 - B[ZETA] * B[ZETA]))
-    return True
+    hits[LATCH] = HOLD * tc

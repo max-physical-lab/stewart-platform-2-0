@@ -75,7 +75,8 @@ class BallWorld:
         """After compile (`table` placed): the ball's contact state `hits` (balance/hit.py: its spring
         ω, touched last step, its lowest z since host/world.py fell read it), its constants for
         balance/hit.py and impact.py (`_ball_b`) and the parts it alone can hit (`_parts`: off while it is parked)."""
-        self.hits = np.array([CONTACT_W, 0.0, np.inf, 1.0, 0.0])  # compiled with the parts in (add_world); no impact
+        self.hits = np.zeros(impact.NH)  # no impact (balance/impact.py)
+        self.hits[:4] = CONTACT_W, 0.0, np.inf, 1.0  # compiled with the parts in (add_world)
         self._ball_b = np.zeros(impact.NB), np.zeros(7, np.int64)
         m = self.m
         px = np.flatnonzero(m.geom_contype & PARTS)  # the proxies and the table (add_world)
@@ -128,7 +129,7 @@ class BallWorld:
             raise ValueError("this plant has no ball")  # unpark's, before it touches anything
         unpark(self.m, ball)
         self._parts(True)
-        self.hits[1], self.hits[2], self.hits[impact.LATCH] = 0.0, np.inf, 0.0
+        self.hits[1], self.hits[2], self.hits[impact.LATCH:] = 0.0, np.inf, 0.0
         return ball
     def place_ball(self, xy_mm=(0.0, 0.0), height_mm: float = 0.0, v_mm_s=(0.0, 0.0, 0.0)) -> None:
         """Put the ball at (x, y) on the plate top (plate frame), `height_mm`
@@ -167,7 +168,7 @@ class BallWorld:
         """Take the ball out of the world again (balance/ball.py park)."""
         self.flush()  # d at the clock before it is set
         park(self.m, self.d, self.ball)
-        self.hits[impact.LATCH] = 0.0
+        self.hits[impact.LATCH:] = 0.0
         self._parts(False)
         self._forward()
 
