@@ -1,0 +1,52 @@
+{
+ "signature": "83381ce6",
+ "kind": "disk",
+ "home": [
+  0,
+  0,
+  30,
+  0,
+  0,
+  0
+ ],
+ "err": {
+  "e": 1.5,
+  "rho": 150
+ },
+ "wall": "fast",
+ "ladder": 2,
+ "own": true,
+ "frame": "pivot",
+ "pivot": [
+  0.0,
+  0.0,
+  72.8704000001
+ ],
+ "ball": "golf",
+ "cap": 12.0,
+ "half": {
+  "x": 0.5,
+  "y": 0.5,
+  "z": 0.5,
+  "yaw": 0.0
+ },
+ "absorb": true,
+ "ok": false,
+ "theta": 10.1,
+ "worst": {
+  "theta": 10.11,
+  "push": 208.4765625,
+  "d": [
+   -0.0,
+   -0.0,
+   -0.0,
+   -0.0
+  ],
+  "stop": "no clearance bound L2 rod_yoke/clamp_a × L3 rod_yoke/clamp_a (needs ≥ 1.6 mm over the error)"
+ },
+ "nodes": 273755,
+ "cells": 17094,
+ "seconds": 105,
+ "workers": 8,
+ "assumed": "balls above e (ladder 2e, 4e) rest on FORM fitted at e and audited at 2e, 4e (space/climbaudit.py), not proven: the same as the sliders' ranges"
+}
