@@ -216,7 +216,7 @@ floor=${SP2_LANE_FLOOR_GB:-2}
 admit_lock() {  # the scan through job_add is one critical section: two waiters that each fit alone must not both pass (plat_swapping sleeps ~1 s between a scan and the admission); fd 7, flock(2) by perl as in tools/cloud-ship.sh (lockf(1) cannot wrap shell functions), gone with the process; not on the AWS box (slot locks only)
   [ -n "$memacc" ] || return 0
   exec 7>"$dir/admit.lock"
-  perl -e 'open F, "<&=7"; use Fcntl ":flock"; alarm shift; exit(flock(F, LOCK_EX) ? 0 : 1)' "${SP2_LANE_ADMIT_S:-5}" || { exec 7>&-; return 1; }
+  perl -e 'open F, "<&=7"; use Fcntl ":flock"; my $t = shift; alarm($t < 1 ? 1 : $t); exit(flock(F, LOCK_EX) ? 0 : 1)' "${SP2_LANE_ADMIT_S:-5}" || { exec 7>&-; return 1; }
 }
 admit_unlock() { [ -z "$memacc" ] || exec 7>&-; }  # (nothing started while it is held may outlive it: the job and the daemons start after)
 memok() {  # the real-memory gate: available less what the running jobs have yet to take (unreal) and this job's n/2 GB stays at or above the floor (sets avail); not on the AWS box (its lane counts its own)

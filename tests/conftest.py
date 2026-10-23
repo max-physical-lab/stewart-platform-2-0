@@ -82,6 +82,18 @@ def _no_batch_scheduler_survives(request):
     assert not left or (rep is not None and rep.failed), f"the test left cloud-batch scheduler(s) running (killed): pids {left}"
 
 
+@pytest.fixture(autouse=True)
+def _no_lane_left_running(request):
+    """A tests/test_lane*.py test's local lane (jobs, waiters, guard, watchdog: every command names its tmp_path) is reaped at teardown,
+    stopped ones too (tests/lane_harness.py reap): a failed test otherwise leaves them for good."""
+    lane = request.module.__name__.rpartition(".")[2].startswith("test_lane") and "tmp_path" in request.fixturenames
+    tmp = request.getfixturevalue("tmp_path") if lane else None  # before the yield: tmp_path is torn down before this autouse fixture
+    yield
+    if tmp is not None:
+        from tests.lane_harness import reap
+        reap(tmp)
+
+
 @pytest.hookimpl(optionalhook=True)  # pytest-xdist's: absent without the dev group
 def pytest_xdist_auto_num_workers(config) -> int:
     """`-n auto` (npm test): the cores idle now (space/cores.py); one is no

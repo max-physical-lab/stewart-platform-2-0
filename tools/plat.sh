@@ -90,7 +90,8 @@ plat_tree() {  # breadth first from <pid>: a parent before its children (a stop 
   ps -axo pid=,ppid=,rss= | awk -v root="$1" '
     { kid[$2] = kid[$2] " " $1; rss[$1] = $3 }
     END { q[0] = root; h = 0; t = 1
-      while (h < t) { n = split(kid[q[h++]], c, " "); for (i = 1; i <= n; i++) { q[t++] = c[i]; print c[i], rss[c[i]] } } }'
+      seen[root] = 1  # a pid-reuse cycle in a non-atomic /proc scan must not loop
+      while (h < t) { n = split(kid[q[h++]], c, " "); for (i = 1; i <= n; i++) if (!(c[i] in seen)) { seen[c[i]] = 1; q[t++] = c[i]; print c[i], rss[c[i]] } } }'
 }
 plat_tree_rss() {
   if [ -n "${SP2_PLAT_RSS_FILE:-}" ] && [ -r "$SP2_PLAT_RSS_FILE" ]; then

@@ -44,8 +44,8 @@ jobs_snap() {  # "lane-pid slots admitted tree-rss-kb" of the live jobs, oldest 
     END { for (j = 1; j <= nj; j++) { p = jp[j]
         if (!(p in start) || start[p] != jst[p]) { print "dead", p; continue }
         if (p in ov) k = ov[p]
-        else { k = rss[p]; q[0] = p; h = 0; t = 1
-          while (h < t) { n = split(kid[q[h++]], c, " "); for (i = 1; i <= n; i++) { q[t++] = c[i]; k += rss[c[i]] } } }
+        else { k = rss[p]; q[0] = p; h = 0; t = 1; split("", seen); seen[p] = 1  # seen: a pid-reuse cycle in a non-atomic /proc scan must not loop
+          while (h < t) { n = split(kid[q[h++]], c, " "); for (i = 1; i <= n; i++) if (!(c[i] in seen)) { seen[c[i]] = 1; q[t++] = c[i]; k += rss[c[i]] } } }
         print "live", p, js[p], jt[p], k } }' | while read -r _k _p _s _t _kb; do
     if [ "$_k" = dead ]; then rm -f "$jobs/$_p"; else echo "$_p $_s $_t $_kb"; fi
   done | sort -g -k3
@@ -83,10 +83,11 @@ job_pause() {  # job_pause <lane pid> <reason>: SIGSTOP the job's tree (two pass
 job_resume() {  # job_resume <lane pid>
   if [ -n "$(live_jobs | awk -v p="$1" '$1 == p')" ]; then
     if paused_ok "$1"; then for _q in $(plat_tree "$1" | awk '{ print $1 }'); do kill -CONT "$_q" 2>/dev/null; done; fi  # (not a recycled pid's: nothing of it was stopped by us)
-  else  # its lane.sh is gone: only what was recorded and has the same start time
-    tail -n +2 "$paused/$1" 2>/dev/null | while read -r _q _s; do [ "$(plat_pstart "$_q")" != "$_s" ] || kill -CONT "$_q" 2>/dev/null; done
-  fi
+  else cont_recorded "$1"; fi  # its lane.sh is gone
   rm -f "$paused/$1"
+}
+cont_recorded() {  # only what the record of <lane pid> lists and has the same start time
+  tail -n +2 "$paused/$1" 2>/dev/null | while read -r _q _s; do [ "$(plat_pstart "$_q")" != "$_s" ] || kill -CONT "$_q" 2>/dev/null; done
 }
 mg_release() {  # every stopped job
   for _f in "$paused"/*; do [ -e "$_f" ] || continue; job_resume "${_f##*/}"; mg_log "RELEASE job=${_f##*/} ($1)"; done
@@ -109,7 +110,7 @@ memguard() {
     for _f in "$paused"/*; do  # stopped, its lane.sh gone (or a recycled pid's stale record)
       [ -e "$_f" ] || continue
       if echo "$live" | awk -v p="${_f##*/}" -v r=1 '$1 == p { r = 0 } END { exit r }'; then
-        paused_ok "${_f##*/}" || { rm -f "$_f"; mg_log "DROP job=${_f##*/} (a stale record: another lane.sh has the pid)"; }
+        paused_ok "${_f##*/}" || { cont_recorded "${_f##*/}"; rm -f "$_f"; mg_log "DROP job=${_f##*/} (a stale record: another lane.sh has the pid)"; }
       else job_resume "${_f##*/}"; mg_log "RELEASE job=${_f##*/} (its lane.sh is gone)"; fi
     done
     for _t in $(ls "$dir/queue" 2>/dev/null); do _q=${_t#*-}; ! kill -0 "${_q%-*}" 2>/dev/null || waiting=1; done
@@ -128,8 +129,8 @@ memguard() {
     fi
     if [ "$settled" = 1 ] && [ -z "$stopped_now" ]; then
       _p=$(echo "$live" | while read -r p _; do [ ! -e "$paused/$p" ] || { echo "$p"; break; }; done)  # the oldest stopped
-      if [ -n "$_p" ]; then
-        read -r _t0 _kb _ <"$paused/$_p"; _now=$(plat_tree_rss "$_p")
+      if [ -n "$_p" ] && read -r _t0 _kb _ 2>/dev/null <"$paused/$_p" && [ -n "$_kb" ]; then  # the record can vanish meanwhile (job_del, DROP): set -u
+        _now=$(plat_tree_rss "$_p")
         _back=$(awk -v a="$_kb" -v b="$_now" 'BEGIN { d = a - b; printf "%.2f", ((d > 0) ? d : 0) / 1048576 }')  # what must be faulted back from the compressor
         _age=$(awk -v n="$now" -v t="$_t0" 'BEGIN { printf "%d", n - t }')
         if { [ -z "$reason" ] && ! lt "$avail" "$(awk -v f="$floor" -v g="$_back" 'BEGIN { print f + g }')"; } ||
