@@ -5,7 +5,10 @@
   leaning n changes it by (1+e)·v_rel·n/(1+k) (impact.mirror's law: tests/test_steer_aim.py). So the host carries U
   from the release through its aims (each aim's U_out); an unaimed touch keeps it (its plate leans by the level error
   alone: (1+e)·v_rel·θ, ~11 mm/s at 0.09° and 4 m/s). A flight it cannot trace to the release (a ball forgotten and seen
-  again after a touch) has U unknown, not spinless: no U-null, no carry, no θ reading.
+  again after a touch) has U unknown, not spinless: no U-null, no carry, no θ reading. Each aim queues the U after
+  each touch it aims (`u_after`: its own, and a carried one's: U_out2 from n2), applied once the flight after that
+  touch is seen; a tilt leveled before an aimed touch drops that touch's update (an unaimed touch keeps U), one leveled
+  while easing through it leaves U unknown after it (the touch met a tilt no plan holds).
 - θ: after a steered touch, read off the next flight once that is seen as well as Catch needs to plan it (n_min
   frames, σ_vz): θ ← θ + GAIN·(Δv_l/((1+e)·v_rel) − n_cmd − θ), across the slip only. The slip at the touch is
   v − ωr = (1+k)/k·(v − U) (along v only when the ball has no spin); friction acts along it, and the plant's tangential
@@ -26,7 +29,9 @@ class Reading:
     """SteerCatch's U and θ (module doc): its state theta, U, last, learn (catching/steer.py SteerCatch.__init__)."""
 
     theta: np.ndarray
-    U: tuple | None  # (flight resets, from bounce, U)
+    U: tuple | None  # (flight resets, from bounce, U or None: unknown)
+    u_after: list  # [(touch t, (flight resets, bounce after it), U after it or None)] queued by the aim in force
+    aim: tuple | None  # (first contact t, last contact t (the carried one), EARLY)
     last: tuple | None  # (flight phase, v_l, n_cmd, v_rel, U_out, U_in) of the last steered touch
     learn: tuple | None  # the same, its touch behind: θ reads it off the next flight
     flight: Any
@@ -51,6 +56,29 @@ class Reading:
             return
         self.U = (self.flight.resets, 0, np.asarray(est["vel"][:2], float) / (1 + self.ball.k))
 
+    def _advance_u(self, phase: tuple) -> None:
+        """U after each queued touch once its flight is seen (another reset: the queue is void)."""
+        while self.u_after:
+            _, (resets, b), u = self.u_after[0]
+            if resets != phase[0]:
+                self.u_after = []
+            elif phase[1] >= b:
+                self.U = (resets, b, u)
+                self.u_after = self.u_after[1:]
+            else:
+                return
+
+    def _unaim(self, cut: float, end: float) -> None:
+        """The tilt eased to level from cut, flat by end: the U queued after each aimed touch past cut is dropped (the
+        touch comes after the ease: unaimed, U kept) or unknown (it meets the ease: a tilt no plan holds); `last`, the
+        first touch's θ reading, goes only when that touch is still ahead (behind: it met the planned tilt)."""
+        for i, (t, ph, _) in enumerate(self.u_after):
+            if t > cut:
+                self.u_after = self.u_after[:i] + ([(t, ph, None)] if t < end else [])
+                break
+        if self.aim is not None and self.aim[0] > cut:
+            self.last = None
+
     def _u_in(self, phase: tuple) -> np.ndarray | None:
         """U on the flight `phase` (resets, bounces), None: unknown (module doc)."""
         if self.U is not None and self.U[0] == phase[0] and phase[1] >= self.U[1]:
@@ -62,10 +90,9 @@ class Reading:
         plan it: its first estimates still carry the incoming sideways velocity (the filter's bounce is frictionless),
         and read at once they taught θ ≈ GAIN·n_cmd (59 of 78 lost throws learned > 0.5° against a true ≤ 0.09°)."""
         phase = (self.flight.resets, est["bounces"])
-        if self.last and self.last[0] != phase:  # its touch is behind: U is the aim's from the flight after it on
+        self._advance_u(phase)
+        if self.last and self.last[0] != phase:  # its touch is behind: θ reads it off the flight after it
             self.learn, self.last = self.last, None
-            (resets, b), U_out = self.learn[0], self.learn[4]
-            self.U = None if U_out is None else (resets, b + 1, U_out)
         if self.learn is None or est["bounces"] != self.flight.bounces:
             return
         (resets, b), v_l, n_cmd, v_rel, _, U_in = self.learn

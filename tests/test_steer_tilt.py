@@ -17,7 +17,7 @@ HEAVE = Path(25.0, 0.0).cruise(0.5)
 
 def _steer() -> Any:
     c: Any = SteerCatch.__new__(SteerCatch)
-    c.slid, c.xs, c.ys = None, None, None
+    c.slid, c.xs, c.ys, c.u_after, c.aim = None, None, None, [], None
     return c
 
 
