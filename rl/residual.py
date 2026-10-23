@@ -29,7 +29,7 @@ from source.jitcache import fresh
 from .kernels import RING, ball_accel
 from .kf import correct, predict
 from .policy import RLPose, expo
-from .region import ROOT, box as region_box, frame, setpoint, unit
+from .region import ROOT, box as region_box, disk_in, frame, setpoint, shape, unit
 
 fresh(__file__)
 
@@ -87,9 +87,19 @@ def _shift(roll, pitch, yaw, c, k):
     return c[2] - (-sp * c[0] + cp * sr * c[1] + cp * cr * c[2])
 
 
+@numba.njit(cache=True, inline="always")
+def _radial(v):
+    """v's (roll, pitch) (boxes) scaled into the unit disk (rl/shape.py disk_in)."""
+    n = math.hypot(v[3], v[4])
+    if n > 1.0:
+        g = 1.0 / n
+        v[3] *= g
+        v[4] *= g
+
+
 @numba.njit(cache=True, parallel=True, nogil=True)
 def res_ticks(r0, r1, box, base, tick0, per, tick, k, kf_lag, expd, ring, fq, fn, hist, K, ref, c, ctl, st, nx, pose, last,
-              u, charge, log, kfa, mode, fc):
+              u, charge, log, kfa, mode, fc, disk, sp):
     """rl/kernels.py pose_ticks with the Balancer in the tick: frames in, the filter advanced, then the Balancer
     (balance/ctlkernel.py step; without an estimate control.py `_call_py`'s level-off) on the estimate, the setpoint
     clip(u + r·RES_SCALE) into ring (r from r0 to r1 over the step). st (B, 7): a, ie, w, hold; last: its clock (nan:
@@ -98,7 +108,9 @@ def res_ticks(r0, r1, box, base, tick0, per, tick, k, kf_lag, expd, ring, fq, fn
     clips u and the setpoint; 1 also anti-windup (the Balancer's tilt state set to the tilt of its own command u as the
     box clipped it, not the composed setpoint's: the residual stays additive, Silver et al. 2018; balance/ctlkernel.py
     executed); 2 no clip (the host's Balance mode). fc (3,): the region's pivot (rl/region.py frame;
-    0: the pose frame): u and the setpoint are in its coordinates."""
+    0: the pose frame): u and the setpoint are in its coordinates. disk: the region's tilt pair is a disk (rl/shape.py):
+    u's and the setpoint's (roll, pitch) scaled into the unit disk after the per-axis clip (modes 0, 1; rl/shape.py
+    disk_in, the same arithmetic); sp (B, 6): each env's setpoint scratch (boxes)."""
     B, H = r1.shape[0], hist.shape[1]
     x, ok = kfa[0], kfa[3]
     a_cap, w_cap, i_band, i_speed, i_dwell, guard = ctl[0], ctl[1], ctl[2], ctl[3], ctl[4], ctl[5]
@@ -159,16 +171,22 @@ def res_ticks(r0, r1, box, base, tick0, per, tick, k, kf_lag, expd, ring, fq, fn
                 if mode != 2:
                     ui = -1.0 if ui < -1.0 else (1.0 if ui > 1.0 else ui)
                 u[e, i] = ui
-                want = ui + (r0[e, i] + (r1[e, i] - r0[e, i]) * f) * RES_SCALE
-                sp = want if mode == 2 else (-1.0 if want < -1.0 else (1.0 if want > 1.0 else want))
-                charge[e] += abs(want - sp) / per
-                ring[e, ti % RING, i] = base[i] + sp * box[i]
-                if i == 3:
-                    ex_r, aw_r = sp * box[i], ui * box[i]
-                elif i == 4:
-                    ex_p, aw_p = sp * box[i], ui * box[i]
-                elif i == 5:
-                    ex_y = sp * box[i]
+            if disk and mode != 2:
+                _radial(u[e])
+            for i in range(6):
+                want = u[e, i] + (r0[e, i] + (r1[e, i] - r0[e, i]) * f) * RES_SCALE
+                sp[e, i] = want if mode == 2 else (-1.0 if want < -1.0 else (1.0 if want > 1.0 else want))
+                if not disk:
+                    charge[e] += abs(want - sp[e, i]) / per
+            if disk and mode != 2:
+                _radial(sp[e])
+            for i in range(6):
+                if disk:  # the cut, per axis, after the disk's (the box's: summed above, in the same order as before)
+                    charge[e] += abs(u[e, i] + (r0[e, i] + (r1[e, i] - r0[e, i]) * f) * RES_SCALE - sp[e, i]) / per
+                ring[e, ti % RING, i] = base[i] + sp[e, i] * box[i]
+            ex_r, aw_r = sp[e, 3] * box[3], u[e, 3] * box[3]
+            ex_p, aw_p = sp[e, 4] * box[4], u[e, 4] * box[4]
+            ex_y = sp[e, 5] * box[5]
             if piv:  # the setpoint's translation in the pose frame: + (I − R)·c at its rotation
                 for i in range(3):
                     ring[e, ti % RING, i] += _shift(ex_r, ex_p, ex_y, fc, i)
@@ -184,7 +202,7 @@ class Residual:
 
     def __init__(self, env):
         bal = balancer(env.law, env.action)
-        self.mode, self.fc = MODE[env.action], np.array(frame())
+        self.mode, self.fc, self.disk = MODE[env.action], np.array(frame()), shape() == "disk"
         s = bal.spec
         self.env, self.ref, self.c, self.w_cap = env, bal.r, bal.c, bal.w_cap
         self.ctl = np.array([bal.a_cap, bal.w_cap, s.i_band, s.i_speed, s.i_dwell, s.guard, s.allow, s.lift, s.s_min,
@@ -193,6 +211,7 @@ class Residual:
         self.K = np.tile(bal.K, (B, 1))  # the LQR's in every env (rl/gain.py sets its own per env)
         self.st, self.nx, self.pose, self.last = np.zeros((B, 7)), np.zeros((B, 7)), np.zeros((B, 6)), np.full(B, np.nan)
         self.r, self.u, self.charge, self.log = np.zeros((B, 6)), np.zeros((B, 6)), np.zeros(B), np.zeros((B, env.per, 7))
+        self.sp = np.zeros((B, 6))
 
     def reset(self, idx) -> None:
         self.st[idx], self.last[idx], self.r[idx], self.u[idx] = 0.0, np.nan, 0.0, 0.0
@@ -205,7 +224,7 @@ class Residual:
         a = np.ascontiguousarray(a, float)
         res_ticks(self.r if e.foh else a, a, e.box, e.base, e.tick0, e.per, e.tick, float(e.ball.k), float(e.law["kf_lag"]),
                   e.expd, e.ring, e.fq, e.fn, e.hist, self.K, self.ref, self.c, self.ctl, self.st, self.nx, self.pose,
-                  self.last, self.u, self.charge, self.log, e.kf.args(), self.mode, self.fc)
+                  self.last, self.u, self.charge, self.log, e.kf.args(), self.mode, self.fc, self.disk, self.sp)
         self.r = a.copy()
         return self.charge.copy()
 
@@ -242,7 +261,7 @@ class RLResidual(RLPose):
             a = expo(self.actor(self.obs(t, est).astype(np.float64))[0], self.actor.expo)
             self.acts[:-1], self.acts[-1] = self.acts[1:], a
             self.r0, self.r1 = (self.r1 if self.actor.hold == "foh" else a), a
-        self.u = np.clip(unit(self.bal(t, est)), -1.0, 1.0)
+        self.u = disk_in(np.clip(unit(self.bal(t, est)), -1.0, 1.0))  # res_ticks's u (a disk's: scaled into it)
         self.target = setpoint(compose(self.u, self.r0 + (self.r1 - self.r0) * ((j + 1) / self.per)))
         if est["ok"]:  # anti-windup (res_aw; a no-op otherwise): its own command's tilt as the box let it through
             b = region_box()

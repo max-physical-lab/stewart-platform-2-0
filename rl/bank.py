@@ -34,7 +34,7 @@ from .disturb import Levels, draw, series
 from .dr import DRSpec
 from .oracle import Authority, Ball, causal, grid, solve
 from .pool import pool
-from .region import box
+from .region import box, shape
 
 OUT = L.LAW.parent / "bank.npz"
 HERE = Path(__file__).resolve().parent
@@ -62,7 +62,7 @@ def authority(law: dict, dr: DRSpec = DRSpec()) -> Authority:
 
     b = box()
     return Authority(cap=xy(b, 4, 3), W=xy(rate, 4, 3), Wdot=xy(acc, 4, 3), P=xy(b, 0, 1), V=xy(rate, 0, 1, 1e3),
-                     A=xy(acc, 0, 1, 1e3))
+                     A=xy(acc, 0, 1, 1e3), disk=shape() == "disk")
 
 
 def ball_of(law: dict) -> Ball:

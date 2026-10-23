@@ -42,6 +42,7 @@ from pathlib import Path
 import numpy as np
 
 from .coords import frame, from_pose, shift as shift, to_pose  # the region's coordinates (re-exported)
+from .shape import disk_in, extent, shape as shape, shape_of  # the region's shape (re-exported)
 
 ROOT = Path(__file__).resolve().parent.parent
 INTERIM = np.array([12.0, 12.0, 8.0, 8.0, 8.0, 6.0])  # ± about home
@@ -74,6 +75,10 @@ def certified(path: Path | None = None) -> np.ndarray:
         raise RuntimeError(f"{path.name}: certified on wall {d.get('wall')!r}, own {d.get('own')!r}: the shield needs the fast "
                            "wall's box with each pose's own error ball (space.boxrun's default)")
     half = np.zeros(6)
+    if d.get("kind") == "disk":  # space/disk.py: the tilt pair one radius Θ (rl/shape.py), the others its half
+        half[[0, 1, 2, 5]] = [d["half"][a] for a in ("x", "y", "z", "yaw")]
+        half[3:5] = d["theta"]
+        return half
     for ax, lo, hi in zip(d["axes"], d["lo"], d["hi"]):
         half[POSE.index(ax)] = min(-lo, hi)
     return half
@@ -167,6 +172,8 @@ def box() -> np.ndarray:
 @functools.cache
 def _box(k: str, path: str, env: str) -> np.ndarray:
     out = _cert(k, path) * _shrink(k, path, env)
+    if shape_of(k, path) == "disk" and out[3] != out[4]:
+        raise RuntimeError(f"{Path(path).name}: a disk's roll and pitch are one radius: SHRINK {_shrink(k, path, env).tolist()}")
     out.flags.writeable = False
     return out
 
@@ -197,14 +204,14 @@ def unit(x: np.ndarray) -> np.ndarray:
 
 
 def setpoint(a: np.ndarray) -> np.ndarray:
-    """The pose offset (mm, deg) of a setpoint a in boxes (unit's inverse inside the box)."""
-    return to_pose(np.asarray(a, float) * box())
+    """The pose offset (mm, deg) of a setpoint a in boxes (unit's inverse inside the box; a disk's tilt pair scaled into it)."""
+    return to_pose(disk_in(a) * box())
 
 
 def over(x: np.ndarray) -> np.ndarray:
     """(..., 6) how far pose offsets x are outside the certified region, in boxes per axis (0 inside)."""
     b = box()
-    return np.maximum(np.abs(from_pose(x)) - cert(), 0.0) / np.where(b > 0, b, np.inf)
+    return np.maximum(extent(from_pose(x)) - cert(), 0.0) / np.where(b > 0, b, np.inf)
 
 
 def targets(half: np.ndarray, n_random: int, rng: np.random.Generator) -> np.ndarray:

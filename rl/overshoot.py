@@ -32,7 +32,7 @@ from .cascade import constants
 from .dr import DRSpec, episode
 from .drivekern import RING, drive, frame, no_reads
 from .model import POSE_OF_JOINT, SI, SUBSTEPS
-from .region import DELTA_BOX, box, cert, certified_path, from_pose, setpoint, shrink, shrink_path, unit
+from .region import DELTA_BOX, box, cert, certified_path, extent, from_pose, setpoint, shrink, shrink_path, unit
 
 POLICY_HZ = 100
 OUT = L.LAW.parent / "overshoot.json"
@@ -86,7 +86,7 @@ def measure(law: dict, envs: int = 256, seconds: float = 10.0, seed: int = 0, ho
         tick0 += per
         plate = np.empty((envs, per * SUBSTEPS, 6))  # every substep's (the plate's trackers' targets), pose order (mm, deg)
         plate[..., POSE_OF_JOINT] = out[..., :6] / SI[POSE_OF_JOINT]
-        worst = np.maximum(worst, np.abs(from_pose(plate - base)).max(1))  # in the region's coordinates
+        worst = np.maximum(worst, extent(from_pose(plate - base)).max(1))  # in the region's coordinates (a disk: its radius)
     ratio = worst.max(0) / np.where(C > 0, C, np.inf)
     over = worst.max(0) / np.where(B > 0, B, np.inf)
     return {"cert": C.tolist(), "shrink": shrink().tolist(), "box": B.tolist(), "plate_max": worst.max(0).round(3).tolist(),

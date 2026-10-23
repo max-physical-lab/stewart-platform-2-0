@@ -6,7 +6,8 @@ In the plate frame a ball rolling without slip (I = k·m·r²) on a plate tilted
 translating with acceleration a_p obeys (m(1+k)·ẍ = −m·g_eff·n − m·a_p + F, the friction f = −k·m·ẍ):
     ẍ = (−g_eff·n − a_p)/(1 + k) + a_d,    g_eff = g − F_z/m,    a_d = F_h/(m(1+k))   (rl/disturb.py's units)
 - tilt: n integrates its rate w, |w| ≤ W, |Δw| ≤ Ẇ·DT, |n| ≤ sin(cap), each per axis (x, y) (n_x tilts about
-  pitch, n_y about roll: the action box's per axis);
+  pitch, n_y about roll: the action box's per axis); a disk region (Authority.disk): |n| ≤ sin(cap) together too
+  (a K_TILT-gon around it, optimistic as the others);
 - translation: p, ṗ, a_p, |p| ≤ P, |ṗ| ≤ V, |a_p| ≤ A per axis (the region's box and the drives' limits);
 - an impulse Δv at the ball's centre (the env's: m·Δv over one substep, rl/forcing.py) makes it slide, and friction
   turns it into rolling at Δv/(1 + k) (the angular momentum about the contact point): the plan sees Δv/(1 + k)
@@ -37,17 +38,16 @@ m < 0: infeasible (no plate motion keeps the ball on). Units: mm, s; n unitless.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 import numpy as np
 from scipy.optimize import linprog
 from scipy.sparse import coo_matrix
 
+from .authority import Authority, Ball  # re-exported: rl/bank.py, tests
 from .hop import flights as hop_flights
 
 G = 9806.65  # mm/s²
 DT = 0.02  # s: the oracle's grid (the levels are averaged onto it from rl/disturb.py `series`)
-K_DISC, K_SET = 32, 16
+K_DISC, K_SET, K_TILT = 32, 16, 16  # the rim's, the no-slip disc's and a disk region's tilt polygons
 METHOD = "highs"  # scipy linprog's HiGHS method (docs/rl.md: the A/B)
 TIME_LIMIT = 60.0  # s per LP (a piece solves in well under 1 s): past it the simplex is cycling (2026-10-22: one 10k-bank level
 #   ran 2.4 h in HiGHS's dual simplex pricing); the LP is then solved by FALLBACK (the label: the tie-break makes it unique)
@@ -57,29 +57,6 @@ EPS = 1e-6  # per mm·step: the tie-break toward rest (docstring); 0 turns it of
 # HiGHS's 1e-7 dual tolerance (a cost below it is never optimized: the tie stays the solver's)
 HANDOVER = (("x", 0, 100.0), ("v", 0, 10.0), ("p", 0, 100.0), ("q", 0, 10.0), ("n", 0, 1e4), ("w", -1, 1e4 * DT))
 SLIP = 1.0  # mm of margin per mm/s² of slip: the ball slides only where nothing else keeps it held
-
-
-@dataclass(frozen=True)
-class Authority:
-    cap: tuple[float, float]  # deg: the tilt the action box allows about home, per axis (x: pitch, y: roll)
-    W: tuple[float, float]  # 1/s: |ṅ| per axis
-    Wdot: tuple[float, float]  # 1/s²
-    P: tuple[float, float]  # mm: translation per axis (x, y)
-    V: tuple[float, float]  # mm/s
-    A: tuple[float, float]  # mm/s²
-
-    @classmethod
-    def iso(cls, cap: float, W: float, Wdot: float, P: float, V: float, A: float) -> Authority:
-        """The same bound on both axes."""
-        return cls((cap, cap), (W, W), (Wdot, Wdot), (P, P), (V, V), (A, A))
-
-
-@dataclass(frozen=True)
-class Ball:
-    k: float = 0.4
-    mu: float = 0.4
-    R: float = 140.0  # mm: the plate's radius (where the ball leaves it)
-    e: float = 0.8  # restitution on the plate (balance/ball.py): a hop is a train of bounces τ0·(1 + e + e² …)
 
 
 def _ties(b: int) -> list[tuple[str, int, int, float]]:
@@ -197,6 +174,10 @@ def solve(acc: np.ndarray, kick: np.ndarray, x0, v0, au: Authority, ball: Ball, 
     for t in range(1, T + 1):
         for a in th:
             le([(ix("x", t, 0), np.cos(a)), (ix("x", t, 1), np.sin(a)), (im, 1.0)], ball.R)  # apothem R − m: around
+    if au.disk:  # the region's tilt disk (n at step 0 is the given start): a K_TILT-gon of apothem sin(cap), around
+        for t in range(1, T + 1):
+            for a in 2 * np.pi * np.arange(K_TILT) / K_TILT:
+                le([(ix("n", t, 0), np.cos(a)), (ix("n", t, 1), np.sin(a))], float(np.sin(np.radians(au.cap[0]))))
     ts = 2 * np.pi * np.arange(K_SET) / K_SET
     for j in range(2):
         for t in range(T):

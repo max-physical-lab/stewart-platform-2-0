@@ -233,7 +233,8 @@ def test_the_level_that_hung_the_10k_bank_labels(monkeypatch):
 
     z = np.load(Path(__file__).parent / "fixtures" / "oracle_hang.npz")
     lv = Levels(**{k: z[f"lv_{k}"] for k in Levels.__dataclass_fields__})
-    au = Authority(**{k: tuple(z[f"au_{k}"].tolist()) for k in Authority.__dataclass_fields__})
+    cap, W, Wdot, P, V, A = (tuple(z[f"au_{k}"].tolist()) for k in ("cap", "W", "Wdot", "P", "V", "A"))
+    au = Authority(cap, W, Wdot, P, V, A)  # a box's (disk False)
     ball = Ball(**{k: float(z[f"ball_{k}"]) for k in ("k", "mu", "R")})
     monkeypatch.setattr(oracle, "TIME_LIMIT", 5.0)
     assert np.isfinite(label_levels(lv, au, ball, DURATION)).all()
