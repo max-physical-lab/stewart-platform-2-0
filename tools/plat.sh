@@ -13,6 +13,12 @@
 #                        not level 2 = warn: it holds for hours on a full compressor with 0 swapouts — 10-23 it blocked a 1 GB job 35 min;
 #                        Linux: PSI memory some avg10 ≥ 10, else pswpout in 1 s); plat_availgb misses it (2026-10-23: 3 GB "available"
 #                        while oscar thrashed, 3.9 GB swap, load 90, CPU 38 % idle); SP2_PLAT_SWAPPING=0|1 or SP2_PLAT_SWAPPING_FILE overrides it (tests)
+#   plat_swapused        MB of swap in use (macOS vm.swapusage, Linux SwapTotal − SwapFree); SP2_PLAT_SWAPUSED_MB or SP2_PLAT_SWAPUSED_FILE overrides it (tests)
+#   plat_now             epoch seconds with milliseconds (macOS date has no %N)
+#   plat_pstart <pid>    the process's start time as one word (empty: gone, or a zombie): with the pid it names one process, a recycled pid does not match
+#   plat_tree <pid>      the descendants of <pid> (not itself), parents before children: "pid rss_kb" lines (ps -axo, the same flags on both)
+#   plat_tree_rss <pid>  KB resident of <pid> and its descendants, summed (a shared page counts in each process: over, never under);
+#                        SP2_PLAT_RSS_FILE ("<pid> <kb>" lines, read at each call) overrides a pid it names (tests). What tools/lane-mem.sh charges a running job.
 #   plat_laneslots       tools/lane.sh's half-GB slots here: 2·(RAM GB − SP2_LANE_RESERVE, default 4), at least 2
 #   plat_loadavg         the 1-minute load average
 #   plat_mtime <file>    modification time, epoch seconds (0: missing)
@@ -64,6 +70,29 @@ plat_swapping() {  # paging now (see the header): a gate on "available" alone ad
     _a=$(awk '/^pswpout/ { print $2 }' /proc/vmstat); sleep 1; _b=$(awk '/^pswpout/ { print $2 }' /proc/vmstat)
   fi
   [ $((${_b:-0} - ${_a:-0})) -ge "$_t" ] && echo 1 || echo 0
+}
+plat_swapused() {  # MB of swap in use: the watchdog (tools/lane-mem.sh) reads its growth, not the level
+  if [ -n "${SP2_PLAT_SWAPUSED_FILE:-}" ] && [ -r "$SP2_PLAT_SWAPUSED_FILE" ]; then cat "$SP2_PLAT_SWAPUSED_FILE"; return; fi
+  if [ -n "${SP2_PLAT_SWAPUSED_MB:-}" ]; then echo "$SP2_PLAT_SWAPUSED_MB"; return; fi
+  if [ "$_plat" = darwin ]; then  # total = 2048.00M  used = 1130.25M  free = 917.75M  (encrypted)
+    sysctl -n vm.swapusage | awk '{ for (i = 1; i < NF; i++) if ($i == "used") { v = $(i + 2) + 0; if ($(i + 2) ~ /G$/) v *= 1024; printf "%.0f\n", v; exit } }'
+  else awk '/^SwapTotal:/ { t = $2 } /^SwapFree:/ { f = $2 } END { printf "%.0f\n", (t - f) / 1024 }' /proc/meminfo; fi
+}
+plat_now() { perl -MTime::HiRes=time -e 'printf "%.3f\n", time'; }
+plat_pstart() {  # a zombie (killed, its parent has not waited) is gone: it holds no memory and no children
+  ps -o stat=,lstart= -p "$1" 2>/dev/null | awk '$1 !~ /^Z/ { $1 = ""; gsub(/ +/, "_"); print }'
+}
+plat_tree() {  # breadth first from <pid>: a parent before its children (a stop or a continue goes down the tree)
+  ps -axo pid=,ppid=,rss= | awk -v root="$1" '
+    { kid[$2] = kid[$2] " " $1; rss[$1] = $3 }
+    END { q[0] = root; h = 0; t = 1
+      while (h < t) { n = split(kid[q[h++]], c, " "); for (i = 1; i <= n; i++) { q[t++] = c[i]; print c[i], rss[c[i]] } } }'
+}
+plat_tree_rss() {
+  if [ -n "${SP2_PLAT_RSS_FILE:-}" ] && [ -r "$SP2_PLAT_RSS_FILE" ]; then
+    _k=$(awk -v p="$1" '$1 == p { print $2; exit }' "$SP2_PLAT_RSS_FILE"); [ -z "$_k" ] || { echo "$_k"; return; }
+  fi
+  { ps -o rss= -p "$1" 2>/dev/null; plat_tree "$1" | awk '{ print $2 }'; } | awk '{ s += $1 } END { print s + 0 }'
 }
 plat_laneslots() {  # the lane's half-GB slots (tools/lane.sh): 2·(RAM − SP2_LANE_RESERVE GB, default 4), at least 2
   awk -v m="$(plat_memgb)" -v r="${SP2_LANE_RESERVE:-4}" 'BEGIN { x = int(2 * (m - r)); print (x < 2) ? 2 : x }'
