@@ -10,12 +10,15 @@ Every value but size and mass is ASSUMED until measured on the real plate
   bouncy ball's contact rings faster than the 1e-4 s step can follow (a
   ping-pong ball gains energy on every bounce). On the servo-held plate the
   heavier golf ball rebounds a little lower (the plate gives); tests measure it.
-- sliding friction μ and tangential restitution e_x (the impact map, balance/impact.py: e_x = −(contact-point
+- kinetic friction μ and tangential restitution e_x (the impact map, balance/impact.py: e_x = −(contact-point
   slip out)/(slip in) of a ball that grips): golf μ 0.18, e_x 0.1 (Cross, Am. J. Phys. 70, 1093 (2002):
   golf ball on polished granite, μ the mean of sliding bounces, e_x "about 0.1 when the ball grips");
   ping-pong μ 0.25, e_x 0 (the table law of Nakashima et al., JSME 2010, used by Conti et al.,
   arXiv:2606.28805 (2026): μ 0.25, grip to rolling). The plate is PMMA, not granite or a table: ASSUMED alike
-  (hard, smooth). Rolling needs μ ≥ k/(1+k)·tan θ: 0.08 golf, 0.11 ping-pong at 15°.
+  (hard, smooth). Static friction μ_s (MuJoCo's contact friction: the rolling ball's grip, ≥ μ): placeholder 0.4.
+  MuJoCo has one coefficient, so a ball skidding in sustained contact (a flick) slides at μ_s, not μ. Rolling
+  needs μ_s ≥ k/(1+k)·tan θ: 0.08 golf, 0.11 ping-pong at 15°; the balancer's jolts need more (at μ_s 0.18 golf
+  micro-slips past multirate REST_S: 20× the fine steps, +6 % a Balance tick).
 - rolling friction (m: resisting torque = coefficient × normal force) and
   torsional friction (m): coast-down and spin-down on the level plate.
 - drag: ½ρ·Cd·A·|v|·v with Cd 0.47 (smooth sphere, Re 10³–10⁵); a ping-pong
@@ -50,8 +53,9 @@ class Ball:
     mass: float  # kg
     k: float  # I = k·m·r²
     restitution: float
-    mu: float = 0.4
+    mu: float = 0.4  # kinetic: the impact map's (balance/impact.py)
     ex: float = 0.0  # tangential restitution of a gripping impact (balance/impact.py)
+    mu_s: float = 0.4  # static: MuJoCo's contact friction (rolling, resting)
     roll: float = 2e-5  # m; rolling resistance coefficient = roll / radius
     spin: float = 1e-4  # m
     cd: float = 0.47
@@ -98,7 +102,7 @@ def add_ball(spec: mujoco.MjSpec, ball: Ball) -> None:
     body.add_freejoint(name="ball")
     body.add_geom(name="ball", type=mujoco.mjtGeom.mjGEOM_SPHERE, size=[ball.radius, 0, 0],
                   contype=0, conaffinity=0, condim=CONDIM, priority=1,  # its friction, condim and solref win
-                  friction=[ball.mu, ball.spin, ball.roll],
+                  friction=[ball.mu_s, ball.spin, ball.roll],
                   solref=[-CONTACT_W ** 2, -2 * damping_ratio(ball.restitution) * CONTACT_W], solimp=SOLIMP,
                   rgba=[1.0, 0.55, 0.1, 1])
 
