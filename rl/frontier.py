@@ -164,8 +164,8 @@ def main(argv=None) -> None:
         key = name or "gain"
         if key in pols or key in ("lqr", "lqr_native", "lqr_cone", "hold"):
             raise SystemExit(f"gains name {key!r} is taken: name it (--gains NAME=PATH)")
-        K = load_gains(Path(path), law)
-        pols[key] = (lambda env, K=K: Gains(env, [K]), RES_LQR)
+        K, C = load_gains(Path(path), law)
+        pols[key] = (lambda env, K=K, C=C: Gains(env, [K], ctl=[C]), RES_LQR)
     if a.lqr:
         from .baselines import LQR
         pols["lqr"] = (LQR, {})
