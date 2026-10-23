@@ -136,7 +136,7 @@ CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（假設 ±25
 | [`docs/catching.md`](docs/catching.md) | Catch 模式 |
 | [`docs/catching-frontier.md`](docs/catching-frontier.md) | Catch 的前緣：可接集合、綁住它的（水平誤差、飽和）、側滑與轉向、配對 Monte Carlo 的數字 |
 | [`docs/return.md`](docs/return.md) | Return 模式：撞擊律、打擊面、規劃器 |
-| [`docs/rl.md`](docs/rl.md) | RL 管線：模型、擬合鏈（sysid → refit → 訓練）、PPO、全機評估、吞吐量 |
+| [`docs/rl.md`](docs/rl.md) | RL 第一輪（Balance）結論：為何不贏 LQR、傾斜上限與安全餘量、可重用的驅動模型／oracle／基準 |
 | [`docs/impulse-singularity.md`](docs/impulse-singularity.md) | 錘擊響應、驅動器模態、失效門檻、Type-2 奇異地圖與建議的條件邊際 |
 | [`docs/workflow.md`](docs/workflow.md) | 指令全說明、合併閘、預覽、CAD 更新 |
 | [`docs/compute.md`](docs/compute.md) | lane、雲端、cloud-batch、rtf.sh、felix 歷史 |
