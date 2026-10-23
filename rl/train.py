@@ -68,7 +68,7 @@ class Loop:
         self.lqrn: dict | None = None  # the LQR at its native rate (rl/frontier.py RES_LQR): the headline's (the strongest)
         self.env_kw = {"action": cfg.get("action", "pose"), "tilt": cfg.get("tilt"), "hold": cfg.get("hold", "zoh"),
                        "policy_hz": cfg.get("policy_hz", 100), "enc": cfg.get("enc", True),
-                       "expo": cfg.get("expo", 1.0), "obs_bias": cfg.get("obs_bias", True), "pivot_frame": cfg.get("pivot_frame", False)}
+                       "obs_bias": cfg.get("obs_bias", True), "pivot_frame": cfg.get("pivot_frame", False)}
         self.drng = np.random.default_rng(0)  # diagnostics' subsample only (not part of the run's state)
 
     def state(self, model) -> dict:
@@ -104,7 +104,7 @@ class Loop:
 
     def frontier(self, model) -> None:
         act = Actor(*actor_weights(model), law=self.law["inputs"], hz=self.env.hz, hold=self.env_kw["hold"], enc=self.env_kw["enc"],
-                    action=self.env_kw["action"], tilt=self.env_kw["tilt"], expo=self.env_kw["expo"],
+                    action=self.env_kw["action"], tilt=self.env_kw["tilt"],
                     obs_bias=self.env_kw["obs_bias"], pivot=self.env.pivot if self.env_kw["pivot_frame"] else None)
         srv = frontier_run(lambda env: act, self.ev, self.law, self.cfg["threads"], self.cfg["eval_envs"], **self.env_kw)
         c = report(self.ev_mc, srv.result, self.ev_fam)
@@ -179,7 +179,7 @@ def main(argv=None) -> None:
     env = PoseEnv(cfg["envs"], law, seed=cfg["seed"], nthread=cfg["threads"], episode_s=cfg["episode_s"], teacher=teacher,
                   action=cfg.get("action", "pose"), tilt=cfg.get("tilt"), hold=cfg.get("hold", "zoh"),
                   policy_hz=cfg.get("policy_hz", 100), reward=cfg.get("reward"),
-                  enc=cfg.get("enc", True), expo=cfg.get("expo", 1.0), obs_bias=cfg.get("obs_bias", True),
+                  enc=cfg.get("enc", True), obs_bias=cfg.get("obs_bias", True),
                   pivot_frame=cfg.get("pivot_frame", False))
     vec = Vec(env)
     loop = Loop(run, cfg, env, vec, teacher, law, lv.take(ei), m[ei, 1], lv.family[ei])

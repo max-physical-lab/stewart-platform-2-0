@@ -52,7 +52,7 @@ def test_an_actor_carries_its_env_and_the_delta_family_deploys_off_the_reads(tmp
     a = Actor([(np.zeros((6, 70)), np.zeros(6))], law=law["inputs"], hz=200, hold="foh", enc=False, action="delta")
     a.save(tmp_path / "a.json")
     kw = Actor.load(tmp_path / "a.json").env_kw()
-    assert kw == {"action": "delta", "tilt": None, "hold": "foh", "policy_hz": 200, "enc": False, "expo": 1.0,
+    assert kw == {"action": "delta", "tilt": None, "hold": "foh", "policy_hz": 200, "enc": False,
                   "obs_bias": True, "pivot_frame": False}
     with pytest.raises(RuntimeError, match="pose and delta"):
         RLPose(Actor([(np.zeros((6, 70)), np.zeros(6))], law=law["inputs"], action="rate"), 800.0, law)
@@ -89,20 +89,6 @@ def test_std_anneal_is_linear_then_held():
     for t, want in ((0, 0.25), (15_000_000, 0.14), (30_000_000, 0.03), (60_000_000, 0.03)):
         anneal_std(P, (0.25, 0.03, 30e6), t)
         assert np.allclose(P.log_std.exp().detach().numpy(), want)
-
-
-def test_expo_maps_the_action_and_deploys_the_same():
-    from rl.policy import Actor, RLPose, expo
-    from rl.region import box
-
-    BOX = box()
-
-    a = np.array([-1.0, -0.5, 0.0, 0.25, 0.5, 1.0])
-    np.testing.assert_allclose(expo(a, 2.0), [-1.0, -0.25, 0.0, 0.0625, 0.25, 1.0])
-    assert expo(a, 1.0) is a
-    law = json.loads((Path(__file__).parent / "rl_law.json").read_text())
-    pol = RLPose(Actor([(np.zeros((6, 70)), a)], law=law["inputs"], action="pose", enc=False, expo=3.0), 800.0, law)
-    np.testing.assert_allclose(pol(0.0, {"ok": False}), expo(a, 3.0) * BOX)
 
 
 def sd(policy, x):

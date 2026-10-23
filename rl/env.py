@@ -31,7 +31,6 @@ from mujoco import rollout  # pyright: ignore[reportAttributeAccessIssue]  # the
 from balance.camera import Camera
 
 from . import law as L, obs as O, pivot
-from .policy import expo
 from .cascade import constants
 from .disturb import Levels
 from .dr import DRSpec, adr, episode, episode_each, physics
@@ -57,7 +56,7 @@ class PoseEnv(gym.vector.VectorEnv):
     def __init__(self, num_envs: int = 64, law: dict | None = None, dr: DRSpec = DRSpec(), seed: int = 0, nthread: int = 1,
                  episode_s: float = EPISODE, teacher=None, action: str = "pose", tilt: dict | None = None,
                  hold: str = "zoh", policy_hz: int = POLICY_HZ, reward: dict | None = None, enc: bool = True,
-                 expo: float = 1.0, obs_bias: bool = True, pivot_frame: bool = False):
+                 obs_bias: bool = True, pivot_frame: bool = False):
         """action "rate": a moves the held setpoint by a·RATE_BOX/POLICY_HZ boxes a step (clipped to the box; the executed action = the
         setpoint / BOX); "delta": the setpoint is the encoders' pose (rl/encoder.py, as the host has it) + a·DELTA_BOX boxes (clipped
         likewise); "tilt": the named ablation (rl/tilt.py: a 2-D tilt rate about the ball's pivot, integrated every tick with its
@@ -118,7 +117,7 @@ class PoseEnv(gym.vector.VectorEnv):
         self.single_observation_space = gym.spaces.Box(-np.inf, np.inf, (O.ACTOR + O.CRITIC,), np.float32)
         self.action = action
         self.held, self.sp = np.zeros((B, 6)), np.tile(self.base, (B, 1))  # sp: the last setpoint (the hold's start)
-        self.expo, self.obs_bias = float(expo), obs_bias  # obs_bias False: the filter's bias channel zeroed (an ablation)
+        self.obs_bias = obs_bias  # obs_bias False: the filter's bias channel zeroed (an ablation)
         self.pivot_frame, self.pivot = pivot_frame, pivot.of_law(lw)  # rl/pivot.py
         if (pivot_frame and action != "delta") or (action in RES_FAMILIES and enc):  # rl/pivot.py; rl/obs.py aux: the enc slot
             raise ValueError(f"the pivot frame is the delta family's, not {action!r}; the residual sees no encoders")
@@ -189,9 +188,8 @@ class PoseEnv(gym.vector.VectorEnv):
         raw = np.asarray(actions, float)
         if not np.isfinite(raw).all():
             raise ValueError(f"non-finite actions in envs {np.flatnonzero(~np.isfinite(raw).all(1)).tolist()}")
-        inside = np.clip(raw, -1.0, 1.0)
-        clip = np.abs(raw - inside).sum(1)  # what the shield cut (every family pays it; not the expo curve's reshaping)
-        a = expo(inside, self.expo)  # the action's expo curve (rl/policy.py; 1: none)
+        a = np.clip(raw, -1.0, 1.0)
+        clip = np.abs(raw - a).sum(1)  # what the shield cut (every family pays it)
         B, c = self.num_envs, self.c
         if self.action == "tilt":
             from .tilt import host_ticks

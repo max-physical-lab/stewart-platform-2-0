@@ -63,9 +63,9 @@ def test_run_resume_refuses_other_stamps(tmp_path):
         Run(tmp_path / "r", None, {"law": "L1", "bank": "B2"})
 
 
-def test_expo_is_not_a_shield_cut():
-    """An action inside the box costs no shield, whatever its expo curve."""
-    e = PoseEnv(num_envs=4, law=LAW, dr=DRSpec(on=False), seed=0, teacher=Fixed(0.0), expo=2.0)
+def test_an_action_inside_the_box_is_not_a_shield_cut():
+    """An action inside the box costs no shield."""
+    e = PoseEnv(num_envs=4, law=LAW, dr=DRSpec(on=False), seed=0, teacher=Fixed(0.0))
     e.reset(seed=0)
     rng = np.random.default_rng(0)
     for _ in range(10):
