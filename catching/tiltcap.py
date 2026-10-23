@@ -18,6 +18,7 @@ import numpy as np
 from .machine import assets
 from .tiltreach import VERSION
 
+TOL = 0.05  # deg past the cap let through: ρ·0.05° = 0.13 mm of the error ball's 1.5 (a ramp's tail on a 0 node)
 _T: list = [None, None]  # (the motion space it was read from, its arrays and lists)
 
 
@@ -31,7 +32,7 @@ def _table() -> dict:
                                f"catching.tiltreach` (npm run space's step)")
         cap = np.asarray(t["cap"], float)
         _T[:] = [ms, {"z": np.asarray(t["z"], float), "az": np.asarray(t["az"], float), "d": np.asarray(t["d"], float),
-                      "cap": cap, "S": int(t["sectors"]), "lists": (list(t["z"]), cap.tolist()), "dl": [float(x) for x in t["d"]]}]
+                      "cap": cap, "any": cap.min(axis=3, keepdims=True), "S": int(t["sectors"]), "lists": (list(t["z"]), cap.tolist()), "dl": [float(x) for x in t["d"]], "top": float(t["cap_max"]) - 1e-9}]
     return _T[1]
 
 
@@ -42,11 +43,13 @@ def lean(poses: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return np.degrees(np.arcsin(np.minimum(np.hypot(n0, n1), 1.0))), np.arctan2(n1, n0)
 
 
-def caps(poses) -> np.ndarray:
-    """deg: the certified tilt at each pose (n × 6, or one pose) toward its own push."""
+def caps(poses, sector: int | None = None) -> np.ndarray:
+    """deg: the certified tilt at each pose (n × 6, or one pose) toward its own push (or toward push sector `sector`;
+    −1: toward any, the least sector)."""
     T = _table()
     poses = np.atleast_2d(np.asarray(poses, float))
-    zs, azs, ds, cap, S = T["z"], T["az"], T["d"], T["cap"], T["S"]
+    zs, azs, ds, S = T["z"], T["az"], T["d"], T["S"]
+    cap = T["any"] if sector == -1 else T["cap"]
     z, d = poses[:, 2], np.hypot(poses[:, 0], poses[:, 1])
     az = np.degrees(np.arctan2(poses[:, 1], poses[:, 0])) % 360.0
     _, phi = lean(poses)
@@ -54,7 +57,7 @@ def caps(poses) -> np.ndarray:
     j = (az // (azs[1] - azs[0])).astype(int) % len(azs)
     k0 = np.clip(np.searchsorted(ds, d, side="right") - 1, 0, len(ds) - 1)
     k1 = np.minimum(k0 + (d > ds[k0]), len(ds) - 1)
-    s = (np.floor(phi / (2 * math.pi / S)).astype(int)) % S
+    s = (np.floor(phi / (2 * math.pi / S)).astype(int)) % S if sector is None else np.full(len(poses), max(sector, 0))
     out = np.full(len(poses), np.inf)
     for k in (k0, k1):
         for a in (i, i + 1):
@@ -83,6 +86,16 @@ def cap1(pose) -> float:
     return min(cap[a][b][k][s] for a in (i, i + 1) for b in (j, (j + 1) % na) for k in (k0, k1))
 
 
+def top() -> float:
+    """deg: the table's ceiling (cap_max, less a hair): a cap there is "at least", not a bound."""
+    return float(_table()["top"])
+
+
+def cap_any(poses) -> np.ndarray:
+    """deg: the certified tilt at each pose toward any push (the least sector: the glide's Balance tilts any way)."""
+    return caps(poses, -1)
+
+
 def lean1(pose) -> float:
     """θ deg of one pose (plain Python)."""
     r, p = math.radians(pose[3]), math.radians(pose[4])
@@ -91,20 +104,23 @@ def lean1(pose) -> float:
 
 def within(poses: np.ndarray) -> bool:
     """Every pose's tilt within its certified cap."""
-    return bool((lean(poses)[0] <= caps(poses) + 1e-9).all())
+    return bool((lean(poses)[0] <= caps(poses) + TOL).all())
 
 
 def fit(pose: np.ndarray, base: np.ndarray, tries: int = 4) -> tuple[np.ndarray, bool]:
     """(pose, clamped): `pose` if its tilt is within its cap, else base + s·(pose − base) at the s the caps allow (each
-    try reads the cap where the last put it), level (base) when none of `tries` does."""
-    th = lean1(pose)
-    if th <= cap1(pose) + 1e-9:
+    try reads the cap where the last put it), level (base) when none of `tries` does. A cap at the table's ceiling
+    (cap_max, 8°) is not a bound: the table did not look past it (the glide's Balance near home tilts to ~9–12° on its
+    own ramp, host/catch.py _glide_cap, as before)."""
+    th, top = lean1(pose), float(_table()["top"])
+    c0 = cap1(pose)
+    if th <= c0 + TOL or c0 >= top:
         return pose, False
     s = 1.0
     for _ in range(tries):
         q = base + s * (pose - base)
         c, t = cap1(q), lean1(q)
-        if t <= c + 1e-9:
+        if t <= c + TOL:
             return q, True
         s *= 0.999 * c / t if t > 0 else 0.0
     return base.copy(), True

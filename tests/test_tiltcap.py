@@ -46,8 +46,8 @@ def test_fit_scales_the_tilt_alone_into_the_cap():
     for p in _poses(60):
         base = np.array([*p[:3], 0, 0, 0])
         q, clamped = tiltcap.fit(p, base)
-        assert tiltcap.lean1(q) <= tiltcap.cap1(q) + 1e-9
-        assert np.allclose(q[:3], p[:3]) and clamped == (tiltcap.lean1(p) > tiltcap.cap1(p) + 1e-9)
+        assert tiltcap.lean1(q) <= tiltcap.cap1(q) + tiltcap.TOL
+        assert np.allclose(q[:3], p[:3]) and clamped == (tiltcap.lean1(p) > tiltcap.cap1(p) + tiltcap.TOL)
         if clamped and tiltcap.lean1(q) > 0:  # the direction kept
             assert math.atan2(q[3], q[4]) == pytest.approx(math.atan2(p[3], p[4]), abs=1e-9)
 

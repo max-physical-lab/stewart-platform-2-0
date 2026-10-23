@@ -43,6 +43,7 @@ from .intercept import InterceptCatch
 from .slide import contact_xy, crank_ok
 from .oracle import path_until
 from .plan import flight
+from .glidecert import GlideCert, vec
 from .steeraim import CARRY_SEG, DT, HOLD, MIN_V, Aim, meets  # noqa: F401  (meets, CARRY_SEG: their tests import them here)
 from .steerlearn import Reading
 from .steerdrive import share
@@ -52,6 +53,7 @@ from .traj import Path
 TILT_MAX = math.sin(math.radians(4.0))  # |n| commanded where 4° does (8° everywhere tried, not in: docs/catching-frontier.md §2)
 TILT_HI = math.sin(math.radians(8.0))  # |n| an aim that 4° falls short of may take (HI), where the table and the drives allow
 HI = True  # the conditional 8° (docs/catching-frontier.md §2 phase 2)
+DT_CERT = 0.00125  # s between the table's checks of a plan (the host's tick)
 DRIVE = True  # the drives' torque share in the plan check (catching/steerdrive.py), not only the rate share
 RAMP_MIN = 0.06  # s: the shortest ramp to the contact's tilt (shorter: not steered)
 RAMP = 0.08  # s back to level after it
@@ -78,7 +80,7 @@ def _within(n: np.ndarray, cap: float | None = None) -> np.ndarray:
     return n * min(1.0, cap / max(float(np.linalg.norm(n)), 1e-12))
 
 
-class SteerCatch(Aim, Reading, InterceptCatch):
+class SteerCatch(Aim, GlideCert, Reading, InterceptCatch):
     COUNTS = COUNTS  # (catching/offwire.py: a worker's plan sends them back; catching/trial.py reports them)
 
     def __init__(self, *a, **k):
@@ -99,6 +101,10 @@ class SteerCatch(Aim, Reading, InterceptCatch):
         self.stats.update({k_: {} if k_ == "steer_fit" else 0 for k_ in COUNTS})
 
     def _next(self, t: float, host) -> np.ndarray:
+        self._now = t + self.spec.lag  # (the glide's tilt plan reads it: catching/glidecert.py)
+        return self._tilted(t, host)
+
+    def _tilted(self, t: float, host) -> np.ndarray:
         """InterceptCatch's pose with the tilt: in _next, so the hand-off's blend covers it (the blend starts
         from the last setpoint, the tilt in it: added again after it, the tilt doubled in a tick). Not past the
         hand-off: Balance's cap governs the plate from there (its glide cap, the glide's feedforward on it), and
@@ -131,25 +137,29 @@ class SteerCatch(Aim, Reading, InterceptCatch):
 
     def _rates_ok(self, tilt, t0: float, t1: float, heave: Path, cap: float | None = None) -> bool:
         """The heave, the slide and the tilt together within the cranks' reach and rate share (catching/slide.py
-        crank_ok), the poses within the certified tilt (catching/tiltcap.py within: off the centre line the cranks' IK
-        let tilted poses past R1), and the tilt within TILT_MAX all along: a replan cut from a ramp mid-way inherits its acceleration, and
+        crank_ok), the poses within the certified tilt at every host tick (catching/tiltcap.py within: off the centre line
+        the cranks' IK let tilted poses past R1), and the tilt within its cap all along: a replan cut from a ramp mid-way inherits its acceleration, and
         a long quintic from there overshot to 11° commanded (once |n| 1.66: asin raised; h 4000, 7116811d sensitivity rows)."""
         xs, ys = self._slide_paths()
         bound: float = getattr(self, "n_cap", TILT_MAX) if cap is None else cap
-        poses, rates = [], []
-        ts = np.arange(t0, t1, DT)
-        for s in ts:
-            nx, ny, lift = (p.at(s) for p in tilt)
-            if math.hypot(nx, ny) > bound:
-                return False
-            poses.append((xs.at(s) if xs else 0.0, ys.at(s) if ys else 0.0, heave.at(s) + lift,
-                          -math.degrees(math.asin(ny)), math.degrees(math.asin(nx)), 0.0))
-            rates.append((xs.at(s, 1) if xs else 0.0, ys.at(s, 1) if ys else 0.0, heave.at(s, 1) + tilt[2].at(s, 1),
-                          -math.degrees(tilt[1].at(s, 1)), math.degrees(tilt[0].at(s, 1)), 0.0))
-        poses_, rates_ = np.array(poses), np.array(rates)
-        if not (within(poses_) and crank_ok(poses_, rates_)):
+        tc = np.arange(t0, t1, DT_CERT)  # (the host's ticks: the table's cells change faster than DT along a slide)
+        if not len(tc):
+            return True
+        zero = np.zeros((3, len(tc)))
+        X, Y = (vec(p, tc) if p else zero for p in (xs, ys))
+        Z, (NX, NY, L) = vec(heave, tc), (vec(p, tc) for p in tilt)
+        if (np.hypot(NX[0], NY[0]) > bound).any():
             return False
-        if not DRIVE or not len(ts):
+        poses_ = np.column_stack([X[0], Y[0], Z[0] + L[0], -np.degrees(np.arcsin(NY[0])), np.degrees(np.arcsin(NX[0])),
+                                  zero[0]])
+        if not within(poses_):
+            return False
+        k = slice(None, None, round(DT / DT_CERT))  # the cranks' checks every DT, as before
+        rates_ = np.column_stack([X[1], Y[1], Z[1] + L[1], -np.degrees(NY[1]), np.degrees(NX[1]), zero[0]])[k]
+        ts, poses_ = tc[k], poses_[k]
+        if not crank_ok(poses_, rates_):
+            return False
+        if not DRIVE:
             return True
 
         def pose_at(s: float) -> np.ndarray:

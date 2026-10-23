@@ -96,10 +96,14 @@ class InterceptCatch(Catch):
         elif self.handed is not None and self.glide_xy is not None:  # carried home: gravity along the plate's
             # acceleration keeps the ball where it sits (catching/authority.py: else it shifts −L/(1+k))
             s = t + self.spec.lag
-            a = np.array([self.glide_xy[0].at(s, 2), self.glide_xy[1].at(s, 2)]) / 9810.0
+            a = np.array([self.glide_xy[0].at(s, 2), self.glide_xy[1].at(s, 2)]) / 9810.0 * self._ff_scale(s)
             pose[4] += math.degrees(math.asin(np.clip(a[0], -0.2, 0.2)))
             pose[3] -= math.degrees(math.asin(np.clip(a[1], -0.2, 0.2)))
         return pose
+
+    def _ff_scale(self, s: float) -> float:
+        """The glide's feedforward tilt at s as a share of a/g (1; catching/glidecert.py keeps it within the table)."""
+        return 1.0
 
     def _plan(self, now: float) -> None:
         """_replan, timed whole: Catch's own entry in stats["plan_s"] is replaced by the slide's and band's too."""
