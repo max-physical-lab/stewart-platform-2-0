@@ -11,8 +11,9 @@ interpolated) and the deepest penetration. Outgoing velocities have the gravity 
 taken out (the impulse alone, what the analytic law gives).
 
 `routh`: the analytic law in 3-D (incoming spin, the plate's own velocity: the rows are relative already), Routh with
-Coulomb: J_n = (1+e)·|v_n|; the tangential impulse that stops the contact point's slip, k/(1+k)·s, capped at μ·J_n.
-In the plane and without spin it is `mirror` (tests/test_impacts.py).
+Coulomb and a tangential restitution e_x: J_n = (1+e)·|v_n|; the tangential impulse that reverses the contact point's
+slip to −e_x·s, (1+e_x)·k/(1+k)·s, capped at μ·J_n (the plant's impact map, balance/impact.py). In the plane, without
+spin and with e_x 0 it is `mirror` (tests/test_impacts.py).
 Units: m, s, rad unless named.
 """
 
@@ -99,17 +100,19 @@ def metrics(t, gap, vel, spin, grav, radius: float) -> dict:
             "tc_ms": float((t_out - t_in) * 1e3), "pen_mm": float(-gap[i0:i1].min() * 1e3)}
 
 
-def routh(v_in, w_in, ball: str, e: float | None = None, mu: float | None = None) -> tuple[np.ndarray, np.ndarray]:
+def routh(v_in, w_in, ball: str, e: float | None = None, mu: float | None = None,
+          ex: float | None = None) -> tuple[np.ndarray, np.ndarray]:
     """Outgoing (v, ω) relative to the plate, plate frame (normal +z), of one instantaneous Routh–Coulomb impact."""
     b = BALLS[ball]
     e = b.restitution if e is None else e
     mu = b.mu if mu is None else mu
+    ex = b.ex if ex is None else ex
     v, w, r, k = np.array(v_in, float), np.array(w_in, float), b.radius, b.k
     if v[2] >= 0:
         return v, w
     jn = -(1 + e) * v[2]
     s = np.array([v[0] - r * w[1], v[1] + r * w[0], 0.0])  # contact-point slip
-    P = -k / (1 + k) * s  # stops it
+    P = -(1 + ex) * k / (1 + k) * s  # reverses it to −e_x·s
     cap = mu * jn
     if np.hypot(*P[:2]) > cap:
         P *= cap / np.hypot(*P[:2])

@@ -15,15 +15,20 @@ def test_routh_is_mirror_in_the_plane(ball, vh, vz, theta):
     ox, oz, spin_r, _, _ = mirror(vh, vz, theta, 0.0, b.restitution, b.mu, b.k)
     n, t = np.array([-np.sin(theta), np.cos(theta)]), np.array([np.cos(theta), np.sin(theta)])
     v = np.array([vh, -vz])
-    v_out, w_out = routh([v @ t, 0.0, v @ n], [0.0, 0.0, 0.0], ball)
+    v_out, w_out = routh([v @ t, 0.0, v @ n], [0.0, 0.0, 0.0], ball, ex=0.0)
     world = v_out[0] * t + v_out[2] * n
     assert world == pytest.approx([float(ox), float(oz)], abs=1e-12)
     assert w_out[1] * b.radius == pytest.approx(float(spin_r), abs=1e-12)  # ω_y·r: rolling along +t when > 0
 
 
 def test_metrics_reads_the_law():
-    m = routh_metrics([1.0, 0.0, -2.4], [0.0, 0.0, 0.0], "golf")
+    m = routh_metrics([1.0, 0.0, -2.4], [0.0, 0.0, 0.0], "golf", ex=0.0)
     assert m["e"] == pytest.approx(0.8)
     assert m["removal"] == pytest.approx(1.0)
     assert m["vt_out"] == pytest.approx(5 / 7)
     assert m["wr_out"] == pytest.approx(5 / 7)
+    g = routh_metrics([1.0, 0.0, -2.4], [0.0, 0.0, 0.0], "golf", ex=0.2, mu=1.0)  # grips: the slip reversed
+    assert g["removal"] == pytest.approx(1.2)
+    assert g["vt_out"] == pytest.approx(1 - 1.2 * 2 / 7)
+    s = routh_metrics([1.0, 0.0, -0.1], [0.0, 0.0, 0.0], "golf", ex=0.2, mu=0.1)  # slides: μ-limited
+    assert s["vt_out"] == pytest.approx(1 - 0.1 * 1.8 * 0.1)

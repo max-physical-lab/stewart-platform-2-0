@@ -10,8 +10,12 @@ Every value but size and mass is ASSUMED until measured on the real plate
   bouncy ball's contact rings faster than the 1e-4 s step can follow (a
   ping-pong ball gains energy on every bounce). On the servo-held plate the
   heavier golf ball rebounds a little lower (the plate gives); tests measure it.
-- sliding friction μ: the ball skids only in hard catches (rolling needs
-  μ ≥ k/(1+k)·tan θ, ~0.08 at 15°); placeholder 0.4.
+- sliding friction μ and tangential restitution e_x (the impact map, balance/impact.py: e_x = −(contact-point
+  slip out)/(slip in) of a ball that grips): golf μ 0.18, e_x 0.1 (Cross, Am. J. Phys. 70, 1093 (2002):
+  golf ball on polished granite, μ the mean of sliding bounces, e_x "about 0.1 when the ball grips");
+  ping-pong μ 0.25, e_x 0 (the table law of Nakashima et al., JSME 2010, used by Conti et al.,
+  arXiv:2606.28805 (2026): μ 0.25, grip to rolling). The plate is PMMA, not granite or a table: ASSUMED alike
+  (hard, smooth). Rolling needs μ ≥ k/(1+k)·tan θ: 0.08 golf, 0.11 ping-pong at 15°.
 - rolling friction (m: resisting torque = coefficient × normal force) and
   torsional friction (m): coast-down and spin-down on the level plate.
 - drag: ½ρ·Cd·A·|v|·v with Cd 0.47 (smooth sphere, Re 10³–10⁵); a ping-pong
@@ -32,6 +36,7 @@ import mujoco
 import numpy as np
 
 from .hit import PARTS, air
+from .impact import CONDIM
 
 AIR = 1.2  # kg/m³
 CONTACT_W = 2000.0  # rad/s: contact natural frequency (ω·dt = 0.2; contact lasts π/ω ≈ 1.6 ms)
@@ -46,6 +51,7 @@ class Ball:
     k: float  # I = k·m·r²
     restitution: float
     mu: float = 0.4
+    ex: float = 0.0  # tangential restitution of a gripping impact (balance/impact.py)
     roll: float = 2e-5  # m; rolling resistance coefficient = roll / radius
     spin: float = 1e-4  # m
     cd: float = 0.47
@@ -65,10 +71,10 @@ def shell_k(radius: float, wall: float) -> float:
 
 BALLS = {
     # ITTF: 40 mm, 2.7 g, 0.4 mm wall; bounces 23 cm from 30.5 cm on steel: e ≈ 0.87
-    "pingpong": Ball("pingpong", 0.020, 0.0027, shell_k(0.020, 0.0004), 0.87, tau=1.0e-3, tau_v=8.0),
+    "pingpong": Ball("pingpong", 0.020, 0.0027, shell_k(0.020, 0.0004), 0.87, mu=0.25, ex=0.0, tau=1.0e-3, tau_v=8.0),
     # USGA: ≥ 42.67 mm, ≤ 45.93 g; core + cover taken as uniform; low-speed e on a hard plate
     # contact times ASSUMED (catching/drop.py): golf 0.45 ms at 40 m/s, ping-pong 1.0 ms at 8 m/s
-    "golf": Ball("golf", 0.042672 / 2, 0.04593, 2 / 5, 0.80, tau=0.45e-3, tau_v=40.0),
+    "golf": Ball("golf", 0.042672 / 2, 0.04593, 2 / 5, 0.80, mu=0.18, ex=0.1, tau=0.45e-3, tau_v=40.0),
 }
 
 
@@ -91,7 +97,7 @@ def add_ball(spec: mujoco.MjSpec, ball: Ball) -> None:
     body.gravcomp = 1  # parked until Plant.place_ball: weightless, and no contact below
     body.add_freejoint(name="ball")
     body.add_geom(name="ball", type=mujoco.mjtGeom.mjGEOM_SPHERE, size=[ball.radius, 0, 0],
-                  contype=0, conaffinity=0, condim=6, priority=1,  # its friction and solref win
+                  contype=0, conaffinity=0, condim=CONDIM, priority=1,  # its friction, condim and solref win
                   friction=[ball.mu, ball.spin, ball.roll],
                   solref=[-CONTACT_W ** 2, -2 * damping_ratio(ball.restitution) * CONTACT_W], solimp=SOLIMP,
                   rgba=[1.0, 0.55, 0.1, 1])
@@ -103,7 +109,7 @@ def unpark(m: mujoco.MjModel, ball: Ball | None) -> None:
     if ball is None:
         raise ValueError("this plant has no ball")
     g, b = m.geom("ball").id, m.body("ball").id
-    m.geom_contype[g], m.geom_conaffinity[g] = 1, 1 | PARTS
+    m.geom_contype[g], m.geom_conaffinity[g], m.geom_condim[g] = 1, 1 | PARTS, CONDIM
     m.body_contype[b], m.body_conaffinity[b] = 1, 1 | PARTS  # the broadphase filters by body first
     m.body_gravcomp[b] = 0
 
@@ -114,6 +120,7 @@ def park(m: mujoco.MjModel, d: mujoco.MjData, ball: Ball | None) -> None:
         raise ValueError("this plant has no ball")
     g, b, j = m.geom("ball").id, m.body("ball").id, m.joint("ball")
     m.geom_contype[g] = m.geom_conaffinity[g] = 0
+    m.geom_condim[g] = CONDIM  # (an impact's frictionless contact ends: balance/impact.py)
     m.body_contype[b] = m.body_conaffinity[b] = 0
     m.body_gravcomp[b] = 1
     d.qpos[j.qposadr[0]:j.qposadr[0] + 7] = [0, 0, 1, 1, 0, 0, 0]

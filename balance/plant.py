@@ -8,28 +8,24 @@ web/assets/stewart.xml (twin/mjcf.py) with, at load (MjSpec):
   drive's losses are in the servo fit, joint friction is not modeled (as in
   the rigid model, mech/rigid.py: tests/test_balance_plant.py compares them).
 - the drives at the servo's DT (1e-4 s), as fitted; MuJoCo at `macro` DTs where nothing fast is near (multirate.py);
-- a ball (balance/ball.py) on the plate collider, with quadratic air drag;
+- a ball (balance/ball.py) on the plate collider, with quadratic air drag; its impacts an event (balance/impact.py);
 - the world's loads (xfrc_applied on the plate) and a weight's body on it (balance/external.py);
 - without the visual meshes (group 2, 97 % of the faces): the camera's sightline casts against a
   model of their own, built on its first ray (`visual`), the table's height comes from the full
   model's world body (balance/visual.py); MuJoCo's asset cache off.
 Each step is one plain mj_step: nothing in the model is re-posed from Python.
 
-No host here: the drives (balance/drive.py: a SERVO42D each, with its
-enable state and protections) take frames (`f5` to all, or `drives[i]`)
-and hold their last target; the firmware that turns the host's crank angles
-into frames, and the host itself, are host/machine.py and host/host.py.
-`powered`: the drives start enabled, zeroed at pose 0 (a booted machine: a
-plant nobody commands holds pose 0); else disabled, the shaft free. A
-disabled drive gives no torque: the cranks are back-driven by the load
-against the motor's detent and friction (balance/params.py `DETENT`, `FRICTION`:
-placeholders, docs/simulation.md). `clocks` (period, phase per drive): the drives take
-frames off the CAN buses, one per tick (balance/drive.py clocked; the live
-machine); else each command after its lumped delay (the fitted `td`).
-The model must be constrained for the current motion space (twin/constrain.py:
-its R1 ranges and signature; else refused). The crank ctrlrange it carries
-is an angle: the motors drop it. What a command may ask is the host's to
-check (twin/space.py), not the physics'.
+No host here: the drives (balance/drive.py: a SERVO42D each, with its enable state and protections) take
+frames (`f5` to all, or `drives[i]`) and hold their last target; the firmware that turns the host's crank
+angles into frames, and the host itself, are host/machine.py and host/host.py. `powered`: the drives
+start enabled, zeroed at pose 0 (a booted machine: a plant nobody commands holds pose 0); else disabled,
+the shaft free. A disabled drive gives no torque: the cranks are back-driven by the load against the
+motor's detent and friction (balance/params.py `DETENT`, `FRICTION`: placeholders, docs/simulation.md).
+`clocks` (period, phase per drive): the drives take frames off the CAN buses, one per tick
+(balance/drive.py clocked; the live machine); else each command after its lumped delay (the fitted `td`).
+The model must be constrained for the current motion space (twin/constrain.py: its R1 ranges and
+signature; else refused). The crank ctrlrange it carries is an angle: the motors drop it. What a
+command may ask is the host's to check (twin/space.py), not the physics'.
 Units: the API speaks mm, deg (poses) and s; MuJoCo runs in m, rad.
 """
 
@@ -50,7 +46,7 @@ from source import provenance
 from .ball import BALLS, Ball, Drag, add_ball
 from .ballworld import BallWorld, add_world, place_table
 from .reads import Reads
-from . import hit
+from . import hit, impact
 from .control import pivot
 from .params import DETENT, DETENTS, FRICTION, OMEGA_C, drive
 from .bank import DriveBank
@@ -125,7 +121,7 @@ class Plant(BallWorld, Reads):
         self.d, self.n = mujoco.MjData(self.m), self.m.nu
         self._dt, self._plate = self.m.opt.timestep, self.m.body("plate").id
         self._drag = Drag(self.m, self.ball) if self.ball else None
-        self._fb = np.zeros(9)  # step_py's balance/hit.py scratch (the kernel's: Stepper.fb)
+        self._fb = np.zeros(15)  # step_py's balance/hit.py, impact.py scratch (the kernel's: Stepper.fb)
         self.a_adr = np.array([self.m.jnt_qposadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
         self.a_dof = np.array([self.m.jnt_dofadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
         self.q0 = self.d.qpos[self.a_adr].copy()  # crank angles at pose 0 (= web/kin q[0] = 0)
@@ -261,8 +257,12 @@ class Plant(BallWorld, Reads):
             for j in range(k):
                 if j and dg:  # (j > 0 only with a drag: k = 1 without)
                     hit.sub_air(self.hits, d.qpos, d.qvel, B, HB, self.push, fb[6:])
-                    d.xfrc_applied[dg.body, :3] = fb[6:]
+                    d.xfrc_applied[dg.body, :3] = fb[6:9]
+                fired = dg and impact.strike(self.hits, d.qpos, d.qvel, d.xpos, d.xmat, self.m.geom_condim,
+                                             d.xfrc_applied[self._plate], B, HB, self._dt / k, fb[9:15])
                 mujoco.mj_step(self.m, d)
+                if fired:  # the plate's reaction was this step's only (balance/impact.py)
+                    d.xfrc_applied[self._plate] -= fb[9:15]
         finally:
             self.m.opt.timestep = self._dt
         if dg:
