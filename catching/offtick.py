@@ -211,4 +211,4 @@ def metrics(catch, t0: float = 0.0) -> dict:
     return {"planner": catch._off["mode"], "step_us_max": 1e6 * float(step.max()),
             "step_max_at": float(s["step_t"][i]) - t0 if s["step_t"] else None,  # s from the release
             "step_us_p99": 1e6 * float(np.percentile(step, 99)), "late": s["late"], "stale": s["stale"],
-            "busy": s["busy"], "lost": dict(s.get("lost", {})), "rtt_ms_max": 1e3 * max(s["rtt_s"], default=0.0)}
+            "busy": s["busy"], "plans_lost": dict(s.get("lost", {})), "rtt_ms_max": 1e3 * max(s["rtt_s"], default=0.0)}

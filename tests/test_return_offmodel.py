@@ -156,4 +156,4 @@ def test_model_with_a_fixed_round_trip_is_deterministic_and_drops_what_comes_lat
     assert a["kappa"]["n"] > 0 and a["level"]["n"] > 0  # (the fits came back and were applied)
     clock(0.05)  # longer than plan_delay and early_delay: every plan late
     c, _ = _throw(inc=3, told=True)
-    assert c["plans"] == 0 and c["late"] > 0 and c["lost"].get("_early") == 1 and not c["planned"]
+    assert c["plans"] == 0 and c["late"] > 0 and c["plans_lost"].get("_early") == 1 and not c["planned"]
