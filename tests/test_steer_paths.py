@@ -96,7 +96,7 @@ def test_the_carry_needs_a_segment_between_the_holds():
 
 def test_the_fallback_scales_the_change_from_the_tilt_in_force():
     now = np.array([0.03, 0.0])
-    c = _steer(ok=lambda tilt: abs(tilt[0].at(0.1)) < 0.6 * TILT_MAX)
+    c = _steer(ok=lambda tilt: abs(tilt[0].at(0.1)) < 0.04)  # (the full aim, −0.0556, fails)
     c.U = (0, 0, np.array([100.0, 0.0]) / (1 + K))
     c.tilt = (Path(now[0], -1.0).cruise(0.0), Path(0.0, -1.0).cruise(0.0), Path(0.0, -1.0).cruise(0.0))
     c._steer_at(_est([100.0, 0.0]), REST, 0.0, 0.1, 0.0, 1000.0, 25.0)

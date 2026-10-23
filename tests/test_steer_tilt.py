@@ -43,7 +43,10 @@ def test_the_command_is_clamped_to_tilt_max_its_direction_kept():
     assert capped(0.5 * TILT_MAX, -0.3 * TILT_MAX) == (0.5 * TILT_MAX, -0.3 * TILT_MAX, False)
 
 
-def test_the_ease_back_to_level_is_checked_too():
+def test_the_ease_back_to_level_is_checked_too(monkeypatch):
+    """At a 4° cap (where it was measured: at 8° a ±cap ramp in 40 ms is past the cranks' rate, both eases fail)."""
+    TILT_MAX = math.sin(math.radians(4.0))
+    monkeypatch.setattr("catching.steer.TILT_MAX", TILT_MAX)
     c = _steer()
     still = Path(0.0, 0.0).cruise(1.0)
     ramp = Path(-TILT_MAX, 0.0).to(0.04, (TILT_MAX, 0, 0))  # a fast −max→+max ramp, cut mid-way
