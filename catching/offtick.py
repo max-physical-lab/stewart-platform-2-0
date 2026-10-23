@@ -136,9 +136,9 @@ class OffTick:
         for k, v in st.items():
             if isinstance(v, dict):  # (counts by key: Return's binding)
                 for b, n in v.items():
-                    self.stats[k][b] = self.stats[k].get(b, 0) + n
+                    self.stats.setdefault(k, {})[b] = self.stats.get(k, {}).get(b, 0) + n
             else:
-                self.stats[k] += v
+                self.stats[k] = self.stats.get(k, 0) + v
 
     def _lost(self, kind: str) -> None:
         """A call's result dropped (busy, late, stale), by its kind: stats["lost"] (Return's told launch: "_early")."""

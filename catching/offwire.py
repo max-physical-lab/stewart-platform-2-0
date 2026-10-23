@@ -141,7 +141,8 @@ def _job(wire: Wire, Catch, fresh, cls, blob, kind, args, early, reset):
     dt = time.perf_counter() - t0
     local = ("stats", "flight", *getattr(cls, "OFF_LOCAL", ()))  # (the tick thread keeps its own: not sent back)
     out = {k: v for k, v in c.__dict__.items() if k not in local and (k not in before or wire.dumps(v) != before[k])}
-    return wire.dumps(out), dt, {k: c.stats[k] for k in ("plans", "failed", "jumps", "binding", "early") if c.stats[k]}
+    counts = ("plans", "failed", "jumps", "binding", "early", *getattr(cls, "COUNTS", ()))  # (a mode's own: SteerCatch's)
+    return wire.dumps(out), dt, {k: c.stats[k] for k in counts if c.stats.get(k)}
 
 
 def _serve(conn) -> None:

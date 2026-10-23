@@ -12,7 +12,8 @@ import pytest
 from balance.ball import BALLS
 from catching.impact import mirror
 from catching.plan import flight
-from catching.steer import GAIN, SteerCatch, meets
+from catching.steer import SteerCatch, meets
+from catching.steerlearn import GAIN
 from catching.traj import Path
 
 GOLF = BALLS["golf"]
@@ -48,10 +49,10 @@ def test_the_tilt_changes_u_by_its_normal_impulse_alone(deg, mu):
 
 def _steer(**kw) -> Any:
     c: Any = SteerCatch.__new__(SteerCatch)
-    c.theta, c.last, c.learn, c.U = np.zeros(2), None, None, None
+    c.theta, c.last, c.learn, c.U, c.stats = np.zeros(2), None, None, None, {}
     c.flight = SimpleNamespace(resets=0, bounces=1)
     c.spec = SimpleNamespace(n_min=3, sigma_vz=80.0)
-    c.ball = SimpleNamespace(restitution=0.8)
+    c.ball = SimpleNamespace(restitution=0.8, k=GOLF.k)
     for k_, v in kw.items():
         setattr(c, k_, v)
     return c
@@ -63,7 +64,7 @@ def _est(vel, n=5, sigma=50.0):
 
 def test_theta_waits_for_a_well_seen_flight_then_reads_across_the_slip_only():
     v_l, n_cmd, v_rel = np.array([0.0, 500.0]), np.array([0.0, -0.05]), 4000.0
-    c = _steer(last=((0, 0), v_l, n_cmd, v_rel, np.array([0.0, 50.0])))
+    c = _steer(last=((0, 0), v_l, n_cmd, v_rel, np.array([0.0, 50.0]), v_l / (1 + GOLF.k)))  # (no spin: slip along v_l)
     c._learn(_est([0.0, 500.0], n=1))  # the first estimate after the bounce: still the incoming velocity
     assert np.all(c.theta == 0.0) and c.learn is not None and c.U == (0, 1, pytest.approx(np.array([0.0, 50.0])))
     k = 1.8 * v_rel
@@ -75,7 +76,35 @@ def test_theta_waits_for_a_well_seen_flight_then_reads_across_the_slip_only():
 
 
 def test_theta_drops_a_reading_two_bounces_on():
-    c = _steer(learn=((0, 0), np.zeros(2), np.zeros(2), 1000.0, np.zeros(2)))
+    c = _steer(learn=((0, 0), np.zeros(2), np.zeros(2), 1000.0, np.zeros(2), np.zeros(2)))
     c.flight.bounces = 2
     c._learn({**_est([10.0, 0.0]), "bounces": 2})
     assert c.learn is None and np.all(c.theta == 0.0)
+
+
+def test_theta_reads_across_the_slip_with_spin_not_across_v():
+    """With spin (U known, not v/(1+k)) the slip v − ωr = (1+k)/k·(v − U) is not along v: θ reads across it."""
+    v_l, U_in, n_cmd, v_rel = np.array([300.0, 0.0]), np.array([300.0, -140.0]) / (1 + GOLF.k), np.zeros(2), 3000.0
+    slip = (1 + GOLF.k) / GOLF.k * (v_l - U_in)
+    across = np.array([-slip[1], slip[0]]) / np.linalg.norm(slip)
+    c = _steer(learn=((0, 0), v_l, n_cmd, v_rel, None, U_in))
+    seen = v_l + 1.8 * v_rel * 0.01 * (across + slip / np.linalg.norm(slip))  # level 0.01 across and along it
+    c._learn(_est(seen))
+    assert c.theta == pytest.approx(GAIN * 0.01 * across, abs=1e-9)
+
+
+def test_theta_skips_a_reading_when_u_is_unknown():
+    c = _steer(learn=((0, 0), np.array([300.0, 0.0]), np.zeros(2), 3000.0, None, None))
+    c._learn(_est([350.0, 40.0]))
+    assert np.all(c.theta == 0.0) and c.learn is None and c.stats["steer_theta_skipped"] == 1
+
+
+def test_u_is_the_releases_until_a_touch_and_unknown_on_a_flight_not_traced_to_it():
+    c = _steer(pending=None, events=[])
+    c.flight.bounces = 0
+    c._track_u({**_est([140.0, 0.0]), "bounces": 0}, 0.1)
+    assert c._u_in((0, 0)) == pytest.approx(np.array([100.0, 0.0])) and c._u_in((0, 2)) is not None  # (unaimed touches keep it)
+    assert c._u_in((1, 0)) is None  # forgotten and seen again: another flight
+    d = _steer(pending=None, events=[{"kind": "touch", "t": 0.05}])  # a touch behind: spin unknown, not v/(1+k)
+    d._track_u({**_est([140.0, 0.0]), "bounces": 0}, 0.1)
+    assert d.U is None
