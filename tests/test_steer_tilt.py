@@ -17,7 +17,7 @@ HEAVE = Path(25.0, 0.0).cruise(0.5)
 
 def _steer() -> Any:
     c: Any = SteerCatch.__new__(SteerCatch)
-    c.slid, c.xs, c.ys, c.u_after, c.aim = None, None, None, [], None
+    c.slid, c.xs, c.ys, c.u_after, c.aim, c.stats = None, None, None, [], None, {}
     return c
 
 
@@ -47,6 +47,7 @@ def test_the_ease_back_to_level_is_checked_too(monkeypatch):
     """At a 4° cap (where it was measured: at 8° a ±cap ramp in 40 ms is past the cranks' rate, both eases fail)."""
     TILT_MAX = math.sin(math.radians(4.0))
     monkeypatch.setattr("catching.steer.TILT_MAX", TILT_MAX)
+    monkeypatch.setattr("catching.steer.DRIVE", False)  # (the tilt bound alone: the drives refuse this ease over RAMP/2 too)
     c = _steer()
     still = Path(0.0, 0.0).cruise(1.0)
     ramp = Path(-TILT_MAX, 0.0).to(0.04, (TILT_MAX, 0, 0))  # a fast −max→+max ramp, cut mid-way

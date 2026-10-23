@@ -29,7 +29,7 @@ def _steer(ok=lambda tilt: True, **kw) -> Any:
     c.slid = c.xs = c.ys = None
     c.base, c.home_xy = np.array([0.0, 0.0, 25.0]), np.zeros(2)
     c.pending, c.events, c.path = None, [], REST
-    c._rates_ok = lambda tilt, t0, t1, heave: ok(tilt)
+    c._rates_ok = lambda tilt, t0, t1, heave, cap=None: ok(tilt)
     c._next_contact = lambda *a: None
     for k_, v in kw.items():
         setattr(c, k_, v)

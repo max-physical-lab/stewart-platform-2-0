@@ -45,10 +45,14 @@ from .oracle import path_until
 from .plan import flight
 from .steeraim import CARRY_SEG, DT, HOLD, MIN_V, Aim, meets  # noqa: F401  (meets, CARRY_SEG: their tests import them here)
 from .steerlearn import Reading
+from .steerdrive import share
 from .tiltcap import fit, within
 from .traj import Path
 
-TILT_MAX = math.sin(math.radians(4.0))  # |n| commanded (8° tried, not in: docs/catching-frontier.md §2; off home the IK checks it, _rates_ok)
+TILT_MAX = math.sin(math.radians(4.0))  # |n| commanded where 4° does (8° everywhere tried, not in: docs/catching-frontier.md §2)
+TILT_HI = math.sin(math.radians(8.0))  # |n| an aim that 4° falls short of may take (HI), where the table and the drives allow
+HI = True  # the conditional 8° (docs/catching-frontier.md §2 phase 2)
+DRIVE = True  # the drives' torque share in the plan check (catching/steerdrive.py), not only the rate share
 RAMP_MIN = 0.06  # s: the shortest ramp to the contact's tilt (shorter: not steered)
 RAMP = 0.08  # s back to level after it
 V_DES = 300.0  # mm/s: the largest sideways speed aimed for
@@ -57,18 +61,21 @@ CARRY = True  # the tilt carried on to the next contact when that comes within C
 OFF_N, OFF4_N = math.sin(math.radians(1.0)), math.sin(math.radians(4.0))  # tilts whose plate offset is kept (stats)
 FITS = ((1.0, True, "carry"), (1.0, False, "full"), (0.5, False, "half"), (0.25, False, "quarter"))  # (scale, carry, count)
 COUNTS = ("steer_early_aims", "steer_early_skipped_for_dock", "steer_early_leveled_for_dock", "steer_dock_levels",
-          "steer_eventless_levels", "steer_carries", "steer_fit", "steer_u_unknown", "steer_theta_skipped")
+          "steer_eventless_levels", "steer_carries", "steer_fit", "steer_u_unknown", "steer_theta_skipped",
+          "steer_drive_refusals")
 
 
-def capped(nx: float, ny: float) -> tuple[float, float, bool]:
-    """The tilt's normal (xy) within TILT_MAX, its direction kept; and whether it was past it (the plans keep it on
-    _rates_ok's 5 ms samples; between them a quintic peaked 0.002° over)."""
+def capped(nx: float, ny: float, cap: float | None = None) -> tuple[float, float, bool]:
+    """The tilt's normal (xy) within cap (TILT_MAX), its direction kept; and whether it was past it (the plans keep it
+    on _rates_ok's 5 ms samples; between them a quintic peaked 0.002° over)."""
+    cap = TILT_MAX if cap is None else cap
     n = math.hypot(nx, ny)
-    return (nx * TILT_MAX / n, ny * TILT_MAX / n, True) if n > TILT_MAX else (nx, ny, False)
+    return (nx * cap / n, ny * cap / n, True) if n > cap else (nx, ny, False)
 
 
-def _within(n: np.ndarray) -> np.ndarray:
-    return n * min(1.0, TILT_MAX / max(float(np.linalg.norm(n)), 1e-12))
+def _within(n: np.ndarray, cap: float | None = None) -> np.ndarray:
+    cap = TILT_MAX if cap is None else cap
+    return n * min(1.0, cap / max(float(np.linalg.norm(n)), 1e-12))
 
 
 class SteerCatch(Aim, Reading, InterceptCatch):
@@ -83,6 +90,8 @@ class SteerCatch(Aim, Reading, InterceptCatch):
         self.U: tuple | None = None  # (flight resets, from bounce, U): the ball's rolling speed (catching/steerlearn.py)
         self.u_after: list = []  # U after each touch the aim in force meets (catching/steerlearn.py _advance_u)
         self.aim: tuple | None = None  # (first contact, last contact (the carried one), EARLY) the tilt in force aims at
+        self.n_cap = TILT_MAX  # |n| the tilt in force was planned within (TILT_HI: a conditional 8°)
+        self.stats["steer_drive_max"] = 0.0  # the largest drive share a plan checked passed with (catching/steerdrive.py)
         self.stats["steer_n_max"] = 0.0  # |n| of the largest tilt planned, before _next's clamp (bound: TILT_MAX)
         self.stats["steer_clamps"] = 0  # ticks _next clamped it (a plan past TILT_MAX between _rates_ok's samples)
         self.stats["steer_cert_clamps"] = self.stats["glide_cert_clamps"] = 0  # ticks the certified table clamped (tiltcap.fit)
@@ -107,7 +116,7 @@ class SteerCatch(Aim, Reading, InterceptCatch):
             s = t + self.spec.lag
             nx, ny, lift = (p.at(s) for p in self.tilt)
             self.stats["steer_n_max"] = max(self.stats["steer_n_max"], math.hypot(nx, ny))
-            nx, ny, clamped = capped(nx, ny)
+            nx, ny, clamped = capped(nx, ny, self.n_cap)
             self.stats["steer_clamps"] += clamped
             pose[4] += math.degrees(math.asin(nx))  # pitch: the normal toward +x
             pose[3] -= math.degrees(math.asin(ny))  # roll: toward +y
@@ -120,23 +129,39 @@ class SteerCatch(Aim, Reading, InterceptCatch):
                     self.stats[key] = (off, [float(x) for x in pose])
         return pose
 
-    def _rates_ok(self, tilt, t0: float, t1: float, heave: Path) -> bool:
+    def _rates_ok(self, tilt, t0: float, t1: float, heave: Path, cap: float | None = None) -> bool:
         """The heave, the slide and the tilt together within the cranks' reach and rate share (catching/slide.py
         crank_ok), the poses within the certified tilt (catching/tiltcap.py within: off the centre line the cranks' IK
         let tilted poses past R1), and the tilt within TILT_MAX all along: a replan cut from a ramp mid-way inherits its acceleration, and
         a long quintic from there overshot to 11° commanded (once |n| 1.66: asin raised; h 4000, 7116811d sensitivity rows)."""
         xs, ys = self._slide_paths()
+        cap = getattr(self, "n_cap", TILT_MAX) if cap is None else cap
         poses, rates = [], []
-        for s in np.arange(t0, t1, DT):
+        ts = np.arange(t0, t1, DT)
+        for s in ts:
             nx, ny, lift = (p.at(s) for p in tilt)
-            if math.hypot(nx, ny) > TILT_MAX:
+            if math.hypot(nx, ny) > cap:
                 return False
             poses.append((xs.at(s) if xs else 0.0, ys.at(s) if ys else 0.0, heave.at(s) + lift,
                           -math.degrees(math.asin(ny)), math.degrees(math.asin(nx)), 0.0))
             rates.append((xs.at(s, 1) if xs else 0.0, ys.at(s, 1) if ys else 0.0, heave.at(s, 1) + tilt[2].at(s, 1),
                           -math.degrees(tilt[1].at(s, 1)), math.degrees(tilt[0].at(s, 1)), 0.0))
-        poses_ = np.array(poses)
-        return within(poses_) and crank_ok(poses_, np.array(rates))
+        poses_, rates_ = np.array(poses), np.array(rates)
+        if not (within(poses_) and crank_ok(poses_, rates_)):
+            return False
+        if not DRIVE or not len(ts):
+            return True
+
+        def pose_at(s: float) -> np.ndarray:
+            nx, ny, lift = (min(max(p.at(s), -1.0), 1.0) for p in tilt)
+            return np.array([xs.at(s) if xs else 0.0, ys.at(s) if ys else 0.0, heave.at(s) + lift,
+                             -math.degrees(math.asin(ny)), math.degrees(math.asin(nx)), 0.0])
+        got = share(pose_at, ts, rates_)
+        if got > 1.0:
+            self._count("steer_drive_refusals")
+            return False
+        self.stats["steer_drive_max"] = max(self.stats.get("steer_drive_max", 0.0), got)
+        return True
 
     def _recheck(self, pending) -> None:
         """A new heave plan under the tilt in force: still within the cranks' rate and reach, else the tilt
@@ -213,29 +238,32 @@ class SteerCatch(Aim, Reading, InterceptCatch):
         else:  # U unknown: the plate leveled, no push
             n = -self.theta
             self._count("steer_u_unknown")
-        n = _within(n)
         c = p_c - plate(tc)
         old = self.tilt or tuple(Path(0.0, cut - 1e-3).cruise(cut) for _ in range(3))
         now_n = np.array([old[0].at(cut), old[1].at(cut)])
         nxt = self._next_contact(path, tc, zc, u + e * v_rel) if CARRY and U_in is not None else None
-        for scale, carry, name in FITS:
+        lo = TILT_HI if float(np.linalg.norm(now_n)) > TILT_MAX + 1e-12 else TILT_MAX  # (from an 8° tilt in force)
+        tries = [(TILT_HI, _within(n, TILT_HI), sc, ca, f"{nm}_hi") for sc, ca, nm in FITS[:2]
+                 if HI and float(np.linalg.norm(n)) > TILT_MAX]  # 4° falls short: 8° first (where it is allowed)
+        tries += [(lo, _within(n), sc, ca, nm) for sc, ca, nm in FITS]
+        for cap, n_c, scale, carry, name in tries:
             if carry and nxt is None:
                 continue
-            m = now_n + scale * (n - now_n)
+            m = now_n + scale * (n_c - now_n)
             U_out = None if U_in is None else U_in + (1 + e) * v_rel * (m + self.theta) / (1 + k)  # (the true normal)
             new = [path_until(p, cut).to(tc, (g, 0, 0)).cruise(tc + HOLD) for p, g in zip(old, (m[0], m[1], float(m @ c)))]
             end, after = tc + HOLD, [(tc, (phase[0], phase[1] + 1), U_out)]
             if carry and nxt is not None and U_out is not None:
                 t2, v2 = nxt
-                n2 = _within(-(1 + k) * U_out / ((1 + e) * v2) - self.theta)
+                n2 = _within(-(1 + k) * U_out / ((1 + e) * v2) - self.theta, cap)
                 after.append((t2, (phase[0], phase[1] + 2), U_out + (1 + e) * v2 * (n2 + self.theta) / (1 + k)))
                 v_out = v_l + (1 + e) * v_rel * (m + self.theta)  # where the touch law sends the ball (frictionless)
                 c2 = p_c + v_out * (t2 - tc) - plate(t2)
                 new = [p.to(t2, (g, 0, 0)).cruise(t2 + HOLD) for p, g in zip(new, (n2[0], n2[1], float(n2 @ c2)))]
                 end = t2 + HOLD
             new = tuple(p.to(end + RAMP, (0, 0, 0)) for p in new)
-            if self._rates_ok(new, cut, end + RAMP, path):
-                self.tilt, self.u_after = new, after
+            if self._rates_ok(new, cut, end + RAMP, path, cap):
+                self.tilt, self.u_after, self.n_cap = new, after, cap
                 self.last = (phase, v_l, m, v_rel, U_out, U_in)
                 self.aim = (tc, end - HOLD, early)
                 self._count("steer_fit", name)
