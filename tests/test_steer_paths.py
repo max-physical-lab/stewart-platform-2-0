@@ -1,5 +1,5 @@
 """catching/steer.py's own paths: the low hop's U-null (its sign against impact.mirror's touch), EARLY's target (gated on
-n_min and on a dock planned next), CARRY (U nulled at the next contact, the lift at where the ball lands there), a new
+σ_vz and on a dock planned next, not on n_min), CARRY (U nulled at the next contact, the lift at where the ball lands there), a new
 plan's dock leveling the tilt aimed at a contact it no longer has, the relative-scaling fallback, and the carry's guard
 against a next contact within the hold (a quintic over 0 s raised through the worker into the host)."""
 
@@ -119,7 +119,7 @@ def test_early_targets_the_contact_the_heave_in_force_meets_once_well_seen():
     c = _steer()
     got = c._target(_est([0.0, 0.0], sigma=300.0), 0.0, False, t, zb)
     assert got is not None and got[0] is REST and got[3] is True and got[2] > 0.1
-    assert c._target(_est([0.0, 0.0], n=2), 0.0, False, t, zb) is None  # under n_min
+    assert c._target(_est([0.0, 0.0], n=1, sigma=300.0), 0.0, False, t, zb) is not None  # n_min not a gate (doc)
     assert c._target(_est([0.0, 0.0], sigma=500.0), 0.0, False, t, zb) is None  # σ_vz past EARLY_SIGMA
     c.events = [{"kind": "dock", "t": got[2]}]  # the plan in force docks it: nothing to push with
     assert c._target(_est([0.0, 0.0]), 0.0, False, t, zb) is None

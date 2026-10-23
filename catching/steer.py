@@ -21,8 +21,10 @@ over its next 0.7 s flight, past what the slide can follow: catching/slide.py re
   the ball; tried at the full aim only;
 - the contact aimed at is the next heave plan's first; a new plan whose first is a dock levels the tilt aimed at a
   contact it no longer has. EARLY: on frames without a new plan, the contact the heave in force meets, unless its next
-  planned event is a dock, once the flight has n_min frames and σ_vz ≤ EARLY_SIGMA (a flight's first plan waits for
-  σ_vz ≤ 80 mm/s, from 2 m 33 ms before the contact, too late to tilt: 40 of 78 lost throws met a contact untilted);
+  planned event is a dock, once σ_vz ≤ EARLY_SIGMA (a flight's first plan waits for σ_vz ≤ 80 mm/s, from 2 m 33 ms
+  before the contact, too late to tilt: 40 of 78 lost throws met a contact untilted). σ_vz is its only gate: n_min
+  frames too (as plans) lost 7 of 9 discordant pingpong vh 500 ψ 90 throws (−6.2 [−11.6, −1.8], +1 −8; the 25 ms
+  it waits after a bounce are a low hop's aim);
 - θ and U are read off the flights (catching/steerlearn.py).
 
 SteerCatch is InterceptCatch with that tilt; the heave plan, its band and the slide are unchanged. Its counts
@@ -212,8 +214,7 @@ class SteerCatch(Reading, InterceptCatch):
             if first is not None and first["kind"] == "dock":
                 self._docked(t_in + lag, path)
             return None if first is None or first["kind"] == "dock" else (path, t_in + lag, first["t"], False)
-        if (not EARLY or est0["n"] < self.spec.n_min or est0["sigma_vz"] > EARLY_SIGMA
-                or est0["bounces"] != self.flight.bounces):
+        if not EARLY or est0["sigma_vz"] > EARLY_SIGMA or est0["bounces"] != self.flight.bounces:  # (not n_min: doc)
             return None
         t_in = now + self.spec.plan_delay  # none: the contact the heave in force meets
         path, events = (self.pending[1], self.pending[2]) if self.pending else (self.path, self.events)
