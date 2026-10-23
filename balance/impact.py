@@ -32,13 +32,14 @@ import numba
 
 from source.jitcache import fresh
 
-from .hit import DOF, GEOM, MASS, PDOF, PLATE, QADR, RIN, RP, TOP, ZETA, local
+from .hit import DOF, GEOM, MASS, PDOF, QADR, RIN, RP, TOP, ZETA
 
 fresh(__file__)
 
 V_EVENT = 0.05  # m/s: the normal approach above which a touchdown is an impact (balance/multirate.py REST_V's)
 HOLD = 2.0  # contact times (π/ω_d of the latched spring): the friction back after this even if the ball stays
 CONDIM = 6  # the ball geom's (balance/ball.py add_ball): its friction, torsion and rolling
+PQADR = 6  # HB slot after balance/hit.py's: the plate's free joint's qpos address
 LATCH = 4  # hits slot: s left of the latched impact's frictionless contact (0: none)
 NH = 5  # hits slots (balance/hit.py's four, LATCH)
 # B slots after balance/hit.py's: e, μ, e_x, k (I = k·m·r²), the plate's center of mass in its frame (3, m)
@@ -47,19 +48,25 @@ NB = 21
 
 
 @numba.njit(cache=True)
-def strike(hits, qpos, qvel, xpos, xmat, cdim, xplate, B, HB, h, F):
+def strike(hits, qpos, qvel, cdim, xplate, B, HB, h, F):
     """Before an mj_step of h: the latch released when its contact ended; else a touchdown's impulse applied (the
     module's head) -> True when F (6: the plate's force and torque this step, world, at its center of mass) was
-    added to xplate (the caller subtracts it after the step). xpos, xmat: as MuJoCo last computed them."""
-    o, a, g, p, q = HB[DOF], HB[QADR], HB[GEOM], HB[PLATE], HB[PDOF]
+    added to xplate (the caller subtracts it after the step). The plate's pose from its free joint now (xpos and
+    xmat are a step old: a plate moving 0.3 m/s would fire the event a step early)."""
+    o, a, g, q, pa = HB[DOF], HB[QADR], HB[GEOM], HB[PDOF], HB[PQADR]
     r = 0.5 * (B[RP] - B[RIN])
-    x, y, z = local(qpos, xpos, xmat, a, p)
-    gap = z - B[TOP] - r
-    n0, n1, n2 = xmat[p, 2], xmat[p, 5], xmat[p, 8]  # the plate's normal (world)
+    X0, X1, X2 = qpos[pa], qpos[pa + 1], qpos[pa + 2]
+    qw, qx, qy, qz = qpos[pa + 3], qpos[pa + 4], qpos[pa + 5], qpos[pa + 6]
+    sq = 2.0 / (qw * qw + qx * qx + qy * qy + qz * qz)
+    R00, R01, R02 = 1.0 - sq * (qy * qy + qz * qz), sq * (qx * qy - qw * qz), sq * (qx * qz + qw * qy)
+    R10, R11, R12 = sq * (qx * qy + qw * qz), 1.0 - sq * (qx * qx + qz * qz), sq * (qy * qz - qw * qx)
+    R20, R21, R22 = sq * (qx * qz - qw * qy), sq * (qy * qz + qw * qx), 1.0 - sq * (qx * qx + qy * qy)
+    b0, b1, b2 = qpos[a] - X0, qpos[a + 1] - X1, qpos[a + 2] - X2
+    x, y = R00 * b0 + R10 * b1 + R20 * b2, R01 * b0 + R11 * b1 + R21 * b2  # the ball's center in the plate's frame
+    gap = R02 * b0 + R12 * b1 + R22 * b2 - B[TOP] - r
+    n0, n1, n2 = R02, R12, R22  # the plate's normal (world)
     w0, w1, w2 = qvel[q + 3], qvel[q + 4], qvel[q + 5]  # the plate's ω (local) -> world
-    pw0 = xmat[p, 0] * w0 + xmat[p, 1] * w1 + xmat[p, 2] * w2
-    pw1 = xmat[p, 3] * w0 + xmat[p, 4] * w1 + xmat[p, 5] * w2
-    pw2 = xmat[p, 6] * w0 + xmat[p, 7] * w1 + xmat[p, 8] * w2
+    pw0, pw1, pw2 = R00 * w0 + R01 * w1 + R02 * w2, R10 * w0 + R11 * w1 + R12 * w2, R20 * w0 + R21 * w1 + R22 * w2
     qw, qx, qy, qz = qpos[a + 3], qpos[a + 4], qpos[a + 5], qpos[a + 6]  # the ball's orientation now (hit.air's)
     nq = qw * qw + qx * qx + qy * qy + qz * qz
     lx, ly, lz = qvel[o + 3], qvel[o + 4], qvel[o + 5]  # its ω (local) -> world: v + 2w(u×v) + 2u×(u×v), /|q|²
@@ -68,7 +75,7 @@ def strike(hits, qpos, qvel, xpos, xmat, cdim, xplate, B, HB, h, F):
     bw1 = ly + (qw * ty + qz * tx - qx * tz) / nq
     bw2 = lz + (qw * tz + qx * ty - qy * tx) / nq
     c0, c1, c2 = qpos[a] - r * n0, qpos[a + 1] - r * n1, qpos[a + 2] - r * n2  # the contact point
-    d0, d1, d2 = c0 - xpos[p, 0], c1 - xpos[p, 1], c2 - xpos[p, 2]
+    d0, d1, d2 = c0 - X0, c1 - X1, c2 - X2
     v0 = qvel[o] + r * (bw2 * n1 - bw1 * n2) - qvel[q] - (pw1 * d2 - pw2 * d1)  # ω_b × (−r n) − ω_p × d
     v1 = qvel[o + 1] + r * (bw0 * n2 - bw2 * n0) - qvel[q + 1] - (pw2 * d0 - pw0 * d2)
     v2 = qvel[o + 2] + r * (bw1 * n0 - bw0 * n1) - qvel[q + 2] - (pw0 * d1 - pw1 * d0)
@@ -98,9 +105,9 @@ def strike(hits, qpos, qvel, xpos, xmat, cdim, xplate, B, HB, h, F):
     m = -B[MASS] / h  # the plate's reaction over this step, at the contact point, about its center of mass
     F[0], F[1], F[2] = m * P0, m * P1, m * P2
     i0, i1, i2 = B[IPOS], B[IPOS + 1], B[IPOS + 2]
-    a0 = c0 - xpos[p, 0] - (xmat[p, 0] * i0 + xmat[p, 1] * i1 + xmat[p, 2] * i2)
-    a1 = c1 - xpos[p, 1] - (xmat[p, 3] * i0 + xmat[p, 4] * i1 + xmat[p, 5] * i2)
-    a2 = c2 - xpos[p, 2] - (xmat[p, 6] * i0 + xmat[p, 7] * i1 + xmat[p, 8] * i2)
+    a0 = d0 - (R00 * i0 + R01 * i1 + R02 * i2)
+    a1 = d1 - (R10 * i0 + R11 * i1 + R12 * i2)
+    a2 = d2 - (R20 * i0 + R21 * i1 + R22 * i2)
     F[3], F[4], F[5] = a1 * F[2] - a2 * F[1], a2 * F[0] - a0 * F[2], a0 * F[1] - a1 * F[0]
     for i in range(6):
         xplate[i] += F[i]

@@ -258,7 +258,7 @@ class Plant(BallWorld, Reads):
                 if j and dg:  # (j > 0 only with a drag: k = 1 without)
                     hit.sub_air(self.hits, d.qpos, d.qvel, B, HB, self.push, fb[6:])
                     d.xfrc_applied[dg.body, :3] = fb[6:9]
-                fired = dg and impact.strike(self.hits, d.qpos, d.qvel, d.xpos, d.xmat, self.m.geom_condim,
+                fired = dg and impact.strike(self.hits, d.qpos, d.qvel, self.m.geom_condim,
                                              d.xfrc_applied[self._plate], B, HB, self._dt / k, fb[9:15])
                 mujoco.mj_step(self.m, d)
                 if fired:  # the plate's reaction was this step's only (balance/impact.py)

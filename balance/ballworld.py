@@ -76,7 +76,7 @@ class BallWorld:
         ω, touched last step, its lowest z since host/world.py fell read it), its constants for
         balance/hit.py and impact.py (`_ball_b`) and the parts it alone can hit (`_parts`: off while it is parked)."""
         self.hits = np.array([CONTACT_W, 0.0, np.inf, 1.0, 0.0])  # compiled with the parts in (add_world); no impact
-        self._ball_b = np.zeros(impact.NB), np.zeros(6, np.int64)
+        self._ball_b = np.zeros(impact.NB), np.zeros(7, np.int64)
         m = self.m
         px = np.flatnonzero(m.geom_contype & PARTS)  # the proxies and the table (add_world)
         bodies = np.unique(m.geom_bodyid[px])
@@ -93,7 +93,7 @@ class BallWorld:
                                   self.plate_top * MM, rp - b.radius, b.restitution, b.mu, b.ex, b.k,
                                   *m.body_ipos[plate]]),
                         np.array([m.joint("ball").dofadr[0], m.joint("ball").qposadr[0], g, m.body("ball").id, plate,
-                                  m.jnt_dofadr[m.body_jntadr[plate]]], np.int64))
+                                  m.jnt_dofadr[m.body_jntadr[plate]], m.jnt_qposadr[m.body_jntadr[plate]]], np.int64))
         self._parts(False)  # it starts parked
 
     def _parts(self, on: bool) -> None:

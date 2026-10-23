@@ -280,7 +280,7 @@ def physics(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, cd
         if j:  # the drives' torque held, the air anew
             hit.sub_air(hits, qpos, qvel, B, HB, push, fb[6:])
             xfrc[HB[hit.BODY], 0], xfrc[HB[hit.BODY], 1], xfrc[HB[hit.BODY], 2] = fb[6], fb[7], fb[8]
-        fired = ball and impact.strike(hits, qpos, qvel, xpos, xmat, cdim, xplate, B, HB, span / k, fb[9:15])
+        fired = ball and impact.strike(hits, qpos, qvel, cdim, xplate, B, HB, span / k, fb[9:15])
         if gated:  # the declared pairs that cannot touch at this qpos skip the narrowphase (balance/gate.py)
             gate.update(m, d, qpos, s, margin, margin0, thr, shut, p1, p2, pg, geom, gr, gj, gv, jt, ja, qprev,
                         dist, acc, gstate, due, turn, shift, Dg, stats)
