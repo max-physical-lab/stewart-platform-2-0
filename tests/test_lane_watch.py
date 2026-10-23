@@ -136,8 +136,9 @@ def test_declared_memory_not_yet_held_comes_off_the_available(tmp_path):
 
 def test_the_watchdog_pauses_the_newest_job_resumes_it_and_touches_nothing_else(tmp_path):
     """Two lane jobs and an outsider. Available memory under the floor: the newest job's tree is stopped (the older and the outsider keep
-    running; where.sh says PAUSED and why); a stale registry entry naming the outsider is dropped, not obeyed. At the floor it stays
-    stopped; at floor + its RSS it continues. Every action is in memguard.log."""
+    running; where.sh says PAUSED and why); a stale registry entry naming the outsider is dropped, not obeyed. Its pages go to the compressor
+    (RSS 1 GB at the stop, 0.25 now): it stays stopped until the available is the floor + the 0.75 GB that must come back, then continues.
+    Every action is in memguard.log."""
     avail, rss = tmp_path / "avail", tmp_path / "rss"
     avail.write_text("10\n")
     rss.write_text("")
@@ -158,9 +159,10 @@ def test_the_watchdog_pauses_the_newest_job_resumes_it_and_touches_nothing_else(
     assert running(tmp_path, "a") and running(tmp_path, "out"), "the older job or the outsider was stopped"
     probe = subprocess.run(["sh", str(WHERE), "--probe"], env=e, capture_output=True, text=True).stdout
     assert any(ln.startswith("paused") and "under the 2 GB floor" in ln for ln in probe.splitlines()), probe
-    time.sleep(4.5)  # past the settle: 2.5 < 2 + 1 (its RSS), still stopped
-    assert stopped(tmp_path, "b"), "resumed with less than the floor plus its RSS available"
-    avail.write_text("3.5\n")
+    rss.write_text(f"{pid_b} 262144\n")  # compressed while stopped: 0.75 GB to fault back
+    time.sleep(4.5)  # past the settle: 2.5 < 2 + 0.75, still stopped
+    assert stopped(tmp_path, "b"), "resumed with less than the floor plus what must be faulted back available"
+    avail.write_text("2.8\n")
     wait_for(lambda: running(tmp_path, "b"), 90, "never resumed")
     wait_for(lambda: f"RESUME job={pid_b}" in log(tmp_path), 90, "the resume was never logged")
     assert f"PAUSE job={pid_b}" in log(tmp_path) and "PAUSE job=" + pids[0] not in log(tmp_path), log(tmp_path)
@@ -210,3 +212,50 @@ def test_a_stopped_job_is_released_when_its_lane_is_gone_or_the_watchdog_ends(tm
     wait_for(lambda: running(tmp_path, "a"), 90, "the watchdog ended with a job stopped")
     (tmp_path / "go").touch()
     assert a.wait(15) == 0
+
+
+def stop_b(tmp: Path, e: dict, avail: Path, rss: Path, rss_now: int) -> tuple[subprocess.Popen[str], subprocess.Popen[str], str]:
+    """Jobs a and b; b (1 GB resident at the stop) is stopped by an available of 1.0 under the 2 GB floor; then b's RSS reads rss_now KB."""
+    a = start(tmp, "a", e)
+    b = start(tmp, "b", e)
+    jobs = tmp / "lane" / "jobs"
+    pid_b = sorted(job_pids(tmp), key=lambda p: float((jobs / p).read_text().split()[1]))[1]
+    rss.write_text(f"{pid_b} 1048576\n")
+    avail.write_text("1.0\n")
+    wait_for(lambda: stopped(tmp, "b"), 90, "the newest job was never stopped")
+    rss.write_text(f"{pid_b} {rss_now}\n")
+    return a, b, pid_b
+
+
+def test_a_resident_stopped_job_resumes_at_the_floor(tmp_path):
+    """plat_availgb excludes a stopped job's own resident pages: with b resident (RSS now = RSS at the stop, 1 GB) nothing has to be faulted back,
+    so 2.1 GB available (floor 2) continues it. (The old rule wanted floor + 1 GB: 3 GB free, never under steady outside pressure.)"""
+    avail, rss = tmp_path / "avail", tmp_path / "rss"
+    avail.write_text("10\n")
+    rss.write_text("")
+    e = env(tmp_path, 8, SP2_PLAT_AVAIL_GB="", SP2_PLAT_AVAIL_FILE=str(avail), SP2_PLAT_RSS_FILE=str(rss), SP2_LANE_FLOOR_GB="2")
+    a, b, pid_b = stop_b(tmp_path, e, avail, rss, 1048576)
+    avail.write_text("2.1\n")
+    wait_for(lambda: running(tmp_path, "b"), 90, "a resident stopped job stayed stopped with the floor available")
+    wait_for(lambda: f"RESUME job={pid_b}" in log(tmp_path), 90, "the resume was never logged")
+    (tmp_path / "go").touch()
+    assert a.wait(15) == b.wait(15) == 0
+
+
+def test_a_stopped_job_resumes_after_the_maximum_pause_once_the_floor_is_there(tmp_path):
+    """b's pages were all compressed (1 GB to fault back): 2.5 GB available is under floor + 1, so it stays stopped; past SP2_LANE_MAXPAUSE_S
+    (10 s) the floor alone continues it, and the log says it was the maximum."""
+    avail, rss = tmp_path / "avail", tmp_path / "rss"
+    avail.write_text("10\n")
+    rss.write_text("")
+    e = env(tmp_path, 8, SP2_PLAT_AVAIL_GB="", SP2_PLAT_AVAIL_FILE=str(avail), SP2_PLAT_RSS_FILE=str(rss), SP2_LANE_FLOOR_GB="2", SP2_LANE_MAXPAUSE_S="10")
+    a, b, pid_b = stop_b(tmp_path, e, avail, rss, 0)
+    t0 = time.monotonic()
+    avail.write_text("2.5\n")
+    time.sleep(4.5)  # past the settle, before the maximum
+    assert stopped(tmp_path, "b"), "resumed before the maximum pause with 1 GB to fault back and under floor + 1"
+    wait_for(lambda: running(tmp_path, "b"), 90, "still stopped past the maximum pause")
+    assert time.monotonic() - t0 >= 3, "resumed before the maximum pause"
+    wait_for(lambda: f"RESUME job={pid_b}" in log(tmp_path) and "maximum" in log(tmp_path), 90, "the resume was never logged")
+    (tmp_path / "go").touch()
+    assert a.wait(15) == b.wait(15) == 0

@@ -6,45 +6,58 @@
 #
 # 1. Accounting. A running job registers $SP2_LANE_DIR/jobs/<its lane.sh pid>: "<slots> <admitted epoch> <start time>" (a recycled pid
 #    does not match its start time; a dead one's entry is dropped). At each scan the lane charges each job max(its declared slots, its
-#    measured RSS: the sum over the lane.sh process tree, plat_tree_rss, in half-GB slots). A job in its first SP2_LANE_RAMP_S s (60:
-#    loading numba/the plant takes tens of seconds and RSS climbs the whole time) is charged at least its declared slots plus
-#    SP2_LANE_RAMP_PCT % of them (50, at least one slot: the incident's overshoot was 32 %), so a second job does not join while the first
-#    still grows into what it asked for. `over` = the slots charged beyond the declared ones (off the free slots); `unreal` = the GB the
-#    jobs are charged but do not hold yet (off the available memory: plat_availgb already counts what they hold, not what they will).
+#    measured RSS: the sum over the lane.sh process tree, in half-GB slots; one ps a scan for all the jobs, jobs_snap). A job in its first
+#    SP2_LANE_RAMP_S s (60: loading numba/the plant takes tens of seconds and RSS climbs the whole time) is charged at least its declared
+#    slots plus SP2_LANE_RAMP_PCT % of them (50, at least one slot: the incident's overshoot was 32 %), so a second job does not join while
+#    the first still grows into what it asked for. `over` = the slots charged beyond the declared ones (off the free slots); `unreal` = the GB
+#    the jobs are charged but do not hold yet (off the available memory: plat_availgb already counts what they hold, not what they will).
 #    RSS sums shared pages once a process: it over-counts, the safe direction; pages compressed or swapped leave RSS, which is what
-#    the watchdog is for.
+#    the watchdog is for. The scan and the registration of an admitted job are one critical section (tools/lane.sh, admit.lock).
 # 2. A watchdog (`lane.sh --memguard`, one per lane, its own session, started by any job or waiter like the guard, gone
 #    SP2_LANE_WATCH_IDLE_S s after the lane empties). Every SP2_LANE_WATCH_TICK s (10) it reads the available memory, the swap-out rate
 #    (plat_swapping) and the swap used (plat_swapused). When the available is under the floor, or the machine pages, or the swap grew
 #    SP2_LANE_SWAPGROW_MB (512) within SP2_LANE_SWAPWIN_S (60), it SIGSTOPs the whole process tree of the most recently admitted running
 #    lane job (at most one per SP2_LANE_SETTLE_S, 30: a stopped job still holds its pages, the effect shows late). It SIGCONTs the oldest
-#    stopped job when the available is at least floor + that job's RSS (the larger of what it held at the stop and now: stopped pages
-#    may have been compressed, resuming faults them back) with no paging. Never a kill, never a process outside a registered lane.sh's
-#    tree. The watchdog's exit, and a stopped job whose lane.sh is gone (its recorded pid + start time, still stopped), release them.
-#    $SP2_LANE_DIR/paused/<lane pid> says what is stopped and why (tools/where.sh: PAUSED); the log is $SP2_LANE_DIR/memguard.log.
+#    stopped job when the available is at least floor + what must be faulted back (what it held at the stop less its RSS now: plat_availgb
+#    already excludes the stopped job's resident pages, so only what the compressor took needs new room; a resident job needs the floor
+#    alone) with no paging; after SP2_LANE_MAXPAUSE_S (900) it is continued once the available is at least the floor, paging or not (a
+#    stop is bounded: a job must not wait forever under pressure that is not its own). Never a kill, never a process outside a registered
+#    lane.sh's tree. The watchdog's exit, and a stopped job whose lane.sh is gone (its recorded pid + start time, still stopped), release
+#    them. $SP2_LANE_DIR/paused/<lane pid> says what is stopped and why (tools/where.sh: PAUSED); the log is $SP2_LANE_DIR/memguard.log.
 jobs="$dir/jobs" paused="$dir/paused" floor=${SP2_LANE_FLOOR_GB:-2}
 mkdir -p "$jobs" "$paused"
 
 job_add() {  # job_add <slots>: this lane.sh is a running job (written whole: a reader never sees half of it)
   echo "$1 $(plat_now) $(plat_pstart $$)" >"$jobs/.$$" && mv -f "$jobs/.$$" "$jobs/$$"
 }
-job_del() { rm -f "$jobs/$$" "$jobs/.$$"; }
-live_jobs() {  # "lane-pid slots admitted" of the live jobs, oldest first
-  for f in "$jobs"/*; do
-    [ -e "$f" ] || continue
-    read -r s t st <"$f"
-    if [ -n "$st" ] && [ "$(plat_pstart "${f##*/}")" = "$st" ]; then echo "${f##*/} $s $t"; else rm -f "$f"; fi
+job_del() {  # the entry goes; a record of a stop of this job (its processes are done or going) is continued and dropped
+  rm -f "$jobs/$$" "$jobs/.$$"
+  [ ! -e "$paused/$$" ] || job_resume "$$"
+}
+jobs_snap() {  # "lane-pid slots admitted tree-rss-kb" of the live jobs, oldest first; ONE ps whatever the job count; a dead or recycled pid's entry is dropped
+  _j=$(for _f in "$jobs"/*; do [ -e "$_f" ] || continue; _s= _t= _st=; read -r _s _t _st <"$_f"; echo "J ${_f##*/} ${_s:-0} ${_t:-0} ${_st:--}"; done)
+  [ -n "$_j" ] || return 0
+  { echo "$_j"; [ -z "${SP2_PLAT_RSS_FILE:-}" ] || [ ! -r "$SP2_PLAT_RSS_FILE" ] || sed 's/^/O /' "$SP2_PLAT_RSS_FILE"; plat_procsnap | sed 's/^/P /'; } | awk '
+    $1 == "J" { jp[++nj] = $2; js[$2] = $3; jt[$2] = $4; jst[$2] = $5; next }
+    $1 == "O" { ov[$2] = $3; next }  # tests: the RSS of a pid as given (SP2_PLAT_RSS_FILE)
+    $1 == "P" { start[$2] = $5; kid[$3] = kid[$3] " " $2; rss[$2] = $4 }
+    END { for (j = 1; j <= nj; j++) { p = jp[j]
+        if (!(p in start) || start[p] != jst[p]) { print "dead", p; continue }
+        if (p in ov) k = ov[p]
+        else { k = rss[p]; q[0] = p; h = 0; t = 1
+          while (h < t) { n = split(kid[q[h++]], c, " "); for (i = 1; i <= n; i++) { q[t++] = c[i]; k += rss[c[i]] } } }
+        print "live", p, js[p], jt[p], k } }' | while read -r _k _p _s _t _kb; do
+    if [ "$_k" = dead ]; then rm -f "$jobs/$_p"; else echo "$_p $_s $_t $_kb"; fi
   done | sort -g -k3
 }
+live_jobs() { jobs_snap; }
 
 lane_account() {  # sets over (slots) and unreal (GB): see the header
   over=0 unreal=0
-  [ -n "$(ls "$jobs" 2>/dev/null)" ] || return 0
-  _r=$(now=$(plat_now); live_jobs | while read -r p s t; do echo "$s $t $(plat_tree_rss "$p")"; done | awk -v now="$now" \
-    -v ramp="${SP2_LANE_RAMP_S:-60}" -v pct="${SP2_LANE_RAMP_PCT:-50}" '
-    { s = $1; m = $3 / 524288; c = int(m); if (c < m) c++; if (c < s) c = s  # measured in half-GB slots
-      if (now - $2 < ramp) { a = int(s * pct / 100); if (a * 100 < s * pct) a++; if (a < 1) a = 1; if (s + a > c) c = s + a }
-      over += c - s; unreal += c / 2 - $3 / 1048576 }
+  _r=$(jobs_snap | awk -v now="$(plat_now)" -v ramp="${SP2_LANE_RAMP_S:-60}" -v pct="${SP2_LANE_RAMP_PCT:-50}" '
+    { s = $2; m = $4 / 524288; c = int(m); if (c < m) c++; if (c < s) c = s  # measured in half-GB slots
+      if (now - $3 < ramp) { a = int(s * pct / 100); if (a * 100 < s * pct) a++; if (a < 1) a = 1; if (s + a > c) c = s + a }
+      over += c - s; unreal += c / 2 - $4 / 1048576 }
     END { printf "%d %.2f", over, unreal }')
   over=${_r% *} unreal=${_r#* }
 }
@@ -55,17 +68,21 @@ mg_log() {
 }
 lt() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a < b) }'; }
 
+paused_ok() {  # the record of <lane pid> is of the lane.sh that runs now (its start time on line 2; a recycled pid's stale record has another); an older record without it passes
+  _rec=$(awk -v p="$1" 'NR == 2 && $1 == p { print "x " $2 }' "$paused/$1" 2>/dev/null)
+  [ -z "$_rec" ] || [ "$_rec" = "x $(plat_pstart "$1")" ]
+}
 job_pause() {  # job_pause <lane pid> <reason>: SIGSTOP the job's tree (two passes: a child forked meanwhile is caught by the second)
   _kb=$(plat_tree_rss "$1")
-  echo "$(date +%s) $_kb $2" >"$paused/$1"  # first: the watchdog ending at any point after this still finds what to continue
+  { echo "$(date +%s) $_kb $2"; echo "$1 $(plat_pstart "$1")"; } >"$paused/.$1" && mv -f "$paused/.$1" "$paused/$1"  # first: the watchdog ending at any point after this still finds what to continue
   for _pass in 1 2; do for _q in $(plat_tree "$1" | awk '{ print $1 }'); do kill -STOP "$_q" 2>/dev/null; done; done
-  { head -n 1 "$paused/$1"; plat_tree "$1" | while read -r _q _; do echo "$_q $(plat_pstart "$_q")"; done; } >"$paused/.$1"  # who, for a release after its lane.sh is gone
+  { head -n 2 "$paused/$1"; plat_tree "$1" | while read -r _q _; do echo "$_q $(plat_pstart "$_q")"; done; } >"$paused/.$1"  # who, for a release after its lane.sh is gone
   mv -f "$paused/.$1" "$paused/$1"
   mg_log "PAUSE job=$1 rss=$(awk -v k="$_kb" 'BEGIN { printf "%.2f", k / 1048576 }')GB avail=$avail swapping=$sw swapgrow=${grew}MB: $2 :: $(ps -o command= -p "$1" | cut -c1-110)"
 }
 job_resume() {  # job_resume <lane pid>
   if [ -n "$(live_jobs | awk -v p="$1" '$1 == p')" ]; then
-    for _q in $(plat_tree "$1" | awk '{ print $1 }'); do kill -CONT "$_q" 2>/dev/null; done
+    if paused_ok "$1"; then for _q in $(plat_tree "$1" | awk '{ print $1 }'); do kill -CONT "$_q" 2>/dev/null; done; fi  # (not a recycled pid's: nothing of it was stopped by us)
   else  # its lane.sh is gone: only what was recorded and has the same start time
     tail -n +2 "$paused/$1" 2>/dev/null | while read -r _q _s; do [ "$(plat_pstart "$_q")" != "$_s" ] || kill -CONT "$_q" 2>/dev/null; done
   fi
@@ -82,37 +99,42 @@ swap_growth() {  # swap_growth <now> <MB>: sets grew = MB grown over the window 
 
 memguard() {
   tick=${SP2_LANE_WATCH_TICK:-10} settle=${SP2_LANE_SETTLE_S:-30} win=${SP2_LANE_SWAPWIN_S:-60} grow=${SP2_LANE_SWAPGROW_MB:-512}
-  idle_s=${SP2_LANE_WATCH_IDLE_S:-20} samples= last=0 idle0=
+  idle_s=${SP2_LANE_WATCH_IDLE_S:-20} maxpause=${SP2_LANE_MAXPAUSE_S:-900} samples= last=0 idle0=
   echo $$ >"$dir/memguard.pid"
   trap 'exit 0' INT TERM
   trap 'mg_release "the watchdog ended"' EXIT
-  mg_log "START tick=${tick}s floor=${floor}GB settle=${settle}s swapgrow=${grow}MB/${win}s"
+  mg_log "START tick=${tick}s floor=${floor}GB settle=${settle}s swapgrow=${grow}MB/${win}s maxpause=${maxpause}s"
   while :; do
     now=$(plat_now) live=$(live_jobs) waiting=0
-    for _f in "$paused"/*; do  # stopped, its lane.sh gone
+    for _f in "$paused"/*; do  # stopped, its lane.sh gone (or a recycled pid's stale record)
       [ -e "$_f" ] || continue
-      echo "$live" | awk -v p="${_f##*/}" -v r=1 '$1 == p { r = 0 } END { exit r }' || { job_resume "${_f##*/}"; mg_log "RELEASE job=${_f##*/} (its lane.sh is gone)"; }
+      if echo "$live" | awk -v p="${_f##*/}" -v r=1 '$1 == p { r = 0 } END { exit r }'; then
+        paused_ok "${_f##*/}" || { rm -f "$_f"; mg_log "DROP job=${_f##*/} (a stale record: another lane.sh has the pid)"; }
+      else job_resume "${_f##*/}"; mg_log "RELEASE job=${_f##*/} (its lane.sh is gone)"; fi
     done
     for _t in $(ls "$dir/queue" 2>/dev/null); do _q=${_t#*-}; ! kill -0 "${_q%-*}" 2>/dev/null || waiting=1; done
     if [ -z "$live" ] && [ $waiting -eq 0 ]; then  # an empty lane: gone after idle_s
       [ -n "$idle0" ] || idle0=$now
       lt "$(awk -v n="$now" -v i="$idle0" 'BEGIN { print n - i }')" "$idle_s" || break
     else idle0=; fi
-    avail=$(plat_availgb) sw=$(plat_swapping) reason=; swap_growth "$now" "$(plat_swapused)"
+    avail=$(plat_availgb) sw=$(plat_swapping) reason= stopped_now=; swap_growth "$now" "$(plat_swapused)"
     lt "$avail" "$floor" && reason="available $avail GB under the $floor GB floor"
     [ "$sw" != 1 ] || reason="${reason:+$reason; }the machine pages (swap-out rate)"
     [ "$grew" = 0 ] || reason="${reason:+$reason; }swap grew ${grew} MB in ${win} s"
     settled=$(awk -v n="$now" -v l="$last" -v s="$settle" 'BEGIN { print (n - l >= s) ? 1 : 0 }')
     if [ -n "$reason" ]; then
       _p=$(echo "$live" | while read -r p _; do [ -e "$paused/$p" ] || echo "$p"; done | tail -n 1)  # the newest not stopped
-      if [ "$settled" = 1 ] && [ -n "$_p" ]; then job_pause "$_p" "$reason"; last=$(plat_now) samples=; fi
-    elif [ "$settled" = 1 ]; then
+      if [ "$settled" = 1 ] && [ -n "$_p" ]; then job_pause "$_p" "$reason"; last=$(plat_now) samples= stopped_now=1; fi
+    fi
+    if [ "$settled" = 1 ] && [ -z "$stopped_now" ]; then
       _p=$(echo "$live" | while read -r p _; do [ ! -e "$paused/$p" ] || { echo "$p"; break; }; done)  # the oldest stopped
       if [ -n "$_p" ]; then
-        _kb=$(awk '{ print $2; exit }' "$paused/$_p") _now=$(plat_tree_rss "$_p")
-        _gb=$(awk -v a="$_kb" -v b="$_now" 'BEGIN { printf "%.2f", ((a > b) ? a : b) / 1048576 }')
-        if ! lt "$avail" "$(awk -v f="$floor" -v g="$_gb" 'BEGIN { print f + g }')"; then
-          job_resume "$_p"; last=$(plat_now); mg_log "RESUME job=$_p rss=${_gb}GB avail=$avail (floor $floor GB + its RSS)"
+        read -r _t0 _kb _ <"$paused/$_p"; _now=$(plat_tree_rss "$_p")
+        _back=$(awk -v a="$_kb" -v b="$_now" 'BEGIN { d = a - b; printf "%.2f", ((d > 0) ? d : 0) / 1048576 }')  # what must be faulted back from the compressor
+        _age=$(awk -v n="$now" -v t="$_t0" 'BEGIN { printf "%d", n - t }')
+        if { [ -z "$reason" ] && ! lt "$avail" "$(awk -v f="$floor" -v g="$_back" 'BEGIN { print f + g }')"; } ||
+           { [ "$_age" -ge "$maxpause" ] && ! lt "$avail" "$floor"; }; then
+          job_resume "$_p"; last=$(plat_now); mg_log "RESUME job=$_p faultback=${_back}GB avail=$avail stopped=${_age}s (floor $floor GB + what faults back, or the ${maxpause}s maximum)"
         fi
       fi
     fi

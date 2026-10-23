@@ -19,6 +19,7 @@
 #   plat_tree <pid>      the descendants of <pid> (not itself), parents before children: "pid rss_kb" lines (ps -axo, the same flags on both)
 #   plat_tree_rss <pid>  KB resident of <pid> and its descendants, summed (a shared page counts in each process: over, never under);
 #                        SP2_PLAT_RSS_FILE ("<pid> <kb>" lines, read at each call) overrides a pid it names (tests). What tools/lane-mem.sh charges a running job.
+#   plat_procsnap        "pid ppid rss_kb start" of every live, non-zombie process from ONE ps (start spelled as plat_pstart): a scan reads many pids' starts and trees without a ps each
 #   plat_laneslots       tools/lane.sh's half-GB slots here: 2·(RAM GB − SP2_LANE_RESERVE, default 4), at least 2
 #   plat_loadavg         the 1-minute load average
 #   plat_mtime <file>    modification time, epoch seconds (0: missing)
@@ -81,6 +82,9 @@ plat_swapused() {  # MB of swap in use: the watchdog (tools/lane-mem.sh) reads i
 plat_now() { perl -MTime::HiRes=time -e 'printf "%.3f\n", time'; }
 plat_pstart() {  # a zombie (killed, its parent has not waited) is gone: it holds no memory and no children
   ps -o stat=,lstart= -p "$1" 2>/dev/null | awk '$1 !~ /^Z/ { $1 = ""; gsub(/ +/, "_"); print }'
+}
+plat_procsnap() {
+  ps -axo pid=,ppid=,rss=,stat=,lstart= | awk '$4 !~ /^Z/ { s = ""; for (i = 5; i <= NF; i++) s = s "_" $i; print $1, $2, $3, s }'
 }
 plat_tree() {  # breadth first from <pid>: a parent before its children (a stop or a continue goes down the tree)
   ps -axo pid=,ppid=,rss= | awk -v root="$1" '
