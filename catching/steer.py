@@ -135,12 +135,12 @@ class SteerCatch(Aim, Reading, InterceptCatch):
         let tilted poses past R1), and the tilt within TILT_MAX all along: a replan cut from a ramp mid-way inherits its acceleration, and
         a long quintic from there overshot to 11° commanded (once |n| 1.66: asin raised; h 4000, 7116811d sensitivity rows)."""
         xs, ys = self._slide_paths()
-        cap = getattr(self, "n_cap", TILT_MAX) if cap is None else cap
+        bound: float = getattr(self, "n_cap", TILT_MAX) if cap is None else cap
         poses, rates = [], []
         ts = np.arange(t0, t1, DT)
         for s in ts:
             nx, ny, lift = (p.at(s) for p in tilt)
-            if math.hypot(nx, ny) > cap:
+            if math.hypot(nx, ny) > bound:
                 return False
             poses.append((xs.at(s) if xs else 0.0, ys.at(s) if ys else 0.0, heave.at(s) + lift,
                           -math.degrees(math.asin(ny)), math.degrees(math.asin(nx)), 0.0))
