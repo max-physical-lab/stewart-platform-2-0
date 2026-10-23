@@ -55,6 +55,7 @@ EARLY_SIGMA = 400.0  # mm/s: σ_vz an early aim needs (Catch plans at 80: from 2
 CARRY = True  # the tilt carried on to the next contact when that comes within CARRY_T (its own aim may come too late)
 CARRY_T = 0.3  # s
 CARRY_SEG = 2 * DT  # s: the carry's segment between the two holds at least (a _rates_ok sample inside it; 0: a quintic over 0 s)
+OFF_N, OFF4_N = math.sin(math.radians(1.0)), math.sin(math.radians(4.0))  # tilts whose plate offset is kept (stats)
 FITS = ((1.0, True, "carry"), (1.0, False, "full"), (0.5, False, "half"), (0.25, False, "quarter"))  # (scale, carry, count)
 COUNTS = ("steer_early_aims", "steer_early_dropped_for_dock", "steer_dock_levels", "steer_carries", "steer_fit",
           "steer_u_unknown", "steer_theta_skipped")
@@ -100,6 +101,7 @@ class SteerCatch(Reading, InterceptCatch):
         self.aim: tuple | None = None  # (first contact, last contact (the carried one), EARLY) the tilt in force aims at
         self.stats["steer_n_max"] = 0.0  # |n| of the largest tilt planned, before _next's clamp (bound: TILT_MAX)
         self.stats["steer_clamps"] = 0  # ticks _next clamped it (a plan past TILT_MAX between _rates_ok's samples)
+        self.stats["steer_off"] = self.stats["steer_off4"] = (0.0, None)  # (mm, pose) the farthest from home tilted (OFF_N, OFF4_N)
         self.stats.update({k_: {} if k_ == "steer_fit" else 0 for k_ in COUNTS})
 
     def _next(self, t: float, host) -> np.ndarray:
@@ -117,6 +119,10 @@ class SteerCatch(Reading, InterceptCatch):
             pose[4] += math.degrees(math.asin(nx))  # pitch: the normal toward +x
             pose[3] -= math.degrees(math.asin(ny))  # roll: toward +y
             pose[2] += lift
+            n = math.hypot(nx, ny)
+            for key, n_min in (("steer_off", OFF_N), ("steer_off4", OFF4_N)):  # where the plate is when it tilts
+                if n > n_min and (off := math.hypot(pose[0], pose[1])) > self.stats[key][0]:
+                    self.stats[key] = (off, [float(x) for x in pose])
         return pose
 
     def _rates_ok(self, tilt, t0: float, t1: float, heave: Path) -> bool:
