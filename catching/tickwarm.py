@@ -34,9 +34,11 @@ def warm(catch, host) -> None:
         bal.pose(t, host)
     del bal
     if hasattr(catch, "u_after"):  # steer's certified tilt (catching/tiltcap.py): its table read before the tick needs it
+        from .steerdrive import _model
         from .tiltcap import cap1
 
         cap1(np.zeros(6))
+        _model()  # (the drive check's dynamics: 75 ms at a trial's first plan, catching/steerdrive.py)
     _freeze()
 
 
