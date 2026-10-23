@@ -33,3 +33,15 @@ def test_the_profile_is_rate_limited_and_under():
     u = under(c, 0.6)
     assert (u <= c).all() and (np.abs(np.diff(u)) <= 0.6 + 1e-12).all() and u[2] == 0.0
     assert glidecert.RATE * glidecert.DT <= 1.0  # (≤ 1° a 10 ms sample)
+
+
+def test_the_ceiling_is_no_bound_only_over_balances_own_sweep():
+    """`got` is the sweep's least cap at Balance's own cap (spec.tilt_max), wider than the 8° level's."""
+    base = np.column_stack([np.linspace(90, 0, 40), np.zeros(40), np.linspace(-5, 30, 40), np.zeros((40, 3))])
+    g = _g()
+    g.balance.policy.spec = SimpleNamespace(tilt_max=12.0)
+    _, got = g._levels(base)
+    r = 72.9 * math.sin(math.radians(12.0))
+    for b, c in zip(base, got):
+        pts = [b] + [b + [r * math.cos(a), r * math.sin(a), 0, 0, 0, 0] for a in np.arange(DISK) * 2 * math.pi / DISK]
+        assert c == tiltcap.cap_any(np.array(pts)).min()

@@ -7,7 +7,7 @@ stepped where the cap does between cells: 45 ticks a trial and limit:speed (16�
 any push at the base there (cap_any), the feedforward's own tilt there; where the feedforward alone is past the cap it
 is scaled to it, and Balance gets what is left (cap − feedforward), both linear in time between the samples: continuous,
 and within the table along the base's path (the pivot's translation c − R·c, ~c·θ, is between nodes: the tick's fit
-guards it). Near home (GLIDE_NEAR) Balance's own cap blends back in as before (home.balance)."""
+guards it). Within GLIDE_NEAR of home Balance has its own cap (home.balance): the plan bounds it past that, no blend."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from typing import Any
 
 import numpy as np
 
-from host.catch import GLIDE_NEAR, GLIDE_RAMP
+from host.catch import GLIDE_NEAR
 
 from . import nbpath
 from .tiltcap import cap_any, top
@@ -59,7 +59,7 @@ class GlideCert:
         X, Y, Z = vec(gx, ts), vec(gy, ts), vec(self.glide, ts)
         base = np.column_stack([X[0], Y[0], Z[0], np.zeros((len(ts), 3))])
         c, got = self._levels(base)
-        c = np.where(got >= top(), 90.0, c)  # (at the table's ceiling: no bound, tiltcap.fit; Balance's own cap governs)
+        c = np.where(got >= top(), 90.0, c)  # (the ceiling over Balance's full sweep: no bound, tiltcap.fit; its own cap)
         c = under(c, RATE * DT)
         ff = np.degrees(np.arcsin(np.clip(np.hypot(X[2], Y[2]) / 9810.0, 0.0, 0.2)))
         scale = np.clip(c / np.maximum(ff, 1e-9), 0.0, 1.0)
@@ -67,16 +67,21 @@ class GlideCert:
 
     def _levels(self, base: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """(the largest of LEVELS whose pivot sweep stays where the table allows it, 0 if none; the sweep's least cap at
-        the last level) per base: Balance tilting θ about its pivot c moves the pose's origin by c − R·c, |c|·sin θ
-        sideways: the least cap toward any push over the base and DISK points of that circle (one lookup for all)."""
+        Balance's own cap, spec.tilt_max) per base: Balance tilting θ about its pivot c moves the pose's origin by
+        c − R·c, |c|·sin θ sideways: the least cap toward any push over the base and DISK points of that circle (one
+        lookup for all). The ceiling is no bound only where it holds over the sweep at Balance's own cap: at the 8°
+        sweep alone, Balance tilted on to ~10.7° past it, 11 mm off the base where the table read 7.7° (the guard
+        clamped 72–106 ticks, limit:speed: f3b17e0d, pingpong h1000 r120 vh500)."""
         cz = float(np.linalg.norm(getattr(self.balance.policy, "c", np.zeros(3))))
+        full = min(float(getattr(getattr(self.balance.policy, "spec", None), "tilt_max", LEVELS[-1])), 30.0)
+        levels = np.append(LEVELS, max(full, LEVELS[-1]))
         ang = np.arange(DISK) * 2 * math.pi / DISK
-        r = cz * np.sin(np.radians(LEVELS))  # (L,)
-        off = np.zeros((len(LEVELS), DISK + 1, 6))
+        r = cz * np.sin(np.radians(levels))  # (L + 1,)
+        off = np.zeros((len(levels), DISK + 1, 6))
         off[:, 1:, 0], off[:, 1:, 1] = r[:, None] * np.cos(ang), r[:, None] * np.sin(ang)
         pts = base[None, None, :, :] + off[:, :, None, :]  # (L, DISK + 1, n, 6)
-        sweep = cap_any(pts.reshape(-1, 6)).reshape(len(LEVELS), DISK + 1, len(base)).min(axis=1)  # (L, n)
-        ok = sweep >= LEVELS[:, None] - 1e-9
+        sweep = cap_any(pts.reshape(-1, 6)).reshape(len(levels), DISK + 1, len(base)).min(axis=1)  # (L + 1, n)
+        ok = sweep[:-1] >= LEVELS[:, None] - 1e-9
         best = np.where(ok, LEVELS[:, None], 0.0).max(axis=0)
         return best, sweep[-1]
 
@@ -90,11 +95,10 @@ class GlideCert:
         if got is None:
             return cap
         ts, bal, _ = got
-        k = float(np.interp(getattr(self, "_now", ts[0]), ts, bal))
-        full = getattr(getattr(self.balance.policy, "spec", None), "tilt_max", np.inf)
         off = max(self.base[2] - base[2], math.hypot(base[0] - self.base[0], base[1] - self.base[1]))
-        f = float(np.clip(1 - (off - GLIDE_NEAR) / GLIDE_RAMP, 0.0, 1.0))
-        return min(cap, k + f * (full - k)) if np.isfinite(full) else min(cap, k) if f < 1 else cap
+        if off <= GLIDE_NEAR:  # home.balance's own domain (the tick's guard is off there too: SteerCatch._tilted)
+            return cap
+        return min(cap, float(np.interp(getattr(self, "_now", ts[0]), ts, bal)))  # (the plan: no blend past it)
 
     def _ff_scale(self, s: float) -> float:
         """The glide's feedforward tilt at time s as a share of a/g (catching/intercept.py _next)."""
