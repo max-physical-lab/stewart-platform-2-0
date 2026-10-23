@@ -23,7 +23,7 @@ probe() {  # this machine's facts, as lines the report below prints
   # a running job: the outermost lockf of its chain (one lockf a slot, each around the next); its command after ` lane `
   # PAUSED: the memory watchdog (tools/lane-mem.sh) stopped it; $dir/paused/<its lane.sh pid> = "<epoch> <kb> <reason>", an ancestor of the lockf
   pz=$(for f in "$dir"/paused/*; do [ -e "$f" ] && echo "${f##*/} $(head -n 1 "$f" | cut -d ' ' -f 3-)"; done 2>/dev/null)
-  ps -axwwo pid=,ppid=,etime=,command= | awk -v d="$dir/" -v pz="$pz" '
+  ps -axwwo pid=,ppid=,etime=,command= | pz="$pz" awk -v d="$dir/" '  # (pz: several lines, so by ENVIRON: BSD awk -v refuses a newline)
     { pid[$1] = $2; cmd[$1] = $0 }
     END { for (p in cmd) {
       line = cmd[p]; if (index(line, "lockf -k -s -t 1 " d) == 0 || line !~ /^ *[0-9]+ +[0-9]+ +[^ ]+ +lockf /) continue
@@ -31,7 +31,7 @@ probe() {  # this machine's facts, as lines the report below prints
       k = gsub(/lockf -k -s -t 1 /, "&", line); split(cmd[p], f, " ")
       tail = cmd[p]; sub(/.* lane /, "", tail)
       printf "job %s %d %s %s\n", p, k, f[3], substr(tail, 1, 90)
-      n = split(pz, rows, "\n"); a = pid[p]
+      n = split(ENVIRON["pz"], rows, "\n"); a = pid[p]
       for (i = 0; a > 1 && i < 4; i++) {
         for (r = 1; r <= n; r++) { split(rows[r], w, " "); if (w[1] == a) { printf "paused %s %s\n", p, substr(rows[r], length(w[1]) + 2); i = 9 } }
         a = pid[a] } } }'
