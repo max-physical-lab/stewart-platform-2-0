@@ -9,7 +9,8 @@
 #   plat_membytes        physical RAM, bytes
 #   plat_memgb           physical RAM, whole GB (rounded down)
 #   plat_availgb         memory available to a new process, GB (macOS: free + inactive + speculative + purgeable pages of vm_stat; Linux: MemAvailable); SP2_PLAT_AVAIL_GB=<GB> or SP2_PLAT_AVAIL_FILE=<file, read at each call> overrides it (tests)
-#   plat_swapping        1 when the machine is paging now, else 0 (macOS: kernel pressure level ≥ 2 or ≥ SP2_SWAP_PAGES, default 256, swapouts in 1 s;
+#   plat_swapping        1 when the machine is paging now, else 0 (macOS: kernel pressure level 4 = critical, or ≥ SP2_SWAP_PAGES, default 256, swapouts in 1 s;
+#                        not level 2 = warn: it holds for hours on a full compressor with 0 swapouts — 10-23 it blocked a 1 GB job 35 min;
 #                        Linux: PSI memory some avg10 ≥ 10, else pswpout in 1 s); plat_availgb misses it (2026-10-23: 3 GB "available"
 #                        while oscar thrashed, 3.9 GB swap, load 90, CPU 38 % idle); SP2_PLAT_SWAPPING=0|1 or SP2_PLAT_SWAPPING_FILE overrides it (tests)
 #   plat_laneslots       tools/lane.sh's half-GB slots here: 2·(RAM GB − SP2_LANE_RESERVE, default 4), at least 2
@@ -54,7 +55,7 @@ plat_swapping() {  # paging now (see the header): a gate on "available" alone ad
   if [ -n "${SP2_PLAT_SWAPPING:-}" ]; then echo "$SP2_PLAT_SWAPPING"; return; fi
   _t=${SP2_SWAP_PAGES:-256}
   if [ "$_plat" = darwin ]; then
-    [ "$(sysctl -n kern.memorystatus_vm_pressure_level 2>/dev/null || echo 1)" -lt 2 ] || { echo 1; return; }
+    [ "$(sysctl -n kern.memorystatus_vm_pressure_level 2>/dev/null || echo 1)" -lt 4 ] || { echo 1; return; }
     _a=$(vm_stat | awk '/^Swapouts:/ { gsub(/\./, "", $NF); print $NF }'); sleep 1
     _b=$(vm_stat | awk '/^Swapouts:/ { gsub(/\./, "", $NF); print $NF }')
   elif [ -r /proc/pressure/memory ]; then
