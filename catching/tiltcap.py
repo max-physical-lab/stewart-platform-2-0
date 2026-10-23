@@ -4,7 +4,8 @@
 its push sector: the least of the bracketing nodes in z, azimuth and d (home.lateral's conservative interpolation,
 catching/slide.py reach); 0 outside the table.
 `within(poses)` is steer's plan check (catching/steer.py _rates_ok), `fit(pose, base)` the tick's guard: the tilt part
-(pose − base) scaled down until the pose is within its cap (steer's _next, the glide's Balance; level at worst).
+(pose − base) scaled down until the pose is within its cap, read trilinear (cap1_smooth: continuous; steer's _next,
+the glide's Balance; level at worst).
 `cap1` is `caps` for one pose without numpy (~5 µs: the tick's).
 """
 
@@ -86,6 +87,35 @@ def cap1(pose) -> float:
     return min(cap[a][b][k][s] for a in (i, i + 1) for b in (j, (j + 1) % na) for k in (k0, k1))
 
 
+def cap1_smooth(pose) -> float:
+    """The tick guard's cap (fit): the nodes trilinear in z, azimuth and d toward the pose's own sector, not their
+    least: continuous, so a guard that fires moves the tilt smoothly (the least of the corners steps between cells:
+    clamped to it, the tilt stepped, 16–20 krpm asked, docs/catching-frontier.md §2). The plans keep to the least
+    (within), at every host tick, so the guard is the backstop between them."""
+    T = _table()
+    zs, cap = T["lists"]
+    S, na, nd = T["S"], len(T["az"]), len(T["d"])
+    astep, ds = float(T["az"][1] - T["az"][0]), T["dl"]
+    x, y, z = float(pose[0]), float(pose[1]), float(pose[2])
+    d = math.hypot(x, y)
+    if not zs[0] <= z <= zs[-1] or d > ds[-1]:
+        return 0.0
+    k0 = min(bisect.bisect_right(ds, d) - 1, nd - 2)
+    i = min(max(int(np.searchsorted(T["z"], z)) - 1, 0), len(zs) - 2)
+    az = math.degrees(math.atan2(y, x)) % 360.0
+    j = int(az // astep) % na
+    wz, wa = (z - zs[i]) / (zs[i + 1] - zs[i]), (az - j * astep) / astep
+    wd = min(max((d - ds[k0]) / (ds[k0 + 1] - ds[k0]), 0.0), 1.0)
+    r, p = math.radians(pose[3]), math.radians(pose[4])
+    s = int(math.floor(math.atan2(-math.sin(r) * math.cos(p), math.sin(p)) / (2 * math.pi / S))) % S
+    out = 0.0
+    for a, fa in ((i, 1 - wz), (i + 1, wz)):
+        for b, fb in ((j, 1 - wa), ((j + 1) % na, wa)):
+            for k, fk in ((k0, 1 - wd), (k0 + 1, wd)):
+                out += fa * fb * fk * cap[a][b][k][s]
+    return out
+
+
 def top() -> float:
     """deg: the table's ceiling (cap_max, less a hair): a cap there is "at least", not a bound."""
     return float(_table()["top"])
@@ -113,13 +143,13 @@ def fit(pose: np.ndarray, base: np.ndarray, tries: int = 4) -> tuple[np.ndarray,
     (cap_max, 8°) is not a bound: the table did not look past it (the glide's Balance near home tilts to ~9–12° on its
     own ramp, host/catch.py _glide_cap, as before)."""
     th, top = lean1(pose), float(_table()["top"])
-    c0 = cap1(pose)
+    c0 = cap1_smooth(pose)
     if th <= c0 + TOL or c0 >= top:
         return pose, False
     s = 1.0
     for _ in range(tries):
         q = base + s * (pose - base)
-        c, t = cap1(q), lean1(q)
+        c, t = cap1_smooth(q), lean1(q)
         if t <= c + TOL:
             return q, True
         s *= 0.999 * c / t if t > 0 else 0.0

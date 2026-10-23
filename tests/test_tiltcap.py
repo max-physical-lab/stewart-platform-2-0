@@ -42,12 +42,26 @@ def test_a_node_reads_its_own_sector_and_no_more():
         assert got <= T["cap"][i, j, k, s] + 1e-12
 
 
+def test_the_guards_cap_is_continuous_and_at_the_nodes_the_tables():
+    T = tiltcap._table()
+    base = np.array([0.0, 0.0, 30.0, 0.0, 1.0, 0.0])
+    for z in np.linspace(T["z"][0] + 0.1, T["z"][-1] - 0.1, 7):
+        for d in (0.0, 4.0, 20.0, 47.0):
+            p, q = base.copy(), base.copy()
+            p[0], p[2], q[0], q[2] = d, z, d + 0.01, z + 0.01
+            assert abs(tiltcap.cap1_smooth(p) - tiltcap.cap1_smooth(q)) < 0.05  # (8° over a 2.5 mm cell: ≤ 0.04°)
+    i, k = 9, 4  # a node: its own value
+    p = base.copy()
+    p[0], p[2] = T["d"][k], T["z"][i]
+    assert tiltcap.cap1_smooth(p) == pytest.approx(T["cap"][i, 0, k, 0])
+
+
 def test_fit_scales_the_tilt_alone_into_the_cap():
     for p in _poses(60):
         base = np.array([*p[:3], 0, 0, 0])
         q, clamped = tiltcap.fit(p, base)
-        assert tiltcap.lean1(q) <= tiltcap.cap1(q) + tiltcap.TOL
-        assert np.allclose(q[:3], p[:3]) and clamped == (tiltcap.lean1(p) > tiltcap.cap1(p) + tiltcap.TOL)
+        assert tiltcap.lean1(q) <= tiltcap.cap1_smooth(q) + tiltcap.TOL or tiltcap.cap1_smooth(q) >= tiltcap.top()
+        assert np.allclose(q[:3], p[:3]) and clamped == (tiltcap.top() > tiltcap.cap1_smooth(p) and tiltcap.lean1(p) > tiltcap.cap1_smooth(p) + tiltcap.TOL)
         if clamped and tiltcap.lean1(q) > 0:  # the direction kept
             assert math.atan2(q[3], q[4]) == pytest.approx(math.atan2(p[3], p[4]), abs=1e-9)
 
