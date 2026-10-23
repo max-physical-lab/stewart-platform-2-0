@@ -118,6 +118,9 @@
 <a id="multirate"></a>
 - **plant 是多速率的**（`balance/multirate.py`，預設 MuJoCo 每 5 個 DT 一步）：大步裡 `p.d` 落後 ≤ 0.4 ms，讀現在的要走 `p.view()`／`cranks()`／`ball_state()`；**Python 寫狀態前先 `p.flush()`**（BallWorld 的放球等已做），否則寫進的是大步開頭的狀態、時間錯位；跟 Python 參考逐位比的測試要 `single_rate` fixture；`SP2_MACRO=1` 回單速率（docs/simulation.md〈多速率 plant〉）。
 
+<a id="impact-friction"></a>
+- **MuJoCo 軟接觸的摩擦不是撞擊的摩擦**：摩擦列的參考加速度是 −b·v_slip，b = 2ζω 就是定 restitution 的阻尼（摩擦沒有位置項），所以每次觸板固定去掉 1 − exp(−2πζ/√(1−ζ²)) 的滑動（高爾夫 36 %、乒乓 24 %），與 ω、dt 無關；solreffriction 只是另一個阻尼器，不會反轉滑動（e_x > 0）。撞擊的切向走 `balance/impact.py` 的事件映射（Routh–Coulomb + e_x，condim 1 到分離），滾動留給 MuJoCo；事件要從頂板 free joint 的 qpos 讀姿態，xpos 落後一步會讓下行的頂板早一步觸發（`tests/test_plant_impact.py`，[simulation](simulation.md)〈撞擊的切向〉）。
+
 <a id="torque-stats"></a>
 - **轉矩統計不能從 1 ms 的 log 取**：會和主機更新率混疊。用 `mech/rigid.py`（剛體模型）在每個 DT 步、`mech/machine.py`（模擬機器）在每個 plant 步算的峰值、dτ/dt RMS 與區間包絡。
 
