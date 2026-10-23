@@ -197,9 +197,9 @@ class SteerCatch(InterceptCatch):
         u = path.at(tc, 1)
         v_rel = u - float(np.interp(tc, t, v))
         if v_rel >= MIN_V:
-            self._aim(est0, path, cut, tc, u, v_rel, float(np.interp(tc, t, zb)))
+            self._steer_at(est0, path, cut, tc, u, v_rel, float(np.interp(tc, t, zb)))
 
-    def _aim(self, est0: dict, path: Path, cut: float, tc: float, u: float, v_rel: float, zc: float) -> None:
+    def _steer_at(self, est0: dict, path: Path, cut: float, tc: float, u: float, v_rel: float, zc: float) -> None:
         """The tilt for the contact at tc (closing speed v_rel, the plate's heave speed u there), and carried on to the
         next one (CARRY): from `cut`, where the tilt in force is, at the largest share of the way to the aim that the
         cranks allow (the carry at the full aim only)."""
