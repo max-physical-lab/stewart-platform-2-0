@@ -185,7 +185,7 @@ def main(argv=None) -> None:
     t0 = time.time()
     c = code()  # once: the parts' key and the stamp name the code that labelled (an edit mid-run changes neither)
     key = digest({"levels": np.concatenate([np.ravel(v).astype(float) for v in vars(lv).values()]),
-                  "au": np.array(list(vars(au).values())), "ball": np.array(list(vars(ball).values())),
+                  "au": np.concatenate([np.ravel(np.asarray(v, float)) for v in vars(au).values()]), "ball": np.array(list(vars(ball).values())),
                   "code": np.frombuffer(c.encode(), np.uint8)})
     parts = a.o.parent / f"{a.o.stem}.parts" / key  # resumable: rerun the same command after a stop
     m = label(lv, au, ball, a.j, parts=parts)
