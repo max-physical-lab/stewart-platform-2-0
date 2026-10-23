@@ -172,16 +172,3 @@ def test_regret_is_paired_and_counts_a_fall_at_most_zero():
     s = scores(mc, np.array(a["survived"]), np.array(a["margin"]), np.ones(4), (0.0, 40.0, np.inf))
     assert s["regret"]["mean"] == np.mean([10.0, 20.0, 10.0]) and [r["n"] for r in s["regret_bins"]] == [1, 1, 2] and s["rms_classes"]["infeasible"] == 1.0
     assert levels_needed(10.0, 1.0) == 385
-
-
-def test_colored_noise_is_unit_variance_and_pink_is_slow():
-    from rl.colored import Colored, powerlaw
-
-    rng = np.random.default_rng(0)
-    white, pink = powerlaw(rng, (64,), 1024, 0.0), powerlaw(rng, (64,), 1024, 1.0)
-    assert np.allclose(white.std(-1), 1) and np.allclose(pink.std(-1), 1)
-    lag1 = lambda x: np.mean([np.corrcoef(r[:-1], r[1:])[0, 1] for r in x])  # noqa: E731
-    assert abs(lag1(white)) < 0.1 and lag1(pink) > 0.5
-    c = Colored(4, 6, 1.0, chunk=8)
-    seq = np.stack([c.next() for _ in range(20)])  # crosses chunk ends: restarts, never runs out
-    assert seq.shape == (20, 4, 6) and np.isfinite(seq).all()

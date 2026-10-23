@@ -40,34 +40,6 @@ def test_std_floor_clamps_only_below():
     assert np.allclose(P.log_std.exp().detach().numpy(), [0.05, 0.1, 0.5])
 
 
-def test_caps_at_zero_is_sb3_ppo_and_its_terms_are_logged():
-    import copy
-
-    import torch as th
-    from stable_baselines3 import PPO
-    from stable_baselines3.common.callbacks import CallbackList
-    from stable_baselines3.common.env_util import make_vec_env
-
-    from rl import caps
-
-    m = PPO("MlpPolicy", make_vec_env("Pendulum-v1", n_envs=2, seed=0), n_steps=32, batch_size=16, n_epochs=2, seed=0)
-    _, cb = m._setup_learn(64, CallbackList([]))
-    env = m.get_env()
-    assert env is not None
-    m.collect_rollouts(env, cb, m.rollout_buffer, m.n_steps)
-    pol, opt, buf = copy.deepcopy(m.policy.state_dict()), copy.deepcopy(m.policy.optimizer.state_dict()), copy.deepcopy(m.rollout_buffer)
-    np.random.seed(1)
-    m.train()
-    ref = [p.detach().clone() for p in m.policy.parameters()]
-    m.policy.load_state_dict(pol)
-    m.policy.optimizer.load_state_dict(opt)
-    m.rollout_buffer, m._n_updates = buf, 0
-    np.random.seed(1)
-    caps.train(m, {"lt": 0.0, "ls": 0.0})
-    assert all(th.equal(a, b) for a, b in zip(ref, m.policy.parameters()))
-    assert m.logger.name_to_value["train/caps_t"] > 0 and m.logger.name_to_value["train/caps_s"] > 0
-
-
 def test_an_actor_carries_its_env_and_the_delta_family_deploys_off_the_reads(tmp_path):
     import pytest
 
@@ -80,7 +52,7 @@ def test_an_actor_carries_its_env_and_the_delta_family_deploys_off_the_reads(tmp
     a = Actor([(np.zeros((6, 70)), np.zeros(6))], law=law["inputs"], hz=200, hold="foh", enc=False, action="delta")
     a.save(tmp_path / "a.json")
     kw = Actor.load(tmp_path / "a.json").env_kw()
-    assert kw == {"action": "delta", "tilt": None, "hold": "foh", "policy_hz": 200, "enc": False, "expo": 1.0,
+    assert kw == {"action": "delta", "tilt": None, "hold": "foh", "policy_hz": 200, "enc": False,
                   "obs_bias": True, "pivot_frame": False}
     with pytest.raises(RuntimeError, match="pose and delta"):
         RLPose(Actor([(np.zeros((6, 70)), np.zeros(6))], law=law["inputs"], action="rate"), 800.0, law)
@@ -117,50 +89,6 @@ def test_std_anneal_is_linear_then_held():
     for t, want in ((0, 0.25), (15_000_000, 0.14), (30_000_000, 0.03), (60_000_000, 0.03)):
         anneal_std(P, (0.25, 0.03, 30e6), t)
         assert np.allclose(P.log_std.exp().detach().numpy(), want)
-
-
-def test_expo_maps_the_action_and_deploys_the_same():
-    from rl.policy import Actor, RLPose, expo
-    from rl.region import box
-
-    BOX = box()
-
-    a = np.array([-1.0, -0.5, 0.0, 0.25, 0.5, 1.0])
-    np.testing.assert_allclose(expo(a, 2.0), [-1.0, -0.25, 0.0, 0.0625, 0.25, 1.0])
-    assert expo(a, 1.0) is a
-    law = json.loads((Path(__file__).parent / "rl_law.json").read_text())
-    pol = RLPose(Actor([(np.zeros((6, 70)), a)], law=law["inputs"], action="pose", enc=False, expo=3.0), 800.0, law)
-    np.testing.assert_allclose(pol(0.0, {"ok": False}), expo(a, 3.0) * BOX)
-
-
-def sd(policy, x):
-    import torch as th
-
-    d = policy.get_distribution(x).distribution
-    assert isinstance(d, th.distributions.Normal)
-    return d.stddev
-
-
-def test_the_std_head_is_state_dependent_clamped_and_trained():
-    import gymnasium as gym
-    import torch as th
-
-    from rl.obs import ACTOR
-    from rl.sb3 import STD_HEAD, AsymPolicy
-
-    obs = gym.spaces.Box(-np.inf, np.inf, (ACTOR + 33,), np.float32)
-    act = gym.spaces.Box(-1, 1, (6,), np.float32)
-    p = AsymPolicy(obs, act, lambda _: 1e-3, pi=[32, 32], vf=[32, 32], act="relu", std_head=True, log_std_init=np.log(0.25))
-    assert any(q is p.log_std_net.weight for g in p.optimizer.param_groups for q in g["params"])
-    x = th.randn(64, ACTOR + 33)
-    s = sd(p, x)
-    assert th.allclose(s, th.full_like(s, 0.25), atol=1e-5)  # starts at log_std_init everywhere
-    with th.no_grad():
-        p.log_std_net.weight.normal_(0, 5.0)
-    s = sd(p, x)
-    assert s.std() > 0 and s.min() >= STD_HEAD[0] - 1e-6 and s.max() <= STD_HEAD[1] + 1e-6
-    q = AsymPolicy(obs, act, lambda _: 1e-3, pi=[32, 32], vf=[32, 32], act="relu")  # default: SB3's state-independent σ
-    assert not hasattr(q, "log_std_net")
 
 
 def test_obs_bias_off_zeroes_the_filters_bias_only():

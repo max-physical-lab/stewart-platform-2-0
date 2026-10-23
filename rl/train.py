@@ -68,7 +68,7 @@ class Loop:
         self.lqrn: dict | None = None  # the LQR at its native rate (rl/frontier.py RES_LQR): the headline's (the strongest)
         self.env_kw = {"action": cfg.get("action", "pose"), "tilt": cfg.get("tilt"), "hold": cfg.get("hold", "zoh"),
                        "policy_hz": cfg.get("policy_hz", 100), "enc": cfg.get("enc", True),
-                       "expo": cfg.get("expo", 1.0), "obs_bias": cfg.get("obs_bias", True), "pivot_frame": cfg.get("pivot_frame", False)}
+                       "obs_bias": cfg.get("obs_bias", True), "pivot_frame": cfg.get("pivot_frame", False)}
         self.drng = np.random.default_rng(0)  # diagnostics' subsample only (not part of the run's state)
 
     def state(self, model) -> dict:
@@ -93,8 +93,7 @@ class Loop:
                         "margin": float(cat["margin"].mean()), "ret": float(cat["ret"].mean()), "load": float(cat["load"].mean()),
                         "len": float(cat["len"].mean()), **diag.sources(cat)})
         row.update({**diag.train_scalars(model), **diag.terms(self.env)})
-        if self.cfg.get("algo", "ppo") == "ppo":
-            row.update(diag.rollout(model, self.env.box, self.drng))
+        row.update(diag.rollout(model, self.env.box, self.drng))
         self.run.log("progress", row, model.num_timesteps)
         if model.num_timesteps >= self.next_eval:
             self.next_eval += self.cfg["eval_every"]
@@ -104,15 +103,9 @@ class Loop:
             self.last_ckpt = time.time()
 
     def frontier(self, model) -> None:
-        if self.cfg.get("algo", "ppo") == "sac":
-            from .sac import actor_weights as sac_weights
-            act = Actor(*sac_weights(model), law=self.law["inputs"], out="tanh", hz=self.env.hz, hold=self.env_kw["hold"], enc=self.env_kw["enc"],
-                        action=self.env_kw["action"], tilt=self.env_kw["tilt"], expo=self.env_kw["expo"],
-                        obs_bias=self.env_kw["obs_bias"], pivot=self.env.pivot if self.env_kw["pivot_frame"] else None)
-        else:
-            act = Actor(*actor_weights(model), law=self.law["inputs"], hz=self.env.hz, hold=self.env_kw["hold"], enc=self.env_kw["enc"],
-                        action=self.env_kw["action"], tilt=self.env_kw["tilt"], expo=self.env_kw["expo"],
-                        obs_bias=self.env_kw["obs_bias"], pivot=self.env.pivot if self.env_kw["pivot_frame"] else None)
+        act = Actor(*actor_weights(model), law=self.law["inputs"], hz=self.env.hz, hold=self.env_kw["hold"], enc=self.env_kw["enc"],
+                    action=self.env_kw["action"], tilt=self.env_kw["tilt"],
+                    obs_bias=self.env_kw["obs_bias"], pivot=self.env.pivot if self.env_kw["pivot_frame"] else None)
         srv = frontier_run(lambda env: act, self.ev, self.law, self.cfg["threads"], self.cfg["eval_envs"], **self.env_kw)
         c = report(self.ev_mc, srv.result, self.ev_fam)
         val = (self.ev_fam & (1 << FAMILIES.index(HELD_OUT))) == 0  # selection: unseen levels of the trained families
@@ -186,7 +179,7 @@ def main(argv=None) -> None:
     env = PoseEnv(cfg["envs"], law, seed=cfg["seed"], nthread=cfg["threads"], episode_s=cfg["episode_s"], teacher=teacher,
                   action=cfg.get("action", "pose"), tilt=cfg.get("tilt"), hold=cfg.get("hold", "zoh"),
                   policy_hz=cfg.get("policy_hz", 100), reward=cfg.get("reward"),
-                  enc=cfg.get("enc", True), expo=cfg.get("expo", 1.0), obs_bias=cfg.get("obs_bias", True),
+                  enc=cfg.get("enc", True), obs_bias=cfg.get("obs_bias", True),
                   pivot_frame=cfg.get("pivot_frame", False))
     vec = Vec(env)
     loop = Loop(run, cfg, env, vec, teacher, law, lv.take(ei), m[ei, 1], lv.family[ei])
@@ -208,18 +201,6 @@ def main(argv=None) -> None:
     if loop.lqrn is None:
         print(f"warning: {base} predates lqr_native: no pairing against it (delete it to recompute)", flush=True)
     ck = run.checkpoint()
-    if cfg.get("algo", "ppo") == "sac":
-        from stable_baselines3 import SAC
-
-        from .sac import Every, make
-        model = SAC.load(ck[0], env=vec, device=cfg["device"]) if ck is not None else make(cfg, vec)
-        if ck is not None:
-            loop.load(ck[1])
-        model.learn(int(cfg["steps"]) - (model.num_timesteps if ck is not None else 0), callback=Every(loop),
-                    reset_num_timesteps=ck is None)
-        run.save(model, loop.state(model))
-        loop.frontier(model)
-        return
     if ck is not None:
         model = OverlapPPO.load(ck[0], env=vec, device=cfg["device"], custom_objects={"policy_class": AsymPolicy})
         loop.load(ck[1])
@@ -228,14 +209,10 @@ def main(argv=None) -> None:
                            learning_rate=cfg["lr"], gamma=cfg["gamma"], gae_lambda=cfg["gae_lambda"], clip_range=cfg["clip"],
                            ent_coef=cfg["ent_coef"], vf_coef=0.5, max_grad_norm=0.5, seed=cfg["seed"], verbose=0, device=cfg["device"],
                            use_sde=cfg.get("use_sde", False), sde_sample_freq=cfg.get("sde_freq", -1),
-                           policy_kwargs={"log_std_init": cfg["log_std_init"], "act": cfg["act"], "pi": cfg["pi"], "vf": cfg["vf"],
-                                          "std_head": cfg.get("std_head", False)})
-    if cfg.get("noise_beta"):  # colored exploration (an ablation): β 1 pink
-        from .colored import Colored
-        model.colored = Colored(cfg["envs"], 2 if cfg.get("action") == "tilt" else 6, cfg["noise_beta"], seed=cfg["seed"])
+                           policy_kwargs={"log_std_init": cfg["log_std_init"], "act": cfg["act"], "pi": cfg["pi"], "vf": cfg["vf"]})
     if ck is None and cfg.get("action") in ("res", "res_aw"):  # the residual starts at the LQR (rl/residual.py)
         zero_head(model.policy)
-    model.std_floor, model.caps, model.std_anneal = cfg.get("std_floor"), cfg.get("caps"), cfg.get("std_anneal")
+    model.std_floor, model.std_anneal = cfg.get("std_floor"), cfg.get("std_anneal")
     model.critic_warmup = float(cfg.get("critic_warmup", 0.0))  # value-only updates first (rl/overlap.py)
     if cfg.get("kl_target"):  # SB3's load rebuilds lr_schedule: a resumed run takes its lr from the loop's state
         model.lr_schedule = AdaptiveLR((ck[1].get("lr") if ck is not None else None) or cfg["lr"], cfg["kl_target"])

@@ -21,29 +21,22 @@ from .obs import ACTOR, A, H, actor as actor_obs
 from .region import DELTA_BOX, INTERIM, box as region_box, box_of, setpoint, unit
 
 
-def expo(a: np.ndarray, p: float = 1.0) -> np.ndarray:
-    """The action's expo curve sign(a)·|a|^p (p > 1: fine resolution near 0, the full range at ±1; RC-transmitter
-    expo): the same exploration σ is a small jitter in calm states. p 1: the identity."""
-    return a if p == 1.0 else np.sign(a) * np.abs(a) ** p  # (here, not rl/region.py: the fit's import closure stamps the law)
-
-
 class Actor:
-    def __init__(self, layers: list[tuple[np.ndarray, np.ndarray]], act: str = "tanh", law: str | None = None, out: str = "clip",
+    def __init__(self, layers: list[tuple[np.ndarray, np.ndarray]], act: str = "tanh", law: str | None = None,
                  box=None, hz: int = 100, hold: str = "zoh", enc: bool = True, action: str = "pose", tilt: dict | None = None,
-                 expo: float = 1.0, obs_bias: bool = True, pivot=None):
-        """law: the stamp of the RL law it was trained on (rl/law.py); out: the head's squashing, "clip" (PPO's mean,
-        clipped by the env) or "tanh" (SAC's deterministic action)."""
-        self.layers, self.act, self.law, self.out = layers, act, law, out
+                 obs_bias: bool = True, pivot=None):
+        """law: the stamp of the RL law it was trained on (rl/law.py). The head is PPO's mean, clipped to [−1, 1]."""
+        self.layers, self.act, self.law = layers, act, law
         self.box = region_box().copy() if box is None else np.asarray(box, float)  # the region it was trained in (rl/region.py)
         self.hz, self.hold, self.enc = int(hz), hold, enc  # decision rate, setpoint hold, encoders seen (rl/env.py ablations)
-        self.action, self.tilt, self.expo = action, tilt, float(expo)  # its action family and expo (rl/env.py)
+        self.action, self.tilt = action, tilt  # its action family (rl/env.py)
         self.obs_bias = obs_bias  # the filter's bias in its observation (rl/obs.py)
         self.pivot = None if pivot is None else np.asarray(pivot, float)  # its action frame's pivot (rl/pivot.py; None: pose)
 
     def env_kw(self) -> dict:
         """The rl/env.py PoseEnv arguments it was trained under (the benchmark plays it in the same env)."""
         return {"action": self.action, "tilt": self.tilt, "hold": self.hold, "policy_hz": self.hz, "enc": self.enc,
-                "expo": self.expo, "obs_bias": self.obs_bias, "pivot_frame": self.pivot is not None}
+                "obs_bias": self.obs_bias, "pivot_frame": self.pivot is not None}
 
     def __call__(self, obs: np.ndarray) -> np.ndarray:
         x = obs[..., :self.layers[0][0].shape[1]]  # the actor's part (the env appends the critic's)
@@ -51,19 +44,19 @@ class Actor:
             x = x @ W.T + b
             if i < len(self.layers) - 1:
                 x = np.tanh(x) if self.act == "tanh" else np.maximum(x, 0.0)
-        return np.tanh(x) if self.out == "tanh" else np.clip(x, -1.0, 1.0)
+        return np.clip(x, -1.0, 1.0)
 
     def save(self, path: Path) -> None:
-        path.write_text(json.dumps({"law": self.law, "act": self.act, "out": self.out, "box": self.box.tolist(), "hz": self.hz,
-                                    "hold": self.hold, "enc": self.enc, "action": self.action, "tilt": self.tilt, "expo": self.expo, "obs_bias": self.obs_bias,
+        path.write_text(json.dumps({"law": self.law, "act": self.act, "box": self.box.tolist(), "hz": self.hz,
+                                    "hold": self.hold, "enc": self.enc, "action": self.action, "tilt": self.tilt, "obs_bias": self.obs_bias,
                                     "pivot": None if self.pivot is None else self.pivot.tolist(), "layers": [[W.tolist(), b.tolist()] for W, b in self.layers]}))
 
     @classmethod
     def load(cls, path: Path) -> Actor:
         d = json.loads(Path(path).read_text())
-        return cls([(np.array(W), np.array(b)) for W, b in d["layers"]], d["act"], d.get("law"), d.get("out", "clip"),
+        return cls([(np.array(W), np.array(b)) for W, b in d["layers"]], d["act"], d.get("law"),
                    d.get("box", INTERIM.tolist()), d.get("hz", 100), d.get("hold", "zoh"),
-                   d.get("enc", False), d.get("action", "pose"), d.get("tilt"), d.get("expo", 1.0), d.get("obs_bias", True), d.get("pivot"))  # older: interim, 100 Hz, held, no encoders
+                   d.get("enc", False), d.get("action", "pose"), d.get("tilt"), d.get("obs_bias", True), d.get("pivot"))  # older: interim, 100 Hz, held, no encoders
 
     def check(self, law: dict) -> Actor:
         """Refused unless trained on this law (the machine it will drive: rl/law.py's stamp)."""
@@ -142,7 +135,7 @@ class RLPose:
     def __call__(self, t: float, est: dict) -> np.ndarray:
         j = self.count % self.per
         if j == 0:
-            a = expo(self.actor(self.obs(t, est).astype(np.float64))[0], self.actor.expo)
+            a = self.actor(self.obs(t, est).astype(np.float64))[0]
             c = self.actor.pivot
             if self.actor.action == "delta":  # off the encoders' pose, as rl/env.py: the executed action is the setpoint
                 if self.reads is None:

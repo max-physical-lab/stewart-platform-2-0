@@ -28,7 +28,7 @@ from source.jitcache import fresh
 
 from .kernels import RING, ball_accel
 from .kf import correct, predict
-from .policy import RLPose, expo
+from .policy import RLPose
 from .region import ROOT, box as region_box, frame, setpoint, unit
 
 fresh(__file__)
@@ -198,7 +198,7 @@ class Residual:
         self.st[idx], self.last[idx], self.r[idx], self.u[idx] = 0.0, np.nan, 0.0, 0.0
 
     def ticks(self, a: np.ndarray) -> np.ndarray:
-        """The step's ticks for the residual a (B, 6) (shield-clipped to ±1, expo applied): the shield's charge (B,)."""
+        """The step's ticks for the residual a (B, 6) (shield-clipped to ±1): the shield's charge (B,)."""
         e = self.env
         if self.mode == 2 and np.any(a):
             raise ValueError("cone: the host's Balance mode, a yardstick: it takes no residual")
@@ -239,7 +239,7 @@ class RLResidual(RLPose):
     def __call__(self, t: float, est: dict) -> np.ndarray:
         j = self.count % self.per
         if j == 0:  # the actor sees the last tick's u (the env's step ends on it), then the Balancer takes this tick
-            a = expo(self.actor(self.obs(t, est).astype(np.float64))[0], self.actor.expo)
+            a = self.actor(self.obs(t, est).astype(np.float64))[0]
             self.acts[:-1], self.acts[-1] = self.acts[1:], a
             self.r0, self.r1 = (self.r1 if self.actor.hold == "foh" else a), a
         self.u = np.clip(unit(self.bal(t, est)), -1.0, 1.0)
