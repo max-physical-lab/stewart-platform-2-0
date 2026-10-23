@@ -211,12 +211,9 @@ def main(argv=None) -> None:
                            use_sde=cfg.get("use_sde", False), sde_sample_freq=cfg.get("sde_freq", -1),
                            policy_kwargs={"log_std_init": cfg["log_std_init"], "act": cfg["act"], "pi": cfg["pi"], "vf": cfg["vf"],
                                           "std_head": cfg.get("std_head", False)})
-    if cfg.get("noise_beta"):  # colored exploration (an ablation): β 1 pink
-        from .colored import Colored
-        model.colored = Colored(cfg["envs"], 2 if cfg.get("action") == "tilt" else 6, cfg["noise_beta"], seed=cfg["seed"])
     if ck is None and cfg.get("action") in ("res", "res_aw"):  # the residual starts at the LQR (rl/residual.py)
         zero_head(model.policy)
-    model.std_floor, model.caps, model.std_anneal = cfg.get("std_floor"), cfg.get("caps"), cfg.get("std_anneal")
+    model.std_floor, model.std_anneal = cfg.get("std_floor"), cfg.get("std_anneal")
     model.critic_warmup = float(cfg.get("critic_warmup", 0.0))  # value-only updates first (rl/overlap.py)
     if cfg.get("kl_target"):  # SB3's load rebuilds lr_schedule: a resumed run takes its lr from the loop's state
         model.lr_schedule = AdaptiveLR((ck[1].get("lr") if ck is not None else None) or cfg["lr"], cfg["kl_target"])

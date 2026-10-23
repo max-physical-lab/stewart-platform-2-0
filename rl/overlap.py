@@ -26,8 +26,6 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.buffers import RolloutBuffer
 from stable_baselines3.common.utils import obs_as_tensor
 
-from .colored import Colored
-
 
 class AdaptiveLR:
     """The learning rate PPO's KL steers (Schulman et al. 2017 §4's adaptive rule as rsl_rl applies it to the step
@@ -93,9 +91,7 @@ def floor_std(policy, floor: float | None) -> None:
 
 
 class OverlapPPO(PPO):
-    colored: Colored | None = None  # the exploration's temporal color (None: SB3's i.i.d. Gaussian)
     std_floor: float | None = None  # the learned state-independent σ never below it (boxes)
-    caps: dict | None = None  # CAPS smoothness terms (rl/caps.py; None: SB3's PPO update)
     std_anneal: tuple | None = None  # (σ0, σ1, steps): σ on a schedule (anneal_std)
     critic_warmup: float = 0.0  # env-steps of value-only updates (the actor and σ frozen): a good start (rl/residual.py's
     #   zero head = the LQR) kept while a random critic learns its values, then PPO as usual
@@ -105,10 +101,7 @@ class OverlapPPO(PPO):
         for p in frozen:  # no gradient: Adam leaves them (and its moments) as they are
             p.requires_grad_(False)
         try:
-            if self.caps is None:
-                return super().train()
-            from .caps import train
-            train(self, self.caps)
+            super().train()
         finally:
             for p in frozen:
                 p.requires_grad_(True)
@@ -127,17 +120,9 @@ class OverlapPPO(PPO):
                 policy.reset_noise(env.num_envs)  # SB3's collect_rollouts' schedule
             with th.no_grad():
                 ot = obs_as_tensor(obs, policy.device)
-                if self.colored is None:
-                    actions, values, log_probs = policy(ot)
-                else:  # mean + σ·colored noise: the same marginal, so log_prob is the policy's own (rl/colored.py)
-                    dist = policy.get_distribution(ot)
-                    mu, sd = dist.distribution.mean, dist.distribution.stddev
-                    actions = mu + sd * th.as_tensor(self.colored.next(), dtype=mu.dtype, device=mu.device)
-                    values, log_probs = policy.predict_values(ot), dist.log_prob(actions)
+                actions, values, log_probs = policy(ot)
             actions = actions.cpu().numpy()
             new_obs, rewards, dones, infos = env.step(actions)  # unclipped: the env is the shield, it clips and charges the clip
-            if self.colored is not None:
-                self.colored.reset(np.flatnonzero(dones))
             self.num_timesteps += env.num_envs
             for idx in np.flatnonzero(dones):  # a time limit: bootstrap with the value of the last observation
                 info = infos[idx]
