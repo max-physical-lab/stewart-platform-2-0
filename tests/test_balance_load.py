@@ -37,13 +37,13 @@ def _run(load, seconds=2.5, a_cmd=lambda t: np.zeros(2), bias=np.zeros(2), seed=
 def test_a_load_that_stays_is_taken_after_the_window():
     out = _run(lambda t: np.array([900.0, -300.0]) * (t >= 0.2), a_cmd=lambda t: np.array([-200.0 * math.sin(3 * t), 0]))
     first = next(t for t, on, _ in out if on)
-    assert 1.1 < first < 1.4, first  # the window (1 s) after the onset, not before
+    assert 1.1 < first < 1.4, first  # the window (1 s) after the onset, not before (a change within ~0.07 s of its start goes unseen)
     L = np.array([L for t, on, L in out if t > first + 0.2])
     assert np.all([on for t, on, _ in out if t > first]), "it stays taken while the load holds"
     assert np.abs(L.mean(0) - [900, -300]).max() < 15 and L.std(0).max() < 15, (L.mean(0), L.std(0))
 
 
-@pytest.mark.parametrize("hold", [0.2, 0.5, 0.8])
+@pytest.mark.parametrize("hold", [0.2, 0.5, 0.8, 0.85])
 def test_a_push_that_ends_is_never_taken(hold):
     out = _run(lambda t: np.array([800.0, 0]) * (0.3 <= t < 0.3 + hold), seconds=3.0)
     assert not any(on for _, on, _ in out), hold

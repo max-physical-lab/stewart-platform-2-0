@@ -13,8 +13,11 @@ integral of the acceleration the host's own command gives the ball (the filter's
 exactly while the load d (all the input model misses) is constant, whatever the balancer did meanwhile. A
 least-squares quadratic over the window's frames estimates d; the window holds one load when its residual is
 noise (mean square ≤ LOAD_CHI·r + load_res², r the filter's own estimate of the frames' noise, balance/estimator.py
-`_noise`) and its last RECENT s do not lean off the fit (a change that has just begun). A push ends inside any
-window longer than it (MC pushes ≤ 0.8 s; load_t 1 s), a table shake or a kick is no quadratic, a level error
+`_noise`), a GLR for one change of load at any time inside it (the quadratic plus a hinge (t − τ)₊²/2) finds
+none (a change near the window's start: by the residual alone a push of 0.75–0.8 s whose onset sat within ~0.1 s
+of the window's start passed, 10 of 1000 Monte Carlo trials), and its newest RECENT s do not lean off the fit
+(a change that has just begun). A push ends inside any window longer than it
+(MC pushes ≤ 0.8 s; load_t 1 s), a table shake or a kick is no quadratic, a level error
 is a load (≤ ~260 mm/s² at ±1.5°, below load_min: the bias's, as before). Once a window holds one load whose
 part the bias has not learned, |d − b| ≥ load_min, the load L = d − b is the balancer's (balance/control.py adds
 it to the bias it reads), frame by frame while the windows keep holding one load (L shrinks as the bias learns
@@ -39,6 +42,8 @@ TICKS = 512  # host ticks kept for C2 at a frame's exposure (0.64 s at 800 Hz: >
 FRAMES = 512  # frames kept (4.3 s at 120 fps: > load_t)
 LOAD_CHI = 1.5  # × r: a window's mean-square residual still noise (N ≥ 100 frames: its sd is 0.14 r)
 RECENT = 0.1  # s: the newest frames, whose mean residual must not lean off the fit (3 σ of their mean)
+CHANGE_CHI, CHANGE_MIN, CHANGE_FLOOR = 25.0, 0.2, 100.0  # a change of load inside the window (`_change`): a GLR of 25 (5 σ)
+#   for a step of 20 % of the load + 100 mm/s² or more
 MIN_FRAMES = 30
 
 
@@ -81,21 +86,9 @@ def c2_at(T, n, t, out):
 
 
 @numba.njit(cache=True)
-def fit(F, m, window, r, res, out):
-    """Frames F (FRAMES, 3: t, y0, y1), m of them so far (index % FRAMES), the last `window` s: the quadratic's
-    out[0:2] = d (mm/s²), out[2] = mean-square residual (mm², per axis), out[3] = 1.0 when the window holds one
-    load (filled, residual noise, the newest RECENT s on the fit), else 0.0."""
-    out[0], out[1], out[2], out[3] = 0.0, 0.0, 0.0, 0.0
-    if m < MIN_FRAMES:
-        return
-    t1 = F[(m - 1) % FRAMES, 0]
-    lo = max(0, m - FRAMES)
-    j = m - 1
-    while j - 1 >= lo and F[(j - 1) % FRAMES, 0] >= t1 - window:
-        j -= 1
-    N = m - j
-    if N < MIN_FRAMES or t1 - F[j % FRAMES, 0] < 0.95 * window:
-        return
+def _quad(F, j, m, t1, X):
+    """Least squares y = X0 + X1·x + X2·x²/2 (x = t − t1) over frames j … m − 1 into X (3, 2) -> var(X2) per unit
+    noise variance ((AᵀA)⁻¹[2, 2])."""
     A = np.zeros((3, 3))
     B = np.zeros((3, 2))
     for i in range(j, m):
@@ -113,7 +106,81 @@ def fit(F, m, window, r, res, out):
             B[1, c] += b1 * F[k, 1 + c]
             B[2, c] += b2 * F[k, 1 + c]
     A[1, 0], A[2, 0], A[2, 1] = A[0, 1], A[0, 2], A[1, 2]
-    X = np.linalg.solve(A, B)
+    X[:, :] = np.linalg.solve(A, B)
+    return np.linalg.inv(A)[2, 2]
+
+
+@numba.njit(cache=True)
+def _change(F, j, m, t1, r, d):
+    """Whether the window j … m − 1 holds a change of load: for each candidate time τ (every other frame, the newest
+    RECENT s left to the lean test) the hinge (x − τ)₊²/2 orthogonal to the quadratic, h⊥; adding it lowers the
+    residual by (h⊥·y)²/(h⊥·h⊥), a χ²(1) in units of r under one load (the GLR of a change at τ); a change when
+    that exceeds CHANGE_CHI and the step it fits, (h⊥·y)/(h⊥·h⊥), exceeds CHANGE_MIN·|d| + CHANGE_FLOOR."""
+    N = m - j
+    Q = np.empty((N, 3))
+    for i in range(N):
+        x = F[(j + i) % FRAMES, 0] - t1
+        Q[i, 0], Q[i, 1], Q[i, 2] = 1.0, x, x * x / 2
+    for c in range(3):  # Gram–Schmidt: Q's columns orthonormal, spanning the quadratic
+        for p in range(c):
+            dot = 0.0
+            for i in range(N):
+                dot += Q[i, c] * Q[i, p]
+            for i in range(N):
+                Q[i, c] -= dot * Q[i, p]
+        nn = 0.0
+        for i in range(N):
+            nn += Q[i, c] * Q[i, c]
+        nn = math.sqrt(nn)
+        for i in range(N):
+            Q[i, c] /= nn
+    h = np.empty(N)
+    for q in range(2, N, 2):
+        tau = F[(j + q) % FRAMES, 0] - t1
+        if tau > -RECENT:
+            break
+        for i in range(N):
+            x = F[(j + i) % FRAMES, 0] - t1
+            h[i] = (x - tau) * (x - tau) / 2 if x > tau else 0.0
+        for c in range(3):
+            dot = 0.0
+            for i in range(N):
+                dot += h[i] * Q[i, c]
+            for i in range(N):
+                h[i] -= dot * Q[i, c]
+        hh = 0.0
+        for i in range(N):
+            hh += h[i] * h[i]
+        if hh <= 0.0:
+            continue
+        for c in range(2):
+            hy = 0.0
+            for i in range(N):
+                hy += h[i] * F[(j + i) % FRAMES, 1 + c]
+            if hy * hy / hh > CHANGE_CHI * r and abs(hy / hh) > CHANGE_MIN * d + CHANGE_FLOOR:
+                return True
+    return False
+
+
+@numba.njit(cache=True)
+def fit(F, m, window, r, res, out):
+    """Frames F (FRAMES, 3: t, y0, y1), m of them so far (index % FRAMES), the last `window` s: the quadratic's
+    out[0:2] = d (mm/s²), out[2] = mean-square residual (mm², per axis), out[3] = 1.0 when the window holds one
+    load (filled; residual noise; no change of load inside it, `_change`; the newest RECENT s not leaning off the
+    fit), else 0.0."""
+    out[0], out[1], out[2], out[3] = 0.0, 0.0, 0.0, 0.0
+    if m < MIN_FRAMES:
+        return
+    t1 = F[(m - 1) % FRAMES, 0]
+    lo = max(0, m - FRAMES)
+    j = m - 1
+    while j - 1 >= lo and F[(j - 1) % FRAMES, 0] >= t1 - window:
+        j -= 1
+    N = m - j
+    if N < MIN_FRAMES or t1 - F[j % FRAMES, 0] < 0.95 * window:
+        return
+    X = np.empty((3, 2))
+    _quad(F, j, m, t1, X)
     ss, rs0, rs1, nr = 0.0, 0.0, 0.0, 0
     for i in range(j, m):
         k = i % FRAMES
@@ -127,9 +194,13 @@ def fit(F, m, window, r, res, out):
             nr += 1
     ms = ss / (2 * (N - 3))
     out[0], out[1], out[2] = X[2, 0], X[2, 1], ms
-    lean = 3 * math.sqrt(r / max(nr, 1)) + res
-    if ms <= LOAD_CHI * r + res * res and abs(rs0) / max(nr, 1) <= lean and abs(rs1) / max(nr, 1) <= lean:
-        out[3] = 1.0
+    nr = max(nr, 1)
+    lean = 3 * math.sqrt(r / nr) + res
+    if ms > LOAD_CHI * r + res * res or abs(rs0) / nr > lean or abs(rs1) / nr > lean:
+        return
+    if _change(F, j, m, t1, max(r, 1e-12), math.hypot(X[2, 0], X[2, 1])):
+        return
+    out[3] = 1.0
 
 
 class Load:
