@@ -141,10 +141,11 @@ def _report(ball: str, src: str, out: list) -> None:
         for g in ac:
             pairs.update(g["pairs"])
         tr = np.array([[x[1], x[2]] for o in out for x in o["posecheck"]["track"] if x[0] == ph])
-        q = {n: np.percentile(tr[:, i], [50, 95, 99, 100]).round(2).tolist() for i, n in enumerate(("origin", "rim"))} if len(tr) else {}
+        q = {n: [*np.percentile(tr[:, i], [50, 95, 99, 100]).round(2).tolist(), f"{100 * float((tr[:, i] > 1.5).mean()):.1f} % > 1.5"]
+             for i, n in enumerate(("origin", "rim"))} if len(tr) else {}
         print(f"{src.split('/')[-1]} {ball} ACTUAL {ph}: colliding {sum(bool(g['colliding']) for g in ac)}/{len(ac)} trials "
               f"({sum(g['colliding'] for g in ac)}/{sum(g['checked'] for g in ac)} ticks), least clearance "
-              f"{min(g['min_clear'] for g in ac):.2f} mm, pairs {pairs.most_common(3)}; tracking mm p50/p95/p99/max {q}")
+              f"{min(g['min_clear'] for g in ac):.2f} mm, pairs {pairs.most_common(3)}; tracking mm p50/p95/p99/max/share over E {q}")
 
 
 def main() -> None:
@@ -163,7 +164,7 @@ def main() -> None:
         out = list(ex.map(run, jobs, chunksize=1))
     if a.out:
         with open(a.out, "w") as f:
-            json.dump({"trials": out}, f, indent=1)
+            json.dump({"trials": out}, f, indent=None if a.actual else 1)  # (--actual: the tracking lists, compact)
     for ball in sorted({o["ball"] for o in out}):
         ob = [o["posecheck"] for o in out if o["ball"] == ball]
         pairs: Counter = Counter()
