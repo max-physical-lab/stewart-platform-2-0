@@ -5,15 +5,17 @@ the setup's wall), the hidden level error, the camera (latency, noise), the host
 plant's clock. The machine rises to home; WARMUP s later the serve: the ball let go `serve` mm above the plate's
 center (offset `serve_xy` mm), still. Then it runs until the rally ends or MAX_HITS / `duration`.
 
-Events (truth, sampled every SAMPLE s): a plate contact (the ball–plate normal force starts), a wall bounce (the ball's velocity along the
-wall's normal turns). A hit = a wall bounce with a plate contact since the last one; dribbles (the host's recovery,
-straight up) keep the ball in play without counting. Ends: the ball below the plate's top by DROP mm (it fell), at
-rest on the plate (REST s of contact), a drive tripped, no wall within NO_WALL s of a strike.
-Failure (`end`): cap (MAX_HITS: censored), time (the time cap first: censored too), drive limit (tripped), wall miss (a strike that did not reach
-the wall), off plate (a ball planned for that came down and was missed), unplannable (plans tried, none), camera lost
-(no plan tried: never estimated well enough), dead (at rest on the plate).
+Events (truth, sampled every SAMPLE s): a plate contact (the ball–plate normal force starts), a wall bounce (the ball's
+velocity along the wall's normal turns with the ball within WALL_GAP mm of the face). A hit = a wall bounce with a plate
+contact since the last one; dribbles (the host's recovery, straight up) keep the ball in play without counting. Ends: the
+ball below the plate's top by DROP mm (it fell), at rest on the plate (REST s of contact), a hit past the drives' limits
+(rally/drives.py: Catch's gate `limits` on the hit's window; `gate` False: only counted), no wall within NO_WALL s of a strike.
+Failure (`end`): cap (MAX_HITS: censored), time (the time cap first: censored too), drive limit (a hit's window broke the
+speed cap, saturated SAT_MS, was past 23° OVER_MS, or a drive tripped: `limit` says which; that hit is not counted), wall
+miss (a strike that did not reach the wall), off plate (a ball planned for that came down and was missed), unplannable
+(plans tried, none), camera lost (no plan tried: never estimated well enough), dead (at rest on the plate).
 Per hit: the wall's point (lateral, height off the nominal aim, mm), the next contact's offset from the plate's
-center (mm), the host's σ_L, the strike's kind.
+center (mm), the host's σ_L, the strike's kind, its drives (`drive`: rally/drives.py hit).
 """
 
 from __future__ import annotations
@@ -27,18 +29,21 @@ from balance.ball import BALLS, Ball
 from balance.sensor import CameraSpec
 from balance.wall import Wall
 from catching.offtick import metrics as offtick_metrics, offtick, timed
-from catching.stroke import Log, sensed
+from catching.stroke import sensed
 from catching.tickwarm import warm_flight
 from host.flight import FlightSpec
 from host.rallier import RSPEC, Rally, RallySpec
 from host.runner import Runner
 
+from . import drives
 from .orbit import Setup
 
 WARMUP, SERVE = 0.2, 600.0  # s at home before the serve; mm above the plate's top
 MAX_HITS = 100  # a rally's cap (hits); its time cap: 30 s + PER_HIT s a hit (a period is ~0.77 s)
 PER_HIT = 1.2
 DROP, REST, NO_WALL = 150.0, 0.3, 1.5  # mm, s, s
+WALL_GAP = 5.0  # mm: a wall bounce turns the ball's normal velocity this close to the face (the plant's map fires
+# ≤ |v_n|·h before it, < 1 mm; a sample later the ball is |v_n|·SAMPLE ≈ 1.5 mm off it)
 SAMPLE = 1e-3  # s between the truth's samples (a contact lasts ~5–8 ms, a wall bounce turns v_n at once)
 MM = 1e-3
 
@@ -63,31 +68,37 @@ def setup(setup_: Setup, ball: str = "tennis", truth: Ball | None = None, wall: 
 def run(setup_: Setup, ball: str = "tennis", truth: Ball | None = None, wall: Wall | None = None,
         camera: CameraSpec | None = None, spec: RallySpec = RSPEC, seed: int = 0, level=(0.0, 0.0),
         serve_xy=(0.0, 0.0), max_hits: int = MAX_HITS, duration: float | None = None, record: bool = False,
-        planner: str = "tick"):
+        planner: str = "tick", gate: bool = True):
     p, runner, rally = setup(setup_, ball, truth, wall, camera, spec, seed, level, planner)
     try:
         dur = 30.0 + PER_HIT * max_hits if duration is None else duration
-        return _run(p, runner, rally, setup_, wall or setup_.wall, serve_xy, max_hits, dur, record)
+        return _run(p, runner, rally, setup_, wall or setup_.wall, serve_xy, max_hits, dur, record, gate)
     finally:
         gc.unfreeze()
 
 
-def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits, duration, record):
+def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits, duration, record, gate=True):
     cam = rally.cam
     runner.advance(p.t + rally.spec.rise + WARMUP)
     top = cam.center[2] + rally.z_b + cam.plate_top  # the plate's top at home, world mm
     aim_z = top + setup_.height * 1e3
     nw, lw = wall.out(), np.array([-wall.out()[1], wall.out()[0], 0.0])
+    face = wall.distance / MM - p.ball.radius / MM  # mm: nw·(ball − center) + face = the ball's gap to the wall
     p.release_ball(cam.center + [serve_xy[0], serve_xy[1], cam.plate_top + rally.z_b + p.ball.radius / MM + SERVE],
                    np.zeros(3))
     p.take_load()
-    log = Log(p)
+    log, sent = drives.DriveLog(p), []
+    runner.on_tick.append(lambda _: sent.append((runner.host.t, runner.host.q.copy())))  # (the last tick's, before the next)
+    i_win, limit, viol = 0, None, 0  # the open hit window's first row; the failing hit's drives; hits past a limit
     adr = joints.addresses(p.m, p.rig) if record else None
     t0, events, hits = p.t, [], []
     since_contact, contact_t, planned_until = False, None, -np.inf
     vn_prev, f_prev, end, traj = None, 0.0, None, []
+    fine = max(1, round(SAMPLE / p.servo_p["dt"]))  # plant steps per sample
     while True:
-        runner.advance(p.t + SAMPLE)  # (the machine's own steps batched in the kernel between samples)
+        for _ in range(fine):  # (one at a time: the drives' load per step, rally/drives.py)
+            runner.step()
+            log.fine()
         log.take()
         b = p.ball_state()
         w, v = b["world"], b["world_vel"]
@@ -107,22 +118,28 @@ def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits,
                 hits[-1]["next"] = (w[:2] - cam.center[:2]).tolist()
         f_prev = f
         vn = float(nw @ v)
-        if vn_prev is not None and vn_prev < 0 < vn and float(nw @ (w - cam.center)) * MM < -wall.distance + 0.2:
+        if vn_prev is not None and vn_prev < 0 < vn and float(nw @ (w - cam.center)) + face < WALL_GAP:
             events.append(("wall", p.t, w.copy(), rally.stats["failed"]))
             if since_contact:
                 last = rally.past[-1] if rally.past else rally.strike
+                dv = drives.hit(log, sent, p, i_win, len(log.rows), contact_t)
+                i_win, sent[:-1] = len(log.rows), []
+                log.keep(i_win)
+                viol += bool(dv["violated"])
+                if dv["violated"] and gate:
+                    limit = dv
                 hits.append({"t": p.t - t0, "lat": float(lw @ (w - cam.center)), "dz": float(w[2] - aim_z),
                              "sigma_L": None if last is None else last.sigma_L,
-                             "kind": getattr(last, "kind", "rally"), "next": None})
+                             "kind": getattr(last, "kind", "rally"), "next": None, "drive": dv})
             since_contact = False
         vn_prev = vn
         n = len(hits)
-        if n >= max_hits:
+        if limit is not None or log.tripped:
+            end = "drive limit"
+        elif n >= max_hits:
             end = "cap"
         elif p.t - t0 > duration:
             end = "time"
-        elif log.tripped:
-            end = "drive limit"
         elif w[2] < top - DROP:
             end = _why(events, rally, planned_until)
         elif since_contact and contact_t is not None and p.t - contact_t > NO_WALL and events[-1][0] == "contact":
@@ -131,7 +148,12 @@ def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits,
             end = "dead"
         if end:
             break
-    out = {"hits": len(hits), "end": end, "t": p.t - t0, "per_hit": hits, "fallback_plans": rally.stats["fallback"],
+    tail = drives.hit(log, sent, p, i_win, len(log.rows), contact_t if since_contact else None)  # (after the last hit)
+    if end == "drive limit" and limit is None:  # (a trip after the last wall bounce: the strike in flight)
+        limit = tail
+    out = {"hits": len(hits) - int(limit is not None and limit is not tail), "end": end,
+           "limit": None if limit is None else limit["violated"], "limit_hit": limit, "limit_tail": limit is tail,
+           "violations": viol + int(limit is tail), "tail_drive": tail, "t": p.t - t0, "per_hit": hits, "fallback_plans": rally.stats["fallback"],
            "dribbles": rally.stats["dribbles"],
            "plans": rally.stats["plans"], "failed": rally.stats["failed"], "binding": dict(rally.stats["binding"]),
            "ew_hat": rally.ew[0], "ew_obs": list(rally.stats["ew"]), "kappa": rally.kappa.mean,

@@ -39,7 +39,8 @@ from balance.wall import Wall
 from space.cores import workers
 
 from .orbit import Setup
-from .sensitivity import score
+from . import drives
+from .sensitivity import CENSORED, score
 
 OUT = Path("design/out/rally")
 D, H, AZ = 0.30, 0.80, 270.0  # the setup (stage 1: rally/screen.py, docs/rally.md)
@@ -80,13 +81,13 @@ def job(args) -> dict:
     from host.rallier import RSPEC
 
     from .trial import run
-    seed, fix, spec, max_hits, setup, planner = args
+    seed, fix, spec, max_hits, setup, planner, gate = args
     wall = Wall(distance=setup[0], azimuth=setup[2])
     truth, cam, level, tw, serve = draw(seed, fix, wall)
     t0 = time.time()
     try:
         m, _ = run(Setup(wall, setup[1]), truth=truth, wall=tw, camera=cam, spec=replace(RSPEC, **spec), seed=seed,
-                   level=level, serve_xy=serve, max_hits=max_hits, planner=planner)
+                   level=level, serve_xy=serve, max_hits=max_hits, planner=planner, gate=gate)
     except Exception as e:  # a crash is a result
         m = {"error": f"{type(e).__name__}: {e}", "hits": 0, "end": "error"}
     return {"seed": seed, "fix": fix, "spec": spec, "latency": cam.latency, "px": cam.noise_px, "level": list(level),
@@ -121,7 +122,10 @@ def summary(rows: list[dict], max_hits: int) -> dict:
             "load_sat": float(np.mean([(r.get("load_max") or 0) >= 0.999 for r in rows])),
             "follow_err_deg_max": float(max((r.get("follow_err_deg") or 0) for r in rows)),
             "sim_per_wall": sim / max(1e-9, sum(r.get("wall_s", 0.0) for r in rows)),
-            "errors": sum("error" in r for r in rows)}
+            "errors": sum("error" in r for r in rows), "rallies_failed": (k := sum(r["end"] not in CENSORED for r in rows)),
+            "p_fail_ub95": drives.rally_bound(k, len(rows)),  # P(a rally fails before the cap): one-sided 95 %
+            "drives": drives.summary(rows),
+            "tick_us_p99": drives.quantiles([r["step_us_p99"] for r in rows if "step_us_p99" in r])}  # (per rally's p99)
 
 
 def main() -> None:
@@ -134,6 +138,7 @@ def main() -> None:
     ap.add_argument("--fix", action="append", default=[], metavar="KEY=VALUE", help=f"one of {', '.join(FIX)}")
     ap.add_argument("--spec", action="append", default=[], metavar="KEY=VALUE", help="a RallySpec field")
     ap.add_argument("--planner", default="tick", help="tick, or off the tick: proc | model (rally/trial.py setup)")
+    ap.add_argument("--no-gate", action="store_true", help="hits past the drives' limits counted, not ended on")
     ap.add_argument("--tag", default="")
     a = ap.parse_args()
     fix = kv(a.fix)
@@ -143,7 +148,7 @@ def main() -> None:
     types = {f.name: f.type for f in fields(RallySpec)}
     spec = {k: (bool(v) if types[k] in (bool, "bool") else int(v) if types[k] in (int, "int") else v)
             for k, v in kv(a.spec).items()}
-    jobs = [(a.seed0 + s, fix, spec, a.max_hits, tuple(a.setup), a.planner) for s in range(a.n)]
+    jobs = [(a.seed0 + s, fix, spec, a.max_hits, tuple(a.setup), a.planner, not a.no_gate) for s in range(a.n)]
     t0 = time.time()
     rows = []
     with ProcessPoolExecutor(a.workers or workers(), mp.get_context("spawn")) as ex:
@@ -154,9 +159,10 @@ def main() -> None:
     s = summary(rows, a.max_hits)
     OUT.mkdir(parents=True, exist_ok=True)
     out = OUT / f"bench{a.tag}.json"
-    out.write_text(json.dumps({"setup": a.setup, "fix": fix, "spec": spec, "planner": a.planner,
+    out.write_text(json.dumps({"setup": a.setup, "fix": fix, "spec": spec, "planner": a.planner, "gate": not a.no_gate,
+                               "seeds": [a.seed0, a.seed0 + a.n - 1],
                                "rspec": asdict(replace(RSPEC, **spec)), "rows": rows, "summary": s}, default=float))
-    print(json.dumps({k: v for k, v in s.items()}, default=float, indent=1))
+    print(json.dumps(s, default=float, indent=1))
     print(f"-> {out} ({len(rows)} rallies, {time.time() - t0:.0f} s)")
 
 
