@@ -92,7 +92,22 @@ def step(target, x, v, dt, w_lim, a_lim, center, K, sel, ws) -> bool:
     if W > w_lim:
         for k in range(6):
             v[k] *= w_lim / W
+    h = 1.0  # the linearised speed (J) can read low where the IK bends (near its reach, the cranks go as a root of the distance: a held pose
+    if _cranks(x, center, K, sel, cand, ok, qa):  # 100 mm out moved a crank 1030°/s, 1.5× the limit, at 0.05 mm a tick): the step is checked on the
+        for _ in range(12):  # exact cranks, halved until the worst crank's move is within the limit (a pose that does not close: halved too)
+            for k in range(6):
+                p[k] = x[k] + h * v[k] * dt
+            if _cranks(p, center, K, sel, cand, ok, qb):
+                D = 0.0
+                for i in range(6):
+                    D = max(D, abs(qb[i] - qa[i]))
+                if D <= w_lim * dt * (1.0 + 1e-9):
+                    break
+            h *= 0.5
+        else:
+            h = 0.0
     for k in range(6):
+        v[k] *= h
         x[k] += v[k] * dt
     return True
 

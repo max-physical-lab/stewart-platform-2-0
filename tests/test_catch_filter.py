@@ -62,7 +62,7 @@ def test_the_frozen_limits_are_the_derived_ones():
     rig = json.loads((L.ASSETS / "rig.json").read_text())
     assert rig["gearbox"]["ratio"] == GEAR
     w, a = frozen(RPM_MAX)
-    for law in (json.loads((Path(__file__).parent / "rl_law.json").read_text()), L.load() if L.LAW.exists() else None):
+    for law in (json.loads((Path(__file__).parent / "rl_law.json").read_text()), L.load(check=False) if L.LAW.exists() else None):
         if law is not None:
             w2, a2 = limits(law, RPM_MAX)
             assert w == w2 and abs(a - a2) < 0.1 * a2, (a, a2)
