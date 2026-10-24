@@ -87,7 +87,7 @@ class _ResCatch(SteerCatch):
         from host.host import Host
 
         self.shadow = Host(json.loads((L.ASSETS / "rig.json").read_text()))  # the planner's books (its own poses)
-        self.shadow.setpoint = None
+        self.shadow.setpoint = None  # pyright: ignore[reportAttributeAccessIssue]  # Host's first tick reads None as "none yet"
         self.poses: list = []
         self.stats["rl_tick_s"] = deque(maxlen=20000)
         self.stats["rl_clip_ticks"] = self.stats["rl_shield_viol"] = 0

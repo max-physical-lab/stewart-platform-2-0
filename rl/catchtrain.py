@@ -52,7 +52,7 @@ def make_env(a):
     from .catchobs import ACTOR
 
     env = CatchEnv(num_envs=a.envs, nthread=a.threads, seed=a.seed, throws=throws(a.stage, a.focus), capture_r=a.capture_r)
-    env.n_actor = ACTOR
+    env.n_actor = ACTOR  # pyright: ignore[reportAttributeAccessIssue]  # (ResEnv sets its own: ACTOR + AUX)
     return env
 
 
@@ -136,7 +136,7 @@ def main(argv=None) -> None:
     model = OverlapPPO(AsymPolicy, vec, n_steps=a.n_steps, batch_size=a.batch, n_epochs=a.epochs, learning_rate=a.lr, gamma=a.gamma,
                        gae_lambda=a.lam, clip_range=a.clip, ent_coef=a.ent, target_kl=a.target_kl, max_grad_norm=0.5, seed=a.seed,
                        verbose=0, device="cpu", policy_kwargs={"log_std_init": a.log_std, "act": "tanh", "pi": a.pi, "vf": a.vf,
-                                                               "n_actor": env.n_actor})
+                                                               "n_actor": env.n_actor})  # pyright: ignore[reportAttributeAccessIssue]
     if a.arm == "B":
         if a.bc is None:
             raise SystemExit("arm B needs --bc (rl/catchbc.py)")

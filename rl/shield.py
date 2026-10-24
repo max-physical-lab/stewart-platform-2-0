@@ -109,7 +109,7 @@ def under_envelope(env: Envelope, L: float, l_phi: float = L_PHI) -> np.ndarray:
     for ax, wrap in ((0, False), (1, True), (2, False)):
         lo, hi = np.roll(v, 1, ax), np.roll(v, -1, ax)
         if not wrap:  # no neighbour past the ends
-            idx = [slice(None)] * 4
+            idx: list[int | slice] = [slice(None)] * 4
             idx[ax] = 0
             lo[tuple(idx)] = v[tuple(idx)]
             idx[ax] = -1

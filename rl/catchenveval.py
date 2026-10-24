@@ -83,8 +83,8 @@ def play(cs: list[dict], act, workers: int, res: str = "rate", slew: bool = True
                 break
     finally:
         pool.close()
-    res = [x for x, v in zip(out, valid) if v]
-    return [{"c": c, **(r or {"success": False, "why": -1, "len": 400})} for c, r in zip(cs, res)]
+    got = [x for x, v in zip(out, valid) if v]
+    return [{"c": c, **(r or {"success": False, "why": -1, "len": 400})} for c, r in zip(cs, got)]
 
 
 def main(argv=None) -> None:
