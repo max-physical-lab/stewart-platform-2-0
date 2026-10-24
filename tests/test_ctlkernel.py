@@ -2,7 +2,8 @@
 for the default spec, the integral's band and speed gates on (40 mm, 60 mm/s), and the guard off: every pose
 and the state after it (a, ie, w) bit for bit where the kernel follows Accelerate's sums (source/platform.py),
 else within a few ulp. Each branch is reached and counted: the guard's vc ≤ 0 and its shortfall > 0, the
-tilt cap, the integral run and held, no estimate (levelling: the Python's)."""
+tilt cap, the integral run and held, no estimate (levelling: the Python's), a load that stays (balance/load.py) in the
+estimate: added to the bias the integral's state, the tilt and the guard read."""
 
 import numpy as np
 
@@ -25,7 +26,7 @@ def _same(got, ref):
 
 
 def _run(spec: ControlSpec, seed: int, n: int = 9000) -> dict:
-    rng, hits = np.random.default_rng(seed), dict.fromkeys(("away", "short", "cap", "integrated", "held", "lost"), 0)  # (short: > 0)
+    rng, hits = np.random.default_rng(seed), dict.fromkeys(("away", "short", "cap", "integrated", "held", "lost", "loaded"), 0)  # (short: > 0)
     new, ref = Balancer(0.4, PIVOT, spec), Balancer(0.4, PIVOT, spec)
     t, pos, vel = 0.0, rng.uniform(-80, 80, 2), np.zeros(2)
     for i in range(n):
@@ -35,8 +36,11 @@ def _run(spec: ControlSpec, seed: int, n: int = 9000) -> dict:
         pos = pos + vel * 1.25e-3 + rng.normal(size=2) * 0.02  # the ball under the balancer's own tilt (closed loop)
         vel = vel + ref.a * 1.25e-3 + rng.normal(size=2) * 2
         lost = i % 997 < 30
-        est = {"ok": False} if lost else {"ok": True, "pos": pos.copy(), "vel": vel.copy(),
+        est: dict = {"ok": False} if lost else {"ok": True, "pos": pos.copy(), "vel": vel.copy(),
                                           "bias": rng.normal(size=2) * 20, "sigma": 0.5, "seen": t}
+        if not lost and i % 3 == 0:  # a load the balancer adds to the bias (host/modes.py Balance.pose)
+            est["load"] = rng.normal(size=2) * 400
+            hits["loaded"] += 1
         if not lost:  # which branches this call takes (the reference's state: the same as the kernel's)
             e = est["pos"] - ref.r
             u = e / max(_h(e), 1e-300)
@@ -44,7 +48,7 @@ def _run(spec: ControlSpec, seed: int, n: int = 9000) -> dict:
             if spec.guard > 0 and vc <= 0:
                 hits["away"] += 1
             elif spec.guard > 0:  # closing: braking needed past what is left (Balancer._guard's shortfall)
-                t_r = max(0.0, b - float((ref.a + est["bias"]) @ u)) / ref.w_cap
+                t_r = max(0.0, b - float((ref.a + est["bias"] + est.get("load", 0.0)) @ u)) / ref.w_cap
                 hits["short"] += vc ** 2 / (2 * b) + vc * t_r / 2 - (_h(e) + spec.allow) > 0
             gate = _h(e) < spec.i_band and _h(est["vel"]) < spec.i_speed
             hits["integrated" if gate and _h(ref.a) < ref.a_cap * 0.999 else "held"] += 1
@@ -61,7 +65,7 @@ def test_the_kernels_balancer_is_numpys():
     for spec, seed in ((ControlSpec(), 1), (ControlSpec(i_band=40.0, i_speed=60.0), 2), (ControlSpec(guard=0.0), 3),
                        (ControlSpec(i_band=40.0, i_speed=60.0, i_dwell=0.05), 4)):
         hits = _run(spec, seed)
-        assert hits["cap"] > 50 and hits["integrated"] > 50 and hits["held"] > 50 and hits["lost"] > 50, (spec, hits)
+        assert hits["cap"] > 50 and hits["integrated"] > 50 and hits["held"] > 50 and hits["lost"] > 50 and hits["loaded"] > 50, (spec, hits)
         assert spec.guard == 0 or (hits["away"] > 50 and hits["short"] > 50), (spec, hits)
 
 

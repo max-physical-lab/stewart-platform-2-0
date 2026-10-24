@@ -44,6 +44,7 @@ from pathlib import Path
 import numpy as np
 
 from balance.ball import BALLS
+from balance.certcap import certified
 from balance.control import pivot
 from balance.envelope import lean, tilt
 from balance.kin import pose_rotation
@@ -153,7 +154,7 @@ def extras(home, phis, space: Space) -> dict:
     return {"authority": authority(home, space),
             "rate_deg_s": {"origin": [rate(home, p) for p in phis],
                            **{n: [rate(home, p, c) for p in phis] for n, c in pivots.items()}},
-            "balance_cap": {n: v["cap"] for n, v in assets()[1]["home"]["balance"]["balls"].items()}}
+            "balance_cap": {n: certified(v, n, pivots[n][2]) for n, v in assets()[1]["home"]["balance"]["balls"].items()}}
 
 
 _space: Space | None = None  # a worker process's own (balance/envelope.py)
