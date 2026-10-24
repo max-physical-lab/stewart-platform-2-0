@@ -94,7 +94,7 @@ async function main() {
     const r = Math.hypot(s.truth[0] - run.target[0], s.truth[1] - run.target[1]);
     const tilt = Math.hypot(s.setpoint[3], s.setpoint[4]);
     const settle = run.metrics.settle;
-    put(word, s.ended ? 'done' : settle !== null && s.t >= settle ? 'settled' : 'balancing');
+    put(word, s.ended ? 'done' : run.wall ? 'rallying' : settle !== null && s.t >= settle ? 'settled' : 'balancing');
     const off = s.est ? Math.hypot(s.est.pos[0] - s.truth[0], s.est.pos[1] - s.truth[1]) : null;
     put(now, `t ${num(s.t, 3, 6)} s · ball ${num(r, 1, 5)} mm from target · estimate off by ${num(off, 2, 5)} mm`
       + ` · tilt ${num(tilt, 1, 4)}°`);

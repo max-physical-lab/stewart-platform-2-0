@@ -28,7 +28,7 @@ import json
 import multiprocessing as mp
 import time
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import fields, replace
+from dataclasses import asdict, fields, replace
 from pathlib import Path
 
 import numpy as np
@@ -80,13 +80,13 @@ def job(args) -> dict:
     from host.rallier import RSPEC
 
     from .trial import run
-    seed, fix, spec, max_hits, setup = args
+    seed, fix, spec, max_hits, setup, planner = args
     wall = Wall(distance=setup[0], azimuth=setup[2])
     truth, cam, level, tw, serve = draw(seed, fix, wall)
     t0 = time.time()
     try:
         m, _ = run(Setup(wall, setup[1]), truth=truth, wall=tw, camera=cam, spec=replace(RSPEC, **spec), seed=seed,
-                   level=level, serve_xy=serve, max_hits=max_hits)
+                   level=level, serve_xy=serve, max_hits=max_hits, planner=planner)
     except Exception as e:  # a crash is a result
         m = {"error": f"{type(e).__name__}: {e}", "hits": 0, "end": "error"}
     return {"seed": seed, "fix": fix, "spec": spec, "latency": cam.latency, "px": cam.noise_px, "level": list(level),
@@ -133,16 +133,17 @@ def main() -> None:
     ap.add_argument("--setup", type=float, nargs=3, default=[D, H, AZ], metavar=("D", "H", "AZ"))
     ap.add_argument("--fix", action="append", default=[], metavar="KEY=VALUE", help=f"one of {', '.join(FIX)}")
     ap.add_argument("--spec", action="append", default=[], metavar="KEY=VALUE", help="a RallySpec field")
+    ap.add_argument("--planner", default="tick", help="tick, or off the tick: proc | model (rally/trial.py setup)")
     ap.add_argument("--tag", default="")
     a = ap.parse_args()
     fix = kv(a.fix)
     if bad := set(fix) - set(FIX):
         raise SystemExit(f"--fix {bad}: one of {', '.join(FIX)}")
-    from host.rallier import RallySpec
+    from host.rallier import RSPEC, RallySpec
     types = {f.name: f.type for f in fields(RallySpec)}
     spec = {k: (bool(v) if types[k] in (bool, "bool") else int(v) if types[k] in (int, "int") else v)
             for k, v in kv(a.spec).items()}
-    jobs = [(a.seed0 + s, fix, spec, a.max_hits, tuple(a.setup)) for s in range(a.n)]
+    jobs = [(a.seed0 + s, fix, spec, a.max_hits, tuple(a.setup), a.planner) for s in range(a.n)]
     t0 = time.time()
     rows = []
     with ProcessPoolExecutor(a.workers or workers(), mp.get_context("spawn")) as ex:
@@ -153,7 +154,8 @@ def main() -> None:
     s = summary(rows, a.max_hits)
     OUT.mkdir(parents=True, exist_ok=True)
     out = OUT / f"bench{a.tag}.json"
-    out.write_text(json.dumps({"setup": a.setup, "fix": fix, "spec": spec, "rows": rows, "summary": s}, default=float))
+    out.write_text(json.dumps({"setup": a.setup, "fix": fix, "spec": spec, "planner": a.planner,
+                               "rspec": asdict(replace(RSPEC, **spec)), "rows": rows, "summary": s}, default=float))
     print(json.dumps({k: v for k, v in s.items()}, default=float, indent=1))
     print(f"-> {out} ({len(rows)} rallies, {time.time() - t0:.0f} s)")
 
