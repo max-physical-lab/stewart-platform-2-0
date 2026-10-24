@@ -87,7 +87,7 @@ def test_the_planners_flight_crosses_where_the_plant_does():
     q = p.d.qpos[a + 3:a + 7]
     w0 = Rotation.from_quat([*q[1:], q[0]]).as_matrix() @ p.d.qvel[o + 3:o + 6]
     tr = nbwall.track(x0, v0, w0, cd, cl, 1e-4, 1500, nbwall.wall_params(WALL, [0.0, 0.0, 0.0], ball))
-    for s in range(1500):
+    for _ in range(1500):
         p.step()
     np.testing.assert_allclose(p.d.qpos[a:a + 3], tr[-1, :3], atol=1.5e-3)
 

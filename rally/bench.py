@@ -7,10 +7,13 @@ e ×U(0.95, 1.05), μ ×U(0.5, 1.5), the true wall's e ×U(0.95, 1.05) (the host
 serve's offset N(0, 15 mm). The host plans with the nominal ball, the fitted law and the setup's wall. Each rally to
 its end or MAX_HITS (rally/trial.py).
 
-`--fix KEY=VALUE` holds one draw (FIX) at a value, the others as drawn: the sensitivity sweep (rally/sensitivity.py).
+`--fix KEY=VALUE` (any): every quantity at its nominal (the camera's default latency and noise, a level plate, the
+nominal ball and wall), the one named held at the value, the machine as drawn: the sensitivity sweep (rally/sensitivity.py;
+its nominal arm `--fix level=0`).
 `--spec KEY=VALUE` sets a RallySpec field (an arm: level=1, ew_learn=0, fallback=0 …).
 
-Summary: hits per rally (median, mean; P(≥ 10), P(≥ 50), P(≥ 100) — a rally at the cap counts for all), the per-hit
+Summary: hits per rally (median, mean; P(≥ 10), P(≥ 50), P(≥ 100) — a rally at the cap counts for all; the failure
+rate per hit λ and the mean rally length 1/λ, censored at the cap: rally/sensitivity.py score), the per-hit
 wall point (lateral, height off the aim: rms) and the next contact's offset from the plate's center (rms, p95) against
 the plan's σ_L, the ends (failure taxonomy), the dribbles (recovery strikes executed) per hit, the plans' binding
 limits when they failed, the drives' saturation, the run's speed (simulated s per wall s per worker).
@@ -36,6 +39,7 @@ from balance.wall import Wall
 from space.cores import workers
 
 from .orbit import Setup
+from .sensitivity import score
 
 OUT = Path("design/out/rally")
 D, H, AZ = 0.30, 0.80, 270.0  # the setup (stage 1: rally/screen.py, docs/rally.md)
@@ -62,14 +66,13 @@ def draw(seed: int, fix: dict, wall: Wall):
     level = tuple(rng.normal(0.0, LEVEL, 2))
     tw = replace(wall, e=float(wall.e * rng.uniform(0.95, 1.05)), mu=float(wall.mu * rng.uniform(0.7, 1.3)))
     serve = tuple(rng.normal(0.0, 15.0, 2))
-    if fix:  # these held at their value, every other draw as drawn
-        truth = replace(truth, restitution=nom.restitution * fix.get("e", 1.0), mu=nom.mu * fix.get("mu", 1.0),
+    if fix:  # the sweep (returning/bench.py's): every quantity at its nominal but the one held, the machine as drawn
+        truth = replace(nom, restitution=nom.restitution * fix.get("e", 1.0), mu=nom.mu * fix.get("mu", 1.0),
                         tau=nom.tau * fix.get("tau", 1.0), cd=nom.cd * fix.get("cd", 1.0))
-        px = fix.get("px", px)
-        cam = CameraSpec(latency=fix.get("latency", cam.latency), noise_px=px, noise_d_px=px * 5 / 3)
-        if "level" in fix:
-            level = tuple(np.sign(np.asarray(level)) * fix["level"])
-        tw = replace(tw, e=wall.e * fix.get("ew", tw.e / wall.e), mu=wall.mu * fix.get("muw", tw.mu / wall.mu))
+        px = fix.get("px", CameraSpec().noise_px)
+        cam = CameraSpec(latency=fix.get("latency", CameraSpec().latency), noise_px=px, noise_d_px=px * 5 / 3)
+        level = tuple(np.sign(np.asarray(level)) * fix.get("level", 0.0))
+        tw = replace(wall, e=wall.e * fix.get("ew", 1.0), mu=wall.mu * fix.get("muw", 1.0))
     return truth, cam, level, tw, serve
 
 
@@ -104,7 +107,9 @@ def summary(rows: list[dict], max_hits: int) -> dict:
         for b, n in (r.get("binding") or {}).items():
             bind[b] = bind.get(b, 0) + n
     sim = sum(r.get("t", 0.0) for r in rows)
+    sc = score(rows, np.random.default_rng(0))
     return {"n": len(rows), "max_hits": max_hits, "median": float(np.median(h)), "mean": float(h.mean()),
+            "lambda": sc["lambda"], "lambda_ci": sc.get("lambda_ci"), "mean_len_mle": sc["mean_len"],
             "p10": float((h >= 10).mean()), "p50": float((h >= 50).mean()), "p100": float((h >= 100).mean()),
             "hits": int(h.sum()), "wall_lat_rms": float(np.sqrt(np.mean([x["lat"] ** 2 for x in per]))) if per else None,
             "wall_dz_rms": float(np.sqrt(np.mean([x["dz"] ** 2 for x in per]))) if per else None,
