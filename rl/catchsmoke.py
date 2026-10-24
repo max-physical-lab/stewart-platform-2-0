@@ -9,7 +9,8 @@ Success is the env's: the ball at rest on the plate (the episode ends there: rl/
 penalty 0; success of the trained policy, deterministic / sampled; the zero policy 24–31 %, untrained sampled 4–7 %): the pure
 integrator 25/17, 25/21, 0/0 (seeds 0, 1, 2); `--leak 3` 0/0 in both seeds; `--alive 1` 0/0; a per-step cost at 2e-3 (the old
 SMOOTH/CLIP) −0.5 return, 0 %: with a cost per step and +1 only at the end, ending the episode pays (termination bias; the rewards
-here are ≥ 0). Neither the leak nor the alive reward earns its place: both are off.
+here are ≥ 0); even at 2e-5 (`--penalty 1`) seed 0 ended at 0 % (episodes of 31 steps: limits broken). Neither the leak, the alive
+reward nor the step costs earn their place: all off (the terminal reward alone).
 """
 
 from __future__ import annotations
@@ -53,7 +54,7 @@ def main(argv=None) -> None:
     ap.add_argument("--log-std", type=float, default=-3.5)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--lr", type=float, default=1e-4)
-    ap.add_argument("--penalty", type=float, default=1.0, help="CatchEnv penalty: × the smoothness and clip costs (0: the terminal reward alone)")
+    ap.add_argument("--penalty", type=float, default=0.0, help="CatchEnv penalty: × the smoothness and clip costs (0: the terminal reward alone)")
     ap.add_argument("--leak", type=float, default=0.0, help="CatchEnv leak (1/s; 0: a pure integrator)")
     ap.add_argument("--alive", type=float, default=0.0, help="CatchEnv alive: the per-step in-play reward (0 = the bare terminal reward)")
     a = ap.parse_args(argv)

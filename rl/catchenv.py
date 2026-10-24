@@ -16,7 +16,7 @@ Episode: the ball let go at the throw's start (rl/catchthrow.py), the plate wait
 top), EPISODE s, or until the ball is at rest on the plate (CAPTURE_*: what Catch hands off to Balance on; the LQR owns the balance
 from there). Reward: 1 when it ends with the ball on the plate (the plant's `lost`: not past the rim, not under the
 plate, no limit broken), plus `alive`/steps for each step the ball is still in play (default 0: the bare terminal reward gives an
-exploring policy nothing to follow when its noise alone drops the ball: rl/catchsmoke.py), minus SMOOTH·mean(Δa²) and CLIP·(the shield's moves): nothing else. A lost ball or a broken limit
+exploring policy nothing to follow when its noise alone drops the ball: rl/catchsmoke.py), and, with `penalty` > 0 (default 0: ablation, rl/catchsmoke.py), minus SMOOTH·mean(Δa²) and CLIP·(the shield's moves): nothing else. A lost ball or a broken limit
 ends the episode (terminated, reward 0). Observation: rl/catchobs.py (actor, then critic).
 """
 
@@ -62,7 +62,7 @@ class CatchEnv(gym.vector.VectorEnv):
 
     def __init__(self, num_envs: int = 64, law: dict | None = None, dr: DRSpec = DRSpec(), seed: int = 0, nthread: int = 1,
                  episode_s: float = EPISODE, throws=None, policy_hz: int = POLICY_HZ, hold: str = "foh", limits: str = "terminate", action: str = "rate",
-                 shield: Shield | None = None, substeps: int = SUBSTEPS, alive: float = 0.0, leak: float = LEAK, capture: bool = True, penalty: float = 1.0):
+                 shield: Shield | None = None, substeps: int = SUBSTEPS, alive: float = 0.0, leak: float = LEAK, capture: bool = True, penalty: float = 0.0):
         import numba
 
         self.law = lw = L.load() if law is None else law
