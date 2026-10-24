@@ -76,7 +76,8 @@ class ControlSpec:
     i_band: float = 10.0  # mm: the integral runs only this close to the target ...
     i_dwell: float = 0.0  # s: ... and only after both have held this long (0: at once)
     i_speed: float = 1e9  # mm/s: ... and only while the ball is slower than this (off). PROFILES["windy"]: band 40, speed 60,
-    #   dwell 0.15 s lifts the constant-load limit 0.48 → 1.04 m/s² (docs/balance-limits.md for what it costs)
+    #   dwell 0.15 s lifts the constant-load limit 0.48 → 1.04 m/s² at a price (docs/balance-limits.md); superseded by the
+    #   filter's sustained-load test (balance/load.py, KFSpec.load_min, default: 1.23 m/s², no price in the Monte Carlo)
     tilt_max: float = 12.0  # deg, cap on the tilt
     target: tuple[float, float] = (0.0, 0.0)  # mm, where the ball should rest
     guard: float = 0.8  # × a_cap: the braking _guard plans a stop with (0: off)

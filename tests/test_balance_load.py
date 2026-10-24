@@ -12,7 +12,10 @@ from balance.load import Load
 FPS, TICK, SIGMA = 120.0, 1 / 800, 0.5  # frames/s, host tick s, frame noise mm
 
 
-def _run(load, seconds=2.5, a_cmd=lambda t: np.zeros(2), bias=np.zeros(2), seed=0, latency=0.025):
+ZERO = np.zeros(2)
+
+
+def _run(load, seconds=2.5, a_cmd=lambda t: ZERO, bias=ZERO, seed=0, latency=0.025):
     """A ball under the commanded acceleration plus load(t) (mm/s²), seen by frames (noise SIGMA) that arrive
     `latency` late; -> [(t, on, L)] per frame."""
     rng, ld = np.random.default_rng(seed), Load(KFSpec(load_min=300.0))
@@ -51,7 +54,7 @@ def test_a_push_that_ends_is_never_taken(hold):
 
 def test_a_shake_and_a_learned_load_are_not_taken():
     for f in (0.5, 2.0):
-        out = _run(lambda t: np.array([1500.0 * math.sin(2 * math.pi * f * t), 0]), seconds=3.0)
+        out = _run(lambda t, f=f: np.array([1500.0 * math.sin(2 * math.pi * f * t), 0]), seconds=3.0)
         assert not any(on for _, on, _ in out), f
     out = _run(lambda t: np.array([600.0, 0]), bias=np.array([500.0, 0]))  # the bias has it: 100 left < load_min
     assert not any(on for _, on, _ in out)

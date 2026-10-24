@@ -46,8 +46,9 @@ class KFSpec:
     adapt: float = 0.02  # per frame: how fast the measurement noise follows what four successive frames show (≥ meas_mm; 0: fixed)
     adapt_scale: float = 2.0  # × the σ the frames show that the gain is told: the loop wants more smoothing than the noise alone
     #   (noise 2–4 px: 20 % of the Monte Carlo settles with meas_mm alone, 99 % at 2×, 100 % at 3×; nominal unchanged at 2×)
-    load_min: float = 0.0  # mm/s²: a load the frames show held constant over load_t s, this much beyond the bias, is the
-    #   balancer's at once (balance/load.py; 0: off)
+    load_min: float = 300.0  # mm/s²: a load the frames show held constant over load_t s, this much beyond the bias, is the
+    #   balancer's at once (balance/load.py; 0: off). Wind limit 0.476 → 1.23 m/s² golf, 1.04 pingpong; the Monte Carlo
+    #   trial for trial the same (its pushes end, its level errors stay below it: docs/balance-limits.md)
     load_t: float = 1.0  # s: how long a load must hold to be taken as one that stays (MC pushes last ≤ 0.8 s)
     load_res: float = 0.3  # mm: what a window's quadratic may miss beyond the frames' noise (the input model's own error)
 
