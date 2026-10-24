@@ -45,7 +45,8 @@ def test_a_node_reads_its_own_sector_and_no_more():
 def _table_with(monkeypatch, cap: np.ndarray) -> None:
     """The planners' and the tick's table with `cap` (z × az × d × sector) in place of home.tilt's, on its grid."""
     T = dict(tiltcap._table())
-    T.update(cap=cap, any=cap.min(axis=3, keepdims=True), lists=(list(T["z"]), cap.tolist()), M=tiltcap._cells(cap))
+    T.update(cap=cap, any=cap.min(axis=3, keepdims=True), lists=(list(T["z"]), cap.tolist()), M=(M := tiltcap._cells(cap)),
+             Many=M.min(axis=3, keepdims=True))
     monkeypatch.setattr(tiltcap, "_T", [tiltcap.assets()[1], T])
 
 
