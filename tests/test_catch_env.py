@@ -101,7 +101,7 @@ def test_step_sat_is_cascade_drive_step():
     q2, qd2 = np.zeros(6), np.zeros(6)
     qdd1, qdd2, tau = np.zeros(6), np.zeros(6), np.empty(6)
     sat = 0
-    for i in range(300):
+    for _ in range(300):
         r = rng.uniform(-0.6, 0.6, 6)
         cascade.drive_step(q1, qd1, qdd1, r, 1e-4, c["kp"], c["kv"], c["vcap"], c["amax"], c["dw"], c["acc_t"], c["brk_t"], c["minv"], c["g"], c["n_gear"], c["j0"])
         s, _ = step_sat(q2, qd2, qdd2, r, 1e-4, c["kp"], c["kv"], c["vcap"], c["amax"], c["dw"], c["acc_t"], c["brk_t"], c["minv"], c["g"], c["n_gear"], c["j0"], tau)
@@ -115,7 +115,7 @@ def test_limit_meters_trip_on_a_violent_policy_and_not_a_calm_one():
     from rl.catchdrive import FL_VOVER, FL_VRPM, FL_VSAT
 
     rng = np.random.default_rng(0)
-    for k in range(40):
+    for _ in range(40):
         env.step(np.zeros((8, 6)))
     assert env.lim[:, [FL_VSAT, FL_VOVER, FL_VRPM]].sum() == 0
     env.reset(seed=3)

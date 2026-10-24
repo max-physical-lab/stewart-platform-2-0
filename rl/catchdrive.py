@@ -8,10 +8,10 @@ catching/trial.py `limits` reads off the full machine, per env across steps (`li
   SAT_MS; follow: a drive's target–shaft error past 23° (motor) for OVER_MS; rpm: the crank angles the host asked at a
   tick, by their rate × the gearbox, past the F5 cap (RPM_MAX, +0.1 %). A catch that broke one is not a catch
   (the trial's `violated`): the env ends the episode there.
-`step_sat` is cascade.drive_step with the saturation read (tests/test_catch_drive.py pins them to one trajectory).
+`step_sat` is cascade.drive_step with the saturation read (tests/test_catch_env.py pins them to one trajectory).
 
 The crank targets are the linearization at `base` (Jq·(pose − base), as the Balance env's: rl/law.py), and the plate's
-pose Jx·q; `exact` is the full IK/FK (rl/catchkin.py) where the strokes are too large for it.
+pose Jx·q (offline against the plant's full IK/FK the error stays inside the drive's own follow error over the shield's box).
 """
 
 from __future__ import annotations

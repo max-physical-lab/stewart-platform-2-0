@@ -135,7 +135,7 @@ class CatchEnv(gym.vector.VectorEnv):
         for j, e in enumerate(idx.tolist()):
             name = BALLS[th.ball[j]]
             b = truths[j] if truths is not None else ball_of({**self.law, "ball": name}, self.draws[ep.variant[j]])
-            self.ballobj[e] = b
+            self.ballobj[e] = b  # pyright: ignore[reportArgumentType, reportCallIssue]  # list[None] literal; holds Ball
             self.rb[e] = b.radius * 1e3
             self.world.put_pair(e, name, b)
         S = np.zeros((k, NS))
@@ -210,7 +210,7 @@ class CatchEnv(gym.vector.VectorEnv):
         self.u = np.array(poses)
         clip = np.zeros(B)
         catch_ticks(self.sp if self.foh else poses, poses, self.tick0, self.per, self.tick, self.ring, self.hist, self.fq, self.fn,
-                    clip, *self.sargs)
+                    clip, *self.sargs)  # pyright: ignore[reportCallIssue]  # numba dispatcher: arity unknown to the checker
         self.sp = np.array(poses)
         self.enc.schedule(self.tick0 * self.tick, self.per * self.tick, self.tick / self.sub, self.rng)
         clock("host")

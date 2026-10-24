@@ -97,7 +97,7 @@ def advance(tab, ns, U, hits, Bc, HB, center, span, st, fb_all):
     for e in numba.prange(B):
         t = tab[e]
         m, d = np.uintp(t[T_M]), np.uintp(t[T_D])
-        qpos, qvel, ctrl = numba.carray(_pf(t[T_QPOS]), (NQ,)), numba.carray(_pf(t[T_QVEL]), (NV,)), numba.carray(_pf(t[T_CTRL]), (NU,))
+        qpos, qvel, ctrl = numba.carray(_pf(t[T_QPOS]), (NQ,)), numba.carray(_pf(t[T_QVEL]), (NV,)), numba.carray(_pf(t[T_CTRL]), (NU,))  # pyright: ignore[reportPrivateImportUsage, reportCallIssue]  # numba intrinsics: no stubs
         xfrc = numba.carray(_pf(t[T_XFRC]), (3, 6))
         xpos, xmat = numba.carray(_pf(t[T_XPOS]), (3, 3)), numba.carray(_pf(t[T_XMAT]), (3, 9))
         solref, cdim = numba.carray(_pf(t[T_SOLREF]), (2, 2)), numba.carray(_pi(t[T_CDIM]), (2,))

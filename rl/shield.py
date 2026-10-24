@@ -85,7 +85,7 @@ def cap_at(x, y, z, phi, zs, azs, ds, cap):
     i = min(max(np.searchsorted(zs, z) - 1, 0), nz - 2)
     astep = azs[1] - azs[0]
     j = int((math.degrees(math.atan2(y, x)) % 360.0) // astep) % na
-    k0 = min(max(np.searchsorted(ds, d, side="right") - 1, 0), nd - 1)
+    k0 = min(max(np.searchsorted(ds, d, side="right") - 1, 0), nd - 1)  # pyright: ignore[reportArgumentType]  # numba: int64 scalar
     k1 = min(k0 + (1 if d > ds[k0] else 0), nd - 1)
     s = int(math.floor(phi / (2 * math.pi / S))) % S
     out = np.inf
@@ -180,5 +180,5 @@ class Shield:
         """(projected (n, 6), the clip's size (n,): mm + ρ·rad, 0 when the pose was inside)."""
         p = np.ascontiguousarray(np.atleast_2d(poses), float)
         out, clip = np.empty_like(p), np.empty(len(p))
-        project_all(p, self.base, self.lim, *self.env.args(), self.center, self.K, self.sel, self.lo, self.hi, out, clip)
+        project_all(p, self.base, self.lim, *self.env.args(), self.center, self.K, self.sel, self.lo, self.hi, out, clip)  # pyright: ignore[reportCallIssue]  # numba dispatcher: arity unknown to the checker
         return out, clip
