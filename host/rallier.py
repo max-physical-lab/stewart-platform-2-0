@@ -41,6 +41,8 @@ from .wallflight import WallFlight
 class RallySpec(ReturnSpec):
     zone: float = 0.0  # (Return's aim ring around the target: the rally's target is the next contact, kept)
     early: bool = False  # (no pitcher)
+    plan_delay: float = 0.04  # s (Return 0.015): off the tick a rally plan takes p50 18 / p99 43 ms on a loaded oscar; its
+    # ball is planned ~0.7 s ahead (reseed), so a later plan costs only the last refinement (commit + plan_delay before contact)
     level: bool = False  # (the level's fit takes the first contact's spin as 0: the rally's balls spin)
     reseed: float = 0.004  # s after the strike's contact
     seed_p: float = 10.0  # mm
