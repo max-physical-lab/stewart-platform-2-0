@@ -146,10 +146,9 @@ def work():
     return (np.empty((2, 6)), np.empty(6, np.bool_), np.empty((6, 6)), np.empty(6), np.empty(6), np.empty(6), np.empty(6))
 
 
-def limits(law: dict) -> tuple[float, float]:
-    """(W_LIM rad/s, A_LIM rad/s²) at the crank from the drive model's constants (rl/cascade.py constants)."""
-    from host.machine import RPM_MAX
-
+def limits(law: dict, RPM_MAX: float) -> tuple[float, float]:
+    """(W_LIM rad/s, A_LIM rad/s²) at the crank from the drive model's constants (rl/cascade.py constants) and the F5 cap (host/machine.py
+    RPM_MAX: passed in, as host/ reaches balance/plant.py, whose import-time reads must stay out of a kernel's closure)."""
     from .cascade import ceiling, constants
 
     c = constants(law)

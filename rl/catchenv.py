@@ -99,7 +99,7 @@ class CatchEnv(gym.vector.VectorEnv):
         self.m_pose = np.asarray(lw["inertia"], float)
         sh = shield or Shield(self.wait)
         self.shield, self.sargs = sh, sh.args()
-        self.slew = np.zeros(2) if sh.G[18][0] == 1 or not slew else np.array(slew_limits(lw))  # flag mode (the plant's planner): none
+        self.slew = np.zeros(2) if sh.G[18][0] == 1 or not slew else np.array(slew_limits(lw, RPM_MAX))  # flag mode (the plant's planner): none
         self.lx, self.lv = np.tile(self.wait, (B, 1)), np.zeros((B, 6))
         self.jd, self.rest = np.zeros((B, 2)), np.zeros(B)
         self.target = np.asarray(ControlSpec().target, float)  # where Balance rests the ball (plate frame mm)

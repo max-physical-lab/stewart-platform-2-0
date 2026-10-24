@@ -21,6 +21,7 @@ from pathlib import Path
 import numpy as np
 
 from catching.steer import SteerCatch
+from host.machine import RPM_MAX
 
 from . import catchobs as O, law as L
 from .catchenv import POLICY_HZ, SPAN
@@ -78,7 +79,7 @@ class _ResCatch(SteerCatch):
         self.wait = self.base.copy()
         self.wait[2] = self.spec.z_wait
         self.shield = Shield(self.wait)
-        self.slew, self.sws = slew_limits(lw), slew_work()  # the drives' feasibility after the shield, as the env's (rl/slew.py)
+        self.slew, self.sws = slew_limits(lw, RPM_MAX), slew_work()  # the drives' feasibility after the shield, as the env's (rl/slew.py)
         self.lx, self.lv = self.wait.copy(), np.zeros(6)
         self.z0 = self.z_off + self.spec.z_wait
         self.hist, self.acts = np.zeros((O.H, 8)), np.zeros((O.A, 6))
