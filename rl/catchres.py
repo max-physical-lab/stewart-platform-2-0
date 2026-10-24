@@ -117,9 +117,10 @@ class ResEnv(CatchEnv):
     to the actor's part (the critic's follows)."""
 
     def __init__(self, num_envs: int = 16, imitate: bool = False, res: str = "rate", **kw):
-        """imitate: the actions are ignored; the plate follows the planner through the pure arm's rate action, a* = (p − u)/(RATE/hz·SPAN)
-        clipped, the planner's books its own poses (rl/catchplan.py, G1's), and info["label"] has a* (arm B's demonstrations,
-        rl/catchbc.py; how well that action family can follow the planner at all: the BC ceiling)."""
+        """imitate: the planner labels every step a* = (p − u)/(RATE/hz·SPAN) clipped (the pure arm's rate action toward its next pose),
+        its books its own poses (rl/catchplan.py, G1's), info["label"] has a*; an env whose action row is NaN executes a* (the plate
+        follows the planner: arm B's demonstrations, and how well that action family can follow it at all, the BC ceiling), a finite
+        row executes itself (DAgger: the student drives, the planner labels the states it visits; rl/catchbc.py)."""
         kw.setdefault("action", "rate")
         super().__init__(num_envs=num_envs, **kw)
         self.imitate, self.res = imitate, res
@@ -140,12 +141,12 @@ class ResEnv(CatchEnv):
 
     def step(self, actions):
         raw = np.asarray(actions, float)
+        if self.imitate:
+            return self._imitate(raw)
         if not np.isfinite(raw).all():
             raise ValueError(f"non-finite actions in envs {np.flatnonzero(~np.isfinite(raw).all(1)).tolist()}")
         a = np.clip(raw, -1.0, 1.0)
         B, per = self.num_envs, self.per
-        if self.imitate:
-            return self._imitate()
         d0 = self.d
         d1 = next_d(d0, a, self.res, self.hz)
         seq, p = np.empty((B, per, 6)), np.empty((B, 6))
@@ -162,7 +163,7 @@ class ResEnv(CatchEnv):
         # after the hand-off the eased residual
         return self.step_pose(seq[:, -1], a, seq=seq)
 
-    def _imitate(self):
+    def _imitate(self, raw: np.ndarray):
         p = np.empty((self.num_envs, 6))
         for j in range(self.per):
             t = (self.tick0 + j) * self.tick
@@ -172,7 +173,8 @@ class ResEnv(CatchEnv):
         self.p_last = p.copy()
         label = np.clip((p - self.u) / ((RATE / self.hz) * SPAN), -1.0, 1.0)
         label[:, 5] = 0.0  # yaw locked
-        out = CatchEnv.step(self, label)
+        expert = ~np.isfinite(raw).all(1)
+        out = CatchEnv.step(self, np.where(expert[:, None], label, np.nan_to_num(raw)))
         out[4]["label"] = label
         return out
 
