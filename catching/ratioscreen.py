@@ -7,7 +7,7 @@ The arm is the environment (mech/gear.py SP2_GEAR: the pulleys; host/plan.py SP2
 term; balance/servo.py SP2_RPM_MAX: the motor-speed cap), set by the caller so every pool worker starts with it; the
 name only labels the output (recorded with the environment it ran in). Rows as docs/catching-frontier.md §2 (level ×
 0.0577, the default Catch): throws h 100/300/1000/2000 × r 0/40/80/120 × φ 0/30, n 4 (112 a ball), vh mm/s at ψ°
-from the outward radial; drops on frontier.py's grid, n 2 (108 a ball); `--scale k` multiplies n (the confirmation).
+from the outward radial; drops on frontier.py's grid, n 2 (108 a ball); `--scale k` multiplies n (the confirmation; `--after 1` skips the screen's draws, catching/ratioreport.py merges by key).
 Every arm runs the same draws (frontier.py jobs: the seed is the point's and the trial's), so arms pair trial by trial.
 
 Tracking error at the plate, every host tick from the release on: the plate's pose in the plant (Plant.pose) against
@@ -81,7 +81,8 @@ def run(c: dict) -> dict:
     return {**m, "track": {"bin": BIN, "origin": hist[0, :top].tolist(), "rim": hist[1, :top].tolist()}}
 
 
-def jobs(row: str, balls, scale: int) -> list[dict]:
+def jobs(row: str, balls, scale: int, after: int = 0) -> list[dict]:
+    """The row's draws at `scale`, less those `after` already ran (a confirmation adds to the screen: same keys)."""
     from catching.frontier import H, PHI, R, jobs as fjobs
 
     if ROWS[row] is None:
@@ -89,7 +90,9 @@ def jobs(row: str, balls, scale: int) -> list[dict]:
     else:
         vh, psi = ROWS[row]  # pyright: ignore[reportGeneralTypeIssues]
         cs, over = fjobs(balls, THROW["h"], THROW["r"], THROW["phi"], THROW["n"] * scale, 0), {"vh": vh, "psi": psi}
-    return [{**c, "level": [LEVEL_SCALE * x for x in c["level"]], "hold": 0.0, "planner": "tick", **over} for c in cs]
+    skip = (2 if ROWS[row] is None else THROW["n"]) * after
+    return [{**c, "level": [LEVEL_SCALE * x for x in c["level"]], "hold": 0.0, "planner": "tick", **over} for c in cs
+            if c["i"] >= skip]
 
 
 def main() -> None:
@@ -98,6 +101,7 @@ def main() -> None:
     ap.add_argument("--rows", nargs="+", default=list(ROWS), choices=list(ROWS))
     ap.add_argument("--ball", nargs="+", default=["golf", "pingpong"])
     ap.add_argument("--scale", type=int, default=1)
+    ap.add_argument("--after", type=int, default=0, help="skip the draws of this scale (already run: the screen's 1)")
     ap.add_argument("-j", type=int, default=4)
     ap.add_argument("-o", "--out", type=Path, default=Path("design/out/ratio/catch"))
     a = ap.parse_args()
@@ -106,7 +110,7 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(a.j) as ex:
         for row in a.rows:
-            cs = jobs(row, a.ball, a.scale)
+            cs = jobs(row, a.ball, a.scale, a.after)
             trials = list(ex.map(run, cs, chunksize=1))
             path = out / f"frontier-{a.arm}-{row}{'' if a.scale == 1 else f'-x{a.scale}'}.json"
             path.write_text(json.dumps({"variant": a.arm, "row": row, "env": env, "level_scale": LEVEL_SCALE,
