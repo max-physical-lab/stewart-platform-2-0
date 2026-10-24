@@ -125,7 +125,10 @@ class Tables:
         at: dict[tuple[str, ...], int] = {(C.names[i], C.names[k]): n for n, (i, k, *_) in enumerate(C.pairs)}
         tab = empty.tab.copy()
         for t, key in enumerate(d["names"]):
-            n = at.get(tuple(str(key).split("\t")))
+            pair = tuple(str(key).split("\t"))
+            n = at.get(pair)
+            if n is None and pair in getattr(C, "dropped", ()):  # a what-if without this pair (design/clampcut.py)
+                continue
             if n is None:
                 raise ValueError(f"{path.name}: no pair {key!r} in this collider")
             tab[n] = t

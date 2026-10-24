@@ -1,0 +1,119 @@
+"""Tilt-lever study: what the rod yokes' clamp_a is worth. The certified Balance tilt cone (balance/cone.py
+certify_cone: golf pivot, FAST wall, E/CLEAR as built) on a motion space with the geometry changed in the
+collision model only (design/clampcut.py); nothing is written to web/assets or motion_space.json.
+
+    sh tools/lane.sh 2 uv run python -m design.clampwhat VARIANT... [--modes own cover] [--cap 25] -o out.jsonl
+
+VARIANT: base | excl (no clamp_a × clamp_a pair) | exclall (clamp_a meets nothing of another leg) |
+         excl_b / exclab (the same for clamp_b, or both) | cut:D (every clamp_a's facing face D mm back) |
+         cutab:D (clamp_a and clamp_b both).
+Each line: {variant, own, cap_certified, worst {theta, push}, binder (the stop just past the cap), t, nodes, cells}.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+from balance import cone
+from balance.control import pivot
+from balance.envelope import balance_pose
+from balance.plant import Plant
+from space.cleartables import require
+from space.collide import CLEAR, Collider
+from space.error import ERR
+from space.limits import Limits
+from space.need import finish
+from space.project import ladder
+from space.scene import ASSETS, load_scene
+from space.space import FAST
+from space.space import Space as _Space
+from twin.space import _stop
+
+from . import clampcut as cc
+
+
+def _is(part: str, *tags: str) -> bool:
+    return any(part.endswith(f"rod_yoke/{t}") for t in tags)
+
+
+def _other_legs(a: str, b: str) -> bool:
+    return a.split("/")[1] != b.split("/")[1] if a.startswith("legs/") and b.startswith("legs/") else False
+
+
+def build(variant: str):
+    """-> (Space on the changed model, info dict)."""
+    scene = load_scene()
+    kind, _, arg = variant.partition(":")
+    info: dict = {"variant": variant}
+    drop = None
+    if kind in ("cut", "cutab"):
+        C0 = Collider(scene)
+        home = np.asarray(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
+        r = _Space(scene.rig, C0).platform().solve(balance_pose(home, np.zeros(3), 0.0, 0.0))
+        state = C0.placement.pose_state(r)
+        for tag in "a" if kind == "cut" else "ab":
+            face = cc.facing(scene, C0, state, tag)
+            info[f"face_cos_{tag}"] = {k: round(v[1], 4) for k, v in face.items()}
+            scene = cc.shave(scene, face, float(arg), tag)
+    elif kind in ("excl", "excl_b", "exclab", "exclall"):
+        tags = {"excl": ("clamp_a",), "exclall": ("clamp_a",), "excl_b": ("clamp_b",), "exclab": ("clamp_a", "clamp_b")}[kind]
+        if kind == "exclall":
+            drop = lambda a, b: _other_legs(a, b) and (_is(a, *tags) or _is(b, *tags))  # noqa: E731
+        else:
+            drop = lambda a, b: _is(a, *tags) and _is(b, *tags) and _other_legs(a, b)  # noqa: E731
+    elif kind != "base":
+        raise SystemExit(f"unknown variant {variant}")
+    file = json.loads((ASSETS / "joint_limits.json").read_text())
+    limits = Limits(file, scene.rig, scene.catalog)
+    require(scene, CLEAR)
+    C = Collider(scene)
+    if drop:
+        info["dropped"] = len(cc.drop_pairs(C, drop))
+    return _Space(scene.rig, C, limits, err=ERR), info
+
+
+def certify(sp, own: bool, cap: float) -> dict:
+    home = np.asarray(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
+    c = np.asarray(pivot(Plant("golf", surveyed=False)), float)
+    t0 = time.time()
+    res = cone.certify_cone(sp, home, c, cap, own=own)
+    out = {"own": own, "t": round(time.time() - t0, 1),
+           **{k: res[k] for k in ("ok", "cap_certified", "worst", "nodes", "cells")}}
+    if res["worst"]:
+        th, ph = res["worst"]["theta"], res["worst"]["push"]
+        L, P = ladder(sp), sp.platform()
+        assert sp.check(P, home, FAST)["stop"] is None
+        s2 = P.save()
+        for d in (0.0, 0.02, 0.05, 0.1, 0.2):
+            P.restore(s2)
+            st = L[1 if own else 0].check(P, balance_pose(home, c, th + d, ph), FAST)["stop"]
+            if st is not None:
+                out["binder"], out["binder_dth"] = _stop(finish(st))["text"], d
+                break
+    return out
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("variants", nargs="+")
+    ap.add_argument("--modes", nargs="+", choices=("own", "cover"), default=["own", "cover"])
+    ap.add_argument("--cap", type=float, default=25.0)
+    ap.add_argument("-o", required=True)
+    a = ap.parse_args(argv)
+    for v in a.variants:
+        sp, info = build(v)
+        for m in a.modes:
+            row = {**info, **certify(sp, m == "own", a.cap)}
+            print(json.dumps(row), flush=True)
+            with Path(a.o).open("a") as f:
+                f.write(json.dumps(row) + "\n")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
