@@ -23,7 +23,7 @@ def env(tmp: Path, slots: int, gb: str | None = "0.5") -> dict:
     e |= {"SP2_LANE_DIR": str(tmp / "lane"), "SP2_LANE_OLD": str(tmp / "old"),
           "SP2_LANE_LEGACY": str(tmp / "heavy.lock"), "SP2_LANE_SLOTS": str(slots),
           "SP2_PLAT_AVAIL_GB": "1000", "SP2_PLAT_SWAPPING": "0",  # the real memory gate has its own tests: here the machine's memory is not the question
-          "SP2_LANE_GUARD_TICK": "0.1"}  # the guard's look every 0.1 s (1 s): tests count its passes
+          "SP2_LANE_GUARD_TICK": "0.1", "SP2_LANE_RAMP_S": "0"}  # the guard's look every 0.1 s (1 s): tests count its passes
     return e | ({"SP2_LANE_GB": gb} if gb else {})
 
 
@@ -199,10 +199,10 @@ def test_the_slot_cap_applies_only_when_set(tmp_path, cap, want):
 
 
 def fake_tools(tmp: Path) -> Path:
-    """A copy of lane.sh and plat.sh beside a lane-remote.sh that only leaves a mark (the forward was attempted)."""
+    """A copy of lane.sh, lane-mem.sh and plat.sh beside a lane-remote.sh that only leaves a mark (the forward was attempted)."""
     d = tmp / "tools"
     d.mkdir()
-    for f in ("lane.sh", "plat.sh"):
+    for f in ("lane.sh", "lane-mem.sh", "plat.sh"):
         (d / f).write_text((ROOT / "tools" / f).read_text())
     (d / "lane-remote.sh").write_text(f'touch "{tmp}/forwarded"\nexit 0\n')
     return d / "lane.sh"

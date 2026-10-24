@@ -2,6 +2,7 @@
 
 import os
 import subprocess
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -59,3 +60,41 @@ def test_paging_is_a_yes_or_no_and_overridable(tmp_path):
     f = tmp_path / "s"
     f.write_text("0\n")
     assert plat(f'SP2_PLAT_SWAPPING_FILE="{f}" SP2_PLAT_SWAPPING=1 plat_swapping') == "0"
+
+
+def test_swap_used_is_mb_and_overridable(tmp_path):
+    """plat_swapused: MB in use (macOS vm.swapusage, Linux SwapTotal − SwapFree); the test overrides win, the file re-read at each call."""
+    assert float(plat("plat_swapused")) >= 0
+    assert plat("SP2_PLAT_SWAPUSED_MB=700 plat_swapused") == "700"
+    f = tmp_path / "u"
+    f.write_text("1500\n")
+    assert plat(f'SP2_PLAT_SWAPUSED_FILE="{f}" SP2_PLAT_SWAPUSED_MB=9 plat_swapused') == "1500"
+
+
+def test_the_process_tree_is_the_descendants_parents_first_and_its_rss_a_sum(tmp_path):
+    """plat_tree lists the descendants of a pid (not itself, not a sibling), a parent before its children; plat_tree_rss sums their resident KB with
+    the root's, an override file naming the pid wins; plat_pstart names one process (a different one, or none, for a dead pid)."""
+    p = subprocess.Popen(["sh", "-c", "sleep 30 & sleep 30; true"], stdout=subprocess.DEVNULL)
+    sib = subprocess.Popen(["sleep", "30"])
+    try:
+        deadline = time.monotonic() + 10
+        while len(plat(f"plat_tree {p.pid}").splitlines()) < 2 and time.monotonic() < deadline:
+            time.sleep(0.05)
+        tree = [ln.split() for ln in plat(f"plat_tree {p.pid}").splitlines()]
+        pids = [int(t[0]) for t in tree]
+        assert len(pids) == 2 and p.pid not in pids and sib.pid not in pids
+        assert all(int(t[1]) > 0 for t in tree) and int(plat(f"plat_tree_rss {p.pid}")) >= sum(int(t[1]) for t in tree)
+        f = tmp_path / "rss"
+        f.write_text(f"{p.pid} 12345\n")
+        assert plat(f'SP2_PLAT_RSS_FILE="{f}" plat_tree_rss {p.pid}') == "12345"
+        assert plat(f'SP2_PLAT_RSS_FILE="{f}" plat_tree_rss {sib.pid}') != "12345"  # a pid it does not name is measured
+        started = plat(f"plat_pstart {p.pid}")
+        assert started and started == plat(f"plat_pstart {p.pid}")
+        p.kill()
+        time.sleep(0.2)  # killed, not waited: a zombie reads as gone
+        assert plat(f"plat_pstart {p.pid}") == ""
+    finally:
+        for q in (p, sib):
+            q.kill()
+            q.wait()
+    assert plat(f"plat_pstart {p.pid}") == ""  # reaped

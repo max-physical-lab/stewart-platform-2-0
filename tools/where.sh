@@ -2,7 +2,7 @@
 # sh tools/where.sh: where a heavy job fits right now (user, 2026-10-23: oscar and felix are both full,
 # memory-gated lanes; the caller picks). For each machine: lane slots free/total (tools/lane.sh's lock
 # files), available GB (tools/plat.sh plat_availgb: what the lane's memory gate reads), load average
-# and cores, the lane jobs running and waiting, and the other heavy processes (RSS ≥ 0.2 GB, python or
+# and cores, the lane jobs running (one the memory watchdog stopped: PAUSED, with its reason) and waiting, and the other heavy processes (RSS ≥ 0.2 GB, python or
 # node, outside the lane: an RL run, a session's pytest). The other machine is asked over ssh with a
 # 4 s timeout, once; unreachable, it says so (oscar sleeps, that is normal). This script and plat.sh go
 # over ssh on stdin: the other machine needs no checkout of this version.
@@ -21,14 +21,20 @@ probe() {  # this machine's facts, as lines the report below prints
   done
   echo "lane $free $n $(plat_availgb) $(plat_loadavg) $(plat_ncpu) ${SP2_LANE_FLOOR_GB:-2} $(plat_swapping)"
   # a running job: the outermost lockf of its chain (one lockf a slot, each around the next); its command after ` lane `
-  ps -axwwo pid=,ppid=,etime=,command= | awk -v d="$dir/" '
+  # PAUSED: the memory watchdog (tools/lane-mem.sh) stopped it; $dir/paused/<its lane.sh pid> = "<epoch> <kb> <reason>", an ancestor of the lockf
+  pz=$(for f in "$dir"/paused/*; do [ -e "$f" ] && echo "${f##*/} $(head -n 1 "$f" | cut -d ' ' -f 3-)"; done 2>/dev/null)
+  ps -axwwo pid=,ppid=,etime=,command= | pz="$pz" awk -v d="$dir/" '  # (pz: several lines, so by ENVIRON: BSD awk -v refuses a newline)
     { pid[$1] = $2; cmd[$1] = $0 }
     END { for (p in cmd) {
       line = cmd[p]; if (index(line, "lockf -k -s -t 1 " d) == 0 || line !~ /^ *[0-9]+ +[0-9]+ +[^ ]+ +lockf /) continue
       if (cmd[pid[p]] ~ /lockf -k -s -t 1 /) continue  # inside another job-slot lockf: not the outermost
       k = gsub(/lockf -k -s -t 1 /, "&", line); split(cmd[p], f, " ")
       tail = cmd[p]; sub(/.* lane /, "", tail)
-      printf "job %s %d %s %s\n", p, k, f[3], substr(tail, 1, 90) } }'
+      printf "job %s %d %s %s\n", p, k, f[3], substr(tail, 1, 90)
+      n = split(ENVIRON["pz"], rows, "\n"); a = pid[p]
+      for (i = 0; a > 1 && i < 4; i++) {
+        for (r = 1; r <= n; r++) { split(rows[r], w, " "); if (w[1] == a) { printf "paused %s %s\n", p, substr(rows[r], length(w[1]) + 2); i = 9 } }
+        a = pid[a] } } }'
   for t in $(ls "$dir/queue" 2>/dev/null); do  # <key>-<pid>-<slots>
     q=${t#*-}
     ! kill -0 "${q%-*}" 2>/dev/null || echo "wait ${q%-*} ${t##*-}"
@@ -45,6 +51,7 @@ report() {  # report <name> <this machine?> : the probe's lines (here, or over s
   echo "$out" | awk -v name="$name" '
     $1 == "lane" { printf "%s  lane %d/%d slots free (%.1f GB)   available %.1f GB (floor %s)%s   load %s on %d cores\n", name, $2, $3, $2 / 2, $4, $7, ($8 == 1) ? "   PAGING" : "", $5, $6; next }
     $1 == "job"  { printf "    running pid %s  %d slots  %s  %s\n", $2, $3, $4, substr($0, index($0, $5)); next }
+    $1 == "paused" { printf "      PAUSED (SIGSTOP, the memory watchdog): %s\n", substr($0, index($0, $3)); next }
     $1 == "wait" { w++; ws += $3; next }
     $1 == "heavy" { printf "    other   pid %s  %s GB  %s\n", $2, $3, substr($0, index($0, $4)); next }
     END { if (w) printf "    waiting %d job(s), %d slots\n", w, ws }'
