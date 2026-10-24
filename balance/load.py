@@ -163,11 +163,12 @@ def _change(F, j, m, t1, r, d):
 
 
 @numba.njit(cache=True)
-def fit(F, m, window, r, res, out):
+def fit(F, m, window, r, res, need, out):
     """Frames F (FRAMES, 3: t, y0, y1), m of them so far (index % FRAMES), the last `window` s: the quadratic's
     out[0:2] = d (mm/s²), out[2] = mean-square residual (mm², per axis), out[3] = 1.0 when the window holds one
-    load (filled; residual noise; no change of load inside it, `_change`; the newest RECENT s not leaning off the
-    fit), else 0.0."""
+    load (filled; residual noise; the newest RECENT s not leaning off the fit; no change of load inside it, `_change`,
+    tested only when the load is `need`ed: |d − bias| ≥ need[2:3]'s min or already taken, need = (b0, b1, min, on)),
+    else 0.0."""
     out[0], out[1], out[2], out[3] = 0.0, 0.0, 0.0, 0.0
     if m < MIN_FRAMES:
         return
@@ -198,6 +199,8 @@ def fit(F, m, window, r, res, out):
     lean = 3 * math.sqrt(r / nr) + res
     if ms > LOAD_CHI * r + res * res or abs(rs0) / nr > lean or abs(rs1) / nr > lean:
         return
+    if need[3] == 0.0 and math.hypot(X[2, 0] - need[0], X[2, 1] - need[1]) < need[2]:
+        return  # one load, but one the bias has (a level error): not taken, no need to look for a change
     if _change(F, j, m, t1, max(r, 1e-12), math.hypot(X[2, 0], X[2, 1])):
         return
     out[3] = 1.0
@@ -213,7 +216,7 @@ class Load:
         self.T, self.n = np.zeros((TICKS, 7)), 0
         self.F, self.m = np.zeros((FRAMES, 3)), 0
         self.on, self.L, self.d = False, np.zeros(2), np.zeros(2)
-        self._c2, self._out = np.zeros(2), np.zeros(4)
+        self._c2, self._out, self._need = np.zeros(2), np.zeros(4), np.zeros(4)
 
     def tick(self, t: float, a: np.ndarray) -> None:
         self.n = tick(self.T, self.n, float(t), float(a[0]), float(a[1]))
@@ -225,10 +228,10 @@ class Load:
         k = self.m % FRAMES
         self.F[k, 0], self.F[k, 1], self.F[k, 2] = t, xy[0] - self._c2[0], xy[1] - self._c2[1]
         self.m += 1
-        fit(self.F, self.m, self.window, float(r), self.res, self._out)
+        self._need[:] = bias[0], bias[1], self.min, float(self.on)
+        fit(self.F, self.m, self.window, float(r), self.res, self._need, self._out)
         self.d[:] = self._out[0:2]
-        excess = self.d - bias
-        if self._out[3] > 0 and (self.on or math.hypot(*excess) >= self.min):
-            self.on, self.L = True, excess
+        if self._out[3] > 0:  # one load, needed (fit's `need`)
+            self.on, self.L = True, self.d - bias
         else:
             self.on, self.L = False, np.zeros(2)
