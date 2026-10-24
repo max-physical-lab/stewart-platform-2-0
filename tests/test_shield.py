@@ -7,7 +7,8 @@ import numpy as np
 import pytest
 
 from catching.machine import wait_z
-from rl.shield import CONE_CAP, Envelope, Shield, cap_at, joints_ok, lean, legs_ok
+from rl.shield import CONE_CAP, Envelope, Shield
+from rl.shieldkern import cap_at, joints_ok, lean, legs_ok
 
 LAW = json.loads((Path(__file__).parent / "rl_law.json").read_text())
 TOL = 1e-6

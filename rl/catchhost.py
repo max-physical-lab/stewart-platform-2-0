@@ -26,7 +26,7 @@ from balance.camkernel import diameter, point, project
 from balance.kinkernel import DEG
 from source.jitcache import fresh
 
-from .shield import project_one
+from .shieldkern import project_one
 
 fresh(__file__)
 
