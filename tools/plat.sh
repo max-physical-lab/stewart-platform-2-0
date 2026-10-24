@@ -19,6 +19,9 @@
 #   plat_tree <pid>      the descendants of <pid> (not itself), parents before children: "pid rss_kb" lines (ps -axo, the same flags on both)
 #   plat_tree_rss <pid>  KB resident of <pid> and its descendants, summed (a shared page counts in each process: over, never under);
 #                        SP2_PLAT_RSS_FILE ("<pid> <kb>" lines, read at each call) overrides a pid it names (tests). What tools/lane-mem.sh charges a running job.
+#   plat_footprint       "<pid> <phys_footprint KB>" of every process, macOS only (top's MEM: resident + compressed + swapped dirty pages, which ps rss
+#                        leaves out; Linux prints nothing); SP2_PLAT_FOOT_FILE ("<pid> <kb>" lines, read at each call) replaces it (tests)
+#   plat_machine         oscar | felix | unknown, by this Mac's Tailscale IP (SP2_PLAT_MACHINE overrides: tests)
 #   plat_procsnap        "pid ppid rss_kb start" of every live, non-zombie process from ONE ps (start spelled as plat_pstart): a scan reads many pids' starts and trees without a ps each
 #   plat_laneslots       tools/lane.sh's half-GB slots here: 2·(RAM GB − SP2_LANE_RESERVE, default 4), at least 2
 #   plat_loadavg         the 1-minute load average
@@ -92,6 +95,19 @@ plat_tree() {  # breadth first from <pid>: a parent before its children (a stop 
     END { q[0] = root; h = 0; t = 1
       seen[root] = 1  # a pid-reuse cycle in a non-atomic /proc scan must not loop
       while (h < t) { n = split(kid[q[h++]], c, " "); for (i = 1; i <= n; i++) if (!(c[i] in seen)) { seen[c[i]] = 1; q[t++] = c[i]; print c[i], rss[c[i]] } } }'
+}
+plat_machine() {
+  if [ -n "${SP2_PLAT_MACHINE:-}" ]; then echo "$SP2_PLAT_MACHINE"; return; fi
+  ifconfig 2>/dev/null | awk '/inet 100\.79\.106\.79 / { m = "oscar" } /inet 100\.118\.39\.104 / { m = "felix" } END { print m ? m : "unknown" }'
+}
+plat_footprint() {  # one top call is ~0.4 s for every process (623 MB against footprint(1)'s 624): tools/lane-mem.sh caches it
+  if [ -n "${SP2_PLAT_FOOT_FILE:-}" ]; then [ ! -r "$SP2_PLAT_FOOT_FILE" ] || cat "$SP2_PLAT_FOOT_FILE"; return 0; fi
+  [ "$_plat" = darwin ] || return 0
+  top -l 1 -n 100000 -stats pid,mem 2>/dev/null | awk '$1 ~ /^[0-9]+$/ && $2 ~ /^[0-9.]+[BKMGT]?[+-]?$/ {
+    v = $2; sub(/[+-]$/, "", v); u = substr(v, length(v)); k = 1 / 1024
+    if (u == "K") k = 1; else if (u == "M") k = 1024; else if (u == "G") k = 1048576; else if (u == "T") k = 1073741824
+    if (u ~ /[BKMGT]/) sub(/.$/, "", v)
+    printf "%s %d\n", $1, v * k }'
 }
 plat_tree_rss() {
   if [ -n "${SP2_PLAT_RSS_FILE:-}" ] && [ -r "$SP2_PLAT_RSS_FILE" ]; then

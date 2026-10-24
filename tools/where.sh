@@ -59,11 +59,7 @@ report() {  # report <name> <this machine?> : the probe's lines (here, or over s
 
 if [ "${1:-}" = --probe ]; then probe; exit 0; fi
 
-me=
-for r in oscar felix; do
-  eval "ip=\${$r#*@}"
-  ifconfig 2>/dev/null | grep -q "inet $ip " && me=$r
-done
+me=$(plat_machine); [ "$me" != unknown ] || me=  # (tools/plat.sh: by the Tailscale IP)
 for r in oscar felix; do
   if [ "$r" = "$me" ] || { [ -z "$me" ] && [ "$r" = oscar ]; }; then  # no Tailscale IP of either: this machine reports as oscar
     report "$r (here)" "$(probe)"

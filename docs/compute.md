@@ -4,7 +4,7 @@
 
 ## 分工
 
-- **oscar（M4 Air，10 核 16 GB）與 felix（M3 Air，8 核 16 GB，常駐）都是滿載、記憶體閘控的 lane**（使用者 2026-10-23：兩台可 24 h 全載，只要記憶體不爆）。**重工作**（`npm run space`／`assets`／`delivery`、`space.audit`、battery、研究掃描、未標 `timing` 的 pytest 扇出）由呼叫者挑一台：先 `sh tools/where.sh`（兩台的空槽、可用 GB、load、在跑的 lane 工作與其他吃記憶體的 process；felix 連不上就說連不上，不重試），oscar 本機用 `sh tools/lane.sh <n> <指令>`，felix 用 `sh tools/felix-run.sh [-m GB] <n> <ref> '<指令>' [路徑…]`（見〈felix〉）。兩邊的 lane 都是同一支 `tools/lane.sh`：記憶體閘不只看自己的槽，也看機器真正還剩多少（RL 訓練、Claude session 這些 lane 外的 process 同樣吃記憶體）。
+- **oscar（M4 Air，10 核 16 GB）與 felix（M3 Air，8 核 16 GB，常駐）都是滿載、記憶體閘控的 lane**（使用者 2026-10-23：兩台可 24 h 全載，只要記憶體不爆）。**重工作**（`npm run space`／`assets`／`delivery`、`space.audit`、battery、研究掃描、未標 `timing` 的 pytest 扇出）一律 `sh tools/run.sh`（見〈放置：`tools/run.sh`〉：哪台放得下就去哪台）；要自己挑時：`sh tools/where.sh`（兩台的空槽、可用 GB、load、在跑的 lane 工作與其他吃記憶體的 process；對面連不上就說連不上，不重試），本機 `sh tools/lane.sh <n> <指令>`，felix `sh tools/felix-run.sh [-m GB] [-i 路徑] <n> <ref> '<指令>' [路徑…]`（見〈felix〉）。兩邊的 lane 都是同一支 `tools/lane.sh`：記憶體閘不只看自己的槽，也看機器真正還剩多少（RL 訓練、Claude session 這些 lane 外的 process 同樣吃記憶體）。
 - **雲端預設關閉**，只留給正式 RL 階段（使用者 2026-10-23）：`tools/lane.sh` 與 `npm run test:changed` 只有 `SP2_CLOUD=1`（`test:changed` 另有 `--remote`）才轉發雲端，其餘一律本機；`cloud-run.sh`／`cloud-batch.sh` 本來就是明確呼叫。下面雲端各節保留作參考，不是預設路徑。
 - RTF／計時量測一律 `sh tools/rtf.sh <cmd>`（見下，等安靜機器；`SP2_LOCAL=1` 由它設）；`timing` 測試、伺服器指令永遠本機。
 - 預算（只在動用雲端時才有意義）：**總花費的手動上限，沒有時間概念**（使用者 2026-10-20 取消每日預算、改手動上調，首期 $30；2026-10-21：花費用總計，全部都算，不分日、不分期）。總花費＝AWS 帳單（Cost Explorer 的 usage、未扣 credit；EC2 運算、EC2-Other（EBS、傳輸）、VPC（公網 IPv4）；專案首日 `CLOUD_BILL_START` 起到昨天 0:00 UTC 為止，昨天還在補帳）＋ 之後的 ledger 估算（各箱自己的費率＋停機磁碟），`tools/cloud-bill.sh`；帳單快取 `~/.cache/sp2-cloud/billed`，至多每 6 h 問一次（每次約 $0.01）。ledger 與帳單在兩者都完整的日子吻合（10-19：ledger 9.33 h、帳單 9.338 spot 小時、$0.633/h）。`sh tools/cloud-budget.sh` 看總花費／上限／餘額，`set <$>` 調上限，`refresh` 立刻重問帳單；上限存在 `~/.cache/sp2-cloud/budget`（`<上限>`）。總花費到上限即拒開，工作不退回本機（`SP2_ALLOW_LOCAL=1` 才在本機跑）；AWS Budgets 月預算 $30（`tools/cloud.env` 的 `CLOUD_BUDGET`）會寄信到 max970228@gmail.com。
@@ -106,11 +106,27 @@ bash tools/cloud-batch.sh list [--running|--done]     run [--slots S] [--keep] [
 
 `balance.montecarlo`、`host.limits`、`host.battery` 接受 `--shard i/k`（0 ≤ i < k）：只做工作清單的第 i、i+k、i+2k… 個（輪流分發，各分片貴賤搭配；清單與 k 無關，Monte Carlo 的試驗先抽完再分，所以 k 個分片＝整個 run）。分片在 `-o` 目錄寫 `montecarlo.i-of-k.json`／`limits.i-of-k.json`／`report.i-of-k.json`（不畫圖、不寫 Markdown）；k 個都回到同一目錄後 `uv run python tools/shardmerge.py <目錄>` 合併成整個 run 的 `montecarlo.json`／`limits.json`+`.md`／`report.json`+`.md`+`bode.png`（缺分片、k 不同、設定不同一律拒絕；wall_s 取最慢的分片）。battery 的 chirp 頻率響應在分片 0。排程器自動分片以這個慣例為準：例 `uv run python -m balance.montecarlo -n 1000 --shard 3/8 -j 16 -o design/out/limits/mc`，8 個分片各自 `-o` 同一個 copy-back 目錄即可。
 
+## 放置：`tools/run.sh`（2026-10-25）
+
+一天四次：一台 24 槽全空、另一台 0/24 還排著 6 個——呼叫者各自選了一台，`lane.sh` 只排本機、`felix-run.sh` 是另一條手動路。`sh tools/run.sh [--dry] [-m GB] [-i 路徑]… [-o 路徑]… <n> <指令…>`（參數同 `lane.sh`，加輸入／輸出清單）在兩台之間放置：
+
+1. **本機現在放得下 → 本機，就是 `lane.sh`**（不 ssh、不多印一行）。
+2. 否則**對面現在放得下 → 對面**（`felix-run.sh`：已推的 commit 在 `/tmp/sp2-run-*` worktree，跑在對面自己的 lane 與記憶體閘）。
+3. 兩台都滿 → 排在**還要釋放的 GB 較少**那台，對面要贏 `SP2_PLACE_MARGIN_GB`（2）才去（遠端有 checkout、uv sync、回拉的成本）。排進去就不再搬（離開隊伍的工作會輸給後來者的位置）。
+
+**怎麼讀「放得下」不重造**：`lane.sh --room [-m GB] <n>`（`lane-mem.sh` 的 `room_report`）用准入同一組讀數——`scan`（空槽 − 舊 lane − 超出宣告的槽）、隊首的需求（`ahead`）、`memok`（可用 − unreal − n/2 ≥ 下限、沒在換頁）——只出一行判決、不啟動任何東西、不拿鎖：`room <fit> <score> <p> <GB> <n> <N> <spare> <queued> <unreal> <avail> <swapping>`。`score`＝放不下時還差的 GB：槽數缺（n + 所有活著的等待者的槽 − 空槽）與記憶體缺（下限 + n/2 + unreal − 可用；換頁中視為沒有）取大，至少 0.1；放得下為 0。`scan` 兩次取大（守衛、別的等待者探測鎖的瞬間會讀成被佔）。對面則把**本 checkout 的** `lane.sh`、`lane-mem.sh`、`plat.sh` 以 tar 經 ssh 丟到它的暫存目錄執行（`SP2_LANE_MAIN=1`），不要求對面有這個版本，讀數與本機同一份程式碼；ssh 4 秒內不答（oscar 睡了）就當不可用、問一次不重試，工作排本機。
+
+**不搬**（本機 lane，不問對面）：`SP2_LOCAL=1`、`SP2_CLOUD`、AWS 箱、既非 oscar 也非 felix 的機器（`plat_machine` 依 Tailscale IP）、計時／伺服指令與可能跑 `timing` 測試的 pytest（`tools/lane-pin.sh`，與雲端轉發同一份判斷）。**送不出去**（工作樹有未 commit 的變更——對面拿的是 commit 不是檔案；HEAD 不在任何 remote——oscar → felix 例外，felix 依 sha 向 oscar 取；`-i` 的檔案不存在）→ 排本機並說原因；對面起不來（`felix-run.sh` 在工作開始**前**失敗，以 `SP2_RUN_STARTED` 標記檔判斷）→ 本機跑一次，標記已在則絕不重跑。`SP2_PLACE=local|felix|oscar` 強制一台（對面時不退回本機：退 69）。
+
+**遠端跑與本機跑的差別**：跑的是 HEAD commit（不是本機檔案），在同一個相對目錄；呼叫者的環境變數**不轉發**（`env FOO=1 cmd`）；gitignored 的輸入（`design/out/rl/law.json`）要 `-i` 才會送，`web/assets`、`cad/out` 照舊（簽名同就連到對面 main 的）；`-o`（相對 repo 根）回到 `design/out/<felix|oscar>/<短 ref>/`，不在原處。從 felix 送到 oscar（`SP2_REMOTE=oscar`，`felix-run.sh` 與 `felix-gc.sh` 皆支援）不會快轉 oscar 的 main——那是人的工作 checkout。
+
+**記帳補一刀（macOS）**：`ps rss` 不含被壓縮的頁面（posecheck workers 實測 footprint 1.5 GB、其中 1.3 GB 已壓縮，RSS 讀得更低）。`lane-mem.sh` 對每個行程收 max(RSS, phys_footprint)：`plat_footprint`＝`top -l 1 -stats pid,mem` 的 MEM 欄（與 `footprint(1)` 一致：623 vs 624 MB），一次呼叫約 0.4 s 含全部行程，由 `foot_snap` 快取 `SP2_LANE_FOOT_TTL_S`（5）s 於 `$SP2_LANE_DIR/foot.snap`（每個等待者每 2 s 一次 scan，不能各打一次 `top`）。Linux 不變（RSS）；看門狗的「換回來要多少」仍用 RSS（停住的工作 footprint 不會隨壓縮下降，用它會永遠算成 0）。測試：`tests/test_lane_place.py`（假 ssh、假 felix-run）、`tests/test_lane_room.py`（`--room`、footprint、`plat_machine`）。
+
 ## felix（2026-10-23 回歸）
 
 felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）2026-10-19 退役後於 2026-10-23 回來，是第二條 lane：與 oscar 同一支 `tools/lane.sh`（24 槽、記憶體閘），所以 RL 訓練等 lane 外的 process 也算進它的可用記憶體。即時 `twin` 的家是 felix，現在停著（運算吃緊時不佔記憶體；launchd 不動）。
 
-- `sh tools/felix-run.sh [-m GB] <n> <ref> '<指令>' [路徑…]`：`<ref>` 要是 oscar 上有的 commit。felix 用它的 `oscar` remote（`mainlaptop:project/stewart-platform-2-0`）依 sha 取（取不到才試 origin），建 `/tmp/sp2-run-<sha>-<pid>` worktree，在那裡跑 felix main 的 `tools/lane.sh [-m GB] <n> sh -c '<指令>'`（nice 10；工作的記憶體閘與槽都由 felix 自己的 lane 管），輸出即時串回，結束後把 `<路徑>` 複製回 oscar 的 `design/out/felix/<短 ref>/`（絕不覆蓋原處），worktree 與 ref 清掉。取消（INT/TERM）會殺 felix 上整個 process group。
+- `sh tools/felix-run.sh [-m GB] [-i 路徑]… <n> <ref> '<指令>' [路徑…]`（`-i`：送過去的 gitignored 輸入；`tools/run.sh` 自動呼叫它）：`<ref>` 要是 oscar 上有的 commit。felix 用它的 `oscar` remote（`mainlaptop:project/stewart-platform-2-0`）依 sha 取（取不到才試 origin），建 `/tmp/sp2-run-<sha>-<pid>` worktree，在那裡跑 felix main 的 `tools/lane.sh [-m GB] <n> sh -c '<指令>'`（nice 10；工作的記憶體閘與槽都由 felix 自己的 lane 管），輸出即時串回，結束後把 `<路徑>` 複製回 oscar 的 `design/out/felix/<短 ref>/`（絕不覆蓋原處），worktree 與 ref 清掉。取消（INT/TERM）會殺 felix 上整個 process group。
 - 每次跑之前，felix main（`~/project/stewart-platform-2-0`）乾淨且在 main 就快轉到 oscar 的 main：lane.sh 會把工作交給 main checkout 的那份，這樣 felix 的 lane 隨 main 更新。
 - 建置產物：呼叫者的 `web/assets` 與 felix main 的資產簽名（`space/signature.py` 的 `assets_signature`）相同就把 run worktree 的 `web/assets`、`cad/out` 連到 felix main 的（`SP2_FELIX_ASSETS=ship` 強制改用 `tar | ssh` 傳呼叫者的：會改寫它們的工作，例如 `npm run assets`，必須這樣，否則寫進 felix main）；簽名不同就 `tar | ssh` 傳（macOS openrsync 推不過去）。呼叫者沒有 `web/assets` 就不傳。venv 在 worktree 裡 `uv sync --frozen --group rl`（uv cache 讓它很快），`node_modules` 連到 felix main 的。
 - `sh tools/felix-gc.sh [-n]`：清 felix 上 cleanup 沒到的殘留（沒人持有的 run worktree、`refs/runs/*`、舊鎖）；跑著的 run 持有 `/tmp/sp2-lock-<id>`，不會被掃。`sh tools/where.sh` 同時看兩台的空槽與可用記憶體。
