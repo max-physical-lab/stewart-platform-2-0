@@ -2,7 +2,7 @@
 
 `-n` rallies, each a machine sample (seeded): the drives' and G474 clocks and USB (catching/stroke.py live_machine),
 the camera's latency U(10, 40) ms and pixel noise U(0.2, 1.0) px (diameter ×5/3), the plate's level error N(0, LEVEL)
-per axis (calibrated: Catch's σ, docs/catching.md; the rally does not learn it, RallySpec.level), the true ball's
+per axis (calibrated: Catch's σ, docs/catching.md; the host learns it from the serve, RallySpec.level), the true ball's
 e ×U(0.95, 1.05), μ ×U(0.5, 1.5), the true wall's e ×U(0.95, 1.05) (the host learns it) and μ ×U(0.7, 1.3), the
 serve's offset N(0, 15 mm). The host plans with the nominal ball, the fitted law and the setup's wall. Each rally to
 its end or MAX_HITS (rally/trial.py).
@@ -10,7 +10,7 @@ its end or MAX_HITS (rally/trial.py).
 `--fix KEY=VALUE` (any): every quantity at its nominal (the camera's default latency and noise, a level plate, the
 nominal ball and wall), the one named held at the value, the machine as drawn: the sensitivity sweep (rally/sensitivity.py;
 its nominal arm `--fix level=0`).
-`--spec KEY=VALUE` sets a RallySpec field (an arm: level=1, ew_learn=0, fallback=0 …).
+`--spec KEY=VALUE` sets a RallySpec field (an arm: level=0, ew_learn=0, fallback=0 …).
 
 Summary: hits per rally (median, mean; P(≥ 10), P(≥ 50), P(≥ 100) — a rally at the cap counts for all; the failure
 rate per hit λ and the mean rally length 1/λ, censored at the cap: rally/sensitivity.py score), the per-hit

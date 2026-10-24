@@ -43,7 +43,7 @@ class RallySpec(ReturnSpec):
     early: bool = False  # (no pitcher)
     plan_delay: float = 0.04  # s (Return 0.015): off the tick a rally plan takes p50 18 / p99 43 ms on a loaded oscar; its
     # ball is planned ~0.7 s ahead (reseed), so a later plan costs only the last refinement (commit + plan_delay before contact)
-    level: bool = False  # the level learned (host/level.py) from the contacts of balls not spinning (SPIN0: the serve,
+    level: bool = True  # the level learned (host/level.py) from the contacts of balls not spinning (SPIN0: the serve,
     # a ball after a lost one) and trimmed between strikes (may_trim); its fit takes the incoming spin as 0
     reseed: float = 0.004  # s after the strike's contact
     seed_p: float = 10.0  # mm
