@@ -16,7 +16,9 @@ noise (mean square ≤ LOAD_CHI·r + load_res², r the filter's own estimate of 
 `_noise`), a GLR for one change of load at any time inside it (the quadratic plus a hinge (t − τ)₊²/2) finds
 none (a change near the window's start: by the residual alone a push of 0.75–0.8 s whose onset sat within ~0.1 s
 of the window's start passed, 10 of 1000 Monte Carlo trials), and its newest RECENT s do not lean off the fit
-(a change that has just begun). A push ends inside any window longer than it
+(a change that has just begun). Taken, the load stays while the residual and the newest frames hold: the hinge
+test, run on windows that hold the ball's return from a 25 mm wind offset (the input model's errors while the
+plate moves fast), dropped it for a frame or two at a time and the dropped wind threw the ball back out. A push ends inside any window longer than it
 (MC pushes ≤ 0.8 s; load_t 1 s), a table shake or a kick is no quadratic, a level error
 is a load (≤ ~260 mm/s² at ±1.5°, below load_min: the bias's, as before). Once a window holds one load whose
 part the bias has not learned, |d − b| ≥ load_min, the load L = d − b is the balancer's (balance/control.py adds
@@ -42,8 +44,8 @@ TICKS = 512  # host ticks kept for C2 at a frame's exposure (0.64 s at 800 Hz: >
 FRAMES = 512  # frames kept (4.3 s at 120 fps: > load_t)
 LOAD_CHI = 1.5  # × r: a window's mean-square residual still noise (N ≥ 100 frames: its sd is 0.14 r)
 RECENT = 0.1  # s: the newest frames, whose mean residual must not lean off the fit (3 σ of their mean)
-CHANGE_CHI, CHANGE_MIN, CHANGE_FLOOR = 25.0, 0.2, 100.0  # a change of load inside the window (`_change`): a GLR of 25 (5 σ)
-#   for a step of 20 % of the load + 100 mm/s² or more
+CHANGE_SIG, CHANGE_MIN, CHANGE_FLOOR = 3.0, 0.2, 100.0  # a change of load inside the window (`_change`): a step whose
+#   3 σ lower bound exceeds 20 % of the load + 100 mm/s²
 MIN_FRAMES = 30
 
 
@@ -114,8 +116,11 @@ def _quad(F, j, m, t1, X):
 def _change(F, j, m, t1, r, d):
     """Whether the window j … m − 1 holds a change of load: for each candidate time τ (every other frame, the newest
     RECENT s left to the lean test) the hinge (x − τ)₊²/2 orthogonal to the quadratic, h⊥; adding it lowers the
-    residual by (h⊥·y)²/(h⊥·h⊥), a χ²(1) in units of r under one load (the GLR of a change at τ); a change when
-    that exceeds CHANGE_CHI and the step it fits, (h⊥·y)/(h⊥·h⊥), exceeds CHANGE_MIN·|d| + CHANGE_FLOOR."""
+    residual by (h⊥·y)²/(h⊥·h⊥) (the GLR of a change at τ, χ²(1) in units of r under one load) with the step
+    Δ = (h⊥·y)/(h⊥·h⊥), σ_Δ = √(r/h⊥·h⊥); a change when Δ's CHANGE_SIG σ lower bound exceeds CHANGE_MIN·|d| +
+    CHANGE_FLOOR: significant AND large (near the window's start h⊥ is small, Δ ill-determined; the frames' noise
+    can be 0.1 mm, where a 3 % model error of the input is already "significant"). r: the larger of the filter's
+    frame noise and the window's own residual."""
     N = m - j
     Q = np.empty((N, 3))
     for i in range(N):
@@ -157,7 +162,7 @@ def _change(F, j, m, t1, r, d):
             hy = 0.0
             for i in range(N):
                 hy += h[i] * F[(j + i) % FRAMES, 1 + c]
-            if hy * hy / hh > CHANGE_CHI * r and abs(hy / hh) > CHANGE_MIN * d + CHANGE_FLOOR:
+            if abs(hy / hh) - CHANGE_SIG * math.sqrt(r / hh) > CHANGE_MIN * d + CHANGE_FLOOR:
                 return True
     return False
 
@@ -166,9 +171,8 @@ def _change(F, j, m, t1, r, d):
 def fit(F, m, window, r, res, need, out):
     """Frames F (FRAMES, 3: t, y0, y1), m of them so far (index % FRAMES), the last `window` s: the quadratic's
     out[0:2] = d (mm/s²), out[2] = mean-square residual (mm², per axis), out[3] = 1.0 when the window holds one
-    load (filled; residual noise; the newest RECENT s not leaning off the fit; no change of load inside it, `_change`,
-    tested only when the load is `need`ed: |d − bias| ≥ need[2:3]'s min or already taken, need = (b0, b1, min, on)),
-    else 0.0."""
+    load (filled; residual noise; the newest RECENT s not leaning off the fit; and, to take it, need = (b0, b1, min,
+    on) with on 0: |d − bias| ≥ min and no change of load inside the window, `_change`), else 0.0."""
     out[0], out[1], out[2], out[3] = 0.0, 0.0, 0.0, 0.0
     if m < MIN_FRAMES:
         return
@@ -199,10 +203,11 @@ def fit(F, m, window, r, res, need, out):
     lean = 3 * math.sqrt(r / nr) + res
     if ms > LOAD_CHI * r + res * res or abs(rs0) / nr > lean or abs(rs1) / nr > lean:
         return
-    if need[3] == 0.0 and math.hypot(X[2, 0] - need[0], X[2, 1] - need[1]) < need[2]:
-        return  # one load, but one the bias has (a level error): not taken, no need to look for a change
-    if _change(F, j, m, t1, max(r, 1e-12), math.hypot(X[2, 0], X[2, 1])):
-        return
+    if need[3] == 0.0:  # taking it: one load over the whole window (taken, it stays while the newest frames hold)
+        if math.hypot(X[2, 0] - need[0], X[2, 1] - need[1]) < need[2]:
+            return  # one load, but one the bias has (a level error): not taken, no need to look for a change
+        if _change(F, j, m, t1, max(r, ms, 1e-12), math.hypot(X[2, 0], X[2, 1])):
+            return
     out[3] = 1.0
 
 
