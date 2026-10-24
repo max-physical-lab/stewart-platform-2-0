@@ -45,7 +45,8 @@ def test_a_node_reads_its_own_sector_and_no_more():
 def _table_with(monkeypatch, cap: np.ndarray) -> None:
     """The planners' and the tick's table with `cap` (z × az × d × sector) in place of home.tilt's, on its grid."""
     T = dict(tiltcap._table())
-    T.update(cap=cap, any=cap.min(axis=3, keepdims=True), lists=(list(T["z"]), cap.tolist()), M=tiltcap._cells(cap))
+    T.update(cap=cap, any=cap.min(axis=3, keepdims=True), lists=(list(T["z"]), cap.tolist()), M=(M := tiltcap._cells(cap)),
+             Many=M.min(axis=3, keepdims=True))
     monkeypatch.setattr(tiltcap, "_T", [tiltcap.assets()[1], T])
 
 
@@ -259,7 +260,7 @@ def test_steers_plan_check_keeps_to_the_cap():
     c: Any = SteerCatch.__new__(SteerCatch)
     c.slid, c.xs, c.ys, c.u_after, c.aim, c.stats = None, None, None, [], None, {}
     heave = Path(84.0, 0.0).cruise(0.5)
-    cap = float(tiltcap.caps(np.array([0.0, 0.0, 84.0, 0.0, 1.0, 0.0]))[0])  # pitch: the normal toward +x
+    cap = float(tiltcap.envelope(np.array([0.0, 0.0, 84.0, 0.0, 1.0, 0.0]))[0])  # g (the plans read it); pitch: the normal toward +x
     assert 0.5 <= cap < 3.75, cap
 
     def tilt(deg):
