@@ -117,13 +117,15 @@ class CrankIK:
             cols.append((self.solve(pose + dx, prev, branch) - self.solve(pose - dx, prev, branch)) / (2 * h))
         return np.array(cols).T
 
-    def forward(self, q, guess=ZERO, tol: float = 1e-10, iters: int = 12) -> np.ndarray:
+    def forward(self, q, guess=ZERO, tol: float = 1e-10, iters: int = 12, chord: bool = True) -> np.ndarray:
         """Crank angles -> pose from `guess`: the chord method on the last
         Newton Jacobian (one IK per iteration; the encoders move little
-        between calls: the cache changes the cost, not the result), Newton if
-        that stalls or leaves the workspace; raises if neither converges."""
+        between calls: the cache changes the cost, and the result within tol),
+        Newton if that stalls or leaves the workspace; raises if neither converges.
+        chord=False: Newton alone, the result a function of (q, guess) only, not of
+        the calls before (host/level.py: the tick's and the planner worker's copies agree)."""
         q = np.asarray(q, float)
-        x = None if self._fk_J is None else self._newton(q, guess, tol, iters, self._fk_J)
+        x = None if self._fk_J is None or not chord else self._newton(q, guess, tol, iters, self._fk_J)
         x = self._newton(q, guess, tol, iters, None) if x is None else x
         if x is None:
             raise ValueError(f"FK did not converge for q = {list(q)}")
