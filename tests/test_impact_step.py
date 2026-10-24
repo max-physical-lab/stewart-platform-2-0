@@ -29,7 +29,7 @@ def test_python_step_and_kernel_agree_through_an_impact():
         ref.step()
         fast.step()
         left.append(fast.hits[impact.LEFT] > 0.0)
-        vmax = max(vmax, fast.d.qvel[z])
+        vmax = max(vmax, float(fast.d.qvel[z]))
         assert (ref.hits[impact.LEFT] > 0.0) == left[-1], s
         if s % 10 == 9 or left[-1]:
             for name in ("qpos", "qvel"):
