@@ -19,7 +19,7 @@ from typing import Any
 import numpy as np
 
 from . import nbpath
-from .tiltcap import at_home, cap_any, fit, lean1, smooth1
+from .tiltcap import TOL, at_home, cap1, cap_any, fit, lean1, smooth1
 
 DT = 0.01  # s between the glide's samples (one lookup at the hand-off, on the tick: ~1 ms; the tick's fit between)
 LEVELS = np.arange(1.0, 8.01, 1.0)  # deg: the tilt levels tried for each sample (the table's ceiling, 8°, the last)
@@ -104,16 +104,20 @@ class GlideCert:
         return 1.0 if got is None else float(np.interp(s, got[0], got[2]))
 
     def _guard(self, t: float, pose: np.ndarray, base: np.ndarray) -> tuple[np.ndarray, bool]:
-        """tiltcap.fit with the clamp's rate limited both ways: up over RISE_T (a clamp that lets go in a tick steps the
-        tilt twice) and down over FALL_T (to what the caps allow; a step of 0.2–1° in a tick asked the drives 3–24 krpm,
-        limit:speed: 27 of 864 fall trials). The poses past their caps while it falls are counted (stats cert_over)."""
+        """tiltcap.fit (the envelope g of the caps) with the clamp's rate limited both ways: up over RISE_T (a clamp that
+        lets go in a tick steps the tilt twice) and down over FALL_T (a step of 0.2–1° in a tick asked the drives 3–24
+        krpm, limit:speed: 27 of 864 fall trials; g itself falls 1°/mm of the plate's travel, past FALL_T's rate at
+        0.2 m/s). Counted: stats env_over, the ticks the pose is past g while it falls, and cert_over, past the caps
+        themselves (the certificate, tiltcap.caps: [ticks, the most by deg])."""
         t0, s0 = getattr(self, "_gs", (-1.0, 1.0))
         live = t - t0 <= RISE_GAP
         pose, s, need = fit(pose, base, 1.0 if not live else min(1.0, s0 + (t - t0) / RISE_T),
                             max(0.0, s0 - (t - t0) / FALL_T) if live else 0.0)
         self._gs = (t, s)
         if s > need + 1e-12:
-            over = self.stats.setdefault("cert_over", [0, 0.0])
-            over[0] += 1
-            over[1] = max(over[1], lean1(pose) - smooth1(pose))
+            for key, cap in (("env_over", smooth1(pose)), ("cert_over", cap1(pose))):
+                if (excess := lean1(pose) - cap) > (TOL if key == "cert_over" else 0.0):
+                    over = self.stats.setdefault(key, [0, 0.0])
+                    over[0] += 1
+                    over[1] = max(over[1], excess)
         return pose, s < 1.0
