@@ -37,8 +37,6 @@ import math
 
 import numpy as np
 
-from host.catch import GLIDE_NEAR
-
 from .intercept import InterceptCatch
 from .slide import contact_xy, crank_ok
 from .oracle import path_until
@@ -47,7 +45,7 @@ from .glidecert import GlideCert, vec
 from .steeraim import CARRY_SEG, DT, HOLD, MIN_V, Aim, meets  # noqa: F401  (meets, CARRY_SEG: their tests import them here)
 from .steerlearn import Reading
 from .steerdrive import share
-from .tiltcap import fit, within
+from .tiltcap import at_home, fit, within
 from .traj import Path
 
 TILT_MAX = math.sin(math.radians(4.0))  # |n| commanded where 4° does (8° everywhere tried, not in: docs/catching-frontier.md §2)
@@ -112,9 +110,9 @@ class SteerCatch(Aim, GlideCert, Reading, InterceptCatch):
         pose = super()._next(t, host)
         if self.depth:
             return pose
-        if self.handed is not None:  # the glide's Balance off home: within the certified table too (catching/tiltcap.py)
-            base = self.balance.base
-            if max(self.base[2] - base[2], math.hypot(base[0] - self.base[0], base[1] - self.base[1])) > GLIDE_NEAR:
+        if self.handed is not None:  # the glide's Balance: within the certified table (catching/tiltcap.py), except at the
+            base = self.balance.base  # home pose itself, which home.balance certifies (Balance's own cap): nowhere near it
+            if not at_home(base):
                 pose, clamped = fit(pose, base)
                 self.stats["glide_cert_clamps"] += clamped
         elif self.tilt is not None:

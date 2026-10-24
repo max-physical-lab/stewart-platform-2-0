@@ -1,6 +1,6 @@
 """catching/tiltcap.py on the built home.tilt (catching/tiltreach.py): the tick's plain-Python cap is the planners'
-numpy one; the cap reads the push sector of the plate normal and never more than a bracketing node; fit brings a
-pose within its cap by its tilt part alone; and poses within the caps are clear on the exact meshes (space/collide.py,
+numpy one; the cap reads the push sector of the plate normal and never more than a bracketing node or sector (the
+guard's too: nothing interpolated upward, nothing past the table's 8°); fit brings a pose within its cap by its tilt part alone; and poses within the caps are clear on the exact meshes (space/collide.py,
 nominal: the table certifies the error ball at its nodes, here the interpolation between them is sampled)."""
 
 import math
@@ -42,28 +42,135 @@ def test_a_node_reads_its_own_sector_and_no_more():
         assert got <= T["cap"][i, j, k, s] + 1e-12
 
 
-def test_the_guards_cap_is_continuous_and_at_the_nodes_the_tables():
+def _table_with(monkeypatch, cap: np.ndarray) -> None:
+    """The planners' and the tick's table with `cap` (z × az × d × sector) in place of home.tilt's, on its grid."""
+    T = dict(tiltcap._table())
+    T.update(cap=cap, any=cap.min(axis=3, keepdims=True), lists=(list(T["z"]), cap.tolist()))
+    monkeypatch.setattr(tiltcap, "_T", [tiltcap.assets()[1], T])
+
+
+def _flat(value: float = 8.0) -> np.ndarray:
+    return np.full(tiltcap._table()["cap"].shape, value)
+
+
+def _at(z=45.0, x=0.0, theta=0.0, push=0.0) -> np.ndarray:
+    return balance_pose([x, 0.0, z, 0, 0, 0], np.zeros(3), theta, push)
+
+
+def test_the_guards_cap_is_the_least_of_the_bracketing_nodes_never_interpolated_up(monkeypatch):
+    """A 2° node beside 8° ones: between them the cap is 2° (trilinear read 5°: the guard let 3° past what the table
+    proves), along z, along the ray (d) and around the azimuth."""
     T = tiltcap._table()
-    base = np.array([0.0, 0.0, 30.0, 0.0, 1.0, 0.0])
-    for z in np.linspace(T["z"][0] + 0.1, T["z"][-1] - 0.1, 7):
-        for d in (0.0, 4.0, 20.0, 47.0):
-            p, q = base.copy(), base.copy()
-            p[0], p[2], q[0], q[2] = d, z, d + 0.01, z + 0.01
-            assert abs(tiltcap.cap1_smooth(p) - tiltcap.cap1_smooth(q)) < 0.05  # (8° over a 2.5 mm cell: ≤ 0.04°)
-    i, k = 9, 4  # a node: its own value
-    p = base.copy()
-    p[0], p[2] = T["d"][k], T["z"][i]
-    assert tiltcap.cap1_smooth(p) == pytest.approx(T["cap"][i, 0, k, 0])
+    cap = _flat()
+    i, j, k = 9, 3, 4
+    cap[i + 1, j, k, :] = 2.0
+    _table_with(monkeypatch, cap)
+    z, az, d = T["z"][i] + 0.5 * (T["z"][i + 1] - T["z"][i]), T["az"][j], T["d"][k]
+    p = np.array([d * math.cos(math.radians(az)), d * math.sin(math.radians(az)), z, 0.0, 1.0, 0.0])
+    assert tiltcap.cap1(p) == tiltcap.caps(p)[0] == 2.0
+    q = p.copy()
+    q[2], q[0], q[1] = T["z"][i] + 0.1, d * 1.04 * math.cos(math.radians(az)), d * 1.04 * math.sin(math.radians(az))
+    assert tiltcap.cap1(q) == 2.0  # (the far z node is in the bracket however near the near one)
+    far = p.copy()
+    far[2] = T["z"][i] - 1.0  # a cell away: the 2° node is no longer a corner
+    assert tiltcap.cap1(far) == 8.0
 
 
-def test_fit_scales_the_tilt_alone_into_the_cap():
+def test_fit_clamps_to_the_conservative_cap_not_the_trilinear_one(monkeypatch):
+    T = tiltcap._table()
+    cap = _flat()
+    cap[9 + 1, 0, :, :] = 2.0
+    _table_with(monkeypatch, cap)
+    base = np.array([0.0, 0.0, T["z"][9] + 1.0, 0, 0, 0])
+    pose = base + [0, 0, 0, 0, 6.0, 0]  # a 6° pitch: 5° read trilinear (it passed 3° too much)
+    q, clamped = tiltcap.fit(pose, base)
+    assert clamped and tiltcap.lean1(q) <= 2.0 + tiltcap.TOL and tiltcap.lean1(q) > 1.5
+
+
+def test_a_cap_at_the_tables_ceiling_is_a_bound_not_unlimited(monkeypatch):
+    """The table proves 8° (CAP) and nothing past it: a 10° pose on an 8° node is clamped (it was let through as "at
+    least 8°", the glide's Balance tilting to 9–12° where nothing certified it)."""
+    base = np.array([0.0, 0.0, 45.0, 0, 0, 0])
+    pose = base + [0, 0, 0, 0, 10.0, 0]
+    assert tiltcap.cap1(pose) <= 8.0
+    q, clamped = tiltcap.fit(pose, base)
+    assert clamped and tiltcap.lean1(q) <= 8.0 + tiltcap.TOL
+    _table_with(monkeypatch, _flat(8.0))
+    assert tiltcap.fit(pose, base)[1] and tiltcap.lean1(tiltcap.fit(pose, base)[0]) <= 8.0 + tiltcap.TOL
+
+
+def test_the_sector_of_a_pose_is_its_pushs(monkeypatch):
+    """φ → pose → φ → sector round trip (balance/envelope.py tilt is certify_sector's convention): a table whose only
+    low sector is k caps the poses pushing into k, from its first degrees to its last, and no other."""
+    S = tiltcap._table()["S"]
+    w = 360.0 / S
+    for k in range(S):
+        cap = _flat()
+        cap[..., k] = 1.0
+        _table_with(monkeypatch, cap)
+        for off in (2.0, 0.5 * w, w - 2.0):
+            push = k * w + off
+            pose = _at(theta=3.0, push=push)
+            phi = math.degrees(float(tiltcap.lean(pose[None])[1][0])) % 360.0
+            assert phi == pytest.approx(push % 360.0, abs=1e-6)
+            assert int(tiltcap.sectors(np.radians([phi]), S)[0][0]) == k
+            assert tiltcap.cap1(pose) == tiltcap.caps(pose)[0] == 1.0
+        for other in (k - 1, k + 1):  # the neighbours' middles: 8
+            assert tiltcap.cap1(_at(theta=3.0, push=(other + 0.5) * w)) == 8.0
+
+
+def test_near_a_sectors_border_the_neighbour_counts_too(monkeypatch):
+    S = tiltcap._table()["S"]
+    w = 360.0 / S
+    cap = _flat()
+    cap[..., 3] = 1.0
+    _table_with(monkeypatch, cap)
+    for push, want in ((3 * w - 0.5, 1.0), (3 * w - 2.0, 8.0), (4 * w + 0.5, 1.0), (4 * w + 2.0, 8.0)):
+        pose = _at(theta=3.0, push=push)
+        assert tiltcap.cap1(pose) == tiltcap.caps(pose)[0] == want, push
+
+
+def test_fit_leaves_a_pose_within_its_cap_alone_and_brings_the_rest_in():
     for p in _poses(60):
         base = np.array([*p[:3], 0, 0, 0])
         q, clamped = tiltcap.fit(p, base)
-        assert tiltcap.lean1(q) <= tiltcap.cap1_smooth(q) + tiltcap.TOL or tiltcap.cap1_smooth(q) >= tiltcap.top()
-        assert np.allclose(q[:3], p[:3]) and clamped == (tiltcap.top() > tiltcap.cap1_smooth(p) and tiltcap.lean1(p) > tiltcap.cap1_smooth(p) + tiltcap.TOL)
+        within = tiltcap.lean1(p) <= tiltcap.cap1(p) + tiltcap.TOL
+        assert clamped == (not within) and (not clamped or tiltcap.lean1(q) <= tiltcap.cap1(q) + tiltcap.TOL)
+        assert np.allclose(q[:3], p[:3]) or clamped
         if clamped and tiltcap.lean1(q) > 0:  # the direction kept
             assert math.atan2(q[3], q[4]) == pytest.approx(math.atan2(p[3], p[4]), abs=1e-9)
+
+
+def test_only_the_home_pose_itself_is_home():
+    home = np.asarray(tiltcap.assets()[1]["home"]["pose"], float)
+    assert tiltcap.at_home(home)
+    for d in ([1e-3, 0, 0], [0, 1e-3, 0], [0, 0, 1e-3], [0, 0, -1e-3], [0, 0, 2.0], [3.0, 0, 0]):  # above, below, aside
+        assert not tiltcap.at_home(home + [*d, 0, 0, 0])
+    assert np.asarray(tiltcap.at_home(np.array([home, home + [0, 0, 1.0, 0, 0, 0]]))).tolist() == [True, False]
+
+
+def test_a_missing_or_mismatched_table_raises(monkeypatch):
+    ms = tiltcap.assets()[1]
+
+    def with_home(**kw):
+        home = {**ms["home"], **kw}
+        monkeypatch.setattr(tiltcap, "assets", lambda: (None, {**ms, "home": {k: v for k, v in home.items() if v is not None}}))
+        monkeypatch.setattr(tiltcap, "_T", [None, None])
+    with_home(tilt=None)
+    with pytest.raises(tiltcap.TableError, match="no home.tilt"):
+        tiltcap.cap1(np.zeros(6))
+    with_home(tilt={**ms["home"]["tilt"], "version": ms["home"]["tilt"]["version"] + 1})
+    with pytest.raises(tiltcap.TableError, match="no home.tilt"):
+        tiltcap.caps(np.zeros(6))
+    with_home(lateral={**ms["home"]["lateral"], "z": ms["home"]["lateral"]["z"][1:]})  # rebuilt on another grid
+    with pytest.raises(tiltcap.TableError, match="grid"):
+        tiltcap.within(np.zeros((1, 6)))
+    with_home(lateral={**ms["home"]["lateral"], "err": {"e": 9.0, "rho": 9.0}})
+    with pytest.raises(tiltcap.TableError, match="grid"):
+        tiltcap.fit(np.zeros(6), np.zeros(6))
+    with_home(lateral=None)
+    with pytest.raises(tiltcap.TableError, match="grid"):
+        tiltcap.at_home(np.zeros(6))
 
 
 def test_poses_within_the_caps_are_clear_on_the_meshes():
