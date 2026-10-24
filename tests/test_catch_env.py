@@ -57,7 +57,7 @@ def test_episode_ends_report_and_autoreset():
 
 def test_camera_decode_of_a_ball_at_rest():
     """A ball resting on a level plate, no noise: the decoded world point is the ball's centre within the belief's error."""
-    env = _env(2, dr=DRSpec(on=False))
+    env = _env(2, dr=DRSpec(on=False), capture=False)
     cases = [{"ball": "golf", "xy": [30.0, 20.0], "h": 0.0, "v": [0.0, 0.0]}, {"ball": "pingpong", "xy": [-40.0, 10.0], "h": 0.0, "v": [0.0, 0.0]}]
     env.reset_cases(cases, [BALLS["golf"], BALLS["pingpong"]], {"latency": np.full(2, 0.02), "noise_px": np.zeros(2), "level": np.zeros((2, 2))})
     for _ in range(12):
@@ -137,3 +137,21 @@ def test_rate_leak_and_alive():
     held = (env.u[:, 0] - env.wait[0]) / 120.0
     assert np.allclose(held, 0.1 * 12.0 / 3.0 * (1 - (1 - 3.0 / 100) ** 60), atol=1e-6)  # the leaky integrator's closed form, a bound not a ramp
     assert held[0] < 0.4 and np.allclose(r, 1.0 / 400, atol=1e-4)  # alive/steps while in play
+
+
+def test_episode_ends_at_capture():
+    """A ball resting on the level plate is caught (the CAPTURE_* rest criterion) after CAPTURE_S: the episode ends there, a success; with
+    `capture` off it runs to the time limit."""
+    cases = [{"ball": "golf", "xy": [30.0, 20.0], "h": 0.0, "v": [0.0, 0.0]}]
+    draws = {"latency": np.full(1, 0.02), "noise_px": np.zeros(1), "level": np.zeros((1, 2))}
+    lens = {}
+    for on in (True, False):
+        env = _env(1, dr=DRSpec(on=False), capture=on, episode_s=1.0)
+        env.reset_cases(cases, [BALLS["golf"]], draws)
+        for k in range(1, 101):
+            _, r, te, _, info = env.step(np.zeros((1, 6)))
+            if te[0]:
+                lens[on] = (k, bool(info["episode"]["success"][0]), float(r[0]))
+                break
+    assert lens[True][1] and lens[True][2] >= 1.0 - 1e-6 and 10 <= lens[True][0] < 30  # 0.1 s rest, ~0.1 s settling
+    assert lens[False][0] == 100 and lens[False][1]

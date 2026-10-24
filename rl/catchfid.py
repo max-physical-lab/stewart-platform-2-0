@@ -66,7 +66,7 @@ def env_chunk(args: tuple) -> list[dict]:
     wait = np.asarray(law["base"], float).copy()
     wait[2] = wait_z()
     # the plant's planner has no shield: a pose past a joint's stop stalls its drive (flag mode: left as it is, the episode ends after SAT_S)
-    env = CatchEnv(num_envs=n, law=law, dr=DRSpec(on=False), seed=seed, policy_hz=800, episode_s=4.0, shield=Shield(wait, flag=True))
+    env = CatchEnv(num_envs=n, law=law, dr=DRSpec(on=False), seed=seed, policy_hz=800, episode_s=4.0, shield=Shield(wait, flag=True), capture=False)
     truths = []
     for c in cs:
         b = BALLS[c["ball"]]
