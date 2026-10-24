@@ -64,31 +64,26 @@ def test_the_glide_branch_runs_fit_off_the_home_pose_and_not_at_it(monkeypatch):
             assert tiltcap.lean1(got) == pytest.approx(11.0) and c.stats["glide_cert_clamps"] == 0
 
 
-def test_the_guard_falls_over_fall_t_lets_go_over_rise_t_and_counts_what_is_past_the_cap():
+def test_the_guard_clamps_strictly_down_lets_go_over_rise_t_and_counts_what_the_plan_asked_past_g():
     c: Any = SteerCatch.__new__(SteerCatch)
     c.stats = {}
     base = np.array([0.0, 0.0, 45.0, 0, 0, 0])
     hi, lo = base + [0, 0, 0, 0, 10.0, 0], base + [0, 0, 0, 0, 3.0, 0]
     dt = 0.00125
-    q, clamped = c._guard(0.0, lo, base)  # (the first tick of a run: nothing to fall from)
-    assert not clamped and np.array_equal(q, lo)
-    q, clamped = c._guard(dt, hi, base)  # the caps ask 8°/10 = 0.8: it falls a tick's share of FALL_T from 1
-    assert clamped and c._gs[1] == pytest.approx(1 - dt / glidecert.FALL_T)
-    assert "cert_over" not in c.stats or c.stats["cert_over"][0] == 0 or tiltcap.lean1(q) > 8.0  # (10·0.97: past it)
-    t, s_prev = dt, c._gs[1]
-    while c._gs[1] > 0.8 + 1e-9:  # down to the caps' 0.8 over FALL_T, then held there
+    q, clamped = c._guard(0.0, lo, base)  # (within g: nothing to do)
+    assert not clamped and np.array_equal(q, lo) and "plan_over_steer" not in c.stats
+    q, clamped = c._guard(dt, hi, base)  # asked 10° of an 8°: straight to g, no slew down
+    assert clamped and tiltcap.lean1(q) <= tiltcap.smooth1(q) + tiltcap.TOL and tiltcap.lean1(q) > 7.5
+    assert c.stats["plan_over_steer"][0] == 1 and c.stats["plan_over_steer"][1] == pytest.approx(10.0 - tiltcap.smooth1(hi), abs=1e-6)
+    assert "env_over" not in c.stats and "cert_over" not in c.stats  # (nothing returned is past g)
+    t = dt
+    for _ in range(50):  # held there while it is asked
         t += dt
-        q, _ = c._guard(t, hi, base)
-        assert c._gs[1] <= s_prev + 1e-12
-        s_prev = c._gs[1]
-    assert t == pytest.approx(0.2 * glidecert.FALL_T + dt, abs=2 * dt) and c.stats["cert_over"][0] >= 1
-    assert c.stats["cert_over"][1] < 2.0  # deg past the cap, at most, on the way down
+        q, clamped = c._guard(t, hi, base)
+        assert clamped and tiltcap.lean1(q) <= tiltcap.smooth1(q) + tiltcap.TOL
     t += dt
-    q, clamped = c._guard(t, hi, base)
-    assert clamped and tiltcap.lean1(q) <= 8.0 + tiltcap.TOL  # (held at the caps')
-    t += dt
-    q, clamped = c._guard(t, lo, base)  # the cap allows 3° now: it lets go a tick's share, not all of it
-    assert clamped and tiltcap.lean1(q) == pytest.approx(3.0 * (0.8 + dt / glidecert.RISE_T), rel=1e-3)
+    q, clamped = c._guard(t, lo, base)  # g allows 3° now: it lets go a tick's share, not all of it
+    assert clamped and tiltcap.lean1(q) == pytest.approx(3.0 * (tiltcap.smooth1(hi) / 10.0 + dt / glidecert.RISE_T), rel=1e-3)
     n = 0
     while clamped:
         t += dt

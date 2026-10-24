@@ -28,7 +28,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 
 | 模式 | 標題數字 | 綁住它的 | 文檔 |
 |---|---|---|---|
-| Balance | 標稱 1000/1000 穩定；相機雜訊 2–4 px 991/1000（自適應濾波，逐幀截斷 4×；原 197）；延遲 80–145 ms 964/1000；延遲與雜訊皆 3× 948/1000；60 mm 擾動 0.46 s 回穩；風 0.476 m/s²（`windy` 設定檔 1.04） | 2 Hz 桌面晃動 golf 雙峰 3.4／8 m/s²（球到盤緣，非能力） | [`balance-limits.md`](docs/balance-limits.md) |
+| Balance | 標稱 1000/1000 穩定；相機雜訊 2–4 px 991/1000（自適應濾波，逐幀截斷 4×；原 197）；延遲 80–145 ms 964/1000；延遲與雜訊皆 3× 948/1000；60 mm 擾動 0.46 s 回穩；風（持續負載）預設 1.23 m/s²（golf，物理 1.37；持續負載檢定 `balance/load.py`） | 2 Hz 桌面晃動 golf 雙峰 3.4／8 m/s²（球到盤緣，非能力） | [`balance-limits.md`](docs/balance-limits.md) |
 | Catch | bring-up 校準後（水平 σ 0.023–0.05°）落下接住 golf 97.9–98.5 %、pingpong 97.6–97.9 %（1296 次／列）；拋接 vh 500 迎面 57 %、側向 38 % | 水平誤差（未校準 65 %）；4 m 落下的撞擊飽和 | [`catching-frontier.md`](docs/catching-frontier.md) |
 | Return | 落點 ≤ 300 mm：今天的板下相機 0.332［0.297, 0.367］，邊緣魚眼（H1）0.554［0.518, 0.592］（720 球） | 打擊行程牆（motor_block × end_plate_a），不是感測 | [`return.md`](docs/return.md) |
 

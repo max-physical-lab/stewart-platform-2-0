@@ -113,7 +113,7 @@ class SteerCatch(Aim, GlideCert, Reading, InterceptCatch):
         if self.handed is not None:  # the glide's Balance: within the certified table (catching/tiltcap.py), except at the
             base = self.balance.base  # home pose itself, which home.balance certifies (Balance's own cap): nowhere near it
             if not at_home(base):
-                pose, clamped = self._guard(t, pose, base)
+                pose, clamped = self._guard(t, pose, base, "glide")
                 self.stats["glide_cert_clamps"] += clamped
         elif self.tilt is not None:
             base = pose.copy()

@@ -89,4 +89,6 @@ def test_the_hand_off_plans_the_glide_within_8_off_home_and_balances_own_cap_at_
         assert (total[~at] <= 8.0 + 1e-9).all(), (frm, total[~at].max())  # (near home but not at it, above it: the table's)
         assert at[-1] and total[at].max() == pytest.approx(11.1)  # and Balance's own once it is there (ramped in)
         assert (np.abs(np.diff(total)) <= glidecert.RATE * glidecert.DT + 1e-9).all()
+        first = ts[at][0]  # (the ramp to it starts HOME_HOLD after the base arrived: the tick sees the base a LAG before the setpoint)
+        assert (total[at & (ts <= first + glidecert.HOME_HOLD - 1e-9)] <= 8.0 + 1e-9).all()
         assert ts[0] == 0.0 and ts[-1] >= t1 + 11.1 / glidecert.RATE  # (the plan runs on until the cap is back to full)
