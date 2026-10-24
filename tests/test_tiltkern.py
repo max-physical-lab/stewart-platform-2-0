@@ -80,7 +80,7 @@ def test_toward_any_push_is_under_every_push_and_a_reach_only_cuts_it():
 
 
 def test_the_plans_read_g_a_tilt_the_caps_allow_and_g_does_not_is_refused(monkeypatch):
-    """In a cell of 8° nodes and 1 mm from the next, whose far node is 0: the least of the brackets says 8°, g 1°."""
+    """In a cell of 8° nodes and 1 mm from the next, whose far node is 0: the least of the brackets says 8°, g SLOPE°."""
     T = dict(tiltcap._table())
     k = 6
     cap = np.full_like(T["cap"], 8.0)
@@ -89,9 +89,10 @@ def test_the_plans_read_g_a_tilt_the_caps_allow_and_g_does_not_is_refused(monkey
              Many=M.min(axis=3, keepdims=True))
     monkeypatch.setattr(tiltcap, "_T", [tiltcap.assets()[1], T])
     pose = np.array([[float(T["d"][k + 1]) - 1.0, 0.0, 40.0, 0.0, 3.0, 0.0]])
-    assert tiltcap.caps(pose)[0] == 8.0 and tiltcap.smooth1(pose[0]) == 1.0
-    assert not tiltcap.within(pose)  # 3° asked of a g of 1°
-    assert tiltcap.within(pose * np.array([1, 1, 1, 0, 0.3, 1]))  # 0.9°
+    g = tiltcap.SLOPE * 1.0  # (1 mm from the 0 cell)
+    assert tiltcap.caps(pose)[0] == 8.0 and tiltcap.smooth1(pose[0]) == g
+    assert not tiltcap.within(pose * np.array([1, 1, 1, 0, (g + 1.0) / 3.0, 1]))  # g + 1° asked of a g
+    assert tiltcap.within(pose * np.array([1, 1, 1, 0, (g - 0.5) / 3.0, 1]))  # g − 0.5°
 
 
 def test_the_glides_levels_keep_to_g_toward_any_push():

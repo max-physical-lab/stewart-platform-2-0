@@ -28,7 +28,8 @@ from .tiltkern import env1, envs
 from .tiltreach import VERSION
 
 TOL = 0.01  # deg past g let through (a quintic's tail between the plan's samples; ρ·0.01° = 0.03 mm of the error ball's 1.5)
-SLOPE = 1.0  # deg of cap per mm the guard's cap falls away from a cell (g's Lipschitz constant: a slide of 500 mm/s moves it 500°/s)
+SLOPE = 2.0  # deg of cap per mm the guard's cap falls away from a cell (g's Lipschitz constant: a slide of 500 mm/s moves it 1000°/s). The plans read g too, so
+# it is also how much of a cell a plan may use: 1.0 cost vh 500 ψ 90 −9 / −12 pts of catches, 4.0 gave the guard's steps back to the drives (golf limit:speed 1 → 7 at ψ 180); 2.0 between (docs/catching-frontier.md §4)
 SLOPE_PHI = 0.4  # deg of cap per deg of push azimuth off a sector (only the sector and its two neighbours count: 0.4 · 45° > 8°)
 REACH = 8.0  # deg: the table's CAP, past which no cell binds
 HOME_TOL = 1e-6  # mm: a base this close to home.pose is at it (the glide's quintic ends at home to float)
