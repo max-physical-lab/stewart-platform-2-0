@@ -1,0 +1,14 @@
+#!/bin/sh
+# sh tools/throws.sh <variant> <outdir> <n> <j> <seed> <spec|-> <vh:psi> …: Catch's throw rows (docs/catching-frontier.md §2), golf and ping-pong,
+# h 100–2000 × r 0–120 × φ 0/30, n draws a point, the hidden level × 0.0577 (bring-up calibrated); vh:psi 0:0 is the drops. One frontier
+# file per row under <outdir>. Meant for tools/run.sh (one compound command = one script):
+#   sh tools/run.sh -m 1.4 -o design/out/catching/x 2 sh tools/throws.sh default design/out/catching/x 4 2 0 - 1000:180 500:90
+variant=$1 out=$2 n=$3 j=$4 seed=$5 spec=$6
+shift 6
+for row in "$@"; do
+  vh=${row%%:*} psi=${row##*:}
+  set -- --ball golf pingpong --h 100 300 1000 2000 --r 0 40 80 120 --phi 0 30 -n "$n" --seed "$seed" --level-scale 0.0577 --variant "$variant" -j "$j" -o "$out"
+  [ "$vh" = 0 ] || set -- "$@" --vh "$vh" --psi "$psi"
+  [ "$spec" = - ] || set -- "$@" --spec "$spec"
+  uv run python -m catching.frontier "$@" || exit $?
+done
