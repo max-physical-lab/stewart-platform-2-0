@@ -45,7 +45,7 @@ def test_a_node_reads_its_own_sector_and_no_more():
 def _table_with(monkeypatch, cap: np.ndarray) -> None:
     """The planners' and the tick's table with `cap` (z × az × d × sector) in place of home.tilt's, on its grid."""
     T = dict(tiltcap._table())
-    T.update(cap=cap, any=cap.min(axis=3, keepdims=True), lists=(list(T["z"]), cap.tolist()))
+    T.update(cap=cap, any=cap.min(axis=3, keepdims=True), lists=(list(T["z"]), cap.tolist()), M=tiltcap._cells(cap))
     monkeypatch.setattr(tiltcap, "_T", [tiltcap.assets()[1], T])
 
 
@@ -114,21 +114,53 @@ def test_the_sector_of_a_pose_is_its_pushs(monkeypatch):
             pose = _at(theta=3.0, push=push)
             phi = math.degrees(float(tiltcap.lean(pose[None])[1][0])) % 360.0
             assert phi == pytest.approx(push % 360.0, abs=1e-6)
-            assert int(tiltcap.sectors(np.radians([phi]), S)[0][0]) == k
+            assert int(math.floor(math.radians(phi) / (2 * math.pi / S))) % S == k
             assert tiltcap.cap1(pose) == tiltcap.caps(pose)[0] == 1.0
         for other in (k - 1, k + 1):  # the neighbours' middles: 8
             assert tiltcap.cap1(_at(theta=3.0, push=(other + 0.5) * w)) == 8.0
 
 
-def test_near_a_sectors_border_the_neighbour_counts_too(monkeypatch):
-    S = tiltcap._table()["S"]
-    w = 360.0 / S
+def test_the_guards_cap_is_under_the_least_of_the_brackets_and_lipschitz():
+    """g ≤ caps on poses all over the table (a pose in a cell has the cell's term at 0 distance), and no faster than
+    SLOPE deg/mm along any straight path (the least of the brackets steps 8° → 0 at a cliff: ~1600°/s of command)."""
+    P = _poses(600)
+    assert (tiltcap.envelope(P) <= tiltcap.caps(P) + 1e-9).all()
+    worst, step = 0.0, 0.05
+    for p in _poses(120):
+        v = RNG.normal(size=3)
+        v /= np.linalg.norm(v)
+        path = np.repeat(p[None], 300, axis=0)
+        path[:, :3] += v * step * np.arange(300)[:, None]
+        worst = max(worst, float(np.abs(np.diff(tiltcap.envelope(path))).max()) / step)
+    assert worst <= tiltcap.SLOPE + 1e-6, worst
+
+
+def test_across_a_cliff_the_cap_steps_and_the_guards_does_not(monkeypatch):
+    """A cell row of 8° beside one of 0 (d node 4 and out): the least of the brackets steps from 8 to 0 over 1 mm,
+    g falls SLOPE a mm over REACH/SLOPE of the 8° side (and is 0 in the 0 cell); a sector border and the table's
+    edge do the same in push azimuth and at z."""
+    T = tiltcap._table()
+    k = 4
     cap = _flat()
-    cap[..., 3] = 1.0
+    cap[:, :, k + 1:, :] = 0.0
     _table_with(monkeypatch, cap)
-    for push, want in ((3 * w - 0.5, 1.0), (3 * w - 2.0, 8.0), (4 * w + 0.5, 1.0), (4 * w + 2.0, 8.0)):
-        pose = _at(theta=3.0, push=push)
-        assert tiltcap.cap1(pose) == tiltcap.caps(pose)[0] == want, push
+    xs = np.linspace(T["d"][k] - 12.0, T["d"][k] + 6.0, 721)
+    path = np.array([[x, 0.0, 40.0, 0.0, 1.0, 0.0] for x in xs])
+    g, c = tiltcap.envelope(path), tiltcap.caps(path)
+    assert np.abs(np.diff(c)).max() == 8.0 and np.abs(np.diff(g)).max() / 0.025 <= tiltcap.SLOPE + 1e-6
+    assert (g <= c + 1e-9).all() and g[0] == 8.0 and g[-1] == 0.0
+    cap = _flat()
+    cap[..., 3] = 0.0  # one push sector at 0: crossing its border at a constant pose
+    _table_with(monkeypatch, cap)
+    w = 360.0 / T["S"]
+    pushes = np.linspace(3 * w - 20.0, 3 * w + 6.0, 521)
+    path = np.array([balance_pose([20.0, 0.0, 40.0, 0, 0, 0], np.zeros(3), 3.0, ph) for ph in pushes])
+    g = tiltcap.envelope(path)
+    assert np.abs(np.diff(g)).max() / 0.05 <= tiltcap.SLOPE_PHI + 1e-6 and g.min() == 0.0 and g[0] > 7.0
+    _table_with(monkeypatch, _flat())  # the edge of the table in z: a cell of 0 beyond
+    zs = np.linspace(T["z"][-1] - 12.0, T["z"][-1] + 1.0, 391)
+    g = tiltcap.envelope(np.array([[0.0, 0.0, z, 0.0, 1.0, 0.0] for z in zs]))
+    assert np.abs(np.diff(g)).max() / (zs[1] - zs[0]) <= tiltcap.SLOPE + 1e-6 and g[0] == 8.0 and g[-1] == 0.0
 
 
 def test_fit_leaves_a_pose_within_its_cap_alone_and_brings_the_rest_in():
@@ -136,8 +168,8 @@ def test_fit_leaves_a_pose_within_its_cap_alone_and_brings_the_rest_in():
         base = np.array([*p[:3], 0, 0, 0])
         q, s, _ = tiltcap.fit(p, base)
         clamped = s < 1
-        within = tiltcap.lean1(p) <= tiltcap.cap1(p) + tiltcap.TOL
-        assert clamped == (not within) and (not clamped or tiltcap.lean1(q) <= tiltcap.cap1(q) + tiltcap.TOL)
+        within = tiltcap.lean1(p) <= tiltcap.smooth1(p) + tiltcap.TOL
+        assert clamped == (not within) and (not clamped or tiltcap.lean1(q) <= tiltcap.smooth1(q) + tiltcap.TOL)
         assert np.allclose(q[:3], p[:3]) or clamped
         if clamped and tiltcap.lean1(q) > 0:  # the direction kept
             assert math.atan2(q[3], q[4]) == pytest.approx(math.atan2(p[3], p[4]), abs=1e-9)

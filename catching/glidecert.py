@@ -19,7 +19,7 @@ from typing import Any
 import numpy as np
 
 from . import nbpath
-from .tiltcap import at_home, cap1, cap_any, fit, lean1
+from .tiltcap import at_home, cap_any, fit, lean1, smooth1
 
 DT = 0.01  # s between the glide's samples (one lookup at the hand-off, on the tick: ~1 ms; the tick's fit between)
 LEVELS = np.arange(1.0, 8.01, 1.0)  # deg: the tilt levels tried for each sample (the table's ceiling, 8°, the last)
@@ -115,5 +115,5 @@ class GlideCert:
         if s > need + 1e-12:
             over = self.stats.setdefault("cert_over", [0, 0.0])
             over[0] += 1
-            over[1] = max(over[1], lean1(pose) - cap1(pose))
+            over[1] = max(over[1], lean1(pose) - smooth1(pose))
         return pose, s < 1.0
