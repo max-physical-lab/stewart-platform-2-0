@@ -17,7 +17,7 @@ What it enforces, in this order (the first that moves a pose is counted in the c
    rod's R1/R2 stops: the plant's drives stall there, 64° behind their target, and break its saturation and following
    limits); else the pose is pulled toward the safe pose (the wait pose) along the line until it passes, and 2 is read
    again where it lands (the pull moves x, y, z: at most PASSES rounds, else the safe pose). `flag` mode
-   (the fidelity gate's planner, which has no shield in the plant) leaves such a pose as it is and reports it: the env
+   (the fidelity gate's planner, which has no shield in the plant: nor the tilt cap of 2) leaves such a pose as it is and reports it: the env
    ends the episode once it has stood that way SAT_MS, as the stalled plant does. The clearance pairs are what
    home.tilt certifies off-axis: not checked here.
 Training adds a small penalty for the clip (rl/catchenv.py); the action is never reshaped by anything else.

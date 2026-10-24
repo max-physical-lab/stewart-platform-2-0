@@ -214,8 +214,9 @@ class CatchEnv(gym.vector.VectorEnv):
             return self.step_pose(self.shield.project(u)[0], a)
         return self.step_pose(self.wait + a * SPAN, a)
 
-    def step_pose(self, poses: np.ndarray, a: np.ndarray | None = None):
-        """One step on raw pose setpoints (n, 6) mm, deg (the planner's: policy_hz 800); `a` the action the actor sees."""
+    def step_pose(self, poses: np.ndarray, a: np.ndarray | None = None, seq: np.ndarray | None = None):
+        """One step on raw pose setpoints (n, 6) mm, deg (the planner's: policy_hz 800), held over the step (`hold`), or `seq` (n, per, 6)
+        given tick by tick (poses its last: rl/catchres.py); `a` the action the actor sees."""
         clock = self._clock
         clock(None)
         B = self.num_envs
@@ -224,8 +225,11 @@ class CatchEnv(gym.vector.VectorEnv):
             a = (poses - self.wait) / SPAN
         self.u = np.array(poses)
         clip = np.zeros(B)
-        catch_ticks(self.sp if self.foh else poses, poses, self.tick0, self.per, self.tick, self.ring, self.hist, self.fq, self.fn,
-                    clip, self.jd, *self.sargs)  # pyright: ignore[reportCallIssue]  # numba dispatcher: arity unknown to the checker
+        if seq is None:
+            w = (np.arange(self.per) + 1.0) / self.per
+            s0 = self.sp if self.foh else poses
+            seq = s0[:, None] + (poses - s0)[:, None] * w[None, :, None]
+        catch_ticks(np.ascontiguousarray(seq), self.tick0, self.per, self.tick, self.ring, self.hist, self.fq, self.fn, clip, self.jd, *self.sargs)  # pyright: ignore[reportCallIssue]  # numba dispatcher: arity unknown to the checker
         self.sp = np.array(poses)
         self.enc.schedule(self.tick0 * self.tick, self.per * self.tick, self.tick / self.sub, self.rng)
         clock("host")

@@ -2,7 +2,7 @@
 
 `catch_ticks` (before the physics): per host tick, the frames that have reached the host go into the raw history `hist`
 (no filter: the policy reads what the camera gave, late and noisy), the action's setpoint is interpolated (first-order
-hold over the step: `start` → `target`), passed through the shield (rl/shield.py project_one: the box, the certified
+hold over the step, or the per-tick poses given), passed through the shield (rl/shield.py project_one: the box, the certified
 tilt, the joints) and kept in the ring the drives' delay and the host's belief read back (rl/catchdrive.py).
 `expose3` (after it): the frames whose exposures fell in the step. The camera sees the ball's centre through the
 plate's TRUE pose (balance/camkernel.py project: both acrylic slabs; its apparent diameter), pixel and diameter noise
@@ -37,11 +37,10 @@ SAT_S = 0.020  # s: a stalled drive saturates this long (catching/trial.py SAT_M
 
 
 @numba.njit(cache=True, parallel=True, nogil=True)
-def catch_ticks(start, target, tick0, per, tick, ring, hist, fq, fn, clip, jd, base, lim, zs, azs, ds, V, center, K, sel, lo, hi, G):
-    """Every env's `per` ticks from tick0[e]: frames in, the setpoint (start → target in `per` equal steps, raw poses:
-    mm, deg) shielded into ring; clip[e] += the shield's moves (mm + ρ·rad) summed over the ticks; jd[e] (dwell s, broken 0/1):
+def catch_ticks(seq, tick0, per, tick, ring, hist, fq, fn, clip, jd, base, lim, zs, azs, ds, V, center, K, sel, lo, hi, G):
+    """Every env's `per` ticks from tick0[e]: frames in, the setpoint (seq[e, j] at tick j, raw poses: mm, deg) shielded into ring; clip[e] += the shield's moves (mm + ρ·rad) summed over the ticks; jd[e] (dwell s, broken 0/1):
     how long a pose the shield's flag mode left outside the joints' ranges has stood (rl/shield.py), and SAT_S of it."""
-    B, H = target.shape[0], hist.shape[1]
+    B, H = seq.shape[0], hist.shape[1]
     for e in numba.prange(B):
         out, ws = np.empty(7), work()
         for j in range(per):
@@ -59,9 +58,7 @@ def catch_ticks(start, target, tick0, per, tick, ring, hist, fq, fn, clip, jd, b
             for q in range(m, fn[e]):
                 fq[e, q - m] = fq[e, q]
             fn[e] -= m
-            w = (j + 1) / per
-            pose = start[e] + (target[e] - start[e]) * w
-            clip[e] += project_one(pose, base, lim, zs, azs, ds, V, center, K, sel, lo, hi, G, ws, out)
+            clip[e] += project_one(seq[e, j], base, lim, zs, azs, ds, V, center, K, sel, lo, hi, G, ws, out)
             jd[e, 0] = jd[e, 0] + tick if out[6] > 0 else 0.0
             if jd[e, 0] >= SAT_S:
                 jd[e, 1] = 1.0
