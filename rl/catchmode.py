@@ -5,8 +5,8 @@ actor.json: no torch at deploy) reads what the env's actor read (rl/catchobs.py,
 reached the host, decoded to world points through the host's belief of the plate (the env's expose3: balance/camera.py point), their
 ages, its own last A actions, the setpoint held, the encoders' latest reads (host/host.py reads) and their ages, the planner's pose and
 the residual. The setpoint p(t) + d(t) (d ramped over the step, eased out after the hand-off) is projected by the same shield
-(rl/shield.py), moved no faster than the drives follow (rl/slew.py) and sent: all of that, and the planner's shadow Host, is
-rl/catchfilter.py's FilteredCatch (`want`, `sent` are this mode's two hooks).
+(catching/shield.py), moved no faster than the drives follow (catching/slew.py) and sent: all of that, and the planner's shadow Host, is
+catching/filtered.py's FilteredCatch (`want`, `sent` are this mode's two hooks).
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import numpy as np
 
 from . import catchobs as O, law as L
 from .catchenv import POLICY_HZ, SPAN
-from .catchfilter import FilteredCatch
+from catching.filtered import FilteredCatch
 from .catchres import EASE, next_d
 
 PER = 800 // POLICY_HZ  # host ticks per decision (the 800 Hz host, the actor at POLICY_HZ)

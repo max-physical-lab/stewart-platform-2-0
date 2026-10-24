@@ -1,7 +1,7 @@
 """The live host's Catch (catching/steer.py SteerCatch) behind the shield and the drives' feasibility filter, nothing learned.
 
 Every host tick the planner (SteerCatch, unchanged) gives its pose p(t); `want` (here p) is projected by the runtime shield
-(rl/shield.py) and then moved toward no faster than the drives follow (rl/slew.py `guarded`: the one kernel the env, the residual
+(catching/shield.py) and then moved toward no faster than the drives follow (catching/slew.py `guarded`: the one kernel the env, the residual
 mode and this share). The planner runs on a shadow Host (books only) that keeps its own poses: it reads frames through the plate it
 commanded and learns the hidden level from that account, as the env's planner does (rl/catchres.py: reading the shield's clips back
 lost 6 points as level error), while the real host keeps what was sent. `stats["rl_tick_s"]` is this wrapper's own wall time per
@@ -18,14 +18,14 @@ from collections import deque
 
 import numpy as np
 
-from catching.offtick import KEEP
-from catching.steer import SteerCatch
 from host.machine import RPM_MAX
 
-from . import law as L
+from .machine import ASSETS
+from .offtick import KEEP
 from .shield import Shield
 from .shieldkern import work as shield_work
-from .slew import guarded, frozen as slew_frozen, work as slew_work
+from .slew import frozen as slew_frozen, guarded, work as slew_work
+from .steer import SteerCatch
 
 TILT_KEEP, EVERY = 0.5, 4  # deg, ticks: the sent poses kept for the collision replay (catching/posecheck.py's defaults)
 DT = 1.0 / 800.0  # s: the host's tick
@@ -59,7 +59,7 @@ class FilteredCatch(SteerCatch):
         self.lx, self.lv = self.wait.copy(), np.zeros(6)
         self.t_last: float | None = None
         self._g = (self.shield.args(), shield_work(), np.empty(7))
-        self.shadow = Host(json.loads((L.ASSETS / "rig.json").read_text()))
+        self.shadow = Host(json.loads((ASSETS / "rig.json").read_text()))
         self.shadow.setpoint = None  # pyright: ignore[reportAttributeAccessIssue]  # Host's first tick reads None as "none yet"
         self.poses: list = []
         self.kept = 0

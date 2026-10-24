@@ -2,7 +2,7 @@
 
 `catch_ticks` (before the physics): per host tick, the frames that have reached the host go into the raw history `hist`
 (no filter: the policy reads what the camera gave, late and noisy), the action's setpoint is interpolated (first-order
-hold over the step, or the per-tick poses given), passed through the shield (rl/shield.py project_one: the box, the certified
+hold over the step, or the per-tick poses given), passed through the shield (catching/shield.py project_one: the box, the certified
 tilt, the joints) and kept in the ring the drives' delay and the host's belief read back (rl/catchdrive.py).
 `expose3` (after it): the frames whose exposures fell in the step. The camera sees the ball's centre through the
 plate's TRUE pose (balance/camkernel.py project: both acrylic slabs; its apparent diameter), pixel and diameter noise
@@ -26,8 +26,8 @@ from balance.camkernel import diameter, point, project
 from balance.kinkernel import DEG
 from source.jitcache import fresh
 
-from .shieldkern import project_one, work
-from .slew import guarded, work as slew_work
+from catching.shieldkern import project_one, work
+from catching.slew import guarded, work as slew_work
 
 fresh(__file__)
 
@@ -40,8 +40,8 @@ SAT_S = 0.020  # s: a stalled drive saturates this long (catching/trial.py SAT_M
 @numba.njit(cache=True, parallel=True, nogil=True)
 def catch_ticks(seq, tick0, per, tick, ring, hist, fq, fn, clip, jd, lx, lv, slew, base, lim, zs, azs, ds, V, center, K, sel, lo, hi, G):
     """Every env's `per` ticks from tick0[e]: frames in, the setpoint (seq[e, j] at tick j, raw poses: mm, deg) shielded into ring; clip[e] += the shield's moves (mm + ρ·rad) summed over the ticks; jd[e] (dwell s, broken 0/1):
-    how long a pose the shield's flag mode left outside the joints' ranges has stood (rl/shield.py), and SAT_S of it. slew (W, A): the
-    drives' feasibility (rl/slew.py) between the shield's two passes, its state lx, lv (B, 6) the setpoint held and its rate; W ≤ 0: off."""
+    how long a pose the shield's flag mode left outside the joints' ranges has stood (catching/shield.py), and SAT_S of it. slew (W, A): the
+    drives' feasibility (catching/slew.py) between the shield's two passes, its state lx, lv (B, 6) the setpoint held and its rate; W ≤ 0: off."""
     B, H = seq.shape[0], hist.shape[1]
     for e in numba.prange(B):
         out, ws, ls = np.empty(7), work(), slew_work()

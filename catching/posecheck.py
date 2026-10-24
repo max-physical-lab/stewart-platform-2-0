@@ -8,7 +8,7 @@ setpoint sent whose tilt (the plate normal from vertical) is past `tilt` deg: st
 Balance after it. Each pose is solved from zero (space/platform.py) and checked on the exact meshes
 (space/collide.py Collider.check: nominal, no error ball): unreachable, or the colliding pairs (same-leg
 crank_yoke/clamp × rod/end_plate is R1's stop). Out per trial: ticks checked and colliding per phase, the pairs, the
-nearest-to-home colliding pose. It wraps the filtered Catch's `pose` (rl/catchfilter.py: what the host sends, after the shield and the drives' filter; the
+nearest-to-home colliding pose. It wraps the filtered Catch's `pose` (catching/filtered.py: what the host sends, after the shield and the drives' filter; the
 records before the filter, up to claude/catch-next, wrapped SteerCatch._next).
 
 It replays the COMMANDED poses (what the Catch sends, before the plant's lag and servo error). `--actual` also
@@ -73,7 +73,7 @@ def _track(a, c, ring) -> tuple[float, float]:
 
 def run(job: tuple) -> dict:
     every, tilt, c, actual = job
-    import rl.catchfilter as cf
+    import catching.filtered as cf
     from catching.frontier import trial
 
     orig = cf.__dict__.setdefault("_posecheck_pose", cf.FilteredCatch.pose)  # (a worker runs several: wrap once)

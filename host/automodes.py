@@ -6,8 +6,8 @@ from __future__ import annotations
 
 from balance.ball import BALLS
 from balance.control import Balancer, pivot
+from catching.filtered import FilteredCatch
 from catching.offtick import offtick
-from rl.catchfilter import FilteredCatch
 
 from . import returner
 from .modes import Balance
@@ -38,5 +38,5 @@ def build(live, mode: str, home: list):
 
 
 LiveCatch = offtick(FilteredCatch)  # the live host's Catch (module level: tests swap it): SteerCatch behind the runtime shield and the
-# drives' feasibility filter (rl/catchfilter.py: its commands stay within the F5 speed field)
+# drives' feasibility filter (catching/filtered.py: its commands stay within the F5 speed field)
 LiveReturn = offtick(returner.Return)  # the live host's Return

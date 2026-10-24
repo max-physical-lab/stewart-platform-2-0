@@ -1,11 +1,11 @@
-"""The shield's numba kernels (rl/shield.py has the policy: what it enforces, the envelope, the `Shield` class).
+"""The shield's numba kernels (catching/shield.py has the policy: what it enforces, the envelope, the `Shield` class).
 
 Apart from shield.py so the kernel closure (source/closure.py, what the shared numba cache is keyed to) does not reach
 the modules that read assets and the environment at import (catching/machine.py, rl/law.py): the guards in
 tests/test_jitcache_guard.py.
 
 Two caps: `cap_at`, the table's rule (the least of the bracketing nodes and push sectors: what a pose is certified to), kept as
-the reference; `cap_under`, what the shield enforces: the node grid `V` (rl/shield.py under_envelope: every node at most the
+the reference; `cap_under`, what the shield enforces: the node grid `V` (catching/shield.py under_envelope: every node at most the
 least-of-brackets cap of every cell around it, then made Lipschitz along the grid's edges) read multilinearly in z, azimuth, d
 and piecewise linearly in the push direction. It is ≤ cap_at everywhere and continuous, so a setpoint sliding across a
 cell border never sees its tilt cut in one tick (the cliff 8° → 0° at a table edge was one, a 1600°/s step).

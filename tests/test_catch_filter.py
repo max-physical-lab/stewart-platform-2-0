@@ -1,4 +1,4 @@
-"""rl/catchfilter.py: the live Catch behind the shield and the drives' feasibility filter keeps the F5 crank speed at the host's real tick
+"""catching/filtered.py: the live Catch behind the shield and the drives' feasibility filter keeps the F5 crank speed at the host's real tick
 intervals (a late tick then its catch-up 0.1 ms behind it is 8× the speed of a fixed-step setpoint: catching/trial.py limits reads rpm per tick pair)."""
 
 import json
@@ -9,7 +9,7 @@ import numpy as np
 from balance.camera import Camera
 from host.machine import RPM_MAX
 from rl import law as L
-from rl.catchfilter import FilteredCatch, violates
+from catching.filtered import FilteredCatch, violates
 from rl.catchplan import build
 
 
@@ -54,9 +54,10 @@ def test_the_default_and_the_live_catch_are_the_filtered_one():
 
 
 def test_the_frozen_limits_are_the_derived_ones():
-    """rl/slew.py frozen: the live host's constants against the law's derivation (the fit's, when it is there; within 10 %: the checked-in
+    """catching/slew.py frozen: the live host's constants against the law's derivation (the fit's, when it is there; within 10 %: the checked-in
     fixture's older fit differs by 9 %), and the gear ratio against the rig."""
-    from rl.slew import GEAR, frozen, limits
+    from catching.slew import GEAR, frozen
+    from rl.slewlaw import limits
 
     rig = json.loads((L.ASSETS / "rig.json").read_text())
     assert rig["gearbox"]["ratio"] == GEAR

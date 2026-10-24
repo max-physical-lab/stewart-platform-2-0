@@ -11,7 +11,7 @@ acceleration the drives reach at 75 % of that speed (the accel ceiling falls wit
 `guarded` keeps the limited setpoint inside the static shield without a jump: the feasible set is not convex, so a limited step from
 one admitted pose toward another can leave it, and projecting it back (a pull toward the safe pose) moved the setpoint up to ~70 mm in a
 tick (the speed cap broken 40× over); instead the projected step is taken only within the speed limit (a slide along the wall),
-else the step is cut back along itself to the last admitted point (rl/shieldkern.py `admits`, bisection), the velocity with it. Only where the held pose is itself outside (an episode's first tick) is it projected.
+else the step is cut back along itself to the last admitted point (catching/shieldkern.py `admits`, bisection), the velocity with it. Only where the held pose is itself outside (an episode's first tick) is it projected.
 """
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ def _cranks(pose, center, K, sel, cand, ok, q) -> bool:
 
 @numba.njit(cache=True)
 def step(target, x, v, dt, w_lim, a_lim, center, K, sel, ws) -> bool:
-    """x, v (6) in place one tick dt toward target (6). ws: rl/slew.py work(). False (x held, v 0) where the IK does not close
+    """x, v (6) in place one tick dt toward target (6). ws: catching/slew.py work(). False (x held, v 0) where the IK does not close
     around x (the Jacobian's differences step out of reach): the setpoint waits there rather than jump."""
     cand, ok, J, p, qa, qb = ws[0], ws[1], ws[2], ws[3], ws[4], ws[5]
     for k in range(6):
@@ -154,17 +154,3 @@ def work():
 def frozen(RPM_MAX: float) -> tuple[float, float]:
     """(W_LIM, A_LIM) rad/s and rad/s² at the crank from the frozen constants (the live host's: `limits` derives them from a fitted law)."""
     return HEAD_W * RPM_MAX * 2 * math.pi / 60 / GEAR, HEAD_A * A_CRANK
-
-
-def limits(law: dict, RPM_MAX: float) -> tuple[float, float]:
-    """(W_LIM rad/s, A_LIM rad/s²) at the crank from the drive model's constants (rl/cascade.py constants) and the F5 cap (host/machine.py
-    RPM_MAX: passed in, as host/ reaches balance/plant.py, whose import-time reads must stay out of a kernel's closure)."""
-    from .cascade import ceiling, constants
-
-    c = constants(law)
-    N = c["n_gear"]
-    w_cap = RPM_MAX * 2 * math.pi / 60 / N
-    a = ceiling(1.0, 0.75 * RPM_MAX * 2 * math.pi / 60, c["amax"], c["dw"], c["acc_t"], c["brk_t"])
-    mi = np.asarray(c["minv"])
-    a_crank = float(np.diag(mi).min() * N * c["j0"] * a)
-    return HEAD_W * w_cap, HEAD_A * a_crank

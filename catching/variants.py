@@ -23,8 +23,8 @@ class Variant:
 
 
 def default() -> Variant:
-    """The live host's Catch: SteerCatch behind the runtime shield and the drives' feasibility filter (rl/catchfilter.py)."""
-    from rl.catchfilter import filtered_catch
+    """The live host's Catch: SteerCatch behind the runtime shield and the drives' feasibility filter (catching/filtered.py)."""
+    from .filtered import filtered_catch
 
     return Variant(catch=filtered_catch())
 
