@@ -101,6 +101,7 @@ class WallFlight(Flight):
     def reset(self) -> None:
         super().reset()
         self.walls, self.wall_at = 0, None
+        self.spin = np.zeros(3)  # (a ball forgotten: the next one's spin unknown, as the serve's)
 
     def reseed(self, t: float, p, v, sp: float, sv: float, n: int) -> None:
         """The ball told (its own strike's outcome: p mm at t, v mm/s, σ sp, sv): the filter restarted there as a new

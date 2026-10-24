@@ -33,7 +33,7 @@ from returning.strike import normal, strike
 
 from .flight import FlightSpec
 from .returnbits import ReturnSpec
-from .returner import RADIUS, Return
+from .returner import RADIUS, WINDOW, Return
 from .wallflight import WallFlight
 
 
@@ -43,7 +43,8 @@ class RallySpec(ReturnSpec):
     early: bool = False  # (no pitcher)
     plan_delay: float = 0.04  # s (Return 0.015): off the tick a rally plan takes p50 18 / p99 43 ms on a loaded oscar; its
     # ball is planned ~0.7 s ahead (reseed), so a later plan costs only the last refinement (commit + plan_delay before contact)
-    level: bool = False  # (the level's fit takes the first contact's spin as 0: the rally's balls spin)
+    level: bool = False  # the level learned (host/level.py) from the contacts of balls not spinning (SPIN0: the serve,
+    # a ball after a lost one) and trimmed between strikes (may_trim); its fit takes the incoming spin as 0
     reseed: float = 0.004  # s after the strike's contact
     seed_p: float = 10.0  # mm
     seed_v: float = 120.0  # mm/s (≤ sigma_vz: plannable at once)
@@ -56,6 +57,8 @@ class RallySpec(ReturnSpec):
 
 
 RSPEC = RallySpec()
+TRIM_LEAD = 0.35  # s: the trim (spec.level) holds still this long before a strike's contact and through its window
+SPIN0 = 1.0  # rad/s: a ball spinning less is the level fit's (host/level.py takes the incoming spin as 0): the serve's
 
 
 class Rally(Return):
@@ -106,7 +109,15 @@ class Rally(Return):
         self._new_flight()
         if self.spec.learn:  # the strike's contact for the κ fit (host/retlearn.py: its frames around it)
             trim = None if host is None or host.trim is None else host.trim - (0.0 if host.cal is None else host.cal)
-            self.contacts.append((st.t_c, 0 if self.spec.level else 1, self.paths, trim))
+            spun = np.linalg.norm(w_in) >= SPIN0
+            self.contacts.append((st.t_c, 0 if self.spec.level and not spun else 1, self.paths, trim))
+
+    def _learn(self, f, R, reset: bool, host=None) -> None:
+        """Return's; a contact the filter found while the ball spins is not the level's (its nth past the first)."""
+        before = list(self.contacts)
+        super()._learn(f, R, reset, host)
+        if np.linalg.norm(self.flight.spin) >= SPIN0:
+            self.contacts = [c if any(c is b for b in before) else (c[0], max(c[1], 1), *c[2:]) for c in self.contacts]
 
     def frame(self, f, host) -> None:
         if f.px is not None and self.paths is not None and f.t <= self.seeded:  # before the strike: not this flight's
@@ -165,6 +176,13 @@ class Rally(Return):
         if self.pending is not before and self.pending is not None:
             self.pending[2].kind = "dribble"  # pyright: ignore[reportAttributeAccessIssue]
             self.stats["fallback"] = self.stats.get("fallback", 0) + 1  # (off the tick: the worker's own counts, COUNTS)
+
+    def may_trim(self) -> bool:
+        """Return moves its trim only while waiting for a still ball; a rally never waits: between a strike's window
+        and TRIM_LEAD s before the next contact (the ball off to the wall, the plate at home or going there; the trim
+        ramps, host/host.py _retrim, host/level.py RAMP)."""
+        st, last = self.strike, (self.past[-1].t_c if self.past else -np.inf)
+        return self.now > last + WINDOW and (st is None or st in self.past or st.t_c - self.now > TRIM_LEAD)
 
     def _lead(self, est) -> float:
         """s until the estimated ball comes down into the strike's band (its center 80 mm over the contact): inf rising."""
