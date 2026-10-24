@@ -84,7 +84,7 @@ def cycle(pl: RallyPlanner, o: dict, see: float, n_basin: int = 0) -> dict:
     if s2 is None:
         return out
     use = max(s2.use.values())
-    out.update({"use": use, "use_by": max(s2.use, key=s2.use.get), "uses": s2.use, "sigma_L": s2.sigma_L,
+    out.update({"use": use, "use_by": max(s2.use, key=lambda b: s2.use[b]), "uses": s2.use, "sigma_L": s2.sigma_L,
                 "theta": s2.theta, "u": s2.u, "tf_plan": s2.tf, "t_c": s2.t_c - te2, "idle": s2.t_c - s1.t_c})
     if n_basin:
         f = []

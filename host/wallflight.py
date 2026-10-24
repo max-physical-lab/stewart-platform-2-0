@@ -26,7 +26,8 @@ BISECT = 1e-4  # s
 class WallFlight(Flight):
     def __init__(self, cam, ball, surface, spec: FlightSpec = FlightSpec(), wall: Wall | None = None,
                  center=None, e_sigma: float = 0.03):
-        self.walls, self.wall_at, self._crossed = 0, None, None
+        self.walls, self._crossed = 0, None
+        self.wall_at: tuple[float, np.ndarray] | None = None
         super().__init__(cam, ball, surface, spec)
         self.wall, self.e_sigma = wall, e_sigma
         self.spin = np.zeros(3)
@@ -57,19 +58,20 @@ class WallFlight(Flight):
 
     def _bounce(self, x, P):
         """balance/wall.py's map on x (mm, mm/s) with the spin hint -> (x, P through its Jacobian, the spin after)."""
-        n, k, w = self.nw, self.ball.k, self.spin
+        n, k, w, wall = self.nw, self.ball.k, self.spin, self.wall
+        assert wall is not None  # (only a crossing calls it)
         x = x.copy()
         x[:3] -= self._gap(x) * n  # on the face
         v = x[3:].copy()
         vn = float(n @ v)
-        c = (1.0 + self.wall.ex) * k / (1.0 + k)
+        c = (1.0 + wall.ex) * k / (1.0 + k)
         slip = v - vn * n + self.r * np.cross(w, -n)  # the contact point's slip (mm/s)
         slip = slip - (slip @ n) * n
         jn = (1.0 + self.e) * -vn
         Pt = -c * slip
-        grip = np.linalg.norm(Pt) <= self.wall.mu * jn
+        grip = np.linalg.norm(Pt) <= wall.mu * jn
         if not grip:
-            Pt = Pt * self.wall.mu * jn / max(float(np.linalg.norm(Pt)), 1e-12)
+            Pt = Pt * wall.mu * jn / max(float(np.linalg.norm(Pt)), 1e-12)
         x[3:] = v + jn * n + Pt
         T = np.eye(3) - np.outer(n, n)
         F = np.eye(6)

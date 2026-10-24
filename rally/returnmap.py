@@ -29,7 +29,6 @@ from balance.ball import BALLS
 from balance.wall import Wall
 from catching.traj import Path as QPath
 from returning.limits import geometry, tilt_n
-from returning.plan import Planner
 from returning.strike import law as fitted, strike
 
 from . import nbwall
@@ -50,7 +49,7 @@ Z3 = np.zeros(3)
 NO_ERR = (Z3, Z3)
 
 
-def hit(pl: Planner, ball, truth: dict, p, v, w, te: float, T, est=NO_ERR):
+def hit(pl: RallyPlanner, ball, truth: dict, p, v, w, te: float, T, est=NO_ERR):
     """One hit (mm, mm/s, rad/s; host time te of the estimate; T the nominal next contact, its height the plane).
     truth: W (the wall), law, level (deg, 2), spin (the planner's belief of w). -> (the next contact (3,) mm, its v
     (3,) mm/s) or (None, None)."""
@@ -71,7 +70,7 @@ def hit(pl: Planner, ball, truth: dict, p, v, w, te: float, T, est=NO_ERR):
     if not k.size:
         return None, None
     k = k[0]
-    out = strike(X[k, 3:6], X[k, 6:9], n, st.s.at(t[k], 1) * 1e-3, truth["law"], ball)
+    out = strike(X[k, 3:6], X[k, 6:9], n, st.s.at(float(t[k]), 1) * 1e-3, truth["law"], ball)
     Y = nbwall.track(X[k, :3], out["v"], out["w"], cd, cl, dt, int(2.0 / dt), W)
     z = T[2] * 1e-3
     j = np.flatnonzero((Y[1:, 2] < z) & (Y[:-1, 2] >= z) & (Y[1:, 5] < 0))
@@ -101,7 +100,7 @@ def study(setup: Setup, fixed: bool = False, d: float = 5.0) -> dict:
 
     def nxt(dp=Z3, tr=truth, est=NO_ERR, ww=w):
         c, vn = hit(pl, ball, tr, p + dp, v, ww, te, T, est)
-        return None if c is None else np.concatenate([E @ (c - T), vn])
+        return None if c is None or vn is None else np.concatenate([E @ (c - T), vn])
 
     x0 = nxt()
     if x0 is None:

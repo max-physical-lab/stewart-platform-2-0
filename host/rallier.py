@@ -64,6 +64,9 @@ class Rally(Return):
     OFF_KEEP = Return.OFF_KEEP | {"reseeded", "ew_used", "seeded"}
     OFF_LOCAL = ("planner", "dribble")
     COUNTS = ("fallback",)
+    spec: RallySpec  # (Return's, the rally's kinds)
+    flight: WallFlight
+    planner: RallyPlanner
 
     def __init__(self, ball: Ball, cam: Camera, setup: Setup, spec: RallySpec = RSPEC,
                  flight_spec: FlightSpec = FlightSpec(), approach=None, base=None, glide=None):

@@ -17,7 +17,7 @@ WALL = Wall(distance=0.25, azimuth=0.0)
 THROW = ((0.0, 0.0), 100.0, (3000.0, 400.0, 500.0))  # place_ball: off the plate toward the wall in ~70 ms
 
 
-def _throw(wall=WALL, **kw) -> Plant:
+def _throw(wall: Wall | None = WALL, **kw) -> Plant:
     p = Plant("tennis", **kw)
     p.set_wall(wall, [0.0, 0.0, 0.0])
     p.place_ball(*THROW)
