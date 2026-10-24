@@ -43,7 +43,7 @@ from numba import types
 
 from source.jitcache import fresh
 
-from . import external, gate, hit
+from . import external, gate, hit, impact
 from .mjlib import LIBMUJOCO
 
 fresh(__file__)
@@ -261,11 +261,12 @@ def after(m, d, MI, MF, MV, MA, MW, qacc, qpos, qvel, ctrl, qfrc, xplate, dof, a
 
 
 @numba.njit(cache=True)
-def physics(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, tstep, grav, dt, ball, ratio, B, HB, PXG, PXB,
+def physics(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, cdim, tstep, grav, dt, ball, ratio, B, HB, PXG, PXB,
              hits, fb, push, gated, margin, margin0, thr, shut, p1, p2, pg, geom, gr, gj, gv, jt, ja, qprev, dist, acc, gstate, due,
              turn, shift, Dg, stats, qacc, MI, MF, MV, MA, MW, xplate, adr, dof, s, span, coarse):
     """MuJoCo over `span` (one step, or a coarse macro's) on the torques, forces and loads set: the ball's
-    spring, sub-steps and air (balance/hit.py), the gate, mj_step; then the multi-rate bookkeeping. dt: the
+    spring, sub-steps and air (balance/hit.py), its impacts (balance/impact.py: fb[9:15] the plate's share), the gate,
+    mj_step; then the multi-rate bookkeeping. dt: the
     plant's DT (tstep's value between steps), ball: it has one, ratio: the gear's N."""
     k = 1
     if ball:  # balance/hit.py: the contact spring for this approach, sub-steps near the machine, the air
@@ -279,10 +280,14 @@ def physics(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, ts
         if j:  # the drives' torque held, the air anew
             hit.sub_air(hits, qpos, qvel, B, HB, push, fb[6:])
             xfrc[HB[hit.BODY], 0], xfrc[HB[hit.BODY], 1], xfrc[HB[hit.BODY], 2] = fb[6], fb[7], fb[8]
+        fired = ball and impact.strike(hits, qpos, qvel, cdim, xplate, B, HB, span / k, fb[9:15])
         if gated:  # the declared pairs that cannot touch at this qpos skip the narrowphase (balance/gate.py)
             gate.update(m, d, qpos, s, margin, margin0, thr, shut, p1, p2, pg, geom, gr, gj, gv, jt, ja, qprev,
                         dist, acc, gstate, due, turn, shift, Dg, stats)
         _mj_step(m, d)
+        if fired:  # the plate's reaction was this step's only
+            for c in range(6):
+                xplate[c] -= fb[9 + c]
     if k > 1 or coarse:
         tstep[0] = dt
     if ball:

@@ -44,9 +44,11 @@ def test_strike_is_the_mirror_in_its_plane():
 
 
 def test_law_fits_the_plant_better_than_nominal():
+    # the plant's impacts are the Routh–Coulomb map with e_x (balance/impact.py): the nominal law (λ 1) is near it
+    # (0.05–0.07 m/s rms), no longer 0.4–0.6 m/s off as on the soft contact's friction; the fit must still beat it
     rec = json.loads((ROOT / "returning" / "law.json").read_text())
     for name, r in rec.items():
-        assert r["fit"]["law"]["v_rms"] < 0.1 * r["fit"]["nominal"]["v_rms"], name
+        assert r["fit"]["law"]["v_rms"] < min(0.015, 0.5 * r["fit"]["nominal"]["v_rms"]), name
 
 
 @pytest.mark.parametrize("name", ["golf", "pingpong"])

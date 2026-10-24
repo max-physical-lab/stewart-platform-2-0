@@ -140,6 +140,18 @@ Same fit that made `returning/law.json` (`returning/fit.py`), fed camera arcs in
 | Accept (synthetic: hidden law, 12 mm/s arc noise, 72 throws) | **e at every v_n within 2 %** (Return's precise hits; `tests/test_ident_ball.py`), λ ± 0.15; μ is **not identifiable** in the strike regime (a strike's tangential impulse sticks in all but a few throws; `law.json` `slid` 1/120): keep the prior |
 | **How many throws, and what limits e** | *Statistical:* e error per cell (rms over 8 hidden laws; max over all) — arc noise 12 mm/s: 72 throws 0.8 % at v_n 0.5 m/s, ≤ 0.5 % above (max 1.3 %), 168 throws max 0.9 %, 216 max 0.8 %; arc noise 25 mm/s: 72 throws 1.8 % at 0.5 m/s, ≤ 1.0 % at ≥ 1 m/s (max 2.8 %), 168 throws max 1.8 %, 216 max 1.6 %. The error is ∝ noise / (v_n √N): **72 throws is the default (≈ 12 min at ~10 s a throw [assumed])**; if the arcs' own residual says the noise is > 15 mm/s, take 168 (≈ 28 min), or accept ±2 % only for v_n ≥ 1 m/s. The earlier ±3 % was the test bound, not the error. *Systematic:* the plate-plane height (§4.1) — the arcs are read at the plane z = plate top + r, a height error δz makes both speeds those of a plane δz off: Δe/e ≈ −0.6 % per mm at v_n 1 m/s, −2.5 % per mm at 0.5 m/s, −0.07 % per mm at 3 m/s (derived from energy, v² = v₀² − 2gz). §4.1's plate-plane height is ≤ 0.13 mm, so ≤ 0.3 % at 0.5 m/s: not limiting. Also unseen: the ball's spin (the camera cannot read it; the drops and pitcher throws carry none) and drag (the arc fit includes it) |
 
+### 5.1 Angled drops: μ and e_x (the impact map, `balance/impact.py`)
+
+The strike regime cannot see μ (above); slow oblique impacts can. The plant's impact is Routh–Coulomb: the contact point's slip s reversed to −e_x·s, the tangential impulse capped at μ·(1+e)·|v_n| (`rl/impacts.py routh`). Two regimes separate the two numbers: below the critical angle (tan θ_c = (1+e_x)·k / ((1+k)·μ·(1+e)) from the normal: golf 44°, ping-pong 40° with today's values) the ball grips and Δv_t = (1+e_x)·k/(1+k)·v_t sets e_x; above it the ball slides through and Δv_t = μ·(1+e)·v_n sets μ.
+
+| | |
+|---|---|
+| How | Level, held plate (§2 first). A ramp or the pitcher (`host/pitch.py`) sends the ball in **without spin** at incidence θ = 10–70° from the normal in 10° steps, v 1–3 m/s, ≥ 5 per cell, ~80 throws per ball type; the three edge cameras (`balance/extcam.py`, 240/480 fps) give the arc before and after (`returning/restitution.py _arc`): v_n, v_t in and out at the plate plane. Spin out: a ball with a painted great circle, read in the edge cameras' frames over the ≥ 10 frames after the bounce (or inferred from the tangential impulse for a rigid ball, ω·r = Δv_t / k: the measured spin checks that, Cross's normal force off the centre, D) |
+| Fit | per ball, least squares on Δv_t / v_n against tan θ: the flat part (sliding) is μ·(1+e); the rising part through the origin (grip) has slope (1+e_x)·k/(1+k); e from §5 |
+| Sets | `balance/ball.py` `mu`, `ex` (and checks `restitution`); the frontier's drawn μ range (`catching/frontier.py draw`) narrows to the fit's CI |
+| Accept | Δv_t residual ≤ 3 % of v_t; e_x CI ±0.05, μ CI ±10 %; the spin check within 10 % of ω·r = Δv_t / k (else the rigid-ball map is the wrong model: say so) |
+| Safety | as §5: plate held at home, a net |
+
 ## 6. Sim-vs-real validation suite
 
 **One command**, on the sim today and on the machine the day it exists:

@@ -118,6 +118,9 @@
 <a id="multirate"></a>
 - **plant 是多速率的**（`balance/multirate.py`，預設 MuJoCo 每 5 個 DT 一步）：大步裡 `p.d` 落後 ≤ 0.4 ms，讀現在的要走 `p.view()`／`cranks()`／`ball_state()`；**Python 寫狀態前先 `p.flush()`**（BallWorld 的放球等已做），否則寫進的是大步開頭的狀態、時間錯位；跟 Python 參考逐位比的測試要 `single_rate` fixture；`SP2_MACRO=1` 回單速率（docs/simulation.md〈多速率 plant〉）。
 
+<a id="impact-friction"></a>
+- **MuJoCo 軟接觸的摩擦不是撞擊的摩擦**：摩擦列的參考加速度是 −b·v_slip，b = 2ζω 就是定 restitution 的阻尼（摩擦沒有位置項），所以每次觸板固定去掉 1 − exp(−2πζ/√(1−ζ²)) 的滑動（高爾夫 36 %、乒乓 24 %），與 ω、dt 無關；solreffriction 只是另一個阻尼器，不會反轉滑動（e_x > 0）。撞擊的切向走 `balance/impact.py` 的事件映射（Routh–Coulomb + e_x，condim 1 到分離），滾動留給 MuJoCo；事件要從頂板 free joint 的 qpos 讀姿態，xpos 落後一步會讓下行的頂板早一步觸發（`tests/test_plant_impact.py`，[simulation](simulation.md)〈撞擊的切向〉）。
+
 <a id="torque-stats"></a>
 - **轉矩統計不能從 1 ms 的 log 取**：會和主機更新率混疊。用 `mech/rigid.py`（剛體模型）在每個 DT 步、`mech/machine.py`（模擬機器）在每個 plant 步算的峰值、dτ/dt RMS 與區間包絡。
 
@@ -129,6 +132,12 @@
 
 <a id="cross-platform"></a>
 - **專案不依賴 macOS，平台差只在浮點最後一位**（Accelerate vs OpenBLAS 的加總順序、Darwin libm／`__sincos_stret` vs glibc、LLVM codegen）。`source/platform.py` 的 `fingerprint()`（os、arch、BLAS、numpy／numba／llvmlite／mujoco／python 版本）與 `key()`（`darwin-arm64-accelerate`、`linux-aarch64-openblas`）是唯一的環境識別，每個生成物的 provenance 記一筆 `platform`（資訊用，過期判斷仍只雜湊輸入）。測試分三類，**不再有 `pinned`**：(a) 正確性只用容差（`assert_allclose`，或 `assert_array_max_ulp` 且 ulp 上限附理由），到處都跑；(b)「行為不變」只做同機 A/B（同一行程內核 vs 參考、改前 vs 改後逐位元比），天生跨平台；刻意照抄 Accelerate 順序的核心（`host/setpoint_kernel.py`、`balance/kinkernel.py`）在 `mirrors_accelerate()` 為真時斷言逐位元相等，其他平台斷言 ≤ N ulp 並在測試裡寫明；(c) golden（trace digest 等）用 `tests/goldens.py` 存 `tests/goldens/<key()>/`，缺該平台的 golden 一律失敗並提示「在這個平台用 `--force-regen` 錄」，**絕不 skip**，linux-aarch64-openblas 的 golden 在雲端 box 上錄、darwin 的留著。marker 只剩 `golden`（上雲端）與 `timing`（RTF／牆鐘，只在 oscar，`tools/rtf.sh`；路由見 `tools/lane-remote.sh`、`test-changed.sh`）。確定性環境：`tests/conftest.py` 與 `tools/cloud-job.sh` 設 `OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=VECLIB_MAXIMUM_THREADS=1`（多執行緒 BLAS 的加總順序依執行緒數而變），核心沒有 prange 所以 `NUMBA_NUM_THREADS` 不管；**`nproc` 會服從 `OMP_NUM_THREADS`（=1 時回報 1 核），腳本一律走 `tools/plat.sh`（`plat_ncpu`/`plat_memgb`/`plat_loadavg`/`plat_pcores`/`plat_mtime`，Darwin 與 Linux 同名；BSD `stat -f` 在 Linux 是檔案系統報告）**，別直接呼叫 sysctl/stat -f/nproc。
+
+<a id="compute-group"></a>
+## 運算（lane 記憶體）
+
+<a id="lane-underdeclared"></a>
+- **`-m` 少報會讓 lane 的記憶體閘失靈（2026-10-24，已修）**：4 個 `catching.frontier` 各宣告 5 槽（2.5 GB）實際約 3.3 GB，加一個 `balance.montecarlo`，每次放行都過閘（`plat_availgb` 3.6 GB、`kern.memorystatus_vm_pressure_level` 1、換出率沒過 256 頁/s）——工作是放行**之後**才長大的，放行時刻的任何讀數都看不到——機器最後 load 115–128、swap 8.9 GB、壓縮區 5.7 GB、0 % idle（10-23 同型）。「可用記憶體」含 inactive，會高估；放行時的快照擋不住事後成長。修法在 `tools/lane-mem.sh`：記帳收 max(宣告, 量到的 RSS)、新工作收宣告＋ramp 餘裕、可用再扣「尚未長到宣告」的 GB；看門狗每 10 s 看可用／換出率／swap 成長，不夠就 SIGSTOP 最新工作的行程樹、有空間再 SIGCONT。新工作的 `-m` 仍要量（`/usr/bin/time -l`），少報的代價現在是排隊更久，不是機器爆掉。
 
 <a id="cloud"></a>
 ## 雲端（lane／pull）

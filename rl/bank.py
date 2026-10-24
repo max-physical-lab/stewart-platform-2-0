@@ -68,7 +68,7 @@ def authority(law: dict, dr: DRSpec = DRSpec()) -> Authority:
 def ball_of(law: dict) -> Ball:
     from balance.ball import BALLS
     b = BALLS[law["ball"]]
-    return Ball(k=b.k, mu=b.mu, R=float(law["plate"]["radius"]), e=b.restitution)
+    return Ball(k=b.k, mu=b.mu_s, R=float(law["plate"]["radius"]), e=b.restitution)
 
 
 def _label(args) -> np.ndarray:

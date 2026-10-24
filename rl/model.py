@@ -50,8 +50,8 @@ class Draw:
 
 def ball_of(law: dict, draw: Draw = Draw()) -> Ball:
     b = BALLS[law["ball"]]
-    return replace(b, mass=b.mass * draw.ball_mass, k=b.k * draw.ball_k, mu=b.mu * draw.mu, roll=b.roll * draw.roll,
-                   cd=b.cd * draw.cd, restitution=min(0.99, b.restitution * draw.restitution), spin=b.spin * draw.spin)
+    return replace(b, mass=b.mass * draw.ball_mass, k=b.k * draw.ball_k, mu=b.mu * draw.mu, mu_s=b.mu_s * draw.mu,
+                   roll=b.roll * draw.roll, cd=b.cd * draw.cd, restitution=min(0.99, b.restitution * draw.restitution), spin=b.spin * draw.spin)
 
 
 def build(law: dict, draw: Draw = Draw(), substeps: int = SUBSTEPS, euler: bool = True) -> mujoco.MjModel:

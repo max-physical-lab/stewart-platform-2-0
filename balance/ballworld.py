@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 import mujoco
 import numpy as np
 
-from . import hit
+from . import hit, impact
 from .ball import CONTACT_W, Ball, Drag, damping_ratio, park, unpark
 from .hit import PARTS
 
@@ -74,9 +74,10 @@ class BallWorld:
     def _ball_world(self) -> None:
         """After compile (`table` placed): the ball's contact state `hits` (balance/hit.py: its spring
         ω, touched last step, its lowest z since host/world.py fell read it), its constants for
-        balance/hit.py (`_ball_b`) and the parts it alone can hit (`_parts`: off while it is parked)."""
-        self.hits = np.array([CONTACT_W, 0.0, np.inf, 1.0])  # compiled with the parts in (add_world)
-        self._ball_b = np.zeros(14), np.zeros(6, np.int64)
+        balance/hit.py and impact.py (`_ball_b`) and the parts it alone can hit (`_parts`: off while it is parked)."""
+        self.hits = np.zeros(impact.NH)  # no impact (balance/impact.py)
+        self.hits[:4] = CONTACT_W, 0.0, np.inf, 1.0  # compiled with the parts in (add_world)
+        self._ball_b = np.zeros(impact.NB), np.zeros(7, np.int64)
         m = self.m
         px = np.flatnonzero(m.geom_contype & PARTS)  # the proxies and the table (add_world)
         bodies = np.unique(m.geom_bodyid[px])
@@ -90,9 +91,10 @@ class BallWorld:
         rp = float(m.geom("plate").size[0])  # the plate's cylinder (twin/mjcf.py), centered on its body
         self._ball_b = (np.array([self._drag.k, self._drag.km, b.mass, CONTACT_W,
                                   damping_ratio(b.restitution), b.tau, b.tau_v, *box, rp + b.radius,
-                                  self.plate_top * MM, rp - b.radius]),
+                                  self.plate_top * MM, rp - b.radius, b.restitution, b.mu, b.ex, b.k,
+                                  *m.body_ipos[plate]]),
                         np.array([m.joint("ball").dofadr[0], m.joint("ball").qposadr[0], g, m.body("ball").id, plate,
-                                  m.jnt_dofadr[m.body_jntadr[plate]]], np.int64))
+                                  m.jnt_dofadr[m.body_jntadr[plate]], m.jnt_qposadr[m.body_jntadr[plate]]], np.int64))
         self._parts(False)  # it starts parked
 
     def _parts(self, on: bool) -> None:
@@ -109,12 +111,14 @@ class BallWorld:
         return self.hits.copy(), None if g is None else self.m.geom_solref[g].copy()
 
     def set_contact(self, c: tuple) -> None:
-        """Back to a `contact` state: hits, the ball's solref and the parts in or out as it says."""
+        """Back to a `contact` state: hits, the ball's solref, its impact's frictionless contact (balance/impact.py)
+        and the parts in or out as it says."""
         hits, solref = c
         on = bool(hits[3])  # read first: `hits` may be self.hits
         self.hits[:] = hits
         if solref is not None:
-            self.m.geom_solref[self.m.geom("ball").id] = solref
+            g = self.m.geom("ball").id
+            self.m.geom_solref[g], self.m.geom_condim[g] = solref, 1 if hits[impact.LATCH] > 0 else impact.CONDIM
         self.hits[3] = 0.0 if on else 1.0  # written whatever the arrays hold now (hit.parts writes on a change)
         self._parts(on)
 
@@ -125,7 +129,7 @@ class BallWorld:
             raise ValueError("this plant has no ball")  # unpark's, before it touches anything
         unpark(self.m, ball)
         self._parts(True)
-        self.hits[1], self.hits[2] = 0.0, np.inf
+        self.hits[1], self.hits[2], self.hits[impact.LATCH:] = 0.0, np.inf, 0.0
         return ball
     def place_ball(self, xy_mm=(0.0, 0.0), height_mm: float = 0.0, v_mm_s=(0.0, 0.0, 0.0)) -> None:
         """Put the ball at (x, y) on the plate top (plate frame), `height_mm`
@@ -164,6 +168,7 @@ class BallWorld:
         """Take the ball out of the world again (balance/ball.py park)."""
         self.flush()  # d at the clock before it is set
         park(self.m, self.d, self.ball)
+        self.hits[impact.LATCH:] = 0.0
         self._parts(False)
         self._forward()
 

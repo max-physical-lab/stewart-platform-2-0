@@ -109,11 +109,15 @@
 - 接觸一律動態（代理位元 DYN）；排除要有證明（剛性同體或單一關節的掃描表，`balance/through.py` `apart`），不宣告「見過才配對」的 pair（[#](docs/pitfalls.md#contact-proxy-dynamic)）。
 - 一個胖凸包當代理會在網格相距的姿態互穿：先量凸包／零件體積比，> 2 要切（`Rule.split`／`Rule.axis`）或以認證姿態的最小間隙驗後標 `fat_ok`，否則 build 拒絕（[#](docs/pitfalls.md#contact-proxy)）。
 - plant 是多速率：讀現在的走 `p.view()`，Python 寫狀態前先 `p.flush()`。
+- 球撞頂板的切向不用 MuJoCo 的軟接觸摩擦（它用 restitution 的阻尼，固定去掉一部分滑動）：走 `balance/impact.py` 的事件映射，別調 solreffriction（[#](docs/pitfalls.md#impact-friction)）。
 - 轉矩統計不從 1 ms log 取（混疊），用 `mech/rigid.py`／`mech/machine.py` 逐步算。
 - 絕對轉矩數字 ∝ 假設的 J0；伺服 acc>0 只驗證到 5 Hz（[#](docs/pitfalls.md#servo-j0)）。
 
 **[跨平台](docs/pitfalls.md#cross-platform-group)**
 - 專案不依賴 macOS，平台差只在浮點最後一位：測試只用容差／同機 A/B／per-platform golden（缺 golden 失敗不 skip）；腳本走 `tools/plat.sh`，不直接呼叫 `nproc`／`sysctl`／`stat -f`。
+
+**[運算](docs/pitfalls.md#compute-group)**
+- `lane.sh -m` 要用量到的 RSS（`/usr/bin/time -l`）不要猜：lane 收 max(宣告, 實測 RSS)，看門狗會 SIGSTOP 最新工作；放行時的「可用記憶體」看不到事後成長（[#](docs/pitfalls.md#lane-underdeclared)）。
 
 **[雲端](docs/pitfalls.md#cloud)**
 - lane 回拉不覆寫「出貨後改過」的本地檔（以內容比對出貨快照，不看 mtime），產物改放 `design/out/cloud/<short>/`；下一個 lane 會等前一個的背景 pull 結束並轉述它保留了哪些檔（[#](docs/pitfalls.md#lane-pull-tie)）。

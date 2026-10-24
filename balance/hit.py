@@ -75,6 +75,7 @@ REACH = 0.12  # m: the machine's parts move this far from where the model is com
 KD, KM, MASS, W0, ZETA, TAU, TAU_V, BOX, RP, TOP, RIN = 0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13
 # gravity is not in B: touched and after take its vector (grav)
 DOF, QADR, GEOM, BODY, PLATE, PDOF = range(6)
+# (B, HB and hits go on in balance/impact.py: e, μ, e_x, k, the plate's center of mass; its qpos address; the latch)
 
 
 @numba.njit(cache=True)
