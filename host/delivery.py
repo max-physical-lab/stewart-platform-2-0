@@ -48,7 +48,7 @@ from balance.drive import TICK as DRIVE_TICK
 from balance import multirate
 from balance import plant as P
 from balance.plant import ASSETS, Plant
-from balance.servo import MACHINE_VDC, load
+from balance.servo import MACHINE_VDC, RPM_BUILT, load
 from source import provenance
 from space.cores import workers
 from twin import materials
@@ -57,7 +57,7 @@ from . import fwplay, fwreads, fwsend, fwslots, usb
 from .firmware import QUIET
 from .firmware import TICK as FW_TICK
 from .host import Follow, Host
-from .machine import DRIFT, READ_HZ, RPM_MAX, XTAL, SimMachine, machine_clocks, wired
+from .machine import DRIFT, READ_HZ, XTAL, SimMachine, machine_clocks, wired
 from .rate import RATE as HOST_RATE
 from .runner import Runner
 
@@ -67,7 +67,8 @@ PHASES = 16
 SEEDS = (1, 2, 3)  # the drives' clock draws (machine_clocks); the live tests hold out 4
 SECONDS = 2.5
 SKIP = 0.5  # s: the start (the host's first move from rest)
-F5_RPM = RPM_MAX  # the F5 speed field, as the live session's (host/machine.py)
+F5_RPM = RPM_BUILT  # the F5 speed field, as the live session's as built (host/machine.py; SP2_RPM_MAX's what-if moves the
+# live field, not this measurement: its ~330 RPM sweep never reaches the field)
 WINDOW = 200  # plant steps (20 ms)
 FILES = (ASSETS / "stewart.xml", ASSETS / "rig.json", ASSETS / "servo.json", materials.PATH)  # the plant's
 

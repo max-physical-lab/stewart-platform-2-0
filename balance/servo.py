@@ -52,7 +52,8 @@ def rpm_whatif() -> float | None:
     return x
 
 
-RPM_MAX = rpm_whatif() or 2500.0
+RPM_BUILT = 2500.0  # rpm_cap's at MACHINE_VDC, as built (tests/test_rpm_cap.py)
+RPM_MAX = rpm_whatif() or RPM_BUILT
 SERVO_JSON = Path(__file__).resolve().parent.parent / "web" / "assets" / "servo.json"
 
 
