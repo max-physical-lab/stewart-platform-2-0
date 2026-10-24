@@ -1,10 +1,11 @@
 """The Catch env's observation: a short history of what the host has (the actor's), then the privileged rest (critic).
 
-Actor (ACTOR = 70, physical units scaled to O(1)); nothing filtered, predicted or planned:
+Actor (ACTOR = 76, physical units scaled to O(1)); nothing filtered, predicted or planned:
   camera     the last H = 8 frames (rl/catchhost.py), newest last: the ball's decoded world point x/200, y/200,
              (z − plate top)/1000 (mm; through the host's belief of the plate, noisy), age/0.1 s (now − exposure stamp), 1
              (0: no frame yet)                                                                            40
   actions    the last A = 3 executed actions (a ∈ [−1, 1]⁶ after the shield), newest last              18
+  setpoint   the setpoint held now, (u − WAIT)/SPAN (the pose action's last; the rate action's integral)             6
   encoders   the latest reads' pose off the base / SPAN, each drive's read age / 20 ms (rl/encoder.py)   12
 The history is what lets the policy adapt: its e, μ, the hidden level, the camera's latency show only in how the frames
 move against its own actions (RMA/JuggleRL-style, no explicit system-ID head; arXiv 2509.24892, 2107.04034).
@@ -18,14 +19,14 @@ from __future__ import annotations
 import numpy as np
 
 H, A = 8, 3
-ACTOR = 5 * H + 6 * A + 12
+ACTOR = 5 * H + 6 * A + 6 + 12
 CRITIC = 29
 ENC_AGE = 0.02  # s
 
 
-def actor(o: np.ndarray, hist: np.ndarray, t_now: np.ndarray, acts: np.ndarray, enc_pose: np.ndarray, enc_age: np.ndarray,
+def actor(o: np.ndarray, hist: np.ndarray, t_now: np.ndarray, acts: np.ndarray, held: np.ndarray, enc_pose: np.ndarray, enc_age: np.ndarray,
           z0: float) -> None:
-    """o[:, :ACTOR]: hist (k, H, 8) [stamp, arrival, u, v, d, x, y, z] (arrival 0: empty); acts (k, A, 6); enc_pose (k, 6)
+    """o[:, :ACTOR]: hist (k, H, 8) [stamp, arrival, u, v, d, x, y, z] (arrival 0: empty); acts (k, A, 6); held (k, 6) the setpoint in SPANs off WAIT; enc_pose (k, 6)
     already in boxes; enc_age (k, 6) s; z0 the plate top's world z (mm)."""
     k = len(o)
     have = hist[:, :, 1] > 0
@@ -33,6 +34,8 @@ def actor(o: np.ndarray, hist: np.ndarray, t_now: np.ndarray, acts: np.ndarray, 
     o[:, :5 * H] = np.where(have[..., None], cam, 0).reshape(k, -1)
     o[:, 5 * H:5 * H + 6 * A] = acts.reshape(k, -1)
     c = 5 * H + 6 * A
+    o[:, c:c + 6] = held
+    c += 6
     o[:, c:c + 6], o[:, c + 6:c + 12] = enc_pose, enc_age / ENC_AGE
 
 

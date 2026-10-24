@@ -1,7 +1,7 @@
 """The Catch step's physics: the RL model (rl/model.py) stepped with the plant's own ball laws, per env, in numba.
 
 `mujoco.rollout` (rl/env.py's Balance step) has no hook between steps, so it cannot fire balance/impact.py's event
-map. Here every env owns an MjModel and MjData (a golf and a ping-pong pair, the one in play selected by `World.put`)
+map. Here every env owns an MjModel and MjData (a golf and a ping-pong pair, the one in play selected by `World.put_pair`)
 and one kernel runs the plant's step (balance/plant.py step_py) on them: balance/hit.py `before` (the contact spring
 for this approach, the sub-steps near the plate, the air: drag and Magnus), balance/impact.py `strike` (the Routh–
 Coulomb touchdown with μ and e_x; the plate takes the reaction as an applied wrench), `mj_step` called by symbol, and
@@ -140,12 +140,11 @@ def advance(tab, ns, U, hits, Bc, HB, center, span, st, fb_all):
     return st
 
 
-def consts(m: mujoco.MjModel, ball: Ball, law: dict) -> tuple[np.ndarray, np.ndarray]:
+def consts(m: mujoco.MjModel, ball: Ball, box: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """(B, HB) of balance/hit.py and impact.py for this model and ball, the plant's layout (balance/ballworld.py
     `_ball_world`) with the plate's free joint virtual (`virtual`: plate at 0, ball at 7 in qpos, plate at 0, ball at 6
     in qvel); the table far below (the plate is all there is)."""
     g, plate = m.geom("ball").id, m.body("plate").id
-    box = hit.bound(m, g, ball.radius, -1e3)
     rp = float(m.geom("plate").size[0])
     top = float(m.geom("plate").pos[2] + m.geom("plate").size[1])
     kd = 0.5 * AIR * ball.cd * math.pi * ball.radius ** 2
@@ -157,7 +156,6 @@ def consts(m: mujoco.MjModel, ball: Ball, law: dict) -> tuple[np.ndarray, np.nda
     b[impact.E], b[impact.MU], b[impact.EX], b[impact.KI] = ball.restitution, ball.mu, ball.ex, ball.k
     b[impact.IPOS:impact.IPOS + 3] = m.body_ipos[plate]
     hb = np.array([6, 7, g, m.body("ball").id, plate, 0, 0], np.int64)  # DOF QADR GEOM BODY PLATE PDOF PQADR
-    del law
     return b, hb
 
 
@@ -183,6 +181,7 @@ class World:
         self.law, self.B, self.substeps = law, B, substeps
         self.span = 1.0 / (law["rate"] * substeps)
         self.base = {n: RM.build({**law, "ball": n}, substeps=substeps, air=False) for n in balls}
+        self.box = {n: hit.bound(self.base[n], self.base[n].geom("ball").id, RM.ball_of({**law, "ball": n}).radius, -1e3) for n in balls}
         self.pairs = {n: [Pair(self.base[n], RM.ball_of({**law, "ball": n})) for _ in range(B)] for n in balls}
         self.tab = np.zeros((B, NT), np.int64)
         self.hits, self.Bc, self.HB = np.zeros((B, impact.NH)), np.zeros((B, impact.NB)), np.zeros((B, 7), np.int64)
@@ -205,7 +204,7 @@ class World:
         m.geom_condim[p.g] = impact.CONDIM
         unpark(m, ball)
         self.tab[e] = p.row
-        self.Bc[e], self.HB[e] = consts(m, ball, self.law)
+        self.Bc[e], self.HB[e] = consts(m, ball, self.box[name])
         h = self.hits[e]
         h[:] = 0.0
         h[:4] = CONTACT_W, 0.0, np.inf, 1.0

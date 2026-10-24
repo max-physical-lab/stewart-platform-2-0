@@ -6,8 +6,9 @@ on each crank → the plate's trajectory, plus the plant's limit meters), the ph
 with the plant's own ball laws: balance/hit.py air and contact spring, balance/impact.py strike), the camera's frames
 (expose3). Resets are vectorized where they can be.
 
-Action: a ∈ [−1, 1]⁶ → the pose setpoint WAIT + a·SPAN (x y z roll pitch yaw; the wait pose is Catch's, level, z_wait):
-the whole reachable stroke, not a box; first-order hold over the step. The shield (rl/shield.py) projects every host tick,
+Action: a ∈ [−1, 1]⁶, x y z roll pitch yaw; `action` "pose": the setpoint is WAIT + a·SPAN (the wait pose is Catch's, level, z_wait),
+the whole reachable stroke, not a box; "rate" (default): the held setpoint moves at a·RATE spans a second (clipped to the stroke): the
+same reach, with an exploring policy's jitter integrated, not asked of the drives at once. First-order hold over the step. The shield (rl/shield.py) projects every host tick,
 here as at deploy; the action the actor sees is the setpoint it asked, and the reward pays CLIP per unit moved. Non-finite
 actions raise. No rate limit, no slew: the drive model is the limit, and its limits (saturation, following error, the speed
 cap) end the episode when the plant's catching/trial.py would call the catch lost (`limits`).
@@ -46,6 +47,7 @@ from .shield import CONE_CAP, Shield
 POLICY_HZ = 100
 EPISODE = 4.0  # s after the release (catching/frontier.py DURATION)
 SPAN = np.array([120.0, 120.0, 63.0, CONE_CAP, CONE_CAP, 20.0])  # half-widths of the action about WAIT (mm, deg)
+RATE = 12.0  # SPANs per second at full rate action (the "rate" family): 0.12 SPAN a 100 Hz step: 14 mm, 7.6 mm, 1.35°
 SMOOTH, CLIP = 0.002, 0.002  # per step: × mean(Δa²); × the shield's moves per tick (mm-equivalent, mean over the step)
 LOST_GAP = -20.0  # mm: the ball this far under the plate's top plane is gone (off the rim, or through)
 
@@ -54,7 +56,7 @@ class CatchEnv(gym.vector.VectorEnv):
     metadata = {"autoreset_mode": AutoresetMode.SAME_STEP}
 
     def __init__(self, num_envs: int = 64, law: dict | None = None, dr: DRSpec = DRSpec(), seed: int = 0, nthread: int = 1,
-                 episode_s: float = EPISODE, throws=None, policy_hz: int = POLICY_HZ, hold: str = "foh", limits: str = "terminate",
+                 episode_s: float = EPISODE, throws=None, policy_hz: int = POLICY_HZ, hold: str = "foh", limits: str = "terminate", action: str = "rate",
                  shield: Shield | None = None, substeps: int = SUBSTEPS):
         import numba
 
@@ -66,6 +68,9 @@ class CatchEnv(gym.vector.VectorEnv):
         if self.per * policy_hz != lw["rate"]:
             raise ValueError(f"policy_hz {policy_hz} does not divide the host rate {lw['rate']}")
         self.hz, self.foh, self.limits = policy_hz, {"zoh": False, "foh": True}[hold], limits
+        if action not in ("pose", "rate"):
+            raise ValueError(f"action {action!r}: pose or rate")
+        self.action = action
         self.steps_max = int(round(episode_s * policy_hz))
         numba.set_num_threads(max(1, min(nthread, numba.config.NUMBA_NUM_THREADS)))  # pyright: ignore[reportPrivateImportUsage, reportAttributeAccessIssue]
         self.world = World(lw, B, balls=BALLS, substeps=substeps)
@@ -95,7 +100,7 @@ class CatchEnv(gym.vector.VectorEnv):
         self.ep = episode(dr, self.rng, B, len(self.draws))
         self.delays, self.rb = np.zeros((B, 6)), np.zeros(B)
         self.ball, self.ballobj, self.th_stage, self.th_vh = np.zeros(B, np.int64), [None] * B, np.zeros(B, np.int64), np.zeros(B)
-        self.sp, self.acts = np.tile(self.wait, (B, 1)), np.zeros((B, O.A, 6))
+        self.sp, self.acts, self.u = np.tile(self.wait, (B, 1)), np.zeros((B, O.A, 6)), np.tile(self.wait, (B, 1))
         self.ret, self.clip = np.zeros(B), np.zeros(B)
         self.prev_pos = np.zeros((B, 3))
         self.prof: dict | None = None
@@ -141,7 +146,7 @@ class CatchEnv(gym.vector.VectorEnv):
             S[j] = Sj
             self.world.set_state(e, S[j, 1:1 + 13], S[j, 1 + 13:])
         self.ring[idx] = self.wait
-        self.sp[idx] = self.wait
+        self.sp[idx], self.u[idx] = self.wait, self.wait
         self.fn[idx], self.hist[idx], self.tick0[idx], self.steps[idx] = 0, 0.0, 0, 0
         self.acts[idx], self.ret[idx], self.lim[idx], self.rlast[idx], self.ilast[idx] = 0.0, 0.0, 0.0, 0.0, 0
         self.nexp[idx] = self.rng.uniform(0, 1 / self.fps, k)
@@ -189,6 +194,9 @@ class CatchEnv(gym.vector.VectorEnv):
         if not np.isfinite(raw).all():
             raise ValueError(f"non-finite actions in envs {np.flatnonzero(~np.isfinite(raw).all(1)).tolist()}")
         a = np.clip(raw, -1.0, 1.0)
+        if self.action == "rate":  # the held setpoint moves at a·RATE spans a second, inside the stroke
+            self.u = np.clip(self.u + a * (RATE / self.hz) * SPAN, self.wait - SPAN, self.wait + SPAN)
+            return self.step_pose(self.u, a)
         return self.step_pose(self.wait + a * SPAN, a)
 
     def step_pose(self, poses: np.ndarray, a: np.ndarray | None = None):
@@ -199,6 +207,7 @@ class CatchEnv(gym.vector.VectorEnv):
         c = self.c
         if a is None:
             a = (poses - self.wait) / SPAN
+        self.u = np.array(poses)
         clip = np.zeros(B)
         catch_ticks(self.sp if self.foh else poses, poses, self.tick0, self.per, self.tick, self.ring, self.hist, self.fq, self.fn,
                     clip, *self.sargs)
@@ -263,7 +272,7 @@ class CatchEnv(gym.vector.VectorEnv):
         o = np.zeros((len(idx), O.ACTOR + O.CRITIC), np.float32)
         t_now = self.tick0[idx] * self.tick
         enc = self.enc.pose(idx, self.ep.level[idx]) / SPAN
-        O.actor(o, self.hist[idx], t_now, self.acts[idx], enc, self.enc.age(idx, t_now), self.z0)
+        O.actor(o, self.hist[idx], t_now, self.acts[idx], (self.u[idx] - self.wait) / SPAN, enc, self.enc.age(idx, t_now), self.z0)
         S = self.st[idx, -1] if self.steps[idx].any() else self._state(idx)
         plate = np.empty((len(idx), 6))
         plate[:, POSE_OF_JOINT] = S[:, 1:7] / SI[POSE_OF_JOINT]
