@@ -35,13 +35,13 @@ def _init(variant: str) -> None:
 
 
 def _ray(job):
-    return job, tr.ray(job[1])[0]
+    return job[0], tr.ray(job[1])[0]
 
 
 def run(variant: str, jobs: list, j: int) -> dict:
     t0, got = time.time(), {}
     with ProcessPoolExecutor(j, mp.get_context("spawn"), initializer=_init, initargs=(variant,)) as ex:
-        for (key, caps) in (r for r in ex.map(_ray, jobs, chunksize=1)):
+        for key, caps in ex.map(_ray, jobs, chunksize=1):
             got[key] = caps
     return {"rays": got, "seconds": round(time.time() - t0, 1)}
 
