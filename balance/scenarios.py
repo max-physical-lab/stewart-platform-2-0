@@ -36,6 +36,7 @@ from pathlib import Path
 
 import numpy as np
 
+from mech import gear
 from space.scene import stamp
 
 from .ball import BALLS
@@ -83,7 +84,7 @@ _LAG_LOCK = threading.Lock()  # the live session's thread and the /api/ runs' fi
 
 def lag(ball: str, servo: dict | None = None, j0: float | None = None) -> float:
     built = stamp()  # before the plant reads stewart.xml
-    key = (ball, built, json.dumps(servo, sort_keys=True), j0)
+    key = (ball, built, json.dumps(servo, sort_keys=True), j0, gear.stamp())
     with _LAG_LOCK:  # one fit per (ball, build, drive), whoever asks
         tau = _LAG.get(key)
         if tau is None:

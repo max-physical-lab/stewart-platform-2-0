@@ -33,6 +33,7 @@ from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
 from OCP.TopoDS import TopoDS
 from OCP.gp import gp_Ax2, gp_Dir, gp_Pln, gp_Pnt, gp_Trsf
 
+from .belt import open_belt
 from .catalog import slug
 from .features import cylinder_axes
 from .mass import solid_props
@@ -168,17 +169,6 @@ def _moved(p: Part, r: np.ndarray, t: np.ndarray, leg: int) -> Part:
         tr.Multiply(mirror)
     shape = BRepBuilderAPI_Transform(p.solid.wrapped, tr, True).Shape()
     return replace(p, idx=(ID_BASE + leg,) + p.idx, solid=Solid(TopoDS.Solid(shape)))
-
-
-def open_belt(z1: int, z2: int, pitch: float, center: float) -> dict:
-    """Open-belt geometry on the pitch circles: small-pulley wrap, teeth in
-    mesh, belt pitch length."""
-    r1, r2 = z1 * pitch / (2 * np.pi), z2 * pitch / (2 * np.pi)
-    phi = np.arcsin((r2 - r1) / center)
-    wrap = np.pi - 2 * phi
-    length = 2 * center * np.cos(phi) + np.pi * (r1 + r2) + 2 * phi * (r2 - r1)
-    return {"wrap_deg": float(np.degrees(wrap)), "teeth_in_mesh": float(z1 * wrap / (2 * np.pi)),
-            "belt_len_mm": float(length), "belt_teeth": float(length / pitch)}
 
 
 def analyze(parts: list[Part]) -> dict:

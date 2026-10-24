@@ -2,7 +2,7 @@
 
 - Heave speed cap V(z): every crank at SPEED_SHARE of the host's motor-speed cap
   (balance/servo.py RPM_MAX, 2500 RPM, the F5 speed field: K8's limit-cycle onset
-  scaled to the 24 V supply, less 5 %; balance/servo.py rpm_cap) through the 16:1 gearbox, divided by the steepest leg's |dq/dz| (IK
+  scaled to the 24 V supply, less 5 %; balance/servo.py rpm_cap) through the gearbox (16:1 as built; mech/gear.py), divided by the steepest leg's |dq/dz| (IK
   Jacobian, balance/kin.py), over the centre line's z range (motion_space.json
   home.heave, catching/heave.py: the R1 floor and the ceiling with the error;
   z_range: the planners' bounds, less the tracking error).
@@ -23,6 +23,7 @@ import numpy as np
 
 from balance.kin import CrankIK
 from host.machine import RPM_MAX
+from mech import gear
 from space.scene import stamp
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
@@ -58,7 +59,7 @@ def fresh() -> None:
 
 def crank_rate(rpm: float = RPM) -> float:
     rig, _ = assets()
-    return rpm * 2 * math.pi / 60 / rig["gearbox"]["ratio"]  # rad/s at the crank
+    return rpm * 2 * math.pi / 60 / gear.ratio(rig)  # rad/s at the crank (mech/gear.py: the ratio what-if)
 
 
 @lru_cache(maxsize=1)

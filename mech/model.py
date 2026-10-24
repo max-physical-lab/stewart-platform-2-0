@@ -20,6 +20,8 @@ import numpy as np
 
 from twin.materials import MATERIALS  # not twin.mass: that loads OCCT (OCP), 6 s in every fresh worker
 
+from . import gear
+
 KG_M3 = 1000  # per g/cm³
 PRINT = {"density": MATERIALS["print"]["density"] * KG_M3, "fill": MATERIALS["print"]["fill"]}
 G = 9.81  # m/s²
@@ -111,7 +113,7 @@ def gearbox(rig: dict, a: Assumed = ASSUMED) -> dict:
     axes: printed pulleys, belts as m·r² at their small pulley's pitch radius) and their
     crank-side inertia reflected through the stage losses (forward power flow):
     τ_crank = η·N·(τ_m − J·N·q̈)."""
-    gb = rig.get("gearbox")
+    gb = gear.spec(rig)  # rig.json's, or the ratio what-if's (mech/gear.py SP2_GEAR)
     if not gb:
         raise ValueError("rig.json has no gearbox (build with cad/full_gearbox.step)")
     s1, s2 = gb["stages"]

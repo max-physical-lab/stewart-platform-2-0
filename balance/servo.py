@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from collections import deque
 from pathlib import Path
 
@@ -36,7 +37,22 @@ MACHINE_VDC = 24.0  # V: the machine's SERVO42D supply (user, 2026-10-19); the b
 # The machine's motor-speed cap (RPM), its one owner: rpm_cap at MACHINE_VDC (K8's onset scaled with
 # the supply, less 5 %; tests/test_rpm_cap.py keeps it equal): the live session's F5 speed field,
 # Dynamics.rpm_max's default (host/machine.py, host/plan.py), mech.json's and the design studies' speed limit
-RPM_MAX = 2500.0
+RPM_ENV = "SP2_RPM_MAX"  # a what-if (RPM): the host's cap in place of rpm_cap's (docs/mechanics.md §4, the ratio lever)
+
+
+def rpm_whatif() -> float | None:
+    """The motor-speed cap SP2_RPM_MAX puts in force (within the F5 field), None as built: RPM_MAX and rpm_cap
+    both answer it, so every reader (the F5 speed field, Dynamics.rpm_max, the Catch planners' caps) agrees."""
+    v = os.environ.get(RPM_ENV, "").strip()
+    if not v:
+        return None
+    x = float(v)
+    if not 0 < x <= F5_RPM_MAX:
+        raise ValueError(f"{RPM_ENV}={v}: the F5 speed field is 0–{F5_RPM_MAX} RPM")
+    return x
+
+
+RPM_MAX = rpm_whatif() or 2500.0
 SERVO_JSON = Path(__file__).resolve().parent.parent / "web" / "assets" / "servo.json"
 
 
@@ -117,7 +133,9 @@ def smooth_rpm(p: dict, fixed: dict) -> float:
 
 def rpm_cap(p: dict, fixed: dict) -> float:
     """The host's motor-speed cap (RPM): 5 % under smooth_rpm, on a 100 RPM grid,
-    within the F5 speed field."""
+    within the F5 speed field (SP2_RPM_MAX's where it is set: rpm_whatif)."""
+    if (w := rpm_whatif()) is not None:
+        return w
     return float(min(F5_RPM_MAX, 100 * math.floor(0.95 * smooth_rpm(p, fixed) / 100)))
 
 

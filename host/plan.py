@@ -30,6 +30,7 @@ filter: host/streambudget.py.
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 
 import numpy as np
@@ -43,6 +44,7 @@ from .machine import ACC, RPM_MAX  # noqa: F401 (RPM_MAX re-exported:) the defau
 # Share of the fitted acceleration ceiling a plan may use; the rest is the
 # servo's feedback headroom (delays, leg-to-leg skew, model error).
 TORQUE_SHARE = 0.8
+CHATTER_ENV = "SP2_CHATTER"  # a what-if: the chatter term × this (default 1; docs/mechanics.md §4, the ratio lever)
 SAMPLES = 61  # along τ ∈ [0, 1]
 DU = 1e-3  # path-parameter step for dq/du, d²q/du²
 
@@ -78,11 +80,21 @@ def delivery_spread(rate: float) -> float:
     return spread()
 
 
+def chatter_scale() -> float:
+    """SP2_CHATTER's scale of the chatter term (1 as built): an attribution what-if, the budget's F5-step band
+    narrowed with the drive, the plant and everything else as they are."""
+    v = os.environ.get(CHATTER_ENV, "").strip()
+    x = float(v) if v else 1.0
+    if not x > 0:
+        raise ValueError(f"{CHATTER_ENV}={v}: want > 0")
+    return x
+
+
 def budget(dyn: Dynamics, rate: float) -> Budget:
     if not rate > 0:
         raise ValueError(f"the budget needs the host rate, got {rate}")
     N, eta, j0, servo = dyn.drive["ratio"], dyn.drive["efficiency"], dyn.j0, dyn.servo
-    chatter = servo["kv"] * servo["kp"] * N * (1 / rate + delivery_spread(rate)) / 2
+    chatter = servo["kv"] * servo["kp"] * N * (1 / rate + delivery_spread(rate)) / 2 * chatter_scale()
     return Budget(per_torque=1 / (eta * N * j0), chatter=chatter,
                   a_max=TORQUE_SHARE * servo["amax"], p_max=TORQUE_SHARE * _power(servo, dyn.rpm_max * RPM),
                   ratio=N, w_max=dyn.rpm_max * RPM / N)

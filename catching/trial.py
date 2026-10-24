@@ -169,7 +169,7 @@ def limits(log: Log, sent: list, p: Plant) -> dict:
     23° for longer than OVER_MS, a trip)."""
     t = np.array([s for s, _ in sent])
     q = np.array([x for _, x in sent])
-    ratio = p.rig["gearbox"]["ratio"]
+    ratio = p.ratio  # the drive the plant runs (mech/gear.py: the ratio what-if)
     rpm = (np.abs(np.diff(q, axis=0)) / np.diff(t)[:, None]).max() * ratio * 60 / (2 * np.pi) if t.size > 1 else 0.0
     load = np.array(log.load)
     dt = float(np.median(np.diff(log.array()[:, 0])))

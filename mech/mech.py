@@ -41,6 +41,7 @@ from space.limits import Limits
 from space.platform import Platform
 from space.scene import ASSETS, load_scene
 
+from . import gear
 from .bearings import bearings
 from .dynamics import SI, Dynamics, ReachBoundary
 from .model import mech_model
@@ -119,7 +120,7 @@ def mech_json(scene=None, rpm: float = RPM_MAX) -> dict:
     g_max = max(float(np.abs(s["g"]).max()) for s in S)
     zero = S[0]
     d_mech = np.diag(zero["Mmech"]).tolist()
-    st1, st2 = rig["gearbox"]["stages"]
+    st1, st2 = gear.spec(rig)["stages"]  # the built pulleys, or the ratio what-if's (mech/gear.py)
     rp = lambda st, z: z * st["pitch_mm"] * 1e-3 / (2 * math.pi)
     counts = 16384 * N0
     dq, Jx = 2 * math.pi / counts, np.linalg.inv(zero["Jq"])
