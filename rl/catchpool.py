@@ -1,7 +1,7 @@
 """A Catch vector env split over worker processes: each holds one batch env (rl/catchres.py ResEnv: its planners are per-env Python,
 so the batch's steps run in parallel only across processes). The pool looks like the batch env to its user (rl/sb3.py Vec): num_envs,
 the spaces, reset, step -> (obs, reward, terminated, truncated, info) with info's final_idx shifted to the pool's numbering and the
-episode records concatenated; `call(name, *args)` runs a method in every worker (the curriculum's stage: `set_stage`).
+episode records (and per-env `label`s) concatenated; `call(name, *args)` runs a method in every worker (the curriculum's stage: `set_stage`).
 """
 
 from __future__ import annotations
@@ -82,6 +82,8 @@ class Pool:
             info["final_obs"], info["final_idx"] = np.concatenate(fo), np.concatenate(fi)
         if eps:
             info["episode"] = {k: np.concatenate([e[k] for e in eps]) for k in eps[0]}
+        if all("label" in p[4] for p in parts):  # per env (rl/catchres.py imitate)
+            info["label"] = np.concatenate([p[4]["label"] for p in parts])
         return obs, rew, te, tr, info
 
     def call(self, name: str, *args) -> list:

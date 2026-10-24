@@ -99,9 +99,13 @@ class ResEnv(CatchEnv):
     """CatchEnv with the planner in the loop and a residual action (the module doc). Its observation is CatchEnv's with AUX appended
     to the actor's part (the critic's follows)."""
 
-    def __init__(self, num_envs: int = 16, **kw):
+    def __init__(self, num_envs: int = 16, imitate: bool = False, **kw):
+        """imitate: the actions are ignored; the plate follows the planner through the pure arm's rate action, a* = (p − u)/(RATE/hz·SPAN)
+        clipped, the planner's books its own poses (rl/catchplan.py, G1's), and info["label"] has a* (arm B's demonstrations,
+        rl/catchbc.py; how well that action family can follow the planner at all: the BC ceiling)."""
         kw.setdefault("action", "rate")
         super().__init__(num_envs=num_envs, **kw)
+        self.imitate = imitate
         import gymnasium as gym
 
         self.n_actor = O.ACTOR + AUX
@@ -123,6 +127,8 @@ class ResEnv(CatchEnv):
             raise ValueError(f"non-finite actions in envs {np.flatnonzero(~np.isfinite(raw).all(1)).tolist()}")
         a = np.clip(raw, -1.0, 1.0)
         B, per = self.num_envs, self.per
+        if self.imitate:
+            return self._imitate()
         d0 = self.d
         d1 = np.clip(d0 + a * (RATE / self.hz) * SPAN, -RES * SPAN, RES * SPAN)
         seq, p = np.empty((B, per, 6)), np.empty((B, 6))
@@ -137,6 +143,20 @@ class ResEnv(CatchEnv):
         self.p_last = p.copy()
         self.d = seq[:, -1] - p  # what the shield let through (anti-windup); after the hand-off the eased residual
         return self.step_pose(seq[:, -1], a, seq=seq)
+
+    def _imitate(self):
+        p = np.empty((self.num_envs, 6))
+        for j in range(self.per):
+            t = (self.tick0 + j) * self.tick
+            for e in range(self.num_envs):
+                p[e] = self.plan.pose(e, float(t[e]), self.fq[e], int(self.fn[e]))
+                self.plan.sent_pose(e, float(t[e]), p[e])
+        self.p_last = p.copy()
+        label = np.clip((p - self.u) / ((RATE / self.hz) * SPAN), -1.0, 1.0)
+        label[:, 5] = 0.0  # yaw locked
+        out = CatchEnv.step(self, label)
+        out[4]["label"] = label
+        return out
 
     def _obs(self, idx, pos=None) -> np.ndarray:
         idx = np.asarray(idx)

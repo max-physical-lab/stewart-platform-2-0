@@ -189,15 +189,15 @@ def project_one(pose, base, lim, zs, azs, ds, V, center, K, sel, lo, hi, G, ws, 
     for i in range(6):
         out[i] = pose[i]
     out[6] = 0.0
-    out[0] = min(max(out[0], lim[0]), lim[1])
-    out[1] = min(max(out[1], lim[2]), lim[3])
-    out[2] = min(max(out[2], lim[4]), lim[5])
-    out[5] = min(max(out[5], -lim[6]), lim[6])
     x, p1 = out[:6], ws[2]
-    if G[18][0] == 1:  # flag mode (a planner the plant runs unshielded): the joints reported, the pose left as it is (the box aside)
+    if G[18][0] == 1:  # flag mode (a planner the plant runs unshielded): the joints reported, the pose left as it is
         if not _fits(x, center, K, sel, lo, hi, G, ws):
             out[6] = 1.0
     else:
+        out[0] = min(max(out[0], lim[0]), lim[1])
+        out[1] = min(max(out[1], lim[2]), lim[3])
+        out[2] = min(max(out[2], lim[4]), lim[5])
+        out[5] = min(max(out[5], -lim[6]), lim[6])
         done = False
         for _ in range(PASSES):
             _cap_tilt(out, zs, azs, ds, V)
