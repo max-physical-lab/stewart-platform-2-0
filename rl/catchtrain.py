@@ -40,7 +40,7 @@ def make_env(a):
     if a.arm == "R":
         from .catchpool import Pool
 
-        return Pool(make_res, a.workers, {"n": a.envs, "stage": a.stage}, seed=a.seed)
+        return Pool(make_res, a.workers, {"n": a.envs, "stage": a.stage, "res": a.res}, seed=a.seed)
     from .catchenv import CatchEnv
     from .catchobs import ACTOR
 
@@ -81,7 +81,7 @@ def save(model, out: Path, a, tag: str = "") -> None:
     from .sb3 import actor_weights
 
     layers, act = actor_weights(model)
-    meta = {"arm": a.arm, "act": act, "n_actor": int(model.policy.mlp_extractor.n_actor), "steps": int(model.num_timesteps),
+    meta = {"arm": a.arm, "res": a.res, "act": act, "n_actor": int(model.policy.mlp_extractor.n_actor), "steps": int(model.num_timesteps),
             "layers": [[W.tolist(), b.tolist()] for W, b in layers]}
     (out / f"actor{tag}.json").write_text(json.dumps(meta))
     model.save(out / f"model{tag}.zip")
@@ -115,6 +115,7 @@ def main(argv=None) -> None:
     ap.add_argument("--pi", type=int, nargs="+", default=[256, 256])
     ap.add_argument("--vf", type=int, nargs="+", default=[256, 256])
     ap.add_argument("--bc", type=Path, default=None, help="B: rl/catchbc.py weights")
+    ap.add_argument("--res", choices=("rate", "ema"), default="rate", help="R: the residual's family (rl/catchres.py next_d)")
     ap.add_argument("--save-every", type=float, default=1e5)
     ap.add_argument("-o", "--out", type=Path, required=True)
     a = ap.parse_args(argv)

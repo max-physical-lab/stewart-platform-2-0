@@ -34,6 +34,20 @@ from .catchthrow import BALLS
 
 RES = 2.0  # SPANs: the residual's reach
 EASE = 0.1  # s: d to 0 after the hand-off
+TAU = 0.05  # s: the "ema" residual's time constant
+FAMILIES = ("rate", "ema")
+
+
+def next_d(d: np.ndarray, a: np.ndarray, family: str, hz: float) -> np.ndarray:
+    """The residual held after action a (SPAN units scaled to mm, deg). "rate": d += a·RATE/hz·SPAN, within ±RES·SPAN (an integrator:
+    a mean bias in a grows d without bound until the clip); "ema": d relaxes toward a·RES·SPAN with time constant TAU (a = 0 pulls d
+    back to the planner; the exploration's noise is low-passed, not integrated)."""
+    if family == "rate":
+        return np.clip(d + a * (RATE / hz) * SPAN, -RES * SPAN, RES * SPAN)
+    if family == "ema":
+        al = np.exp(-1.0 / (hz * TAU))
+        return al * d + (1.0 - al) * a * RES * SPAN
+    raise ValueError(f"residual family {family!r}: one of {FAMILIES}")
 AUX = 12
 
 
@@ -102,13 +116,13 @@ class ResEnv(CatchEnv):
     """CatchEnv with the planner in the loop and a residual action (the module doc). Its observation is CatchEnv's with AUX appended
     to the actor's part (the critic's follows)."""
 
-    def __init__(self, num_envs: int = 16, imitate: bool = False, **kw):
+    def __init__(self, num_envs: int = 16, imitate: bool = False, res: str = "rate", **kw):
         """imitate: the actions are ignored; the plate follows the planner through the pure arm's rate action, a* = (p − u)/(RATE/hz·SPAN)
         clipped, the planner's books its own poses (rl/catchplan.py, G1's), and info["label"] has a* (arm B's demonstrations,
         rl/catchbc.py; how well that action family can follow the planner at all: the BC ceiling)."""
         kw.setdefault("action", "rate")
         super().__init__(num_envs=num_envs, **kw)
-        self.imitate = imitate
+        self.imitate, self.res = imitate, res
         import gymnasium as gym
 
         self.n_actor = O.ACTOR + AUX
@@ -133,7 +147,7 @@ class ResEnv(CatchEnv):
         if self.imitate:
             return self._imitate()
         d0 = self.d
-        d1 = np.clip(d0 + a * (RATE / self.hz) * SPAN, -RES * SPAN, RES * SPAN)
+        d1 = next_d(d0, a, self.res, self.hz)
         seq, p = np.empty((B, per, 6)), np.empty((B, 6))
         for j in range(per):
             t = (self.tick0 + j) * self.tick

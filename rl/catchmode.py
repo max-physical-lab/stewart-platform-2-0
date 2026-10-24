@@ -23,8 +23,8 @@ import numpy as np
 from catching.steer import SteerCatch
 
 from . import catchobs as O, law as L
-from .catchenv import POLICY_HZ, RATE, SPAN
-from .catchres import EASE, RES
+from .catchenv import POLICY_HZ, SPAN
+from .catchres import EASE, next_d
 from .shield import Shield
 
 PER = 800 // POLICY_HZ  # host ticks per decision (the 800 Hz host, the actor at POLICY_HZ)
@@ -35,7 +35,7 @@ class Actor:
     def __init__(self, path: Path):
         d = json.loads(Path(path).read_text())
         self.layers = [(np.array(W), np.array(b)) for W, b in d["layers"]]
-        self.act, self.n_actor = d["act"], int(d["n_actor"])
+        self.act, self.n_actor, self.res = d["act"], int(d["n_actor"]), d.get("res", "rate")
 
     def __call__(self, x: np.ndarray) -> np.ndarray:
         x = x[: self.n_actor]
@@ -125,7 +125,7 @@ class _ResCatch(SteerCatch):
             a = self.actor(self._obs(t, host))
             self.acts[:-1], self.acts[-1] = self.acts[1:], a
             self.d0 = self.d
-            self.d1 = np.clip(self.d + a * (RATE / POLICY_HZ) * SPAN, -RES * SPAN, RES * SPAN)
+            self.d1 = next_d(self.d, a, self.actor.res, POLICY_HZ)
         w = 1.0
         if self.handed is not None:
             u = min(max((t - self.handed) / EASE, 0.0), 1.0)
