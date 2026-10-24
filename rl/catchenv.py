@@ -8,7 +8,8 @@ with the plant's own ball laws: balance/hit.py air and contact spring, balance/i
 
 Action: a ∈ [−1, 1]⁶, x y z roll pitch yaw; `action` "pose": the setpoint is WAIT + a·SPAN (the wait pose is Catch's, level, z_wait),
 the whole reachable stroke, not a box; "rate" (default): the held setpoint moves at a·RATE spans a second (clipped to the stroke): the
-same reach, with an exploring policy's jitter integrated, not asked of the drives at once. First-order hold over the step. The shield (rl/shield.py) projects every host tick,
+same reach, with an exploring policy's jitter integrated, not asked of the drives at once. With a `leak` (LEAK, 3/s) toward WAIT: an exploring policy's bias or jitter stays bounded (an integrator's walks off: its σ 0.01 white noise
+alone drops the ball in 27 % of stage 0's episodes, σ 0.03 in 89 %; with the leak σ 0.03 keeps 92 %); holding a pose costs a = leak·offset/RATE. First-order hold over the step. The shield (rl/shield.py) projects every host tick,
 here as at deploy; the action the actor sees is the setpoint it asked, and the reward pays CLIP per unit moved. Non-finite
 actions raise. No rate limit, no slew: the drive model is the limit, and its limits (saturation, following error, the speed
 cap) end the episode when the plant's catching/trial.py would call the catch lost (`limits`).
@@ -48,6 +49,7 @@ from .shield import CONE_CAP, Shield
 POLICY_HZ = 100
 EPISODE = 4.0  # s after the release (catching/frontier.py DURATION)
 SPAN = np.array([120.0, 120.0, 63.0, CONE_CAP, CONE_CAP, 20.0])  # half-widths of the action about WAIT (mm, deg)
+LEAK = 3.0  # 1/s: the rate action's held setpoint relaxes to WAIT with this rate (a bias b holds b·RATE/LEAK spans, not a ramp)
 RATE = 12.0  # SPANs per second at full rate action (the "rate" family): 0.12 SPAN a 100 Hz step: 14 mm, 7.6 mm, 1.35°
 SMOOTH, CLIP = 0.002, 0.002  # per step: × mean(Δa²); × the shield's moves per tick (mm-equivalent, mean over the step)
 LOST_GAP = -20.0  # mm: the ball this far under the plate's top plane is gone (off the rim, or through)
@@ -58,7 +60,7 @@ class CatchEnv(gym.vector.VectorEnv):
 
     def __init__(self, num_envs: int = 64, law: dict | None = None, dr: DRSpec = DRSpec(), seed: int = 0, nthread: int = 1,
                  episode_s: float = EPISODE, throws=None, policy_hz: int = POLICY_HZ, hold: str = "foh", limits: str = "terminate", action: str = "rate",
-                 shield: Shield | None = None, substeps: int = SUBSTEPS, alive: float = 0.0):
+                 shield: Shield | None = None, substeps: int = SUBSTEPS, alive: float = 0.0, leak: float = LEAK):
         import numba
 
         self.law = lw = L.load() if law is None else law
@@ -71,7 +73,7 @@ class CatchEnv(gym.vector.VectorEnv):
         self.hz, self.foh, self.limits = policy_hz, {"zoh": False, "foh": True}[hold], limits
         if action not in ("pose", "rate"):
             raise ValueError(f"action {action!r}: pose or rate")
-        self.action, self.alive = action, alive / int(round(episode_s * policy_hz))
+        self.action, self.alive, self.leak = action, alive / int(round(episode_s * policy_hz)), leak
         self.steps_max = int(round(episode_s * policy_hz))
         numba.set_num_threads(max(1, min(nthread, numba.config.NUMBA_NUM_THREADS)))  # pyright: ignore[reportPrivateImportUsage, reportAttributeAccessIssue]
         self.world = World(lw, B, balls=BALLS, substeps=substeps)
@@ -196,7 +198,8 @@ class CatchEnv(gym.vector.VectorEnv):
             raise ValueError(f"non-finite actions in envs {np.flatnonzero(~np.isfinite(raw).all(1)).tolist()}")
         a = np.clip(raw, -1.0, 1.0)
         if self.action == "rate":  # the held setpoint moves at a·RATE spans a second, inside the stroke
-            self.u = np.clip(self.u + a * (RATE / self.hz) * SPAN, self.wait - SPAN, self.wait + SPAN)
+            self.u = np.clip(self.wait + (self.u - self.wait) * (1.0 - self.leak / self.hz) + a * (RATE / self.hz) * SPAN,
+                             self.wait - SPAN, self.wait + SPAN)
             return self.step_pose(self.u, a)
         return self.step_pose(self.wait + a * SPAN, a)
 

@@ -123,3 +123,17 @@ def test_limit_meters_trip_on_a_violent_policy_and_not_a_calm_one():
     for k in range(60):
         env.step(np.sign(rng.uniform(-1, 1, (8, 6))) * (k % 2 * 2 - 1))
     assert env.lim[:, [FL_VSAT, FL_VOVER, FL_VRPM]].sum() > 0
+
+
+def test_rate_leak_and_alive():
+    env = _env(2, leak=3.0, alive=1.0)
+    env.reset(seed=0)
+    bias = np.zeros((2, 6))
+    bias[:, 0] = 0.1  # x
+    r = 0.0
+    for _ in range(60):
+        _, r, te, _, _ = env.step(bias)
+        assert not te.any()
+    held = (env.u[:, 0] - env.wait[0]) / 120.0
+    assert np.allclose(held, 0.1 * 12.0 / 3.0 * (1 - (1 - 3.0 / 100) ** 60), atol=1e-6)  # the leaky integrator's closed form, a bound not a ramp
+    assert held[0] < 0.4 and np.allclose(r, 1.0 / 400, atol=1e-4)  # alive/steps while in play

@@ -68,3 +68,12 @@
 - 用乘積盒近似並聯機構的工作空間。
 - 在還沒校準的模型上追 2–5 mm（J0 是假設、伺服只驗到 5 Hz、E 未含實機歸零殘差）。
 - 探索期就跑完整的蓋章鏈（擬合 → SHRINK → 重標 10k 關，3–4 h）：先用便宜檢查篩方向。
+
+## G1：Catch 環境（`claude/catch-rl-g1`，2026-10-24）
+
+`rl/catchenv.py`（Gymnasium 向量環境）：全 6-D 姿態、800 Hz 主機 tick、真實驅動模型（`catchdrive.py`，Vcap 2500 RPM）、plant 的撞擊映射（`balance/impact.py strike`，`catchphys.py`）、每 tick 的盾（`shield.py`，錐上限 `CONE_CAP` 11.27°，`Envelope` 一行換成 `home.tilt`）、相機畫面歷史（`catchhost.py`）、拋球 draw 與 vh 課程（`catchthrow.py`）、DR 含 e、μ、e_x、level、latency、雜訊。動作預設 `rate`（持有的設定點以 a·RATE 移動，LEAK 3/s 洩回 WAIT）。獎勵 = 終點球在板上（同 `catching/trial.py`）− 小平滑項；`alive` 為選用的逐步存活獎勵（預設 0）。
+
+- **G1 保真**（`rl/catchfid.py`；planner 當 policy vs 完整 plant，448 組配對，vh 500/1000 ψ180 兩種球）：一致率 82.8 %（plant 自己換種子 85.5 %）；接住率 plant 44.4 % vs env 54.5 %，差 +10.0 [+6.5, +13.8]。plant 沒踩驅動極限的 344 組：一致 88.7 %（自比 88.1 %），接住 57.8 vs 59.9（+2.0 [−1.5, +5.5]），即在 plant 自身雜訊內。差距全在 plant 踩極限（飽和／追隨）的 104 組：env 從不因極限終止（0/448 vs plant 23 %）。降低 kp ×2.5、ceiling ×0.5 都不產生極限命中：縮減驅動在 planner 指令下不飽和。**未解**；首要假設是 plant 的 F5 匯流排量化／階梯式目標（env 以 FOH 平滑設定點每 tick 餵每顆驅動）。在補上之前，env 的極限計是樂觀的（vh 500 高估 +17 點）。
+- **吞吐**（`rl/catchbench.py`，`SP2_LOCAL=1 sh tools/rtf.sh`，機器非安靜：負載 6.8／4 P 核，與 `rl.bench` 同條件）：1 執行緒 123.7 µs／env-step（256 環境）、110.3 µs（1024），4 執行緒 55.4／48.0 µs（18.1k／20.8k 步/s）；Balance `rl.bench` 89.8／79.5 µs、4 執行緒 41.7／30.9 µs。Catch ≈ 1.4× Balance（物理段 80–86 vs 58–61 µs）。
+- **盾安全測試**（`tests/test_shield.py`）：隨機與對抗動作皆出在證明區內；`tests/test_catch_env.py`：契約、決定性、撞擊對 Routh、驅動計。
+- **PPO 煙霧**（`rl/catchsmoke.py`，stage 0）：零動作 100 %、均勻隨機 0 %、PPO 初始（零頭）87 %、訓練數分鐘後 ≈ 0 %。堆疊本身在合成目標上會學；stage 0 是刀口式平衡（持續 0.1° 傾斜 4 s 內球滾出），Adam 步雜訊就毀掉零均值策略。不是管線 bug；需長訓練或以 planner 行為複製初始化（G2 設計項）。

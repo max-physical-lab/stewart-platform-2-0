@@ -118,6 +118,8 @@ def report(plant: list[dict], env: list[dict], plant2: list[dict] | None = None)
         if key(r["c"]) in e:
             groups.setdefault((r["c"]["ball"], r["c"]["vh"]), []).append(r)
     groups["all"] = [r for g in list(groups.values()) for r in g]
+    groups["plant: no limit hit"] = [r for r in groups["all"] if not r["why"]]  # where the plant's drives held: the env's drive is not in question
+    groups["plant: limit hit"] = [r for r in groups["all"] if r["why"]]  # saturation / following / speed / trip: the plant's `lost` there
     p2 = {key(r["c"]): r for r in plant2} if plant2 else {}
     for g, rs in groups.items():
         p = np.array([not r["lost"] for r in rs])
