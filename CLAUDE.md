@@ -101,6 +101,7 @@
 - numba 核心不用 `@`、不在迴圈配置小陣列；coal 不釋放 GIL，平行用行程；核心模組先呼叫 `fresh(__file__)`（`source/jitcache.py`）。
 - 改寫判定鏈成 numba 時，連加法的結合順序都照抄。
 - 重現 numpy 的位元要照 numpy 實際的做法（fma 鏈、跨步 view、sincos 併呼叫）不是照字面。
+- `CrankIK.forward` 的 chord 讓結果在 tol 內依呼叫歷史而變：要跨行程逐位元一致（tick 對 worker）用 `chord=False`（[#](docs/pitfalls.md#fk-chord-history)）。
 
 **[MuJoCo 與 plant](docs/pitfalls.md#mujoco)**
 - 物理模型不含 visual meshes：group 2 幾何從 `plant.visual` 拿，別加回。

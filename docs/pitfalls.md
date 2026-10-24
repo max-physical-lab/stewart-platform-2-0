@@ -101,6 +101,9 @@
 <a id="numba-numpy-bits"></a>
 - **numba 重現 numpy 的位元要照 numpy 實際的做法，不是照原始碼的字面**（`balance/kinkernel.py`，`tests/test_kin_kernel.py` 守住）：`R @ c`（3×3·3）是逐項捨入的 (p0+p1)+p2；`A @ R.T`（BLAS dgemm）是沿 k 的 fma 鏈 fma(a2,b2,fma(a1,b1,a0·b0))；`einsum('ij,ij->i')` 三欄是 fma(a2,b2,a0·b0)+a1·b1；三元素的 `a @ b`（ddot）與 `np.linalg.norm` 在連續陣列上是 (p0+p1)+p2（norm 再開根號），**有一邊是跨步的 view（如 `R[:, 2]`）時 Accelerate 改成 (p0+p2)+p1**，`-R[:, 2]` 是新的連續陣列又回到前者（`balance/camkernel.py`，`tests/test_camkernel.py`）；numba 沒有 fma，用 `llvm.fma` intrinsic（不開 fastmath，LLVM 只融合帶 contract 旗標的）。**LLVM 會把同一個值的 sin(x)、cos(x) 併成 Darwin 的 `__sincos_stret`，sin 在 0.35 % 的引數上差 1 ulp**；cos 的引數寫成 `x + 0.0`（對 LLVM 是另一個值，cos 是偶函數，零的符號無妨）讓兩個呼叫分開。sin/cos/atan2/acos/hypot/sqrt 與 `np.linalg.solve`（6×6，dgesv）numba 與 numpy 逐位元相同（各 ≥ 3 M 取樣）。cached 的核心 `inspect_asm` 回空字串，檢查組語要用不快取的副本編譯。
 
+<a id="fk-chord-history"></a>
+- **`CrankIK.forward` 的結果在 tol 內依呼叫歷史而變**：chord 法用的是 ik 上一次 Newton 的 Jacobian（`_fk_J`），所以同一個 (q, guess) 在不同的 FK 歷史下收斂到差 ~1e-10 的點。tick 執行緒的 ik 和 planner worker 裡的副本歷史不同，Return 的水平擬合（`host/level.py`）因此 proc 與 tick 在第 10 位不同（同一台機器也一樣，不是跨平台）：要跨行程逐位元一致的呼叫用 `forward(..., chord=False)`（Newton，只依 q 與 guess；`tests/test_return_offtick.py`）。
+
 <a id="mujoco"></a>
 ## MuJoCo 與 plant
 
