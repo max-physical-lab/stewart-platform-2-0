@@ -268,7 +268,7 @@ def physics(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, cd
     spring, sub-steps and air (balance/hit.py), its impacts (balance/impact.py: fb[9:15] the plate's share), the gate,
     mj_step; then the multi-rate bookkeeping. dt: the
     plant's DT (tstep's value between steps), ball: it has one, ratio: the gear's N."""
-    k = 1
+    k, fired = 1, False
     if ball:  # balance/hit.py: the contact spring for this approach, sub-steps near the machine, the air
         k = hit.before(hits, qpos, qvel, xpos, xmat, solref, gct, bct, B, HB, PXG, PXB, span, push, fb)
         xfrc[HB[hit.BODY], 0], xfrc[HB[hit.BODY], 1], xfrc[HB[hit.BODY], 2] = fb[0], fb[1], fb[2]
@@ -285,13 +285,16 @@ def physics(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, cd
             gate.update(m, d, qpos, s, margin, margin0, thr, shut, p1, p2, pg, geom, gr, gj, gv, jt, ja, qprev,
                         dist, acc, gstate, due, turn, shift, Dg, stats)
         _mj_step(m, d)
-        if fired:  # the plate's reaction was this step's only
-            for c in range(6):
-                xplate[c] -= fb[9 + c]
+        if fired and j < k - 1:  # the plate's reaction was this step's only
+            impact.unload(xplate, fb)
     if k > 1 or coarse:
         tstep[0] = dt
     if ball:
         hit.after(hits, qpos, qvel, B, HB, span, fb, grav)
     if MI[ON]:
         MI[NMJ] += k
+        # the last step's reaction stays on the plate through `after`: the bias (qacc), XREF and A's refresh then
+        # all see the load that step had (the bias with it and A without made a bogus MA within the impact's window)
         after(m, d, MI, MF, MV, MA, MW, qacc, qpos, qvel, ctrl, qfrc, xplate, dof, adr, ratio, s * dt)
+    if fired:
+        impact.unload(xplate, fb)
