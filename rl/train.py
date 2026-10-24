@@ -32,6 +32,7 @@ import torch as th
 from . import diag, law as L
 from .bank import OUT as BANK, load as load_bank
 from .env import PoseEnv
+from .obs import ACTOR as OBS_ACTOR
 from .disturb import FAMILIES
 from .frontier import BINS, EVAL_PER_CELL, HELD_OUT, RES_LQR, evalset, report, run as frontier_run
 from .overlap import AdaptiveLR, LinearLR, OverlapPPO
@@ -209,7 +210,7 @@ def main(argv=None) -> None:
                            learning_rate=cfg["lr"], gamma=cfg["gamma"], gae_lambda=cfg["gae_lambda"], clip_range=cfg["clip"],
                            ent_coef=cfg["ent_coef"], vf_coef=0.5, max_grad_norm=0.5, seed=cfg["seed"], verbose=0, device=cfg["device"],
                            use_sde=cfg.get("use_sde", False), sde_sample_freq=cfg.get("sde_freq", -1),
-                           policy_kwargs={"log_std_init": cfg["log_std_init"], "act": cfg["act"], "pi": cfg["pi"], "vf": cfg["vf"]})
+                           policy_kwargs={"log_std_init": cfg["log_std_init"], "act": cfg["act"], "pi": cfg["pi"], "vf": cfg["vf"], "n_actor": OBS_ACTOR})
     if ck is None and cfg.get("action") in ("res", "res_aw"):  # the residual starts at the LQR (rl/residual.py)
         zero_head(model.policy)
     model.std_floor, model.std_anneal = cfg.get("std_floor"), cfg.get("std_anneal")

@@ -8,7 +8,7 @@ import pytest
 
 from catching.machine import wait_z
 from rl.shield import CONE_CAP, Envelope, Shield
-from rl.shieldkern import cap_at, joints_ok, lean, legs_ok
+from rl.shieldkern import cap_at, cap_under, joints_ok, lean, legs_ok
 
 LAW = json.loads((Path(__file__).parent / "rl_law.json").read_text())
 TOL = 1e-6
@@ -60,7 +60,7 @@ def test_adversarial_corners_and_edges(shield):
 
 def test_projection_is_idempotent_and_leaves_inside_alone(shield):
     rng = np.random.default_rng(1)
-    p = shield.base + rng.uniform(-1, 1, (4000, 6)) * [10, 10, 10, 2, 2, 3]
+    p = shield.base + rng.uniform(-1, 1, (4000, 6)) * [10, 10, 10, 2, 2, 0]
     out, clip = shield.project(p)
     assert np.allclose(out, p) and (clip == 0).all()  # a small stroke about the wait pose is inside (home.tilt certifies less the further off the axis: at 30 mm / 4° 15 % are not)
     p = shield.base + rng.uniform(-1, 1, (4000, 6)) * [200, 200, 100, 20, 20, 40]
@@ -71,8 +71,7 @@ def test_projection_is_idempotent_and_leaves_inside_alone(shield):
 
 def test_the_envelope_is_one_interface(shield):
     """A table of another cap is a drop-in (home.tilt's layout): the same kernel, the tilt held to it."""
-    env = Envelope(np.array([-18.0, 88.0]), np.array([0.0, 180.0]), np.array([0.0, 200.0]), np.full((2, 2, 2, 4), 3.0))
-    sh = Shield(shield.base, env)
+    sh = Shield(shield.base, Envelope.cone(3.0))
     q = np.tile(shield.base, (50, 1))
     q[:, 3] = np.linspace(0, 10, 50)
     out, _ = sh.project(q)
@@ -93,7 +92,7 @@ def test_env_ticks_keep_every_setpoint_inside():
         env.step(a)
         recent = env.ring[np.arange(16)[:, None], (env.tick0[:, None] - 1 - np.arange(env.per)[None]) % RING]
         _inside(env.shield, recent.reshape(-1, 6))
-    assert SPAN[3] >= CONE_CAP
+    assert SPAN[3] == SPAN[4] == 8.0  # home.tilt's ceiling (the cone's 11.27° is at home exactly)
 
 
 def test_rod_joint_stop_and_flag_mode(shield):
@@ -132,7 +131,7 @@ def _ref_cap(env: Envelope, p: np.ndarray) -> float:
 
 def test_home_tilt_between_nodes_above_home_and_at_home(shield):
     """Poses between the grid's nodes and above home (z > 30): the tilt out is within the least of the bracketing nodes and sectors, and
-    within 8° anywhere but the certified home pose itself (a 1 µm step off it is the table's again)."""
+    within 8° everywhere, the certified home pose included (the shield's cap never reads the cone's point exception)."""
     rng = np.random.default_rng(3)
     n = 6000
     p = np.column_stack([rng.uniform(-40, 40, n), rng.uniform(-40, 40, n), rng.uniform(26, 85, n), rng.uniform(-12, 12, (n, 2)),
@@ -144,8 +143,52 @@ def test_home_tilt_between_nodes_above_home_and_at_home(shield):
     assert (th <= ref + TOL).all() and (th <= 8.0 + TOL).all(), float((th - ref).max())
     assert 0.05 < (ref > 0).mean() and (th > 0.5).mean() > 0.02  # not vacuous: the table lets some tilt through and binds on others
     home = shield.env.hm[:3]
-    at = np.array([[*home, 9.0, 0.0, 0.0]])
-    assert np.allclose(shield.project(at)[0], at)  # exactly home: Balance's cone (11.27°)
-    off = at.copy()
-    off[0, 0] += 1e-3
-    assert lean(*shield.project(off)[0][0, 3:5])[0] <= 8.0 + TOL
+    at = np.array([[*home, 9.0, 0.0, 0.0]])  # exactly home the table reads Balance's cone (11.27°); the shield's continuous cap does not:
+    assert lean(*shield.project(at)[0][0, 3:5])[0] <= 8.0 + TOL  # a point exception is a cliff (rl/shieldkern.py cap_under)
+
+
+def test_no_pose_past_its_cap_after_the_joint_pull(shield):
+    """400k random in-box poses (the G1 review's probe: 62 came out past the cap, by up to 5.35°, when a joint pull moved x, y, z): the cap
+    and the joints alternate until both hold."""
+    rng = np.random.default_rng(0)
+    n = 400000
+    z = shield.base[2]
+    p = np.column_stack([rng.uniform(-120, 120, (n, 2)), rng.uniform(z - 63, z + 63, n), rng.uniform(-11.27, 11.27, (n, 2)), rng.uniform(-20, 20, n)])
+    out, _ = shield.project(p)
+    th, phi = np.array([lean(*q[3:5]) for q in out]).T
+    caps = np.array([cap_at(q[0], q[1], q[2], f, *shield.env.args()) for q, f in zip(out, phi)])
+    assert (th <= caps + TOL).all(), float((th - caps).max())
+    assert (out[:, 5] == 0.0).all()  # yaw locked: home.tilt is certified at yaw 0
+    _inside(shield, out[::40])
+
+
+def test_the_enforced_cap_is_conservative(shield):
+    """cap_under ≤ the table's least-of-brackets cap everywhere: random points, node and cell borders, sector borders ± SECTOR_TOL."""
+    e = shield.env
+    rng = np.random.default_rng(5)
+    n = 200000
+    z = np.where(rng.uniform(size=n) < 0.3, rng.choice(e.zs, n) + rng.choice([-1e-9, 0.0, 1e-9], n), rng.uniform(-20, 90, n))
+    d = np.where(rng.uniform(size=n) < 0.3, rng.choice(e.ds, n) + rng.choice([-1e-9, 0.0, 1e-9], n), rng.uniform(0, 150, n))
+    az = np.where(rng.uniform(size=n) < 0.3, np.radians(rng.choice(e.azs, n)), rng.uniform(0, 2 * np.pi, n))
+    S = e.cap.shape[3]
+    phi = np.where(rng.uniform(size=n) < 0.5, rng.integers(S, size=n) * 2 * np.pi / S + np.radians(rng.uniform(-1.5, 1.5, n)), rng.uniform(-np.pi, np.pi, n))
+    x, y = np.abs(d) * np.cos(az), np.abs(d) * np.sin(az)
+    for i in range(n):
+        u = cap_under(x[i], y[i], z[i], phi[i], e.zs, e.azs, e.ds, shield.V)
+        assert u <= cap_at(x[i], y[i], z[i], phi[i], *e.args()) + 1e-9, (x[i], y[i], z[i], phi[i])
+
+
+def test_the_projection_is_continuous(shield):
+    """Along random straight paths through the box the projected pose moves by a bounded multiple of the input's step (the old cap's cliffs:
+    a 0.0006° input step gave a 1.99° tilt step, ~1600°/s at a 100 Hz policy's pace)."""
+    rng = np.random.default_rng(6)
+    z = shield.base[2]
+    worst = 0.0
+    for _ in range(60):
+        a, b = (np.r_[rng.uniform(-120, 120, 2), rng.uniform(z - 63, z + 63, 1), rng.uniform(-11, 11, 2), 0.0] for _ in range(2))
+        ts = np.linspace(0, 1, 4001)
+        o, _ = shield.project(a + ts[:, None] * (b - a))
+        tilt = np.array([lean(*q[3:5])[0] for q in o])
+        step = np.linalg.norm((b - a) / np.r_[1, 1, 1, 0.1, 0.1, 1]) / 4000  # mm and 0.1° per mm
+        worst = max(worst, np.abs(np.diff(tilt)).max() / step, np.abs(np.diff(o[:, :3], axis=0)).max() / step)
+    assert worst < 20.0, worst

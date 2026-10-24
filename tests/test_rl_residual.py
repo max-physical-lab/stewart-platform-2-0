@@ -10,6 +10,7 @@ import pytest
 
 from rl.dr import DRSpec
 from rl.env import PoseEnv
+from rl.obs import ACTOR as OBS_ACTOR
 from rl.region import box, unit
 from rl.residual import RES_SCALE, Residual, balancer, compose
 from rl.teacher import Fixed
@@ -73,7 +74,7 @@ def test_a_fresh_residual_actor_plays_the_lqr_exactly():
     from rl.sb3 import AsymPolicy, actor_weights, zero_head
 
     a, b = env(4, dr=True, seed=3), env(4, dr=True, seed=3)
-    p = AsymPolicy(a.single_observation_space, a.single_action_space, lambda _: 3e-4, pi=(32, 32), vf=(32, 32),
+    p = AsymPolicy(a.single_observation_space, a.single_action_space, lambda _: 3e-4, n_actor=OBS_ACTOR, pi=(32, 32), vf=(32, 32),
                    log_std_init=float(np.log(0.05)))
     zero_head(p)
     act = Actor(*actor_weights(SimpleNamespace(policy=p)), law=LAW["inputs"], action="res", hold="foh", enc=False)
@@ -134,7 +135,7 @@ def test_the_critic_warms_up_with_the_actor_frozen():
     th.manual_seed(0)
     vec = Vec(env(4))
     m = OverlapPPO(AsymPolicy, vec, n_steps=8, batch_size=16, n_epochs=2, learning_rate=1e-3, seed=0, device="cpu",
-                   policy_kwargs={"pi": (16, 16), "vf": (16, 16), "log_std_init": float(np.log(0.05))})
+                   policy_kwargs={"pi": (16, 16), "vf": (16, 16), "log_std_init": float(np.log(0.05)), "n_actor": OBS_ACTOR})
     zero_head(m.policy)
     m.critic_warmup = 1e9
     pi0 = [x.detach().clone() for x in actor_params(m.policy)]

@@ -131,4 +131,4 @@ def test_a_removed_arms_setting_is_refused_and_its_off_value_still_loads():
         with pytest.raises(ValueError, match="removed"):
             resolve("oscar", bad)
     with pytest.raises(ValueError, match="std_head"):
-        AsymPolicy.__init__(object.__new__(AsymPolicy), std_head=True)
+        AsymPolicy.__init__(object.__new__(AsymPolicy), n_actor=1, std_head=True)

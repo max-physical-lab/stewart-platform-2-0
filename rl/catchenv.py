@@ -6,18 +6,16 @@ on each crank → the plate's trajectory, plus the plant's limit meters), the ph
 with the plant's own ball laws: balance/hit.py air and contact spring, balance/impact.py strike), the camera's frames
 (expose3). Resets are vectorized where they can be.
 
-Action: a ∈ [−1, 1]⁶, x y z roll pitch yaw; `action` "pose": the setpoint is WAIT + a·SPAN (the wait pose is Catch's, level, z_wait),
-the whole reachable stroke, not a box; "rate" (default): the held setpoint moves at a·RATE spans a second (clipped to the stroke): the
-same reach, with an exploring policy's jitter integrated, not asked of the drives at once. With a `leak` (LEAK, 1/s; off) toward WAIT the held setpoint's bias or jitter would stay bounded; holding a pose then costs a = leak·offset/RATE. First-order hold over the step. The shield (rl/shield.py) projects every host tick,
-here as at deploy; the action the actor sees is the setpoint it asked, and the reward pays CLIP per unit moved. Non-finite
-actions raise. No rate limit, no slew: the drive model is the limit, and its limits (saturation, following error, the speed
-cap) end the episode when the plant's catching/trial.py would call the catch lost (`limits`).
-Episode: the ball let go at the throw's start (rl/catchthrow.py), the plate waiting at WAIT (its hidden level error on
-top), EPISODE s, or until the ball is at rest on the plate (CAPTURE_*: what Catch hands off to Balance on; the LQR owns the balance
-from there). Reward: 1 when it ends with the ball on the plate (the plant's `lost`: not past the rim, not under the
-plate, no limit broken), plus `alive`/steps for each step the ball is still in play (default 0: the bare terminal reward gives an
-exploring policy nothing to follow when its noise alone drops the ball: rl/catchsmoke.py), and, with `penalty` > 0 (default 0: ablation, rl/catchsmoke.py), minus SMOOTH·mean(Δa²) and CLIP·(the shield's moves): nothing else. A lost ball or a broken limit
-ends the episode (terminated, reward 0). Observation: rl/catchobs.py (actor, then critic).
+Action: a ∈ [−1, 1]⁶, x y z roll pitch yaw (yaw locked at 0 by the shield); `action` "pose": the setpoint is WAIT + a·SPAN; "rate"
+(default): the held setpoint moves at a·RATE spans a second, clipped to the stroke and projected by the shield (anti-windup), so an
+exploring policy's jitter is integrated, not asked of the drives at once (`leak` toward WAIT: off, rl/catchsmoke.py). First-order hold
+over the step. The shield (rl/shield.py) projects every host tick, here as at deploy. Non-finite actions raise. No rate limit, no
+slew: the drive model is the limit, and its limits (saturation, following error, the speed cap) end the episode (`limits`).
+Episode: the ball let go at the throw's start (rl/catchthrow.py), the plate waiting at WAIT (its hidden level error on top), EPISODE
+s, or until the ball is at rest on the plate for CAPTURE_S (catching/trial.py's rest: within REST_GAP of the plate, REST_R of the
+balancer's target, its speed over REST_AVG below REST_V; Catch hands off to Balance there). Reward: 1 when it ends caught (at rest;
+at the time limit at rest too, or with `capture` off on the plate: the plant's `lost`), nothing else by default (`alive`, `penalty`:
+ablations, rl/catchsmoke.py). A lost ball or a broken limit ends the episode (reward 0). Observation: rl/catchobs.py.
 """
 
 from __future__ import annotations
@@ -31,6 +29,8 @@ from gymnasium.vector import AutoresetMode
 
 from balance.ball import BALLS as NOMINAL
 from catching.machine import wait_z
+from balance.control import ControlSpec
+from catching.trial import REST_AVG, REST_GAP, REST_R, REST_V
 from host.machine import RPM_MAX
 
 from . import catchobs as O, law as L
@@ -44,16 +44,18 @@ from .dr import DRSpec, episode, physics
 from .encoder import Encoders
 from .kernels import truth
 from .model import POSE_OF_JOINT, SI, SUBSTEPS, ball_of, start_state
-from .shield import CONE_CAP, Shield
+from .shield import Shield
 
 POLICY_HZ = 100
 EPISODE = 4.0  # s after the release (catching/frontier.py DURATION)
-SPAN = np.array([120.0, 120.0, 63.0, CONE_CAP, CONE_CAP, 20.0])  # half-widths of the action about WAIT (mm, deg)
+SPAN = np.array([120.0, 120.0, 63.0, 8.0, 8.0, 20.0])  # half-widths of the action about WAIT (mm, deg): the tilt's, home.tilt's 8° ceiling
+# (the cone's 11.27° only at home exactly, not on the way); yaw is locked at 0 by the shield (its row kept: the action stays 6-D)
 LEAK = 0.0  # 1/s: the rate action's held setpoint relaxes to WAIT with this rate (a bias b holds b·RATE/LEAK spans, not a ramp). Off: in
 # rl/catchsmoke.py's ablation (stage 1, 3 seeds) a leak of 3/s collapsed PPO to 0 % in every seed it was run, a pure integrator did not (2 of 3)
 RATE = 12.0  # SPANs per second at full rate action (the "rate" family): 0.12 SPAN a 100 Hz step: 14 mm, 7.6 mm, 1.35°
 SMOOTH, CLIP = 2e-5, 2e-5  # (at 2e-3 the cost of a clipped step outweighs a success's 1 over a ~100-step episode: PPO learns to end it, return −0.5)  # per step: × mean(Δa²); × the shield's moves per tick (mm-equivalent, mean over the step)
-CAPTURE_GAP, CAPTURE_V, CAPTURE_S = 2.0, 50.0, 0.1  # mm above the plate, mm/s on it, s held: the ball at rest (catching/trial.py REST_*; the host then hands off to Balance)
+CAPTURE_S = 0.1  # s the ball stays at rest (catching/trial.py REST_*: on the plate within REST_GAP, within REST_R of the balancer's
+# target, its speed on the plate over the last REST_AVG below REST_V) before the episode ends there (the host then hands off to Balance)
 LOST_GAP = -20.0  # mm: the ball this far under the plate's top plane is gone (off the rim, or through)
 
 
@@ -95,8 +97,11 @@ class CatchEnv(gym.vector.VectorEnv):
         self.enc = Encoders(B, 1.0 / policy_hz, self.c["n_gear"], self.jx, SI)
         self.m_pose = np.asarray(lw["inertia"], float)
         sh = shield or Shield(self.wait)
-        self.shield, self.sargs = sh, (sh.base, sh.lim, *sh.env.args(), sh.center, sh.K, sh.sel, sh.lo, sh.hi, sh.G)
+        self.shield, self.sargs = sh, sh.args()
         self.jd, self.rest = np.zeros((B, 2)), np.zeros(B)
+        self.target = np.asarray(ControlSpec().target, float)  # where Balance rests the ball (plate frame mm)
+        self.vring = np.full((B, max(1, int(round(REST_AVG * policy_hz)))), np.inf)  # the ball's speed on the plate, the last REST_AVG of steps
+        self.crit = np.zeros((B, 4))  # the episode's e, μ, e_x, Cd scale (the critic's; cached at reset)
         self.U = np.zeros((B, self.per * self.sub, 12))
         self.st = np.zeros((B, self.per * self.sub, NS))
         self.ring = np.tile(self.wait, (B, RING, 1))
@@ -144,6 +149,7 @@ class CatchEnv(gym.vector.VectorEnv):
             b = truths[j] if truths is not None else ball_of({**self.law, "ball": name}, self.draws[ep.variant[j]])
             self.ballobj[e] = b  # pyright: ignore[reportArgumentType, reportCallIssue]  # list[None] literal; holds Ball
             self.rb[e] = b.radius * 1e3
+            self.crit[e] = b.restitution, b.mu, b.ex, b.cd / NOMINAL[name].cd
             self.world.put_pair(e, name, b)
         S = np.zeros((k, NS))
         for j, e in enumerate(idx.tolist()):
@@ -156,6 +162,7 @@ class CatchEnv(gym.vector.VectorEnv):
         self.sp[idx], self.u[idx] = self.wait, self.wait
         self.fn[idx], self.hist[idx], self.tick0[idx], self.steps[idx] = 0, 0.0, 0, 0
         self.acts[idx], self.ret[idx], self.lim[idx], self.rlast[idx], self.ilast[idx], self.jd[idx], self.rest[idx] = 0.0, 0.0, 0.0, 0.0, 0, 0.0, 0.0
+        self.vring[idx] = np.inf
         self.nexp[idx] = self.rng.uniform(0, 1 / self.fps, k)
         off = (pose - self.base) * np.array([1e-3, 1e-3, 1e-3, *np.radians([1.0, 1.0, 1.0])])
         self.q[idx], self.qd[idx] = off @ self.jq.T, 0.0
@@ -201,10 +208,10 @@ class CatchEnv(gym.vector.VectorEnv):
         if not np.isfinite(raw).all():
             raise ValueError(f"non-finite actions in envs {np.flatnonzero(~np.isfinite(raw).all(1)).tolist()}")
         a = np.clip(raw, -1.0, 1.0)
-        if self.action == "rate":  # the held setpoint moves at a·RATE spans a second, inside the stroke
-            self.u = np.clip(self.wait + (self.u - self.wait) * (1.0 - self.leak / self.hz) + a * (RATE / self.hz) * SPAN,
-                             self.wait - SPAN, self.wait + SPAN)
-            return self.step_pose(self.u, a)
+        if self.action == "rate":  # the held setpoint moves at a·RATE spans a second, inside the stroke and the shield (anti-windup:
+            # the integral never runs on past what the shield lets through)
+            u = np.clip(self.wait + (self.u - self.wait) * (1.0 - self.leak / self.hz) + a * (RATE / self.hz) * SPAN, self.wait - SPAN, self.wait + SPAN)
+            return self.step_pose(self.shield.project(u)[0], a)
         return self.step_pose(self.wait + a * SPAN, a)
 
     def step_pose(self, poses: np.ndarray, a: np.ndarray | None = None):
@@ -245,9 +252,13 @@ class CatchEnv(gym.vector.VectorEnv):
         gone = gap < LOST_GAP
         end = self.steps >= self.steps_max
         v = np.linalg.norm(pos - self.prev_pos, axis=1) * self.hz  # mm/s on the plate over the step
-        self.rest = np.where((gap < CAPTURE_GAP) & (gap > -5.0) & (r <= self.R) & (v < CAPTURE_V), self.rest + 1.0 / self.hz, 0.0)
+        self.vring[:, :-1], self.vring[:, -1] = self.vring[:, 1:], v
+        near = np.hypot(pos[:, 0] - self.target[0], pos[:, 1] - self.target[1]) < REST_R
+        still = (gap < REST_GAP) & (gap > -5.0) & near & (self.vring.mean(1) < REST_V)  # catching/trial.py quality's `still`
+        self.rest = np.where(still, self.rest + 1.0 / self.hz, 0.0)
         caught = (self.rest >= CAPTURE_S) & ~broke & self.capture  # at rest on the plate: the episode ends here, the LQR's from now on
-        won = (end | caught) & ~gone & ~broke & (r <= self.R) & (gap >= -5.0)
+        held = still if self.capture else np.ones(B, bool)  # at the time limit: at rest (capture), else on the plate (the plant's `lost`)
+        won = (caught | (end & held)) & ~gone & ~broke & (r <= self.R) & (gap >= -5.0)
         done = gone | broke | end | caught
         rew = won.astype(float) + self.alive * ~(gone | broke) - self.pen * (SMOOTH * (da ** 2).mean(1) + CLIP * clip / self.per)
         self.ret += rew
@@ -278,18 +289,4 @@ class CatchEnv(gym.vector.VectorEnv):
 
     def _obs(self, idx, pos=None) -> np.ndarray:
         idx = np.asarray(idx)
-        if pos is None:
-            pos = self._truth(idx)[0]
-        o = np.zeros((len(idx), O.ACTOR + O.CRITIC), np.float32)
-        t_now = self.tick0[idx] * self.tick
-        enc = self.enc.pose(idx, self.ep.level[idx]) / SPAN
-        O.actor(o, self.hist[idx], t_now, self.acts[idx], (self.u[idx] - self.wait) / SPAN, enc, self.enc.age(idx, t_now), self.z0)
-        S = self.st[idx, -1] if self.steps[idx].any() else self._state(idx)
-        plate = np.empty((len(idx), 6))
-        plate[:, POSE_OF_JOINT] = S[:, 1:7] / SI[POSE_OF_JOINT]
-        b = [self.ballobj[e] for e in idx.tolist()]
-        nom = [NOMINAL[BALLS[i]] for i in self.ball[idx]]
-        O.critic(o, pos, S[:, 20:23] * 1e3, S[:, 23:26], (plate - self.base) / SPAN, self.ep.level[idx], self.ep.latency[idx],
-                 self.ep.noise_px[idx], np.array([x.restitution for x in b]), np.array([x.mu for x in b]), np.array([x.ex for x in b]),
-                 np.array([x.cd / n.cd for x, n in zip(b, nom)]), self.ball[idx], self.ep.drive[idx], self.steps[idx] / self.steps_max)
-        return o
+        return O.observe(self, idx, self._truth(idx)[0] if pos is None else pos)

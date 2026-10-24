@@ -26,7 +26,7 @@ from balance.camkernel import diameter, point, project
 from balance.kinkernel import DEG
 from source.jitcache import fresh
 
-from .shieldkern import project_one
+from .shieldkern import project_one, work
 
 fresh(__file__)
 
@@ -37,13 +37,13 @@ SAT_S = 0.020  # s: a stalled drive saturates this long (catching/trial.py SAT_M
 
 
 @numba.njit(cache=True, parallel=True, nogil=True)
-def catch_ticks(start, target, tick0, per, tick, ring, hist, fq, fn, clip, jd, base, lim, zs, azs, ds, cap, hm, center, K, sel, lo, hi, G):
+def catch_ticks(start, target, tick0, per, tick, ring, hist, fq, fn, clip, jd, base, lim, zs, azs, ds, V, center, K, sel, lo, hi, G):
     """Every env's `per` ticks from tick0[e]: frames in, the setpoint (start → target in `per` equal steps, raw poses:
     mm, deg) shielded into ring; clip[e] += the shield's moves (mm + ρ·rad) summed over the ticks; jd[e] (dwell s, broken 0/1):
     how long a pose the shield's flag mode left outside the joints' ranges has stood (rl/shield.py), and SAT_S of it."""
     B, H = target.shape[0], hist.shape[1]
     for e in numba.prange(B):
-        out = np.empty(7)
+        out, ws = np.empty(7), work()
         for j in range(per):
             ti = tick0[e] + j
             t = ti * tick
@@ -61,7 +61,7 @@ def catch_ticks(start, target, tick0, per, tick, ring, hist, fq, fn, clip, jd, b
             fn[e] -= m
             w = (j + 1) / per
             pose = start[e] + (target[e] - start[e]) * w
-            clip[e] += project_one(pose, base, lim, zs, azs, ds, cap, hm, center, K, sel, lo, hi, G, out)
+            clip[e] += project_one(pose, base, lim, zs, azs, ds, V, center, K, sel, lo, hi, G, ws, out)
             jd[e, 0] = jd[e, 0] + tick if out[6] > 0 else 0.0
             if jd[e, 0] >= SAT_S:
                 jd[e, 1] = 1.0
