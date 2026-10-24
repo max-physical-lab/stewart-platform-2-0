@@ -38,6 +38,13 @@ def oracle_() -> Variant:
     return Variant(told=True)  # the release's exact state at once (Catch.expect), the cameras still correcting it
 
 
+def slew_() -> Variant:
+    """The same Catch behind the runtime shield and the drives' feasibility filter (rl/catchfilter.py, rl/slew.py)."""
+    from rl.catchfilter import filtered_catch
+
+    return Variant(catch=filtered_catch(audit=True))
+
+
 VARIANTS: dict[str, Callable[[], Variant]] = {
-    "default": default, "oracle": oracle_,
+    "default": default, "oracle": oracle_, "slew": slew_,
     **{r: sensing(r) for r in ("ext3", "ext3_fast", "ext3_ideal", "ext3_best", "ext3_listed", "ext3_fish160", "ext3_fish180")}}
