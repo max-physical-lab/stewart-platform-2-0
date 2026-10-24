@@ -61,6 +61,7 @@ class Ball:
     cd: float = 0.47
     tau: float = 1.0e-3  # s: contact time on a rigid face at tau_v m/s (Hertzian ∝ v^-1/5; balance/hit.py)
     tau_v: float = 8.0
+    contact_w: float = CONTACT_W  # rad/s: the contact spring at and below balance/hit.py V_SOFT, the floor above it
 
     @property
     def inertia(self) -> float:
@@ -79,6 +80,14 @@ BALLS = {
     # USGA: ≥ 42.67 mm, ≤ 45.93 g; core + cover taken as uniform; low-speed e on a hard plate
     # contact times ASSUMED (catching/drop.py): golf 0.45 ms at 40 m/s, ping-pong 1.0 ms at 8 m/s
     "golf": Ball("golf", 0.042672 / 2, 0.04593, 2 / 5, 0.80, mu=0.18, ex=0.1, tau=0.45e-3, tau_v=40.0),
+    # ITF Rules of Tennis, Appendix I (type 2): 56.0–59.4 g, 6.54–6.86 cm, dropped 254 cm onto concrete rebounds
+    # 135–147 cm (e 0.73–0.76): the middles. I = 0.55·m·r² (Brody, Cross, Lindsey 2002, The Physics and Technology of
+    # Tennis). ASSUMED until measured (docs/bringup.md §5): μ 0.5 and e_x 0 on the PMMA plate (felt that grips: Cross,
+    # Am. J. Phys. 70, 482 (2002), a tennis ball's horizontal restitution ≈ 0 when it grips); μ_s 0.6; Cd 0.55 (Mehta &
+    # Pallis 2001, Sports Eng. 4, 177: fuzzy ball, Re 10⁵); contact ~5 ms on a rigid face (Cross 1999, Sports Eng. 2,
+    # 23) and soft below that: its own spring, not CONTACT_W, at low speed (contact_w 400 rad/s ≈ π/τ(1 m/s)); rolling C_rr ~0.02.
+    "tennis": Ball("tennis", 0.0335, 0.0577, 0.55, 0.75, mu=0.5, ex=0.0, mu_s=0.6, roll=6e-4, cd=0.55,
+                   tau=5.0e-3, tau_v=10.0, contact_w=400.0),
 }
 
 
@@ -103,7 +112,7 @@ def add_ball(spec: mujoco.MjSpec, ball: Ball) -> None:
     body.add_geom(name="ball", type=mujoco.mjtGeom.mjGEOM_SPHERE, size=[ball.radius, 0, 0],
                   contype=0, conaffinity=0, condim=CONDIM, priority=1,  # its friction, condim and solref win
                   friction=[ball.mu_s, ball.spin, ball.roll],
-                  solref=[-CONTACT_W ** 2, -2 * damping_ratio(ball.restitution) * CONTACT_W], solimp=SOLIMP,
+                  solref=[-ball.contact_w ** 2, -2 * damping_ratio(ball.restitution) * ball.contact_w], solimp=SOLIMP,
                   rgba=[1.0, 0.55, 0.1, 1])
 
 

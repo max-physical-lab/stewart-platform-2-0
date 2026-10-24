@@ -87,6 +87,7 @@ class Planner:
         self.rates = rates(self.z_b)
         self.cd, self.cl = nbfly.coeffs(ball)
         self.r = ball.radius * 1e3
+        self.tfs = TFS  # s: the outgoing flight times screened (wall rally: its own, rally/plan.py)
 
     def incoming(self, t_e: float, p, v) -> tuple[np.ndarray, np.ndarray]:
         """(t (n,), (n, 6) [p mm, v mm/s]) of the flight from the estimate at t_e, every DT_C."""
@@ -105,10 +106,12 @@ class Planner:
         if not k.size:
             return None, {"binding": "reach", "n": 0}
         k = k[np.linspace(0, k.size - 1, min(K_MAX, k.size)).round().astype(int)]
-        C, Vin = X[k, :3], X[k, 3:]
-        v1 = screen(C * 1e-3, self.T * 1e-3, TFS, self.ball)  # (K, F, 3) m/s
+        C, Vin, Win = X[k, :3], X[k, 3:], self._spin_in(k)
+        tfs = self.tfs
+        v1 = self._screen(C, tfs)  # (K, F, 3) m/s
         vin = np.broadcast_to(Vin[:, None, :] * 1e-3, v1.shape)
-        st = aim(vin, np.zeros_like(vin), v1, self.law, self.ball)
+        win = np.broadcast_to(Win[:, None, :], v1.shape)
+        st = aim(vin, win, v1, self.law, self.ball)
         th, ph = np.degrees(st["theta"]), np.degrees(st["phi"])
         a, b, u = th * np.cos(np.radians(ph)), th * np.sin(np.radians(ph)), st["u"] * 1e3
         n = st["n"]
@@ -119,7 +122,6 @@ class Planner:
         tc = np.broadcast_to(t[k][:, None], u.shape)
         use = {"strike": np.where((st["miss"] < 1e-6) & (st["vn"] > 0) & (st["vn"] <= self.law.e_v[-1]), 0.0, np.inf),
                "edge": off / (self.radius - EDGE), "tilt": th / np.maximum(self.sheets.theta_max(ph), 1e-9)}
-        v_arr = v1 - np.array([0.0, 0.0, 9.81]) * TFS[None, :, None]  # drag-free arrival: the screen's slope
         cheap = np.stack([use["strike"], use["edge"], use["tilt"]], -1)
         idx = np.argwhere(cheap.max(-1) <= 1.0)  # the prep is checked only where the strike itself fits
         if not idx.size:
@@ -127,20 +129,42 @@ class Planner:
             return None, {"binding": LIMITS[int(np.argmax(lim))], "n": 0}
         I, J = idx[:, 0], idx[:, 1]
         sub = lambda x: x[I, J][:, None]
-        v_arr = v1[I, J] - np.array([0.0, 0.0, 9.81]) * TFS[J][:, None]  # drag-free arrival: the screen's slope
-        sl = sigma(vin[I, J], np.zeros((len(I), 3)), a[I, J], b[I, J], st["u"][I, J], v_arr, TFS[J], self.law,
-                   self.ball, self.sig)[:, None]
+        sl = self._spread(C[I], vin[I, J], a[I, J], b[I, J], st["u"][I, J], v1[I, J], tfs[J], win[I, J])[:, None]
         best, ratios = self._timed(t_in, start, sub(tc), sub(a), sub(b), sub(s_c), sub(u), t, X,
                                    {k: sub(x) for k, x in use.items()}, sl)
         info = {"n": int(len(I) * ratios.shape[2]), "binding": None}
         for flat in best:
             m, _, d = np.unravel_index(flat, ratios.shape[:3])
-            out = self._finish(t_in, start, tc[I[m], J[m]], C[I[m]], Vin[I[m]], TFS[J[m]], d, t, X)
+            out = self._finish(t_in, start, tc[I[m], J[m]], C[I[m]], Vin[I[m]], tfs[J[m]], d, t, X, Win[I[m]])
             if out is not None:
                 info["feasible"] = int((ratios.max(-1) <= 1).sum())
                 return out, info
         info["binding"] = self.binding
         return None, info
+
+    # The outgoing flight's hooks (the wall rally's own through its wall: rally/plan.py). SI inside, C mm, Vin mm/s.
+    def _screen(self, C, tfs) -> np.ndarray:
+        """(K, F, 3) m/s: v' from contacts C (K, 3) to the target after tfs (F,) (returning/solve.py screen)."""
+        return screen(C * 1e-3, self.T * 1e-3, tfs, self.ball)
+
+    def _spin_in(self, k) -> np.ndarray:
+        """(K, 3) rad/s: the incoming ball's spin at the incoming flight's samples k (Return: unknown, 0)."""
+        return np.zeros((len(k), 3))
+
+    def _spread(self, C, vin, a, b, u, v1, tf, win) -> np.ndarray:
+        """σ_L (mm) of screened candidates (m/s, deg; C (N, 3) mm): the drag-free arrival's slope."""
+        v_arr = v1 - np.array([0.0, 0.0, 9.81]) * tf[:, None]  # drag-free arrival: the screen's slope
+        return sigma(vin, win, a, b, u, v_arr, tf, self.law, self.ball, self.sig)
+
+    def _exact(self, C, tf, Vin, Win) -> tuple[dict, np.ndarray, np.ndarray]:
+        """The chosen one flown exactly (returning/solve.py exact): (strike, v' (1, 3) m/s, miss (1,) m)."""
+        return exact(C[None] * 1e-3, self.T * 1e-3, np.array([tf]), Vin[None] * 1e-3, Win[None], self.ball,
+                     self.law)
+
+    def _spread1(self, C, Vin, a, b, u, v1, w1, tf, Win) -> float:
+        """σ_L (mm) of the chosen one (u mm/s, v1 (1, 3) m/s, w1 its spin out): the exact arrival's slope."""
+        v_arr = arrival(C[None] * 1e-3, v1, w1[None], np.array([tf]), self.ball)[0]
+        return float(sigma(Vin * 1e-3, Win, a, b, u * 1e-3, v_arr, tf, self.law, self.ball, self.sig))
 
     def _timed(self, t_in, start, tc, a, b, s_c, u, t, X, use, sl):
         """Every (contact, tf, duration): its usage ratios, and the feasible ones' flat indices by σ_L."""
@@ -202,10 +226,9 @@ class Planner:
         bad = over & (gap < closing * WINDOW / 2 - 1e-6) & (ts < t1[:, None] - 1e-9)
         return np.where(bad.any(1), 2.0, 0.0)
 
-    def _finish(self, t_in, start, tc, C, Vin, tf, d, t, X) -> Strike | None:
+    def _finish(self, t_in, start, tc, C, Vin, tf, d, t, X, Win) -> Strike | None:
         """The chosen candidate flown exactly (the strike's spin, its lift), checked again; its paths."""
-        s, v1, miss = exact(C[None] * 1e-3, self.T * 1e-3, np.array([tf]), Vin[None] * 1e-3, np.zeros((1, 3)),
-                            self.ball, self.law)
+        s, v1, miss = self._exact(C, tf, Vin, Win)
         if miss[0] > 1e-3 or s["miss"][0] > 1e-6:
             return None
         th, ph = float(np.degrees(s["theta"][0])), float(np.degrees(s["phi"][0]))
@@ -237,9 +260,7 @@ class Planner:
             if p.t < t_back:
                 p.cruise(t_back)
             p.to(t_back + BACK, (z, 0, 0))
-        w1 = s["w"][0]
-        v_arr = arrival(C[None] * 1e-3, v1, w1[None], np.array([tf]), self.ball)[0]
-        sl = float(sigma(Vin * 1e-3, np.zeros(3), a, b, u * 1e-3, v_arr, tf, self.law, self.ball, self.sig))
+        sl = self._spread1(C, Vin, a, b, u, v1, s["w"][0], tf, Win)
         return Strike(float(tc), float(tf), pa, pb, ps, ph, th, u, C, Vin, v1[0] * 1e3, sl,
                       dict(zip(LIMITS, R.reshape(-1, len(LIMITS))[order[0]].round(3).tolist())))
 

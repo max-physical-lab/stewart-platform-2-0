@@ -7,7 +7,7 @@
 // shot (userData.inShot: eyecam.js). No input handling.
 import { plateEuler, plateToWorld } from './kin/plate.js';
 
-const LOOK = { golf: ['#f4f2ec', '#c9c4b8'], pingpong: ['#ff9a3c', '#d9741c'] };
+const LOOK = { golf: ['#f4f2ec', '#c9c4b8'], pingpong: ['#ff9a3c', '#d9741c'], tennis: ['#d4ec3c', '#b2c826'] };
 
 function bandTexture(THREE, [base, band]) {
   const c = document.createElement('canvas');
@@ -44,7 +44,7 @@ export function makeBall(v, rig, plateTop) {
   let ringWas = []; // the estimate ring last drawn: [shown, x, y, ...pose]
 
   return {
-    // world {pos mm, quat [w,x,y,z]} | null; kind golf|pingpong; radius mm
+    // world {pos mm, quat [w,x,y,z]} | null; kind golf|pingpong|tennis; radius mm
     set(world, k, radius) {
       const now = world ? [1, ...world.pos, ...world.quat, radius] : [0, 0, 0, 0, 0, 0, 0, 0, 0];
       if ((!world || k === kind) && now.every((x, i) => x === was[i])) return; // parked or at rest: no shadow or shot to redo
