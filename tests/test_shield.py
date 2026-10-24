@@ -59,9 +59,9 @@ def test_adversarial_corners_and_edges(shield):
 
 def test_projection_is_idempotent_and_leaves_inside_alone(shield):
     rng = np.random.default_rng(1)
-    p = shield.base + rng.uniform(-1, 1, (4000, 6)) * [30, 30, 20, 4, 4, 5]
+    p = shield.base + rng.uniform(-1, 1, (4000, 6)) * [10, 10, 10, 2, 2, 3]
     out, clip = shield.project(p)
-    assert np.allclose(out, p) and (clip == 0).all()  # a small stroke about the wait pose is inside
+    assert np.allclose(out, p) and (clip == 0).all()  # a small stroke about the wait pose is inside (home.tilt certifies less the further off the axis: at 30 mm / 4° 15 % are not)
     p = shield.base + rng.uniform(-1, 1, (4000, 6)) * [200, 200, 100, 20, 20, 40]
     o1, _ = shield.project(p)
     o2, c2 = shield.project(o1)
@@ -100,7 +100,8 @@ def test_rod_joint_stop_and_flag_mode(shield):
     back inside; in flag mode it is left as it is and reported."""
     stall = np.array([[-4.5, -36.1, -3.7, 5.1, 0.5, 0.3]])
     assert not legs_ok(stall[0], shield.G)
-    out, clip = shield.project(stall)
-    assert clip[0] > 0 and legs_ok(out[0], shield.G)
-    out, clip, bad = Shield(shield.base, flag=True).project(stall, bad=True)
+    sh = Shield(shield.base, envelope=Envelope.cone())  # (home.tilt would also pull this pose in: 5.1° at 36 mm off the axis)
+    out, clip = sh.project(stall)
+    assert clip[0] > 0 and legs_ok(out[0], sh.G)
+    out, clip, bad = Shield(shield.base, envelope=Envelope.cone(), flag=True).project(stall, bad=True)
     assert bad[0] == 1.0 and np.allclose(out, stall)

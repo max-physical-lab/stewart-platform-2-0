@@ -4,9 +4,10 @@ What it enforces, in this order (the first that moves a pose is counted in the c
 1. the reachable box: x, y, z (the plans' z range, catching/machine.py z_range) and yaw within their limits;
 2. the certified tilt: the plate normal's angle from vertical (θ, toward its push φ) within the envelope's cap at the
    pose — `Envelope`, one interface: a table cap[z][azimuth][d][sector] read as the least of the bracketing nodes
-   (catching/tiltcap.py `caps`' rule). `cone()` is today's: balance/cone.py certify_cone's cap_certified (11.27°) at
-   every z and d (the certificate is about the pivot-turn family from home, not off-axis poses: interim). Swapping in
-   claude/catch-limits' home.tilt is `Envelope.from_motion_space(ms)`; the kernel is the same. The roll and pitch are
+   (catching/tiltcap.py `caps`' rule): home.tilt (motion_space.json v2: per node, 8 push directions: claude/catch-limits)
+   — a node at the table's ceiling (cap_max 8°) is "at least", not a bound (catching/tiltcap.py fit), and reads CONE_CAP
+   there: balance/cone.py certify_cone's cap_certified (11.27°, the pivot-turn family from home); `cone()` is that alone
+   (no table), for a build without home.tilt. The roll and pitch are
    scaled together (θ down to the cap, φ kept); the real disk, never a box on roll and pitch;
 3. the joints: the IK closes (balance/kin.py, every leg) with each crank angle inside motion_space.json `crank`'s
    range, and every joint of every leg inside its swept range (space/limits.py joint_limits.json, partners included: the
@@ -63,10 +64,12 @@ class Envelope:
         return Envelope(np.array(zr, float), np.array([0.0, 180.0]), np.array([0.0, dmax]), np.full((2, 2, 2, 1), float(cap)))
 
     @staticmethod
-    def from_motion_space(ms: dict) -> Envelope:
-        """home.tilt (catching/tiltreach.py): z, az, d, cap [z][az][d][sector]."""
+    def from_motion_space(ms: dict, open_cap: float = CONE_CAP) -> Envelope:
+        """home.tilt (catching/tiltreach.py): z, az, d, cap [z][az][d][sector]; a node at cap_max reads `open_cap`."""
         t = ms["home"]["tilt"]
-        return Envelope(np.asarray(t["z"], float), np.asarray(t["az"], float), np.asarray(t["d"], float), np.asarray(t["cap"], float))
+        cap = np.asarray(t["cap"], float)
+        cap = np.where(cap >= float(t["cap_max"]) - 1e-6, max(open_cap, float(t["cap_max"])), cap)
+        return Envelope(np.asarray(t["z"], float), np.asarray(t["az"], float), np.asarray(t["d"], float), cap)
 
     def args(self) -> tuple:
         return (np.ascontiguousarray(self.zs), np.ascontiguousarray(self.azs), np.ascontiguousarray(self.ds),
@@ -74,8 +77,9 @@ class Envelope:
 
 
 def default_envelope() -> Envelope:
-    """The envelope in force: the cone until home.tilt merges (then: Envelope.from_motion_space(assets()[1]))."""
-    return Envelope.cone()
+    """The envelope in force: home.tilt of this build's motion space (the cone where it has none)."""
+    ms = assets()[1]
+    return Envelope.from_motion_space(ms) if "tilt" in ms["home"] else Envelope.cone()
 
 
 @numba.njit(cache=True, inline="always")
