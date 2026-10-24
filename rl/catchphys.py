@@ -21,7 +21,6 @@ Units: MuJoCo's (m, rad, s); ctrl = rl/drivekern.py's actuator inputs.
 from __future__ import annotations
 
 import copy
-import ctypes
 import math
 
 import llvmlite.binding as llvm
