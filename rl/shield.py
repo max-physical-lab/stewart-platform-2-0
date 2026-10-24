@@ -40,7 +40,7 @@ from space.limits import Limits
 from space.platform import Platform
 
 from .law import ASSETS
-from .shieldkern import joints_ok, legs_ok, project_all
+from .shieldkern import joints_ok, legs_ok, project_all, project_one, work
 
 YAW_MAX = 0.0  # deg: home.tilt is certified at yaw 0 (catching needs no yaw): locked there; the task's workspace (CLAUDE.md ±20°) is not certified
 L_PHI = 8.0  # deg of cap per rad of push direction: a cap change never outruns the normal's own swing at the 8° ceiling
@@ -175,6 +175,14 @@ class Shield:
         e = self.env
         return (self.base, self.lim, np.ascontiguousarray(e.zs), np.ascontiguousarray(e.azs), np.ascontiguousarray(e.ds), self.V, self.center,
                 self.K, self.sel, self.lo, self.hi, self.G)
+
+    def project1(self, pose: np.ndarray) -> tuple[np.ndarray, float]:
+        """One pose, serially (no thread launch: the host's per-tick call), its scratch kept -> (projected (6,), the clip's size)."""
+        if not hasattr(self, "_one"):
+            self._one = (self.args(), work(), np.empty(7))
+        args, ws, out = self._one
+        c = project_one(np.ascontiguousarray(pose, float), *args, ws, out)  # pyright: ignore[reportCallIssue]  # numba dispatcher
+        return out[:6].copy(), float(c)
 
     @overload
     def project(self, poses: np.ndarray, bad: Literal[False] = False) -> tuple[np.ndarray, np.ndarray]: ...

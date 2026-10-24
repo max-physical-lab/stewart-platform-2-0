@@ -56,13 +56,17 @@ RATE = 12.0  # SPANs per second at full rate action (the "rate" family): 0.12 SP
 SMOOTH, CLIP = 2e-5, 2e-5  # (at 2e-3 the cost of a clipped step outweighs a success's 1 over a ~100-step episode: PPO learns to end it, return −0.5)  # per step: × mean(Δa²); × the shield's moves per tick (mm-equivalent, mean over the step)
 CAPTURE_S = 0.1  # s the ball stays at rest (catching/trial.py REST_*: on the plate within REST_GAP, within REST_R of the balancer's
 # target, its speed on the plate over the last REST_AVG below REST_V) before the episode ends there (the host then hands off to Balance)
+LEVEL_SCALE = 0.0577  # the hidden level error after bring-up: montecarlo's ±1.5° × this, σ 0.05° per axis (docs/catching-frontier.md's
+# throw rows, "bring-up 校準後"; docs/bringup.md §2/§7: home tilt ≤ 0.015° measured, crank zero 0.14° rms planned). At ±1.5° the planner
+# itself fell from 66 to 38 % on the vh500 throws (zero residual, 128 episodes per row; every other DR axis off one at a time: within ±7)
+CATCH_DR = DRSpec(level_deg=1.5 * LEVEL_SCALE)
 LOST_GAP = -20.0  # mm: the ball this far under the plate's top plane is gone (off the rim, or through)
 
 
 class CatchEnv(gym.vector.VectorEnv):
     metadata = {"autoreset_mode": AutoresetMode.SAME_STEP}
 
-    def __init__(self, num_envs: int = 64, law: dict | None = None, dr: DRSpec = DRSpec(), seed: int = 0, nthread: int = 1,
+    def __init__(self, num_envs: int = 64, law: dict | None = None, dr: DRSpec = CATCH_DR, seed: int = 0, nthread: int = 1,
                  episode_s: float = EPISODE, throws=None, policy_hz: int = POLICY_HZ, hold: str = "foh", limits: str = "terminate", action: str = "rate",
                  shield: Shield | None = None, substeps: int = SUBSTEPS, alive: float = 0.0, leak: float = LEAK, capture: bool = True, penalty: float = 0.0):
         import numba

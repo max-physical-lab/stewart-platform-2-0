@@ -60,9 +60,9 @@ def violates(pose: np.ndarray, shield: Shield) -> bool:
     """A sent pose the shield would move again, or whose tilt is past the table's least-of-brackets cap."""
     from .shieldkern import cap_at, lean
 
-    out, _ = shield.project(pose[None])
+    out, _ = shield.project1(pose)
     th, phi = lean(pose[3], pose[4])
-    return bool(np.abs(out[0] - pose).max() > 1e-6 or th > cap_at(pose[0], pose[1], pose[2], phi, *shield.env.args()) + 1e-6)
+    return bool(np.abs(out - pose).max() > 1e-6 or th > cap_at(pose[0], pose[1], pose[2], phi, *shield.env.args()) + 1e-6)
 
 
 class _ResCatch(SteerCatch):
@@ -131,11 +131,10 @@ class _ResCatch(SteerCatch):
             u = min(max((t - self.handed) / EASE, 0.0), 1.0)
             w = 1.0 - u * u * (3 - 2 * u)
         want = p + w * (self.d0 + (self.d1 - self.d0) * ((j + 1) / PER))
-        out, clip = self.shield.project(want[None])
-        out = out[0]
-        self.stats["rl_clip_ticks"] += int(clip[0] > 0)
+        out, clip = self.shield.project1(want)
+        self.stats["rl_clip_ticks"] += int(clip > 0)
         if j == PER - 1:
-            self.d, self.u, self.p_last = out - self.shield.project(p[None])[0][0], out.copy(), p.copy()  # (rl/catchres.py's anti-windup)
+            self.d, self.u, self.p_last = out - self.shield.project1(p)[0], out.copy(), p.copy()  # (rl/catchres.py's anti-windup)
         self.count += 1
         if math.degrees(math.acos(min(1.0, math.cos(math.radians(out[3])) * math.cos(math.radians(out[4]))))) > TILT_KEEP:
             self.kept += 1
