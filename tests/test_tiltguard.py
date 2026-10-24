@@ -1,4 +1,4 @@
-"""The last guard before the plant (catching/steer.py _tilted, catching/tiltcap.py fit) is wired where the certificate
+"""The last guard before the plant (catching/steer.py _tilted, catching/glidecert.py _guard, catching/tiltcap.py fit) is wired where the certificate
 needs it: the steer branch and the glide's Balance off the certified home pose call fit (the glide's at home exactly,
 and above home, does what the certificate says), the nested hand-off call leaves it to the outermost one, the glide's
 plan (GlideCert) is the one SteerCatch runs, home.lateral's rewrite drops home.tilt, and the hand-off's plan fits the
@@ -13,7 +13,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from catching import glidecert, lateral, steer, tiltcap
+from catching import glidecert, lateral, tiltcap
 from catching.intercept import InterceptCatch
 from catching.steer import SteerCatch
 from catching.traj import Path
@@ -25,8 +25,8 @@ N10 = math.sin(math.radians(10.0))
 def _catch(monkeypatch, pose: np.ndarray, **kw) -> tuple[Any, list]:
     """A SteerCatch whose InterceptCatch._next returns `pose`, and the fit calls (pose, base) it makes."""
     calls: list = []
-    real = steer.fit
-    monkeypatch.setattr(steer, "fit", lambda p, b, *a: (calls.append((p.copy(), b.copy())), real(p, b, *a))[1])
+    real = glidecert.fit
+    monkeypatch.setattr(glidecert, "fit", lambda p, b, *a: (calls.append((p.copy(), b.copy())), real(p, b, *a))[1])
     monkeypatch.setattr(InterceptCatch, "_next", lambda self, t, host: pose.copy())
     c: Any = SteerCatch.__new__(SteerCatch)
     c.depth, c.handed, c.tilt, c.n_cap, c.base = 0, None, None, N10 * 2, HOME.copy()
@@ -62,6 +62,42 @@ def test_the_glide_branch_runs_fit_off_the_home_pose_and_not_at_it(monkeypatch):
             assert c.stats["glide_cert_clamps"] == 1
         else:
             assert tiltcap.lean1(got) == pytest.approx(11.0) and c.stats["glide_cert_clamps"] == 0
+
+
+def test_the_guard_falls_over_fall_t_lets_go_over_rise_t_and_counts_what_is_past_the_cap():
+    c: Any = SteerCatch.__new__(SteerCatch)
+    c.stats = {}
+    base = np.array([0.0, 0.0, 45.0, 0, 0, 0])
+    hi, lo = base + [0, 0, 0, 0, 10.0, 0], base + [0, 0, 0, 0, 3.0, 0]
+    dt = 0.00125
+    q, clamped = c._guard(0.0, lo, base)  # (the first tick of a run: nothing to fall from)
+    assert not clamped and np.array_equal(q, lo)
+    q, clamped = c._guard(dt, hi, base)  # the caps ask 8°/10 = 0.8: it falls a tick's share of FALL_T from 1
+    assert clamped and c._gs[1] == pytest.approx(1 - dt / glidecert.FALL_T)
+    assert "cert_over" not in c.stats or c.stats["cert_over"][0] == 0 or tiltcap.lean1(q) > 8.0  # (10·0.97: past it)
+    t, s_prev = dt, c._gs[1]
+    while c._gs[1] > 0.8 + 1e-9:  # down to the caps' 0.8 over FALL_T, then held there
+        t += dt
+        q, _ = c._guard(t, hi, base)
+        assert c._gs[1] <= s_prev + 1e-12
+        s_prev = c._gs[1]
+    assert t == pytest.approx(0.2 * glidecert.FALL_T + dt, abs=2 * dt) and c.stats["cert_over"][0] >= 1
+    assert c.stats["cert_over"][1] < 2.0  # deg past the cap, at most, on the way down
+    t += dt
+    q, clamped = c._guard(t, hi, base)
+    assert clamped and tiltcap.lean1(q) <= 8.0 + tiltcap.TOL  # (held at the caps')
+    t += dt
+    q, clamped = c._guard(t, lo, base)  # the cap allows 3° now: it lets go a tick's share, not all of it
+    assert clamped and tiltcap.lean1(q) == pytest.approx(3.0 * (0.8 + dt / glidecert.RISE_T), rel=1e-3)
+    n = 0
+    while clamped:
+        t += dt
+        q, clamped = c._guard(t, lo, base)
+        n += 1
+    assert np.array_equal(q, lo) and n * dt == pytest.approx(0.2 * glidecert.RISE_T, abs=3 * dt)
+    c._guard(t + 1.0, hi, base)
+    q, clamped = c._guard(t + 2.0, lo, base)  # (a gap in the ticks: no memory)
+    assert not clamped
 
 
 def test_the_nested_call_at_the_hand_off_leaves_the_guard_to_the_outermost(monkeypatch):

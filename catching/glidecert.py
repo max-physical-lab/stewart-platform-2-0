@@ -19,12 +19,15 @@ from typing import Any
 import numpy as np
 
 from . import nbpath
-from .tiltcap import at_home, cap_any
+from .tiltcap import at_home, cap1, cap_any, fit, lean1
 
 DT = 0.01  # s between the glide's samples (one lookup at the hand-off, on the tick: ~1 ms; the tick's fit between)
 LEVELS = np.arange(1.0, 8.01, 1.0)  # deg: the tilt levels tried for each sample (the table's ceiling, 8°, the last)
 RATE = 60.0  # deg/s the glide's cap may change at most (J_GLIDE's tilt rate, catching/intercept.py: no step in a tick)
 DISK = 6  # points of the pivot's sideways sweep read (_levels)
+RISE_T = 0.08  # s the tick guard takes to let go of a clamp (its ceiling rises 1/RISE_T a second)
+FALL_T = 0.04  # s it takes to bring the tilt down to the caps from full (0: a step)
+RISE_GAP = 0.05  # s without a guarded tick: the clamp's memory is gone
 
 
 def vec(path, t: np.ndarray) -> np.ndarray:
@@ -51,6 +54,7 @@ class GlideCert:
     base: Any
     spec: Any
     _now: float
+    stats: dict
 
     def _hand_off(self, t: float, host, est: dict) -> None:
         super()._hand_off(t, host, est)  # pyright: ignore[reportAttributeAccessIssue]
@@ -98,3 +102,18 @@ class GlideCert:
         """The glide's feedforward tilt at time s as a share of a/g (catching/intercept.py _next)."""
         got = getattr(self, "glide_cert", None)
         return 1.0 if got is None else float(np.interp(s, got[0], got[2]))
+
+    def _guard(self, t: float, pose: np.ndarray, base: np.ndarray) -> tuple[np.ndarray, bool]:
+        """tiltcap.fit with the clamp's rate limited both ways: up over RISE_T (a clamp that lets go in a tick steps the
+        tilt twice) and down over FALL_T (to what the caps allow; a step of 0.2–1° in a tick asked the drives 3–24 krpm,
+        limit:speed: 27 of 864 fall trials). The poses past their caps while it falls are counted (stats cert_over)."""
+        t0, s0 = getattr(self, "_gs", (-1.0, 1.0))
+        live = t - t0 <= RISE_GAP
+        pose, s, need = fit(pose, base, 1.0 if not live else min(1.0, s0 + (t - t0) / RISE_T),
+                            max(0.0, s0 - (t - t0) / FALL_T) if live else 0.0)
+        self._gs = (t, s)
+        if s > need + 1e-12:
+            over = self.stats.setdefault("cert_over", [0, 0.0])
+            over[0] += 1
+            over[1] = max(over[1], lean1(pose) - cap1(pose))
+        return pose, s < 1.0

@@ -137,18 +137,24 @@ def within(poses: np.ndarray) -> bool:
     return bool((lean(poses)[0] <= caps(poses) + TOL).all())
 
 
-def fit(pose: np.ndarray, base: np.ndarray, tries: int = 4) -> tuple[np.ndarray, bool]:
-    """(pose, clamped): `pose` if its tilt is within its cap, else base + s·(pose − base) at the s the caps allow (each
-    try reads the cap where the last put it), level (base) when none of `tries` does. The cap is the least of the
-    bracketing nodes and sectors, as the plans' (no interpolation upward: between nodes the table proves no more),
-    never above the table's 8°: the caller exempts the certified home pose (at_home), nothing else."""
-    if lean1(pose) <= cap1(pose) + TOL:
-        return pose, False
-    s = 1.0
-    for _ in range(tries):
-        q = base + s * (pose - base)
-        c, t = cap1(q), lean1(q)
-        if t <= c + TOL:
-            return q, True
-        s *= 0.999 * c / t if t > 0 else 0.0
-    return base.copy(), True
+def fit(pose: np.ndarray, base: np.ndarray, ceil: float = 1.0, floor: float = 0.0,
+        tries: int = 4) -> tuple[np.ndarray, float, float]:
+    """(pose, s, need): base + s·(pose − base). `need` is the largest share the caps allow (1: `pose` itself, within its
+    cap; each try reads the cap where the last put it; 0: level, base, when none of `tries` does). The cap is the least
+    of the bracketing nodes and sectors, as the plans' (no interpolation upward: between nodes the table proves no
+    more), never above the table's 8°: the caller exempts the certified home pose (at_home), nothing else.
+    s = need unless the caller limits the clamp's rate (a clamp that steps the tilt a degree in a tick asks the drives
+    16–20 krpm): s ≤ `ceil` (the way back up) and s ≥ `floor` (the way down: s > need is a pose past its cap, for the
+    ticks the caller's fall takes, counted by it)."""
+    need = 1.0 if lean1(pose) <= cap1(pose) + TOL else 0.0
+    if not need:
+        s = 1.0
+        for _ in range(tries):
+            q = base + s * (pose - base)
+            c, t = cap1(q), lean1(q)
+            if t <= c + TOL:
+                need = s
+                break
+            s *= 0.999 * c / t if t > 0 else 0.0
+    s = max(min(need, ceil), floor)
+    return (pose if s >= 1.0 else base + s * (pose - base) if s > 0 else base.copy()), s, need

@@ -83,8 +83,8 @@ def test_fit_clamps_to_the_conservative_cap_not_the_trilinear_one(monkeypatch):
     _table_with(monkeypatch, cap)
     base = np.array([0.0, 0.0, T["z"][9] + 1.0, 0, 0, 0])
     pose = base + [0, 0, 0, 0, 6.0, 0]  # a 6° pitch: 5° read trilinear (it passed 3° too much)
-    q, clamped = tiltcap.fit(pose, base)
-    assert clamped and tiltcap.lean1(q) <= 2.0 + tiltcap.TOL and tiltcap.lean1(q) > 1.5
+    q, s, _ = tiltcap.fit(pose, base)
+    assert s < 1 and tiltcap.lean1(q) <= 2.0 + tiltcap.TOL and tiltcap.lean1(q) > 1.5
 
 
 def test_a_cap_at_the_tables_ceiling_is_a_bound_not_unlimited(monkeypatch):
@@ -93,10 +93,11 @@ def test_a_cap_at_the_tables_ceiling_is_a_bound_not_unlimited(monkeypatch):
     base = np.array([0.0, 0.0, 45.0, 0, 0, 0])
     pose = base + [0, 0, 0, 0, 10.0, 0]
     assert tiltcap.cap1(pose) <= 8.0
-    q, clamped = tiltcap.fit(pose, base)
-    assert clamped and tiltcap.lean1(q) <= 8.0 + tiltcap.TOL
+    q, s, _ = tiltcap.fit(pose, base)
+    assert s < 1 and tiltcap.lean1(q) <= 8.0 + tiltcap.TOL
     _table_with(monkeypatch, _flat(8.0))
-    assert tiltcap.fit(pose, base)[1] and tiltcap.lean1(tiltcap.fit(pose, base)[0]) <= 8.0 + tiltcap.TOL
+    q, s, _ = tiltcap.fit(pose, base)
+    assert s < 1 and tiltcap.lean1(q) <= 8.0 + tiltcap.TOL
 
 
 def test_the_sector_of_a_pose_is_its_pushs(monkeypatch):
@@ -133,12 +134,33 @@ def test_near_a_sectors_border_the_neighbour_counts_too(monkeypatch):
 def test_fit_leaves_a_pose_within_its_cap_alone_and_brings_the_rest_in():
     for p in _poses(60):
         base = np.array([*p[:3], 0, 0, 0])
-        q, clamped = tiltcap.fit(p, base)
+        q, s, _ = tiltcap.fit(p, base)
+        clamped = s < 1
         within = tiltcap.lean1(p) <= tiltcap.cap1(p) + tiltcap.TOL
         assert clamped == (not within) and (not clamped or tiltcap.lean1(q) <= tiltcap.cap1(q) + tiltcap.TOL)
         assert np.allclose(q[:3], p[:3]) or clamped
         if clamped and tiltcap.lean1(q) > 0:  # the direction kept
             assert math.atan2(q[3], q[4]) == pytest.approx(math.atan2(p[3], p[4]), abs=1e-9)
+
+
+def test_the_clamps_rate_limits_hold_it_between_the_floor_and_the_ceiling_and_never_past_the_caps(monkeypatch):
+    base = np.array([0.0, 0.0, 45.0, 0, 0, 0])
+    pose = base + [0, 0, 0, 0, 4.0, 0]  # within its 8°: nothing to clamp
+    assert tiltcap.fit(pose, base)[1:] == (1.0, 1.0)
+    q, s, need = tiltcap.fit(pose, base, ceil=0.4)  # a ceiling holds it back (the way up)
+    assert s == pytest.approx(0.4) and need == 1.0 and np.allclose(q, base + 0.4 * (pose - base))
+    cap = _flat()
+    cap[:, :, :, :] = 1.0  # the caps ask for less: the ceiling is no more than theirs
+    _table_with(monkeypatch, cap)
+    q, s, need = tiltcap.fit(pose, base, ceil=0.9)
+    assert s == need < 0.3 and tiltcap.lean1(q) <= 1.0 + tiltcap.TOL
+    q, s, need = tiltcap.fit(pose, base, floor=0.6)  # a floor holds it up (the way down: past the cap, by the caller's leave)
+    assert s == 0.6 and need < 0.3 and tiltcap.lean1(q) == pytest.approx(0.6 * 4.0, rel=1e-3)
+    q, s, need = tiltcap.fit(pose, base, floor=0.0)
+    assert s == need and tiltcap.lean1(q) <= 1.0 + tiltcap.TOL
+    _table_with(monkeypatch, _flat(0.0))  # a cap of 0: level
+    q, s, need = tiltcap.fit(pose, base)
+    assert s == need == 0.0 and np.array_equal(q, base)
 
 
 def test_only_the_home_pose_itself_is_home():
