@@ -53,9 +53,11 @@ def _rate(c, rho, t1):
 class _Corners:
     """Each grid node's best certified ladder level (−1: fails at e), checked once per level from home."""
 
-    def __init__(self, sp, home, c):
-        self.L, self.home, self.c, self.P = ladder(sp), np.asarray(home, float), np.asarray(c, float), sp.platform()
-        if sp.check(self.P, self.home, FAST)["stop"]:
+    def __init__(self, sp, home, c, P=None):
+        """P: a platform already at home on its branch (catching/tiltreach.py walks it there), else a new one checked there."""
+        self.L, self.home, self.c = ladder(sp), np.asarray(home, float), np.asarray(c, float)
+        self.P = P if P is not None else sp.platform()
+        if P is None and sp.check(self.P, self.home, FAST)["stop"]:
             raise ValueError("certify_cone: home is not on the fast wall")
         self.s0, self.got, self.checks = self.P.save(), {}, 0  # (θ, φ) -> (passed level ≥, failed level ≤)
 
@@ -74,11 +76,13 @@ class _Corners:
         return stop is None
 
 
-def _cells(corners, e, rho, cap, own):
-    """Every cell of [0, cap] × [0, 2π) closed or failed -> (failed [(θ0, φ0, θ1, φ1)], cells closed); own:
-    each pose's own error ball inside a corner's (the corner's ball holds the cover's reach plus e)."""
-    todo = [(cap * i / TH0, 2 * math.pi * j / PH0, cap * (i + 1) / TH0, 2 * math.pi * (j + 1) / PH0, 0)
-            for i in range(TH0) for j in range(PH0)]
+def _cells(corners, e, rho, cap, own, phi=(0.0, 2 * math.pi, PH0)):
+    """Every cell of [0, cap] × [φ0, φ1) (phi: (φ0, φ1, its first cells), default every azimuth) closed or failed ->
+    (failed [(θ0, φ0, θ1, φ1)], cells closed); own: each pose's own error ball inside a corner's (the corner's ball
+    holds the cover's reach plus e)."""
+    f0, f1, nf = phi
+    todo = [(cap * i / TH0, f0 + (f1 - f0) * j / nf, cap * (i + 1) / TH0, f0 + (f1 - f0) * (j + 1) / nf, 0)
+            for i in range(TH0) for j in range(nf)]
     failed, closed, least = [], 0, 1 if own else 0  # least: the level every cell asks at least (own: > e)
     while todo:
         t0, p0, t1, p1, depth = todo.pop()
@@ -113,21 +117,30 @@ def certify_cone(sp, home, c, cap: float, own: bool = False) -> dict:
         raise ValueError("certify_cone: cap must be in (0°, 90°): the cover's rate grows as tan θ")
     if sp.err is None:
         raise ValueError("certify_cone: the fast wall's cover needs the error ball (a Space with err)")
-    e, rho = sp.err["e"], sp.err["rho"]
-    corners, worst = _Corners(sp, home, c), None
+    corners = _Corners(sp, home, c)
+    return {**certify_sector(corners, sp.err, cap, own), "nodes": corners.checks, "assumed": ASSUMED}
+
+
+def certify_sector(corners: _Corners, err: dict, cap: float, own: bool = False,
+                   phi: tuple = (0.0, 2 * math.pi, PH0), res: float = 0.01) -> dict:
+    """certify_cone's cap search on the azimuths [φ0, φ1) of phi (rad, and its first cells) with corners' poses, to
+    `res` deg (certify_cone's 0.01) -> {ok, cap_certified, worst, cells}; corners are shared (catching/tiltreach.py: a
+    cap per push sector, to 0.25°)."""
+    e, rho, worst = err["e"], err["rho"], None
+    fl = floor2 if res == 0.01 else (lambda t: math.floor(t / res + 1e-9) * res)
     lo, hi, top, closed = 0.0, float(cap), float(cap), 0  # lo certified, hi not (unless top == cap passes)
     while True:
-        failed, n = _cells(corners, e, rho, math.radians(top), own)
+        failed, n = _cells(corners, e, rho, math.radians(top), own, phi)
         if not failed:
             lo, closed = top, n
-            if top == cap or hi - lo <= 0.01:
-                return {"ok": top == cap, "cap_certified": top, "worst": worst, "nodes": corners.checks, "cells": n, "assumed": ASSUMED}
+            if top == cap or hi - lo <= res:
+                return {"ok": top == cap, "cap_certified": top, "worst": worst, "cells": n}
         else:
             bad = sorted((t, p) for f in failed for t in (f[0], f[2]) for p in (f[1], f[3])  # failing at the
                          if corners.got.get((t, p), (0, LADDER + 1))[1] <= int(own))  # least ball: the wall
             if bad and (worst is None or math.degrees(bad[0][0]) < worst["theta"]):
                 worst = {"theta": math.degrees(bad[0][0]), "push": math.degrees(bad[0][1]) % 360}
             hi = min(top, math.degrees(bad[0][0])) if bad else top
-            if hi - lo <= 0.01:
-                return {"ok": False, "cap_certified": lo, "worst": worst, "nodes": corners.checks, "cells": closed, "assumed": ASSUMED}
-        top = floor2((lo + hi) / 2) if hi - lo > 0.02 else lo + 0.01 if lo + 0.01 < hi else lo
+            if hi - lo <= res:
+                return {"ok": False, "cap_certified": lo, "worst": worst, "cells": closed}
+        top = fl((lo + hi) / 2) if hi - lo > 2 * res else lo + res if lo + res < hi else lo
