@@ -189,9 +189,14 @@ class Balancer:
         if vc <= 0:
             return w
         b = self.spec.guard * self.a_cap
-        t_r = max(0.0, b - (self.a + est["bias"]) @ u) / self.w_cap
+        t_r = max(0.0, b - (self.a + self._bias(est)) @ u) / self.w_cap
         short = vc ** 2 / (2 * b) + vc * t_r / 2 - (n + self.spec.allow)
         return w + max(0.0, self.w_cap * min(1.0, short / 5.0) - w @ u) * u
+
+    @staticmethod
+    def _bias(est: dict) -> np.ndarray:
+        """The acceleration the model misses (mm/s²): the filter's bias plus a load that stays (balance/load.py)."""
+        return est["bias"] if "load" not in est else est["bias"] + est["load"]
 
     def __call__(self, t: float, est: dict) -> np.ndarray:
         """With an estimate: balance/ctlkernel.py step, `_call_py`'s operations in numba (tests/test_ctlkernel.py)."""
@@ -200,7 +205,7 @@ class Balancer:
         dt = 0.0 if self.t is None else t - self.t
         self.t = t
         s, a, ie, w, hold, pose = self.spec, np.empty(2), np.empty(2), np.empty(2), np.empty(1), np.empty(6)
-        bias = est["bias"] if "load" not in est else est["bias"] + est["load"]  # a load that stays (balance/load.py)
+        bias = self._bias(est)
         ctlkernel.step(self.K, self.r, est["pos"], est["vel"], bias, self.a, self.ie, self.w, self.hold, float(dt), float(self.k),
                        float(self.a_cap), float(self.w_cap), float(s.i_band), float(s.i_speed), float(s.i_dwell), float(s.guard),
                        float(s.allow), float(s.lift), float(s.s_min), float(s.tilt_max), self.c, a, ie, w, hold, pose)
@@ -220,7 +225,7 @@ class Balancer:
                     self.ie = self.ie + e * dt
             else:
                 self.hold = 0.0
-            z = np.stack([self.ie, e, est["vel"], self.a + est["bias"]])  # (4 states, 2 axes)
+            z = np.stack([self.ie, e, est["vel"], self.a + self._bias(est)])  # (4 states, 2 axes)
             w = -self.K @ z
             if self.spec.guard > 0:
                 w = self._guard(w, e, est)
