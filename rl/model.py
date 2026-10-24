@@ -41,7 +41,9 @@ class Draw:
     arrays, rl/dr.py `drive`)."""
     ball_mass: float = 1.0
     ball_k: float = 1.0  # × the ball's inertia ratio k
-    mu: float = 1.0  # × sliding friction
+    mu: float = 1.0  # × the impact's sliding friction μ (balance/impact.py: a touchdown's tangential impulse cap)
+    mu_s: float = 1.0  # × static friction (MuJoCo's contact friction: rolling, resting; ball.py mu_s)
+    ex: float = 0.0  # + tangential restitution e_x of a gripping impact (balance/impact.py; clipped at 0)
     roll: float = 1.0  # × rolling resistance
     cd: float = 1.0  # × drag
     restitution: float = 1.0  # × e
@@ -50,18 +52,20 @@ class Draw:
 
 def ball_of(law: dict, draw: Draw = Draw()) -> Ball:
     b = BALLS[law["ball"]]
-    return replace(b, mass=b.mass * draw.ball_mass, k=b.k * draw.ball_k, mu=b.mu * draw.mu, mu_s=b.mu_s * draw.mu,
+    return replace(b, mass=b.mass * draw.ball_mass, k=b.k * draw.ball_k, mu=b.mu * draw.mu, mu_s=b.mu_s * draw.mu_s,
+                   ex=max(0.0, b.ex + draw.ex),
                    roll=b.roll * draw.roll, cd=b.cd * draw.cd, restitution=min(0.99, b.restitution * draw.restitution), spin=b.spin * draw.spin)
 
 
-def build(law: dict, draw: Draw = Draw(), substeps: int = SUBSTEPS, euler: bool = True) -> mujoco.MjModel:
-    """`substeps` MuJoCo steps per host tick; `euler`: MuJoCo's semi-implicit Euler (else implicitfast: ~1 µs a step dearer, no closer to the full machine)."""
+def build(law: dict, draw: Draw = Draw(), substeps: int = SUBSTEPS, euler: bool = True, air: bool = True) -> mujoco.MjModel:
+    """`substeps` MuJoCo steps per host tick; `euler`: MuJoCo's semi-implicit Euler (else implicitfast: ~1 µs a step dearer, no closer to the full machine);
+    `air` False: no fluid model (the Catch step applies balance/hit.py's air, the plant's: rl/catchphys.py)."""
     spec = mujoco.MjSpec()
     o = spec.option
     o.timestep = 1.0 / (law["rate"] * substeps)
     o.cone = mujoco.mjtCone.mjCONE_ELLIPTIC
     o.integrator = mujoco.mjtIntegrator.mjINT_EULER if euler else mujoco.mjtIntegrator.mjINT_IMPLICITFAST
-    o.density, o.viscosity = AIR, 0.0
+    o.density, o.viscosity = (AIR if air else 0.0), 0.0
     pl = law["plate"]
     plate = spec.worldbody.add_body(name="plate", pos=[c * MM for c in pl["center"]])
     plate.gravcomp = 1  # the drives hold its weight (their sag: 0.03 mm, host/dynamics.py sag)
@@ -78,9 +82,10 @@ def build(law: dict, draw: Draw = Draw(), substeps: int = SUBSTEPS, euler: bool 
         spec.add_actuator(name=name + "_ff", target=name, trntype=mujoco.mjtTrn.mjTRN_JOINT)  # motor, gear 1
     b = ball_of(law, draw)
     add_ball(spec, b)
-    g = spec.geom("ball")
-    g.fluid_ellipsoid = 1
-    g.fluid_coefs = np.array([b.cd, 0.0, 0.0, 0.0, 1.0])  # blunt drag = Cd; slender, angular, Kutta off; Magnus 1
+    if air:
+        g = spec.geom("ball")
+        g.fluid_ellipsoid = 1
+        g.fluid_coefs = np.array([b.cd, 0.0, 0.0, 0.0, 1.0])  # blunt drag = Cd; slender, angular, Kutta off; Magnus 1
     m = spec.compile()
     unpark(m, b)
     return m

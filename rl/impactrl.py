@@ -12,6 +12,8 @@ does. Variants (`VARIANTS`):
 - soft: 6.25e-4 s with CONTACT_W scaled to the step (SOFT_STEPS steps a contact);
 - ev: 6.25e-4 s with an event map: a step that would close the gap at an approach > V_EVENT gets the Routh–Coulomb
   impulse (rl/impacts.py routh) instead, the ball put back on the surface; slower contacts stay MuJoCo's.
+- strike: the Catch step itself (rl/catchphys.py): the plant's own balance/impact.py strike, balance/hit.py's contact
+  spring, sub-steps and air, on the RL model at 6.25e-4 s (what rl/catchenv.py runs).
 (d) is `routh` on (a)'s own incoming state.
 
     sh tools/lane.sh -m 1 1 uv run python -m rl.impactrl --law <law.json> --full design/out/rl/g0/full.json -o design/out/rl/g0/rl.json
@@ -38,9 +40,9 @@ from .impacts import Case, metrics, routh, routh_metrics
 MM = 1e-3
 WATCH = 0.03  # s
 V_EVENT = 0.05  # m/s: approaches faster than this get the event map (variant ev)
-VARIANTS = ("b", "c16", "c16h", "hard", "ev", "soft")
+VARIANTS = ("b", "c16", "c16h", "hard", "ev", "soft", "strike")
 PHASES = (0.0, 0.25, 0.5, 0.75)  # of a 6.25e-4 step's approach travel, added to the release gap (the coarse variants)
-COARSE = ("b", "hard", "ev", "soft")
+COARSE = ("b", "hard", "ev", "soft", "strike")
 SOFT_STEPS = 6  # "soft": CONTACT_W scaled to the step, the contact lasting this many 6.25e-4 steps (ω = π/(n·dt): 838 rad/s)
 
 
@@ -79,6 +81,8 @@ def replay(law: dict, rec: dict, variant: str, phase: float = 0.0) -> dict:
     the step the contact begins)."""
     c = Case(**rec["case"])
     b = BALLS[c.ball]
+    if variant == "strike":
+        return replay_strike(law, rec, phase)
     sub = 16 if variant.startswith("c16") else 2
     dt0 = 1.0 / (law["rate"] * 2)
     m = build(law, c.ball, sub, fric_b=1.0 / dt0 if variant == "hard" else None)
@@ -139,6 +143,58 @@ def replay(law: dict, rec: dict, variant: str, phase: float = 0.0) -> dict:
         d.ctrl[:6] = q0 + qd0 * t
         mujoco.mj_step(m, d)
         t += h
+    a = np.array(rows)
+    return metrics(a[:, 0], a[:, 1], a[:, 2:5], a[:, 5:8], a[:, 8:11], b.radius)
+
+
+def replay_strike(law: dict, rec: dict, phase: float = 0.0) -> dict:
+    """The "strike" variant: rl/catchphys.py's World (one env), the plate's trackers as in `replay`."""
+    from .catchphys import NS, World
+
+    c = Case(**rec["case"])
+    b = BALLS[c.ball]
+    w = World(law, 1, balls=(c.ball,))
+    w.put_pair(0, c.ball, RM.ball_of({**law, "ball": c.ball}))
+    p = w.cur[0]
+    assert p is not None
+    m, d = p.m, p.d
+    dt0 = w.span
+    s0 = rec["state0"]
+    pose = np.asarray(s0["pose"], float)
+    q0 = pose[RM.POSE_OF_JOINT] * RM.SI[RM.POSE_OF_JOINT]
+    qd0 = joint_rates(pose, np.asarray(s0["vplate"], float))
+    qpos, qvel = RM.home_qpos(m, pose), np.zeros(m.nv)
+    qvel[:6] = qd0
+    d.qpos[:], d.qvel[:] = qpos, qvel
+    mujoco.mj_kinematics(m, d)
+    pid, top = m.body("plate").id, law["plate"]["top"] * MM
+    R, x = d.xmat[pid].reshape(3, 3).copy(), d.xpos[pid].copy()
+    row0 = rec["rows"][0]
+    local = np.array([0.0, 0.0, top + b.radius + row0[1] + phase * abs(row0[4]) * dt0])
+    w_pl, v_pl = np.asarray(s0["vplate"][:3]), np.asarray(s0["vplate"][3:])
+    p_w = R @ local + x
+    qpos[6:9], qpos[9:13] = p_w, [1, 0, 0, 0]
+    qvel[6:9] = R @ np.asarray(row0[2:5]) + v_pl + np.cross(w_pl, p_w - x)
+    qvel[9:12] = R @ np.asarray(row0[5:8]) + w_pl
+    w.set_state(0, qpos, qvel)
+    M = np.asarray(law["inertia"], float)[RM.POSE_OF_JOINT]
+    rows, t = [], 0.0
+    U, st = np.zeros((1, 1, 12)), np.zeros((1, 1, NS))
+    U[0, 0, 6:12] = 2 * OMEGA_T * M * qd0
+    while t < WATCH:
+        Rn, xn = d.xmat[pid].reshape(3, 3), d.xpos[pid]
+        vp = np.zeros(6)
+        mujoco.mj_objectVelocity(m, d, mujoco.mjtObj.mjOBJ_XBODY, pid, vp, 0)
+        pb = d.qpos[6:9]
+        vrel = Rn.T @ (d.qvel[6:9] - vp[3:] - np.cross(vp[:3], pb - xn))
+        Rb = np.zeros(9)
+        mujoco.mju_quat2Mat(Rb, d.qpos[9:13])
+        wrel = Rn.T @ (Rb.reshape(3, 3) @ d.qvel[9:12] - vp[:3])
+        gap = (Rn.T @ (pb - xn))[2] - top - b.radius
+        rows.append([t, gap, *vrel, *wrel, *(Rn.T @ m.opt.gravity)])
+        U[0, 0, :6] = q0 + qd0 * t
+        w.step(1, U, st)
+        t += dt0
     a = np.array(rows)
     return metrics(a[:, 0], a[:, 1], a[:, 2:5], a[:, 5:8], a[:, 8:11], b.radius)
 
