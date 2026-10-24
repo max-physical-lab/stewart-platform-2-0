@@ -2,10 +2,13 @@
 
 Per host tick (800 Hz, the planner's own rate) each env's planner gets the frames that have reached the host and gives its pose
 p(t) (rl/catchplan.py: SteerCatch on a books-only Host, Balance behind it); the setpoint is p(t) + d(t) through the policy's shield
-(rl/shield.py, every tick), and the host's books take the shielded setpoint (its belief of the plate is what was sent). d is the
+(rl/shield.py, every tick). The planner's books keep its own poses (it decodes frames through the plate it commanded, as in the
+plant, where nothing moves its poses): booking the shielded setpoint instead cost the bare planner 6 points on G1's draws (18.8 vs
+25.0 %, 112 paired; its own books: 25.0, +3 −3 against the 800 Hz gate run), the shield's clips read back as level error. d is the
 residual, held by the actor's rate action as the pure arm's setpoint is (rl/catchenv.py "rate"): d += a·RATE/hz·SPAN per step,
 first-order hold over the step's ticks, within ±RES·SPAN (full authority: from any planner pose every pose of the stroke is one
-residual away), and wound back to what the shield let through (anti-windup). a = 0 is the planner exactly (a zero-initialised
+residual away), and wound back to what the shield let through of it (anti-windup: shield(p + d) − shield(p), so the shield's
+clip of the planner's own pose is never carried as a residual). a = 0 is the planner exactly (a zero-initialised
 head starts there: Silver et al. 2018 / Johannink et al. 2019; rl/residual.py's precedent on the LQR), the shield aside: where the
 planner's pose is past the shield's continuous cap (rl/shieldkern.py cap_under, conservative against the table it plans to) the
 shield moves it (the shield tax, rl/catchfid.py --shielded).
@@ -139,9 +142,10 @@ class ResEnv(CatchEnv):
             w = _ease(t - self.plan.handed)[:, None]
             seq[:, j] = self.shield.project(p + w * (d0 + (d1 - d0) * ((j + 1) / per)))[0]
             for e in range(B):
-                self.plan.sent_pose(e, float(t[e]), seq[e, j])
+                self.plan.sent_pose(e, float(t[e]), p[e])
         self.p_last = p.copy()
-        self.d = seq[:, -1] - p  # what the shield let through (anti-windup); after the hand-off the eased residual
+        self.d = seq[:, -1] - self.shield.project(p)[0]  # what the shield let through of d (anti-windup: not of the planner's own clip);
+        # after the hand-off the eased residual
         return self.step_pose(seq[:, -1], a, seq=seq)
 
     def _imitate(self):
