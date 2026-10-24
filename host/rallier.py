@@ -1,0 +1,175 @@
+"""Wall rally: the host keeps hitting the ball against a wall, strike -> wall -> strike, without end (docs/rally.md).
+
+Return (host/returner.py) with the rally's pieces:
+- the planner: rally/plan.py RallyPlanner — every strike deadbeat on the next contact (off the wall, back down onto
+  the plate's center: rally/orbit.py Setup), from the incoming ball's estimate;
+- the filter: host/wallflight.py WallFlight — its predictions and frames go through the wall;
+- the next ball before the camera sees it: once a strike's contact is past (`reseed` s), the filter is restarted on
+  that strike's own outcome (its contact point, v', σ `seed_p`, `seed_v`, n_min frames' worth: plannable at once,
+  host/wallflight.py reseed), the spin hint the strike's spin out; frames exposed before the contact are not the
+  new flight's (they still feed the κ fit, host/retlearn.py, which gets the strike's contact itself);
+- e_w learned: `ew_frames` frames after each wall bounce the filter's velocity, flown back to the bounce, over the
+  one it had before gives an observation of e_w (σ `ew_obs`), averaged with the prior (the setup's, σ `ew_prior`);
+  the planner and the filter take it;
+- recovery (`fallback`): when the rally's strike does not plan, rally/plan.py Dribble — a soft hit straight up
+  onto the plate's center (no wall) — buys a period; the next ball comes down vertically, as the serve's.
+The loop never ends; a ball gone (unseen for the filter's `lost` s with the plan done) is waited for again, as Return.
+The serve: a ball dropped onto the plate (rally/trial.py) is planned as any incoming ball.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from balance.ball import Ball
+from balance.camera import Camera
+from rally.orbit import Setup
+from rally.plan import Dribble, RallyPlanner
+from returning.nbfly import coeffs, track
+from returning.restitution import Restitution
+from returning.strike import normal, strike
+
+from .flight import FlightSpec
+from .returnbits import ReturnSpec
+from .returner import RADIUS, Return
+from .wallflight import WallFlight
+
+
+@dataclass(frozen=True)
+class RallySpec(ReturnSpec):
+    zone: float = 0.0  # (Return's aim ring around the target: the rally's target is the next contact, kept)
+    early: bool = False  # (no pitcher)
+    level: bool = False  # (the level's fit takes the first contact's spin as 0: the rally's balls spin)
+    reseed: float = 0.004  # s after the strike's contact
+    seed_p: float = 10.0  # mm
+    seed_v: float = 120.0  # mm/s (≤ sigma_vz: plannable at once)
+    ew_learn: bool = True
+    ew_prior: float = 0.05  # relative σ of the setup's e_w
+    ew_obs: float = 0.03  # relative σ of one bounce's observation
+    ew_frames: int = 12
+    fallback: bool = True
+    fallback_lead: float = 0.2  # s: the recovery is planned only when the ball is this close to the strike's band
+
+
+RSPEC = RallySpec()
+
+
+class Rally(Return):
+    def __init__(self, ball: Ball, cam: Camera, setup: Setup, spec: RallySpec = RSPEC,
+                 flight_spec: FlightSpec = FlightSpec(), approach=None, base=None, glide=None):
+        super().__init__(ball, cam, cam.center, spec, flight_spec, approach, base, glide)  # (the target: the planner's)
+        self.setup, self.spec = setup, spec
+        self.planner = RallyPlanner(ball, self.planner.law, setup, cam.center, cam.plate_top, RADIUS)
+        self.dribble = Dribble(ball, self.planner.law, setup, cam.center, cam.plate_top, RADIUS)
+        self.target = self.planner.T
+        self.flight = WallFlight(cam, ball, self._surface, flight_spec, setup.wall, cam.center)
+        self.kappa = Restitution(self.planner.law)
+        self.kappa.c = self.flight.c
+        self.seeded, self.reseeded = -np.inf, None
+        self.ew = (setup.wall.e, (spec.ew_prior * setup.wall.e) ** 2)  # (mean, variance)
+        self.ew_used: tuple | None = None
+        self.stats.update({"fallback": 0, "dribbles": 0, "reseed": 0, "ew": []})  # (fallback: dribbles planned)
+
+    def pose(self, t: float, host) -> np.ndarray:
+        n = self.struck
+        out = super().pose(t, host)
+        if self.struck > n and getattr(self.past[-1], "kind", "rally") == "dribble":
+            self.stats["dribbles"] += 1  # (executed)
+        st = self.strike
+        if st is not None and st is not self.reseeded and t >= st.t_c + self.spec.reseed:
+            self._reseed(st, host)
+        return out
+
+    def _reseed(self, st, host) -> None:
+        law, est = self.planner.law, self.flight.at(st.t_c)
+        w_in = est["spin"] if est["ok"] else np.zeros(3)  # (the incoming spin as planned: the filter's through the wall)
+        w = strike(st.v_in * 1e-3, w_in, normal(np.radians(st.theta), np.radians(st.phi)), st.u * 1e-3, law,
+                   self.ball)["w"]
+        self.flight.spin = w
+        self.flight.bounces = 0
+        self.flight.reseed(st.t_c, st.C, st.v_out, self.spec.seed_p, self.spec.seed_v, self.spec.n_min)
+        self.seeded, self.reseeded = st.t_c, st
+        self.stats["reseed"] += 1
+        self._new_flight()
+        if self.spec.learn:  # the strike's contact for the κ fit (host/retlearn.py: its frames around it)
+            trim = None if host is None or host.trim is None else host.trim - (0.0 if host.cal is None else host.cal)
+            self.contacts.append((st.t_c, 0 if self.spec.level else 1, self.paths, trim))
+
+    def frame(self, f, host) -> None:
+        if f.px is not None and self.paths is not None and f.t <= self.seeded:  # before the strike: not this flight's
+            self.seen = f
+            if self.spec.learn and f.d_px is not None and f.d_px > 0:
+                R, _ = host.belief(f.t)
+                self.frames.append((f.t, *self.flight.measure(f.px, f.d_px, R)))
+            return
+        super().frame(f, host)
+        if self.spec.ew_learn:
+            self._ew()
+
+    def _ew(self) -> None:
+        f = self.flight
+        if f.wall_at is None or f.x is None or f.n < self.spec.ew_frames or self.ew_used == (f.resets, f.walls):
+            return
+        self.ew_used = (f.resets, f.walls)
+        tw, v_pre = f.wall_at
+        n = max(1, int(np.ceil((f.t - tw) / 1e-3)))
+        cd, cl = coeffs(self.ball)
+        back = track(f.x[:3] * 1e-3, f.x[3:] * 1e-3, np.zeros(3), cd, cl, -(f.t - tw) / n, n)[-1]
+        nw = f.nw
+        e_obs = -float(nw @ back[3:]) * 1e3 / float(nw @ v_pre)
+        if not 0.4 < e_obs < 1.0:
+            return
+        m, var = self.ew
+        ov = (self.spec.ew_obs * self.setup.wall.e) ** 2
+        m, var = (m / var + e_obs / ov) / (1 / var + 1 / ov), 1 / (1 / var + 1 / ov)
+        self.ew = (m, var)
+        self.stats["ew"].append(e_obs)
+        for p in (self.planner, self.dribble):
+            p.set_wall(m)
+        f.e = m
+
+    def _plan(self, now: float) -> None:
+        est = self.flight.at(now)  # (Return._plan's estimate: its spin for the planners, host/wallflight.py)
+        if est["ok"]:
+            self.planner.spin = self.dribble.spin = est["spin"]
+        failed = self.stats["failed"]
+        before = self.pending
+        super()._plan(now)
+        if self.pending is not before and self.pending is not None:
+            self.pending[2].kind = "rally"  # pyright: ignore[reportAttributeAccessIssue]
+        if not self.spec.fallback or self.stats["failed"] == failed or self.pending is not before:
+            return
+        planned = self.pending[2] if self.pending else self.strike
+        if planned is not None and self.phase == self.flight.resets:
+            return  # (this flight has a plan: kept)
+        if not est["ok"] or self._lead(est) > self.spec.fallback_lead:
+            return  # (the rally's own plan may still come with the next frames)
+        main, self.planner = self.planner, self.dribble
+        try:
+            super()._plan(now)
+        finally:
+            self.planner = main
+        if self.pending is not before and self.pending is not None:
+            self.pending[2].kind = "dribble"  # pyright: ignore[reportAttributeAccessIssue]
+            self.stats["fallback"] += 1
+
+    def _lead(self, est) -> float:
+        """s until the estimated ball comes down into the strike's band (its center 80 mm over the contact): inf rising."""
+        vz, dz = float(est["vel"][2]), float(est["pos"][2] - self.target[2] - 80.0)
+        if vz >= 0.0 or self.flight.walls == 0 and self.flight.wall is not None and self._before_wall(est):
+            return np.inf
+        g = 9810.0
+        return float((vz + np.sqrt(vz * vz + 2 * g * max(dz, 0.0))) / g)
+
+    def _before_wall(self, est) -> bool:
+        """The estimate's ball is still going to the wall (closing on it)."""
+        return float(self.flight.nw @ np.asarray(est["vel"], float)) < 0.0
+
+    def state(self, t: float) -> dict:
+        out = super().state(t)
+        out["rally"] = {"fallback": self.stats["fallback"], "ew": self.ew[0], "wall": [self.setup.wall.distance,
+                        self.setup.wall.azimuth], "height": self.setup.height}
+        return out
+
