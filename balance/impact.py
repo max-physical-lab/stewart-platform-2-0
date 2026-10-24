@@ -33,6 +33,7 @@ import numba
 
 from source.jitcache import fresh
 
+from . import wall
 from .hit import DOF, GEOM, MASS, PDOF, QADR, RIN, RP, TOP, ZETA
 
 fresh(__file__)
@@ -45,7 +46,7 @@ LATCH, LEFT, WR = 4, 5, 6  # hits slots: s left of the frictionless contact (0: 
 NH = 12  # its wrench (6: N, N·m, world, about the plate's center of mass); hits slots (balance/hit.py's four, these)
 # B slots after balance/hit.py's: e, μ, e_x, k (I = k·m·r²), the plate's center of mass in its frame (3, m)
 E, MU, EX, KI, IPOS = 14, 15, 16, 17, 18
-NB = 21
+NB = 28  # (21 on: balance/wall.py's slots; a plant without a wall has them 0)
 
 
 @numba.njit(cache=True)
@@ -54,6 +55,7 @@ def strike(hits, qpos, qvel, cdim, xplate, B, HB, h, F):
     module's head) -> True when F (6: the plate's force and torque this step, world, at its center of mass) was
     added to xplate (the caller subtracts it after the step). The plate's pose from its free joint now (xpos and
     xmat are a step old: a plate moving 0.3 m/s would fire the event a step early)."""
+    wall.bounce(qpos, qvel, B, HB, h, B[KI])  # a wall (wall rally) first: its event is the ball's alone
     o, a, g, q, pa = HB[DOF], HB[QADR], HB[GEOM], HB[PDOF], HB[PQADR]
     r = 0.5 * (B[RP] - B[RIN])
     X0, X1, X2 = qpos[pa], qpos[pa + 1], qpos[pa + 2]
