@@ -26,6 +26,7 @@ from . import catchobs as O, law as L
 from .catchenv import POLICY_HZ, SPAN
 from .catchres import EASE, next_d
 from .shield import Shield
+from .slew import limits as slew_limits, step as slew_step, work as slew_work
 
 PER = 800 // POLICY_HZ  # host ticks per decision (the 800 Hz host, the actor at POLICY_HZ)
 TILT_KEEP, EVERY = 0.5, 4  # deg, ticks: the sent poses kept for the collision replay (catching/posecheck.py's defaults)
@@ -76,6 +77,8 @@ class _ResCatch(SteerCatch):
         self.wait = self.base.copy()
         self.wait[2] = self.spec.z_wait
         self.shield = Shield(self.wait)
+        self.slew, self.sws = slew_limits(lw), slew_work()  # the drives' feasibility after the shield, as the env's (rl/slew.py)
+        self.lx, self.lv = self.wait.copy(), np.zeros(6)
         self.z0 = self.z_off + self.spec.z_wait
         self.hist, self.acts = np.zeros((O.H, 8)), np.zeros((O.A, 6))
         self.d, self.d0, self.d1, self.u, self.p_last = np.zeros(6), np.zeros(6), np.zeros(6), self.wait.copy(), self.wait.copy()
@@ -131,8 +134,12 @@ class _ResCatch(SteerCatch):
             u = min(max((t - self.handed) / EASE, 0.0), 1.0)
             w = 1.0 - u * u * (3 - 2 * u)
         want = p + w * (self.d0 + (self.d1 - self.d0) * ((j + 1) / PER))
-        out, clip = self.shield.project1(want)
+        tgt, clip = self.shield.project1(want)
         self.stats["rl_clip_ticks"] += int(clip > 0)
+        sh = self.shield
+        slew_step(tgt, self.lx, self.lv, 1.0 / (POLICY_HZ * PER), self.slew[0], self.slew[1], sh.center, sh.K, sh.sel, self.sws)
+        out, _ = sh.project1(self.lx)
+        self.lx[:] = out
         if j == PER - 1:
             self.d, self.u, self.p_last = out - self.shield.project1(p)[0], out.copy(), p.copy()  # (rl/catchres.py's anti-windup)
         self.count += 1

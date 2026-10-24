@@ -45,22 +45,19 @@ from .encoder import Encoders
 from .kernels import truth
 from .model import POSE_OF_JOINT, SI, SUBSTEPS, ball_of, start_state
 from .shield import Shield
+from .slew import limits as slew_limits
 
 POLICY_HZ = 100
 EPISODE = 4.0  # s after the release (catching/frontier.py DURATION)
-SPAN = np.array([120.0, 120.0, 63.0, 8.0, 8.0, 20.0])  # half-widths of the action about WAIT (mm, deg): the tilt's, home.tilt's 8° ceiling
-# (the cone's 11.27° only at home exactly, not on the way); yaw is locked at 0 by the shield (its row kept: the action stays 6-D)
-LEAK = 0.0  # 1/s: the rate action's held setpoint relaxes to WAIT with this rate (a bias b holds b·RATE/LEAK spans, not a ramp). Off: in
-# rl/catchsmoke.py's ablation (stage 1, 3 seeds) a leak of 3/s collapsed PPO to 0 % in every seed it was run, a pure integrator did not (2 of 3)
+SPAN = np.array([120.0, 120.0, 63.0, 8.0, 8.0, 20.0])  # half-widths about WAIT (mm, deg): tilt home.tilt's 8° ceiling; yaw locked by the shield
+LEAK = 0.0  # 1/s: the rate action's held setpoint relaxes to WAIT (off: a 3/s leak collapsed PPO in rl/catchsmoke.py's ablation)
 RATE = 12.0  # SPANs per second at full rate action (the "rate" family): 0.12 SPAN a 100 Hz step: 14 mm, 7.6 mm, 1.35°
 SMOOTH, CLIP = 2e-5, 2e-5  # (at 2e-3 the cost of a clipped step outweighs a success's 1 over a ~100-step episode: PPO learns to end it, return −0.5)  # per step: × mean(Δa²); × the shield's moves per tick (mm-equivalent, mean over the step)
-CAPTURE_S = 0.1  # s the ball stays at rest (catching/trial.py REST_*: on the plate within REST_GAP, within REST_R of the balancer's
-# target, its speed on the plate over the last REST_AVG below REST_V) before the episode ends there (the host then hands off to Balance)
-LEVEL_SCALE = 0.0577  # the hidden level error after bring-up: montecarlo's ±1.5° × this, σ 0.05° per axis (docs/catching-frontier.md's
-# throw rows, "bring-up 校準後"; docs/bringup.md §2/§7: home tilt ≤ 0.015° measured, crank zero 0.14° rms planned). At ±1.5° the planner
-# itself fell from 66 to 38 % on the vh500 throws (zero residual, 128 episodes per row; every other DR axis off one at a time: within ±7)
+CAPTURE_S = 0.1  # s the ball stays at rest (catching/trial.py REST_*) before the episode ends there (the host then hands off to Balance)
+LEVEL_SCALE = 0.0577  # hidden level after bring-up: ±1.5° × this, σ 0.05° (the frontier's throw rows; docs/bringup.md §2/§7). At ±1.5° the
+# planner fell 66 → 38 % on vh500 throws (zero residual, 128 episodes; every other DR axis off one at a time: within ±7)
 CATCH_DR = DRSpec(level_deg=1.5 * LEVEL_SCALE)
-LOST_GAP = -20.0  # mm: the ball this far under the plate's top plane is gone (off the rim, or through)
+LOST_GAP = -20.0  # mm under the plate top: gone
 
 
 class CatchEnv(gym.vector.VectorEnv):
@@ -68,7 +65,7 @@ class CatchEnv(gym.vector.VectorEnv):
 
     def __init__(self, num_envs: int = 64, law: dict | None = None, dr: DRSpec = CATCH_DR, seed: int = 0, nthread: int = 1,
                  episode_s: float = EPISODE, throws=None, policy_hz: int = POLICY_HZ, hold: str = "foh", limits: str = "terminate", action: str = "rate",
-                 shield: Shield | None = None, substeps: int = SUBSTEPS, alive: float = 0.0, leak: float = LEAK, capture: bool = True, penalty: float = 0.0, capture_r: float = REST_R):
+                 shield: Shield | None = None, substeps: int = SUBSTEPS, alive: float = 0.0, leak: float = LEAK, capture: bool = True, penalty: float = 0.0, capture_r: float = REST_R, slew: bool = True):
         import numba
 
         self.law = lw = L.load() if law is None else law
@@ -102,6 +99,8 @@ class CatchEnv(gym.vector.VectorEnv):
         self.m_pose = np.asarray(lw["inertia"], float)
         sh = shield or Shield(self.wait)
         self.shield, self.sargs = sh, sh.args()
+        self.slew = np.zeros(2) if sh.G[18][0] == 1 or not slew else np.array(slew_limits(lw))  # flag mode (the plant's planner): none
+        self.lx, self.lv = np.tile(self.wait, (B, 1)), np.zeros((B, 6))
         self.jd, self.rest = np.zeros((B, 2)), np.zeros(B)
         self.target = np.asarray(ControlSpec().target, float)  # where Balance rests the ball (plate frame mm)
         self.vring = np.full((B, max(1, int(round(REST_AVG * policy_hz)))), np.inf)  # the ball's speed on the plate, the last REST_AVG of steps
@@ -162,7 +161,7 @@ class CatchEnv(gym.vector.VectorEnv):
             Sj[1 + 13 + 6:1 + 13 + 9] = th.v[j] * 1e-3
             S[j] = Sj
             self.world.set_state(e, S[j, 1:1 + 13], S[j, 1 + 13:])
-        self.ring[idx] = self.wait
+        self.ring[idx], self.lx[idx], self.lv[idx] = self.wait, self.wait, 0.0
         self.sp[idx], self.u[idx] = self.wait, self.wait
         self.fn[idx], self.hist[idx], self.tick0[idx], self.steps[idx] = 0, 0.0, 0, 0
         self.acts[idx], self.ret[idx], self.lim[idx], self.rlast[idx], self.ilast[idx], self.jd[idx], self.rest[idx] = 0.0, 0.0, 0.0, 0.0, 0, 0.0, 0.0
@@ -233,7 +232,8 @@ class CatchEnv(gym.vector.VectorEnv):
             w = (np.arange(self.per) + 1.0) / self.per
             s0 = self.sp if self.foh else poses
             seq = s0[:, None] + (poses - s0)[:, None] * w[None, :, None]
-        catch_ticks(np.ascontiguousarray(seq), self.tick0, self.per, self.tick, self.ring, self.hist, self.fq, self.fn, clip, self.jd, *self.sargs)  # pyright: ignore[reportCallIssue]  # numba dispatcher: arity unknown to the checker
+        catch_ticks(np.ascontiguousarray(seq), self.tick0, self.per, self.tick, self.ring, self.hist, self.fq, self.fn, clip, self.jd, self.lx, self.lv,
+                    self.slew, *self.sargs)  # pyright: ignore[reportCallIssue]  # numba dispatcher: arity unknown to the checker
         self.sp = np.array(poses)
         self.enc.schedule(self.tick0 * self.tick, self.per * self.tick, self.tick / self.sub, self.rng)
         clock("host")

@@ -27,6 +27,7 @@ from balance.kinkernel import DEG
 from source.jitcache import fresh
 
 from .shieldkern import project_one, work
+from .slew import step as slew_step, work as slew_work
 
 fresh(__file__)
 
@@ -37,12 +38,13 @@ SAT_S = 0.020  # s: a stalled drive saturates this long (catching/trial.py SAT_M
 
 
 @numba.njit(cache=True, parallel=True, nogil=True)
-def catch_ticks(seq, tick0, per, tick, ring, hist, fq, fn, clip, jd, base, lim, zs, azs, ds, V, center, K, sel, lo, hi, G):
+def catch_ticks(seq, tick0, per, tick, ring, hist, fq, fn, clip, jd, lx, lv, slew, base, lim, zs, azs, ds, V, center, K, sel, lo, hi, G):
     """Every env's `per` ticks from tick0[e]: frames in, the setpoint (seq[e, j] at tick j, raw poses: mm, deg) shielded into ring; clip[e] += the shield's moves (mm + ρ·rad) summed over the ticks; jd[e] (dwell s, broken 0/1):
-    how long a pose the shield's flag mode left outside the joints' ranges has stood (rl/shield.py), and SAT_S of it."""
+    how long a pose the shield's flag mode left outside the joints' ranges has stood (rl/shield.py), and SAT_S of it. slew (W, A): the
+    drives' feasibility (rl/slew.py) between the shield's two passes, its state lx, lv (B, 6) the setpoint held and its rate; W ≤ 0: off."""
     B, H = seq.shape[0], hist.shape[1]
     for e in numba.prange(B):
-        out, ws = np.empty(7), work()
+        out, ws, ls = np.empty(7), work(), slew_work()
         for j in range(per):
             ti = tick0[e] + j
             t = ti * tick
@@ -59,6 +61,11 @@ def catch_ticks(seq, tick0, per, tick, ring, hist, fq, fn, clip, jd, base, lim, 
                 fq[e, q - m] = fq[e, q]
             fn[e] -= m
             clip[e] += project_one(seq[e, j], base, lim, zs, azs, ds, V, center, K, sel, lo, hi, G, ws, out)
+            if slew[0] > 0.0:
+                slew_step(out[:6].copy(), lx[e], lv[e], tick, slew[0], slew[1], center, K, sel, ls)
+                project_one(lx[e], base, lim, zs, azs, ds, V, center, K, sel, lo, hi, G, ws, out)
+                for i in range(6):
+                    lx[e, i] = out[i]
             jd[e, 0] = jd[e, 0] + tick if out[6] > 0 else 0.0
             if jd[e, 0] >= SAT_S:
                 jd[e, 1] = 1.0

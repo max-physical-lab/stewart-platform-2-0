@@ -44,20 +44,20 @@ def worlds(cs: list[dict]) -> tuple[list, list, dict]:
     return cases, truths, draws
 
 
-def make_eval(seed: int = 0, n: int = 16, res: str = "rate"):
+def make_eval(seed: int = 0, n: int = 16, res: str = "rate", slew: bool = True):
     from .catchres import ResEnv
     from .dr import DRSpec
 
-    return ResEnv(num_envs=n, dr=DRSpec(on=False), seed=seed, episode_s=4.0, res=res)
+    return ResEnv(num_envs=n, dr=DRSpec(on=False), seed=seed, episode_s=4.0, res=res, slew=slew)
 
 
-def play(cs: list[dict], act, workers: int, res: str = "rate") -> list[dict]:
+def play(cs: list[dict], act, workers: int, res: str = "rate", slew: bool = True) -> list[dict]:
     """res: the actor's residual family (its actor.json "res"; the env must integrate its actions as training did)."""
     from .catchpool import Pool
 
     k = -(-len(cs) // workers)
     parts = [cs[i:i + k] for i in range(0, len(cs), k)]
-    pool = Pool(make_eval, len(parts), {"n": k, "res": res})
+    pool = Pool(make_eval, len(parts), {"n": k, "res": res, "slew": slew})
     try:
         obs = []
         for c, part in zip(pool.conns, parts):
@@ -93,6 +93,7 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("actor", type=Path, nargs="?")
     ap.add_argument("--zero", action="store_true")
+    ap.add_argument("--no-slew", action="store_true", help="without the drives' feasibility filter (rl/slew.py): its tax on the planner")
     ap.add_argument("-n", type=int, default=2)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--workers", type=int, default=4)
@@ -103,7 +104,7 @@ def main(argv=None) -> None:
         act, fam = (lambda o: np.zeros((len(o), 6))), "rate"
     else:
         act, fam = batch_actor(a.actor), json.loads(a.actor.read_text()).get("res", "rate")
-    res = play(cs, act, a.workers, fam)
+    res = play(cs, act, a.workers, fam, not a.no_slew)
     a.o.parent.mkdir(parents=True, exist_ok=True)
     a.o.write_text(json.dumps(res))
     for vh, psi in ((500.0, 180.0), (1000.0, 180.0), (500.0, 90.0)):
