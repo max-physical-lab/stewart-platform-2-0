@@ -10,8 +10,8 @@ with headroom: W_LIM = HEAD_W × the F5 speed cap (RPM_MAX 2500 at the motor, 93
 acceleration the drives reach at 75 % of that speed (the accel ceiling falls with speed: 55 k°/s² at rest, 20 k°/s² there).
 `guarded` keeps the limited setpoint inside the static shield without a jump: the feasible set is not convex, so a limited step from
 one admitted pose toward another can leave it, and projecting it back (a pull toward the safe pose) moved the setpoint up to ~70 mm in a
-tick (the speed cap broken 40× over); instead the step is cut back along itself to the last admitted point (rl/shieldkern.py `admits`,
-bisection), the velocity with it. Only where the held pose is itself outside (an episode's first tick) is it projected.
+tick (the speed cap broken 40× over); instead the projected step is taken only within the speed limit (a slide along the wall),
+else the step is cut back along itself to the last admitted point (rl/shieldkern.py `admits`, bisection), the velocity with it. Only where the held pose is itself outside (an episode's first tick) is it projected.
 """
 
 from __future__ import annotations
@@ -94,14 +94,31 @@ def step(target, x, v, dt, w_lim, a_lim, center, K, sel, ws) -> bool:
 
 @numba.njit(cache=True)
 def guarded(target, x, v, dt, w_lim, a_lim, base, lim, zs, azs, ds, V, center, K, sel, lo, hi, G, ws, ls, out):
-    """`step`, then out (7) = x kept admitted: the step cut back to the last admitted point (bisection on its length), v = the step / dt."""
+    """`step`, then out (7) = x kept admitted: where the step left the shield, its projection (a slide along the wall) if that is
+    admitted within the speed limit (scaled to it), else the step cut back to the last admitted point (bisection); v = the move / dt."""
     prev = ls[6]
     for i in range(6):
         prev[i] = x[i]
     step(target, x, v, dt, w_lim, a_lim, center, K, sel, ls)
     if not admits(x, lim, zs, azs, ds, V, center, K, sel, lo, hi, G, ws):
         if admits(prev, lim, zs, azs, ds, V, center, K, sel, lo, hi, G, ws):
-            nx = ls[3]
+            nx, J = ls[3], ls[2]
+            project_one(x.copy(), base, lim, zs, azs, ds, V, center, K, sel, lo, hi, G, ws, out)  # first: slide along the wall
+            D = 0.0
+            for i in range(6):
+                q = 0.0
+                for k in range(6):
+                    q += J[i, k] * (out[k] - prev[k])
+                D = max(D, abs(q))
+            sc = 1.0 if D <= w_lim * dt else w_lim * dt / D
+            for i in range(6):
+                nx[i] = prev[i] + sc * (out[i] - prev[i])
+            if admits(nx, lim, zs, azs, ds, V, center, K, sel, lo, hi, G, ws):
+                for i in range(6):
+                    v[i] = (nx[i] - prev[i]) / dt
+                    x[i] = out[i] = nx[i]
+                out[6] = 0.0
+                return
             a, b = 0.0, 1.0
             for _ in range(16):
                 m = 0.5 * (a + b)
