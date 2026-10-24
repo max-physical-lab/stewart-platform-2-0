@@ -9,7 +9,7 @@ Events (truth, sampled every SAMPLE s): a plate contact (the ball–plate normal
 wall's normal turns). A hit = a wall bounce with a plate contact since the last one; dribbles (the host's recovery,
 straight up) keep the ball in play without counting. Ends: the ball below the plate's top by DROP mm (it fell), at
 rest on the plate (REST s of contact), a drive tripped, no wall within NO_WALL s of a strike.
-Failure (`end`): cap (MAX_HITS or duration: censored), drive limit (tripped), wall miss (a strike that did not reach
+Failure (`end`): cap (MAX_HITS: censored), time (the time cap first: censored too), drive limit (tripped), wall miss (a strike that did not reach
 the wall), off plate (a ball planned for that came down and was missed), unplannable (plans tried, none), camera lost
 (no plan tried: never estimated well enough), dead (at rest on the plate).
 Per hit: the wall's point (lateral, height off the nominal aim, mm), the next contact's offset from the plate's
@@ -26,6 +26,7 @@ from balance import joints
 from balance.ball import BALLS, Ball
 from balance.sensor import CameraSpec
 from balance.wall import Wall
+from catching.offtick import metrics as offtick_metrics, offtick, timed
 from catching.stroke import Log, sensed
 from catching.tickwarm import warm_flight
 from host.flight import FlightSpec
@@ -35,17 +36,24 @@ from host.runner import Runner
 from .orbit import Setup
 
 WARMUP, SERVE = 0.2, 600.0  # s at home before the serve; mm above the plate's top
-MAX_HITS, DURATION = 100, 120.0  # a rally's cap: hits, s
+MAX_HITS = 100  # a rally's cap (hits); its time cap: 30 s + PER_HIT s a hit (a period is ~0.77 s)
+PER_HIT = 1.2
 DROP, REST, NO_WALL = 150.0, 0.3, 1.5  # mm, s, s
 SAMPLE = 1e-3  # s between the truth's samples (a contact lasts ~5–8 ms, a wall bounce turns v_n at once)
 MM = 1e-3
 
 
 def setup(setup_: Setup, ball: str = "tennis", truth: Ball | None = None, wall: Wall | None = None,
-          camera: CameraSpec | None = None, spec: RallySpec = RSPEC, seed: int = 0, level=(0.0, 0.0)):
+          camera: CameraSpec | None = None, spec: RallySpec = RSPEC, seed: int = 0, level=(0.0, 0.0),
+          planner: str = "tick"):
+    """planner: "tick" (plans in the frame's call) or catching/offtick.py's MODES ("proc": the worker, bit for bit the
+    tick's; "model": the live host's timing, a plan back after plan_delay dropped)."""
     nominal = BALLS[ball]
     p, sim, host, sensor, link = sensed(truth or nominal, camera or CameraSpec(), seed, level)
-    rally = Rally(nominal, sensor.cam, setup_, spec, FlightSpec())
+    rally = (Rally if planner == "tick" else offtick(Rally))(nominal, sensor.cam, setup_, spec, FlightSpec())
+    if planner != "tick":
+        rally.offtick(planner)  # pyright: ignore[reportAttributeAccessIssue]
+        timed(host, rally)
     p.set_wall(wall or setup_.wall, sensor.cam.center)
     host.mode = rally  # pyright: ignore[reportAttributeAccessIssue]
     warm_flight(rally, host, nominal.radius * 1e3)
@@ -54,10 +62,12 @@ def setup(setup_: Setup, ball: str = "tennis", truth: Ball | None = None, wall: 
 
 def run(setup_: Setup, ball: str = "tennis", truth: Ball | None = None, wall: Wall | None = None,
         camera: CameraSpec | None = None, spec: RallySpec = RSPEC, seed: int = 0, level=(0.0, 0.0),
-        serve_xy=(0.0, 0.0), max_hits: int = MAX_HITS, duration: float = DURATION, record: bool = False):
-    p, runner, rally = setup(setup_, ball, truth, wall, camera, spec, seed, level)
+        serve_xy=(0.0, 0.0), max_hits: int = MAX_HITS, duration: float | None = None, record: bool = False,
+        planner: str = "tick"):
+    p, runner, rally = setup(setup_, ball, truth, wall, camera, spec, seed, level, planner)
     try:
-        return _run(p, runner, rally, setup_, wall or setup_.wall, serve_xy, max_hits, duration, record)
+        dur = 30.0 + PER_HIT * max_hits if duration is None else duration
+        return _run(p, runner, rally, setup_, wall or setup_.wall, serve_xy, max_hits, dur, record)
     finally:
         gc.unfreeze()
 
@@ -107,8 +117,10 @@ def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits,
             since_contact = False
         vn_prev = vn
         n = len(hits)
-        if n >= max_hits or p.t - t0 > duration:
+        if n >= max_hits:
             end = "cap"
+        elif p.t - t0 > duration:
+            end = "time"
         elif log.tripped:
             end = "drive limit"
         elif w[2] < top - DROP:
@@ -124,11 +136,18 @@ def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits,
            "plans": rally.stats["plans"], "failed": rally.stats["failed"], "binding": dict(rally.stats["binding"]),
            "ew_hat": rally.ew[0], "ew_obs": list(rally.stats["ew"]), "kappa": rally.kappa.mean,
            "follow_err_deg": float(np.degrees(log.err)), "load_max": float(max(log.load)) if log.load else None,
-           "contacts": sum(e[0] == "contact" for e in events), "walls": sum(e[0] == "wall" for e in events)}
+           "contacts": sum(e[0] == "contact" for e in events), "walls": sum(e[0] == "wall" for e in events),
+           "plan_ms": _ms(rally.stats["plan_s"]), **offtick_metrics(rally, t0)}
     if not record:
         return out, None
     cols = ("t", "pose", "setpoint", "joints", "ball", "quat", "truth")
     return out, {c: np.array([r[i] for r in traj]) for i, c in enumerate(cols)}
+
+
+def _ms(xs) -> dict:
+    """p50, p99, max of the plans' times (ms)."""
+    a = 1e3 * np.asarray(xs, float)
+    return {"p50": float(np.median(a)), "p99": float(np.percentile(a, 99)), "max": float(a.max()), "n": int(a.size)} if a.size else {}
 
 
 def _why(events, rally: Rally, planned_until: float) -> str:

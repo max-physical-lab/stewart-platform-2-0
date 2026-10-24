@@ -57,6 +57,12 @@ RSPEC = RallySpec()
 
 
 class Rally(Return):
+    # off the tick (catching/offtick.py `offtick(Rally)`, Return's hooks): the tick thread's own besides Return's, the
+    # planners the worker may change (their spin) kept the tick's, and the fallback's count sent back with Return's
+    OFF_KEEP = Return.OFF_KEEP | {"reseeded", "ew_used", "seeded"}
+    OFF_LOCAL = ("planner", "dribble")
+    COUNTS = ("fallback",)
+
     def __init__(self, ball: Ball, cam: Camera, setup: Setup, spec: RallySpec = RSPEC,
                  flight_spec: FlightSpec = FlightSpec(), approach=None, base=None, glide=None):
         super().__init__(ball, cam, cam.center, spec, flight_spec, approach, base, glide)  # (the target: the planner's)
@@ -153,19 +159,20 @@ class Rally(Return):
             self.planner = main
         if self.pending is not before and self.pending is not None:
             self.pending[2].kind = "dribble"  # pyright: ignore[reportAttributeAccessIssue]
-            self.stats["fallback"] += 1
+            self.stats["fallback"] = self.stats.get("fallback", 0) + 1  # (off the tick: the worker's own counts, COUNTS)
 
     def _lead(self, est) -> float:
         """s until the estimated ball comes down into the strike's band (its center 80 mm over the contact): inf rising."""
         vz, dz = float(est["vel"][2]), float(est["pos"][2] - self.target[2] - 80.0)
-        if vz >= 0.0 or self.flight.walls == 0 and self.flight.wall is not None and self._before_wall(est):
+        if vz >= 0.0 or self._before_wall(est):
             return np.inf
         g = 9810.0
         return float((vz + np.sqrt(vz * vz + 2 * g * max(dz, 0.0))) / g)
 
     def _before_wall(self, est) -> bool:
-        """The estimate's ball is still going to the wall (closing on it)."""
-        return float(self.flight.nw @ np.asarray(est["vel"], float)) < 0.0
+        """The estimate's ball is still going to the wall (closing on it). (The estimate only: off the tick the flight
+        is catching/offwire.py Est.)"""
+        return float(self.setup.wall.out() @ np.asarray(est["vel"], float)) < 0.0
 
     def state(self, t: float) -> dict:
         out = super().state(t)

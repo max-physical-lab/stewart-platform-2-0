@@ -21,12 +21,13 @@ from pathlib import Path
 import numpy as np
 
 LAMBDA_OK = 0.01  # failures per hit: a mean rally of 100 hits
+CENSORED = ("cap", "time")  # rally/trial.py ends that are not failures
 TAG = re.compile(r"bench_s_(\w+)\.json$")
 
 
 def score(rows: list[dict], rng=None) -> dict:
     hits = np.array([r["hits"] for r in rows], float)
-    fail = np.array([r["end"] != "cap" for r in rows], float)
+    fail = np.array([r["end"] not in CENSORED for r in rows], float)
     lam = fail.sum() / max(hits.sum(), 1.0)
     out = {"n": len(rows), "hits": int(hits.sum()), "failures": int(fail.sum()), "lambda": float(lam),
            "mean_len": float(1 / lam) if lam > 0 else None, "p_cap": float(1 - fail.mean())}
@@ -38,7 +39,7 @@ def score(rows: list[dict], rng=None) -> dict:
             out["lambda_ci"] = [0.0, float(3 / max(hits.sum(), 1.0))]
     ends: dict = {}
     for r in rows:
-        if r["end"] != "cap":
+        if r["end"] not in CENSORED:
             ends[r["end"]] = ends.get(r["end"], 0) + 1
     out["ends"] = ends
     nxt = [np.hypot(*x["next"]) for r in rows for x in r.get("per_hit", []) if x.get("next") is not None]
