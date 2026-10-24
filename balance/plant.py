@@ -45,6 +45,7 @@ from source import provenance
 
 from .ball import BALLS, Ball, Drag, add_ball
 from .ballworld import BallWorld, add_world, place_table
+from .certcap import certified
 from .reads import Reads
 from . import hit, impact
 from .control import pivot
@@ -167,12 +168,7 @@ class Plant(BallWorld, Reads):
         rec = (envelope or {}).get("balls", {}).get(b.name)
         if rec is None:
             raise RuntimeError(f"motion_space.json has no home.balance for {b.name}: run `npm run space`")
-        if abs(rec["pivot"] - (c := pivot(self)[2])) > 1e-6:
-            raise RuntimeError(f"{b.name}: tilt cap certified about a pivot {rec['pivot']:.6f} mm above "
-                               f"the plate, the plant's is {c:.6f}: run `npm run space`")
-        if "cone" not in rec:  # the sampled cap alone: 0.03° over the cone it covers
-            raise RuntimeError(f"{b.name}: home.balance's cap is sampled, not the certified cone: run `uv run python -m balance.envelope`")
-        return float(rec["cap"])
+        return certified(rec, b.name, pivot(self)[2])
 
     @property
     def ratio(self) -> float:

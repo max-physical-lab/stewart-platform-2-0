@@ -21,6 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
+from balance.certcap import certified
 from balance.kin import CrankIK
 from host.machine import RPM_MAX
 from space.scene import stamp
@@ -161,5 +162,5 @@ def tilt_cone() -> dict:
     ball's certified balance cap; the stroke extents (z min, max)."""
     _, ms = assets()
     return {"home": ms["home"]["pose"], "cone": ms["home"]["cone"],
-            "balance_cap": {b: v["cap"] for b, v in ms["home"]["balance"]["balls"].items()},
+            "balance_cap": {b: certified(v, b) for b, v in ms["home"]["balance"]["balls"].items()},
             "z": list(extent("z")), "tilt": {a: list(extent(a)) for a in ("roll", "pitch")}}
