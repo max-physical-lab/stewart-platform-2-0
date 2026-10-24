@@ -91,9 +91,11 @@ def test_the_tilt_cap_is_the_one_certified_about_this_balls_pivot(motion_space_j
     rec = motion_space_json["home"]["balance"]["balls"]["golf"]
     assert p.tilt_cap is not None and 0 < p.tilt_cap == rec["cap"]  # motion_space.json home.balance: the cap certified at home
     c = pivot(p)[2]
-    assert p._certified_cap({"balls": {"golf": {"pivot": c + 5e-7, "cap": 9.0}}}) == 9.0
+    assert p._certified_cap({"balls": {"golf": {"pivot": c + 5e-7, "cap": 9.0, "cone": {}}}}) == 9.0
     with pytest.raises(RuntimeError, match="npm run space"):  # the ball changed since: its cap is not certified
-        p._certified_cap({"balls": {"golf": {"pivot": c + 1e-3, "cap": 9.0}}})
+        p._certified_cap({"balls": {"golf": {"pivot": c + 1e-3, "cap": 9.0, "cone": {}}}})
+    with pytest.raises(RuntimeError, match="balance.envelope"):  # sampled between azimuths only: over the cone it covers
+        p._certified_cap({"balls": {"golf": {"pivot": c, "cap": 9.0}}})
     with pytest.raises(RuntimeError, match="no home.balance"):
         p._certified_cap(None)
     assert p.ball is not None
