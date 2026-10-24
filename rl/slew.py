@@ -28,7 +28,7 @@ from .shieldkern import admits, project_one
 
 fresh(__file__)
 
-HEAD_W, HEAD_A = 0.75, 0.5
+HEAD_W, HEAD_A = 0.75, 0.9  # the planner's grid (stage-3 mix, 256 ep): A 0.5 cost it 60 → 54 %, A ≥ 0.7 nothing; W never binds it (0.75 = 0.95 at A 0.9), so the speed headroom is kept
 FD = np.array([1e-3, 1e-3, 1e-3, 1e-3, 1e-3, 1e-3])  # mm, deg: the Jacobian's central-difference steps
 
 

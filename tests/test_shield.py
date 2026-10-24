@@ -192,3 +192,25 @@ def test_the_projection_is_continuous(shield):
         step = np.linalg.norm((b - a) / np.r_[1, 1, 1, 0.1, 0.1, 1]) / 4000  # mm and 0.1° per mm
         worst = max(worst, np.abs(np.diff(tilt)).max() / step, np.abs(np.diff(o[:, :3], axis=0)).max() / step)
     assert worst < 60.0, worst  # (the tilt: 0.003° per 0.009 step; the joint pull along the line to base still steps ≤ 0.21 mm)
+
+
+def test_feasibility_filter_keeps_the_drives_speed_and_the_shield():
+    """Bang-bang and random actions with the filter (rl/slew.py guarded): every tick's setpoint inside, and the crank rate the drives'
+    meter reads (rl/catchdrive.py: the linear crank map) under the F5 cap, across the step boundaries too."""
+    from host.machine import RPM_MAX
+    from rl.catchenv import CatchEnv
+    from rl.catchhost import RING
+    from rl.dr import DRSpec
+
+    env = CatchEnv(num_envs=16, law=LAW, dr=DRSpec(on=False), seed=3, limits="off")
+    env.reset(seed=3)
+    conv = np.array([1e-3, 1e-3, 1e-3, *np.radians([1.0, 1.0, 1.0])])
+    cap = RPM_MAX * 2 * np.pi / 60 / env.c["n_gear"]
+    rng = np.random.default_rng(5)
+    for k in range(60):
+        env.step(rng.uniform(-1, 1, (16, 6)) if k % 2 else np.sign(rng.uniform(-1, 1, (16, 6))))
+        ticks = (env.tick0[:, None] - 1 - np.arange(env.per + 1)[None]) % RING
+        p = env.ring[np.arange(16)[:, None], ticks]
+        _inside(env.shield, p.reshape(-1, 6))
+        rate = np.abs(((p[:, :-1] - p[:, 1:]) * conv) @ env.jq.T).max(-1) / env.tick
+        assert rate.max() <= cap, f"crank rate {rate.max() / cap:.2f}× the cap"
