@@ -92,7 +92,8 @@ class CatchEnv(gym.vector.VectorEnv):
         self.enc = Encoders(B, 1.0 / policy_hz, self.c["n_gear"], self.jx, SI)
         self.m_pose = np.asarray(lw["inertia"], float)
         sh = shield or Shield(self.wait)
-        self.shield, self.sargs = sh, (sh.base, sh.lim, *sh.env.args(), sh.center, sh.K, sh.sel, sh.lo, sh.hi)
+        self.shield, self.sargs = sh, (sh.base, sh.lim, *sh.env.args(), sh.center, sh.K, sh.sel, sh.lo, sh.hi, sh.G)
+        self.jd = np.zeros((B, 2))
         self.U = np.zeros((B, self.per * self.sub, 12))
         self.st = np.zeros((B, self.per * self.sub, NS))
         self.ring = np.tile(self.wait, (B, RING, 1))
@@ -151,7 +152,7 @@ class CatchEnv(gym.vector.VectorEnv):
         self.ring[idx] = self.wait
         self.sp[idx], self.u[idx] = self.wait, self.wait
         self.fn[idx], self.hist[idx], self.tick0[idx], self.steps[idx] = 0, 0.0, 0, 0
-        self.acts[idx], self.ret[idx], self.lim[idx], self.rlast[idx], self.ilast[idx] = 0.0, 0.0, 0.0, 0.0, 0
+        self.acts[idx], self.ret[idx], self.lim[idx], self.rlast[idx], self.ilast[idx], self.jd[idx] = 0.0, 0.0, 0.0, 0.0, 0, 0.0
         self.nexp[idx] = self.rng.uniform(0, 1 / self.fps, k)
         off = (pose - self.base) * np.array([1e-3, 1e-3, 1e-3, *np.radians([1.0, 1.0, 1.0])])
         self.q[idx], self.qd[idx] = off @ self.jq.T, 0.0
@@ -214,7 +215,7 @@ class CatchEnv(gym.vector.VectorEnv):
         self.u = np.array(poses)
         clip = np.zeros(B)
         catch_ticks(self.sp if self.foh else poses, poses, self.tick0, self.per, self.tick, self.ring, self.hist, self.fq, self.fn,
-                    clip, *self.sargs)  # pyright: ignore[reportCallIssue]  # numba dispatcher: arity unknown to the checker
+                    clip, self.jd, *self.sargs)  # pyright: ignore[reportCallIssue]  # numba dispatcher: arity unknown to the checker
         self.sp = np.array(poses)
         self.enc.schedule(self.tick0 * self.tick, self.per * self.tick, self.tick / self.sub, self.rng)
         clock("host")
@@ -237,7 +238,7 @@ class CatchEnv(gym.vector.VectorEnv):
         self.acts[:, :-1], self.acts[:, -1] = self.acts[:, 1:], a
         pos, gap = self._truth(np.arange(B))
         r = np.hypot(pos[:, 0], pos[:, 1])
-        broke = ((self.lim[:, FL_VSAT] + self.lim[:, FL_VOVER] + self.lim[:, FL_VRPM]) > 0) & (self.limits == "terminate")
+        broke = ((self.lim[:, FL_VSAT] + self.lim[:, FL_VOVER] + self.lim[:, FL_VRPM] + self.jd[:, 1]) > 0) & (self.limits == "terminate")
         gone = gap < LOST_GAP
         end = self.steps >= self.steps_max
         won = end & ~gone & ~broke & (r <= self.R) & (gap >= -5.0)

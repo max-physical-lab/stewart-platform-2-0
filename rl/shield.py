@@ -9,8 +9,12 @@ What it enforces, in this order (the first that moves a pose is counted in the c
    claude/catch-limits' home.tilt is `Envelope.from_motion_space(ms)`; the kernel is the same. The roll and pitch are
    scaled together (θ down to the cap, φ kept); the real disk, never a box on roll and pitch;
 3. the joints: the IK closes (balance/kin.py, every leg) with each crank angle inside motion_space.json `crank`'s
-   range; else the pose is pulled toward the safe pose (the wait pose) along the line until it passes. The rod-joint
-   stops (R1, R2: joint_limits.json) and the clearance pairs are what home.tilt certifies off-axis: not checked here.
+   range, and every joint of every leg inside its swept range (space/limits.py joint_limits.json, partners included: the
+   rod's R1/R2 stops: the plant's drives stall there, 64° behind their target, and break its saturation and following
+   limits); else the pose is pulled toward the safe pose (the wait pose) along the line until it passes. `flag` mode
+   (the fidelity gate's planner, which has no shield in the plant) leaves such a pose as it is and reports it: the env
+   ends the episode once it has stood that way SAT_MS, as the stalled plant does. The clearance pairs are what
+   home.tilt certifies off-axis: not checked here.
 Training adds a small penalty for the clip (rl/catchenv.py); the action is never reshaped by anything else.
 
     shield = Shield(base)            # the certified region of this build
@@ -19,6 +23,7 @@ Training adds a small penalty for the clip (rl/catchenv.py); the action is never
 
 from __future__ import annotations
 
+import json
 import math
 from dataclasses import dataclass
 
@@ -29,6 +34,12 @@ from balance.kin import CrankIK
 from balance.kinkernel import _core
 from catching.machine import assets, z_range
 from source.jitcache import fresh
+from space.ik import solve_legs
+from space.ikpose import targets
+from space.limits import Limits, _any as ranges_violated
+from space.platform import Platform
+
+from .law import ASSETS
 
 fresh(__file__)
 
@@ -110,11 +121,28 @@ def joints_ok(pose, center, K, sel, lo, hi, cand, ok):
 
 
 @numba.njit(cache=True)
-def project_one(pose, base, lim, zs, azs, ds, cap, center, K, sel, lo, hi, out):
-    """pose (6) -> out (6) and the clip's size. lim: x, y, z lo/hi, yaw max."""
+def legs_ok(pose, G):
+    """Every leg's joint vector at the pose closes (space/ik.py, the tracked branch from the home joints) and every joint is
+    inside its swept range (space/limits.py `_any`: the table and its partners)."""
+    center, MR, Mt, P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, branch, prev, rows, slack, _flag = G
+    Rp, tp, Rt, tt = np.empty((1, 3, 3)), np.empty((1, 3)), np.empty((1, 6, 3, 3)), np.empty((1, 6, 3))
+    targets(pose.reshape(1, 6), center, MR, Mt, Rp, tp, Rt, tt)
+    q, ok, br, flip, res = np.empty((1, 6, 6)), np.empty((1, 6), np.bool_), np.empty((1, 6), np.int64), np.empty((1, 6), np.bool_), np.empty((1, 6, 3))
+    solve_legs(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, Rt, tt, prev, branch, q, ok, br, flip, res)
+    for i in range(6):
+        if not ok[0, i]:
+            return False
+    return not ranges_violated(q[0], slack, False, rows, True)
+
+
+@numba.njit(cache=True)
+def project_one(pose, base, lim, zs, azs, ds, cap, center, K, sel, lo, hi, G, out):
+    """pose (6) -> out (7: the pose, then 1 where `flag` mode left a pose outside the joints) and the clip's size.
+    lim: x, y, z lo/hi, yaw max."""
     cand, ok = np.empty((2, K.shape[0])), np.empty(K.shape[0], np.bool_)
     for i in range(6):
         out[i] = pose[i]
+    out[6] = 0.0
     out[0] = min(max(out[0], lim[0]), lim[1])
     out[1] = min(max(out[1], lim[2]), lim[3])
     out[2] = min(max(out[2], lim[4]), lim[5])
@@ -132,13 +160,17 @@ def project_one(pose, base, lim, zs, azs, ds, cap, center, K, sel, lo, hi, out):
             else:
                 b = m
         out[3], out[4] = r0 * a, p0 * a
-    if not joints_ok(out, center, K, sel, lo, hi, cand, ok):  # pulled to the safe pose along the line
-        p1 = out.copy()
+    x = out[:6]
+    if G[18][0] == 1:  # flag mode: reported, left as it is
+        if not (joints_ok(x, center, K, sel, lo, hi, cand, ok) and legs_ok(x, G)):
+            out[6] = 1.0
+    elif not (joints_ok(x, center, K, sel, lo, hi, cand, ok) and legs_ok(x, G)):  # pulled to the safe pose along the line
+        p1 = out[:6].copy()
         a, b = 0.0, 1.0
         for _ in range(24):
             m = 0.5 * (a + b)
             q = base + m * (p1 - base)
-            if joints_ok(q, center, K, sel, lo, hi, cand, ok):
+            if joints_ok(q, center, K, sel, lo, hi, cand, ok) and legs_ok(q, G):
                 a = m
             else:
                 b = m
@@ -153,16 +185,16 @@ def project_one(pose, base, lim, zs, azs, ds, cap, center, K, sel, lo, hi, out):
 
 
 @numba.njit(cache=True, parallel=True, nogil=True)
-def project_all(poses, base, lim, zs, azs, ds, cap, center, K, sel, lo, hi, out, clip):
+def project_all(poses, base, lim, zs, azs, ds, cap, center, K, sel, lo, hi, G, out, clip):
     for e in numba.prange(poses.shape[0]):
-        clip[e] = project_one(poses[e], base, lim, zs, azs, ds, cap, center, K, sel, lo, hi, out[e])
+        clip[e] = project_one(poses[e], base, lim, zs, azs, ds, cap, center, K, sel, lo, hi, G, out[e])
     return out
 
 
 class Shield:
     """`project` over poses (n, 6), mm and deg, pose order x y z roll pitch yaw."""
 
-    def __init__(self, base, envelope: Envelope | None = None, yaw_max: float = YAW_MAX):
+    def __init__(self, base, envelope: Envelope | None = None, yaw_max: float = YAW_MAX, flag: bool = False):
         rig, ms = assets()
         ik = CrankIK(rig)
         self.base = np.asarray(base, float)
@@ -173,12 +205,18 @@ class Shield:
         self.center, self.K, self.sel = ik.center, ik._K, ik.branch.astype(np.int64)
         cr = np.radians([[c["min"], c["max"]] for c in ms["crank"]])
         self.lo, self.hi = np.ascontiguousarray(cr[:, 0]), np.ascontiguousarray(cr[:, 1])
+        cat = json.loads((ASSETS / "catalog.json").read_text())
+        P = Platform(rig)
+        lim = Limits(json.loads((ASSETS / "joint_limits.json").read_text()), rig, cat)
+        self.G = (P.center, *P.mounts, *P.legs._args(), np.ascontiguousarray(P.branches, np.int64), np.ascontiguousarray(P.home_q[None], float),
+                  lim._rows, np.zeros((6, 6)), np.array([1 if flag else 0], np.int64))
         if not joints_ok(self.base, self.center, self.K, self.sel, self.lo, self.hi, np.empty((2, 6)), np.empty(6, np.bool_)):
             raise ValueError(f"the safe pose {self.base.tolist()} is itself outside the joints' range")
 
-    def project(self, poses: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """(projected (n, 6), the clip's size (n,): mm + ρ·rad, 0 when the pose was inside)."""
+    def project(self, poses: np.ndarray, bad: bool = False):
+        """(projected (n, 6), the clip's size (n,): mm + ρ·rad, 0 when the pose was inside); with `bad`, a third: 1 where flag mode left
+        the pose outside the joints."""
         p = np.ascontiguousarray(np.atleast_2d(poses), float)
-        out, clip = np.empty_like(p), np.empty(len(p))
-        project_all(p, self.base, self.lim, *self.env.args(), self.center, self.K, self.sel, self.lo, self.hi, out, clip)  # pyright: ignore[reportCallIssue]  # numba dispatcher: arity unknown to the checker
-        return out, clip
+        out, clip = np.empty((len(p), 7)), np.empty(len(p))
+        project_all(p, self.base, self.lim, *self.env.args(), self.center, self.K, self.sel, self.lo, self.hi, self.G, out, clip)  # pyright: ignore[reportCallIssue]  # numba dispatcher: arity unknown to the checker
+        return (out[:, :6], clip, out[:, 6]) if bad else (out[:, :6], clip)

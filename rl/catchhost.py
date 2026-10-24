@@ -33,15 +33,17 @@ fresh(__file__)
 RING = 128  # host ticks of setpoints kept (≥ the largest delay + belief lag + a step)
 FRAMES = 16  # frames in flight per env
 NF = 8  # fields of a frame
+SAT_S = 0.020  # s: a stalled drive saturates this long (catching/trial.py SAT_MS) before a limit is broken
 
 
 @numba.njit(cache=True, parallel=True, nogil=True)
-def catch_ticks(start, target, tick0, per, tick, ring, hist, fq, fn, clip, base, lim, zs, azs, ds, cap, center, K, sel, lo, hi):
+def catch_ticks(start, target, tick0, per, tick, ring, hist, fq, fn, clip, jd, base, lim, zs, azs, ds, cap, center, K, sel, lo, hi, G):
     """Every env's `per` ticks from tick0[e]: frames in, the setpoint (start → target in `per` equal steps, raw poses:
-    mm, deg) shielded into ring; clip[e] += the shield's moves (mm + ρ·rad) summed over the ticks."""
+    mm, deg) shielded into ring; clip[e] += the shield's moves (mm + ρ·rad) summed over the ticks; jd[e] (dwell s, broken 0/1):
+    how long a pose the shield's flag mode left outside the joints' ranges has stood (rl/shield.py), and SAT_S of it."""
     B, H = target.shape[0], hist.shape[1]
     for e in numba.prange(B):
-        out = np.empty(6)
+        out = np.empty(7)
         for j in range(per):
             ti = tick0[e] + j
             t = ti * tick
@@ -59,7 +61,10 @@ def catch_ticks(start, target, tick0, per, tick, ring, hist, fq, fn, clip, base,
             fn[e] -= m
             w = (j + 1) / per
             pose = start[e] + (target[e] - start[e]) * w
-            clip[e] += project_one(pose, base, lim, zs, azs, ds, cap, center, K, sel, lo, hi, out)
+            clip[e] += project_one(pose, base, lim, zs, azs, ds, cap, center, K, sel, lo, hi, G, out)
+            jd[e, 0] = jd[e, 0] + tick if out[6] > 0 else 0.0
+            if jd[e, 0] >= SAT_S:
+                jd[e, 1] = 1.0
             for i in range(6):
                 ring[e, ti % RING, i] = out[i]
 

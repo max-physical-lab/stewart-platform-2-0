@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from catching.machine import wait_z
-from rl.shield import CONE_CAP, Envelope, Shield, cap_at, joints_ok, lean
+from rl.shield import CONE_CAP, Envelope, Shield, cap_at, joints_ok, lean, legs_ok
 
 LAW = json.loads((Path(__file__).parent / "rl_law.json").read_text())
 TOL = 1e-6
@@ -28,6 +28,7 @@ def _inside(sh: Shield, p: np.ndarray) -> None:
     assert (np.abs(p[:, 5]) <= sh.lim[6] + TOL).all()
     cand, ok = np.empty((2, 6)), np.empty(6, np.bool_)
     assert all(joints_ok(q, sh.center, sh.K, sh.sel, sh.lo, sh.hi, cand, ok) for q in p), "a pose off the joints' range"
+    assert all(legs_ok(q, sh.G) for q in p), "a pose past a rod joint's stop (space/limits.py)"
 
 
 def test_random_actions_stay_inside(shield):
@@ -92,3 +93,14 @@ def test_env_ticks_keep_every_setpoint_inside():
         recent = env.ring[np.arange(16)[:, None], (env.tick0[:, None] - 1 - np.arange(env.per)[None]) % RING]
         _inside(env.shield, recent.reshape(-1, 6))
     assert SPAN[3] >= CONE_CAP
+
+
+def test_rod_joint_stop_and_flag_mode(shield):
+    """The pose where the plant's drive 4 stalled (R1 of leg 4 at its −25.66° stop, G1 gate 1's traced case): the shield pulls it
+    back inside; in flag mode it is left as it is and reported."""
+    stall = np.array([[-4.5, -36.1, -3.7, 5.1, 0.5, 0.3]])
+    assert not legs_ok(stall[0], shield.G)
+    out, clip = shield.project(stall)
+    assert clip[0] > 0 and legs_ok(out[0], shield.G)
+    out, clip, bad = Shield(shield.base, flag=True).project(stall, bad=True)
+    assert bad[0] == 1.0 and np.allclose(out, stall)
