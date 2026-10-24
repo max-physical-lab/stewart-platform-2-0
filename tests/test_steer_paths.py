@@ -22,14 +22,14 @@ REST = Path(25.0, 0.0).cruise(2.0)  # the plate at rest at z 25
 
 def _steer(ok=lambda tilt: True, **kw) -> Any:
     c: Any = SteerCatch.__new__(SteerCatch)
-    c.theta, c.tilt, c.last, c.learn, c.U, c.aim, c.stats = np.zeros(2), None, None, None, None, None, {}
+    c.theta, c.tilt, c.last, c.learn, c.U, c.aim, c.stats, c.u_after = np.zeros(2), None, None, None, None, None, {}, []
     c.flight = SimpleNamespace(resets=0, bounces=0)
     c.spec = SimpleNamespace(n_min=3, sigma_vz=80.0, plan_delay=0.01, lag=0.0)
     c.ball = GOLF
     c.slid = c.xs = c.ys = None
     c.base, c.home_xy = np.array([0.0, 0.0, 25.0]), np.zeros(2)
     c.pending, c.events, c.path = None, [], REST
-    c._rates_ok = lambda tilt, t0, t1, heave: ok(tilt)
+    c._rates_ok = lambda tilt, t0, t1, heave, cap=None: ok(tilt)
     c._next_contact = lambda *a: None
     for k_, v in kw.items():
         setattr(c, k_, v)
@@ -134,4 +134,4 @@ def test_a_new_plans_dock_levels_an_early_tilt_aimed_at_it():
     assert c._target(_est([100.0, 0.0]), 0.03, True, np.zeros(1), np.zeros(1)) is None
     assert c.aim is None and max(p.t for p in c.tilt) == pytest.approx(0.04 + RAMP)
     assert _n(c, 0.15) == pytest.approx(np.zeros(2))
-    assert c.stats["steer_dock_levels"] == c.stats["steer_early_dropped_for_dock"] == c.stats["steer_early_aims"] == 1
+    assert c.stats["steer_dock_levels"] == c.stats["steer_early_leveled_for_dock"] == c.stats["steer_early_aims"] == 1

@@ -77,7 +77,7 @@ def classify(ball: str, cam_name: str, oracle: list, tilt_max: float) -> list[di
     th = {k: np.concatenate([dr[k], v[reach]]) for k, v in th.items()}
     cap = tilt_cone()["balance_cap"][ball]
     v_roll = np.linspace(0.01, 3, 600)
-    v_roll = v_roll[roll_out(v_roll, math.radians(cap), b.mu, b.k) <= ROLL_L].max()
+    v_roll = v_roll[roll_out(v_roll, math.radians(cap), b.mu_s, b.k) <= ROLL_L].max()  # sustained contact: μ_s (b.mu: the impact map)
     probe = crb(th, on, b, on.top, LEAD_STROKE)  # the touch velocity (any camera gives it)
     vt = probe["v_touch"]
     vh, vz = np.hypot(vt[:, 0], vt[:, 1]), -vt[:, 2]

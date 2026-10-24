@@ -49,7 +49,7 @@ def test_the_tilt_changes_u_by_its_normal_impulse_alone(deg, mu):
 
 def _steer(**kw) -> Any:
     c: Any = SteerCatch.__new__(SteerCatch)
-    c.theta, c.last, c.learn, c.U, c.stats = np.zeros(2), None, None, None, {}
+    c.theta, c.last, c.learn, c.U, c.stats, c.u_after, c.aim = np.zeros(2), None, None, None, {}, [], None
     c.flight = SimpleNamespace(resets=0, bounces=1)
     c.spec = SimpleNamespace(n_min=3, sigma_vz=80.0)
     c.ball = SimpleNamespace(restitution=0.8, k=GOLF.k)
@@ -64,7 +64,8 @@ def _est(vel, n=5, sigma=50.0):
 
 def test_theta_waits_for_a_well_seen_flight_then_reads_across_the_slip_only():
     v_l, n_cmd, v_rel = np.array([0.0, 500.0]), np.array([0.0, -0.05]), 4000.0
-    c = _steer(last=((0, 0), v_l, n_cmd, v_rel, np.array([0.0, 50.0]), v_l / (1 + GOLF.k)))  # (no spin: slip along v_l)
+    c = _steer(last=((0, 0), v_l, n_cmd, v_rel, np.array([0.0, 50.0]), v_l / (1 + GOLF.k)),  # (no spin: slip along v_l)
+               u_after=[(0.0, (0, 1), np.array([0.0, 50.0]))])  # (the aim queued U after its touch)
     c._learn(_est([0.0, 500.0], n=1))  # the first estimate after the bounce: still the incoming velocity
     assert np.all(c.theta == 0.0) and c.learn is not None and c.U == (0, 1, pytest.approx(np.array([0.0, 50.0])))
     k = 1.8 * v_rel
