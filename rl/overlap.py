@@ -93,6 +93,7 @@ def floor_std(policy, floor: float | None) -> None:
 class OverlapPPO(PPO):
     std_floor: float | None = None  # the learned state-independent σ never below it (boxes)
     std_anneal: tuple | None = None  # (σ0, σ1, steps): σ on a schedule (anneal_std)
+    noise = None  # rl/colored.py Colored: the exploration's ε per step (μ + σ·ε, scored by the same Gaussian), else i.i.d.
     critic_warmup: float = 0.0  # env-steps of value-only updates (the actor and σ frozen): a good start (rl/residual.py's
     #   zero head = the LQR) kept while a random critic learns its values, then PPO as usual
 
@@ -120,7 +121,13 @@ class OverlapPPO(PPO):
                 policy.reset_noise(env.num_envs)  # SB3's collect_rollouts' schedule
             with th.no_grad():
                 ot = obs_as_tensor(obs, policy.device)
-                actions, values, log_probs = policy(ot)
+                if self.noise is None:
+                    actions, values, log_probs = policy(ot)
+                else:
+                    dist = policy.get_distribution(ot)
+                    eps = th.as_tensor(self.noise.sample(starts), dtype=ot.dtype)
+                    actions = dist.distribution.mean + dist.distribution.stddev * eps
+                    values, log_probs = policy.predict_values(ot), dist.log_prob(actions)
             actions = actions.cpu().numpy()
             new_obs, rewards, dones, infos = env.step(actions)  # unclipped: the env is the shield, it clips and charges the clip
             self.num_timesteps += env.num_envs

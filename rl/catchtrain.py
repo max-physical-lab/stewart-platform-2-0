@@ -110,6 +110,7 @@ def main(argv=None) -> None:
     ap.add_argument("--stage", type=int, default=3, help=f"Throws stage ({', '.join(f'{i} {s.name}' for i, s in enumerate(STAGES))})")
     ap.add_argument("--focus", action="store_true", help="throws from rl/catchthrow.py FAST_IN only (vh 750–1000 inbound)")
     ap.add_argument("--log-std", type=float, default=-3.5)
+    ap.add_argument("--noise-beta", type=float, default=None, help="correlated exploration (rl/colored.py): 1 pink, 0 white; none: SB3's")
     ap.add_argument("--lr", type=float, default=1e-4)
     ap.add_argument("--n-steps", type=int, default=64)
     ap.add_argument("--batch", type=int, default=2048)
@@ -143,6 +144,10 @@ def main(argv=None) -> None:
     else:
         zero_head(model.policy)  # R: the planner exactly; S: the wait pose held
     model.critic_warmup = a.warmup
+    if a.noise_beta is not None:
+        from .colored import Colored
+
+        model.noise = Colored(env.num_envs, 6, a.noise_beta, seed=a.seed)
     (a.out / "config.json").write_text(json.dumps({k: str(v) if isinstance(v, Path) else v for k, v in vars(a).items()}))
     t0, nxt = time.time(), a.save_every
 

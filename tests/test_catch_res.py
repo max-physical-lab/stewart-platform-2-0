@@ -59,3 +59,18 @@ def test_imitate_labels_and_who_drives():
         want = env.shield.project(np.clip(u0 + lab * (RATE / env.hz) * SPAN, env.wait - SPAN, env.wait + SPAN))[0]
         assert np.allclose(env.u[0], want[0])  # NaN row: the planner's label executed
         assert np.allclose(env.u[1], env.shield.project(np.clip(u0, env.wait - SPAN, env.wait + SPAN))[0][1])  # zero row: held
+
+
+def test_colored_noise():
+    from rl.colored import Colored
+
+    for beta, lag1 in ((1.0, (0.4, 0.9)), (0.0, (-0.15, 0.15))):
+        c = Colored(8, 6, beta, 512, seed=0)
+        x = np.array([c.sample(np.zeros(8, bool)) for _ in range(500)])
+        r = np.mean([np.corrcoef(x[:-1, e, k], x[1:, e, k])[0, 1] for e in range(8) for k in range(6)])
+        assert abs(x.std() - 1.0) < 0.1 and lag1[0] < r < lag1[1]
+    starts = np.zeros(8, bool)
+    starts[3] = True
+    t = c.t.copy()
+    c.sample(starts)
+    assert c.t[3] == 1 and (np.delete(c.t, 3) == np.delete(t, 3) + 1).all()  # a new episode draws a new sequence
