@@ -3,11 +3,11 @@
 What it enforces, in this order (the first that moves a pose is counted in the clip):
 1. the reachable box: x, y, z (the plans' z range, catching/machine.py z_range) and yaw within their limits;
 2. the certified tilt: the plate normal's angle from vertical (θ, toward its push φ) within the envelope's cap at the
-   pose — `Envelope`, one interface: a table cap[z][azimuth][d][sector] read as the least of the bracketing nodes
-   (catching/tiltcap.py `caps`' rule): home.tilt (motion_space.json v2: per node, 8 push directions: claude/catch-limits)
-   — a node at the table's ceiling (cap_max 8°) is "at least", not a bound (catching/tiltcap.py fit), and reads CONE_CAP
-   there: balance/cone.py certify_cone's cap_certified (11.27°, the pivot-turn family from home); `cone()` is that alone
-   (no table), for a build without home.tilt. The roll and pitch are
+   pose — `Envelope`, one interface: a table cap[z][azimuth][d][sector] read as the least of the bracketing nodes and
+   push sectors, never interpolated (catching/tiltcap.py `caps`, as claude/tilt-guard has it). home.tilt (motion_space.json
+   v2: per node, 8 push directions) is the table, its 8° ceiling a certified bound (the table proves no more); only at the
+   certified home pose exactly (x, y, z of home.pose) does Balance's cone apply (CONE_CAP 11.27°, balance/cone.py). `cone()`
+   is that cone alone at every z, d (no table), for a build without home.tilt. The roll and pitch are
    scaled together (θ down to the cap, φ kept); the real disk, never a box on roll and pitch;
 3. the joints: the IK closes (balance/kin.py, every leg) with each crank angle inside motion_space.json `crank`'s
    range, and every joint of every leg inside its swept range (space/limits.py joint_limits.json, partners included: the
@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numba
 import numpy as np
@@ -46,6 +46,8 @@ fresh(__file__)
 
 RHO = 150.0  # mm per rad of the cover's measure m(d) = |d_xyz| + ρ·Σ|d_angle| (motion_space.json err.rho), here per deg below
 YAW_MAX = 20.0  # deg: the task's workspace yaw (CLAUDE.md: ±20°); the machine reaches ±55
+SECTOR_TOL = 1.0  # deg of push azimuth (catching/tiltcap.py)
+HOME_TOL = 1e-6  # mm (catching/tiltcap.py)
 CONE_CAP = 11.27  # deg: balance/cone.py certify_cone cap_certified, golf, E/CLEAR 1.5/1.5 (docs/rl.md)
 
 
@@ -57,6 +59,7 @@ class Envelope:
     azs: np.ndarray
     ds: np.ndarray
     cap: np.ndarray
+    hm: np.ndarray = field(default_factory=lambda: np.full(4, np.nan))  # the certified home pose x, y, z and the cap there (NaN: none)
 
     @staticmethod
     def cone(cap: float = CONE_CAP, zr: tuple[float, float] | None = None, dmax: float = 200.0) -> Envelope:
@@ -64,16 +67,17 @@ class Envelope:
         return Envelope(np.array(zr, float), np.array([0.0, 180.0]), np.array([0.0, dmax]), np.full((2, 2, 2, 1), float(cap)))
 
     @staticmethod
-    def from_motion_space(ms: dict, open_cap: float = CONE_CAP) -> Envelope:
-        """home.tilt (catching/tiltreach.py): z, az, d, cap [z][az][d][sector]; a node at cap_max reads `open_cap`."""
+    def from_motion_space(ms: dict) -> Envelope:
+        """home.tilt (catching/tiltreach.py): z, az, d, cap [z][az][d][sector], never read above its cap_max (the 8° is all the
+        table proves); the certified home pose itself (home.pose's x, y, z, exactly) reads Balance's cone, CONE_CAP."""
         t = ms["home"]["tilt"]
-        cap = np.asarray(t["cap"], float)
-        cap = np.where(cap >= float(t["cap_max"]) - 1e-6, max(open_cap, float(t["cap_max"])), cap)
-        return Envelope(np.asarray(t["z"], float), np.asarray(t["az"], float), np.asarray(t["d"], float), cap)
+        cap = np.minimum(np.asarray(t["cap"], float), float(t["cap_max"]))
+        hm = np.array([*map(float, ms["home"]["pose"][:3]), CONE_CAP])
+        return Envelope(np.asarray(t["z"], float), np.asarray(t["az"], float), np.asarray(t["d"], float), cap, hm)
 
     def args(self) -> tuple:
         return (np.ascontiguousarray(self.zs), np.ascontiguousarray(self.azs), np.ascontiguousarray(self.ds),
-                np.ascontiguousarray(self.cap))
+                np.ascontiguousarray(self.cap), np.ascontiguousarray(self.hm))
 
 
 def default_envelope() -> Envelope:
@@ -91,9 +95,13 @@ def lean(roll, pitch):
 
 
 @numba.njit(cache=True)
-def cap_at(x, y, z, phi, zs, azs, ds, cap):
-    """deg: the certified tilt at (x, y, z) toward push φ: the least of the bracketing nodes; 0 outside the table."""
+def cap_at(x, y, z, phi, zs, azs, ds, cap, hm):
+    """deg: the certified tilt at (x, y, z) toward push φ: the least of the bracketing nodes and push sectors (the pose's own, and its
+    neighbour within SECTOR_TOL of the border), never interpolated (catching/tiltcap.py `caps`, claude/tilt-guard's rule); 0 outside the
+    table; at the certified home pose exactly (hm: x, y, z, HOME_TOL) the cone's cap."""
     nz, na, nd, S = cap.shape
+    if abs(x - hm[0]) <= HOME_TOL and abs(y - hm[1]) <= HOME_TOL and abs(z - hm[2]) <= HOME_TOL:
+        return hm[3]
     d = math.hypot(x, y)
     if z < zs[0] or z > zs[nz - 1] or d > ds[nd - 1]:
         return 0.0
@@ -102,12 +110,16 @@ def cap_at(x, y, z, phi, zs, azs, ds, cap):
     j = int((math.degrees(math.atan2(y, x)) % 360.0) // astep) % na
     k0 = min(max(np.searchsorted(ds, d, side="right") - 1, 0), nd - 1)  # pyright: ignore[reportArgumentType]  # numba: int64 scalar
     k1 = min(k0 + (1 if d > ds[k0] else 0), nd - 1)
-    s = int(math.floor(phi / (2 * math.pi / S))) % S
+    f = phi / (2 * math.pi / S)
+    s0 = int(math.floor(f))
+    fr, tol = f - s0, math.radians(SECTOR_TOL) / (2 * math.pi / S)
+    sn = (s0 - 1 if fr < tol else s0 + 1 if fr > 1 - tol else s0) % S
+    s0 = s0 % S
     out = np.inf
     for a in (i, i + 1):
         for b in (j, (j + 1) % na):
             for k in (k0, k1):
-                out = min(out, cap[a, b, k, s])
+                out = min(out, cap[a, b, k, s0], cap[a, b, k, sn])
     return out
 
 
@@ -140,7 +152,7 @@ def legs_ok(pose, G):
 
 
 @numba.njit(cache=True)
-def project_one(pose, base, lim, zs, azs, ds, cap, center, K, sel, lo, hi, G, out):
+def project_one(pose, base, lim, zs, azs, ds, cap, hm, center, K, sel, lo, hi, G, out):
     """pose (6) -> out (7: the pose, then 1 where `flag` mode left a pose outside the joints) and the clip's size.
     lim: x, y, z lo/hi, yaw max."""
     cand, ok = np.empty((2, K.shape[0])), np.empty(K.shape[0], np.bool_)
@@ -152,14 +164,14 @@ def project_one(pose, base, lim, zs, azs, ds, cap, center, K, sel, lo, hi, G, ou
     out[2] = min(max(out[2], lim[4]), lim[5])
     out[5] = min(max(out[5], -lim[6]), lim[6])
     th, phi = lean(out[3], out[4])
-    c = cap_at(out[0], out[1], out[2], phi, zs, azs, ds, cap)
+    c = cap_at(out[0], out[1], out[2], phi, zs, azs, ds, cap, hm)
     if th > c:  # the tilt scaled (roll and pitch together: φ kept) to the cap, read again where it lands
         r0, p0 = out[3], out[4]
         a, b = 0.0, 1.0
         for _ in range(24):
             m = 0.5 * (a + b)
             t, ph = lean(r0 * m, p0 * m)
-            if t <= cap_at(out[0], out[1], out[2], ph, zs, azs, ds, cap):
+            if t <= cap_at(out[0], out[1], out[2], ph, zs, azs, ds, cap, hm):
                 a = m
             else:
                 b = m
@@ -189,9 +201,9 @@ def project_one(pose, base, lim, zs, azs, ds, cap, center, K, sel, lo, hi, G, ou
 
 
 @numba.njit(cache=True, parallel=True, nogil=True)
-def project_all(poses, base, lim, zs, azs, ds, cap, center, K, sel, lo, hi, G, out, clip):
+def project_all(poses, base, lim, zs, azs, ds, cap, hm, center, K, sel, lo, hi, G, out, clip):
     for e in numba.prange(poses.shape[0]):
-        clip[e] = project_one(poses[e], base, lim, zs, azs, ds, cap, center, K, sel, lo, hi, G, out[e])
+        clip[e] = project_one(poses[e], base, lim, zs, azs, ds, cap, hm, center, K, sel, lo, hi, G, out[e])
     return out
 
 

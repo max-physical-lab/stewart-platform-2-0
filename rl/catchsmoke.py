@@ -49,14 +49,15 @@ def main(argv=None) -> None:
     ap.add_argument("--episodes", type=int, default=256)
     ap.add_argument("--log-std", type=float, default=-3.5)
     ap.add_argument("--lr", type=float, default=1e-4)
+    ap.add_argument("--penalty", type=float, default=1.0, help="CatchEnv penalty: × the smoothness and clip costs (0: the terminal reward alone)")
     ap.add_argument("--leak", type=float, default=3.0, help="CatchEnv leak (1/s; 0: a pure integrator)")
     ap.add_argument("--alive", type=float, default=0.0, help="CatchEnv alive: the per-step in-play reward (0 = the bare terminal reward)")
     a = ap.parse_args(argv)
     th.set_num_threads(2)
-    mk = lambda seed: CatchEnv(num_envs=a.envs, nthread=a.threads, seed=seed, throws=Throws(stage=a.stage, auto=False), alive=a.alive, leak=a.leak)  # noqa: E731
+    mk = lambda seed: CatchEnv(num_envs=a.envs, nthread=a.threads, seed=seed, throws=Throws(stage=a.stage, auto=False), alive=a.alive, leak=a.leak, penalty=a.penalty)  # noqa: E731
     env = mk(0)
     rng = np.random.default_rng(0)
-    res = {"stage": a.stage, "alive": a.alive, "leak": a.leak, "zero": rate(env, lambda o: np.zeros((a.envs, 6)), a.episodes),
+    res = {"stage": a.stage, "alive": a.alive, "leak": a.leak, "penalty": a.penalty, "zero": rate(env, lambda o: np.zeros((a.envs, 6)), a.episodes),
            "random": rate(env, lambda o: rng.uniform(-1, 1, (a.envs, 6)), a.episodes)}
     vec = Vec(mk(1))
     model = PPO(AsymPolicy, vec, n_steps=64, batch_size=2048, n_epochs=4, learning_rate=a.lr, gamma=0.99, gae_lambda=0.95,

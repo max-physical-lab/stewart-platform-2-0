@@ -105,3 +105,46 @@ def test_rod_joint_stop_and_flag_mode(shield):
     assert clip[0] > 0 and legs_ok(out[0], sh.G)
     out, clip, bad = Shield(shield.base, envelope=Envelope.cone(), flag=True).project(stall, bad=True)
     assert bad[0] == 1.0 and np.allclose(out, stall)
+
+
+def _ref_cap(env: Envelope, p: np.ndarray) -> float:
+    """The table's rule written out apart from the kernel: the least of the bracketing nodes in z, azimuth, d and of the push sectors (the pose's
+    own, and the neighbour within 1° of the border); 0 outside; 8° ceiling (claude/tilt-guard)."""
+    zs, azs, ds, cap = env.zs, env.azs, env.ds, env.cap
+    x, y, z = p[:3]
+    d = np.hypot(x, y)
+    if z < zs[0] or z > zs[-1] or d > ds[-1]:
+        return 0.0
+    i = int(np.clip(np.searchsorted(zs, z) - 1, 0, len(zs) - 2))
+    j = int((np.degrees(np.arctan2(y, x)) % 360.0) // (azs[1] - azs[0])) % len(azs)
+    k0 = int(np.clip(np.searchsorted(ds, d, side="right") - 1, 0, len(ds) - 1))
+    k1 = min(k0 + int(d > ds[k0]), len(ds) - 1)
+    _, phi = lean(p[3], p[4])
+    S = cap.shape[3]
+    f = phi / (2 * np.pi / S)
+    s0 = int(np.floor(f))
+    fr = f - s0
+    tol = np.radians(1.0) / (2 * np.pi / S)
+    ss = {s0 % S, (s0 - 1 if fr < tol else s0 + 1 if fr > 1 - tol else s0) % S}
+    return min(8.0, min(cap[a, b, k, s] for a in (i, i + 1) for b in (j, (j + 1) % len(azs)) for k in (k0, k1) for s in ss))
+
+
+def test_home_tilt_between_nodes_above_home_and_at_home(shield):
+    """Poses between the grid's nodes and above home (z > 30): the tilt out is within the least of the bracketing nodes and sectors, and
+    within 8° anywhere but the certified home pose itself (a 1 µm step off it is the table's again)."""
+    rng = np.random.default_rng(3)
+    n = 6000
+    p = np.column_stack([rng.uniform(-40, 40, n), rng.uniform(-40, 40, n), rng.uniform(26, 85, n), rng.uniform(-12, 12, (n, 2)),
+                         rng.uniform(-10, 10, n)])
+    p[:n // 3, 2] = rng.uniform(30.2, 85, n // 3)  # above home
+    out, _ = shield.project(p)
+    th = np.array([lean(*q[3:5])[0] for q in out])
+    ref = np.array([_ref_cap(shield.env, q) for q in out])
+    assert (th <= ref + TOL).all() and (th <= 8.0 + TOL).all(), float((th - ref).max())
+    assert 0.05 < (ref > 0).mean() and (th > 0.5).mean() > 0.02  # not vacuous: the table lets some tilt through and binds on others
+    home = shield.env.hm[:3]
+    at = np.array([[*home, 9.0, 0.0, 0.0]])
+    assert np.allclose(shield.project(at)[0], at)  # exactly home: Balance's cone (11.27°)
+    off = at.copy()
+    off[0, 0] += 1e-3
+    assert lean(*shield.project(off)[0][0, 3:5])[0] <= 8.0 + TOL

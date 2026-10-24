@@ -62,7 +62,7 @@ class CatchEnv(gym.vector.VectorEnv):
 
     def __init__(self, num_envs: int = 64, law: dict | None = None, dr: DRSpec = DRSpec(), seed: int = 0, nthread: int = 1,
                  episode_s: float = EPISODE, throws=None, policy_hz: int = POLICY_HZ, hold: str = "foh", limits: str = "terminate", action: str = "rate",
-                 shield: Shield | None = None, substeps: int = SUBSTEPS, alive: float = 0.0, leak: float = LEAK, capture: bool = True):
+                 shield: Shield | None = None, substeps: int = SUBSTEPS, alive: float = 0.0, leak: float = LEAK, capture: bool = True, penalty: float = 1.0):
         import numba
 
         self.law = lw = L.load() if law is None else law
@@ -76,6 +76,7 @@ class CatchEnv(gym.vector.VectorEnv):
         if action not in ("pose", "rate"):
             raise ValueError(f"action {action!r}: pose or rate")
         self.action, self.alive, self.leak, self.capture = action, alive / int(round(episode_s * policy_hz)), leak, capture
+        self.pen = penalty  # × SMOOTH and CLIP
         self.steps_max = int(round(episode_s * policy_hz))
         numba.set_num_threads(max(1, min(nthread, numba.config.NUMBA_NUM_THREADS)))  # pyright: ignore[reportPrivateImportUsage, reportAttributeAccessIssue]
         self.world = World(lw, B, balls=BALLS, substeps=substeps)
@@ -248,7 +249,7 @@ class CatchEnv(gym.vector.VectorEnv):
         caught = (self.rest >= CAPTURE_S) & ~broke & self.capture  # at rest on the plate: the episode ends here, the LQR's from now on
         won = (end | caught) & ~gone & ~broke & (r <= self.R) & (gap >= -5.0)
         done = gone | broke | end | caught
-        rew = won.astype(float) + self.alive * ~(gone | broke) - SMOOTH * (da ** 2).mean(1) - CLIP * clip / self.per
+        rew = won.astype(float) + self.alive * ~(gone | broke) - self.pen * (SMOOTH * (da ** 2).mean(1) + CLIP * clip / self.per)
         self.ret += rew
         obs = self._obs(np.arange(B), pos)
         self.prev_pos = pos
