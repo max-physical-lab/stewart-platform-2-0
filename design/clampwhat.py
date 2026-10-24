@@ -38,6 +38,17 @@ from twin.space import _stop
 from . import clampcut as cc
 
 
+THETA = {"a": 11.3, "b": 19.0}  # deg: the tilt at which each clamp's partner contact is located (cut variants)
+
+
+def _home() -> np.ndarray:
+    return np.asarray(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
+
+
+def _pivot() -> np.ndarray:
+    return np.asarray(pivot(Plant("golf", surveyed=False)), float)
+
+
 def _is(part: str, *tags: str) -> bool:
     return any(part.endswith(f"rod_yoke/{t}") for t in tags)
 
@@ -54,12 +65,16 @@ def build(variant: str):
     drop = None
     if kind in ("cut", "cutab"):
         C0 = Collider(scene)
-        home = np.asarray(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
-        r = _Space(scene.rig, C0).platform().solve(balance_pose(home, np.zeros(3), 0.0, 0.0))
-        state = C0.placement.pose_state(r)
+        home, c = _home(), _pivot()
+        sp0 = _Space(scene.rig, C0)
+
+        def state_at(th, ph):
+            return C0.placement.pose_state(sp0.platform().solve(balance_pose(home, c, th, ph)))
+
         for tag in "a" if kind == "cut" else "ab":
-            face = cc.facing(scene, C0, state, tag)
-            info[f"face_cos_{tag}"] = {k: round(v[1], 4) for k, v in face.items()}
+            face = cc.facing(scene, C0, state_at, tag, THETA[tag])
+            info[f"face_{tag}"] = {k: {"push": round(v["push"], 2), "d": round(v["d"], 3),
+                                       "n": np.round(v["n"], 3).tolist()} for k, v in face.items()}
             scene = cc.shave(scene, face, float(arg), tag)
     elif kind in ("excl", "excl_b", "exclab", "exclall"):
         tags = {"excl": ("clamp_a",), "exclall": ("clamp_a",), "excl_b": ("clamp_b",), "exclab": ("clamp_a", "clamp_b")}[kind]
@@ -79,8 +94,7 @@ def build(variant: str):
 
 
 def certify(sp, own: bool, cap: float) -> dict:
-    home = np.asarray(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
-    c = np.asarray(pivot(Plant("golf", surveyed=False)), float)
+    home, c = _home(), _pivot()
     t0 = time.time()
     res = cone.certify_cone(sp, home, c, cap, own=own)
     out = {"own": own, "t": round(time.time() - t0, 1),

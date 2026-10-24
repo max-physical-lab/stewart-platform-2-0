@@ -4,14 +4,18 @@
                           CAD frame): triangles that cross the plane are split on it, every vertex beyond it is
                           moved onto it (a flat face, the sheets over it fold flat: no volume), zero-area triangles
                           dropped. Each new triangle keeps its parent's slack; the part's certificate is the mesh itself.
-  facing(scene, C, ...)   for each pair of adjacent legs' clamp_a, the face of each part that looks at the other:
-                          its separation direction at home snapped to the part's dominant face normals.
-  shave(scene, depth)     the scene with every clamp_a's facing face cut `depth` mm back (support − depth).
+  facing(scene, C, ...)   for each pair of adjacent legs' clamp_a: where it meets its partner at the push that brings
+                          them closest (contact point and direction toward the partner, in the part's frame).
+  shave(scene, face, d)   the scene with every clamp's contact cut by the plane `d` mm behind the contact point,
+                          normal toward the partner (a flat relief; nothing else of the part is touched but what
+                          lies beyond that plane).
   drop_pairs(C, pred)     a collider without the pairs pred(name_a, name_b) selects (the what-if "these parts
                           never meet"); Tables.load skips their clearance tables (C.dropped).
 """
 
 from __future__ import annotations
+
+from functools import partial
 
 import numpy as np
 
@@ -98,33 +102,47 @@ def clamps(scene: Scene, tag: str = "a") -> dict:
     return out
 
 
-def facing(scene: Scene, C, state, tag: str = "a") -> dict:
-    """{leg: (unit normal in the part's CAD frame, cosine with the separation direction)} for each clamp_a, its
-    face looking at its partner in the adjacent leg (legs 2p, 2p+1), measured at `state` (a collider state)."""
+def _gap(C, i: int, k: int, state):
+    """Parts i, k's mesh distance and closest points (world) at a collider state."""
     import coal  # noqa: PLC0415
+    R, t = C.placed(state)
+    tf = [None] * len(R)
+    tf[i], tf[k] = coal.Transform3s(R[i], t[i]), coal.Transform3s(R[k], t[k])
+    return (*C.distance(i, k, tf), R, t)
+
+
+def _near(C, i, k, state_at, theta, ph) -> float:
+    return _gap(C, i, k, state_at(theta, ph % 360.0))[0]
+
+
+def facing(scene: Scene, C, state_at, tag: str = "a", theta: float = 11.3) -> dict:
+    """{leg: {n, pa, push, d}} for each clamp_<tag>: where it meets its partner in the adjacent leg (legs 2p, 2p+1) at
+    the tilt θ (deg) in the push direction that brings the pair closest (state_at(θ, push) -> a collider state;
+    scan 2°, then 0.25°): the closest point pa and the unit direction n toward the partner, both in the part's CAD frame."""
     ids, names = clamps(scene, tag), C.names
     at = {nm: n for n, nm in enumerate(names)}
-    R, t = C.placed(state)
     out = {}
     for a in (0, 2, 4):
         i, k = at[f"legs/leg_{a}/{CLAMP}{tag}"], at[f"legs/leg_{a + 1}/{CLAMP}{tag}"]
-        d, pa, pb = C.distance(i, k, [coal.Transform3s(R[n], t[n]) for n in range(len(R))])
+        near = partial(_near, C, i, k, state_at, theta)
+        coarse = np.arange(0.0, 360.0, 2.0)
+        ph0 = float(coarse[int(np.argmin([near(p) for p in coarse]))])
+        fine = ph0 + np.arange(-2.0, 2.01, 0.25)
+        ph = float(fine[int(np.argmin([near(p) for p in fine]))]) % 360.0
+        d, pa, pb, R, t = _gap(C, i, k, state_at(theta, ph))
         v = (pb - pa) / np.linalg.norm(pb - pa)
-        for part, leg, w in ((i, a, v), (k, a + 1, -v)):
-            loc = R[part].T @ w
-            cand = normals(scene.meshes[ids[leg]])
-            j = int(np.argmax(cand @ loc))
-            out[leg] = (cand[j], float(cand[j] @ loc))
+        for part, leg, w, p in ((i, a, v, pa), (k, a + 1, -v, pb)):
+            out[leg] = {"n": R[part].T @ w, "pa": R[part].T @ (p - t[part]), "push": ph, "d": float(d)}
     return out
 
 
 def shave(scene: Scene, face: dict, depth: float, tag: str = "a") -> Scene:
-    """scene with each clamp_<tag>'s facing face cut back `depth` mm (from the support of the part along it)."""
+    """scene with each clamp_<tag> cut by the plane through its contact point pa, `depth` mm back along n (the
+    flat relief on the face that meets its partner; material beyond the plane is removed everywhere on the part)."""
     ids, meshes = clamps(scene, tag), dict(scene.meshes)
     for leg, pid in ids.items():
-        n = face[leg][0]
-        m = meshes[pid]
-        meshes[pid] = cut_mesh(m, n, float((m.V @ n).max()) - depth)
+        f = face[leg]
+        meshes[pid] = cut_mesh(meshes[pid], f["n"], float(f["n"] @ f["pa"]) - depth)
     return Scene(meshes, scene.catalog, scene.rig, scene.rest, scene.render)
 
 
