@@ -4,10 +4,11 @@ After the hand-off the base glides home (catching/intercept.py) carrying Balance
 host/catch.py _glide_cap) and the glide's feedforward a/g. Clamped per tick to the table (tiltcap.fit) alone, the tilt
 stepped where the cap does between cells: 45 ticks a trial and limit:speed (16–20 krpm asked) in 359 of 1536 trials
 (4cda8a61, docs/catching-frontier.md §2). So the glide's path is read once, at the hand-off, every DT: the cap toward
-any push at the base there and over the pivot's sideways sweep (cap_any), the feedforward's own tilt there; where the
+any push at the base there and over the pivot's sideways sweep (the envelope g, tiltcap.py: what the tick's guard allows),
+the feedforward's own tilt there; where the
 feedforward alone is past the cap it is scaled to it, and Balance gets what is left (cap − feedforward), both linear in
-time between the samples: continuous, and within the table along the base's path (the tick's fit, the same conservative
-cap, guards what the samples miss). The table proves 8° and no more: off home Balance never tilts past it. Only at
+time between the samples: continuous, and within g along the base's path (the tick's fit, the same g, guards what the
+samples miss: strictly downward, nothing is let go past it). The table proves 8° and no more: off home Balance never tilts past it. Only at
 the certified home pose itself (tiltcap.at_home: x, y, z, home.balance's cone about Balance's pivot) Balance has its own
 cap: the plan ramps up to it (≤ RATE) from the sample the base arrives, no switch."""
 
@@ -19,14 +20,13 @@ from typing import Any
 import numpy as np
 
 from . import nbpath
-from .tiltcap import TOL, at_home, cap1, cap_any, fit, lean1, smooth1
+from .tiltcap import TOL, at_home, cap1, envelope, fit, lean1, smooth1
 
 DT = 0.01  # s between the glide's samples (one lookup at the hand-off, on the tick: ~1 ms; the tick's fit between)
 LEVELS = np.arange(1.0, 8.01, 1.0)  # deg: the tilt levels tried for each sample (the table's ceiling, 8°, the last)
 RATE = 60.0  # deg/s the glide's cap may change at most (J_GLIDE's tilt rate, catching/intercept.py: no step in a tick)
 DISK = 6  # points of the pivot's sideways sweep read (_levels)
 RISE_T = 0.08  # s the tick guard takes to let go of a clamp (its ceiling rises 1/RISE_T a second)
-FALL_T = 0.04  # s it takes to bring the tilt down to the caps from full (0: a step)
 RISE_GAP = 0.05  # s without a guarded tick: the clamp's memory is gone
 
 
@@ -69,18 +69,26 @@ class GlideCert:
         self.glide_cert = (ts, c - ff * scale, scale)
 
     def _levels(self, base: np.ndarray) -> np.ndarray:
-        """The largest of LEVELS (the table's 1–8°) whose pivot sweep stays where the table allows it, 0 if none, per
-        base: Balance tilting θ about its pivot c moves the pose's origin by c − R·c, |c|·sin θ sideways: the least
-        cap toward any push over the base and DISK points of that circle (one lookup for all). Nothing past 8°: the
-        table proves no more (Balance's 10.7° off home, 11 mm from the base, was past what it read there: f3b17e0d)."""
+        """The largest of LEVELS (the table's 1–8°) whose pivot sweep stays where g allows it (toward any push), 0 if
+        none, per base: Balance tilting θ about its pivot c moves the pose's origin by c − R·c, |c|·sin θ sideways: g
+        at the base and DISK points of that circle. A bisection over the levels (4 lookups, each asking only whether
+        g ≥ the level: the lookup stops there). Nothing past 8°: the table proves no more (Balance's 10.7° off home,
+        11 mm from the base, was past what it read there: f3b17e0d)."""
         cz = float(np.linalg.norm(getattr(self.balance.policy, "c", np.zeros(3))))
         ang = np.arange(DISK) * 2 * math.pi / DISK
-        r = cz * np.sin(np.radians(LEVELS))  # (L,)
-        off = np.zeros((len(LEVELS), DISK + 1, 6))
-        off[:, 1:, 0], off[:, 1:, 1] = r[:, None] * np.cos(ang), r[:, None] * np.sin(ang)
-        pts = base[None, None, :, :] + off[:, :, None, :]  # (L, DISK + 1, n, 6)
-        sweep = cap_any(pts.reshape(-1, 6)).reshape(len(LEVELS), DISK + 1, len(base)).min(axis=1)  # (L, n)
-        return np.where(sweep >= LEVELS[:, None] - 1e-9, LEVELS[:, None], 0.0).max(axis=0)
+        n = len(base)
+        lo, hi = np.zeros(n, int), np.full(n, len(LEVELS))  # (the answer, as a count of levels, in [lo, hi])
+        while (lo < hi).any():
+            mid = (lo + hi + 1) // 2
+            lev = LEVELS[np.maximum(mid, 1) - 1]
+            r = cz * np.sin(np.radians(lev))  # (n,)
+            off = np.zeros((DISK + 1, n, 6))
+            off[1:, :, 0], off[1:, :, 1] = r * np.cos(ang)[:, None], r * np.sin(ang)[:, None]
+            g = envelope((base[None] + off).reshape(-1, 6), many=True, reach=np.tile(lev, DISK + 1))
+            ok = g.reshape(DISK + 1, n).min(axis=0) >= lev - 1e-9
+            live = lo < hi
+            lo, hi = np.where(live & ok, mid, lo), np.where(live & ~ok, mid - 1, hi)
+        return np.where(lo > 0, LEVELS[np.maximum(lo, 1) - 1], 0.0)
 
     def _rearm(self, t: float, z: float) -> None:
         super()._rearm(t, z)  # pyright: ignore[reportAttributeAccessIssue]
@@ -104,20 +112,21 @@ class GlideCert:
         return 1.0 if got is None else float(np.interp(s, got[0], got[2]))
 
     def _guard(self, t: float, pose: np.ndarray, base: np.ndarray) -> tuple[np.ndarray, bool]:
-        """tiltcap.fit (the envelope g of the caps) with the clamp's rate limited both ways: up over RISE_T (a clamp that
-        lets go in a tick steps the tilt twice) and down over FALL_T (a step of 0.2–1° in a tick asked the drives 3–24
-        krpm, limit:speed: 27 of 864 fall trials; g itself falls 1°/mm of the plate's travel, past FALL_T's rate at
-        0.2 m/s). Counted: stats env_over, the ticks the pose is past g while it falls, and cert_over, past the caps
-        themselves (the certificate, tiltcap.caps: [ticks, the most by deg])."""
+        """tiltcap.fit (the envelope g) as the backstop of plans that keep to g themselves (tiltcap.within): strictly
+        downward, the clamp's way back up limited to 1/RISE_T a second (a clamp that lets go in a tick steps the tilt
+        twice). Stats: plan_over, the ticks the pose asked was past g [ticks, the most by deg] (the plans'
+        misses: a replan, the lag between the plan's samples and the tick); env_over, cert_over, the ticks the pose
+        returned is past g, past the caps' certificate (tiltcap.caps) by TOL: 0 by construction, counted to show it."""
         t0, s0 = getattr(self, "_gs", (-1.0, 1.0))
         live = t - t0 <= RISE_GAP
-        pose, s, need = fit(pose, base, 1.0 if not live else min(1.0, s0 + (t - t0) / RISE_T),
-                            max(0.0, s0 - (t - t0) / FALL_T) if live else 0.0)
+        asked = pose
+        pose, s, need = fit(pose, base, 1.0 if not live else min(1.0, s0 + (t - t0) / RISE_T))
         self._gs = (t, s)
-        if s > need + 1e-12:
-            for key, cap in (("env_over", smooth1(pose)), ("cert_over", cap1(pose))):
-                if (excess := lean1(pose) - cap) > (TOL if key == "cert_over" else 0.0):
-                    over = self.stats.setdefault(key, [0, 0.0])
-                    over[0] += 1
-                    over[1] = max(over[1], excess)
+        for key, p_, cap, tol, hit in (("plan_over", asked, smooth1(asked) if need < 1.0 else 0.0, TOL, need < 1.0),
+                                       ("env_over", pose, smooth1(pose) if s < 1.0 else 0.0, TOL, s < 1.0),
+                                       ("cert_over", pose, cap1(pose) if s < 1.0 else 0.0, TOL, s < 1.0)):
+            if hit and (excess := lean1(p_) - cap) > tol:
+                over = self.stats.setdefault(key, [0, 0.0])
+                over[0] += 1
+                over[1] = max(over[1], excess)
         return pose, s < 1.0
