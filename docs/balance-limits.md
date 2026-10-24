@@ -20,7 +20,9 @@ Balance 模式（`host/modes.py`）的目標：在**機器樣本**（即時機�
 2. 最新 0.1 s 的平均殘差不偏離擬合（3σ + load_res）：剛開始的變化；
 3. **要接手時**再加：窗內任一時刻 τ 都沒有負載階躍——在二次式之外加 hinge (t − τ)₊²/2 的 GLR，階躍 Δ 的 3σ 下界 > 0.2·|d| + 100 mm/s² 就算變化（Basseville & Nikiforov 1993, *Detection of Abrupt Changes*, ch. 2）。只靠 1、2 時，起點落在窗頭 ~0.1 s 內的 0.75–0.8 s push 會過（MC 10/1000，成對平均 +0.0013 s、最壞一個 +0.31 s）；加 3 後合成測試 0.85 s 的 push 不過、0.9 s 的才過；模擬裡 3 改成「3σ 下界」後（見 4），MC 仍有 2/1000 個 0.79 s 的 push 被接手（−0.04／+0.03 s）。
 4. 接手條件：|d − b| ≥ `load_min`（b = 濾波器 bias）；之後 L = d − b 加到平衡器讀的 bias（`Balancer.__call__`），每幀更新，b 慢慢學到 d 時 L 自己變小；只要 1、2 還成立就留著，第一個不成立的幀就放掉（3 只管接手：在球從 25 mm 回來的窗裡，輸入模型的誤差會被 3 判成變化，一放掉風就把球吹回去，風限掉到 0.95；3 的階躍也要顯著：幀雜訊可小到 0.1 mm，3 % 的輸入模型誤差就「顯著」，所以用 Δ 的 3σ 下界，雜訊取幀雜訊與窗殘差的大者）。
-放掉負載的延遲約 0.12 s（合成測試）。MC 的 push ≤ 0.8 s 永遠不觸發、水平誤差 ±1.5° 的負載 ≤ ~260 mm/s² < 300，所以 MC 幾乎逐 trial 不變；這是**時間長度的先驗**：持續滿 ~0.8–0.9 s 的負載就當它會留下（`load_t` 1 s；要更寬的餘裕就加大它，代價是風晚一點接手）。每 tick 成本：`Load.tick` 0.64 µs、每幀 `fit` 4.2 µs + `c2_at` 0.9 µs + Python ~8 µs（120 fps → 平均 ~2–3 µs／tick）；hinge 掃描只在負載需要接手時跑。`host.perfab origin/main balance disturb`（oscar 負載 10–17，未安靜）：balance +34.5 µs／tick（中位 +38.5，95 % [+16.6, +76.9]），disturb +19.8（[−31, +53]），兩者 digest 相同；基準 1586 µs 是滿載機器的數字，在雜訊內不能再細分。
+放掉負載的延遲約 0.15 s（合成測試的幀時間：lean 檢定 ~0.11 s ＋ `GRACE` 0.05 s）。MC 的 push ≤ 0.8 s 幾乎不觸發（合成 30 組：{0.5, 0.8 s} × 起點 0.1–0.5 s × 3 種子皆不接；但 MC 仍有 2/1000 個 0.79 s 的 push 被接手，見 3）、水平誤差 ±1.5° 的負載 ≤ ~260 mm/s² < 300，所以 MC 幾乎逐 trial 不變；這是**時間長度的先驗**：持續滿 ~0.8–0.9 s 的負載就當它會留下（`load_t` 1 s；要更寬的餘裕就加大它，代價是風晚一點接手）。每 tick 成本：`Load.tick` 0.64 µs、每幀 `fit` 4.2 µs + `c2_at` 0.9 µs + Python ~8 µs（120 fps → 平均 ~2–3 µs／tick）；hinge 掃描只在負載需要接手時跑。`host.perfab origin/main balance disturb`（oscar 負載 10–17，未安靜）：balance +34.5 µs／tick（中位 +38.5，95 % [+16.6, +76.9]），disturb +19.8（[−31, +53]），兩者 digest 相同；基準 1586 µs 是滿載機器的數字，在雜訊內不能再細分。
+
+**數值與健壯性（post-merge review 後補）。** (a) C₂ 是自 `Load` 建立起的二重積分，平均指令 ā ≠ 0 時 |y| ~ ½·ā·t² 無界（ā = 260 mm/s² 跑 6 h ≈ 6e10 mm）；hinge 的 Gram–Schmidt 對它洩漏 ~1e-16 的相對量，h⊥ 在窗尾很小，放大成每個窗都誤報「變化」，**接手永遠不再發生**（review 的 numpy 複製：6 h、ā = 260 時 20/20）。`fit` 現在先從 y 減去窗兩端的直線，二次式只在窗內時間（x = t − 最新幀）上擬合，hinge 檢定只吃殘差（h⊥·y = h⊥·殘差，因 h⊥ ⊥ 二次式空間，等式精確）；測試用 C₂ 偏移 1e12 與「6 h × 1000 mm/s²」（C₁ = 2.2e7、C₂ = 2.3e11）：舊碼 `fit` 對一個撐滿的 900 mm/s² 回報 0（誤報變化），新碼 1，且 d、殘差在 1e-3 內逐位同無偏移。(b) 離群幀：第一次擬合後偏離 > `CLIP`（5）σ 的幀被排除再擬合一次，檢定裡每幀最多算 5σ（只截斷、不排除時，40 mm 的離群幀讓接手的負載掉 0.3–0.4 s；排除後 0）；`GRACE` 0.05 s：已接手的負載遇到不過關的窗（掉幀 50 ms 落在窗緣者掉 1–2 幀）撐過去才放（放手後的反向過衝隨 `GRACE` 0／0.05／0.1 s 為 −12.7／−13.7／−15.3 mm，push 0.95 s；0.1 s 多撐的在離群幀已排除後沒有對象，所以取 0.05）。(c) 沒有幀超過 `STALE` 0.15 s，`Load.held` 回 None，平衡器的 bias 不再加 L（早於 `LOST` 0.5 s）。(d) 放手後的過衝（`tests/test_balance_load_loop.py`，700 mm/s²、push 0.95–1.5 s，理想板）：接手的 push 結束後，另一側的最大偏移 14–18 mm（沒被接手時 6 mm），小於 push 自己造成的 23 mm；2 s 內回到 < 1.5 mm。這是持續負載檢定的代價（push 在窗內結束就不接，所以只有 ≥ ~1 s 的才付）。(e) 輸入模型 1.03 倍、球從 25 mm 回來的閉迴路測試：接手後不掉；注意在這個大小的誤差下 hinge 的 100 mm/s² 地板本來就吸收了它（把「已接手」的跳過關掉，結果相同），所以它是回歸守衛不是鑑別器；鑑別「已接手就不再跑 hinge」的是 `fit` 層的測試（起點落在窗頭 0.1 s 內的 0.8 s push：殘差過、hinge 不過；`need` 設為已接手則過）。
 
 | 列（golf，3 種子 × 4 方向，最壞） | 基準（分支、無檢定） | 預設（檢定） |
 |---|---|---|
@@ -34,7 +36,7 @@ Balance 模式（`host/modes.py`）的目標：在**機器樣本**（即時機�
 ```bash
 sh tools/lane.sh -m 0.8 3 uv run python -m host.limits --seeds 3 -j 3 --norest --bisect 3 --only "wind|level" -o design/out/limits/golf_load
 sh tools/lane.sh -m 0.8 3 uv run python -m balance.montecarlo -n 1000 -j 3 -o design/out/limits/mc_load      # 成對於 --kf load_min=0
-uv run pytest -q tests/test_balance_load.py                                                                 # 合成：接手時刻、push 0.2–0.85 s 不接、桌搖、放手
+uv run pytest -q tests/test_balance_load.py tests/test_balance_load_loop.py                                    # 合成與閉迴路：接手時刻、push 不接（起點×種子）、桌搖、放手、C₂ 偏移、離群幀／掉幀、放手後的過衝
 ```
 
 ### 平移通道的界（便宜的界，沒有改控制器）

@@ -18,7 +18,9 @@ none (a change near the window's start: by the residual alone a push of 0.75–0
 of the window's start passed, 10 of 1000 Monte Carlo trials), and its newest RECENT s do not lean off the fit
 (a change that has just begun). Taken, the load stays while the residual and the newest frames hold: the hinge
 test, run on windows that hold the ball's return from a 25 mm wind offset (the input model's errors while the
-plate moves fast), dropped it for a frame or two at a time and the dropped wind threw the ball back out. A push ends inside any window longer than it
+plate moves fast), dropped it for a frame or two at a time and the dropped wind threw the ball back out. A window that fails them is
+held through GRACE s (a dropout, a stray frame; each frame counts CLIP σ at most in them) before the load is let go;
+a load no frame has told for STALE s is 0 (`held`). A push ends inside any window longer than it
 (MC pushes ≤ 0.8 s; load_t 1 s), a table shake or a kick is no quadratic, a level error
 is a load (≤ ~260 mm/s² at ±1.5°, below load_min: the bias's, as before). Once a window holds one load whose
 part the bias has not learned, |d − b| ≥ load_min, the load L = d − b is the balancer's (balance/control.py adds
@@ -27,7 +29,9 @@ d), and 0 from the first frame that does not. The tests are those of a change de
 (Basseville & Nikiforov 1993, *Detection of Abrupt Changes*, ch. 2: a GLR of "one regime in the window"),
 with a duration prior: a load that has held load_t is taken to stay.
 
-Kernels in numba (`tick` per host tick, `fit` per frame); units mm, s."""
+Kernels in numba (`tick` per host tick, `fit` per frame; warmed by balance/warm.py); units mm, s. C2 and so y grow without bound
+under a held mean command (½·ā·t²: 1e11 mm after 6 h of 260 mm/s²), so `fit` takes the window's own line off y and works on
+the quadratic's residuals: x = t − the newest frame's, never the time since the Load began."""
 
 from __future__ import annotations
 
@@ -47,6 +51,9 @@ RECENT = 0.1  # s: the newest frames, whose mean residual must not lean off the 
 CHANGE_SIG, CHANGE_MIN, CHANGE_FLOOR = 3.0, 0.2, 100.0  # a change of load inside the window (`_change`): a step whose
 #   3 σ lower bound exceeds 20 % of the load + 100 mm/s²
 MIN_FRAMES = 30
+CLIP = 5.0  # sd: a frame counts at most this much in the residual tests (one stray sighting is not a change of load)
+GRACE = 0.05  # s a taken load is held through a window that fails the tests (a stray frame, a dropout) before it is let go
+STALE = 0.15  # s without a frame: `held` gives 0 (before host/modes.py LOST)
 
 
 @numba.njit(cache=True)
@@ -88,15 +95,12 @@ def c2_at(T, n, t, out):
 
 
 @numba.njit(cache=True)
-def _quad(F, j, m, t1, X):
-    """Least squares y = X0 + X1·x + X2·x²/2 (x = t − t1) over frames j … m − 1 into X (3, 2) -> var(X2) per unit
-    noise variance ((AᵀA)⁻¹[2, 2])."""
+def _quad(x, Y, w, X):
+    """Least squares Y = X0 + X1·x + X2·x²/2 over the rows of Y (N, 2) at x (N,), inclusion w (N,) of 0 or 1, into X (3, 2)."""
     A = np.zeros((3, 3))
     B = np.zeros((3, 2))
-    for i in range(j, m):
-        k = i % FRAMES
-        x = F[k, 0] - t1
-        b0, b1, b2 = 1.0, x, x * x / 2
+    for i in range(len(x)):
+        b0, b1, b2 = w[i], w[i] * x[i], w[i] * x[i] * x[i] / 2
         A[0, 0] += b0 * b0
         A[0, 1] += b0 * b1
         A[0, 2] += b0 * b2
@@ -104,28 +108,29 @@ def _quad(F, j, m, t1, X):
         A[1, 2] += b1 * b2
         A[2, 2] += b2 * b2
         for c in range(2):
-            B[0, c] += b0 * F[k, 1 + c]
-            B[1, c] += b1 * F[k, 1 + c]
-            B[2, c] += b2 * F[k, 1 + c]
+            B[0, c] += b0 * Y[i, c]
+            B[1, c] += b1 * Y[i, c]
+            B[2, c] += b2 * Y[i, c]
     A[1, 0], A[2, 0], A[2, 1] = A[0, 1], A[0, 2], A[1, 2]
     X[:, :] = np.linalg.solve(A, B)
-    return np.linalg.inv(A)[2, 2]
 
 
 @numba.njit(cache=True)
-def _change(F, j, m, t1, r, d):
-    """Whether the window j … m − 1 holds a change of load: for each candidate time τ (every other frame, the newest
-    RECENT s left to the lean test) the hinge (x − τ)₊²/2 orthogonal to the quadratic, h⊥; adding it lowers the
-    residual by (h⊥·y)²/(h⊥·h⊥) (the GLR of a change at τ, χ²(1) in units of r under one load) with the step
-    Δ = (h⊥·y)/(h⊥·h⊥), σ_Δ = √(r/h⊥·h⊥); a change when Δ's CHANGE_SIG σ lower bound exceeds CHANGE_MIN·|d| +
-    CHANGE_FLOOR: significant AND large (near the window's start h⊥ is small, Δ ill-determined; the frames' noise
-    can be 0.1 mm, where a 3 % model error of the input is already "significant"). r: the larger of the filter's
+def _change(x, E, r, d):
+    """Whether the window (frame times x (N,), t − t_newest; quadratic residuals E (N, 2)) holds a change of load: for
+    each candidate time τ (every other frame, the newest RECENT s left to the lean test) the hinge (x − τ)₊²/2
+    orthogonal to the quadratic, h⊥; adding it lowers the residual by (h⊥·E)²/(h⊥·h⊥) (the GLR of a change at τ,
+    χ²(1) in units of r under one load) with the step Δ = (h⊥·E)/(h⊥·h⊥), σ_Δ = √(r/h⊥·h⊥) (h⊥·y = h⊥·E: the residuals
+    carry all of y that h⊥ sees, and none of its offset: C2 grows without bound, ½·ā·t² hours into a held level error,
+    and Gram–Schmidt leaks ~1e-16 of that). A change when Δ's CHANGE_SIG σ lower bound exceeds CHANGE_MIN·|d| +
+    CHANGE_FLOOR. The floor dominates (σ_Δ is ~10 mm/s² but near the window's start, where h⊥ is small), so this is
+    in effect a test of the step's SIZE: ≥ ~100 mm/s² + 20 % of d. The frames' noise can be 0.1 mm, where a 3 % model
+    error of the input is already "significant" and a significance test alone would reject. r: the larger of the filter's
     frame noise and the window's own residual."""
-    N = m - j
+    N = len(x)
     Q = np.empty((N, 3))
     for i in range(N):
-        x = F[(j + i) % FRAMES, 0] - t1
-        Q[i, 0], Q[i, 1], Q[i, 2] = 1.0, x, x * x / 2
+        Q[i, 0], Q[i, 1], Q[i, 2] = 1.0, x[i], x[i] * x[i] / 2
     for c in range(3):  # Gram–Schmidt: Q's columns orthonormal, spanning the quadratic
         for p in range(c):
             dot = 0.0
@@ -141,12 +146,11 @@ def _change(F, j, m, t1, r, d):
             Q[i, c] /= nn
     h = np.empty(N)
     for q in range(2, N, 2):
-        tau = F[(j + q) % FRAMES, 0] - t1
+        tau = x[q]
         if tau > -RECENT:
             break
         for i in range(N):
-            x = F[(j + i) % FRAMES, 0] - t1
-            h[i] = (x - tau) * (x - tau) / 2 if x > tau else 0.0
+            h[i] = (x[i] - tau) * (x[i] - tau) / 2 if x[i] > tau else 0.0
         for c in range(3):
             dot = 0.0
             for i in range(N):
@@ -161,7 +165,7 @@ def _change(F, j, m, t1, r, d):
         for c in range(2):
             hy = 0.0
             for i in range(N):
-                hy += h[i] * F[(j + i) % FRAMES, 1 + c]
+                hy += h[i] * E[i, c]
             if abs(hy / hh) - CHANGE_SIG * math.sqrt(r / hh) > CHANGE_MIN * d + CHANGE_FLOOR:
                 return True
     return False
@@ -184,18 +188,32 @@ def fit(F, m, window, r, res, need, out):
     N = m - j
     if N < MIN_FRAMES or t1 - F[j % FRAMES, 0] < 0.95 * window:
         return
-    X = np.empty((3, 2))
-    _quad(F, j, m, t1, X)
+    x, Y, E = np.empty(N), np.empty((N, 2)), np.empty((N, 2))
+    for i in range(N):
+        k = (j + i) % FRAMES
+        x[i], Y[i, 0], Y[i, 1] = F[k, 0] - t1, F[k, 1], F[k, 2]
+    for c in range(2):  # off y, the line through the window's ends: C2 is a double integral since the Load began (½·ā·t²,
+        end = Y[N - 1, c]  # 1e11 mm after hours of a held level error), and the tests below work with the quadratic's d
+        slope = (end - Y[0, c]) / (x[N - 1] - x[0])  # and what it leaves, both unchanged by a line
+        for i in range(N):
+            Y[i, c] -= end + slope * x[i]
+    X, w, lim = np.empty((3, 2)), np.ones(N), CLIP * math.sqrt(r + res * res)
+    for p in range(2):  # a frame more than CLIP σ off the first fit is left out of the second (one stray sighting)
+        _quad(x, Y, w, X)
+        for i in range(N):
+            for c in range(2):
+                e = Y[i, c] - (X[0, c] + X[1, c] * x[i] + X[2, c] * x[i] * x[i] / 2)
+                E[i, c] = max(-lim, min(lim, e))  # (and counts CLIP σ at most in the tests)
+                if p == 0 and abs(e) > lim:
+                    w[i] = 0.0
+        if w.min() > 0.0:
+            break
     ss, rs0, rs1, nr = 0.0, 0.0, 0.0, 0
-    for i in range(j, m):
-        k = i % FRAMES
-        x = F[k, 0] - t1
-        e0 = F[k, 1] - (X[0, 0] + X[1, 0] * x + X[2, 0] * x * x / 2)
-        e1 = F[k, 2] - (X[0, 1] + X[1, 1] * x + X[2, 1] * x * x / 2)
-        ss += e0 * e0 + e1 * e1
-        if x >= -RECENT:
-            rs0 += e0
-            rs1 += e1
+    for i in range(N):
+        ss += E[i, 0] * E[i, 0] + E[i, 1] * E[i, 1]
+        if x[i] >= -RECENT:
+            rs0 += E[i, 0]
+            rs1 += E[i, 1]
             nr += 1
     ms = ss / (2 * (N - 3))
     out[0], out[1], out[2] = X[2, 0], X[2, 1], ms
@@ -206,14 +224,14 @@ def fit(F, m, window, r, res, need, out):
     if need[3] == 0.0:  # taking it: one load over the whole window (taken, it stays while the newest frames hold)
         if math.hypot(X[2, 0] - need[0], X[2, 1] - need[1]) < need[2]:
             return  # one load, but one the bias has (a level error): not taken, no need to look for a change
-        if _change(F, j, m, t1, max(r, ms, 1e-12), math.hypot(X[2, 0], X[2, 1])):
+        if _change(x, E, max(r, ms, 1e-12), math.hypot(X[2, 0], X[2, 1])):
             return
     out[3] = 1.0
 
 
 class Load:
     """The sustained-load test beside a filter (host/modes.py Balance): `tick` with the filter's every input,
-    `frame` with every frame it corrects with; `L` (2,) mm/s² the load the balancer adds to the bias."""
+    `frame` with every frame it corrects with; `held(t)` the load the balancer adds to the bias."""
 
     def __init__(self, spec):
         """spec: a KFSpec (load_min mm/s², load_t s, load_res mm)."""
@@ -222,6 +240,7 @@ class Load:
         self.F, self.m = np.zeros((FRAMES, 3)), 0
         self.on, self.L, self.d = False, np.zeros(2), np.zeros(2)
         self._c2, self._out, self._need = np.zeros(2), np.zeros(4), np.zeros(4)
+        self._ok, self._dok = -np.inf, np.zeros(2)  # the last frame whose window held one load, and its d
 
     def tick(self, t: float, a: np.ndarray) -> None:
         self.n = tick(self.T, self.n, float(t), float(a[0]), float(a[1]))
@@ -237,6 +256,15 @@ class Load:
         fit(self.F, self.m, self.window, float(r), self.res, self._need, self._out)
         self.d[:] = self._out[0:2]
         if self._out[3] > 0:  # one load, needed (fit's `need`)
-            self.on, self.L = True, self.d - bias
+            self.on, self.L, self._ok, self._dok = True, self.d - bias, t, self.d.copy()
+        elif self.on and t - self._ok <= GRACE:  # taken, and the window fails: held through GRACE s (its last d)
+            self.L = self._dok - bias
         else:
             self.on, self.L = False, np.zeros(2)
+
+    def held(self, t: float) -> np.ndarray | None:
+        """The load (2,) mm/s² the balancer adds to the bias at host time t; None when none is taken, or no frame has
+        come for STALE s (the load was told by frames: without them it is not known to hold)."""
+        if not self.on or t - self.F[(self.m - 1) % FRAMES, 0] > STALE:
+            return None
+        return self.L.copy()
