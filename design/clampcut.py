@@ -119,7 +119,7 @@ def facing(scene: Scene, C, state_at, tag: str = "a", theta: float = 11.3) -> di
     """{leg: {n, pa, push, d}} for each clamp_<tag>: where it meets its partner in the adjacent leg (legs 2p, 2p+1) at
     the tilt θ (deg) in the push direction that brings the pair closest (state_at(θ, push) -> a collider state;
     scan 2°, then 0.25°): the closest point pa and the unit direction n toward the partner, both in the part's CAD frame."""
-    ids, names = clamps(scene, tag), C.names
+    names = C.names
     at = {nm: n for n, nm in enumerate(names)}
     out = {}
     for a in (0, 2, 4):
