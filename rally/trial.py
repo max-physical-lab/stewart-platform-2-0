@@ -145,8 +145,9 @@ def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits,
 
 
 def _ms(xs) -> dict:
-    """p50, p99, max of the plans' times (ms)."""
+    """p50, p99, max of the plans' times (ms), calls over 1 ms."""
     a = 1e3 * np.asarray(xs, float)
+    a = a[a > 1.0]  # (off the tick, a call the plan gates turn away at once is ~10 µs: not a plan)
     return {"p50": float(np.median(a)), "p99": float(np.percentile(a, 99)), "max": float(a.max()), "n": int(a.size)} if a.size else {}
 
 
