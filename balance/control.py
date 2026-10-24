@@ -76,7 +76,8 @@ class ControlSpec:
     i_band: float = 10.0  # mm: the integral runs only this close to the target ...
     i_dwell: float = 0.0  # s: ... and only after both have held this long (0: at once)
     i_speed: float = 1e9  # mm/s: ... and only while the ball is slower than this (off). PROFILES["windy"]: band 40, speed 60,
-    #   dwell 0.15 s lifts the constant-load limit 0.48 → 1.04 m/s² (docs/balance-limits.md for what it costs)
+    #   dwell 0.15 s lifts the constant-load limit 0.48 → 1.04 m/s² at a price (docs/balance-limits.md); superseded by the
+    #   filter's sustained-load test (balance/load.py, KFSpec.load_min, default: 1.23 m/s², no price in the Monte Carlo)
     tilt_max: float = 12.0  # deg, cap on the tilt
     target: tuple[float, float] = (0.0, 0.0)  # mm, where the ball should rest
     guard: float = 0.8  # × a_cap: the braking _guard plans a stop with (0: off)
@@ -199,7 +200,8 @@ class Balancer:
         dt = 0.0 if self.t is None else t - self.t
         self.t = t
         s, a, ie, w, hold, pose = self.spec, np.empty(2), np.empty(2), np.empty(2), np.empty(1), np.empty(6)
-        ctlkernel.step(self.K, self.r, est["pos"], est["vel"], est["bias"], self.a, self.ie, self.w, self.hold, float(dt), float(self.k),
+        bias = est["bias"] if "load" not in est else est["bias"] + est["load"]  # a load that stays (balance/load.py)
+        ctlkernel.step(self.K, self.r, est["pos"], est["vel"], bias, self.a, self.ie, self.w, self.hold, float(dt), float(self.k),
                        float(self.a_cap), float(self.w_cap), float(s.i_band), float(s.i_speed), float(s.i_dwell), float(s.guard),
                        float(s.allow), float(s.lift), float(s.s_min), float(s.tilt_max), self.c, a, ie, w, hold, pose)
         self.a, self.ie, self.w, self.hold = a, ie, w, float(hold[0])

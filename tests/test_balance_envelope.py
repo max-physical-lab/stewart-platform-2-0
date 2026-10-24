@@ -1,6 +1,6 @@
 """The balancer's tilt cap at home (balance/envelope.py -> motion_space.json
-home.balance): its poses are the balancer's, and the recorded cap is
-certified and is where the binding direction stops. Needs the built assets
+home.balance): its poses are the balancer's, the sampled cap is where the
+binding direction stops, and the cap consumers read is the cone certified below it. Needs the built assets
 (`npm run space`)."""
 
 import json
@@ -55,11 +55,14 @@ def test_the_cap_is_certified_and_binds_where_recorded(name, recorded):
         t, stop = reach(s, home, c, r["push"], r["walk"]["to"])  # the binding walk, again
         # the walk's stop is a root found by bisection through libm and BLAS: the recording platform's last digits
         # (1e-14 apart on linux) are not part of the claim, which is where the walk stops (rtol 1e-12) and the cap under it
-        assert stop is not None and t == pytest.approx(r["walk"]["at"], rel=1e-12) and floor2(t) == r["cap"], (t, stop)
-        for push in sorted({r["push"], *range(0, 360, 60)}):  # walked to the cap when recorded
-            assert reach(s, home, c, push, r["cap"]) == (r["cap"], None), push
+        assert stop is not None and t == pytest.approx(r["walk"]["at"], rel=1e-12) and floor2(t) == r["sampled"], (t, stop)
+        for push in sorted({r["push"], *range(0, 360, 60)}):  # walked to the sampled cap when recorded
+            assert reach(s, home, c, push, r["sampled"]) == (r["sampled"], None), push
     finally:
         s.close()
+    # what consumers run: the cone below the sampled cap, certified as a region (balance/cone.py; 41–74 s a ball, not rerun here)
+    assert r["cap"] == r["cone"]["cap_certified"] <= r["sampled"], r
+    assert Plant(name).tilt_cap == r["cap"]
 
 
 def test_a_walk_does_not_depend_on_the_walk_before(recorded):

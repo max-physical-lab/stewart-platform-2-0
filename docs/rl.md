@@ -30,7 +30,7 @@
 - **方盒浪費並聯機構的空間**：工作空間是耦合、非凸的；逐軸方盒（盒 A 的 roll/pitch 盾 9.6°/8.4°，但平移在 4–5° 傾斜就出盒）、樞點方盒（盒 P 盾約 7.2°）都比真正的傾斜圓盤小。區域要用任務的形狀（圓盤）去證，不要用乘積盒。
 - **繞樞點傾斜時平移通道打不開**：大傾斜跳動下，板在樞點座標的平移自己就到約 1.2 mm（驅動耦合），±0.5 mm 的平移盾讓 SHRINK 不收斂。要開平移，得改 SHRINK 的判準（板對設定點的偏差算進誤差球），而且平移範圍至少要約 1.2 mm。
 - **工作高度不是槓桿**（2026-10-24 篩過，home 上下移 Δz −30～+40 mm，`certify_cone`，E/CLEAR 1.5/1.5）：最佳 Δz −10 mm 時，own 10.32°、cover 11.53°，只比今天多 0.2–0.3°（外推約 0.5 mm 遺憾）。往下降先被 L0×L1、往上升先被 L2×L3 的 `rod_yoke/clamp_a` 綁住，兩者在 −15～−5 mm 交叉，形成約 10.3° 的平台。讓 z 隨方向自由變化，最差方向也只到 11.57°。`catching.md` §2.3 的 33–40° 主要靠 x、y 平移（約 −24 mm），而且是繞 pose 原點轉，不是繞球樞點。剩下的槓桿：x、y 平移排程（未量）、clamp_a 重新設計、或有新證據時調 E/CLEAR。腳本：`/private/tmp/claude-501/height-screen/`。
-- **待修的安全缺口**：主機 Balance 的傾斜上限 11.318°（`home.balance`，72 方位取樣的走法）比 cover 證明的 11.27° 高約 0.05°。主機應改讀 `balance/cone.py` `certify_cone` 的 `cap_certified`。
+- **已修的安全缺口**（`claude/balance-next`）：主機 Balance 的傾斜上限原是 72 方位取樣的走法（golf 11.30°），比 cover 證明的 11.27° 高。現在 `home.balance.cap` 就是 `certify_cone` 的 `cap_certified`（`docs/mechanism.md`、`docs/balance-limits.md`）。
 
 ## 可重用的部分
 

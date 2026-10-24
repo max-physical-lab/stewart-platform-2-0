@@ -27,6 +27,7 @@ import numpy as np
 
 from balance.camera import Camera
 from balance.estimator import BallKF, KFSpec, ball_accel
+from balance.load import Load
 
 Policy = Callable[[float, dict], np.ndarray]  # (t, estimate) -> pose [mm, deg]
 LOST = 0.5  # s without a sighting
@@ -45,6 +46,7 @@ class Balance:
         self.approach = approach
         self.kf = kf
         self.est = BallKF(k, kf)
+        self.load = Load(kf) if kf.load_min > 0 else None  # a load that stays (balance/load.py)
         self.expected = np.zeros(6)  # pose the host expects (lagged setpoint)
         self.last = None
         self.frames = []  # every frame that reached the host, with its reading (if log)
@@ -55,22 +57,32 @@ class Balance:
             plan, t0 = self.approach
             if t - t0 < plan.T:
                 self.expected, self.last = host.setpoint.copy(), t
-                self.est.predict(t, ball_accel(self.expected, self.k))
+                self._predict(t, ball_accel(self.expected, self.k))
                 return plan(t - t0)
             self.approach = None
         dt = 0.0 if self.last is None else t - self.last
         if self.lag <= 0:
             self.expected = host.setpoint.copy()  # what the host sent last tick
-        self.est.predict(t, ball_accel(self.expected, self.k))
+        self._predict(t, ball_accel(self.expected, self.k))
         if self.lag > 0 and dt > 0:
             self.expected += (host.setpoint - self.expected) * (1 - np.exp(-dt / self.lag))
         self.last = t
         if self.est.x is not None and t - self.est.seen > LOST:
             self.est = BallKF(self.k, self.kf)  # forgotten
+            self.load = Load(self.kf) if self.load is not None else None
         see = getattr(self.policy, "see", None)  # a policy that reads the encoders (rl/policy.py RLPose)
         if see is not None:
             see(host.reads(t, self.base))
-        return self.base + np.asarray(self.policy(t, self.est.state()), float)  # a translation: tilts add as they are
+        est = self.est.state()
+        if self.load is not None and self.load.on and est["ok"]:
+            est["load"] = self.load.L.copy()  # balance/control.py adds it to the bias
+        return self.base + np.asarray(self.policy(t, est), float)  # a translation: tilts add as they are
+
+    def _predict(self, t: float, a: np.ndarray) -> None:
+        """The filter (and the load test) to t with the input a held since their last time."""
+        self.est.predict(t, a)
+        if self.load is not None:
+            self.load.tick(t, a)
 
     def frame(self, f, host) -> None:
         """A frame (balance/sensor.py Frame): read, filtered, kept with its reading.
@@ -80,12 +92,14 @@ class Balance:
         the pose the encoders read; lost: the last one there was).
         (host/host.py `frame` has clamped a stamp later than the arrival.)"""
         if f.t > self.est.t:
-            self.est.predict(f.t, ball_accel(host.setpoint, self.k))
+            self._predict(f.t, ball_accel(host.setpoint, self.k))
         if f.px is not None:
             R, x = host.belief(f.t)
             if not self.aloft(f, R, x):
                 f = replace(f, xy=self.cam.backproject(f.px, R, x, self.radius)[:2])
                 self.est.correct(f.t, f.xy)
+                if self.load is not None and self.est.x is not None:
+                    self.load.frame(f.t, f.xy, self.est.x[:, 2], self.est.r)
         self.seen = f
         if self.log:
             self.frames.append(f)
@@ -99,6 +113,7 @@ class Balance:
         kf.x = np.column_stack([p[:2], v[:2], np.zeros(2)])
         kf.P = np.diag([1.0, 50.0 ** 2, kf.spec.b0 ** 2])
         kf.t, kf.seen = t, est["seen"]
+        self.load = Load(self.kf) if self.load is not None else None
         self.expected, self.last = host.setpoint.copy(), t
         if hasattr(self.policy, "reset"):
             self.policy.reset(t)
