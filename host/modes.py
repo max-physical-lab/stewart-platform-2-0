@@ -74,8 +74,8 @@ class Balance:
         if see is not None:
             see(host.reads(t, self.base))
         est = self.est.state()
-        if self.load is not None and self.load.on and est["ok"]:
-            est["load"] = self.load.L.copy()  # balance/control.py adds it to the bias
+        if self.load is not None and est["ok"] and (L := self.load.held(t)) is not None:
+            est["load"] = L  # balance/control.py adds it to the bias
         return self.base + np.asarray(self.policy(t, est), float)  # a translation: tilts add as they are
 
     def _predict(self, t: float, a: np.ndarray) -> None:

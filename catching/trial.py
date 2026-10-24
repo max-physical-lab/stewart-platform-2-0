@@ -37,6 +37,7 @@ from dataclasses import replace
 import numpy as np
 
 from balance.ball import BALLS, Ball
+from balance.certcap import certified
 from balance.control import Balancer, ControlSpec, pivot
 from balance.estimator import KFSpec
 from balance.plant import Plant
@@ -223,7 +224,7 @@ def cap(p: Plant, ball: str) -> float:
     rec = assets()[1]["home"]["balance"]["balls"][ball]
     if abs(rec["pivot"] - pivot(p)[2]) > 1e-6:
         raise RuntimeError(f"{ball}: the plant's pivot is not the certified one: run `npm run space`")
-    return float(rec["cap"])
+    return certified(rec, ball)  # (the pivot: checked above)
 
 
 def metrics(log: Log, xy: np.ndarray, catch: Catch, p: Plant, t0: float, target) -> dict:
