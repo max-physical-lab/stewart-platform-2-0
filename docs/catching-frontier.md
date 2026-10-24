@@ -123,6 +123,29 @@ P2 對 P1：
 - 合計 P2′ − P1′：golf +24、pingpong +2 次（3 072 次中）；HI 留著（`HI = True`）：它是 vh 1000 回到 main 的唯一來源，代價 1–8 點在 vh 500 與落下。
 - main 在新 plant 掉的 vh 500 ψ 180（對舊 main −8.0／−6.3）全是 limit:saturated。單次重跑（golf h 1000 r 0 i 0，seed 818602383，43d1960d）：原樣掉（飽和、跟隨誤差 39°）；e_x = 0 仍飽和；μ = 10 位元相同（撞擊全在 grip，μ 不綁）；力矩 × 3 接住。**是驅動器極限，不是旋轉或 e_x**。planner 讀 `b.mu` 的線索：Catch 主機的規劃器不讀 μ；只有離線的 `catching/capability.py` 用它算滾出（已改讀 μ_s，c7f6a3b3），所以不是這 −8 點的原因。
 
+**第四輪：認證守衛的審查修正**（claude/tilt-guard，對 main 15703a43；新 plant；同抽樣、同機器配對，每列 112 次／球、落下 432 次／球；Δ 為配對 bootstrap 95 %，括號贏 −輸）。審查指出「每個指令姿態都認證」尚未成立：tick 的護欄讀三線性（節點之間高過包夾節點的認證最小值）；表的天花板 8°（`cap == cap_max`）被當成「無上限」，滑行的 Balance 可傾到 9–12°；`off = max(Δz, 側向)` 有號，基座在 home 上方也算「近」，而 home.balance 只在 z = 30、x = y = 0 認證。修法（`catching/tiltcap.py`、`glidecert.py`）：
+
+- **護欄的 cap**：g(x, φ) = min over 格 c、推向扇區 s of (m_cs + SLOPE·dist(x, c) + SLOPE_PHI·dist(φ, s))，m_cs 是格的八個角在 s 的最小值（規劃讀的那個），dist 為到格的 mm（格內 0）與到扇區的度，表的邊緣是 cap 0 的格。g ≤ 規劃的最小值處處成立（格內該格的項距離 0），且 g 對 x 是 1°/mm、對 φ 是 0.4°/° 的 Lipschitz：最小值在懸崖（8° 隔一格 0°）與扇區邊界的階躍（輸入 0.0006° 讓夾住 2° → 0°，~1 600°/s）變成斜坡。單姿態 70 µs。規劃（`caps`／`within`）仍讀最小值。
+- **夾住的速率**：g 之外，夾住係數 s 向上 RISE_T（80 ms）、向下 FALL_T（40 ms 從滿）限速。沒有它（第一版：嚴格的最小值，一步夾到位）落下 pingpong **−4.4 [−6.5, −2.3]（+1 −20）**、golf −0.9：27 次輸掉全是 limit:speed（一次 0.2–1° 的夾住階躍要驅動器 3–24 krpm），加了限速 27/27 接回。限速讓夾住期間的姿態超出 cap（見下「超出」），FALL_T = 0 回到嚴格但階躍。
+- **滑行**：離開認證的 home 姿態（`tiltcap.at_home`：x、y、z 與 home.pose 差 ≤ 1 µm）一律 ≤ 8°（表證明的）；只在 home 姿態本身 Balance 有自己的上限（home.balance 的錐，11.1／11.3°，tilt_max）。GLIDE_NEAR 的距離帶與「天花板無上限」都拿掉；計畫在 home 取樣起以 ≤ 60°/s 爬上去。選擇不把表的 CAP 拉到 12°（`tiltreach.CAP`，~6 000 worker-s）：下表的代價在雜訊內。
+- 小項：推向扇區的往返測試、`SteerCatch` 兩個分支與巢狀呼叫都經護欄的測試、`_hand_off` 接上 glide_cert、缺／錯版／不在 home.lateral 格上的表丟 `TableError`（`offwire` 只接它；`catching.lateral` 重寫 home.lateral 時丟掉舊的 home.tilt）、`tickwarm` 暖護欄、cap1 改 bisect。
+
+配對（main 15703a43 → 本分支；新 plant）：
+
+| 列 | golf main → 修正 | Δ | pingpong main → 修正 | Δ |
+|---|---|---|---|---|
+| vh 500 ψ 90 | 56.2 → 55.4 % | −0.9 [−5.4, +3.6]（+3 −4） | 64.3 → 64.3 % | +0.0 [−3.6, +3.6]（+2 −2） |
+| vh 500 ψ 180 | 74.1 → 74.1 % | +0.0 [−2.7, +2.7]（+1 −1） | 90.2 → 87.5 % | −2.7 [−6.2, +0.0]（+0 −3） |
+| vh 1000 ψ 180 | 41.1 → 39.3 % | −1.8 [−6.2, +2.7]（+2 −4） | 39.3 → 42.0 % | +2.7 [−0.9, +6.3]（+4 −1） |
+| 落下 | 96.3 → 96.3 % | +0.0 [−0.9, +0.9]（+2 −2） | 97.5 → 97.7 % | +0.2 [−0.7, +1.4]（+3 −2） |
+
+- **全在雜訊內**：8 格裡沒有一個 CI 離開 0。驅動器極限（violated）：vh 500 ψ 90 golf／pp 2／1 → 1／0，ψ 180 2／0 → 1／1，vh 1000 9／10 → 8／11，落下 3／3 → 3／3（皆 limit:speed，落下另 1 次飽和）；最大轉速不高於 main（vh 1000 4 719／5 144 rpm 同，vh 500 ψ 90 pp 5 638 → 2 037）。
+- **超出**（護欄的限速讓姿態在夾住的幾個 tick 超過 cap；`cert_over`＝超過規劃讀的 cap + 0.05°，`env_over`＝超過 g；112 次／球／列）：cert_over 114–235 tick／列（8–18 次試驗），最多 2.5°（golf vh 1000）、0.7–1.5°（其餘）；env_over 932–1 544 tick（39–53 次），最多 1.7–2.9°。即 g 比規劃的最小值低，夾住是連續的，超出的是限速允許的暫態（FALL_T 40 ms），不是階躍。
+- **滑行超過 8° 的 tick**：只在 home 姿態（Balance 自己的錐）：最大板傾斜 11.3–11.6°（vh 500／1 000 的 112 次中 44–58 次 > 8.05°），其餘 ≤ 8°。
+- **碰撞重播**（`catching.posecheck`，精確網格、名義姿態，違規＝同腿 crank_yoke/clamp × rod/end_plate 等距離 < CLEAR 1.5 mm）：**指令姿態**，三列拋接與落下、golf／pingpong 都是 **0 違規**：vh 500 ψ 90 steer 0／9 933、0／11 235 tick，滑行 0／21 945、0／20 894；ψ 180 steer 0／10 530、0／12 388，滑行 0／24 135、0／25 898；vh 1 000 steer 0／10 182、0／9 697，滑行 0／20 885、0／18 780；落下 432 次 steer 0／29 343、0／33 437，滑行 0／87 633、0／103 301。
+- **實際板姿態**（新模式 `--actual`：每個 plant 步讀 `Plant.pose()`，每 4 步取傾斜 > 0.5° 的姿態解 IK 後查碰撞與最小間隙；`posecheck` 原本重播的是**指令**姿態，即 `SteerCatch._next` 的回傳，不含 plant 的延遲與伺服誤差）：vh 1 000 ψ 180：golf steer 0／127 885、滑行 0／258 723，pingpong steer 0／122 383、滑行 0／233 745 個姿態碰撞，**0 違規**；最小間隙：所有重播姿態都沒有任何零件對近於 CLEAR（報 99 = 無可報的近對）。ψ 90、ψ 180 的 `--actual` 見 §7 的指令（跑完補）。
+- **板的追蹤誤差**（|實際 − 指令|，每個 plant 步，三列拋接共 6.7 M 個取樣；板原點 mm／板緣 150 mm 圓上最遠點 mm；指令是最近一 tick 的 `_next` 回傳，含伺服延遲）：p50 **0.11／0.35**、p95 1.40／1.87、p99 2.52／3.20、最大 76.8／76.8（pingpong vh 1 000 一次 steer 段，其餘列 ≤ 10.3／26.4）；超過 E = 1.5 mm 的比例 **4.4 %（原點）／9.2 %（板緣）**。steer 段 p99 2.5–3.0／2.8–3.4，滑行段 p99 1.2–1.5／3.4–4.2。**認證假設板在指令姿態的 E 內，這在 4–9 % 的 tick 上不成立**；但這些 tick 的實際姿態重播（vh 1 000）碰撞 0、間隙無近對，所以暫態超出沒有造成碰撞。
+
 舊標題（608bc9a，432 次）golf 94.9–96.5 %、pingpong 96.3–96.8 %，已被上面取代。水平 σ 的教訓仍成立：照抽（σ 0.866°）只 64.6／65.5 %，σ 0.25° golf 82.9 %，要 ~0.1° 才 > 90 %；校準給 0.023–0.05°，所以不綁。資料：[`results.md`](results.md)。
 
 **校準需求**（`uv run python -m catching.sensitivity <sens-* 目錄>`；資料在 S3 `jobs/7116811d-*/out/design/out/catching/sens-*`；σ 0.25° 的機器上一次動一個量、配對；容許 = 損失 ≤ 2 點且不顯著，跨 ~30 列不做多重比較校正；校準要做到約一半；7116811d 的列每列有 1–2 次 steer 的 asin 例外，已修，配對時剔除）：相機安裝位置 **0.5 mm**（0.25、0.5 mm 兩顆球都 ✓，692e476；1 mm −6.2／−5.3 點，最緊）；曲柄零點（歸零殘差）golf 0.5°、pingpong 0.25°（1° −7.4／−8.8）；相機安裝角 0.5°（1° −7.4／−4.4）；pose-0 高度 −1～+3 mm（−3 mm golf −3.7）；影格時間戳 ±2–5 ms；J0 0.5–2×、e 誤差 0–2×：不綁；固定延遲 5–60 ms：golf 全容許，pingpong 40 ms −5.3 [−8.6, −2.1] 但 60 ms −0.7（非單調，未定；實機無關：`ident.validate` 量延遲到 ≤ 0.03 ms，固定延遲誤差到不了 40 ms）。
@@ -192,9 +215,9 @@ P2 對 P1：
   - **θ 的學法**：等下一段飛行看清楚（n_min 格、σ_vz ≤ 80）才讀，且只讀垂直於滑動的分量；滑動方向是 v − ωr ∝ v − U（有旋轉時不沿 v），沿滑動方向讀到的是摩擦。原本彈跳後第一格就讀，估計還帶著入射側速（濾波器的彈跳無摩擦），學到 θ ≈ 0.7·n_cmd：78 次損失中 59 次 > 0.5°，真值 ≤ 0.09°。plant 單次觸板只去掉 ~40 % 的滑動（101 次首觸，中位 0.40，p10–p90 0.32–0.58），Routh 律則是 100 %。
   - **計數**（`SteerCatch.COUNTS`，每次試驗的 `counts`；每次瞄準算一次，同一接觸的重瞄也算）：早瞄（`steer_early_aims`）、因下一個是 dock 而沒早瞄的影格（`steer_early_skipped_for_dock`）、新計畫的 dock 緩平的早瞄傾斜（`steer_early_leveled_for_dock`，舊名 `steer_early_dropped_for_dock`）、dock 緩平、無事件緩平、帶到下一次、每一級比例（carry／full／half／quarter／none）、U 未知、θ 略讀。離 tick 的 `model`／`proc` 只計套用了的計畫（late、stale、busy 丟掉的計畫在 worker 裡的計數不回來）。
 - **轉向傾斜上限**（baf7122、3efd449）：重規劃從進行中的斜坡中途切下，新的長 quintic 承襲其加速度，指令傾斜曾衝到 22.7°（上限 TILT_MAX 4°；1312 次中 256 次超過）。現在 `_rates_ok` 拒絕超過 TILT_MAX 的計畫（改用較小比例或沿用現行的），`_next` 再把指令夾在 TILT_MAX（5 ms 取樣之間一次峰值超 0.002°）。配對（σ 0.05°、432 次；拋球 112 次）：落下 golf +2.5 [+0.9, +4.4]、pingpong +0.5 [−0.9, +1.9]；拋球 1000 向內／切向 +1.8／+1.8、500 向內 +5.4，**500 切向 −8.0 [−14.3, −1.8]**（那一列接住靠的是最高 22.7° 的傾斜，實機不准）。最大指令傾斜 4.000°。審查後（69fd934）：`steer_tilt_max` 改記夾前的計畫值、`steer_clamps` 記夾住的 tick（規劃退步會顯現）；回水平的斜坡也照計畫檢查（RAMP，不行就 RAMP/2）；重規劃三個比例都不合時改斜回水平、不沿用舊瞄準；交接後不再加轉向傾斜（Balance 的上限管，交接混合把它淡出）。配對（σ 0.05°、落下 432 次）：golf −0.5 [−1.2, +0.0]（0／2）、pingpong −0.2 [−0.7, +0.0]（0／1），三次翻轉都在 4 m（McNemar p 0.25）；計畫傾斜最大 4.000°，夾住 1 個 tick（864 次中 1 次）。
-- **認證的偏心傾斜（`motion_space.json home.tilt`，`catching/tiltreach.py`，`npm run space` 在 catching.lateral 之後的一步）**：home.lateral 的每個節點（z 5 mm × az 15° × d 0–140 mm，d ≤ 30 每 2.5 mm）與每個 45° 推向扇區，存可證明的最大傾斜（上限 8°、解析 0.25°）：`balance/cone.py certify_sector` 的二維覆蓋論證（FAST 牆、誤差球 E 1.5 mm、own=False＝走過去的保證，與 home.lateral 同標準），所以同時涵蓋關節極限與碰撞。表 21×24×21×8，5 218 節點、1 080 萬次檢查，5 967 worker-s（felix 4 + oscar 3 worker ≈ 58 min 牆鐘）；版本在表內（`VERSION 2`），不動 `SEARCH`。讀法（`catching/tiltcap.py`）：規劃取包夾節點的最小值（保守），tick 的護欄讀三線性（連續）。
-  - **steer**：`_rates_ok` 每 1.25 ms 查表（向量化，連同傾斜上限），每 5 ms 查曲柄；不過就照舊退到較小比例或緩平。`_next` 的 `fit` 只是護欄（應為 0 次）。
-  - **滑行（交棒後）**：在交棒時規劃一次（`catching/glidecert.py`）：每 10 ms 取樣的基座上，取 Balance 繞樞軸 c 傾斜時原點掃過的圓（|c|·sin θ，6 點）仍在表內的最大等級（1–8°），變化率 ≤ 60°/s（不在一 tick 內階躍），前饋超過就縮前饋、Balance 拿剩下的。表在天花板（8°＝表沒看過更高）視為只受 Balance 自己的上限（spec.tilt_max）限制，**只在**那個上限的掃圓上都到天花板才成立；GLIDE_NEAR 5 mm 內是 home.balance 的範圍（Balance 自己的上限），計畫連續地爬過去，不切換。
+- **認證的偏心傾斜（`motion_space.json home.tilt`，`catching/tiltreach.py`，`npm run space` 在 catching.lateral 之後的一步）**：home.lateral 的每個節點（z 5 mm × az 15° × d 0–140 mm，d ≤ 30 每 2.5 mm）與每個 45° 推向扇區，存可證明的最大傾斜（上限 8°、解析 0.25°）：`balance/cone.py certify_sector` 的二維覆蓋論證（FAST 牆、誤差球 E 1.5 mm、own=False＝走過去的保證，與 home.lateral 同標準），所以同時涵蓋關節極限與碰撞。表 21×24×21×8，5 218 節點、1 080 萬次檢查，5 967 worker-s（felix 4 + oscar 3 worker ≈ 58 min 牆鐘）；版本在表內（`VERSION 2`），不動 `SEARCH`。讀法（`catching/tiltcap.py`）：規劃取包夾節點的最小值（保守，自己的推向扇區）；tick 的護欄取它的 **Lipschitz 下包絡** g（連續且不高於最小值，見下）。護欄原讀三線性（連續但在節點之間高過認證的最小值，靠近牆時一格 2.5 mm 差數度：審查）。
+  - **steer**：`_rates_ok` 每 1.25 ms 查表（向量化，連同傾斜上限），每 5 ms 查曲柄；不過就照舊退到較小比例或緩平。`_next` 的護欄（`glidecert._guard` → `tiltcap.fit`）讀 g；g 比規劃的最小值低（離 cap 懸崖 1°/mm 內），所以護欄會在規劃放行的姿態上輕壓（連續的，不是階躍）。
+  - **滑行（交棒後）**：在交棒時規劃一次（`catching/glidecert.py`）：每 10 ms 取樣的基座上，取 Balance 繞樞軸 c 傾斜時原點掃過的圓（|c|·sin θ，6 點）仍在表內的最大等級（1–8°），變化率 ≤ 60°/s（不在一 tick 內階躍），前饋超過就縮前饋、Balance 拿剩下的。表只證明 8°：離開認證的 home 姿態，滑行的 Balance 一律 ≤ 8°（取代原本「天花板＝只受 Balance 自己的上限」與 GLIDE_NEAR 5 mm 距離帶：基座在 home 上方或側移 3 mm 也被當成「近」，而 home.balance 只在 z = 30、x = y = 0 認證）。**只在** home 姿態本身（`tiltcap.at_home`：x、y、z 相差 ≤ 1 µm）Balance 有自己的上限（home.balance 的錐，spec.tilt_max）：計畫自基座抵達的那個取樣起以 ≤ RATE 爬上去，不切換；護欄在 home 姿態上不夾。
   - **第一版的崩潰**（4cda8a61）：每 tick 把滑行夾到表（逐格階躍）並把 home 附近合法的 > 8° 也夾掉 → 359/1536 次 limit:speed（16–20 krpm）。修法：滑行在交棒時規劃、天花板不設限、規劃逐 tick 查、護欄三線性；之後 8° 掃圓外的 Balance 仍傾到 ~10.7°（表 7.7°）→ 護欄夾 72–106 tick → 天花板規則改看 Balance 自己的掃圓（b579af80）；在 GLIDE_NEAR 處從計畫切回主機的上限，Balance 被上限壓著的傾斜一 tick 跳 1.4°（40 次重跑 20 次 limit:speed）→ 計畫在 GLIDE_NEAR 內以 ≤ 60°/s 爬回 Balance 自己的上限、跑過滑行結束（56e7c916）。
   - **Phase 2**：|n| > 4° 的瞄準先試 8° 的計畫（carry、full），表允許且 4° 不夠時才用；規劃的轉矩份額（`catching/steerdrive.py`：home 處的 M、g，per_torque·|M q̈ + g| ≤ min(a_max, p_max/ω)，不含顫振項）也進 `_rates_ok`。
 - **交棒**：Balance 的第一個姿態以 0.1 s 混入（host/catch.py BLEND）；側滑加 heave 的回 home 滑行帶前饋傾斜 a/g（板加速時球不動），滑行時間同時受 A_GLIDE 500 mm/s²、J_GLIDE 10⁴ mm/s³ 限（6 mm 在 76 ms 內滑完曾讓前饋 ±10°、2000°/s）。
@@ -217,7 +240,7 @@ P2 對 P1：
   0. ~~steer 的指令姿態要查關節極限~~：第三輪做了（home.tilt，§4），三個版本的重跑 0 違規。代價見 §3 第 5 項；接著：
      - **側滑與傾斜一起規劃**：側滑的落點留傾斜餘量（不要送到 home.lateral 的邊緣再要傾斜），或以表的傾斜上限當側滑的代價。
      - **表的保守度**：FAST 牆換精確牆、或在可達邊緣加密節點，量能放回多少（E／CLEAR 不動）。
-     - 滑行的天花板規則：表沒看過 8° 以上，「天花板＝只受 Balance 自己的上限」靠 GLIDE_NEAR 內的 home.balance；若要更嚴，把表的上限拉到 Balance 的 12°。
+     - 滑行在 home 之外只有 8°（第三輪審查修正後，Balance 自己的 11° 只在 home 姿態本身）：若量到代價大，把表的上限拉到 Balance 的 12°（`CAP`，~6 000 worker-s）。
   1. heave 看側向：U 還大時讓板不動，保住 v_rel 給下一次觸板（上界的序列），不要先緩衝等 dock。
   2. 條件 8°（第三輪 phase 2，`HI`）：vh 1000 +35／+15 點，vh 500 與落下 −1～−8；輸的全是 HI 的計畫（消融），8° 只給反彈不給低跳也一樣輸。下一步：查 HI 計畫之後 U 未知（31 → 110）與 θ 略讀（1 → 19）為何變多（8° 的緩平較長，跑過下一次觸板？），或只在 vh 大（v_l 大）時開。轉矩份額檢查（`DRIVE`）單獨不輸。
   3. θ 依 v_rel 加權：低跳的讀數雜訊大，20 mm/s 的估計誤差在 v_rel 500 時就是 1.3°。
@@ -236,7 +259,7 @@ P2 對 P1：
 uv run python -m catching.frontier --ball golf -n 8 -j 8 -o design/out/catching/x   # 預設 Catch 一列（--world、--latency、--de-scale：校準誤差，catching/worlderr.py）（雲端：tools/cloud-batch.sh，~15 min @ 8 workers）
 uv run python -m catching.compare <目錄或 frontier-*.json …> [--base default] [--json out.json]   # 配對比較、CI、損失原因、h × r 地圖
 uv run python -m catching.trace --level-scale 0 --ball golf --h 300 --r 120   # 單次的 10 ms 時序
-uv run python -m catching.posecheck <frontier-*.json> -j 4 -o <out.json>   # 重跑同抽樣並以精確網格查傾斜的指令姿態（違規），輸出 compare 可讀
+uv run python -m catching.posecheck <frontier-*.json> -j 4 -o <out.json> [--actual]   # 重跑同抽樣並以精確網格查傾斜的指令姿態（違規），輸出 compare 可讀；--actual 另查 plant 的實際板姿態、記追蹤誤差（輸出很大）
 uv run python -m catching.tiltreach -j 4 [--shard i/k --part f]（--merge f…）   # home.tilt（npm run space 的一步；~6 000 worker-s）
 SP2_LOCAL=1 sh tools/rtf.sh uv run python -m catching.frontier --ball golf -n 1 -j 1 --planner model -o design/out/catching/offtick   # 離 tick 規劃的時序（牆鐘相關：只在 oscar；tick 對照組是純模擬，走雲端）
 ```
