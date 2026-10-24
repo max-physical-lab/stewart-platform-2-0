@@ -280,7 +280,7 @@ class CatchEnv(gym.vector.VectorEnv):
             why = np.where(broke, 3, np.where(gone, 1, np.where(won, 0, 2)))  # 0 caught, 1 lost, 2 ended off the plate, 3 limit
             info["episode"] = {"id": self.th_stage[idx].copy(), "success": won[idx].copy(), "why": why[idx], "ret": self.ret[idx].copy(),
                                "len": self.steps[idx].copy(), "vh": self.th_vh[idx].copy(), "ball": self.ball[idx].copy(),
-                               "rpm_max": self.lim[idx, FL_RPM].copy(), "load_max": self.lim[idx, FL_LOAD].copy()}
+                               "rpm_max": self.lim[idx, FL_RPM].copy(), "load_max": self.lim[idx, FL_LOAD].copy(), "limit_kind": ((self.lim[idx, FL_VSAT] > 0) + 2 * (self.lim[idx, FL_VOVER] > 0) + 4 * (self.lim[idx, FL_VRPM] > 0) + 8 * (self.jd[idx, 1] > 0)).astype(np.int64)}  # (1 saturation, 2 following, 4 speed, 8 a joint stop)
             self.throws.report(self.th_stage[idx], won[idx])
             self._reset_envs(idx)
             obs[idx] = self._obs(idx)
