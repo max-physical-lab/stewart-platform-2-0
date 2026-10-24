@@ -12,16 +12,22 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import multiprocessing as mp
 import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 
+from balance.cone import _Corners, certify_sector
+from balance.envelope import balance_pose
 from catching import tiltreach as tr
 from space.cores import count, workers
+from space.need import finish
+from space.project import ladder
+from space.space import FAST
+from twin.space import _stop
 
 from .clampwhat import build
 
@@ -31,11 +37,46 @@ _sp = None
 def _init(variant: str) -> None:
     global _sp
     _sp, _ = build(variant)
-    tr.Space = lambda: SimpleNamespace(srv=SimpleNamespace(space=_sp), close=lambda: None)  # tiltreach.ray's Space
+
+
+def ray(sp, z: float, az: float):
+    """catching/tiltreach.ray on sp, plus per (d, sector) what stops the cone just past its cap: ('' at cap_max)."""
+    P = sp.platform()
+    r = sp.segment(P, [0.0, 0.0, z, 0.0, 0.0, 0.0], meshes=FAST)
+    if r["stop"] is not None:
+        raise RuntimeError(f"the centre line stops below z {z}: {r['stop']}")
+    L = ladder(sp)
+    out, why, c, s = [], [], math.cos(math.radians(az)), math.sin(math.radians(az))
+    for d in tr.DS:
+        r = sp.segment(P, [d * c, d * s, z, 0.0, 0.0, 0.0], meshes=FAST)
+        if r["stop"] is not None:
+            break
+        corners = _Corners(sp, r["pose"], np.zeros(3), P=P)
+        row, wrow = [], []
+        for k in range(tr.SECTORS):
+            res = certify_sector(corners, sp.err, tr.CAP, False,
+                                 (2 * math.pi * k / tr.SECTORS, 2 * math.pi * (k + 1) / tr.SECTORS, 1), tr.RES)
+            row.append(res["cap_certified"])
+            wrow.append(_binder(sp, L, corners, res) if res["worst"] else "")
+        out.append(row)
+        why.append(wrow)
+        P.restore(corners.s0)
+    pad = len(tr.DS) - len(out)
+    return out + [[0.0] * tr.SECTORS] * pad, why + [[""] * tr.SECTORS] * pad
+
+
+def _binder(sp, L, corners, res) -> str:
+    th, ph = res["worst"]["theta"], res["worst"]["push"]
+    for dth in (0.0, 0.02, 0.05, 0.1, 0.25):
+        corners.P.restore(corners.s0)
+        st = L[0].check(corners.P, balance_pose(corners.home, corners.c, th + dth, ph), FAST)["stop"]
+        if st is not None:
+            return _stop(finish(st))["text"]
+    return "?"
 
 
 def _ray(job):
-    return job[0], tr.ray(job[1])[0]
+    return job[0], ray(_sp, *job[1])
 
 
 def run(variant: str, jobs: list, j: int) -> dict:
@@ -61,11 +102,12 @@ def main(argv=None) -> None:
         [(zs.index(z), azs.index(az)) for z in (0.0, 15.0, 30.0, 45.0, 60.0) for az in (0.0, 30.0, 60.0)]
     jobs = [(f"{zi},{ai}", (zs[zi], azs[ai])) for zi, ai in pick]
     out = run(a.variant, jobs, a.j or workers())
-    new = {k: np.array(v) for k, v in out["rays"].items()}  # d × sector
+    new = {k: np.array(v[0]) for k, v in out["rays"].items()}  # d × sector
+    why = {k: v[1] for k, v in out["rays"].items()}
     diff = np.stack([new[f"{zi},{ai}"] - base[zi, ai] for zi, ai in pick])  # ray × d × sector
     wk = np.stack([base[zi, ai] for zi, ai in pick]).max(2) > 0
     below = np.stack([base[zi, ai] for zi, ai in pick]) < tilt["cap_max"] - 0.01
-    out.update({"variant": a.variant, "z": zs, "az": azs, "d": tilt["d"], "rays": {k: v.tolist() for k, v in new.items()},
+    out.update({"variant": a.variant, "z": zs, "az": azs, "d": tilt["d"], "rays": {k: v.tolist() for k, v in new.items()}, "why": why,
                 "base": {f"{zi},{ai}": base[zi, ai].tolist() for zi, ai in pick},
                 "summary": {"rays": len(pick), "walkable_nodes": int(wk.sum()),
                             "cells_below_cap_max": int(below.sum()), "cells_raised": int((diff > 0.01).sum()),
