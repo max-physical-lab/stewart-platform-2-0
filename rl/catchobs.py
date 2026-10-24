@@ -4,7 +4,7 @@ Actor (ACTOR = 76, physical units scaled to O(1)); nothing filtered, predicted o
   camera     the last H = 8 frames (rl/catchhost.py), newest last: the ball's decoded world point x/200, y/200,
              (z − plate top)/1000 (mm; through the host's belief of the plate, noisy), age/0.1 s (now − exposure stamp), 1
              (0: no frame yet)                                                                            40
-  actions    the last A = 3 executed actions (a ∈ [−1, 1]⁶ after the shield), newest last              18
+  actions    the last A = 3 actions as the actor asked them (a ∈ [−1, 1]⁶, before the shield), newest last  18
   setpoint   the setpoint held now, (u − WAIT)/SPAN (the pose action's last; the rate action's integral)             6
   encoders   the latest reads' pose off the base / SPAN, each drive's read age / 20 ms (rl/encoder.py)   12
 The history is what lets the policy adapt: its e, μ, the hidden level, the camera's latency show only in how the frames
@@ -51,3 +51,21 @@ def critic(o: np.ndarray, pos, vel, spin, pose_u, level, latency, noise, e, mu, 
     o[:, c + 19], o[:, c + 20], o[:, c + 21], o[:, c + 22], o[:, c + 23] = e, mu, ex, cd, ball
     o[:, c + 24:c + 28] = drive - 1
     o[:, c + 28] = frac
+
+
+def observe(env, idx: np.ndarray, pos: np.ndarray) -> np.ndarray:
+    """The observation (actor, then critic) of a CatchEnv's envs idx, the ball's plate-frame position `pos` (mm)."""
+    from .catchenv import SPAN
+    from .model import POSE_OF_JOINT, SI
+
+    o = np.zeros((len(idx), ACTOR + CRITIC), np.float32)
+    t_now = env.tick0[idx] * env.tick
+    enc = env.enc.pose(idx, env.ep.level[idx]) / SPAN
+    actor(o, env.hist[idx], t_now, env.acts[idx], (env.u[idx] - env.wait) / SPAN, enc, env.enc.age(idx, t_now), env.z0)
+    S = env.st[idx, -1] if env.steps[idx].any() else env._state(idx)
+    plate = np.empty((len(idx), 6))
+    plate[:, POSE_OF_JOINT] = S[:, 1:7] / SI[POSE_OF_JOINT]
+    cr = env.crit[idx]
+    critic(o, pos, S[:, 20:23] * 1e3, S[:, 23:26], (plate - env.base) / SPAN, env.ep.level[idx], env.ep.latency[idx], env.ep.noise_px[idx],
+           cr[:, 0], cr[:, 1], cr[:, 2], cr[:, 3], env.ball[idx], env.ep.drive[idx], env.steps[idx] / env.steps_max)
+    return o

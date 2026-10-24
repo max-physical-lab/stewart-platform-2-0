@@ -43,7 +43,7 @@ def plant_one(c: dict) -> dict:
 
     m = trial(("default", c))
     return {"c": c, "lost": bool(m["lost"]), "why": m.get("violated") or ([m["error"]] if "error" in m else []),
-            "rpm_max": m.get("rpm_max"), "load_max": m.get("load_max"), "follow": m.get("follow_err_deg")}
+            "rpm_max": m.get("rpm_max"), "load_max": m.get("load_max"), "follow": m.get("follow_err_deg"), "rest": m.get("rest")}
 
 
 def env_chunk(args: tuple) -> list[dict]:
@@ -56,7 +56,7 @@ def env_chunk(args: tuple) -> list[dict]:
     from .catchplan import PlannerPolicy
     from .dr import DRSpec
 
-    cs, seed = args
+    cs, seed, capture, shielded = args
     n = len(cs)
     from catching.machine import wait_z
 
@@ -66,7 +66,8 @@ def env_chunk(args: tuple) -> list[dict]:
     wait = np.asarray(law["base"], float).copy()
     wait[2] = wait_z()
     # the plant's planner has no shield: a pose past a joint's stop stalls its drive (flag mode: left as it is, the episode ends after SAT_S)
-    env = CatchEnv(num_envs=n, law=law, dr=DRSpec(on=False), seed=seed, policy_hz=800, episode_s=4.0, shield=Shield(wait, flag=True), capture=False)
+    # (`shielded`: the planner through the policy's shield instead: what the shield alone costs it, the shield tax)
+    env = CatchEnv(num_envs=n, law=law, dr=DRSpec(on=False), seed=seed, policy_hz=800, episode_s=4.0, shield=Shield(wait, flag=not shielded), capture=capture)
     truths = []
     for c in cs:
         b = BALLS[c["ball"]]
@@ -118,7 +119,12 @@ def key(c: dict) -> tuple:
     return (c["ball"], c["vh"], c["h"], c["r"], c["phi"], c["i"])
 
 
-def report(plant: list[dict], env: list[dict], plant2: list[dict] | None = None) -> list[str]:
+def caught(r: dict, rest: bool) -> bool:
+    """A plant trial's catch: not lost; with `rest`, also at rest by the end (catching/trial.py quality: the env's capture)."""
+    return not r["lost"] and (not rest or r.get("rest") is not None)
+
+
+def report(plant: list[dict], env: list[dict], plant2: list[dict] | None = None, rest: bool = False) -> list[str]:
     e = {key(r["c"]): r for r in env}
     out = []
     groups: dict = {}
@@ -130,7 +136,7 @@ def report(plant: list[dict], env: list[dict], plant2: list[dict] | None = None)
     groups["plant: limit hit"] = [r for r in groups["all"] if r["why"]]  # saturation / following / speed / trip: the plant's `lost` there
     p2 = {key(r["c"]): r for r in plant2} if plant2 else {}
     for g, rs in groups.items():
-        p = np.array([not r["lost"] for r in rs])
+        p = np.array([caught(r, rest) for r in rs])
         s = np.array([e[key(r["c"])]["success"] for r in rs])
         n = len(rs)
         lo, hi = wilson(int(p.sum()), n), wilson(int(s.sum()), n)
@@ -139,8 +145,8 @@ def report(plant: list[dict], env: list[dict], plant2: list[dict] | None = None)
                 f"env {100 * s.mean():5.1f} [{100 * hi[0]:.1f}, {100 * hi[1]:.1f}]  env−plant {d:+5.1f} [{dl:+.1f}, {dh:+.1f}] "
                 f"(+{int((s & ~p).sum())} −{int((~s & p).sum())})")
         if p2:
-            q = np.array([not p2[key(r["c"])]["lost"] for r in rs if key(r["c"]) in p2])
-            pp = np.array([not r["lost"] for r in rs if key(r["c"]) in p2])
+            q = np.array([caught(p2[key(r["c"])], rest) for r in rs if key(r["c"]) in p2])
+            pp = np.array([caught(r, rest) for r in rs if key(r["c"]) in p2])
             line += f"  | plant vs plant(reseed) agree {100 * (q == pp).mean():5.1f} %"
         out.append(line)
     return out
@@ -161,11 +167,14 @@ def main(argv=None) -> None:
     b.add_argument("plant", type=Path, help="a plant run's file: its draws are replayed")
     b.add_argument("-j", type=int, default=3)
     b.add_argument("--chunk", type=int, default=32)
+    b.add_argument("--capture", action="store_true", help="the env's episode ends at capture (training's), scored at rest")
+    b.add_argument("--shielded", action="store_true", help="the planner through the policy's shield (the shield tax), not flag mode")
     b.add_argument("-o", type=Path, required=True)
     c = sub.add_parser("report")
     c.add_argument("plant", type=Path)
     c.add_argument("env", type=Path)
     c.add_argument("plant2", type=Path, nargs="?")
+    c.add_argument("--rest", action="store_true", help="a plant catch must also be at rest by the end (against an env run with --capture)")
     x = ap.parse_args(argv)
     if x.cmd != "report":
         x.o.parent.mkdir(parents=True, exist_ok=True)
@@ -176,13 +185,13 @@ def main(argv=None) -> None:
         x.o.write_text(json.dumps(res))
     elif x.cmd == "env":
         cs = [r["c"] for r in json.loads(x.plant.read_text())]
-        chunks = [(cs[i:i + x.chunk], i) for i in range(0, len(cs), x.chunk)]
+        chunks = [(cs[i:i + x.chunk], i, x.capture, x.shielded) for i in range(0, len(cs), x.chunk)]
         with ProcessPoolExecutor(x.j) as ex:
             res = [r for part in ex.map(env_chunk, chunks) for r in part]
         x.o.write_text(json.dumps(res))
     else:
         print("\n".join(report(json.loads(x.plant.read_text()), json.loads(x.env.read_text()),
-                               json.loads(x.plant2.read_text()) if x.plant2 else None)))
+                               json.loads(x.plant2.read_text()) if x.plant2 else None, x.rest)))
 
 
 if __name__ == "__main__":

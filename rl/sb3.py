@@ -18,7 +18,6 @@ from stable_baselines3.common.policies import ActorCriticPolicy
 from stable_baselines3.common.vec_env import VecEnv
 from torch import nn
 
-from .obs import ACTOR
 
 
 class Vec(VecEnv):
@@ -70,7 +69,7 @@ class Vec(VecEnv):
 
 
 class AsymMlp(nn.Module):
-    def __init__(self, n_obs: int, pi=(128, 128), vf=(256, 256), act: str = "tanh", n_actor: int = ACTOR):
+    def __init__(self, n_obs: int, n_actor: int, pi=(128, 128), vf=(256, 256), act: str = "tanh"):
         super().__init__()
         self.n_actor = n_actor  # the actor's entries of the observation (Balance: obs.ACTOR; Catch: catchobs.ACTOR)
         Act = {"tanh": nn.Tanh, "relu": nn.ReLU}[act]
@@ -96,14 +95,16 @@ class AsymMlp(nn.Module):
 
 
 class AsymPolicy(ActorCriticPolicy):
-    def __init__(self, *args, pi=(128, 128), vf=(256, 256), act: str = "tanh", n_actor: int = ACTOR, **kwargs):
+    def __init__(self, *args, n_actor: int, pi=(128, 128), vf=(256, 256), act: str = "tanh", **kwargs):
+        """n_actor: the actor's entries of the observation, required (Balance rl/obs.py ACTOR, Catch rl/catchobs.py ACTOR: a default
+        would let one task's policy read the other's layout silently)."""
         if kwargs.pop("std_head", False):  # checkpoints before round 1's cleanup carry std_head=False: they still load
             raise ValueError("std_head was removed after RL round 1 (tag archive/rl-round1/main-docs)")
         self._sizes, self._act, self._n_actor = (tuple(pi), tuple(vf)), act, n_actor
         super().__init__(*args, **kwargs)
 
     def _build_mlp_extractor(self) -> None:
-        self.mlp_extractor = AsymMlp(self.features_dim, *self._sizes, act=self._act, n_actor=self._n_actor)
+        self.mlp_extractor = AsymMlp(self.features_dim, self._n_actor, *self._sizes, act=self._act)
 
 
 def zero_head(policy) -> None:

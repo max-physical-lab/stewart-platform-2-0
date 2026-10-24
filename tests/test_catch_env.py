@@ -140,18 +140,43 @@ def test_rate_leak_and_alive():
 
 
 def test_episode_ends_at_capture():
-    """A ball resting on the level plate is caught (the CAPTURE_* rest criterion) after CAPTURE_S: the episode ends there, a success; with
-    `capture` off it runs to the time limit."""
-    cases = [{"ball": "golf", "xy": [30.0, 20.0], "h": 0.0, "v": [0.0, 0.0]}]
+    """A ball resting on the level plate within REST_R of the balancer's target is caught (catching/trial.py's rest: on the plate, near the
+    target, its speed over REST_AVG low) after CAPTURE_S: the episode ends there, a success; with `capture` off it runs to the time limit
+    (a success: on the plate). One resting 36 mm off the target is never caught, and at the time limit it is no success (capture on)."""
     draws = {"latency": np.full(1, 0.02), "noise_px": np.zeros(1), "level": np.zeros((1, 2))}
     lens = {}
-    for on in (True, False):
+    for xy, on in (([2.0, 1.0], True), ([2.0, 1.0], False), ([30.0, 20.0], True)):
         env = _env(1, dr=DRSpec(on=False), capture=on, episode_s=1.0)
-        env.reset_cases(cases, [BALLS["golf"]], draws)
+        env.reset_cases([{"ball": "golf", "xy": xy, "h": 0.0, "v": [0.0, 0.0]}], [BALLS["golf"]], draws)
         for k in range(1, 101):
             _, r, te, _, info = env.step(np.zeros((1, 6)))
             if te[0]:
-                lens[on] = (k, bool(info["episode"]["success"][0]), float(r[0]))
+                lens[(xy[0], on)] = (k, bool(info["episode"]["success"][0]), float(r[0]))
                 break
-    assert lens[True][1] and lens[True][2] >= 1.0 - 1e-6 and 10 <= lens[True][0] < 30  # 0.1 s rest, ~0.1 s settling
-    assert lens[False][0] == 100 and lens[False][1]
+    assert lens[(2.0, True)][1] and lens[(2.0, True)][2] >= 1.0 - 1e-6 and 10 <= lens[(2.0, True)][0] < 40  # 0.1 s rest after the 50 ms window
+    assert lens[(2.0, False)][0] == 100 and lens[(2.0, False)][1]
+    assert lens[(30.0, True)][0] == 100 and not lens[(30.0, True)][1]
+
+
+def test_the_actor_sees_no_privileged_draw():
+    """Change what the host cannot know (the ball's e, μ, e_x, Cd; the camera's latency and noise; the drives' scales; the hidden level with the
+    encoders reading the same) with the history kept: the actor's columns are unchanged, the critic's are not."""
+    env = _env(4, seed=7)
+    env.reset(seed=7)
+    rng = np.random.default_rng(1)
+    for _ in range(25):
+        env.step(rng.uniform(-0.3, 0.3, (4, 6)))
+    idx = np.arange(4)
+    o0 = env._obs(idx)
+    env.crit[:] = env.crit * 1.3 + 0.05
+    env.ep.latency[:] += 0.01
+    env.ep.noise_px[:] += 0.4
+    env.ep.drive[:] *= 1.1
+    d = np.array([0.7, -0.4])
+    env.ep.level[:] += d
+    off = np.zeros((4, 6))
+    off[:, 3:5] = np.radians(d)  # the reads' pose moves with the level: the encoders read q·jx less the level, the same as before
+    env.enc.q[:] += off @ env.jq.T
+    o1 = env._obs(idx)
+    assert np.allclose(o1[:, :ACTOR], o0[:, :ACTOR], atol=1e-6)
+    assert not np.allclose(o1[:, ACTOR:], o0[:, ACTOR:])

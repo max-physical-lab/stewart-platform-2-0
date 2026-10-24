@@ -53,7 +53,7 @@ class Draw:
 def ball_of(law: dict, draw: Draw = Draw()) -> Ball:
     b = BALLS[law["ball"]]
     return replace(b, mass=b.mass * draw.ball_mass, k=b.k * draw.ball_k, mu=b.mu * draw.mu, mu_s=b.mu_s * draw.mu_s,
-                   ex=max(0.0, b.ex + draw.ex),
+                   ex=b.ex + min(max(draw.ex, -b.ex), b.ex),  # symmetric about the ball's e_x and ≥ 0 (ping-pong's 0: not drawn)
                    roll=b.roll * draw.roll, cd=b.cd * draw.cd, restitution=min(0.99, b.restitution * draw.restitution), spin=b.spin * draw.spin)
 
 
