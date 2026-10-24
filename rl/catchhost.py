@@ -27,7 +27,7 @@ from balance.kinkernel import DEG
 from source.jitcache import fresh
 
 from .shieldkern import project_one, work
-from .slew import step as slew_step, work as slew_work
+from .slew import guarded, work as slew_work
 
 fresh(__file__)
 
@@ -62,10 +62,7 @@ def catch_ticks(seq, tick0, per, tick, ring, hist, fq, fn, clip, jd, lx, lv, sle
             fn[e] -= m
             clip[e] += project_one(seq[e, j], base, lim, zs, azs, ds, V, center, K, sel, lo, hi, G, ws, out)
             if slew[0] > 0.0:
-                slew_step(out[:6].copy(), lx[e], lv[e], tick, slew[0], slew[1], center, K, sel, ls)
-                project_one(lx[e], base, lim, zs, azs, ds, V, center, K, sel, lo, hi, G, ws, out)
-                for i in range(6):
-                    lx[e, i] = out[i]
+                guarded(out[:6].copy(), lx[e], lv[e], tick, slew[0], slew[1], base, lim, zs, azs, ds, V, center, K, sel, lo, hi, G, ws, ls, out)
             jd[e, 0] = jd[e, 0] + tick if out[6] > 0 else 0.0
             if jd[e, 0] >= SAT_S:
                 jd[e, 1] = 1.0

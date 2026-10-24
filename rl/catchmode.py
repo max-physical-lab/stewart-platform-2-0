@@ -26,7 +26,8 @@ from . import catchobs as O, law as L
 from .catchenv import POLICY_HZ, SPAN
 from .catchres import EASE, next_d
 from .shield import Shield
-from .slew import limits as slew_limits, step as slew_step, work as slew_work
+from .shieldkern import work as shield_work
+from .slew import guarded, limits as slew_limits, work as slew_work
 
 PER = 800 // POLICY_HZ  # host ticks per decision (the 800 Hz host, the actor at POLICY_HZ)
 TILT_KEEP, EVERY = 0.5, 4  # deg, ticks: the sent poses kept for the collision replay (catching/posecheck.py's defaults)
@@ -137,9 +138,11 @@ class _ResCatch(SteerCatch):
         tgt, clip = self.shield.project1(want)
         self.stats["rl_clip_ticks"] += int(clip > 0)
         sh = self.shield
-        slew_step(tgt, self.lx, self.lv, 1.0 / (POLICY_HZ * PER), self.slew[0], self.slew[1], sh.center, sh.K, sh.sel, self.sws)
-        out, _ = sh.project1(self.lx)
-        self.lx[:] = out
+        if not hasattr(self, "_g"):
+            self._g = (sh.args(), shield_work(), np.empty(7))
+        args, ws, o7 = self._g
+        guarded(tgt, self.lx, self.lv, 1.0 / (POLICY_HZ * PER), self.slew[0], self.slew[1], *args, ws, self.sws, o7)  # pyright: ignore[reportCallIssue]  # numba dispatcher
+        out = o7[:6].copy()
         if j == PER - 1:
             self.d, self.u, self.p_last = out - self.shield.project1(p)[0], out.copy(), p.copy()  # (rl/catchres.py's anti-windup)
         self.count += 1

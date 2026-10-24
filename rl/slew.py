@@ -8,7 +8,10 @@ the target, ≤ √(2·A_LIM·|J·e|)), the crank acceleration |J·Δv|/dt ≤ A
 pose step, so the path stays the target's direction. Limits (`limits`): the drive model's (rl/cascade.py; docs/hardware/servo42d-model.md)
 with headroom: W_LIM = HEAD_W × the F5 speed cap (RPM_MAX 2500 at the motor, 937.5°/s at the crank), A_LIM = HEAD_A × the crank
 acceleration the drives reach at 75 % of that speed (the accel ceiling falls with speed: 55 k°/s² at rest, 20 k°/s² there).
-The caller projects the limited pose through the static shield again (rl/shieldkern.py project_one: it stays certified).
+`guarded` keeps the limited setpoint inside the static shield without a jump: the feasible set is not convex, so a limited step from
+one admitted pose toward another can leave it, and projecting it back (a pull toward the safe pose) moved the setpoint up to ~70 mm in a
+tick (the speed cap broken 40× over); instead the step is cut back along itself to the last admitted point (rl/shieldkern.py `admits`,
+bisection), the velocity with it. Only where the held pose is itself outside (an episode's first tick) is it projected.
 """
 
 from __future__ import annotations
@@ -20,6 +23,8 @@ import numpy as np
 
 from balance.kinkernel import _core
 from source.jitcache import fresh
+
+from .shieldkern import admits, project_one
 
 fresh(__file__)
 
@@ -39,9 +44,9 @@ def _cranks(pose, center, K, sel, cand, ok, q) -> bool:
 
 @numba.njit(cache=True)
 def step(target, x, v, dt, w_lim, a_lim, center, K, sel, ws) -> bool:
-    """x, v (6) in place one tick dt toward target (6). ws: (cand (2, 6), ok (6), J (6, 6), p (6), qa (6), qb (6)). False (x, v
-    unchanged at x = target, v from the step) where the IK does not close around x: the static shield decides there."""
-    cand, ok, J, p, qa, qb = ws
+    """x, v (6) in place one tick dt toward target (6). ws: rl/slew.py work(). False (x held, v 0) where the IK does not close
+    around x (the Jacobian's differences step out of reach): the setpoint waits there rather than jump."""
+    cand, ok, J, p, qa, qb = ws[0], ws[1], ws[2], ws[3], ws[4], ws[5]
     for k in range(6):
         for i in range(6):
             p[i] = x[i]
@@ -51,8 +56,7 @@ def step(target, x, v, dt, w_lim, a_lim, center, K, sel, ws) -> bool:
         fb = _cranks(p, center, K, sel, cand, ok, qb)
         if not (fa and fb):
             for i in range(6):
-                v[i] = (target[i] - x[i]) / dt
-                x[i] = target[i]
+                v[i] = 0.0
             return False
         for i in range(6):
             J[i, k] = (qa[i] - qb[i]) / (2 * FD[k])
@@ -89,8 +93,40 @@ def step(target, x, v, dt, w_lim, a_lim, center, K, sel, ws) -> bool:
 
 
 @numba.njit(cache=True)
+def guarded(target, x, v, dt, w_lim, a_lim, base, lim, zs, azs, ds, V, center, K, sel, lo, hi, G, ws, ls, out):
+    """`step`, then out (7) = x kept admitted: the step cut back to the last admitted point (bisection on its length), v = the step / dt."""
+    prev = ls[6]
+    for i in range(6):
+        prev[i] = x[i]
+    step(target, x, v, dt, w_lim, a_lim, center, K, sel, ls)
+    if not admits(x, lim, zs, azs, ds, V, center, K, sel, lo, hi, G, ws):
+        if admits(prev, lim, zs, azs, ds, V, center, K, sel, lo, hi, G, ws):
+            nx = ls[3]
+            a, b = 0.0, 1.0
+            for _ in range(16):
+                m = 0.5 * (a + b)
+                for i in range(6):
+                    nx[i] = prev[i] + m * (x[i] - prev[i])
+                if admits(nx, lim, zs, azs, ds, V, center, K, sel, lo, hi, G, ws):
+                    a = m
+                else:
+                    b = m
+            for i in range(6):
+                x[i] = prev[i] + a * (x[i] - prev[i])
+                v[i] = (x[i] - prev[i]) / dt
+        else:
+            project_one(x.copy(), base, lim, zs, azs, ds, V, center, K, sel, lo, hi, G, ws, out)
+            for i in range(6):
+                x[i] = out[i]
+    for i in range(6):
+        out[i] = x[i]
+    out[6] = 0.0
+
+
+@numba.njit(cache=True)
 def work():
-    return (np.empty((2, 6)), np.empty(6, np.bool_), np.empty((6, 6)), np.empty(6), np.empty(6), np.empty(6))
+    """step's and guarded's scratch: cand (2, 6), ok (6), J (6, 6), p (6), qa (6), qb (6), prev (6)."""
+    return (np.empty((2, 6)), np.empty(6, np.bool_), np.empty((6, 6)), np.empty(6), np.empty(6), np.empty(6), np.empty(6))
 
 
 def limits(law: dict) -> tuple[float, float]:

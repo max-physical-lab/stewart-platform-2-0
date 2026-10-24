@@ -182,6 +182,15 @@ def _cap_tilt(out, zs, azs, ds, V):
 
 
 @numba.njit(cache=True)
+def admits(x, lim, zs, azs, ds, V, center, K, sel, lo, hi, G, ws) -> bool:
+    """x (6) already inside the shield: project_one would leave it as it is (the box, the certified tilt, the joints)."""
+    if not (lim[0] <= x[0] <= lim[1] and lim[2] <= x[1] <= lim[3] and lim[4] <= x[2] <= lim[5] and abs(x[5]) <= lim[6]):
+        return False
+    th, phi = lean(x[3], x[4])
+    return th <= cap_under(x[0], x[1], x[2], phi, zs, azs, ds, V) and _fits(x, center, K, sel, lo, hi, G, ws)
+
+
+@numba.njit(cache=True)
 def project_one(pose, base, lim, zs, azs, ds, V, center, K, sel, lo, hi, G, ws, out):
     """pose (6) -> out (7: the pose, then 1 where `flag` mode left a pose outside the joints) and the clip's size.
     lim: x, y, z lo/hi, yaw max. The tilt cap and the joints alternate (a pull toward the safe pose `base` moves x, y, z and
