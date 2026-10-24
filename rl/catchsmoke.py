@@ -1,12 +1,15 @@
-"""G1 gate 4, smoke: a few minutes of PPO (SB3 on rl/sb3.py's asymmetric policy) on a curriculum stage must beat a random
-policy there. It shows the env is learnable, nothing more (G2 is the real training).
+"""G1 gate 4, smoke: a few minutes of PPO (SB3 on rl/sb3.py's asymmetric policy) on a curriculum stage where doing nothing does not
+already catch (stage 1: the zero action catches ~27 %), against zero, uniform-random, and the PPO policy before training. It
+shows the env is learnable, nothing more (G2 is the real training).
 
-    sh tools/lane.sh -m 2 2 uv run --group rl python -m rl.catchsmoke [--stage 0] [--minutes 3] [--envs 64]
+    sh tools/lane.sh -m 1.5 1 uv run --group rl python -m rl.catchsmoke [--stage 1] [--minutes 5] [--envs 32] [--seed 0]
 
-Compared on the stage's own throws (the curriculum held there): `zero` (the wait pose held: the rate action's a = 0), `random`
-(a ~ U[−1, 1]: what an unprepared explorer sends), `init` (the untrained PPO policy: head zeroed, sampling its own exploration), `ppo`
-(trained; deterministic mean, and sampled). Success is the env's: the ball on the plate at the end, no limit broken.
-PPO: log_std_init −3.5 (σ 0.03 of a rate action) and `alive` 1 (the bare terminal reward gives no gradient: the policy's own noise already drops the ball).\nStage 0 is a balance task with a knife edge: a steady 0.1° tilt rolls the ball off in 4 s, so the mean must stay within ~1e-3 of 0 or be feedback.
+Success is the env's: the ball at rest on the plate (the episode ends there: rl/catchenv.py), no limit broken. PPO: head zeroed
+(the mean starts at a = 0, the wait pose held), log_std_init −3.5 (σ 0.03 of a rate action), lr 1e-4. Ablations (stage 1, 5 min,
+penalty 0; success of the trained policy, deterministic / sampled; the zero policy 24–31 %, untrained sampled 4–7 %): the pure
+integrator 25/17, 25/21, 0/0 (seeds 0, 1, 2); `--leak 3` 0/0 in both seeds; `--alive 1` 0/0; a per-step cost at 2e-3 (the old
+SMOOTH/CLIP) −0.5 return, 0 %: with a cost per step and +1 only at the end, ending the episode pays (termination bias; the rewards
+here are ≥ 0). Neither the leak nor the alive reward earns its place: both are off.
 """
 
 from __future__ import annotations
@@ -48,20 +51,21 @@ def main(argv=None) -> None:
     ap.add_argument("--threads", type=int, default=2)
     ap.add_argument("--episodes", type=int, default=256)
     ap.add_argument("--log-std", type=float, default=-3.5)
+    ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--lr", type=float, default=1e-4)
     ap.add_argument("--penalty", type=float, default=1.0, help="CatchEnv penalty: × the smoothness and clip costs (0: the terminal reward alone)")
-    ap.add_argument("--leak", type=float, default=3.0, help="CatchEnv leak (1/s; 0: a pure integrator)")
+    ap.add_argument("--leak", type=float, default=0.0, help="CatchEnv leak (1/s; 0: a pure integrator)")
     ap.add_argument("--alive", type=float, default=0.0, help="CatchEnv alive: the per-step in-play reward (0 = the bare terminal reward)")
     a = ap.parse_args(argv)
     th.set_num_threads(2)
-    mk = lambda seed: CatchEnv(num_envs=a.envs, nthread=a.threads, seed=seed, throws=Throws(stage=a.stage, auto=False), alive=a.alive, leak=a.leak, penalty=a.penalty)  # noqa: E731
+    mk = lambda seed: CatchEnv(num_envs=a.envs, nthread=a.threads, seed=seed + 10 * a.seed, throws=Throws(stage=a.stage, auto=False), alive=a.alive, leak=a.leak, penalty=a.penalty)  # noqa: E731
     env = mk(0)
     rng = np.random.default_rng(0)
-    res = {"stage": a.stage, "alive": a.alive, "leak": a.leak, "penalty": a.penalty, "zero": rate(env, lambda o: np.zeros((a.envs, 6)), a.episodes),
+    res = {"stage": a.stage, "alive": a.alive, "leak": a.leak, "penalty": a.penalty, "seed": a.seed, "zero": rate(env, lambda o: np.zeros((a.envs, 6)), a.episodes),
            "random": rate(env, lambda o: rng.uniform(-1, 1, (a.envs, 6)), a.episodes)}
     vec = Vec(mk(1))
     model = PPO(AsymPolicy, vec, n_steps=64, batch_size=2048, n_epochs=4, learning_rate=a.lr, gamma=0.99, gae_lambda=0.95,
-                seed=0, verbose=0, device="cpu",
+                seed=a.seed, verbose=0, device="cpu",
                 policy_kwargs={"log_std_init": a.log_std, "act": "tanh", "pi": [128, 128], "vf": [256, 256], "n_actor": ACTOR})
     zero_head(model.policy)  # the mean starts at a = 0 (the wait pose held), not at the random head's constant drift
     pol = lambda det: (lambda o: model.predict(o, deterministic=det)[0])  # noqa: E731

@@ -8,8 +8,7 @@ with the plant's own ball laws: balance/hit.py air and contact spring, balance/i
 
 Action: a ∈ [−1, 1]⁶, x y z roll pitch yaw; `action` "pose": the setpoint is WAIT + a·SPAN (the wait pose is Catch's, level, z_wait),
 the whole reachable stroke, not a box; "rate" (default): the held setpoint moves at a·RATE spans a second (clipped to the stroke): the
-same reach, with an exploring policy's jitter integrated, not asked of the drives at once. With a `leak` (LEAK, 3/s) toward WAIT: an exploring policy's bias or jitter stays bounded (an integrator's walks off: its σ 0.01 white noise
-alone drops the ball in 27 % of stage 0's episodes, σ 0.03 in 89 %; with the leak σ 0.03 keeps 92 %); holding a pose costs a = leak·offset/RATE. First-order hold over the step. The shield (rl/shield.py) projects every host tick,
+same reach, with an exploring policy's jitter integrated, not asked of the drives at once. With a `leak` (LEAK, 1/s; off) toward WAIT the held setpoint's bias or jitter would stay bounded; holding a pose then costs a = leak·offset/RATE. First-order hold over the step. The shield (rl/shield.py) projects every host tick,
 here as at deploy; the action the actor sees is the setpoint it asked, and the reward pays CLIP per unit moved. Non-finite
 actions raise. No rate limit, no slew: the drive model is the limit, and its limits (saturation, following error, the speed
 cap) end the episode when the plant's catching/trial.py would call the catch lost (`limits`).
@@ -50,9 +49,10 @@ from .shield import CONE_CAP, Shield
 POLICY_HZ = 100
 EPISODE = 4.0  # s after the release (catching/frontier.py DURATION)
 SPAN = np.array([120.0, 120.0, 63.0, CONE_CAP, CONE_CAP, 20.0])  # half-widths of the action about WAIT (mm, deg)
-LEAK = 3.0  # 1/s: the rate action's held setpoint relaxes to WAIT with this rate (a bias b holds b·RATE/LEAK spans, not a ramp)
+LEAK = 0.0  # 1/s: the rate action's held setpoint relaxes to WAIT with this rate (a bias b holds b·RATE/LEAK spans, not a ramp). Off: in
+# rl/catchsmoke.py's ablation (stage 1, 3 seeds) a leak of 3/s collapsed PPO to 0 % in every seed it was run, a pure integrator did not (2 of 3)
 RATE = 12.0  # SPANs per second at full rate action (the "rate" family): 0.12 SPAN a 100 Hz step: 14 mm, 7.6 mm, 1.35°
-SMOOTH, CLIP = 0.002, 0.002  # per step: × mean(Δa²); × the shield's moves per tick (mm-equivalent, mean over the step)
+SMOOTH, CLIP = 2e-5, 2e-5  # (at 2e-3 the cost of a clipped step outweighs a success's 1 over a ~100-step episode: PPO learns to end it, return −0.5)  # per step: × mean(Δa²); × the shield's moves per tick (mm-equivalent, mean over the step)
 CAPTURE_GAP, CAPTURE_V, CAPTURE_S = 2.0, 50.0, 0.1  # mm above the plate, mm/s on it, s held: the ball at rest (catching/trial.py REST_*; the host then hands off to Balance)
 LOST_GAP = -20.0  # mm: the ball this far under the plate's top plane is gone (off the rim, or through)
 
