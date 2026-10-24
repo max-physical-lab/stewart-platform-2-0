@@ -344,3 +344,6 @@
 | 384 | ![](384-proxy-motor-block-slot.jpg) | leg 0 在 roll −35° 極值（j13 動作空間）：motor_block（藍）兩端牆沿 A 伸出 ~12 mm，中段只到 x≈68，桿（紅）從兩牆之間的槽穿過；整塊一個 hull（虛線）填滿此槽，★ 處 px_rod0×px_motor_block0 重疊 1.26 mm，網格實距 2.0 mm（hull 面離 block 網格 6.6 mm）。修法：motor_block 沿 A 依台階切 10 片（同 4c93b06 的 rod_yoke）。 |
 | 385 | ![](385-legs-crossed-overview.jpg) | 使用者回報「兩隻腳在上面交叉」：即時分身（冷開機、斷電，使用者以 60 N 拖平台數秒）的 plant 關節（`twin.simFrame`，無 IK），leg 4 紅、leg 5 藍：兩腿的連桿交叉、上萬向節疊在一起。精確網格（`space/trajectory.py` Walker）：曲柄、曲柄叉、連桿、端板、rod_yoke clamp_a 全部 d = 0；這些代理對都沒宣告（`balance/contacts.py` 只宣告放開掃描見過的對）。 |
 | 386 | ![](386-legs-crossed-crank-yokes.jpg) | 同一狀態近看兩腿的曲柄叉：紅藍同佔一處（互穿），連桿從對方的叉中穿過。 |
+| 387 | ![](387-tilt-lever-clamp-a-overview.jpg) | 傾斜槓桿研究：Balance 傾斜錐的綁住姿態（golf 樞點 θ 11.32°、push 85.8°，pose [−1.03, −14.27, 31.42, −11.29, 0.82, 0]），只留 6 條腿的 rod_yoke（其餘半透明）；L0 clamp_a 紅、L1 clamp_a 藍（淡色是各自的 clamp_b）。兩片厚板（clamp_a）的圓頭（R2 軸 r = 13 mm）在板中央相對，標稱間隙 1.76 mm（0 傾斜 5.70 mm）。 |
+| 388 | ![](388-tilt-lever-clamp-a-pair-closeup.jpg) | 同姿態近看：兩個圓頭從上方相對；clamp_a 在外（y 較大，靠鏡頭），clamp_b 在它後面（淡色）。接觸點在圓頭外面（遠離軸承的那面）的邊緣倒角上。 |
+| 389 | ![](389-tilt-lever-clamp-a-hub-rims.jpg) | 再近：兩個圓頭的外面倒角（現為 1 × 1 mm、45°）互相面對，間隙最小處就在倒角與圓柱面的交界（r = 13.00、軸向 12.00，離 R2 軸承點）；孔內黃銅是襯套。再削這一圈（見 docs/rl.md 傾斜槓桿）。 |

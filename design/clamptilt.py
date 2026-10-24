@@ -2,9 +2,9 @@
 (design/clampwhat.py variants): the same rays, the same certificate, the geometry changed in the collision model only.
 Nothing touches web/assets; the result is a JSON beside the run.
 
-    sh tools/lane.sh 4 uv run python -m design.clamptilt VARIANT [--screen | --all] [-j 4] -o out.json
+    sh tools/lane.sh 4 uv run python -m design.clamptilt VARIANT [--all [--shard i/k]] [-j 4] -o out.json
 
---screen: z 0…60 step 15 × az 0, 30, 60 (the grid repeats every 120° and mirrors: 15 rays of 504), --all: every ray.
+--all: every ray (--shard i/k splits them); default: z 0…60 step 15 × az 0, 30, 60 (the grid repeats every 120° and mirrors: 15 rays of 504).
 Output: {variant, z, az, d, rays: {"zi,ai": caps [d][sector]}, base: the assets' caps at the same rays, summary}.
 """
 
@@ -91,6 +91,7 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("variant")
     ap.add_argument("--all", action="store_true")
+    ap.add_argument("--shard", default="0/1", help="i/k: only rays pick[i::k] (a build split over processes or machines)")
     ap.add_argument("-j", type=count, default=None)
     ap.add_argument("-o", type=Path, required=True)
     a = ap.parse_args(argv)
@@ -100,6 +101,8 @@ def main(argv=None) -> None:
     base = np.array(tilt["cap"])
     pick = [(zi, ai) for zi in range(len(zs)) for ai in range(len(azs))] if a.all else \
         [(zs.index(z), azs.index(az)) for z in (0.0, 15.0, 30.0, 45.0, 60.0) for az in (0.0, 30.0, 60.0)]
+    i, k = (int(x) for x in a.shard.split("/"))
+    pick = pick[i::k]
     jobs = [(f"{zi},{ai}", (zs[zi], azs[ai])) for zi, ai in pick]
     out = run(a.variant, jobs, a.j or workers())
     new = {k: np.array(v[0]) for k, v in out["rays"].items()}  # d × sector
