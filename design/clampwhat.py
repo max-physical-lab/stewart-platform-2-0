@@ -99,19 +99,36 @@ def certify(sp, own: bool, cap: float) -> dict:
     return out
 
 
+def geometry(sp, tags="ab") -> dict:
+    """Each clamp's volume (mm³, signed mesh volume) and bbox in the variant's collider: what a cut removed."""
+    C, out = sp.collider, {}
+    for n, p in enumerate(C.parts):
+        if C.names[n].endswith(tuple(f"rod_yoke/clamp_{t}" for t in tags)) and \
+                any(f"leg_{k}/" in C.names[n] for k in (0, 1)):
+            t = p["V"][p["F"]]
+            vol = float(np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum() / 6)
+            out[C.names[n]] = {"vol": round(vol, 1), "nF": len(p["F"]), "lo": p["V"].min(0).round(2).tolist(),
+                               "hi": p["V"].max(0).round(2).tolist()}
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("variants", nargs="+")
     ap.add_argument("--modes", nargs="+", choices=("own", "cover"), default=["own", "cover"])
     ap.add_argument("--cap", type=float, default=25.0)
-    ap.add_argument("-o", required=True)
+    ap.add_argument("--geom", action="store_true", help="print the clamps' volumes and stop")
+    ap.add_argument("-o")
     a = ap.parse_args(argv)
     for v in a.variants:
         sp, info = build(v)
+        if a.geom:
+            print(json.dumps({**info, "geom": geometry(sp)}), flush=True)
+            continue
         for m in a.modes:
             row = {**info, **certify(sp, m == "own", a.cap)}
             print(json.dumps(row), flush=True)
-            with Path(a.o).open("a") as f:
+            with Path(a.o or "/dev/null").open("a") as f:
                 f.write(json.dumps(row) + "\n")
 
 
