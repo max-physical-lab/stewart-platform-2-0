@@ -24,7 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .catchthrow import STAGES, Throws
+from .catchthrow import FAST_IN, STAGES, Throws
 
 VH = (0.0, 250.0, 750.0, 1e9)  # vh buckets (mm/s) of the curve
 SEAT_R = 120.0  # mm: a pure arm's episode ends with the ball at rest anywhere Balance takes it over (Catch's own hand-off is "on the
@@ -32,10 +32,14 @@ SEAT_R = 120.0  # mm: a pure arm's episode ends with the ball at rest anywhere B
 # student caught the drop-low throws (93 % still on the plate at the end) but centred 7 %
 
 
-def make_res(seed: int = 0, n: int = 16, stage: int = 3, **kw):
+def throws(stage: int, focus: bool = False) -> Throws:
+    return Throws(stage=0, auto=False, stages=(FAST_IN,)) if focus else Throws(stage=stage, auto=False)
+
+
+def make_res(seed: int = 0, n: int = 16, stage: int = 3, focus: bool = False, **kw):
     from .catchres import ResEnv
 
-    return ResEnv(num_envs=n, seed=seed, throws=Throws(stage=stage, auto=False), **kw)
+    return ResEnv(num_envs=n, seed=seed, throws=throws(stage, focus), **kw)
 
 
 def make_env(a):
@@ -43,11 +47,11 @@ def make_env(a):
     if a.arm == "R":
         from .catchpool import Pool
 
-        return Pool(make_res, a.workers, {"n": a.envs, "stage": a.stage, "res": a.res}, seed=a.seed)
+        return Pool(make_res, a.workers, {"n": a.envs, "stage": a.stage, "res": a.res, "focus": a.focus}, seed=a.seed)
     from .catchenv import CatchEnv
     from .catchobs import ACTOR
 
-    env = CatchEnv(num_envs=a.envs, nthread=a.threads, seed=a.seed, throws=Throws(stage=a.stage, auto=False), capture_r=a.capture_r)
+    env = CatchEnv(num_envs=a.envs, nthread=a.threads, seed=a.seed, throws=throws(a.stage, a.focus), capture_r=a.capture_r)
     env.n_actor = ACTOR
     return env
 
@@ -104,6 +108,7 @@ def main(argv=None) -> None:
     ap.add_argument("--envs", type=int, default=16, help="R: envs per worker; S/B: envs")
     ap.add_argument("--threads", type=int, default=2, help="S/B: numba threads; torch's too")
     ap.add_argument("--stage", type=int, default=3, help=f"Throws stage ({', '.join(f'{i} {s.name}' for i, s in enumerate(STAGES))})")
+    ap.add_argument("--focus", action="store_true", help="throws from rl/catchthrow.py FAST_IN only (vh 750–1000 inbound)")
     ap.add_argument("--log-std", type=float, default=-3.5)
     ap.add_argument("--lr", type=float, default=1e-4)
     ap.add_argument("--n-steps", type=int, default=64)

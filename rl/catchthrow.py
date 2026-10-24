@@ -29,6 +29,7 @@ class Stage:
     h: tuple[float, float]  # mm above the plate top
     r: tuple[float, float]  # mm from the centre at the landing point
     level: float  # × the drawn hidden level error (rl/dr.py level_deg)
+    psi: tuple[float, float] = (0.0, 360.0)  # deg from the outward radial (180 inbound)
 
 
 STAGES = (
@@ -38,6 +39,8 @@ STAGES = (
     Stage("vh1000", (0.0, 1000.0), (100.0, 2000.0), (0.0, 120.0), 1.0),
     Stage("vh1500", (0.0, 1500.0), (100.0, 2000.0), (0.0, 120.0), 1.0),
 )
+FAST_IN = Stage("vh1000-in", (750.0, 1000.0), (100.0, 2000.0), (0.0, 120.0), 1.0, (150.0, 210.0))  # the frontier's hard row's
+# neighbourhood alone (rl/catchtrain.py --focus: the samples where the planner leaves room)
 WINDOW, ADVANCE, MIX = 512, 0.6, 0.5
 
 
@@ -74,7 +77,8 @@ class Throws:
         vh = rng.uniform(vh_r[:, 0], vh_r[:, 1])
         h = np.exp(rng.uniform(np.log(h_r[:, 0]), np.log(h_r[:, 1])))
         r = np.sqrt(rng.uniform(r_r[:, 0] ** 2, r_r[:, 1] ** 2))
-        phi, psi = rng.uniform(0, 2 * np.pi, k), rng.uniform(0, 2 * np.pi, k)
+        ps = np.radians(rng_of(lambda s: s.psi))
+        phi, psi = rng.uniform(0, 2 * np.pi, k), rng.uniform(ps[:, 0], ps[:, 1])
         xy, v = release(r, phi, h, vh, psi)
         return Throw(rng.integers(len(BALLS), size=k), xy, h, np.c_[v, np.zeros(k)], np.array([s.level for s in self.stages])[st], st)
 
