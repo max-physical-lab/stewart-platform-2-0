@@ -44,19 +44,20 @@ def worlds(cs: list[dict]) -> tuple[list, list, dict]:
     return cases, truths, draws
 
 
-def make_eval(seed: int = 0, n: int = 16):
+def make_eval(seed: int = 0, n: int = 16, res: str = "rate"):
     from .catchres import ResEnv
     from .dr import DRSpec
 
-    return ResEnv(num_envs=n, dr=DRSpec(on=False), seed=seed, episode_s=4.0)
+    return ResEnv(num_envs=n, dr=DRSpec(on=False), seed=seed, episode_s=4.0, res=res)
 
 
-def play(cs: list[dict], act, workers: int) -> list[dict]:
+def play(cs: list[dict], act, workers: int, res: str = "rate") -> list[dict]:
+    """res: the actor's residual family (its actor.json "res"; the env must integrate its actions as training did)."""
     from .catchpool import Pool
 
     k = -(-len(cs) // workers)
     parts = [cs[i:i + k] for i in range(0, len(cs), k)]
-    pool = Pool(make_eval, len(parts), {"n": k})
+    pool = Pool(make_eval, len(parts), {"n": k, "res": res})
     try:
         obs = []
         for c, part in zip(pool.conns, parts):
@@ -99,10 +100,10 @@ def main(argv=None) -> None:
     a = ap.parse_args(argv)
     cs = draws(a.n, a.seed)
     if a.zero:
-        act = lambda o: np.zeros((len(o), 6))  # noqa: E731
+        act, fam = (lambda o: np.zeros((len(o), 6))), "rate"
     else:
-        act = batch_actor(a.actor)
-    res = play(cs, act, a.workers)
+        act, fam = batch_actor(a.actor), json.loads(a.actor.read_text()).get("res", "rate")
+    res = play(cs, act, a.workers, fam)
     a.o.parent.mkdir(parents=True, exist_ok=True)
     a.o.write_text(json.dumps(res))
     for vh, psi in ((500.0, 180.0), (1000.0, 180.0), (500.0, 90.0)):
