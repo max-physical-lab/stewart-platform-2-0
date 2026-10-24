@@ -111,18 +111,18 @@ class GlideCert:
         got = getattr(self, "glide_cert", None)
         return 1.0 if got is None else float(np.interp(s, got[0], got[2]))
 
-    def _guard(self, t: float, pose: np.ndarray, base: np.ndarray) -> tuple[np.ndarray, bool]:
+    def _guard(self, t: float, pose: np.ndarray, base: np.ndarray, phase: str = "steer") -> tuple[np.ndarray, bool]:
         """tiltcap.fit (the envelope g) as the backstop of plans that keep to g themselves (tiltcap.within): strictly
         downward, the clamp's way back up limited to 1/RISE_T a second (a clamp that lets go in a tick steps the tilt
-        twice). Stats: plan_over, the ticks the pose asked was past g [ticks, the most by deg] (the plans'
-        misses: a replan, the lag between the plan's samples and the tick); env_over, cert_over, the ticks the pose
+        twice). Stats: plan_over_<phase> (steer, glide), the ticks the pose asked was past g [ticks, the most by deg]
+        (the plans' misses: a replan, the lag between the plan's samples and the tick); env_over, cert_over, the ticks the pose
         returned is past g, past the caps' certificate (tiltcap.caps) by TOL: 0 by construction, counted to show it."""
         t0, s0 = getattr(self, "_gs", (-1.0, 1.0))
         live = t - t0 <= RISE_GAP
         asked = pose
         pose, s, need = fit(pose, base, 1.0 if not live else min(1.0, s0 + (t - t0) / RISE_T))
         self._gs = (t, s)
-        for key, p_, cap, tol, hit in (("plan_over", asked, smooth1(asked) if need < 1.0 else 0.0, TOL, need < 1.0),
+        for key, p_, cap, tol, hit in ((f"plan_over_{phase}", asked, smooth1(asked) if need < 1.0 else 0.0, TOL, need < 1.0),
                                        ("env_over", pose, smooth1(pose) if s < 1.0 else 0.0, TOL, s < 1.0),
                                        ("cert_over", pose, cap1(pose) if s < 1.0 else 0.0, TOL, s < 1.0)):
             if hit and (excess := lean1(p_) - cap) > tol:

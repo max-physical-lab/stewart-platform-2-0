@@ -71,10 +71,10 @@ def test_the_guard_clamps_strictly_down_lets_go_over_rise_t_and_counts_what_the_
     hi, lo = base + [0, 0, 0, 0, 10.0, 0], base + [0, 0, 0, 0, 3.0, 0]
     dt = 0.00125
     q, clamped = c._guard(0.0, lo, base)  # (within g: nothing to do)
-    assert not clamped and np.array_equal(q, lo) and "plan_over" not in c.stats
+    assert not clamped and np.array_equal(q, lo) and "plan_over_steer" not in c.stats
     q, clamped = c._guard(dt, hi, base)  # asked 10° of an 8°: straight to g, no slew down
     assert clamped and tiltcap.lean1(q) <= tiltcap.smooth1(q) + tiltcap.TOL and tiltcap.lean1(q) > 7.5
-    assert c.stats["plan_over"][0] == 1 and c.stats["plan_over"][1] == pytest.approx(10.0 - tiltcap.smooth1(hi), abs=1e-6)
+    assert c.stats["plan_over_steer"][0] == 1 and c.stats["plan_over_steer"][1] == pytest.approx(10.0 - tiltcap.smooth1(hi), abs=1e-6)
     assert "env_over" not in c.stats and "cert_over" not in c.stats  # (nothing returned is past g)
     t = dt
     for _ in range(50):  # held there while it is asked

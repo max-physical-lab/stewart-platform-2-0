@@ -260,7 +260,7 @@ def test_steers_plan_check_keeps_to_the_cap():
     c: Any = SteerCatch.__new__(SteerCatch)
     c.slid, c.xs, c.ys, c.u_after, c.aim, c.stats = None, None, None, [], None, {}
     heave = Path(84.0, 0.0).cruise(0.5)
-    cap = float(tiltcap.caps(np.array([0.0, 0.0, 84.0, 0.0, 1.0, 0.0]))[0])  # pitch: the normal toward +x
+    cap = float(tiltcap.envelope(np.array([0.0, 0.0, 84.0, 0.0, 1.0, 0.0]))[0])  # g (the plans read it); pitch: the normal toward +x
     assert 0.5 <= cap < 3.75, cap
 
     def tilt(deg):
