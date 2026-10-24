@@ -3,7 +3,16 @@
 # its script. The caller sets $tool (its name, for warnings) and, for
 # felix_hold / felix_cleanup, $id (<sha>-<pid>) and $run (/tmp/sp2-run-$id).
 felix=chenliangyu@100.118.39.104
+oscar=chenliangyu@100.79.106.79
 repo=project/stewart-platform-2-0
+# The Mac a run goes to: felix, or oscar (SP2_REMOTE=oscar: tools/run.sh sends a job there from felix when oscar has the room; it may be asleep,
+# and its main checkout is a person's working copy: felix-run never fast-forwards it). Everything below says "felix" for the default.
+target_name=${SP2_REMOTE:-felix}
+case $target_name in
+  felix) target=$felix ;;
+  oscar) target=$oscar ;;
+  *) echo "${tool:-felix}: SP2_REMOTE is felix or oscar, not '$target_name'" >&2; exit 2 ;;
+esac
 
 ssh_() { ssh -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=30 -o ServerAliveCountMax=6 "$@"; }
 q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }  # one shell word, quotes and all
@@ -19,7 +28,7 @@ felix_hold() {
   _fifo=$(mktemp -u "${TMPDIR:-/tmp}/sp2-hold.XXXXXX") && mkfifo "$_fifo" || return 1
   : >"$_fifo.out"
   # No -k: lockf removes the lock file when the session ends.
-  ssh_ "$felix" "lockf /tmp/sp2-lock-$id sh -c 'echo held; exec cat >/dev/null'" <"$_fifo" >"$_fifo.out" &
+  ssh_ "$target" "lockf /tmp/sp2-lock-$id sh -c 'echo held; exec cat >/dev/null'" <"$_fifo" >"$_fifo.out" &
   _holder=$!
   exec 9>"$_fifo"  # opens once the ssh above has opened its end
   rm -f "$_fifo"
@@ -56,6 +65,6 @@ exit $rc
 EOF
 )
 felix_cleanup() {
-  ssh_ "$felix" "sh -c $(q "$_cleanup_sh") sh $(q "$run") $(q "$id") $(q "$repo")" >/dev/null 2>&1 \
+  ssh_ "$target" "sh -c $(q "$_cleanup_sh") sh $(q "$run") $(q "$id") $(q "$repo")" >/dev/null 2>&1 \
     || echo "$tool: cleanup of $run / refs/runs/$id on felix failed (felix down?); tools/felix-gc.sh sweeps it" >&2
 }

@@ -1,11 +1,15 @@
 #!/bin/sh
-# sh tools/felix-run.sh [-m GB] <n> <ref> '<command>' [path …]: a heavy job of a commit on felix's lane
+# sh tools/felix-run.sh [-m GB] [-i path …] <n> <ref> '<command>' [path …]: a heavy job of a commit on felix's lane
 # (user, 2026-10-23: felix, the always-on M3 Air, is a full lane beside oscar's; `sh tools/where.sh`
 # says which has room). The commit is fetched from this laptop over ssh (felix's remote `oscar`, else
 # origin when pushed) into a run worktree /tmp/sp2-run-<sha>-<pid> on felix, the command runs there
 # under felix's own `sh tools/lane.sh [-m GB] <n> sh -c '<command>'` (n processes of GB each, as for
 # the local lane; its memory gate and slots apply), niced (10); the output streams here; the named
-# paths are copied back under design/out/felix/<short ref>/ (never in place); the worktree goes.
+# paths are copied back under design/out/felix/<short ref>/ (never in place); the worktree goes. -i <path> (repeat it) ships a gitignored input
+# of this checkout (design/out/rl/law.json: nothing but web/assets and cad/out goes unless named), into the same place in the worktree.
+# SP2_REMOTE=oscar sends it to oscar instead (design/out/oscar/<short>/; from felix, tools/run.sh does when oscar has the room: the commit must be
+# on origin, oscar's main checkout is never fast-forwarded). SP2_RUN_STARTED=<file> is touched when the job is launched: without it nothing ran there
+# (tools/run.sh then runs the job here). Used by tools/run.sh; by hand it is the same.
 # Before each run felix's main checkout is fast-forwarded to oscar's main when it is clean: lane.sh
 # hands over to that checkout's copy of itself, so this keeps felix's lane current.
 # Build products: web/assets and cad/out are this checkout's. When their asset signature is felix
@@ -24,8 +28,14 @@
 set -eu
 (set -o pipefail) 2>/dev/null && set -o pipefail  # a failed tar is a failure
 main() {
-  gb=
-  if [ "${1:-}" = -m ]; then [ $# -ge 2 ] || usage_; gb=$2; shift 2; fi
+  gb= ins=
+  while :; do
+    case ${1:-} in
+      -m) [ $# -ge 2 ] || usage_; gb=$2; shift 2 ;;
+      -i) [ $# -ge 2 ] || usage_; ins="$ins $2"; shift 2 ;;  # a gitignored input the job reads (web/assets and cad/out go on their own)
+      *) break ;;
+    esac
+  done
   [ $# -ge 3 ] || usage_
   case $gb in '' | [0-9]*) ;; *) usage_ ;; esac
   case $1 in '' | *[!0-9]* | 0*) usage_ ;; esac
@@ -35,63 +45,76 @@ main() {
   ref=$(git rev-parse --verify "$2^{commit}") || exit 2
   shift 3
   top=$(git rev-parse --show-toplevel)
+  for f in $ins; do  # before anything is started on the other Mac: a missing input is the caller's mistake, not a remote failure
+    case $f in /* | ../* | */../* | .. ) echo "felix-run: -i $f: a path inside this checkout, relative" >&2; exit 2 ;; esac
+    [ -e "$top/$f" ] || { echo "felix-run: -i $f: no such file in $top (build it first)" >&2; exit 2; }
+  done
   short=$(git rev-parse --short "$ref")
   id=$ref-$$
   run=/tmp/sp2-run-$id
-  back=$top/design/out/felix/$short
+  back=$top/design/out/$target_name/$short
   pid=  # set before the traps: an interrupt before the background ssh starts has nothing to kill
 
-  felix_hold  # (felix down: it says so and fails)
+  felix_hold  # (the other Mac down: it says so and fails; no job was started: SP2_RUN_STARTED below)
   trap felix_cleanup EXIT
   trap '[ -z "$pid" ] || kill $pid 2>/dev/null || :; exit 130' INT TERM
 
-  # felix main fast-forwarded (clean, on main only), then the commit: from oscar by its sha (git's v2 protocol
-  # serves any sha), else origin; kept under refs/runs/<id> (the cleanup deletes it) for the worktree.
-  ssh_ "$felix" "cd $repo && if [ \"\$(git branch --show-current)\" = main ] && git diff --quiet && git diff --cached --quiet \
-    && git fetch -q oscar main 2>/dev/null && git merge -q --ff-only FETCH_HEAD 2>/dev/null; then :; \
-    else echo 'felix-run: felix main not fast-forwarded (dirty, off main, or no news)' >&2; fi" || :
-  ssh_ "$felix" "cd $repo && { git cat-file -e $ref 2>/dev/null && git update-ref refs/runs/$id/ref $ref \
-    || git fetch -q oscar $ref:refs/runs/$id/ref || git fetch -q origin $ref:refs/runs/$id/ref; } \
+  # felix main fast-forwarded (clean, on main only; oscar's main is a person's checkout: never), then the commit: from oscar
+  # by its sha (git's v2 protocol serves any sha), else origin; kept under refs/runs/<id> (the cleanup deletes it) for the worktree.
+  # Sent from felix to oscar the commit must be on origin (tools/run.sh checks).
+  if [ "$target_name" = felix ]; then
+    ssh_ "$target" "cd $repo && if [ \"\$(git branch --show-current)\" = main ] && git diff --quiet && git diff --cached --quiet \
+      && git fetch -q oscar main 2>/dev/null && git merge -q --ff-only FETCH_HEAD 2>/dev/null; then :; \
+      else echo 'felix-run: felix main not fast-forwarded (dirty, off main, or no news)' >&2; fi" || :
+    fetch="git fetch -q oscar $ref:refs/runs/$id/ref || git fetch -q origin $ref:refs/runs/$id/ref"
+  else fetch="git fetch -q origin $ref:refs/runs/$id/ref"; fi
+  ssh_ "$target" "cd $repo && { git cat-file -e $ref 2>/dev/null && git update-ref refs/runs/$id/ref $ref \
+    || $fetch; } \
     && git worktree add -q --detach $run $ref && ln -s ~/$repo/node_modules $run/node_modules" \
-    || { echo "felix-run: $short could not be fetched on felix (not on oscar's repo or origin?)" >&2; exit 69; }
+    || { echo "felix-run: $short could not be fetched on $target_name (not on the other repo or origin?)" >&2; exit 69; }
 
   assets_
+  if [ -n "$ins" ]; then  # same tar | ssh as assets_ (macOS openrsync cannot push)
+    COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - $ins | ssh_ "$target" "tar -C $run -xf -" || { echo "felix-run: could not ship$ins" >&2; exit 69; }
+    echo "felix-run: shipped$ins" >&2
+  fi
   # uv sync before the lane (it is light; the lane's memory is the job's); UV_FROZEN: the run never rewrites uv.lock
-  ssh_ "$felix" "cd $run && PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH nice -n 10 uv sync --frozen --group rl -q" >&2 \
-    || { echo "felix-run: uv sync failed on felix" >&2; exit 1; }
+  ssh_ "$target" "cd $run && PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH nice -n 10 uv sync --frozen --group rl -q" >&2 \
+    || { echo "felix-run: uv sync failed on $target_name" >&2; exit 1; }
 
   # In the background and waited for: a TERM runs the cleanup now, not once the run ends. A plain sh -c, no
   # exec: its command line holds $run, which is how the cleanup finds the group (the job's own need not).
   status=0
   job='cd "$1" && shift && nice -n 10 env PATH=$HOME/.local/bin:/opt/homebrew/bin:$PATH UV_FROZEN=1 SP2_LOCAL=1 sh "$@"; r=$?; exit $r'
-  ssh_ "$felix" "sh -c $(q "$job") felix-run $(q "$run") tools/lane.sh ${gb:+-m $gb} $n sh -c $(q "$cmd")" </dev/null &
+  [ -z "${SP2_RUN_STARTED:-}" ] || : >"$SP2_RUN_STARTED"  # from here the job may have run: tools/run.sh does not run it again here
+  ssh_ "$target" "sh -c $(q "$job") felix-run $(q "$run") tools/lane.sh ${gb:+-m $gb} $n sh -c $(q "$cmd")" </dev/null &
   pid=$!
   wait $pid || status=$?
   if [ $# -gt 0 ]; then
     mkdir -p "$back"
     paths=; for f in "$@"; do paths="$paths $(q "$f")"; done
-    if ssh_ "$felix" "cd $run && tar -cf -$paths" | tar -C "$back" -xf -; then
+    if ssh_ "$target" "cd $run && tar -cf -$paths" | tar -C "$back" -xf -; then
       echo "felix-run: copied$paths to $back"
     else
       echo "felix-run: copying$paths back failed" >&2
       [ "$status" -ne 0 ] || status=1
     fi
   fi
-  echo "felix: $cmd at $short: exit $status"
+  echo "$target_name: $cmd at $short: exit $status"
   exit $status
 }
-usage_() { echo "usage: sh tools/felix-run.sh [-m GB] <processes ≥ 1> <ref> '<command>' [path …]" >&2; exit 2; }
+usage_() { echo "usage: sh tools/felix-run.sh [-m GB] [-i path …] <processes ≥ 1> <ref> '<command>' [path …]" >&2; exit 2; }
 # assets_: web/assets and cad/out into the run worktree: linked to felix main's when their signature is the same, else tarred.
 assets_() {
   [ -d "$top/web/assets" ] || { echo "felix-run: this checkout has no web/assets: none shipped (npm run assets builds them)" >&2; return 0; }
   sig='from space.signature import assets_signature as s; print(s())'
   mine=$(cd "$top" && uv run python -c "$sig" 2>/dev/null) || mine=
-  there=$(ssh_ "$felix" "cd $repo && PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH uv run python -c $(q "$sig")" 2>/dev/null) || there=
+  there=$(ssh_ "$target" "cd $repo && PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH uv run python -c $(q "$sig")" 2>/dev/null) || there=
   if [ -n "$mine" ] && [ "$mine" = "$there" ] && [ "${SP2_FELIX_ASSETS:-}" != ship ]; then
-    ssh_ "$felix" "mkdir -p $run/web $run/cad && ln -s ~/$repo/web/assets $run/web/assets && ln -s ~/$repo/cad/out $run/cad/out"
+    ssh_ "$target" "mkdir -p $run/web $run/cad && ln -s ~/$repo/web/assets $run/web/assets && ln -s ~/$repo/cad/out $run/cad/out"
     echo "felix-run: web/assets, cad/out: felix main's (signature $mine)" >&2
   else
-    COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - web/assets cad/out | ssh_ "$felix" "tar -C $run -xf -"
+    COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - web/assets cad/out | ssh_ "$target" "tar -C $run -xf -"
     echo "felix-run: web/assets, cad/out: shipped (signature here ${mine:-?}, felix main ${there:-?})" >&2
   fi
 }

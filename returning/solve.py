@@ -81,8 +81,9 @@ def arrival(C, v1, w1, tf, ball: Ball) -> np.ndarray:
     return nbfly.at(C, v1, w1, cd, cl, 2e-3, np.ascontiguousarray(np.broadcast_to(tf, shp[:-1]).reshape(-1)))[:, 3:].reshape(shp)
 
 
-def sigma(v_in, w_in, a, b, u, v_arr, tf, law: Law, ball: Ball, sig: Sigmas = SIGMAS) -> np.ndarray:
-    """mm: the landing error's rms per strike (arrays …: v_in, w_in, v_arr (…, 3) m/s; a, b deg; u m/s)."""
+def strike_errors(v_in, w_in, a, b, u, law: Law, ball: Ball, sig: Sigmas = SIGMAS) -> tuple[np.ndarray, np.ndarray]:
+    """(dv (…, 3, 8) m/s: each error's shift of v' (the incoming velocity's three axes, the tilt's two, u, e, λ),
+    n (…, 3) the plate's normal) of strikes (arrays …: v_in, w_in (…, 3) m/s; a, b deg; u m/s)."""
     n = tilt_n(a, b)
     base = strike(v_in, w_in, n, u, law, ball)["v"]
     cols = []
@@ -95,12 +96,22 @@ def sigma(v_in, w_in, a, b, u, v_arr, tf, law: Law, ball: Ball, sig: Sigmas = SI
     cols.append(strike(v_in, w_in, n, u + sig.u, law, ball)["v"] - base)
     cols.append(strike(v_in, w_in, n, u, replace(law, e_val=tuple(np.array(law.e_val) * (1 + sig.e))), ball)["v"] - base)
     cols.append(strike(v_in, w_in, n, u, replace(law, lam=law.lam + sig.lam), ball)["v"] - base)
-    dv = np.stack(cols, -1)  # (…, 3, 8): each error's shift of v'
+    return np.stack(cols, -1), n
+
+
+def contact_shift(v_in, n, u, pos: float) -> np.ndarray:
+    """(…, 3, 3): the contact's shift (m) per axis of position error `pos` (m): along the incoming path to the plate."""
+    vn = (v_in * n).sum(-1) - u  # the ball's approach along n (< 0)
+    shift = np.eye(3) + v_in[..., :, None] * n[..., None, :] / np.where(np.abs(vn) > 1e-6, -vn, 1e-6)[..., None, None]
+    return pos * shift
+
+
+def sigma(v_in, w_in, a, b, u, v_arr, tf, law: Law, ball: Ball, sig: Sigmas = SIGMAS) -> np.ndarray:
+    """mm: the landing error's rms per strike (arrays …: v_in, w_in, v_arr (…, 3) m/s; a, b deg; u m/s)."""
+    dv, n = strike_errors(v_in, w_in, a, b, u, law, ball, sig)  # (…, 3, 8): each error's shift of v'
     slope = v_arr[..., :2] / np.minimum(v_arr[..., 2:3], -1e-3)  # crossing the target's height going down
     t = np.asarray(tf, float)[..., None, None]
     dL = t * (dv[..., :2, :] - slope[..., :, None] * dv[..., 2:3, :])  # (…, 2, 8)
-    vn = (v_in * n).sum(-1) - u  # the ball's approach along n (< 0)
-    shift = np.eye(3) + v_in[..., :, None] * n[..., None, :] / np.where(np.abs(vn) > 1e-6, -vn, 1e-6)[..., None, None]
-    dC = sig.pos * shift  # (…, 3, 3): the contact's shift per unit position error, per axis
+    dC = contact_shift(v_in, n, u, sig.pos)  # (…, 3, 3): the contact's shift per unit position error, per axis
     dLc = dC[..., :2, :] - slope[..., :, None] * dC[..., 2:3, :]
     return 1e3 * np.sqrt((dL ** 2).sum((-1, -2)) + (dLc ** 2).sum((-1, -2)))

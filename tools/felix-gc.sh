@@ -54,7 +54,7 @@ done
 exit 0
 REMOTE
 )
-  ssh_ "$felix" "sh -c $(q "$script") sh $dry $(q "$repo")"
+  ssh_ "$target" "sh -c $(q "$script") sh $dry $(q "$repo")"
   exit 0
 }
 main "$@"

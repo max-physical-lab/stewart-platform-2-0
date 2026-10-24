@@ -1,0 +1,123 @@
+"""`lane.sh --room` (the admission's reads as a verdict, for tools/run.sh) and what the lane charges a running job on macOS: the larger of its RSS
+and its phys_footprint (`ps rss` leaves out the compressed pages: posecheck workers held 1.5 GB, 1.3 GB of it compressed, and read lower)."""
+
+import os
+import subprocess
+import time
+from pathlib import Path
+
+from tests.lane_harness import until
+
+ROOT = Path(__file__).resolve().parent.parent
+LANE = ROOT / "tools" / "lane.sh"
+PLAT = ROOT / "tools" / "plat.sh"
+KB_GB = 1048576
+
+
+def env(tmp: Path, **extra: str) -> dict:
+    e = {k: v for k, v in os.environ.items() if not k.startswith("SP2_")}
+    return e | {"SP2_LANE_MAIN": "1", "SP2_LANE_DIR": str(tmp / "lane"), "SP2_LANE_OLD": str(tmp / "old"), "SP2_LANE_LEGACY": str(tmp / "heavy.lock"),
+                "SP2_LANE_SLOTS": "8", "SP2_LANE_RAMP_S": "0", "SP2_LANE_GUARD_TICK": "0.1", "SP2_PLAT_AVAIL_GB": "100", "SP2_PLAT_SWAPPING": "0",
+                "SP2_PLAT_SWAPUSED_MB": "0", "SP2_LANE_WATCH_IDLE_S": "2"} | extra
+
+
+def room(e: dict, n: int = 2, gb: str = "0.5") -> dict[str, float]:
+    out = subprocess.run(["sh", str(LANE), "--room", "-m", gb, str(n)], env=e, capture_output=True, text=True, timeout=30).stdout.split()
+    keys = ("fit", "score", "p", "gb", "n", "N", "spare", "queued", "unreal", "avail", "swapping")
+    assert out[0] == "room" and len(out) == 12, out
+    return dict(zip(keys, map(float, out[1:]), strict=True))
+
+
+def job(tmp: Path, e: dict, n: int = 1, gb: str = "0.25") -> subprocess.Popen[str]:
+    p = subprocess.Popen(["sh", str(LANE), "-m", gb, str(n), "sh", "-c", f"touch {tmp}/up{n}; while [ ! -e {tmp}/go ]; do sleep 0.05; done"], env=e,
+                         stderr=subprocess.PIPE, text=True)
+    until(tmp / f"up{n}", 20)
+    return p
+
+
+def test_a_free_lane_fits_and_a_short_one_says_how_many_gb_it_lacks(tmp_path):
+    e = env(tmp_path)
+    assert room(e) == {"fit": 1, "score": 0, "p": 2, "gb": 0.5, "n": 2, "N": 8, "spare": 8, "queued": 0, "unreal": 0, "avail": 100, "swapping": 0}
+    r = room(e | {"SP2_PLAT_AVAIL_GB": "1.0"})  # floor 2 + the job's 1 GB − 1 available
+    assert r["fit"] == 0 and r["score"] == 2.0
+    r = room(e | {"SP2_PLAT_AVAIL_GB": "100", "SP2_PLAT_SWAPPING": "1"})  # paging counts as having no memory: the floor + the job
+    assert r["fit"] == 0 and r["score"] == 3.0 and r["swapping"] == 1
+
+
+def test_a_full_lane_with_a_waiter_scores_the_slots_it_lacks_and_starts_nothing(tmp_path):
+    e = env(tmp_path)
+    running = job(tmp_path, e, 8, "0.5")  # 8 processes × 0.5 GB = 8 slots: all of them
+    waiter = subprocess.Popen(["sh", str(LANE), "-m", "0.5", "2", "true"], env=e, stderr=subprocess.DEVNULL)
+    until(tmp_path / "lane" / "queue", 5)
+    for _ in range(100):
+        if any((tmp_path / "lane" / "queue").iterdir()):
+            break
+        time.sleep(0.05)
+    r = room(e)
+    assert r["fit"] == 0 and r["spare"] == 0 and r["queued"] == 2
+    assert r["score"] == 2.0  # (2 slots asked + 2 queued − 0 free) / 2 GB to free
+    assert not any(tmp_path.glob("lane/jobs/*")) or len(list((tmp_path / "lane" / "jobs").iterdir())) == 1  # the reading registered nothing
+    (tmp_path / "go").touch()
+    assert running.wait(20) == 0 and waiter.wait(20) == 0
+
+
+def test_a_running_job_is_charged_the_larger_of_its_rss_and_its_footprint(tmp_path):
+    foot = tmp_path / "foot"
+    foot.write_text("")
+    e = env(tmp_path, SP2_PLAT_FOOT_FILE=str(foot))
+    a = job(tmp_path, e)  # declares 1 slot (0.25 GB)
+    (pid,) = (f.name for f in (tmp_path / "lane" / "jobs").iterdir())
+    assert room(e)["spare"] == 7
+    foot.write_text(f"{pid} {int(2.9 * KB_GB)}\n")  # 2.9 GB of footprint, resident or not, and the tree's small RSS: 6 slots charged, 5 beyond the declared
+    assert room(e)["spare"] == 2
+    foot.write_text(f"{pid} 1024\n")
+    assert room(e)["spare"] == 7
+    (tmp_path / "go").touch()
+    assert a.wait(20) == 0
+
+
+def fake_top(tmp: Path, rows: str) -> dict:
+    (tmp / "bin").mkdir(exist_ok=True)
+    (tmp / "bin" / "top").write_text(f"#!/bin/sh\necho x >> {tmp}/top-calls\ncat {tmp}/top-out\n")
+    (tmp / "bin" / "top").chmod(0o755)
+    (tmp / "top-out").write_text(rows)
+    return {"PATH": f"{tmp}/bin:{os.environ['PATH']}", "SP2_PLAT_OS": "darwin"}
+
+
+def test_plat_footprint_reads_tops_mem_column_in_kb(tmp_path):
+    e = env(tmp_path) | fake_top(tmp_path, "Processes: 3 total\nDisks: 1/2G read\n\nPID    MEM\n10     2752K\n11     1451M\n12     1.5G+\n13     0B\n14     512K-\n")
+    out = subprocess.run(["sh", "-c", f". {PLAT}; plat_footprint"], env=e, capture_output=True, text=True).stdout.split("\n")
+    assert out[:5] == ["10 2752", "11 1485824", "12 1572864", "13 0", "14 512"], out
+
+
+def test_the_lane_reads_the_footprint_once_for_all_its_scans_within_the_ttl(tmp_path):
+    """macOS path with a fake top: the job's footprint (2.9 GB, its RSS tiny) is charged; several readings within SP2_LANE_FOOT_TTL_S cost one top."""
+    e = env(tmp_path, SP2_LANE_WATCH_TICK="600", SP2_LANE_GUARD_TICK="600", SP2_LANE_FOOT_TTL_S="600") | fake_top(tmp_path, "PID    MEM\n")  # (the watchdog and the guard read at their start, then rest)
+    a = job(tmp_path, e)
+    until(tmp_path / "lane" / "memguard.log", 10)
+    time.sleep(1)
+    (pid,) = (f.name for f in (tmp_path / "lane" / "jobs").iterdir())
+    (tmp_path / "top-out").write_text(f"PID    MEM\n{pid}  2.9G\n")
+    (tmp_path / "lane" / "foot.snap").unlink(missing_ok=True)
+
+    def calls() -> int:
+        return (tmp_path / "top-calls").read_text().count("x")
+
+    before = calls()
+    for _ in range(3):
+        assert room(e)["spare"] == 2
+    assert calls() == before + 1
+    e |= {"SP2_LANE_FOOT_TTL_S": "0"}  # no cache: a top a scan, two scans a reading
+    room(e)
+    assert calls() == before + 1 + 2
+    (tmp_path / "go").touch()
+    assert a.wait(20) == 0
+
+
+def test_the_machine_is_told_by_its_tailscale_address(tmp_path):
+    (tmp_path / "bin").mkdir()
+    for name, ip in (("oscar", "100.79.106.79"), ("felix", "100.118.39.104"), ("unknown", "192.168.1.5")):
+        (tmp_path / "bin" / "ifconfig").write_text(f"#!/bin/sh\necho '\tinet {ip} netmask 0xffffffff'\n")
+        (tmp_path / "bin" / "ifconfig").chmod(0o755)
+        e = env(tmp_path) | {"PATH": f"{tmp_path}/bin:{os.environ['PATH']}"}
+        assert subprocess.run(["sh", "-c", f". {PLAT}; plat_machine"], env=e, capture_output=True, text=True).stdout.strip() == name
