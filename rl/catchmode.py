@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import catchobs as O
+from . import catchobs as O, law as L
 from .catchenv import POLICY_HZ, SPAN
 from .catchfilter import FilteredCatch
 from .catchres import EASE, next_d
@@ -55,6 +55,7 @@ class _ResCatch(FilteredCatch):
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
         self.actor = Actor(Path(self.ACTOR))
+        self.lbase = np.asarray(L.load()["base"], float)
         self.z0 = self.z_off + self.spec.z_wait
         self.hist, self.acts = np.zeros((O.H, 8)), np.zeros((O.A, 6))
         self.d, self.d0, self.d1, self.u, self.p_last = np.zeros(6), np.zeros(6), np.zeros(6), self.wait.copy(), self.wait.copy()

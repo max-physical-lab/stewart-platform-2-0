@@ -18,13 +18,14 @@ from collections import deque
 
 import numpy as np
 
+from catching.offtick import KEEP
 from catching.steer import SteerCatch
 from host.machine import RPM_MAX
 
 from . import law as L
 from .shield import Shield
 from .shieldkern import work as shield_work
-from .slew import guarded, limits as slew_limits, work as slew_work
+from .slew import guarded, frozen as slew_frozen, work as slew_work
 
 TILT_KEEP, EVERY = 0.5, 4  # deg, ticks: the sent poses kept for the collision replay (catching/posecheck.py's defaults)
 DT = 1.0 / 800.0  # s: the host's tick
@@ -42,6 +43,8 @@ def violates(pose: np.ndarray, shield: Shield) -> bool:
 
 class FilteredCatch(SteerCatch):
     AUDIT = False
+    OFF_KEEP = KEEP | {"shield", "slew", "sws", "lx", "lv", "t_last", "_g", "shadow", "poses", "kept", "wait"}  # (catching/offtick.py: the tick
+    # thread's own, not sent to the planner worker with every call)
 
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
@@ -49,12 +52,10 @@ class FilteredCatch(SteerCatch):
 
         from host.host import Host
 
-        lw = L.load()
-        self.lbase = np.asarray(lw["base"], float)
         self.wait = self.base.copy()
         self.wait[2] = self.spec.z_wait
         self.shield = Shield(self.wait)
-        self.slew, self.sws = slew_limits(lw, RPM_MAX), slew_work()
+        self.slew, self.sws = slew_frozen(RPM_MAX), slew_work()
         self.lx, self.lv = self.wait.copy(), np.zeros(6)
         self.t_last: float | None = None
         self._g = (self.shield.args(), shield_work(), np.empty(7))
@@ -90,6 +91,8 @@ class FilteredCatch(SteerCatch):
         tgt, clip = self.shield.project1(self.want(p, t, host))
         self.stats["rl_clip_ticks"] += int(clip > 0)
         args, ws, o7 = self._g
+        if self.t_last is None:  # the filter starts where the plate is (the live host's approach to the wait pose is planned from there)
+            self.lx, self.lv = np.asarray(host.setpoint, float).copy(), np.zeros(6)
         dt = DT if self.t_last is None else min(max(t - self.t_last, DT_MIN), DT_MAX)  # the interval as it was: a late tick then its catch-up
         self.t_last = t  # 0.1 ms behind it would, at a fixed step, read as 8× the speed (trial.py limits: rpm per tick pair)
         guarded(tgt, self.lx, self.lv, dt, self.slew[0], self.slew[1], *args, ws, self.sws, o7)  # pyright: ignore[reportCallIssue]  # numba dispatcher

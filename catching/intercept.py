@@ -20,6 +20,7 @@ import numpy as np
 from host.catch import Catch
 
 from . import oracle, plan
+from .coslide import pull
 from .plan import flight
 from .slide import FREE, GUARD, band, contact_xy, reach, slide
 from .traj import Path
@@ -151,7 +152,10 @@ class InterceptCatch(Catch):
             self.ys = Path(float(self.base[1]), cut - 1e-3).cruise(cut)
         xs, ys = self._slide_paths()
         assert xs is not None and ys is not None
-        nx, ny, _ = slide(xs, ys, cut, self.goal, first["t"] - GUARD if first else cut + FREE, path)
+        goal = self.goal
+        if first is not None and self.spec.pull_max > 0.0:  # the plate toward home from the contact where the table gives the tilt (coslide.py)
+            goal = pull(goal, float(path.at(first["t"])), self.spec.pull_max, self.spec.pull_need)
+        nx, ny, _ = slide(xs, ys, cut, goal, first["t"] - GUARD if first else cut + FREE, path)
         self.slid = (t_in, nx, ny)
 
     def _along(self, cut: float) -> list[tuple[float, float]]:

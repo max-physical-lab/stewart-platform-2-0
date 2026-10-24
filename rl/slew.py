@@ -29,6 +29,11 @@ from .shieldkern import admits, project_one
 fresh(__file__)
 
 HEAD_W, HEAD_A = 0.75, 0.9  # the planner's grid (stage-3 mix, 256 ep): A 0.5 cost it 60 → 54 %, A ≥ 0.7 nothing; W never binds it (0.75 = 0.95 at A 0.9), so the speed headroom is kept
+GEAR = 16.0  # the gearbox ratio (rig.json gearbox.ratio; tests/test_catch_filter.py checks it)
+A_CRANK = 350.93  # rad/s² at the crank: the acceleration the drives reach at 75 % of RPM_MAX, from design/out/rl/law.json (rl/fit.py's fit of the
+# SERVO42D model, 2026-10-25 law): min diag(M⁻¹) · GEAR · J0 · `cascade.ceiling` at 0.75 · RPM_MAX (limits below). Frozen so the live host does not read the
+# fitted law (a gitignored study output); tests/test_catch_filter.py re-derives it from the law when there is one (within 10 %: the other fit in
+# tests/rl_law.json gives 320 — the margin A 0.9 of the grid, A ≥ 0.7 costs the planner nothing)
 FD = np.array([1e-3, 1e-3, 1e-3, 1e-3, 1e-3, 1e-3])  # mm, deg: the Jacobian's central-difference steps
 
 
@@ -144,6 +149,11 @@ def guarded(target, x, v, dt, w_lim, a_lim, base, lim, zs, azs, ds, V, center, K
 def work():
     """step's and guarded's scratch: cand (2, 6), ok (6), J (6, 6), p (6), qa (6), qb (6), prev (6)."""
     return (np.empty((2, 6)), np.empty(6, np.bool_), np.empty((6, 6)), np.empty(6), np.empty(6), np.empty(6), np.empty(6))
+
+
+def frozen(RPM_MAX: float) -> tuple[float, float]:
+    """(W_LIM, A_LIM) rad/s and rad/s² at the crank from the frozen constants (the live host's: `limits` derives them from a fitted law)."""
+    return HEAD_W * RPM_MAX * 2 * math.pi / 60 / GEAR, HEAD_A * A_CRANK
 
 
 def limits(law: dict, RPM_MAX: float) -> tuple[float, float]:
