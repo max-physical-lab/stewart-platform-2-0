@@ -68,3 +68,20 @@
 - 用乘積盒近似並聯機構的工作空間。
 - 在還沒校準的模型上追 2–5 mm（J0 是假設、伺服只驗到 5 Hz、E 未含實機歸零殘差）。
 - 探索期就跑完整的蓋章鏈（擬合 → SHRINK → 重標 10k 關，3–4 h）：先用便宜檢查篩方向。
+
+## G1：Catch 環境（`claude/catch-rl-g1`，2026-10-24）
+
+`rl/catchenv.py`（Gymnasium 向量環境）：全 6-D 姿態、800 Hz 主機 tick、真實驅動模型（`catchdrive.py`，含 plant 的極限計：飽和 ≥ 20 ms、追隨誤差 > 23° 持續 100 ms、速度上限）、plant 的撞擊映射（`balance/impact.py strike`，`catchphys.py`）、相機畫面歷史（`catchhost.py`）、拋球 draw 與 vh 課程（`catchthrow.py`）、DR 含 e、μ、e_x、level、latency、雜訊。動作預設 `rate`（持有的設定點以 a·RATE 移動）。**任務**：球靜止於板上（間距 < 2 mm、速 < 50 mm/s、持續 0.1 s，同 `catching/trial.py`）即**結束**（之後歸 LQR 的 Balance），踩任一驅動極限也結束；獎勵 = 終點 +1（最小獎勵；平滑／箝制項 `SMOOTH = CLIP = 2e-5` 為選用 `penalty`，預設 0）。
+
+- **盾**（`shield.py`，每 tick）：extents 盒、yaw、**每條腿每個關節的掃描範圍**（`space/limits.py`，含 R1 桿端關節止檔，這是 plant 驅動停轉的來源；越界沿朝 WAIT 的二分收回）、傾斜上限 = `home.tilt`（motion_space v2）：相鄰節點與扇區取**最小**（不內插）、8° 是界、錐（11.27°）只在 home 正中（z=30, x=y=0）。`flag=True`（保真閘用）只回報不投影。
+- **G1 保真**（`rl/catchfid.py`；planner 當 policy 跑完整 plant 對 env，新 main 的 planner，800 Hz，448 組配對，vh 500/1000 ψ180 兩種球；`capture=False`）：
+  | | n | 一致率（plant 自換種子） | plant 接住 | env 接住 | env−plant（95 % CI） |
+  |---|---|---|---|---|---|
+  | 全部 | 448 | 82.1 %（84.4 %） | 25.2 % | 26.1 % | +0.9 [−2.9, +4.7] |
+  | plant 未踩極限 | 427 | 82.7 %（85.0 %） | 26.5 % | 26.0 % | −0.5 [−4.4, +3.5] |
+  | plant 踩極限 | 21 | 71.4 %（71.4 %） | 0 % | 28.6 % | +28.6 [+9.5, +47.6] |
+
+  各列（golf／pingpong × vh 500／1000）差 +2.7／+3.6／−3.6／+0.9，CI 皆含 0。接住率差在 plant 自身雜訊內；一致率 82 % 低於 90 % 目標，但 **plant 自比（換種子）也只有 84 %**：同一 policy 在 plant 上的結果本身就對種子敏感（球接觸的混沌），90 % 在此任務上不可達。早先的 +10 點差距（104/448 組 plant 踩極限，env 從不）已消除：根因是 plant 的 R1 桿端關節止檔停轉驅動，env 的盾沒有這項（逐 tick 並排追蹤 plant 個案而得）；補上後踩極限組降到 21/448。**餘項**：這 21 組中 env 仍接住 6 組（planner 路徑差異；env 的極限計需 ≥ 20 ms 駐留），n 太小，不再追。planner 的 e_x = 0 假設是 planner 的問題，不在 env。
+- **吞吐**（`rl/catchbench.py`，`SP2_LOCAL=1 sh tools/rtf.sh`，機器非安靜：負載 6–7.7／4 P 核，與 `rl.bench` 同條件）：1 執行緒 123.7 µs／env-step（256 環境）、110.3 µs（1024），4 執行緒 55.4／48.0 µs（18.1k／20.8k 步/s）；Balance `rl.bench` 89.8／79.5 µs、4 執行緒 41.7／30.9 µs。Catch ≈ 1.4× Balance（物理段 80–86 vs 58–61 µs）。
+- **盾安全測試**（`tests/test_shield.py`，7 項）：隨機與對抗動作、節點之間、z > 30 的姿態，投影後皆在盒、每個腿關節範圍、`home.tilt` 之內（對照獨立的 `_ref_cap`）；idempotent；flag 模式回報不改動。`tests/test_catch_env.py`（10 項）：契約、決定性、撞擊對 Routh、驅動計、capture 結束、rate 動作。
+- **PPO 煙霧**（`rl/catchsmoke.py`，stage 1：零動作接住 24–31 %，均勻隨機 0 %）：5 分鐘 SB3 PPO（頭歸零、log_std −3.5、lr 1e-4），三個種子（deterministic／sampled）28.8/25.4、9.8/12.9、0/0（同種子的零動作 27.2／30.5／24.2 %；未訓練的 sampled 策略 3.5／7.0／5.9 %）。**勝過隨機（0 %）；勝過自己的初始 2/3 種子；未穩定勝過零動作**（seed 0 持平、seed 1 低於、seed 2 崩潰：ep 長 22 步＝踩極限）。堆疊會學（合成目標玩具任務收斂）；要勝過零動作需要長訓練或 planner 行為複製／殘差初始化（G2）。消融（結果都在 `catchsmoke.py` 的 docstring）：`alive` 獎勵與 `leak` 洩回 WAIT 皆使成功率歸 0，已移除（保留為選用參數，預設 0）；逐步成本 2e-3 + 終點 +1 會讓「結束 episode」有利（終止偏誤，回報 −0.5、成功 0 %），降為 2e-5 仍使 seed 0 歸 0 %（ep 長 31 步：踩極限），故預設 0（只剩終點獎勵）；stage 0 是刀口式平衡（任何 0.1° 傾斜 4 s 內球滾出），不適合當 smoke。

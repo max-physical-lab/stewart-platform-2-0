@@ -70,8 +70,9 @@ class Vec(VecEnv):
 
 
 class AsymMlp(nn.Module):
-    def __init__(self, n_obs: int, pi=(128, 128), vf=(256, 256), act: str = "tanh"):
+    def __init__(self, n_obs: int, pi=(128, 128), vf=(256, 256), act: str = "tanh", n_actor: int = ACTOR):
         super().__init__()
+        self.n_actor = n_actor  # the actor's entries of the observation (Balance: obs.ACTOR; Catch: catchobs.ACTOR)
         Act = {"tanh": nn.Tanh, "relu": nn.ReLU}[act]
 
         def mlp(n_in, sizes):
@@ -81,28 +82,28 @@ class AsymMlp(nn.Module):
                 d = s
             return nn.Sequential(*layers), d
 
-        self.pi, self.latent_dim_pi = mlp(ACTOR, pi)
+        self.pi, self.latent_dim_pi = mlp(n_actor, pi)
         self.vf, self.latent_dim_vf = mlp(n_obs, vf)
 
     def forward(self, x: th.Tensor):
         return self.forward_actor(x), self.forward_critic(x)
 
     def forward_actor(self, x: th.Tensor) -> th.Tensor:
-        return self.pi(x[:, :ACTOR])
+        return self.pi(x[:, :self.n_actor])
 
     def forward_critic(self, x: th.Tensor) -> th.Tensor:
         return self.vf(x)
 
 
 class AsymPolicy(ActorCriticPolicy):
-    def __init__(self, *args, pi=(128, 128), vf=(256, 256), act: str = "tanh", **kwargs):
+    def __init__(self, *args, pi=(128, 128), vf=(256, 256), act: str = "tanh", n_actor: int = ACTOR, **kwargs):
         if kwargs.pop("std_head", False):  # checkpoints before round 1's cleanup carry std_head=False: they still load
             raise ValueError("std_head was removed after RL round 1 (tag archive/rl-round1/main-docs)")
-        self._sizes, self._act = (tuple(pi), tuple(vf)), act
+        self._sizes, self._act, self._n_actor = (tuple(pi), tuple(vf)), act, n_actor
         super().__init__(*args, **kwargs)
 
     def _build_mlp_extractor(self) -> None:
-        self.mlp_extractor = AsymMlp(self.features_dim, *self._sizes, act=self._act)
+        self.mlp_extractor = AsymMlp(self.features_dim, *self._sizes, act=self._act, n_actor=self._n_actor)
 
 
 def zero_head(policy) -> None:

@@ -37,7 +37,9 @@ class DRSpec:
     inertia: float = 0.1  # uniform ±: × the crank-space inertia (plate mass/inertia [assumed] ±10 %, §7)
     ball_mass: float = 0.05  # uniform ±
     ball_k: float = 0.1  # uniform ±: the inertia ratio (golf's core + cover taken uniform)
-    mu: tuple[float, float] = (0.5, 1.5)  # × μ: not narrowed by any measurement (§7)
+    mu: tuple[float, float] = (0.5, 1.5)  # × the impact's μ: not narrowed by any measurement (§7)
+    mu_s: tuple[float, float] = (0.5, 1.5)  # × the static friction (rolling, resting), drawn apart from the impact's μ
+    ex: float = 0.05  # uniform ±, added to e_x (golf 0.1, ping-pong 0: balance/ball.py; Cross 2002's spread), clipped at 0
     roll: tuple[float, float] = (0.5, 2.0)  # × rolling resistance [placeholder]
     cd: tuple[float, float] = (0.7, 1.3)  # × Cd [placeholder]
     restitution: tuple[float, float] = (0.875, 1.125)  # × e [placeholder: golf 0.80 → 0.70–0.90]
@@ -69,7 +71,8 @@ def physics(spec: DRSpec, rng: np.random.Generator) -> list[Draw]:
         return [Draw()]
     u = rng.uniform
     return [Draw(ball_mass=1 + u(-spec.ball_mass, spec.ball_mass), ball_k=1 + u(-spec.ball_k, spec.ball_k), mu=u(*spec.mu),
-                 roll=u(*spec.roll), cd=u(*spec.cd), restitution=u(*spec.restitution), spin=u(*spec.spin))
+                 roll=u(*spec.roll), cd=u(*spec.cd), restitution=u(*spec.restitution), spin=u(*spec.spin),
+                 mu_s=u(*spec.mu_s), ex=u(-spec.ex, spec.ex))
             for _ in range(spec.pool)]
 
 
