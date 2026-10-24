@@ -37,8 +37,6 @@ import math
 
 import numpy as np
 
-from host.catch import GLIDE_NEAR
-
 from .intercept import InterceptCatch
 from .slide import contact_xy, crank_ok
 from .oracle import path_until
@@ -47,7 +45,7 @@ from .glidecert import GlideCert, vec
 from .steeraim import CARRY_SEG, DT, HOLD, MIN_V, Aim, meets  # noqa: F401  (meets, CARRY_SEG: their tests import them here)
 from .steerlearn import Reading
 from .steerdrive import share
-from .tiltcap import fit, within
+from .tiltcap import at_home, within
 from .traj import Path
 
 TILT_MAX = math.sin(math.radians(4.0))  # |n| commanded where 4° does (8° everywhere tried, not in: docs/catching-frontier.md §2)
@@ -112,10 +110,10 @@ class SteerCatch(Aim, GlideCert, Reading, InterceptCatch):
         pose = super()._next(t, host)
         if self.depth:
             return pose
-        if self.handed is not None:  # the glide's Balance off home: within the certified table too (catching/tiltcap.py)
-            base = self.balance.base
-            if max(self.base[2] - base[2], math.hypot(base[0] - self.base[0], base[1] - self.base[1])) > GLIDE_NEAR:
-                pose, clamped = fit(pose, base)
+        if self.handed is not None:  # the glide's Balance: within the certified table (catching/tiltcap.py), except at the
+            base = self.balance.base  # home pose itself, which home.balance certifies (Balance's own cap): nowhere near it
+            if not at_home(base):
+                pose, clamped = self._guard(t, pose, base)
                 self.stats["glide_cert_clamps"] += clamped
         elif self.tilt is not None:
             base = pose.copy()
@@ -127,7 +125,7 @@ class SteerCatch(Aim, GlideCert, Reading, InterceptCatch):
             pose[4] += math.degrees(math.asin(nx))  # pitch: the normal toward +x
             pose[3] -= math.degrees(math.asin(ny))  # roll: toward +y
             pose[2] += lift
-            pose, clamped = fit(pose, base)  # (the plans keep to it on _rates_ok's samples: between them, it holds)
+            pose, clamped = self._guard(t, pose, base)  # (the plans keep to it on _rates_ok's samples: between them, it holds)
             self.stats["steer_cert_clamps"] += clamped
             n = math.hypot(nx, ny)
             for key, n_min in (("steer_off", OFF_N), ("steer_off4", OFF4_N)):  # where the plate is when it tilts

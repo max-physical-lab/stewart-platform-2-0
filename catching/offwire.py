@@ -159,13 +159,13 @@ def _serve(conn) -> None:
     fresh()
     warm()
     crank_ok(np.zeros((1, 6)), np.zeros((1, 6)))  # the IK's kernels loaded
-    try:  # steer's certified tilt table (catching/tiltcap.py), read before its first plan
-        from .steerdrive import _model
-        from .tiltcap import caps
+    from .steerdrive import _model
+    from .tiltcap import TableError, caps
 
+    try:  # steer's certified tilt table (catching/tiltcap.py), read before its first plan
         caps(np.zeros((1, 6)))
         _model()  # (the drive check's dynamics, built once)
-    except RuntimeError:  # (no home.tilt: a mode that plans none, Return's; a steer plan raises it then)
+    except TableError:  # (no home.tilt: a mode that plans none, Return's; a steer plan raises it then)
         pass
     wire = Wire(numbering=False)
     conn.send("ready")

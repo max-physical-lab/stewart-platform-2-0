@@ -242,6 +242,8 @@ def metrics(log: Log, xy: np.ndarray, catch: Catch, p: Plant, t0: float, target)
            "steer_clamps": catch.stats.get("steer_clamps", 0),  # ticks the planned tilt was past TILT_MAX (clamped)
            "steer_drive_max": catch.stats.get("steer_drive_max", 0.0),  # the largest drive share a passing plan read (tick planner)
            "cert_clamps": [catch.stats.get(k, 0) for k in ("steer_cert_clamps", "glide_cert_clamps")],  # ticks past home.tilt (catching/tiltcap.py fit)
+           "cert_over": catch.stats.get("cert_over", [0, 0.0]),  # [ticks the guard's fall left a pose past the caps' certificate, the most by deg]
+           "env_over": catch.stats.get("env_over", [0, 0.0]),  # [the same past the guard's envelope g (a smaller cap), the most by deg]
            "counts": {k: catch.stats[k] for k in getattr(catch, "COUNTS", ())},  # the mode's paths (catching/steer.py)
            "steer_off": catch.stats.get("steer_off"), "steer_off4": catch.stats.get("steer_off4"),  # (mm, pose) tilted > 1°, > 4°
            "plan_ms_max": 1e3 * max(catch.stats["plan_s"], default=0.0),

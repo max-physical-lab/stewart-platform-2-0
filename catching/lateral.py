@@ -81,6 +81,7 @@ def main() -> None:
     if data["signature"] != signature:
         raise SystemExit(f"{ASSET.name} changed while the rays were walked: run `npm run space`")
     data["home"]["lateral"] = lateral
+    data["home"].pop("tilt", None)  # (certified on the old grid: catching/tiltcap.py refuses it anyway; rerun catching.tiltreach)
     fd, tmp = tempfile.mkstemp(dir=ASSET.parent, suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
