@@ -20,7 +20,7 @@ of the window's start passed, 10 of 1000 Monte Carlo trials), and its newest REC
 test, run on windows that hold the ball's return from a 25 mm wind offset (the input model's errors while the
 plate moves fast), dropped it for a frame or two at a time and the dropped wind threw the ball back out. A window that fails them is
 held through GRACE s (a dropout, a stray frame; each frame counts CLIP σ at most in them) before the load is let go;
-a load no frame has told for STALE s is 0 (`held`). A push ends inside any window longer than it
+a load no frame has told for STALE s is none (`held`: L = 0). A push ends inside any window longer than it
 (MC pushes ≤ 0.8 s; load_t 1 s), a table shake or a kick is no quadratic, a level error
 is a load (≤ ~260 mm/s² at ±1.5°, below load_min: the bias's, as before). Once a window holds one load whose
 part the bias has not learned, |d − b| ≥ load_min, the load L = d − b is the balancer's (balance/control.py adds
@@ -53,7 +53,7 @@ CHANGE_SIG, CHANGE_MIN, CHANGE_FLOOR = 3.0, 0.2, 100.0  # a change of load insid
 MIN_FRAMES = 30
 CLIP = 5.0  # sd: a frame counts at most this much in the residual tests (one stray sighting is not a change of load)
 GRACE = 0.05  # s a taken load is held through a window that fails the tests (a stray frame, a dropout) before it is let go
-STALE = 0.15  # s without a frame: `held` gives 0 (before host/modes.py LOST)
+STALE = 0.15  # s without a frame: `held` gives none, L = 0 to the balancer (before host/modes.py LOST)
 
 
 @numba.njit(cache=True)
@@ -123,10 +123,11 @@ def _change(x, E, r, d):
     χ²(1) in units of r under one load) with the step Δ = (h⊥·E)/(h⊥·h⊥), σ_Δ = √(r/h⊥·h⊥) (h⊥·y = h⊥·E: the residuals
     carry all of y that h⊥ sees, and none of its offset: C2 grows without bound, ½·ā·t² hours into a held level error,
     and Gram–Schmidt leaks ~1e-16 of that). A change when Δ's CHANGE_SIG σ lower bound exceeds CHANGE_MIN·|d| +
-    CHANGE_FLOOR. The floor dominates (σ_Δ is ~10 mm/s² but near the window's start, where h⊥ is small), so this is
-    in effect a test of the step's SIZE: ≥ ~100 mm/s² + 20 % of d. The frames' noise can be 0.1 mm, where a 3 % model
-    error of the input is already "significant" and a significance test alone would reject. r: the larger of the filter's
-    frame noise and the window's own residual."""
+    CHANGE_FLOOR. The floor dominates: 3 σ_Δ is 21 mm/s² for τ in mid-window (r = 0.25 mm², 120 fps), against 100 + 20 % of d,
+    so this is in effect a test of the step's SIZE; the significance term decides only within ~0.2 s of either end of the
+    window (3 σ_Δ 57 mm/s² at 0.2 s, 230 at 0.1 s: a change near the window's start goes unseen). The frames' noise can
+    be 0.1 mm, where a 3 % model error of the input is already "significant": a significance test alone would reject.
+    r: the larger of the filter's frame noise and the window's own residual."""
     N = len(x)
     Q = np.empty((N, 3))
     for i in range(N):
