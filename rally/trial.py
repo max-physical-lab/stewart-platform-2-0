@@ -28,9 +28,11 @@ from balance import joints
 from balance.ball import BALLS, Ball
 from balance.sensor import CameraSpec
 from balance.wall import Wall
+from catching import worlderr
 from catching.offtick import metrics as offtick_metrics, offtick, timed
 from catching.stroke import sensed
 from catching.tickwarm import warm_flight
+from catching.worlderr import NOMINAL, WorldErr
 from host.flight import FlightSpec
 from host.rallier import RSPEC, Rally, RallySpec
 from host.runner import Runner
@@ -50,16 +52,19 @@ MM = 1e-3
 
 def setup(setup_: Setup, ball: str = "tennis", truth: Ball | None = None, wall: Wall | None = None,
           camera: CameraSpec | None = None, spec: RallySpec = RSPEC, seed: int = 0, level=(0.0, 0.0),
-          planner: str = "tick"):
+          planner: str = "tick", world: WorldErr = NOMINAL):
     """planner: "tick" (plans in the frame's call) or catching/offtick.py's MODES ("proc": the worker, bit for bit the
-    tick's; "model": the live host's timing, a plan back after plan_delay dropped)."""
+    tick's; "model": the live host's timing, a plan back after plan_delay dropped). world: the machine's calibration
+    errors (catching/worlderr.py: the camera's mount, the encoders' zeros, pose 0's height, J0)."""
     nominal = BALLS[ball]
     p, sim, host, sensor, link = sensed(truth or nominal, camera or CameraSpec(), seed, level)
-    rally = (Rally if planner == "tick" else offtick(Rally))(nominal, sensor.cam, setup_, spec, FlightSpec())
+    cam = sensor.cam  # (the host's: nominal; `world` may move the one that sees)
+    worlderr.apply(world, p, sim, sensor, level, seed)
+    rally = (Rally if planner == "tick" else offtick(Rally))(nominal, cam, setup_, spec, FlightSpec())
     if planner != "tick":
         rally.offtick(planner)  # pyright: ignore[reportAttributeAccessIssue]
         timed(host, rally)
-    p.set_wall(wall or setup_.wall, sensor.cam.center)
+    p.set_wall(wall or setup_.wall, cam.center)
     host.mode = rally  # pyright: ignore[reportAttributeAccessIssue]
     warm_flight(rally, host, nominal.radius * 1e3)
     return p, Runner(host, sim, sensor, link=link()), rally
@@ -68,8 +73,8 @@ def setup(setup_: Setup, ball: str = "tennis", truth: Ball | None = None, wall: 
 def run(setup_: Setup, ball: str = "tennis", truth: Ball | None = None, wall: Wall | None = None,
         camera: CameraSpec | None = None, spec: RallySpec = RSPEC, seed: int = 0, level=(0.0, 0.0),
         serve_xy=(0.0, 0.0), max_hits: int = MAX_HITS, duration: float | None = None, record: bool = False,
-        planner: str = "tick", gate: bool = True):
-    p, runner, rally = setup(setup_, ball, truth, wall, camera, spec, seed, level, planner)
+        planner: str = "tick", gate: bool = True, world: WorldErr = NOMINAL):
+    p, runner, rally = setup(setup_, ball, truth, wall, camera, spec, seed, level, planner, world)
     try:
         dur = 30.0 + PER_HIT * max_hits if duration is None else duration
         return _run(p, runner, rally, setup_, wall or setup_.wall, serve_xy, max_hits, dur, record, gate)
@@ -153,8 +158,9 @@ def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits,
         limit = tail
     out = {"hits": len(hits) - int(limit is not None and limit is not tail), "end": end,
            "limit": None if limit is None else limit["violated"], "limit_hit": limit, "limit_tail": limit is tail,
-           "violations": viol + int(limit is tail), "tail_drive": tail, "t": p.t - t0, "per_hit": hits, "fallback_plans": rally.stats["fallback"],
-           "dribbles": rally.stats["dribbles"],
+           "violations": viol + int(limit is tail), "tail_drive": tail, "t": p.t - t0, "per_hit": hits,
+           "fallback_plans": rally.stats["fallback"], "dribbles": rally.stats["dribbles"],
+           "phantom": rally.stats.get("phantom", 0), "unseeded": rally.stats.get("unseeded", 0),
            "plans": rally.stats["plans"], "failed": rally.stats["failed"], "binding": dict(rally.stats["binding"]),
            "ew_hat": rally.ew[0], "ew_obs": list(rally.stats["ew"]), "kappa": rally.kappa.mean,
            "follow_err_deg": float(np.degrees(log.err)), "load_max": float(max(log.load)) if log.load else None,

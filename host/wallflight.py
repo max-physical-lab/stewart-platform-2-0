@@ -1,8 +1,10 @@
 """host/flight.py's filter with the rally's wall (balance/wall.py): its prediction and its frames go through the bounce.
 
 A propagation that takes the ball's center across the wall's face (within r of it, closing) is split there: the
-kernel's propagation to the crossing (found by bisection on the gap, to BISECT s; the plate's contacts are the
-kernel's as ever: the wall is far above them), the wall's map on the state, the kernel's on after. The map is
+kernel's propagation to the crossing (Newton on the gap along the wall's normal, where gravity does not act: two or
+three propagations, not bisection's ~7–12 on the tick thread; to BISECT s; the plate's contacts are the kernel's as
+ever: the wall is far above them), the wall's map on the state, the kernel's on after. A state already behind the face
+and still closing (a noisy update near it) is put on the face and bounced where it stands. The map is
 balance/wall.py's with the ball's spin the host's hint (`spin`, world rad/s: the spin its own strike sent out) and
 e_w the host's belief (`e`: learned by host/rallier.py); its Jacobian (normal × −e_w, tangential × (1 − c) while it
 grips, c = (1 + e_x)·k/(1 + k); × 1 sliding) carries the covariance, plus (σ_e·v_n)² along the normal and
@@ -20,7 +22,8 @@ from balance.wall import Wall
 
 from .flight import Flight, FlightSpec
 
-BISECT = 1e-4  # s
+BISECT = 1e-4  # s: the crossing's precision
+NEWTON = 12  # steps at most (two or three on a ball crossing; each one a propagation from t0)
 
 
 class WallFlight(Flight):
@@ -40,21 +43,43 @@ class WallFlight(Flight):
 
     def _propagate(self, x, P, t0, t1, bounces, landed):
         self._crossed = None
-        x1, P1, b1, l1 = super()._propagate(x, P, t0, t1, bounces, landed)
+        if self.wall is not None and self._gap(x) < 0.0 and self.nw @ x[3:] < 0.0:
+            return self._at_wall(x, P, t0, t1, bounces, landed)  # (a state behind the face, closing: a noisy one
+        x1, P1, b1, l1 = super()._propagate(x, P, t0, t1, bounces, landed)  # near it; bounced where it stands)
         if self.wall is None or not (self._gap(x) >= 0.0 > self._gap(x1)):
             return x1, P1, b1, l1
-        lo, hi = t0, t1  # the crossing: gap ≥ 0 at lo, < 0 at hi
-        while hi - lo > BISECT:
-            mid = 0.5 * (lo + hi)
-            xm = super()._propagate(x, P, t0, mid, bounces, landed)[0]
-            lo, hi = (mid, hi) if self._gap(xm) >= 0.0 else (lo, mid)
-        xw, Pw, bw, lw = super()._propagate(x, P, t0, hi, bounces, landed)
+        tw = self._crossing(x, P, t0, t1, bounces, landed)
+        xw, Pw, bw, lw = super()._propagate(x, P, t0, tw, bounces, landed)
         if self.nw @ xw[3:] >= 0.0:  # (already leaving: nothing to bounce)
             return x1, P1, b1, l1
-        v_pre = xw[3:].copy()
-        xw, Pw, w = self._bounce(xw, Pw)
-        self._crossed = (hi, v_pre, w)
-        return super()._propagate(xw, Pw, hi, t1, bw, lw)
+        return self._at_wall(xw, Pw, tw, t1, bw, lw)
+
+    def _at_wall(self, x, P, tw, t1, bounces, landed):
+        v_pre = x[3:].copy()
+        xw, Pw, w = self._bounce(x, P)
+        self._crossed = (tw, v_pre, w)
+        return super()._propagate(xw, Pw, tw, t1, bounces, landed)
+
+    def _crossing(self, x, P, t0, t1, bounces, landed) -> float:
+        """The time in (t0, t1] the center's gap to the face reaches 0 (to BISECT s): Newton on the gap along the
+        normal (no gravity there: drag alone bends it, a step or two), bisection where a step leaves the bracket."""
+        lo, hi = t0, t1  # gap ≥ 0 at lo, < 0 at hi
+        t = t0 + self._gap(x) / max(-float(self.nw @ x[3:]), 1e-9)
+        for _ in range(NEWTON):
+            if not lo < t < hi:
+                t = 0.5 * (lo + hi)
+            xm = super()._propagate(x, P, t0, t, bounces, landed)[0]
+            g, vn = self._gap(xm), float(self.nw @ xm[3:])
+            lo, hi = (t, hi) if g >= 0.0 else (lo, t)
+            if hi - lo <= BISECT:
+                break
+            if vn >= 0.0:
+                t = 0.5 * (lo + hi)
+                continue
+            t, dt = t - g / vn, -g / vn
+            if abs(dt) <= BISECT / 2:
+                return min(max(t, lo), hi)
+        return hi
 
     def _bounce(self, x, P):
         """balance/wall.py's map on x (mm, mm/s) with the spin hint -> (x, P through its Jacobian, the spin after)."""
@@ -101,7 +126,17 @@ class WallFlight(Flight):
     def reset(self) -> None:
         super().reset()
         self.walls, self.wall_at = 0, None
-        self.spin = np.zeros(3)  # (a ball forgotten: the next one's spin unknown, as the serve's)
+        self.spin = np.zeros(3)  # (a ball forgotten: the next one's spin unknown; the hint 0, as the serve's)
+        self.spin_known = False  # (the hint a guess until a strike's outcome seeds it: host/rallier.py)
+
+    def nis(self, t: float, z, Rm) -> float:
+        """A frame's point z (covariance Rm) at t against the estimate predicted there: its normalized innovation
+        squared (χ² with 3 degrees of freedom when the ball is the estimate's)."""
+        if self.x is None or t <= self.t:
+            return 0.0
+        x, P, _, _ = self._propagate(self.x, self.P, self.t, t, self.bounces, self.landed)
+        d = np.asarray(z, float) - x[:3]
+        return float(d @ np.linalg.solve(P[:3, :3] + Rm, d))
 
     def reseed(self, t: float, p, v, sp: float, sv: float, n: int) -> None:
         """The ball told (its own strike's outcome: p mm at t, v mm/s, σ sp, sv): the filter restarted there as a new
@@ -111,3 +146,4 @@ class WallFlight(Flight):
         self.t, self.seen, self.n = t, t, n
         self.landed, self.walls, self.wall_at = False, 0, None
         self.resets += 1
+        self.spin_known = True

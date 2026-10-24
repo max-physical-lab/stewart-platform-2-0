@@ -1,15 +1,17 @@
 """The wall rally's Monte Carlo on the simulated machine -> design/out/rally/bench{tag}.json (returning/bench.py style).
 
-`-n` rallies, each a machine sample (seeded): the drives' and G474 clocks and USB (catching/stroke.py live_machine),
-the camera's latency U(10, 40) ms and pixel noise U(0.2, 1.0) px (diameter ×5/3), the plate's level error N(0, LEVEL)
-per axis (calibrated: Catch's σ, docs/catching.md; the host learns it from the serve, RallySpec.level), the true ball's
-e ×U(0.95, 1.05), μ ×U(0.5, 1.5), the true wall's e ×U(0.95, 1.05) (the host learns it) and μ ×U(0.7, 1.3), the
-serve's offset N(0, 15 mm). The host plans with the nominal ball, the fitted law and the setup's wall. Each rally to
-its end or MAX_HITS (rally/trial.py).
+`-n` rallies, each a machine sample (seeded: rally/draw.py): the drives' and G474 clocks and USB (catching/stroke.py
+live_machine), the camera's latency U(10, 40) ms and pixel noise U(0.2, 1.0) px (diameter ×5/3), the plate's level error
+N(0, LEVEL) per axis (calibrated: Catch's σ, docs/catching.md; the host learns it from the serve, RallySpec.level), the
+true ball's e ×U(0.95, 1.05), μ ×U(0.5, 1.5), the true wall's e ×U(0.95, 1.05) (the host learns it) and μ ×U(0.7, 1.3),
+the serve's offset N(0, 15 mm); the wall's place (±5 mm, ±1°) and the machine's calibration errors (encoder zeros,
+pose 0's height, the camera's mount, J0: rally/draw.py machine; `--exact-machine`: none, the benches before them).
+The host plans with the nominal ball, the fitted law and the setup's wall. Each rally to its end or MAX_HITS
+(rally/trial.py); a hit past the drives' limits ends it (`--no-gate`: counted only).
 
 `--fix KEY=VALUE` (any): every quantity at its nominal (the camera's default latency and noise, a level plate, the
-nominal ball and wall), the one named held at the value, the machine as drawn: the sensitivity sweep (rally/sensitivity.py;
-its nominal arm `--fix level=0`).
+nominal ball and wall, an exact machine), the one named held at the value, the clocks as drawn: the sensitivity sweep
+(rally/sensitivity.py; its nominal arm `--fix level=0`).
 `--spec KEY=VALUE` sets a RallySpec field (an arm: level=0, ew_learn=0, fallback=0 …).
 
 Summary: hits per rally (median, mean; P(≥ 10), P(≥ 50), P(≥ 100) — a rally at the cap counts for all; the failure
@@ -33,21 +35,20 @@ from pathlib import Path
 
 import numpy as np
 
-from balance.ball import BALLS
-from balance.sensor import CameraSpec
 from balance.wall import Wall
 from space.cores import workers
 
 from .orbit import Setup
-from . import drives
+from . import draw, drives
 from .sensitivity import CENSORED, score
 
 OUT = Path("design/out/rally")
 D, H, AZ = 0.30, 0.80, 270.0  # the setup (stage 1: rally/screen.py, docs/rally.md)
-LEVEL = 0.05  # deg per axis: the calibrated level's σ
 FIX = {"latency": "s, the camera's", "px": "px rms (diameter ×5/3)", "level": "deg per axis (its drawn sign)",
        "e": "× the ball's restitution", "mu": "× its friction", "tau": "× its contact time", "ew": "× the wall's e",
-       "muw": "× the wall's μ", "cd": "× the ball's drag"}
+       "muw": "× the wall's μ", "cd": "× the ball's drag", "wall_mm": "mm, the wall's distance off",
+       "wall_deg": "deg, its azimuth off", "zero": "σ deg, the encoders' zeros", "z": "mm, pose 0's height",
+       "cam_mm": "σ mm, the camera's mount", "cam_deg": "σ deg, its turn", "j0": "× the rotor inertia"}
 
 
 def kv(items: list[str]) -> dict:
@@ -58,40 +59,23 @@ def kv(items: list[str]) -> dict:
     return out
 
 
-def draw(seed: int, fix: dict, wall: Wall):
-    rng = np.random.default_rng([seed, 31])
-    nom = BALLS["tennis"]
-    truth = replace(nom, restitution=float(nom.restitution * rng.uniform(0.95, 1.05)), mu=float(nom.mu * rng.uniform(0.5, 1.5)))
-    px = float(rng.uniform(0.2, 1.0))
-    cam = CameraSpec(latency=float(rng.uniform(0.01, 0.04)), noise_px=px, noise_d_px=px * 5 / 3)
-    level = tuple(rng.normal(0.0, LEVEL, 2))
-    tw = replace(wall, e=float(wall.e * rng.uniform(0.95, 1.05)), mu=float(wall.mu * rng.uniform(0.7, 1.3)))
-    serve = tuple(rng.normal(0.0, 15.0, 2))
-    if fix:  # the sweep (returning/bench.py's): every quantity at its nominal but the one held, the machine as drawn
-        truth = replace(nom, restitution=nom.restitution * fix.get("e", 1.0), mu=nom.mu * fix.get("mu", 1.0),
-                        tau=nom.tau * fix.get("tau", 1.0), cd=nom.cd * fix.get("cd", 1.0))
-        px = fix.get("px", CameraSpec().noise_px)
-        cam = CameraSpec(latency=fix.get("latency", CameraSpec().latency), noise_px=px, noise_d_px=px * 5 / 3)
-        level = tuple(np.sign(np.asarray(level)) * fix.get("level", 0.0))
-        tw = replace(wall, e=wall.e * fix.get("ew", 1.0), mu=wall.mu * fix.get("muw", 1.0))
-    return truth, cam, level, tw, serve
-
-
 def job(args) -> dict:
     from host.rallier import RSPEC
 
     from .trial import run
-    seed, fix, spec, max_hits, setup, planner, gate = args
+    seed, fix, spec, max_hits, setup, planner, gate, err = args
     wall = Wall(distance=setup[0], azimuth=setup[2])
-    truth, cam, level, tw, serve = draw(seed, fix, wall)
+    truth, cam, level, tw, serve = draw.ball_camera(seed, fix, wall)
+    tw, world = draw.machine(seed, fix, tw, err)
     t0 = time.time()
     try:
         m, _ = run(Setup(wall, setup[1]), truth=truth, wall=tw, camera=cam, spec=replace(RSPEC, **spec), seed=seed,
-                   level=level, serve_xy=serve, max_hits=max_hits, planner=planner, gate=gate)
+                   level=level, serve_xy=serve, max_hits=max_hits, planner=planner, gate=gate, world=world)
     except Exception as e:  # a crash is a result
         m = {"error": f"{type(e).__name__}: {e}", "hits": 0, "end": "error"}
     return {"seed": seed, "fix": fix, "spec": spec, "latency": cam.latency, "px": cam.noise_px, "level": list(level),
             "e": truth.restitution, "mu": truth.mu, "ew": tw.e, "muw": tw.mu, "serve": list(serve),
+            "wall": [tw.distance, tw.azimuth], "world": asdict(world),
             "wall_s": time.time() - t0, **m}
 
 
@@ -122,7 +106,9 @@ def summary(rows: list[dict], max_hits: int) -> dict:
             "load_sat": float(np.mean([(r.get("load_max") or 0) >= 0.999 for r in rows])),
             "follow_err_deg_max": float(max((r.get("follow_err_deg") or 0) for r in rows)),
             "sim_per_wall": sim / max(1e-9, sum(r.get("wall_s", 0.0) for r in rows)),
-            "errors": sum("error" in r for r in rows), "rallies_failed": (k := sum(r["end"] not in CENSORED for r in rows)),
+            "errors": sum("error" in r for r in rows), "phantom": sum(r.get("phantom", 0) for r in rows),
+            "unseeded": sum(r.get("unseeded", 0) for r in rows),
+            "rallies_failed": (k := sum(r["end"] not in CENSORED for r in rows)),
             "p_fail_ub95": drives.rally_bound(k, len(rows)),  # P(a rally fails before the cap): one-sided 95 %
             "drives": drives.summary(rows),
             "tick_us_p99": drives.quantiles([r["step_us_p99"] for r in rows if "step_us_p99" in r])}  # (per rally's p99)
@@ -139,6 +125,7 @@ def main() -> None:
     ap.add_argument("--spec", action="append", default=[], metavar="KEY=VALUE", help="a RallySpec field")
     ap.add_argument("--planner", default="tick", help="tick, or off the tick: proc | model (rally/trial.py setup)")
     ap.add_argument("--no-gate", action="store_true", help="hits past the drives' limits counted, not ended on")
+    ap.add_argument("--exact-machine", action="store_true", help="no wall-place or calibration errors (the old benches)")
     ap.add_argument("--tag", default="")
     a = ap.parse_args()
     fix = kv(a.fix)
@@ -148,7 +135,8 @@ def main() -> None:
     types = {f.name: f.type for f in fields(RallySpec)}
     spec = {k: (bool(v) if types[k] in (bool, "bool") else int(v) if types[k] in (int, "int") else v)
             for k, v in kv(a.spec).items()}
-    jobs = [(a.seed0 + s, fix, spec, a.max_hits, tuple(a.setup), a.planner, not a.no_gate) for s in range(a.n)]
+    jobs = [(a.seed0 + s, fix, spec, a.max_hits, tuple(a.setup), a.planner, not a.no_gate, not a.exact_machine)
+            for s in range(a.n)]
     t0 = time.time()
     rows = []
     with ProcessPoolExecutor(a.workers or workers(), mp.get_context("spawn")) as ex:
@@ -160,6 +148,7 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     out = OUT / f"bench{a.tag}.json"
     out.write_text(json.dumps({"setup": a.setup, "fix": fix, "spec": spec, "planner": a.planner, "gate": not a.no_gate,
+                               "machine_err": not a.exact_machine,
                                "seeds": [a.seed0, a.seed0 + a.n - 1],
                                "rspec": asdict(replace(RSPEC, **spec)), "rows": rows, "summary": s}, default=float))
     print(json.dumps(s, default=float, indent=1))

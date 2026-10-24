@@ -7,7 +7,11 @@ Return (host/returner.py) with the rally's pieces:
 - the next ball before the camera sees it: once a strike's contact is past (`reseed` s), the filter is restarted on
   that strike's own outcome (its contact point, v', σ `seed_p`, `seed_v`, n_min frames' worth: plannable at once,
   host/wallflight.py reseed), the spin hint the strike's spin out; frames exposed before the contact are not the
-  new flight's (they still feed the κ fit, host/retlearn.py, which gets the strike's contact itself);
+  new flight's (they still feed the κ fit, host/retlearn.py, which gets the strike's contact itself). Only a strike
+  that connects is reseeded on: the filter's ball predicted at the contact within CONNECT mm of the strike's; and the
+  seeded ball must be the one the camera sees: of its first frames, CONFIRM inconsistent with it (normalized
+  innovation past PHANTOM, χ²(3) 99.9 %) before CONFIRM consistent ones forget it (a phantom: the filter restarts
+  on the frames, its plans dropped);
 - e_w learned: `ew_frames` frames after each wall bounce the filter's velocity, flown back to the bounce, over the
   one it had before gives an observation of e_w (σ `ew_obs`), averaged with the prior (the setup's, σ `ew_prior`);
   the planner and the filter take it;
@@ -59,12 +63,15 @@ class RallySpec(ReturnSpec):
 RSPEC = RallySpec()
 TRIM_LEAD = 0.35  # s: the trim (spec.level) holds still this long before a strike's contact and through its window
 SPIN0 = 1.0  # rad/s: a ball spinning less is the level fit's (host/level.py takes the incoming spin as 0): the serve's
+# (a ball found again after one was lost spins as it does, unknown: never the level's)
+CONNECT = 50.0  # mm: the filter's ball at the contact this close to the strike's: it connects (the plate's 140 mm radius)
+CONFIRM, PHANTOM = 2, 16.27  # frames; the normalized innovation squared past which a frame is not the seeded ball
 
 
 class Rally(Return):
     # off the tick (catching/offtick.py `offtick(Rally)`, Return's hooks): the tick thread's own besides Return's, the
     # planners the worker may change (their spin) kept the tick's, and the fallback's count sent back with Return's
-    OFF_KEEP = Return.OFF_KEEP | {"reseeded", "ew_used", "seeded"}
+    OFF_KEEP = Return.OFF_KEEP | {"reseeded", "ew_used", "seeded", "confirm"}
     OFF_LOCAL = ("planner", "dribble")
     COUNTS = ("fallback",)
     spec: RallySpec  # (Return's, the rally's kinds)
@@ -84,7 +91,9 @@ class Rally(Return):
         self.seeded, self.reseeded = -np.inf, None
         self.ew = (setup.wall.e, (spec.ew_prior * setup.wall.e) ** 2)  # (mean, variance)
         self.ew_used: tuple | None = None
-        self.stats.update({"fallback": 0, "dribbles": 0, "reseed": 0, "ew": []})  # (fallback: dribbles planned)
+        self.confirm: list | None = None  # [consistent, inconsistent] frames of a reseeded flight not yet confirmed
+        self.stats.update({"fallback": 0, "dribbles": 0, "reseed": 0, "ew": [], "unseeded": 0,
+                           "phantom": 0})  # (fallback: dribbles planned)
 
     def pose(self, t: float, host) -> np.ndarray:
         n = self.struck
@@ -98,25 +107,30 @@ class Rally(Return):
 
     def _reseed(self, st, host) -> None:
         law, est = self.planner.law, self.flight.at(st.t_c)
+        self.reseeded = st
+        if not est["ok"] or np.linalg.norm(np.asarray(est["pos"]) - st.C) > CONNECT:
+            self.stats["unseeded"] += 1  # (the ball the filter has does not meet this strike: no outcome to seed)
+            return
+        known = self.flight.spin_known or not self.past  # (the serve: dropped still; a ball found again: unknown)
         w_in = est["spin"] if est["ok"] else np.zeros(3)  # (the incoming spin as planned: the filter's through the wall)
         w = strike(st.v_in * 1e-3, w_in, normal(np.radians(st.theta), np.radians(st.phi)), st.u * 1e-3, law,
                    self.ball)["w"]
         self.flight.spin = w
         self.flight.bounces = 0
         self.flight.reseed(st.t_c, st.C, st.v_out, self.spec.seed_p, self.spec.seed_v, self.spec.n_min)
-        self.seeded, self.reseeded = st.t_c, st
+        self.seeded, self.confirm = st.t_c, [0, 0]
         self.stats["reseed"] += 1
         self._new_flight()
         if self.spec.learn:  # the strike's contact for the κ fit (host/retlearn.py: its frames around it)
             trim = None if host is None or host.trim is None else host.trim - (0.0 if host.cal is None else host.cal)
-            spun = np.linalg.norm(w_in) >= SPIN0
+            spun = np.linalg.norm(w_in) >= SPIN0 or not known
             self.contacts.append((st.t_c, 0 if self.spec.level and not spun else 1, self.paths, trim))
 
     def _learn(self, f, R, reset: bool, host=None) -> None:
         """Return's; a contact the filter found while the ball spins is not the level's (its nth past the first)."""
         before = list(self.contacts)
         super()._learn(f, R, reset, host)
-        if np.linalg.norm(self.flight.spin) >= SPIN0:
+        if np.linalg.norm(self.flight.spin) >= SPIN0 or not (self.flight.spin_known or not self.past):
             self.contacts = [c if any(c is b for b in before) else (c[0], max(c[1], 1), *c[2:]) for c in self.contacts]
 
     def frame(self, f, host) -> None:
@@ -126,9 +140,26 @@ class Rally(Return):
                 R, _ = host.belief(f.t)
                 self.frames.append((f.t, *self.flight.measure(f.px, f.d_px, R)))
             return
+        phantom = (self.confirm is not None and f.px is not None and f.d_px is not None and f.d_px > 0
+                   and self.paths is not None and self._confirm(f, host))
         super().frame(f, host)
+        if phantom:  # (after the frame: the next one starts the filter over, a new flight for the learners too)
+            self.stats["phantom"] += 1
+            self.flight.reset()
+            self._new_flight()
+            self.pending = None
         if self.spec.ew_learn:
             self._ew()
+
+    def _confirm(self, f, host) -> bool:
+        """A reseeded flight's first frames: CONFIRM consistent ones confirm it; CONFIRM inconsistent first: a phantom."""
+        assert self.confirm is not None
+        z, Rm = self.flight.measure(f.px, f.d_px, host.belief(f.t)[0])
+        self.confirm[int(self.flight.nis(f.t, z, Rm) > PHANTOM)] += 1
+        done, bad = self.confirm[0] >= CONFIRM, self.confirm[1] >= CONFIRM
+        if done or bad:
+            self.confirm = None
+        return bad and not done
 
     def _ew(self) -> None:
         f = self.flight
