@@ -159,8 +159,8 @@ class Plant(BallWorld, Reads):
         return self._certified_cap(self._envelope)
 
     def _certified_cap(self, envelope: dict | None) -> float | None:
-        """The balancer's tilt cap at home for this ball (balance/envelope.py): certified
-        about its pivot, so a ball whose pivot moved since is refused. None: a ball of
+        """The balancer's tilt cap at home for this ball (balance/envelope.py): the whole cone certified
+        about its pivot (balance/cone.py), so a ball whose pivot moved since is refused. None: a ball of
         the caller's own (not in BALLS), never certified."""
         b = self.ball
         if b is None or BALLS.get(b.name) is not b:
@@ -172,6 +172,8 @@ class Plant(BallWorld, Reads):
         if abs(rec["pivot"] - c) > 1e-6:
             raise RuntimeError(f"{b.name}: tilt cap certified about a pivot {rec['pivot']:.6f} mm above "
                                f"the plate, the plant's is {c:.6f}: run `npm run space`")
+        if "cone" not in rec:  # the sampled cap alone: 0.03° over the cone it covers (balance/envelope.py)
+            raise RuntimeError(f"{b.name}: home.balance's cap is sampled, not the certified cone: run `uv run python -m balance.envelope`")
         return float(rec["cap"])
 
     @property

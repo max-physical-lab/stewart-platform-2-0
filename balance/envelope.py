@@ -24,17 +24,24 @@ there, as a consumer's re-walk does): a walk's verdict near the boundary
 depends on its chords (the error's certificates, space/probe.py; never on
 earlier walks), so
 one that stops short lowers the cap to its stop and all are walked again,
-until every direction reaches it. Between two azimuths it is sampled, as
-home's cone is, not proven.
+until every direction reaches it. Between two azimuths that cap is sampled,
+as home's cone is, not proven: it overstated the cone by 0.03° (golf 11.30°
+sampled, 11.27° covered). So the recorded cap is the whole cone's, certified
+as a region below the sampled one (balance/cone.py certify_cone, own=False:
+every pose of the cone inside a ball the fast wall certified, a walk's
+guarantee), one ball per worker.
 
     uv run python -m balance.envelope [--workers N]   (the last step of `npm run space`)
 
 writes home.balance = {wall: "fast", directions, refine, step, balls: {name: {pivot (mm
-above the pose's origin), cap (deg), push (deg, where the cap binds), tilt
-([roll, pitch] deg at the cap there), stop, walk: {to, at} (the binding
-walk: toward push to θ = to, it stopped at θ = at; cap = at floored)}}} into the motion_space.json it
-walked (same signature and home, checked before and after). A consumer
-checks `pivot` against the ball's (balance/control.py) before trusting `cap`.
+above the pose's origin), cap (deg: cone.cap_certified, what consumers run), sampled (deg:
+the walks' least, floored), push (deg, where the walks bind), tilt ([roll, pitch] deg at
+the sampled cap there), stop, walk: {to, at} (the binding walk: toward push to θ = to, it
+stopped at θ = at; sampled = at floored), cone: certify_cone's {ok, cap_certified, worst,
+cells, nodes, assumed}}}} into the motion_space.json it walked (same signature and home,
+checked before and after). A consumer checks `pivot` against the ball's
+(balance/control.py) before trusting `cap`, and refuses a record without `cone`
+(balance/plant.py: one written before the cone was certified).
 """
 
 from __future__ import annotations
@@ -136,10 +143,19 @@ def _walk(job):  # -> (ball, push, to, θ reached, stop); any worker: a walk's v
     return name, push, to, *reach(_space, home, c, push, to)
 
 
+def _cone(job):  # -> (ball, certify_cone's record) on this worker's engine (it carries the error ball)
+    from .cone import certify_cone  # (cone imports this module)
+
+    name, cap, home, c = job
+    assert _space is not None
+    return name, certify_cone(_space.srv.space, home, c, cap)
+
+
 def caps(home, pivots: dict, ex: Executor) -> dict:
-    """{ball: {pivot, cap, push, tilt, stop, walk}}: DIRECTIONS azimuths each,
+    """{ball: {pivot, cap, sampled, push, tilt, stop, walk, cone}}: DIRECTIONS azimuths each,
     then every REFINE degrees around the narrowest, then all of them to the
-    cap until each reaches it; the walks spread over ex's workers (_start)."""
+    cap until each reaches it (sampled); then the cone below it certified as
+    a region (cap); the walks and the cones spread over ex's workers (_start)."""
     def walks(jobs):
         return _all(ex, _walk, [(n, p, to, list(home), np.asarray(pivots[n], float)) for n, p, to in jobs])
 
@@ -162,9 +178,14 @@ def caps(home, pivots: dict, ex: Executor) -> dict:
                 break
             bind = min(short, key=lambda r: r[3])  # stopped short of floor2(t) ≤ t: the cap drops
         _, push, to, t, stop = bind
-        out[name] = {"pivot": float(c[2]), "cap": floor2(t), "push": float(push),
+        out[name] = {"pivot": float(c[2]), "sampled": floor2(t), "push": float(push),
                      "tilt": [round(x, 3) for x in tilt(floor2(t), push)], "stop": stop["text"],
                      "walk": {"to": float(to), "at": float(t)}}
+    for name, r in _all(ex, _cone, [(n, out[n]["sampled"], list(home), np.asarray(pivots[n], float)) for n in out]):
+        if not 0 < r["cap_certified"] <= out[name]["sampled"]:
+            raise RuntimeError(f"{name}: the cone certified to {r['cap_certified']}° (sampled {out[name]['sampled']}°)")
+        out[name]["cap"] = float(r["cap_certified"])
+        out[name]["cone"] = {k: r[k] for k in ("ok", "cap_certified", "worst", "cells", "nodes", "assumed")}
     return out
 
 
@@ -194,7 +215,8 @@ def main() -> None:
     with ProcessPoolExecutor(a.workers, mp.get_context("spawn"), initializer=_start, initargs=(signature,)) as ex:
         balls = caps(home, pivots, ex)
     for name, r in balls.items():
-        print(f"{name:8} pivot {r['pivot']:.2f} mm: cap {r['cap']:.2f}° (push {r['push']:g}°: {r['stop']})")
+        print(f"{name:8} pivot {r['pivot']:.2f} mm: cap {r['cap']:.2f}° covered, {r['sampled']:.2f}° sampled "
+              f"(push {r['push']:g}°: {r['stop']}; cone worst {r['cone']['worst']})")
     data = json.loads(ASSET.read_text())  # again: written meanwhile?
     if _space_of(data) != (signature, home):
         raise SystemExit(f"{ASSET.name} changed while the caps were walked: run `npm run space`")
