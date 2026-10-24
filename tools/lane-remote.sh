@@ -131,28 +131,9 @@ to_local() {  # to_local <reason> <warn 0|1>
   exit 0
 }
 all="$*"
-may_pin() {  # 0 (and $why): the command may run tests marked timing (oscar only)
-  local a skip=0 nfile=0 ndir=0
-  case $all in *"npm test"*|*"npm run test"*|*test:changed*) why="the test suite"; return 0 ;; esac
-  case $all in *pytest*) ;; *) return 1 ;; esac
-  if printf '%s' "$all" | sed 's/not  *timing//g' | grep -Eq "(^|[ '\"=(])timing([ '\"):]|\$)"; then why="timing tests"; return 0; fi
-  printf '%s' "$all" | grep -Eq 'not  *timing' && skip=1
-  set -f
-  for a in $all; do
-    a=${a//\'/}; a=${a//\"/}; a=${a%%::*}
-    case $a in
-      *.py) nfile=$((nfile + 1))
-        if [ -f "$a" ] && grep -Eq '^[[:space:]]*(@pytest\.mark\.timing|pytestmark.*timing)' "$a"; then set +f; why="timing tests ($a)"; return 0; fi ;;
-      -*) ;;
-      *) [ ! -d "$a" ] || ndir=$((ndir + 1)) ;;
-    esac
-  done
-  set +f
-  if [ $skip -eq 0 ] && { [ $nfile -eq 0 ] || [ $ndir -gt 0 ]; }; then why="pytest on a directory or the whole suite (may include timing tests)"; return 0; fi
-  return 1
-}
+. "$here/lane-pin.sh"  # timing_cmd, may_pin (shared with tools/run.sh)
 # policy: what runs here
-case $all in *host.perf*|*timeline*|*space.bench*|*host.server*|*"npm run serve"*) to_local "timing/serving command" 0 ;; esac
+timing_cmd && to_local "timing/serving command" 0
 why=; if may_pin; then to_local "$why" 0; fi
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/sp2-lane.XXXXXX")

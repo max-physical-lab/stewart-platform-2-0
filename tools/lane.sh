@@ -51,7 +51,8 @@
 # counted. It never waits on a lock: no cycle with the jobs or the old copies.
 #
 # Local by default (user, 2026-10-23: oscar and felix are full lanes, memory-gated; felix's through
-# tools/felix-run.sh). The AWS box (tools/cloud-up.sh) takes the job only when asked, SP2_CLOUD=1
+# tools/felix-run.sh). This script only ever queues HERE: `sh tools/run.sh` (same arguments) puts the job on whichever Mac has room, asking
+# `lane.sh --room [-m GB] <n>` (one line: would it be admitted now, else how many GB short; nothing started). The AWS box (tools/cloud-up.sh) takes the job only when asked, SP2_CLOUD=1
 # (reserved for the formal RL phase): tools/lane-remote.sh ships the caller's checkout (@work), runs
 # the command in the caller's cwd under the box's own lane (SP2_LANE_CPU: a slot a vCPU), streams the
 # log, copies back what the job wrote. Here even with SP2_CLOUD=1: SP2_LOCAL=1 (set it on an RTF /
@@ -155,6 +156,7 @@ guard_up() {  # one guard: started in its own session (the caller's process grou
 }
 [ "${1:-}" != --guard ] || { guard; exit 0; }
 [ "${1:-}" != --memguard ] || { [ -z "$memacc" ] || memguard; exit 0; }  # (nothing to watch on the AWS box: a no-op, not usage)
+room=; [ "${1:-}" != --room ] || { room=1; shift; }  # --room [-m GB] <n>: would it be admitted now? One line, nothing started (room_report, tools/lane-mem.sh; tools/run.sh)
 
 if [ -n "${SP2_LANE_GB:-}" ]; then
   gb=$SP2_LANE_GB
@@ -168,8 +170,8 @@ if [ "${1:-}" = -m ]; then [ $# -ge 2 ] || usage; gb=$2 gb_set=$2; shift 2; fi
 case $gb in '' | *[!0-9.]* | .*) usage ;; esac
 case ${1:-} in '' | *[!0-9]* | 0*) usage ;; esac
 p=$1; shift
-[ $# -gt 0 ] || usage
-if [ -n "${SP2_CLOUD:-}" ] && [ -z "${SP2_LOCAL:-}" ] && [ -z "${SP2_ON_BOX:-}" ]; then  # opt-in: the warm AWS box (tools/lane-remote.sh)
+[ $# -gt 0 ] || [ -n "$room" ] || usage
+if [ -z "$room" ] && [ -n "${SP2_CLOUD:-}" ] && [ -z "${SP2_LOCAL:-}" ] && [ -z "${SP2_ON_BOX:-}" ]; then  # opt-in: the warm AWS box (tools/lane-remote.sh)
   fb=$(mktemp "${TMPDIR:-/tmp}/sp2-lane-fb.XXXXXX")
   SP2_FWD_GB=$gb_set bash "$(dirname "$0")/lane-remote.sh" "$fb" "$p" "$@" &  # (a -m given is the job's own figure; else the box measures)
   rp=$!
@@ -224,6 +226,7 @@ memok() {  # the real-memory gate: available less what the running jobs have yet
   avail=$(plat_availgb) swapping=$(plat_swapping)
   [ "$swapping" = 0 ] && awk -v a="$avail" -v u="$unreal" -v n="$n" -v f="$floor" 'BEGIN { exit !(a - u - n / 2 >= f) }'
 }
+[ -z "$room" ] || { [ -n "$memacc" ] || usage; room_report; exit 0; }  # (the AWS box's lane counts its own RAM: no verdict from here)
 
 # The job as lockf runs it: its own exit status 75 (lockf's "held") becomes 1.
 set -- nice -n 10 env SP2_WORKERS="$p" SP2_LANE_GRANT=1 sh -c '"$@"; r=$?; [ $r -ne 75 ] || r=1; exit $r' lane "$@"
