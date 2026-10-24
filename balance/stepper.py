@@ -56,7 +56,7 @@ S, S_STOP, S_POST, RESUME, CBID, FORCE = range(6)
 
 
 @numba.njit(nogil=True, cache=True)
-def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, tstep, grav, G, H, B, HB, PXG, PXB, hits, fb, push,
+def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, cdim, tstep, grav, G, H, B, HB, PXG, PXB, hits, fb, push,
           wrench, X, T, E, F, I, rxf, rxi, qf, qi, P,
           bf, bk, bi, bs, DF, DI, BI, PL, KF, WR, LG, SDF, SDI, SBS, TF, TI, TN, TX, TB, FB, LK, U, DR, UR, RI, alpha, load, passive, L, C, gated, margin, margin0, thr, shut, p1, p2, pg, geom, gr,
           gj, gv, jt, ja, qprev, dist, acc, gstate, due, turn, shift, Dg, stats, qacc, MI, MF, MV, MA, MW):
@@ -73,7 +73,7 @@ def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, tste
             MI[MR.FLUSH] = 0
             if MI[MR.J] and MI[MR.COARSE] and C[RESUME] < 0:
                 span = MR.close(MI, MV, MW, ctrl, qfrc, xfrc[H[PLATE]], E, xmat[H[PLATE]], grav, dof, dt)
-                MR.physics(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, tstep, grav, dt, H[BALL],
+                MR.physics(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, cdim, tstep, grav, dt, H[BALL],
                            G[RATIO], B, HB, PXG, PXB, hits, fb, push, gated, margin, margin0, thr, shut, p1, p2, pg, geom,
                            gr, gj, gv, jt, ja, qprev, dist, acc, gstate, due, turn, shift, Dg, stats, qacc, MI, MF, MV, MA,
                            MW, xfrc[H[PLATE]], adr, dof, s, span, True)
@@ -126,7 +126,7 @@ def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, tste
             MR.load(MW, E, external.total(s, X, T, xmat[H[PLATE]], wrench, grav, E, dt), grav, xmat[H[PLATE]])
             if MR.tick(MI, MF, MV, MA, MW, alpha, passive, G[J0], G[RATIO], G[EFF], dt):
                 span = MR.close(MI, MV, MW, ctrl, qfrc, xfrc[H[PLATE]], E, xmat[H[PLATE]], grav, dof, dt)
-                MR.physics(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, tstep, grav, dt, H[BALL],
+                MR.physics(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, cdim, tstep, grav, dt, H[BALL],
                            G[RATIO], B, HB, PXG, PXB, hits, fb, push, gated, margin, margin0, thr, shut, p1, p2, pg, geom,
                            gr, gj, gv, jt, ja, qprev, dist, acc, gstate, due, turn, shift, Dg, stats, qacc, MI, MF, MV, MA,
                            MW, xfrc[H[PLATE]], adr, dof, s, span, True)
@@ -142,7 +142,7 @@ def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, tste
             if anyp:
                 for i in range(n):
                     qfrc[H[ADR + n + i]] += passive[i] * G[RATIO] / G[EFF]
-            MR.physics(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, tstep, grav, dt, H[BALL], G[RATIO],
+            MR.physics(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, cdim, tstep, grav, dt, H[BALL], G[RATIO],
                        B, HB, PXG, PXB, hits, fb, push, gated, margin, margin0, thr, shut, p1, p2, pg, geom, gr, gj, gv, jt,
                        ja, qprev, dist, acc, gstate, due, turn, shift, Dg, stats, qacc, MI, MF, MV, MA, MW, xfrc[H[PLATE]],
                        adr, dof, s, dt, False)
@@ -188,7 +188,8 @@ class Stepper:
                           float)
         self.H = np.array([bool(drag), plant._plate, *plant.a_adr, *plant.a_dof], np.int64)
         self.B, self.HB = plant.ball_consts()
-        self.fb = np.zeros(9)  # the air's force (0:3), the ball's velocity before the step (3:6), a sub-step's air (6:9)
+        self.fb = np.zeros(15)  # the air's force (0:3), the ball's velocity before the step (3:6), a sub-step's air (6:9),
+        #   an impact's wrench on the plate (9:15, balance/impact.py)
         self.passive = np.zeros(n)
         self.mr = Macro(n, macro, float(m.actuator_gear[0, 0]), m.opt.timestep)  # balance/macro.py
         self.L, self.C = np.full(13, np.inf), np.array([0, 0, BIG, -1, 0, 0], np.int64)
@@ -216,7 +217,7 @@ class Stepper:
         self._gate = (True, *self.gate.arrays()) if self.gate else (False, *Gate.none())
         self.md = (m._address, d._address)
         self.views = (d.qpos, d.qvel, d.ctrl, d.qfrc_applied, d.xfrc_applied, d.xpos, d.xmat, m.geom_solref, m.geom_contype,
-                      m.body_contype, timestep(m), m.opt.gravity)
+                      m.body_contype, m.geom_condim, timestep(m), m.opt.gravity)
         self._qacc = d.qacc
 
     def __getstate__(self) -> dict:

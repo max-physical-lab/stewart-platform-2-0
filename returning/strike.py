@@ -56,7 +56,7 @@ def nominal(ball: Ball) -> Law:
 
 
 ROOT = Path(__file__).resolve().parent.parent
-PLANT = ("web/assets/stewart.xml", "twin/materials.json", "balance/ball.py", "balance/hit.py")  # what the law is of
+PLANT = ("web/assets/stewart.xml", "twin/materials.json", "balance/ball.py", "balance/hit.py", "balance/impact.py")  # the law's
 # The parts' contact proxies are not the law's: the strike is on the plate (geom "plate"), and every collision rebuild
 # moved them (three refits in a row changed the hash alone, |Δe|/e < 1e-13), so the warning came at every start. Left
 # out: the proxies (px_* meshes, geoms; contype DYN, colliding with each other: twin/proxies.py), any <pair>, the
