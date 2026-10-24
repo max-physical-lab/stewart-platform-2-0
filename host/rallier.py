@@ -11,8 +11,9 @@ Return (host/returner.py) with the rally's pieces:
 - e_w learned: `ew_frames` frames after each wall bounce the filter's velocity, flown back to the bounce, over the
   one it had before gives an observation of e_w (σ `ew_obs`), averaged with the prior (the setup's, σ `ew_prior`);
   the planner and the filter take it;
-- recovery (`fallback`): when the rally's strike does not plan, rally/plan.py Dribble — a soft hit straight up
-  onto the plate's center (no wall) — buys a period; the next ball comes down vertically, as the serve's.
+- recovery (`fallback`): when the rally's strike does not plan, or plans a contact `recenter` mm or more off the
+  plate's center, rally/plan.py Dribble — a soft hit straight up onto the plate's center (no wall) — buys a period;
+  the next ball comes down vertically, as the serve's.
 The loop never ends; a ball gone (unseen for the filter's `lost` s with the plan done) is waited for again, as Return.
 The serve: a ball dropped onto the plate (rally/trial.py) is planned as any incoming ball.
 """
@@ -53,6 +54,8 @@ class RallySpec(ReturnSpec):
     ew_frames: int = 12
     fallback: bool = True
     fallback_lead: float = 0.2  # s: the recovery is planned only when the ball is this close to the strike's band
+    recenter: float = 70.0  # mm: a rally strike planned this far off the plate's center gives way to the dribble's (from
+    # the basin's edge, ~100 mm, the strike plans but sends the ball low: the cascade that ended the bench's rallies)
 
 
 RSPEC = RallySpec()
@@ -149,22 +152,34 @@ class Rally(Return):
         before = self.pending
         super()._plan(now)
         if self.pending is not before and self.pending is not None:
-            self.pending[2].kind = "rally"  # pyright: ignore[reportAttributeAccessIssue]
-        if not self.spec.fallback or self.stats["failed"] == failed or self.pending is not before:
+            new = self.pending
+            new[2].kind = "rally"  # pyright: ignore[reportAttributeAccessIssue]
+            if self.spec.fallback and np.hypot(*(new[2].C[:2] - self.target[:2])) >= self.spec.recenter:
+                self.pending, self.last = before, -np.inf  # (set aside: the dribble planned from the same start)
+                if not self._dribble(now, before):
+                    self.pending = new  # (no dribble: the rally's kept)
+            return
+        if not self.spec.fallback or self.stats["failed"] == failed:
             return
         planned = self.pending[2] if self.pending else self.strike
         if planned is not None and self.phase == self.flight.resets:
             return  # (this flight has a plan: kept)
         if not est["ok"] or self._lead(est) > self.spec.fallback_lead:
             return  # (the rally's own plan may still come with the next frames)
+        self._dribble(now, before)
+
+    def _dribble(self, now: float, before) -> bool:
+        """Return's _plan with the dribble's planner; whether it planned (its strike tagged, the count kept)."""
         main, self.planner = self.planner, self.dribble
         try:
             super()._plan(now)
         finally:
             self.planner = main
-        if self.pending is not before and self.pending is not None:
-            self.pending[2].kind = "dribble"  # pyright: ignore[reportAttributeAccessIssue]
-            self.stats["fallback"] = self.stats.get("fallback", 0) + 1  # (off the tick: the worker's own counts, COUNTS)
+        if self.pending is before or self.pending is None:
+            return False
+        self.pending[2].kind = "dribble"  # pyright: ignore[reportAttributeAccessIssue]
+        self.stats["fallback"] = self.stats.get("fallback", 0) + 1  # (off the tick: the worker's own counts, COUNTS)
+        return True
 
     def _lead(self, est) -> float:
         """s until the estimated ball comes down into the strike's band (its center 80 mm over the contact): inf rising."""
