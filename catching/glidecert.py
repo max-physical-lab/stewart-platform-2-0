@@ -65,7 +65,7 @@ class GlideCert:
         ts = np.arange(t, max(gx.t, gy.t, self.glide.t) + full / RATE + 2 * DT, DT)  # (on until the cap is back to full)
         X, Y, Z = vec(gx, ts), vec(gy, ts), vec(self.glide, ts)
         base = np.column_stack([X[0], Y[0], Z[0], np.zeros((len(ts), 3))])
-        home = at_home(base)
+        home = np.atleast_1d(at_home(base))
         k = round(HOME_HOLD / DT)
         held = np.array([home[max(0, i - k):i + 1].all() for i in range(len(home))])  # (arrived HOME_HOLD ago)
         c = under(np.where(held, full, self._levels(base)), RATE * DT)  # (home.balance's: Balance's cap, ramped in)
