@@ -27,6 +27,9 @@ import numpy as np
 from .catchthrow import STAGES, Throws
 
 VH = (0.0, 250.0, 750.0, 1e9)  # vh buckets (mm/s) of the curve
+SEAT_R = 120.0  # mm: a pure arm's episode ends with the ball at rest anywhere Balance takes it over (Catch's own hand-off is "on the
+# plate, slow", not "centred": Balance centres it after). Under trial.py's 5 mm rest the pure arm must also balance: the planner's BC
+# student caught the drop-low throws (93 % still on the plate at the end) but centred 7 %
 
 
 def make_res(seed: int = 0, n: int = 16, stage: int = 3, **kw):
@@ -44,7 +47,7 @@ def make_env(a):
     from .catchenv import CatchEnv
     from .catchobs import ACTOR
 
-    env = CatchEnv(num_envs=a.envs, nthread=a.threads, seed=a.seed, throws=Throws(stage=a.stage, auto=False))
+    env = CatchEnv(num_envs=a.envs, nthread=a.threads, seed=a.seed, throws=Throws(stage=a.stage, auto=False), capture_r=a.capture_r)
     env.n_actor = ACTOR
     return env
 
@@ -116,6 +119,7 @@ def main(argv=None) -> None:
     ap.add_argument("--vf", type=int, nargs="+", default=[256, 256])
     ap.add_argument("--bc", type=Path, default=None, help="B: rl/catchbc.py weights")
     ap.add_argument("--res", choices=("rate", "ema"), default="rate", help="R: the residual's family (rl/catchres.py next_d)")
+    ap.add_argument("--capture-r", type=float, default=SEAT_R, help="S/B: the capture's radius about the target (mm; rl/catchenv.py)")
     ap.add_argument("--save-every", type=float, default=1e5)
     ap.add_argument("-o", "--out", type=Path, required=True)
     a = ap.parse_args(argv)

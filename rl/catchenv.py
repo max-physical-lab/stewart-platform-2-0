@@ -68,7 +68,7 @@ class CatchEnv(gym.vector.VectorEnv):
 
     def __init__(self, num_envs: int = 64, law: dict | None = None, dr: DRSpec = CATCH_DR, seed: int = 0, nthread: int = 1,
                  episode_s: float = EPISODE, throws=None, policy_hz: int = POLICY_HZ, hold: str = "foh", limits: str = "terminate", action: str = "rate",
-                 shield: Shield | None = None, substeps: int = SUBSTEPS, alive: float = 0.0, leak: float = LEAK, capture: bool = True, penalty: float = 0.0):
+                 shield: Shield | None = None, substeps: int = SUBSTEPS, alive: float = 0.0, leak: float = LEAK, capture: bool = True, penalty: float = 0.0, capture_r: float = REST_R):
         import numba
 
         self.law = lw = L.load() if law is None else law
@@ -81,7 +81,7 @@ class CatchEnv(gym.vector.VectorEnv):
         self.hz, self.foh, self.limits = policy_hz, {"zoh": False, "foh": True}[hold], limits
         if action not in ("pose", "rate"):
             raise ValueError(f"action {action!r}: pose or rate")
-        self.action, self.alive, self.leak, self.capture = action, alive / int(round(episode_s * policy_hz)), leak, capture
+        self.action, self.alive, self.leak, self.capture, self.capture_r = action, alive / int(round(episode_s * policy_hz)), leak, capture, capture_r  # capture_r: the rest's radius about the target (REST_R; a pure arm hands off anywhere Balance takes it: rl/catchtrain.py)
         self.pen = penalty  # × SMOOTH and CLIP
         self.steps_max = int(round(episode_s * policy_hz))
         numba.set_num_threads(max(1, min(nthread, numba.config.NUMBA_NUM_THREADS)))  # pyright: ignore[reportPrivateImportUsage, reportAttributeAccessIssue]
@@ -261,7 +261,7 @@ class CatchEnv(gym.vector.VectorEnv):
         end = self.steps >= self.steps_max
         v = np.linalg.norm(pos - self.prev_pos, axis=1) * self.hz  # mm/s on the plate over the step
         self.vring[:, :-1], self.vring[:, -1] = self.vring[:, 1:], v
-        near = np.hypot(pos[:, 0] - self.target[0], pos[:, 1] - self.target[1]) < REST_R
+        near = np.hypot(pos[:, 0] - self.target[0], pos[:, 1] - self.target[1]) < self.capture_r
         still = (gap < REST_GAP) & (gap > -5.0) & near & (self.vring.mean(1) < REST_V)  # catching/trial.py quality's `still`
         self.rest = np.where(still, self.rest + 1.0 / self.hz, 0.0)
         caught = (self.rest >= CAPTURE_S) & ~broke & self.capture  # at rest on the plate: the episode ends here, the LQR's from now on
