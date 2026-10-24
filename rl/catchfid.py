@@ -157,6 +157,8 @@ def main(argv=None) -> None:
     c.add_argument("env", type=Path)
     c.add_argument("plant2", type=Path, nargs="?")
     x = ap.parse_args(argv)
+    if x.cmd != "report":
+        x.o.parent.mkdir(parents=True, exist_ok=True)
     if x.cmd == "plant":
         todo = rows(x.balls, x.vh, x.n, x.seed, x.reseed)
         with ProcessPoolExecutor(x.j) as ex:

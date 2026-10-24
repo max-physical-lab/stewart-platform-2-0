@@ -14,7 +14,8 @@ actions raise. No rate limit, no slew: the drive model is the limit, and its lim
 cap) end the episode when the plant's catching/trial.py would call the catch lost (`limits`).
 Episode: the ball let go at the throw's start (rl/catchthrow.py), the plate waiting at WAIT (its hidden level error on
 top), EPISODE s. Reward: 1 when it ends with the ball on the plate (the plant's `lost`: not past the rim, not under the
-plate, no limit broken), minus SMOOTH·mean(Δa²) and CLIP·(the shield's moves): nothing else. A lost ball or a broken limit
+plate, no limit broken), plus `alive`/steps for each step the ball is still in play (default 0: the bare terminal reward gives an
+exploring policy nothing to follow when its noise alone drops the ball: rl/catchsmoke.py), minus SMOOTH·mean(Δa²) and CLIP·(the shield's moves): nothing else. A lost ball or a broken limit
 ends the episode (terminated, reward 0). Observation: rl/catchobs.py (actor, then critic).
 """
 
@@ -57,7 +58,7 @@ class CatchEnv(gym.vector.VectorEnv):
 
     def __init__(self, num_envs: int = 64, law: dict | None = None, dr: DRSpec = DRSpec(), seed: int = 0, nthread: int = 1,
                  episode_s: float = EPISODE, throws=None, policy_hz: int = POLICY_HZ, hold: str = "foh", limits: str = "terminate", action: str = "rate",
-                 shield: Shield | None = None, substeps: int = SUBSTEPS):
+                 shield: Shield | None = None, substeps: int = SUBSTEPS, alive: float = 0.0):
         import numba
 
         self.law = lw = L.load() if law is None else law
@@ -70,7 +71,7 @@ class CatchEnv(gym.vector.VectorEnv):
         self.hz, self.foh, self.limits = policy_hz, {"zoh": False, "foh": True}[hold], limits
         if action not in ("pose", "rate"):
             raise ValueError(f"action {action!r}: pose or rate")
-        self.action = action
+        self.action, self.alive = action, alive / int(round(episode_s * policy_hz))
         self.steps_max = int(round(episode_s * policy_hz))
         numba.set_num_threads(max(1, min(nthread, numba.config.NUMBA_NUM_THREADS)))  # pyright: ignore[reportPrivateImportUsage, reportAttributeAccessIssue]
         self.world = World(lw, B, balls=BALLS, substeps=substeps)
@@ -238,7 +239,7 @@ class CatchEnv(gym.vector.VectorEnv):
         end = self.steps >= self.steps_max
         won = end & ~gone & ~broke & (r <= self.R) & (gap >= -5.0)
         done = gone | broke | end
-        rew = won.astype(float) - SMOOTH * (da ** 2).mean(1) - CLIP * clip / self.per
+        rew = won.astype(float) + self.alive * ~(gone | broke) - SMOOTH * (da ** 2).mean(1) - CLIP * clip / self.per
         self.ret += rew
         obs = self._obs(np.arange(B), pos)
         self.prev_pos = pos
