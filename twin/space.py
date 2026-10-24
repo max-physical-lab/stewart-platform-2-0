@@ -25,6 +25,7 @@ A stop is the violation that ends a walk (space/kinematic.py), with
 from __future__ import annotations
 
 import json
+import os
 import threading
 from dataclasses import dataclass
 
@@ -74,7 +75,11 @@ class Engine:
             require(scene, CLEAR)
         except ValueError as e:  # stale tables
             raise SpaceError(str(e)) from None
-        self.space = _Space(scene.rig, Collider(scene), limits, err=ERR)
+        if os.environ.get("SP2_WHATIF"):  # a geometry what-if (design/clampwhat.py variant): never the machine's verdicts
+            from design.clampwhat import build  # noqa: PLC0415
+            self.space = build(os.environ["SP2_WHATIF"])[0]
+        else:
+            self.space = _Space(scene.rig, Collider(scene), limits, err=ERR)
         self.signature = space_signature(scene.rig, scene.catalog, file, CLEAR, ERR)
         self.margin, self.err = CLEAR, dict(ERR)
         self.lock = threading.Lock()
