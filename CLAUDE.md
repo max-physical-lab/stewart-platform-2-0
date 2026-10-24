@@ -56,7 +56,7 @@
 
 ## 運算資源
 
-- **oscar 與 felix 都是滿載、記憶體閘控的 lane**（使用者 2026-10-23：兩台可 24 h 全載，只要記憶體不爆）：載入模擬堆疊的 process（含單檔 pytest）一律 `sh tools/lane.sh <n> <指令>`，預設本機（槽 = 2·(RAM−4 GB)；可用記憶體 − n/2 GB ≥ 2 GB 才放行）。先 `sh tools/where.sh` 看哪台有空；felix 用 `sh tools/felix-run.sh [-m GB] <n> <ref> '<指令>' [路徑…]`（結果回 `design/out/felix/<短 ref>/`）。即時 `twin` 的家是 felix，現在停著。
+- **oscar 與 felix 都是滿載、記憶體閘控的 lane**（使用者 2026-10-23：兩台可 24 h 全載，只要記憶體不爆）：載入模擬堆疊的 process（含單檔 pytest）一律 `sh tools/run.sh [-m GB] [-i 輸入] [-o 輸出] <n> <指令>`（參數同 `lane.sh`；本機放得下就是 lane.sh，否則自動送到放得下的那台 [已推的 commit、乾淨樹]，兩台都滿就排在要等的 GB 較少的那台；`--dry` 只印去處；槽 = 2·(RAM−4 GB)，可用記憶體 − n/2 GB ≥ 2 GB 才放行）；`tools/lane.sh` 仍是只排本機、`tools/felix-run.sh` 仍是手動指定 felix，`sh tools/where.sh` 看兩台。即時 `twin` 的家是 felix，現在停著。
 - **雲端預設不用**，留給正式 RL 階段（使用者 2026-10-23）：要用才設 `SP2_CLOUD=1`（lane／test:changed）或直接 `cloud-run.sh`／`cloud-batch.sh`；預算是**總花費**的手動上限（`sh tools/cloud-budget.sh` 查／`set`／`refresh`），不要預先開箱。
 - 計時：`SP2_LOCAL=1 sh tools/rtf.sh <cmd>`（等安靜機器）；小改動的速度 A/B 用 `host.perfab`，動作空間（FAST 牆、網格測試）的 A/B 與判定雜湊用 `space.wallab`。
 - **Agent 與 session 不准停／終止 lane 箱**（不跑 `cloud-up.sh --down|--terminate|--force`、不直接 aws stop/terminate）：只有閒置看門狗與 `cloud-batch run` 的收尾能停；停著的 lane 箱由 lane／batch 自動開回來，不另開新箱（細節〈箱子的生命週期〉）。
@@ -101,6 +101,7 @@
 - numba 核心不用 `@`、不在迴圈配置小陣列；coal 不釋放 GIL，平行用行程；核心模組先呼叫 `fresh(__file__)`（`source/jitcache.py`）。
 - 改寫判定鏈成 numba 時，連加法的結合順序都照抄。
 - 重現 numpy 的位元要照 numpy 實際的做法（fma 鏈、跨步 view、sincos 併呼叫）不是照字面。
+- `CrankIK.forward` 的 chord 讓結果在 tol 內依呼叫歷史而變：要跨行程逐位元一致（tick 對 worker）用 `chord=False`（[#](docs/pitfalls.md#fk-chord-history)）。
 
 **[MuJoCo 與 plant](docs/pitfalls.md#mujoco)**
 - 物理模型不含 visual meshes：group 2 幾何從 `plant.visual` 拿，別加回。
@@ -140,6 +141,7 @@ CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（假設 ±25
 | [`docs/catching.md`](docs/catching.md) | Catch 模式 |
 | [`docs/catching-frontier.md`](docs/catching-frontier.md) | Catch 的前緣：可接集合、綁住它的（水平誤差、飽和）、側滑與轉向、配對 Monte Carlo 的數字 |
 | [`docs/return.md`](docs/return.md) | Return 模式：撞擊律、打擊面、規劃器 |
+| [`docs/rally.md`](docs/rally.md) | Wall rally：網球對牆連續擊球——牆的事件映射、週期軌道與 deadbeat、牆位篩選、閉環 Monte Carlo、敏感度與需要的校準 |
 | [`docs/rl.md`](docs/rl.md) | RL 第一輪（Balance）結論：為何不贏 LQR、傾斜上限與安全餘量、可重用的驅動模型／oracle／基準 |
 | [`docs/impulse-singularity.md`](docs/impulse-singularity.md) | 錘擊響應、驅動器模態、失效門檻、Type-2 奇異地圖與建議的條件邊際 |
 | [`docs/workflow.md`](docs/workflow.md) | 指令全說明、合併閘、預覽、CAD 更新 |

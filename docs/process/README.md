@@ -344,3 +344,6 @@
 | 384 | ![](384-proxy-motor-block-slot.jpg) | leg 0 在 roll −35° 極值（j13 動作空間）：motor_block（藍）兩端牆沿 A 伸出 ~12 mm，中段只到 x≈68，桿（紅）從兩牆之間的槽穿過；整塊一個 hull（虛線）填滿此槽，★ 處 px_rod0×px_motor_block0 重疊 1.26 mm，網格實距 2.0 mm（hull 面離 block 網格 6.6 mm）。修法：motor_block 沿 A 依台階切 10 片（同 4c93b06 的 rod_yoke）。 |
 | 385 | ![](385-legs-crossed-overview.jpg) | 使用者回報「兩隻腳在上面交叉」：即時分身（冷開機、斷電，使用者以 60 N 拖平台數秒）的 plant 關節（`twin.simFrame`，無 IK），leg 4 紅、leg 5 藍：兩腿的連桿交叉、上萬向節疊在一起。精確網格（`space/trajectory.py` Walker）：曲柄、曲柄叉、連桿、端板、rod_yoke clamp_a 全部 d = 0；這些代理對都沒宣告（`balance/contacts.py` 只宣告放開掃描見過的對）。 |
 | 386 | ![](386-legs-crossed-crank-yokes.jpg) | 同一狀態近看兩腿的曲柄叉：紅藍同佔一處（互穿），連桿從對方的叉中穿過。 |
+| 391 | ![](391-rally-ball-rising-to-wall.jpg) | Wall rally 回放（`rally/record.py` → `/replay.html?run=tennis-rally`，D 0.30 m、H 0.8 m、方位 270°，8 擊到上限）：網球剛被擊出、往牆上升；牆是半透明面（`run.wall`），右側的球高曲線每 0.77 s 一個週期。 |
+| 392 | ![](392-rally-ball-at-wall.jpg) | 同一回放，側視：球在牆面瞄準高度附近（擊出後 ~0.33 s 撞牆），板維持 9.3° 打擊傾角回 home。 |
+| 393 | ![](393-rally-strike.jpg) | 俯視擊球瞬間：球落回板心附近（下一次接觸偏差 rms 16 mm），陡下降讓整段牆→板在板下相機的視錐內。 |

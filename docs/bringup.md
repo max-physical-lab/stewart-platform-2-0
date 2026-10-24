@@ -152,6 +152,21 @@ The strike regime cannot see μ (above); slow oblique impacts can. The plant's i
 | Accept | Δv_t residual ≤ 3 % of v_t; e_x CI ±0.05, μ CI ±10 %; the spin check within 10 % of ω·r = Δv_t / k (else the rigid-ball map is the wrong model: say so) |
 | Safety | as §5: plate held at home, a net |
 
+### 5.2 Wall rally: the tennis ball and the wall ([`rally.md`](rally.md))
+
+Every value below is a literature placeholder today (`balance/ball.py` tennis, `balance/wall.py` Wall); the rally's
+tolerances are in rally.md §4. The wall is setup, not hardware: measured once where it stands.
+
+| Quantity | Placeholder | How | Sets |
+|---|---|---|---|
+| tennis e(v_n) on the PMMA plate | 0.75 (ITF drop on concrete); plant fit 0.76 at 2–10 m/s | §5 with the tennis ball (drops 0.05–1 m, ≥ 72) | `restitution`, `returning/law.json` tennis |
+| tennis μ, e_x on the plate (felt) | 0.5, 0 | §5.1 with the tennis ball | `mu`, `ex` |
+| tennis contact time | ~5 ms at 10 m/s (Hertz-scaled; `contact_w` 400 rad/s) | a 1 kHz camera or the drives' current spike width at a drop | `tau`, `tau_v`, `contact_w` |
+| tennis drag C_d | 0.55 | §5's arcs over ≥ 1 m of flight, the fit with C_d free | `cd` |
+| the wall's e_w | 0.75 | the rally's own frames: the host learns it per bounce (`host/rallier.py` `_ew`, σ 0.03 per bounce) — read its log after 20 bounces; or throws at the wall filmed at 240 fps | `Wall.e` (the setup's prior) |
+| the wall's μ_w, e_x | 0.6, 0 | oblique throws at the wall at 10–70°, as §5.1 | `Wall.mu`, `Wall.ex` |
+| the wall's distance D and azimuth | 0.30 m, 270° | tape from the plate's centre to the face, ±5 mm; the azimuth from the camera's +x | `rally/bench.py` D, AZ |
+
 ## 6. Sim-vs-real validation suite
 
 **One command**, on the sim today and on the machine the day it exists:

@@ -11,8 +11,9 @@
 #    slots plus SP2_LANE_RAMP_PCT % of them (50, at least one slot: the incident's overshoot was 32 %), so a second job does not join while
 #    the first still grows into what it asked for. `over` = the slots charged beyond the declared ones (off the free slots); `unreal` = the GB
 #    the jobs are charged but do not hold yet (off the available memory: plat_availgb already counts what they hold, not what they will).
-#    RSS sums shared pages once a process: it over-counts, the safe direction; pages compressed or swapped leave RSS, which is what
-#    the watchdog is for. The scan and the registration of an admitted job are one critical section (tools/lane.sh, admit.lock).
+#    RSS sums shared pages once a process: it over-counts, the safe direction. On macOS `ps rss` leaves out the compressed pages (posecheck
+#    workers: 1.5 GB footprint, 1.3 GB of it compressed, RSS lower), so a process is charged max(its RSS, its phys_footprint): plat_footprint
+#    (top's MEM, one call ~0.4 s for all, cached 5 s in foot_snap); Linux and the watchdog's fault-back arithmetic (plat_tree_rss) stay RSS. The scan and the registration of an admitted job are one critical section (tools/lane.sh, admit.lock).
 # 2. A watchdog (`lane.sh --memguard`, one per lane, its own session, started by any job or waiter like the guard, gone
 #    SP2_LANE_WATCH_IDLE_S s after the lane empties). Every SP2_LANE_WATCH_TICK s (10) it reads the available memory, the swap-out rate
 #    (plat_swapping) and the swap used (plat_swapused). When the available is under the floor, or the machine pages, or the swap grew
@@ -34,14 +35,25 @@ job_del() {  # the entry goes; a record of a stop of this job (its processes are
   rm -f "$jobs/$$" "$jobs/.$$"
   [ ! -e "$paused/$$" ] || job_resume "$$"
 }
+foot_snap() {  # plat_footprint, kept SP2_LANE_FOOT_TTL_S s (5) in $dir/foot.snap: every waiter scans every 2 s and top takes 0.4 s; nothing off macOS
+  [ -n "${SP2_PLAT_FOOT_FILE:-}" ] && { plat_footprint; return 0; }  # tests: the file itself, at each call
+  [ "$(plat_os)" = darwin ] || return 0
+  _f="$dir/foot.snap"
+  if [ "$(awk -v n="$(plat_now)" -v m="$(plat_mtime "$_f")" -v t="${SP2_LANE_FOOT_TTL_S:-5}" 'BEGIN { print (n - m < t) ? 1 : 0 }')" = 0 ]; then
+    plat_footprint >"$_f.$$" && mv -f "$_f.$$" "$_f"
+  fi
+  cat "$_f" 2>/dev/null || :
+}
 jobs_snap() {  # "lane-pid slots admitted tree-rss-kb" of the live jobs, oldest first; ONE ps whatever the job count; a dead or recycled pid's entry is dropped
   _j=$(for _f in "$jobs"/*; do [ -e "$_f" ] || continue; _s= _t= _st=; read -r _s _t _st <"$_f"; echo "J ${_f##*/} ${_s:-0} ${_t:-0} ${_st:--}"; done)
   [ -n "$_j" ] || return 0
-  { echo "$_j"; [ -z "${SP2_PLAT_RSS_FILE:-}" ] || [ ! -r "$SP2_PLAT_RSS_FILE" ] || sed 's/^/O /' "$SP2_PLAT_RSS_FILE"; plat_procsnap | sed 's/^/P /'; } | awk '
+  { echo "$_j"; [ -z "${SP2_PLAT_RSS_FILE:-}" ] || [ ! -r "$SP2_PLAT_RSS_FILE" ] || sed 's/^/O /' "$SP2_PLAT_RSS_FILE"; foot_snap | sed 's/^/F /'; plat_procsnap | sed 's/^/P /'; } | awk '
     $1 == "J" { jp[++nj] = $2; js[$2] = $3; jt[$2] = $4; jst[$2] = $5; next }
     $1 == "O" { ov[$2] = $3; next }  # tests: the RSS of a pid as given (SP2_PLAT_RSS_FILE)
+    $1 == "F" { fp[$2] = $3; next }  # phys_footprint (macOS): resident + compressed pages
     $1 == "P" { start[$2] = $5; kid[$3] = kid[$3] " " $2; rss[$2] = $4 }
-    END { for (j = 1; j <= nj; j++) { p = jp[j]
+    END { for (p in fp) if ((p in rss) && fp[p] > rss[p]) rss[p] = fp[p]  # a process is charged the larger of its two sizes
+      for (j = 1; j <= nj; j++) { p = jp[j]
         if (!(p in start) || start[p] != jst[p]) { print "dead", p; continue }
         if (p in ov) k = ov[p]
         else { k = rss[p]; q[0] = p; h = 0; t = 1; split("", seen); seen[p] = 1  # seen: a pid-reuse cycle in a non-atomic /proc scan must not loop
@@ -146,4 +158,22 @@ memguard_up() {  # one watchdog: in its own session, like guard_up
   lockf -k -s -t 0 "$dir/memguard.lock" true || return 0
   (perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' lockf -k -s -t 0 "$dir/memguard.lock" sh "$0" --memguard \
     </dev/null >/dev/null 2>&1 &)
+}
+
+# `lane.sh --room [-m GB] <n>`: would a job of n processes be admitted NOW? The admission's own reads (scan, ahead, memok: the spare slots, the oldest
+# waiter's need, available − unreal − n/2 against the floor), a verdict, nothing started and no lock taken. tools/run.sh asks both Macs (this file
+# goes to the other one over ssh beside lane.sh and plat.sh) and puts the job where it fits. One line:
+#   room <fit 0|1> <score> <processes> <GB> <slots n> <slots N> <spare> <queued slots> <unreal GB> <avail GB> <swapping 0|1>
+# score = 0 when it fits, else the GB that must still be freed before it would: the larger of the slots short (n + every live waiter's slots − spare, in
+# GB) and the memory short (floor + n/2 + unreal − available; a paging machine counts as having none), at least 0.1: what run.sh compares.
+room_report() {
+  scan; _s1=$spare; sleep 0.2; scan  # (a slot the guard or a waiter probes at that instant reads held: twice, the larger)
+  [ "$spare" -ge "$_s1" ] || spare=$_s1
+  _ahead=$(ahead) _q=0
+  for _t in $(ls "$dir/queue" 2>/dev/null); do _w=${_t#*-}; ! kill -0 "${_w%-*}" 2>/dev/null || _q=$((_q + ${_t##*-})); done
+  _ok=0; memok && _ok=1
+  _fit=0; [ "$spare" -ge $((n + _ahead)) ] && [ $_ok -eq 1 ] && _fit=1
+  echo "room $_fit $(awk -v f=$_fit -v n="$n" -v sp="$spare" -v q="$_q" -v u="$unreal" -v a="$avail" -v fl="$floor" -v s="$swapping" 'BEGIN {
+    sd = (n + q - sp) / 2; md = fl + n / 2 + u - a; if (s == 1 && md < fl + n / 2) md = fl + n / 2
+    sc = (sd > md) ? sd : md; if (sc < 0.1) sc = 0.1; printf "%.1f", f ? 0 : sc }') $p $gb $n $N $spare $_q $unreal $avail $swapping"
 }

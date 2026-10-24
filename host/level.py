@@ -88,7 +88,9 @@ class Level:
     def normal(self, pose, d, trim) -> np.ndarray:
         """The plate's true normal commanded `pose` with zero error d (deg) and the host's `trim` (crank rad)."""
         q = self.ik.solve(pose, self.q0) + self.zero(d) - (0.0 if trim is None else trim)
-        return pose_rotation(*self.ik.forward(q, np.asarray(pose, float))[3:])[:, 2]
+        # (Newton alone: the chord on the ik's last Jacobian moved the fit in the 10th digit between the tick's ik and
+        # the "calls" worker's copy, whose FK histories differ — tests/test_return_offtick.py)
+        return pose_rotation(*self.ik.forward(q, np.asarray(pose, float), chord=False)[3:])[:, 2]
 
     def new_throw(self) -> None:
         self.P = self.P + np.eye(2) * Q ** 2
