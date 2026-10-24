@@ -199,7 +199,8 @@ class Balancer:
         dt = 0.0 if self.t is None else t - self.t
         self.t = t
         s, a, ie, w, hold, pose = self.spec, np.empty(2), np.empty(2), np.empty(2), np.empty(1), np.empty(6)
-        ctlkernel.step(self.K, self.r, est["pos"], est["vel"], est["bias"], self.a, self.ie, self.w, self.hold, float(dt), float(self.k),
+        bias = est["bias"] if "load" not in est else est["bias"] + est["load"]  # a load that stays (balance/load.py)
+        ctlkernel.step(self.K, self.r, est["pos"], est["vel"], bias, self.a, self.ie, self.w, self.hold, float(dt), float(self.k),
                        float(self.a_cap), float(self.w_cap), float(s.i_band), float(s.i_speed), float(s.i_dwell), float(s.guard),
                        float(s.allow), float(s.lift), float(s.s_min), float(s.tilt_max), self.c, a, ie, w, hold, pose)
         self.a, self.ie, self.w, self.hold = a, ie, w, float(hold[0])
