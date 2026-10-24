@@ -136,7 +136,7 @@ def summary(rows: list[dict]) -> dict:
                 phases[key] = phases.get(key, 0) + 1
     return {"hits_checked": len(per), "violating_hits": sum(bool(d["violated"]) for d in per), "kinds": kinds,
             "phases": phases, "follow_err_deg": quantiles([d["follow_err_deg"] for d in per]),
-            "sat_ms": quantiles([d["sat_ms"] for d in per]),
+            "sat_ms": quantiles([d["sat_ms"] for d in per]), "over23_ms": quantiles([d["over23_ms"] for d in per]),
             "sat_share": float(np.mean([d["sat_ms"] > 0 for d in per])) if per else None,
             "rpm_max": quantiles([d["rpm_max"] for d in per]),
             "err_at": quantiles([d["err_at"] for d in per if d.get("err_at") is not None])}
