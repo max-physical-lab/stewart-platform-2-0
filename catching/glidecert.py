@@ -27,6 +27,8 @@ LEVELS = np.arange(1.0, 8.01, 1.0)  # deg: the tilt levels tried for each sample
 RATE = 60.0  # deg/s the glide's cap may change at most (J_GLIDE's tilt rate, catching/intercept.py: no step in a tick)
 DISK = 6  # points of the pivot's sideways sweep read (_levels)
 RISE_T = 0.08  # s the tick guard takes to let go of a clamp (its ceiling rises 1/RISE_T a second)
+HOME_HOLD = 0.03  # s the base has been at the home pose before the plan lets Balance's own cap in (the tick sees the base LAG, 5.5 ms, before the
+# setpoint the plan is read at: a ramp that started at the sample the base arrived was past g for 6 ticks, 0.4°)
 RISE_GAP = 0.05  # s without a guarded tick: the clamp's memory is gone
 
 
@@ -63,7 +65,10 @@ class GlideCert:
         ts = np.arange(t, max(gx.t, gy.t, self.glide.t) + full / RATE + 2 * DT, DT)  # (on until the cap is back to full)
         X, Y, Z = vec(gx, ts), vec(gy, ts), vec(self.glide, ts)
         base = np.column_stack([X[0], Y[0], Z[0], np.zeros((len(ts), 3))])
-        c = under(np.where(at_home(base), full, self._levels(base)), RATE * DT)  # (home.balance's: Balance's cap, ramped in)
+        home = at_home(base)
+        k = round(HOME_HOLD / DT)
+        held = np.array([home[max(0, i - k):i + 1].all() for i in range(len(home))])  # (arrived HOME_HOLD ago)
+        c = under(np.where(held, full, self._levels(base)), RATE * DT)  # (home.balance's: Balance's cap, ramped in)
         ff = np.degrees(np.arcsin(np.clip(np.hypot(X[2], Y[2]) / 9810.0, 0.0, 0.2)))
         scale = np.clip(c / np.maximum(ff, 1e-9), 0.0, 1.0)
         self.glide_cert = (ts, c - ff * scale, scale)
