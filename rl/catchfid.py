@@ -60,7 +60,7 @@ def env_chunk(args: tuple) -> list[dict]:
     n = len(cs)
     from catching.machine import wait_z
 
-    from .shield import Shield
+    from catching.shield import Shield
 
     law = L.load()
     wait = np.asarray(law["base"], float).copy()

@@ -35,7 +35,7 @@ from host.modes import Balance
 from . import law as L
 
 
-def build(ball: str, rig: dict, plate_top: float, spec: CatchSpec = CatchSpec()) -> tuple[SteerCatch, Host]:
+def build(ball: str, rig: dict, plate_top: float, spec: CatchSpec = CatchSpec(), kind: type[SteerCatch] = SteerCatch) -> tuple[SteerCatch, Host]:
     """The plant's Catch for `ball`, on a Host at the base pose."""
     from catching.plan import warm as plan_warm
 
@@ -48,7 +48,7 @@ def build(ball: str, rig: dict, plate_top: float, spec: CatchSpec = CatchSpec())
     control = replace(ControlSpec(), tilt_max=min(ControlSpec().tilt_max, cap))
     pivot = np.array([0.0, 0.0, plate_top + (1 + nominal.k) * nominal.radius * 1e3])  # balance/control.py pivot
     bal = Balance(Balancer(nominal.k, pivot, control), nominal.k, nominal.radius * 1e3, cam, KFSpec(), fit_lag(ball), base=home)
-    catch = SteerCatch(nominal, cam, bal, spec, FlightSpec())
+    catch = kind(nominal, cam, bal, spec, FlightSpec())
     host.mode = catch
     host.setpoint = home.copy()
     return catch, host
