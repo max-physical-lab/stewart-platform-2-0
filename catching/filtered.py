@@ -109,10 +109,12 @@ class FilteredCatch(SteerCatch):
         return out
 
 
+class AuditedCatch(FilteredCatch):
+    """Every sent pose checked against the shield and the table (stats["rl_shield_viol"], outside the timed part)."""
+
+    AUDIT = True
+
+
 def filtered_catch(audit: bool = False) -> type:
-    """The class catching/trial.py's setup builds the mode from."""
-
-    class Filtered(FilteredCatch):
-        AUDIT = audit
-
-    return Filtered
+    """The class catching/trial.py's setup builds the mode from (module level: catching/offtick.py sends it to the planner's worker by name)."""
+    return AuditedCatch if audit else FilteredCatch
