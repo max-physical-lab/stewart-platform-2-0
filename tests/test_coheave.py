@@ -44,15 +44,15 @@ def test_a_throw_replans_shallower_where_the_tilt_is_short_and_stays_within_the_
     from catching.frontier import trial
 
     c = {"ball": "golf", "h": 100.0, "r": 0.0, "phi": 0.0, "i": 1, "seed": 11, "de": 0.0, "mu": 1.0, "cd": 1.0, "latency": 0.02, "noise_px": 0.5,
-         "level": [0.02, -0.01], "vh": 500.0, "psi": 90.0, "spec": {"depth": 1.0}}
+         "level": [0.02, -0.01], "vh": 500.0, "psi": 90.0, "spec": {}}
     m = trial(("default", c))
     assert "error" not in m, m.get("error")
     assert m["counts"]["heave_depth_tried"] > 0 and m["counts"]["heave_depth_taken"] <= m["counts"]["heave_depth_tried"]
     assert not m["violated"]
-    assert trial(("default", {**c, "spec": {}}))["counts"]["heave_depth_tried"] == 0  # (off: the plan is the one it was)
+    assert trial(("default", {**c, "spec": {"depth": 0.0}}))["counts"]["heave_depth_tried"] == 0  # (off: the plan is the one it was)
 
 
-def test_depth_is_off_until_its_paired_evaluation_says_otherwise():
+def test_depth_is_on_by_default():
     from host.catchspec import CatchSpec
 
-    assert not CatchSpec().depth
+    assert CatchSpec().depth  # (paired n 1792: +7.2 [+5.8, +8.7], docs/catching-frontier.md §4)

@@ -256,8 +256,25 @@ P2 對 P1：
   - **確認（同 HEAD，基準 vs aim40，配對 n 1120）**：全部 62.9 → 70.2，**+7.3 [+5.2, +9.6]**（+120 −38）；落下 +3.6 [+1.3, +6.2]（96.0 → 99.6）；vh1000ψ180 +4.2 [+0.2, +8.0]（n 448，兩個種子）；vh500ψ180 +6.2 [+2.7, +10.3]；**vh500ψ90 +18.3 [+12.5, +24.1]**（55.4 → 73.7；golf +17.0、pingpong +19.6）；golf +8.8、pingpong +5.9；`limit` 損失 0；rpm_max 1870；tick p99 中位 22.4 → 25.6 µs；`cert_over` 1 次試驗（2 tick、0.0226°）。
 - **posecheck（預設＝濾波＋共規劃，`--every 8 --actual`，990d4139）**：vh1000ψ180、vh500ψ90、落下各 224 次（golf／pingpong 各 112）：指令姿態 steer／glide 碰撞 **0**；實際板姿態 steer 約 9.7 萬–11.7 萬 tick、glide 16–19 萬 tick 碰撞 **0**。追蹤誤差（原點）steer p95 1.61–1.70、p99 2.3–2.4、最大 3.8–4.2 mm，超過 E 1.5 mm 的比例 5.9–7.7 %；glide p99 0.85–0.97、最大 ≤ 1.42、0 % 超過；與舊基準（上條 4–9 %）同量級，無新增暫態；**落下列的 steer 追蹤較差**（原點 p95 2.0、p99 2.6、最大 3.8 mm，13.1–13.3 % 超過 E；板緣 18.8 %，glide 0 %）：落下沒有拋球的向前速度，低跳的緩衝／再升降讓伺服跟不上，仍 0 碰撞（steer 6.9 萬–7.6 萬 tick、glide 16.6 萬–19 萬 tick）。
 - **共規劃讀護盾的上限**（claude/catch-fix，`CatchSpec.pull_shield`，預設開）：共規劃原讀 g（`tiltcap.envelope`，SLOPE 2°/mm），但 tick 上的護盾執行的是 `cap_under`（Lipschitz L＝drive_ratio 0.359°/mm）：1728 個取樣的 8° 姿態中 528 個護盾的上限低於 g、最多低 4.5°（d 20–60 mm，正是拉入點落的地方），所以規劃的傾斜被護盾削掉。改成拉入時讀 `Shield.cap_any`（`cap_under` 對推向取最小；節點線性、推向分段線性，最小值在扇區邊與中點，`tests/test_shield.py` 對 721 點掃描驗）。不放寬護盾的斜率（那要與現行認證同等嚴謹的新證明，且會削弱已認證的安全）。同 HEAD（c4b1af74）配對、plant、golf＋pingpong、level×0.0577、h 100–2000 × r 0–120 × φ 0/30、每列 n 448（vh1000ψ180 為兩個種子各 224）：vh500ψ90 336→339（+0.7 [−1.6, +3.1]，+16 −13）；vh500ψ180 410→416（+1.3 [−0.4, +3.1]，+11 −5）；**vh1000ψ180 198→239（+9.2 [+5.6, +12.9]，+58 −17；golf +10.3 [+4.5, +15.6]、pingpong +8.0 [+3.1, +12.9]）**；落下 446→445（−0.2 [−1.1, +0.7]，+2 −3）；全部 1792 次 1390→1439：**+2.7 [+1.5, +4.0]**（+87 −38）；`violated` 0（兩臂）、rpm_max 兩臂 ≤ 1881。結論：保留（預設開）。規劃 worker 沒有 tick 執行緒的護盾（`OFF_KEEP`）：`catching/filtered.py shield_for` 以進程為單位按等待姿態建一個（worker 啟動時先建預設的）。
+- **heave 深度與傾斜共規劃**（claude/catch-heave，`CatchSpec.depth`，預設開；`catching/coheave.py`）：認證的傾斜隨深度掉（中心線上護盾的上限 z ≥ +12 mm 為 8°，其下每 mm 少 0.36°：+5 mm 4.7°、−3 mm 3.1°），而觸板的板在接觸後仍以 u 下行、再煞車 0.75·u²/A_PLAN，所以第一次接觸之後的緩衝讓下一次接觸的板很低。
+  - **篩（`catching/depthscreen.py`，vh1000ψ180 的 224 次，golf＋pingpong，與主線 shield 臂逐次相同：224/224 同結果，所以基準可直接重用）**：記每次 `_steer_at` 的板姿態（滑行的 x、y、heave 計畫的 z）、瞄準要的傾斜 `need`、護盾在該處對任何推向的上限 `cap`、同一 x、y 在 z 範圍內的最大上限。470 個被瞄準的接觸（前三次、need > 0.6°）中 189 個短於 min(need, 8°) 超過 1°（平均短 2.6°）：**第一次接觸 21/204（多在 wait 高度 25 mm，上限滿），第二次 112/185、第三次 56/81**（接觸 z 中位 4.6／1.5 mm）；短缺的接觸 129 個是觸板（u 中位 −95 mm/s）、60 個是 hold/dock。109 次損失中 67 次含這種接觸，但只有 6 次含「need ≤ 8° 而深度壓低」的接觸（嚴格的深度，1 次沒有其他 need > 8° 的接觸）：多數是深度讓 need 8–30° 的接觸只拿到 cap 2–5° 而不是 8°（部分傾斜）。分類裡「z ≤ −5 mm 的 17 次」在這 224 次中是 6 次。
+  - **天花板（不認證，只量能放回多少）**：`depthscreen run --zcap 15` 把 home.tilt 在 z < 15 的列讀成 z = 15 那列（護盾與規劃都讀它）：vh1000ψ180（224）**+11.6 [+6.2, +17.0]**（+34 −8）、vh500ψ90（224）**+19.6 [+14.3, +25.0]**（+46 −2）。深度是真的槓桿。
+  - **做法**：`InterceptCatch._replan` 在 heave 計畫（原頻帶）後讀第一個非 dock 事件：aim_deg 的 need、拉入後的板位、**接觸起 HOLD（10 ms）內板的 heave 計畫在該處的最小 cap（護盾的）**；短於 need（超過 TOL 0.25°）時，取「該 x、y 上 cap ≥ need 的最低 z」（1.25 mm 一格，≤ 帶頂）為地板，把 heave 的帶下緣切到它**再規劃一次**（更淺的煞車：較慢的觸板 u、hold、dock），**餘量（cap − need）多出 TOL 才用新計畫**，否則還原（`Depth._snap/_restore`，Catch._plan 改的 pending/phase/done/計數）。第二次規劃只在餘量不足時才做（每個重規劃 +1 ms 量級，`plan_ms_max` 不變壞）。計數 `heave_depth_tried`／`heave_depth_taken`。
+  - **配對（同 HEAD 的主線 shield 臂 vs depth 臂，plant、golf＋pingpong、level×0.0577、h 100–2000 × r 0–120 × φ 0/30；基準重用 claude/catch-fix 的 shield-* 列，其中 vh1000ψ180 s0 先重跑 224 次驗證逐次相同）**：
+
+| 列 | n | 基準 → depth | Δ [95 % CI] | 贏/輸 | violated | rpm_max 基準/depth | filter_us p99 中位（最大）基準/depth |
+|---|---|---|---|---|---|---|---|
+| vh500ψ90 | 448 | 339 → 403 | **+14.3 [+10.9, +17.6]** | +66 −2 | 0/0 | 1630/1683 | 93 (249) / 179 (449) |
+| vh500ψ180 | 448 | 416 → 440 | **+5.4 [+3.3, +7.6]** | +25 −1 | 0/0 | 1860/1860 | 199 (348) / 139 (253) |
+| vh1000ψ180（兩種子） | 448 | 239 → 280 | **+9.2 [+5.1, +12.9]** | +61 −20 | 0/0 | 1875/1874 | 207 (430) / 155 (434) |
+| 落下 | 448 | 445 → 445 | +0.0 [−0.7, +0.7] | +1 −1 | 0/0 | 1579/1662 | 204 (356) / 204 (444) |
+| 全部 | 1792 | 1439 → 1568 | **+7.2 [+5.8, +8.7]** | +153 −24 | 0 | ≤ 1875 | — |
+
+  filter_us 是每次試驗 p99 的中位（最大），兩臂跑在不同時段、不同負載的機器上（oscar／felix 都滿載），差異是負載雜訊，不是這個改動（它不在 tick 上，只在規劃）。每一列都不輸，所以預設開。
+  - **試過沒進**：(1) **hold-high**（`catching/holdhigh.py`，已刪）：緩衝裡的板在飛行中升到 cap 夠的高度再 hold（二次規劃只提供這個 hold，從現有 `starts` 起以 quintic 升到靜止，球在 STRIKE_T 之前不到）。h 100 的 8 次勝場子集 13 次嘗試 0 次採用（起始時間太短）；改成「時間內能到的最高高度」後 vh500ψ90（224）採用 92 次，但與只有頻帶那臂**逐次相同**（206/224，+35 −0 兩臂一樣）：沒有可量的加分，刪。(2) 只有頻帶那臂在 vh500ψ90（224）+15.6 [+11.2, +20.5]、vh1000ψ180（224）+10.7 [+5.4, +15.6]（天花板的 80–90 %），所以頻帶這一臂就是全部。(3) 未試：wait 高度 Z_WAIT 25 提高（側向可達與 V(z) 會掉，catching/machine.py）。
+  - **剩下的**：vh1000ψ180 的 280/448 離天花板（~+11.6 之上還有 need > 8° 的物理上限）；損失中仍有 need > 8°（vh1000、h ≤ 300 要 14–33°）的接觸。
 - **拉入的板緣界**：球落在側滑夾點之外時，拉入 κ 上限為 `plate 半徑（rig.json platform.radius 140）− 球半徑 − 10 mm −（|接觸| − |夾後的目標|）`，≤ 0 就不拉（`coslide.pull_room`；原本 κ ≤ 40 不看接觸離板緣多遠，夾點外 ≥ 69 mm 的接觸會被拉到離板心 > 板緣）。steer 的傾斜（抬升 n·c、帶到下一次）在同一次 `_replan` 裡讀的是**前一個**側滑（新側滑要等 heave 計畫才切得出來，順序不能換）：抬升至多差 5.6 mm 直到下次重規劃。
-- **基準位移**：`CatchSpec` 預設的 `pull_max 40`（042f8248）與 `pull_shield`（本條）也是 `catching/trial.run`／`build` 與 RL 的 planner 臂（`rl/catchplan.py`、`rl/catchres.py`）的預設：它們與舊數字（`pull_max 0`）不可直接相減（`docs/rl.md` 末段）。
+- **基準位移**：`CatchSpec` 預設的 `pull_max 40`（042f8248）、`pull_shield` 與 `depth`（上條）也是 `catching/trial.run`／`build` 與 RL 的 planner 臂（`rl/catchplan.py`、`rl/catchres.py`）的預設：它們與舊數字（`pull_max 0`）不可直接相減（`docs/rl.md` 末段）。
 - 日誌：`catching/posecheck.py` 現在包 `FilteredCatch.pose`（實際送出的姿態），舊紀錄是 SteerCatch._next。`tools/throws.sh`＝拋球列腳本（`tools/run.sh` 用）。
 
 ## 5. 過程中修掉的假象（數字以修後為準）
@@ -272,7 +289,7 @@ P2 對 P1：
 
 - **拋接**（catch-exec 之後），依預期收益排：
   0. ~~steer 的指令姿態要查關節極限~~：第三輪做了（home.tilt，§4），三個版本的重跑 0 違規。代價見 §3 第 5 項；接著：
-     - ~~側滑與傾斜一起規劃~~：做了（`catching/coslide.py`，§4 末，+7.3 [+5.2, +9.6]）。剩：heave 深度與 g 的共規劃（17/111 的 z ≤ −5 mm 緩衝深接觸，g 0.5–3°）；vh1000 h ≤ 300 需要 14–33°，物理上限，軟體不解。
+     - ~~側滑與傾斜一起規劃~~：做了（`catching/coslide.py`，§4 末，+7.3 [+5.2, +9.6]）。~~heave 深度與 g 的共規劃~~：做了（`catching/coheave.py`，§4，+7.2 [+5.8, +8.7]）。剩：vh1000 h ≤ 300 需要 14–33°，物理上限，軟體不解。
      - **表的保守度**：FAST 牆換精確牆、或在可達邊緣加密節點，量能放回多少（E／CLEAR 不動）。
      - 滑行在 home 之外只有 8°（第三輪審查修正後，Balance 自己的 11° 只在 home 姿態本身）：若量到代價大，把表的上限拉到 Balance 的 12°（`CAP`，~6 000 worker-s）。
   1. heave 看側向：U 還大時讓板不動，保住 v_rel 給下一次觸板（上界的序列），不要先緩衝等 dock。
@@ -299,5 +316,10 @@ SP2_LOCAL=1 sh tools/rtf.sh uv run python -m catching.frontier --ball golf -n 1 
 ```
 ```bash
 sh tools/run.sh -m 1.4 -o design/out/catching/x 2 sh tools/throws.sh default design/out/catching/x 4 2 0 - 1000:180 500:90 0:0   # 拋球列（vh:psi；0:0＝落下；--spec pull_max=0 關掉共規劃）
+```
+```bash
+uv run python -m catching.depthscreen run --vh 1000 --psi 180 -n 4 -j 2 -o design/out/catching/heave/screen.json   # 深度篩（--zcap 15：天花板，不認證；--spec depth=0：關掉；--idx：只跑指定位置）
+uv run python -m catching.depthscreen show design/out/catching/heave/screen.json
+sh tools/run.sh -m 1.4 -o design/out/catching/x 2 sh tools/throws.sh default design/out/catching/x 4 2 0 depth=0 1000:180   # depth 臂的關閉對照（預設已開）
 ```
 需要 `motion_space.json home.lateral`（預設 Catch 的側滑）：`uv run python -m catching.lateral -j 16`（雲端 ~31 s）。
