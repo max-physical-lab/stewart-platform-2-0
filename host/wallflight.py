@@ -180,7 +180,7 @@ class WallFlight(Flight):
             finally:
                 self.tilt = tilt
             new, self.tilt_cov = camtilt.fit(tt, np.array(zz), np.array(RR), self.c, self.tilt_prior)
-            self.set_tilt(new)
+            self.set_tilt(new if camtilt.significant(new, self.tilt_cov) else np.zeros(3))
 
     def set_tilt(self, new) -> None:
         """The mount's tilt now `new` (rad): the state and its covariance turned with what it was measured in."""

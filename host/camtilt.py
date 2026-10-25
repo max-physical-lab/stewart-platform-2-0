@@ -18,6 +18,7 @@ import numpy as np
 G_MM = 9810.0
 N_MIN = 15  # frames before the first fit
 EVERY = 4  # frames between refits
+CHI2 = 11.6  # χ²₂'s 99.7 % (3σ)
 
 
 def fit(t, z, R, c: float, prior_rad: float) -> tuple[np.ndarray, np.ndarray]:
@@ -54,6 +55,15 @@ def fit(t, z, R, c: float, prior_rad: float) -> tuple[np.ndarray, np.ndarray]:
     cov = np.linalg.inv(M.T @ M)[6:, 6:]
     J = np.array([[0.0, 1.0], [-1.0, 0.0]]) / G_MM  # (ρ_x, ρ_y) = (b_y, −b_x)/G
     return np.array([x[7] / G_MM, -x[6] / G_MM, 0.0]), J @ cov @ J.T
+
+
+def significant(rho, cov, chi2: float = CHI2) -> bool:
+    """The tilt read is taken only past the χ²₂ gate (ρᵀΣ⁻¹ρ > CHI2): one serve reads it to ~0.2° at 1 px and ~0.5°
+    at 2 px, and a turn read wrong by 0.4° (a true 0.02°, seed 2005 at 0.92 px) did worse than none — the estimate
+    off by that much missed every wall bounce's learning and failed at hit 3 in every arm. A mount turned 0.5–1° is
+    read past the gate; the landing's bias learner (host/wallearn.py Aim) takes what is left either way."""
+    r = np.asarray(rho, float)[:2]
+    return bool(r @ np.linalg.solve(np.asarray(cov, float), r) > chi2)
 
 
 def rot(w) -> np.ndarray:
