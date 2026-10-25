@@ -18,6 +18,9 @@ class CatchSpec:
     plan_delay: float = 0.01  # s from a frame's arrival to its plan in force
     seat_s: float = 0.05  # s on a plate at rest before the hand-off
     lag: float = LAG  # s: setpoint ahead of the plan (catching/stroke.py)
+    pull_max: float = 40.0  # mm: the plate may stand this far toward home from the contact, where the certified tilt it needs is (catching/coslide.py;
+    # 0: under the contact, as before; 60 gave +3.1 instead of +5.4 at vh 1000, docs/catching-frontier.md §4)
+    pull_need: float = -1.0  # deg of certified tilt (toward any push) the pull-in looks for: < 0 the tilt the first contact's aim asks (≤ 8°); 4: no gain
     glide: float = 150.0  # mm/s (peak) of the base's way home after the hand-off
     glide_tilt: float = 3.0  # deg: Balance's tilt (and its pivot's translation) on the way, while
     # more than GLIDE_NEAR (host/catch.py) below home: its cap is certified at home only; tilting 12° at z −7 drove the

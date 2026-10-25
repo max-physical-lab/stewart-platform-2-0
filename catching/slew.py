@@ -11,7 +11,7 @@ acceleration the drives reach at 75 % of that speed (the accel ceiling falls wit
 `guarded` keeps the limited setpoint inside the static shield without a jump: the feasible set is not convex, so a limited step from
 one admitted pose toward another can leave it, and projecting it back (a pull toward the safe pose) moved the setpoint up to ~70 mm in a
 tick (the speed cap broken 40× over); instead the projected step is taken only within the speed limit (a slide along the wall),
-else the step is cut back along itself to the last admitted point (rl/shieldkern.py `admits`, bisection), the velocity with it. Only where the held pose is itself outside (an episode's first tick) is it projected.
+else the step is cut back along itself to the last admitted point (catching/shieldkern.py `admits`, bisection), the velocity with it. Only where the held pose is itself outside (an episode's first tick) is it projected.
 """
 
 from __future__ import annotations
@@ -29,6 +29,11 @@ from .shieldkern import admits, project_one
 fresh(__file__)
 
 HEAD_W, HEAD_A = 0.75, 0.9  # the planner's grid (stage-3 mix, 256 ep): A 0.5 cost it 60 → 54 %, A ≥ 0.7 nothing; W never binds it (0.75 = 0.95 at A 0.9), so the speed headroom is kept
+GEAR = 16.0  # the gearbox ratio (rig.json gearbox.ratio; tests/test_catch_filter.py checks it)
+A_CRANK = 350.93  # rad/s² at the crank: the acceleration the drives reach at 75 % of RPM_MAX, from design/out/rl/law.json (rl/fit.py's fit of the
+# SERVO42D model, 2026-10-25 law): min diag(M⁻¹) · GEAR · J0 · `cascade.ceiling` at 0.75 · RPM_MAX (limits below). Frozen so the live host does not read the
+# fitted law (a gitignored study output); tests/test_catch_filter.py re-derives it from the law when there is one (within 10 %: the other fit in
+# tests/rl_law.json gives 320 — the margin A 0.9 of the grid, A ≥ 0.7 costs the planner nothing)
 FD = np.array([1e-3, 1e-3, 1e-3, 1e-3, 1e-3, 1e-3])  # mm, deg: the Jacobian's central-difference steps
 
 
@@ -44,7 +49,7 @@ def _cranks(pose, center, K, sel, cand, ok, q) -> bool:
 
 @numba.njit(cache=True)
 def step(target, x, v, dt, w_lim, a_lim, center, K, sel, ws) -> bool:
-    """x, v (6) in place one tick dt toward target (6). ws: rl/slew.py work(). False (x held, v 0) where the IK does not close
+    """x, v (6) in place one tick dt toward target (6). ws: catching/slew.py work(). False (x held, v 0) where the IK does not close
     around x (the Jacobian's differences step out of reach): the setpoint waits there rather than jump."""
     cand, ok, J, p, qa, qb = ws[0], ws[1], ws[2], ws[3], ws[4], ws[5]
     for k in range(6):
@@ -87,7 +92,22 @@ def step(target, x, v, dt, w_lim, a_lim, center, K, sel, ws) -> bool:
     if W > w_lim:
         for k in range(6):
             v[k] *= w_lim / W
+    h = 1.0  # the linearised speed (J) can read low where the IK bends (near its reach, the cranks go as a root of the distance: a held pose
+    if _cranks(x, center, K, sel, cand, ok, qa):  # 100 mm out moved a crank 1030°/s, 1.5× the limit, at 0.05 mm a tick): the step is checked on the
+        for _ in range(12):  # exact cranks, halved until the worst crank's move is within the limit (a pose that does not close: halved too)
+            for k in range(6):
+                p[k] = x[k] + h * v[k] * dt
+            if _cranks(p, center, K, sel, cand, ok, qb):
+                D = 0.0
+                for i in range(6):
+                    D = max(D, abs(qb[i] - qa[i]))
+                if D <= w_lim * dt * (1.0 + 1e-9):
+                    break
+            h *= 0.5
+        else:
+            h = 0.0
     for k in range(6):
+        v[k] *= h
         x[k] += v[k] * dt
     return True
 
@@ -146,15 +166,6 @@ def work():
     return (np.empty((2, 6)), np.empty(6, np.bool_), np.empty((6, 6)), np.empty(6), np.empty(6), np.empty(6), np.empty(6))
 
 
-def limits(law: dict, RPM_MAX: float) -> tuple[float, float]:
-    """(W_LIM rad/s, A_LIM rad/s²) at the crank from the drive model's constants (rl/cascade.py constants) and the F5 cap (host/machine.py
-    RPM_MAX: passed in, as host/ reaches balance/plant.py, whose import-time reads must stay out of a kernel's closure)."""
-    from .cascade import ceiling, constants
-
-    c = constants(law)
-    N = c["n_gear"]
-    w_cap = RPM_MAX * 2 * math.pi / 60 / N
-    a = ceiling(1.0, 0.75 * RPM_MAX * 2 * math.pi / 60, c["amax"], c["dw"], c["acc_t"], c["brk_t"])
-    mi = np.asarray(c["minv"])
-    a_crank = float(np.diag(mi).min() * N * c["j0"] * a)
-    return HEAD_W * w_cap, HEAD_A * a_crank
+def frozen(RPM_MAX: float) -> tuple[float, float]:
+    """(W_LIM, A_LIM) rad/s and rad/s² at the crank from the frozen constants (the live host's: `limits` derives them from a fitted law)."""
+    return HEAD_W * RPM_MAX * 2 * math.pi / 60 / GEAR, HEAD_A * A_CRANK

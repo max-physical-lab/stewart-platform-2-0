@@ -159,6 +159,12 @@ def _serve(conn) -> None:
 
     fresh()
     warm()
+    try:  # Rally's planner (host/rallylive.py): its modules imported before its first plan (4 s: the serve's was late)
+        from host.rallylive import warm as rally_warm
+
+        rally_warm()
+    except Exception:
+        traceback.print_exc()  # (an optimisation: the worker serves Catch and Return without it)
     crank_ok(np.zeros((1, 6)), np.zeros((1, 6)))  # the IK's kernels loaded
     from .steerdrive import _model
     from .tiltcap import TableError, caps

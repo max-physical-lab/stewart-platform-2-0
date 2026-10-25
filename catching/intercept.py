@@ -20,6 +20,7 @@ import numpy as np
 from host.catch import Catch
 
 from . import oracle, plan
+from .coslide import aim_deg, pull
 from .plan import flight
 from .slide import FREE, GUARD, band, contact_xy, reach, slide
 from .traj import Path
@@ -128,7 +129,7 @@ class InterceptCatch(Catch):
         est: dict = self.flight.at(now) if self.flight.x is not None else {"ok": False}
         if not est["ok"]:
             return self._banded(now, self.zb)
-        t, b, _ = flight(est["pos"][2] - self.r - self.z_off, est["vel"][2], self.ball, now)
+        t, b, vb = flight(est["pos"][2] - self.r - self.z_off, est["vel"][2], self.ball, now)
         below = np.flatnonzero(b <= z0)
         goal = contact_xy(est, float(t[below[0]] if below.size else t[-1])) - self.home_xy
         az = math.degrees(math.atan2(goal[1], goal[0]))
@@ -151,7 +152,15 @@ class InterceptCatch(Catch):
             self.ys = Path(float(self.base[1]), cut - 1e-3).cruise(cut)
         xs, ys = self._slide_paths()
         assert xs is not None and ys is not None
-        nx, ny, _ = slide(xs, ys, cut, self.goal, first["t"] - GUARD if first else cut + FREE, path)
+        goal = self.goal
+        if first is not None and self.spec.pull_max > 0.0:  # the plate toward home from the contact where the table gives the tilt (coslide.py)
+            need = self.spec.pull_need
+            if need < 0.0:  # the tilt the first contact's aim asks, within the table's 8° (steer's law, catching/coslide.py)
+                tc = first["t"]
+                need = aim_deg(contact_xy(est, tc) - self.home_xy, est["vel"][:2], float(path.at(tc, 1) - np.interp(tc, t, vb)), self.ball.restitution,
+                               float(path.at(tc, 1)))
+            goal = pull(goal, float(path.at(first["t"])), self.spec.pull_max, need)
+        nx, ny, _ = slide(xs, ys, cut, goal, first["t"] - GUARD if first else cut + FREE, path)
         self.slid = (t_in, nx, ny)
 
     def _along(self, cut: float) -> list[tuple[float, float]]:

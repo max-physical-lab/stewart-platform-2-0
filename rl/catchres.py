@@ -2,7 +2,7 @@
 
 Per host tick (800 Hz, the planner's own rate) each env's planner gets the frames that have reached the host and gives its pose
 p(t) (rl/catchplan.py: SteerCatch on a books-only Host, Balance behind it); the setpoint is p(t) + d(t) through the policy's shield
-(rl/shield.py, every tick). The planner's books keep its own poses (it decodes frames through the plate it commanded, as in the
+(catching/shield.py, every tick). The planner's books keep its own poses (it decodes frames through the plate it commanded, as in the
 plant, where nothing moves its poses): booking the shielded setpoint instead cost the bare planner 6 points on G1's draws (18.8 vs
 25.0 %, 112 paired; its own books: 25.0, +3 −3 against the 800 Hz gate run), the shield's clips read back as level error. d is the
 residual, held by the actor's rate action as the pure arm's setpoint is (rl/catchenv.py "rate"): d += a·RATE/hz·SPAN per step,
@@ -10,7 +10,7 @@ first-order hold over the step's ticks, within ±RES·SPAN (full authority: from
 residual away), and wound back to what the shield let through of it (anti-windup: shield(p + d) − shield(p), so the shield's
 clip of the planner's own pose is never carried as a residual). a = 0 is the planner exactly (a zero-initialised
 head starts there: Silver et al. 2018 / Johannink et al. 2019; rl/residual.py's precedent on the LQR), the shield aside: where the
-planner's pose is past the shield's continuous cap (rl/shieldkern.py cap_under, conservative against the table it plans to) the
+planner's pose is past the shield's continuous cap (catching/shieldkern.py cap_under, conservative against the table it plans to) the
 shield moves it (the shield tax, rl/catchfid.py --shielded).
 Once the planner has handed the ball to its Balance (catch.handed), d eases to 0 over EASE s (smoothstep) and the action is
 ignored: the host does the same (rl/catchmode.py), the residual is Catch's, not Balance's.

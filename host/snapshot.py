@@ -46,7 +46,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 PATH = ROOT / "design" / "out" / "live" / "snapshot.pkl"
-SOURCES = ("host", "balance", "space", "twin", "catching", "returning", "mech", "source")  # every package host/server.py imports
+SOURCES = ("host", "balance", "space", "twin", "catching", "returning", "rally", "mech", "source")  # every package host/server.py imports
 # what the session reads when it is built (host/delivery.py: Motion's chatter budget; twin/materials.json: the drives
 # inertia, the masses; the engine: catalog, clearance tables): data files of the code or the plant assets
 ASSETS = ("stewart.xml", "rig.json", "servo.json", "motion_space.json", "joint_limits.json", "meshes", "delivery.json",

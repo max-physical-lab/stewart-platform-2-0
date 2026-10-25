@@ -93,7 +93,7 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("actor", type=Path, nargs="?")
     ap.add_argument("--zero", action="store_true")
-    ap.add_argument("--no-slew", action="store_true", help="without the drives' feasibility filter (rl/slew.py): its tax on the planner")
+    ap.add_argument("--no-slew", action="store_true", help="without the drives' feasibility filter (catching/slew.py): its tax on the planner")
     ap.add_argument("-n", type=int, default=2)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--workers", type=int, default=4)
