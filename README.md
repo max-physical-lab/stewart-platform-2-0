@@ -1,7 +1,7 @@
 # Stewart Platform 2.0
 
 六軸 Stewart 平台的**第二代**：機構重新設計（減速箱 + 萬向節式腿部關節），從零開發。
-目前的階段：**Phase 1 收尾**（使用者 2026-10-20 的三階段：1 前置準備：健康的 codebase、整理好的研究成果、成績好的 Balance／Catch／Return → 2 使用者組裝實機（含 bring-up、系統鑑別、模擬重擬合，[`docs/bringup.md`](docs/bringup.md)）→ 3 RL）。設計在 Shapr3D 裡完成，匯出 STEP 後自動抽出零件、命名、上色、量出關節軸；主機（Python）解 closed-form IK、認證動作空間、跑三個模式；MuJoCo plant 從馬達模擬到平台；瀏覽器只畫。
+目前的階段：**Phase 1 收尾**（使用者 2026-10-20 的三階段：1 前置準備：健康的 codebase、整理好的研究成果、成績好的 Balance／Catch／Return → 2 使用者組裝實機（含 bring-up、系統鑑別、模擬重擬合，[`docs/bringup.md`](docs/bringup.md)）→ 3 RL）。設計在 Shapr3D 裡完成，匯出 STEP 後自動抽出零件、命名、上色、量出關節軸；主機（Python）解 closed-form IK、認證動作空間、跑四個模式（Balance、Catch、Return、Rally）；MuJoCo plant 從馬達模擬到平台；瀏覽器只畫。
 
 > 這是**全新的 repo**，跟 1.0（`MaxChen228/stewart-platform`：ESP32 韌體、Node server、sysid）沒有程式碼相依。1.0 留下的必要硬體知識已經搬到 [`docs/hardware/`](docs/hardware/README.md)。
 
@@ -24,13 +24,14 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 
 ## 現況
 
-**三個模式（模擬機器，皆無 RL；數字附 95 % 信賴區間）**：每個數字的資料與重現指令見 [`docs/results.md`](docs/results.md)（`design/out/` 的索引）。
+**四個模式（模擬機器，皆無 RL；數字附 95 % 信賴區間）**：每個數字的資料與重現指令見 [`docs/results.md`](docs/results.md)（`design/out/` 的索引）。
 
 | 模式 | 標題數字 | 綁住它的 | 文檔 |
 |---|---|---|---|
 | Balance | 標稱 1000/1000 穩定；相機雜訊 2–4 px 991/1000（自適應濾波，逐幀截斷 4×；原 197）；延遲 80–145 ms 964/1000；延遲與雜訊皆 3× 948/1000；60 mm 擾動 0.46 s 回穩；風（持續負載）預設 1.23 m/s²（golf，物理 1.37；持續負載檢定 `balance/load.py`） | 2 Hz 桌面晃動 golf 雙峰 3.4／8 m/s²（球到盤緣，非能力） | [`balance-limits.md`](docs/balance-limits.md) |
 | Catch | bring-up 校準後（水平 σ 0.023–0.05°）落下接住 golf 97.9–98.5 %、pingpong 97.6–97.9 %（1296 次／列）；拋接 vh 500 迎面 57 %、側向 38 % | 水平誤差（未校準 65 %）；4 m 落下的撞擊飽和 | [`catching-frontier.md`](docs/catching-frontier.md) |
 | Return | 落點 ≤ 300 mm：今天的板下相機 0.332［0.297, 0.367］，邊緣魚眼（H1）0.554［0.518, 0.592］（720 球） | 打擊行程牆（motor_block × end_plate_a），不是感測 | [`return.md`](docs/return.md) |
+| Rally | 網球對牆連續擊球：held-out 種子 2000–2049，49/50 回合達 300 擊（P(300 擊內失敗) ≤ 9.1 %，95 %），14 932 擊 0 驅動器違規 | 牆位（捲尺 ±5 mm 內主機自己學）與相機姿態（≤ ~0.25°）校準 | [`rally.md`](docs/rally.md) |
 
 | 已完成 | 數值 / 說明 |
 |---|---|

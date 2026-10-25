@@ -54,18 +54,22 @@ def test_the_default_and_the_live_catch_are_the_filtered_one():
 
 
 def test_the_frozen_limits_are_the_derived_ones():
-    """catching/slew.py frozen: the live host's constants against the law's derivation (the fit's, when it is there; within 10 %: the checked-in
-    fixture's older fit differs by 9 %), and the gear ratio against the rig."""
+    """catching/slew.py frozen: the live host's constants against the law's derivation, and the gear ratio against the rig.
+    The fitted law (design/out/rl/law.json, when it is there) gives the frozen A to 1e-4 (measured: 1.4e-5). The checked-in fixture's older fit
+    (tests/rl_law.json) gives a 9.7 % lower A: the frozen one is the generous fit, on purpose (the fixture's is the stricter drive; the
+    shield and the F5 speed cap guard what A does not, catching/slew.py A_CRANK), so that gap is pinned to its measured 9.7 % ± 0.7: a
+    different gap means the law or the constants moved and the choice is to be made again."""
     from catching.slew import GEAR, frozen
     from rl.slewlaw import limits
 
     rig = json.loads((L.ASSETS / "rig.json").read_text())
     assert rig["gearbox"]["ratio"] == GEAR
     w, a = frozen(RPM_MAX)
-    for law in (json.loads((Path(__file__).parent / "rl_law.json").read_text()), L.load(check=False) if L.LAW.exists() else None):
-        if law is not None:
-            w2, a2 = limits(law, RPM_MAX)
-            assert w == w2 and abs(a - a2) < 0.1 * a2, (a, a2)
+    w2, a2 = limits(json.loads((Path(__file__).parent / "rl_law.json").read_text()), RPM_MAX)
+    assert w == w2 and 0.09 < a / a2 - 1 < 0.104, (a, a2)
+    if L.LAW.exists():
+        w3, a3 = limits(L.load(check=False), RPM_MAX)
+        assert w == w3 and abs(a - a3) < 1e-4 * a3, (a, a3)
 
 
 def test_the_default_catch_never_commands_past_the_f5_field():

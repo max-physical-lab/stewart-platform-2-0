@@ -123,6 +123,8 @@ def rebuild(live, ball: str, powered: bool, mode: str) -> None:
     """A new machine (Live._machine) in `mode`; all or nothing: if the mode fails on it, the old
     machine is the session's again, whole (all _build sets, the motion models' plan and filter, the
     random stream, the motion space's Safety and the certifier's worker on it)."""
+    if mode == "rally" and ball != rallylive.BALL:  # (rallylive.of would name entering it: the ball is what is being changed here)
+        raise ValueError(f"rally: the {ball} ball is not the rally's (planned for the {rallylive.BALL}): leave Rally first")
     drawn, m = live.rng.bit_generator.state, live.motion
     new = live._machine(ball, powered)
     was = {k: getattr(live, k) for k in new}, m.plan, copy.copy(m.filter)  # reset() rebinds its arrays

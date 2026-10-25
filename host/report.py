@@ -154,6 +154,10 @@ def warm(rig: dict) -> None:
         catch_plan.warm()  # optimisation, so a failure is told, not fatal to the build
     except Exception as e:
         warnings.warn(f"Catch's planner not warmed ({type(e).__name__}: {e}): its first plan compiles", stacklevel=2)
+    try:  # the tick thread's kernels (below), so no mode's first tick loads one: tests/test_tick_warm.py checks every first call
+        warm_tick(rig)
+    except Exception as e:
+        warnings.warn(f"The tick kernels not warmed ({type(e).__name__}: {e}): the first tick loads them", stacklevel=2)
     try:  # Return's (returning/plan.py): its rate table (~10 s once per motion space) and kernels
         return_plan.warm()
     except Exception as e:
@@ -162,6 +166,30 @@ def warm(rig: dict) -> None:
         rallylive.warm()
     except Exception as e:
         warnings.warn(f"Rally's planner not warmed ({type(e).__name__}: {e})", stacklevel=2)
+
+
+def warm_tick(rig: dict) -> None:
+    """Every numba kernel a mode's tick calls, loaded from the cache here (each ~3-120 ms on its first call, against the tick's 1.25 ms):
+    the flight filter's, shared by Catch, Return and Rally (host/flightkernel.py: first frame 2.8 ms, first prediction 7.4 ms), and Catch's
+    shield projection and drive filter (catching/filtered.py warm_kernels: ~40-120 ms), and Balance's filter, controller and camera (balance/*kernel.py: first frame 14-60 ms, first pose 6-8 ms)."""
+    from balance.camera import Camera
+    from catching.filtered import warm_kernels
+    from catching.machine import assets, wait_z
+    from catching.shield import Shield
+    from catching.slew import frozen
+    from catching.tickwarm import warm_balance_kernels, warm_flight_kernels
+
+    def shield() -> None:
+        base = np.asarray(assets()[1]["home"]["pose"], float).copy()
+        base[2] = wait_z()
+        warm_kernels(Shield(base), frozen(RPM_MAX))
+
+    for name, f in (("flight", lambda: warm_flight_kernels(Camera(rig), BALLS["golf"])), ("balance", lambda: warm_balance_kernels(rig)),
+                    ("shield", shield)):
+        try:  # (each group alone: one failing does not leave the others cold)
+            f()
+        except Exception as e:
+            warnings.warn(f"The {name} tick kernels not warmed ({type(e).__name__}: {e}): their first tick loads them", stacklevel=2)
 
 
 def drawn(plant) -> Drawn:

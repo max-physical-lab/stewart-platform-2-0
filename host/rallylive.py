@@ -32,7 +32,8 @@ from .rate import RATE
 
 AIM = {"distance": 300.0, "azimuth": 270.0, "height": 800.0, "offset": 0.0}  # mm, deg, mm, mm
 RANGE = {"distance": (250.0, 600.0), "azimuth": (-360.0, 360.0), "height": (400.0, 1500.0), "offset": (-20.0, 20.0)}
-# (the screened grid, docs/rally.md §3.1: D 0.25–0.6 m × H 0.4–1.5 m; which cells plan is the planner's word)
+# (the frame of the screened grid, docs/rally.md §3.1: D 0.25–0.6 m × H 0.4–1.5 m, not every cell of it plans (D 0.4 m needs H ≥ 1.25 m: the planner
+# refuses the others); the offset is validated to ±5 mm only (docs/rally.md §4.4), the rest of ±20 is untested)
 BALL = "tennis"  # the ball the rally's orbit and law were made for (docs/rally.md §5)
 TIMEOUT = 2.0  # s without a connected strike: the rally is lost (a period is ~0.77 s; the recovery's dribble buys one)
 
@@ -67,6 +68,8 @@ def configure(live, msg: dict, page=None) -> None:
     except Exception:
         live.rally_aim = old
         raise
+    if (job := live.certifier.job) is not None:  # the way home is certified on the worker: refused later (changed, cancelled, failed), the old setup back
+        job.undo = lambda: setattr(live, "rally_aim", old) if live.rally_aim is new else None
 
 
 def of(live, approach):

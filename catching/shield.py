@@ -40,7 +40,7 @@ from space.limits import Limits
 from space.platform import Platform
 
 from .machine import ASSETS
-from .shieldkern import joints_ok, legs_ok, project_all, project_one, work
+from .shieldkern import caps_under_any, joints_ok, legs_ok, project_all, project_one, work
 
 YAW_MAX = 0.0  # deg: home.tilt is certified at yaw 0 (catching needs no yaw): locked there; the task's workspace (CLAUDE.md ±20°) is not certified
 L_PHI = 8.0  # deg of cap per rad of push direction: a cap change never outruns the normal's own swing at the 8° ceiling
@@ -175,6 +175,14 @@ class Shield:
         e = self.env
         return (self.base, self.lim, np.ascontiguousarray(e.zs), np.ascontiguousarray(e.azs), np.ascontiguousarray(e.ds), self.V, self.center,
                 self.K, self.sel, self.lo, self.hi, self.G)
+
+    def cap_any(self, poses: np.ndarray) -> np.ndarray:
+        """deg, (n,): the cap the shield enforces at each pose's x, y, z toward the least push (what a plan at that pose can count on)."""
+        p = np.ascontiguousarray(np.atleast_2d(poses), float)
+        out = np.empty(len(p))
+        e = self.env
+        caps_under_any(p, np.ascontiguousarray(e.zs), np.ascontiguousarray(e.azs), np.ascontiguousarray(e.ds), self.V, out)  # pyright: ignore[reportCallIssue]
+        return out
 
     def project1(self, pose: np.ndarray) -> tuple[np.ndarray, float]:
         """One pose, serially (no thread launch: the host's per-tick call), its scratch kept -> (projected (6,), the clip's size)."""
