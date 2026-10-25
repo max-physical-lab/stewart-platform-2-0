@@ -47,7 +47,7 @@ def ball_camera(seed: int, fix: dict, wall: Wall):
     serve = tuple(rng.normal(0.0, 15.0, 2))
     if fix:  # the sweep (returning/bench.py's): every quantity at its nominal but the one held, the machine as drawn
         truth = replace(nom, restitution=nom.restitution * fix.get("e", 1.0), mu=nom.mu * fix.get("mu", 1.0),
-                        tau=nom.tau * fix.get("tau", 1.0), cd=nom.cd * fix.get("cd", 1.0), cl=fix.get("cl", 1.0))
+                        tau=nom.tau * fix.get("tau", 1.0), cd=nom.cd * fix.get("cd", 1.0))
         px = fix.get("px", CameraSpec().noise_px)
         cam = CameraSpec(latency=fix.get("latency", CameraSpec().latency), noise_px=px, noise_d_px=px * 5 / 3)
         level = tuple(np.sign(np.asarray(level)) * fix.get("level", 0.0))

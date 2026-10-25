@@ -62,7 +62,6 @@ class Ball:
     tau: float = 1.0e-3  # s: contact time on a rigid face at tau_v m/s (Hertzian ∝ v^-1/5; balance/hit.py)
     tau_v: float = 8.0
     contact_w: float = CONTACT_W  # rad/s: the contact spring at and below balance/hit.py V_SOFT, the floor above it
-    cl: float = 1.0  # × the Magnus lift ½ρπr³(ω × v) (C_L = r|ω|/|v|; a real ball's C_L saturates at high spin)
 
     @property
     def inertia(self) -> float:
@@ -150,7 +149,7 @@ class Drag:
         j = m.joint("ball")
         self.dof, self.adr, self.body = int(j.dofadr[0]), int(j.qposadr[0]), int(m.body("ball").id)
         self.k = 0.5 * AIR * ball.cd * math.pi * ball.radius ** 2
-        self.km = 0.5 * AIR * math.pi * ball.radius ** 3 * ball.cl
+        self.km = 0.5 * AIR * math.pi * ball.radius ** 3
         self.f, self.zero = np.zeros(3), np.zeros(3)
 
     def __call__(self, d: mujoco.MjData, push=None) -> np.ndarray:

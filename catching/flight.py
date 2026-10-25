@@ -30,7 +30,7 @@ def drag_c(ball: Ball) -> float:
 
 def lift_c(ball: Ball) -> float:
     """c_l (1/m): Magnus acceleration = c_l·(ω × v), ½ρ·π·r³/m (C_L = r|ω|/|v| folded in)."""
-    return 0.5 * AIR * math.pi * ball.radius ** 3 / ball.mass * ball.cl
+    return 0.5 * AIR * math.pi * ball.radius ** 3 / ball.mass
 
 
 def accel(v: np.ndarray, ball: Ball, spin: np.ndarray | None = None) -> np.ndarray:

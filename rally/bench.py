@@ -71,7 +71,8 @@ def job(args) -> dict:
     t0 = time.time()
     try:
         m, _ = run(Setup(wall, setup[1]), truth=truth, wall=tw, camera=cam, spec=replace(RSPEC, **spec), seed=seed,
-                   level=level, serve_xy=serve, max_hits=max_hits, planner=planner, gate=gate, world=world)
+                   level=level, serve_xy=serve, max_hits=max_hits, planner=planner, gate=gate, world=world,
+                   lift=fix.get("cl", 1.0))
     except Exception as e:  # a crash is a result
         m = {"error": f"{type(e).__name__}: {e}", "hits": 0, "end": "error"}
     return {"seed": seed, "fix": fix, "spec": spec, "latency": cam.latency, "px": cam.noise_px, "level": list(level),

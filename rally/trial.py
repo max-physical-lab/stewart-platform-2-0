@@ -75,8 +75,12 @@ def setup(setup_: Setup, ball: str = "tennis", truth: Ball | None = None, wall: 
 def run(setup_: Setup, ball: str = "tennis", truth: Ball | None = None, wall: Wall | None = None,
         camera: CameraSpec | None = None, spec: RallySpec = RSPEC, seed: int = 0, level=(0.0, 0.0),
         serve_xy=(0.0, 0.0), max_hits: int = MAX_HITS, duration: float | None = None, record: bool = False,
-        planner: str = "tick", gate: bool = True, world: WorldErr = NOMINAL):
+        planner: str = "tick", gate: bool = True, world: WorldErr = NOMINAL, lift: float = 1.0):
+    """`lift`: × the true ball's Magnus lift (a real ball's C_L saturates at high spin: rally/bench.py --fix cl)."""
     p, runner, rally = setup(setup_, ball, truth, wall, camera, spec, seed, level, planner, world)
+    if lift != 1.0:  # (the plant's air constant, in place: the kernel holds the same array, as set_wall's)
+        p._drag.km *= lift  # pyright: ignore[reportOptionalMemberAccess]
+        p.ball_consts()[0][1] = p._drag.km  # pyright: ignore[reportOptionalMemberAccess]
     try:
         dur = 30.0 + PER_HIT * max_hits if duration is None else duration
         return _run(p, runner, rally, setup_, wall or setup_.wall, serve_xy, max_hits, dur, record, gate)
