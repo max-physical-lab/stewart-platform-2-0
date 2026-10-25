@@ -117,7 +117,7 @@ def one(job) -> dict:
         j = [i for i, t in enumerate(touches) if abs(t - a["tc"]) < 0.03]
         a["idx"] = j[0] if j else None
     return {"ball": r["ball"], "h": r["h"], "r": r["r"], "phi": r["phi"], "i": r["i"], "seed": r["seed"], "lost": r["lost"],
-            "cause": cause(r), "touch_r": [t["r"] for t in r.get("touch", [])], "aims": merged, "rpm_max": r.get("rpm_max")}
+            "cause": cause(r), "touch_r": [t["r"] for t in r.get("touch", [])], "counts": r.get("counts"), "aims": merged, "rpm_max": r.get("rpm_max")}
 
 
 def classify(t: dict) -> str | None:
@@ -164,6 +164,7 @@ def main() -> None:
     r.add_argument("-j", type=int, default=2)
     r.add_argument("--spec", default="")
     r.add_argument("--zcap", type=float, default=None, help="the ceiling run: the tilt table below this z read as its row at it (not certified)")
+    r.add_argument("--idx", default="", help="only these positions (comma-separated) of the grid's trials")
     r.add_argument("--limit", type=int, default=0, help="the first N trials only")
     r.add_argument("-o", type=Path, required=True)
     s = sub.add_parser("show")
@@ -178,7 +179,7 @@ def main() -> None:
             **({"zcap": a.zcap} if a.zcap is not None else {})}
     todo = [{**c, "level": [0.0577 * x for x in c["level"]], **over}
             for c in frontier.jobs(["golf", "pingpong"], [100.0, 300.0, 1000.0, 2000.0], [0.0, 40.0, 80.0, 120.0], [0.0, 30.0], a.n, a.seed)]
-    todo = todo[:a.limit] if a.limit else todo
+    todo = [todo[int(i)] for i in a.idx.split(",")] if a.idx else todo[:a.limit] if a.limit else todo
     with ProcessPoolExecutor(a.j) as ex:
         trials = list(ex.map(one, [("default", c) for c in todo], chunksize=1))
     a.o.parent.mkdir(parents=True, exist_ok=True)
