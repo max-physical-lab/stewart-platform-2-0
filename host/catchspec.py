@@ -21,7 +21,8 @@ class CatchSpec:
     pull_max: float = 40.0  # mm: the plate may stand this far toward home from the contact, where the certified tilt it needs is (catching/coslide.py;
     # 0: under the contact, as before; 60 gave +3.1 instead of +5.4 at vh 1000, docs/catching-frontier.md §4)
     pull_shield: bool = True  # the pull-in reads the runtime shield's cap, not g (catching/coslide.py; FilteredCatch only: the others have no shield). Paired n 1792: +2.7 [+1.5, +4.0]
-    pull_need: float = -1.0  # deg of certified tilt (toward any push) the pull-in looks for: < 0 the tilt the first contact's aim asks (≤ 8°); 4: no gain
+    depth: bool = False  # plan the heave again in a shallower band where the first contact's tilt is short of the shield's cap over the tilt's hold (catching/coheave.py)
+    pull_need: float = -1.0 # deg of certified tilt (toward any push) the pull-in looks for: < 0 the tilt the first contact's aim asks (≤ 8°); 4: no gain
     glide: float = 150.0  # mm/s (peak) of the base's way home after the hand-off
     glide_tilt: float = 3.0  # deg: Balance's tilt (and its pivot's translation) on the way, while
     # more than GLIDE_NEAR (host/catch.py) below home: its cap is certified at home only; tilting 12° at z −7 drove the
