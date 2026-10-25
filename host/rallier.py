@@ -31,7 +31,6 @@ import numpy as np
 from balance.ball import Ball
 from balance.camera import Camera
 from rally.orbit import Setup
-from rally import nbwall
 from rally.plan import Dribble, RallyPlanner
 from returning.restitution import Restitution
 from returning.strike import normal, strike
@@ -41,6 +40,7 @@ from .returnbits import ReturnSpec
 from .returner import RADIUS, WINDOW, Return
 from . import wallearn
 from .rallybits import share as _share, trim as _trim
+from .rallylearn import RallyLearn
 from .wallflight import WallFlight
 
 
@@ -64,8 +64,9 @@ class RallySpec(ReturnSpec):
     wall_obs: float = 3.0  # mm: one bounce's observation
     fallback: bool = True
     fallback_lead: float = 0.2  # s: the recovery is planned only when the ball is this close to the strike's band
-    lift: bool = True  # the filter's model with the hint spin's Magnus (host/wallkernel.py), its P grown on a frame far
-    # outside it (host/wallflight.py _prior) and a wall bounce it turned short of snapped (_snap) (docs/rally.md §4.7)
+    lift: bool = True  # the filter's model with the hint spin's Magnus (host/wallkernel.py) (docs/rally.md §4.7)
+    adapt: bool = True  # the filter's adaptive prior (host/walladapt.py): frames weighed at the predicted distance, P
+    # grown on a frame far outside it, a wall bounce it turned short of snapped
     accel: float = 20.0  # mm/s^1.5: the filter's white acceleration noise (Return's 200 covers spin it does not know)
     noise_learn: bool = True  # the frames' noise learned off their 4th differences (host/wallearn.py Noise)
     aim_learn: bool = True  # the landing's bias learned hit to hit, each strike aimed against it (host/wallearn.py Aim)
@@ -78,12 +79,11 @@ TRIM_LEAD = 0.35  # s: the trim (spec.level) holds still this long before a stri
 SPIN0 = 1.0  # rad/s: a ball spinning less is the level fit's (host/level.py takes the incoming spin as 0): the serve's
 # (a ball found again after one was lost spins as it does, unknown: never the level's)
 CONNECT = 50.0  # mm: the filter's ball at the contact this close to the strike's: it connects (the plate's 140 mm radius)
-AIM_DT = 0.08  # s: a strike this close to when the one before planned it to come down is that one's landing
 CONFIRM, PHANTOM_MM = 2, 60.0  # frames; mm off the seeded ball past which a frame is not it (a good strike's outcome is
 # off by a few mm in its first 50 ms: the next contact, 0.77 s on, 16 mm rms)
 
 
-class Rally(Return):
+class Rally(RallyLearn, Return):
     # off the tick (catching/offtick.py `offtick(Rally)`, Return's hooks): the tick thread's own besides Return's, the
     # planners the worker may change (their spin) kept the tick's, and the fallback's count sent back with Return's
     OFF_KEEP = Return.OFF_KEEP | {"reseeded", "ew_used", "seeded", "confirm", "wd", "bias", "T0"}
@@ -103,7 +103,7 @@ class Rally(Return):
         self.target = self.planner.T
         self.flight = WallFlight(cam, ball, self._surface, replace(flight_spec, accel=spec.accel), setup.wall,
                                  cam.center)
-        self.flight.lift = self.flight.adapt = spec.lift
+        self.flight.lift, self.flight.adapt = spec.lift, spec.adapt
         self.flight.tilt_learn, self.flight.on_turn = spec.tilt_learn, self._turn
         if spec.noise_learn:
             self.flight.noise = wallearn.Noise((flight_spec.px, flight_spec.d_px))
@@ -128,6 +128,7 @@ class Rally(Return):
             for paths in (self.paths, self.pending[1] if self.pending else None):
                 _trim(paths, t - KEEP_S)
         st = self.strike
+        self._clamped(t, host)
         if st is not None and st is not self.reseeded and t >= st.t_c + self.spec.reseed:
             self._reseed(st, host)
         return out
@@ -153,24 +154,6 @@ class Rally(Return):
             trim = None if host is None or host.trim is None else host.trim - (0.0 if host.cal is None else host.cal)
             spun = np.linalg.norm(w_in) >= SPIN0 or not known
             self.contacts.append((st.t_c, 0 if self.spec.level and not spun else 1, self.paths, trim))
-
-    def _turn(self, Rd) -> None:
-        """The frames kept for the contacts' fits (host/retlearn.py) turned with a new mount tilt."""
-        e = self.cam.eye
-        self.frames = type(self.frames)(((t, e + Rd @ (z - e), Rd @ C @ Rd.T) for t, z, C in self.frames),
-                                        maxlen=self.frames.maxlen)
-
-    def _learn_aim(self, st) -> None:
-        """The landing's bias (host/wallearn.py Aim): strike st's incoming ball (its plan at near range) says where the
-        strike before it came down against where that one aimed; the planner aims against the bias from now."""
-        prev = self.past[-1] if self.past else None
-        if (self.bias is None or prev is None or self.struck < 2 or getattr(prev, "aimed", None) is None
-                or getattr(prev, "kind", "") != "rally" or getattr(st, "kind", "") != "rally"
-                or abs(st.t_c - prev.t_c - prev.tf) > AIM_DT):
-            return  # (the serve's strike, a dribble, a ball lost and found: not the deadbeat's steady landing)
-        if self.bias.take(self.bias.landing(st.C, st.v_in, self.T0[2]) - prev.aimed[:2]):
-            self.planner.T = self.T0 - np.array([*self.bias.b, 0.0])
-            self.stats["bias"].append(self.bias.b.tolist())
 
     def _miss(self, st) -> float:
         """mm: the filter's ball nearest the strike's contact over its window (at t_c the prediction may already have
@@ -212,28 +195,6 @@ class Rally(Return):
         if done or bad:
             self.confirm = None
         return bad and not done
-
-    def _ew(self) -> None:
-        f = self.flight
-        if f.wall_at is None or f.x is None or f.n < self.spec.ew_frames or self.ew_used == (f.resets, f.walls):
-            return
-        self.ew_used = (f.resets, f.walls)
-        e_obs, d_obs = wallearn.observe(f, self.ball)
-        if d_obs is not None and self.spec.wall_learn:
-            m0 = self.wd[0]
-            self.wd = wallearn.fuse(self.wd, m0 + d_obs, self.spec.wall_obs ** 2)  # (d_obs: off the face believed now)
-            self.stats["wall"].append(m0 + d_obs)
-            f.d += self.wd[0] - m0
-            f.d_sigma = float(np.sqrt(self.wd[1]))
-            for p in (self.planner, self.dribble):
-                p.set_face(p.W[nbwall.D] + (self.wd[0] - m0) * 1e-3)
-        if e_obs is None:
-            return
-        m, _ = self.ew = wallearn.fuse(self.ew, e_obs, (self.spec.ew_obs * self.setup.wall.e) ** 2)
-        self.stats["ew"].append(e_obs)
-        for p in (self.planner, self.dribble):
-            p.set_wall(m)
-        f.e = m
 
     def _plan(self, now: float) -> None:
         est = self.flight.at(now)  # (Return._plan's estimate: its spin for the planners, host/wallflight.py)
