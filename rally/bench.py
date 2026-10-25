@@ -46,7 +46,7 @@ OUT = Path("design/out/rally")
 D, H, AZ = 0.30, 0.80, 270.0  # the setup (stage 1: rally/screen.py, docs/rally.md)
 FIX = {"latency": "s, the camera's", "px": "px rms (diameter ×5/3)", "level": "deg per axis (its drawn sign)",
        "e": "× the ball's restitution", "mu": "× its friction", "tau": "× its contact time", "ew": "× the wall's e",
-       "muw": "× the wall's μ", "cd": "× the ball's drag", "wall_mm": "mm, the wall's distance off",
+       "muw": "× the wall's μ", "cd": "× the ball's drag", "cl": "× the ball's Magnus lift", "wall_mm": "mm, the wall's distance off",
        "wall_deg": "deg, its azimuth off", "zero": "σ deg, the encoders' zeros", "z": "mm, pose 0's height",
        "cam_mm": "σ mm, the camera's mount", "cam_deg": "σ deg, its turn", "j0": "× the rotor inertia"}
 
