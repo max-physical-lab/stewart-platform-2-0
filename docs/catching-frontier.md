@@ -259,7 +259,7 @@ P2 對 P1：
 - **heave 深度與傾斜共規劃**（claude/catch-heave，`CatchSpec.depth`，預設開；`catching/coheave.py`）：認證的傾斜隨深度掉（中心線上護盾的上限 z ≥ +12 mm 為 8°，其下每 mm 少 0.36°：+5 mm 4.7°、−3 mm 3.1°），而觸板的板在接觸後仍以 u 下行、再煞車 0.75·u²/A_PLAN，所以第一次接觸之後的緩衝讓下一次接觸的板很低。
   - **篩（`catching/depthscreen.py`，vh1000ψ180 的 224 次，golf＋pingpong，與主線 shield 臂逐次相同：224/224 同結果，所以基準可直接重用）**：記每次 `_steer_at` 的板姿態（滑行的 x、y、heave 計畫的 z）、瞄準要的傾斜 `need`、護盾在該處對任何推向的上限 `cap`、同一 x、y 在 z 範圍內的最大上限。470 個被瞄準的接觸（前三次、need > 0.6°）中 189 個短於 min(need, 8°) 超過 1°（平均短 2.6°）：**第一次接觸 21/204（多在 wait 高度 25 mm，上限滿），第二次 112/185、第三次 56/81**（接觸 z 中位 4.6／1.5 mm）；短缺的接觸 129 個是觸板（u 中位 −95 mm/s）、60 個是 hold/dock。109 次損失中 67 次含這種接觸，但只有 6 次含「need ≤ 8° 而深度壓低」的接觸（嚴格的深度，1 次沒有其他 need > 8° 的接觸）：多數是深度讓 need 8–30° 的接觸只拿到 cap 2–5° 而不是 8°（部分傾斜）。分類裡「z ≤ −5 mm 的 17 次」在這 224 次中是 6 次。
   - **天花板（不認證，只量能放回多少）**：`depthscreen run --zcap 15` 把 home.tilt 在 z < 15 的列讀成 z = 15 那列（護盾與規劃都讀它）：vh1000ψ180（224）**+11.6 [+6.2, +17.0]**（+34 −8）、vh500ψ90（224）**+19.6 [+14.3, +25.0]**（+46 −2）。深度是真的槓桿。
-  - **做法**：`InterceptCatch._replan` 在 heave 計畫（原頻帶）後讀第一個非 dock 事件：aim_deg 的 need、拉入後的板位、**接觸起 HOLD（10 ms）內板的 heave 計畫在該處的最小 cap（護盾的）**；短於 need（超過 TOL 0.25°）時，取「該 x、y 上 cap ≥ need 的最低 z」（1.25 mm 一格，≤ 帶頂）為地板，把 heave 的帶下緣切到它**再規劃一次**（更淺的煞車：較慢的觸板 u、hold、dock），**餘量（cap − need）多出 TOL 才用新計畫**，否則還原（`Depth._snap/_restore`，Catch._plan 改的 pending/phase/done/計數）。第二次規劃只在餘量不足時才做（每個重規劃 +1 ms 量級，`plan_ms_max` 不變壞）。計數 `heave_depth_tried`／`heave_depth_taken`。
+  - **做法**：`InterceptCatch._replan` 在 heave 計畫（原頻帶）後讀第一個非 dock 事件：aim_deg 的 need、拉入後的板位、**接觸起 HOLD（10 ms）內板的 heave 計畫在該處的最小 cap（護盾的；`pull_shield` 關或非 FilteredCatch 時讀 `tiltcap.cap_any` 認證表，不讀 g：g 比盾高至多 4.5°，`Depth._depth_cap`）**；短於 need（超過 TOL 0.25°）時，取「該 x、y 上 cap ≥ need 的最低 z」（1.25 mm 一格，≤ 帶頂）為地板，把 heave 的帶下緣切到它**再規劃一次**（更淺的煞車：較慢的觸板 u、hold、dock），**餘量（cap − need）多出 TOL 才用新計畫**，否則還原（`Depth._snap/_restore`，Catch._plan 改的 pending/phase/done/計數）。第二次規劃只在餘量不足時才做（每個重規劃 +1 ms 量級，`plan_ms_max` 不變壞）。計數 `heave_depth_tried`／`heave_depth_taken`。
   - **配對（同 HEAD 的主線 shield 臂 vs depth 臂，plant、golf＋pingpong、level×0.0577、h 100–2000 × r 0–120 × φ 0/30；基準重用 claude/catch-fix 的 shield-* 列，其中 vh1000ψ180 s0 先重跑 224 次驗證逐次相同）**：
 
 | 列 | n | 基準 → depth | Δ [95 % CI] | 贏/輸 | violated | rpm_max 基準/depth | filter_us p99 中位（最大）基準/depth |
@@ -271,6 +271,17 @@ P2 對 P1：
 | 全部 | 1792 | 1439 → 1568 | **+7.2 [+5.8, +8.7]** | +153 −24 | 0 | ≤ 1875 | — |
 
   filter_us 是每次試驗 p99 的中位（最大），兩臂跑在不同時段、不同負載的機器上（oscar／felix 都滿載），差異是負載雜訊，不是這個改動（它不在 tick 上，只在規劃）。每一列都不輸，所以預設開。
+  - **離 tick 規劃（`--planner model`，即時主機的規劃：worker 行程、plan_delay 10 ms、牆鐘套用）下的確認**（claude/catch-depth2；同 HEAD babc74b4，`depth` 開對 `--spec depth=0`，兩臂**同時**跑在同一台 felix（`SP2_LOCAL=1`、nice 10、負載 7–8／8 核，另有別的 session 的 model 規劃在跑），每列兩個種子各 224、共 448，配對 bootstrap 95 % CI）。第二次規劃在離 tick 下沒有拖垮它：
+| 列 | n | 關 → 開 | Δ [95 % CI] | 贏/輸 | violated | late 關/開 | stale 關/開 | busy 關/開 |
+|---|---|---|---|---|---|---|---|---|
+| vh500ψ90 | 448 | 333 → 396 | **+14.1 [+10.3, +17.9]** | +72 −9 | 0/0 | 920 / 872 | 42 / 55 | 1749 / 1693 |
+| vh1000ψ180 | 448 | 228 → 258 | **+6.7 [+2.5, +10.9]** | +65 −35 | 0/0 | 2460 / 3685 | 81 / 74 | 5994 / 7366 |
+| 全部 | 896 | 561 → 654 | **+10.4 [+7.6, +13.2]** | +137 −44 | 0/0 | 3380 / 4557 | 123 / 129 | 7743 / 9059 |
+
+    各臂的種子：vh500ψ90 s0 +17.0 [+11.6, +22.3]、s1 +11.2 [+6.2, +16.1]；vh1000ψ180 s0 +9.4 [+3.6, +15.6]、s1 +4.0 [−1.8, +9.8]（單獨一個種子的 CI 含 0，合併的不含）。tick 規劃（上表）是 +14.3／+9.2：差在 CI 內。plan 計數 67 124 → 68 037（+1.4 %）；第二次規劃（`heave_depth_tried`）占規劃的 vh500ψ90 13.8 %、vh1000ψ180 17.4 %，採用 74 %／69 %。
+    - **規劃牆鐘**（worker 內每次規劃；每次試驗的 p99 與最大；關／開）：試驗 p99 的中位 6.8／7.3 ms、其 p99 12.0／12.7 ms，單次最大 43.8／39.7 ms（關臂也有，偶發排程，不是第二次規劃）。**主機執行緒**：`tick_us_p99`（每次試驗）的 p99 為 13／12 µs（規劃不在 tick 上）；`filter_us_p99`（盾＋驅動濾波，每次試驗 p99）中位 124／123 µs、其 p99 154／154 µs、最大 188／197 µs：1.25 ms 預算內，兩臂相同。
+    - **late 增加只在 vh1000ψ180**（+50 %：12 % 的規劃遲到，對 8 %；vh500ψ90 −5 %）：第二次規劃讓一部分規劃超過 plan_delay，被丟的計畫由下一影格（8.3 ms 後）重規劃。這一列仍 +6.7，所以沒動；若要再省：把上一影格的 floor 折進下一次的第一次規劃（一次規劃就帶頻帶），或第二次規劃只重算 heave（現在重跑整個 `Catch._plan`）。**未做，未量**。
+    - 原始檔：`design/out/felix/babc74b4/design/out/catching/m2/<列>-s<種子>/{on,off}`（`tools/throws.sh` 加 `SP2_PLANNER=model`，run.sh 不轉送環境變數，用 `env SP2_PLANNER=model sh tools/throws.sh …`）；每次試驗另記 `plan_ms_p99`。
   - **posecheck（depth 預設開，vh1000ψ180 s1 的 224 次，`--every 8 --actual`）**：指令姿態 steer／glide 碰撞 **0**（golf 8 972／13 606 tick、pingpong 8 623／12 534 tick）；實際板姿態 steer 約 10.8 萬–11.3 萬 tick、glide 15.9 萬–17.1 萬 tick 碰撞 **0**。追蹤誤差（原點）steer p95 1.62–1.72、p99 2.47–2.48、最大 4.3–5.0 mm，超過 E 1.5 mm 的 6.1–7.1 %；glide p99 0.88–0.94、最大 ≤ 1.72、0 % 超過：與共規劃的基準（§4 上條 5.9–7.7 %）同量級，無新增暫態。
   - **試過沒進**：(1) **hold-high**（`catching/holdhigh.py`，已刪）：緩衝裡的板在飛行中升到 cap 夠的高度再 hold（二次規劃只提供這個 hold，從現有 `starts` 起以 quintic 升到靜止，球在 STRIKE_T 之前不到）。h 100 的 8 次勝場子集 13 次嘗試 0 次採用（起始時間太短）；改成「時間內能到的最高高度」後 vh500ψ90（224）採用 92 次，但與只有頻帶那臂**逐次相同**（206/224，+35 −0 兩臂一樣）：沒有可量的加分，刪。(2) 只有頻帶那臂在 vh500ψ90（224）+15.6 [+11.2, +20.5]、vh1000ψ180（224）+10.7 [+5.4, +15.6]（天花板的 80–90 %），所以頻帶這一臂就是全部。(3) 未試：wait 高度 Z_WAIT 25 提高（側向可達與 V(z) 會掉，catching/machine.py）。
   - **剩下的**：vh1000ψ180 的 280/448 離天花板（~+11.6 之上還有 need > 8° 的物理上限）；損失中仍有 need > 8°（vh1000、h ≤ 300 要 14–33°）的接觸。
@@ -322,5 +333,6 @@ sh tools/run.sh -m 1.4 -o design/out/catching/x 2 sh tools/throws.sh default des
 uv run python -m catching.depthscreen run --vh 1000 --psi 180 -n 4 -j 2 -o design/out/catching/heave/screen.json   # 深度篩（--zcap 15：天花板，不認證；--spec depth=0：關掉；--idx：只跑指定位置）
 uv run python -m catching.depthscreen show design/out/catching/heave/screen.json
 sh tools/run.sh -m 1.4 -o design/out/catching/x 2 sh tools/throws.sh default design/out/catching/x 4 2 0 depth=0 1000:180   # depth 臂的關閉對照（預設已開）
+sh tools/run.sh -m 1.6 -o design/out/catching/x 2 env SP2_PLANNER=model sh tools/throws.sh default design/out/catching/x 4 1 0 - 1000:180   # 同上，離 tick 規劃（model：牆鐘相關，A/B 的兩臂要同時跑在同一台；-m 是每個行程的 GB，model 每個工作行程多一個規劃行程）
 ```
 需要 `motion_space.json home.lateral`（預設 Catch 的側滑）：`uv run python -m catching.lateral -j 16`（雲端 ~31 s）。
