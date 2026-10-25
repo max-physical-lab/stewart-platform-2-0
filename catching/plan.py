@@ -29,7 +29,7 @@ import math
 import numpy as np
 
 from .flight import drag_c
-from . import nbmeet
+from . import holdhigh, nbmeet
 from .machine import heave_table, z_range
 from .oracle import (A_HOLD, A_PLAN, HOLD_STEP, LATENCY, MAX_TOUCHES, STILL, U_GRID, V_DOCK, WINDOW,
                      ease, path_until, resting, starts, within)
@@ -215,9 +215,11 @@ def replan(path: Path, t, zb, vb, ball, events: list, rest: Path | None = None, 
     """Dock if feasible, else touch, else hold; record what was planned and when (t_plan)."""
     n = sum(ev["kind"] != "dock" for ev in events)
     t_plan = path.t
-    for kind, plan in (("dock", lambda: try_dock(path, t, zb, vb, rest)),
-                       ("touch", lambda: try_touch(path, t, zb, vb, ball, rest, lag)),
-                       ("hold", lambda: try_hold(path, t, zb, rest))):
+    goal = holdhigh.GOAL[0]  # (catching/coheave.py: the second plan of a replan offers only a hold at a height)
+    for kind, plan in ((("hold", lambda: holdhigh.try_hold_at(path, t, zb, goal, rest)),) if goal is not None else
+                       (("dock", lambda: try_dock(path, t, zb, vb, rest)),
+                        ("touch", lambda: try_touch(path, t, zb, vb, ball, rest, lag)),
+                        ("hold", lambda: try_hold(path, t, zb, rest)))):
         r = plan() if kind == "dock" or n < MAX_TOUCHES else None
         if r:
             dock = r.pop("dock", None)

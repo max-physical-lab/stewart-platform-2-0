@@ -96,7 +96,7 @@ class SteerCatch(Aim, GlideCert, Reading, InterceptCatch):
         self.stats["steer_clamps"] = 0  # ticks _next clamped it (a plan past TILT_MAX between _rates_ok's samples)
         self.stats["steer_cert_clamps"] = self.stats["glide_cert_clamps"] = 0  # ticks the certified table clamped (tiltcap.fit)
         self.stats["steer_off"] = self.stats["steer_off4"] = (0.0, None)  # (mm, pose) the farthest from home tilted (OFF_N, OFF4_N)
-        self.stats.update({k_: {} if k_ == "steer_fit" else 0 for k_ in COUNTS})
+        self.stats.update({k_: {} if k_ in ("steer_fit", "heave_depth_tried", "heave_depth_taken") else 0 for k_ in COUNTS})
 
     def _next(self, t: float, host) -> np.ndarray:
         self._now = t + self.spec.lag  # (the glide's tilt plan reads it: catching/glidecert.py)

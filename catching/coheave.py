@@ -15,6 +15,7 @@ from typing import Any
 
 import numpy as np
 
+from .holdhigh import hold_at
 from .machine import z_range
 from .steeraim import HOLD
 from .tiltcap import envelope
@@ -22,6 +23,7 @@ from .tiltcap import envelope
 TOL = 0.25  # deg: need within this of the cap is allowed (the table's resolution)
 STEP = 1.25  # mm between the heights tried for the floor
 N_HOLD = 5  # samples of the plate's height over the hold
+HOLD_PAD = 1.25  # mm above the floor a hold-high rests (the cap's margin: the floor is where the aim is only just allowed)
 
 
 def _cap(cap, poses: np.ndarray) -> np.ndarray:
@@ -108,23 +110,31 @@ class Depth:
         return room(cap, goal, path, tc, need), need, goal, tc
 
     def _deepen(self, now: float, zb, before, pre: tuple, est: dict, t, vb, far: float, d: float) -> None:
-        """The heave plan just made (pending; `pre` the state before it): if its first contact's tilt is short of the cap over the hold,
-        plan again inside the band cut at the floor from which the aim is allowed, and keep the plan with the more room."""
+        """The heave plan just made (pending; `pre` the state before it): if its first contact's tilt is short of the cap over the hold, plan
+        again (`CatchSpec.depth` bits: 1 inside the band cut at the floor from which the aim is allowed, 2 a hold at that height:
+        catching/holdhigh.py) and keep the plan with the most room, if it has more than this one by TOL."""
         if self.pending is None or self.pending is before:
             return
         cur = self._room(est, t, vb, far, d)
         if cur is None or cur[0] >= -TOL:
             return
         _, need, xy, tc = cur
-        fl = floor(self._pull_cap(), xy, need, float(self.pending[1].at(tc)))
-        if fl is None or fl <= zb[0]:
+        fl = floor(self._pull_cap(), xy, need, zb[1])
+        if fl is None:
             return
-        post = self._snap()
-        self._restore(pre)
-        self._count("heave_depth_tried")
-        self._banded(now, (fl, zb[1]))
-        alt = self._room(est, t, vb, far, d) if self.pending is not before else None
-        if alt is not None and alt[0] > cur[0] + TOL:
-            self._count("heave_depth_taken")
-            return
-        self._restore(post)
+        best, keep = cur[0] + TOL, self._snap()
+        for bit, name in ((1, "band"), (2, "hold")):
+            if not int(self.spec.depth) & bit or (bit == 1 and fl <= zb[0]):
+                continue
+            self._restore(pre)
+            self._count("heave_depth_tried", name)
+            if bit == 1:
+                self._banded(now, (fl, zb[1]))
+            else:
+                with hold_at(fl + HOLD_PAD):
+                    self._banded(now, zb)
+            alt = self._room(est, t, vb, far, d) if self.pending is not before else None
+            if alt is not None and alt[0] > best:
+                best, keep = alt[0], self._snap()
+                self._count("heave_depth_taken", name)
+        self._restore(keep)
