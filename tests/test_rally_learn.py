@@ -62,3 +62,32 @@ def test_the_filters_lift_is_the_planners_magnus():
         wallkernel.substep(x3, P3, SUB, prm, np.zeros(3), lift_c(ball), xb, Pb)
         x3, xb, P3, Pb = xb, x3, Pb, P3
     assert np.abs(x3 - x2).max() < 1e-9 and np.abs(x - x2).max() > 1.0
+
+
+def test_tilt_reads_the_cameras_turn_off_a_still_balls_fall():
+    from host.camtilt import fit, rot
+
+    rng = np.random.default_rng(2)
+    c = drag_c(BALLS["tennis"]) * 1e-3
+    eye = np.array([0.0, 0.0, 43.0])
+    rho = np.array([0.012, -0.007, 0.004])
+    t = np.arange(40) / 120
+    x, v, h, pts = np.array([10.0, -5.0, 840.0]), np.zeros(3), 1e-4, []
+    for k in range(int(t[-1] / h) + 1):  # the truth: gravity and drag, fine Euler
+        if abs(k * h - t[len(pts)]) < h / 2:
+            pts.append(x.copy())
+        a = np.array([0.0, 0.0, -G_MM]) - c * np.linalg.norm(v) * v
+        x, v = x + h * v, v + h * a
+        if len(pts) == len(t):
+            break
+    Rr = rot(rho)
+    z, R = [], []
+    for p in pts:  # seen by the turned camera, noise 1 mm across the ray, 20 mm along it
+        q = eye + Rr @ (p - eye)
+        d = (q - eye) / np.linalg.norm(q - eye)
+        C = np.eye(3) - np.outer(d, d) + 400.0 * np.outer(d, d)
+        z.append(q + rng.multivariate_normal(np.zeros(3), C))
+        R.append(C)
+    est, cov = fit(t, np.array(z), np.array(R), c, np.radians(1.0))
+    sd = np.sqrt(np.diag(cov))
+    assert np.all(np.abs(est[:2] - rho[:2]) < 4 * sd) and np.all(sd < np.radians(0.3)) and est[2] == 0.0

@@ -69,6 +69,7 @@ class RallySpec(ReturnSpec):
     accel: float = 200.0  # mm/s^1.5: the filter's white acceleration noise (FlightSpec's: Catch's balls, no spin known)
     noise_learn: bool = False  # the frames' noise learned from the filter's innovations (host/wallearn.py Noise)
     aim_learn: bool = False  # the landing's bias learned hit to hit, each strike aimed against it (host/wallearn.py Aim)
+    tilt_learn: bool = False  # the camera mount's tilt read off the serve's fall (host/camtilt.py)
 
 
 RSPEC = RallySpec()
@@ -103,6 +104,7 @@ class Rally(Return):
         self.flight = WallFlight(cam, ball, self._surface, replace(flight_spec, accel=spec.accel), setup.wall,
                                  cam.center)
         self.flight.lift = self.flight.adapt = spec.lift
+        self.flight.tilt_learn, self.flight.on_turn = spec.tilt_learn, self._turn
         if spec.noise_learn:
             self.flight.noise = wallearn.Noise((flight_spec.px, flight_spec.d_px))
         self.bias = wallearn.Aim() if spec.aim_learn else None  # (Return's `aim` is its zone's)
@@ -152,13 +154,20 @@ class Rally(Return):
             spun = np.linalg.norm(w_in) >= SPIN0 or not known
             self.contacts.append((st.t_c, 0 if self.spec.level and not spun else 1, self.paths, trim))
 
+    def _turn(self, Rd) -> None:
+        """The frames kept for the contacts' fits (host/retlearn.py) turned with a new mount tilt."""
+        e = self.cam.eye
+        self.frames = type(self.frames)(((t, e + Rd @ (z - e), Rd @ C @ Rd.T) for t, z, C in self.frames),
+                                        maxlen=self.frames.maxlen)
+
     def _aim(self, st) -> None:
         """The landing's bias (host/wallearn.py Aim): strike st's incoming ball (its plan at near range) says where the
         strike before it came down against where that one aimed; the planner aims against the bias from now."""
         prev = self.past[-1] if self.past else None
-        if (self.bias is None or prev is None or getattr(prev, "aimed", None) is None or getattr(prev, "kind", "") !=
-                "rally" or getattr(st, "kind", "") != "rally" or abs(st.t_c - prev.t_c - prev.tf) > AIM_DT):
-            return  # (a dribble, a ball lost and found: not the deadbeat's landing)
+        if (self.bias is None or prev is None or self.struck < 2 or getattr(prev, "aimed", None) is None
+                or getattr(prev, "kind", "") != "rally" or getattr(st, "kind", "") != "rally"
+                or abs(st.t_c - prev.t_c - prev.tf) > AIM_DT):
+            return  # (the serve's strike, a dribble, a ball lost and found: not the deadbeat's steady landing)
         if self.bias.take(self.bias.landing(st.C, st.v_in, self.T0[2]) - prev.aimed[:2]):
             self.planner.T = self.T0 - np.array([*self.bias.b, 0.0])
             self.stats["bias"].append(self.bias.b.tolist())

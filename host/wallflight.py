@@ -21,7 +21,7 @@ import numpy as np
 from balance.wall import Wall
 from catching.flight import lift_c
 
-from . import flightkernel, wallkernel
+from . import camtilt, flightkernel, wallkernel
 from .flight import SUB, Flight, FlightSpec
 
 BISECT = 1e-4  # s: the crossing's precision
@@ -40,6 +40,10 @@ class WallFlight(Flight):
         self.spin = np.zeros(3)
         self.lift, self.cl = False, lift_c(ball)  # the Magnus lift of the hint `spin` in the model (host/wallkernel.py)
         self.adapt, self.inflated = False, 0  # (`_prior`)
+        self.tilt, self.tilt_learn, self.tilt_prior = np.zeros(3), False, np.radians(1.0)  # the mount's turn (rad)
+        self.tilt_cov: np.ndarray | None = None
+        self._serve: list = []  # the serve's frames, uncorrected (host/camtilt.py)
+        self.on_turn = None  # called with the rotation a new tilt puts on what was measured before it
         self.noise = None  # the frames' noise learned (host/wallearn.py Noise; None: FlightSpec's px, d_px)
         if wall is not None:
             n0, n1, d = wall.face(center)
@@ -138,14 +142,43 @@ class WallFlight(Flight):
             self.noise.frame(f.t, f.px, f.d_px, (self.resets, self.walls, self.bounces, self.landed))
 
     def _measure(self, px, d_px, R) -> tuple[np.ndarray, np.ndarray]:
-        """Flight's, its noise the learned one (`noise`)."""
+        """Flight's, its noise the learned one (`noise`), turned back by the mount's tilt (`tilt`) about the eye."""
         if self.noise is None:
-            return super()._measure(px, d_px, R)
-        cam = self.cam
-        point = cam.point(px, d_px, self.r, R)
-        d, D = cam.ray_of(px), cam.distance(px, d_px, self.r)
-        lat, along = D * self.noise.px / cam.f, D * self.noise.d_px / d_px
-        return point, lat ** 2 * (np.eye(3) - np.outer(d, d)) + along ** 2 * np.outer(d, d)
+            point, Rm = super()._measure(px, d_px, R)
+        else:
+            cam = self.cam
+            point = cam.point(px, d_px, self.r, R)
+            d, D = cam.ray_of(px), cam.distance(px, d_px, self.r)
+            lat, along = D * self.noise.px / cam.f, D * self.noise.d_px / d_px
+            Rm = lat ** 2 * (np.eye(3) - np.outer(d, d)) + along ** 2 * np.outer(d, d)
+        if not self.tilt.any():
+            return point, Rm
+        Rt = camtilt.rot(-self.tilt)
+        return self.cam.eye + Rt @ (point - self.cam.eye), Rt @ Rm @ Rt.T
+
+    def _learn_tilt(self, t: float, z: np.ndarray, Rm: np.ndarray) -> None:
+        """The serve's frames (the first flight, before any bounce: a still ball let go) refit every EVERY frames."""
+        if not self.tilt_learn or self.resets != 0 or self.bounces or self.landed or self.spin_known:
+            return
+        Rt = camtilt.rot(self.tilt)
+        self._serve.append((t, self.cam.eye + Rt @ (z - self.cam.eye), Rt @ Rm @ Rt.T))
+        k = len(self._serve)
+        if k >= camtilt.N_MIN and k % camtilt.EVERY == 0:
+            tt, zz, RR = zip(*self._serve)
+            new, self.tilt_cov = camtilt.fit(tt, np.array(zz), np.array(RR), self.c, self.tilt_prior)
+            self.set_tilt(new)
+
+    def set_tilt(self, new) -> None:
+        """The mount's tilt now `new` (rad): the state and its covariance turned with what it was measured in."""
+        Rd = camtilt.rot(-(np.asarray(new, float) - self.tilt))
+        self.tilt = np.asarray(new, float)
+        if self.x is not None:
+            e = self.cam.eye
+            self.x = np.concatenate([e + Rd @ (self.x[:3] - e), Rd @ self.x[3:]])
+            R6 = np.kron(np.eye(2), Rd)
+            self.P = R6 @ self.P @ R6.T
+        if self.on_turn is not None:
+            self.on_turn(Rd)
 
     def _prior(self, z: np.ndarray, Rm: np.ndarray) -> None:
         """With `adapt`: a frame whose normalized innovation ν·S⁻¹·ν (3 dof) is past NIS_GATE grows the prior's P by
@@ -164,6 +197,7 @@ class WallFlight(Flight):
     def _apply_point(self, t: float, z: np.ndarray, Rm: np.ndarray) -> None:
         self._crossed = None
         super()._apply_point(t, z, Rm)
+        self._learn_tilt(t, z, Rm)
         if self._crossed is not None:
             self.walls += 1
             self.wall_at = self._crossed[:2]

@@ -112,7 +112,7 @@ class Aim:
     velocity read turned with it), the wall's azimuth (the ball off it turned 2×), the level left after the serve, the
     ball's and wall's models — none of them observable one hit at a time, all of them the same hit after hit."""
 
-    def __init__(self, prior: float = 30.0, obs: float = 20.0, drift: float = 1.5, gate: float = 80.0):
+    def __init__(self, prior: float = 15.0, obs: float = 20.0, drift: float = 1.5, gate: float = 80.0):
         self.b, self.var = np.zeros(2), prior ** 2
         self.obs, self.drift, self.gate = obs, drift, gate
         self.n = 0
