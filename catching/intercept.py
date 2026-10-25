@@ -20,6 +20,7 @@ import numpy as np
 from host.catch import Catch
 
 from . import oracle, plan
+from .coheave import Depth
 from .coslide import aim_deg, pull, pull_room
 from .plan import flight
 from .slide import FREE, GUARD, band, contact_xy, reach, slide
@@ -53,7 +54,7 @@ def heave_in(zb):
 _SWAP = [False]
 
 
-class InterceptCatch(Catch):
+class InterceptCatch(Depth, Catch):
     """Catch with the sideways slide under the ball (module doc)."""
 
     def __init__(self, *a, **k):
@@ -142,9 +143,12 @@ class InterceptCatch(Catch):
         if zb is None:
             return self._banded(now, self.zb)
         self.zb, self.goal = zb, goal * (d / max(far, 1e-9))
+        pre = self._snap()
         self._banded(now, zb)  # (steer's tilt, planned inside, reads the slide in force or pending: the previous replan's. Its lift n·c and its
         # carry are off by the slide's change until the slide below takes over, ≤ 5.6 mm of lift. The order cannot be swapped: the slide is
         # cut to the heave plan this call makes, `path` and the first event below)
+        if s.depth:  # the plan again in a shallower band where its first contact's tilt is short of the cap (catching/coheave.py)
+            self._deepen(now, zb, before, pre, est, t, vb, far, d)
         if self.pending is None or self.pending is before:  # nothing new planned
             return
         t_in, path, events = self.pending

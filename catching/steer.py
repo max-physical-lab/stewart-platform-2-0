@@ -62,7 +62,7 @@ OFF_N, OFF4_N = math.sin(math.radians(1.0)), math.sin(math.radians(4.0))  # tilt
 FITS = ((1.0, True, "carry"), (1.0, False, "full"), (0.5, False, "half"), (0.25, False, "quarter"))  # (scale, carry, count)
 COUNTS = ("steer_early_aims", "steer_early_skipped_for_dock", "steer_early_leveled_for_dock", "steer_dock_levels",
           "steer_eventless_levels", "steer_carries", "steer_fit", "steer_u_unknown", "steer_theta_skipped",
-          "steer_drive_refusals")
+          "steer_drive_refusals", "heave_depth_tried", "heave_depth_taken")
 
 
 def capped(nx: float, ny: float, cap: float | None = None) -> tuple[float, float, bool]:
