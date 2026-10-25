@@ -20,6 +20,7 @@ from pathlib import Path
 import numpy as np
 
 from .steer import SteerCatch, T_HOME
+from .steeraim import HOLD
 
 TOL = 0.25  # deg: need within this of the cap is not limited by it (the table's resolution)
 CLUSTER = 0.02  # s: aims at contacts this close are the same contact (the last call wins)
@@ -53,12 +54,19 @@ def _record(self, est0, path, cut, tc, u, v_rel, zc, early=False):
     poses = np.zeros((len(zs), 6))
     poses[:, :2], poses[:, 2] = xy, zs
     caps = self.shield.cap_any(poses)
+    th = tc + np.linspace(0.0, HOLD, 5)  # the plate during the tilt's hold (the heave plan in force: it brakes after the contact)
+    zh = np.array([path.at(float(x)) for x in th])
+    ph = np.zeros((len(th), 6))
+    ph[:, :2] = np.array([[xs.at(float(x)), ys.at(float(x))] for x in th]) if xs is not None and ys is not None else self.base[:2]
+    ph[:, 2] = zh
+    cap_hold, z_hold = float(self.shield.cap_any(ph).min()), float(zh.min())
     before = dict(self.stats["steer_fit"])
     out = type(self)._steer_at_orig(self, est0, path, cut, tc, u, v_rel, zc, early)
     fit = [k_ for k_, v in self.stats["steer_fit"].items() if v != before.get(k_, 0)]
     self._screen.append({"tc": float(tc), "z": z, "d": float(np.hypot(*xy)), "u": float(u), "v_rel": float(v_rel), "need": need,
                          "cap": float(caps[-1]), "best": float(caps.max()), "z_best": float(zs[int(np.argmax(caps))]),
-                         "z_need": float(zs[caps[:-1] >= min(need, 8.0) - TOL].max()) if (caps[:-1] >= min(need, 8.0) - TOL).any() else None,
+                         "z_need": float(zs[:-1][caps[:-1] >= min(need, 8.0) - TOL].max()) if (caps[:-1] >= min(need, 8.0) - TOL).any() else None,
+                         "cap_hold": cap_hold, "z_hold": z_hold,
                          "fit": fit[0] if fit else None, "early": bool(early), "lift_wait": float(self.spec.z_wait)})
     return out
 
