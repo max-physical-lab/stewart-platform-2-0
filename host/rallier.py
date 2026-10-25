@@ -64,7 +64,8 @@ class RallySpec(ReturnSpec):
     wall_obs: float = 3.0  # mm: one bounce's observation
     fallback: bool = True
     fallback_lead: float = 0.2  # s: the recovery is planned only when the ball is this close to the strike's band
-    lift: bool = False  # the filter's model with the hint spin's Magnus (host/wallkernel.py)
+    lift: bool = False  # the filter's model with the hint spin's Magnus (host/wallkernel.py), its P grown on a frame far
+    # outside it (host/wallflight.py _prior)
     accel: float = 200.0  # mm/s^1.5: the filter's white acceleration noise (FlightSpec's: Catch's balls, no spin known)
     noise_learn: bool = False  # the frames' noise learned from the filter's innovations (host/wallearn.py Noise)
     aim_learn: bool = False  # the landing's bias learned hit to hit, each strike aimed against it (host/wallearn.py Aim)
@@ -101,7 +102,7 @@ class Rally(Return):
         self.target = self.planner.T
         self.flight = WallFlight(cam, ball, self._surface, replace(flight_spec, accel=spec.accel), setup.wall,
                                  cam.center)
-        self.flight.lift = spec.lift
+        self.flight.lift = self.flight.adapt = spec.lift
         if spec.noise_learn:
             self.flight.noise = wallearn.Noise((flight_spec.px, flight_spec.d_px))
         self.bias = wallearn.Aim() if spec.aim_learn else None  # (Return's `aim` is its zone's)
@@ -235,6 +236,7 @@ class Rally(Return):
         if self.pending is not before and self.pending is not None:
             self.pending[2].kind = "rally"  # pyright: ignore[reportAttributeAccessIssue]
             self.pending[2].aimed = self.planner.T.copy()  # pyright: ignore[reportAttributeAccessIssue]
+            self.pending[2].t_est = float(est["t"])  # pyright: ignore[reportAttributeAccessIssue]  (the estimate's time)
         if not self.spec.fallback or self.stats["failed"] == failed or self.pending is not before:
             return
         planned = self.pending[2] if self.pending else self.strike

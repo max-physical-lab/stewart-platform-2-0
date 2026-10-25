@@ -26,6 +26,8 @@ from .flight import SUB, Flight, FlightSpec
 
 BISECT = 1e-4  # s: the crossing's precision
 NEWTON = 12  # steps at most (two or three on a ball crossing; each one a propagation from t0)
+NIS_GATE, NIS_MAX, ADAPT_N = 16.3, 10.0, 6  # χ²₃'s 99.9 %; P grown at most this much by one frame; frames since a
+# bounce or a restart first (its first frames' spread is the restart's own)
 
 
 class WallFlight(Flight):
@@ -37,6 +39,7 @@ class WallFlight(Flight):
         self.wall, self.e_sigma, self.d_sigma = wall, e_sigma, 0.0
         self.spin = np.zeros(3)
         self.lift, self.cl = False, lift_c(ball)  # the Magnus lift of the hint `spin` in the model (host/wallkernel.py)
+        self.adapt, self.inflated = False, 0  # (`_prior`)
         self.noise = None  # the frames' noise learned (host/wallearn.py Noise; None: FlightSpec's px, d_px)
         if wall is not None:
             n0, n1, d = wall.face(center)
@@ -143,6 +146,20 @@ class WallFlight(Flight):
         d, D = cam.ray_of(px), cam.distance(px, d_px, self.r)
         lat, along = D * self.noise.px / cam.f, D * self.noise.d_px / d_px
         return point, lat ** 2 * (np.eye(3) - np.outer(d, d)) + along ** 2 * np.outer(d, d)
+
+    def _prior(self, z: np.ndarray, Rm: np.ndarray) -> None:
+        """With `adapt`: a frame whose normalized innovation ν·S⁻¹·ν (3 dof) is past NIS_GATE grows the prior's P by
+        its excess (P × NIS/3, ≤ NIS_MAX: Bar-Shalom, Li & Kirubarajan 2001 §11.6, fading memory on a detected
+        maneuver). A filter with little process noise (its model knows the drag and the lift) trusts its track over
+        ~0.4 s; when that track is wrong (a reseed on a strike that met the ball a few ms off its plan, a wall bounce the
+        estimate did not cross) the frames' evidence must take it over within a few frames, not ~0.3 s."""
+        if not self.adapt or self.x is None or self.n < ADAPT_N or not (self.noise is None or self.noise.ready):
+            return  # (a frame noise still the prior's guess reads every frame far off: P would blow up)
+        nu = z - self.x[:3]
+        q = float(nu @ np.linalg.solve(self.P[:3, :3] + Rm, nu))
+        if q > NIS_GATE:
+            self.P = self.P * min(q / 3.0, NIS_MAX)
+            self.inflated += 1
 
     def _apply_point(self, t: float, z: np.ndarray, Rm: np.ndarray) -> None:
         self._crossed = None

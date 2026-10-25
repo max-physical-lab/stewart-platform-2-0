@@ -46,6 +46,8 @@ PER_HIT = 1.2
 DROP, REST, NO_WALL = 150.0, 0.3, 1.5  # mm, s, s
 WALL_GAP = 5.0  # mm: a wall bounce turns the ball's normal velocity this close to the face (the plant's map fires
 # ≤ |v_n|·h before it, < 1 mm; a sample later the ball is |v_n|·SAMPLE ≈ 1.5 mm off it)
+EST_LEAD = 0.02  # s: the truth for a strike's incoming estimate, sampled this long before its t_c (in free flight: a
+# contact comes ±10 ms off t_c and its first force sample may already be a ms into it)
 SAMPLE = 1e-3  # s between the truth's samples (a contact lasts ~5–8 ms, a wall bounce turns v_n at once)
 MM = 1e-3
 
@@ -99,7 +101,7 @@ def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits,
     t0, events, hits = p.t, [], []
     since_contact, contact_t, planned_until = False, None, -np.inf
     vn_prev, f_prev, end, traj = None, 0.0, None, []
-    b_prev, est = None, None  # (the truth's previous sample: the ball just before a contact; the strike's estimate)
+    probe, est = {}, None  # the truth EST_LEAD s before each strike's t_c (id -> sample); the strike's estimate
     fine = max(1, round(SAMPLE / p.servo_p["dt"]))  # plant steps per sample
     while True:
         for _ in range(fine):  # (one at a time: the drives' load per step, rally/drives.py)
@@ -115,12 +117,15 @@ def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits,
         st = rally.pending[2] if rally.pending else rally.strike
         if st is not None and st.t_c > p.t:
             planned_until = st.t_c
+            if st.t_c - p.t <= EST_LEAD and id(st) not in probe:
+                probe[id(st)] = (p.t, w.copy(), v.copy())
         f = log.rows[-1][4]
         if f > 0 and f_prev == 0:  # a plate contact
             kind = getattr(st, "kind", "rally") if st is not None and abs(st.t_c - p.t) < 0.05 else "none"
             events.append(("contact", p.t, w.copy(), kind))
-            if kind != "none" and b_prev is not None:  # (the strike's own: its hit is the next wall bounce)
-                est = _est_err(st, b_prev, nw, lw)
+            if kind != "none" and id(st) in probe:  # (the strike's own: its hit is the next wall bounce)
+                est = _est_err(st, probe.pop(id(st)), nw, lw)
+                probe.clear()
             since_contact, contact_t = True, p.t
             if hits and hits[-1].get("next") is None:
                 hits[-1]["next"] = (w[:2] - cam.center[:2]).tolist()
@@ -141,7 +146,7 @@ def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits,
                              "kind": getattr(last, "kind", "rally"), "next": None, "drive": dv, "est": est})
                 est = None
             since_contact = False
-        vn_prev, b_prev = vn, (p.t, w.copy(), v.copy())
+        vn_prev = vn
         n = len(hits)
         if limit is not None or log.tripped:
             end = "drive limit"
@@ -167,7 +172,8 @@ def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits,
            "phantom": rally.stats.get("phantom", 0), "unseeded": rally.stats.get("unseeded", 0),
            "plans": rally.stats["plans"], "failed": rally.stats["failed"], "binding": dict(rally.stats["binding"]),
            "ew_hat": rally.ew[0], "bias": None if rally.bias is None else rally.bias.b.tolist(),
-           "noise": None if rally.flight.noise is None else [rally.flight.noise.px, rally.flight.noise.d_px], "wall_hat": rally.wd[0], "wall_obs": list(rally.stats["wall"]), "ew_obs": list(rally.stats["ew"]), "kappa": rally.kappa.mean,
+           "noise": None if rally.flight.noise is None else [rally.flight.noise.px, rally.flight.noise.d_px],
+           "inflated": rally.flight.inflated, "wall_hat": rally.wd[0], "wall_obs": list(rally.stats["wall"]), "ew_obs": list(rally.stats["ew"]), "kappa": rally.kappa.mean,
            "follow_err_deg": float(np.degrees(log.err)), "load_max": float(max(log.load)) if log.load else None,
            "contacts": sum(e[0] == "contact" for e in events), "walls": sum(e[0] == "wall" for e in events),
            "plan_ms": _ms(rally.stats["plan_s"]), **offtick_metrics(rally, t0)}
@@ -178,14 +184,16 @@ def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits,
 
 
 def _est_err(st, b, nw, lw) -> dict:
-    """The strike's incoming estimate against the truth's last sample before the contact, carried to the strike's t_c
-    (mm/s, mm; along the wall's normal n, across it l, up z): the velocity in and the contact point (horizontal)."""
+    """The strike's incoming estimate against the truth sampled EST_LEAD s before its t_c, carried there (gravity alone:
+    drag and lift over 20 ms are ≤ 5 mm/s) (mm/s, mm; along the wall's normal n, across it l, up z): the velocity in
+    and the contact point (horizontal); dt the sample's lead; age the plan's estimate's."""
     t, w, v = b
     dt = float(st.t_c - t)
     dv = np.asarray(st.v_in, float) - (v + [0.0, 0.0, -9810.0 * dt])
     dc = np.asarray(st.C, float)[:2] - (w[:2] + v[:2] * dt)
     return {"vn": float(nw[:2] @ dv[:2]), "vl": float(lw[:2] @ dv[:2]), "vz": float(dv[2]),
-            "cn": float(nw[:2] @ dc), "cl": float(lw[:2] @ dc), "dt": dt}
+            "cn": float(nw[:2] @ dc), "cl": float(lw[:2] @ dc), "dt": dt,
+            "age": float(st.t_c - getattr(st, "t_est", np.nan))}
 
 
 def _ms(xs) -> dict:

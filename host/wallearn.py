@@ -65,6 +65,10 @@ class Noise:
         self.s_d: deque = deque(maxlen=window)
 
     @property
+    def ready(self) -> bool:
+        return len(self.s_px) >= self.n_min
+
+    @property
     def px(self) -> float:
         return self._of(self.s_px, self.prior[0])
 

@@ -126,6 +126,7 @@ class Flight(Observations):
         self.n = 1 if self.bounces != b0 else self.n + 1
         if self.frozen and not self.bounces:  # told (host/extfeed.py expect hold): carried to the frame's time, not
             return  # corrected by it, until the first contact (the nominal model's bounce is not the ball's)
+        self._prior(z, Rm)
         S = self.P[:3, :3] + Rm
         K = self.P[:, :3] @ np.linalg.inv(S)
         self.x = self.x + K @ (z - self.x[:3])
@@ -137,6 +138,10 @@ class Flight(Observations):
                 self.P[2, 2], self.P[5, 5] = Rm[2, 2], HOP_V ** 2
             else:
                 self.x[2] = zs
+
+    def _prior(self, z: np.ndarray, Rm: np.ndarray) -> None:
+        """The prior (self.x, self.P at the frame) before the frame z (covariance Rm) corrects it: a subclass's hook
+        (host/wallflight.py: a frame far outside its predicted spread grows P). Nothing here."""
 
     def measure(self, px, d_px, R) -> tuple[np.ndarray, np.ndarray]:
         """A frame's 3-D point (world mm) and its covariance, as the filter takes it (plate rotation R)."""
