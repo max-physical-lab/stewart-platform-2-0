@@ -38,7 +38,21 @@ def test_hold_cap_reads_the_plate_as_it_descends_through_the_hold():
     assert room(_cap_of_z, (0.0, 0.0), still, 0.5, 20.0) == 5.0 - 8.0  # (an aim past the table's 8° asks 8°)
 
 
-def test_depth_is_off_by_default():
+def test_a_throw_replans_shallower_where_the_tilt_is_short_and_stays_within_the_limits():
+    """vh 500 ψ 90 golf from 100 mm: the first touch's cushion leaves the plate where the shield's cap is under the aim; with `depth` the heave is
+    planned again in a shallower band (counted), the trial raises nothing and breaks no drive limit."""
+    from catching.frontier import trial
+
+    c = {"ball": "golf", "h": 100.0, "r": 0.0, "phi": 0.0, "i": 1, "seed": 11, "de": 0.0, "mu": 1.0, "cd": 1.0, "latency": 0.02, "noise_px": 0.5,
+         "level": [0.02, -0.01], "vh": 500.0, "psi": 90.0, "spec": {"depth": 1.0}}
+    m = trial(("default", c))
+    assert "error" not in m, m.get("error")
+    assert m["counts"]["heave_depth_tried"] > 0 and m["counts"]["heave_depth_taken"] <= m["counts"]["heave_depth_tried"]
+    assert not m["violated"]
+    assert trial(("default", {**c, "spec": {}}))["counts"]["heave_depth_tried"] == 0  # (off: the plan is the one it was)
+
+
+def test_depth_is_off_until_its_paired_evaluation_says_otherwise():
     from host.catchspec import CatchSpec
 
     assert not CatchSpec().depth
