@@ -11,7 +11,7 @@
 - **需要的校準**（§4.4、§5）：板的水平在發球時 ≤ 1°／軸（主機之後自己 trim）；相機像素雜訊 ≤ 1 px（2 px：8/8 失敗）；相機姿態轉角 ≤ ~0.25°（0.5°：rms 33 mm、1/8 失敗；1°：2/8）；牆距離捲尺 ±5 mm 即可（主機學）、方位 ±1°（學不到；5° 已 rms 48 mm）。不敏感：相機座位置 3 mm、編碼器零點 1°、pose 0 高度 3 mm、J0 ±20 %、延遲到 80 ms、球與牆的物性（§4.4）。
 - **驅動器的餘量**（§4.6）：最緊的是飽和（最長 17.7–18.6 ms，gate 20 ms）；轉速需求最大 2010–2048 rpm／2500；23° 以上最長 28–42 ms／100。違規 0，所以規劃器預算、slew 濾波、換軌道這三個槓桿都沒動（D 0.3／H 0.8 本來就是 stage-1 使用率最低的格）。
 - **RTF**：見 §4.3。所有網球與牆的物性是文獻佔位值（§5），閉環對它們不敏感。
-- **沒做**：control 頁的 live session 沒有 Rally 模式（`host/automodes.py` 只有 balance／catch／return）。
+- **即時（control 頁的 Rally 模式）**：第四個自動模式（`host/automodes.py` → `host/rallylive.py`），生命週期同 Return：進入先走 session 的 approach 到 home → 等球（Rally 卡的 **Serve** 或 Pitcher 丟）→ 每擊 deadbeat 打牆 → 後備 dribble → 一擊接不到（`miss`）或 2 s 沒有接上的擊（`lost`）就結束這個回合、回頭等下一顆（模式不退出）；驅動器安全與 Catch／Return 同一條（模式要先 Enable；驅動器 trip → 機台斷電 → 模式回 idle，`host/commands.py power`）。**只收網球**（軌道、律都是為它做的，換球 refuse）。牆設定走指令 `{type: rally, distance?, azimuth?, height?, offset?}`（**mm、deg、mm、mm**；預設 300／270／800／0，範圍 `rallylive.RANGE`＝§3.1 篩過的格：D 250–600、H 400–1500），hello 帶 `rally: {aim, range, ball}`；改任何一項＝新軌道，模式重新進入（先回 home，信念與計數重來）。`offset` 是**模擬世界自己的**牆位誤差（真牆比捲尺量的近多少 mm，與 `wallearn` 的 δ 同號）：host 不知道、要自己學（設 8 mm：35 擊後學到 +8.1 ±0.5 mm，process 395）。牆只在 Rally 模式存在於 plant（`rallylive.wall`：進出任何模式、斷電都經過它）。frame 的 `host.ret.rally`：`hits`（這個回合）、`best`、`last`＋`end`、`miss`（最近一擊的接觸誤差：host 自己讀到的、濾波的球離該擊接觸點的最近距離，mm）、`wall`（host 現在相信的牆面 `{n, d, aim, top}`，含學到的）、`learn`（牆面偏移 ±σ 與觀測數、e_w）。控制頁 Rally 卡（`web/control/ret/rally.js`）：四個滑桿＋Serve＋讀數；場景裡畫牆面（半透明、含邊框）與瞄準環（process 394–395）；只用 control 頁的模組，agent 頁不動。回放：`uv run python -m host.record tennis/rally --hits 36`（process 396）。
 - **唯一的 held-out 失敗**（seed 2038，第 232 擊 camera lost）：抽到 0.96 px 像素雜訊（接近上限），最後四擊落點偏差 44 → 52 → 115 → 153 mm，basin 邊的連鎖（§4.5）。
 
 ## 1. 文獻：用了什麼
@@ -252,9 +252,10 @@ sh tools/run.sh -m 1.2 3 -o design/out/rally sh rally/sweep.sh -n 8 -j 3 --max-h
 #   （§4.4 舊表的學習關臂跑在 975883fe，學習開的水平臂在 a392fa99 用 bench --fix level=… --spec level=1）
 uv run python -m rally.sensitivity design/out/rally -o design/out/rally/sensitivity.json   # §4.4
 sh tools/run.sh -m 1.2 3 -o design/out/rally/perf_model.json uv run python -m rally.perf --hits 60 --planner model  # §4.3（proc、tick 同）
-uv run python -m rally.record && npm run serve                  # 回放 /replay.html?run=tennis-rally
+uv run python -m host.record tennis/rally --hits 36 && npm run serve   # 回放 /replay.html?run=tennis-rally（同 rally.record；36 擊 ~1 min）
+npm run serve                                                   # 即時：/control.html，Pitcher 選 tennis → Enable → Rally → Serve
 uv run pytest tests/test_rally_wall.py tests/test_rally_core.py tests/test_rally_offtick.py tests/test_rally_host.py \
-   tests/test_rally_wallmr.py tests/test_law_stamp.py
+   tests/test_rally_wallmr.py tests/test_law_stamp.py tests/test_host_rally_live.py
 ```
 
 所有模擬堆疊的指令照 CLAUDE.md 包在 `sh tools/lane.sh`、`tools/run.sh` 或 `felix-run.sh`。`design/out/` 不進 git；bench JSON 帶 `rspec`（實際的 RallySpec）、`planner`、`gate`、`machine_err` 與 seed。

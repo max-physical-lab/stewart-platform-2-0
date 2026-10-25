@@ -16,7 +16,7 @@ from .host import Hold
 from .motion import as_pose
 from .plan import plan_path
 from .scripts import SCRIPTS, ScriptRun
-from . import disturb, returner, world
+from . import disturb, rallylive, returner, world
 
 
 def apply(live, msg: dict, page=None) -> None:
@@ -64,6 +64,8 @@ def apply(live, msg: dict, page=None) -> None:
         live.safety.wall.ranges(page, as_pose(msg["pose"]), None if box is None else [as_pose(box[0]), as_pose(box[1])])
     elif kind == "return":  # Return's target (host/returner.py): kept for the mode, at once if in force
         aim(live, msg)
+    elif kind == "rally":  # Rally's wall (host/rallylive.py): kept for the mode, in force at once if it is on
+        rallylive.configure(live, msg, page)
     elif kind == "power":
         if msg.get("action") == "enable" and h.lost:
             raise ValueError(f"not while the pose is unknown: {h.lost}")
@@ -149,6 +151,7 @@ def power(live) -> None:
         if live.mode != "idle":
             live.plant.wrench[:] = 0
             live.mode, live.target_by, live.entering, live.held = "idle", None, None, None
+            rallylive.wall(live, "idle")  # (the world's wall goes with the mode)
             if h.power != "on":
                 h.mode = Hold(h.setpoint)
     if live.entering is not None and live.motion.plan is None:  # a stream's way in has arrived

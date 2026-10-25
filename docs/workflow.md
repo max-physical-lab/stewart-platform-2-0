@@ -51,7 +51,7 @@
 - `uv run python -m balance.montecarlo -n 200` — 背景跑（felix 5 worker 時約 7 min；現行 run 槽 2 workers，約 2.5 倍）：隨機擾動 × 延遲 × 雜訊 × 水平誤差 → montecarlo.json、balance-montecarlo.png
 - `npm run battery` — `python -m host.battery`（lane：`sh tools/lane.sh 8 npm run battery`，或 felix：`sh tools/felix-run.sh 8 HEAD 'npm run battery' design/out/stability`，結果回 `design/out/felix/<短 ref>/`；雲端 `bash tools/cloud-run.sh …` 結果回 `design/out/cloud/<短 ref>/`）：穩定性電池——每種外部擾動（host/kinds.py：敲擊、推、階躍負載、配重、正弦、chirp、風、扭、桌面搖晃）在 Balance／Stream-hold／Move 的裕度（梯子加倍到第一次失敗再二分）+ chirp 的頻率響應 → report.{json,md}、bode.png；--quick 冒煙
 - `uv run python -m balance.fidelity` — ~1 min：高速撞擊的保真度（剛性面與頂板上的 e、接觸時間、深度對解析解與 Hertz；腿、連桿、底座被撞到）→ design/out/balance/impact.json
-- `uv run python -m host.record [golf/flick …]` — 背景跑（每個 ~3 s）：平衡情境錄成回放檔 → design/out/runs/（/replay.html 播放）
+- `uv run python -m host.record [golf/flick …]` — 背景跑（每個 ~3 s）：平衡情境錄成回放檔 → design/out/runs/（/replay.html 播放）；`host.record tennis/rally --hits 36 [--seed 1]` 錄一個對牆回合（~1 min，Rally 的 `rally/record.py`；不在預設清單）
 
 ## Return
 

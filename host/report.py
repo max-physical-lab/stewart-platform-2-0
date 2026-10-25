@@ -109,7 +109,7 @@ from catching import plan as catch_plan
 from returning import plan as return_plan
 from space.platform import Platform
 
-from . import commands, disturb
+from . import commands, disturb, rallylive
 from .firmware import CLEAR_WAIT
 from .firmware import TICK as F5_TICK
 from .catch import Catch
@@ -169,6 +169,10 @@ def warm(rig: dict) -> None:
         return_plan.warm()
     except Exception as e:
         warnings.warn(f"Return's planner not warmed ({type(e).__name__}: {e})", stacklevel=2)
+    try:  # Rally's (host/rallylive.py): its modules and kernels, so the first serve's frames do not load them
+        rallylive.warm()
+    except Exception as e:
+        warnings.warn(f"Rally's planner not warmed ({type(e).__name__}: {e})", stacklevel=2)
 
 
 def drawn(plant) -> Drawn:
@@ -199,6 +203,7 @@ def hello(live) -> dict:
             "home": live.plant.home.tolist(), "space": live.safety.extent, "crank": live.safety.crank,
             "balance": {"target": list(live.spec.target), "settle": SETTLE_MM, "tiltMax": live.spec.tilt_max},
             "ret": {"aim": dict(live.return_aim), "range": {k: list(v) for k, v in commands.AIM_RANGE.items()}},
+            "rally": {"aim": dict(live.rally_aim), "range": {k: list(v) for k, v in rallylive.RANGE.items()}, "ball": rallylive.BALL},
             "sim": {"balls": list(BALLS), "kind": live.ball, "plateTop": live.plant.plate_top, "k": live.k, "throw": live.throw,
                     "paused": live.gate.paused, "hand": {"flick": FLICK, "pushS": PUSH_S},
                     "kMax": live.max_k,

@@ -69,7 +69,7 @@ class Gate:
 # the rest is refused (nothing moves to act on it). Verified: admit -> inbox -> park() runs _commands()
 TAKEN = {("sim", "timescale"), ("sim", "preview"), ("sim", "undisturb"), ("power", "stop"), ("power", "release"),
          ("stopScript", None)}
-KINDS = {"mode", "stream", "move", "script", "stopScript", "ranges", "return", "power", "sim"}  # host/commands.py run's
+KINDS = {"mode", "stream", "move", "script", "stopScript", "ranges", "return", "rally", "power", "sim"}  # host/commands.py run's
 ACTED = "acted"  # admit's verdict for a Pause or Resume: done here, nothing queued
 
 
