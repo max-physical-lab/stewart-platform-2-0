@@ -19,8 +19,10 @@ from __future__ import annotations
 import numpy as np
 
 from balance.wall import Wall
+from catching.flight import lift_c
 
-from .flight import Flight, FlightSpec
+from . import flightkernel, wallkernel
+from .flight import SUB, Flight, FlightSpec
 
 BISECT = 1e-4  # s: the crossing's precision
 NEWTON = 12  # steps at most (two or three on a ball crossing; each one a propagation from t0)
@@ -34,6 +36,8 @@ class WallFlight(Flight):
         super().__init__(cam, ball, surface, spec)
         self.wall, self.e_sigma, self.d_sigma = wall, e_sigma, 0.0
         self.spin = np.zeros(3)
+        self.lift, self.cl = False, lift_c(ball)  # the Magnus lift of the hint `spin` in the model (host/wallkernel.py)
+        self.noise = None  # the frames' noise learned (host/wallearn.py Noise; None: FlightSpec's px, d_px)
         if wall is not None:
             n0, n1, d = wall.face(center)
             self.nw, self.d, self.e = np.array([n0, n1, 0.0]), d * 1e3, wall.e
@@ -45,11 +49,11 @@ class WallFlight(Flight):
         self._crossed = None
         if self.wall is not None and self._gap(x) < 0.0 and self.nw @ x[3:] < 0.0:
             return self._at_wall(x, P, t0, t1, bounces, landed)  # (a state behind the face, closing: a noisy one
-        x1, P1, b1, l1 = super()._propagate(x, P, t0, t1, bounces, landed)  # near it; bounced where it stands)
+        x1, P1, b1, l1 = self._fly(x, P, t0, t1, bounces, landed, self.spin)  # near it; bounced where it stands)
         if self.wall is None or not (self._gap(x) >= 0.0 > self._gap(x1)):
             return x1, P1, b1, l1
         tw = self._crossing(x, P, t0, t1, bounces, landed)
-        xw, Pw, bw, lw = super()._propagate(x, P, t0, tw, bounces, landed)
+        xw, Pw, bw, lw = self._fly(x, P, t0, tw, bounces, landed, self.spin)
         if self.nw @ xw[3:] >= 0.0:  # (already leaving: nothing to bounce)
             return x1, P1, b1, l1
         return self._at_wall(xw, Pw, tw, t1, bw, lw)
@@ -58,7 +62,24 @@ class WallFlight(Flight):
         v_pre = x[3:].copy()
         xw, Pw, w = self._bounce(x, P)
         self._crossed = (tw, v_pre, w)
-        return super()._propagate(xw, Pw, tw, t1, bounces, landed)
+        return self._fly(xw, Pw, tw, t1, bounces, landed, w)
+
+    def _fly(self, x, P, t0, t1, bounces, landed, w):
+        """Flight's propagation; with `lift`, the spin w's Magnus in the model (host/wallkernel.py; per substep, the
+        rally's surface is Return's, not packed)."""
+        if not self.lift or not np.any(w):
+            return super()._propagate(x, P, t0, t1, bounces, landed)
+        x, P, xb, Pb = x.copy(), P.copy(), np.empty(6), np.empty((6, 6))
+        w = np.asarray(w, float)
+        while t0 < t1 - 1e-12:
+            h = min(SUB, t1 - t0)
+            wallkernel.substep(x, P, h, self._prm, w, self.cl, xb, Pb)
+            x, xb, P, Pb = xb, x, Pb, P
+            t0 += h
+            zs, vs = self.surface(t0)
+            landed, b = flightkernel.contact(x, P, float(zs), float(vs), landed, self._prm)
+            bounces += b
+        return x, P, bounces, landed
 
     def _crossing(self, x, P, t0, t1, bounces, landed) -> float:
         """The time in (t0, t1] the center's gap to the face reaches 0 (to BISECT s): Newton on the gap along the
@@ -68,7 +89,7 @@ class WallFlight(Flight):
         for _ in range(NEWTON):
             if not lo < t < hi:
                 t = 0.5 * (lo + hi)
-            xm = super()._propagate(x, P, t0, t, bounces, landed)[0]
+            xm = self._fly(x, P, t0, t, bounces, landed, self.spin)[0]
             g, vn = self._gap(xm), float(self.nw @ xm[3:])
             lo, hi = (t, hi) if g >= 0.0 else (lo, t)
             if hi - lo <= BISECT:
@@ -106,6 +127,22 @@ class WallFlight(Flight):
         P[3:, 3:] += (self.e_sigma * vn) ** 2 * np.outer(n, n) + self.spec.bounce_v ** 2 * T
         P[:3, :3] += ((1.0 + self.e) * self.d_sigma) ** 2 * np.outer(n, n)  # (the face's place uncertain: d_sigma mm)
         return x, P, w + np.cross(-self.r * n, Pt) / (k * self.r * self.r)
+
+    def frame(self, f, R: np.ndarray) -> None:
+        """Flight's; the frame's pixel and diameter to the noise's learner (`noise`), its stretch the filter's."""
+        super().frame(f, R)
+        if self.noise is not None and f.px is not None and f.d_px is not None and f.d_px > 0:
+            self.noise.frame(f.t, f.px, f.d_px, (self.resets, self.walls, self.bounces, self.landed))
+
+    def _measure(self, px, d_px, R) -> tuple[np.ndarray, np.ndarray]:
+        """Flight's, its noise the learned one (`noise`)."""
+        if self.noise is None:
+            return super()._measure(px, d_px, R)
+        cam = self.cam
+        point = cam.point(px, d_px, self.r, R)
+        d, D = cam.ray_of(px), cam.distance(px, d_px, self.r)
+        lat, along = D * self.noise.px / cam.f, D * self.noise.d_px / d_px
+        return point, lat ** 2 * (np.eye(3) - np.outer(d, d)) + along ** 2 * np.outer(d, d)
 
     def _apply_point(self, t: float, z: np.ndarray, Rm: np.ndarray) -> None:
         self._crossed = None
