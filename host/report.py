@@ -171,15 +171,16 @@ def warm(rig: dict) -> None:
 def warm_tick(rig: dict) -> None:
     """Every numba kernel a mode's tick calls, loaded from the cache here (each ~3-120 ms on its first call, against the tick's 1.25 ms):
     the flight filter's, shared by Catch, Return and Rally (host/flightkernel.py: first frame 2.8 ms, first prediction 7.4 ms), and Catch's
-    shield projection and drive filter (catching/filtered.py warm_kernels: ~40-120 ms)."""
+    shield projection and drive filter (catching/filtered.py warm_kernels: ~40-120 ms), and Balance's filter, controller and camera (balance/*kernel.py: first frame 14-60 ms, first pose 6-8 ms)."""
     from balance.camera import Camera
     from catching.filtered import warm_kernels
     from catching.machine import assets, wait_z
     from catching.shield import Shield
     from catching.slew import frozen
-    from catching.tickwarm import warm_flight_kernels
+    from catching.tickwarm import warm_balance_kernels, warm_flight_kernels
 
     warm_flight_kernels(Camera(rig), BALLS["golf"])
+    warm_balance_kernels(rig)
     base = np.asarray(assets()[1]["home"]["pose"], float).copy()
     base[2] = wait_z()
     warm_kernels(Shield(base), frozen(RPM_MAX))

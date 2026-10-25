@@ -153,7 +153,7 @@ def _serve(conn) -> None:
 
     from host.catch import Catch
 
-    from .machine import fresh
+    from .machine import assets, fresh
     from .plan import warm
     from .slide import crank_ok
 
@@ -172,10 +172,18 @@ def _serve(conn) -> None:
         from balance.ball import BALLS
         from balance.camera import Camera
 
-        from .machine import assets
         from .tickwarm import warm_flight_kernels
 
         warm_flight_kernels(Camera(assets()[0]), BALLS["golf"])
+    except Exception:
+        traceback.print_exc()
+    try:  # FilteredCatch's pull-in reads the shield's cap (catching/filtered.py shield_for): the default wait pose's built here
+        from .filtered import shield_for
+        from .machine import wait_z
+
+        wait = np.asarray(assets()[1]["home"]["pose"], float).copy()
+        wait[2] = wait_z()
+        shield_for(wait).cap_any(np.zeros((1, 6)))
     except Exception:
         traceback.print_exc()
     wire = Wire(numbering=False)

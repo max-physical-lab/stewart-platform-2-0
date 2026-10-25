@@ -41,6 +41,18 @@ def violates(pose: np.ndarray, shield: Shield) -> bool:
     return bool(np.abs(out - pose).max() > 1e-6 or th > cap_at(pose[0], pose[1], pose[2], phi, *shield.env.args()) + 1e-6)
 
 
+_SHIELDS: dict[tuple, Shield] = {}
+
+
+def shield_for(wait) -> Shield:
+    """This process's shield for the wait pose `wait`, built once. The planner's worker has none of the tick thread's own (catching/offtick.py
+    OFF_KEEP: not sent with every call) and its pull-in reads the shield's cap (`FilteredCatch._pull_cap`); the tick thread's keeps its own."""
+    key = tuple(float(x) for x in wait)
+    if (s := _SHIELDS.get(key)) is None:
+        s = _SHIELDS[key] = Shield(np.asarray(wait, float))
+    return s
+
+
 def warm_kernels(shield: Shield, slew: tuple[float, float]) -> None:
     """`Shield.project1` and `guarded` once, on copies of a pose near the shield's safe pose (the live host's build warms them the same way:
     host/report.py warm; the numba signature is the same for any shield)."""
@@ -83,7 +95,14 @@ class FilteredCatch(SteerCatch):
         warm_kernels(self.shield, self.slew)
 
     def _pull_cap(self):
-        return self.shield.cap_any if self.spec.pull_shield else None
+        if not self.spec.pull_shield:
+            return None
+        shield = self.__dict__.get("shield")
+        if shield is None:  # the planner's worker
+            wait = self.base.copy()
+            wait[2] = self.spec.z_wait
+            shield = shield_for(wait)
+        return shield.cap_any
 
     def _shadow(self, host):
         sh = self.shadow

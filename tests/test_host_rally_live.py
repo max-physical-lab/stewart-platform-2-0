@@ -208,5 +208,5 @@ def test_a_setup_whose_way_is_refused_later_puts_the_old_one_back(live, monkeypa
     monkeypatch.setattr(live, "emit", [].append)
     rallylive.configure(live, {"distance": 400.0})
     assert live.rally_aim["distance"] == 400.0 and job.undo is not None
-    certify._refuse(live, job, "cancelled: test")
+    certify._refuse(live, job, "cancelled: test")  # pyright: ignore[reportArgumentType]  # a stand-in with the one field (undo) it reads
     assert live.rally_aim == old

@@ -12,7 +12,7 @@ plate's centre (κ also bounded by the plate's rim when the ball lands beyond th
 The cap is g (`tiltcap.envelope`: the guard's cap, the plans' too, SLOPE 2 deg/mm away from a table cell) by default. The runtime shield's cap
 (catching/shield.py `cap_under`, Lipschitz L = drive_ratio 0.36 deg/mm) is stricter where the table is steep: over 1728 sampled 8 deg poses
 it was below g at 528, by up to 4.5 deg at d 20-60 mm, where the pull lands, so a tilt planned to g's cap is clipped to the shield's.
-`CatchSpec.pull_shield` plans the pull with the shield's (`Shield.cap_any`); docs/catching-frontier.md §4 has the paired A/B.
+`CatchSpec.pull_shield` (default on) plans the pull with the shield's (`Shield.cap_any`; FilteredCatch only): paired n 1792, +2.7 [+1.5, +4.0] points, vh 1000 ψ 180 +9.2 [+5.6, +12.9] (docs/catching-frontier.md §4).
 """
 
 from __future__ import annotations

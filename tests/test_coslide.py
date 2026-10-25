@@ -53,7 +53,7 @@ def test_the_default_catch_pulls_in_and_plans_off_the_tick():
     from catching.frontier import trial
     from host.catchspec import CatchSpec
 
-    assert CatchSpec().pull_max > 0 and CatchSpec().pull_need < 0
+    assert CatchSpec().pull_max > 0 and CatchSpec().pull_need < 0 and CatchSpec().pull_shield  # (the worker has no shield of its own: catching/filtered.py shield_for)
     c = {"ball": "golf", "h": 1000.0, "r": 120.0, "phi": 0.0, "i": 0, "seed": 7, "de": 0.0, "mu": 1.0, "cd": 1.0, "latency": 0.02, "noise_px": 0.5,
          "level": [0.02, -0.01], "vh": 500.0, "psi": 180.0, "planner": "proc"}
     m = trial(("default", c))
