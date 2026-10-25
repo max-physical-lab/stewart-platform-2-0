@@ -16,7 +16,7 @@ frames) b's σ is ~40 mm/s² (~0.2°); the yaw (about the vertical) does not tur
 `check`: the read is a still ball's fall only if the model holds — the residuals' χ² across the rays within its 99.9 %
 (a bounce, a ball that met a hand; along the ray the noise is the diameter's, still its prior through most of a serve
 — 40 of its 4th differences, ~44 frames, against a serve's ~37 — and 1.7–2.7× short at 1–1.6 px: the full χ² failed
-17 of 24 serves of the 1° arm), the horizontal v0 ≈ 0 (a still ball's velocity is 0 in any frame: a toss is not;
+17 of 24 serves of the 1° arm; MODEL_MM beside the noise), the horizontal v0 ≈ 0 (a still ball's velocity is 0 in any frame: a toss is not;
 v0_z turned by ρ ≤ RHO_MAX allowed), v0_z not rising (a toss up; a held ball's frames before its fall read as one
 thrown up and caught by gravity: 12 held frames, 0.1 s, fit with v0_z ≈ +0.9 m/s inside the χ²), |ρ| ≤ RHO_MAX (a mount turned more is not one the rally was set up with: the read
 is the model's failure, a spin past its prior). host/tiltlearn.py fuses the reads of every serve robustly.
@@ -34,6 +34,8 @@ SPIN = 6.0  # rad/s: the spin a hand's drop may give the ball (its prior's σ, p
 V0 = 1000.0  # mm/s: S's speed scale
 RHO_MAX = np.radians(3.0)  # rad: the largest mount turn a read may say (2σ of the 1° stress arm per axis, both axes)
 V0_TOL = 20.0  # mm/s: a hand's release beside the read's own 3σ
+MODEL_MM = 0.3  # mm across the ray: the 3-D point's own model error (the mount's place and turn, the slabs' refraction
+# at the believed level) beside the pixel noise, in the χ² only: a 0.23 px camera's serves (0.28 mm) failed it 4 of 4
 Z999 = 3.09  # the normal's 99.9 % (χ² gate: Wilson–Hilferty)
 
 
@@ -82,7 +84,7 @@ def fit(t, z, R, c: float, prior_rad: float, cl: float = 0.0) -> dict:
     cov = np.linalg.inv(M.T @ M)
     J = np.array([[0.0, 1.0], [-1.0, 0.0]]) / G_MM  # (ρ_x, ρ_y) = (b_y, −b_x)/G
     return {"rho": np.array([x[7] / G_MM, -x[6] / G_MM, 0.0]), "cov": J @ cov[6:8, 6:8] @ J.T,
-            "chi2": float((lat * lat / w[:, :2]).sum()), "dof": 2 * n - 6, "v0": x[3:6].copy(),
+            "chi2": float((lat * lat / (w[:, :2] + MODEL_MM ** 2)).sum()), "dof": 2 * n - 6, "v0": x[3:6].copy(),
             "v0_cov": cov[3:6, 3:6].copy()}
 
 
