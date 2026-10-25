@@ -217,7 +217,7 @@ def _learners(rally: Rally) -> dict:
             "tilt_sd_deg": None if cov is None else np.degrees(np.sqrt(np.diag(cov))).tolist(),
             "tilt_reads": len(f.tl.reads) + (f.tl.read is not None), "tilt_why": dict(f.tl.why),
             "bias_reacq": None if b is None else b.reacq, "clamped": rally.stats.get("clamped", 0),
-            "faults": [list(x) for x in f.faults], "faults_n": f.faults.total}
+            "faults": [list(x) for x in f.faults], "faults_n": len(f.faults)}
 
 
 def _ms(xs) -> dict:
