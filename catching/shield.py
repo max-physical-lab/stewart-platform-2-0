@@ -4,10 +4,10 @@ What it enforces, in this order (the first that moves a pose is counted in the c
 1. the reachable box: x, y, z (the plans' z range, catching/machine.py z_range); yaw locked at 0 (home.tilt is certified at yaw 0 only);
 2. the certified tilt: the plate normal's angle from vertical (θ, toward its push φ) within a cap at the pose. `Envelope`, one
    interface: a table cap[z][azimuth][d][sector] whose certified reading is the least of the bracketing nodes and push sectors
-   (catching/tiltcap.py `caps`, as claude/tilt-guard has it; rl/shieldkern.py cap_at). home.tilt (motion_space.json v2: per
+   (catching/tiltcap.py `caps`, as claude/tilt-guard has it; catching/shieldkern.py cap_at). home.tilt (motion_space.json v2: per
    node, 8 push directions) is the table, its 8° ceiling a certified bound. That reading is a step function: a setpoint
    sliding over a cell border saw its tilt cut 1.99° → 0 in one tick (G1 review: ~1600°/s, a speed-limit trip). The shield
-   enforces `under_envelope`'s cap instead (rl/shieldkern.py cap_under): ≤ the certified reading everywhere (conservative)
+   enforces `under_envelope`'s cap instead (catching/shieldkern.py cap_under): ≤ the certified reading everywhere (conservative)
    and continuous, Lipschitz in x, y, z with L = drive_ratio (the drives' tilt rate over their translation rate at the speed
    cap: sliding at full speed never asks the tilt down faster than it can go) and in φ with L_PHI. Balance's cone at the
    certified home pose exactly (a point exception: a cliff) is not read; `cone()` is a cone everywhere, for a build without
@@ -39,7 +39,7 @@ from catching.machine import assets, z_range
 from space.limits import Limits
 from space.platform import Platform
 
-from .law import ASSETS
+from .machine import ASSETS
 from .shieldkern import joints_ok, legs_ok, project_all, project_one, work
 
 YAW_MAX = 0.0  # deg: home.tilt is certified at yaw 0 (catching needs no yaw): locked there; the task's workspace (CLAUDE.md ±20°) is not certified
@@ -60,7 +60,7 @@ class Envelope:
     @staticmethod
     def cone(cap: float = CONE_CAP, zr: tuple[float, float] | None = None, dmax: float = 200.0, pad: float = 50.0) -> Envelope:
         """The cone everywhere in z range zr (default: the plans') and within dmax of the axis; the grid runs `pad` mm past both
-        (the shield's cap reaches 0 at the grid's outer nodes: rl/shieldkern.py cap_under) on 10 mm steps."""
+        (the shield's cap reaches 0 at the grid's outer nodes: catching/shieldkern.py cap_under) on 10 mm steps."""
         zr = zr or z_range()
         zs, ds = np.arange(zr[0] - pad, zr[1] + pad + 10.0, 10.0), np.arange(0.0, dmax + pad + 10.0, 10.0)
         return Envelope(zs, np.array([0.0, 180.0]), ds, np.full((len(zs), 2, len(ds), 1), float(cap)))
@@ -99,7 +99,7 @@ def drive_ratio(base) -> float:
 
 
 def under_envelope(env: Envelope, L: float, l_phi: float = L_PHI) -> np.ndarray:
-    """The node grid V (nz, naz, nd, S) rl/shieldkern.py cap_under reads: each node the least cap of every node within one step
+    """The node grid V (nz, naz, nd, S) catching/shieldkern.py cap_under reads: each node the least cap of every node within one step
     (so every cell's corners are ≤ its least-of-brackets cap: multilinear reads inside it stay ≤ cap_at), 0 on the outer z and d
     nodes (the cap is 0 outside the table), the d = 0 nodes one value (one point), then relaxed until along every grid edge
     |ΔV| ≤ L·(its length, mm) and across push sectors ≤ l_phi·(their spacing, rad): Lipschitz, and still ≤ the table."""
@@ -171,7 +171,7 @@ class Shield:
             raise ValueError(f"the safe pose {self.base.tolist()} is itself past a rod joint's stop")
 
     def args(self) -> tuple:
-        """rl/shieldkern.py project_one's arguments after the pose (ws and out excepted)."""
+        """catching/shieldkern.py project_one's arguments after the pose (ws and out excepted)."""
         e = self.env
         return (self.base, self.lim, np.ascontiguousarray(e.zs), np.ascontiguousarray(e.azs), np.ascontiguousarray(e.ds), self.V, self.center,
                 self.K, self.sel, self.lo, self.hi, self.G)

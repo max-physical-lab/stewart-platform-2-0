@@ -4,14 +4,14 @@
 
 Reruns each trial of a frontier file (its record and the check out: `-o frontier-<name>.json`, a frontier file
 catching.compare reads) (the same draw: catching/frontier.py trial) and keeps every `every`-th tick's
-setpoint whose tilt (the plate normal from vertical) is past `tilt` deg: steer's before the hand-off, the glide's
+setpoint sent whose tilt (the plate normal from vertical) is past `tilt` deg: steer's before the hand-off, the glide's
 Balance after it. Each pose is solved from zero (space/platform.py) and checked on the exact meshes
 (space/collide.py Collider.check: nominal, no error ball): unreachable, or the colliding pairs (same-leg
 crank_yoke/clamp × rod/end_plate is R1's stop). Out per trial: ticks checked and colliding per phase, the pairs, the
-nearest-to-home colliding pose. It wraps SteerCatch._next only, so it replays any commit's Catch (main's too:
-copy it beside that checkout and run it with PYTHONPATH=.).
+nearest-to-home colliding pose. It wraps the filtered Catch's `pose` (catching/filtered.py: what the host sends, after the shield and the drives' filter; the
+records before the filter, up to claude/catch-next, wrapped SteerCatch._next).
 
-It replays the COMMANDED poses (what SteerCatch._next returns, before the plant's lag and servo error). `--actual` also
+It replays the COMMANDED poses (what the Catch sends, before the plant's lag and servo error). `--actual` also
 replays the ACTUAL plate poses read from the plant (Plant.pose(): the plate's frame in the MuJoCo state, every `every`-th
 host tick of the run) the same way, and records the tracking error at the plate per tick (|actual - commanded| at the
 plate's origin, and at the rim: the farthest point of a 150 mm ring, translation + rotation): home.tilt and the cone
@@ -26,6 +26,7 @@ import json
 import math
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
 
 import numpy as np
 
@@ -73,10 +74,10 @@ def _track(a, c, ring) -> tuple[float, float]:
 
 def run(job: tuple) -> dict:
     every, tilt, c, actual = job
-    import catching.steer as st
+    import catching.filtered as cf
     from catching.frontier import trial
 
-    orig = st.__dict__.setdefault("_posecheck_next", st.SteerCatch._next)  # (a worker runs several: wrap once)
+    orig = cf.__dict__.setdefault("_posecheck_pose", cf.FilteredCatch.pose)  # (a worker runs several: wrap once)
     poses: list = []
     k = [0]
     acts: list = []  # (phase, actual pose) per `every`-th host tick; track: (phase, origin mm, rim mm)
@@ -84,11 +85,10 @@ def run(job: tuple) -> dict:
     last: list = [None]  # the commanded pose of the last tick
     ring = np.array([[150 * math.cos(a), 150 * math.sin(a), 0.0] for a in np.linspace(0, 2 * math.pi, 12, endpoint=False)]).T
 
-    def _next(self, t, host):
+    def pose_(self, t, host):
         pose = orig(self, t, host)
-        if not self.depth:
-            last[0] = pose.copy()
-        if not self.depth and _lean(pose) > tilt:
+        last[0] = pose.copy()
+        if _lean(pose) > tilt:
             k[0] += 1
             if k[0] % every == 0:
                 poses.append(("steer" if self.handed is None else "glide", [float(x) for x in pose]))
@@ -103,7 +103,7 @@ def run(job: tuple) -> dict:
         if _lean(a) > tilt and len(track) % every == 0:
             acts.append((ph, [float(x) for x in a]))
 
-    st.SteerCatch._next = _next
+    cf.FilteredCatch.pose = pose_
     m = trial(("default", c), on_step if actual else None)  # (the trial's own record: the output is a frontier file catching.compare reads)
     s = _space()
     got = {ph: {"checked": 0, "colliding": 0, "min_clear": 99.0} for ph in ("steer", "glide")}
@@ -163,6 +163,7 @@ def main() -> None:
     with ProcessPoolExecutor(a.j) as ex:
         out = list(ex.map(run, jobs, chunksize=1))
     if a.out:
+        Path(a.out).parent.mkdir(parents=True, exist_ok=True)  # (a 3 h run once died here: tools/run.sh does not create the -o directory)
         with open(a.out, "w") as f:
             json.dump({"trials": out}, f, indent=None if a.actual else 1)  # (--actual: the tracking lists, compact)
     for ball in sorted({o["ball"] for o in out}):

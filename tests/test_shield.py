@@ -1,4 +1,4 @@
-"""rl/shield.py: the shield never emits a pose outside the envelope (G1 gate 3), alone and through the Catch env's ticks."""
+"""catching/shield.py: the shield never emits a pose outside the envelope (G1 gate 3), alone and through the Catch env's ticks."""
 
 import json
 from pathlib import Path
@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 
 from catching.machine import wait_z
-from rl.shield import CONE_CAP, Envelope, Shield
-from rl.shieldkern import cap_at, cap_under, joints_ok, lean, legs_ok
+from catching.shield import CONE_CAP, Envelope, Shield
+from catching.shieldkern import cap_at, cap_under, joints_ok, lean, legs_ok
 
 LAW = json.loads((Path(__file__).parent / "rl_law.json").read_text())
 TOL = 1e-6
@@ -144,7 +144,7 @@ def test_home_tilt_between_nodes_above_home_and_at_home(shield):
     assert 0.05 < (ref > 0).mean() and (th > 0.5).mean() > 0.02  # not vacuous: the table lets some tilt through and binds on others
     home = shield.env.hm[:3]
     at = np.array([[*home, 9.0, 0.0, 0.0]])  # exactly home the table reads Balance's cone (11.27°); the shield's continuous cap does not:
-    assert lean(*shield.project(at)[0][0, 3:5])[0] <= 8.0 + TOL  # a point exception is a cliff (rl/shieldkern.py cap_under)
+    assert lean(*shield.project(at)[0][0, 3:5])[0] <= 8.0 + TOL  # a point exception is a cliff (catching/shieldkern.py cap_under)
 
 
 def test_no_pose_past_its_cap_after_the_joint_pull(shield):
@@ -195,7 +195,7 @@ def test_the_projection_is_continuous(shield):
 
 
 def test_feasibility_filter_keeps_the_drives_speed_and_the_shield():
-    """Bang-bang and random actions with the filter (rl/slew.py guarded): every tick's setpoint inside, and the crank rate the drives'
+    """Bang-bang and random actions with the filter (catching/slew.py guarded): every tick's setpoint inside, and the crank rate the drives'
     meter reads (rl/catchdrive.py: the linear crank map) under the F5 cap, across the step boundaries too."""
     from host.machine import RPM_MAX
     from rl.catchenv import CatchEnv

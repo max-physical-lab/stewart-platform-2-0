@@ -23,6 +23,14 @@ class Variant:
 
 
 def default() -> Variant:
+    """The live host's Catch: SteerCatch behind the runtime shield and the drives' feasibility filter (catching/filtered.py)."""
+    from .filtered import filtered_catch
+
+    return Variant(catch=filtered_catch())
+
+
+def raw() -> Variant:
+    """SteerCatch alone: its commands past the F5 speed field (4–5 krpm on a 2.5 krpm cap) count as lost, as before the filter."""
     return Variant()
 
 
@@ -39,5 +47,5 @@ def oracle_() -> Variant:
 
 
 VARIANTS: dict[str, Callable[[], Variant]] = {
-    "default": default, "oracle": oracle_,
+    "default": default, "raw": raw, "oracle": oracle_,
     **{r: sensing(r) for r in ("ext3", "ext3_fast", "ext3_ideal", "ext3_best", "ext3_listed", "ext3_fish160", "ext3_fish180")}}

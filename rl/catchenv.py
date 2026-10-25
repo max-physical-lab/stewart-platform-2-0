@@ -9,7 +9,7 @@ with the plant's own ball laws: balance/hit.py air and contact spring, balance/i
 Action: a ∈ [−1, 1]⁶, x y z roll pitch yaw (yaw locked at 0 by the shield); `action` "pose": the setpoint is WAIT + a·SPAN; "rate"
 (default): the held setpoint moves at a·RATE spans a second, clipped to the stroke and projected by the shield (anti-windup), so an
 exploring policy's jitter is integrated, not asked of the drives at once (`leak` toward WAIT: off, rl/catchsmoke.py). First-order hold
-over the step. The shield (rl/shield.py) projects every host tick, here as at deploy. Non-finite actions raise. No rate limit, no
+over the step. The shield (catching/shield.py) projects every host tick, here as at deploy. Non-finite actions raise. No rate limit, no
 slew: the drive model is the limit, and its limits (saturation, following error, the speed cap) end the episode (`limits`).
 Episode: the ball let go at the throw's start (rl/catchthrow.py), the plate waiting at WAIT (its hidden level error on top), EPISODE
 s, or until the ball is at rest on the plate for CAPTURE_S (catching/trial.py's rest: within REST_GAP of the plate, REST_R of the
@@ -44,8 +44,8 @@ from .dr import DRSpec, episode, physics
 from .encoder import Encoders
 from .kernels import truth
 from .model import POSE_OF_JOINT, SI, SUBSTEPS, ball_of, start_state
-from .shield import Shield
-from .slew import limits as slew_limits
+from catching.shield import Shield
+from .slewlaw import limits as slew_limits
 
 POLICY_HZ = 100
 EPISODE = 4.0  # s after the release (catching/frontier.py DURATION)
