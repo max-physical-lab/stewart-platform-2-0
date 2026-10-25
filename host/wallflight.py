@@ -197,22 +197,42 @@ class WallFlight(Flight):
         if self.on_turn is not None:
             self.on_turn(Rd)
 
-    def _prior(self, z: np.ndarray, Rm: np.ndarray) -> None:
-        """With `adapt`: a frame whose normalized innovation ν·S⁻¹·ν (3 dof) is past NIS_GATE grows the prior's P by
+    def _prior(self, z: np.ndarray, Rm: np.ndarray) -> np.ndarray:
+        """With `adapt`: the frame weighed at the predicted distance (`_weigh`); a wall bounce missed snapped
+        (`_snap`); a frame whose normalized innovation ν·S⁻¹·ν (3 dof) is past NIS_GATE grows the prior's P by
         its excess (P × NIS/3, ≤ NIS_MAX: Bar-Shalom, Li & Kirubarajan 2001 §11.6, fading memory on a detected
         maneuver). A filter with little process noise (its model knows the drag and the lift) trusts its track over
         ~0.4 s; when that track is wrong (a reseed on a strike that met the ball a few ms off its plan, a wall bounce the
         estimate did not cross) the frames' evidence must take it over within a few frames, not ~0.3 s."""
         if not self.adapt or self.x is None:
-            return
+            return Rm
+        Rm = self._weigh(z, Rm)
         self._snap(z, Rm)
         if self.n < ADAPT_N or not (self.noise is None or self.noise.ready):
-            return  # (a frame noise still the prior's guess reads every frame far off: P would blow up)
+            return Rm  # (a frame noise still the prior's guess reads every frame far off: P would blow up)
         nu = z - self.x[:3]
         q = float(nu @ np.linalg.solve(self.P[:3, :3] + Rm, nu))
         if q > NIS_GATE:
             self.P = self.P * min(q / 3.0, NIS_MAX)
             self.inflated += 1
+        return Rm
+
+    def _weigh(self, z: np.ndarray, Rm: np.ndarray) -> np.ndarray:
+        """The frame's covariance at the predicted distance, not the measured one: along the ray σ ∝ D² and across it
+        ∝ D, and D is read off the same noisy diameter — a frame whose diameter came out large looks nearer and was
+        weighted up (σ ∝ 1/d²), so the many frames a low-noise filter averages pulled its estimate toward the camera
+        (25 mm low mid-flight at 2 px, seed 2004; Cov(weight, error) ≈ 4D(σ_d/d)²). Scaled by (D̂/D) across, (D̂/D)²
+        along, once the flight is past its first frames."""
+        if self.n < ADAPT_N:
+            return Rm
+        assert self.x is not None
+        e = self.cam.eye
+        D, Dp = float(np.linalg.norm(z - e)), float(np.linalg.norm(self.x[:3] - e))
+        d = (z - e) / max(D, 1e-9)
+        along = float(d @ Rm @ d)
+        lat = Rm - along * np.outer(d, d)
+        k = (Dp / max(D, 1e-9)) ** 2
+        return k * lat + k * k * along * np.outer(d, d)
 
     def _snap(self, z: np.ndarray, Rm: np.ndarray) -> None:
         """A bounce the estimate did not cross: its ball still closing on the face within SNAP_MM of it, and the frame

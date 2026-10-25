@@ -86,7 +86,7 @@ def est_summary(per: list[dict]) -> dict:
     if not es:
         return {}
     return {k: {"rms": float(np.sqrt(np.mean([e[k] ** 2 for e in es]))), "mean": float(np.mean([e[k] for e in es]))}
-            for k in ("vn", "vl", "vz", "cn", "cl")}
+            for k in ("vn", "vl", "vz", "cn", "cl", "cz") if all(k in e for e in es)}
 
 
 def summary(rows: list[dict], max_hits: int) -> dict:

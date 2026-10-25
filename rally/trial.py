@@ -194,6 +194,7 @@ def _est_err(st, b, nw, lw) -> dict:
     dc = np.asarray(st.C, float)[:2] - (w[:2] + v[:2] * dt)
     return {"vn": float(nw[:2] @ dv[:2]), "vl": float(lw[:2] @ dv[:2]), "vz": float(dv[2]),
             "cn": float(nw[:2] @ dc), "cl": float(lw[:2] @ dc), "dt": dt,
+            "cz": float(st.C[2] - (w[2] + v[2] * dt - 4905.0 * dt * dt)),
             "age": float(st.t_c - getattr(st, "t_est", np.nan))}
 
 
