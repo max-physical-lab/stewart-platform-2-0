@@ -78,12 +78,25 @@ def patch() -> None:
         _PATCHED[0] = True
 
 
+def flatten(zc: float) -> None:
+    """The ceiling of what depth could give (NOT certified): home.tilt's rows below the node at zc read as that node's. Before the first
+    table read of the process (catching/tiltcap.py _table, Shield: both read this dict)."""
+    from .machine import assets
+
+    t = assets()[1]["home"]["tilt"]
+    i = max(j for j, z in enumerate(t["z"]) if z <= zc)
+    for j in range(i):
+        t["cap"][j] = t["cap"][i]
+
+
 def one(job) -> dict:
     """A frontier trial (catching/frontier.py `trial`) with its aims: contacts the plant made, each with the last aim before it."""
     from . import frontier
     from .compare import cause
 
     patch()
+    if job[1].get("zcap") is not None:
+        flatten(float(job[1]["zcap"]))
     box: list = []
 
     def on_step(p, catch, t0):
@@ -150,6 +163,7 @@ def main() -> None:
     r.add_argument("--seed", type=int, default=0)
     r.add_argument("-j", type=int, default=2)
     r.add_argument("--spec", default="")
+    r.add_argument("--zcap", type=float, default=None, help="the ceiling run: the tilt table below this z read as its row at it (not certified)")
     r.add_argument("--limit", type=int, default=0, help="the first N trials only")
     r.add_argument("-o", type=Path, required=True)
     s = sub.add_parser("show")
@@ -160,7 +174,8 @@ def main() -> None:
     from . import frontier
 
     spec = {k: float(v) for k, v in (p.split("=") for p in a.spec.split(",") if p)}
-    over = {"hold": 0.0, "planner": "tick", **({"vh": a.vh, "psi": a.psi} if a.vh else {}), **({"spec": spec} if spec else {})}
+    over = {"hold": 0.0, "planner": "tick", **({"vh": a.vh, "psi": a.psi} if a.vh else {}), **({"spec": spec} if spec else {}),
+            **({"zcap": a.zcap} if a.zcap is not None else {})}
     todo = [{**c, "level": [0.0577 * x for x in c["level"]], **over}
             for c in frontier.jobs(["golf", "pingpong"], [100.0, 300.0, 1000.0, 2000.0], [0.0, 40.0, 80.0, 120.0], [0.0, 30.0], a.n, a.seed)]
     todo = todo[:a.limit] if a.limit else todo
