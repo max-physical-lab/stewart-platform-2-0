@@ -31,7 +31,7 @@ import numpy as np
 from balance.ball import Ball
 from balance.camera import Camera
 from rally.orbit import Setup
-from rally.plan import SAT_COST, Dribble, RallyPlanner
+from rally.plan import SAT_COST, SAT_FREE, Dribble, RallyPlanner
 from returning.restitution import Restitution
 from returning.strike import normal, strike
 
@@ -71,7 +71,8 @@ class RallySpec(ReturnSpec):
     noise_learn: bool = True  # the frames' noise learned off their 4th differences (host/wallearn.py Noise)
     aim_learn: bool = True  # the landing's bias learned hit to hit, each strike aimed against it (host/wallearn.py Aim)
     tilt_learn: bool = True  # the camera mount's tilt read off the serve's fall, past a 3σ gate (host/camtilt.py)
-    sat_cost: float = SAT_COST  # mm of σ_L per SAT_MS of expected drive saturation past SAT_FREE (rally/plan.py); 0: off
+    sat_cost: float = SAT_COST  # mm of σ_L per SAT_MS of expected drive saturation past sat_free (rally/plan.py); 0: off
+    sat_free: float = SAT_FREE  # ms of expected saturation a strike may cause for nothing
     orbit_lock: float = 0.0  # s: a replan this close to the contact keeps the plan in force's orbit (LOCK_STEPS); 0: off
 
 
@@ -101,7 +102,7 @@ class Rally(RallyLearn, Return):
         super().__init__(ball, cam, cam.center, spec, flight_spec, approach, base, glide)  # (the target: the planner's)
         self.setup, self.spec = setup, spec
         self.planner = RallyPlanner(ball, self.planner.law, setup, cam.center, cam.plate_top, RADIUS)
-        self.planner.sat_cost = spec.sat_cost
+        self.planner.sat_cost, self.planner.sat_free = spec.sat_cost, spec.sat_free
         self.dribble = Dribble(ball, self.planner.law, setup, cam.center, cam.plate_top, RADIUS)
         _share(self.dribble, self.planner)
         self.target = self.planner.T
