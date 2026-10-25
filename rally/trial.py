@@ -147,7 +147,9 @@ def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits,
                     limit = dv
                 hits.append({"t": p.t - t0, "lat": float(lw @ (w - cam.center)), "dz": float(w[2] - aim_z),
                              "sigma_L": None if last is None else last.sigma_L,
-                             "kind": getattr(last, "kind", "rally"), "next": None, "drive": dv, "est": est})
+                             "kind": getattr(last, "kind", "rally"), "next": None, "drive": dv, "est": est,
+                             "plan": None if last is None else {"tf": last.tf, "u": last.u, "theta": last.theta,
+                                                                "use": last.use}})
                 est = None
             since_contact = False
         vn_prev = vn
