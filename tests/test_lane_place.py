@@ -8,6 +8,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from tests.lane_harness import until
+
 ROOT = Path(__file__).resolve().parent.parent
 FILES = ("run.sh", "felix-lib.sh", "lane-pin.sh", "lane.sh", "lane-mem.sh", "plat.sh")
 FELIX, OSCAR = "chenliangyu@100.118.39.104", "chenliangyu@100.79.106.79"
@@ -19,6 +21,7 @@ class Box:
 
     def __init__(self, tmp: Path, me: str = "oscar") -> None:
         self.t = tmp
+        self.holder: subprocess.Popen[bytes] | None = None
         (tmp / "tools").mkdir()
         (tmp / "bin").mkdir()
         for f in FILES:
@@ -40,7 +43,7 @@ case "$*" in *--room*) cat {tmp}/remote-room ;; esac
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("SP2_")} | {
             "PATH": f"{tmp}/bin:{os.environ['PATH']}", "SP2_PLAT_MACHINE": me, "SP2_LANE_MAIN": "1", "SP2_LANE_DIR": str(tmp / "lane"),
             "SP2_LANE_OLD": str(tmp / "old"), "SP2_LANE_LEGACY": str(tmp / "heavy.lock"), "SP2_LANE_SLOTS": "8", "SP2_PLAT_AVAIL_FILE": str(tmp / "avail"),
-            "SP2_PLAT_SWAPPING": "0", "SP2_PLAT_SWAPUSED_MB": "0", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
+            "SP2_PLAT_SWAPPING": "0", "SP2_PLAT_SWAPUSED_MB": "0", "SP2_PLAT_RSS_FILE": str(tmp / "rss"), "SP2_LANE_RAMP_S": "0", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
             "GIT_COMMITTER_EMAIL": "t@t"}
         self.repo = tmp / "repo"
         for cmd in (["init", "-q", "--bare", "origin.git"], ["clone", "-q", "origin.git", "repo"]):
@@ -60,6 +63,19 @@ case "$*" in *--room*) cat {tmp}/remote-room ;; esac
 
     def set_avail(self, gb: str) -> None:
         (self.t / "avail").write_text(gb + "\n")
+
+    def full(self, avail: str = FULL) -> None:
+        """This Mac is full the way it is in life: a lane job holds 3 GB (its RSS, as given) and what is available is under the floor + the job. The
+        request could fit when that job ends (fit 0, short): without it, a request that can never fit is "never" (fit 2), which is not full."""
+        if self.holder is None:
+            self.set_avail(FITS)
+            hold = f"touch {self.t}/held; while [ ! -e {self.t}/release ]; do sleep 0.05; done"
+            self.holder = subprocess.Popen(["sh", str(self.t / "tools" / "lane.sh"), "-m", "0.5", "6", "sh", "-c", hold], env=self.env,
+                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            until(self.t / "held", 20)
+            (pid,) = (f.name for f in (self.t / "lane" / "jobs").iterdir())
+            (self.t / "rss").write_text(f"{pid} {3 * 1048576}\n")
+        self.set_avail(avail)
 
     def set_remote(self, fit: int, score: float) -> None:
         (self.t / "remote-room").write_text(f"room {fit} {0.0 if fit else score} 2 0.5 2 8 {0 if fit else 1} 0 0.00 3.0 0\n")
@@ -91,7 +107,7 @@ def test_a_job_that_fits_here_is_the_lane_here_and_nothing_else(tmp_path):
 
 def test_here_full_and_the_other_mac_fits_the_job_runs_there_with_its_arguments(tmp_path):
     b = Box(tmp_path)
-    b.set_avail(FULL)
+    b.full()
     (b.repo / "sub").mkdir()
     (b.repo / "sub" / "x").write_text("x")
     b.git("add", "sub/x")
@@ -113,7 +129,7 @@ def test_here_full_and_the_other_mac_fits_the_job_runs_there_with_its_arguments(
 
 def test_the_relative_directory_is_kept_on_the_other_mac(tmp_path):
     b = Box(tmp_path)
-    b.set_avail(FULL)
+    b.full()
     (b.repo / "sub").mkdir()
     (b.repo / "sub" / "x").write_text("x")
     b.git("add", "sub/x")
@@ -125,7 +141,7 @@ def test_the_relative_directory_is_kept_on_the_other_mac(tmp_path):
 
 def test_both_full_it_queues_where_less_must_be_freed_and_the_other_mac_must_win_by_the_margin(tmp_path):
     b = Box(tmp_path)
-    b.set_avail("0")  # here: 3.0 GB short (floor 2 + the job's 1 GB − 0 available)
+    b.full("0")  # here: 3.0 GB short (floor 2 + the job's 1 GB − 0 available)
 
     def where(remote: float, **extra: str) -> str:
         b.set_remote(0, remote)
@@ -140,7 +156,7 @@ def test_both_full_it_queues_where_less_must_be_freed_and_the_other_mac_must_win
 
 def test_the_other_mac_not_answering_is_asked_once_and_the_job_queues_here(tmp_path):
     b = Box(tmp_path)
-    b.set_avail(FULL)
+    b.full()
     (tmp_path / "ssh-down").touch()
     r = b.run("--dry", "-m", "0.5", "2", "true")
     assert place(r) == "here" and "not answering" in r.stdout
@@ -153,7 +169,7 @@ def test_it_ships_only_what_the_other_mac_can_have(tmp_path):
     """A dirty tree (the other Mac gets the commit, not the files) and a commit on no remote stay here without an ssh call; a missing -i too;
     sent from oscar to felix an unpushed commit is fine (felix fetches it from oscar by sha); sent from felix it is not."""
     b = Box(tmp_path)
-    b.set_avail(FULL)
+    b.full()
     b.set_remote(1, 0)
     dry = ("--dry", "-m", "0.5", "2", "true")
     assert place(b.run(*dry)) == "felix"
@@ -169,7 +185,7 @@ def test_it_ships_only_what_the_other_mac_can_have(tmp_path):
 
 def test_from_felix_the_other_mac_is_oscar(tmp_path):
     b = Box(tmp_path, me="felix")
-    b.set_avail(FULL)
+    b.full()
     r = b.run("-m", "0.5", "2", "true")
     assert r.returncode == 0 and b.stub_args()[0] == "REMOTE=oscar" and OSCAR in b.ssh_calls()[0], (r.stderr, b.ssh_calls())
 
@@ -178,7 +194,7 @@ def test_pinned_jobs_never_leave(tmp_path):
     """SP2_LOCAL (an RTF measurement), SP2_CLOUD, timing and serving commands, pytest that may run timing tests, and a Mac that is neither oscar nor
     felix: here, with no ssh — even when here is full and the other Mac is empty."""
     b = Box(tmp_path)
-    b.set_avail(FULL)
+    b.full()
     b.set_remote(1, 0)
     for extra, args in (({"SP2_LOCAL": "1"}, ("true",)), ({"SP2_CLOUD": "1"}, ("true",)), ({}, ("uv", "run", "python", "-m", "host.perf")),
                         ({}, ("uv", "run", "pytest", "-m", "timing", "tests/x.py")), ({}, ("npm", "test")), ({"SP2_PLAT_MACHINE": "unknown"}, ("true",)),
@@ -190,7 +206,7 @@ def test_pinned_jobs_never_leave(tmp_path):
 
 def test_a_failure_before_the_job_started_there_runs_it_here_but_a_forced_place_refuses(tmp_path):
     b = Box(tmp_path)
-    b.set_avail(FULL)
+    b.full()
     (tmp_path / "stub-nostart").touch()
     (tmp_path / "stub-rc").write_text("1\n")
     (tmp_path / "stub-heal").touch()  # the stub frees this Mac's memory, as another job ending would: the fallback then fits
@@ -198,14 +214,14 @@ def test_a_failure_before_the_job_started_there_runs_it_here_but_a_forced_place_
     assert r.returncode == 0 and (tmp_path / "ran").exists(), r.stderr
     assert "could not start it" in r.stderr and "running here" in r.stderr
     (tmp_path / "ran").unlink()
-    b.set_avail(FULL)
+    b.full()
     r = b.run("-m", "0.5", "2", "sh", "-c", "echo ran > ../ran", SP2_PLACE="felix")
     assert r.returncode == 69 and not (tmp_path / "ran").exists() and "not running it here" in r.stderr, r.stderr
 
 
 def test_a_job_the_other_mac_started_is_never_run_again_here(tmp_path):
     b = Box(tmp_path)
-    b.set_avail(FULL)
+    b.full()
     (tmp_path / "stub-rc").write_text("1\n")  # started (the marker is touched), then failed
     r = b.run("-m", "0.5", "2", "sh", "-c", "echo ran > ../ran")
     assert r.returncode == 1 and not (tmp_path / "ran").exists()
