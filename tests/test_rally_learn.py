@@ -1,6 +1,7 @@
-"""The rally host's online learners (host/wallearn.py): the camera's frame noise from the filter's innovations
-(covariance matching) and the landing's bias hit to hit; the filter's Magnus model (host/wallkernel.py) against the
-planner's flight (returning/nbfly.py)."""
+"""The rally host's online learners (host/wallearn.py, host/camtilt.py): the camera's frame noise from the frames' own
+4th differences and the landing's bias hit to hit; the filter's Magnus model (host/wallkernel.py) against the
+planner's flight (returning/nbfly.py); the mount's tilt off a still ball's fall. Their robustness (gates, checks,
+re-learning, the tick's guards): tests/test_rally_robust.py."""
 
 import numpy as np
 
@@ -88,6 +89,7 @@ def test_tilt_reads_the_cameras_turn_off_a_still_balls_fall():
         C = np.eye(3) - np.outer(d, d) + 400.0 * np.outer(d, d)
         z.append(q + rng.multivariate_normal(np.zeros(3), C))
         R.append(C)
-    est, cov = fit(t, np.array(z), np.array(R), c, np.radians(1.0))
+    r = fit(t, np.array(z), np.array(R), c, np.radians(1.0))
+    est, cov = r["rho"], r["cov"]
     sd = np.sqrt(np.diag(cov))
     assert np.all(np.abs(est[:2] - rho[:2]) < 4 * sd) and np.all(sd < np.radians(0.3)) and est[2] == 0.0

@@ -75,8 +75,12 @@ def setup(setup_: Setup, ball: str = "tennis", truth: Ball | None = None, wall: 
 def run(setup_: Setup, ball: str = "tennis", truth: Ball | None = None, wall: Wall | None = None,
         camera: CameraSpec | None = None, spec: RallySpec = RSPEC, seed: int = 0, level=(0.0, 0.0),
         serve_xy=(0.0, 0.0), max_hits: int = MAX_HITS, duration: float | None = None, record: bool = False,
-        planner: str = "tick", gate: bool = True, world: WorldErr = NOMINAL):
+        planner: str = "tick", gate: bool = True, world: WorldErr = NOMINAL, lift: float = 1.0):
+    """`lift`: × the true ball's Magnus lift (a real ball's C_L saturates at high spin: rally/bench.py --fix cl)."""
     p, runner, rally = setup(setup_, ball, truth, wall, camera, spec, seed, level, planner, world)
+    if lift != 1.0:  # (the plant's air constant, in place: the kernel holds the same array, as set_wall's)
+        p._drag.km *= lift  # pyright: ignore[reportOptionalMemberAccess]
+        p.ball_consts()[0][1] = p._drag.km  # pyright: ignore[reportOptionalMemberAccess]
     try:
         dur = 30.0 + PER_HIT * max_hits if duration is None else duration
         return _run(p, runner, rally, setup_, wall or setup_.wall, serve_xy, max_hits, dur, record, gate)
@@ -173,8 +177,8 @@ def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits,
            "plans": rally.stats["plans"], "failed": rally.stats["failed"], "binding": dict(rally.stats["binding"]),
            "ew_hat": rally.ew[0], "bias": None if rally.bias is None else rally.bias.b.tolist(),
            "noise": None if rally.flight.noise is None else [rally.flight.noise.px, rally.flight.noise.d_px],
-           "inflated": rally.flight.inflated, "snapped": rally.flight.snapped, "tilt_deg": np.degrees(rally.flight.tilt).tolist(),
-           "tilt_sd_deg": None if rally.flight.tilt_cov is None else np.degrees(np.sqrt(np.diag(rally.flight.tilt_cov))).tolist(), "wall_hat": rally.wd[0], "wall_obs": list(rally.stats["wall"]), "ew_obs": list(rally.stats["ew"]), "kappa": rally.kappa.mean,
+           **_learners(rally), "wall_hat": rally.wd[0], "wall_obs": list(rally.stats["wall"]),
+           "ew_obs": list(rally.stats["ew"]), "kappa": rally.kappa.mean,
            "follow_err_deg": float(np.degrees(log.err)), "load_max": float(max(log.load)) if log.load else None,
            "contacts": sum(e[0] == "contact" for e in events), "walls": sum(e[0] == "wall" for e in events),
            "plan_ms": _ms(rally.stats["plan_s"]), **offtick_metrics(rally, t0)}
@@ -196,6 +200,19 @@ def _est_err(st, b, nw, lw) -> dict:
             "cn": float(nw[:2] @ dc), "cl": float(lw[:2] @ dc), "dt": dt,
             "cz": float(st.C[2] - (w[2] + v[2] * dt - 4905.0 * dt * dt)),
             "age": float(st.t_c - getattr(st, "t_est", np.nan))}
+
+
+def _learners(rally: Rally) -> dict:
+    """The host's learners at the end: the filter's adaptive prior (NIS lifts, snaps proposed and taken), the mount's
+    tilt (deg, its σ, the serves' reads and the checks' rejections), the landing's bias (re-acquired, skipped as
+    clamped), and anything a learner raised on the tick thread (traced, not raised)."""
+    f, b = rally.flight, rally.bias
+    cov = f.tilt_cov
+    return {"inflated": f.inflated, "deweighted": f.deweighted, "snapped": f.snapped, "proposed": f.proposed, "tilt_deg": np.degrees(f.tilt).tolist(),
+            "tilt_sd_deg": None if cov is None else np.degrees(np.sqrt(np.diag(cov))).tolist(),
+            "tilt_reads": len(f.tl.reads) + (f.tl.read is not None), "tilt_why": dict(f.tl.why),
+            "bias_reacq": None if b is None else b.reacq, "clamped": rally.stats.get("clamped", 0),
+            "faults": [list(x) for x in f.faults]}
 
 
 def _ms(xs) -> dict:
