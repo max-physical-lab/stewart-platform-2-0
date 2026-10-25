@@ -30,7 +30,8 @@ def observe(f, ball) -> tuple[float | None, float | None]:
     tw, v_pre = f.wall_at
     n = max(1, int(np.ceil((f.t - tw) / 1e-3)))
     cd, cl = coeffs(ball)
-    back = track(f.x[:3] * 1e-3, f.x[3:] * 1e-3, np.zeros(3), cd, cl, -(f.t - tw) / n, n)[-1] * 1e3
+    w = np.asarray(f.spin, float) if getattr(f, "lift", False) else np.zeros(3)  # (with the filter's lift: its hint)
+    back = track(f.x[:3] * 1e-3, f.x[3:] * 1e-3, w, cd, cl, -(f.t - tw) / n, n)[-1] * 1e3
     nw = f.nw
     vn_pre, vn_back = float(nw @ v_pre), float(nw @ back[3:])
     e = -vn_back / vn_pre if vn_pre < 0 else None
