@@ -122,6 +122,21 @@ def warm_balance_kernels(rig: dict, ball: str = "golf") -> None:
         bal.pose(t, host)
 
 
+def warm_worker() -> None:
+    """The planner's worker (catching/offwire.py _serve): the flight filter's kernels, and the shield FilteredCatch's pull-in reads there
+    (`filtered.shield_for`, the default wait pose's)."""
+    from balance.ball import BALLS
+    from balance.camera import Camera
+
+    from .filtered import shield_for
+    from .machine import assets, wait_z
+
+    warm_flight_kernels(Camera(assets()[0]), BALLS["golf"])
+    wait = np.asarray(assets()[1]["home"]["pose"], float).copy()
+    wait[2] = wait_z()
+    shield_for(wait).cap_any(np.zeros((1, 6)))
+
+
 class _Plan:
     """A mode's plate as the flight filter reads it, stubbed (host/flightkernel.py PlanSurface: the plan in force, packed for `propagate`)."""
 
