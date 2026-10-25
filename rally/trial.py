@@ -208,7 +208,7 @@ def _learners(rally: Rally) -> dict:
     clamped), and anything a learner raised on the tick thread (traced, not raised)."""
     f, b = rally.flight, rally.bias
     cov = f.tilt_cov
-    return {"inflated": f.inflated, "snapped": f.snapped, "proposed": f.proposed, "tilt_deg": np.degrees(f.tilt).tolist(),
+    return {"inflated": f.inflated, "deweighted": f.deweighted, "snapped": f.snapped, "proposed": f.proposed, "tilt_deg": np.degrees(f.tilt).tolist(),
             "tilt_sd_deg": None if cov is None else np.degrees(np.sqrt(np.diag(cov))).tolist(),
             "tilt_reads": len(f.tl.reads) + (f.tl.read is not None), "tilt_why": dict(f.tl.why),
             "bias_reacq": None if b is None else b.reacq, "clamped": rally.stats.get("clamped", 0),

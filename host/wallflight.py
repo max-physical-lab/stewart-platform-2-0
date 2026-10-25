@@ -47,7 +47,7 @@ class WallFlight(Adapt, Flight):
         self.wall, self.e_sigma, self.d_sigma = wall, e_sigma, 0.0
         self.spin = np.zeros(3)
         self.lift, self.cl = False, lift_c(ball)  # the Magnus lift of the hint `spin` in the model (host/wallkernel.py)
-        self.adapt, self.inflated, self.snapped, self.proposed = False, 0, 0, 0  # (host/walladapt.py)
+        self.adapt, self.inflated, self.snapped, self.proposed, self.deweighted = False, 0, 0, 0, 0  # (host/walladapt.py)
         self.tilt, self.tilt_learn = np.zeros(3), False  # the mount's turn (rad), learned from the serves:
         self.tl = TiltLearn(self.c, self.cl, np.radians(0.5))  # host/tiltlearn.py
         self._raw: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None  # the last frame's uncorrected point and its covariance's parts (`_measure`)
@@ -233,7 +233,7 @@ class WallFlight(Adapt, Flight):
         self.walls, self.wall_at = 0, None
         self.spin = np.zeros(3)  # (a ball forgotten: the next one's spin unknown; the hint 0, as the serve's)
         self.spin_known = False  # (the hint a guess until a strike's outcome seeds it: host/rallier.py)
-        self.n_flight, self._cand, self._cand_t = 0, None, -np.inf  # (host/walladapt.py)
+        self.n_flight, self._cand, self._cand_t, self.over = 0, None, -np.inf, 0  # (host/walladapt.py)
 
     def offset(self, t: float, z) -> float:
         """mm from a frame's point z at t to the estimate predicted there."""
@@ -247,7 +247,7 @@ class WallFlight(Adapt, Flight):
         flight (`resets` + 1) without Flight.reset's forgetting (host/retlearn.py's contacts and frames stay)."""
         self.x = np.concatenate([np.asarray(p, float), np.asarray(v, float)])
         self.P = np.diag([sp ** 2] * 3 + [sv ** 2] * 3)
-        self.t, self.seen, self.n, self.n_flight, self._cand = t, t, n, n, None
+        self.t, self.seen, self.n, self.n_flight, self._cand, self.over = t, t, n, n, None, 0
         self.landed, self.walls, self.wall_at = False, 0, None
         self.resets += 1
         self.spin_known = True

@@ -48,6 +48,8 @@ class Adapt:
     _cand_t: float
     proposed: int
     n_flight: int
+    over: int  # frames in a row past NIS_GATE
+    deweighted: int
 
     if TYPE_CHECKING:
         def _gap(self, x) -> float: ...
@@ -62,8 +64,11 @@ class Adapt:
 
     def _prior(self, z: np.ndarray, Rm: np.ndarray) -> np.ndarray:
         """With `adapt`: the frame weighed at the predicted distance (`_weigh`); a wall bounce missed snapped
-        (`_snap`); a frame whose normalized innovation ν·S⁻¹·ν (3 dof) is past NIS_GATE grows the prior's P by its
-        excess (P × NIS/3, ≤ NIS_MAX: Bar-Shalom, Li & Kirubarajan 2001 §11.6, fading memory on a detected maneuver)."""
+        (`_snap`); a frame whose normalized innovation ν·S⁻¹·ν (3 dof) is past NIS_GATE for the second frame in a row
+        grows the prior's P by its excess (P × NIS/3, ≤ NIS_MAX: Bar-Shalom, Li & Kirubarajan 2001 §11.6, fading memory
+        on a detected maneuver); the first one alone has its own covariance grown by it instead (an outlier's weight
+        cut, Huber-like). A maneuver persists, an outlier does not: one frame 4.4σ off along its ray, its P × 10
+        first, put the estimate's v_z 152 mm/s off right before a plan (seed 2007 tick, hit 274: the plan's v_z +124)."""
         if not self.adapt or self.x is None:
             return Rm
         Rm = self._weigh(z, Rm)
@@ -76,9 +81,15 @@ class Adapt:
         except np.linalg.LinAlgError as e:  # (a degenerate prior: no lift this frame, traced)
             self.faults.append((self.t, f"nis: {e}"))
             return Rm
-        if q > NIS_GATE:
-            self.P = self.P * min(q / 3.0, NIS_MAX)
-            self.inflated += 1
+        if q <= NIS_GATE:
+            self.over = 0
+            return Rm
+        self.over += 1
+        if self.over == 1:  # one alone: as likely the frame's own outlier as a turn: the frame weighed down, not the prior
+            self.deweighted += 1
+            return Rm * min(q / 3.0, NIS_MAX)
+        self.P = self.P * min(q / 3.0, NIS_MAX)  # the second in a row: a maneuver
+        self.inflated += 1
         return Rm
 
     def _weigh(self, z: np.ndarray, Rm: np.ndarray) -> np.ndarray:
