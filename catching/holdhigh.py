@@ -28,25 +28,27 @@ def hold_at(z: float):
         GOAL[0] = None
 
 
-def try_hold_at(path: Path, t, zb, z_goal: float, rest: Path | None = None) -> dict | None:
-    """The first start (oracle.starts) from which the plate reaches rest at z_goal (above where it is) within the limits, the ball above it
-    all the way and at least STRIKE_T from it when it comes to rest, with the shortest move that does; appended to `path`. The hold's
-    event: when the ball comes down to z_goal."""
+def try_hold_at(path: Path, t, zb, z_goal: float, rest: Path | None = None, step: float = 2.5) -> dict | None:
+    """The first start (oracle.starts) from which the plate reaches rest above where it is, at the highest height ≤ z_goal (steps of `step` mm
+    down from it) it can in time: within the limits, the ball above it all the way and at least STRIKE_T from it when it comes to rest, by
+    the shortest move that does; appended to `path`. The hold's event: when the ball comes down to that height."""
     from .plan import STRIKE_T  # (plan.py imports this module)
 
     for p0 in starts(path, t[-1], rest):
-        if z_goal <= p0.state[0] + 1e-6:  # at or above it already: the usual hold
-            continue
-        for T in T_RISE:
-            cand = copy.deepcopy(p0)
-            cand.to(p0.t + float(T), (z_goal, 0.0, 0.0))
-            hit = np.flatnonzero((zb <= z_goal) & (t > cand.t))
-            if not hit.size or t[hit[0]] - cand.t < STRIKE_T:
-                break  # a longer move only arrives later
-            if not within(cand, p0.t):
-                continue
-            ts, (zs, _, _) = cand.span(p0.t)
-            if bool((np.interp(ts, t, zb, right=np.inf) > zs).all()):
-                path.segs, path.state, path.t = cand.segs, cand.state, cand.t
-                return {"t": float(t[hit[0]]), "z": float(z_goal)}
+        z0 = p0.state[0]
+        for g in np.arange(z_goal, z0 + 1e-6, -step):
+            if g <= z0 + 1e-6:  # at or above it already: the usual hold
+                break
+            for T in T_RISE:
+                cand = copy.deepcopy(p0)
+                cand.to(p0.t + float(T), (float(g), 0.0, 0.0))
+                hit = np.flatnonzero((zb <= g) & (t > cand.t))
+                if not hit.size or t[hit[0]] - cand.t < STRIKE_T:
+                    break  # a longer move only arrives later
+                if not within(cand, p0.t):
+                    continue
+                ts, (zs, _, _) = cand.span(p0.t)
+                if bool((np.interp(ts, t, zb, right=np.inf) > zs).all()):
+                    path.segs, path.state, path.t = cand.segs, cand.state, cand.t
+                    return {"t": float(t[hit[0]]), "z": float(g)}
     return None
