@@ -200,7 +200,7 @@ class Rally(Return):
         e_obs, d_obs = wallearn.observe(f, self.ball)
         if d_obs is not None and self.spec.wall_learn:
             m0 = self.wd[0]
-            self.wd = wallearn.fuse(self.wd, d_obs, self.spec.wall_obs ** 2)
+            self.wd = wallearn.fuse(self.wd, m0 + d_obs, self.spec.wall_obs ** 2)  # (d_obs: off the face believed now)
             self.stats["wall"].append(m0 + d_obs)
             f.d += self.wd[0] - m0
             f.d_sigma = float(np.sqrt(self.wd[1]))

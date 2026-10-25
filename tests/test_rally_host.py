@@ -108,18 +108,7 @@ def test_a_phantom_is_forgotten_after_confirm_frames(rally, cam):
 def test_e_w_and_the_face_learned_from_a_bounce(rally, cam, off):
     """The true face `off` mm toward the room from the believed one: the ball turns there, not on the plane crossed."""
     f, e_true = rally.flight, 0.68
-    v_pre = np.array([30.0, -2500.0, 400.0])  # (az 270: the normal +y)
-    tw, n = 1.0, 12
-    c = f.d + f.r  # the plane the filter crossed (n·x, mm)
-    x_cross = np.array([cam.center[0], c, cam.center[2] + 900.0])
-    t_b = tw - off / -v_pre[1]  # the true turn
-    x_b = x_cross + v_pre * (t_b - tw)
-    v_post = v_pre * [1.0, -e_true, 1.0]
-    cd, cl = coeffs(BALL)
-    steps = int(round((tw + n * 1e-3 - t_b) / 1e-4))
-    x = track(x_b * 1e-3, v_post * 1e-3, np.zeros(3), cd, cl, (tw + n * 1e-3 - t_b) / steps, steps)[-1] * 1e3
-    _ball_at(rally, tw + n * 1e-3, x[:3], x[3:])
-    f.n, f.wall_at = rally.spec.ew_frames, (tw, v_pre)
+    _bounce_at(rally, cam, off, e_true)  # (az 270: the normal +y)
     m0, var0 = rally.ew
     d0, face0 = f.d, rally.planner.W[nbwall.D]
     rally._ew()
@@ -134,6 +123,24 @@ def test_e_w_and_the_face_learned_from_a_bounce(rally, cam, off):
     assert f.d - d0 == pytest.approx(rally.wd[0]) and (rally.planner.W[nbwall.D] - face0) * 1e3 == pytest.approx(rally.wd[0])
     rally._ew()  # (the same bounce: once)
     assert len(rally.stats["ew"]) == len(rally.stats["wall"]) == 1
+    for _ in range(6):  # more bounces off the same wall: each read off the face believed then, the belief converges
+        f.walls += 1
+        _bounce_at(rally, cam, off - rally.wd[0], e_true)
+        rally._ew()
+    assert rally.wd[0] == pytest.approx(off, abs=0.4) and rally.stats["wall"][-1] == pytest.approx(off, abs=0.4)
+
+
+def _bounce_at(rally, cam, off, e, v_pre=(30.0, -2500.0, 400.0), tw=1.0, n=12) -> None:
+    """The filter `n` ms after a bounce on a face `off` mm toward the room from the one it believes (crossed at tw)."""
+    f, v_pre = rally.flight, np.asarray(v_pre)
+    x_cross = np.array([cam.center[0], f.d + f.r, cam.center[2] + 900.0])
+    t_b = tw - off / -v_pre[1]
+    x_b = x_cross + v_pre * (t_b - tw)
+    cd, cl = coeffs(BALL)
+    steps = int(round((tw + n * 1e-3 - t_b) / 1e-4))
+    x = track(x_b * 1e-3, v_pre * [1.0, -e, 1.0] * 1e-3, np.zeros(3), cd, cl, (tw + n * 1e-3 - t_b) / steps, steps)[-1] * 1e3
+    _ball_at(rally, tw + n * 1e-3, x[:3], x[3:])
+    f.n, f.wall_at = rally.spec.ew_frames, (tw, v_pre)
 
 
 def test_level_takes_only_balls_not_spinning_with_known_spin(rally):

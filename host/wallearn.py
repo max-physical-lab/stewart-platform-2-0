@@ -19,7 +19,7 @@ import numpy as np
 from returning.nbfly import coeffs, track
 
 E_RANGE = (0.4, 1.0)  # an e_w outside: the bounce misread (not taken)
-D_MAX = 30.0  # mm: a face offset larger in one bounce: misread
+D_MAX = 60.0  # mm: a face offset larger in one bounce: misread
 
 
 def observe(f, ball) -> tuple[float | None, float | None]:
