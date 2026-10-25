@@ -28,9 +28,10 @@ EYE = np.array([0.0, 0.0, 43.0])
 PRIOR = np.radians(0.5)
 
 
-def fall(rho=(0.0, 0.0, 0.0), v0=(0.0, 0.0, 0.0), w=(0.0, 0.0, 0.0), held=0, n=40, seed=2):
+def fall(rho=(0.0, 0.0, 0.0), v0=(0.0, 0.0, 0.0), w=(0.0, 0.0, 0.0), held=0, n=40, seed=2, kick=None):
     """Frames (t, z, R) of a ball let go at 840 mm (still `held` frames first) seen by a camera turned rho: gravity,
-    drag and the Magnus lift of spin w (rad/s); noise 1 mm across the ray, 20 mm along it."""
+    drag and the Magnus lift of spin w (rad/s), a velocity step `kick` (frame, dv mm/s: a hand that met it); noise 1 mm
+    across the ray, 20 mm along it."""
     rng = np.random.default_rng(seed)
     t = np.arange(n + held) / 120
     x, v, h, pts = np.array([10.0, -5.0, 840.0]), np.asarray(v0, float), 1e-4, [np.array([10.0, -5.0, 840.0])] * held
@@ -38,6 +39,8 @@ def fall(rho=(0.0, 0.0, 0.0), v0=(0.0, 0.0, 0.0), w=(0.0, 0.0, 0.0), held=0, n=4
     while len(pts) < len(t):
         if abs(k * h - t[len(pts)] + t[held]) < h / 2:
             pts.append(x.copy())
+            if kick is not None and len(pts) == kick[0]:
+                v = v + np.asarray(kick[1], float)
         a = np.array([0.0, 0.0, -G_MM]) - C * np.linalg.norm(v) * v + CL * np.cross(w, v)
         x, v, k = x + h * v, v + h * a, k + 1
     Rr = camtilt.rot(rho)
@@ -58,7 +61,7 @@ def read(**kw):
 def test_a_still_fall_passes_the_checks_and_reads_the_tilt():
     rho = np.radians([1.2, -0.4, 0.0])
     r = read(rho=rho)
-    assert camtilt.check(r) is None and r["dof"] == 3 * 40 - 8
+    assert camtilt.check(r) is None and r["dof"] == 2 * 40 - 6
     assert np.all(np.abs(r["rho"][:2] - rho[:2]) < 4 * np.sqrt(np.diag(r["cov"])))
     assert camtilt.significant(r["rho"], r["cov"])
 
@@ -66,7 +69,8 @@ def test_a_still_fall_passes_the_checks_and_reads_the_tilt():
 @pytest.mark.parametrize("kw, why", [({"v0": (300.0, 0.0, 0.0)}, "v0"),  # a toss
                                      ({"v0": (0.0, 0.0, 400.0)}, "rise"),  # a toss up
                                      ({"held": 12}, "rise"),  # a held ball let go after 0.1 s (fits a toss up)
-                                     ({"held": 30}, "chi2"),  # after 0.25 s (fits nothing)
+                                     ({"held": 36}, "rise"),  # after 0.3 s
+                                     ({"kick": (10, (300.0, 0.0, 0.0))}, "chi2"),  # met by a hand mid-fall (a small one reads as a tilt)
                                      ({"rho": np.radians([5.0, 0.0, 0.0])}, "rho")])  # past any mount set up
 def test_a_serve_that_is_not_a_still_fall_is_not_read(kw, why):
     assert camtilt.check(read(**kw)) == why

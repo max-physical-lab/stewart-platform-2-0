@@ -13,8 +13,10 @@ N(0, (G·σ_prior)²), m under N(0, (c_l·V0·SPIN)²): 10 unknowns. Over a fall
 its share is in b's covariance (σ_b 28 → 31 mm/s² at 0.6 mm), never fitted free. At 1 px over a 0.3 s fall (~37
 frames) b's σ is ~40 mm/s² (~0.2°); the yaw (about the vertical) does not turn gravity and is not read.
 
-`check`: the read is a still ball's fall only if the model holds — the residuals' χ² within its 99.9 % (a held ball,
-a bounce, a ball that met a hand), the horizontal v0 ≈ 0 (a still ball's velocity is 0 in any frame: a toss is not;
+`check`: the read is a still ball's fall only if the model holds — the residuals' χ² across the rays within its 99.9 %
+(a bounce, a ball that met a hand; along the ray the noise is the diameter's, still its prior through most of a serve
+— 40 of its 4th differences, ~44 frames, against a serve's ~37 — and 1.7–2.7× short at 1–1.6 px: the full χ² failed
+17 of 24 serves of the 1° arm), the horizontal v0 ≈ 0 (a still ball's velocity is 0 in any frame: a toss is not;
 v0_z turned by ρ ≤ RHO_MAX allowed), v0_z not rising (a toss up; a held ball's frames before its fall read as one
 thrown up and caught by gravity: 12 held frames, 0.1 s, fit with v0_z ≈ +0.9 m/s inside the χ²), |ρ| ≤ RHO_MAX (a mount turned more is not one the rally was set up with: the read
 is the model's failure, a spin past its prior). host/tiltlearn.py fuses the reads of every serve robustly.
@@ -74,11 +76,14 @@ def fit(t, z, R, c: float, prior_rad: float, cl: float = 0.0) -> dict:
         r = np.concatenate([(Wt @ yy[:, :, None]).reshape(-1), np.zeros(k - 6)])
         x, *_ = np.linalg.lstsq(M, r, rcond=None)
     assert x is not None
-    res = (M @ x - r)[: 3 * n]
+    e = (A @ x[:, None])[..., 0] - yy  # mm: the fit's residual per frame
+    w, V = np.linalg.eigh(R)  # (ascending: the two across the ray first, σ_px·D/f ≪ D·σ_d/d along it)
+    lat = np.einsum("nik,ni->nk", V[:, :, :2], e)
     cov = np.linalg.inv(M.T @ M)
     J = np.array([[0.0, 1.0], [-1.0, 0.0]]) / G_MM  # (ρ_x, ρ_y) = (b_y, −b_x)/G
     return {"rho": np.array([x[7] / G_MM, -x[6] / G_MM, 0.0]), "cov": J @ cov[6:8, 6:8] @ J.T,
-            "chi2": float(res @ res), "dof": 3 * n - 8, "v0": x[3:6].copy(), "v0_cov": cov[3:6, 3:6].copy()}
+            "chi2": float((lat * lat / w[:, :2]).sum()), "dof": 2 * n - 6, "v0": x[3:6].copy(),
+            "v0_cov": cov[3:6, 3:6].copy()}
 
 
 def _twice(a, tau) -> np.ndarray:

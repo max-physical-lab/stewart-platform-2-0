@@ -68,7 +68,9 @@ def record(seed: int, hits: int, planner: str, kv: list[str]) -> Path:
     st = Setup(wall, H)
     p, runner, rally = trial.setup(st, truth=truth, wall=tw, camera=cam, spec=replace(RSPEC, **spec), seed=seed,
                                    level=level, planner=planner, world=world)
-    tr: list = []
+    tr, t_c = [], []
+    reseed = rally._reseed
+    rally._reseed = lambda st, host: (t_c.append(st.t_c), reseed(st, host))[1]  # (every strike's: `past` keeps a few)
     runner.on_tick.append(lambda _: tr.append((p.t, *(p.ball_state()[k].copy() for k in ("world", "world_vel")))))
     out, _ = trial._run(p, runner, rally, st, tw, serve, hits, 30 + trial.PER_HIT * hits, False)
     print(seed, planner, out["hits"], out["end"], f"px {cam.noise_px:.2f}", flush=True)
@@ -78,7 +80,7 @@ def record(seed: int, hits: int, planner: str, kv: list[str]) -> Path:
         pickle.dump({"out": out, "frames": frames, "truth_t": np.array([r[0] for r in tr]),
                      "truth_x": np.array([r[1] for r in tr]), "truth_v": np.array([r[2] for r in tr]),
                      "nw": rally.flight.nw, "planner": planner, "seed": seed, "t0": p.t - out["t"],
-                     "t_c": np.array([s.t_c for s in rally.past])}, fh)
+                     "t_c": np.array(t_c)}, fh)
     return path
 
 
@@ -111,7 +113,10 @@ def report(path: str, top: int) -> None:
     for j, e in sorted(es, key=lambda x: -abs(x[1]["vz"]))[:top]:
         print(f"--- hit {j}: est vz {e['vz']:.0f} cz {e.get('cz', np.nan):.0f} age {1e3 * e['age']:.0f} ms")
         tw = out["per_hit"][j]["t"] + d["t0"]  # (the hit's wall bounce; its strike, the contact before it)
-        t_c = float(d["t_c"][d["t_c"] < tw].max())
+        before = d["t_c"][d["t_c"] < tw]
+        if not before.size:
+            continue
+        t_c = float(before.max())
         sel = [f for f in fr if t_c - 0.9 < f["t"] < t_c]
         for f in sel[-48:]:
             x, v = truth(f["t"])
