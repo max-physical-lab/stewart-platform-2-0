@@ -39,7 +39,7 @@ from .host import Hold, Host
 from .machine import calibrate, machine_clocks, wired
 from .motion import Motion
 from .plan import plan_path
-from . import automodes, certify, clock, commands, progress, report, returner
+from . import automodes, certify, clock, commands, progress, rallylive, report, returner
 from .gate import Gate, admit
 from .inbox import Inbox, refusal
 from .livestate import Built
@@ -47,7 +47,7 @@ from .runner import Runner
 from .rate import RATE  # Hz, the host's ticks (host/rate.py)
 from .safety import Safety
 
-MODES = ("idle", "stream", "move", "script", "balance", "catch", "return")
+MODES = ("idle", "stream", "move", "script", "balance", "catch", "return", "rally")
 MAX_K = 4.0  # fastest timescale
 SPEC = ControlSpec()  # the balancer's
 KF = KFSpec()  # its filter's
@@ -76,7 +76,7 @@ class Live(Built):
         self.built = None  # the build products (space/scene.py stamp) the kept models below are of
         self.landed = {}  # per ball: the state an unpowered machine falls to
         self.throws = 0  # throws and drops let go so far: the next one's id
-        self.return_aim = dict(returner.AIM)  # Return's target {distance, azimuth, height} (host/commands.py aim)
+        self.return_aim, self.rally_aim = dict(returner.AIM), dict(rallylive.AIM)  # Return's target, Rally's wall (host/commands.py)
         self.abs0 = self.rng.uniform(0, 2 * np.pi, 6)  # the machine's: each drive's magnet at pose 0 (0x35)
         self.cal = None  # its factory calibration: measured on its first cold build, kept (host/machine.py calibrate)
         self.certifier = certify.Certifier(background, self.gate)
@@ -250,6 +250,7 @@ class Live(Built):
             self.motion.filter.reset(h.setpoint)
             self.target_by = None
         p.wrench[:] = 0
+        automodes.wall(self, mode)
         self.mode, h.mode = mode, new
         self.entering = self.held = None
         if entry is not None:  # streamed targets wait (held) until the move is in (_power)

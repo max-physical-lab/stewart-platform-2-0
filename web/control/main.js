@@ -14,17 +14,16 @@
 //   Script   a scripted trajectory (host/scripts.py), after a move home
 //   Stream   the sliders stream the target; the host shapes it to the F5 rate (hostwords f5Hz)
 //   Move     the sliders place the target; Go: the host plans a min-jerk move
-//   Balance  the host keeps a ball on the plate (camera → filter → balancer)
+//   Balance  the host keeps a ball on the plate (camera → filter → balancer); Catch, Return, Rally: the host's auto modes
 // Every page connected sees the same machine: a mode chosen on one is shown
 // on all. The page is a desk of windows (win/desk.js) under one top bar
-// (bar.js): controls (light cards: Power, Target, Script, Collision,
-// Pitcher, Disturb), instruments (dark panels: Now, Pose · Cranks, Drives, Tracking,
-// Ball, Camera); every time chart reads one feed (chart/timechart.js).
+// (bar.js): controls (light cards: Power, Target, Script, Collision, Pitcher, Return, Rally, Disturb),
+// instruments (dark panels: Now, Pose · Cranks, Drives, Tracking, Ball, Camera); every time chart reads one feed (chart/timechart.js).
 import { makeBall } from '../shared/ball.js';
 import { makeBar } from './bar.js';
 import { frameIn, orbit } from './camera.js';
 import { makeCatch } from './catch/view.js';
-import { returnCard } from './ret/card.js';
+import { makeAutos } from './ret/autos.js';
 import { makeFeed } from './chart/timechart.js';
 import { makeDisturb } from './disturb/view.js';
 import { attachDrag } from './drag.js';
@@ -97,7 +96,7 @@ function build(app, link, first) {
   const collision = desk.add({ id: 'collision', kind: 'card', title: 'Collision', sizes: ['m'], widths: { m: 268 },
     body: inspect.collide }); // inspect.js's card body, on the desk
   const catcher = makeCatch(app, { sim: link.sim, desk, feed });
-  const returner = returnCard(desk, link.send, app.v); // Return's target and strike (host/returner.py)
+  const autos = makeAutos(desk, link.send, app.v); // Return's target and strike (host/returner.py), Rally's wall (host/rallylive.py)
   const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls, router, onLoads: (on) => bar?.loads(on) }); // the world's loads (their gestures are the Disturb tool's)
   const timeline = timelinePanel(desk, feed);
   const tracking = trackingPanel(desk, feed);
@@ -152,7 +151,7 @@ function build(app, link, first) {
     for (const n of [...move.tail, ...move.notes]) n.hidden = m !== 'move';
     script.win.show(m === 'script');
     catcher.show(m === 'balance' || m === 'catch');
-    returner.show(m === 'return');
+    autos.show(m);
     now.reset('…');
     move.cancel();
     script.cancel();
@@ -174,6 +173,7 @@ function build(app, link, first) {
     modes: [['balance', 'Balance', 'the host keeps a ball on the plate', 'Auto'],
       ['catch', 'Catch', 'the host catches a dropped ball, then balances it', 'Auto'],
       ['return', 'Return', 'the host strikes a thrown ball back to a target', 'Auto'],
+      ['rally', 'Rally', 'the host rallies a ball off a wall, strike after strike', 'Auto'],
       ['script', 'Script', 'a scripted trajectory', 'Manual'], ['move', 'Move', 'set a target, then Go', 'Manual'],
       ['stream', 'Stream', 'sliders streamed live', 'Manual']],
     onMode: setMode, onGhost: (on) => ghost.visible(on && powered), onStop: () => link.send({ type: 'power', action: 'stop' }),
@@ -181,7 +181,7 @@ function build(app, link, first) {
     feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button, onEndLoads: () => disturbs.stopAll(),
   });
   bar.tools(router); // ✥ Move pose | ✋ Disturb: the tool of a press on the view
-  const refusals = makeRefusals({ now, pose, move, script, catcher, returner, power, disturbs, modeAsked, bar, pause, mode: () => mode });
+  const refusals = makeRefusals({ now, pose, move, script, catcher, returner: autos.ret, rallier: autos.rally, power, disturbs, modeAsked, bar, pause, mode: () => mode });
   const reload = reloadPrompt();
   document.body.append(pause.badge, reload.root);
   viewCube(app.v, camera); // bottom right
@@ -206,7 +206,7 @@ function build(app, link, first) {
       timeline.home(m.home);
       timeline.limits(m.crank ?? null);
       catcher.hello(m);
-      returner.hello(m);
+      autos.hello(m);
       disturbs.hello(m);
       drives.configure(m);
       bar.configure(m.sim ?? null);
@@ -244,7 +244,7 @@ function build(app, link, first) {
       refusals.frame();
       if (f.sim && built.see(f.sim)) rebuilt();
       catcher.frame(f);
-      returner.frame(f);
+      autos.frame(f);
       disturbs.frame(f);
       const drawn = f.sim ? f.sim.world : host.pose;
       const joints = f.sim ? f.sim.joints : host.joints; // the host's: drawn as they are, no IK here (host/report.py)

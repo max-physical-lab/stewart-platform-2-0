@@ -2,6 +2,7 @@
 the simulated machine (balance/scenarios.py), sampled for drawing.
 
     uv run python -m host.record [golf/flick …] [-o design/out/runs]   # default: every scenario × ball
+    uv run python -m host.record tennis/rally --hits 36 [--seed 1]     # a wall rally (rally/record.py), run to 36 hits
 
 Each run is design/out/runs/<ball>-<scenario>.json:
     name, label, case, metrics (balance/scenarios.py), target (mm),
@@ -93,14 +94,22 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("runs", nargs="*", help="ball/scenario, e.g. golf/flick (default: all)")
     ap.add_argument("-o", "--out", type=Path, default=OUT)
+    ap.add_argument("--hits", type=int, default=12, help="tennis/rally: the hits it runs to (its cap)")
+    ap.add_argument("--seed", type=int, default=1, help="tennis/rally: the machine's seed")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     todo = [r.split("/") for r in args.runs] or [[b, n] for b in BALLS for n in NAMED]
     for ball, name in todo:
-        rec = record(ball, name)
+        if (ball, name) == ("tennis", "rally"):  # the wall rally (rally/record.py; not in the default list: ~30 s a 12 hits)
+            from rally.record import record as rally
+            rec = rally(args.hits, args.seed)
+            line = f"{rec['metrics']['hits']} hits, ended: {rec['metrics']['end']}"
+        else:
+            rec = record(ball, name)
+            s = rec["metrics"]["settle"]
+            line = f"settle {'never' if s is None else f'{s:.2f} s'}"
         (args.out / f"{rec['name']}.json").write_text(json.dumps(rec))
-        s = rec["metrics"]["settle"]
-        print(f"{rec['name']:18} {len(rec['t'])} samples, settle {'never' if s is None else f'{s:.2f} s'}")
+        print(f"{rec['name']:18} {len(rec['t'])} samples, {line}")
     write_index(args.out)
     print(f"-> {args.out}")
 

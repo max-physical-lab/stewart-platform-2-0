@@ -56,6 +56,19 @@ test('catch: the host plan in its own words until the hand-off, then Balance', (
   assert.equal(c('balancing', { est: undefined }).text, 'no ball'); // Balance's words from the hand-off on
 });
 
+test('rally: the hits so far, and a rally that ended says how and waits for the serve', () => {
+  const r = (phase, rally, more = {}) => status(frame({ ret: { phase, struck: 3, binding: null, rally: { streak: 0, end: null, last: null, ...rally }, ...more } }),
+    { mode: 'rally' });
+  assert.equal(r('approaching', {}).text, 'approaching');
+  assert.match(r('waiting', {}).say, /Serve/);
+  assert.equal(r('planned', { streak: 12 }).text, 'planned (12 hits)');
+  assert.equal(r('planned', { streak: 12 }).tone, 'hot');
+  const ended = r('waiting', { end: 'miss', last: 31 });
+  assert.match(ended.say, /rally ended \(a strike the ball did not meet\) after 31: serve again/);
+  assert.match(r('waiting', { end: 'lost', last: 7 }).say, /the ball was lost\) after 7/);
+  assert.match(r('watching', {}, { binding: 'reach' }).say, /reach binds/);
+});
+
 test('the detail says how fast the simulation runs, or nothing simulated', () => {
   assert.match(status(frame({}, { rt: 0.8, behind: true, ball: null }), { mode: 'stream' }).detail, /×0\.80 \(this computer is behind\)/);
   assert.equal(status(frame({}, null), { mode: 'stream' }).detail, 'host stream');
