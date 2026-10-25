@@ -24,7 +24,7 @@ The serve: a ball dropped onto the plate (rally/trial.py) is planned as any inco
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -40,6 +40,7 @@ from .flight import FlightSpec
 from .returnbits import ReturnSpec
 from .returner import RADIUS, WINDOW, Return
 from . import wallearn
+from .rallybits import share as _share, trim as _trim
 from .wallflight import WallFlight
 
 
@@ -63,6 +64,12 @@ class RallySpec(ReturnSpec):
     wall_obs: float = 3.0  # mm: one bounce's observation
     fallback: bool = True
     fallback_lead: float = 0.2  # s: the recovery is planned only when the ball is this close to the strike's band
+    lift: bool = True  # the filter's model with the hint spin's Magnus (host/wallkernel.py), its P grown on a frame far
+    # outside it (host/wallflight.py _prior) and a wall bounce it turned short of snapped (_snap) (docs/rally.md §4.7)
+    accel: float = 20.0  # mm/s^1.5: the filter's white acceleration noise (Return's 200 covers spin it does not know)
+    noise_learn: bool = True  # the frames' noise learned off their 4th differences (host/wallearn.py Noise)
+    aim_learn: bool = True  # the landing's bias learned hit to hit, each strike aimed against it (host/wallearn.py Aim)
+    tilt_learn: bool = True  # the camera mount's tilt read off the serve's fall, past a 3σ gate (host/camtilt.py)
 
 
 RSPEC = RallySpec()
@@ -71,46 +78,15 @@ TRIM_LEAD = 0.35  # s: the trim (spec.level) holds still this long before a stri
 SPIN0 = 1.0  # rad/s: a ball spinning less is the level fit's (host/level.py takes the incoming spin as 0): the serve's
 # (a ball found again after one was lost spins as it does, unknown: never the level's)
 CONNECT = 50.0  # mm: the filter's ball at the contact this close to the strike's: it connects (the plate's 140 mm radius)
+AIM_DT = 0.08  # s: a strike this close to when the one before planned it to come down is that one's landing
 CONFIRM, PHANTOM_MM = 2, 60.0  # frames; mm off the seeded ball past which a frame is not it (a good strike's outcome is
 # off by a few mm in its first 50 ms: the next contact, 0.77 s on, 16 mm rms)
-
-
-def _trim(paths, cut: float) -> None:
-    """The paths' segments ending before `cut` (s) dropped, in place (the strike holding the same Path objects sees it):
-    a path keeps every segment since it was made (catching/oracle.py path_until) and a rally never starts it over, so
-    the plan call's pickle on the tick thread grew with every hit (model, 12 rallies: tick p99 2.7–3.3 ms by 250–300
-    hits, against 0.33 ms at 10). The Seg objects are shared and never changed (catching/traj.py)."""
-    for p in paths or ():
-        keep = [g for g in p.segs if g.t1 >= cut]
-        p.segs = keep or p.segs[-1:]
-
-
-def _share(a, b) -> None:
-    """a's attributes equal to b's made b's own objects: never changed in place (a new W, spin, law is a new object), so
-    one pickle of both (catching/offtick.py sends the planners with every plan call) writes them once (−110 µs a call)."""
-    for k, v in a.__dict__.items():
-        w = b.__dict__.get(k)
-        if w is None or w is v or type(w) is not type(v):
-            continue
-        if k in ("sheets", "rates"):  # (the motion space's tables for one z_b: the same, without a value equality)
-            setattr(a, k, w)
-            continue
-        same = np.array_equal(v, w) and v.dtype == w.dtype if isinstance(v, np.ndarray) else _eq(v, w)
-        if same:
-            setattr(a, k, w)
-
-
-def _eq(v, w) -> bool:
-    try:
-        return bool(v == w)
-    except (ValueError, TypeError):  # (a container of arrays: left as it is)
-        return False
 
 
 class Rally(Return):
     # off the tick (catching/offtick.py `offtick(Rally)`, Return's hooks): the tick thread's own besides Return's, the
     # planners the worker may change (their spin) kept the tick's, and the fallback's count sent back with Return's
-    OFF_KEEP = Return.OFF_KEEP | {"reseeded", "ew_used", "seeded", "confirm", "wd"}
+    OFF_KEEP = Return.OFF_KEEP | {"reseeded", "ew_used", "seeded", "confirm", "wd", "bias", "T0"}
     OFF_LOCAL = ("planner", "dribble")
     COUNTS = ("fallback",)
     spec: RallySpec  # (Return's, the rally's kinds)
@@ -125,7 +101,14 @@ class Rally(Return):
         self.dribble = Dribble(ball, self.planner.law, setup, cam.center, cam.plate_top, RADIUS)
         _share(self.dribble, self.planner)
         self.target = self.planner.T
-        self.flight = WallFlight(cam, ball, self._surface, flight_spec, setup.wall, cam.center)
+        self.flight = WallFlight(cam, ball, self._surface, replace(flight_spec, accel=spec.accel), setup.wall,
+                                 cam.center)
+        self.flight.lift = self.flight.adapt = spec.lift
+        self.flight.tilt_learn, self.flight.on_turn = spec.tilt_learn, self._turn
+        if spec.noise_learn:
+            self.flight.noise = wallearn.Noise((flight_spec.px, flight_spec.d_px))
+        self.bias = wallearn.Aim() if spec.aim_learn else None  # (Return's `aim` is its zone's)
+        self.T0 = self.planner.T.copy()
         self.kappa = Restitution(self.planner.law)
         self.kappa.c = self.flight.c
         self.seeded, self.reseeded = -np.inf, None
@@ -135,7 +118,7 @@ class Rally(Return):
         self.flight.d_sigma = spec.wall_prior
         self.confirm: list | None = None  # [consistent, inconsistent] frames of a reseeded flight not yet confirmed
         self.stats.update({"fallback": 0, "dribbles": 0, "reseed": 0, "ew": [], "wall": [], "unseeded": 0,
-                           "phantom": 0})  # (fallback: dribbles planned)
+                           "phantom": 0, "bias": []})  # (fallback: dribbles planned)
 
     def pose(self, t: float, host) -> np.ndarray:
         n = self.struck
@@ -164,11 +147,30 @@ class Rally(Return):
         self.flight.reseed(st.t_c, st.C, st.v_out, self.spec.seed_p, self.spec.seed_v, self.spec.n_min)
         self.seeded, self.confirm = st.t_c, [0, 0]
         self.stats["reseed"] += 1
+        self._learn_aim(st)
         self._new_flight()
         if self.spec.learn:  # the strike's contact for the κ fit (host/retlearn.py: its frames around it)
             trim = None if host is None or host.trim is None else host.trim - (0.0 if host.cal is None else host.cal)
             spun = np.linalg.norm(w_in) >= SPIN0 or not known
             self.contacts.append((st.t_c, 0 if self.spec.level and not spun else 1, self.paths, trim))
+
+    def _turn(self, Rd) -> None:
+        """The frames kept for the contacts' fits (host/retlearn.py) turned with a new mount tilt."""
+        e = self.cam.eye
+        self.frames = type(self.frames)(((t, e + Rd @ (z - e), Rd @ C @ Rd.T) for t, z, C in self.frames),
+                                        maxlen=self.frames.maxlen)
+
+    def _learn_aim(self, st) -> None:
+        """The landing's bias (host/wallearn.py Aim): strike st's incoming ball (its plan at near range) says where the
+        strike before it came down against where that one aimed; the planner aims against the bias from now."""
+        prev = self.past[-1] if self.past else None
+        if (self.bias is None or prev is None or self.struck < 2 or getattr(prev, "aimed", None) is None
+                or getattr(prev, "kind", "") != "rally" or getattr(st, "kind", "") != "rally"
+                or abs(st.t_c - prev.t_c - prev.tf) > AIM_DT):
+            return  # (the serve's strike, a dribble, a ball lost and found: not the deadbeat's steady landing)
+        if self.bias.take(self.bias.landing(st.C, st.v_in, self.T0[2]) - prev.aimed[:2]):
+            self.planner.T = self.T0 - np.array([*self.bias.b, 0.0])
+            self.stats["bias"].append(self.bias.b.tolist())
 
     def _miss(self, st) -> float:
         """mm: the filter's ball nearest the strike's contact over its window (at t_c the prediction may already have
@@ -242,6 +244,8 @@ class Rally(Return):
         super()._plan(now)
         if self.pending is not before and self.pending is not None:
             self.pending[2].kind = "rally"  # pyright: ignore[reportAttributeAccessIssue]
+            self.pending[2].aimed = self.planner.T.copy()  # pyright: ignore[reportAttributeAccessIssue]
+            self.pending[2].t_est = float(est["t"])  # pyright: ignore[reportAttributeAccessIssue]  (the estimate's time)
         if not self.spec.fallback or self.stats["failed"] == failed or self.pending is not before:
             return
         planned = self.pending[2] if self.pending else self.strike

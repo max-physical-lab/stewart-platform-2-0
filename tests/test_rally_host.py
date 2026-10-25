@@ -140,7 +140,7 @@ def _bounce_at(rally, cam, off, e, v_pre=(30.0, -2500.0, 400.0), tw=1.0, n=12) -
     steps = int(round((tw + n * 1e-3 - t_b) / 1e-4))
     x = track(x_b * 1e-3, v_pre * [1.0, -e, 1.0] * 1e-3, np.zeros(3), cd, cl, (tw + n * 1e-3 - t_b) / steps, steps)[-1] * 1e3
     _ball_at(rally, tw + n * 1e-3, x[:3], x[3:])
-    f.n, f.wall_at = rally.spec.ew_frames, (tw, v_pre)
+    f.n, f.wall_at = rally.spec.ew_frames, (tw, v_pre, f.nw * (f.d + f.r))  # (crossed on the face believed)
 
 
 def test_level_takes_only_balls_not_spinning_with_known_spin(rally):
