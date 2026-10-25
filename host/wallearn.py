@@ -64,6 +64,7 @@ class Noise:
         self.key = None
         self.s_px: deque = deque(maxlen=2 * window)
         self.s_d: deque = deque(maxlen=window)
+        self._px, self._d, self._new = prior[0], prior[1], 0  # the medians as last taken; samples since
 
     @property
     def ready(self) -> bool:
@@ -71,16 +72,24 @@ class Noise:
 
     @property
     def px(self) -> float:
-        return self._of(self.s_px, self.prior[0])
+        return self._px
 
     @property
     def d_px(self) -> float:
-        return self._of(self.s_d, self.prior[1])
+        return self._d
+
+    def _refresh(self) -> None:
+        """The medians taken again (np.median over up to 1200 samples: ~20 µs, once every REFRESH frames, not on every
+        frame's measurement: the filter reads px and d_px twice a frame)."""
+        self._px = self._of(self.s_px, self.prior[0])
+        self._d = self._of(self.s_d, self.prior[1])
+        self._new = 0
 
     def _of(self, s, prior: float) -> float:
         if len(s) < self.n_min:
             return prior
-        return float(np.clip(np.sqrt(np.median(s) / CHI1_MED / 70.0), PX_LO, PX_HI))
+        lo = max(PX_LO, FLOOR * prior)  # (a frame-correlated error, a 4th difference of a smooth error, reads near 0)
+        return float(np.clip(np.sqrt(np.median(s) / CHI1_MED / 70.0), lo, PX_HI))
 
     def frame(self, t: float, px, d_px: float, key) -> None:
         """A frame (exposure t, pixel, diameter) of the stretch `key` (a bounce or a restart: another)."""
@@ -95,11 +104,16 @@ class Noise:
         d4 = DIFF4 @ a[:, 1:]
         self.s_px.extend((d4[0] ** 2, d4[1] ** 2))
         self.s_d.append(d4[2] ** 2)
+        self._new += 1
+        if self._new >= REFRESH or len(self.s_d) <= self.n_min:  # (at n_min: ready at once on the learned value)
+            self._refresh()
 
 
 DIFF4 = np.array([1.0, -4.0, 6.0, -4.0, 1.0])
 CHI1_MED = 0.4549  # the median of χ²₁
 PX_LO, PX_HI = 0.05, 8.0
+FLOOR = 0.3  # × the prior: the learned noise's floor (a frame-correlated error leaves the 4th differences small)
+REFRESH = 8  # frames between the medians' refreshes
 FRAME_DT = 1 / 120  # s (balance/sensor.py: the DECXIN-2633V2 at 120 fps)
 D_PX_MAX = 110.0  # px: nearer (≲ 400 mm) the diameter's own 4th difference reaches ~0.05 px
 
@@ -111,25 +125,68 @@ class Aim:
     strike k really came down, e_k = L_k − (T + a_k) = b + noise; b a random walk (σ `drift` mm a hit) under
     observations σ `obs`, from N(0, `prior`²); a = −b̂. What it takes up: the camera's mount turned (the incoming
     velocity read turned with it), the wall's azimuth (the ball off it turned 2×), the level left after the serve, the
-    ball's and wall's models — none of them observable one hit at a time, all of them the same hit after hit."""
+    ball's and wall's models — none of them observable one hit at a time, all of them the same hit after hit.
 
-    def __init__(self, prior: float = 15.0, obs: float = 20.0, drift: float = 1.5, gate: float = 80.0):
+    Robust to what is not a bias: an innovation past the χ²₂ gate of its own spread (var + drift² + obs², not a fixed
+    mm) is not taken — unless REACQ in a row agree among themselves (within the gate of the scatter around their mean):
+    then the bias stepped (a bumped mount, a moved wall) and b̂ is re-acquired at their mean, so a large true bias or a
+    step never locks the learner out. |b̂| ≤ `cap` (a bias that large is a fault, not a calibration: the aim would
+    leave the plate) with conditional integration (anti-windup: at the cap only the inward part is taken), and a strike
+    the host could not fly as planned (`clamped`: its pose unreachable inside its window, host/host.py) is not an
+    observation of the bias at all."""
+
+    def __init__(self, prior: float = 15.0, obs: float = 20.0, drift: float = 1.5, gate: float = 13.8,
+                 cap: float = 100.0):
         self.b, self.var = np.zeros(2), prior ** 2
-        self.obs, self.drift, self.gate = obs, drift, gate
-        self.n = 0
+        self.obs, self.drift, self.gate, self.cap = obs, drift, gate, cap
+        self.n, self.reacq, self.skipped = 0, 0, 0
+        self.rej: deque = deque(maxlen=REACQ)
 
     def landing(self, C, v_in, z: float) -> np.ndarray:
         """mm: the strike's incoming ball (contact C, v_in) where it crosses the height z (the nominal contact's)."""
         C, v = np.asarray(C, float), np.asarray(v_in, float)
         return C[:2] + v[:2] * (C[2] - z) / max(-float(v[2]), 1.0)
 
-    def take(self, e) -> bool:
+    def take(self, e, clamped: bool = False) -> bool:
+        """An observation e of the bias (mm, 2) -> whether b̂ moved."""
         e = np.asarray(e, float)
-        if not np.all(np.isfinite(e)) or float(np.hypot(*(e - self.b))) > self.gate:
+        if not np.all(np.isfinite(e)) or clamped:
+            self.skipped += 1
             return False
+        nu = e - self.b
+        if float(nu @ nu) / (self.var + self.drift ** 2 + self.obs ** 2) > self.gate:
+            self.rej.append(e)
+            return self._reacquire()
+        self.rej.clear()
         self.var += self.drift ** 2
         k = self.var / (self.var + self.obs ** 2)
-        self.b = self.b + k * (e - self.b)
+        self.b = self._capped(self.b + k * nu)
         self.var *= 1.0 - k
         self.n += 1
         return True
+
+    def _reacquire(self) -> bool:
+        if len(self.rej) < REACQ:
+            return False
+        r = np.array(self.rej)
+        m = r.mean(0)
+        if float(((r - m) ** 2).sum(1).max()) > self.gate * self.obs ** 2:
+            return False  # (wild ones, not a step: still not taken)
+        self.b, self.var = self._capped(m), self.obs ** 2 / len(r) + self.drift ** 2
+        self.rej.clear()
+        self.n, self.reacq = self.n + 1, self.reacq + 1
+        return True
+
+    def _capped(self, b) -> np.ndarray:
+        """b within |b| ≤ cap: past it, the old b̂ moved only inward (its component along b̂ not grown)."""
+        a, a0 = float(np.linalg.norm(b)), float(np.linalg.norm(self.b))
+        if a <= self.cap:
+            return b
+        if a0 >= self.cap - 1e-9:  # (at the cap: the outward part of the step dropped)
+            u, d = self.b / a0, b - self.b
+            b = self.b + d - max(float(d @ u), 0.0) * u
+            a = float(np.linalg.norm(b))
+        return b * min(1.0, self.cap / a)
+
+
+REACQ = 3  # innovations past the gate in a row that agree: the bias stepped

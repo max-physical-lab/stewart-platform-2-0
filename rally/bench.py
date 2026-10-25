@@ -46,7 +46,7 @@ OUT = Path("design/out/rally")
 D, H, AZ = 0.30, 0.80, 270.0  # the setup (stage 1: rally/screen.py, docs/rally.md)
 FIX = {"latency": "s, the camera's", "px": "px rms (diameter ×5/3)", "level": "deg per axis (its drawn sign)",
        "e": "× the ball's restitution", "mu": "× its friction", "tau": "× its contact time", "ew": "× the wall's e",
-       "muw": "× the wall's μ", "cd": "× the ball's drag", "wall_mm": "mm, the wall's distance off",
+       "muw": "× the wall's μ", "cd": "× the ball's drag", "cl": "× the ball's Magnus lift", "wall_mm": "mm, the wall's distance off",
        "wall_deg": "deg, its azimuth off", "zero": "σ deg, the encoders' zeros", "z": "mm, pose 0's height",
        "cam_mm": "σ mm, the camera's mount", "cam_deg": "σ deg, its turn", "j0": "× the rotor inertia"}
 
@@ -71,7 +71,8 @@ def job(args) -> dict:
     t0 = time.time()
     try:
         m, _ = run(Setup(wall, setup[1]), truth=truth, wall=tw, camera=cam, spec=replace(RSPEC, **spec), seed=seed,
-                   level=level, serve_xy=serve, max_hits=max_hits, planner=planner, gate=gate, world=world)
+                   level=level, serve_xy=serve, max_hits=max_hits, planner=planner, gate=gate, world=world,
+                   lift=fix.get("cl", 1.0))
     except Exception as e:  # a crash is a result
         m = {"error": f"{type(e).__name__}: {e}", "hits": 0, "end": "error"}
     return {"seed": seed, "fix": fix, "spec": spec, "latency": cam.latency, "px": cam.noise_px, "level": list(level),
