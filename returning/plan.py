@@ -166,6 +166,11 @@ class Planner:
         v_arr = arrival(C[None] * 1e-3, v1, w1[None], np.array([tf]), self.ball)[0]
         return float(sigma(Vin * 1e-3, Win, a, b, u * 1e-3, v_arr, tf, self.law, self.ball, self.sig))
 
+    def _risk(self, u, R) -> float | np.ndarray:
+        """mm (added to σ_L in the ranking of the feasible): what a candidate costs beyond its σ_L. u (K, F, D) mm/s and
+        the usage ratios R (K, F, D, len(LIMITS)). Return: nothing (0.0 adds exactly); the wall rally's: rally/plan.py."""
+        return 0.0
+
     def _timed(self, t_in, start, tc, a, b, s_c, u, t, X, use, sl):
         """Every (contact, tf, duration): its usage ratios, and the feasible ones' flat indices by σ_L."""
         a0, b0, s0 = (tuple(p.at(t_in, d) for d in range(3)) for p in start)
@@ -208,7 +213,8 @@ class Planner:
         worst = R.max(-1)
         ok = worst <= 1.0
         self._near = (R, worst)
-        score = np.where(ok, np.broadcast_to(sl[..., None], ok.shape) + 1e-3 * worst, np.inf).reshape(-1)
+        risk = self._risk(uf.reshape(K, F, D), R)
+        score = np.where(ok, np.broadcast_to(sl[..., None], ok.shape) + 1e-3 * worst + risk, np.inf).reshape(-1)
         order = np.argsort(score)
         order = order[np.isfinite(score[order])][:6]
         lim = R.reshape(-1, len(LIMITS))[np.argmin(worst)]
