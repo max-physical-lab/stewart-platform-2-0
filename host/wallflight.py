@@ -36,6 +36,9 @@ NIS_GATE, NIS_MAX, ADAPT_N = 16.3, 10.0, 6  # χ²₃'s 99.9 %; P grown at most 
 
 
 class WallFlight(Flight):
+    OFF_SKIP = ("on_turn", "noise", "_serve")  # (catching/offwire.py Est: a plan's prediction reads none of them; the
+    # callback is the mode's bound method, which would pickle the whole mode with every plan call)
+
     def __init__(self, cam, ball, surface, spec: FlightSpec = FlightSpec(), wall: Wall | None = None,
                  center=None, e_sigma: float = 0.03):
         self.walls, self._crossed = 0, None

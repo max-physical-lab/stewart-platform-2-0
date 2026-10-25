@@ -92,7 +92,8 @@ class Est:
 
     def __init__(self, f, now: float):
         self.cls, self.now, self.est = type(f), now, None
-        self.state = {k: v for k, v in f.__dict__.items() if k not in self.SKIP}
+        skip = self.SKIP + getattr(f, "OFF_SKIP", ())  # (a filter's own learners' state: not the prediction's)
+        self.state = {k: v for k, v in f.__dict__.items() if k not in skip}
         self.x, self.bounces, self.resets = f.x, f.bounces, f.resets
 
     def compute(self, surface) -> None:
