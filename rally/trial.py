@@ -75,28 +75,33 @@ def setup(setup_: Setup, ball: str = "tennis", truth: Ball | None = None, wall: 
 def run(setup_: Setup, ball: str = "tennis", truth: Ball | None = None, wall: Wall | None = None,
         camera: CameraSpec | None = None, spec: RallySpec = RSPEC, seed: int = 0, level=(0.0, 0.0),
         serve_xy=(0.0, 0.0), max_hits: int = MAX_HITS, duration: float | None = None, record: bool = False,
-        planner: str = "tick", gate: bool = True, world: WorldErr = NOMINAL, lift: float = 1.0):
-    """`lift`: × the true ball's Magnus lift (a real ball's C_L saturates at high spin: rally/bench.py --fix cl)."""
+        planner: str = "tick", gate: bool = True, world: WorldErr = NOMINAL, lift: float = 1.0, hold: float = 0.0):
+    """`lift`: × the true ball's Magnus lift (a real ball's C_L saturates at high spin: rally/bench.py --fix cl). `hold`:
+    s the serve's ball is held still (a hand, a holder) before it is let go (rally/bench.py --hold)."""
     p, runner, rally = setup(setup_, ball, truth, wall, camera, spec, seed, level, planner, world)
     if lift != 1.0:  # (the plant's air constant, in place: the kernel holds the same array, as set_wall's)
         p._drag.km *= lift  # pyright: ignore[reportOptionalMemberAccess]
         p.ball_consts()[0][1] = p._drag.km  # pyright: ignore[reportOptionalMemberAccess]
     try:
         dur = 30.0 + PER_HIT * max_hits if duration is None else duration
-        return _run(p, runner, rally, setup_, wall or setup_.wall, serve_xy, max_hits, dur, record, gate)
+        return _run(p, runner, rally, setup_, wall or setup_.wall, serve_xy, max_hits, dur, record, gate, hold)
     finally:
         gc.unfreeze()
 
 
-def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits, duration, record, gate=True):
+def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits, duration, record, gate=True,
+         hold: float = 0.0):
     cam = rally.cam
     runner.advance(p.t + rally.spec.rise + WARMUP)
     top = cam.center[2] + rally.z_b + cam.plate_top  # the plate's top at home, world mm
     aim_z = top + setup_.height * 1e3
     nw, lw = wall.out(), np.array([-wall.out()[1], wall.out()[0], 0.0])
     face = wall.distance / MM - p.ball.radius / MM  # mm: nw·(ball − center) + face = the ball's gap to the wall
-    p.release_ball(cam.center + [serve_xy[0], serve_xy[1], cam.plate_top + rally.z_b + p.ball.radius / MM + SERVE],
-                   np.zeros(3))
+    at = cam.center + [serve_xy[0], serve_xy[1], cam.plate_top + rally.z_b + p.ball.radius / MM + SERVE]
+    p.release_ball(at, np.zeros(3))
+    for _ in range(round(hold / p.servo_p["dt"])):  # (held: the host sees a ball at rest first, then the fall)
+        runner.step()
+        p.release_ball(at, np.zeros(3))
     p.take_load()
     log, sent = drives.DriveLog(p), []
     runner.on_tick.append(lambda _: sent.append((runner.host.t, runner.host.q.copy())))  # (the last tick's, before the next)
@@ -212,7 +217,7 @@ def _learners(rally: Rally) -> dict:
             "tilt_sd_deg": None if cov is None else np.degrees(np.sqrt(np.diag(cov))).tolist(),
             "tilt_reads": len(f.tl.reads) + (f.tl.read is not None), "tilt_why": dict(f.tl.why),
             "bias_reacq": None if b is None else b.reacq, "clamped": rally.stats.get("clamped", 0),
-            "faults": [list(x) for x in f.faults]}
+            "faults": [list(x) for x in f.faults], "faults_n": f.faults.total}
 
 
 def _ms(xs) -> dict:
