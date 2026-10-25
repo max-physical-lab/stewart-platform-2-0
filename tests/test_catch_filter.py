@@ -35,7 +35,7 @@ def test_the_filtered_setpoint_holds_the_crank_speed_at_jittered_ticks():
         pose = np.asarray(catch.pose(t, host), float)
         host.setpoint = pose.copy()
         host._keep(t)
-        assert not violates(pose, catch.shield)
+        assert not violates(pose, catch.shield)  # pyright: ignore[reportAttributeAccessIssue] -- build() is typed SteerCatch; kind=Bang is a FilteredCatch
         q, ok = host.ik.reach(pose, q)
         assert ok.all()
         rows.append((t, q.copy()))

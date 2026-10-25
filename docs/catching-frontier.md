@@ -245,6 +245,17 @@ P2 對 P1：
 
 **側滑接球（羽球式）與拋球**（c0eb38e；golf，h 100–2000 × r 0/40/80/120 × φ 0/30，n 4 = 112 次，配對對同抽樣的落下）：預設 Catch 落下 78/112；側向拋 250 mm/s 向內 81（+2.7 [−4.5, +9.8]）、切向 69（−8.0）；500 向內 63（−13.4）、切向 48（−26.8）；1000 向內 6、切向 3（−64／−67）。today 同組：48、47、26、7、0、0、0。1000 mm/s 的損失多在落定後滾出板（向內 51 + 交棒後 21／106），落定側速多 ≥ 300 mm/s。**板跟著球走煞不住球**：滾動的球在板上，板的側向速度變化只把 2/7 傳給球的世界速度，板從靜止到靜止淨傳 0；只有傾斜減速（5/7·g·sinθ）。所以「側滑接球」變成傾斜上限的問題：落定後板常停在離 home 最多 120 mm 處，那裡 Catch 把 Balance 的傾斜限在 `glide_tilt` 3°（367 mm/s²，300 mm/s 要 123 mm 才停），因為 motion_space 只在 x = y = 0 認證傾斜錐。消融 `--spec glide_tilt=12`（j310–j321，2542f41，配對）**輸**：落下 golf −3.9 [−6.2, −1.9]、pingpong −6.0 [−8.6, −3.7]（極限損失 102 → 124、82 → 111：偏心處傾斜更大，驅動器飽和）；拋球 500 −2.7／−3.6、1000 0／−0.9。3° 留著，不做偏心基座的傾斜錐認證。落下的上限：落定後滾出且落定 ≥ 50 mm/s 的全救回也只有 golf +4.6、pingpong +8.3 點。
 
+**濾波預設與側滑傾斜共規劃**（claude/catch-next；plant、golf＋pingpong、level×0.0577、h 100–2000 × r 0–120 × φ 0/30、n 4 ＝ 224 次一列，配對自助法）：
+
+- **預設 Catch ＝ 濾波模式**（`catching/filtered.py FilteredCatch`＝SteerCatch → 護盾 `shield.project1` → 驅動器濾波 `slew.guarded`；`variants.default`，`raw`＝舊行為；即時主機 `host/automodes.py LiveCatch` 同一個類，模組層級：離 tick 的 worker 以名字匯入）。動機：舊預設指令過 F5 欄位（rpm_max 5535、`limit:speed` 22 次／224）。
+  - **常數凍結**（不依賴 gitignored 的 `design/out/rl/law.json`）：`catching/slew.py` `GEAR 16`、`A_CRANK 350.93 rad/s²`（＝設計律 315.84/0.9；`tests/rl_law.json` 的 287.98 低 9 %，取實律較寬的一個，因為護盾與 F5 速度上限另守）、`frozen(RPM_MAX)`；`tests/test_catch_filter.py` 對照 `rl/slewlaw.py` 的律導出值。濾波用**實際 tick dt**（夾 1e-5..0.01 s；固定 dt 在 plant 時鐘抖動下曲柄速度過限，測試以抖動 dt 重現），狀態在第一 tick 從 host.setpoint 起算；`step()` 查**精確曲柄位移**（IK 在可達邊緣非線性，224 次中 1 次 2747 rpm），不過就把步長減半最多 12 次。
+  - **配對（vh1000ψ180 主列，濾波 vs raw）**：+1.8 [−3.1, +6.7]（tilt-guard2 的 main）；`limit` 損失 25 → 0，rpm_max 6897 → 1879。整張表（舊 main）60.4 → 60.0（−0.4 [−3.1, +2.2]，+39 −42）；vh500ψ90 −4.5、vh500ψ180 +2.7（雜訊內）。結論：濾波**不是為了加分**，是讓預設永不指令過 F5（`test_default_never_past_f5`：raw 4213 rpm → 預設 ≤ 2500）。
+- **損失分類（vh1000ψ180，基準，224 次中 111 次板外）**：37 次前三次接觸中有一次板離 home ≥ 40 mm（`cap_any ≈ 0`：認證傾斜在 home.tilt 邊緣為零，steer 的瞄準被 `_rates_ok` 全拒；往 home 拉 40 mm 後 71 % ≥ 4°、32 % ≥ 8°）；17 次板在 home 附近但 z ≤ −5 mm（緩衝深，g 0.5–3°）；其餘桌面可達但需要 > 8° 傾斜（物理：vh1000、h ≤ 300 要 14–33°）。501 個接觸中 d ≥ 40 mm 92 個（18 %），steer 的 `none` 比例計數 17782。
+- **共規劃（`catching/coslide.py`，`CatchSpec.pull_max 40`、`pull_need −1`）**：heave 計畫後、`slide` 之前，把側滑落點沿落點方向往 home 拉 κ（5 mm 一格、≤ pull_max），取**最小**κ 使 `tiltcap.envelope(poses, many=True)` ≥ need（沒有則取最大者；不跨過 home）；need < 0 時取 steer 在第一次接觸的瞄準（`aim_deg`，複刻 n 律＋0.5° 餘量，≤ 8°）。固定 need ＝ 4° 不加分（0.0，+20 −20：4° 對瞄準常不夠或太多）。
+  - **臂**（vh1000ψ180，n 224）：aim40 ＋5.4 [+0.0, +10.7]（+26 −14）；aim60 ＋3.1 [−2.7, +8.5]（拉太遠：球落點離板中心）→ 40。
+  - **確認（同 HEAD，基準 vs aim40，配對 n 1120）**：全部 62.9 → 70.2，**+7.3 [+5.2, +9.6]**（+120 −38）；落下 +3.6 [+1.3, +6.2]（96.0 → 99.6）；vh1000ψ180 +4.2 [+0.2, +8.0]（n 448，兩個種子）；vh500ψ180 +6.2 [+2.7, +10.3]；**vh500ψ90 +18.3 [+12.5, +24.1]**（55.4 → 73.7；golf +17.0、pingpong +19.6）；golf +8.8、pingpong +5.9；`limit` 損失 0；rpm_max 1870；tick p99 中位 22.4 → 25.6 µs；`cert_over` 1 次試驗（2 tick、0.0226°）。
+- 日誌：`catching/posecheck.py` 現在包 `FilteredCatch.pose`（實際送出的姿態），舊紀錄是 SteerCatch._next。`tools/throws.sh`＝拋球列腳本（`tools/run.sh` 用）。
+
 ## 5. 過程中修掉的假象（數字以修後為準）
 
 - 接觸只看 `p.d` 的接觸力：高落下判成 no contact = 掉（多速率下 `p.d` 只在大步更新）。
@@ -257,7 +268,7 @@ P2 對 P1：
 
 - **拋接**（catch-exec 之後），依預期收益排：
   0. ~~steer 的指令姿態要查關節極限~~：第三輪做了（home.tilt，§4），三個版本的重跑 0 違規。代價見 §3 第 5 項；接著：
-     - **側滑與傾斜一起規劃**：側滑的落點留傾斜餘量（不要送到 home.lateral 的邊緣再要傾斜），或以表的傾斜上限當側滑的代價。
+     - ~~側滑與傾斜一起規劃~~：做了（`catching/coslide.py`，§4 末，+7.3 [+5.2, +9.6]）。剩：heave 深度與 g 的共規劃（17/111 的 z ≤ −5 mm 緩衝深接觸，g 0.5–3°）；vh1000 h ≤ 300 需要 14–33°，物理上限，軟體不解。
      - **表的保守度**：FAST 牆換精確牆、或在可達邊緣加密節點，量能放回多少（E／CLEAR 不動）。
      - 滑行在 home 之外只有 8°（第三輪審查修正後，Balance 自己的 11° 只在 home 姿態本身）：若量到代價大，把表的上限拉到 Balance 的 12°（`CAP`，~6 000 worker-s）。
   1. heave 看側向：U 還大時讓板不動，保住 v_rel 給下一次觸板（上界的序列），不要先緩衝等 dock。
@@ -281,5 +292,8 @@ uv run python -m catching.trace --level-scale 0 --ball golf --h 300 --r 120   # 
 uv run python -m catching.posecheck <frontier-*.json> -j 4 -o <out.json> [--actual]   # 重跑同抽樣並以精確網格查傾斜的指令姿態（違規），輸出 compare 可讀；--actual 另查 plant 的實際板姿態、記追蹤誤差（輸出很大）
 uv run python -m catching.tiltreach -j 4 [--shard i/k --part f]（--merge f…）   # home.tilt（npm run space 的一步；~6 000 worker-s）
 SP2_LOCAL=1 sh tools/rtf.sh uv run python -m catching.frontier --ball golf -n 1 -j 1 --planner model -o design/out/catching/offtick   # 離 tick 規劃的時序（牆鐘相關：只在 oscar；tick 對照組是純模擬，走雲端）
+```
+```bash
+sh tools/run.sh -m 1.4 -o design/out/catching/x 2 sh tools/throws.sh default design/out/catching/x 4 2 0 - 1000:180 500:90 0:0   # 拋球列（vh:psi；0:0＝落下；--spec pull_max=0 關掉共規劃）
 ```
 需要 `motion_space.json home.lateral`（預設 Catch 的側滑）：`uv run python -m catching.lateral -j 16`（雲端 ~31 s）。
