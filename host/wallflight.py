@@ -11,10 +11,13 @@ grips, c = (1 + e_x)·k/(1 + k); × 1 sliding) carries the covariance, plus (σ_
 bounce_v² across it. A wall bounce is not a plate contact: `bounces` (host/retlearn.py reads it as one) stays,
 `walls` counts it, and the frames since restart at 1 (as after a bounce: `n`).
 
-`wall_at`: the last crossing's time, the velocity before it (the filter's), for host/rallier.py's e_w learning.
+`wall_at`: the last crossing's time, the velocity before it (the filter's) and its place, for host/rallier.py's e_w
+and face learning (host/wallearn.py).
 """
 
 from __future__ import annotations
+
+from collections.abc import Callable
 
 import numpy as np
 
@@ -23,9 +26,11 @@ from catching.flight import lift_c
 
 from . import camtilt, flightkernel, wallkernel
 from .flight import SUB, Flight, FlightSpec
+from .wallearn import Noise
 
 BISECT = 1e-4  # s: the crossing's precision
 NEWTON = 12  # steps at most (two or three on a ball crossing; each one a propagation from t0)
+SNAP_MM, SNAP_SIG = 40.0, 3.0  # mm off the face, σ of the frame back from it: a turn the estimate missed (`_snap`)
 NIS_GATE, NIS_MAX, ADAPT_N = 16.3, 10.0, 6  # χ²₃'s 99.9 %; P grown at most this much by one frame; frames since a
 # bounce or a restart first (its first frames' spread is the restart's own)
 
@@ -34,17 +39,17 @@ class WallFlight(Flight):
     def __init__(self, cam, ball, surface, spec: FlightSpec = FlightSpec(), wall: Wall | None = None,
                  center=None, e_sigma: float = 0.03):
         self.walls, self._crossed = 0, None
-        self.wall_at: tuple[float, np.ndarray] | None = None
+        self.wall_at: tuple[float, np.ndarray, np.ndarray] | None = None
         super().__init__(cam, ball, surface, spec)
         self.wall, self.e_sigma, self.d_sigma = wall, e_sigma, 0.0
         self.spin = np.zeros(3)
         self.lift, self.cl = False, lift_c(ball)  # the Magnus lift of the hint `spin` in the model (host/wallkernel.py)
-        self.adapt, self.inflated = False, 0  # (`_prior`)
+        self.adapt, self.inflated, self.snapped = False, 0, 0  # (`_prior`, `_snap`)
         self.tilt, self.tilt_learn, self.tilt_prior = np.zeros(3), False, np.radians(0.5)  # the mount's turn (rad)
         self.tilt_cov: np.ndarray | None = None
         self._serve: list = []  # the serve's frames, uncorrected (host/camtilt.py)
-        self.on_turn = None  # called with the rotation a new tilt puts on what was measured before it
-        self.noise = None  # the frames' noise learned (host/wallearn.py Noise; None: FlightSpec's px, d_px)
+        self.on_turn: Callable[[np.ndarray], None] | None = None  # called with the rotation a new tilt puts on what was measured before it
+        self.noise: Noise | None = None  # the frames' noise learned (host/wallearn.py Noise; None: FlightSpec's px, d_px)
         if wall is not None:
             n0, n1, d = wall.face(center)
             self.nw, self.d, self.e = np.array([n0, n1, 0.0]), d * 1e3, wall.e
@@ -68,7 +73,7 @@ class WallFlight(Flight):
     def _at_wall(self, x, P, tw, t1, bounces, landed):
         v_pre = x[3:].copy()
         xw, Pw, w = self._bounce(x, P)
-        self._crossed = (tw, v_pre, w)
+        self._crossed = (tw, v_pre, w, xw[:3].copy())
         return self._fly(xw, Pw, tw, t1, bounces, landed, w)
 
     def _fly(self, x, P, t0, t1, bounces, landed, w):
@@ -109,12 +114,14 @@ class WallFlight(Flight):
                 return min(max(t, lo), hi)
         return hi
 
-    def _bounce(self, x, P):
-        """balance/wall.py's map on x (mm, mm/s) with the spin hint -> (x, P through its Jacobian, the spin after)."""
+    def _bounce(self, x, P, move: bool = True):
+        """balance/wall.py's map on x (mm, mm/s) with the spin hint -> (x, P through its Jacobian, the spin after);
+        `move` puts the position on the face first (a crossing found), else leaves it (`_snap`)."""
         n, k, w, wall = self.nw, self.ball.k, self.spin, self.wall
         assert wall is not None  # (only a crossing calls it)
         x = x.copy()
-        x[:3] -= self._gap(x) * n  # on the face
+        if move:
+            x[:3] -= self._gap(x) * n  # on the face
         v = x[3:].copy()
         vn = float(n @ v)
         c = (1.0 + wall.ex) * k / (1.0 + k)
@@ -193,7 +200,10 @@ class WallFlight(Flight):
         maneuver). A filter with little process noise (its model knows the drag and the lift) trusts its track over
         ~0.4 s; when that track is wrong (a reseed on a strike that met the ball a few ms off its plan, a wall bounce the
         estimate did not cross) the frames' evidence must take it over within a few frames, not ~0.3 s."""
-        if not self.adapt or self.x is None or self.n < ADAPT_N or not (self.noise is None or self.noise.ready):
+        if not self.adapt or self.x is None:
+            return
+        self._snap(z, Rm)
+        if self.n < ADAPT_N or not (self.noise is None or self.noise.ready):
             return  # (a frame noise still the prior's guess reads every frame far off: P would blow up)
         nu = z - self.x[:3]
         q = float(nu @ np.linalg.solve(self.P[:3, :3] + Rm, nu))
@@ -201,12 +211,29 @@ class WallFlight(Flight):
             self.P = self.P * min(q / 3.0, NIS_MAX)
             self.inflated += 1
 
+    def _snap(self, z: np.ndarray, Rm: np.ndarray) -> None:
+        """A bounce the estimate did not cross: its ball still closing on the face within SNAP_MM of it, and the frame
+        SNAP_SIG σ back on the room's side of it along the normal — the ball turned short of the face believed (a face
+        a few mm off, the mount's tilt read off, a track a frame short). Without it no crossing is ever registered, so
+        neither the face nor e_w is learned (wallearn) and the face stays off: a deadlock (seed 2005, every arm, 3–4
+        hits). Bounced where it stands; the crossing kept with that place (wallearn takes it)."""
+        x, P, n = self.x, self.P, self.nw
+        assert x is not None
+        if self.wall is None or float(n @ x[3:]) >= 0.0 or self._gap(x) > SNAP_MM:
+            return
+        if float(n @ (z - x[:3])) <= SNAP_SIG * float(np.sqrt(n @ (P[:3, :3] + Rm) @ n)):
+            return
+        v_pre, x_pre = x[3:].copy(), x[:3].copy()
+        self.x, self.P, w = self._bounce(x, P, move=False)
+        self._crossed = (self.t, v_pre, w, x_pre)
+        self.snapped += 1
+
     def _apply_point(self, t: float, z: np.ndarray, Rm: np.ndarray) -> None:
         self._crossed = None
         super()._apply_point(t, z, Rm)
         if self._crossed is not None:
             self.walls += 1
-            self.wall_at = self._crossed[:2]
+            self.wall_at = (self._crossed[0], self._crossed[1], self._crossed[3])
             self.spin = self._crossed[2]
             self.n = 1  # frames since (Flight's count, as after a plate bounce)
 

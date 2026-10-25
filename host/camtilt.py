@@ -36,7 +36,8 @@ def fit(t, z, R, c: float, prior_rad: float) -> tuple[np.ndarray, np.ndarray]:
     Wt = np.transpose(L, (0, 2, 1))
     prior = np.zeros((2, 8))
     prior[0, 6] = prior[1, 7] = 1.0 / (G_MM * prior_rad)
-    x = None
+    x: np.ndarray | None = None
+    M = np.zeros((0, 8))
     for _ in range(2):  # the second pass with the drag along the first's track
         if x is not None:
             v = x[3:6][None, :] + tau[:, None] * np.array([x[6], x[7], -G_MM])
@@ -49,6 +50,7 @@ def fit(t, z, R, c: float, prior_rad: float) -> tuple[np.ndarray, np.ndarray]:
         M = np.concatenate([(Wt @ A).reshape(-1, 8), prior])
         r = np.concatenate([(Wt @ yy[:, :, None]).reshape(-1), np.zeros(2)])
         x, *_ = np.linalg.lstsq(M, r, rcond=None)
+    assert x is not None
     cov = np.linalg.inv(M.T @ M)[6:, 6:]
     J = np.array([[0.0, 1.0], [-1.0, 0.0]]) / G_MM  # (ρ_x, ρ_y) = (b_y, −b_x)/G
     return np.array([x[7] / G_MM, -x[6] / G_MM, 0.0]), J @ cov @ J.T

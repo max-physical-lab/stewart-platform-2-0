@@ -27,7 +27,7 @@ D_MAX = 60.0  # mm: a face offset larger in one bounce: misread
 def observe(f, ball) -> tuple[float | None, float | None]:
     """(e_w, the face's offset mm along the wall's normal) from the filter `f` (host/wallflight.py WallFlight) after a
     bounce (f.wall_at); None where misread."""
-    tw, v_pre = f.wall_at
+    tw, v_pre, x_pre = f.wall_at
     n = max(1, int(np.ceil((f.t - tw) / 1e-3)))
     cd, cl = coeffs(ball)
     w = np.asarray(f.spin, float) if getattr(f, "lift", False) else np.zeros(3)  # (with the filter's lift: its hint)
@@ -38,7 +38,8 @@ def observe(f, ball) -> tuple[float | None, float | None]:
     e = e if e is not None and E_RANGE[0] < e < E_RANGE[1] else None
     if vn_pre >= 0 or vn_back <= 0:
         return e, None
-    d = vn_pre * (float(nw @ back[:3]) - (f.d + f.r)) / (vn_pre - vn_back)
+    a = float(nw @ x_pre)  # (the incoming's plane at tw: the face believed + r on a crossing, short of it on a snap)
+    d = a - (f.d + f.r) + vn_pre * (float(nw @ back[:3]) - a) / (vn_pre - vn_back)
     return e, d if abs(d) < D_MAX else None
 
 
