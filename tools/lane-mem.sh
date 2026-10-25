@@ -64,14 +64,45 @@ jobs_snap() {  # "lane-pid slots admitted tree-rss-kb" of the live jobs, oldest 
 }
 live_jobs() { jobs_snap; }
 
-lane_account() {  # sets over (slots) and unreal (GB): see the header
-  over=0 unreal=0
+lane_account() {  # sets over (slots), unreal (GB) and charged (GB, the whole charge of the running jobs): see the header
+  over=0 unreal=0 charged=0
   _r=$(jobs_snap | awk -v now="$(plat_now)" -v ramp="${SP2_LANE_RAMP_S:-60}" -v pct="${SP2_LANE_RAMP_PCT:-50}" '
     { s = $2; m = $4 / 524288; c = int(m); if (c < m) c++; if (c < s) c = s  # measured in half-GB slots
       if (now - $3 < ramp) { a = int(s * pct / 100); if (a * 100 < s * pct) a++; if (a < 1) a = 1; if (s + a > c) c = s + a }
-      over += c - s; unreal += c / 2 - $4 / 1048576 }
-    END { printf "%d %.2f", over, unreal }')
-  over=${_r% *} unreal=${_r#* }
+      over += c - s; unreal += c / 2 - $4 / 1048576; charged += c / 2 }
+    END { printf "%d %.2f %.2f", over, unreal, charged }')
+  over=${_r%% *} _r=${_r#* } unreal=${_r%% *} charged=${_r#* }
+}
+
+# A request that can never be admitted: 2026-10-25, felix idle (24/24 slots free, 11.5 GB available), `-m 1.2 8 …` = 9.6 GB = 20 slots + the 2 GB floor
+# = 11.6 > 11.5, waited 26+ min, and two of them sat at the head of the queue. never_fits: the available memory plus what ALL the running lane jobs
+# are charged (the most they could give back; a ramping job counts at its charge, not its RSS: the lenient side) is under n/2 GB + the floor, so it
+# would not be admitted even with the lane empty (waiting only helps a job when a lane job ends; here only memory OUTSIDE the lane could). More
+# slots than the lane has are not a case: lane.sh runs fewer processes ("do not fit the lane"). Sets nv_gap (GB short, 2 places).
+never_fits() {
+  nv_gap=$(awk -v a="$(plat_availgb)" -v h="$charged" -v n="$n" -v f="$floor" 'BEGIN { printf "%.2f", n / 2 + f - a - h }')
+  awk -v g="$nv_gap" 'BEGIN { exit !(g > 0) }'
+}
+never_msg() {  # the numbers and the largest request that does fit now (same -m with fewer processes, or the same processes with a smaller -m)
+  awk -v a="$(plat_availgb)" -v h="$charged" -v f="$floor" -v n="$n" -v p="$p" -v g="$gb" 'function ceil(x) { return (x == int(x)) ? x : int(x) + 1 }
+    BEGIN { m = a + h - f; printf "%.1f GB available + %.1f GB the running lane jobs hold = %.1f GB, less the %s GB floor, is under the %.1f GB asked (%d slots); ", a, h, a + h, f, n / 2, n
+      if (m < 0.1) { print "nothing fits on this machine now"; exit }
+      k = int(m / g); while (k > 0 && ceil(2 * k * g) / 2 > m) k--
+      s = int(m / p * 10) / 10; while (s > 0 && ceil(2 * p * s) / 2 > m) s -= 0.1
+      printf "the largest that fits: %s", (k > 0) ? sprintf("%d processes at -m %s", k, g) : "not even 1 process at that -m"
+      if (s >= 0.1) printf ", or %d processes at -m %.1f", p, s
+      print "" }'
+}
+never_gate() {  # each round of a waiter, after the scan: a shortfall that holds SP2_LANE_NEVER_S s (60) running ends it, exit 76 (a flicker of memory outside the lane does not)
+  if ! never_fits; then never0= nv_said=; return 0; fi
+  [ -n "$never0" ] || never0=$(date +%s)
+  if [ $(($(date +%s) - never0)) -ge "${SP2_LANE_NEVER_S:-60}" ]; then
+    echo "lane: refused (exit 76): this request can never be admitted on this machine, even with the lane empty: $(never_msg). Resubmit with that, or run it where there is room (sh tools/run.sh)." >&2
+    exit 76
+  elif [ -z "$nv_said" ]; then
+    echo "lane: WARNING: this request does not fit this machine even with the lane empty ($(never_msg)); only memory outside the lane freeing up can admit it: it is refused (exit 76) in ${SP2_LANE_NEVER_S:-60} s unless that happens (SP2_LANE_NEVER_S)" >&2
+    nv_said=1
+  fi
 }
 
 mg_log() {
@@ -163,8 +194,8 @@ memguard_up() {  # one watchdog: in its own session, like guard_up
 # `lane.sh --room [-m GB] <n>`: would a job of n processes be admitted NOW? The admission's own reads (scan, ahead, memok: the spare slots, the oldest
 # waiter's need, available − unreal − n/2 against the floor), a verdict, nothing started and no lock taken. tools/run.sh asks both Macs (this file
 # goes to the other one over ssh beside lane.sh and plat.sh) and puts the job where it fits. One line:
-#   room <fit 0|1> <score> <processes> <GB> <slots n> <slots N> <spare> <queued slots> <unreal GB> <avail GB> <swapping 0|1>
-# score = 0 when it fits, else the GB that must still be freed before it would: the larger of the slots short (n + every live waiter's slots − spare, in
+#   room <fit 0|1|2> <score> <processes> <GB> <slots n> <slots N> <spare> <queued slots> <unreal GB> <avail GB> <swapping 0|1>
+# fit 2 = never here (never_fits: not even with the lane empty; score = the GB short then). score = 0 when it fits, else the GB that must still be freed before it would: the larger of the slots short (n + every live waiter's slots − spare, in
 # GB) and the memory short (floor + n/2 + unreal − available; a paging machine counts as having none), at least 0.1: what run.sh compares.
 room_report() {
   scan; _s1=$spare; sleep 0.2; scan  # (a slot the guard or a waiter probes at that instant reads held: twice, the larger)
@@ -173,7 +204,8 @@ room_report() {
   for _t in $(ls "$dir/queue" 2>/dev/null); do _w=${_t#*-}; ! kill -0 "${_w%-*}" 2>/dev/null || _q=$((_q + ${_t##*-})); done
   _ok=0; memok && _ok=1
   _fit=0; [ "$spare" -ge $((n + _ahead)) ] && [ $_ok -eq 1 ] && _fit=1
-  echo "room $_fit $(awk -v f=$_fit -v n="$n" -v sp="$spare" -v q="$_q" -v u="$unreal" -v a="$avail" -v fl="$floor" -v s="$swapping" 'BEGIN {
+  never_fits && _fit=2  # never here, even with the lane empty: the score is the GB still short then
+  echo "room $_fit $(awk -v f=$_fit -v g="$nv_gap" -v n="$n" -v sp="$spare" -v q="$_q" -v u="$unreal" -v a="$avail" -v fl="$floor" -v s="$swapping" 'BEGIN {
     sd = (n + q - sp) / 2; md = fl + n / 2 + u - a; if (s == 1 && md < fl + n / 2) md = fl + n / 2
-    sc = (sd > md) ? sd : md; if (sc < 0.1) sc = 0.1; printf "%.1f", f ? 0 : sc }') $p $gb $n $N $spare $_q $unreal $avail $swapping"
+    sc = (sd > md) ? sd : md; if (f == 2) sc = g; if (sc < 0.1) sc = 0.1; printf "%.1f", (f == 1) ? 0 : sc }') $p $gb $n $N $spare $_q $unreal $avail $swapping"
 }

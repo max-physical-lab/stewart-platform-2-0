@@ -38,10 +38,22 @@ def job(tmp: Path, e: dict, n: int = 1, gb: str = "0.25") -> subprocess.Popen[st
 def test_a_free_lane_fits_and_a_short_one_says_how_many_gb_it_lacks(tmp_path):
     e = env(tmp_path)
     assert room(e) == {"fit": 1, "score": 0, "p": 2, "gb": 0.5, "n": 2, "N": 8, "spare": 8, "queued": 0, "unreal": 0, "avail": 100, "swapping": 0}
-    r = room(e | {"SP2_PLAT_AVAIL_GB": "1.0"})  # floor 2 + the job's 1 GB − 1 available
-    assert r["fit"] == 0 and r["score"] == 2.0
+    r = room(e | {"SP2_PLAT_AVAIL_GB": "1.0"})  # floor 2 + the job's 1 GB − 1 available, and no lane job to give memory back: never (fit 2), 2 GB short
+    assert r["fit"] == 2 and r["score"] == 2.0
     r = room(e | {"SP2_PLAT_AVAIL_GB": "100", "SP2_PLAT_SWAPPING": "1"})  # paging counts as having no memory: the floor + the job
-    assert r["fit"] == 0 and r["score"] == 3.0 and r["swapping"] == 1
+    assert r["fit"] == 0 and r["score"] == 3.0 and r["swapping"] == 1  # (but it passes: not "never")
+
+
+def test_a_request_that_fits_once_the_running_jobs_end_is_short_not_never(tmp_path):
+    """fit 2 is only for a request no ending of lane jobs could admit: available + what the running jobs are charged < n/2 + floor."""
+    e = env(tmp_path)
+    running = job(tmp_path, e, 4, "0.5")  # (admitted with room) 2 GB charged: 1 + 2 = 3 = the floor 2 + the job's 1 GB: it fits when that job ends
+    low = e | {"SP2_PLAT_AVAIL_GB": "1.0"}  # (the memory outside the lane went away)
+    r = room(low)
+    assert r["fit"] == 0 and r["score"] == 4.0, r  # 2 floor + 1 job + 2 charged beyond what they hold − 1 available
+    assert room(low, 3)["fit"] == 2  # 1.5 GB asked: 2 + 1.5 > 1 + 2
+    (tmp_path / "go").touch()
+    assert running.wait(20) == 0
 
 
 def test_a_full_lane_with_a_waiter_scores_the_slots_it_lacks_and_starts_nothing(tmp_path):

@@ -1,5 +1,6 @@
-"""`warm()`: every plant kernel compiled (or read from the cache) now, not at a
-first plant step somewhere later (not the cache itself: its freshness is source/jitcache.py's);
+"""`warm()`: every plant kernel, and the live Balance path's (the load test's, balance/load.py), compiled
+(or read from the cache) now, not at a first plant step or a first load window somewhere later (not the cache
+itself: its freshness is source/jitcache.py's);
 `ensure()` warms only when warm() never ran on these sources on this machine
 (the cache is shared by every checkout: source/jitdir.py), one process at a time."""
 
@@ -11,11 +12,14 @@ import sys
 from pathlib import Path
 
 
+ROOTS = ["balance/plant.py", "balance/load.py"]  # the plant's kernels, and the live Balance path's (the load test's)
+
+
 def _key() -> str:
-    """Every source the plant imports, hashed (a kernel's own key covers a subset), and the Python."""
+    """Every source ROOTS import, hashed (a kernel's own key covers a subset), and the Python."""
     from source.closure import fingerprint, imports  # noqa: PLC0415 — stdlib only: no numba for a check
 
-    return f"py{sys.version_info[0]}{sys.version_info[1]}-{fingerprint(sorted(imports(['balance/plant.py'])))}"
+    return f"py{sys.version_info[0]}{sys.version_info[1]}-{fingerprint(sorted(imports(ROOTS)))}"
 
 
 def _stamp() -> Path:
@@ -48,13 +52,21 @@ def warm() -> None:
     from source.jitdir import kernels  # noqa: PLC0415
 
     s = _stamp()
+    from .estimator import KFSpec  # noqa: PLC0415
+    from .load import Load  # noqa: PLC0415
     from .plant import Plant  # noqa: PLC0415 — numba and the plant only when warming
     p = Plant("golf")
     p.f5(np.zeros(p.n), 3000, 0)  # a lumped command: the bank's queue
     p.step()  # balance/stepper.py steps, with the gate's update and the drives
     assert p.bank is not None  # the fast plant
     p.bank.step(p.t, np.zeros(p.n), np.zeros(p.n))  # the drives alone (a callback's resume)
-    closure = imports(["balance/plant.py"])
+    ld = Load(KFSpec())  # the live Balance path's: the load test's tick, c2_at and fit (to the hinge scan, a load taken)
+    for i in range(1200):
+        ld.tick(i / 800, np.zeros(2))
+        if i % 7 == 0:
+            ld.frame(i / 800, np.array([0.0, 450.0 * (i / 800) ** 2]), np.zeros(2), 0.25)
+    assert ld.on
+    closure = imports(ROOTS)
     keys = {f: k for f, k in jitcache._KEYS.items() if relative(f) in closure}
     good = {f: k for f, k in keys.items() if k is not None}
     if len(good) != len(keys) or _stamp() != s:  # private kernels, or the sources moved meanwhile
