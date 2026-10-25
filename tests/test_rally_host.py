@@ -104,27 +104,36 @@ def test_a_phantom_is_forgotten_after_confirm_frames(rally, cam):
     assert rally.confirm is None
 
 
-def test_e_w_learned_from_a_bounce(rally):
+@pytest.mark.parametrize("off", [0.0, 8.0, -6.0])
+def test_e_w_and_the_face_learned_from_a_bounce(rally, cam, off):
+    """The true face `off` mm toward the room from the believed one: the ball turns there, not on the plane crossed."""
     f, e_true = rally.flight, 0.68
-    v_pre = np.array([30.0, -2500.0, 400.0])
-    tw = 1.0
-    v_post = v_pre.copy()
-    v_post[1] = -e_true * v_pre[1]
+    v_pre = np.array([30.0, -2500.0, 400.0])  # (az 270: the normal +y)
+    tw, n = 1.0, 12
+    c = f.d + f.r  # the plane the filter crossed (n·x, mm)
+    x_cross = np.array([cam.center[0], c, cam.center[2] + 900.0])
+    t_b = tw - off / -v_pre[1]  # the true turn
+    x_b = x_cross + v_pre * (t_b - tw)
+    v_post = v_pre * [1.0, -e_true, 1.0]
     cd, cl = coeffs(BALL)
-    n = 12
-    p0 = np.array([0.0, -266.5, 900.0])
-    x = track(p0 * 1e-3, v_post * 1e-3, np.zeros(3), cd, cl, n * 1e-3 / n, n)[-1] * 1e3
+    steps = int(round((tw + n * 1e-3 - t_b) / 1e-4))
+    x = track(x_b * 1e-3, v_post * 1e-3, np.zeros(3), cd, cl, (tw + n * 1e-3 - t_b) / steps, steps)[-1] * 1e3
     _ball_at(rally, tw + n * 1e-3, x[:3], x[3:])
     f.n, f.wall_at = rally.spec.ew_frames, (tw, v_pre)
     m0, var0 = rally.ew
+    d0, face0 = f.d, rally.planner.W[nbwall.D]
     rally._ew()
     ov = (rally.spec.ew_obs * SETUP.wall.e) ** 2
     e_obs = rally.stats["ew"][-1]
     assert e_obs == pytest.approx(e_true, abs=2e-3)
     assert rally.ew[0] == pytest.approx((m0 / var0 + e_obs / ov) / (1 / var0 + 1 / ov))
     assert rally.planner.W[nbwall.EW] == rally.dribble.W[nbwall.EW] == f.e == rally.ew[0]
+    assert rally.stats["wall"][-1] == pytest.approx(off, abs=0.3)  # mm: the face observed
+    k = rally.spec.wall_prior ** 2 / (rally.spec.wall_prior ** 2 + rally.spec.wall_obs ** 2)
+    assert rally.wd[0] == pytest.approx(k * rally.stats["wall"][-1])  # (fused with the tape's prior)
+    assert f.d - d0 == pytest.approx(rally.wd[0]) and (rally.planner.W[nbwall.D] - face0) * 1e3 == pytest.approx(rally.wd[0])
     rally._ew()  # (the same bounce: once)
-    assert len(rally.stats["ew"]) == 1
+    assert len(rally.stats["ew"]) == len(rally.stats["wall"]) == 1
 
 
 def test_level_takes_only_balls_not_spinning_with_known_spin(rally):

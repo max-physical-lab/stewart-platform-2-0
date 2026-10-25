@@ -32,7 +32,7 @@ class WallFlight(Flight):
         self.walls, self._crossed = 0, None
         self.wall_at: tuple[float, np.ndarray] | None = None
         super().__init__(cam, ball, surface, spec)
-        self.wall, self.e_sigma = wall, e_sigma
+        self.wall, self.e_sigma, self.d_sigma = wall, e_sigma, 0.0
         self.spin = np.zeros(3)
         if wall is not None:
             n0, n1, d = wall.face(center)
@@ -104,6 +104,7 @@ class WallFlight(Flight):
         F[:3, :3] = T  # the position put on the face: its normal part fixed
         P = F @ P @ F.T
         P[3:, 3:] += (self.e_sigma * vn) ** 2 * np.outer(n, n) + self.spec.bounce_v ** 2 * T
+        P[:3, :3] += ((1.0 + self.e) * self.d_sigma) ** 2 * np.outer(n, n)  # (the face's place uncertain: d_sigma mm)
         return x, P, w + np.cross(-self.r * n, Pt) / (k * self.r * self.r)
 
     def _apply_point(self, t: float, z: np.ndarray, Rm: np.ndarray) -> None:
@@ -129,14 +130,12 @@ class WallFlight(Flight):
         self.spin = np.zeros(3)  # (a ball forgotten: the next one's spin unknown; the hint 0, as the serve's)
         self.spin_known = False  # (the hint a guess until a strike's outcome seeds it: host/rallier.py)
 
-    def nis(self, t: float, z, Rm) -> float:
-        """A frame's point z (covariance Rm) at t against the estimate predicted there: its normalized innovation
-        squared (χ² with 3 degrees of freedom when the ball is the estimate's)."""
+    def offset(self, t: float, z) -> float:
+        """mm from a frame's point z at t to the estimate predicted there."""
         if self.x is None or t <= self.t:
             return 0.0
-        x, P, _, _ = self._propagate(self.x, self.P, self.t, t, self.bounces, self.landed)
-        d = np.asarray(z, float) - x[:3]
-        return float(d @ np.linalg.solve(P[:3, :3] + Rm, d))
+        x = self._propagate(self.x, self.P, self.t, t, self.bounces, self.landed)[0]
+        return float(np.linalg.norm(np.asarray(z, float) - x[:3]))
 
     def reseed(self, t: float, p, v, sp: float, sv: float, n: int) -> None:
         """The ball told (its own strike's outcome: p mm at t, v mm/s, σ sp, sv): the filter restarted there as a new
