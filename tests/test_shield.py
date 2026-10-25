@@ -229,3 +229,18 @@ def test_cap_any_is_the_least_cap_under_over_every_push(shield):
     for p, g in zip(P, got):
         scan = min(cap_under(p[0], p[1], p[2], f, e.zs, e.azs, e.ds, shield.V) for f in phis)
         assert g <= scan + 1e-9 and g >= scan - 0.05, (g, scan)
+
+
+def test_shield_for_is_per_build(monkeypatch):
+    """The planner worker's shield (catching/filtered.py shield_for) is the build's: a rebuild (a new assets stamp) gives a new one."""
+    import catching.machine as m
+    from catching.filtered import shield_for
+
+    wait = np.asarray(m.assets()[1]["home"]["pose"], float).copy()
+    wait[2] = wait_z()
+    a = shield_for(wait)
+    assert shield_for(wait) is a
+    real = m.stamp
+    monkeypatch.setattr(m, "stamp", lambda *x: real(*x) + (("rebuilt", 1),))
+    b = shield_for(wait)
+    assert b is not a and shield_for(wait) is b

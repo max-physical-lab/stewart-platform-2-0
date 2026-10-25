@@ -103,6 +103,9 @@ sh = Shield(base)
 t0 = time.perf_counter()
 sh.project1(base)
 out["project1"] = (time.perf_counter() - t0) * 1e3
+t0 = time.perf_counter()
+sh.cap_any(base[None])
+out["cap_any"] = (time.perf_counter() - t0) * 1e3
 w, a = frozen(RPM_MAX)
 t0 = time.perf_counter()
 guarded(base + 0.5, base.copy(), np.zeros(6), 1 / 800, w, a, *sh.args(), shield_work(), slew_work(), np.empty(7))
@@ -112,7 +115,8 @@ print(json.dumps(out))
 
 
 def run(script: str, mode: str) -> dict:
-    out = subprocess.run([sys.executable, "-c", script, mode], cwd=ROOT, capture_output=True, text=True, check=True, timeout=900)
+    out = subprocess.run([sys.executable, "-c", script, mode], cwd=ROOT, capture_output=True, text=True, timeout=900)
+    assert out.returncode == 0, out.stderr[-4000:]
     return json.loads(out.stdout.strip().splitlines()[-1])
 
 
@@ -125,4 +129,4 @@ def test_the_first_pose_after_the_trial_warm_is_a_tick_like_the_rest():
 @pytest.mark.timing
 def test_the_first_flight_frame_prediction_shield_and_filter_after_the_servers_warm_are_ticks_like_the_rest():
     got = run(SERVER, "warm")
-    assert len(got) == 10 and all(v < TICK_MS for v in got.values()), got
+    assert len(got) == 11 and all(v < TICK_MS for v in got.values()), got
