@@ -139,7 +139,7 @@ class Rally(Return):
     def _reseed(self, st, host) -> None:
         law, est = self.planner.law, self.flight.at(st.t_c)
         self.reseeded = st
-        if not est["ok"] or np.linalg.norm(np.asarray(est["pos"]) - st.C) > CONNECT:
+        if not est["ok"] or self._miss(st) > CONNECT:
             self.stats["unseeded"] += 1  # (the ball the filter has does not meet this strike: no outcome to seed)
             return
         known = self.flight.spin_known or not self.past  # (the serve: dropped still; a ball found again: unknown)
@@ -156,6 +156,12 @@ class Rally(Return):
             trim = None if host is None or host.trim is None else host.trim - (0.0 if host.cal is None else host.cal)
             spun = np.linalg.norm(w_in) >= SPIN0 or not known
             self.contacts.append((st.t_c, 0 if self.spec.level and not spun else 1, self.paths, trim))
+
+    def _miss(self, st) -> float:
+        """mm: the filter's ball nearest the strike's contact over its window (at t_c the prediction may already have
+        bounced off the plan's plate: a ball that met the cruise early reads far at t_c)."""
+        return min(float(np.linalg.norm(np.asarray(self.flight.at(st.t_c + dt)["pos"]) - st.C))
+                   for dt in (-WINDOW / 2, -WINDOW / 4, 0.0, WINDOW / 4, WINDOW / 2))
 
     def _learn(self, f, R, reset: bool, host=None) -> None:
         """Return's; a contact the filter found while the ball spins is not the level's (its nth past the first)."""
