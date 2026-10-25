@@ -4,7 +4,7 @@ The tilt the table certifies falls with depth: at the centre line the shield's c
 below it (4.7° at +5, 3.1° at −3), and a touch's plate keeps descending at u through the tilt's hold and brakes 0.75·u²/A_PLAN deeper.
 InterceptCatch._replan plans the heave in the band as it was (the earliest feasible contact: its depth is the ball's, a late plan meets it
 low). `_room` reads the first contact of the plan found: the tilt its aim asks (coslide.aim_deg) against the least cap the plate has
-toward any push over the hold, standing where the pull-in puts it. Short of it, `floor` is the lowest plate height from which the aim
+toward any push over the hold (`Depth._depth_cap`: the shield's, else the table's certified cap, never g), standing where the pull-in puts it. Short of it, `floor` is the lowest plate height from which the aim
 is allowed there; `_deepen` plans again with the heave's band cut at it (a shallower brake: a slower touch, a hold, a dock) and keeps
 whichever plan has the more room. `CatchSpec.depth`.
 """
@@ -17,15 +17,11 @@ import numpy as np
 
 from .machine import z_range
 from .steeraim import HOLD
-from .tiltcap import envelope
+from .tiltcap import cap_any
 
 TOL = 0.25  # deg: need within this of the cap is allowed (the table's resolution)
 STEP = 1.25  # mm between the heights tried for the floor
 N_HOLD = 5  # samples of the plate's height over the hold
-
-
-def _cap(cap, poses: np.ndarray) -> np.ndarray:
-    return envelope(poses, many=True) if cap is None else cap(poses)
 
 
 def hold_cap(cap, xy, path, tc: float) -> float:
@@ -34,7 +30,7 @@ def hold_cap(cap, xy, path, tc: float) -> float:
     poses = np.zeros((N_HOLD, 6))
     poses[:, :2] = xy
     poses[:, 2] = [path.at(float(s)) for s in ts]
-    return float(_cap(cap, poses).min())
+    return float(cap(poses).min())
 
 
 def room(cap, xy, path, tc: float, need: float) -> float:
@@ -50,7 +46,7 @@ def floor(cap, xy, need: float, z_top: float) -> float | None:
         return None
     poses = np.zeros((len(zs), 6))
     poses[:, :2], poses[:, 2] = xy, zs
-    ok = np.flatnonzero(_cap(cap, poses) >= min(need, 8.0) - TOL)
+    ok = np.flatnonzero(cap(poses) >= min(need, 8.0) - TOL)
     return float(zs[ok[0]]) if ok.size else None
 
 
@@ -88,10 +84,23 @@ class Depth:
         u = float(path.at(tc, 1))
         return aim_deg(contact_xy(est, tc) - self.home_xy, est["vel"][:2], u - float(np.interp(tc, t, vb)), self.ball.restitution, u)
 
-    def _room(self, est: dict, t, vb, far: float, d: float):
-        """(room deg, need deg, plate xy at the first contact, its t) of the pending plan; room inf for a dock (no tilt); None: no first event."""
+    def _depth_cap(self):
+        """The cap the depth reads: poses (n, 6) -> deg toward any push. The table's certified cap; FilteredCatch's is its shield's (catching/filtered.py),
+        which `pull_shield` off or another mode must not swap for g (`tiltcap.envelope`: up to 4.5° above it)."""
+        return cap_any
+
+    def _pulled(self, est: dict, t, vb, path, tc: float, far: float, d: float) -> tuple[np.ndarray, float]:
+        """(the plate goal pulled toward home for the contact at tc, the tilt that contact asks): `_replan`'s slide and `_room` read the same."""
         from .coslide import pull, pull_room
 
+        need, goal = self._need(est, t, vb, path, tc), self.goal
+        rm = min(self.spec.pull_max, pull_room(far, d, self.r))  # (a contact past the clamp: κ within the plate's rim; ≤ 0 none)
+        if rm > 0.0:
+            goal = pull(goal, float(path.at(tc)), rm, need, self._pull_cap())
+        return goal, need
+
+    def _room(self, est: dict, t, vb, far: float, d: float):
+        """(room deg, need deg, plate xy at the first contact, its t) of the pending plan; room inf for a dock (no tilt); None: no first event."""
         if self.pending is None:
             return None
         t_in, path, events = self.pending
@@ -101,11 +110,8 @@ class Depth:
         if first["kind"] == "dock":
             return float("inf"), 0.0, self.goal, first["t"]
         tc = first["t"]
-        need, goal, cap = self._need(est, t, vb, path, tc), self.goal, self._pull_cap()
-        rm = min(self.spec.pull_max, pull_room(far, d, self.r))
-        if rm > 0.0:
-            goal = pull(goal, float(path.at(tc)), rm, need, cap)
-        return room(cap, goal, path, tc, need), need, goal, tc
+        goal, need = self._pulled(est, t, vb, path, tc, far, d)
+        return room(self._depth_cap(), goal, path, tc, need), need, goal, tc
 
     def _deepen(self, now: float, zb, before, pre: tuple, est: dict, t, vb, far: float, d: float) -> None:
         """The heave plan just made (pending; `pre` the state before it): if its first contact's tilt is short of the cap over the hold, plan
@@ -116,7 +122,7 @@ class Depth:
         if cur is None or cur[0] >= -TOL:
             return
         _, need, xy, tc = cur
-        fl = floor(self._pull_cap(), xy, need, zb[1])
+        fl = floor(self._depth_cap(), xy, need, zb[1])
         if fl is None or fl <= zb[0]:
             return
         post = self._snap()

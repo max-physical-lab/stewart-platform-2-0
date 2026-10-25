@@ -1,8 +1,12 @@
 """catching/coheave.py: the heave's depth against the tilt the first contact asks."""
 
+from types import SimpleNamespace
+from typing import Any
+
 import numpy as np
 
-from catching.coheave import TOL, floor, hold_cap, room
+from catching.coheave import TOL, Depth, floor, hold_cap, room
+from catching.tiltcap import cap_any
 
 
 class _Z:
@@ -56,3 +60,81 @@ def test_depth_is_on_by_default():
     from host.catchspec import CatchSpec
 
     assert CatchSpec().depth  # (paired n 1792: +7.2 [+5.8, +8.7], docs/catching-frontier.md §4)
+
+
+class _Plans(Depth):
+    """Depth's bookkeeping on a stub planner: `_banded` plans a heave standing at the band's floor (`gain`: else always at `start`, a cut band that
+    does not help) and counts what `_snap` must put back: plans, and jumps told apart by band (1 in the full band, 5 in a cut one)."""
+
+    def __init__(self, gain: bool = True, start: float = 0.0):
+        self.spec = SimpleNamespace(pull_need=4.0, pull_max=0.0)
+        self.goal, self.home_xy, self.ball, self.r = np.zeros(2), np.zeros(2), SimpleNamespace(restitution=0.7), 21.0
+        self.pending, self.phase, self.done = None, None, 0
+        self.stats = {"plans": 0, "failed": 0, "jumps": 0, "heave_depth_tried": 0, "heave_depth_taken": 0}
+        self.gain, self.start, self.bands = gain, start, []
+
+    def _pull_cap(self):
+        return _cap_of_z
+
+    def _depth_cap(self):
+        return _cap_of_z
+
+    def _count(self, k):
+        self.stats[k] += 1
+
+    def _banded(self, now, zb):
+        cut = zb[0] > 0.0
+        self.bands.append(zb)
+        self.stats["plans"] += 1
+        self.stats["jumps"] += 5 if cut else 1
+        z = zb[0] if cut and self.gain else self.start
+        self.pending = (0.5, _Z(z), [{"t": 1.0, "kind": "touch"}])
+        self.phase, self.done = f"band{zb}", self.done + 1
+
+
+def _deepen(c: _Plans, band=(-10.0, 40.0)):
+    """The first plan made as `_replan` does (`pre` the state before it), then `_deepen`: -> the first plan's (pending, phase, done, counters)."""
+    before, pre = c.pending, c._snap()
+    c._banded(0.0, band)
+    first = (c.pending, c.phase, c.done, dict(c.stats))
+    c._deepen(0.0, band, before, pre, {}, None, None, 100.0, 100.0)
+    return first
+
+
+def test_a_rejected_alternative_leaves_the_first_plan_as_it_was():
+    """The alternative (band cut at the floor) is no better: pending, phase, done and the counters are the first plan's, the attempt is counted."""
+    c = _Plans(gain=False)
+    first = _deepen(c)
+    assert len(c.bands) == 2 and c.bands[1][0] > 0.0  # (planned again inside the band cut at the floor)
+    assert c.pending is first[0] and c.phase == first[1] and c.done == first[2]
+    assert c.stats == {**first[3], "heave_depth_tried": 1}
+    assert c.stats["plans"] == 1 and c.stats["jumps"] == 1  # (the alternative's 5 jumps are gone)
+
+
+def test_an_alternative_with_more_room_replaces_the_first_plan():
+    """Taken: the plan is the alternative's, made on the state before the first (plans +1 once, not twice), with room up by more than TOL."""
+    c = _Plans(start=2.0)  # (the first plan stands at 2 mm: cap 1°, 3° short of the 4° aim)
+    before_room = room(_cap_of_z, np.zeros(2), _Z(2.0), 1.0, 4.0)
+    first = _deepen(c)
+    assert c.stats["heave_depth_tried"] == c.stats["heave_depth_taken"] == 1
+    assert c.pending is not first[0] and c.phase != first[1]
+    assert c.stats["plans"] == 1 and c.stats["jumps"] == 5 and c.done == 1  # (the alternative's, not the first's, nor both)
+    assert room(_cap_of_z, np.zeros(2), c.pending[1], 1.0, 4.0) > before_room + TOL
+
+
+def test_a_plan_with_room_is_not_planned_again():
+    c = _Plans(start=20.0)  # (cap 8°)
+    first = _deepen(c)
+    assert len(c.bands) == 1 and c.pending is first[0] and c.stats["heave_depth_tried"] == 0
+
+
+def test_the_depth_reads_the_shield_not_g():
+    """`pull_shield` off (or a mode with no shield) must not hand the depth g (`tiltcap.envelope`, up to 4.5° above the shield's cap)."""
+    from catching.filtered import FilteredCatch
+
+    assert Depth._depth_cap(_Plans.__new__(_Plans)) is cap_any  # (the table's certified cap toward any push)
+    shield = SimpleNamespace(cap_any=lambda p: np.full(len(p), 3.0))
+    f: Any = SimpleNamespace(shield=shield, spec=SimpleNamespace(pull_shield=False))
+    f._shield = lambda: FilteredCatch._shield(f)
+    assert FilteredCatch._pull_cap(f) is None  # (the pull-in reads g)
+    assert FilteredCatch._depth_cap(f) is shield.cap_any  # (the depth, the shield's)
