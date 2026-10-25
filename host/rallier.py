@@ -64,12 +64,12 @@ class RallySpec(ReturnSpec):
     wall_obs: float = 3.0  # mm: one bounce's observation
     fallback: bool = True
     fallback_lead: float = 0.2  # s: the recovery is planned only when the ball is this close to the strike's band
-    lift: bool = False  # the filter's model with the hint spin's Magnus (host/wallkernel.py), its P grown on a frame far
-    # outside it (host/wallflight.py _prior)
-    accel: float = 200.0  # mm/s^1.5: the filter's white acceleration noise (FlightSpec's: Catch's balls, no spin known)
-    noise_learn: bool = False  # the frames' noise learned from the filter's innovations (host/wallearn.py Noise)
-    aim_learn: bool = False  # the landing's bias learned hit to hit, each strike aimed against it (host/wallearn.py Aim)
-    tilt_learn: bool = False  # the camera mount's tilt read off the serve's fall (host/camtilt.py)
+    lift: bool = True  # the filter's model with the hint spin's Magnus (host/wallkernel.py), its P grown on a frame far
+    # outside it (host/wallflight.py _prior) and a wall bounce it turned short of snapped (_snap) (docs/rally.md §4.7)
+    accel: float = 20.0  # mm/s^1.5: the filter's white acceleration noise (Return's 200 covers spin it does not know)
+    noise_learn: bool = True  # the frames' noise learned off their 4th differences (host/wallearn.py Noise)
+    aim_learn: bool = True  # the landing's bias learned hit to hit, each strike aimed against it (host/wallearn.py Aim)
+    tilt_learn: bool = True  # the camera mount's tilt read off the serve's fall, past a 3σ gate (host/camtilt.py)
 
 
 RSPEC = RallySpec()
