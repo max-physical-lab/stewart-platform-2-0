@@ -36,6 +36,7 @@ class RallyPlanner(Planner):
                  wait: tuple[float, float, float] = (0.0, 0.0, 0.0), sig: Sigmas = SIGMAS, ew: float = solve.SIGMA_EW):
         super().__init__(ball, law, np.zeros(3), center, top, radius, wait, sig)
         self.setup, self.ew = setup, ew
+        self.sat_cost = SAT_COST  # (the host's RallySpec.sat_cost)
         top0 = self.z_b + top
         self.T = setup.contact(center, top0, ball)
         self.W = nbwall.wall_params(setup.wall, center, ball)
@@ -86,7 +87,7 @@ class RallyPlanner(Planner):
     def _risk(self, u, R) -> np.ndarray:
         """mm: SAT_COST per SAT_MS of expected saturation past SAT_FREE (the ranking would take a strike at 96 % of the
         crank-rate and acceleration limits for 4.6 mm of σ_L; the drives saturate 22 ms there, the gate is 20)."""
-        return SAT_COST * np.maximum(self.sat_ms(u, R[..., LIMITS.index("rate")]) - SAT_FREE, 0.0) / SAT_MS
+        return self.sat_cost * np.maximum(self.sat_ms(u, R[..., LIMITS.index("rate")]) - SAT_FREE, 0.0) / SAT_MS
 
     def _exact(self, C, tf, Vin, Win) -> tuple[dict, np.ndarray, np.ndarray]:
         return solve.exact(C[None] * 1e-3, self.T * 1e-3, np.array([tf]), Vin[None] * 1e-3, Win[None],
