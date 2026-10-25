@@ -53,9 +53,26 @@ def test_the_default_catch_pulls_in_and_plans_off_the_tick():
     from catching.frontier import trial
     from host.catchspec import CatchSpec
 
-    assert CatchSpec().pull_max > 0 and CatchSpec().pull_need < 0
+    assert CatchSpec().pull_max > 0 and CatchSpec().pull_need < 0 and CatchSpec().pull_shield  # (the worker has no shield of its own: catching/filtered.py shield_for)
     c = {"ball": "golf", "h": 1000.0, "r": 120.0, "phi": 0.0, "i": 0, "seed": 7, "de": 0.0, "mu": 1.0, "cd": 1.0, "latency": 0.02, "noise_px": 0.5,
          "level": [0.02, -0.01], "vh": 500.0, "psi": 180.0, "planner": "proc"}
     m = trial(("default", c))
     assert "error" not in m and m["plans"] > 0, m.get("error")
     assert not m["violated"]
+
+
+def test_pull_room_bounds_the_pull_by_the_plate_rim():
+    from catching.coslide import EDGE_PAD, plate_radius, pull_room
+
+    R, r = plate_radius(), 21.0
+    assert R == 140.0  # (rig.json platform.radius)
+    assert pull_room(60.0, 60.0, r) == R - r - EDGE_PAD  # a contact under the plate's goal: the whole plate is room (> pull_max 40)
+    assert pull_room(100.0, 60.0, r) == R - r - EDGE_PAD - 40.0  # 40 mm past the clamp: that much of the plate is spent
+    assert pull_room(R, 20.0, r) < 0.0  # the contact is already off what the plate holds: no pull-in
+
+
+def test_pull_reads_the_cap_it_is_given():
+    goal = np.array([60.0, 0.0])
+    assert (pull(goal, 25.0, 40.0, 4.0, cap=lambda P: np.full(len(P), 8.0)) == goal).all()  # the cap already gives the need at κ 0
+    out = pull(goal, 25.0, 40.0, 4.0, cap=lambda P: np.where(P[:, 0] <= 40.0, 8.0, 0.0))
+    assert abs(out[0] - 40.0) < 1e-9 and out[1] == 0.0  # the least κ whose cap gives the need: 20 mm in

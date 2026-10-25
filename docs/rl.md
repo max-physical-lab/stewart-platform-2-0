@@ -109,3 +109,5 @@
 探索本身沒有被證明是主綁定（粉紅不贏白；決定性策略不如帶雜訊的訓練成功率，表示策略在包絡內只找到雜訊等級的小改善）。區分「探索 vs 包絡」的決定性實驗（每個 planner 失敗的 draw 做 K 次相關雜訊殘差 shooting，看是否有任何序列接得到；對照同 K 次零殘差只換相機雜訊）未跑，留到 phase 3。**RL 在 phase 3 於鑑別過的實機上重啟**（sim 尚未對硬體校準）。
 
 **可重用、已測**：盾（保守連續的 `cap_under`、上限／關節交替、yaw 鎖，`tests/test_shield.py`）、動態可行性濾波（`catching/slew.py` `guarded`，W 0.75／A 0.9，env 與主機同核心，`test_feasibility_filter_keeps_the_drives_speed_and_the_shield`）、capture 與 trial.py 對齊、`CATCH_DR`（校準後 level）、評估工具（`rl/catchenveval.py` 篩選、`rl/catcheval.py` plant 配對、`rl/catchfid.py` 保真）。plant 最終評估的樣本數：~30 % 不一致配對下，配對 SE ≈ √(0.3/n)，解析 +5 點要 n ≈ 460／列、±3 點要 ~1300；112／列只用於篩選。
+
+**基準位移（claude/catch-fix，2026-10-25）**：`rl/catchplan.py`（G1 的 planner 臂）、`rl/catchres.py`（殘差臂）與 `catching/trial.run`／`build` 都吃 `CatchSpec()` 的預設，現在是 `pull_max 40`（共規劃，`catching/coslide.py`，042f8248）；G1／G2 的 planner 數字（上文，2026-10-24）是 `pull_max 0` 的舊基準，與現在的 planner 比較要用 `CatchSpec(pull_max=0.0)` 重跑，不能直接相減。

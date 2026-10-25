@@ -159,12 +159,6 @@ def _serve(conn) -> None:
 
     fresh()
     warm()
-    try:  # Rally's planner (host/rallylive.py): its modules imported before its first plan (4 s: the serve's was late)
-        from host.rallylive import warm as rally_warm
-
-        rally_warm()
-    except Exception:
-        traceback.print_exc()  # (an optimisation: the worker serves Catch and Return without it)
     crank_ok(np.zeros((1, 6)), np.zeros((1, 6)))  # the IK's kernels loaded
     from .steerdrive import _model
     from .tiltcap import TableError, caps
@@ -174,8 +168,20 @@ def _serve(conn) -> None:
         _model()  # (the drive check's dynamics, built once)
     except TableError:  # (no home.tilt: a mode that plans none, Return's; a steer plan raises it then)
         pass
+    try:  # the flight filter's kernels (the plans predict with it) and FilteredCatch's shield (its pull-in's cap), here, not in a plan's wall time
+        from .tickwarm import warm_worker
+
+        warm_worker()
+    except Exception:
+        traceback.print_exc()
     wire = Wire(numbering=False)
     conn.send("ready")
+    try:  # Rally's planner (host/rallylive.py): its modules imported before its first plan (4 s: the serve's was late). After "ready" and
+        from host.rallylive import warm as rally_warm  # Catch's and Return's loads: the modes in use first do not wait behind it to start
+
+        rally_warm()
+    except Exception:
+        traceback.print_exc()  # (an optimisation: the worker serves Catch and Return without it)
     while (msg := conn.recv()) is not None:
         try:
             conn.send(_job(wire, Catch, fresh, *msg))

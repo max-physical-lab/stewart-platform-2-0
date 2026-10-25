@@ -214,3 +214,18 @@ def test_feasibility_filter_keeps_the_drives_speed_and_the_shield():
         _inside(env.shield, p.reshape(-1, 6))
         rate = np.abs(((p[:, :-1] - p[:, 1:]) * conv) @ env.jq.T).max(-1) / env.tick
         assert rate.max() <= cap, f"crank rate {rate.max() / cap:.2f}× the cap"
+
+
+def test_cap_any_is_the_least_cap_under_over_every_push(shield):
+    """Shield.cap_any (the pull-in's cap, catching/coslide.py) is cap_under's minimum over the push direction: the dense scan never goes below it."""
+    e = shield.env
+    rng = np.random.default_rng(11)
+    P = np.zeros((300, 6))
+    P[:, 2] = rng.uniform(5, 60, 300)
+    r, az = rng.uniform(0, 100, 300), rng.uniform(0, 2 * np.pi, 300)
+    P[:, 0], P[:, 1] = r * np.cos(az), r * np.sin(az)
+    got = shield.cap_any(P)
+    phis = np.linspace(-np.pi, np.pi, 721)
+    for p, g in zip(P, got):
+        scan = min(cap_under(p[0], p[1], p[2], f, e.zs, e.azs, e.ds, shield.V) for f in phis)
+        assert g <= scan + 1e-9 and g >= scan - 0.05, (g, scan)

@@ -20,7 +20,7 @@ import numpy as np
 from host.catch import Catch
 
 from . import oracle, plan
-from .coslide import aim_deg, pull
+from .coslide import aim_deg, pull, pull_room
 from .plan import flight
 from .slide import FREE, GUARD, band, contact_xy, reach, slide
 from .traj import Path
@@ -132,6 +132,7 @@ class InterceptCatch(Catch):
         t, b, vb = flight(est["pos"][2] - self.r - self.z_off, est["vel"][2], self.ball, now)
         below = np.flatnonzero(b <= z0)
         goal = contact_xy(est, float(t[below[0]] if below.size else t[-1])) - self.home_xy
+        far = math.hypot(*goal)  # (the contact's distance from home: past the clamp below, the plate does not stand under it)
         az = math.degrees(math.atan2(goal[1], goal[0]))
         along = self._along(cut)
         d = min(math.hypot(*goal), float(reach(z0, az)))
@@ -140,8 +141,10 @@ class InterceptCatch(Catch):
             d -= 5.0
         if zb is None:
             return self._banded(now, self.zb)
-        self.zb, self.goal = zb, goal * (d / max(math.hypot(*goal), 1e-9))
-        self._banded(now, zb)
+        self.zb, self.goal = zb, goal * (d / max(far, 1e-9))
+        self._banded(now, zb)  # (steer's tilt, planned inside, reads the slide in force or pending: the previous replan's. Its lift n·c and its
+        # carry are off by the slide's change until the slide below takes over, ≤ 5.6 mm of lift. The order cannot be swapped: the slide is
+        # cut to the heave plan this call makes, `path` and the first event below)
         if self.pending is None or self.pending is before:  # nothing new planned
             return
         t_in, path, events = self.pending
@@ -153,15 +156,20 @@ class InterceptCatch(Catch):
         xs, ys = self._slide_paths()
         assert xs is not None and ys is not None
         goal = self.goal
-        if first is not None and self.spec.pull_max > 0.0:  # the plate toward home from the contact where the table gives the tilt (coslide.py)
+        room = min(self.spec.pull_max, pull_room(far, d, self.r))  # (a contact past the clamp: κ within the plate's rim; ≤ 0 none)
+        if first is not None and room > 0.0:  # the plate toward home from the contact where the table gives the tilt (coslide.py)
             need = self.spec.pull_need
             if need < 0.0:  # the tilt the first contact's aim asks, within the table's 8° (steer's law, catching/coslide.py)
                 tc = first["t"]
                 need = aim_deg(contact_xy(est, tc) - self.home_xy, est["vel"][:2], float(path.at(tc, 1) - np.interp(tc, t, vb)), self.ball.restitution,
                                float(path.at(tc, 1)))
-            goal = pull(goal, float(path.at(first["t"])), self.spec.pull_max, need)
+            goal = pull(goal, float(path.at(first["t"])), room, need, self._pull_cap())
         nx, ny, _ = slide(xs, ys, cut, goal, first["t"] - GUARD if first else cut + FREE, path)
         self.slid = (t_in, nx, ny)
+
+    def _pull_cap(self):
+        """The cap the pull-in reads (catching/coslide.py pull): None, g; FilteredCatch's shield when the spec asks."""
+        return None
 
     def _along(self, cut: float) -> list[tuple[float, float]]:
         """(r, az) every ALONG s of the slide in force from cut to its end: where the plate will stand."""

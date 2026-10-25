@@ -119,6 +119,25 @@ def cap_under(x, y, z, phi, zs, azs, ds, V):
 
 
 @numba.njit(cache=True)
+def cap_under_any(x, y, z, zs, azs, ds, V):
+    """deg: `cap_under` toward the least push (any direction). Its push direction part is piecewise linear in φ with the same breakpoints
+    for every node (flat within SECTOR_TOL of a border, linear to the sector's middle), so the minimum over φ is at a border or a middle."""
+    S = V.shape[3]
+    w = 2 * math.pi / S
+    out = np.inf
+    for s in range(S):
+        out = min(out, cap_under(x, y, z, s * w, zs, azs, ds, V), cap_under(x, y, z, (s + 0.5) * w, zs, azs, ds, V))
+    return out
+
+
+@numba.njit(cache=True)
+def caps_under_any(poses, zs, azs, ds, V, out):
+    """out[i] = cap_under_any at poses[i] (x, y, z first)."""
+    for i in range(poses.shape[0]):
+        out[i] = cap_under_any(poses[i, 0], poses[i, 1], poses[i, 2], zs, azs, ds, V)
+
+
+@numba.njit(cache=True)
 def work():
     """The scratch one projection uses (allocated once per env or pose, not per tick)."""
     return (np.empty((2, 6)), np.empty(6, np.bool_), np.empty(6), np.empty((1, 3, 3)), np.empty((1, 3)), np.empty((1, 6, 3, 3)),

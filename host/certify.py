@@ -74,6 +74,7 @@ class Job:
     worker: Worker | None = None  # until the walk starts, what it waits for (host/worker.py waiting)
     spent: float = 0.0  # wall s it has walked while the session ran (a paused one parks: not counted)
     last: float = field(default_factory=time.monotonic)
+    undo: Callable[[], None] | None = None  # what the command changed ahead of the way out (host/rallylive.py configure), put back if refused
 
     def progress(self, stage: str, fraction: float) -> None:
         self.at = {"stage": stage, "percent": round(100 * min(max(fraction, 0.0), 1.0))}
@@ -218,6 +219,8 @@ class Certifier:
 
 def _refuse(live, job: Job, message: str) -> None:
     """To every page: the mode or Go it was for is every page's."""
+    if job.undo is not None:
+        job.undo()
     live.emit({"type": "refused", "re": job.re, "message": message})
 
 

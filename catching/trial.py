@@ -101,6 +101,8 @@ def _play(p: Plant, runner: Runner, live, control: ControlSpec, case: dict, spec
         told_ = live.expect(s0["world"], s0["world_vel"], runner.host.t, hold=told == "hold")
     p.take_load()
     live.stats["tick_s"].clear()  # from the release on
+    if "rl_tick_s" in live.stats:
+        live.stats["rl_tick_s"].clear()
     if "step_s" in live.stats:
         live.stats["step_s"].clear()
         live.stats["step_t"].clear()
@@ -251,6 +253,8 @@ def metrics(log: Log, xy: np.ndarray, catch: Catch, p: Plant, t0: float, target)
            "plan_ms_max": 1e3 * max(catch.stats["plan_s"], default=0.0),
            "tick_us_p99": 1e6 * float(np.percentile(catch.stats["tick_s"], 99)),
            "tick_us_max": 1e6 * max(catch.stats["tick_s"]),
+           **({"filter_us_p99": 1e6 * float(np.percentile(catch.stats["rl_tick_s"], 99)),  # FilteredCatch's own share of the tick: shield + drive filter
+               "filter_us_max": 1e6 * max(catch.stats["rl_tick_s"])} if catch.stats.get("rl_tick_s") else {}),
            "follow_err_deg": float(np.degrees(log.err)), "over23_ms": 1e3 * log.over, "tripped": log.tripped,
            "handed_at": None if handed is None else handed - t0, **offtick_metrics(catch, t0)}
     if not onset.size:
