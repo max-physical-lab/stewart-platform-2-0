@@ -56,20 +56,48 @@ def _flight(mode, host, r: float):
     """A copy of mode.flight sees a ball fall onto the plate center -> (frame(t, h), the plate top, the time after)."""
     t0 = host.t
     R, _ = host.belief(t0)
-    top = np.asarray(mode.cam.center, float) + [0.0, 0.0, mode.cam.plate_top + r]
+    keep = {id(mode): mode, id(mode.cam): mode.cam}  # not copied: the filter's surface is the mode's bound method
+    # (a copied mode's worker connection, garbage-collected, closed the real one's descriptor: catching/offtick.py)
+    return _fall(copy.deepcopy(mode.flight, dict(keep)), mode.cam, R, r, t0)
+
+
+def _fall(flight, cam, R, r: float, t0: float):
+    """`flight` sees a ball fall onto the plate center (cam, rotation R, ball radius r mm) from t0 -> (frame(t, h), the plate top, the time after)."""
+    top = np.asarray(cam.center, float) + [0.0, 0.0, cam.plate_top + r]
 
     def frame(t: float, h: float) -> Frame:
         p = top + [0.0, 0.0, h]
-        px = mode.cam.project(p, R)
-        return Frame(t, t, px, np.zeros(2), d_px=mode.cam.diameter(p, R, r, px))
+        px = cam.project(p, R)
+        return Frame(t, t, px, np.zeros(2), d_px=cam.diameter(p, R, r, px))
 
-    keep = {id(mode): mode, id(mode.cam): mode.cam}  # not copied: the filter's surface is the mode's bound method
-    # (a copied mode's worker connection, garbage-collected, closed the real one's descriptor: catching/offtick.py)
-    flight = copy.deepcopy(mode.flight, dict(keep))
     for k in range(6):
         flight.frame(frame(t0 + k * EVERY, 200.0 - 40.0 * k), R)
         flight.at(t0 + (k + 1) * EVERY)
     return frame, top, t0 + 6 * EVERY
+
+
+class _Plan:
+    """A mode's plate as the flight filter reads it, stubbed (host/flightkernel.py PlanSurface: the plan in force, packed for `propagate`)."""
+
+    def __init__(self):
+        from .traj import Path
+
+        self.path, self.z_off = Path(0.0, 0.0).cruise(1.0), 0.0
+
+    def _surface(self, t: float) -> tuple[float, float]:
+        return self.z_off + self.path.at(t), self.path.at(t, 1)
+
+
+def warm_flight_kernels(cam, ball) -> None:
+    """The flight filter's three numba kernels (host/flightkernel.py: `substep` and `contact` on any surface, `propagate` on a plan's) loaded
+    from the cache on throwaway flights, a plain surface and a plan's, in a process with no mode yet: the live server's build (host/report.py
+    warm) and the planner's worker (catching/offwire.py _serve). Catch, Return and Rally share them: their first frame was 2.8 ms and the
+    first prediction 7.4 ms on the tick (budget 1.25 ms). Touches no mode and freezes nothing."""
+    from host.flight import Flight, PlanSurface
+
+    plan = _Plan()
+    for surface in (lambda t: (-np.inf, 0.0), PlanSurface(plan, plain=_Plan._surface)):
+        _fall(Flight(cam, ball, surface), cam, np.eye(3), ball.radius * 1e3, 0.0)
 
 
 def _freeze() -> None:

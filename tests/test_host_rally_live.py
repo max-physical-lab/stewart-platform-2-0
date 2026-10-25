@@ -181,3 +181,32 @@ def test_a_rally_with_no_connected_strike_for_a_while_is_lost(tallied):
     assert tallied.tally["streak"] == 1
     tallied.pose(t + TIMEOUT + 0.1, Host())
     assert tallied.tally["streak"] == 0 and tallied.tally["end"] == "lost" and tallied.tally["last"] == 1
+
+
+def test_changing_the_ball_in_the_mode_says_to_leave_it_first(live, monkeypatch):
+    live._apply({"type": "mode", "mode": "rally"})
+    drive(live, 0.0)
+    said: list = []
+    monkeypatch.setattr(live, "emit", said.append)
+    live._run_command("p", {"type": "sim", "action": "kind", "kind": "golf"})
+    assert [m["type"] for m in said] == ["refused"] and "leave Rally first" in said[0]["message"], said
+    assert live.mode == "rally" and live.ball == "tennis"
+
+
+def test_a_setup_whose_way_is_refused_later_puts_the_old_one_back(live, monkeypatch):
+    """The way home certified on the worker (host/certify.py) refused after configure returned: the old setup is the session's again."""
+    from types import SimpleNamespace
+
+    from host import certify
+
+    live._apply({"type": "mode", "mode": "rally"})
+    drive(live, 0.0)
+    old = dict(live.rally_aim)
+    job = SimpleNamespace(undo=None, re="mode")
+    monkeypatch.setattr(live, "_set_mode", lambda mode, page=None: setattr(live.certifier, "job", job))
+    monkeypatch.setattr(live.certifier, "job", None)
+    monkeypatch.setattr(live, "emit", [].append)
+    rallylive.configure(live, {"distance": 400.0})
+    assert live.rally_aim["distance"] == 400.0 and job.undo is not None
+    certify._refuse(live, job, "cancelled: test")
+    assert live.rally_aim == old
