@@ -28,6 +28,7 @@ if TYPE_CHECKING:
 SNAP_MM, SNAP_SIG = 40.0, 3.0  # mm off the face, σ of the frame back from it: a turn the estimate missed (`_snap`)
 NIS_GATE, NIS_MAX, ADAPT_N = 16.3, 10.0, 6  # χ²₃'s 99.9 %; P grown at most this much by one frame; frames since a
 # restart before the weigh and the NIS apply (a reseed's first frames' spread is the seed's own)
+NIS_TRUST = 12  # frames since a restart or a bounce past which the prior is trusted over one frame (`_prior`)
 
 
 class Adapt:
@@ -66,9 +67,12 @@ class Adapt:
         """With `adapt`: the frame weighed at the predicted distance (`_weigh`); a wall bounce missed snapped
         (`_snap`); a frame whose normalized innovation ν·S⁻¹·ν (3 dof) is past NIS_GATE for the second frame in a row
         grows the prior's P by its excess (P × NIS/3, ≤ NIS_MAX: Bar-Shalom, Li & Kirubarajan 2001 §11.6, fading memory
-        on a detected maneuver); the first one alone has its own covariance grown by it instead (an outlier's weight
-        cut, Huber-like). A maneuver persists, an outlier does not: one frame 4.4σ off along its ray, its P × 10
-        first, put the estimate's v_z 152 mm/s off right before a plan (seed 2007 tick, hit 274: the plan's v_z +124)."""
+        on a detected maneuver). Within NIS_TRUST frames of a restart or a bounce the prior is the suspect (a reseed a
+        few ms off, a bounce's map) and the first frame past the gate grows P already; past it, the first one alone has
+        its own covariance grown instead (an outlier's weight cut, Huber-like): one frame 4.4σ off along its ray 31
+        frames after the wall, its P × 10, put the estimate's v_z 152 mm/s off right before a plan (seed 2007 tick, hit
+        274: the plan's v_z +124). Traced (seeds 2007, 2033 tick): past the gate 0.3–1.5 % of frames 4–12 after a
+        restart (prior errors: p50 |v| error 250–480 mm/s) against 0.02 % past 12 (χ²'s own 0.1 %)."""
         if not self.adapt or self.x is None:
             return Rm
         Rm = self._weigh(z, Rm)
@@ -85,7 +89,7 @@ class Adapt:
             self.over = 0
             return Rm
         self.over += 1
-        if self.over == 1:  # one alone: as likely the frame's own outlier as a turn: the frame weighed down, not the prior
+        if self.over == 1 and min(self.n, self._since()) > NIS_TRUST:  # one alone, a settled prior: the frame weighed down
             self.deweighted += 1
             return Rm * min(q / 3.0, NIS_MAX)
         self.P = self.P * min(q / 3.0, NIS_MAX)  # the second in a row: a maneuver

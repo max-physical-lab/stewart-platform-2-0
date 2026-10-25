@@ -78,9 +78,12 @@ def test_a_slow_ball_by_the_face_is_not_proposed(cam):
 
 def test_nis_lift_weigh_and_its_guard(cam):
     f = _filter(cam)
-    f.x, f.P, f.t, f.n_flight = np.array([0.0, 0.0, 600.0, 0.0, 0.0, -3000.0]), np.eye(6) * 4.0, 1.0, 10
+    f.x, f.P, f.t, f.n_flight, f.n = np.array([0.0, 0.0, 600.0, 0.0, 0.0, -3000.0]), np.eye(6) * 4.0, 1.0, 8, 8
     Rm = np.eye(3)
     P0 = f.P.copy()
+    f._prior(f.x[:3] + [40.0, 0.0, 0.0], Rm)  # 8 frames after a restart: the prior the suspect, P × 10 at once
+    assert f.inflated == 1 and f.deweighted == 0 and np.allclose(f.P, 10 * P0)
+    f.P, f.over, f.inflated, f.n_flight, f.n = P0.copy(), 0, 0, 20, 20  # a settled prior: one frame alone is weighed
     f._prior(f.x[:3] + [1.0, 0.0, 0.0], Rm)
     assert f.inflated == 0 and np.array_equal(f.P, P0)
     z1 = f.x[:3] + [40.0, 0.0, 0.0]
