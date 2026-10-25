@@ -70,7 +70,7 @@ def test_reseed_on_the_strikes_outcome(rally):
 
 def test_no_reseed_for_a_strike_the_ball_misses(rally):
     st, _ = _strike(rally)
-    _ball_at(rally, st.t_c, st.C + [0.0, 0.0, 2 * CONNECT], st.v_in)
+    _ball_at(rally, st.t_c, st.C + [2 * CONNECT, 0.0, 0.0], st.v_in)
     r0 = rally.flight.resets
     rally._reseed(st, None)
     assert rally.flight.resets == r0 and rally.stats["unseeded"] == 1 and rally.reseeded is st
