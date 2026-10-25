@@ -55,6 +55,23 @@ def ball_camera(seed: int, fix: dict, wall: Wall):
     return truth, cam, level, tw, serve
 
 
+OVER = {"px": "px rms (diameter ×5/3)", "cam_deg": "σ deg, the camera's turn (its drawn direction)",
+        "wall_deg": "deg, the wall's azimuth off (its drawn sign)"}
+
+
+def over(seed: int, ov: dict, cam: CameraSpec, tw: Wall, world: WorldErr, wall: Wall):
+    """A stress arm (rally/bench.py --over): the machine as drawn, the quantities named overridden -> (camera, true
+    wall, world). wall_deg keeps the drawn azimuth error's sign (stream [seed, 32]'s); cam_deg the drawn direction."""
+    if "px" in ov:
+        cam = replace(cam, noise_px=ov["px"], noise_d_px=ov["px"] * 5 / 3)
+    if "cam_deg" in ov:
+        world = replace(world, cam_deg=ov["cam_deg"])
+    if "wall_deg" in ov:
+        s = np.sign(tw.azimuth - wall.azimuth) or 1.0
+        tw = replace(tw, azimuth=wall.azimuth + s * ov["wall_deg"])
+    return cam, tw, world
+
+
 def machine(seed: int, fix: dict, wall: Wall, on: bool = True) -> tuple[Wall, WorldErr]:
     """(the true wall's place on `wall`, the machine's calibration errors): stream [seed, 32]; `on` False: exact."""
     if not on:

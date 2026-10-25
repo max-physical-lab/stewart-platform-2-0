@@ -99,6 +99,7 @@ def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits,
     t0, events, hits = p.t, [], []
     since_contact, contact_t, planned_until = False, None, -np.inf
     vn_prev, f_prev, end, traj = None, 0.0, None, []
+    b_prev, est = None, None  # (the truth's previous sample: the ball just before a contact; the strike's estimate)
     fine = max(1, round(SAMPLE / p.servo_p["dt"]))  # plant steps per sample
     while True:
         for _ in range(fine):  # (one at a time: the drives' load per step, rally/drives.py)
@@ -118,6 +119,8 @@ def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits,
         if f > 0 and f_prev == 0:  # a plate contact
             kind = getattr(st, "kind", "rally") if st is not None and abs(st.t_c - p.t) < 0.05 else "none"
             events.append(("contact", p.t, w.copy(), kind))
+            if kind != "none" and b_prev is not None:  # (the strike's own: its hit is the next wall bounce)
+                est = _est_err(st, b_prev, nw, lw)
             since_contact, contact_t = True, p.t
             if hits and hits[-1].get("next") is None:
                 hits[-1]["next"] = (w[:2] - cam.center[:2]).tolist()
@@ -135,9 +138,10 @@ def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits,
                     limit = dv
                 hits.append({"t": p.t - t0, "lat": float(lw @ (w - cam.center)), "dz": float(w[2] - aim_z),
                              "sigma_L": None if last is None else last.sigma_L,
-                             "kind": getattr(last, "kind", "rally"), "next": None, "drive": dv})
+                             "kind": getattr(last, "kind", "rally"), "next": None, "drive": dv, "est": est})
+                est = None
             since_contact = False
-        vn_prev = vn
+        vn_prev, b_prev = vn, (p.t, w.copy(), v.copy())
         n = len(hits)
         if limit is not None or log.tripped:
             end = "drive limit"
@@ -170,6 +174,17 @@ def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits,
         return out, None
     cols = ("t", "pose", "setpoint", "joints", "ball", "quat", "truth")
     return out, {c: np.array([r[i] for r in traj]) for i, c in enumerate(cols)}
+
+
+def _est_err(st, b, nw, lw) -> dict:
+    """The strike's incoming estimate against the truth's last sample before the contact, carried to the strike's t_c
+    (mm/s, mm; along the wall's normal n, across it l, up z): the velocity in and the contact point (horizontal)."""
+    t, w, v = b
+    dt = float(st.t_c - t)
+    dv = np.asarray(st.v_in, float) - (v + [0.0, 0.0, -9810.0 * dt])
+    dc = np.asarray(st.C, float)[:2] - (w[:2] + v[:2] * dt)
+    return {"vn": float(nw[:2] @ dv[:2]), "vl": float(lw[:2] @ dv[:2]), "vz": float(dv[2]),
+            "cn": float(nw[:2] @ dc), "cl": float(lw[:2] @ dc), "dt": dt}
 
 
 def _ms(xs) -> dict:
