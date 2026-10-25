@@ -347,3 +347,6 @@
 | 391 | ![](391-rally-ball-rising-to-wall.jpg) | Wall rally 回放（`rally/record.py` → `/replay.html?run=tennis-rally`，D 0.30 m、H 0.8 m、方位 270°，8 擊到上限）：網球剛被擊出、往牆上升；牆是半透明面（`run.wall`），右側的球高曲線每 0.77 s 一個週期。 |
 | 392 | ![](392-rally-ball-at-wall.jpg) | 同一回放，側視：球在牆面瞄準高度附近（擊出後 ~0.33 s 撞牆），板維持 9.3° 打擊傾角回 home。 |
 | 393 | ![](393-rally-strike.jpg) | 俯視擊球瞬間：球落回板心附近（下一次接觸偏差 rms 16 mm），陡下降讓整段牆→板在板下相機的視錐內。 |
+| 394 | ![](394-rally-live-wall.jpg) | 控制頁 Rally 模式（live session，`host/rallylive.py`；Pitcher 選 tennis → Enable → Rally → Serve）：Rally 卡（牆距 300／方位 270／高 800／tape error 0 的滑桿、Serve、hits 5／best 5、contact off 1.4 mm、wall +0.1 ±1.3 mm (5)、e_w 0.740）；場景是 host 相信的牆面（半透明含邊框）、瞄準環（H 0.8 m）與飛向牆的網球（牆面是 `web/control/ret/rally.js` 加進場景的網格，不可點選，共用模組沒動）。 |
+| 395 | ![](395-rally-live-wall-learned.jpg) | 同一頁、tape error 設 8 mm（模擬世界的真牆比捲尺量的近 8 mm，host 不知道）：35 擊後 host 學到 wall +8.1 ±0.5 mm (35)、e_w 0.757，contact off 6.4 mm；同一回合在 live session 連續 200+ 擊沒掉（模型 planner，RTF ~0.95）。 |
+| 396 | ![](396-rally-replay-36-hits.jpg) | `uv run python -m host.record tennis/rally --hits 36` 錄的回放（`/replay.html?run=tennis-rally`，t 20.55 s）：36 擊到上限、5518 個樣本、peak tilt 11.1°；牆面與瞄準環是 `run.wall`，球在回牆的路上。 |
