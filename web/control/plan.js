@@ -1,8 +1,8 @@
 // The control page's fixed layout: its modes and which windows go where (main.js).
-export const MODES = ['idle', 'script', 'stream', 'move', 'balance', 'catch', 'return']; // idle: no mode (the host holds; the machine may be off)
-export const PLAN = { left: ['power', 'target', 'script', 'collision', 'pitcher', 'return', 'disturb'], right: ['drives', 'tracking', 'ball', 'camera'],
+export const MODES = ['idle', 'script', 'stream', 'move', 'balance', 'catch', 'return', 'rally']; // idle: no mode (the host holds; the machine may be off)
+export const PLAN = { left: ['power', 'target', 'script', 'collision', 'pitcher', 'return', 'rally', 'disturb'], right: ['drives', 'tracking', 'ball', 'camera'],
   bottom: ['now', 'time'], fill: 'time',
-  sizes: { power: 'm', target: 'm', script: 'm', collision: 'm', pitcher: 'm', return: 'm', disturb: 'm', now: 'm', time: 'm', drives: 'm',
+  sizes: { power: 'm', target: 'm', script: 'm', collision: 'm', pitcher: 'm', return: 'm', rally: 'm', disturb: 'm', now: 'm', time: 'm', drives: 'm',
     tracking: 'm', ball: 'm', camera: 's' },
   // the smallest size a window's own layout may take when the desk does not fit (win/desk.js fit): min per window (its controls
   // stay usable), else 's' (its summary) — or the collapsed 'c' for those shrink lists, the first shrunk first
@@ -10,9 +10,9 @@ export const PLAN = { left: ['power', 'target', 'script', 'collision', 'pitcher'
   // the bottom row's Time keeps a chart (its collapsed title is wider than the room the row leaves)
   // the cards first (the Pitcher's column is the tallest; once it is a title, Disturb takes the column beside it), then the bottom
   // row and the instruments: a clash in the desktop layout costs the instruments, the user's main view keeps them expanded
-  shrink: ['pitcher', 'script', 'collision', 'return', 'now', 'time', 'tracking', 'drives', 'ball', 'camera'],
+  shrink: ['pitcher', 'script', 'collision', 'return', 'rally', 'now', 'time', 'tracking', 'drives', 'ball', 'camera'],
   safety: ['power'], // windows that stay above every other one (win/desk.js lift): nothing covers their controls
   // a narrow view (win/strip.js): the instruments are collapsed tiles along the bottom edge; the columns and Now take the rest
   strip: ['drives', 'tracking', 'time', 'ball', 'camera'],
   narrow: { right: [], bottom: ['now'], fill: 'now', min: { power: 's', target: 's', disturb: 'm' },
-    shrink: ['pitcher', 'script', 'collision', 'return', 'now'] } };
+    shrink: ['pitcher', 'script', 'collision', 'return', 'rally', 'now'] } };

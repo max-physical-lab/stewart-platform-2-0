@@ -46,6 +46,16 @@ export function status(f, { mode, goal = null, target, settle }) {
       say: `streamed as written: ${words.f5Hz} Hz crank angles to the drives` };
     return { text: 'done', tone: 'fine', detail: d, say: `${s.name} ended; the host holds its last pose` };
   }
+  if (mode === 'rally' && h.ret?.rally) {
+    const r = h.ret, y = r.rally, n = y.streak ? ` (${y.streak} hits)` : '';
+    const say = y.end && !y.streak && r.phase !== 'approaching'
+      ? `rally ended (${y.end === 'miss' ? 'a strike the ball did not meet' : 'the ball was lost'}) after ${y.last}: serve again`
+      : { approaching: 'going home: then waiting level for the serve', waiting: 'level at home: Serve (the Rally card) or drop a ball (Pitcher)',
+        watching: r.binding ? `no strike reaches the wall's orbit: ${r.binding} binds` : 'estimating its flight',
+        planned: 'strike planned: tilt, then a stroke along the normal through the contact',
+        struck: 'struck: the ball is off to the wall, then back down onto the plate' }[r.phase];
+    return { text: `${r.phase}${n}`, tone: r.phase === 'planned' ? 'hot' : 'cool', detail: d, say: say ?? r.phase };
+  }
   if (mode === 'return' && h.ret) {
     const r = h.ret, n = r.struck ? ` (${r.struck} struck)` : '';
     const say = { approaching: 'going home: then waiting level for a throw', waiting: 'level at home: throw a ball (Pitcher)',
