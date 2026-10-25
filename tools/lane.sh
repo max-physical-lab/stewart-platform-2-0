@@ -13,7 +13,9 @@
 # count the lane's own jobs only; what else uses memory (a multi-hour RL run, the sessions) is read
 # from the machine: a job of n slots (n/2 GB) is admitted only when the available memory
 # (plat_availgb, tools/plat.sh) less n/2 GB stays at or above SP2_LANE_FLOOR_GB (default 2);
-# otherwise it waits in the queue like a slot wait, and says why once. What a RUNNING job holds is measured, not
+# otherwise it waits in the queue like a slot wait, and says why once. A request that would not be admitted even with every lane job ended
+# (available + what the running jobs are charged < n/2 GB + the floor) is not queued for ever: after SP2_LANE_NEVER_S s (60) of that, exit 76 with
+# the numbers and the largest -m / n that fits (tools/lane-mem.sh never_gate). What a RUNNING job holds is measured, not
 # taken from its -m (2026-10-24: 4 jobs declared 2.5 GB, held 3.3 GB, all admitted, oscar at load 128 / 8.9 GB swap):
 # tools/lane-mem.sh charges max(declared, RSS of its process tree), a young job its declared size plus a ramp
 # allowance, and `--memguard`, a watchdog started like `--guard`, SIGSTOPs the newest job's tree when the machine
@@ -97,7 +99,7 @@ legacy=${SP2_LANE_LEGACY:-/tmp/sp2-heavy.lock}
 OLD="0 1 2 3 4 5 6 7 8 9"
 mkdir -p "$dir/queue" "$dir/guard"
 me=
-over=0 unreal=0 memacc=  # tools/lane-mem.sh: what the running jobs hold, and the watchdog (not on the AWS box: its lane counts its own RAM)
+over=0 unreal=0 charged=0 memacc=  # tools/lane-mem.sh: what the running jobs hold, and the watchdog (not on the AWS box: its lane counts its own RAM)
 if [ -z "${SP2_LANE_CPU:-}" ] && [ -z "${SP2_LANE_MEMGB:-}" ]; then memacc=1; . "$(dirname "$0")/lane-mem.sh"; fi
 
 held() {  # held <lock>: by a job, not by another waiter's probe (two tries 0.2 s apart)
@@ -234,12 +236,13 @@ t0=$(date +%s)
 me="$dir/queue/$((${SP2_LANE_PRIO:-1} * 10000000000 + t0))-$$-$n"
 trap 'rm -f "$me"; [ -z "$memacc" ] || job_del' EXIT
 trap 'exit 130' INT TERM
-said= said_mem=
+said= said_mem= never0= nv_said=
 while :; do
   : >"$me"
   fit=0
   if admit_lock; then  # a waiter that cannot get the lock in SP2_LANE_ADMIT_S tries again next round
     scan
+    [ -z "$memacc" ] || never_gate  # a request that no ending of lane jobs could admit does not wait forever: exit 76 (tools/lane-mem.sh)
     if [ "$spare" -ge $((n + $(ahead))) ]; then
       if memok; then fit=1
       elif [ -z "$said_mem" ]; then

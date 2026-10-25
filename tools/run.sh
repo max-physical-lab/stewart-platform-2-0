@@ -9,6 +9,8 @@
 #                                             short); the other Mac only when it is better by SP2_PLACE_MARGIN_GB (2): a run there costs a
 #                                             checkout, a uv sync and a copy-back. Not re-placed once queued (a job that left the queue would lose
 #                                             its place to later arrivals).
+#   "never fits here" (fit 2: not even with the lane empty, so waiting here cannot help) is not "full": it goes to the other Mac (queued there if
+#   need be), and when it never fits there either (or the other Mac cannot take it) it runs here, where lane.sh refuses it (exit 76, with the numbers).
 # Never moved: SP2_LOCAL=1 (an RTF / timing measurement), SP2_CLOUD=1, the AWS box, a Mac that is neither oscar nor felix, timing and serving
 # commands, pytest that may run timing tests (tools/lane-pin.sh, the cloud's own list). Not shippable (a dirty tree: the other Mac has the commit,
 # not the files; HEAD pushed to no remote, except oscar -> felix, which fetches it from oscar by sha; a missing -i path), the other Mac not
@@ -53,7 +55,7 @@ go_local() {  # go_local <why>: the lane here (a line when it says something the
 room() {  # room <label> <outcome of lane.sh --room>: fit score gb into $<label>_fit, _score, _gb (empty when the line is not one)
   local _ f s g
   read -r _ f s _ g _ <<<"$2"
-  case $f in 0 | 1) eval "$1_fit=$f $1_score=$s $1_gb=$g" ;; *) eval "$1_fit= $1_score= $1_gb=" ;; esac
+  case $f in 0 | 1 | 2) eval "$1_fit=$f $1_score=$s $1_gb=$g" ;; *) eval "$1_fit= $1_score= $1_gb=" ;; esac
 }
 shippable() {  # 0, or 1 with $why_not: the other Mac can run what is committed here
   local top head f
@@ -114,12 +116,18 @@ fi
 here_line=$(SP2_LANE_MAIN=1 sh "$here/lane.sh" --room ${gb:+-m "$gb"} "$p" 2>/dev/null)
 room l "$here_line"
 [ -n "$l_fit" ] || go_local "no room reading here"  # (lane.sh says what is wrong itself)
-[ "$l_fit" = 0 ] || go_local "fits now"
+[ "$l_fit" != 1 ] || go_local "fits now"
 gb=$l_gb
-shippable || go_local "full ($l_score GB short), and the other Mac cannot take it: $why_not" "$peer not asked: $why_not"
+if [ "$l_fit" = 2 ]; then st="can never run here, $l_score GB short even with the lane empty"; else st="full ($l_score GB short)"; fi  # (2: lane.sh refuses it, tools/lane-mem.sh never_gate)
+shippable || go_local "$st, and the other Mac cannot take it: $why_not" "$peer not asked: $why_not"
 room r "$(remote_room)"
-[ -n "$r_fit" ] || go_local "full ($l_score GB short), $peer not answering" "$peer did not answer in 4 s (asleep?); queueing here"
-if [ "$r_fit" = 1 ]; then go_remote "here is full ($l_score GB short); it fits there now"; fi
+[ -n "$r_fit" ] || go_local "$st, $peer not answering" "$peer did not answer in 4 s (asleep?); queueing here"
+if [ "$r_fit" = 1 ]; then go_remote "here: $st; it fits there now"; fi
+if [ "$l_fit" = 2 ]; then  # never here: there, queued if need be, unless it never fits there either (lane.sh here refuses it with the numbers)
+  [ "$r_fit" != 2 ] || go_local "$st, and $peer $r_score GB short too: refused by the lane" "never fits on either Mac (here $l_score GB short, $peer $r_score)"
+  go_remote "here: $st; there $r_score GB short: queued there"
+fi
+[ "$r_fit" != 2 ] || go_local "full ($l_score GB short), and $peer can never run it ($r_score GB short even empty)" "$peer can never run it ($r_score GB short even empty); queueing here"
 if awk -v r="$r_score" -v l="$l_score" -v m="${SP2_PLACE_MARGIN_GB:-2}" 'BEGIN { exit !(r + m < l) }'; then
   go_remote "both full; there $r_score GB short, here $l_score: queued there"
 fi
