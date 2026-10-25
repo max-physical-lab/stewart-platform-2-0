@@ -14,6 +14,8 @@ Each observation is fused with the host's belief (Gaussian, `fuse`).
 
 from __future__ import annotations
 
+from collections import deque
+
 import numpy as np
 
 from returning.nbfly import coeffs, track
@@ -25,20 +27,109 @@ D_MAX = 60.0  # mm: a face offset larger in one bounce: misread
 def observe(f, ball) -> tuple[float | None, float | None]:
     """(e_w, the face's offset mm along the wall's normal) from the filter `f` (host/wallflight.py WallFlight) after a
     bounce (f.wall_at); None where misread."""
-    tw, v_pre = f.wall_at
+    tw, v_pre, x_pre = f.wall_at
     n = max(1, int(np.ceil((f.t - tw) / 1e-3)))
     cd, cl = coeffs(ball)
-    back = track(f.x[:3] * 1e-3, f.x[3:] * 1e-3, np.zeros(3), cd, cl, -(f.t - tw) / n, n)[-1] * 1e3
+    w = np.asarray(f.spin, float) if getattr(f, "lift", False) else np.zeros(3)  # (with the filter's lift: its hint)
+    back = track(f.x[:3] * 1e-3, f.x[3:] * 1e-3, w, cd, cl, -(f.t - tw) / n, n)[-1] * 1e3
     nw = f.nw
     vn_pre, vn_back = float(nw @ v_pre), float(nw @ back[3:])
     e = -vn_back / vn_pre if vn_pre < 0 else None
     e = e if e is not None and E_RANGE[0] < e < E_RANGE[1] else None
     if vn_pre >= 0 or vn_back <= 0:
         return e, None
-    d = vn_pre * (float(nw @ back[:3]) - (f.d + f.r)) / (vn_pre - vn_back)
+    a = float(nw @ x_pre)  # (the incoming's plane at tw: the face believed + r on a crossing, short of it on a snap)
+    d = a - (f.d + f.r) + vn_pre * (float(nw @ back[:3]) - a) / (vn_pre - vn_back)
     return e, d if abs(d) < D_MAX else None
 
 
 def fuse(belief: tuple[float, float], obs: float, var_obs: float) -> tuple[float, float]:
     m, var = belief
     return (m / var + obs / var_obs) / (1 / var + 1 / var_obs), 1 / (1 / var + 1 / var_obs)
+
+
+class Noise:
+    """The camera's noise learned from its own frames: the 4th differences of consecutive, evenly spaced frames of one
+    smooth stretch (no bounce between them) of the ball's pixel (u, v) and apparent diameter. On white noise σ a 4th
+    difference has variance 70σ² (1, −4, 6, −4, 1: Rice 1984 Ann. Stat. 12, 1215; Hall, Kay & Titterington 1990
+    Biometrika 77, 521), on the ball's own smooth track a few hundredths of a pixel beyond D_PX_MAX's distance; taken
+    robustly (the median of the squares over the last `window` samples / the χ²₁ median 0.455). Model-free: the
+    filter's innovations, the textbook covariance matching (Mehra 1972), had their prior's covariance to subtract, and a
+    filter whose P is off (its noise assumed wrong is the point) read the pixel noise down to 0.05 px at 2 px.
+    The host's assumption (FlightSpec px 0.6) was 0.3–3× the cameras drawn (U(0.2, 1.0) px, the diameter's ×5/3)."""
+
+    def __init__(self, prior: tuple[float, float], window: int = 600, n_min: int = 40):
+        self.prior, self.n_min = prior, n_min
+        self.buf: deque = deque(maxlen=5)
+        self.key = None
+        self.s_px: deque = deque(maxlen=2 * window)
+        self.s_d: deque = deque(maxlen=window)
+
+    @property
+    def ready(self) -> bool:
+        return len(self.s_px) >= self.n_min
+
+    @property
+    def px(self) -> float:
+        return self._of(self.s_px, self.prior[0])
+
+    @property
+    def d_px(self) -> float:
+        return self._of(self.s_d, self.prior[1])
+
+    def _of(self, s, prior: float) -> float:
+        if len(s) < self.n_min:
+            return prior
+        return float(np.clip(np.sqrt(np.median(s) / CHI1_MED / 70.0), PX_LO, PX_HI))
+
+    def frame(self, t: float, px, d_px: float, key) -> None:
+        """A frame (exposure t, pixel, diameter) of the stretch `key` (a bounce or a restart: another)."""
+        b = self.buf
+        if key != self.key or (b and not 0.5 * FRAME_DT < t - b[-1][0] < 1.5 * FRAME_DT):
+            b.clear()
+        self.key = key
+        b.append((t, float(px[0]), float(px[1]), float(d_px)))
+        if len(b) < 5 or d_px > D_PX_MAX or max(r[0] for r in b) - min(r[0] for r in b) > 4.5 * FRAME_DT:
+            return
+        a = np.array(b)
+        d4 = DIFF4 @ a[:, 1:]
+        self.s_px.extend((d4[0] ** 2, d4[1] ** 2))
+        self.s_d.append(d4[2] ** 2)
+
+
+DIFF4 = np.array([1.0, -4.0, 6.0, -4.0, 1.0])
+CHI1_MED = 0.4549  # the median of χ²₁
+PX_LO, PX_HI = 0.05, 8.0
+FRAME_DT = 1 / 120  # s (balance/sensor.py: the DECXIN-2633V2 at 120 fps)
+D_PX_MAX = 110.0  # px: nearer (≲ 400 mm) the diameter's own 4th difference reaches ~0.05 px
+
+
+class Aim:
+    """The landing's bias learned hit to hit, the next strike aimed against it (integral action on the deadbeat's
+    static map: its J ≈ 0, so what is left hit to hit is a bias plus white scatter). The host aims strike k at the
+    target T + a_k; strike k+1's contact (its estimate at near range, carried to T's height along its v_in) says where
+    strike k really came down, e_k = L_k − (T + a_k) = b + noise; b a random walk (σ `drift` mm a hit) under
+    observations σ `obs`, from N(0, `prior`²); a = −b̂. What it takes up: the camera's mount turned (the incoming
+    velocity read turned with it), the wall's azimuth (the ball off it turned 2×), the level left after the serve, the
+    ball's and wall's models — none of them observable one hit at a time, all of them the same hit after hit."""
+
+    def __init__(self, prior: float = 15.0, obs: float = 20.0, drift: float = 1.5, gate: float = 80.0):
+        self.b, self.var = np.zeros(2), prior ** 2
+        self.obs, self.drift, self.gate = obs, drift, gate
+        self.n = 0
+
+    def landing(self, C, v_in, z: float) -> np.ndarray:
+        """mm: the strike's incoming ball (contact C, v_in) where it crosses the height z (the nominal contact's)."""
+        C, v = np.asarray(C, float), np.asarray(v_in, float)
+        return C[:2] + v[:2] * (C[2] - z) / max(-float(v[2]), 1.0)
+
+    def take(self, e) -> bool:
+        e = np.asarray(e, float)
+        if not np.all(np.isfinite(e)) or float(np.hypot(*(e - self.b))) > self.gate:
+            return False
+        self.var += self.drift ** 2
+        k = self.var / (self.var + self.obs ** 2)
+        self.b = self.b + k * (e - self.b)
+        self.var *= 1.0 - k
+        self.n += 1
+        return True

@@ -63,10 +63,11 @@ def job(args) -> dict:
     from host.rallier import RSPEC
 
     from .trial import run
-    seed, fix, spec, max_hits, setup, planner, gate, err = args
+    seed, fix, spec, max_hits, setup, planner, gate, err, over = args
     wall = Wall(distance=setup[0], azimuth=setup[2])
     truth, cam, level, tw, serve = draw.ball_camera(seed, fix, wall)
     tw, world = draw.machine(seed, fix, tw, err)
+    cam, tw, world = draw.over(seed, over, cam, tw, world, wall)
     t0 = time.time()
     try:
         m, _ = run(Setup(wall, setup[1]), truth=truth, wall=tw, camera=cam, spec=replace(RSPEC, **spec), seed=seed,
@@ -77,6 +78,15 @@ def job(args) -> dict:
             "e": truth.restitution, "mu": truth.mu, "ew": tw.e, "muw": tw.mu, "serve": list(serve),
             "wall": [tw.distance, tw.azimuth], "world": asdict(world),
             "wall_s": time.time() - t0, **m}
+
+
+def est_summary(per: list[dict]) -> dict:
+    """The strikes' incoming estimate against the truth (rally/trial.py `est`): rms and mean of each component."""
+    es = [x["est"] for x in per if x.get("est")]
+    if not es:
+        return {}
+    return {k: {"rms": float(np.sqrt(np.mean([e[k] ** 2 for e in es]))), "mean": float(np.mean([e[k] for e in es]))}
+            for k in ("vn", "vl", "vz", "cn", "cl", "cz") if all(k in e for e in es)}
 
 
 def summary(rows: list[dict], max_hits: int) -> dict:
@@ -110,7 +120,7 @@ def summary(rows: list[dict], max_hits: int) -> dict:
             "unseeded": sum(r.get("unseeded", 0) for r in rows),
             "rallies_failed": (k := sum(r["end"] not in CENSORED for r in rows)),
             "p_fail_ub95": drives.rally_bound(k, len(rows)),  # P(a rally fails before the cap): one-sided 95 %
-            "drives": drives.summary(rows),
+            "drives": drives.summary(rows), "est": est_summary(per),
             "tick_us_p99": drives.quantiles([r["step_us_p99"] for r in rows if "step_us_p99" in r])}  # (per rally's p99)
 
 
@@ -123,6 +133,8 @@ def main() -> None:
     ap.add_argument("--setup", type=float, nargs=3, default=[D, H, AZ], metavar=("D", "H", "AZ"))
     ap.add_argument("--fix", action="append", default=[], metavar="KEY=VALUE", help=f"one of {', '.join(FIX)}")
     ap.add_argument("--spec", action="append", default=[], metavar="KEY=VALUE", help="a RallySpec field")
+    ap.add_argument("--over", action="append", default=[], metavar="KEY=VALUE",
+                    help="the machine as drawn, one quantity overridden (a stress arm): rally/draw.py OVER")
     ap.add_argument("--planner", default="tick", help="tick, or off the tick: proc | model (rally/trial.py setup)")
     ap.add_argument("--no-gate", action="store_true", help="hits past the drives' limits counted, not ended on")
     ap.add_argument("--exact-machine", action="store_true", help="no wall-place or calibration errors (the old benches)")
@@ -135,7 +147,10 @@ def main() -> None:
     types = {f.name: f.type for f in fields(RallySpec)}
     spec = {k: (bool(v) if types[k] in (bool, "bool") else int(v) if types[k] in (int, "int") else v)
             for k, v in kv(a.spec).items()}
-    jobs = [(a.seed0 + s, fix, spec, a.max_hits, tuple(a.setup), a.planner, not a.no_gate, not a.exact_machine)
+    over = kv(a.over)
+    if bad := set(over) - set(draw.OVER):
+        raise SystemExit(f"--over {bad}: one of {', '.join(draw.OVER)}")
+    jobs = [(a.seed0 + s, fix, spec, a.max_hits, tuple(a.setup), a.planner, not a.no_gate, not a.exact_machine, over)
             for s in range(a.n)]
     t0 = time.time()
     rows = []
@@ -147,7 +162,8 @@ def main() -> None:
     s = summary(rows, a.max_hits)
     OUT.mkdir(parents=True, exist_ok=True)
     out = OUT / f"bench{a.tag}.json"
-    out.write_text(json.dumps({"setup": a.setup, "fix": fix, "spec": spec, "planner": a.planner, "gate": not a.no_gate,
+    out.write_text(json.dumps({"setup": a.setup, "fix": fix, "over": over, "spec": spec, "planner": a.planner,
+                               "gate": not a.no_gate,
                                "machine_err": not a.exact_machine,
                                "seeds": [a.seed0, a.seed0 + a.n - 1],
                                "rspec": asdict(replace(RSPEC, **spec)), "rows": rows, "summary": s}, default=float))
