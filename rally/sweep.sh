@@ -24,6 +24,10 @@ fix() {
     ew090) echo "ew=0.9" ;; ew110) echo "ew=1.1" ;; ew080) echo "ew=0.8" ;;
     mu05) echo "mu=0.5" ;; mu15) echo "mu=1.5" ;; tau06) echo "tau=0.6" ;; tau16) echo "tau=1.6" ;;
     cd08) echo "cd=0.8" ;; cd12) echo "cd=1.2" ;; muw05) echo "muw=0.5" ;;
+    wd5) echo "wall_mm=5" ;; wd10) echo "wall_mm=10" ;; wd25) echo "wall_mm=25" ;; wa2) echo "wall_deg=2" ;; wa5) echo "wall_deg=5" ;;
+    zero03) echo "zero=0.3" ;; zero1) echo "zero=1.0" ;; z1) echo "z=1" ;; z3) echo "z=3" ;;
+    cam1) echo "cam_mm=1" ;; cam3) echo "cam_mm=3" ;; camd05) echo "cam_deg=0.5" ;; camd1) echo "cam_deg=1" ;;
+    j0_08) echo "j0=0.8" ;; j0_12) echo "j0=1.2" ;;
     *) echo "unknown arm $1" >&2; exit 2 ;;
   esac
 }

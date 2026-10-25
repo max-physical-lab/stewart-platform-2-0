@@ -50,6 +50,11 @@ class RallyPlanner(Planner):
         self.W = self.W.copy()
         self.W[nbwall.EW] = e
 
+    def set_face(self, d: float) -> None:
+        """The wall's face {n·p = d} (m) the host believes (learned online: host/rallier.py)."""
+        self.W = self.W.copy()
+        self.W[nbwall.D] = d
+
     def incoming(self, t_e: float, p, v) -> tuple[np.ndarray, np.ndarray]:
         """Return's, through the wall, the ball spinning at `spin` (the host's: its strike's spin out, through the wall
         if the estimate is past it; its Magnus in, its spin at every sample kept for the strike: `_spin_in`)."""
