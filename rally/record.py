@@ -26,19 +26,16 @@ from .orbit import Setup
 from .trial import run
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--hits", type=int, default=12)
-    ap.add_argument("--seed", type=int, default=1)
-    a = ap.parse_args()
+def record(hits: int = 12, seed: int = 1) -> dict:
+    """The run's replay file (host/record.py's format; `uv run python -m host.record tennis/rally` calls it too)."""
     setup = Setup(Wall(distance=D, azimuth=AZ), H)
-    m, log = run(setup, seed=a.seed, max_hits=a.hits, record=True)
+    m, log = run(setup, seed=seed, max_hits=hits, record=True)
     assert log is not None
     rig = json.loads((ASSETS / "rig.json").read_text())
     tilt = np.hypot(log["setpoint"][:, 3], log["setpoint"][:, 4])
     per = m.pop("per_hit")
     rec = {"name": "tennis-rally", "label": f"tennis ball, wall rally ({m['hits']} hits, {m['end']})",
-           "case": {"wall": [D, AZ], "height": H, "seed": a.seed},
+           "case": {"wall": [D, AZ], "height": H, "seed": seed},
            "metrics": {**m, "settle": None, "max_r": float(np.hypot(*log["truth"].T).max()), "peak_tilt": float(tilt.max()),
                        "hop": 0.0, "lost": False, "per_hit": per},
            "target": [0.0, 0.0], "ball": {"kind": "tennis", "radius": BALLS["tennis"].radius * 1e3},
@@ -47,10 +44,19 @@ def main() -> None:
            "joints": joints.rounded(log["joints"]), "setpoint_joints": joints.rounded(setpoint_joints(rig, log["setpoint"])),
            "ball_pos": _rows(log["ball"]), "ball_quat": _rows(log["quat"], 6), "truth": _rows(log["truth"]),
            "est": [[None, None]] * len(log["t"]), "frames": []}
+    return rec
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--hits", type=int, default=12)
+    ap.add_argument("--seed", type=int, default=1)
+    a = ap.parse_args()
+    rec = record(a.hits, a.seed)
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "tennis-rally.json").write_text(json.dumps(rec))
     write_index(OUT)
-    print(f"tennis-rally: {len(rec['t'])} samples, {m['hits']} hits, {m['end']} -> {OUT}")
+    print(f"tennis-rally: {len(rec['t'])} samples, {rec['metrics']['hits']} hits, {rec['metrics']['end']} -> {OUT}")
 
 
 if __name__ == "__main__":
