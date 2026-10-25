@@ -47,17 +47,24 @@ _SHIELDS: dict[tuple, Shield] = {}
 def shield_for(wait) -> Shield:
     """This process's shield for the wait pose `wait`, built once. The planner's worker has none of the tick thread's own (catching/offtick.py
     OFF_KEEP: not sent with every call) and its pull-in reads the shield's cap (`FilteredCatch._pull_cap`); the tick thread's keeps its own."""
-    key = tuple(float(x) for x in wait)
+    from .machine import _BUILT, assets, fresh
+
+    fresh()  # (a rebuild since: the assets anew, and a new stamp keys a new shield: its envelope, limits and IK are the build's)
+    assets()
+    key = (_BUILT[0], tuple(float(x) for x in wait))
     if (s := _SHIELDS.get(key)) is None:
+        if len(_SHIELDS) >= 8:  # (a study sweeping z_wait: bounded)
+            _SHIELDS.clear()
         s = _SHIELDS[key] = Shield(np.asarray(wait, float))
     return s
 
 
 def warm_kernels(shield: Shield, slew: tuple[float, float]) -> None:
-    """`Shield.project1` and `guarded` once, on copies of a pose near the shield's safe pose (the live host's build warms them the same way:
+    """`Shield.project1`, `cap_any` and `guarded` once, on copies of a pose near the shield's safe pose (the live host's build warms them the same way:
     host/report.py warm; the numba signature is the same for any shield)."""
     pose = shield.base.copy()
     shield.project1(pose)
+    shield.cap_any(pose[None])  # (the pull-in's cap, `FilteredCatch._pull_cap`: on the tick thread when the planner is `tick`)
     args, x, v, o7 = shield.args(), shield.base.copy(), np.zeros(6), np.empty(7)
     tgt = pose + [0.5, 0.0, 0.5, 0.0, 0.5, 0.0]
     guarded(tgt, x, v, DT, slew[0], slew[1], *args, shield_work(), slew_work(), o7)  # pyright: ignore[reportCallIssue]  # numba dispatcher

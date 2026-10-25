@@ -179,11 +179,17 @@ def warm_tick(rig: dict) -> None:
     from catching.slew import frozen
     from catching.tickwarm import warm_balance_kernels, warm_flight_kernels
 
-    warm_flight_kernels(Camera(rig), BALLS["golf"])
-    warm_balance_kernels(rig)
-    base = np.asarray(assets()[1]["home"]["pose"], float).copy()
-    base[2] = wait_z()
-    warm_kernels(Shield(base), frozen(RPM_MAX))
+    def shield() -> None:
+        base = np.asarray(assets()[1]["home"]["pose"], float).copy()
+        base[2] = wait_z()
+        warm_kernels(Shield(base), frozen(RPM_MAX))
+
+    for name, f in (("flight", lambda: warm_flight_kernels(Camera(rig), BALLS["golf"])), ("balance", lambda: warm_balance_kernels(rig)),
+                    ("shield", shield)):
+        try:  # (each group alone: one failing does not leave the others cold)
+            f()
+        except Exception as e:
+            warnings.warn(f"The {name} tick kernels not warmed ({type(e).__name__}: {e}): their first tick loads them", stacklevel=2)
 
 
 def drawn(plant) -> Drawn:
