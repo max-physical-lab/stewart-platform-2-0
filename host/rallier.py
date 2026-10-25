@@ -147,7 +147,7 @@ class Rally(Return):
         self.flight.reseed(st.t_c, st.C, st.v_out, self.spec.seed_p, self.spec.seed_v, self.spec.n_min)
         self.seeded, self.confirm = st.t_c, [0, 0]
         self.stats["reseed"] += 1
-        self._aim(st)
+        self._learn_aim(st)
         self._new_flight()
         if self.spec.learn:  # the strike's contact for the κ fit (host/retlearn.py: its frames around it)
             trim = None if host is None or host.trim is None else host.trim - (0.0 if host.cal is None else host.cal)
@@ -160,7 +160,7 @@ class Rally(Return):
         self.frames = type(self.frames)(((t, e + Rd @ (z - e), Rd @ C @ Rd.T) for t, z, C in self.frames),
                                         maxlen=self.frames.maxlen)
 
-    def _aim(self, st) -> None:
+    def _learn_aim(self, st) -> None:
         """The landing's bias (host/wallearn.py Aim): strike st's incoming ball (its plan at near range) says where the
         strike before it came down against where that one aimed; the planner aims against the bias from now."""
         prev = self.past[-1] if self.past else None
