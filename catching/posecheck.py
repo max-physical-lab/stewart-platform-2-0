@@ -26,6 +26,7 @@ import json
 import math
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
 
 import numpy as np
 
@@ -162,6 +163,7 @@ def main() -> None:
     with ProcessPoolExecutor(a.j) as ex:
         out = list(ex.map(run, jobs, chunksize=1))
     if a.out:
+        Path(a.out).parent.mkdir(parents=True, exist_ok=True)  # (a 3 h run once died here: tools/run.sh does not create the -o directory)
         with open(a.out, "w") as f:
             json.dump({"trials": out}, f, indent=None if a.actual else 1)  # (--actual: the tracking lists, compact)
     for ball in sorted({o["ball"] for o in out}):
