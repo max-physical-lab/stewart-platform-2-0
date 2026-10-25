@@ -154,6 +154,17 @@ def warm(rig: dict) -> None:
         catch_plan.warm()  # optimisation, so a failure is told, not fatal to the build
     except Exception as e:
         warnings.warn(f"Catch's planner not warmed ({type(e).__name__}: {e}): its first plan compiles", stacklevel=2)
+    try:  # Catch's tick kernels (the shield's projection, the drives' filter: catching/filtered.py warm_kernels): ~120 ms at the first tick
+        from catching.filtered import warm_kernels
+        from catching.machine import assets, wait_z
+        from catching.shield import Shield
+        from catching.slew import frozen
+
+        base = np.asarray(assets()[1]["home"]["pose"], float).copy()
+        base[2] = wait_z()
+        warm_kernels(Shield(base), frozen(RPM_MAX))
+    except Exception as e:
+        warnings.warn(f"Catch's tick kernels not warmed ({type(e).__name__}: {e}): its first tick loads them", stacklevel=2)
     try:  # Return's (returning/plan.py): its rate table (~10 s once per motion space) and kernels
         return_plan.warm()
     except Exception as e:

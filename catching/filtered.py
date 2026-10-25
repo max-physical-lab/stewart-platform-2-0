@@ -41,6 +41,16 @@ def violates(pose: np.ndarray, shield: Shield) -> bool:
     return bool(np.abs(out - pose).max() > 1e-6 or th > cap_at(pose[0], pose[1], pose[2], phi, *shield.env.args()) + 1e-6)
 
 
+def warm_kernels(shield: Shield, slew: tuple[float, float]) -> None:
+    """`Shield.project1` and `guarded` once, on copies of a pose near the shield's safe pose (the live host's build warms them the same way:
+    host/report.py warm; the numba signature is the same for any shield)."""
+    pose = shield.base.copy()
+    shield.project1(pose)
+    args, x, v, o7 = shield.args(), shield.base.copy(), np.zeros(6), np.empty(7)
+    tgt = pose + [0.5, 0.0, 0.5, 0.0, 0.5, 0.0]
+    guarded(tgt, x, v, DT, slew[0], slew[1], *args, shield_work(), slew_work(), o7)  # pyright: ignore[reportCallIssue]  # numba dispatcher
+
+
 class FilteredCatch(SteerCatch):
     AUDIT = False
     OFF_KEEP = KEEP | {"shield", "slew", "sws", "lx", "lv", "t_last", "_g", "shadow", "poses", "kept", "wait"}  # (catching/offtick.py: the tick
@@ -65,6 +75,15 @@ class FilteredCatch(SteerCatch):
         self.kept = 0
         self.stats["rl_tick_s"] = deque(maxlen=20000)
         self.stats["rl_clip_ticks"] = self.stats["rl_slew_ticks"] = self.stats["rl_shield_viol"] = 0
+
+    def warm_tick(self) -> None:
+        """The tick's two kernels, `Shield.project1` and `slew.guarded`, run once on copies (catching/tickwarm.py): they load from numba's
+        cache at their first call, ~120 ms on the first pose() (the host's budget 1.25 ms; later calls 0.14-0.3 ms). The mode's own state
+        (the filter's x, v, the shield's scratch) is not touched."""
+        warm_kernels(self.shield, self.slew)
+
+    def _pull_cap(self):
+        return self.shield.cap_any if self.spec.pull_shield else None
 
     def _shadow(self, host):
         sh = self.shadow

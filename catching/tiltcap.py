@@ -10,7 +10,7 @@ catching/slide.py reach); 0 outside the table. Never more than 8° (the table's 
 in a cell has that cell's term at 0 distance) and g is SLOPE-Lipschitz in x, SLOPE_PHI in φ: continuous where the least
 of the brackets steps (a cliff, a sector border), so a guard that fires moves the tilt by ≤ SLOPE·|Δx| a tick, not by
 the step (0.0006° of input moved a clamp 2° → 0°, ~1600°/s asked of the drives). The same construction as the RL
-shield's: rl/shield*.py reads it from here.
+shield's: catching/shield*.py reads it from here.
 `fit(pose, base)` is the guard: the tilt part (pose − base) scaled down until the pose is within g (level at worst).
 `at_home(base)`: the one place the table does not bound the tilt, the certified home pose itself (home.balance, the
 cone about Balance's pivot: what Balance's own cap is read from).

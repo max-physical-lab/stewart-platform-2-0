@@ -41,6 +41,8 @@ def warm(catch, host) -> None:
         at_home(base)  # (the tick's guard and its clamp: the table read, the bisects and the scaling run once)
         fit(base + [0.0, 0.0, 0.0, 0.0, 20.0, 0.0], base)
         _model()  # (the drive check's dynamics: 75 ms at a trial's first plan, catching/steerdrive.py)
+    if hasattr(catch, "warm_tick"):  # FilteredCatch's tick: the shield's and the drive filter's kernels (catching/filtered.py: ~120 ms at the first pose())
+        catch.warm_tick()
     _freeze()
 
 
