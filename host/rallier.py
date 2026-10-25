@@ -72,7 +72,7 @@ class RallySpec(ReturnSpec):
     aim_learn: bool = True  # the landing's bias learned hit to hit, each strike aimed against it (host/wallearn.py Aim)
     tilt_learn: bool = True  # the camera mount's tilt read off the serve's fall, past a 3σ gate (host/camtilt.py)
     sat_cost: float = SAT_COST  # mm of σ_L per SAT_MS of expected drive saturation past SAT_FREE (rally/plan.py); 0: off
-    hold: float = 0.0  # s: a replan this close to the contact keeps the plan in force's orbit (HOLD_STEPS); 0: off
+    orbit_lock: float = 0.0  # s: a replan this close to the contact keeps the plan in force's orbit (LOCK_STEPS); 0: off
 
 
 RSPEC = RallySpec()
@@ -81,7 +81,7 @@ TRIM_LEAD = 0.35  # s: the trim (spec.level) holds still this long before a stri
 SPIN0 = 1.0  # rad/s: a ball spinning less is the level fit's (host/level.py takes the incoming spin as 0): the serve's
 # (a ball found again after one was lost spins as it does, unknown: never the level's)
 CONNECT = 50.0  # mm: the filter's ball at the contact this close to the strike's: it connects (the plate's 140 mm radius)
-HOLD_STEPS = 1.5  # flight-time grid steps (rally/plan.py SPAN, NT: 31 ms each) a late replan may move the orbit by
+LOCK_STEPS = 1.5  # flight-time grid steps (rally/plan.py SPAN, NT: 31 ms each) a late replan may move the orbit by
 CONFIRM, PHANTOM_MM = 2, 60.0  # frames; mm off the seeded ball past which a frame is not it (a good strike's outcome is
 # off by a few mm in its first 50 ms: the next contact, 0.77 s on, 16 mm rms)
 
@@ -91,7 +91,7 @@ class Rally(RallyLearn, Return):
     # planners the worker may change (their spin) kept the tick's, and the fallback's count sent back with Return's
     OFF_KEEP = Return.OFF_KEEP | {"reseeded", "ew_used", "seeded", "confirm", "wd", "bias", "T0"}
     OFF_LOCAL = ("planner", "dribble")
-    COUNTS = ("fallback", "held")
+    COUNTS = ("fallback", "locked")
     spec: RallySpec  # (Return's, the rally's kinds)
     flight: WallFlight
     planner: RallyPlanner
@@ -121,7 +121,7 @@ class Rally(RallyLearn, Return):
         self.wd = (0.0, spec.wall_prior ** 2)  # the face's offset from the setup's (mm along its normal), variance
         self.flight.d_sigma = spec.wall_prior
         self.confirm: list | None = None  # [consistent, inconsistent] frames of a reseeded flight not yet confirmed
-        self.stats.update({"fallback": 0, "held": 0, "dribbles": 0, "reseed": 0, "ew": [], "wall": [], "unseeded": 0,
+        self.stats.update({"fallback": 0, "locked": 0, "dribbles": 0, "reseed": 0, "ew": [], "wall": [], "unseeded": 0,
                            "phantom": 0, "bias": []})  # (fallback: dribbles planned)
 
     def pose(self, t: float, host) -> np.ndarray:
@@ -206,11 +206,12 @@ class Rally(RallyLearn, Return):
             self.planner.spin = self.dribble.spin = est["spin"]
         failed = self.stats["failed"]
         before = self.pending
-        same = before is not None and self.phase == self.flight.resets  # (a replan of the flight's own plan in force)
+        old = before[2] if before is not None else self.strike
+        same = old is not None and self.phase == self.flight.resets  # (a replan of this flight's own plan in force)
         super()._plan(now)
-        if same and self.pending is not before and self.pending is not None and self._holds(before[2], self.pending[2], now):
+        if same and self.pending is not before and self.pending is not None and self._locks(old, self.pending[2], now):
             self.pending = before  # (kept: the new plan's orbit is not the one in force's, so late the plate cannot follow)
-            self.stats["held"] += 1
+            self.stats["locked"] += 1
             return
         if self.pending is not before and self.pending is not None:
             self.pending[2].kind = "rally"  # pyright: ignore[reportAttributeAccessIssue]
@@ -232,14 +233,14 @@ class Rally(RallyLearn, Return):
             self.pending[2].kind = "dribble"  # pyright: ignore[reportAttributeAccessIssue]
             self.stats["fallback"] = self.stats.get("fallback", 0) + 1  # (off the tick: the worker's own counts, COUNTS)
 
-    def _holds(self, old, new, now: float) -> bool:
-        """A replan inside `hold` s of the contact whose flight time (the orbit's height) is more than HOLD_STEPS grid
+    def _locks(self, old, new, now: float) -> bool:
+        """A replan inside `orbit_lock` s of the contact whose flight time (the orbit's height) is more than LOCK_STEPS grid
         steps off the plan in force's is not taken (docs/rally.md §4.9: the last replans, the plate half way through its
         prep and ~45 ms left, find only the lowest orbit feasible; the next hit then climbs back at 835 mm/s)."""
-        if not self.spec.hold or old.t_c - now > self.spec.hold or getattr(old, "kind", "rally") != "rally":
+        if not self.spec.orbit_lock or old.t_c - now > self.spec.orbit_lock or getattr(old, "kind", "rally") != "rally":
             return False
         step = float(self.planner.tfs[1] - self.planner.tfs[0])
-        return abs(new.tf - old.tf) > HOLD_STEPS * step + 1e-9
+        return abs(new.tf - old.tf) > LOCK_STEPS * step + 1e-9
 
     def may_trim(self) -> bool:
         """Return moves its trim only while waiting for a still ball; a rally never waits: between a strike's window
