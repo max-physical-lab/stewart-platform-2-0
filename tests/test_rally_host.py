@@ -191,3 +191,15 @@ def test_a_noisy_state_past_the_face_bounces(cam):
     x[1] = face + 30.0  # in front of it: crosses in ~15 ms, found by the crossing's Newton steps
     out, _, _, _ = f._propagate(x, np.eye(6), 0.0, 0.03, 0, False)
     assert out[4] > 0 and abs(f._crossed[0] - 0.015) < 1e-3
+
+
+def test_paths_are_trimmed_in_place():
+    from host.rallier import _trim
+
+    p = Path(0.0, 0.0)
+    for k in range(1, 400):
+        p.to(0.01 * k, (float(k % 7), 0.0, 0.0))
+    held = p  # (a strike holding the same Path object)
+    at = p.at(3.5)
+    _trim((p,), 3.0)
+    assert held.segs is p.segs and len(p.segs) < 120 and p.segs[0].t1 >= 3.0 and p.at(3.5) == at

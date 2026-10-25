@@ -66,12 +66,23 @@ class RallySpec(ReturnSpec):
 
 
 RSPEC = RallySpec()
+KEEP_S = 2.0  # s of the plate's path history kept (the κ and level fits read it SPAN ≈ 0.3 s back)
 TRIM_LEAD = 0.35  # s: the trim (spec.level) holds still this long before a strike's contact and through its window
 SPIN0 = 1.0  # rad/s: a ball spinning less is the level fit's (host/level.py takes the incoming spin as 0): the serve's
 # (a ball found again after one was lost spins as it does, unknown: never the level's)
 CONNECT = 50.0  # mm: the filter's ball at the contact this close to the strike's: it connects (the plate's 140 mm radius)
 CONFIRM, PHANTOM_MM = 2, 60.0  # frames; mm off the seeded ball past which a frame is not it (a good strike's outcome is
 # off by a few mm in its first 50 ms: the next contact, 0.77 s on, 16 mm rms)
+
+
+def _trim(paths, cut: float) -> None:
+    """The paths' segments ending before `cut` (s) dropped, in place (the strike holding the same Path objects sees it):
+    a path keeps every segment since it was made (catching/oracle.py path_until) and a rally never starts it over, so
+    the plan call's pickle on the tick thread grew with every hit (model, 12 rallies: tick p99 2.7–3.3 ms by 250–300
+    hits, against 0.33 ms at 10). The Seg objects are shared and never changed (catching/traj.py)."""
+    for p in paths or ():
+        keep = [g for g in p.segs if g.t1 >= cut]
+        p.segs = keep or p.segs[-1:]
 
 
 def _share(a, b) -> None:
@@ -129,8 +140,10 @@ class Rally(Return):
     def pose(self, t: float, host) -> np.ndarray:
         n = self.struck
         out = super().pose(t, host)
-        if self.struck > n and getattr(self.past[-1], "kind", "rally") == "dribble":
-            self.stats["dribbles"] += 1  # (executed)
+        if self.struck > n:
+            self.stats["dribbles"] += getattr(self.past[-1], "kind", "rally") == "dribble"  # (executed)
+            for paths in (self.paths, self.pending[1] if self.pending else None):
+                _trim(paths, t - KEEP_S)
         st = self.strike
         if st is not None and st is not self.reseeded and t >= st.t_c + self.spec.reseed:
             self._reseed(st, host)
