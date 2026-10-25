@@ -40,7 +40,7 @@ class WallFlight(Flight):
         self.spin = np.zeros(3)
         self.lift, self.cl = False, lift_c(ball)  # the Magnus lift of the hint `spin` in the model (host/wallkernel.py)
         self.adapt, self.inflated = False, 0  # (`_prior`)
-        self.tilt, self.tilt_learn, self.tilt_prior = np.zeros(3), False, np.radians(1.0)  # the mount's turn (rad)
+        self.tilt, self.tilt_learn, self.tilt_prior = np.zeros(3), False, np.radians(0.5)  # the mount's turn (rad)
         self.tilt_cov: np.ndarray | None = None
         self._serve: list = []  # the serve's frames, uncorrected (host/camtilt.py)
         self.on_turn = None  # called with the rotation a new tilt puts on what was measured before it
@@ -140,6 +140,8 @@ class WallFlight(Flight):
         super().frame(f, R)
         if self.noise is not None and f.px is not None and f.d_px is not None and f.d_px > 0:
             self.noise.frame(f.t, f.px, f.d_px, (self.resets, self.walls, self.bounces, self.landed))
+        if f.px is not None and f.d_px is not None and f.d_px > 0:
+            self._learn_tilt(f.t, f.px, f.d_px, R)
 
     def _measure(self, px, d_px, R) -> tuple[np.ndarray, np.ndarray]:
         """Flight's, its noise the learned one (`noise`), turned back by the mount's tilt (`tilt`) about the eye."""
@@ -156,15 +158,20 @@ class WallFlight(Flight):
         Rt = camtilt.rot(-self.tilt)
         return self.cam.eye + Rt @ (point - self.cam.eye), Rt @ Rm @ Rt.T
 
-    def _learn_tilt(self, t: float, z: np.ndarray, Rm: np.ndarray) -> None:
-        """The serve's frames (the first flight, before any bounce: a still ball let go) refit every EVERY frames."""
+    def _learn_tilt(self, t: float, px, d_px: float, R) -> None:
+        """The serve's frames (the first flight, before any bounce or reseed: a still ball let go), refit every EVERY
+        frames, each frame's point and covariance made again with the frame noise learned by then (an honest weight:
+        the prior's 0.6 px at a 2 px camera put the fit's σ at half its spread)."""
         if not self.tilt_learn or self.resets != 0 or self.bounces or self.landed or self.spin_known:
             return
-        Rt = camtilt.rot(self.tilt)
-        self._serve.append((t, self.cam.eye + Rt @ (z - self.cam.eye), Rt @ Rm @ Rt.T))
+        self._serve.append((t, px, d_px, R))
         k = len(self._serve)
         if k >= camtilt.N_MIN and k % camtilt.EVERY == 0:
-            tt, zz, RR = zip(*self._serve)
+            tilt, self.tilt = self.tilt, np.zeros(3)
+            try:
+                tt, zz, RR = zip(*((t, *self._measure(p, d, Rb)) for t, p, d, Rb in self._serve))
+            finally:
+                self.tilt = tilt
             new, self.tilt_cov = camtilt.fit(tt, np.array(zz), np.array(RR), self.c, self.tilt_prior)
             self.set_tilt(new)
 
@@ -197,7 +204,6 @@ class WallFlight(Flight):
     def _apply_point(self, t: float, z: np.ndarray, Rm: np.ndarray) -> None:
         self._crossed = None
         super()._apply_point(t, z, Rm)
-        self._learn_tilt(t, z, Rm)
         if self._crossed is not None:
             self.walls += 1
             self.wall_at = self._crossed[:2]
