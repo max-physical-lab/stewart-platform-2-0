@@ -64,7 +64,7 @@ mech/（Python）
 | 關節軸與 RUS 幾何 | `twin/rig.py`（從 CAD 量測） | 不要在 JS 裡手寫任何幾何常數 |
 | 運動學 | 主機 `space/ik.py`、`space/platform.py`（IK、分支追蹤）；頁面 `web/shared/kin/`（只有 FK） | IK 的性質（閉合、連續、分支依名稱、失敗回滾）`tests/test_space_platform.py`；頁面只由關節向量畫（`tests/test_web_fk.py` 對 Python 的 Placement，1e-9；ghost 由姿態擺的頂板與頂座對主機 IK 解的，1e-9） |
 | 物理模型 | `twin/mjcf.py`（拓撲、伺服、阻尼）、`twin/mass.py`、`twin/proxies.py`（接觸代理） | `stewart.xml` 是生成物；`tests/test_mjcf.py` 用主機 IK（conftest `platform_ik`）驗證 |
-| 主機 | `host/`：唯一的控制器（模式 → 可達性檢查 → IK → 曲柄角），經 `machine.py` 的 USB 介面驅動模擬機器（`SimMachine`：plant 上的韌體）或實機 STM32 | `tests/test_host.py`；docs/simulation.md「主機」 |
+| 主機 | `host/`：唯一的控制器（模式 → 可達性檢查 → IK → 曲柄角），經 `machine.py` 的 USB 介面驅動模擬機器（`SimMachine`：plant 上的韌體）或實機 STM32（`realmachine.py`，線上格式 `wire.py`；沒有硬體時接 `emulator.py`，見「實機與模擬機」）| `tests/test_host.py`；`tests/test_wire.py`、`test_realmachine.py`、`test_real_emu.py`；docs/simulation.md「主機」 |
 | 球平衡 plant | `balance/`（`plant.py` 把 `stewart.xml` 換上擬合伺服、反射慣量與球；`kin.py` 是 IK 曲柄解的、`servo.py`、`params.py` 是原 web/sim 的 Python 移植） | `tests/test_balance_parts.py` 逐件比對（伺服對凍結的 JS、IK 對 `space/platform.py`、驅動與質量對 `mech/model.py`）；`balance/validate.py` 與剛體模型（`mech/rigid.py`）對照平台運動、與解析解對照球（docs/simulation.md 末節） |
 | 球的量測與估測 | `balance/camera.py`（針孔 + 壓克力側移，與 `twin/camera.py` 同一套 rig.json `camera`）、`sensor.py`、`estimator.py`、`loop.py` | `tests/test_balance_sensing.py`；`balance/sensing.py` 開迴路對真值（docs/simulation.md「相機與估測」） |
 | 球平衡控制 | `balance/control.py`（積分器鏈 LQR，傾斜繞「不拋球」的支點）、`scenarios.py`（擾動、指標）、`montecarlo.py` | `tests/test_balance_control.py`；docs/simulation.md「平衡器」 |
@@ -221,6 +221,28 @@ agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所
 - 視角：OrbitControls（`change` 時 render，沒有 rAF 迴圈）；右下角視角方塊（`viewcube.js`，CAD 慣例；純 DOM／CSS 3D，不開第二個 WebGL context，只在 `change` 時重畫）：點面、邊或角轉到那個方向（320 ms 緩動、走短邊；減少動態時直接跳；目標點與距離不變，所以對準碰撞點後可以換方向看），拖曳環繞，⌂ 回起始視角並取消平移；Tab 聚焦後方向鍵在同樣 26 個視角間走（左右繞垂直軸 45°，正上／正下時 90°；上下換一圈；連按從轉向的終點接著走，按住不放則每轉完一次走一步），Home 回起始視角。方塊在邊長 √3 倍的方框內轉，任何視角都不超出（右欄底部停在方框上方）；只有面與 ⌂ 接受指標，四周點穿到場景；面的中間格最大（1:2:1，桌面 31 px、手機 25 px）。面對應舊預設：FRONT −Y（az −90）、RIGHT +X（舊 side）、TOP +Z（front 在下方，el 89.9）；正上／正下時保留最接近目前方位（90° 的倍數）的那一面：從上看它在畫面下方，從下看在上方。旁邊的 x/y/z 三軸標出世界座標。純函式（面的方向、矩陣、方向鍵的下一個視角）由 `tests/viewcube.test.mjs` 驗證。
 - 主題：頂部列的 Dark 切換深淺色；選到與系統相同時改回跟隨系統。全頁英文、只用一種字體 JetBrains Mono（圖表 canvas 的軸也是），CDN 釘版本。
 - 點零件（`pick.js`）：拖曳不算點擊、半透明／隱藏的零件點穿；卡片列出 catalog 名稱、id、體積，零件發光；Isolate 經由 Show 只留這個零件（Show all 還原）。
+
+## 實機與模擬機（`--machine`）
+
+主機只認 `host/machine.py` 的 `Machine`（`send(q, t)`、`status()`、`power(action)`）。三種實作，換的是這條線，不是主機：
+
+| `--machine` | 實作 | 用途 |
+|---|---|---|
+| `sim`（預設） | `SimMachine`：Python 韌體 + MuJoCo plant，經 `host/usb.py` 的模擬 USB（延遲、遲到、掉幀、tick 抖動），頁面用的 `host/live.py` 牽它 | 所有研究、頁面 |
+| `real:<device>` | `RealMachine`（`host/realmachine.py`）：同樣三個呼叫，寫到一個真的串列／CDC 裝置（pyserial），讀 G474 的 STATUS | 實機 |
+| `emu` | 同一個 `RealMachine`，接到子行程 `host/emulator.py` 的 pty：pty 另一端是「Python 韌體 + plant」說著 G474 的 USB 協定 | 沒有硬體時把實機路徑從頭測到尾 |
+
+**線上格式只有一份**：`host/wire.py`（COBS 分幀 + CRC-16、小端；TARGET／POWER／CONFIG 向下，STATUS／REPLY 向上；格式寫在檔頭）。`host/usb.py` 的模擬連線傳的是 Python 物件（一列曲柄角加主機標籤、一個 `Status`），wire 把**同樣兩個內容**變成位元組（角度 float32、時間 int64 µs），沒有另一套語意；`tests/test_wire_sim.py` 證明主機經過 wire 的軌跡與經過物件的相差 < 0.1 個編碼器計數。`Status` 搬到 `host/status.py`（`machine.py` 重新匯出，行為不變），讓 wire 與校正檔不必載入模擬器。
+
+**主機端時間**：`host/realrun.py` 的 `RealRunner` 在牆鐘上跑 800 Hz（睡到前 0.3 ms，再 `sleep(0)` 讓出 GIL；落後一整個週期就重排程，不補送），tick 時間就是 TARGET 的標籤（與模擬連線同義：G474 的 playout 照標籤播，g474-delivery §2）；每個 tick 的遲到量留下來（`jitter()`）。`Clock`（`host/linkio.py`）可縮放：emu 用 `scale` < 1 讓同樣的牆鐘秒是較少的連線秒，忙碌的電腦也跟得上；實機恆為 1。
+
+**連線監督與安全停機**（`RealMachine`，對照 controller-g474 §5–6：PC 靜默 250 ms G474 自己 fault 並保持）：STATUS 每 1.25 ms 一個；`link_timeout`（50 ms）沒有 STATUS、讀寫錯誤、串流無法解析 = **斷線**。斷線時主機 (1) 若管子還能寫就送 `stop`（F7：煞停並保持力矩；**絕不 `release`**，那會讓平台掉下去，lessons-from-1.0 D），(2) 立刻回報 `state=fault, fault="link lost: …"`，所以 `Host` 不再驅動、改跟編碼器（host/host.py），(3) 關管子並以退避（0.25→2 s）重連，(4) **絕不自己 enable**：重連後看到的是 `stopped`／`fault`／`off`（短斷線時仍 `on`，則主機在轉入 on 時 Hold 測得姿態，host/host.py），Enable 是操作員的。G474 回報的 config CRC 不是我們的（重開機）→ 重送 CONFIG，期間回報 fault。`power()` 等 G474 的 REPLY，被拒是和模擬機一樣的 `ValueError`，沒回應是 `LinkError`。所有事件（connect、config、firmware、state、power/reply、lost、stop、reconnect…）進 `EventLog`（記憶體環 + 可選 JSONL，lessons E：不過濾）。
+
+**校正閘**（`host/calib.py`、`host/machsel.py`）：`real:` 沒有合法的 `calibration.json`（預設 `design/out/calibration.json`，`SP2_CALIBRATION` 可改）就拒絕啟動，訊息點名要做的 bring-up 步驟（§1 腿對照與方向、§1.1 圈數、§2 零位誤差）。檔案欄位：`legmap`（每腿的 CAN 位址）、`sign`（±1）、`turns`（整圈數）、`zero`（編碼器零位誤差，曲柄 rad）；前三者每次連線以 CONFIG 送給 G474（它回報持有的 CRC，不符不驅動），`zero` 進 `Host.cal`。`emu` 的接線與 plant 相同（identity，`calib.IDENTITY`），不需要檔案。
+
+**emulator**（`host/emulator.py`）：子行程建好機器（預設冷：躺在擋塊上、booting → off，`--booted`：on 在 pose 0），在 pty 上說 wire，plant 時間 = 牆鐘 × `timescale` + 起點，TARGET 帶標籤進 `SimMachine.send`（韌體的 playout 吸收兩個時鐘的原點差，如同吸收晶振差），每個 F5 tick 送一個 STATUS。不建模：USB 匯流排的延遲／抖動／掉幀（那是 `host/usb.py` 的）、CAN 故障、與 plant 不同的接線。故障注入用訊號：SIGUSR1 靜音上行、SIGUSR2 聾掉下行。
+
+**入口**：`uv run python -m host.server [port] [addr] --machine emu|real:<dev>` 或 `uv run python -m host.realsession --machine …`：`host/realsession.py` 的 headless 工作階段（主控台：`status`、`power …`、`mode hold|balance`、`wait`、`quit`）。**頁面（control.html）目前只接 `sim`**：`host/live.py` 的 session 建在 plant 上（`sim` 區塊、球、相機），實機沒有這些；實機的頁面 session（只送 `host` 區塊）是下一步，需要相機管線進來。Balance 在實機工作階段沒有球（相機是另一條管線），所以只是繞 home 的調平。
 
 ## 主機的存取
 

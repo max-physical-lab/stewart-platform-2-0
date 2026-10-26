@@ -111,6 +111,7 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 ```
 
 - PC 的幀斷了（USB 逾時）：F5 照送最後的目標（保持），逾時過久 → fault；不要讓 0x98 心跳跟著停。
+- **線上格式**（USB CDC 的位元組流）：`host/wire.py` 檔頭是規格，主機（`host/realmachine.py`）、模擬的 G474（`host/emulator.py`）與韌體（`firmware/g474`）共用同一份：COBS 分幀 + CRC-16；向下 TARGET（主機標籤 int64 µs + 6×float32 曲柄角）、POWER（enable/release/stop/clear，回 REPLY：拒絕的理由）、CONFIG（每腿 CAN 位址、方向、圈數：`host/calib.py`）；向上每個 F5 timer tick 一個 STATUS（序號、狀態、驅動狀態、fault 文字、韌體原始碼 hash、config CRC、`now`/`off`、六個讀數的時間戳與曲柄角）。PC 這邊斷線時的行為（`stop`，不 `release`）見 architecture.md「實機與模擬機」。
 
 - 讀取跟控制解耦（A7）；檔位：ACTIVE 800 Hz／SETTLED 50 Hz／IDLE 10 Hz F5 + 讀取（≥10 Hz 才餵得到 0x98 的 300 ms）。
 - 控制 task 不准 busy-wait（lesson E）。
