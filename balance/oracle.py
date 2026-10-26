@@ -20,6 +20,9 @@ from pathlib import Path
 
 import numpy as np
 
+from dataclasses import replace
+
+from .control import overrides
 from .estimator import BallKF
 
 _plant: dict = {"p": None, "on": False}
@@ -38,11 +41,12 @@ class OracleKF(BallKF):
         return {**s, "pos": b["pos"][:2].copy(), "vel": b["vel"][:2].copy(), "bias": load}
 
 
-def install(est: str) -> None:
+def install(est: str, cam: str = "") -> None:
     """In this process, Balance reads `est` (kf: as shipped; truth: the plant's ball) — the plant of every Live and Trial built after."""
     from host import live, modes
-    from . import loop
+    from . import loop, sensor
     _plant["on"] = est == "truth"
+    _plant["cam"] = overrides(cam)  # CameraSpec fields of every Live's camera (Trial's carry their own: montecarlo --latency/--noise)
     if _plant.get("hooked"):
         return
     _plant["hooked"] = True
@@ -57,14 +61,20 @@ def install(est: str) -> None:
         post(self)
         _plant["p"] = self.plant
 
+    drawn = sensor.Sensor.drawn.__func__
+
+    def drawn_cam(cls, plant, rng, spec=None):
+        return drawn(cls, plant, rng, replace(sensor.CameraSpec() if spec is None else spec, **_plant["cam"]))
+
+    sensor.Sensor.drawn = classmethod(drawn_cam)  # pyright: ignore[reportAttributeAccessIssue]
     live.Live.__init__ = live_init  # pyright: ignore[reportAttributeAccessIssue]
     loop.Trial.__post_init__ = trial_post  # pyright: ignore[reportAttributeAccessIssue]
 
 
-def _init(est: str, ctl: str, kf: str) -> None:
+def _init(est: str, ctl: str, kf: str, cam: str = "") -> None:
     from host import limits as L
     from . import montecarlo as M
-    install(est)
+    install(est, cam)
     L._init({}, ctl, kf, "golf", "lagged")
     M._init(ctl, kf)
 
@@ -95,6 +105,7 @@ def main() -> None:
     ap.add_argument("--est", default="kf", choices=("kf", "truth"))
     ap.add_argument("--ctl", default="")
     ap.add_argument("--kf", default="")
+    ap.add_argument("--cam", default="", help="CameraSpec fields of the live camera (sens, case), k=v,k=v: noise_px=0,latency=0.03")
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--freq", default="0.5,1,2,4,8")
     ap.add_argument("-n", type=int, default=200)
@@ -103,7 +114,7 @@ def main() -> None:
     ap.add_argument("-j", type=int, default=4)
     ap.add_argument("-o", "--out", type=Path, default=None)
     a = ap.parse_args()
-    with ProcessPoolExecutor(a.j, initializer=_init, initargs=(a.est, a.ctl, a.kf)) as ex:
+    with ProcessPoolExecutor(a.j, initializer=_init, initargs=(a.est, a.ctl, a.kf, a.cam)) as ex:
         if a.what == "sens":
             jobs = [(float(f), s) for f in a.freq.split(",") for s in range(1, a.seeds + 1)]
             rows = list(ex.map(_sens, jobs))
