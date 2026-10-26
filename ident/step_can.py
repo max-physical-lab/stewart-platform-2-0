@@ -107,7 +107,7 @@ def record_h5(ctx: Ctx) -> None:
         run.machine.power("enable")
         run.advance(p.t + 0.2)
         start = host.setpoint.copy()
-        target = HOME + np.r_[rng.uniform(-8, 8, 2), rng.uniform(-6, 6), rng.uniform(-2, 2, 2), 0.0]  # a hand's repeat of "home"
+        target = HOME + np.r_[rng.uniform(-3, 3, 2), rng.uniform(-2, 2), rng.uniform(-0.5, 0.5, 2), 0.0]  # a repeat of "home" to a few mm
         host.mode = Follow(lambda s, a=start, b=target: a + (b - a) * smoothstep(s / 1.5), 1.5)  # pyright: ignore[reportAttributeAccessIssue]
         run.advance(p.t + 2.2)
         home.append(np.degrees(run.machine.status().q))
