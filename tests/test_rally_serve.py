@@ -110,20 +110,25 @@ def test_the_change_point_of_a_hold_then_a_slide_is_the_slide_and_a_ball_moving_
     assert restfit.motion_onset(t[:3], pts(fall)[:3], R[:3], G_MM) == 0  # (too few frames: all of them)
 
 
-def test_the_noise_is_estimated_from_the_fourth_sample_and_the_prior_fades_out():
-    """2 px against a guess of 0.6: not ready before 4 samples (frame 8), then the median's, shrunk toward the guess by k/(k + K0): the
-    pixel's 1.7–2.2 and the diameter's ~3.3 within 40 % by frame 16; the full window (40 samples) is the median's alone."""
-    rng = np.random.default_rng(1)
-    nz = Noise((0.6, 0.6))
-    key = (0, 0, 0, False)
-    est = {}
+def test_the_noise_is_ready_when_both_its_channels_are_and_the_nis_waits_for_it(cam):
+    """The pixel's samples come two a frame, the diameter's one: ready on the pixel's alone it came ~20 frames in with the diameter's
+    still the host's guess (0.6 px against 3.3 at 2 px), and the NIS read every frame far off, grew P ×10 and swung a serve's v_z
+    by ±500 mm/s just before its strike was planned. Ready now when the diameter's 40 are in; a serve's fall (~42 frames
+    at 120 fps) at 2 px inflates nothing before that."""
+    rng, nz, key = np.random.default_rng(1), Noise((0.6, 0.6)), (0, 0, 0, False)
+    ready = []
     for k in range(60):
         nz.frame(k / 120, 400.0 + rng.normal(0, 2.0, 2) + [0.0, 0.5 * k], 60.0 + rng.normal(0, 3.3), key)
-        est[k + 1] = (nz.ready, nz.full, nz.px, nz.d_px)
-    assert not est[7][0] and est[9][0]
-    assert not est[40][1] and est[50][1]
-    assert abs(est[16][2] / 2.0 - 1) < 0.5 and abs(est[16][3] / 3.3 - 1) < 0.5, est[16]
-    assert abs(est[58][2] / 2.0 - 1) < 0.3 and abs(est[58][3] / 3.3 - 1) < 0.3, est[58]
+        ready.append((len(nz.s_px), len(nz.s_d), nz.ready))
+    first = next(i for i, r in enumerate(ready) if r[2])
+    assert ready[first - 1][0] >= nz.n_min > ready[first - 1][1]  # (the pixel's were there, the diameter's not)
+    assert first >= 40
+    f = flight(cam)
+    f.noise = Noise((0.6, 0.6))
+    start = cam.center + [10.0, -5.0, cam.plate_top + 600.0]
+    for k, (fm, _) in enumerate(noisy(cam, lambda t, t0: start + [0, 0, -0.5 * G_MM * t * t], 40, 3, 2.0)):
+        f.frame(fm, np.eye(3))
+    assert f.inflated == 0 and not f.noise.ready
 
 
 def test_a_frame_the_rest_cannot_invert_leaves_the_filter_on_its_own_not_stuck_at_rest(cam):

@@ -13,11 +13,9 @@ planner is told (`at()`: "rest") and plans nothing from it (host/returner.py `_p
   frames after j are applied to it in order (a replay: ~REST_N … 20 propagations once);
 - the frames leave the gate of one point (χ² of the last WINDOW frames about their weighted mean, 3 dof each, past
   its 5σ point × MARGIN): a ball found moving, or moved; the filter restarts at the change point of "still, then moving"
-  (host/restfit.py: a ball seen already falling restarts on its first frame, a hand's slide or a toss on its own onset
-  — not on the stationary frames before it, which flown through the model's gravity read a slide at 300 mm/s as
-  v_z ≈ −1300 mm/s with σ_vz 70, the planner's gate passed) with v = 0 ± the spec's v0, and the frames after it are replayed.
-Both exits wait for the noise learner's first estimate (host/wallearn.py: 4 samples, frame 8) and restart and replay on the noise as
-far as it is known then, not on the host's guess (3–6× too small at 2 px) the frames were first weighed with.
+  (host/restfit.py: a ball seen already falling restarts on the window's first frame as any first sighting, a hand's slide or a
+  toss on its own onset — not on the stationary frames before it, which flown through the model's gravity read a slide at
+  300 mm/s as v_z ≈ −1300 mm/s with σ_vz 70, the planner's gate passed) with v = 0 ± the spec's v0, and the frames after it are replayed.
 A restart after either is the filter of host/flight.py from there on. The state never comes back (a flight rests only
 at its start). It is not kept with the late-observation log (`keep`: the rally has none): off when there is one.
 
@@ -36,9 +34,6 @@ from .fallonset import fall_onset
 from .restfit import motion_onset
 
 REST_N = 8  # frames after the onset the statistic needs (host/fallonset.py)
-EXIT_NEEDS_NOISE = True  # (experiment switches: docs/rally.md §4.12)
-HONEST_REPLAY = True
-REST_CHI2 = 30.0  # the fall's Δχ² to leave the rest by it (host/fallonset.py's, on the frames' own noise: docs/rally.md §4.12)
 WINDOW = 24  # frames the rest's mean and gate use (0.2 s at 120 fps)
 BUF = 64  # frames kept: the onset is searched in them (a fall is found ~12 frames after it began)
 REST_V = 300.0  # mm/s: σ of the velocity a fall starts with (a dropped ball 0; a hand's opening a little)
@@ -79,7 +74,6 @@ class Rest:
     _log: Any
     _cand: Any
     _rk: int  # frames kept
-    _rstamp: tuple | None  # the noise (σ_px, σ_d, scale) the frames kept are weighed with
 
     if TYPE_CHECKING:
         def reset(self) -> None: ...
@@ -92,77 +86,49 @@ class Rest:
     def _rest_ok(self) -> bool:
         """Any restart of the flight begins it, if allowed: the serve's first sighting, but also a ball found again after the
         filter forgot it (unseen past `lost`) — a rally's, mid-air: its frames leave the gate within a few frames and the filter
-        restarts on the first of them (a change point at the window's start) — and no late-observation log. (The spin hint
-        is not consulted: a strike's reseed is not a restart, `reseed` clears the state.)"""
+        restarts on the change point (the window's first frame) — and no late-observation log. (A strike's reseed is not a
+        restart: it clears the state.)"""
         return self.rest_on and self._log is None
 
     def _rest_begin(self, t: float, z: np.ndarray, Rm: np.ndarray) -> bool:
         """The first sighting's rest; False (the filter takes the frame as any first one, traced) where its covariance cannot be
-        inverted."""
+        inverted — it would leave the rest on with no state."""
         if self.x is not None:
             self.reset()  # (forgotten: start over at this sighting, as Flight does)
         if getattr(self, "_rt", None) is None:
             self._rt, self._rz = np.empty(BUF), np.empty((BUF, 3))
-            self._rA, self._rB = np.empty((BUF, 3, 3)), np.empty((BUF, 3, 3))
             self._rR, self._rI, self._rs = np.empty((BUF, 3, 3)), np.empty((BUF, 3, 3)), np.empty(BUF)
             self.rest_stats = {"begin": 0, "fall": 0, "moved": 0, "fault": 0}
-        self.rest, self._rk, self._rstamp = True, 0, None
+        self.rest, self._rk = True, 0
         self.n, self.n_flight, self.t, self.seen = 1, 1, t, t
         try:
             self._rest_take(t, z, Rm)
             self._rest_set(*self._rest_mean()[:2])
         except ERRORS as e:
             self.faults.append((t, f"rest: {type(e).__name__}: {e}"))
-            self.rest_stats["fault"] += 1
             self.rest, self._rk = False, 0
+            self.rest_stats["fault"] += 1
             return False
         self.rest_stats["begin"] += 1
         return True
 
-    def _rest_noise(self) -> tuple[float, float, float]:
-        """(σ_px, σ_d, scale) the frames are weighed with in the rest's own statistics (the mean, the gate, the fall's): the
-        learned noise once it has its full window (`Noise.full`) at scale 1, until then the host's guess (FlightSpec px,
-        d_px) × UNLEARNED — the exits are as sensitive as they have been, whatever the camera. (The filter after them is
-        weighed on what is known: `_rest_honest`.)"""
+    def _rest_scale(self) -> float:
+        """1 once the frame noise is learned (both its pixel and diameter parts), else UNLEARNED."""
         nz = self.noise
-        if nz is not None and nz.full:
-            return nz.px, nz.d_px, 1.0
-        return self.spec.px, self.spec.d_px, UNLEARNED
-
-    def _rest_honest(self, a: int, b: int) -> np.ndarray:
-        """The frames a..b−1's covariances on the noise as far as it is known now (the learned estimate from its 4th sample on,
-        shrunk toward the guess: host/wallearn.py `Noise`), at scale 1: what the filter restarts and replays them with."""
-        nz = self.noise
-        sp, sd = (nz.px, nz.d_px) if nz is not None and nz.ready else (self.spec.px, self.spec.d_px)
-        return sp * sp * self._rA[a:b] + sd * sd * self._rB[a:b]
+        return 1.0 if nz is not None and nz.ready else UNLEARNED
 
     def _rest_take(self, t: float, z: np.ndarray, Rm: np.ndarray) -> None:
-        """A frame kept with the parts of its covariance (R = σ_px²·A + σ_d²·B): the frames kept are re-weighed whenever the noise
-        learned moves, so the fall is looked for, and the filter restarted, on what the camera's noise has since turned out to be."""
         if self._rk >= BUF:
-            for a in (self._rt, self._rz, self._rA, self._rB, self._rR, self._rI, self._rs):
+            for a in (self._rt, self._rz, self._rR, self._rI, self._rs):
                 a[:-1] = a[1:]
             self._rk -= 1
-        k, parts = self._rk, getattr(self, "_parts", None)
-        sp, sd, c = stamp = self._rest_noise()
-        if parts is None:  # (a frame no `_measure` made: its covariance as given, whatever the noise)
-            parts = (Rm / (sp * sp), np.zeros((3, 3)))
-        self._rt[k], self._rz[k], self._rA[k], self._rB[k] = t, z, parts[0], parts[1]
-        if stamp != getattr(self, "_rstamp", None):
-            m = k + 1
-            self._rR[:m] = sp * sp * self._rA[:m] + sd * sd * self._rB[:m]
-            self._rs[:m] = c
-            self._rI[:m] = np.linalg.inv(self._rR[:m]) / c
-            self._rstamp = stamp
-        else:
-            self._rR[k] = sp * sp * self._rA[k] + sd * sd * self._rB[k]
-            self._rs[k] = c
-            self._rI[k] = np.linalg.inv(self._rR[k]) / c
+        k, c = self._rk, self._rest_scale()
+        self._rt[k], self._rz[k], self._rR[k], self._rs[k], self._rI[k] = t, z, Rm, c, np.linalg.inv(Rm) / c
         self._rk = k + 1
 
     def _rest_mean(self, b: int | None = None) -> tuple[np.ndarray, np.ndarray, float, int]:
         """The weighted mean of the frames a..b (the last WINDOW up to b, default the latest), its covariance, the χ² of
-        the frames about it and its dof (the frames' covariances as weighed now: `_rest_noise`)."""
+        the frames about it and its dof (the frames' covariances as kept: scaled by `_rest_scale` when they came)."""
         b = self._rk if b is None else b
         a = max(0, b - WINDOW)
         Ri, zs = self._rI[a:b], self._rz[a:b]
@@ -182,13 +148,10 @@ class Rest:
         try:
             self._rest_take(t, z, Rm)
             mu, P, chi2, dof = self._rest_mean()
-            if EXIT_NEEDS_NOISE and self.noise is not None and not self.noise.ready:
-                self._rest_set(mu, P)  # (no noise estimate yet — the first 8 frames: no scale to tell a fall or a move by, 2 px read a gate at 3 frames)
-                return
             k = self._rk
             j = None
             if k > REST_N:
-                j = fall_onset(self._rt[:k], self._rz[:k, 2], self._rR[:k, 2, 2] * self._rs[:k], REST_N, REST_CHI2)
+                j = fall_onset(self._rt[:k], self._rz[:k, 2], self._rR[:k, 2, 2] * self._rs[:k], REST_N)
             moved = dof > 0 and chi2 > gate(dof)
         except ERRORS as e:  # (a covariance the frames could not invert: the filter takes over, traced)
             self.faults.append((t, f"rest: {type(e).__name__}: {e}"))
@@ -201,26 +164,22 @@ class Rest:
         self._rest_leave(j)
 
     def _rest_leave(self, j: int | None) -> None:
-        """The way out: the filter restarted at frame s on the noise as it is known (`_rest_honest`) — a fall's onset j (the
-        rest's mean, v = 0 ± REST_V) or the gate's change point (`restfit.motion_onset`: that frame, v = 0 ± v0) — and the
-        frames after it applied in order."""
+        """The way out: the filter restarted at frame s — a fall's onset j (the rest's mean, v = 0 ± REST_V) or the gate's
+        change point (`restfit.motion_onset`: that frame, v = 0 ± v0) — and the frames after it applied in order."""
         k = self._rk
-        Rh = self._rest_honest(0, k) if HONEST_REPLAY else self._rR[:k].copy()
         if j is None:
             a = max(0, k - WINDOW)
-            try:
-                s = a + motion_onset(self._rt[a:k], self._rz[a:k], Rh[a:k], G_MM)
-            except ERRORS as e:  # (a covariance that would not invert: the window's oldest, traced)
+            try:  # (the frames' covariances as weighed: the change point on what the rest's own statistics saw)
+                s = a + motion_onset(self._rt[a:k], self._rz[a:k], self._rR[a:k] * self._rs[a:k, None, None], G_MM)
+            except ERRORS as e:
                 self.faults.append((float(self._rt[k - 1]), f"rest: {type(e).__name__}: {e}"))
                 s = a
-            mu, P, v0 = self._rz[s].copy(), Rh[s].copy(), self.spec.v0
+            mu, P, v0 = self._rz[s].copy(), self._rR[s].copy(), self.spec.v0
             self.rest_stats["moved"] += 1
         else:
-            s, v0 = j, REST_V
-            i0 = max(0, j + 1 - WINDOW)
-            Ih = np.linalg.inv(Rh[i0:j + 1])
-            P = np.linalg.inv(Ih.sum(0))
-            mu = P @ np.einsum("nij,nj->i", Ih, self._rz[i0:j + 1])
+            s = j
+            mu, P = self._rest_mean(j + 1)[:2]
+            v0 = REST_V
             self.rest_stats["fall"] += 1
         self.rest = False
         self.x = np.concatenate([mu, np.zeros(3)])
@@ -230,7 +189,7 @@ class Rest:
         self.n = self.n_flight = 1
         self.landed, self.bounces, self._cand, self.over = False, 0, None, 0
         for i in range(s + 1, k):
-            self._apply_point(float(self._rt[i]), self._rz[i].copy(), Rh[i].copy())
+            self._apply_point(float(self._rt[i]), self._rz[i].copy(), self._rR[i].copy())
 
     def _rest_at(self, t: float) -> dict:
         """`at` while at rest: where it is, v = 0; `rest` tells the planner not to plan on it."""
@@ -243,5 +202,5 @@ class Rest:
         k = getattr(self, "_rk", 0)
         if self.rest and k:
             self._rz[:k] = e + (self._rz[:k] - e) @ Rd.T
-            for a in (self._rA, self._rB, self._rR, self._rI):
-                a[:k] = Rd @ a[:k] @ Rd.T
+            self._rR[:k] = Rd @ self._rR[:k] @ Rd.T
+            self._rI[:k] = Rd @ self._rI[:k] @ Rd.T

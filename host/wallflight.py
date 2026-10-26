@@ -36,7 +36,7 @@ NEWTON = 12  # steps at most (two or three on a ball crossing; each one a propag
 
 
 class WallFlight(Adapt, Rest, Flight):
-    OFF_SKIP = ("on_turn", "noise", "tl", "_raw", "faults", "_cand", "_parts", "_rt", "_rz", "_rA", "_rB", "_rR", "_rI", "_rs", "_rstamp")  # (catching/offwire.py Est: a plan's prediction reads none
+    OFF_SKIP = ("on_turn", "noise", "tl", "_raw", "faults", "_cand", "_rt", "_rz", "_rR", "_rI", "_rs")  # (catching/offwire.py Est: a plan's prediction reads none
     # of them; the callback is the mode's bound method, which would pickle the whole mode with every plan call)
 
     def __init__(self, cam, ball, surface, spec: FlightSpec = FlightSpec(), wall: Wall | None = None,
@@ -46,13 +46,11 @@ class WallFlight(Adapt, Rest, Flight):
         super().__init__(cam, ball, surface, spec)
         self.wall, self.e_sigma, self.d_sigma = wall, e_sigma, 0.0
         self.spin = np.zeros(3)
-        self.serve_gate = 0.0  # mm/s: σ_vz a serve is planned at (0: Return's sigma_vz), host/rallier.py RallySpec.serve_sigma_vz
         self.lift, self.cl = False, lift_c(ball)  # the Magnus lift of the hint `spin` in the model (host/wallkernel.py)
         self.adapt, self.inflated, self.snapped, self.proposed, self.deweighted = False, 0, 0, 0, 0  # (host/walladapt.py)
         self.tilt, self.tilt_learn = np.zeros(3), False  # the mount's turn (rad), learned from the serves:
         self.tl = TiltLearn(self.c, self.cl, np.radians(0.5))  # host/tiltlearn.py
         self._raw: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None  # the last frame's uncorrected point and its covariance's parts (`_measure`)
-        self._parts: tuple[np.ndarray, np.ndarray] | None = None  # the last frame's covariance's two parts as used (tilted): R = σ_px²·A + σ_d²·B
         self.faults = Faults()  # (t, error) of a learner that raised on the tick thread (traced; `total` counts every one)
         self.tl.faults = self.faults
         self.on_turn: Callable[[np.ndarray], None] | None = None  # called with the rotation a new tilt puts on what was measured before it
@@ -176,10 +174,8 @@ class WallFlight(Adapt, Rest, Flight):
         sp, sd = (self.spec.px, self.spec.d_px) if self.noise is None else (self.noise.px, self.noise.d_px)
         Rm = sp * sp * A + sd * sd * B
         if not self.tilt.any():
-            self._parts = (A, B)
             return point, Rm
         Rt = camtilt.rot(-self.tilt)
-        self._parts = (Rt @ A @ Rt.T, Rt @ B @ Rt.T)  # (the rest state re-weighs its frames as the noise is learned: host/wallrest.py)
         return self.cam.eye + Rt @ (point - self.cam.eye), Rt @ Rm @ Rt.T
 
     def _learn_tilt(self, t: float) -> None:
@@ -239,8 +235,6 @@ class WallFlight(Adapt, Rest, Flight):
         if out["ok"]:
             out["spin"] = self.spin if self._crossed is None else self._crossed[2]
             out["serve"] = not self.spin_known  # (a flight no strike seeded: the serve's, a ball found again)
-            if out["serve"] and self.serve_gate:
-                out["sigma_gate"] = self.serve_gate  # (a serve is planned on its first frames, refined: host/returner.py `_plan`)
         return out
 
     def reset(self) -> None:

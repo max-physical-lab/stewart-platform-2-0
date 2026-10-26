@@ -71,7 +71,6 @@ class RallySpec(ReturnSpec):
     noise_learn: bool = True  # the frames' noise learned off their 4th differences (host/wallearn.py Noise)
     aim_learn: bool = True  # the landing's bias learned hit to hit, each strike aimed against it (host/wallearn.py Aim)
     tilt_learn: bool = True  # the camera mount's tilt read off the serve's fall, past a 3σ gate (host/camtilt.py)
-    serve_sigma_vz: float = 450.0  # mm/s: σ_vz a serve (no strike has seeded the flight) is planned at; Return's 150 for the rest (0: that)
     rest: bool = True  # a serve's ball at rest until its frames say it falls; not planned on meanwhile (host/wallrest.py)
     sat_cost: float = SAT_COST  # mm of σ_L per SAT_MS of expected drive saturation past sat_free (rally/plan.py); 0: off
     sat_free: float = SAT_FREE  # ms of expected saturation a strike may cause for nothing
@@ -113,7 +112,6 @@ class Rally(RallyLearn, Return):
         self.flight.lift, self.flight.adapt = spec.lift, spec.adapt
         self.flight.tilt_learn, self.flight.on_turn = spec.tilt_learn, self._turn
         self.flight.rest_on = spec.rest
-        self.flight.serve_gate = spec.serve_sigma_vz
         if spec.noise_learn:
             self.flight.noise = wallearn.Noise((flight_spec.px, flight_spec.d_px))
         self.bias = wallearn.Aim() if spec.aim_learn else None  # (Return's `aim` is its zone's)
@@ -247,9 +245,9 @@ class Rally(RallyLearn, Return):
         corrections — a serve (`est["serve"]`: no spin known, the first sighting's, a ball lost and served again after
         strikes too; 2 px, 98 seeds: with the lock on it, two serves lost the ball on a vz error of −500 mm/s that main's
         late replan fixed) or a reseeded flight whose frames have not yet confirmed the seed (`est["n"]` under n_min +
-        CONFIRM: a strike's outcome nobody has seen; inside the lock window this is reached only by a ball first seen there —
-        a reseeded flight has ≥ 0.5 s of frames by then) — and a new plan whose contact is more than CONNECT mm from the old
-        one's (compared plan to plan, the one in force and its late replacement — not the estimate's own distance to `old.C`)."""
+        CONFIRM: a strike's outcome nobody has seen; inside the lock window only a ball first seen there reaches it — a
+        reseeded flight has ≥ 0.5 s of frames by then) — and a new plan whose contact is more than CONNECT mm from the old
+        one's (compared plan to plan, the one in force and its late replacement — not the estimate's distance to `old.C`)."""
         if (not self.spec.orbit_lock or old.t_c - now > self.spec.orbit_lock or getattr(old, "kind", "rally") != "rally"
                 or est.get("serve") or est["n"] < self.spec.n_min + CONFIRM
                 or float(np.linalg.norm(np.asarray(new.C, float) - np.asarray(old.C, float))) > CONNECT):

@@ -16,7 +16,7 @@ from __future__ import annotations
 import numpy as np
 
 MIN_MOVE = 4  # frames the moving model needs at least (6 parameters per coordinate triple: x₀, v)
-SHIFT_CHI2 = 12.0  # the χ² a later change point must win over "moving from the first frame": a ball seen falling from
+SHIFT_CHI2 = 40.0  # the χ² a later change point must win over "moving from the first frame": a ball seen falling from
 # the start (2 px: the frames hardly tell a late onset from none) keeps all its frames, a hold's end is a clear step
 
 
