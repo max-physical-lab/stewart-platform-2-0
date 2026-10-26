@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -84,13 +85,28 @@ def test_agent_page_has_no_input() -> None:
 
 
 def test_shared_web_modules_take_no_input() -> None:
-    """The modules every page shares (web/shared/, web/look/) add no input
-    handling; the control and replay pages do, in their own directories."""
+    """The modules every page shares add no input handling: this machine's (web/shared/) and hwc's (hwc/web/shared/,
+    hwc/web/look/, the pages' importmap "hwc/…", which its own repo tests too); the control and replay pages do, in
+    their own directories."""
+    from hwc import serve
+
     shared = [f for f in tracked(".js") if f.startswith(("web/shared/", "web/look/"))]
-    assert {"web/shared/boot.js", "web/shared/viewer.js", "web/shared/parts.js", "web/shared/ball.js", "web/shared/kin/placement.js"} <= set(shared)
-    for f in shared:
-        found = takes_input((ROOT / f).read_text(), any_listener=False)
+    assert {"web/shared/boot.js", "web/shared/rig.js", "web/shared/ball.js", "web/shared/kin/placement.js"} <= set(shared)
+    theirs = [p for p in serve.WEB.rglob("*.js") if p.name != "agent.js"]
+    assert {"viewer.js", "parts.js", "boot.js", "fk.js"} <= {p.name for p in theirs}
+    for f, text in [(f, (ROOT / f).read_text()) for f in shared] + [(str(p), p.read_text()) for p in theirs]:
+        found = takes_input(text, any_listener=False)
         assert not found, f"{f} is shared with the agent page and takes input ({found}): put it in control/ or replay/"
+
+
+def test_hwc_is_a_git_pin_on_main() -> None:
+    """A local `path` source for hwc (developing it beside this repo: a branch's) works on one machine and breaks the
+    lane and cloud boxes, which ship this checkout and not ../hw-console: main pins a git rev."""
+    run = subprocess.run(["git", "branch", "--show-current"], cwd=ROOT, capture_output=True, text=True, check=True)
+    sources = tomllib.loads((ROOT / "pyproject.toml").read_text()).get("tool", {}).get("uv", {}).get("sources", {})
+    assert "hwc" in sources, "hwc has no [tool.uv.sources] entry: it would resolve from PyPI"
+    if run.stdout.strip() == "main":
+        assert "path" not in sources["hwc"], f"hwc is a path source on main: pin a git rev ({sources['hwc']})"
 
 
 # kin/platform.js was the JS IK (deleted by f4a4b87: no IK in the browser); it must stay gone. A module specifier: `from '…'`, `import '…'`, `import('…')`, <script src="…">.

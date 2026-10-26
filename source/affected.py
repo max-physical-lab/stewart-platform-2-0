@@ -13,14 +13,12 @@ The distance is the steps: 0 the test file itself, 1 what it imports or names,
 2 what those do, … Every import closure is wide (a camera change reaches 39
 test files through the plant, a space/kin.py change 85), so a merge runs
 DEPTH 1: the changed test files and the ones that import or name a changed
-file (rule 8's "the changed modules' pytest files"); --depth -1 lists the
-whole reach.
-What changed: `git diff <base>` (the working tree too) + untracked files + the
-build products (web/assets, cad/out: gitignored) whose content changed since
-the last passing run here (.pytest_cache/sp2-products.json) + paths given.
-tests/conftest.py, pyproject.toml and uv.lock reach every test; a deleted file
-selects where it was imported or named. Misses to expect (the review after the
-merge is the backstop): a dependency no string spells (a computed path).
+file (rule 8's "the changed modules' pytest files"); --depth -1 lists the whole reach.
+What changed: `git diff <base>` (the working tree too) + untracked files + the build products (web/assets,
+cad/out: gitignored) whose content changed since the last passing run here (.pytest_cache/sp2-products.json) +
+paths given. tests/conftest.py, pyproject.toml and uv.lock reach every test, except a pyproject/lock diff that only
+adds the hwc dependency (source/lockdiff.py): it selects SELECTED_BY = ("hwc-dependency",). A deleted file selects
+where it was imported or named. Misses (the post-merge review is the backstop): a dependency no string spells.
 
     uv run python -m source.affected [base | a..b] [paths…] [--depth n] [--why]   # test files
     uv run python -m source.affected --stamp     # the products as tested (tools/test-changed.sh)
@@ -42,6 +40,7 @@ from functools import cache
 from pathlib import PurePosixPath
 
 from .closure import ROOT, _imported
+from .lockdiff import narrow
 
 GLOBAL = ("tests/conftest.py", "pyproject.toml", "uv.lock")
 PRODUCTS = ("web/assets", "cad/out")
@@ -235,6 +234,7 @@ def select(base: str, extra=(), depth: int = DEPTH, why: bool = False) -> list[s
     changed test files; 1: those that import or name a changed file; … ; 0 > depth: any)."""
     now, gone = changed(base)
     now |= set(extra) | products_changed()
+    now = narrow(ROOT, base, now | gone) - gone  # a lock diff that only adds hwc is no longer global
     ix = Index(files() | gone)
     tests = sorted(f for f in files() if re.fullmatch(r"tests/test_[^/]*\.py", f))
     if hit := (now | gone) & set(GLOBAL):

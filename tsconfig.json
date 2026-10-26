@@ -12,7 +12,8 @@
     "baseUrl": ".",
     "paths": {
       "three": ["./node_modules/@types/three/index.d.ts"],
-      "three/addons/*": ["./node_modules/@types/three/examples/jsm/*"]
+      "three/addons/*": ["./node_modules/@types/three/examples/jsm/*"],
+      "hwc/*": ["./.hwc-web/*"]
     },
     "types": []
   },
