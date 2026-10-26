@@ -6,8 +6,6 @@ homing: the motor turn each crank is on after a boot, from the blocks (A) cross-
 from __future__ import annotations
 
 import json
-from dataclasses import replace
-
 import numpy as np
 
 from .calfile import Outcome
@@ -27,12 +25,14 @@ RECIPE_HOME = ("Boot from the blocks (the plate where H5 left it), drives off, m
 
 
 def leg_job(a):
-    """One address stepped +-3 deg with the plate watched: (4, k, 2) mean pixels at [home, +, home, -]."""
+    """One address stepped +-3 deg with the plate watched: (4, k, 2) mean pixels at [home, +, home, -]. The wiring is the
+    machine's: address `addr` turns leg perm[addr] by sign[addr] times the step, the others hold (the host never sees it)."""
     from . import sim
-    w, addr = a
+    w, perm, sign, addr = a
     ik = _ik(w)
     q0 = ik.solve(HOME, np.zeros(6))
-    plus, minus = (q0 + s * np.radians(STEP_DEG) * np.eye(6)[addr] for s in (1, -1))
+    leg = np.radians(STEP_DEG) * sign[addr] * np.eye(6)[perm[addr]]
+    plus, minus = q0 + leg, q0 - leg
     sps = [HOME, ik.forward(plus, HOME), HOME, ik.forward(minus, HOME)]
     obs, _, _ = sim.hold_markers(w, sps, hold=1.0, move=0.6)
     return np.array([px for _, px in obs])
@@ -49,8 +49,7 @@ def _ik(w):
 def record_legmap(ctx: Ctx) -> None:
     t = ctx.truth
     assert t is not None
-    w = replace(ctx.world, wiring=(t.perm, t.sign))
-    px = np.array(list(ctx.pool.map(leg_job, [(w, a) for a in range(6)])))
+    px = np.array(list(ctx.pool.map(leg_job, [(ctx.world, list(t.perm), list(t.sign), a) for a in range(6)])))
     np.savez_compressed(ctx.path("legmap.npz"), px=px, step_deg=STEP_DEG)
 
 

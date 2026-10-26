@@ -37,7 +37,6 @@ class World:
     servo: dict | None = None  # the drives' hidden fit: kp, kv, td ... (balance/plant.py `servo`)
     j0: float | None = None  # the rotor inertia, kg·m² (balance/whatif.py set_j0); None: the bench's
     cam: np.ndarray | None = None  # the marker camera's hidden offset from the rig's (ident/extrinsics.py `moved`: mm, deg, f scale)
-    wiring: tuple | None = None  # (perm, sign): address a drives leg perm[a], +q turning it by sign[a] (ident/step_homing.py legmap)
 
 
 def plant_of(w: World) -> Plant:
@@ -117,8 +116,6 @@ def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=()):
         host.trim = host.cal.copy()
     host.mode = Follow(pose_of_t)  # pyright: ignore[reportAttributeAccessIssue]  # Host.mode takes any mode
     rec = Recorder().attach(host)
-    if w.wiring is not None:
-        host.tick = _wired(host.tick, *w.wiring)  # (outside the recorder: it logs what the host saw and sent, in address space)
     sensor = None if marks is None else MarkerSensor(p, marks, w.camera, w.seed)
     if sensor is not None and w.cam is not None:
         from .extrinsics import moved
@@ -128,21 +125,6 @@ def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=()):
     Runner(host, machine, sensor, events).advance(t0 + seconds)
     run = rec.run(latency=w.camera.latency)
     return (run, None, None) if sensor is None else (run, sensor.local, sensor.cam)
-
-
-def _wired(tick, perm, sign):
-    """The host's tick as the drives' wiring sees it: the host speaks addresses, the plate has legs. What the machine reports
-    for leg perm[a] reaches the host as address a (times sign[a]); the host's address-a angle goes to that leg (ident/legmap.py)."""
-    from dataclasses import replace as _replace
-    perm, sign = np.asarray(perm), np.asarray(sign, float)
-
-    def wired(t, status):
-        q = np.asarray(tick(t, _replace(status, t=status.t[perm], q=sign * status.q[perm])), float)
-        out = np.empty_like(q)
-        out[perm] = sign * q
-        return out
-
-    return wired
 
 
 def shake(w: World, seconds: float = 5.0, marks=None, cal=None):
