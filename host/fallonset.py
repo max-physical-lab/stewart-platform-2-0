@@ -13,13 +13,14 @@ ONSET_CHI2 = 30.0  # the Δχ² a fall must win over a ball that never fell: no-
 # nothing).
 
 
-def fall_onset(t: np.ndarray, z: np.ndarray, var: np.ndarray, n_min: int, chi2: float = ONSET_CHI2) -> int | None:
+def fall_onset(t: np.ndarray, z: np.ndarray, var: np.ndarray, n_min: int, chi2: float = ONSET_CHI2,
+               jmax: int | None = None) -> int | None:
     """The first frame of the fall in frames (t s, z mm, var mm² of z; k of them), or None: for each j with `n_min`
     frames after it, the weighted least squares of z = z0 − ½G·max(t − t_j, 0)²; the best j wins when it is `chi2`
-    better than a ball that never fell. (A ball already falling when first seen has no such corner: it gets a late j or
+    better than a ball that never fell; `jmax`: only the onsets j ≤ jmax searched (a fall that began at the first sighting). (A ball already falling when first seen has no such corner: it gets a late j or
     None.) A variance not positive raises ValueError."""
     k = len(t)
-    J = k - n_min + 1
+    J = k - n_min + 1 if jmax is None else min(k - n_min, jmax) + 1
     if J < 1:
         return None
     if not np.all(var > 0.0):

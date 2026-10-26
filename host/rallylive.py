@@ -79,7 +79,30 @@ def of(live, approach):
         raise ValueError(f"rally: the {live.ball} ball is not the rally's: it is planned for the {BALL} (choose it in the Pitcher)")
     home = np.asarray(live.plant.home, float)
     glide = lambda sp: plan_path(live.motion.planner, RATE, [np.asarray(sp, float), home], 0.5)
-    return LiveRally(BALLS[live.ball], live.sensor.cam, setup(live.rally_aim), approach=approach, base=live.plant.home, glide=glide)
+    r = LiveRally(BALLS[live.ball], live.sensor.cam, setup(live.rally_aim), approach=approach, base=live.plant.home, glide=glide)
+    carry(live, r)
+    return r
+
+
+def carry(live, r: Rally) -> None:
+    """The camera's learners outlive the mode's entry (docs/rally.md §4.13). The frames' noise (host/wallearn.py Noise: pixel and
+    diameter) and the mount's tilt (host/tiltlearn.py TiltLearn: the serves' reads, the tilt in use) are properties of the
+    camera and its mount, not of the wall: a slider that re-enters the mode (a new wall), or a visit to another mode, must not
+    send the next serve in with the 0.6 px guess and no tilt (the first serve of an entry is the one that suffers them: the
+    rest state's gate, the filter's R, §4.12). The wall's learners (place, e_w, the landing's bias) belong to the setup and
+    start anew. Kept on the session (`live.rally_cam`); the learners themselves are the sessions' objects, shared by the
+    entries one after the other (only the current mode's tick thread feeds them)."""
+    kept: dict = live.__dict__.setdefault("rally_cam", {})
+    f = r.flight
+    if f.noise is not None:
+        f.noise = kept.setdefault("noise", f.noise)
+    if "tl" in kept:
+        f.tl = kept["tl"]
+        f.tl.faults = f.faults
+        f.tl.end()  # (the serve the last entry left open is over)
+        f.tilt = f.tl.tilt()
+    else:
+        kept["tl"] = f.tl
 
 
 class Tallied(Rally):

@@ -36,11 +36,16 @@ from .restfit import motion_onset
 REST_N = 8  # frames after the onset the statistic needs (host/fallonset.py)
 WINDOW = 24  # frames the rest's mean and gate use (0.2 s at 120 fps)
 BUF = 64  # frames kept: the onset is searched in them (a fall is found ~12 frames after it began)
-REST_V = 300.0  # mm/s: σ of the velocity a fall starts with (a dropped ball 0; a hand's opening a little)
+REST_V = 100.0  # mm/s: σ of the velocity a fall starts with (a dropped ball 0; a hand's opening a little; main's 300 left the
+# serve's σ_vz past the planner's 150 for ~6 frames more: docs/rally.md §4.13)
 UNLEARNED = 4.0  # × a frame's covariance until the filter has measured its own noise (host/wallearn.py Noise: the host's
 # assumed 0.6 px was 0.3–3× the cameras drawn, docs/rally.md §4.7): seed 2004's 0.96 px read χ²/dof 2.5 against the gate
 # at once. The scaled covariance is what the frames are kept with, so the learner turning ready changes only the new ones.
 Z_GATE = 5.0  # σ of the gate: a hold of 3 s is ~360 overlapping windows, 99.9 % each (3.1σ) left it by chance (seed 2004, frame 64)
+EARLY_CHI2 = 9.0  # the Δχ² a fall that began at the first sighting must win (EARLY_J frames of onset searched): a serve dropped as it is first
+# seen is that, not a ball held for a while, and the ONSET_CHI2 of a search over every onset (30: ~19 frames at 2 px) comes after the
+# plan's last chance (docs/rally.md §4.13); 0: off
+EARLY_J = 3
 MARGIN = 1.25  # ×: the learned noise is a median of 4th differences, good to ~10 % in σ
 ERRORS = (np.linalg.LinAlgError, ValueError, FloatingPointError, ZeroDivisionError)
 
@@ -55,6 +60,8 @@ class Rest:
     """WallFlight's rest state (module doc)."""
 
     rest_on = False  # the state may begin (host/rallier.py RallySpec.rest)
+    rest_early = EARLY_CHI2  # RallySpec.rest_early
+    rest_v = REST_V  # RallySpec.rest_v
     rest = False  # the filter is in it now
     noise: Any
     rest_stats: dict[str, int]  # begun, left by a fall, left by the gate, left by an error (the bench reports them)
@@ -151,7 +158,10 @@ class Rest:
             k = self._rk
             j = None
             if k > REST_N:
-                j = fall_onset(self._rt[:k], self._rz[:k, 2], self._rR[:k, 2, 2] * self._rs[:k], REST_N)
+                v = self._rR[:k, 2, 2] * self._rs[:k]
+                j = fall_onset(self._rt[:k], self._rz[:k, 2], v, REST_N)
+                if j is None and self.rest_early and self.n <= BUF:  # (the first sighting still in the buffer)
+                    j = fall_onset(self._rt[:k], self._rz[:k, 2], v, REST_N, self.rest_early, EARLY_J)
             moved = dof > 0 and chi2 > gate(dof)
         except ERRORS as e:  # (a covariance the frames could not invert: the filter takes over, traced)
             self.faults.append((t, f"rest: {type(e).__name__}: {e}"))
@@ -179,7 +189,7 @@ class Rest:
         else:
             s = j
             mu, P = self._rest_mean(j + 1)[:2]
-            v0 = REST_V
+            v0 = self.rest_v
             self.rest_stats["fall"] += 1
         self.rest = False
         self.x = np.concatenate([mu, np.zeros(3)])

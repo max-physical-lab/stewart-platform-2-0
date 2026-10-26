@@ -72,6 +72,8 @@ class RallySpec(ReturnSpec):
     aim_learn: bool = True  # the landing's bias learned hit to hit, each strike aimed against it (host/wallearn.py Aim)
     tilt_learn: bool = True  # the camera mount's tilt read off the serve's fall, past a 3σ gate (host/camtilt.py)
     rest: bool = True  # a serve's ball at rest until its frames say it falls; not planned on meanwhile (host/wallrest.py)
+    rest_early: float = 9.0  # Δχ² of a serve's fall that began at the first sighting (host/wallrest.py EARLY_CHI2; 0: off = §4.12)
+    rest_v: float = 100.0  # mm/s: σ of the velocity a rest's fall exit restarts with (main's 300)
     sat_cost: float = SAT_COST  # mm of σ_L per SAT_MS of expected drive saturation past sat_free (rally/plan.py); 0: off
     sat_free: float = SAT_FREE  # ms of expected saturation a strike may cause for nothing
     orbit_lock: float = 0.15  # s: a replan this close to the contact keeps the plan in force's orbit (LOCK_STEPS); 0: off
@@ -111,7 +113,7 @@ class Rally(RallyLearn, Return):
                                  cam.center)
         self.flight.lift, self.flight.adapt = spec.lift, spec.adapt
         self.flight.tilt_learn, self.flight.on_turn = spec.tilt_learn, self._turn
-        self.flight.rest_on = spec.rest
+        self.flight.rest_on, self.flight.rest_early, self.flight.rest_v = spec.rest, spec.rest_early, spec.rest_v
         if spec.noise_learn:
             self.flight.noise = wallearn.Noise((flight_spec.px, flight_spec.d_px))
         self.bias = wallearn.Aim() if spec.aim_learn else None  # (Return's `aim` is its zone's)
