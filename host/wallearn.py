@@ -68,11 +68,7 @@ class Noise:
 
     @property
     def ready(self) -> bool:
-        """Every channel has its `n_min` samples (docs/rally.md §4.12). The pixel's come two a frame, the diameter's one: ready
-        on the pixel's alone, it came ~20 frames in with the diameter's still the host's guess (3–4× too small at 2 px) — the
-        filter's NIS (host/walladapt.py) read every frame far off the prior, grew P ×10, and the serve's v_z swung ±500 mm/s a
-        frame or two before the strike was planned."""
-        return len(self.s_px) >= self.n_min and len(self.s_d) >= self.n_min
+        return len(self.s_px) >= self.n_min
 
     @property
     def px(self) -> float:

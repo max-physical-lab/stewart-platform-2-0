@@ -113,7 +113,7 @@ class Rest:
         return True
 
     def _rest_scale(self) -> float:
-        """1 once the frame noise is learned (both its pixel and diameter parts), else UNLEARNED."""
+        """1 once the frame noise is learned (`Noise.ready`: the pixel samples, 40 of them ~20 frames in; the diameter is still the guess then, docs/rally.md §4.12), else UNLEARNED."""
         nz = self.noise
         return 1.0 if nz is not None and nz.ready else UNLEARNED
 

@@ -52,9 +52,12 @@ def onset_costs(t: np.ndarray, z: np.ndarray, R: np.ndarray, g: float) -> np.nda
 
 def motion_onset(t: np.ndarray, z: np.ndarray, R: np.ndarray, g: float) -> int:
     """The change point s (index into the frames given, 0 ≤ s ≤ n − MIN_MOVE) of "still, then moving" (module doc); 0 when
-    fewer than MIN_MOVE + 1 frames, or when no later s wins SHIFT_CHI2."""
+    fewer than MIN_MOVE + 1 frames, or when no later s wins SHIFT_CHI2. The evidence is the χ² gain over the best fit's own
+    χ² per degree of freedom when that is above 1: the frames' covariances are the filter's guess of the noise, which at 2 px
+    is far too small before it is learned (seed 2194: a falling ball read "still for 8 frames", gain 84, fit χ²/dof ~3)."""
     if len(t) <= MIN_MOVE:
         return 0
     cost = onset_costs(t, z, R, g)
     s = int(np.argmin(cost))
-    return s if cost[0] - cost[s] > SHIFT_CHI2 else 0
+    scale = max(1.0, float(cost[s]) / max(1, 3 * len(t) - 9))
+    return s if (cost[0] - cost[s]) / scale > SHIFT_CHI2 else 0

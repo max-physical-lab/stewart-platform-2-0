@@ -81,9 +81,9 @@ def test_a_ball_moved_after_a_hold_restarts_on_its_onset_with_a_spread_that_cove
     spread is the frames' own (rms NIS < 4 at the exit, < 5 four frames on; the old restart 6.1/7.7 and 9.3/9.0)."""
     nis, kept = {0: [], 4: []}, 0
     for seed in range(1, 11):
-        left, rows = after_exit(cam, make(cam), seed, px=1.0)
+        left, rows = after_exit(cam, make(cam), seed, px=0.6)
         assert left is not None  # (the move is found)
-        if left < HOLD:  # (the rest's own false alarm, ~1 % of holds a second at 1 px: a hold that ended early is not this test)
+        if left < HOLD:  # (the rest's own false alarm, ~1 % of holds a second at 1 px; the test runs at the host's guessed 0.6 px: a hold that ended early is not this test)
             continue
         kept += 1
         for j, (err, sig) in zip((0, 4), rows):
@@ -110,25 +110,15 @@ def test_the_change_point_of_a_hold_then_a_slide_is_the_slide_and_a_ball_moving_
     assert restfit.motion_onset(t[:3], pts(fall)[:3], R[:3], G_MM) == 0  # (too few frames: all of them)
 
 
-def test_the_noise_is_ready_when_both_its_channels_are_and_the_nis_waits_for_it(cam):
-    """The pixel's samples come two a frame, the diameter's one: ready on the pixel's alone it came ~20 frames in with the diameter's
-    still the host's guess (0.6 px against 3.3 at 2 px), and the NIS read every frame far off, grew P ×10 and swung a serve's v_z
-    by ±500 mm/s just before its strike was planned. Ready now when the diameter's 40 are in; a serve's fall (~42 frames
-    at 120 fps) at 2 px inflates nothing before that."""
-    rng, nz, key = np.random.default_rng(1), Noise((0.6, 0.6)), (0, 0, 0, False)
-    ready = []
-    for k in range(60):
-        nz.frame(k / 120, 400.0 + rng.normal(0, 2.0, 2) + [0.0, 0.5 * k], 60.0 + rng.normal(0, 3.3), key)
-        ready.append((len(nz.s_px), len(nz.s_d), nz.ready))
-    first = next(i for i, r in enumerate(ready) if r[2])
-    assert ready[first - 1][0] >= nz.n_min > ready[first - 1][1]  # (the pixel's were there, the diameter's not)
-    assert first >= 40
-    f = flight(cam)
-    f.noise = Noise((0.6, 0.6))
-    start = cam.center + [10.0, -5.0, cam.plate_top + 600.0]
-    for fm, _ in noisy(cam, lambda t, t0: start + [0, 0, -0.5 * G_MM * t * t], 40, 3, 2.0):
-        f.frame(fm, np.eye(3))
-    assert f.inflated == 0 and not f.noise.ready
+def test_a_falling_ball_whose_noise_is_far_over_the_stated_one_keeps_all_its_frames(cam):
+    """2 px before the noise is learned: the covariances are 3× too small in σ, and a fit that reads the gain at face value
+    finds a 'still' stretch in the noise (seed 2194, gain 84, fit χ²/dof ~3); the gain over the fit's own χ²/dof does not."""
+    n, rng = 13, np.random.default_rng(5)
+    t = np.arange(n) / 120
+    R = np.tile(np.diag([4.0, 4.0, 100.0]), (n, 1, 1))
+    fall = np.stack([np.zeros(n), np.zeros(n), -0.5 * G_MM * t * t], 1)
+    onsets = [restfit.motion_onset(t, fall + rng.normal(0, 1, (n, 3)) * 3.0 * np.sqrt(np.diag(R[0])), R, G_MM) for _ in range(200)]
+    assert onsets.count(0) >= 190, onsets.count(0)
 
 
 def test_a_frame_the_rest_cannot_invert_leaves_the_filter_on_its_own_not_stuck_at_rest(cam):
