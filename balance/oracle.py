@@ -7,7 +7,7 @@ gains: `e=7,v=140,a=700`) how far the law itself goes once the estimate is free.
 see the ball between frames, and no filter reads a kick before the frame that shows it.
 
     uv run python -m balance.oracle sens [--est kf|truth] [--ctl k=v,…] [--seeds 3] [--freq 0.5,1,2,4,8] [-j N]
-    uv run python -m balance.oracle case --case wind|kick|offset|level --v 1.2,1.3 [--dirs +x,+y] [--seeds 3] [--est …] [--ctl …]
+    uv run python -m balance.oracle case --case wind|kick|offset|level|shake [--freq 2] --v 1.2,1.3 [--dirs +x,+y] [--seeds 3] [--est …] [--ctl …]
     uv run python -m balance.oracle mc[--est kf|truth] [-n 200] [--ctl …] [--kf …] [--latency lo:hi] [--noise lo:hi] [-j N]
 """
 
@@ -87,8 +87,8 @@ def _sens(job) -> tuple:
 
 def _case(job) -> dict:
     from host import limits as L
-    case, v, d, seed = job
-    return {"case": case, "v": v, "dir": d, "seed": seed, **L.ball_trial(case, v, L.DIRS[d], seed)}
+    case, v, d, seed, f = job
+    return {"case": case, "v": v, "dir": d, "seed": seed, **L.ball_trial(case, v, L.DIRS[d], seed, shake=f)}
 
 
 def _mc(job) -> dict:
@@ -126,6 +126,7 @@ def main() -> None:
             res = {"est": a.est, "ctl": a.ctl, "kf": a.kf, "S": out}
         elif a.what == "case":
             jobs = [(a.case, float(v), d, sd) for v in a.v.split(",") for d in a.dirs.split(",") for sd in range(1, a.seeds + 1)]
+            jobs = [(*j, float(a.freq.split(",")[0])) for j in jobs]  # a shake's frequency (the first of --freq)
             rows = list(ex.map(_case, jobs))
             for r in rows:
                 print(f"{r['case']} v={r['v']:g} {r['dir']} seed {r['seed']}: survived {r['survived']} settle {r['settle']} max {r['max_mm']:.1f} "
