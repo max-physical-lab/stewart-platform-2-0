@@ -250,7 +250,7 @@ class Return(Learner, ReturnExt, ZoneAim, ReturnOff):
 
     def _plan(self, now: float) -> None:
         s, est = self.spec, self.flight.at(now)
-        if not est["ok"] or est["n"] < s.n_min or est["sigma_vz"] > s.sigma_vz or est.get("rest"):
+        if not est["ok"] or est["n"] < s.n_min or est["sigma_vz"] > est.get("sigma_gate", s.sigma_vz) or est.get("rest"):
             return  # (`rest`: host/wallrest.py, a serve's ball not yet let go)
         planned = self.pending[2] if self.pending else self.strike
         phase = self.flight.resets

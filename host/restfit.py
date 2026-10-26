@@ -7,7 +7,7 @@ change point s where "still until s, then x₀ + v·τ + ½g·τ² (gravity know
 
 the frames' own covariances (3×3, along the ray and across it) in both. A ball seen already falling or flying fits "moving
 from the first frame" (s = a: all the frames are the new flight's); a hand's slide or a toss after a hold fits its own
-onset, so the filter restarts there and not on the stationary frames before it (flown through the model's gravity they read a
+onset, so the filter restarts there and not on the stationary frames before it (a later onset than the first frame needs SHIFT_CHI2 of evidence) (flown through the model's gravity they read a
 slide at 300 mm/s as v_z ≈ −1300 mm/s with σ_vz 70, a toss up at 2 m/s as −900…−2200).
 """
 
@@ -16,6 +16,8 @@ from __future__ import annotations
 import numpy as np
 
 MIN_MOVE = 4  # frames the moving model needs at least (6 parameters per coordinate triple: x₀, v)
+SHIFT_CHI2 = 12.0  # the χ² a later change point must win over "moving from the first frame": a ball seen falling from
+# the start (2 px: the frames hardly tell a late onset from none) keeps all its frames, a hold's end is a clear step
 
 
 def still_chi2(z: np.ndarray, I: np.ndarray) -> float:
@@ -49,4 +51,5 @@ def motion_onset(t: np.ndarray, z: np.ndarray, R: np.ndarray, g: float) -> int:
         return 0
     I = np.linalg.inv(R)
     cost = [still_chi2(z[:s], I[:s]) + moving_chi2(t[s:], z[s:], I[s:], g) for s in range(n - MIN_MOVE + 1)]
-    return int(np.argmin(cost))
+    s = int(np.argmin(cost))
+    return s if cost[0] - cost[s] > SHIFT_CHI2 else 0

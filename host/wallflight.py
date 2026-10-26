@@ -46,6 +46,7 @@ class WallFlight(Adapt, Rest, Flight):
         super().__init__(cam, ball, surface, spec)
         self.wall, self.e_sigma, self.d_sigma = wall, e_sigma, 0.0
         self.spin = np.zeros(3)
+        self.serve_gate = 0.0  # mm/s: σ_vz a serve is planned at (0: Return's sigma_vz), host/rallier.py RallySpec.serve_sigma_vz
         self.lift, self.cl = False, lift_c(ball)  # the Magnus lift of the hint `spin` in the model (host/wallkernel.py)
         self.adapt, self.inflated, self.snapped, self.proposed, self.deweighted = False, 0, 0, 0, 0  # (host/walladapt.py)
         self.tilt, self.tilt_learn = np.zeros(3), False  # the mount's turn (rad), learned from the serves:
@@ -238,6 +239,8 @@ class WallFlight(Adapt, Rest, Flight):
         if out["ok"]:
             out["spin"] = self.spin if self._crossed is None else self._crossed[2]
             out["serve"] = not self.spin_known  # (a flight no strike seeded: the serve's, a ball found again)
+            if out["serve"] and self.serve_gate:
+                out["sigma_gate"] = self.serve_gate  # (a serve is planned on its first frames, refined: host/returner.py `_plan`)
         return out
 
     def reset(self) -> None:
