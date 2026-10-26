@@ -540,7 +540,7 @@ held-out 的每回合 tick p99 見下表。
 | orbit 1：`_locks` 只比 tf | 加接觸一致性：新計畫的 C 離舊的 > CONNECT 就不鎖；（實作比的是新舊兩個計畫的 C，不是估測離 `old.C`；`n < n_min + CONFIRM` 一項在鎖窗內只有「窗內才第一次看到的球」會碰到，實際上近乎死碼，保留當保險，§4.12） |
 | orbit 2：發球豁免是 `struck == 0` | 改成「估測是發球（`serve`＝尚未 `spin_known`，含 rest；重啟一律進 rest，所以回合中重新找到的球也算，§4.12）或 `n < n_min + CONFIRM`（第一次計畫／尚未確認）」：掉球後重新發的球也不鎖；`old.kind != "rally"` 也不鎖 |
 | orbit 3：`test_rally_offtick` 的 `locked` 是 0（空測）| 換成會鎖的情境、斷言 `locked > 0` 且 tick == proc；註解更正（鎖在 `host/rallier.py`）|
-| orbit 4 | 閉環 `orbit_lock` 開／關各跑一次（`rally.bench.job` seed 7、px 2、10 擊）；`Rally.__init__` 把 `sat_cost`／`sat_free` 複製進規劃器的測試 |
+| orbit 4 | 閉環 `orbit_lock` 開／關各跑一次（`rally.bench.job` seed 7、px 2、10 擊；§4.12 起 seed 0，seed 7 在發球估測改後不再鎖）；`Rally.__init__` 把 `sat_cost`／`sat_free` 複製進規劃器的測試 |
 | orbit 5 | `rally/plan.py` 註解：SAT_A/U/R 在 2 px 臂、一種驅動模型與 J0 擬合，換機器要重擬合；`rally.hitstats --fit` 重現這三個常數（對 `bench_px2_main_a` 的 1 980 擊）；`sat_ms` docstring：幾何平均，尾巴 ~3× |
 | orbit 6 | §4.8 指向 §4.10 |
 | orbit 7 | `Rally.state` 與 live frame 帶 `locked` |
