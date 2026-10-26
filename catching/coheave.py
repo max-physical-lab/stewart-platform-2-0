@@ -17,6 +17,7 @@ import numpy as np
 
 from .machine import z_range
 from .steeraim import HOLD
+from . import tiltcap
 from .tiltcap import cap_any
 
 TOL = 0.25  # deg: need within this of the cap is allowed (the table's resolution)
@@ -35,7 +36,7 @@ def hold_cap(cap, xy, path, tc: float) -> float:
 
 def room(cap, xy, path, tc: float, need: float) -> float:
     """deg: hold_cap less the aim's tilt (≤ 8°, the table's), negative short of it."""
-    return hold_cap(cap, xy, path, tc) - min(need, 8.0)
+    return hold_cap(cap, xy, path, tc) - min(need, tiltcap.REACH)
 
 
 def floor(cap, xy, need: float, z_top: float) -> float | None:
@@ -46,7 +47,7 @@ def floor(cap, xy, need: float, z_top: float) -> float | None:
         return None
     poses = np.zeros((len(zs), 6))
     poses[:, :2], poses[:, 2] = xy, zs
-    ok = np.flatnonzero(cap(poses) >= min(need, 8.0) - TOL)
+    ok = np.flatnonzero(cap(poses) >= min(need, tiltcap.REACH) - TOL)
     return float(zs[ok[0]]) if ok.size else None
 
 

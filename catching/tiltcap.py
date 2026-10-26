@@ -125,14 +125,14 @@ def cap1(pose) -> float:
 
 
 def envelope(poses, slope: float = SLOPE, slope_phi: float = SLOPE_PHI, many: bool = False,
-             reach: np.ndarray | float = REACH) -> np.ndarray:
+             reach: np.ndarray | float | None = None) -> np.ndarray:
     """deg: g at each pose (module doc; catching/tiltkern.py), toward `many`: any push (the cells' least sector), no more
     than `reach` (per pose or all: a caller who asks only whether g ≥ a level makes the lookup cheaper)."""
     T = _table()
     P = np.atleast_2d(np.asarray(poses, float))
     az = np.degrees(np.arctan2(P[:, 1], P[:, 0])) % 360.0
     return envs(P[:, 2], np.hypot(P[:, 0], P[:, 1]), az, lean(P)[1], T["z"], T["d"], T["Many"] if many else T["M"], T["S"],
-                T["step"], T["hz"], T["hd"], slope, slope_phi, np.ascontiguousarray(np.broadcast_to(np.minimum(reach, REACH), (len(P),))), many)
+                T["step"], T["hz"], T["hd"], slope, slope_phi, np.ascontiguousarray(np.broadcast_to(REACH if reach is None else np.minimum(reach, REACH), (len(P),))), many)
 
 
 def cap_any(poses) -> np.ndarray:

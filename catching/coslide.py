@@ -22,6 +22,7 @@ import math
 import numpy as np
 
 from .machine import assets
+from . import tiltcap
 from .tiltcap import envelope
 
 STEP = 5.0  # mm between the pull-ins tried
@@ -58,8 +59,8 @@ def pull(goal, z: float, pull_max: float, need: float, cap=None) -> np.ndarray:
     return goal * ((d - ks[k]) / d)
 
 
-def aim_deg(p_c, v_l, v_rel: float, e: float, u: float, cap: float = 8.0) -> float:
-    """deg (+0.5, ≤ cap): the tilt steer's aim asks at a contact at p_c (pose x, y) on a flight with sideways velocity v_l, closing at
+def aim_deg(p_c, v_l, v_rel: float, e: float, u: float, cap: float | None = None) -> float:
+    """deg (+0.5, ≤ cap, default the table's ceiling tiltcap.REACH 8°): the tilt steer's aim asks at a contact at p_c (pose x, y) on a flight with sideways velocity v_l, closing at
     v_rel with the plate rising at u (catching/steer.py `_steer_at`: n = (v_des − v_l)/((1+e)·v_rel), v_des landing the next contact over
     home); 0.5 when the aim is a low hop's (nothing to pull in for)."""
     from .steer import T_HOME, V_DES
@@ -70,4 +71,4 @@ def aim_deg(p_c, v_l, v_rel: float, e: float, u: float, cap: float = 8.0) -> flo
     v_des = -np.asarray(p_c, float) / T if T >= T_HOME else np.zeros(2)
     v_des *= min(1.0, V_DES / max(float(np.linalg.norm(v_des)), 1e-9))
     n = float(np.linalg.norm(v_des - np.asarray(v_l, float))) / ((1 + e) * v_rel)
-    return min(math.degrees(math.asin(min(n, 1.0))) + 0.5, cap)
+    return min(math.degrees(math.asin(min(n, 1.0))) + 0.5, tiltcap.REACH if cap is None else cap)
