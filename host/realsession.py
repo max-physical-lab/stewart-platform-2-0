@@ -100,14 +100,16 @@ class Session:
             raise ValueError(f"the machine is {self.machine.status().state}: Enable it first")
         if self.host.lost:
             raise ValueError(f"not while the pose is unknown: {self.host.lost}")
-        new = self._balance() if mode == "balance" else None
+        new, plan = self._balance() if mode == "balance" else (None, None)
         with self.runner.lock:
+            if new is not None:
+                new.approach = plan, self.runner.next  # the way home starts at the next tick after it is installed (building took seconds)
             self.host.mode = new if new is not None else Hold(self.host.setpoint)
             self.mode = mode
         self.log.add("mode", mode=mode)
 
-    def _balance(self):
-        """Balance about home, a certified straight way there first (host/safety.py; host/automodes.py's build)."""
+    def _balance(self) -> tuple:
+        """(Balance about home, the certified straight way there it runs first: host/safety.py; host/automodes.py's build)."""
         from balance.ball import BALLS  # noqa: PLC0415
         from balance.camera import Camera  # noqa: PLC0415
         from balance.control import Balancer, ControlSpec, pivot  # noqa: PLC0415
@@ -131,11 +133,10 @@ class Session:
         pts = safety.move(start, p.home)  # refused (ValueError) if the way leaves the space
         way = [start, *pts[1:]]
         planner = Motion(p.rig, self.runner.rate).planner
-        with self.runner.lock:
-            there = plan_path(planner, self.runner.rate, way, 0.5), self.runner.next
+        plan = plan_path(planner, self.runner.rate, way, 0.5)
         ball = BALLS[self.ball]
         return Balance(Balancer(ball.k, pivot(p), spec), ball.k, ball.radius * 1e3, Camera(p.rig), kf=KFSpec(),
-                       lag=lag(self.ball), log=False, base=p.home, approach=there)
+                       lag=lag(self.ball), log=False, base=p.home), plan
 
     def report(self) -> dict:
         st = self.machine.status()
