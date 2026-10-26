@@ -183,6 +183,7 @@ def main(argv=None) -> int:
     ap.add_argument("--wall-distance", type=float, default=None, help="rally: tape, plate centre to the wall face, m")
     ap.add_argument("--wall-azimuth", type=float, default=None, help="rally: the wall's azimuth from the camera +x, deg")
     ap.add_argument("--plan", action="store_true", help="level, level-final, camera: list the poses and stop")
+    ap.add_argument("--upto", choices=ORDER, default=ORDER[-1], help="all: stop after this step")
     ap.add_argument("--force", action="store_true", help="run a step whose predecessors are not done")
     a = ap.parse_args(argv)
     if a.step == "runbook":
@@ -213,7 +214,7 @@ def main(argv=None) -> int:
                 print("all: only --sim runs every step; on the real machine you record and run them one at a time", file=sys.stderr)
                 return 2
             ctx.opts["confirm"] = True  # (the simulated machine's table is checked against its truth by ident.dryrun)
-            for s in ORDER:
+            for s in ORDER[:ORDER.index(a.upto) + 1]:
                 if (r := run_step(ctx, s, a.json)) != 0:
                     return r
             return 0
