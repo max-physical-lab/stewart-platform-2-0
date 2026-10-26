@@ -88,6 +88,12 @@ def _sens(job) -> tuple:
 def _case(job) -> dict:
     from host import limits as L
     case, v, d, seed, f = job
+    if case == "shake":  # the ladder's plate case (host/limits.py PLATE: 3 s of f Hz, then at rest), not ball_trial's in-band-while-shaking
+        from host import battery as B, trial as T
+        ref = T.reference("balance", seed, B.HORIZON, "golf")
+        r = T.trial("balance", {"kind": "shake", "T": 3.0, "f": f, "size": v, "dir": [*L._unit(L.DIRS[d]), 0.0]}, seed, ref, ball_name="golf")["metrics"]
+        return {"case": case, "v": v, "dir": d, "seed": seed, "survived": r["survived"], "settle": None, "max_mm": float(r.get("max_mm", 0) or 0),
+                "steady_rms_mm": 0.0, "tilt_deg": 0.0, "fell": not r["survived"]}
     return {"case": case, "v": v, "dir": d, "seed": seed, **L.ball_trial(case, v, L.DIRS[d], seed, shake=f)}
 
 
