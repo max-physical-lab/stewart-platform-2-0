@@ -82,7 +82,7 @@ class RealMachine:
         """One connect attempt: the pipe, CONFIG, and the wait for a STATUS that holds it (LinkError otherwise)."""
         try:
             tp = self.connect()
-        except LinkClosed as e:
+        except OSError as e:  # (LinkClosed from a transport; a factory's own FileNotFoundError, …)
             raise LinkError(f"cannot open the device: {e}") from e
         with self.lock:
             self.tp, self.dec, self.ready, self.heard, self.rx_seq, self.replies = tp, wire.Decoder(), False, False, None, {}

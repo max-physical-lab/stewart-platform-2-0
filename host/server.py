@@ -1,8 +1,7 @@
 """The host's server: the pages, the live session and the recorded runs.
 
-    uv run python -m host.server [port] [addr]   # default 8710 on 127.0.0.1; felix's deploy: its Tailscale IP
+    uv run python -m host.server [port] [addr] [--machine sim|real:<dev>|emu]   # 8710 on 127.0.0.1; felix: its Tailscale IP
     SP2_ALLOW=100.79.106.79 …                    # who else may reach it (host/access.py; loopback always)
-
 - web/ as static files (index.html: the agent's page; control.html: the
   operator's; replay.html: recorded runs), with `Cache-Control: no-cache`:
   the browser revalidates every file (unchanged ones come back as 304), so
@@ -47,7 +46,7 @@ from pathlib import Path
 
 from aiohttp import WSCloseCode, WSMsgType, web
 
-from . import gzipped, inspect, place, qos, simulate, snapshot
+from . import gzipped, inspect, machsel, place, qos, simulate, snapshot
 from .access import ALLOW, LOCAL, Allow, guard
 from .inbox import refusal
 from .lease import Lease
@@ -285,8 +284,9 @@ def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None =
 
 
 def main() -> None:
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8710
-    host = sys.argv[2] if len(sys.argv) > 2 else "127.0.0.1"  # felix's deploy binds its Tailscale address
+    port, host, spec = machsel.server_args(sys.argv[1:])
+    if spec.kind != "sim":  # the real link: its bring-up session, not the pages' simulator (docs/bringup.md "Connecting")
+        sys.exit(machsel.run_real(spec))
     qos.interactive()  # the loop that sends the frames, ahead of batch work too
     from catching import offwire
 

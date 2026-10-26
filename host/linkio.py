@@ -60,9 +60,10 @@ class Transport(Protocol):
 
 
 class SerialTransport:
-    """A serial/CDC device through pyserial. The baud rate means nothing to a CDC port (USB bulk)."""
+    """A serial/CDC device through pyserial. The baud rate means nothing to a CDC port (USB bulk); a standard one
+    keeps macOS from asking the driver for a custom rate (IOSSIOSPEED), which a pty (the emulator) refuses."""
 
-    def __init__(self, device: str, baud: int = 921600, write_timeout: float = 0.2):
+    def __init__(self, device: str, baud: int = 115200, write_timeout: float = 0.2):
         import serial  # noqa: PLC0415 — pyserial: only the real link needs it
 
         self._serial = serial
