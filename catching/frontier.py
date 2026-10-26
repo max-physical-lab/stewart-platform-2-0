@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import time
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, replace
 from pathlib import Path
@@ -85,6 +86,7 @@ def trial(job, on_step=None) -> dict:
     """One draw `c` of a point under `variant` (c["hold"]: s the ball is held in view before it is let go; on_step:
     catching/trial.py run's, the one builder catching/trace.py shares)."""
     variant, c = job
+    t_wall = time.perf_counter()
     watch = None
     if c.get("ceiling"):  # catching/ceiling.py: the tilt caps lifted for this process, the plant's contacts and joint limits counted
         from .ceiling import Watch, apply
@@ -104,7 +106,7 @@ def trial(job, on_step=None) -> dict:
                    world=WorldErr(**c.get("world", {})))
     except (ValueError, RuntimeError) as e:  # a failed trial is a lost ball, not a dead run
         m = {"lost": True, "error": f"{type(e).__name__}: {e}"}
-    return {**c, **m, **(watch.result() if watch else {})}
+    return {**c, **m, "wall_s": round(time.perf_counter() - t_wall, 2), **(watch.result() if watch else {})}
 
 
 def summary(trials: list[dict]) -> list[dict]:
