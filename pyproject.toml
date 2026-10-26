@@ -8,6 +8,7 @@ dependencies = [
     "cloudpickle>=3.1.2",
     "coal>=3.0.3",
     "gymnasium>=1.4.0",
+    "hwc",
     "mujoco==3.16.0",
     "numba>=0.68.0",
     "numpy>=2.5.4",
@@ -90,6 +91,10 @@ ignore_names = ["typingctx", "mtime", "mtime_ns", "exc", "no_figure", "size", "c
 
 # torch on the CPU-only cloud boxes (Linux aarch64): the CPU wheels, not the default CUDA ones (GBs of nvidia-* per box)
 [tool.uv.sources]
+# TODO(hwc-p1): BRANCH ONLY. A path source is for developing hwc beside this repo; main pins a git rev
+# (hwc = { git = "https://github.com/max-physical-lab/hw-console", rev = "<sha>" }) and tests/test_repo_rules.py
+# refuses a path source there. The master switches it when merging claude/hwc-p1.
+hwc = { path = "/Users/chenliangyu/project/hw-console-p1", editable = true }
 torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 
 [[tool.uv.index]]

@@ -2,7 +2,7 @@
 // land in the right category; parts of no category keep their finish's values.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CATEGORIES, categoryOf, lookOf } from '../web/shared/materials.js';
+import { CATEGORIES, categoryOf, lookOf } from 'hwc/shared/materials.js';
 
 test('part names map to their material category', () => {
   const at = (name, finish) => categoryOf(`legs/leg_0/${name}`, finish);

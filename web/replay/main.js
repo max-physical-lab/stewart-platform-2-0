@@ -9,7 +9,7 @@
 // line, which is not the startup overlay (that goes at the first failure).
 import { boot } from '../shared/boot.js';
 import { makeBall } from '../shared/ball.js';
-import { getTheme, initTheme, setTheme } from '../shared/theme.js';
+import { getTheme, initTheme, setTheme, setThemeKey } from 'hwc/shared/theme.js';
 import { centerBetweenDocks, orbit } from '../control/camera.js';
 import { eyeCam } from './eyecam.js';
 import { makeGhost } from '../control/ghost.js';
@@ -34,6 +34,7 @@ const paintTheme = () => {
   themeBtn.setAttribute('aria-pressed', String(dark));
 };
 themeBtn.addEventListener('click', () => { setTheme(getTheme() === 'dark' ? 'light' : 'dark'); paintTheme(); });
+setThemeKey('stewart-control-theme'); // the key the control page (bar.js) and earlier visits wrote
 initTheme(paintTheme); // paints now (the stored choice) and after each change
 
 async function json(url) {

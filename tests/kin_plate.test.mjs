@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { DEG, apply, mul3, mv3, poseT, rotationOf } from '../web/shared/kin/math.js';
+import { DEG, apply, mul3, mv3, poseT, rotationOf } from 'hwc/shared/kin/math.js';
 import { plateEuler, plateToWorld } from '../web/shared/kin/plate.js';
 
 const close = (a, b, tol = 1e-9) => assert.ok(Math.abs(a - b) <= tol, `${a} vs ${b}`);
