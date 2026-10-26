@@ -212,7 +212,7 @@ class Rally(RallyLearn, Return):
         super()._plan(now)
         if same and self.pending is not before and self.pending is not None and self._locks(old, self.pending[2], now):
             self.pending = before  # (kept: the new plan's orbit is not the one in force's, so late the plate cannot follow)
-            self.stats["locked"] += 1
+            self.stats["locked"] = self.stats.get("locked", 0) + 1  # (off the tick: the worker's own counts, COUNTS)
             return
         if self.pending is not before and self.pending is not None:
             self.pending[2].kind = "rally"  # pyright: ignore[reportAttributeAccessIssue]

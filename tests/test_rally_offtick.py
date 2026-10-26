@@ -18,3 +18,4 @@ def test_proc_is_the_tick_bit_for_bit():
     assert np.array_equal(la["ball"], lb["ball"]) and np.array_equal(la["joints"], lb["joints"])
     assert a["ew_hat"] == b["ew_hat"] and a["kappa"] == b["kappa"]  # (learned the same, off the tick)
     assert b["late"] == 0 and b["stale"] == 0
+    assert a["locked"] == b["locked"]  # (the orbit lock, rally/plan.py: counted in the worker, sent back)
