@@ -40,7 +40,7 @@ from space.limits import Limits
 from space.platform import Platform
 
 from .machine import ASSETS
-from .shieldkern import caps_under_any, joints_ok, legs_ok, project_all, project_one, work
+from .shieldkern import caps_under, caps_under_any, joints_ok, legs_ok, project_all, project_one, work
 
 YAW_MAX = 0.0  # deg: home.tilt is certified at yaw 0 (catching needs no yaw): locked there; the task's workspace (CLAUDE.md ±20°) is not certified
 L_PHI = 8.0  # deg of cap per rad of push direction: a cap change never outruns the normal's own swing at the 8° ceiling
@@ -183,6 +183,15 @@ class Shield:
         out = np.empty(len(p))
         e = self.env
         caps_under_any(p, np.ascontiguousarray(e.zs), np.ascontiguousarray(e.azs), np.ascontiguousarray(e.ds), self.V, out)  # pyright: ignore[reportCallIssue]
+        return out
+
+    def cap_dir(self, poses: np.ndarray, phis: np.ndarray) -> np.ndarray:
+        """deg, (n,): the cap the shield enforces at each pose's x, y, z toward push direction `phis` (rad, the plate normal's azimuth)."""
+        p = np.ascontiguousarray(np.atleast_2d(poses), float)
+        out = np.empty(len(p))
+        e = self.env
+        caps_under(p, np.ascontiguousarray(np.broadcast_to(phis, (len(p),)), float), np.ascontiguousarray(e.zs), np.ascontiguousarray(e.azs),
+                   np.ascontiguousarray(e.ds), self.V, out)  # pyright: ignore[reportCallIssue]
         return out
 
     def project1(self, pose: np.ndarray) -> tuple[np.ndarray, float]:

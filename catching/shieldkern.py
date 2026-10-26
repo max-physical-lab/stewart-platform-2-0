@@ -138,6 +138,13 @@ def caps_under_any(poses, zs, azs, ds, V, out):
 
 
 @numba.njit(cache=True)
+def caps_under(poses, phis, zs, azs, ds, V, out):
+    """out[i] = cap_under at poses[i] (x, y, z first) toward push phis[i] (rad): what the tick's shield lets that pose tilt toward its own push."""
+    for i in range(poses.shape[0]):
+        out[i] = cap_under(poses[i, 0], poses[i, 1], poses[i, 2], phis[i], zs, azs, ds, V)
+
+
+@numba.njit(cache=True)
 def work():
     """The scratch one projection uses (allocated once per env or pose, not per tick)."""
     return (np.empty((2, 6)), np.empty(6, np.bool_), np.empty(6), np.empty((1, 3, 3)), np.empty((1, 3)), np.empty((1, 6, 3, 3)),

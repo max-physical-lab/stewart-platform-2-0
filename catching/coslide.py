@@ -59,7 +59,7 @@ def pull(goal, z: float, pull_max: float, need: float, cap=None) -> np.ndarray:
     return goal * ((d - ks[k]) / d)
 
 
-def aim_deg(p_c, v_l, v_rel: float, e: float, u: float, cap: float | None = None) -> float:
+def aim_deg(p_c, v_l, v_rel: float, e: float, u: float, cap: float | None = None, exact=None) -> float:
     """deg (+0.5, ≤ cap, default tiltcap.NEED 8°): the tilt steer's aim asks at a contact at p_c (pose x, y) on a flight with sideways velocity v_l, closing at
     v_rel with the plate rising at u (catching/steer.py `_steer_at`: n = (v_des − v_l)/((1+e)·v_rel), v_des landing the next contact over
     home); 0.5 when the aim is a low hop's (nothing to pull in for)."""
@@ -70,5 +70,10 @@ def aim_deg(p_c, v_l, v_rel: float, e: float, u: float, cap: float | None = None
     T = 2.0 * (u + e * v_rel) / 9810.0
     v_des = -np.asarray(p_c, float) / T if T >= T_HOME else np.zeros(2)
     v_des *= min(1.0, V_DES / max(float(np.linalg.norm(v_des)), 1e-9))
-    n = float(np.linalg.norm(v_des - np.asarray(v_l, float))) / ((1 + e) * v_rel)
+    if exact is not None:  # (U, ball): the plant's touch law (catching/touch.py), U known
+        from .touch import bounce_normal
+
+        n = float(np.linalg.norm(bounce_normal(v_des, v_l, exact[0], v_rel, u, exact[1])))
+    else:
+        n = float(np.linalg.norm(v_des - np.asarray(v_l, float))) / ((1 + e) * v_rel)
     return min(math.degrees(math.asin(min(n, 1.0))) + 0.5, tiltcap.NEED if cap is None else cap)

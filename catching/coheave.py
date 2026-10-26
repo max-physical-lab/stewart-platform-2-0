@@ -83,7 +83,9 @@ class Depth:
         if self.spec.pull_need >= 0.0:
             return self.spec.pull_need
         u = float(path.at(tc, 1))
-        return aim_deg(contact_xy(est, tc) - self.home_xy, est["vel"][:2], u - float(np.interp(tc, t, vb)), self.ball.restitution, u)
+        U = self._u_in((self.flight.resets, est["bounces"])) if getattr(self.spec, "aim_exact", False) and hasattr(self, "_u_in") else None
+        return aim_deg(contact_xy(est, tc) - self.home_xy, est["vel"][:2], u - float(np.interp(tc, t, vb)), self.ball.restitution, u,
+                       exact=None if U is None else (U, self.ball))
 
     def _depth_cap(self):
         """The cap the depth reads: poses (n, 6) -> deg toward any push. The table's certified cap; FilteredCatch's is its shield's (catching/filtered.py),

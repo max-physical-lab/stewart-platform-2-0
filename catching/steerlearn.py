@@ -40,6 +40,7 @@ class Reading:
     stats: dict
     pending: tuple | None
     events: list
+    _bounce_n: Any  # catching/steerexact.py
 
     def _count(self, key: str, sub: str | None = None) -> None:
         """stats[key] + 1 (sub: stats[key][sub]); the stats a worker's plan starts from are bare (catching/offwire.py)."""
@@ -106,7 +107,7 @@ class Reading:
             self._count("steer_theta_skipped")
             return
         e, k = self.ball.restitution, self.ball.k
-        r = (est["vel"][:2] - v_l) / ((1 + e) * v_rel) - n_cmd - self.theta
+        r = self._bounce_n(est["vel"][:2], v_l, U_in, v_rel, 0.0) - n_cmd - self.theta  # (the plant's touch law with aim_exact: catching/steerexact.py)
         slip = (1 + k) / k * (v_l - U_in)
         s = float(np.linalg.norm(slip))
         if s > SLIP_MIN:

@@ -42,6 +42,7 @@ from .slide import contact_xy, crank_ok
 from .oracle import path_until
 from .plan import flight
 from .glidecert import GlideCert, vec
+from .steerexact import Exact
 from .steeraim import CARRY_SEG, DT, HOLD, MIN_V, Aim, meets  # noqa: F401  (meets, CARRY_SEG: their tests import them here)
 from .steerlearn import Reading
 from .steerdrive import share
@@ -78,7 +79,7 @@ def _within(n: np.ndarray, cap: float | None = None) -> np.ndarray:
     return n * min(1.0, cap / max(float(np.linalg.norm(n)), 1e-12))
 
 
-class SteerCatch(Aim, GlideCert, Reading, InterceptCatch):
+class SteerCatch(Aim, Exact, GlideCert, Reading, InterceptCatch):
     COUNTS = COUNTS  # (catching/offwire.py: a worker's plan sends them back; catching/trial.py reports them)
 
     def __init__(self, *a, **k):
@@ -240,7 +241,7 @@ class SteerCatch(Aim, GlideCert, Reading, InterceptCatch):
         if T >= T_HOME:  # lands the next contact over home (the slide follows the ball)
             v_des = -p_c / T
             v_des *= min(1.0, V_DES / max(np.linalg.norm(v_des), 1e-9))
-            n = (v_des - v_l) / ((1 + e) * v_rel) - self.theta
+            n = self._bounce_n(v_des, v_l, U_in, v_rel, u) - self.theta  # (catching/steerexact.py)
         elif U_in is not None:  # a low hop: the ball handed over still: its rolling speed U nulled
             n = -(1 + k) * U_in / ((1 + e) * v_rel) - self.theta
         else:  # U unknown: the plate leveled, no push
@@ -250,22 +251,23 @@ class SteerCatch(Aim, GlideCert, Reading, InterceptCatch):
         old = self.tilt or tuple(Path(0.0, cut - 1e-3).cruise(cut) for _ in range(3))
         now_n = np.array([old[0].at(cut), old[1].at(cut)])
         nxt = self._next_contact(path, tc, zc, u + e * v_rel) if CARRY and U_in is not None else None
-        lo = TILT_HI if float(np.linalg.norm(now_n)) > TILT_MAX + 1e-12 else TILT_MAX  # (from an 8° tilt in force)
-        tries = [(TILT_HI, _within(n, TILT_HI), sc, ca, f"{nm}_hi") for sc, ca, nm in FITS[:2]
+        cs, nn = self._shield_n(n, plate(tc), path, tc, float(n @ c)), float(np.linalg.norm(now_n))  # (the shield's cap on n at the contact: plan_shield)
+        hi, mx = (TILT_HI, TILT_MAX) if cs >= 1.0 else (max(min(c_, cs), nn + 1e-9) for c_ in (TILT_HI, TILT_MAX))  # (not under the tilt in force)
+        lo = hi if nn > TILT_MAX + 1e-12 else mx  # (from an 8° tilt in force)
+        tries = [(hi, _within(n, hi), sc, ca, f"{nm}_hi") for sc, ca, nm in FITS[:2]
                  if HI and float(np.linalg.norm(n)) > TILT_MAX]  # 4° falls short: 8° first (where it is allowed)
-        tries += [(lo, _within(n), sc, ca, nm) for sc, ca, nm in FITS]
+        tries += [(lo, _within(n, mx), sc, ca, nm) for sc, ca, nm in FITS]
         for cap, n_c, scale, carry, name in tries:
             if carry and nxt is None:
                 continue
             m = now_n + scale * (n_c - now_n)
-            U_out = None if U_in is None else U_in + (1 + e) * v_rel * (m + self.theta) / (1 + k)  # (the true normal)
+            v_out, U_out = self._touch(v_l, U_in, v_rel, u, m + self.theta)  # (the true normal)
             new = [path_until(p, cut).to(tc, (g, 0, 0)).cruise(tc + HOLD) for p, g in zip(old, (m[0], m[1], float(m @ c)))]
             end, after = tc + HOLD, [(tc, (phase[0], phase[1] + 1), U_out)]
             if carry and nxt is not None and U_out is not None:
                 t2, v2 = nxt
                 n2 = _within(-(1 + k) * U_out / ((1 + e) * v2) - self.theta, cap)
                 after.append((t2, (phase[0], phase[1] + 2), U_out + (1 + e) * v2 * (n2 + self.theta) / (1 + k)))
-                v_out = v_l + (1 + e) * v_rel * (m + self.theta)  # where the touch law sends the ball (frictionless)
                 c2 = p_c + v_out * (t2 - tc) - plate(t2)
                 new = [p.to(t2, (g, 0, 0)).cruise(t2 + HOLD) for p, g in zip(new, (n2[0], n2[1], float(n2 @ c2)))]
                 end = t2 + HOLD
