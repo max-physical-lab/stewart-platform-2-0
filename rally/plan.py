@@ -27,7 +27,9 @@ from .orbit import Setup, orbit
 
 SPAN, NT = 0.12, 7  # the flight times: the nominal's × (1 ± SPAN), NT of them
 TF_COST = 200.0  # mm of σ_L per s of tf off the nominal, in the ranking: σ_L ∝ tf would lower the orbit every hit
-SAT_A, SAT_U, SAT_R = -2.31, 2.81, 1.85  # log(sat_ms + 0.5) ≈ A + U·u (m/s) + R·rate usage: R² 0.72 (rally/hitstats.py)
+SAT_A, SAT_U, SAT_R = -2.31, 2.81, 1.85  # log(sat_ms + 0.5) ≈ A + U·u (m/s) + R·rate usage: R² 0.72. Fitted on the 2 px arm
+# (1980 hits of bench_px2_main_a.json) for ONE drive model and J0: refit per machine — `uv run python -m rally.hitstats --fit
+# <bench jsons>` reproduces these three from that file (a, b, c together: −2.28, 2.68, 1.91)
 SAT_FREE, SAT_COST, SAT_MS = 4.0, 100.0, 20.0  # ms of expected saturation that costs nothing; mm per SAT_MS past it; the gate
 
 
@@ -81,7 +83,8 @@ class RallyPlanner(Planner):
 
     def sat_ms(self, u, rate) -> np.ndarray:
         """ms: the longest drive saturation a strike at u (mm/s) with crank-rate usage `rate` is expected to cause
-        (the fit of log(sat + 0.5) on u and rate over 1980 hits of the 2 px arm, docs/rally.md §4.10; mean, the tail is ~3×)."""
+        (the fit of log(sat + 0.5) on u and rate over 1980 hits of the 2 px arm, docs/rally.md §4.10: a geometric mean, exp of
+        the mean of the log, below the arithmetic mean; the tail is ~3× it: 22.1 ms seen against 5.5 expected)."""
         return np.exp(SAT_A + SAT_U * np.abs(u) * 1e-3 + SAT_R * np.minimum(rate, 1.5)) - 0.5
 
     def _risk(self, u, R) -> np.ndarray:
