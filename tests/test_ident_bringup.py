@@ -184,3 +184,47 @@ def test_a_check_prints_as_data():
     o.under("y", 0.7, 0.3, warn_at=0.6)
     assert [(c.ok, c.warn) for c in o.checks] == [(True, True), (False, False)] and not o.ok
     assert isinstance(o.checks[0], Check)
+
+
+def test_level_reads_holds_and_gates_on_what_they_leave(tmp_path, rig_json):
+    """Synthetic holds on the kinematics (no plant): a ball at rest at the setpoint where the hidden zero error leaves the plate level."""
+    from ident.homing import Homing
+    from ident.step_level import analyse_level
+    c = ctx_of(tmp_path)
+    h, rng = Homing(c.ik), np.random.default_rng(1)
+    z = rng.normal(0, 0.02, 6)
+    t = np.arange(0.0, 3.4, 0.005)
+    for k, base in enumerate(C.BASES):
+        sp = h.level_setpoint(base, z) + np.r_[0, 0, 0, rng.normal(0, 0.01, 2), 0]
+        np.savez_compressed(c.path(f"hold_coarse_{k}.npz"), t=t, cmd=np.tile(sp, (len(t), 1)) + rng.normal(0, 0.005, (len(t), 6)),
+                            est_pos=np.zeros((len(t), 2)), est_vel=np.zeros((len(t), 2)), trim=np.zeros(6))
+    o = analyse_level(c, "level")
+    assert o.ok, [x for x in o.checks if not x.ok]
+    assert np.degrees(np.abs(np.array(o.sections["homing_offsets"]) - z)).max() < 0.5
+    np.savez_compressed(c.path("hold_coarse_3.npz"), t=t, cmd=np.zeros((len(t), 6)), est_pos=np.tile([40.0, 0], (len(t), 1)) * (t[:, None] / 3),
+                        est_vel=np.full((len(t), 2), 80.0), trim=np.zeros(6))  # a ball that was not held
+    bad = analyse_level(c, "level")
+    assert not bad.ok and "redo the holds at bases [3]" in bad.checks[0].note
+
+
+def test_camera_is_resected_from_the_poses_and_the_noise_read_off_a_still_plate(tmp_path, rig_json):
+    from ident import extrinsics as X
+    from ident.marker import pixels
+    from ident.step_camera import analyse_camera
+    c = ctx_of(tmp_path)
+    rng = np.random.default_rng(2)
+    cam0 = c.camera
+    d = np.r_[rng.normal(0, 1.7, 3), rng.normal(0, 0.6, 3), 0.002, 4.0, -3.0]
+    truth = X.moved(cam0, d)
+    poses = np.array(C.CAM_POSES)
+    px = np.array([pixels(p + np.r_[rng.normal(0, 0.05, 3), rng.normal(0, 0.005, 3)], truth) + rng.normal(0, 0.03, (5, 2)) for p in poses])
+    np.savez_compressed(c.path("camera_holds.npz"), poses=poses, px=px, frames=np.full(len(poses), 78))
+    ft = np.arange(0.1, 3.0, 1 / 120)
+    still = Run(np.arange(0, 3.0, 1e-3), np.zeros((3000, 6)), np.zeros((3000, 6)), np.ones((3000, 6)), np.ones((3000, 6)), ft,
+                [pixels(C.HOME, truth) + rng.normal(0, 0.45, (5, 2)) for _ in ft], np.zeros(len(ft)), {})
+    still.save(c.path("camera_still.npz"))
+    o = analyse_camera(c)
+    assert o.ok, [x for x in o.checks if not x.ok]
+    est = X.moved(cam0, np.array(o.sections["camera"]["delta"]))
+    assert X.plate_error(truth, est)["rms"] < 0.3  # mm on the plate
+    assert o.sections["camera"]["noise_px"] == pytest.approx(0.45, abs=0.07)
