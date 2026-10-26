@@ -36,7 +36,7 @@ def hold_cap(cap, xy, path, tc: float) -> float:
 
 def room(cap, xy, path, tc: float, need: float) -> float:
     """deg: hold_cap less the aim's tilt (≤ 8°, the table's), negative short of it."""
-    return hold_cap(cap, xy, path, tc) - min(need, tiltcap.REACH)
+    return hold_cap(cap, xy, path, tc) - min(need, tiltcap.NEED)
 
 
 def floor(cap, xy, need: float, z_top: float) -> float | None:
@@ -47,7 +47,7 @@ def floor(cap, xy, need: float, z_top: float) -> float | None:
         return None
     poses = np.zeros((len(zs), 6))
     poses[:, :2], poses[:, 2] = xy, zs
-    ok = np.flatnonzero(cap(poses) >= min(need, tiltcap.REACH) - TOL)
+    ok = np.flatnonzero(cap(poses) >= min(need, tiltcap.NEED) - TOL)
     return float(zs[ok[0]]) if ok.size else None
 
 

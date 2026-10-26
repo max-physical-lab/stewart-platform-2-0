@@ -14,7 +14,8 @@ from catching.machine import assets
 
 
 def test_parse():
-    assert ceiling.parse("t18m4h12") == (18.0, 4.0, 12.0)
+    assert ceiling.parse("t18m4h12") == (18.0, 4.0, 12.0, 18.0)
+    assert ceiling.parse("t18m4h12n8") == (18.0, 4.0, 12.0, 8.0)
     for bad in ("t18", "18m4h12", "t18m4h", ""):
         with pytest.raises(ValueError):
             ceiling.parse(bad)
@@ -31,7 +32,7 @@ def lifted(tmp_path, monkeypatch):
     monkeypatch.setattr(ceiling, "TABLE", f)
     monkeypatch.setattr(ceiling, "_ON", [None])
     monkeypatch.setitem(ms["home"], "tilt", dict(tab))  # (apply replaces the dict's cap and cap_max: the copy takes it)
-    for mod, name in ((tiltcap, "REACH"), (shield, "L_PHI"), (steer, "TILT_MAX"), (steer, "TILT_HI")):
+    for mod, name in ((tiltcap, "REACH"), (tiltcap, "NEED"), (shield, "L_PHI"), (steer, "TILT_MAX"), (steer, "TILT_HI")):
         monkeypatch.setattr(mod, name, getattr(mod, name))
     tiltcap._T[:] = [None, None]
     yield ms
@@ -40,24 +41,24 @@ def lifted(tmp_path, monkeypatch):
 
 def test_apply_lifts_the_caps_and_only_once(lifted):
     before = float(np.max(lifted["home"]["tilt"]["cap"]))
-    ceiling.apply("t12m8h12")
+    ceiling.apply("t12m8h12n6")
     assert before == pytest.approx(8.0)
     t = lifted["home"]["tilt"]
     assert t["cap_max"] == 12.0 and float(np.max(t["cap"])) == 12.0
-    assert tiltcap.REACH == 12.0 and shield.L_PHI == 12.0
+    assert tiltcap.REACH == 12.0 and tiltcap.NEED == 6.0 and shield.L_PHI == 12.0
     assert steer.TILT_MAX == pytest.approx(math.sin(math.radians(8.0))) and steer.TILT_HI == pytest.approx(math.sin(math.radians(12.0)))
     assert shield.Envelope.from_motion_space(lifted).cap.max() == 12.0  # the shield reads it
     home = np.array([*map(float, lifted["home"]["pose"][:3]), 0.0, 0.0, 0.0])
     assert float(tiltcap.caps(home)[0]) == pytest.approx(12.0)  # (the least of the bracketing nodes: all lifted at home)
-    ceiling.apply("t12m8h12")  # idempotent
+    ceiling.apply("t12m8h12n6")  # idempotent
     with pytest.raises(AssertionError):
         ceiling.apply("t18m4h18")
 
 
-def test_aim_and_depth_follow_reach(monkeypatch):
+def test_aim_and_depth_follow_need(monkeypatch):
     args = ([100.0, 0.0], [-1000.0, 0.0], 1500.0, 0.8, 0.0)
     assert coslide.aim_deg(*args) == pytest.approx(8.0)  # (a 30°+ aim, the table's 8°)
-    monkeypatch.setattr(tiltcap, "REACH", 12.0)
+    monkeypatch.setattr(tiltcap, "NEED", 12.0)
     assert coslide.aim_deg(*args) == pytest.approx(12.0)
     assert coslide.aim_deg(*args, cap=5.0) == 5.0
 

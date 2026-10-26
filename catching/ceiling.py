@@ -1,8 +1,8 @@
 """What Catch's self-imposed tilt caps cost: a ceiling screen (docs/catching-frontier.md §4, "ceiling"). NOT certified; the default is untouched.
 
 Catch tilts at most 8° anywhere: the table home.tilt was certified to CAP 8° (catching/tiltreach.py) to save compute, steer asks 4° (TILT_MAX)
-and 8° (TILT_HI) of it, and the aim law, the pull-in and the heave depth read the same 8° (tiltcap.REACH). This lifts them together, per trial
-(`frontier --ceiling t18m4h18`: table cap 18°, TILT_MAX 4°, TILT_HI 18°), from a table that is a screen, not a proof:
+and 8° (TILT_HI) of it, and the aim law, the pull-in and the heave depth plan for the same 8° (tiltcap.NEED), the clamp of g reads tiltcap.REACH. This lifts them together, per trial
+(`frontier --ceiling t18m4h18[n8]`: table cap 18°, TILT_MAX 4°, TILT_HI 18°, [the aim law, pull-in and heave depth planning for 8°: tiltcap.NEED]), from a table that is a screen, not a proof:
 
 - `build`: for each node (z, az, d) and sector whose certified cap is at the table's 8° ceiling, the largest θ ≤ 18° (whole degrees, from 8°)
   at which the sector's five push azimuths all pass the table's own corner check at ladder level 0 (balance/cone.py _Corners: the exact
@@ -105,12 +105,13 @@ def build(cap: float, j: int) -> dict:
     return {**tilt, "cap": new, "cap_max": cap, "uncertified": f"level-0 corner checks, whole degrees from {CERT}° (catching/ceiling.py)"}
 
 
-def parse(name: str) -> tuple[float, float, float]:
-    """`t18m4h18`: table cap, TILT_MAX, TILT_HI (deg)."""
-    m = re.fullmatch(r"t(\d+)m(\d+)h(\d+)", name)
+def parse(name: str) -> tuple[float, float, float, float]:
+    """`t18m4h18[n8]`: table cap, TILT_MAX, TILT_HI, and the tilt the aim law, pull-in and heave depth plan for (default: the table cap) (deg)."""
+    m = re.fullmatch(r"t(\d+)m(\d+)h(\d+)(?:n(\d+))?", name)
     if not m:
-        raise ValueError(f"ceiling {name!r}: want t<table°>m<TILT_MAX°>h<TILT_HI°>, e.g. t18m4h18")
-    return tuple(float(x) for x in m.groups())  # pyright: ignore[reportReturnType]
+        raise ValueError(f"ceiling {name!r}: want t<table°>m<TILT_MAX°>h<TILT_HI°>[n<planned need°>], e.g. t18m4h18n8")
+    t, mx, h, n = m.groups()
+    return float(t), float(mx), float(h), float(n if n is not None else t)
 
 
 def apply(name: str) -> None:
@@ -121,12 +122,12 @@ def apply(name: str) -> None:
     from . import shield, steer, tiltcap
     from .machine import assets
 
-    t, m, h = parse(name)
+    t, m, h, need = parse(name)
     tab = assets()[1]["home"]["tilt"]
     full = np.asarray(json.loads(TABLE.read_text())["cap"], float)
     assert full.shape == np.shape(tab["cap"]), "ceiling table is not on home.tilt's grid: rebuild it"
     tab["cap"], tab["cap_max"] = np.minimum(full, t).tolist(), t
-    tiltcap.REACH, tiltcap._T[:] = t, [None, None]
+    tiltcap.REACH, tiltcap.NEED, tiltcap._T[:] = t, need, [None, None]
     shield.L_PHI = t  # (a cap change never outruns the normal's swing at the ceiling)
     steer.TILT_MAX, steer.TILT_HI = math.sin(math.radians(m)), math.sin(math.radians(h))
     _ON[0] = name
