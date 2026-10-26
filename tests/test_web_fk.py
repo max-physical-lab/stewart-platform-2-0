@@ -15,7 +15,7 @@ from space.kin import compose, pose_T
 from space.platform import Placement, Platform
 from tests.conftest import ROOT, _built
 
-SELECTED_BY = ("hwc-dependency",)  # a new hwc pin reaches this (source/lockdiff.py)
+SELECTED_BY = ("hwc-dependency",)  # a new hwc pin reaches this (source/depchange.py)
 RESOLVER = str(serve.WEB / "node-resolve.mjs")  # maps the importmap's "hwc/" for node
 CASES = [[0, 0, 0, 0, 0, 0], [10, -5, 12, 3, -2, 6], [-30, 20, -10, -5, 6, -40], [0, 0, 30, 0, 0, 50], [40, 30, 60, 15, -12, 0]]
 

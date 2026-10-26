@@ -190,7 +190,10 @@ _kept: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()  # session -> wha
 
 
 def keep(live, path: Path = PATH) -> None:
-    """save(), unless the session is as it was when last written (a page coming or going while paused)."""
+    """save(), unless the session is as it was when last written (a page coming or going while paused). A real camera
+    (`--camera usb|video`: a thread and a device, vision/sensor.py) is no state a file holds: none is kept, an older one goes."""
+    if live.camera != "sim":
+        return discard(path, live)
     key = (live.plant.t, live.gate.paused, live.taken)  # what a parked session changes: a command it took
     if _kept.get(live) == key and path.exists():
         return

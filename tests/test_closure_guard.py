@@ -27,6 +27,6 @@ def test_a_closure_file_in_the_diff_fails(monkeypatch, capsys, closure_file):
 
 
 def test_the_web_and_serve_layers_are_outside_the_union(monkeypatch):
-    diff(monkeypatch, ["web/main.js", "host/server.py", "source/affected.py", "source/lockdiff.py", "tools/closure-guard.py", "pyproject.toml"])
+    diff(monkeypatch, ["web/main.js", "host/server.py", "source/affected.py", "source/depchange.py", "tools/closure-guard.py", "pyproject.toml"])
     assert guard.main([]) == 0
     assert len(guard.imports(guard.ROOTS)) > 100, "the closure union is the ~155 files the stamps cover"
