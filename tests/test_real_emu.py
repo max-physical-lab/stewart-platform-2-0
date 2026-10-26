@@ -61,6 +61,7 @@ def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold
     assert math.isfinite(s.host.sync.theta) and s.host.sync.theta != 0.0  # the G474's clock mapped (host/clocksync.py)
     j = s.runner.jitter()
     assert j["n"] > 100 and j["overruns"] < j["n"] * 0.05, j  # (the lateness is this computer's: reported, not bounded)
+    print("\nLINK-EVIDENCE tick", j, "link", s.machine.stats, "theta", s.host.sync.theta)  # pytest -s: numbers for the docs
     kinds = [e["kind"] for e in s.log.events()]
     assert kinds.count("state") >= 4 and "release" not in [e.get("action") for e in s.log.events("power")]
 
