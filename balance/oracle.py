@@ -7,7 +7,8 @@ gains: `e=7,v=140,a=700`) how far the law itself goes once the estimate is free.
 see the ball between frames, and no filter reads a kick before the frame that shows it.
 
     uv run python -m balance.oracle sens [--est kf|truth] [--ctl k=v,…] [--seeds 3] [--freq 0.5,1,2,4,8] [-j N]
-    uv run python -m balance.oracle mc [--est kf|truth] [-n 200] [--ctl …] [--kf …] [--latency lo:hi] [--noise lo:hi] [-j N]
+    uv run python -m balance.oracle case --case wind|kick|offset|level --v 1.2,1.3 [--dirs +x,+y] [--seeds 3] [--est …] [--ctl …]
+    uv run python -m balance.oracle mc[--est kf|truth] [-n 200] [--ctl …] [--kf …] [--latency lo:hi] [--noise lo:hi] [-j N]
 """
 
 from __future__ import annotations
@@ -33,7 +34,8 @@ class OracleKF(BallKF):
         if not _plant["on"] or p is None or not s["ok"] or not p.placed:
             return s
         b = p.ball_state()
-        return {**s, "pos": b["pos"][:2].copy(), "vel": b["vel"][:2].copy(), "bias": np.zeros(2)}
+        load = p.push[:2] / (p.ball.mass * (1 + p.ball.k)) * 1e3  # mm/s²: a finger or wind on the ball, in the (level) plate's frame
+        return {**s, "pos": b["pos"][:2].copy(), "vel": b["vel"][:2].copy(), "bias": load}
 
 
 def install(est: str) -> None:
@@ -73,6 +75,12 @@ def _sens(job) -> tuple:
     return f, seed, float(L.sensitivity(f, seed))
 
 
+def _case(job) -> dict:
+    from host import limits as L
+    case, v, d, seed = job
+    return {"case": case, "v": v, "dir": d, "seed": seed, **L.ball_trial(case, v, L.DIRS[d], seed)}
+
+
 def _mc(job) -> dict:
     from . import montecarlo as M
     return M.trial(job)
@@ -80,7 +88,10 @@ def _mc(job) -> dict:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("what", choices=("sens", "mc"))
+    ap.add_argument("what", choices=("sens", "mc", "case"))
+    ap.add_argument("--case", default="wind")
+    ap.add_argument("--v", default="1.2")
+    ap.add_argument("--dirs", default="+x,+y,-x,-y")
     ap.add_argument("--est", default="kf", choices=("kf", "truth"))
     ap.add_argument("--ctl", default="")
     ap.add_argument("--kf", default="")
@@ -102,6 +113,13 @@ def main() -> None:
                 out[f] = v
                 print(f"S({f:g} Hz) worst {max(v):.3f} median {np.median(v):.3f}  {np.round(v, 3).tolist()}", flush=True)
             res = {"est": a.est, "ctl": a.ctl, "kf": a.kf, "S": out}
+        elif a.what == "case":
+            jobs = [(a.case, float(v), d, sd) for v in a.v.split(",") for d in a.dirs.split(",") for sd in range(1, a.seeds + 1)]
+            rows = list(ex.map(_case, jobs))
+            for r in rows:
+                print(f"{r['case']} v={r['v']:g} {r['dir']} seed {r['seed']}: survived {r['survived']} settle {r['settle']} max {r['max_mm']:.1f} "
+                      f"rms {r['steady_rms_mm']:.2f} tilt {r['tilt_deg']:.2f} fell {r['fell']}", flush=True)
+            res = {"est": a.est, "ctl": a.ctl, "kf": a.kf, "rows": rows}
         else:
             from . import montecarlo as M
             rng = np.random.default_rng(0)
