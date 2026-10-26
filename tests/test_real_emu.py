@@ -81,6 +81,10 @@ def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_
     assert s.runner.failed is None and s.status().state == "on"
     # the uplink goes silent (SIGUSR1: the emulated G474 keeps listening): the host sees a loss and stops the drives
     emu = s.emulator.proc
+    trace = [("held", s.clock.now(), held.round(3).tolist())]
+    for _ in range(5):  # (still: a second of Balance's own motion)
+        s.clock.sleep(0.2)
+        trace.append(("pre", s.clock.now(), _pose(s).round(3).tolist()))
     os.kill(emu.pid, signal.SIGUSR1)
     end = s.clock.now() + 10
     while s.machine.stats["losses"] == 0 and s.clock.now() < end:
@@ -91,11 +95,15 @@ def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_
     s.clock.sleep(0.05)
     assert s.host.power == "fault"  # the host follows the encoders, no longer driving
     assert [e["kind"] for e in s.log.events() if e["kind"] in ("lost", "stop")][:2] == ["lost", "stop"]
+    trace.append(("lost", s.clock.now(), _pose(s).round(3).tolist()))
     os.kill(emu.pid, signal.SIGUSR1)  # it comes back
-    assert s.wait("stopped", 30), s.status()  # braked and holding: the stop reached it; never enabled again by the host
+    assert s.wait("stopped", 30), s.status()
+    trace.append(("stopped", s.clock.now(), _pose(s).round(3).tolist()))  # braked and holding: the stop reached it; never enabled again by the host
     assert s.status().fault is None and set(s.status().drives) == {"on"} and s.machine.stats["reconnects"] == 1
     assert "release" not in [e.get("action") for e in s.log.events("power")]
     s.clock.sleep(1.0)
+    trace.append(("after", s.clock.now(), _pose(s).round(3).tolist()))
+    print("\nTRACE", *trace, sep="\n  ")
     drift = np.abs(_pose(s) - held)
     assert drift[:3].max() < 1.0 and drift[3:].max() < 0.3, drift  # the platform stayed where it was
     # the G474 dies: faults, no exception in the tick loop, the reconnect keeps trying
