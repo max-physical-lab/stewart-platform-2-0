@@ -92,8 +92,10 @@ def analyse_can(ctx: Ctx) -> Outcome:
 
 
 def record_h5(ctx: Ctx) -> None:
+    from host.firmware import REST
     from host.host import Follow
     from host.scripts import smoothstep
+
     from .calibrate import HOME
     p, host, run, _ = cold(ctx.world.zero)
     while run.machine.fw.state == "booting":
@@ -111,6 +113,10 @@ def record_h5(ctx: Ctx) -> None:
         home.append(np.degrees(run.machine.status().q))
         run.machine.power("release")
         run.advance(p.t + 1.8)
+        for _ in range(40):  # until it has come to rest on the blocks (an enable is refused while it moves)
+            if np.abs(run.machine.fw.qd).max() < 0.5 * REST:
+                break
+            run.advance(p.t + 0.25)
         landed.append(np.degrees(run.machine.status().q))
     ctx.path("h5.json").write_text(json.dumps({"home_deg": np.array(home).tolist(), "landing_deg": np.array(landed).tolist(),
                                                "creep_deg_per_h": None}))
