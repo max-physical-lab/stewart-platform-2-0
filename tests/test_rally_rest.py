@@ -15,6 +15,7 @@ from catching.machine import ASSETS
 from host import fallonset, wallrest
 from host.flight import FlightSpec
 from host.rallier import RSPEC, Rally
+from host.wallearn import Noise
 from host.wallflight import WallFlight
 from rally.orbit import Setup
 from tests.test_rally_robust import fall_exact
@@ -41,9 +42,11 @@ def frames(cam, held, n, seed, t0=0.0, px=1.0, **kw):
     return out
 
 
-def flight(cam, rest=True):
+def flight(cam, rest=True, learn=True):
     f = WallFlight(cam, BALL, lambda t: (-np.inf, 0.0), FlightSpec(px=1.0, d_px=5 / 3))
     f.rest_on = rest
+    if learn:
+        f.noise = Noise((1.0, 5 / 3))  # (the rally's: host/rallier.py; ready ~44 frames in)
     return f
 
 
@@ -77,6 +80,7 @@ def test_the_gate_is_chi2s_99_9_percent():
 
 @pytest.mark.parametrize("seed", [1, 2, 3])
 def test_a_held_ball_rests_with_v_zero_then_the_fall_restarts_the_filter(cam, seed):
+    """Noise learned (ready after ~44 frames of the hold): the fall is found within ~16 frames of the release."""
     fr = frames(cam, held=90, n=45, seed=seed)
     f = flight(cam)
     run(f, fr, 90)
@@ -92,6 +96,14 @@ def test_a_held_ball_rests_with_v_zero_then_the_fall_restarts_the_filter(cam, se
     assert f.rest_stats == {"begin": 1, "fall": 1, "moved": 0, "fault": 0}
     assert abs(vz_error(f, fr, 134)) < 250.0
     assert f.faults.total == 0 and f.n > 20
+
+
+def test_a_filter_with_no_noise_learner_asks_four_times_the_evidence(cam):
+    fr = frames(cam, held=90, n=45, seed=1)
+    f = flight(cam, learn=False)
+    run(f, fr, 90)
+    left = next(k for k in range(90, 135) if (f.frame(fr[k][0], np.eye(3)), not f.rest)[1])
+    assert f.rest_stats["fall"] == 1 and 12 < left - 90 <= 26, left
 
 
 def test_without_the_rest_a_held_ball_is_dragged_to_a_velocity_it_never_had(cam):
