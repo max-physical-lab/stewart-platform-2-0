@@ -28,14 +28,15 @@ from . import camtilt, flightkernel, wallkernel
 from .flight import SUB, Flight, FlightSpec
 from .tiltlearn import Faults, TiltLearn
 from .walladapt import Adapt
+from .wallrest import Rest
 from .wallearn import Noise
 
 BISECT = 1e-4  # s: the crossing's precision
 NEWTON = 12  # steps at most (two or three on a ball crossing; each one a propagation from t0)
 
 
-class WallFlight(Adapt, Flight):
-    OFF_SKIP = ("on_turn", "noise", "tl", "_raw", "faults", "_cand")  # (catching/offwire.py Est: a plan's prediction reads none
+class WallFlight(Adapt, Rest, Flight):
+    OFF_SKIP = ("on_turn", "noise", "tl", "_raw", "faults", "_cand", "_rt", "_rz", "_rR", "_rI", "_rs")  # (catching/offwire.py Est: a plan's prediction reads none
     # of them; the callback is the mode's bound method, which would pickle the whole mode with every plan call)
 
     def __init__(self, cam, ball, surface, spec: FlightSpec = FlightSpec(), wall: Wall | None = None,
@@ -204,12 +205,17 @@ class WallFlight(Adapt, Flight):
             self.x = np.concatenate([e + Rd @ (self.x[:3] - e), Rd @ self.x[3:]])
             R6 = np.kron(np.eye(2), Rd)
             self.P = R6 @ self.P @ R6.T
+            self._rest_turn(e, Rd)
         if self.on_turn is not None:
             self.on_turn(Rd)
 
     def _apply_point(self, t: float, z: np.ndarray, Rm: np.ndarray) -> None:
         self._crossed = None
         restart = self.x is None or t - self.seen > self.spec.lost  # (Flight starts over on this frame)
+        if self.rest and not restart:  # (host/wallrest.py: a serve's ball at rest until its frames say it falls)
+            return self._rest_frame(t, z, Rm)
+        if restart and self._rest_ok():
+            return self._rest_begin(t, z, Rm)
         self.n_flight = 0 if restart else self.n_flight + 1
         super()._apply_point(t, z, Rm)
         if restart:
@@ -222,15 +228,19 @@ class WallFlight(Adapt, Flight):
 
     def at(self, t: float) -> dict:
         """Flight's, and `spin`: the hint at t (past a wall the prediction crosses: its spin after)."""
+        if self.rest:
+            return {**self._rest_at(t), "spin": self.spin, "serve": True}
         self._crossed = None
         out = super().at(t)
         if out["ok"]:
             out["spin"] = self.spin if self._crossed is None else self._crossed[2]
+            out["serve"] = not self.spin_known  # (a flight no strike seeded: the serve's, a ball found again)
         return out
 
     def reset(self) -> None:
         super().reset()
         self.walls, self.wall_at = 0, None
+        self._rest_clear()
         self.spin = np.zeros(3)  # (a ball forgotten: the next one's spin unknown; the hint 0, as the serve's)
         self.spin_known = False  # (the hint a guess until a strike's outcome seeds it: host/rallier.py)
         self.n_flight, self._cand, self._cand_t, self.over = 0, None, -np.inf, 0  # (host/walladapt.py)
@@ -239,6 +249,8 @@ class WallFlight(Adapt, Flight):
         """mm from a frame's point z at t to the estimate predicted there."""
         if self.x is None or t <= self.t:
             return 0.0
+        if self.rest:
+            return float(np.linalg.norm(np.asarray(z, float) - self.x[:3]))
         x = self._propagate(self.x, self.P, self.t, t, self.bounces, self.landed)[0]
         return float(np.linalg.norm(np.asarray(z, float) - x[:3]))
 
@@ -250,4 +262,5 @@ class WallFlight(Adapt, Flight):
         self.t, self.seen, self.n, self.n_flight, self._cand, self.over = t, t, n, n, None, 0
         self.landed, self.walls, self.wall_at = False, 0, None
         self.resets += 1
+        self.rest = False
         self.spin_known = True

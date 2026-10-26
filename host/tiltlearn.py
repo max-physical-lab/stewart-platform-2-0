@@ -10,7 +10,7 @@ read among the last READS.
 
 A ball may be held before it is let go (a hand, a holder: seconds of frames at rest, then the fall). The frames are a
 sliding window (N_MAX), and the fall's onset is found in it (`_onset`: the vertical coordinate as flat then ½G·τ²,
-the likelihood against no fall past ONSET_CHI2, the covariance's own z-part as the weight); the fit takes the frames
+the likelihood against no fall past fallonset.ONSET_CHI2, the covariance's own z-part as the weight); the fit takes the frames
 from there (a ball at rest in the fit reads as one thrown up and caught by gravity: camtilt.check's "rise"). A window
 without a fall in it is no read yet; a window with one stops sliding.
 
@@ -34,11 +34,12 @@ from collections import deque
 import numpy as np
 
 from . import camtilt
+from .fallonset import fall_onset
 
 N_MAX = 96  # a serve's frames kept (0.8 s at 120 fps: a fall from 3 m); a window without a fall slides
 SLIDE = 24  # frames dropped when it is full
-GAP = 0.1  # s: frames this far apart are not one serve (the filter forgets a ball at flight.lost = 0.25)
-ONSET_CHI2 = 30.0  # the fall's likelihood over a ball at rest, in χ² (the search over the onset's place included)
+GAP = 0.2  # s: frames this far apart are not one serve. The filter forgets a ball at flight.lost = 0.25: a gap between the two
+# splits the learner's serve (its fall is read twice, each half a short window; the filter's flight goes on)
 MARGIN = 1  # frames after the onset the fit starts (the onset found a frame early is a frame of the ball still at rest)
 READS = 8  # serves' reads kept
 GATE = 13.8  # χ²₂'s 99.9 %: a read this far from the others' mean is an outlier
@@ -56,7 +57,10 @@ class Faults(deque):
         self.total += 1
         super().append(x)
 
-    def __reduce__(self):  # (copy and pickle: a plan's prediction copies the filter, the count goes with it)
+    def __copy__(self):  # (deque's own would drop the count)
+        return type(self)(list(self), self.maxlen, self.total)
+
+    def __reduce__(self):  # (pickle and deepcopy: a plan's prediction copies the filter, the count goes with it)
         return type(self), (list(self), self.maxlen, self.total)
 
 
@@ -87,13 +91,15 @@ class TiltLearn:
             self.key = key
         self.last = t
         if self.k >= N_MAX:  # full: the frames before the fall (or the oldest, with no fall in it) go
-            if self.onset == 0:
-                return moved  # (the fall fills the window: the frames after it are not needed)
-            drop = SLIDE if self.onset is None else self.onset
+            if self.onset == 0 and self.read is not None:
+                return moved  # (the fall fills the window and has a read: the frames after it are not needed)
+            # (an onset at 0 without a read — a spurious one, or a fall the checks refuse — slides as no onset does: the
+            # real fall may still come)
+            drop = self.onset if self.onset else SLIDE
             for a in (self._t, self._z, self._A, self._B):
                 a[:N_MAX - drop] = a[drop:]
             self.k -= drop
-            self.onset = None if self.onset is None else 0
+            self.onset = 0 if self.onset else None
         k = self.k
         self._t[k], self._z[k], self._A[k], self._B[k] = t, z, A, B
         self.k, self.nf = k + 1, self.nf + 1
@@ -131,27 +137,11 @@ class TiltLearn:
         return True
 
     def _onset(self, px: float, d_px: float) -> int | None:
-        """The window's first frame of the fall (the ball at rest before it, ½G·τ² of the vertical after), or None: the
-        weighted least squares of z = z0 − ½G·max(t − t_j, 0)² for each j with N_MIN frames after it, the best past
-        ONSET_CHI2 better than a ball that never fell. (A ball that was already falling when first seen has no such
-        corner: it gets a late j or None, and camtilt.check judges the fit as for any serve.)"""
+        """The window's first frame of the fall (host/fallonset.py: the ball at rest before it, ½G·τ² of the vertical
+        after), or None; the weight is each frame's own z variance, with N_MIN frames after the onset."""
         k = self.k
-        J = k - camtilt.N_MIN + 1
-        if J < 1:
-            return None
-        t, z = self._t[:k], self._z[:k, 2]
         var = px * px * self._A[:k, 2, 2] + d_px * d_px * self._B[:k, 2, 2]
-        if not np.all(var > 0.0):
-            raise ValueError("onset: a frame's z variance not positive")
-        w = 1.0 / var
-        W = float(w.sum())
-        z = z - float(w @ z) / W  # (the weighted mean out: the cost below is about the shape)
-        dt = np.maximum(t[:, None] - t[None, :J], 0.0)
-        Y = z[:, None] + 0.5 * camtilt.G_MM * dt * dt
-        S1 = w @ Y
-        cost = w @ (Y * Y) - S1 * S1 / W
-        j = int(np.argmin(cost))
-        return j if float(w @ (z * z)) - float(cost[j]) > ONSET_CHI2 else None
+        return fall_onset(self._t[:k], self._z[:k, 2], var, camtilt.N_MIN)
 
     def tilt(self) -> np.ndarray:
         """The mount's turn to use (rad, (3,), ρ_z = 0): the reads fused robustly, past the significance gate; else 0."""
@@ -170,7 +160,8 @@ class TiltLearn:
 
 
 def fuse(reads: list) -> tuple[np.ndarray, np.ndarray] | None:
-    """Reads (ρ, Σ) -> their robust information-weighted mean (module doc), or None (none, or two that disagree)."""
+    """Reads [(ρ, Σ)] -> the (mean, covariance) of their information-weighted fusion with the outliers dropped (the
+    module doc's rule), or None: no reads, or two that disagree (neither can be told from the other)."""
     if not reads:
         return None
     rho = np.array([np.asarray(r, float)[:2] for r, _ in reads])

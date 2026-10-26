@@ -3,6 +3,7 @@ expected to cause (a strike at 96 % of the limits was taken for 4.6 mm of σ_L: 
 late replan does not move the orbit the plate is already preparing for."""
 
 import json
+from dataclasses import replace
 from types import SimpleNamespace
 from typing import cast
 
@@ -13,7 +14,7 @@ from balance.ball import BALLS
 from balance.camera import Camera
 from balance.wall import Wall
 from catching.machine import ASSETS
-from host.rallier import LOCK_STEPS, Rally, RallySpec
+from host.rallier import CONFIRM, CONNECT, LOCK_STEPS, RSPEC, Rally, RallySpec
 from rally.orbit import Setup
 from rally.plan import SAT_COST, SAT_FREE, Dribble, RallyPlanner
 from returning.plan import LIMITS, Planner
@@ -66,17 +67,18 @@ def test_return_and_the_dribble_are_not_charged(planner):
     assert Planner._risk(planner, np.full((1, 1, 1), 900.0), _R(0.99)) == 0.0  # (adds exactly nothing to Return's score)
 
 
-def locks(me, old, new, now) -> bool:
-    """Rally._locks on a stand-in host: only its spec, planner and strike count are read."""
-    return Rally._locks(cast(Rally, me), old, new, now)
+def locks(me, old, new, now, **est) -> bool:
+    """Rally._locks on a stand-in host: only its spec and planner are read; `est` the filter's estimate (a flight no strike
+    seeded: serve; frames since: n)."""
+    return Rally._locks(cast(Rally, me), old, new, now, {"serve": False, "n": 50, **est})
 
 
-def _strike(tf, t_c):
-    return SimpleNamespace(tf=tf, t_c=t_c, kind="rally")
+def _strike(tf, t_c, C=(0.0, 0.0, 200.0)):
+    return SimpleNamespace(tf=tf, t_c=t_c, kind="rally", C=np.array(C, float))
 
 
 def test_a_late_replan_keeps_the_orbit_in_force(planner):
-    me = SimpleNamespace(spec=RallySpec(orbit_lock=0.15), planner=planner, struck=1)
+    me = SimpleNamespace(spec=RallySpec(orbit_lock=0.15), planner=planner)
     step = float(planner.tfs[1] - planner.tfs[0])
     old = _strike(0.774, 10.0)
     far = _strike(0.774 - (LOCK_STEPS + 0.3) * step, 10.0)
@@ -85,7 +87,39 @@ def test_a_late_replan_keeps_the_orbit_in_force(planner):
     assert not locks(me, old, near, 9.9)  # (a step or two: a refinement)
     assert not locks(me, old, far, 9.7)  # (0.3 s before: the plate has time)
     assert locks(me, old, _strike(0.774 + (LOCK_STEPS + 0.3) * step, 10.0), 9.9)  # (either way)
-    serve = SimpleNamespace(spec=RallySpec(orbit_lock=0.15), planner=planner, struck=0)
-    assert not locks(serve, old, far, 9.9)  # (the serve's strike: its late replans are its corrections)
-    off = SimpleNamespace(spec=RallySpec(orbit_lock=0.0), planner=planner, struck=1)
+    assert not locks(me, old, far, 9.9, serve=True)  # (a serve, or a ball served again after strikes: its late replans are corrections)
+    off = SimpleNamespace(spec=RallySpec(orbit_lock=0.0), planner=planner)
     assert not locks(off, old, far, 9.9)
+
+
+def test_the_lock_waits_for_a_seed_the_frames_confirmed_and_a_contact_in_reach(planner):
+    me = SimpleNamespace(spec=RallySpec(orbit_lock=0.15), planner=planner)
+    step = float(planner.tfs[1] - planner.tfs[0])
+    old = _strike(0.774, 10.0)
+    far = _strike(0.774 - (LOCK_STEPS + 0.3) * step, 10.0)
+    assert locks(me, old, far, 9.9, n=50)
+    assert not locks(me, old, far, 9.9, n=RallySpec().n_min)  # (a seeded flight nobody has seen a frame of)
+    assert locks(me, old, far, 9.9, n=RallySpec().n_min + CONFIRM)
+    moved = _strike(far.tf, 10.0, C=(0.0, 0.0, 200.0 + 1.5 * CONNECT))  # (the ball is coming somewhere else: the plan in force misses)
+    assert not locks(me, old, moved, 9.9)
+
+
+def test_the_rally_gives_its_planner_the_specs_saturation_cost():
+    cam = Camera(json.loads((ASSETS / "rig.json").read_text()))
+    r = Rally(BALL, cam, SETUP, replace(RSPEC, sat_cost=33.0, sat_free=2.5))
+    assert (r.planner.sat_cost, r.planner.sat_free) == (33.0, 2.5)
+    r0 = Rally(BALL, cam, SETUP)
+    assert (r0.planner.sat_cost, r0.planner.sat_free) == (SAT_COST, SAT_FREE)
+
+
+def _rally(lock: float) -> dict:
+    """Seed 7 of the bench's 2 px arm for 10 hits (it locks once), planned on the tick thread."""
+    from rally.bench import AZ, D, H, job
+    return job((7, {}, {"orbit_lock": lock}, 10, (D, H, AZ), "tick", True, True, {"px": 2.0}, 0.0))
+
+
+def test_the_orbit_lock_in_the_closed_loop_counts_and_the_rally_goes_on():
+    on, off = _rally(0.15), _rally(0.0)
+    assert on["locked"] > 0 and off["locked"] == 0, (on["locked"], off["locked"])
+    assert on["hits"] == off["hits"] == 10 and on["end"] == off["end"] == "cap"
+    assert on["violations"] == 0

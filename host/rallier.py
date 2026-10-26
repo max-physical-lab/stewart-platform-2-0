@@ -71,6 +71,7 @@ class RallySpec(ReturnSpec):
     noise_learn: bool = True  # the frames' noise learned off their 4th differences (host/wallearn.py Noise)
     aim_learn: bool = True  # the landing's bias learned hit to hit, each strike aimed against it (host/wallearn.py Aim)
     tilt_learn: bool = True  # the camera mount's tilt read off the serve's fall, past a 3σ gate (host/camtilt.py)
+    rest: bool = True  # a serve's ball at rest until its frames say it falls; not planned on meanwhile (host/wallrest.py)
     sat_cost: float = SAT_COST  # mm of σ_L per SAT_MS of expected drive saturation past sat_free (rally/plan.py); 0: off
     sat_free: float = SAT_FREE  # ms of expected saturation a strike may cause for nothing
     orbit_lock: float = 0.15  # s: a replan this close to the contact keeps the plan in force's orbit (LOCK_STEPS); 0: off
@@ -110,6 +111,7 @@ class Rally(RallyLearn, Return):
                                  cam.center)
         self.flight.lift, self.flight.adapt = spec.lift, spec.adapt
         self.flight.tilt_learn, self.flight.on_turn = spec.tilt_learn, self._turn
+        self.flight.rest_on = spec.rest
         if spec.noise_learn:
             self.flight.noise = wallearn.Noise((flight_spec.px, flight_spec.d_px))
         self.bias = wallearn.Aim() if spec.aim_learn else None  # (Return's `aim` is its zone's)
@@ -210,7 +212,8 @@ class Rally(RallyLearn, Return):
         old = before[2] if before is not None else self.strike
         same = old is not None and self.phase == self.flight.resets  # (a replan of this flight's own plan in force)
         super()._plan(now)
-        if same and self.pending is not before and self.pending is not None and self._locks(old, self.pending[2], now):
+        if (same and self.pending is not before and self.pending is not None
+                and self._locks(old, self.pending[2], now, est)):
             self.pending = before  # (kept: the new plan's orbit is not the one in force's, so late the plate cannot follow)
             self.stats["locked"] = self.stats.get("locked", 0) + 1  # (off the tick: the worker's own counts, COUNTS)
             return
@@ -234,14 +237,19 @@ class Rally(RallyLearn, Return):
             self.pending[2].kind = "dribble"  # pyright: ignore[reportAttributeAccessIssue]
             self.stats["fallback"] = self.stats.get("fallback", 0) + 1  # (off the tick: the worker's own counts, COUNTS)
 
-    def _locks(self, old, new, now: float) -> bool:
+    def _locks(self, old, new, now: float, est: dict) -> bool:
         """A replan inside `orbit_lock` s of the contact whose flight time (the orbit's height) is more than LOCK_STEPS grid
         steps off the plan in force's is not taken (docs/rally.md §4.10: the last replans, the plate half way through its
-        prep and ~45 ms left, find only the lowest orbit feasible; the next hit then climbs back at 835 mm/s). Not the
-        serve's strike (nothing struck yet): its flight is still being found, its late replans are the corrections (2 px,
-        98 seeds: with the lock on it too, two serves lost the ball on a vz error of −500 mm/s that main's late replan fixed)."""
-        if (not self.spec.orbit_lock or not self.struck or old.t_c - now > self.spec.orbit_lock
-                or getattr(old, "kind", "rally") != "rally"):
+        prep and ~45 ms left, find only the lowest orbit feasible; the next hit then climbs back at 835 mm/s). Not taken
+        back when it is the ball that moved, not the orbit: a flight still being found has its late replans as its
+        corrections — a serve (`est["serve"]`: no spin known, the first sighting's, a ball lost and served again after
+        strikes too; 2 px, 98 seeds: with the lock on it, two serves lost the ball on a vz error of −500 mm/s that main's
+        late replan fixed) or a reseeded flight whose frames have not yet confirmed the seed (`est["n"]` under n_min +
+        CONFIRM: a strike's outcome nobody has seen) — and a new contact more than CONNECT mm from the old one's (the
+        estimate is no longer within reach of the plan in force: it would miss)."""
+        if (not self.spec.orbit_lock or old.t_c - now > self.spec.orbit_lock or getattr(old, "kind", "rally") != "rally"
+                or est.get("serve") or est["n"] < self.spec.n_min + CONFIRM
+                or float(np.linalg.norm(np.asarray(new.C, float) - np.asarray(old.C, float))) > CONNECT):
             return False
         step = float(self.planner.tfs[1] - self.planner.tfs[0])
         return abs(new.tf - old.tf) > LOCK_STEPS * step + 1e-9
@@ -268,7 +276,7 @@ class Rally(RallyLearn, Return):
 
     def state(self, t: float) -> dict:
         out = super().state(t)
-        out["rally"] = {"fallback": self.stats["fallback"], "ew": self.ew[0], "wall": [self.setup.wall.distance,
+        out["rally"] = {"fallback": self.stats["fallback"], "locked": self.stats["locked"], "ew": self.ew[0], "wall": [self.setup.wall.distance,
                         self.setup.wall.azimuth], "height": self.setup.height}
         return out
 

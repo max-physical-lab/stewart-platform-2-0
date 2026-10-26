@@ -138,7 +138,8 @@ class Tallied(Rally):
                 top + self.setup.height * 1e3]},
             learn={"offset": self.wd[0], "sigma": float(np.sqrt(self.wd[1])), "nOffset": len(self.stats["wall"]), "ew": self.ew[0],
                    "ewSigma": float(np.sqrt(self.ew[1])), "nEw": len(self.stats["ew"]),
-                   "tiltReads": len(self.flight.tl.reads), "faults": self.flight.faults.total})  # (faults: a learner that raised, ever)
+                   "tiltReads": len(self.flight.tl.reads), "faults": self.flight.faults.total,  # (faults: a learner that raised, ever)
+                   "atRest": self.flight.rest})  # (a serve's ball not yet let go: host/wallrest.py)
         return out
 
 
