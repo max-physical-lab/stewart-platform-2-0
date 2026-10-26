@@ -1,0 +1,176 @@
+"""The real camera as the host's `Sensor`: frames out of a thread, as `balance.sensor.Frame`.
+
+`VisionSensor` reads a `Source` (vision/source.py: USB or a video) on its own thread, runs the `Detector` on each
+frame, and queues `Frame(t, ready, px, truth, d_px=…)` in the units balance/sensor.py documents: `t` the exposure
+(host clock, s), `ready` when the host has it (after detection), `px` the ball center's pixel (the model's convention,
+None: not seen or below the confidence floor), `d_px` the apparent diameter. `truth` is NaN (the real machine has no truth)
+and `xy` stays for the host's own reading (host/modes.py Balance). The host polls `update()` each tick exactly as it does
+a simulated `Sensor` (host/runner.py), and the filters see nothing different.
+
+Stamps: `t` = the driver's capture stamp (mapped to the host clock) else the receive time, minus `stamp_lag`: the delay
+between the true exposure and that stamp, **measured** (vision/latency.py), 0 until then. `ready` is the clock when the
+detection finished (a virtual source: its arrival time). The last stamp used is kept in `stamp` ("driver" | "host").
+A camera that dies is an error at the next `update()`, not a ball that is never seen. The queue is bounded: a host that
+stops polling loses the oldest frames (counted), never blocks the camera.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import deque
+from typing import Callable
+
+import cv2
+import numpy as np
+
+from balance.camera import Camera
+from balance.sensor import Frame
+
+from .detect import Detection, Detector, DetectorSpec
+from .source import Grab, Source
+
+NO_TRUTH = np.full(2, np.nan)  # Frame.truth: the real machine has none
+MAX_GAP = 0.06  # s: a ball last seen longer ago than this is searched for, not tracked
+
+
+class VisionSensor:
+    def __init__(self, source: Source, cam: Camera, detector: Detector | None = None, clock: Callable[[], float] | None = None,
+                 stamp_lag: float = 0.0, queue_max: int = 16, decoys: Callable[[float], np.ndarray | None] | None = None,
+                 keep: int = 0, autostart: bool = True):
+        """clock: the host's (s); None: the source's own. decoys(t) -> (k × 3) markers' (u, v, d px) where the host believes
+        the plate was at t (vision/markers.py). keep: how many (Frame, Detection) pairs `log` holds, for tools."""
+        self.source, self.cam, self.clock, self.stamp_lag, self.decoys = source, cam, clock, stamp_lag, decoys
+        self.detector = detector or Detector(DetectorSpec(), cam.f, (cam.w / 2, cam.h / 2))
+        self.queue: deque[Frame] = deque(maxlen=queue_max)
+        self.lock = threading.Lock()
+        self.stop_flag, self.ended = threading.Event(), threading.Event()
+        self.error: BaseException | None = None
+        self.log: deque[tuple[Frame, Detection | None]] = deque(maxlen=keep or 1)
+        self.keep = keep
+        self.stamp = "none"
+        self.offset: float | None = None  # host clock − source clock, set at the first frame
+        self.last_t = -np.inf
+        self.last_cap: float | None = None
+        self.hist: deque[tuple[float, float, float, float]] = deque(maxlen=2)  # (t, u, v, d) of the last detections
+        self.n = dict(frames=0, found=0, acquire=0, track=0, dropped_queue=0, dropped_driver=0, late=0)
+        self.ms: deque[float] = deque(maxlen=1000)  # detection wall ms
+        self.lat: deque[float] = deque(maxlen=1000)  # ready − t, s
+        self.period: deque[float] = deque(maxlen=1000)  # spacing of the stamps, s
+        self.conf: deque[float] = deque(maxlen=1000)
+        self.thread = threading.Thread(target=self._run, name="vision", daemon=True)
+        if autostart:
+            self.start()
+
+    # ---- the host's side (the same as balance.sensor.Sensor's) ----
+    def start(self) -> None:
+        if not self.thread.is_alive() and not self.ended.is_set():
+            self.thread.start()
+
+    def update(self) -> list[Frame]:
+        """The frames that reached the host since the last call, oldest first; raises if the camera died."""
+        if self.error is not None:
+            raise RuntimeError(f"camera stopped: {self.error!r}") from self.error
+        with self.lock:
+            out = list(self.queue)
+            self.queue.clear()
+        return out
+
+    def idle_until(self) -> tuple[float, float]:
+        """(t, ready) as Sensor.idle_until: nothing is due on a clock the plant steps by (frames come on the wall's)."""
+        return float("inf"), float("inf")
+
+    def stop(self) -> None:
+        self.stop_flag.set()
+        self.source.close()
+        if self.thread.is_alive() and threading.current_thread() is not self.thread:
+            self.thread.join(2.0)
+
+    close = stop
+
+    def wait(self, n: int = 1, timeout: float = 5.0) -> bool:
+        """Until n frames are queued or the source has ended (tools and tests)."""
+        t0 = time.monotonic()
+        while time.monotonic() - t0 < timeout:
+            with self.lock:
+                if len(self.queue) >= n:
+                    return True
+            if self.ended.is_set():
+                break
+            time.sleep(1e-3)
+        return len(self.queue) >= n
+
+    # ---- the thread ----
+    def _now(self) -> float:
+        return (self.clock or self.source.now)()
+
+    def _run(self) -> None:
+        try:
+            while not self.stop_flag.is_set():
+                g = self.source.read()
+                if g is None:
+                    break
+                self._process(g)
+        except Exception as e:  # surfaced by update(): a dead camera must not read as "no ball"
+            self.error = e
+        finally:
+            self.ended.set()
+
+    def _prior(self, t: float) -> tuple[float, float, float] | None:
+        if not self.hist or t - self.hist[-1][0] > MAX_GAP:
+            return None
+        t1, u, v, d = self.hist[-1]
+        if len(self.hist) == 2 and t1 > self.hist[0][0]:
+            t0, u0, v0, d0 = self.hist[0]
+            k = (t - t1) / (t1 - t0)
+            return u + k * (u - u0), v + k * (v - v0), max(d + k * (d - d0), 1.0)
+        return u, v, d
+
+    def _process(self, g: Grab) -> None:
+        if self.offset is None:
+            self.offset = 0.0 if self.clock is None else self.clock() - self.source.now()
+        driver = g.t_capture is not None
+        self.stamp = "driver" if driver else "host"
+        t_src = g.t_capture if g.t_capture is not None else g.t_recv
+        t = t_src + self.offset - self.stamp_lag
+        if self.last_cap is not None:
+            dt = t_src - self.last_cap
+            self.period.append(dt)
+            if len(self.period) > 20 and dt > 1.5 * float(np.median(self.period)):
+                self.n["dropped_driver"] += max(int(round(dt / float(np.median(self.period)))) - 1, 1)
+        self.last_cap = t_src
+        t0 = time.perf_counter()
+        gray = g.image if g.image.ndim == 2 else cv2.cvtColor(g.image, cv2.COLOR_BGR2GRAY)
+        dec = self.decoys(t) if self.decoys is not None else None
+        det = self.detector.detect(gray, self._prior(t), dec)
+        self.ms.append((time.perf_counter() - t0) * 1e3)
+        ready = g.t_recv + self.offset if self.source.virtual else self._now()
+        t = min(max(t, self.last_t), ready)  # exposure order, and never after the arrival (host/host.py clamps it too)
+        self.last_t = t
+        f = Frame(t, ready, None if det is None else det.px, NO_TRUTH, d_px=None if det is None else det.d_px)
+        self.n["frames"] += 1
+        self.lat.append(ready - t)
+        if det is not None:
+            self.n["found"] += 1
+            self.n[det.mode] += 1
+            self.conf.append(det.conf)
+            self.hist.append((t, float(det.px[0]), float(det.px[1]), det.d_px))
+        elif self.hist and t - self.hist[-1][0] > MAX_GAP:
+            self.hist.clear()
+        with self.lock:
+            if len(self.queue) == self.queue.maxlen:
+                self.n["dropped_queue"] += 1
+            self.queue.append(f)
+            if self.keep:
+                self.log.append((f, det))
+
+    def report(self) -> dict:
+        """Counts and the timing of what has run: frames, found, dropped (driver stamps / full queue), detection ms, ready − t."""
+        def q(x, p):
+            return float(np.percentile(list(x), p)) if x else float("nan")
+        per = float(np.median(self.period)) if self.period else float("nan")
+        return {**self.n, "stamp": self.stamp, "fps": 1 / per if per == per and per > 0 else float("nan"),
+                "detect_ms": {"mean": float(np.mean(self.ms)) if self.ms else float("nan"), "p95": q(self.ms, 95), "max": q(self.ms, 100)},
+                "ready_minus_t_ms": {"mean": 1e3 * float(np.mean(self.lat)) if self.lat else float("nan"), "p95": 1e3 * q(self.lat, 95)},
+                "conf_mean": float(np.mean(self.conf)) if self.conf else float("nan"), "stamp_lag_s": self.stamp_lag,
+                "source": getattr(self.source, "info", {})}
