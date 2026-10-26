@@ -41,6 +41,20 @@ def rig_of() -> dict:
     return json.loads((ASSETS / "rig.json").read_text())
 
 
+def twin_of(ball: str):
+    """(Plant, Safety): the twin's facts only (the ball, home, the motion space; nothing is simulated), and the ball's lag fit
+    (balance/scenarios.py, kept): seconds of compute, done before the link is up or while the machine is not driven."""
+    from balance.plant import Plant  # noqa: PLC0415
+    from balance.scenarios import lag  # noqa: PLC0415
+
+    from .safety import Safety  # noqa: PLC0415
+
+    plant = Plant(ball)
+    safety = Safety(plant.signature)
+    lag(ball)
+    return plant, safety
+
+
 class Session:
     def __init__(self, machine, calib, clock: Clock, log: EventLog, emulator=None, rate: float = RATE, ball: str = "golf"):
         self.machine, self.calib, self.clock, self.log, self.emulator, self.ball = machine, calib, clock, log, emulator, ball
@@ -62,10 +76,10 @@ class Session:
         clock = Clock(scale)
         log = EventLog(log_path, clock)
         log.add("session", machine=str(spec), scale=scale, rate=rate)
+        twin = twin_of(ball) if prepare else None  # (before the link opens: the G474 faults a host that is silent for 250 ms)
         machine, emulator = machsel.open_machine(spec, calib, clock, log, emu, link_timeout)
         s = cls(machine, calib, clock, log, emulator, rate, ball)
-        if prepare:
-            s.ready()
+        s._twin = twin
         s.runner.start()
         return s
 
@@ -113,16 +127,9 @@ class Session:
         self.log.add("mode", mode=mode)
 
     def ready(self):
-        """The twin (Plant, Safety) Balance plans on, and the ball's lag fit: built once (seconds of compute)."""
-        from balance.plant import Plant  # noqa: PLC0415
-        from balance.scenarios import lag  # noqa: PLC0415
-
-        from .safety import Safety  # noqa: PLC0415
-
-        if self._twin is None:  # the twin's facts only (the ball, home, the motion space): nothing is simulated
-            plant = Plant(self.ball)
-            self._twin = plant, Safety(plant.signature)
-            lag(self.ball)
+        """The twin (Plant, Safety) Balance plans on: built at the first Balance if `open` did not (seconds of compute)."""
+        if self._twin is None:
+            self._twin = twin_of(self.ball)
         return self._twin
 
     def _balance(self) -> tuple:
