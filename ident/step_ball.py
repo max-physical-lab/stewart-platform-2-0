@@ -21,13 +21,13 @@ V_RMS, V_RMS_WARN = 0.03, 0.02  # m/s: what the fitted law leaves of the outgoin
 ARC_NOISE = 0.012  # m/s per component: the sim's camera arcs (bringup §5: 12 mm/s)
 VN, VT = (0.5, 1.0, 2.0, 3.0, 4.0, 6.0), (0.0, 0.3, 1.0, 2.0)
 E_RANGE = (0.3, 1.0)
-EW_RANGE, EW_SD, WALL_MM, N_EW = (0.5, 0.95), 0.06, 15.0, 20  # the wall's e; the per-bounce sd the host sees; the tape vs the host's own estimate; bounces to read
+EW_RANGE, EW_SD, WALL_MM, N_EW = (0.5, 0.95), 0.06, 15.0, 20  # the wall's e; the per-bounce sd the host sees; the host's learned face offset from the tape; bounces to read
 RECIPE_BALL = ("Level held plate (after level-final), {n} throws of the {b} ball, no spin: drops 2-50 cm and the pitcher's oblique throws (host/pitch.py),\n"
                ">= {c} per (v_n, v_t) cell; arcs by returning/restitution.py _arc from the camera. Write <dir>/runs/ball_{b}.npz with v_in, v_out\n"
                "(n x 3, m/s, plate frame, z the normal). One ball type at a time; a net so it does not leave.")
 RECIPE_RALLY = ("The tennis ball first (`ball --ball tennis` files: drops 0.05-1 m, >= 72 throws -> ball_tennis.npz). Then the wall: tape from the\n"
                 "plate's centre to the face (+-5 mm) and its azimuth from the camera's +x: pass --wall-distance M --wall-azimuth DEG. Then serve a\n"
-                "rally of >= {n} bounces and save the host's log <dir>/runs/rally.json = {{\"ew_obs\": [...], \"ew_hat\": e, \"wall_hat\": D, \"hits\": n}}\n"
+                "rally of >= {n} bounces and save the host's log <dir>/runs/rally.json = {{\"ew_obs\": [...], \"ew_hat\": e, \"wall_hat\": offset_mm, \"hits\": n}}\n"
                 "(the `ew_obs`, `ew_hat`, `wall_hat` of rally/trial.py's metrics).")
 
 
@@ -127,10 +127,10 @@ def analyse_rally(ctx: Ctx) -> Outcome:
     o.check("wall e_w in range", d["ew_hat"], f"{EW_RANGE}", EW_RANGE[0] < d["ew_hat"] < EW_RANGE[1])
     o.under("per-bounce sd of e_w", sd, EW_SD)
     if wall_hat is not None:
-        o.under("tape vs the host's own wall distance (mm)", 1e3 * abs(wall_hat - dist), WALL_MM, warn_at=3 * WALL_MM)
+        o.under("the host's learned face offset from the tape (mm)", abs(wall_hat), WALL_MM, warn_at=3 * WALL_MM)
     o.values = {"ew_hat": d["ew_hat"], "ew_sd": sd, "wall_hat": wall_hat, "tape": dist, "hits": d["hits"],
                 "tennis_e": rec["e_val"]}
-    wall = {"distance": float(dist), "azimuth": float(az), "e": float(d["ew_hat"]), "mu": 0.6, "ex": 0.0, "distance_hat": wall_hat}
+    wall = {"distance": float(dist), "azimuth": float(az), "e": float(d["ew_hat"]), "mu": 0.6, "ex": 0.0, "distance_hat": float(dist) + 1e-3 * wall_hat}
     o.sections = {"rally": {"tennis": rec, "wall": wall}}
     o.next = ["Wall mu_w, e_x (oblique throws at the wall), tennis contact time and C_d are still literature values (§5.2).",
               "Next: validate (the sim-vs-real suite: scripts, Balance cases and the hold-out tap)."]

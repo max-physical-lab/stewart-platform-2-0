@@ -57,6 +57,9 @@ def analyse_validate(ctx: Ctx) -> Outcome:
     o = Outcome(runs=[f"runs/{n}" for n in sorted(p.name for p in ctx.runs.glob("*.npz"))])
     ap = Applied.load(ctx.cal)
     sv, lat = ctx.cal.get("servo"), ctx.cal.get("latency")
+    if sv is None or lat is None:
+        from .calfile import NeedsData
+        raise NeedsData("validate fits its refit machine from the servo and latency steps: run them (passing) first")
     est = {"kp": sv["kp"], "kv": sv["kv"], "td": sv["td"], "j0": sv["j0"], "tau": lat["tau"]}
     cal = Cal(np.asarray(ctx.cal.get("homing_offsets")), np.asarray(ctx.cal.get("zero_cov")), ctx.cal.get("level", {}).get("holds", 0))
     d.put_cal(cal)  # (the dossier's cal.json: what the host trimmed by)

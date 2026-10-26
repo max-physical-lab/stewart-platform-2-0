@@ -33,9 +33,14 @@ RECIPE_LAT = ("Plate level, camera + marker pattern on: the host streams ident.l
               "Recorder on; Run.save to <dir>/runs/latency.npz, latency_2.npz, latency_3.npz (3 repeats: the real USB jitter is the spread).")
 
 
-def peak_rpm(run, ratio: float) -> float:
-    """Highest motor speed the encoders read in the log, RPM."""
-    w = max(float(np.abs(np.diff(q) / np.diff(t)).max()) for t, q in (run.reads(i) for i in range(run.sent.shape[1])))
+def peak_rpm(run, ratio: float, skip: float = 0.25) -> float:
+    """Highest motor speed the encoders read in the log, RPM. The first `skip` s are left out: the stream starts at home, but
+    the simulated plant starts at its model zero and snaps to it in the first few reads (a start-up, not the excitation)."""
+    w = 0.0
+    for i in range(run.sent.shape[1]):
+        t, q = run.reads(i)
+        k = t >= t[0] + skip
+        w = max(w, float(np.abs(np.diff(q[k]) / np.diff(t[k])).max()))
     return w * ratio * 60 / (2 * np.pi)
 
 
