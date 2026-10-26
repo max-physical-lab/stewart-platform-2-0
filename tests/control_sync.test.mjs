@@ -81,7 +81,7 @@ test('the plate drag streams every pointer pose itself, before follow(): no Stre
 
 test('machine: a new one is another kind of ball or a clock gone back (or a restart said so), not a reconnect or a frame on', () => {
   const m = machine();
-  const sim = (kind, t) => ({ kind, t });
+  const sim = (kind, t) => ({ t, sim: { kind } }); // a frame: t at the top level
   assert.equal(m.see(sim('golf', 10)), false); // the first frame
   assert.equal(m.see(sim('golf', 10.02)), false);
   assert.equal(m.see(sim('golf', 10.02)), false); // a paused session repeats its still

@@ -53,4 +53,4 @@ def test_the_fast_plant_is_the_python_plant_in_the_live_machine(rig_json, monkey
         assert frames[0] == frames[1], cmd
     assert ref.plant._stepper is None  # not rebuilt (a rebuild would take the default plant)
     f = json.loads(frames[1])
-    assert f["host"]["power"]["state"] == "off" and np.isfinite(f["sim"]["world"]).all()  # the whole story ran
+    assert f["host"]["power"]["state"] == "off" and np.isfinite(f["base"]["pose"]).all()  # the whole story ran

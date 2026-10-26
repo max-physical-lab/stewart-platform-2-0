@@ -8,7 +8,7 @@ again within RETRY s of simulated time after that restart stops the session
 (fatal). It is Live's own thread, split out
 for length: it uses Live's private state (_stop, _commands, _power, _frame,
 _build, _set_mode, rt_*, cost, gate, still) on purpose, not through an interface;
-while its gate is shut (no page: host/server.py; the user's Pause: host/gate.py)
+while its gate is shut (no page: host/server.py; the user's Pause: hwc.serve.gate)
 it parks: no simulated time, no frames, no wake-ups (~0 CPU). Paused, it first
 applies the commands sent before the Pause and sends one frame that says so
 (kept as `still`: a page joining while paused is shown it); parked, it is
@@ -20,7 +20,9 @@ import threading
 import time
 import weakref
 
-from . import qos, snapshot, world
+from hwc.serve import qos
+
+from . import snapshot, world
 
 FRAME = 1 / 60  # s of wall time between frames
 TICK = 0.004  # s of wall time per chunk
@@ -86,7 +88,7 @@ def thread(live) -> threading.Thread:
 
 def run(live) -> None:
     """The session thread (host/live.py Live): commands, then a chunk of simulated
-    time, then maybe a frame, until stopped. Ahead of batch work (host/qos.py)."""
+    time, then maybe a frame, until stopped. Ahead of batch work (hwc.serve.qos)."""
     qos.interactive()
     wall_last = last_frame = time.perf_counter()
     restarted = None  # the simulated time the last restart began at, until it has survived RETRY s

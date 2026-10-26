@@ -53,7 +53,7 @@ def test_a_fallen_rest_is_outside_and_stream_takes_the_way_into_the_space(rig_js
     entry = s.entering.copy()
     drive(s, move_time(s) + 1.0)
     assert s.entering is None and s.safety.anchored
-    assert np.abs(np.array(drive(s, 0.5)["sim"]["world"]) - entry).max() < 0.1
+    assert np.abs(np.array(drive(s, 0.5)["base"]["pose"]) - entry).max() < 0.1
     assert "refused" not in _ranges(s, s.host.setpoint, out)
 
 
@@ -88,7 +88,7 @@ def test_a_way_out_past_its_wall_time_is_refused_and_stream_is_not_left_frozen(r
         drive(s, 0.1)
     s.command({"type": "stream", "pose": (home() + [0, 0, 3, 0, 0, 0]).tolist()}, page=3)
     t0 = time.time()
-    while np.abs(np.array(drive(s, 0.2)["sim"]["world"]) - (home() + [0, 0, 3, 0, 0, 0])).max() > 0.1:
+    while np.abs(np.array(drive(s, 0.2)["base"]["pose"]) - (home() + [0, 0, 3, 0, 0, 0])).max() > 0.1:
         assert time.time() - t0 < 60, "the stream never arrived"
 
 
@@ -109,7 +109,7 @@ def test_a_mode_picked_while_it_climbs_out_is_refused_not_walked_on_the_session_
         raise AssertionError("a way out walked on the session thread")
     s.safety._way_out = inline
     s.command({"type": "mode", "mode": "balance"}, page=3)
-    s._commands()  # refused in the pass that takes it: a Stop queued beside it drops it unread (host/inbox.py put)
+    s._commands()  # refused in the pass that takes it: a Stop queued beside it drops it unread (hwc.serve.inbox put)
     s.command({"type": "power", "action": "stop"}, page=3)
     s._commands()
     refused = [m for m in out if m["type"] == "refused"]

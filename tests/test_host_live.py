@@ -27,10 +27,10 @@ def test_a_streamed_target_is_reached(live):
     live._apply({"type": "mode", "mode": "stream"})
     live._apply({"type": "stream", "pose": [10, 0, 5, 0, 3, 0]})
     f = drive(live, 0.6)
-    assert set(f) == {"type", "w", "host", "sim"}  # w: sent at (web/control/playout.js)
+    assert set(f) == {"type", "t", "w", "q", "base", "mode", "paused", "k", "rt", "host", "sim"}  # hwc/1 on top; w: sent at (web/control/playout.js)
     assert np.allclose(f["host"]["setpoint"], [10, 0, 5, 0, 3, 0], atol=1e-3)
-    assert np.abs(np.subtract(f["sim"]["world"], f["host"]["setpoint"])).max() < 0.05
-    assert np.abs(np.subtract(f["host"]["pose"], f["sim"]["world"])).max() < 0.05  # encoders + FK
+    assert np.abs(np.subtract(f["base"]["pose"], f["host"]["setpoint"])).max() < 0.05
+    assert np.abs(np.subtract(f["host"]["pose"], f["base"]["pose"])).max() < 0.05  # encoders + FK
 
 
 def test_switching_stream_and_move_keeps_the_motion_going(live):
@@ -94,7 +94,7 @@ def test_a_script_goes_home_first_then_runs(live):
 def test_a_cold_machine_lies_off_until_enabled_and_falls_back_when_released(rig_json):
     s = Live(rig_json, lambda m: None, seed=0)
     f = drive(s, 0.05)
-    assert f["host"]["power"]["state"] == "off" and f["sim"]["world"][2] < -15  # on its stops
+    assert f["host"]["power"]["state"] == "off" and f["base"]["pose"][2] < -15  # on its stops
     with pytest.raises(ValueError, match="off: Enable"):
         s._apply({"type": "mode", "mode": "stream"})
     s._apply({"type": "power", "action": "enable"})
@@ -102,14 +102,14 @@ def test_a_cold_machine_lies_off_until_enabled_and_falls_back_when_released(rig_
     assert f["host"]["power"] == {"state": "on", "drives": ["on"] * 6, "fault": None, "clearable": False} and f["host"]["mode"] == "idle"
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": [0] * 6, "speed": 1})
-    assert abs(drive(s, 1.5)["sim"]["world"][2]) < 0.05  # home
+    assert abs(drive(s, 1.5)["base"]["pose"][2]) < 0.05  # home
     s._apply({"type": "power", "action": "stop"})
     f = drive(s, 0.2)
     assert f["host"]["power"]["state"] == "stopped" and f["host"]["mode"] == "idle"
     s._apply({"type": "power", "action": "release"})
     f = drive(s, 1.0)
-    assert f["host"]["power"]["state"] == "off" and f["sim"]["world"][2] < -15  # fell back
-    assert abs(f["host"]["pose"][2] - f["sim"]["world"][2]) < 0.1  # the host's encoders follow it down
+    assert f["host"]["power"]["state"] == "off" and f["base"]["pose"][2] < -15  # fell back
+    assert abs(f["host"]["pose"][2] - f["base"]["pose"][2]) < 0.1  # the host's encoders follow it down
     with pytest.raises(ValueError, match="not while off"):
         s._apply({"type": "power", "action": "release"})
 

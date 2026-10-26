@@ -16,7 +16,7 @@ import host.certify
 from host.clock import RETRY
 from host.live import LANDING, Live
 from host.runner import Runner
-from host.server import Session
+from host.server import hub
 
 
 def _errors(out: list) -> list:
@@ -101,7 +101,7 @@ def test_a_fatal_error_closes_every_page_and_a_backed_up_one_skips_frames_only()
             return self.n
 
     async def go():
-        s = Session()
+        s = hub()
         ok, slow = Page(0), Page(10**6)
         s.pages = cast("dict[Any, Any]", {ok: (1, Transport(0)), slow: (2, Transport(10**6))})  # fakes
         s._broadcast(json.dumps(f := {"type": "frame", "sim": {}}), f)

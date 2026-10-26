@@ -36,7 +36,8 @@ import { movePanel } from './move.js';
 import { pauseControl } from './pause.js';
 import { reloadPrompt } from './rebuilt.js';
 import { makeRefusals } from './refusals.js';
-import { MODES, PLAN } from './plan.js';
+import { modeNames, PLAN } from './plan.js';
+import { byLeg } from './frameq.js';
 import { cameraPanel } from './panels/camera.js';
 import { drivesPanel, trackingPanel } from './panels/drives.js';
 import { nowPanel } from './panels/now.js';
@@ -61,7 +62,7 @@ function build(app, link, first) {
   const desk = makeDesk({ plan: PLAN, obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean),
     band: () => [bar?.root, document.querySelector('.chip-row'), document.querySelector('.paused-badge')] });
   // mode: the page's; modeAsked: what it asked the host and the frames do not show yet; lead: whether its sliders are the host's target
-  let mode = null, ball = null, plateTop = null, shown = null, h = first, powered = true;
+  let mode = null, ball = null, plateTop = null, shown = null, h = first, powered = true, modes = [];
   let off = false, real = false; // the power is not on (hello, then frames); a machine with no simulation (hello)
   const modeAsked = pending(), lead = leader(), adopt = adopter(), wanted = paused(), built = machine();
 
@@ -197,20 +198,19 @@ function build(app, link, first) {
       setWords(m);
       bar.retitle('stream', `manual: sliders streamed live (${words.f5Hz} Hz)`);
       lead.hello(m.you);
+      modes = modeNames(m); // hello.modes: the host's registry (host/live.py MODES)
       built.forget();
       refusals.forget();
       modeAsked.clear();
       now.alert(''); // a stopped session's alarm ends with the new one
       script.configure(m.scripts);
       pose.home(m.home, m.space);
-      timeline.home(m.home);
-      timeline.limits(m.crank ?? null);
+      timeline.home(m.home); timeline.limits(m.crank ?? null);
       catcher.hello(m);
       autos.hello(m);
       disturbs.hello(m);
       drives.configure(m);
-      bar.configure(m.sim ?? null);
-      pause.hello(m.sim ?? null);
+      bar.configure(m.sim ?? null); pause.hello(m.sim ?? null);
       off = !!m.power && m.power !== 'on'; real = !m.sim; // before the first frame says so
       lock();
       if ((m.sim?.plateTop ?? null) !== plateTop) { // a new plant, or a real machine (no simulated ball)
@@ -218,7 +218,7 @@ function build(app, link, first) {
         plateTop = m.sim?.plateTop ?? null;
         ball = plateTop === null ? null : makeBall(app.v, app.rig, plateTop);
       }
-      const want = MODES.includes(m.mode) ? m.mode : 'idle'; // the host's: a page never picks one on connect
+      const want = modes.includes(m.mode) ? m.mode : 'idle'; // the host's: a page never picks one on connect
       bar.show(want);
       mode = null; // the host may hold another mode than this page last chose: set it again
       setMode(want, false);
@@ -229,11 +229,11 @@ function build(app, link, first) {
       power.frame(host.power);
       const on = !host.power || host.power.state === 'on'; // off: no target to show, nothing to drive
       if (on !== powered) { powered = on; ghost.visible(on && bar.ghost()); }
-      if (MODES.includes(m) && m !== mode) { bar.show(m); setMode(m, false); }
+      if (modes.includes(m) && m !== mode) { bar.show(m); setMode(m, false); }
       if (f.sim) {
         const was = pause.paused();
-        bar.frame(f.sim.k, f.sim.rtMax ?? null);
-        pause.frame(f.sim);
+        bar.frame(f.k, f.sim.rtMax ?? null);
+        pause.frame(f);
         if (was && !pause.paused()) { // resumed: the target again (target.js tells it if the page leads), the walls asked meanwhile
           if (mode === 'stream') pose.retell();
           if (wanted.take()) pose.ask();
@@ -242,12 +242,12 @@ function build(app, link, first) {
       off = !on;
       lock();
       refusals.frame();
-      if (f.sim && built.see(f.sim)) rebuilt();
+      if (f.sim && built.see(f)) rebuilt();
       catcher.frame(f);
       autos.frame(f);
       disturbs.frame(f);
-      const drawn = f.sim ? f.sim.world : host.pose;
-      const joints = f.sim ? f.sim.joints : host.joints; // the host's: drawn as they are, no IK here (host/report.py)
+      const drawn = f.sim ? f.base.pose : host.pose;
+      const joints = f.sim ? byLeg(f.q, app.rig.legs.length) : host.joints; // the host's: drawn as they are, no IK here (host/report.py)
       if (joints && (!shown || drawn.some((x, k) => Math.abs(x - shown.pose[k]) > 1e-6)
         || joints.some((q, i) => q.some((x, k) => x !== shown.joints[i][k])))) {
         app.kin.place(drawn, joints);

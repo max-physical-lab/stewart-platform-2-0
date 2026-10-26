@@ -355,3 +355,5 @@
 | 399 | ![](399-hwc-p1-after-home.jpg) | 搬遷**後**（viewer/FK 在 hwc，`hwc/` importmap、v1 adapter）：同一 URL、同一機器同一 GPU 的 home；與 397 逐像素比對 mean abs 0.000/255（0 個像素不同）。 |
 | 400 | ![](400-hwc-p1-after-flexed.jpg) | 搬遷後的彎曲姿態；與 398 逐像素相同（mean abs 0.000/255）。像素相同不是閘門（GPU 之間不保證），閘門是 scene 矩陣雜湊與 JS FK 對 Python 的 1e-9。 |
 | 401 | ![](401-hwc-p1-walker-endless-ground.jpg) | hwc 通用 agent 頁（`hwc build` 建的 biped_lite 玩具，free base）：`setBase` 把它移到 (6000, 1200) mm 並轉 46°——無盡網格地面（100 mm 格線隨世界固定）、光與陰影跟著走、`?follow` 相機跟著機身（鏡頭與 target 一起位移 6000/1200 mm）。2.0 的 Stewart 不用這條路（pedestal）。 |
+| 402 | ![](402-hwc-p3-control-stream.jpg) | hwc 第 3 階段（serve 在 hwc.serve、wire 為 hwc/1）後，`uv run python -m host.server 8791` 的控制頁（真機器、真 session）：連上、Enable 後 power on，模式切到 Stream（manual），NOW「AT TARGET」、Target「Stream: live」；console 無錯誤。 |
+| 403 | ![](403-hwc-p3-control-balance.jpg) | 同一頁切到 Balance（hello.modes 的註冊表驅動模式列；經認證的路徑回 home）：frames 持續進來（SIM 條「max 3.1×」來自 frame 的 rtMax/k，tracking/drives 持續更新），Pitcher 卡（hello.sim）出現。 |

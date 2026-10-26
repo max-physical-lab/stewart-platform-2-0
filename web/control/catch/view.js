@@ -65,18 +65,18 @@ export function makeCatch(app, { sim, desk, feed }) {
     frame(f) {
       card.frame(f);
       const s = f.sim, h = f.host;
-      pose = s?.world ?? null; // the plate as it stands: a throw's height is from it (thrown)
+      pose = f.base?.pose ?? null; // the plate as it stands: a throw's height is from it (thrown)
       if (!s || !world) { seen = null; return; }
-      if (s.kind !== kind || s.t < simT) { kind = s.kind; radius = s.radius; reset(); } // a new plant: no drop to follow
-      simT = s.t;
-      if (flight && s.t > flightEnd(flight)) { flight = null; sketch(); } // landed and settled, or gone: the aim again
-      const ball = s.ball && onPlate(s.ball.pos, s.world, center, world.plateTop, s.radius);
+      if (s.kind !== kind || f.t < simT) { kind = s.kind; radius = s.radius; reset(); } // a new plant: no drop to follow
+      simT = f.t;
+      if (flight && f.t > flightEnd(flight)) { flight = null; sketch(); } // landed and settled, or gone: the aim again
+      const ball = s.ball && onPlate(s.ball.pos, f.base.pose, center, world.plateTop, s.radius);
       const was = state.phase;
-      state = tracker.feed(s.t, ball);
+      state = tracker.feed(f.t, ball);
       seen = ball && { ...ball, speed: state.speed, air: ball.gap > judge.landed_mm };
       if (FLYING.has(was) !== FLYING.has(state.phase)) sketch();
       if (!on) return;
-      trail.push(s.t, s.ball?.pos ?? null);
+      trail.push(f.t, s.ball?.pos ?? null);
       panel.update(seen, h, h.tiltMax ?? tiltMax); // the ball's now (a kind change)
     },
     // the panel's words while a drop is followed, else the page's own (base)

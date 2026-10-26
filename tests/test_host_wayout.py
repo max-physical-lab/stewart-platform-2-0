@@ -39,7 +39,7 @@ def test_every_mode_takes_its_way_out(fallen, mode):
     if mode == "stream":
         assert not s.safety.outside(end) and s.safety.anchored and np.abs(end - HOME).max() > 1  # in, not home
     if mode != "script":
-        assert np.abs(np.array(f["sim"]["world"]) - end).max() < 0.2, f["sim"]["world"]
+        assert np.abs(np.array(f["base"]["pose"]) - end).max() < 0.2, f["base"]["pose"]
     else:
         assert f["host"]["script"]["elapsed"] > 0  # home first, then the trajectory
     assert not [m for m in out if m["type"] in ("refused", "error")]
