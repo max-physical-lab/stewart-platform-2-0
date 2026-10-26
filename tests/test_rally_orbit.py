@@ -70,7 +70,7 @@ def _strike(tf, t_c):
 
 
 def test_a_late_replan_keeps_the_orbit_in_force(planner):
-    me = SimpleNamespace(spec=RallySpec(orbit_lock=0.15), planner=planner, past=[object()])
+    me = SimpleNamespace(spec=RallySpec(orbit_lock=0.15), planner=planner, struck=1)
     step = float(planner.tfs[1] - planner.tfs[0])
     old = _strike(0.774, 10.0)
     far = _strike(0.774 - (LOCK_STEPS + 0.3) * step, 10.0)
@@ -79,7 +79,7 @@ def test_a_late_replan_keeps_the_orbit_in_force(planner):
     assert not Rally._locks(me, old, near, 9.9)  # (a step or two: a refinement)
     assert not Rally._locks(me, old, far, 9.7)  # (0.3 s before: the plate has time)
     assert Rally._locks(me, old, _strike(0.774 + (LOCK_STEPS + 0.3) * step, 10.0), 9.9)  # (either way)
-    serve = SimpleNamespace(spec=RallySpec(orbit_lock=0.15), planner=planner, past=[])
+    serve = SimpleNamespace(spec=RallySpec(orbit_lock=0.15), planner=planner, struck=0)
     assert not Rally._locks(serve, old, far, 9.9)  # (the serve's strike: its late replans are its corrections)
-    off = SimpleNamespace(spec=RallySpec(orbit_lock=0.0), planner=planner, past=[object()])
+    off = SimpleNamespace(spec=RallySpec(orbit_lock=0.0), planner=planner, struck=1)
     assert not Rally._locks(off, old, far, 9.9)

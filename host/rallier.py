@@ -240,7 +240,7 @@ class Rally(RallyLearn, Return):
         prep and ~45 ms left, find only the lowest orbit feasible; the next hit then climbs back at 835 mm/s). Not the
         serve's strike (nothing struck yet): its flight is still being found, its late replans are the corrections (2 px,
         98 seeds: with the lock on it too, two serves lost the ball on a vz error of −500 mm/s that main's late replan fixed)."""
-        if (not self.spec.orbit_lock or not self.past or old.t_c - now > self.spec.orbit_lock
+        if (not self.spec.orbit_lock or not self.struck or old.t_c - now > self.spec.orbit_lock
                 or getattr(old, "kind", "rally") != "rally"):
             return False
         step = float(self.planner.tfs[1] - self.planner.tfs[0])
