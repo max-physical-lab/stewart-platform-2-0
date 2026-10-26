@@ -53,15 +53,19 @@ class Session:
 
     @classmethod
     def open(cls, spec: machsel.MachineSpec, scale: float = 1.0, calib_path=None, log_path=None, emu: dict | None = None,
-             rate: float = RATE, ball: str = "golf") -> Session:
-        """Gate (the calibration), connect, start the tick loop. MachineRefused / LinkError say why not."""
+             rate: float = RATE, ball: str = "golf", prepare: bool = True, link_timeout: float | None = None) -> Session:
+        """Gate (the calibration), connect, start the tick loop. MachineRefused / LinkError say why not. `prepare`: build what
+        Balance needs (the twin's facts, the motion space, the ball's lag fit: seconds of compute that would starve the link's
+        threads) before the tick starts, not at the first Balance."""
         calib = machsel.gate(spec, calib_path)
         assert calib is not None, "the simulated machine has no real link"
         clock = Clock(scale)
         log = EventLog(log_path, clock)
         log.add("session", machine=str(spec), scale=scale, rate=rate)
-        machine, emulator = machsel.open_machine(spec, calib, clock, log, emu)
+        machine, emulator = machsel.open_machine(spec, calib, clock, log, emu, link_timeout)
         s = cls(machine, calib, clock, log, emulator, rate, ball)
+        if prepare:
+            s.ready()
         s.runner.start()
         return s
 
@@ -108,25 +112,33 @@ class Session:
             self.mode = mode
         self.log.add("mode", mode=mode)
 
+    def ready(self):
+        """The twin (Plant, Safety) Balance plans on, and the ball's lag fit: built once (seconds of compute)."""
+        from balance.plant import Plant  # noqa: PLC0415
+        from balance.scenarios import lag  # noqa: PLC0415
+
+        from .safety import Safety  # noqa: PLC0415
+
+        if self._twin is None:  # the twin's facts only (the ball, home, the motion space): nothing is simulated
+            plant = Plant(self.ball)
+            self._twin = plant, Safety(plant.signature)
+            lag(self.ball)
+        return self._twin
+
     def _balance(self) -> tuple:
         """(Balance about home, the certified straight way there it runs first: host/safety.py; host/automodes.py's build)."""
         from balance.ball import BALLS  # noqa: PLC0415
         from balance.camera import Camera  # noqa: PLC0415
         from balance.control import Balancer, ControlSpec, pivot  # noqa: PLC0415
         from balance.estimator import KFSpec  # noqa: PLC0415
-        from balance.plant import Plant  # noqa: PLC0415
         from balance.scenarios import lag  # noqa: PLC0415
         from dataclasses import replace  # noqa: PLC0415
 
         from .modes import Balance  # noqa: PLC0415
         from .motion import Motion  # noqa: PLC0415
         from .plan import plan_path  # noqa: PLC0415
-        from .safety import Safety  # noqa: PLC0415
 
-        if self._twin is None:  # the twin's facts only (the ball, home, the motion space): nothing is simulated
-            plant = Plant(self.ball)
-            self._twin = plant, Safety(plant.signature)
-        (p, safety), spec = self._twin, ControlSpec()
+        (p, safety), spec = self.ready(), ControlSpec()
         spec = replace(spec, tilt_max=min(spec.tilt_max, spec.tilt_max if p.tilt_cap is None else p.tilt_cap))
         with self.runner.lock:
             start = self.host.setpoint.copy()

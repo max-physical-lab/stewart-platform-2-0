@@ -80,7 +80,8 @@ def gate(spec: MachineSpec, path=None) -> Calib | None:
         raise MachineRefused(f"refusing to start the real machine ({spec}): {e}") from e
 
 
-def open_machine(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | None = None, emu: dict | None = None):
+def open_machine(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | None = None, emu: dict | None = None,
+                 link_timeout: float | None = None):
     """(a RealMachine, opened, and what to close after it: the emulator process if any). `emu`: its launch arguments."""
     emulator = None
     device = spec.device
@@ -89,7 +90,8 @@ def open_machine(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | 
 
         emulator = launch(timescale=clock.scale, **(emu or {}))
         device = emulator.device
-    machine = RealMachine(lambda: SerialTransport(device), calib, clock, log)  # pyright: ignore[reportArgumentType]
+    kw = {} if link_timeout is None else {"link_timeout": link_timeout}
+    machine = RealMachine(lambda: SerialTransport(device), calib, clock, log, **kw)  # pyright: ignore[reportArgumentType]
     try:
         machine.open()
     except Exception:

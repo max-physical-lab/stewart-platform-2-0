@@ -143,9 +143,8 @@ class RealMachine:
         if msg is None:  # (only before open() returned)
             raise LinkError(f"no status from the G474 ({lost})")
         st = msg.status
-        if lost is None and age > self.link_timeout:
-            self._lose(f"no status for {age * 1e3:.0f} ms")
-            lost = self.lost
+        if lost is None and age > self.link_timeout:  # (the reader decides whether it is a loss, once it has drained the pipe:
+            lost = f"no status for {age * 1e3:.0f} ms"  # a host stalled by its own work finds a backlog, not silence)
         if lost is not None:
             return replace(st, state="fault", clearable=False, fault=f"link lost: {lost} (the G474 last said {st.state})")
         if msg.cfg != self.expect:
