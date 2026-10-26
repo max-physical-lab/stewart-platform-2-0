@@ -29,6 +29,7 @@ ERRORS = (np.linalg.LinAlgError, ValueError, FloatingPointError, ZeroDivisionErr
 SNAP_MM, SNAP_SIG = 40.0, 3.0  # mm off the face, σ of the frame back from it: a turn the estimate missed (`_snap`)
 NIS_GATE, NIS_MAX, ADAPT_N = 16.3, 10.0, 6  # χ²₃'s 99.9 %; P grown at most this much by one frame; frames since a
 # restart before the weigh and the NIS apply (a reseed's first frames' spread is the seed's own)
+NIS_FULL = True  # (experiment switch) the NIS only on the noise's full window
 NIS_TRUST = 12  # frames since a restart or a bounce past which the prior is trusted over one frame (`_prior`)
 
 
@@ -83,7 +84,7 @@ class Adapt:
         except ERRORS as e:  # (a degenerate covariance in the test: the hypothesis dropped, the frame goes on; traced)
             self._cand = None
             self.faults.append((self.t, f"snap: {type(e).__name__}: {e}"))
-        if self._since() < ADAPT_N or not (self.noise is None or self.noise.ready):
+        if self._since() < ADAPT_N or not (self.noise is None or (self.noise.full if NIS_FULL else self.noise.ready)):
             self.over = 0
             return Rm  # (a frame noise still the prior's guess reads every frame far off: P would blow up)
         nu = z - self.x[:3]

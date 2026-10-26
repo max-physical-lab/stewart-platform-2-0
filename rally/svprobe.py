@@ -9,6 +9,7 @@ noise early gives).
 from __future__ import annotations
 
 import argparse
+import importlib
 from dataclasses import replace
 
 import numpy as np
@@ -40,7 +41,12 @@ def main() -> None:
     ap.add_argument("--hits", type=int, default=1)
     ap.add_argument("--px", type=float, default=2.0)
     ap.add_argument("-v", "--verbose", action="store_true")
+    ap.add_argument("--set", action="append", default=[], metavar="MODULE.ATTR=VALUE", help="a module constant (an experiment)")
     a = ap.parse_args()
+    for it in a.set:
+        target, value = it.split("=", 1)
+        mod, attr = target.rsplit(".", 1)
+        setattr(importlib.import_module(mod), attr, float(value))
     spec, over = {}, {"px": a.px}
     for it in a.kv:
         k, v = it.split("=", 1)

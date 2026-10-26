@@ -43,13 +43,18 @@ def moving_chi2(t: np.ndarray, z: np.ndarray, I: np.ndarray, g: float) -> float:
     return float(np.einsum("ni,nij,nj->", y, I, y) - b @ theta)
 
 
+def onset_costs(t: np.ndarray, z: np.ndarray, R: np.ndarray, g: float) -> np.ndarray:
+    """cost(s) for s = 0 … n − MIN_MOVE (module doc); t s, z (n, 3) mm, R (n, 3, 3) mm² the frames' covariances, g mm/s²."""
+    n = len(t)
+    I = np.linalg.inv(R)
+    return np.array([still_chi2(z[:s], I[:s]) + moving_chi2(t[s:], z[s:], I[s:], g) for s in range(n - MIN_MOVE + 1)])
+
+
 def motion_onset(t: np.ndarray, z: np.ndarray, R: np.ndarray, g: float) -> int:
     """The change point s (index into the frames given, 0 ≤ s ≤ n − MIN_MOVE) of "still, then moving" (module doc); 0 when
-    fewer than MIN_MOVE + 1 frames. t s, z (n, 3) mm, R (n, 3, 3) mm² the frames' covariances, g mm/s²."""
-    n = len(t)
-    if n <= MIN_MOVE:
+    fewer than MIN_MOVE + 1 frames, or when no later s wins SHIFT_CHI2."""
+    if len(t) <= MIN_MOVE:
         return 0
-    I = np.linalg.inv(R)
-    cost = [still_chi2(z[:s], I[:s]) + moving_chi2(t[s:], z[s:], I[s:], g) for s in range(n - MIN_MOVE + 1)]
+    cost = onset_costs(t, z, R, g)
     s = int(np.argmin(cost))
     return s if cost[0] - cost[s] > SHIFT_CHI2 else 0

@@ -64,8 +64,8 @@ class Noise:
     the estimate is the median's, shrunk toward the prior by n/(n + K0) until `n_min`: the first one a few frames
     in is good to ~35 %, the prior 300 %."""
 
-    def __init__(self, prior: tuple[float, float], window: int = 600, n_min: int = 40, n_fast: int = 4):
-        self.prior, self.n_min, self.n_fast = prior, n_min, n_fast
+    def __init__(self, prior: tuple[float, float], window: int = 600, n_min: int = 40, n_fast: int | None = None):
+        self.prior, self.n_min, self.n_fast = prior, n_min, int(N_FAST if n_fast is None else n_fast)
         self.buf: deque = deque(maxlen=5)
         self.key = None
         self.s_px: deque = deque(maxlen=2 * window)
@@ -130,6 +130,7 @@ class Noise:
 DIFF4 = np.array([1.0, -4.0, 6.0, -4.0, 1.0])
 CHI1_MED = 0.4549  # the median of χ²₁
 PX_LO, PX_HI = 0.05, 8.0
+N_FAST = 4  # (experiment switch) samples of the diameter's 4th difference an estimate is used from
 K0 = 3.0  # frames' worth of the prior in the early estimate (`Noise._of`)
 FLOOR = 0.3  # × the prior: the learned noise's floor (a frame-correlated error leaves the 4th differences small)
 REFRESH = 8  # frames between the medians' refreshes
