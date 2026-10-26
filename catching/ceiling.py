@@ -15,7 +15,7 @@ and 8° (TILT_HI) of it, and the aim law, the pull-in and the heave depth read t
 - `show`: arms against the base, paired (catching/compare.py), with the safety counts.
 
     uv run python -m catching.ceiling build [-j N] [--cap 18] -o design/out/catching/ceiling/tilt18.json
-    uv run python -m catching.ceiling show <frontier-*.json or dirs …> [--base default]
+    uv run python -m catching.ceiling show <frontier-*.json or dirs …>   (main = the files without -ceil, paired per trial)
     env SP2_CEILING=t18m4h18 sh tools/throws.sh default <outdir> 4 2 0 - 1000:180   (tools/throws.sh forwards it as --ceiling)
 """
 
@@ -158,25 +158,47 @@ class Watch:
         return {"ceil_con": self.con, "ceil_lim": self.lim, "ceil_pairs": dict(self.pairs.most_common(4))}
 
 
-def show(paths: list[Path], base: str) -> None:
-    from .compare import load, paired
+def line(name: str, ts: list[dict], base: list[dict] | None, rng) -> str:
+    """One markdown row: caught, the paired gain over base, the plant's verdicts, the tilt used, why the lost were lost."""
+    from collections import Counter
+
+    from .compare import cause, paired
+
+    g: dict = paired(base, ts, rng) if base is not None and ts is not base else {"n": 0}
+    tm = [t["tilt_max"] for t in ts if t.get("tilt_max") is not None]
+    st = [t["steer_tilt_max"] for t in ts if t.get("steer_tilt_max") is not None]
+    gain = f"{100 * g['gain']:+.1f} [{100 * g['ci'][0]:+.1f}, {100 * g['ci'][1]:+.1f}] (+{g['won']} −{g['lost']})" if g.get("n") else ""
+    lost = ", ".join(f"{k} {v}" for k, v in Counter(cause(t) for t in ts if t["lost"]).most_common())
+    return (f"| {name} | {sum(not t['lost'] for t in ts)}/{len(ts)} | {gain} | {sum(bool(t.get('violated')) for t in ts)} "
+            f"| {sum(t.get('ceil_con', 0) > 0 for t in ts)} ({sum(t.get('ceil_con', 0) for t in ts)}) | {sum(t.get('ceil_lim', 0) > 0 for t in ts)} "
+            f"({sum(t.get('ceil_lim', 0) for t in ts)}) | {sum('error' in t for t in ts)} "
+            f"| {np.percentile(tm, 50) if tm else 0:.1f} / {np.percentile(tm, 99) if tm else 0:.1f} / {max(tm, default=0):.1f} "
+            f"| {np.percentile(st, 99) if st else 0:.1f} / {max(st, default=0):.1f} | {lost} |")
+
+
+def show(paths: list[Path]) -> None:
+    from .compare import load
 
     runs = load(paths)
     rng = np.random.default_rng(0)
     rows = sorted({re.sub(r"-ceil.*", "", n) for n in runs})
-    for row in rows:
-        b = runs.get(row if base == "default" else f"{row}-{base}")
-        print(f"\n## {row}: base {len(b or [])} trials, caught {sum(not t['lost'] for t in b or [])}")
-        for n in sorted(x for x in runs if x.startswith(row + "-ceil")):
-            ts = runs[n]
-            g: dict = paired(b, ts, rng) if b else {"n": 0}
-            tm = [t["tilt_max"] for t in ts if t.get("tilt_max") is not None]
-            st = [t["steer_tilt_max"] for t in ts if t.get("steer_tilt_max") is not None]
-            print(f"{n.removeprefix(row + '-')}: n {len(ts)} caught {sum(not t['lost'] for t in ts)}  "
-                  + (f"Δ {100 * g['gain']:+.1f} [{100 * g['ci'][0]:+.1f}, {100 * g['ci'][1]:+.1f}] (+{g['won']} −{g['lost']})" if g.get("n") else "")
-                  + f"  violated {sum(bool(t.get('violated')) for t in ts)}  contact trials {sum(t.get('ceil_con', 0) > 0 for t in ts)} "
-                  f"limit trials {sum(t.get('ceil_lim', 0) > 0 for t in ts)}  errors {sum('error' in t for t in ts)}  "
-                  f"plate tilt max {max(tm, default=0):.1f} p99 {np.percentile(tm, 99) if tm else 0:.1f}  steer asked max {max(st, default=0):.1f}")
+    pooled: dict[str, list[dict]] = {}
+    head = ("| arm | caught | Δ pts [95 % CI] (+won −lost) | violated | trials with a machine contact (steps) | trials with a joint limit (steps) | errors "
+            "| plate tilt p50 / p99 / max deg | steer asked p99 / max deg | lost: why |\n|---|---|---|---|---|---|---|---|---|---|")
+    for row in [*rows, "ALL"]:
+        base = runs.get(row) if row != "ALL" else pooled.get("")
+        if base is None:
+            continue
+        arms = sorted(x.removeprefix(row + "-") for x in runs if x.startswith(row + "-ceil")) if row != "ALL" else sorted(k for k in pooled if k)
+        print(f"\n### {row}\n\n{head}")
+        if row != "ALL":
+            pooled.setdefault("", []).extend(base)
+        print(line("main", base, None, rng))
+        for n in arms:
+            ts = runs[f"{row}-{n}"] if row != "ALL" else pooled[n]
+            if row != "ALL":
+                pooled.setdefault(n, []).extend(ts)
+            print(line(n, ts, base, rng))
 
 
 def main() -> None:
@@ -188,10 +210,9 @@ def main() -> None:
     b.add_argument("-o", type=Path, default=TABLE)
     s = sub.add_parser("show")
     s.add_argument("paths", type=Path, nargs="+")
-    s.add_argument("--base", default="default")
     a = ap.parse_args()
     if a.cmd == "show":
-        return show(a.paths, a.base)
+        return show(a.paths)
     t = build(a.cap, a.j)
     a.o.parent.mkdir(parents=True, exist_ok=True)
     a.o.write_text(json.dumps(t))
