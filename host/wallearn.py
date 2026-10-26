@@ -56,10 +56,16 @@ class Noise:
     robustly (the median of the squares over the last `window` samples / the χ²₁ median 0.455). Model-free: the
     filter's innovations, the textbook covariance matching (Mehra 1972), had their prior's covariance to subtract, and a
     filter whose P is off (its noise assumed wrong is the point) read the pixel noise down to 0.05 px at 2 px.
-    The host's assumption (FlightSpec px 0.6) was 0.3–3× the cameras drawn (U(0.2, 1.0) px, the diameter's ×5/3)."""
+    The host's assumption (FlightSpec px 0.6) was 0.3–3× the cameras drawn (U(0.2, 1.0) px, the diameter's ×5/3).
 
-    def __init__(self, prior: tuple[float, float], window: int = 600, n_min: int = 40):
-        self.prior, self.n_min = prior, n_min
+    Early (docs/rally.md §4.12): a serve's strike is planned ~30 frames after the camera first sees the ball, and 40
+    samples of the diameter's 4th difference take 44 of them — the filter planned it on the host's assumed noise,
+    3–4× too small at 2 px, its NIS never on (`ready` came with the strike). From `n_fast` samples (the 14th frame)
+    the estimate is the median's, shrunk toward the prior by n/(n + K0) until `n_min`: the first one a few frames
+    in is good to ~35 %, the prior 300 %."""
+
+    def __init__(self, prior: tuple[float, float], window: int = 600, n_min: int = 40, n_fast: int = 4):
+        self.prior, self.n_min, self.n_fast = prior, n_min, n_fast
         self.buf: deque = deque(maxlen=5)
         self.key = None
         self.s_px: deque = deque(maxlen=2 * window)
@@ -68,7 +74,12 @@ class Noise:
 
     @property
     def ready(self) -> bool:
-        return len(self.s_px) >= self.n_min
+        """A learned estimate is in use (from `n_fast` samples of the diameter's, the slower channel: the pixel's come two a frame)."""
+        return len(self.s_d) >= self.n_fast
+
+    @property
+    def full(self) -> bool:
+        return len(self.s_d) >= self.n_min
 
     @property
     def px(self) -> float:
@@ -81,15 +92,22 @@ class Noise:
     def _refresh(self) -> None:
         """The medians taken again (np.median over up to 1200 samples: ~20 µs, once every REFRESH frames, not on every
         frame's measurement: the filter reads px and d_px twice a frame)."""
-        self._px = self._of(self.s_px, self.prior[0])
-        self._d = self._of(self.s_d, self.prior[1])
+        self._px = self._of(self.s_px, self.prior[0], 2)
+        self._d = self._of(self.s_d, self.prior[1], 1)
         self._new = 0
 
-    def _of(self, s, prior: float) -> float:
-        if len(s) < self.n_min:
+    def _of(self, s, prior: float, per: int) -> float:
+        """σ from the samples `s` (`per` of them a frame): their median's, shrunk toward the prior by k/(k + K0) frames' worth
+        k until `n_min` (module doc)."""
+        k = len(s) // per
+        if k < self.n_fast:
             return prior
         lo = max(PX_LO, FLOOR * prior)  # (a frame-correlated error, a 4th difference of a smooth error, reads near 0)
-        return float(np.clip(np.sqrt(np.median(s) / CHI1_MED / 70.0), lo, PX_HI))
+        var = float(np.median(s)) / CHI1_MED / 70.0
+        if k < self.n_min:
+            w = k / (k + K0)
+            var = w * var + (1.0 - w) * prior * prior
+        return float(np.clip(np.sqrt(var), lo, PX_HI))
 
     def frame(self, t: float, px, d_px: float, key) -> None:
         """A frame (exposure t, pixel, diameter) of the stretch `key` (a bounce or a restart: another)."""
@@ -105,13 +123,14 @@ class Noise:
         self.s_px.extend((d4[0] ** 2, d4[1] ** 2))
         self.s_d.append(d4[2] ** 2)
         self._new += 1
-        if self._new >= REFRESH or len(self.s_d) <= self.n_min:  # (at n_min: ready at once on the learned value)
+        if self._new >= REFRESH or len(self.s_d) <= self.n_min:  # (every frame until n_min: the early estimate moves with each)
             self._refresh()
 
 
 DIFF4 = np.array([1.0, -4.0, 6.0, -4.0, 1.0])
 CHI1_MED = 0.4549  # the median of χ²₁
 PX_LO, PX_HI = 0.05, 8.0
+K0 = 3.0  # frames' worth of the prior in the early estimate (`Noise._of`)
 FLOOR = 0.3  # × the prior: the learned noise's floor (a frame-correlated error leaves the 4th differences small)
 REFRESH = 8  # frames between the medians' refreshes
 FRAME_DT = 1 / 120  # s (balance/sensor.py: the DECXIN-2633V2 at 120 fps)
