@@ -126,7 +126,7 @@ def test_the_noise_is_ready_when_both_its_channels_are_and_the_nis_waits_for_it(
     f = flight(cam)
     f.noise = Noise((0.6, 0.6))
     start = cam.center + [10.0, -5.0, cam.plate_top + 600.0]
-    for k, (fm, _) in enumerate(noisy(cam, lambda t, t0: start + [0, 0, -0.5 * G_MM * t * t], 40, 3, 2.0)):
+    for fm, _ in noisy(cam, lambda t, t0: start + [0, 0, -0.5 * G_MM * t * t], 40, 3, 2.0):
         f.frame(fm, np.eye(3))
     assert f.inflated == 0 and not f.noise.ready
 
@@ -134,7 +134,7 @@ def test_the_noise_is_ready_when_both_its_channels_are_and_the_nis_waits_for_it(
 def test_a_frame_the_rest_cannot_invert_leaves_the_filter_on_its_own_not_stuck_at_rest(cam):
     f = flight(cam)
     fm = noisy(cam, lambda t, t0: starts(cam), 1, 1, 1.0)[0][0]
-    f._parts = None  # (no `_measure` made this frame's parts)
+    f._parts = None  # pyright: ignore[reportAttributeAccessIssue] (no `_measure` made this frame's parts)
     f._apply_point(0.0, np.asarray(starts(cam), float), np.zeros((3, 3)))  # (a singular covariance)
     assert f.x is not None and not f.rest
     assert f.rest_stats["fault"] == 1 and len(f.faults) == 1

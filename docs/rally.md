@@ -500,7 +500,7 @@ held-out 的每回合 tick p99 見下表。
 | 離開 ② 動了 | 最近 WINDOW 幀對加權平均的 χ² 超過閘（5σ × 1.25）：從窗起點重啟（v σ ＝ spec.v0）並重放；球被橫向丟出時走這條 |
 | 不再進入 | 一次發球一次；掉球 > `lost` 後的 `reset()` 才重新開始 |
 | 雜訊未學好 | `Noise` 要 40 個樣本才就緒，之前每幀共變異數 × `UNLEARNED` 4（存在幀上）；沒這條，像素雜訊 0.92 px 對假設的 0.6 px 讓 3σ 閘在重疊窗上必定誤報（seed 2004、hold 3：保持中就 `moved`） |
-| 規劃器 | `at()` 回 `rest`、`serve`＝True；`Return._plan` 見 `rest` 就不排（`host/returner.py` 一行，Return／Catch 的濾波器不是 `WallFlight`、`rest` 鍵不存在，bit 不變）；`RallySpec.rest`（預設 開）關掉＝舊濾波器逐位元相同 |
+| 規劃器 | `at()` 回 `rest`、`serve`＝True；`Return._plan` 見 `rest` 就不排（`host/returner.py` 一行，Return／Catch 的濾波器不是 `WallFlight`、`rest` 鍵不存在，bit 不變）；`RallySpec.rest`（預設 開）關掉＝舊的靜止處理，但**不是**逐位元同 main：GAP 0.1 → 0.2、`tiltlearn` 的 onset == 0 滑動、`_locks` 改寫（接觸一致性、發球豁免）在 rest = 0 也生效（§4.12 點了名） |
 | 其他 | `set_tilt` 在靜止中把緩衝的幀一起轉（`_rest_turn`）；`reset()`／`reseed()` 清狀態；live frame `atRest`、bench `rest_stats`（begin／fall／moved／fault） |
 
 `Flight.frozen` 不是這個（§4.9 已更正）：它帶被告知的狀態、不看量測。`host/flight.py` **沒改**（不需要旗標：`WallFlight` 自己的 `_apply_point` 分支）。
@@ -537,8 +537,8 @@ held-out 的每回合 tick p99 見下表。
 | nit：`Faults.__copy__` 丟 `total` | `type(self)(list(self), self.maxlen, self.total)` |
 | nit：`test_the_fusion_is_linear_in_the_reads` | 比 n = 2 與 n = 8 的成本，並標 `timing` |
 | nit：`fuse` docstring | 改寫 |
-| orbit 1：`_locks` 只比 tf | 加接觸一致性：新計畫的 C 離舊的 > CONNECT 就不鎖；估測離 `old.C` > CONNECT（球不在舊計畫的接觸附近）也不鎖 |
-| orbit 2：發球豁免是 `struck == 0` | 改成「估測是發球（`serve`＝尚未 `spin_known`，含 rest）或 `n < n_min + CONFIRM`（第一次計畫／尚未確認）」：掉球後重新發的球也不鎖；`old.kind != "rally"` 也不鎖 |
+| orbit 1：`_locks` 只比 tf | 加接觸一致性：新計畫的 C 離舊的 > CONNECT 就不鎖；（實作比的是新舊兩個計畫的 C，不是估測離 `old.C`；`n < n_min + CONFIRM` 一項在鎖窗內只有「窗內才第一次看到的球」會碰到，實際上近乎死碼，保留當保險，§4.12） |
+| orbit 2：發球豁免是 `struck == 0` | 改成「估測是發球（`serve`＝尚未 `spin_known`，含 rest；重啟一律進 rest，所以回合中重新找到的球也算，§4.12）或 `n < n_min + CONFIRM`（第一次計畫／尚未確認）」：掉球後重新發的球也不鎖；`old.kind != "rally"` 也不鎖 |
 | orbit 3：`test_rally_offtick` 的 `locked` 是 0（空測）| 換成會鎖的情境、斷言 `locked > 0` 且 tick == proc；註解更正（鎖在 `host/rallier.py`）|
 | orbit 4 | 閉環 `orbit_lock` 開／關各跑一次（`rally.bench.job` seed 7、px 2、10 擊）；`Rally.__init__` 把 `sat_cost`／`sat_free` 複製進規劃器的測試 |
 | orbit 5 | `rally/plan.py` 註解：SAT_A/U/R 在 2 px 臂、一種驅動模型與 J0 擬合，換機器要重擬合；`rally.hitstats --fit` 重現這三個常數（對 `bench_px2_main_a` 的 1 980 擊）；`sat_ms` docstring：幾何平均，尾巴 ~3× |
