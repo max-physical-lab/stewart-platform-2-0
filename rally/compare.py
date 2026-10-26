@@ -1,4 +1,4 @@
-"""Bench JSONs against bench JSONs, paired on seed (docs/rally.md §4.9).
+"""Bench JSONs against bench JSONs, paired on seed (docs/rally.md §4.10).
 
     uv run python -m rally.compare main=a.json,b.json new=c.json,d.json [more …] [--ref main] [--boot 4000]
 

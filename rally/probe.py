@@ -1,4 +1,4 @@
-"""One rally of the bench with every plan call probed per flight time (docs/rally.md §4.9: the orbit switch).
+"""One rally of the bench with every plan call probed per flight time (docs/rally.md §4.10: the orbit switch).
 
     sh tools/lane.sh -m 1.35 1 uv run python -m rally.probe 2008 14 [k=v …] [--planner tick]
 

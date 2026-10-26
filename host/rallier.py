@@ -236,7 +236,7 @@ class Rally(RallyLearn, Return):
 
     def _locks(self, old, new, now: float) -> bool:
         """A replan inside `orbit_lock` s of the contact whose flight time (the orbit's height) is more than LOCK_STEPS grid
-        steps off the plan in force's is not taken (docs/rally.md §4.9: the last replans, the plate half way through its
+        steps off the plan in force's is not taken (docs/rally.md §4.10: the last replans, the plate half way through its
         prep and ~45 ms left, find only the lowest orbit feasible; the next hit then climbs back at 835 mm/s). Not the
         serve's strike (nothing struck yet): its flight is still being found, its late replans are the corrections (2 px,
         98 seeds: with the lock on it too, two serves lost the ball on a vz error of −500 mm/s that main's late replan fixed)."""

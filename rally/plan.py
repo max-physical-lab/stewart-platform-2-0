@@ -81,7 +81,7 @@ class RallyPlanner(Planner):
 
     def sat_ms(self, u, rate) -> np.ndarray:
         """ms: the longest drive saturation a strike at u (mm/s) with crank-rate usage `rate` is expected to cause
-        (the fit of log(sat + 0.5) on u and rate over 1980 hits of the 2 px arm, docs/rally.md §4.9; mean, the tail is ~3×)."""
+        (the fit of log(sat + 0.5) on u and rate over 1980 hits of the 2 px arm, docs/rally.md §4.10; mean, the tail is ~3×)."""
         return np.exp(SAT_A + SAT_U * np.abs(u) * 1e-3 + SAT_R * np.minimum(rate, 1.5)) - 0.5
 
     def _risk(self, u, R) -> np.ndarray:

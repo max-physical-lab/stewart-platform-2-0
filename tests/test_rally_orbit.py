@@ -1,4 +1,4 @@
-"""The rally's orbit changes and the drives (docs/rally.md §4.9): the planner ranks candidates by the saturation they are
+"""The rally's orbit changes and the drives (docs/rally.md §4.10): the planner ranks candidates by the saturation they are
 expected to cause (a strike at 96 % of the limits was taken for 4.6 mm of σ_L: 22 ms saturated, the gate is 20), and a
 late replan does not move the orbit the plate is already preparing for."""
 

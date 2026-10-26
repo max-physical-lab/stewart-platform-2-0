@@ -1,4 +1,4 @@
-"""Per-hit drive and plan statistics of bench JSONs (docs/rally.md §4.9): saturation against the plan's usage ratios.
+"""Per-hit drive and plan statistics of bench JSONs (docs/rally.md §4.10): saturation against the plan's usage ratios.
 
     uv run python -m rally.hitstats design/out/rally/bench_x_a.json [more.json …] [--bins 0.7,0.8,0.85,0.9,0.95,1.0]
 """
