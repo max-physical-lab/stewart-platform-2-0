@@ -59,7 +59,7 @@ def record_ball(ctx: Ctx, names=BALL_STEP) -> None:
         np.savez_compressed(ctx.path(f"ball_{n}.npz"), v_in=v_in, v_out=v_out)
 
 
-def fit_ball(ctx: Ctx, name: str, o: Outcome) -> dict | None:
+def fit_ball(ctx: Ctx, name: str, o: Outcome) -> dict:
     d = np.load(ctx.need(f"ball_{name}.npz", RECIPE_BALL.format(n=THROWS, b=name, c=CELL_MIN)))
     v_in, v_out = d["v_in"], d["v_out"]
     o.runs.append(f"runs/ball_{name}.npz")
@@ -116,10 +116,11 @@ def analyse_rally(ctx: Ctx) -> Outcome:
     dist, az = ctx.opts.get("wall_distance"), ctx.opts.get("wall_azimuth")
     if dist is None and ctx.truth is not None:
         dist, az = ctx.truth.tape["distance"], ctx.truth.tape["azimuth"]  # (--sim: the human's tape reading)
-    o.check("wall tape distance and azimuth given", "yes" if dist is not None else "no", "--wall-distance M --wall-azimuth DEG", dist is not None)
+    have = dist is not None and az is not None
+    o.check("wall tape distance and azimuth given", "yes" if have else "no", "--wall-distance M --wall-azimuth DEG", have)
     ew = np.asarray(d["ew_obs"], float)
     o.check("bounces read", len(ew), f">= {N_EW}", len(ew) >= N_EW)
-    if dist is None or len(ew) < 3:
+    if dist is None or az is None or len(ew) < 3:
         return o
     sd = float(ew.std(ddof=1))
     wall_hat = d["wall_hat"]
@@ -128,7 +129,7 @@ def analyse_rally(ctx: Ctx) -> Outcome:
     if wall_hat is not None:
         o.under("tape vs the host's own wall distance (mm)", 1e3 * abs(wall_hat - dist), WALL_MM, warn_at=3 * WALL_MM)
     o.values = {"ew_hat": d["ew_hat"], "ew_sd": sd, "wall_hat": wall_hat, "tape": dist, "hits": d["hits"],
-                "tennis_e": rec["e_val"] if rec else None}
+                "tennis_e": rec["e_val"]}
     wall = {"distance": float(dist), "azimuth": float(az), "e": float(d["ew_hat"]), "mu": 0.6, "ex": 0.0, "distance_hat": wall_hat}
     o.sections = {"rally": {"tennis": rec, "wall": wall}}
     o.next = ["Wall mu_w, e_x (oblique throws at the wall), tennis contact time and C_d are still literature values (§5.2).",

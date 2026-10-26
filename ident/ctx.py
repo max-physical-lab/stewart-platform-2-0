@@ -49,10 +49,11 @@ class Ctx:
 
     @property
     def rig(self) -> dict:
-        if self._rig is None:
+        rig = self._rig
+        if rig is None:
             from balance.plant import ASSETS
-            self._rig = json.loads((ASSETS / "rig.json").read_text())
-        return self._rig
+            rig = self._rig = json.loads((ASSETS / "rig.json").read_text())
+        return rig
 
     @property
     def ik(self):
