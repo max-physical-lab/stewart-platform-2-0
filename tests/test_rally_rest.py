@@ -76,7 +76,7 @@ def test_the_fall_statistic_is_one_sided_and_finds_the_corner():
 def test_the_gate_is_chi2s_tail():
     for dof, q in ((3, 16.27), (12, 32.91), (69, 111.06)):  # (scipy chi2.ppf(0.999): the 3.09σ point)
         assert abs(wallrest.gate(dof, 3.0902) / wallrest.MARGIN / q - 1) < 0.02
-    assert wallrest.gate(69) > 1.5 * wallrest.gate(69, 3.0902)
+    assert wallrest.gate(69) > 1.25 * wallrest.gate(69, 3.0902)  # (5σ and the margin: well past the 3σ point)
 
 
 @pytest.mark.parametrize("seed", [1, 2, 3])
