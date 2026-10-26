@@ -162,7 +162,7 @@ class VideoSource(Source):
         self.clock = clock or time.monotonic
         if self.virtual and self.t0 is None:
             self.t0 = 0.0
-        self.index, self.closed, self.lock = 0, False, threading.Lock()
+        self.index, self.closed, self.lock, self.last = 0, False, threading.Lock(), None  # last: the clock at the previous poll
         self.info = {"source": f"video:{path}", "size": (int(self.cap.get(cv2.CAP_PROP_FRAME_WIDTH)),
                                                          int(self.cap.get(cv2.CAP_PROP_FRAME_HEIGHT))), "fps": self.fps,
                      "frames": int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT)), "pace": pace}
@@ -182,10 +182,16 @@ class VideoSource(Source):
             return None
         if self.t0 is None:
             self.t0 = self.clock()
-        tc = self.t0 + self.index / self.fps
         if not self.virtual:
-            while not self.closed and self.clock() < tc + self.latency:
+            while not self.closed:
+                now = self.clock()
+                if self.last is not None and now < self.last:  # the clock started over (a rebuilt plant): the file's timeline moves with it
+                    self.t0 += now - self.last
+                self.last = now
+                if now >= self.t0 + self.index / self.fps + self.latency:
+                    break
                 time.sleep(2e-4)
+        tc = self.t0 + self.index / self.fps
         self.index += 1
         return Grab(img, tc + self.latency, tc, self.index - 1)
 

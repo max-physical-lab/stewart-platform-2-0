@@ -124,6 +124,67 @@ def test_a_host_that_stops_polling_loses_the_oldest_frames_and_counts_them(cam):
     assert len(got) == 8 and s.report()["dropped_queue"] == 32 and got[-1].t > got[0].t
 
 
+class Stepper(Source):
+    """A live-like source: its own clock (`s`, advanced by each read), frames 1/120 apart, each captured 10 ms before it arrives."""
+    def __init__(self):
+        self.s, self.k, self.info = 0.0, 0, {}
+
+    def now(self):
+        return self.s
+
+    def read(self):
+        self.s += 1 / 120
+        self.k += 1
+        return Grab(blank(), self.s, self.s - 0.010, self.k - 1)
+
+
+def pushed(s: VisionSensor, src: Stepper, k: int) -> list[Frame]:
+    for _ in range(k):  # (the sensor's thread not started: each frame is processed here, in order)
+        s._process(src.read())
+    return s.update()
+
+
+def test_a_host_clock_that_starts_over_is_followed_not_kept_on_the_old_anchor(cam):
+    """A rebuilt plant restarts its time (host/live.py _assemble): the first anchor would put every frame in the old
+    time, clamp it to the arrival and report a latency of 0."""
+    src, host = Stepper(), {"shift": 50.0}
+    s = VisionSensor(src, cam, clock=lambda: src.s + host["shift"], autostart=False)
+    before = pushed(s, src, 5)
+    host["shift"] = 3.0  # the new plant's t = 3 s while the camera's clock is far on
+    after = pushed(s, src, 5)
+    assert [f.ready - f.t for f in before + after] == pytest.approx([0.010] * 10)  # the driver stamp's age, either side
+    assert after[0].t < before[-1].t and all(b.t > a.t for a, b in zip(after, after[1:]))
+    assert s.report()["reanchored"] == 1
+
+
+def test_a_paused_host_clock_costs_the_latency_nothing_when_it_runs_again(cam):
+    src, host = Stepper(), {"shift": 50.0, "frozen": None}
+    s = VisionSensor(src, cam, clock=lambda: host["frozen"] if host["frozen"] is not None else src.s + host["shift"], autostart=False)
+    pushed(s, src, 3)
+    host["frozen"] = src.s + host["shift"]  # Pause: the plant's time stands, the camera goes on (0.25 s: past JUMP_S)
+    pushed(s, src, 30)
+    host["shift"], host["frozen"] = host["frozen"] - src.s, None  # Resume where it stood
+    after = pushed(s, src, 4)
+    assert [f.ready - f.t for f in after] == pytest.approx([0.010] * 4)
+    assert s.report()["reanchored"] == 0
+
+
+def test_a_video_paced_by_a_clock_that_starts_over_does_not_wait_for_it_to_come_back(clip):
+    polls = [0]
+
+    def clock():
+        polls[0] += 1
+        return 100 + polls[0] * 1e-3 if polls[0] < 40 else (polls[0] - 39) * 1e-3  # starts over at 0 after 40 polls
+
+    src, t0 = VideoSource(str(clip[0]), pace="clock", clock=clock), time.monotonic()
+    grabs = [src.read() for _ in range(12)]
+    src.close()
+    assert time.monotonic() - t0 < 5.0  # not 100 s of the new clock
+    assert all(g is not None for g in grabs)
+    tail = [g.t_capture for g in grabs[-6:] if g is not None and g.t_capture is not None]
+    assert np.diff(tail) == pytest.approx([1 / 120] * 5)  # the file's frame spacing, on the new clock
+
+
 def test_idle_until_says_nothing_is_due_on_the_plants_clock(cam):
     s = VisionSensor(ListSource([]), cam)
     assert s.idle_until() == (float("inf"), float("inf"))

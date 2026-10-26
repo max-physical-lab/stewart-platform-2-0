@@ -32,6 +32,7 @@ from .source import Grab, Source
 
 NO_TRUTH = np.full(2, np.nan)  # Frame.truth: the real machine has none
 MAX_GAP = 0.06  # s: a ball last seen longer ago than this is searched for, not tracked
+JUMP_S = 0.1  # s: host clock − source clock moving this far from its anchor is a jump (a rebuilt plant), not drift (a chunk is 4 ms × timescale)
 
 
 class VisionSensor:
@@ -49,12 +50,13 @@ class VisionSensor:
         self.log: deque[tuple[Frame, Detection | None]] = deque(maxlen=keep or 1)
         self.keep, self.probe = keep, probe  # probe(gray, frame, grab): called on the thread per frame (vision/latency.py reads the LED from it)
         self.stamp = "none"
-        self.offset: float | None = None  # host clock − source clock, set at the first frame
+        self.offset: float | None = None  # host clock − source clock, set at the first frame (`_anchor`)
+        self.last_now: float | None = None  # the host clock at the last frame
         self.last_t = -np.inf
         self.last_cap: float | None = None
         self.last_image: np.ndarray | None = None  # the newest gray frame (a reference: tools draw on it)
         self.hist: deque[tuple[float, float, float, float]] = deque(maxlen=2)  # (t, u, v, d) of the last detections
-        self.n = dict(frames=0, found=0, acquire=0, track=0, dropped_queue=0, dropped_driver=0, late=0)
+        self.n = dict(frames=0, found=0, acquire=0, track=0, dropped_queue=0, dropped_driver=0, reanchored=0)
         self.ms: deque[float] = deque(maxlen=1000)  # detection wall ms
         self.lat: deque[float] = deque(maxlen=1000)  # ready − t, s
         self.period: deque[float] = deque(maxlen=1000)  # spacing of the stamps, s
@@ -127,9 +129,28 @@ class VisionSensor:
             return u + k * (u - u0), v + k * (v - v0), max(d + k * (d - d0), 1.0)
         return u, v, d
 
+    def _anchor(self) -> None:
+        """`offset` (host clock − source clock): taken at the first frame and again when the host's clock is not the
+        source's steady companion. A rebuilt plant starts its time over, a different clock by more than JUMP_S: re-anchored,
+        and the tracking history and the exposure order start over (counted: `reanchored`). A paused plant stands still while
+        the camera runs on: re-anchored at each frame, so its first frame after is right."""
+        if self.clock is None:
+            self.offset = 0.0
+            return
+        now = self.clock()
+        d = now - self.source.now()
+        if self.offset is not None and abs(d - self.offset) > JUMP_S:
+            self.n["reanchored"] += 1
+            self.last_t = -np.inf
+            self.hist.clear()
+            self.offset = None
+        if self.offset is None or now == self.last_now:
+            self.offset = d
+        self.last_now = now
+
     def _process(self, g: Grab) -> None:
-        if self.offset is None:
-            self.offset = 0.0 if self.clock is None else self.clock() - self.source.now()
+        self._anchor()
+        assert self.offset is not None
         driver = g.t_capture is not None
         self.stamp = "driver" if driver else "host"
         t_src = g.t_capture if g.t_capture is not None else g.t_recv
