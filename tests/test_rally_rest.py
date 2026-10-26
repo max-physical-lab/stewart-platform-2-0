@@ -51,7 +51,7 @@ def flight(cam, rest=True, learn=True):
 
 
 def run(f, fr, upto=None):
-    for k, (frame, _, _) in enumerate(fr[:upto]):
+    for frame, _, _ in fr[:upto]:
         f.frame(frame, np.eye(3))
     return f
 
