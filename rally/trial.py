@@ -210,14 +210,15 @@ def _est_err(st, b, nw, lw) -> dict:
 def _learners(rally: Rally) -> dict:
     """The host's learners at the end: the filter's adaptive prior (NIS lifts, snaps proposed and taken), the mount's
     tilt (deg, its σ, the serves' reads and the checks' rejections), the landing's bias (re-acquired, skipped as
-    clamped), and anything a learner raised on the tick thread (traced, not raised)."""
+    clamped), the filter's rest state (serves begun at rest, left by the fall or the gate), and anything a learner raised on the tick thread (traced, not raised)."""
     f, b = rally.flight, rally.bias
     cov = f.tilt_cov
     return {"inflated": f.inflated, "deweighted": f.deweighted, "snapped": f.snapped, "proposed": f.proposed, "tilt_deg": np.degrees(f.tilt).tolist(),
             "tilt_sd_deg": None if cov is None else np.degrees(np.sqrt(np.diag(cov))).tolist(),
             "tilt_reads": len(f.tl.reads) + (f.tl.read is not None), "tilt_why": dict(f.tl.why),
             "bias_reacq": None if b is None else b.reacq, "clamped": rally.stats.get("clamped", 0),
-            "faults": [list(x) for x in f.faults], "faults_n": f.faults.total}
+            "faults": [list(x) for x in f.faults], "faults_n": f.faults.total,
+            "rest": dict(getattr(f, "rest_stats", {}))}  # (host/wallrest.py: serves begun at rest, left by the fall / the gate)
 
 
 def _ms(xs) -> dict:

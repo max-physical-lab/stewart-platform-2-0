@@ -37,12 +37,13 @@ def main() -> None:
     ap.add_argument("--hits", type=int, default=30)
     ap.add_argument("--plan-delay", type=float, default=None)
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--hold", type=float, default=0.0, help="s the serve's ball is held still before it is let go")
     a = ap.parse_args()
     spec = RSPEC if a.plan_delay is None else replace(RSPEC, plan_delay=a.plan_delay)
     s = Setup(Wall(distance=D, azimuth=AZ), H)
     p, runner, rally = setup(s, spec=spec, seed=a.seed, planner=a.planner)
     w0, c0 = time.perf_counter(), time.process_time()
-    m, _ = _run(p, runner, rally, s, s.wall, (0.0, 0.0), a.hits, 30.0 + PER_HIT * a.hits, False)
+    m, _ = _run(p, runner, rally, s, s.wall, (0.0, 0.0), a.hits, 30.0 + PER_HIT * a.hits, False, hold=a.hold)
     wall, cpu = time.perf_counter() - w0, time.process_time() - c0
     keep = ("hits", "end", "t", "plans", "failed", "dribbles", "plan_ms", "planner", "step_us_p99", "step_us_max",
             "late", "stale", "busy", "plans_lost", "rtt_ms_max")

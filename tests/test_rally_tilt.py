@@ -140,16 +140,25 @@ def test_fuse_drops_two_outliers_among_five_and_equals_the_slow_leave_one_out():
         tiltlearn.fuse([(c, np.zeros((2, 2)))])
 
 
+@pytest.mark.timing  # (wall time: a loaded box stretches it; the ratio of two calls on one box, taken at their best of 7)
 def test_the_fusion_is_linear_in_the_reads():
-    rng = np.random.default_rng(1)
+    """Four times the reads cost less than ~6 times the time (the O(n) fusion: a constant per call plus a little per
+    read; the leave-one-out it replaced was quadratic, ~16× from 2 to 8 reads)."""
     import time
+    rng = np.random.default_rng(1)
     rs = [_read(rng, np.radians([0.5, 0.0])) for _ in range(tiltlearn.READS)]
-    tiltlearn.fuse(rs)
-    t0 = time.perf_counter()
-    for _ in range(50):
-        tiltlearn.fuse(rs)
-    per_call = (time.perf_counter() - t0) / 50
-    assert per_call < 5e-3  # (a loose bound on any machine; the measured cost is in docs/rally.md §4.9)
+
+    def best(n, calls=200):
+        times = []
+        for _ in range(7):
+            t0 = time.perf_counter()
+            for _ in range(calls):
+                tiltlearn.fuse(rs[:n])
+            times.append((time.perf_counter() - t0) / calls)
+        return min(times)
+
+    best(8, 20)
+    assert best(8) < 6.0 * best(2)
 
 
 @pytest.fixture(scope="module")
@@ -206,3 +215,31 @@ def test_faults_are_counted_beyond_the_ones_kept():
     for i in range(40):
         fa.append((float(i), "x"))
     assert len(fa) == 16 and fa.total == 40 and fa[-1][0] == 39.0
+
+
+def test_a_full_window_with_a_spurious_onset_at_zero_slides_until_the_real_fall_comes():
+    """Review of e38727d0: a full window with onset 0 returned without sliding, so a j = 0 the checks never read froze
+    it and the real fall never came in. Frozen only when the fall has a read."""
+    tl = tiltlearn.TiltLearn(C, CL, PRIOR)
+    t, z, R = fall(rho=RHO, held=0, n=tiltlearn.N_MAX + 8, seed=6)
+    feed(tl, 0, t[:tiltlearn.N_MAX], z[:tiltlearn.N_MAX], R[:tiltlearn.N_MAX])
+    d = (z - EYE) / np.linalg.norm(z - EYE, axis=1)[:, None]
+    A = np.eye(3) - d[:, :, None] * d[:, None, :]
+    k = tl.k
+    assert k == tiltlearn.N_MAX
+    tl.onset, tl.read = 0, None  # (a spurious j = 0, no read)
+    tl.frame(0, t[k - 1] + 0.008, z[k], A[k], R[k] - A[k], 1.0, 1.0)
+    assert tl.k == k - tiltlearn.SLIDE + 1  # (it slid, the frame came in)
+    tl.k, tl.onset, tl.read = tiltlearn.N_MAX, 0, (np.zeros(2), np.eye(2))  # (a read: the fall fills the window)
+    nf = tl.nf
+    tl.frame(0, t[k - 1] + 0.016, z[k + 1], A[k + 1], R[k + 1] - A[k + 1], 1.0, 1.0)
+    assert tl.k == tiltlearn.N_MAX and tl.nf == nf  # (frozen: the frame is not needed)
+
+
+def test_the_faults_copy_keeps_its_count():
+    import copy
+    fa = tiltlearn.Faults()
+    for i in range(40):
+        fa.append((float(i), "x"))
+    for c in (copy.copy(fa), copy.deepcopy(fa)):
+        assert isinstance(c, tiltlearn.Faults) and c.total == 40 and len(c) == 16
