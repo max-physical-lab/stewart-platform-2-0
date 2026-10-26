@@ -21,7 +21,6 @@ from host.catch import Catch
 
 from . import oracle, plan
 from .coheave import Depth
-from .coslide import aim_deg, pull, pull_room
 from .plan import flight
 from .slide import FREE, GUARD, band, contact_xy, reach, slide
 from .traj import Path
@@ -160,14 +159,8 @@ class InterceptCatch(Depth, Catch):
         xs, ys = self._slide_paths()
         assert xs is not None and ys is not None
         goal = self.goal
-        room = min(self.spec.pull_max, pull_room(far, d, self.r))  # (a contact past the clamp: κ within the plate's rim; ≤ 0 none)
-        if first is not None and room > 0.0:  # the plate toward home from the contact where the table gives the tilt (coslide.py)
-            need = self.spec.pull_need
-            if need < 0.0:  # the tilt the first contact's aim asks, within the table's 8° (steer's law, catching/coslide.py)
-                tc = first["t"]
-                need = aim_deg(contact_xy(est, tc) - self.home_xy, est["vel"][:2], float(path.at(tc, 1) - np.interp(tc, t, vb)), self.ball.restitution,
-                               float(path.at(tc, 1)))
-            goal = pull(goal, float(path.at(first["t"])), room, need, self._pull_cap())
+        if first is not None:  # the plate toward home from the contact where the table gives the tilt (catching/coslide.py)
+            goal, _ = self._pulled(est, t, vb, path, first["t"], far, d)
         nx, ny, _ = slide(xs, ys, cut, goal, first["t"] - GUARD if first else cut + FREE, path)
         self.slid = (t_in, nx, ny)
 
