@@ -66,6 +66,8 @@ class Source:
         pass
 
 
+MAX_BAD = 5  # grabs or decodes failing in a row before a live camera counts as dead
+CLOSE_WAIT_S = 3.0  # how long close() waits for a read in flight
 FOURCC_OK = {"MJPG", "YUY2", "GREY", "Y800", "YUYV", "UYVY", "NV12"}
 
 
@@ -107,17 +109,27 @@ class UsbSource(Source):
         if got != (width, height):
             c.release()
             raise CameraError(f"camera {index} gave {got[0]}x{got[1]} for {width}x{height} {fourcc} (the mode is not offered)")
-        self.stamps, self.last_stamp = StampMap(), None
+        self.stamps, self.last_stamp, self.bad = StampMap(), None, 0
+
+    def now(self) -> float:
+        return self.clock()
 
     def read(self) -> Grab | None:
-        with self.lock:  # close() waits for a read in flight: releasing the device under it is a segfault
-            if self.closed or not self.cap.grab():
-                return None
-            ok, img = self.cap.retrieve()  # (the JPEG's decode, ~2–4 ms, is part of the way to the host)
-            t = self.clock()
-            ms = self.cap.get(cv2.CAP_PROP_POS_MSEC)
-        if not ok or img is None:
-            return None
+        """The next frame, blocking; None: closed. A camera that stops delivering (unplugged, the driver gave up: `MAX_BAD`
+        grabs or decodes in a row fail) is a `CameraError`, which `VisionSensor.update` raises: not a ball never seen."""
+        while True:
+            with self.lock:  # close() waits for a read in flight: releasing the device under it is a segfault
+                if self.closed:
+                    return None
+                img = self.cap.retrieve()[1] if self.cap.grab() else None  # (the JPEG's decode, ~2–4 ms, is part of the way to the host)
+                t = self.clock()
+                ms = self.cap.get(cv2.CAP_PROP_POS_MSEC)
+            if img is not None:
+                break
+            self.bad += 1
+            if self.bad >= MAX_BAD and not self.closed:
+                raise CameraError(f"camera {self.info['source']}: {self.bad} frames in a row not delivered (unplugged, or the driver gave up)")
+        self.bad = 0
         stamp = ms / 1e3 if ms > 0 and (self.last_stamp is None or ms / 1e3 > self.last_stamp) else None
         if stamp is not None:
             self.last_stamp = stamp
@@ -126,8 +138,11 @@ class UsbSource(Source):
 
     def close(self) -> None:
         self.closed = True
-        with self.lock:
-            self.cap.release()
+        if self.lock.acquire(timeout=CLOSE_WAIT_S):  # a read stuck in the driver: the device is left to it, not waited on for ever
+            try:
+                self.cap.release()
+            finally:
+                self.lock.release()
 
 
 class VideoSource(Source):

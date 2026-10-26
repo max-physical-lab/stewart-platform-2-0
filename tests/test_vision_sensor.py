@@ -140,16 +140,14 @@ class FakeCap:
     """cv2.VideoCapture, by hand: answers each set() with what `modes` allows, frames with a driver stamp or none."""
     sets: list
 
-    def __init__(self, index, modes=((1280, 960),), stamps=True):
-        self.sets, self.size, self.modes, self.stamps, self.k = [], (640, 480), modes, stamps, 0
+    def __init__(self, index, modes=((1280, 960),), stamps=True, die_after=None):
+        self.sets, self.size, self.modes, self.stamps, self.k, self.die_after = [], (640, 480), modes, stamps, 0, die_after
 
     def isOpened(self):
         return True
 
     def set(self, prop, v):
         self.sets.append((prop, v))
-        if prop == cv2.CAP_PROP_FRAME_WIDTH and (int(v), self.size[1]) in [(m[0], 0) for m in []]:
-            pass
         if prop in (cv2.CAP_PROP_FRAME_WIDTH, cv2.CAP_PROP_FRAME_HEIGHT):
             w, h = self.size
             self.size = (int(v), h) if prop == cv2.CAP_PROP_FRAME_WIDTH else (w, int(v))
@@ -163,7 +161,7 @@ class FakeCap:
 
     def grab(self):
         self.k += 1
-        return True
+        return self.die_after is None or self.k <= self.die_after  # a camera that stops answering
 
     def retrieve(self):
         return True, blank(960, 1280)
@@ -198,6 +196,39 @@ def test_usb_source_stamps_from_the_driver_when_it_has_them_else_from_the_host(m
     monkeypatch.setattr(cv2, "VideoCapture", lambda i: FakeCap(i, stamps=False))
     b = UsbSource(0).read()
     assert b is not None and b.t_capture is None
+
+
+def test_a_usb_camera_that_stops_delivering_is_an_error_at_the_next_update_not_a_ball_never_seen(monkeypatch, cam):
+    monkeypatch.setattr(cv2, "VideoCapture", lambda i: FakeCap(i, die_after=6))  # unplugged after 6 frames
+    s = VisionSensor(UsbSource(0), cam)
+    s.ended.wait(5)
+    assert s.n["frames"] == 6 and s.ended.is_set()
+    with pytest.raises(RuntimeError, match="camera stopped.*not delivered"):
+        s.update()
+    s.stop()
+
+
+def test_a_few_bad_grabs_are_not_a_dead_camera(monkeypatch):
+    class Flaky(FakeCap):
+        def grab(self):
+            self.k += 1
+            return self.k % 3 != 0  # every third grab fails, never five in a row
+
+    monkeypatch.setattr(cv2, "VideoCapture", lambda i: Flaky(i))
+    src = UsbSource(0)
+    assert all(src.read() is not None for _ in range(10))
+
+
+def test_closing_does_not_wait_for_ever_on_a_read_stuck_in_the_driver(monkeypatch):
+    monkeypatch.setattr(cv2, "VideoCapture", lambda i: FakeCap(i))
+    monkeypatch.setattr("vision.source.CLOSE_WAIT_S", 0.05)
+    src = UsbSource(0)
+    with src.lock:  # a reader holding the device
+        t0 = time.monotonic()
+        threading.Thread(target=src.close).start()
+        time.sleep(0.2)
+    assert src.closed and time.monotonic() - t0 < 2.0
+    assert src.read() is None
 
 
 def test_the_camera_option_is_validated_at_start_up():
