@@ -1,4 +1,4 @@
-"""The rally filter's rest state (host/wallflight.py WallFlight, `rest_on`; docs/rally.md §4.10): a serve's ball is at rest
+"""The rally filter's rest state (host/wallflight.py WallFlight, `rest_on`; docs/rally.md §4.11): a serve's ball is at rest
 until its frames say otherwise.
 
 A ball held in a hand is not the filter's model: gravity pulls the estimate down a little every frame, the frames pull

@@ -1,4 +1,4 @@
-"""The rally filter's rest state (host/wallrest.py, docs/rally.md §4.10): a serve's ball held in a hand is not the model's
+"""The rally filter's rest state (host/wallrest.py, docs/rally.md §4.11): a serve's ball held in a hand is not the model's
 falling ball. It rests (v = 0, no gravity, not planned on) until the fall's statistic (host/fallonset.py, the tilt learner's)
 finds it, or its frames leave the gate of one point; the filter then restarts on it and replays the frames."""
 

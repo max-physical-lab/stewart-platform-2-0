@@ -1,4 +1,4 @@
-"""One held serve with the filter's rest state traced (docs/rally.md §4.10):
+"""One held serve with the filter's rest state traced (docs/rally.md §4.11):
 
     sh tools/lane.sh -m 1.5 1 uv run python -m rally.restprobe 2004 3 [--hits 3] [--over cam_deg=1]
 
