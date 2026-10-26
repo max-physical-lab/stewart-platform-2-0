@@ -157,31 +157,34 @@ class VisionSensor:
         t = t_src + self.offset - self.stamp_lag
         if self.last_cap is not None:
             dt = t_src - self.last_cap
-            self.period.append(dt)
-            if len(self.period) > 20 and dt > 1.5 * float(np.median(self.period)):
-                self.n["dropped_driver"] += max(int(round(dt / float(np.median(self.period)))) - 1, 1)
+            with self.lock:  # (every statistic is written under the lock `report` reads them under)
+                self.period.append(dt)
+                if len(self.period) > 20 and dt > 1.5 * float(np.median(self.period)):
+                    self.n["dropped_driver"] += max(int(round(dt / float(np.median(self.period)))) - 1, 1)
         self.last_cap = t_src
         t0 = time.perf_counter()
         gray = self.last_image = g.image if g.image.ndim == 2 else cv2.cvtColor(g.image, cv2.COLOR_BGR2GRAY)
         dec = self.decoys(t) if self.decoys is not None else None
         det = self.detector.detect(gray, self._prior(t), dec)
-        self.ms.append((time.perf_counter() - t0) * 1e3)
+        with self.lock:
+            self.ms.append((time.perf_counter() - t0) * 1e3)
         ready = g.t_recv + self.offset if self.source.virtual else self._now()
         t = min(max(t, self.last_t), ready)  # exposure order, and never after the arrival (host/host.py clamps it too)
         self.last_t = t
         f = Frame(t, ready, None if det is None else det.px, NO_TRUTH, d_px=None if det is None else det.d_px)
-        self.n["frames"] += 1
         if self.probe is not None:
             self.probe(gray, f, g)
-        self.lat.append(ready - t)
         if det is not None:
-            self.n["found"] += 1
-            self.n[det.mode] += 1
-            self.conf.append(det.conf)
             self.hist.append((t, float(det.px[0]), float(det.px[1]), det.d_px))
         elif self.hist and t - self.hist[-1][0] > MAX_GAP:
             self.hist.clear()
         with self.lock:
+            self.n["frames"] += 1
+            self.lat.append(ready - t)
+            if det is not None:
+                self.n["found"] += 1
+                self.n[det.mode] += 1
+                self.conf.append(det.conf)
             if len(self.queue) == self.queue.maxlen:
                 self.n["dropped_queue"] += 1
             self.queue.append(f)
@@ -191,10 +194,12 @@ class VisionSensor:
     def report(self) -> dict:
         """Counts and the timing of what has run: frames, found, dropped (driver stamps / full queue), detection ms, ready − t."""
         def q(x, p):
-            return float(np.percentile(list(x), p)) if x else float("nan")
-        per = float(np.median(self.period)) if self.period else float("nan")
-        return {**self.n, "stamp": self.stamp, "fps": 1 / per if per == per and per > 0 else float("nan"),
-                "detect_ms": {"mean": float(np.mean(self.ms)) if self.ms else float("nan"), "p95": q(self.ms, 95), "max": q(self.ms, 100)},
-                "ready_minus_t_ms": {"mean": 1e3 * float(np.mean(self.lat)) if self.lat else float("nan"), "p95": 1e3 * q(self.lat, 95)},
-                "conf_mean": float(np.mean(self.conf)) if self.conf else float("nan"), "stamp_lag_s": self.stamp_lag,
+            return float(np.percentile(x, p)) if x else float("nan")
+        with self.lock:
+            n, ms, lat, conf, period = dict(self.n), list(self.ms), list(self.lat), list(self.conf), list(self.period)
+        per = float(np.median(period)) if period else float("nan")
+        return {**n, "stamp": self.stamp, "fps": 1 / per if per == per and per > 0 else float("nan"),
+                "detect_ms": {"mean": float(np.mean(ms)) if ms else float("nan"), "p95": q(ms, 95), "max": q(ms, 100)},
+                "ready_minus_t_ms": {"mean": 1e3 * float(np.mean(lat)) if lat else float("nan"), "p95": 1e3 * q(lat, 95)},
+                "conf_mean": float(np.mean(conf)) if conf else float("nan"), "stamp_lag_s": self.stamp_lag,
                 "source": getattr(self.source, "info", {})}

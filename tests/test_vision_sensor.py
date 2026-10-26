@@ -185,6 +185,16 @@ def test_a_video_paced_by_a_clock_that_starts_over_does_not_wait_for_it_to_come_
     assert np.diff(tail) == pytest.approx([1 / 120] * 5)  # the file's frame spacing, on the new clock
 
 
+def test_the_report_can_be_read_while_the_thread_runs(cam):
+    """Its statistics are deques the thread appends to: read without the lock, a copy raises 'deque mutated during iteration'."""
+    s = VisionSensor(ListSource([Grab(blank(), 1 + k / 120, None, k) for k in range(400)]), cam)
+    reports = 0
+    while not s.ended.is_set():
+        s.report()
+        reports += 1
+    assert reports > 0 and s.report()["frames"] == 400 and s.error is None
+
+
 def test_idle_until_says_nothing_is_due_on_the_plants_clock(cam):
     s = VisionSensor(ListSource([]), cam)
     assert s.idle_until() == (float("inf"), float("inf"))
