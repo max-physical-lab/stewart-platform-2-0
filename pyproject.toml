@@ -97,7 +97,7 @@ ignore_names = ["typingctx", "mtime", "mtime_ns", "exc", "no_figure", "size", "c
 # torch on the CPU-only cloud boxes (Linux aarch64): the CPU wheels, not the default CUDA ones (GBs of nvidia-* per box)
 [tool.uv.sources]
 # hwc (hw-console, the shared browser toolset): pinned by git rev; bump the rev to take a newer hwc.
-hwc = { git = "https://github.com/max-physical-lab/hw-console", rev = "c59f151980794abb1279da17b77fc92ca1a98b07" }
+hwc = { path = "/Users/chenliangyu/project/hw-console-p3", editable = true }  # the branch's; main pins a git rev again before the hand-back
 torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 
 [[tool.uv.index]]

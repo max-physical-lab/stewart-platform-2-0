@@ -10,7 +10,8 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from host import clock, report, snapshot
 from host.live import Live
-from host.server import SESSION, make_app
+from host.server import make_app
+from hwc.serve.app import HUB
 from tests.helpers import wait_for
 
 
@@ -135,7 +136,7 @@ async def _until(ws, pred, timeout=60.0) -> dict:
         nonlocal last
         while not pred(m := json.loads((await ws.receive()).data)):
             if m["type"] == "frame":
-                last = (m["host"]["power"], m["sim"]["t"])
+                last = (m["host"]["power"], m["t"])
             else:
                 seen.append(m)
         return m
@@ -163,9 +164,9 @@ def test_a_restarted_server_comes_back_to_the_paused_machine(tmp_path):
             await ws.send_str(json.dumps({"type": "power", "action": "enable"}))
             await _until(ws, _frame(lambda m: m["host"]["power"]["state"] == "on"))
             await ws.send_str(json.dumps({"type": "sim", "action": "pause", "on": True}))
-            m = await _until(ws, _frame(lambda m: m["sim"]["paused"]), 10)
+            m = await _until(ws, _frame(lambda m: m["paused"]), 10)
             await ws.close()
-            return m["sim"]["t"]
+            return m["t"]
 
     async def second():
         app = make_app(prewarm=True, keep=keep)
@@ -174,14 +175,14 @@ def test_a_restarted_server_comes_back_to_the_paused_machine(tmp_path):
             hello = json.loads((await ws.receive(timeout=60)).data)
             still = json.loads((await ws.receive(timeout=10)).data)
             await ws.close()
-            return hello, still, app[SESSION].live
+            return hello, still, app[HUB].live
 
     t = asyncio.run(first())
     assert keep.exists()
     hello, still, live = asyncio.run(second())
     assert hello["power"] == "on" and hello["sim"]["paused"]  # no cold boot: on, as it was left
-    assert live is not None
-    assert still["sim"]["paused"] and still["sim"]["t"] == t == live.plant.t
+    assert isinstance(live, Live)
+    assert still["paused"] and still["t"] == t == live.plant.t
 
 
 

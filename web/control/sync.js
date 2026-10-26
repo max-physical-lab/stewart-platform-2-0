@@ -68,17 +68,17 @@ export function adopter() {
 }
 
 // machine(): a machine built anew under the page (another ball, a reset) against the same one running on:
-// see(frame.sim) -> true on the first frame of a new one — its kind differs from the last frame's, or its
+// see(frame) -> true on the first frame of a new one — its kind differs from the last frame's, or its
 // clock went back (catch/view.js tells a new plant the same way), or restarted() said so (a restart after a
 // failure is announced: error.restarted). The host does not announce the others; the new machine is at pose 0
 // with nobody's target, whatever this page told the old one.
 export function machine() {
   let kind = null, t = -Infinity, announced = false;
   return {
-    see(sim) {
-      const fresh = announced || (kind !== null && (sim.kind !== kind || sim.t < t));
-      kind = sim.kind;
-      t = sim.t;
+    see(f) {
+      const fresh = announced || (kind !== null && (f.sim.kind !== kind || f.t < t));
+      kind = f.sim.kind;
+      t = f.t;
       announced = false;
       return fresh;
     },

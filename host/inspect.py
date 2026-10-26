@@ -15,7 +15,7 @@ first question): coal holds the GIL through every query (30–115 ms a report,
 thread on every slider release (the Collision card checks each by default);
 the event loop never waits on a query either. It is built anew when the assets it read
 change (space/scene.py stamp: npm run build, limits, space while serving).
-Who may ask is the server's (host/access.py: every request). A malformed
+Who may ask is the server's (hwc.serve.access: every request). A malformed
 question is refused (400 {error}); anything else that fails is the host's
 (500 {error}, its traceback in the server's log).
 """

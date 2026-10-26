@@ -86,8 +86,8 @@ class Simulator:
             if h["lost"] or h["mode"] != "script":
                 raise RuntimeError(f"the machine left the script: {h['lost'] or h['mode']}")
             if s["elapsed"] >= 0:
-                frames.append({"t": round(s["elapsed"], 5), "pose": _round(f["sim"]["world"]),
-                               "joints": f["sim"]["joints"],
+                frames.append({"t": round(s["elapsed"], 5), "pose": _round(f["base"]["pose"]),
+                               "joints": [f["q"][i:i + 6] for i in range(0, len(f["q"]), 6)],  # per leg, as the run files and the agent page have them
                                "setpoint": _round(h["setpoint"]), "q": _round(h["q"], 6),
                                "qTarget": _round(h["qTarget"], 6), "qd": _round(h["qd"], 5),
                                "load": _round(f["sim"]["load"], 4)})

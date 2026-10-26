@@ -24,15 +24,15 @@ simulation has is kept apart, so the real machine drops it and nothing else:
   its page as {type: preview, throw}: nothing thrown; taken while paused), kind
   (golf|pingpong: a new plant, on at pose 0 with the mode kept if the machine
   was on, else cold), timescale (k, 0 < k <= live.MAX_K), pause (on: true |
-  false; the simulation stops where it is, host/gate.py: while paused only
+  false; the simulation stops where it is, host/policy.py: while paused only
   Resume and the timescale are taken, the rest refused), reset
   (power-cycled: cold), disturb {kind, ...fields} and undisturb {id?} (the
   world's pushes, taps, loads and shaking on the machine: host/disturb.py). A
   script's push acts on the plant, at simulated times fixed when the script starts.
 Each command comes from a page (`command(msg, page)`): one page drives at a
-time, Stop, Release and Pause are every page's (host/lease.py), and a Stop
+time, Stop, Release and Pause are every page's (hwc.serve.lease), and a Stop
 or Release goes ahead of what waits, the driving before it dropped
-(host/inbox.py); what answers it goes
+(hwc.serve.inbox); what answers it goes
 to that page only ({to: page, ...}): refused {re: its type, action (a sim one's), message},
 planned {T, Tmin, binding} and ranges {pose, lo, hi (6 each: per axis the
 connected interval around pose on the fast wall, the other five fixed), why
@@ -45,7 +45,11 @@ times a second. `host` is what the real host can
 report; `sim` (and hello.sim) only a simulation has, and the real machine
 leaves out.
 
-hello {rate, f5Hz (the F5 timer), clearWait (s, 0x3D to enabled), sim.hand {flick mm/s, pushS s}, rpmMax, torqueShare, ratio, scripts, mode, power (the state), home (the rest pose),
+The wire is hwc/1 (hw-console: hwc/schema/wire.schema.json; tests/test_page_contract.py checks every hello and frame with
+hwc.wire.check). Its required keys sit at the top level; everything below is this machine's own, beside them.
+
+hello {proto "hwc/1", robot, robot_hash, joints (the 36 names: host/robotjson.py, leg-major), q_home, scene, modes ([{name, label}]:
+  host/modereg.py, the one registry), k, paused, rate {frame_hz, ctrl_hz} (the host's ticks), f5Hz (the F5 timer), clearWait (s, 0x3D to enabled), sim.hand {flick mm/s, pushS s}, rpmMax, torqueShare, ratio, scripts, mode, power (the state), home (the rest pose),
   crank ([{min, max}] deg per leg, motion_space.json: the timeline's bands), space: [lo, hi] (6 each: per pose axis the motion space's certified extremes, motion_space.json extents),
   balance: {target, settle, tiltMax (min(spec, the ball's certified cap at home))},
   sim: {balls, kind, plateTop, k, paused, kMax (the fastest timescale it takes), drop: {r_mm, height_mm, v_max_mm_s}
@@ -78,16 +82,15 @@ frame host: the machine's power {state, drives, fault, clearable} (host/fwpower.
   the host: Drawn below; null if it does not close),
   the ghost the pages draw (in Stream and Move it is their sliders',
   host/place.py). The pages run no IK: they draw a pose from its joints.
-frame sim: the plate's true pose (`world`) and the machine's joint vector
-  (`joints`, read off the MuJoCo state, 1e-5 rad: balance/joints.py), what the
-  page draws (a real machine's host would send host.joints, its IK at the
-  measured pose, with host.pose), the ball (world mm,
+frame top level: t (sim s), w, mode, paused (the user's Pause: the last frame until Resume says so), k (the timescale), rt
+  (simulated s per wall s), base.pose (the plate's true pose, x y z mm, roll pitch yaw deg) and q (the machine's 36 joint
+  angles flat in hello.joints order, read off the MuJoCo state, 1e-5 rad: balance/joints.py), what the page draws (a real
+  machine's host would send host.joints, its IK at the measured pose, with host.pose).
+frame sim: the ball (world mm,
   quaternion wxyz), the last throw's id (`throw`; its arc came once, above), the drives' peak load since the last frame (the real
-  drives have no such read), how fast it runs (rt: simulated s per wall s) and
-  could run (rtMax: its loop flat out, from the measured cost of advancing,
+  drives have no such read), how fast it could run (rtMax: its loop flat out, from the measured cost of advancing,
   of each chunk and of the frames; null before it is measured): the
-  timescale's ceiling on this computer; paused (the user's Pause: the last
-  frame until Resume says so); disturb (host/disturb.py): the newest events
+  timescale's ceiling on this computer; behind (rt under 95 % of k); disturb (host/disturb.py): the newest events
   with their responses, the weight on the plate, what was applied since the
   last frame (its mean force and torque, the latest, the base's acceleration).
 """
@@ -107,13 +110,15 @@ from balance.ball import BALLS
 from balance.scenarios import DROP, DROP_V, DWELL, LANDED_MM, SETTLE_MM
 from catching import plan as catch_plan
 from returning import plan as return_plan
+from hwc import wire
 from space.platform import Platform
 
-from . import commands, disturb, rallylive
+from . import clock, commands, disturb, rallylive, robotjson
 from .firmware import CLEAR_WAIT
 from .firmware import TICK as F5_TICK
 from .catch import Catch
 from .returner import Return
+from .modereg import MODES
 from .modes import Balance
 from .plan import RPM_MAX, TORQUE_SHARE
 from .scripts import SCRIPTS, ScriptRun
@@ -213,9 +218,16 @@ BUILD = _build()
 
 
 def hello(live) -> dict:
-    return {"type": "hello", "build": BUILD, "rate": live.rate, "rpmMax": RPM_MAX, "torqueShare": TORQUE_SHARE,
+    """hwc/1's required keys (wire.hello: proto, robot, robot_hash, rate, joints, q_home, scene, mode, modes, power, paused, k,
+    build) and this machine's own at the top level."""
+    return wire.hello(robotjson.robot_of(live.rig), rate={"frame_hz": round(1 / clock.FRAME), "ctrl_hz": live.rate}, mode=live.mode,
+                      modes=[{"name": n, "label": m.label} for n, m in MODES.items()], scene=robotjson.SCENE,
+                      power=live.runner.machine.status().state, paused=live.gate.paused, k=live.k, build=BUILD, **_hello(live))
+
+
+def _hello(live) -> dict:
+    return {"rpmMax": RPM_MAX, "torqueShare": TORQUE_SHARE,
             "ratio": live.motion.planner.drive["ratio"], "scripts": {n: s.label for n, s in SCRIPTS.items()},
-            "mode": live.mode, "power": live.runner.machine.status().state,
             "f5Hz": round(1 / F5_TICK), "clearWait": CLEAR_WAIT,  # the page's words: the F5 timer; 0x3D to enabled again
             "home": live.plant.home.tolist(), "space": live.safety.extent, "crank": live.safety.crank,
             "balance": {"target": list(live.spec.target), "settle": SETTLE_MM, "tiltMax": live.spec.tilt_max},
@@ -264,12 +276,15 @@ def frame(live) -> dict:
     if isinstance(mode, (Balance, Catch)):
         out["tiltMax"] = mode.tilt_cap(live.spec.tilt_max) if isinstance(mode, Catch) else live.spec.tilt_max
     load = live.runner.machine.take_load()
-    return {"type": "frame", "w": time.perf_counter(), "host": out,  # w: sent at (s, the host's clock: web/control/playout.js)
-            "sim": {"t": p.t, "world": (world := p.pose()).tolist(), "joints": joints.rounded(p.d.qpos[drawn(p).adr]),
-                    "ball": ball, "kind": live.ball, "throw": live.throw and live.throw["id"],
+    world = p.pose()
+    # hwc/1's keys at the top level: t (sim s), w (sent at, s, the host's clock: web/control/playout.js), q (hello.joints order:
+    # the machine's joint vector read off the MuJoCo state, leg-major, 1e-5 rad), base.pose (the plate's true pose), mode, paused,
+    # k, rt; `host` is what the real host can report, `sim` what only a simulation has
+    return {"type": "frame", "t": p.t, "w": time.perf_counter(), "q": [x for leg in joints.rounded(p.d.qpos[drawn(p).adr]) for x in leg],
+            "base": {"pose": world.tolist()}, "mode": live.mode, "paused": live.gate.paused, "k": live.k, "rt": live.rt, "host": out,
+            "sim": {"ball": ball, "kind": live.ball, "throw": live.throw and live.throw["id"],
                     "radius": p.ball.radius * 1e3, "load": load.tolist(), "disturb": disturb.observe(live, world, load),
-                    "k": live.k, "rt": live.rt, "rtMax": live.rt_max, "behind": live.rt < 0.95 * live.k,
-                    "paused": live.gate.paused}}
+                    "rtMax": live.rt_max, "behind": live.rt < 0.95 * live.k}}
 
 
 def _known(a) -> list | None:

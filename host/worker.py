@@ -7,7 +7,7 @@ on felix) for as long as it ran. In a process of its own it shares nothing
 with the session but a core. The child is spawned (no fork of the server's
 threads), builds its state once (`factory(*args)`, e.g. its own Safety and
 collider, the numba kernels compiled: host/safety.py), and serves calls one
-at a time, in order, at a QoS class below the live threads' (host/qos.py),
+at a time, in order, at a QoS class below the live threads' (hwc.serve.qos),
 so on a loaded machine the live twin keeps its share. A second busy process
 still costs the plant some speed (cores, clocks, memory shared), so `qos` is
 the caller's to choose: host/certify.py measured it.
@@ -52,7 +52,7 @@ import traceback
 from concurrent.futures import Future
 from typing import Any
 
-from .qos import set_class
+from hwc.serve.qos import set_class
 
 DEFAULT = 0x15  # QOS_CLASS_DEFAULT (sys/qos.h), below the live threads' 0x21
 POLL = 0.02  # s between a held child's looks at its gate
