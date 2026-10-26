@@ -81,5 +81,5 @@ def test_a_late_replan_keeps_the_orbit_in_force(planner):
     assert Rally._locks(me, old, _strike(0.774 + (LOCK_STEPS + 0.3) * step, 10.0), 9.9)  # (either way)
     serve = SimpleNamespace(spec=RallySpec(orbit_lock=0.15), planner=planner, past=[])
     assert not Rally._locks(serve, old, far, 9.9)  # (the serve's strike: its late replans are its corrections)
-    off = SimpleNamespace(spec=RallySpec(), planner=planner, past=[object()])
+    off = SimpleNamespace(spec=RallySpec(orbit_lock=0.0), planner=planner, past=[object()])
     assert not Rally._locks(off, old, far, 9.9)
