@@ -7,3 +7,7 @@ web/assets/
 web/.assets-*/
 .pio/
 design/out/
+
+# firmware/g474 host build
+firmware/g474/build/
+firmware/g474/.pio/

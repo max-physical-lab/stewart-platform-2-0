@@ -1,0 +1,126 @@
+/* The core's setup and its one entry for time: host/firmware.py G474.__init__, _events, _next_wake. */
+#include <stdio.h>
+#include <string.h>
+
+#include "fw_core.h"
+
+void fw_cfg_default(fw_cfg_t *c) {
+    c->ratio = 16.0;
+    c->rpm = 3000; /* balance/servo.py F5_RPM_MAX, the machine's speed field */
+    c->acc = 0;    /* the reference jumps to each target (host/machine.py ACC) */
+    c->read_hz = 100.0;
+    c->pattern = FW_PATTERN;
+    c->tim_period = FW_TICK;
+    c->tim_phase = 0.0;
+    c->isr_margin = 0.1e-3;
+    for (int i = 0; i < FW_N; i++) c->sign[i] = 1.0;
+    c->boot_full = false;
+    c->fw_id = 0;
+}
+
+void fw_set_cal(fw_t *f, const double *abs_zero, const double *land) {
+    memcpy(f->abs_zero, abs_zero, sizeof f->abs_zero);
+    memcpy(f->land, land, sizeof f->land);
+    f->cal_valid = true;
+}
+
+void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
+    memset(f, 0, sizeof *f);
+    f->cfg = *c;
+    f->port = *p;
+    f->state = FW_BOOTING;
+    f->now = now;
+    f->pattern = c->pattern;
+    f->every = (int)nearbyint(1 / (c->read_hz * FW_TICK));
+    f->read_gaps = (int)nearbyint(1 / (c->read_hz * c->pattern * FW_DRIVE_TICK));
+    if (f->read_gaps < 1) f->read_gaps = 1;
+    f->usb_t = f->f5_t = now;
+    f->tim_next = now + c->tim_phase;
+    fw_play_init(&f->play);
+    for (int i = 0; i < FW_N; i++) {
+        fw_leg *l = &f->leg[i];
+        f->slot0[i] = i * f->every / FW_N;
+        l->asked = NAN;
+        l->quiet = -INFINITY;
+        l->q = l->t_read = NAN;
+        l->slot_t = l->send_at = l->rw0 = l->rw1 = l->read_slot = INFINITY;
+        l->read_at = l->acq_t = -INFINITY;
+        l->drive = DV_OFF;
+        fw_tick_init(&l->tick, FW_DRIVE_TICK);
+    }
+    for (int k = 0; k < FW_NB; k++) {
+        f->bus[k].legs[0] = 2 * k;
+        f->bus[k].legs[1] = 2 * k + 1;
+    }
+}
+
+/* everything due at `now`: the buses' frames were delivered by fw_can_rx; the boot, requests given up
+ * on (C2), the timed steps, a silent host, the F5 timer and each locked drive's slots */
+void fw_run(fw_t *f, double t) {
+    f->now = t;
+    if (f->state == FW_BOOTING && !f->boot_sent && f->cal_valid) fw_boot_start(f);
+    unsigned late = 0, out = 0;
+    for (int i = 0; i < FW_N; i++)
+        if (t - f->leg[i].asked > FW_NO_REPLY) late |= 1u << i; /* (NaN: none out) */
+    for (int i = 0; i < FW_N; i++) { /* given up on (C2): left alone a moment, asked again; MISSES in a row fault */
+        if (!(late >> i & 1)) continue;
+        fw_leg *l = &f->leg[i];
+        l->asked = NAN;
+        l->read_slot = l->rw0 = l->rw1 = INFINITY; /* (its reply, if it comes yet, samples the tick only) */
+        if (t + FW_QUIET_GIVE_UP > l->quiet) l->quiet = t + FW_QUIET_GIVE_UP;
+        l->asks++;
+        if (++l->misses >= FW_MISSES) out |= 1u << i;
+    }
+    if (out) {
+        char m[96], l[24];
+        for (int i = 0; i < FW_N; i++)
+            if (out >> i & 1) f->leg[i].misses = 0;
+        fw_legs_str(l, sizeof l, out);
+        snprintf(m, sizeof m, "legs %s: no reply %d\xc3\x97 %.0f ms (\xc2\xa7" "6)", l, FW_MISSES, FW_NO_REPLY * 1e3);
+        fw_fail(f, m, false, false);
+    }
+    for (;;) { /* the timed steps, earliest first, in the order they were set */
+        int b = -1;
+        for (int k = 0; k < f->ndue; k++)
+            if (f->due[k].t <= t && (b < 0 || f->due[k].t < f->due[b].t || (f->due[k].t == f->due[b].t && f->due[k].k < f->due[b].k))) b = k;
+        if (b < 0) break;
+        fw_due d = f->due[b];
+        f->due[b] = f->due[--f->ndue];
+        fw_due_run(f, &d);
+    }
+    if (f->state == FW_ON && t - f->usb_t > FW_USB_FAULT) {
+        char m[48];
+        snprintf(m, sizeof m, "host silent for %.0f ms", FW_USB_FAULT * 1e3);
+        fw_fail(f, m, false, true);
+    }
+    if (t >= fw_send_wake(f)) fw_sends(f, t); /* the F5 timer, each locked drive's slots */
+}
+
+/* the first time anything of the core's own can be due (the port arms its timer for it) */
+double fw_next_wake(const fw_t *f) {
+    double w = fw_send_wake(f);
+    if (f->ndue)
+        for (int k = 0; k < f->ndue; k++)
+            if (f->due[k].t < w) w = f->due[k].t;
+    if (f->state == FW_ON && f->usb_t + FW_USB_FAULT < w) w = f->usb_t + FW_USB_FAULT;
+    double a = fw_amin(f);
+    if (!isnan(a) && a + FW_NO_REPLY < w) w = a + FW_NO_REPLY;
+    if (f->state == FW_BOOTING && !f->boot_sent && f->cal_valid) w = f->now;
+    return w;
+}
+
+void fw_status(const fw_t *f, double now, fw_status_t *s) {
+    bool tripped = false;
+    for (int i = 0; i < FW_N; i++) {
+        s->t[i] = f->leg[i].t_read;
+        s->q[i] = f->leg[i].q;
+        s->drive[i] = f->leg[i].drive;
+        tripped = tripped || f->leg[i].drive == DV_TRIPPED;
+    }
+    s->state = f->state;
+    s->has_fault = f->has_fault;
+    memcpy(s->fault, f->fault, sizeof s->fault);
+    s->clearable = tripped && (f->state == FW_OFF || (f->state == FW_FAULT && f->trip_only));
+    s->now = now;
+    s->off = f->play.off;
+}

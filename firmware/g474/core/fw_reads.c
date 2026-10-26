@@ -1,0 +1,171 @@
+/* The G474's reads of its drives and the replies to every request: host/fwreads.py (controller-g474 §3,
+ * §5). Over a bus each read is its own request frame served on a drive tick and answered over the
+ * bus: one outstanding per drive (C2), given up on after NO_REPLY (fw_run), a reply asked before a
+ * 0x92 or 0x3D (an epoch) dropped. A drive's read slot asks one register by ROTATION (0x31 mostly, the
+ * flags between), unless a check wants one first (`want`). */
+#include <stdio.h>
+#include <string.h>
+
+#include "fw_core.h"
+
+static const int ROTATION[6] = {RQ_POS, RQ_POS, RQ_TRIP, RQ_POS, RQ_POS, RQ_EN};
+
+static double rad_of(int64_t counts) { return (double)counts / (FW_ABS_AXIS / FW_TWO_PI); }
+
+/* the reply a request waits for: its code and length (0: any length) */
+static void expected(int kind, uint8_t *code, uint8_t *dlc) {
+    static const uint8_t C[] = {0, 0x31, 0x3A, 0x3E, 0x9D, 0x9D, 0x98, 0x35};
+    static const uint8_t L[] = {0, 8, 3, 3, 7, 3, 3, 8};
+    *code = kind < RQ_CFG ? C[kind] : 0;
+    *dlc = kind < RQ_CFG ? L[kind] : 0;
+}
+
+static bool is_read(int kind) { return kind != RQ_NONE && kind != RQ_STALL_WR && kind != RQ_SILENCE && kind != RQ_CFGW; }
+
+/* ask drive i with a frame `fr` for a reply (code, dlc) of kind `kind`; false if one is out (C2) */
+bool fw_request_frame(fw_t *f, int i, int kind, const fw_frame *fr, uint8_t code, uint8_t dlc) {
+    fw_leg *l = &f->leg[i];
+    if (!isnan(l->asked)) return false;
+    l->asks++;
+    l->asked = f->now;
+    l->req_ep = l->epoch;
+    l->req_k = l->asks;
+    l->req_kind = kind;
+    l->req_code = code;
+    l->req_dlc = dlc;
+    fw_tx(f, i, fr);
+    return true;
+}
+
+bool fw_request(fw_t *f, int i, int kind) {
+    fw_frame fr;
+    uint8_t id = (uint8_t)(i + 1), code, dlc;
+    expected(kind, &code, &dlc);
+    switch (kind) {
+    case RQ_STALL_RD: can42d_cfg_read(&fr, id, 0x9D, -1); break;
+    case RQ_STALL_WR: can42d_stall(&fr, id, true, FW_STALL_TIME, FW_STALL_ERR); break;
+    case RQ_SILENCE: can42d_silence(&fr, id, FW_SILENCE_MS); break;
+    default: can42d_cmd(&fr, id, code); break; /* 0x31 0x3A 0x3E 0x35 */
+    }
+    return fw_request_frame(f, i, kind, &fr, code, dlc);
+}
+
+/* a read of each drive in `which`: the register its slot is on (or `reg`, or what a check wants) */
+void fw_read(fw_t *f, unsigned which, int reg) {
+    for (int i = 0; i < FW_N; i++) {
+        fw_leg *l = &f->leg[i];
+        if (!(which >> i & 1) || !(f->now >= l->quiet)) continue;
+        int wanted = l->want == WANT_EN ? RQ_EN : l->want == WANT_TRIP ? RQ_TRIP : 0;
+        int r = reg >= 0 ? reg : wanted ? wanted : ROTATION[l->rot % 6];
+        if (fw_request(f, i, r) && !(reg >= 0 || wanted)) l->rot++;
+    }
+}
+
+void fw_got_pos(fw_t *f, int i, double r, double t) {
+    fw_leg *l = &f->leg[i];
+    double q = (f->cfg.sign[i] * r) / f->cfg.ratio + l->c;
+    if (t > l->t_read) l->qd = (q - l->q) / (t - l->t_read);
+    l->t_read = t;
+    l->q = q;
+}
+
+static void disabled(fw_t *f, int i) {
+    fw_leg *l = &f->leg[i];
+    if (!l->enabled && l->drive == DV_ON && f->state == FW_ON) {
+        char s[64];
+        l->drive = DV_OFF;
+        snprintf(s, sizeof s, "leg %d: disabled (0x3A = 0) while on", i);
+        fw_fail(f, s, false, false);
+    }
+}
+
+void fw_got_trip(fw_t *f, int i, bool tripped) {
+    fw_leg *l = &f->leg[i];
+    l->tripped = tripped;
+    if (l->want == WANT_TRIP) l->want = WANT_NONE;
+    if (tripped && l->drive != DV_TRIPPED) {
+        l->drive = DV_TRIPPED;
+        l->suspect = false;
+        if (f->state != FW_OFF && f->state != FW_BOOTING) { /* nothing runs: it shows, and Enable waits for a clear */
+            char s[64];
+            snprintf(s, sizeof s, "leg %d: stall trip (0x9D)", i);
+            fw_fail(f, s, true, false);
+        }
+    } else if (!tripped && l->suspect) {
+        l->suspect = false;
+        disabled(f, i);
+    }
+}
+
+void fw_got_en(fw_t *f, int i, bool enabled) {
+    fw_leg *l = &f->leg[i];
+    l->enabled = enabled;
+    l->k_en = l->asks;
+    if (l->want == WANT_EN && l->asks > l->since) l->want = WANT_NONE; /* one asked before the check does not do */
+    if (!enabled && l->drive == DV_ON && f->state == FW_ON) { /* a trip shows 0x3A = 0 as well: 0x3E tells them apart, asked next */
+        l->suspect = true;
+        l->want = WANT_TRIP;
+    }
+}
+
+/* a check of these legs' 0x3A comes: only a read asked from now on shows it */
+void fw_expect(fw_t *f, unsigned legs) {
+    for (int i = 0; i < FW_N; i++)
+        if (legs >> i & 1) {
+            f->leg[i].since = f->leg[i].asks;
+            f->leg[i].want = WANT_EN;
+        }
+}
+
+/* every leg's 0x3A asked after its fw_expect; else those asked next */
+bool fw_fresh(fw_t *f, unsigned legs) {
+    bool fresh = true;
+    for (int i = 0; i < FW_N; i++)
+        if ((legs >> i & 1) && f->leg[i].k_en <= f->leg[i].since) {
+            f->leg[i].want = WANT_EN;
+            fresh = false;
+        }
+    return fresh;
+}
+
+static bool is_read_reply(const fw_reply *r) {
+    return (r->code == 0x31 && r->dlc == 8) || (r->code == 0x35 && r->dlc == 8) || (r->code == 0x3A && r->dlc == 3) ||
+           (r->code == 0x3E && r->dlc == 3) || (r->code == 0x9D && r->dlc == 7);
+}
+
+/* a frame from drive `leg` in at t_end (its last bit): the answer to the request out, a late one's
+ * (its tick only), or a reply to F3, 0x92, F7, 0x3D that nothing waits for (servo42d-model §1) */
+void fw_can_rx(fw_t *f, double now, int leg, const uint8_t *d, uint8_t dlc, double t_end) {
+    fw_reply r;
+    fw_leg *l = &f->leg[leg];
+    f->now = now;
+    fw_bus_busy(f, fw_bus_of(leg), t_end);
+    if (!can42d_parse((uint8_t)(leg + 1), d, dlc, &r)) {
+        f->bad_crc++;
+        return;
+    }
+    bool mine = !isnan(l->asked) && r.code == l->req_code && (l->req_dlc == 0 || r.dlc == l->req_dlc);
+    if (!mine) {
+        if (is_read_reply(&r)) fw_reply_tick(f, leg, t_end, r.dlc, false); /* given up on: its tick, not that request's slot */
+        else f->stray++;
+        return;
+    }
+    int kind = l->req_kind;
+    if (is_read(kind)) fw_reply_tick(f, leg, t_end, r.dlc, true);
+    l->asked = NAN;
+    l->misses = 0;
+    if (l->req_ep != l->epoch) return; /* asked before a 0x92 or 0x3D: its reading means another coordinate */
+    if (kind == RQ_POS) fw_got_pos(f, leg, rad_of(r.val), t_end);
+    else if (kind == RQ_EN) fw_got_en(f, leg, r.val != 0);
+    else if (kind == RQ_TRIP) fw_got_trip(f, leg, r.val != 0);
+    else fw_boot_done(f, leg, kind, &r, t_end);
+}
+
+double fw_amin(const fw_t *f) {
+    double a = NAN;
+    for (int i = 0; i < FW_N; i++) {
+        double x = f->leg[i].asked;
+        if (x == x && (a != a || x < a)) a = x;
+    }
+    return a;
+}
