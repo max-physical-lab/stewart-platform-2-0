@@ -28,7 +28,7 @@ from .orbit import Setup, orbit
 SPAN, NT = 0.12, 7  # the flight times: the nominal's × (1 ± SPAN), NT of them
 TF_COST = 200.0  # mm of σ_L per s of tf off the nominal, in the ranking: σ_L ∝ tf would lower the orbit every hit
 SAT_A, SAT_U, SAT_R = -2.31, 2.81, 1.85  # log(sat_ms + 0.5) ≈ A + U·u (m/s) + R·rate usage: R² 0.72 (rally/hitstats.py)
-SAT_FREE, SAT_COST, SAT_MS = 3.0, 60.0, 20.0  # ms of expected saturation that costs nothing; mm per SAT_MS past it; the gate
+SAT_FREE, SAT_COST, SAT_MS = 4.0, 100.0, 20.0  # ms of expected saturation that costs nothing; mm per SAT_MS past it; the gate
 
 
 class RallyPlanner(Planner):

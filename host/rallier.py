@@ -73,7 +73,7 @@ class RallySpec(ReturnSpec):
     tilt_learn: bool = True  # the camera mount's tilt read off the serve's fall, past a 3σ gate (host/camtilt.py)
     sat_cost: float = SAT_COST  # mm of σ_L per SAT_MS of expected drive saturation past sat_free (rally/plan.py); 0: off
     sat_free: float = SAT_FREE  # ms of expected saturation a strike may cause for nothing
-    orbit_lock: float = 0.0  # s: a replan this close to the contact keeps the plan in force's orbit (LOCK_STEPS); 0: off
+    orbit_lock: float = 0.15  # s: a replan this close to the contact keeps the plan in force's orbit (LOCK_STEPS); 0: off
 
 
 RSPEC = RallySpec()
