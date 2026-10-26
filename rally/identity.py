@@ -21,6 +21,7 @@ import multiprocessing as mp
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
 
 WALL_CLOCK = {"plan_ms", "step_us_max", "step_us_p99", "step_max_at", "rtt_ms_max", "plans_lost", "late", "stale", "busy"}
 DRIVE = ("violated", "follow_err_deg", "sat_ms", "over23_ms", "rpm_max", "load_max", "where", "err_at")
@@ -97,6 +98,7 @@ def main() -> None:
             print(f"seed {r['seed']}: {r['hits']} hits, {r['end']}, traj {r['traj'][:12]} out {r['out'][:12]} "
                   f"drv {r['drv'][:12]} ({r['cpu_s']:.0f} CPU s)", flush=True)
     if a.o:
+        Path(a.o).parent.mkdir(parents=True, exist_ok=True)
         json.dump(rows, open(a.o, "w"), indent=1)
         print(f"-> {a.o}")
 
