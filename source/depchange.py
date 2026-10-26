@@ -33,6 +33,7 @@ IMPORT_NAMES = {"opencv-python": ("cv2",), "opencv-python-headless": ("cv2",), "
                 "cadquery-ocp": ("OCP",), "cadquery-ocp-novtk": ("OCP",), "pyserial": ("serial",), "pytest-xdist": ("xdist",),
                 "python-dateutil": ("dateutil",), "protobuf": ("google",), "msgpack-python": ("msgpack",)}
 PATHS = {"hwc": ("web/*.js", "web/*.mjs", "web/*.html")}  # fnmatch ('*' crosses '/'): files a package shapes with no import of it
+DECLARED = {"hwc": "hwc-dependency"}  # a pseudo path a test file names in SELECTED_BY = (…) to be selected by that package's change
 DEPENDENCY = (("project", "dependencies"), ("project", "optional-dependencies"), ("dependency-groups",), ("tool", "uv", "sources"),
               ("tool", "uv", "dev-dependencies"), ("tool", "uv", "override-dependencies"), ("tool", "uv", "constraint-dependencies"))
 LINT = (("tool", "ruff"), ("tool", "basedpyright"), ("tool", "pyright"), ("tool", "vulture"), ("project", "name"),
@@ -48,8 +49,8 @@ class Impact:
     packages: frozenset[str] = field(default_factory=frozenset)  # distribution names (normalized) that changed
 
     def touched(self, repo_files) -> set[str]:
-        """The pseudo and repo paths these packages change: PKG + each import name, and PATHS' files."""
-        out = {PKG + n for p in self.packages for n in import_names(p)}
+        """The pseudo and repo paths these packages change: PKG + each import name, DECLARED's, and PATHS' files."""
+        out = {PKG + n for p in self.packages for n in import_names(p)} | {DECLARED[p] for p in self.packages if p in DECLARED}
         return out | {f for p in self.packages for g in PATHS.get(p, ()) for f in repo_files if fnmatch.fnmatch(f, g)}
 
 

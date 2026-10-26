@@ -36,6 +36,7 @@ FILES = {
     "tests/test_user.py": "from pkg.user import U\n",  # imports a module that imports it
     "tests/test_fancy.py": "import fancylib\n",
     "tests/test_hwc.py": "import hwc\n",
+    "tests/test_viewer.py": "SELECTED_BY = ('hwc-dependency',)\n",
 }
 
 
@@ -126,7 +127,7 @@ def test_a_dependency_that_changed_selects_the_tests_that_import_it_and_the_ones
 
 def test_a_change_to_hwc_alone_selects_the_tests_that_import_it_or_run_web_code(repo):
     (repo / "uv.lock").write_text((repo / "uv.lock").read_text().replace("#aaa", "#bbb"))
-    assert pick(repo) == ["test_hwc.py", "test_js.py"]  # test_js runs a node script that imports web/lib.js
+    assert pick(repo) == ["test_hwc.py", "test_js.py", "test_viewer.py"]  # test_js runs a node script that imports web/lib.js
 
 
 def test_lint_settings_select_the_smoke_set_and_pytests_own_settings_every_test(repo, monkeypatch):

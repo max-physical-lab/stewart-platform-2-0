@@ -73,7 +73,7 @@ def test_a_source_pin_that_moves_is_a_change_though_the_version_did_not():
     got = impact(one, two)
     assert got.packages == {"hwc"} and not got.everything
     assert got.touched({"web/main.js", "web/viewer.html", "web/assets/rig.json", "host/x.js"}) == {
-        "pkg:hwc", "web/main.js", "web/viewer.html"}  # what hwc shapes with no import of it; build products are not code
+        "pkg:hwc", "hwc-dependency", "web/main.js", "web/viewer.html"}  # what hwc shapes with no import of it; build products are not code
 
 
 def test_a_lock_header_change_is_every_test_a_format_revision_is_not():
