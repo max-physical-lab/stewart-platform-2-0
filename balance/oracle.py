@@ -1,0 +1,118 @@
+"""Screens with an oracle estimator: what the loop would do if the balancer read the ball's true state.
+
+`--est truth` gives the balancer the plant's own ball (position and velocity on the plate, now: no camera delay, noise or
+filter lag; bias 0, no sustained load) in place of the filter's estimate. The controller, its limits and the machine are
+untouched, so the difference to `--est kf` is the most an estimator could ever buy with this law, and with `--ctl` (higher
+gains: `e=7,v=140,a=700`) how far the law itself goes once the estimate is free. A bound, not a design: the camera cannot
+see the ball between frames, and no filter reads a kick before the frame that shows it.
+
+    uv run python -m balance.oracle sens [--est kf|truth] [--ctl k=v,…] [--seeds 3] [--freq 0.5,1,2,4,8] [-j N]
+    uv run python -m balance.oracle mc [--est kf|truth] [-n 200] [--ctl …] [--kf …] [--latency lo:hi] [--noise lo:hi] [-j N]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+from .estimator import BallKF
+
+_plant: dict = {"p": None, "on": False}
+
+
+class OracleKF(BallKF):
+    """The filter still runs (its history, the load test and the frames' bookkeeping are as before); `state()` is the plant's."""
+
+    def state(self) -> dict:
+        s = super().state()
+        p = _plant["p"]
+        if not _plant["on"] or p is None or not s["ok"] or not p.placed:
+            return s
+        b = p.ball_state()
+        return {**s, "pos": b["pos"][:2].copy(), "vel": b["vel"][:2].copy(), "bias": np.zeros(2)}
+
+
+def install(est: str) -> None:
+    """In this process, Balance reads `est` (kf: as shipped; truth: the plant's ball) — the plant of every Live and Trial built after."""
+    from host import live, modes
+    from . import loop
+    _plant["on"] = est == "truth"
+    if _plant.get("hooked"):
+        return
+    _plant["hooked"] = True
+    modes.BallKF = OracleKF  # pyright: ignore[reportAttributeAccessIssue]
+    init, post = live.Live.__init__, loop.Trial.__post_init__
+
+    def live_init(self, *a, **k):
+        init(self, *a, **k)
+        _plant["p"] = self.plant
+
+    def trial_post(self):
+        post(self)
+        _plant["p"] = self.plant
+
+    live.Live.__init__ = live_init  # pyright: ignore[reportAttributeAccessIssue]
+    loop.Trial.__post_init__ = trial_post  # pyright: ignore[reportAttributeAccessIssue]
+
+
+def _init(est: str, ctl: str, kf: str) -> None:
+    from host import limits as L
+    from . import montecarlo as M
+    install(est)
+    L._init({}, ctl, kf, "golf", "lagged")
+    M._init(ctl, kf)
+
+
+def _sens(job) -> tuple:
+    from host import limits as L
+    f, seed = job
+    return f, seed, float(L.sensitivity(f, seed))
+
+
+def _mc(job) -> dict:
+    from . import montecarlo as M
+    return M.trial(job)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    ap.add_argument("what", choices=("sens", "mc"))
+    ap.add_argument("--est", default="kf", choices=("kf", "truth"))
+    ap.add_argument("--ctl", default="")
+    ap.add_argument("--kf", default="")
+    ap.add_argument("--seeds", type=int, default=3)
+    ap.add_argument("--freq", default="0.5,1,2,4,8")
+    ap.add_argument("-n", type=int, default=200)
+    ap.add_argument("--latency", default="10:40")
+    ap.add_argument("--noise", default="0.2:1.0")
+    ap.add_argument("-j", type=int, default=4)
+    ap.add_argument("-o", "--out", type=Path, default=None)
+    a = ap.parse_args()
+    with ProcessPoolExecutor(a.j, initializer=_init, initargs=(a.est, a.ctl, a.kf)) as ex:
+        if a.what == "sens":
+            jobs = [(float(f), s) for f in a.freq.split(",") for s in range(1, a.seeds + 1)]
+            rows = list(ex.map(_sens, jobs))
+            out = {}
+            for f in sorted({r[0] for r in rows}):
+                v = [r[2] for r in rows if r[0] == f]
+                out[f] = v
+                print(f"S({f:g} Hz) worst {max(v):.3f} median {np.median(v):.3f}  {np.round(v, 3).tolist()}", flush=True)
+            res = {"est": a.est, "ctl": a.ctl, "kf": a.kf, "S": out}
+        else:
+            from . import montecarlo as M
+            rng = np.random.default_rng(0)
+            jobs = [(i, *M.draw(rng, M.span(a.latency), M.span(a.noise))) for i in range(a.n)]
+            trials = list(ex.map(_mc, jobs))
+            res = M.result(a.n, 0, a.ctl, a.kf, trials)
+            print(f"{sum(not t['lost'] and t['settle'] is not None for t in trials)}/{a.n} settle", flush=True)
+    if a.out:
+        a.out.parent.mkdir(parents=True, exist_ok=True)
+        a.out.write_text(json.dumps(res))
+
+
+if __name__ == "__main__":
+    main()
