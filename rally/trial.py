@@ -112,12 +112,14 @@ def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits,
     vn_prev, f_prev, end, traj = None, 0.0, None, []
     probe, est = {}, None  # the truth EST_LEAD s before each strike's t_c (id -> sample); the strike's estimate
     fine = max(1, round(SAMPLE / p.servo_p["dt"]))  # plant steps per sample
+    dt = p.servo_p["dt"]
     while True:
-        for _ in range(fine):  # (one at a time: the drives' load per step, rally/drives.py)
-            runner.step()
-            log.fine()
+        s1 = p.s + fine
+        runner.advance((s1 - 0.5) * dt)  # (the plant's own steps in the kernel's runs; `advance` stops at the first step past it)
+        assert p.s == s1, (p.s, s1)
+        log.drain()  # (the drives' load per step, rally/drives.py)
         log.take()
-        b = p.ball_state()
+        b = log.b or p.ball_state()  # (the row's)
         w, v = b["world"], b["world_vel"]
         if record and len(log.rows) % 5 == 1:  # (host/record.py's samples: 5 ms)
             j = p.m.joint("ball").qposadr[0]

@@ -9,6 +9,7 @@ import pytest
 
 from balance import plant as P
 from balance.plant import Plant
+from balance.stepper import LREC
 from tests.helpers import bits
 
 pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
@@ -93,3 +94,37 @@ def test_stepper_matches_plant_step_through_every_frame_and_callback(clocked):
         assert bits(ref.alpha, fast.alpha) and bits(ref.load, fast.load) and logs[0] == logs[1], ref.s
         tripped = tripped or any(dv.tripped for dv in ref.drives)
     assert tripped and len(logs[0]) >= 50
+
+
+@pytest.mark.parametrize("clocked", [False, True])
+def test_load_steps_are_each_steps_peak(clocked):
+    """Stepper.load_steps (the kernel's record) = what `take_load().max()` after each Python plant step reads, bit for bit,
+    however the kernel's runs cut the steps; the ring keeps the newest LREC steps and refuses the rest."""
+    clocks = [(0.995e-3 * (1 + 0.003 * i), 0.15e-3 * i) for i in range(6)] if clocked else None
+    ref, fast = _pair(clocks)
+    st = fast._stepper
+    assert st is not None
+    rng = np.random.default_rng(11)
+    want, got, t_got = [], [], []
+    while ref.s < 3000:
+        if ref.s % 17 == 0:
+            x = rng.normal(0, 1.0, 6)
+            ref.f5(x, 3000, 0)
+            fast.f5(x, 3000, 0)
+        n = min(int(rng.integers(1, 12)), 17 - ref.s % 17)
+        s0 = fast.s
+        for _ in range(n):
+            ref.step()
+            want.append(float(ref.take_load().max()))
+        fast.run(fast.s + n)
+        t, load = st.load_steps(s0, fast.s)
+        got += load.tolist()
+        t_got += t.tolist()
+    assert got == want and max(want) > 0.5 and min(want) == 0.0
+    assert t_got == [(s + 1) * ref._dt for s in range(ref.s)]
+    with pytest.raises(ValueError):
+        st.load_steps(fast.s, fast.s + 1)  # (not stepped yet)
+    fast.run(fast.s + LREC + 5)
+    with pytest.raises(ValueError):
+        st.load_steps(0, 10)  # (older than the ring keeps)
+    assert st.load_steps(fast.s - LREC, fast.s)[1].shape == (LREC,)

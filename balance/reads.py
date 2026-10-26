@@ -27,6 +27,7 @@ class Reads:
     d: Any
     synced: bool
     center: np.ndarray  # mm, the platform center in the plate frame's pose zero
+    _plate: int  # the plate body's id
     _rd: mujoco.MjData | None = None  # the scratch copy: this process's, not the snapshot's (rebuilt lazily)
     _rd_of = None  # (d.qpos, d.qvel, lag) it was made from
 
@@ -61,8 +62,8 @@ class Reads:
 
     def plate_frame(self) -> tuple[np.ndarray, np.ndarray]:
         """(R, origin m) of the plate body; origin = the platform center."""
-        b = self.view().body("plate")
-        return b.xmat.reshape(3, 3).copy(), b.xpos.copy()
+        rd, pb = self.view(), self._plate  # (by id: the same rows as by name, without the name's lookup and view object)
+        return rd.xmat[pb].reshape(3, 3).copy(), rd.xpos[pb].copy()
 
     def pose(self) -> np.ndarray:
         """Actual platform pose [mm, deg] relative to pose 0."""
