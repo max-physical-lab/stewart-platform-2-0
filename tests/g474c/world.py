@@ -10,6 +10,7 @@ the C core can only see counts), in both worlds."""
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from types import SimpleNamespace
 
 import numpy as np
@@ -178,7 +179,7 @@ class CWorld:
             leg = self.addr.index(ident)
             self.buses[bus].send(t, len(data), self._arrive(leg, data))
 
-    def _reply(self, leg: int, payload: bytes):
+    def _reply(self, leg: int, payload: bytes | Callable[[], bytes]):
         bus = self.buses[(self.addr[leg] - 1) // 2]
 
         def served(ts):

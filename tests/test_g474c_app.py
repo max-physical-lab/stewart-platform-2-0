@@ -6,6 +6,7 @@ console's X lines, a busy USB pipe. Every STATUS the app sends is checked agains
 from __future__ import annotations
 
 import re
+from typing import cast
 
 import numpy as np
 import pytest
@@ -28,7 +29,7 @@ def test_the_app_over_bytes_matches_the_python_machine_bit_for_bit():
     (py, cw), seen = run([(0.2, "power", "enable"), (0.45, "stream", 1), (2.0, "stream", 0), (2.05, "power", "release")], 2.5,
                          c_world=app_world, wire=True)
     assert {"booting", "off", "enabling", "on"} <= seen and cw.snap()["state"] == "off"
-    assert cw.fw.statuses > 1900 and len([e for e in py.log if e[2] == "f5"]) > 4000
+    assert cast(AppAdapter, cw.fw).statuses > 1900 and len([e for e in py.log if e[2] == "f5"]) > 4000
 
 
 def test_estop_a_stall_trip_and_a_mute_drive_over_bytes():
