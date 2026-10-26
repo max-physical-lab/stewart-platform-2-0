@@ -10,16 +10,23 @@ from __future__ import annotations
 
 import re
 import subprocess
+import sys
 import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_LINES = 300
-SELECTED_BY = ("*.py", "*.js", "*.mjs", "web/*")  # the whole repo: source/affected.py selects this for any of them
+SELECTED_BY = ("*.py", "*.js", "*.mjs", "web/*", "hwc-dependency")  # the whole repo: source/affected.py selects this for any of them; a new hwc pin too (rule 6 reads hwc's web modules)
 
 # file -> its lines now. Debt, not a licence: split them (pure moves) and delete the entry.
 # Exact: the test fails when a file grew, shrank (set the number) or is back under the limit (drop it).
 OVER: dict[str, int] = {}
+
+
+def hwc_web() -> Path:
+    """hwc's browser modules, resolved as every consumer does (`hwc path web`: lint.sh's .hwc-web link, the node resolver)."""
+    out = subprocess.run([str(Path(sys.executable).parent / "hwc"), "path", "web"], capture_output=True, text=True, check=True).stdout
+    return Path(out.strip())
 
 
 def tracked(*suffixes: str) -> list[str]:
@@ -88,15 +95,23 @@ def test_shared_web_modules_take_no_input() -> None:
     """The modules every page shares add no input handling: this machine's (web/shared/) and hwc's (hwc/web/shared/,
     hwc/web/look/, the pages' importmap "hwc/…", which its own repo tests too); the control and replay pages do, in
     their own directories."""
-    from hwc import serve
-
+    web = hwc_web()
     shared = [f for f in tracked(".js") if f.startswith(("web/shared/", "web/look/"))]
     assert {"web/shared/boot.js", "web/shared/rig.js", "web/shared/ball.js", "web/shared/kin/placement.js"} <= set(shared)
-    theirs = [p for p in serve.WEB.rglob("*.js") if p.name != "agent.js"]
+    theirs = [p for p in web.rglob("*.js") if p.name != "agent.js"]
     assert {"viewer.js", "parts.js", "boot.js", "fk.js"} <= {p.name for p in theirs}
     for f, text in [(f, (ROOT / f).read_text()) for f in shared] + [(str(p), p.read_text()) for p in theirs]:
         found = takes_input(text, any_listener=False)
         assert not found, f"{f} is shared with the agent page and takes input ({found}): put it in control/ or replay/"
+
+
+def test_hwc_agent_page_has_no_input() -> None:
+    """hwc's agent page (hwc/web/agent.js: window.twin and the URL are its whole interface) takes no input at all, like
+    web/main.js: the same detector, here for the pinned revision."""
+    agent = hwc_web() / "agent.js"
+    assert agent.is_file(), "hwc's agent page moved: update this test"
+    found = takes_input(agent.read_text(), any_listener=True)
+    assert not found, f"hwc's agent.js takes input ({found}): the agent page stays read-only, UI goes to control/replay"
 
 
 def test_hwc_is_a_git_pin_on_main() -> None:

@@ -94,10 +94,10 @@ paths = ["balance", "bench", "catching", "design", "host", "ident", "mech", "ret
 min_confidence = 80
 ignore_names = ["typingctx", "mtime", "mtime_ns", "exc", "no_figure", "size", "cls"]
 
-# torch on the CPU-only cloud boxes (Linux aarch64): the CPU wheels, not the default CUDA ones (GBs of nvidia-* per box)
 [tool.uv.sources]
-# hwc (hw-console, the shared browser toolset): pinned by git rev; bump the rev to take a newer hwc.
-hwc = { path = "/Users/chenliangyu/project/hw-console-p3", editable = true }  # the branch's; main pins a git rev again before the hand-back
+# hwc (hw-console, the shared browser toolset; a private repo): pinned by git rev. Bump: docs/workflow.md 〈升 hwc 的 pin〉.
+hwc = { path = "/Users/chenliangyu/project/hw-console-p3", editable = true }  # the branch's; main pins a git rev (>= a6c8758) before the hand-back
+# torch on the CPU-only cloud boxes (Linux aarch64): the CPU wheels, not the default CUDA ones (GBs of nvidia-* per box)
 torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 
 [[tool.uv.index]]

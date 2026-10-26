@@ -14,7 +14,7 @@ from hwc import serve
 
 from tests.conftest import ROOT, _built
 
-SELECTED_BY = ("hwc-dependency",)  # a new hwc pin reaches this (source/lockdiff.py)
+SELECTED_BY = ("hwc-dependency",)  # a new hwc pin reaches this (source/depchange.py)
 DIGESTS = ROOT / "tests" / "fixtures" / "scene_hash.json"
 
 
