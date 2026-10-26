@@ -12,7 +12,12 @@ from vision import simhash
 from vision.sensor import VisionSensor
 
 
-def test_sim_is_the_default_and_the_session_is_bit_identical_to_asking_for_it(rig_json):
+def test_sim_is_the_default_and_never_reaches_the_camera_code(rig_json, monkeypatch):
+    """What the test can pin: the simulated session builds no real camera (the A/B against the commit before the option is
+    vision/simhash.py's, same machine: a digest recorded in a test would be a golden for every unrelated sim change)."""
+    def boom(*a, **k):
+        raise AssertionError("a simulated session built a real camera")
+    monkeypatch.setattr("host.live.camera_sensor", boom)
     assert Live.camera == "sim"
     a, na = simhash.digest()
     b, nb = simhash.digest(camera="sim")
