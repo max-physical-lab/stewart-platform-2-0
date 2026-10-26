@@ -49,7 +49,8 @@ def _only_hwc(root: Path, ref: str, f: str) -> bool:
         return False
     old, new = tomllib.loads(shown.stdout), tomllib.loads((root / f).read_text())
     if f == "pyproject.toml":
-        _without_hwc_pyproject(old), _without_hwc_pyproject(new)
+        _without_hwc_pyproject(old)
+        _without_hwc_pyproject(new)
         return old == new
     o, n = _without_hwc_lock(old), _without_hwc_lock(new)
     return all(n.get(k) == v for k, v in o.items())
