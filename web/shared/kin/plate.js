@@ -2,7 +2,7 @@
 // pose [x, y, z mm, roll, pitch, yaw deg] relative to home, turning about the platform center
 // (rig.platform.center). The same turn as math.js rotationOf / poseT, as a three.js Euler.
 // `THREE` is passed in (this module imports nothing from the CDN, so node can test it).
-import { DEG } from './math.js';
+import { DEG } from 'hwc/shared/kin/math.js';
 
 // Rz(yaw)·Ry(pitch)·Rx(roll) is three's 'ZYX' order of (roll, pitch, yaw)
 export const plateEuler = (THREE, pose) => new THREE.Euler(pose[3] * DEG, pose[4] * DEG, pose[5] * DEG, 'ZYX');

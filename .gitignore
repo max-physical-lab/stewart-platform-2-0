@@ -7,3 +7,4 @@ web/assets/
 web/.assets-*/
 .pio/
 design/out/
+.hwc-web

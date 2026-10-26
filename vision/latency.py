@@ -1,0 +1,227 @@
+"""H7: how long after the exposure the host has the frame (docs/bringup.md §4). Measured, never tuned around.
+
+    uv run python -m vision.latency flash --camera usb:0 --serial /dev/cu.usbmodemXXXX [--n 40]
+    uv run python -m vision.latency flash --selftest [--tau-ms 24]       # a software camera and LED of known latency
+    uv run python -m vision.latency shake DIR [DIR …]                    # the §4 method on recorded dossiers (ident/dossier.py)
+
+**flash**: an LED in the camera's view is switched on, `n` times at random times (never aligned with the frame clock), and the
+host clock says when it was commanded (`Flasher.set` returns it; the LED's own delay after the command, `delay` ± `delay_sd`,
+is the flasher's declared property and enters the answer). Each time, the first frame lit by more than half (its pixel level
+between the dark and lit baselines) is found; its arrival (`Frame.ready`: after decode and detection, what the filters get)
+and its driver stamp (`Frame.t` before the stamp-lag correction) are compared with the switch. An exposure that ends at a
+random phase after the switch makes the first lit frame's middle fall on average half a frame period `Tf` after it
+(uniform on (0, Tf]), so **τ̂ = median(ready − switch) − Tf/2** (exposure middle → host), the same for the stamp (the
+`stamp lag`, what `--stamp-lag` takes). Spread: the median's standard error over n flashes (robust per-flash sd ≈ Tf/√12 plus USB jitter) and the
+flasher's declared delay uncertainty. A **screen** is not a flasher here: a display adds 30–60 ms of unmeasured delay (more than
+the gate) and the headless OpenCV has no window; use an LED on a GPIO (the G474's, or a serial board: `SerialFlasher`).
+**shake**: `ident/latency.py` on the dossier's `latency` run (markers on the plate shaken by the multisine against the encoders'
+prediction); several dossiers give the spread of repeats.
+
+Verdict against the 30 ms Return needs (H7): τ̂ above it: **STOP** (exit 2), reported, nothing compensated; τ̂ + 2σ above:
+MARGINAL (3); else PASS (0). The tool never writes a latency into any configuration.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable, Protocol
+
+import numpy as np
+
+H7_S = 0.030
+
+
+class Flasher(Protocol):
+    delay: float  # s from `set` to the light really switching (declared by whoever wired it: not measured here)
+    delay_sd: float
+
+    def set(self, on: bool) -> float:
+        """Switch the LED; the host clock just before the command went out."""
+        ...
+
+
+class SerialFlasher:
+    """An LED board on a serial port that switches on a byte (b"1" on, b"0" off): `delay` is the board's, ~1 ms for a native USB-CDC one."""
+
+    def __init__(self, port: str, baud: int = 115200, on: bytes = b"1", off: bytes = b"0", delay: float = 0.001,
+                 delay_sd: float = 0.001, clock: Callable[[], float] = time.monotonic):
+        import serial  # pyserial: the bench group
+
+        self.ser, self.on, self.off, self.delay, self.delay_sd, self.clock = serial.Serial(port, baud), on, off, delay, delay_sd, clock
+
+    def set(self, on: bool) -> float:
+        t = self.clock()
+        self.ser.write(self.on if on else self.off)
+        self.ser.flush()
+        return t
+
+
+@dataclass
+class Result:
+    n: int
+    rejected: int
+    tau_ready: float  # s: exposure middle -> the frame at the host (H7)
+    tau_stamp: float  # s: exposure middle -> the stamp the Frame carries (the stamp lag)
+    sd_flash: float  # s: one flash's scatter
+    se: float  # s: the answer's 1 sigma (n flashes and the flasher's declared delay)
+    tf: float
+    verdict: str
+
+    def lines(self) -> list[str]:
+        ms = 1e3
+        return [f"flashes {self.n} used, {self.rejected} rejected (a dark frame before, or never lit)",
+                f"frame period Tf = {self.tf * ms:.2f} ms, per-flash scatter {self.sd_flash * ms:.2f} ms",
+                f"exposure -> host (H7): tau = {self.tau_ready * ms:.1f} +- {self.se * ms:.1f} ms   (gate {H7_S * ms:.0f} ms)",
+                f"exposure -> stamp (stamp lag, for --stamp-lag): {self.tau_stamp * ms:.1f} +- {self.se * ms:.1f} ms",
+                f"verdict: {self.verdict}"]
+
+
+def verdict(tau: float, sd: float) -> str:
+    if tau > H7_S:
+        return "STOP: tau is over the 30 ms gate (H7). Report it; do not compensate or tune around it."
+    if tau + 2 * sd > H7_S:
+        return "MARGINAL: tau is under the gate but within 2 sigma of it; measure again."
+    return "PASS"
+
+
+def estimate(t_on, ready, stamp, level, b0: float, b1: float, tf: float, delay: float = 0.0, delay_sd: float = 0.0) -> Result:
+    """τ from the flashes' command times `t_on` and the frames' arrival `ready`, stamp, pixel `level` (each sorted by arrival);
+    b0, b1: the dark and lit baselines. Module doc."""
+    ready, stamp, level = (np.asarray(a, float) for a in (ready, stamp, level))
+    s = (level - b0) / (b1 - b0)
+    dr, ds, bad = [], [], 0
+    for t in np.asarray(t_on, float):
+        on = t + delay
+        idx = np.flatnonzero((ready > on) & (s > 0.5))
+        if len(idx) == 0 or (idx[0] > 0 and s[idx[0] - 1] > 0.5) or stamp[idx[0]] < on - tf:
+            bad += 1
+            continue
+        dr.append(ready[idx[0]] - on)
+        ds.append(stamp[idx[0]] - on)
+    if len(dr) < 3:
+        raise RuntimeError(f"only {len(dr)} usable flashes of {len(t_on)}: the LED is not seen (ROI, level, exposure)")
+    n = len(dr)
+    sd = 1.4826 * float(np.median(np.abs(np.array(dr) - np.median(dr))))  # robust per-flash scatter (≈ Tf/√12 + jitter, quiet)
+    se = float(np.hypot(1.2533 * sd / np.sqrt(n), delay_sd))  # the median's standard error, and the flasher's declared delay
+    tau, tau_s = float(np.median(dr)) - tf / 2, float(np.median(ds)) - tf / 2  # medians: a flash that met a stalled thread is an outlier
+    return Result(n, bad, tau, tau_s, sd, se, tf, verdict(tau, se))
+
+
+def measure(probe: Probe, flasher: Flasher, n: int = 40, hold: float = 0.25, wait: tuple[float, float] = (0.3, 0.6),
+            seed: int = 0, clock: Callable[[], float] = time.monotonic) -> Result:
+    """Run the flashes against a started `VisionSensor` whose `probe` is this `Probe` (below), and estimate."""
+    rng = np.random.default_rng(seed)
+    flasher.set(False)
+    time.sleep(0.6)
+    b0 = probe.median(clock() - 0.4)
+    flasher.set(True)
+    time.sleep(0.6)
+    b1 = probe.median(clock() - 0.4)
+    flasher.set(False)
+    if b1 - b0 < 20:
+        raise RuntimeError(f"the LED barely changes the ROI ({b0:.0f} -> {b1:.0f} gray levels): aim, ROI, exposure")
+    t_on = []
+    for _ in range(n):
+        time.sleep(float(rng.uniform(*wait)))
+        t_on.append(flasher.set(True))
+        time.sleep(hold)
+        flasher.set(False)
+        time.sleep(0.15)
+    time.sleep(0.2)
+    ready, stamp, level = probe.arrays()
+    per = np.diff(stamp)
+    tf = float(np.median(per[per > 0])) if len(per) else 1 / 120
+    return estimate(t_on, ready, stamp, level, b0, b1, tf, flasher.delay, flasher.delay_sd)
+
+
+class Probe:
+    """Collects (ready, stamp, ROI level) per frame; `sensor.probe = Probe(roi)`. The stamp is the Frame's own, un-corrected."""
+
+    def __init__(self, roi: tuple[int, int, int, int] | None = None, stamp_lag: float = 0.0):
+        self.roi, self.rows, self.stamp_lag = roi, [], stamp_lag
+
+    def __call__(self, gray, frame, grab) -> None:
+        x0, y0, x1, y1 = self.roi or (gray.shape[1] // 4, gray.shape[0] // 4, 3 * gray.shape[1] // 4, 3 * gray.shape[0] // 4)
+        self.rows.append((frame.ready, frame.t + self.stamp_lag, float(gray[y0:y1, x0:x1].mean())))
+
+    def arrays(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        r = np.array(self.rows)
+        return r[:, 0], r[:, 1], r[:, 2]
+
+    def median(self, since: float) -> float:
+        r = np.array(self.rows)
+        return float(np.median(r[r[:, 0] >= since, 2]))
+
+
+def shake(dirs: list[Path]) -> dict:
+    """ident/latency.py on each dossier's `latency` run: τ̂ per dossier and across repeats."""
+    from ident import latency
+    from ident.dossier import Dossier
+    from ident.marker import MARKS
+    from ident.validate import _env
+
+    rig, ik, cam = _env()[:3]
+    local = np.column_stack([MARKS, np.full(len(MARKS), cam.plate_top)])
+    taus = [latency.estimate(Dossier(d).run("latency"), ik, cam, local)["tau"] for d in dirs]
+    sd = float(np.std(taus, ddof=1)) if len(taus) > 1 else float("nan")
+    return {"taus": taus, "tau": float(np.mean(taus)), "sd": sd, "verdict": verdict(float(np.mean(taus)), sd if sd == sd else 0.0)}
+
+
+def main() -> int:
+    from . import cli, fakes
+    from .sensor import VisionSensor
+
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    f = sub.add_parser("flash")
+    cli.add_arguments(f)
+    f.add_argument("--serial")
+    f.add_argument("--n", type=int, default=40)
+    f.add_argument("--delay-ms", type=float, default=1.0)
+    f.add_argument("--delay-sd-ms", type=float, default=1.0)
+    f.add_argument("--roi", help="x0,y0,x1,y1 px of the LED's image (default: the middle half)")
+    f.add_argument("--selftest", action="store_true")
+    f.add_argument("--tau-ms", type=float, default=24.0)
+    s = sub.add_parser("shake")
+    s.add_argument("dirs", nargs="+", type=Path)
+    a = ap.parse_args()
+    if a.cmd == "shake":
+        r = shake(a.dirs)
+        print(f"tau per dossier (ms): {[round(1e3 * t, 2) for t in r['taus']]}  mean {1e3 * r['tau']:.2f}  sd of repeats {1e3 * r['sd']:.2f}\nverdict: {r['verdict']}")
+        return 0 if r["verdict"] == "PASS" else 2 if r["verdict"].startswith("STOP") else 3
+    from balance.camera import Camera
+    from balance.plant import ASSETS
+    import json
+
+    cam = Camera(json.loads((ASSETS / "rig.json").read_text()))
+    roi = None
+    if a.roi:
+        x0, y0, x1, y1 = (int(v) for v in a.roi.split(","))
+        roi = (x0, y0, x1, y1)
+    probe = Probe(roi)
+    if a.selftest:
+        rig = fakes.FlashRig()
+        flasher = fakes.RigFlasher(rig)
+        src = fakes.LedSource(rig, tau=a.tau_ms / 1e3)
+    else:
+        if not a.serial:
+            sys.exit("--serial PORT (the LED board), or --selftest")
+        flasher = SerialFlasher(a.serial, delay=a.delay_ms / 1e3, delay_sd=a.delay_sd_ms / 1e3)
+        src = cli.open_source(a.camera, **{k: v for k, v in cli.options(a).items() if k in ("width", "height", "fps", "fourcc", "exposure_ms")})
+    sensor = VisionSensor(src, cam, probe=probe)
+    try:
+        time.sleep(0.5)
+        res = measure(probe, flasher, a.n)
+    finally:
+        sensor.stop()
+    print("\n".join(res.lines()))
+    print("sensor:", {k: v for k, v in sensor.report().items() if k != "source"})
+    return 0 if res.verdict == "PASS" else 2 if res.verdict.startswith("STOP") else 3
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -3,18 +3,17 @@
     uv run python -m host.server [port] [addr]   # default 8710 on 127.0.0.1; felix's deploy: its Tailscale IP
     SP2_ALLOW=100.79.106.79 …                    # who else may reach it (host/access.py; loopback always)
 
-- web/ as static files (index.html: the agent's page; control.html: the
-  operator's; replay.html: recorded runs), with `Cache-Control: no-cache`:
-  the browser revalidates every file (unchanged ones come back as 304), so
-  an edited ES module or a rebuilt asset is picked up on reload; large
-  build products under /assets/ gzipped (host/gzipped.py: model.glb 37 → 15.8 MB);
+- web/ as static files (index.html: the agent's page; control.html: the operator's; replay.html: recorded
+  runs) and hw-console's browser modules at /hwc/ (hwc.serve.mount; the pages' importmap entry "hwc/"), with
+  `Cache-Control: no-cache`: the browser revalidates every file (unchanged ones come back as 304), so an
+  edited ES module or a rebuilt asset is picked up on reload; large build products under /assets/ gzipped
+  (host/gzipped.py: model.glb 37 → 15.8 MB);
 - /ws: the live session (host/live.py), JSON both ways. It is built when
   the server starts (a cold build takes 5–20 s: the machine's falls, the
-  motion space) and parks while no page is connected (a reload finds it
-  as it was; host/gate.py, ~0 CPU), or while the user paused it; parked or
-  stopped, it is written to disk and a restarted server goes on from it
-  (host/snapshot.py: same code and assets only, else a cold build); every page sees the same machine (a session whose thread died
-  is replaced by the next page).
+  motion space) and parks while no page is connected (a reload finds it as it was; host/gate.py, ~0 CPU), or while
+  the user paused it; parked or stopped, it is written to disk and a restarted server goes on from it
+  (host/snapshot.py: same code and assets only, else a cold build); every page sees the same machine (a session whose
+  thread died is replaced by the next page).
   In: the session's commands; out: warming (the build's steps, to a page
   waiting for its hello that asked, /ws?progress=1: host/warming.py), hello (with `you`, this page's id), frame,
   error, and to the page that sent a command only, refused or planned
@@ -46,6 +45,7 @@ import sys
 from pathlib import Path
 
 from aiohttp import WSCloseCode, WSMsgType, web
+from hwc import serve as hwc_serve
 
 from . import gzipped, inspect, place, qos, simulate, snapshot
 from .access import ALLOW, LOCAL, Allow, guard
@@ -268,8 +268,7 @@ def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None =
     app = web.Application(middlewares=[guard, no_cache])
     app[SESSION] = Session(keep)
     app[ALLOW] = Allow.parse(os.environ.get("SP2_ALLOW") if allow is None else allow, bind)
-    if prewarm:
-        app.on_startup.append(_prewarm)
+    app.on_startup.extend([_prewarm] if prewarm else [])
     app.on_shutdown.append(lambda a: a[SESSION].going())
     app.on_cleanup.append(lambda a: a[SESSION].shutdown())
     app.router.add_get("/ws", socket)
@@ -279,17 +278,18 @@ def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None =
     RUNS.mkdir(parents=True, exist_ok=True)
     app.router.add_static("/runs/", RUNS)
     app.router.add_get("/", index)
+    hwc_serve.mount(app, "/hwc/")  # the pages' importmap "hwc/"
     app.router.add_get("/assets/{name:.+}", gzipped.handler(WEB / "assets"))  # large build products, gzipped
     app.router.add_static("/", WEB)
     return app
 
 
 def main() -> None:
+    Live.pick_camera(sys.argv)  # --camera sim (default) | usb:<index> | video:<file>, out of argv (vision/cli.py)
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8710
     host = sys.argv[2] if len(sys.argv) > 2 else "127.0.0.1"  # felix's deploy binds its Tailscale address
     qos.interactive()  # the loop that sends the frames, ahead of batch work too
     from catching import offwire
-
     offwire.prestart()  # Catch's planner process (catching/offtick.py), started now: the first Catch would wait seconds
     print(f"serving {WEB} at http://{host}:{port}/ (control: /control.html, replay: /replay.html)", flush=True)
     web.run_app(make_app(prewarm=True, bind=None if host in LOCAL else host, keep=snapshot.PATH),
