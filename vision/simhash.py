@@ -4,14 +4,13 @@
 
 A live session (host/live.py, seeded, powered) puts a ball on the plate under Balance and runs 2 s of simulated time in the
 session loop's chunks; the digest covers every camera frame the host received (t, ready, px, d_px, bit for bit), the
-cranks and the ball at the end. `--camera` is passed to `Live` only when the checkout has it (the base's does not).
+cranks and the ball at the end. `--camera` sets `Live.camera` (a base checkout without the option ignores it).
 """
 
 from __future__ import annotations
 
 import argparse
 import hashlib
-import inspect
 import json
 
 import numpy as np
@@ -23,8 +22,9 @@ from host.live import Live
 
 def digest(camera: str | None = None, seconds: float = 2.0) -> tuple[str, int]:
     rig = json.loads((ASSETS / "rig.json").read_text())
-    kw = {"camera": camera} if camera is not None and "camera" in inspect.signature(Live.__init__).parameters else {}
-    live = Live(rig, lambda m: None, powered=True, seed=0, **kw)
+    if camera is not None:
+        Live.camera = camera  # (a base checkout without the option: an attribute nothing reads)
+    live = Live(rig, lambda m: None, powered=True, seed=0)
     h, frames = hashlib.sha256(), []
     host, real = live.host, live.host.frame
 

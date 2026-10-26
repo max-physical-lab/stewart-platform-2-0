@@ -175,7 +175,7 @@ def main() -> int:
     from . import cli, fakes
     from .sensor import VisionSensor
 
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("flash")
     cli.add_arguments(f)
@@ -198,7 +198,10 @@ def main() -> int:
     import json
 
     cam = Camera(json.loads((ASSETS / "rig.json").read_text()))
-    roi = tuple(int(v) for v in a.roi.split(",")) if a.roi else None
+    roi = None
+    if a.roi:
+        x0, y0, x1, y1 = (int(v) for v in a.roi.split(","))
+        roi = (x0, y0, x1, y1)
     probe = Probe(roi)
     if a.selftest:
         rig = fakes.FlashRig()

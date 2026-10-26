@@ -41,7 +41,7 @@ def annotate(gray: np.ndarray, det: Detection | None) -> np.ndarray:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     cli.add_arguments(ap)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--frames", type=int, default=30)

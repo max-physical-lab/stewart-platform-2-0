@@ -2,8 +2,6 @@
 is what it was before the option existed (the A/B digest vision/simhash.py: docs/hardware/camera.md has base and branch);
 video: feeds the host a recorded clip through the same Runner/Host path, the filters unchanged."""
 
-import pytest
-
 from balance.sensor import Frame, Sensor
 from host.live import Live
 from tests.session import drive

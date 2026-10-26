@@ -74,7 +74,7 @@ def test_replay_is_deterministic(cam, clip):
         s = VisionSensor(VideoSource(str(clip[0])), cam)
         out = drain(s, 12)
         s.stop()
-        return [(f.t, f.ready, *f.px, f.d_px) for f in out]
+        return [(f.t, f.ready, *(f.px if f.px is not None else ()), f.d_px) for f in out]
     assert run() == run()
 
 
@@ -193,6 +193,7 @@ def test_usb_source_stamps_from_the_driver_when_it_has_them_else_from_the_host(m
     a = UsbSource(0, clock=lambda: next(ticks))
     g = [a.read() for _ in range(3)]
     assert all(x is not None and x.t_capture is not None and x.t_capture <= x.t_recv + 1e-9 for x in g)
+    assert g[1] is not None and g[2] is not None and g[1].t_capture is not None and g[2].t_capture is not None
     assert g[2].t_capture - g[1].t_capture == pytest.approx(1 / 120, abs=1e-9)  # driver spacing, not USB jitter
     monkeypatch.setattr(cv2, "VideoCapture", lambda i: FakeCap(i, stamps=False))
     b = UsbSource(0).read()

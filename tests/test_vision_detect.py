@@ -33,6 +33,7 @@ def test_the_spheres_center_and_minor_axis_come_from_the_outline_exactly(cam, xy
     R, x = synth.level_plate(cam)
     c = x + np.array([xy[0], xy[1], cam.plate_top + h])
     px, e = rim_ellipse(cam, R, c, 20.0)
+    assert e is not None
     got = ellipse.center_of(e, cam.f, cam.w / 2, cam.h / 2)
     assert np.hypot(*(np.array(got) - px)) < 0.01  # px
     assert abs(2 * e[3] - cam.diameter(c, R, 20.0, px)) < 0.01
