@@ -2316,6 +2316,7 @@ dependencies = [
     { name = "numba" },
     { name = "numpy" },
     { name = "psutil" },
+    { name = "pyserial" },
     { name = "scipy" },
 ]
 
@@ -2351,6 +2352,7 @@ requires-dist = [
     { name = "numba", specifier = ">=0.68.0" },
     { name = "numpy", specifier = ">=2.5.4" },
     { name = "psutil", specifier = ">=7.2.2" },
+    { name = "pyserial", specifier = ">=3.5" },
     { name = "scipy", specifier = ">=1.18.1" },
 ]
 

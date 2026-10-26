@@ -1,0 +1,114 @@
+"""The PC <-> G474 wire codec (host/wire.py): every message round-trips, a stream joined anywhere or corrupted
+anywhere is back in step at the next frame, and the codec's constants are the firmware's."""
+
+import math
+import random
+
+import numpy as np
+import pytest
+
+from host import wire
+from host.calib import IDENTITY
+from host.status import Status
+
+
+def _status(**kw):
+    base = dict(t=np.array([1.5, 1.5001, math.nan, 2.0, 2.5, 3.0]), q=np.array([0.1, -0.2, math.nan, 0.3, 0.0, 1.0]),
+                state="on", drives=("on", "off", "tripped", "clearing", "on", "on"), fault="a; b ü", clearable=True,
+                now=12.345678, off=-3.25)
+    return Status(**{**base, **kw})
+
+
+def _roundtrip(msg):
+    dec = wire.Decoder()
+    out = dec.feed(wire.encode(msg))
+    assert dec.bad == 0 and len(out) == 1
+    return out[0]
+
+
+def test_a_target_keeps_its_angles_as_float32_and_its_tag_to_the_microsecond():
+    q = np.array([0.1, -0.2, 0.3, 0.4, -0.5, 0.6])
+    got = _roundtrip(wire.Target(123.456789123, q))
+    assert got.tag == pytest.approx(123.456789, abs=1e-9) and np.abs(got.q - q).max() < 3e-8  # float32 at 0.6 rad
+
+
+def test_a_status_round_trips_with_its_nans_text_and_flags():
+    st = _status()
+    got = _roundtrip(wire.StatusMsg(65535, st, 0xDEADBEEF, 0x12345678))
+    assert (got.seq, got.fw, got.cfg) == (65535, 0xDEADBEEF, 0x12345678)
+    g = got.status
+    assert (g.state, g.drives, g.fault, g.clearable) == (st.state, st.drives, st.fault, True)
+    assert np.isnan(g.t[2]) and np.isnan(g.q[2]) and np.allclose(g.t[[0, 1, 3]], st.t[[0, 1, 3]], atol=1e-6)
+    assert np.abs(g.q - st.q)[[0, 1, 3, 4, 5]].max() < 3e-8 and g.now == pytest.approx(st.now, abs=1e-6) and g.off == pytest.approx(-3.25)
+    none = _roundtrip(wire.StatusMsg(1, _status(now=math.nan, off=math.nan, fault=None, clearable=False))).status
+    assert math.isnan(none.now) and math.isnan(none.off) and none.fault is None and not none.clearable
+
+
+def test_power_config_and_reply_round_trip():
+    for action in wire.ACTIONS:
+        assert _roundtrip(wire.PowerCmd(7, action)) == wire.PowerCmd(7, action)
+    cfg = wire.ConfigCmd(9, (3, 1, 2, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, -3, 5, 0, 1, 40))
+    assert _roundtrip(cfg) == cfg and cfg.crc == wire.config_crc(cfg.addr, cfg.sign, cfg.turns) != IDENTITY.config().crc
+    assert _roundtrip(wire.Reply(3, False, "enable: legs [2] are tripped (0x3E): Clear first")) == wire.Reply(3, False, "enable: legs [2] are tripped (0x3E): Clear first")
+    assert _roundtrip(wire.Reply(4, True)) == wire.Reply(4, True, "")
+
+
+def test_what_cannot_be_on_the_wire_is_refused_not_truncated():
+    with pytest.raises(wire.WireError):
+        wire.encode(wire.PowerCmd(1, "explode"))
+    with pytest.raises(wire.WireError):
+        wire.encode(wire.ConfigCmd(1, (1, 2, 3, 4, 5, 300), (1,) * 6, (0,) * 6))
+    with pytest.raises(wire.WireError):
+        wire.encode(wire.StatusMsg(1, _status(state="levitating")))
+
+
+def test_cobs_round_trips_every_awkward_length_and_zeros():
+    rng = random.Random(1)
+    for n in [0, 1, 2, 253, 254, 255, 256, 508, 509, 600]:
+        for _ in range(5):
+            data = bytes(rng.choice([0, 0, 1, 255]) if rng.random() < 0.5 else rng.randrange(256) for _ in range(n))
+            enc = wire.cobs_encode(data)
+            assert 0 not in enc and wire.cobs_decode(enc) == data
+        data = bytes(range(1, 256)) * 2 if n else b""
+        assert wire.cobs_decode(wire.cobs_encode(data)) == data
+
+
+def test_a_stream_split_anywhere_gives_the_same_frames():
+    msgs = [wire.Target(i * 1.25e-3, np.full(6, 0.01 * i)) for i in range(20)] + [wire.StatusMsg(1, _status(), 5, 6), wire.PowerCmd(1, "stop")]
+    blob = b"".join(wire.encode(m) for m in msgs)
+    whole = wire.Decoder().feed(blob)
+    for cut in (1, 2, 3, 7, 50, len(blob) - 1):
+        dec, got = wire.Decoder(), []
+        got += dec.feed(blob[:cut]) + dec.feed(blob[cut:])
+        assert len(got) == len(whole) == len(msgs) and dec.bad == 0
+    one_by_one = wire.Decoder()
+    assert sum(len(one_by_one.feed(bytes([b]))) for b in blob) == len(msgs)
+
+
+def test_a_corrupt_or_foreign_stream_costs_frames_never_a_wrong_message():
+    rng = random.Random(2)
+    good = [wire.Target(i * 1e-3, np.full(6, 0.001 * i)) for i in range(400)]
+    clean = b"".join(wire.encode(m) for m in good)
+    sent = {(m.tag, tuple(m.q)) for m in wire.Decoder().feed(clean)}
+    blob = bytearray(clean)
+    for _ in range(60):  # flip bits anywhere
+        blob[rng.randrange(len(blob))] ^= 1 << rng.randrange(8)
+    dec = wire.Decoder()
+    out = dec.feed(b"\x13\x37\x00junk" + bytes(blob))  # joined mid-way, too
+    assert all((m.tag, tuple(m.q)) in sent for m in out)  # what gets through is what was sent, bit for bit
+    assert dec.bad > 0 and len(out) > 300
+    assert wire.Decoder().feed(bytes(rng.randrange(256) for _ in range(5000))) == []  # noise: nothing, no exception
+
+
+def test_pure_noise_without_a_delimiter_is_dropped_not_buffered_forever():
+    dec = wire.Decoder()
+    assert dec.feed(b"\x01" * 3000) == [] and len(dec.buf) < 2 * wire.MAX_FRAME and dec.bad == 1
+
+
+def test_the_codecs_names_are_the_firmwares():
+    from host.firmware import STATES
+    assert wire.STATES == STATES
+    assert set(wire.DRIVES) == {"on", "off", "tripped", "clearing"}
+    from host.fwpower import Power
+    assert "explode" not in wire.ACTIONS and set(wire.ACTIONS) == {"enable", "release", "stop", "clear"}
+    assert Power  # (the actions are fwpower's own: its docstring lists these four)
