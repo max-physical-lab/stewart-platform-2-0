@@ -6,6 +6,7 @@
 
 - **強健化（§4.7，`claude/rally-robust`）**：濾波器知道自己送出的旋轉（Magnus 進模型、白加速度雜訊 200 → 20 mm/s^1.5、機動偵測、撞牆 snap）、從幀本身學像素雜訊、從發球的自由落體讀相機座傾角（過 3σ 閘才用）、逐擊學落點偏置。壓力臂（held-out 機台照抽、只覆寫一個量，24 回合 × 60 擊配對）合計失敗 **29/144 → 1/144**：2 px 20/24 → 0/24（下一次接觸 rms 53 → 13 mm）、相機座 0.5°／1° 4/24、5/24 → 0/24、1/24（30／42 → 10／10 mm）、牆方位 5° rms 49 → 14 mm；驅動器違規 0。主結果（同 §4.1 的 held-out、`--planner model`、seed 2000–2049 × 300 擊，e7ea968e）**48/50**（前 49/50；Fisher p = 1，50 回合分不出來），下一次接觸 rms **17.6 → 5.9 mm**，驅動器違規 0，tick p99 中位 301 → 534 µs（2 回合 > 1.25 ms，前 4）。 校準需求因此放寬為：**像素雜訊 ≤ 2 px**（主機自己量）、**相機座轉角 ≤ ~1°**、**牆方位 ≤ 5°**（主機學落點偏置）；以下各節保留原量測作對照。
 - **合併後修正（§4.8，`claude/rally-fix`）**：held-out 的兩個 off-plate 失敗的根因是 **snap 把雜訊幀當成撞牆**（單幀沿法向 3σ，每 ~700 幀一次；假轉向提早 18–41 ms，造出該回合最差的一擊，tick 與 model 都有，計畫年齡兩者相同、不是因素）：snap 改成 Wald 序貫檢定的假設、weigh／NIS 在彈跳後不再停 6 幀；第二個機制是 **NIS 把單一離群幀當機動**（P × 10 → 計畫時 vz 誤差 +152 mm/s），改成第一次超過只降該幀權重、連續第二次才放大 P。學習器補上模型檢查與穩健更新（傾角：χ²／v0／|ρ|／Magnus 有界、每次發球重讀並穩健融合；落點偏置：散佈閘、階躍重新取得、上限與 anti-windup），tick 上的中位數快取、發球重擬合不再重量（發球幀 p99 1728 → 429 µs），學習器的例外不再能殺 tick。held-out（同 §4.1，50 × 300，66153e49）**50/50**（main 重跑 50/50），下一次接觸 rms **5.79 → 5.39 mm**（配對 −0.39 [−0.60, −0.22]），p99.9 39 → 28 mm；rally 擊的來球 \|vz\| > 100 mm/s **5 → 1**（最大 267 → 100）；驅動器違規 0；tick p99 每回合中位 472 → 400 µs。五個壓力臂 0/24 → 0/24，只有 2 px 臂一回合在第 10 擊驅動器飽和 22 ms（規劃器從低軌道一擊拉回標稱，見 §4.8）。
+- **合併後審查的第二輪（§4.9，`claude/rally-tilt`）**：傾角學習器讀不到「拿在手上再放開」的發球（保持的幀從第一次看到就進緩衝，`rise` 檢查把整段當上拋拒掉；保持 ≥ 0.8 s 緩衝被保持幀塞滿）。改成滑動窗＋在窗裡找落下的起點，擬合只用起點之後：合成落下保持 0.3／1／3 s 的讀數 0/20 → 20/20；`--hold` 的壓力臂（相機座 1°，保持 1 s）讀到傾角的回合 0/24 → 24/24，下一次接觸 rms 20.2 → 9.8 mm（配對 −10.4 [−16.5, −5.3]），失敗 6 → 3。融合改 O(n)（發球幀 p99 1483／1895 µs → 665／576 µs）、失敗的重擬合留下上一個好讀數、faults 進 live frame。held-out 50/50（rms 5.39 → 5.51，配對 +0.11 [−0.09, +0.48]，分不開），不保持的壓力臂不變。**開放**：保持的球讓濾波器把「靜止」當「落下」，第一擊失準（保持 3 s 時 4/24 `dead`，前後相同的 seed），與傾角無關（§4.9 末）。
 - **主結果（held-out，live 時序）**：牆距板心 D 0.30 m、瞄準高度 H 0.8 m（§3），出貨設定（`--planner model`＝live host 的 tick 外規劃時序、plan_delay 40 ms、水平從發球學、牆位與 e_w 每擊學），**沒看過的 seed 2000–2049**、50 回合 × 上限 300 擊，機台隨機化含新加的牆位（±5 mm、±1°）與校準誤差（編碼器零點、pose 0 高度、相機座、J0），每擊都過 Catch 的驅動器 gate：**49/50 打到上限**；以回合為單位，P(300 擊內失敗) 的 95 % 上界 **9.1 %**（Clopper–Pearson；0/50 時就是 ~6 %——50 回合能說的就這麼多）；每擊失敗率 λ 6.7×10⁻⁵（次要數字；95 % 上界 2.0×10⁻⁴）。驅動器違規 0／14 932 擊；每擊最大跟隨誤差 p50 27.3°、max 41.0°（23° 以上最長 29 ms／100），最長飽和 14.8 ms／20；tick 執行緒 p99 每回合中位 301 µs，46/50 回合 < 0.85 ms，4 回合 1.3–3.0 ms（felix 同跑 4 回合時，§4.3）（預算 1.25 ms；Return 388 µs）。
 - **舊的「15 000 擊 0 失敗」要怎麼讀**：那是 `--planner tick`（規劃在幀的呼叫裡做完，只模擬 plan_delay，不是 tick 外）、seed 0–49（之後被拿來診斷失敗，不是 held-out）、只看驅動器跳脫（模擬的 0x9D 在 129° 持續 0.202 s，46° 的峰值永遠不會觸發）。補上 Catch 的 `limits()` 重量那 50 回合：**15 000 擊 0 違規**（§4.6），所以那個數字在驅動器上站得住；但在 live 時序、300 擊長度、牆位誤差下它不成立——第一次 held-out（seed 1000 系列）11 回合 9 個在 0–285 擊失敗，原因見下兩點。
 - **兩個在 300 擊、live 時序下才出現的缺陷，已修**：①板的路徑從不重來，每擊多 ~20 段，plan 呼叫在 tick 執行緒上的 pickle 隨擊數線性變大（250–300 擊時 tick p99 2.7–3.3 ms、規劃晚到 84–484 次），在 ~250 擊時打出 wall miss；現在每擊只留 2 s 歷史（`_trim`）：同 12 個 seed 8/12 → 12/12、tick p99 → 0.2 ms、晚到 ≤ 1。②牆位誤差：主機原本完全相信 setup 量的牆（牆偏 10 mm：8 回合 5 個 30 擊內失敗，下一次接觸 rms 57 mm）；主機現在每次撞牆從來球與往回飛的出球交點量牆面（`host/wallearn.py`），10 mm 偏差幾擊內收斂到 ±1 mm，5 mm 偏差 0/8 失敗。
@@ -344,6 +345,55 @@ held-out 的每回合 tick p99 見下表。
 
 **沒做／留下的**：⓪規劃器在軌道高度間一擊切換時不檢查驅動器飽和時間（2 px 臂 seed 2008：低軌 → 標稱，22 ms > 20 ms）；應把 drives 的飽和模型放進規劃排序或限制每擊的軌道變化——屬規劃器，不在本次學習器範圍。①計畫年齡 ~110 ms（最後幾次精修 reach 失敗）：兩種時序相同、不是尾巴的原因，沒動；它讓最準的近距幀（深度 σ 4 mm＠< 0.4 m，對 30 mm＠0.9 m）用不上，來球 vz 在最後一幀 rms 13 mm/s 對計畫時 20 mm/s——是下一個可挖的槓桿。②發球那擊的來球估測仍有 −100…−129 mm/s 的（3／50，前後一樣：幀雜訊尚未學會）。③主機看不到驅動器飽和本身（每擊跟隨誤差 p50 27°，飽和是常態），anti-windup 只認 IK 到不了（`host.unreachable`）與上限。
 
+### 4.9 合併後審查（ed91425d）的修正（`claude/rally-tilt`）
+
+| 審查項 | 修法 |
+|---|---|
+| **block**：拿在手上再放開的發球讀不到傾角——保持的幀從第一次看到就進緩衝，held = 12／36 都是 `rise`，保持 ≥ 0.8 s 緩衝被保持幀塞滿、落下從沒進來 | `host/tiltlearn.py`：緩衝改**滑動窗**（N_MAX 96，滿了又沒有落下就丟最舊 24 幀），每次重擬合先找**落下的起點**（`_onset`：垂直座標 z 對「靜止、之後 ½G·τ²」的加權最小平方，每個候選起點一次、權重用該幀 R 的 zz 項；比「從沒落下」好 ONSET_CHI2 = 30 才算；O(k·J) 17 µs），擬合只用起點之後（再縮 MARGIN = 1 幀），窗內沒有落下＝這次沒有讀數、也不是錯誤；落下確認後窗不再滑（滿了只丟起點之前的保持幀，一次保持 3 s 的發球落下仍有最多 96 幀可用）。`rise` 檢查保留（上拋仍拒） |
+| perf：`fuse` 留一法 O(n²)，9 個乾淨讀數 387 µs、雙峰群 1.37 ms（加 `camtilt.fit` n = 96 的 251 µs，後段 session 0.7–1.7 ms，預算 1.25 ms） | `fuse` 向量化、O(n)：每個讀數的資訊矩陣算一次（2×2 閉式反矩陣，非正行列式＝`ValueError`＝fault），留一 ＝ 總資訊減去它的；8 個讀數 52 µs。擬合不再吃整個 96 幀窗（只吃落下起點之後，一次發球 ~40 幀：203 µs） |
+| nit：發球的 key `resets` 只在 seed 時變，掉球後重新放的球接在舊發球的緩衝後 | 先驗證主張：`Flight.reset()` 本身就 `resets += 1`（掉球 > `lost` 0.25 s 後的第一幀進 `_apply_point` → `reset()`），測試 `test_a_ball_lost_and_dropped_again_is_a_second_serve` 走完整的 `WallFlight`，**舊程式也通過**——所以不是真缺陷。仍加了一道防線：同 key 但幀間隔 > GAP（0.1 s）也結束這次發球（`tl.frame` 自己的時間連續性，與濾波器的 key 無關；滑動窗也需要） |
+| nit：最新一次重擬合失敗就 `read = None`，好讀數丟了、融合值亂跳 | 失敗只計 `why`、保留上一個通過的讀數（`frame` 的回傳＝讀數是否真的換了，不是「重擬合過」；`_learn_tilt` 因此少算融合） |
+| nit：真的撞歪安裝座後的恢復沒寫 | 寫進 `tiltlearn.py` 檔頭：READS = 8 次發球的窗，新讀數佔多數（~4 次發球）前舊平均還在、新讀數是留一離群，期間靠落點偏置學習（`Aim` 階躍重新取得）撐著 |
+| nit：`walladapt.py` | SPRT 的 `inv`／`solve`（`_snap`）一律進 `try`，失敗＝丟掉假設、記 fault（同 NIS）；`WallFlight.set_tilt` 清 `_cand`（假設活在舊座標系）；NIS 提早 return（重設後的前 6 幀、雜訊未就緒、奇異）一律把 `over` 歸零；`_snap` 文件改成「估測沿法向**向外**移 \|v_n\|·dt」；**另加**：估測本幀自己穿過牆面時 `_cand` 作廢（採用會把這面牆算兩次） |
+| nit：faults 看不到 | `Faults(deque)` 帶 `total`（deque 只留 16 筆，一小時 session 一直 fault 看不出）；live frame `host.ret.rally.learn.faults`（累計）與 `tiltReads`、bench 的 `faults_n` |
+| 測試 | `tests/test_rally_tilt.py`（13 項）：保持 0／0.3／1／3 s 都有讀數且誤差在 4σ 內、一直拿在手上＝沒讀數沒 fault、保持後的上拋仍被拒、同 key 的間隙結束發球、失敗的重擬合留下上一個讀數、`fuse` 5 個讀數 2 個離群＝只剩好的那 3 個、與舊 O(n²) 逐項對照（200 組隨機）、`Faults` 計數、**WallFlight 端到端**（保持 + 落下 → `_learn_tilt` → `set_tilt` → `on_turn`，濾波器的傾角在自己的 σ 內）、掉球重放；`tests/test_rally_adapt.py`：SPRT 在 k ≥ SNAP_K 兩界都沒到就截斷、估測自己撞牆時待驗假設作廢、`_snap` 例外不拋、`over` 歸零、`set_tilt` 清假設 |
+
+**舊學習器 vs 新學習器**（合成的落下，1° 傾角，20 次發球，`tiltlearn_old` ＝ ed91425d）：保持 0 s 20/20 → 20/20；0.3 s **0/20**（319 次 `rise`）→ 20/20；1 s **0/20** → 20/20；3 s **0/20** → 20/20。
+
+**發球幀成本**（`WallFlight.frame`，adapt／lift／noise／tilt_learn 全開，`reads` 滿 8 筆，12 次發球 × 45 幀，oscar load ~5，µs）：
+
+| | 一般幀 p50／p99／max | 學習器本身（`tl.frame` ＋ `tl.tilt`）p99 |
+|---|---|---|
+| 舊，乾淨讀數 | 90／1483／4297 | 1104 |
+| 舊，雙峰讀數（兩個離群） | 87／1895／2688 | 1731 |
+| **新**，乾淨讀數 | 92／**665**／1417 | 512 |
+| **新**，雙峰讀數 | 78／**576**／773 | 463 |
+| 新，保持 1 s 再放（乾淨／雙峰） | 75／445／755 ； 82／629／1224 | 327 ； 506 |
+
+單項：`fuse`（8 筆）52 µs、`tilt()` 62 µs、`_onset` 17 µs（k = 40）–32 µs（k = 90）、`camtilt.fit` 203 µs（n = 39）／291 µs（n = 88）、`check` 8 µs。p99 就是 4 幀一次的重擬合那一幀，還有 ~0.6 ms 的餘裕。
+
+**保持的發球，壓力臂**（`rally/bench.py --hold S`：球先釘在發球點 S 秒——`catching/trial.py` 的作法——再放開；tick、seed 2000–2023 × 60 擊；「前」＝ed91425d ＋只有 `--hold`（`c34519f9`），「後」＝本修正；felix）：
+
+| 臂 | 讀到傾角的回合：前 → 後 | 失敗：前 → 後 | 下一次接觸 rms mm：前 → 後 | 配對差 |
+|---|---|---|---|---|
+| 相機座 σ 0.5°，保持 1 s | 0/24 → 24/24 | 2 → 2 | 11.9 [9.0–15.1] → **7.6** [6.7–8.6] | −4.24 [−7.62, −1.25] |
+| 相機座 σ 1°，保持 1 s | 0/24 → 24/24 | 6 → 3 | 20.2 [15.3–24.9] → **9.8** [6.9–13.1] | −10.36 [−16.51, −5.31] |
+| 相機座 σ 1°，保持 3 s | 0/24 → 24/24 | 7 → 6 | 20.7 [15.4–25.7] → **11.1** [7.1–16.0] | −9.68 [−16.39, −4.37] |
+
+對照（不保持，同 seed，前＝main `_x5`）見下表；保持 1 s 的 base 臂（不轉的相機）1/24 失敗、rms 6.85（不保持 6.58）。
+
+**沒有退步**（`_y1`＝本修正，tick，seed 2000–2023 × 60 擊，前＝`_x5`）：
+
+| 臂 | 失敗：前 → 後 | 下一次接觸 rms mm：前 → 後 | 配對差 | 傾角在用的回合 |
+|---|---|---|---|---|
+| base（照抽） | 0/24 → 0/24 | 6.58 → 6.58（逐位元同） | 0 | 0 → 0 |
+| 相機座 σ 0.5° | 0/24 → 0/24 | 8.75 → 8.79 | +0.04 [−0.11, +0.22] | 9 → 9 |
+| 相機座 σ 1° | 0/24 → 0/24 | 8.74 → 8.88 | +0.14 [−0.24, +0.60] | 19 → 18 |
+
+**held-out**（§4.1 同設定：`--planner model`、seed 2000–2049 × 300 擊；前＝`_x5`〔66153e49，felix〕，後＝`_y1`〔本修正；a、b 在 oscar，與 `test:changed` 同時跑，c 在 felix〕）：**50/50**（前 50/50），下一次接觸 rms 5.39 [5.17, 5.63] → **5.51** [5.16, 5.93]（配對 +0.11 [−0.09, +0.48]，CI 含 0：分不開），p99／p99.9／max 13.2／27.7／49 → 14.2／29.4／54，rally 擊 \|vz\| > 100 mm/s 1 → 0，驅動器違規 0／0，faults 0。tick p99 每回合中位 400 → 516 µs（> 1.25 ms 的回合 1 → 2；max 1319 → 1545）：後者在滿載的 oscar 上跑（同時有別的 bench 與 test:changed），不是同機 A/B；學習器本身的成本改善見上表（乾淨讀數的一般幀 p99 1483 → 665 µs）。
+
+**開放的：保持的球會讓第一擊失準，與傾角無關**。保持 3 s 的臂前後都有 4 個 `dead`（seed 2004、2007、2014、2016，0 擊）、1 個 `wall miss`、1 個 `drive limit`，**同樣的 seed 前後一樣**（前多 seed 2019 的 `camera lost`）；不保持時 0。`hold_probe`（seed 2004，保持 3 s）：濾波器的模型有重力，靜止的球每一幀都在「違反模型」，估測的速度被拉到 vz ≈ −1000…−1400 mm/s（`inflated` 24、`deweighted` 39 次），放開時球真值 vz = −1、估測還是 −1333 mm/s、z 差 62 mm，已經排好的第一擊（`strike` 已存在）依這個錯的估測規劃；放開後 0.1 s 內估測的 vz 仍比真值快 300–460 mm/s。要修的是濾波器的「靜止」狀態（球一段時間不動就凍結／把速度釘 0，放開再恢復；`Flight.frozen`＋`expect hold` 是現成的機制，host/extfeed.py），屬濾波器，不在這次學習器範圍。實機若用手捧球再放（而非 sim 的 drop），這是下一個要修的。
+
 ## 5. 佔位值
 
 全部待實測（量法與它設定什麼：[`bringup.md`](bringup.md) §5.2）：
@@ -391,10 +441,14 @@ sh tools/lane.sh -m 1.6 1 uv run python -m rally.trace 2033 300 [--planner model
 sh tools/felix-run.sh -m 1.5 1 66153e49 'uv run python -m rally.bench -n 17 -j 1 --max-hits 300 --planner model --seed0 2000 --tag _x5_a' design/out/rally/bench_x5_a.json   # §4.8 held-out（_b：2017 起 17、_c：2034 起 16）
 sh tools/felix-run.sh -m 1.2 1 66153e49 'sh rally/arms.sh _x5 -n 24 -j 1 --seed0 2000 --max-hits 60 -- base px2 camd05 camd1 wa5' design/out/rally   # §4.8 壓力臂
 sh tools/lane.sh -m 1.2 1 uv run python -m rally.bench -n 48 -j 1 --seed0 2050 --max-hits 60 --over px=2 --tag _px2more_x5   # §4.8 2 px 加測
+#   §4.9：held-out 同 §4.8 的三行（ref 換成本修正、--tag _y1_a/b/c）；壓力臂 sh rally/arms.sh _y1 … -- base camd05 camd1；保持的發球（--hold 秒，ball 先釘在發球點）：
+sh tools/felix-run.sh -m 1.3 1 <ref> 'sh rally/arms.sh _y1h1 -n 24 -j 1 --seed0 2000 --max-hits 60 --hold 1 -- base camd05 camd1' design/out/rally   # 「前」＝ed91425d 加 --hold（c34519f9，tag _m0h1）
+sh tools/lane.sh -m 1.3 1 uv run pytest -q tests/test_rally_tilt.py tests/test_rally_robust.py tests/test_rally_adapt.py   # §4.9 的測試
 uv run python -m host.record tennis/rally --hits 36 && npm run serve   # 回放 /replay.html?run=tennis-rally（同 rally.record；36 擊 ~1 min）
 npm run serve                                                   # 即時：/control.html，Pitcher 選 tennis → Enable → Rally → Serve
 uv run pytest tests/test_rally_wall.py tests/test_rally_core.py tests/test_rally_offtick.py tests/test_rally_host.py \
-   tests/test_rally_wallmr.py tests/test_rally_learn.py tests/test_law_stamp.py tests/test_host_rally_live.py
+   tests/test_rally_wallmr.py tests/test_rally_learn.py tests/test_law_stamp.py tests/test_host_rally_live.py \
+   tests/test_rally_robust.py tests/test_rally_adapt.py tests/test_rally_tilt.py
 ```
 
 所有模擬堆疊的指令照 CLAUDE.md 包在 `sh tools/lane.sh`、`tools/run.sh` 或 `felix-run.sh`。`design/out/` 不進 git；bench JSON 帶 `rspec`（實際的 RallySpec）、`planner`、`gate`、`machine_err` 與 seed。

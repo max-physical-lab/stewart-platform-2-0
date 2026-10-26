@@ -251,6 +251,7 @@ def metrics(log: Log, xy: np.ndarray, catch: Catch, p: Plant, t0: float, target)
            "counts": {k: catch.stats[k] for k in getattr(catch, "COUNTS", ())},  # the mode's paths (catching/steer.py)
            "steer_off": catch.stats.get("steer_off"), "steer_off4": catch.stats.get("steer_off4"),  # (mm, pose) tilted > 1°, > 4°
            "plan_ms_max": 1e3 * max(catch.stats["plan_s"], default=0.0),
+           "plan_ms_p99": 1e3 * float(np.percentile(catch.stats["plan_s"], 99)) if catch.stats["plan_s"] else 0.0,
            "tick_us_p99": 1e6 * float(np.percentile(catch.stats["tick_s"], 99)),
            "tick_us_max": 1e6 * max(catch.stats["tick_s"]),
            **({"filter_us_p99": 1e6 * float(np.percentile(catch.stats["rl_tick_s"], 99)),  # FilteredCatch's own share of the tick: shield + drive filter

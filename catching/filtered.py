@@ -101,15 +101,21 @@ class FilteredCatch(SteerCatch):
         (the filter's x, v, the shield's scratch) is not touched."""
         warm_kernels(self.shield, self.slew)
 
-    def _pull_cap(self):
-        if not self.spec.pull_shield:
-            return None
+    def _shield(self) -> Shield:
+        """This mode's shield; the planner's worker has none of the tick thread's own: its build for the wait pose (`shield_for`)."""
         shield = self.__dict__.get("shield")
-        if shield is None:  # the planner's worker
+        if shield is None:
             wait = self.base.copy()
             wait[2] = self.spec.z_wait
             shield = shield_for(wait)
-        return shield.cap_any
+        return shield
+
+    def _pull_cap(self):
+        return self._shield().cap_any if self.spec.pull_shield else None
+
+    def _depth_cap(self):
+        """The heave's depth reads the shield's cap whether or not the pull-in does (g overstates it by up to 4.5°)."""
+        return self._shield().cap_any
 
     def _shadow(self, host):
         sh = self.shadow

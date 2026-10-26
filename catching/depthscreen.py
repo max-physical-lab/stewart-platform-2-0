@@ -19,10 +19,10 @@ from pathlib import Path
 
 import numpy as np
 
-from .steer import SteerCatch, T_HOME
+from .coheave import TOL
+from .steer import V_DES, SteerCatch, T_HOME
 from .steeraim import HOLD
 
-TOL = 0.25  # deg: need within this of the cap is not limited by it (the table's resolution)
 CLUSTER = 0.02  # s: aims at contacts this close are the same contact (the last call wins)
 _PATCHED = [False]
 
@@ -40,7 +40,7 @@ def _record(self, est0, path, cut, tc, u, v_rel, zc, early=False):
     U_in = self._u_in((self.flight.resets, est0["bounces"]))
     if T >= T_HOME:
         v_des = -p_c / T
-        v_des *= min(1.0, 300.0 / max(float(np.linalg.norm(v_des)), 1e-9))
+        v_des *= min(1.0, V_DES / max(float(np.linalg.norm(v_des)), 1e-9))
         n = (v_des - v_l) / ((1 + e) * v_rel) - self.theta
     elif U_in is not None:
         n = -(1 + k) * U_in / ((1 + e) * v_rel) - self.theta

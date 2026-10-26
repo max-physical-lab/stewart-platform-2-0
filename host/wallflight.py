@@ -17,7 +17,6 @@ and face learning (host/wallearn.py).
 
 from __future__ import annotations
 
-from collections import deque
 from collections.abc import Callable
 
 import numpy as np
@@ -27,7 +26,7 @@ from catching.flight import lift_c
 
 from . import camtilt, flightkernel, wallkernel
 from .flight import SUB, Flight, FlightSpec
-from .tiltlearn import TiltLearn
+from .tiltlearn import Faults, TiltLearn
 from .walladapt import Adapt
 from .wallearn import Noise
 
@@ -51,7 +50,7 @@ class WallFlight(Adapt, Flight):
         self.tilt, self.tilt_learn = np.zeros(3), False  # the mount's turn (rad), learned from the serves:
         self.tl = TiltLearn(self.c, self.cl, np.radians(0.5))  # host/tiltlearn.py
         self._raw: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None  # the last frame's uncorrected point and its covariance's parts (`_measure`)
-        self.faults: deque = deque(maxlen=16)  # (t, error) of a learner that raised on the tick thread (traced)
+        self.faults = Faults()  # (t, error) of a learner that raised on the tick thread (traced; `total` counts every one)
         self.tl.faults = self.faults
         self.on_turn: Callable[[np.ndarray], None] | None = None  # called with the rotation a new tilt puts on what was measured before it
         self.noise: Noise | None = None  # the frames' noise learned (host/wallearn.py Noise; None: FlightSpec's px, d_px)
@@ -199,6 +198,7 @@ class WallFlight(Adapt, Flight):
             return
         Rd = camtilt.rot(-(new - self.tilt))
         self.tilt = new
+        self._cand = None  # (a bounce on trial lives in the frame the state was in: dropped; `_snap` proposes it again)
         if self.x is not None:
             e = self.cam.eye
             self.x = np.concatenate([e + Rd @ (self.x[:3] - e), Rd @ self.x[3:]])
