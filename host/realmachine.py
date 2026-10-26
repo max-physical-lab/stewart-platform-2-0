@@ -1,6 +1,7 @@
 """The real G474 behind host/machine.py's `Machine`: the same three calls the simulator answers, over a byte pipe.
 
-    send(q, t)     one TARGET frame (host/wire.py): six crank angles and the host's tick time t, written at once
+    send(q, t)     one TARGET frame (host/wire.py): six crank angles and the host's tick time t, written at once (not while
+                   the link is down or its status stale: the host then extrapolates the last reads, which is not a pose to hold)
     status()       the newest STATUS the G474 sent, as the same `Status` SimMachine returns (its own clock's stamps;
                    host/clocksync.py maps them), or a fault one while the link is down
     power(action) a POWER frame, answered by the G474's REPLY: a refusal is the ValueError the simulator raises
@@ -128,8 +129,8 @@ class RealMachine:
         msg = self.msg
         if msg is not None and msg.status.state == "on" and (not np.isfinite(q).all() or np.abs(q).max() > Q_MAX):
             raise ValueError(f"crank angles {np.round(q, 3).tolist()} are not a pose (|q| > {Q_MAX} rad or not finite)")
-        if self.lost is not None or msg is None or msg.cfg != self.expect:
-            self.stats["dropped"] += 1
+        if self.lost is not None or msg is None or msg.cfg != self.expect or self.clock.now() - self.rx > self.link_timeout:
+            self.stats["dropped"] += 1  # (a stale status: the host's follow-the-encoders angles are extrapolated from reads that stopped)
             return
         try:
             self._write(wire.Target(self.clock.now() if t is None else t, q))
