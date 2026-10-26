@@ -152,7 +152,9 @@ def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits,
                     limit = dv
                 hits.append({"t": p.t - t0, "lat": float(lw @ (w - cam.center)), "dz": float(w[2] - aim_z),
                              "sigma_L": None if last is None else last.sigma_L,
-                             "kind": getattr(last, "kind", "rally"), "next": None, "drive": dv, "est": est})
+                             "kind": getattr(last, "kind", "rally"), "next": None, "drive": dv, "est": est,
+                             "plan": None if last is None else {"tf": last.tf, "u": last.u, "theta": last.theta,
+                                                                "use": last.use}})
                 est = None
             since_contact = False
         vn_prev = vn
@@ -177,7 +179,7 @@ def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits,
     out = {"hits": len(hits) - int(limit is not None and limit is not tail), "end": end,
            "limit": None if limit is None else limit["violated"], "limit_hit": limit, "limit_tail": limit is tail,
            "violations": viol + int(limit is tail), "tail_drive": tail, "t": p.t - t0, "per_hit": hits,
-           "fallback_plans": rally.stats["fallback"], "dribbles": rally.stats["dribbles"],
+           "fallback_plans": rally.stats["fallback"], "dribbles": rally.stats["dribbles"], "locked": rally.stats.get("locked", 0),
            "phantom": rally.stats.get("phantom", 0), "unseeded": rally.stats.get("unseeded", 0),
            "plans": rally.stats["plans"], "failed": rally.stats["failed"], "binding": dict(rally.stats["binding"]),
            "ew_hat": rally.ew[0], "bias": None if rally.bias is None else rally.bias.b.tolist(),

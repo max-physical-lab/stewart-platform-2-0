@@ -18,6 +18,7 @@ import numpy as np
 
 from balance.ball import Ball
 from returning.plan import DT_C, HORIZON, Planner
+from returning.plan import LIMITS
 from returning.solve import SIGMAS, Sigmas
 from returning.strike import Law
 
@@ -26,6 +27,8 @@ from .orbit import Setup, orbit
 
 SPAN, NT = 0.12, 7  # the flight times: the nominal's × (1 ± SPAN), NT of them
 TF_COST = 200.0  # mm of σ_L per s of tf off the nominal, in the ranking: σ_L ∝ tf would lower the orbit every hit
+SAT_A, SAT_U, SAT_R = -2.31, 2.81, 1.85  # log(sat_ms + 0.5) ≈ A + U·u (m/s) + R·rate usage: R² 0.72 (rally/hitstats.py)
+SAT_FREE, SAT_COST, SAT_MS = 4.0, 100.0, 20.0  # ms of expected saturation that costs nothing; mm per SAT_MS past it; the gate
 
 
 class RallyPlanner(Planner):
@@ -33,6 +36,7 @@ class RallyPlanner(Planner):
                  wait: tuple[float, float, float] = (0.0, 0.0, 0.0), sig: Sigmas = SIGMAS, ew: float = solve.SIGMA_EW):
         super().__init__(ball, law, np.zeros(3), center, top, radius, wait, sig)
         self.setup, self.ew = setup, ew
+        self.sat_cost, self.sat_free = SAT_COST, SAT_FREE  # (the host's RallySpec.sat_cost, .sat_free)
         top0 = self.z_b + top
         self.T = setup.contact(center, top0, ball)
         self.W = nbwall.wall_params(setup.wall, center, ball)
@@ -75,6 +79,16 @@ class RallyPlanner(Planner):
         return solve.sigma(C * 1e-3, vin, win, a, b, u, v1, tf, self.law, self.ball, self.W,
                            self.sig, self.ew) + TF_COST * np.abs(tf - self.nominal["tf"])
 
+    def sat_ms(self, u, rate) -> np.ndarray:
+        """ms: the longest drive saturation a strike at u (mm/s) with crank-rate usage `rate` is expected to cause
+        (the fit of log(sat + 0.5) on u and rate over 1980 hits of the 2 px arm, docs/rally.md §4.10; mean, the tail is ~3×)."""
+        return np.exp(SAT_A + SAT_U * np.abs(u) * 1e-3 + SAT_R * np.minimum(rate, 1.5)) - 0.5
+
+    def _risk(self, u, R) -> np.ndarray:
+        """mm: SAT_COST per SAT_MS of expected saturation past SAT_FREE (the ranking would take a strike at 96 % of the
+        crank-rate and acceleration limits for 4.6 mm of σ_L; the drives saturate 22 ms there, the gate is 20)."""
+        return self.sat_cost * np.maximum(self.sat_ms(u, R[..., LIMITS.index("rate")]) - self.sat_free, 0.0) / SAT_MS
+
     def _exact(self, C, tf, Vin, Win) -> tuple[dict, np.ndarray, np.ndarray]:
         return solve.exact(C[None] * 1e-3, self.T * 1e-3, np.array([tf]), Vin[None] * 1e-3, Win[None],
                            self.ball, self.law, self.W)
@@ -106,3 +120,6 @@ class Dribble(RallyPlanner):
 
     def _spread1(self, C, Vin, a, b, u, v1, w1, tf, Win) -> float:
         return Planner._spread1(self, C, Vin, a, b, u, v1, w1, tf, Win)
+
+    def _risk(self, u, R) -> float:
+        return 0.0  # (a soft hit up: nothing to save)
