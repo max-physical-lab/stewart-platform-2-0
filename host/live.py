@@ -28,6 +28,7 @@ from dataclasses import replace
 import numpy as np
 
 from balance.ball import BALLS
+from balance.camera import Camera
 from balance.control import ControlSpec
 from balance.estimator import KFSpec
 from balance.plant import Plant
@@ -58,6 +59,15 @@ class Live(Built):
     rate, spec, max_k = RATE, SPEC, MAX_K
     kf = KF  # the Balance filter's
     belief = "lagged"  # the host's plate-pose belief (host/host.py BELIEFS); host/limits.py --belief sets it for a ladder
+    camera = "sim"  # where frames come from (vision/cli.py): "sim" the simulated Sensor, else usb:<index> | video:<file>
+
+    def _vision(self, p: Plant):
+        """The real camera's VisionSensor on the plant's clock; one for the session (a rebuilt machine keeps the device open)."""
+        from vision import cli
+
+        have = getattr(self, "sensor", None)
+        return have if have is not None and not isinstance(have, Sensor) else cli.sensor(self.camera, Camera(p.rig),
+                                                                                         clock=lambda: getattr(self, "plant", p).t)
 
     def __init__(self, rig: dict, emit, ball: str = "golf", powered: bool = False, seed=None,
                  background: bool = False):
@@ -101,6 +111,8 @@ class Live(Built):
         if self.thread.is_alive():
             self.thread.join()
         self.certifier.close()
+        if (cam := getattr(self, "sensor", None)) is not None and hasattr(cam, "stop"):
+            cam.stop()  # a real camera's thread (vision/sensor.py)
         if self.safety is not None:
             self.safety.wall.close()  # the wall's child process (host/wallgate.py)
 
@@ -169,7 +181,7 @@ class Live(Built):
             fw = {"cal": cal}
         machine, link = wired(p, tim, self.rng, **fw)  # the PC's tick and USB as on the real machine
         host = Host(p.rig, RATE, type(self).belief)
-        sensor = Sensor.drawn(p, self.rng)  # its own clock and noise, drawn as the machine's are
+        sensor = Sensor.drawn(p, self.rng) if self.camera == "sim" else self._vision(p)  # its own clock and noise, drawn as the machine's are
         runner = Runner(host, machine, sensor, link=link)
         progress.step("motion models")
         motion = motion or Motion(p.rig, RATE)  # its models take a second: kept while the build is

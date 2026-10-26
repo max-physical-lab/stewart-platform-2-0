@@ -37,7 +37,7 @@ MAX_GAP = 0.06  # s: a ball last seen longer ago than this is searched for, not 
 class VisionSensor:
     def __init__(self, source: Source, cam: Camera, detector: Detector | None = None, clock: Callable[[], float] | None = None,
                  stamp_lag: float = 0.0, queue_max: int = 16, decoys: Callable[[float], np.ndarray | None] | None = None,
-                 keep: int = 0, autostart: bool = True):
+                 keep: int = 0, autostart: bool = True, probe: Callable[[np.ndarray, Frame, Grab], None] | None = None):
         """clock: the host's (s); None: the source's own. decoys(t) -> (k × 3) markers' (u, v, d px) where the host believes
         the plate was at t (vision/markers.py). keep: how many (Frame, Detection) pairs `log` holds, for tools."""
         self.source, self.cam, self.clock, self.stamp_lag, self.decoys = source, cam, clock, stamp_lag, decoys
@@ -47,11 +47,12 @@ class VisionSensor:
         self.stop_flag, self.ended = threading.Event(), threading.Event()
         self.error: BaseException | None = None
         self.log: deque[tuple[Frame, Detection | None]] = deque(maxlen=keep or 1)
-        self.keep = keep
+        self.keep, self.probe = keep, probe  # probe(gray, frame, grab): called on the thread per frame (vision/latency.py reads the LED from it)
         self.stamp = "none"
         self.offset: float | None = None  # host clock − source clock, set at the first frame
         self.last_t = -np.inf
         self.last_cap: float | None = None
+        self.last_image: np.ndarray | None = None  # the newest gray frame (a reference: tools draw on it)
         self.hist: deque[tuple[float, float, float, float]] = deque(maxlen=2)  # (t, u, v, d) of the last detections
         self.n = dict(frames=0, found=0, acquire=0, track=0, dropped_queue=0, dropped_driver=0, late=0)
         self.ms: deque[float] = deque(maxlen=1000)  # detection wall ms
@@ -140,7 +141,7 @@ class VisionSensor:
                 self.n["dropped_driver"] += max(int(round(dt / float(np.median(self.period)))) - 1, 1)
         self.last_cap = t_src
         t0 = time.perf_counter()
-        gray = g.image if g.image.ndim == 2 else cv2.cvtColor(g.image, cv2.COLOR_BGR2GRAY)
+        gray = self.last_image = g.image if g.image.ndim == 2 else cv2.cvtColor(g.image, cv2.COLOR_BGR2GRAY)
         dec = self.decoys(t) if self.decoys is not None else None
         det = self.detector.detect(gray, self._prior(t), dec)
         self.ms.append((time.perf_counter() - t0) * 1e3)
@@ -149,6 +150,8 @@ class VisionSensor:
         self.last_t = t
         f = Frame(t, ready, None if det is None else det.px, NO_TRUTH, d_px=None if det is None else det.d_px)
         self.n["frames"] += 1
+        if self.probe is not None:
+            self.probe(gray, f, g)
         self.lat.append(ready - t)
         if det is not None:
             self.n["found"] += 1

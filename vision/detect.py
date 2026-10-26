@@ -55,6 +55,7 @@ class Detection:
     rms: float  # inliers' distance from the ellipse, px
     mode: str  # "track" | "acquire"
     polarity: str
+    angle: float = 0.0  # deg: the major axis's direction in the image (OpenCV: x right, y down)
 
 
 def _odd(n: float) -> int:
@@ -88,14 +89,14 @@ class Detector:
                     return det
         best: Detection | None = None
         for pol in pols:
-            for cx, cy, d in self._seeds(gray, pol):
+            for cx, cy, d in self._seeds(gray, pol, decoys):
                 det = self._refine(gray, cx, cy, d, pol, "acquire", 0.5)
                 if det is not None and det.conf >= self.spec.min_conf and not _decoy(det, decoys) \
                         and (best is None or det.conf > best.conf):
                     best = det
         return best
 
-    def _seeds(self, gray: np.ndarray, pol: str) -> list[tuple[float, float, float]]:
+    def _seeds(self, gray: np.ndarray, pol: str, decoys: np.ndarray | None = None) -> list[tuple[float, float, float]]:
         """(x, y, d) in OpenCV pixels of round ball-sized blobs, roundest and biggest first."""
         s, sp = self.spec.scale, self.spec
         small = cv2.resize(gray, None, fx=1 / s, fy=1 / s, interpolation=cv2.INTER_AREA) if s > 1 else gray
@@ -104,6 +105,8 @@ class Detector:
         med = float(np.median(th))
         sig = 1.4826 * float(np.median(np.abs(th - med)))
         mask = (th > max(med + sp.k_sigma * max(sig, 0.5), 0.5 * sp.min_contrast)).astype(np.uint8)
+        for u, v, dd in (decoys if decoys is not None else ()):  # known non-balls cut out first: a marker touching a ball must not join it
+            cv2.circle(mask, (int((u - 0.5) / s), int((v - 0.5) / s)), int(0.55 * dd / s) + 1, 0, -1)
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
         n, _, st, cen = cv2.connectedComponentsWithStats(mask, connectivity=8)
         out = []
@@ -169,4 +172,4 @@ class Detector:
         px = ctr
         if self.f is not None and self.c0 is not None:
             px = np.array(ellipse.center_of((ctr[0], ctr[1], ea, eb, phi), self.f, *self.c0))
-        return Detection(px, d_fit, conf, ctr, (2 * ea, d_fit), int(keep.sum()), int(inside.sum()), snr, rms, mode, pol)
+        return Detection(px, d_fit, conf, ctr, (2 * ea, d_fit), int(keep.sum()), int(inside.sum()), snr, rms, mode, pol, float(np.degrees(phi)))

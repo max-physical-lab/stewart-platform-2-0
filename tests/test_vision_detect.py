@@ -1,0 +1,119 @@
+"""The ball detector on frames drawn from the camera model (vision/synth.py): accuracy against `Camera.project` /
+`Camera.diameter`, the sphere's-center-from-the-outline recovery, the printed markers, the glare, no ball."""
+
+import numpy as np
+import pytest
+
+from balance.kin import pose_rotation
+from vision import ellipse, markers, synth
+from vision.detect import Detector, DetectorSpec
+from vision.validate import Case, camera, scene
+
+
+@pytest.fixture(scope="module")
+def cam(rig_json):
+    return camera()
+
+
+def rim_ellipse(cam, R, c, r):
+    """The outline of the sphere exactly: the tangent cone's rim, through the lens, fitted (no image, no noise)."""
+    px = cam.project(c, R)
+    d = cam.ray_of(px)
+    dist = np.linalg.norm(c - cam.eye - cam._shift(d, R))
+    al = np.arcsin(r / dist)
+    e1 = np.cross(d, [0, 0, 1.0])
+    e1 /= np.linalg.norm(e1)
+    e2 = np.cross(d, e1)
+    rim = [np.cos(al) * d + np.sin(al) * (np.cos(t) * e1 + np.sin(t) * e2) for t in np.linspace(0, 2 * np.pi, 64, endpoint=False)]
+    return px, ellipse.fit(np.array([cam.pixel_of(v) for v in rim]))
+
+
+@pytest.mark.parametrize("xy,h", [((0, 0), 20), ((100, 0), 20), ((-90, 70), 20), ((60, 20), 1200), ((80, -60), 300)])
+def test_the_spheres_center_and_minor_axis_come_from_the_outline_exactly(cam, xy, h):
+    R, x = synth.level_plate(cam)
+    c = x + np.array([xy[0], xy[1], cam.plate_top + h])
+    px, e = rim_ellipse(cam, R, c, 20.0)
+    got = ellipse.center_of(e, cam.f, cam.w / 2, cam.h / 2)
+    assert np.hypot(*(np.array(got) - px)) < 0.01  # px
+    assert abs(2 * e[3] - cam.diameter(c, R, 20.0, px)) < 0.01
+    if xy == (100, 0):  # the ellipse's own center is 5.6 px off: what the cone inversion is for
+        assert np.hypot(*(np.array(e[:2]) - px)) > 4
+
+
+CASES = [Case((20.0, -10.0), 25.0), Case((-40.0, 30.0), 300.0), Case((60.0, 20.0), 1200.0), Case((100.0, 0.0), 20.0),
+         Case((-90.0, 70.0), 40.0), Case((-60.0, -60.0), 150.0), Case((70.0, 60.0), 600.0, (0, 0, 7, 6.0, -5.0, 10.0))]
+
+
+def detect_all(cam, im, spec=DetectorSpec(), decoys=False, cases=CASES, track=False, radius=20.0):
+    det = Detector(spec, cam.f, (cam.w / 2, cam.h / 2))
+    rng = np.random.default_rng(3)
+    out = []
+    for c in cases:
+        R, x, ball = scene(cam, c)
+        px, d = synth.truth(cam, R, ball, radius)
+        img = synth.render(cam, R, x, ball, radius, im, rng)
+        prior = (px[0] + 2, px[1] - 2, d * 1.03) if track else None
+        r = det.detect(img, prior, markers.decoys(cam, R, x) if decoys else None)
+        out.append((r, px, d))
+    return out
+
+
+def test_pixel_and_diameter_errors_are_a_fraction_of_the_filters_assumed_noise(cam):
+    res = detect_all(cam, synth.Imaging())
+    assert all(r is not None for r, _, _ in res)
+    err = np.array([r.px - px for r, px, _ in res])
+    derr = np.array([r.d_px - d for r, _, d in res])
+    assert np.abs(err).max() < 0.4  # px: the filters assume 0.6 rms (host/flight.py FlightSpec.px)
+    assert np.sqrt((err ** 2).mean()) < 0.2
+    assert -2.0 < derr.min() and derr.max() < 0.5  # the edge-fit bias: ≈ −1 px (docs/hardware/camera.md), no scatter beyond 0.4
+    assert all(r.conf > 0.7 for r, _, _ in res)
+
+
+def test_tracking_from_a_prior_agrees_with_acquiring(cam):
+    a = detect_all(cam, synth.Imaging(), cases=CASES[:4])
+    t = detect_all(cam, synth.Imaging(), cases=CASES[:4], track=True)
+    for (ra, _, _), (rt, _, _) in zip(a, t):
+        assert rt is not None and rt.mode == "track" and ra.mode == "acquire"
+        assert np.hypot(*(ra.px - rt.px)) < 0.3 and abs(ra.d_px - rt.d_px) < 0.5
+
+
+def test_a_ball_cut_by_printed_markers_is_still_found(cam):
+    on = [Case((float(a), float(b)), 20.0) for a, b in ((-80, 40), (0, 0), (40, -40), (80, 0))]  # centered on a marker
+    res = detect_all(cam, synth.Imaging(), cases=on)
+    assert all(r is not None and np.hypot(*(r.px - px)) < 0.8 for r, px, _ in res)  # ≤ 0.6 px measured (an ink dot over the limb)
+
+
+def test_a_dark_ball_needs_the_markers_as_decoys(cam):
+    im, spec = synth.Imaging(polarity="dark"), DetectorSpec(polarity="dark")
+    cs = CASES[:3]
+    blind = detect_all(cam, im, spec, cases=cs)
+    assert any(r is None or np.hypot(*(r.px - px)) > 5 for r, px, _ in blind)  # a printed dot is as round and as dark as it
+    told = detect_all(cam, im, spec, decoys=True, cases=cs)
+    assert all(r is not None and np.hypot(*(r.px - px)) < 0.5 for r, px, _ in told)
+
+
+def test_no_ball_is_no_detection_even_with_glare_and_markers(cam):
+    R, x = synth.level_plate(cam)
+    rng = np.random.default_rng(1)
+    far = np.array([5000.0, 5000.0, 5000.0])  # off the image: only background, glare, markers
+    img = synth.render(cam, R, x, far, 20.0, synth.Imaging(), rng)
+    assert Detector(DetectorSpec(), cam.f, (cam.w / 2, cam.h / 2)).detect(img) is None
+
+
+def test_noise_and_blur_degrade_gracefully(cam):
+    cs = CASES[1:3]
+    ok = detect_all(cam, synth.Imaging(read_noise=6.0, blur_px=1.0), cases=cs)
+    assert all(r is not None and np.hypot(*(r.px - px)) < 0.6 for r, px, _ in ok)
+    gone = detect_all(cam, synth.Imaging(read_noise=40.0), cases=cs)
+    assert all(r is None or r.conf < 0.9 for r, _, _ in gone)  # never a confident wrong answer
+    assert all(r is None or np.hypot(*(r.px - px)) < 3 for r, px, _ in gone)
+
+
+def test_the_pixel_convention_is_the_models(cam):
+    """pixel i covers [i, i+1): a ball at the optical center is detected at (w/2, h/2), not (w/2 − 0.5, h/2 − 0.5)."""
+    R = pose_rotation(0, 0, 0)
+    x = cam.center
+    c = x + R @ np.array([0.0, 0.0, cam.plate_top + 60.0])
+    img = synth.render(cam, R, x, c, 20.0, synth.Imaging(markers=False, glare=False), np.random.default_rng(0))
+    r = Detector(DetectorSpec(), cam.f, (cam.w / 2, cam.h / 2)).detect(img)
+    assert r is not None and np.hypot(*(r.px - [cam.w / 2, cam.h / 2])) < 0.15

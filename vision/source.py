@@ -1,7 +1,7 @@
 """Where frames come from: a USB (UVC) camera through OpenCV, or a recorded video, behind one interface.
 
 A `Source.read()` blocks for the next frame and returns a `Grab`: the image, when it reached us (`t_recv`, the source's
-clock, taken right after the driver handed the buffer over, before decoding) and, if the driver stamps its buffers, when
+clock, taken once the decoded buffer is in hand) and, if the driver stamps its buffers, when
 it was captured (`t_capture`, mapped onto the source's clock). Which one a Frame is stamped from is recorded
 (`stamp`: "driver" | "host"): V4L2 gives a usable buffer stamp, AVFoundation and DirectShow mostly zero (then the host
 receive time stands in, USB jitter and all: ±1–3 ms, docs/hardware/camera.md). Neither is the exposure: the difference
@@ -16,6 +16,7 @@ takes them, deterministic) or paced to a clock (`pace=`), the interface the live
 from __future__ import annotations
 
 import sys
+import threading
 import time
 from collections import deque
 from dataclasses import dataclass
@@ -81,7 +82,7 @@ class UsbSource(Source):
                  exposure_ms: float | None = None, clock: Callable[[], float] = time.monotonic):
         if fourcc not in FOURCC_OK:
             raise CameraError(f"fourcc {fourcc!r}: one of {sorted(FOURCC_OK)}")
-        self.clock, self.index, self.closed = clock, 0, False
+        self.clock, self.index, self.closed, self.lock = clock, 0, False, threading.Lock()
         self.cap = cv2.VideoCapture(index)
         if not self.cap.isOpened():
             raise CameraError(f"camera {index} did not open (in use, no permission, or not there)")
@@ -109,13 +110,14 @@ class UsbSource(Source):
         self.stamps, self.last_stamp = StampMap(), None
 
     def read(self) -> Grab | None:
-        if self.closed or not self.cap.grab():
-            return None
-        t = self.clock()
-        ok, img = self.cap.retrieve()
+        with self.lock:  # close() waits for a read in flight: releasing the device under it is a segfault
+            if self.closed or not self.cap.grab():
+                return None
+            ok, img = self.cap.retrieve()  # (the JPEG's decode, ~2–4 ms, is part of the way to the host)
+            t = self.clock()
+            ms = self.cap.get(cv2.CAP_PROP_POS_MSEC)
         if not ok or img is None:
             return None
-        ms = self.cap.get(cv2.CAP_PROP_POS_MSEC)
         stamp = ms / 1e3 if ms > 0 and (self.last_stamp is None or ms / 1e3 > self.last_stamp) else None
         if stamp is not None:
             self.last_stamp = stamp
@@ -124,7 +126,8 @@ class UsbSource(Source):
 
     def close(self) -> None:
         self.closed = True
-        self.cap.release()
+        with self.lock:
+            self.cap.release()
 
 
 class VideoSource(Source):
@@ -144,7 +147,7 @@ class VideoSource(Source):
         self.clock = clock or time.monotonic
         if self.virtual and self.t0 is None:
             self.t0 = 0.0
-        self.index, self.closed = 0, False
+        self.index, self.closed, self.lock = 0, False, threading.Lock()
         self.info = {"source": f"video:{path}", "size": (int(self.cap.get(cv2.CAP_PROP_FRAME_WIDTH)),
                                                          int(self.cap.get(cv2.CAP_PROP_FRAME_HEIGHT))), "fps": self.fps,
                      "frames": int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT)), "pace": pace}
@@ -153,12 +156,13 @@ class VideoSource(Source):
         return self.clock()
 
     def read(self) -> Grab | None:
-        if self.closed:
-            return None
-        ok, img = self.cap.read()
-        if not ok and self.loop:
-            self.cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+        with self.lock:
+            if self.closed:
+                return None
             ok, img = self.cap.read()
+            if not ok and self.loop:
+                self.cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+                ok, img = self.cap.read()
         if not ok or img is None:
             return None
         if self.t0 is None:
@@ -172,4 +176,5 @@ class VideoSource(Source):
 
     def close(self) -> None:
         self.closed = True
-        self.cap.release()
+        with self.lock:
+            self.cap.release()
