@@ -55,8 +55,8 @@ def summary(rows: dict[int, dict]) -> dict:
             "ends": {e: sum(r["end"] == e for r in R) for e in sorted({r["end"] for r in R}) if e not in CENSORED},
             "hits": sum(r["hits"] for r in R), "violations": len(bad) + sum(bool(r.get("limit_tail")) for r in R),
             "sat": [float(np.median(sat)), float(np.percentile(sat, 99)), float(sat.max())],
-            "over10": int((sat > 10).sum()), "over15": int((sat > 15).sum()), "u_max": float(u.max()), "u800": int((u >= 800).sum()),
-            "rpm_max": float(rpm.max()), "below": float((tf < NOM_TF * 0.99).mean()), "low": int((tf < NOM_TF * 0.89).sum()),
+            "over10": int((sat > 10).sum()), "over15": int((sat > 15).sum()), "u_max": float(u.max()) if u.size else np.nan, "u800": int((u >= 800).sum()),
+            "rpm_max": float(rpm.max()), "below": float((tf < NOM_TF * 0.99).mean()) if tf.size else np.nan, "low": int((tf < NOM_TF * 0.89).sum()),
             "rms": float(np.sqrt(np.mean(nxt ** 2))), "p99": float(np.percentile(nxt, 99)),
             "tick": float(np.median(tick)) if tick else None}
 
