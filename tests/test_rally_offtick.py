@@ -18,4 +18,13 @@ def test_proc_is_the_tick_bit_for_bit():
     assert np.array_equal(la["ball"], lb["ball"]) and np.array_equal(la["joints"], lb["joints"])
     assert a["ew_hat"] == b["ew_hat"] and a["kappa"] == b["kappa"]  # (learned the same, off the tick)
     assert b["late"] == 0 and b["stale"] == 0
-    assert a["locked"] == b["locked"]  # (the orbit lock, rally/plan.py: counted in the worker, sent back)
+
+
+def test_the_orbit_locks_counted_in_the_worker_come_back_the_same():
+    """host/rallier.py Rally._locks runs in the planner's worker off the tick; its count is sent back (COUNTS). Seed 7 of the
+    bench's 2 px arm locks once in 10 hits."""
+    from rally.bench import AZ, D, H, job
+    args = (7, {}, {}, 10, (D, H, AZ), "tick", True, True, {"px": 2.0}, 0.0)
+    a, b = job(args), job(args[:5] + ("proc",) + args[6:])
+    assert a["locked"] > 0 and a["locked"] == b["locked"], (a["locked"], b["locked"])
+    assert a["hits"] == b["hits"] and a["plans"] == b["plans"]
