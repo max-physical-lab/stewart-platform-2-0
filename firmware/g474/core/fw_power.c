@@ -17,24 +17,6 @@ static const char *const STATE[] = {"booting", "off", "enabling", "on", "stopped
 static const char *const ACTION[] = {"enable", "release", "stop", "clear"};
 #define ALL ((1u << FW_N) - 1)
 
-void fw_legs_str(char *out, size_t n, unsigned mask) {
-    size_t k = 0;
-    out[k++] = '[';
-    for (int i = 0; i < FW_N && k + 4 < n; i++)
-        if (mask >> i & 1) k += (size_t)snprintf(out + k, n - k, k > 1 ? ", %d" : "%d", i);
-    snprintf(out + k, n - k, "]");
-}
-
-void fw_say(fw_t *f, const char *why) { /* add a cause to the fault, once each (a dead drive's misses refire) */
-    if (!f->has_fault) {
-        snprintf(f->fault, sizeof f->fault, "%s", why);
-        f->has_fault = true;
-    } else if (!strstr(f->fault, why)) {
-        size_t n = strlen(f->fault);
-        snprintf(f->fault + n, sizeof f->fault - n, "; %s", why);
-    }
-}
-
 /* a power-up that is not a power cycle (watchdog, software, lockup): the drives may still be enabled and moving, so the
  * machine comes up in fault; Release (after the boot has found the origins) disables them, then Enable as usual */
 void fw_unsafe_reset(fw_t *f, const char *why) {

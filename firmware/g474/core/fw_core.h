@@ -86,7 +86,7 @@ typedef struct fw {
     fw_due due[FW_DUE_MAX];
     int ndue;
     int64_t dk;
-    char err[96];            /* why the last power() was refused */
+    char err[256];            /* why the last power() was refused */
     uint32_t f5_clipped, f5_sent, stray, bad_crc, bus_fault_n;
     double now;              /* the time of the call in progress */
 } fw_t;

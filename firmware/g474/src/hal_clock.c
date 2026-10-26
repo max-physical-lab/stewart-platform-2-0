@@ -1,0 +1,59 @@
+/* Clocks and the reset cause. System clock 170 MHz from the HSE through the PLL (range 1 boost); the FDCANs run
+ * straight from the HSE (a crystal, not the HSI's +-1 %: controller-g474 §4); USB from the HSI48 trimmed by the
+ * CRS against the host's SOF. */
+#include "hal_port.h"
+
+static void fail(void) {
+    __disable_irq();
+    for (;;) {
+    }
+}
+
+void hal_clock_init(void) {
+    if (HAL_PWREx_ControlVoltageScaling(PWR_REGULATOR_VOLTAGE_SCALE1_BOOST) != HAL_OK) fail();
+    RCC_OscInitTypeDef osc = {0};
+    osc.OscillatorType = RCC_OSCILLATORTYPE_HSE | RCC_OSCILLATORTYPE_HSI48;
+    osc.HSEState = RCC_HSE_ON;
+    osc.HSI48State = RCC_HSI48_ON;
+    osc.PLL.PLLState = RCC_PLL_ON;
+    osc.PLL.PLLSource = RCC_PLLSOURCE_HSE;
+    osc.PLL.PLLM = BOARD_PLL_M;
+    osc.PLL.PLLN = BOARD_PLL_N;
+    osc.PLL.PLLP = RCC_PLLP_DIV2;
+    osc.PLL.PLLQ = RCC_PLLQ_DIV2;
+    osc.PLL.PLLR = (BOARD_PLL_R == 2U) ? RCC_PLLR_DIV2 : RCC_PLLR_DIV4;
+    if (HAL_RCC_OscConfig(&osc) != HAL_OK) fail();
+    RCC_ClkInitTypeDef clk = {0};
+    clk.ClockType = RCC_CLOCKTYPE_HCLK | RCC_CLOCKTYPE_SYSCLK | RCC_CLOCKTYPE_PCLK1 | RCC_CLOCKTYPE_PCLK2;
+    clk.SYSCLKSource = RCC_SYSCLKSOURCE_PLLCLK;
+    clk.AHBCLKDivider = RCC_SYSCLK_DIV1;
+    clk.APB1CLKDivider = RCC_HCLK_DIV1;
+    clk.APB2CLKDivider = RCC_HCLK_DIV1;
+    if (HAL_RCC_ClockConfig(&clk, FLASH_LATENCY_8) != HAL_OK) fail();
+    RCC_PeriphCLKInitTypeDef per = {0};
+    per.PeriphClockSelection = RCC_PERIPHCLK_FDCAN | RCC_PERIPHCLK_USB;
+    per.FdcanClockSelection = RCC_FDCANCLKSOURCE_HSE;
+    per.UsbClockSelection = RCC_USBCLKSOURCE_HSI48;
+    if (HAL_RCCEx_PeriphCLKConfig(&per) != HAL_OK) fail();
+    __HAL_RCC_CRS_CLK_ENABLE();
+    RCC_CRSInitTypeDef crs = {0};
+    crs.Prescaler = RCC_CRS_SYNC_DIV1;
+    crs.Source = RCC_CRS_SYNC_SOURCE_USB;
+    crs.Polarity = RCC_CRS_SYNC_POLARITY_RISING;
+    crs.ReloadValue = __HAL_RCC_CRS_RELOADVALUE_CALCULATE(48000000UL, 1000UL);
+    crs.ErrorLimitValue = 34U;
+    crs.HSI48CalibrationValue = 32U;
+    HAL_RCCEx_CRSConfig(&crs);
+}
+
+/* why the chip came up (read once, then cleared). A watchdog, software or low-power-violation reset is not a power
+ * cycle: the drives may be enabled and moving (fw_app.h). A power-on, brown-out or NRST reset is not unsafe: the
+ * drives lost their supply or were never told anything. */
+fw_reset hal_reset_cause(void) {
+    uint32_t csr = RCC->CSR;
+    __HAL_RCC_CLEAR_RESET_FLAGS();
+    if (csr & (RCC_CSR_IWDGRSTF | RCC_CSR_WWDGRSTF)) return FW_RESET_WATCHDOG;
+    if (csr & RCC_CSR_SFTRSTF) return FW_RESET_SOFTWARE;
+    if (csr & RCC_CSR_LPWRRSTF) return FW_RESET_LOCKUP;
+    return (csr & RCC_CSR_PINRSTF) ? FW_RESET_PIN : FW_RESET_POWER;
+}
