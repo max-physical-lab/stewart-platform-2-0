@@ -169,7 +169,7 @@ def show(paths: list[Path], base: str) -> None:
         print(f"\n## {row}: base {len(b or [])} trials, caught {sum(not t['lost'] for t in b or [])}")
         for n in sorted(x for x in runs if x.startswith(row + "-ceil")):
             ts = runs[n]
-            g = paired(b, ts, rng) if b else {"n": 0}
+            g: dict = paired(b, ts, rng) if b else {"n": 0}
             tm = [t["tilt_max"] for t in ts if t.get("tilt_max") is not None]
             st = [t["steer_tilt_max"] for t in ts if t.get("steer_tilt_max") is not None]
             print(f"{n.removeprefix(row + '-')}: n {len(ts)} caught {sum(not t['lost'] for t in ts)}  "

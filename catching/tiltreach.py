@@ -86,18 +86,18 @@ def _jobs(lateral: dict) -> tuple[list[float], list[float], list[tuple[float, fl
     return zs, azs, [(z, a) for z in zs for a in azs]
 
 
-def part(lateral: dict, j: int, picks: list[int], k: int, cap: float = CAP) -> dict:
+def part(lateral: dict, j: int, picks: list[int], k: int) -> dict:
     """The rays jobs[i::k] for each i in picks (a shard: two machines split a build; `merge` joins them)."""
     _, _, jobs = _jobs(lateral)
     mine = sorted(n for i in picks for n in range(i, len(jobs), k))
     t0 = time.time()
     with ProcessPoolExecutor(j) as ex:
-        got = list(ex.map(ray, [(*jobs[n], cap) for n in mine], chunksize=1))
+        got = list(ex.map(ray, [jobs[n] for n in mine], chunksize=1))
     return {"version": VERSION, "n": len(jobs), "rays": {str(n): g for n, g in zip(mine, got)},
             "seconds": round(time.time() - t0, 1)}
 
 
-def merge(lateral: dict, parts: list[dict], cap: float = CAP) -> dict:
+def merge(lateral: dict, parts: list[dict]) -> dict:
     zs, azs, jobs = _jobs(lateral)
     got: dict = {}
     for pt in parts:
@@ -109,7 +109,7 @@ def merge(lateral: dict, parts: list[dict], cap: float = CAP) -> dict:
     rows = [got[n] for n in range(len(jobs))]
     cap = [[rows[i * len(azs) + k][0] for k in range(len(azs))] for i in range(len(zs))]
     return {"version": VERSION, "wall": "fast", "z": zs, "az": azs,
-            "d": [float(d) for d in DS], "sectors": SECTORS, "cap_max": cap,
+            "d": [float(d) for d in DS], "sectors": SECTORS, "cap_max": CAP,
             "cap": cap, "err": lateral["err"], "nodes": sum(1 for g in rows for row in g[0] if any(row)),
             "checks": sum(g[1] for g in rows), "seconds": round(sum(pt["seconds"] for pt in parts), 1)}
 
