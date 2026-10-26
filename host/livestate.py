@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from balance.camera import Camera
 from balance.control import ControlSpec
 from balance.plant import Plant
 from balance.sensor import Sensor
@@ -21,7 +22,31 @@ if TYPE_CHECKING:
     from .disturb import Disturber
 
 
+def camera_sensor(live: Built, p: Plant):
+    """The real camera's `VisionSensor` (vision/cli.py) on the plant's clock, for `live.camera` usb:<index> | video:<file>; one
+    for the session (a rebuilt machine keeps the device open)."""
+    from vision import cli
+
+    have = getattr(live, "sensor", None)
+    if have is not None and not isinstance(have, Sensor):
+        return have
+    return cli.sensor(live.camera, Camera(p.rig), clock=lambda: getattr(live, "plant", p).t)
+
+
 class Built:
+    camera = "sim"  # where frames come from: "sim" the simulated Sensor, else usb:<index> | video:<file> (vision/cli.py)
+
+    @classmethod
+    def pick_camera(cls, argv: list[str]) -> None:
+        """`--camera <spec>` taken out of argv and kept; checked now (a typo stops the server here, not at the first frame)."""
+        if "--camera" in argv:
+            from vision import cli
+
+            i = argv.index("--camera")
+            cls.camera = argv[i + 1]
+            cli.parse(cls.camera)
+            del argv[i:i + 2]
+
     ball: str
     keep: Path | None  # where it is kept across a server restart (host/snapshot.py; the server's), or not
     plant: Plant
