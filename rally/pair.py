@@ -17,11 +17,15 @@ from scipy.stats import beta
 from .sensitivity import CENSORED
 
 
-def load(spec: str) -> dict[int, dict]:
-    rows: dict[int, dict] = {}
+def load(spec: str, serves: str = "all") -> dict[tuple[int, int], dict]:
+    """Rows by (seed, serve): a session's rows (rally/session.py) are one per serve, a lone rally's serve 0. `serves`:
+    "first" the sessions' first serves only, "later" the others, "all"."""
+    rows: dict[tuple[int, int], dict] = {}
     for path in spec.split(","):
         for r in json.load(open(path))["rows"]:
-            rows[r["seed"]] = r
+            k = r.get("serve_n", 0)
+            if serves == "all" or (serves == "first") == (k == 0):
+                rows[(r["seed"], k)] = r
     return rows
 
 
@@ -76,8 +80,10 @@ def main() -> None:
     ap.add_argument("before")
     ap.add_argument("after")
     ap.add_argument("--label", default="")
+    ap.add_argument("--serves", choices=("all", "first", "later"), default="all",
+                    help="of a session's rows (bench --session): its first serves, or the later ones")
     a = ap.parse_args()
-    x, y = load(a.before), load(a.after)
+    x, y = load(a.before, a.serves), load(a.after, a.serves)
     seeds = sorted(set(x) & set(y))
     xa, ya = [x[s] for s in seeds], [y[s] for s in seeds]
     sx, sy = summarize(xa), summarize(ya)
