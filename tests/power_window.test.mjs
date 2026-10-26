@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { powerView } from '../web/control/power.js';
 
-const css = (path) => readFileSync(new URL(`../web/look/${path}`, import.meta.url), 'utf8');
+// look/: this machine's own sheets (gestui, panes) and hwc's (components...: HWC_WEB, set by tools/node-test.sh)
+const css = (path) => readFileSync(path === 'gestui.css' || path === 'panes.css' ? new URL(`../web/look/${path}`, import.meta.url)
+  : `${process.env.HWC_WEB}/look/${path}`, 'utf8');
 
 test('power off: the instruction first, then where the platform rests (the title keeps the full sentence)', () => {
   assert.equal(powerView({ state: 'off', drives: [], fault: null }).say,

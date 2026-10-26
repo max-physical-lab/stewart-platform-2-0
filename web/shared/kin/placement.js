@@ -1,27 +1,14 @@
-// Where every part is: part id -> {R,t} from its CAD placement, plus each
-// leg's chain-body transforms (crank … mount), drawn from a joint vector
-// the host solved (frames, /api/place, recorded runs: host/report.py,
-// host/place.py): the pages compose the forward chain (no IK in the browser,
-// CLAUDE.md rule 6), and the plate with its bolted mounts from the pose alone.
-// Gearbox pulleys (rig.legs[i].drive) turn about their own axes at gain ×
-// the crank angle.
-import { compose, poseT, screw, T_ID, unit } from './math.js';
+// Where every part is, for this machine: part id -> {R,t} at a pose and a joint vector the host solved (frames,
+// /api/place, recorded runs: host/report.py, host/place.py). The pages compose the forward chain (no IK in the
+// browser, CLAUDE.md rule 6) with hwc's tree FK (hwc/shared/kin/fk.js) over rig.json read as a robot by hwc's v1
+// adapter (kin/rigv1.js): the plate (the base, euler6 about rig.platform.center), each leg a chain of 6 bodies,
+// gearbox pulleys (rig.legs[i].drive) turning at gain × the crank. What is Stewart's stays here: the plate with its
+// bolted mounts from the pose alone (`bolted`), and one leg's chain (`chain`, the slider ghost's).
+import { compose, poseT, screw, T_ID, unit } from 'hwc/shared/kin/math.js';
+import { placeParts, rigidSets as setsOf } from 'hwc/shared/kin/fk.js';
+import { fromRigV1 } from 'hwc/shared/kin/rigv1.js';
 
 const T = ({ R, t }) => ({ R: R.flat(), t });
-
-function state(rig, plate, legT, legQ) {
-  const place = new Map();
-  for (const id of rig.frame) place.set(id, T_ID);
-  for (const id of rig.platform.ids) place.set(id, plate);
-  rig.legs.forEach((g, i) => rig.bodies.forEach((b, k) => {
-    for (const id of g.bodies[b]) place.set(id, legT[i][k]);
-  }));
-  rig.legs.forEach((g, i) => g.drive?.groups.forEach(({ ids, point, dir, gain }) => {
-    const Tg = screw(point, dir, gain * legQ[i][0]);
-    for (const id of ids) place.set(id, Tg);
-  }));
-  return { place, legT, legQ };
-}
 
 // One leg as a 6R serial chain in product-of-exponentials form: body k
 // (crank … mount) moves by T_k(q) = screw(J1,q1)·…·screw(Jk,qk), the joint
@@ -38,22 +25,11 @@ export function chain(leg, q) {
 // leg at its joint vector (joints: 6×6 rad, [leg][A, Rc, R1, Rr, R2, R3]):
 // each body on its own chain, the mount too (where it meets the plate is the
 // host's answer: a simulated machine's loops are as compliant as they are).
-export const jointState = (rig, pose, joints) => state(rig,
-  compose(poseT(pose, rig.platform.center), T(rig.platform.home)), rig.legs.map((g, i) => chain(g, joints[i])), joints);
+// Returns hwc's placement: { place: Map(id -> {R, t}), bodies, delta }.
+export const jointState = (rig, pose, joints) => placeParts(fromRigV1(rig), joints.flat(), { pose });
 
-// The parts that state() always places together (one transform each set:
-// the frame, the plate, each leg body, each gearbox pulley group), as
-// [{key, ids}]; a part in a leg body and a pulley group turns with the pulley.
-export function rigidSets(rig) {
-  const of = new Map();
-  for (const id of rig.frame) of.set(id, 'frame');
-  for (const id of rig.platform.ids) of.set(id, 'platform');
-  rig.legs.forEach((g, i) => rig.bodies.forEach((b) => { for (const id of g.bodies[b]) of.set(id, `leg_${i}/${b}`); }));
-  rig.legs.forEach((g, i) => g.drive?.groups.forEach(({ ids }, k) => { for (const id of ids) of.set(id, `leg_${i}/drive_${k}`); }));
-  const sets = new Map();
-  for (const [id, key] of of) { if (!sets.has(key)) sets.set(key, []); sets.get(key).push(id); }
-  return [...sets].map(([key, ids]) => ({ key, ids }));
-}
+// The parts that jointState always places together (one transform each set), as [{key, ids}].
+export const rigidSets = (rig) => setsOf(fromRigV1(rig));
 
 // The plate and its mounts at `pose`, no joints needed: the plate is
 // poseT(pose)·home and mount i, bolted to it, poseT(pose)·M_i (rig.json
