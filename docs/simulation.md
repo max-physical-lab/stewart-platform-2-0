@@ -162,7 +162,7 @@ vh 500 ψ 180 的損失全是驅動器極限（saturated／follow：golf 1 → 1
 | `world.py`、`pitch.py`、`launch.py` | 模擬世界的手（實機上是人做的事，主機只看到效果）：球的 place／drop／throw／flick／push／remove，以及腳本的推力排程。投球是一次放手（世界座標的球心、速度、自轉），直接給或瞄準：落點、高度、方位、距離，加上速度（平飛／lob）、仰角、飛行時間、頂點其一，`launch.py` 用 `catching/flight.py` 的模型（阻力、Magnus）批次 Newton 解出（每次迭代一次 `fly`；速度夾在 80 m/s、殘差停滯或非有限即停，回傳實際飛過最好的那一投）。不問主機接不接得住：只拒絕非物理的輸入（非有限、> 80 m/s、> 30 m 高／遠、桌面下、在零件裡 > 1 mm、解不出）。DROP 只當標籤（`verified`）。投出時廣播 `{type: throw}`（含主機預測的自由飛行弧與落點），`preview` 只回給問的頁。球的底部到過桌面 5 mm 內就算離開機器（自上次看起的最低點 `hits[2]`，kernel 每步記：在兩塊 chunk 之間從桌面彈起的球也看得到；停放；Balance 時報 error） |
 | `disturb.py`、`kinds.py`、`profiles.py`、`response.py` | 世界的外力（實機上來自外面，主機只看到效果；下節）：`{type: sim, action: disturb, kind, …, seed?}`／`undisturb`。種類與欄位、上限在 `kinds.py`（拒絕是 `Refused`），時間形狀在 `profiles.py`，每個事件的回應在 `response.py`，frame 的 `sim.disturb` 給頁面畫 |
 | `trial.py`、`battery.py`、`frf.py` | 穩定性電池（`npm run battery`）：同一份即時 session 程式，偏差對同種子的無擾動參考；每種擾動在 Balance／Stream-hold／Move 的裕度、chirp 的頻率響應 |
-| `record.py` | 平衡情境錄成回放檔：`design/out/runs/<球>-<情境>.json`（真實姿態、設定點、球的世界位置與四元數、估計值、主機讀到的每一幀）+ `index.json` |
+| `record.py` | 平衡情境錄成回放檔：`design/out/runs/<球>-<情境>.json`（hwc.run/1：`q`、`base`〔真實姿態〕、`extra`〔設定點、球的世界位置與四元數、估計值〕、`meta`〔主機讀到的每一幀等〕，格式見檔頭與 hwc/run.py）+ `index.json` |
 
 FK（`balance/kin.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton，之後沿用上次的 Jacobian（chord，每次一個 IK）。曲柄解與 Newton 迭代是 numba 核心（`balance/kinkernel.py`，逐位元等於原 numpy：`tests/test_kin_kernel.py`）：一次 FK ~0.26 ms → ~14 µs，`reach`（每 tick 一次）20 → 1.4 µs。
 
