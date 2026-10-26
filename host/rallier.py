@@ -31,7 +31,7 @@ import numpy as np
 from balance.ball import Ball
 from balance.camera import Camera
 from rally.orbit import Setup
-from rally.plan import Dribble, RallyPlanner
+from rally.plan import SAT_COST, SAT_FREE, Dribble, RallyPlanner
 from returning.restitution import Restitution
 from returning.strike import normal, strike
 
@@ -71,6 +71,9 @@ class RallySpec(ReturnSpec):
     noise_learn: bool = True  # the frames' noise learned off their 4th differences (host/wallearn.py Noise)
     aim_learn: bool = True  # the landing's bias learned hit to hit, each strike aimed against it (host/wallearn.py Aim)
     tilt_learn: bool = True  # the camera mount's tilt read off the serve's fall, past a 3σ gate (host/camtilt.py)
+    sat_cost: float = SAT_COST  # mm of σ_L per SAT_MS of expected drive saturation past sat_free (rally/plan.py); 0: off
+    sat_free: float = SAT_FREE  # ms of expected saturation a strike may cause for nothing
+    orbit_lock: float = 0.15  # s: a replan this close to the contact keeps the plan in force's orbit (LOCK_STEPS); 0: off
 
 
 RSPEC = RallySpec()
@@ -79,6 +82,7 @@ TRIM_LEAD = 0.35  # s: the trim (spec.level) holds still this long before a stri
 SPIN0 = 1.0  # rad/s: a ball spinning less is the level fit's (host/level.py takes the incoming spin as 0): the serve's
 # (a ball found again after one was lost spins as it does, unknown: never the level's)
 CONNECT = 50.0  # mm: the filter's ball at the contact this close to the strike's: it connects (the plate's 140 mm radius)
+LOCK_STEPS = 1.5  # flight-time grid steps (rally/plan.py SPAN, NT: 31 ms each) a late replan may move the orbit by
 CONFIRM, PHANTOM_MM = 2, 60.0  # frames; mm off the seeded ball past which a frame is not it (a good strike's outcome is
 # off by a few mm in its first 50 ms: the next contact, 0.77 s on, 16 mm rms)
 
@@ -88,7 +92,7 @@ class Rally(RallyLearn, Return):
     # planners the worker may change (their spin) kept the tick's, and the fallback's count sent back with Return's
     OFF_KEEP = Return.OFF_KEEP | {"reseeded", "ew_used", "seeded", "confirm", "wd", "bias", "T0"}
     OFF_LOCAL = ("planner", "dribble")
-    COUNTS = ("fallback",)
+    COUNTS = ("fallback", "locked")
     spec: RallySpec  # (Return's, the rally's kinds)
     flight: WallFlight
     planner: RallyPlanner
@@ -98,6 +102,7 @@ class Rally(RallyLearn, Return):
         super().__init__(ball, cam, cam.center, spec, flight_spec, approach, base, glide)  # (the target: the planner's)
         self.setup, self.spec = setup, spec
         self.planner = RallyPlanner(ball, self.planner.law, setup, cam.center, cam.plate_top, RADIUS)
+        self.planner.sat_cost, self.planner.sat_free = spec.sat_cost, spec.sat_free
         self.dribble = Dribble(ball, self.planner.law, setup, cam.center, cam.plate_top, RADIUS)
         _share(self.dribble, self.planner)
         self.target = self.planner.T
@@ -117,7 +122,7 @@ class Rally(RallyLearn, Return):
         self.wd = (0.0, spec.wall_prior ** 2)  # the face's offset from the setup's (mm along its normal), variance
         self.flight.d_sigma = spec.wall_prior
         self.confirm: list | None = None  # [consistent, inconsistent] frames of a reseeded flight not yet confirmed
-        self.stats.update({"fallback": 0, "dribbles": 0, "reseed": 0, "ew": [], "wall": [], "unseeded": 0,
+        self.stats.update({"fallback": 0, "locked": 0, "dribbles": 0, "reseed": 0, "ew": [], "wall": [], "unseeded": 0,
                            "phantom": 0, "bias": []})  # (fallback: dribbles planned)
 
     def pose(self, t: float, host) -> np.ndarray:
@@ -202,7 +207,13 @@ class Rally(RallyLearn, Return):
             self.planner.spin = self.dribble.spin = est["spin"]
         failed = self.stats["failed"]
         before = self.pending
+        old = before[2] if before is not None else self.strike
+        same = old is not None and self.phase == self.flight.resets  # (a replan of this flight's own plan in force)
         super()._plan(now)
+        if same and self.pending is not before and self.pending is not None and self._locks(old, self.pending[2], now):
+            self.pending = before  # (kept: the new plan's orbit is not the one in force's, so late the plate cannot follow)
+            self.stats["locked"] = self.stats.get("locked", 0) + 1  # (off the tick: the worker's own counts, COUNTS)
+            return
         if self.pending is not before and self.pending is not None:
             self.pending[2].kind = "rally"  # pyright: ignore[reportAttributeAccessIssue]
             self.pending[2].aimed = self.planner.T.copy()  # pyright: ignore[reportAttributeAccessIssue]
@@ -222,6 +233,18 @@ class Rally(RallyLearn, Return):
         if self.pending is not before and self.pending is not None:
             self.pending[2].kind = "dribble"  # pyright: ignore[reportAttributeAccessIssue]
             self.stats["fallback"] = self.stats.get("fallback", 0) + 1  # (off the tick: the worker's own counts, COUNTS)
+
+    def _locks(self, old, new, now: float) -> bool:
+        """A replan inside `orbit_lock` s of the contact whose flight time (the orbit's height) is more than LOCK_STEPS grid
+        steps off the plan in force's is not taken (docs/rally.md §4.10: the last replans, the plate half way through its
+        prep and ~45 ms left, find only the lowest orbit feasible; the next hit then climbs back at 835 mm/s). Not the
+        serve's strike (nothing struck yet): its flight is still being found, its late replans are the corrections (2 px,
+        98 seeds: with the lock on it too, two serves lost the ball on a vz error of −500 mm/s that main's late replan fixed)."""
+        if (not self.spec.orbit_lock or not self.struck or old.t_c - now > self.spec.orbit_lock
+                or getattr(old, "kind", "rally") != "rally"):
+            return False
+        step = float(self.planner.tfs[1] - self.planner.tfs[0])
+        return abs(new.tf - old.tf) > LOCK_STEPS * step + 1e-9
 
     def may_trim(self) -> bool:
         """Return moves its trim only while waiting for a still ball; a rally never waits: between a strike's window
