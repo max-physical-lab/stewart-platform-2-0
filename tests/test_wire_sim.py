@@ -17,7 +17,7 @@ class WireMachine(SimMachine):
     """SimMachine whose send and status go through the wire."""
 
     def send(self, q, t=None):
-        m = wire.Decoder().feed(wire.encode(wire.Target(t, q)))[0]
+        m = wire.Decoder().feed(wire.encode(wire.Target(0.0 if t is None else t, q)))[0]
         super().send(m.q, m.tag)
 
     def status(self):

@@ -73,7 +73,7 @@ def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_
         approach = s.host.mode.approach[0].T
     s.clock.sleep(approach + 1.5)
     with s.runner.lock:
-        home = s._plant.home.copy()
+        home = s._twin[0].home.copy()
     held = _pose(s)
     assert np.abs(held[:3] - home[:3]).max() < 1.0 and np.abs(held[3:5]).max() < 0.3, (held, home)  # at home, level
     assert s.runner.failed is None and s.status().state == "on"
@@ -85,7 +85,7 @@ def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_
         s.clock.sleep(0.01)
     assert s.machine.stats["losses"] == 1
     st = s.status()
-    assert st.state == "fault" and "link lost" in st.fault
+    assert st.state == "fault" and st.fault and "link lost" in st.fault
     s.clock.sleep(0.05)
     assert s.host.power == "fault"  # the host follows the encoders, no longer driving
     assert [e["kind"] for e in s.log.events() if e["kind"] in ("lost", "stop")][:2] == ["lost", "stop"]
@@ -102,7 +102,8 @@ def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_
     end = time.monotonic() + 30
     while s.status().state != "fault" and time.monotonic() < end:
         time.sleep(0.02)
-    assert s.status().state == "fault" and "link lost" in s.status().fault
+    fault = s.status().fault
+    assert s.status().state == "fault" and fault and "link lost" in fault
     ticks = s.runner.ticks
     s.clock.sleep(1.0)
     assert s.runner.ticks > ticks + 20 and s.runner.failed is None

@@ -60,9 +60,11 @@ def test_the_real_machine_is_refused_without_a_calibration_and_the_message_names
 
 def test_the_gate_lets_a_valid_calibration_and_the_emulator_and_the_simulator_through(tmp_path, monkeypatch):
     path = calib.save(calib.validate(GOOD), tmp_path / "c.json")
-    assert machsel.gate(machsel.parse("real:/dev/null"), path).legmap[0] == 2
+    got = machsel.gate(machsel.parse("real:/dev/null"), path)
+    assert got is not None and got.legmap[0] == 2
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
-    assert machsel.gate(machsel.parse("real:/dev/null")).sign[1] == -1  # (the environment names the file)
+    env = machsel.gate(machsel.parse("real:/dev/null"))
+    assert env is not None and env.sign[1] == -1  # (the environment names the file)
     assert machsel.gate(machsel.parse("emu")) is calib.IDENTITY and machsel.gate(machsel.parse("sim")) is None
 
 

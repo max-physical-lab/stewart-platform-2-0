@@ -69,7 +69,7 @@ class Emulator:
         from .runner import Runner  # noqa: PLC0415
 
         self.m, self.clock, self.period = machine, clock, 1 / report_hz
-        self.runner = Runner(_NoHost(), machine)  # (no host: it only steps the machine, the kernel's way)
+        self.runner = Runner(_NoHost(), machine)  # pyright: ignore[reportArgumentType] — no host: the runner only steps the machine, the kernel's way
         self.runner.next = math.inf
         self.base = machine.t  # plant s at serving's start
         self.c0 = clock.now()
@@ -167,7 +167,7 @@ def launch(ball: str = "golf", seed: int = 0, booted: bool = False, timescale: f
 
 
 def main(argv=None) -> None:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     ap.add_argument("--ball", default="golf")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--booted", action="store_true", help="on at pose 0 instead of cold")

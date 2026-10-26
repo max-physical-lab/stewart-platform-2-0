@@ -91,7 +91,7 @@ def test_silence_is_a_loss_the_host_stops_the_drives_reports_a_fault_and_reconne
         fake.mute = True  # the G474's uplink goes quiet; the downlink still works
         assert _until(lambda: m.status().state == "fault", 5)
         st = m.status()
-        assert "link lost" in st.fault and "last said on" in st.fault and not st.clearable
+        assert st.fault and "link lost" in st.fault and "last said on" in st.fault and not st.clearable
         assert _until(lambda: "stop" in fake.powers and fake.state == "stopped")  # the explicit stop got there: braked, holding
         assert "release" not in fake.powers and "stop" in [e["kind"] for e in m.log.events()]
         sent = m.stats["sent"]
@@ -116,7 +116,7 @@ def test_a_g474_that_goes_away_leaves_a_fault_status_never_an_exception(fake):
     for _ in range(50):  # the host keeps ticking against it
         st = m.status()
         m.send(np.zeros(6), 1.0)
-        assert st.state == "fault" and "link lost" in st.fault
+        assert st.state == "fault" and st.fault and "link lost" in st.fault
         time.sleep(0.01)
     assert _until(lambda: m.log.events("reconnect_failed"), 10)
     m.close()  # (closing a lost link does not raise)

@@ -49,8 +49,7 @@ class Session:
             self.host.cal = calib.zero_error  # the encoders' zero error, taken out of every read and send (ident/)
         self.runner = RealRunner(self.host, machine, clock, rate, log)
         self.mode = "hold"
-        self._plant = None
-        self._safety = None
+        self._twin = None  # (Plant, Safety), built at the first Balance
 
     @classmethod
     def open(cls, spec: machsel.MachineSpec, scale: float = 1.0, calib_path=None, log_path=None, emu: dict | None = None,
@@ -109,6 +108,7 @@ class Session:
 
     def _balance(self):
         """Balance about home, a certified straight way there first (host/safety.py; host/automodes.py's build)."""
+        from balance.ball import BALLS  # noqa: PLC0415
         from balance.camera import Camera  # noqa: PLC0415
         from balance.control import Balancer, ControlSpec, pivot  # noqa: PLC0415
         from balance.estimator import KFSpec  # noqa: PLC0415
@@ -121,19 +121,20 @@ class Session:
         from .plan import plan_path  # noqa: PLC0415
         from .safety import Safety  # noqa: PLC0415
 
-        if self._plant is None:  # the twin's facts only (the ball, home, the motion space): nothing is simulated
-            self._plant = Plant(self.ball)
-            self._safety = Safety(self._plant.signature)
-        p, spec = self._plant, ControlSpec()
+        if self._twin is None:  # the twin's facts only (the ball, home, the motion space): nothing is simulated
+            plant = Plant(self.ball)
+            self._twin = plant, Safety(plant.signature)
+        (p, safety), spec = self._twin, ControlSpec()
         spec = replace(spec, tilt_max=min(spec.tilt_max, spec.tilt_max if p.tilt_cap is None else p.tilt_cap))
         with self.runner.lock:
             start = self.host.setpoint.copy()
-        pts = self._safety.move(start, p.home)  # refused (ValueError) if the way leaves the space
+        pts = safety.move(start, p.home)  # refused (ValueError) if the way leaves the space
         way = [start, *pts[1:]]
         planner = Motion(p.rig, self.runner.rate).planner
         with self.runner.lock:
             there = plan_path(planner, self.runner.rate, way, 0.5), self.runner.next
-        return Balance(Balancer(p.ball.k, pivot(p), spec), p.ball.k, p.ball.radius * 1e3, Camera(p.rig), kf=KFSpec(),
+        ball = BALLS[self.ball]
+        return Balance(Balancer(ball.k, pivot(p), spec), ball.k, ball.radius * 1e3, Camera(p.rig), kf=KFSpec(),
                        lag=lag(self.ball), log=False, base=p.home, approach=there)
 
     def report(self) -> dict:
