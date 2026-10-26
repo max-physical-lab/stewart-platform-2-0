@@ -23,7 +23,7 @@ from .host import Host
 from .linkio import Clock, LinkError
 from .rate import RATE
 
-SPIN = 3e-4  # wall s before a tick the loop stops sleeping and yields instead (time.sleep wakes late by up to ~1 ms)
+SPIN = 1.5e-3  # wall s before a tick the loop stops sleeping and yields instead (time.sleep wakes ~1 ms late on a loaded Mac)
 KEEP = 8192  # tick latenesses kept
 
 

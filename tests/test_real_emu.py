@@ -15,7 +15,7 @@ import pytest
 from host import machsel
 from host.realsession import Session
 
-SCALE = 0.25
+SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # 1.0: the wall clock itself (a timing run; the emulator must keep up)
 
 
 @pytest.fixture(scope="module")
