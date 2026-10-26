@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from . import camtilt
 from .camtilt import G_MM
 from .fallonset import ONSET_CHI2, fall_onset
 from .restfit import motion_onset
@@ -83,6 +84,10 @@ class Rest:
     _log: Any
     _cand: Any
     _rk: int  # frames kept
+    tilt: np.ndarray
+    _rA: np.ndarray
+    _rB: np.ndarray
+    _rcal = False  # the kept frames re-made with the early noise
 
     if TYPE_CHECKING:
         def reset(self) -> None: ...
@@ -90,7 +95,7 @@ class Rest:
         def _apply_point(self, t: float, z: np.ndarray, Rm: np.ndarray) -> None: ...
 
     def _rest_clear(self) -> None:
-        self.rest, self._rk = False, 0
+        self.rest, self._rk, self._rcal = False, 0, False
 
     def _rest_ok(self) -> bool:
         """Any restart of the flight begins it, if allowed: the serve's first sighting, but also a ball found again after the
@@ -107,8 +112,9 @@ class Rest:
         if getattr(self, "_rt", None) is None:
             self._rt, self._rz = np.empty(BUF), np.empty((BUF, 3))
             self._rR, self._rI, self._rs = np.empty((BUF, 3, 3)), np.empty((BUF, 3, 3)), np.empty(BUF)
+            self._rA, self._rB = np.full((BUF, 3, 3), np.nan), np.full((BUF, 3, 3), np.nan)  # R = σ_px²·A + σ_d²·B (host/wallflight.py _measure)
             self.rest_stats = {"begin": 0, "fall": 0, "moved": 0, "fault": 0}
-        self.rest, self._rk = True, 0
+        self.rest, self._rk, self._rcal = True, 0, False
         self.n, self.n_flight, self.t, self.seen = 1, 1, t, t
         try:
             self._rest_take(t, z, Rm)
@@ -128,14 +134,35 @@ class Rest:
             return 1.0
         return EARLY_SCALE if nz is not None and nz.early_ok else UNLEARNED
 
+    def _rest_known(self) -> bool:
+        """The gate runs on a noise that is known (learned, or the early estimate, `noise_early`): a gate on the guess false-leaves
+        the rest of a ball held at 2 px within ~6 frames (§4.12), and the way out by the fall (`fall_onset`) stays."""
+        nz = self.noise
+        return nz is None or not nz.early or nz.early_ok or nz.ready
+
     def _rest_take(self, t: float, z: np.ndarray, Rm: np.ndarray) -> None:
         if self._rk >= BUF:
-            for a in (self._rt, self._rz, self._rR, self._rI, self._rs):
+            for a in (self._rt, self._rz, self._rR, self._rI, self._rs, self._rA, self._rB):
                 a[:-1] = a[1:]
             self._rk -= 1
         k, c = self._rk, self._rest_scale()
         self._rt[k], self._rz[k], self._rR[k], self._rs[k], self._rI[k] = t, z, Rm, c, np.linalg.inv(Rm) / c
+        raw = getattr(self, "_raw", None)
+        self._rA[k], self._rB[k] = (np.nan, np.nan) if raw is None else (raw[1], raw[2])
         self._rk = k + 1
+
+    def _rest_recal(self) -> None:
+        """The noise now known (the early estimate stands: `noise_early`), the frames kept before it re-made with it — their
+        covariances were the guess's (UNLEARNED ×), the 0.6 px at a 2 px camera, and a gate on them false-leaves (§4.13)."""
+        k = self._rk
+        sp, sd = self.noise.for_frame(True)
+        Rt = camtilt.rot(-self.tilt) if self.tilt.any() else np.eye(3)
+        for i in range(k):
+            if np.isnan(self._rA[i, 0, 0]):
+                continue
+            Rm = Rt @ (sp * sp * self._rA[i] + sd * sd * self._rB[i]) @ Rt.T
+            self._rR[i], self._rs[i] = Rm, EARLY_SCALE
+            self._rI[i] = np.linalg.inv(Rm) / EARLY_SCALE
 
     def _rest_mean(self, b: int | None = None) -> tuple[np.ndarray, np.ndarray, float, int]:
         """The weighted mean of the frames a..b (the last WINDOW up to b, default the latest), its covariance, the χ² of
@@ -158,6 +185,9 @@ class Rest:
         self.t, self.seen, self.n, self.n_flight = t, t, self.n + 1, self.n_flight + 1
         try:
             self._rest_take(t, z, Rm)
+            if not self._rcal and self.noise is not None and self.noise.early and self.noise.early_ok and not self.noise.ready:
+                self._rest_recal()
+                self._rcal = True
             mu, P, chi2, dof = self._rest_mean()
             k = self._rk
             j = None
@@ -166,7 +196,7 @@ class Rest:
                 j = fall_onset(self._rt[:k], self._rz[:k, 2], v, REST_N, self.rest_onset)
                 if j is None and self.rest_early and self.n <= BUF:  # (the first sighting still in the buffer)
                     j = fall_onset(self._rt[:k], self._rz[:k, 2], v, REST_N, self.rest_early, EARLY_J)
-            moved = dof > 0 and chi2 > gate(dof)
+            moved = dof > 0 and chi2 > gate(dof) and self._rest_known()
         except ERRORS as e:  # (a covariance the frames could not invert: the filter takes over, traced)
             self.faults.append((t, f"rest: {type(e).__name__}: {e}"))
             self.rest_stats["fault"] += 1
