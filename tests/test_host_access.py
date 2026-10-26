@@ -1,15 +1,17 @@
-"""Who reaches the host and who drives it (host/access.py, host/lease.py), and the commands'
-queue a flood cannot hold a Stop behind (host/inbox.py). No session: these are the server's."""
+"""Who reaches the host and who drives it (hwc.serve.access, hwc.serve.lease), and the commands
+queue a flood cannot hold a Stop behind (hwc.serve.inbox), with this machine's table (host/policy.py). No session: these are the server's."""
 
 from types import SimpleNamespace
 from unittest import mock
 
 from aiohttp.test_utils import make_mocked_request
 
-from host.access import Allow
-from host.gate import Gate, admit
-from host.inbox import CAP, Inbox, refusal
-from host.lease import LEASE, Lease
+from hwc.serve.access import Allow
+from hwc.serve.gate import Gate
+from hwc.serve.inbox import CAP, Inbox
+from hwc.serve.lease import LEASE, Lease
+
+from host.policy import POLICY, admit, refusal
 
 IP = "100.118.39.104"  # felix's tailnet address
 OSCAR = "100.79.106.79"
@@ -65,7 +67,7 @@ def test_behind_tailscale_serve_the_login_or_the_forwarded_client_decides():
 
 def test_one_page_drives_any_page_stops():
     now = [0.0]
-    lease = Lease(clock=lambda: now[0])
+    lease = Lease(POLICY, clock=lambda: now[0])
     go = {"type": "mode", "mode": "move"}
 
     def admit(page, msg):  # host/server.py: refuses, then take once the session took it
@@ -91,7 +93,7 @@ def test_one_page_drives_any_page_stops():
 
 
 def test_a_stop_jumps_the_queue_and_makes_the_driving_before_it_moot():
-    box = Inbox()
+    box = Inbox(POLICY)
     assert box.put(1, {"type": "power", "action": "enable"}) == []
     assert box.put(1, {"type": "sim", "action": "timescale", "k": 2}) == []
     assert box.put(2, {"type": "ranges", "pose": [0] * 6}) == []
@@ -105,7 +107,7 @@ def test_a_stop_jumps_the_queue_and_makes_the_driving_before_it_moot():
 
 
 def test_a_pages_stream_targets_coalesce_and_a_flood_is_bounded():
-    box = Inbox()
+    box = Inbox(POLICY)
     for x in range(100):  # a slider behind a busy thread: one target, its latest
         box.put(1, {"type": "stream", "pose": [x, 0, 0, 0, 0, 0]})
     box.put(2, {"type": "stream", "pose": [7, 0, 0, 0, 0, 0]})  # another page's own

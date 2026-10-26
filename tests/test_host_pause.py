@@ -1,4 +1,4 @@
-"""The user's Pause (host/gate.py, host/clock.py park, host/live.py command): the session thread
+"""The user's Pause (hwc.serve.gate + host/policy.py, host/clock.py park, host/live.py command): the session thread
 parks (no simulated time, no frames, ~0 CPU), the state stays exactly as it was, Resume
 continues from it; a page joining while paused gets the frame it parked on."""
 
@@ -11,9 +11,10 @@ import numpy as np
 from aiohttp.test_utils import TestClient, TestServer
 
 from host.clock import park
-from host.gate import Gate
+from hwc.serve.gate import Gate
 from host.live import Live
-from host.server import SESSION, make_app
+from host.server import make_app
+from hwc.serve.app import HUB
 from tests.helpers import wait_for
 
 
@@ -74,7 +75,7 @@ def test_pause_parks_the_thread_keeps_the_state_and_resume_continues(rig_json):
         live.command({"type": "sim", "action": "pause", "on": True}, page=1)
         assert wait_for(lambda: live.still is not None)
         frames = [m for m in out if m["type"] == "frame"]
-        assert frames[-1]["sim"]["paused"] and frames[-1] is live.still  # the last frame says so
+        assert frames[-1]["paused"] and frames[-1] is live.still  # the last frame says so
         t, q, n = live.plant.t, live.plant.d.qpos.copy(), len(out)
         time.sleep(0.5)  # parked: nothing advances (process CPU time is not evidence: any leaked thread counts, audit A69)
         assert live.plant.t == t and np.array_equal(live.plant.d.qpos, q) and len(out) == n
@@ -93,9 +94,9 @@ def test_pause_parks_the_thread_keeps_the_state_and_resume_continues(rig_json):
         live.command({"type": "sim", "action": "pause", "on": False}, page=1)
         assert wait_for(lambda: live.plant.t > t + 0.02)
         after = [m for m in out[n:] if m["type"] == "frame"]
-        assert after and not after[-1]["sim"]["paused"] and after[-1]["sim"]["k"] == 0.5
+        assert after and not after[-1]["paused"] and after[-1]["k"] == 0.5
         assert after[-1]["host"]["power"]["state"] != "on"  # the Stop taken while paused acted
-        assert min(f["sim"]["t"] for f in after) >= t  # it continued from where it stood
+        assert min(f["t"] for f in after) >= t  # it continued from where it stood
         assert live.still is None
     finally:
         live.stop()
@@ -111,11 +112,11 @@ def test_a_page_joining_a_paused_session_gets_the_frame_it_parked_on():
                 pass
             await ws.send_str(json.dumps({"type": "sim", "action": "pause", "on": True}))
             async def paused():
-                while not ((m := json.loads((await ws.receive()).data))["type"] == "frame" and m["sim"]["paused"]):
+                while not ((m := json.loads((await ws.receive()).data))["type"] == "frame" and m["paused"]):
                     pass
             await asyncio.wait_for(paused(), 10)  # a deadline: a missing paused frame fails, not hangs
-            live = app[SESSION].live
-            assert live is not None
+            live = app[HUB].live
+            assert isinstance(live, Live)
             await ws.close()
             for _ in range(50):
                 if not live.gate.watched:
@@ -124,7 +125,7 @@ def test_a_page_joining_a_paused_session_gets_the_frame_it_parked_on():
             ws = await c.ws_connect("/ws")  # a reload while paused
             hello = json.loads((await ws.receive(timeout=10)).data)
             still = json.loads((await ws.receive(timeout=10)).data)
-            assert hello["sim"]["paused"] and still["type"] == "frame" and still["sim"]["paused"]
-            assert still["sim"]["t"] == live.plant.t  # the machine as it stands
+            assert hello["sim"]["paused"] and still["type"] == "frame" and still["paused"]
+            assert still["t"] == live.plant.t  # the machine as it stands
             await ws.close()
     asyncio.run(go())

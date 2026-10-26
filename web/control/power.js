@@ -59,7 +59,7 @@ export function powerCard(desk, send) {
     head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, release, stop), status.root] });
   let last = '', locked = null, p0 = null, base = ''; // locked: why Enable waits (paused, no link), null: it does not
 
-  // Enable is the only one a pause or a lost link holds (Release and E-stop are taken while paused: host/gate.py)
+  // Enable is the only one a pause or a lost link holds (Release and E-stop are taken while paused: host/policy.py)
   function gate(why) {
     if (locked && !why) status.set('');
     locked = why;

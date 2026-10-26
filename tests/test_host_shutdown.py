@@ -12,7 +12,7 @@ from typing import Any, cast
 import pytest
 
 from host import warming
-from host.server import Session
+from host.server import hub
 
 
 def test_a_stop_survives_its_waiter_being_cancelled():
@@ -29,7 +29,7 @@ def test_a_stop_survives_its_waiter_being_cancelled():
         loop.set_default_executor(ThreadPoolExecutor(1))
         busy = threading.Event()
         loop.run_in_executor(None, busy.wait)  # the one worker is taken: the stop queues behind it
-        s = Session()
+        s = hub()
         s.live = cast("Any", Live())  # a fake: only its stop matters
         closing = asyncio.ensure_future(s.close())
         await asyncio.sleep(0.05)
@@ -61,7 +61,7 @@ def test_a_session_built_while_the_server_goes_is_never_started(monkeypatch):
     monkeypatch.setattr(warming, "Live", Live)  # the session is built there (host/warming.py build)
 
     async def go():
-        s = Session()
+        s = hub()
         joining = asyncio.ensure_future(s.join(cast("Any", None), None))  # a page: its session being built
         await asyncio.get_running_loop().run_in_executor(None, entered.wait, 10)  # the build is under way (not a sleep's bet)
         await s.shutdown()  # the server goes meanwhile (waits for the lock the build holds)
@@ -78,7 +78,7 @@ def test_the_server_going_closes_every_page_and_a_silent_one_is_not_waited_on(mo
     from aiohttp import WSCloseCode
 
     from host import server
-    monkeypatch.setattr(server, "SHUTDOWN", 0.4)
+    from hwc.serve.app import HUB
     closed = []
 
     class Page:
@@ -92,7 +92,8 @@ def test_the_server_going_closes_every_page_and_a_silent_one_is_not_waited_on(mo
 
     async def go():
         app = server.make_app()
-        s = app[server.SESSION]
+        s = app[HUB]
+        s.config.shutdown = 0.4
         s.pages = cast("dict[Any, Any]", {Page(): (1, None), Page(silent=True): (2, None)})  # fakes
         s.warming.pages.add(cast("Any", Page()))  # waiting for its hello
         t = time.perf_counter()

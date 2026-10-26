@@ -25,9 +25,9 @@ def test_stream_from_a_collapse_goes_into_the_space_then_streams_the_latest_targ
         if s.entering is None:
             break
     assert s.entering is None and s.held is None and s.safety.anchored
-    assert np.abs(np.array(f["sim"]["world"]) - entry).max() < 0.1 or s.motion.filter.moving()
+    assert np.abs(np.array(f["base"]["pose"]) - entry).max() < 0.1 or s.motion.filter.moving()
     f = drive(s, 4.0)
-    assert np.abs(np.array(f["sim"]["world"]) - latest).max() < 0.1  # in, and streamed there
+    assert np.abs(np.array(f["base"]["pose"]) - latest).max() < 0.1  # in, and streamed there
     assert f["host"]["limit"] is None
 
 
@@ -48,7 +48,7 @@ def test_stream_during_a_way_out_waits_for_its_end(collapsed):
         drive(s, 1.0)
     assert s.entering is None
     f = drive(s, 1.5)
-    assert np.abs(np.array(f["sim"]["world"]) - there).max() < 0.1
+    assert np.abs(np.array(f["base"]["pose"]) - there).max() < 0.1
 
 
 def test_stream_after_a_stop_mid_move_is_not_refused_as_still_moving(rig_json):

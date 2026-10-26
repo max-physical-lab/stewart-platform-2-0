@@ -66,7 +66,7 @@ def run(seconds: float, hz: float, amp: float, axis: int, period: float = 2.0, i
                 lat.append(t_hand - t_sent)
                 matched += 1
                 break
-    rt = [f["sim"]["rt"] for f in frames if f.get("type") == "frame" and f.get("sim", {}).get("rt") is not None]
+    rt = [f["rt"] for f in frames if f.get("type") == "frame" and f.get("rt") is not None]
     ms = np.array(lat) * 1e3
     pct = lambda a, q: float(np.percentile(a, q)) if len(a) else None
     return {"idle": idle, "events": len(sent), "handed": len(handed), "matched": matched, "hz": hz, "amp": amp, "axis": axis,
