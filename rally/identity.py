@@ -35,8 +35,9 @@ def _sha(o) -> str:
     return hashlib.sha256(json.dumps(o, default=_json, sort_keys=True).encode()).hexdigest()
 
 
-def digest(seed: int, planner: str, max_hits: int) -> dict:
-    """One rally of rally/bench.py's seed `seed` (its draw), recorded: the hashes (module doc) and the CPU s it took."""
+def digest(seed: int, planner: str, max_hits: int, setup: tuple = (), hold: float = 0.0) -> dict:
+    """One rally of rally/bench.py's seed `seed` (its draw; `setup`: D, H, AZ, else bench's), recorded: the hashes (module
+    doc) and the CPU s it took."""
     from balance.wall import Wall
     from host.rallier import RSPEC
 
@@ -45,13 +46,14 @@ def digest(seed: int, planner: str, max_hits: int) -> dict:
     from .orbit import Setup
     from .trial import run
 
-    wall = Wall(distance=D, azimuth=AZ)
+    d, h, az = setup or (D, H, AZ)
+    wall = Wall(distance=d, azimuth=az)
     truth, cam, level, tw, serve = draw.ball_camera(seed, {}, wall)
     tw, world = draw.machine(seed, {}, tw, True)
     cam, tw, world = draw.over(seed, {}, cam, tw, world, wall)
     c0 = time.process_time()
-    m, traj = run(Setup(wall, H), truth=truth, wall=tw, camera=cam, spec=RSPEC, seed=seed, level=level, serve_xy=serve,
-                  max_hits=max_hits, planner=planner, gate=True, world=world, record=True)
+    m, traj = run(Setup(wall, h), truth=truth, wall=tw, camera=cam, spec=RSPEC, seed=seed, level=level, serve_xy=serve,
+                  max_hits=max_hits, planner=planner, gate=True, world=world, record=True, hold=hold)
     cpu = time.process_time() - c0
     assert traj is not None
     h = hashlib.sha256()
@@ -84,13 +86,15 @@ def main() -> None:
     ap.add_argument("-n", type=int, default=24)
     ap.add_argument("--seed0", type=int, default=0)
     ap.add_argument("--max-hits", type=int, default=60)
+    ap.add_argument("--setup", type=float, nargs=3, metavar=("D", "H", "AZ"), default=())
+    ap.add_argument("--hold", type=float, default=0.0)
     ap.add_argument("-j", type=int, default=4)
     ap.add_argument("-o")
     ap.add_argument("--diff", nargs=2, metavar=("A", "B"))
     a = ap.parse_args()
     if a.diff:
         sys.exit(1 if diff(*a.diff) else 0)
-    jobs = [(a.seed0 + i, a.planner, a.max_hits) for i in range(a.n)]
+    jobs = [(a.seed0 + i, a.planner, a.max_hits, tuple(a.setup), a.hold) for i in range(a.n)]
     rows = []
     with ProcessPoolExecutor(a.j, mp.get_context("spawn")) as ex:
         for r in ex.map(_job, jobs, chunksize=1):
