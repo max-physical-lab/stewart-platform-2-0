@@ -7,6 +7,7 @@ import subprocess
 import pytest
 
 from source import affected
+from tests.test_depchange import PYPROJECT, lock
 
 FILES = {
     "pkg/__init__.py": "",
@@ -29,6 +30,12 @@ FILES = {
     "README.md": "x\n",
     ".gitignore": "web/assets/\n",
     "web/assets/rig.json": "{}\n",
+    "pyproject.toml": PYPROJECT,
+    "uv.lock": lock({"numpy": "2.5.4", "fancylib": "1.0", "hwc": ("0.1.0", 'git = "https://example.com/hwc#aaa"')}),
+    "pkg/user.py": "import fancylib\nU = 1\n",
+    "tests/test_user.py": "from pkg.user import U\n",  # imports a module that imports it
+    "tests/test_fancy.py": "import fancylib\n",
+    "tests/test_hwc.py": "import hwc\n",
 }
 
 
@@ -107,3 +114,24 @@ def test_a_rebuilt_product_is_changed_until_a_passing_run_stamps_it(repo):
     assert pick(repo) == []
     assert "?? .pytest_cache" not in subprocess.run(["git", "status", "--short"], cwd=repo, capture_output=True,
                                                     text=True).stdout  # the stamp is not a change
+
+
+def test_a_dependency_that_changed_selects_the_tests_that_import_it_and_the_ones_importing_its_users(repo):
+    lockfile = (repo / "uv.lock").read_text()
+    (repo / "uv.lock").write_text(lockfile.replace('version = "1.0"', 'version = "1.1"'))  # fancylib only
+    assert pick(repo) == ["test_fancy.py", "test_user.py"]  # (test_user: its module pkg/user.py is what changed)
+    (repo / "uv.lock").write_text(lockfile.replace("2.5.4", "2.6.0"))  # numpy: nothing here imports it
+    assert pick(repo) == []
+
+
+def test_a_change_to_hwc_alone_selects_the_tests_that_import_it_or_run_web_code(repo):
+    (repo / "uv.lock").write_text((repo / "uv.lock").read_text().replace("#aaa", "#bbb"))
+    assert pick(repo) == ["test_hwc.py", "test_js.py"]  # test_js runs a node script that imports web/lib.js
+
+
+def test_lint_settings_select_the_smoke_set_and_pytests_own_settings_every_test(repo, monkeypatch):
+    monkeypatch.setattr(affected, "SMOKE", ("tests/test_rules.py",))
+    (repo / "pyproject.toml").write_text(PYPROJECT.replace('"E9", "F"', '"E9", "F", "B"'))
+    assert pick(repo) == ["test_rules.py"]
+    (repo / "pyproject.toml").write_text(PYPROJECT.replace("not slow", "slow"))
+    assert len(pick(repo)) == len([f for f in FILES if f.startswith("tests/test_")])

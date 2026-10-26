@@ -18,8 +18,11 @@ whole reach.
 What changed: `git diff <base>` (the working tree too) + untracked files + the
 build products (web/assets, cad/out: gitignored) whose content changed since
 the last passing run here (.pytest_cache/sp2-products.json) + paths given.
-tests/conftest.py, pyproject.toml and uv.lock reach every test; a deleted file
-selects where it was imported or named. Misses to expect (the review after the
+tests/conftest.py reaches every test; a deleted file selects where it was imported or named.
+pyproject.toml and uv.lock are read for what changed in them (source/depchange.py): a dependency the lock added, removed or
+moved reaches the test files that import it (an import of a third-party package is an edge to "pkg:<name>"); lint
+and type-check settings, only a small smoke set; pytest's own settings, requires-python and what that module does not know,
+every test. Misses to expect (the review after the
 merge is the backstop): a dependency no string spells (a computed path).
 
     uv run python -m source.affected [base | a..b] [paths…] [--depth n] [--why]   # test files
@@ -41,16 +44,17 @@ import sys
 from functools import cache
 from pathlib import PurePosixPath
 
-from .closure import ROOT, _imported
+from .closure import ROOT
+from .depchange import FILES as DEPFILES, SMOKE, impact
+from .repoindex import PKG, Index
 
-GLOBAL = ("tests/conftest.py", "pyproject.toml", "uv.lock")
+GLOBAL = ("tests/conftest.py",)  # pyproject.toml and uv.lock: source/depchange.py
 PRODUCTS = ("web/assets", "cad/out")
 DEPTH = 1  # the changed test files and the ones that import or name a changed file
 HEAVY = {"balance/plant.py", "host/dynamics.py", "space/scene.py", "twin/mjcf.py"}  # MuJoCo models, the meshes
 STAMP = ROOT / ".pytest_cache" / "sp2-products.json"
 JS_IMPORT = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\.{1,2}/[^'"]+)['"]""")
 JS = (".js", ".mjs")
-DOTTED = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+")
 
 
 def git(*args: str) -> str:
@@ -66,48 +70,6 @@ def files() -> frozenset[str]:
     """Every file of this checkout: tracked, untracked (not ignored), and the build products."""
     listed = git("ls-files", "--cached", "--others", "--exclude-standard").splitlines()
     return frozenset(f for f in listed if (ROOT / f).is_file()) | frozenset(products())
-
-
-class Index:
-    """Path, file-name and dotted-module lookup over a set of repo files (deleted ones included)."""
-
-    def __init__(self, fileset):
-        self.all, self.names = set(fileset), {}
-        for f in self.all:
-            self.names.setdefault(PurePosixPath(f).name, set()).add(f)
-
-    def module(self, dotted: str) -> set[str]:
-        base = dotted.replace(".", "/")
-        return {c for c in (base + ".py", base + "/__init__.py") if c in self.all}
-
-    def string(self, s: str) -> set[str]:
-        """The repo files a string constant names."""
-        s = s.strip().removeprefix("./")
-        if not s or len(s) > 300 or "\n" in s:
-            return set()
-        if s in self.all:
-            return {s}
-        name = PurePosixPath(s).name
-        if "." in name and not name.startswith(".") and " " not in name:
-            if hit := self.names.get(name, set()):
-                return hit
-        return self.module(s) if DOTTED.fullmatch(s) else set()
-
-    def imports(self, f: str, tree: ast.Module) -> set[str]:
-        """closure._direct's resolution, against this index (a deleted module still resolves)."""
-        pkg, out = PurePosixPath(f).parent, set()
-        for node in _imported(tree):
-            if isinstance(node, ast.ImportFrom):
-                base = pkg
-                for _ in range(node.level - 1):
-                    base = base.parent
-                mod = ".".join([*(base.parts if node.level else ()), *(node.module or "").split(".")]).strip(".")
-                names = [mod] + [f"{mod}.{a.name}" for a in node.names]
-            else:
-                names = [a.name for a in node.names]
-            for m in names:
-                out |= self.module(m)
-        return out
 
 
 def _strings(tree: ast.AST) -> list[str]:
@@ -179,7 +141,8 @@ def _declared(tree: ast.Module) -> tuple[str, ...]:
 
 def deps(test: str, ix: Index, fx: dict[str, set[str]], memo: dict[str, set[str]]) -> dict[str, int]:
     """Every repo file `test` reaches -> its distance (the test 0, what it imports or names 1, …;
-    a fixture's reads count as the test's own)."""
+    a fixture's reads count as the test's own). A third-party package (`PKG` + name) counts as the module that imports it:
+    when the package changes, that module did."""
     names = _names(ast.parse((ROOT / test).read_text()))
     dist, ring, d = {test: 0}, edges(test, ix).union(*(fx[n] for n in names if n in fx)) - {test}, 1
     while ring:
@@ -191,7 +154,7 @@ def deps(test: str, ix: Index, fx: dict[str, set[str]], memo: dict[str, set[str]
                 memo[f] = edges(f, ix)
             nxt |= memo[f]
         ring, d = nxt - dist.keys(), d + 1
-    return dist
+    return {f: d - f.startswith(PKG) for f, d in dist.items()}
 
 
 def _hash(f: str) -> str:
@@ -230,6 +193,16 @@ def changed(base: str) -> tuple[set[str], set[str]]:
     return out | (set() if span else set(git("ls-files", "--others", "--exclude-standard").splitlines())), gone
 
 
+def versions(base: str) -> tuple[dict[str, str | None], dict[str, str | None]]:
+    """pyproject.toml's and uv.lock's texts at the base, and now (the working tree, or the end of `a..b`); None: absent."""
+    old, _, new = base.partition("..")
+
+    def show(ref: str, f: str) -> str | None:
+        r = subprocess.run(["git", "show", f"{ref}:{f}"], cwd=ROOT, capture_output=True, text=True)
+        return r.stdout if r.returncode == 0 else None
+    return ({f: show(old, f) for f in DEPFILES}, {f: show(new, f) if new else _text(f) for f in DEPFILES})
+
+
 def select(base: str, extra=(), depth: int = DEPTH, why: bool = False) -> list[str]:
     """The test files (repo-relative) within `depth` of what the diff from `base` touched (0: the
     changed test files; 1: those that import or name a changed file; … ; 0 > depth: any)."""
@@ -241,7 +214,16 @@ def select(base: str, extra=(), depth: int = DEPTH, why: bool = False) -> list[s
         if why:
             print(f"{sorted(hit)}: every test", file=sys.stderr)
         return tests
-    touched, fx, memo, out, deeper = now | gone, fixtures(ix), {}, [], 0
+    touched, fx, memo, out, deeper, smoke = now | gone, fixtures(ix), {}, [], 0, []
+    if touched & set(DEPFILES):
+        change = impact(*versions(base))
+        if why:
+            print(f"{sorted(touched & set(DEPFILES))}: {'every test' if change.everything else sorted(change.packages)}"
+                  f"{' + smoke' if change.smoke else ''}", file=sys.stderr)
+        if change.everything:
+            return tests
+        touched |= change.touched(files())
+        smoke = [t for t in SMOKE if change.smoke and t in tests]
     for t in tests:
         dist = deps(t, ix, fx, memo)
         near = {f: dist[f] for f in touched if f in dist}
@@ -259,7 +241,7 @@ def select(base: str, extra=(), depth: int = DEPTH, why: bool = False) -> list[s
     if why:
         print(f"{len(out)} test files within {depth} of {len(touched)} changed files; {deeper} more deeper",
               file=sys.stderr)
-    return out
+    return sorted({*out, *smoke})
 
 
 def heavy(tests: list[str]) -> bool:
