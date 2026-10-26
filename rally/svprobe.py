@@ -99,6 +99,10 @@ def main() -> None:
         print(seed, f"{e.get('vz', float('nan')):7.1f}", out["hits"], out["end"], flush=True)
     v = np.array([r[1] for r in rows])
     v = v[np.isfinite(v)]
+    fails = sum(r[3] not in ("cap",) for r in rows)
+    if not len(v):
+        print(f"n 0 (no first strike in {len(rows)} seeds) fails {fails}")
+        return
     print(f"n {len(v)} vz rms {np.sqrt((v ** 2).mean()):.1f} |vz| p50/p90/p99/max {np.round(np.percentile(abs(v), [50, 90, 99, 100]))} "
           f">100: {(abs(v) > 100).sum()} fails {sum(r[3] not in ('cap',) for r in rows)}")
     if leads:
