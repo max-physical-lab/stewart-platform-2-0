@@ -1,6 +1,8 @@
 """source/depchange.py on synthetic pyproject.toml / uv.lock pairs: which packages changed, which import names and files
 that touches, and which settings select nothing, a smoke set, or every test."""
 
+from collections.abc import Mapping
+
 import pytest
 
 from source import depchange
@@ -24,7 +26,7 @@ select = ["E9", "F"]
 """
 
 
-def lock(pkgs: dict[str, str | tuple[str, str]] | None = None, head: str = 'requires-python = ">=3.13"', revision: int = 3) -> str:
+def lock(pkgs: Mapping[str, str | tuple[str, str]] | None = None, head: str = 'requires-python = ">=3.13"', revision: int = 3) -> str:
     """A uv.lock: the project's own entry and `pkgs` {name: version | (version, source table)}."""
     out = [f"version = 1\nrevision = {revision}\n{head}\n", '[[package]]\nname = "x"\nversion = "0.1.0"\nsource = { virtual = "." }\n']
     for name, v in (pkgs or {}).items():

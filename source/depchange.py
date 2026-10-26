@@ -20,6 +20,7 @@ import importlib.metadata as md
 import json
 import re
 import tomllib
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from functools import cache
 
@@ -114,7 +115,7 @@ def _pyproject(old: str, new: str) -> tuple[bool, bool, set[str]]:
     return everything, smoke, names
 
 
-def impact(old: dict[str, str | None], new: dict[str, str | None]) -> Impact:
+def impact(old: Mapping[str, str | None], new: Mapping[str, str | None]) -> Impact:
     """The effect of pyproject.toml and uv.lock going from the texts in `old` to those in `new` (file name -> text, None: absent)."""
     if any((old.get(f) is None) != (new.get(f) is None) for f in FILES):
         return Impact(everything=True)
