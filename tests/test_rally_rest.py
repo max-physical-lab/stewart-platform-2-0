@@ -126,9 +126,9 @@ def test_a_ball_let_go_at_once_leaves_the_rest_by_its_fall(cam):
 
 
 def test_a_ball_found_moving_leaves_the_rest_by_the_gate(cam):
-    fr = frames(cam, held=0, n=40, seed=1, v0=(0.0, 0.0, 3000.0))  # (thrown up: 25 mm a frame)
+    fr = frames(cam, held=0, n=40, seed=1, v0=(2000.0, 0.0, 0.0))  # (thrown sideways: 17 mm a frame, across the ray, where the frames are sharp)
     f = flight(cam)
-    run(f, fr, 25)
+    run(f, fr, 12)
     assert not f.rest and f.rest_stats["moved"] == 1 and f.rest_stats["fall"] == 0
 
 
