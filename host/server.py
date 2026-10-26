@@ -285,11 +285,11 @@ def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None =
 
 
 def main() -> None:
+    Live.pick_camera(sys.argv)  # --camera sim (default) | usb:<index> | video:<file>, out of argv (vision/cli.py)
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8710
     host = sys.argv[2] if len(sys.argv) > 2 else "127.0.0.1"  # felix's deploy binds its Tailscale address
     qos.interactive()  # the loop that sends the frames, ahead of batch work too
     from catching import offwire
-
     offwire.prestart()  # Catch's planner process (catching/offtick.py), started now: the first Catch would wait seconds
     print(f"serving {WEB} at http://{host}:{port}/ (control: /control.html, replay: /replay.html)", flush=True)
     web.run_app(make_app(prewarm=True, bind=None if host in LOCAL else host, keep=snapshot.PATH),

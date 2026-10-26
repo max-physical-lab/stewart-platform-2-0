@@ -42,7 +42,7 @@ from .plan import plan_path
 from . import automodes, certify, clock, commands, progress, rallylive, report, returner
 from .gate import Gate, admit
 from .inbox import Inbox, refusal
-from .livestate import Built
+from .livestate import Built, camera_sensor
 from .runner import Runner
 from .rate import RATE  # Hz, the host's ticks (host/rate.py)
 from .safety import Safety
@@ -90,17 +90,16 @@ class Live(Built):
         self.thread.start()
 
     def stop(self) -> None:
-        """Stop the session thread and wait for it: past this, no plant of this
-        session steps (a timeout here once left a stopped session simulating
-        on). A chunk or a rebuild in flight finishes first: seconds; with an
-        inline certifier (background=False: tests, recordings) a way out being
-        walked too (4–16 s), the server's runs in the background."""
+        """Stop the session thread and wait for it: past this, no plant of this session steps (a timeout here once left
+        a stopped session simulating on). A chunk or a rebuild in flight finishes first: seconds; with an
+        inline certifier (background=False: tests, recordings) a way out being walked too (4–16 s), the server's runs in the background."""
         self._stop.set()
         self.certifier.cancel("the session stopped")  # before a parked walk wakes: it stops at once
         self.gate.close()  # a parked thread (and walk) wakes to see it
         if self.thread.is_alive():
             self.thread.join()
         self.certifier.close()
+        getattr(self.sensor, "stop", lambda: None)()  # a real camera's thread (vision/sensor.py); the simulated one has none
         if self.safety is not None:
             self.safety.wall.close()  # the wall's child process (host/wallgate.py)
 
@@ -169,7 +168,7 @@ class Live(Built):
             fw = {"cal": cal}
         machine, link = wired(p, tim, self.rng, **fw)  # the PC's tick and USB as on the real machine
         host = Host(p.rig, RATE, type(self).belief)
-        sensor = Sensor.drawn(p, self.rng)  # its own clock and noise, drawn as the machine's are
+        sensor = Sensor.drawn(p, self.rng) if self.camera == "sim" else camera_sensor(self, p)  # its own clock and noise (a real camera: vision/cli.py)
         runner = Runner(host, machine, sensor, link=link)
         progress.step("motion models")
         motion = motion or Motion(p.rig, RATE)  # its models take a second: kept while the build is
