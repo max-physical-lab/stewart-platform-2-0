@@ -155,3 +155,63 @@ def test_a_strike_the_host_could_not_reach_is_clamped_and_not_learned_from(cam):
     st.clamped = False  # pyright: ignore[reportAttributeAccessIssue]
     r._learn_aim(nxt)
     assert r.bias.n == 1
+
+
+def _pending(f, k: int, llr: float = 0.0, y_off: float = 100.0) -> np.ndarray:
+    """A filter closing on the face with a bounce on trial that is the estimate itself (equal hypotheses: the frames cannot
+    tell them apart, the test's llr stays near 0): `k` frames into it."""
+    plane = f.d + f.r
+    f.x = np.array([0.0, plane + y_off, 900.0, 0.0, -830.0, 0.0])
+    f.P, f.t, f.seen, f.n, f.n_flight = np.diag([9.0] * 3 + [900.0] * 3), 1.0, 1.0, 10, 10
+    x = f.x.copy()
+    f._cand, f._cand_t = (0.99, x.copy(), f.P.copy(), np.zeros(3), x[3:].copy(), x[:3].copy(), llr, k), f.t
+    return x
+
+
+def test_the_sequential_test_is_truncated_when_neither_bound_is_reached(cam):
+    from host.walladapt import SNAP_K
+    f = _filter(cam)
+    x = _pending(f, SNAP_K - 2)
+    z, Rm = x[:3] + [0.0, 2.0, 0.0], np.eye(3) * 64.0
+    f._judge(z, Rm)  # one frame short of the limit: carried on, still undecided
+    assert f._cand is not None and f.snapped == 0
+    assert f._cand[7] == SNAP_K - 1 and abs(f._cand[6]) < 4.0
+    f._judge(z, Rm)  # SNAP_K frames and the likelihood ratio between the bounds: dropped, not adopted
+    assert f._cand is None and f.snapped == 0 and f.walls == 0
+
+
+def test_a_hypothesis_pending_when_the_estimate_crosses_the_face_itself_is_moot(cam):
+    f = _filter(cam)
+    x = _pending(f, 0, y_off=3.0)  # 3 mm off the face at 830 mm/s: the next frame's propagation crosses it
+    f._apply_point(f.t + 1 / 120, x[:3] + [0.0, -2.0, 0.0], np.eye(3) * 64.0)
+    assert f.walls == 1 and f._cand is None and f.snapped == 0 and not f.faults  # (the wall counted once)
+
+
+def test_a_failing_test_in_the_snap_is_traced_and_the_frame_goes_on(cam, monkeypatch):
+    f = _filter(cam)
+    f.x, f.P, f.t, f.n_flight, f.n = np.array([0.0, 0.0, 600.0, 0.0, 0.0, -3000.0]), np.eye(6) * 4.0, 1.0, 20, 20
+
+    def boom(*a):
+        raise np.linalg.LinAlgError("singular")
+    monkeypatch.setattr(f, "_snap", boom)
+    f._cand, f.over = (0.0,) * 8, 1
+    Rm = f._prior(f.x[:3] + [1.0, 0.0, 0.0], np.eye(3))
+    assert Rm.shape == (3, 3) and f._cand is None and any("snap" in e[1] for e in f.faults) and f.over == 0
+    assert f.faults.total == 1
+
+
+def test_the_nis_count_starts_over_when_the_test_is_not_run_and_a_turn_drops_the_hypothesis(cam):
+    f = _filter(cam)
+    f.x, f.P, f.t, f.n_flight, f.n = np.array([0.0, 0.0, 600.0, 0.0, 0.0, -3000.0]), np.eye(6) * 4.0, 1.0, 3, 3
+    f.over = 1
+    f._prior(f.x[:3] + [40.0, 0.0, 0.0], np.eye(3))  # (3 frames after a restart: the test not run)
+    assert f.over == 0
+    f.over = 1
+    f.adapt = False
+    f._prior(f.x[:3], np.eye(3))
+    assert f.over == 0
+    f.adapt = True
+    f.n_flight = 20
+    f._cand = (0.0,) * 8
+    f.set_tilt(np.radians([0.5, 0.0, 0.0]))  # (the state turned: a bounce proposed in the old frame is not kept)
+    assert f._cand is None

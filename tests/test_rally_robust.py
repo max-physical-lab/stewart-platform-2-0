@@ -20,13 +20,12 @@ EYE = np.array([0.0, 0.0, 43.0])
 PRIOR = np.radians(0.5)
 
 
-def fall(rho=(0.0, 0.0, 0.0), v0=(0.0, 0.0, 0.0), w=(0.0, 0.0, 0.0), held=0, n=40, seed=2, kick=None):
-    """Frames (t, z, R) of a ball let go at 840 mm (still `held` frames first) seen by a camera turned rho: gravity,
-    drag and the Magnus lift of spin w (rad/s), a velocity step `kick` (frame, dv mm/s: a hand that met it); noise 1 mm
-    across the ray, 20 mm along it."""
-    rng = np.random.default_rng(seed)
+def fall_exact(rho=(0.0, 0.0, 0.0), v0=(0.0, 0.0, 0.0), w=(0.0, 0.0, 0.0), held=0, n=40, kick=None, eye=EYE,
+               start=(10.0, -5.0, 840.0)):
+    """(t, q): a ball let go at `start` (still `held` frames first) as a camera at `eye` turned rho sees it, no noise:
+    gravity, drag and the Magnus lift of spin w (rad/s), a velocity step `kick` (frame, dv mm/s: a hand that met it)."""
     t = np.arange(n + held) / 120
-    x, v, h, pts = np.array([10.0, -5.0, 840.0]), np.asarray(v0, float), 1e-4, [np.array([10.0, -5.0, 840.0])] * held
+    x, v, h, pts = np.array(start, float), np.asarray(v0, float), 1e-4, [np.array(start, float)] * held
     k = 0
     while len(pts) < len(t):
         if abs(k * h - t[len(pts)] + t[held]) < h / 2:
@@ -35,13 +34,19 @@ def fall(rho=(0.0, 0.0, 0.0), v0=(0.0, 0.0, 0.0), w=(0.0, 0.0, 0.0), held=0, n=4
                 v = v + np.asarray(kick[1], float)
         a = np.array([0.0, 0.0, -G_MM]) - C * np.linalg.norm(v) * v + CL * np.cross(w, v)
         x, v, k = x + h * v, v + h * a, k + 1
-    Rr = camtilt.rot(rho)
+    Rr, eye = camtilt.rot(rho), np.asarray(eye, float)
+    return t, np.array([eye + Rr @ (p - eye) for p in pts])
+
+
+def fall(seed=2, eye=EYE, **kw):
+    """Frames (t, z, R) of `fall_exact`'s ball: noise 1 mm across the ray, 20 mm along it."""
+    t, q = fall_exact(eye=eye, **kw)
+    rng, eye = np.random.default_rng(seed), np.asarray(eye, float)
     z, R = [], []
-    for p in pts:
-        q = EYE + Rr @ (p - EYE)
-        d = (q - EYE) / np.linalg.norm(q - EYE)
+    for p in q:
+        d = (p - eye) / np.linalg.norm(p - eye)
         Cv = np.eye(3) - np.outer(d, d) + 400.0 * np.outer(d, d)
-        z.append(q + rng.multivariate_normal(np.zeros(3), Cv))
+        z.append(p + rng.multivariate_normal(np.zeros(3), Cv))
         R.append(Cv)
     return t, np.array(z), np.array(R)
 
