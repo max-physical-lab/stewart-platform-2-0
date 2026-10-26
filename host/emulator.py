@@ -77,10 +77,15 @@ class Emulator:
         self.seq = 0
         self.cfg = 0
         self.mute = self.deaf = False
-        self.stats = {"targets": 0, "power": 0, "status": 0, "dropped_up": 0}
+        self.next_report = machine.t
+        self.stats = {"targets": 0, "power": 0, "status": 0, "dropped_up": 0, "behind_max": 0.0}  # behind_max: plant s the clock ran ahead
 
-    def _advance(self) -> None:
-        self.runner.advance(self.base + self.clock.now() - self.c0)
+    def _advance(self) -> float:
+        """The plant on toward the clock's time by at most one report period (frames are read between steps, so a stall
+        is a plant that runs behind, not a host that looks silent); how far behind it is, plant s."""
+        want = self.base + self.clock.now() - self.c0
+        self.runner.advance(min(want, self.m.t + self.period))
+        return want - self.m.t
 
     def _handle(self, msg, tp) -> None:
         if isinstance(msg, wire.Target):
@@ -115,16 +120,15 @@ class Emulator:
         self.stats["status"] += 1
 
     def serve(self, tp: FdTransport, stop: threading.Event) -> None:
-        due = self.clock.now()
         while not stop.is_set():
-            now = self.clock.now()
-            data = tp.read(min(max(self.clock.wall(due - now), 0.0), 0.05))
-            self._advance()
+            behind = self._advance()
+            self.stats["behind_max"] = max(self.stats["behind_max"], behind)
+            data = tp.read(0.0 if behind > 0 else min(self.clock.wall(-behind), 0.05))  # behind: no waiting; ahead: until the clock catches up
             for msg in self.dec.feed(data):
                 self._handle(msg, tp)
-            if self.clock.now() >= due:
+            if self.m.t >= self.next_report:
                 self._report(tp)
-                due = max(due + self.period, self.clock.now() - 20 * self.period)  # (far behind: no burst of catch-up reports)
+                self.next_report = self.m.t + self.period
 
 
 def open_pty() -> tuple[FdTransport, str, int]:
