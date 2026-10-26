@@ -285,19 +285,11 @@ def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None =
 
 
 def main() -> None:
-    argv = sys.argv[1:]
-    if "--camera" in argv:  # sim (default) | usb:<index> | video:<file> (vision/cli.py); the other options: vision.cli.add_arguments
-        from vision import cli
-
-        i = argv.index("--camera")
-        Live.camera = argv[i + 1]
-        cli.parse(Live.camera)  # a typo stops the server now, not at the first frame
-        del argv[i:i + 2]
-    port = int(argv[0]) if len(argv) > 0 else 8710
-    host = argv[1] if len(argv) > 1 else "127.0.0.1"  # felix's deploy binds its Tailscale address
+    Live.pick_camera(sys.argv)  # --camera sim (default) | usb:<index> | video:<file>, out of argv (vision/cli.py)
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8710
+    host = sys.argv[2] if len(sys.argv) > 2 else "127.0.0.1"  # felix's deploy binds its Tailscale address
     qos.interactive()  # the loop that sends the frames, ahead of batch work too
     from catching import offwire
-
     offwire.prestart()  # Catch's planner process (catching/offtick.py), started now: the first Catch would wait seconds
     print(f"serving {WEB} at http://{host}:{port}/ (control: /control.html, replay: /replay.html)", flush=True)
     web.run_app(make_app(prewarm=True, bind=None if host in LOCAL else host, keep=snapshot.PATH),

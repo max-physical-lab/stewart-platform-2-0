@@ -2,6 +2,8 @@
 is what it was before the option existed (the A/B digest vision/simhash.py: docs/hardware/camera.md has base and branch);
 video: feeds the host a recorded clip through the same Runner/Host path, the filters unchanged."""
 
+import pytest
+
 from balance.sensor import Frame, Sensor
 from host.live import Live
 from tests.session import drive
@@ -42,3 +44,12 @@ def test_a_recorded_video_reaches_the_hosts_modes_as_frames(rig_json, clip):  # 
         assert all(b.t > a.t and b.ready >= b.t for a, b in zip(got, got[1:]))
     finally:
         live.stop()
+
+
+def test_the_servers_camera_option_is_taken_out_of_argv_and_checked(monkeypatch):
+    monkeypatch.setattr(Live, "camera", "sim")
+    argv = ["server", "--camera", "usb:1", "8800"]
+    Live.pick_camera(argv)
+    assert Live.camera == "usb:1" and argv == ["server", "8800"]
+    with pytest.raises(ValueError, match="sim \\| usb"):
+        Live.pick_camera(["server", "--camera", "webcam"])
