@@ -81,9 +81,9 @@ def test_a_ball_moved_after_a_hold_restarts_on_its_onset_with_a_spread_that_cove
     spread is the frames' own (rms NIS < 4 at the exit, < 5 four frames on; the old restart 6.1/7.7 and 9.3/9.0)."""
     nis, kept = {0: [], 4: []}, 0
     for seed in range(1, 11):
-        left, rows = after_exit(cam, make(cam), seed, px=0.6)
+        left, rows = after_exit(cam, make(cam), seed, px=1.0)
         assert left is not None  # (the move is found)
-        if left < HOLD:  # (the rest's own false alarm, ~1 % of holds a second at 1 px; the test runs at the host's guessed 0.6 px: a hold that ended early is not this test)
+        if left < HOLD:  # (the rest's own false alarm, ~1 % of holds a second at 1 px: a hold that ended early is not this test)
             continue
         kept += 1
         for j, (err, sig) in zip((0, 4), rows):
