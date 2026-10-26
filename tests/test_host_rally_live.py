@@ -77,6 +77,7 @@ def test_a_serve_is_rallied_and_the_wall_learned(live):
     assert y["hits"] >= 3 and y["streak"] == y["hits"] and y["best"] == y["streak"] and y["end"] is None, y
     assert y["miss"] is not None and y["miss"] < 50.0  # the contact error the host read of its last strike (CONNECT)
     assert y["learn"]["nOffset"] >= 1 and abs(y["learn"]["offset"]) < 3.0 and 0.6 < y["learn"]["ew"] < 0.9
+    assert y["learn"]["faults"] == 0 and y["learn"]["tiltReads"] >= 0  # (a learner that raised is counted in the frame)
     assert y["fallback"] == 0
 
 

@@ -63,7 +63,7 @@ def job(args) -> dict:
     from host.rallier import RSPEC
 
     from .trial import run
-    seed, fix, spec, max_hits, setup, planner, gate, err, over = args
+    seed, fix, spec, max_hits, setup, planner, gate, err, over, hold = args
     wall = Wall(distance=setup[0], azimuth=setup[2])
     truth, cam, level, tw, serve = draw.ball_camera(seed, fix, wall)
     tw, world = draw.machine(seed, fix, tw, err)
@@ -72,7 +72,7 @@ def job(args) -> dict:
     try:
         m, _ = run(Setup(wall, setup[1]), truth=truth, wall=tw, camera=cam, spec=replace(RSPEC, **spec), seed=seed,
                    level=level, serve_xy=serve, max_hits=max_hits, planner=planner, gate=gate, world=world,
-                   lift=fix.get("cl", 1.0))
+                   lift=fix.get("cl", 1.0), hold=hold)
     except Exception as e:  # a crash is a result
         m = {"error": f"{type(e).__name__}: {e}", "hits": 0, "end": "error"}
     return {"seed": seed, "fix": fix, "spec": spec, "latency": cam.latency, "px": cam.noise_px, "level": list(level),
@@ -139,6 +139,7 @@ def main() -> None:
     ap.add_argument("--planner", default="tick", help="tick, or off the tick: proc | model (rally/trial.py setup)")
     ap.add_argument("--no-gate", action="store_true", help="hits past the drives' limits counted, not ended on")
     ap.add_argument("--exact-machine", action="store_true", help="no wall-place or calibration errors (the old benches)")
+    ap.add_argument("--hold", type=float, default=0.0, help="s the serve's ball is held still before it is let go")
     ap.add_argument("--tag", default="")
     a = ap.parse_args()
     fix = kv(a.fix)
@@ -151,7 +152,7 @@ def main() -> None:
     over = kv(a.over)
     if bad := set(over) - set(draw.OVER):
         raise SystemExit(f"--over {bad}: one of {', '.join(draw.OVER)}")
-    jobs = [(a.seed0 + s, fix, spec, a.max_hits, tuple(a.setup), a.planner, not a.no_gate, not a.exact_machine, over)
+    jobs = [(a.seed0 + s, fix, spec, a.max_hits, tuple(a.setup), a.planner, not a.no_gate, not a.exact_machine, over, a.hold)
             for s in range(a.n)]
     t0 = time.time()
     rows = []
@@ -164,7 +165,7 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     out = OUT / f"bench{a.tag}.json"
     out.write_text(json.dumps({"setup": a.setup, "fix": fix, "over": over, "spec": spec, "planner": a.planner,
-                               "gate": not a.no_gate,
+                               "gate": not a.no_gate, "hold": a.hold,
                                "machine_err": not a.exact_machine,
                                "seeds": [a.seed0, a.seed0 + a.n - 1],
                                "rspec": asdict(replace(RSPEC, **spec)), "rows": rows, "summary": s}, default=float))

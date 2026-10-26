@@ -14,7 +14,6 @@ the next 4 frames with the lift off, seed 2033).
 
 from __future__ import annotations
 
-from collections import deque
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -23,8 +22,10 @@ if TYPE_CHECKING:
     from balance.camera import Camera
     from balance.wall import Wall
 
+    from .tiltlearn import Faults
     from .wallearn import Noise
 
+ERRORS = (np.linalg.LinAlgError, ValueError, FloatingPointError, ZeroDivisionError)  # a learner's failure: not had, traced
 SNAP_MM, SNAP_SIG = 40.0, 3.0  # mm off the face, σ of the frame back from it: a turn the estimate missed (`_snap`)
 NIS_GATE, NIS_MAX, ADAPT_N = 16.3, 10.0, 6  # χ²₃'s 99.9 %; P grown at most this much by one frame; frames since a
 # restart before the weigh and the NIS apply (a reseed's first frames' spread is the seed's own)
@@ -43,7 +44,7 @@ class Adapt:
     adapt: bool
     inflated: int
     snapped: int
-    faults: deque
+    faults: Faults
     _crossed: tuple | None
     _cand: tuple | None  # a bounce proposed by `_snap`, on trial (frames since, its log-likelihood ratio)
     _cand_t: float
@@ -74,16 +75,23 @@ class Adapt:
         274: the plan's v_z +124). Traced (seeds 2007, 2033 tick): past the gate 0.3–1.5 % of frames 4–12 after a
         restart (prior errors: p50 |v| error 250–480 mm/s) against 0.02 % past 12 (χ²'s own 0.1 %)."""
         if not self.adapt or self.x is None:
+            self.over = 0
             return Rm
         Rm = self._weigh(z, Rm)
-        self._snap(z, Rm)
+        try:
+            self._snap(z, Rm)
+        except ERRORS as e:  # (a degenerate covariance in the test: the hypothesis dropped, the frame goes on; traced)
+            self._cand = None
+            self.faults.append((self.t, f"snap: {type(e).__name__}: {e}"))
         if self._since() < ADAPT_N or not (self.noise is None or self.noise.ready):
+            self.over = 0
             return Rm  # (a frame noise still the prior's guess reads every frame far off: P would blow up)
         nu = z - self.x[:3]
         try:
             q = float(nu @ np.linalg.solve(self.P[:3, :3] + Rm, nu))
-        except np.linalg.LinAlgError as e:  # (a degenerate prior: no lift this frame, traced)
+        except ERRORS as e:  # (a degenerate prior: no lift this frame, traced)
             self.faults.append((self.t, f"nis: {e}"))
+            self.over = 0
             return Rm
         if q <= NIS_GATE:
             self.over = 0
@@ -126,14 +134,17 @@ class Adapt:
         of docs/rally.md §4.7. So the bounce is a hypothesis (`_cand`: the prior bounced where it stands, updated with
         the frame), carried beside the estimate and decided by the frames that follow: Wald's sequential test on their
         log-likelihood ratio (each frame's Gaussian innovation under both), adopted past +SNAP_LLR, dropped past
-        −SNAP_LLR or after SNAP_K frames. The hypothesis turns where the frame says: the estimate's ball carried on
-        along n to the plane it must have met, dt = n·(z − x)/((1 + e_w)·|v_n|) before the frame, bounced there and
-        flown dt back out (its place along n is the frame's); adopted, the crossing is kept with that time and place
+        −SNAP_LLR or after SNAP_K frames. The hypothesis turns where the frame says: the estimate's ball moved outward
+        along n by |v_n|·dt, dt = n·(z − x)/((1 + e_w)·|v_n|) — the plane it must have turned on, dt before the frame —
+        bounced there and flown dt back out (its place along n is the frame's); adopted, the crossing is kept with that time and place
         (wallearn takes it). At 0.83 m/s along the normal the tracks part 14 mm a frame (σ_n ~ 8 mm): a turn shows by
         its 2nd–3rd frame, a noise frame's next ones send it the other way."""
         if self._cand is not None:
-            self._judge(z, Rm)
-            return
+            if self._crossed is None:
+                self._judge(z, Rm)
+                return
+            self._cand = None  # (the estimate crossed the face by itself this frame: the hypothesis is moot; adopted it
+            # would count the wall twice)
         x, P, n = self.x, self.P, self.nw
         assert x is not None
         vn = float(n @ x[3:])
