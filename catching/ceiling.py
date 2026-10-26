@@ -167,7 +167,7 @@ def line(name: str, ts: list[dict], base: list[dict] | None, rng) -> str:
     g: dict = paired(base, ts, rng) if base is not None and ts is not base else {"n": 0}
     tm = [t["tilt_max"] for t in ts if t.get("tilt_max") is not None]
     st = [t["steer_tilt_max"] for t in ts if t.get("steer_tilt_max") is not None]
-    gain = f"{100 * g['gain']:+.1f} [{100 * g['ci'][0]:+.1f}, {100 * g['ci'][1]:+.1f}] (+{g['won']} −{g['lost']})" if g.get("n") else ""
+    gain = f"{100 * g['gain']:+.1f} [{100 * g['ci'][0]:+.1f}, {100 * g['ci'][1]:+.1f}] (+{g['won']} −{g['lost']}; main on these {g['n']}: {round(g['n'] * (sum(not t['lost'] for t in ts) / len(ts) - g['gain']))})" if g.get("n") else ""
     lost = ", ".join(f"{k} {v}" for k, v in Counter(cause(t) for t in ts if t["lost"]).most_common())
     return (f"| {name} | {sum(not t['lost'] for t in ts)}/{len(ts)} | {gain} | {sum(bool(t.get('violated')) for t in ts)} "
             f"| {sum(t.get('ceil_con', 0) > 0 for t in ts)} ({sum(t.get('ceil_con', 0) for t in ts)}) | {sum(t.get('ceil_lim', 0) > 0 for t in ts)} "
