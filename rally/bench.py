@@ -32,6 +32,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, fields, replace
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -71,7 +72,7 @@ def job(args) -> list[dict]:
     tw, world = draw.machine(seed, fix, tw, err)
     cam, tw, world = draw.over(seed, over, cam, tw, world, wall)
     t0 = time.time()
-    kw = dict(truth=truth, wall=tw, camera=cam, spec=replace(RSPEC, **spec), seed=seed, level=level, max_hits=max_hits,
+    kw: dict[str, Any] = dict(truth=truth, wall=tw, camera=cam, spec=replace(RSPEC, **spec), seed=seed, level=level, max_hits=max_hits,
               planner=planner, gate=gate, world=world, lift=fix.get("cl", 1.0), hold=hold)
     su = Setup(wall, setup[1])
     try:

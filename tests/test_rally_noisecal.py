@@ -7,7 +7,17 @@ import pytest
 from host.camtilt import G_MM
 from host.wallearn import EARLY_D, EARLY_PX, Noise
 from host.wallrest import EARLY_SCALE
-from tests.test_rally_serve import HOLD, cam, flight, noisy, starts  # noqa: F401 — fixtures
+from tests.test_rally_serve import flight, noisy, starts
+
+
+@pytest.fixture(scope="module")
+def cam():
+    import json
+
+    from balance.camera import Camera
+    from catching.machine import ASSETS
+
+    return Camera(json.loads((ASSETS / "rig.json").read_text()))
 
 
 def hold_then_drop(cam):

@@ -22,17 +22,19 @@ def test_the_cameras_learners_outlive_the_modes_entry(cam):  # noqa: F811
     live = SimpleNamespace()
     a = Rally(BALLS["tennis"], cam, setup)
     rallylive.carry(live, a)
-    a.flight.noise.s_px.extend([70 * 0.455 * 4.0] * 60)  # a pixel noise of 2 px learned
-    a.flight.noise.s_d.extend([70 * 0.455 * 9.0] * 60)
-    a.flight.noise._refresh()
+    nz = a.flight.noise
+    assert nz is not None and a.bias is not None
+    nz.s_px.extend([70 * 0.455 * 4.0] * 60)  # a pixel noise of 2 px learned
+    nz.s_d.extend([70 * 0.455 * 9.0] * 60)
+    nz._refresh()
     a.flight.tl.reads.append((np.array([0.01, -0.02]), np.diag([1e-6, 1e-6])))
     a.flight.tl.reads.append((np.array([0.0101, -0.0199]), np.diag([1e-6, 1e-6])))
     a.bias.b[:] = (5.0, 6.0)
     b = Rally(BALLS["tennis"], cam, setup)  # the wall's setup changed: a new mode entry
-    assert b.flight.noise is not a.flight.noise and not b.flight.noise.ready
+    assert b.flight.noise is not nz and b.bias is not None and not b.flight.noise.ready  # pyright: ignore[reportOptionalMemberAccess]
     rallylive.carry(live, b)
-    assert b.flight.noise is a.flight.noise and b.flight.noise.ready
-    assert b.flight.noise.px == pytest.approx(2.0, rel=0.05) and b.flight.noise.d_px == pytest.approx(3.0, rel=0.05)
+    assert b.flight.noise is nz and nz.ready
+    assert nz.px == pytest.approx(2.0, rel=0.05) and nz.d_px == pytest.approx(3.0, rel=0.05)
     assert b.flight.tl is a.flight.tl and b.flight.tl.faults is b.flight.faults
     np.testing.assert_allclose(b.flight.tilt, b.flight.tl.tilt())
     assert np.abs(b.flight.tilt[:2]).max() > 0.009  # the reads' tilt in use from the first frame

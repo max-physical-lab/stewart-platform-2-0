@@ -81,7 +81,7 @@ class Noise:
     @property
     def early_ok(self) -> bool:
         """The early estimate (not the prior's guess) is in use: both channels have their EARLY_PX / EARLY_D samples."""
-        return self.early and len(self.e_px) >= EARLY_PX and len(self.e_d) >= EARLY_D
+        return bool(self.early) and len(self.e_px) >= EARLY_PX and len(self.e_d) >= EARLY_D
 
     @property
     def px(self) -> float:
