@@ -184,6 +184,7 @@ def main(argv=None) -> int:
     ap.add_argument("--wall-azimuth", type=float, default=None, help="rally: the wall's azimuth from the camera +x, deg")
     ap.add_argument("--plan", action="store_true", help="level, level-final, camera: list the poses and stop")
     ap.add_argument("--upto", choices=ORDER, default=ORDER[-1], help="all: stop after this step")
+    ap.add_argument("--redo", action="store_true", help="all: run the steps that are done already again")
     ap.add_argument("--force", action="store_true", help="run a step whose predecessors are not done")
     a = ap.parse_args(argv)
     if a.step == "runbook":
@@ -215,6 +216,9 @@ def main(argv=None) -> int:
                 return 2
             ctx.opts["confirm"] = True  # (the simulated machine's table is checked against its truth by ident.dryrun)
             for s in ORDER[:ORDER.index(a.upto) + 1]:
+                if f.status(s) == "done" and not a.redo:
+                    print(f"== {s}: done already ({f.data['steps'][s]['at']}); --redo runs it again")
+                    continue
                 if (r := run_step(ctx, s, a.json)) != 0:
                     return r
             return 0
