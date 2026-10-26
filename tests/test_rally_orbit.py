@@ -4,6 +4,7 @@ late replan does not move the orbit the plate is already preparing for."""
 
 import json
 from types import SimpleNamespace
+from typing import cast
 
 import numpy as np
 import pytest
@@ -65,6 +66,11 @@ def test_return_and_the_dribble_are_not_charged(planner):
     assert Planner._risk(planner, np.full((1, 1, 1), 900.0), _R(0.99)) == 0.0  # (adds exactly nothing to Return's score)
 
 
+def locks(me, old, new, now) -> bool:
+    """Rally._locks on a stand-in host: only its spec, planner and strike count are read."""
+    return Rally._locks(cast(Rally, me), old, new, now)
+
+
 def _strike(tf, t_c):
     return SimpleNamespace(tf=tf, t_c=t_c, kind="rally")
 
@@ -75,11 +81,11 @@ def test_a_late_replan_keeps_the_orbit_in_force(planner):
     old = _strike(0.774, 10.0)
     far = _strike(0.774 - (LOCK_STEPS + 0.3) * step, 10.0)
     near = _strike(0.774 - (LOCK_STEPS - 0.3) * step, 10.0)
-    assert Rally._locks(me, old, far, 9.9)  # (0.1 s before the contact: kept)
-    assert not Rally._locks(me, old, near, 9.9)  # (a step or two: a refinement)
-    assert not Rally._locks(me, old, far, 9.7)  # (0.3 s before: the plate has time)
-    assert Rally._locks(me, old, _strike(0.774 + (LOCK_STEPS + 0.3) * step, 10.0), 9.9)  # (either way)
+    assert locks(me, old, far, 9.9)  # (0.1 s before the contact: kept)
+    assert not locks(me, old, near, 9.9)  # (a step or two: a refinement)
+    assert not locks(me, old, far, 9.7)  # (0.3 s before: the plate has time)
+    assert locks(me, old, _strike(0.774 + (LOCK_STEPS + 0.3) * step, 10.0), 9.9)  # (either way)
     serve = SimpleNamespace(spec=RallySpec(orbit_lock=0.15), planner=planner, struck=0)
-    assert not Rally._locks(serve, old, far, 9.9)  # (the serve's strike: its late replans are its corrections)
+    assert not locks(serve, old, far, 9.9)  # (the serve's strike: its late replans are its corrections)
     off = SimpleNamespace(spec=RallySpec(orbit_lock=0.0), planner=planner, struck=1)
-    assert not Rally._locks(off, old, far, 9.9)
+    assert not locks(off, old, far, 9.9)
