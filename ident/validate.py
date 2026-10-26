@@ -41,9 +41,9 @@ def _env():
     return rig, CrankIK(rig), Camera(rig), drive(rig, j0)["ratio"], j0
 
 
-def analyse(d: Dossier) -> dict:
-    """The machine's steps 3–4 from its dossier: the fitted drive, J0, the camera latency."""
-    rig, ik, cam, ratio, j0n = _env()
+def analyse_servo(d: Dossier) -> dict:
+    """Step 3 from its dossier files (servo.npz, tap.npz): the fitted drive and J0 (and the legs' td, the ceilings' scales)."""
+    rig, _, _, ratio, j0n = _env()
     run = d.run("servo")
     from balance.servo import load
 
@@ -56,10 +56,22 @@ def analyse(d: Dossier) -> dict:
     f = servo.fit_joint(run, ratio, d.run("tap"), model, rig)
     jr = servo.effective(rig, run)
     j0 = f.j0(j0n, jr)
-    local = np.column_stack([MARKS, np.full(len(MARKS), cam.plate_top)])
-    lat = latency.estimate(d.run("latency"), ik, cam, local)
     return {"kp": f.kp, "kv": f.kv * (j0 + jr) / j0, "td": float(f.td.mean()), "j0": float(j0), "j0_nominal": j0n,
-            "tau": lat["tau"], "rms_motor_rad": float(f.rms.mean())}
+            "rms_motor_rad": float(f.rms.mean()), "td_legs": f.td.tolist(), "c_acc": f.c_acc, "c_brk": f.c_brk, "jr": float(jr),
+            "kp_nominal": p["kp"], "kv_nominal": p["kv"]}
+
+
+def analyse_latency(d: Dossier) -> dict:
+    """Step 4's latency from latency.npz."""
+    _, ik, cam, _, _ = _env()
+    local = np.column_stack([MARKS, np.full(len(MARKS), cam.plate_top)])
+    return latency.estimate(d.run("latency"), ik, cam, local)
+
+
+def analyse(d: Dossier) -> dict:
+    """The machine's steps 3–4 from its dossier: the fitted drive, J0, the camera latency."""
+    a = analyse_servo(d)
+    return {k: a[k] for k in ("kp", "kv", "td", "j0", "j0_nominal")} | {"tau": analyse_latency(d)["tau"], "rms_motor_rad": a["rms_motor_rad"]}
 
 
 def measure(d: Dossier, td: float, tau: float, trace: tuple) -> dict[str, dict]:

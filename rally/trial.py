@@ -54,14 +54,17 @@ MM = 1e-3
 
 def setup(setup_: Setup, ball: str = "tennis", truth: Ball | None = None, wall: Wall | None = None,
           camera: CameraSpec | None = None, spec: RallySpec = RSPEC, seed: int = 0, level=(0.0, 0.0),
-          planner: str = "tick", world: WorldErr = NOMINAL):
+          planner: str = "tick", world: WorldErr = NOMINAL, hidden=None):
     """planner: "tick" (plans in the frame's call) or catching/offtick.py's MODES ("proc": the worker, bit for bit the
     tick's; "model": the live host's timing, a plan back after plan_delay dropped). world: the machine's calibration
-    errors (catching/worlderr.py: the camera's mount, the encoders' zeros, pose 0's height, J0)."""
+    errors (catching/worlderr.py: the camera's mount, the encoders' zeros, pose 0's height, J0). hidden(plant, machine, host, sensor,
+    ball) -> (camera, ball): catching/trial.py `setup`'s (ident/sessions.py)."""
     nominal = BALLS[ball]
     p, sim, host, sensor, link = sensed(truth or nominal, camera or CameraSpec(), seed, level)
     cam = sensor.cam  # (the host's: nominal; `world` may move the one that sees)
     worlderr.apply(world, p, sim, sensor, level, seed)
+    if hidden is not None:
+        cam, nominal = hidden(p, sim, host, sensor, nominal)
     rally = (Rally if planner == "tick" else offtick(Rally))(nominal, cam, setup_, spec, FlightSpec())
     if planner != "tick":
         rally.offtick(planner)  # pyright: ignore[reportAttributeAccessIssue]
@@ -75,10 +78,10 @@ def setup(setup_: Setup, ball: str = "tennis", truth: Ball | None = None, wall: 
 def run(setup_: Setup, ball: str = "tennis", truth: Ball | None = None, wall: Wall | None = None,
         camera: CameraSpec | None = None, spec: RallySpec = RSPEC, seed: int = 0, level=(0.0, 0.0),
         serve_xy=(0.0, 0.0), max_hits: int = MAX_HITS, duration: float | None = None, record: bool = False,
-        planner: str = "tick", gate: bool = True, world: WorldErr = NOMINAL, lift: float = 1.0, hold: float = 0.0):
+        planner: str = "tick", gate: bool = True, world: WorldErr = NOMINAL, lift: float = 1.0, hold: float = 0.0, hidden=None):
     """`lift`: × the true ball's Magnus lift (a real ball's C_L saturates at high spin: rally/bench.py --fix cl). `hold`:
     s the serve's ball is held still (a hand, a holder) before it is let go (rally/bench.py --hold)."""
-    p, runner, rally = setup(setup_, ball, truth, wall, camera, spec, seed, level, planner, world)
+    p, runner, rally = setup(setup_, ball, truth, wall, camera, spec, seed, level, planner, world, hidden)
     if lift != 1.0:  # (the plant's air constant, in place: the kernel holds the same array, as set_wall's)
         p._drag.km *= lift  # pyright: ignore[reportOptionalMemberAccess]
         p.ball_consts()[0][1] = p._drag.km  # pyright: ignore[reportOptionalMemberAccess]

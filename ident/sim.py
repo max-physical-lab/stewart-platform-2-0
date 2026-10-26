@@ -37,6 +37,7 @@ class World:
     servo: dict | None = None  # the drives' hidden fit: kp, kv, td ... (balance/plant.py `servo`)
     j0: float | None = None  # the rotor inertia, kg·m² (balance/whatif.py set_j0); None: the bench's
     cam: np.ndarray | None = None  # the marker camera's hidden offset from the rig's (ident/extrinsics.py `moved`: mm, deg, f scale)
+    wiring: tuple | None = None  # (perm, sign): address a drives leg perm[a], +q turning it by sign[a] (ident/step_homing.py legmap)
 
 
 def plant_of(w: World) -> Plant:
@@ -46,16 +47,19 @@ def plant_of(w: World) -> Plant:
     return p
 
 
-def _trial(p: Plant, w: World, policy, base, cal, tau: float = 0.0) -> Trial:
-    t = Trial(p, policy, camera=w.camera, lag=tau, seed=w.seed, base=tuple(base))
+def _trial(p: Plant, w: World, policy, base, cal, tau: float = 0.0, host_cam=None) -> Trial:
+    t = Trial(p, policy, camera=w.camera, lag=tau, seed=w.seed, base=tuple(base), host_cam=host_cam)
     t.machine.set_zero(w.zero)
+    if w.cam is not None:  # the camera that sees is off the rig's (the host's `host_cam` is the nominal, or the fitted one)
+        from .extrinsics import moved
+        t.sensor.cam = moved(t.sensor.cam, w.cam)
     if cal is not None:
         t.host.cal = np.asarray(cal, float)
         t.host.trim = t.host.cal.copy()
     return t
 
 
-def balance_at(w: World, base, seconds: float, cal=None, xy=(0.0, 0.0)) -> dict:
+def balance_at(w: World, base, seconds: float, cal=None, xy=(0.0, 0.0), host_cam=None) -> dict:
     """Balance the ball about `base` (mm, deg; the plate moved there first) for `seconds` from the ball's release
     at xy: the log of balance/loop.py Trial.run (t from the release; truth `pose`, the host's `cmd`, `pos`, `est_pos`)."""
     ctl = ControlSpec()
@@ -63,7 +67,7 @@ def balance_at(w: World, base, seconds: float, cal=None, xy=(0.0, 0.0)) -> dict:
     cap = p.tilt_cap
     ctl = replace(ctl, tilt_max=ctl.tilt_max if cap is None else min(ctl.tilt_max, cap))
     assert p.ball is not None  # a plant built with a ball
-    t = _trial(p, w, Balancer(p.ball.k, pivot(p), ctl), base, cal, lag(w.ball))
+    t = _trial(p, w, Balancer(p.ball.k, pivot(p), ctl), base, cal, lag(w.ball), host_cam)
     t.run(t.t_base - p.t + WARMUP)
     p.place_ball(xy)
     t0 = p.t
@@ -113,6 +117,8 @@ def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=()):
         host.trim = host.cal.copy()
     host.mode = Follow(pose_of_t)  # pyright: ignore[reportAttributeAccessIssue]  # Host.mode takes any mode
     rec = Recorder().attach(host)
+    if w.wiring is not None:
+        host.tick = _wired(host.tick, *w.wiring)  # (outside the recorder: it logs what the host saw and sent, in address space)
     sensor = None if marks is None else MarkerSensor(p, marks, w.camera, w.seed)
     if sensor is not None and w.cam is not None:
         from .extrinsics import moved
@@ -122,6 +128,21 @@ def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=()):
     Runner(host, machine, sensor, events).advance(t0 + seconds)
     run = rec.run(latency=w.camera.latency)
     return (run, None, None) if sensor is None else (run, sensor.local, sensor.cam)
+
+
+def _wired(tick, perm, sign):
+    """The host's tick as the drives' wiring sees it: the host speaks addresses, the plate has legs. What the machine reports
+    for leg perm[a] reaches the host as address a (times sign[a]); the host's address-a angle goes to that leg (ident/legmap.py)."""
+    from dataclasses import replace as _replace
+    perm, sign = np.asarray(perm), np.asarray(sign, float)
+
+    def wired(t, status):
+        q = np.asarray(tick(t, _replace(status, t=status.t[perm], q=sign * status.q[perm])), float)
+        out = np.empty_like(q)
+        out[perm] = sign * q
+        return out
+
+    return wired
 
 
 def shake(w: World, seconds: float = 5.0, marks=None, cal=None):
