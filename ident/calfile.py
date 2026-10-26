@@ -18,6 +18,7 @@ import subprocess
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -141,7 +142,7 @@ class CalFile:
                 return st
         return None
 
-    def get(self, key: str, default=None):
+    def get(self, key: str, default=None) -> Any:
         return self.data.get(key, default)
 
     def arr(self, *keys) -> np.ndarray:

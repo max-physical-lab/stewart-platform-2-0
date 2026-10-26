@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
+from typing import Any
 
 import numpy as np
 
@@ -23,7 +24,7 @@ RECIPE = ("With the host trimmed by calibration.json (Cal in force) and the plat
           "Run each case 3x: a tolerance below 3 sigma of the machine's own repeat is not a test (bringup §6). missing: {m}")
 
 
-def vjob(a):
+def vjob(a) -> Any:
     from .record import job
     return job(a)
 
@@ -39,7 +40,7 @@ def record_validate(ctx: Ctx) -> None:
             d.put_run(name if kind == "tap2" else f"script_{name}", res)
 
 
-def refit_run(a) -> dict:
+def refit_run(a) -> Any:
     """The refit sim through the same scripts and cases (top level: a spawn pool takes it)."""
     from .record import job
     return job(a)

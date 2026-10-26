@@ -73,7 +73,8 @@ def test_can_and_h5_gates_read_the_recordings(tmp_path):
     assert o.ok and any(k.warn for k in o.checks)  # counters not reported: a warning, not a pass in silence
     rng = np.random.default_rng(0)
     home = rng.uniform(-20, 20, (10, 6))
-    drop = lambda spread: home - 12 + rng.uniform(-spread, spread, (10, 6)) / 2  # noqa: E731
+    blocks = rng.uniform(15, 25, 6)  # where the plate comes to rest, whatever pose it fell from
+    drop = lambda spread: blocks + rng.uniform(-spread, spread, (10, 6)) / 2  # noqa: E731
     for land, want in ((drop(0.4), True), (drop(8.0), False), (home + 0.3, False)):  # tight blocks; loose blocks; it never fell
         c.path("h5.json").write_text(json.dumps({"home_deg": home.tolist(), "landing_deg": land.tolist(), "creep_deg_per_h": None}))
         assert analyse_h5(c).ok == want
@@ -126,7 +127,7 @@ def test_h7_stops_a_camera_slower_than_30_ms_and_does_not_tune_around_it(tau, ex
         assert not h7.ok and "do not tune around it" in h7.note
 
 
-def make_applied(tmp_path, upto="level-final") -> Applied:
+def make_applied(tmp_path, upto: str | None = "level-final") -> Applied:
     """A file whose steps up to `upto` passed in the run's order, with the sections of the ones that fit something."""
     f = CalFile(tmp_path / "a.json", "sim")
     sec = {"level": {"homing_offsets": [0.01] * 6, "zero_cov": np.eye(6).tolist()},
