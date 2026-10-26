@@ -150,7 +150,7 @@ CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（假設 ±25
 | [`docs/bringup.md`](docs/bringup.md) | 實機 bring-up、校準、系統鑑別（`ident/`）與硬體需求 H1–H7 |
 | [`docs/hardware/README.md`](docs/hardware/README.md) | 硬體清單、待定項、手冊索引 |
 | [`docs/hardware/g474-delivery.md`](docs/hardware/g474-delivery.md) | G474 F5 送達韌體規格 |
-| [`docs/hardware/camera.md`](docs/hardware/camera.md) | 相機規格、折射 |
+| [`docs/hardware/camera.md`](docs/hardware/camera.md) | 相機規格、折射、視覺管線（`vision/`：捕捉、偵測、`--camera`、H7 量測、合成精度） |
 | [`docs/hardware/extcam.md`](docs/hardware/extcam.md) | 頂板邊緣三顆外部相機：模型、驗證、佈局研究、慣量與間隙、接縫 |
 | [`docs/hardware/lessons-from-1.0.md`](docs/hardware/lessons-from-1.0.md) | **碰硬體前必讀**：CAN、vFOC、安全紀律 |
 | [`docs/hardware/servo42d-model.md`](docs/hardware/servo42d-model.md) | SERVO42D 實測行為模型（bench 量測；與手冊衝突以它為準） |

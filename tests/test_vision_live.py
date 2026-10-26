@@ -1,0 +1,55 @@
+"""`--camera` on the live host (host/live.py `Live.camera`, host/server.py): sim is the simulated sensor and a short session
+is what it was before the option existed (the A/B digest vision/simhash.py: docs/hardware/camera.md has base and branch);
+video: feeds the host a recorded clip through the same Runner/Host path, the filters unchanged."""
+
+import pytest
+
+from balance.sensor import Frame, Sensor
+from host.live import Live
+from tests.session import drive
+from tests.test_vision_sensor import cam, clip  # noqa: F401  (fixtures)
+from vision import simhash
+from vision.sensor import VisionSensor
+
+
+def test_sim_is_the_default_and_the_session_is_bit_identical_to_asking_for_it(rig_json):
+    assert Live.camera == "sim"
+    a, na = simhash.digest()
+    b, nb = simhash.digest(camera="sim")
+    assert (a, na) == (b, nb) and na > 100
+    live = Live(rig_json, lambda m: None, powered=True, seed=0)
+    try:
+        assert type(live.sensor) is Sensor
+    finally:
+        live.stop()
+
+
+def test_a_recorded_video_reaches_the_hosts_modes_as_frames(rig_json, clip):  # noqa: F811
+    class VideoLive(Live):
+        camera = f"video:{clip[0]}"
+
+    live = VideoLive(rig_json, lambda m: None, powered=True, seed=0)
+    got: list[Frame] = []
+    real = live.host.frame
+    live.host.frame = lambda f: (got.append(f), real(f))[1]  # type: ignore[method-assign]
+    try:
+        assert isinstance(live.sensor, VisionSensor)
+        live._apply({"type": "mode", "mode": "balance"})
+        for _ in range(60):  # 12 frames at 120 Hz = 0.1 s of file; the session's clock paces them
+            drive(live, 0.05)
+            if len(got) >= 12:
+                break
+        assert len(got) == 12
+        assert all(type(f) is Frame and f.px is not None and f.d_px is not None for f in got)
+        assert all(b.t > a.t and b.ready >= b.t for a, b in zip(got, got[1:]))
+    finally:
+        live.stop()
+
+
+def test_the_servers_camera_option_is_taken_out_of_argv_and_checked(monkeypatch):
+    monkeypatch.setattr(Live, "camera", "sim")
+    argv = ["server", "--camera", "usb:1", "8800"]
+    Live.pick_camera(argv)
+    assert Live.camera == "usb:1" and argv == ["server", "8800"]
+    with pytest.raises(ValueError, match="sim \\| usb"):
+        Live.pick_camera(["server", "--camera", "webcam"])
