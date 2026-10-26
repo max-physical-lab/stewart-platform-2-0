@@ -73,9 +73,10 @@ def test_the_fall_statistic_is_one_sided_and_finds_the_corner():
         fallonset.fall_onset(t, z, np.zeros(60), 8)
 
 
-def test_the_gate_is_chi2s_99_9_percent():
-    for dof, q in ((3, 16.27), (12, 32.91), (69, 111.06)):
-        assert abs(wallrest.gate(dof) / q - 1) < 0.02
+def test_the_gate_is_chi2s_tail():
+    for dof, q in ((3, 16.27), (12, 32.91), (69, 111.06)):  # (scipy chi2.ppf(0.999): the 3.09σ point)
+        assert abs(wallrest.gate(dof, 3.0902) / wallrest.MARGIN / q - 1) < 0.02
+    assert wallrest.gate(69) > 1.5 * wallrest.gate(69, 3.0902)
 
 
 @pytest.mark.parametrize("seed", [1, 2, 3])

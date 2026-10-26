@@ -12,7 +12,7 @@ planner is told (`at()`: "rest") and plans nothing from it (host/returner.py `_p
   with REST_N frames after it): the filter restarts at frame j on the rest's mean with v = 0 ± REST_V and the
   frames after j are applied to it in order (a replay: ~REST_N … 20 propagations once);
 - the frames leave the gate of one point (χ² of the last WINDOW frames about their weighted mean, 3 dof each, past
-  its 99.9 %): a ball found moving, or moved; the filter restarts at the window's oldest frame as any first sighting
+  its 5σ point × MARGIN): a ball found moving, or moved; the filter restarts at the window's oldest frame as any first sighting
   (v = 0 ± the spec's v0) and the window is replayed.
 A restart after either is the filter of host/flight.py, bit for bit. The state never comes back (a flight rests only
 at its start). It is not kept with the late-observation log (`keep`: the rally has none): off when there is one.
@@ -36,14 +36,15 @@ REST_V = 300.0  # mm/s: σ of the velocity a fall starts with (a dropped ball 0;
 UNLEARNED = 4.0  # × a frame's covariance until the filter has measured its own noise (host/wallearn.py Noise: the host's
 # assumed 0.6 px was 0.3–3× the cameras drawn, docs/rally.md §4.7): seed 2004's 0.96 px read χ²/dof 2.5 against the gate
 # at once. The scaled covariance is what the frames are kept with, so the learner turning ready changes only the new ones.
-Z99_9 = 3.0902  # the standard normal's 99.9 % point
+Z_GATE = 5.0  # σ of the gate: a hold of 3 s is ~360 overlapping windows, 99.9 % each (3.1σ) left it by chance in seed 2004's
+MARGIN = 1.25  # ×: the learned noise is a median of 4th differences, good to ~10 % in σ
 ERRORS = (np.linalg.LinAlgError, ValueError, FloatingPointError, ZeroDivisionError)
 
 
-def gate(dof: int) -> float:
-    """χ²'s 99.9 % point at `dof` (Wilson–Hilferty: within 1 % from 3 dof up)."""
+def gate(dof: int, z: float = Z_GATE) -> float:
+    """χ²'s z-σ point at `dof` (Wilson–Hilferty, good to a few % from 3 dof up at 3σ), times MARGIN."""
     c = 2.0 / (9.0 * dof)
-    return dof * (1.0 - c + Z99_9 * c ** 0.5) ** 3
+    return MARGIN * dof * (1.0 - c + z * c ** 0.5) ** 3
 
 
 class Rest:
