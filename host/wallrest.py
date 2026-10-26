@@ -30,7 +30,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from .camtilt import G_MM
-from .fallonset import fall_onset
+from .fallonset import ONSET_CHI2, fall_onset
 from .restfit import motion_onset
 
 REST_N = 8  # frames after the onset the statistic needs (host/fallonset.py)
@@ -63,6 +63,7 @@ class Rest:
     rest_on = False  # the state may begin (host/rallier.py RallySpec.rest)
     rest_early = EARLY_CHI2  # RallySpec.rest_early
     rest_v = REST_V  # RallySpec.rest_v
+    rest_onset = ONSET_CHI2  # RallySpec.rest_onset
     rest = False  # the filter is in it now
     noise: Any
     rest_stats: dict[str, int]  # begun, left by a fall, left by the gate, left by an error (the bench reports them)
@@ -162,7 +163,7 @@ class Rest:
             j = None
             if k > REST_N:
                 v = self._rR[:k, 2, 2] * self._rs[:k]
-                j = fall_onset(self._rt[:k], self._rz[:k, 2], v, REST_N)
+                j = fall_onset(self._rt[:k], self._rz[:k, 2], v, REST_N, self.rest_onset)
                 if j is None and self.rest_early and self.n <= BUF:  # (the first sighting still in the buffer)
                     j = fall_onset(self._rt[:k], self._rz[:k, 2], v, REST_N, self.rest_early, EARLY_J)
             moved = dof > 0 and chi2 > gate(dof)

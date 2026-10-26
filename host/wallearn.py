@@ -58,13 +58,13 @@ class Noise:
     filter whose P is off (its noise assumed wrong is the point) read the pixel noise down to 0.05 px at 2 px.
     The host's assumption (FlightSpec px 0.6) was 0.3–3× the cameras drawn (U(0.2, 1.0) px, the diameter's ×5/3).
 
-    `early` (docs/rally.md §4.13): until the 4th differences' n_min samples are in (frame ~24 for the pixel, ~44 for the diameter) the
+    `early` (docs/rally.md §4.13; 1: the rest state's frames only, 2: every frame's): until the 4th differences' n_min samples are in (frame ~24 for the pixel, ~44 for the diameter) the
     noise is the mean of the 3rd differences' squares (4 frames, var 20σ²; as smooth-track-proof for the diameter's perspective as
     the 4th's, 2× the samples per frame) once EARLY_PX / EARLY_D of them are in (frame ~8 / ~10), not the prior's guess:
     the 0.6 px guess at a 2 px camera read every frame 3–6× too sure of itself for the first 40 frames — and, held at rest, a
     ball's frames false-left the rest state on it (§4.12)."""
 
-    def __init__(self, prior: tuple[float, float], window: int = 600, n_min: int = 40, early: bool = False):
+    def __init__(self, prior: tuple[float, float], window: int = 600, n_min: int = 40, early: int = 0):
         self.prior, self.n_min, self.early = prior, n_min, early
         self.e_px: deque = deque(maxlen=EARLY_WIN)
         self.e_d: deque = deque(maxlen=EARLY_WIN)
@@ -85,25 +85,36 @@ class Noise:
 
     @property
     def px(self) -> float:
-        return self._px
+        return self._px if self.early < 2 else self._early(self._px, 0)
 
     @property
     def d_px(self) -> float:
-        return self._d
+        return self._d if self.early < 2 else self._early(self._d, 1)
+
+    def for_frame(self, rest: bool) -> tuple[float, float]:
+        """(px, d_px) a frame's covariance is made with: the early estimate (when `early` and it stands) for a rest state's frame."""
+        if rest and self.early == 1:
+            return self._early(self._px, 0), self._early(self._d, 1)
+        return self.px, self.d_px
+
+    def _early(self, learned: float, ch: int) -> float:
+        """The learned value, or while the channel has too few 4th differences, the early estimate (3rd differences)."""
+        s, e, e_min = (self.s_px, self.e_px, EARLY_PX) if ch == 0 else (self.s_d, self.e_d, EARLY_D)
+        if len(s) >= self.n_min or len(e) < e_min:
+            return learned
+        return float(np.clip(np.sqrt(np.mean(e) / VAR3), max(PX_LO, FLOOR * self.prior[ch]), PX_HI))
 
     def _refresh(self) -> None:
         """The medians taken again (np.median over up to 1200 samples: ~20 µs, once every REFRESH frames, not on every
         frame's measurement: the filter reads px and d_px twice a frame)."""
-        self._px = self._of(self.s_px, self.prior[0], self.e_px, EARLY_PX)
-        self._d = self._of(self.s_d, self.prior[1], self.e_d, EARLY_D)
+        self._px = self._of(self.s_px, self.prior[0])
+        self._d = self._of(self.s_d, self.prior[1])
         self._new = 0
 
-    def _of(self, s, prior: float, e: deque | None = None, e_min: int = 0) -> float:
-        lo = max(PX_LO, FLOOR * prior)  # (a frame-correlated error, a 4th difference of a smooth error, reads near 0)
+    def _of(self, s, prior: float) -> float:
         if len(s) < self.n_min:
-            if not self.early or e is None or len(e) < e_min:
-                return prior
-            return float(np.clip(np.sqrt(np.mean(e) / VAR3), lo, PX_HI))
+            return prior
+        lo = max(PX_LO, FLOOR * prior)  # (a frame-correlated error, a 4th difference of a smooth error, reads near 0)
         return float(np.clip(np.sqrt(np.median(s) / CHI1_MED / 70.0), lo, PX_HI))
 
     def frame(self, t: float, px, d_px: float, key) -> None:
@@ -117,8 +128,6 @@ class Noise:
             d3 = DIFF3 @ np.array(list(b)[-4:])[:, 1:]
             self.e_px.extend((d3[0] ** 2, d3[1] ** 2))
             self.e_d.append(d3[2] ** 2)
-            if len(self.s_d) < self.n_min:
-                self._refresh()
         if len(b) < 5 or d_px > D_PX_MAX or max(r[0] for r in b) - min(r[0] for r in b) > 4.5 * FRAME_DT:
             return
         a = np.array(b)
