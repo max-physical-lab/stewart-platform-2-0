@@ -229,11 +229,12 @@ class WallFlight(Adapt, Rest, Flight):
     def at(self, t: float) -> dict:
         """Flight's, and `spin`: the hint at t (past a wall the prediction crosses: its spin after)."""
         if self.rest:
-            return {**self._rest_at(t), "spin": self.spin}
+            return {**self._rest_at(t), "spin": self.spin, "serve": True}
         self._crossed = None
         out = super().at(t)
         if out["ok"]:
             out["spin"] = self.spin if self._crossed is None else self._crossed[2]
+            out["serve"] = not self.spin_known  # (a flight no strike seeded: the serve's, a ball found again)
         return out
 
     def reset(self) -> None:
