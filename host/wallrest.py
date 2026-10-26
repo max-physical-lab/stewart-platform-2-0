@@ -37,14 +37,14 @@ from .restfit import motion_onset
 REST_N = 8  # frames after the onset the statistic needs (host/fallonset.py)
 WINDOW = 24  # frames the rest's mean and gate use (0.2 s at 120 fps)
 BUF = 64  # frames kept: the onset is searched in them (a fall is found ~12 frames after it began)
-REST_V = 100.0  # mm/s: σ of the velocity a fall starts with (a dropped ball 0; a hand's opening a little; main's 300 left the
+REST_V = 50.0  # mm/s: σ of the velocity a fall starts with (a dropped ball 0; a hand's opening a little; main's 300 left the
 # serve's σ_vz past the planner's 150 for ~6 frames more: docs/rally.md §4.13)
 UNLEARNED = 4.0  # × a frame's covariance until the filter has measured its own noise (host/wallearn.py Noise: the host's
 # assumed 0.6 px was 0.3–3× the cameras drawn, docs/rally.md §4.7): seed 2004's 0.96 px read χ²/dof 2.5 against the gate
 # at once. The scaled covariance is what the frames are kept with, so the learner turning ready changes only the new ones.
 EARLY_SCALE = 1.5  # × a frame's covariance while the noise is the early estimate (3rd differences, ±25 % in σ at ~10 frames), not the guess
 Z_GATE = 5.0  # σ of the gate: a hold of 3 s is ~360 overlapping windows, 99.9 % each (3.1σ) left it by chance (seed 2004, frame 64)
-EARLY_CHI2 = 9.0  # the Δχ² a fall that began at the first sighting must win (EARLY_J frames of onset searched): a serve dropped as it is first
+EARLY_CHI2 = 5.0  # the Δχ² a fall that began at the first sighting must win (EARLY_J frames of onset searched): a serve dropped as it is first
 # seen is that, not a ball held for a while, and the ONSET_CHI2 of a search over every onset (30: ~19 frames at 2 px) comes after the
 # plan's last chance (docs/rally.md §4.13); 0: off
 EARLY_J = 3
@@ -194,7 +194,7 @@ class Rest:
             if k > REST_N:
                 v = self._rR[:k, 2, 2] * self._rs[:k]
                 j = fall_onset(self._rt[:k], self._rz[:k, 2], v, REST_N, self.rest_onset)
-                if j is None and self.rest_early and self.n <= BUF:  # (the first sighting still in the buffer)
+                if j is None and self.rest_early and self.n <= BUF and self._rest_known():  # (the first sighting still in the buffer)
                     j = fall_onset(self._rt[:k], self._rz[:k, 2], v, REST_N, self.rest_early, EARLY_J)
             moved = dof > 0 and chi2 > gate(dof) and self._rest_known()
         except ERRORS as e:  # (a covariance the frames could not invert: the filter takes over, traced)
