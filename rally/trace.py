@@ -25,7 +25,7 @@ from balance.wall import Wall
 from host import wallflight
 from host.rallier import RSPEC
 
-from . import draw, trial
+from . import draw, svprobe, trial
 from .bench import AZ, D, H, OUT
 from .orbit import Setup
 
@@ -59,6 +59,7 @@ def record(seed: int, hits: int, planner: str, kv: list[str]) -> Path:
     for it in kv:
         k, v = it.split("=", 1)
         (over if k in draw.OVER else spec)[k] = float(v)
+    oracle = spec.pop("oracle", 0.0)  # (1: the noise learner primed with the camera's true noise: rally/svprobe.py)
     frames: list = []
     _patch(frames)
     wall = Wall(distance=D, azimuth=AZ)
@@ -68,6 +69,8 @@ def record(seed: int, hits: int, planner: str, kv: list[str]) -> Path:
     st = Setup(wall, H)
     p, runner, rally = trial.setup(st, truth=truth, wall=tw, camera=cam, spec=replace(RSPEC, **spec), seed=seed,
                                    level=level, planner=planner, world=world)
+    if oracle:
+        svprobe.prime(rally, cam.noise_px, cam.noise_px * 5 / 3)
     tr, t_c = [], []
     reseed = rally._reseed
     rally._reseed = lambda st, host: (t_c.append(st.t_c), reseed(st, host))[1]  # (every strike's: `past` keeps a few)
@@ -97,10 +100,10 @@ def report(path: str, top: int) -> None:
 
     out, fr = d["out"], d["frames"]
     es = [(j, h["est"]) for j, h in enumerate(out["per_hit"]) if h.get("est")]
-    vz = np.array([e["vz"] for _, e in es])
+    vz = np.array([e["vz"] for _, e in es] or [np.nan])
     print(d["seed"], d["planner"], out["hits"], out["end"], "snapped", out.get("snapped"), "proposed", out.get("proposed"))
-    print(f"est vz rms {np.sqrt((vz ** 2).mean()):.1f} max |{np.abs(vz).max():.0f}| mm/s; age ms p50 "
-          f"{1e3 * np.median([e['age'] for _, e in es]):.0f}")
+    print(f"est vz rms {np.sqrt((vz ** 2).mean()):.1f} max |{np.nanmax(np.abs(vz)):.0f}| mm/s; age ms p50 "
+          f"{1e3 * np.median([e['age'] for _, e in es] or [np.nan]):.0f}")
     vn = d["truth_v"] @ nw
     tb = T[1:][(vn[:-1] < 0) & (vn[1:] >= 0)]  # the truth's wall bounces
     dts = []
@@ -108,7 +111,7 @@ def report(path: str, top: int) -> None:
         if f["walls1"] > f["walls"] and len(tb):
             dts.append(f["t"] - tb[np.argmin(np.abs(tb - f["t"]))])
     dts = np.array(dts)
-    print(f"filter wall bounces {dts.size}: frame − truth ms p1/p50/p99 {np.round(1e3 * np.percentile(dts, [1, 50, 99]), 1)}; "
+    print(f"filter wall bounces {dts.size}: frame − truth ms p1/p50/p99 {np.round(1e3 * np.percentile(dts if dts.size else [np.nan], [1, 50, 99]), 1)}; "
           f"false turns (> {1e3 * EARLY:.1f} ms early) {(dts < -EARLY).sum()}")
     for j, e in sorted(es, key=lambda x: -abs(x[1]["vz"]))[:top]:
         print(f"--- hit {j}: est vz {e['vz']:.0f} cz {e.get('cz', np.nan):.0f} age {1e3 * e['age']:.0f} ms")

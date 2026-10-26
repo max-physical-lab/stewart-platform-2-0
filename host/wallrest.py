@@ -12,9 +12,11 @@ planner is told (`at()`: "rest") and plans nothing from it (host/returner.py `_p
   with REST_N frames after it): the filter restarts at frame j on the rest's mean with v = 0 ± REST_V and the
   frames after j are applied to it in order (a replay: ~REST_N … 20 propagations once);
 - the frames leave the gate of one point (χ² of the last WINDOW frames about their weighted mean, 3 dof each, past
-  its 5σ point × MARGIN): a ball found moving, or moved; the filter restarts at the window's oldest frame as any first sighting
-  (v = 0 ± the spec's v0) and the window is replayed.
-A restart after either is the filter of host/flight.py, bit for bit. The state never comes back (a flight rests only
+  its 5σ point × MARGIN): a ball found moving, or moved; the filter restarts at the change point of "still, then moving"
+  (host/restfit.py: a ball seen already falling restarts on the window's first frame as any first sighting, a hand's slide or a
+  toss on its own onset — not on the stationary frames before it, which flown through the model's gravity read a slide at
+  300 mm/s as v_z ≈ −1300 mm/s with σ_vz 70, the planner's gate passed) with v = 0 ± the spec's v0, and the frames after it are replayed.
+A restart after either is the filter of host/flight.py from there on. The state never comes back (a flight rests only
 at its start). It is not kept with the late-observation log (`keep`: the rally has none): off when there is one.
 
 A noise in z of ~15 mm per frame (the diameter's, along the ray) cannot tell a ball let go from one held in fewer than
@@ -27,7 +29,9 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from .camtilt import G_MM
 from .fallonset import fall_onset
+from .restfit import motion_onset
 
 REST_N = 8  # frames after the onset the statistic needs (host/fallonset.py)
 WINDOW = 24  # frames the rest's mean and gate use (0.2 s at 120 fps)
@@ -80,12 +84,15 @@ class Rest:
         self.rest, self._rk = False, 0
 
     def _rest_ok(self) -> bool:
-        """A first sighting (or one after the ball was forgotten: Flight starts over on it) begins it, if allowed: the
-        serve's, whose spin is not known and which has no bounce or wall — what the tilt learner calls a serve — and
-        no late-observation log."""
+        """Any restart of the flight begins it, if allowed: the serve's first sighting, but also a ball found again after the
+        filter forgot it (unseen past `lost`) — a rally's, mid-air: its frames leave the gate within a few frames and the filter
+        restarts on the change point (the window's first frame) — and no late-observation log. (A strike's reseed is not a
+        restart: it clears the state.)"""
         return self.rest_on and self._log is None
 
-    def _rest_begin(self, t: float, z: np.ndarray, Rm: np.ndarray) -> None:
+    def _rest_begin(self, t: float, z: np.ndarray, Rm: np.ndarray) -> bool:
+        """The first sighting's rest; False (the filter takes the frame as any first one, traced) where its covariance cannot be
+        inverted — it would leave the rest on with no state."""
         if self.x is not None:
             self.reset()  # (forgotten: start over at this sighting, as Flight does)
         if getattr(self, "_rt", None) is None:
@@ -93,10 +100,17 @@ class Rest:
             self._rR, self._rI, self._rs = np.empty((BUF, 3, 3)), np.empty((BUF, 3, 3)), np.empty(BUF)
             self.rest_stats = {"begin": 0, "fall": 0, "moved": 0, "fault": 0}
         self.rest, self._rk = True, 0
-        self.rest_stats["begin"] += 1
         self.n, self.n_flight, self.t, self.seen = 1, 1, t, t
-        self._rest_take(t, z, Rm)
-        self._rest_set(*self._rest_mean()[:2])
+        try:
+            self._rest_take(t, z, Rm)
+            self._rest_set(*self._rest_mean()[:2])
+        except ERRORS as e:
+            self.faults.append((t, f"rest: {type(e).__name__}: {e}"))
+            self.rest, self._rk = False, 0
+            self.rest_stats["fault"] += 1
+            return False
+        self.rest_stats["begin"] += 1
+        return True
 
     def _rest_scale(self) -> float:
         """1 once the frame noise is learned (both its pixel and diameter parts), else UNLEARNED."""
@@ -151,10 +165,15 @@ class Rest:
 
     def _rest_leave(self, j: int | None) -> None:
         """The way out: the filter restarted at frame s — a fall's onset j (the rest's mean, v = 0 ± REST_V) or the gate's
-        window start (that frame, v = 0 ± v0) — and the frames after it applied in order."""
+        change point (`restfit.motion_onset`: that frame, v = 0 ± v0) — and the frames after it applied in order."""
         k = self._rk
         if j is None:
-            s = max(0, k - WINDOW)
+            a = max(0, k - WINDOW)
+            try:  # (the frames' covariances as weighed: the change point on what the rest's own statistics saw)
+                s = a + motion_onset(self._rt[a:k], self._rz[a:k], self._rR[a:k] * self._rs[a:k, None, None], G_MM)
+            except ERRORS as e:
+                self.faults.append((float(self._rt[k - 1]), f"rest: {type(e).__name__}: {e}"))
+                s = a
             mu, P, v0 = self._rz[s].copy(), self._rR[s].copy(), self.spec.v0
             self.rest_stats["moved"] += 1
         else:

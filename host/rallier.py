@@ -245,8 +245,9 @@ class Rally(RallyLearn, Return):
         corrections — a serve (`est["serve"]`: no spin known, the first sighting's, a ball lost and served again after
         strikes too; 2 px, 98 seeds: with the lock on it, two serves lost the ball on a vz error of −500 mm/s that main's
         late replan fixed) or a reseeded flight whose frames have not yet confirmed the seed (`est["n"]` under n_min +
-        CONFIRM: a strike's outcome nobody has seen) — and a new contact more than CONNECT mm from the old one's (the
-        estimate is no longer within reach of the plan in force: it would miss)."""
+        CONFIRM: a strike's outcome nobody has seen; inside the lock window only a ball first seen there reaches it — a
+        reseeded flight has ≥ 0.5 s of frames by then) — and a new plan whose contact is more than CONNECT mm from the old
+        one's (compared plan to plan, the one in force and its late replacement — not the estimate's distance to `old.C`)."""
         if (not self.spec.orbit_lock or old.t_c - now > self.spec.orbit_lock or getattr(old, "kind", "rally") != "rally"
                 or est.get("serve") or est["n"] < self.spec.n_min + CONFIRM
                 or float(np.linalg.norm(np.asarray(new.C, float) - np.asarray(old.C, float))) > CONNECT):

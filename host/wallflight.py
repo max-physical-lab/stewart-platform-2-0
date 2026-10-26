@@ -214,8 +214,8 @@ class WallFlight(Adapt, Rest, Flight):
         restart = self.x is None or t - self.seen > self.spec.lost  # (Flight starts over on this frame)
         if self.rest and not restart:  # (host/wallrest.py: a serve's ball at rest until its frames say it falls)
             return self._rest_frame(t, z, Rm)
-        if restart and self._rest_ok():
-            return self._rest_begin(t, z, Rm)
+        if restart and self._rest_ok() and self._rest_begin(t, z, Rm):
+            return
         self.n_flight = 0 if restart else self.n_flight + 1
         super()._apply_point(t, z, Rm)
         if restart:
