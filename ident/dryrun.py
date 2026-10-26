@@ -45,7 +45,7 @@ def recovered(cal: CalFile, truth) -> dict:
     ik, w, ap, out = CrankIK(rig), truth.world, Applied.load(cal), {}
     out["leg table exact"] = cal.get("can_map") == list(truth.perm) and cal.get("direction") == list(truth.sign)
     turn = 2 * np.pi / rig["gearbox"]["ratio"]
-    k_true = np.floor((cold(w.zero)[3] - w.zero) / turn).astype(int).tolist()
+    k_true = np.floor((cold(w.zero, w.ball)[3] - w.zero) / turn).astype(int).tolist()
     out["turn counts exact"] = cal.get("homing", {}).get("turns") == k_true
     z = np.asarray(cal.get("homing_offsets"))
     h = Homing(ik)

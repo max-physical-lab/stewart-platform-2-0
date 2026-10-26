@@ -39,15 +39,16 @@ def poll_can(machine, wait, seconds: float = 0.5, polls: int = 6, **extra) -> di
     return {"polls": out, **extra}
 
 
-def cold(zero=None):
+def cold(zero=None, ball=None):
     """(plant, host, runner, landing cranks): an unpowered machine that fell onto its stops, booted from its factory calibration
-    (host/firmware.py Calibration; `zero`: the encoders' zero error, crank rad, the calibration's)."""
+    (host/firmware.py Calibration; `zero`: the encoders' zero error, crank rad, the calibration's; `ball`: a plant with a ball in it,
+    which a camera's sight line needs)."""
     from balance.plant import Plant
     from host.firmware import Calibration
     from host.host import Host
     from host.machine import SimMachine
     from host.runner import Runner
-    p = Plant(None, powered=False, abs0=ABS0)
+    p = Plant(ball, powered=False, abs0=ABS0)
     p.advance(1.5)
     land = p.cranks()[0] - p.q0
     z = np.zeros(6) if zero is None else np.asarray(zero, float)
