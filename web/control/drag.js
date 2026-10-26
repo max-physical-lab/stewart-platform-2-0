@@ -11,7 +11,7 @@
 // the drag began; in Stream it stops where it last streamed (no second target is
 // sent). The arithmetic is dragmath.js; no geometry here but the platform's ids
 // and center (rig.json).
-import { BATCHED } from '../shared/batch.js';
+import { BATCHED } from 'hwc/shared/batch.js';
 import { dragKind, dragPlane, dragPose, planeHit } from './dragmath.js';
 
 const TRAVEL = 5; // px before a press on the plate is a drag (less: a click, pick.js)

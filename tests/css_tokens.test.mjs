@@ -4,14 +4,18 @@
 // weights (400, 600) and no hard-coded color outside tokens.css, and shared/tokens.js caches a read
 // until the theme changes.
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-const WEB = join(dirname(fileURLToPath(import.meta.url)), '..', 'web');
-const read = (rel) => readFileSync(join(WEB, rel), 'utf8');
-const files = (dir, ext) => readdirSync(join(WEB, dir), { recursive: true }).filter((f) => f.endsWith(ext)).map((f) => `${dir}/${f}`);
+// the pages' files: this machine's web/ and hwc's browser modules (the importmap's hwc/…; tools/node-test.sh sets HWC_WEB)
+const HWC = process.env.HWC_WEB;
+assert.ok(HWC, 'HWC_WEB is not set: run through `sh tools/node-test.sh` (it names hwc\'s web directory)');
+const ROOTS = [join(dirname(fileURLToPath(import.meta.url)), '..', 'web'), HWC];
+const read = (rel) => readFileSync(join(ROOTS.find((r) => existsSync(join(r, rel))) ?? ROOTS[0], rel), 'utf8');
+const files = (dir, ext) => [...new Set(ROOTS.filter((r) => existsSync(join(r, dir))).flatMap((r) => readdirSync(join(r, dir), { recursive: true })
+  .filter((f) => f.endsWith(ext)).map((f) => `${dir}/${f}`)))].sort();
 
 const LOOK = files('look', '.css');
 const TOKENS = 'look/tokens.css';
@@ -72,7 +76,7 @@ test('shared/tokens.js: read, cache, and drop the cache on a theme change', asyn
   globalThis.document = { documentElement: {} };
   globalThis.MutationObserver = class { constructor(cb) { this.cb = cb; observers.push(this); } observe() {} };
   globalThis.window = { matchMedia: () => ({ addEventListener: (_, f) => listeners.push(f) }) };
-  const { token } = await import('../web/shared/tokens.js');
+  const { token } = await import('hwc/shared/tokens.js');
   assert.equal(token('--amber'), '#f1b35b');
   assert.equal(token('--amber'), '#f1b35b');
   assert.equal(reads, 1, 'the second read is cached');

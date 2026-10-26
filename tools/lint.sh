@@ -4,7 +4,7 @@
 # the machine is short).
 #
 #   ruff check .            zero hits, whole repo, 0.1 s (pyproject.toml [tool.ruff]: E9, F, B; no `ruff format`)
-#   tsc -p tsconfig.json    zero errors, all of web/, 2–4 s (checkJs, @types/three 0.160 for the CDN's three)
+#   tsc -p tsconfig.json    zero errors, all of web/ (and the hwc modules it imports), 2–4 s (checkJs, @types/three 0.160 for the CDN's three)
 #   basedpyright            no error beyond .basedpyright/baseline.json. A whole-repo run is 20 s idle and
 #                           36 s at load 7 (413 files, 1.6 GB), so the default checks the .py files changed
 #                           since the fork from origin/main (committed, staged, unstaged, untracked); --all
@@ -31,6 +31,8 @@ step() { # step <name> <command …>
 }
 
 step ruff uv run ruff check . --output-format concise
+# tsc resolves the pages' "hwc/…" imports through .hwc-web (gitignored), a link to hwc's browser modules (`uv run hwc path web`)
+ln -sfn "$(uv run hwc path web)" .hwc-web
 step tsc npx --no-install tsc -p tsconfig.json
 step baseline uv run python tools/baseline_guard.py  # empty by rule (tools/baseline_guard.py)
 

@@ -6,7 +6,7 @@
 // (the acrylic plate, the cover) at its own opacity is a part like any
 // other. Escape or a click on empty space closes. sync(): Show changed (the
 // button follows).
-import { BATCHED } from '../shared/batch.js';
+import { BATCHED } from 'hwc/shared/batch.js';
 import { button, el } from './ui.js';
 
 const PICKABLE = 0.5; // opacity below which a part is clicked through, unless it is its own

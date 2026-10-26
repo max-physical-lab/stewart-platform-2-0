@@ -2,7 +2,7 @@
 // data-theme, the stored choice under one key, and a storage that is blocked (it must never break a page).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { KEY, getTheme, initTheme, setTheme } from '../web/shared/theme.js';
+import { KEY, getTheme, initTheme, setTheme } from 'hwc/shared/theme.js';
 
 // A page: its <html>, the system's preference, a storage (a Map-backed one, or one that throws), the listeners.
 function page({ system = false, stored = null, blocked = false } = {}) {

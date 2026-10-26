@@ -1,6 +1,6 @@
 #!/bin/sh
 # npm run test:changed [-- <base | a..b> [paths…] [--depth n]]: rule 8's merge gate.
-# Every node test (node --test, ~4 s, beside the rest) and the pytest files
+# Every node test (tools/node-test.sh: node --test with hwc's resolver, ~4 s, beside the rest) and the pytest files
 # within --depth (default 1: the changed test files and the ones that import or
 # name a changed file) of what changed since <base> (default: where HEAD left
 # origin/main, uncommitted changes and untracked files included; a..b: what b
@@ -64,7 +64,7 @@ if [ $remote -eq 1 ]; then
   fi
 fi
 log=$(mktemp)
-node --test --test-concurrency=2 tests/*.test.mjs >"$log" 2>&1 &
+sh tools/node-test.sh --test-concurrency=2 tests/*.test.mjs >"$log" 2>&1 &
 node=$!
 n=$(printf '%s\n' $files | grep -c .)
 t0=$(date +%s)

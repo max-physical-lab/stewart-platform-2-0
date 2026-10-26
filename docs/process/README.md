@@ -350,3 +350,8 @@
 | 394 | ![](394-rally-live-wall.jpg) | 控制頁 Rally 模式（live session，`host/rallylive.py`；Pitcher 選 tennis → Enable → Rally → Serve）：Rally 卡（牆距 300／方位 270／高 800／tape error 0 的滑桿、Serve、hits 5／best 5、contact off 1.4 mm、wall +0.1 ±1.3 mm (5)、e_w 0.740）；場景是 host 相信的牆面（半透明含邊框）、瞄準環（H 0.8 m）與飛向牆的網球（牆面是 `web/control/ret/rally.js` 加進場景的網格，不可點選，共用模組沒動）。 |
 | 395 | ![](395-rally-live-wall-learned.jpg) | 同一頁、tape error 設 8 mm（模擬世界的真牆比捲尺量的近 8 mm，host 不知道）：35 擊後 host 學到 wall +8.1 ±0.5 mm (35)、e_w 0.757，contact off 6.4 mm；同一回合在 live session 連續 200+ 擊沒掉（模型 planner，RTF ~0.95）。 |
 | 396 | ![](396-rally-replay-36-hits.jpg) | `uv run python -m host.record tennis/rally --hits 36` 錄的回放（`/replay.html?run=tennis-rally`，t 20.55 s）：36 擊到上限、5518 個樣本、peak tilt 11.1°；牆面與瞄準環是 `run.wall`，球在回牆的路上。 |
+| 397 | ![](397-hwc-p1-before-home.jpg) | hwc P1 搬遷**前**（origin/main 25a84a75）：agent 頁 `?pose=0,0,0,0,0,0&view=-60,25,900` 的 home 姿態（`host.server` 的 app，無 live session 預建；`/api/place` 解 pose）。 |
+| 398 | ![](398-hwc-p1-before-flexed.jpg) | 同前，`twin.setPose([-30,20,-10,-5,6,-40])` 的彎曲姿態（crank° 42.0 25.5 21.3 88.8 12.9 69.6）。 |
+| 399 | ![](399-hwc-p1-after-home.jpg) | 搬遷**後**（viewer/FK 在 hwc，`hwc/` importmap、v1 adapter）：同一 URL、同一機器同一 GPU 的 home；與 397 逐像素比對 mean abs 0.000/255（0 個像素不同）。 |
+| 400 | ![](400-hwc-p1-after-flexed.jpg) | 搬遷後的彎曲姿態；與 398 逐像素相同（mean abs 0.000/255）。像素相同不是閘門（GPU 之間不保證），閘門是 scene 矩陣雜湊與 JS FK 對 Python 的 1e-9。 |
+| 401 | ![](401-hwc-p1-walker-endless-ground.jpg) | hwc 通用 agent 頁（`hwc build` 建的 biped_lite 玩具，free base）：`setBase` 把它移到 (6000, 1200) mm 並轉 46°——無盡網格地面（100 mm 格線隨世界固定）、光與陰影跟著走、`?follow` 相機跟著機身（鏡頭與 target 一起位移 6000/1200 mm）。2.0 的 Stewart 不用這條路（pedestal）。 |

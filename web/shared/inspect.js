@@ -3,7 +3,7 @@
 // asks and draws — colliding parts red, near misses amber, the rest ghosted,
 // contact segments (red) and closest-point links (amber) on top. No collider
 // runs in the browser. Adds no input handlers (the agent page is read-only).
-import { token } from './tokens.js';
+import { token } from 'hwc/shared/tokens.js';
 
 // A question to the host: GET with no body, else POST of JSON. Rejects with
 // the host's reason (a 400 is the question's fault: {error}), or once
