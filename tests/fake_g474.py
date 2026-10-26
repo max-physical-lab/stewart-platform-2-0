@@ -11,7 +11,7 @@ import numpy as np
 
 from host import wire
 from host.linkio import FdTransport, LinkClosed
-from host.status import Status
+from host.machine import Status
 
 
 class FakeG474:

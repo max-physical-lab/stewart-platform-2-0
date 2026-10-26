@@ -232,7 +232,7 @@ agent 頁（`index.html`）：**畫面純觀看，沒有任何 UI 互動**；所
 | `real:<device>` | `RealMachine`（`host/realmachine.py`）：同樣三個呼叫，寫到一個真的串列／CDC 裝置（pyserial），讀 G474 的 STATUS | 實機 |
 | `emu` | 同一個 `RealMachine`，接到子行程 `host/emulator.py` 的 pty：pty 另一端是「Python 韌體 + plant」說著 G474 的 USB 協定 | 沒有硬體時把實機路徑從頭測到尾 |
 
-**線上格式只有一份**：`host/wire.py`（COBS 分幀 + CRC-16、小端；TARGET／POWER／CONFIG 向下，STATUS／REPLY 向上；格式寫在檔頭）。`host/usb.py` 的模擬連線傳的是 Python 物件（一列曲柄角加主機標籤、一個 `Status`），wire 把**同樣兩個內容**變成位元組（角度 float32、時間 int64 µs），沒有另一套語意；`tests/test_wire_sim.py` 證明主機經過 wire 的軌跡與經過物件的相差 < 0.1 個編碼器計數。`Status` 搬到 `host/status.py`（`machine.py` 重新匯出，行為不變），讓 wire 與校正檔不必載入模擬器。
+**線上格式只有一份**：`host/wire.py`（COBS 分幀 + CRC-16、小端；TARGET／POWER／CONFIG 向下，STATUS／REPLY 向上；格式寫在檔頭）。`host/usb.py` 的模擬連線傳的是 Python 物件（一列曲柄角加主機標籤、一個 `Status`），wire 把**同樣兩個內容**變成位元組（角度 float32、時間 int64 µs），沒有另一套語意；`tests/test_wire_sim.py` 證明主機經過 wire 的軌跡與經過物件的相差 < 0.1 個編碼器計數。wire／校正檔本身不載入模擬器（`Status` 只在解 STATUS 時才從 `machine.py` 匯入，`machine.py` 不動）。
 
 **主機端時間**：`host/realrun.py` 的 `RealRunner` 在牆鐘上跑 800 Hz（睡到前 0.3 ms，再 `sleep(0)` 讓出 GIL；落後一整個週期就重排程，不補送），tick 時間就是 TARGET 的標籤（與模擬連線同義：G474 的 playout 照標籤播，g474-delivery §2）；每個 tick 的遲到量留下來（`jitter()`）。`Clock`（`host/linkio.py`）可縮放：emu 用 `scale` < 1 讓同樣的牆鐘秒是較少的連線秒，忙碌的電腦也跟得上；實機恆為 1。
 

@@ -31,7 +31,7 @@ import numpy as np
 from . import wire
 from .calib import Calib
 from .linkio import Clock, EventLog, LinkClosed, LinkError, Transport
-from .status import Status
+from .machine import Status
 
 LINK_TIMEOUT = 0.05  # link s without a STATUS: the link is lost (40 of the G474's 1.25 ms reports)
 REPLY_TIMEOUT = 0.5  # s a POWER or CONFIG waits for its REPLY

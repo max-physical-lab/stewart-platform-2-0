@@ -9,7 +9,7 @@ import pytest
 
 from host import wire
 from host.calib import IDENTITY
-from host.status import Status
+from host.machine import Status
 
 
 def _status(**kw):
