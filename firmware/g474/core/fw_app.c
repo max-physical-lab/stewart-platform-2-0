@@ -1,0 +1,68 @@
+#include "fw_app.h"
+
+#include <string.h>
+
+static void report_cb(void *ctx) { fw_app_report(ctx); }
+static void log_cb(void *ctx, const char *line) {
+    fw_app *a = ctx;
+    if (a->io.console) a->io.console(a->io.ctx, line);
+}
+
+static void tx_cb(void *ctx, int bus, const fw_frame *fr) {
+    fw_app *a = ctx;
+    a->io.can_tx(a->io.ctx, bus, fr);
+}
+
+void fw_app_init(fw_app *a, const fw_cfg_t *cfg, const fw_app_port *io, fw_reset reset, double now) {
+    memset(a, 0, sizeof *a);
+    a->io = *io;
+    a->fw_id = cfg->fw_id;
+    fw_port p = {a, tx_cb, report_cb, log_cb};
+    fw_init(&a->core, cfg, &p, now);
+    fw_deframer_init(&a->de);
+    if (reset == FW_RESET_WATCHDOG || reset == FW_RESET_LOCKUP)
+        fw_unsafe_reset(&a->core, "reset by the watchdog: the drives may still be enabled; Release, then Enable");
+    else if (reset == FW_RESET_SOFTWARE)
+        fw_unsafe_reset(&a->core, "software reset: the drives may still be enabled; Release, then Enable");
+}
+
+void fw_app_report(fw_app *a) {
+    uint8_t out[FW_WIRE_OUT];
+    fw_status_t st;
+    fw_status(&a->core, a->core.now, &st);
+    size_t n = fw_wire_status(out, ++a->seq, &st, a->fw_id, a->core.cfg_crc);
+    if (a->io.usb_write(a->io.ctx, out, n, true)) a->status_sent++;
+    else a->status_dropped++;
+}
+
+static void reply(fw_app *a, uint16_t seq, bool ok, const char *text) {
+    uint8_t out[FW_WIRE_OUT];
+    size_t n = fw_wire_reply(out, seq, ok, text);
+    a->io.usb_write(a->io.ctx, out, n, false);
+}
+
+static void handle(fw_app *a, double now, const fw_down *m) {
+    if (m->type == WT_TARGET) {
+        double q[FW_N];
+        for (int i = 0; i < FW_N; i++) q[i] = (double)m->q[i];
+        bool tagged = m->tag_us != FW_NONE_US;
+        a->targets++;
+        fw_usb(&a->core, now, q, tagged ? (double)m->tag_us * 1e-6 : 0.0, tagged);
+    } else if (m->type == WT_POWER) {
+        a->powers++;
+        bool ok = fw_power(&a->core, now, m->action);
+        reply(a, m->seq, ok, ok ? "" : a->core.err);
+    } else if (m->type == WT_CONFIG) {
+        a->configs++;
+        a->core.now = now;
+        bool ok = fw_config(&a->core, now, m->addr, m->sign, m->turns);
+        reply(a, m->seq, ok, ok ? "" : a->core.err);
+    }
+}
+
+void fw_app_rx(fw_app *a, double now, const uint8_t *p, size_t n) {
+    fw_down m;
+    for (size_t i = 0; i < n; i++)
+        if (fw_deframer_push(&a->de, p[i], &m)) handle(a, now, &m);
+    a->bad_frames = a->de.bad;
+}

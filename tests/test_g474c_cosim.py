@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 from tests.conftest import cold_clocks
+from tests.g474c.appworld import q32, us
 from tests.g474c.world import CWorld, PyWorld, cal_and_start
 
 
@@ -25,12 +26,12 @@ def same(a, b) -> bool:
     return a == b
 
 
-def run(events, seconds, seed=3, every=25):
+def run(events, seconds, seed=3, every=25, c_world=None, wire=False):
     """events: (t, kind, arg…): power, stream (1/0), block (leg, limit), mute (leg), silent (1/0: the host stops sending)."""
     rng = np.random.default_rng(seed)
     clocks = cold_clocks(seed)
     abs0, cal, theta0 = cal_and_start(clocks, rng)
-    worlds = (PyWorld(abs0, cal, theta0, clocks), CWorld(abs0, cal, theta0, clocks))
+    worlds = (PyWorld(abs0, cal, theta0, clocks), (c_world or CWorld)(abs0, cal, theta0, clocks))
     dt = worlds[0].p.dt
     amp = 0.05
     events, stream, silent, k, frames = sorted(events, key=lambda e: e[0]), False, False, 0, []
@@ -67,6 +68,8 @@ def run(events, seconds, seed=3, every=25):
             while frames and frames[0][0] <= t:
                 _, tag = frames.pop(0)
                 q = q0 + amp * (1 - np.cos(2 * np.pi * 2.0 * tag)) * np.array([1, -1, 1, -1, 0.5, -0.5])
+                if wire:  # the USB frame carries float32 angles and a whole-microsecond tag
+                    q, tag = q32(q), us(tag)
                 for w in worlds:
                     w.usb(q, tag)
         for w in worlds:

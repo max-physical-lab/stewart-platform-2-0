@@ -1,64 +1,47 @@
-/* The PC <-> G474 USB link's bytes (a CDC stream). The Python reference is host/g474wire.py: the two
- * encoders are compared byte for byte (tests/test_g474c_wire.py).
+/* The PC <-> G474 USB wire: host/wire.py is the format (its docstring is the spec), this is its C end. The two
+ * encoders and the two decoders are compared byte for byte (tests/test_g474c_wire.py).
  *
- * A frame is COBS(payload ++ CRC16) ++ 0x00. CRC16 = CRC-CCITT-FALSE (poly 0x1021, init 0xFFFF) over the
- * payload, appended little-endian. COBS keeps 0x00 out of the body, so a reader that joined the stream
- * late, or lost bytes, finds the next frame at the next 0x00. Numbers are little-endian, doubles IEEE-754.
- *
- *   PC -> G474   0x01 HOST    flags u8 (bit0 tagged) seq u16 | tag f64 | q f64[6]     host time tag, six crank angles (rad)
- *                0x02 POWER   action u8 (0 enable, 1 release, 2 stop, 3 clear) seq u16
- *                0x03 CAL     pad u8[3] | abs_zero f64[6] | land f64[6]               the factory calibration
- *                0x04 HELLO?  (nothing)                                                answer with HELLO
- *   G474 -> PC   0x81 STATUS  state u8 flags u8 n u8 | now f64 | off f64 | drive u8[6] | host_seq u16 | host_lost u16
- *                             | t f64[6] | q f64[6] | fw_id u32       one per F5 timer tick (host/machine.py Status)
- *                0x82 TEXT     kind u8 (0 fault, 1 refused) len u8 | bytes             why the machine is in fault / a command was refused
- *                0x83 ALARM    bus u8 | alerts u32 t_us u32 last_tx_us u32 last_rx_us u32 | outstanding u8   (the ESP32 bridge's "A" line)
- *                0x84 GIVEUP   leg u8 | t_us u32 | n u8                                 (its "X" line: n requests unanswered 150 ms)
- *                0x85 BUSSTAT  bus u8 state u8 tec u8 rec u8 | rx_missed u32 bus_err u32 arb_lost u32 tx_failed u32  (its "S" line)
- *                0x86 HELLO    version u8 reset_cause u8 pad u8 | fw_id u32 */
+ * A frame is COBS(type u8, payload, crc16 u16) 0x00, little-endian, crc16 = CRC-16/CCITT-FALSE over type +
+ * payload. A frame that is too long, mis-coded, mis-sized or fails its CRC is dropped and counted (`bad`),
+ * never half-parsed. Down (PC -> G474): TARGET (host tag, six crank angles), POWER, CONFIG. Up: STATUS (one
+ * per F5 timer tick) and REPLY (to a POWER or CONFIG). */
 #ifndef FW_WIRE_H
 #define FW_WIRE_H
 #include "fw_core.h"
 
-#define FW_WIRE_VERSION 1
-#define FW_WIRE_MAX 256 /* the longest payload (CAL is 100, STATUS 130) plus its CRC, COBS-coded */
+#define FW_MAX_FRAME 512         /* host/wire.py MAX_FRAME: a frame's bytes before COBS */
+#define FW_MAX_TEXT 200          /* host/wire.py MAX_TEXT */
+#define FW_WIRE_OUT 340          /* the longest frame we send: a STATUS with 200 bytes of text, COBS-coded, plus its 0x00 */
+#define FW_NONE_US INT64_MIN     /* "none yet" (a NaN time) */
 
-enum { MSG_HOST = 0x01, MSG_POWER = 0x02, MSG_CAL = 0x03, MSG_HELLO_REQ = 0x04, MSG_STATUS = 0x81, MSG_TEXT = 0x82,
-       MSG_ALARM = 0x83, MSG_GIVEUP = 0x84, MSG_BUSSTAT = 0x85, MSG_HELLO = 0x86 };
+enum { WT_NONE = 0, WT_TARGET = 0x01, WT_POWER = 0x02, WT_CONFIG = 0x03, WT_STATUS = 0x81, WT_REPLY = 0x82 };
 
 uint16_t fw_crc16(const uint8_t *p, size_t n);
-size_t fw_cobs_encode(const uint8_t *in, size_t n, uint8_t *out);          /* out: at most n + n/254 + 1 */
-size_t fw_cobs_decode(const uint8_t *in, size_t n, uint8_t *out);          /* 0: malformed */
-size_t fw_wire_frame(const uint8_t *payload, size_t n, uint8_t *out);      /* payload -> the bytes on the wire (with the 0x00) */
+size_t fw_cobs_encode(const uint8_t *in, size_t n, uint8_t *out); /* out: at most n + n/254 + 1 */
+size_t fw_cobs_decode(const uint8_t *in, size_t n, uint8_t *out, bool *ok);
 
 typedef struct {
-    uint8_t buf[FW_WIRE_MAX + 8];
+    int type;                    /* WT_TARGET, WT_POWER or WT_CONFIG */
+    uint16_t seq;                /* POWER, CONFIG */
+    int64_t tag_us;              /* TARGET: the host clock at the frame's tick (FW_NONE_US: none) */
+    float q[FW_N];               /* TARGET: crank rad */
+    int action;                  /* POWER: FW_POWER_ENABLE.. */
+    uint8_t addr[FW_N];          /* CONFIG */
+    int8_t sign[FW_N];
+    int16_t turns[FW_N];
+} fw_down;
+
+typedef struct {
+    uint8_t buf[2 * FW_MAX_FRAME + 8];
     size_t n;
-    bool overflow;
-    uint32_t frames, bad;
-    uint8_t payload[FW_WIRE_MAX];
+    uint32_t frames, bad;        /* good frames / frames dropped */
 } fw_deframer;
 
 void fw_deframer_init(fw_deframer *d);
-/* one byte of the stream; the payload length when it completed a good frame (d->payload), else 0 */
-size_t fw_deframer_push(fw_deframer *d, uint8_t b);
+/* one byte of the stream: the message type when it completed a good frame (parsed into *m), else WT_NONE */
+int fw_deframer_push(fw_deframer *d, uint8_t b, fw_down *m);
 
-/* message builders: the payload (not framed); each returns its length */
-size_t fw_msg_status(const fw_status_t *s, uint8_t flags, uint16_t host_seq, uint16_t host_lost, uint32_t fw_id, uint8_t *out);
-size_t fw_msg_text(int kind, const char *text, uint8_t *out);
-size_t fw_msg_alarm(int bus, uint32_t alerts, uint32_t t_us, uint32_t tx_us, uint32_t rx_us, int outstanding, uint8_t *out);
-size_t fw_msg_giveup(int leg, uint32_t t_us, int n, uint8_t *out);
-size_t fw_msg_busstat(int bus, int state, int tec, int rec, uint32_t rx_missed, uint32_t bus_err, uint32_t arb_lost,
-                      uint32_t tx_failed, uint8_t *out);
-size_t fw_msg_hello(int reset_cause, uint32_t fw_id, uint8_t *out);
-
-typedef struct {
-    int type;
-    bool tagged;
-    uint16_t seq;
-    int action;
-    double tag, q[FW_N], abs_zero[FW_N], land[FW_N];
-} fw_down;
-
-bool fw_msg_parse_down(const uint8_t *p, size_t n, fw_down *m); /* false: unknown type or wrong length */
+/* the frames we send; each returns the bytes to write (with the closing 0x00) */
+size_t fw_wire_status(uint8_t *out, uint16_t seq, const fw_status_t *s, uint32_t fw_id, uint32_t cfg_crc);
+size_t fw_wire_reply(uint8_t *out, uint16_t seq, bool ok, const char *text);
 #endif

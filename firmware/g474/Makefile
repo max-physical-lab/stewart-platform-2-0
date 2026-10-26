@@ -1,13 +1,14 @@
-# Host-side build of the G474 firmware core (core/*.c: plain C99, no HAL): the unit tests and the shared
-# library the Python parity tests load (tests/test_g474c_*.py). The target firmware is built by
-# PlatformIO (platformio.ini). -ffp-contract=off: no fused multiply-add, so every double operation is the
-# IEEE one the Python model does (the parity tests compare bits).
+# Host-side build of the G474 firmware core (core/*.c: plain C99, no HAL): the unit tests (build/fwtest) and the
+# shared library the Python parity tests load (tests/test_g474c_*.py). The target firmware is built by PlatformIO
+# (platformio.ini). -ffp-contract=off: no fused multiply-add, so every double operation is the IEEE one the
+# Python model does (the parity tests compare bits).
 CC ?= cc
 CFLAGS := -std=c99 -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -Itest $(CFLAGS)
 B := build
 CORE := $(wildcard core/*.c)
 OBJ := $(CORE:core/%.c=$(B)/%.o)
 UT := $(wildcard test/ut_*.c)
+SIM := $(wildcard test/sim_*.c)
 SHLIB := $(if $(filter Darwin,$(shell uname -s)),dylib,so)
 
 all: $(B)/fwtest $(B)/libg474sim.$(SHLIB)
@@ -18,8 +19,8 @@ $(B)/%.o: core/%.c $(wildcard core/*.h) | $(B)
 $(B)/fwtest: $(UT) test/ut.h $(OBJ) | $(B)
 	$(CC) $(CFLAGS) $(UT) $(OBJ) -lm -o $@
 
-$(B)/libg474sim.$(SHLIB): test/sim_lib.c $(OBJ) $(wildcard test/*.h) | $(B)
-	$(CC) $(CFLAGS) -shared test/sim_lib.c $(OBJ) -lm -o $@
+$(B)/libg474sim.$(SHLIB): $(SIM) $(OBJ) $(wildcard test/*.h) | $(B)
+	$(CC) $(CFLAGS) -shared $(SIM) $(OBJ) -lm -o $@
 
 $(B):
 	mkdir -p $(B)

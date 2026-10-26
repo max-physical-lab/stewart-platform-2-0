@@ -35,6 +35,15 @@ void fw_say(fw_t *f, const char *why) { /* add a cause to the fault, once each (
     }
 }
 
+/* a power-up that is not a power cycle (watchdog, software, lockup): the drives may still be enabled and moving, so the
+ * machine comes up in fault; Release (after the boot has found the origins) disables them, then Enable as usual */
+void fw_unsafe_reset(fw_t *f, const char *why) {
+    f->state = FW_FAULT;
+    f->has_fault = false;
+    fw_say(f, why);
+    f->trip_only = false;
+}
+
 /* into fault (`trip`: a stall trip, which clear can undo); during a fault or clearing the cause is added */
 void fw_fail(fw_t *f, const char *why, bool trip, bool hold_target) {
     if (f->state == FW_FAULT || f->state == FW_CLEARING) {
@@ -60,8 +69,8 @@ void fw_at(fw_t *f, double t, int kind, unsigned mask, double until) {
 
 static void send_ctl(fw_t *f, int i, int code, bool on) {
     fw_frame fr;
-    if (code == 0xF3) can42d_f3(&fr, (uint8_t)(i + 1), on);
-    else can42d_cmd(&fr, (uint8_t)(i + 1), (uint8_t)code);
+    if (code == 0xF3) can42d_f3(&fr, f->addr[i], on);
+    else can42d_cmd(&fr, f->addr[i], (uint8_t)code);
     fw_tx(f, i, &fr);
 }
 

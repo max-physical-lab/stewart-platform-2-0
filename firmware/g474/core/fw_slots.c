@@ -15,7 +15,7 @@ double fw_send_time(const fw_t *f, int i) {
 /* the last F5 before a partner's gap went / is about to: i's partner not locked yet reads in the quiet
  * (_acquire); i's own read waits a gap */
 static void acquire(fw_t *f, int i, bool has_gap, double gap) {
-    fw_bus *b = &f->bus[fw_bus_of(i)];
+    fw_bus *b = &f->bus[fw_bus_of(f, i)];
     for (int k = 0; k < 2; k++) {
         int j = b->legs[k];
         fw_leg *l = &f->leg[j];
@@ -36,13 +36,13 @@ static void acquire(fw_t *f, int i, bool has_gap, double gap) {
 }
 
 void fw_unhold(fw_t *f, int i) { /* i's gap will not be quiet: its partner's timer F5s, held for a read in that gap, go again */
-    fw_bus *b = &f->bus[fw_bus_of(i)];
+    fw_bus *b = &f->bus[fw_bus_of(f, i)];
     for (int k = 0; k < 2; k++)
         if (b->legs[k] != i) f->leg[b->legs[k]].acq_hold = false;
 }
 
 static bool partner_read(const fw_t *f, int i, double tau) {
-    const fw_bus *b = &f->bus[fw_bus_of(i)];
+    const fw_bus *b = &f->bus[fw_bus_of(f, i)];
     for (int k = 0; k < 2; k++) {
         int j = b->legs[k];
         if (j != i && fabs(tau - f->leg[j].read_at) < FW_STAGGER * f->leg[i].tick.period) return true;
@@ -51,7 +51,7 @@ static bool partner_read(const fw_t *f, int i, double tau) {
 }
 
 static bool yields(const fw_t *f, int i, double tau) {
-    const fw_bus *b = &f->bus[fw_bus_of(i)];
+    const fw_bus *b = &f->bus[fw_bus_of(f, i)];
     for (int k = 0; k < 2; k++) {
         int j = b->legs[k];
         const fw_leg *l = &f->leg[j];
@@ -136,7 +136,7 @@ void fw_dispatch(fw_t *f, int bus, double t) {
 
 /* each drive whose reads its locked partner's gaps carry (while sending), not the read slots */
 bool fw_acquiring_by_partner(const fw_t *f, int j) {
-    const fw_bus *b = &f->bus[fw_bus_of(j)];
+    const fw_bus *b = &f->bus[fw_bus_of(f, j)];
     bool partner = false;
     for (int k = 0; k < 2; k++)
         if (b->legs[k] != j && isfinite(f->leg[b->legs[k]].slot_t)) partner = true;
@@ -145,6 +145,7 @@ bool fw_acquiring_by_partner(const fw_t *f, int j) {
 
 /* the reads due on this F5 timer tick: its drives' slots (host/firmware.py _slots) */
 void fw_slots(fw_t *f) {
+    if (!f->cal_valid) return; /* no wiring told yet: nothing is asked of any address */
     unsigned due = 0;
     for (int i = 0; i < FW_N; i++)
         if (f->tim_k % f->every == f->slot0[i]) due |= 1u << i;

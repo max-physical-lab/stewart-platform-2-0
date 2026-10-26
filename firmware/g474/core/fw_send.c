@@ -4,7 +4,7 @@
 
 #include "fw_core.h"
 
-int fw_bus_of(int leg) { return leg / 2; }
+int fw_bus_of(const fw_t *f, int leg) { return f->bus_of[leg]; }
 
 static double motor(const fw_t *f, int i, double q) { return f->cfg.sign[i] * (f->cfg.ratio * (q - f->leg[i].c)); }
 
@@ -23,14 +23,14 @@ static void span(fw_bus *b, double a, double e) { /* host/fwkernel.py _span: the
 /* a frame to drive `leg` over its bus (host/fwsend.py _tx + balance/can.py Bus.send): the wire time is
  * predicted here; the port's TX-complete report (fw_tx_done) corrects `free` when it is the last queued */
 void fw_tx(fw_t *f, int leg, const fw_frame *fr) {
-    fw_bus *b = &f->bus[fw_bus_of(leg)];
+    fw_bus *b = &f->bus[fw_bus_of(f, leg)];
     double start = f->now > b->free ? f->now : b->free;
     double dt = FW_FT(fr->dlc);
     b->free = start + dt;
     span(b, b->free - dt, b->free);
     if (f->now < b->quiet_until) return; /* bus recovering from bus-off: nothing goes out (fw_buserr.c) */
     b->txq++;
-    f->port.can_tx(f->port.ctx, fw_bus_of(leg), fr);
+    f->port.can_tx(f->port.ctx, fw_bus_of(f, leg), fr);
 }
 
 /* the port knows the wire is busy until `until` (a drive's frame on it, seen from its SOF): the dispatcher's
@@ -47,7 +47,7 @@ void fw_tx_done(fw_t *f, int bus, double t_end) {
 
 void fw_f5(fw_t *f, int leg, double x) {
     fw_frame fr;
-    if (can42d_f5(&fr, (uint8_t)(leg + 1), (uint16_t)f->cfg.rpm, (uint8_t)f->cfg.acc, (int32_t)can42d_quant(x))) f->f5_clipped++;
+    if (can42d_f5(&fr, f->addr[leg], (uint16_t)f->cfg.rpm, (uint8_t)f->cfg.acc, (int32_t)can42d_quant(x))) f->f5_clipped++;
     f->f5_sent++;
     fw_tx(f, leg, &fr);
     f->f5_t = f->now;
@@ -88,7 +88,7 @@ void fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged) {
  * for the bus (it began where another frame ended: an interval). Not `current`: the tick only
  * (balance/fwread.py tick_reply) */
 void fw_reply_tick(fw_t *f, int i, double tr, int nbytes, bool current) {
-    fw_bus *b = &f->bus[fw_bus_of(i)];
+    fw_bus *b = &f->bus[fw_bus_of(f, i)];
     fw_leg *l = &f->leg[i];
     double start = tr - FW_FT(nbytes), lo = start;
     bool found = true;
@@ -167,8 +167,8 @@ static void lock(fw_t *f, double t) {
             l->send_at = fw_send_time(f, i);
         }
         if (!isfinite(l->slot_t) && l->drive == DV_ON) {
-            fw_bus *b = &f->bus[fw_bus_of(i)];
-            if (t < fw_acquiring(f, fw_bus_of(i))) { /* a reply that gives a tick is due: after it */
+            fw_bus *b = &f->bus[fw_bus_of(f, i)];
+            if (t < fw_acquiring(f, fw_bus_of(f, i))) { /* a reply that gives a tick is due: after it */
                 bool in = false;
                 for (int k = 0; k < b->nheld; k++) in = in || b->held[k] == i;
                 if (!in) b->held[b->nheld++] = i;

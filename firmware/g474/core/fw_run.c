@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "fw_core.h"
+#include "fw_log.h"
 
 void fw_cfg_default(fw_cfg_t *c) {
     c->ratio = 16.0;
@@ -48,6 +49,10 @@ void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
         l->drive = DV_OFF;
         fw_tick_init(&l->tick, FW_DRIVE_TICK);
     }
+    for (int i = 0; i < FW_N; i++) { /* the wiring the sim has until a CONFIG says another: address leg+1, buses in pairs */
+        f->addr[i] = (uint8_t)(i + 1);
+        f->bus_of[i] = (uint8_t)(i / 2);
+    }
     for (int k = 0; k < FW_NB; k++) {
         f->bus[k].legs[0] = 2 * k;
         f->bus[k].legs[1] = 2 * k + 1;
@@ -58,7 +63,7 @@ void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
  * on (C2), the timed steps, a silent host, the F5 timer and each locked drive's slots */
 void fw_run(fw_t *f, double t) {
     f->now = t;
-    if (f->state == FW_BOOTING && !f->boot_sent && f->cal_valid) fw_boot_start(f);
+    if (!f->boot_sent && f->cal_valid) fw_boot_start(f);
     unsigned late = 0, out = 0;
     for (int i = 0; i < FW_N; i++)
         if (t - f->leg[i].asked > FW_NO_REPLY) late |= 1u << i; /* (NaN: none out) */
@@ -69,6 +74,11 @@ void fw_run(fw_t *f, double t) {
         l->read_slot = l->rw0 = l->rw1 = INFINITY; /* (its reply, if it comes yet, samples the tick only) */
         if (t + FW_QUIET_GIVE_UP > l->quiet) l->quiet = t + FW_QUIET_GIVE_UP;
         l->asks++;
+        if (f->port.log) { /* the bridge's "X": a request unanswered 150 ms */
+            char line[48];
+            fw_log_giveup(line, sizeof line, fw_bus_of(f, i), t, 1);
+            f->port.log(f->port.ctx, line);
+        }
         if (++l->misses >= FW_MISSES) out |= 1u << i;
     }
     if (out) {
@@ -105,7 +115,7 @@ double fw_next_wake(const fw_t *f) {
     if (f->state == FW_ON && f->usb_t + FW_USB_FAULT < w) w = f->usb_t + FW_USB_FAULT;
     double a = fw_amin(f);
     if (!isnan(a) && a + FW_NO_REPLY < w) w = a + FW_NO_REPLY;
-    if (f->state == FW_BOOTING && !f->boot_sent && f->cal_valid) w = f->now;
+    if (!f->boot_sent && f->cal_valid) w = f->now;
     return w;
 }
 

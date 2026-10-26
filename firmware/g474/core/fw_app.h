@@ -1,0 +1,33 @@
+/* The firmware's one object above the core: the USB link (host/wire.py) on one side, the core on the other.
+ * Still no HAL: the target gives it bytes and time, and takes bytes and frames out (fw_app_port, fw_port). */
+#ifndef FW_APP_H
+#define FW_APP_H
+#include "fw_core.h"
+#include "fw_wire.h"
+
+typedef enum { FW_RESET_POWER, FW_RESET_PIN, FW_RESET_SOFTWARE, FW_RESET_WATCHDOG, FW_RESET_LOCKUP } fw_reset;
+
+typedef struct {
+    void *ctx;
+    void (*can_tx)(void *ctx, int bus, const fw_frame *f); /* fw_port.can_tx */
+    /* bytes to the PC. `droppable`: a STATUS, which is stale a tick later: the port may drop it when its transmit
+     * buffer is busy (and says so by returning false). A REPLY is not droppable: the port queues it. */
+    bool (*usb_write)(void *ctx, const uint8_t *p, size_t n, bool droppable);
+    void (*console)(void *ctx, const char *line); /* may be NULL */
+} fw_app_port;
+
+typedef struct {
+    fw_t core;
+    fw_deframer de;
+    fw_app_port io;
+    uint16_t seq;                         /* STATUS counter (wraps: the host reads a gap as a lost frame) */
+    uint32_t fw_id;
+    uint32_t status_sent, status_dropped, targets, powers, configs, bad_frames;
+} fw_app;
+
+/* `reset`: why the chip came up. A watchdog, software or lockup reset is not a power cycle: the drives may still be
+ * enabled and moving, so the machine comes up in fault (fw_unsafe_reset): Release, then Enable. */
+void fw_app_init(fw_app *a, const fw_cfg_t *cfg, const fw_app_port *io, fw_reset reset, double now);
+void fw_app_rx(fw_app *a, double now, const uint8_t *p, size_t n);  /* bytes from the PC */
+void fw_app_report(fw_app *a);                                       /* the F5 timer ticked: one STATUS up (fw_port.report) */
+#endif

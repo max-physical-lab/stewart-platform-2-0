@@ -30,7 +30,7 @@ sl_fw *sl_fw_new(const double *c, double now) {
     cfg.ratio = c[0]; cfg.rpm = (int)c[1]; cfg.acc = (int)c[2]; cfg.read_hz = c[3]; cfg.pattern = (int)c[4];
     cfg.tim_period = c[5]; cfg.tim_phase = c[6]; cfg.isr_margin = c[7]; cfg.boot_full = c[8] != 0;
     for (int i = 0; i < FW_N; i++) cfg.sign[i] = c[9 + i];
-    fw_port p = {s, port_tx, port_report};
+    fw_port p = {s, port_tx, port_report, NULL};
     fw_init(&s->fw, &cfg, &p, now);
     return s;
 }
@@ -58,19 +58,20 @@ int sl_fw_pop(sl_fw *s, sl_out *o) {
 }
 
 /* the status: t[6], q[6], now, off, state, drive[6], clearable, has_fault; the fault text apart */
-void sl_fw_status(sl_fw *s, double now, double *v, char *fault, int n) {
+void sl_core_status(const fw_t *f, double now, double *v, char *fault, int n) {
     fw_status_t st;
-    fw_status(&s->fw, now, &st);
+    fw_status(f, now, &st);
     for (int i = 0; i < FW_N; i++) { v[i] = st.t[i]; v[6 + i] = st.q[i]; v[16 + i] = st.drive[i]; }
     v[12] = st.now; v[13] = st.off; v[14] = st.state; v[15] = st.clearable; v[22] = st.has_fault;
     snprintf(fault, (size_t)n, "%s", st.fault);
 }
+void sl_fw_status(sl_fw *s, double now, double *v, char *fault, int n) { sl_core_status(&s->fw, now, v, fault, n); }
 
 /* internals the parity tests compare: what 0..: slot_t send_at q qd t_read c target quiet phase period
  * last locked slot_k skips gaps slips asks epoch misses asked read_at; globals (i = 0): tim_next tim_k usb_t
  * booted_mask trip_only relapse braked off */
-double sl_fw_get(sl_fw *s, int what, int i) {
-    const fw_leg *l = &s->fw.leg[i];
+double sl_core_get(const fw_t *f, int what, int i) {
+    const fw_leg *l = &f->leg[i];
     switch (what) {
     case 0: return l->slot_t; case 1: return l->send_at; case 2: return l->q; case 3: return l->qd;
     case 4: return l->t_read; case 5: return l->c; case 6: return l->target; case 7: return l->quiet;
@@ -81,14 +82,16 @@ double sl_fw_get(sl_fw *s, int what, int i) {
     case 20: return l->read_at; case 21: return l->enabled; case 22: return l->tripped; case 23: return l->tick.good;
     case 24: return l->rw0; case 25: return l->rw1; case 26: return l->read_slot; case 27: return l->acq_hold;
     case 28: return l->want; case 29: return l->boot;
-    case 100: return s->fw.tim_next; case 101: return (double)s->fw.tim_k; case 102: return s->fw.usb_t;
-    case 103: return s->fw.booted_mask; case 104: return s->fw.trip_only; case 105: return s->fw.relapse;
-    case 106: return s->fw.braked; case 107: return s->fw.play.off; case 108: return s->fw.play.count;
-    case 109: return s->fw.bus[i].free; case 110: return s->fw.f5_clipped; case 111: return s->fw.stray;
-    case 112: return s->fw.state; case 113: return fw_next_wake(&s->fw);
+    case 100: return f->tim_next; case 101: return (double)f->tim_k; case 102: return f->usb_t;
+    case 103: return f->booted_mask; case 104: return f->trip_only; case 105: return f->relapse;
+    case 106: return f->braked; case 107: return f->play.off; case 108: return f->play.count;
+    case 109: return f->bus[i].free; case 110: return f->f5_clipped; case 111: return f->stray;
+    case 112: return f->state; case 113: return fw_next_wake(f);
     }
     return NAN;
 }
+
+double sl_fw_get(sl_fw *s, int what, int i) { return sl_core_get(&s->fw, what, i); }
 
 /* ---- the pieces alone ---- */
 fw_play *sl_play_new(void) { fw_play *p = calloc(1, sizeof *p); fw_play_init(p); return p; }

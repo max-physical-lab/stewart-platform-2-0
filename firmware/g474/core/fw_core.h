@@ -22,6 +22,7 @@ typedef struct fw_port {
     void *ctx;
     void (*can_tx)(void *ctx, int bus, const fw_frame *f); /* a frame queued on a bus, now (the port's TX FIFO) */
     void (*report)(void *ctx);                             /* the F5 timer ticked: the USB status goes up */
+    void (*log)(void *ctx, const char *line);              /* the console: a line of text (fw_log.h); may be NULL */
 } fw_port;
 
 typedef struct {
@@ -71,7 +72,10 @@ typedef struct fw {
     bool has_fault, trip_only, relapse, braked;
     fw_state clear_to;
     unsigned booted_mask;
-    bool boot_sent, cal_valid;
+    bool boot_sent, cal_valid, use_turns;
+    uint8_t addr[FW_N], bus_of[FW_N];  /* each leg: its drive's CAN address (1-6) and the bus that address is wired to */
+    int turns[FW_N];                   /* each crank's whole 22.5 deg turns off its boot residue (host/calib.py) */
+    uint32_t cfg_crc;                  /* crc32 of the 24 config bytes (6B 6b 6h) the host sent (0: none yet) */
     double abs_zero[FW_N], land[FW_N];
     double usb_t, f5_t, tim_next;
     int64_t tim_k;
@@ -100,6 +104,9 @@ enum { FW_POWER_ENABLE, FW_POWER_RELEASE, FW_POWER_STOP, FW_POWER_CLEAR };
 void fw_cfg_default(fw_cfg_t *c);
 void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now);
 void fw_set_cal(fw_t *f, const double *abs_zero, const double *land); /* the factory's: abs_zero motor rad, land crank rad */
+bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, const int16_t *turns); /* host/wire.py CONFIG; false: refused, f->err says why */
+int fw_leg_of(const fw_t *f, int bus, unsigned id); /* the leg whose drive has that address on that bus; -1 none */
+uint32_t fw_crc32(const uint8_t *p, size_t n);
 void fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged); /* host/firmware.py usb() */
 bool fw_power(fw_t *f, double now, int action);   /* false: refused, f->err says why (the Python's ValueError) */
 void fw_can_rx(fw_t *f, double now, int leg, const uint8_t *d, uint8_t dlc, double t_end);
@@ -112,7 +119,7 @@ void fw_bus_off(fw_t *f, double now, int bus);    /* the port: FDCAN bus-off, re
 void fw_tx_cancelled(fw_t *f, double now, int bus); /* the port: a stuck TX frame cancelled after 20 ms */
 
 /* ---- internal, between the core's files ---- */
-int fw_bus_of(int leg);
+int fw_bus_of(const fw_t *f, int leg);
 void fw_tx(fw_t *f, int leg, const fw_frame *fr);
 void fw_f5(fw_t *f, int leg, double x);
 void fw_f5_all(fw_t *f);
@@ -144,6 +151,7 @@ void fw_at(fw_t *f, double t, int kind, unsigned mask, double until);
 void fw_due_run(fw_t *f, const fw_due *d);
 void fw_fail(fw_t *f, const char *why, bool trip, bool hold_target);
 void fw_say(fw_t *f, const char *why);
+void fw_unsafe_reset(fw_t *f, const char *why);
 void fw_slots(fw_t *f);
 void fw_legs_str(char *out, size_t n, unsigned mask); /* "[0, 1]" as Python prints a list of ints */
 double fw_amin(const fw_t *f);

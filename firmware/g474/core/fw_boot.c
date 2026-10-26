@@ -36,7 +36,7 @@ static int step_of(const fw_t *f, int i) { return (f->cfg.boot_full ? FULL : SHO
 static void boot_step(fw_t *f, int i) {
     fw_leg *l = &f->leg[i];
     int s = step_of(f, i);
-    uint8_t id = (uint8_t)(i + 1);
+    uint8_t id = f->addr[i];
     fw_frame fr;
     if (s == B_STALLQ) fw_request(f, i, RQ_STALL_RD);
     else if (s == B_STALL) fw_request(f, i, RQ_STALL_WR);
@@ -97,10 +97,14 @@ static double pymod(double a, double b) { /* Python's float % */
 static void origin(fw_t *f, int i, double a, double t) {
     fw_leg *l = &f->leg[i];
     double N = f->cfg.ratio, sg = f->cfg.sign[i];
-    double m = pymod(a - f->abs_zero[i] + FW_TWO_PI / 2, FW_TWO_PI) - FW_TWO_PI / 2;
-    m += FW_TWO_PI * nearbyint((sg * (N * f->land[i]) - m) / FW_TWO_PI);
     l->t_read = t;
-    l->q = (sg * m) / N; /* the crank then; no motion yet */
+    if (f->use_turns) { /* the host knows the turn (calibration.json): the crank is its residue in [0, 22.5 deg) plus that many turns */
+        l->q = pymod(sg * (a - f->abs_zero[i]), FW_TWO_PI) / N + f->turns[i] * (FW_TWO_PI / N);
+    } else { /* the sim: the turn from the factory's landing window */
+        double m = pymod(a - f->abs_zero[i] + FW_TWO_PI / 2, FW_TWO_PI) - FW_TWO_PI / 2;
+        m += FW_TWO_PI * nearbyint((sg * (N * f->land[i]) - m) / FW_TWO_PI);
+        l->q = (sg * m) / N; /* the crank then; no motion yet */
+    }
     l->qd = 0.0;
     fw_zero_here(f, i);
     l->boot = nsteps(f);

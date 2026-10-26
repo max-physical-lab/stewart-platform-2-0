@@ -39,7 +39,7 @@ bool fw_request_frame(fw_t *f, int i, int kind, const fw_frame *fr, uint8_t code
 
 bool fw_request(fw_t *f, int i, int kind) {
     fw_frame fr;
-    uint8_t id = (uint8_t)(i + 1), code, dlc;
+    uint8_t id = f->addr[i], code, dlc;
     expected(kind, &code, &dlc);
     switch (kind) {
     case RQ_STALL_RD: can42d_cfg_read(&fr, id, 0x9D, -1); break;
@@ -139,8 +139,8 @@ void fw_can_rx(fw_t *f, double now, int leg, const uint8_t *d, uint8_t dlc, doub
     fw_reply r;
     fw_leg *l = &f->leg[leg];
     f->now = now;
-    fw_bus_busy(f, fw_bus_of(leg), t_end);
-    if (!can42d_parse((uint8_t)(leg + 1), d, dlc, &r)) {
+    fw_bus_busy(f, fw_bus_of(f, leg), t_end);
+    if (!can42d_parse(f->addr[leg], d, dlc, &r)) {
         f->bad_crc++;
         return;
     }

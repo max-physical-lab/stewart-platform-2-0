@@ -156,30 +156,36 @@ class PyWorld:
 class CWorld:
     name = "c"
 
-    def __init__(self, abs0, cal, theta0, clocks):
+    def __init__(self, abs0, cal, theta0, clocks, fw=None, addr=None):
+        """fw: the firmware object (default: the bare core; tests/g474c/appworld.py gives the whole app over USB bytes);
+        addr: each leg's drive address (default leg + 1): the bus is (address - 1) // 2."""
         self.log: list = []
         self.p = Plant(abs0, clocks, theta0, self.log)
         self.buses = buses()
         self.wlog: list = []
         tap(self.buses, self.wlog)
-        self.fw = c.FwC(0.0)
-        self.fw.set_cal(cal.abs_zero, cal.land)
+        self.addr = list(addr) if addr else list(range(1, N + 1))
+        self.sent: list = []  # (bus, address, command byte) of every frame the firmware sent
+        self.fw = fw or c.FwC(0.0)
+        if cal is not None:
+            self.fw.set_cal(cal.abs_zero, cal.land)
         self.now = 0.0
 
     # ---- the buses: what the firmware sent reaches the drive; what it answers goes back ----
     def _emit(self) -> None:
         for bus, ident, data, t in self.fw.pop():
-            leg = ident - 1
+            self.sent.append((bus, ident, data[0]))
+            leg = self.addr.index(ident)
             self.buses[bus].send(t, len(data), self._arrive(leg, data))
 
     def _reply(self, leg: int, payload: bytes):
-        bus = self.buses[leg // 2]
+        bus = self.buses[(self.addr[leg] - 1) // 2]
 
         def served(ts):
             body = payload() if callable(payload) else payload
-            frame = c.make(leg + 1, body)
+            frame = c.make(self.addr[leg], body)
             end = bus.send(ts, len(frame), lambda tr: self.fw.can_rx(self.now, leg, frame, tr))
-            self.fw.bus_busy(leg // 2, end)  # the Python bus knows a reply from the moment the drive sends it
+            self.fw.bus_busy((self.addr[leg] - 1) // 2, end)  # the Python bus knows a reply from the moment the drive sends it
         return served
 
     def _arrive(self, leg: int, d: bytes):

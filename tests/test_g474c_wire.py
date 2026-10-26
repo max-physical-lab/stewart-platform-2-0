@@ -1,0 +1,133 @@
+"""The firmware's USB codec (firmware/g474/core/fw_wire.c) against host/wire.py, byte for byte: framing, every message
+the G474 sends (encoders compared), every message it receives (decoders compared on what host/wire.py encodes), and
+a corrupted stream. The format is host/wire.py's; the C is the second implementation."""
+
+from __future__ import annotations
+
+import math
+import random
+import struct
+import zlib
+
+import numpy as np
+import pytest
+
+from host import wire
+from host.status import Status
+from tests.g474c import applib as A
+
+NAN = math.nan
+
+
+def status(rng: random.Random, **kw) -> Status:
+    f = lambda: rng.choice([NAN, rng.uniform(-3, 3), 0.0, 1e-7, 12345.678901])  # noqa: E731
+    base = dict(t=np.array([rng.choice([NAN, rng.uniform(0, 900)]) for _ in range(6)]), q=np.array([f() for _ in range(6)]),
+                state=rng.choice(wire.STATES), drives=tuple(rng.choice(wire.DRIVES) for _ in range(6)),
+                fault=rng.choice([None, "x", "legs [1, 2]: no reply 3× 150 ms (§6)", "a; b"]),
+                clearable=rng.random() < 0.5, now=rng.choice([NAN, rng.uniform(0, 900)]), off=rng.choice([NAN, rng.uniform(-9, 9)]))
+    return Status(**{**base, **kw})
+
+
+def test_crc16_cobs_and_crc32_are_the_pythons():
+    assert A.crc16(b"123456789") == wire.crc16(b"123456789") == 0x29B1
+    assert A.crc32(b"123456789") == zlib.crc32(b"123456789") == 0xCBF43926
+    rng = random.Random(1)
+    for n in [0, 1, 2, 3, 253, 254, 255, 256, 508, 509, 510, 600]:
+        for _ in range(6):
+            d = bytes(rng.choice([0, 0, 1, 255]) if rng.random() < 0.5 else rng.randrange(256) for _ in range(n))
+            assert A.crc16(d) == wire.crc16(d) and A.crc32(d) == zlib.crc32(d)
+            assert A.cobs_encode(d) == wire.cobs_encode(d) and A.cobs_decode(wire.cobs_encode(d)) == d
+    assert A.cobs_decode(b"\x00") is None and A.cobs_decode(b"\x05ab") is None
+
+
+def test_status_frames_are_the_pythons_for_every_state_drive_nan_and_text():
+    rng = random.Random(2)
+    for i in range(300):
+        st = status(rng)
+        cfg, fw, seq = rng.getrandbits(32), rng.getrandbits(32), rng.getrandbits(16)
+        assert A.status_bytes(seq, st, fw, cfg) == wire.encode(wire.StatusMsg(seq, st, fw, cfg)), i
+
+
+def test_a_fault_field_cut_inside_a_character_loses_that_character_whole():
+    for n in range(185, 192):  # the core's field is 191 bytes: the fault text may be cut anywhere, a character included
+        text = "a" * n + "×§" * 4
+        cut = text.encode()[:191].decode("utf-8", "ignore")
+        st = status(random.Random(3), fault=text)
+        assert A.status_bytes(1, st, 2, 3) == wire.encode(wire.StatusMsg(1, status(random.Random(3), fault=cut), 2, 3)), n
+
+
+def test_replies_are_the_pythons():
+    for ok, text in [(True, ""), (False, "enable: legs [2] are tripped (0x3E): Clear first"), (False, "x" * 300), (False, "§6" * 120)]:
+        assert A.reply_bytes(7, ok, text) == wire.encode(wire.Reply(7, ok, text))
+
+
+def test_what_the_pc_sends_is_read_the_same():
+    rng = random.Random(4)
+    msgs, stream = [], b""
+    for i in range(60):
+        q = np.array([rng.uniform(-1, 1) for _ in range(6)])
+        m = wire.Target(rng.choice([i * 1.25e-3, 1234.567891, -3.5e-6]), q)
+        msgs.append(m)
+        stream += wire.encode(m)
+    for action in wire.ACTIONS:
+        msgs.append(wire.PowerCmd(65535, action))
+        stream += wire.encode(msgs[-1])
+    cfg = wire.ConfigCmd(9, (3, 1, 2, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, -3, 5, 0, 1, 40))
+    msgs.append(cfg)
+    stream += wire.encode(cfg)
+    msgs.append(wire.Target(NAN, np.zeros(6)))
+    stream += wire.encode(msgs[-1])
+    got = A.decode(stream)
+    assert got.frames == len(msgs) and got.bad == 0
+    for m, g in zip(msgs, got.msgs, strict=True):
+        if isinstance(m, wire.Target):
+            assert g.type == wire.T_TARGET and g.tag_us == (wire.NONE_US if math.isnan(m.tag) else round(m.tag * 1e6))
+            assert [np.float32(x) for x in m.q] == list(g.q)
+        elif isinstance(m, wire.PowerCmd):
+            assert (g.type, g.seq, g.action) == (wire.T_POWER, m.seq, wire.ACTIONS.index(m.action))
+        else:
+            assert (g.type, g.seq, tuple(g.addr), tuple(g.sign), tuple(g.turns)) == (wire.T_CONFIG, m.seq, m.addr, m.sign, m.turns)
+
+
+def test_a_stream_corrupted_or_joined_late_gives_the_same_messages_and_never_a_wrong_one():
+    rng = random.Random(5)
+    good = [wire.Target(i * 1e-3, np.full(6, 0.001 * i)) for i in range(400)]
+    blob = bytearray(b"".join(wire.encode(m) for m in good))
+    for _ in range(60):
+        blob[rng.randrange(len(blob))] ^= 1 << rng.randrange(8)
+    stream = b"\x13\x37\x00junk" + bytes(blob)
+    py = wire.Decoder()
+    want = py.feed(stream)
+    got = A.decode(stream)
+    assert got.frames == len(want) and got.bad > 0 and py.bad > 0
+    for w, g in zip(want, got.msgs, strict=True):
+        assert g.tag_us == round(w.tag * 1e6) and [np.float32(x) for x in w.q] == list(g.q)
+    assert A.decode(bytes(rng.randrange(256) for _ in range(5000))).msgs == []
+
+
+def test_other_frames_are_dropped_and_counted_not_half_parsed():
+    short = wire.frame(wire.T_TARGET, struct.pack("<q5f", 1, *[0.0] * 5))  # a TARGET one angle short
+    action0 = wire.frame(wire.T_POWER, struct.pack("<HB", 1, 0))  # no such action
+    action5 = wire.frame(wire.T_POWER, struct.pack("<HB", 1, 5))
+    unknown = wire.frame(0x55, b"\x00\x00")
+    up = wire.frame(wire.T_STATUS, b"\x00" * 10)  # an uplink type the G474 does not take
+    got = A.decode(short + action0 + action5 + unknown + up + wire.encode(wire.PowerCmd(2, "stop")))
+    assert got.bad == 5 and got.frames == 1 and got.msgs[0].action == 2
+
+
+@pytest.mark.parametrize(("clk", "want"), [(40_000_000, (4, 15, 4, 4, 20)), (24_000_000, (2, 18, 5, 4, 24)),
+                                            (80_000_000, (8, 15, 4, 4, 20)), (160_000_000, (16, 15, 4, 4, 20))])
+def test_bit_timing_hits_500k_and_the_80_percent_sample_point(clk, want):
+    bt = A.bittime(clk)
+    assert bt is not None and (bt.presc, bt.seg1, bt.seg2, bt.sjw, bt.tq) == want
+    assert clk / (bt.presc * bt.tq) == 500_000 and abs(bt.sample - 0.8) < 0.01 and 1 + bt.seg1 + bt.seg2 == bt.tq
+
+
+def test_a_clock_with_no_exact_500k_is_refused():
+    assert A.bittime(25_000_001) is None
+
+
+def test_the_c_unit_test_vectors_are_what_host_wire_makes_now():
+    from tests.g474c import vectors
+
+    assert (A.lib.FW / "test" / "vectors.h").read_text() == vectors.render(), "uv run python -m tests.g474c.vectors > firmware/g474/test/vectors.h"
