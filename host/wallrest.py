@@ -41,6 +41,7 @@ REST_V = 100.0  # mm/s: σ of the velocity a fall starts with (a dropped ball 0;
 UNLEARNED = 4.0  # × a frame's covariance until the filter has measured its own noise (host/wallearn.py Noise: the host's
 # assumed 0.6 px was 0.3–3× the cameras drawn, docs/rally.md §4.7): seed 2004's 0.96 px read χ²/dof 2.5 against the gate
 # at once. The scaled covariance is what the frames are kept with, so the learner turning ready changes only the new ones.
+EARLY_SCALE = 1.5  # × a frame's covariance while the noise is the early estimate (3rd differences, ±25 % in σ at ~10 frames), not the guess
 Z_GATE = 5.0  # σ of the gate: a hold of 3 s is ~360 overlapping windows, 99.9 % each (3.1σ) left it by chance (seed 2004, frame 64)
 EARLY_CHI2 = 9.0  # the Δχ² a fall that began at the first sighting must win (EARLY_J frames of onset searched): a serve dropped as it is first
 # seen is that, not a ball held for a while, and the ONSET_CHI2 of a search over every onset (30: ~19 frames at 2 px) comes after the
@@ -122,7 +123,9 @@ class Rest:
     def _rest_scale(self) -> float:
         """1 once the frame noise is learned (both its pixel and diameter parts), else UNLEARNED."""
         nz = self.noise
-        return 1.0 if nz is not None and len(nz.s_d) >= nz.n_min and nz.ready else UNLEARNED
+        if nz is not None and len(nz.s_d) >= nz.n_min and nz.ready:
+            return 1.0
+        return EARLY_SCALE if nz is not None and nz.early_ok else UNLEARNED
 
     def _rest_take(self, t: float, z: np.ndarray, Rm: np.ndarray) -> None:
         if self._rk >= BUF:

@@ -69,6 +69,7 @@ class RallySpec(ReturnSpec):
     # grown on a frame far outside it, a wall bounce it turned short of snapped
     accel: float = 20.0  # mm/s^1.5: the filter's white acceleration noise (Return's 200 covers spin it does not know)
     noise_learn: bool = True  # the frames' noise learned off their 4th differences (host/wallearn.py Noise)
+    noise_early: bool = False  # the noise from the 3rd differences before the 4th's samples are in (host/wallearn.py Noise early): off, §4.13
     aim_learn: bool = True  # the landing's bias learned hit to hit, each strike aimed against it (host/wallearn.py Aim)
     tilt_learn: bool = True  # the camera mount's tilt read off the serve's fall, past a 3σ gate (host/camtilt.py)
     rest: bool = True  # a serve's ball at rest until its frames say it falls; not planned on meanwhile (host/wallrest.py)
@@ -115,7 +116,7 @@ class Rally(RallyLearn, Return):
         self.flight.tilt_learn, self.flight.on_turn = spec.tilt_learn, self._turn
         self.flight.rest_on, self.flight.rest_early, self.flight.rest_v = spec.rest, spec.rest_early, spec.rest_v
         if spec.noise_learn:
-            self.flight.noise = wallearn.Noise((flight_spec.px, flight_spec.d_px))
+            self.flight.noise = wallearn.Noise((flight_spec.px, flight_spec.d_px), early=spec.noise_early)
         self.bias = wallearn.Aim() if spec.aim_learn else None  # (Return's `aim` is its zone's)
         self.T0 = self.planner.T.copy()
         self.kappa = Restitution(self.planner.law)
