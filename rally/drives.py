@@ -7,7 +7,9 @@ failure (rally/trial.py: "drive limit"). Besides the gate's verdict, per hit: th
 the longest saturated run (ms) and where in the strike each broken limit sat (`where`: s from the hit's plate contact,
 negative before it: the prep; 0 ± WINDOW/2: the cruise; after it: the brake, then the way back).
 
-Saturation is read per plant step (`fine`, after every one), as Catch's trials read it (their Log takes every step):
+Saturation is read per plant step (`drain`: the plant records each step's peak load, balance/stepper.py `load_steps`, and
+the log takes them a sample at a time — one numpy read per sample, not one Python call per 0.1 ms step), as Catch's trials
+read it (their Log takes every step):
 a drive at its ceiling chatters in and out of it within a millisecond, so the rally's 1 ms rows' peak load reads it
 saturated throughout (nominal machine, 6 hits: 1 ms peaks 26 of 40 hits past SAT_MS, median 29 ms; per step the
 longest run 1.6–13 ms). The following error and its 23° run are the 1 ms rows' (OVER_MS is 100 ms).
@@ -26,7 +28,7 @@ SAT = 0.999  # catching/trial.py limits' saturation (load ≥ it)
 
 class DriveLog(Log):
     """catching/stroke.py Log; per row the longest run any drive is in past FOLLOW_ERR (s; 0: none is) and the largest
-    |following error| (motor rad); per plant step (`fine`) its time and the drives' peak load, kept from `keep` on."""
+    |following error| (motor rad); per plant step (`drain`) its time and the drives' peak load, kept from `keep` on."""
 
     def __init__(self, p):
         super().__init__(p)
@@ -36,19 +38,24 @@ class DriveLog(Log):
         self.fl: list[float] = []
         self.f0 = 0  # the step index of ft[0]
         self.ends: list[int] = []  # per row: the step index after it
+        self.s = p.s  # the plant steps taken in ft, fl so far end here
 
-    def fine(self) -> None:
-        self.ft.append(self.p.t)
-        self.fl.append(float(self.p.take_load().max()))
+    def drain(self) -> None:
+        """The plant steps since the last call: their times and peak loads (`ft`, `fl`)."""
+        s = self.p.s
+        t, load = self.p._stepper.load_steps(self.s, s)  # pyright: ignore[reportOptionalMemberAccess]
+        self.ft.extend(t.tolist())
+        self.fl.extend(load.tolist())
+        self.s = s
 
     def take(self) -> None:
         a = self.ends[-1] if self.ends else self.f0
-        super().take()  # (its load: the steps since the last `fine`, none; the row's is their peak)
+        super().take()  # (its load: the steps since the last `drain`, none; the row's is their peak)
         self.load[-1] = max(self.load[-1], max(self.fl[a - self.f0:], default=0.0))
         self.ends.append(self.f0 + len(self.fl))
         s = self._since
         self.run.append(0.0 if np.isnan(s).all() else float(self.p.t - np.nanmin(s)))
-        self.errs.append(max(abs(dv.read_err()) for dv in self.p.drives))
+        self.errs.append(float(self.now.max()))
 
     def steps(self, i0: int, i1: int) -> tuple[np.ndarray, np.ndarray]:
         """(t, load) of the plant steps in rows [i0, i1)."""

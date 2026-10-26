@@ -58,7 +58,7 @@ S, S_STOP, S_POST, RESUME, CBID, FORCE = range(6)
 @numba.njit(nogil=True, cache=True)
 def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, cdim, tstep, grav, G, H, B, HB, PXG, PXB, hits, fb, push,
           wrench, X, T, E, F, I, rxf, rxi, qf, qi, P,
-          bf, bk, bi, bs, DF, DI, BI, PL, KF, WR, LG, SDF, SDI, SBS, TF, TI, TN, TX, TB, FB, LK, U, DR, UR, RI, alpha, load, passive, L, C, gated, margin, margin0, thr, shut, p1, p2, pg, geom, gr,
+          bf, bk, bi, bs, DF, DI, BI, PL, KF, WR, LG, SDF, SDI, SBS, TF, TI, TN, TX, TB, FB, LK, U, DR, UR, RI, alpha, load, LR, passive, L, C, gated, margin, margin0, thr, shut, p1, p2, pg, geom, gr,
           gj, gv, jt, ja, qprev, dist, acc, gstate, due, turn, shift, Dg, stats, qacc, MI, MF, MV, MA, MW):
     """Plant steps from C[S] (C[S] advanced past each): -> steps done; C[RESUME] ≥ 0 when a
     callback (C[CBID]) of that drive is due within step C[S] (the caller runs it, then calls again).
@@ -113,11 +113,14 @@ def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, cdim
             C[RESUME], C[CBID] = i, out[1]
             return done
         anyp = False
+        pk = 0.0  # this step's peak load over the drives: LR's record of it (balance/plant.py `load_steps`)
         for i in range(n):
             a, om = alpha[i], F[i, K.OMEGA]
             passive[i] = 0.0
             if a:
-                load[i] = K._max(load[i], abs(a) / K.ceiling(P, a, om))
+                x = abs(a) / K.ceiling(P, a, om)
+                load[i] = K._max(load[i], x)
+                pk = K._max(pk, x)
             elif not I[i, K.ENABLED]:
                 anyp = True
                 passive[i] = (-G[DETENT] * math.sin(G[DETENTS] * (F[i, K.THETA] + F[i, K.ABS0]))
@@ -146,6 +149,7 @@ def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, cdim
                        B, HB, PXG, PXB, hits, fb, push, gated, margin, margin0, thr, shut, p1, p2, pg, geom, gr, gj, gv, jt,
                        ja, qprev, dist, acc, gstate, due, turn, shift, Dg, stats, qacc, MI, MF, MV, MA, MW, xfrc[H[PLATE]],
                        adr, dof, s, dt, False)
+        LR[s & (LR.shape[0] - 1)] = pk
         C[S] = s + 1
         done += 1
         if C[RESUME] >= 0:  # this step ran a callback: back to the caller
@@ -155,6 +159,7 @@ def steps(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, cdim
 
 
 BIG = 2 ** 62
+LREC = 1 << 14  # steps of per-step peak load kept (`Stepper.lrec`, a power of two: the kernel indexes it by s & (LREC − 1))
 
 
 def timestep(m: mujoco.MjModel) -> np.ndarray:
@@ -191,6 +196,7 @@ class Stepper:
         self.fb = np.zeros(15)  # the air's force (0:3), the ball's velocity before the step (3:6), a sub-step's air (6:9),
         #   an impact's wrench on the plate (9:15, balance/impact.py)
         self.passive = np.zeros(n)
+        self.lrec = np.zeros(LREC)  # step s's peak load over the drives, at s & (LREC − 1): `load_steps`
         self.mr = Macro(n, macro, float(m.actuator_gear[0, 0]), m.opt.timestep)  # balance/macro.py
         self.L, self.C = np.full(13, np.inf), np.array([0, 0, BIG, -1, 0, 0], np.int64)
         self.L[[AMIN, USB_T]] = np.nan
@@ -234,6 +240,16 @@ class Stepper:
             self._held = args
         self._entry(*args)
 
+    def load_steps(self, s0: int, s1: int) -> tuple[np.ndarray, np.ndarray]:
+        """(t, peak load over the drives) of each step s0 … s1 − 1 (t: the clock after it, `Plant.t` once it is done):
+        what `Plant.take_load().max()` after each of them would have read, in however long runs the kernel stepped them.
+        The newest LREC steps are kept: ask before more than that pass. (Not in balance/plant.py: its bytes are the
+        law's stamp, returning/strike.py PLANT; this changes no step.)"""
+        if s1 < s0 or s1 > self.plant.s or s0 < self.plant.s - LREC:
+            raise ValueError(f"load_steps({s0}, {s1}): steps up to {self.plant.s} are done, the last {LREC} are kept")
+        k = np.arange(s0, s1)
+        return (k + 1) * self.plant._dt, self.lrec[k & (LREC - 1)]
+
     def open(self) -> None:
         """Every pair back to its own margin: before Python collides the model itself (mj_forward)."""
         if self.gate:
@@ -262,7 +278,7 @@ class Stepper:
             x = p.ext
             args = (*self.md, *self.views, self.G, self.H, self.B, self.HB, *p._px, p.hits, self.fb, p.push, p.wrench,
                     x.X, x.T, x.E, b.F, b.I, b.rxf, b.rxi, b.qf, b.qi, b.P,
-                    *buses, *slots, *link, p.alpha, p.load, self.passive, L, C, *self._gate, self._qacc, *self.mr.arrays)
+                    *buses, *slots, *link, p.alpha, p.load, self.lrec, self.passive, L, C, *self._gate, self._qacc, *self.mr.arrays)
             self._call(args)
             i = int(C[RESUME])
             if i < 0:

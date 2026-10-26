@@ -149,7 +149,33 @@ d1b8ed87，felix，seed 2000–2049（這次之前沒跑過），50 回合 × �
 
 舊 §4.3（39440490，oscar load 13–21）是牆鐘 0.33–0.65、tick p99 1.17–2.2 ms；機器不同，只當參考。
 
-RTF：上表 felix 牆鐘 1.3–1.55×，未達 2–3×。plant kernel 本身 ~2.2×（舊 profile）；trial 現在每個 plant step 讀一次驅動器負載（§4.6），這是量測工具的代價（同機 A/B ~2× 慢），不是主機的。安靜機器的 RTF 仍未量。
+RTF：上表 felix 牆鐘 1.3–1.55×，未達 2–3×。之後（本節以下）trial 的 RTF 工作（`claude/rally-rtf`）：
+
+**瓶頸（`cProfile`，`--planner model`、20 擊、15.5 模擬 s、oscar load ~8；扣掉等 worker 的 poll 7 s，剩 14.3 s CPU）**
+
+| 部分 | CPU s | 佔比 | 說明 |
+|---|---|---|---|
+| plant kernel（`stepper.steps`，numba＋MuJoCo） | 4.4 | 31 % | 單獨 = 3.5×（oscar）；物理本身，bit-exact 不能動 |
+| 離開 kernel 再進來的固定成本（`_idle`、`Stepper.run`、`firmware.idle_until`/`_kernel`） | 2.1 | 15 % | 35.5k 次呼叫／155k 步（平均一次 4.4 步：每個 tick、相機幀、每 1 ms 取樣都截斷一段） |
+| 每 1 ms 的取樣讀（`Log.take`：`pose`、`ball_state`、`view`、`read_err`） | 2.0 | 14 % | 主機的 tick 與相機幀各自再讀一次 |
+| 主機 tick（`tick_`） | 1.8 | 12 % | 不在本範圍 |
+| 規劃器的 pickle（`offwire.dumps`，3.4M 次 `persistent_id`） | 1.7 | 12 % | 不在本範圍（規劃器） |
+| 相機（`sensor._expose`） | 0.9 | 6 % | |
+
+改前 trial 一個 plant step 一次 `runner.step()`＋`DriveLog.fine`（`take_load()` 複製＋`.max()`）：82 363 次 kernel 呼叫／76 860 步，kernel 之外每步 ~50 µs 的 Python。
+
+**改了什麼（結果不變）**：① `Stepper.lrec`：kernel 在每步算完負載後把「六顆驅動器的峰值」寫進一個環形緩衝（`s & (LREC−1)`，16 384 步＝1.6 s；`Stepper.load_steps(s0, s1)` 取出），`DriveLog.drain` 每個 1 ms 取樣讀一次（一個 numpy 切片），`limits()`／`drives.hit` 吃的逐步 `ft`、`fl` 與以前逐位元相同（`tests/test_stepper.py::test_load_steps_are_each_steps_peak`：與 Python plant 每步 `take_load().max()` 逐位元、時間軸 `(s+1)·dt` 逐位元）。② trial 的 1 ms 取樣改 `runner.advance`（kernel 的批次，`end=(s₁−½)·dt`）；每步一次的 `runner.step()` 沒了。③ `Log.take` 的 `ball_state` 與 `|0x39|` 留給呼叫者用，不再算第二次（`catching/stroke.py`，Catch 的 trial 照用，值不變）；`plate_frame` 以 id 取（不經名稱查找）。**`balance/plant.py` 沒動**（它的位元組是 law 的戳記，`returning/strike.py` `PLANT`）：環形緩衝在 `Stepper`，所以 `law.json` 不必重蓋章。
+
+**恆等證明**（`rally.identity`：bench 的抽樣，整條 5 ms 軌跡〔pose、setpoint、曲柄角、球、四元數〕、trial 結果〔逐擊驅動器統計、閘門裁決、學習器狀態〕、逐擊驅動器各取 sha256；felix）：tick 24 回合 × 60 擊（1 440 擊）、proc 4 回合 × 300 擊（1 200 擊）、tick `--hold 3` seed 2000–2023 × 60 擊：改前改後 **0 個 seed 的雜湊不同**（`--diff`；hold 臂 1 320 擊含 1 個 `dead`、1 個 `wall miss`，其餘 cap）。三組共 3 960 擊、閘門 0 違規——沒有真的違規回合，所以裁決的恆等靠「輸入逐位元相同」（上述測試）加逐擊 `sat_ms`／`follow_err_deg`／`over23_ms`／`where` 的雜湊（`drv`）。（`model` 規劃靠牆鐘，兩次本來就不同，不在恆等範圍。）
+
+**RTF**（`rally.perf --hits 60 --planner model`，oscar load 6–8 [`rtf.sh` 等 2 分鐘沒等到安靜機器]，同機交錯 A/B 三對）：
+
+| | rt（模擬 s／CPU s） | rt（牆鐘） | tick p99 |
+|---|---|---|---|
+| main（3b16a884） | 0.98 / 0.96 / 0.99 | 0.64 / 0.62 / 0.64 | 972 / 981 / 957 µs |
+| 本分支 | **1.40 / 1.34 / 1.39**（×1.42） | **0.80 / 0.77 / 0.79**（×1.24） | 955 / 940 / 958 µs |
+
+felix 上的恆等跑（兩個 job 並行、`record=True`，所以絕對值偏低）：tick 24×60 sim/CPU 1.09 → 1.38，proc 4×300 1.59 → **2.13**；長回合的固定成本攤掉後 CPU-rt 過 2。**牆鐘 RTF 達不到 2×**：牆鐘比 CPU 多出的 ~25 s／46 模擬 s 是規劃器的 worker 往返（`model`／`proc` 都在呼叫處同步等：1 309 次 poll、每次 ~5 ms），要重疊得改規劃器的語意（不在本範圍）；kernel 單獨是 3.5×（oscar；felix 的舊 profile 2.2×），所以 Python 全免也到不了 4×。尚可動的：每 1 ms 取樣與 kernel 進出（合計 ~30 % CPU）的逐位元安全縮減、規劃器 pickle（12 %）。
 
 ### 4.4 敏感度（`rally/sweep.sh`、`rally/sensitivity.py`，`sensitivity.json`）
 
@@ -217,7 +243,7 @@ RTF：上表 felix 牆鐘 1.3–1.55×，未達 2–3×。plant kernel 本身 ~2
 
 舊的 trial 只看 `log.tripped`：模擬驅動器的 0x9D 在 129° 持續 0.202 s 才跳，46° 的峰值永遠碰不到。現在每擊的窗口（前一擊撞牆→本擊撞牆：本擊的準備、cruise、煞車，加上前一擊的回程）都直接呼叫 Catch 的 `catching/trial.py limits()`（同一個函式，不是複本）：曲柄需求轉速 > RPM_MAX、飽和 ≥ SAT_MS 20 ms、跟隨誤差 > 23° 超過 OVER_MS 100 ms、跳脫，任一就算這擊失敗，失敗類 `drive limit`（`limit` 記哪一項，那一擊不計）。另記每擊的最大跟隨誤差、最長飽和、違規在打擊裡的位置（相對接觸：準備／cruise／之後）。
 
-- **飽和要逐 plant step 讀**（0.1 ms，Catch 的 trial 就是這樣讀）：rally 每 1 ms 取一次真值，驅動器負載是兩次取樣之間的峰值；驅動器在天花板邊緣抖進抖出，1 ms 峰值把它讀成連續飽和——標稱機台 40 擊裡 26 擊「飽和 ≥ 20 ms」（中位 29 ms），逐步讀時最長 1.6–13 ms。所以 rally 現在每個 plant step 一次讀負載（`DriveLog.fine`），只留一個窗口的資料；代價是 trial 慢 ~2×。
+- **飽和要逐 plant step 讀**（0.1 ms，Catch 的 trial 就是這樣讀）：rally 每 1 ms 取一次真值，驅動器負載是兩次取樣之間的峰值；驅動器在天花板邊緣抖進抖出，1 ms 峰值把它讀成連續飽和——標稱機台 40 擊裡 26 擊「飽和 ≥ 20 ms」（中位 29 ms），逐步讀時最長 1.6–13 ms。所以 rally 逐 plant step 讀負載，只留一個窗口的資料：kernel 每步把六顆驅動器的峰值寫進環形緩衝（`Stepper.load_steps`），`DriveLog.drain` 每個 1 ms 取樣一次取出（§4.3；原本每步一次 Python 呼叫，trial 慢 ~2×，現在與改前逐位元相同、成本幾乎沒有）。
 - **舊設定重量**（262468a6＝只加 gate，`--planner tick`、seed 0–49 × 300、`--no-gate` 全計）：**50/50 打滿、15 000 擊 0 違規**。每擊：跟隨誤差 p50 27.8°、p99 37.0°、max 42.5°（出現在接觸後 +7 ms，煞車開始）；23° 以上最長 p99 18 ms、max 42 ms（gate 100）；最長飽和 p50 1.6、p99 7.5、max 17.7 ms（gate 20；> 15 ms 只有 1 擊）；需求轉速 p50 1478、p99 1914、max 2010 rpm（gate 2500；301 擊 > 75 %）。
 - 最緊的是飽和（17.7／20），其次轉速（0.80）。違規為 0，所以主控列的三個槓桿（規劃器的 u／加速度／準備時間預算、`rl/slew.py` 的可行性濾波、換 D/H）都沒用上：stage-1 篩選裡 D 0.3／H 0.8 本來就是使用率最低的可行格（0.52，§3.1），換軌道只會更緊；slew 濾波會改打擊瞬間的板速，等於改出球速度，在 deadbeat 下是要避免的。
 - 機台誤差下（pilot、held-out）的餘量見 §4.1 的表；J0 ±20 % 的敏感度臂也 0 違規。

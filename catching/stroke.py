@@ -104,6 +104,8 @@ class Log:
         if p.ball:
             self.bg, self.pg = p.m.geom("ball").id, p.m.geom("plate").id
         self.f6 = np.zeros(6)
+        self.b: dict | None = None
+        self.now = np.zeros(p.n)
         self.load: list = []  # per step: the highest drive load (1 = saturated)
         self.err = 0.0
         self.over, self._since = 0.0, np.full(p.n, np.nan)  # s past FOLLOW_ERR: longest, and since when now
@@ -122,14 +124,15 @@ class Log:
         p = self.p
         z = p.pose()[2]
         row = [p.t, z]
+        self.b = None  # this row's ball_state and |0x39| (a caller after `take` reads them, not the plant again)
         if p.ball and p.placed:
-            b = p.ball_state()
+            b = self.b = p.ball_state()
             row += [b["pos"][2], b["world_vel"][2], self.force()]
         else:
             row += [np.nan, np.nan, 0.0]
         self.rows.append(row)
         self.load.append(float(p.take_load().max()))
-        errs = np.array([abs(dv.read_err()) for dv in p.drives])
+        errs = self.now = np.array([abs(dv.read_err()) for dv in p.drives])
         self.err = max(self.err, float(errs.max()))
         past = errs > FOLLOW_ERR
         self._since[~past] = np.nan
