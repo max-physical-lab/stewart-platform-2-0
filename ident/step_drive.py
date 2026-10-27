@@ -14,7 +14,7 @@ from .calfile import Outcome
 from .ctx import Ctx
 from .dossier import Dossier
 
-DRY = (0.25, 0.5)  # the scales of the dry runs, in order, before the full stream
+DRY = (0.25, 0.4)  # the scales of the dry runs, in order, before the full stream (0.5 peaks at ~1600 RPM on the simulated drive: over its own gate)
 RPM_DRY = 1500.0  # motor RPM: until the servo step clears it (K8 limit cycle), servo42d-model §6
 RPM_FULL = 1.02 * servo.RPM_CAP  # the F5 speed field is the cap; a log above it is a drive that ignored it
 KP_J0_RANGE = (0.5, 2.0)  # × the fitted drive: what the mode sweeps tested (J0 x0.5-2); outside it nothing is validated; warn outside 0.7-1.4

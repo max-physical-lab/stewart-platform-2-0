@@ -22,10 +22,10 @@ from pathlib import Path
 from .calfile import DEPENDS, CalFile, NeedsData, Outcome
 from .calfile import STEPS as ORDER
 from .ctx import Ctx
+from .step_drive import DRY
 from .steps import BY_ID, STEPS, hooks, runbook_md
 
 DIRS = {"sim": Path("design/out/bringup/sim"), "real": Path("calibration")}
-DRY = (0.25, 0.5)
 
 
 def _mode(a) -> str:
@@ -179,7 +179,7 @@ def main(argv=None) -> int:
     ap.add_argument("--seed", type=int, default=0, help="--sim: the hidden truth's seed")
     ap.add_argument("--case", default="mix", help="--sim: validate.CASES, the hidden drive")
     ap.add_argument("--confirm", action="store_true", help="legmap: you checked the table against the wiring")
-    ap.add_argument("--scale", type=float, default=None, help="servo: a dry run at this scale (0.25, 0.5) instead of the full stream")
+    ap.add_argument("--scale", type=float, default=None, help="servo: a dry run at this scale (0.25, 0.4) instead of the full stream")
     ap.add_argument("--wall-distance", type=float, default=None, help="rally: tape, plate centre to the wall face, m")
     ap.add_argument("--wall-azimuth", type=float, default=None, help="rally: the wall's azimuth from the camera +x, deg")
     ap.add_argument("--plan", action="store_true", help="level, level-final, camera: list the poses and stop")
