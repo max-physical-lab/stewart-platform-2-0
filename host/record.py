@@ -24,10 +24,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+import sys
 from pathlib import Path
 
 import numpy as np
 from hwc import run as hwcrun
+from hwc.project import ConfigError
 
 from balance import joints
 from balance.ball import BALLS
@@ -71,18 +74,31 @@ def plate_top() -> float:
     return Plant(None).plate_top
 
 
+def _finite(x):
+    """`x` with a NaN or inf number as null, through dicts and lists: a metric that has no value (a rally's `per_hit` estimate age
+    before the filter had one) is not a diverged run. Only meta goes through this; q, base and extra stay strict (hwc.run.write)."""
+    if isinstance(x, float):
+        return x if math.isfinite(x) else None
+    if isinstance(x, dict):
+        return {k: _finite(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_finite(v) for v in x]
+    return x
+
+
 def run_doc(rig: dict, *, name: str, label: str, t, pose, setpoint, q, setpoint_joints, ball_pos, ball_quat, truth, est, meta: dict) -> dict:
     """The hwc.run/1 document of one run: the machine's q (36 per sample, from the 6×6 of each) and base pose, this machine's own
     per-sample arrays under `extra`, what is not per sample under `meta`. The arrays come in the digits the page draws them in."""
     flat = [[x for leg in row for x in leg] for row in q]
     return hwcrun.make(robotjson.robot_of(rig), name=name, label=label, fps=FPS, scene=robotjson.SCENE, t=t, q=flat,
-                       base=[{"pose": p} for p in pose], meta=meta,
+                       base=[{"pose": p} for p in pose], meta=_finite(meta),
                        extra={"setpoint": setpoint, "setpoint_joints": setpoint_joints, "ball_pos": ball_pos,
                               "ball_quat": ball_quat, "truth": truth, "est": est})
 
 
 def write_run(out: Path, rec: dict) -> None:
-    """<out>/<name>.json, checked against the rig's robot document (hwc.run.write: NaN and a mismatch are refused)."""
+    """<out>/<name>.json, checked against the rig's robot document (hwc.run.write: a NaN or inf in q, base or extra, which is a
+    run that diverged, and a mismatch are refused with a ConfigError)."""
     rig = json.loads((ASSETS / "rig.json").read_text())
     hwcrun.write(out / f"{rec['name']}.json", rec, robotjson.robot_of(rig))
 
@@ -100,6 +116,33 @@ def record(ball: str, name: str) -> dict:
                          "ball": {"kind": ball, "radius": BALLS[ball].radius * 1e3}, "plate_top": plate_top(), "frames": frames})
 
 
+def record_all(todo: list[list[str]], out: Path, hits: int = 12, seed: int = 1) -> list[str]:
+    """Record each [ball, scenario] into `out` and list them all (index.json). A run that cannot be recorded (diverged: a NaN in
+    q, base or extra; a setpoint that does not close) is reported on stderr and skipped: the others are still written and listed.
+    -> the names of those not recorded."""
+    out.mkdir(parents=True, exist_ok=True)
+    failed: list[str] = []
+    for ball, name in todo:
+        try:
+            if (ball, name) == ("tennis", "rally"):  # the wall rally (rally/record.py; not in the default list: ~30 s a 12 hits)
+                from rally.record import record as rally
+                rec = rally(hits, seed)
+                line = f"{rec['meta']['metrics']['hits']} hits, ended: {rec['meta']['metrics']['end']}"
+            else:
+                rec = record(ball, name)
+                s = rec["meta"]["metrics"]["settle"]
+                line = f"settle {'never' if s is None else f'{s:.2f} s'}"
+            write_run(out, rec)
+        except (ConfigError, RuntimeError) as e:
+            failed.append(f"{ball}-{name}")
+            print(f"{ball}-{name}: NOT recorded\n{e}", file=sys.stderr)
+            continue
+        print(f"{rec['name']:18} {len(rec['t'])} samples, {line}")
+    hwcrun.write_index(out)
+    print(f"-> {out}")
+    return failed
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("runs", nargs="*", help="ball/scenario, e.g. golf/flick (default: all)")
@@ -107,21 +150,9 @@ def main() -> None:
     ap.add_argument("--hits", type=int, default=12, help="tennis/rally: the hits it runs to (its cap)")
     ap.add_argument("--seed", type=int, default=1, help="tennis/rally: the machine's seed")
     args = ap.parse_args()
-    args.out.mkdir(parents=True, exist_ok=True)
     todo = [r.split("/") for r in args.runs] or [[b, n] for b in BALLS for n in NAMED]
-    for ball, name in todo:
-        if (ball, name) == ("tennis", "rally"):  # the wall rally (rally/record.py; not in the default list: ~30 s a 12 hits)
-            from rally.record import record as rally
-            rec = rally(args.hits, args.seed)
-            line = f"{rec['meta']['metrics']['hits']} hits, ended: {rec['meta']['metrics']['end']}"
-        else:
-            rec = record(ball, name)
-            s = rec["meta"]["metrics"]["settle"]
-            line = f"settle {'never' if s is None else f'{s:.2f} s'}"
-        write_run(args.out, rec)
-        print(f"{rec['name']:18} {len(rec['t'])} samples, {line}")
-    hwcrun.write_index(args.out)
-    print(f"-> {args.out}")
+    if failed := record_all(todo, args.out, args.hits, args.seed):
+        sys.exit(f"{len(failed)} of {len(todo)} runs not recorded: {', '.join(failed)}")
 
 
 if __name__ == "__main__":
