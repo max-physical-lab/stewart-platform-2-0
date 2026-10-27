@@ -21,7 +21,7 @@
 // instruments (dark panels: Now, Pose · Cranks, Drives, Tracking, Ball, Camera); every time chart reads one feed (chart/timechart.js).
 import { makeBall } from '../shared/ball.js';
 import { makeBar } from './bar.js';
-import { frameIn, orbit } from './camera.js';
+import { frameIn, orbit } from 'hwc/operator/camera.js';
 import { makeCatch } from './catch/view.js';
 import { makeAutos } from './ret/autos.js';
 import { makeFeed } from './chart/timechart.js';

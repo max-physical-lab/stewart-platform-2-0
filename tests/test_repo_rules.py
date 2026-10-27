@@ -94,11 +94,12 @@ def test_agent_page_has_no_input() -> None:
 def test_shared_web_modules_take_no_input() -> None:
     """The modules every page shares add no input handling: this machine's (web/shared/) and hwc's (hwc/web/shared/,
     hwc/web/look/, the pages' importmap "hwc/…", which its own repo tests too); the control and replay pages do, in
-    their own directories."""
+    their own directories (here, and in hwc: operator/, replay/)."""
     web = hwc_web()
     shared = [f for f in tracked(".js") if f.startswith(("web/shared/", "web/look/"))]
     assert {"web/shared/boot.js", "web/shared/rig.js", "web/shared/ball.js", "web/shared/kin/placement.js"} <= set(shared)
-    theirs = [p for p in web.rglob("*.js") if p.name != "agent.js"]
+    # hwc's operator/ and replay/ directories are its input-taking pages (hwc's own test_repo_rules keeps the rest clean)
+    theirs = [p for p in web.rglob("*.js") if p.name != "agent.js" and not {"control", "operator", "replay"} & set(p.relative_to(web).parts)]
     assert {"viewer.js", "parts.js", "boot.js", "fk.js"} <= {p.name for p in theirs}
     for f, text in [(f, (ROOT / f).read_text()) for f in shared] + [(str(p), p.read_text()) for p in theirs]:
         found = takes_input(text, any_listener=False)

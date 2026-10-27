@@ -121,7 +121,6 @@ def test_a_frame_carries_the_machines_joints_and_the_targets(rig_json):
 def test_a_recorded_run_carries_the_joints_of_what_the_replay_draws(golf_offset_run):
     rec = golf_offset_run  # host.record.record('golf', 'offset'): tests/conftest.py
     n = len(rec["t"])
-    for k in ("joints", "setpoint_joints"):
-        q = np.array(rec[k])
+    for q in (np.array(rec["q"]).reshape(n, 6, 6), np.array(rec["extra"]["setpoint_joints"])):  # q: 36 per sample, leg-major
         assert q.shape == (n, 6, 6)
         assert np.abs(np.diff(q, axis=0)).max() < 0.1  # continuous: the page interpolates between samples

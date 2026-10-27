@@ -15,7 +15,7 @@ import { attachSim } from './simview.js';
 // writes its readout into (null: none, the page shows playback itself);
 // coalesce: one render per animation frame (viewer.js; the interactive page).
 export async function boot(container, status, { coalesce = false, progress = undefined } = {}) {
-  const ctx = await hwcBoot(container, status, { coalesce, progress, files: { robot: 'rig.json' }, ground: 'pedestal',
+  const ctx = await hwcBoot(container, status, { coalesce, progress, files: { robot: 'rig.json' }, ground: 'pedestal', robotId: 'stewart-platform-2-0', // host/robotjson.py ID: the id its runs and hello carry
     attach: (drawn) => attachRig(drawn),
     extend: ({ v, parts, kin }) => {
       const collision = attachInspect(v, parts, kin);
