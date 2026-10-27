@@ -1,0 +1,203 @@
+"""The G474 firmware core (firmware/g474/core, plain C) as a Python object: built with the system C compiler
+(make -C firmware/g474), loaded with ctypes. Flat wrappers over firmware/g474/test/sim_lib.c; the parity
+tests (tests/test_g474c_*.py) drive it and the Python model with the same inputs."""
+
+from __future__ import annotations
+
+import ctypes as C
+import fcntl
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[2]
+FW = ROOT / "firmware" / "g474"
+EXT = "dylib" if sys.platform == "darwin" else "so"
+N = 6
+
+
+class Out(C.Structure):
+    _fields_ = [("bus", C.c_int), ("id", C.c_uint16), ("dlc", C.c_uint8), ("d", C.c_uint8 * 8), ("t", C.c_double)]
+
+
+def _build() -> Path:
+    (FW / "build").mkdir(exist_ok=True)
+    with open(FW / "build" / ".lock", "w") as lock:  # pytest workers build once, one at a time
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        subprocess.run(["make", "-C", str(FW), "-s", f"build/libg474sim.{EXT}"], check=True, capture_output=True)
+    return FW / "build" / f"libg474sim.{EXT}"
+
+
+def _load() -> C.CDLL:
+    lib = C.CDLL(str(_build()))
+    dp, vp = C.POINTER(C.c_double), C.c_void_p
+    sig = {
+        "sl_fw_new": (vp, [dp, C.c_double]), "sl_fw_free": (None, [vp]), "sl_fw_set_cal": (None, [vp, dp, dp]),
+        "sl_fw_run": (None, [vp, C.c_double]), "sl_fw_usb": (None, [vp, C.c_double, dp, C.c_double, C.c_int]),
+        "sl_fw_power": (C.c_int, [vp, C.c_double, C.c_int]),
+        "sl_fw_can_rx": (None, [vp, C.c_double, C.c_int, C.c_char_p, C.c_int, C.c_double]),
+        "sl_fw_tx_done": (None, [vp, C.c_int, C.c_double]), "sl_fw_bus_off": (None, [vp, C.c_double, C.c_int]),
+        "sl_fw_bus_busy": (None, [vp, C.c_int, C.c_double]),
+        "sl_fw_next_wake": (C.c_double, [vp]), "sl_fw_err": (C.c_char_p, [vp]), "sl_fw_reports": (C.c_int, [vp]),
+        "sl_fw_pop": (C.c_int, [vp, C.POINTER(Out)]), "sl_fw_status": (None, [vp, C.c_double, dp, C.c_char_p, C.c_int]),
+        "sl_fw_get": (C.c_double, [vp, C.c_int, C.c_int]),
+        "sl_play_new": (vp, []), "sl_play_put": (None, [vp, C.c_double, C.c_double, dp]),
+        "sl_play_at": (C.c_double, [vp, C.c_int, C.c_double]), "sl_play_reset": (None, [vp]),
+        "sl_play_get": (C.c_double, [vp, C.c_int]),
+        "sl_tick_new": (vp, [C.c_double]), "sl_tick_sample": (None, [vp, C.c_double]),
+        "sl_tick_confirm": (None, [vp, C.c_double, C.c_double]), "sl_tick_known": (None, [vp, C.c_double, C.c_double, C.c_double]),
+        "sl_tick_get": (C.c_double, [vp, C.c_int]), "sl_tick_fresh": (C.c_int, [vp, C.c_double]),
+        "sl_tick_index": (C.c_int64, [vp, C.c_double]), "sl_tick_time": (C.c_double, [vp, C.c_int64]),
+        "sl_tick_samples": (None, [vp, dp, dp]),
+        "sl_f5": (C.c_int, [C.c_int] * 4 + [C.c_char_p]), "sl_make": (C.c_int, [C.c_int, C.c_char_p, C.c_int, C.c_char_p]),
+        "sl_stall": (C.c_int, [C.c_int] * 4 + [C.c_char_p]), "sl_silence": (C.c_int, [C.c_int, C.c_uint, C.c_char_p]),
+        "sl_cfg_read": (C.c_int, [C.c_int] * 3 + [C.c_char_p]), "sl_quant": (C.c_longlong, [C.c_double]),
+    }
+    for name, (res, args) in sig.items():
+        getattr(lib, name).restype, getattr(lib, name).argtypes = res, args
+    return lib
+
+
+L = _load()
+
+
+def _d(a) -> C.Array:
+    return (C.c_double * len(a))(*[float(x) for x in a])
+
+
+def _frame(fn, *args) -> tuple[int, bytes]:
+    buf = C.create_string_buffer(8)
+    n = fn(*args, buf)
+    return n, buf.raw[:n]
+
+
+def f5(i: int, rpm: int, acc: int, counts: int) -> bytes:
+    return _frame(L.sl_f5, i, rpm, acc, counts)[1]
+
+
+def make(i: int, payload: bytes) -> bytes:
+    buf = C.create_string_buffer(8)
+    n = L.sl_make(i, payload, len(payload), buf)
+    return buf.raw[:n]
+
+
+def stall(i: int, on: bool, time_units: int, err: int) -> bytes:
+    return _frame(L.sl_stall, i, int(on), time_units, err)[1]
+
+
+def silence(i: int, ms: int) -> bytes:
+    return _frame(L.sl_silence, i, ms)[1]
+
+
+def cfg_read(i: int, code: int, sub: int = -1) -> bytes:
+    return _frame(L.sl_cfg_read, i, code, sub)[1]
+
+
+def quant(x: float) -> int:
+    return int(L.sl_quant(x))
+
+
+class Play:
+    """firmware/g474/core/fw_play.c: host/fwplay.py Playout."""
+
+    def __init__(self):
+        self.h = L.sl_play_new()
+
+    def put(self, local: float, tag: float, q) -> None:
+        L.sl_play_put(self.h, local, tag, _d(q))
+
+    def at(self, i: int, local: float) -> float:
+        return L.sl_play_at(self.h, i, local)
+
+    def reset(self) -> None:
+        L.sl_play_reset(self.h)
+
+    off = property(lambda s: L.sl_play_get(s.h, 0))
+    seen = property(lambda s: L.sl_play_get(s.h, 1))
+    count = property(lambda s: int(L.sl_play_get(s.h, 2)))
+
+
+class TickC:
+    """fw_tick.c: balance/tickfit.py Tick."""
+
+    def __init__(self, nominal: float):
+        self.h = L.sl_tick_new(nominal)
+
+    def sample(self, x: float) -> None:
+        L.sl_tick_sample(self.h, x)
+
+    def confirm(self, lo: float, hi: float) -> None:
+        L.sl_tick_confirm(self.h, lo, hi)
+
+    def known(self, tick: float, period: float, local: float) -> None:
+        L.sl_tick_known(self.h, tick, period, local)
+
+    def fresh(self, local: float) -> bool:
+        return bool(L.sl_tick_fresh(self.h, local))
+
+    def index(self, local: float) -> int:
+        return int(L.sl_tick_index(self.h, local))
+
+    def time(self, k: int) -> float:
+        return L.sl_tick_time(self.h, k)
+
+    def samples(self) -> tuple[list, list]:
+        n, x = (C.c_double * 128)(), (C.c_double * 128)()
+        L.sl_tick_samples(self.h, n, x)
+        m = int(L.sl_tick_get(self.h, 5))
+        return list(n)[:m], list(x)[:m]
+
+    phase = property(lambda s: L.sl_tick_get(s.h, 0))
+    period = property(lambda s: L.sl_tick_get(s.h, 1))
+    last = property(lambda s: L.sl_tick_get(s.h, 2))
+    good = property(lambda s: int(L.sl_tick_get(s.h, 3)))
+    locked = property(lambda s: bool(L.sl_tick_get(s.h, 4)))
+
+
+class FwC:
+    """The whole core: fw_t over flat calls; the frames it sends are drained with `pop()`."""
+
+    def __init__(self, now: float, ratio=16.0, rpm=3000, acc=0, read_hz=100.0, pattern=5, tim=(1 / 800, 0.0),
+                 isr_margin=1e-4, boot_full=False, sign=(1.0,) * N):
+        c = _d([ratio, rpm, acc, read_hz, pattern, tim[0], tim[1], isr_margin, float(boot_full), *sign])
+        self.h = L.sl_fw_new(c, now)
+
+    def set_cal(self, abs_zero, land) -> None:
+        L.sl_fw_set_cal(self.h, _d(abs_zero), _d(land))
+
+    def run(self, t: float) -> None:
+        L.sl_fw_run(self.h, t)
+
+    def usb(self, t: float, q, tag: float, tagged: bool = True) -> None:
+        L.sl_fw_usb(self.h, t, _d(q), tag, int(tagged))
+
+    def power(self, t: float, action: int) -> bool:
+        return bool(L.sl_fw_power(self.h, t, action))
+
+    def can_rx(self, t: float, leg: int, data: bytes, t_end: float) -> None:
+        L.sl_fw_can_rx(self.h, t, leg, data, len(data), t_end)
+
+    def bus_busy(self, bus: int, until: float) -> None:
+        L.sl_fw_bus_busy(self.h, bus, until)
+
+    def pop(self) -> list[tuple[int, int, bytes, float]]:
+        out, o = [], Out()
+        while L.sl_fw_pop(self.h, o):
+            out.append((o.bus, o.id, bytes(o.d[: o.dlc]), o.t))
+        return out
+
+    def status(self, now: float) -> dict:
+        v, fault = (C.c_double * 23)(), C.create_string_buffer(256)
+        L.sl_fw_status(self.h, now, v, fault, 256)
+        return {"t": np.array(v[0:6]), "q": np.array(v[6:12]), "now": v[12], "off": v[13], "state": int(v[14]),
+                "clearable": bool(v[15]), "drives": [int(x) for x in v[16:22]], "has_fault": bool(v[22]),
+                "fault": fault.value.decode()}
+
+    def get(self, what: int, i: int = 0) -> float:
+        return L.sl_fw_get(self.h, what, i)
+
+    err = property(lambda s: L.sl_fw_err(s.h).decode())
+    reports = property(lambda s: L.sl_fw_reports(s.h))
+    next_wake = property(lambda s: L.sl_fw_next_wake(s.h))

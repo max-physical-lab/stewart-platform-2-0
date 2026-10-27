@@ -1,0 +1,174 @@
+"""The firmware's USB side (core/fw_wire.c, fw_app.c) as Python objects: the codec alone and the whole app over bytes.
+Flat wrappers over firmware/g474/test/sim_app.c; the format's other end is host/wire.py."""
+
+from __future__ import annotations
+
+import ctypes as C
+from dataclasses import dataclass
+
+import numpy as np
+
+from host import wire
+
+from . import lib
+
+L = lib.L
+N = 6
+vp, dp, u8p = C.c_void_p, C.POINTER(C.c_double), C.c_char_p
+
+
+class Msg(C.Structure):
+    _fields_ = [("type", C.c_int32), ("seq", C.c_int32), ("action", C.c_int32), ("tag_us", C.c_int64), ("q", C.c_float * N),
+                ("addr", C.c_uint8 * N), ("sign", C.c_int8 * N), ("turns", C.c_int16 * N)]
+
+
+class BitTime(C.Structure):
+    _fields_ = [("presc", C.c_uint16), ("seg1", C.c_uint16), ("seg2", C.c_uint8), ("sjw", C.c_uint8), ("tq", C.c_uint8),
+                ("sample", C.c_double)]
+
+
+_SIG = {
+    "fw_crc16": (C.c_uint16, [u8p, C.c_size_t]), "fw_crc32": (C.c_uint32, [u8p, C.c_size_t]),
+    "fw_cobs_encode": (C.c_size_t, [u8p, C.c_size_t, u8p]),
+    "fw_cobs_decode": (C.c_size_t, [u8p, C.c_size_t, u8p, C.POINTER(C.c_bool)]),
+    "fw_bittime_choose": (C.c_bool, [C.c_uint32, C.c_uint32, C.c_double, C.POINTER(BitTime)]),
+    "sw_status": (C.c_size_t, [u8p, C.c_int, dp, dp, C.c_double, C.c_double, C.c_int, C.POINTER(C.c_int), C.c_int, C.c_int,
+                               u8p, C.c_uint32, C.c_uint32]),
+    "sw_reply": (C.c_size_t, [u8p, C.c_int, C.c_int, u8p]),
+    "sw_decode": (C.c_int, [u8p, C.c_size_t, C.POINTER(Msg), C.c_int, C.POINTER(C.c_uint32), C.POINTER(C.c_uint32)]),
+    "sa_new": (vp, [dp, C.c_double, C.c_int]), "sa_free": (None, [vp]), "sa_set_cal": (None, [vp, dp, dp]),
+    "sa_rx": (None, [vp, C.c_double, u8p, C.c_size_t]), "sa_run": (None, [vp, C.c_double]),
+    "sa_can_rx": (None, [vp, C.c_double, C.c_int, u8p, C.c_int, C.c_double]), "sa_bus_busy": (None, [vp, C.c_int, C.c_double]),
+    "sa_set_busy": (None, [vp, C.c_int]), "sa_next_wake": (C.c_double, [vp]),
+    "sa_pop": (C.c_int, [vp, C.POINTER(lib.Out)]), "sa_up": (C.c_size_t, [vp, u8p, C.c_size_t]),
+    "sa_console": (C.c_size_t, [vp, u8p, C.c_size_t]), "sa_get": (C.c_double, [vp, C.c_int, C.c_int]),
+    "sa_core_get": (C.c_double, [vp, C.c_int, C.c_int]), "sa_core_status": (None, [vp, C.c_double, dp, u8p, C.c_int]),
+}
+for _n, (_r, _a) in _SIG.items():
+    getattr(L, _n).restype, getattr(L, _n).argtypes = _r, _a
+
+DRIVE_C = {"off": 0, "on": 1, "tripped": 2, "clearing": 3}  # core/fw_core.h fw_dv: the firmware's own order
+NONE_TEXT = b""
+
+
+def crc16(b: bytes) -> int:
+    return L.fw_crc16(b, len(b))
+
+
+def crc32(b: bytes) -> int:
+    return L.fw_crc32(b, len(b))
+
+
+def cobs_encode(b: bytes) -> bytes:
+    out = C.create_string_buffer(len(b) + len(b) // 254 + 2)
+    n = L.fw_cobs_encode(b, len(b), out)
+    return out.raw[:n]
+
+
+def cobs_decode(b: bytes) -> bytes | None:
+    out, ok = C.create_string_buffer(len(b) + 2), C.c_bool()
+    n = L.fw_cobs_decode(b, len(b), out, C.byref(ok))
+    return out.raw[:n] if ok.value else None
+
+
+def bittime(clk: int, rate: int = 500_000, sample: float = 0.8) -> BitTime | None:
+    bt = BitTime()
+    return bt if L.fw_bittime_choose(clk, rate, sample, C.byref(bt)) else None
+
+
+def status_bytes(seq: int, st, fw_id: int, cfg: int, drives_c=None, state_c=None) -> bytes:
+    """What the C encoder makes of host/machine.py Status `st` (its drives and state in the firmware's own enums)."""
+    dr = drives_c if drives_c is not None else [DRIVE_C[d] for d in st.drives] or [DRIVE_C["off"]] * N
+    state = state_c if state_c is not None else wire.STATES.index(st.state)
+    out = C.create_string_buffer(wire.MAX_FRAME)
+    fault = (st.fault or "").encode()
+    n = L.sw_status(out, seq, (C.c_double * N)(*st.t), (C.c_double * N)(*st.q), st.now, st.off, state,
+                    (C.c_int * N)(*dr), int(st.clearable), int(bool(st.fault)), fault, fw_id, cfg)
+    return out.raw[:n]
+
+
+def reply_bytes(seq: int, ok: bool, text: str) -> bytes:
+    out = C.create_string_buffer(wire.MAX_FRAME)
+    n = L.sw_reply(out, seq, int(ok), text.encode())
+    return out.raw[:n]
+
+
+@dataclass
+class Decoded:
+    msgs: list
+    frames: int
+    bad: int
+
+
+def decode(stream: bytes, cap: int = 4096) -> Decoded:
+    arr, fr, bad = (Msg * cap)(), C.c_uint32(), C.c_uint32()
+    k = L.sw_decode(stream, len(stream), arr, cap, C.byref(fr), C.byref(bad))
+    return Decoded(list(arr[:k]), fr.value, bad.value)
+
+
+class AppC:
+    """fw_app over flat calls: bytes from the PC in, bytes to the PC and CAN frames out."""
+
+    def __init__(self, now: float, reset: int = 0, fw_id: int = 0xC0DE, ratio=16.0, rpm=3000, acc=0, read_hz=100.0, pattern=5,
+                 tim=(1 / 800, 0.0), isr_margin=1e-4, boot_full=False):
+        c = (C.c_double * 10)(ratio, rpm, acc, read_hz, pattern, tim[0], tim[1], isr_margin, float(boot_full), fw_id)
+        self.h = L.sa_new(c, now, reset)
+        self.up = bytearray()
+        self.dec = wire.Decoder()
+
+    def set_cal(self, abs_zero, land) -> None:
+        L.sa_set_cal(self.h, lib._d(abs_zero), lib._d(land))
+
+    def rx(self, now: float, data: bytes) -> None:
+        L.sa_rx(self.h, now, data, len(data))
+
+    def run(self, t: float) -> None:
+        L.sa_run(self.h, t)
+
+    def can_rx(self, t: float, leg: int, data: bytes, t_end: float) -> None:
+        L.sa_can_rx(self.h, t, leg, data, len(data), t_end)
+
+    def bus_busy(self, bus: int, until: float) -> None:
+        L.sa_bus_busy(self.h, bus, until)
+
+    def set_busy(self, busy: bool) -> None:
+        L.sa_set_busy(self.h, int(busy))
+
+    def pop(self) -> list[tuple[int, int, bytes, float]]:
+        out, o = [], lib.Out()
+        while L.sa_pop(self.h, o):
+            out.append((o.bus, o.id, bytes(o.d[: o.dlc]), o.t))
+        return out
+
+    def messages(self) -> list:
+        """The messages the firmware wrote to USB since the last call, decoded by host/wire.py's own decoder."""
+        buf = C.create_string_buffer(1 << 16)
+        n = L.sa_up(self.h, buf, 1 << 16)
+        return self.dec.feed(buf.raw[:n])
+
+    def up_bytes(self) -> bytes:
+        """The raw USB bytes the firmware wrote since the last call (what the PC's serial port would read)."""
+        buf = C.create_string_buffer(1 << 16)
+        n = L.sa_up(self.h, buf, 1 << 16)
+        return buf.raw[:n]
+
+    def console(self) -> str:
+        buf = C.create_string_buffer(4096)
+        n = L.sa_console(self.h, buf, 4096)
+        return buf.raw[:n].decode()
+
+    def get(self, what: int, i: int = 0) -> float:
+        return L.sa_core_get(self.h, what, i)
+
+    def count(self, what: int, i: int = 0) -> float:
+        return L.sa_get(self.h, what, i)
+
+    next_wake = property(lambda s: L.sa_next_wake(s.h))
+    cfg_crc = property(lambda s: int(L.sa_get(s.h, 6, 0)))
+    state = property(lambda s: wire.STATES[int(L.sa_get(s.h, 7, 0))])
+
+    def status(self, now: float) -> dict:
+        v, fault = (C.c_double * 23)(), C.create_string_buffer(256)
+        L.sa_core_status(self.h, now, v, fault, 256)
+        return {"t": np.array(v[0:6]), "q": np.array(v[6:12]), "now": v[12], "off": v[13], "state": int(v[14]),
+                "clearable": bool(v[15]), "drives": [int(x) for x in v[16:22]], "has_fault": bool(v[22]), "fault": fault.value.decode()}

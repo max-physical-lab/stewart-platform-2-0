@@ -1,8 +1,8 @@
-// Pause (the top bar's SIM section; host/gate.py): the simulation stops
+// Pause (the top bar's SIM section; host/policy.py admit, hwc.serve.gate): the simulation stops
 // where it is — the host computes nothing, sends no frames, so this page
 // draws nothing either (it draws only when a frame comes or the view is
 // turned) — and Resume continues from the same state. Every page sees it
-// (hello and frames sim.paused): the last frame says so and stays shown,
+// (hello sim.paused, frames paused): the last frame says so and stays shown,
 // with a badge over the view whose Resume is one tap. A simulator control,
 // like the timescale: a real machine has none (no hello.sim: hidden).
 //
@@ -27,10 +27,10 @@ export const VIEW = {
 };
 
 // send(on): to the host ({type: sim, action: pause, on}); busy(): a press on the view is under way (pointer.js),
-// in which Space is the press's, not Resume. -> {button, badge, hello(sim), frame(sim), failed()}; badge: over the
+// in which Space is the press's, not Resume. -> {button, badge, hello(sim), frame(f), failed()}; badge: over the
 // view while paused. Keys: P toggles the pause; Space resumes while paused (not while a control has the focus).
 // Keys act where the button does: a sim present (hello) and the link up (up()). A machine with no simulation has
-// no pause to send (host/gate.py would act on it without a button to show it).
+// no pause to send (host/policy.py would act on it without a button to show it).
 export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => false), up = /** @type {() => boolean} */ (() => true) } = {}) {
   const asked = pending();
   let paused = false, shown = null, t = null;
@@ -71,9 +71,9 @@ export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => 
   return {
     button, badge,
     hello(sim) { asked.clear(); paused = !!sim?.paused; button.hidden = !sim; paint(); },
-    frame(sim) {
-      paused = !!sim.paused;
-      if (sim.t !== t) { t = sim.t; clock.textContent = `t ${sim.t.toFixed(2)} s`; }
+    frame(f) {
+      paused = !!f.paused;
+      if (f.t !== t) { t = f.t; clock.textContent = `t ${f.t.toFixed(2)} s`; }
       paint();
     },
     failed() { asked.clear(); paint(); },

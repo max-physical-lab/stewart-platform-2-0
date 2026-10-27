@@ -6,20 +6,22 @@ import json
 
 from aiohttp.test_utils import TestClient, TestServer
 
-from host.server import SESSION, make_app
+from host.live import Live
+from host.server import make_app
+from hwc.serve.app import HUB
 
 
 def test_the_session_is_prebuilt_paused_and_kept_across_pages():
     async def go():
         app = make_app(prewarm=True)
         async with TestClient(TestServer(app)) as c:
-            session = app[SESSION]
+            session = app[HUB]
             for _ in range(600):  # the cold build: seconds
                 if session.live is not None:
                     break
                 await asyncio.sleep(0.1)
             live = session.live
-            assert live is not None and not live.gate.watched and not live.gate.open  # built before any page, nobody watching
+            assert isinstance(live, Live) and not live.gate.watched and not live.gate.open  # built before any page, nobody watching
             t0 = live.plant.t
             await asyncio.sleep(0.3)
             assert live.plant.t == t0  # paused: no simulated time
@@ -45,7 +47,7 @@ def test_a_page_joining_while_the_session_builds_gets_it_and_a_dead_one_is_repla
     async def go():
         app = make_app(prewarm=True)
         async with TestClient(TestServer(app)) as c:
-            session = app[SESSION]
+            session = app[HUB]
             ws = await c.ws_connect("/ws")  # at once: the prewarm still building holds the lock
             assert json.loads((await ws.receive(timeout=60)).data)["type"] == "hello"
             first = session.live
@@ -60,7 +62,7 @@ def test_a_page_joining_while_the_session_builds_gets_it_and_a_dead_one_is_repla
 
 
 def test_every_request_is_guarded_the_pages_files_and_runs_too():
-    """host/access.py guards the whole app (the static files and /runs/ skipped the check once):
+    """hwc.serve.access guards the whole app (the static files and /runs/ skipped the check once):
     no session is built for it."""
     async def go():
         async with TestClient(TestServer(make_app())) as c:

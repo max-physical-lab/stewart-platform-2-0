@@ -1,0 +1,162 @@
+/* The G474 firmware core: host/firmware.py G474 and its mixins (fwsend, fwslots, fwreads, fwboot,
+ * fwpower, fwplay) in C, bus mode, "locked" delivery, whole-count F5 targets. No HAL: a port feeds it
+ * frames and time and takes frames out (fw_port). Time is G474 seconds (double); every entry takes
+ * `now`, the time the caller reached (the Python's p.t). One object, static storage, no heap. */
+#ifndef FW_CORE_H
+#define FW_CORE_H
+
+#include "fw_can42d.h"
+#include "fw_play.h"
+#include "fw_tick.h"
+
+typedef enum { FW_BOOTING, FW_OFF, FW_ENABLING, FW_ON, FW_STOPPED, FW_FAULT, FW_CLEARING } fw_state;
+typedef enum { DV_OFF, DV_ON, DV_TRIPPED, DV_CLEARING } fw_dv;
+typedef enum { RQ_NONE, RQ_POS, RQ_EN, RQ_TRIP, RQ_STALL_RD, RQ_STALL_WR, RQ_SILENCE, RQ_ORIGIN, RQ_CFG, RQ_CFGW } fw_rq;
+typedef enum { WANT_NONE, WANT_EN, WANT_TRIP } fw_want;
+typedef enum { TS_ENABLED, TS_RELEASE, TS_RELEASED, TS_EXPECT, TS_CLEARED } fw_ts;
+
+#define FW_FAULT_LEN 192
+#define FW_DUE_MAX 16
+
+typedef struct fw_port {
+    void *ctx;
+    void (*can_tx)(void *ctx, int bus, const fw_frame *f); /* a frame queued on a bus, now (the port's TX FIFO) */
+    void (*report)(void *ctx);                             /* the F5 timer ticked: the USB status goes up */
+    void (*log)(void *ctx, const char *line);              /* the console: a line of text (fw_log.h); may be NULL */
+} fw_port;
+
+typedef struct {
+    double ratio;      /* gearbox N */
+    int rpm, acc;      /* the F5 speed and acc fields */
+    double read_hz;    /* reads per drive */
+    int pattern;       /* drive ticks per pattern (FW_PATTERN) */
+    double tim_period, tim_phase; /* the F5 timer on the G474's clock */
+    double isr_margin; /* dispatch ISR latency allowance (the Python's plant step, 0.1 ms) */
+    double sign[FW_N]; /* +1 / -1 per leg: mirrored legs (controller-g474 §0; sim: all +1) */
+    bool boot_full;    /* the boot also writes the unmodeled settings (controller-g474 §6 step 2) */
+    uint32_t fw_id;    /* the source hash baked in (lessons E) */
+} fw_cfg_t;
+
+typedef struct {
+    double asked;      /* t a request went out, unanswered; NaN none (C2) */
+    int64_t asks, epoch, since, k_en;
+    int misses, rot, boot, rewrites, drive, want, req_kind;
+    int64_t req_k, req_ep;
+    bool enabled, tripped, suspect, acq_hold, boot_wr;
+    uint8_t req_code, req_dlc; /* the reply the request out waits for (dlc 0: any length) */
+    double quiet, q, qd, t_read, c, target;
+    double slot_t, send_at, rw0, rw1, read_slot, read_at, acq_t;
+    int slot_k;
+    int64_t skips, gaps, slips;
+    fw_tick tick;
+} fw_leg;
+
+typedef struct {
+    int legs[2];
+    double free;                       /* the wire is busy until then (predicted at each send) */
+    double span_s[FW_WIRES], span_e[FW_WIRES];
+    int span_h, span_len;
+    int held[2], nheld;                /* timer frames held for a reply */
+    int txq;                           /* frames queued, not yet reported done (fw_tx_done) */
+    double quiet_until;                /* bus-off recovery: nothing sent before (fw_buserr.c) */
+    uint32_t bus_offs[3];              /* the last bus-off times, in ms */
+} fw_bus;
+
+typedef struct { double t; int64_t k; int kind; unsigned mask; double until; } fw_due;
+
+typedef struct fw {
+    fw_cfg_t cfg;
+    fw_port port;
+    fw_state state;
+    char fault[FW_FAULT_LEN];
+    bool has_fault, trip_only, relapse, braked;
+    bool unsafe;                       /* came up after a watchdog/software reset: the boot ends in fault (fw_unsafe_reset) */
+    char unsafe_why[FW_FAULT_LEN];
+    fw_state clear_to;
+    unsigned booted_mask;
+    bool boot_sent, cal_valid, use_turns;
+    uint8_t addr[FW_N], bus_of[FW_N];  /* each leg: its drive's CAN address (1-6) and the bus that address is wired to */
+    int turns[FW_N];                   /* each crank's whole 22.5 deg turns off its boot residue (host/calib.py) */
+    uint32_t cfg_crc;                  /* crc32 of the 24 config bytes (6B 6b 6h) the host sent (0: none yet) */
+    double abs_zero[FW_N], land[FW_N];
+    double usb_t, f5_t, tim_next;
+    int64_t tim_k;
+    int every, slot0[FW_N], read_gaps, pattern;
+    fw_play play;
+    fw_leg leg[FW_N];
+    fw_bus bus[FW_NB];
+    fw_due due[FW_DUE_MAX];
+    int ndue;
+    int64_t dk;
+    char err[256];            /* why the last power() was refused */
+    uint32_t f5_clipped, f5_sent, stray, bad_crc, bus_fault_n;
+    double now;              /* the time of the call in progress */
+} fw_t;
+
+typedef struct {
+    double t[FW_N], q[FW_N], now, off;
+    int state, drive[FW_N];
+    bool clearable, has_fault;
+    char fault[FW_FAULT_LEN];
+} fw_status_t;
+
+enum { FW_POWER_ENABLE, FW_POWER_RELEASE, FW_POWER_STOP, FW_POWER_CLEAR };
+
+/* ---- the port's calls ---- */
+void fw_cfg_default(fw_cfg_t *c);
+void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now);
+void fw_set_cal(fw_t *f, const double *abs_zero, const double *land); /* the factory's: abs_zero motor rad, land crank rad */
+bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, const int16_t *turns); /* host/wire.py CONFIG; false: refused, f->err says why */
+int fw_leg_of(const fw_t *f, int bus, unsigned id); /* the leg whose drive has that address on that bus; -1 none */
+uint32_t fw_crc32(const uint8_t *p, size_t n);
+void fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged); /* host/firmware.py usb() */
+bool fw_power(fw_t *f, double now, int action);   /* false: refused, f->err says why (the Python's ValueError) */
+void fw_can_rx(fw_t *f, double now, int leg, const uint8_t *d, uint8_t dlc, double t_end);
+void fw_tx_done(fw_t *f, int bus, double t_end);  /* the port: a frame left the bus (TX complete) */
+void fw_bus_busy(fw_t *f, int bus, double until); /* the port: a drive's frame holds the wire until then */
+void fw_run(fw_t *f, double now);                 /* everything due at `now` (the Python's _events) */
+double fw_next_wake(const fw_t *f);
+void fw_status(const fw_t *f, double now, fw_status_t *s);
+void fw_bus_off(fw_t *f, double now, int bus);    /* the port: FDCAN bus-off, recovery started (fw_buserr.c) */
+void fw_tx_cancelled(fw_t *f, double now, int bus); /* the port: a stuck TX frame cancelled after 20 ms */
+
+/* ---- internal, between the core's files ---- */
+int fw_bus_of(const fw_t *f, int leg);
+void fw_tx(fw_t *f, int leg, const fw_frame *fr);
+void fw_f5(fw_t *f, int leg, double x);
+void fw_f5_all(fw_t *f);
+void fw_set_target_all(fw_t *f);                  /* target = N (q - c), the setter: the playout restarts */
+void fw_stream(fw_t *f, int leg, double mid);
+void fw_reply_tick(fw_t *f, int leg, double tr, int nbytes, bool current);
+void fw_sends(fw_t *f, double t);
+double fw_send_wake(const fw_t *f);
+void fw_expect_reply(fw_t *f, int leg, double tau);
+double fw_acquiring(const fw_t *f, int bus);
+void fw_dispatch(fw_t *f, int bus, double t);
+void fw_unhold(fw_t *f, int leg);
+bool fw_acquiring_by_partner(const fw_t *f, int leg);
+bool fw_locked(const fw_t *f, int leg);
+double fw_send_time(const fw_t *f, int leg);
+void fw_read(fw_t *f, unsigned which, int reg); /* reg < 0: by want / rotation */
+bool fw_request(fw_t *f, int leg, int kind);
+bool fw_request_frame(fw_t *f, int leg, int kind, const fw_frame *fr, uint8_t code, uint8_t dlc);
+void fw_expect(fw_t *f, unsigned legs);
+bool fw_fresh(fw_t *f, unsigned legs);
+void fw_boot_start(fw_t *f);
+void fw_boot_retry(fw_t *f, int leg);
+void fw_boot_done(fw_t *f, int leg, int kind, const fw_reply *r, double tr);
+void fw_got_pos(fw_t *f, int leg, double r, double t);
+void fw_got_trip(fw_t *f, int leg, bool tripped);
+void fw_got_en(fw_t *f, int leg, bool enabled);
+void fw_zero_here(fw_t *f, int leg);
+void fw_at(fw_t *f, double t, int kind, unsigned mask, double until);
+void fw_due_run(fw_t *f, const fw_due *d);
+void fw_fail(fw_t *f, const char *why, bool trip, bool hold_target);
+void fw_say(fw_t *f, const char *why);
+void fw_unsafe_reset(fw_t *f, const char *why);
+void fw_boot_finished(fw_t *f);
+void fw_slots(fw_t *f);
+void fw_legs_str(char *out, size_t n, unsigned mask); /* "[0, 1]" as Python prints a list of ints */
+double fw_amin(const fw_t *f);
+
+#endif

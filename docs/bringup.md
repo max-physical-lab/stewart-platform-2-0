@@ -55,6 +55,43 @@ Output of the whole sequence: `cal.json` (`ident/calibrate.py` `Cal`: `zero` →
 
 **[open] User's call:** whether to add hardware (D or E), and the blocks' design if A is kept (they are the only place the plate may rest; their repeatability is what A's margin rests on). Until then A + C is the plan and costs nothing.
 
+### 1.2 Connecting the host to the G474 (the real link)
+
+Code: `host/realmachine.py` (the `Machine` over a serial/CDC device), `host/wire.py` (the byte format, one codec for the host, the emulator and the firmware), `host/realrun.py` (the 800 Hz tick on the wall clock), `host/realsession.py` (the bring-up console), `host/calib.py` (the file below). Design: [architecture.md](architecture.md) "實機與模擬機".
+
+**1. Rehearse on the emulator first** (no hardware; the same host code over a pty to the Python firmware on the plant):
+
+```
+uv run python -m host.realsession --machine emu --scale 0.5      # cold: booting -> off, lying on its stops
+> wait off          > power enable       > wait on        > mode balance (booted/near home only)       > status       > quit
+```
+`--scale` < 1 runs the link slower than the wall clock (a loaded computer keeps up); the real machine is always 1. Tests: `tests/test_real_emu.py` (cold boot, enable, hold, stop, resume; Balance hold; a lost uplink; a dead G474), `tests/test_realmachine.py` (the supervision against a scripted G474), `tests/test_wire.py`.
+
+**2. The calibration file** (the host refuses `real:` without it, naming the step that makes the missing part). `design/out/calibration.json` (or `SP2_CALIBRATION=<path>`), written by the bring-up flow:
+
+```
+{"version": 1,
+ "legmap": [1,2,3,4,5,6],      # §1: CAN address of leg i (ident/legmap.py; the user signs it off against the wiring)
+ "sign":   [1,-1,1,-1,1,-1],   # §1: +1 if +q turns leg i's motor forward
+ "turns":  [0,0,0,0,0,0],      # §1.1: whole crank turns off (ident/turns.py)
+ "zero":   [0,0,0,0,0,0],      # §2: encoder zero error, crank rad (ident/homing.py -> Host.cal)
+ "meta":   {}}                 # anything
+```
+`legmap`, `sign`, `turns` go to the G474 in a CONFIG frame at every connect; it reports the CRC of what it holds in every STATUS and the host does not drive a G474 that holds another. `zero` stays on the host. `host.calib.validate/load/save` check it (permutation, ±1, integers, |zero| < 0.2 rad: a bigger "zero" is a wrong turn count). Until the §1 mapping exists, the first steps (below, 4) run with a **placeholder file** only for a G474 with nothing attached.
+
+**3. Connect**
+
+```
+ls /dev/cu.usbmodem*                                              # the G474's CDC port
+uv run python -m host.realsession --machine real:/dev/cu.usbmodemXXXX --log design/out/bringup/link.jsonl
+# or the same through the server's launch path:  uv run python -m host.server --machine real:/dev/cu.usbmodemXXXX
+```
+`open()` sends CONFIG and waits up to 3 s for a STATUS holding it, else says which (nothing heard / another CRC / the device did not open). Every STATUS carries the firmware's source hash (`fw`): the log records it at connect and whenever it changes.
+
+**4. First powered steps (order matters, a hand on the supply, §0 rules apply)**: `status` (state `off`, six finite encoder reads, `link.bad` = 0, `link.missed` ~ 0) -> `power enable` (holds where it lies: Hold of the measured pose) -> `mode hold` -> `power stop` (braked, holding) -> `power enable` again. `release` is refused by the console above 5° of tilt (`force` only with a hand on the plate); powering down is home -> landing pose -> release.
+
+**5. What the link does when it breaks (verify each on the real machine once, with the plate level and low)**: unplug the USB cable with the drives on -> the host reports `fault: link lost` within 50 ms, the G474 (silent PC, 250 ms) faults and holds; replug -> the host reconnects, the machine reads `fault`/`stopped`, nothing re-enables by itself; `power clear`/`enable` is the operator's. Kill the host process -> same on the G474's side (`close` sends `stop` when it can). Frames are not written while the status is stale (the host then extrapolates the last reads; in the emulator that sagged a platform held at home by 5 mm / 1.2 deg before the rule, 30 um after). **Not measured, to measure here:** real USB latency and jitter (the sim assumes `host/usb.py` LATENCY 0.125-1.125 ms, TICK_JITTER 30 us; `Session.report()["tick"]` gives the host's tick lateness p50/p99/max, `link.max_gap` the longest STATUS gap, `link.missed` lost STATUS frames), whether the OS keeps 800 Hz on this Mac under load (`overruns`).
+
 ## 2. Plate level, tilt and the homing residual (the largest single loss)
 
 **What the sim shows.** A hidden encoder zero error `z` (6 crank offsets) makes the plate stand at `FK(IK(sp) + z)`: 0.5–1 ° of tilt at home and mm-level offsets across the workspace for z ~ N(0, 0.02 rad) (raw residual over 20 test poses: **max 3.1 mm / 1.10°, rms 1.27 mm / 0.43°**). Catch goes from ~65 % to ~95 % when the plate is level; this is the first thing to fix.
@@ -112,6 +149,12 @@ Sim parameter it sets: `SimMachine.zero` (hidden truth) ← none; on the real ma
 | Accept | **Return needs τ ≤ 30 ms (H7): if the measured τ̂ is above it, stop and report.** sim: **|τ̂ − τ| ≤ 0.03 ms** for τ = 12, 31, 58 ms (frame = 8.3 ms); real: repeat gives ± 0.5 ms | rms within 10 % of the repeat | residual rms ≤ 0.3 px |
 
 Latency sd from the fit is 0.04 ms (467 frames, 0.5 px rms); real USB jitter will dominate: use the spread of 3 repeats, not this sd. **[open]** The camera's image +x vs world +X (board orientation) and 102° diagonal vs horizontal: the intrinsics fit must decide the second (f and the aspect), the first is the user's mounting call and shows up as a 90° rotation of the marker response in `legmap`.
+
+### 4.0 The real camera's frames and H7 (`vision/`, docs/hardware/camera.md "視覺管線")
+
+The frames reach the host as `balance.sensor.Frame` from `vision.sensor.VisionSensor` (`host/server.py --camera usb:0`; `video:<file>` replays a recording on the same path; `sim`, the default, is the unchanged simulated sensor: `vision.simhash` 7c9bac32095f3d8a before and after). **Nothing here has touched hardware**; the detector's accuracy is against the model's own synthetic frames (pixel rms 0.06–0.18 px against the 0.6 px the filters assume; d_px −1 px biased until a bench measurement sets `edge_bias`).
+
+**H7 by an LED, `uv run python -m vision.latency flash --camera usb:0 --serial <LED board> [--n 40]`** (the §4 shake method stays: `latency shake DIR…` runs `ident/latency.py` on dossiers, repeats give the spread). An LED in the camera's view is switched at random times against the frame clock; the first frame lit by more than half is found; **τ̂ = median(frame arrival − switch) − Tf/2** (exposure middle → the frame at the host after decode and detection, what the filters get; Tf/2 is the mean wait of a uniformly phased exposure), and the same for the driver stamp (the stamp lag, `--stamp-lag`). Spread = the median's standard error over n flashes and the flasher's declared delay (`delay`, `delay_sd`: ~1 ms for a native-USB LED board; **a screen is no flasher**: 30–60 ms of unmeasured delay, and the headless OpenCV has no window). Verdict: τ̂ > 30 ms → **STOP** (exit 2; reported, nothing compensated, no latency is written anywhere), τ̂ + 2σ > 30 ms → MARGINAL (3), else PASS (0). Check without hardware (`--selftest`: a software camera and LED of known τ, wall-paced, felix, 40 flashes each; the pipeline's own overhead, the source's sleep granularity and ~1 ms of detection, is part of what a real run measures too): true 12 ms → **15.3 ± 0.6 ms** PASS, true 36 ms → **37.5 ± 0.5 ms** STOP (exit 2); stamp lag 0.5 / −0.9 ms (a driver stamp is the exposure). On a machine at load 160 the per-flash scatter was 24 ms (stalled threads) and the median still lands near the truth but the spread is meaningless: **measure on a quiet host**. `tests/test_vision_latency.py` pins the estimator against drawn flashes (τ = 12–58 ms within ±1 ms, outlier frames, flasher delay, the STOP gate).
 
 ### 4.1 Camera extrinsics: where each camera is (needs ≪ 2 mm)
 

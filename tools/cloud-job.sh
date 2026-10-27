@@ -40,12 +40,19 @@ newer() {  # NUL-separated paths of what the job wrote (not the venv, node_modul
   find . \( -path ./.venv -o -path ./node_modules -o -path ./.git -o -name __pycache__ -o -name .pytest_cache -o -name .ruff_cache ${xprune:-} \) -prune \
     -o -type f -newer .sp2-mark ! -name .sp2-mark -print0
 }
+hwc_private() {  # hwc_private <checkout>: refuse a checkout that pins hwc (uv.lock), a private repo the box's deploy key (stewart only) cannot fetch
+  grep -q 'max-physical-lab/hw-console' "$1/uv.lock" 2>/dev/null || return 0
+  [ ! -e "$HOME/hwc-readable" ] || return 0  # touched on the box once its key reads hw-console (docs/compute.md): the ssh does not forward env
+  echo "cloud-job: hwc is private: add a read-only deploy key for max-physical-lab/hw-console to the lane box (user decision) before the first cloud batch (then touch ~/hwc-readable there)" >&2
+  return 78
+}
 body() {  # uv sync, then the command in tools/lane.sh (p processes; the box's RAM sizes the lane)
   p=$1 cmd=$2
   ts=$(date +%s)
   cd "jobs/$id"
   mem=$(awk '/MemTotal/ {print int($2/1048576)}' /proc/meminfo)
   echo "box: $(nproc --all) vCPU, ${mem} GB, $(uname -m); job $id, $p processes, numba cache $(du -sh ~/.cache/sp2-numba 2>/dev/null | cut -f1)"
+  hwc_private . || return $?  # (the sync would hang on a git credential prompt)
   uv sync --frozen -q || return $?  # (the caller runs body inside `||`, where set -e is off)
   echo "@@SP2 setup=$(($(date +%s) - ts))"  # (tools/cloud_kpi.py: venv sync before the command)
   touch .sp2-mark; sleep 1  # what the job writes is newer than this (`back`)
@@ -177,6 +184,7 @@ prep)
   fi ;;
 submit)
   p=$1 cmd=$2; shift 2
+  hwc_private "jobs/$id" || exit $?  # at once, not after the job has queued and failed in its log
   # jobs/<id>.started: the command may have run (a dropped ssh is not a failed job); jobs/<id>.exit: its own exit status
   # (a stale .pid of an earlier run of this id would read as "lost", EXIT 137, until drun writes its own)
   rm -f "jobs/$id.exit" "jobs/$id.status.json" "jobs/$id.pid"; : > "jobs/$id.started"; : > "jobs/$id.log"

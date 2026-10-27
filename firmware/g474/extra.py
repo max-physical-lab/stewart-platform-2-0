@@ -1,0 +1,17 @@
+"""PlatformIO script: the hard-float ABI on the link line too, float printf (the core's fault texts format numbers;
+newlib-nano's printf has no %f unless asked), and FW_ID = the crc32 of the sources (the build the board reports)."""
+
+import zlib
+from pathlib import Path
+
+Import("env")  # noqa: F821 — provided by PlatformIO's SCons
+
+here = Path(env["PROJECT_DIR"])  # noqa: F821
+crc = 0
+for p in sorted([*here.glob("core/*"), *here.glob("src/*"), *here.glob("include/*")]):
+    crc = zlib.crc32(p.read_bytes(), crc)
+
+env.Append(  # noqa: F821
+    CPPDEFINES=[("FW_ID", "0x%08XU" % crc)],
+    LINKFLAGS=["-mfloat-abi=hard", "-mfpu=fpv4-sp-d16", "-Wl,-u,_printf_float", "-Wl,-Map=firmware.map"],
+)

@@ -64,7 +64,7 @@ async function importAll() {
 if (process.argv[2] === '--child') await importAll();
 
 test('every web module imports', () => {
-  const out = execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--child'], { encoding: 'utf8', timeout: 60000 });
+  const out = execFileSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), '--child'], { encoding: 'utf8', timeout: 60000 });
   const { n, failed } = JSON.parse(out.slice(out.indexOf('{"n"')));
   assert.ok(n > 60, `found only ${n} modules under web/`);
   assert.deepEqual(failed, [], `modules that do not import:\n${failed.join('\n')}`);

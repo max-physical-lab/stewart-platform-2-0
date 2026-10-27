@@ -24,9 +24,9 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 SELECTED_BY = ("*.py",)  # every module: source/affected.py selects this for any Python change
 PACKAGES = ("balance", "bench", "catching", "design", "host", "ident", "mech", "rally", "returning", "rl", "source", "space",
-            "twin")
+            "twin", "vision")
 OPT_IN = {"rl.diag": "torch", "rl.overlap": "torch", "rl.sb3": "torch", "rl.train": "torch"}  # pyproject's opt-in `rl` group: parsed where it is not installed
-NOT_PACKAGES = ("tests", "tools")  # tracked .py files outside PACKAGES: pytest's own; tools/ scripts run by path (clouddash's sampler on the box)
+NOT_PACKAGES = ("tests", "tools", "firmware")  # tracked .py files outside PACKAGES: pytest's own; tools/ scripts run by path (clouddash's sampler on the box); firmware/g474/extra.py is a PlatformIO SCons script (needs its Import)
 
 def _walk_failed(name: str) -> None:
     # Called from walk_packages' except block: re-raise. By default it skips the subtree of a

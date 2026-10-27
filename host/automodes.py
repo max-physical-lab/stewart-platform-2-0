@@ -15,7 +15,6 @@ from .modes import Balance
 from .plan import plan_path
 from .rate import RATE
 
-MODES = ("balance", "catch", "return", "rally")
 PLANNER = "model"  # the live modes' plans off the tick (catching/offtick.py MODES: tests set "proc", the same plans
 # without the wall clock: model applies a plan after its measured round trip, so a loaded machine changes the session)
 

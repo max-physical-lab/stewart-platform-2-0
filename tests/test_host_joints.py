@@ -103,8 +103,8 @@ def test_a_frame_carries_the_machines_joints_and_the_targets(rig_json):
         mujoco.mj_kinematics(p.m, p.d)
         q = p.d.qpos[report.drawn(p).adr]
         assert _bodies_err(p.m, p.d, rig_json, q) < 1e-6  # qpos is the rig's q: the forward chain is MuJoCo's
-        assert np.abs(np.subtract(f["sim"]["joints"], q)).max() <= 0.5e-5 + 1e-12  # sent at 1e-5 rad
-        assert _bodies_err(p.m, p.d, rig_json, f["sim"]["joints"]) < 1e-2  # six of them along a chain, ~300 mm out
+        assert np.abs(np.subtract(np.reshape(f["q"], q.shape), q)).max() <= 0.5e-5 + 1e-12  # sent at 1e-5 rad
+        assert _bodies_err(p.m, p.d, rig_json, np.reshape(f["q"], q.shape)) < 1e-2  # six of them along a chain, ~300 mm out
         live._apply({"type": "mode", "mode": "idle"})
         f = live._frame()
         q = np.array(f["host"]["targetJoints"])  # idle: the setpoint held, closed by the host's IK
@@ -121,7 +121,6 @@ def test_a_frame_carries_the_machines_joints_and_the_targets(rig_json):
 def test_a_recorded_run_carries_the_joints_of_what_the_replay_draws(golf_offset_run):
     rec = golf_offset_run  # host.record.record('golf', 'offset'): tests/conftest.py
     n = len(rec["t"])
-    for k in ("joints", "setpoint_joints"):
-        q = np.array(rec[k])
+    for q in (np.array(rec["q"]).reshape(n, 6, 6), np.array(rec["extra"]["setpoint_joints"])):  # q: 36 per sample, leg-major
         assert q.shape == (n, 6, 6)
         assert np.abs(np.diff(q, axis=0)).max() < 0.1  # continuous: the page interpolates between samples

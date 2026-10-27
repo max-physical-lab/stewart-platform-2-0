@@ -104,7 +104,7 @@ test('P pauses or resumes only where the Pause button is shown (a sim) and the l
 });
 
 test('the no-ball line names the Pitcher\'s Place, not a Drop', () => {
-  const f = { host: { mode: 'balance', power: { state: 'on', drives: [] } }, sim: { ball: null, rt: 1, behind: false } };
+  const f = { host: { mode: 'balance', power: { state: 'on', drives: [] } }, rt: 1, sim: { ball: null, behind: false } };
   const s = status(f, { mode: 'balance', target: [0, 0], settle: 5 });
   assert.equal(s.text, 'no ball');
   assert.match(s.say, /Place/);

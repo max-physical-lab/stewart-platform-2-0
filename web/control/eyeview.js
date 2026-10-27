@@ -13,7 +13,7 @@
 // pass may be the draw that refreshes the shadow map, without what it hides:
 // fine while nothing outside the model casts a shadow (ghost, heat: none).
 import { el } from './ui.js';
-import { token } from '../shared/tokens.js';
+import { token } from 'hwc/shared/tokens.js';
 
 const SHOT_MS = 29; // a moving model is shot at most this often: every other frame at 60 Hz
 const FOV_RANGE = [30, 150]; // deg across the spec's axis: a pinhole past ~150 is all stretched corners
