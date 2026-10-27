@@ -27,7 +27,7 @@ class AppAdapter(A.AppC):
     def __init__(self, *a, check=True, **k):
         super().__init__(*a, **k)
         self.n_seq, self.check, self.statuses, self.last = 0, check, 0, wire.Reply(0, True, "")
-        self.last_status_seq = None
+        self.last_status_seq, self.last_msg = None, None
 
     def _next(self) -> int:
         self.n_seq = (self.n_seq + 1) & 0xFFFF
@@ -54,6 +54,7 @@ class AppAdapter(A.AppC):
         for m in self.messages():
             if isinstance(m, wire.StatusMsg):
                 self.statuses += 1
+                self.last_msg = m
                 if self.check:
                     self._check(m, t)
 
@@ -69,3 +70,4 @@ class AppAdapter(A.AppC):
         for got, want, tol in ((s.t, st["t"], 1e-6), (s.q, q32(st["q"]), 0.0), (np.array([s.now, s.off]), np.array([st["now"], st["off"]]), 1e-6)):
             assert np.allclose(got, want, atol=tol, rtol=0, equal_nan=True), (got, want)
         assert m.fw == 0xC0DE and m.cfg == self.cfg_crc
+        assert m.tgt == int(self.count(2)) & 0xFFFF and m.ack == self.ack, (m.tgt, m.ack)

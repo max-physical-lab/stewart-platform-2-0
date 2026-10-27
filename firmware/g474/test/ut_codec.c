@@ -7,6 +7,7 @@
 #include "fw_log.h"
 #include "fw_wire.h"
 #include "ut.h"
+#include "vectors.h"
 
 static void checksums_and_cobs(void) {
     CHECK(fw_crc16((const uint8_t *)"123456789", 9) == 0x29B1);
@@ -26,6 +27,16 @@ static void checksums_and_cobs(void) {
         CHECK(ok && m == n && memcmp(back, run, n) == 0);
         for (size_t i = 0; i < k; i++) CHECK(out[i] != 0);
     }
+    /* the fixture's vectors: canonical COBS (a 254-byte run is 0xFF + the run, no 0x01 after it); the old form still reads */
+    CHECK(fw_cobs_encode(COBS_254_NONZERO_DATA, sizeof COBS_254_NONZERO_DATA, out) == sizeof COBS_254_NONZERO_ENC &&
+          memcmp(out, COBS_254_NONZERO_ENC, sizeof COBS_254_NONZERO_ENC) == 0);
+    CHECK(fw_cobs_encode(COBS_255_NONZERO_DATA, sizeof COBS_255_NONZERO_DATA, out) == sizeof COBS_255_NONZERO_ENC &&
+          memcmp(out, COBS_255_NONZERO_ENC, sizeof COBS_255_NONZERO_ENC) == 0);
+    CHECK(fw_cobs_decode(COBS_254_NONZERO_ENC, sizeof COBS_254_NONZERO_ENC, back, &ok) == 254 && ok &&
+          memcmp(back, COBS_254_NONZERO_DATA, 254) == 0);
+    memcpy(out, COBS_254_NONZERO_ENC, sizeof COBS_254_NONZERO_ENC);
+    out[sizeof COBS_254_NONZERO_ENC] = 1; /* the earlier encoder's trailing 0x01 */
+    CHECK(fw_cobs_decode(out, sizeof COBS_254_NONZERO_ENC + 1, back, &ok) == 254 && ok);
     const uint8_t bad1[] = {0}, bad2[] = {5, 'a', 'b'};
     fw_cobs_decode(bad1, 1, back, &ok);
     CHECK(!ok);

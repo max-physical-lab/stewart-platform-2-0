@@ -21,6 +21,7 @@ typedef struct {
     fw_deframer de;
     fw_app_port io;
     uint16_t seq;                         /* STATUS counter (wraps: the host reads a gap as a lost frame) */
+    uint16_t ack;                         /* seq of the last POWER/CONFIG processed (STATUS `ack`); `targets` mod 65536 is STATUS `tgt` */
     uint32_t fw_id;
     uint32_t status_sent, status_dropped, targets, powers, configs, bad_frames;
 } fw_app;

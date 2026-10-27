@@ -9,13 +9,13 @@
 
 /* ---- the codec alone ---- */
 size_t sw_status(uint8_t *out, int seq, const double *t, const double *q, double now, double off, int state, const int *drives,
-                 int clearable, int has_fault, const char *fault, uint32_t fw_id, uint32_t cfg) {
+                 int clearable, int has_fault, const char *fault, uint32_t fw_id, uint32_t cfg, int tgt, int ack) {
     fw_status_t s;
     memset(&s, 0, sizeof s);
     for (int i = 0; i < FW_N; i++) { s.t[i] = t[i]; s.q[i] = q[i]; s.drive[i] = drives[i]; }
     s.now = now; s.off = off; s.state = state; s.clearable = clearable != 0; s.has_fault = has_fault != 0;
     snprintf(s.fault, sizeof s.fault, "%s", fault);
-    return fw_wire_status(out, (uint16_t)seq, &s, fw_id, cfg);
+    return fw_wire_status(out, (uint16_t)seq, &s, fw_id, cfg, (uint16_t)tgt, (uint16_t)ack);
 }
 
 size_t sw_reply(uint8_t *out, int seq, int ok, const char *text) { return fw_wire_reply(out, (uint16_t)seq, ok != 0, text); }
@@ -137,7 +137,7 @@ double sa_get(sa *s, int what, int i) { /* app counters */
     case 0: return a->status_sent; case 1: return a->status_dropped; case 2: return a->targets; case 3: return a->powers;
     case 4: return a->configs; case 5: return a->bad_frames; case 6: return a->core.cfg_crc; case 7: return a->core.state;
     case 8: return s->up_lost; case 9: return a->core.leg[i].q; case 10: return a->core.leg[i].c;
-    case 11: return a->core.leg[i].drive; case 12: return a->core.booted_mask; case 13: return a->core.leg[i].t_read;
+    case 11: return a->core.leg[i].drive; case 12: return a->core.booted_mask; case 13: return a->core.leg[i].t_read; case 14: return a->ack;
     }
     return NAN;
 }

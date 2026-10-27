@@ -25,6 +25,7 @@ size_t fw_cobs_encode(const uint8_t *in, size_t n, uint8_t *out) {
         }
         if (!in[i] || code == 0xFF) {
             out[code_at] = code;
+            if (code == 0xFF && i + 1 == n) return o; /* canonical: a full run that ends the data has no 0x01 after it */
             code_at = o++;
             code = 1;
         }
@@ -91,7 +92,7 @@ static size_t frame(uint8_t *body, size_t n, uint8_t *out) { /* body: type + pay
     return k;
 }
 
-size_t fw_wire_status(uint8_t *out, uint16_t seq, const fw_status_t *s, uint32_t fw_id, uint32_t cfg_crc) {
+size_t fw_wire_status(uint8_t *out, uint16_t seq, const fw_status_t *s, uint32_t fw_id, uint32_t cfg_crc, uint16_t tgt, uint16_t ack) {
     static const uint8_t drive_code[] = {1, 0, 2, 3}; /* fw_dv (off on tripped clearing) -> host/wire.py DRIVES (on off tripped clearing) */
     uint8_t body[FW_MAX_FRAME], *p = body;
     p = u8(p, WT_STATUS);
@@ -105,6 +106,8 @@ size_t fw_wire_status(uint8_t *out, uint16_t seq, const fw_status_t *s, uint32_t
     for (int i = 0; i < FW_N; i++) p = i64(p, us(s->t[i]));
     for (int i = 0; i < FW_N; i++) p = f32(p, s->q[i]);
     for (int i = 0; i < FW_N; i++) p = u8(p, drive_code[s->drive[i]]);
+    p = u16(p, tgt);
+    p = u16(p, ack);
     p = text(p, s->has_fault ? s->fault : "");
     return frame(body, (size_t)(p - body), out);
 }

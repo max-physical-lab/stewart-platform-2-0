@@ -15,6 +15,7 @@ import pytest
 from host import wire
 from host.machine import Status
 from tests.g474c import applib as A
+from tests.test_wire_golden_frames import GOLD, _msg
 
 NAN = math.nan
 
@@ -44,8 +45,8 @@ def test_status_frames_are_the_pythons_for_every_state_drive_nan_and_text():
     rng = random.Random(2)
     for i in range(300):
         st = status(rng)
-        cfg, fw, seq = rng.getrandbits(32), rng.getrandbits(32), rng.getrandbits(16)
-        assert A.status_bytes(seq, st, fw, cfg) == wire.encode(wire.StatusMsg(seq, st, fw, cfg)), i
+        cfg, fw, seq, tgt, ack = rng.getrandbits(32), rng.getrandbits(32), rng.getrandbits(16), rng.getrandbits(16), rng.getrandbits(16)
+        assert A.status_bytes(seq, st, fw, cfg, tgt, ack) == wire.encode(wire.StatusMsg(seq, st, fw, cfg, tgt, ack)), i
 
 
 def test_a_fault_field_cut_inside_a_character_loses_that_character_whole():
@@ -127,7 +128,41 @@ def test_a_clock_with_no_exact_500k_is_refused():
     assert A.bittime(25_000_001) is None
 
 
-def test_the_c_unit_test_vectors_are_what_host_wire_makes_now():
+# ---- the golden frames (tests/fixtures/wire_frames.json: host/wire.py's own known answers) ----
+def test_the_c_unit_test_vectors_are_the_fixtures():
     from tests.g474c import vectors
 
     assert (A.lib.FW / "test" / "vectors.h").read_text() == vectors.render(), "uv run python -m tests.g474c.vectors > firmware/g474/test/vectors.h"
+
+
+@pytest.mark.parametrize("case", GOLD["crc16"], ids=lambda c: f"{len(c['data']) // 2}B")
+def test_crc16_is_the_fixtures(case):
+    assert A.crc16(bytes.fromhex(case["data"])) == case["crc"]
+
+
+@pytest.mark.parametrize("case", GOLD["cobs"], ids=lambda c: c["name"])
+def test_cobs_is_the_fixtures_and_still_reads_the_old_254_run(case):
+    data, enc = bytes.fromhex(case["data"]), bytes.fromhex(case["encoded"])
+    assert A.cobs_encode(data) == enc and A.cobs_decode(enc) == data
+    if data == bytes(range(1, 255)):
+        assert A.cobs_decode(enc + b"\x01") == data  # (the earlier encoder's form: read, never written)
+
+
+@pytest.mark.parametrize("case", GOLD["frames"], ids=lambda c: c["name"])
+def test_each_golden_frame_is_what_c_encodes_or_decodes(case):
+    f, raw = case["fields"], bytes.fromhex(case["hex"])
+    if f["type"] == "status":
+        assert A.status_bytes(f["seq"], _msg(f).status, f["fw"], f["cfg"], f["tgt"], f["ack"]) == raw
+    elif f["type"] == "reply":
+        assert A.reply_bytes(f["seq"], f["ok"], f["text"]) == raw
+    else:
+        got = A.decode(raw)
+        assert got.frames == 1 and got.bad == 0
+        (g,) = got.msgs
+        if f["type"] == "target":
+            assert g.tag_us == (wire.NONE_US if f["tag_us"] is None else f["tag_us"]) and [np.float32(x) for x in f["q"]] == list(g.q)
+        elif f["type"] == "power":
+            assert (g.seq, g.action) == (f["seq"], wire.ACTIONS.index(f["action"]))
+        else:
+            assert (g.seq, list(g.addr), list(g.sign), list(g.turns)) == (f["seq"], f["addr"], f["sign"], f["turns"])
+            assert A.crc32(struct.pack("<6B6b6h", *f["addr"], *f["sign"], *f["turns"])) == f["crc32"]

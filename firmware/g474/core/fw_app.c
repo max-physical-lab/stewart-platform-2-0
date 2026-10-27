@@ -30,7 +30,7 @@ void fw_app_report(fw_app *a) {
     uint8_t out[FW_WIRE_OUT];
     fw_status_t st;
     fw_status(&a->core, a->core.now, &st);
-    size_t n = fw_wire_status(out, ++a->seq, &st, a->fw_id, a->core.cfg_crc);
+    size_t n = fw_wire_status(out, ++a->seq, &st, a->fw_id, a->core.cfg_crc, (uint16_t)a->targets, a->ack);
     if (a->io.usb_write(a->io.ctx, out, n, true)) a->status_sent++;
     else a->status_dropped++;
 }
@@ -51,11 +51,13 @@ static void handle(fw_app *a, double now, const fw_down *m) {
     } else if (m->type == WT_POWER) {
         a->powers++;
         bool ok = fw_power(&a->core, now, m->action);
+        a->ack = m->seq; /* processed, answered or refused: STATUS says so (tgt/ack: the host's proof it is heard) */
         reply(a, m->seq, ok, ok ? "" : a->core.err);
     } else if (m->type == WT_CONFIG) {
         a->configs++;
         a->core.now = now;
         bool ok = fw_config(&a->core, now, m->addr, m->sign, m->turns);
+        a->ack = m->seq;
         reply(a, m->seq, ok, ok ? "" : a->core.err);
     }
 }

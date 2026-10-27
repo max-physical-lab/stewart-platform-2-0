@@ -205,6 +205,28 @@ def test_status_goes_up_at_800_hz_in_every_state_the_tiers_only_govern_the_can_t
     assert all(790 <= v <= 810 for v in seen.values()), seen
 
 
+def test_status_tgt_and_ack_are_the_hosts_proof_that_it_is_heard():
+    w, ad, calib, want = machine()
+    assert ad.config(w.p.t, calib).ok
+    go(w, 1.5)
+    s = ad.last_msg
+    assert (s.tgt, s.ack) == (0, ad.n_seq)  # the CONFIG's seq
+    assert not ad.power(w.p.t, 2)  # stop while off: refused, and still processed
+    go(w, 0.01)
+    assert ad.last_msg.ack == ad.n_seq and ad.last_msg.tgt == 0
+    for k in range(5):
+        ad.usb(w.p.t, want, w.p.t + k * 1e-3)
+    go(w, 0.01)
+    assert ad.last_msg.tgt == 5 and ad.last_msg.ack == ad.n_seq
+    ad.rx(w.p.t, b"\x01\x02\x03 not a frame \x00")  # a bad frame is not an applied TARGET
+    go(w, 0.005)
+    assert ad.last_msg.tgt == 5
+    for _ in range(65540):  # tgt wraps at 65536
+        ad.usb(w.p.t, want, w.p.t)
+    go(w, 0.01)
+    assert ad.last_msg.tgt == (5 + 65540) & 0xFFFF == 9
+
+
 def test_a_busy_usb_pipe_drops_a_status_never_a_reply():
     w, ad, calib, _ = machine()
     ad.config(w.p.t, calib)

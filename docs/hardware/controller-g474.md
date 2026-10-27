@@ -176,7 +176,9 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 - CONFIG（腿↔位址、方向、圈數）沒收到前不開機：核心不輪詢、不致能；開機原點用 CONFIG 的圈數。**只在 booting 或 off 接受（REPLY ok=1），其他狀態一律 ok=0**（含相同的內容）：通電時絕不重新對應。booting 中收到不同內容就重頭開機。
 - STATUS 固定 800 Hz（F5 timer 的每一 tick），任何狀態、任何 F5 檔位都一樣（USB 忙時丟 STATUS，不丟 REPLY）；檔位只管 CAN 上的 F5。
 - PC 靜默 250 ms（on 時）→ fault：各腿保持最後目標（0x98 心跳照送），**絕不 release、絕不自動 enable**；主機的 stop（F7 煞停並保持）在 on／enabling／fault／clearing 收，在 off／booting／stopped 拒絕（沒有在動的東西）。
-- CRC-16/CCITT-FALSE（poly 0x1021、init 0xFFFF、check 0x29B1）：C 與 Python 各驗 `"123456789"`。
+- CRC-16/CCITT-FALSE（poly 0x1021、init 0xFFFF、check 0x29B1）：C 與 Python 各驗 `"123456789"`。COBS 用標準形（254 個非零位元組 ＝ 0xFF ＋ 那 254 個，後面不跟 0x01）；解碼兩種都收。
+- STATUS 固定尾巴 `<6q6f6BHH` 之後是文字：`tgt`（已套用的 TARGET 幀數，mod 65536；壞幀不算）與 `ack`（最後處理的 POWER/CONFIG 的 seq，被拒也算）。
+- 金標準幀 `tests/fixtures/wire_frames.json` 是唯一來源：`firmware/g474/test/vectors.h` 由它產生（`uv run python -m tests.g474c.vectors`，`test_g474c_wire.py` 比對），C 單元測試與 pytest 都對它跑。
 
 **與 Python 模型的已知差異**：Python 沒有 CONFIG 圈數與非冷開機；`fw_log` 的 64 位元十進位自己寫（newlib-nano 無 `%lld`）；`wire.py` 檔頭說 CONFIG 的 crc32 取 18 位元組，實際是 `seq` 之後的 24 位元組（`<6B6b6h`），兩端（Python 與 C）都用 24。
 

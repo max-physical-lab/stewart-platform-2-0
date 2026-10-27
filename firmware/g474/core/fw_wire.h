@@ -42,6 +42,6 @@ void fw_deframer_init(fw_deframer *d);
 int fw_deframer_push(fw_deframer *d, uint8_t b, fw_down *m);
 
 /* the frames we send; each returns the bytes to write (with the closing 0x00) */
-size_t fw_wire_status(uint8_t *out, uint16_t seq, const fw_status_t *s, uint32_t fw_id, uint32_t cfg_crc);
+size_t fw_wire_status(uint8_t *out, uint16_t seq, const fw_status_t *s, uint32_t fw_id, uint32_t cfg_crc, uint16_t tgt, uint16_t ack);
 size_t fw_wire_reply(uint8_t *out, uint16_t seq, bool ok, const char *text);
 #endif
