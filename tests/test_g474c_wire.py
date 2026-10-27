@@ -47,7 +47,8 @@ def test_status_frames_are_the_pythons_for_every_state_drive_nan_and_text():
     for i in range(300):
         st = status(rng)
         cfg, fw, seq, tgt, ack = rng.getrandbits(32), rng.getrandbits(32), rng.getrandbits(16), rng.getrandbits(16), rng.getrandbits(16)
-        assert A.status_bytes(seq, st, fw, cfg, tgt, ack) == wire.encode(wire.StatusMsg(seq, st, fw, cfg, tgt, ack)), i
+        qok = rng.getrandbits(6)
+        assert A.status_bytes(seq, st, fw, cfg, tgt, ack, qok) == wire.encode(wire.StatusMsg(seq, st, fw, cfg, tgt, ack, qok)), i
 
 
 def test_a_fault_field_cut_inside_a_character_loses_that_character_whole():
@@ -72,7 +73,7 @@ def test_what_the_pc_sends_is_read_the_same():
         msgs.append(m)
         stream += wire.encode(m)
     for action in wire.ACTIONS:
-        msgs.append(wire.PowerCmd(65535, action))
+        msgs.append(wire.PowerCmd(65535, action, 2 if action in wire.LEG_ACTIONS else None))
         stream += wire.encode(msgs[-1])
     cfg = wire.ConfigCmd(9, (3, 1, 2, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, -3, 5, 0, 1, 40))
     msgs.append(cfg)
@@ -86,7 +87,7 @@ def test_what_the_pc_sends_is_read_the_same():
             assert g.type == wire.T_TARGET and g.tag_us == (wire.NONE_US if math.isnan(m.tag) else round(m.tag * 1e6))
             assert [np.float32(x) for x in m.q] == list(g.q)
         elif isinstance(m, wire.PowerCmd):
-            assert (g.type, g.seq, g.action) == (wire.T_POWER, m.seq, wire.ACTIONS.index(m.action))
+            assert (g.type, g.seq, g.action, g.leg) == (wire.T_POWER, m.seq, wire.ACTIONS.index(m.action), m.leg or 0)
         else:
             assert (g.type, g.seq, tuple(g.addr), tuple(g.sign), tuple(g.turns)) == (wire.T_CONFIG, m.seq, m.addr, m.sign, m.turns)
 
@@ -110,11 +111,15 @@ def test_a_stream_corrupted_or_joined_late_gives_the_same_messages_and_never_a_w
 def test_other_frames_are_dropped_and_counted_not_half_parsed():
     short = wire.frame(wire.T_TARGET, struct.pack("<q5f", 1, *[0.0] * 5))  # a TARGET one angle short
     action0 = wire.frame(wire.T_POWER, struct.pack("<HB", 1, 0))  # no such action
-    action5 = wire.frame(wire.T_POWER, struct.pack("<HB", 1, 5))
+    action6 = wire.frame(wire.T_POWER, struct.pack("<HB", 1, 6))
+    reboot_no_leg = wire.frame(wire.T_POWER, struct.pack("<HB", 1, 5))  # reboot needs its leg
+    reboot_leg6 = wire.frame(wire.T_POWER, struct.pack("<HBB", 1, 5, 6))
+    stop_extra = wire.frame(wire.T_POWER, struct.pack("<HBB", 1, 3, 0))  # only reboot carries a leg
     unknown = wire.frame(0x55, b"\x00\x00")
     up = wire.frame(wire.T_STATUS, b"\x00" * 10)  # an uplink type the G474 does not take
-    got = A.decode(short + action0 + action5 + unknown + up + wire.encode(wire.PowerCmd(2, "stop")))
-    assert got.bad == 5 and got.frames == 1 and got.msgs[0].action == 2
+    got = A.decode(short + action0 + action6 + reboot_no_leg + reboot_leg6 + stop_extra + unknown + up
+                   + wire.encode(wire.PowerCmd(2, "stop")) + wire.encode(wire.PowerCmd(3, "reboot", 5)))
+    assert got.bad == 8 and got.frames == 2 and got.msgs[0].action == 2 and (got.msgs[1].action, got.msgs[1].leg) == (4, 5)
 
 
 @pytest.mark.parametrize(("clk", "want"), [(40_000_000, (4, 15, 4, 4, 20)), (24_000_000, (2, 18, 5, 4, 24)),
@@ -153,7 +158,7 @@ def test_cobs_is_the_fixtures_and_still_reads_the_old_254_run(case):
 def test_each_golden_frame_is_what_c_encodes_or_decodes(case):
     f, raw = case["fields"], bytes.fromhex(case["hex"])
     if f["type"] == "status":
-        assert A.status_bytes(f["seq"], cast(wire.StatusMsg, _msg(f)).status, f["fw"], f["cfg"], f["tgt"], f["ack"]) == raw
+        assert A.status_bytes(f["seq"], cast(wire.StatusMsg, _msg(f)).status, f["fw"], f["cfg"], f["tgt"], f["ack"], f["qok"]) == raw
     elif f["type"] == "reply":
         assert A.reply_bytes(f["seq"], f["ok"], f["text"]) == raw
     else:
@@ -164,6 +169,7 @@ def test_each_golden_frame_is_what_c_encodes_or_decodes(case):
             assert g.tag_us == (wire.NONE_US if f["tag_us"] is None else f["tag_us"]) and [np.float32(x) for x in f["q"]] == list(g.q)
         elif f["type"] == "power":
             assert (g.seq, g.action) == (f["seq"], wire.ACTIONS.index(f["action"]))
+            assert g.leg == (f["leg"] if f["action"] == "reboot" else 0)
         else:
             assert (g.seq, list(g.addr), list(g.sign), list(g.turns)) == (f["seq"], f["addr"], f["sign"], f["turns"])
             assert A.crc32(struct.pack("<6B6b6h", *f["addr"], *f["sign"], *f["turns"])) == f["crc32"]

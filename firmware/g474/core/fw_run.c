@@ -133,4 +133,5 @@ void fw_status(const fw_t *f, double now, fw_status_t *s) {
     s->clearable = tripped && (f->state == FW_OFF || (f->state == FW_FAULT && f->trip_only));
     s->now = now;
     s->off = f->play.off;
+    s->qok = (1u << FW_N) - 1;
 }

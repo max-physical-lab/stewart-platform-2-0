@@ -50,7 +50,7 @@ static void handle(fw_app *a, double now, const fw_down *m) {
         fw_usb(&a->core, now, q, tagged ? (double)m->tag_us * 1e-6 : 0.0, tagged);
     } else if (m->type == WT_POWER) {
         a->powers++;
-        bool ok = fw_power(&a->core, now, m->action);
+        bool ok = m->action == FW_POWER_REBOOT ? fw_reboot(&a->core, now, m->leg) : fw_power(&a->core, now, m->action);
         a->ack = m->seq; /* processed, answered or refused: STATUS says so (tgt/ack: the host's proof it is heard) */
         reply(a, m->seq, ok, ok ? "" : a->core.err);
     } else if (m->type == WT_CONFIG) {

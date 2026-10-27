@@ -43,8 +43,8 @@ class AppAdapter(A.AppC):
         self.last = got[0]
         return got[0]
 
-    def power(self, t: float, action: int) -> bool:
-        return self._send(t, wire.PowerCmd(self._next(), wire.ACTIONS[action])).ok
+    def power(self, t: float, action: int, leg: int | None = None) -> bool:
+        return self._send(t, wire.PowerCmd(self._next(), wire.ACTIONS[action], leg)).ok
 
     def config(self, t: float, calib: Calib) -> wire.Reply:
         return self._send(t, calib.config(self._next()))
@@ -69,5 +69,5 @@ class AppAdapter(A.AppC):
         assert s.clearable == st["clearable"] and s.fault == (st["fault"] if st["has_fault"] else None)
         for got, want, tol in ((s.t, st["t"], 1e-6), (s.q, q32(st["q"]), 0.0), (np.array([s.now, s.off]), np.array([st["now"], st["off"]]), 1e-6)):
             assert np.allclose(got, want, atol=tol, rtol=0, equal_nan=True), (got, want)
-        assert m.fw == 0xC0DE and m.cfg == self.cfg_crc
+        assert m.fw == 0xC0DE and m.cfg == self.cfg_crc and m.qok == st["qok"]
         assert m.tgt == int(self.count(2)) & 0xFFFF and m.ack == self.ack, (m.tgt, m.ack)

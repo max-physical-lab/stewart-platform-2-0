@@ -23,7 +23,7 @@ static void status_full(void) {
     const double t[] = {1.5, 1.500125, NAN, 2.0, 2.5, 3.0}, q[] = {0.5, -0.25, NAN, 0.125, 0.0, 1.0};
     const int drive[] = {DV_ON, DV_OFF, DV_TRIPPED, DV_CLEARING, DV_ON, DV_ON};
     for (int i = 0; i < FW_N; i++) { s.t[i] = t[i]; s.q[i] = q[i]; s.drive[i] = drive[i]; }
-    s.state = FW_ON; s.clearable = true; s.has_fault = true; s.now = 12.345678; s.off = -3.25;
+    s.state = FW_ON; s.clearable = true; s.has_fault = true; s.now = 12.345678; s.off = -3.25; s.qok = 0x2F;
     snprintf(s.fault, sizeof s.fault, "%s", "a; b \xc3\xbc");
     uint8_t out[FW_WIRE_OUT];
     size_t n = fw_wire_status(out, 65535, &s, 0xDEADBEEF, 0x12345678, 43981, 258);
@@ -34,7 +34,7 @@ static void status_booting_nothing_read(void) {
     fw_status_t s;
     memset(&s, 0, sizeof s);
     for (int i = 0; i < FW_N; i++) { s.t[i] = NAN; s.q[i] = NAN; s.drive[i] = DV_OFF; }
-    s.state = FW_BOOTING; s.now = NAN; s.off = NAN;
+    s.state = FW_BOOTING; s.now = NAN; s.off = NAN; s.qok = 0;
     uint8_t out[FW_WIRE_OUT];
     size_t n = fw_wire_status(out, 0, &s, 4660, 0, 65535, 0);
     CHECK(n == sizeof V_STATUS_BOOTING_NOTHING_READ && memcmp(out, V_STATUS_BOOTING_NOTHING_READ, n) == 0);
@@ -63,12 +63,13 @@ static void what_we_receive(void) {
     CHECK(feed(&d, V_POWER_RELEASE, sizeof V_POWER_RELEASE, &m) == WT_POWER && m.seq == 8 && m.action == FW_POWER_RELEASE);
     CHECK(feed(&d, V_POWER_STOP, sizeof V_POWER_STOP, &m) == WT_POWER && m.seq == 9 && m.action == FW_POWER_STOP);
     CHECK(feed(&d, V_POWER_CLEAR, sizeof V_POWER_CLEAR, &m) == WT_POWER && m.seq == 10 && m.action == FW_POWER_CLEAR);
+    CHECK(feed(&d, V_POWER_REBOOT, sizeof V_POWER_REBOOT, &m) == WT_POWER && m.seq == 11 && m.action == FW_POWER_REBOOT && m.leg == 3);
     CHECK(feed(&d, V_CONFIG, sizeof V_CONFIG, &m) == WT_CONFIG && m.seq == 9);
     const uint8_t addr[] = {3, 1, 2, 4, 5, 6};
     const int8_t sign[] = {1, -1, 1, -1, 1, -1};
     const int16_t turns[] = {0, -3, 5, 0, 1, 40};
     CHECK(memcmp(m.addr, addr, 6) == 0 && memcmp(m.sign, sign, 6) == 0 && memcmp(m.turns, turns, sizeof turns) == 0);
-    CHECK(d.frames == 7 && d.bad == 0);
+    CHECK(d.frames == 8 && d.bad == 0);
     CHECK(feed(&d, V_REPLY_OK, sizeof V_REPLY_OK, &m) == WT_NONE && d.bad == 1); /* an uplink frame is not ours to take */
 }
 

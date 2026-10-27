@@ -97,10 +97,11 @@ typedef struct {
     double t[FW_N], q[FW_N], now, off;
     int state, drive[FW_N];
     bool clearable, has_fault;
+    unsigned qok;                      /* bit i: leg i's q and t are valid (STATUS qok) */
     char fault[FW_FAULT_LEN];
 } fw_status_t;
 
-enum { FW_POWER_ENABLE, FW_POWER_RELEASE, FW_POWER_STOP, FW_POWER_CLEAR };
+enum { FW_POWER_ENABLE, FW_POWER_RELEASE, FW_POWER_STOP, FW_POWER_CLEAR, FW_POWER_REBOOT };
 
 /* ---- the port's calls ---- */
 void fw_cfg_default(fw_cfg_t *c);
@@ -155,6 +156,9 @@ void fw_fail(fw_t *f, const char *why, bool trip, bool hold_target);
 void fw_say(fw_t *f, const char *why);
 void fw_unsafe_reset(fw_t *f, const char *why);
 void fw_boot_finished(fw_t *f);
+void fw_send_ctl(fw_t *f, int leg, int code, bool on); /* F3 on/off or a one-byte command (0x92 0xF7 0x3D) */
+unsigned fw_legs_where(const fw_t *f, int what);       /* what: 0 tripped drives, 1 disabled legs, 2 enabled legs */
+bool fw_reboot(fw_t *f, double now, int leg);          /* POWER reboot: re-run drive `leg`'s boot (off/fault only) */
 void fw_slots(fw_t *f);
 void fw_legs_str(char *out, size_t n, unsigned mask); /* "[0, 1]" as Python prints a list of ints */
 double fw_amin(const fw_t *f);

@@ -108,6 +108,7 @@ size_t fw_wire_status(uint8_t *out, uint16_t seq, const fw_status_t *s, uint32_t
     for (int i = 0; i < FW_N; i++) p = u8(p, drive_code[s->drive[i]]);
     p = u16(p, tgt);
     p = u16(p, ack);
+    p = u8(p, s->qok);
     p = text(p, s->has_fault ? s->fault : "");
     return frame(body, (size_t)(p - body), out);
 }
@@ -131,9 +132,12 @@ static int parse(const uint8_t *b, size_t n, fw_down *m) { /* b: type + payload 
     if (b[0] == WT_TARGET && len == 8 + 4 * FW_N) {
         memcpy(&m->tag_us, p, 8);
         memcpy(m->q, p + 8, 4 * FW_N);
-    } else if (b[0] == WT_POWER && len == 3 && p[2] >= 1 && p[2] <= 4) {
+    } else if (b[0] == WT_POWER && len >= 3 && p[2] >= 1 && p[2] <= 5 &&
+               len == (p[2] == FW_POWER_REBOOT + 1 ? 4u : 3u) && (p[2] != FW_POWER_REBOOT + 1 || p[3] < FW_N)) {
+        /* 3 bytes of payload, or 4 for reboot (the leg, 0-5): any other length, or a leg > 5, is not a frame */
         memcpy(&m->seq, p, 2);
         m->action = p[2] - 1;
+        m->leg = p[2] == FW_POWER_REBOOT + 1 ? p[3] : 0;
     } else if (b[0] == WT_CONFIG && len == 2 + FW_N + FW_N + 2 * FW_N) {
         memcpy(&m->seq, p, 2);
         memcpy(m->addr, p + 2, FW_N);

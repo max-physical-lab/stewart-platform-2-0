@@ -9,18 +9,18 @@
 
 /* ---- the codec alone ---- */
 size_t sw_status(uint8_t *out, int seq, const double *t, const double *q, double now, double off, int state, const int *drives,
-                 int clearable, int has_fault, const char *fault, uint32_t fw_id, uint32_t cfg, int tgt, int ack) {
+                 int clearable, int has_fault, const char *fault, uint32_t fw_id, uint32_t cfg, int tgt, int ack, int qok) {
     fw_status_t s;
     memset(&s, 0, sizeof s);
     for (int i = 0; i < FW_N; i++) { s.t[i] = t[i]; s.q[i] = q[i]; s.drive[i] = drives[i]; }
-    s.now = now; s.off = off; s.state = state; s.clearable = clearable != 0; s.has_fault = has_fault != 0;
+    s.qok = (unsigned)qok; s.now = now; s.off = off; s.state = state; s.clearable = clearable != 0; s.has_fault = has_fault != 0;
     snprintf(s.fault, sizeof s.fault, "%s", fault);
     return fw_wire_status(out, (uint16_t)seq, &s, fw_id, cfg, (uint16_t)tgt, (uint16_t)ack);
 }
 
 size_t sw_reply(uint8_t *out, int seq, int ok, const char *text) { return fw_wire_reply(out, (uint16_t)seq, ok != 0, text); }
 
-typedef struct { int32_t type, seq, action; int64_t tag_us; float q[FW_N]; uint8_t addr[FW_N]; int8_t sign[FW_N]; int16_t turns[FW_N]; } sw_msg;
+typedef struct { int32_t type, seq, action, leg; int64_t tag_us; float q[FW_N]; uint8_t addr[FW_N]; int8_t sign[FW_N]; int16_t turns[FW_N]; } sw_msg;
 
 /* a fresh deframer over `in`: the messages (up to `max`), then its counters */
 int sw_decode(const uint8_t *in, size_t n, sw_msg *out, int max, uint32_t *frames, uint32_t *bad) {
@@ -30,7 +30,7 @@ int sw_decode(const uint8_t *in, size_t n, sw_msg *out, int max, uint32_t *frame
     for (size_t i = 0; i < n; i++)
         if (fw_deframer_push(d, in[i], &m) && k < max) {
             sw_msg *o = &out[k++];
-            o->type = m.type; o->seq = m.seq; o->action = m.action; o->tag_us = m.tag_us;
+            o->type = m.type; o->seq = m.seq; o->action = m.action; o->leg = m.leg; o->tag_us = m.tag_us;
             memcpy(o->q, m.q, sizeof o->q); memcpy(o->addr, m.addr, sizeof o->addr);
             memcpy(o->sign, m.sign, sizeof o->sign); memcpy(o->turns, m.turns, sizeof o->turns);
         }

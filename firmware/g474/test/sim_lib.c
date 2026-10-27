@@ -62,7 +62,7 @@ void sl_core_status(const fw_t *f, double now, double *v, char *fault, int n) {
     fw_status_t st;
     fw_status(f, now, &st);
     for (int i = 0; i < FW_N; i++) { v[i] = st.t[i]; v[6 + i] = st.q[i]; v[16 + i] = st.drive[i]; }
-    v[12] = st.now; v[13] = st.off; v[14] = st.state; v[15] = st.clearable; v[22] = st.has_fault;
+    v[12] = st.now; v[13] = st.off; v[14] = st.state; v[15] = st.clearable; v[22] = st.has_fault; v[23] = st.qok;
     snprintf(fault, (size_t)n, "%s", st.fault);
 }
 void sl_fw_status(sl_fw *s, double now, double *v, char *fault, int n) { sl_core_status(&s->fw, now, v, fault, n); }

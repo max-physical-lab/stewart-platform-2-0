@@ -189,7 +189,7 @@ class FwC:
         return out
 
     def status(self, now: float) -> dict:
-        v, fault = (C.c_double * 23)(), C.create_string_buffer(256)
+        v, fault = (C.c_double * 24)(), C.create_string_buffer(256)
         L.sl_fw_status(self.h, now, v, fault, 256)
         return {"t": np.array(v[0:6]), "q": np.array(v[6:12]), "now": v[12], "off": v[13], "state": int(v[14]),
                 "clearable": bool(v[15]), "drives": [int(x) for x in v[16:22]], "has_fault": bool(v[22]),

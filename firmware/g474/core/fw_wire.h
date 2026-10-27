@@ -26,6 +26,7 @@ typedef struct {
     int64_t tag_us;              /* TARGET: the host clock at the frame's tick (FW_NONE_US: none) */
     float q[FW_N];               /* TARGET: crank rad */
     int action;                  /* POWER: FW_POWER_ENABLE.. */
+    int leg;                     /* POWER reboot: which drive (0-5) */
     uint8_t addr[FW_N];          /* CONFIG */
     int8_t sign[FW_N];
     int16_t turns[FW_N];

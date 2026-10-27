@@ -18,7 +18,7 @@ vp, dp, u8p = C.c_void_p, C.POINTER(C.c_double), C.c_char_p
 
 
 class Msg(C.Structure):
-    _fields_ = [("type", C.c_int32), ("seq", C.c_int32), ("action", C.c_int32), ("tag_us", C.c_int64), ("q", C.c_float * N),
+    _fields_ = [("type", C.c_int32), ("seq", C.c_int32), ("action", C.c_int32), ("leg", C.c_int32), ("tag_us", C.c_int64), ("q", C.c_float * N),
                 ("addr", C.c_uint8 * N), ("sign", C.c_int8 * N), ("turns", C.c_int16 * N)]
 
 
@@ -33,7 +33,7 @@ _SIG = {
     "fw_cobs_decode": (C.c_size_t, [u8p, C.c_size_t, u8p, C.POINTER(C.c_bool)]),
     "fw_bittime_choose": (C.c_bool, [C.c_uint32, C.c_uint32, C.c_double, C.POINTER(BitTime)]),
     "sw_status": (C.c_size_t, [u8p, C.c_int, dp, dp, C.c_double, C.c_double, C.c_int, C.POINTER(C.c_int), C.c_int, C.c_int,
-                               u8p, C.c_uint32, C.c_uint32, C.c_int, C.c_int]),
+                               u8p, C.c_uint32, C.c_uint32, C.c_int, C.c_int, C.c_int]),
     "sw_reply": (C.c_size_t, [u8p, C.c_int, C.c_int, u8p]),
     "sw_decode": (C.c_int, [u8p, C.c_size_t, C.POINTER(Msg), C.c_int, C.POINTER(C.c_uint32), C.POINTER(C.c_uint32)]),
     "sa_new": (vp, [dp, C.c_double, C.c_int]), "sa_free": (None, [vp]), "sa_set_cal": (None, [vp, dp, dp]),
@@ -76,14 +76,14 @@ def bittime(clk: int, rate: int = 500_000, sample: float = 0.8) -> BitTime | Non
     return bt if L.fw_bittime_choose(clk, rate, sample, C.byref(bt)) else None
 
 
-def status_bytes(seq: int, st, fw_id: int, cfg: int, tgt: int = 0, ack: int = 0, drives_c=None, state_c=None) -> bytes:
+def status_bytes(seq: int, st, fw_id: int, cfg: int, tgt: int = 0, ack: int = 0, qok: int = 0x3F, drives_c=None, state_c=None) -> bytes:
     """What the C encoder makes of host/machine.py Status `st` (its drives and state in the firmware's own enums)."""
     dr = drives_c if drives_c is not None else [DRIVE_C[d] for d in st.drives] or [DRIVE_C["off"]] * N
     state = state_c if state_c is not None else wire.STATES.index(st.state)
     out = C.create_string_buffer(wire.MAX_FRAME)
     fault = (st.fault or "").encode()
     n = L.sw_status(out, seq, (C.c_double * N)(*st.t), (C.c_double * N)(*st.q), st.now, st.off, state,
-                    (C.c_int * N)(*dr), int(st.clearable), int(bool(st.fault)), fault, fw_id, cfg, tgt, ack)
+                    (C.c_int * N)(*dr), int(st.clearable), int(bool(st.fault)), fault, fw_id, cfg, tgt, ack, qok)
     return out.raw[:n]
 
 
@@ -169,7 +169,7 @@ class AppC:
     state = property(lambda s: wire.STATES[int(L.sa_get(s.h, 7, 0))])
 
     def status(self, now: float) -> dict:
-        v, fault = (C.c_double * 23)(), C.create_string_buffer(256)
+        v, fault = (C.c_double * 24)(), C.create_string_buffer(256)
         L.sa_core_status(self.h, now, v, fault, 256)
         return {"t": np.array(v[0:6]), "q": np.array(v[6:12]), "now": v[12], "off": v[13], "state": int(v[14]),
-                "clearable": bool(v[15]), "drives": [int(x) for x in v[16:22]], "has_fault": bool(v[22]), "fault": fault.value.decode()}
+                "clearable": bool(v[15]), "drives": [int(x) for x in v[16:22]], "has_fault": bool(v[22]), "qok": int(v[23]), "fault": fault.value.decode()}
