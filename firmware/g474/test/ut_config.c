@@ -45,14 +45,14 @@ static void refused_with_the_reason(void) {
     CHECK(!w.f.cal_valid && w.f.cfg_crc == 0); /* nothing was taken */
 }
 
-static void a_change_restarts_the_core_only_while_off(void) {
+static void a_change_restarts_the_core_only_while_booting_or_off(void) {
     uw_init(&w);
     CHECK(fw_config(&w.f, 0.0, ADDR, SIGN, TURNS));
     int16_t other[6];
     memcpy(other, TURNS, sizeof other);
     other[0] = 7;
     w.f.state = FW_ON; /* (a state reached with drives behind it in the co-simulation) */
-    CHECK(!fw_config(&w.f, 1.0, ADDR, SIGN, other) && strcmp(w.f.err, "config: the machine is not off: Release first") == 0);
+    CHECK(!fw_config(&w.f, 1.0, ADDR, SIGN, other) && strcmp(w.f.err, "config: the machine is not off or booting: Release first") == 0);
     CHECK(w.f.turns[0] == 0 && w.f.state == FW_ON);
     w.f.state = FW_OFF;
     CHECK(fw_config(&w.f, 1.0, ADDR, SIGN, other) && w.f.turns[0] == 7 && w.f.state == FW_BOOTING && !w.f.boot_sent);
@@ -61,5 +61,5 @@ static void a_change_restarts_the_core_only_while_off(void) {
 void ut_config(void) {
     accepted_and_applied();
     refused_with_the_reason();
-    a_change_restarts_the_core_only_while_off();
+    a_change_restarts_the_core_only_while_booting_or_off();
 }

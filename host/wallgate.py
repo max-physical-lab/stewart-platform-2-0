@@ -2,7 +2,7 @@
 walks and the pages' slider ranges on the fast mesh wall (space/project.py)
 cost 1–20 ms a stream target and up to seconds a ranges request, so in the
 live server (`background`) a child process does them, its own engine and
-platforms, at an ordinary priority below the session's (host/qos.py); the
+platforms, at an ordinary priority below the session's (hwc.serve.qos); the
 session sends and polls, never waits. The child reads the pipe only between
 walks (and not while it builds its engine), so a slider at 60 Hz filled the
 pipe's buffer in ~1.6 s and the session's send blocked (no frames, Stop

@@ -98,11 +98,12 @@ def drive_ratio(base) -> float:
     return float(min(rate[3], rate[4]) / max(rate[0], rate[1], rate[2]))
 
 
-def under_envelope(env: Envelope, L: float, l_phi: float = L_PHI) -> np.ndarray:
+def under_envelope(env: Envelope, L: float, l_phi: float | None = None) -> np.ndarray:
     """The node grid V (nz, naz, nd, S) catching/shieldkern.py cap_under reads: each node the least cap of every node within one step
     (so every cell's corners are ≤ its least-of-brackets cap: multilinear reads inside it stay ≤ cap_at), 0 on the outer z and d
     nodes (the cap is 0 outside the table), the d = 0 nodes one value (one point), then relaxed until along every grid edge
     |ΔV| ≤ L·(its length, mm) and across push sectors ≤ l_phi·(their spacing, rad): Lipschitz, and still ≤ the table."""
+    l_phi = L_PHI if l_phi is None else l_phi  # (read at the call: catching/ceiling.py's screen moves it)
     c = np.asarray(env.cap, float)
     nz, na, nd, S = c.shape
     v = c.copy()

@@ -12,7 +12,12 @@ from vision import simhash
 from vision.sensor import VisionSensor
 
 
-def test_sim_is_the_default_and_the_session_is_bit_identical_to_asking_for_it(rig_json):
+def test_sim_is_the_default_and_never_reaches_the_camera_code(rig_json, monkeypatch):
+    """What the test can pin: the simulated session builds no real camera (the A/B against the commit before the option is
+    vision/simhash.py's, same machine: a digest recorded in a test would be a golden for every unrelated sim change)."""
+    def boom(*a, **k):
+        raise AssertionError("a simulated session built a real camera")
+    monkeypatch.setattr("host.live.camera_sensor", boom)
     assert Live.camera == "sim"
     a, na = simhash.digest()
     b, nb = simhash.digest(camera="sim")
@@ -53,3 +58,21 @@ def test_the_servers_camera_option_is_taken_out_of_argv_and_checked(monkeypatch)
     assert Live.camera == "usb:1" and argv == ["server", "8800"]
     with pytest.raises(ValueError, match="sim \\| usb"):
         Live.pick_camera(["server", "--camera", "webcam"])
+
+
+def test_a_session_on_a_real_camera_is_not_kept_across_restarts(rig_json, clip, tmp_path):  # noqa: F811
+    """The camera's thread and device are not state a snapshot (cloudpickle) can write: keep() drops the older file and
+    does not raise at the server's shutdown (host/server.py close)."""
+    from host import snapshot
+
+    class VideoLive(Live):
+        camera = f"video:{clip[0]}"
+
+    live = VideoLive(rig_json, lambda m: None, powered=True, seed=0)
+    path = tmp_path / "live.snapshot"
+    path.write_bytes(b"a snapshot of a simulated session")
+    try:
+        snapshot.keep(live, path)
+    finally:
+        live.stop()
+    assert not path.exists()

@@ -77,7 +77,7 @@ def bittime(clk: int, rate: int = 500_000, sample: float = 0.8) -> BitTime | Non
 
 
 def status_bytes(seq: int, st, fw_id: int, cfg: int, drives_c=None, state_c=None) -> bytes:
-    """What the C encoder makes of host/status.py Status `st` (its drives and state in the firmware's own enums)."""
+    """What the C encoder makes of host/machine.py Status `st` (its drives and state in the firmware's own enums)."""
     dr = drives_c if drives_c is not None else [DRIVE_C[d] for d in st.drives] or [DRIVE_C["off"]] * N
     state = state_c if state_c is not None else wire.STATES.index(st.state)
     out = C.create_string_buffer(wire.MAX_FRAME)
@@ -145,6 +145,12 @@ class AppC:
         buf = C.create_string_buffer(1 << 16)
         n = L.sa_up(self.h, buf, 1 << 16)
         return self.dec.feed(buf.raw[:n])
+
+    def up_bytes(self) -> bytes:
+        """The raw USB bytes the firmware wrote since the last call (what the PC's serial port would read)."""
+        buf = C.create_string_buffer(1 << 16)
+        n = L.sa_up(self.h, buf, 1 << 16)
+        return buf.raw[:n]
 
     def console(self) -> str:
         buf = C.create_string_buffer(4096)

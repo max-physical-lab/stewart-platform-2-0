@@ -1,4 +1,4 @@
-"""A recorded wall rally for the replay page (web/replay.html), host/record.py's format -> design/out/runs/tennis-rally.json.
+"""A recorded wall rally for the replay page (web/replay.html), host/record.py's format (hwc.run/1) -> design/out/runs/tennis-rally.json.
 
 One rally/trial.py run (the stage-1 setup, a nominal machine, `--seed`), sampled every 5 ms: the plate's pose, the
 host's setpoint, the joints (the machine's, and the setpoint's solved on the host: host/record.py setpoint_joints),
@@ -19,7 +19,9 @@ from balance import joints
 from balance.ball import BALLS
 from balance.plant import ASSETS
 from balance.wall import Wall
-from host.record import OUT, _rows, plate_top, setpoint_joints, write_index
+from hwc.run import write_index
+
+from host.record import OUT, _rows, plate_top, run_doc, setpoint_joints, write_run
 
 from .bench import AZ, D, H
 from .orbit import Setup
@@ -34,17 +36,15 @@ def record(hits: int = 12, seed: int = 1) -> dict:
     rig = json.loads((ASSETS / "rig.json").read_text())
     tilt = np.hypot(log["setpoint"][:, 3], log["setpoint"][:, 4])
     per = m.pop("per_hit")
-    rec = {"name": "tennis-rally", "label": f"tennis ball, wall rally ({m['hits']} hits, {m['end']})",
-           "case": {"wall": [D, AZ], "height": H, "seed": seed},
-           "metrics": {**m, "settle": None, "max_r": float(np.hypot(*log["truth"].T).max()), "peak_tilt": float(tilt.max()),
-                       "hop": 0.0, "lost": False, "per_hit": per},
-           "target": [0.0, 0.0], "ball": {"kind": "tennis", "radius": BALLS["tennis"].radius * 1e3},
-           "plate_top": plate_top(), "wall": {"distance": D, "azimuth": AZ, "height": H},
-           "t": np.round(log["t"], 5).tolist(), "pose": _rows(log["pose"]), "setpoint": _rows(log["setpoint"]),
-           "joints": joints.rounded(log["joints"]), "setpoint_joints": joints.rounded(setpoint_joints(rig, log["setpoint"])),
-           "ball_pos": _rows(log["ball"]), "ball_quat": _rows(log["quat"], 6), "truth": _rows(log["truth"]),
-           "est": [[None, None]] * len(log["t"]), "frames": []}
-    return rec
+    meta = {"case": {"wall": [D, AZ], "height": H, "seed": seed},
+            "metrics": {**m, "settle": None, "max_r": float(np.hypot(*log["truth"].T).max()), "peak_tilt": float(tilt.max()),
+                        "hop": 0.0, "lost": False, "per_hit": per},
+            "target": [0.0, 0.0], "ball": {"kind": "tennis", "radius": BALLS["tennis"].radius * 1e3},
+            "plate_top": plate_top(), "wall": {"distance": D, "azimuth": AZ, "height": H}, "frames": []}
+    return run_doc(rig, name="tennis-rally", label=f"tennis ball, wall rally ({m['hits']} hits, {m['end']})", t=np.round(log["t"], 5).tolist(),
+                   pose=_rows(log["pose"]), setpoint=_rows(log["setpoint"]), q=joints.rounded(log["joints"]),
+                   setpoint_joints=joints.rounded(setpoint_joints(rig, log["setpoint"])), ball_pos=_rows(log["ball"]),
+                   ball_quat=_rows(log["quat"], 6), truth=_rows(log["truth"]), est=[[None, None]] * len(log["t"]), meta=meta)
 
 
 def main() -> None:
@@ -54,9 +54,9 @@ def main() -> None:
     a = ap.parse_args()
     rec = record(a.hits, a.seed)
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "tennis-rally.json").write_text(json.dumps(rec))
+    write_run(OUT, rec)
     write_index(OUT)
-    print(f"tennis-rally: {len(rec['t'])} samples, {rec['metrics']['hits']} hits, {rec['metrics']['end']} -> {OUT}")
+    print(f"tennis-rally: {len(rec['t'])} samples, {rec['meta']['metrics']['hits']} hits, {rec['meta']['metrics']['end']} -> {OUT}")
 
 
 if __name__ == "__main__":

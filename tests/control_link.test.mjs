@@ -30,7 +30,7 @@ test('silence while the session runs drops the line and dials anew; before the h
     mock.timers.tick(30000); // the server builds the session before its hello: seconds, not a dead line
     assert.equal(downs.length, 0);
     a.say({ type: 'hello' });
-    for (let k = 0; k < 6; k++) { t += 500; mock.timers.tick(500); a.say({ type: 'frame', host: {}, sim: { paused: false } }); }
+    for (let k = 0; k < 6; k++) { t += 500; mock.timers.tick(500); a.say({ type: 'frame', host: {}, paused: false }); }
     assert.equal(downs.length, 0); // frames coming: alive
     t += 5000;
     mock.timers.tick(5000); // silent past SILENT_MS, never closed (the network is gone)
@@ -42,7 +42,7 @@ test('silence while the session runs drops the line and dials anew; before the h
     a.onclose?.(); // the dead one's close, late: not a second loss
     assert.equal(downs.length, 1);
     b.open();
-    b.say({ type: 'frame', host: {}, sim: { paused: true } }); // the frame a pause parks on: none until Resume
+    b.say({ type: 'frame', host: {}, paused: true }); // the frame a pause parks on: none until Resume
     t += 60000;
     mock.timers.tick(60000);
     assert.equal(downs.length, 1); // paused: silence is not a dead line
@@ -57,7 +57,7 @@ function visible() {
   document.hidden = false;
   globalThis.requestAnimationFrame = (cb) => raf.push(cb);
 }
-const burst = (s, n = 100) => { for (let i = 0; i < n; i++) s.say({ type: 'frame', w: i / 60, i, host: {}, sim: { paused: false } }); };
+const burst = (s, n = 100) => { for (let i = 0; i < n; i++) s.say({ type: 'frame', w: i / 60, i, host: {}, paused: false }); };
 
 test('a line that never was up says there is no host; one that was says it is reconnecting, on every failed redial', () => {
   mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });

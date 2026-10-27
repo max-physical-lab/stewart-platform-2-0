@@ -21,7 +21,7 @@ export const wayOut = (c) => (c.percent == null ? '' : `${c.percent} %`);
 
 function detail(f) {
   if (!f.sim) return `host ${f.host.mode}`;
-  return `simulated · real time ×${f.sim.rt.toFixed(2)}${f.sim.behind ? ' (this computer is behind)' : ''}`;
+  return `simulated · real time ×${f.rt.toFixed(2)}${f.sim.behind ? ' (this computer is behind)' : ''}`;
 }
 
 export function status(f, { mode, goal = null, target, settle }) {

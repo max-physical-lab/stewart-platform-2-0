@@ -151,7 +151,7 @@ COMPONENTS = (  # (name, path fragments of the functions it holds), first match
                         "host/returner.py", "returning/", "balance/control.py", "host/scripts.py", "host/host.py", "host/flight.py", "host/pitch.py")),
     ("safety/space", ("host/safety.py", "host/wallgate.py", "space/", "host/disturb.py", "host/response.py")),
     ("session (frames, commands)", ("host/report.py", "host/live.py", "host/commands.py", "host/clock.py",
-                                    "host/inbox.py", "host/certify.py", "json")),
+                                    "hwc/serve/inbox.py", "host/certify.py", "json")),
 )
 
 

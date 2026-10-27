@@ -51,9 +51,11 @@ CAP = 8.0  # deg: the most any Catch tilt asks (steer's conditional 8°)
 RES = 0.25  # deg: each cap to this (the cap search halves its interval: 0.01° costs ~5 more rounds near the walls)
 
 
-def ray(job: tuple[float, float]) -> tuple[list[list[float]], int]:
-    """(caps per d node per sector, corner checks) along the ray at height z toward az (deg)."""
-    z, az = job
+def ray(job: tuple) -> tuple[list[list[float]], int]:
+    """(caps per d node per sector, corner checks) along the ray at height z toward az (deg); job = (z, az[, cap]): `cap`
+    (default CAP) is catching/ceiling.py's higher table, the screen of what Catch's 8° costs (not the asset)."""
+    z, az, *rest = job
+    cap = rest[0] if rest else CAP
     space = Space()
     srv = space.srv.space
     assert srv.err is not None  # (the engine carries the operating error: twin/space.py)
@@ -68,7 +70,7 @@ def ray(job: tuple[float, float]) -> tuple[list[list[float]], int]:
         if r["stop"] is not None:
             break
         corners = _Corners(srv, r["pose"], np.zeros(3), P=P)
-        out.append([certify_sector(corners, srv.err, CAP, False,
+        out.append([certify_sector(corners, srv.err, cap, False,
                                    (2 * math.pi * k / SECTORS, 2 * math.pi * (k + 1) / SECTORS, 1), RES)["cap_certified"]
                     for k in range(SECTORS)])
         checks += corners.checks

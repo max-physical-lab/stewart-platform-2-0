@@ -63,7 +63,7 @@ def test_the_host_ticks_while_a_way_out_is_certified_then_the_move_runs_home(fal
     assert planned and planned[0]["to"] == 4 and s.target_by == 4
     f = drive(s, planned[0]["T"] + 0.3)
     assert f["host"]["certifying"] is None
-    assert np.abs(np.array(f["sim"]["world"]) - s.plant.home).max() < 0.05
+    assert np.abs(np.array(f["base"]["pose"]) - s.plant.home).max() < 0.05
 
 
 def test_stop_acts_at_once_and_cancels_the_way_out(fallen):
@@ -104,7 +104,7 @@ def test_a_new_mode_drops_the_way_out_at_once_and_runs_in_the_same_pass(fallen):
     drive(s, 3.0)  # into the space (the hand-over to the stream at the chunk's end: _power)
     _streamed(s, s.plant.home + [4, 0, 0, 0, 0, 0])
     f = drive(s, 3.0)
-    assert np.abs(np.array(f["sim"]["world"]) - (s.plant.home + [4, 0, 0, 0, 0, 0])).max() < 0.1
+    assert np.abs(np.array(f["base"]["pose"]) - (s.plant.home + [4, 0, 0, 0, 0, 0])).max() < 0.1
 
 
 def test_the_same_mode_again_does_not_cancel_its_way_in(fallen):
@@ -146,7 +146,7 @@ def test_a_paused_session_parks_its_walk_in_the_worker(rig_json):
     g = s.certifier.worker.gate
     try:
         assert g.is_set()
-        s.gate.pause(True)  # the user's Pause (host/gate.py): the worker holds at its walk's next sample
+        s.gate.pause(True)  # the user's Pause (hwc.serve.gate): the worker holds at its walk's next sample
         assert not g.is_set()
         s.gate.pause(False)
         assert g.is_set()

@@ -3,7 +3,7 @@
 // of the machine's frame, when nothing nearer is hit). Plus the planes a drag is read in and the plate's radius on the
 // screen (px: a drag's length is measured against it). Geometry only: the picks carry the press point P (world mm), the
 // plate point xy (mm) and a surface normal n.
-import { BATCHED } from '../../shared/batch.js';
+import { BATCHED } from 'hwc/shared/batch.js';
 
 export const RIM_FRAC = 0.82; // of the plate's radius: beyond it a press is a twist
 

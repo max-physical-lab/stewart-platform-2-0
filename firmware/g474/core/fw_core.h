@@ -70,6 +70,8 @@ typedef struct fw {
     fw_state state;
     char fault[FW_FAULT_LEN];
     bool has_fault, trip_only, relapse, braked;
+    bool unsafe;                       /* came up after a watchdog/software reset: the boot ends in fault (fw_unsafe_reset) */
+    char unsafe_why[FW_FAULT_LEN];
     fw_state clear_to;
     unsigned booted_mask;
     bool boot_sent, cal_valid, use_turns;
@@ -152,6 +154,7 @@ void fw_due_run(fw_t *f, const fw_due *d);
 void fw_fail(fw_t *f, const char *why, bool trip, bool hold_target);
 void fw_say(fw_t *f, const char *why);
 void fw_unsafe_reset(fw_t *f, const char *why);
+void fw_boot_finished(fw_t *f);
 void fw_slots(fw_t *f);
 void fw_legs_str(char *out, size_t n, unsigned mask); /* "[0, 1]" as Python prints a list of ints */
 double fw_amin(const fw_t *f);

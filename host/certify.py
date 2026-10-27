@@ -52,7 +52,7 @@ import numpy as np
 
 import time
 
-from .inbox import DRIVES, refusal
+from .policy import DRIVES, refusal
 from .worker import DEFAULT, CallFuture, Worker
 
 # what needs the motion space (host/live.py _apply): waits while a way out is certified
@@ -135,7 +135,7 @@ class Certifier:
         self.job: Job | None = None
         self.expired: list[tuple[CallFuture, float]] = []  # (future, restart after): walks cancelled, not stopped yet
         self.dropped: list = []  # cancelled jobs, their refusals not said yet (poll)
-        if gate is not None:  # the session parked (host/gate.py): its walk parks at its next sample
+        if gate is not None:  # the session parked (hwc.serve.gate): its walk parks at its next sample
             gate.listeners.append(self._follow)
 
     def _follow(self, open: bool) -> None:
@@ -264,7 +264,7 @@ def commands(live) -> None:
 
 def _moot(live, act: str) -> None:
     """A Stop or Release: the driving commands waiting in live.later are dropped and their pages
-    told, as those still in the inbox were (host/inbox.py put); the world's keep their turn."""
+    told, as those still in the inbox were (hwc.serve.inbox put); the world's keep their turn."""
     keep = deque()
     for page, msg in live.later:
         if msg.get("type") in DRIVES:

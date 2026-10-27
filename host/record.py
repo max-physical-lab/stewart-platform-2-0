@@ -4,22 +4,20 @@ the simulated machine (balance/scenarios.py), sampled for drawing.
     uv run python -m host.record [golf/flick …] [-o design/out/runs]   # default: every scenario × ball
     uv run python -m host.record tennis/rally --hits 36 [--seed 1]     # a wall rally (rally/record.py), run to 36 hits
 
-Each run is design/out/runs/<ball>-<scenario>.json:
-    name, label, case, metrics (balance/scenarios.py), target (mm),
-    ball: {kind, radius mm}, plate_top (mm above the platform center at
-    home: where the ball sits), t (s, 0 = the ball placed),
-    pose, setpoint ([x, y, z mm, roll, pitch, yaw deg]: the plate's true
-    pose, the host's setpoint), joints, setpoint_joints (6×6 rad
-    [leg][A, Rc, R1, Rr, R2, R3] each: the machine's, read off the MuJoCo state,
-    and the setpoint's, solved on the host (space/platform.py) along the run:
-    what the page draws, no IK there; continuous in time, so the page
-    interpolates them; 3 times the rest of a run's bytes: 143 → 566 kB),
-    ball_pos (world mm), ball_quat (w, x, y, z),
-    truth, est (the ball and the host's estimate of it, plate frame mm;
-    null before the filter has a frame),
-    frames: [exposure t, ready t, x, y] the host's reading of each frame
-    with the ball (plate frame mm)
-and index.json lists every run there: [{name, label}], newest first.
+Each run is design/out/runs/<ball>-<scenario>.json, an hwc.run/1 file (hwc/run.py; the replay page is hwc's, web/replay/):
+    schema, name, label, robot/robot_hash/scene (host/robotjson.py: the rig read as an hwc.robot/1 document), fps (200: a
+    sample every 5 ms), t (s, 0 = the ball placed),
+    q (the machine's joints, rad, read off the MuJoCo state: 36 per sample, leg-major [leg][A, Rc, R1, Rr, R2, R3], the wire's q),
+    base [{pose: [x, y, z mm, roll, pitch, yaw deg]}] (the plate's true pose),
+    extra (one entry per sample): setpoint (the host's setpoint pose), setpoint_joints (6×6 rad: the setpoint's, solved on the
+    host (space/platform.py) along the run, one IK branch tracked from the last, unwrapped in time: what the page draws for the
+    ghost, no IK there; the page interpolates them), ball_pos (world mm), ball_quat (w, x, y, z), truth, est (the ball and the
+    host's estimate of it, plate frame mm; null before the filter has a frame),
+    meta: case, metrics (balance/scenarios.py), target (mm), ball: {kind, radius mm}, plate_top (mm above the platform center
+    at home: where the ball sits), wall (a rally's), frames: [exposure t, ready t, x, y] the host's reading of each frame with
+    the ball (plate frame mm)
+and index.json lists every run there: [{name, label}], newest first. Files recorded before hwc.run/1 are refused by the page
+(record them again).
 """
 
 from __future__ import annotations
@@ -29,6 +27,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+from hwc import run as hwcrun
 
 from balance import joints
 from balance.ball import BALLS
@@ -36,6 +35,8 @@ from balance.control import ControlSpec
 from balance.plant import ASSETS, Plant
 from balance.scenarios import NAMED, run
 from space.platform import Platform
+
+from . import robotjson
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "design" / "out" / "runs"
@@ -46,6 +47,7 @@ LABELS = {
     "drop": "dropped from 30 mm, moving sideways",
     "level": "on a mis-leveled pose 0 (roll 1.5°, pitch −1°)",
 }
+FPS = 200  # a sample every 5 ms
 
 
 def _rows(a: np.ndarray, digits: int = 4) -> list:
@@ -69,25 +71,33 @@ def plate_top() -> float:
     return Plant(None).plate_top
 
 
+def run_doc(rig: dict, *, name: str, label: str, t, pose, setpoint, q, setpoint_joints, ball_pos, ball_quat, truth, est, meta: dict) -> dict:
+    """The hwc.run/1 document of one run: the machine's q (36 per sample, from the 6×6 of each) and base pose, this machine's own
+    per-sample arrays under `extra`, what is not per sample under `meta`. The arrays come in the digits the page draws them in."""
+    flat = [[x for leg in row for x in leg] for row in q]
+    return hwcrun.make(robotjson.robot_of(rig), name=name, label=label, fps=FPS, scene=robotjson.SCENE, t=t, q=flat,
+                       base=[{"pose": p} for p in pose], meta=meta,
+                       extra={"setpoint": setpoint, "setpoint_joints": setpoint_joints, "ball_pos": ball_pos,
+                              "ball_quat": ball_quat, "truth": truth, "est": est})
+
+
+def write_run(out: Path, rec: dict) -> None:
+    """<out>/<name>.json, checked against the rig's robot document (hwc.run.write: NaN and a mismatch are refused)."""
+    rig = json.loads((ASSETS / "rig.json").read_text())
+    hwcrun.write(out / f"{rec['name']}.json", rec, robotjson.robot_of(rig))
+
+
 def record(ball: str, name: str) -> dict:
     m, log = run(NAMED[name], ball, seed=1)
     frames = [[round(f.t - (log["t0"]), 5), round(f.ready - log["t0"], 5), *np.round(f.xy, 4).tolist()]
               for f in log["frames"] if f.xy is not None]
     rig = json.loads((ASSETS / "rig.json").read_text())
-    return {"name": f"{ball}-{name}", "label": f"{ball} ball, {LABELS[name]}", "case": NAMED[name],
-            "metrics": m, "target": list(ControlSpec().target),
-            "ball": {"kind": ball, "radius": BALLS[ball].radius * 1e3}, "plate_top": plate_top(),
-            "t": np.round(log["t"], 5).tolist(), "pose": _rows(log["pose"]), "setpoint": _rows(log["cmd"]),
-            "joints": joints.rounded(log["joints"]), "setpoint_joints": joints.rounded(setpoint_joints(rig, log["cmd"])),
-            "ball_pos": _rows(log["ball"]), "ball_quat": _rows(log["quat"], 6),
-            "truth": _rows(log["pos"]), "est": _rows(log["est_pos"]), "frames": frames}
-
-
-def write_index(out: Path) -> None:
-    runs = sorted((f for f in out.glob("*.json") if f.name != "index.json"),
-                  key=lambda f: f.stat().st_mtime, reverse=True)
-    index = [{"name": f.stem, "label": json.loads(f.read_text())["label"]} for f in runs]
-    (out / "index.json").write_text(json.dumps(index))
+    return run_doc(rig, name=f"{ball}-{name}", label=f"{ball} ball, {LABELS[name]}", t=np.round(log["t"], 5).tolist(),
+                   pose=_rows(log["pose"]), setpoint=_rows(log["cmd"]), q=joints.rounded(log["joints"]),
+                   setpoint_joints=joints.rounded(setpoint_joints(rig, log["cmd"])), ball_pos=_rows(log["ball"]),
+                   ball_quat=_rows(log["quat"], 6), truth=_rows(log["pos"]), est=_rows(log["est_pos"]),
+                   meta={"case": NAMED[name], "metrics": m, "target": list(ControlSpec().target),
+                         "ball": {"kind": ball, "radius": BALLS[ball].radius * 1e3}, "plate_top": plate_top(), "frames": frames})
 
 
 def main() -> None:
@@ -103,14 +113,14 @@ def main() -> None:
         if (ball, name) == ("tennis", "rally"):  # the wall rally (rally/record.py; not in the default list: ~30 s a 12 hits)
             from rally.record import record as rally
             rec = rally(args.hits, args.seed)
-            line = f"{rec['metrics']['hits']} hits, ended: {rec['metrics']['end']}"
+            line = f"{rec['meta']['metrics']['hits']} hits, ended: {rec['meta']['metrics']['end']}"
         else:
             rec = record(ball, name)
-            s = rec["metrics"]["settle"]
+            s = rec["meta"]["metrics"]["settle"]
             line = f"settle {'never' if s is None else f'{s:.2f} s'}"
-        (args.out / f"{rec['name']}.json").write_text(json.dumps(rec))
+        write_run(args.out, rec)
         print(f"{rec['name']:18} {len(rec['t'])} samples, {line}")
-    write_index(args.out)
+    hwcrun.write_index(args.out)
     print(f"-> {args.out}")
 
 

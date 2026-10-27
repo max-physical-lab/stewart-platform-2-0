@@ -2,7 +2,7 @@
 // bytes (web/shared/fetchbytes.js) and the host's build steps over the line (web/control/link.js).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { decodedTotal, fetchBytes, makeTally, parseJson } from '../web/shared/fetchbytes.js';
+import { decodedTotal, fetchBytes, makeTally, parseJson } from 'hwc/shared/fetchbytes.js';
 import { makeStartup } from '../web/control/startup.js';
 
 const STAGES = [['a', 'A', 1], ['b', 'B', 3]];

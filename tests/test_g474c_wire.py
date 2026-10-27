@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 from host import wire
-from host.status import Status
+from host.machine import Status
 from tests.g474c import applib as A
 
 NAN = math.nan

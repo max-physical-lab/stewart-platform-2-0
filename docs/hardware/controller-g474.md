@@ -111,8 +111,8 @@ RX ISR：依 ID 解碼 → SOF 時間戳（FDCAN 外部時間戳）→ 該顆 ti
 USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的時間戳（G474 自己的時鐘；另附送出時刻與 G474 對主機幀的最小偏移，主機以 NTP 的 (下行 − 上行)/2 對時：`host/clocksync.py`，audit A30a）；速率由主機用每顆自己的兩次讀數與時間戳估（A7；不另讀 0x32，省匯流排預算；host/machine.py `Status`）
 ```
 
-- **線上格式 = [`host/wire.py`](../../host/wire.py)**（COBS＋CRC16，TARGET／POWER／CONFIG 下行，STATUS／REPLY 上行；USB FS CDC，另有 USART2 文字 console：`A`／`X`／`S`／`E` 行，格式同 can-bridge）。**CONFIG（腿↔位址、方向、圈數）沒收到前不開機**：核心不輪詢、不致能；開機的主機原點用 CONFIG 的圈數。
 - PC 的幀斷了（USB 逾時）：F5 照送最後的目標（保持），逾時過久 → fault；不要讓 0x98 心跳跟著停。
+- **線上格式**（USB CDC 的位元組流）：`host/wire.py` 檔頭是規格，主機（`host/realmachine.py`）、模擬的 G474（`host/emulator.py`）與韌體（`firmware/g474`）共用同一份：COBS 分幀 + CRC-16；向下 TARGET（主機標籤 int64 µs + 6×float32 曲柄角）、POWER（enable/release/stop/clear，回 REPLY：拒絕的理由）、CONFIG（每腿 CAN 位址、方向、圈數：`host/calib.py`）；向上每個 F5 timer tick 一個 STATUS（序號、狀態、驅動狀態、fault 文字、韌體原始碼 hash、config CRC、`now`/`off`、六個讀數的時間戳與曲柄角）。PC 這邊斷線時的行為（`stop`，不 `release`）見 architecture.md「實機與模擬機」。
 
 - 讀取跟控制解耦（A7）；檔位：ACTIVE 800 Hz／SETTLED 50 Hz／IDLE 10 Hz F5 + 讀取（≥10 Hz 才餵得到 0x98 的 300 ms）。
 - 控制 task 不准 busy-wait（lesson E）。
@@ -133,7 +133,7 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 | 單顆無回應 | 未回請求 150 ms 逾時 ×3 | 視為 fault：其他腿保持；那顆有 0x98，300 ms 後自己停 |
 | 匯流排 bus-off | `PSR.BO` | §4 的恢復程序；如果是馬達端 bus-off → 該顆斷電重上 → 只對該顆重跑開機步驟 2–4（不必重開主控，A4 的根因是座標在主控、已由步驟 3 解決） |
 | 主控當機 | — | 六顆都有 0x98，300 ms 內硬停並保持致能 |
-| 主控非冷開機重啟（IWDG／軟體／lockup） | 開機時讀 RCC_CSR | 驅動器可能仍致能且在動 → 開機後直接進 **fault**（原因寫明）；開機找完原點後，使用者 Release（失能）再 Enable 才能動。看門狗 50 ms，只有 TIM2 ISR 的心跳前進時主迴圈才餵（ISR 或主迴圈任一卡死都會重啟） |
+| 主控非冷開機重啟（IWDG／軟體／lockup） | 開機時讀 RCC_CSR | 驅動器可能仍致能且在動 → 開機（等 CONFIG、找原點，期間狀態是 booting，CONFIG 才進得來）一結束就進 **fault**（原因寫明），不是 off；之後使用者 Release（失能）再 Enable 才能動。看門狗 50 ms，只有 TIM2 ISR 的心跳前進時主迴圈才餵（ISR 或主迴圈任一卡死都會重啟） |
 
 ## 7. 接線檢查（上電前）
 
@@ -171,6 +171,12 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 | 13 | 腿↔位址、符號、圈數（`host/calib.py`） | 用 `host/calib.py` 流程，逐腿小動，確認 q 的正方向與 CAD |
 | 14 | 讀取 100 Hz ＋ F5 的匯流排負載 | 分析儀量匯流排忙碌度，對 §3 的預算 |
 | 15 | 看門狗與主迴圈 | 確認 `heartbeat` 前進才餵；除錯暫停時 `__HAL_DBGMCU_FREEZE_IWDG` 有效 |
+
+**線上行為契約**（格式正本是 [`host/wire.py`](../../host/wire.py)，韌體與它逐位元組互比；USART2 另有文字 console：`A`／`X`／`S`／`E` 行，格式同 can-bridge）：
+- CONFIG（腿↔位址、方向、圈數）沒收到前不開機：核心不輪詢、不致能；開機原點用 CONFIG 的圈數。**只在 booting 或 off 接受（REPLY ok=1），其他狀態一律 ok=0**（含相同的內容）：通電時絕不重新對應。booting 中收到不同內容就重頭開機。
+- STATUS 固定 800 Hz（F5 timer 的每一 tick），任何狀態、任何 F5 檔位都一樣（USB 忙時丟 STATUS，不丟 REPLY）；檔位只管 CAN 上的 F5。
+- PC 靜默 250 ms（on 時）→ fault：各腿保持最後目標（0x98 心跳照送），**絕不 release、絕不自動 enable**；主機的 stop（F7 煞停並保持）在 on／enabling／fault／clearing 收，在 off／booting／stopped 拒絕（沒有在動的東西）。
+- CRC-16/CCITT-FALSE（poly 0x1021、init 0xFFFF、check 0x29B1）：C 與 Python 各驗 `"123456789"`。
 
 **與 Python 模型的已知差異**：Python 沒有 CONFIG 圈數與非冷開機；`fw_log` 的 64 位元十進位自己寫（newlib-nano 無 `%lld`）；`wire.py` 檔頭說 CONFIG 的 crc32 取 18 位元組，實際是 `seq` 之後的 24 位元組（`<6B6b6h`），兩端（Python 與 C）都用 24。
 

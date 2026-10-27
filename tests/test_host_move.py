@@ -21,7 +21,7 @@ def test_go_at_once_after_switching_to_move_runs_its_plan_not_a_step(rig_json):
     assert f["host"]["move"] is not None and 0.3 < f["host"]["move"]["progress"] < 0.7
     assert 5 < f["host"]["setpoint"][2] < 25  # mid-way up, not at home
     f = drive(s, T)
-    assert f["host"]["move"] is None and np.abs(np.array(f["sim"]["world"]) - s.plant.home).max() < 0.05
+    assert f["host"]["move"] is None and np.abs(np.array(f["base"]["pose"]) - s.plant.home).max() < 0.05
 
 
 def test_go_while_a_move_runs_is_refused_and_the_move_goes_on(rig_json):
@@ -32,6 +32,6 @@ def test_go_while_a_move_runs_is_refused_and_the_move_goes_on(rig_json):
     with pytest.raises(ValueError, match="still moving"):
         s._apply({"type": "move", "target": (s.plant.home + [5, 0, 0, 0, 0, 0]).tolist(), "speed": 1})
     f = drive(s, 2.0)
-    assert np.abs(np.array(f["sim"]["world"]) - s.plant.home).max() < 0.05
+    assert np.abs(np.array(f["base"]["pose"]) - s.plant.home).max() < 0.05
     s._apply({"type": "move", "target": s.plant.home.tolist(), "speed": 1})  # Go again there: nothing to do
     assert s.motion.plan is not None and s.motion.plan.T == 0

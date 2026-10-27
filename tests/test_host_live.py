@@ -9,8 +9,11 @@ import pytest
 from aiohttp import WSCloseCode, WSMsgType
 from aiohttp.test_utils import TestClient, TestServer
 
+from hwc import run as hwcrun
+
 from host.live import Live
-from host.record import write_index
+from host import robotjson
+from host.record import write_run
 from host.server import make_app
 from tests.session import Logged, drive
 
@@ -27,10 +30,10 @@ def test_a_streamed_target_is_reached(live):
     live._apply({"type": "mode", "mode": "stream"})
     live._apply({"type": "stream", "pose": [10, 0, 5, 0, 3, 0]})
     f = drive(live, 0.6)
-    assert set(f) == {"type", "w", "host", "sim"}  # w: sent at (web/control/playout.js)
+    assert set(f) == {"type", "t", "w", "q", "base", "mode", "paused", "k", "rt", "host", "sim"}  # hwc/1 on top; w: sent at (web/control/playout.js)
     assert np.allclose(f["host"]["setpoint"], [10, 0, 5, 0, 3, 0], atol=1e-3)
-    assert np.abs(np.subtract(f["sim"]["world"], f["host"]["setpoint"])).max() < 0.05
-    assert np.abs(np.subtract(f["host"]["pose"], f["sim"]["world"])).max() < 0.05  # encoders + FK
+    assert np.abs(np.subtract(f["base"]["pose"], f["host"]["setpoint"])).max() < 0.05
+    assert np.abs(np.subtract(f["host"]["pose"], f["base"]["pose"])).max() < 0.05  # encoders + FK
 
 
 def test_switching_stream_and_move_keeps_the_motion_going(live):
@@ -94,7 +97,7 @@ def test_a_script_goes_home_first_then_runs(live):
 def test_a_cold_machine_lies_off_until_enabled_and_falls_back_when_released(rig_json):
     s = Live(rig_json, lambda m: None, seed=0)
     f = drive(s, 0.05)
-    assert f["host"]["power"]["state"] == "off" and f["sim"]["world"][2] < -15  # on its stops
+    assert f["host"]["power"]["state"] == "off" and f["base"]["pose"][2] < -15  # on its stops
     with pytest.raises(ValueError, match="off: Enable"):
         s._apply({"type": "mode", "mode": "stream"})
     s._apply({"type": "power", "action": "enable"})
@@ -102,14 +105,14 @@ def test_a_cold_machine_lies_off_until_enabled_and_falls_back_when_released(rig_
     assert f["host"]["power"] == {"state": "on", "drives": ["on"] * 6, "fault": None, "clearable": False} and f["host"]["mode"] == "idle"
     s._apply({"type": "mode", "mode": "move"})
     s._apply({"type": "move", "target": [0] * 6, "speed": 1})
-    assert abs(drive(s, 1.5)["sim"]["world"][2]) < 0.05  # home
+    assert abs(drive(s, 1.5)["base"]["pose"][2]) < 0.05  # home
     s._apply({"type": "power", "action": "stop"})
     f = drive(s, 0.2)
     assert f["host"]["power"]["state"] == "stopped" and f["host"]["mode"] == "idle"
     s._apply({"type": "power", "action": "release"})
     f = drive(s, 1.0)
-    assert f["host"]["power"]["state"] == "off" and f["sim"]["world"][2] < -15  # fell back
-    assert abs(f["host"]["pose"][2] - f["sim"]["world"][2]) < 0.1  # the host's encoders follow it down
+    assert f["host"]["power"]["state"] == "off" and f["base"]["pose"][2] < -15  # fell back
+    assert abs(f["host"]["pose"][2] - f["base"]["pose"][2]) < 0.1  # the host's encoders follow it down
     with pytest.raises(ValueError, match="not while off"):
         s._apply({"type": "power", "action": "release"})
 
@@ -137,14 +140,15 @@ def test_the_server_serves_pages_and_a_live_session():
     asyncio.run(go())
 
 
-def test_a_recorded_run_has_what_the_replay_page_draws(tmp_path, golf_offset_run):
-    rec = golf_offset_run  # host.record.record('golf', 'offset'): tests/conftest.py
+def test_a_recorded_run_has_what_the_replay_page_draws(tmp_path, golf_offset_run, rig_json):
+    rec = golf_offset_run  # host.record.record('golf', 'offset'): tests/conftest.py (hwc.run/1)
     n = len(rec["t"])
-    assert n > 100 and all(len(rec[k]) == n for k in ("pose", "setpoint", "ball_pos", "ball_quat", "truth", "est"))
-    assert rec["metrics"]["settle"] is not None and rec["frames"] and rec["t"][0] >= 0
-    assert all(0 <= f[0] < f[1] for f in rec["frames"])  # exposure after the release, ready after it
-    (tmp_path / "golf-offset.json").write_text(json.dumps(rec))
-    write_index(tmp_path)
+    assert hwcrun.check(rec, robotjson.robot_of(rig_json)) == []  # one entry per sample in q, base and every extra array
+    assert n > 100 and all(len(rec["extra"][k]) == n for k in ("setpoint", "ball_pos", "ball_quat", "truth", "est"))
+    assert rec["meta"]["metrics"]["settle"] is not None and rec["meta"]["frames"] and rec["t"][0] >= 0
+    assert all(0 <= f[0] < f[1] for f in rec["meta"]["frames"])  # exposure after the release, ready after it
+    write_run(tmp_path, rec)
+    hwcrun.write_index(tmp_path)
     assert json.loads((tmp_path / "index.json").read_text())[0]["name"] == "golf-offset"
 
 

@@ -18,11 +18,22 @@ static const char *const ACTION[] = {"enable", "release", "stop", "clear"};
 #define ALL ((1u << FW_N) - 1)
 
 /* a power-up that is not a power cycle (watchdog, software, lockup): the drives may still be enabled and moving, so the
- * machine comes up in fault; Release (after the boot has found the origins) disables them, then Enable as usual */
+ * machine ends its boot in fault, not off: the state stays booting until then (a CONFIG is taken only while booting or
+ * off, and the host must be able to send it); Release disables the drives, then Enable as usual */
 void fw_unsafe_reset(fw_t *f, const char *why) {
+    f->unsafe = true;
+    snprintf(f->unsafe_why, sizeof f->unsafe_why, "%s", why);
+}
+
+void fw_boot_finished(fw_t *f) { /* every drive has its origin */
+    if (f->state != FW_BOOTING) return; /* a fault meanwhile stays one */
+    if (!f->unsafe) {
+        f->state = FW_OFF;
+        return;
+    }
     f->state = FW_FAULT;
     f->has_fault = false;
-    fw_say(f, why);
+    fw_say(f, f->unsafe_why);
     f->trip_only = false;
 }
 
