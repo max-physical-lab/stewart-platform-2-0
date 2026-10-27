@@ -45,7 +45,8 @@ def test_open_sends_the_calibrations_config_and_waits_for_a_status_that_holds_it
         assert fake.cfg == calib.config().crc == m.expect
         st = m.status()
         assert st.state == "off" and st.fault is None and m.fw == 0xF00D
-        assert [e["kind"] for e in m.log.events()][:3] == ["connect", "config", "firmware"]
+        kinds = [e["kind"] for e in m.log.events()]
+        assert kinds[0] == "connect" and kinds.index("firmware") < kinds.index("config") < kinds.index("up")  # (the config only after a STATUS)
     finally:
         m.close()
 
@@ -73,7 +74,7 @@ def test_send_writes_a_target_with_the_hosts_tag_and_power_is_answered_or_refuse
         fake.refuse["release"] = "release: the platform is moving (stop, let it come to rest)"
         with pytest.raises(ValueError, match="platform is moving"):
             m.power("release")
-        with pytest.raises(ValueError, match="enable, release, stop or clear"):
+        with pytest.raises(ValueError, match="one of enable, release, stop, clear, reboot"):
             m.power("explode")
         with pytest.raises(ValueError, match="not a pose"):
             m.send(np.array([np.nan] * 6))  # never NaN to a powered machine

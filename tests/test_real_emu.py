@@ -68,6 +68,8 @@ def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold
 
 def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_not_a_crash(booted):
     s = booted
+    assert s.wait("stopped", 30)  # (found on at connect: the host stopped it and does not resume by itself)
+    s.power("enable")  # the operator's: from the brake, holding where it stands
     assert s.wait("on", 30)
     s.set_mode("balance")  # a certified way home, then Balance (no ball: it levels the plate about home)
     with s.runner.lock:
@@ -118,3 +120,49 @@ def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_
     s.clock.sleep(1.0)
     assert s.runner.ticks > ticks + 20 and s.runner.failed is None
     assert s.machine.log.events("reconnect_failed")
+
+
+def test_config_under_power_is_refused_end_to_end_and_a_deaf_g474_is_caught():
+    """A powered machine (the emulator booted: on, holding the plant's config) is never re-configured by a host whose calibration
+    changed: refused, nothing sent. The same machine under the right calibration is found on, stopped, never resumed; and with its
+    USB receive hung (SIGUSR2) the host sees the TARGETs go unapplied (STATUS.tgt), reports a fault, and refuses to enable."""
+    import dataclasses
+
+    from host.calib import IDENTITY
+    from host.emulator import launch
+    from host.linkio import Clock, EventLog, LinkError, SerialTransport
+    from host.realmachine import RealMachine
+    emu = launch(booted=True, seed=5, timescale=SCALE)
+    try:
+        clock = Clock(SCALE)
+        turned = dataclasses.replace(IDENTITY, turns=(0, 1, 0, 0, 0, 0))
+        with pytest.raises(LinkError, match="not changed under power"):
+            RealMachine(lambda: SerialTransport(emu.device), turned, clock, EventLog(clock=clock), link_timeout=0.4).open()
+        log = EventLog(clock=clock)
+        m = RealMachine(lambda: SerialTransport(emu.device), IDENTITY, clock, log, link_timeout=0.4).open()
+        try:
+            end = clock.now() + 20
+            while m.status().state != "stopped" and clock.now() < end:
+                clock.sleep(0.05)
+            assert m.status().state == "stopped" and log.events("stop")[0]["why"].startswith("found on")
+            m.power("enable")  # the operator's
+            while m.status().state != "on" and clock.now() < end:
+                clock.sleep(0.05)
+            assert m.status().state == "on"
+            os.kill(emu.proc.pid, signal.SIGUSR2)  # deaf: STATUS goes on, nothing is heard
+            q = m.status().q.copy()
+            while not log.events("deaf") and clock.now() < end:
+                m.send(q, clock.now())
+                clock.sleep(1 / 800)
+            assert log.events("deaf"), log.events()[-6:]
+            while m.lost is None and clock.now() < end:
+                clock.sleep(0.01)
+            st = m.status()
+            assert st.state == "fault" and st.fault and "hears nothing" in st.fault
+            with pytest.raises(LinkError):
+                m.power("enable")
+            assert log.events("power")[-1]["action"] != "release"
+        finally:
+            m.close()
+    finally:
+        emu.close()

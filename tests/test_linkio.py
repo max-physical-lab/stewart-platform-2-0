@@ -3,6 +3,7 @@
 import os
 import time
 import tty
+from typing import cast
 
 import numpy as np
 import pytest
@@ -72,7 +73,7 @@ def test_the_raw_log_keeps_every_frame_both_ways_rotates_and_replays(tmp_path):
     got = [(t, d, m) for t, d, m in replay(tmp_path / "link.jsonl.raw")]
     assert got[-1][1] == UP and isinstance(got[-1][2], wire.Reply)
     downs = [m for _, d, m in got if d == DOWN]
-    assert 0 < len(downs) < 120 and downs[-1].tag == pytest.approx(msgs[-1].tag, abs=1e-9)  # the newest frames are all there, oldest rotated away
+    assert 0 < len(downs) < 120 and cast(wire.Target, downs[-1]).tag == pytest.approx(msgs[-1].tag, abs=1e-9)  # the newest frames are all there, oldest rotated away
     raw = list(read_raw(tmp_path / "link.jsonl.raw"))
     assert [t for t, _, _ in raw] == sorted(t for t, _, _ in raw)
 
@@ -89,3 +90,44 @@ def test_a_restarted_log_appends_new_segments_and_a_cut_record_is_skipped(tmp_pa
     seg = segments(tmp_path / "r")[-1]
     seg.write_bytes(seg.read_bytes() + b"\x00" * 5)  # a header cut mid-record by a crash
     assert [x for _, _, x in read_raw(tmp_path / "r")] == [b"one", b"two"]
+
+
+def test_a_pty_that_says_ready_and_then_would_block_is_not_a_closed_pipe(monkeypatch):
+    """EAGAIN after select said ready (a pty does it under load): a read is 'nothing yet', a write waits within its timeout, and only
+    a write that stays blocked is link trouble."""
+    r, w = os.pipe()
+    tp = FdTransport(w, own=False, write_timeout=0.05)
+    rd = FdTransport(r, own=False)
+    real_read, real_write = os.read, os.write
+    n = {"read": 0, "write": 0}
+
+    def read(fd, size):
+        n["read"] += 1
+        if n["read"] == 1:
+            raise BlockingIOError(11, "Resource temporarily unavailable")
+        return real_read(fd, size)
+
+    def write(fd, data):
+        n["write"] += 1
+        if n["write"] <= 2:
+            raise BlockingIOError(11, "Resource temporarily unavailable")
+        return real_write(fd, data)
+    try:
+        os.write(w, b"hi")
+        monkeypatch.setattr(os, "read", read)
+        monkeypatch.setattr(os, "write", write)
+        assert rd.read(0.1) == b"" and rd.read(0.1) == b"hi"  # (not LinkClosed)
+        tp.write(b"abc")  # two EAGAINs, then through
+        assert n["write"] == 3 and real_read(r, 16) == b"abc"
+        monkeypatch.setattr(os, "write", lambda fd, data: (_ for _ in ()).throw(BlockingIOError(11, "again")))
+        t0 = time.monotonic()
+        with pytest.raises(LinkClosed, match="write stuck"):
+            tp.write(b"abc")  # blocked for good: link trouble after the timeout, not an exception of another kind
+        assert 0.04 < time.monotonic() - t0 < 0.5
+        drop = FdTransport(w, own=False, drop_when_full=True)
+        with pytest.raises(LinkClosed, match="full"):
+            drop.write(b"abc")
+    finally:
+        monkeypatch.undo()
+        os.close(r)
+        os.close(w)
