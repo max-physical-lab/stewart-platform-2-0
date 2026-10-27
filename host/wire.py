@@ -3,13 +3,17 @@
 host/usb.py's simulated link carries Python objects (a crank-angle row and its host tag down, a
 host/machine.py Status up) with its latency, losses and jitter; this module is those same two payloads
 as bytes, for a real byte stream (a CDC serial port, or the pty of host/emulator.py). The host side
-(host/realmachine.py), the emulated G474 (host/emulator.py) and the firmware (firmware/g474) are the
-three users; the format is only here.
+(host/realmachine.py), the emulated G474 (host/emulator.py) and the C firmware (`firmware/g474`, written on branch
+claude/fw-g474: it is on main once merged) are the three users; the format is only here. tests/fixtures/wire_frames.json
+holds one golden frame (hex, and the fields it encodes) per message type: a C implementation tests against the same
+vectors (tests/test_wire_golden_frames.py is the Python side).
 
 Framing: COBS (consistent-overhead byte stuffing) so 0x00 never appears inside a frame and ends it: a
 reader that joins a stream mid-frame, or sees a corrupted one, is back in step at the next 0x00.
 A frame is  COBS(type u8, payload, crc16 u16)  0x00,  all little-endian, crc16 = CRC-16/CCITT-FALSE
-(poly 0x1021, init 0xFFFF) over type + payload. At most MAX_FRAME bytes before COBS; a longer or
+(poly 0x1021, init 0xFFFF, no reflection, no final xor; check value 0x29B1 for b"123456789") over type + payload.
+COBS is the canonical one (a run of 254 non-zero bytes is 0xFF + the 254 bytes, with no extra 0x01 after it when the
+data ends there). At most MAX_FRAME bytes before COBS; a longer or
 corrupt frame is dropped and counted (`Decoder.bad`), never half-parsed.
 
 Down (PC -> G474), one TARGET every host tick (800 Hz):
@@ -18,6 +22,11 @@ Down (PC -> G474), one TARGET every host tick (800 Hz):
   0x03 CONFIG  seq u16, addr 6 x u8, sign 6 x i8, turns 6 x i16               -> REPLY
                (host/calib.py: CAN address of each leg, which way +q turns it, the homing turn count;
                the G474 applies it and reports crc32 of the 18 bytes after `seq` in every STATUS: `cfg`)
+               CONFIG RULE: the G474 answers CONFIG ok=0 (text: why) unless its state is `off` or `booting`, and then
+               changes nothing. A map changed under powered drives would move a crank by a turn (22.5 deg) or turn a
+               leg the wrong way on the next TARGET. The host therefore waits for the first STATUS, and sends CONFIG
+               only to an `off`/`booting` G474 that reports another `cfg`; to a powered one reporting another `cfg`
+               it refuses to connect (the operator stops and releases it, or power-cycles it).
 Up (G474 -> PC), one STATUS every F5 timer tick (800 Hz) whether or not the PC talks:
   0x81 STATUS  seq u16 (counts, wraps: a gap is a lost frame), state u8 (STATES), flags u8 (bit 0 clearable),
                fw u32 (the firmware's source hash: lessons-from-1.0 E), cfg u32, now i64 µs and off i64 µs
@@ -25,6 +34,9 @@ Up (G474 -> PC), one STATUS every F5 timer tick (800 Hz) whether or not the PC t
                t 6 x i64 µs (each drive's last read, G474 time), q 6 x f32 (crank rad), drives 6 x u8
                (DRIVES), fault: u8 length + UTF-8 (≤ 200 bytes)
   0x82 REPLY   seq u16 (of the POWER or CONFIG), ok u8, text u8 length + UTF-8 (a refusal's reason)
+STATUS is a FIXED 800 Hz in every state and every scheduling tier (controller-g474.md §5: the ACTIVE/SETTLED/IDLE
+tiers govern only the CAN F5 traffic to the motors): the host reads 50 ms (40 reports) of STATUS silence as a lost link.
+The PC's silence is the G474's to watch: no valid frame from the PC for 250 ms while `on` -> fault, the drives hold.
 Times are integer microseconds (int64: the G474's TIM2 extended in software, the host's monotonic clock);
 NONE_US stands for "none yet" (Status NaN). Angles are float32 (NaN: the drive is not read yet).
 """
@@ -34,6 +46,7 @@ from __future__ import annotations
 import math
 import struct
 import zlib
+from binascii import crc_hqx
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -99,17 +112,14 @@ class Reply:
 
 # ---- framing ----
 def crc16(data: bytes) -> int:
-    crc = 0xFFFF
-    for b in data:
-        crc ^= b << 8
-        for _ in range(8):
-            crc = ((crc << 1) ^ 0x1021) & 0xFFFF if crc & 0x8000 else (crc << 1) & 0xFFFF
-    return crc
+    """CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF); binascii's CRC-CCITT is exactly it, in C (0x29B1 on b"123456789")."""
+    return crc_hqx(data, 0xFFFF)
 
 
 def cobs_encode(data: bytes) -> bytes:
-    out, block, start = bytearray(), bytearray(), 1
+    out, block, start, full = bytearray(), bytearray(), 1, False
     for b in data:
+        full = False
         if b == 0:
             out.append(start)
             out += block
@@ -122,9 +132,10 @@ def cobs_encode(data: bytes) -> bytes:
                 out.append(start)
                 out += block
                 block.clear()
-                start = 1
-    out.append(start)
-    out += block
+                start, full = 1, True
+    if not full:  # (data that ends on a full run has no short block after it: the canonical COBS, as a C encoder writes it)
+        out.append(start)
+        out += block
     return bytes(out)
 
 
@@ -175,13 +186,16 @@ def config_crc(addr, sign, turns) -> int:
 def encode(msg) -> bytes:
     try:
         return _encode(msg)
-    except struct.error as e:
+    except (struct.error, OverflowError) as e:
         raise WireError(f"{type(msg).__name__}: a field out of range ({e})") from e
 
 
 def _encode(msg) -> bytes:
     if isinstance(msg, Target):
-        return frame(T_TARGET, struct.pack("<q6f", _us(msg.tag), *np.asarray(msg.q, float)))
+        q = np.asarray(msg.q, float)
+        if q.shape != (N,) or not np.isfinite(q).all():
+            raise WireError(f"target: six finite crank angles, not {q.tolist()}")  # (a NaN or inf never goes down to a drive)
+        return frame(T_TARGET, struct.pack("<q6f", _us(msg.tag), *q))
     if isinstance(msg, PowerCmd):
         if msg.action not in ACTIONS:
             raise WireError(f"power {msg.action!r}: one of {ACTIONS}")
