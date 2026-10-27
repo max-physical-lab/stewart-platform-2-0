@@ -1,0 +1,98 @@
+/* Six scripted SERVO42Ds for the C unit tests of the boot and the power states: they answer what the core asks
+ * (settings reads and writes, 0x3A/0x3E/0x31/0x35, F3 F7 0x92 0x3D), with the registers of tests/g474c/settings.py's
+ * factory drive, and can be told to refuse a write, to stay mute or to wake up enabled (the co-simulation has the
+ * real Drive models; this is for the cases only C can reach). Identity wiring: address leg + 1, bus leg / 2. */
+#ifndef UT_DRIVE_H
+#define UT_DRIVE_H
+#include <string.h>
+
+#include "ut_world.h"
+
+typedef struct {
+    uint8_t reg[256][3][8];  /* a written setting: [code][sub + 1][bytes] (sub -1: none) */
+    int len[256][3];         /* its length, 0: never written */
+    int refuse;              /* a write of this code is answered with status 0 (0: none) */
+    bool mute, enabled, tripped;
+    int64_t pos, abs;        /* 0x31, 0x35 counts */
+    int sent[256];           /* frames of this first byte seen, by code */
+    int writes;              /* settings written */
+    int nack;                /* ack-mode replies it would have sent unasked (never in this scripted model) */
+} udrive;
+
+typedef struct { udrive d[FW_N]; int done; } ubus;
+
+static inline void ud_reply(uw *w, int leg, const uint8_t *p, int n) {
+    fw_frame r;
+    can42d_make(&r, (uint8_t)(leg + 1), p, (uint8_t)n);
+    fw_can_rx(&w->f, w->now, leg, r.d, r.dlc, w->now);
+}
+
+static inline void ud_store(udrive *d, int code, int sub, const uint8_t *v, int n) {
+    memcpy(d->reg[code][sub + 1], v, (size_t)n);
+    d->len[code][sub + 1] = n;
+}
+
+/* one frame the core sent, answered */
+static inline void ud_serve(uw *w, ubus *b, const fw_frame *fr) {
+    int leg = fr->id - 1;
+    udrive *d = &b->d[leg];
+    uint8_t code = fr->d[0];
+    d->sent[code]++;
+    if (d->mute) return;
+    uint8_t p[8];
+    int64_t v;
+    switch (code) {
+    case 0x00: { /* read a setting: [00 code sub?] */
+        int rc = fr->d[1], sub = fr->dlc == 4 ? fr->d[2] : -1;
+        p[0] = (uint8_t)rc;
+        if (d->len[rc][sub + 1]) {
+            memcpy(p + 1, d->reg[rc][sub + 1], 7);
+            ud_reply(w, leg, p, 1 + d->len[rc][sub + 1]);
+        } else if (rc == 0x9D) { /* the factory's: stall guard off */
+            memset(p + 1, 0, 5);
+            ud_reply(w, leg, p, 6);
+        } else {
+            p[1] = p[2] = 0xFF; /* not set / unsupported */
+            ud_reply(w, leg, p, 3);
+        }
+        break;
+    }
+    case 0x3A: case 0x3E: p[0] = code; p[1] = code == 0x3A ? d->enabled : d->tripped; ud_reply(w, leg, p, 2); break;
+    case 0x31: case 0x35:
+        v = code == 0x31 ? d->pos : d->abs;
+        p[0] = code;
+        for (int i = 0; i < 6; i++) p[1 + i] = (uint8_t)(v >> (8 * (5 - i)));
+        ud_reply(w, leg, p, 7);
+        break;
+    case 0x40: p[0] = 0x40; p[1] = 1; p[2] = 2; p[3] = 3; ud_reply(w, leg, p, 4); break;
+    case 0x8C: case 0x82: case 0x83: case 0x95: case 0x4A: case 0x96: case 0x9D: case 0x98: case 0x01: {
+        bool ok = d->refuse != code;
+        if (ok) {
+            d->writes++;
+            if (code == 0x96) ud_store(d, 0x96, fr->d[1], fr->d + 2, 4);
+            else if (code == 0x8C) ud_store(d, code, -1, fr->d + 1, 2);
+            else if (code == 0x82 || code == 0x4A) ud_store(d, code, -1, fr->d + 1, 1);
+            else if (code == 0x83) ud_store(d, code, -1, fr->d + 1, 2);
+            else if (code == 0x95) ud_store(d, code, -1, fr->d + 1, 3);
+            else if (code == 0x9D) ud_store(d, code, -1, fr->d + 1, 5); /* on, time hi lo, err hi lo */
+            else if (code == 0x98) ud_store(d, code, -1, fr->d + 1, 4);
+        }
+        p[0] = code;
+        if (code == 0x01) { p[1] = fr->d[1]; p[2] = ok; ud_reply(w, leg, p, 3); }
+        else { p[1] = code == 0x83 && ok ? 2 : ok; ud_reply(w, leg, p, 2); }
+        break;
+    }
+    case 0xF3: d->enabled = fr->d[1] != 0; break;
+    case 0xF7: case 0x92: case 0x3D: case 0xF5: break;
+    default: break;
+    }
+}
+
+/* the core run to `until`, every frame it sends answered at once (the next 0.1 ms step) */
+static inline void ud_run(uw *w, ubus *b, double until) {
+    for (; w->now < until; w->now += 1e-4) {
+        fw_run(&w->f, w->now);
+        while (b->done < w->n) ud_serve(w, b, &w->fr[b->done++]);
+    }
+}
+#endif

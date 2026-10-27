@@ -33,7 +33,7 @@ typedef struct {
     double tim_period, tim_phase; /* the F5 timer on the G474's clock */
     double isr_margin; /* dispatch ISR latency allowance (the Python's plant step, 0.1 ms) */
     double sign[FW_N]; /* +1 / -1 per leg: mirrored legs (controller-g474 §0; sim: all +1) */
-    bool boot_full;    /* the boot also writes the unmodeled settings (controller-g474 §6 step 2) */
+    bool hardened;     /* the real build's safety layer (controller-g474 §6, §8): the full provisioning boot with the drive's enable state read first, target validation, fresh-read checks. false = host/firmware.py exactly (the parity runs) */
     uint32_t fw_id;    /* the source hash baked in (lessons E) */
 } fw_cfg_t;
 

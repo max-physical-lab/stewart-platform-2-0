@@ -110,8 +110,8 @@ class AppC:
     """fw_app over flat calls: bytes from the PC in, bytes to the PC and CAN frames out."""
 
     def __init__(self, now: float, reset: int = 0, fw_id: int = 0xC0DE, ratio=16.0, rpm=3000, acc=0, read_hz=100.0, pattern=5,
-                 tim=(1 / 800, 0.0), isr_margin=1e-4, boot_full=False):
-        c = (C.c_double * 10)(ratio, rpm, acc, read_hz, pattern, tim[0], tim[1], isr_margin, float(boot_full), fw_id)
+                 tim=(1 / 800, 0.0), isr_margin=1e-4, hardened=False):
+        c = (C.c_double * 10)(ratio, rpm, acc, read_hz, pattern, tim[0], tim[1], isr_margin, float(hardened), fw_id)
         self.h = L.sa_new(c, now, reset)
         self.up = bytearray()
         self.dec = wire.Decoder()

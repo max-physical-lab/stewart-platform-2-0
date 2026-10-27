@@ -21,14 +21,14 @@ static void port_tx(void *ctx, int bus, const fw_frame *fr) {
 
 static void port_report(void *ctx) { ((sl_fw *)ctx)->reports++; }
 
-/* cfg: ratio, rpm, acc, read_hz, pattern, tim_period, tim_phase, isr_margin, boot_full, sign[6] */
+/* cfg: ratio, rpm, acc, read_hz, pattern, tim_period, tim_phase, isr_margin, hardened, sign[6] */
 sl_fw *sl_fw_new(const double *c, double now) {
     sl_fw *s = calloc(1, sizeof *s);
     s->ring = calloc(SL_RING, sizeof(sl_out));
     fw_cfg_t cfg;
     fw_cfg_default(&cfg);
     cfg.ratio = c[0]; cfg.rpm = (int)c[1]; cfg.acc = (int)c[2]; cfg.read_hz = c[3]; cfg.pattern = (int)c[4];
-    cfg.tim_period = c[5]; cfg.tim_phase = c[6]; cfg.isr_margin = c[7]; cfg.boot_full = c[8] != 0;
+    cfg.tim_period = c[5]; cfg.tim_phase = c[6]; cfg.isr_margin = c[7]; cfg.hardened = c[8] != 0;
     for (int i = 0; i < FW_N; i++) cfg.sign[i] = c[9 + i];
     fw_port p = {s, port_tx, port_report, NULL};
     fw_init(&s->fw, &cfg, &p, now);

@@ -5,9 +5,11 @@
  *   silence  0x98 (written every boot: not kept);
  *   origin   0x35 single-turn angle -> the motor angle at the landing pose (the turn from the
  *            calibration's landing window) -> 0x92 there: the drive's origin. Then off once every drive has one.
- * With cfg.boot_full the other settings of step 2 come first (version, 0x8C, 0x82, 0x83, 0x96, 0x95), each read
- * back and written only if it differs, and 0x4A / 0x01 after: the Python model leaves them out (their frames
- * cost bus and tick time only), so the parity runs do too. */
+ * The real build (cfg.hardened, the default) provisions every drive first: the version, then 0x8C (ack mode off:
+ * a drive in the factory's ack mode answers each F5 with frames nobody asked for), 0x82, 0x83, 0x96, 0x95, each
+ * read back and written only if it differs, and 0x4A / 0x01 after the stall and silence settings. Every write's
+ * answer is checked: a refused one is a fault, never a machine that runs on settings it does not have. The Python
+ * model leaves all of it out (its drives are in the state the boot wants), so the parity runs do too. */
 #include <stdio.h>
 #include <string.h>
 
@@ -30,8 +32,13 @@ static const cfgstep CFG[] = {
     [B_AUTO] = {0x01, -1, 0, {0}, 4, {0x01, 0x31, 0, 0}}, /* written blind: 0x31 auto-report off */
 };
 
-static int nsteps(const fw_t *f) { return f->cfg.boot_full ? (int)sizeof FULL : (int)sizeof SHORT; }
-static int step_of(const fw_t *f, int i) { return (f->cfg.boot_full ? FULL : SHORT)[f->leg[i].boot]; }
+static int nsteps(const fw_t *f) { return f->cfg.hardened ? (int)sizeof FULL : (int)sizeof SHORT; }
+static int step_of(const fw_t *f, int i) { return (f->cfg.hardened ? FULL : SHORT)[f->leg[i].boot]; }
+static int step_index(const fw_t *f, int step) { /* where `step` sits in the boot this core runs */
+    for (int k = 0; k < nsteps(f); k++)
+        if ((f->cfg.hardened ? FULL : SHORT)[k] == step) return k;
+    return 0;
+}
 
 static void boot_step(fw_t *f, int i) {
     fw_leg *l = &f->leg[i];
@@ -69,7 +76,7 @@ void fw_boot_retry(fw_t *f, int i) {
     bool stall = step_of(f, i) == B_STALL;
     if (isnan(l->asked) && (stall || l->boot_wr)) {
         l->boot_wr = false;
-        if (stall) l->boot = f->cfg.boot_full ? 7 : 0; /* back to its read: B_STALLQ */
+        if (stall) l->boot = step_index(f, B_STALLQ); /* back to its read */
         l->rewrites++;
         if (l->rewrites >= FW_REWRITES) {
             char s[96];
@@ -120,7 +127,13 @@ void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
                     ((r->body[3] << 8) | r->body[4]) == FW_STALL_ERR;
         next_step(f, i, 1 + same);
     } else if (kind == RQ_STALL_WR || kind == RQ_SILENCE) {
-        next_step(f, i, 1);
+        if (r->val == 1) {
+            next_step(f, i, 1);
+        } else { /* 0x9D / 0x98 answer 1 = done; anything else, the drive is not guarding the machine */
+            char m[96];
+            snprintf(m, sizeof m, "leg %d: setting 0x%02X refused (status %d)", i, kind == RQ_STALL_WR ? 0x9D : 0x98, (int)r->val);
+            fw_fail(f, m, false, false);
+        }
     } else if (kind == RQ_ORIGIN) {
         double a = (double)(((r->val % FW_ABS_AXIS) + FW_ABS_AXIS) % FW_ABS_AXIS) / (FW_ABS_AXIS / FW_TWO_PI);
         origin(f, i, a, tr);
@@ -136,7 +149,8 @@ void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
         }
     } else if (kind == RQ_CFGW) {
         l->boot_wr = false;
-        if (s == B_AUTO || r->val == 1 || r->val == 2) { /* 2: 0x83 saved nowhere */
+        /* 2: 0x83 saved nowhere; 0x01 (auto-report) answers [01, code, status] */
+        if (s == B_AUTO ? (r->dlc >= 4 && r->body[1] == 1) : (r->val == 1 || r->val == 2)) {
             next_step(f, i, 1);
         } else {
             char m[96];

@@ -65,7 +65,7 @@
 #define FW_STALL_TIME 10
 #define FW_SILENCE_MS 300
 #define FW_REWRITES 3
-/* the boot's other settings (controller-g474 §6 step 2; cfg.boot_full only), the bench's values (servo42d-model) */
+/* the boot's other settings (controller-g474 §6 step 2; cfg.hardened only), the bench's values (servo42d-model) */
 #define FW_CURRENT_MA 3000 /* 0x83, SR_vFOC 3 A, the no-save form */
 #define FW_KP 1024         /* 0x96 vFOC [Kp, Ki, Kd, Kv] = [1024, 0, 0, 0] (lessons B) */
 /* the F5 frame: 16384 absAxis counts a motor turn (g474-delivery §4.3) */

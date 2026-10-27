@@ -15,7 +15,7 @@ void fw_cfg_default(fw_cfg_t *c) {
     c->tim_phase = 0.0;
     c->isr_margin = 0.1e-3;
     for (int i = 0; i < FW_N; i++) c->sign[i] = 1.0;
-    c->boot_full = false;
+    c->hardened = true; /* the real build: the safety layer on (the parity tests, which compare with the unhardened Python model, turn it off) */
     c->fw_id = 0;
 }
 
