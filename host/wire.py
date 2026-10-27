@@ -21,7 +21,7 @@ Down (PC -> G474), one TARGET every host tick (800 Hz):
   0x02 POWER   seq u16, action u8 (ACTIONS: enable release stop clear)        -> REPLY
   0x03 CONFIG  seq u16, addr 6 x u8, sign 6 x i8, turns 6 x i16               -> REPLY
                (host/calib.py: CAN address of each leg, which way +q turns it, the homing turn count;
-               the G474 applies it and reports crc32 of the 18 bytes after `seq` in every STATUS: `cfg`)
+               the G474 applies it and reports crc32 of the 24 bytes after `seq` (<6B6b6h) in every STATUS: `cfg`)
                CONFIG RULE: the G474 answers CONFIG ok=0 (text: why) unless its state is `off` or `booting`, and then
                changes nothing. A map changed under powered drives would move a crank by a turn (22.5 deg) or turn a
                leg the wrong way on the next TARGET. The host therefore waits for the first STATUS, and sends CONFIG
@@ -32,7 +32,11 @@ Up (G474 -> PC), one STATUS every F5 timer tick (800 Hz) whether or not the PC t
                fw u32 (the firmware's source hash: lessons-from-1.0 E), cfg u32, now i64 µs and off i64 µs
                (host/machine.py Status.now, .off: the G474's clock and its least offset of the host's tags),
                t 6 x i64 µs (each drive's last read, G474 time), q 6 x f32 (crank rad), drives 6 x u8
-               (DRIVES), fault: u8 length + UTF-8 (≤ 200 bytes)
+               (DRIVES), tgt u16, ack u16, fault: u8 length + UTF-8 (≤ 200 bytes)
+               tgt: how many TARGET frames the G474 has applied (a valid frame it took into its trajectory), mod 65536.
+               ack: the seq of the last POWER or CONFIG it processed (answered or refused). They are the host's proof
+               that it is heard: TARGETs sent but `tgt` standing still, or a command whose `ack` never arrives, is a deaf
+               G474 (USB receive hung) whatever its STATUS otherwise says. The fixed fields come first, the text last.
   0x82 REPLY   seq u16 (of the POWER or CONFIG), ok u8, text u8 length + UTF-8 (a refusal's reason)
 STATUS is a FIXED 800 Hz in every state and every scheduling tier (controller-g474.md §5: the ACTIVE/SETTLED/IDLE
 tiers govern only the CAN F5 traffic to the motors): the host reads 50 ms (40 reports) of STATUS silence as a lost link.
@@ -101,6 +105,8 @@ class StatusMsg:
     status: "Status"
     fw: int = 0
     cfg: int = 0
+    tgt: int = 0  # TARGET frames the G474 has applied (mod 2**16)
+    ack: int = 0  # seq of the last POWER/CONFIG it processed
 
 
 @dataclass(frozen=True)
@@ -209,7 +215,7 @@ def _encode(msg) -> bytes:
             raise WireError(f"status: state {st.state!r} / drives {st.drives!r} not on the wire")
         drives = [DRIVES.index(d) for d in st.drives] or [DRIVES.index("off")] * N
         head = struct.pack("<HBBIIqq", msg.seq, STATES.index(st.state), flags, msg.fw, msg.cfg, _us(st.now), _us(st.off))
-        body = struct.pack("<6q6f6B", *(_us(t) for t in st.t), *np.asarray(st.q, float), *drives)
+        body = struct.pack("<6q6f6BHH", *(_us(t) for t in st.t), *np.asarray(st.q, float), *drives, msg.tgt, msg.ack)
         return frame(T_STATUS, head + body + _text(st.fault))
     if isinstance(msg, Reply):
         return frame(T_REPLY, struct.pack("<HB", msg.seq, 1 if msg.ok else 0) + _text(msg.text))
@@ -245,15 +251,15 @@ def _decode(kind: int, p: bytes):
         return ConfigCmd(seq, tuple(rest[:6]), tuple(rest[6:12]), tuple(rest[12:]))
     if kind == T_STATUS:
         seq, state, flags, fw, cfg, now, off = struct.unpack("<HBBIIqq", p[:28])
-        vals = struct.unpack("<6q6f6B", p[28:28 + 78])
-        text, end = _read_text(p, 28 + 78)
-        if end != len(p) or state >= len(STATES) or max(vals[12:]) >= len(DRIVES):
+        vals = struct.unpack("<6q6f6BHH", p[28:28 + 82])
+        text, end = _read_text(p, 28 + 82)
+        if end != len(p) or state >= len(STATES) or max(vals[12:18]) >= len(DRIVES):
             raise WireError("status fields out of range")
         from .machine import Status  # noqa: PLC0415 — the host's Status (the simulator's modules load with it): only a decoder of STATUS needs it
 
         st = Status(np.array([_s(t) for t in vals[:6]]), np.array(vals[6:12], float), STATES[state],
-                    tuple(DRIVES[d] for d in vals[12:]), text or None, bool(flags & 1), _s(now), _s(off))
-        return StatusMsg(seq, st, fw, cfg)
+                    tuple(DRIVES[d] for d in vals[12:18]), text or None, bool(flags & 1), _s(now), _s(off))
+        return StatusMsg(seq, st, fw, cfg, vals[18], vals[19])
     if kind == T_REPLY:
         seq, ok = struct.unpack("<HB", p[:3])
         text, end = _read_text(p, 3)

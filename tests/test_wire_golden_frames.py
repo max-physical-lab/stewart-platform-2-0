@@ -62,7 +62,7 @@ def _msg(f: dict):
     st = Status(np.array([_nan(None if t is None else t * 1e-6) for t in f["t_us"]]), np.array([_nan(x) for x in f["q"]]), f["state"],
                 tuple(f["drives"]), f["fault"], f["clearable"], _nan(None if f["now_us"] is None else f["now_us"] * 1e-6),
                 _nan(None if f["off_us"] is None else f["off_us"] * 1e-6))
-    return wire.StatusMsg(f["seq"], st, f["fw"], f["cfg"])
+    return wire.StatusMsg(f["seq"], st, f["fw"], f["cfg"], f["tgt"], f["ack"])
 
 
 @pytest.mark.parametrize("case", GOLD["frames"], ids=lambda c: c["name"])
@@ -76,6 +76,7 @@ def test_each_message_type_encodes_to_its_golden_frame_and_decodes_back(case):
         assert got.crc == case["fields"]["crc32"]
     if case["fields"]["type"] == "status":
         assert got.status.state == case["fields"]["state"] and got.seq == case["fields"]["seq"]
+        assert (got.tgt, got.ack) == (case["fields"]["tgt"], case["fields"]["ack"])
     assert {c["fields"]["type"] for c in GOLD["frames"]} == {"target", "power", "config", "reply", "status"}
 
 
