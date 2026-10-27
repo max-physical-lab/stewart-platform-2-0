@@ -359,4 +359,6 @@
 | 403 | ![](403-hwc-p3-control-balance.jpg) | 同一頁切到 Balance（hello.modes 的註冊表驅動模式列；經認證的路徑回 home）：frames 持續進來（SIM 條「max 3.1×」來自 frame 的 rtMax/k，tracking/drives 持續更新），Pitcher 卡（hello.sim）出現。 |
 | 404 | ![](404-hwc-p4-replay-golf-flick.jpg) | hwc 第 4 階段（run／replay 在 hwc，錄製檔為 hwc.run/1）後，`uv run python -m host.server 8741` 的 `/replay.html?run=golf-flick`（新格式檔）：`startReplay` 開檔、傳輸卡、軌道相機；機台（真實姿態，由 `q`＋`base.pose` 經樹狀 FK 畫）、半透明 ghost（`extra.setpoint_joints`）、球、plot 與讀數都在，t 0.517 s。 |
 | 405 | ![](405-hwc-p4-replay-old-format-refused.jpg) | 同頁開一個第 4 階段之前錄的舊格式檔（`?run=old-golf-flick`，沒有 `schema`）：拒播並說明——"schema" is missing (it has joints, pose, setpoint: recorded before hwc.run/1) … Record the run again: uv run python -m host.record；選單裡該項灰掉。 |
-| 406 | ![](406-hwc-p4-replay-rally-wall.jpg) | 對牆回合（`host.record tennis/rally --hits 6`，`meta.wall`）：牆面在，Rally 讀數（6 hits · ended: cap）與 plot 的六個週期；t 0.522 s。 |
+| 406 | ![](406-hwc-p4-replay-rally-wall.jpg) | 對牆回合（`host.record tennis/rally --hits 6`，`meta.wall`）：牆面在，Rally 讀數（6 hits · ended: cap）與 plot 的六個週期；t 0.522 s。球不在畫面內：高 770 mm，在視野上方，見 407／408。 |
+| 407 | ![](407-hwc-p4-rally-ball-branch-zoomed-out.jpg) | 406 的球是不是 P4 的退步？`claude/hwc-p4` 的 `replay.html?run=tennis-rally`，t 0.300 s（球高 411 mm），預設視角看不到球；滾輪拉遠後球（黃綠色網球）出現在畫面上緣。 |
+| 408 | ![](408-hwc-p4-rally-ball-main-da1c1608-zoomed-out.jpg) | 對照：origin/main da1c1608（舊頁面、舊格式檔，同一個 rally 的資料）同一幀同一操作：預設視角同樣沒有球，拉遠後同樣出現——不是退步，舊頁面本來就如此（rally 的球在機台上方飛向牆）。兩邊讀數逐字相同（ball 29.6 mm from target、tilt 7.4°）。 |
