@@ -2469,6 +2469,7 @@ dependencies = [
     { name = "numpy" },
     { name = "opencv-python-headless" },
     { name = "psutil" },
+    { name = "pyserial" },
     { name = "scipy" },
 ]
 
@@ -2506,6 +2507,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=2.5.4" },
     { name = "opencv-python-headless", specifier = ">=5.0.0.93" },
     { name = "psutil", specifier = ">=7.2.2" },
+    { name = "pyserial", specifier = ">=3.5" },
     { name = "scipy", specifier = ">=1.18.1" },
 ]
 

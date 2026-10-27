@@ -1,0 +1,124 @@
+"""The real machine's calibration file: what the host must know before it drives hardware.
+
+One JSON file, written by the bring-up flow (docs/bringup.md §1-2; the orchestrator, ident/), read here.
+The host refuses to start the real machine without it (host/machsel.py): a wrong leg map or sign drives
+the wrong leg or the right one the wrong way, and a wrong turn count swings a crank 22.5° (§1.1).
+
+    {"version": 1,
+     "legmap": [1, 2, 3, 4, 5, 6],        # legmap[i]: the CAN address (1-6) of leg i      (§1: ident/legmap.py)
+     "sign":   [1, -1, 1, -1, 1, -1],     # sign[i]: +1 if +q (crank rad, web/kin) turns leg i's motor forward, else -1
+     "turns":  [0, 0, 0, 0, 0, 0],        # turns[i]: the whole crank turns (2π/N each) leg i's boot residue is off (§1.1: ident/turns.py)
+     "zero":   [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],   # zero[i]: leg i's encoder zero error, crank rad (§2: ident/homing.py -> Host.cal)
+     "meta":   {...}}                     # optional: who/when/how it was measured; anything, never read
+
+`legmap`, `sign` and `turns` go to the G474 in a CONFIG frame at every connect (host/wire.py: the firmware
+applies them; it reports the CRC it holds, and the host refuses to drive a G474 that holds another); `zero`
+is the host's own (Host.cal). Where it lives: SP2_CALIBRATION, else design/out/calibration.json.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+from .wire import ConfigCmd
+
+N = 6
+VERSION = 1
+PATH = Path(__file__).resolve().parent.parent / "design" / "out" / "calibration.json"
+MAX_TURNS = 40  # |turns| beyond this is not a crank (the full space spans -6.2..+3.8 turns of 22.5°)
+MAX_ZERO = 0.2  # rad: a zero error beyond 11° of crank is a wrong turn, not a zero (§1.1: half a turn is 11.25°)
+FIELDS = {  # field -> (the bring-up step that makes it)
+    "legmap": "docs/bringup.md §1 (CAN address <-> leg: ident/legmap.py, signed off by the user against the wiring)",
+    "sign": "docs/bringup.md §1 (which way +q turns each leg: ident/legmap.py)",
+    "turns": "docs/bringup.md §1.1 (which motor turn each crank is on: ident/turns.py)",
+    "zero": "docs/bringup.md §2 (the encoders' zero error: ident/homing.py, ident/calibrate.py)",
+}
+
+
+class CalibrationError(ValueError):
+    """A calibration that is missing or does not validate; the message names the bring-up step to run."""
+
+
+@dataclass(frozen=True)
+class Calib:
+    legmap: tuple
+    sign: tuple
+    turns: tuple
+    zero: tuple
+    meta: dict = field(default_factory=dict)
+
+    def config(self, seq: int = 0) -> ConfigCmd:
+        return ConfigCmd(seq, self.legmap, self.sign, self.turns)
+
+    @property
+    def zero_error(self) -> np.ndarray:
+        return np.array(self.zero, float)
+
+    def to_json(self) -> dict:
+        return {"version": VERSION, "legmap": list(self.legmap), "sign": list(self.sign), "turns": list(self.turns),
+                "zero": list(self.zero), "meta": self.meta}
+
+
+IDENTITY = Calib(tuple(range(1, N + 1)), (1,) * N, (0,) * N, (0.0,) * N, {"note": "the emulator's wiring (identity)"})
+
+
+def validate(raw) -> Calib:
+    """The calibration in `raw` (a parsed JSON value), or CalibrationError naming what is wrong and the step that fixes it."""
+    if not isinstance(raw, dict):
+        raise CalibrationError(f"a calibration is a JSON object, not {type(raw).__name__}")
+    if raw.get("version") != VERSION:
+        raise CalibrationError(f"version {raw.get('version')!r}: this host reads version {VERSION}")
+    for name, step in FIELDS.items():
+        v = raw.get(name)
+        if not isinstance(v, list) or len(v) != N:
+            raise CalibrationError(f"{name}: want a list of {N} (one per leg), got {v!r}. Made by {step}")
+    legmap, sign, turns, zero = (raw[k] for k in ("legmap", "sign", "turns", "zero"))
+    if any(type(a) is not int for a in legmap) or sorted(legmap) != list(range(1, N + 1)):
+        raise CalibrationError(f"legmap {legmap!r}: want each CAN address 1-{N} once (a permutation). Made by {FIELDS['legmap']}")
+    if any(s not in (1, -1) or type(s) is not int for s in sign):
+        raise CalibrationError(f"sign {sign!r}: want +1 or -1 per leg. Made by {FIELDS['sign']}")
+    if any(type(k) is not int or abs(k) > MAX_TURNS for k in turns):
+        raise CalibrationError(f"turns {turns!r}: want whole numbers within ±{MAX_TURNS}. Made by {FIELDS['turns']}")
+    if any(isinstance(z, bool) or not isinstance(z, (int, float)) or not math.isfinite(z) or abs(z) > MAX_ZERO for z in zero):
+        raise CalibrationError(f"zero {zero!r}: want finite crank rad within ±{MAX_ZERO} (a larger one is a wrong turn count). "
+                               f"Made by {FIELDS['zero']}")
+    meta = raw.get("meta", {})
+    if not isinstance(meta, dict):
+        raise CalibrationError("meta: want an object (or leave it out)")
+    return Calib(tuple(legmap), tuple(sign), tuple(turns), tuple(float(z) for z in zero), meta)
+
+
+def default_path() -> Path:
+    return Path(os.environ.get("SP2_CALIBRATION") or PATH)
+
+
+def load(path: str | Path | None = None) -> Calib:
+    """The calibration at `path` (default: default_path()); CalibrationError if there is none or it does not validate."""
+    path = Path(path) if path else default_path()
+    if not path.is_file():
+        steps = "\n".join(f"  - {k}: {v}" for k, v in FIELDS.items())
+        raise CalibrationError(f"no calibration at {path}. The real machine is not driven without one: run the bring-up flow "
+                               f"that writes it (its steps, in order):\n{steps}")
+    try:
+        raw = json.loads(path.read_text())
+    except (OSError, ValueError) as e:
+        raise CalibrationError(f"{path}: cannot be read ({e})") from e
+    try:
+        return validate(raw)
+    except CalibrationError as e:
+        raise CalibrationError(f"{path}: {e}") from e
+
+
+def save(calib: Calib, path: str | Path | None = None) -> Path:
+    """Write `calib` (validated first); for the bring-up flow and tests."""
+    path = Path(path) if path else default_path()
+    validate(calib.to_json())
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(calib.to_json(), indent=1) + "\n")
+    return path
