@@ -7,6 +7,7 @@ from __future__ import annotations
 import math
 import random
 import struct
+from typing import cast
 import zlib
 
 import numpy as np
@@ -152,7 +153,7 @@ def test_cobs_is_the_fixtures_and_still_reads_the_old_254_run(case):
 def test_each_golden_frame_is_what_c_encodes_or_decodes(case):
     f, raw = case["fields"], bytes.fromhex(case["hex"])
     if f["type"] == "status":
-        assert A.status_bytes(f["seq"], _msg(f).status, f["fw"], f["cfg"], f["tgt"], f["ack"]) == raw
+        assert A.status_bytes(f["seq"], cast(wire.StatusMsg, _msg(f)).status, f["fw"], f["cfg"], f["tgt"], f["ack"]) == raw
     elif f["type"] == "reply":
         assert A.reply_bytes(f["seq"], f["ok"], f["text"]) == raw
     else:
