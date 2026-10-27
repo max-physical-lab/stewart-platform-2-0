@@ -96,7 +96,60 @@ static void the_unhardened_boot_is_the_pythons(void) {
     CHECK(w.f.state == FW_OFF);
 }
 
+static bool last_f5(int leg, int *rpm, int *acc, int32_t *counts) {
+    for (int k = w.n - 1; k >= 0; k--)
+        if (w.fr[k].id == leg + 1 && w.fr[k].d[0] == 0xF5) {
+            *rpm = (w.fr[k].d[1] << 8) | w.fr[k].d[2];
+            *acc = w.fr[k].d[3];
+            *counts = (int32_t)(((uint32_t)w.fr[k].d[4] << 16 | (uint32_t)w.fr[k].d[5] << 8 | w.fr[k].d[6]) << 8) >> 8;
+            return true;
+        }
+    return false;
+}
+
+/* B2: the drive's own 0x3A decides, not a reset flag: an enabled drive is adopted (nothing written, no 0x92), held
+ * where it stands with a slow F5, its q relative (qok 0), the rest of the machine booted, and the boot ends in fault */
+static void an_enabled_drive_is_adopted_and_held_not_written_or_zeroed(void) {
+    memset(&b, 0, sizeof b);
+    b.d[2].enabled = true;
+    b.d[2].pos = 12345;
+    start(true);
+    ud_run(&w, &b, 1.0);
+    CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, "legs [2]: enabled at power-up") != NULL && w.f.booted_mask == 63);
+    CHECK(w.f.adopted_mask == 4 && w.f.qok_mask == 0x3B);
+    CHECK(b.d[2].writes == 1 && b.d[2].sent[0x92] == 0 && b.d[2].sent[0x9D] == 0 && b.d[2].sent[0x8C] == 0 && b.d[2].sent[0x98] == 1);
+    for (int i = 0; i < FW_N; i++)
+        if (i != 2) CHECK(b.d[i].writes == 10 && b.d[i].sent[0x92] == 1 && b.d[i].sent[0xF5] == 0); /* the rest is provisioned, left disabled */
+    int rpm, acc;
+    int32_t counts;
+    CHECK(last_f5(2, &rpm, &acc, &counts) && rpm == FW_ADOPT_RPM && acc == FW_ADOPT_ACC && counts == 12345); /* held where it was read */
+    fw_status_t st;
+    fw_status(&w.f, w.now, &st);
+    CHECK(st.qok == 0x3B && isfinite(st.q[2]) && fabs(st.q[2] - 12345 * (FW_TWO_PI / FW_ABS_AXIS) / 16) < 1e-9);
+    CHECK(!fw_power(&w.f, w.now, FW_POWER_ENABLE)); /* faults refuse, and so would an off machine with no crank angle for leg 2 */
+}
+
+static void the_reset_cause_decides_nothing_all_disabled_boots_to_off(void) {
+    memset(&b, 0, sizeof b);
+    start(true);
+    ud_run(&w, &b, 1.0);
+    CHECK(w.f.state == FW_OFF && w.f.adopted_mask == 0 && w.f.qok_mask == 63);
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE));
+}
+
+static void an_enabled_drive_that_stays_silent_still_faults_the_boot(void) {
+    memset(&b, 0, sizeof b);
+    b.d[1].enabled = true;
+    b.d[1].mute = true;
+    start(true);
+    ud_run(&w, &b, 2.0);
+    CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, "no reply") != NULL);
+}
+
 void ut_boot(void) {
+    an_enabled_drive_is_adopted_and_held_not_written_or_zeroed();
+    the_reset_cause_decides_nothing_all_disabled_boots_to_off();
+    an_enabled_drive_that_stays_silent_still_faults_the_boot();
     a_fresh_drive_is_provisioned_in_order();
     a_provisioned_drive_is_not_written();
     a_refused_write_is_a_fault_naming_it();

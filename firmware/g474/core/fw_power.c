@@ -17,23 +17,22 @@ static const char *const STATE[] = {"booting", "off", "enabling", "on", "stopped
 static const char *const ACTION[] = {"enable", "release", "stop", "clear", "reboot"};
 #define ALL ((1u << FW_N) - 1)
 
-/* a power-up that is not a power cycle (watchdog, software, lockup): the drives may still be enabled and moving, so the
- * machine ends its boot in fault, not off: the state stays booting until then (a CONFIG is taken only while booting or
- * off, and the host must be able to send it); Release disables the drives, then Enable as usual */
-void fw_unsafe_reset(fw_t *f, const char *why) {
-    f->unsafe = true;
-    snprintf(f->unsafe_why, sizeof f->unsafe_why, "%s", why);
-}
-
-void fw_boot_finished(fw_t *f) { /* every drive has its origin */
+/* every drive is done booting (an origin found, or the drive adopted: it was enabled at power-up). Off, unless some drive
+ * was enabled: the G474 was reset under a running machine, which may still be moving, so the boot ends in fault, the
+ * adopted drives held where they stand (the state stays booting until now: a CONFIG is taken only while booting or off,
+ * and the host must be able to send it); their q is relative to that pose, qok 0 */
+void fw_boot_finished(fw_t *f) {
     if (f->state != FW_BOOTING) return; /* a fault meanwhile stays one */
-    if (!f->unsafe) {
+    if (!f->adopted_mask) {
         f->state = FW_OFF;
         return;
     }
+    char m[FW_FAULT_LEN], l[24];
+    fw_legs_str(l, sizeof l, f->adopted_mask);
+    snprintf(m, sizeof m, "legs %s: enabled at power-up (0x3A = 1), held where they stand; q is relative to that pose (qok 0): lower slowly, then Release", l);
     f->state = FW_FAULT;
     f->has_fault = false;
-    fw_say(f, f->unsafe_why);
+    fw_say(f, m);
     f->trip_only = false;
 }
 
@@ -115,6 +114,7 @@ bool fw_power(fw_t *f, double now, int action) {
     f->err[0] = 0;
     if (action == FW_POWER_ENABLE && (s == FW_OFF || s == FW_STOPPED)) {
         if (!at_rest(f, "enable")) return false;
+        if (f->qok_mask != ALL) return refuse(f, "enable: legs", ALL & ~f->qok_mask, "have no crank angle (the machine came up running): CONFIG again with the platform on its landing");
         if (tripped) return refuse(f, "enable: legs", tripped, "are tripped (0x3E): Clear first");
         if (s == FW_OFF) {
             for (int i = 0; i < FW_N; i++) {

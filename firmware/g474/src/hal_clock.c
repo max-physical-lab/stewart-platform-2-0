@@ -46,14 +46,15 @@ void hal_clock_init(void) {
     HAL_RCCEx_CRSConfig(&crs);
 }
 
-/* why the chip came up (read once, then cleared). A watchdog, software or low-power-violation reset is not a power
- * cycle: the drives may be enabled and moving (fw_app.h). A power-on, brown-out or NRST reset is not unsafe: the
- * drives lost their supply or were never told anything. */
+/* why the chip came up (read once, then cleared); the console logs it, nothing decides on it (fw_app.h: the boot asks
+ * each drive 0x3A, because the drives keep their power through every reset but a power-on). LPWRRSTF is the
+ * low-power reset (an illegal entry to Stop/Standby/Shutdown with the option bytes set against it), not a CPU lockup:
+ * a lockup is a hard fault that runs into the watchdog. */
 fw_reset hal_reset_cause(void) {
     uint32_t csr = RCC->CSR;
     __HAL_RCC_CLEAR_RESET_FLAGS();
     if (csr & (RCC_CSR_IWDGRSTF | RCC_CSR_WWDGRSTF)) return FW_RESET_WATCHDOG;
     if (csr & RCC_CSR_SFTRSTF) return FW_RESET_SOFTWARE;
-    if (csr & RCC_CSR_LPWRRSTF) return FW_RESET_LOCKUP;
+    if (csr & RCC_CSR_LPWRRSTF) return FW_RESET_LOWPOWER;
     return (csr & RCC_CSR_PINRSTF) ? FW_RESET_PIN : FW_RESET_POWER;
 }

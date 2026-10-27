@@ -47,7 +47,10 @@ void fw_tx_done(fw_t *f, int bus, double t_end) {
 
 void fw_f5(fw_t *f, int leg, double x) {
     fw_frame fr;
-    if (can42d_f5(&fr, f->addr[leg], (uint16_t)f->cfg.rpm, (uint8_t)f->cfg.acc, (int32_t)can42d_quant(x))) f->f5_clipped++;
+    bool slow = f->leg[leg].adopted; /* a drive found running at power-up: held gently, never jumped */
+    if (can42d_f5(&fr, f->addr[leg], (uint16_t)(slow ? FW_ADOPT_RPM : f->cfg.rpm), (uint8_t)(slow ? FW_ADOPT_ACC : f->cfg.acc),
+                  (int32_t)can42d_quant(x)))
+        f->f5_clipped++;
     f->f5_sent++;
     fw_tx(f, leg, &fr);
     f->f5_t = f->now;
@@ -181,7 +184,7 @@ static void lock(fw_t *f, double t) {
 
 /* the sends due at t: on the F5 timer the drives not locked, then each bus's slot frames due */
 void fw_sends(fw_t *f, double t) {
-    bool sending = f->state == FW_ON || (f->state == FW_FAULT && !f->braked);
+    bool sending = f->state == FW_ON || (f->state == FW_FAULT && !f->braked) || (f->state == FW_BOOTING && f->adopted_mask);
     if (!sending) { /* an E-stop's F7 stands at once: no slot frame after it */
         for (int i = 0; i < FW_N; i++) {
             f->leg[i].slot_t = f->leg[i].send_at = INFINITY;

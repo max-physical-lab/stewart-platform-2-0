@@ -15,6 +15,7 @@ from host import wire
 from host.calib import Calib
 from tests.conftest import cold_clocks
 from tests.g474c.appworld import AppAdapter
+from tests.g474c.settings import SettingsWorld
 from tests.g474c.world import CWorld
 from tests.test_g474c_cosim import run
 
@@ -44,13 +45,13 @@ def test_estop_a_stall_trip_and_a_mute_drive_over_bytes():
 LEGMAP, SIGN = (3, 1, 2, 4, 6, 5), (1, -1, 1, -1, -1, 1)
 
 
-def machine(seed=7, legmap=LEGMAP, sign=SIGN, reset=0):
+def machine(seed=7, legmap=LEGMAP, sign=SIGN, reset=0, hardened=False):
     """A cold machine lying at `land` (crank rad per leg, several turns off zero) with encoder offsets `abs0`, a CWorld
     wired as `legmap`; the app has no CONFIG yet. Returns (world, adapter, calib) with the turn counts the host would send."""
     rng = np.random.default_rng(seed)
     abs0, land = rng.uniform(-0.4, 0.4, 6), rng.uniform(-0.9, 0.5, 6)  # motor rad of encoder offset; crank rad
-    ad = AppAdapter(0.0, reset=reset)
-    w = CWorld(abs0, None, np.array(sign) * 16 * land, cold_clocks(seed), fw=ad, addr=legmap)
+    ad = AppAdapter(0.0, reset=reset, hardened=hardened)
+    w = (SettingsWorld if hardened else CWorld)(abs0, None, np.array(sign) * 16 * land, cold_clocks(seed), fw=ad, addr=legmap)
     want = land + np.array(sign) * abs0 / 16  # what the encoders say the crank is
     turns = tuple(int(k) for k in np.floor(want / TURN))
     return w, ad, Calib(legmap, sign, turns, (0.0,) * 6), want
@@ -139,23 +140,34 @@ def test_a_repeat_changes_nothing_a_change_is_taken_only_while_off():
     assert not r.ok and "not off" in r.text and ad.cfg_crc == other.config().crc
 
 
-@pytest.mark.parametrize(("reset", "word"), [(3, "watchdog"), (4, "watchdog"), (2, "software")])
-def test_an_unsafe_reset_comes_up_in_fault_until_the_host_releases(reset, word):
-    w, ad, calib, _ = machine(reset=reset)
+@pytest.mark.parametrize("reset", [0, 1, 2, 3, 4])
+def test_the_reset_flag_decides_nothing_disabled_drives_boot_to_off_whatever_reset_it_was(reset):
+    w, ad, calib, _ = machine(reset=reset, hardened=True)
+    ad.config(w.p.t, calib)
+    go(w, 1.5)
+    assert ad.state == "off" and ad.count(12) == 63 and heard(ad).qok == 0x3F
+    assert ("reset" in ad.console()) == (reset != 0)  # the console says why it came up, nothing else
+
+
+def test_a_drive_found_enabled_is_held_not_written_or_zeroed_and_the_boot_ends_in_fault():
+    w, ad, calib, _ = machine(hardened=True)
+    w.p.drives[1].enabled = True  # the G474 reset under a running machine: leg 1's drive still enabled
     ad.config(w.p.t, calib)
     go(w, 1.5)
     st = ad.status(w.p.t)
-    assert ad.state == "fault" and word in st["fault"] and ad.count(12) == 63
-    assert not ad.power(w.p.t, 0) and "not while fault" in ad.err  # Enable is refused
-    assert ad.power(w.p.t, 1)  # Release: the drives are told to disable
+    assert ad.state == "fault" and "legs [1]: enabled at power-up" in st["fault"] and ad.count(12) == 63
+    assert heard(ad).qok == 0x3F & ~(1 << 1)  # leg 1's q is relative to the power-up pose: not a crank angle
+    sent = [(a, c) for _, a, c in w.sent if a == LEGMAP[1]]
+    assert cast(SettingsWorld, w).writes[1] == 0 and not {0x92, 0x8C, 0x82, 0x83, 0x95, 0x4A} & {c for _, c in sent}  # nothing written to it
+    f5 = [e for e in w.log if e[1] == 1 and e[2] == "f5"]
+    assert f5 and all(e[4] == 60 and e[5] == 20 for e in f5)  # held with the slow F5
+    assert abs(f5[-1][3] - w.p.theta[1]) < 0.01  # where it stands
+    assert not any(e[1] != 1 for e in w.log if e[2] == "f5")  # the others (disabled) are not sent F5
+    assert not ad.power(w.p.t, 0)  # Enable: refused in fault
+    assert ad.power(w.p.t, 1)  # Release: disables
     go(w, 1.0)
-    assert ad.state == "off" and ad.power(w.p.t, 0)
-    go(w, 0.3)
-    assert ad.state == "on"
-    for power_on in (0, 1):  # a power-on or pin reset is not a fault
-        _, a2, c2, _ = machine(reset=power_on)
-        a2.config(0.0, c2)
-        assert a2.state == "booting"
+    assert ad.state == "off" and not w.p.drives[1].enabled
+    assert not ad.power(w.p.t, 0) and "have no crank angle" in ad.err  # and still no Enable: leg 1 has no q
 
 
 def test_a_config_is_taken_only_while_booting_or_off_the_same_one_too():

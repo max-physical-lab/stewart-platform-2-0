@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#include "fw_log.h"
+
 static void report_cb(void *ctx) { fw_app_report(ctx); }
 static void log_cb(void *ctx, const char *line) {
     fw_app *a = ctx;
@@ -20,10 +22,12 @@ void fw_app_init(fw_app *a, const fw_cfg_t *cfg, const fw_app_port *io, fw_reset
     fw_port p = {a, tx_cb, report_cb, log_cb};
     fw_init(&a->core, cfg, &p, now);
     fw_deframer_init(&a->de);
-    if (reset == FW_RESET_WATCHDOG || reset == FW_RESET_LOCKUP)
-        fw_unsafe_reset(&a->core, "reset by the watchdog: the drives may still be enabled; Release, then Enable");
-    else if (reset == FW_RESET_SOFTWARE)
-        fw_unsafe_reset(&a->core, "software reset: the drives may still be enabled; Release, then Enable");
+    if (reset != FW_RESET_POWER) { /* the console says why; whether the drives are running is the boot's 0x3A, not this flag (NRST leaves them powered too) */
+        static const char *const WHY[] = {"", "reset by the NRST pin", "software reset", "watchdog reset", "low-power reset"};
+        char line[64];
+        fw_log_error(line, sizeof line, WHY[reset]);
+        log_cb(a, line);
+    }
 }
 
 void fw_app_report(fw_app *a) {

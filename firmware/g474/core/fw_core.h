@@ -43,6 +43,7 @@ typedef struct {
     int misses, rot, boot, rewrites, drive, want, req_kind;
     int64_t req_k, req_ep;
     bool enabled, tripped, suspect, acq_hold, boot_wr;
+    bool adopted;      /* its drive was enabled at power-up: held where it stands, q relative to that pose, nothing written to it */
     uint8_t req_code, req_dlc; /* the reply the request out waits for (dlc 0: any length) */
     double quiet, q, qd, t_read, c, target;
     double slot_t, send_at, rw0, rw1, read_slot, read_at, acq_t;
@@ -70,10 +71,10 @@ typedef struct fw {
     fw_state state;
     char fault[FW_FAULT_LEN];
     bool has_fault, trip_only, relapse, braked;
-    bool unsafe;                       /* came up after a watchdog/software reset: the boot ends in fault (fw_unsafe_reset) */
-    char unsafe_why[FW_FAULT_LEN];
     fw_state clear_to;
-    unsigned booted_mask;
+    unsigned booted_mask;              /* legs whose boot is done (an origin found, or the drive adopted) */
+    unsigned adopted_mask;             /* legs whose drive 0x3A said enabled at power-up: the machine may be moving, the boot ends in fault */
+    unsigned qok_mask;                 /* legs whose q is the crank angle (an origin found); an adopted leg's q is relative to its power-up pose */
     bool boot_sent, cal_valid, use_turns;
     uint8_t addr[FW_N], bus_of[FW_N];  /* each leg: its drive's CAN address (1-6) and the bus that address is wired to */
     int turns[FW_N];                   /* each crank's whole 22.5 deg turns off its boot residue (host/calib.py) */
@@ -154,7 +155,6 @@ void fw_at(fw_t *f, double t, int kind, unsigned mask, double until);
 void fw_due_run(fw_t *f, const fw_due *d);
 void fw_fail(fw_t *f, const char *why, bool trip, bool hold_target);
 void fw_say(fw_t *f, const char *why);
-void fw_unsafe_reset(fw_t *f, const char *why);
 void fw_boot_finished(fw_t *f);
 void fw_send_ctl(fw_t *f, int leg, int code, bool on); /* F3 on/off or a one-byte command (0x92 0xF7 0x3D) */
 unsigned fw_legs_where(const fw_t *f, int what);       /* what: 0 tripped drives, 1 disabled legs, 2 enabled legs */

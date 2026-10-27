@@ -5,19 +5,22 @@
  *   silence  0x98 (written every boot: not kept);
  *   origin   0x35 single-turn angle -> the motor angle at the landing pose (the turn from the
  *            calibration's landing window) -> 0x92 there: the drive's origin. Then off once every drive has one.
- * The real build (cfg.hardened, the default) provisions every drive first: the version, then 0x8C (ack mode off:
- * a drive in the factory's ack mode answers each F5 with frames nobody asked for), 0x82, 0x83, 0x96, 0x95, each
- * read back and written only if it differs, and 0x4A / 0x01 after the stall and silence settings. Every write's
- * answer is checked: a refused one is a fault, never a machine that runs on settings it does not have. The Python
- * model leaves all of it out (its drives are in the state the boot wants), so the parity runs do too. */
+ * The real build (cfg.hardened, the default) first asks every drive 0x3A, before any write that could move it, and
+ * provisions it: the version, then 0x8C (ack mode off: a drive in the factory's ack mode answers each F5 with frames
+ * nobody asked for), 0x82, 0x83, 0x96, 0x95, each read back and written only if it differs, and 0x4A / 0x01 after the
+ * stall and silence settings. Every write's answer is checked: a refused one is a fault, never a machine that runs on
+ * settings it does not have. A drive found enabled (the G474 reset under it, not the power) is not written and not
+ * zeroed: it is adopted, held where it stands (slow F5), its q relative to that pose, and the boot ends in fault.
+ * The Python model leaves all of it out (its drives are in the state the boot wants), so the parity runs do too. */
 #include <stdio.h>
 #include <string.h>
 
 #include "fw_core.h"
 
-enum { B_VER, B_ACK, B_MODE, B_CUR, B_PID0, B_PID1, B_REACH, B_STALLQ, B_STALL, B_SILENCE, B_SYNC, B_AUTO, B_ORIGIN };
+enum { B_ENQ, B_VER, B_ACK, B_MODE, B_CUR, B_PID0, B_PID1, B_REACH, B_STALLQ, B_STALL, B_SILENCE, B_SYNC, B_AUTO, B_ORIGIN, B_ADOPT };
 static const uint8_t SHORT[] = {B_STALLQ, B_STALL, B_SILENCE, B_ORIGIN};
-static const uint8_t FULL[] = {B_VER, B_ACK, B_MODE, B_CUR, B_PID0, B_PID1, B_REACH, B_STALLQ, B_STALL, B_SILENCE, B_SYNC, B_AUTO, B_ORIGIN};
+static const uint8_t FULL[] = {B_ENQ, B_VER, B_ACK, B_MODE, B_CUR, B_PID0, B_PID1, B_REACH, B_STALLQ, B_STALL, B_SILENCE, B_SYNC, B_AUTO, B_ORIGIN};
+static const uint8_t ADOPT[] = {B_ENQ, B_SILENCE, B_ADOPT}; /* (index 0 is shared with FULL: the 0x3A decides) */
 
 /* a setting read back with 0x00 code [sub] and written if it differs; ne = the bytes it ends with */
 typedef struct { uint8_t code; int8_t sub; uint8_t ne; uint8_t exp[4]; uint8_t nw; uint8_t wr[6]; } cfgstep;
@@ -32,11 +35,19 @@ static const cfgstep CFG[] = {
     [B_AUTO] = {0x01, -1, 0, {0}, 4, {0x01, 0x31, 0, 0}}, /* written blind: 0x31 auto-report off */
 };
 
-static int nsteps(const fw_t *f) { return f->cfg.hardened ? (int)sizeof FULL : (int)sizeof SHORT; }
-static int step_of(const fw_t *f, int i) { return (f->cfg.hardened ? FULL : SHORT)[f->leg[i].boot]; }
-static int step_index(const fw_t *f, int step) { /* where `step` sits in the boot this core runs */
-    for (int k = 0; k < nsteps(f); k++)
-        if ((f->cfg.hardened ? FULL : SHORT)[k] == step) return k;
+static const uint8_t *steps(const fw_t *f, int i, int *n) {
+    if (f->leg[i].adopted) { *n = (int)sizeof ADOPT; return ADOPT; }
+    if (f->cfg.hardened) { *n = (int)sizeof FULL; return FULL; }
+    *n = (int)sizeof SHORT;
+    return SHORT;
+}
+static int nsteps(const fw_t *f, int i) { int n; steps(f, i, &n); return n; }
+static int step_of(const fw_t *f, int i) { int n; return steps(f, i, &n)[f->leg[i].boot]; }
+static int step_index(const fw_t *f, int i, int step) { /* where `step` sits in the boot this leg runs */
+    int n;
+    const uint8_t *s = steps(f, i, &n);
+    for (int k = 0; k < n; k++)
+        if (s[k] == step) return k;
     return 0;
 }
 
@@ -49,7 +60,10 @@ static void boot_step(fw_t *f, int i) {
     else if (s == B_STALL) fw_request(f, i, RQ_STALL_WR);
     else if (s == B_SILENCE) fw_request(f, i, RQ_SILENCE);
     else if (s == B_ORIGIN) fw_request(f, i, RQ_ORIGIN);
-    else if (s == B_VER) {
+    else if (s == B_ENQ || s == B_ADOPT) { /* 0x3A: enabled? / 0x31: where it stands (asked as a config read: the boot takes the answer) */
+        can42d_cmd(&fr, id, s == B_ENQ ? 0x3A : 0x31);
+        fw_request_frame(f, i, RQ_CFG, &fr, s == B_ENQ ? 0x3A : 0x31, s == B_ENQ ? 3 : 8);
+    } else if (s == B_VER) {
         can42d_cmd(&fr, id, 0x40);
         fw_request_frame(f, i, RQ_CFG, &fr, 0x40, 5);
     } else {
@@ -76,7 +90,7 @@ void fw_boot_retry(fw_t *f, int i) {
     bool stall = step_of(f, i) == B_STALL;
     if (isnan(l->asked) && (stall || l->boot_wr)) {
         l->boot_wr = false;
-        if (stall) l->boot = step_index(f, B_STALLQ); /* back to its read */
+        if (stall) l->boot = step_index(f, i, B_STALLQ); /* back to its read */
         l->rewrites++;
         if (l->rewrites >= FW_REWRITES) {
             char s[96];
@@ -91,6 +105,12 @@ void fw_boot_retry(fw_t *f, int i) {
 static void next_step(fw_t *f, int i, int by) {
     f->leg[i].boot += by;
     boot_step(f, i);
+}
+
+static void leg_done(fw_t *f, int i) {
+    f->leg[i].boot = nsteps(f, i);
+    f->booted_mask |= 1u << i;
+    if (f->booted_mask == (1u << FW_N) - 1) fw_boot_finished(f);
 }
 
 static double pymod(double a, double b) { /* Python's float % */
@@ -114,9 +134,29 @@ static void origin(fw_t *f, int i, double a, double t) {
     }
     l->qd = 0.0;
     fw_zero_here(f, i);
-    l->boot = nsteps(f);
-    f->booted_mask |= 1u << i;
-    if (f->booted_mask == (1u << FW_N) - 1) fw_boot_finished(f);
+    f->qok_mask |= 1u << i;
+    leg_done(f, i);
+}
+
+/* 0x3A said drive i is enabled: the G474 was reset under a running machine. Held where it stands (0x98 re-armed,
+ * then its position read, then F5 there); no write, no 0x92 */
+static void adopt(fw_t *f, int i) {
+    fw_leg *l = &f->leg[i];
+    l->adopted = true;
+    l->drive = DV_ON;
+    f->adopted_mask |= 1u << i;
+    l->boot = step_index(f, i, B_SILENCE);
+    boot_step(f, i);
+}
+
+static void adopted_at(fw_t *f, int i, int64_t counts, double t) { /* its 0x31: the drive's own coordinate (its last 0x92 is the zero) */
+    fw_leg *l = &f->leg[i];
+    double a = (double)counts / (FW_ABS_AXIS / FW_TWO_PI);
+    l->c = 0.0;
+    fw_got_pos(f, i, a, t);
+    l->target = a;
+    l->qd = 0.0;
+    leg_done(f, i);
 }
 
 void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
@@ -137,6 +177,12 @@ void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
     } else if (kind == RQ_ORIGIN) {
         double a = (double)(((r->val % FW_ABS_AXIS) + FW_ABS_AXIS) % FW_ABS_AXIS) / (FW_ABS_AXIS / FW_TWO_PI);
         origin(f, i, a, tr);
+    } else if (kind == RQ_CFG && s == B_ENQ) {
+        l->enabled = r->val != 0;
+        if (l->enabled) adopt(f, i);
+        else next_step(f, i, 1);
+    } else if (kind == RQ_CFG && s == B_ADOPT) {
+        adopted_at(f, i, r->val, tr);
     } else if (kind == RQ_CFG) {
         const cfgstep *c = &CFG[s];
         unsigned have = r->dlc >= 2 ? (unsigned)r->dlc - 2 : 0;
