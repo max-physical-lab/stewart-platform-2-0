@@ -54,7 +54,7 @@ def _msg(f: dict):
     if kind == "target":
         return wire.Target(math.nan if f["tag_us"] is None else f["tag_us"] * 1e-6, np.array(f["q"]))
     if kind == "power":
-        return wire.PowerCmd(f["seq"], f["action"])
+        return wire.PowerCmd(f["seq"], f["action"], f.get("leg"))
     if kind == "config":
         return wire.ConfigCmd(f["seq"], tuple(f["addr"]), tuple(f["sign"]), tuple(f["turns"]))
     if kind == "reply":
@@ -62,7 +62,7 @@ def _msg(f: dict):
     st = Status(np.array([_nan(None if t is None else t * 1e-6) for t in f["t_us"]]), np.array([_nan(x) for x in f["q"]]), f["state"],
                 tuple(f["drives"]), f["fault"], f["clearable"], _nan(None if f["now_us"] is None else f["now_us"] * 1e-6),
                 _nan(None if f["off_us"] is None else f["off_us"] * 1e-6))
-    return wire.StatusMsg(f["seq"], st, f["fw"], f["cfg"], f["tgt"], f["ack"])
+    return wire.StatusMsg(f["seq"], st, f["fw"], f["cfg"], f["tgt"], f["ack"], f["qok"])
 
 
 @pytest.mark.parametrize("case", GOLD["frames"], ids=lambda c: c["name"])
@@ -76,7 +76,7 @@ def test_each_message_type_encodes_to_its_golden_frame_and_decodes_back(case):
         assert got.crc == case["fields"]["crc32"]
     if case["fields"]["type"] == "status":
         assert got.status.state == case["fields"]["state"] and got.seq == case["fields"]["seq"]
-        assert (got.tgt, got.ack) == (case["fields"]["tgt"], case["fields"]["ack"])
+        assert (got.tgt, got.ack, got.qok) == (case["fields"]["tgt"], case["fields"]["ack"], case["fields"]["qok"])
     assert {c["fields"]["type"] for c in GOLD["frames"]} == {"target", "power", "config", "reply", "status"}
 
 
@@ -91,3 +91,18 @@ def test_a_value_the_format_cannot_hold_is_a_wire_error_never_an_overflow():
         wire.encode(wire.Target(1.0, np.array([0, 0, 0, 0, math.inf, 0])))
     with pytest.raises(wire.WireError):
         wire.encode(wire.Target(1.0, np.zeros(5)))
+
+
+def test_qok_names_the_legs_whose_angle_is_not_a_pose_and_reboot_carries_its_leg():
+    assert wire.StatusMsg(1, Status(np.zeros(6), np.zeros(6), "off", ("off",) * 6, None, False, 0.0, 0.0), qok=0x2F).bad_legs == [4]
+    assert wire.StatusMsg(1, Status(np.zeros(6), np.zeros(6), "off", ("off",) * 6, None, False, 0.0, 0.0)).bad_legs == []
+    for bad in (wire.PowerCmd(1, "reboot"), wire.PowerCmd(1, "reboot", 6), wire.PowerCmd(1, "stop", 2)):
+        with pytest.raises(wire.WireError):
+            wire.encode(bad)
+    good = wire.encode(wire.PowerCmd(5, "reboot", 5))
+    assert wire.Decoder().feed(good) == [wire.PowerCmd(5, "reboot", 5)]
+    body = wire.cobs_decode(good[:-1])[:-2]  # a reboot with no leg, a leg past 5, a stop with a trailing byte: not frames
+    for payload in (body[:-1], body[:-1] + b"\x06", wire.cobs_decode(wire.encode(wire.PowerCmd(5, "stop"))[:-1])[:-2] + b"\x00"):
+        raw = wire.frame(payload[0], payload[1:])
+        dec = wire.Decoder()
+        assert dec.feed(raw) == [] and dec.bad == 1

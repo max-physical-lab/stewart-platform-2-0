@@ -3,8 +3,8 @@
 host/usb.py's simulated link carries Python objects (a crank-angle row and its host tag down, a
 host/machine.py Status up) with its latency, losses and jitter; this module is those same two payloads
 as bytes, for a real byte stream (a CDC serial port, or the pty of host/emulator.py). The host side
-(host/realmachine.py), the emulated G474 (host/emulator.py) and the C firmware (`firmware/g474`, written on branch
-claude/fw-g474: it is on main once merged) are the three users; the format is only here. tests/fixtures/wire_frames.json
+(host/realmachine.py), the emulated G474 (host/emulator.py) and the C firmware (`firmware/g474/`, on main since
+e709d925) are the three users; the format is only here. tests/fixtures/wire_frames.json
 holds one golden frame (hex, and the fields it encodes) per message type: a C implementation tests against the same
 vectors (tests/test_wire_golden_frames.py is the Python side).
 
@@ -18,7 +18,9 @@ corrupt frame is dropped and counted (`Decoder.bad`), never half-parsed.
 
 Down (PC -> G474), one TARGET every host tick (800 Hz):
   0x01 TARGET  tag i64 µs (the host clock at the frame's tick: g474-delivery.md §2) + q 6 x f32 (crank rad)
-  0x02 POWER   seq u16, action u8 (ACTIONS: enable release stop clear)        -> REPLY
+  0x02 POWER   seq u16, action u8 (ACTIONS: enable release stop clear reboot), and for `reboot` only leg u8 (0-5, the
+               leg whose drive is rebooted: allowed only in off/fault)           -> REPLY
+               (3 bytes of payload, or 4 for reboot; any other length or a leg > 5 is not a frame)
   0x03 CONFIG  seq u16, addr 6 x u8, sign 6 x i8, turns 6 x i16               -> REPLY
                (host/calib.py: CAN address of each leg, which way +q turns it, the homing turn count;
                the G474 applies it and reports crc32 of the 24 bytes after `seq` (<6B6b6h) in every STATUS: `cfg`)
@@ -32,7 +34,9 @@ Up (G474 -> PC), one STATUS every F5 timer tick (800 Hz) whether or not the PC t
                fw u32 (the firmware's source hash: lessons-from-1.0 E), cfg u32, now i64 µs and off i64 µs
                (host/machine.py Status.now, .off: the G474's clock and its least offset of the host's tags),
                t 6 x i64 µs (each drive's last read, G474 time), q 6 x f32 (crank rad), drives 6 x u8
-               (DRIVES), tgt u16, ack u16, fault: u8 length + UTF-8 (≤ 200 bytes)
+               (DRIVES), tgt u16, ack u16, qok u8, fault: u8 length + UTF-8 (≤ 200 bytes)
+               qok: bit i set = leg i's `q` (and `t`) is a valid crank angle. After an unsafe reset (watchdog, lockup) the
+               G474 may not know the true positions: the legs it does not know are 0 here, and their q is not a pose.
                tgt: how many TARGET frames the G474 has applied (a valid frame it took into its trajectory), mod 65536.
                ack: the seq of the last POWER or CONFIG it processed (answered or refused). They are the host's proof
                that it is heard: TARGETs sent but `tgt` standing still, or a command whose `ack` never arrives, is a deaf
@@ -65,7 +69,9 @@ MAX_FRAME = 512
 NONE_US = -(2 ** 63)  # "none": a time that is not known (Status NaN)
 MAX_TEXT = 200
 T_TARGET, T_POWER, T_CONFIG, T_STATUS, T_REPLY = 0x01, 0x02, 0x03, 0x81, 0x82
-ACTIONS = ("enable", "release", "stop", "clear")  # host/fwpower.py's commands; the code is the index + 1
+ACTIONS = ("enable", "release", "stop", "clear", "reboot")  # the code is the index + 1; host/fwpower.py has the first four
+LEG_ACTIONS = ("reboot",)  # the actions that carry a leg index
+QOK_ALL = 0x3F  # STATUS.qok when every leg's q is valid
 # host/firmware.py STATES and the drives' states (tests/test_wire.py pins them to the firmware's)
 STATES = ("booting", "off", "enabling", "on", "stopped", "fault", "clearing")
 DRIVES = ("on", "off", "tripped", "clearing")
@@ -85,6 +91,7 @@ class Target:
 class PowerCmd:
     seq: int
     action: str
+    leg: int | None = None  # reboot only: which drive
 
 
 @dataclass(frozen=True)
@@ -107,6 +114,11 @@ class StatusMsg:
     cfg: int = 0
     tgt: int = 0  # TARGET frames the G474 has applied (mod 2**16)
     ack: int = 0  # seq of the last POWER/CONFIG it processed
+    qok: int = QOK_ALL  # bit i: leg i's q is valid
+
+    @property
+    def bad_legs(self) -> list[int]:
+        return [i for i in range(N) if not self.qok >> i & 1]
 
 
 @dataclass(frozen=True)
@@ -205,7 +217,14 @@ def _encode(msg) -> bytes:
     if isinstance(msg, PowerCmd):
         if msg.action not in ACTIONS:
             raise WireError(f"power {msg.action!r}: one of {ACTIONS}")
-        return frame(T_POWER, struct.pack("<HB", msg.seq, ACTIONS.index(msg.action) + 1))
+        code = ACTIONS.index(msg.action) + 1
+        if msg.action in LEG_ACTIONS:
+            if msg.leg is None or not 0 <= msg.leg < N:
+                raise WireError(f"power {msg.action}: needs a leg 0-{N - 1}, not {msg.leg!r}")
+            return frame(T_POWER, struct.pack("<HBB", msg.seq, code, msg.leg))
+        if msg.leg is not None:
+            raise WireError(f"power {msg.action} takes no leg")
+        return frame(T_POWER, struct.pack("<HB", msg.seq, code))
     if isinstance(msg, ConfigCmd):
         return frame(T_CONFIG, struct.pack("<H6B6b6h", msg.seq, *msg.addr, *msg.sign, *msg.turns))
     if isinstance(msg, StatusMsg):
@@ -215,7 +234,7 @@ def _encode(msg) -> bytes:
             raise WireError(f"status: state {st.state!r} / drives {st.drives!r} not on the wire")
         drives = [DRIVES.index(d) for d in st.drives] or [DRIVES.index("off")] * N
         head = struct.pack("<HBBIIqq", msg.seq, STATES.index(st.state), flags, msg.fw, msg.cfg, _us(st.now), _us(st.off))
-        body = struct.pack("<6q6f6BHH", *(_us(t) for t in st.t), *np.asarray(st.q, float), *drives, msg.tgt, msg.ack)
+        body = struct.pack("<6q6f6BHHB", *(_us(t) for t in st.t), *np.asarray(st.q, float), *drives, msg.tgt, msg.ack, msg.qok)
         return frame(T_STATUS, head + body + _text(st.fault))
     if isinstance(msg, Reply):
         return frame(T_REPLY, struct.pack("<HB", msg.seq, 1 if msg.ok else 0) + _text(msg.text))
@@ -242,24 +261,31 @@ def _decode(kind: int, p: bytes):
         tag, *q = struct.unpack("<q6f", p)
         return Target(_s(tag), np.array(q, float))
     if kind == T_POWER:
-        seq, code = struct.unpack("<HB", p)
+        seq, code = struct.unpack("<HB", p[:3])
         if not 1 <= code <= len(ACTIONS):
             raise WireError(f"power action code {code}")
-        return PowerCmd(seq, ACTIONS[code - 1])
+        action = ACTIONS[code - 1]
+        if action in LEG_ACTIONS:
+            if len(p) != 4 or p[3] >= N:
+                raise WireError(f"power {action}: want one leg index 0-{N - 1}")
+            return PowerCmd(seq, action, p[3])
+        if len(p) != 3:
+            raise WireError(f"power {action}: trailing bytes")
+        return PowerCmd(seq, action)
     if kind == T_CONFIG:
         seq, *rest = struct.unpack("<H6B6b6h", p)
         return ConfigCmd(seq, tuple(rest[:6]), tuple(rest[6:12]), tuple(rest[12:]))
     if kind == T_STATUS:
         seq, state, flags, fw, cfg, now, off = struct.unpack("<HBBIIqq", p[:28])
-        vals = struct.unpack("<6q6f6BHH", p[28:28 + 82])
-        text, end = _read_text(p, 28 + 82)
+        vals = struct.unpack("<6q6f6BHHB", p[28:28 + 83])
+        text, end = _read_text(p, 28 + 83)
         if end != len(p) or state >= len(STATES) or max(vals[12:18]) >= len(DRIVES):
             raise WireError("status fields out of range")
         from .machine import Status  # noqa: PLC0415 — the host's Status (the simulator's modules load with it): only a decoder of STATUS needs it
 
         st = Status(np.array([_s(t) for t in vals[:6]]), np.array(vals[6:12], float), STATES[state],
                     tuple(DRIVES[d] for d in vals[12:18]), text or None, bool(flags & 1), _s(now), _s(off))
-        return StatusMsg(seq, st, fw, cfg, vals[18], vals[19])
+        return StatusMsg(seq, st, fw, cfg, vals[18], vals[19], vals[20])
     if kind == T_REPLY:
         seq, ok = struct.unpack("<HB", p[:3])
         text, end = _read_text(p, 3)
