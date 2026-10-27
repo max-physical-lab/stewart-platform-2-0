@@ -6,6 +6,8 @@
 // each tab owns its scene. `progress` hears its stages as they happen (the
 // control page's startup bar, control/startup.js): download (the files'
 // bytes, fetchbytes.js), parse, scene.
+// The robot's id and hash are the host's (GET /api/robot, host/server.py: rig.json read as an hwc.robot/1 document, what its
+// hello and its runs carry); hwc's own robotHash reads provenance.json, which twin/build.py does not stamp one into.
 import { boot as hwcBoot } from 'hwc/shared/boot.js';
 import { attachRig } from './rig.js';
 import { attachInspect } from './inspect.js';
@@ -15,12 +17,13 @@ import { attachSim } from './simview.js';
 // writes its readout into (null: none, the page shows playback itself);
 // coalesce: one render per animation frame (viewer.js; the interactive page).
 export async function boot(container, status, { coalesce = false, progress = undefined } = {}) {
-  const ctx = await hwcBoot(container, status, { coalesce, progress, files: { robot: 'rig.json' }, ground: 'pedestal', robotId: 'stewart-platform-2-0', // host/robotjson.py ID: the id its runs and hello carry
+  const robot = await (await fetch('./api/robot')).json(); // {id, robot_hash}
+  const ctx = await hwcBoot(container, status, { coalesce, progress, files: { robot: 'rig.json' }, ground: 'pedestal', robotId: robot.id,
     attach: (drawn) => attachRig(drawn),
     extend: ({ v, parts, kin }) => {
       const collision = attachInspect(v, parts, kin);
       const sim = attachSim(v, kin, status); // runs on the host (host/simulate.py)
       return { collision, sim, simulate: (scenario, opts) => sim.run(scenario, opts) };
     } });
-  return { ...ctx, rig: ctx.raw };
+  return { ...ctx, rig: ctx.raw, robotHash: robot.robot_hash }; // the replay page warns on a run of another build (hwc/replay/run.js)
 }
