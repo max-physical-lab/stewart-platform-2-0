@@ -89,12 +89,13 @@ STM32G474 ──┼ FDCAN2 ─ VP230* ─┬─ ID3 (leg_2) [120Ω]   ← 210°
 | 項 | 設定 | 理由 |
 |---|---|---|
 | 格式 | Classic CAN（`FDCAN_FRAME_CLASSIC`）、標準 ID、無 BRS | 42D 只有 classic |
-| 位元時序 | 時鐘取自 **HSE**（晶振）。tq = 10 MHz、20 tq：Seg1 15、Seg2 4、**SJW 4** → 取樣點 80% | 與 bench 的 ESP32 `TWAI_TIMING_CONFIG_500KBITS` 相同（已驗證）。容差 ≈ 0.78%，而馬達時脈已偏 +0.35% → **不可用 HSI**（±1%） |
-| 濾波 | 標準 ID 精確比對：只收這條匯流排的兩個 ID → FIFO0；其他拒收 | 回覆以 ID 對應馬達 |
+| 位元時序 | 時鐘取自 **HSE**（晶振）。tq = 10 MHz、20 tq：Seg1 15、Seg2 4、**SJW 4** → 取樣點 80%。韌體不寫死：`core/fw_bittime.c` 依 `board.h` 的 `HSE_VALUE` 選「位元率精確、取樣點最近 80%、tq 數最多」的組合（10 MHz → 上列；Nucleo 的 24 MHz → presc 2、24 tq、取樣點 79.2%；170 MHz 系統時鐘 → presc 17 同上列）；選不到精確組合就停機（不猜） | 與 bench 的 ESP32 `TWAI_TIMING_CONFIG_500KBITS` 相同（已驗證）。容差 ≈ 0.78%，而馬達時脈已偏 +0.35% → **不可用 HSI**（±1%） |
+| 濾波 | 標準 ID 範圍 1–6（`FDCAN_FILTER_RANGE`）→ FIFO0；其他與遠端幀拒收。哪個 ID 在這條匯流排由核心依 CONFIG 判（不在的計數、每 256 筆說一次） | 回覆以 ID 對應馬達；範圍濾波讓 CONFIG 改位址免重配硬體 |
 | RX | FIFO0 新訊息中斷，在 ISR 內立刻取出（只有 3 格） | 依 C2，每條最多同時 2 個回覆在路上，不會溢位；ISR 被長時間擋住就會溢位 |
 | TX | **FIFO 模式**（`FDCAN_TX_FIFO_OPERATION`），硬體 FIFO 每條同時最多 1 幀；順序與時刻由派送 ISR 決定（截止時間優先、回覆窗淨空、會遲到就跳過：[g474-delivery](g474-delivery.md) §4.3）；TX 完成中斷讀 TIM2 記每幀結束、TX event FIFO 記 SOF（g474-delivery §3、§4.2） | Queue 模式會依 ID 重排；硬體排隊會讓幀晚到別的 tick |
 | 自動重傳 | 開（預設） | 撞幀只來自同 ID，已由 C2 消除；另外加看門狗：一幀卡在 TX 超過 20 ms 就取消（`TXBCR`）並記錄 |
-| 錯誤 | 每 1 ms 讀 `ECR`（TEC/REC）、`PSR`（LEC/EP/BO）進遙測，欄位命名 `tec`/`rec` | lesson A5 |
+| 錯誤 | 每秒一行 `S`（TEC/REC、RX 遺失、協定錯、仲裁失敗、TX 滿）；匯流排 bus-off／error-passive 與仲裁／協定錯誤各一行 `A`（格式同 can-bridge）；欄位命名 `tec`/`rec` | lesson A5 |
+| 時間戳 | FDCAN 外部時間戳 = TIM3（16 位元、10 MHz，與 TIM2 同源），核心以 TIM2 展開並扣量到的偏移；幀結束 = SOF + `fw_can_bits`（含填充位元與幀間隔的精確線上長度，`core/fw_canbits.c`，與模型的平均 10% 填充比對過） | g474-delivery §3 要的是「幀結束」不是「中斷時刻」 |
 | Bus-off | 清 INIT 自動恢復，計數；恢復後該匯流排靜默 50 ms；10 s 內 ≥3 次 → 全系統 fault | lesson A2 L2；**42D 自己 bus-off 只能斷電**（A3） |
 
 ## 5. 排程（主迴圈）
@@ -132,6 +133,7 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 | 單顆無回應 | 未回請求 150 ms 逾時 ×3 | 視為 fault：其他腿保持；那顆有 0x98，300 ms 後自己停 |
 | 匯流排 bus-off | `PSR.BO` | §4 的恢復程序；如果是馬達端 bus-off → 該顆斷電重上 → 只對該顆重跑開機步驟 2–4（不必重開主控，A4 的根因是座標在主控、已由步驟 3 解決） |
 | 主控當機 | — | 六顆都有 0x98，300 ms 內硬停並保持致能 |
+| 主控非冷開機重啟（IWDG／軟體／lockup） | 開機時讀 RCC_CSR | 驅動器可能仍致能且在動 → 開機（等 CONFIG、找原點，期間狀態是 booting，CONFIG 才進得來）一結束就進 **fault**（原因寫明），不是 off；之後使用者 Release（失能）再 Enable 才能動。看門狗 50 ms，只有 TIM2 ISR 的心跳前進時主迴圈才餵（ISR 或主迴圈任一卡死都會重啟） |
 
 ## 7. 接線檢查（上電前）
 
@@ -139,10 +141,43 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 - VP230 的 Rs 接 GND（高速）；3.3 V 供電，與 G474 共地；馬達 24 V 的地也要跟控制器共地（非隔離）。
 - CANH/CANL 用絞線，GND 隨線走（1.0 的經驗：20 cm 杜邦線在 500k 沒問題，A6）。
 
-## 8. 從 ESP32 bridge 移植 / 尚未驗證
+## 8. 韌體實作（`firmware/g474/`）與 bench 清單
 
-- 移植：[`firmware/can-bridge/src/main.cpp`](../../firmware/can-bridge/src/main.cpp) 的未回請求計數（`expectReply`／150 ms 放棄／3 ms 靜默）、告警格式。
-- ⚠️ 未驗證：
-  - G474 FDCAN 與 42D 的互通（取樣點 80% 應該可以）；
-  - 兩顆同匯流排時，馬達之間互相 ACK 的時脈容差——上機前用自動回報週期量**每顆**的時脈偏差，1 秒就夠；
-  - 六顆實際的偏斜（mechanics E8）。
+**結構**：`core/` 是純 C（無 HAL）：[`host/firmware.py`](../../host/firmware.py) 的 C 移植（播放、tick 擬合、EDF 派送、讀取、開機、電源、匯流排錯誤）＋ `fw_wire`（[`host/wire.py`](../../host/wire.py) 的格式）＋ `fw_app`（USB 位元組 ↔ 核心）；`src/` 是 ST HAL 的接線（FDCAN×3、TIM2/TIM3、USB CDC、USART2、IWDG），全部 ISR 同一個 NVIC 優先級（核心不需鎖）；**板子相關的東西全在 `include/board.h`**（現為 NUCLEO-G474RE 佔位）。
+
+| 指令 | 作用 |
+|---|---|
+| `npm run fw:test` | C 單元測試（`make -C firmware/g474 test`，18 萬項檢查）＋ 5 組 pytest 對 Python 模型的逐位元比對 |
+| `npm run fw:build` | PlatformIO 編譯 G474 目標（Flash 59 KB／512 KB，RAM 25 KB／128 KB）；燒錄 `pio run -d firmware/g474 -t upload` |
+
+**已驗證（主機端，逐位元）**：核心與 `host/firmware.py` 在同一組真實 `Drive`／`Bus` 模型上鎖步共模擬，逐步比對驅動器收到的命令、匯流排上的幀、內部狀態（`-ffp-contract=off`，連加法結合順序都照抄）；線上格式與 `host/wire.py` 的編解碼器逐位元組互比；`fw_bittime`、`fw_canbits` 對獨立的第二實作。**未驗證（無法在主機端驗證）＝下列 bench 項**；每項寫了怎麼驗。
+
+**bench 清單**（依序做；上電前先做 §7）：
+
+| # | 項目 | 怎麼驗 / 過關 |
+|---|---|---|
+| 1 | 板子假設（`board.h`：HSE、腳位與 AF、USB VID/PID、LED、console、IWDG 時間） | 對著實際板子的原理圖逐行改；`pio run` 後 console 開機行印出板名、`fw`、時鐘 |
+| 2 | **雙精度成本**：G474 的 FPU 只有單精度，核心用 double ＝ 軟體浮點 | 在 `hal_tick_event` 前後讀 DWT->CYCCNT，記最大值（800 Hz 週期 1.25 ms ＝ 212 k 週期；ISR 佔用過 ~50% 就要改）。太貴的處置是個設計題（改 float 就不再逐位元等於 Python 模型：重做比對門檻），不是開機問題 |
+| 3 | 170 MHz 時鐘、HSE 起振、PLL 鎖定、TIM2 實際頻率 | MCO 腳量；或主機 `clocksync` 的偏差斜率（應 < 50 ppm） |
+| 4 | **FDCAN ↔ 42D 互通**（取樣點 79–80%）、六顆同時的 ACK 容差 | 單顆 → 兩顆 → 全部；用自動回報週期量每顆時脈偏差（1 s）；`S` 行的協定錯誤、仲裁失敗保持 0 |
+| 5 | **時間戳準確度**：TIM3 外部時間戳與 TIM2 的偏移、`fw_can_bits` 的幀結束 | 邏輯分析儀接 CANH：對比 SOF 與 `X`／讀取回覆的時刻（偏移應在 1 tick ＝ 0.1 µs 內，其餘是殘差）；幀長對示波器實測 |
+| 6 | **F5 送出抖動**（單一優先級下 USB／FDCAN ISR 的互相延遲） | 分析儀量每顆 F5 的 SOF 相對該顆 tick 預測；對 g474-delivery 的送達抖動預算與 mechanics E8 的六顆實際偏斜；USB 滿載下重量 |
+| 7 | USB CDC 吞吐：800 Hz TARGET（約 36 B）＋ STATUS（約 130 B）≈ 130 kB/s | 主機 `seq` 不應有缺口；`usb_lost` 計數 0；拔插、休眠、主機程式重開後自動恢復 |
+| 8 | 主機靜默 250 ms → fault；USB 拔除 | 故意停送 TARGET：STATUS 的 state ＝ fault 且原因含 host silent；各腿保持最後目標 |
+| 9 | **非冷開機重啟** | 故意讓 ISR 卡住（除錯用）→ IWDG 50 ms 重啟 → 開機直接 fault；驅動器 0x98 在 300 ms 內自停；Release→Enable 恢復。HardFault 同理 |
+| 10 | bus-off 恢復、卡幀取消、3 次／10 s fault | 拔一顆的 CANH 或短接 CANH-CANL：看 `A`／`X`／`E` 行，恢復後 50 ms 靜默，第 3 次進 fault。**G474 FDCAN 清 INIT 後的實際恢復時間**未知 |
+| 11 | 0x9D 跳脫 → 清除（0x3D）流程 | 堵轉一顆：其餘保持、Clear 後 1.4 s 自動致能、重同步。以 `S`／STATUS 看 |
+| 12 | 開機找原點（`0x35` mod 16384 ＋ CONFIG 圈數） | 逐腿手轉到已知曲柄角，開機後比對 STATUS 的 q 與 FK 的 home。**CONFIG 圈數這條路徑只驗了語意**（Python 模型沒有圈數，不是逐位元比對） |
+| 13 | 腿↔位址、符號、圈數（`host/calib.py`） | 用 `host/calib.py` 流程，逐腿小動，確認 q 的正方向與 CAD |
+| 14 | 讀取 100 Hz ＋ F5 的匯流排負載 | 分析儀量匯流排忙碌度，對 §3 的預算 |
+| 15 | 看門狗與主迴圈 | 確認 `heartbeat` 前進才餵；除錯暫停時 `__HAL_DBGMCU_FREEZE_IWDG` 有效 |
+
+**線上行為契約**（格式正本是 [`host/wire.py`](../../host/wire.py)，韌體與它逐位元組互比；USART2 另有文字 console：`A`／`X`／`S`／`E` 行，格式同 can-bridge）：
+- CONFIG（腿↔位址、方向、圈數）沒收到前不開機：核心不輪詢、不致能；開機原點用 CONFIG 的圈數。**只在 booting 或 off 接受（REPLY ok=1），其他狀態一律 ok=0**（含相同的內容）：通電時絕不重新對應。booting 中收到不同內容就重頭開機。
+- STATUS 固定 800 Hz（F5 timer 的每一 tick），任何狀態、任何 F5 檔位都一樣（USB 忙時丟 STATUS，不丟 REPLY）；檔位只管 CAN 上的 F5。
+- PC 靜默 250 ms（on 時）→ fault：各腿保持最後目標（0x98 心跳照送），**絕不 release、絕不自動 enable**；主機的 stop（F7 煞停並保持）在 on／enabling／fault／clearing 收，在 off／booting／stopped 拒絕（沒有在動的東西）。
+- CRC-16/CCITT-FALSE（poly 0x1021、init 0xFFFF、check 0x29B1）：C 與 Python 各驗 `"123456789"`。
+
+**與 Python 模型的已知差異**：Python 沒有 CONFIG 圈數與非冷開機；`fw_log` 的 64 位元十進位自己寫（newlib-nano 無 `%lld`）；`wire.py` 檔頭說 CONFIG 的 crc32 取 18 位元組，實際是 `seq` 之後的 24 位元組（`<6B6b6h`），兩端（Python 與 C）都用 24。
+
+移植來源：[`firmware/can-bridge/src/main.cpp`](../../firmware/can-bridge/src/main.cpp) 的未回請求計數（`expectReply`／150 ms 放棄／3 ms 靜默）、告警格式。

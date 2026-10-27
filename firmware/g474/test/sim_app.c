@@ -1,0 +1,143 @@
+/* The USB side as a shared library for the Python parity tests (tests/test_g474c_wire.py, _app.py): the codec
+ * alone (status/reply encoders, a stream decoder) and the whole fw_app over flat calls, its CAN frames in a ring and
+ * its USB bytes in a buffer the test drains. Not firmware. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "fw_app.h"
+
+/* ---- the codec alone ---- */
+size_t sw_status(uint8_t *out, int seq, const double *t, const double *q, double now, double off, int state, const int *drives,
+                 int clearable, int has_fault, const char *fault, uint32_t fw_id, uint32_t cfg) {
+    fw_status_t s;
+    memset(&s, 0, sizeof s);
+    for (int i = 0; i < FW_N; i++) { s.t[i] = t[i]; s.q[i] = q[i]; s.drive[i] = drives[i]; }
+    s.now = now; s.off = off; s.state = state; s.clearable = clearable != 0; s.has_fault = has_fault != 0;
+    snprintf(s.fault, sizeof s.fault, "%s", fault);
+    return fw_wire_status(out, (uint16_t)seq, &s, fw_id, cfg);
+}
+
+size_t sw_reply(uint8_t *out, int seq, int ok, const char *text) { return fw_wire_reply(out, (uint16_t)seq, ok != 0, text); }
+
+typedef struct { int32_t type, seq, action; int64_t tag_us; float q[FW_N]; uint8_t addr[FW_N]; int8_t sign[FW_N]; int16_t turns[FW_N]; } sw_msg;
+
+/* a fresh deframer over `in`: the messages (up to `max`), then its counters */
+int sw_decode(const uint8_t *in, size_t n, sw_msg *out, int max, uint32_t *frames, uint32_t *bad) {
+    fw_deframer *d = calloc(1, sizeof *d);
+    int k = 0;
+    fw_down m;
+    for (size_t i = 0; i < n; i++)
+        if (fw_deframer_push(d, in[i], &m) && k < max) {
+            sw_msg *o = &out[k++];
+            o->type = m.type; o->seq = m.seq; o->action = m.action; o->tag_us = m.tag_us;
+            memcpy(o->q, m.q, sizeof o->q); memcpy(o->addr, m.addr, sizeof o->addr);
+            memcpy(o->sign, m.sign, sizeof o->sign); memcpy(o->turns, m.turns, sizeof o->turns);
+        }
+    *frames = d->frames; *bad = d->bad;
+    free(d);
+    return k;
+}
+
+/* ---- the whole app ---- */
+typedef struct { int bus; uint16_t id; uint8_t dlc; uint8_t d[8]; double t; } sa_out;
+#define SA_RING 16384
+#define SA_UP 65536
+
+typedef struct {
+    fw_app app;
+    sa_out *ring;
+    int head, len;
+    uint8_t *up;
+    size_t up_n;
+    char console[4096];
+    size_t console_n;
+    bool busy;
+    uint32_t lost, up_lost;
+} sa;
+
+static void can_tx(void *ctx, int bus, const fw_frame *fr) {
+    sa *s = ctx;
+    if (s->len == SA_RING) { s->lost++; return; }
+    sa_out *o = &s->ring[(s->head + s->len++) % SA_RING];
+    o->bus = bus; o->id = fr->id; o->dlc = fr->dlc; o->t = s->app.core.now;
+    memcpy(o->d, fr->d, 8);
+}
+
+static bool usb_write(void *ctx, const uint8_t *p, size_t n, bool droppable) {
+    sa *s = ctx;
+    if ((droppable && s->busy) || s->up_n + n > SA_UP) { s->up_lost += !droppable; return false; }
+    memcpy(s->up + s->up_n, p, n);
+    s->up_n += n;
+    return true;
+}
+
+static void console(void *ctx, const char *line) {
+    sa *s = ctx;
+    size_t n = strlen(line);
+    if (s->console_n + n < sizeof s->console) { memcpy(s->console + s->console_n, line, n); s->console_n += n; }
+}
+
+/* cfg: ratio, rpm, acc, read_hz, pattern, tim_period, tim_phase, isr_margin, boot_full, fw_id */
+sa *sa_new(const double *c, double now, int reset) {
+    sa *s = calloc(1, sizeof *s);
+    s->ring = calloc(SA_RING, sizeof(sa_out));
+    s->up = malloc(SA_UP);
+    fw_cfg_t cfg;
+    fw_cfg_default(&cfg);
+    cfg.ratio = c[0]; cfg.rpm = (int)c[1]; cfg.acc = (int)c[2]; cfg.read_hz = c[3]; cfg.pattern = (int)c[4];
+    cfg.tim_period = c[5]; cfg.tim_phase = c[6]; cfg.isr_margin = c[7]; cfg.boot_full = c[8] != 0; cfg.fw_id = (uint32_t)c[9];
+    fw_app_port io = {s, can_tx, usb_write, console};
+    fw_app_init(&s->app, &cfg, &io, (fw_reset)reset, now);
+    return s;
+}
+void sa_free(sa *s) { free(s->ring); free(s->up); free(s); }
+void sa_set_cal(sa *s, const double *a, const double *l) { fw_set_cal(&s->app.core, a, l); }
+void sa_rx(sa *s, double now, const uint8_t *p, size_t n) { fw_app_rx(&s->app, now, p, n); }
+void sa_run(sa *s, double now) { fw_run(&s->app.core, now); }
+void sa_can_rx(sa *s, double now, int leg, const uint8_t *d, int dlc, double t_end) {
+    fw_can_rx(&s->app.core, now, leg, d, (uint8_t)dlc, t_end);
+}
+void sa_bus_busy(sa *s, int bus, double until) { fw_bus_busy(&s->app.core, bus, until); }
+void sa_set_busy(sa *s, int busy) { s->busy = busy != 0; }
+double sa_next_wake(sa *s) { return fw_next_wake(&s->app.core); }
+
+int sa_pop(sa *s, sa_out *o) {
+    if (!s->len) return 0;
+    *o = s->ring[s->head];
+    s->head = (s->head + 1) % SA_RING;
+    s->len--;
+    return 1;
+}
+
+size_t sa_up(sa *s, uint8_t *out, size_t cap) { /* the USB bytes written since the last call */
+    size_t n = s->up_n < cap ? s->up_n : cap;
+    memcpy(out, s->up, n);
+    memmove(s->up, s->up + n, s->up_n - n);
+    s->up_n -= n;
+    return n;
+}
+
+size_t sa_console(sa *s, char *out, size_t cap) {
+    size_t n = s->console_n < cap - 1 ? s->console_n : cap - 1;
+    memcpy(out, s->console, n);
+    out[n] = 0;
+    s->console_n = 0;
+    return n;
+}
+
+/* counters: status_sent status_dropped targets powers configs bad_frames cfg_crc state up_lost; legs: q c drive */
+extern double sl_core_get(const fw_t *f, int what, int i);
+extern void sl_core_status(const fw_t *f, double now, double *v, char *fault, int n);
+double sa_core_get(sa *s, int what, int i) { return sl_core_get(&s->app.core, what, i); }
+void sa_core_status(sa *s, double now, double *v, char *fault, int n) { sl_core_status(&s->app.core, now, v, fault, n); }
+double sa_get(sa *s, int what, int i) { /* app counters */
+    const fw_app *a = &s->app;
+    switch (what) {
+    case 0: return a->status_sent; case 1: return a->status_dropped; case 2: return a->targets; case 3: return a->powers;
+    case 4: return a->configs; case 5: return a->bad_frames; case 6: return a->core.cfg_crc; case 7: return a->core.state;
+    case 8: return s->up_lost; case 9: return a->core.leg[i].q; case 10: return a->core.leg[i].c;
+    case 11: return a->core.leg[i].drive; case 12: return a->core.booted_mask; case 13: return a->core.leg[i].t_read;
+    }
+    return NAN;
+}

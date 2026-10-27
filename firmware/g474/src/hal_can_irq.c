@@ -1,0 +1,112 @@
+/* The FDCANs' events and supervision: an RX frame into the core, a TX event (the frame's SOF time) into the core,
+ * bus-off recovery (M_CAN does not come back by itself: clear CCCR.INIT and it waits 129 x 11 recessive bits), the
+ * error flags as the bridge's "A" lines, the counters as its "S" lines once a second, and the TX watchdog: a frame
+ * stuck in the FIFO for BOARD_TX_STUCK_S is cancelled (TXBCR). All at the core's interrupt priority. */
+#include <stdio.h>
+
+#include "fw_log.h"
+#include "hal_can.h"
+
+static int bus_of(const FDCAN_HandleTypeDef *h) {
+    for (int k = 0; k < CAN_N; k++)
+        if (h == &g_can[k].h) return k;
+    return 0;
+}
+
+static void say(const char *line) { hal_console(NULL, line); }
+
+void FDCAN1_IT0_IRQHandler(void) { HAL_FDCAN_IRQHandler(&g_can[0].h); }
+void FDCAN2_IT0_IRQHandler(void) { HAL_FDCAN_IRQHandler(&g_can[1].h); }
+void FDCAN3_IT0_IRQHandler(void) { HAL_FDCAN_IRQHandler(&g_can[2].h); }
+
+void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *h, uint32_t its) {
+    int k = bus_of(h);
+    hbus *b = &g_can[k];
+    if (its & FDCAN_IT_RX_FIFO0_MESSAGE_LOST) b->rx_lost++;
+    if (!(its & FDCAN_IT_RX_FIFO0_NEW_MESSAGE)) return;
+    FDCAN_RxHeaderTypeDef hdr;
+    uint8_t d[8];
+    while (HAL_FDCAN_GetRxFifoFillLevel(h, FDCAN_RX_FIFO0) > 0) {
+        if (HAL_FDCAN_GetRxMessage(h, FDCAN_RX_FIFO0, &hdr, d) != HAL_OK) break;
+        b->last_rx = hal_ticks();
+        hal_core_can_rx(k, hdr.Identifier, d, (uint8_t)(hdr.DataLength >> 16), (uint16_t)hdr.RxTimestamp);
+    }
+}
+
+void HAL_FDCAN_TxEventFifoCallback(FDCAN_HandleTypeDef *h, uint32_t its) {
+    int k = bus_of(h);
+    hbus *b = &g_can[k];
+    if (!(its & FDCAN_IT_TX_EVT_FIFO_NEW_DATA)) return;
+    FDCAN_TxEventFifoTypeDef ev;
+    while (HAL_FDCAN_GetTxEvent(h, &ev) == HAL_OK && b->txq_n > 0) {
+        fw_frame sent = b->txq[0]; /* the events come in the order the frames were queued */
+        for (int i = 1; i < b->txq_n; i++) b->txq[i - 1] = b->txq[i];
+        b->txq_n--;
+        b->last_tx = hal_ticks();
+        b->since = hal_now();
+        hal_core_tx_done(k, (uint16_t)ev.TxTimestamp, &sent);
+    }
+}
+
+void HAL_FDCAN_ErrorStatusCallback(FDCAN_HandleTypeDef *h, uint32_t its) {
+    int k = bus_of(h);
+    hbus *b = &g_can[k];
+    char line[96];
+    if (its & (FDCAN_IT_BUS_OFF | FDCAN_IT_ERROR_PASSIVE)) {
+        fw_log_alert(line, sizeof line, k, its, (int64_t)(hal_ticks() / (BOARD_TICK_HZ / 1000000U)),
+                     (int64_t)(b->last_tx / (BOARD_TICK_HZ / 1000000U)), (int64_t)(b->last_rx / (BOARD_TICK_HZ / 1000000U)), hal_outstanding(k));
+        say(line);
+    }
+    if (its & FDCAN_IT_BUS_OFF) {
+        b->bus_offs++;
+        b->txq_n = 0; /* the controller's reset takes what was queued */
+        CLEAR_BIT(h->Instance->CCCR, FDCAN_CCCR_INIT); /* recovery starts */
+        hal_core_bus_off(k);
+    }
+}
+
+/* protocol errors (the HAL calls this on every interrupt until ErrorCode is cleared): a frame collision or a bit error
+ * in the arbitration phase is the same-id collision C2 exists to prevent, so it is a line of its own */
+void HAL_FDCAN_ErrorCallback(FDCAN_HandleTypeDef *h) {
+    int k = bus_of(h);
+    hbus *b = &g_can[k];
+    uint32_t code = h->ErrorCode;
+    h->ErrorCode = HAL_FDCAN_ERROR_NONE;
+    if (code & HAL_FDCAN_ERROR_PROTOCOL_ARBT) b->arb_lost++;
+    if (code & FDCAN_IR_PED) b->proto_errs++;
+    if (code & (HAL_FDCAN_ERROR_PROTOCOL_ARBT | FDCAN_IR_PED)) {
+        char line[96];
+        fw_log_alert(line, sizeof line, k, code, (int64_t)(hal_ticks() / (BOARD_TICK_HZ / 1000000U)),
+                     (int64_t)(b->last_tx / (BOARD_TICK_HZ / 1000000U)), (int64_t)(b->last_rx / (BOARD_TICK_HZ / 1000000U)), hal_outstanding(k));
+        say(line);
+    }
+}
+
+/* once a wake (800 Hz): stuck TX frames; once a second: the S lines */
+void hal_can_watch(double now) {
+    static double next_s;
+    for (int k = 0; k < CAN_N; k++) {
+        hbus *b = &g_can[k];
+        if (b->txq_n > 0 && now - b->since > BOARD_TX_STUCK_S) {
+            HAL_FDCAN_AbortTxRequest(&b->h, FDCAN_TX_BUFFER0 | FDCAN_TX_BUFFER1 | FDCAN_TX_BUFFER2);
+            b->txq_n = 0;
+            char line[48];
+            fw_log_error(line, sizeof line, "a CAN frame stuck 20 ms in the TX FIFO: cancelled");
+            say(line);
+            hal_core_tx_cancelled(k);
+        }
+    }
+    if (now < next_s) return;
+    next_s = now + 1.0;
+    for (int k = 0; k < CAN_N; k++) {
+        FDCAN_ErrorCountersTypeDef ec;
+        FDCAN_ProtocolStatusTypeDef ps;
+        char line[96];
+        HAL_FDCAN_GetErrorCounters(&g_can[k].h, &ec);
+        HAL_FDCAN_GetProtocolStatus(&g_can[k].h, &ps);
+        const char *state = ps.BusOff ? "BUS_OFF" : ps.ErrorPassive ? "PASSIVE" : ps.Warning ? "WARNING" : "RUNNING";
+        fw_log_status(line, sizeof line, k, state, (int)ec.TxErrorCnt, (int)ec.RxErrorCnt, g_can[k].rx_lost, g_can[k].proto_errs,
+                      g_can[k].arb_lost, g_can[k].tx_full);
+        say(line);
+    }
+}

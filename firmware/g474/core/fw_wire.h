@@ -1,0 +1,47 @@
+/* The PC <-> G474 USB wire: host/wire.py is the format (its docstring is the spec), this is its C end. The two
+ * encoders and the two decoders are compared byte for byte (tests/test_g474c_wire.py).
+ *
+ * A frame is COBS(type u8, payload, crc16 u16) 0x00, little-endian, crc16 = CRC-16/CCITT-FALSE over type +
+ * payload. A frame that is too long, mis-coded, mis-sized or fails its CRC is dropped and counted (`bad`),
+ * never half-parsed. Down (PC -> G474): TARGET (host tag, six crank angles), POWER, CONFIG. Up: STATUS (one
+ * per F5 timer tick) and REPLY (to a POWER or CONFIG). */
+#ifndef FW_WIRE_H
+#define FW_WIRE_H
+#include "fw_core.h"
+
+#define FW_MAX_FRAME 512         /* host/wire.py MAX_FRAME: a frame's bytes before COBS */
+#define FW_MAX_TEXT 200          /* host/wire.py MAX_TEXT */
+#define FW_WIRE_OUT 340          /* the longest frame we send: a STATUS with 200 bytes of text, COBS-coded, plus its 0x00 */
+#define FW_NONE_US INT64_MIN     /* "none yet" (a NaN time) */
+
+enum { WT_NONE = 0, WT_TARGET = 0x01, WT_POWER = 0x02, WT_CONFIG = 0x03, WT_STATUS = 0x81, WT_REPLY = 0x82 };
+
+uint16_t fw_crc16(const uint8_t *p, size_t n);
+size_t fw_cobs_encode(const uint8_t *in, size_t n, uint8_t *out); /* out: at most n + n/254 + 1 */
+size_t fw_cobs_decode(const uint8_t *in, size_t n, uint8_t *out, bool *ok);
+
+typedef struct {
+    int type;                    /* WT_TARGET, WT_POWER or WT_CONFIG */
+    uint16_t seq;                /* POWER, CONFIG */
+    int64_t tag_us;              /* TARGET: the host clock at the frame's tick (FW_NONE_US: none) */
+    float q[FW_N];               /* TARGET: crank rad */
+    int action;                  /* POWER: FW_POWER_ENABLE.. */
+    uint8_t addr[FW_N];          /* CONFIG */
+    int8_t sign[FW_N];
+    int16_t turns[FW_N];
+} fw_down;
+
+typedef struct {
+    uint8_t buf[2 * FW_MAX_FRAME + 8];
+    size_t n;
+    uint32_t frames, bad;        /* good frames / frames dropped */
+} fw_deframer;
+
+void fw_deframer_init(fw_deframer *d);
+/* one byte of the stream: the message type when it completed a good frame (parsed into *m), else WT_NONE */
+int fw_deframer_push(fw_deframer *d, uint8_t b, fw_down *m);
+
+/* the frames we send; each returns the bytes to write (with the closing 0x00) */
+size_t fw_wire_status(uint8_t *out, uint16_t seq, const fw_status_t *s, uint32_t fw_id, uint32_t cfg_crc);
+size_t fw_wire_reply(uint8_t *out, uint16_t seq, bool ok, const char *text);
+#endif

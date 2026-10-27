@@ -1,0 +1,25 @@
+/* A few lines of unit-test framework: CHECK counts a failure and says where; each ut_*.c has one function that
+ * runs its checks; ut_main.c calls them all and exits non-zero on any failure. */
+#ifndef UT_H
+#define UT_H
+#include <stdio.h>
+
+extern int ut_failures, ut_checks;
+
+#define CHECK(cond) \
+    do { \
+        ut_checks++; \
+        if (!(cond)) { \
+            ut_failures++; \
+            printf("%s:%d: CHECK(%s) failed\n", __FILE__, __LINE__, #cond); \
+        } \
+    } while (0)
+
+#define CHECK_BYTES(a, b, n) CHECK(memcmp((a), (b), (n)) == 0)
+
+void ut_codec(void);
+void ut_wire(void);
+void ut_config(void);
+void ut_core(void);
+void ut_buserr(void);
+#endif

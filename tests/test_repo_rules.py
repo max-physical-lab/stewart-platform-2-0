@@ -1,6 +1,6 @@
 """CLAUDE.md's iron rules 2 and 6 as tests: they had no check, and files went over.
 
-2. Every .py/.js/.mjs file is at most 300 lines.
+2. Every .py/.js/.mjs/.c/.h file is at most 300 lines.
 6. The agent page (web/index.html, web/main.js) takes no input, nor do the
    modules it shares with the other pages; no page runs IK (web/kin/platform.js,
    the slider preview's JS IK, is gone: the pages draw the host's joint vectors).
@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_LINES = 300
-SELECTED_BY = ("*.py", "*.js", "*.mjs", "web/*", "hwc-dependency")  # the whole repo: source/affected.py selects this for any of them; a new hwc pin too (rule 6 reads hwc's web modules)
+SELECTED_BY = ("*.py", "*.js", "*.mjs", "*.c", "*.h", "web/*", "hwc-dependency")  # the whole repo: source/affected.py selects this for any of them; a new hwc pin too (rule 6 reads hwc's web modules)
 
 # file -> its lines now. Debt, not a licence: split them (pure moves) and delete the entry.
 # Exact: the test fails when a file grew, shrank (set the number) or is back under the limit (drop it).
@@ -39,7 +39,7 @@ def lines(path: str) -> int:
 
 
 def test_files_are_at_most_300_lines() -> None:
-    suffixes = (".py", ".js", ".mjs")
+    suffixes = (".py", ".js", ".mjs", ".c", ".h")  # .c/.h: firmware/g474 (core, src, include, test)
     files = tracked(*suffixes)
     assert {s for f in files for s in suffixes if f.endswith(s)} == set(suffixes), "git ls-files found no file of some kind"
     over = {f: n for f in files if (n := lines(f)) > MAX_LINES}
