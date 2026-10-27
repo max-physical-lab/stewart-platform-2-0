@@ -48,13 +48,20 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
         if (sign[i] != 1 && sign[i] != -1) return refuse(f, "a sign is +1 or -1");
         if (turns[i] > MAX_TURNS || turns[i] < -MAX_TURNS) return refuse(f, "a turn count is within +-40");
     }
+    /* the wiring is never re-mapped under power: only while the machine is booting (a boot waiting for it, or one under
+     * way) or off. Anywhere else the answer is no, even for the wiring it already has (nothing to resend then). */
+    if (f->state != FW_OFF && f->state != FW_BOOTING) return refuse(f, "the machine is not off or booting: Release first");
     uint32_t crc = config_crc(addr, sign, turns);
     if (f->cal_valid && crc == f->cfg_crc) return true; /* the host asking again (its reply was lost) */
-    if (f->cal_valid && f->state != FW_OFF) return refuse(f, "the machine is not off: Release first");
-    if (f->cal_valid) { /* off, with another wiring: start over, as a reset would (the USB link stays) */
+    if (f->cal_valid) { /* another wiring: start over, as a reset would (the USB link stays; an unsafe reset is remembered) */
         fw_cfg_t c = f->cfg;
         fw_port p = f->port;
+        bool unsafe = f->unsafe;
+        char why[FW_FAULT_LEN];
+        memcpy(why, f->unsafe_why, sizeof why);
         fw_init(f, &c, &p, now);
+        f->unsafe = unsafe;
+        memcpy(f->unsafe_why, why, sizeof why);
     }
     static const double zero[FW_N];
     fw_set_cal(f, zero, zero); /* the encoders' own zero; their error is the host's (calibration.json "zero") */

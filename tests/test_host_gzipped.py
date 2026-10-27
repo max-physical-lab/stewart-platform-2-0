@@ -1,4 +1,4 @@
-"""Large build products served gzipped (host/gzipped.py): compressed once per version of the file,
+"""Large build products served gzipped (hwc.serve.gzipped): compressed once per version of the file,
 revalidated to 304 by ETag, a rebuilt file never served stale; small files and clients that do
 not take gzip get the file as is; nothing outside the root."""
 
@@ -9,7 +9,7 @@ import os
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-from host import gzipped
+from hwc.serve import gzipped
 
 
 def test_large_assets_gzipped_cached_revalidated_and_never_stale(tmp_path):

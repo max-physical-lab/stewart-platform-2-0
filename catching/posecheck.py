@@ -31,7 +31,7 @@ from pathlib import Path
 import numpy as np
 
 FIELDS = ("ball", "h", "r", "phi", "i", "seed", "de", "mu", "cd", "latency", "noise_px", "level", "vh", "psi",
-          "planner", "hold", "spec", "world")
+          "planner", "hold", "spec", "world", "ceiling")
 _C: dict = {}
 
 

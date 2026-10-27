@@ -1,47 +1,21 @@
-// Bind rig.json bodies to meshes and draw them where the host says: a pose
-// with its joint vector (frames, recorded runs), or a pose the host solves
-// for (setPose: POST /api/place, host/place.py). No IK in the browser
-// (CLAUDE.md rule 6): the forward chain is composed from the joints
-// (kin/placement.js jointState).
-import { jointState, rigidSets } from './kin/placement.js';
-import { batchModel } from './batch.js';
+// This machine's handle on the drawn robot (hwc's attachRobot over rig.json read by the v1 adapter): a pose with its
+// joint vector (frames, recorded runs), or a pose the host solves for (setPose: POST /api/place, host/place.py).
+// No IK in the browser (CLAUDE.md rule 6): the forward chain is composed from the joints (hwc's tree FK).
 import { ask } from './inspect.js';
 
 const DEG = 180 / Math.PI;
 
-export function attachRig(viewer, byId, rig) {
-  for (const m of byId.values()) m.matrixAutoUpdate = false; // parents are identity
-  // a rigid set's alike parts drawn as one mesh, checked before every draw (batch.js)
-  const batches = batchModel(viewer.THREE, byId, rigidSets(rig));
-  viewer.addPass(batches.sync, true);
-  viewer.warm(); // the model is complete: its shaders compile while the page loads on
-
-  const put = (m, { R, t }) => {
-    m.matrix.set(R[0], R[1], R[2], t[0], R[3], R[4], R[5], t[1], R[6], R[7], R[8], t[2],
-      0, 0, 0, 1);
-    m.matrixWorldNeedsUpdate = true;
-  };
-
-  // Put every mesh where `state` (placement.js) says.
-  function applyState(state) {
-    for (const [id, T] of state.place) {
-      const m = byId.get(id);
-      if (!m) throw new Error(`rig part missing from model: ${id}`);
-      put(m, T);
-    }
-    viewer.moved(); // shadows follow
-    viewer.render();
-  }
-
+// drawn: hwc's attachRobot result (boot.js passes it); rig: rig.json as loaded
+export function attachRig(drawn) {
   // The machine at `pose` with its joints (6×6 rad, the host's): drawn as it is.
   let last = null, asked = 0; // last: {pose, joints} drawn, where the next setPose walks from
   function draw(pose, joints) {
-    applyState(jointState(rig, pose, joints));
+    drawn.place(joints.flat(), { pose });
     last = { pose: [...pose], joints };
   }
   // Drawn now: an answer still out (setPose) is for another pose, not drawn over it.
   const place = (pose, joints) => { asked++; draw(pose, joints); };
-  const show = (state) => { asked++; applyState(state); }; // a state the host placed (a joint turned alone)
+  const show = (state) => { asked++; drawn.show(state); }; // a state the host placed (a joint turned alone)
 
   // Pose -> the host's IK from the last drawn (its branch: host/place.py
   // `from`; if the way from there fails, from pose 0, as the host's report
@@ -60,5 +34,5 @@ export function attachRig(viewer, byId, rig) {
       failed: r.ok ? [] : first.failed, why: r.ok ? null : first.why, ...(stale ? { stale } : {}) };
   }
 
-  return { setPose, place, applyState: show, last: () => last, batches };
+  return { setPose, place, applyState: show, last: () => last, batches: drawn.batches };
 }

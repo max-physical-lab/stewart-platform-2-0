@@ -41,7 +41,7 @@ def _at_rest(f: dict, pose, dyn: Dynamics) -> None:
     the encoders to their FK's 1e-5; the plate (truth) within the plant's weld
     compliance of that (MuJoCo's soft loop closures, twin/mjcf.py WELD_SOLREF:
     0.009 mm, 0.003° at YAW; a property of the plant, not of the drives)."""
-    host, world = np.array(f["host"]["pose"]), np.array(f["sim"]["world"])
+    host, world = np.array(f["host"]["pose"]), np.array(f["base"]["pose"])
     off = np.abs(host - pose - dyn.sag(pose))
     assert (off < 1e-5 + _counts(pose, dyn)).all(), host - pose  # mm, deg: 2e-6 measured unrounded
     assert np.abs(world - host).max() < 0.02, world - host
@@ -56,7 +56,7 @@ def test_released_at_a_large_yaw_it_rests_known_and_comes_home(rig_json):
     _at_rest(f, YAW, Dynamics(rig_json))
     s._apply({"type": "power", "action": "release"})
     f = drive(s, 2.5)
-    world, host = np.array(f["sim"]["world"]), np.array(f["host"]["pose"])
+    world, host = np.array(f["base"]["pose"]), np.array(f["host"]["pose"])
     assert f["host"]["power"]["state"] == "off" and world[2] < -30  # down on its stops
     assert np.abs(world[:3] - host[:3]).max() < 0.2  # mm: the encoders' FK, 0.05 measured
     assert np.abs(world[3:] - host[3:]).max() < 0.2  # deg: 0.04 measured (a wrong branch is off by degrees)

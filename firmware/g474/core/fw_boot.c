@@ -109,7 +109,7 @@ static void origin(fw_t *f, int i, double a, double t) {
     fw_zero_here(f, i);
     l->boot = nsteps(f);
     f->booted_mask |= 1u << i;
-    if (f->booted_mask == (1u << FW_N) - 1 && f->state == FW_BOOTING) f->state = FW_OFF; /* a fault meanwhile stays one */
+    if (f->booted_mask == (1u << FW_N) - 1) fw_boot_finished(f);
 }
 
 void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {

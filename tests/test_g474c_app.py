@@ -158,6 +158,53 @@ def test_an_unsafe_reset_comes_up_in_fault_until_the_host_releases(reset, word):
         assert a2.state == "booting"
 
 
+def test_a_config_is_taken_only_while_booting_or_off_the_same_one_too():
+    w, ad, calib, want = machine()
+    assert ad.config(w.p.t, calib).ok  # booting (waiting for it)
+    go(w, 0.01)
+    assert ad.state == "booting" and ad.config(w.p.t, calib).ok  # booting (under way): the same wiring again
+    go(w, 1.5)
+    assert ad.state == "off"
+    assert ad.power(w.p.t, 0)
+    stream(w, ad, lambda s: want, 0.4)
+    assert ad.state == "on"
+    for _ in range(2):  # on: no, not even the wiring it already has
+        r = ad.config(w.p.t, calib)
+        assert not r.ok and "not off or booting" in r.text and ad.cfg_crc == calib.config().crc
+    assert ad.power(w.p.t, 2)
+    go(w, 0.3)
+    assert ad.state == "stopped" and not ad.config(w.p.t, calib).ok
+    assert ad.power(w.p.t, 0)
+    stream(w, ad, lambda s: want, 0.3)
+    go(w, 0.4)  # the host goes silent
+    assert ad.state == "fault" and "host silent" in ad.status(w.p.t)["fault"]
+    assert not ad.config(w.p.t, calib).ok and ad.cfg_crc == calib.config().crc
+
+
+def test_status_goes_up_at_800_hz_in_every_state_the_tiers_only_govern_the_can_traffic():
+    w, ad, calib, want = machine()
+
+    def rate(seconds, host=False):
+        n0 = ad.statuses
+        stream(w, ad, lambda s: want, seconds) if host else go(w, seconds)
+        return (ad.statuses - n0) / seconds
+
+    seen = {"booting (no config)": rate(0.5)}
+    ad.config(w.p.t, calib)
+    seen["booting"] = rate(0.4)
+    go(w, 1.0)
+    seen["off"] = rate(0.5)
+    ad.power(w.p.t, 0)
+    seen["on"] = rate(1.0, host=True)
+    ad.power(w.p.t, 2)
+    seen["stopped"] = rate(0.5)
+    ad.power(w.p.t, 0)
+    stream(w, ad, lambda s: want, 0.3)
+    seen["fault (host silent)"] = rate(0.5)
+    assert ad.state == "fault"
+    assert all(790 <= v <= 810 for v in seen.values()), seen
+
+
 def test_a_busy_usb_pipe_drops_a_status_never_a_reply():
     w, ad, calib, _ = machine()
     ad.config(w.p.t, calib)

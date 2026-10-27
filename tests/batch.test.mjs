@@ -6,9 +6,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import * as THREE from 'three';
-import { organize } from '../web/shared/parts.js';
-import { BATCHED, batchModel } from '../web/shared/batch.js';
-import { CATEGORIES } from '../web/shared/materials.js';
+import { organize } from 'hwc/shared/parts.js';
+import { BATCHED, batchModel } from 'hwc/shared/batch.js';
+import { CATEGORIES } from 'hwc/shared/materials.js';
 import { jointState, rigidSets } from '../web/shared/kin/placement.js';
 
 const FINISHES = { matte: { roughness: 0.7, metalness: 0 }, metal: { roughness: 0.35, metalness: 0.85 },

@@ -7,7 +7,7 @@
 // frame.sim: {t, world: [x, y, z mm, roll, pitch, yaw deg] the plate's true
 // pose, ball: {pos world mm, quat} | null, radius mm}.
 
-import { rotationOf } from '../../shared/kin/math.js';
+import { rotationOf } from 'hwc/shared/kin/math.js';
 
 // The ball in the plate frame: pos [x, y] mm on the plate, gap mm from the
 // plate's top to the ball's bottom. world: ball center (mm); pose: the

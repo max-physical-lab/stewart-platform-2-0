@@ -135,3 +135,9 @@ canvas[data-cur=hands] { cursor: grab; }
 .gest-said .btn { padding: var(--space-1) var(--space-3); }
 .dist-adv { margin-top: var(--space-3); }
 .dist-adv summary { cursor: pointer; color: var(--ink-muted); }
+
+/* the six legs (cranks, drives): this machine's names for hwc's generic series hues (look/tokens.css --series0..5) */
+:root {
+  --leg0: var(--series0); --leg1: var(--series1); --leg2: var(--series2);
+  --leg3: var(--series3); --leg4: var(--series4); --leg5: var(--series5);
+}

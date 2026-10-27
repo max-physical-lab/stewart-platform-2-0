@@ -1,6 +1,7 @@
-"""The host -> page /ws contract (audit A59): the paths the control page reads from hello and frame exist and are
-finite in a real session's messages, and the enumerations the page repeats match the host's. The page swallows a
-missing field (`?? null`), so a rename here would otherwise pass every test and break the screen."""
+"""The host -> page /ws contract (audit A59): a real session's hello and frame pass hwc's contract (hwc.wire.check: hwc/1's
+required keys, against the robot.json the rig reads as: host/robotjson.py), the paths this machine's control page reads
+beside them exist and are finite, and the enumerations the page repeats match the host's. The page swallows a missing field
+(`?? null`), so a rename here would otherwise pass every test and break the screen."""
 
 import json
 import math
@@ -9,13 +10,15 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from hwc import wire
+from hwc.robot import validate_robot
 
-from host import launch, report
+from host import launch, report, robotjson
 from host.live import MODES, Live
 
 ROOT = Path(__file__).resolve().parents[1]
 
-HELLO_NUMBERS = ["rate", "f5Hz", "clearWait", "rpmMax", "torqueShare", "ratio", "sim.plateTop", "sim.hand.flick", "sim.hand.pushS",
+HELLO_NUMBERS = ["rate.ctrl_hz", "rate.frame_hz", "k", "f5Hz", "clearWait", "rpmMax", "torqueShare", "ratio", "sim.plateTop", "sim.hand.flick", "sim.hand.pushS",
                  "sim.kMax", "sim.k", "sim.landed_mm", "sim.dwell", "balance.settle", "balance.tiltMax"]
 HELLO_PRESENT = ["build", "scripts", "mode", "power", "home", "space", "crank", "balance.target", "sim.balls", "sim.kind", "sim.drop",
                  "sim.paused", "sim.disturb"]
@@ -36,6 +39,16 @@ def session(rig_json):
     return json.loads(json.dumps(report.hello(live))), json.loads(json.dumps(report.frame(live)))
 
 
+def test_hello_and_frame_pass_hwcs_contract(session, rig_json):
+    hello, frame = session
+    robot = robotjson.robot_of(rig_json)
+    assert wire.check(hello, frame, robot) == []
+    assert not validate_robot(robot), "host/robotjson.py must read the rig as a valid hwc.robot/1"
+    assert hello["proto"] == "hwc/1" and hello["scene"] == "default" and len(hello["joints"]) == len(frame["q"]) == 36
+    assert [m["name"] for m in hello["modes"]] == list(MODES) and hello["mode"] in MODES and frame["mode"] == hello["mode"]
+    assert len(frame["base"]["pose"]) == 6 and frame["paused"] is False and frame["k"] == hello["k"] == 1.0
+
+
 def test_hello_has_every_path_the_page_reads(session):
     hello, _ = session
     for p in HELLO_NUMBERS:
@@ -50,7 +63,7 @@ def test_hello_has_every_path_the_page_reads(session):
 def test_frame_has_the_sections_the_page_reads(session):
     _, frame = session
     assert frame["type"] == "frame"
-    for p in ["host", "host.power", "sim", "sim.paused", "sim.disturb"]:
+    for p in ["host", "host.power", "sim", "sim.disturb", "t", "q", "base.pose", "paused", "k", "rt"]:
         at(frame, p)
 
 
@@ -69,10 +82,12 @@ def test_the_pages_word_defaults_are_the_hosts():
     assert default["flick"] == FLICK and default["pushS"] == PUSH_S  # host/world.py
 
 
-def test_the_pages_enumerations_are_the_hosts():
+def test_the_pages_enumerations_are_the_hosts(session):
+    """The control page's modes are hello.modes (plan.js modeNames: no copy of them); its throw-spec keys are launch.MODES."""
+    hello, _ = session
     js = ("Promise.all([import('./web/control/plan.js'), import('./web/control/catch/throwspec.js')])"
-          ".then(([a, b]) => console.log(JSON.stringify({ modes: a.MODES, by: b.BY })))")
-    out = subprocess.run(["node", "-e", js], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+          ".then(([a, b]) => { const hello = JSON.parse(process.argv[1]); console.log(JSON.stringify({ modes: a.modeNames(hello), by: b.BY })); })")
+    out = subprocess.run(["node", "-e", js, json.dumps({"modes": hello["modes"]})], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     page = json.loads(out)
-    assert set(page["modes"]) == set(MODES)
+    assert page["modes"] == list(MODES)
     assert set(page["by"]) == set(launch.MODES) | {"rest"}

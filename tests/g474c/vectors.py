@@ -9,7 +9,7 @@ import math
 import numpy as np
 
 from host import wire
-from host.status import Status
+from host.machine import Status
 
 NAN = math.nan
 STATUS = Status(t=np.array([1.5, 1.5001, NAN, 2.0, 2.5, 3.0]), q=np.array([0.1, -0.2, NAN, 0.3, 0.0, 1.0]), state="on",

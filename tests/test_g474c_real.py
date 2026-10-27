@@ -1,0 +1,138 @@
+"""The C firmware behind the host's real-link code (host/realmachine.py), end to end over a pty: the host's bytes go through
+host/wire.py's encoder into the firmware's own USB codec, which drives the SERVO42D models on the CAN buses
+(tests/g474c/emulate.py; the plant is the co-simulation's crude shaft, not MuJoCo: host/emulator.py has that, with the Python
+firmware). What is checked is the link's contract (docs/hardware/controller-g474.md §5-6): CONFIG gates the boot, a
+refusal is the simulator's ValueError, a silent PC is the G474's fault after 250 ms and its drives hold, a lost uplink is
+the host's stop (never release), a reset firmware is sent its CONFIG again and comes up in fault. Link time runs at SCALE of
+wall time on both sides (host/linkio.py Clock)."""
+
+from __future__ import annotations
+
+import os
+import threading
+import time
+
+import numpy as np
+import pytest
+
+from host.linkio import Clock, EventLog
+from host.realmachine import RealMachine
+from tests.g474c.emulate import CEmulator
+
+SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.1"))  # link seconds per wall second: the C world is Python-stepped
+TIMEOUT = 0.5  # link s without a STATUS that is a loss
+
+
+class Rig:
+    def __init__(self):
+        self.clock = Clock(SCALE)
+        self.emu = CEmulator(self.clock)
+        self.m = RealMachine(self.emu.connect, self.emu.calib, self.clock, EventLog(clock=self.clock), link_timeout=TIMEOUT).open()
+        self.stream, self.hold = threading.Event(), None
+        self._stop = threading.Event()
+        self.thread = threading.Thread(target=self._feed, daemon=True)
+        self.thread.start()
+
+    def _feed(self) -> None:
+        while not self._stop.is_set():
+            if self.stream.is_set() and self.hold is not None:
+                self.m.send(self.hold, self.clock.now())
+            self.clock.sleep(1 / 200)
+
+    def until(self, pred, link_s: float = 5.0) -> bool:
+        end = time.monotonic() + self.clock.wall(link_s)
+        while time.monotonic() < end:
+            if pred():
+                return True
+            time.sleep(0.005)
+        return False
+
+    def state(self, name: str, link_s: float = 5.0) -> bool:
+        return self.until(lambda: self.m.status().state == name, link_s)
+
+    def close(self) -> None:
+        self._stop.set()
+        self.thread.join(2)
+        self.m.close()
+        self.emu.close()
+
+
+@pytest.fixture
+def rig():
+    r = Rig()
+    yield r
+    r.close()
+
+
+def test_boot_enable_hold_stop_resume_and_a_refusal_over_the_real_link(rig):
+    m = rig.m
+    assert rig.state("off", 20), m.status()  # booted from CONFIG's wiring: the origins found, the drives disabled
+    st = m.status()
+    assert st.fault is None and np.isfinite(st.q).all() and set(st.drives) == {"off"} and m.fw == 0xC0DE
+    with pytest.raises(ValueError, match="stop: not while off"):
+        m.power("stop")  # the firmware's refusal, as the simulator raises it
+    rig.hold = st.q.copy()
+    rig.stream.set()
+    m.power("enable")
+    assert rig.state("on", 10), m.status()
+    rig.clock.sleep(0.5)
+    st = m.status()
+    assert np.abs(st.q - rig.hold).max() < 0.05 and st.fault is None  # held where it lay
+    m.power("stop")
+    assert rig.state("stopped", 5)
+    m.power("enable")
+    assert rig.state("on", 5)
+    assert m.stats["bad"] == 0 and m.stats["losses"] == 0
+    assert "release" not in [e.get("action") for e in m.log.events("power")]
+
+
+def test_a_silent_pc_is_the_g474s_fault_after_250_ms_and_the_drives_hold(rig):
+    m = rig.m
+    assert rig.state("off", 20)
+    rig.hold = m.status().q.copy()
+    rig.stream.set()
+    m.power("enable")
+    assert rig.state("on", 10)
+    rig.stream.clear()  # the PC stops sending (the link itself stays up: STATUS keeps coming)
+    t0 = rig.clock.now()
+    assert rig.state("fault", 2.0), m.status()
+    st = m.status()
+    assert "host silent" in (st.fault or "") and 0.2 < rig.clock.now() - t0 < 0.9
+    rig.stream.set()  # the PC comes back: nothing re-enables by itself
+    rig.clock.sleep(1.0)
+    assert m.status().state == "fault" and "enable" not in [e.get("action") for e in m.log.events("power")[1:]]
+    assert set(m.status().drives) <= {"on"} and np.abs(m.status().q - rig.hold).max() < 0.05  # they hold where they were
+    m.power("stop")  # a brake is always allowed (the host's answer to a loss); a release never is sent
+    assert rig.until(lambda: m.status().state in ("fault", "stopped"), 2.0)
+    assert "release" not in [e.get("action") for e in m.log.events("power")]
+
+
+def test_a_lost_uplink_is_the_hosts_stop_never_a_release_and_it_does_not_enable_again(rig):
+    m = rig.m
+    assert rig.state("off", 20)
+    rig.hold = m.status().q.copy()
+    rig.stream.set()
+    m.power("enable")
+    assert rig.state("on", 10)
+    rig.emu.mute = True  # the G474's uplink goes quiet; the downlink still works
+    assert rig.until(lambda: m.status().state == "fault" and "link lost" in (m.status().fault or ""), 3.0)
+    assert rig.until(lambda: rig.emu.state == "stopped", 3.0)  # the host's explicit stop got there
+    rig.emu.mute = False
+    assert rig.until(lambda: m.status().fault is None, 10.0)
+    assert m.status().state == "stopped" and m.stats["losses"] == 1  # braked and holding: not enabled again by itself
+    actions = [e.get("action") for e in m.log.events("power")]
+    assert "release" not in actions and actions.count("enable") == 1
+
+
+def test_a_reset_g474_is_sent_its_config_again_and_comes_up_in_fault_until_released(rig):
+    m = rig.m
+    assert rig.state("off", 20)
+    n = len(m.log.events("config"))
+    rig.emu.reboot(3)  # a watchdog reset: the drives may still be moving, the config is gone
+    assert rig.until(lambda: len(m.log.events("config")) > n, 5.0)
+    assert rig.until(lambda: m.status().fault is not None and "watchdog" in (m.status().fault or ""), 20.0), m.status()
+    assert m.status().state == "fault"
+    m.power("release")  # disables the drives (after the boot has found the origins); Enable is then as usual
+    assert rig.state("off", 10)
+    m.power("enable")
+    assert rig.state("on", 10) or rig.state("enabling", 1)

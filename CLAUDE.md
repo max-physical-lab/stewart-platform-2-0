@@ -6,6 +6,7 @@
 
 - 第二代 Stewart 平台，機構從零重新設計；產出 = Shapr3D STEP → Python CAD pipeline → three.js viewer（agent 唯讀頁、使用者操作頁、回放頁）+ 主機 closed-form IK。MANIFEST `stewart-platform-2-0`：state=dev，managed_on=main（oscar），category=hardware。
 - **跟 1.0 無程式碼相依**（`~/project/stewart-platform`，GitHub `MaxChen228/stewart-platform`：ESP32 韌體、Node server、sysid）。**預設不讀 1.0**：知識已搬到 [`docs/hardware/`](docs/hardware/README.md)；查不到才回 1.0，查到補進 2.0 文檔。不照搬 1.0 的程式或常數（6-RSS、曲柄 73 mm；2.0 有減速箱、R-U-S、曲柄 68.8 mm），幾何從 CAD 量。
+- **瀏覽器 viewer 與 FK 在 hw-console**（`~/project/hw-console`，uv 套件 `hwc`，Stewart 與 OpenMicroDuck 共用）：`web/shared` 的通用模組、`web/look` 的樣式與 stage、agent 頁的骨架（`hwc/agent.js`）、回放頁的骨架（`hwc/replay/page.js` `startReplay`、`player.js` 通用內插、`run.js` 檔檢查；錄製檔格式 `hwc.run/1` 在 `hwc/run.py`）、軌道相機（`hwc/operator/camera.js`）、樹狀 FK（`hwc/shared/kin/fk.js`）、舊 rig.json 的 adapter（`rigv1.js`）都在那裡，頁面經 importmap `hwc/` 引入；本 repo 只留 Stewart 的部分（setPose／inspect／simulate、球、頂板、`panes.css`、`gestui.css`、control／replay 的 Stewart 層：`web/replay/main.js` 把球、ghost、eyecam、plot 疊在 `startReplay` 的掛鉤上）。改 viewer／FK 在 hw-console 做（commit＋push），再升 pin（`uv lock --upgrade-package hwc`；lock 只動 hwc 時 `test:changed` 只選宣告 `SELECTED_BY = ("hwc-dependency",)` 的測試）。**155 檔簽章 closure 不准動**（`tools/closure-guard.py`）。
 - **馬達已定 MKS SERVO42D**（使用者 2026-10-18，不採用 42ES；減速比 16 由 `cad/full_gearbox.step` 定）；模擬一律用 42D 實測擬合模型。
 
 ## 鐵律
@@ -15,7 +16,7 @@
 3. **耗時操作一律背景**（build ~70 s、pytest 整合 ~25 s、任何 > ~10 s）。
 4. **結構要親眼看過**：零件是什麼、怎麼連，必須在 viewer 隔離／上色渲染確認；只看特徵數據的結論標「未經目視確認」。
 5. **過程影像全保存**：有意義的截圖依序存 `docs/process/NN-描述.jpg`（截圖一律 .jpg；繪圖模組產出的圖表為 .png），並在 `docs/process/README.md` 加一行（原檔 `mcp-Claude_Browser-blob-*.jpg` 在 tool-results）。
-6. **三個頁面，操作分開**：agent 頁（`web/index.html` + `main.js`）唯讀，不加按鈕、滑桿、OrbitControls、事件處理器，只經 `window.twin`／URL 參數操作；UI 只加在 `web/control.html`、`web/replay.html`；共用模組不加輸入處理。**控制只在主機 `host/`**，**頁面不跑 IK**，只依主機的關節向量組 FK（[全文](docs/workflow.md#鐵律全文claudemd-只留摘要)）。
+6. **三個頁面，操作分開**：agent 頁（`web/index.html` + `main.js` + hwc 的 `agent.js`）唯讀，不加按鈕、滑桿、OrbitControls、事件處理器，只經 `window.twin`／URL 參數操作；UI 只加在 `web/control.html`、`web/replay.html`；共用模組不加輸入處理。**控制只在主機 `host/`**，**頁面不跑 IK**，只依主機的關節向量組 FK（[全文](docs/workflow.md#鐵律全文claudemd-只留摘要)）。
 7. **STEP 與生成物不准手改**：`cad/*.step` 只能由使用者從 Shapr3D 重匯（`simplified`、`crank_hub`、`full_gearbox`；`608zz` 是供應商模型）；`web/assets/` 是 build 產物；幾何數字只取自 `rig.json`，JS 不寫死。
 8. **分階段 commit，每次 commit／合併立刻 `git push`**（新 worktree 從 origin/main 切）。研究專案：LLM 審查為主，合併前只跑 `npm run lint` 與 `npm run test:changed`（[細節](docs/workflow.md#合併閘claudemd-規則-8)；新命中修掉，不塞 baseline；檢查器誤報才用帶理由的 `# noqa`／`# pyright: ignore`；不跑 `ruff format`）；行為不變的改寫另比軌跡雜湊；合併後背景派 agent review（`phased`），問題往前修，不回滾、不阻塞；不跑全套 `npm test`（除非使用者要求）。
 9. **數據說話**：結論附量測值或渲染圖；不確定就說不確定。
@@ -36,6 +37,8 @@
 | `npm run lint` | 合併閘：ruff + tsc + basedpyright（`lint:all` 查全部） |
 | `npm run test:changed [-- <base> --remote]` | 合併閘：node 全部 + 距離 1 的 pytest |
 | `npm test` | 全套；規則 8：不跑 |
+| `sh tools/node-test.sh [--test-concurrency n] tests/<檔>.test.mjs` | 單跑 node 測試（頁面 import `hwc/…`：hw-console 的瀏覽器模組，要帶 resolver hook；`node --test` 直接跑會找不到） |
+| `uv run python tools/closure-guard.py [--stamp-day]` | 動到 155 檔簽章 closure（rl/fit、host/delivery、space/limits、twin/build 及其 import）就失敗；只有 stamp day 才加旗標 |
 | `npm run serve` | `host/server.py`：web/、`/ws`、`/api/`、`/runs/` |
 | `npm run servo` | 背：bench 數據 → servo.json |
 | `npm run delivery` | 背：F5 送達抖動 → delivery.json |
