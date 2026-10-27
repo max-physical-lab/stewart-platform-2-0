@@ -102,12 +102,16 @@ def test_a_pty_that_says_ready_and_then_would_block_is_not_a_closed_pipe(monkeyp
     n = {"read": 0, "write": 0}
 
     def read(fd, size):
+        if fd != r:  # (pytest's own capture reads and writes through os too)
+            return real_read(fd, size)
         n["read"] += 1
         if n["read"] == 1:
             raise BlockingIOError(11, "Resource temporarily unavailable")
         return real_read(fd, size)
 
     def write(fd, data):
+        if fd != w:
+            return real_write(fd, data)
         n["write"] += 1
         if n["write"] <= 2:
             raise BlockingIOError(11, "Resource temporarily unavailable")
@@ -119,7 +123,7 @@ def test_a_pty_that_says_ready_and_then_would_block_is_not_a_closed_pipe(monkeyp
         assert rd.read(0.1) == b"" and rd.read(0.1) == b"hi"  # (not LinkClosed)
         tp.write(b"abc")  # two EAGAINs, then through
         assert n["write"] == 3 and real_read(r, 16) == b"abc"
-        monkeypatch.setattr(os, "write", lambda fd, data: (_ for _ in ()).throw(BlockingIOError(11, "again")))
+        monkeypatch.setattr(os, "write", lambda fd, data: (_ for _ in ()).throw(BlockingIOError(11, "again")) if fd == w else real_write(fd, data))
         t0 = time.monotonic()
         with pytest.raises(LinkClosed, match="write stuck"):
             tp.write(b"abc")  # blocked for good: link trouble after the timeout, not an exception of another kind
