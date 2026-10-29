@@ -62,6 +62,7 @@ const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--
   '--disable-extensions', '--disable-background-networking', `--window-size=${W},${H}`, 'about:blank'], { stdio: 'ignore' });
 const cleanup = () => { try { chrome.kill('SIGKILL'); } catch { /* gone */ } rmSync(dir, { recursive: true, force: true }); };
 process.on('exit', cleanup);
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => process.exit(130)); // a killed harness takes its Chrome with it
 try {
   let port = 0;
   for (let i = 0; i < 100 && !port; i++) { await sleep(100); try { port = +readFileSync(join(dir, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch { /* not yet */ } }

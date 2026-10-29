@@ -76,22 +76,22 @@
 - **瓶頸（量到的，1470×956@DPR2、頁面開著動）**：① 三角形——模型 1.33 M，其中軸承 705 k（180 個 608 軸承各 10 464 面）；幽靈（目標機，半透明、無陰影）再畫 0.96 M；主 pass 2.30 M＋陰影 pass 0.7 M ≈ 3.0–3.8 M 面／render、~100–120 M 面／s。② 像素——4× MSAA half-float 目標＋深度解析＋AO＋合成，5.6 M 像素下單是這條就 ~20 ms。③ 其餘不是主因：ws 位元組（fresh session 2.7 kB／frame，wire 上有 permessage-deflate，JSON.parse 43 µs／frame；live session 9.9 kB 是 `sim.disturb.events` 歷史 4.9 kB＋`ret` 1.2 kB 每幀重送，沒動它）、DOM（~2 k 變動／s，已去重）、圖表（一幀一次，不顯示的不畫）。
 - **修法（hw-console `claude/pgperf`）**：`shared/simplify.js`——載入時用 meshoptimizer（WASM，CDN）簡化每個零件（`boot({simplify: 0.003})`，誤差＝零件尺寸的 0.3 %，608 軸承 0.07 mm；法線當屬性、保平滑；`viewer.load` 原地換 geometry，名稱／材質／擺位不動；函式庫載不到＝照原樣畫）：模型 1.33 M→0.47 M 面；幽靈（`control/ghost.js`）再以 1.2 % 簡化合併後的剛體幾何。`viewer.js`：互動頁（`coalesce`）像素預算 3.2 M（`pixelRatio = min(DPR, max(1, √(3.2e6/(W·H))))`；1470×956 得 1.5）、場景目標 2× MSAA；agent 頁不動（擷圖要精確）。`?pr=`、`?msaa=` 可覆蓋。
 - **歸因實驗**（`--skip`，1024×768、3 輪中位數、改前）：跳過陰影 pass 的 draw＝GPU 時間不變（15.1→16.3 ms，陰影便宜）；跳過主場景 pass＝15.1→7.1 ms；DPR 1＝9.5；`?ao=0`＝10.2；改後 1470×956：pr 2/MSAA4 19.7 ms、pr 1.5＝12.1、pr 1.5＋MSAA2＝9.0、pr 1＝9.4（下限＝三角形與 CPU 提交）。
-- **前後（中位數，n＝5，同機同場景；before＝origin/main 的 felix 拋棄式 server :8731，after＝本分支 :8732）**：見下表；`tools/pgperf.mjs` 原始輸出可重現。
+- **前後（中位數，n＝4–5，同機同場景、與 hw-console main c2ed018［世界庫 PR #4］合併後的 viewer；before＝origin/main 的 felix 拋棄式 server :8731，after＝本分支 :8732；量測前先殺掉殘留的 headless Chrome——被中斷的舊 harness 留下的頁面會持續連著 server 畫圖，把 GPU 吃掉、讓 after 慢 3 倍，`pgperf.mjs` 現在收到 SIGINT/SIGTERM 會帶走自己的 Chrome）**：見下表；`tools/pgperf.mjs` 原始輸出可重現。
 
 | | before 1024×768 | after 1024×768 | before 1470×956 | after 1470×956 |
 |---|---|---|---|---|
-| rAF fps／p50／p90／p99／max (ms) | 53／16.7／33.3／33.4／50 | 59.9／16.7／16.7／16.8／16.8 | 28.8／33.3／66.6／83.4／99.9 | 59.3／16.7／16.7／33.4／50.1 |
-| renders／s | 38.7 | 38.7 | 20.7 | 46.8 |
-| draw calls／s | 9 348 | 9 709 | 6 578 | 12 611 |
-| 三角形 M／s（M／render） | 117（3.05） | 39（1.01） | 79（3.85） | 52（1.11） |
-| GPU ms／render | 13.8 | 9.0 | 29.0 | 10.2 |
-| GPU 忙碌 ms／s | 533 | 362 | 655 | 442 |
-| JS heap MB | 131 | 103 | 131 | 110 |
-| renderer／GPU process CPU % | 46／50 | 40／46 | 65／50 | 73／68 |
-| rAF 內 JS ms／s | 189 | 141 | 324 | 325 |
-| ws（fresh session） | 2.7 kB × 47／s | 同 | 同 | 同 |
+| rAF fps／p50／p90／p99／max (ms) | 56.7／16.7／16.7／33.4／33.4 | 59.9／16.7／16.7／16.8／16.8 | 37.4／33.3／33.4／50.1／66.7 | 59.9／16.7／16.7／16.8／16.8 |
+| renders／s | 46.2 | 47.7 | 30.2 | 49.1 |
+| draw calls／s | 11 033 | 11 484 | 8 746 | 13 270 |
+| 三角形 M／s（M／render） | 139（3.0） | 46（0.97） | 107（3.6） | 54（1.11） |
+| GPU ms／render | 13.2 | 8.3 | 22.8 | 9.1 |
+| GPU 忙碌 ms／s | 609 | 387 | 693 | 443 |
+| JS heap MB | 127 | 100 | 133 | 118 |
+| renderer／GPU process CPU % | 33／35 | 29／32 | 61／48 | 48／41 |
+| rAF 內 JS ms／s | 126 | 102 | 339 | 229 |
+| ws（fresh session） | 2.7 kB × 53／s | 同 | 同 | 同 |
 
-- **沒修的**：① 1470×956 的 CPU 側仍重（renderer 65–73 %，rAF 內 JS ~325 ms／s；`--profile`：three 的 draw 提交（`getParameters`、`getProgram`、bindingStates `needsUpdate`、`renderBufferDirect`）＋圖表＋`batch.intact` 各數 %；240 draw／render，下一個槓桿＝把非批次的身體合併或實例化、陰影 pass 的 draw 數）。② 相機窗格（眼睛視角）每幀再畫一次模型（現 0.15 M 面）。③ live session 的 ws 幀 9.9 kB（disturb 歷史每幀重送；改成只送變動需要 hello／版本號，動 host 與頁面，沒做）。④ 3.2 M 預算與 0.3 %／1.2 % 是量出來的取捨，不是極限。
+- **沒修的**：① 1470×956 的 CPU 側仍重（renderer 48 %，rAF 內 JS ~230 ms／s；`--profile`：three 的 draw 提交（`getParameters`、`getProgram`、bindingStates `needsUpdate`、`renderBufferDirect`）＋圖表＋`batch.intact` 各數 %；240 draw／render，下一個槓桿＝把非批次的身體合併或實例化、陰影 pass 的 draw 數）。② 相機窗格（眼睛視角）每幀再畫一次模型（現 0.15 M 面）。③ live session 的 ws 幀 9.9 kB（disturb 歷史每幀重送；改成只送變動需要 hello／版本號，動 host 與頁面，沒做）。④ 3.2 M 預算與 0.3 %／1.2 % 是量出來的取捨，不是極限。
 
 ## 鐵律全文（CLAUDE.md 只留摘要）
 

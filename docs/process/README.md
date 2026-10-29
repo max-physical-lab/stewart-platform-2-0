@@ -365,5 +365,5 @@
 | 409 | ![](409-hwc-nits-replay-robot-hash-warning.jpg) | `claude/hwc-nits`：回放頁開一個 `robot_hash` 不同的 run（把 golf-flick 的 hash 改成全 0 的示範檔）：run 照播，狀態列警告 "recorded against a different robot build (run 00000000, loaded 593070a3)…"。頁面的 hash 來自 `GET /api/robot`（`web/shared/boot.js`；provenance.json 沒有 `robot_hash`）；同一頁開真的 golf-flick 沒有警告。 |
 | 410 | ![](410-hwc-nits-control-page-boot.jpg) | 同一個 server 的控制頁（`/control.html`）：boot 先問 `/api/robot` 取 robot id，頁面照常開、連上 live session（console 無錯）。 |
 | 411 | ![](411-playground-felix-rally-11-hits.jpg) | Playground 改在 felix 常駐（`http://100.118.39.104:8730/control.html`）：Pitcher 選 tennis → Enable → Rally → Serve，一次 Serve 連打 11 下沒失手（wall +0.4 ±0.9 mm）。golf 球選 Rally 會被主機拒絕（"the golf ball is not the rally's"），頁面只把按鈕亮起、沒顯示原因。 |
-| 412 | ![](412-playground-perf-before-1470x956.jpg) | Playground 效能前：1470×956 @DPR2（2940×1912）、Script sway 迴圈；GPU 29 ms／render、rAF 28.8 fps（p99 83 ms）。幽靈（半透明目標機）與模型各 ~1 M 三角形。 |
-| 413 | ![](413-playground-perf-after-1470x956.jpg) | 後：同場景，幾何簡化（0.3 %）＋像素預算 3.2 M＋2× MSAA；GPU 10.2 ms／render、rAF 59.3 fps（p99 33 ms）。1:1 對比看不出差別。 |
+| 412 | ![](412-playground-perf-before-1470x956.jpg) | Playground 效能前：1470×956 @DPR2（2940×1912）、Script sway 迴圈；GPU 23 ms／render、rAF 37 fps（p99 50 ms）。幽靈（半透明目標機）與模型各 ~1 M 三角形。 |
+| 413 | ![](413-playground-perf-after-1470x956.jpg) | 後：同場景，幾何簡化（0.3 %）＋像素預算 3.2 M＋2× MSAA；GPU 9.1 ms／render、rAF 59.9 fps（p99 16.8 ms）。1:1 對比看不出差別。 |
