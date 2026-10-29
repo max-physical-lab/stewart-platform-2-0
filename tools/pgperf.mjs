@@ -3,7 +3,7 @@
 // loads the page with tools/pgperf.js injected before its first script, brings the machine up in a mode,
 // then measures it. Light by design (one tab, seconds): oscar is a laptop in use. Usage:
 //   node tools/pgperf.mjs http://100.118.39.104:8730/control.html [--size 1024x768] [--dpr 2] [--seconds 6]
-//     [--mode balance|catch|…|none] [--warm 6] [--shot docs/process/NN-x.jpg] [--query 'quality=low']
+//     [--mode script|balance|catch|…|none (script: Run 'sway' in a loop, the default for a steady load)] [--warm 6] [--shot docs/process/NN-x.jpg] [--query 'quality=low']
 // Prints one JSON report: tools/pgperf.js's page numbers plus the browser's processes (CPU % of one core, over
 // the window, from `ps` cputime deltas: renderer, GPU process, browser), the GPU's utilisation (ioreg, whole
 // machine: read against `gpuIdle`, sampled before the page loaded) and the WebGL renderer string.
@@ -17,7 +17,7 @@ const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ?
 const url = process.argv.find((a, i) => i > 1 && /^https?:/.test(a));
 if (!url) { console.error('usage: node tools/pgperf.mjs URL [--size WxH] [--dpr n] [--seconds n] [--mode m] [--warm s] [--shot file.jpg]'); process.exit(2); }
 const [W, H] = arg('size', '1024x768').split('x').map(Number);
-const DPR = +arg('dpr', 2), SECONDS = +arg('seconds', 6), WARM = +arg('warm', 6), MODE = arg('mode', 'balance');
+const DPR = +arg('dpr', 2), SECONDS = +arg('seconds', 6), WARM = +arg('warm', 6), MODE = arg('mode', 'script');
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const probe = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'pgperf.js'), 'utf8');
@@ -42,6 +42,19 @@ function procs(root) { // cumulative CPU seconds and RSS (MB) of the chrome tree
     o.cpu += secs(r[3]); o.rssMB += +r[2] / 1024;
   }
   return out;
+}
+
+function selfTime({ nodes, samples, timeDeltas }) { // top self-time functions: ms per second of the window... of the whole profile, and share of non-idle
+  const byId = new Map(nodes.map((n) => [n.id, n])), ms = new Map();
+  samples.forEach((id, i) => ms.set(id, (ms.get(id) ?? 0) + (timeDeltas[i] ?? 0) / 1000));
+  const by = {};
+  for (const [id, t] of ms) {
+    const { functionName: fn, url, lineNumber: ln } = byId.get(id).callFrame;
+    const key = fn === '(idle)' || fn === '(program)' || fn === '(garbage collector)' || fn === '(root)' ? fn : `${fn || '(anon)'} ${url.split('/').slice(-2).join('/')}:${ln + 1}`;
+    by[key] = (by[key] ?? 0) + t;
+  }
+  const total = Object.values(by).reduce((a, b) => a + b, 0), idle = by['(idle)'] ?? 0;
+  return { totalMs: Math.round(total), idleMs: Math.round(idle), top: Object.entries(by).filter(([k]) => k !== '(idle)').sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, v]) => `${v.toFixed(0).padStart(5)} ms  ${k}`) };
 }
 
 const dir = mkdtempSync(join(tmpdir(), 'pgperf-'));
@@ -88,14 +101,22 @@ try {
     const label = MODE[0].toUpperCase() + MODE.slice(1);
     await until(`[...document.querySelectorAll('.mode button')].some((b) => b.textContent.trim() === ${JSON.stringify(label)} && !b.disabled)`, `${label} pill`);
     await click(label);
+    if (MODE === 'script') { // a looping script keeps the platform moving: the same load every run
+      await sleep(500);
+      await evaluate(`(() => { const c = [...document.querySelectorAll('label')].find((l) => l.textContent.trim() === 'loop')?.querySelector('input'); if (c && !c.checked) c.click(); })()`, false);
+      await click('Run');
+    }
   }
   await sleep(WARM * 1000); // shaders, the ball's first frames, caches
   const chrome0 = procs(chrome.pid), t0 = Date.now(), g = [];
   const timer = setInterval(() => { g.push(gpu()); }, 400);
   const skip = arg('skip', ''); // experiment: draw calls into a viewport WxH (a regexp on fboN:WxH, comma-separated) are not issued, to attribute GPU cost to a pass
   if (skip) await evaluate(`window.__pgskip = (gl) => { const v = gl.__pgv ?? [], k = 'fbo' + (gl.__pgfb ?? 0) + ':' + v[2] + 'x' + v[3]; return ${JSON.stringify(skip.split(','))}.some((p) => new RegExp(p).test(k)); }`, false);
+  const profiling = process.argv.includes('--profile'); // main-thread self time by function (CDP Profiler, 0.5 ms sampling)
+  if (profiling) { await cdp('Profiler.enable'); await cdp('Profiler.setSamplingInterval', { interval: 500 }); await cdp('Profiler.start'); }
   const report = await evaluate(`pgperf({ seconds: ${SECONDS}, warm: 0 })`);
   clearInterval(timer);
+  if (profiling) report.profile = selfTime((await cdp('Profiler.stop')).profile);
   const wall = (Date.now() - t0) / 1000, chrome1 = procs(chrome.pid);
   report.process = Object.fromEntries(Object.keys(chrome1).map((k) => [k, { cpuPct: +(((chrome1[k].cpu - (chrome0[k]?.cpu ?? 0)) / wall) * 100).toFixed(0), rssMB: Math.round(chrome1[k].rssMB) }]));
   report.gpu = { utilPct: meanOf(g, 'dev'), tilerPct: meanOf(g, 'tiler'), rendererPct: meanOf(g, 'rend'), idlePct: meanOf(idle, 'dev'), idleTilerPct: meanOf(idle, 'tiler'), idleRendererPct: meanOf(idle, 'rend'), samples: g.length };

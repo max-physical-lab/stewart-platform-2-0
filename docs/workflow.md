@@ -70,6 +70,29 @@
 - 相機（或其他配件）更新時：使用者連同一個主 CAD body（目前是 center_ring）重新匯出到 `cad/camera.step`；對位檢查不過就是座標系不同，請使用者重匯，不要在程式裡補偏移。
 - 新增零件類型：在 `catalog.py` 加規則與命名 → 如果它屬於運動鏈，再決定它歸哪個剛體（`rig.py` 的 `BODIES` 依名稱前綴歸屬）→ 補測試。
 
+## Playground 效能（`tools/pgperf.mjs`、`tools/pgperf.js`，2026-10-29）
+
+- **量法**：`node tools/pgperf.mjs http://100.118.39.104:<port>/control.html [--size 1470x956] [--dpr 2] [--mode script|none|balance…] [--seconds 6] [--query 'pr=1.5'] [--profile] [--skip <regexp of fboN:WxH>]`——oscar 上起一個**獨立的 headless Chrome**（自己的 profile、真 GPU＝ANGLE/Metal、不被遮蔽節流；Claude 桌面的內建瀏覽器窗格在 session 沒開著時 rAF 被降到 1 Hz，量不準），腳本在頁面第一行 JS 前注入（`tools/pgperf.js`，也可貼進 console 用 `pgperf()`），把機器開到 Script／sway 迴圈（固定負載），量：rAF 間隔 p50/p90/p99/max、頁面 rAF callback 的 JS 時間、draw call 與三角形（`drawElements`/`drawArrays`/instanced 包裝，依 `fbo:viewport` 分 pass）、**GPU 時間**（`EXT_disjoint_timer_query_webgl2`，每個動畫幀一個 query，＝這頁畫的東西在 GPU 上的毫秒數；不受別的 App 的 GPU 佔用影響太多）、ws 位元組（頁面自己的 socket）、DOM 變動、heap、各 Chrome process 的 CPU（`ps` cputime 差）、整機 GPU 使用率（`ioreg`，噪音大）。oscar 是使用者在用的筆電：**同一組 A/B 交錯跑 5 輪取中位數**，別看單次。
+- **瓶頸（量到的，1470×956@DPR2、頁面開著動）**：① 三角形——模型 1.33 M，其中軸承 705 k（180 個 608 軸承各 10 464 面）；幽靈（目標機，半透明、無陰影）再畫 0.96 M；主 pass 2.30 M＋陰影 pass 0.7 M ≈ 3.0–3.8 M 面／render、~100–120 M 面／s。② 像素——4× MSAA half-float 目標＋深度解析＋AO＋合成，5.6 M 像素下單是這條就 ~20 ms。③ 其餘不是主因：ws 位元組（fresh session 2.7 kB／frame，wire 上有 permessage-deflate，JSON.parse 43 µs／frame；live session 9.9 kB 是 `sim.disturb.events` 歷史 4.9 kB＋`ret` 1.2 kB 每幀重送，沒動它）、DOM（~2 k 變動／s，已去重）、圖表（一幀一次，不顯示的不畫）。
+- **修法（hw-console `claude/pgperf`）**：`shared/simplify.js`——載入時用 meshoptimizer（WASM，CDN）簡化每個零件（`boot({simplify: 0.003})`，誤差＝零件尺寸的 0.3 %，608 軸承 0.07 mm；法線當屬性、保平滑；`viewer.load` 原地換 geometry，名稱／材質／擺位不動；函式庫載不到＝照原樣畫）：模型 1.33 M→0.47 M 面；幽靈（`control/ghost.js`）再以 1.2 % 簡化合併後的剛體幾何。`viewer.js`：互動頁（`coalesce`）像素預算 3.2 M（`pixelRatio = min(DPR, max(1, √(3.2e6/(W·H))))`；1470×956 得 1.5）、場景目標 2× MSAA；agent 頁不動（擷圖要精確）。`?pr=`、`?msaa=` 可覆蓋。
+- **歸因實驗**（`--skip`，1024×768、3 輪中位數、改前）：跳過陰影 pass 的 draw＝GPU 時間不變（15.1→16.3 ms，陰影便宜）；跳過主場景 pass＝15.1→7.1 ms；DPR 1＝9.5；`?ao=0`＝10.2；改後 1470×956：pr 2/MSAA4 19.7 ms、pr 1.5＝12.1、pr 1.5＋MSAA2＝9.0、pr 1＝9.4（下限＝三角形與 CPU 提交）。
+- **前後（中位數，n＝5，同機同場景；before＝origin/main 的 felix 拋棄式 server :8731，after＝本分支 :8732）**：見下表；`tools/pgperf.mjs` 原始輸出可重現。
+
+| | before 1024×768 | after 1024×768 | before 1470×956 | after 1470×956 |
+|---|---|---|---|---|
+| rAF fps／p50／p90／p99／max (ms) | 53／16.7／33.3／33.4／50 | 59.9／16.7／16.7／16.8／16.8 | 28.8／33.3／66.6／83.4／99.9 | 59.3／16.7／16.7／33.4／50.1 |
+| renders／s | 38.7 | 38.7 | 20.7 | 46.8 |
+| draw calls／s | 9 348 | 9 709 | 6 578 | 12 611 |
+| 三角形 M／s（M／render） | 117（3.05） | 39（1.01） | 79（3.85） | 52（1.11） |
+| GPU ms／render | 13.8 | 9.0 | 29.0 | 10.2 |
+| GPU 忙碌 ms／s | 533 | 362 | 655 | 442 |
+| JS heap MB | 131 | 103 | 131 | 110 |
+| renderer／GPU process CPU % | 46／50 | 40／46 | 65／50 | 73／68 |
+| rAF 內 JS ms／s | 189 | 141 | 324 | 325 |
+| ws（fresh session） | 2.7 kB × 47／s | 同 | 同 | 同 |
+
+- **沒修的**：① 1470×956 的 CPU 側仍重（renderer 65–73 %，rAF 內 JS ~325 ms／s；`--profile`：three 的 draw 提交（`getParameters`、`getProgram`、bindingStates `needsUpdate`、`renderBufferDirect`）＋圖表＋`batch.intact` 各數 %；240 draw／render，下一個槓桿＝把非批次的身體合併或實例化、陰影 pass 的 draw 數）。② 相機窗格（眼睛視角）每幀再畫一次模型（現 0.15 M 面）。③ live session 的 ws 幀 9.9 kB（disturb 歷史每幀重送；改成只送變動需要 hello／版本號，動 host 與頁面，沒做）。④ 3.2 M 預算與 0.3 %／1.2 % 是量出來的取捨，不是極限。
+
 ## 鐵律全文（CLAUDE.md 只留摘要）
 
 6. **三個頁面，操作分開**：agent 頁（`web/index.html` + `main.js`）保持唯讀，**不准加按鈕、滑桿、OrbitControls 或事件處理器**，所有操作由 agent 透過 `window.twin` 或 URL 參數完成。使用者的互動頁是 `web/control.html`（`web/control/`，操作主機與模擬機器），回放頁是 `web/replay.html`（`web/replay/`，播放錄製的模擬），UI 只加在這兩頁；agent 不透過它們做事。各頁共用 `boot.js` 與底層模組，各自一份場景；`viewer.js`、`parts.js`、`ball.js` 等共用模組不加輸入處理。**控制只在主機（`host/`）**：頁面只送命令、畫主機回報的東西，不在瀏覽器裡跑控制。**頁面也不跑 IK**：機台依主機給的關節向量組 FK 畫（frame 的 `q`、`host.targetJoints`，`POST /api/place`，模擬的 `q`，錄製檔的 `q` 與 `extra.setpoint_joints`），沒有例外：控制頁 ghost 拖滑桿時頂板由姿態直接擺（不需要 IK），腿等主機答（`web/control/target.js`，見 `docs/architecture.md`〈頁面不跑 IK〉）。
