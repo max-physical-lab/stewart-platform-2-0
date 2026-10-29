@@ -63,7 +63,8 @@ OFF_N, OFF4_N = math.sin(math.radians(1.0)), math.sin(math.radians(4.0))  # tilt
 FITS = ((1.0, True, "carry"), (1.0, False, "full"), (0.5, False, "half"), (0.25, False, "quarter"))  # (scale, carry, count)
 COUNTS = ("steer_early_aims", "steer_early_skipped_for_dock", "steer_early_leveled_for_dock", "steer_dock_levels",
           "steer_eventless_levels", "steer_carries", "steer_fit", "steer_u_unknown", "steer_theta_skipped",
-          "steer_drive_refusals", "heave_depth_tried", "heave_depth_taken")
+          "steer_drive_refusals", "steer_refuse", "heave_depth_tried", "heave_depth_taken")
+BY_KEY = ("steer_fit", "steer_refuse")  # (the counts kept by name: which fit, which check refused which try)
 
 
 def capped(nx: float, ny: float, cap: float | None = None) -> tuple[float, float, bool]:
@@ -97,7 +98,7 @@ class SteerCatch(Aim, Exact, GlideCert, Reading, InterceptCatch):
         self.stats["steer_clamps"] = 0  # ticks _next clamped it (a plan past TILT_MAX between _rates_ok's samples)
         self.stats["steer_cert_clamps"] = self.stats["glide_cert_clamps"] = 0  # ticks the certified table clamped (tiltcap.fit)
         self.stats["steer_off"] = self.stats["steer_off4"] = (0.0, None)  # (mm, pose) the farthest from home tilted (OFF_N, OFF4_N)
-        self.stats.update({k_: {} if k_ == "steer_fit" else 0 for k_ in COUNTS})
+        self.stats.update({k_: {} if k_ in BY_KEY else 0 for k_ in COUNTS})
 
     def _next(self, t: float, host) -> np.ndarray:
         self._now = t + self.spec.lag  # (the glide's tilt plan reads it: catching/glidecert.py)
@@ -148,16 +149,16 @@ class SteerCatch(Aim, Exact, GlideCert, Reading, InterceptCatch):
         X, Y = (vec(p, tc) if p else zero for p in (xs, ys))
         Z, (NX, NY, L) = vec(heave, tc), (vec(p, tc) for p in tilt)
         if (np.hypot(NX[0], NY[0]) > bound).any():
-            return False
+            return self._refuse("bound")
         poses_ = np.column_stack([X[0], Y[0], Z[0] + L[0], -np.degrees(np.arcsin(NY[0])), np.degrees(np.arcsin(NX[0])),
                                   zero[0]])
         if not within(poses_):
-            return False
+            return self._refuse("table")
         k = slice(None, None, round(DT / DT_CERT))  # the cranks' checks every DT, as before
         rates_ = np.column_stack([X[1], Y[1], Z[1] + L[1], -np.degrees(NY[1]), np.degrees(NX[1]), zero[0]])[k]
         ts, poses_ = tc[k], poses_[k]
         if not crank_ok(poses_, rates_):
-            return False
+            return self._refuse("crank")
         if not DRIVE:
             return True
 
@@ -168,7 +169,7 @@ class SteerCatch(Aim, Exact, GlideCert, Reading, InterceptCatch):
         got = share(pose_at, ts, rates_)
         if got > 1.0:
             self._count("steer_drive_refusals")
-            return False
+            return self._refuse("drive")
         self.stats["steer_drive_max"] = max(self.stats.get("steer_drive_max", 0.0), got)
         return True
 
@@ -256,7 +257,7 @@ class SteerCatch(Aim, Exact, GlideCert, Reading, InterceptCatch):
         lo = hi if nn > TILT_MAX + 1e-12 else mx  # (from an 8° tilt in force)
         tries = [(hi, _within(n, hi), sc, ca, f"{nm}_hi") for sc, ca, nm in FITS[:2]
                  if HI and float(np.linalg.norm(n)) > TILT_MAX]  # 4° falls short: 8° first (where it is allowed)
-        tries += [(lo, _within(n, mx), sc, ca, nm) for sc, ca, nm in FITS]
+        tries += self._ladder(n, hi, nn) + [(lo, _within(n, mx), sc, ca, nm) for sc, ca, nm in FITS]  # (a lifted TILT_HI: the 8° step between)
         for cap, n_c, scale, carry, name in tries:
             if carry and nxt is None:
                 continue
@@ -272,7 +273,7 @@ class SteerCatch(Aim, Exact, GlideCert, Reading, InterceptCatch):
                 new = [p.to(t2, (g, 0, 0)).cruise(t2 + HOLD) for p, g in zip(new, (n2[0], n2[1], float(n2 @ c2)))]
                 end = t2 + HOLD
             new = tuple(p.to(end + RAMP, (0, 0, 0)) for p in new)
-            if self._rates_ok(new, cut, end + RAMP, path, cap):
+            if self._fit(new, cut, end + RAMP, path, cap, name):
                 self.tilt, self.u_after, self.n_cap = new, after, cap
                 self.last = (phase, v_l, m, v_rel, U_out, U_in)
                 self.aim = (tc, end - HOLD, early)

@@ -18,6 +18,7 @@ import numpy as np
 from .steeraim import HOLD
 from .touch import bounce_normal, strike
 
+HI_STEP = math.sin(math.radians(8.0))  # the conditional tilt before a lifted TILT_HI (catching/ceiling.py): the ladder's middle step
 N_HOLD = 5  # samples of the plate's height over the hold
 MARGIN = 0.1  # deg under the shield's cap the aim stays (the cap is continuous: a sample's worth)
 
@@ -27,6 +28,9 @@ class Exact:
 
     spec: Any
     ball: Any
+    _why = "other"  # the try whose plan `_rates_ok` is checking (`_fit`)
+    _count: Any
+    _rates_ok: Any
 
     def _bounce_n(self, v_des, v_l, U_in, v_rel: float, u: float) -> np.ndarray:
         """n (true normal, xy) that sends the ball off at v_des from a flight with sideways velocity v_l, rolling speed U_in (None: unknown)."""
@@ -53,3 +57,26 @@ class Exact:
         poses[:, 2] = [heave.at(float(s)) + lift for s in ts]
         cap = float(shield().cap_dir(poses, math.atan2(n[1], n[0])).min())
         return math.sin(math.radians(max(cap - MARGIN, 0.0)))
+
+    def _ladder(self, n, hi: float, now: float) -> list:
+        """`CatchSpec.hi_ladder`: with TILT_HI lifted past 8° and the aim past 8°, the 8° tries (`*_mid`) between the lifted `*_hi` and the 4° ones:
+        a 12° tilt too fast for the cranks or the table fell to 4°, not to the 8° it was allowed before."""
+        mid = max(HI_STEP, now + 1e-9)
+        if not getattr(self.spec, "hi_ladder", False) or mid >= hi - 1e-9 or float(np.hypot(*n)) <= HI_STEP:
+            return []
+        from .steer import FITS, HI
+
+        return [(mid, np.asarray(n, float) * min(1.0, mid / float(np.hypot(*n))), sc, ca, f"{nm}_mid") for sc, ca, nm in FITS[:2] if HI]
+
+    def _fit(self, new, cut: float, end: float, path, cap: float, name: str) -> bool:
+        """`_rates_ok` for the try `name`: its refusals are counted by it (`_refuse`)."""
+        self._why = name
+        try:
+            return self._rates_ok(new, cut, end, path, cap)
+        finally:
+            self.__dict__.pop("_why", None)  # (the class's "other" again: a worker's state is unchanged by the call)
+
+    def _refuse(self, reason: str) -> bool:
+        """False, counted: `steer_refuse[<try>:<check>]` (checks: bound, table, crank, drive)."""
+        self._count("steer_refuse", f"{self._why}:{reason}")
+        return False
