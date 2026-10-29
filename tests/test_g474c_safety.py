@@ -51,11 +51,11 @@ def test_release_over_a_platform_of_unknown_height_is_refused_with_a_reason_that
 
 def test_reboot_brings_one_legs_crank_angle_back_acks_in_status_and_touches_no_other_leg():
     w, ad, calib, want = machine(hardened=True)
+    th0 = w.p.theta.copy()  # (the running drive of this world pulls its leg a little before the G474 has it: the angle is judged from here)
     w.p.drives[1].enabled = True
     ad.config(w.p.t, calib)
     go(w, 1.5)
     assert ad.state == "fault" and heard(ad).qok == 0x3F & ~(1 << 1)
-    th0 = w.p.theta.copy()
     assert not ad.power(w.p.t, REBOOT, 1) and "not disabled" in ad.err  # held and running: Release first
     assert not ad.power(w.p.t, REBOOT, 0) and "crank angle is known" in ad.err
     assert not ad.power(w.p.t, 1) and ad.power(w.p.t, 1)  # Release, asked twice
@@ -69,7 +69,7 @@ def test_reboot_brings_one_legs_crank_angle_back_acks_in_status_and_touches_no_o
     go(w, 0.5)
     assert heard(ad).ack == seq and heard(ad).qok == 0x3F and ad.state == "off"
     assert np.isfinite(heard(ad).status.q).all()
-    settled = want[1] + SIGN[1] * (w.p.theta[1] - th0[1]) / 16  # (the leg settled a little when it was let go: its angle now)
+    settled = want[1] + SIGN[1] * (w.p.theta[1] - th0[1]) / 16  # (the leg's angle now)
     assert abs(heard(ad).status.q[1] - settled) < 2.5e-5 * 3  # the boot's own origin: the turn count and the encoder
     moving = {0x92, 0xF3, 0xF5, 0xF7, 0x8C, 0x82, 0x83, 0x96, 0x95, 0x9D, 0x98, 0x4A, 0x01}
     assert not [e for e in w.sent[n0:] if e[1] != LEGMAP[1] and e[2] in moving]  # no other drive was written to or moved
