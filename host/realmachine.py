@@ -128,11 +128,10 @@ class RealMachine(Supervisor):
         q[bad], t[bad] = np.nan, np.nan
         return replace(st, q=q, t=t)
 
-    def power(self, action: str, leg: int | None = None, force: bool = False) -> None:
+    def power(self, action: str, leg: int | None = None) -> None:
         """enable, release, stop, clear, or reboot (`leg` 0-5: that drive; off or fault only). ValueError: refused (the G474's
-        reason, or here: enable while a leg's position is unknown, release while it is: `force` overrides that one, for the operator
-        with a hand on the plate); LinkError: no link, or no answer (the link is then declared lost: the supervisor reconnects and
-        stops a machine it finds on)."""
+        reason, or here: enable while a leg's position is unknown; the G474 itself asks twice for a release over unknown legs);
+        LinkError: no link, or no answer (the link is then declared lost: the supervisor reconnects and stops a machine it finds on)."""
         if action not in wire.ACTIONS:
             raise ValueError(f"power {action!r}: one of {', '.join(wire.ACTIONS)}")
         if (leg is not None) != (action in wire.LEG_ACTIONS) or (leg is not None and not 0 <= leg < wire.N):
@@ -145,9 +144,6 @@ class RealMachine(Supervisor):
         if action == "enable" and msg.qok != wire.QOK_ALL:
             raise ValueError(f"enable: legs {msg.bad_legs} have no valid position after a reset (STATUS.qok {msg.qok:#04x}): "
                              "the platform's pose is unknown; Stop, support it, Release, then `power reboot <leg>` for each of those legs")
-        if action == "release" and msg.qok != wire.QOK_ALL and not force:
-            raise ValueError(f"release: legs {msg.bad_legs} have no valid position (STATUS.qok {msg.qok:#04x}): the platform's pose is "
-                             "unknown and it may be tilted and would fall; force it with a hand on the plate")
         if action == "reboot" and msg.status.state not in ("off", "fault"):
             raise ValueError(f"reboot: not while {msg.status.state} (off or fault only)")
         self._command(action, leg)

@@ -107,7 +107,7 @@ class Session:
         return False
 
     def power(self, action: str, force: bool = False, leg: int | None = None) -> None:
-        """`force` is the operator's override of the release guard (here and in the machine's) and nothing else; `leg`: reboot's."""
+        """`force` is the operator's override of the release guard and nothing else (the G474 confirms a release over unknown legs itself); `leg`: reboot's."""
         h = self.host
         if force and action != "release":
             raise ValueError(f"power {action} force: force overrides the release guard only")
@@ -117,7 +117,7 @@ class Session:
             self._release_guard()
         if action == "reboot" and leg is None:
             raise ValueError("power reboot needs a leg 0-5")
-        self.machine.power(action, leg, force)
+        self.machine.power(action, leg)
         if action in ("release", "stop", "clear"):
             self.mode = "hold"
 

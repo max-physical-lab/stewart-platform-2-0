@@ -26,9 +26,8 @@ class StubMachine:
     def status(self):
         return Status(np.zeros(6), np.zeros(6), "on", ("on",) * 6, None, False, 0.0, 0.0)
 
-    def power(self, action, leg=None, force=False):
+    def power(self, action, leg=None):
         self.powered.append(action if leg is None else (action, leg))
-        self.calls = [*getattr(self, "calls", []), (action, leg, force)]
 
     def close(self, stop=True):
         self.closed, self.stop_on_close = True, stop
@@ -110,9 +109,7 @@ def test_force_is_the_release_guards_alone_and_a_leg_reaches_the_machine(session
     with pytest.raises(ValueError, match="force overrides the release guard only"):
         s.power("enable", force=True)  # (it used to be silently ignored)
     s.power("reboot", leg=3)
-    assert m.powered == [("reboot", 3)] and m.calls[-1] == ("reboot", 3, False)
-    s.power("release", force=True)
-    assert m.calls[-1] == ("release", None, True)
+    assert m.powered == [("reboot", 3)]
 
 
 def test_a_first_sigterm_that_lands_inside_close_does_not_skip_the_stop(monkeypatch):

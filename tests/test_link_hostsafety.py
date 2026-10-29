@@ -230,18 +230,6 @@ def test_a_loss_between_an_enable_and_the_status_that_acknowledges_it_stops_and_
     assert stops(pipe) == []  # off, and the enable is accounted for
 
 
-# ---- N-1: the release guard is the wire's ----
-def test_release_is_refused_by_the_machine_while_a_leg_is_unknown_unless_forced(monkeypatch):
-    monkeypatch.setattr(linkcore, "REPLY_TIMEOUT", 0.05)
-    m, pipe = primed("on", qok=0x2F)
-    with pytest.raises(ValueError, match=r"release: legs \[4\] have no valid position"):
-        m.power("release")
-    assert pipe.written == []
-    with pytest.raises(LinkError):  # (the guard let it through: it went out and got no REPLY here)
-        m.power("release", force=True)
-    assert pipe.sent()[0].action == "release"
-
-
 # ---- N-4: close stops before it flags ----
 def test_close_writes_its_stop_before_it_sets_closing():
     flags = []
