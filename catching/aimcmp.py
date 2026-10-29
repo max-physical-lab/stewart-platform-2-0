@@ -14,6 +14,7 @@ import argparse
 import re
 from collections import Counter
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -32,7 +33,7 @@ def split(name: str, base: str) -> tuple[str, str]:
 
 
 def line(arm: str, ts: list[dict], base: list[dict], rng) -> str:
-    g = paired(base, ts, rng) if arm else {"n": 0}
+    g: dict[str, Any] = paired(base, ts, rng) if arm else {"n": 0}
     tm = [t["tilt_max"] for t in ts if t.get("tilt_max") is not None]
     won = sum(not t["lost"] for t in ts)
     gain = f"{100 * g['gain']:+.1f} [{100 * g['ci'][0]:+.1f}, {100 * g['ci'][1]:+.1f}] (+{g['won']} −{g['lost']})" if g.get("n") else ""

@@ -106,7 +106,7 @@ class Reading:
         if U_in is None:  # the slip's direction unknown: along it the reading is friction
             self._count("steer_theta_skipped")
             return
-        e, k = self.ball.restitution, self.ball.k
+        k = self.ball.k
         r = self._bounce_n(est["vel"][:2], v_l, U_in, v_rel, 0.0) - n_cmd - self.theta  # (the plant's touch law with aim_exact: catching/steerexact.py)
         slip = (1 + k) / k * (v_l - U_in)
         s = float(np.linalg.norm(slip))

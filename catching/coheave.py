@@ -66,6 +66,8 @@ class Depth:
     _pull_cap: Any
     _banded: Any
     _count: Any
+    flight: Any
+    _u_in: Any  # (steer's Reading only: catching/steerlearn.py)
 
     def _snap(self) -> tuple:
         """What Catch._plan changes (host/catch.py): the plan pending, its phase, the events done, the counters."""
