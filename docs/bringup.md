@@ -37,10 +37,34 @@ Output of the whole sequence: `cal.json` (`ident/calibrate.py` `Cal`: `zero` →
 | 8 | `camera` Noise, intrinsics, extrinsics (§4, §4.1) | residual ≤ 0.3 px (warn to 0.6); two pose subsets agree ≤ 0.3 mm; noise ≤ 1 px (warn to 2); eye < 10 mm, turn < 3°, \|Δf\| < 3 % | Marker pattern lit: the plate at the 24 poses of `calibrate.CAM_POSES` (`camera --plan`), 1.5 s each; a still plate ≥ 50 frames | Pattern layout (#3), 102° diagonal vs horizontal (#2), distortion / acrylic (#9), rim-camera jig (#8) |
 | 9 | `level-final` Level, final (§2) | 14 holds all held; tilt ≤ 0.1°, pose ≤ 0.5 mm / 0.12°, crank sd ≤ 0.25° | The same holds at the 14 bases of `calibrate.PLAN` (each hold records the host trim in force) | Catch's pingpong half-tolerance 0.125°/crank needs the real dead band ≤ 0.03° |
 | 10 | `ball` Ball e and μ, golf and pingpong (§5) | ≥ 72 throws, ≥ 3 per cell, outgoing-velocity residual ≤ 0.03 m/s (> 0.02: take 168 throws), e ∈ 0.3–1, λ ∈ 0–1.2 | Level held plate, a net: drops and the pitcher's oblique throws, no spin, one ball at a time; arcs from the camera | μ, e_x need the angled drops of §5.1 (not built) |
-| 11 | `rally` Tennis ball and wall (§5.2) | tennis law as above; wall tape given; ≥ 20 bounces read, e_w ∈ 0.5–0.95 (sd ≤ 0.06), tape within 15 mm of the host's own distance | Tape the wall (±5 mm) and its azimuth: `rally --wall-distance M --wall-azimuth DEG`; tennis drops; a rally of ≥ 20 bounces | Wall μ_w, tennis contact time, C_d stay literature values |
+| 11 | `rally` Tennis ball and wall (§5.2) | tennis law as above; wall tape given; ≥ 20 bounces read, e_w ∈ 0.5–0.95 (sd ≤ 0.06), the host's learned face offset from the tape ≤ 15 mm | Tape the wall (±5 mm) and its azimuth: `rally --wall-distance M --wall-azimuth DEG`; tennis drops; a rally of ≥ 20 bounces | Wall μ_w, tennis contact time, C_d stay literature values |
 | 12 | `validate` Sim-vs-real suite (§6) | every metric of 5 scripts, 3 Balance cases and the hold-out tap inside `suite.TOL` | Record the scripts, Balance cases and tap2 (3 repeats each) into `runs/` | A miss names the step to redo; no RL on a sim that failed it |
 
 On the real machine the recording is the human's today: `Recorder().attach(host)` + `Run.save('<dir>/runs/<name>.npz')` (each step's missing-file message gives the names and the recipe); `step_can.poll_can(machine, wait)` is written against the `Machine` protocol so the real link drops in. Live recording through `host/realmachine.py` is not wired (that module is another branch's).
+
+### 0.2 Dry run on the simulated machine (`ident/dryrun.py`)
+
+`sh tools/run.sh -m 0.7 -o design/out/bringup/dry 2 env SP2_WORKERS=2 uv run python -m ident.dryrun --dir design/out/bringup/dry --catch-n 2 --rally-seeds 3`: draws a hidden machine (`ident/truth.py`: crank zero errors, drive kp/kv/J0, camera eye/turn/f/pp and latency, wiring, ball and wall laws, the human's tape), runs the 12 steps `--sim` in order, applies the file (`ident/apply.py`) and starts Balance, Catch and Rally on it three ways: **ref** (the sim as the benches draw it), **uncal** (this machine, nominal host), **cal** (this machine, calibrated host). Seed 0, case `mix`, 2026-10-27, all 12 gates PASS:
+
+| Recovered vs the hidden truth | Value |
+|---|---|
+| leg table, turn counts | exact (6/6, 6/6) |
+| crank zero error | rms 0.047°, max 0.079° |
+| plate pose left over the test poses | 0.065 mm, 0.012° |
+| camera plate-plane error (left at the rig: 2.87 mm) | 0.113 mm rms (0.131 mm at 60 mm) |
+| latency | +0.09 ms |
+| servo kp, kv, J0 (fitted / true), td | 0.982, 1.016, 1.029; −0.05 ms |
+| camera noise (est / true) | 0.507 / 0.506 px |
+| ball e scale golf, pingpong, tennis | 0.9999, 0.9999, 0.9999 |
+| wall distance, azimuth error; e_w est / true | 1.29 mm, 0.19°; 0.761 / 0.774 |
+
+| Session | ref | uncal | cal |
+|---|---|---|---|
+| Balance, final r max over 6 seeds | 0.09 mm | 2.98 mm | 0.22 mm |
+| Catch, 60 trials | 60/60 | 57/60 | 58/60 |
+| Rally, 3 seeds (cap 60) | 60, 60, 60 | 60, 60, 60 | 60, 60, 60 |
+
+Reading: the calibration earns its keep in Balance (3 mm of standing error removed); Catch's cal arm is inside the ref arm's CI and 1 trial above uncal (not significant at n = 60); the Rally cap of 60 hits does not separate the arms on this draw. Findings the dry run produced: (1) the doc's dry ladder 0.25 then 0.5 violates its own gate on the simulated drive (peaks 1031 and 1595 RPM): the ladder is now 0.25 then 0.4 (1031, 1414 RPM). (2) H5 on the sim has several stable resting configurations: a landing spread over 1° is possible from some start poses, so the gate is measured from a few mm around home. (3) The simulated plant starts at its model zero, so `peak_rpm` skips the first 0.25 s.
 
 ## 1. CAN, leg mapping, direction, homing — structure, not numbers
 
