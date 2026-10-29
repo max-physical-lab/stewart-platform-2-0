@@ -121,7 +121,7 @@ class CalFile:
         d = self.data
         if out.ok:
             snapshot = copy.deepcopy(d)
-            d.update(_plain(out.sections))
+            d.update({k: _plain(v) for k, v in out.sections.items()})
             if problem := self.derive_host():
                 out.check("host/calib.py accepts the file", problem, "valid", False)
                 d.clear()
