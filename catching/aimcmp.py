@@ -47,14 +47,34 @@ def line(arm: str, ts: list[dict], base: list[dict], rng) -> str:
             f"| {np.percentile(tm, 99) if tm else 0:.1f} / {max(tm, default=0):.1f} | {lost} |")
 
 
+def why(arm: str, ts: list[dict]) -> str:
+    """One arm's steer counters (per trial, mean over the trials that have them): the shield's cut of the tilt the plan asked [ticks asked > 0.5°,
+    ticks cut > 0.05°, deg cut], the fits taken, and which check refused which try (catching/steerexact.py `_refuse`)."""
+    ts = [t for t in ts if t.get("shield_cut") and "steer_refuse" in t.get("counts", {})]
+    if not ts:
+        return f"| {arm or 'main'} | 0 |"
+    m = lambda xs: float(np.mean(xs))
+    cut = [m([t["shield_cut"][i] for t in ts]) for i in range(3)]
+    tot: dict[str, Counter] = {k: Counter() for k in ("steer_fit", "steer_refuse")}
+    for t in ts:
+        for k, c in tot.items():
+            c.update(t["counts"][k])
+    fmt = lambda c: " ".join(f"{k} {v / len(ts):.1f}" for k, v in sorted(c.items()) if v / len(ts) >= 0.05)
+    return f"| {arm or 'main'} | {len(ts)} | {cut[0]:.0f} / {cut[1]:.0f} / {cut[2]:.1f} | {fmt(tot['steer_fit'])} | {fmt(tot['steer_refuse'])} |"
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("paths", type=Path, nargs="+")
     ap.add_argument("--base", default="default")
     ap.add_argument("--rows", nargs="*", default=None)
+    ap.add_argument("--ball", default=None, help="only this ball (golf | pingpong)")
+    ap.add_argument("--why", action="store_true", help="also the steer counters per arm: the shield's cut, the fits, the refusals")
     ap.add_argument("--pool", action="store_true", help="also an ALL row per arm (the arms' trials pooled over rows)")
     a = ap.parse_args()
     runs = load(a.paths)
+    if a.ball:
+        runs = {k: [t for t in ts if t["ball"] == a.ball] for k, ts in runs.items()}
     rng = np.random.default_rng(0)
     rows: dict[str, dict[str, list[dict]]] = {}
     for name, ts in runs.items():
@@ -67,14 +87,18 @@ def main() -> None:
         if "" not in arms:
             continue
         print(f"\n### {row}\n\n{HEAD}")
+        whys = []
         for arm in ["", *sorted(x for x in arms if x)]:
             ts = arms[arm]
             keep = {(t["ball"], t["h"], t["r"], t["phi"], t["i"], t["seed"]) for t in arms[""]}
             ts = ts if not arm else [t for t in ts if (t["ball"], t["h"], t["r"], t["phi"], t["i"], t["seed"]) in keep]
             print(line(arm, ts, arms[""], rng))
+            whys.append(why(arm, ts))
             if arm:
                 p = pooled.setdefault(arm, ([], []))
                 p[0].extend(arms[""]); p[1].extend(ts)
+        if a.why:
+            print("\n| arm | n | shield cut: ticks asked / cut / deg | fits (per trial) | refused try:check (per trial) |\n|---|---|---|---|---|\n" + "\n".join(whys))
     if a.pool and pooled:
         print(f"\n### ALL (rows pooled; the base of each arm = the same rows)\n\n{HEAD}")
         for arm in sorted(pooled):
