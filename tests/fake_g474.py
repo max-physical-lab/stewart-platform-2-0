@@ -15,13 +15,21 @@ from host.machine import Status
 
 
 class FakeG474:
-    def __init__(self, hz: float = 400.0, state: str = "off", fw: int = 0xF00D, mute: bool = False):
+    def __init__(self, hz: float = 400.0, state: str = "off", fw: int = 0xF00D, mute: bool = False, cfg: int = 0,
+                 usb_fault: float | None = None, qok: int = 0x3F):
         self.master, self.slave = os.openpty()
         tty.setraw(self.slave)
         os.set_blocking(self.master, False)
         self.device, self.tp = os.ttyname(self.slave), FdTransport(self.master, own=False, drop_when_full=True)
-        self.hz, self.state, self.fw, self.cfg = hz, state, fw, 0
+        self.hz, self.state, self.fw, self.cfg, self.usb_fault = hz, state, fw, cfg, usb_fault
+        self.fault: str | None = None
+        self.tgt = self.ack = 0
+        self.qok = qok  # STATUS.qok
+        self.reboots: list[int | None] = []
+        self.rx_t = time.monotonic()  # the last valid frame applied (the firmware's USB_FAULT clock)
         self.refuse: dict[str, str] = {}  # action -> reason
+        self.sticky_cfg = False  # CONFIG is answered ok but the G474 keeps reporting the CRC it had
+        self.refuse_config: str | None = None  # a reason: CONFIG is refused (ok=0) whatever the state
         self.mute, self.deaf = mute, False
         self.targets, self.powers, self.configs = [], [], []
         self.q = np.zeros(6)
@@ -44,10 +52,10 @@ class FakeG474:
 
     def _status(self) -> wire.StatusMsg:
         now = time.monotonic()
-        st = Status(np.full(6, now), self.q.copy(), self.state, ("on" if self.state in ("on", "stopped") else "off",) * 6, None, False,
+        st = Status(np.full(6, now), self.q.copy(), self.state, ("on" if self.state in ("on", "stopped", "fault") else "off",) * 6, self.fault, False,
                     now, math.nan)
         self.seq = (self.seq + 1) & 0xFFFF
-        return wire.StatusMsg(self.seq, st, self.fw, self.cfg)
+        return wire.StatusMsg(self.seq, st, self.fw, self.cfg, self.tgt, self.ack, self.qok)
 
     def _run(self) -> None:
         dec, due = wire.Decoder(), time.monotonic()
@@ -59,20 +67,31 @@ class FakeG474:
             for m in dec.feed(data):
                 if self.deaf:
                     continue
+                self.rx_t = time.monotonic()
                 if isinstance(m, wire.Target):
                     self.targets.append(m)
+                    self.tgt = (self.tgt + 1) & 0xFFFF
                     if self.state == "on":
                         self.q = m.q.copy()
                 elif isinstance(m, wire.ConfigCmd):
                     self.configs.append(m)
-                    self.cfg = m.crc
+                    self.ack = m.seq
+                    if self.refuse_config is not None or self.state not in ("off", "booting"):  # the CONFIG rule (host/wire.py)
+                        self._put(wire.Reply(m.seq, False, self.refuse_config or f"config: not while {self.state}"))
+                        continue
+                    self.cfg = self.cfg if self.sticky_cfg else m.crc
                     self._put(wire.Reply(m.seq, True))
                 elif isinstance(m, wire.PowerCmd):
                     self.powers.append(m.action)
+                    self.ack = m.seq
                     why = self.refuse.get(m.action)
-                    if why is None:
+                    if m.action == "reboot":
+                        self.reboots.append(m.leg)
+                    elif why is None:
                         self.state = {"enable": "on", "release": "off", "stop": "stopped", "clear": "off"}[m.action]
                     self._put(wire.Reply(m.seq, why is None, why or ""))
+            if self.usb_fault and self.state == "on" and time.monotonic() - self.rx_t > self.usb_fault:
+                self.state, self.fault = "fault", f"host silent for {self.usb_fault * 1e3:.0f} ms"  # (the firmware's USB_FAULT)
             if time.monotonic() >= due:
                 if not self.mute:
                     self._put(self._status())

@@ -116,6 +116,8 @@ class FdTransport:
             if not ready:
                 return b""
             data = os.read(self.fd, 4096)
+        except BlockingIOError:
+            return b""  # (readable by select, and nothing there by the time of the read: a pty does this; not a closed pipe)
         except (OSError, ValueError) as e:
             raise LinkClosed(f"fd {self.fd}: {e}") from e
         if not data:
@@ -123,18 +125,31 @@ class FdTransport:
         return data
 
     def write(self, data: bytes) -> None:
+        """All of `data`, within `write_timeout`: a write that would block (EAGAIN, a full pipe) is waited for until then and is
+        LinkClosed ("stuck") after it; with `drop_when_full` a write that does not all go is LinkClosed at once."""
         view = memoryview(data)
         try:
             if self.drop:
-                if os.write(self.fd, view) != len(view):
+                try:
+                    done = os.write(self.fd, view)
+                except BlockingIOError:
+                    done = 0
+                if done != len(view):
                     raise LinkClosed(f"fd {self.fd}: full")
                 return
+            deadline = time.monotonic() + self.write_timeout
             while view:
-                _, ready, _ = select.select([], [self.fd], [], self.write_timeout)
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    raise LinkClosed(f"fd {self.fd}: write stuck")
+                _, ready, _ = select.select([], [self.fd], [], left)
                 if not ready:
                     raise LinkClosed(f"fd {self.fd}: write stuck")
-                view = view[os.write(self.fd, view):]
-        except (OSError, ValueError) as e:  # (BlockingIOError: full)
+                try:
+                    view = view[os.write(self.fd, view):]
+                except BlockingIOError:
+                    continue  # (writable by select, no room for the write: wait again, within the timeout)
+        except (OSError, ValueError) as e:
             raise LinkClosed(f"fd {self.fd}: {e}") from e
 
     def close(self) -> None:

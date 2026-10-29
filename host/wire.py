@@ -54,18 +54,18 @@ from __future__ import annotations
 import math
 import struct
 import zlib
-from binascii import crc_hqx
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import numpy as np
+
+from .wireframe import MAX_FRAME, WireError, cobs_decode, cobs_encode, crc16, frame  # noqa: F401 — the codec's framing, re-exported
 
 if TYPE_CHECKING:
     from .machine import Status
 
 
 N = 6
-MAX_FRAME = 512
 NONE_US = -(2 ** 63)  # "none": a time that is not known (Status NaN)
 MAX_TEXT = 200
 T_TARGET, T_POWER, T_CONFIG, T_STATUS, T_REPLY = 0x01, 0x02, 0x03, 0x81, 0x82
@@ -75,10 +75,6 @@ QOK_ALL = 0x3F  # STATUS.qok when every leg's q is valid
 # host/firmware.py STATES and the drives' states (tests/test_wire.py pins them to the firmware's)
 STATES = ("booting", "off", "enabling", "on", "stopped", "fault", "clearing")
 DRIVES = ("on", "off", "tripped", "clearing")
-
-
-class WireError(ValueError):
-    """A frame that cannot be made (a field out of range) or read (a body that does not parse)."""
 
 
 @dataclass(frozen=True)
@@ -126,53 +122,6 @@ class Reply:
     seq: int
     ok: bool
     text: str = ""
-
-
-# ---- framing ----
-def crc16(data: bytes) -> int:
-    """CRC-16/CCITT-FALSE (poly 0x1021, init 0xFFFF); binascii's CRC-CCITT is exactly it, in C (0x29B1 on b"123456789")."""
-    return crc_hqx(data, 0xFFFF)
-
-
-def cobs_encode(data: bytes) -> bytes:
-    out, block, start, full = bytearray(), bytearray(), 1, False
-    for b in data:
-        full = False
-        if b == 0:
-            out.append(start)
-            out += block
-            block.clear()
-            start = 1
-        else:
-            block.append(b)
-            start += 1
-            if start == 0xFF:  # a full run of 254 non-zero bytes
-                out.append(start)
-                out += block
-                block.clear()
-                start, full = 1, True
-    if not full:  # (data that ends on a full run has no short block after it: the canonical COBS, as a C encoder writes it)
-        out.append(start)
-        out += block
-    return bytes(out)
-
-
-def cobs_decode(data: bytes) -> bytes:
-    out, i, n = bytearray(), 0, len(data)
-    while i < n:
-        code = data[i]
-        if code == 0 or i + code > n:
-            raise WireError("bad COBS block")
-        out += data[i + 1:i + code]
-        i += code
-        if code != 0xFF and i < n:
-            out.append(0)
-    return bytes(out)
-
-
-def frame(kind: int, payload: bytes) -> bytes:
-    body = bytes([kind]) + payload
-    return cobs_encode(body + struct.pack("<H", crc16(body))) + b"\x00"
 
 
 def _us(t: float) -> int:

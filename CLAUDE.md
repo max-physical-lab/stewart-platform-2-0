@@ -39,7 +39,8 @@
 | `npm test` | 全套；規則 8：不跑 |
 | `sh tools/node-test.sh [--test-concurrency n] tests/<檔>.test.mjs` | 單跑 node 測試（頁面 import `hwc/…`：hw-console 的瀏覽器模組，要帶 resolver hook；`node --test` 直接跑會找不到） |
 | `uv run python tools/closure-guard.py [--stamp-day]` | 動到 155 檔簽章 closure（rl/fit、host/delivery、space/limits、twin/build 及其 import）就失敗；只有 stamp day 才加旗標 |
-| `npm run serve` | `host/server.py`：web/、`/ws`、`/api/`、`/runs/` |
+| `npm run serve` | `host/server.py`：web/、`/ws`、`/api/`、`/runs/`；`-- --machine sim\|emu\|real:<dev>`（`[--scale S] [--log PATH]`）：非 sim 走 bring-up 主控台，**頁面只接 sim** |
+| `uv run python -m host.realsession --machine emu\|real:<dev> [--scale S] [--log PATH]` | 實機／模擬 G474 的 bring-up 主控台（headless；`real:` 要 `design/out/calibration.json`，[bringup §1.2](docs/bringup.md)） |
 | `npm run servo` | 背：bench 數據 → servo.json |
 | `npm run delivery` | 背：F5 送達抖動 → delivery.json |
 | `npm run mech` | 背：傳動力學 → design/out/mech.json |
