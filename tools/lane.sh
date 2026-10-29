@@ -71,7 +71,7 @@ set -u
 # (and so its lane-remote.sh / cloud-ship.sh) when that differs from this one. The caller's $PWD, and with it the
 # checkout detection and the forwarded tree, stay the caller's. Not on the box (its lane.sh is shipped there);
 # SP2_LANE_MAIN is set by the hand-over itself (no loop) and by the lane's own tests, which run this very file.
-_main=$HOME/project/stewart-platform-2-0/tools
+_main=$HOME/project/max-physical-lab/stewart-platform-2-0/tools
 if [ -z "${SP2_LANE_MAIN:-}" ] && [ -z "${SP2_ON_BOX:-}" ]; then  # (lane.sh, and the two files it sources: any of them stale hands over)
   for _f in lane.sh lane-mem.sh plat.sh; do
     if [ -f "$_main/$_f" ] && ! cmp -s "$_main/$_f" "$(dirname "$0")/$_f"; then SP2_LANE_MAIN=1 exec sh "$_main/lane.sh" "$@"; fi
