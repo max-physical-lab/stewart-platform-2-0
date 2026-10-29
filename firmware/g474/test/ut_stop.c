@@ -165,6 +165,23 @@ static void an_enable_waiting_for_its_bus_does_not_enable_after_a_fault(void) {
     CHECK(enables(0) == 0 && enables(1) == 0 && enables(2) == 1); /* the other buses' drives were enabled in the same call */
 }
 
+/* review B-1: a drive found enabled whose position never comes (0x3A answered, then silence or no 0x31) gets no F5 at all, in
+ * the boot and after its fault; and a leg that has no target is skipped by every F5 sender, not sent to counts 0 */
+static void an_adopted_leg_that_goes_silent_after_0x3a_gets_no_f5_ever(void) {
+    boot(1u << 2);
+    b.d[2].hold31 = true; /* 0x3A answered = enabled, its position never */
+    ud_run(&w, &b, 0.004);
+    b.d[2].mute = true; /* and then not even its 0x98 */
+    ud_run(&w, &b, 2.5);
+    CHECK(w.f.state == FW_FAULT && w.f.adopted_mask == 4 && strstr(w.f.fault, "no reply") != NULL);
+    CHECK(sent(2, 0xF5, 0) == 0 && !isfinite(w.f.leg[2].target) && w.f.leg[2].drive != DV_ON);
+    int at = w.n;
+    w.f.leg[2].drive = DV_ON; /* (whatever put it there) with no target: every sender skips it */
+    fw_f5_all(&w.f);
+    fw_stream(&w.f, 2, w.now);
+    CHECK(sent(2, 0xF5, at) == 0);
+}
+
 #define RUN(f) do { f(); CHECK(w.n < UW_MAX); } while (0) /* (a full frame log would refuse the core's frames: the run would mean nothing) */
 
 void ut_stop(void) {
@@ -177,4 +194,5 @@ void ut_stop(void) {
     RUN(stop_reaches_every_drive_and_a_blocked_bus_gets_it_when_it_can);
     RUN(a_full_tx_fifo_does_not_lose_the_stop_either);
     RUN(an_enable_waiting_for_its_bus_does_not_enable_after_a_fault);
+    RUN(an_adopted_leg_that_goes_silent_after_0x3a_gets_no_f5_ever);
 }

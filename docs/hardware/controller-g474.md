@@ -142,6 +142,8 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 - 接管腿的曲柄角在韌體裡是**不可知**的（驅動器的座標原點是舊韌體最後一次 `0x92` 的姿勢，已隨 RAM 消失；`0x35` 只給單圈）。所以沒有「韌體自己慢慢降下來」這條路：下降要有絕對參考，那是 wire 上沒有的訊息。可走的路是：**Stop**（F7 煞停並保持）→ 人工托住／放下 → **Release 要問兩次**（見下）→ **reboot** 逐腿 → Enable。
 - **Stop**：booting 中有驅動器在跑（接管腿）也收；送給每一顆「是或可能致能」的腿（`DV_ON` 或接管）；它的 bus 當下收不下（bus-off 恢復的 53 ms、TX FIFO 滿）就排在核心的控制幀佇列等（`fw_ctl.c`：0x92／F3／F7／0x3D 一律不丟，每條 bus 內依序，F5 不超車同一顆待送的控制幀），STATUS 文字寫 `stop: F7 not yet on the wire for legs [..]` 直到真的送出；bus-off／取消時 FIFO 裡的 F7 由核心重送、0x92 遺失是 fault（`fw_tx_lost`）。fault 時佇列裡還沒送的 F3 1 一律丟掉（fault 之後什麼都不會自己致能）。
 - **Release**：有任何一腿 `qok` = 0（平台可能還架在上面）時，第一個 Release 被拒（ok=0，理由寫明高度未知、會落下），**`FW_RELEASE_CONFIRM`（10 s）內同一個指令再來一次才執行**；wire 沒有 force 旗標，也不從單一幀猜。boot 失敗（沒有原點）的 fault 仍拒絕 Release（先 reboot 那些腿或重新上電）。
+- **沒有位置就沒有 F5**：接管腿的 `target` = NaN、`drive` 到 `0x31` 回覆才是 ON；`fw_f5_all`／`fw_stream` 一律略過無目標的腿（不送 counts = 0），腿在 `0x3A` 之後失聲只會走到 boot 逾時 fault，一幀 F5 都不送（`ut_stop.c` `an_adopted_leg_that_goes_silent_after_0x3a_gets_no_f5_ever`）。
+- 主控台：`power reboot <leg 0-5>`（`host/realsession.py`）。
 - **reboot**（POWER action 5 + 腿號）：只在 off／fault；該腿必須失能（drive 非 ON、0x3A = 0）且 `qok` = 0（接管後放開的腿，或 boot 失敗的腿；已知的曲柄角不會被再從降落位取一次）；只對那一顆重跑 boot（0x3A → 設定 → 0x35 原點 → 0x92），不送任何幀給別的驅動器，其他腿的慢速 F5 照常；回覆 ok=1 只表示「開始」，證明是該腿的 `qok` 位元在 STATUS 升起、`ack` 是它的 seq。和上電一樣，它假設這條腿**坐在降落位**（原點 = 殘差 + CONFIG 的圈數）。重跑中任何 fault 停掉它（同 boot）；找到它又致能（0x3A = 1）→ 重新接管並進 fault。
 - **讀數新鮮度**（`FW_READ_FRESH` 0.1 s，hardened）：Enable（含從 stopped 恢復）、Release／Enable 的「已靜止」判斷、Clear 後的 `0x92` 重同步都只用 0.1 s 內的位置讀數，否則拒絕並指名腿；**fault 的保持目標對有新讀數的腿用讀數、對不再回答的腿保留它手上的指令**（不是舊讀數）。沉默的腿 3×150 ms 後 fault（STATUS 文字），回來說話也不會自己 enable／release／resume。
 

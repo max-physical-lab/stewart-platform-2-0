@@ -161,6 +161,7 @@ static void origin(fw_t *f, int i, double a, double t) {
 static void adopt(fw_t *f, int i) {
     fw_leg *l = &f->leg[i];
     l->adopted = true; /* (not DV_ON yet: no F5 goes to it before its position is read, or it would be sent to its old zero) */
+    l->target = NAN; /* and no target either: should any path send before then, an F5 skips a leg with none */
     f->adopted_mask |= 1u << i;
     l->boot = step_index(f, i, B_SILENCE);
     boot_step(f, i);

@@ -74,7 +74,7 @@ void fw_f5(fw_t *f, int leg, double x) {
 
 void fw_f5_all(fw_t *f) {
     for (int i = 0; i < FW_N; i++)
-        if (f->leg[i].drive == DV_ON) fw_f5(f, i, f->leg[i].target);
+        if (f->leg[i].drive == DV_ON && isfinite(f->leg[i].target)) fw_f5(f, i, f->leg[i].target); /* (no target: nothing to hold at) */
     f->f5_t = f->now;
 }
 
@@ -89,7 +89,7 @@ void fw_set_target_all(fw_t *f) { /* `self.target = N (q - c)`: the setter, the 
  * and streaming, else the target in force */
 void fw_stream(fw_t *f, int leg, double mid) {
     if (f->state != FW_ON || !fw_play_on(&f->play)) {
-        fw_f5(f, leg, f->leg[leg].target);
+        if (isfinite(f->leg[leg].target)) fw_f5(f, leg, f->leg[leg].target);
         return;
     }
     double q = fw_play_at(&f->play, leg, mid - FW_LAG);

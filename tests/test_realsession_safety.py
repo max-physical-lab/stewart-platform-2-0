@@ -1,6 +1,7 @@
 """The bring-up console's safety (host/realsession.py): `release` is refused whenever the platform's pose is not known to be level, SIGTERM and
 SIGHUP run close() (which stops the drives). The host is the real one (IK/FK from rig.json); the machine is a stub."""
 
+import io
 import os
 import signal
 import threading
@@ -25,8 +26,8 @@ class StubMachine:
     def status(self):
         return Status(np.zeros(6), np.zeros(6), "on", ("on",) * 6, None, False, 0.0, 0.0)
 
-    def power(self, action):
-        self.powered.append(action)
+    def power(self, action, leg=None):
+        self.powered.append(action if leg is None else (action, leg))
 
     def close(self, stop=True):
         self.closed, self.stop_on_close = True, stop
@@ -100,3 +101,12 @@ def test_a_signal_handler_is_installed_only_for_the_session_and_restored():
     for s, h in handlers.items():
         signal.signal(s, h)
     assert {s: signal.getsignal(s) for s in before} == before
+
+
+def test_the_console_takes_power_reboot_with_a_leg_and_refuses_it_without(monkeypatch, capsys):
+    m = StubMachine()
+    s = Session(m, IDENTITY, Clock(), EventLog())
+    monkeypatch.setattr("sys.stdin", io.StringIO("power reboot 3\npower reboot\npower reboot x\nquit\n"))
+    realsession.console(s)
+    out = capsys.readouterr().out
+    assert m.powered == [("reboot", 3)] and "reboot 3: sent" in out and out.count("refused") + out.count("?") == 2
