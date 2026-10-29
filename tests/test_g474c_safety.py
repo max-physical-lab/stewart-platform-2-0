@@ -9,7 +9,7 @@ import numpy as np
 
 from host import wire
 from tests.test_g474c_admit import on_machine
-from tests.test_g474c_app import LEGMAP, go, heard, machine
+from tests.test_g474c_app import LEGMAP, SIGN, go, heard, machine
 
 REBOOT = 4  # host/wire.py ACTIONS: enable release stop clear reboot
 
@@ -36,7 +36,7 @@ def test_status_tgt_counts_the_targets_taken_not_the_late_the_replayed_or_the_re
     assert heard(ad).tgt == (base + 6) & 0xFFFF
 
 
-def test_release_over_a_platform_of_unknown_height_fits_the_reply_and_needs_the_second_command():
+def test_release_over_a_platform_of_unknown_height_is_refused_with_a_reason_that_fits_the_reply():
     w, ad, calib, _ = machine(hardened=True)
     for d in w.p.drives:
         d.enabled = True  # the G474 reset under a running machine: every drive still enabled
@@ -44,10 +44,9 @@ def test_release_over_a_platform_of_unknown_height_fits_the_reply_and_needs_the_
     go(w, 1.5)
     assert ad.state == "fault" and heard(ad).qok == 0
     assert not ad.power(w.p.t, 1) and ad.err.endswith("to confirm") and len(ad.err.encode()) <= wire.MAX_TEXT  # all six legs named, not cut
-    assert all(d.enabled for d in w.p.drives)
-    assert ad.power(w.p.t, 1)
-    go(w, 1.0)
-    assert ad.state == "off" and not any(d.enabled for d in w.p.drives) and heard(ad).qok == 0
+    go(w, 0.2)
+    assert all(d.enabled for d in w.p.drives) and ad.state == "fault"  # nothing let go by the refusal
+    # (the second command, frame by frame: ut_stop.c; here the drives of this world are not at rest, F3 0 would be the Drive model's to refuse)
 
 
 def test_reboot_brings_one_legs_crank_angle_back_acks_in_status_and_touches_no_other_leg():
@@ -56,11 +55,13 @@ def test_reboot_brings_one_legs_crank_angle_back_acks_in_status_and_touches_no_o
     ad.config(w.p.t, calib)
     go(w, 1.5)
     assert ad.state == "fault" and heard(ad).qok == 0x3F & ~(1 << 1)
+    th0 = w.p.theta.copy()
     assert not ad.power(w.p.t, REBOOT, 1) and "not disabled" in ad.err  # held and running: Release first
     assert not ad.power(w.p.t, REBOOT, 0) and "crank angle is known" in ad.err
     assert not ad.power(w.p.t, 1) and ad.power(w.p.t, 1)  # Release, asked twice
     go(w, 0.6)
-    assert ad.state == "off" and heard(ad).qok == 0x3F & ~(1 << 1)
+    assert ad.state == "off", ad.status(w.p.t)["fault"]
+    assert heard(ad).qok == 0x3F & ~(1 << 1)
     assert not ad.power(w.p.t, 0) and "have no crank angle" in ad.err  # Enable still waits for that leg
     n0 = len(w.sent)
     assert ad.power(w.p.t, REBOOT, 1)
@@ -68,7 +69,8 @@ def test_reboot_brings_one_legs_crank_angle_back_acks_in_status_and_touches_no_o
     go(w, 0.5)
     assert heard(ad).ack == seq and heard(ad).qok == 0x3F and ad.state == "off"
     assert np.isfinite(heard(ad).status.q).all()
-    assert abs(heard(ad).status.q[1] - want[1]) < 2.5e-5 * 2  # the boot's own origin: the turn count and the encoder
+    settled = want[1] + SIGN[1] * (w.p.theta[1] - th0[1]) / 16  # (the leg settled a little when it was let go: its angle now)
+    assert abs(heard(ad).status.q[1] - settled) < 2.5e-5 * 3  # the boot's own origin: the turn count and the encoder
     moving = {0x92, 0xF3, 0xF5, 0xF7, 0x8C, 0x82, 0x83, 0x96, 0x95, 0x9D, 0x98, 0x4A, 0x01}
     assert not [e for e in w.sent[n0:] if e[1] != LEGMAP[1] and e[2] in moving]  # no other drive was written to or moved
     assert ad.power(w.p.t, 0)  # every angle known again

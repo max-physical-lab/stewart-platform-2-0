@@ -97,7 +97,8 @@ bool fw_power(fw_t *f, double now, int action) {
         if (s != FW_FAULT) {
             if (!at_rest(f, "release")) return false;
         } else if (f->booted_mask != ALL) {
-            snprintf(f->err, sizeof f->err, "release: the boot failed, there are no origins: reboot the failed legs (POWER reboot) or power-cycle the machine");
+            snprintf(f->err, sizeof f->err, f->cfg.hardened ? "release: the boot failed, there are no origins: reboot the failed legs (POWER reboot) or power-cycle the machine"
+                                                            : "release: the boot failed, there are no origins: power-cycle the machine"); /* (the unhardened text is the Python model's) */
             return false;
         }
         if (f->qok_mask != ALL && !release_confirmed(f, now)) return false;
