@@ -137,6 +137,9 @@ def test_a_reset_g474_is_sent_its_config_again_and_comes_up_in_fault_until_relea
     assert rig.until(lambda: m.status().fault is not None and "enabled at power-up" in (m.status().fault or ""), 20.0), m.status()
     assert m.status().state == "fault" and set(m.status().drives) == {"on"}  # held, not let go
     assert rig.emu.app.status(rig.emu.world.p.t)["qok"] == 0  # and no leg's q is a crank angle any more
-    m.power("release")  # disables the drives; Enable then waits for a crank angle again (CONFIG at the landing)
+    with pytest.raises(ValueError, match="unknown height"):
+        m.power("release")  # the platform may be standing up: asked twice, the first is refused with the reason
+    assert m.status().state == "fault" and set(m.status().drives) == {"on"}
+    m.power("release")  # the second confirms: disables the drives; Enable then waits for a crank angle again (CONFIG at the landing)
     assert rig.state("off", 10)
     assert rig.until(lambda: set(m.status().drives) == {"off"}, 5.0)

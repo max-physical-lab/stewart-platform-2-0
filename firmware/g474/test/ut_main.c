@@ -11,6 +11,9 @@ int main(void) {
     ut_boot();
     ut_admit();
     ut_qok();
+    ut_stop();
+    ut_silent();
+    ut_reboot();
     printf("%d checks, %d failed\n", ut_checks, ut_failures);
     return ut_failures ? 1 : 0;
 }

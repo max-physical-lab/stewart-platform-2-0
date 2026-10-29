@@ -1,0 +1,75 @@
+"""The firmware's safety blocks B3-B7 over the wire (host/wire.py bytes, the real Drive models behind the C core):
+STATUS tgt counts the TARGETs taken, a Release over a platform of unknown height is asked twice and its reason fits the REPLY,
+POWER reboot brings one leg's crank angle back and its seq is the STATUS ack, and nothing else is touched by it. The same rules
+frame by frame against scripted drives: firmware/g474/test/ut_qok.c, ut_stop.c, ut_silent.c, ut_reboot.c, ut_admit.c."""
+
+from __future__ import annotations
+
+import numpy as np
+
+from host import wire
+from tests.test_g474c_admit import on_machine
+from tests.test_g474c_app import LEGMAP, go, heard, machine
+
+REBOOT = 4  # host/wire.py ACTIONS: enable release stop clear reboot
+
+
+def test_status_tgt_counts_the_targets_taken_not_the_late_the_replayed_or_the_refused():
+    w, ad, want = on_machine()
+    go(w, 0.01)
+    base = heard(ad).tgt
+    t0 = w.p.t
+    for k in range(5):  # five in order
+        ad.usb(w.p.t, want, t0 + k * 1e-3)
+        go(w, 1e-3)
+    ad.usb(w.p.t, want, t0 + 2e-3)  # a replay of an older tag: dropped
+    ad.usb(w.p.t, want, t0 + 4e-3)  # the same tag again
+    go(w, 0.01)
+    assert heard(ad).tgt == (base + 5) & 0xFFFF and ad.state == "on"
+    bad = want.copy()
+    bad[2] = 9.0  # not a pose in the envelope: a fault, not counted
+    ad.usb(w.p.t, bad, t0 + 20e-3)
+    go(w, 0.01)
+    assert ad.state == "fault" and heard(ad).tgt == (base + 5) & 0xFFFF
+    ad.usb(w.p.t, want, t0 + 30e-3)  # a state that ignores the host still hears it (the host's deaf check runs in every state)
+    go(w, 0.01)
+    assert heard(ad).tgt == (base + 6) & 0xFFFF
+
+
+def test_release_over_a_platform_of_unknown_height_fits_the_reply_and_needs_the_second_command():
+    w, ad, calib, _ = machine(hardened=True)
+    for d in w.p.drives:
+        d.enabled = True  # the G474 reset under a running machine: every drive still enabled
+    ad.config(w.p.t, calib)
+    go(w, 1.5)
+    assert ad.state == "fault" and heard(ad).qok == 0
+    assert not ad.power(w.p.t, 1) and ad.err.endswith("to confirm") and len(ad.err.encode()) <= wire.MAX_TEXT  # all six legs named, not cut
+    assert all(d.enabled for d in w.p.drives)
+    assert ad.power(w.p.t, 1)
+    go(w, 1.0)
+    assert ad.state == "off" and not any(d.enabled for d in w.p.drives) and heard(ad).qok == 0
+
+
+def test_reboot_brings_one_legs_crank_angle_back_acks_in_status_and_touches_no_other_leg():
+    w, ad, calib, want = machine(hardened=True)
+    w.p.drives[1].enabled = True
+    ad.config(w.p.t, calib)
+    go(w, 1.5)
+    assert ad.state == "fault" and heard(ad).qok == 0x3F & ~(1 << 1)
+    assert not ad.power(w.p.t, REBOOT, 1) and "not disabled" in ad.err  # held and running: Release first
+    assert not ad.power(w.p.t, REBOOT, 0) and "crank angle is known" in ad.err
+    assert not ad.power(w.p.t, 1) and ad.power(w.p.t, 1)  # Release, asked twice
+    go(w, 0.6)
+    assert ad.state == "off" and heard(ad).qok == 0x3F & ~(1 << 1)
+    assert not ad.power(w.p.t, 0) and "have no crank angle" in ad.err  # Enable still waits for that leg
+    n0 = len(w.sent)
+    assert ad.power(w.p.t, REBOOT, 1)
+    seq = ad.n_seq
+    go(w, 0.5)
+    assert heard(ad).ack == seq and heard(ad).qok == 0x3F and ad.state == "off"
+    assert np.isfinite(heard(ad).status.q).all()
+    assert abs(heard(ad).status.q[1] - want[1]) < 2.5e-5 * 2  # the boot's own origin: the turn count and the encoder
+    moving = {0x92, 0xF3, 0xF5, 0xF7, 0x8C, 0x82, 0x83, 0x96, 0x95, 0x9D, 0x98, 0x4A, 0x01}
+    assert not [e for e in w.sent[n0:] if e[1] != LEGMAP[1] and e[2] in moving]  # no other drive was written to or moved
+    assert ad.power(w.p.t, 0)  # every angle known again
+

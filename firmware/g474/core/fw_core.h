@@ -17,10 +17,11 @@ typedef enum { TS_ENABLED, TS_RELEASE, TS_RELEASED, TS_EXPECT, TS_CLEARED } fw_t
 
 #define FW_FAULT_LEN 192
 #define FW_DUE_MAX 16
+#define FW_CTL_MAX 16 /* control frames (0x92 F3 F7 0x3D...) waiting for a bus that cannot take them now */
 
 typedef struct fw_port {
     void *ctx;
-    void (*can_tx)(void *ctx, int bus, const fw_frame *f); /* a frame queued on a bus, now (the port's TX FIFO) */
+    bool (*can_tx)(void *ctx, int bus, const fw_frame *f); /* a frame queued on a bus, now (the port's TX FIFO); false: not queued (the FIFO is full) */
     void (*report)(void *ctx);                             /* the F5 timer ticked: the USB status goes up */
     void (*log)(void *ctx, const char *line);              /* the console: a line of text (fw_log.h); may be NULL */
 } fw_port;
@@ -75,6 +76,7 @@ typedef struct fw {
     fw_state clear_to;
     unsigned booted_mask;              /* legs whose boot is done (an origin found, or the drive adopted) */
     unsigned adopted_mask;             /* legs whose drive 0x3A said enabled at power-up: the machine may be moving, the boot ends in fault */
+    unsigned reboot_mask;              /* legs whose boot POWER reboot is re-running (their boot steps go on while off or fault; a fault stops them) */
     unsigned qok_mask;                 /* legs whose q is the crank angle (an origin found); an adopted leg's q is relative to its power-up pose */
     bool boot_sent, cal_valid, use_turns;
     uint8_t addr[FW_N], bus_of[FW_N];  /* each leg: its drive's CAN address (1-6) and the bus that address is wired to */
@@ -83,7 +85,7 @@ typedef struct fw {
     double abs_zero[FW_N], land[FW_N];
     double usb_t, f5_t, tim_next;
     double last_tag, last_arr;         /* the last admitted TARGET's host tag and arrival (NaN: none since Enable) */
-    uint32_t usb_late, usb_slewed;     /* TARGETs dropped as out of order; TARGETs cut to the slew limit */
+    uint32_t usb_late, usb_slewed, usb_rejected; /* TARGETs dropped as out of order; cut to the slew limit; refused (a fault: not a pose, outside the envelope, a leg with no angle) */
     int64_t tim_k;
     int every, slot0[FW_N], read_gaps, pattern;
     fw_play play;
@@ -92,8 +94,12 @@ typedef struct fw {
     fw_due due[FW_DUE_MAX];
     int ndue;
     int64_t dk;
+    fw_frame ctl[FW_CTL_MAX];          /* control frames not on the wire yet (a bus in bus-off recovery, a full TX FIFO): never dropped, sent in order per bus */
+    uint8_t ctl_leg[FW_CTL_MAX];
+    int nctl;
+    double release_ok_until;           /* a Release was refused for an unknown pose: the same command before this time confirms it (fw_power.c) */
     char err[256];            /* why the last power() was refused */
-    uint32_t f5_clipped, f5_sent, stray, bad_crc, bus_fault_n;
+    uint32_t f5_clipped, f5_sent, stray, bad_crc, bus_fault_n, tx_refused;
     double now;              /* the time of the call in progress */
 } fw_t;
 
@@ -114,7 +120,7 @@ void fw_set_cal(fw_t *f, const double *abs_zero, const double *land); /* the fac
 bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, const int16_t *turns); /* host/wire.py CONFIG; false: refused, f->err says why */
 int fw_leg_of(const fw_t *f, int bus, unsigned id); /* the leg whose drive has that address on that bus; -1 none */
 uint32_t fw_crc32(const uint8_t *p, size_t n);
-void fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged); /* host/firmware.py usb() */
+bool fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged); /* host/firmware.py usb(); true: counted in STATUS tgt (fw_admit.c) */
 bool fw_power(fw_t *f, double now, int action);   /* false: refused, f->err says why (the Python's ValueError) */
 void fw_can_rx(fw_t *f, double now, int leg, const uint8_t *d, uint8_t dlc, double t_end);
 void fw_tx_done(fw_t *f, int bus, double t_end);  /* the port: a frame left the bus (TX complete) */
@@ -124,10 +130,11 @@ double fw_next_wake(const fw_t *f);
 void fw_status(const fw_t *f, double now, fw_status_t *s);
 void fw_bus_off(fw_t *f, double now, int bus);    /* the port: FDCAN bus-off, recovery started (fw_buserr.c) */
 void fw_tx_cancelled(fw_t *f, double now, int bus); /* the port: a stuck TX frame cancelled after 20 ms */
+void fw_tx_lost(fw_t *f, double now, int bus, const fw_frame *fr); /* the port: this frame was queued and is gone (bus-off reset, cancelled): F7 goes again, a lost 0x92 is a fault */
 
 /* ---- internal, between the core's files ---- */
 int fw_bus_of(const fw_t *f, int leg);
-void fw_tx(fw_t *f, int leg, const fw_frame *fr);
+bool fw_tx(fw_t *f, int leg, const fw_frame *fr); /* false: not on the wire (the bus is recovering, or the port's FIFO is full) */
 void fw_f5(fw_t *f, int leg, double x);
 void fw_f5_all(fw_t *f);
 void fw_set_target_all(fw_t *f);                  /* target = N (q - c), the setter: the playout restarts */
@@ -149,6 +156,7 @@ void fw_expect(fw_t *f, unsigned legs);
 bool fw_fresh(fw_t *f, unsigned legs);
 void fw_boot_start(fw_t *f);
 void fw_boot_retry(fw_t *f, int leg);
+void fw_boot_restart(fw_t *f, int leg);            /* POWER reboot of one leg: its boot again, nothing sent to any other (fw_boot.c) */
 void fw_boot_done(fw_t *f, int leg, int kind, const fw_reply *r, double tr);
 void fw_got_pos(fw_t *f, int leg, double r, double t);
 void fw_got_trip(fw_t *f, int leg, bool tripped);
@@ -159,11 +167,17 @@ void fw_due_run(fw_t *f, const fw_due *d);
 void fw_fail(fw_t *f, const char *why, bool trip, bool hold_target);
 void fw_say(fw_t *f, const char *why);
 void fw_boot_finished(fw_t *f);
-void fw_send_ctl(fw_t *f, int leg, int code, bool on); /* F3 on/off or a one-byte command (0x92 0xF7 0x3D) */
+void fw_send_ctl(fw_t *f, int leg, int code, bool on); /* F3 on/off or a one-byte command (0x92 0xF7 0x3D): queued if its bus cannot take it now, never dropped (fw_ctl.c) */
+void fw_ctl_flush(fw_t *f);                            /* the queued control frames that can go now */
+void fw_ctl_cancel_enables(fw_t *f);                   /* a fault: an F3 1 not yet sent is dropped (nothing enables itself after a fault) */
+bool fw_ctl_leg_waiting(const fw_t *f, int leg);       /* a control frame for that drive is still waiting (its F5 must not overtake it) */
+unsigned fw_ctl_pending(const fw_t *f, int code);      /* legs with a frame of that first byte still waiting */
+unsigned fw_stale_legs(const fw_t *f);                 /* legs whose last position read is older than FW_READ_FRESH or none (hardened; else 0) */
 unsigned fw_legs_where(const fw_t *f, int what);       /* what: 0 tripped drives, 1 disabled legs, 2 enabled legs */
+void fw_q_range(int leg, double *lo, double *hi);       /* the certified crank range of a leg (fw_cfg.h FW_Q_*) */
 void fw_admit_reset(fw_t *f);                          /* the slew limiter's base: the pose held now (Enable) */
 double fw_motor(const fw_t *f, int i, double q);        /* drive i's F5 target for crank angle q: sign N (q - c) */
-bool fw_reboot(fw_t *f, double now, int leg);          /* POWER reboot: re-run drive `leg`'s boot (off/fault only) */
+bool fw_reboot(fw_t *f, double now, int leg);          /* POWER reboot: re-run drive `leg`'s boot (off/fault only, that leg disabled) */
 void fw_slots(fw_t *f);
 void fw_legs_str(char *out, size_t n, unsigned mask); /* "[0, 1]" as Python prints a list of ints */
 double fw_amin(const fw_t *f);

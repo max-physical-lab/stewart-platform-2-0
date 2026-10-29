@@ -9,8 +9,9 @@
 #include <stdio.h>
 
 #include "fw_core.h"
+#include "fw_log.h"
 
-static void range_of(int leg, double *lo, double *hi) { /* the legs' symmetry mirrors the odd ones */
+void fw_q_range(int leg, double *lo, double *hi) { /* the legs' symmetry mirrors the odd ones */
     *lo = leg % 2 ? -FW_Q_HI_EVEN : FW_Q_LO_EVEN;
     *hi = leg % 2 ? -FW_Q_LO_EVEN : FW_Q_HI_EVEN;
 }
@@ -25,7 +26,7 @@ static bool valid(fw_t *f, const double *q) { /* false: faulted */
     for (int i = 0; i < FW_N; i++) {
         double lo, hi;
         char m[96];
-        range_of(i, &lo, &hi);
+        fw_q_range(i, &lo, &hi);
         if (!isfinite(q[i])) {
             snprintf(m, sizeof m, "TARGET: q[%d] is not finite", i);
         } else if (q[i] < lo || q[i] > hi) {
@@ -39,30 +40,46 @@ static bool valid(fw_t *f, const double *q) { /* false: faulted */
     return true;
 }
 
-void fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged) {
+/* a TARGET not taken: counted, and said on the console the first time and then every 256th (never the STATUS: its tgt does not move) */
+static void rejected(fw_t *f, uint32_t *counter, const char *what) {
+    char line[96], m[72];
+    uint32_t n = (*counter)++;
+    if (n % 256 != 0 || !f->port.log) return;
+    snprintf(m, sizeof m, "TARGET %s (%lu so far)", what, (unsigned long)n + 1);
+    fw_log_error(line, sizeof line, m);
+    f->port.log(f->port.ctx, line);
+}
+
+/* true: the frame is counted (STATUS tgt): taken into the trajectory, or in a state that ignores the host (the host's deaf check
+ * runs in every state). false: not taken (late, replayed, not a pose, outside the envelope: a fault) */
+bool fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged) {
     f->now = now;
     if (!f->cfg.hardened) {
         f->usb_t = now;
-        if (f->state != FW_ON) return;
+        if (f->state != FW_ON) return true;
         for (int i = 0; i < FW_N; i++) f->leg[i].target = fw_motor(f, i, q[i]);
         if (!tagged) fw_play_reset(&f->play);
         else fw_play_put(&f->play, now, tag, q);
-        return;
+        return true;
     }
-    if (f->state != FW_ON) return; /* (the host is ignored; the silence clock is for ON) */
+    if (f->state != FW_ON) return true; /* (the host is ignored; the silence clock is for ON) */
     if (f->qok_mask != (1u << FW_N) - 1) { /* never reached through Enable (it refuses): a TARGET is a crank angle, and a leg's is not known */
         char m[96], l[24];
         fw_legs_str(l, sizeof l, ((1u << FW_N) - 1) & ~f->qok_mask);
         snprintf(m, sizeof m, "TARGET: legs %s have no crank angle (qok)", l);
         fw_fail(f, m, false, true);
-        return;
+        rejected(f, &f->usb_rejected, "refused: a leg has no crank angle");
+        return false;
     }
     bool chained = tagged && !isnan(f->last_tag);
     if (chained && !(tag > f->last_tag)) { /* late or repeated: not applied, and not a sign the host is alive */
-        f->usb_late++;
-        return;
+        rejected(f, &f->usb_late, "dropped: late or replayed");
+        return false;
     }
-    if (!valid(f, q)) return;
+    if (!valid(f, q)) {
+        rejected(f, &f->usb_rejected, "refused: not a pose in the envelope");
+        return false;
+    }
     double dt = chained ? tag - f->last_tag : !isnan(f->last_arr) ? now - f->last_arr : FW_SLEW_DT;
     dt = dt < 0.0 ? 0.0 : dt > FW_SLEW_DT ? FW_SLEW_DT : dt;
     double step = FW_SLEW * dt, a[FW_N];
@@ -82,4 +99,5 @@ void fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged) {
     }
     if (!tagged) fw_play_reset(&f->play);
     else fw_play_put(&f->play, now, tag, a);
+    return true;
 }

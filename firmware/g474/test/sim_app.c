@@ -56,12 +56,13 @@ typedef struct {
     uint32_t lost, up_lost;
 } sa;
 
-static void can_tx(void *ctx, int bus, const fw_frame *fr) {
+static bool can_tx(void *ctx, int bus, const fw_frame *fr) {
     sa *s = ctx;
-    if (s->len == SA_RING) { s->lost++; return; }
+    if (s->len == SA_RING) { s->lost++; return false; }
     sa_out *o = &s->ring[(s->head + s->len++) % SA_RING];
     o->bus = bus; o->id = fr->id; o->dlc = fr->dlc; o->t = s->app.core.now;
     memcpy(o->d, fr->d, 8);
+    return true;
 }
 
 static bool usb_write(void *ctx, const uint8_t *p, size_t n, bool droppable) {

@@ -59,6 +59,8 @@
 #define FW_RECHECK 0.01
 #define FW_CHECK_FOR 0.5
 #define FW_CLEAR_QUIET 0.32
+#define FW_READ_FRESH 0.1 /* s: a position read older than this is not where the leg is (cfg.hardened: nothing is zeroed, resumed or judged at rest on it) */
+#define FW_RELEASE_CONFIRM 10.0 /* s a refused Release (a leg with no crank angle) stays open for its confirmation */
 /* host/fwboot.py, in the drive's own register units (servo42d-model §6: 0x9D errors 36000 = 360 deg,
  * time 20.2 ms a unit; 129 deg = 12900, 0.202 s = 10; 0x98 in ms, the drive stops 302.6 ms after) */
 #define FW_STALL_ERR 12900

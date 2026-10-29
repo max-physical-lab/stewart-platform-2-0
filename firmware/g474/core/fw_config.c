@@ -54,9 +54,21 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
     uint32_t crc = config_crc(addr, sign, turns);
     if (f->cal_valid && crc == f->cfg_crc) return true; /* the host asking again (its reply was lost) */
     if (f->cal_valid) { /* another wiring: start over, as a reset would (the USB link stays; the boot asks every drive 0x3A again) */
+        bool held = false;
+        for (int i = 0; i < FW_N; i++) held = held || f->leg[i].drive == DV_ON;
+        if (f->ndue || f->nctl || held || fw_legs_where(f, 2)) /* a Release still to finish, a frame waiting, a drive enabled or held: not the moment to forget them all */
+            return refuse(f, "a command is still being carried out, or a drive is enabled or held: Release it, wait for off, then CONFIG");
         fw_cfg_t c = f->cfg;
         fw_port p = f->port;
+        fw_bus saved[FW_NB];
+        uint32_t offs = f->bus_fault_n;
+        memcpy(saved, f->bus, sizeof saved); /* the bus-off history (3 in 10 s) is the controller's, not the wiring's */
         fw_init(f, &c, &p, now);
+        for (int k = 0; k < FW_NB; k++) {
+            memcpy(f->bus[k].bus_offs, saved[k].bus_offs, sizeof saved[k].bus_offs);
+            f->bus[k].quiet_until = saved[k].quiet_until;
+        }
+        f->bus_fault_n = offs;
     }
     static const double zero[FW_N];
     fw_set_cal(f, zero, zero); /* the encoders' own zero; their error is the host's (calibration.json "zero") */

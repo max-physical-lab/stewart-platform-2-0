@@ -126,7 +126,46 @@ static void two_playout_frames_a_microsecond_apart_do_not_extrapolate_a_huge_rat
     CHECK(fabs(out) < 0.1 + 0.1 / FW_PLAY_DT * FW_QUAD + 1e-9);
 }
 
+static void the_return_value_is_what_tgt_counts(void) {
+    double q[FW_N];
+    on();
+    zeros(q);
+    CHECK(fw_usb(&w.f, w.now, q, tag_of(0), true)); /* taken */
+    CHECK(!fw_usb(&w.f, w.now, q, tag_of(0), true) && w.f.usb_late == 1); /* replayed: not counted */
+    q[1] = NAN;
+    CHECK(!fw_usb(&w.f, w.now, q, tag_of(1), true) && w.f.usb_rejected == 1 && w.f.state == FW_FAULT); /* refused: not counted, a fault */
+    q[1] = 0.0;
+    CHECK(fw_usb(&w.f, w.now, q, tag_of(2), true)); /* a state that ignores the host still hears it: the host's deaf check */
+    CHECK(w.f.usb_late == 1 && w.f.usb_rejected == 1);
+}
+
+static void the_playout_never_extrapolates_past_the_certified_range(void) {
+    double q[FW_N], hi = FW_Q_HI_EVEN, step = (hi - 1.0) / 42.0;
+    int k = 0;
+    on();
+    for (int i = 0; i < FW_N; i++) q[i] = i % 2 ? -0.2 : 0.0; /* (odd legs mirrored: their range is the other way up) */
+    q[0] = 1.0;
+    for (; k < 60; k++) send(q, k); /* leg 0 walks to 1.0 */
+    for (int j = 1; j <= 42; j++, k++) { /* then rises at 12 rad/s to the very edge of its range: no slew cut, no fault */
+        q[0] = 1.0 + step * j;
+        send(q, k);
+    }
+    CHECK(w.f.state == FW_ON && fabs(w.f.leg[0].cmd - hi) < 1e-9);
+    int n0 = w.n;
+    ud_run(&w, &b, w.now + 0.02); /* the host goes quiet: the playout carries on from the last frames, up to 25 ms */
+    int32_t most = INT32_MIN, edge = (int32_t)can42d_quant(fw_motor(&w.f, 0, hi));
+    for (int i = n0; i < w.n; i++)
+        if (w.fr[i].id == 1 && w.fr[i].d[0] == 0xF5) {
+            int32_t counts = (int32_t)(((uint32_t)w.fr[i].d[4] << 16 | (uint32_t)w.fr[i].d[5] << 8 | w.fr[i].d[6]) << 8) >> 8;
+            if (counts > most) most = counts;
+        }
+    CHECK(most <= edge && most >= edge - 400); /* held at the edge, not carried 0.2 rad past it (it did reach it) */
+    CHECK(w.f.state == FW_ON);
+}
+
 void ut_admit(void) {
+    the_return_value_is_what_tgt_counts();
+    the_playout_never_extrapolates_past_the_certified_range();
     nan_inf_huge_and_out_of_envelope_are_faults_with_the_reason();
     the_envelope_edges_are_inside_and_the_mirror_legs_mirror();
     a_step_jump_is_cut_to_the_certified_speed_and_counted_not_a_fault();

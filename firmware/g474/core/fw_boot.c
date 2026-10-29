@@ -78,6 +78,23 @@ static void boot_step(fw_t *f, int i) {
     }
 }
 
+/* POWER reboot of leg i (fw_power.c checked it is disabled and has no crank angle): its boot from the 0x3A, only its drive is
+ * asked, nothing else is touched. Like a power-up it takes the leg to be on its landing (the origin is the residue plus the
+ * CONFIG's turns). A request already out for it is waited out by the leg's read slot (fw_boot_retry). */
+void fw_boot_restart(fw_t *f, int i) {
+    fw_leg *l = &f->leg[i];
+    unsigned bit = 1u << i;
+    f->booted_mask &= ~bit;
+    f->qok_mask &= ~bit;
+    f->adopted_mask &= ~bit;
+    f->reboot_mask |= bit;
+    l->adopted = l->enabled = l->tripped = l->suspect = l->boot_wr = false;
+    l->boot = 0;
+    l->rewrites = l->misses = 0;
+    l->drive = DV_OFF;
+    boot_step(f, i);
+}
+
 void fw_boot_start(fw_t *f) {
     f->boot_sent = true;
     for (int i = 0; i < FW_N; i++) boot_step(f, i);
@@ -110,6 +127,7 @@ static void next_step(fw_t *f, int i, int by) {
 static void leg_done(fw_t *f, int i) {
     f->leg[i].boot = nsteps(f, i);
     f->booted_mask |= 1u << i;
+    f->reboot_mask &= ~(1u << i);
     if (f->booted_mask == (1u << FW_N) - 1) fw_boot_finished(f);
 }
 
@@ -142,8 +160,7 @@ static void origin(fw_t *f, int i, double a, double t) {
  * then its position read, then F5 there); no write, no 0x92 */
 static void adopt(fw_t *f, int i) {
     fw_leg *l = &f->leg[i];
-    l->adopted = true;
-    l->drive = DV_ON;
+    l->adopted = true; /* (not DV_ON yet: no F5 goes to it before its position is read, or it would be sent to its old zero) */
     f->adopted_mask |= 1u << i;
     l->boot = step_index(f, i, B_SILENCE);
     boot_step(f, i);
@@ -156,7 +173,14 @@ static void adopted_at(fw_t *f, int i, int64_t counts, double t) { /* its 0x31: 
     fw_got_pos(f, i, a, t);
     l->target = a;
     l->qd = 0.0;
+    l->drive = DV_ON; /* now the held-F5 heartbeat starts: at the position it was read at */
+    bool again = f->state != FW_BOOTING; /* a reboot that finds the drive enabled: held, and the machine is in fault, not "off" */
     leg_done(f, i);
+    if (again) {
+        char m[96];
+        snprintf(m, sizeof m, "leg %d: enabled at reboot (0x3A = 1), held where it stands, crank angle unknown", i);
+        fw_fail(f, m, false, true);
+    }
 }
 
 void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {

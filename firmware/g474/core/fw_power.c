@@ -17,66 +17,14 @@ static const char *const STATE[] = {"booting", "off", "enabling", "on", "stopped
 static const char *const ACTION[] = {"enable", "release", "stop", "clear", "reboot"};
 #define ALL ((1u << FW_N) - 1)
 
-/* every drive is done booting (an origin found, or the drive adopted: it was enabled at power-up). Off, unless some drive
- * was enabled: the G474 was reset under a running machine, which may still be moving, so the boot ends in fault, the
- * adopted drives held where they stand (the state stays booting until now: a CONFIG is taken only while booting or off,
- * and the host must be able to send it); their q is relative to that pose, qok 0 */
-void fw_boot_finished(fw_t *f) {
-    if (f->state != FW_BOOTING) return; /* a fault meanwhile stays one */
-    if (!f->adopted_mask) {
-        f->state = FW_OFF;
-        return;
-    }
-    char m[FW_FAULT_LEN], l[24];
-    fw_legs_str(l, sizeof l, f->adopted_mask);
-    snprintf(m, sizeof m, "legs %s: enabled at power-up (0x3A = 1), held where they stand; q is relative to that pose (qok 0): lower slowly, then Release", l);
-    f->state = FW_FAULT;
-    f->has_fault = false;
-    fw_say(f, m);
-    f->trip_only = false;
-}
-
-/* into fault (`trip`: a stall trip, which clear can undo); during a fault or clearing the cause is added */
-void fw_fail(fw_t *f, const char *why, bool trip, bool hold_target) {
-    if (f->state == FW_FAULT || f->state == FW_CLEARING) {
-        fw_say(f, why);
-        f->trip_only = f->trip_only && trip;
-        f->relapse = true;
-        return;
-    }
-    bool braked = f->state == FW_STOPPED && f->braked; /* an E-stop stands: no hold heartbeat over the F7 */
-    f->state = FW_FAULT;
-    f->has_fault = false;
-    fw_say(f, why);
-    f->trip_only = trip;
-    f->braked = braked;
-    if (!hold_target) fw_set_target_all(f); /* the others hold where they are; a silent host: the last targets */
-    if (!braked) fw_f5_all(f); /* braking (F7): let it finish, an F5 here would end the deceleration */
-}
-
-void fw_at(fw_t *f, double t, int kind, unsigned mask, double until) {
-    if (f->ndue == FW_DUE_MAX) return; /* never: at most a few steps are pending */
-    f->due[f->ndue++] = (fw_due){t, ++f->dk, kind, mask, until};
-}
-
-void fw_send_ctl(fw_t *f, int i, int code, bool on) {
-    fw_frame fr;
-    if (code == 0xF3) can42d_f3(&fr, f->addr[i], on);
-    else can42d_cmd(&fr, f->addr[i], (uint8_t)code);
-    fw_tx(f, i, &fr);
-}
-
-/* 0x92 at drive i where it stands (its last read): the origin follows the zero */
-void fw_zero_here(fw_t *f, int i) {
-    fw_leg *l = &f->leg[i];
-    l->c = l->q;
-    l->epoch++;
-    fw_send_ctl(f, i, 0x92, false);
-    l->quiet = f->now + FW_QUIET;
-    l->target = 0.0;
-}
-
 static bool at_rest(fw_t *f, const char *action) {
+    unsigned stale = fw_stale_legs(f);
+    if (stale) { /* a leg that has not answered lately: its last speed is not its speed */
+        char l[24];
+        fw_legs_str(l, sizeof l, stale);
+        snprintf(f->err, sizeof f->err, "%s: legs %s have not answered a position read for %.0f ms: not known to be at rest", action, l, FW_READ_FRESH * 1e3);
+        return false;
+    }
     double m = 0.0;
     for (int i = 0; i < FW_N; i++) {
         double a = fabs(f->leg[i].qd);
@@ -90,20 +38,26 @@ static bool at_rest(fw_t *f, const char *action) {
     return true;
 }
 
-unsigned fw_legs_where(const fw_t *f, int what) { /* what: 0 tripped drives, 1 disabled legs, 2 enabled legs */
-    unsigned m = 0;
-    for (int i = 0; i < FW_N; i++) {
-        const fw_leg *l = &f->leg[i];
-        bool b = what == 0 ? l->drive == DV_TRIPPED : what == 1 ? !l->enabled : l->enabled;
-        if (b) m |= 1u << i;
-    }
-    return m;
-}
-
 static bool refuse(fw_t *f, const char *what, unsigned mask, const char *tail) {
     char s[24];
     fw_legs_str(s, sizeof s, mask);
     snprintf(f->err, sizeof f->err, "%s %s %s", what, s, tail);
+    return false;
+}
+
+/* A Release lets the platform fall. With a leg whose crank angle is unknown (found running at power-up: the machine may be
+ * standing up there) it is asked twice: the first is refused and says so, the same command within FW_RELEASE_CONFIRM s is
+ * the confirmation. There is no "force" on the wire, and none is guessed from a single frame. */
+static bool release_confirmed(fw_t *f, double now) {
+    if (f->release_ok_until > 0.0 && now <= f->release_ok_until) {
+        f->release_ok_until = 0.0;
+        return true;
+    }
+    f->release_ok_until = now + FW_RELEASE_CONFIRM;
+    char s[24];
+    fw_legs_str(s, sizeof s, ALL & ~f->qok_mask);
+    snprintf(f->err, sizeof f->err, "release: legs %s hold the platform at an unknown height (no crank angle, qok 0) and it falls when they let go: "
+             "Stop and support it, then Release again within %.0f s to confirm", s, FW_RELEASE_CONFIRM);
     return false;
 }
 
@@ -113,7 +67,7 @@ bool fw_power(fw_t *f, double now, int action) {
     f->now = now;
     f->err[0] = 0;
     if (action == FW_POWER_ENABLE && (s == FW_OFF || s == FW_STOPPED)) {
-        if (!at_rest(f, "enable")) return false;
+        if (!at_rest(f, "enable")) return false; /* (also: every leg's position is a fresh read, the zero and the slew base are taken from it) */
         if (f->qok_mask != ALL) return refuse(f, "enable: legs", ALL & ~f->qok_mask, "have no crank angle (the machine came up running): CONFIG again with the platform on its landing");
         if (tripped) return refuse(f, "enable: legs", tripped, "are tripped (0x3E): Clear first");
         if (s == FW_OFF) {
@@ -143,18 +97,20 @@ bool fw_power(fw_t *f, double now, int action) {
         if (s != FW_FAULT) {
             if (!at_rest(f, "release")) return false;
         } else if (f->booted_mask != ALL) {
-            snprintf(f->err, sizeof f->err, "release: the boot failed, there are no origins: power-cycle the machine");
+            snprintf(f->err, sizeof f->err, "release: the boot failed, there are no origins: reboot the failed legs (POWER reboot) or power-cycle the machine");
             return false;
         }
+        if (f->qok_mask != ALL && !release_confirmed(f, now)) return false;
         fw_set_target_all(f); /* F5 where each stands: no lag for F3 0 to refuse (§4) */
         fw_f5_all(f);
         f->state = FW_OFF;
         f->has_fault = false;
         f->braked = false;
         fw_at(f, now + FW_RELEASE_AFTER, TS_RELEASE, 0, NAN);
-    } else if (action == FW_POWER_STOP && (s == FW_ON || s == FW_ENABLING || s == FW_FAULT || s == FW_CLEARING)) {
+    } else if (action == FW_POWER_STOP && (s == FW_ON || s == FW_ENABLING || s == FW_FAULT || s == FW_CLEARING ||
+                                          (s == FW_BOOTING && f->adopted_mask))) { /* (booting with a drive found running: it is stopped too) */
         for (int i = 0; i < FW_N; i++)
-            if (f->leg[i].drive == DV_ON) fw_send_ctl(f, i, 0xF7, false);
+            if (f->leg[i].drive == DV_ON || f->leg[i].adopted) fw_send_ctl(f, i, 0xF7, false); /* queued if its bus cannot take it now: fw_ctl.c */
         if (s == FW_ON || s == FW_ENABLING) f->state = FW_STOPPED;
         f->braked = true;
     } else if (action == FW_POWER_CLEAR && tripped && (s == FW_FAULT || s == FW_OFF)) {
@@ -188,10 +144,31 @@ bool fw_power(fw_t *f, double now, int action) {
     return true;
 }
 
+/* POWER reboot (wire action 5 + a leg): the boot of ONE drive again, for a leg that has no crank angle (found running at
+ * power-up, then released) or whose boot failed. Only off or fault; that leg disabled; its crank angle unknown (a known one is
+ * never taken from the landing again); nothing is sent to any other drive. Like a power-up it takes the leg to be on its
+ * landing. The answer is "started": the leg's qok bit coming up in STATUS is the proof. */
 bool fw_reboot(fw_t *f, double now, int leg) {
     f->now = now;
-    snprintf(f->err, sizeof f->err, "reboot: not while %s", STATE[f->state]);
-    (void)leg;
-    return false;
+    f->err[0] = 0;
+    fw_state s = f->state;
+    if (leg < 0 || leg >= FW_N) {
+        snprintf(f->err, sizeof f->err, "reboot: no leg %d", leg);
+        return false;
+    }
+    if (s != FW_OFF && s != FW_FAULT) {
+        snprintf(f->err, sizeof f->err, "reboot: not while %s (off or fault only)", STATE[s]);
+        return false;
+    }
+    const fw_leg *l = &f->leg[leg];
+    if (f->qok_mask >> leg & 1) {
+        snprintf(f->err, sizeof f->err, "reboot: leg %d's crank angle is known (qok 1): it is not taken from the landing again", leg);
+        return false;
+    }
+    if (l->drive != DV_OFF || l->enabled) {
+        snprintf(f->err, sizeof f->err, "reboot: leg %d is not disabled (drive held or running, 0x3A = %d): Release first", leg, l->enabled ? 1 : 0);
+        return false;
+    }
+    fw_boot_restart(f, leg);
+    return true;
 }
-

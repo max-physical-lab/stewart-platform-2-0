@@ -64,6 +64,10 @@ void hal_core_bus_off(int bus) {
     hal_pump();
 }
 
+void hal_core_tx_lost(int bus, const fw_frame *lost) {
+    fw_tx_lost(&g_app.core, hal_now(), bus, lost);
+}
+
 void hal_core_tx_cancelled(int bus) {
     fw_tx_cancelled(&g_app.core, hal_now(), bus);
     hal_pump();
@@ -109,12 +113,14 @@ int main(void) {
     fw_cfg_default(&cfg);
     cfg.fw_id = FW_ID;
     fw_app_port io = {NULL, hal_can_tx, hal_usb_write, hal_console};
+    hal_uart_init(); /* before the core: its first line (why the chip reset) goes to a console that is up */
     fw_app_init(&g_app, &cfg, &io, reset, hal_now());
-    hal_uart_init();
     hal_can_init();
     hal_usb_init();
     watchdog_init();
+    __disable_irq(); /* the one pump from thread level: hal_ticks() is not re-entrant, the timer interrupt is live by now */
     hal_pump();
+    __enable_irq();
 
     uint32_t seen = 0;
     for (;;) {
