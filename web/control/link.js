@@ -3,7 +3,7 @@
 // commands ({type: mode|stream|move|script|stopScript}) and the simulated
 // world's actions ({type: sim, action}), and hands on what comes back:
 // hello (on every connect: this page's id `you`, rates, drive limits,
-// scripts, the session's mode), frames ({host, sim}), and for this page's
+// scripts, the session's mode), frames (hwc/1: t, q, base.pose, mode, paused, k at the top, then {host, sim}), and for this page's
 // own commands only, planned moves, the sliders' ranges, the pitcher's
 // previews and refusals ({re: the command's type, action (a sim's), message});
 // errors and throws are the session's or the world's (every page). A lost

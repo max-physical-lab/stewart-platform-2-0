@@ -11,6 +11,9 @@
 #                                             its place to later arrivals).
 #   "never fits here" (fit 2: not even with the lane empty, so waiting here cannot help) is not "full": it goes to the other Mac (queued there if
 #   need be), and when it never fits there either (or the other Mac cannot take it) it runs here, where lane.sh refuses it (exit 76, with the numbers).
+# Heavy work lives on felix (user, 2026-10-29: oscar is the laptop in use; nothing heavy may load it). From oscar the default placement is
+# therefore felix, queued in felix's lane when it is full, never here (SP2_PLACE=local or SP2_HEAVY_HERE=1 opt out); a dirty tree is shipped as a
+# snapshot commit (tracked + untracked, not ignored: refs/sp2/snap/<pid>, deleted after); felix not answering is exit 69, not a run here.
 # Never moved: SP2_LOCAL=1 (an RTF / timing measurement), SP2_CLOUD=1, the AWS box, a Mac that is neither oscar nor felix, timing and serving
 # commands, pytest that may run timing tests (tools/lane-pin.sh, the cloud's own list). Not shippable (a dirty tree: the other Mac has the commit,
 # not the files; HEAD pushed to no remote, except oscar -> felix, which fetches it from oscar by sha; a missing -i path), the other Mac not
@@ -57,11 +60,26 @@ room() {  # room <label> <outcome of lane.sh --room>: fit score gb into $<label>
   read -r _ f s _ g _ <<<"$2"
   case $f in 0 | 1 | 2) eval "$1_fit=$f $1_score=$s $1_gb=$g" ;; *) eval "$1_fit= $1_score= $1_gb=" ;; esac
 }
-shippable() {  # 0, or 1 with $why_not: the other Mac can run what is committed here
+snapshot() {  # the working tree (tracked and untracked, not ignored) as a commit on HEAD, kept under refs/sp2/snap/$$ (the exit trap deletes it)
+  local idx tree sha
+  idx=$(mktemp -u "${TMPDIR:-/tmp}/sp2-snap.XXXXXX")
+  tree=$(GIT_INDEX_FILE=$idx git read-tree HEAD && GIT_INDEX_FILE=$idx git add -A && GIT_INDEX_FILE=$idx git write-tree)
+  rm -f "$idx"
+  [ -n "$tree" ] || return 1
+  sha=$(git commit-tree "$tree" -p HEAD -m "sp2 run snapshot of the working tree") || return 1
+  git update-ref "refs/sp2/snap/$$" "$sha" && printf '%s\n' "$sha"
+}
+trap 'git update-ref -d "refs/sp2/snap/$$" 2>/dev/null' EXIT
+ref=HEAD
+shippable() {  # 0, or 1 with $why_not: the other Mac can run what is committed here (from oscar, a dirty tree as a snapshot commit: $ref)
   local top head f
   top=$(git rev-parse --show-toplevel 2>/dev/null) || { why_not="not a git checkout"; return 1; }
-  [ -z "$(git status --porcelain 2>/dev/null)" ] || { why_not="uncommitted changes (the other Mac gets the commit, not the files: commit and push)"; return 1; }
   head=$(git rev-parse HEAD)
+  if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
+    [ "$me" = oscar ] || { why_not="uncommitted changes (the other Mac gets the commit, not the files: commit and push)"; return 1; }
+    head=$(snapshot) || { why_not="could not snapshot the working tree"; return 1; }
+    ref=$head
+  fi
   if [ "$me" != oscar ]; then  # (oscar -> felix: felix fetches the sha from oscar's repo itself)
     [ -n "$(git for-each-ref --count=1 --contains "$head" refs/remotes 2>/dev/null)" ] || { why_not="HEAD ${head:0:8} is on no remote (git push)"; return 1; }
   fi
@@ -84,7 +102,7 @@ go_remote() {  # go_remote <why>: felix-run on the other Mac; if nothing was sta
   [ -z "$gb" ] || args+=(-m "$gb")
   for a in ${ins[@]+"${ins[@]}"}; do args+=(-i "$a"); done
   started=$(mktemp -u "${TMPDIR:-/tmp}/sp2-run-started.XXXXXX")
-  SP2_REMOTE=$peer SP2_RUN_STARTED=$started sh "$here/felix-run.sh" ${args[@]+"${args[@]}"} "$p" HEAD "$cmd" ${outs[@]+"${outs[@]}"} &
+  SP2_REMOTE=$peer SP2_RUN_STARTED=$started sh "$here/felix-run.sh" ${args[@]+"${args[@]}"} "$p" "$ref" "$cmd" ${outs[@]+"${outs[@]}"} &
   rp=$!
   trap 'kill $rp 2>/dev/null' INT TERM  # felix-run cleans up the other Mac; wait for it
   wait $rp; rc=$?
@@ -104,9 +122,10 @@ me=$(plat_machine) place=${SP2_PLACE:-auto} forced=0
 case $me in oscar) peer=felix rhost=$felix ;; felix) peer=oscar rhost=$oscar ;; *) peer= ;; esac
 case $place in local) go_local "SP2_PLACE=local" ;; auto) ;; felix | oscar) forced=1 ;; *) echo "run: SP2_PLACE is auto, local, felix or oscar" >&2; exit 2 ;; esac
 if [ -n "${SP2_LOCAL:-}${SP2_CLOUD:-}${SP2_ON_BOX:-}${SP2_LANE_CPU:-}${SP2_LANE_MEMGB:-}" ] || [ -z "$peer" ]; then go_local "pinned here (SP2_LOCAL / SP2_CLOUD / the box / an unknown Mac)"; fi
+if [ "$me" = oscar ] && [ $forced = 0 ] && [ -z "${SP2_HEAVY_HERE:-}" ]; then place=felix forced=1 heavy=1; fi  # heavy work lives on felix (header): timing/serving jobs too
 why=
-if timing_cmd; then go_local "pinned here (timing or serving command)"; fi
-if may_pin; then go_local "pinned here ($why)"; fi
+if [ -z "${heavy:-}" ] && timing_cmd; then go_local "pinned here (timing or serving command)"; fi
+if [ -z "${heavy:-}" ] && may_pin; then go_local "pinned here ($why)"; fi
 if [ $forced = 1 ]; then
   [ "$place" != "$me" ] || go_local "SP2_PLACE=$me"
   shippable || { echo "run: SP2_PLACE=$place: $why_not" >&2; exit 69; }

@@ -9,8 +9,11 @@ import pytest
 from aiohttp import WSCloseCode, WSMsgType
 from aiohttp.test_utils import TestClient, TestServer
 
+from hwc import run as hwcrun
+
 from host.live import Live
-from host.record import write_index
+from host import robotjson
+from host.record import write_run
 from host.server import make_app
 from tests.session import Logged, drive
 
@@ -137,14 +140,15 @@ def test_the_server_serves_pages_and_a_live_session():
     asyncio.run(go())
 
 
-def test_a_recorded_run_has_what_the_replay_page_draws(tmp_path, golf_offset_run):
-    rec = golf_offset_run  # host.record.record('golf', 'offset'): tests/conftest.py
+def test_a_recorded_run_has_what_the_replay_page_draws(tmp_path, golf_offset_run, rig_json):
+    rec = golf_offset_run  # host.record.record('golf', 'offset'): tests/conftest.py (hwc.run/1)
     n = len(rec["t"])
-    assert n > 100 and all(len(rec[k]) == n for k in ("pose", "setpoint", "ball_pos", "ball_quat", "truth", "est"))
-    assert rec["metrics"]["settle"] is not None and rec["frames"] and rec["t"][0] >= 0
-    assert all(0 <= f[0] < f[1] for f in rec["frames"])  # exposure after the release, ready after it
-    (tmp_path / "golf-offset.json").write_text(json.dumps(rec))
-    write_index(tmp_path)
+    assert hwcrun.check(rec, robotjson.robot_of(rig_json)) == []  # one entry per sample in q, base and every extra array
+    assert n > 100 and all(len(rec["extra"][k]) == n for k in ("setpoint", "ball_pos", "ball_quat", "truth", "est"))
+    assert rec["meta"]["metrics"]["settle"] is not None and rec["meta"]["frames"] and rec["t"][0] >= 0
+    assert all(0 <= f[0] < f[1] for f in rec["meta"]["frames"])  # exposure after the release, ready after it
+    write_run(tmp_path, rec)
+    hwcrun.write_index(tmp_path)
     assert json.loads((tmp_path / "index.json").read_text())[0]["name"] == "golf-offset"
 
 

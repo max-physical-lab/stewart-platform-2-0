@@ -7,11 +7,13 @@ from unittest import mock
 from aiohttp.test_utils import make_mocked_request
 
 from hwc.serve.access import Allow
+from hwc.serve.app import ALLOW
 from hwc.serve.gate import Gate
 from hwc.serve.inbox import CAP, Inbox
 from hwc.serve.lease import LEASE, Lease
 
 from host.policy import POLICY, admit, refusal
+from host.server import make_app
 
 IP = "100.118.39.104"  # felix's tailnet address
 OSCAR = "100.79.106.79"
@@ -43,6 +45,17 @@ def test_this_computer_always_the_tailnet_only_as_listed():
     assert "allow-list" in _says(bound, f"{IP}:8730", "100.100.1.2")  # another tailnet machine: not by being on it
     assert "allow-list" in _says(Allow.parse(None, IP), f"{IP}:8730", OSCAR)  # unset: this computer only
     assert _why(Allow.parse("100.64.0.0/10", IP), f"{IP}:8730", "100.100.1.2") is None  # a CIDR lists a range
+
+
+def test_the_server_reads_sp2_allow_and_never_hwc_allow(monkeypatch):
+    """host/server.py make_app passes its own variable: a peer is let in by SP2_ALLOW, and a HWC_ALLOW (hwc's default name) set
+    in the environment lets nobody in."""
+    monkeypatch.delenv("SP2_ALLOW", raising=False)
+    monkeypatch.setenv("HWC_ALLOW", OSCAR)
+    assert "allow-list" in _says(make_app()[ALLOW], "127.0.0.1:8710", OSCAR)  # only HWC_ALLOW names it: refused
+    monkeypatch.setenv("SP2_ALLOW", OSCAR)
+    assert _why(make_app()[ALLOW], "127.0.0.1:8710", OSCAR) is None  # SP2_ALLOW names it: allowed
+    assert "allow-list" in _says(make_app()[ALLOW], "127.0.0.1:8710", "100.100.1.2")  # and only it
 
 
 def test_names_and_origins_of_other_sites_are_refused():

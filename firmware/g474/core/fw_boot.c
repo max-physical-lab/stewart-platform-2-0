@@ -1,0 +1,147 @@
+/* The G474's boot (controller-g474 §6 steps 2-3; host/fwboot.py): each drive, side by side, one request out
+ * at a time (C2), each step on the last one's reply:
+ *   stall?   read back what 0x9D holds (its answer 7 bytes);
+ *   stall    0x9D written only if it differs (C4: a flash write, ~5.4 ms, the drive deaf meanwhile);
+ *   silence  0x98 (written every boot: not kept);
+ *   origin   0x35 single-turn angle -> the motor angle at the landing pose (the turn from the
+ *            calibration's landing window) -> 0x92 there: the drive's origin. Then off once every drive has one.
+ * With cfg.boot_full the other settings of step 2 come first (version, 0x8C, 0x82, 0x83, 0x96, 0x95), each read
+ * back and written only if it differs, and 0x4A / 0x01 after: the Python model leaves them out (their frames
+ * cost bus and tick time only), so the parity runs do too. */
+#include <stdio.h>
+#include <string.h>
+
+#include "fw_core.h"
+
+enum { B_VER, B_ACK, B_MODE, B_CUR, B_PID0, B_PID1, B_REACH, B_STALLQ, B_STALL, B_SILENCE, B_SYNC, B_AUTO, B_ORIGIN };
+static const uint8_t SHORT[] = {B_STALLQ, B_STALL, B_SILENCE, B_ORIGIN};
+static const uint8_t FULL[] = {B_VER, B_ACK, B_MODE, B_CUR, B_PID0, B_PID1, B_REACH, B_STALLQ, B_STALL, B_SILENCE, B_SYNC, B_AUTO, B_ORIGIN};
+
+/* a setting read back with 0x00 code [sub] and written if it differs; ne = the bytes it ends with */
+typedef struct { uint8_t code; int8_t sub; uint8_t ne; uint8_t exp[4]; uint8_t nw; uint8_t wr[6]; } cfgstep;
+static const cfgstep CFG[] = {
+    [B_ACK] = {0x8C, -1, 2, {0, 0}, 3, {0x8C, 0, 0}},
+    [B_MODE] = {0x82, -1, 1, {5}, 2, {0x82, 5}},
+    [B_CUR] = {0x83, -1, 2, {FW_CURRENT_MA >> 8, FW_CURRENT_MA & 255}, 4, {0x83, FW_CURRENT_MA >> 8, FW_CURRENT_MA & 255, 0}},
+    [B_PID0] = {0x96, 0, 4, {FW_KP >> 8, FW_KP & 255, 0, 0}, 6, {0x96, 0, FW_KP >> 8, FW_KP & 255, 0, 0}},
+    [B_PID1] = {0x96, 1, 4, {0, 0, 0, 0}, 6, {0x96, 1, 0, 0, 0, 0}},
+    [B_REACH] = {0x95, -1, 3, {1, 0, 200}, 4, {0x95, 1, 0, 200}},
+    [B_SYNC] = {0x4A, -1, 1, {0}, 2, {0x4A, 0}},
+    [B_AUTO] = {0x01, -1, 0, {0}, 4, {0x01, 0x31, 0, 0}}, /* written blind: 0x31 auto-report off */
+};
+
+static int nsteps(const fw_t *f) { return f->cfg.boot_full ? (int)sizeof FULL : (int)sizeof SHORT; }
+static int step_of(const fw_t *f, int i) { return (f->cfg.boot_full ? FULL : SHORT)[f->leg[i].boot]; }
+
+static void boot_step(fw_t *f, int i) {
+    fw_leg *l = &f->leg[i];
+    int s = step_of(f, i);
+    uint8_t id = f->addr[i];
+    fw_frame fr;
+    if (s == B_STALLQ) fw_request(f, i, RQ_STALL_RD);
+    else if (s == B_STALL) fw_request(f, i, RQ_STALL_WR);
+    else if (s == B_SILENCE) fw_request(f, i, RQ_SILENCE);
+    else if (s == B_ORIGIN) fw_request(f, i, RQ_ORIGIN);
+    else if (s == B_VER) {
+        can42d_cmd(&fr, id, 0x40);
+        fw_request_frame(f, i, RQ_CFG, &fr, 0x40, 5);
+    } else {
+        const cfgstep *c = &CFG[s];
+        if (s == B_AUTO || l->boot_wr) {
+            can42d_make(&fr, id, c->wr, c->nw);
+            fw_request_frame(f, i, RQ_CFGW, &fr, c->wr[0], 0);
+        } else {
+            can42d_cfg_read(&fr, id, c->code, c->sub);
+            fw_request_frame(f, i, RQ_CFG, &fr, c->code, 0);
+        }
+    }
+}
+
+void fw_boot_start(fw_t *f) {
+    f->boot_sent = true;
+    for (int i = 0; i < FW_N; i++) boot_step(f, i);
+}
+
+/* drive i's read slot while booting: its step asked again if the last was given up on; a 0x9D write
+ * from its read back (C4: no blind write) */
+void fw_boot_retry(fw_t *f, int i) {
+    fw_leg *l = &f->leg[i];
+    bool stall = step_of(f, i) == B_STALL;
+    if (isnan(l->asked) && (stall || l->boot_wr)) {
+        l->boot_wr = false;
+        if (stall) l->boot = f->cfg.boot_full ? 7 : 0; /* back to its read: B_STALLQ */
+        l->rewrites++;
+        if (l->rewrites >= FW_REWRITES) {
+            char s[96];
+            snprintf(s, sizeof s, "leg %d: 0x9D write unanswered %d\xc3\x97 (\xc2\xa7" "6)", i, FW_REWRITES);
+            fw_fail(f, s, false, false);
+            return;
+        }
+    }
+    boot_step(f, i);
+}
+
+static void next_step(fw_t *f, int i, int by) {
+    f->leg[i].boot += by;
+    boot_step(f, i);
+}
+
+static double pymod(double a, double b) { /* Python's float % */
+    double m = fmod(a, b);
+    if (m != 0.0 && (b < 0) != (m < 0)) m += b;
+    return m;
+}
+
+/* 0x35 -> the motor angle mod 2 pi; the turn from the landing window; then 0x92 there (at rest on its
+ * stop: where the 0x35 was read) */
+static void origin(fw_t *f, int i, double a, double t) {
+    fw_leg *l = &f->leg[i];
+    double N = f->cfg.ratio, sg = f->cfg.sign[i];
+    l->t_read = t;
+    if (f->use_turns) { /* the host knows the turn (calibration.json): the crank is its residue in [0, 22.5 deg) plus that many turns */
+        l->q = pymod(sg * (a - f->abs_zero[i]), FW_TWO_PI) / N + f->turns[i] * (FW_TWO_PI / N);
+    } else { /* the sim: the turn from the factory's landing window */
+        double m = pymod(a - f->abs_zero[i] + FW_TWO_PI / 2, FW_TWO_PI) - FW_TWO_PI / 2;
+        m += FW_TWO_PI * nearbyint((sg * (N * f->land[i]) - m) / FW_TWO_PI);
+        l->q = (sg * m) / N; /* the crank then; no motion yet */
+    }
+    l->qd = 0.0;
+    fw_zero_here(f, i);
+    l->boot = nsteps(f);
+    f->booted_mask |= 1u << i;
+    if (f->booted_mask == (1u << FW_N) - 1) fw_boot_finished(f);
+}
+
+void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
+    fw_leg *l = &f->leg[i];
+    int s = step_of(f, i);
+    if (kind == RQ_STALL_RD) { /* already so: no write (C4) */
+        bool same = r->body[0] == 1 && ((r->body[1] << 8) | r->body[2]) == FW_STALL_TIME &&
+                    ((r->body[3] << 8) | r->body[4]) == FW_STALL_ERR;
+        next_step(f, i, 1 + same);
+    } else if (kind == RQ_STALL_WR || kind == RQ_SILENCE) {
+        next_step(f, i, 1);
+    } else if (kind == RQ_ORIGIN) {
+        double a = (double)(((r->val % FW_ABS_AXIS) + FW_ABS_AXIS) % FW_ABS_AXIS) / (FW_ABS_AXIS / FW_TWO_PI);
+        origin(f, i, a, tr);
+    } else if (kind == RQ_CFG) {
+        const cfgstep *c = &CFG[s];
+        unsigned have = r->dlc >= 2 ? (unsigned)r->dlc - 2 : 0;
+        bool same = s == B_VER || (c->ne <= have && memcmp(r->body + have - c->ne, c->exp, c->ne) == 0);
+        if (same) {
+            next_step(f, i, 1);
+        } else {
+            l->boot_wr = true; /* differs: write it, then the next step */
+            boot_step(f, i);
+        }
+    } else if (kind == RQ_CFGW) {
+        l->boot_wr = false;
+        if (s == B_AUTO || r->val == 1 || r->val == 2) { /* 2: 0x83 saved nowhere */
+            next_step(f, i, 1);
+        } else {
+            char m[96];
+            snprintf(m, sizeof m, "leg %d: setting 0x%02X refused (status %d)", i, CFG[s].code, (int)r->val);
+            fw_fail(f, m, false, false);
+        }
+    }
+}

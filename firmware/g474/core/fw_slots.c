@@ -1,0 +1,161 @@
+/* The locked delivery's slots: host/fwslots.py (g474-delivery §4). Per drive the next slot is its tick
+ * slot_t and its place in the pattern slot_k (0 .. pattern-2 an F5, pattern-1 the gap), sent at send_at:
+ * AIM of a period before the tick, less its wire time. Per bus the frames due go earliest tick first
+ * (earliest-deadline-first, non-preemptive as a CAN controller is, a frame that would miss its
+ * deadline dropped, Liu & Layland 1973); a gap read's reply has its window kept clear. */
+#include "fw_core.h"
+
+static double wire_of(const fw_t *f, int i) { return f->leg[i].slot_k < f->pattern - 1 ? FW_F5_TX : FW_ASK_TX; }
+
+double fw_send_time(const fw_t *f, int i) {
+    const fw_leg *l = &f->leg[i];
+    return (l->slot_t - FW_AIM * l->tick.period) - wire_of(f, i);
+}
+
+/* the last F5 before a partner's gap went / is about to: i's partner not locked yet reads in the quiet
+ * (_acquire); i's own read waits a gap */
+static void acquire(fw_t *f, int i, bool has_gap, double gap) {
+    fw_bus *b = &f->bus[fw_bus_of(f, i)];
+    for (int k = 0; k < 2; k++) {
+        int j = b->legs[k];
+        fw_leg *l = &f->leg[j];
+        if (j == i || isfinite(l->slot_t) || l->drive != DV_ON) continue;
+        bool due = isnan(l->asked) && f->now - l->acq_t >= 0.9 / f->cfg.read_hz && f->now >= l->quiet;
+        if (!has_gap) {
+            l->acq_hold = due;
+        } else if (l->acq_hold) {
+            l->acq_hold = false;
+            if (due) {
+                l->acq_t = f->now;
+                l->read_at = gap;
+                l->read_slot = INFINITY;
+                fw_read(f, 1u << j, -1);
+            }
+        }
+    }
+}
+
+void fw_unhold(fw_t *f, int i) { /* i's gap will not be quiet: its partner's timer F5s, held for a read in that gap, go again */
+    fw_bus *b = &f->bus[fw_bus_of(f, i)];
+    for (int k = 0; k < 2; k++)
+        if (b->legs[k] != i) f->leg[b->legs[k]].acq_hold = false;
+}
+
+static bool partner_read(const fw_t *f, int i, double tau) {
+    const fw_bus *b = &f->bus[fw_bus_of(f, i)];
+    for (int k = 0; k < 2; k++) {
+        int j = b->legs[k];
+        if (j != i && fabs(tau - f->leg[j].read_at) < FW_STAGGER * f->leg[i].tick.period) return true;
+    }
+    return false;
+}
+
+static bool yields(const fw_t *f, int i, double tau) {
+    const fw_bus *b = &f->bus[fw_bus_of(f, i)];
+    for (int k = 0; k < 2; k++) {
+        int j = b->legs[k];
+        const fw_leg *l = &f->leg[j];
+        if (j != i && isfinite(l->slot_t) && l->drive == DV_ON && isnan(l->asked) && l->gaps + 1 >= f->read_gaps &&
+            l->gaps + 1 > f->leg[i].gaps) {
+            double gap = l->slot_t + (double)(f->pattern - 1 - l->slot_k) * l->tick.period;
+            if (fabs(gap - tau) < FW_STAGGER * f->leg[i].tick.period) return true;
+        }
+    }
+    return false;
+}
+
+/* drive i's slot: its F5 (the hold to the next F5's tick), or the gap's read; none if skipped */
+static void slot(fw_t *f, int i, bool skip) {
+    fw_leg *l = &f->leg[i];
+    double tau = l->slot_t, P = l->tick.period;
+    int k = l->slot_k;
+    if (skip || l->drive != DV_ON) { /* (a drive tripped: off the slots on the timer's next tick) */
+        if (k == f->pattern - 2) fw_unhold(f, i);
+    } else if (k < f->pattern - 1) {
+        double nxt = tau + P * (k + 1 < f->pattern - 1 ? 1 : 2);
+        fw_stream(f, i, (tau + nxt) / 2);
+        if (k == f->pattern - 3) acquire(f, i, false, 0.0);
+        else if (k == f->pattern - 2) acquire(f, i, true, nxt - P);
+    } else {
+        l->gaps++;
+        if (l->gaps >= f->read_gaps && !partner_read(f, i, tau) && !yields(f, i, tau)) {
+            l->gaps = 0;
+            l->read_at = tau;
+            int64_t asks = l->asks;
+            l->read_slot = INFINITY;
+            fw_read(f, 1u << i, -1);
+            if (l->asks > asks) fw_expect_reply(f, i, tau); /* asked (none while one is out, C2) */
+        }
+    }
+    l->slot_t = fw_tick_time(&l->tick, fw_tick_index(&l->tick, tau + P / 2));
+    l->slot_k = (k + 1) % f->pattern;
+    l->send_at = fw_send_time(f, i);
+}
+
+/* bus b's slot frames due by t, earliest tick first. A frame that would be on the wire while a gap
+ * read's reply is due there waits for the reply's end if it still arrives LATE_GUARD before its tick
+ * behind the frames already waiting for it and one more; one that would arrive later than its deadline
+ * is skipped (the hold before it runs a tick longer instead) */
+void fw_dispatch(fw_t *f, int bus, double t) {
+    fw_bus *b = &f->bus[bus];
+    int waiting = 0;
+    for (;;) {
+        int j = -1;
+        for (int k = 0; k < 2; k++) {
+            int c = b->legs[k];
+            if (f->leg[c].send_at <= t && (j < 0 || f->leg[c].slot_t < f->leg[j].slot_t)) j = c;
+        }
+        if (j < 0) return;
+        double wire = wire_of(f, j), dead = f->leg[j].slot_t - FW_LATE_GUARD;
+        double go = t > b->free ? t : b->free;
+        if (go + wire > dead) {
+            f->leg[j].skips++;
+            slot(f, j, true);
+            continue;
+        }
+        bool quiet = false;
+        double after = -INFINITY;
+        for (int k = 0; k < 2; k++) {
+            const fw_leg *c = &f->leg[b->legs[k]];
+            if (go + wire > c->rw0 - FW_REPLY_GUARD && go < c->rw1 + FW_REPLY_GUARD) {
+                quiet = true;
+                if (c->rw1 > after) after = c->rw1;
+            }
+        }
+        if (quiet) {
+            after = after + FW_REPLY_GUARD;
+            if (after + f->cfg.isr_margin + (waiting + 2) * FW_F5_TX <= dead) { /* (on the step after; one more may cut in) */
+                f->leg[j].send_at = after;
+                waiting++;
+                continue;
+            }
+        }
+        slot(f, j, false);
+    }
+}
+
+/* each drive whose reads its locked partner's gaps carry (while sending), not the read slots */
+bool fw_acquiring_by_partner(const fw_t *f, int j) {
+    const fw_bus *b = &f->bus[fw_bus_of(f, j)];
+    bool partner = false;
+    for (int k = 0; k < 2; k++)
+        if (b->legs[k] != j && isfinite(f->leg[b->legs[k]].slot_t)) partner = true;
+    return f->leg[j].drive == DV_ON && !isfinite(f->leg[j].slot_t) && partner;
+}
+
+/* the reads due on this F5 timer tick: its drives' slots (host/firmware.py _slots) */
+void fw_slots(fw_t *f) {
+    if (!f->cal_valid) return; /* no wiring told yet: nothing is asked of any address */
+    unsigned due = 0;
+    for (int i = 0; i < FW_N; i++)
+        if (f->tim_k % f->every == f->slot0[i]) due |= 1u << i;
+    if (f->boot_sent && f->booted_mask != (1u << FW_N) - 1) { /* a drive with no origin reads nothing worth reporting */
+        for (int i = 0; i < FW_N; i++)
+            if ((due >> i & 1) && f->now >= f->leg[i].quiet && !(f->booted_mask >> i & 1) && f->state == FW_BOOTING)
+                fw_boot_retry(f, i); /* its slot asks again one given up on */
+        due &= f->booted_mask;
+    }
+    for (int i = 0; i < FW_N; i++)
+        if (fw_locked(f, i) || fw_acquiring_by_partner(f, i)) due &= ~(1u << i); /* on its own tick: in its gaps */
+    if (due) fw_read(f, due, -1);
+}

@@ -1,0 +1,212 @@
+/* How the G474 delivers the host's crank angles as F5 frames: host/fwsend.py (Send) and the frames
+ * it puts on a bus (host/fwsend.py _tx, _f5, _stream, _reply, _lock, _sends). */
+#include <string.h>
+
+#include "fw_core.h"
+
+int fw_bus_of(const fw_t *f, int leg) { return f->bus_of[leg]; }
+
+static double motor(const fw_t *f, int i, double q) { return f->cfg.sign[i] * (f->cfg.ratio * (q - f->leg[i].c)); }
+
+static void span(fw_bus *b, double a, double e) { /* host/fwkernel.py _span: the last WIRES frames' (start, end) */
+    int h = b->span_h, m = b->span_len;
+    if (m == FW_WIRES) {
+        h = (h + 1) % FW_WIRES;
+        m--;
+        b->span_h = h;
+    }
+    b->span_s[(h + m) % FW_WIRES] = a;
+    b->span_e[(h + m) % FW_WIRES] = e;
+    b->span_len = m + 1;
+}
+
+/* a frame to drive `leg` over its bus (host/fwsend.py _tx + balance/can.py Bus.send): the wire time is
+ * predicted here; the port's TX-complete report (fw_tx_done) corrects `free` when it is the last queued */
+void fw_tx(fw_t *f, int leg, const fw_frame *fr) {
+    fw_bus *b = &f->bus[fw_bus_of(f, leg)];
+    double start = f->now > b->free ? f->now : b->free;
+    double dt = FW_FT(fr->dlc);
+    b->free = start + dt;
+    span(b, b->free - dt, b->free);
+    if (f->now < b->quiet_until) return; /* bus recovering from bus-off: nothing goes out (fw_buserr.c) */
+    b->txq++;
+    f->port.can_tx(f->port.ctx, fw_bus_of(f, leg), fr);
+}
+
+/* the port knows the wire is busy until `until` (a drive's frame on it, seen from its SOF): the dispatcher's
+ * `go` waits for it. The Python bus knows a drive's reply from the moment the drive sends it; the silicon can
+ * only tell at the frame's end (fw_can_rx), so what the port can know earlier is the port's to say */
+void fw_bus_busy(fw_t *f, int bus, double until) {
+    if (until > f->bus[bus].free) f->bus[bus].free = until;
+}
+
+void fw_tx_done(fw_t *f, int bus, double t_end) {
+    fw_bus *b = &f->bus[bus];
+    if (b->txq > 0 && --b->txq == 0) b->free = t_end;
+}
+
+void fw_f5(fw_t *f, int leg, double x) {
+    fw_frame fr;
+    if (can42d_f5(&fr, f->addr[leg], (uint16_t)f->cfg.rpm, (uint8_t)f->cfg.acc, (int32_t)can42d_quant(x))) f->f5_clipped++;
+    f->f5_sent++;
+    fw_tx(f, leg, &fr);
+    f->f5_t = f->now;
+}
+
+void fw_f5_all(fw_t *f) {
+    for (int i = 0; i < FW_N; i++)
+        if (f->leg[i].drive == DV_ON) fw_f5(f, i, f->leg[i].target);
+    f->f5_t = f->now;
+}
+
+void fw_set_target_all(fw_t *f) { /* `self.target = N (q - c)`: the setter, the playout restarts */
+    for (int i = 0; i < FW_N; i++) f->leg[i].target = motor(f, i, f->leg[i].q);
+    fw_play_reset(&f->play);
+}
+
+/* an F5 to drive `leg` whose hold is centred at `mid` (G474 s): the trajectory LAG before it while on
+ * and streaming, else the target in force */
+void fw_stream(fw_t *f, int leg, double mid) {
+    if (f->state != FW_ON || !fw_play_on(&f->play)) {
+        fw_f5(f, leg, f->leg[leg].target);
+        return;
+    }
+    double q = fw_play_at(&f->play, leg, mid - FW_LAG);
+    fw_f5(f, leg, motor(f, leg, q));
+}
+
+void fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged) {
+    f->now = now;
+    f->usb_t = now;
+    if (f->state != FW_ON) return;
+    for (int i = 0; i < FW_N; i++) f->leg[i].target = motor(f, i, q[i]);
+    if (!tagged) fw_play_reset(&f->play);
+    else fw_play_put(&f->play, now, tag, q);
+}
+
+/* a read's reply from drive i in at tr, n bytes: its first bit gives the drive's tick, unless it waited
+ * for the bus (it began where another frame ended: an interval). Not `current`: the tick only
+ * (balance/fwread.py tick_reply) */
+void fw_reply_tick(fw_t *f, int i, double tr, int nbytes, bool current) {
+    fw_bus *b = &f->bus[fw_bus_of(f, i)];
+    fw_leg *l = &f->leg[i];
+    double start = tr - FW_FT(nbytes), lo = start;
+    bool found = true;
+    while (found) { /* the bus busy back to there without a break */
+        found = false;
+        for (int j = 0; j < b->span_len; j++) {
+            int e = (b->span_h + j) % FW_WIRES;
+            if (fabs(b->span_e[e] - lo) < 1e-9) {
+                lo = b->span_s[e];
+                found = true;
+                break;
+            }
+        }
+    }
+    span(b, start, tr);
+    double gap = current ? l->read_slot : INFINITY;
+    if (current) l->read_slot = l->rw0 = l->rw1 = INFINITY;
+    double tick = start - FW_REPLY_C;
+    if (lo < start) { /* it waited for the bus: its tick where that busy run began, or later */
+        fw_tick_confirm(&l->tick, lo - FW_REPLY_C, tick);
+        return;
+    }
+    if (tick - gap > 0.5 * l->tick.period) l->slips++;
+    fw_tick_sample(&l->tick, tick);
+}
+
+/* drive i's read for its gap at tau is out: its reply due on the wire from then */
+void fw_expect_reply(fw_t *f, int i, double tau) {
+    fw_leg *l = &f->leg[i];
+    l->read_slot = tau;
+    double r0 = tau + FW_REPLY_C;
+    l->rw0 = r0;
+    l->rw1 = r0 + FW_F5_TX;
+}
+
+/* s until which a read of a drive on bus b not locked yet is out (the timer's frames wait for it) */
+double fw_acquiring(const fw_t *f, int bus) {
+    const fw_bus *b = &f->bus[bus];
+    double a = -INFINITY;
+    for (int k = 0; k < 2; k++)
+        if (f->leg[b->legs[k]].acq_hold) return INFINITY;
+    for (int k = 0; k < 2; k++) {
+        const fw_leg *l = &f->leg[b->legs[k]];
+        if (!isfinite(l->slot_t) && !isnan(l->asked)) {
+            double x = l->asked + FW_ACQUIRE;
+            if (x > a) a = x;
+        }
+    }
+    return a;
+}
+
+double fw_send_wake(const fw_t *f) {
+    double w = f->tim_next;
+    for (int i = 0; i < FW_N; i++)
+        if (f->leg[i].send_at < w) w = f->leg[i].send_at;
+    for (int k = 0; k < FW_NB; k++) {
+        double a;
+        if (f->bus[k].nheld && (a = fw_acquiring(f, k)) < INFINITY && a < w) w = a;
+    }
+    return w;
+}
+
+bool fw_locked(const fw_t *f, int leg) { return isfinite(f->leg[leg].slot_t); }
+
+/* the F5 timer's tick (sending): each drive on its own tick if that is known and fresh, else it gets
+ * this tick's F5 (host/fwsend.py _lock) */
+static void lock(fw_t *f, double t) {
+    for (int i = 0; i < FW_N; i++) {
+        fw_leg *l = &f->leg[i];
+        if (l->drive != DV_ON || !fw_tick_fresh(&l->tick, t)) {
+            if (isfinite(l->slot_t)) fw_unhold(f, i);
+            l->slot_t = l->send_at = INFINITY;
+        } else if (!isfinite(l->slot_t)) {
+            l->slot_t = fw_tick_time(&l->tick, fw_tick_index(&l->tick, t + FW_AIM * l->tick.period + (FW_F5_TX + FW_DRIVE_TICK)));
+            l->slot_k = 0;
+            l->send_at = fw_send_time(f, i);
+        }
+        if (!isfinite(l->slot_t) && l->drive == DV_ON) {
+            fw_bus *b = &f->bus[fw_bus_of(f, i)];
+            if (t < fw_acquiring(f, fw_bus_of(f, i))) { /* a reply that gives a tick is due: after it */
+                bool in = false;
+                for (int k = 0; k < b->nheld; k++) in = in || b->held[k] == i;
+                if (!in) b->held[b->nheld++] = i;
+            } else {
+                fw_stream(f, i, t + (FW_F5_TX + FW_DRIVE_TICK / 2) + FW_HOLD_TIMER);
+            }
+        }
+    }
+}
+
+/* the sends due at t: on the F5 timer the drives not locked, then each bus's slot frames due */
+void fw_sends(fw_t *f, double t) {
+    bool sending = f->state == FW_ON || (f->state == FW_FAULT && !f->braked);
+    if (!sending) { /* an E-stop's F7 stands at once: no slot frame after it */
+        for (int i = 0; i < FW_N; i++) {
+            f->leg[i].slot_t = f->leg[i].send_at = INFINITY;
+            f->leg[i].acq_hold = false;
+        }
+    }
+    if (t >= f->tim_next) {
+        f->tim_next += f->cfg.tim_period;
+        f->tim_k++;
+        if (sending) lock(f, t);
+        fw_slots(f);
+        if (f->port.report) f->port.report(f->port.ctx);
+    }
+    for (int k = 0; k < FW_NB; k++) {
+        fw_bus *b = &f->bus[k];
+        if (b->nheld && (!sending || t >= fw_acquiring(f, k))) {
+            int held[2], n = b->nheld;
+            memcpy(held, b->held, sizeof held);
+            b->nheld = 0;
+            for (int h = 0; h < (sending ? n : 0); h++) {
+                int i = held[h];
+                if (f->leg[i].drive == DV_ON && !isfinite(f->leg[i].slot_t))
+                    fw_stream(f, i, t + (FW_F5_TX + FW_DRIVE_TICK / 2) + FW_HOLD_TIMER);
+            }
+        }
+        if (f->leg[b->legs[0]].send_at <= t || f->leg[b->legs[1]].send_at <= t) fw_dispatch(f, k, t);
+    }
+}

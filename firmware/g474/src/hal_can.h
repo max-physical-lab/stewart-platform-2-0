@@ -1,0 +1,19 @@
+/* The three FDCAN buses' state, shared by hal_can.c (set-up, transmit) and hal_can_irq.c (events, supervision). */
+#ifndef HAL_CAN_H
+#define HAL_CAN_H
+#include "hal_port.h"
+
+#define CAN_N 3
+#define TXQ 4 /* frames waiting in a bus' TX FIFO we remember (the FIFO holds 3) */
+
+typedef struct {
+    FDCAN_HandleTypeDef h;
+    fw_frame txq[TXQ];     /* the frames queued, oldest first: a TX event is the oldest's */
+    int txq_n;
+    double since;          /* when the oldest was queued */
+    uint32_t tx_full, rx_lost, bus_offs, proto_errs, arb_lost, strays;
+    uint64_t last_tx, last_rx; /* ticks */
+} hbus;
+
+extern hbus g_can[CAN_N];
+#endif

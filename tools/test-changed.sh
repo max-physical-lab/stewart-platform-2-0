@@ -73,13 +73,15 @@ py=0 w=1 lane=
 # A file whose process loads a machine model (GBs) goes through the lane; the others (~100 MB) beside it.
 # -m GB: the heaviest of the files' measured process-tree peaks (tools/test-gb.txt), else the lane's default.
 gb=$(for f in $files; do awk -v f="$f" '$1 == f { print $2 }' tools/test-gb.txt; done | sort -rn | head -n 1)
-uv run python -m source.affected --heavy $files && lane="sh tools/lane.sh ${gb:+-m $gb} $w"
+# Every pytest goes through tools/run.sh: from oscar (the laptop in use) it runs on felix (heavy work lives there; a light file is a 0.5 GB job).
+lane="sh tools/run.sh -m 0.5 $w"
+uv run python -m source.affected --heavy $files && lane="sh tools/run.sh ${gb:+-m $gb} $w"
 if [ "$n" -gt 3 ]; then
   $lane uv run pytest -q -n 2 --dist worksteal $files || py=$?
   # 76: the lane says two workers can never fit this machine (memory outside the lane); one worker is the same gate, slower
   if [ $py -eq 76 ] && [ -n "$lane" ]; then
     echo "test:changed: 2 workers never fit here, rerunning with 1" >&2
-    py=0; sh tools/lane.sh ${gb:+-m $gb} 1 uv run pytest -q $files || py=$?
+    py=0; sh tools/run.sh ${gb:+-m $gb} 1 uv run pytest -q $files || py=$?
   fi
 elif [ "$n" -gt 0 ]; then
   $lane uv run pytest -q $files || py=$?

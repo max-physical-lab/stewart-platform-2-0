@@ -1,7 +1,7 @@
 """The host's server: the pages, the live session and the recorded runs. The websocket, the lease, the heartbeat and the
 session's life are hw-console's (hwc.serve.app: `make_app(Config(...))`); this module is this machine's part of it.
 
-    uv run python -m host.server [port] [addr]   # default 8710 on 127.0.0.1; felix's deploy: its Tailscale IP
+    uv run python -m host.server [port] [addr] [--machine sim|real:<dev>|emu]   # 8710 on 127.0.0.1; felix: its Tailscale IP
     SP2_ALLOW=100.79.106.79 …                    # who else may reach it (hwc.serve.access; loopback always)
 
 - web/ as static files (index.html: the agent's page; control.html: the operator's; replay.html: recorded
@@ -14,7 +14,7 @@ session's life are hw-console's (hwc.serve.app: `make_app(Config(...))`); this m
   stopped, it is written to disk and a restarted server goes on from it (host/snapshot.py: same code and assets only, else
   a cold build); every page sees the same machine. The commands' queue and the lease know this machine's vocabulary from
   host/policy.py;
-- /api/: the pages' geometry questions (host/inspect.py: the collision report, a joint turned alone, the heat field),
+- /api/: the robot's id and hash (the pages' boot), the pages' geometry questions (host/inspect.py: the collision report, a joint turned alone, the heat field),
   answered by space/; the joints at a pose (host/place.py: the pages run no IK, they draw from joints); the agent page's
   simulated runs (host/simulate.py: a script on the plant);
 - /runs/: the recorded runs (host/record.py writes design/out/runs/<name>.json and their list, index.json).
@@ -24,6 +24,7 @@ DNS-rebound one), an Origin of its own, and a peer on loopback or on the allow-l
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -31,9 +32,11 @@ from pathlib import Path
 from aiohttp import web
 from hwc.serve import gzipped, qos
 from hwc.serve.access import LOCAL
-from hwc.serve.app import SHUTDOWN, Config, Hub, make_app as hwc_app
+from hwc.serve.app import Config, Hub, make_app as hwc_app, run_app
 
-from . import inspect, place, simulate, snapshot, warming
+from balance.plant import ASSETS
+
+from . import inspect, machsel, place, robotjson, simulate, snapshot, warming
 from .live import Live
 from .policy import POLICY
 
@@ -61,6 +64,13 @@ async def index(_request: web.Request) -> web.FileResponse:
     return web.FileResponse(WEB / "index.html")
 
 
+async def robot(_request: web.Request) -> web.Response:
+    """The robot's id and hash as the host reads rig.json (host/robotjson.py): what its hello and its runs carry, and what the
+    pages compare with (web/shared/boot.js: the replay page warns on a run recorded against another build)."""
+    rig = json.loads((ASSETS / "rig.json").read_text())
+    return web.json_response({"id": robotjson.ID, "robot_hash": robotjson.robot_hash(rig)})
+
+
 def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None = None,
              allow: str | None = None) -> web.Application:
     """prewarm: build the live session at startup (the server's; tests build it on their first page);
@@ -71,6 +81,7 @@ def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None =
     inspect.add_routes(app)  # /api/: the pages' geometry questions (host/inspect.py)
     place.add_routes(app)  # /api/place: the joints at a pose (host/place.py: the pages run no IK)
     simulate.add_routes(app)  # /api/simulate: the agent page's runs (host/simulate.py)
+    app.router.add_get("/api/robot", robot)  # {id, robot_hash}
     RUNS.mkdir(parents=True, exist_ok=True)
     app.router.add_static("/runs/", RUNS)
     app.router.add_get("/", index)
@@ -81,14 +92,14 @@ def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None =
 
 def main() -> None:
     Live.pick_camera(sys.argv)  # --camera sim (default) | usb:<index> | video:<file>, out of argv (vision/cli.py)
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8710
-    host = sys.argv[2] if len(sys.argv) > 2 else "127.0.0.1"  # felix's deploy binds its Tailscale address
+    port, host, spec = machsel.server_args(sys.argv[1:])  # felix's deploy binds its Tailscale address
+    if spec.kind != "sim":  # the real link: its bring-up session, not the pages' simulator (docs/bringup.md 1.2)
+        sys.exit(machsel.run_real(spec))
     qos.interactive()  # the loop that sends the frames, ahead of batch work too
     from catching import offwire
     offwire.prestart()  # Catch's planner process (catching/offtick.py), started now: the first Catch would wait seconds
     print(f"serving {WEB} at http://{host}:{port}/ (control: /control.html, replay: /replay.html)", flush=True)
-    web.run_app(make_app(prewarm=True, bind=None if host in LOCAL else host, keep=snapshot.PATH),
-                host=host, port=port, print=None, shutdown_timeout=SHUTDOWN)
+    run_app(make_app(prewarm=True, bind=None if host in LOCAL else host, keep=snapshot.PATH), host=host, port=port, print=None)
 
 
 if __name__ == "__main__":

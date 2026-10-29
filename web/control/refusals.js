@@ -30,7 +30,9 @@ export function makeRefusals({ now, pose, move, script, catcher, returner, ralli
   };
   const to = { // the place -> how it shows the words
     target: (t) => pose.failed(t),
-    mode: (t) => { bar.say(t); modeAsked.clear(); }, // the pill's reason; follow the host's mode again
+    // the pill's reason, and the Now panel's (the chip fades in seconds; a mode refused after its way in was certified
+    // comes when the operator may have looked away); follow the host's mode again
+    mode: (t) => { bar.say(t); now.alert(`mode refused: ${t}`); modeAsked.clear(); },
     pause: (t) => { bar.say(t); pause.failed(); },
     rate: (t) => { bar.say(t); bar.failedRate(); },
     disturb: (t, a) => disturbs.failed(t, a),
