@@ -25,27 +25,45 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *h, uint32_t its) {
     if (its & FDCAN_IT_RX_FIFO0_MESSAGE_LOST) b->rx_lost++;
     if (!(its & FDCAN_IT_RX_FIFO0_NEW_MESSAGE)) return;
     FDCAN_RxHeaderTypeDef hdr;
-    uint8_t d[8];
+    uint8_t d[64]; /* the HAL copies the DLC table's length (up to 64) whatever the frame: a classic frame with DLC 9-15 is 8 bytes */
     while (HAL_FDCAN_GetRxFifoFillLevel(h, FDCAN_RX_FIFO0) > 0) {
         if (HAL_FDCAN_GetRxMessage(h, FDCAN_RX_FIFO0, &hdr, d) != HAL_OK) break;
         b->last_rx = hal_ticks();
-        hal_core_can_rx(k, hdr.Identifier, d, (uint8_t)(hdr.DataLength >> 16), (uint16_t)hdr.RxTimestamp);
+        hal_core_can_rx(k, hdr.Identifier, d, hdr.DataLength > 8U ? 8U : (uint8_t)hdr.DataLength, (uint16_t)hdr.RxTimestamp); /* (DataLength: the DLC code) */
     }
 }
 
-void HAL_FDCAN_TxEventFifoCallback(FDCAN_HandleTypeDef *h, uint32_t its) {
-    int k = bus_of(h);
+/* every TX event waiting: the frame it belongs to (the events come in the order the frames were queued) has left. An event with
+ * nothing queued (a frame that completed as it was being aborted) is discarded, not left to pair with the next frame */
+static void drain_events(int k) {
     hbus *b = &g_can[k];
-    if (!(its & FDCAN_IT_TX_EVT_FIFO_NEW_DATA)) return;
     FDCAN_TxEventFifoTypeDef ev;
-    while (HAL_FDCAN_GetTxEvent(h, &ev) == HAL_OK && b->txq_n > 0) {
-        fw_frame sent = b->txq[0]; /* the events come in the order the frames were queued */
+    while (HAL_FDCAN_GetTxEvent(&b->h, &ev) == HAL_OK) {
+        if (b->txq_n == 0) continue;
+        fw_frame sent = b->txq[0];
         for (int i = 1; i < b->txq_n; i++) b->txq[i - 1] = b->txq[i];
         b->txq_n--;
         b->last_tx = hal_ticks();
         b->since = hal_now();
         hal_core_tx_done(k, (uint16_t)ev.TxTimestamp, &sent);
     }
+}
+
+/* the frames still queued are gone (the controller was reset, or they were cancelled): each is told to the core, which sends an
+ * F7 again and faults on a lost 0x92 (fw_tx_lost). Returns how many */
+static int lose_queued(int k) {
+    hbus *b = &g_can[k];
+    drain_events(k); /* the ones that did leave first */
+    fw_frame lost[TXQ];
+    int n = b->txq_n;
+    for (int i = 0; i < n; i++) lost[i] = b->txq[i];
+    b->txq_n = 0; /* (before the report: a frame the core sends again is queued into the now empty record) */
+    for (int i = 0; i < n; i++) hal_core_tx_lost(k, &lost[i]);
+    return n;
+}
+
+void HAL_FDCAN_TxEventFifoCallback(FDCAN_HandleTypeDef *h, uint32_t its) {
+    if (its & FDCAN_IT_TX_EVT_FIFO_NEW_DATA) drain_events(bus_of(h));
 }
 
 void HAL_FDCAN_ErrorStatusCallback(FDCAN_HandleTypeDef *h, uint32_t its) {
@@ -59,9 +77,9 @@ void HAL_FDCAN_ErrorStatusCallback(FDCAN_HandleTypeDef *h, uint32_t its) {
     }
     if (its & FDCAN_IT_BUS_OFF) {
         b->bus_offs++;
-        b->txq_n = 0; /* the controller's reset takes what was queued */
+        hal_core_bus_off(k); /* the core is quiet on this bus first: a frame it must send again waits for the recovery (fw_ctl.c) */
+        lose_queued(k);      /* the controller's reset takes what was queued */
         CLEAR_BIT(h->Instance->CCCR, FDCAN_CCCR_INIT); /* recovery starts */
-        hal_core_bus_off(k);
     }
 }
 
@@ -89,11 +107,11 @@ void hal_can_watch(double now) {
         hbus *b = &g_can[k];
         if (b->txq_n > 0 && now - b->since > BOARD_TX_STUCK_S) {
             HAL_FDCAN_AbortTxRequest(&b->h, FDCAN_TX_BUFFER0 | FDCAN_TX_BUFFER1 | FDCAN_TX_BUFFER2);
-            b->txq_n = 0;
+            int n = lose_queued(k);
             char line[48];
             fw_log_error(line, sizeof line, "a CAN frame stuck 20 ms in the TX FIFO: cancelled");
             say(line);
-            hal_core_tx_cancelled(k);
+            for (int i = 0; i < n; i++) hal_core_tx_cancelled(k); /* (each of the cancelled frames leaves the core's wire book) */
         }
     }
     if (now < next_s) return;

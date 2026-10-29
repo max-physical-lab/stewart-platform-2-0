@@ -44,16 +44,17 @@ static void cleared(fw_t *f, unsigned which, double until) {
         fw_at(f, f->now + FW_RECHECK, TS_CLEARED, which, until);
         return;
     }
-    unsigned unknown = 0, bad = 0;
+    unsigned unknown = 0, bad = 0, nopos = 0, stale = fw_stale_legs(f);
     for (int i = 0; i < FW_N; i++) {
         if (!(which >> i & 1)) continue;
         if (f->leg[i].k_en <= f->leg[i].since) unknown |= 1u << i; /* silent since: not judged on an old read */
         else if (!f->leg[i].enabled) bad |= 1u << i;
+        else if (f->clear_to != FW_OFF && (stale >> i & 1)) nopos |= 1u << i; /* a resync zeroes at the position read: that read is not old */
     }
     for (int i = 0; i < FW_N; i++) {
         if (!(which >> i & 1)) continue;
         fw_leg *l = &f->leg[i];
-        if (unknown >> i & 1) {
+        if ((unknown | nopos) >> i & 1) {
             l->drive = DV_OFF; /* not driven (no 0x92 on an old read); re-enabled, it holds where it is */
         } else if (bad >> i & 1) {
             l->drive = l->tripped ? DV_TRIPPED : DV_OFF;
@@ -67,7 +68,7 @@ static void cleared(fw_t *f, unsigned which, double until) {
             l->drive = DV_ON;
         }
     }
-    if (bad || unknown || f->relapse) {
+    if (bad || unknown || nopos || f->relapse) {
         char m[96], l[24];
         if (bad) {
             fw_legs_str(l, sizeof l, bad);
@@ -79,7 +80,12 @@ static void cleared(fw_t *f, unsigned which, double until) {
             snprintf(m, sizeof m, "legs %s: no 0x3A after 0x3D", l);
             fw_say(f, m);
         }
-        f->trip_only = f->trip_only && !(bad || unknown);
+        if (nopos) {
+            fw_legs_str(l, sizeof l, nopos);
+            snprintf(m, sizeof m, "legs %s: no fresh position after 0x3D (not zeroed on an old read)", l);
+            fw_say(f, m);
+        }
+        f->trip_only = f->trip_only && !(bad || unknown || nopos);
         f->state = FW_FAULT; /* a Stop meanwhile (braked) stands */
         return;
     }

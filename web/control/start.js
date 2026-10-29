@@ -4,6 +4,10 @@ import { boot } from '../shared/boot.js';
 import { makeLink } from './link.js';
 import { codeLoaded, draw, finish, startup } from './loader.js';
 
+// The model is tessellated for fabrication (1.3 M triangles; the bearings alone 0.7 M): the page draws it simplified within
+// 0.3 % of each part's extent (0.07 mm on a bearing; hwc/shared/simplify.js), a fraction of the triangles, no visible change.
+const SIMPLIFY = 0.003;
+
 // Startup (loader.js draws each stage as it goes): the host's line opens at
 // once, so its session builds while the model downloads (boot.js); the
 // panels are built on its hello, and the page is up once the first frame is drawn.
@@ -41,7 +45,7 @@ export async function start(build) {
     startup.reopen('host', why);
     draw();
   }
-  const app = await boot(document.body, null, { coalesce: true, progress: { // the windows are the readout
+  const app = await boot(document.body, null, { coalesce: true, simplify: SIMPLIFY, progress: { // the windows are the readout
     begin: tell(startup.begin), bytes: tell(startup.bytes), end: tell(startup.end) } });
   if (!hello) await new Promise((r) => early.push(r)); // the drive limits and scripts come with it
   startup.begin('ui');

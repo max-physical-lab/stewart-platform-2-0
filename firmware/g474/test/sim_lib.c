@@ -11,12 +11,13 @@ typedef struct { int bus; uint16_t id; uint8_t dlc; uint8_t d[8]; double t; } sl
 
 typedef struct { fw_t fw; sl_out *ring; int head, len, reports; uint32_t lost; } sl_fw;
 
-static void port_tx(void *ctx, int bus, const fw_frame *fr) {
+static bool port_tx(void *ctx, int bus, const fw_frame *fr) {
     sl_fw *s = ctx;
-    if (s->len == SL_RING) { s->lost++; return; }
+    if (s->len == SL_RING) { s->lost++; return false; }
     sl_out *o = &s->ring[(s->head + s->len++) % SL_RING];
     o->bus = bus; o->id = fr->id; o->dlc = fr->dlc; o->t = s->fw.now;
     memcpy(o->d, fr->d, 8);
+    return true;
 }
 
 static void port_report(void *ctx) { ((sl_fw *)ctx)->reports++; }
