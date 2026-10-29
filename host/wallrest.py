@@ -194,7 +194,9 @@ class Rest:
             if k > REST_N:
                 v = self._rR[:k, 2, 2] * self._rs[:k]
                 j = fall_onset(self._rt[:k], self._rz[:k, 2], v, REST_N, self.rest_onset)
-                if j is None and self.rest_early and self.n <= BUF and self._rest_known():  # (the first sighting still in the buffer)
+                # (the fall from the first sighting: only on a noise that is known — on the host's guess a ball held at 1 px false-left
+                # in 11 of 40 holds within 15 frames, 1 of 40 on the learned noise: docs/rally.md §4.13)
+                if j is None and self.rest_early and self.n <= BUF and self._rest_scale() != UNLEARNED:
                     j = fall_onset(self._rt[:k], self._rz[:k, 2], v, REST_N, self.rest_early, EARLY_J)
             moved = dof > 0 and chi2 > gate(dof) and self._rest_known()
         except ERRORS as e:  # (a covariance the frames could not invert: the filter takes over, traced)

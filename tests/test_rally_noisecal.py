@@ -1,10 +1,13 @@
 """The camera's noise before the 4th differences have it (docs/rally.md §4.13): the early estimate (3rd differences), the rest state that
 waits for it and re-makes its frames with it, and the fall exit that tests a drop from the first sighting."""
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
 from host.camtilt import G_MM
+from rally.svprobe import prime
 from host.wallearn import EARLY_D, EARLY_PX, Noise
 from host.wallrest import EARLY_SCALE
 from tests.test_rally_serve import flight, noisy, starts
@@ -67,13 +70,28 @@ def test_a_ball_held_at_2_px_stays_at_rest_on_the_early_noise_and_leaves_by_the_
     assert left[0] >= 5 and left[1] <= 1, left
 
 
+def test_a_ball_held_on_the_guessed_noise_is_not_left_by_the_early_fall_test(cam):
+    """The early fall test (Δχ² 5 over the first EARLY_J onsets) is for a noise that is known: on the host's 0.6 px guess a ball
+    held at 1 px left within 15 frames in 11 of 40 holds (28 %); with the test held back until the noise is learned, 1 of 40 (the
+    search over every onset, as main)."""
+    left = 0
+    for seed in range(1, 21):
+        f = flight(cam)
+        for fm in frames(cam, hold_then_drop(cam), 60, seed, 1.0):
+            f.frame(fm, np.eye(3))
+        left += not f.rest
+    assert left <= 2, left
+
+
 def test_a_fall_from_the_first_sighting_is_left_earlier_than_by_the_search_over_every_onset(cam):
-    """A serve dropped as it is first seen: the exit tests an onset in the first EARLY_J frames at a Δχ² of 5, not 30 (1 px)."""
+    """A serve dropped as it is first seen, on a learned noise (a session's later serve): the exit tests an onset in the first
+    EARLY_J frames at a Δχ² of 5, not 30 (1 px)."""
     gone = {}
     for early in (0.0, 5.0):
         out = []
         for seed in range(1, 9):
             f = flight(cam)
+            prime(SimpleNamespace(flight=f), 1.0, 1.0 * 5 / 3)
             f.rest_early = early
             for k, fm in enumerate(frames(cam, dropped_at_first_sight(cam), 40, seed, 1.0)):
                 f.frame(fm, np.eye(3))
