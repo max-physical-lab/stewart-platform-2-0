@@ -169,7 +169,7 @@ export function makeBar({ modes, onMode, onGhost, onRate, onStop, onEndLoads = (
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMore(false); });
 
   const root = el('nav', { class: 'topbar sys' },
-    sec(el('h1', {}, 'Stewart 2.0')), sim, mode, estop, tool, moreSec);
+    sec(el('h1', {}, 'Playground')), sim, mode, estop, tool, moreSec);
   document.body.append(root, pop, helpPop, more, chip);
   place();
   // the bar's bottom (it wraps on a phone): what sits under it starts there (--bar-bottom: the chip row, the paused badge)

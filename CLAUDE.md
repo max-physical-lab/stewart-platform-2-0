@@ -53,7 +53,8 @@
 | `uv run python -m twin.drawing` | 頂板 1:1 切割圖 |
 | `uv run python -m rl.fit`／`rl.fidelity`；`sh tools/lane.sh 16 uv run python -m rl.train`／`rl.evaluate`；`rl.bench` | RL（phase 3，Balance）：擬合驅動（sysid 輸入一變就拒跑）→ 訓練 → 全機成對評估；env-steps/s（[`rl.md`](docs/rl.md)） |
 
-- **預覽**：`preview_start` → `twin`（port 8710）；使用者的即時機器是 oscar 本機的 `twin`。worktree 的 session 別用 preview_start，背景跑 `uv run python -m host.server <port>`。截圖常落後一幀，等 ~1.5 s。
+- **Playground**＝使用者操作頁（`web/control.html`，網址仍是 `/control.html`）；之後一律稱 playground（使用者 2026-10-29）。**只在 felix 跑**，不吃 oscar 資源：launchd `com.stewart2.twin`，`http://100.118.39.104:8730/control.html`，服務 felix 的 `~/deploy/sp2-live`（main 的部署 worktree；`SP2_ALLOW` 放行 oscar 100.79.106.79）。更新＝在 felix 上把該 worktree 切到 origin/main、同步 `web/assets`、`uv sync --frozen`、`launchctl kickstart -k gui/$(id -u)/com.stewart2.twin`。
+- **預覽**：agent 驗證才用 `preview_start` → `twin`（port 8710，oscar 本機，驗完就停）。worktree 的 session 別用 preview_start，背景跑 `uv run python -m host.server <port>`。截圖常落後一幀，等 ~1.5 s。
 - **辨識零件**：`twin.colorize('legs/leg_0', 0.15)` + `twin.view(az, el, dist, [x,y,z])`。
 - **CAD／相機更新、新零件類型**：流程在 [workflow](docs/workflow.md#伺服器預覽cad-更新)（使用者重匯 STEP → build → space；對位不過請使用者重匯，不在程式補偏移）。
 

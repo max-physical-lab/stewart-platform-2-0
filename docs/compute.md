@@ -126,7 +126,7 @@ bash tools/cloud-batch.sh list [--running|--done]     run [--slots S] [--keep] [
 
 ## felix（2026-10-23 回歸）
 
-felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）2026-10-19 退役後於 2026-10-23 回來，是第二條 lane：與 oscar 同一支 `tools/lane.sh`（24 槽、記憶體閘），所以 RL 訓練等 lane 外的 process 也算進它的可用記憶體。即時 `twin` 的家是 felix，現在停著（運算吃緊時不佔記憶體；launchd 不動）。
+felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）2026-10-19 退役後於 2026-10-23 回來，是第二條 lane：與 oscar 同一支 `tools/lane.sh`（24 槽、記憶體閘），所以 RL 訓練等 lane 外的 process 也算進它的可用記憶體。Playground（即時 `twin`）常駐 felix（launchd `com.stewart2.twin`，port 8730；使用者 2026-10-29：只在 felix 跑，不吃 oscar）。
 
 - `sh tools/felix-run.sh [-m GB] [-i 路徑]… <n> <ref> '<指令>' [路徑…]`（`-i`：送過去的 gitignored 輸入；`tools/run.sh` 自動呼叫它）：`<ref>` 要是 oscar 上有的 commit。felix 用它的 `oscar` remote（`mainlaptop:project/stewart-platform-2-0`）依 sha 取（取不到才試 origin），建 `/tmp/sp2-run-<sha>-<pid>` worktree，在那裡跑 felix main 的 `tools/lane.sh [-m GB] <n> sh -c '<指令>'`（nice 10；工作的記憶體閘與槽都由 felix 自己的 lane 管），輸出即時串回，結束後把 `<路徑>` 複製回 oscar 的 `design/out/felix/<短 ref>/`（絕不覆蓋原處），worktree 與 ref 清掉。取消（INT/TERM）會殺 felix 上整個 process group。
 - 每次跑之前，felix main（`~/project/stewart-platform-2-0`）乾淨且在 main 就快轉到 oscar 的 main：lane.sh 會把工作交給 main checkout 的那份，這樣 felix 的 lane 隨 main 更新。
