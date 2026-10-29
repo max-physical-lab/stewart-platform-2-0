@@ -60,7 +60,8 @@
 
 ## 運算資源
 
-- **oscar 與 felix 都是滿載、記憶體閘控的 lane**（使用者 2026-10-23：兩台可 24 h 全載，只要記憶體不爆）：載入模擬堆疊的 process（含單檔 pytest）一律 `sh tools/run.sh [-m GB] [-i 輸入] [-o 輸出] <n> <指令>`（參數同 `lane.sh`；本機放得下就是 lane.sh，否則自動送到放得下的那台 [已推的 commit、乾淨樹]，兩台都滿就排在要等的 GB 較少的那台；`--dry` 只印去處；槽 = 2·(RAM−4 GB)，可用記憶體 − n/2 GB ≥ 2 GB 才放行）；`tools/lane.sh` 仍是只排本機、`tools/felix-run.sh` 仍是手動指定 felix，`sh tools/where.sh` 看兩台。即時 `twin` 的家是 felix，現在停著。
+- **重的運算一律在 felix，不吃 oscar**（使用者 2026-10-29：oscar 是使用者正在用的筆電，agent 不准讓它卡）：`tools/run.sh` 從 oscar 起預設就送 felix（felix 滿了就在 felix 排隊，不回 oscar；dirty tree 以快照 commit 送過去；計時／serving 類也送 felix），oscar 的 lane 上限 4 槽（`SP2_OSCAR_SLOTS`）且 nice 19；oscar 上只留幾秒內結束的輕檢查（git、編輯、ruff／tsc、小 node 測試）。pytest、Monte Carlo、build／assets／space、RL、韌體建置一律 `sh tools/run.sh`（`npm run test:changed` 已經如此）。要在 oscar 自己跑（使用者明說才用）：`SP2_HEAVY_HERE=1`／`SP2_PLACE=local`、解除上限 `SP2_OSCAR_UNCAPPED=1`。
+- **felix 是滿載、記憶體閘控的 lane**（使用者 2026-10-23：可 24 h 全載，只要記憶體不爆；舊文「oscar 與 felix 兩台」已被上一條取代）：載入模擬堆疊的 process（含單檔 pytest）一律 `sh tools/run.sh [-m GB] [-i 輸入] [-o 輸出] <n> <指令>`（參數同 `lane.sh`；本機放得下就是 lane.sh，否則自動送到放得下的那台 [已推的 commit、乾淨樹]，兩台都滿就排在要等的 GB 較少的那台；`--dry` 只印去處；槽 = 2·(RAM−4 GB)，可用記憶體 − n/2 GB ≥ 2 GB 才放行）；`tools/lane.sh` 仍是只排本機、`tools/felix-run.sh` 仍是手動指定 felix，`sh tools/where.sh` 看兩台。即時 `twin` 的家是 felix，現在停著。
 - **雲端預設不用**，留給正式 RL 階段（使用者 2026-10-23）：要用才設 `SP2_CLOUD=1`（lane／test:changed）或直接 `cloud-run.sh`／`cloud-batch.sh`；預算是**總花費**的手動上限（`sh tools/cloud-budget.sh` 查／`set`／`refresh`），不要預先開箱。
 - 計時：`SP2_LOCAL=1 sh tools/rtf.sh <cmd>`（等安靜機器）；小改動的速度 A/B 用 `host.perfab`，動作空間（FAST 牆、網格測試）的 A/B 與判定雜湊用 `space.wallab`。
 - **Agent 與 session 不准停／終止 lane 箱**（不跑 `cloud-up.sh --down|--terminate|--force`、不直接 aws stop/terminate）：只有閒置看門狗與 `cloud-batch run` 的收尾能停；停著的 lane 箱由 lane／batch 自動開回來，不另開新箱（細節〈箱子的生命週期〉）。
