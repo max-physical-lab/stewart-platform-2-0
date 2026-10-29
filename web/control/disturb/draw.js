@@ -102,7 +102,7 @@ export function makeLoads(v, rig, limits = {}) {
       return e.on === 'base' ? new THREE.Vector3(center[0], center[1], 0) : onTop([0, 0]);
     },
     plateNormal: () => new THREE.Vector3(0, 0, 1).applyEuler(euler()),
-    // the frame: its sim.world (the plate's true pose) and sim.disturb
+    // the frame: its base.pose (the plate's true pose) and sim.disturb
     frame(world, d, ball = null) { // ball: {pos, radius} | null, the frame's
       if (world) pose = world;
       for (const a of [...forces, base]) a.visible = false;

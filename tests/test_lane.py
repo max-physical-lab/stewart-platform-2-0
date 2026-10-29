@@ -173,10 +173,10 @@ def test_the_jobs_exit_status(tmp_path, code, want):
 
 @pytest.mark.parametrize("reserve", [None, "6", "10"])
 def test_memory_less_the_reserve_sets_the_slots(tmp_path, reserve):
-    """2·(RAM − SP2_LANE_RESERVE GB) half-GB slots (reserve 4 unless set), at least 2, no cap."""
+    """2·(RAM − SP2_LANE_RESERVE GB) half-GB slots (reserve 4 unless set), at least 2, no cap (oscar's own cap, SP2_OSCAR_SLOTS, is lifted)."""
     ram = int(subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True).stdout) // 2**30
     want = max(2 * (ram - int(reserve or 4)), 2)
-    e = {k: v for k, v in env(tmp_path, 0).items() if k != "SP2_LANE_SLOTS"} | ({"SP2_LANE_RESERVE": reserve} if reserve else {})
+    e = {k: v for k, v in env(tmp_path, 0).items() if k != "SP2_LANE_SLOTS"} | {"SP2_OSCAR_UNCAPPED": "1"} | ({"SP2_LANE_RESERVE": reserve} if reserve else {})
     r = subprocess.run(["sh", str(LANE), "99", "sh", "-c", "echo $SP2_WORKERS"], env=e, capture_output=True, text=True)
     assert r.returncode == 0 and f"lane: {want} of {want} slots" in r.stderr and r.stdout.strip() == str(want), r.stderr
 
@@ -266,3 +266,13 @@ def test_usage(tmp_path, args):
     """Bad arguments."""
     r = subprocess.run(["sh", str(LANE), *args], env=env(tmp_path, 2, "1"), capture_output=True)
     assert r.returncode == 2, r.stderr
+
+
+def test_oscar_the_laptop_in_use_has_a_small_lane(tmp_path):
+    """Heavy work lives on felix (tools/run.sh): on oscar the lane is SP2_OSCAR_SLOTS (4) at most; felix keeps all of its slots."""
+    e = {k: v for k, v in env(tmp_path, 0).items() if k != "SP2_LANE_SLOTS"}
+    for machine, want in (("oscar", 4), ("felix", None)):
+        r = subprocess.run(["sh", str(LANE), "1", "sh", "-c", "echo $SP2_WORKERS"], env=e | {"SP2_PLAT_MACHINE": machine}, capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+        slots = int(r.stderr.split("lane: ")[1].split(" of ")[1].split(" slots")[0])
+        assert (slots == want) if want else (slots > 4), (machine, r.stderr)

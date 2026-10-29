@@ -1,8 +1,9 @@
 """The one registry of the host's modes (host/live.py imports it as `MODES`).
 
-hello publishes it (host/report.py `modes: [{name, label}]`), the control page reads it (web/control/plan.js `modeNames`),
-and the live session asks it which modes go about home first (`homing`). A mode is added here and nowhere else on the host;
-the page learns it from the next hello."""
+hello publishes it (host/report.py `modes: [{name, label}]`), the control page reads the names from it (web/control/plan.js
+`modeNames`: which modes exist), and the live session asks it which modes go about home first (`homing`). A mode is added here
+and nowhere else on the host; the page learns that it exists from the next hello, but its buttons, titles and groups are the
+page's own (web/control/main.js passes bar.js its list) and its cards' layout is `PLAN` (plan.js)."""
 
 from __future__ import annotations
 

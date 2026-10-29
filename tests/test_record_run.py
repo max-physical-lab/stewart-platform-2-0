@@ -4,17 +4,20 @@ before hwc.run/1 (joints, pose) is refused."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 
 import numpy as np
 import pytest
+from aiohttp.test_utils import TestClient, TestServer
 from hwc import run as hwcrun
 from hwc.project import ConfigError
 
 from balance.plant import ASSETS
-from host import robotjson
+from host import record as record_mod, robotjson
 from host.record import run_doc, write_run
+from host.server import make_app
 
 N = 3
 
@@ -37,11 +40,20 @@ def test_q_is_the_wire_order_and_the_file_checks_clean():
     assert d["base"][0] == {"pose": [0.0] * 6} and set(d["extra"]) == {"setpoint", "setpoint_joints", "ball_pos", "ball_quat", "truth", "est"}
 
 
-def test_the_page_calls_the_robot_what_the_host_does():
-    """The replay page refuses a run whose `robot` is not the id of the robot it drew (hwc/replay/run.js): the page's
-    adapter of rig.json is told the host's id in web/shared/boot.js."""
+def test_the_page_is_told_the_robot_by_the_host():
+    """The replay page refuses a run whose `robot` is not the id of the robot it drew and warns on another robot_hash
+    (hwc/replay/run.js): both are the host's, GET /api/robot (host/server.py), the same a run and the hello carry; web/shared/boot.js
+    asks for them and names no robot itself."""
+    rig, _, d = doc()
+
+    async def go():
+        async with TestClient(TestServer(make_app())) as c:
+            r = await c.get("/api/robot")
+            return r.status, await r.json()
+    status, got = asyncio.run(go())
+    assert status == 200 and got == {"id": d["robot"], "robot_hash": d["robot_hash"]} and got["id"] == robotjson.ID
     boot = (Path(__file__).resolve().parent.parent / "web" / "shared" / "boot.js").read_text()
-    assert f"robotId: '{robotjson.ID}'" in boot
+    assert "api/robot" in boot and robotjson.ID not in boot
 
 
 def test_write_run_checks_and_old_files_are_refused(tmp_path):
@@ -54,3 +66,38 @@ def test_write_run_checks_and_old_files_are_refused(tmp_path):
     d["q"][0] = d["q"][0][:-1]
     with pytest.raises(ConfigError, match="36 joints"):
         write_run(tmp_path, d)
+
+
+def test_meta_has_no_nan_but_q_base_and_extra_stay_strict(tmp_path):
+    """A metric without a value (a rally's per_hit estimate age: NaN before the filter had an estimate) is null in meta; a NaN in
+    what is drawn is a run that diverged, and is refused."""
+    rig, q, d = doc()
+    nan = float("nan")
+    metrics = {"per_hit": [{"est": {"age": nan, "vn": 1.0}}], "inf": float("inf")}
+    d2 = run_doc(rig, name="x", label="x", t=d["t"], pose=[b["pose"] for b in d["base"]], setpoint=d["extra"]["setpoint"],
+                 q=q.tolist(), setpoint_joints=q.tolist(), ball_pos=d["extra"]["ball_pos"], ball_quat=d["extra"]["ball_quat"],
+                 truth=d["extra"]["truth"], est=d["extra"]["est"], meta={"frames": [], "metrics": metrics})
+    assert d2["meta"]["metrics"] == {"per_hit": [{"est": {"age": None, "vn": 1.0}}], "inf": None}
+    write_run(tmp_path, d2)  # strict json (no NaN) and checks clean
+    d2["q"][1][0] = nan
+    with pytest.raises(ConfigError, match="NaN"):
+        write_run(tmp_path, d2)
+
+
+def test_a_run_that_cannot_be_recorded_does_not_stop_the_others(tmp_path, monkeypatch, capsys):
+    """host.record writes the index of the runs that succeeded and names the bad one."""
+    _, _, good = doc()
+    good["meta"]["metrics"] = {"settle": 0.5}
+    docs = {"good": good, "bad": {**good, "name": "bad-run", "q": [[float("nan")] * 36] * N}}
+
+    def fake(_ball, name):
+        if name == "boom":
+            raise RuntimeError("the setpoint does not close")
+        return docs[name]
+    monkeypatch.setattr(record_mod, "record", fake)
+    failed = record_mod.record_all([["golf", "bad"], ["golf", "boom"], ["golf", "good"]], tmp_path)
+    assert failed == ["golf-bad", "golf-boom"]
+    err = capsys.readouterr().err
+    assert "golf-bad: NOT recorded" in err and "NaN" in err and "does not close" in err
+    assert [e["name"] for e in json.loads((tmp_path / "index.json").read_text())] == ["golf-flick"]
+    assert not (tmp_path / "bad-run.json").exists()

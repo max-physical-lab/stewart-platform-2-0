@@ -99,7 +99,7 @@ def test_shared_web_modules_take_no_input() -> None:
     shared = [f for f in tracked(".js") if f.startswith(("web/shared/", "web/look/"))]
     assert {"web/shared/boot.js", "web/shared/rig.js", "web/shared/ball.js", "web/shared/kin/placement.js"} <= set(shared)
     # hwc's operator/ and replay/ directories are its input-taking pages (hwc's own test_repo_rules keeps the rest clean)
-    theirs = [p for p in web.rglob("*.js") if p.name != "agent.js" and not {"control", "operator", "replay"} & set(p.relative_to(web).parts)]
+    theirs = [p for p in web.rglob("*.js") if p.name != "agent.js" and not {"operator", "replay"} & set(p.relative_to(web).parts)]
     assert {"viewer.js", "parts.js", "boot.js", "fk.js"} <= {p.name for p in theirs}
     for f, text in [(f, (ROOT / f).read_text()) for f in shared] + [(str(p), p.read_text()) for p in theirs]:
         found = takes_input(text, any_listener=False)
@@ -152,10 +152,54 @@ def test_import_detector_sees_imports() -> None:
 
 def test_no_page_runs_ik() -> None:
     """The JS IK is gone: kin/platform.js does not exist and no page names it. Pages draw the host's joint
-    vectors (sim.joints, host.targetJoints, POST /api/place); a ghost's plate is placed from the pose."""
+    vectors (the frame's q, host.targetJoints, POST /api/place); a ghost's plate is placed from the pose."""
     assert not PLATFORM.exists(), "kin/platform.js is back: pages do not run IK (host/place.py answers)"
     users = set()
     for f in tracked(".js", ".mjs", ".html"):
         if f.startswith("web/") and any(imported(f, spec) == PLATFORM for spec in IMPORT.findall((ROOT / f).read_text())):
             users.add(f)
     assert not users, f"{sorted(users)} import kin/platform.js: pages do not run IK"
+
+
+def resolve_import(importer: Path, spec: str, hwc: Path) -> Path | None:
+    """`imported`, plus the pages' importmap entry "hwc/" -> hwc's web modules (`hwc path web`); None for three and URLs."""
+    if spec.startswith(("hwc/", "/hwc/")):
+        return hwc / spec.split("hwc/", 1)[1]
+    return imported(str(importer), spec)
+
+
+def agent_page_closure(hwc: Path) -> set[Path]:
+    """Every file the agent page loads, transitively (web/index.html -> script src and ES imports, `hwc/…` through hwc's web)."""
+    seen: set[Path] = set()
+    todo = [(ROOT / "web/index.html").resolve()]
+    while todo:
+        f = todo.pop()
+        if f in seen:
+            continue
+        assert f.is_file(), f"the agent page's closure names {f}, which is not a file (a resolver gap, or a broken import)"
+        seen.add(f)
+        if f.suffix in (".js", ".mjs", ".html"):
+            todo.extend(t for spec in IMPORT.findall(f.read_text()) if (t := resolve_import(f, spec, hwc)) is not None)
+    return seen
+
+
+def input_taking_page(f: Path, hwc: Path) -> str | None:
+    """Which page's own directory a file is in: this machine's web/control, web/replay; hwc's operator/, replay/."""
+    for name, root in (("web/control", ROOT / "web/control"), ("web/replay", ROOT / "web/replay"),
+                       ("hwc operator/", hwc / "operator"), ("hwc replay/", hwc / "replay")):
+        if f.is_relative_to(root):
+            return name
+    return None
+
+
+def test_agent_page_loads_no_other_pages_module() -> None:
+    """Rule 6 by import closure: the agent page (read-only) must not reach, even through a shared module, a file of the
+    operator's or the replay page (here web/control, web/replay; hwc's operator/, replay/): takes_input only reads the files
+    it is given, this finds which files the agent page loads."""
+    hwc = hwc_web()
+    assert input_taking_page(ROOT / "web/control/x.js", hwc) == "web/control" and input_taking_page(hwc / "replay/page.js", hwc) == "hwc replay/"
+    assert input_taking_page(hwc / "operator/a.js", hwc) == "hwc operator/" and input_taking_page(hwc / "agent.js", hwc) is None
+    closure = agent_page_closure(hwc)
+    assert {hwc / "agent.js", hwc / "shared/boot.js", ROOT / "web/main.js", ROOT / "web/shared/boot.js"} <= closure
+    reached = {str(f): page for f in sorted(closure) if (page := input_taking_page(f, hwc))}
+    assert not reached, f"the agent page loads another page's modules (move the shared part out of them): {reached}"

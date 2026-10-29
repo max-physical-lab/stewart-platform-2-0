@@ -1,4 +1,4 @@
-"""The seeded session the wire golden (tests/test_wire_golden.py) and the frame-size study (tools/framesize.py) replay:
+"""The seeded session the wire golden (tests/test_wire_golden.py) replays:
 `Live(rig, seed=5)` powered, advanced 0.3 s as tests/test_page_contract.py does, 100 frames held at home (the target joints
 are drawn there: host/place.py), then a Move to a pose off home for 200 more. Deterministic but for `w` (the host's wall
 clock): the golden drops it."""

@@ -14,7 +14,7 @@ session's life are hw-console's (hwc.serve.app: `make_app(Config(...))`); this m
   stopped, it is written to disk and a restarted server goes on from it (host/snapshot.py: same code and assets only, else
   a cold build); every page sees the same machine. The commands' queue and the lease know this machine's vocabulary from
   host/policy.py;
-- /api/: the pages' geometry questions (host/inspect.py: the collision report, a joint turned alone, the heat field),
+- /api/: the robot's id and hash (the pages' boot), the pages' geometry questions (host/inspect.py: the collision report, a joint turned alone, the heat field),
   answered by space/; the joints at a pose (host/place.py: the pages run no IK, they draw from joints); the agent page's
   simulated runs (host/simulate.py: a script on the plant);
 - /runs/: the recorded runs (host/record.py writes design/out/runs/<name>.json and their list, index.json).
@@ -24,6 +24,7 @@ DNS-rebound one), an Origin of its own, and a peer on loopback or on the allow-l
 
 from __future__ import annotations
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -31,9 +32,11 @@ from pathlib import Path
 from aiohttp import web
 from hwc.serve import gzipped, qos
 from hwc.serve.access import LOCAL
-from hwc.serve.app import SHUTDOWN, Config, Hub, make_app as hwc_app
+from hwc.serve.app import Config, Hub, make_app as hwc_app, run_app
 
-from . import inspect, machsel, place, simulate, snapshot, warming
+from balance.plant import ASSETS
+
+from . import inspect, machsel, place, robotjson, simulate, snapshot, warming
 from .live import Live
 from .policy import POLICY
 
@@ -61,6 +64,13 @@ async def index(_request: web.Request) -> web.FileResponse:
     return web.FileResponse(WEB / "index.html")
 
 
+async def robot(_request: web.Request) -> web.Response:
+    """The robot's id and hash as the host reads rig.json (host/robotjson.py): what its hello and its runs carry, and what the
+    pages compare with (web/shared/boot.js: the replay page warns on a run recorded against another build)."""
+    rig = json.loads((ASSETS / "rig.json").read_text())
+    return web.json_response({"id": robotjson.ID, "robot_hash": robotjson.robot_hash(rig)})
+
+
 def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None = None,
              allow: str | None = None) -> web.Application:
     """prewarm: build the live session at startup (the server's; tests build it on their first page);
@@ -71,6 +81,7 @@ def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None =
     inspect.add_routes(app)  # /api/: the pages' geometry questions (host/inspect.py)
     place.add_routes(app)  # /api/place: the joints at a pose (host/place.py: the pages run no IK)
     simulate.add_routes(app)  # /api/simulate: the agent page's runs (host/simulate.py)
+    app.router.add_get("/api/robot", robot)  # {id, robot_hash}
     RUNS.mkdir(parents=True, exist_ok=True)
     app.router.add_static("/runs/", RUNS)
     app.router.add_get("/", index)
@@ -88,8 +99,7 @@ def main() -> None:
     from catching import offwire
     offwire.prestart()  # Catch's planner process (catching/offtick.py), started now: the first Catch would wait seconds
     print(f"serving {WEB} at http://{host}:{port}/ (control: /control.html, replay: /replay.html)", flush=True)
-    web.run_app(make_app(prewarm=True, bind=None if host in LOCAL else host, keep=snapshot.PATH),
-                host=host, port=port, print=None, shutdown_timeout=SHUTDOWN)
+    run_app(make_app(prewarm=True, bind=None if host in LOCAL else host, keep=snapshot.PATH), host=host, port=port, print=None)
 
 
 if __name__ == "__main__":

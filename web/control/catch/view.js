@@ -65,7 +65,7 @@ export function makeCatch(app, { sim, desk, feed }) {
     frame(f) {
       card.frame(f);
       const s = f.sim, h = f.host;
-      pose = f.base?.pose ?? null; // the plate as it stands: a throw's height is from it (thrown)
+      pose = f.base.pose; // the plate as it stands: a throw's height is from it (thrown)
       if (!s || !world) { seen = null; return; }
       if (s.kind !== kind || f.t < simT) { kind = s.kind; radius = s.radius; reset(); } // a new plant: no drop to follow
       simT = f.t;

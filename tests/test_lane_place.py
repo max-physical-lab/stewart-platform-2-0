@@ -41,7 +41,7 @@ case "$*" in *--room*) cat {tmp}/remote-room ;; esac
         self.set_avail(FITS)
         self.set_remote(1, 0)  # the other Mac has room unless a test says otherwise
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("SP2_")} | {
-            "PATH": f"{tmp}/bin:{os.environ['PATH']}", "SP2_PLAT_MACHINE": me, "SP2_LANE_MAIN": "1", "SP2_LANE_DIR": str(tmp / "lane"),
+            "PATH": f"{tmp}/bin:{os.environ['PATH']}", "SP2_PLAT_MACHINE": me, "SP2_HEAVY_HERE": "1", "SP2_LANE_MAIN": "1", "SP2_LANE_DIR": str(tmp / "lane"),
             "SP2_LANE_OLD": str(tmp / "old"), "SP2_LANE_LEGACY": str(tmp / "heavy.lock"), "SP2_LANE_SLOTS": "8", "SP2_PLAT_AVAIL_FILE": str(tmp / "avail"),
             "SP2_PLAT_SWAPPING": "0", "SP2_PLAT_SWAPUSED_MB": "0", "SP2_PLAT_RSS_FILE": str(tmp / "rss"), "SP2_LANE_RAMP_S": "0", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
             "GIT_COMMITTER_EMAIL": "t@t"}
@@ -175,12 +175,13 @@ def test_it_ships_only_what_the_other_mac_can_have(tmp_path):
     assert place(b.run(*dry)) == "felix"
     assert "does not exist here" in b.run("--dry", "-i", "design/out/nope.json", "-m", "0.5", "2", "true").stdout
     (b.repo / "a.txt").write_text("changed\n")
-    r = b.run(*dry)
+    assert place(b.run(*dry)) == "felix"  # from oscar a dirty tree goes as a snapshot commit (below)
+    r = b.run(*dry, SP2_PLAT_MACHINE="felix")  # from felix the other Mac gets the commit, not the files
     assert place(r) == "here" and "uncommitted changes" in r.stdout
     b.git("commit", "-q", "-am", "local only")  # not pushed
     assert place(b.run(*dry)) == "felix"
     assert "is on no remote" in b.run(*dry, SP2_PLAT_MACHINE="felix").stdout
-    assert len(b.ssh_calls()) == 2  # the two answers that went to the other Mac; the refusals asked no one
+    assert len(b.ssh_calls()) == 3  # the answers that went to the other Mac (felix's own placement asks oscar's room too); the refusals asked no one
 
 
 def test_from_felix_the_other_mac_is_oscar(tmp_path):
@@ -232,7 +233,8 @@ def test_a_forced_place_skips_the_reading(tmp_path):
     r = b.run("-m", "0.5", "2", "true", SP2_PLACE="felix")  # here has plenty of room: forced anyway
     assert r.returncode == 0 and b.stub_args()[0] == "REMOTE=felix" and b.ssh_calls() == []
     (b.repo / "a.txt").write_text("changed\n")
-    assert b.run("-m", "0.5", "2", "true", SP2_PLACE="felix").returncode == 69
+    assert b.run("-m", "0.5", "2", "true", SP2_PLACE="felix").returncode == 0  # a dirty tree from oscar: a snapshot commit
+    assert b.run("-m", "0.5", "2", "true", SP2_PLACE="oscar", SP2_PLAT_MACHINE="felix").returncode == 69  # from felix it cannot be sent
     assert b.run("-m", "0.5", "2", "true", SP2_PLACE="oscar", SP2_PLAT_MACHINE="oscar").returncode == 0  # the Mac it is on: the lane here
 
 
@@ -268,3 +270,30 @@ def test_felix_run_goes_to_the_mac_named_and_ships_nothing_missing(tmp_path):
     assert r.returncode == 69 and calls and all(OSCAR in c for c in calls), calls
     assert not any("fetch -q oscar main" in c for c in calls) and any("fetch -q origin" in c for c in calls)  # oscar's main is a person's: never touched
     assert felix_run(b, "2", "HEAD", "true", SP2_REMOTE="nowhere").returncode == 2
+
+
+def test_from_oscar_heavy_work_goes_to_felix_even_when_it_fits_here(tmp_path):
+    """User 2026-10-29: oscar is the laptop in use. Without SP2_HEAVY_HERE every job goes to felix (queued there when full), pinned ones too."""
+    b = Box(tmp_path)
+    for k in ("SP2_HEAVY_HERE",):
+        b.env.pop(k)
+    r = b.run("--dry", "-m", "0.5", "2", "true")
+    assert place(r) == "felix" and b.ssh_calls() == [], r.stderr  # fits here, still felix; no room reading asked first
+    assert place(b.run("--dry", "2", "uv", "run", "pytest", "-m", "timing", "tests/x.py")) == "felix"  # timing and serving jobs too
+    assert place(b.run("--dry", "-m", "0.5", "2", "true", SP2_HEAVY_HERE="1")) == "here"  # the explicit opt-out
+    assert place(b.run("--dry", "-m", "0.5", "2", "true", SP2_PLAT_MACHINE="felix")) == "here"  # felix runs its own jobs
+    r = b.run("-m", "0.5", "2", "sh", "-c", "echo hi")
+    assert r.returncode == 0 and b.stub_args()[0] == "REMOTE=felix", r.stderr
+
+
+def test_a_dirty_tree_is_shipped_as_a_snapshot_commit_and_the_ref_is_removed(tmp_path):
+    b = Box(tmp_path)
+    b.env.pop("SP2_HEAVY_HERE")
+    (b.repo / "wip.py").write_text("x = 1\n")  # untracked
+    r = b.run("-m", "0.5", "2", "true")
+    assert r.returncode == 0, r.stderr
+    ref = next(a for a in b.stub_args() if a.startswith("ARG:") and len(a) == 44)[4:]  # the 40-hex snapshot sha, not HEAD
+    out = lambda *a: subprocess.run(["git", *a], cwd=b.repo, env=b.env, capture_output=True, text=True).stdout  # noqa: E731
+    assert ref != out("rev-parse", "HEAD").strip()
+    assert out("show", f"{ref}:wip.py") == "x = 1\n"
+    assert out("for-each-ref", "refs/sp2") == ""  # deleted with the run

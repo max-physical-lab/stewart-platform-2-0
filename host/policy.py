@@ -57,8 +57,8 @@ def admit(live, msg, page) -> bool | str:
     if kind not in KINDS:
         live._out({"type": "refused", "to": page, "re": kind, "message": f"unknown command {kind!r}"})
         return False
-    gate = live.gate
-    if kind == "sim" and act == "pause":
+    gate, key = live.gate, POLICY.key(msg)  # (type, action): the action only for the types POLICY says have one
+    if key in POLICY.pausing:
         if not isinstance(msg.get("on"), bool):
             live._out({"type": "refused", "to": page, "re": "sim", "action": act, "message": "pause: on is true or false"})
         else:
@@ -67,8 +67,8 @@ def admit(live, msg, page) -> bool | str:
             gate.pause(msg["on"])
             return ACTED
         return False
-    if gate.paused and (kind, act if kind in ("sim", "power") else None) not in TAKEN:
-        live._out({"type": "refused", "to": page, "re": kind, **({"action": act} if kind == "sim" else {}),
+    if gate.paused and key not in TAKEN:
+        live._out({"type": "refused", "to": page, "re": kind, **({"action": act} if kind in POLICY.refusal_action else {}),
                    "message": "the simulation is paused: Resume first"})
         return False
     return True

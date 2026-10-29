@@ -188,7 +188,7 @@ def test_jobs_shipping_the_same_new_assets_upload_them_once(tmp_path):
 
 def _fake_main(tmp_path, body):
     """A HOME whose main checkout's tools/lane.sh is `body` plus a copy of the real plat.sh."""
-    tools = tmp_path / "mainhome" / "project" / "stewart-platform-2-0" / "tools"
+    tools = tmp_path / "mainhome" / "project" / "max-physical-lab" / "stewart-platform-2-0" / "tools"
     tools.mkdir(parents=True)
     (tools / "lane.sh").write_text(body)
     return tmp_path / "mainhome", tools
