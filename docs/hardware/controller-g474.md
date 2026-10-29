@@ -136,7 +136,16 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 | 單顆無回應 | 未回請求 150 ms 逾時 ×3 | 視為 fault：其他腿保持；那顆有 0x98，300 ms 後自己停 |
 | 匯流排 bus-off | `PSR.BO` | §4 的恢復程序；如果是馬達端 bus-off → 該顆斷電重上 → 只對該顆重跑開機步驟 2–4（不必重開主控，A4 的根因是座標在主控、已由步驟 3 解決） |
 | 主控當機 | — | 六顆都有 0x98，300 ms 內硬停並保持致能 |
-| 主控非冷開機重啟（IWDG／軟體／低功耗／NRST） | **開機時對每顆讀 `0x3A`（任何寫入之前）**；RCC_CSR 只進 console 日誌，不作判斷（驅動器的電不隨 MCU 重啟，每種重啟都可能留下致能中的馬達） | 任一顆回致能 ⇒ 該顆被「接管」：不寫任何設定、**不 `0x92`**，只重下 `0x98`、讀 `0x31`，之後用慢速 F5（`FW_ADOPT_RPM`／`FW_ADOPT_ACC`）停在讀到的位置；其餘腿照常開機；全部做完進 **fault**（`legs [i]: enabled at power-up…`），不是 off。接管腿的 `q` 是相對上電姿勢的相對值，STATUS `qok` 該位元為 0（不是曲柄角）；`qok` 未滿時 Enable 一律拒絕。看門狗 50 ms，只有 TIM2 ISR 的心跳前進時主迴圈才餵（ISR 或主迴圈任一卡死都會重啟） |
+| 主控非冷開機重啟（IWDG／軟體／低功耗／NRST） | **開機時對每顆讀 `0x3A`（任何寫入之前）**；RCC_CSR 只進 console 日誌，不作判斷（驅動器的電不隨 MCU 重啟，每種重啟都可能留下致能中的馬達） | 任一顆回致能 ⇒ 該顆被「接管」：不寫任何設定、**不 `0x92`**，只重下 `0x98`、讀 `0x31`，**讀到位置之後才**開始用慢速 F5（`FW_ADOPT_RPM`／`FW_ADOPT_ACC`）停在那個位置（讀到之前它只靠自己的 0x98 停著：不送任何 F5，否則會被送回它舊的零點）；其餘腿照常開機；全部做完進 **fault**（`legs [i]: enabled at power-up…`），不是 off。接管腿的 `q` 是相對上電姿勢的相對值，STATUS `qok` 該位元為 0（不是曲柄角），**STATUS 對該腿的 `q`、`t` 報 NaN（無姿態，不報相對值）**；`qok` 未滿時 Enable（從 off 與 stopped）一律拒絕且不送任何幀，ON 中遇到 `qok` 未滿（不可能經 Enable 到達）的 TARGET 是 fault（保持目標）。看門狗 50 ms，只有 TIM2 ISR 的心跳前進時主迴圈才餵（ISR 或主迴圈任一卡死都會重啟） |
+
+**接管之後（`qok` 未滿的機器；`fw_stop`／`fw_reboot`，測試 `ut_stop.c`、`ut_reboot.c`、`test_g474c_safety.py`）**：
+- 接管腿的曲柄角在韌體裡是**不可知**的（驅動器的座標原點是舊韌體最後一次 `0x92` 的姿勢，已隨 RAM 消失；`0x35` 只給單圈）。所以沒有「韌體自己慢慢降下來」這條路：下降要有絕對參考，那是 wire 上沒有的訊息。可走的路是：**Stop**（F7 煞停並保持）→ 人工托住／放下 → **Release 要問兩次**（見下）→ **reboot** 逐腿 → Enable。
+- **Stop**：booting 中有驅動器在跑（接管腿）也收；送給每一顆「是或可能致能」的腿（`DV_ON` 或接管）；它的 bus 當下收不下（bus-off 恢復的 53 ms、TX FIFO 滿）就排在核心的控制幀佇列等（`fw_ctl.c`：0x92／F3／F7／0x3D 一律不丟，每條 bus 內依序，F5 不超車同一顆待送的控制幀），STATUS 文字寫 `stop: F7 not yet on the wire for legs [..]` 直到真的送出；bus-off／取消時 FIFO 裡的 F7 由核心重送、0x92 遺失是 fault（`fw_tx_lost`）。fault 時佇列裡還沒送的 F3 1 一律丟掉（fault 之後什麼都不會自己致能）。
+- **Release**：有任何一腿 `qok` = 0（平台可能還架在上面）時，第一個 Release 被拒（ok=0，理由寫明高度未知、會落下），**`FW_RELEASE_CONFIRM`（10 s）內同一個指令再來一次才執行**；wire 沒有 force 旗標，也不從單一幀猜。boot 失敗（沒有原點）的 fault 仍拒絕 Release（先 reboot 那些腿或重新上電）。
+- **沒有位置就沒有 F5**：接管腿的 `target` = NaN、`drive` 到 `0x31` 回覆才是 ON；`fw_f5_all`／`fw_stream` 一律略過無目標的腿（不送 counts = 0），腿在 `0x3A` 之後失聲只會走到 boot 逾時 fault，一幀 F5 都不送（`ut_stop.c` `an_adopted_leg_that_goes_silent_after_0x3a_gets_no_f5_ever`）。
+- 主控台：`power reboot <leg 0-5>`（`host/realsession.py`）。
+- **reboot**（POWER action 5 + 腿號）：只在 off／fault；該腿必須失能（drive 非 ON、0x3A = 0）且 `qok` = 0（接管後放開的腿，或 boot 失敗的腿；已知的曲柄角不會被再從降落位取一次）；只對那一顆重跑 boot（0x3A → 設定 → 0x35 原點 → 0x92），不送任何幀給別的驅動器，其他腿的慢速 F5 照常；回覆 ok=1 只表示「開始」，證明是該腿的 `qok` 位元在 STATUS 升起、`ack` 是它的 seq。和上電一樣，它假設這條腿**坐在降落位**（原點 = 殘差 + CONFIG 的圈數）。重跑中任何 fault 停掉它（同 boot）；找到它又致能（0x3A = 1）→ 重新接管並進 fault。
+- **讀數新鮮度**（`FW_READ_FRESH` 0.1 s，hardened）：Enable（含從 stopped 恢復）、Release／Enable 的「已靜止」判斷、Clear 後的 `0x92` 重同步都只用 0.1 s 內的位置讀數，否則拒絕並指名腿；**fault 的保持目標對有新讀數的腿用讀數、對不再回答的腿保留它手上的指令**（不是舊讀數）。沉默的腿 3×150 ms 後 fault（STATUS 文字），回來說話也不會自己 enable／release／resume。
 
 ## 7. 接線檢查（上電前）
 
@@ -174,13 +183,18 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 | 13 | 腿↔位址、符號、圈數（`host/calib.py`） | 用 `host/calib.py` 流程，逐腿小動，確認 q 的正方向與 CAD |
 | 14 | 讀取 100 Hz ＋ F5 的匯流排負載 | 分析儀量匯流排忙碌度，對 §3 的預算 |
 | 15 | 看門狗與主迴圈 | 確認 `heartbeat` 前進才餵；除錯暫停時 `__HAL_DBGMCU_FREEZE_IWDG` 有效 |
+| 16 | CAN 幀長（HAL 的 `DataLength` 是原始 DLC 碼 0–8，`hal_can.c` 有 `_Static_assert`；主機端只驗過語法） | 分析儀量一顆 8 位元組的 F5 與一顆 2 位元組的 `0x3A`；回覆全被核心收下（`bad_crc` 為 0，`stray` 為 0） |
+| 17 | TX FIFO 深度 3 vs 控制幀突發（Enable 每條 bus 6 幀） | 分析儀看 0x92→F3 1→F5 的順序；`S` 行 `tx_failed` 非零時，控制幀仍全數送出（核心佇列），F5 少一個 tick 無妨 |
+| 18 | bus-off 時 FIFO 裡的控制幀 | 短接 CANH-CANL 時下 Stop：恢復後 F7 送出、STATUS 的 `stop: F7 not yet on the wire` 消失；FIFO 裡的 0x92 遺失 ⇒ fault |
+| 19 | 接管與 reboot（§6「接管之後」） | 故意讓 G474 在 on 時重啟：開機 fault、各腿慢速 F5 停在原處（不跳）、Stop 煞停、Release 問兩次、逐腿 reboot（平台坐在降落位）、`qok` 全滿後 Enable |
 
 **線上行為契約**（格式正本是 [`host/wire.py`](../../host/wire.py)，韌體與它逐位元組互比；USART2 另有文字 console：`A`／`X`／`S`／`E` 行，格式同 can-bridge）：
 - CONFIG（腿↔位址、方向、圈數）沒收到前不開機：核心不輪詢、不致能；開機原點用 CONFIG 的圈數。**只在 booting 或 off 接受（REPLY ok=1），其他狀態一律 ok=0**（含相同的內容）：通電時絕不重新對應。booting 中收到不同內容就重頭開機。
 - STATUS 固定 800 Hz（F5 timer 的每一 tick），任何狀態、任何 F5 檔位都一樣（USB 忙時丟 STATUS，不丟 REPLY）；檔位只管 CAN 上的 F5。
-- PC 靜默 250 ms（on 時）→ fault：各腿保持最後目標（0x98 心跳照送），**絕不 release、絕不自動 enable**；主機的 stop（F7 煞停並保持）在 on／enabling／fault／clearing 收，在 off／booting／stopped 拒絕（沒有在動的東西）。
+- PC 靜默 250 ms（on 時）→ fault：各腿保持最後目標（0x98 心跳照送），**絕不 release、絕不自動 enable**；主機的 stop（F7 煞停並保持）在 on／enabling／fault／clearing 與「booting 且有驅動器被接管」收，在 off／booting／stopped 拒絕（沒有在動的東西）。stopped 與 clearing 沒有 F5 心跳（同 Python 模型）：那幾顆靠自己的 0x98 硬停並保持致能。
 - CRC-16/CCITT-FALSE（poly 0x1021、init 0xFFFF、check 0x29B1）：C 與 Python 各驗 `"123456789"`。COBS 用標準形（254 個非零位元組 ＝ 0xFF ＋ 那 254 個，後面不跟 0x01）；解碼兩種都收。
-- STATUS 固定尾巴 `<6q6f6BHH` 之後是文字：`tgt`（已套用的 TARGET 幀數，mod 65536；壞幀不算）與 `ack`（最後處理的 POWER/CONFIG 的 seq，被拒也算）。
+- STATUS 固定尾巴 `<6q6f6BHHB` 之後是文字：`tgt`（**收下的** TARGET 幀數，mod 65536：ON 中是進了軌跡的；不在 ON 的狀態忽略主機但仍算（主機的聾子檢查每個狀態都跑）；晚到／重播／NaN／出包絡／qok 不全的不算，各有計數 `usb_late`／`usb_rejected`，console 每 256 筆一行 `E TARGET …`）、`ack`（最後處理的 POWER/CONFIG 的 seq，被拒也算）、`qok`（腿的 q 是不是曲柄角；不是的腿 q、t 報 NaN）。
+- **TARGET 的入場**（`fw_admit.c`，hardened）：順序（tag 必須大於上一個，晚到或重播的丟掉、**不餵 250 ms 看門狗**）、有限（NaN／Inf 是 fault）、在包絡內（每條曲柄的認證範圍 `FW_Q_*`＝`web/assets/motion_space.json` 的 `crank`，奇數腿鏡像；出界是 fault，保持目標）、限速（超過主機自己認證的馬達轉速 `FW_SLEW` 的步被削到它並計 `usb_slewed`，不是 fault；Enable 後第一幀從平台現在的姿勢走過去）；播放外插（最多 25 ms）的結果也夾在包絡內；F5 的 24 位元欄位送不下的值是 fault，不送截斷值；兩個播放幀間距小於 `FW_PLAY_DT` 時斜率以下限計。
 - 金標準幀 `tests/fixtures/wire_frames.json` 是唯一來源：`firmware/g474/test/vectors.h` 由它產生（`uv run python -m tests.g474c.vectors`，`test_g474c_wire.py` 比對），C 單元測試與 pytest 都對它跑。
 
 **與 Python 模型的已知差異**：Python 沒有 CONFIG 圈數與非冷開機；`fw_log` 的 64 位元十進位自己寫（newlib-nano 無 `%lld`）；`wire.py` 檔頭說 CONFIG 的 crc32 取 18 位元組，實際是 `seq` 之後的 24 位元組（`<6B6b6h`），兩端（Python 與 C）都用 24。

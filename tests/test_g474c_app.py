@@ -157,6 +157,8 @@ def test_a_drive_found_enabled_is_held_not_written_or_zeroed_and_the_boot_ends_i
     st = ad.status(w.p.t)
     assert ad.state == "fault" and "legs [1]: enabled at power-up" in st["fault"] and ad.count(12) == 63
     assert heard(ad).qok == 0x3F & ~(1 << 1)  # leg 1's q is relative to the power-up pose: not a crank angle
+    s = heard(ad).status
+    assert np.isnan(s.q[1]) and np.isnan(s.t[1]) and np.isfinite(np.delete(s.q, 1)).all()  # and the wire says so: no pose, not a number
     sent = [(a, c) for _, a, c in w.sent if a == LEGMAP[1]]
     assert cast(SettingsWorld, w).writes[1] == 0 and not {0x92, 0x8C, 0x82, 0x83, 0x95, 0x4A} & {c for _, c in sent}  # nothing written to it
     f5 = [e for e in w.log if e[1] == 1 and e[2] == "f5"]
@@ -164,7 +166,10 @@ def test_a_drive_found_enabled_is_held_not_written_or_zeroed_and_the_boot_ends_i
     assert abs(f5[-1][3] - w.p.theta[1]) < 0.01  # where it stands
     assert not any(e[1] != 1 for e in w.log if e[2] == "f5")  # the others (disabled) are not sent F5
     assert not ad.power(w.p.t, 0)  # Enable: refused in fault
-    assert ad.power(w.p.t, 1)  # Release: disables
+    assert not ad.power(w.p.t, 1) and "unknown height" in ad.err  # Release: the platform may be standing up: asked twice
+    go(w, 0.2)
+    assert w.p.drives[1].enabled and ad.state == "fault"  # nothing let go by the first
+    assert ad.power(w.p.t, 1)  # the second confirms: disables
     go(w, 1.0)
     assert ad.state == "off" and not w.p.drives[1].enabled
     assert not ad.power(w.p.t, 0) and "have no crank angle" in ad.err  # and still no Enable: leg 1 has no q

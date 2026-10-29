@@ -143,7 +143,7 @@ class RealMachine(Supervisor):
         assert msg is not None
         if action == "enable" and msg.qok != wire.QOK_ALL:
             raise ValueError(f"enable: legs {msg.bad_legs} have no valid position after a reset (STATUS.qok {msg.qok:#04x}): "
-                             "the platform's pose is unknown; reboot those drives or adopt the pose first")
+                             "the platform's pose is unknown; Stop, support it, Release, then `power reboot <leg>` for each of those legs")
         if action == "reboot" and msg.status.state not in ("off", "fault"):
             raise ValueError(f"reboot: not while {msg.status.state} (off or fault only)")
         self._command(action, leg)

@@ -107,13 +107,18 @@ class Session:
             self.clock.sleep(0.01)
         return False
 
-    def power(self, action: str, force: bool = False) -> None:
+    def power(self, action: str, force: bool = False, leg: int | None = None) -> None:
         h = self.host
         if action == "enable" and h.lost:
             raise ValueError(f"not while the pose is unknown: {h.lost}")
         if action == "release" and not force:
             self._release_guard()
-        self.machine.power(action)
+        if action == "reboot":
+            if leg is None:
+                raise ValueError("power reboot needs a leg 0-5")
+            self.machine.power(action, leg)
+        else:
+            self.machine.power(action)
         if action in ("release", "stop", "clear"):
             self.mode = "hold"
 
@@ -204,7 +209,7 @@ class Session:
 
 
 def console(s: Session) -> None:
-    print("commands: status | power enable|release|stop|clear [force] | mode hold|balance | wait <state> | quit", flush=True)
+    print("commands: status | power enable|release|stop|clear [force] | power reboot <leg 0-5> | mode hold|balance | wait <state> | quit", flush=True)
     for line in sys.stdin:
         words = line.split()
         if not words:
@@ -214,6 +219,9 @@ def console(s: Session) -> None:
                 break
             elif words[0] == "status":
                 print(json.dumps(s.report()), flush=True)
+            elif words[0] == "power" and len(words) == 3 and words[1] == "reboot":
+                s.power("reboot", leg=int(words[2]))
+                print(f"reboot {words[2]}: sent", flush=True)
             elif words[0] == "power" and len(words) >= 2:
                 s.power(words[1], force="force" in words[2:])
                 print(f"{words[1]}: sent", flush=True)
