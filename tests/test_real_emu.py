@@ -108,7 +108,8 @@ def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_
     assert st.state == "fault" and st.fault and "link lost" in st.fault
     s.clock.sleep(0.05)
     assert s.host.power == "fault"  # the host follows the encoders, no longer driving
-    assert [e["kind"] for e in s.log.events() if e["kind"] in ("lost", "stop")][:2] == ["lost", "stop"]
+    seq = [e["kind"] for e in s.log.events() if e["kind"] in ("lost", "stop")]  # (the first stop is the connect's: found on)
+    assert seq[seq.index("lost"):][:2] == ["lost", "stop"]
     trace.append(("lost", s.clock.now(), _pose(s).round(3).tolist()))
     os.kill(emu.pid, signal.SIGUSR1)  # it comes back
     assert s.wait("stopped", 30), s.status()
