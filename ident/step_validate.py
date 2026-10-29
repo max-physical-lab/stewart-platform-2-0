@@ -61,7 +61,7 @@ def analyse_validate(ctx: Ctx) -> Outcome:
         from .calfile import NeedsData
         raise NeedsData("validate fits its refit machine from the servo and latency steps: run them (passing) first")
     est = {"kp": sv["kp"], "kv": sv["kv"], "td": sv["td"], "j0": sv["j0"], "tau": lat["tau"]}
-    cal = Cal(np.asarray(ctx.cal.get("homing_offsets")), np.asarray(ctx.cal.get("zero_cov")), ctx.cal.get("level", {}).get("holds", 0))
+    cal = Cal(np.asarray(ctx.cal.get("zero")), np.asarray(ctx.cal.get("zero_cov")), ctx.cal.get("level", {}).get("holds", 0))
     d.put_cal(cal)  # (the dossier's cal.json: what the host trimmed by)
     w = replace(ap.world(), seed=1)
     jobs = [("tap2", "tap2", w, None)] + [("script", n, w, None) for n in SCRIPTS] + [("balance", n, w, None) for n in BALANCE]

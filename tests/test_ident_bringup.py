@@ -99,7 +99,7 @@ def test_the_leg_table_comes_back_from_a_wired_machine_and_waits_for_the_users_s
         px[a] = [pixels(p, cam) + rng.normal(0, 0.03, (5, 2)) for p in poses]
     np.savez_compressed(c.path("legmap.npz"), px=px, step_deg=STEP_DEG)
     o = analyse_legmap(c)
-    assert o.ok and o.sections["can_map"] == perm.tolist() and o.sections["direction"] == sign.tolist()
+    assert o.ok and o.sections["leg_map"]["leg_of_address"] == perm.tolist() and o.sections["leg_map"]["sign_of_address"] == sign.tolist()
     assert not o.sections["leg_map"]["confirmed"] and any(k.warn and "sign-off" in k.name for k in o.checks)
     assert any("USER" in n for n in o.next)
     c.opts["confirm"] = True
@@ -130,7 +130,7 @@ def test_h7_stops_a_camera_slower_than_30_ms_and_does_not_tune_around_it(tau, ex
 def make_applied(tmp_path, upto: str | None = "level-final") -> Applied:
     """A file whose steps up to `upto` passed in the run's order, with the sections of the ones that fit something."""
     f = CalFile(tmp_path / "a.json", "sim")
-    sec = {"level": {"homing_offsets": [0.01] * 6, "zero_cov": np.eye(6).tolist()},
+    sec = {"level": {"zero": [0.01] * 6, "zero_cov": np.eye(6).tolist()},
            "camera": {"camera": {"delta": [1.0, 0, 0, 0, 0.5, 0, 0.001, 2.0, -1.0], "noise_px": 0.4}},
            "servo": {"servo": {"kp": 100.0, "kv": 2.0, "td": 0.004, "j0": 3e-5}},
            "latency": {"latency": {"tau": 0.024, "tau_use": 0.023}}}
@@ -200,7 +200,7 @@ def test_level_reads_holds_and_gates_on_what_they_leave(tmp_path, rig_json):
                             est_pos=np.zeros((len(t), 2)), est_vel=np.zeros((len(t), 2)), trim=np.zeros(6))
     o = analyse_level(c, "level")
     assert o.ok, [x for x in o.checks if not x.ok]
-    assert np.degrees(np.abs(np.array(o.sections["homing_offsets"]) - z)).max() < 0.5
+    assert np.degrees(np.abs(np.array(o.sections["zero"]) - z)).max() < 0.5
     np.savez_compressed(c.path("hold_coarse_3.npz"), t=t, cmd=np.zeros((len(t), 6)), est_pos=np.tile([40.0, 0], (len(t), 1)) * (t[:, None] / 3),
                         est_vel=np.full((len(t), 2), 80.0), trim=np.zeros(6))  # a ball that was not held
     bad = analyse_level(c, "level")

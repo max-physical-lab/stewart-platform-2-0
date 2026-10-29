@@ -67,8 +67,8 @@ class Ctx:
 
     @property
     def zero(self) -> np.ndarray | None:
-        """The host's trim so far (homing_offsets from level), or None before any."""
-        z = self.cal.get("homing_offsets")
+        """The host's trim so far (`zero` from level), or None before any."""
+        z = self.cal.get("zero")
         return None if z is None else np.asarray(z, float)
 
     @property

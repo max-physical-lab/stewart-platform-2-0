@@ -73,7 +73,7 @@ def analyse_level(ctx: Ctx, step: str) -> Outcome:
     o.check("zero error plausible (largest, deg)", float(np.degrees(np.abs(z)).max()), "<= 3.4 (2 sigma of the prior)",
             bool(np.degrees(np.abs(z)).max() <= 3.4), warn=True)
     o.values = {**c, "zero_deg": np.degrees(z).tolist(), "sd_deg": sd.tolist(), "holds": held}
-    o.sections = {"homing_offsets": z.tolist(), "zero_cov": cov.tolist(), "level": {"pass": t, "holds": held, **c, "dead_band_deg": level.FLOOR}}
+    o.sections = {"zero": z.tolist(), "zero_cov": cov.tolist(), "level": {"pass": t, "holds": held, **c, "dead_band_deg": level.FLOOR}}
     o.next = (["Next: servo. Dry runs first (scale 0.25, then 0.5), check the peak motor speed; plate level, hand on the supply, 0x9D at 129 deg."]
               if step == "level" else
               ["Next: ball (golf, pingpong: >= 72 throws each, level held plate). The rolling dead band (level.FLOOR 0.03 deg) is still assumed: [open] §8 #4."])

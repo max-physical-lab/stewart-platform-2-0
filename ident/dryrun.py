@@ -30,6 +30,14 @@ BALANCE_MM, CATCH_PTS, RALLY_HITS = 3.0, 5.0, 50  # final r under it; the calibr
 POINTS = {"balls": ("golf", "pingpong"), "h": (100.0, 300.0, 1000.0), "r": (0.0, 40.0, 80.0), "phi": (0.0, 30.0)}
 
 
+def _inverse(legmap, sign):
+    """host/calib.py's (legmap[leg] = address, sign[leg]) as the truth states it: (leg_of_address, sign_of_address)."""
+    if not legmap or not sign:
+        return None
+    leg_of = [legmap.index(a + 1) for a in range(6)]
+    return leg_of, [sign[leg] for leg in leg_of]
+
+
 def recovered(cal: CalFile, truth) -> dict:
     """How close each recovered number is to the hidden truth."""
     from balance.ball import BALLS
@@ -43,11 +51,11 @@ def recovered(cal: CalFile, truth) -> dict:
     rig = json.loads(Path("web/assets/rig.json").read_text())
     from balance.kin import CrankIK
     ik, w, ap, out = CrankIK(rig), truth.world, Applied.load(cal), {}
-    out["leg table exact"] = cal.get("can_map") == list(truth.perm) and cal.get("direction") == list(truth.sign)
+    out["leg table exact"] = _inverse(cal.get("legmap"), cal.get("sign")) == (list(truth.perm), list(truth.sign))
     turn = 2 * np.pi / rig["gearbox"]["ratio"]
     k_true = np.floor((cold(w.zero, w.ball)[3] - w.zero) / turn).astype(int).tolist()
     out["turn counts exact"] = cal.get("homing", {}).get("turns") == k_true
-    z = np.asarray(cal.get("homing_offsets"))
+    z = np.asarray(cal.get("zero"))
     h = Homing(ik)
     left = np.array([h.stands(sp, w.zero, trim=z) - sp for sp in C.TESTS])
     out["zero error per crank: rms / max (deg)"] = [float(np.degrees(np.sqrt(np.mean((w.zero - z) ** 2)))), float(np.degrees(np.abs(w.zero - z).max()))]

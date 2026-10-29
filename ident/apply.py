@@ -9,7 +9,7 @@
 
 Only what a step has FITTED (status `done`) is applied; the rest stays the nominal model and is named in `placeholders()` with why,
 so a sim that is refit and validated is never mistaken for one that is not. Pure data: nothing here loads the sim stack unless
-a method that builds one is called. The leg table and signs (`can_map`, `direction`) are the firmware's: not applied to the host.
+a method that builds one is called. The leg table and signs (`legmap`, `sign`) are the firmware's: not applied to the host.
 """
 
 from __future__ import annotations
@@ -62,7 +62,7 @@ class Applied:
         pick = lambda step, key: d.get(key) if step in ok else None  # noqa: E731
         sv = pick("servo", "servo")
         cam, lat = pick("camera", "camera"), pick("latency", "latency")
-        z = d.get("homing_offsets") if ({"level-final"} & ok or "level" in ok) else None
+        z = d.get("zero") if ({"level-final"} & ok or "level" in ok) else None
         rally, balls = pick("rally", "rally"), dict(pick("ball", "ball") or {})
         if rally:
             balls["tennis"] = rally["tennis"]

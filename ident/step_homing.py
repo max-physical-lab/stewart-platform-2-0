@@ -88,8 +88,7 @@ def analyse_legmap(ctx: Ctx) -> Outcome:
     o.check("user sign-off of the table against the wiring", "yes" if ok_user else "pending", "--confirm", ok_user, warn=not ok_user,
             note="the mapping and sign are the user's call (CLAUDE.md, docs/bringup.md §8 #1)")
     o.values = {"leg_of_address": legs, "sign_of_address": signs, **worst}
-    o.sections = {"can_map": legs, "direction": signs, "leg_map": {"leg_of_address": legs, "sign_of_address": signs,
-                                                                  "confirmed": ok_user, "step_deg": step}}
+    o.sections = {"leg_map": {"leg_of_address": legs, "sign_of_address": signs, "confirmed": ok_user, "step_deg": step}}
     o.next = ([] if ok_user else ["USER: check the table against the wiring (address -> leg, +q direction), then `legmap --confirm`."]) + \
         ["Next: homing (boot from the blocks; the camera cross-checks the turn counts)."]
     return o

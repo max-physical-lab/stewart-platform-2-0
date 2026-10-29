@@ -1,11 +1,15 @@
-"""calibration.json: the one file the bring-up writes and the host reads (docs/bringup.md "Runbook").
+"""calibration.json: the ONE file the bring-up writes and the host reads (host/calib.py is its schema; docs/bringup.md "Runbook").
 
-Layout (SCHEMA 1). Top level, what the host needs, as plain keys:
-  can_map        address -> leg (6 ints): the firmware's table (the user signs it off: `leg_map.confirmed`)
-  direction      address -> sign of +q on its leg (6 of ±1)
-  homing_offsets the encoders' zero error per crank, rad (ident/calibrate.py Cal.zero: Host.cal); `zero_cov` its 6×6
-and the rest by section: `can`, `leg_map`, `homing` (landing cranks, turn counts, the H5 result), `level`, `servo`,
-`latency`, `camera`, `ball` ({name: law}), `rally` (the tennis ball and the wall), `validation`, `placeholders`.
+The host's own keys, at the top level, exactly as host/calib.py validates them (never a parallel copy):
+  version   1
+  legmap    legmap[leg] = the CAN address (1-6) of that leg        (step legmap; the user signs it off: `leg_map.confirmed`)
+  sign      sign[leg] = +1/-1, which way +q turns the leg          (step legmap)
+  turns     turns[leg] = whole crank turns the boot is off         (step homing)
+  zero      zero[leg] = the encoders' zero error, crank rad        (steps level, level-final: Cal.zero, Host.cal); `zero_cov` its 6x6
+The four are derived from the steps' sections whenever those exist, and `host.calib.validate` runs on them at every save
+(a step whose result would not validate fails its gate, naming the field). The rest is the bring-up's own and the host
+ignores it: `can`, `leg_map` (address -> leg, as measured), `homing` (landing cranks, margins, the H5 result), `level`,
+`servo`, `latency`, `camera`, `ball` ({name: law}), `rally`, `validation`; `meta` (host/calib.py's free-form) says who/when.
 `steps` is the provenance: per step the status, `seq` (a counter, so "after" never depends on a clock), when, the run
 files it read, the estimator version, the gate's checks and the numbers. A step is STALE when something it was fitted
 on was redone after it (`DEPENDS`); `status` says which.
@@ -13,6 +17,7 @@ on was redone after it (`DEPENDS`); `status` says which.
 
 from __future__ import annotations
 
+import copy
 import json
 import subprocess
 from dataclasses import asdict, dataclass, field
@@ -22,7 +27,7 @@ from typing import Any
 
 import numpy as np
 
-SCHEMA = 1
+VERSION = 1  # host/calib.py's
 STEPS = ("can", "h5", "legmap", "homing", "level", "servo", "latency", "camera", "level-final", "ball", "rally", "validate")
 DEPENDS = {"can": (), "h5": ("can",), "legmap": ("can",), "homing": ("can", "h5"), "level": ("homing",),
            "servo": ("level",), "latency": ("level",), "camera": ("level", "latency"),
@@ -99,9 +104,9 @@ class CalFile:
     def __init__(self, path, kind: str = "sim") -> None:
         self.path = Path(path)
         self.data: dict = json.loads(self.path.read_text()) if self.path.exists() else \
-            {"schema": SCHEMA, "kind": kind, "created": _now(), "steps": {}, "seq": 0}
-        if self.data["schema"] != SCHEMA:
-            raise ValueError(f"{self.path}: schema {self.data['schema']}, this code reads {SCHEMA}")
+            {"version": VERSION, "kind": kind, "created": _now(), "meta": {"by": "ident.bringup", "kind": kind}, "steps": {}, "seq": 0}
+        if self.data.get("version") != VERSION or "steps" not in self.data:
+            raise ValueError(f"{self.path}: not a bring-up calibration (version {self.data.get('version')!r}, this code reads {VERSION})")
         if self.data["kind"] != kind:
             raise ValueError(f"{self.path} is a {self.data['kind']} calibration, this is a --{kind} run: one file never mixes them")
 
@@ -114,14 +119,40 @@ class CalFile:
     def record(self, step: str, out: Outcome, mode: str) -> None:
         """Store a step's outcome: provenance, then the sections. A failed gate stores the failure and no sections."""
         d = self.data
+        if out.ok:
+            snapshot = copy.deepcopy(d)
+            d.update(_plain(out.sections))
+            if problem := self.derive_host():
+                out.check("host/calib.py accepts the file", problem, "valid", False)
+                d.clear()
+                d.update(snapshot)
         d["seq"] += 1
         d["steps"][step] = {"status": "done" if out.ok else "failed", "seq": d["seq"], "at": _now(), "mode": mode,
                             "runs": out.runs, "estimator": version(), "values": out.values,
                             "gate": {"ok": out.ok, "checks": [asdict(c) for c in out.checks]}}
-        if out.ok:
-            for k, v in out.sections.items():
-                d[k] = v
         self.save()
+
+    def derive_host(self) -> str | None:
+        """Fill host/calib.py's four fields from the sections as far as they exist; once all four do, validate them there.
+        -> None, or host.calib's message (what is wrong and which step makes it)."""
+        from host.calib import CalibrationError, validate
+        d = self.data
+        lm = d.get("leg_map")
+        if lm:
+            legmap, sign = [0] * 6, [0] * 6
+            for a, (leg, sg) in enumerate(zip(lm["leg_of_address"], lm["sign_of_address"], strict=True)):
+                if 0 <= leg < 6:
+                    legmap[leg], sign[leg] = a + 1, int(sg)
+            d["legmap"], d["sign"] = legmap, sign
+        if "turns" in d.get("homing", {}):
+            d["turns"] = [int(k) for k in d["homing"]["turns"]]
+        if not all(k in d for k in ("legmap", "sign", "turns", "zero")):
+            return None
+        try:
+            validate({k: d[k] for k in ("version", "legmap", "sign", "turns", "zero")})
+        except CalibrationError as e:
+            return str(e)
+        return None
 
     def status(self, step: str) -> str:
         """todo | done | failed | stale."""
