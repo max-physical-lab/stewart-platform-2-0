@@ -40,10 +40,10 @@ def primed(state="on", drives=("on",) * 6, qok=wire.QOK_ALL, pipe=None, log=None
 
 def full_log(tmp_path, raw=False):
     log = EventLog(tmp_path / "ev.jsonl", raw=raw)
-    log.file = Full()
+    log.file = Full()  # pyright: ignore[reportAttributeAccessIssue]
     if raw:
         assert log.raw is not None
-        log.raw.file = Full()
+        log.raw.file = Full()  # pyright: ignore[reportAttributeAccessIssue]
     return log
 
 
@@ -190,7 +190,7 @@ def test_the_raw_log_never_blocks_the_writer_of_frames_and_counts_what_it_droppe
         def close(self):
             pass
     raw = RawLog(tmp_path / "r", Clock(), queued=64)
-    raw.file = Slow()
+    raw.file = Slow()  # pyright: ignore[reportAttributeAccessIssue]
     t0 = time.monotonic()
     for _ in range(500):
         raw.down(b"x" * 40)
