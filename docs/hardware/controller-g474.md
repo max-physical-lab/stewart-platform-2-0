@@ -124,7 +124,7 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 
 **開機（每顆依序做；馬達保持失能，坐在降落位）**：
 1. 掃描：對 ID 1–6 各送 `0x40`（版本），確認每顆在預期的匯流排上（C2 規則下逐顆送）。
-2. `8C 00 00` → `0x82` 確認 SR_vFOC → `0x83` 電流 → `0x96` PID（每次開機都要下，lesson B）→ `0x95` → `0x9D` → `0x98`（300 ms）→ `0x4A 00`、`0x01 31 00 00`（確保關閉）。4A/9D 依 C4 先讀後寫。
+2. `8C 00 00` → `0x82` 確認 SR_vFOC → `0x83` 電流 → `0x96` PID（每次開機都要下，lesson B）→ `0x95` → `0x9D` → `0x98`（300 ms）→ `0x4A 00`、`0x01 31 00 00`（確保關閉）。4A/9D 依 C4 先讀後寫。**真機韌體一律完整跑這一串**（`fw_cfg_t.hardened`，target 預設開；只有跟 Python 模型逐位元比對的測試才關，因為 Python 的虛擬驅動器本來就在這個狀態）：每個寫入的回覆都檢查（0x83 回 2＝只存在 RAM 也算成功；`0x01` 回 `[01, 31, 1]`），被拒或答錯就 fault（`leg n: setting 0xXX refused (status s)`），機器不會在沒有這些設定的狀況下進入 off。出廠預設是 ack 模式（`8C 01 01`）：每個 F5 之後驅動器自己多送「開始／完成」幀，跟輪詢撞（C2）——所以 `8C 00 00` 排在第一個，在任何會動它的指令（`F3`／`F5`／`0x92`／`0x3D`／`F7`）之前。
 3. 讀 `0x35` mod 16384 → 由降落位的已知曲柄窗推出圈數 → 主機原點。
 4. `0x92` → `F3 1`（在現位使能，不會跳）→ F5 = 現位 → min-jerk 回 home。
 
@@ -136,7 +136,7 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 | 單顆無回應 | 未回請求 150 ms 逾時 ×3 | 視為 fault：其他腿保持；那顆有 0x98，300 ms 後自己停 |
 | 匯流排 bus-off | `PSR.BO` | §4 的恢復程序；如果是馬達端 bus-off → 該顆斷電重上 → 只對該顆重跑開機步驟 2–4（不必重開主控，A4 的根因是座標在主控、已由步驟 3 解決） |
 | 主控當機 | — | 六顆都有 0x98，300 ms 內硬停並保持致能 |
-| 主控非冷開機重啟（IWDG／軟體／lockup） | 開機時讀 RCC_CSR | 驅動器可能仍致能且在動 → 開機（等 CONFIG、找原點，期間狀態是 booting，CONFIG 才進得來）一結束就進 **fault**（原因寫明），不是 off；之後使用者 Release（失能）再 Enable 才能動。看門狗 50 ms，只有 TIM2 ISR 的心跳前進時主迴圈才餵（ISR 或主迴圈任一卡死都會重啟） |
+| 主控非冷開機重啟（IWDG／軟體／低功耗／NRST） | **開機時對每顆讀 `0x3A`（任何寫入之前）**；RCC_CSR 只進 console 日誌，不作判斷（驅動器的電不隨 MCU 重啟，每種重啟都可能留下致能中的馬達） | 任一顆回致能 ⇒ 該顆被「接管」：不寫任何設定、**不 `0x92`**，只重下 `0x98`、讀 `0x31`，之後用慢速 F5（`FW_ADOPT_RPM`／`FW_ADOPT_ACC`）停在讀到的位置；其餘腿照常開機；全部做完進 **fault**（`legs [i]: enabled at power-up…`），不是 off。接管腿的 `q` 是相對上電姿勢的相對值，STATUS `qok` 該位元為 0（不是曲柄角）；`qok` 未滿時 Enable 一律拒絕。看門狗 50 ms，只有 TIM2 ISR 的心跳前進時主迴圈才餵（ISR 或主迴圈任一卡死都會重啟） |
 
 ## 7. 接線檢查（上電前）
 
@@ -179,7 +179,9 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 - CONFIG（腿↔位址、方向、圈數）沒收到前不開機：核心不輪詢、不致能；開機原點用 CONFIG 的圈數。**只在 booting 或 off 接受（REPLY ok=1），其他狀態一律 ok=0**（含相同的內容）：通電時絕不重新對應。booting 中收到不同內容就重頭開機。
 - STATUS 固定 800 Hz（F5 timer 的每一 tick），任何狀態、任何 F5 檔位都一樣（USB 忙時丟 STATUS，不丟 REPLY）；檔位只管 CAN 上的 F5。
 - PC 靜默 250 ms（on 時）→ fault：各腿保持最後目標（0x98 心跳照送），**絕不 release、絕不自動 enable**；主機的 stop（F7 煞停並保持）在 on／enabling／fault／clearing 收，在 off／booting／stopped 拒絕（沒有在動的東西）。
-- CRC-16/CCITT-FALSE（poly 0x1021、init 0xFFFF、check 0x29B1）：C 與 Python 各驗 `"123456789"`。
+- CRC-16/CCITT-FALSE（poly 0x1021、init 0xFFFF、check 0x29B1）：C 與 Python 各驗 `"123456789"`。COBS 用標準形（254 個非零位元組 ＝ 0xFF ＋ 那 254 個，後面不跟 0x01）；解碼兩種都收。
+- STATUS 固定尾巴 `<6q6f6BHH` 之後是文字：`tgt`（已套用的 TARGET 幀數，mod 65536；壞幀不算）與 `ack`（最後處理的 POWER/CONFIG 的 seq，被拒也算）。
+- 金標準幀 `tests/fixtures/wire_frames.json` 是唯一來源：`firmware/g474/test/vectors.h` 由它產生（`uv run python -m tests.g474c.vectors`，`test_g474c_wire.py` 比對），C 單元測試與 pytest 都對它跑。
 
 **與 Python 模型的已知差異**：Python 沒有 CONFIG 圈數與非冷開機；`fw_log` 的 64 位元十進位自己寫（newlib-nano 無 `%lld`）；`wire.py` 檔頭說 CONFIG 的 crc32 取 18 位元組，實際是 `seq` 之後的 24 位元組（`<6B6b6h`），兩端（Python 與 C）都用 24。
 

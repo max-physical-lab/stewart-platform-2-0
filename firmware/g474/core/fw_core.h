@@ -33,7 +33,7 @@ typedef struct {
     double tim_period, tim_phase; /* the F5 timer on the G474's clock */
     double isr_margin; /* dispatch ISR latency allowance (the Python's plant step, 0.1 ms) */
     double sign[FW_N]; /* +1 / -1 per leg: mirrored legs (controller-g474 §0; sim: all +1) */
-    bool boot_full;    /* the boot also writes the unmodeled settings (controller-g474 §6 step 2) */
+    bool hardened;     /* the real build's safety layer (controller-g474 §6, §8): the full provisioning boot with the drive's enable state read first, target validation, fresh-read checks. false = host/firmware.py exactly (the parity runs) */
     uint32_t fw_id;    /* the source hash baked in (lessons E) */
 } fw_cfg_t;
 
@@ -43,6 +43,7 @@ typedef struct {
     int misses, rot, boot, rewrites, drive, want, req_kind;
     int64_t req_k, req_ep;
     bool enabled, tripped, suspect, acq_hold, boot_wr;
+    bool adopted;      /* its drive was enabled at power-up: held where it stands, q relative to that pose, nothing written to it */
     uint8_t req_code, req_dlc; /* the reply the request out waits for (dlc 0: any length) */
     double quiet, q, qd, t_read, c, target;
     double slot_t, send_at, rw0, rw1, read_slot, read_at, acq_t;
@@ -70,10 +71,10 @@ typedef struct fw {
     fw_state state;
     char fault[FW_FAULT_LEN];
     bool has_fault, trip_only, relapse, braked;
-    bool unsafe;                       /* came up after a watchdog/software reset: the boot ends in fault (fw_unsafe_reset) */
-    char unsafe_why[FW_FAULT_LEN];
     fw_state clear_to;
-    unsigned booted_mask;
+    unsigned booted_mask;              /* legs whose boot is done (an origin found, or the drive adopted) */
+    unsigned adopted_mask;             /* legs whose drive 0x3A said enabled at power-up: the machine may be moving, the boot ends in fault */
+    unsigned qok_mask;                 /* legs whose q is the crank angle (an origin found); an adopted leg's q is relative to its power-up pose */
     bool boot_sent, cal_valid, use_turns;
     uint8_t addr[FW_N], bus_of[FW_N];  /* each leg: its drive's CAN address (1-6) and the bus that address is wired to */
     int turns[FW_N];                   /* each crank's whole 22.5 deg turns off its boot residue (host/calib.py) */
@@ -97,10 +98,11 @@ typedef struct {
     double t[FW_N], q[FW_N], now, off;
     int state, drive[FW_N];
     bool clearable, has_fault;
+    unsigned qok;                      /* bit i: leg i's q and t are valid (STATUS qok) */
     char fault[FW_FAULT_LEN];
 } fw_status_t;
 
-enum { FW_POWER_ENABLE, FW_POWER_RELEASE, FW_POWER_STOP, FW_POWER_CLEAR };
+enum { FW_POWER_ENABLE, FW_POWER_RELEASE, FW_POWER_STOP, FW_POWER_CLEAR, FW_POWER_REBOOT };
 
 /* ---- the port's calls ---- */
 void fw_cfg_default(fw_cfg_t *c);
@@ -153,8 +155,10 @@ void fw_at(fw_t *f, double t, int kind, unsigned mask, double until);
 void fw_due_run(fw_t *f, const fw_due *d);
 void fw_fail(fw_t *f, const char *why, bool trip, bool hold_target);
 void fw_say(fw_t *f, const char *why);
-void fw_unsafe_reset(fw_t *f, const char *why);
 void fw_boot_finished(fw_t *f);
+void fw_send_ctl(fw_t *f, int leg, int code, bool on); /* F3 on/off or a one-byte command (0x92 0xF7 0x3D) */
+unsigned fw_legs_where(const fw_t *f, int what);       /* what: 0 tripped drives, 1 disabled legs, 2 enabled legs */
+bool fw_reboot(fw_t *f, double now, int leg);          /* POWER reboot: re-run drive `leg`'s boot (off/fault only) */
 void fw_slots(fw_t *f);
 void fw_legs_str(char *out, size_t n, unsigned mask); /* "[0, 1]" as Python prints a list of ints */
 double fw_amin(const fw_t *f);

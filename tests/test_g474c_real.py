@@ -127,12 +127,16 @@ def test_a_lost_uplink_is_the_hosts_stop_never_a_release_and_it_does_not_enable_
 def test_a_reset_g474_is_sent_its_config_again_and_comes_up_in_fault_until_released(rig):
     m = rig.m
     assert rig.state("off", 20)
-    n = len(m.log.events("config"))
-    rig.emu.reboot(3)  # a watchdog reset: the drives may still be moving, the config is gone
-    assert rig.until(lambda: len(m.log.events("config")) > n, 5.0)
-    assert rig.until(lambda: m.status().fault is not None and "watchdog" in (m.status().fault or ""), 20.0), m.status()
-    assert m.status().state == "fault"
-    m.power("release")  # disables the drives (after the boot has found the origins); Enable is then as usual
-    assert rig.state("off", 10)
+    rig.hold = m.status().q.copy()
+    rig.stream.set()
     m.power("enable")
-    assert rig.state("on", 10) or rig.state("enabling", 1)
+    assert rig.state("on", 10)
+    n = len(m.log.events("config"))
+    rig.emu.reboot(3)  # a watchdog reset under a running machine: the drives are still enabled, the config is gone
+    assert rig.until(lambda: len(m.log.events("config")) > n, 5.0)
+    assert rig.until(lambda: m.status().fault is not None and "enabled at power-up" in (m.status().fault or ""), 20.0), m.status()
+    assert m.status().state == "fault" and set(m.status().drives) == {"on"}  # held, not let go
+    assert rig.emu.app.status(rig.emu.world.p.t)["qok"] == 0  # and no leg's q is a crank angle any more
+    m.power("release")  # disables the drives; Enable then waits for a crank angle again (CONFIG at the landing)
+    assert rig.state("off", 10)
+    assert rig.until(lambda: set(m.status().drives) == {"off"}, 5.0)
