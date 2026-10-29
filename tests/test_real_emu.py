@@ -32,6 +32,18 @@ def booted():
     s.close()
 
 
+def _enable(s, timeout=30.0):
+    """Enable once the platform has come to rest (the G474 refuses while it moves: a stop's braking and the plant's settling take a moment)."""
+    end = s.clock.now() + timeout
+    while True:
+        try:
+            return s.power("enable")
+        except ValueError as e:
+            if "moving" not in str(e) or s.clock.now() > end:
+                raise
+            s.clock.sleep(0.2)
+
+
 def _pose(s):
     with s.runner.lock:
         return s.host.measured().copy()
@@ -47,7 +59,7 @@ def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold
     with pytest.raises(ValueError, match="stop: not while off"):
         s.power("stop")  # the G474's refusal, over the wire, as the simulator raises it
     before = _pose(s)
-    s.power("enable")
+    _enable(s)
     assert s.wait("on", 30), s.status()
     s.clock.sleep(1.0)
     drift = np.abs(_pose(s) - before)
@@ -55,7 +67,7 @@ def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold
     assert s.host.resynced >= 1
     s.power("stop")
     assert s.wait("stopped", 10)
-    s.power("enable")  # resume from the brake
+    _enable(s)  # resume from the brake
     assert s.wait("on", 10)
     assert s.machine.stats["bad"] == 0 and s.machine.stats["losses"] == 0
     assert math.isfinite(s.host.sync.theta) and s.host.sync.theta != 0.0  # the G474's clock mapped (host/clocksync.py)
@@ -69,7 +81,7 @@ def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold
 def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_not_a_crash(booted):
     s = booted
     assert s.wait("stopped", 30)  # (found on at connect: the host stopped it and does not resume by itself)
-    s.power("enable")  # the operator's: from the brake, holding where it stands
+    _enable(s)  # the operator's: from the brake, holding where it stands
     assert s.wait("on", 30)
     s.set_mode("balance")  # a certified way home, then Balance (no ball: it levels the plate about home)
     with s.runner.lock:
@@ -145,7 +157,14 @@ def test_config_under_power_is_refused_end_to_end_and_a_deaf_g474_is_caught():
             while m.status().state != "stopped" and clock.now() < end:
                 clock.sleep(0.05)
             assert m.status().state == "stopped" and log.events("stop")[0]["why"].startswith("found on")
-            m.power("enable")  # the operator's
+            end2 = clock.now() + 30
+            while True:
+                try:
+                    m.power("enable")  # the operator's, once the platform is at rest
+                    break
+                except ValueError as e:
+                    assert "moving" in str(e) and clock.now() < end2, e
+                    clock.sleep(0.2)
             while m.status().state != "on" and clock.now() < end:
                 clock.sleep(0.05)
             assert m.status().state == "on"
