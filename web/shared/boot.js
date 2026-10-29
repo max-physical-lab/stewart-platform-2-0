@@ -15,10 +15,11 @@ import { attachSim } from './simview.js';
 
 // container: where the canvas goes; status: element the simulation playback
 // writes its readout into (null: none, the page shows playback itself);
-// coalesce: one render per animation frame (viewer.js; the interactive page).
-export async function boot(container, status, { coalesce = false, progress = undefined } = {}) {
+// coalesce: one render per animation frame (viewer.js; the interactive page); simplify: the parts' geometry within this bound
+// (relative to each part's extent) with fewer triangles (hwc/shared/simplify.js; 0: as built).
+export async function boot(container, status, { coalesce = false, simplify = 0, progress = undefined } = {}) {
   const robot = await (await fetch('./api/robot')).json(); // {id, robot_hash}
-  const ctx = await hwcBoot(container, status, { coalesce, progress, files: { robot: 'rig.json' }, ground: 'pedestal', robotId: robot.id,
+  const ctx = await hwcBoot(container, status, { coalesce, simplify, progress, files: { robot: 'rig.json' }, ground: 'pedestal', robotId: robot.id,
     attach: (drawn) => attachRig(drawn),
     extend: ({ v, parts, kin }) => {
       const collision = attachInspect(v, parts, kin);
