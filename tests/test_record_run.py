@@ -1,0 +1,103 @@
+"""host/record.py writes hwc.run/1: the machine's 36 joints leg-major as q, the plate pose as base, this machine's per-sample
+arrays under extra and the rest under meta; the file checks clean against the rig read as a robot document, and one recorded
+before hwc.run/1 (joints, pose) is refused."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+from aiohttp.test_utils import TestClient, TestServer
+from hwc import run as hwcrun
+from hwc.project import ConfigError
+
+from balance.plant import ASSETS
+from host import record as record_mod, robotjson
+from host.record import run_doc, write_run
+from host.server import make_app
+
+N = 3
+
+
+def doc():
+    rig = json.loads((ASSETS / "rig.json").read_text())
+    q = np.arange(N * 36, dtype=float).reshape(N, 6, 6) / 100
+    zeros = lambda w: [[0.0] * w for _ in range(N)]  # noqa: E731
+    return rig, q, run_doc(rig, name="golf-flick", label="x", t=[0.0, 0.005, 0.01], pose=zeros(6), setpoint=zeros(6), q=q.tolist(),
+                           setpoint_joints=q.tolist(), ball_pos=zeros(3), ball_quat=[[1.0, 0, 0, 0]] * N, truth=zeros(2),
+                           est=[[None, None]] * N, meta={"frames": [], "metrics": {}})
+
+
+def test_q_is_the_wire_order_and_the_file_checks_clean():
+    rig, q, d = doc()
+    robot = robotjson.robot_of(rig)
+    assert hwcrun.check(d, robot) == []
+    assert d["schema"] == "hwc.run/1" and d["scene"] == robotjson.SCENE and d["robot"] == robotjson.ID
+    assert d["q"][1] == q[1].reshape(36).tolist()  # leg 0's six joints, then leg 1's: robot.json joints order
+    assert d["base"][0] == {"pose": [0.0] * 6} and set(d["extra"]) == {"setpoint", "setpoint_joints", "ball_pos", "ball_quat", "truth", "est"}
+
+
+def test_the_page_is_told_the_robot_by_the_host():
+    """The replay page refuses a run whose `robot` is not the id of the robot it drew and warns on another robot_hash
+    (hwc/replay/run.js): both are the host's, GET /api/robot (host/server.py), the same a run and the hello carry; web/shared/boot.js
+    asks for them and names no robot itself."""
+    rig, _, d = doc()
+
+    async def go():
+        async with TestClient(TestServer(make_app())) as c:
+            r = await c.get("/api/robot")
+            return r.status, await r.json()
+    status, got = asyncio.run(go())
+    assert status == 200 and got == {"id": d["robot"], "robot_hash": d["robot_hash"]} and got["id"] == robotjson.ID
+    boot = (Path(__file__).resolve().parent.parent / "web" / "shared" / "boot.js").read_text()
+    assert "api/robot" in boot and robotjson.ID not in boot
+
+
+def test_write_run_checks_and_old_files_are_refused(tmp_path):
+    rig, _, d = doc()
+    write_run(tmp_path, d)
+    assert hwcrun.read(tmp_path / "golf-flick.json", robotjson.robot_of(rig)) == d
+    (tmp_path / "old.json").write_text(json.dumps({"name": "golf-flick", "t": [0.0], "joints": [], "pose": []}))
+    with pytest.raises(ConfigError, match="record the run again"):
+        hwcrun.read(tmp_path / "old.json", robotjson.robot_of(rig))
+    d["q"][0] = d["q"][0][:-1]
+    with pytest.raises(ConfigError, match="36 joints"):
+        write_run(tmp_path, d)
+
+
+def test_meta_has_no_nan_but_q_base_and_extra_stay_strict(tmp_path):
+    """A metric without a value (a rally's per_hit estimate age: NaN before the filter had an estimate) is null in meta; a NaN in
+    what is drawn is a run that diverged, and is refused."""
+    rig, q, d = doc()
+    nan = float("nan")
+    metrics = {"per_hit": [{"est": {"age": nan, "vn": 1.0}}], "inf": float("inf")}
+    d2 = run_doc(rig, name="x", label="x", t=d["t"], pose=[b["pose"] for b in d["base"]], setpoint=d["extra"]["setpoint"],
+                 q=q.tolist(), setpoint_joints=q.tolist(), ball_pos=d["extra"]["ball_pos"], ball_quat=d["extra"]["ball_quat"],
+                 truth=d["extra"]["truth"], est=d["extra"]["est"], meta={"frames": [], "metrics": metrics})
+    assert d2["meta"]["metrics"] == {"per_hit": [{"est": {"age": None, "vn": 1.0}}], "inf": None}
+    write_run(tmp_path, d2)  # strict json (no NaN) and checks clean
+    d2["q"][1][0] = nan
+    with pytest.raises(ConfigError, match="NaN"):
+        write_run(tmp_path, d2)
+
+
+def test_a_run_that_cannot_be_recorded_does_not_stop_the_others(tmp_path, monkeypatch, capsys):
+    """host.record writes the index of the runs that succeeded and names the bad one."""
+    _, _, good = doc()
+    good["meta"]["metrics"] = {"settle": 0.5}
+    docs = {"good": good, "bad": {**good, "name": "bad-run", "q": [[float("nan")] * 36] * N}}
+
+    def fake(_ball, name):
+        if name == "boom":
+            raise RuntimeError("the setpoint does not close")
+        return docs[name]
+    monkeypatch.setattr(record_mod, "record", fake)
+    failed = record_mod.record_all([["golf", "bad"], ["golf", "boom"], ["golf", "good"]], tmp_path)
+    assert failed == ["golf-bad", "golf-boom"]
+    err = capsys.readouterr().err
+    assert "golf-bad: NOT recorded" in err and "NaN" in err and "does not close" in err
+    assert [e["name"] for e in json.loads((tmp_path / "index.json").read_text())] == ["golf-flick"]
+    assert not (tmp_path / "bad-run.json").exists()

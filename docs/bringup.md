@@ -102,6 +102,43 @@ Reading: the calibration earns its keep in Balance (3 mm of standing error remov
 
 **[open] User's call:** whether to add hardware (D or E), and the blocks' design if A is kept (they are the only place the plate may rest; their repeatability is what A's margin rests on). Until then A + C is the plan and costs nothing.
 
+### 1.2 Connecting the host to the G474 (the real link)
+
+Code: `host/realmachine.py` (the `Machine` over a serial/CDC device), `host/wire.py` (the byte format, one codec for the host, the emulator and the firmware), `host/realrun.py` (the 800 Hz tick on the wall clock), `host/realsession.py` (the bring-up console), `host/calib.py` (the file below). Design: [architecture.md](architecture.md) "實機與模擬機".
+
+**1. Rehearse on the emulator first** (no hardware; the same host code over a pty to the Python firmware on the plant):
+
+```
+uv run python -m host.realsession --machine emu --scale 0.5      # cold: booting -> off, lying on its stops
+> wait off          > power enable       > wait on        > mode balance (booted/near home only)       > status       > quit
+```
+`--scale` < 1 runs the link slower than the wall clock (a loaded computer keeps up); the real machine is always 1. Tests: `tests/test_real_emu.py` (cold boot, enable, hold, stop, resume; Balance hold; a lost uplink; a dead G474), `tests/test_realmachine.py` (the supervision against a scripted G474), `tests/test_wire.py`.
+
+**2. The calibration file** (the host refuses `real:` without it, naming the step that makes the missing part). `design/out/calibration.json` (or `SP2_CALIBRATION=<path>`), written by the bring-up flow:
+
+```
+{"version": 1,
+ "legmap": [1,2,3,4,5,6],      # §1: CAN address of leg i (ident/legmap.py; the user signs it off against the wiring)
+ "sign":   [1,-1,1,-1,1,-1],   # §1: +1 if +q turns leg i's motor forward
+ "turns":  [0,0,0,0,0,0],      # §1.1: whole crank turns off (ident/turns.py)
+ "zero":   [0,0,0,0,0,0],      # §2: encoder zero error, crank rad (ident/homing.py -> Host.cal)
+ "meta":   {}}                 # anything
+```
+`legmap`, `sign`, `turns` go to the G474 in a CONFIG frame at every connect; it reports the CRC of what it holds in every STATUS and the host does not drive a G474 that holds another. `zero` stays on the host. `host.calib.validate/load/save` check it (permutation, ±1, integers, |zero| < 0.2 rad: a bigger "zero" is a wrong turn count). Until the §1 mapping exists, the first steps (below, 4) run with a **placeholder file** only for a G474 with nothing attached.
+
+**3. Connect**
+
+```
+ls /dev/cu.usbmodem*                                              # the G474's CDC port
+uv run python -m host.realsession --machine real:/dev/cu.usbmodemXXXX --log design/out/bringup/link.jsonl
+# or the same through the server's launch path:  uv run python -m host.server --machine real:/dev/cu.usbmodemXXXX
+```
+`open()` sends CONFIG and waits up to 3 s for a STATUS holding it, else says which (nothing heard / another CRC / the device did not open). Every STATUS carries the firmware's source hash (`fw`): the log records it at connect and whenever it changes.
+
+**4. First powered steps (order matters, a hand on the supply, §0 rules apply)**: `status` (state `off`, six finite encoder reads, `link.bad` = 0, `link.missed` ~ 0) -> `power enable` (holds where it lies: Hold of the measured pose) -> `mode hold` -> `power stop` (braked, holding) -> `power enable` again. `release` is refused by the console above 5° of tilt (`force` only with a hand on the plate); powering down is home -> landing pose -> release.
+
+**5. What the link does when it breaks (verify each on the real machine once, with the plate level and low)**: unplug the USB cable with the drives on -> the host reports `fault: link lost` within 50 ms, the G474 (silent PC, 250 ms) faults and holds; replug -> the host reconnects, the machine reads `fault`/`stopped`, nothing re-enables by itself; `power clear`/`enable` is the operator's. Kill the host process -> same on the G474's side (`close` sends `stop` when it can). Frames are not written while the status is stale (the host then extrapolates the last reads; in the emulator that sagged a platform held at home by 5 mm / 1.2 deg before the rule, 30 um after). **Not measured, to measure here:** real USB latency and jitter (the sim assumes `host/usb.py` LATENCY 0.125-1.125 ms, TICK_JITTER 30 us; `Session.report()["tick"]` gives the host's tick lateness p50/p99/max, `link.max_gap` the longest STATUS gap, `link.missed` lost STATUS frames), whether the OS keeps 800 Hz on this Mac under load (`overruns`).
+
 ## 2. Plate level, tilt and the homing residual (the largest single loss)
 
 **What the sim shows.** A hidden encoder zero error `z` (6 crank offsets) makes the plate stand at `FK(IK(sp) + z)`: 0.5–1 ° of tilt at home and mm-level offsets across the workspace for z ~ N(0, 0.02 rad) (raw residual over 20 test poses: **max 3.1 mm / 1.10°, rms 1.27 mm / 0.43°**). Catch goes from ~65 % to ~95 % when the plate is level; this is the first thing to fix.

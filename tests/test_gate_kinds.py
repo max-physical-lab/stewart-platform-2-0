@@ -1,9 +1,9 @@
-"""Every command kind host/commands.py dispatches is one host/gate.py admits: a kind missing from
-gate.KINDS is refused as unknown before it reaches the inbox (Return's aim was, at d96e5c7)."""
+"""Every command kind host/commands.py dispatches is one host/policy.py admits: a kind missing from
+policy.KINDS is refused as unknown before it reaches the inbox (Return's aim was, at d96e5c7)."""
 import ast
 from pathlib import Path
 
-from host.gate import KINDS
+from host.policy import KINDS
 
 ROOT = Path(__file__).resolve().parents[1]
 

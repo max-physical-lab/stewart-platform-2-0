@@ -1,0 +1,75 @@
+/* Constants of the G474 firmware core: each one is a Python constant of host/fw*.py (the spec in
+ * code; the file named at each). The core is plain C99 with no HAL: times are G474 seconds (double),
+ * the port converts from its timer. Compile with -ffp-contract=off: the parity tests compare the
+ * Python's IEEE operations one for one (a fused multiply-add would differ in the last bit). */
+#ifndef FW_CFG_H
+#define FW_CFG_H
+
+#include <math.h>
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define FW_N 6  /* drives (legs) */
+#define FW_NB 3 /* FDCAN buses: legs {0,1} {2,3} {4,5} (balance/can.py PAIRS) */
+
+/* balance/can.py frame_time: a classic frame of n data bytes, 500 kbit/s, 10 % stuffing */
+#define FW_FT(n) ((double)(47 + 8 * (n)) * 1.1 / 500e3)
+#define FW_ASK_TX FW_FT(2)
+#define FW_F5_TX FW_FT(8)
+
+/* host/fwsend.py */
+#define FW_TICK (1.0 / 800)           /* the F5 timer */
+#define FW_LAG 2.5e-3                 /* from a target's host time to the middle of the hold it acts in */
+#define FW_DRIVE_TICK 0.995e-3        /* balance/drive.py TICK: the drive's nominal command tick */
+#define FW_REPLY_C (0.55e-3 - FW_FT(2) - FW_FT(8)) /* balance/drivereply.py REPLY_PROC; boot calibration: g474-delivery §4.6 */
+#define FW_ACQUIRE (FW_ASK_TX + FW_DRIVE_TICK * 1.01 + FW_REPLY_C + FW_F5_TX + 50e-6)
+#define FW_HOLD_TIMER (FW_TICK / 2)
+#define FW_WIRES 12                   /* frames of a bus remembered (spans) */
+#define FW_PATTERN 5                  /* drive ticks per pattern: F5 on all but the last */
+/* host/fwslots.py */
+#define FW_AIM 0.75
+#define FW_REPLY_GUARD 0.11e-3
+#define FW_LATE_GUARD 30e-6
+#define FW_STAGGER 2.5
+/* host/fwplay.py */
+#define FW_RISE 200e-6
+#define FW_QUAD 2.5e-3
+#define FW_HOLD 25e-3
+/* balance/tickfit.py */
+#define FW_WINDOW 128
+#define FW_SPAN 20
+#define FW_LOCK_N 6
+#define FW_LOCK_ERR 20e-6
+#define FW_LOST 0.2
+#define FW_STALE 0.5
+/* host/firmware.py */
+#define FW_USB_FAULT 0.25
+#define FW_REST 0.02
+#define FW_SETTLE 0.05
+#define FW_QUIET 2e-3
+#define FW_MISSES 3
+#define FW_QUIET_GIVE_UP 3e-3
+#define FW_REENABLE 1.32              /* balance/drive.py REENABLE */
+#define FW_CLEAR_WAIT (FW_REENABLE + 0.08)
+/* host/fwreads.py */
+#define FW_NO_REPLY 0.15
+/* host/fwpower.py */
+#define FW_RELEASE_AFTER 0.01
+#define FW_RECHECK 0.01
+#define FW_CHECK_FOR 0.5
+#define FW_CLEAR_QUIET 0.32
+/* host/fwboot.py, in the drive's own register units (servo42d-model §6: 0x9D errors 36000 = 360 deg,
+ * time 20.2 ms a unit; 129 deg = 12900, 0.202 s = 10; 0x98 in ms, the drive stops 302.6 ms after) */
+#define FW_STALL_ERR 12900
+#define FW_STALL_TIME 10
+#define FW_SILENCE_MS 300
+#define FW_REWRITES 3
+/* the boot's other settings (controller-g474 §6 step 2; cfg.boot_full only), the bench's values (servo42d-model) */
+#define FW_CURRENT_MA 3000 /* 0x83, SR_vFOC 3 A, the no-save form */
+#define FW_KP 1024         /* 0x96 vFOC [Kp, Ki, Kd, Kv] = [1024, 0, 0, 0] (lessons B) */
+/* the F5 frame: 16384 absAxis counts a motor turn (g474-delivery §4.3) */
+#define FW_ABS_AXIS 16384
+#define FW_TWO_PI (2 * 3.14159265358979323846)
+
+#endif

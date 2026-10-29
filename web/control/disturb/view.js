@@ -83,7 +83,7 @@ export function makeDisturb(app, { send, desk, feed, controls, router, onLoads =
       if (d?.cap && caps && (caps.stream.ball !== d.cap.stream || caps.hit.ball !== d.cap.hit)) { // another ball: its own caps
         caps = { ...caps, stream: { ...caps.stream, ball: d.cap.stream }, hit: { ...caps.hit, ball: d.cap.hit } };
       }
-      loads.frame(f.sim?.world ?? null, d, ball);
+      loads.frame(f.base.pose, d, ball);
       card.frame(d);
       dock?.copyable(card.hasLast());
       pins.frame(d, ball);
@@ -96,7 +96,7 @@ export function makeDisturb(app, { send, desk, feed, controls, router, onLoads =
       }
     },
     sample(f) {
-      const d = f.sim?.disturb, s = f.sim?.world, h = f.host;
+      const d = f.sim?.disturb, s = f.base.pose, h = f.host;
       if (!d || !s) return {};
       const a = d.applied, dev = Math.hypot(s[0] - h.setpoint[0], s[1] - h.setpoint[1], s[2] - h.setpoint[2]);
       return { dF: Math.max(Math.hypot(...a.force), Math.hypot(...a.now)), dM: Math.hypot(...(a.torque ?? [0, 0, 0])), dDev: dev };

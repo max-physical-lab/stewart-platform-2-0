@@ -1,0 +1,279 @@
+"""The PC <-> G474 USB wire (docs/hardware/controller-g474.md §5): the one codec both ends use.
+
+host/usb.py's simulated link carries Python objects (a crank-angle row and its host tag down, a
+host/machine.py Status up) with its latency, losses and jitter; this module is those same two payloads
+as bytes, for a real byte stream (a CDC serial port, or the pty of host/emulator.py). The host side
+(host/realmachine.py), the emulated G474 (host/emulator.py) and the firmware (firmware/g474) are the
+three users; the format is only here.
+
+Framing: COBS (consistent-overhead byte stuffing) so 0x00 never appears inside a frame and ends it: a
+reader that joins a stream mid-frame, or sees a corrupted one, is back in step at the next 0x00.
+A frame is  COBS(type u8, payload, crc16 u16)  0x00,  all little-endian, crc16 = CRC-16/CCITT-FALSE
+(poly 0x1021, init 0xFFFF) over type + payload. At most MAX_FRAME bytes before COBS; a longer or
+corrupt frame is dropped and counted (`Decoder.bad`), never half-parsed.
+
+Down (PC -> G474), one TARGET every host tick (800 Hz):
+  0x01 TARGET  tag i64 µs (the host clock at the frame's tick: g474-delivery.md §2) + q 6 x f32 (crank rad)
+  0x02 POWER   seq u16, action u8 (ACTIONS: enable release stop clear)        -> REPLY
+  0x03 CONFIG  seq u16, addr 6 x u8, sign 6 x i8, turns 6 x i16               -> REPLY
+               (host/calib.py: CAN address of each leg, which way +q turns it, the homing turn count;
+               the G474 applies it and reports crc32 of the 18 bytes after `seq` in every STATUS: `cfg`)
+Up (G474 -> PC), one STATUS every F5 timer tick (800 Hz) whether or not the PC talks:
+  0x81 STATUS  seq u16 (counts, wraps: a gap is a lost frame), state u8 (STATES), flags u8 (bit 0 clearable),
+               fw u32 (the firmware's source hash: lessons-from-1.0 E), cfg u32, now i64 µs and off i64 µs
+               (host/machine.py Status.now, .off: the G474's clock and its least offset of the host's tags),
+               t 6 x i64 µs (each drive's last read, G474 time), q 6 x f32 (crank rad), drives 6 x u8
+               (DRIVES), fault: u8 length + UTF-8 (≤ 200 bytes)
+  0x82 REPLY   seq u16 (of the POWER or CONFIG), ok u8, text u8 length + UTF-8 (a refusal's reason)
+Times are integer microseconds (int64: the G474's TIM2 extended in software, the host's monotonic clock);
+NONE_US stands for "none yet" (Status NaN). Angles are float32 (NaN: the drive is not read yet).
+"""
+
+from __future__ import annotations
+
+import math
+import struct
+import zlib
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+import numpy as np
+
+if TYPE_CHECKING:
+    from .machine import Status
+
+
+N = 6
+MAX_FRAME = 512
+NONE_US = -(2 ** 63)  # "none": a time that is not known (Status NaN)
+MAX_TEXT = 200
+T_TARGET, T_POWER, T_CONFIG, T_STATUS, T_REPLY = 0x01, 0x02, 0x03, 0x81, 0x82
+ACTIONS = ("enable", "release", "stop", "clear")  # host/fwpower.py's commands; the code is the index + 1
+# host/firmware.py STATES and the drives' states (tests/test_wire.py pins them to the firmware's)
+STATES = ("booting", "off", "enabling", "on", "stopped", "fault", "clearing")
+DRIVES = ("on", "off", "tripped", "clearing")
+
+
+class WireError(ValueError):
+    """A frame that cannot be made (a field out of range) or read (a body that does not parse)."""
+
+
+@dataclass(frozen=True)
+class Target:
+    tag: float  # s, the host clock
+    q: np.ndarray  # crank rad, (6,)
+
+
+@dataclass(frozen=True)
+class PowerCmd:
+    seq: int
+    action: str
+
+
+@dataclass(frozen=True)
+class ConfigCmd:
+    seq: int
+    addr: tuple
+    sign: tuple
+    turns: tuple
+
+    @property
+    def crc(self) -> int:
+        return config_crc(self.addr, self.sign, self.turns)
+
+
+@dataclass(frozen=True)
+class StatusMsg:
+    seq: int
+    status: "Status"
+    fw: int = 0
+    cfg: int = 0
+
+
+@dataclass(frozen=True)
+class Reply:
+    seq: int
+    ok: bool
+    text: str = ""
+
+
+# ---- framing ----
+def crc16(data: bytes) -> int:
+    crc = 0xFFFF
+    for b in data:
+        crc ^= b << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021) & 0xFFFF if crc & 0x8000 else (crc << 1) & 0xFFFF
+    return crc
+
+
+def cobs_encode(data: bytes) -> bytes:
+    out, block, start = bytearray(), bytearray(), 1
+    for b in data:
+        if b == 0:
+            out.append(start)
+            out += block
+            block.clear()
+            start = 1
+        else:
+            block.append(b)
+            start += 1
+            if start == 0xFF:  # a full run of 254 non-zero bytes
+                out.append(start)
+                out += block
+                block.clear()
+                start = 1
+    out.append(start)
+    out += block
+    return bytes(out)
+
+
+def cobs_decode(data: bytes) -> bytes:
+    out, i, n = bytearray(), 0, len(data)
+    while i < n:
+        code = data[i]
+        if code == 0 or i + code > n:
+            raise WireError("bad COBS block")
+        out += data[i + 1:i + code]
+        i += code
+        if code != 0xFF and i < n:
+            out.append(0)
+    return bytes(out)
+
+
+def frame(kind: int, payload: bytes) -> bytes:
+    body = bytes([kind]) + payload
+    return cobs_encode(body + struct.pack("<H", crc16(body))) + b"\x00"
+
+
+def _us(t: float) -> int:
+    return NONE_US if not math.isfinite(t) else round(t * 1e6)
+
+
+def _s(us: int) -> float:
+    return math.nan if us == NONE_US else us * 1e-6
+
+
+def _text(s: str | None) -> bytes:
+    raw = (s or "").encode("utf-8")[:MAX_TEXT]
+    raw = raw.decode("utf-8", "ignore").encode("utf-8")  # (a cut inside a character: dropped whole)
+    return bytes([len(raw)]) + raw
+
+
+def _read_text(b: bytes, at: int) -> tuple[str, int]:
+    if at >= len(b) or at + 1 + b[at] > len(b):
+        raise WireError("text runs past the frame")
+    n = b[at]
+    return b[at + 1:at + 1 + n].decode("utf-8", "replace"), at + 1 + n
+
+
+def config_crc(addr, sign, turns) -> int:
+    return zlib.crc32(struct.pack("<6B6b6h", *addr, *sign, *turns)) & 0xFFFFFFFF
+
+
+# ---- encode ----
+def encode(msg) -> bytes:
+    try:
+        return _encode(msg)
+    except struct.error as e:
+        raise WireError(f"{type(msg).__name__}: a field out of range ({e})") from e
+
+
+def _encode(msg) -> bytes:
+    if isinstance(msg, Target):
+        return frame(T_TARGET, struct.pack("<q6f", _us(msg.tag), *np.asarray(msg.q, float)))
+    if isinstance(msg, PowerCmd):
+        if msg.action not in ACTIONS:
+            raise WireError(f"power {msg.action!r}: one of {ACTIONS}")
+        return frame(T_POWER, struct.pack("<HB", msg.seq, ACTIONS.index(msg.action) + 1))
+    if isinstance(msg, ConfigCmd):
+        return frame(T_CONFIG, struct.pack("<H6B6b6h", msg.seq, *msg.addr, *msg.sign, *msg.turns))
+    if isinstance(msg, StatusMsg):
+        st = msg.status
+        flags = 1 if st.clearable else 0
+        if st.state not in STATES or len(st.drives) not in (0, N) or any(d not in DRIVES for d in st.drives):
+            raise WireError(f"status: state {st.state!r} / drives {st.drives!r} not on the wire")
+        drives = [DRIVES.index(d) for d in st.drives] or [DRIVES.index("off")] * N
+        head = struct.pack("<HBBIIqq", msg.seq, STATES.index(st.state), flags, msg.fw, msg.cfg, _us(st.now), _us(st.off))
+        body = struct.pack("<6q6f6B", *(_us(t) for t in st.t), *np.asarray(st.q, float), *drives)
+        return frame(T_STATUS, head + body + _text(st.fault))
+    if isinstance(msg, Reply):
+        return frame(T_REPLY, struct.pack("<HB", msg.seq, 1 if msg.ok else 0) + _text(msg.text))
+    raise WireError(f"cannot encode {type(msg).__name__}")
+
+
+# ---- decode ----
+def decode(raw: bytes):
+    """One frame's COBS body (the bytes before its 0x00) -> a message. WireError if it is not one."""
+    body = cobs_decode(raw)
+    if len(body) < 3 or len(body) > MAX_FRAME:
+        raise WireError(f"frame of {len(body)} bytes")
+    if struct.unpack("<H", body[-2:])[0] != crc16(body[:-2]):
+        raise WireError("bad CRC")
+    kind, p = body[0], body[1:-2]
+    try:
+        return _decode(kind, p)
+    except struct.error as e:
+        raise WireError(f"type 0x{kind:02x}: body does not parse ({e})") from e
+
+
+def _decode(kind: int, p: bytes):
+    if kind == T_TARGET:
+        tag, *q = struct.unpack("<q6f", p)
+        return Target(_s(tag), np.array(q, float))
+    if kind == T_POWER:
+        seq, code = struct.unpack("<HB", p)
+        if not 1 <= code <= len(ACTIONS):
+            raise WireError(f"power action code {code}")
+        return PowerCmd(seq, ACTIONS[code - 1])
+    if kind == T_CONFIG:
+        seq, *rest = struct.unpack("<H6B6b6h", p)
+        return ConfigCmd(seq, tuple(rest[:6]), tuple(rest[6:12]), tuple(rest[12:]))
+    if kind == T_STATUS:
+        seq, state, flags, fw, cfg, now, off = struct.unpack("<HBBIIqq", p[:28])
+        vals = struct.unpack("<6q6f6B", p[28:28 + 78])
+        text, end = _read_text(p, 28 + 78)
+        if end != len(p) or state >= len(STATES) or max(vals[12:]) >= len(DRIVES):
+            raise WireError("status fields out of range")
+        from .machine import Status  # noqa: PLC0415 — the host's Status (the simulator's modules load with it): only a decoder of STATUS needs it
+
+        st = Status(np.array([_s(t) for t in vals[:6]]), np.array(vals[6:12], float), STATES[state],
+                    tuple(DRIVES[d] for d in vals[12:]), text or None, bool(flags & 1), _s(now), _s(off))
+        return StatusMsg(seq, st, fw, cfg)
+    if kind == T_REPLY:
+        seq, ok = struct.unpack("<HB", p[:3])
+        text, end = _read_text(p, 3)
+        if end != len(p):
+            raise WireError("reply: trailing bytes")
+        return Reply(seq, bool(ok), text)
+    raise WireError(f"unknown frame type 0x{kind:02x}")
+
+
+class Decoder:
+    """A byte stream -> messages. `feed` takes whatever arrived (any split); a frame that does not parse
+    is dropped and counted in `bad` (with why, `last_error`); `frames` counts those that did."""
+
+    def __init__(self):
+        self.buf = bytearray()
+        self.frames = self.bad = 0
+        self.last_error = ""
+
+    def feed(self, data: bytes) -> list:
+        out = []
+        self.buf += data
+        while (i := self.buf.find(0)) >= 0:
+            raw, del_to = bytes(self.buf[:i]), i + 1
+            del self.buf[:del_to]
+            if not raw:
+                continue  # (an empty frame: back-to-back delimiters)
+            try:
+                out.append(decode(raw))
+                self.frames += 1
+            except WireError as e:
+                self.bad += 1
+                self.last_error = str(e)
+        if len(self.buf) > 2 * MAX_FRAME:  # no delimiter in a frame's length: noise, dropped
+            self.buf.clear()
+            self.bad += 1
+            self.last_error = "no frame delimiter"
+        return out

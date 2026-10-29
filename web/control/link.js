@@ -3,7 +3,7 @@
 // commands ({type: mode|stream|move|script|stopScript}) and the simulated
 // world's actions ({type: sim, action}), and hands on what comes back:
 // hello (on every connect: this page's id `you`, rates, drive limits,
-// scripts, the session's mode), frames ({host, sim}), and for this page's
+// scripts, the session's mode), frames (hwc/1: t, q, base.pose, mode, paused, k at the top, then {host, sim}), and for this page's
 // own commands only, planned moves, the sliders' ranges, the pitcher's
 // previews and refusals ({re: the command's type, action (a sim's), message});
 // errors and throws are the session's or the world's (every page). A lost
@@ -19,7 +19,7 @@
 // their place among the frames (play.after); a handler that throws is logged
 // and costs its own message only. A line lost shows what it had sent first. While the host
 // builds its session (seconds after a restart) it says where the build is
-// (warming, host/warming.py: asked for with ?progress=1), before the hello.
+// (warming, hwc.serve.warming: asked for with ?progress=1), before the hello.
 import { makePlayout } from './playout.js';
 
 const RETRY_MS = 1000;
@@ -50,7 +50,7 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
       const m = JSON.parse(data);
       heard = now();
       if (m.type === 'frame') {
-        still = !!m.sim?.paused;
+        still = !!m.paused;
         if (document.hidden) { frame(m); return; }
         play.push(m);
         if (!ticking) { ticking = true; requestAnimationFrame(tick); }

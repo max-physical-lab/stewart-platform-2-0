@@ -33,21 +33,22 @@ from balance.estimator import KFSpec
 from balance.plant import Plant
 from balance.scenarios import lag
 from balance.sensor import Sensor
+from hwc.serve.gate import Gate
+from hwc.serve.inbox import Inbox
 from space.scene import stamp
 
 from .host import Hold, Host
 from .machine import calibrate, machine_clocks, wired
 from .motion import Motion
 from .plan import plan_path
-from . import automodes, certify, clock, commands, progress, rallylive, report, returner
-from .gate import Gate, admit
-from .inbox import Inbox, refusal
+from . import automodes, certify, clock, commands, modereg, progress, rallylive, report, returner
+from .policy import POLICY, admit, refusal
 from .livestate import Built, camera_sensor
 from .runner import Runner
 from .rate import RATE  # Hz, the host's ticks (host/rate.py)
 from .safety import Safety
 
-MODES = ("idle", "stream", "move", "script", "balance", "catch", "return", "rally")
+MODES = modereg.MODES  # the one registry of modes (host/modereg.py), published by hello
 MAX_K = 4.0  # fastest timescale
 SPEC = ControlSpec()  # the balancer's
 KF = KFSpec()  # its filter's
@@ -64,7 +65,7 @@ class Live(Built):
         """`seed`: the machine (its magnets, clocks), its USB link and the world's hand, drawn from it;
         `background`: ways out certified off the session thread (host/certify.py)."""
         self.rig, self._out, self.ball = rig, emit, ball  # rig: the server's read (host/snapshot.py's); the machine plans on its plant's own
-        self.inbox = Inbox()  # the pages' commands: Stop and Release ahead, a page's stream target coalesced
+        self.inbox = Inbox(POLICY)  # the pages' commands: Stop and Release ahead, a page's stream target coalesced
         self.k = 1.0
         self.cost = None  # this computer's wall s per simulated s of advancing (host/clock.py chunk), kept
         self.gate = Gate()  # shut while no page watches (host/server.py) or the user paused: the thread parks
@@ -105,9 +106,9 @@ class Live(Built):
 
     def command(self, msg, page=None) -> bool:
         """A command from `page` (its answers go to it alone): Pause and Resume act at once, and while paused
-        only some are taken (host/gate.py admit). Whether taken (queued or acted): the lease's (host/lease.py)."""
+        only some are taken (host/policy.py admit). Whether taken (queued or acted): the lease's (hwc.serve.lease)."""
         if (verdict := admit(self, msg, page)) is True:
-            dropped = self.inbox.put(page, msg)  # a flood's, what a Stop made moot: said (host/inbox.py)
+            dropped = self.inbox.put(page, msg)  # a flood's, what a Stop made moot: said (hwc.serve.inbox)
             for p, m, why in dropped:
                 self._out(refusal(m, why, p))
             if self.gate.paused and all(m is not msg for _, m, _ in dropped):
@@ -150,7 +151,7 @@ class Live(Built):
         built = stamp()  # before the plant reads stewart.xml: a build that lands meanwhile is the next one's
         same = built == self.built  # else a rebuilt machine: its fall, calibration and motion models anew
         landed, cal, motion = (self.landed, self.cal, self.motion) if same else ({}, None, None)
-        progress.step("plant")  # told to the pages waiting for the session (host/warming.py)
+        progress.step("plant")  # told to the pages waiting for the session (hwc.serve.warming)
         if powered:
             p = Plant(ball, clocks=clocks, abs0=self.abs0)
             fw = {}
@@ -202,7 +203,7 @@ class Live(Built):
         first, Stream from outside the space only into it (the first point in it on its way out:
         a sag past a stream's limit moves ~nothing): certified like a move (_certified)."""
         if mode not in MODES:
-            raise ValueError(f"mode {mode!r}: one of {MODES}")
+            raise ValueError(f"mode {mode!r}: one of {tuple(MODES)}")
         h, p = self.host, self.plant
         state = self.runner.machine.status().state  # now, not as of the last tick
         if mode != "idle" and h.lost:
@@ -224,7 +225,7 @@ class Live(Built):
                 self._certified(page, "mode", {"mode": mode}, p.home, lambda pts: self._enter(mode, pts, way_in=True),
                                 enter=True)
                 return
-        if mode in automodes.MODES:  # about home: the way there certified like a move
+        if MODES[mode].homing:  # about home: the way there certified like a move
             self._certified(page, "mode", {"mode": mode}, p.home, lambda pts: self._enter(mode, pts))
             return
         self._enter(mode)
@@ -238,7 +239,7 @@ class Live(Built):
         entry = plan_path(self.motion.planner, RATE, home, 0.5) if way_in else None  # before any change
         if mode in ("stream", "move"):
             new = self.motion
-        elif mode in automodes.MODES:  # home first, then the mode (host/automodes.py)
+        elif MODES[mode].homing:  # home first, then the mode (host/automodes.py)
             new = automodes.build(self, mode, home)
         else:
             new = Hold(h.setpoint)

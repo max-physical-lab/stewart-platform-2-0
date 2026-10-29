@@ -32,6 +32,7 @@ SLOPE = 2.0  # deg of cap per mm the guard's cap falls away from a cell (g's Lip
 # it is also how much of a cell a plan may use: 1.0 cost vh 500 ψ 90 −9 / −12 pts of catches, 4.0 gave the guard's steps back to the drives (golf limit:speed 1 → 7 at ψ 180); 2.0 between (docs/catching-frontier.md §4)
 SLOPE_PHI = 0.4  # deg of cap per deg of push azimuth off a sector (only the sector and its two neighbours count: 0.4 · 45° > 8°)
 REACH = 8.0  # deg: the table's CAP, past which no cell binds
+NEED = 8.0  # deg: the most tilt the aim law, the pull-in and the heave depth plan for (catching/coslide.py aim_deg, catching/coheave.py): the table's CAP, but a name of its own
 HOME_TOL = 1e-6  # mm: a base this close to home.pose is at it (the glide's quintic ends at home to float)
 _T: list = [None, None]  # (the motion space it was read from, its arrays and lists)
 
@@ -125,14 +126,14 @@ def cap1(pose) -> float:
 
 
 def envelope(poses, slope: float = SLOPE, slope_phi: float = SLOPE_PHI, many: bool = False,
-             reach: np.ndarray | float = REACH) -> np.ndarray:
+             reach: np.ndarray | float | None = None) -> np.ndarray:
     """deg: g at each pose (module doc; catching/tiltkern.py), toward `many`: any push (the cells' least sector), no more
     than `reach` (per pose or all: a caller who asks only whether g ≥ a level makes the lookup cheaper)."""
     T = _table()
     P = np.atleast_2d(np.asarray(poses, float))
     az = np.degrees(np.arctan2(P[:, 1], P[:, 0])) % 360.0
     return envs(P[:, 2], np.hypot(P[:, 0], P[:, 1]), az, lean(P)[1], T["z"], T["d"], T["Many"] if many else T["M"], T["S"],
-                T["step"], T["hz"], T["hd"], slope, slope_phi, np.ascontiguousarray(np.broadcast_to(np.minimum(reach, REACH), (len(P),))), many)
+                T["step"], T["hz"], T["hd"], slope, slope_phi, np.ascontiguousarray(np.broadcast_to(REACH if reach is None else np.minimum(reach, REACH), (len(P),))), many)
 
 
 def cap_any(poses) -> np.ndarray:

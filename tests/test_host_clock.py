@@ -33,7 +33,7 @@ def test_the_timescale_ceiling_does_not_depend_on_the_timescale_and_a_live_sessi
             while len(sims) < 60:  # a second of frames: both averages settle
                 m = json.loads((await ws.receive(timeout=10)).data)
                 if m["type"] == "frame" and m["sim"]["rtMax"] is not None:
-                    sims.append(m["sim"])
+                    sims.append({**m["sim"], "rt": m["rt"]})  # rt is a top-level key now
             assert sims[-1]["rtMax"] >= 0.95 * sims[-1]["rt"] > 0  # never below what it runs
             await ws.close()
     asyncio.run(go())

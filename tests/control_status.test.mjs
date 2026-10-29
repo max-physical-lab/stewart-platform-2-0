@@ -5,7 +5,7 @@ import { progress, status } from '../web/control/status.js';
 
 const frame = (host = {}, sim = { rt: 1, behind: false, ball: null }) => ({
   host: { mode: 'stream', pose: [0, 0, 0, 0, 0, 0], setpoint: [0, 0, 0, 0, 0, 0], unreachable: false,
-    move: null, script: null, est: null, ...host }, sim });
+    move: null, script: null, est: null, ...host }, rt: sim?.rt, sim: sim && (({ rt, ...rest }) => rest)(sim) }); // rt: a top-level key (hwc/1)
 
 test('a refused setpoint outranks everything', () => {
   assert.equal(status(frame({ unreachable: true, move: { progress: 0.5, T: 1 } }), { mode: 'move' }).tone, 'alarm');
