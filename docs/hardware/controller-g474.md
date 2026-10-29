@@ -111,10 +111,13 @@ RX ISR：依 ID 解碼 → SOF 時間戳（FDCAN 外部時間戳）→ 該顆 ti
 USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的時間戳（G474 自己的時鐘；另附送出時刻與 G474 對主機幀的最小偏移，主機以 NTP 的 (下行 − 上行)/2 對時：`host/clocksync.py`，audit A30a）；速率由主機用每顆自己的兩次讀數與時間戳估（A7；不另讀 0x32，省匯流排預算；host/machine.py `Status`）
 ```
 
-- PC 的幀斷了（USB 逾時）：F5 照送最後的目標（保持），逾時過久 → fault；不要讓 0x98 心跳跟著停。
-- **線上格式**（USB CDC 的位元組流）：`host/wire.py` 檔頭是規格，主機（`host/realmachine.py`）、模擬的 G474（`host/emulator.py`）與韌體（`firmware/g474`）共用同一份：COBS 分幀 + CRC-16；向下 TARGET（主機標籤 int64 µs + 6×float32 曲柄角）、POWER（enable/release/stop/clear，回 REPLY：拒絕的理由）、CONFIG（每腿 CAN 位址、方向、圈數：`host/calib.py`）；向上每個 F5 timer tick 一個 STATUS（序號、狀態、驅動狀態、fault 文字、韌體原始碼 hash、config CRC、`now`/`off`、六個讀數的時間戳與曲柄角）。PC 這邊斷線時的行為（`stop`，不 `release`）見 architecture.md「實機與模擬機」。
+- PC 的幀斷了（USB 逾時）：F5 照送最後的目標（保持），**PC 靜默 250 ms（on 時，沒有任何有效幀）→ G474 自己 fault 並保持**（各腿保持最後目標、0x98 心跳照送，絕不 release、絕不自動 enable；實作 `host/firmware.py` `USB_FAULT`，C 同）。這是主機當機、拔線、USB 接收卡死時的最後防線；主機自己的偵測更快（見下，50 ms）。不要讓 0x98 心跳跟著停。
+- **線上格式**（USB CDC 的位元組流）：`host/wire.py` 檔頭是規格，主機（`host/realmachine.py`）、模擬的 G474（`host/emulator.py`）與韌體（`firmware/g474/`）共用同一份（`tests/fixtures/wire_frames.json` 是兩邊共用的黃金向量）：COBS 分幀（標準 COBS：滿 254 個非零位元組的 run 後不加 0x01）+ CRC-16/CCITT-FALSE（`binascii.crc_hqx`，check 0x29B1）；向下 TARGET（主機標籤 int64 µs + 6×float32 曲柄角）、POWER（enable/release/stop/clear，回 REPLY：拒絕的理由）、CONFIG（每腿 CAN 位址、方向、圈數：`host/calib.py`）；向上每個 F5 timer tick 一個 STATUS（序號、狀態、驅動狀態、`tgt`/`ack`、fault 文字、韌體原始碼 hash、config CRC、`now`/`off`、六個讀數的時間戳與曲柄角）。PC 這邊斷線時的行為（`stop`，不 `release`）見 architecture.md「實機與模擬機」。
 
-- 讀取跟控制解耦（A7）；檔位：ACTIVE 800 Hz／SETTLED 50 Hz／IDLE 10 Hz F5 + 讀取（≥10 Hz 才餵得到 0x98 的 300 ms）。
+- 讀取跟控制解耦（A7）；檔位：ACTIVE 800 Hz／SETTLED 50 Hz／IDLE 10 Hz F5 + 讀取（≥10 Hz 才餵得到 0x98 的 300 ms）。**檔位只管 CAN 上的 F5 與讀取，不管 USB 的 STATUS**：STATUS 固定 800 Hz（F5 timer 的每一 tick），任何狀態、任何檔位都一樣。主機以「STATUS 靜默 50 ms（`LINK_TIMEOUT`，= 40 個報告）」判斷斷線並送 `stop`，STATUS 若降到 10 Hz 就會在 IDLE 誤判斷線、不斷重連。
+- **CONFIG 規則**：G474 只在 `off` 或 `booting` 接受 CONFIG（REPLY ok=1）；其他狀態一律 ok=0（含相同內容），不改任何東西。通電的驅動器下改腿↔位址、方向或圈數，下一個 TARGET 會讓某顆曲柄跳 22.5°（一圈）或朝反方向轉。主機因此：先等第一個 STATUS，再依 `state`/`cfg` 判斷；`cfg` 不符且 `off`/`booting` → 才送 CONFIG；`cfg` 不符且已通電 → 拒絕連線並說明（操作員 stop + release，或 G474 斷電重上）；`cfg` 相符 → 不送；連上時發現 `on`/`enabling` → 送 `stop`，絕不接手繼續跑。
+- **`qok`（STATUS 尾端，`ack` 之後）**：bit i = 第 i 腿的 q 有效。不安全重啟後 G474 可能不知道真實曲柄位置，那幾腿填 0；主機視其 q 為未知（NaN），不送任何 TARGET、拒絕 Enable 與（未 force 的）Release。POWER 另有 `reboot`（動作碼 5，payload 多一個腿索引 0–5，只在 off/fault）。
+- **聽得見的證明**：STATUS 帶 `tgt`（已套用的 TARGET 幀數，mod 65536）與 `ack`（最後處理的 POWER/CONFIG seq）。主機送了 TARGET 而 `tgt` 不動（任何狀態）＝ G474 的 USB 接收卡死（deaf），視同斷線：stop、重連、不 enable；POWER 沒收到 REPLY 時，`ack` 區分「它處理了，REPLY 丟了」與「它根本沒聽到」。
 - 控制 task 不准 busy-wait（lesson E）。
 
 ## 6. 開機與故障

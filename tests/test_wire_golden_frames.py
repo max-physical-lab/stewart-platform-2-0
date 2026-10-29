@@ -1,0 +1,108 @@
+"""Known answers for the wire codec (host/wire.py): the CRC's check value, standard COBS vectors (the 254-byte run) and one golden frame
+per message type (tests/fixtures/wire_frames.json: a C firmware tests against the same file)."""
+
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from host import wire
+from host.machine import Status
+
+GOLD = json.loads((Path(__file__).parent / "fixtures" / "wire_frames.json").read_text())
+
+
+def _crc_bitwise(data: bytes) -> int:  # the definition (poly 0x1021, init 0xFFFF, no reflection, no xorout), independent of binascii
+    crc = 0xFFFF
+    for b in data:
+        crc ^= b << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021) & 0xFFFF if crc & 0x8000 else (crc << 1) & 0xFFFF
+    return crc
+
+
+def test_crc16_is_ccitt_false_check_value_0x29b1():
+    assert wire.crc16(b"123456789") == 0x29B1
+    for c in GOLD["crc16"]:
+        data = bytes.fromhex(c["data"])
+        assert wire.crc16(data) == c["crc"] == _crc_bitwise(data)
+
+
+@pytest.mark.parametrize("case", GOLD["cobs"], ids=lambda c: c["name"])
+def test_cobs_matches_the_standard_vectors(case):
+    data, enc = bytes.fromhex(case["data"]), bytes.fromhex(case["encoded"])
+    assert wire.cobs_encode(data) == enc and wire.cobs_decode(enc) == data and 0 not in enc
+
+
+def test_cobs_254_run_is_canonical_and_the_non_canonical_form_still_decodes():
+    run = bytes(range(1, 255))
+    enc = wire.cobs_encode(run)
+    assert enc == b"\xff" + run and len(enc) == 255  # (no 0x01 after the full run: the byte-exact form a C encoder writes)
+    assert wire.cobs_decode(enc + b"\x01") == run  # (the earlier host encoder's form, still read)
+    assert wire.cobs_encode(run + b"\x00") == b"\xff" + run + b"\x01\x01"
+    assert wire.cobs_decode(wire.cobs_encode(bytes(range(1, 255)) * 3 + b"\x07")) == bytes(range(1, 255)) * 3 + b"\x07"
+
+
+def _nan(x):
+    return math.nan if x is None else x
+
+
+def _msg(f: dict):
+    kind = f["type"]
+    if kind == "target":
+        return wire.Target(math.nan if f["tag_us"] is None else f["tag_us"] * 1e-6, np.array(f["q"]))
+    if kind == "power":
+        return wire.PowerCmd(f["seq"], f["action"], f.get("leg"))
+    if kind == "config":
+        return wire.ConfigCmd(f["seq"], tuple(f["addr"]), tuple(f["sign"]), tuple(f["turns"]))
+    if kind == "reply":
+        return wire.Reply(f["seq"], f["ok"], f["text"])
+    st = Status(np.array([_nan(None if t is None else t * 1e-6) for t in f["t_us"]]), np.array([_nan(x) for x in f["q"]]), f["state"],
+                tuple(f["drives"]), f["fault"], f["clearable"], _nan(None if f["now_us"] is None else f["now_us"] * 1e-6),
+                _nan(None if f["off_us"] is None else f["off_us"] * 1e-6))
+    return wire.StatusMsg(f["seq"], st, f["fw"], f["cfg"], f["tgt"], f["ack"], f["qok"])
+
+
+@pytest.mark.parametrize("case", GOLD["frames"], ids=lambda c: c["name"])
+def test_each_message_type_encodes_to_its_golden_frame_and_decodes_back(case):
+    msg, raw = _msg(case["fields"]), bytes.fromhex(case["hex"])
+    assert wire.encode(msg) == raw and raw[-1] == 0 and 0 not in raw[:-1]
+    dec = wire.Decoder()
+    (got,) = dec.feed(raw)
+    assert dec.bad == 0 and wire.encode(got) == raw  # (decode then encode: the same bytes)
+    if case["fields"]["type"] == "config":
+        assert got.crc == case["fields"]["crc32"]
+    if case["fields"]["type"] == "status":
+        assert got.status.state == case["fields"]["state"] and got.seq == case["fields"]["seq"]
+        assert (got.tgt, got.ack, got.qok) == (case["fields"]["tgt"], case["fields"]["ack"], case["fields"]["qok"])
+    assert {c["fields"]["type"] for c in GOLD["frames"]} == {"target", "power", "config", "reply", "status"}
+
+
+def test_a_value_the_format_cannot_hold_is_a_wire_error_never_an_overflow():
+    with pytest.raises(wire.WireError):
+        wire.encode(wire.StatusMsg(1, Status(np.zeros(6), np.full(6, 1e300), "on", ("on",) * 6, None, False, 0.0, 0.0)))  # float32 overflow
+    with pytest.raises(wire.WireError):
+        wire.encode(wire.Target(1e300, np.zeros(6)))  # int64 µs overflow
+    with pytest.raises(wire.WireError):
+        wire.encode(wire.Target(1.0, np.array([0, 0, 0, 0, 0, math.nan])))  # never a NaN down to a drive
+    with pytest.raises(wire.WireError):
+        wire.encode(wire.Target(1.0, np.array([0, 0, 0, 0, math.inf, 0])))
+    with pytest.raises(wire.WireError):
+        wire.encode(wire.Target(1.0, np.zeros(5)))
+
+
+def test_qok_names_the_legs_whose_angle_is_not_a_pose_and_reboot_carries_its_leg():
+    assert wire.StatusMsg(1, Status(np.zeros(6), np.zeros(6), "off", ("off",) * 6, None, False, 0.0, 0.0), qok=0x2F).bad_legs == [4]
+    assert wire.StatusMsg(1, Status(np.zeros(6), np.zeros(6), "off", ("off",) * 6, None, False, 0.0, 0.0)).bad_legs == []
+    for bad in (wire.PowerCmd(1, "reboot"), wire.PowerCmd(1, "reboot", 6), wire.PowerCmd(1, "stop", 2)):
+        with pytest.raises(wire.WireError):
+            wire.encode(bad)
+    good = wire.encode(wire.PowerCmd(5, "reboot", 5))
+    assert wire.Decoder().feed(good) == [wire.PowerCmd(5, "reboot", 5)]
+    body = wire.cobs_decode(good[:-1])[:-2]  # a reboot with no leg, a leg past 5, a stop with a trailing byte: not frames
+    for payload in (body[:-1], body[:-1] + b"\x06", wire.cobs_decode(wire.encode(wire.PowerCmd(5, "stop"))[:-1])[:-2] + b"\x00"):
+        raw = wire.frame(payload[0], payload[1:])
+        dec = wire.Decoder()
+        assert dec.feed(raw) == [] and dec.bad == 1

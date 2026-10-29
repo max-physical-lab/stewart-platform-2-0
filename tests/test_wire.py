@@ -46,7 +46,8 @@ def test_a_status_round_trips_with_its_nans_text_and_flags():
 
 def test_power_config_and_reply_round_trip():
     for action in wire.ACTIONS:
-        assert _roundtrip(wire.PowerCmd(7, action)) == wire.PowerCmd(7, action)
+        cmd = wire.PowerCmd(7, action, 2 if action in wire.LEG_ACTIONS else None)
+        assert _roundtrip(cmd) == cmd
     cfg = wire.ConfigCmd(9, (3, 1, 2, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, -3, 5, 0, 1, 40))
     assert _roundtrip(cfg) == cfg and cfg.crc == wire.config_crc(cfg.addr, cfg.sign, cfg.turns) != IDENTITY.config().crc
     assert _roundtrip(wire.Reply(3, False, "enable: legs [2] are tripped (0x3E): Clear first")) == wire.Reply(3, False, "enable: legs [2] are tripped (0x3E): Clear first")
@@ -110,5 +111,5 @@ def test_the_codecs_names_are_the_firmwares():
     assert wire.STATES == STATES
     assert set(wire.DRIVES) == {"on", "off", "tripped", "clearing"}
     from host.fwpower import Power
-    assert "explode" not in wire.ACTIONS and set(wire.ACTIONS) == {"enable", "release", "stop", "clear"}
-    assert Power  # (the actions are fwpower's own: its docstring lists these four)
+    assert "explode" not in wire.ACTIONS and set(wire.ACTIONS) == {"enable", "release", "stop", "clear", "reboot"}
+    assert Power  # (the first four actions are fwpower's own: its docstring lists them; reboot is the C firmware's)

@@ -8,20 +8,20 @@ schedule) is in link seconds, `wall()` converts a duration for a blocking call.
 `Transport`: a byte pipe with timeouts, over pyserial (a CDC port: the G474's USB) or a raw fd (the
 emulator's pty). A dead pipe is `LinkClosed`; a timeout is an empty read, not an error.
 
-`EventLog`: what happened on the link, in order, for the bring-up (lessons-from-1.0 E: everything is
-kept, nothing filtered): a ring in memory and, with a path, one JSON object a line.
+`EventLog`, `RawLog`: what happened on the link and every byte that crossed it (host/linklog.py, re-exported here).
 """
 
 from __future__ import annotations
 
-import json
+import errno
 import os
 import select
-import threading
 import time
-from collections import deque
-from pathlib import Path
 from typing import Protocol
+
+from .linklog import EventLog, RawLog  # noqa: F401 — re-exported
+
+WRITE_TIMEOUT = 0.005  # s a write may wait for the pipe: the tick is 1.25 ms, a CDC write is ~0.1 ms; a stuck one is link trouble
 
 
 class LinkClosed(OSError):
@@ -63,14 +63,17 @@ class SerialTransport:
     """A serial/CDC device through pyserial. The baud rate means nothing to a CDC port (USB bulk); a standard one
     keeps macOS from asking the driver for a custom rate (IOSSIOSPEED), which a pty (the emulator) refuses."""
 
-    def __init__(self, device: str, baud: int = 115200, write_timeout: float = 0.2):
+    def __init__(self, device: str, baud: int = 115200, write_timeout: float = WRITE_TIMEOUT):
         import serial  # noqa: PLC0415 — pyserial: only the real link needs it
 
         self._serial = serial
         try:
-            self.port = serial.Serial(device, baud, timeout=0, write_timeout=write_timeout)
+            # exclusive: a second host process (or a terminal program) on the same port would stream TARGETs against ours
+            self.port = serial.Serial(device, baud, timeout=0, write_timeout=write_timeout, exclusive=True)
         except (OSError, serial.SerialException) as e:
-            raise LinkClosed(f"{device}: {e}") from e
+            busy = "exclusively lock" in str(e) or getattr(e, "errno", None) in (errno.EBUSY, errno.EAGAIN)
+            raise LinkClosed(f"{device}: " + (f"already open in another process ({e}): only one host may drive the G474"
+                                              if busy else str(e))) from e
         self.device = device
 
     def read(self, timeout: float) -> bytes:
@@ -104,8 +107,8 @@ class FdTransport:
     `drop_when_full` (a non-blocking fd): a write that does not all go is LinkClosed at once instead of waiting
     (the emulator's uplink: a G474 does not wait for a PC that does not read)."""
 
-    def __init__(self, fd: int, own: bool = True, drop_when_full: bool = False):
-        self.fd, self.own, self.drop = fd, own, drop_when_full
+    def __init__(self, fd: int, own: bool = True, drop_when_full: bool = False, write_timeout: float = WRITE_TIMEOUT):
+        self.fd, self.own, self.drop, self.write_timeout = fd, own, drop_when_full, write_timeout
 
     def read(self, timeout: float) -> bytes:
         try:
@@ -113,6 +116,8 @@ class FdTransport:
             if not ready:
                 return b""
             data = os.read(self.fd, 4096)
+        except BlockingIOError:
+            return b""  # (readable by select, and nothing there by the time of the read: a pty does this; not a closed pipe)
         except (OSError, ValueError) as e:
             raise LinkClosed(f"fd {self.fd}: {e}") from e
         if not data:
@@ -120,18 +125,31 @@ class FdTransport:
         return data
 
     def write(self, data: bytes) -> None:
+        """All of `data`, within `write_timeout`: a write that would block (EAGAIN, a full pipe) is waited for until then and is
+        LinkClosed ("stuck") after it; with `drop_when_full` a write that does not all go is LinkClosed at once."""
         view = memoryview(data)
         try:
             if self.drop:
-                if os.write(self.fd, view) != len(view):
+                try:
+                    done = os.write(self.fd, view)
+                except BlockingIOError:
+                    done = 0
+                if done != len(view):
                     raise LinkClosed(f"fd {self.fd}: full")
                 return
+            deadline = time.monotonic() + self.write_timeout
             while view:
-                _, ready, _ = select.select([], [self.fd], [], 0.2)
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    raise LinkClosed(f"fd {self.fd}: write stuck")
+                _, ready, _ = select.select([], [self.fd], [], left)
                 if not ready:
                     raise LinkClosed(f"fd {self.fd}: write stuck")
-                view = view[os.write(self.fd, view):]
-        except (OSError, ValueError) as e:  # (BlockingIOError: full)
+                try:
+                    view = view[os.write(self.fd, view):]
+                except BlockingIOError:
+                    continue  # (writable by select, no room for the write: wait again, within the timeout)
+        except (OSError, ValueError) as e:
             raise LinkClosed(f"fd {self.fd}: {e}") from e
 
     def close(self) -> None:
@@ -140,32 +158,3 @@ class FdTransport:
                 os.close(self.fd)
             except OSError:
                 pass
-
-
-class EventLog:
-    """Thread-safe: `add(kind, **fields)` stamps the event with the link clock and keeps it."""
-
-    def __init__(self, path: str | Path | None = None, clock: Clock | None = None, keep: int = 5000):
-        self.clock, self.ring, self.lock = clock or Clock(), deque(maxlen=keep), threading.Lock()
-        self.file = None
-        if path is not None:
-            Path(path).parent.mkdir(parents=True, exist_ok=True)
-            self.file = open(path, "a", buffering=1)
-
-    def add(self, kind: str, **fields) -> dict:
-        ev = {"t": round(self.clock.now(), 6), "kind": kind, **fields}
-        with self.lock:
-            self.ring.append(ev)
-            if self.file is not None:
-                self.file.write(json.dumps(ev, default=str) + "\n")
-        return ev
-
-    def events(self, kind: str | None = None) -> list:
-        with self.lock:
-            return [e for e in self.ring if kind is None or e["kind"] == kind]
-
-    def close(self) -> None:
-        with self.lock:
-            if self.file is not None:
-                self.file.close()
-                self.file = None
