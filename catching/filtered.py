@@ -26,6 +26,7 @@ from .shield import Shield
 from .shieldkern import work as shield_work
 from .slew import frozen as slew_frozen, guarded, work as slew_work
 from .steer import SteerCatch
+from .tiltcap import lean1
 
 TILT_KEEP, EVERY = 0.5, 4  # deg, ticks: the sent poses kept for the collision replay (catching/posecheck.py's defaults)
 DT = 1.0 / 800.0  # s: the host's tick
@@ -94,6 +95,7 @@ class FilteredCatch(SteerCatch):
         self.kept = 0
         self.stats["rl_tick_s"] = deque(maxlen=20000)
         self.stats["rl_clip_ticks"] = self.stats["rl_slew_ticks"] = self.stats["rl_shield_viol"] = 0
+        self.stats["rl_cut"] = [0, 0, 0.0]  # [ticks the planner asked > TILT_KEEP, of them ticks the shield cut the tilt by > 0.05°, the deg it cut]
 
     def warm_tick(self) -> None:
         """The tick's two kernels, `Shield.project1` and `slew.guarded`, run once on copies (catching/tickwarm.py): they load from numba's
@@ -139,8 +141,14 @@ class FilteredCatch(SteerCatch):
         sh.setpoint = p.copy()
         sh._keep(t)
         t0 = time.perf_counter()
-        tgt, clip = self.shield.project1(self.want(p, t, host))
+        want = self.want(p, t, host)
+        tgt, clip = self.shield.project1(want)
         self.stats["rl_clip_ticks"] += int(clip > 0)
+        if (th := lean1(want)) > TILT_KEEP:  # (what the plan asked of the tilt against what the shield let through)
+            cut = th - lean1(tgt)
+            self.stats["rl_cut"][0] += 1
+            self.stats["rl_cut"][1] += cut > 0.05
+            self.stats["rl_cut"][2] += max(cut, 0.0)
         args, ws, o7 = self._g
         if self.t_last is None:  # the filter starts where the plate is (the live host's approach to the wait pose is planned from there)
             self.lx, self.lv = np.asarray(host.setpoint, float).copy(), np.zeros(6)

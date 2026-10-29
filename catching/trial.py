@@ -248,6 +248,7 @@ def metrics(log: Log, xy: np.ndarray, catch: Catch, p: Plant, t0: float, target)
            "cert_over": catch.stats.get("cert_over", [0, 0.0]),  # [ticks the guard's fall left a pose past the caps' certificate, the most by deg]
            "plan_over": [catch.stats.get(f"plan_over_{ph}", [0, 0.0]) for ph in ("steer", "glide")],  # per phase [ticks the pose asked was past g (the guard acted), the most by deg]
            "env_over": catch.stats.get("env_over", [0, 0.0]),  # [the same past the guard's envelope g (a smaller cap), the most by deg]
+           "shield_cut": catch.stats.get("rl_cut"),  # [ticks asked > 0.5° of tilt, ticks the shield cut it by > 0.05°, the deg cut] (catching/filtered.py)
            "counts": {k: catch.stats[k] for k in getattr(catch, "COUNTS", ())},  # the mode's paths (catching/steer.py)
            "steer_off": catch.stats.get("steer_off"), "steer_off4": catch.stats.get("steer_off4"),  # (mm, pose) tilted > 1°, > 4°
            "plan_ms_max": 1e3 * max(catch.stats["plan_s"], default=0.0),
