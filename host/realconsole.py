@@ -42,7 +42,7 @@ def console(s) -> None:
             elif words[0] == "power" and len(words) >= 2:
                 action, force, leg = parse_power(words)
                 s.power(action, force=force, leg=leg)
-                print(f"{action}: sent", flush=True)
+                print(f"{action}{'' if leg is None else f' {leg}'}: sent", flush=True)
             elif words[0] == "mode" and len(words) == 2:
                 s.set_mode(words[1])
                 print(f"mode {words[1]}", flush=True)
