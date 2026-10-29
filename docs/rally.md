@@ -25,6 +25,7 @@ sh tools/lane.sh -m 1.3 1 uv run pytest -q tests/test_rally_rest.py tests/test_r
 uv run python -m rally.hitstats design/out/rally/bench_px2_main_a.json --fit   # SAT_A/U/R 的重擬合（換機器要重跑）
 uv run python -m host.record tennis/rally --hits 36`（process 396）。
 - **唯一的 held-out 失敗**（seed 2038，第 232 擊 camera lost）：抽到 0.96 px 像素雜訊（接近上限），最後四擊落點偏差 44 → 52 → 115 → 153 mm，basin 邊的連鎖（§4.5）。
+- **跨回合的學習器與發球前的雜訊校準（§4.13，`claude/rally-noisecal`）**：相機側的學習器（像素／直徑雜訊、相機座傾角）是相機與座的性質，現在重新進場時帶過去（`rallylive.carry`）；牆側的（落點偏置、牆位、e_w、κ）不帶；一次進場內它們本來就跨發球、丟球、reseed 留著（盤點表）。bench 新增 `--session N`（同一台主機連發 N 次、學習器全留，第一發與之後分開報）。單把雜訊帶過去會讓第二發 **133/300** 失敗（rest 的閘不再誤報→只剩 Δχ² 30 的落下出口，2 px 要 ~19 幀，第一次計畫太晚）；加 `rest_early`（落下從第一次看到起的測試，Δχ² 5）與 `rest_v` 50（main 300）後 **0/300**，第一發逐擊近 main（2/300 → 1/300，rms 22.82 → 22.53）。2 px 臂 1/298 → 1/298（rms −0.04 mm）、保持臂 cam 0°／1° 0/24、1/24 → 0/24、0/24、held-out 1 px × 300 **50/50 → 50/50**（rms −0.01 [−0.09, +0.06] mm）、違規 0。發球前的雜訊校準是選用的 `noise_early`（rest 的靜止幀用 3 階差分在第 ~8–10 幀估出雜訊，不延後計畫）：保持的 2 px 球 **22/24 → 7/24** 失敗，但直接落下的 2 px 第一發 1/300 → 3/300（n.s.），所以預設關。
 
 ## 1. 文獻：用了什麼
 
@@ -663,7 +664,7 @@ held-out 的每回合 tick p99 見下表。
 | 保持 1 s，相機 0°，24 seed × 60 擊 | 0/24 → 0/24 | 6.95 → 6.72；−0.23 [−0.53, +0.06]；rest 24 begin／24 fall／0 moved |
 | 保持 1 s，相機 1° | 1/24 → 0/24 | 9.04 → 8.66；−0.38 [−1.37, +0.30] |
 | 保持 1 s，2 px | 22/24 → 22/24（逐擊相同；rest 11 fall／13 moved）| 10.22 → 10.22 |
-| **held-out 1 px × 300，`--planner model`，seed 2000–2049** | HO_FAIL | HO_RMS |
+| **held-out 1 px × 300，`--planner model`，seed 2000–2049** | 0/50 → **0/50**（全到 300 擊）；違規 0、faults 0；rest 50 begin／50 fall／0 moved | 5.49 [5.14–5.93] → 5.48 [5.14–5.90]；**−0.01 [−0.09, +0.06]**（n.s.）|
 
 **noise_early = 1（選用，沿用同一組臂）**
 
@@ -744,6 +745,12 @@ sh tools/run.sh -m 1.4 -o design/out/rally/bench_g_scr_2100.json 3 uv run python
 sh tools/run.sh -m 1.35 1 uv run python -m rally.probe 2008 14 px=2      # §4.10 每次重規劃逐 tf 單獨跑一次（誰可行、誰被什麼擋）；--report design/out/rally/probe_2008.pkl
 sh tools/felix-run.sh -m 1.5 -i design/out/rl/law.json 1 ed91425d 'uv run python -m rally.bench -n 17 -j 1 --max-hits 300 --planner model --seed0 2000 --tag _ho_main_a' design/out/rally/bench_ho_main_a.json   # §4.10 held-out（_b：2017 起 17、_c：2034 起 16；「後」＝HEAD）
 sh tools/run.sh -m 1.2 -i design/out/rl/law.json -o design/out/rally/bench_a_camd1_o1.json 1 sh rally/arms.sh _o1 -n 24 -j 1 --seed0 2000 --max-hits 60 -- camd1   # §4.10 壓力臂（base、wa5 同）
+sh tools/felix-run.sh -m 1.4 -i design/out/rl/law.json 2 <ref> 'uv run python -m rally.bench -j 2 -n 100 --seed0 2100 --max-hits 6 --over px=2 --session 2 --tag _z_scr_a' design/out/rally/bench_z_scr_a.json
+#   §4.13 2 px 篩（每台機器 2 發；另一半 --seed0 2200 -n 200）；「前」：同指令加 --spec rest_early=0 --spec rest_v=300（有 --session＝帶過去但 main 的 rest；不加＝單發＝main）；noise_early：--spec noise_early=1
+uv run python -m rally.pair design/out/rally/bench_as_scr.json design/out/rally/bench_z_scr_a.json --serves later   # §4.13 第二發以後（--serves first｜later｜all）
+sh tools/felix-run.sh -m 1.3 -i design/out/rl/law.json 2 <ref> 'uv run python -m rally.bench -j 2 -n 24 --seed0 2000 --max-hits 60 --hold 1 --over px=2 --tag _h1p2_Z' design/out/rally/bench_h1p2_Z.json   # §4.13 保持臂（cam_deg=1、無 --over 同）
+sh tools/lane.sh -m 1.3 1 uv run python -m rally.svprobe 2100 40 --lead --oracle [rest_early=0 rest_v=300]   # §4.13 帶過去的雜訊（oracle）下的看到→計畫時間
+uv run pytest -q tests/test_rally_session.py tests/test_rally_noisecal.py   # §4.13 的測試
 uv run python -m host.record tennis/rally --hits 36 && npm run serve   # 回放 /replay.html?run=tennis-rally（同 rally.record；36 擊 ~1 min）
 npm run serve                                                   # 即時：/control.html，Pitcher 選 tennis → Enable → Rally → Serve
 uv run pytest tests/test_rally_wall.py tests/test_rally_core.py tests/test_rally_offtick.py tests/test_rally_host.py \
