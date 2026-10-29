@@ -1,0 +1,216 @@
+"""The real link's frame layer: the pipe, what is written and read, the newest STATUS and the replies waited for.
+
+`LinkCore` is the half of host/realmachine.py that knows nothing of supervision (host/linksup.py: connect, watchdog,
+loss, reconnect) or of the Machine calls (host/realmachine.py). Everything is shared state under `lock`/`cond` (the
+reader thread, the host's tick and the operator's commands all touch it); a write has its own lock and a short timeout
+(host/linkio.py WRITE_TIMEOUT), so no thread waits long on another's.
+"""
+
+from __future__ import annotations
+
+import math
+import threading
+from collections import deque
+from typing import Callable
+
+from . import wire
+from .calib import Calib
+from .linkio import Clock, EventLog, LinkClosed, LinkError, Transport
+
+LINK_TIMEOUT = 0.05  # link s without a STATUS: the link is lost (40 of the G474's 1.25 ms reports)
+REPLY_TIMEOUT = 0.5  # s a POWER or CONFIG waits for its REPLY
+Q_MAX = 3.0  # rad: a crank angle beyond this is a bug, not a pose (the crank swings -2.5..+1.5 over the full space)
+CONFIG_RESEND = 0.2  # s between CONFIGs to a G474 that reset (reports another CRC while off/booting)
+CONFIG_STATES = ("off", "booting")  # the G474 takes a CONFIG only here (host/wire.py: the CONFIG rule)
+DRAIN = 64  # reads one `_pump` takes at most while the pipe still has bytes (a backlog of a stalled host)
+DEAF_STALL = 0.04  # link s the G474's applied-TARGET count may stand still while we send before it is deaf
+DEAF_WINDOW = 0.01  # s a TARGET is given to be applied before it counts as sent-and-ignored
+DEAF_FRAMES = 16  # TARGETs written (and old enough) during a stall that make it deaf
+LOCK_WAIT = 0.05  # s a write waits for another thread's (at most one WRITE_TIMEOUT)
+
+
+class LinkCore:
+    def __init__(self, connect: Callable[[], Transport], calib: Calib, clock: Clock | None, log: EventLog | None, link_timeout: float):
+        self.connect, self.calib = connect, calib
+        self.clock = clock or Clock()
+        self.log = log or EventLog(clock=self.clock)
+        self.link_timeout = link_timeout
+        self.expect = calib.config().crc  # the config CRC the G474 must report
+        self.expect_fw = calib.expected_fw  # the firmware hash it must report, if the calibration names one
+        self.lock, self.wlock = threading.Lock(), threading.Lock()  # state; writes
+        self.cond = threading.Condition(self.lock)
+        self.tp: Transport | None = None
+        self.dec = wire.Decoder()
+        self.msg: wire.StatusMsg | None = None  # the newest STATUS (kept across a loss: its last word)
+        self.conn_status = 0  # STATUS frames on this connection
+        self.up = False  # connected and past the handshake (a runtime CONFIG resend is the reader's only then)
+        self.rx = -math.inf  # link time of the last valid frame
+        self.lost: str | None = "not opened"
+        self.deaf = False  # TARGETs we send are not applied (STATUS.tgt stands still): its USB receive hears nothing
+        self.sent_times: deque[float] = deque(maxlen=512)  # link time of each TARGET written on this connection
+        self.tgt_last, self.tgt_changed = -1, -math.inf  # the G474's applied-TARGET count, and when it last moved
+        self.trouble: str | None = None  # a reason the reader must declare the link lost (a deaf G474, a foreign firmware)
+        self.closing = False
+        self.enable_seq: int | None = None  # the last `enable` written and not yet seen processed (STATUS.ack): the state it left is unknown
+        self.seq = 0  # the next command's
+        self.waiting: set[int] = set()  # seqs whose REPLY somebody waits for; any other REPLY is logged and dropped
+        self.replies: dict[int, wire.Reply] = {}
+        self.fw: int | None = None
+        self.last_state: str | None = None
+        self.cfg_sent, self.cfg_seq, self.cfg_note = -math.inf, -1, ""
+        self.last_send = -math.inf  # link time of the last TARGET written
+        self.rx_seq: int | None = None
+        self.bad_done = 0  # unparseable frames on earlier connections
+        self.stats = {"sent": 0, "dropped": 0, "status": 0, "missed": 0, "bad": 0, "bad_q": 0, "losses": 0, "reconnects": 0,
+                      "max_gap": 0.0}
+
+    # ---- writing ----
+    def _next(self) -> int:
+        with self.lock:
+            self.seq = (self.seq + 1) & 0xFFFF
+            return self.seq
+
+    def _write(self, msg, resync: bool = False) -> None:
+        """One frame down the pipe, then the raw log (queued: the pipe never waits for a disk). `resync`: a 0x00 goes first, so a
+        frame cut short by an earlier write that timed out (a prefix stays in the pipe) ends there and this one is read whole
+        (both decoders skip the empty frame): the stop that loss, close and the handshake write is never swallowed."""
+        tp = self.tp
+        if tp is None:
+            raise LinkClosed("no pipe")
+        data = wire.encode(msg)
+        if resync:
+            data = b"\x00" + data
+        if not self.wlock.acquire(timeout=LOCK_WAIT):
+            raise LinkClosed("write lock busy")
+        try:
+            tp.write(data)
+        finally:
+            self.wlock.release()
+            if self.log.raw is not None:  # (also a write that failed: what was tried is data; `down` never raises)
+                self.log.raw.down(data)
+
+    def _send_config(self, wait: bool = True) -> int:
+        """CONFIG; `wait`: somebody collects the REPLY (the handshake), else it is only logged (the runtime resend)."""
+        seq = self._next()
+        self.cfg_sent, self.cfg_seq = self.clock.now(), seq
+        if wait:
+            self.waiting.add(seq)
+        self._write(self.calib.config(seq))
+        self.log.add("config", seq=seq, cfg=self.expect, legmap=list(self.calib.legmap), sign=list(self.calib.sign),
+                     turns=list(self.calib.turns))
+        return seq
+
+    def _await_reply(self, seq: int) -> wire.Reply:
+        """The reader delivers it (the tick's or the operator's thread waits here)."""
+        deadline = self.clock.now() + REPLY_TIMEOUT
+        try:
+            with self.cond:
+                while seq not in self.replies:
+                    left = deadline - self.clock.now()
+                    if left <= 0 or self.lost is not None:
+                        raise LinkError(f"no reply to command {seq}" + (f" ({self.lost})" if self.lost else ""))
+                    self.cond.wait(self.clock.wall(min(left, 0.05)))
+                return self.replies.pop(seq)
+        finally:
+            self.waiting.discard(seq)
+            self.replies.pop(seq, None)
+
+    # ---- reading ----
+    def _pump(self, timeout: float) -> bool:
+        """Read what arrives (up to `timeout` wall s for the first bytes), then everything already in the pipe, and take every
+        frame; True if a valid STATUS came. The pipe is drained before anyone judges the silence: a host stalled by its own
+        work finds a backlog, not a quiet G474."""
+        tp = self.tp
+        if tp is None:
+            return False
+        got = False
+        data = tp.read(timeout)
+        for _ in range(DRAIN):
+            if not data:
+                break
+            now = self.clock.now()
+            if self.log.raw is not None:
+                self.log.raw.up(data)
+            for m in self.dec.feed(data):
+                got = self._on(m, now) or got
+            data = tp.read(0.0)
+        self.stats["bad"] = self.bad_done + self.dec.bad
+        return got
+
+    def _on(self, m, now: float) -> bool:
+        """One frame in; True if it was a STATUS."""
+        if isinstance(m, wire.Reply):
+            self._on_reply(m)
+            return False
+        if not isinstance(m, wire.StatusMsg):
+            return False
+        with self.cond:
+            gap = now - self.rx
+            if math.isfinite(gap):
+                self.stats["max_gap"] = max(self.stats["max_gap"], gap)
+            if self.rx_seq is not None and (miss := (m.seq - self.rx_seq - 1) & 0xFFFF) and miss < 1000:
+                self.stats["missed"] += miss
+            self.rx_seq, self.rx, self.msg = m.seq, now, m
+            if self.enable_seq is not None and (m.ack - self.enable_seq) & 0xFFFF < 0x8000:  # it was processed: this STATUS shows what came of it
+                self.enable_seq = None
+            self.conn_status += 1
+            self.stats["status"] += 1
+            old_fw, old_state, self.fw, self.last_state = self.fw, self.last_state, m.fw, m.status.state
+        if m.fw != old_fw:
+            self.log.add("firmware", fw=m.fw, was=old_fw, expected=self.expect_fw)
+        if m.status.state != old_state:
+            self.log.add("state", state=m.status.state, was=old_state, drives=list(m.status.drives), fault=m.status.fault)
+        if self.up:
+            self._supervise_status(m, now)
+        return True
+
+    def _on_reply(self, m: wire.Reply) -> None:
+        with self.cond:
+            if m.seq in self.waiting:
+                self.replies[m.seq] = m
+                self.cond.notify_all()
+                return
+        if m.seq == self.cfg_seq:  # the answer to a CONFIG nobody waits for (the runtime resend)
+            self.cfg_note = "" if m.ok else m.text
+            self.log.add("config_reply", seq=m.seq, ok=m.ok, text=m.text)
+        else:
+            self.log.add("reply_unclaimed", seq=m.seq, ok=m.ok, text=m.text)  # (a late answer to a command that timed out, …)
+
+    def _supervise_status(self, m: wire.StatusMsg, now: float) -> None:
+        """Runtime rules on a STATUS (the supervisor adds the loss): the CONFIG resend of a G474 that reset, the firmware it runs."""
+        st = m.status
+        if m.cfg != self.expect:
+            if st.state in CONFIG_STATES:
+                if now - self.cfg_sent > CONFIG_RESEND:  # it reset (booting/off, another CRC): it takes ours now
+                    try:
+                        self._send_config(wait=False)
+                    except LinkClosed:
+                        pass  # the supervisor sees it
+            elif not self.cfg_note.startswith("powered:"):
+                self.cfg_note = f"powered: the G474 is {st.state} and holds config {m.cfg:#010x}, not sent again under power"
+                self.log.add("config_mismatch_powered", state=st.state, cfg=m.cfg, expect=self.expect)
+        if self.expect_fw is not None and m.fw != self.expect_fw:
+            self.trouble = f"the G474 now runs firmware {m.fw:#010x}, the calibration expects {self.expect_fw:#010x}"
+        self._check_heard(m, now)
+
+    def _check_heard(self, m: wire.StatusMsg, now: float) -> None:
+        """The G474 counts the TARGETs it applies (STATUS.tgt, any state): while we write TARGETs and the count stands still it is
+        deaf (its USB receive hung), whatever else its STATUS says. Only a stall is looked at, so a frame the wire lost costs nothing."""
+        if m.tgt != self.tgt_last:
+            self.tgt_last, self.tgt_changed = m.tgt, now
+            return
+        if self.deaf or now - self.tgt_changed < DEAF_STALL:
+            return
+        lo, hi = self.tgt_changed, now - DEAF_WINDOW
+        n = sum(1 for ts in tuple(self.sent_times) if lo < ts < hi)
+        if n >= DEAF_FRAMES:
+            self.deaf = True
+            self.trouble = f"the G474 applied none of our last {n} TARGETs (tgt stands at {m.tgt}): its USB receive hears nothing"
+            self.log.add("deaf", tgt=m.tgt, sent=n, stalled=round(now - self.tgt_changed, 4), state=m.status.state)
+
+    def _ack_note(self, seq: int) -> str:
+        """Why a command got no REPLY, from the G474's own `ack`: it processed it (the answer was lost) or it did not hear it."""
+        msg = self.msg
+        if msg is not None and msg.ack == seq:
+            return "the G474 processed it (STATUS.ack) but the REPLY did not arrive"
+        return f"the G474 never processed it (STATUS.ack {msg.ack if msg else '?'}, command {seq}): its USB receive may be deaf"

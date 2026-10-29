@@ -22,4 +22,10 @@ void ut_wire(void);
 void ut_config(void);
 void ut_core(void);
 void ut_buserr(void);
+void ut_boot(void);
+void ut_admit(void);
+void ut_qok(void);
+void ut_stop(void);
+void ut_silent(void);
+void ut_reboot(void);
 #endif

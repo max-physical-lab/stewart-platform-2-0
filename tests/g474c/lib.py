@@ -160,8 +160,8 @@ class FwC:
     """The whole core: fw_t over flat calls; the frames it sends are drained with `pop()`."""
 
     def __init__(self, now: float, ratio=16.0, rpm=3000, acc=0, read_hz=100.0, pattern=5, tim=(1 / 800, 0.0),
-                 isr_margin=1e-4, boot_full=False, sign=(1.0,) * N):
-        c = _d([ratio, rpm, acc, read_hz, pattern, tim[0], tim[1], isr_margin, float(boot_full), *sign])
+                 isr_margin=1e-4, hardened=False, sign=(1.0,) * N):
+        c = _d([ratio, rpm, acc, read_hz, pattern, tim[0], tim[1], isr_margin, float(hardened), *sign])
         self.h = L.sl_fw_new(c, now)
 
     def set_cal(self, abs_zero, land) -> None:
@@ -189,7 +189,7 @@ class FwC:
         return out
 
     def status(self, now: float) -> dict:
-        v, fault = (C.c_double * 23)(), C.create_string_buffer(256)
+        v, fault = (C.c_double * 24)(), C.create_string_buffer(256)
         L.sl_fw_status(self.h, now, v, fault, 256)
         return {"t": np.array(v[0:6]), "q": np.array(v[6:12]), "now": v[12], "off": v[13], "state": int(v[14]),
                 "clearable": bool(v[15]), "drives": [int(x) for x in v[16:22]], "has_fault": bool(v[22]),

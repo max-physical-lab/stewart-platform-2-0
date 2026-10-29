@@ -1,7 +1,7 @@
 """The host's server: the pages, the live session and the recorded runs. The websocket, the lease, the heartbeat and the
 session's life are hw-console's (hwc.serve.app: `make_app(Config(...))`); this module is this machine's part of it.
 
-    uv run python -m host.server [port] [addr] [--machine sim|real:<dev>|emu]   # 8710 on 127.0.0.1; felix: its Tailscale IP
+    uv run python -m host.server [port] [addr] [--machine sim|real:<dev>|emu] [--scale S] [--log PATH]   # 8710 on 127.0.0.1; felix: its Tailscale IP
     SP2_ALLOW=100.79.106.79 …                    # who else may reach it (hwc.serve.access; loopback always)
 
 - web/ as static files (index.html: the agent's page; control.html: the operator's; replay.html: recorded
@@ -92,9 +92,9 @@ def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None =
 
 def main() -> None:
     Live.pick_camera(sys.argv)  # --camera sim (default) | usb:<index> | video:<file>, out of argv (vision/cli.py)
-    port, host, spec = machsel.server_args(sys.argv[1:])  # felix's deploy binds its Tailscale address
+    port, host, spec, scale, log = machsel.server_cli(sys.argv[1:])  # felix's deploy binds its Tailscale address
     if spec.kind != "sim":  # the real link: its bring-up session, not the pages' simulator (docs/bringup.md 1.2)
-        sys.exit(machsel.run_real(spec))
+        sys.exit(machsel.run_real(spec, scale, log))
     qos.interactive()  # the loop that sends the frames, ahead of batch work too
     from catching import offwire
     offwire.prestart()  # Catch's planner process (catching/offtick.py), started now: the first Catch would wait seconds

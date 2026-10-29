@@ -33,6 +33,23 @@ void fw_bus_off(fw_t *f, double now, int bus) {
     }
 }
 
+/* a frame that was in the bus' TX FIFO when the controller was reset (bus-off) or its stuck frames cancelled, the port tells one
+ * by one (before fw_bus_off / fw_tx_cancelled): nothing repeats a control frame, so an F7 goes again; an F3 or 0x3D that did not
+ * arrive is caught by the 0x3A checks that follow every one; a 0x92 that did not arrive is not (the drive's zero and the
+ * core's origin would differ by the pose, a jump at the next F5): that is a fault */
+void fw_tx_lost(fw_t *f, double now, int bus, const fw_frame *fr) {
+    f->now = now;
+    int leg = fw_leg_of(f, bus, fr->id);
+    if (leg < 0) return;
+    if (fr->d[0] == 0xF7) {
+        fw_send_ctl(f, leg, 0xF7, false);
+    } else if (fr->d[0] == 0x92) {
+        char m[96];
+        snprintf(m, sizeof m, "leg %d: 0x92 (zero) lost with bus %d: its origin is not the drive's", leg, bus + 1);
+        fw_fail(f, m, false, true);
+    }
+}
+
 /* a frame stuck in the TX FIFO for 20 ms was cancelled (TXBCR): it is not coming */
 void fw_tx_cancelled(fw_t *f, double now, int bus) {
     fw_bus *b = &f->bus[bus];

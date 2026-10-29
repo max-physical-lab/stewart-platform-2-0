@@ -1,0 +1,137 @@
+"""What the link stands on (host/linkio.py, host/linklog.py): one process on the port, a short write timeout, the raw log."""
+
+import os
+import time
+import tty
+from typing import cast
+
+import numpy as np
+import pytest
+
+from host import wire
+from host.linkio import WRITE_TIMEOUT, Clock, EventLog, FdTransport, LinkClosed, SerialTransport
+from host.linklog import DOWN, UP, RawLog, read_raw, replay, segments
+
+
+@pytest.fixture
+def pty():
+    master, slave = os.openpty()
+    tty.setraw(slave)
+    yield os.ttyname(slave), master, slave
+    for fd in (master, slave):
+        os.close(fd)
+
+
+def test_a_second_process_on_the_port_is_refused_with_a_message_not_a_second_writer(pty):
+    device = pty[0]
+    first = SerialTransport(device)
+    try:
+        assert first.port.exclusive is True
+        with pytest.raises(LinkClosed, match="already open in another process"):
+            SerialTransport(device)
+    finally:
+        first.close()
+    SerialTransport(device).close()  # (released with the first: a reconnect gets it back)
+
+
+def test_the_serial_write_timeout_is_a_few_milliseconds_not_the_ticks_200():
+    assert 0.001 <= WRITE_TIMEOUT <= 0.01
+    assert FdTransport(-1, own=False).write_timeout == WRITE_TIMEOUT
+
+
+def test_a_write_to_a_pipe_nobody_reads_is_link_trouble_within_the_timeout():
+    r, w = os.pipe()
+    os.set_blocking(w, False)
+    tp = FdTransport(w, own=False)
+    try:
+        t0 = time.monotonic()
+        with pytest.raises(LinkClosed):
+            for _ in range(10_000):  # (a pipe holds 64 KB at most)
+                tp.write(b"x" * 1024)
+        assert time.monotonic() - t0 < 2.0
+        t1 = time.monotonic()
+        with pytest.raises(LinkClosed):
+            tp.write(b"x" * 1024)
+        assert time.monotonic() - t1 < 0.1  # (a full pipe: the stop path does not wait 200 ms)
+    finally:
+        os.close(r)
+        os.close(w)
+
+
+def test_the_raw_log_keeps_every_frame_both_ways_rotates_and_replays(tmp_path):
+    clock = Clock()
+    log = EventLog(tmp_path / "link.jsonl", clock, raw=True, raw_segment=2000, raw_keep=3)
+    assert log.raw is not None
+    msgs = [wire.Target(i * 1e-3, np.full(6, 0.001 * i)) for i in range(120)]
+    for m in msgs:
+        log.raw.down(wire.encode(m))
+    log.raw.up(wire.encode(wire.Reply(1, True)) + b"\x13\x37")  # (what the pipe gave: garbage kept too)
+    log.close()
+    segs = segments(tmp_path / "link.jsonl.raw")
+    assert 2 <= len(segs) <= 3 and int(segs[-1].suffix[1:]) >= 3  # rotated; the oldest are gone
+    assert all(s.stat().st_size <= 2000 + 100 for s in segs)
+    got = [(t, d, m) for t, d, m in replay(tmp_path / "link.jsonl.raw")]
+    assert got[-1][1] == UP and isinstance(got[-1][2], wire.Reply)
+    downs = [m for _, d, m in got if d == DOWN]
+    assert 0 < len(downs) < 120 and cast(wire.Target, downs[-1]).tag == pytest.approx(msgs[-1].tag, abs=1e-9)  # the newest frames are all there, oldest rotated away
+    raw = list(read_raw(tmp_path / "link.jsonl.raw"))
+    assert [t for t, _, _ in raw] == sorted(t for t, _, _ in raw)
+
+
+def test_a_restarted_log_appends_new_segments_and_a_cut_record_is_skipped(tmp_path):
+    clock = Clock()
+    a = RawLog(tmp_path / "r", clock)
+    a.down(b"one")
+    a.close()
+    b = RawLog(tmp_path / "r", clock)
+    b.up(b"two")
+    b.close()
+    assert [(d, x) for _, d, x in read_raw(tmp_path / "r")] == [(DOWN, b"one"), (UP, b"two")]
+    seg = segments(tmp_path / "r")[-1]
+    seg.write_bytes(seg.read_bytes() + b"\x00" * 5)  # a header cut mid-record by a crash
+    assert [x for _, _, x in read_raw(tmp_path / "r")] == [b"one", b"two"]
+
+
+def test_a_pty_that_says_ready_and_then_would_block_is_not_a_closed_pipe(monkeypatch):
+    """EAGAIN after select said ready (a pty does it under load): a read is 'nothing yet', a write waits within its timeout, and only
+    a write that stays blocked is link trouble."""
+    r, w = os.pipe()
+    tp = FdTransport(w, own=False, write_timeout=0.05)
+    rd = FdTransport(r, own=False)
+    real_read, real_write = os.read, os.write
+    n = {"read": 0, "write": 0}
+
+    def read(fd, size):
+        if fd != r:  # (pytest's own capture reads and writes through os too)
+            return real_read(fd, size)
+        n["read"] += 1
+        if n["read"] == 1:
+            raise BlockingIOError(11, "Resource temporarily unavailable")
+        return real_read(fd, size)
+
+    def write(fd, data):
+        if fd != w:
+            return real_write(fd, data)
+        n["write"] += 1
+        if n["write"] <= 2:
+            raise BlockingIOError(11, "Resource temporarily unavailable")
+        return real_write(fd, data)
+    try:
+        os.write(w, b"hi")
+        monkeypatch.setattr(os, "read", read)
+        monkeypatch.setattr(os, "write", write)
+        assert rd.read(0.1) == b"" and rd.read(0.1) == b"hi"  # (not LinkClosed)
+        tp.write(b"abc")  # two EAGAINs, then through
+        assert n["write"] == 3 and real_read(r, 16) == b"abc"
+        monkeypatch.setattr(os, "write", lambda fd, data: (_ for _ in ()).throw(BlockingIOError(11, "again")) if fd == w else real_write(fd, data))
+        t0 = time.monotonic()
+        with pytest.raises(LinkClosed, match="write stuck"):
+            tp.write(b"abc")  # blocked for good: link trouble after the timeout, not an exception of another kind
+        assert 0.04 < time.monotonic() - t0 < 0.5
+        drop = FdTransport(w, own=False, drop_when_full=True)
+        with pytest.raises(LinkClosed, match="full"):
+            drop.write(b"abc")
+    finally:
+        monkeypatch.undo()
+        os.close(r)
+        os.close(w)

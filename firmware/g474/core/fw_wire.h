@@ -26,6 +26,7 @@ typedef struct {
     int64_t tag_us;              /* TARGET: the host clock at the frame's tick (FW_NONE_US: none) */
     float q[FW_N];               /* TARGET: crank rad */
     int action;                  /* POWER: FW_POWER_ENABLE.. */
+    int leg;                     /* POWER reboot: which drive (0-5) */
     uint8_t addr[FW_N];          /* CONFIG */
     int8_t sign[FW_N];
     int16_t turns[FW_N];
@@ -42,6 +43,6 @@ void fw_deframer_init(fw_deframer *d);
 int fw_deframer_push(fw_deframer *d, uint8_t b, fw_down *m);
 
 /* the frames we send; each returns the bytes to write (with the closing 0x00) */
-size_t fw_wire_status(uint8_t *out, uint16_t seq, const fw_status_t *s, uint32_t fw_id, uint32_t cfg_crc);
+size_t fw_wire_status(uint8_t *out, uint16_t seq, const fw_status_t *s, uint32_t fw_id, uint32_t cfg_crc, uint16_t tgt, uint16_t ack);
 size_t fw_wire_reply(uint8_t *out, uint16_t seq, bool ok, const char *text);
 #endif

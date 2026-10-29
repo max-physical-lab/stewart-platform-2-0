@@ -1,0 +1,207 @@
+"""The real link's supervision: connect (the handshake), the silence watchdog, the loss, the reconnect.
+
+(docs/hardware/controller-g474.md §5-6: a silent PC is the G474's fault after 250 ms and its drives hold; here is the PC's half.)
+
+The handshake (`_connect`) is the one place the host and a G474 that may be powered meet: wait for the first STATUS
+(nothing is sent to a machine whose state is not known); refuse a firmware other than the one the calibration names;
+if it holds another config, send CONFIG only when it is `off`/`booting` (host/wire.py: the CONFIG rule: a changed map under
+powered drives would swing a crank a turn), and refuse to connect to a powered one that holds another; a machine found
+`on`/`enabling` (a short loss, a host that was killed) is told `stop` and never resumed.
+
+The watchdog (`_watch`): no STATUS for `link_timeout` after the pipe was drained, a read or write error, an unparseable
+stream, or a reason the frame layer raised (`trouble`: a deaf G474, a foreign firmware) is a LOSS (`_lose`): `stop` if the pipe
+still writes (brake and hold: never `release`, which lets the platform fall: lessons-from-1.0 D), `lost` set so the Machine
+reports `fault` and the host stops driving, the pipe closed, and a reconnect with backoff. Nothing ever enables by itself.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+import traceback
+
+from . import wire
+from .linkcore import CONFIG_STATES, REPLY_TIMEOUT, LinkCore
+from .linkio import LinkClosed, LinkError
+
+CONNECT_TIMEOUT = 3.0  # s the handshake waits for each of its steps
+RECONNECT = (0.25, 2.0)  # s: the first wait before a new connect, and the most it backs off to
+IDLE_STATES = ("off", "booting")  # a loss here needs no stop: the drives are disabled, unless `booting` reports a drive on (`running`)
+RUNNING = ("on", "enabling")  # states a connect or a close stops
+log = logging.getLogger("host.link")
+
+
+def running(msg: wire.StatusMsg | None) -> bool:
+    """The machine may be driving: `on`/`enabling`, or `booting` with a drive reporting on (adopted: it was enabled at power-up
+    and is held, not idle: the firmware may refuse a stop there, but a loss or close still says it)."""
+    if msg is None:
+        return False
+    st = msg.status
+    return st.state in RUNNING or (st.state == "booting" and "on" in st.drives)
+
+
+class Supervisor(LinkCore):
+    thread: threading.Thread | None = None
+
+    def stop_due(self, msg: wire.StatusMsg | None, force: bool = False) -> bool:
+        """Whether a loss or a close must say `stop`: the machine may be driving by its last STATUS, or an `enable` went out that no
+        STATUS has acknowledged (the newest one may predate it: the G474 may be enabling), or `force`."""
+        if force or self.enable_seq is not None or msg is None:
+            return True
+        return msg.status.state not in IDLE_STATES or running(msg)  # (stopped, fault, clearing: braked drives hear it again, harmlessly)
+
+    # ---- connect ----
+    def _connect(self) -> None:
+        """One connect attempt: the pipe and the handshake (LinkError, with the reason, otherwise); `lost` clears when it is through."""
+        try:
+            tp = self.connect()
+        except OSError as e:  # (LinkClosed from a transport; a factory's own FileNotFoundError, …)
+            raise LinkError(f"cannot open the device: {e}") from e
+        with self.lock:
+            self.bad_done += self.dec.bad
+            self.tp, self.dec, self.conn_status, self.rx_seq, self.waiting, self.replies = tp, wire.Decoder(), 0, None, set(), {}
+            self.up, self.deaf, self.trouble, self.cfg_note = False, False, None, ""
+            self.enable_seq = None
+            self.sent_times.clear()
+            self.tgt_last, self.tgt_changed = -1, self.clock.now()
+        self.log.add("connect")
+        try:
+            self._handshake()
+        except (LinkClosed, LinkError) as e:
+            self._drop_pipe()
+            self.log.add("connect_refused", why=str(e))
+            raise (e if isinstance(e, LinkError) else LinkError(str(e))) from e
+        with self.lock:
+            self.lost, self.up = None, True
+        self.log.add("up", fw=self.fw, cfg=self.expect)
+
+    def _wait(self, what, done) -> None:
+        """Pump until done() (LinkError `what()` otherwise, after CONNECT_TIMEOUT)."""
+        deadline = self.clock.now() + CONNECT_TIMEOUT
+        while self.clock.now() < deadline:
+            if done():
+                return
+            self._pump(self.clock.wall(0.01))
+        if not done():
+            raise LinkError(what())
+
+    def _reply(self, seq: int, what: str):
+        """The REPLY to command `seq` sent during the handshake (LinkError if none comes)."""
+        self.waiting.add(seq)
+        deadline = self.clock.now() + REPLY_TIMEOUT
+        while seq not in self.replies and self.clock.now() < deadline:
+            self._pump(self.clock.wall(0.01))
+        self.waiting.discard(seq)
+        rep = self.replies.pop(seq, None)
+        if rep is None:
+            raise LinkError(f"the G474 did not answer {what} within {REPLY_TIMEOUT:g} s (its USB receive may be deaf)")
+        return rep
+
+    def _handshake(self) -> None:
+        self._wait(lambda: "the G474 sent nothing" + (f" that parses ({self.dec.bad} bad frames, last: {self.dec.last_error})"
+                                                      if self.dec.bad else ""), lambda: self.conn_status > 0)
+        msg = self.msg
+        assert msg is not None
+        st = msg.status
+        if self.expect_fw is not None and msg.fw != self.expect_fw:
+            raise LinkError(f"the G474 runs firmware {msg.fw:#010x}, the calibration expects {self.expect_fw:#010x}: not driven")
+        if msg.cfg != self.expect:
+            if st.state not in CONFIG_STATES:
+                raise LinkError(f"the G474 is {st.state} (drives {list(st.drives)}) and holds config {msg.cfg:#010x}, ours is "
+                                f"{self.expect:#010x}: a config is not changed under power (a leg would jump a turn, or turn the wrong "
+                                "way). Stop and release the drives (plate low, a hand on it), or power-cycle the G474, then connect")
+            seq = self._send_config()
+            rep = self._reply(seq, "CONFIG")
+            if not rep.ok:
+                raise LinkError(f"the G474 refused our config: {rep.text or 'no reason given'}")
+            self._wait(lambda: f"the G474 accepted our config but reports CRC {self.msg.cfg:#010x}, ours is {self.expect:#010x}"
+                       if self.msg else "no STATUS after our config", lambda: self.msg is not None and self.msg.cfg == self.expect)
+        st = self.msg.status if self.msg else st
+        if running(self.msg):  # found powered (a short loss, a host that was killed): brake and hold it; never resume
+            seq = self._next()
+            self.waiting.add(seq)
+            self._write(wire.PowerCmd(seq, "stop"), resync=True)
+            self.log.add("stop", why=f"found {st.state} at connect")
+            rep = self._reply(seq, "stop")
+            if not rep.ok and st.state in RUNNING:
+                raise LinkError(f"the G474 is {st.state} and refused stop: {rep.text}")
+            if not rep.ok:  # booting with adopted drives: stop is refused there (host/wire.py: they are held); nothing is sent (qok gates it)
+                self.log.add("stop_refused", why=rep.text, state=st.state)
+
+    # ---- the watchdog and the reconnect ----
+    def _run(self) -> None:
+        wait = RECONNECT[0]
+        while not self.closing:
+            try:
+                if self.lost is None:
+                    self._watch()
+                    continue
+                self.clock.sleep(wait)
+                if self.closing:
+                    break
+                try:
+                    self._connect()
+                    self.stats["reconnects"] += 1
+                    wait = RECONNECT[0]
+                except LinkError as e:
+                    self.log.add("reconnect_failed", why=str(e))
+                    wait = min(wait * 2, RECONNECT[1])
+            except Exception as e:  # a bug here must not leave a powered machine unsupervised: stop it, reconnect
+                tb = traceback.format_exc()
+                log.error("link reader: %s", tb)
+                try:
+                    self._lose(f"reader error: {e!r}")
+                except Exception:  # noqa: BLE001 — (the loss itself failed: the log has it; the G474's 250 ms is the rest)
+                    log.exception("link loss")
+                try:
+                    self.log.add("reader_error", why=repr(e), tb=tb)  # (after the loss: the pipe is let go whatever the log does)
+                except Exception:  # noqa: BLE001
+                    log.exception("link log")
+                wait = min(wait * 2, RECONNECT[1])
+                self.clock.sleep(0.05)
+
+    def _watch(self) -> None:
+        try:
+            got = self._pump(self.clock.wall(self.link_timeout / 4))
+        except LinkClosed as e:
+            self._lose(f"read: {e}")
+            return
+        now = self.clock.now()  # after the drain: a stall of this host's own is a backlog just read, not a silent G474
+        if self.trouble:
+            self._lose(self.trouble)
+        elif self.dec.bad > self.conn_status + 50 and self.conn_status < 10:  # noise only: not our G474
+            self._lose(f"the stream does not parse ({self.dec.last_error})")
+        elif not got and now - self.rx > self.link_timeout:
+            self._lose(f"no status for {(now - self.rx) * 1e3:.0f} ms")
+
+    def _lose(self, why: str, force_stop: bool = False) -> None:
+        """The link is lost: stop what runs (if the pipe still takes a write), say so, let the pipe go. The stop is written before
+        anything is logged (a log that fails must not cost it). `force_stop`: say it whatever the last STATUS was."""
+        with self.lock:
+            if self.lost is not None:
+                return
+            self.lost, self.up = why, False
+            msg = self.msg
+            was = None if msg is None else msg.status.state
+            self.stats["losses"] += 1
+        due, stop_err = self.stop_due(msg, force_stop) and not self.closing, None
+        if due:
+            try:
+                self._write(wire.PowerCmd(self._next(), "stop"), resync=True)
+            except LinkClosed as e:
+                stop_err = e
+        try:
+            self.log.add("lost", why=why, was=was)
+            if due:  # (a failed stop: the G474's own 250 ms holds it)
+                self.log.add("stop" if stop_err is None else "stop_failed", why="link lost" if stop_err is None else str(stop_err))
+        finally:  # (whatever the log does, the pipe is let go: an exclusive serial fd that leaks fails every reconnect)
+            if due and stop_err is None:
+                self.clock.sleep(0.01)  # (a CDC write is on the bus before the port closes)
+            self._drop_pipe()
+            with self.cond:
+                self.cond.notify_all()
+
+    def _drop_pipe(self) -> None:
+        tp, self.tp = self.tp, None
+        if tp is not None:
+            tp.close()

@@ -4,7 +4,7 @@
 #include "hal_port.h"
 
 #define CAN_N 3
-#define TXQ 4 /* frames waiting in a bus' TX FIFO we remember (the FIFO holds 3) */
+#define TXQ 3 /* frames waiting in a bus' TX FIFO we remember: the FIFO's depth (SRAMCAN_TFQ_NBR) */
 
 typedef struct {
     FDCAN_HandleTypeDef h;

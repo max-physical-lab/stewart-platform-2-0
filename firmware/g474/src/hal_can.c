@@ -9,6 +9,10 @@
 
 hbus g_can[CAN_N];
 
+/* the HAL's DataLength is the DLC code itself (0-8 bytes: FDCAN_DLC_BYTES_n == n). A HAL that encodes it as n << 16 breaks this build
+ * instead of sending frames of the wrong length (and indexing its DLC table far past the end) */
+_Static_assert(FDCAN_DLC_BYTES_0 == 0U && FDCAN_DLC_BYTES_2 == 2U && FDCAN_DLC_BYTES_8 == 8U, "FDCAN_DLC_BYTES_n must be n");
+
 typedef struct {
     FDCAN_GlobalTypeDef *inst;
     GPIO_TypeDef *rx_port, *tx_port;
@@ -102,14 +106,15 @@ void hal_can_init(void) {
 }
 
 /* a frame from the core into bus `bus`' TX FIFO. The core sends only when the wire is meant to be free, so the FIFO is
- * normally empty: a full one is counted (and the frame lost: the core's request times out, C2). */
-void hal_can_tx(void *ctx, int bus, const fw_frame *fr) {
+ * normally empty. A full one (the FIFO is 3 deep) is counted and refused: the core sends a read or an F5 again (C2, the next tick)
+ * and keeps a control frame (0x92 F3 F7 0x3D) in its own queue until the port takes it (fw_ctl.c). */
+bool hal_can_tx(void *ctx, int bus, const fw_frame *fr) {
     hbus *b = &g_can[bus];
     FDCAN_TxHeaderTypeDef hdr = {0};
     hdr.Identifier = fr->id;
     hdr.IdType = FDCAN_STANDARD_ID;
     hdr.TxFrameType = FDCAN_DATA_FRAME;
-    hdr.DataLength = (uint32_t)fr->dlc << 16; /* FDCAN_DLC_BYTES_n is n << 16 */
+    hdr.DataLength = fr->dlc; /* FDCAN_DLC_BYTES_n is n (asserted above) */
     hdr.ErrorStateIndicator = FDCAN_ESI_ACTIVE;
     hdr.BitRateSwitch = FDCAN_BRS_OFF;
     hdr.FDFormat = FDCAN_CLASSIC_CAN;
@@ -117,8 +122,9 @@ void hal_can_tx(void *ctx, int bus, const fw_frame *fr) {
     hdr.MessageMarker = 0;
     if (b->txq_n == TXQ || HAL_FDCAN_AddMessageToTxFifoQ(&b->h, &hdr, (uint8_t *)fr->d) != HAL_OK) {
         b->tx_full++;
-        return;
+        return false;
     }
     if (b->txq_n == 0) b->since = hal_now();
     b->txq[b->txq_n++] = *fr;
+    return true;
 }
