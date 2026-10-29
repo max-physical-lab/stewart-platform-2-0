@@ -50,6 +50,13 @@ void fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged) {
         return;
     }
     if (f->state != FW_ON) return; /* (the host is ignored; the silence clock is for ON) */
+    if (f->qok_mask != (1u << FW_N) - 1) { /* never reached through Enable (it refuses): a TARGET is a crank angle, and a leg's is not known */
+        char m[96], l[24];
+        fw_legs_str(l, sizeof l, ((1u << FW_N) - 1) & ~f->qok_mask);
+        snprintf(m, sizeof m, "TARGET: legs %s have no crank angle (qok)", l);
+        fw_fail(f, m, false, true);
+        return;
+    }
     bool chained = tagged && !isnan(f->last_tag);
     if (chained && !(tag > f->last_tag)) { /* late or repeated: not applied, and not a sign the host is alive */
         f->usb_late++;

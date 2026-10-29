@@ -123,8 +123,9 @@ double fw_next_wake(const fw_t *f) {
 void fw_status(const fw_t *f, double now, fw_status_t *s) {
     bool tripped = false;
     for (int i = 0; i < FW_N; i++) {
-        s->t[i] = f->leg[i].t_read;
-        s->q[i] = f->leg[i].q;
+        bool known = f->qok_mask >> i & 1; /* a leg with no crank angle (adopted: its q is relative to its power-up pose) reports none: NaN, not a pose */
+        s->t[i] = known ? f->leg[i].t_read : NAN;
+        s->q[i] = known ? f->leg[i].q : NAN;
         s->drive[i] = f->leg[i].drive;
         tripped = tripped || f->leg[i].drive == DV_TRIPPED;
     }

@@ -125,7 +125,8 @@ static void an_enabled_drive_is_adopted_and_held_not_written_or_zeroed(void) {
     CHECK(last_f5(2, &rpm, &acc, &counts) && rpm == FW_ADOPT_RPM && acc == FW_ADOPT_ACC && counts == 12345); /* held where it was read */
     fw_status_t st;
     fw_status(&w.f, w.now, &st);
-    CHECK(st.qok == 0x3B && isfinite(st.q[2]) && fabs(st.q[2] - 12345 * (FW_TWO_PI / FW_ABS_AXIS) / 16) < 1e-9);
+    CHECK(st.qok == 0x3B && isnan(st.q[2]) && isnan(st.t[2]) && isfinite(st.q[0]) && isfinite(st.t[0])); /* STATUS: no pose for it */
+    CHECK(fabs(w.f.leg[2].q - 12345 * (FW_TWO_PI / FW_ABS_AXIS) / 16) < 1e-9); /* (inside: relative to its power-up pose) */
     CHECK(!fw_power(&w.f, w.now, FW_POWER_ENABLE)); /* faults refuse, and so would an off machine with no crank angle for leg 2 */
 }
 

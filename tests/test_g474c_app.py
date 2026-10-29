@@ -157,6 +157,8 @@ def test_a_drive_found_enabled_is_held_not_written_or_zeroed_and_the_boot_ends_i
     st = ad.status(w.p.t)
     assert ad.state == "fault" and "legs [1]: enabled at power-up" in st["fault"] and ad.count(12) == 63
     assert heard(ad).qok == 0x3F & ~(1 << 1)  # leg 1's q is relative to the power-up pose: not a crank angle
+    s = heard(ad).status
+    assert np.isnan(s.q[1]) and np.isnan(s.t[1]) and np.isfinite(np.delete(s.q, 1)).all()  # and the wire says so: no pose, not a number
     sent = [(a, c) for _, a, c in w.sent if a == LEGMAP[1]]
     assert cast(SettingsWorld, w).writes[1] == 0 and not {0x92, 0x8C, 0x82, 0x83, 0x95, 0x4A} & {c for _, c in sent}  # nothing written to it
     f5 = [e for e in w.log if e[1] == 1 and e[2] == "f5"]
