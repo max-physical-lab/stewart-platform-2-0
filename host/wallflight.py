@@ -171,7 +171,7 @@ class WallFlight(Adapt, Rest, Flight):
         dd = np.outer(d, d)
         A, B = (D / cam.f) ** 2 * (np.eye(3) - dd), (D / d_px) ** 2 * dd  # R = σ_px²·A + σ_d²·B
         self._raw = (point, A, B)
-        sp, sd = (self.spec.px, self.spec.d_px) if self.noise is None else (self.noise.px, self.noise.d_px)
+        sp, sd = (self.spec.px, self.spec.d_px) if self.noise is None else self.noise.for_frame(self.rest)
         Rm = sp * sp * A + sd * sd * B
         if not self.tilt.any():
             return point, Rm

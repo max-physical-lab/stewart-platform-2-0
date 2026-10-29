@@ -15,7 +15,7 @@ void fw_cfg_default(fw_cfg_t *c) {
     c->tim_phase = 0.0;
     c->isr_margin = 0.1e-3;
     for (int i = 0; i < FW_N; i++) c->sign[i] = 1.0;
-    c->boot_full = false;
+    c->hardened = true; /* the real build: the safety layer on (the parity tests, which compare with the unhardened Python model, turn it off) */
     c->fw_id = 0;
 }
 
@@ -36,6 +36,7 @@ void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
     f->read_gaps = (int)nearbyint(1 / (c->read_hz * c->pattern * FW_DRIVE_TICK));
     if (f->read_gaps < 1) f->read_gaps = 1;
     f->usb_t = f->f5_t = now;
+    f->last_tag = f->last_arr = NAN;
     f->tim_next = now + c->tim_phase;
     fw_play_init(&f->play);
     for (int i = 0; i < FW_N; i++) {
@@ -98,6 +99,7 @@ void fw_run(fw_t *f, double t) {
         f->due[b] = f->due[--f->ndue];
         fw_due_run(f, &d);
     }
+    fw_ctl_flush(f); /* the control frames a bus could not take earlier (fw_ctl.c) */
     if (f->state == FW_ON && t - f->usb_t > FW_USB_FAULT) {
         char m[48];
         snprintf(m, sizeof m, "host silent for %.0f ms", FW_USB_FAULT * 1e3);
@@ -113,6 +115,7 @@ double fw_next_wake(const fw_t *f) {
         for (int k = 0; k < f->ndue; k++)
             if (f->due[k].t < w) w = f->due[k].t;
     if (f->state == FW_ON && f->usb_t + FW_USB_FAULT < w) w = f->usb_t + FW_USB_FAULT;
+    if (f->nctl && f->now + FW_TICK < w) w = f->now + FW_TICK; /* a control frame waiting for its bus: asked again next tick */
     double a = fw_amin(f);
     if (!isnan(a) && a + FW_NO_REPLY < w) w = a + FW_NO_REPLY;
     if (!f->boot_sent && f->cal_valid) w = f->now;
@@ -122,15 +125,25 @@ double fw_next_wake(const fw_t *f) {
 void fw_status(const fw_t *f, double now, fw_status_t *s) {
     bool tripped = false;
     for (int i = 0; i < FW_N; i++) {
-        s->t[i] = f->leg[i].t_read;
-        s->q[i] = f->leg[i].q;
+        bool known = f->qok_mask >> i & 1; /* a leg with no crank angle (adopted: its q is relative to its power-up pose) reports none: NaN, not a pose */
+        s->t[i] = known ? f->leg[i].t_read : NAN;
+        s->q[i] = known ? f->leg[i].q : NAN;
         s->drive[i] = f->leg[i].drive;
         tripped = tripped || f->leg[i].drive == DV_TRIPPED;
     }
     s->state = f->state;
     s->has_fault = f->has_fault;
     memcpy(s->fault, f->fault, sizeof s->fault);
+    unsigned stopping = fw_ctl_pending(f, 0xF7); /* a Stop not on the wire yet is said so, not hidden behind state "stopped" */
+    if (stopping) {
+        char l[24];
+        fw_legs_str(l, sizeof l, stopping);
+        snprintf(s->fault, sizeof s->fault, "stop: F7 not yet on the wire for legs %s (its bus is recovering or full)%s%s", l, f->has_fault ? "; " : "",
+                 f->has_fault ? f->fault : "");
+        s->has_fault = true;
+    }
     s->clearable = tripped && (f->state == FW_OFF || (f->state == FW_FAULT && f->trip_only));
     s->now = now;
     s->off = f->play.off;
+    s->qok = f->qok_mask;
 }

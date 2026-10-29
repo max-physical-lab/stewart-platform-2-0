@@ -5,11 +5,11 @@
 #include "fw_core.h"
 #include "fw_wire.h"
 
-typedef enum { FW_RESET_POWER, FW_RESET_PIN, FW_RESET_SOFTWARE, FW_RESET_WATCHDOG, FW_RESET_LOCKUP } fw_reset;
+typedef enum { FW_RESET_POWER, FW_RESET_PIN, FW_RESET_SOFTWARE, FW_RESET_WATCHDOG, FW_RESET_LOWPOWER } fw_reset;
 
 typedef struct {
     void *ctx;
-    void (*can_tx)(void *ctx, int bus, const fw_frame *f); /* fw_port.can_tx */
+    bool (*can_tx)(void *ctx, int bus, const fw_frame *f); /* fw_port.can_tx (false: not queued, the TX FIFO is full) */
     /* bytes to the PC. `droppable`: a STATUS, which is stale a tick later: the port may drop it when its transmit
      * buffer is busy (and says so by returning false). A REPLY is not droppable: the port queues it. */
     bool (*usb_write)(void *ctx, const uint8_t *p, size_t n, bool droppable);
@@ -21,12 +21,14 @@ typedef struct {
     fw_deframer de;
     fw_app_port io;
     uint16_t seq;                         /* STATUS counter (wraps: the host reads a gap as a lost frame) */
+    uint16_t ack;                         /* seq of the last POWER/CONFIG processed (STATUS `ack`); `targets` mod 65536 is STATUS `tgt` */
     uint32_t fw_id;
     uint32_t status_sent, status_dropped, targets, powers, configs, bad_frames;
 } fw_app;
 
-/* `reset`: why the chip came up. A watchdog, software or lockup reset is not a power cycle: the drives may still be
- * enabled and moving, so the machine comes up in fault (fw_unsafe_reset): Release, then Enable. */
+/* `reset`: why the chip came up. Console log only: no reset flag says the drives lost their power (NRST and every
+ * internal reset leave them running), so whether the machine may be moving is the boot's own 0x3A of each drive
+ * (fw_boot.c): a drive found enabled is adopted and the boot ends in fault. */
 void fw_app_init(fw_app *a, const fw_cfg_t *cfg, const fw_app_port *io, fw_reset reset, double now);
 void fw_app_rx(fw_app *a, double now, const uint8_t *p, size_t n);  /* bytes from the PC */
 void fw_app_report(fw_app *a);                                       /* the F5 timer ticked: one STATUS up (fw_port.report) */

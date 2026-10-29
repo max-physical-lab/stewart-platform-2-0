@@ -29,18 +29,25 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from . import camtilt
 from .camtilt import G_MM
-from .fallonset import fall_onset
+from .fallonset import ONSET_CHI2, fall_onset
 from .restfit import motion_onset
 
 REST_N = 8  # frames after the onset the statistic needs (host/fallonset.py)
 WINDOW = 24  # frames the rest's mean and gate use (0.2 s at 120 fps)
 BUF = 64  # frames kept: the onset is searched in them (a fall is found ~12 frames after it began)
-REST_V = 300.0  # mm/s: σ of the velocity a fall starts with (a dropped ball 0; a hand's opening a little)
+REST_V = 50.0  # mm/s: σ of the velocity a fall starts with (a dropped ball 0; a hand's opening a little; main's 300 left the
+# serve's σ_vz past the planner's 150 for ~6 frames more: docs/rally.md §4.13)
 UNLEARNED = 4.0  # × a frame's covariance until the filter has measured its own noise (host/wallearn.py Noise: the host's
 # assumed 0.6 px was 0.3–3× the cameras drawn, docs/rally.md §4.7): seed 2004's 0.96 px read χ²/dof 2.5 against the gate
 # at once. The scaled covariance is what the frames are kept with, so the learner turning ready changes only the new ones.
+EARLY_SCALE = 1.5  # × a frame's covariance while the noise is the early estimate (3rd differences, ±25 % in σ at ~10 frames), not the guess
 Z_GATE = 5.0  # σ of the gate: a hold of 3 s is ~360 overlapping windows, 99.9 % each (3.1σ) left it by chance (seed 2004, frame 64)
+EARLY_CHI2 = 5.0  # the Δχ² a fall that began at the first sighting must win (EARLY_J frames of onset searched): a serve dropped as it is first
+# seen is that, not a ball held for a while, and the ONSET_CHI2 of a search over every onset (30: ~19 frames at 2 px) comes after the
+# plan's last chance (docs/rally.md §4.13); 0: off
+EARLY_J = 3
 MARGIN = 1.25  # ×: the learned noise is a median of 4th differences, good to ~10 % in σ
 ERRORS = (np.linalg.LinAlgError, ValueError, FloatingPointError, ZeroDivisionError)
 
@@ -55,6 +62,9 @@ class Rest:
     """WallFlight's rest state (module doc)."""
 
     rest_on = False  # the state may begin (host/rallier.py RallySpec.rest)
+    rest_early = EARLY_CHI2  # RallySpec.rest_early
+    rest_v = REST_V  # RallySpec.rest_v
+    rest_onset = ONSET_CHI2  # RallySpec.rest_onset
     rest = False  # the filter is in it now
     noise: Any
     rest_stats: dict[str, int]  # begun, left by a fall, left by the gate, left by an error (the bench reports them)
@@ -74,6 +84,10 @@ class Rest:
     _log: Any
     _cand: Any
     _rk: int  # frames kept
+    tilt: np.ndarray
+    _rA: np.ndarray
+    _rB: np.ndarray
+    _rcal = False  # the kept frames re-made with the early noise
 
     if TYPE_CHECKING:
         def reset(self) -> None: ...
@@ -81,7 +95,7 @@ class Rest:
         def _apply_point(self, t: float, z: np.ndarray, Rm: np.ndarray) -> None: ...
 
     def _rest_clear(self) -> None:
-        self.rest, self._rk = False, 0
+        self.rest, self._rk, self._rcal = False, 0, False
 
     def _rest_ok(self) -> bool:
         """Any restart of the flight begins it, if allowed: the serve's first sighting, but also a ball found again after the
@@ -98,8 +112,9 @@ class Rest:
         if getattr(self, "_rt", None) is None:
             self._rt, self._rz = np.empty(BUF), np.empty((BUF, 3))
             self._rR, self._rI, self._rs = np.empty((BUF, 3, 3)), np.empty((BUF, 3, 3)), np.empty(BUF)
+            self._rA, self._rB = np.full((BUF, 3, 3), np.nan), np.full((BUF, 3, 3), np.nan)  # R = σ_px²·A + σ_d²·B (host/wallflight.py _measure)
             self.rest_stats = {"begin": 0, "fall": 0, "moved": 0, "fault": 0}
-        self.rest, self._rk = True, 0
+        self.rest, self._rk, self._rcal = True, 0, False
         self.n, self.n_flight, self.t, self.seen = 1, 1, t, t
         try:
             self._rest_take(t, z, Rm)
@@ -115,16 +130,39 @@ class Rest:
     def _rest_scale(self) -> float:
         """1 once the frame noise is learned (both its pixel and diameter parts), else UNLEARNED."""
         nz = self.noise
-        return 1.0 if nz is not None and len(nz.s_d) >= nz.n_min and nz.ready else UNLEARNED
+        if nz is not None and len(nz.s_d) >= nz.n_min and nz.ready:
+            return 1.0
+        return EARLY_SCALE if nz is not None and nz.early_ok else UNLEARNED
+
+    def _rest_known(self) -> bool:
+        """The gate runs on a noise that is known (learned, or the early estimate, `noise_early`): a gate on the guess false-leaves
+        the rest of a ball held at 2 px within ~6 frames (§4.12), and the way out by the fall (`fall_onset`) stays."""
+        nz = self.noise
+        return nz is None or not nz.early or nz.early_ok or nz.ready
 
     def _rest_take(self, t: float, z: np.ndarray, Rm: np.ndarray) -> None:
         if self._rk >= BUF:
-            for a in (self._rt, self._rz, self._rR, self._rI, self._rs):
+            for a in (self._rt, self._rz, self._rR, self._rI, self._rs, self._rA, self._rB):
                 a[:-1] = a[1:]
             self._rk -= 1
         k, c = self._rk, self._rest_scale()
         self._rt[k], self._rz[k], self._rR[k], self._rs[k], self._rI[k] = t, z, Rm, c, np.linalg.inv(Rm) / c
+        raw = getattr(self, "_raw", None)
+        self._rA[k], self._rB[k] = (np.nan, np.nan) if raw is None else (raw[1], raw[2])
         self._rk = k + 1
+
+    def _rest_recal(self) -> None:
+        """The noise now known (the early estimate stands: `noise_early`), the frames kept before it re-made with it — their
+        covariances were the guess's (UNLEARNED ×), the 0.6 px at a 2 px camera, and a gate on them false-leaves (§4.13)."""
+        k = self._rk
+        sp, sd = self.noise.for_frame(True)
+        Rt = camtilt.rot(-self.tilt) if self.tilt.any() else np.eye(3)
+        for i in range(k):
+            if np.isnan(self._rA[i, 0, 0]):
+                continue
+            Rm = Rt @ (sp * sp * self._rA[i] + sd * sd * self._rB[i]) @ Rt.T
+            self._rR[i], self._rs[i] = Rm, EARLY_SCALE
+            self._rI[i] = np.linalg.inv(Rm) / EARLY_SCALE
 
     def _rest_mean(self, b: int | None = None) -> tuple[np.ndarray, np.ndarray, float, int]:
         """The weighted mean of the frames a..b (the last WINDOW up to b, default the latest), its covariance, the χ² of
@@ -147,12 +185,20 @@ class Rest:
         self.t, self.seen, self.n, self.n_flight = t, t, self.n + 1, self.n_flight + 1
         try:
             self._rest_take(t, z, Rm)
+            if not self._rcal and self.noise is not None and self.noise.early and self.noise.early_ok and not self.noise.ready:
+                self._rest_recal()
+                self._rcal = True
             mu, P, chi2, dof = self._rest_mean()
             k = self._rk
             j = None
             if k > REST_N:
-                j = fall_onset(self._rt[:k], self._rz[:k, 2], self._rR[:k, 2, 2] * self._rs[:k], REST_N)
-            moved = dof > 0 and chi2 > gate(dof)
+                v = self._rR[:k, 2, 2] * self._rs[:k]
+                j = fall_onset(self._rt[:k], self._rz[:k, 2], v, REST_N, self.rest_onset)
+                # (the fall from the first sighting: only on a noise that is known — on the host's guess a ball held at 1 px false-left
+                # in 11 of 40 holds within 15 frames, 1 of 40 on the learned noise: docs/rally.md §4.13)
+                if j is None and self.rest_early and self.n <= BUF and self._rest_scale() != UNLEARNED:
+                    j = fall_onset(self._rt[:k], self._rz[:k, 2], v, REST_N, self.rest_early, EARLY_J)
+            moved = dof > 0 and chi2 > gate(dof) and self._rest_known()
         except ERRORS as e:  # (a covariance the frames could not invert: the filter takes over, traced)
             self.faults.append((t, f"rest: {type(e).__name__}: {e}"))
             self.rest_stats["fault"] += 1
@@ -179,7 +225,7 @@ class Rest:
         else:
             s = j
             mu, P = self._rest_mean(j + 1)[:2]
-            v0 = REST_V
+            v0 = self.rest_v
             self.rest_stats["fall"] += 1
         self.rest = False
         self.x = np.concatenate([mu, np.zeros(3)])

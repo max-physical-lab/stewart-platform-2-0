@@ -74,3 +74,56 @@ def test_the_server_command_line_keeps_its_positional_port_and_addr(capsys):
     with pytest.raises(SystemExit):
         machsel.server_args(["--machine", "real"])
     assert "needs the device" in capsys.readouterr().err
+
+
+def test_a_placeholder_or_identity_file_is_refused_for_the_real_machine_unless_signed_off(tmp_path):
+    ident = {"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1] * 6, "turns": [0] * 6, "zero": [0.0] * 6}
+    placeholder = {**GOOD, "meta": {"placeholder": True}}
+    for name, raw in (("identity", ident), ("placeholder", placeholder)):
+        path = tmp_path / f"{name}.json"
+        path.write_text(json.dumps(raw))
+        with pytest.raises(machsel.MachineRefused, match="nothing was measured") as e:
+            machsel.gate(machsel.parse("real:/dev/null"), path)
+        assert "signed_off" in str(e.value)
+        signed = {**raw, "meta": {**raw.get("meta", {}), "signed_off": True}}
+        path.write_text(json.dumps(signed))
+        assert machsel.gate(machsel.parse("real:/dev/null"), path) is not None
+        path.write_text(json.dumps({**signed, "meta": {**signed["meta"], "signed_off": "yes"}}))  # (only the boolean true)
+        with pytest.raises(machsel.MachineRefused):
+            machsel.gate(machsel.parse("real:/dev/null"), path)
+    path = tmp_path / "measured.json"
+    path.write_text(json.dumps(GOOD))
+    got = machsel.gate(machsel.parse("real:/dev/null"), path)
+    assert got is not None and got.legmap[0] == 2  # a measured file needs no sign-off
+    assert machsel.gate(machsel.parse("emu")) is calib.IDENTITY  # the emulator's identity wiring is its own
+
+
+def test_save_is_atomic_a_failed_write_leaves_the_old_file_and_no_temporary(tmp_path, monkeypatch):
+    path = calib.save(calib.validate(GOOD), tmp_path / "c.json")
+    before = path.read_text()
+    new = calib.validate({**GOOD, "turns": [0, 2, -2, 0, 0, 3]})
+
+    def boom(*a, **k):
+        raise OSError("disk full")
+    monkeypatch.setattr(calib.os, "replace", boom)
+    with pytest.raises(OSError):
+        calib.save(new, path)
+    assert path.read_text() == before and [p.name for p in tmp_path.iterdir()] == ["c.json"]
+    monkeypatch.undo()
+    calib.save(new, path)
+    assert calib.load(path).turns == new.turns and [p.name for p in tmp_path.iterdir()] == ["c.json"]
+
+
+def test_the_expected_firmware_hash_in_meta_is_an_int_or_a_hex_string():
+    assert calib.validate({**GOOD, "meta": {"fw": "0xDEADBEEF"}}).expected_fw == 0xDEADBEEF
+    assert calib.validate({**GOOD, "meta": {"fw": 5}}).expected_fw == 5 and calib.validate(GOOD).expected_fw is None
+    for bad in ("zzz", -1, 2 ** 32, True, 1.5):
+        with pytest.raises(calib.CalibrationError, match="meta.fw"):
+            calib.validate({**GOOD, "meta": {"fw": bad}})
+
+
+def test_the_server_passes_log_and_scale_through_to_the_real_session(capsys):
+    assert machsel.server_cli(["--machine", "emu", "--scale", "0.5", "--log", "x.jsonl"]) == (8710, "127.0.0.1", machsel.MachineSpec("emu"), 0.5, "x.jsonl")
+    with pytest.raises(SystemExit):
+        machsel.server_cli(["--log", "x.jsonl"])  # (the simulated machine has no link to log)
+    assert "--log and --scale" in capsys.readouterr().err

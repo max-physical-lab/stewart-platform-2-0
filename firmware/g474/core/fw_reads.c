@@ -57,7 +57,7 @@ void fw_read(fw_t *f, unsigned which, int reg) {
         if (!(which >> i & 1) || !(f->now >= l->quiet)) continue;
         int wanted = l->want == WANT_EN ? RQ_EN : l->want == WANT_TRIP ? RQ_TRIP : 0;
         int r = reg >= 0 ? reg : wanted ? wanted : ROTATION[l->rot % 6];
-        if (fw_request(f, i, r) && !(reg >= 0 || wanted)) l->rot++;
+        if (fw_request(f, i, r) && !(reg >= 0 || wanted)) l->rot = (l->rot + 1) % 6;
     }
 }
 

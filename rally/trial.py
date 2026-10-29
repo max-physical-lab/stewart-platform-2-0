@@ -54,14 +54,17 @@ MM = 1e-3
 
 def setup(setup_: Setup, ball: str = "tennis", truth: Ball | None = None, wall: Wall | None = None,
           camera: CameraSpec | None = None, spec: RallySpec = RSPEC, seed: int = 0, level=(0.0, 0.0),
-          planner: str = "tick", world: WorldErr = NOMINAL):
+          planner: str = "tick", world: WorldErr = NOMINAL, hidden=None):
     """planner: "tick" (plans in the frame's call) or catching/offtick.py's MODES ("proc": the worker, bit for bit the
     tick's; "model": the live host's timing, a plan back after plan_delay dropped). world: the machine's calibration
-    errors (catching/worlderr.py: the camera's mount, the encoders' zeros, pose 0's height, J0)."""
+    errors (catching/worlderr.py: the camera's mount, the encoders' zeros, pose 0's height, J0). hidden(plant, machine, host, sensor,
+    ball) -> (camera, ball): catching/trial.py `setup`'s (ident/sessions.py)."""
     nominal = BALLS[ball]
     p, sim, host, sensor, link = sensed(truth or nominal, camera or CameraSpec(), seed, level)
     cam = sensor.cam  # (the host's: nominal; `world` may move the one that sees)
     worlderr.apply(world, p, sim, sensor, level, seed)
+    if hidden is not None:
+        cam, nominal = hidden(p, sim, host, sensor, nominal)
     rally = (Rally if planner == "tick" else offtick(Rally))(nominal, cam, setup_, spec, FlightSpec())
     if planner != "tick":
         rally.offtick(planner)  # pyright: ignore[reportAttributeAccessIssue]
@@ -75,13 +78,11 @@ def setup(setup_: Setup, ball: str = "tennis", truth: Ball | None = None, wall: 
 def run(setup_: Setup, ball: str = "tennis", truth: Ball | None = None, wall: Wall | None = None,
         camera: CameraSpec | None = None, spec: RallySpec = RSPEC, seed: int = 0, level=(0.0, 0.0),
         serve_xy=(0.0, 0.0), max_hits: int = MAX_HITS, duration: float | None = None, record: bool = False,
-        planner: str = "tick", gate: bool = True, world: WorldErr = NOMINAL, lift: float = 1.0, hold: float = 0.0):
+        planner: str = "tick", gate: bool = True, world: WorldErr = NOMINAL, lift: float = 1.0, hold: float = 0.0, hidden=None):
     """`lift`: × the true ball's Magnus lift (a real ball's C_L saturates at high spin: rally/bench.py --fix cl). `hold`:
     s the serve's ball is held still (a hand, a holder) before it is let go (rally/bench.py --hold)."""
-    p, runner, rally = setup(setup_, ball, truth, wall, camera, spec, seed, level, planner, world)
-    if lift != 1.0:  # (the plant's air constant, in place: the kernel holds the same array, as set_wall's)
-        p._drag.km *= lift  # pyright: ignore[reportOptionalMemberAccess]
-        p.ball_consts()[0][1] = p._drag.km  # pyright: ignore[reportOptionalMemberAccess]
+    p, runner, rally = setup(setup_, ball, truth, wall, camera, spec, seed, level, planner, world, hidden)
+    set_lift(p, lift)
     try:
         dur = 30.0 + PER_HIT * max_hits if duration is None else duration
         return _run(p, runner, rally, setup_, wall or setup_.wall, serve_xy, max_hits, dur, record, gate, hold)
@@ -89,10 +90,22 @@ def run(setup_: Setup, ball: str = "tennis", truth: Ball | None = None, wall: Wa
         gc.unfreeze()
 
 
+def set_lift(p, lift: float) -> None:
+    if lift != 1.0:  # (the plant's air constant, in place: the kernel holds the same array, as set_wall's)
+        p._drag.km *= lift  # pyright: ignore[reportOptionalMemberAccess]
+        p.ball_consts()[0][1] = p._drag.km  # pyright: ignore[reportOptionalMemberAccess]
+
+
 def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits, duration, record, gate=True,
          hold: float = 0.0):
-    cam = rally.cam
     runner.advance(p.t + rally.spec.rise + WARMUP)
+    return rally_once(p, runner, rally, setup_, wall, serve_xy, max_hits, duration, record, gate, hold)
+
+
+def rally_once(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits, duration, record, gate=True,
+               hold: float = 0.0):
+    """One serve and its rally on the machine at home, to its end (rally/session.py: again, on the same host)."""
+    cam = rally.cam
     top = cam.center[2] + rally.z_b + cam.plate_top  # the plate's top at home, world mm
     aim_z = top + setup_.height * 1e3
     nw, lw = wall.out(), np.array([-wall.out()[1], wall.out()[0], 0.0])
@@ -104,7 +117,8 @@ def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits,
         p.release_ball(at, np.zeros(3))
     p.take_load()
     log, sent = drives.DriveLog(p), []
-    runner.on_tick.append(lambda _: sent.append((runner.host.t, runner.host.q.copy())))  # (the last tick's, before the next)
+    tick = lambda _: sent.append((runner.host.t, runner.host.q.copy()))  # noqa: E731  (the last tick's, before the next)
+    runner.on_tick.append(tick)
     i_win, limit, viol = 0, None, 0  # the open hit window's first row; the failing hit's drives; hits past a limit
     adr = joints.addresses(p.m, p.rig) if record else None
     t0, events, hits = p.t, [], []
@@ -175,6 +189,8 @@ def _run(p, runner, rally: Rally, setup_: Setup, wall: Wall, serve_xy, max_hits,
             end = "dead"
         if end:
             break
+    if tick in runner.on_tick:
+        runner.on_tick.remove(tick)
     tail = drives.hit(log, sent, p, i_win, len(log.rows), contact_t if since_contact else None)  # (after the last hit)
     if end == "drive limit" and limit is None:  # (a trip after the last wall bounce: the strike in flight)
         limit = tail

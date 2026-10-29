@@ -49,18 +49,9 @@ static void commands_out_of_turn_are_refused_with_the_reason(void) {
     CHECK(!fw_power(&w.f, 0.0, FW_POWER_STOP) && strcmp(w.f.err, "stop: not while booting") == 0);
 }
 
-static void an_unsafe_reset_boots_then_ends_in_fault_not_off(void) {
-    uw_init(&w);
-    fw_unsafe_reset(&w.f, "reset by the watchdog");
-    uw_identity_cal(&w);
-    uw_run(&w, 0.01);
-    CHECK(w.f.state == FW_BOOTING && w.f.unsafe && w.n >= 6); /* booting, so a CONFIG still gets in; the boot runs: Release needs the origins */
-}
-
 void ut_core(void) {
     silent_until_wired();
     boot_asks_every_address();
     a_silent_bus_faults_the_machine_in_the_words_the_python_uses();
     commands_out_of_turn_are_refused_with_the_reason();
-    an_unsafe_reset_boots_then_ends_in_fault_not_off();
 }

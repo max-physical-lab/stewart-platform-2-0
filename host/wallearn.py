@@ -56,10 +56,18 @@ class Noise:
     robustly (the median of the squares over the last `window` samples / the χ²₁ median 0.455). Model-free: the
     filter's innovations, the textbook covariance matching (Mehra 1972), had their prior's covariance to subtract, and a
     filter whose P is off (its noise assumed wrong is the point) read the pixel noise down to 0.05 px at 2 px.
-    The host's assumption (FlightSpec px 0.6) was 0.3–3× the cameras drawn (U(0.2, 1.0) px, the diameter's ×5/3)."""
+    The host's assumption (FlightSpec px 0.6) was 0.3–3× the cameras drawn (U(0.2, 1.0) px, the diameter's ×5/3).
 
-    def __init__(self, prior: tuple[float, float], window: int = 600, n_min: int = 40):
-        self.prior, self.n_min = prior, n_min
+    `early` (docs/rally.md §4.13; 1: the rest state's frames only, 2: every frame's): until the 4th differences' n_min samples are in (frame ~24 for the pixel, ~44 for the diameter) the
+    noise is the mean of the 3rd differences' squares (4 frames, var 20σ²; as smooth-track-proof for the diameter's perspective as
+    the 4th's, 2× the samples per frame) once EARLY_PX / EARLY_D of them are in (frame ~8 / ~10), not the prior's guess:
+    the 0.6 px guess at a 2 px camera read every frame 3–6× too sure of itself for the first 40 frames — and, held at rest, a
+    ball's frames false-left the rest state on it (§4.12)."""
+
+    def __init__(self, prior: tuple[float, float], window: int = 600, n_min: int = 40, early: int = 0):
+        self.prior, self.n_min, self.early = prior, n_min, early
+        self.e_px: deque = deque(maxlen=EARLY_WIN)
+        self.e_d: deque = deque(maxlen=EARLY_WIN)
         self.buf: deque = deque(maxlen=5)
         self.key = None
         self.s_px: deque = deque(maxlen=2 * window)
@@ -71,12 +79,30 @@ class Noise:
         return len(self.s_px) >= self.n_min
 
     @property
+    def early_ok(self) -> bool:
+        """The early estimate (not the prior's guess) is in use: both channels have their EARLY_PX / EARLY_D samples."""
+        return bool(self.early) and len(self.e_px) >= EARLY_PX and len(self.e_d) >= EARLY_D
+
+    @property
     def px(self) -> float:
-        return self._px
+        return self._px if self.early < 2 else self._early(self._px, 0)
 
     @property
     def d_px(self) -> float:
-        return self._d
+        return self._d if self.early < 2 else self._early(self._d, 1)
+
+    def for_frame(self, rest: bool) -> tuple[float, float]:
+        """(px, d_px) a frame's covariance is made with: the early estimate (when `early` and it stands) for a rest state's frame."""
+        if rest and self.early == 1:
+            return self._early(self._px, 0), self._early(self._d, 1)
+        return self.px, self.d_px
+
+    def _early(self, learned: float, ch: int) -> float:
+        """The learned value, or while the channel has too few 4th differences, the early estimate (3rd differences)."""
+        s, e, e_min = (self.s_px, self.e_px, EARLY_PX) if ch == 0 else (self.s_d, self.e_d, EARLY_D)
+        if len(s) >= self.n_min or len(e) < e_min:
+            return learned
+        return float(np.clip(np.sqrt(np.mean(e) / VAR3), max(PX_LO, FLOOR * self.prior[ch]), PX_HI))
 
     def _refresh(self) -> None:
         """The medians taken again (np.median over up to 1200 samples: ~20 µs, once every REFRESH frames, not on every
@@ -98,6 +124,10 @@ class Noise:
             b.clear()
         self.key = key
         b.append((t, float(px[0]), float(px[1]), float(d_px)))
+        if self.early and len(b) >= 4 and d_px <= D_PX_MAX and b[-1][0] - b[-4][0] < 3.5 * FRAME_DT:
+            d3 = DIFF3 @ np.array(list(b)[-4:])[:, 1:]
+            self.e_px.extend((d3[0] ** 2, d3[1] ** 2))
+            self.e_d.append(d3[2] ** 2)
         if len(b) < 5 or d_px > D_PX_MAX or max(r[0] for r in b) - min(r[0] for r in b) > 4.5 * FRAME_DT:
             return
         a = np.array(b)
@@ -110,6 +140,9 @@ class Noise:
 
 
 DIFF4 = np.array([1.0, -4.0, 6.0, -4.0, 1.0])
+DIFF3 = np.array([1.0, -3.0, 3.0, -1.0])
+VAR3 = 20.0  # a 3rd difference of white noise σ: 20σ²
+EARLY_PX, EARLY_D, EARLY_WIN = 8, 6, 80  # samples before the early estimate stands (pixel: 2 a frame, diameter: 1); the last EARLY_WIN kept
 CHI1_MED = 0.4549  # the median of χ²₁
 PX_LO, PX_HI = 0.05, 8.0
 FLOOR = 0.3  # × the prior: the learned noise's floor (a frame-correlated error leaves the 4th differences small)

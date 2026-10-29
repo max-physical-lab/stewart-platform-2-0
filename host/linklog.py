@@ -1,0 +1,204 @@
+"""What the real link records (lessons-from-1.0 E: everything kept, nothing filtered; analysis reads the files).
+
+`EventLog`: what happened on the link, in order: a ring in memory and, with a path, one JSON object a line.
+Thread-safe: `add(kind, **fields)` stamps the event with the link clock. With `raw=True` (and a path) it also owns
+a `RawLog` beside it (`<path>.raw.<n>`), which `close()` closes.
+
+`RawLog`: every byte that crossed the wire, with its direction and link time: the TARGETs and POWER/CONFIG frames
+written (`down`, the exact frame) and what was read (`up`, the chunk as the pipe gave it, garbage included). Records
+are  <t f64, dir u8, n u32> + n bytes, appended to segment files of at most `segment` bytes; at most `keep` segments
+stay (the oldest is deleted when a new one starts): 32 MB x 16 is ~45 min of a streaming link (about 180 KB/s).
+`read_raw(path)` yields (t, dir, bytes) in order; `replay(path)` decodes them with the wire codec (one decoder a
+direction) into (t, dir, message).
+"""
+
+from __future__ import annotations
+
+import json
+import queue
+import struct
+import sys
+import threading
+from collections import deque
+from pathlib import Path
+from typing import TYPE_CHECKING, Iterator
+
+from . import wire
+
+if TYPE_CHECKING:
+    from .linkio import Clock
+
+HEAD = struct.Struct("<dBI")
+DOWN, UP = 0, 1
+SEGMENT = 32 << 20
+KEEP = 16
+
+
+QUEUE = 8192  # records the raw writer may be behind by (~4 s of a streaming link) before it drops, counted
+
+
+def _io_error(owner: str, what: str, e: Exception) -> None:
+    """The one stderr line a log that cannot write says (a log never raises into the safety path: see `Log`)."""
+    print(f"host.link: {owner} {what}: {e!r}; its records are counted as dropped from here on", file=sys.stderr, flush=True)
+
+
+class RawLog:
+    """Records are queued (never blocks the tick: a rotation or a slow disk costs the writer thread, not a TARGET) and written by
+    one thread. `add` never raises: a full queue drops the record (`dropped`), a write error (`errors`, the first one on stderr)
+    closes the file and every later record is dropped. `close()` writes what is queued first."""
+
+    def __init__(self, path: str | Path, clock: Clock, segment: int = SEGMENT, keep: int = KEEP, queued: int = QUEUE):
+        self.base, self.clock, self.segment, self.keep = Path(path), clock, segment, keep
+        self.base.parent.mkdir(parents=True, exist_ok=True)
+        self.file, self.size, self.n = None, 0, 0
+        self.dropped = self.errors = 0
+        old = segments(self.base)
+        self.n = int(old[-1].suffix[1:]) + 1 if old else 0  # (a restart appends new segments after the old ones)
+        self._rotate()
+        self.q: queue.Queue = queue.Queue(queued)
+        self.thread = threading.Thread(target=self._run, name="raw-log", daemon=True)
+        self.thread.start()
+
+    def _rotate(self) -> None:
+        if self.file is not None:
+            self.file.close()
+        self.file, self.size = open(self.base.with_name(f"{self.base.name}.{self.n}"), "wb", buffering=0), 0
+        self.n += 1
+        for old in segments(self.base)[:-self.keep]:
+            old.unlink(missing_ok=True)
+
+    def add(self, direction: int, data: bytes) -> None:
+        try:
+            self.q.put_nowait(HEAD.pack(self.clock.now(), direction, len(data)) + data)
+        except queue.Full:
+            self.dropped += 1
+
+    def _run(self) -> None:
+        while (rec := self.q.get()) is not None:
+            self._write(rec)
+
+    def _write(self, rec: bytes) -> None:
+        if self.file is None:
+            self.dropped += 1
+            return
+        try:
+            if self.size + len(rec) > self.segment and self.size:
+                self._rotate()
+            self.file.write(rec)  # (unbuffered: a crashed host loses nothing the writer had taken)
+            self.size += len(rec)
+        except Exception as e:  # noqa: BLE001 — a full disk, a volume that went away: the writer thread must outlive it
+            self.errors += 1
+            self.dropped += 1
+            _io_error("the raw log", "cannot write", e)
+            try:
+                self.file.close()
+            except OSError:
+                pass
+            self.file = None
+
+    def down(self, data: bytes) -> None:
+        self.add(DOWN, data)
+
+    def up(self, data: bytes) -> None:
+        self.add(UP, data)
+
+    def close(self) -> None:
+        if self.thread.is_alive():
+            try:
+                self.q.put(None, timeout=5.0)  # (waits only while the writer is behind: close is not on the tick)
+            except queue.Full:
+                pass
+            self.thread.join(5.0)
+        if self.file is not None:
+            try:
+                self.file.close()
+            except OSError:
+                pass
+            self.file = None
+
+
+def segments(base: str | Path) -> list[Path]:
+    """The raw log's segment files, oldest first."""
+    base = Path(base)
+    found = [p for p in base.parent.glob(f"{base.name}.*") if p.suffix[1:].isdigit()]
+    return sorted(found, key=lambda p: int(p.suffix[1:]))
+
+
+def read_raw(base: str | Path) -> Iterator[tuple[float, int, bytes]]:
+    for seg in segments(base):
+        data = seg.read_bytes()
+        at = 0
+        while at + HEAD.size <= len(data):
+            t, direction, n = HEAD.unpack_from(data, at)
+            at += HEAD.size
+            if at + n > len(data):
+                break  # (the last record of a crashed host: cut)
+            yield t, direction, data[at:at + n]
+            at += n
+
+
+def replay(base: str | Path) -> Iterator[tuple[float, int, object]]:
+    decoders = {DOWN: wire.Decoder(), UP: wire.Decoder()}
+    for t, direction, data in read_raw(base):
+        for msg in decoders[direction].feed(data):
+            yield t, direction, msg
+
+
+class EventLog:
+    def __init__(self, path: str | Path | None = None, clock: Clock | None = None, keep: int = 5000, raw: bool = False,
+                 raw_segment: int = SEGMENT, raw_keep: int = KEEP):
+        if clock is None:
+            from .linkio import Clock  # noqa: PLC0415 — linkio re-exports this module's classes: it cannot be imported at the top
+            clock = Clock()
+        self.clock, self.ring, self.lock = clock, deque(maxlen=keep), threading.Lock()
+        self.file, self.raw, self.errors, self.failed = None, None, 0, False
+        if path is not None:
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+            self.file = open(path, "a", buffering=1)
+            if raw:
+                try:
+                    self.raw = RawLog(f"{path}.raw", self.clock, raw_segment, raw_keep)
+                except OSError:
+                    self.file.close()
+                    raise
+
+    def add(self, kind: str, **fields) -> dict:
+        """Never raises (the safety path logs): a file that cannot be written is closed and counted (`errors`); the ring keeps the event."""
+        ev = {"t": round(self.clock.now(), 6), "kind": kind, **fields}
+        with self.lock:
+            self.ring.append(ev)
+            if self.file is not None:
+                try:
+                    self.file.write(json.dumps(ev, default=str) + "\n")
+                except Exception as e:  # noqa: BLE001 — a full disk, a volume that went away (or a file closed under us)
+                    self.errors += 1
+                    self.failed = True
+                    _io_error("the event log", "cannot write", e)
+                    try:
+                        self.file.close()
+                    except OSError:
+                        pass
+                    self.file = None
+            elif self.failed:
+                self.errors += 1  # (after the first failure: counted, not said again)
+        return ev
+
+    def health(self) -> dict:
+        """What the logs lost: events not in the file after a write error, raw records dropped (queue full or file gone)."""
+        raw = self.raw
+        return {"log_errors": self.errors, "raw_dropped": 0 if raw is None else raw.dropped}
+
+    def events(self, kind: str | None = None) -> list:
+        with self.lock:
+            return [e for e in self.ring if kind is None or e["kind"] == kind]
+
+    def close(self) -> None:
+        with self.lock:
+            if self.file is not None:
+                try:
+                    self.file.close()
+                except OSError:
+                    pass
+                self.file = None
+        if self.raw is not None:
+            self.raw.close()

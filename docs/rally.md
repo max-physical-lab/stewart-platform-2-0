@@ -25,6 +25,7 @@ sh tools/lane.sh -m 1.3 1 uv run pytest -q tests/test_rally_rest.py tests/test_r
 uv run python -m rally.hitstats design/out/rally/bench_px2_main_a.json --fit   # SAT_A/U/R 的重擬合（換機器要重跑）
 uv run python -m host.record tennis/rally --hits 36`（process 396）。
 - **唯一的 held-out 失敗**（seed 2038，第 232 擊 camera lost）：抽到 0.96 px 像素雜訊（接近上限），最後四擊落點偏差 44 → 52 → 115 → 153 mm，basin 邊的連鎖（§4.5）。
+- **跨回合的學習器與發球前的雜訊校準（§4.13，`claude/rally-noisecal`）**：相機側的學習器（像素／直徑雜訊、相機座傾角）是相機與座的性質，現在重新進場時帶過去（`rallylive.carry`）；牆側的（落點偏置、牆位、e_w、κ）不帶；一次進場內它們本來就跨發球、丟球、reseed 留著（盤點表）。bench 新增 `--session N`（同一台主機連發 N 次、學習器全留，第一發與之後分開報）。單把雜訊帶過去會讓第二發 **133/300** 失敗（rest 的閘不再誤報→只剩 Δχ² 30 的落下出口，2 px 要 ~19 幀，第一次計畫太晚）；加 `rest_early`（落下從第一次看到起的測試，Δχ² 5，**只在雜訊已知時跑**：猜值上的保持球會假離開）與 `rest_v` 50（main 300）後 **0/300**；第一發的雜訊還是猜的，所以走 main 的路（2/300 → 1/300，rms 22.82 → 22.44）。出貨版（a0b91418，合併 origin/main 後重量）：2 px 臂 seed 2000–2148 0/149 → 0/149（rms +0.00 mm）、保持臂 cam 0°／1° 0/24、1/24 → 0/24、0/24、held-out 1 px × 300 **50/50 → 50/50**（15 000 擊，rms 5.49 → 5.48，配對 −0.01 [−0.10, +0.06] mm）、違規 0、faults 0。發球前的雜訊校準是選用的 `noise_early`（rest 的靜止幀用 3 階差分在第 ~8–10 幀估出雜訊，不延後計畫）：保持的 2 px 球 **22/24 → 7/24** 失敗，但直接落下的 2 px 第一發 1/300 → 3/300（n.s.），所以預設關。
 
 ## 1. 文獻：用了什麼
 
@@ -619,6 +620,72 @@ held-out 的每回合 tick p99 見下表。
 
 **限制與下一步**：2 px 的來球估測受限於 #5 的資訊下限與 #3 的過度自信：要再降尾巴，需要的是在不延後第一次計畫的前提下校正 R（例如發球前的靜止幀即可學雜訊——球在手上時沒有動態，`Noise` 的 4 階差分可在保持期學；對沒有保持的直接落下沒用）；沒做，因為落下直接發球是最常見的情況而這條路對它無效。
 
+### 4.13 跨回合的學習器與發球前的雜訊校準（`claude/rally-noisecal`）
+
+**起點**：§4.12 的「下一步」；`bench` 每回合一台全新的主機（所有學習器冷啟動），所以量到的永遠是「進場第一發」，量不到「同一個 session 的第二發」，也量不到把學習器帶過去會出什麼事。
+
+**盤點：什麼會跨回合留下**（程式碼讀出來的，`host/rallier.py`、`host/wallflight.py`、`host/rallylive.py`）
+
+| 學習器 | 屬於 | 同一次進場內，換發球／丟球／reseed／`flight.reset()` | 重新進場（live：換牆、去別的模式再回來）| 現在 |
+|---|---|---|---|---|
+| 像素與直徑雜訊 `Noise` | 相機 | 留（物件在 flight 上，`reset` 只清球）| **丟**（`of()` 每次 new 一個 Rally）| 帶過（`rallylive.carry`）|
+| 相機座傾角 `TiltLearn`（每次發球的讀值、在用的傾角）| 相機座 | 留（`end()` 收掉開著的那發）| **丟** | 帶過 |
+| 落點偏置 `Aim`、牆位 `wd`、牆 e_w、κ／level 的擬合與 contacts | 牆／球／板 | 留 | 丟 | **不帶**：換牆就是換了牆，舊值在新牆上是偏差 |
+| 濾波器 x／P、自旋、反彈、rest 狀態、`n_flight` | 這一顆球 | `reset` 清（正確）| 丟 | 不變 |
+| bench（`rally.trial`）| — | 不適用，一回合一台主機 | — | `--session N`：一台主機連發 N 次，學習器全留（`rally/session.py`）|
+
+相機的兩個（雜訊、傾角）是相機與它的座的性質，不隨牆；牆那三個（偏置、牆位／e_w、κ）隨設置走，所以不帶。沒有「不該帶」的相機側學習器。
+
+**發現**（全是模擬量到的）
+
+| # | 發現 | 數據 |
+|---|---|---|
+| 1 | **單把雜訊帶過去會讓第二發變差**：誠實的雜訊（2 px 的真值）讓 rest 的閘不再誤報，rest 就只剩 `fall_onset`（Δχ² 30、2 px 下 ~19 幀）一條出路 → 第一次計畫太晚（§4.12 #4 的領先時間），原本「閘誤報＝意外地快」的路徑消失 | 2 px 篩 2100–2199，每台 2 發、雜訊帶過、其餘照 main（commit ea952b33）：**第二發 52/100 失敗**，第一發 0/100 |
+| 2 | 同一現象在 `svprobe --lead --oracle`（雜訊預先給真值＝帶過去的情況，2 px、600 mm、40 seed）| main 的 rest：看到→計畫 p50 **0.183 s**（p90 0.60）、計畫→擊球 0.144 s，**15/40** 第一擊前失敗；本版：**0.125 s**（p90 0.142）、**0.203 s**、**0/40**；第一擊 vz 誤差 rms 112 → 109 mm/s（失敗的不計）|
+| 3 | 保持的 2 px 球：`Noise` 要 ~24 幀（像素）／~44 幀（直徑）才準，之前的 0.6 px 猜值讀每一幀 3–6× 太有把握，rest 的閘在 ~6 幀內誤離開（§4.12 #1）| 保持 1 s、2 px：22/24 在第一擊前死 |
+
+**改了什麼**
+
+1. **帶過去**：`host/rallylive.py` `carry`（相機的兩個學習器掛在 session 的 `live.rally_cam`，下一次 `of()` 沿用）；`rally/session.py`／`bench --session N`：同一台機器一台主機連發 N 次，每發一列（`serve_n`），`reset_stats` 讓計數歸每發；回合以 `STALL` 內沒打夠算 `stalled`（失敗，不是被截斷）；驅動器限制結束整個 session（live 的行為）。`rally.pair` 的鍵變成 (seed, serve_n)，`--serves first|later` 分開比。
+2. **領先時間的兩個修正**（沒有它們帶過去就是 #1）：
+   - `rest_early`（`RallySpec`，5.0；`host/wallrest.py` `EARLY_CHI2`、`EARLY_J = 3`）：rest 的前 `BUF` 幀內，除了「任意 onset、Δχ² 30」的搜尋外，另測「onset 在前 3 幀」的落下（`fall_onset(…, jmax)`）只要 Δχ² 5——發球是「第一次看到就在落」，不是「手上拿了一陣才放」，搜尋整段 onset 的 30 是為了後者；0＝關。**只在雜訊已知時跑**（`_rest_scale() != UNLEARNED`：4 階差分學好，或 `noise_early` 的早估站住）：雜訊還是猜的時候（進場第一發、預設）這條不跑，第一發走 main 的路（閘誤報先離開，§4.12 #1）；a7966ae1 加的這個條件（該 commit 的量測：猜值上保持的 1 px 球 40 次中 11 次在 15 幀內假離開、學好的雜訊 1/40；本次重量沒有重現這個數字，只量了下面的臂）。
+   - `rest_v`（50 mm/s，main 300）：rest 以落下離開時速度先驗的 σ。300 讓發球的 σ_vz 在規劃器的 150 之上多停 ~6 幀。
+   - 兩者只在雜訊誠實時有差：雜訊是猜的時候閘誤報先走。`rest_onset`（30）是舊常數的旋鈕（不改）。
+3. **發球前的雜訊校準 `noise_early`（預設 0，選用）**：rest 狀態本來就是「球靜止的幀」，不需要新階段、不延後第一次計畫（它不門檻任何計畫）。`Noise` 在 4 階差分夠樣本前（~24／~44 幀）改用 **3 階差分**（`DIFF3`，白雜訊 var 20σ²，像素 2 個／幀、直徑 1 個／幀；`EARLY_PX = 8`、`EARLY_D = 6` 個樣本，約第 8／10 幀就站得住，±25 % in σ）：1 ＝只給 rest 的幀用、2 ＝所有幀；rest 此時：幀共變異數用 `EARLY_SCALE = 1.5`（不是 `UNLEARNED` 的 4×）、閘等雜訊已知才跑（`_rest_known`；落下出口不等）、早估站住時把已存的幀用它重做一次（`_rest_recal`，存 `R = σ_px²A + σ_d²B` 的 A、B）。
+4. 測試：`tests/test_rally_session.py`（相機學習器過進場、`reset_stats` 只歸零計數、`pair --serves`、發球偏移、一台主機連發兩次）、`tests/test_rally_noisecal.py`（早估只在被要求處、保持的 2 px 球在早估下留在 rest 而猜值下離開、落下從第一次看到時比搜尋整段早離開、規格的預設）。
+
+**驗證**（`rally.pair`，同 seed 配對；「前」＝main 的 rest（`--spec rest_early=0 --spec rest_v=300`，同一份程式；單發的結果與 main 的 §4.12 完全相同：2/300、22.82 mm，2/300 的 seed 一樣）；「後」＝**出貨版 a0b91418**（= a7966ae1 + 合併 origin/main；`rest_early` 只在雜訊已知時跑）。「前」的資料是 e012365d 時量的（`rest_early=0` 的路徑沒被 a7966ae1 動到）；「後」全部在 a0b91418 上重量，felix）
+
+| 臂 | 失敗 前 → 後 | 下一次接觸 rms mm 前 → 後；配對差 [95 % CI] |
+|---|---|---|
+| 2 px 篩，seed 2100–2399 × 6 擊（tick），**第一發**（進場第一發，= main）| 2/300（2215、2390）→ **1/300**（2215）| 22.82 → 22.44；−0.38 [−1.31, +0.17]；rest 301 begin／26 fall／275 moved（第一發走 main 的閘離開）|
+| 同上，**第二發**（同一台主機、學習器帶過去）；「前」＝帶過去但 main 的 rest | **133/300（44 %）→ 0/300 [0–1 %]** | 前 12.19 → 後 12.44 [12.00–12.91]；+0.25 [−0.27, +0.75]；rest 343 begin／300 fall／0 moved |
+| 2 px 臂，seed 2000–2148 × 60 擊（tick；2149–2297 沒重跑）| 0/149 → 0/149 | 11.77 → 11.78；+0.00 [−0.05, +0.07]；rest 149 begin／11 fall／138 moved |
+| 保持 1 s，相機 0°，24 seed × 60 擊 | 0/24 → 0/24 | 6.95 → 6.88；−0.08 [−0.42, +0.38]；rest 24 begin／24 fall／0 moved |
+| 保持 1 s，相機 1° | 1/24 → 0/24 | 9.04 → 8.68；−0.36 [−1.23, +0.18]；rest 24／24／0 |
+| 保持 1 s，2 px | 22/24 → 22/24（逐擊相同；第一發的雜訊是猜的，rest 0 fall／24 moved）| 10.22 → 10.22 |
+| **held-out 1 px × 300，`--planner model`，seed 2000–2049** | 0/50 → **0/50**（全到 300 擊 = 15 000 擊）；違規 0、faults 0；rest 50 begin／50 fall／0 moved | 5.49 [5.14–5.93] → 5.48 [5.12–5.91]；**−0.01 [−0.10, +0.06]**（n.s.）；p99.9 28.6、最大 52.7 mm；tick p99 每回合中位 404 µs（前 444；不同機器負載，不比），3 回合 > 1.25 ms（最大 1.89 ms）|
+
+對 e012365d 的版本（`rest_early` 在猜值上也跑，§4.13 初稿的數字）：held-out 配對 −0.00 [−0.08, +0.07]、第二發 12.19 → 12.44（+0.25 [−0.06, +0.58]）、第一發 22.53 → 22.44、保持 cam 0° 6.72 → 6.88、cam 1° 8.66 → 8.68，失敗數全部相同。
+
+**noise_early = 1（選用，沿用同一組臂，a0b91418 上重量，「前」＝同版 noise_early 0）**
+
+| 臂 | 失敗 noise_early 0 → 1 | rms；配對差 |
+|---|---|---|
+| 保持 1 s，2 px | **22/24 → 7/24**（rest 24 begin／24 fall／0 moved）| 10.22 → 11.46（失敗的不計）|
+| 保持 1 s，相機 0°／1°（base px）| 0/24 → 0/24；0/24 → 0/24 | 6.88 → 6.90，+0.02 [−0.18, +0.26]；8.68 → 8.66，−0.02 [−0.33, +0.26] |
+| 2 px 篩第一發，2100–2399 | 1/300 → 3/300（2215 wall miss、2309 wall miss、2318 dead）| 22.44 → 23.73；+1.28 [−0.02, +3.01] |
+| 2 px 篩第二發 | 0/300 → 1/300（2290 stalled）| 12.44 → 12.36；−0.08 [−0.59, +0.42] |
+| 2 px 臂、held-out | **沒重跑**（e012365d 時 2 px 臂 0/149 → 0/149；held-out 沒量過）| — |
+
+**結論與預設**：帶過去的相機側學習器要靠 `rest_early`／`rest_v` 才不傷第二發（133/300 → 0/300）；第一發雜訊是猜的，走 main 的路，逐擊近 main（2/300 → 1/300）。`noise_early` 是「保持的 2 px」唯一有效的槓桿（22/24 → 7/24），但在不保持的直接落下上不比 0 好（3/300 對 1/300、+1.28 mm，都不顯著但方向一致）、而且 held-out 1 px 沒用它重跑——所以**預設維持 0**，保持的發球在 > 1 px 的相機上開 `--spec noise_early=1`（`RallySpec.noise_early`）。
+
+**Deviations**：① 第一發的 2 px 篩沒有到 0/300（2215 仍是 camera lost，與 §4.12 同一個過度自信＋資訊下限；2390 在出貨版沒失敗，但這一個的差分不顯著）；② 「前」不是一個 main 的 commit，而是同一份程式加 `--spec rest_early=0 --spec rest_v=300`（其餘新碼在這組旗標下不動 main 的行為：實測單發同 main 的 §4.12 結果），這是為了把同一個 session 機制放在兩邊；③ 2 px 臂只重量 2000–2148（149 seed；e012365d 時是 2000–2297 的 1/298），held-out 與其他臂都是原 seed 範圍；④ 多個 shard、felix 的 ssh 斷線與網路中斷殺過幾次長工作（用戶端斷、felix 上的 job 繼續跑，結果從 felix 的暫存目錄手動取回，沒有混進別的 shard）；⑤ `noise_early` 預設關，見上。
+
+**已替你決定**：相機側學習器（雜訊、傾角）進場時帶過去、牆側的不帶（相機不隨牆動，偏置／牆位會）；`rest_early` 5／`EARLY_J` 3／`rest_v` 50 取 2 px 篩、`svprobe --lead` 與保持臂；`rest_early` 只在雜訊已知時跑（a7966ae1）——第一發沒有它也是 main 的結果、第二發有它才不死 133/300；`EARLY_SCALE` 1.5 取 ±25 % 的早估所需；不做新的「校準階段」——rest 的靜止幀就是校準資料，加階段只會延後第一次計畫（§4.12 #4）；`noise_early` 預設關（上）。
+
+**限制**：held-out 沒有 `noise_early = 1` 的數據，它在直接落下的第一發似乎略傷（n.s.）；保持的 2 px 預設仍 22/24 失敗（第一發的雜訊是猜的；開 `noise_early` 7/24，早估 ±25 % 的 σ 與保持期短）；2 px 第一發 1/300（2215）是已知的開放項（§4.12 的 2/300 之一；基線 held-out 的發球估測失敗，另案）；未量的：真機的保持（手放開的速度先驗 50 mm/s 是假設）。
+
 
 ## 5. 佔位值
 
@@ -680,6 +747,12 @@ sh tools/run.sh -m 1.4 -o design/out/rally/bench_g_scr_2100.json 3 uv run python
 sh tools/run.sh -m 1.35 1 uv run python -m rally.probe 2008 14 px=2      # §4.10 每次重規劃逐 tf 單獨跑一次（誰可行、誰被什麼擋）；--report design/out/rally/probe_2008.pkl
 sh tools/felix-run.sh -m 1.5 -i design/out/rl/law.json 1 ed91425d 'uv run python -m rally.bench -n 17 -j 1 --max-hits 300 --planner model --seed0 2000 --tag _ho_main_a' design/out/rally/bench_ho_main_a.json   # §4.10 held-out（_b：2017 起 17、_c：2034 起 16；「後」＝HEAD）
 sh tools/run.sh -m 1.2 -i design/out/rl/law.json -o design/out/rally/bench_a_camd1_o1.json 1 sh rally/arms.sh _o1 -n 24 -j 1 --seed0 2000 --max-hits 60 -- camd1   # §4.10 壓力臂（base、wa5 同）
+sh tools/felix-run.sh -m 1.4 -i design/out/rl/law.json 2 <ref> 'uv run python -m rally.bench -j 2 -n 100 --seed0 2100 --max-hits 6 --over px=2 --session 2 --tag _z_scr_a' design/out/rally/bench_z_scr_a.json
+#   §4.13 2 px 篩（每台機器 2 發；另一半 --seed0 2200 -n 200）；「前」：同指令加 --spec rest_early=0 --spec rest_v=300（有 --session＝帶過去但 main 的 rest；不加＝單發＝main）；noise_early：--spec noise_early=1；出貨版 a0b91418 的重量：同指令 -j 1、shard 100 seed（`_t_scr_a/b/c`）／held-out 3 shard 2000、2017、2034（`_t_ho_a/b/c`，-m 1.5）／2 px 臂 2000、2050、2100（-n 50、50、49，`_t_px2_*`）／保持臂 `_t_h1c0/h1c1/h1p2`（noise_early：`_t_n*`）
+uv run python -m rally.pair design/out/rally/bench_as_scr.json design/out/rally/bench_z_scr_a.json --serves later   # §4.13 第二發以後（--serves first｜later｜all）
+sh tools/felix-run.sh -m 1.3 -i design/out/rl/law.json 2 <ref> 'uv run python -m rally.bench -j 2 -n 24 --seed0 2000 --max-hits 60 --hold 1 --over px=2 --tag _h1p2_Z' design/out/rally/bench_h1p2_Z.json   # §4.13 保持臂（cam_deg=1、無 --over 同）
+sh tools/lane.sh -m 1.3 1 uv run python -m rally.svprobe 2100 40 --lead --oracle [rest_early=0 rest_v=300]   # §4.13 帶過去的雜訊（oracle）下的看到→計畫時間
+uv run pytest -q tests/test_rally_session.py tests/test_rally_noisecal.py   # §4.13 的測試
 uv run python -m host.record tennis/rally --hits 36 && npm run serve   # 回放 /replay.html?run=tennis-rally（同 rally.record；36 擊 ~1 min）
 npm run serve                                                   # 即時：/control.html，Pitcher 選 tennis → Enable → Rally → Serve
 uv run pytest tests/test_rally_wall.py tests/test_rally_core.py tests/test_rally_offtick.py tests/test_rally_host.py \

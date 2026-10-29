@@ -9,28 +9,33 @@ calibration refused if absent: host/machsel.py), power (enable, release, stop, c
 Balance, a status report, the event log. The pages' session (host/live.py) stays the simulator's; the real machine
 has no ball or camera here (the camera pipeline is its own), so Balance levels the plate about home.
 
-Safety: the host never releases a platform that is tilted (`release` is refused beyond RELEASE_TILT deg of roll or
-pitch off level: lessons-from-1.0 D; `force` overrides, for the operator who has a hand on the plate); Enable is
+Safety: the host never releases a platform that is tilted, or whose pose it does not know (`release` is refused beyond
+RELEASE_TILT deg of roll or pitch off level, and when the link is lost, the encoders have no pose or their reads are old:
+lessons-from-1.0 D; `force` overrides, for the operator who has a hand on the plate). There is no "landing pose" to check
+the height against yet (the blocks the plate rests on are the user's open call: docs/bringup.md §1.1): z is not guarded. Enable is
 refused while the pose is unknown (host/commands.py's rule); a way to home is certified in the motion space
 (host/safety.py) before it is driven; a crashed tick loop stops the drives (host/realrun.py).
-Console commands: status | power <action> | mode hold|balance | wait <state> | quit.
+Console commands: status | power <action> | mode hold|balance | wait <state> | quit. SIGTERM and SIGHUP (and Ctrl-C) end the
+console through `close()`: the tick loop stops, the drives are told `stop` (braked and holding), the port is let go.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import signal
 import sys
-import time
 
 import numpy as np
 
-from . import machsel
+from . import machsel, wire
 from .host import Hold, Host
 from .linkio import Clock, EventLog, LinkError
 from .rate import RATE
+from .realconsole import Terminated, console, terminating
 from .realrun import RealRunner
 
+READS_MAX_AGE = 0.25  # s: encoder reads older than this are not a pose to judge a release by
 RELEASE_TILT = 5.0  # deg of roll/pitch above which a platform is not released (it falls: 1.0 fell 65 mm from 23°)
 MODES = ("hold", "balance")
 
@@ -74,10 +79,14 @@ class Session:
         calib = machsel.gate(spec, calib_path)
         assert calib is not None, "the simulated machine has no real link"
         clock = Clock(scale)
-        log = EventLog(log_path, clock)
-        log.add("session", machine=str(spec), scale=scale, rate=rate)
-        twin = twin_of(ball) if prepare else None  # (before the link opens: the G474 faults a host that is silent for 250 ms)
-        machine, emulator = machsel.open_machine(spec, calib, clock, log, emu, link_timeout)
+        log = EventLog(log_path, clock, raw=log_path is not None)
+        try:
+            log.add("session", machine=str(spec), scale=scale, rate=rate)
+            twin = twin_of(ball) if prepare else None  # (before the link opens: the G474 faults a host that is silent for 250 ms)
+            machine, emulator = machsel.open_machine(spec, calib, clock, log, emu, link_timeout)
+        except BaseException:
+            log.close()
+            raise
         s = cls(machine, calib, clock, log, emulator, rate, ball)
         s._twin = twin
         s.runner.start()
@@ -97,19 +106,43 @@ class Session:
             self.clock.sleep(0.01)
         return False
 
-    def power(self, action: str, force: bool = False) -> None:
+    def power(self, action: str, force: bool = False, leg: int | None = None) -> None:
+        """`force` is the operator's override of the release guard and nothing else (the G474 confirms a release over unknown legs itself); `leg`: reboot's."""
         h = self.host
+        if force and action != "release":
+            raise ValueError(f"power {action} force: force overrides the release guard only")
         if action == "enable" and h.lost:
             raise ValueError(f"not while the pose is unknown: {h.lost}")
         if action == "release" and not force:
-            with self.runner.lock:
-                tilt = float(np.abs(h.measured()[3:5]).max())
-            if tilt > RELEASE_TILT:
-                raise ValueError(f"release: the platform is tilted {tilt:.1f}° (> {RELEASE_TILT}°): it would fall. Go home first, "
-                                 "or force it with a hand on the plate")
-        self.machine.power(action)
+            self._release_guard()
+        if action == "reboot" and leg is None:
+            raise ValueError("power reboot needs a leg 0-5")
+        self.machine.power(action, leg)
         if action in ("release", "stop", "clear"):
             self.mode = "hold"
+
+    def _release_guard(self) -> None:
+        """Refuse `release` unless the platform is known to be level: a platform whose pose is unknown (link lost, no encoder pose,
+        old reads) is treated as one that would fall."""
+        h = self.host
+        hint = "Go home first, or force it with a hand on the plate"
+        if (why := getattr(self.machine, "lost", None) or h.lost) is not None:
+            raise ValueError(f"release: the platform's pose is unknown ({why}): it may be tilted and would fall. {hint}")
+        qok = getattr(self.machine, "qok", wire.QOK_ALL)
+        if qok != wire.QOK_ALL:
+            legs = [i for i in range(wire.N) if not qok >> i & 1]
+            raise ValueError(f"release: legs {legs} have no valid position (STATUS.qok {qok:#04x}), so the platform's pose is "
+                             f"unknown and it may be tilted. {hint}")
+        with self.runner.lock:
+            got = h.reads(h.t, np.zeros(6))
+        if got is None:
+            raise ValueError(f"release: the encoders give no pose yet, so the tilt is unknown. {hint}")
+        pose, age = got
+        if float(np.max(age)) > READS_MAX_AGE:
+            raise ValueError(f"release: the encoder reads are {float(np.max(age)) * 1e3:.0f} ms old, the tilt is unknown. {hint}")
+        tilt = float(np.abs(pose[3:5]).max())
+        if tilt > RELEASE_TILT:
+            raise ValueError(f"release: the platform is tilted {tilt:.1f}° (> {RELEASE_TILT}°): it would fall. {hint}")
 
     def set_mode(self, mode: str) -> None:
         if mode not in MODES:
@@ -174,50 +207,36 @@ class Session:
             self.emulator.close()
 
 
-def console(s: Session) -> None:
-    print("commands: status | power enable|release|stop|clear [force] | mode hold|balance | wait <state> | quit", flush=True)
-    for line in sys.stdin:
-        words = line.split()
-        if not words:
-            continue
-        try:
-            if words[0] == "quit":
-                break
-            elif words[0] == "status":
-                print(json.dumps(s.report()), flush=True)
-            elif words[0] == "power" and len(words) >= 2:
-                s.power(words[1], force="force" in words[2:])
-                print(f"{words[1]}: sent", flush=True)
-            elif words[0] == "mode" and len(words) == 2:
-                s.set_mode(words[1])
-                print(f"mode {words[1]}", flush=True)
-            elif words[0] == "wait" and len(words) == 2:
-                print("reached" if s.wait(words[1]) else f"not within 20 s: {s.status().state}", flush=True)
-            else:
-                print("?", flush=True)
-        except (ValueError, RuntimeError, OSError) as e:
-            print(f"refused: {e}", flush=True)
-        time.sleep(0)
-
-
 def serve(spec: machsel.MachineSpec, scale: float = 1.0, log_path=None) -> str | None:
     """The bring-up console on `spec` (real or emu) until `quit`; None, or the message of a refusal (the exit status's)."""
+    old = terminating()
+    ended = None
     try:
-        s = Session.open(spec, scale if spec.kind == "emu" else 1.0, log_path=log_path)
-    except (machsel.MachineRefused, LinkError) as e:
-        return str(e)
-    try:
-        console(s)
+        try:
+            s = Session.open(spec, scale if spec.kind == "emu" else 1.0, log_path=log_path)
+        except (machsel.MachineRefused, LinkError) as e:
+            return str(e)
+        except Terminated as e:
+            return f"terminated by {e} before the link was up"
+        try:
+            console(s)
+        except Terminated as e:
+            ended = f"terminated by {e}: the drives were told stop"
+        finally:
+            try:
+                s.close()
+            except Terminated:  # the one signal (the handler fires once) landed inside close(): it is idempotent, finish it
+                s.close()
     finally:
-        s.close()
-    return None
+        for sig, handler in old.items():
+            signal.signal(sig, handler)
+    return ended
 
 
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description="Drive a real or emulated machine from the host (bring-up console)")
     machsel.add_argument(ap)
-    ap.add_argument("--scale", type=float, default=1.0, help="link seconds per wall second (emu only; real is 1)")
-    ap.add_argument("--log", default=None, help="event log (JSON lines)")
+    machsel.add_real_arguments(ap)
     args = ap.parse_args(argv)
     spec = machsel.parse(args.machine)
     if spec.kind == "sim":

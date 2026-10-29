@@ -30,12 +30,13 @@ void hal_core_can_rx(int bus, uint32_t id, const uint8_t *d, uint8_t dlc, uint16
 void hal_core_tx_done(int bus, uint16_t ts16, const fw_frame *sent); /* the frame that just left, with its SOF timestamp */
 void hal_core_bus_off(int bus);
 void hal_core_tx_cancelled(int bus);
+void hal_core_tx_lost(int bus, const fw_frame *lost); /* a frame queued on the bus is gone (bus-off reset, cancelled) */
 int hal_outstanding(int bus);                          /* requests unanswered on the bus (the console's A line) */
 void hal_core_usb_rx(const uint8_t *p, size_t n);
 
 /* CAN (hal_can.c, hal_can_irq.c) */
 void hal_can_init(void);
-void hal_can_tx(void *ctx, int bus, const fw_frame *fr);
+bool hal_can_tx(void *ctx, int bus, const fw_frame *fr); /* false: the frame is not queued (FIFO full) */
 void hal_can_watch(double now);                        /* once a wake: stuck TX frames, the once-a-second S lines */
 
 /* USB (usb_cdc.c, usb_conf.c, usb_desc.c) */

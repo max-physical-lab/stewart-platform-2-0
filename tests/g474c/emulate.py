@@ -18,7 +18,7 @@ from host.linkio import Clock, FdTransport, LinkClosed
 from tests.conftest import cold_clocks
 
 from . import applib as A
-from .world import CWorld
+from .settings import SettingsWorld
 
 STEPS = 400  # plant steps between two looks at the pty
 TURN = 2 * np.pi / 16  # one motor turn, in crank rad
@@ -33,7 +33,7 @@ class CEmulator:
         want = land + np.array(sign) * abs0 / 16  # what the encoders say the crank is
         self.calib = Calib(tuple(legmap), tuple(sign), tuple(int(k) for k in np.floor(want / TURN)), (0.0,) * 6)
         self.clock, self.fw_id, self.mute, self.deaf = clock, fw_id, False, False
-        self.world = CWorld(abs0, None, np.array(sign) * 16 * land, cold_clocks(seed), fw=self._app(0.0, 0), addr=list(legmap))
+        self.world = SettingsWorld(abs0, None, np.array(sign) * 16 * land, cold_clocks(seed), fw=self._app(0.0, 0), addr=list(legmap))
         self.master, self.slave = os.openpty()
         tty.setraw(self.slave)
         os.set_blocking(self.master, False)
@@ -46,7 +46,7 @@ class CEmulator:
         self.thread.start()
 
     def _app(self, now: float, reset: int) -> A.AppC:
-        return A.AppC(now, reset, fw_id=self.fw_id)  # (no calibration: the boot waits for the host's CONFIG)
+        return A.AppC(now, reset, fw_id=self.fw_id, hardened=True)  # (no calibration: the boot waits for the host's CONFIG; the real build's safety layer on)
 
     def connect(self) -> FdTransport:
         try:

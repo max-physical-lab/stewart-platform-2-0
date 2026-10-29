@@ -13,7 +13,7 @@ default as the live session builds one: lying on its stops, booting to `off`; `-
 
 What it does not model: the USB bus (no latency, jitter or loss beyond the pty's; host/usb.py has those for the
 simulated link), the CAN buses' faults, a wiring other than the plant's (CONFIG with another leg map or sign is
-refused). Faults for tests are signals: SIGUSR1 toggles MUTE (the uplink goes silent, the downlink still works),
+refused; CONFIG in any state but off/booting is refused: wire.py's rule). Faults for tests are signals: SIGUSR1 toggles MUTE (the uplink goes silent, the downlink still works),
 SIGUSR2 toggles DEAF (host frames are ignored: a G474 whose USB RX hung; its USB_FAULT then fires).
 """
 
@@ -38,6 +38,7 @@ from .calib import IDENTITY
 from .linkio import Clock, FdTransport, LinkClosed
 
 LANDING = 1.5  # s a cold machine is left to fall onto its stops (host/live.py LANDING)
+CONFIG_STATES = ("off", "booting")  # CONFIG is taken only here (wire.py)
 REPORT_HZ = 800.0  # the F5 timer: one STATUS per tick (controller-g474.md §5)
 READY_TIMEOUT = 300.0  # s launch() waits for the build (a cold one is 5-20 s; a loaded computer more)
 FW_ID = zlib.crc32(Path(__file__).with_name("firmware.py").read_bytes()) & 0xFFFFFFFF  # the Python firmware's source hash
@@ -65,7 +66,7 @@ class _NoHost:
 
 
 class Emulator:
-    def __init__(self, machine, clock: Clock, report_hz: float = REPORT_HZ):
+    def __init__(self, machine, clock: Clock, report_hz: float = REPORT_HZ, configured: bool = False):
         from .runner import Runner  # noqa: PLC0415
 
         self.m, self.clock, self.period = machine, clock, 1 / report_hz
@@ -75,7 +76,8 @@ class Emulator:
         self.c0 = clock.now()
         self.dec = wire.Decoder()
         self.seq = 0
-        self.cfg = 0
+        self.cfg = IDENTITY.config().crc if configured else 0  # (a booted machine was configured before: it holds the plant's wiring)
+        self.tgt = self.ack = 0  # STATUS.tgt, .ack: TARGET frames applied, seq of the last POWER/CONFIG processed (wire.py)
         self.mute = self.deaf = False
         self.next_report = machine.t
         self.stats = {"targets": 0, "power": 0, "status": 0, "dropped_up": 0, "behind_max": 0.0}  # behind_max: plant s the clock ran ahead
@@ -88,23 +90,30 @@ class Emulator:
         return want - self.m.t
 
     def _handle(self, msg, tp) -> None:
+        if self.deaf:
+            return
         if isinstance(msg, wire.Target):
-            if not self.deaf:
-                self.m.send(msg.q, msg.tag)
-                self.stats["targets"] += 1
-        elif isinstance(msg, wire.PowerCmd) and not self.deaf:
+            self.m.send(msg.q, msg.tag)
+            self.stats["targets"] += 1
+            self.tgt = (self.tgt + 1) & 0xFFFF
+        elif isinstance(msg, wire.PowerCmd):
             self.stats["power"] += 1
             try:
                 self.m.power(msg.action)
                 self._put(tp, wire.Reply(msg.seq, True))
             except ValueError as e:
                 self._put(tp, wire.Reply(msg.seq, False, str(e)))
-        elif isinstance(msg, wire.ConfigCmd) and not self.deaf:
-            if msg.addr != IDENTITY.legmap or msg.sign != IDENTITY.sign:
+            self.ack = msg.seq
+        elif isinstance(msg, wire.ConfigCmd):
+            state = self.m.status().state
+            if state not in CONFIG_STATES:  # the CONFIG rule (wire.py): a map changed under powered drives moves a crank a turn
+                self._put(tp, wire.Reply(msg.seq, False, f"config: not while {state} (stop and release the drives, or power-cycle)"))
+            elif msg.addr != IDENTITY.legmap or msg.sign != IDENTITY.sign:
                 self._put(tp, wire.Reply(msg.seq, False, "the emulated machine is wired as the plant is (legmap 1-6, sign +1)"))
             else:
                 self.cfg = msg.crc
                 self._put(tp, wire.Reply(msg.seq, True))
+            self.ack = msg.seq
 
     def _put(self, tp: FdTransport, msg) -> None:
         try:
@@ -116,7 +125,7 @@ class Emulator:
         if self.mute:
             return
         self.seq = (self.seq + 1) & 0xFFFF
-        self._put(tp, wire.StatusMsg(self.seq, self.m.status(), FW_ID, self.cfg))
+        self._put(tp, wire.StatusMsg(self.seq, self.m.status(), FW_ID, self.cfg, self.tgt, self.ack))
         self.stats["status"] += 1
 
     def serve(self, tp: FdTransport, stop: threading.Event) -> None:
@@ -179,7 +188,7 @@ def main(argv=None) -> None:
     args = ap.parse_args(argv)
     machine = build(args.ball, args.seed, args.booted)
     clock = Clock(args.timescale)
-    emu = Emulator(machine, clock)
+    emu = Emulator(machine, clock, configured=args.booted)
     tp, device, slave = open_pty()
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())

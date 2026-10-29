@@ -1,0 +1,285 @@
+{
+ "about": "golden vectors for host/wire.py (tests/test_wire_golden_frames.py); a C implementation must reproduce them. Frame hex = COBS(type,payload,crc16) + 00. Times in integer microseconds; null = NONE_US (NaN).",
+ "crc16": [
+  {
+   "data": "",
+   "crc": 65535
+  },
+  {
+   "data": "313233343536373839",
+   "crc": 10673
+  },
+  {
+   "data": "00",
+   "crc": 57840
+  },
+  {
+   "data": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+   "crc": 16317
+  }
+ ],
+ "cobs": [
+  {
+   "name": "empty",
+   "data": "",
+   "encoded": "01"
+  },
+  {
+   "name": "one_zero",
+   "data": "00",
+   "encoded": "0101"
+  },
+  {
+   "name": "two_zeros",
+   "data": "0000",
+   "encoded": "010101"
+  },
+  {
+   "name": "ab_zero_c",
+   "data": "11220033",
+   "encoded": "0311220233"
+  },
+  {
+   "name": "254_nonzero",
+   "data": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfe",
+   "encoded": "ff0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfe"
+  },
+  {
+   "name": "255_nonzero",
+   "data": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+   "encoded": "ff0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfe02ff"
+  },
+  {
+   "name": "254_nonzero_then_zero",
+   "data": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfe00",
+   "encoded": "ff0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfe0101"
+  },
+  {
+   "name": "256_bytes_0_to_255",
+   "data": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+   "encoded": "01ff0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfe02ff"
+  },
+  {
+   "name": "508_nonzero",
+   "data": "0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfe0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfe",
+   "encoded": "ff0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfe"
+  }
+ ],
+ "frames": [
+  {
+   "name": "target",
+   "fields": {
+    "type": "target",
+    "tag_us": 1250000,
+    "q": [
+     0.5,
+     -0.25,
+     0.125,
+     0.0,
+     -1.5,
+     2.0
+    ]
+   },
+   "hex": "0501d0121301010101010101023f010380be0101023e010101010103c0bf0101044092ed00"
+  },
+  {
+   "name": "target_no_tag",
+   "fields": {
+    "type": "target",
+    "tag_us": null,
+    "q": [
+     0.5,
+     -0.25,
+     0.125,
+     0.0,
+     -1.5,
+     2.0
+    ]
+   },
+   "hex": "020101010101010102800101023f010380be0101023e010101010103c0bf01010440d47700"
+  },
+  {
+   "name": "power_enable",
+   "fields": {
+    "type": "power",
+    "seq": 7,
+    "action": "enable"
+   },
+   "hex": "030207040119fc00"
+  },
+  {
+   "name": "power_release",
+   "fields": {
+    "type": "power",
+    "seq": 8,
+    "action": "release"
+   },
+   "hex": "03020804024be000"
+  },
+  {
+   "name": "power_stop",
+   "fields": {
+    "type": "power",
+    "seq": 9,
+    "action": "stop"
+   },
+   "hex": "03020904035ac700"
+  },
+  {
+   "name": "power_clear",
+   "fields": {
+    "type": "power",
+    "seq": 10,
+    "action": "clear"
+   },
+   "hex": "03020a0404edee00"
+  },
+  {
+   "name": "power_reboot",
+   "fields": {
+    "type": "power",
+    "seq": 11,
+    "action": "reboot",
+    "leg": 3
+   },
+   "hex": "03020b050503068400"
+  },
+  {
+   "name": "config",
+   "fields": {
+    "type": "config",
+    "seq": 9,
+    "addr": [
+     3,
+     1,
+     2,
+     4,
+     5,
+     6
+    ],
+    "sign": [
+     1,
+     -1,
+     1,
+     -1,
+     1,
+     -1
+    ],
+    "turns": [
+     0,
+     -3,
+     5,
+     0,
+     1,
+     40
+    ],
+    "crc32": 245220934
+   },
+   "hex": "0303090d03010204050601ff01ff01ff0104fdff0501010201022803d54a00"
+  },
+  {
+   "name": "reply_ok",
+   "fields": {
+    "type": "reply",
+    "seq": 3,
+    "ok": true,
+    "text": ""
+   },
+   "hex": "038203020103b2df00"
+  },
+  {
+   "name": "reply_refused",
+   "fields": {
+    "type": "reply",
+    "seq": 4,
+    "ok": false,
+    "text": "config: not while on"
+   },
+   "hex": "038204011814636f6e6669673a206e6f74207768696c65206f6e4ce200"
+  },
+  {
+   "name": "status_full",
+   "fields": {
+    "type": "status",
+    "seq": 65535,
+    "fw": 3735928559,
+    "cfg": 305419896,
+    "tgt": 43981,
+    "ack": 258,
+    "qok": 47,
+    "state": "on",
+    "clearable": true,
+    "now_us": 12345678,
+    "off_us": -3250000,
+    "t_us": [
+     1500000,
+     1500125,
+     null,
+     2000000,
+     2500000,
+     3000000
+    ],
+    "q": [
+     0.5,
+     -0.25,
+     null,
+     0.125,
+     0.0,
+     1.0
+    ],
+    "drives": [
+     "on",
+     "off",
+     "tripped",
+     "clearing",
+     "on",
+     "on"
+    ],
+    "fault": "a; b \u00fc"
+   },
+   "hex": "1181ffff0301efbeadde785634124e61bc010101010cb068ceffffffffff60e3160101010104dde3160101010101010101010101058080841e0101010104a025260101010104c0c62d01010101010101023f010380be0103c07f0101023e010101010103803f040102030110cdab02012f07613b206220c3bc352c00"
+  },
+  {
+   "name": "status_booting_nothing_read",
+   "fields": {
+    "type": "status",
+    "seq": 0,
+    "fw": 4660,
+    "cfg": 0,
+    "tgt": 65535,
+    "ack": 0,
+    "qok": 0,
+    "state": "booting",
+    "clearable": false,
+    "now_us": null,
+    "off_us": null,
+    "t_us": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    "q": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     null
+    ],
+    "drives": [
+     "off",
+     "off",
+     "off",
+     "off",
+     "off",
+     "off"
+    ],
+    "fault": null
+   },
+   "hex": "0281010101033412010101010101010101010101028001010101010102800101010101010280010101010101028001010101010102800101010101010280010101010101028001010101010102800103c07f0103c07f0103c07f0103c07f0103c07f010bc07f010101010101ffff01010103fcd000"
+  }
+ ]
+}

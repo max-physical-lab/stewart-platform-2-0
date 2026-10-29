@@ -115,7 +115,7 @@ def test_the_rally_gives_its_planner_the_specs_saturation_cost():
 def _rally(lock: float) -> dict:
     """Seed 0 of the bench's 2 px arm for 10 hits (it locks once; seed 7 did before the serve estimate changed, docs/rally.md §4.12), planned on the tick thread."""
     from rally.bench import AZ, D, H, job
-    return job((0, {}, {"orbit_lock": lock}, 10, (D, H, AZ), "tick", True, True, {"px": 2.0}, 0.0))
+    return job((0, {}, {"orbit_lock": lock}, 10, (D, H, AZ), "tick", True, True, {"px": 2.0}, 0.0, 0))[0]
 
 
 def test_the_orbit_lock_in_the_closed_loop_counts_and_the_rally_goes_on():

@@ -32,6 +32,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, fields, replace
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -59,26 +60,29 @@ def kv(items: list[str]) -> dict:
     return out
 
 
-def job(args) -> dict:
+def job(args) -> list[dict]:
+    """One machine sample -> a row per serve (one without `session`)."""
     from host.rallier import RSPEC
 
+    from . import session
     from .trial import run
-    seed, fix, spec, max_hits, setup, planner, gate, err, over, hold = args
+    seed, fix, spec, max_hits, setup, planner, gate, err, over, hold, sess = args
     wall = Wall(distance=setup[0], azimuth=setup[2])
     truth, cam, level, tw, serve = draw.ball_camera(seed, fix, wall)
     tw, world = draw.machine(seed, fix, tw, err)
     cam, tw, world = draw.over(seed, over, cam, tw, world, wall)
     t0 = time.time()
+    kw: dict[str, Any] = dict(truth=truth, wall=tw, camera=cam, spec=replace(RSPEC, **spec), seed=seed, level=level, max_hits=max_hits,
+              planner=planner, gate=gate, world=world, lift=fix.get("cl", 1.0), hold=hold)
+    su = Setup(wall, setup[1])
     try:
-        m, _ = run(Setup(wall, setup[1]), truth=truth, wall=tw, camera=cam, spec=replace(RSPEC, **spec), seed=seed,
-                   level=level, serve_xy=serve, max_hits=max_hits, planner=planner, gate=gate, world=world,
-                   lift=fix.get("cl", 1.0), hold=hold)
+        ms = session.run(su, sess, first=serve, **kw) if sess else [{**run(su, serve_xy=serve, **kw)[0], "serve_n": 0}]
     except Exception as e:  # a crash is a result
-        m = {"error": f"{type(e).__name__}: {e}", "hits": 0, "end": "error"}
-    return {"seed": seed, "fix": fix, "spec": spec, "latency": cam.latency, "px": cam.noise_px, "level": list(level),
-            "e": truth.restitution, "mu": truth.mu, "ew": tw.e, "muw": tw.mu, "serve": list(serve),
-            "wall": [tw.distance, tw.azimuth], "world": asdict(world),
-            "wall_s": time.time() - t0, **m}
+        ms = [{"error": f"{type(e).__name__}: {e}", "hits": 0, "end": "error", "serve_n": 0}]
+    wall_s = time.time() - t0
+    return [{"seed": seed, "fix": fix, "spec": spec, "latency": cam.latency, "px": cam.noise_px, "level": list(level),
+             "e": truth.restitution, "mu": truth.mu, "ew": tw.e, "muw": tw.mu, "serve": list(serve),
+             "wall": [tw.distance, tw.azimuth], "world": asdict(world), "wall_s": wall_s / len(ms), **m} for m in ms]
 
 
 def est_summary(per: list[dict]) -> dict:
@@ -88,6 +92,20 @@ def est_summary(per: list[dict]) -> dict:
         return {}
     return {k: {"rms": float(np.sqrt(np.mean([e[k] ** 2 for e in es]))), "mean": float(np.mean([e[k] for e in es]))}
             for k in ("vn", "vl", "vz", "cn", "cl", "cz") if all(k in e for e in es)}
+
+
+def by_serve(rows: list[dict]) -> dict:
+    """A session's (bench --session) first serves against its later ones: rallies, failed (not at the cap), dead before the
+    first wall hit, the next contact's rms, the learned pixel noise at the serve's end (median)."""
+    out = {}
+    for name, sel in (("first", lambda k: k == 0), ("later", lambda k: k > 0)):
+        rs = [r for r in rows if sel(r.get("serve_n", 0))]
+        nx = np.concatenate([[np.hypot(*x["next"]) for x in r.get("per_hit", []) if x.get("next") is not None] for r in rs] or [[]])
+        out[name] = {"n": len(rs), "failed": sum(r["end"] not in CENSORED for r in rs),
+                     "dead_first": sum(r["end"] not in CENSORED and r["hits"] == 0 for r in rs),
+                     "next_rms": float(np.sqrt(np.mean(nx ** 2))) if nx.size else None,
+                     "noise_px": float(np.median([r["noise"][0] for r in rs if r.get("noise")])) if any(r.get("noise") for r in rs) else None}
+    return out
 
 
 def summary(rows: list[dict], max_hits: int) -> dict:
@@ -117,6 +135,7 @@ def summary(rows: list[dict], max_hits: int) -> dict:
             "load_sat": float(np.mean([(r.get("load_max") or 0) >= 0.999 for r in rows])),
             "follow_err_deg_max": float(max((r.get("follow_err_deg") or 0) for r in rows)),
             "sim_per_wall": sim / max(1e-9, sum(r.get("wall_s", 0.0) for r in rows)),
+            "by_serve": by_serve(rows) if any(r.get("serve_n") for r in rows) else None,
             "errors": sum("error" in r for r in rows), "phantom": sum(r.get("phantom", 0) for r in rows),
             "unseeded": sum(r.get("unseeded", 0) for r in rows),
             "rallies_failed": (k := sum(r["end"] not in CENSORED for r in rows)),
@@ -140,6 +159,9 @@ def main() -> None:
     ap.add_argument("--no-gate", action="store_true", help="hits past the drives' limits counted, not ended on")
     ap.add_argument("--exact-machine", action="store_true", help="no wall-place or calibration errors (the old benches)")
     ap.add_argument("--hold", type=float, default=0.0, help="s the serve's ball is held still before it is let go")
+    ap.add_argument("--session", type=int, default=0, metavar="N",
+                    help="N serves back to back per machine sample on one host, its learners carried (rally/session.py); "
+                         "a row per serve, `serve_n` its index; --max-hits is each serve's cap")
     ap.add_argument("--tag", default="")
     a = ap.parse_args()
     fix = kv(a.fix)
@@ -152,20 +174,20 @@ def main() -> None:
     over = kv(a.over)
     if bad := set(over) - set(draw.OVER):
         raise SystemExit(f"--over {bad}: one of {', '.join(draw.OVER)}")
-    jobs = [(a.seed0 + s, fix, spec, a.max_hits, tuple(a.setup), a.planner, not a.no_gate, not a.exact_machine, over, a.hold)
+    jobs = [(a.seed0 + s, fix, spec, a.max_hits, tuple(a.setup), a.planner, not a.no_gate, not a.exact_machine, over, a.hold, a.session)
             for s in range(a.n)]
     t0 = time.time()
     rows = []
     with ProcessPoolExecutor(a.workers or workers(), mp.get_context("spawn")) as ex:
-        for r in ex.map(job, jobs, chunksize=1):
-            rows.append(r)
-            print(f"{len(rows)}/{len(jobs)} seed {r['seed']}: {r['hits']} hits, {r['end']} ({time.time() - t0:.0f} s)",
-                  flush=True)
+        for done, rs in enumerate(ex.map(job, jobs, chunksize=1), 1):
+            rows.extend(rs)
+            print(f"{done}/{len(jobs)} seed {rs[0]['seed']}: " + ", ".join(f"{r['hits']} {r['end']}" for r in rs)
+                  + f" ({time.time() - t0:.0f} s)", flush=True)
     s = summary(rows, a.max_hits)
     OUT.mkdir(parents=True, exist_ok=True)
     out = OUT / f"bench{a.tag}.json"
     out.write_text(json.dumps({"setup": a.setup, "fix": fix, "over": over, "spec": spec, "planner": a.planner,
-                               "gate": not a.no_gate, "hold": a.hold,
+                               "gate": not a.no_gate, "hold": a.hold, "session": a.session,
                                "machine_err": not a.exact_machine,
                                "seeds": [a.seed0, a.seed0 + a.n - 1],
                                "rspec": asdict(replace(RSPEC, **spec)), "rows": rows, "summary": s}, default=float))
