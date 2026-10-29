@@ -46,16 +46,19 @@ def plant_of(w: World) -> Plant:
     return p
 
 
-def _trial(p: Plant, w: World, policy, base, cal, tau: float = 0.0) -> Trial:
-    t = Trial(p, policy, camera=w.camera, lag=tau, seed=w.seed, base=tuple(base))
+def _trial(p: Plant, w: World, policy, base, cal, tau: float = 0.0, host_cam=None) -> Trial:
+    t = Trial(p, policy, camera=w.camera, lag=tau, seed=w.seed, base=tuple(base), host_cam=host_cam)
     t.machine.set_zero(w.zero)
+    if w.cam is not None:  # the camera that sees is off the rig's (the host's `host_cam` is the nominal, or the fitted one)
+        from .extrinsics import moved
+        t.sensor.cam = moved(t.sensor.cam, w.cam)
     if cal is not None:
         t.host.cal = np.asarray(cal, float)
         t.host.trim = t.host.cal.copy()
     return t
 
 
-def balance_at(w: World, base, seconds: float, cal=None, xy=(0.0, 0.0)) -> dict:
+def balance_at(w: World, base, seconds: float, cal=None, xy=(0.0, 0.0), host_cam=None) -> dict:
     """Balance the ball about `base` (mm, deg; the plate moved there first) for `seconds` from the ball's release
     at xy: the log of balance/loop.py Trial.run (t from the release; truth `pose`, the host's `cmd`, `pos`, `est_pos`)."""
     ctl = ControlSpec()
@@ -63,7 +66,7 @@ def balance_at(w: World, base, seconds: float, cal=None, xy=(0.0, 0.0)) -> dict:
     cap = p.tilt_cap
     ctl = replace(ctl, tilt_max=ctl.tilt_max if cap is None else min(ctl.tilt_max, cap))
     assert p.ball is not None  # a plant built with a ball
-    t = _trial(p, w, Balancer(p.ball.k, pivot(p), ctl), base, cal, lag(w.ball))
+    t = _trial(p, w, Balancer(p.ball.k, pivot(p), ctl), base, cal, lag(w.ball), host_cam)
     t.run(t.t_base - p.t + WARMUP)
     p.place_ball(xy)
     t0 = p.t
