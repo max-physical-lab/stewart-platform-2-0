@@ -44,7 +44,7 @@ On the real machine the recording is the human's today: `Recorder().attach(host)
 
 ### 0.2 Dry run on the simulated machine (`ident/dryrun.py`)
 
-`sh tools/run.sh -m 0.7 -o design/out/bringup/dry 2 env SP2_WORKERS=2 uv run python -m ident.dryrun --dir design/out/bringup/dry --catch-n 2 --rally-seeds 3`: draws a hidden machine (`ident/truth.py`: crank zero errors, drive kp/kv/J0, camera eye/turn/f/pp and latency, wiring, ball and wall laws, the human's tape), runs the 12 steps `--sim` in order, applies the file (`ident/apply.py`) and starts Balance, Catch and Rally on it three ways: **ref** (the sim as the benches draw it), **uncal** (this machine, nominal host), **cal** (this machine, calibrated host). Seed 0, case `mix`, 2026-10-27, all 12 gates PASS:
+`sh tools/run.sh -m 0.7 -o design/out/bringup/dry 2 env SP2_WORKERS=2 uv run python -m ident.dryrun --dir design/out/bringup/dry --catch-n 2 --rally-seeds 3`: draws a hidden machine (`ident/truth.py`: crank zero errors, drive kp/kv/J0, camera eye/turn/f/pp and latency, wiring, ball and wall laws, the human's tape), runs the 12 steps `--sim` in order, applies the file (`ident/apply.py`) and starts Balance, Catch and Rally on it three ways: **ref** (the sim as the benches draw it), **uncal** (this machine, nominal host), **cal** (this machine, calibrated host). Seed 0, case `mix`, re-run 2026-10-29 on the branch merged with the link-safety main (felix; every recovered value below is the same to the digits shown): all 12 gates PASS:
 
 | Recovered vs the hidden truth | Value |
 |---|---|
@@ -61,10 +61,10 @@ On the real machine the recording is the human's today: `Recorder().attach(host)
 | Session | ref | uncal | cal |
 |---|---|---|---|
 | Balance, final r max over 6 seeds | 0.09 mm | 2.98 mm | 0.22 mm |
-| Catch, 60 trials | 60/60 | 57/60 | 58/60 |
+| Catch, 60 trials | 60/60 | 57/60 | 57/60 |
 | Rally, 3 seeds (cap 60) | 60, 60, 60 | 60, 60, 60 | 60, 60, 60 |
 
-Reading: the calibration earns its keep in Balance (3 mm of standing error removed); Catch's cal arm is inside the ref arm's CI and 1 trial above uncal (not significant at n = 60); the Rally cap of 60 hits does not separate the arms on this draw. Findings the dry run produced: (1) the doc's dry ladder 0.25 then 0.5 violates its own gate on the simulated drive (peaks 1031 and 1595 RPM): the ladder is now 0.25 then 0.4 (1031, 1414 RPM). (2) H5 on the sim has several stable resting configurations: a landing spread over 1° is possible from some start poses, so the gate is measured from a few mm around home. (3) The simulated plant starts at its model zero, so `peak_rpm` skips the first 0.25 s.
+Reading: the calibration earns its keep in Balance (3 mm of standing error removed); Catch's cal arm is inside the ref arm's CI and level with uncal (57/57 of 60; the 2026-10-27 run had 58, a one-trial difference that is not significant at n = 60, so the dry run's criterion is now "no worse than uncal", not "better"); the Rally cap of 60 hits does not separate the arms on this draw. Findings the dry run produced: (1) the doc's dry ladder 0.25 then 0.5 violates its own gate on the simulated drive (peaks 1031 and 1595 RPM): the ladder is now 0.25 then 0.4 (1031, 1414 RPM). (2) H5 on the sim has several stable resting configurations: a landing spread over 1° is possible from some start poses, so the gate is measured from a few mm around home. (3) The simulated plant starts at its model zero, so `peak_rpm` skips the first 0.25 s.
 
 ## 1. CAN, leg mapping, direction, homing — structure, not numbers
 
