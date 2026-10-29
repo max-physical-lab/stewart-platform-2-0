@@ -53,15 +53,10 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
     if (f->state != FW_OFF && f->state != FW_BOOTING) return refuse(f, "the machine is not off or booting: Release first");
     uint32_t crc = config_crc(addr, sign, turns);
     if (f->cal_valid && crc == f->cfg_crc) return true; /* the host asking again (its reply was lost) */
-    if (f->cal_valid) { /* another wiring: start over, as a reset would (the USB link stays; an unsafe reset is remembered) */
+    if (f->cal_valid) { /* another wiring: start over, as a reset would (the USB link stays; the boot asks every drive 0x3A again) */
         fw_cfg_t c = f->cfg;
         fw_port p = f->port;
-        bool unsafe = f->unsafe;
-        char why[FW_FAULT_LEN];
-        memcpy(why, f->unsafe_why, sizeof why);
         fw_init(f, &c, &p, now);
-        f->unsafe = unsafe;
-        memcpy(f->unsafe_why, why, sizeof why);
     }
     static const double zero[FW_N];
     fw_set_cal(f, zero, zero); /* the encoders' own zero; their error is the host's (calibration.json "zero") */

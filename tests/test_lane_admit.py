@@ -80,7 +80,7 @@ def test_a_stale_copy_of_any_of_the_three_files_hands_over_to_main(tmp_path, sta
     """A branch's tools/ beside main's: each file marks which lane.sh ran. Any of lane.sh, lane-mem.sh, plat.sh differing from main's hands
     the job over to main's lane.sh; identical copies run where they are."""
     mark = tmp_path / "mark"
-    main, branch = tmp_path / "project" / "stewart-platform-2-0" / "tools", tmp_path / "branch"
+    main, branch = tmp_path / "project" / "max-physical-lab" / "stewart-platform-2-0" / "tools", tmp_path / "branch"
     for d in (main, branch):
         d.mkdir(parents=True)
         for f in ("lane.sh", "lane-mem.sh", "plat.sh"):

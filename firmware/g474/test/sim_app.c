@@ -9,18 +9,18 @@
 
 /* ---- the codec alone ---- */
 size_t sw_status(uint8_t *out, int seq, const double *t, const double *q, double now, double off, int state, const int *drives,
-                 int clearable, int has_fault, const char *fault, uint32_t fw_id, uint32_t cfg) {
+                 int clearable, int has_fault, const char *fault, uint32_t fw_id, uint32_t cfg, int tgt, int ack, int qok) {
     fw_status_t s;
     memset(&s, 0, sizeof s);
     for (int i = 0; i < FW_N; i++) { s.t[i] = t[i]; s.q[i] = q[i]; s.drive[i] = drives[i]; }
-    s.now = now; s.off = off; s.state = state; s.clearable = clearable != 0; s.has_fault = has_fault != 0;
+    s.qok = (unsigned)qok; s.now = now; s.off = off; s.state = state; s.clearable = clearable != 0; s.has_fault = has_fault != 0;
     snprintf(s.fault, sizeof s.fault, "%s", fault);
-    return fw_wire_status(out, (uint16_t)seq, &s, fw_id, cfg);
+    return fw_wire_status(out, (uint16_t)seq, &s, fw_id, cfg, (uint16_t)tgt, (uint16_t)ack);
 }
 
 size_t sw_reply(uint8_t *out, int seq, int ok, const char *text) { return fw_wire_reply(out, (uint16_t)seq, ok != 0, text); }
 
-typedef struct { int32_t type, seq, action; int64_t tag_us; float q[FW_N]; uint8_t addr[FW_N]; int8_t sign[FW_N]; int16_t turns[FW_N]; } sw_msg;
+typedef struct { int32_t type, seq, action, leg; int64_t tag_us; float q[FW_N]; uint8_t addr[FW_N]; int8_t sign[FW_N]; int16_t turns[FW_N]; } sw_msg;
 
 /* a fresh deframer over `in`: the messages (up to `max`), then its counters */
 int sw_decode(const uint8_t *in, size_t n, sw_msg *out, int max, uint32_t *frames, uint32_t *bad) {
@@ -30,7 +30,7 @@ int sw_decode(const uint8_t *in, size_t n, sw_msg *out, int max, uint32_t *frame
     for (size_t i = 0; i < n; i++)
         if (fw_deframer_push(d, in[i], &m) && k < max) {
             sw_msg *o = &out[k++];
-            o->type = m.type; o->seq = m.seq; o->action = m.action; o->tag_us = m.tag_us;
+            o->type = m.type; o->seq = m.seq; o->action = m.action; o->leg = m.leg; o->tag_us = m.tag_us;
             memcpy(o->q, m.q, sizeof o->q); memcpy(o->addr, m.addr, sizeof o->addr);
             memcpy(o->sign, m.sign, sizeof o->sign); memcpy(o->turns, m.turns, sizeof o->turns);
         }
@@ -78,7 +78,7 @@ static void console(void *ctx, const char *line) {
     if (s->console_n + n < sizeof s->console) { memcpy(s->console + s->console_n, line, n); s->console_n += n; }
 }
 
-/* cfg: ratio, rpm, acc, read_hz, pattern, tim_period, tim_phase, isr_margin, boot_full, fw_id */
+/* cfg: ratio, rpm, acc, read_hz, pattern, tim_period, tim_phase, isr_margin, hardened, fw_id */
 sa *sa_new(const double *c, double now, int reset) {
     sa *s = calloc(1, sizeof *s);
     s->ring = calloc(SA_RING, sizeof(sa_out));
@@ -86,7 +86,7 @@ sa *sa_new(const double *c, double now, int reset) {
     fw_cfg_t cfg;
     fw_cfg_default(&cfg);
     cfg.ratio = c[0]; cfg.rpm = (int)c[1]; cfg.acc = (int)c[2]; cfg.read_hz = c[3]; cfg.pattern = (int)c[4];
-    cfg.tim_period = c[5]; cfg.tim_phase = c[6]; cfg.isr_margin = c[7]; cfg.boot_full = c[8] != 0; cfg.fw_id = (uint32_t)c[9];
+    cfg.tim_period = c[5]; cfg.tim_phase = c[6]; cfg.isr_margin = c[7]; cfg.hardened = c[8] != 0; cfg.fw_id = (uint32_t)c[9];
     fw_app_port io = {s, can_tx, usb_write, console};
     fw_app_init(&s->app, &cfg, &io, (fw_reset)reset, now);
     return s;
@@ -137,7 +137,7 @@ double sa_get(sa *s, int what, int i) { /* app counters */
     case 0: return a->status_sent; case 1: return a->status_dropped; case 2: return a->targets; case 3: return a->powers;
     case 4: return a->configs; case 5: return a->bad_frames; case 6: return a->core.cfg_crc; case 7: return a->core.state;
     case 8: return s->up_lost; case 9: return a->core.leg[i].q; case 10: return a->core.leg[i].c;
-    case 11: return a->core.leg[i].drive; case 12: return a->core.booted_mask; case 13: return a->core.leg[i].t_read;
+    case 11: return a->core.leg[i].drive; case 12: return a->core.booted_mask; case 13: return a->core.leg[i].t_read; case 14: return a->ack;
     }
     return NAN;
 }

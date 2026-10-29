@@ -126,10 +126,14 @@ bash tools/cloud-batch.sh list [--running|--done]     run [--slots S] [--keep] [
 
 ## felix（2026-10-23 回歸）
 
-felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）2026-10-19 退役後於 2026-10-23 回來，是第二條 lane：與 oscar 同一支 `tools/lane.sh`（24 槽、記憶體閘），所以 RL 訓練等 lane 外的 process 也算進它的可用記憶體。即時 `twin` 的家是 felix，現在停著（運算吃緊時不佔記憶體；launchd 不動）。
+felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）2026-10-19 退役後於 2026-10-23 回來，是第二條 lane：與 oscar 同一支 `tools/lane.sh`（24 槽、記憶體閘），所以 RL 訓練等 lane 外的 process 也算進它的可用記憶體。Playground（即時 `twin`）常駐 felix（launchd `com.stewart2.twin`，port 8730；使用者 2026-10-29：只在 felix 跑，不吃 oscar）。
 
-- `sh tools/felix-run.sh [-m GB] [-i 路徑]… <n> <ref> '<指令>' [路徑…]`（`-i`：送過去的 gitignored 輸入；`tools/run.sh` 自動呼叫它）：`<ref>` 要是 oscar 上有的 commit。felix 用它的 `oscar` remote（`mainlaptop:project/stewart-platform-2-0`）依 sha 取（取不到才試 origin），建 `/tmp/sp2-run-<sha>-<pid>` worktree，在那裡跑 felix main 的 `tools/lane.sh [-m GB] <n> sh -c '<指令>'`（nice 10；工作的記憶體閘與槽都由 felix 自己的 lane 管），輸出即時串回，結束後把 `<路徑>` 複製回 oscar 的 `design/out/felix/<短 ref>/`（絕不覆蓋原處），worktree 與 ref 清掉。取消（INT/TERM）會殺 felix 上整個 process group。
-- 每次跑之前，felix main（`~/project/stewart-platform-2-0`）乾淨且在 main 就快轉到 oscar 的 main：lane.sh 會把工作交給 main checkout 的那份，這樣 felix 的 lane 隨 main 更新。
+- `sh tools/felix-run.sh [-m GB] [-i 路徑]… <n> <ref> '<指令>' [路徑…]`（`-i`：送過去的 gitignored 輸入；`tools/run.sh` 自動呼叫它）：`<ref>` 要是 oscar 上有的 commit。felix 用它的 `oscar` remote（`mainlaptop:project/max-physical-lab/stewart-platform-2-0`）依 sha 取（取不到才試 origin），建 `/tmp/sp2-run-<sha>-<pid>` worktree，在那裡跑 felix main 的 `tools/lane.sh [-m GB] <n> sh -c '<指令>'`（nice 10；工作的記憶體閘與槽都由 felix 自己的 lane 管），輸出即時串回，結束後把 `<路徑>` 複製回 oscar 的 `design/out/felix/<短 ref>/`（絕不覆蓋原處），worktree 與 ref 清掉。取消（INT/TERM）會殺 felix 上整個 process group。
+- 每次跑之前，felix main（`~/project/max-physical-lab/stewart-platform-2-0`）乾淨且在 main 就快轉到 oscar 的 main：lane.sh 會把工作交給 main checkout 的那份，這樣 felix 的 lane 隨 main 更新。
 - 建置產物：呼叫者的 `web/assets` 與 felix main 的資產簽名（`space/signature.py` 的 `assets_signature`）相同就把 run worktree 的 `web/assets`、`cad/out` 連到 felix main 的（`SP2_FELIX_ASSETS=ship` 強制改用 `tar | ssh` 傳呼叫者的：會改寫它們的工作，例如 `npm run assets`，必須這樣，否則寫進 felix main）；簽名不同就 `tar | ssh` 傳（macOS openrsync 推不過去）。呼叫者沒有 `web/assets` 就不傳。venv 在 worktree 裡 `uv sync --frozen --group rl`（uv cache 讓它很快），`node_modules` 連到 felix main 的。
 - `sh tools/felix-gc.sh [-n]`：清 felix 上 cleanup 沒到的殘留（沒人持有的 run worktree、`refs/runs/*`、舊鎖）；跑著的 run 持有 `/tmp/sp2-lock-<id>`，不會被掃。`sh tools/where.sh` 同時看兩台的空槽與可用記憶體。
 - 文件裡「felix 上量的」數字（6 workers 等）是 2026-10-19 前量的歷史值；現在的 run 槽就是 lane 的槽。
+
+## 重運算只在 felix（使用者 2026-10-29）
+
+oscar 是使用者在用的筆電：`tools/run.sh` 從 oscar 起一律送 felix（滿了就在 felix 排隊；`SP2_HEAVY_HERE=1` 或 `SP2_PLACE=local` 才在 oscar 跑）；`tools/plat.sh` `plat_laneslots` 讓 oscar 的 lane 最多 `SP2_OSCAR_SLOTS`（4）槽，`SP2_OSCAR_UNCAPPED=1` 解除（lane 的測試用）；`tools/lane.sh` 在 oscar 上以 nice 19（felix 10）。dirty tree 由 `tools/run.sh` 以快照 commit（追蹤＋未追蹤、不含 gitignored，`refs/sp2/snap/<pid>`，跑完刪）送過去，所以不必先 commit。計時／serving 類（原本釘 oscar）也送 felix：felix 比較安靜；要量精確 RTF 用 `SP2_LOCAL=1 sh tools/rtf.sh`。Playground（即時 twin）常駐 felix，優先權高於批次（Interactive vs nice 10）。

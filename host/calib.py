@@ -9,11 +9,15 @@ the wrong leg or the right one the wrong way, and a wrong turn count swings a cr
      "sign":   [1, -1, 1, -1, 1, -1],     # sign[i]: +1 if +q (crank rad, web/kin) turns leg i's motor forward, else -1
      "turns":  [0, 0, 0, 0, 0, 0],        # turns[i]: the whole crank turns (2π/N each) leg i's boot residue is off (§1.1: ident/turns.py)
      "zero":   [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],   # zero[i]: leg i's encoder zero error, crank rad (§2: ident/homing.py -> Host.cal)
-     "meta":   {...}}                     # optional: who/when/how it was measured; anything, never read
+     "meta":   {...}}                     # optional: who/when/how it was measured. Read: `signed_off` (true: the operator
+                                          # confirms the mapping against the wiring), `placeholder`, `fw` (the firmware hash
+                                          # the G474 must report: an int or "0x…"; another is refused)
 
 `legmap`, `sign` and `turns` go to the G474 in a CONFIG frame at every connect (host/wire.py: the firmware
 applies them; it reports the CRC it holds, and the host refuses to drive a G474 that holds another); `zero`
 is the host's own (Host.cal). Where it lives: SP2_CALIBRATION, else design/out/calibration.json.
+`real:` refuses a placeholder (`meta.placeholder`) or an identity file (the emulator's wiring: nothing was measured)
+unless `meta.signed_off` is true: `require_signed`. `save` writes through a temporary file and `os.replace`.
 """
 
 from __future__ import annotations
@@ -60,11 +64,22 @@ class Calib:
     def zero_error(self) -> np.ndarray:
         return np.array(self.zero, float)
 
+    @property
+    def expected_fw(self) -> int | None:
+        """The firmware hash the G474 must report (meta.fw), or None: then the host only logs it."""
+        fw = self.meta.get("fw")
+        return None if fw is None else int(fw, 16) if isinstance(fw, str) else fw
+
+    @property
+    def is_identity(self) -> bool:
+        return (self.legmap, self.sign, self.turns) == (IDENTITY_MAP, (1,) * N, (0,) * N) and not any(self.zero)
+
     def to_json(self) -> dict:
         return {"version": VERSION, "legmap": list(self.legmap), "sign": list(self.sign), "turns": list(self.turns),
                 "zero": list(self.zero), "meta": self.meta}
 
 
+IDENTITY_MAP = tuple(range(1, N + 1))
 IDENTITY = Calib(tuple(range(1, N + 1)), (1,) * N, (0,) * N, (0.0,) * N, {"note": "the emulator's wiring (identity)"})
 
 
@@ -91,7 +106,27 @@ def validate(raw) -> Calib:
     meta = raw.get("meta", {})
     if not isinstance(meta, dict):
         raise CalibrationError("meta: want an object (or leave it out)")
+    fw = meta.get("fw")
+    if fw is not None:
+        try:
+            ok = isinstance(fw, str) or (isinstance(fw, int) and not isinstance(fw, bool))
+            ok = ok and 0 <= (int(fw, 16) if isinstance(fw, str) else fw) <= 0xFFFFFFFF
+        except ValueError:
+            ok = False
+        if not ok:
+            raise CalibrationError(f"meta.fw {fw!r}: want the firmware hash as an int below 2**32 or a hex string")
     return Calib(tuple(legmap), tuple(sign), tuple(turns), tuple(float(z) for z in zero), meta)
+
+
+def require_signed(calib: Calib) -> Calib:
+    """`calib` for the real machine: a placeholder or an identity file (nothing measured: the wiring the emulator has) only with
+    `meta.signed_off` true, set by the operator who has confirmed the mapping against the wiring (or that nothing is attached)."""
+    if (calib.meta.get("placeholder") or calib.is_identity) and calib.meta.get("signed_off") is not True:
+        what = "a placeholder" if calib.meta.get("placeholder") else "the identity wiring (legmap 1-6, sign +1, no turns, no zero error)"
+        raise CalibrationError(f"this calibration is {what}: nothing was measured. A wrong map drives the wrong leg or the right one "
+                               f"the wrong way. Run the bring-up flow ({FIELDS['legmap']}), or, if you have checked it against the wiring "
+                               '(or nothing is attached), set "signed_off": true in its meta')
+    return calib
 
 
 def default_path() -> Path:
@@ -120,5 +155,13 @@ def save(calib: Calib, path: str | Path | None = None) -> Path:
     path = Path(path) if path else default_path()
     validate(calib.to_json())
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(calib.to_json(), indent=1) + "\n")
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        with open(tmp, "w") as f:
+            f.write(json.dumps(calib.to_json(), indent=1) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)  # (a reader sees the old file or the new one, never half)
+    finally:
+        tmp.unlink(missing_ok=True)
     return path

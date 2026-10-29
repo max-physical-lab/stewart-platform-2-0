@@ -1,5 +1,6 @@
-/* The USB framing on frames host/wire.py made (vectors.h): what we send is those bytes, what we receive is read as
- * those values, and a stream joined late or damaged costs frames, never a wrong message. */
+/* The USB framing on the golden frames of tests/fixtures/wire_frames.json (vectors.h): what we send is those bytes, what
+ * we receive is read as those values, and a stream joined late or damaged costs frames, never a wrong message. The
+ * values below are the fixture's "fields". */
 #include <math.h>
 #include <string.h>
 
@@ -16,40 +17,60 @@ static int feed(fw_deframer *d, const uint8_t *p, size_t n, fw_down *m) {
     return t;
 }
 
-static void what_we_send(void) {
+static void status_full(void) {
     fw_status_t s;
     memset(&s, 0, sizeof s);
-    const double t[] = {1.5, 1.5001, NAN, 2.0, 2.5, 3.0}, q[] = {0.1, -0.2, NAN, 0.3, 0.0, 1.0};
+    const double t[] = {1.5, 1.500125, NAN, 2.0, 2.5, 3.0}, q[] = {0.5, -0.25, NAN, 0.125, 0.0, 1.0};
     const int drive[] = {DV_ON, DV_OFF, DV_TRIPPED, DV_CLEARING, DV_ON, DV_ON};
     for (int i = 0; i < FW_N; i++) { s.t[i] = t[i]; s.q[i] = q[i]; s.drive[i] = drive[i]; }
-    s.state = FW_ON; s.clearable = true; s.has_fault = true; s.now = 12.345678; s.off = -3.25;
-    snprintf(s.fault, sizeof s.fault, "%s", "a; b \xc3\xbc \xc3\x97");
+    s.state = FW_ON; s.clearable = true; s.has_fault = true; s.now = 12.345678; s.off = -3.25; s.qok = 0x2F;
+    snprintf(s.fault, sizeof s.fault, "%s", "a; b \xc3\xbc");
     uint8_t out[FW_WIRE_OUT];
-    size_t n = fw_wire_status(out, 65535, &s, 0xDEADBEEF, 0x12345678);
-    CHECK(n == sizeof V_STATUS && memcmp(out, V_STATUS, n) == 0);
-    n = fw_wire_reply(out, 3, true, "");
+    size_t n = fw_wire_status(out, 65535, &s, 0xDEADBEEF, 0x12345678, 43981, 258);
+    CHECK(n == sizeof V_STATUS_FULL && memcmp(out, V_STATUS_FULL, n) == 0);
+}
+
+static void status_booting_nothing_read(void) {
+    fw_status_t s;
+    memset(&s, 0, sizeof s);
+    for (int i = 0; i < FW_N; i++) { s.t[i] = NAN; s.q[i] = NAN; s.drive[i] = DV_OFF; }
+    s.state = FW_BOOTING; s.now = NAN; s.off = NAN; s.qok = 0;
+    uint8_t out[FW_WIRE_OUT];
+    size_t n = fw_wire_status(out, 0, &s, 4660, 0, 65535, 0);
+    CHECK(n == sizeof V_STATUS_BOOTING_NOTHING_READ && memcmp(out, V_STATUS_BOOTING_NOTHING_READ, n) == 0);
+    s.has_fault = true; /* a fault text that is empty, or none: the same bytes */
+    s.fault[0] = 0;
+    n = fw_wire_status(out, 0, &s, 4660, 0, 65535, 0);
+    CHECK(n == sizeof V_STATUS_BOOTING_NOTHING_READ && memcmp(out, V_STATUS_BOOTING_NOTHING_READ, n) == 0);
+}
+
+static void replies(void) {
+    uint8_t out[FW_WIRE_OUT];
+    size_t n = fw_wire_reply(out, 3, true, "");
     CHECK(n == sizeof V_REPLY_OK && memcmp(out, V_REPLY_OK, n) == 0);
-    n = fw_wire_reply(out, 4, false, "enable: legs [2] are tripped (0x3E): Clear first");
-    CHECK(n == sizeof V_REPLY_NO && memcmp(out, V_REPLY_NO, n) == 0);
-    s.has_fault = false; /* no fault: an empty text, whatever the buffer holds */
-    n = fw_wire_status(out, 1, &s, 0, 0);
-    CHECK(n > 100 && out[n - 2] != 0 && n < 140);
+    n = fw_wire_reply(out, 4, false, "config: not while on");
+    CHECK(n == sizeof V_REPLY_REFUSED && memcmp(out, V_REPLY_REFUSED, n) == 0);
 }
 
 static void what_we_receive(void) {
     fw_deframer d;
     fw_down m;
     fw_deframer_init(&d);
-    CHECK(feed(&d, V_TARGET, sizeof V_TARGET, &m) == WT_TARGET && m.tag_us == 123456789);
-    const float want[] = {0.1f, -0.2f, 0.3f, 0.4f, -0.5f, 0.6f};
-    CHECK(memcmp(m.q, want, sizeof want) == 0);
-    CHECK(feed(&d, V_POWER_STOP, sizeof V_POWER_STOP, &m) == WT_POWER && m.seq == 7 && m.action == FW_POWER_STOP);
+    const float want[] = {0.5f, -0.25f, 0.125f, 0.0f, -1.5f, 2.0f};
+    CHECK(feed(&d, V_TARGET, sizeof V_TARGET, &m) == WT_TARGET && m.tag_us == 1250000 && memcmp(m.q, want, sizeof want) == 0);
+    CHECK(feed(&d, V_TARGET_NO_TAG, sizeof V_TARGET_NO_TAG, &m) == WT_TARGET && m.tag_us == FW_NONE_US && memcmp(m.q, want, sizeof want) == 0);
+    CHECK(feed(&d, V_POWER_ENABLE, sizeof V_POWER_ENABLE, &m) == WT_POWER && m.seq == 7 && m.action == FW_POWER_ENABLE);
+    CHECK(feed(&d, V_POWER_RELEASE, sizeof V_POWER_RELEASE, &m) == WT_POWER && m.seq == 8 && m.action == FW_POWER_RELEASE);
+    CHECK(feed(&d, V_POWER_STOP, sizeof V_POWER_STOP, &m) == WT_POWER && m.seq == 9 && m.action == FW_POWER_STOP);
+    CHECK(feed(&d, V_POWER_CLEAR, sizeof V_POWER_CLEAR, &m) == WT_POWER && m.seq == 10 && m.action == FW_POWER_CLEAR);
+    CHECK(feed(&d, V_POWER_REBOOT, sizeof V_POWER_REBOOT, &m) == WT_POWER && m.seq == 11 && m.action == FW_POWER_REBOOT && m.leg == 3);
     CHECK(feed(&d, V_CONFIG, sizeof V_CONFIG, &m) == WT_CONFIG && m.seq == 9);
     const uint8_t addr[] = {3, 1, 2, 4, 5, 6};
     const int8_t sign[] = {1, -1, 1, -1, 1, -1};
     const int16_t turns[] = {0, -3, 5, 0, 1, 40};
     CHECK(memcmp(m.addr, addr, 6) == 0 && memcmp(m.sign, sign, 6) == 0 && memcmp(m.turns, turns, sizeof turns) == 0);
-    CHECK(d.frames == 3 && d.bad == 0);
+    CHECK(d.frames == 8 && d.bad == 0);
+    CHECK(feed(&d, V_REPLY_OK, sizeof V_REPLY_OK, &m) == WT_NONE && d.bad == 1); /* an uplink frame is not ours to take */
 }
 
 static void a_damaged_stream(void) {
@@ -95,9 +116,22 @@ static void long_text_is_cut_on_a_character(void) {
     CHECK(ok && raw[4] == 199); /* the second does not fit: dropped whole */
 }
 
+static void the_longest_status_fits_the_output_buffer(void) {
+    fw_status_t s;
+    memset(&s, 0, sizeof s);
+    s.has_fault = true;
+    memset(s.fault, 'x', 190);
+    uint8_t out[FW_WIRE_OUT];
+    size_t n = fw_wire_status(out, 1, &s, 0, 0, 0, 0);
+    CHECK(n <= FW_WIRE_OUT && out[n - 1] == 0);
+}
+
 void ut_wire(void) {
-    what_we_send();
+    status_full();
+    status_booting_nothing_read();
+    replies();
     what_we_receive();
     a_damaged_stream();
     long_text_is_cut_on_a_character();
+    the_longest_status_fits_the_output_buffer();
 }

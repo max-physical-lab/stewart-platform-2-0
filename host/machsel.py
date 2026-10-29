@@ -6,8 +6,9 @@
 
 `real` is refused unless the machine's calibration is present and valid (host/calib.py: the CAN leg map and
 directions, the homing turn counts, the encoders' zero error): without them the host would drive the wrong leg,
-or the right one the wrong way. The refusal names the bring-up step that makes the missing part. `emu` is wired as
-the plant is (identity), so it needs none; it uses calib.IDENTITY.
+or the right one the wrong way. The refusal names the bring-up step that makes the missing part, and a placeholder or
+identity file (nothing measured) is refused too unless its meta says `signed_off` (host/calib.py `require_signed`). `emu` is
+wired as the plant is (identity), so it needs none; it uses calib.IDENTITY.
 """
 
 from __future__ import annotations
@@ -17,9 +18,10 @@ from dataclasses import dataclass
 
 from . import calib as calibration
 from .calib import Calib, CalibrationError
-from .linkio import Clock, EventLog, SerialTransport
+from .linkio import WRITE_TIMEOUT, Clock, EventLog, SerialTransport
 from .realmachine import RealMachine
 
+EMU_WRITE_TIMEOUT = 0.25  # s: a write to the emulator's pty may wait this long (link trouble beyond)
 KINDS = ("sim", "real", "emu")
 
 
@@ -54,17 +56,32 @@ def add_argument(ap) -> None:
                     help="the machine to drive (default sim); real needs a valid calibration (host/calib.py)")
 
 
-def server_args(argv) -> tuple[int, str, MachineSpec]:
-    """host/server.py's command line: [port] [addr] [--machine SPEC] -> (port, addr, spec); SystemExit with usage on a bad one."""
+def add_real_arguments(ap) -> None:
+    ap.add_argument("--scale", type=float, default=1.0, help="link seconds per wall second (emu only; real is 1)")
+    ap.add_argument("--log", default=None, help="event log (JSON lines; the raw wire bytes go beside it as <log>.raw.<n>)")
+
+
+def server_cli(argv) -> tuple[int, str, MachineSpec, float, str | None]:
+    """host/server.py's command line: [port] [addr] [--machine SPEC] [--scale S] [--log PATH] -> (port, addr, spec, scale, log);
+    SystemExit with usage on a bad one. --scale and --log are for the real/emu bring-up session only."""
     ap = argparse.ArgumentParser(prog="python -m host.server", description="The pages' server (and, with --machine, the real link)")
     ap.add_argument("port", nargs="?", type=int, default=8710)
     ap.add_argument("addr", nargs="?", default="127.0.0.1", help="felix's deploy binds its Tailscale IP")
     add_argument(ap)
+    add_real_arguments(ap)
     args = ap.parse_args(argv)
     try:
-        return args.port, args.addr, parse(args.machine)
+        spec = parse(args.machine)
     except ValueError as e:
         ap.error(str(e))
+    if spec.kind == "sim" and (args.log or args.scale != 1.0):
+        ap.error("--log and --scale are for --machine real:<device> or emu")
+    return args.port, args.addr, spec, args.scale, args.log
+
+
+def server_args(argv) -> tuple[int, str, MachineSpec]:
+    """(port, addr, spec) of `server_cli`."""
+    return server_cli(argv)[:3]
 
 
 def gate(spec: MachineSpec, path=None) -> Calib | None:
@@ -75,7 +92,7 @@ def gate(spec: MachineSpec, path=None) -> Calib | None:
     if spec.kind == "emu":
         return calibration.IDENTITY
     try:
-        return calibration.load(path)
+        return calibration.require_signed(calibration.load(path))
     except CalibrationError as e:
         raise MachineRefused(f"refusing to start the real machine ({spec}): {e}") from e
 
@@ -91,7 +108,10 @@ def open_machine(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | 
         emulator = launch(timescale=clock.scale, **(emu or {}))
         device = emulator.device
     kw = {} if link_timeout is None else {"link_timeout": link_timeout}
-    machine = RealMachine(lambda: SerialTransport(device), calib, clock, log, **kw)  # pyright: ignore[reportArgumentType]
+    # a real CDC port takes a write at once (WRITE_TIMEOUT: a stuck one is link trouble); the emulator's pty is read by a Python process
+    # that steps a plant, on a loaded computer, at a fraction of real time: its pty buffer is small and drains slowly, so it gets a long one
+    wt = WRITE_TIMEOUT if spec.kind == "real" else EMU_WRITE_TIMEOUT
+    machine = RealMachine(lambda: SerialTransport(device, write_timeout=wt), calib, clock, log, **kw)  # pyright: ignore[reportArgumentType]
     try:
         machine.open()
     except Exception:
@@ -101,8 +121,8 @@ def open_machine(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | 
     return machine, emulator
 
 
-def run_real(spec: MachineSpec, scale: float = 1.0) -> str | None:
+def run_real(spec: MachineSpec, scale: float = 1.0, log: str | None = None) -> str | None:
     """The bring-up console on a real or emulated machine (host/realsession.py); None, or a refusal's message (an exit status)."""
     from . import realsession  # noqa: PLC0415 — the host and its models load only for a session
 
-    return realsession.serve(spec, scale)
+    return realsession.serve(spec, scale, log)
