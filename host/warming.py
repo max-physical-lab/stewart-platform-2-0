@@ -49,4 +49,3 @@ def build(keep: Path | None, emit) -> Live:
     live = Live(rig, emit, background=True)
     live.keep = keep
     return live
-

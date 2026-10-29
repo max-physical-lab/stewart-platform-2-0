@@ -66,7 +66,7 @@ test('a refused pause or rate says so in the top bar; the Pitcher hears only its
   assert.deepEqual(got, [['pitch', 'no ball', 'throw']]);
   got.length = 0;
   r.refused({ re: 'mode', message: 'the host holds Balance' });
-  assert.deepEqual(got, [['say', 'the host holds Balance'], ['clear']]);
+  assert.deepEqual(got, [['say', 'the host holds Balance'], ['now', 'mode refused: the host holds Balance'], ['clear']]);
 });
 
 test('out of reach is one format; the Target says what its sliders do now', () => {

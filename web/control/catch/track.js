@@ -4,8 +4,8 @@
 // its words only, with the host's thresholds (hello.sim: balance/scenarios.py
 // SETTLE_MM, LANDED_MM, DWELL).
 //
-// frame.sim: {t, world: [x, y, z mm, roll, pitch, yaw deg] the plate's true
-// pose, ball: {pos world mm, quat} | null, radius mm}.
+// frame: {t, base: {pose: [x, y, z mm, roll, pitch, yaw deg] the plate's true
+// pose}, sim: {ball: {pos world mm, quat} | null, radius mm}}.
 
 import { rotationOf } from 'hwc/shared/kin/math.js';
 

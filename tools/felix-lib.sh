@@ -4,7 +4,7 @@
 # felix_hold / felix_cleanup, $id (<sha>-<pid>) and $run (/tmp/sp2-run-$id).
 felix=chenliangyu@100.118.39.104
 oscar=chenliangyu@100.79.106.79
-repo=project/stewart-platform-2-0
+repo=project/max-physical-lab/stewart-platform-2-0
 # The Mac a run goes to: felix, or oscar (SP2_REMOTE=oscar: tools/run.sh sends a job there from felix when oscar has the room; it may be asleep,
 # and its main checkout is a person's working copy: felix-run never fast-forwards it). Everything below says "felix" for the default.
 target_name=${SP2_REMOTE:-felix}
