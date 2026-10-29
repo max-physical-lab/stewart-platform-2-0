@@ -1,12 +1,14 @@
 /* How the G474 delivers the host's crank angles as F5 frames: host/fwsend.py (Send) and the frames
  * it puts on a bus (host/fwsend.py _tx, _f5, _stream, _reply, _lock, _sends). */
+#include <stdio.h>
 #include <string.h>
 
 #include "fw_core.h"
 
 int fw_bus_of(const fw_t *f, int leg) { return f->bus_of[leg]; }
 
-static double motor(const fw_t *f, int i, double q) { return f->cfg.sign[i] * (f->cfg.ratio * (q - f->leg[i].c)); }
+double fw_motor(const fw_t *f, int i, double q) { return f->cfg.sign[i] * (f->cfg.ratio * (q - f->leg[i].c)); }
+#define motor fw_motor
 
 static void span(fw_bus *b, double a, double e) { /* host/fwkernel.py _span: the last WIRES frames' (start, end) */
     int h = b->span_h, m = b->span_len;
@@ -47,6 +49,15 @@ void fw_tx_done(fw_t *f, int bus, double t_end) {
 
 void fw_f5(fw_t *f, int leg, double x) {
     fw_frame fr;
+    if (f->cfg.hardened) { /* a target the 24-bit F5 field cannot hold (or NaN) is a fault, not a clipped count or an undefined cast */
+        double counts = x * (FW_ABS_AXIS / FW_TWO_PI);
+        if (!(fabs(counts) <= 8388607.0)) {
+            char m[96];
+            snprintf(m, sizeof m, "leg %d: F5 target %.4g rad is outside the drive's range, not sent", leg, x);
+            fw_fail(f, m, false, true);
+            return;
+        }
+    }
     bool slow = f->leg[leg].adopted; /* a drive found running at power-up: held gently, never jumped */
     if (can42d_f5(&fr, f->addr[leg], (uint16_t)(slow ? FW_ADOPT_RPM : f->cfg.rpm), (uint8_t)(slow ? FW_ADOPT_ACC : f->cfg.acc),
                   (int32_t)can42d_quant(x)))
@@ -76,15 +87,6 @@ void fw_stream(fw_t *f, int leg, double mid) {
     }
     double q = fw_play_at(&f->play, leg, mid - FW_LAG);
     fw_f5(f, leg, motor(f, leg, q));
-}
-
-void fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged) {
-    f->now = now;
-    f->usb_t = now;
-    if (f->state != FW_ON) return;
-    for (int i = 0; i < FW_N; i++) f->leg[i].target = motor(f, i, q[i]);
-    if (!tagged) fw_play_reset(&f->play);
-    else fw_play_put(&f->play, now, tag, q);
 }
 
 /* a read's reply from drive i in at tr, n bytes: its first bit gives the drive's tick, unless it waited

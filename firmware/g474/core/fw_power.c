@@ -119,17 +119,20 @@ bool fw_power(fw_t *f, double now, int action) {
         if (s == FW_OFF) {
             for (int i = 0; i < FW_N; i++) {
                 fw_zero_here(f, i);
+                f->leg[i].cmd = f->leg[i].q;
                 fw_send_ctl(f, i, 0xF3, true);
                 fw_f5(f, i, 0.0);
                 f->leg[i].drive = DV_ON;
             }
             fw_expect(f, ALL);
+            f->last_tag = f->last_arr = NAN;
             f->state = FW_ENABLING;
             fw_at(f, now + FW_SETTLE, TS_ENABLED, 0, NAN);
         } else if (fw_legs_where(f, 2) != ALL) { /* stopped after a clear that never ran the others */
             return refuse(f, "enable: legs", fw_legs_where(f, 1), "are disabled: Release, then Enable");
         } else {
             fw_set_target_all(f); /* resume where it stands */
+            fw_admit_reset(f);
             f->state = FW_ON;
             f->has_fault = false;
             f->usb_t = now;

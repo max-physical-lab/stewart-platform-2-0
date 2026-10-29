@@ -9,6 +9,7 @@ int main(void) {
     ut_core();
     ut_buserr();
     ut_boot();
+    ut_admit();
     printf("%d checks, %d failed\n", ut_checks, ut_failures);
     return ut_failures ? 1 : 0;
 }

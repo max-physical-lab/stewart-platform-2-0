@@ -46,6 +46,7 @@ typedef struct {
     bool adopted;      /* its drive was enabled at power-up: held where it stands, q relative to that pose, nothing written to it */
     uint8_t req_code, req_dlc; /* the reply the request out waits for (dlc 0: any length) */
     double quiet, q, qd, t_read, c, target;
+    double cmd;        /* the last crank angle a TARGET was admitted at (the slew limiter's base) */
     double slot_t, send_at, rw0, rw1, read_slot, read_at, acq_t;
     int slot_k;
     int64_t skips, gaps, slips;
@@ -81,6 +82,8 @@ typedef struct fw {
     uint32_t cfg_crc;                  /* crc32 of the 24 config bytes (6B 6b 6h) the host sent (0: none yet) */
     double abs_zero[FW_N], land[FW_N];
     double usb_t, f5_t, tim_next;
+    double last_tag, last_arr;         /* the last admitted TARGET's host tag and arrival (NaN: none since Enable) */
+    uint32_t usb_late, usb_slewed;     /* TARGETs dropped as out of order; TARGETs cut to the slew limit */
     int64_t tim_k;
     int every, slot0[FW_N], read_gaps, pattern;
     fw_play play;
@@ -158,6 +161,8 @@ void fw_say(fw_t *f, const char *why);
 void fw_boot_finished(fw_t *f);
 void fw_send_ctl(fw_t *f, int leg, int code, bool on); /* F3 on/off or a one-byte command (0x92 0xF7 0x3D) */
 unsigned fw_legs_where(const fw_t *f, int what);       /* what: 0 tripped drives, 1 disabled legs, 2 enabled legs */
+void fw_admit_reset(fw_t *f);                          /* the slew limiter's base: the pose held now (Enable) */
+double fw_motor(const fw_t *f, int i, double q);        /* drive i's F5 target for crank angle q: sign N (q - c) */
 bool fw_reboot(fw_t *f, double now, int leg);          /* POWER reboot: re-run drive `leg`'s boot (off/fault only) */
 void fw_slots(fw_t *f);
 void fw_legs_str(char *out, size_t n, unsigned mask); /* "[0, 1]" as Python prints a list of ints */

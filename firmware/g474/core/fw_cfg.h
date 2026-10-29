@@ -71,6 +71,15 @@
 /* the boot's other settings (controller-g474 §6 step 2; cfg.hardened only), the bench's values (servo42d-model) */
 #define FW_CURRENT_MA 3000 /* 0x83, SR_vFOC 3 A, the no-save form */
 #define FW_KP 1024         /* 0x96 vFOC [Kp, Ki, Kd, Kv] = [1024, 0, 0, 0] (lessons B) */
+/* what a TARGET may ask (cfg.hardened; controller-g474 6, B6). The envelope is each crank's range of web/assets/motion_space.json
+ * "crank" (certified poses and tree nodes, +-10 deg, mirrored by the legs' symmetry): a target outside it is a host bug, a fault.
+ * It must be regenerated with `npm run space` (tests/test_g474c_admit.py compares). The slew is the host's own certified motor
+ * ceiling (balance/servo.py RPM_MAX 2500) at the crank, not a limit of ours: a faster step is cut to it, counted. */
+#define FW_Q_LO_EVEN (-2.63404)  /* legs 0 2 4: [-150.919, 93.745] deg */
+#define FW_Q_HI_EVEN (1.63620)
+#define FW_SLEW (2500.0 * 2 * 3.14159265358979323846 / 60.0 / 16.0) /* crank rad/s */
+#define FW_SLEW_DT 0.01          /* the time one TARGET may be credited with (s): after a gap the step is no larger than this */
+#define FW_PLAY_DT 0.25e-3       /* the least spacing of two playout frames an extrapolation divides by (the host's is 1.25 ms) */
 /* the F5 frame: 16384 absAxis counts a motor turn (g474-delivery §4.3) */
 #define FW_ABS_AXIS 16384
 #define FW_TWO_PI (2 * 3.14159265358979323846)

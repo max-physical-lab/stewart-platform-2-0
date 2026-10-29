@@ -23,4 +23,5 @@ void ut_config(void);
 void ut_core(void);
 void ut_buserr(void);
 void ut_boot(void);
+void ut_admit(void);
 #endif

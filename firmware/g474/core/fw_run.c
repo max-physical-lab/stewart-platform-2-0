@@ -36,6 +36,7 @@ void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
     f->read_gaps = (int)nearbyint(1 / (c->read_hz * c->pattern * FW_DRIVE_TICK));
     if (f->read_gaps < 1) f->read_gaps = 1;
     f->usb_t = f->f5_t = now;
+    f->last_tag = f->last_arr = NAN;
     f->tim_next = now + c->tim_phase;
     fw_play_init(&f->play);
     for (int i = 0; i < FW_N; i++) {

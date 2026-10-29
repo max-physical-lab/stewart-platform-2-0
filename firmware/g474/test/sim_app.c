@@ -138,6 +138,8 @@ double sa_get(sa *s, int what, int i) { /* app counters */
     case 4: return a->configs; case 5: return a->bad_frames; case 6: return a->core.cfg_crc; case 7: return a->core.state;
     case 8: return s->up_lost; case 9: return a->core.leg[i].q; case 10: return a->core.leg[i].c;
     case 11: return a->core.leg[i].drive; case 12: return a->core.booted_mask; case 13: return a->core.leg[i].t_read; case 14: return a->ack;
+    case 15: return a->core.usb_slewed; case 16: return a->core.usb_late; case 17: return a->core.adopted_mask;
+    case 18: return a->core.qok_mask; case 19: return a->core.leg[i].cmd;
     }
     return NAN;
 }
