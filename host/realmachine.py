@@ -27,7 +27,7 @@ from . import wire
 from .calib import Calib
 from .linkcore import LINK_TIMEOUT, Q_MAX, REPLY_TIMEOUT  # noqa: F401 — re-exported
 from .linkio import Clock, EventLog, LinkClosed, LinkError, Transport
-from .linksup import CONNECT_TIMEOUT, RECONNECT, RUNNING, Supervisor  # noqa: F401 — re-exported
+from .linksup import CONNECT_TIMEOUT, RECONNECT, RUNNING, Supervisor, running  # noqa: F401 — re-exported
 from .machine import Status
 
 
@@ -55,19 +55,19 @@ class RealMachine(Supervisor):
 
     def close(self, stop: bool = True) -> None:
         """Stop the drives that are running (braked and holding: never released) and let the link go."""
-        self.closing = True
         msg = self.msg
-        if stop and self.tp is not None and msg is not None and msg.status.state in RUNNING:
-            try:
-                self._write(wire.PowerCmd(self._next(), "stop"))
-                self.log.add("stop", why="close")
+        if stop and self.tp is not None and (running(msg) or self.enable_seq is not None):  # (before `closing`: a loss that
+            try:  # the reader declares meanwhile skips its own stop once `closing` is set, and the pipe would be dropped unstopped)
+                self._write(wire.PowerCmd(self._next(), "stop"), resync=True)
                 self.clock.sleep(0.01)  # (the write is on the bus before the port closes)
+                self.log.add("stop", why="close")
             except LinkClosed as e:
                 self.log.add("stop_failed", why=str(e))
+        self.closing = True
         if self.thread is not None:
             self.thread.join(2.0)
         self._drop_pipe()
-        self.log.add("closed", **self.stats)
+        self.log.add("closed", **self.stats, **self.log.health())
         self.log.close()
 
     # ---- the Machine ----
@@ -128,10 +128,11 @@ class RealMachine(Supervisor):
         q[bad], t[bad] = np.nan, np.nan
         return replace(st, q=q, t=t)
 
-    def power(self, action: str, leg: int | None = None) -> None:
+    def power(self, action: str, leg: int | None = None, force: bool = False) -> None:
         """enable, release, stop, clear, or reboot (`leg` 0-5: that drive; off or fault only). ValueError: refused (the G474's
-        reason, or here: enable while a leg's position is unknown); LinkError: no link, or no answer (the link is then declared
-        lost: the supervisor reconnects and stops a machine it finds on)."""
+        reason, or here: enable while a leg's position is unknown, release while it is: `force` overrides that one, for the operator
+        with a hand on the plate); LinkError: no link, or no answer (the link is then declared lost: the supervisor reconnects and
+        stops a machine it finds on)."""
         if action not in wire.ACTIONS:
             raise ValueError(f"power {action!r}: one of {', '.join(wire.ACTIONS)}")
         if (leg is not None) != (action in wire.LEG_ACTIONS) or (leg is not None and not 0 <= leg < wire.N):
@@ -144,6 +145,9 @@ class RealMachine(Supervisor):
         if action == "enable" and msg.qok != wire.QOK_ALL:
             raise ValueError(f"enable: legs {msg.bad_legs} have no valid position after a reset (STATUS.qok {msg.qok:#04x}): "
                              "the platform's pose is unknown; reboot those drives or adopt the pose first")
+        if action == "release" and msg.qok != wire.QOK_ALL and not force:
+            raise ValueError(f"release: legs {msg.bad_legs} have no valid position (STATUS.qok {msg.qok:#04x}): the platform's pose is "
+                             "unknown and it may be tilted and would fall; force it with a hand on the plate")
         if action == "reboot" and msg.status.state not in ("off", "fault"):
             raise ValueError(f"reboot: not while {msg.status.state} (off or fault only)")
         self._command(action, leg)
@@ -162,20 +166,23 @@ class RealMachine(Supervisor):
     def _command(self, action: str, leg: int | None = None) -> None:
         seq = self._next()
         self.waiting.add(seq)
-        self.log.add("power", action=action, seq=seq, leg=leg)
+        if action == "enable":
+            self.enable_seq = seq  # (until a STATUS acknowledges it: a loss before that stops, whatever the state last said)
         try:
-            self._write(wire.PowerCmd(seq, action, leg))
+            self._write(wire.PowerCmd(seq, action, leg), resync=action == "stop")
         except LinkClosed as e:
             self.waiting.discard(seq)
+            self.log.add("power", action=action, seq=seq, leg=leg, failed=str(e))
             self._lose(f"write: {e}")
             raise LinkError(f"link lost: {e}") from e
+        self.log.add("power", action=action, seq=seq, leg=leg)
         try:
             rep = self._await_reply(seq)
         except LinkError as e:
             if self.lost is None:  # the link looks alive (STATUS flows) and the command was not answered: the G474 does not hear us
                 note = self._ack_note(seq)
                 self.log.add("no_reply", action=action, seq=seq, note=note)
-                self._lose(f"no reply to power {action}: {note}")
+                self._lose(f"no reply to power {action}: {note}", force_stop=action == "enable")  # (it may have been enabling)
             raise LinkError(f"power {action}: {e}") from e
         self.log.add("reply", action=action, seq=seq, ok=rep.ok, text=rep.text)
         if not rep.ok:
@@ -190,7 +197,7 @@ class RealMachine(Supervisor):
             return
         seq = self._next()
         try:
-            self._write(wire.PowerCmd(seq, "stop"))
+            self._write(wire.PowerCmd(seq, "stop"), resync=True)
         except LinkClosed as e:
             raise LinkError(f"power stop: {e}") from e
         self.log.add("stop", why=f"operator, link lost ({self.lost})")  # (no answer is waited for: the pipe is being dropped)

@@ -25,8 +25,6 @@ import argparse
 import json
 import signal
 import sys
-import threading
-import time
 
 import numpy as np
 
@@ -34,6 +32,7 @@ from . import machsel, wire
 from .host import Hold, Host
 from .linkio import Clock, EventLog, LinkError
 from .rate import RATE
+from .realconsole import Terminated, console, terminating
 from .realrun import RealRunner
 
 READS_MAX_AGE = 0.25  # s: encoder reads older than this are not a pose to judge a release by
@@ -107,13 +106,16 @@ class Session:
             self.clock.sleep(0.01)
         return False
 
-    def power(self, action: str, force: bool = False) -> None:
+    def power(self, action: str, force: bool = False, leg: int | None = None) -> None:
+        """`force` is the operator's override of the release guard (here and in the machine's) and nothing else; `leg`: reboot's."""
         h = self.host
+        if force and action != "release":
+            raise ValueError(f"power {action} force: force overrides the release guard only")
         if action == "enable" and h.lost:
             raise ValueError(f"not while the pose is unknown: {h.lost}")
         if action == "release" and not force:
             self._release_guard()
-        self.machine.power(action)
+        self.machine.power(action, leg, force)
         if action in ("release", "stop", "clear"):
             self.mode = "hold"
 
@@ -203,53 +205,9 @@ class Session:
             self.emulator.close()
 
 
-def console(s: Session) -> None:
-    print("commands: status | power enable|release|stop|clear [force] | mode hold|balance | wait <state> | quit", flush=True)
-    for line in sys.stdin:
-        words = line.split()
-        if not words:
-            continue
-        try:
-            if words[0] == "quit":
-                break
-            elif words[0] == "status":
-                print(json.dumps(s.report()), flush=True)
-            elif words[0] == "power" and len(words) >= 2:
-                s.power(words[1], force="force" in words[2:])
-                print(f"{words[1]}: sent", flush=True)
-            elif words[0] == "mode" and len(words) == 2:
-                s.set_mode(words[1])
-                print(f"mode {words[1]}", flush=True)
-            elif words[0] == "wait" and len(words) == 2:
-                print("reached" if s.wait(words[1]) else f"not within 20 s: {s.status().state}", flush=True)
-            else:
-                print("?", flush=True)
-        except (ValueError, RuntimeError, OSError) as e:
-            print(f"refused: {e}", flush=True)
-        time.sleep(0)
-
-
-class Terminated(Exception):
-    """SIGTERM or SIGHUP, raised in the main thread so the console's `finally` runs `close()` (which stops the drives)."""
-
-
-def _terminating():
-    """Signal handlers for SIGTERM and SIGHUP that raise Terminated once (a second signal during the close is ignored);
-    {signal: the old handler} to restore. Only in the main thread."""
-    if threading.current_thread() is not threading.main_thread():
-        return {}
-    fired = []
-
-    def handler(signum, _frame):
-        if not fired:
-            fired.append(signum)
-            raise Terminated(signal.Signals(signum).name)
-    return {sig: signal.signal(sig, handler) for sig in (signal.SIGTERM, signal.SIGHUP)}
-
-
 def serve(spec: machsel.MachineSpec, scale: float = 1.0, log_path=None) -> str | None:
     """The bring-up console on `spec` (real or emu) until `quit`; None, or the message of a refusal (the exit status's)."""
-    old = _terminating()
+    old = terminating()
     ended = None
     try:
         try:
@@ -263,7 +221,10 @@ def serve(spec: machsel.MachineSpec, scale: float = 1.0, log_path=None) -> str |
         except Terminated as e:
             ended = f"terminated by {e}: the drives were told stop"
         finally:
-            s.close()
+            try:
+                s.close()
+            except Terminated:  # the one signal (the handler fires once) landed inside close(): it is idempotent, finish it
+                s.close()
     finally:
         for sig, handler in old.items():
             signal.signal(sig, handler)

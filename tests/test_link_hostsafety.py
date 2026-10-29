@@ -1,0 +1,283 @@
+"""The host half of the post-merge safety review of 324ff738: a log that cannot write never costs the stop (H-1), a stop is never swallowed by
+the prefix of a write that timed out (H-2), `booting` with a drive on is not idle (M-3), the raw log never blocks the tick (M-4), an
+`enable` nobody acknowledged is stopped on a loss (M-5), the release guard lives with the wire (N-1), close stops before it flags (N-4)."""
+
+import errno
+import io
+import threading
+import time
+
+import numpy as np
+import pytest
+
+from host import linkcore, realconsole, wire
+from host.calib import IDENTITY
+from host.linkio import Clock, EventLog, LinkError, RawLog
+from host.machine import Status
+from host.realmachine import RealMachine
+from tests.fake_g474 import FakeG474
+from tests.linkkit import IDENTITY_CRC, StubPipe, machine, until
+
+
+class Full:
+    """A file whose disk is full."""
+
+    def write(self, data):
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    def close(self):
+        pass
+
+
+def primed(state="on", drives=("on",) * 6, qok=wire.QOK_ALL, pipe=None, log=None, ack=0):
+    pipe = pipe or StubPipe()
+    m = RealMachine(lambda: pipe, IDENTITY, Clock(), log or EventLog(), link_timeout=0.05)
+    m.tp, m.lost, m.up = pipe, None, True
+    m.msg = wire.StatusMsg(1, Status(np.zeros(6), np.zeros(6), state, drives, None, False, 0.0, 0.0), 0xF00D, IDENTITY_CRC, ack=ack, qok=qok)
+    m.rx = m.clock.now()
+    return m, pipe
+
+
+def full_log(tmp_path, raw=False):
+    log = EventLog(tmp_path / "ev.jsonl", raw=raw)
+    log.file = Full()
+    if raw:
+        assert log.raw is not None
+        log.raw.file = Full()
+    return log
+
+
+def stops(pipe):
+    return [m for m in pipe.sent() if isinstance(m, wire.PowerCmd) and m.action == "stop"]
+
+
+# ---- H-1: a log that cannot write ----
+def test_the_logs_never_raise_count_what_they_lost_and_say_it_once(tmp_path, capsys):
+    log = full_log(tmp_path, raw=True)
+    for i in range(5):
+        log.add("x", i=i)  # (ENOSPC: no OSError out of the safety path)
+        assert log.raw is not None
+        log.raw.down(b"abc")
+    log.close()
+    assert [e["i"] for e in log.events("x")] == list(range(5)) and log.errors == 5
+    assert log.raw is not None and log.raw.errors == 1 and log.raw.dropped == 5
+    assert log.health() == {"log_errors": 5, "raw_dropped": 5}
+    err = capsys.readouterr().err
+    assert err.count("the event log cannot write") == 1 and err.count("the raw log cannot write") == 1
+
+
+def test_a_loss_still_writes_the_stop_and_lets_the_pipe_go_when_the_log_is_full(tmp_path):
+    m, pipe = primed("on", log=full_log(tmp_path, raw=True))
+    m.log.raw.file = Full()  # type: ignore[union-attr]
+    m._lose("no status for 80 ms")
+    assert len(stops(pipe)) == 1 and pipe.closed and m.tp is None
+
+
+def test_a_log_that_raises_whatever_the_contract_still_costs_neither_the_stop_nor_the_fd():
+    class Boom(EventLog):
+        def add(self, kind, **fields):
+            raise OSError(errno.EIO, "gone")
+    m, pipe = primed("on", log=Boom())
+    with pytest.raises(OSError):
+        m._lose("x")
+    assert len(stops(pipe)) == 1 and pipe.closed and m.tp is None  # (written first, dropped in a finally)
+
+
+def test_the_reader_survives_a_reader_error_with_a_dead_log():
+    class Boom(EventLog):
+        def add(self, kind, **fields):
+            raise OSError(errno.EIO, "gone")
+
+    class Bad(StubPipe):
+        def read(self, timeout):
+            raise RuntimeError("a bug")
+    pipe = Bad()
+    m, _ = primed("on", pipe=pipe, log=Boom())
+    m.connect = lambda: (_ for _ in ()).throw(LinkError("down"))  # (reconnects fail: the loop just keeps going)
+    t = threading.Thread(target=m._run, daemon=True)
+    t.start()
+    try:
+        assert until(lambda: pipe.closed) and t.is_alive()
+        time.sleep(0.3)
+        assert t.is_alive()  # (it did not die of the logging error)
+    finally:
+        m.closing = True
+        t.join(3)
+    assert len(stops(pipe)) == 1
+
+
+def test_a_command_is_written_before_it_is_logged(monkeypatch):
+    monkeypatch.setattr(linkcore, "REPLY_TIMEOUT", 0.05)
+    seen = []
+
+    class Order(EventLog):
+        def add(self, kind, **fields):
+            seen.append((kind, len(pipe.written)))
+            return super().add(kind, **fields)
+    m, pipe = primed("on", log=Order())
+    with pytest.raises(LinkError):
+        m.power("stop")
+    assert ("power", 1) in seen  # one frame was in the pipe when "power" was logged
+
+
+# ---- H-2: a stop after the prefix of a timed-out write ----
+def test_a_stop_after_a_partial_target_is_decoded_on_the_far_side():
+    m, pipe = primed("on", pipe=StubPipe(partial=20))
+    m.send(np.zeros(6), 1.0)  # the write times out after 20 of its 36 bytes: the link is lost, the stop goes on the same pipe
+    assert m.lost is not None
+    dec = wire.Decoder()
+    got = dec.feed(b"".join(pipe.written))
+    assert [type(x).__name__ for x in got] == ["PowerCmd"] and got[0].action == "stop" and dec.bad == 1  # the prefix was one bad frame
+    assert pipe.written[-1][0] == 0  # the resync delimiter first
+
+
+def test_close_and_the_operators_loss_stop_resync_too():
+    m, pipe = primed("on", pipe=StubPipe(partial=20))
+    with pytest.raises(Exception, match="stub"):
+        m._write(wire.Target(1.0, np.zeros(6)))  # (a stuck write that left a prefix)
+    m.close()
+    assert len(stops(pipe)) == 1 and pipe.written[-1][0] == 0
+    m2, pipe2 = primed("on")
+    m2.lost, m2.msg = "x", m2.msg
+    m2.power("stop")
+    assert pipe2.written[-1][0] == 0 and len(stops(pipe2)) == 1
+
+
+def test_the_c_decoder_reads_the_stop_after_a_cut_frame():
+    from tests.g474c import applib as A  # noqa: PLC0415 — compiles the firmware's codec
+
+    stop = wire.encode(wire.PowerCmd(5, "stop"))
+    cut = wire.encode(wire.Target(1.0, np.zeros(6)))[:20]
+    got = A.decode(cut + b"\x00" + stop)
+    assert [(g.type, g.action) for g in got.msgs] == [(wire.T_POWER, wire.ACTIONS.index("stop"))] and got.bad == 1
+    assert A.decode(cut + stop).msgs == []  # (without it the stop is joined to the cut and lost)
+
+
+# ---- M-3: booting with a drive on ----
+def test_booting_with_a_drive_on_is_stopped_on_a_loss_and_a_close_and_without_one_it_is_idle():
+    m, pipe = primed("booting", drives=("on", *("off",) * 5))
+    m._lose("x")
+    assert len(stops(pipe)) == 1
+    m, pipe = primed("booting", drives=("off",) * 6)
+    m._lose("x")
+    assert stops(pipe) == []
+    m, pipe = primed("booting", drives=("off", "on", *("off",) * 4))
+    m.close()
+    assert len(stops(pipe)) == 1
+
+
+def test_a_g474_found_booting_with_drives_on_is_told_stop_at_connect_and_a_refusal_there_is_not_a_failed_connect():
+    g = FakeG474(state="booting", cfg=IDENTITY_CRC, adopted=True)
+    g.refuse["stop"] = "stop: not while booting"
+    m = machine(g)
+    try:
+        m.open()
+        assert g.powers == ["stop"] and m.log.events("stop_refused")
+        m.close()
+        assert g.powers[-1] == "stop"
+    finally:
+        g.close()
+
+
+# ---- M-4: the raw log is not on the tick ----
+def test_the_raw_log_never_blocks_the_writer_of_frames_and_counts_what_it_dropped(tmp_path):
+    release = threading.Event()
+
+    class Slow:
+        def write(self, data):
+            release.wait(5)
+
+        def close(self):
+            pass
+    raw = RawLog(tmp_path / "r", Clock(), queued=64)
+    raw.file = Slow()
+    t0 = time.monotonic()
+    for _ in range(500):
+        raw.down(b"x" * 40)
+    assert time.monotonic() - t0 < 0.5 and raw.dropped >= 400  # (a slow disk costs records, never a tick)
+    release.set()
+    raw.close()
+
+
+def test_a_frame_is_written_to_the_pipe_before_the_raw_log_sees_it(tmp_path):
+    m, pipe = primed("on", log=EventLog(tmp_path / "e", raw=True))
+    seen = []
+    m.log.raw.down = lambda data: seen.append(len(pipe.written))  # type: ignore[union-attr]
+    m.send(np.zeros(6), 1.0)
+    assert seen == [1]
+    m.log.close()
+
+
+# ---- M-5: an enable nobody acknowledged ----
+def test_a_loss_after_an_enable_without_a_reply_stops_though_the_last_status_said_off(monkeypatch):
+    monkeypatch.setattr(linkcore, "REPLY_TIMEOUT", 0.05)
+    m, pipe = primed("off", drives=("off",) * 6)
+    with pytest.raises(LinkError):
+        m.power("enable")  # (STATUS flows and says off, the enable got no REPLY)
+    assert m.lost is not None and len(stops(pipe)) == 1 and pipe.sent()[0].action == "enable"
+
+
+def test_a_loss_between_an_enable_and_the_status_that_acknowledges_it_stops_and_after_the_ack_it_does_not():
+    m, pipe = primed("off", drives=("off",) * 6)
+    m.enable_seq = 7  # (written; the newest STATUS is older than it)
+    m._lose("no status for 80 ms")
+    assert len(stops(pipe)) == 1
+    m, pipe = primed("off", drives=("off",) * 6)
+    m.enable_seq = 7
+    m._on(wire.StatusMsg(2, m.msg.status, 0xF00D, IDENTITY_CRC, ack=7), m.clock.now())  # type: ignore[union-attr]
+    assert m.enable_seq is None
+    m._lose("no status for 80 ms")
+    assert stops(pipe) == []  # off, and the enable is accounted for
+
+
+# ---- N-1: the release guard is the wire's ----
+def test_release_is_refused_by_the_machine_while_a_leg_is_unknown_unless_forced(monkeypatch):
+    monkeypatch.setattr(linkcore, "REPLY_TIMEOUT", 0.05)
+    m, pipe = primed("on", qok=0x2F)
+    with pytest.raises(ValueError, match=r"release: legs \[4\] have no valid position"):
+        m.power("release")
+    assert pipe.written == []
+    with pytest.raises(LinkError):  # (the guard let it through: it went out and got no REPLY here)
+        m.power("release", force=True)
+    assert pipe.sent()[0].action == "release"
+
+
+# ---- N-4: close stops before it flags ----
+def test_close_writes_its_stop_before_it_sets_closing():
+    flags = []
+
+    class Watch(StubPipe):
+        def write(self, data):
+            flags.append(m.closing)
+            super().write(data)
+    m, pipe = primed("on", pipe=Watch())
+    m.close()
+    assert flags == [False] and len(stops(pipe)) == 1
+
+
+# ---- M-2: the console passes the leg; a refused reboot is a refusal ----
+def test_the_console_passes_a_leg_and_force_and_refuses_any_other_word(monkeypatch, capsys):
+    calls = []
+
+    class S:
+        def power(self, action, force=False, leg=None):
+            calls.append((action, force, leg))
+
+    monkeypatch.setattr("sys.stdin", io.StringIO("power reboot 3\npower release force\npower enable fore\npower reboot 1 2\npower stop\n"))
+    realconsole.console(S())
+    out = capsys.readouterr().out
+    assert calls == [("reboot", False, 3), ("release", True, None), ("stop", False, None)]
+    assert out.count("refused: power enable: unexpected 'fore'") == 1 and out.count("refused: power reboot: unexpected '2'") == 1
+
+
+def test_a_reboot_the_g474_refuses_is_a_refusal_with_its_reason():
+    g = FakeG474(state="off", cfg=IDENTITY_CRC)
+    g.refuse["reboot"] = "reboot: not implemented"
+    m = machine(g).open()
+    try:
+        with pytest.raises(ValueError, match="not implemented"):
+            m.power("reboot", 3)
+        assert g.reboots == [3] and m.lost is None
+    finally:
+        m.close()
+        g.close()

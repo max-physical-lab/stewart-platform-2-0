@@ -16,7 +16,7 @@ from host.machine import Status
 
 class FakeG474:
     def __init__(self, hz: float = 400.0, state: str = "off", fw: int = 0xF00D, mute: bool = False, cfg: int = 0,
-                 usb_fault: float | None = None, qok: int = 0x3F):
+                 usb_fault: float | None = None, qok: int = 0x3F, adopted: bool = False):
         self.master, self.slave = os.openpty()
         tty.setraw(self.slave)
         os.set_blocking(self.master, False)
@@ -25,6 +25,7 @@ class FakeG474:
         self.fault: str | None = None
         self.tgt = self.ack = 0
         self.qok = qok  # STATUS.qok
+        self.adopted = adopted  # booting with drives it found enabled at power-up (they report on)
         self.reboots: list[int | None] = []
         self.rx_t = time.monotonic()  # the last valid frame applied (the firmware's USB_FAULT clock)
         self.refuse: dict[str, str] = {}  # action -> reason
@@ -52,7 +53,7 @@ class FakeG474:
 
     def _status(self) -> wire.StatusMsg:
         now = time.monotonic()
-        st = Status(np.full(6, now), self.q.copy(), self.state, ("on" if self.state in ("on", "stopped", "fault") else "off",) * 6, self.fault, False,
+        st = Status(np.full(6, now), self.q.copy(), self.state, ("on" if self.state in ("on", "stopped", "fault") or self.adopted and self.state == "booting" else "off",) * 6, self.fault, False,
                     now, math.nan)
         self.seq = (self.seq + 1) & 0xFFFF
         return wire.StatusMsg(self.seq, st, self.fw, self.cfg, self.tgt, self.ack, self.qok)

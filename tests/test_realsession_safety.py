@@ -9,7 +9,7 @@ import time
 import numpy as np
 import pytest
 
-from host import machsel, realsession
+from host import machsel, realconsole, realsession
 from host.calib import IDENTITY
 from host.linkio import Clock, EventLog
 from host.machine import Status
@@ -25,8 +25,9 @@ class StubMachine:
     def status(self):
         return Status(np.zeros(6), np.zeros(6), "on", ("on",) * 6, None, False, 0.0, 0.0)
 
-    def power(self, action):
+    def power(self, action, leg=None, force=False):
         self.powered.append(action)
+        self.calls = [*getattr(self, "calls", []), (action, leg, force)]
 
     def close(self, stop=True):
         self.closed, self.stop_on_close = True, stop
@@ -95,8 +96,38 @@ def test_sigterm_and_sighup_run_close_which_stops_the_drives(monkeypatch):
 
 def test_a_signal_handler_is_installed_only_for_the_session_and_restored():
     before = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGHUP)}
-    handlers = realsession._terminating()
+    handlers = realconsole.terminating()
     assert all(signal.getsignal(s) is not before[s] for s in before)
     for s, h in handlers.items():
         signal.signal(s, h)
     assert {s: signal.getsignal(s) for s in before} == before
+
+
+def test_force_is_the_release_guards_alone_and_a_leg_reaches_the_machine(session):
+    s, m = session, session.machine
+    m.powered.clear()
+    with pytest.raises(ValueError, match="force overrides the release guard only"):
+        s.power("enable", force=True)  # (it used to be silently ignored)
+    s.power("reboot", leg=3)
+    assert m.powered == ["reboot"] and m.calls[-1] == ("reboot", 3, False)
+    s.power("release", force=True)
+    assert m.calls[-1] == ("release", None, True)
+
+
+def test_a_first_sigterm_that_lands_inside_close_does_not_skip_the_stop(monkeypatch):
+    class Late(StubMachine):
+        def close(self, stop=True):
+            if not self.closed:
+                self.closed = True
+                raise realconsole.Terminated("SIGTERM")  # (the handler fires once; here it lands in close, before the stop)
+            self.stop_on_close = stop
+
+    m = Late()
+    sess = Session(m, IDENTITY, Clock(), EventLog())
+    sess.runner.start()
+    monkeypatch.setattr(Session, "open", classmethod(lambda cls, *a, **k: sess))
+    r, w = os.pipe()
+    monkeypatch.setattr("sys.stdin", os.fdopen(r))
+    os.close(w)  # (EOF: the console ends by itself and close() runs)
+    realsession.serve(machsel.MachineSpec("emu"))
+    assert m.stop_on_close is True

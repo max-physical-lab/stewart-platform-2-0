@@ -58,7 +58,8 @@ class Sender:
 class StubPipe:
     """A Transport with no device: what was written, what the next reads give, and writes that fail or stall."""
 
-    def __init__(self, reads=(), fail_writes=False, write_delay=0.0):
+    def __init__(self, reads=(), fail_writes=False, write_delay=0.0, partial=0):
+        self.partial = partial  # the first write puts this many bytes in the pipe and then fails (a timed-out write)
         self.written: list[bytes] = []
         self.reads = list(reads)
         self.fail_writes, self.write_delay = fail_writes, write_delay
@@ -73,6 +74,9 @@ class StubPipe:
     def write(self, data):
         if self.write_delay:
             time.sleep(self.write_delay)
+        if self.partial and not self.written:
+            self.written.append(data[:self.partial])
+            raise LinkClosed("stub: write timed out after a prefix")
         if self.fail_writes:
             raise LinkClosed("stub: write failed")
         self.written.append(data)

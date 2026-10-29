@@ -15,7 +15,9 @@ direction) into (t, dir, message).
 from __future__ import annotations
 
 import json
+import queue
 import struct
+import sys
 import threading
 from collections import deque
 from pathlib import Path
@@ -32,14 +34,30 @@ SEGMENT = 32 << 20
 KEEP = 16
 
 
+QUEUE = 8192  # records the raw writer may be behind by (~4 s of a streaming link) before it drops, counted
+
+
+def _io_error(owner: str, what: str, e: Exception) -> None:
+    """The one stderr line a log that cannot write says (a log never raises into the safety path: see `Log`)."""
+    print(f"host.link: {owner} {what}: {e!r}; its records are counted as dropped from here on", file=sys.stderr, flush=True)
+
+
 class RawLog:
-    def __init__(self, path: str | Path, clock: Clock, segment: int = SEGMENT, keep: int = KEEP):
+    """Records are queued (never blocks the tick: a rotation or a slow disk costs the writer thread, not a TARGET) and written by
+    one thread. `add` never raises: a full queue drops the record (`dropped`), a write error (`errors`, the first one on stderr)
+    closes the file and every later record is dropped. `close()` writes what is queued first."""
+
+    def __init__(self, path: str | Path, clock: Clock, segment: int = SEGMENT, keep: int = KEEP, queued: int = QUEUE):
         self.base, self.clock, self.segment, self.keep = Path(path), clock, segment, keep
         self.base.parent.mkdir(parents=True, exist_ok=True)
-        self.lock, self.file, self.size, self.n = threading.Lock(), None, 0, 0
+        self.file, self.size, self.n = None, 0, 0
+        self.dropped = self.errors = 0
         old = segments(self.base)
         self.n = int(old[-1].suffix[1:]) + 1 if old else 0  # (a restart appends new segments after the old ones)
         self._rotate()
+        self.q: queue.Queue = queue.Queue(queued)
+        self.thread = threading.Thread(target=self._run, name="raw-log", daemon=True)
+        self.thread.start()
 
     def _rotate(self) -> None:
         if self.file is not None:
@@ -50,14 +68,33 @@ class RawLog:
             old.unlink(missing_ok=True)
 
     def add(self, direction: int, data: bytes) -> None:
-        rec = HEAD.pack(self.clock.now(), direction, len(data)) + data
-        with self.lock:
-            if self.file is None:
-                return
+        try:
+            self.q.put_nowait(HEAD.pack(self.clock.now(), direction, len(data)) + data)
+        except queue.Full:
+            self.dropped += 1
+
+    def _run(self) -> None:
+        while (rec := self.q.get()) is not None:
+            self._write(rec)
+
+    def _write(self, rec: bytes) -> None:
+        if self.file is None:
+            self.dropped += 1
+            return
+        try:
             if self.size + len(rec) > self.segment and self.size:
                 self._rotate()
-            self.file.write(rec)  # (unbuffered: a crashed host loses nothing it had written)
+            self.file.write(rec)  # (unbuffered: a crashed host loses nothing the writer had taken)
             self.size += len(rec)
+        except Exception as e:  # noqa: BLE001 — a full disk, a volume that went away: the writer thread must outlive it
+            self.errors += 1
+            self.dropped += 1
+            _io_error("the raw log", "cannot write", e)
+            try:
+                self.file.close()
+            except OSError:
+                pass
+            self.file = None
 
     def down(self, data: bytes) -> None:
         self.add(DOWN, data)
@@ -66,10 +103,18 @@ class RawLog:
         self.add(UP, data)
 
     def close(self) -> None:
-        with self.lock:
-            if self.file is not None:
+        if self.thread.is_alive():
+            try:
+                self.q.put(None, timeout=5.0)  # (waits only while the writer is behind: close is not on the tick)
+            except queue.Full:
+                pass
+            self.thread.join(5.0)
+        if self.file is not None:
+            try:
                 self.file.close()
-                self.file = None
+            except OSError:
+                pass
+            self.file = None
 
 
 def segments(base: str | Path) -> list[Path]:
@@ -106,7 +151,7 @@ class EventLog:
             from .linkio import Clock  # noqa: PLC0415 — linkio re-exports this module's classes: it cannot be imported at the top
             clock = Clock()
         self.clock, self.ring, self.lock = clock, deque(maxlen=keep), threading.Lock()
-        self.file, self.raw = None, None
+        self.file, self.raw, self.errors, self.failed = None, None, 0, False
         if path is not None:
             Path(path).parent.mkdir(parents=True, exist_ok=True)
             self.file = open(path, "a", buffering=1)
@@ -118,12 +163,30 @@ class EventLog:
                     raise
 
     def add(self, kind: str, **fields) -> dict:
+        """Never raises (the safety path logs): a file that cannot be written is closed and counted (`errors`); the ring keeps the event."""
         ev = {"t": round(self.clock.now(), 6), "kind": kind, **fields}
         with self.lock:
             self.ring.append(ev)
             if self.file is not None:
-                self.file.write(json.dumps(ev, default=str) + "\n")
+                try:
+                    self.file.write(json.dumps(ev, default=str) + "\n")
+                except Exception as e:  # noqa: BLE001 — a full disk, a volume that went away (or a file closed under us)
+                    self.errors += 1
+                    self.failed = True
+                    _io_error("the event log", "cannot write", e)
+                    try:
+                        self.file.close()
+                    except OSError:
+                        pass
+                    self.file = None
+            elif self.failed:
+                self.errors += 1  # (after the first failure: counted, not said again)
         return ev
+
+    def health(self) -> dict:
+        """What the logs lost: events not in the file after a write error, raw records dropped (queue full or file gone)."""
+        raw = self.raw
+        return {"log_errors": self.errors, "raw_dropped": 0 if raw is None else raw.dropped}
 
     def events(self, kind: str | None = None) -> list:
         with self.lock:
@@ -132,7 +195,10 @@ class EventLog:
     def close(self) -> None:
         with self.lock:
             if self.file is not None:
-                self.file.close()
+                try:
+                    self.file.close()
+                except OSError:
+                    pass
                 self.file = None
         if self.raw is not None:
             self.raw.close()

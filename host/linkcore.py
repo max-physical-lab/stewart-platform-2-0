@@ -51,6 +51,7 @@ class LinkCore:
         self.tgt_last, self.tgt_changed = -1, -math.inf  # the G474's applied-TARGET count, and when it last moved
         self.trouble: str | None = None  # a reason the reader must declare the link lost (a deaf G474, a foreign firmware)
         self.closing = False
+        self.enable_seq: int | None = None  # the last `enable` written and not yet seen processed (STATUS.ack): the state it left is unknown
         self.seq = 0  # the next command's
         self.waiting: set[int] = set()  # seqs whose REPLY somebody waits for; any other REPLY is logged and dropped
         self.replies: dict[int, wire.Reply] = {}
@@ -69,19 +70,24 @@ class LinkCore:
             self.seq = (self.seq + 1) & 0xFFFF
             return self.seq
 
-    def _write(self, msg) -> None:
+    def _write(self, msg, resync: bool = False) -> None:
+        """One frame down the pipe, then the raw log (queued: the pipe never waits for a disk). `resync`: a 0x00 goes first, so a
+        frame cut short by an earlier write that timed out (a prefix stays in the pipe) ends there and this one is read whole
+        (both decoders skip the empty frame): the stop that loss, close and the handshake write is never swallowed."""
         tp = self.tp
         if tp is None:
             raise LinkClosed("no pipe")
         data = wire.encode(msg)
+        if resync:
+            data = b"\x00" + data
         if not self.wlock.acquire(timeout=LOCK_WAIT):
             raise LinkClosed("write lock busy")
         try:
-            if self.log.raw is not None:
-                self.log.raw.down(data)
             tp.write(data)
         finally:
             self.wlock.release()
+            if self.log.raw is not None:  # (also a write that failed: what was tried is data; `down` never raises)
+                self.log.raw.down(data)
 
     def _send_config(self, wait: bool = True) -> int:
         """CONFIG; `wait`: somebody collects the REPLY (the handshake), else it is only logged (the runtime resend)."""
@@ -145,6 +151,8 @@ class LinkCore:
             if self.rx_seq is not None and (miss := (m.seq - self.rx_seq - 1) & 0xFFFF) and miss < 1000:
                 self.stats["missed"] += miss
             self.rx_seq, self.rx, self.msg = m.seq, now, m
+            if self.enable_seq is not None and (m.ack - self.enable_seq) & 0xFFFF < 0x8000:  # it was processed: this STATUS shows what came of it
+                self.enable_seq = None
             self.conn_status += 1
             self.stats["status"] += 1
             old_fw, old_state, self.fw, self.last_state = self.fw, self.last_state, m.fw, m.status.state

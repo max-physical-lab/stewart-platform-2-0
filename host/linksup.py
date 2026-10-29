@@ -26,13 +26,29 @@ from .linkio import LinkClosed, LinkError
 
 CONNECT_TIMEOUT = 3.0  # s the handshake waits for each of its steps
 RECONNECT = (0.25, 2.0)  # s: the first wait before a new connect, and the most it backs off to
-IDLE_STATES = ("off", "booting")  # a loss in these needs no stop (the drives are disabled)
+IDLE_STATES = ("off", "booting")  # a loss here needs no stop: the drives are disabled, unless `booting` reports a drive on (`running`)
 RUNNING = ("on", "enabling")  # states a connect or a close stops
 log = logging.getLogger("host.link")
 
 
+def running(msg: wire.StatusMsg | None) -> bool:
+    """The machine may be driving: `on`/`enabling`, or `booting` with a drive reporting on (adopted: it was enabled at power-up
+    and is held, not idle: the firmware may refuse a stop there, but a loss or close still says it)."""
+    if msg is None:
+        return False
+    st = msg.status
+    return st.state in RUNNING or (st.state == "booting" and "on" in st.drives)
+
+
 class Supervisor(LinkCore):
     thread: threading.Thread | None = None
+
+    def stop_due(self, msg: wire.StatusMsg | None, force: bool = False) -> bool:
+        """Whether a loss or a close must say `stop`: the machine may be driving by its last STATUS, or an `enable` went out that no
+        STATUS has acknowledged (the newest one may predate it: the G474 may be enabling), or `force`."""
+        if force or self.enable_seq is not None or msg is None:
+            return True
+        return msg.status.state not in IDLE_STATES or running(msg)  # (stopped, fault, clearing: braked drives hear it again, harmlessly)
 
     # ---- connect ----
     def _connect(self) -> None:
@@ -45,6 +61,7 @@ class Supervisor(LinkCore):
             self.bad_done += self.dec.bad
             self.tp, self.dec, self.conn_status, self.rx_seq, self.waiting, self.replies = tp, wire.Decoder(), 0, None, set(), {}
             self.up, self.deaf, self.trouble, self.cfg_note = False, False, None, ""
+            self.enable_seq = None
             self.sent_times.clear()
             self.tgt_last, self.tgt_changed = -1, self.clock.now()
         self.log.add("connect")
@@ -100,14 +117,16 @@ class Supervisor(LinkCore):
             self._wait(lambda: f"the G474 accepted our config but reports CRC {self.msg.cfg:#010x}, ours is {self.expect:#010x}"
                        if self.msg else "no STATUS after our config", lambda: self.msg is not None and self.msg.cfg == self.expect)
         st = self.msg.status if self.msg else st
-        if st.state in RUNNING:  # found powered (a short loss, a host that was killed): brake and hold it; never resume
+        if running(self.msg):  # found powered (a short loss, a host that was killed): brake and hold it; never resume
             seq = self._next()
             self.waiting.add(seq)
-            self._write(wire.PowerCmd(seq, "stop"))
+            self._write(wire.PowerCmd(seq, "stop"), resync=True)
             self.log.add("stop", why=f"found {st.state} at connect")
             rep = self._reply(seq, "stop")
-            if not rep.ok:
+            if not rep.ok and st.state in RUNNING:
                 raise LinkError(f"the G474 is {st.state} and refused stop: {rep.text}")
+            if not rep.ok:  # booting with adopted drives: stop is refused there (host/wire.py: they are held); nothing is sent (qok gates it)
+                self.log.add("stop_refused", why=rep.text, state=st.state)
 
     # ---- the watchdog and the reconnect ----
     def _run(self) -> None:
@@ -130,11 +149,14 @@ class Supervisor(LinkCore):
             except Exception as e:  # a bug here must not leave a powered machine unsupervised: stop it, reconnect
                 tb = traceback.format_exc()
                 log.error("link reader: %s", tb)
-                self.log.add("reader_error", why=repr(e), tb=tb)
                 try:
                     self._lose(f"reader error: {e!r}")
                 except Exception:  # noqa: BLE001 — (the loss itself failed: the log has it; the G474's 250 ms is the rest)
                     log.exception("link loss")
+                try:
+                    self.log.add("reader_error", why=repr(e), tb=tb)  # (after the loss: the pipe is let go whatever the log does)
+                except Exception:  # noqa: BLE001
+                    log.exception("link log")
                 wait = min(wait * 2, RECONNECT[1])
                 self.clock.sleep(0.05)
 
@@ -152,25 +174,32 @@ class Supervisor(LinkCore):
         elif not got and now - self.rx > self.link_timeout:
             self._lose(f"no status for {(now - self.rx) * 1e3:.0f} ms")
 
-    def _lose(self, why: str) -> None:
-        """The link is lost: stop what runs (if the pipe still takes a write), say so, let the pipe go."""
+    def _lose(self, why: str, force_stop: bool = False) -> None:
+        """The link is lost: stop what runs (if the pipe still takes a write), say so, let the pipe go. The stop is written before
+        anything is logged (a log that fails must not cost it). `force_stop`: say it whatever the last STATUS was."""
         with self.lock:
             if self.lost is not None:
                 return
             self.lost, self.up = why, False
-            was = None if self.msg is None else self.msg.status.state
+            msg = self.msg
+            was = None if msg is None else msg.status.state
             self.stats["losses"] += 1
-        self.log.add("lost", why=why, was=was)
-        if was not in IDLE_STATES and not self.closing:
+        due, stop_err = self.stop_due(msg, force_stop) and not self.closing, None
+        if due:
             try:
-                self._write(wire.PowerCmd(self._next(), "stop"))
-                self.log.add("stop", why="link lost")
-                self.clock.sleep(0.01)  # (a CDC write is on the bus before the port closes)
+                self._write(wire.PowerCmd(self._next(), "stop"), resync=True)
             except LinkClosed as e:
-                self.log.add("stop_failed", why=str(e))  # the G474's own 250 ms (USB_FAULT) holds it
-        self._drop_pipe()
-        with self.cond:
-            self.cond.notify_all()
+                stop_err = e
+        try:
+            self.log.add("lost", why=why, was=was)
+            if due:  # (a failed stop: the G474's own 250 ms holds it)
+                self.log.add("stop" if stop_err is None else "stop_failed", why="link lost" if stop_err is None else str(stop_err))
+        finally:  # (whatever the log does, the pipe is let go: an exclusive serial fd that leaks fails every reconnect)
+            if due and stop_err is None:
+                self.clock.sleep(0.01)  # (a CDC write is on the bus before the port closes)
+            self._drop_pipe()
+            with self.cond:
+                self.cond.notify_all()
 
     def _drop_pipe(self) -> None:
         tp, self.tp = self.tp, None
