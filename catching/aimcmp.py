@@ -36,7 +36,10 @@ def line(arm: str, ts: list[dict], base: list[dict], rng) -> str:
     tm = [t["tilt_max"] for t in ts if t.get("tilt_max") is not None]
     won = sum(not t["lost"] for t in ts)
     gain = f"{100 * g['gain']:+.1f} [{100 * g['ci'][0]:+.1f}, {100 * g['ci'][1]:+.1f}] (+{g['won']} −{g['lost']})" if g.get("n") else ""
-    prior = sum(not t["lost"] for t in base) if g.get("n") == len(ts) else None
+    from .compare import key
+
+    kk = {key(t) for t in ts}
+    prior = sum(not t["lost"] for t in base if key(t) in kk) if arm else None  # (the base on the trials the arm ran)
     lost = ", ".join(f"{k} {v}" for k, v in Counter(cause(t) for t in ts if t["lost"]).most_common())
     return (f"| {arm or 'main'} | {len(ts)} | {(str(prior) + ' → ') if prior is not None else ''}{won} | {gain} | {sum(bool(t.get('violated')) for t in ts)} "
             f"| {sum(t.get('ceil_con', 0) > 0 for t in ts)} | {sum(t.get('ceil_lim', 0) > 0 for t in ts)} "
