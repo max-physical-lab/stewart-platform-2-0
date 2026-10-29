@@ -9,7 +9,7 @@ typedef enum { FW_RESET_POWER, FW_RESET_PIN, FW_RESET_SOFTWARE, FW_RESET_WATCHDO
 
 typedef struct {
     void *ctx;
-    void (*can_tx)(void *ctx, int bus, const fw_frame *f); /* fw_port.can_tx */
+    bool (*can_tx)(void *ctx, int bus, const fw_frame *f); /* fw_port.can_tx (false: not queued, the TX FIFO is full) */
     /* bytes to the PC. `droppable`: a STATUS, which is stale a tick later: the port may drop it when its transmit
      * buffer is busy (and says so by returning false). A REPLY is not droppable: the port queues it. */
     bool (*usb_write)(void *ctx, const uint8_t *p, size_t n, bool droppable);

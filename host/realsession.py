@@ -115,6 +115,8 @@ class Session:
             raise ValueError(f"not while the pose is unknown: {h.lost}")
         if action == "release" and not force:
             self._release_guard()
+        if action == "reboot" and leg is None:
+            raise ValueError("power reboot needs a leg 0-5")
         self.machine.power(action, leg, force)
         if action in ("release", "stop", "clear"):
             self.mode = "hold"

@@ -13,6 +13,7 @@ typedef struct {
     int len[256][3];         /* its length, 0: never written */
     int refuse;              /* a write of this code is answered with status 0 (0: none) */
     bool mute, enabled, tripped;
+    bool hold31;             /* 0x31 (position) requests are not answered: everything else is */
     int64_t pos, abs;        /* 0x31, 0x35 counts */
     int sent[256];           /* frames of this first byte seen, by code */
     int writes;              /* settings written */
@@ -59,6 +60,7 @@ static inline void ud_serve(uw *w, ubus *b, const fw_frame *fr) {
     }
     case 0x3A: case 0x3E: p[0] = code; p[1] = code == 0x3A ? d->enabled : d->tripped; ud_reply(w, leg, p, 2); break;
     case 0x31: case 0x35:
+        if (code == 0x31 && d->hold31) break;
         v = code == 0x31 ? d->pos : d->abs;
         p[0] = code;
         for (int i = 0; i < 6; i++) p[1 + i] = (uint8_t)(v >> (8 * (5 - i)));

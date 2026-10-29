@@ -13,7 +13,7 @@ uint32_t console_dropped;
 static void start(void) {
     if (in_flight || head == tail) return;
     in_flight = head > tail ? head - tail : sizeof ring - tail; /* the contiguous part */
-    HAL_UART_Transmit_IT(&hu, &ring[tail], (uint16_t)in_flight);
+    if (HAL_UART_Transmit_IT(&hu, &ring[tail], (uint16_t)in_flight) != HAL_OK) in_flight = 0; /* (else the console would wait for a completion that is not coming) */
 }
 
 void hal_console(void *ctx, const char *line) {

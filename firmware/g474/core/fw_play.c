@@ -32,6 +32,11 @@ void fw_play_put(fw_play *p, double local, double tag, const double *q) {
     p->count = m + 1;
 }
 
+/* a spacing of frames the slopes divide by, never less than FW_PLAY_DT: two frames a microsecond apart (a jittery or
+ * hostile tag) would otherwise extrapolate a huge rate for FW_QUAD. The host's 1.25 ms never reaches the floor, so the
+ * parity with the Python is unchanged */
+static double gap(double d) { return d < FW_PLAY_DT ? FW_PLAY_DT : d; }
+
 void fw_play_curve(const fw_play *p, int i, double h, double *q, double *qd) {
     int m = p->count;
     double t2 = p->tag[m - 1], q2 = p->q[m - 1][i];
@@ -42,14 +47,14 @@ void fw_play_curve(const fw_play *p, int i, double h, double *q, double *qd) {
     }
     if (m == 2) {
         double t1 = p->tag[0], q1 = p->q[0][i];
-        double v = (q2 - q1) / (t2 - t1);
+        double v = (q2 - q1) / gap(t2 - t1);
         *q = q2 + v * (h - t2);
         *qd = v;
         return;
     }
     double t0 = p->tag[0], q0 = p->q[0][i], t1 = p->tag[1], q1 = p->q[1][i];
-    double d01 = (q1 - q0) / (t1 - t0), d12 = (q2 - q1) / (t2 - t1);
-    double c = (d12 - d01) / (t2 - t0);
+    double d01 = (q1 - q0) / gap(t1 - t0), d12 = (q2 - q1) / gap(t2 - t1);
+    double c = (d12 - d01) / gap(t2 - t0);
     *q = q2 + d12 * (h - t2) + c * (h - t2) * (h - t1);
     *qd = d12 + c * (2 * h - t1 - t2);
 }

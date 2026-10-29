@@ -10,9 +10,9 @@ static void log_cb(void *ctx, const char *line) {
     if (a->io.console) a->io.console(a->io.ctx, line);
 }
 
-static void tx_cb(void *ctx, int bus, const fw_frame *fr) {
+static bool tx_cb(void *ctx, int bus, const fw_frame *fr) {
     fw_app *a = ctx;
-    a->io.can_tx(a->io.ctx, bus, fr);
+    return a->io.can_tx(a->io.ctx, bus, fr);
 }
 
 void fw_app_init(fw_app *a, const fw_cfg_t *cfg, const fw_app_port *io, fw_reset reset, double now) {
@@ -50,8 +50,7 @@ static void handle(fw_app *a, double now, const fw_down *m) {
         double q[FW_N];
         for (int i = 0; i < FW_N; i++) q[i] = (double)m->q[i];
         bool tagged = m->tag_us != FW_NONE_US;
-        a->targets++;
-        fw_usb(&a->core, now, q, tagged ? (double)m->tag_us * 1e-6 : 0.0, tagged);
+        if (fw_usb(&a->core, now, q, tagged ? (double)m->tag_us * 1e-6 : 0.0, tagged)) a->targets++; /* STATUS tgt: the ones taken, not the ones refused */
     } else if (m->type == WT_POWER) {
         a->powers++;
         bool ok = m->action == FW_POWER_REBOOT ? fw_reboot(&a->core, now, m->leg) : fw_power(&a->core, now, m->action);

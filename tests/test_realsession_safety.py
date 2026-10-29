@@ -1,6 +1,7 @@
 """The bring-up console's safety (host/realsession.py): `release` is refused whenever the platform's pose is not known to be level, SIGTERM and
 SIGHUP run close() (which stops the drives). The host is the real one (IK/FK from rig.json); the machine is a stub."""
 
+import io
 import os
 import signal
 import threading
@@ -26,7 +27,7 @@ class StubMachine:
         return Status(np.zeros(6), np.zeros(6), "on", ("on",) * 6, None, False, 0.0, 0.0)
 
     def power(self, action, leg=None, force=False):
-        self.powered.append(action)
+        self.powered.append(action if leg is None else (action, leg))
         self.calls = [*getattr(self, "calls", []), (action, leg, force)]
 
     def close(self, stop=True):
@@ -109,7 +110,7 @@ def test_force_is_the_release_guards_alone_and_a_leg_reaches_the_machine(session
     with pytest.raises(ValueError, match="force overrides the release guard only"):
         s.power("enable", force=True)  # (it used to be silently ignored)
     s.power("reboot", leg=3)
-    assert m.powered == ["reboot"] and m.calls[-1] == ("reboot", 3, False)
+    assert m.powered == [("reboot", 3)] and m.calls[-1] == ("reboot", 3, False)
     s.power("release", force=True)
     assert m.calls[-1] == ("release", None, True)
 
@@ -131,3 +132,12 @@ def test_a_first_sigterm_that_lands_inside_close_does_not_skip_the_stop(monkeypa
     os.close(w)  # (EOF: the console ends by itself and close() runs)
     realsession.serve(machsel.MachineSpec("emu"))
     assert m.stop_on_close is True
+
+
+def test_the_console_takes_power_reboot_with_a_leg_and_refuses_it_without(monkeypatch, capsys):
+    m = StubMachine()
+    s = Session(m, IDENTITY, Clock(), EventLog())
+    monkeypatch.setattr("sys.stdin", io.StringIO("power reboot 3\npower reboot\npower reboot x\nquit\n"))
+    realconsole.console(s)
+    out = capsys.readouterr().out
+    assert m.powered == [("reboot", 3)] and "reboot 3: sent" in out and out.count("refused") + out.count("?") == 2

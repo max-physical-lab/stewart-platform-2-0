@@ -144,7 +144,7 @@ class RealMachine(Supervisor):
         assert msg is not None
         if action == "enable" and msg.qok != wire.QOK_ALL:
             raise ValueError(f"enable: legs {msg.bad_legs} have no valid position after a reset (STATUS.qok {msg.qok:#04x}): "
-                             "the platform's pose is unknown; reboot those drives or adopt the pose first")
+                             "the platform's pose is unknown; Stop, support it, Release, then `power reboot <leg>` for each of those legs")
         if action == "release" and msg.qok != wire.QOK_ALL and not force:
             raise ValueError(f"release: legs {msg.bad_legs} have no valid position (STATUS.qok {msg.qok:#04x}): the platform's pose is "
                              "unknown and it may be tilted and would fall; force it with a hand on the plate")

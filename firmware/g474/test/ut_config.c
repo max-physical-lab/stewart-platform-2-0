@@ -58,7 +58,26 @@ static void a_change_restarts_the_core_only_while_booting_or_off(void) {
     CHECK(fw_config(&w.f, 1.0, ADDR, SIGN, other) && w.f.turns[0] == 7 && w.f.state == FW_BOOTING && !w.f.boot_sent);
 }
 
+static void a_change_waits_for_a_step_under_way_or_a_held_drive_and_keeps_the_bus_off_history(void) {
+    int16_t other[6];
+    uw_init(&w);
+    CHECK(fw_config(&w.f, 0.0, ADDR, SIGN, TURNS));
+    memcpy(other, TURNS, sizeof other);
+    other[0] = 7;
+    fw_bus_off(&w.f, 1.0, 1); /* bus 1 went bus-off a moment ago */
+    w.f.state = FW_OFF;
+    w.f.ndue = 1; /* a Release's F3 0 still to go */
+    CHECK(!fw_config(&w.f, 1.01, ADDR, SIGN, other) && strstr(w.f.err, "still being carried out") != NULL && w.f.turns[0] == 0);
+    w.f.ndue = 0;
+    w.f.leg[4].drive = DV_ON; /* a drive held */
+    CHECK(!fw_config(&w.f, 1.01, ADDR, SIGN, other) && w.f.turns[0] == 0);
+    w.f.leg[4].drive = DV_OFF;
+    CHECK(fw_config(&w.f, 1.01, ADDR, SIGN, other) && w.f.turns[0] == 7 && w.f.state == FW_BOOTING);
+    CHECK(w.f.bus[1].bus_offs[2] == 1000 && w.f.bus_fault_n == 1 && w.f.bus[1].quiet_until > 1.05); /* the 3-in-10-s count survives the restart */
+}
+
 void ut_config(void) {
+    a_change_waits_for_a_step_under_way_or_a_held_drive_and_keeps_the_bus_off_history();
     accepted_and_applied();
     refused_with_the_reason();
     a_change_restarts_the_core_only_while_booting_or_off();
