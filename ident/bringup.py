@@ -19,7 +19,7 @@ import json
 import sys
 from pathlib import Path
 
-from .calfile import DEPENDS, CalFile, NeedsData, Outcome
+from .calfile import DEPENDS, CalFile, NeedsData, Outcome, Refused
 from .calfile import STEPS as ORDER
 from .ctx import Ctx
 from .step_drive import DRY
@@ -77,8 +77,8 @@ def _host_says(f: CalFile) -> str:
     """What host.calib makes of this file: the host starts the real machine only when this says valid."""
     from host import calib
     try:
-        calib.load(f.path)
-        return "valid: the host can start the real machine with this file"
+        calib.require_signed(calib.load(f.path))
+        return "valid and signed off: the host can start the real machine with this file"
     except calib.CalibrationError as e:
         return str(e).splitlines()[0].replace(str(f.path) + ": ", "") + " (the host refuses the real machine until it validates)"
 
@@ -123,6 +123,9 @@ def run_step(ctx: Ctx, step: str, as_json: bool, force: bool = False) -> int:
     except NeedsData as e:
         print(f"{step}: a recording is missing.\n{e}", file=sys.stderr)
         return 3
+    except Refused as e:  # the host's own gate: the flow does not get around it
+        print(f"{step}: {e}", file=sys.stderr)
+        return 2
     f.record(step, out, ctx.mode)
     show(step, out, ctx.mode, as_json)
     return 0 if out.ok else 1

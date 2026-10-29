@@ -8,7 +8,7 @@ import pytest
 
 from host import calib, machsel
 from ident import bringup
-from ident.calfile import CalFile, Outcome
+from ident.calfile import CalFile, Outcome, Refused
 from ident.ctx import Ctx
 
 
@@ -68,3 +68,38 @@ def test_can_records_live_from_the_emulated_g474_through_machsel(tmp_path):
     o = analyse_can(ctx)
     assert o.ok, [c for c in o.checks if not c.ok]
     assert o.values["state"] == "off" and o.sections["can"]["addresses"] == [1, 2, 3, 4, 5, 6]
+
+
+PLACEHOLDER = {"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1] * 6, "turns": [0] * 6, "zero": [0.0] * 6, "meta": {"placeholder": True}}
+
+
+def test_the_flow_does_not_get_around_the_hosts_gate_for_the_real_machine(tmp_path, capsys):
+    from ident.live import calibration_so_far
+    real = machsel.parse("real:/dev/cu.nonexistent")
+    f = tmp_path / "calibration.json"
+    ctx = Ctx(tmp_path, "real", CalFile(f, "real"), None, {})
+    with pytest.raises(Refused, match="no calibration|missing|incomplete|legmap"):  # no valid file: no link, no identity fallback
+        calibration_so_far(ctx, real)
+    f.write_text(json.dumps({**json.loads(f.read_text() if f.exists() else "{}"), **PLACEHOLDER, "kind": "real", "steps": {}, "seq": 0}))
+    ctx = Ctx(tmp_path, "real", CalFile(f, "real"), None, {})
+    with pytest.raises(Refused, match="placeholder"):  # valid but unsigned
+        calibration_so_far(ctx, real)
+    assert bringup.main(["can", "--real", "--dir", str(tmp_path), "--machine", "real:/dev/cu.nonexistent"]) == 2
+    assert "placeholder" in capsys.readouterr().err
+    ctx.cal.data["meta"]["signed_off"] = True  # the operator's own word, in the file
+    ctx.cal.save()
+    c, _ = calibration_so_far(Ctx(tmp_path, "real", CalFile(f, "real"), None, {}), real)
+    assert c.is_identity and c.meta["signed_off"] is True
+
+
+def test_measured_fields_replace_the_operators_placeholder_and_its_signoff(tmp_path):
+    f = CalFile(tmp_path / "calibration.json", "real")
+    f.data.update({k: PLACEHOLDER[k] for k in ("legmap", "sign", "turns", "zero")})
+    f.data["meta"].update({"placeholder": True, "signed_off": True})
+    f.record("legmap", ok(sections=leg_map()), "real")
+    f.record("homing", ok(sections={"homing": {"turns": [0, -1, 2, 0, 0, 1]}}), "real")
+    assert f.data["meta"]["placeholder"] and f.data["meta"]["signed_off"]  # zero is still the placeholder's
+    f.record("level", ok(sections={"zero": [0.01, -0.02, 0, 0.03, 0, -0.01]}), "real")
+    meta = calib.load(f.path).meta
+    assert "placeholder" not in meta and "signed_off" not in meta  # measured: it needs no sign-off (and is not the identity)
+    calib.require_signed(calib.load(f.path))

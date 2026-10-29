@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import subprocess
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
@@ -77,6 +78,10 @@ class NeedsData(Exception):
     """The step needs a recording that is not there: the message says exactly what to record and where."""
 
 
+class Refused(RuntimeError):
+    """The host's own gate refused the machine (host/machsel.py): the flow reports it and does not get around it."""
+
+
 def version() -> str:
     """The estimators' version: the repo's commit (+dirty) the analysis ran from."""
     try:
@@ -112,9 +117,15 @@ class CalFile:
 
     def save(self) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(_plain(self.data), indent=1, sort_keys=True))
-        tmp.replace(self.path)
+        tmp = self.path.with_name(f".{self.path.name}.{os.getpid()}.tmp")  # (host/calib.py's way: the host never reads half a file)
+        try:
+            with open(tmp, "w") as fh:
+                fh.write(json.dumps(_plain(self.data), indent=1, sort_keys=True))
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp, self.path)
+        finally:
+            tmp.unlink(missing_ok=True)
 
     def record(self, step: str, out: Outcome, mode: str) -> None:
         """Store a step's outcome: provenance, then the sections. A failed gate stores the failure and no sections."""
@@ -122,6 +133,8 @@ class CalFile:
         if out.ok:
             snapshot = copy.deepcopy(d)
             d.update({k: _plain(v) for k, v in out.sections.items()})
+            if "zero" in out.sections:
+                self._measured("zero")
             if problem := self.derive_host():
                 out.check("host/calib.py accepts the file", problem, "valid", False)
                 d.clear()
@@ -144,8 +157,10 @@ class CalFile:
                 if 0 <= leg < 6:
                     legmap[leg], sign[leg] = a + 1, int(sg)
             d["legmap"], d["sign"] = legmap, sign
+            self._measured("legmap", "sign")
         if "turns" in d.get("homing", {}):
             d["turns"] = [int(k) for k in d["homing"]["turns"]]
+            self._measured("turns")
         if not all(k in d for k in ("legmap", "sign", "turns", "zero")):
             return None
         try:
@@ -153,6 +168,15 @@ class CalFile:
         except CalibrationError as e:
             return str(e)
         return None
+
+    def _measured(self, *keys: str) -> None:
+        """Note which of host/calib.py's four fields a step measured (meta.measured). Once all four are, the operator's placeholder
+        and its `signed_off` (host/calib.py: they described values that are gone) leave the file: it stands on its measurements."""
+        meta = self.data.setdefault("meta", {})
+        meta["measured"] = sorted({*meta.get("measured", []), *keys})
+        if {"legmap", "sign", "turns", "zero"} <= set(meta["measured"]):
+            meta.pop("placeholder", None)
+            meta.pop("signed_off", None)
 
     def status(self, step: str) -> str:
         """todo | done | failed | stale."""
