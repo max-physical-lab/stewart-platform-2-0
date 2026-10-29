@@ -54,9 +54,11 @@ static void drain_events(int k) {
 static int lose_queued(int k) {
     hbus *b = &g_can[k];
     drain_events(k); /* the ones that did leave first */
+    fw_frame lost[TXQ];
     int n = b->txq_n;
-    for (int i = 0; i < n; i++) hal_core_tx_lost(k, &b->txq[i]);
-    b->txq_n = 0;
+    for (int i = 0; i < n; i++) lost[i] = b->txq[i];
+    b->txq_n = 0; /* (before the report: a frame the core sends again is queued into the now empty record) */
+    for (int i = 0; i < n; i++) hal_core_tx_lost(k, &lost[i]);
     return n;
 }
 
@@ -75,9 +77,9 @@ void HAL_FDCAN_ErrorStatusCallback(FDCAN_HandleTypeDef *h, uint32_t its) {
     }
     if (its & FDCAN_IT_BUS_OFF) {
         b->bus_offs++;
-        lose_queued(k); /* the controller's reset takes what was queued */
+        hal_core_bus_off(k); /* the core is quiet on this bus first: a frame it must send again waits for the recovery (fw_ctl.c) */
+        lose_queued(k);      /* the controller's reset takes what was queued */
         CLEAR_BIT(h->Instance->CCCR, FDCAN_CCCR_INIT); /* recovery starts */
-        hal_core_bus_off(k);
     }
 }
 

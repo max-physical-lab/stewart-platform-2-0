@@ -36,7 +36,7 @@ Up (G474 -> PC), one STATUS every F5 timer tick (800 Hz) whether or not the PC t
                t 6 x i64 µs (each drive's last read, G474 time), q 6 x f32 (crank rad), drives 6 x u8
                (DRIVES), tgt u16, ack u16, qok u8, fault: u8 length + UTF-8 (≤ 200 bytes)
                qok: bit i set = leg i's `q` (and `t`) is a valid crank angle. After an unsafe reset (watchdog, lockup) the
-               G474 may not know the true positions: the legs it does not know are 0 here, and their q is not a pose.
+               G474 may not know the true positions: for the legs it does not know it sends NaN q and t (the C firmware, fw_status), and their q is not a pose.
                tgt: how many TARGET frames the G474 has applied (a valid frame it took into its trajectory), mod 65536.
                ack: the seq of the last POWER or CONFIG it processed (answered or refused). They are the host's proof
                that it is heard: TARGETs sent but `tgt` standing still, or a command whose `ack` never arrives, is a deaf
