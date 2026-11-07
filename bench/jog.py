@@ -23,12 +23,21 @@ MODES = {0: "CR_OPEN", 1: "CR_CLOSE", 2: "CR_vFOC", 3: "SR_OPEN", 4: "SR_CLOSE",
 
 
 class Rig:
+    """Two coordinate frames (servo42d-model §5): F5 targets are in the drive's internal frame, 0x31 reads another;
+    clearing lag (F3 0->1, a target never reached) shifts one against the other, unreadably. So before a move the
+    frames are synced: settled (|0x39| small), 0x92 makes them equal and zeroes 0x31, and the page's own zero (`off`,
+    counts added to 0x31) absorbs the reset, so the angle shown does not jump."""
+
+    SETTLED = 200  # |0x39| (51200 / motor turn): 1.4° of motor, 0.09° of output at 16:1
+
     def __init__(self, port: str, ratio: float):
         self.br = Bridge(port)
         self.ratio = ratio
         self.lock = threading.Lock()
         self.servos: dict[int, Servo] = {}
         self.state: dict[int, dict] = {}
+        self.off: dict[int, int] = {}
+        self.synced: dict[int, bool] = {}
         self.rpm = 160  # 馬達 RPM（輸出 = ÷ ratio）
         self.log: list[str] = []
 
@@ -50,6 +59,8 @@ class Rig:
                     found[cid] = s
             self.servos = found
             self.state = {cid: {} for cid in found}
+            self.off = {cid: self.off.get(cid, 0) for cid in found}
+            self.synced = {cid: False for cid in found}
             for cid, s in found.items():
                 mode, cur = s.cfg(0x82), s.cfg(0x83)
                 self.state[cid]["mode"] = MODES.get(mode[-1], "?") if mode else None
@@ -63,10 +74,39 @@ class Rig:
                     p, en = s.pos(), s.enabled()
                     st = self.state[cid]
                     st["axis"] = p
-                    st["deg"] = None if p is None else self.deg(p)
+                    st["deg"] = None if p is None else self.deg(p + self.off[cid])
                     st["enabled"] = en
+                    st["synced"] = self.synced[cid]
                     st["ok"] = p is not None
             time.sleep(0.1)
+
+    def sync(self, cid: int, s: Servo) -> str | None:
+        """Make the motion frame equal to the reading frame here; None, or why not."""
+        v, e = s.rpm(), s.err()  # 0x39 alone is small while a speed-limited F5 is still moving: 0x92 is refused then
+        if v is None or abs(v) > 2:  # after F7 it reads ±1 for seconds while creeping 0.01°/s of output; 0x92 has the last word
+            return f"ID{cid} still moving ({v} RPM): wait, or Stop"
+        if e is None or abs(e) > self.SETTLED:
+            return f"ID{cid} not settled (0x39 = {e}): press Enable to clear the lag"
+        p = s.pos()
+        r = s.send(0x92)
+        if p is None or not r or r[1] != 1:
+            return f"ID{cid} sync failed (0x31 {p}, 0x92 {r and r.hex()})"
+        self.off[cid] += p
+        self.synced[cid] = True
+        return None
+
+    def clear_lag(self, cid: int, s: Servo):
+        """F3 0 -> 1: the drive's target becomes where it is (it holds here); the frames drift apart, so unsynced."""
+        s.send(0xF3, 0)
+        time.sleep(0.05)
+        s.send(0xF3, 1)
+        time.sleep(0.15)
+        self.synced[cid] = False
+
+    def brake(self, s: Servo):
+        """F7: brakes in ~0.1 s and stays enabled. Sent unpaced (T): this drive never answers it (2026-11-07, G474
+        bridge, moving or at rest), and a Q would hold the bus 150 ms for nothing."""
+        s.br.send(s.id, s.frame(0xF7), "F7", expect=False)
 
     def act(self, cid: int, op: str, arg: float | None) -> str:
         s = self.servos.get(cid)
@@ -74,44 +114,51 @@ class Rig:
             return f"ID{cid} not found"
         with self.lock:
             if op == "enable":
-                s.send(0xF3, 1)
-            elif op == "release":
+                self.clear_lag(cid, s)
+                return self.sync(cid, s) or f"ID{cid} enabled, holding here"
+            if op == "release":
                 s.send(0xF3, 0)
-            elif op == "zero":
-                r = s.send(0x92)
-                return f"ID{cid} zero {'ok' if r and r[1] == 1 else 'failed'}"
+                self.synced[cid] = False
+            elif op == "zero":  # the page's zero: no drive command
+                p = s.pos()
+                if p is None:
+                    return f"ID{cid} no position reply"
+                self.off[cid] = -p
+                return f"ID{cid} zero here"
             elif op == "stop":
-                r = s.send(0xF7)
-                return f"ID{cid} stop {'ok' if r and r[1] == 1 else 'no reply'}"
+                self.brake(s)
+                self.synced[cid] = False
+                time.sleep(0.2)
+                return f"ID{cid} stop sent, {s.rpm()} RPM"
             elif op == "vfoc":
                 s.set_mode(5)
                 self.state[cid]["mode"] = MODES[5]
             elif op == "current":  # 0x83 without saving: back to the flash value at the next power-up
                 ma = max(0, min(int(arg or 0), 3000))
-                p = s.pos()  # an F5 target the weak current never reached would be chased the moment it rises: hold here first
-                if p is None:
-                    return f"ID{cid} no position reply"
-                s.f5(p, self.rpm, 0)
+                self.clear_lag(cid, s)  # a target the weak current never reached would be chased the moment it rises
                 s.set_current(ma)
                 self.state[cid]["ma"] = ma
-                return f"ID{cid} current {ma} mA (not saved)"
+                return f"ID{cid} current {ma} mA (not saved), holding here"
             elif op in ("goto", "jog"):
                 if arg is None:
                     return "no angle"
+                if not self.synced[cid] and (why := self.sync(cid, s)):
+                    return why
                 p = s.pos()
                 if p is None:
                     return f"ID{cid} no position reply"
-                target = self.axis(arg) if op == "goto" else p + self.axis(arg)
-                s.f5(target, self.rpm, 0)
-                return f"ID{cid} → {self.deg(target):.2f}°"
+                user = self.axis(arg) if op == "goto" else p + self.off[cid] + self.axis(arg)
+                s.f5(user - self.off[cid], self.rpm, 0)
+                return f"ID{cid} → {self.deg(user):.2f}°"
             else:
                 return f"unknown op {op}"
         return f"ID{cid} {op}"
 
     def stop_all(self) -> str:
         with self.lock:
-            for s in self.servos.values():
-                s.send(0xF7)
+            for cid, s in self.servos.items():
+                self.brake(s)
+                self.synced[cid] = False
         return "STOP all"
 
     def snapshot(self) -> dict:
