@@ -67,6 +67,7 @@ class Rig:
             for cid, s in found.items():
                 mode, cur = s.cfg(0x82), s.cfg(0x83)
                 self.state[cid]["mode"] = MODES.get(mode[-1], "?") if mode else None
+                self.state[cid]["max_rpm"] = MODE_MAX_RPM.get(mode[-1], 3000) if mode else 3000
                 self.state[cid]["ma"] = int.from_bytes(cur[-2:], "big") if cur else None
         self.say(f"scan: {sorted(found) or 'no drive answered'}")
 
@@ -136,6 +137,7 @@ class Rig:
             elif op == "vfoc":
                 s.set_mode(5)
                 self.state[cid]["mode"] = MODES[5]
+                self.state[cid]["max_rpm"] = MODE_MAX_RPM[5]
             elif op == "current":  # 0x83 without saving: back to the flash value at the next power-up
                 ma = max(0, min(int(arg or 0), 3000))
                 self.clear_lag(cid, s)  # a target the weak current never reached would be chased the moment it rises
@@ -207,8 +209,11 @@ def handler(rig: Rig):
             elif op == "stop_all":
                 msg = rig.stop_all()
             elif op == "rpm":
-                rig.rpm = max(1, min(int(req.get("arg", 160)), 1500))
-                msg = f"speed {rig.rpm} motor RPM = {rig.rpm / rig.ratio:.1f} output RPM"
+                # no cap of ours: the drive's own limit for its working mode (0x82; manual 02: OPEN 400, CLOSE 1500, vFOC 3000)
+                hw = min((m.get("max_rpm", 3000) for m in rig.state.values()), default=3000)
+                want = int(req.get("arg", 160))
+                rig.rpm = max(1, min(want, hw))
+                msg = f"speed {rig.rpm} motor RPM = {rig.rpm / rig.ratio:.1f} output RPM" + (f" (drive limit {hw}, asked {want})" if want > hw else "")
             else:
                 arg = req.get("arg")
                 try:
