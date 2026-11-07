@@ -22,6 +22,8 @@
   .deg small { font-size: 18px; color: var(--dim); font-weight: 400; }
   .row { display: grid; gap: 6px; }
   .go { grid-template-columns: 1fr auto; }
+  .hint { min-height: 17px; margin-top: -6px; }
+  form { margin: 0; }
   .jog { grid-template-columns: repeat(6, 1fr); }
   .ctl { grid-template-columns: repeat(4, 1fr); }
   .cur { grid-template-columns: auto 1fr auto; align-items: center; }
@@ -46,7 +48,7 @@
     <button id="scan">Scan</button>
     <button class="stop" id="stopall" title="Esc">STOP ALL</button>
   </header>
-  <div class="bar"><label class="dim">speed <input id="rpm" type="text" inputmode="numeric" autocomplete="off"> motor RPM <span id="outrpm"></span></label><span id="msg"></span></div>
+  <div class="bar"><form id="speed" class="dim" autocomplete="off">speed <input id="rpm" type="text"> motor RPM <span id="outrpm"></span></form><span id="msg"></span></div>
   <div class="dim" id="imu"></div>
   <div id="motors"></div>
 </main>
@@ -74,20 +76,18 @@ function build(id, cur) {
   el.innerHTML = `
     <div class="top"><b>ID ${id}</b><span class="on en-on" hidden>enabled</span><span class="off en-off" hidden>released</span><span class="dim mode"></span><span class="warn sync" hidden title="Next move will first wait for standstill and re-sync the drive's coordinate frames">unsynced</span></div>
     <div class="deg"><span class="v">—</span><small>°</small></div>
-    <div class="row go"><input class="t" type="text" value="0" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="target angle"><button class="pri go-b">Go to °</button></div>
+    <form class="row go" autocomplete="off"><input class="t" name="t" type="text" placeholder="target °, e.g. -45.5" aria-label="target angle"><button class="pri" type="submit">Go to °</button></form><div class="dim hint"></div>
     <div class="row jog">${JOGS.map((d) => `<button data-j="${d}">${d > 0 ? '+' : ''}${d}</button>`).join('')}</div>
     <div class="row ctl"><button data-op="zero">Zero here</button><button data-op="enable">Enable</button><button data-op="release">Release</button><button class="stop" data-op="stop">Stop</button></div>
-    <div class="row cur"><span class="dim">current</span><input class="ma" type="text" inputmode="numeric" autocomplete="off" value="${cur ?? ''}" placeholder="mA" aria-label="current mA"><button class="cur-b">Set mA</button></div>`;
+    <form class="row cur" autocomplete="off"><span class="dim">current</span><input class="ma" name="ma" type="text" value="${cur ?? ''}" placeholder="mA" aria-label="current mA"><button type="submit">Set mA</button></form>`;
   const q = (s) => el.querySelector(s);
-  const go = () => post({ id, op: 'goto', arg: num(q('.t')) });
-  q('.go-b').onclick = go;
-  q('.t').onkeydown = (e) => e.key === 'Enter' && go();
+  // plain forms: Enter / the button submit natively; no key handlers, no focus tricks on the fields
+  const hint = () => { const n = num(q('.t')); q('.hint').textContent = Number.isFinite(n) ? `will go to ${n.toFixed(2)}°` : 'not a number'; };
+  q('.t').addEventListener('input', hint);
+  q('.go').onsubmit = (e) => { e.preventDefault(); const n = num(q('.t')); if (Number.isFinite(n)) post({ id, op: 'goto', arg: n }); else say('target is not a number', true); };
   el.querySelectorAll('[data-j]').forEach((b) => (b.onclick = () => post({ id, op: 'jog', arg: +b.dataset.j })));
   el.querySelectorAll('[data-op]').forEach((b) => (b.onclick = () => post({ id, op: b.dataset.op })));
-  const setma = () => post({ id, op: 'current', arg: num(q('.ma')) });
-  q('.cur-b').onclick = setma;
-  q('.ma').onkeydown = (e) => e.key === 'Enter' && setma();
-  el.querySelectorAll('input').forEach((i) => (i.onfocus = () => i.select()));
+  q('.cur').onsubmit = (e) => { e.preventDefault(); const n = num(q('.ma')); if (Number.isFinite(n)) post({ id, op: 'current', arg: n }); else say('current is not a number', true); };
   $('motors').append(el);
   return { el, v: q('.v'), on: q('.en-on'), off: q('.en-off'), mode: q('.mode'), sync: q('.sync') };
 }
@@ -123,11 +123,9 @@ function render(s) {
 
 $('stopall').onclick = () => post({ op: 'stop_all' });
 $('scan').onclick = () => post({ op: 'scan' });
-const setrpm = () => post({ op: 'rpm', arg: num($('rpm')) });
-$('rpm').onchange = setrpm;
-$('rpm').onfocus = () => $('rpm').select();
-$('rpm').onkeydown = (e) => e.key === 'Enter' && setrpm();
-document.addEventListener('keydown', (e) => e.key === 'Escape' && post({ op: 'stop_all' }));
+$('speed').onsubmit = (e) => { e.preventDefault(); const n = num($('rpm')); if (Number.isFinite(n)) post({ op: 'rpm', arg: n }); else say('speed is not a number', true); };
+$('rpm').onchange = () => $('speed').requestSubmit();
+document.addEventListener('keydown', (e) => e.key === 'Escape' && !e.isComposing && post({ op: 'stop_all' }));
 
 let first = true, busy = false;
 async function tick() {
