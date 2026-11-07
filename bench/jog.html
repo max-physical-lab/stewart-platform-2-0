@@ -46,12 +46,14 @@
     <button id="scan">Scan</button>
     <button class="stop" id="stopall" title="Esc">STOP ALL</button>
   </header>
-  <div class="bar"><label class="dim">speed <input id="rpm" type="number" min="1" max="1500"> motor RPM <span id="outrpm"></span></label><span id="msg"></span></div>
+  <div class="bar"><label class="dim">speed <input id="rpm" type="text" inputmode="numeric" autocomplete="off"> motor RPM <span id="outrpm"></span></label><span id="msg"></span></div>
   <div class="dim" id="imu"></div>
   <div id="motors"></div>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
+// text inputs, not type=number: an IME (Chinese, full-width) or a locale made number fields refuse '-' and '.'; NFKC folds full-width digits and signs
+const num = (el) => parseFloat(el.value.normalize('NFKC').replace(/[−–—]/g, '-').replace(',', '.'));
 const JOGS = [-10, -1, -0.1, 0.1, 1, 10];
 const cards = {};   // id -> {el refs}; built once, only text is updated afterwards (inputs are never written)
 let ratio = 16;
@@ -72,19 +74,20 @@ function build(id, cur) {
   el.innerHTML = `
     <div class="top"><b>ID ${id}</b><span class="en"></span><span class="dim mode"></span><span class="dim sync"></span></div>
     <div class="deg"><span class="v">—</span><small>°</small></div>
-    <div class="row go"><input class="t" type="number" step="0.1" value="0" inputmode="decimal" aria-label="target angle"><button class="pri go-b">Go to °</button></div>
+    <div class="row go"><input class="t" type="text" value="0" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="target angle"><button class="pri go-b">Go to °</button></div>
     <div class="row jog">${JOGS.map((d) => `<button data-j="${d}">${d > 0 ? '+' : ''}${d}</button>`).join('')}</div>
     <div class="row ctl"><button data-op="zero">Zero here</button><button data-op="enable">Enable</button><button data-op="release">Release</button><button class="stop" data-op="stop">Stop</button></div>
-    <div class="row cur"><span class="dim">current</span><input class="ma" type="number" min="0" max="3000" step="100" value="${cur ?? ''}" placeholder="mA" aria-label="current mA"><button class="cur-b">Set mA</button></div>`;
+    <div class="row cur"><span class="dim">current</span><input class="ma" type="text" inputmode="numeric" autocomplete="off" value="${cur ?? ''}" placeholder="mA" aria-label="current mA"><button class="cur-b">Set mA</button></div>`;
   const q = (s) => el.querySelector(s);
-  const go = () => post({ id, op: 'goto', arg: +q('.t').value });
+  const go = () => post({ id, op: 'goto', arg: num(q('.t')) });
   q('.go-b').onclick = go;
   q('.t').onkeydown = (e) => e.key === 'Enter' && go();
   el.querySelectorAll('[data-j]').forEach((b) => (b.onclick = () => post({ id, op: 'jog', arg: +b.dataset.j })));
   el.querySelectorAll('[data-op]').forEach((b) => (b.onclick = () => post({ id, op: b.dataset.op })));
-  const setma = () => post({ id, op: 'current', arg: +q('.ma').value });
+  const setma = () => post({ id, op: 'current', arg: num(q('.ma')) });
   q('.cur-b').onclick = setma;
   q('.ma').onkeydown = (e) => e.key === 'Enter' && setma();
+  el.querySelectorAll('input').forEach((i) => (i.onfocus = () => i.select()));
   $('motors').append(el);
   return { el, v: q('.v'), en: q('.en'), mode: q('.mode'), sync: q('.sync') };
 }
@@ -112,8 +115,9 @@ function render(s) {
 
 $('stopall').onclick = () => post({ op: 'stop_all' });
 $('scan').onclick = () => post({ op: 'scan' });
-const setrpm = () => post({ op: 'rpm', arg: +$('rpm').value });
+const setrpm = () => post({ op: 'rpm', arg: num($('rpm')) });
 $('rpm').onchange = setrpm;
+$('rpm').onfocus = () => $('rpm').select();
 $('rpm').onkeydown = (e) => e.key === 'Enter' && setrpm();
 document.addEventListener('keydown', (e) => e.key === 'Escape' && post({ op: 'stop_all' }));
 
