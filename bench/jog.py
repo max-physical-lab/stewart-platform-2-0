@@ -60,7 +60,9 @@ class Rig:
                     found[cid] = s
             self.servos = found
             self.state = {cid: {} for cid in found}
-            self.off = {cid: self.off.get(cid, 0) for cid in found}
+            # the page's zero lives in this process only, and 0x31 counts from the drive's last 0x92 / power-up: a first scan
+            # makes where the shaft is the 0 (a rescan keeps the zero already set)
+            self.off = {cid: self.off[cid] if cid in self.off else -(s.pos() or 0) for cid, s in found.items()}
             self.synced = {cid: False for cid in found}
             for cid, s in found.items():
                 mode, cur = s.cfg(0x82), s.cfg(0x83)
