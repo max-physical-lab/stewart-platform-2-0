@@ -36,8 +36,9 @@ static void gpio_af(GPIO_TypeDef *port, uint16_t pin, uint32_t af) {
 
 void HAL_FDCAN_MspInit(FDCAN_HandleTypeDef *h) {
     __HAL_RCC_FDCAN_CLK_ENABLE();
-    __HAL_RCC_GPIOA_CLK_ENABLE();
+    __HAL_RCC_GPIOA_CLK_ENABLE(); /* every port board.h may put a FDCAN on */
     __HAL_RCC_GPIOB_CLK_ENABLE();
+    __HAL_RCC_GPIOD_CLK_ENABLE();
     for (int k = 0; k < CAN_N; k++) {
         if (h->Instance != PINS[k].inst) continue;
         gpio_af(PINS[k].rx_port, PINS[k].rx_pin, PINS[k].af);

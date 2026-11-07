@@ -71,6 +71,7 @@ static void bit_timing(void) {
     fw_bittime t;
     CHECK(fw_bittime_choose(40000000, 500000, 0.8, &t) && t.presc == 4 && t.seg1 == 15 && t.seg2 == 4 && t.sjw == 4 && t.tq == 20);
     CHECK(fw_bittime_choose(24000000, 500000, 0.8, &t) && t.presc == 2 && t.seg1 == 18 && t.seg2 == 5 && t.tq == 24);
+    CHECK(fw_bittime_choose(8000000, 500000, 0.8, &t) && t.presc == 1 && t.seg1 == 12 && t.seg2 == 3 && t.sjw == 3 && t.tq == 16); /* the DRG ST-10: 81.25 % */
     CHECK(fw_bittime_choose(170000000, 500000, 0.8, &t) && t.presc == 17 && t.tq == 20); /* the PLL would do, too */
     CHECK(!fw_bittime_choose(25000001, 500000, 0.8, &t));
 }

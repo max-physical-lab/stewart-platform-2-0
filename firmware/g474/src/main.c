@@ -87,7 +87,7 @@ void hal_core_usb_rx(const uint8_t *p, size_t n) {
 
 /* ---- start-up ---- */
 static void led_init(void) {
-    __HAL_RCC_GPIOA_CLK_ENABLE();
+    BOARD_LED_CLK_ENABLE();
     GPIO_InitTypeDef g = {0};
     g.Pin = BOARD_LED_PIN;
     g.Mode = GPIO_MODE_OUTPUT_PP;
@@ -104,6 +104,7 @@ static void watchdog_init(void) {
 }
 
 int main(void) {
+    SCB->VTOR = FLASH_BASE; /* the ROM's DFU "leave" jumps here with the system memory still mapped at 0 */
     HAL_Init();
     hal_clock_init();
     fw_reset reset = hal_reset_cause();

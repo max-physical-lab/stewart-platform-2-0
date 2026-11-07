@@ -89,7 +89,7 @@ STM32G474 ──┼ FDCAN2 ─ VP230* ─┬─ ID3 (leg_2) [120Ω]   ← 210°
 | 項 | 設定 | 理由 |
 |---|---|---|
 | 格式 | Classic CAN（`FDCAN_FRAME_CLASSIC`）、標準 ID、無 BRS | 42D 只有 classic |
-| 位元時序 | 時鐘取自 **HSE**（晶振）。tq = 10 MHz、20 tq：Seg1 15、Seg2 4、**SJW 4** → 取樣點 80%。韌體不寫死：`core/fw_bittime.c` 依 `board.h` 的 `HSE_VALUE` 選「位元率精確、取樣點最近 80%、tq 數最多」的組合（10 MHz → 上列；Nucleo 的 24 MHz → presc 2、24 tq、取樣點 79.2%；170 MHz 系統時鐘 → presc 17 同上列）；選不到精確組合就停機（不猜） | 與 bench 的 ESP32 `TWAI_TIMING_CONFIG_500KBITS` 相同（已驗證）。容差 ≈ 0.78%，而馬達時脈已偏 +0.35% → **不可用 HSI**（±1%） |
+| 位元時序 | 時鐘取自 **HSE**（晶振）。tq = 10 MHz、20 tq：Seg1 15、Seg2 4、**SJW 4** → 取樣點 80%。韌體不寫死：`core/fw_bittime.c` 依 `board.h` 的 `HSE_VALUE` 選「位元率精確、取樣點最近 80%、tq 數最多」的組合（10 MHz → 上列；DRG ST-10 的 8 MHz → presc 1、16 tq、取樣點 81.25%；Nucleo 的 24 MHz → presc 2、24 tq、取樣點 79.2%；170 MHz 系統時鐘 → presc 17 同上列）；選不到精確組合就停機（不猜） | 與 bench 的 ESP32 `TWAI_TIMING_CONFIG_500KBITS` 相同（已驗證）。容差 ≈ 0.78%，而馬達時脈已偏 +0.35% → **不可用 HSI**（±1%） |
 | 濾波 | 標準 ID 範圍 1–6（`FDCAN_FILTER_RANGE`）→ FIFO0；其他與遠端幀拒收。哪個 ID 在這條匯流排由核心依 CONFIG 判（不在的計數、每 256 筆說一次） | 回覆以 ID 對應馬達；範圍濾波讓 CONFIG 改位址免重配硬體 |
 | RX | FIFO0 新訊息中斷，在 ISR 內立刻取出（只有 3 格） | 依 C2，每條最多同時 2 個回覆在路上，不會溢位；ISR 被長時間擋住就會溢位 |
 | TX | **FIFO 模式**（`FDCAN_TX_FIFO_OPERATION`），硬體 FIFO 每條同時最多 1 幀；順序與時刻由派送 ISR 決定（截止時間優先、回覆窗淨空、會遲到就跳過：[g474-delivery](g474-delivery.md) §4.3）；TX 完成中斷讀 TIM2 記每幀結束、TX event FIFO 記 SOF（g474-delivery §3、§4.2） | Queue 模式會依 ID 重排；硬體排隊會讓幀晚到別的 tick |
@@ -149,13 +149,23 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 
 ## 7. 接線檢查（上電前）
 
+**板子：DRG ST-10 STM32G474VET6 V1.1**（Makerbase／GenBotter，8 MHz 晶振，USB-C 直連 PA11/PA12，無原理圖；`board.h` 是唯一真相）。排針絲印 → VP230：
+
+| 匯流排 | TX → VP230 D | RX ← VP230 R | 馬達 |
+|---|---|---|---|
+| FDCAN1 | D1（PD1） | D0（PD0） | ID1、ID2 |
+| FDCAN2 | B6（PB6） | B5（PB5） | ID3、ID4 |
+| FDCAN3 | B4（PB4） | B3（PB3） | ID5、ID6 |
+
+FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出），PA11/PA12 是 USB。VP230 VCC 接板子 3V3。console USART2 在 A2（TX）/A3（RX），要外接 USB-UART。LED1＝PC0（出廠示範程式反組譯得出，也引到排針 C0）。燒錄走 USB DFU、不動跳線（J3 常駐 BT0–GND）：`sh firmware/g474/flash.sh <firmware.bin>` 對執行中的 bridge 送 `U` 進 ROM DFU、寫入後自動跑起來（實測 6.4 s；`main` 開頭設 `SCB->VTOR`，因 DFU leave 是直接跳入、系統記憶體仍映射在 0）；板上沒有可回應 `U` 的韌體時才用 J3 跳 BT0–3V3＋RST。**簡易 bring-up 韌體** `pio run -d firmware/g474 -e bridge`（`bridge/`）：與 ESP32 `firmware/can-bridge` 同協議的 CAN↔USB 透明橋，每幀送上所有未 bus-off 的匯流排，`bench/bridge.py` 與 bench 工具直接用；點動頁 `uv run python -m bench.jog`（`bench/jog.py`）；出廠韌體備份在 oscar `~/files/firmware-backups/drg-st10-g474-factory.bin`。
+
 - 斷電量每條匯流排 CANH–CANL ≈ **60 Ω**（兩顆 42D 各 120 Ω）。量到約 40 Ω 表示 VP230 的 120R 還在。bench 的單顆接法（VP230 + 一顆 42D）本來就是 60 Ω，所以那組模組不必拆。
 - VP230 的 Rs 接 GND（高速）；3.3 V 供電，與 G474 共地；馬達 24 V 的地也要跟控制器共地（非隔離）。
 - CANH/CANL 用絞線，GND 隨線走（1.0 的經驗：20 cm 杜邦線在 500k 沒問題，A6）。
 
 ## 8. 韌體實作（`firmware/g474/`）與 bench 清單
 
-**結構**：`core/` 是純 C（無 HAL）：[`host/firmware.py`](../../host/firmware.py) 的 C 移植（播放、tick 擬合、EDF 派送、讀取、開機、電源、匯流排錯誤）＋ `fw_wire`（[`host/wire.py`](../../host/wire.py) 的格式）＋ `fw_app`（USB 位元組 ↔ 核心）；`src/` 是 ST HAL 的接線（FDCAN×3、TIM2/TIM3、USB CDC、USART2、IWDG），全部 ISR 同一個 NVIC 優先級（核心不需鎖）；**板子相關的東西全在 `include/board.h`**（現為 NUCLEO-G474RE 佔位）。
+**結構**：`core/` 是純 C（無 HAL）：[`host/firmware.py`](../../host/firmware.py) 的 C 移植（播放、tick 擬合、EDF 派送、讀取、開機、電源、匯流排錯誤）＋ `fw_wire`（[`host/wire.py`](../../host/wire.py) 的格式）＋ `fw_app`（USB 位元組 ↔ 核心）；`src/` 是 ST HAL 的接線（FDCAN×3、TIM2/TIM3、USB CDC、USART2、IWDG），全部 ISR 同一個 NVIC 優先級（核心不需鎖）；**板子相關的東西全在 `include/board.h`**（DRG ST-10 STM32G474VET6，§7）。
 
 | 指令 | 作用 |
 |---|---|

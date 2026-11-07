@@ -1,0 +1,93 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motor jog</title>
+<style>
+  body { font: 15px system-ui, sans-serif; margin: 16px; background: #f6f6f4; color: #222; }
+  h1 { font-size: 18px; margin: 0 0 12px; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 12px; }
+  .card.dead { opacity: .5; }
+  .deg { font: 600 32px ui-monospace, monospace; margin: 4px 0; }
+  .meta { color: #666; font-size: 13px; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  button { font: inherit; padding: 6px 10px; border: 1px solid #bbb; border-radius: 6px; background: #fafafa; cursor: pointer; }
+  button:hover { background: #eee; }
+  input { font: inherit; width: 80px; padding: 5px; }
+  .stop { background: #c62828; color: #fff; border-color: #a11; font-weight: 600; }
+  .on { color: #2e7d32; font-weight: 600; } .off { color: #888; }
+  #log { font: 12px ui-monospace, monospace; color: #555; white-space: pre; margin-top: 12px; }
+</style>
+<h1>Motor jog <span class="meta" id="ratio"></span></h1>
+<div class="bar">
+  <button class="stop" onclick="post({op:'stop_all'})">STOP ALL (F7)</button>
+  <button onclick="post({op:'scan'})">Scan IDs 1–6</button>
+  <label>speed <input id="rpm" type="number" min="1" max="1500"> motor RPM</label>
+  <button onclick="post({op:'rpm', arg:+rpm.value})">set</button>
+  <span class="meta" id="outrpm"></span>
+</div>
+<div class="grid" id="motors"></div>
+<div id="log"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+let built = '';
+
+async function post(body) {
+  const r = await fetch('/api/cmd', { method: 'POST', body: JSON.stringify(body) });
+  return (await r.json()).msg;
+}
+
+function card(id) {
+  return `<div class="card" id="m${id}">
+    <b>ID ${id}</b> <span class="meta" id="en${id}"></span> <span class="meta" id="mode${id}"></span>
+    <div class="deg" id="deg${id}">—</div>
+    <div class="row">
+      <input id="t${id}" type="number" step="0.1" value="0"> °
+      <button onclick="post({id:${id}, op:'goto', arg:+t${id}.value})">Go</button>
+      <button onclick="post({id:${id}, op:'zero'})">Set zero here</button>
+    </div>
+    <div class="row">
+      ${[-10, -1, -0.1, 0.1, 1, 10].map((d) => `<button onclick="post({id:${id}, op:'jog', arg:${d}})">${d > 0 ? '+' : ''}${d}°</button>`).join('')}
+    </div>
+    <div class="row">
+      <button onclick="post({id:${id}, op:'enable'})">Enable</button>
+      <button onclick="post({id:${id}, op:'release'})">Release</button>
+      <button class="stop" onclick="post({id:${id}, op:'stop'})">Stop</button>
+      <button onclick="post({id:${id}, op:'vfoc'})" title="0x82 mode 5: bus control, vFOC">mode SR_vFOC</button>
+    </div>
+    <div class="row">
+      current <input id="ma${id}" type="number" min="0" max="3000" step="100"> mA
+      <button onclick="post({id:${id}, op:'current', arg:+ma${id}.value})" title="0x83, not saved to flash">set</button>
+      <span class="meta" id="maNow${id}"></span>
+    </div>
+  </div>`;
+}
+
+async function tick() {
+  try {
+    const s = await (await fetch('/api/state')).json();
+    const ids = Object.keys(s.motors).join(',');
+    if (ids !== built) {
+      $('motors').innerHTML = ids ? Object.keys(s.motors).map(card).join('') : '<p class="meta">No drive answered. Check power and CAN, then Scan.</p>';
+      built = ids;
+    }
+    $('ratio').textContent = `output shaft, ${s.ratio}:1`;
+    if (document.activeElement !== $('rpm')) $('rpm').value = s.rpm;
+    $('outrpm').textContent = `= ${(s.rpm / s.ratio).toFixed(1)} output RPM`;
+    for (const [id, m] of Object.entries(s.motors)) {
+      $(`m${id}`).classList.toggle('dead', !m.ok);
+      $(`deg${id}`).textContent = m.deg == null ? 'no reply' : `${m.deg.toFixed(2)}°`;
+      $(`en${id}`).innerHTML = m.enabled === 1 ? '<span class="on">enabled</span>' : m.enabled === 0 ? '<span class="off">released</span>' : '';
+      $(`mode${id}`).textContent = m.mode || '';
+      $(`maNow${id}`).textContent = m.ma == null ? '' : `now ${m.ma} mA`;
+      if (document.activeElement !== $(`ma${id}`) && !$(`ma${id}`).value && m.ma != null) $(`ma${id}`).value = m.ma;
+    }
+    $('log').textContent = s.log.slice().reverse().join('\n');
+  } catch (e) {
+    $('log').textContent = 'server not answering';
+  }
+}
+setInterval(tick, 200);
+tick();
+</script>

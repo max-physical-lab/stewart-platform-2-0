@@ -1,0 +1,30 @@
+/* The bridge's hardware side (bridge_hw.c) for its protocol side (bridge.c). Everything runs in the main loop but
+ * hal_core_usb_rx (the USB interrupt). */
+#ifndef BRIDGE_H
+#define BRIDGE_H
+#include <stdbool.h>
+#include <stdint.h>
+
+typedef struct {
+    uint16_t id;
+    uint8_t n, d[8];
+} frame;
+
+#define N_BUS 3 /* board.h's BOARD_CAN_LIST */
+
+uint64_t now_us(void); /* TIM2 at 1 MHz, extended to 64 bits */
+void hw_init(void);    /* clocks, TIM2, the LED, the three FDCANs, USB */
+void led_toggle(void);
+
+int usb_getc(void); /* the next byte from the PC, or -1 */
+void out(const char *fmt, ...) __attribute__((format(printf, 1, 2))); /* a line to the PC */
+void hex(char *s, const uint8_t *d, uint8_t n);
+void u64s(char *s, uint64_t v); /* decimal */
+
+bool transmit(const frame *f); /* on every bus not in bus-off; false: none was up (an E line said so) */
+bool can_rx(int bus, frame *f);
+void can_watch(void); /* aborts a frame stuck in a TX FIFO */
+void can_status(void); /* the S lines */
+void can_recover(void); /* bus-off: leave INIT */
+void enter_dfu(void);   /* the ROM's USB DFU (flashing without the BOOT0 jumper); does not return */
+#endif

@@ -18,6 +18,15 @@
         "exec uv run python tools/clouddash/server.py ${PORT:-8720}"
       ],
       "port": 8720
+    },
+    {
+      "name": "jog",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "exec uv run python -m bench.jog --http ${PORT:-8740}"
+      ],
+      "port": 8740
     }
   ]
 }
