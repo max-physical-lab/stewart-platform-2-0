@@ -26,5 +26,7 @@ bool can_rx(int bus, frame *f);
 void can_watch(void); /* aborts a frame stuck in a TX FIFO */
 void can_status(void); /* the S lines */
 void can_recover(void); /* bus-off: leave INIT */
+void imu_init(void);    /* imu.c: I2C3 + the MPU-9255 */
+void imu_poll(void);    /* once per main-loop pass: a sample every 10 ms (M line) */
 void enter_dfu(void);   /* the ROM's USB DFU (flashing without the BOOT0 jumper); does not return */
 #endif

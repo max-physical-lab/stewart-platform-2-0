@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import glob
 import json
+import math
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -161,8 +162,17 @@ class Rig:
                 self.synced[cid] = False
         return "STOP all"
 
+    def imu(self) -> dict | None:
+        """Tilt from the accelerometer (+-4 g, 8192/g) and rates (+-500 dps, 65.5/dps), sensor frame; None until it speaks."""
+        m = self.br.imu
+        if m is None or time.monotonic() - self.br.imu_seen > 0.5:
+            return None
+        _, ax, ay, az, gx, gy, gz = m
+        return {"roll": math.degrees(math.atan2(ay, az)), "pitch": math.degrees(math.atan2(-ax, math.hypot(ay, az))),
+                "g": math.sqrt(ax * ax + ay * ay + az * az) / 8192.0, "rate": [gx / 65.5, gy / 65.5, gz / 65.5]}
+
     def snapshot(self) -> dict:
-        return {"ratio": self.ratio, "rpm": self.rpm, "motors": self.state, "log": self.log,
+        return {"imu": self.imu(), "ratio": self.ratio, "rpm": self.rpm, "motors": self.state, "log": self.log,
                 "max_rpm": {MODES[m]: v for m, v in MODE_MAX_RPM.items()}}
 
 

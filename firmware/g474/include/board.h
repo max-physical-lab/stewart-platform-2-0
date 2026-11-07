@@ -36,6 +36,14 @@
 #define BOARD_LED_PIN GPIO_PIN_0
 #define BOARD_LED_CLK_ENABLE() __HAL_RCC_GPIOC_CLK_ENABLE()
 
+/* ---- the IMU (GY-9255 = MPU-9255 on I2C3, header C8 SCL / C9 SDA, 3V3; the module has its own pull-ups, AD0 low = 0x68) ---- */
+#define BOARD_IMU_I2C I2C3
+#define BOARD_IMU_PORT GPIOC
+#define BOARD_IMU_SCL GPIO_PIN_8  /* PC8 AF8 */
+#define BOARD_IMU_SDA GPIO_PIN_9  /* PC9 AF8 */
+#define BOARD_IMU_AF GPIO_AF8_I2C3
+#define BOARD_IMU_TIMING 0x30A0A7FBU /* 400 kHz from the 170 MHz PCLK1 (CubeMX value for the G4 at 170 MHz) */
+
 /* ---- supervision ---- */
 #define BOARD_IWDG_MS 50U         /* a reset if the timer ISR and the main loop do not both run for this long (drives stop on their own 0x98) */
 #define BOARD_TX_STUCK_S 0.020    /* a CAN frame still in the TX FIFO after this long is cancelled (controller-g474 §4) */

@@ -19,6 +19,7 @@ class Capture:
     sends: list[tuple[int, str, str]] = field(default_factory=list)    # (t_us, hex, label)
     timeouts: list[int] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    imu: list[tuple[int, int, int, int, int, int, int]] = field(default_factory=list)  # (t_us, ax, ay, az, gx, gy, gz) raw
 
 
 class Bridge:
@@ -32,6 +33,9 @@ class Bridge:
         self._recent: deque[tuple[int, int, int, bytes]] = deque(maxlen=256)  # (seq, t, id, data)
         self._frame_seq = 0
         self._status: str | None = None
+        self.imu: tuple[int, ...] | None = None  # the latest M line of a G474 bridge with an IMU: (t_us, ax..gz raw counts)
+        self.imu_who: str | None = None
+        self.imu_seen = 0.0
         self.cap: Capture | None = None
         self.last_k_us = 0
         self._alive = True
@@ -89,6 +93,13 @@ class Bridge:
                 cap.timeouts.append(int(rest[0]))
         elif tag == "S":
             self._status = line
+        elif tag == "M" and len(rest) == 7:  # G474 bridge IMU: M <t_us> ax ay az gx gy gz
+            self.imu = tuple(int(x) for x in rest)
+            self.imu_seen = time.monotonic()
+            if cap:
+                cap.imu.append(self.imu)  # type: ignore[arg-type]
+        elif tag == "I" and rest:
+            self.imu_who = rest[0]
         elif tag in ("E", "A"):  # A <alerts> <t_us>：bus error 等告警，帶板上時戳
             if cap:
                 cap.errors.append(line)

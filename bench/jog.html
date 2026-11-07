@@ -47,6 +47,7 @@
     <button class="stop" id="stopall" title="Esc">STOP ALL</button>
   </header>
   <div class="bar"><label class="dim">speed <input id="rpm" type="number" min="1" max="1500"> motor RPM <span id="outrpm"></span></label><span id="msg"></span></div>
+  <div class="dim" id="imu"></div>
   <div id="motors"></div>
 </main>
 <script>
@@ -92,6 +93,8 @@ function render(s) {
   ratio = s.ratio;
   $('ratio').textContent = `${s.ratio}:1`;
   $('outrpm').textContent = `= ${(s.rpm / s.ratio).toFixed(1)} at output`;
+  const i = s.imu;
+  $('imu').textContent = i ? `IMU  roll ${i.roll.toFixed(1)}°  pitch ${i.pitch.toFixed(1)}°  |a| ${i.g.toFixed(2)} g  rate ${i.rate.map((r) => r.toFixed(1)).join(' ')} °/s` : 'IMU: no data';
   const ids = Object.keys(s.motors);
   for (const id of Object.keys(cards)) if (!ids.includes(id)) { cards[id].el.remove(); delete cards[id]; }
   $('motors').querySelectorAll('.empty').forEach((e) => e.remove());

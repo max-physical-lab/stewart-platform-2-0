@@ -1,5 +1,5 @@
 /* G474 CAN <-> USB-CDC transparent bridge (pio env `bridge`): the ESP32 firmware/can-bridge's line protocol, so
- * bench/bridge.py and the bench tools drive it unchanged. It knows frames and timestamps, not the drives' protocol;
+ * bench/bridge.py and the bench tools drive it unchanged (plus the IMU's M/I lines, imu.c). It knows frames and timestamps, not the drives' protocol;
  * the hardware (every frame on every bus that is up) is bridge_hw.c. Time is the board's microseconds.
  *   host -> bridge: T <id> <data> | Q <id> <data> (wait for the id's reply, 150 ms) | P <id> <data> <period_us> <n> | S | R
  *                   | U (G474 only: into the ROM's USB DFU, to flash without the BOOT0 jumper)
@@ -167,11 +167,13 @@ static void read_usb(void) {
 
 int main(void) {
     hw_init();
+    imu_init();
     uint64_t blink = 0;
     for (;;) {
         read_usb();
         read_bus();
         schedule();
+        imu_poll();
         if (now_us() - blink > 250000) { /* 2 Hz: the bridge is alive */
             blink = now_us();
             led_toggle();

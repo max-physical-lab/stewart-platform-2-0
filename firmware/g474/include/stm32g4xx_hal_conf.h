@@ -14,6 +14,7 @@ extern "C" {
 #define HAL_FDCAN_MODULE_ENABLED
 #define HAL_FLASH_MODULE_ENABLED
 #define HAL_GPIO_MODULE_ENABLED
+#define HAL_I2C_MODULE_ENABLED
 #define HAL_IWDG_MODULE_ENABLED
 #define HAL_PCD_MODULE_ENABLED
 #define HAL_PWR_MODULE_ENABLED
@@ -49,6 +50,7 @@ extern "C" {
 #include "stm32g4xx_hal_exti.h"
 #include "stm32g4xx_hal_fdcan.h"
 #include "stm32g4xx_hal_flash.h"
+#include "stm32g4xx_hal_i2c.h"
 #include "stm32g4xx_hal_iwdg.h"
 #include "stm32g4xx_hal_pcd.h"
 #include "stm32g4xx_hal_pwr.h"
