@@ -36,6 +36,7 @@ class Bridge:
         self.imu: tuple[int, ...] | None = None  # the latest M line of a G474 bridge with an IMU: (t_us, ax..gz raw counts)
         self.imu_who: str | None = None
         self.imu_seen = 0.0
+        self.pwm_ack: int | None = None  # the G474 bridge's `PWM <n>%` echo of its last `f <n>` (fan duty on PC7)
         self.cap: Capture | None = None
         self.last_k_us = 0
         self._alive = True
@@ -100,6 +101,8 @@ class Bridge:
                 cap.imu.append(self.imu)  # type: ignore[arg-type]
         elif tag == "I" and rest:
             self.imu_who = rest[0]
+        elif tag == "PWM" and rest:  # G474 bridge: PWM <n>%  (echo of `f <n>`)
+            self.pwm_ack = int(rest[0].rstrip("%"))
         elif tag in ("E", "A"):  # A <alerts> <t_us>：bus error 等告警，帶板上時戳
             if cap:
                 cap.errors.append(line)
@@ -110,6 +113,10 @@ class Bridge:
         with self._cond:
             self._pending.append((data.hex(), label))
         self.ser.write(f"{'Q' if expect else 'T'} {cid:x} {data.hex()}\n".encode())
+
+    def raw(self, line: str):
+        """A text line for the G474 bridge's own commands (`f <pct>`, `g`, `o`…), not a CAN frame."""
+        self.ser.write((line + "\n").encode())
 
     def wait_sent(self, timeout: float = 0.1) -> int:
         """等所有已送出的 T 都拿到板上時間戳，回傳最後一個。"""

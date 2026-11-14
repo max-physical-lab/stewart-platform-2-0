@@ -1,74 +1,25 @@
 <!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Motor jog</title>
-<style>
-  :root { --bg: #f5f5f3; --card: #fff; --line: #dcdcd8; --ink: #1d1d1b; --dim: #777; --acc: #1a5fb4; --bad: #c0261c; --ok: #1d7a3a; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #161615; --card: #20201f; --line: #38383620; --ink: #ececea; --dim: #8d8d88; --acc: #6aa7ff; --bad: #ff6b60; --ok: #5ad17f; }
-  }
-  * { box-sizing: border-box; }
-  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; padding: 16px; background: var(--bg); color: var(--ink); }
-  main { max-width: 480px; margin: 0 auto; display: grid; gap: 12px; }
-  header { display: flex; align-items: center; gap: 8px; }
-  header h1 { font-size: 15px; font-weight: 600; margin: 0 auto 0 0; white-space: nowrap; }
-  header small, .dim { color: var(--dim); font-size: 12px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 10px; }
-  .card.dead { opacity: .45; }
-  .top { display: flex; align-items: baseline; gap: 10px; }
-  .top b { font-weight: 600; }
-  .top .dim { margin-left: auto; }
-  .deg { font: 600 40px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-  .deg small { font-size: 18px; color: var(--dim); font-weight: 400; }
-  .row { display: grid; gap: 6px; }
-  .go { grid-template-columns: 1fr auto; }
-  .hint { min-height: 17px; margin-top: -6px; }
-  form { margin: 0; }
-  .jog { grid-template-columns: repeat(6, 1fr); }
-  .ctl { grid-template-columns: repeat(4, 1fr); }
-  .cur { grid-template-columns: auto 1fr auto; align-items: center; }
-  button, input { font: inherit; color: inherit; min-height: 34px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); padding: 0 10px; }
-  input { width: 100%; min-width: 0; font-variant-numeric: tabular-nums; }
-  input:focus-visible, button:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
-  button { cursor: pointer; }
-  button:hover { border-color: var(--dim); }
-  button:active { transform: translateY(1px); }
-  button.pri { background: var(--acc); border-color: var(--acc); color: #fff; font-weight: 600; }
-  button.stop { background: var(--bad); border-color: var(--bad); color: #fff; font-weight: 600; }
-  .on { color: var(--ok); } .off { color: var(--dim); } .warn { color: var(--bad); }
-  .bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  .bar input { width: 72px; }
-  #msg { flex: 1; min-width: 140px; min-height: 20px; font-size: 13px; color: var(--dim); }
-  #msg.err { color: var(--bad); }
-  .empty { text-align: center; padding: 24px; }
-</style>
+<title>Motor control</title>
+<link rel="stylesheet" href="/ui.css">
 <main>
+  <nav>
+    <a href="/fan">風扇控制</a><a href="/imu">IMU姿態</a><a href="/motor">馬達控制</a>
+  </nav>
   <header>
     <h1>Motor jog <small id="ratio"></small></h1>
     <button id="scan">Scan</button>
     <button class="stop" id="stopall" title="Esc">STOP ALL</button>
   </header>
   <div class="bar"><form id="speed" class="dim" autocomplete="off">speed <input id="rpm" type="text"> motor RPM <span id="outrpm"></span></form><span id="msg"></span></div>
-  <div class="dim" id="imu"></div>
   <div id="motors"></div>
 </main>
+<script src="/ui.js"></script>
 <script>
-const $ = (id) => document.getElementById(id);
-// text inputs, not type=number: an IME (Chinese, full-width) or a locale made number fields refuse '-' and '.'; NFKC folds full-width digits and signs
-const num = (el) => parseFloat(el.value.normalize('NFKC').replace(/[−–—]/g, '-').replace(',', '.'));
 const JOGS = [-10, -1, -0.1, 0.1, 1, 10];
 const cards = {};   // id -> {el refs}; built once, only text is updated afterwards (inputs are never written)
 let ratio = 16;
-
-async function post(body) {
-  try {
-    const r = await fetch('/api/cmd', { method: 'POST', body: JSON.stringify(body) });
-    const { msg } = await r.json();
-    say(msg);
-    return msg;
-  } catch { say('server not answering', true); }
-}
-function say(t, err) { const m = $('msg'); m.textContent = t; m.className = err || /fail|not |still|no /.test(t) ? 'err' : ''; }
 
 function build(id, cur) {
   const el = document.createElement('section');
@@ -92,19 +43,10 @@ function build(id, cur) {
   return { el, v: q('.v'), on: q('.en-on'), off: q('.en-off'), mode: q('.mode'), sync: q('.sync') };
 }
 
-// write only what changed, and nothing while an IME is composing: DOM churn beside a focused field can cancel a composition
-const set = (el, t) => { if (el.textContent !== t) el.textContent = t; };
-let composing = false;
-addEventListener('compositionstart', () => (composing = true), true);
-addEventListener('compositionend', () => (composing = false), true);
-
 function render(s) {
-  if (composing) return;
   ratio = s.ratio;
   set($('ratio'), `${s.ratio}:1`);
   set($('outrpm'), `= ${(s.rpm / s.ratio).toFixed(1)} at output`);
-  const i = s.imu;
-  set($('imu'), i ? `IMU  roll ${i.roll.toFixed(1)}°  pitch ${i.pitch.toFixed(1)}°  |a| ${i.g.toFixed(2)} g  rate ${i.rate.map((r) => r.toFixed(1)).join(' ')} °/s` : 'IMU: no data');
   const ids = Object.keys(s.motors);
   for (const id of Object.keys(cards)) if (!ids.includes(id)) { cards[id].el.remove(); delete cards[id]; }
   $('motors').querySelectorAll('.empty').forEach((e) => e.remove());
@@ -121,23 +63,14 @@ function render(s) {
   }
 }
 
+let first = true;
 $('stopall').onclick = () => post({ op: 'stop_all' });
 $('scan').onclick = () => post({ op: 'scan' });
 $('speed').onsubmit = (e) => { e.preventDefault(); const n = num($('rpm')); if (Number.isFinite(n)) post({ op: 'rpm', arg: n }); else say('speed is not a number', true); };
 $('rpm').onchange = () => $('speed').requestSubmit();
 document.addEventListener('keydown', (e) => e.key === 'Escape' && !e.isComposing && post({ op: 'stop_all' }));
-
-let first = true, busy = false;
-async function tick() {
-  if (busy) return;
-  busy = true;
-  try {
-    const s = await (await fetch('/api/state')).json();
-    if (first) { $('rpm').value = s.rpm; first = false; }
-    render(s);
-  } catch { say('server not answering', true); }
-  busy = false;
-}
-setInterval(tick, 250);
-tick();
+poll((s) => {
+  if (first) { $('rpm').value = s.rpm; first = false; }
+  render(s);
+});
 </script>

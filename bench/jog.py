@@ -1,8 +1,9 @@
-"""極簡馬達點動頁：讀角度、指定角度、點動、歸零、致能／釋放、急停。走 CAN 橋（G474 bridge 或 ESP32 can-bridge）。
+"""bench 三頁控制台（同一個 server，`--http 8740`）：/fan 風扇 PWM、/imu 姿態、/motor 馬達點動。
+走 CAN 橋（G474 bridge 或 ESP32 can-bridge）；風扇與 IMU 只有 G474 bridge 有。
 
     uv run python -m bench.jog [--port /dev/cu.usbmodemXXX] [--http 8740] [--ratio 16]
 
-角度一律是減速後的輸出軸（馬達 0x31 軸 ÷ ratio）。位置指令用 F5 acc=0：只有 acc=0 時實際轉速才被 speed 限住
+馬達角度一律是減速後的輸出軸（馬達 0x31 軸 ÷ ratio）。位置指令用 F5 acc=0：只有 acc=0 時實際轉速才被 speed 限住
 （servo42d/05 實測：acc>0 落後時追趕可到 5000 RPM）。bench 工具，不是 host/ 的控制路徑。
 """
 from __future__ import annotations
@@ -19,7 +20,10 @@ from pathlib import Path
 from .bridge import Bridge
 from .servo import AXIS_PER_REV, MODE_MAX_RPM, Servo
 
-PAGE = Path(__file__).with_name("jog.html")
+BENCH = Path(__file__).parent
+ROUTES = {"/": "motor.html", "/motor": "motor.html", "/fan": "fan.html", "/imu": "imu.html",
+          "/ui.css": "ui.css", "/ui.js": "ui.js"}
+TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript"}
 MODES = {0: "CR_OPEN", 1: "CR_CLOSE", 2: "CR_vFOC", 3: "SR_OPEN", 4: "SR_CLOSE", 5: "SR_vFOC"}
 
 
@@ -41,6 +45,8 @@ class Rig:
         self.synced: dict[int, bool] = {}
         self.rpm = 160  # 馬達 RPM（輸出 = ÷ ratio）
         self.log: list[str] = []
+        self.fan_pct: int | None = None  # the duty the bridge echoed for its last `f`
+        self.tare: tuple[float, float] = (0.0, 0.0)  # the IMU page's zero (roll, pitch), this process only
 
     def say(self, msg: str):
         self.log = (self.log + [time.strftime("%H:%M:%S ") + msg])[-12:]
@@ -167,17 +173,44 @@ class Rig:
         return "STOP all"
 
     def imu(self) -> dict | None:
-        """Tilt from the accelerometer (+-4 g, 8192/g) and rates (+-500 dps, 65.5/dps), sensor frame; None until it speaks."""
+        """Tilt from the accelerometer (+-4 g, 8192/g) and rates (+-500 dps, 65.5/dps), sensor frame, minus the zero;
+        None until it speaks."""
         m = self.br.imu
         if m is None or time.monotonic() - self.br.imu_seen > 0.5:
             return None
         _, ax, ay, az, gx, gy, gz = m
-        return {"roll": math.degrees(math.atan2(ay, az)), "pitch": math.degrees(math.atan2(-ax, math.hypot(ay, az))),
+        roll, pitch = math.degrees(math.atan2(ay, az)), math.degrees(math.atan2(-ax, math.hypot(ay, az)))
+        return {"roll": roll - self.tare[0], "pitch": pitch - self.tare[1],
                 "g": math.sqrt(ax * ax + ay * ay + az * az) / 8192.0, "rate": [gx / 65.5, gy / 65.5, gz / 65.5]}
 
+    def imu_tare(self, op: str) -> str:
+        if op == "imu_reset":
+            self.tare = (0.0, 0.0)
+            return "IMU zero cleared"
+        m = self.imu()
+        if m is None:
+            return "IMU not answering: nothing to zero"
+        self.tare = (self.tare[0] + m["roll"], self.tare[1] + m["pitch"])
+        return "IMU zeroed here"
+
+    def fan(self, pct: int) -> str:
+        """`f <pct>` to the bridge: the fan's PWM duty on PC7 (the MOSFET inverts it, the gate gets 100-pct).
+        The bridge echoes `PWM <pct>%`; no echo means it did not take the line."""
+        pct = max(0, min(100, pct))
+        with self.lock:
+            self.br.pwm_ack = None
+            self.br.raw(f"f {pct}")
+            end = time.monotonic() + 0.5
+            while self.br.pwm_ack != pct and time.monotonic() < end:
+                time.sleep(0.01)
+        if self.br.pwm_ack != pct:
+            return "fan: no echo from the bridge (G474 bridge with the fan line?)"
+        self.fan_pct = pct
+        return f"fan {pct}% (gate {100 - pct}%, MOSFET inverts)"
+
     def snapshot(self) -> dict:
-        return {"imu": self.imu(), "ratio": self.ratio, "rpm": self.rpm, "motors": self.state, "log": self.log,
-                "max_rpm": {MODES[m]: v for m, v in MODE_MAX_RPM.items()}}
+        return {"imu": self.imu(), "fan": self.fan_pct, "ratio": self.ratio, "rpm": self.rpm, "motors": self.state,
+                "log": self.log, "max_rpm": {MODES[m]: v for m, v in MODE_MAX_RPM.items()}}
 
 
 def handler(rig: Rig):
@@ -193,8 +226,9 @@ def handler(rig: Rig):
             self.wfile.write(body)
 
         def do_GET(self):
-            if self.path == "/":
-                self.reply(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+            name = ROUTES.get(self.path)
+            if name:
+                self.reply(200, (BENCH / name).read_bytes(), TYPES[Path(name).suffix])
             elif self.path == "/api/state":
                 self.reply(200, json.dumps(rig.snapshot()).encode(), "application/json")
             else:
@@ -206,6 +240,10 @@ def handler(rig: Rig):
             if op == "scan":
                 rig.scan()
                 msg = "scanned"
+            elif op == "fan":
+                msg = rig.fan(int(float(req.get("arg", 0))))
+            elif op in ("imu_zero", "imu_reset"):
+                msg = rig.imu_tare(op)
             elif op == "stop_all":
                 msg = rig.stop_all()
             elif op == "rpm":
