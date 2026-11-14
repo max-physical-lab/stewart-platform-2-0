@@ -12,6 +12,7 @@ from pathlib import Path
 from .bridge import Bridge
 
 AXIS_PER_REV = 0x4000
+F5_MAX_SPEED = 3000  # highest F5 speed value documented by the drive; no unlimited value is defined
 MODE_MAX_RPM = {3: 400, 4: 1500, 5: 3000}
 # 0x00 可讀回的設定碼（實測 2026-10-17 全部有回覆）
 CONFIG_CODES = [0x82, 0x83, 0x9B, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8A, 0x8B,
@@ -53,6 +54,14 @@ class Servo:
             if r:
                 return r[1]
         return None
+
+    def sample(self, code: int, cancelled):
+        """One response and its bridge-clock observation time, or None."""
+        return self.br.stream_query(self.id, self.frame(code), code, cancelled)
+
+    def try_f5(self, axis: int, rpm: int, acc: int) -> bool:
+        data = self.frame(0xF5, rpm >> 8, rpm & 0xFF, acc, *i24(axis))
+        return self.br.try_stream(self.id, data, "F5")
 
     # ---------- reads ----------
     def pos(self) -> int | None:

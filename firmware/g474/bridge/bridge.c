@@ -2,7 +2,7 @@
  * bench/bridge.py and the bench tools drive it unchanged (plus the IMU's M/I lines, imu.c). It knows frames and timestamps, not the drives' protocol;
  * the hardware (every frame on every bus that is up) is bridge_hw.c. Time is the board's microseconds.
  *   host -> bridge: T <id> <data> | Q <id> <data> (wait for the id's reply, 150 ms) | P <id> <data> <period_us> <n> | S | R
- *                   | U (G474 only: into the ROM's USB DFU, to flash without the BOOT0 jumper)
+ *                   | A/B/W/Z/Y (G474: board-timed F5 stream, stream.c) | U (G474 only: into the ROM's USB DFU, to flash without the BOOT0 jumper)
  *                   | G (pin scan, 300 ms: G <pin> activity|low lines, then G done)
  *   bridge -> host: F <id> <data> <t_us> | K <t_us> <data> | X <t_us> <n> | D | S <state> <tec> <rec> 0 0 0 0 b<bus> | E <msg>
  * No watchdog and no core: a bench tool (the controller firmware is src/main.c). */
@@ -50,6 +50,7 @@ static void expect_reply(uint16_t id, uint64_t t) {
 
 static void schedule(void) {
     uint64_t t = now_us();
+    if (stream_hold(t)) return;
     if (outstanding) {
         if (t - wait_since < EXPIRE_US) return;
         char ts[21];
@@ -155,13 +156,18 @@ static void handle(char *line) {
     case 'x': fan_response(atoi(line + 1)); break;
     case 'd': fan_pullcheck(); break;
     case 'o': pin_pullup_search(); break;
+    case 'a': stream_arm(line + 1); break;
+    case 'b': stream_push(line + 1); break;
+    case 'z': stream_stop(); break;
+    case 'y': stream_report(); break;
+    case 'w': stream_go(); break;
     case 'u': enter_dfu(); break;
     default: out("E unknown\n");
     }
 }
 
 static void read_usb(void) {
-    static char buf[80];
+    static char buf[160];
     static size_t n;
     int c;
     while ((c = usb_getc()) >= 0) {
@@ -182,6 +188,7 @@ int main(void) {
         read_usb();
         read_bus();
         schedule();
+        stream_service();
         imu_poll();
         if (now_us() - blink > 250000) { /* 2 Hz: the bridge is alive */
             blink = now_us();

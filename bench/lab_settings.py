@@ -1,0 +1,36 @@
+"""Operator settings of the single-motor lab: F5 command rate, read rate, reference lead (the measured golden values are the defaults)."""
+import math
+
+COMMAND_HZ, READ_HZ, LEAD_MS = 500.0, 400.0, 3.5
+FRAME_BUDGET_HZ = 1005  # the drive serves one own-id frame per 0.995 ms tick: F5 + reads share it (bench.limits, 2026-11-14)
+
+
+def _number(value, what):
+    try:
+        x = float(value)
+    except (TypeError, ValueError):
+        return None, f"invalid {what}: not a number"
+    return (x, "") if math.isfinite(x) else (None, f"invalid {what}: not a finite number")
+
+
+WIRE_HZ = 4167  # 500 kbit/s: one 8-byte frame is 240 us on the wire
+
+
+def apply(rig, what: str, value) -> str:
+    x, why = _number(value, {"command_hz": "command rate (Hz)", "read_hz": "read rate (Hz)", "lead_ms": "lead (ms)"}[what])
+    if x is None:
+        return why
+    if what != "lead_ms" and x <= 0:
+        return f"invalid {what}: must be positive"
+    with rig.osc.guard:
+        if rig.osc.active:
+            return "stop oscillation before changing this setting"
+        setattr(rig, {"command_hz": "command_hz", "read_hz": "read_hz", "lead_ms": "lead_s"}[what], x / 1e3 if what == "lead_ms" else x)
+    warn = []
+    if rig.command_hz + rig.read_hz > FRAME_BUDGET_HZ:
+        warn.append(f"F5 {rig.command_hz:g} + reads {rig.read_hz:g} exceed the drive's ~{FRAME_BUDGET_HZ} frames/s: reads will starve")
+    if rig.command_hz > WIRE_HZ:
+        warn.append(f"command rate exceeds the wire's {WIRE_HZ} frames/s: the bus saturates")
+    if what == "lead_ms" and (x < 0 or x > 20):
+        warn.append("lead outside the measured 0–20 ms range")
+    return (f"continuous command rate {x:g} Hz" if what == "command_hz" else f"{what} = {x:g}") + "".join(f" · warning: {w}" for w in warn)

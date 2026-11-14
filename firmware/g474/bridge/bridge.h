@@ -22,6 +22,14 @@ void hex(char *s, const uint8_t *d, uint8_t n);
 void u64s(char *s, uint64_t v); /* decimal */
 
 bool transmit(const frame *f); /* on every bus not in bus-off; false: none was up (an E line said so) */
+bool transmit_marked(const frame *f);        /* transmit, with a TX event (SOF timestamp) for each copy */
+bool can_tx_event(int bus, uint16_t *ts);   /* next SOF timestamp of a marked frame (2 us ticks, 16 bits), or false */
+uint32_t can_tx_failures(void);
+void can_abort_all(void);
+uint32_t can_ecr(int bus);
+void can_retransmit(bool on); /* off: a frame that errors is dropped, not repeated (the stream's F5s) */
+void stream_service(void);    /* main loop: gives the FDCANs their retransmission back once the stream is over */
+bool stream_active(void);
 bool can_rx(int bus, frame *f);
 void can_watch(void); /* aborts a frame stuck in a TX FIFO */
 void can_status(void); /* the S lines */
@@ -36,5 +44,11 @@ void imu_scan(void);          /* 'i': which I2C addresses answer on the IMU bus 
 void fan_response(int pin_no); /* 'x6' / 'x7': hold a fan line low 4 s, release, count PC6 changes */
 void fan_pullcheck(void);     /* 'd': pull-down / pull-up read of PC6 and PC7 (the fan's own pull-ups) */
 void pin_pullup_search(void); /* 'p': unused pins that read high with our pull-down (a pull-up on the far side) */
+void stream_arm(const char *p);  /* stream.c: the board-timed F5 stream (A/B/G/Z/Y lines) */
+void stream_push(const char *p);
+void stream_go(void);
+void stream_stop(void);
+void stream_report(void);
+bool stream_hold(uint64_t now); /* true: a host frame must wait (a stream tick is too close) */
 void enter_dfu(void);   /* the ROM's USB DFU (flashing without the BOOT0 jumper); does not return */
 #endif

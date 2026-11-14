@@ -7,9 +7,12 @@ from __future__ import annotations
 import threading
 import time
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import serial
+
+from .bridge_stream import StreamMixin
 
 
 @dataclass
@@ -20,15 +23,27 @@ class Capture:
     timeouts: list[int] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     imu: list[tuple[int, int, int, int, int, int, int]] = field(default_factory=list)  # (t_us, ax, ay, az, gx, gy, gz) raw
+    sink: Callable[[dict], bool] | None = field(default=None, repr=False)
+    f5_count: int = 0
+    f5_first_us: int | None = None
+    f5_last_us: int | None = None
+
+    def emit(self, event: dict):
+        if self.sink is not None:
+            self.sink(event)
 
 
-class Bridge:
+class Bridge(StreamMixin):
     def __init__(self, port: str):
-        self.ser = serial.Serial(port, 115200, timeout=0.05)
+        # Same cooperative OS lock as the formal real-machine transport. Other programs must also request it.
+        self.ser = serial.Serial(port, 115200, timeout=0.05, write_timeout=0.25, exclusive=True)
         time.sleep(0.3)
         self.ser.reset_input_buffer()
         self._lock = threading.Lock()
         self._cond = threading.Condition(self._lock)
+        self._write_lock = threading.RLock()
+        self._stream_query_lock = threading.Lock()
+        self._stream_querying = False
         self._pending: list[tuple[str, str]] = []   # 等 K 的 (hex, label)，FIFO
         self._recent: deque[tuple[int, int, int, bytes]] = deque(maxlen=256)  # (seq, t, id, data)
         self._frame_seq = 0
@@ -38,8 +53,11 @@ class Bridge:
         self.imu_who: str | None = None
         self.imu_seen = 0.0
         self.pwm_ack: int | None = None  # the G474 bridge's `PWM <n>%` echo of its last `f <n>` (fan duty on PC7)
+        self.stream_rx: dict[str, list[str]] = {}  # the board-timed stream's replies (AS/B/W/Z/Y/Y2/YH), latest line each
         self.cap: Capture | None = None
         self.last_k_us = 0
+        self.error: str | None = None
+        self.tainted = False  # a timed-out query may still produce an unidentifiable late reply
         self._alive = True
         self._thread = threading.Thread(target=self._reader, daemon=True)
         self._thread.start()
@@ -54,14 +72,27 @@ class Bridge:
         buf = b""
         while self._alive:
             # read(n) 會等滿 n bytes 或逾時 → 行會被成批延遲 50 ms；只讀已到的
-            chunk = self.ser.read(max(1, self.ser.in_waiting))
+            try:
+                chunk = self.ser.read(max(1, self.ser.in_waiting))
+            except (OSError, serial.SerialException) as exc:
+                with self._cond:
+                    self.error = f"serial read failed: {exc}"
+                    self._alive = False
+                    self._cond.notify_all()
+                return
             if not chunk:
                 continue
             buf += chunk
             *lines, buf = buf.split(b"\n")
             with self._cond:
-                for raw in lines:
-                    self._handle(raw.decode(errors="replace").strip())
+                try:
+                    for raw in lines:
+                        self._handle(raw.decode(errors="replace").strip())
+                except (ValueError, IndexError) as exc:
+                    self.error = f"invalid bridge line: {exc}"
+                    self._alive = False
+                    self._cond.notify_all()
+                    return
                 self._cond.notify_all()
 
     def _handle(self, line: str):
@@ -69,6 +100,14 @@ class Bridge:
             return
         tag, *rest = line.split()
         cap = self.cap
+        if cap:
+            event = {"kind": "bridge_line", "host_receive_monotonic_ns": time.monotonic_ns(), "line": line}
+            # F/X and numerical K carry the G474 clock. K is enqueue, not a CAN transmission timestamp.
+            if tag == "F" and rest and rest[-1].isdigit():
+                event["board_us"] = int(rest[-1])
+            elif tag in ("K", "X") and rest and rest[0].isdigit():
+                event["board_us"] = int(rest[0])
+            cap.emit(event)
         if tag == "F":
             cid, hx, t = int(rest[0], 16), rest[1] if len(rest) > 2 else "", int(rest[-1])
             self._frame_seq += 1
@@ -90,6 +129,11 @@ class Bridge:
                     cap.errors += [f"dropped {h} {lb}" for h, lb in dropped]
             if cap:
                 cap.sends.append((t, hx, label))
+                if label == "F5":
+                    cap.f5_count += 1
+                    if cap.f5_first_us is None:
+                        cap.f5_first_us = t
+                    cap.f5_last_us = t
         elif tag == "X":
             if cap:
                 cap.timeouts.append(int(rest[0]))
@@ -105,6 +149,10 @@ class Bridge:
             self.imu_who = rest[0]
         elif tag == "PWM" and rest:  # G474 bridge: PWM <n>%  (echo of `f <n>`)
             self.pwm_ack = int(rest[0].rstrip("%"))
+        elif tag == "YW" and len(rest) == 8:  # YW b<bus> n sum(hi lo) sum2(hi lo) min max: SOF-to-SOF intervals, 2 us ticks
+            self.stream_rx["YW" + rest[0]] = rest[1:]
+        elif tag in ("AS", "B", "W", "Z", "Y", "Y2", "YH", "YE"):  # G474 bridge stream.c replies
+            self.stream_rx[tag] = rest
         elif tag in ("E", "A"):  # A <alerts> <t_us>：bus error 等告警，帶板上時戳
             if cap:
                 cap.errors.append(line)
@@ -112,19 +160,55 @@ class Bridge:
     # ---------- commands ----------
     def send(self, cid: int, data: bytes, label: str = "", expect: bool = False):
         """expect=True → 韌體 Q：送出後等該 id 回覆才放行下一幀（會回覆的指令一律如此，避免同 ID 撞幀）。"""
-        with self._cond:
-            self._pending.append((data.hex(), label))
-        self.ser.write(f"{'Q' if expect else 'T'} {cid:x} {data.hex()}\n".encode())
+        with self._write_lock:
+            with self._cond:
+                self._pending.append((data.hex(), label))
+                if self.cap:
+                    self.cap.emit({"kind": "host_submit", "host_monotonic_ns": time.monotonic_ns(), "id": cid,
+                                   "data": data.hex(), "label": label, "expect_reply": expect})
+            self.ser.write(f"{'Q' if expect else 'T'} {cid:x} {data.hex()}\n".encode())
 
     def raw(self, line: str):
         """A text line for the G474 bridge's own commands (`f <pct>`, `g`, `o`…), not a CAN frame."""
-        self.ser.write((line + "\n").encode())
+        with self._write_lock:
+            self.ser.write((line + "\n").encode())
+
+    def try_stream(self, cid: int, data: bytes, label: str) -> bool:
+        """A latest target is skipped, not queued, while a read or earlier host submission is outstanding."""
+        with self._write_lock:
+            with self._cond:
+                if self.error or self._stream_querying or self._pending:
+                    return False
+            self.send(cid, data, label, expect=False)
+            return True
+
+    def stream_query(self, cid: int, data: bytes, code: int, cancelled: threading.Event):
+        """One read at a time; do not queue targets behind a pending bridge reply."""
+        with self._stream_query_lock:
+            with self._write_lock, self._cond:
+                self._stream_querying = True
+            try:
+                deadline = time.monotonic() + 0.05
+                with self._cond:
+                    while self._pending and not cancelled.is_set() and not self.error and time.monotonic() < deadline:
+                        self._cond.wait(0.005)
+                    if self._pending or cancelled.is_set() or self.error:
+                        return None
+                # The bridge gives an unanswered Q 150 ms before it drains; do not start another read earlier.
+                reply = self.query(cid, data, code, timeout=0.16, label=f"sample:{code:02x}")
+                if reply is None:
+                    self.tainted = True
+                return reply
+            finally:
+                with self._cond:
+                    self._stream_querying = False
+                    self._cond.notify_all()
 
     def wait_sent(self, timeout: float = 0.1) -> int:
         """等所有已送出的 T 都拿到板上時間戳，回傳最後一個。"""
-        end = time.time() + timeout
+        end = time.monotonic() + timeout
         with self._cond:
-            while self._pending and time.time() < end:
+            while self._pending and time.monotonic() < end:
                 self._cond.wait(0.01)
             return self.last_k_us
 
@@ -135,14 +219,32 @@ class Bridge:
         with self._cond:
             seq0 = self._frame_seq
         self.send(cid, data, label or f"q{code:02x}", expect=True)
-        end = time.time() + timeout
+        end = time.monotonic() + timeout
         with self._cond:
-            while time.time() < end:
+            while time.monotonic() < end:
+                if self.error:
+                    raise ConnectionError(self.error)
                 for seq, t, fid, fd in self._recent:
                     if seq > seq0 and fid == cid and fd[:1] == bytes([code]):
                         return t, fd
                 self._cond.wait(0.005)
         return None
+
+    def frame_seq(self) -> int:
+        with self._cond:
+            return self._frame_seq
+
+    def frames_since(self, seq: int, cid: int, code: int, timeout: float = 0.02) -> tuple[list[tuple[int, bytes]], int]:
+        """Replies (board time, data) with first byte `code` from `cid` that arrived after frame number `seq`; waits up to `timeout`."""
+        end = time.monotonic() + timeout
+        with self._cond:
+            while True:
+                if self.error:
+                    raise ConnectionError(self.error)
+                got = [(t, fd) for s, t, fid, fd in self._recent if s > seq and fid == cid and fd[:1] == bytes([code])]
+                if got or time.monotonic() >= end:
+                    return got, self._frame_seq
+                self._cond.wait(max(0.0, end - time.monotonic()))
 
     def poll(self, cid: int, data: bytes, period_us: int, n: int):
         self.ser.write(f"P {cid:x} {data.hex()} {period_us} {n}\n".encode())
@@ -155,9 +257,9 @@ class Bridge:
         with self._cond:
             self._status = None
         self.ser.write(b"S\n")
-        end = time.time() + timeout
+        end = time.monotonic() + timeout
         with self._cond:
-            while self._status is None and time.time() < end:
+            while self._status is None and time.monotonic() < end:
                 self._cond.wait(0.01)
             return self._status
 
@@ -170,9 +272,11 @@ class Bridge:
         with self._cond:
             return list(self._s_lines)
 
-    def capture(self) -> Capture:
+    def capture(self, sink: Callable[[dict], bool] | None = None) -> Capture:
         with self._cond:
-            self.cap = Capture()
+            if self.cap is not None:
+                raise RuntimeError("capture already active")
+            self.cap = Capture(sink=sink)
             return self.cap
 
     def end_capture(self) -> Capture:

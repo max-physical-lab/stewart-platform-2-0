@@ -12,15 +12,21 @@
 
 static FDCAN_HandleTypeDef can[N_BUS];
 static uint64_t tx_since[N_BUS];
+static volatile uint32_t tx_fail[N_BUS];
+static volatile bool tx_mark; /* the frame being queued asks for a TX event (its start-of-frame time): the stream's F5s */
 
 /* ---- time ---- */
 uint64_t now_us(void) {
     static uint32_t last;
     static uint64_t hi;
+    uint32_t pm = __get_PRIMASK();
+    __disable_irq(); /* the stream interrupt (transmit -> can_tx) calls this too: a torn update would add a bogus 2^32 us */
     uint32_t c = TIM2->CNT;
     if (c < last) hi += 1ULL << 32;
     last = c;
-    return hi | c;
+    uint64_t t = hi | c;
+    __set_PRIMASK(pm);
+    return t;
 }
 
 /* ---- USB: bytes in from the USB interrupt, lines out from the main loop ---- */
@@ -50,9 +56,10 @@ void out(const char *fmt, ...) {
     int n = vsnprintf(s, sizeof s, fmt, a);
     va_end(a);
     if (n <= 0) return;
+    uint32_t pm = __get_PRIMASK();
     __disable_irq(); /* usb_cdc.c's ring is also touched by the transfer-done interrupt */
     hal_usb_write(NULL, (const uint8_t *)s, (size_t)n < sizeof s ? (size_t)n : sizeof s - 1, false);
-    __enable_irq();
+    __set_PRIMASK(pm);
 }
 
 void hex(char *s, const uint8_t *d, uint8_t n) {
@@ -102,6 +109,8 @@ static void can_init(void) {
         h->Init.TxFifoQueueMode = FDCAN_TX_FIFO_OPERATION;
         if (HAL_FDCAN_Init(h) != HAL_OK) for (;;) {}
         HAL_FDCAN_ConfigGlobalFilter(h, FDCAN_ACCEPT_IN_RX_FIFO0, FDCAN_REJECT, FDCAN_REJECT_REMOTE, FDCAN_REJECT_REMOTE);
+        HAL_FDCAN_ConfigTimestampCounter(h, FDCAN_TIMESTAMP_PRESC_1); /* one tick per nominal bit time (2 us at 500 kbit/s) */
+        HAL_FDCAN_EnableTimestampCounter(h, FDCAN_TIMESTAMP_INTERNAL);
         HAL_FDCAN_Start(h);
     }
 }
@@ -135,20 +144,62 @@ static void can_tx(int k, const frame *f) {
     hdr.ErrorStateIndicator = FDCAN_ESI_ACTIVE;
     hdr.BitRateSwitch = FDCAN_BRS_OFF;
     hdr.FDFormat = FDCAN_CLASSIC_CAN;
-    hdr.TxEventFifoControl = FDCAN_NO_TX_EVENTS;
-    if (HAL_FDCAN_AddMessageToTxFifoQ(&can[k], &hdr, (uint8_t *)f->d) != HAL_OK) out("E tx b%d\n", k + 1);
+    hdr.TxEventFifoControl = tx_mark ? FDCAN_STORE_TX_EVENTS : FDCAN_NO_TX_EVENTS;
+    if (HAL_FDCAN_AddMessageToTxFifoQ(&can[k], &hdr, (uint8_t *)f->d) != HAL_OK) tx_fail[k]++; /* reported by can_watch: no I/O here (also runs in the stream interrupt) */
     else if (!tx_since[k]) tx_since[k] = now_us();
 }
 
-bool transmit(const frame *f) {
+bool transmit(const frame *f) { /* main loop and the stream interrupt both come here: the FIFO writes are one critical section */
     bool any = false;
+    uint32_t pm = __get_PRIMASK();
+    __disable_irq();
     for (int k = 0; k < N_BUS; k++) {
         if (can[k].Instance->CCCR & FDCAN_CCCR_INIT) continue; /* bus-off (nothing on it, or a fault): R brings it back */
         can_tx(k, f);
         any = true;
     }
-    if (!any) out("E all buses off\n");
+    __set_PRIMASK(pm);
+    if (!any && __get_IPSR() == 0) out("E all buses off\n"); /* not from the interrupt */
     return any;
+}
+
+bool transmit_marked(const frame *f) {
+    tx_mark = true;
+    bool ok = transmit(f);
+    tx_mark = false;
+    return ok;
+}
+
+uint32_t can_tx_failures(void) { /* frames the FDCAN FIFOs refused (full) so far, all buses */
+    uint32_t n = 0;
+    for (int k = 0; k < N_BUS; k++) n += tx_fail[k];
+    return n;
+}
+
+void can_retransmit(bool on) { /* CCCR.DAR is only writable in init mode: the bus is left for ~22 us (11 recessive bits to rejoin) */
+    for (int k = 0; k < N_BUS; k++) {
+        FDCAN_GlobalTypeDef *c = can[k].Instance;
+        if (c->CCCR & FDCAN_CCCR_INIT) continue; /* bus-off: leave it to R */
+        SET_BIT(c->CCCR, FDCAN_CCCR_INIT);
+        for (uint32_t i = 0; i < 100000U && !(c->CCCR & FDCAN_CCCR_INIT); i++) {}
+        SET_BIT(c->CCCR, FDCAN_CCCR_CCE);
+        if (on) CLEAR_BIT(c->CCCR, FDCAN_CCCR_DAR);
+        else SET_BIT(c->CCCR, FDCAN_CCCR_DAR);
+        CLEAR_BIT(c->CCCR, FDCAN_CCCR_INIT);
+    }
+}
+
+uint32_t can_ecr(int k) { return can[k].Instance->ECR; } /* TEC in bits 0-7, REC in 8-14 */
+
+void can_abort_all(void) { /* a frame nobody acknowledges: give every FIFO up */
+    for (int k = 0; k < N_BUS; k++) HAL_FDCAN_AbortTxRequest(&can[k], FDCAN_TX_BUFFER0 | FDCAN_TX_BUFFER1 | FDCAN_TX_BUFFER2);
+}
+
+bool can_tx_event(int k, uint16_t *ts) { /* the oldest marked frame's start-of-frame timestamp on bus k, if one has left */
+    FDCAN_TxEventFifoTypeDef ev;
+    if (HAL_FDCAN_GetTxEvent(&can[k], &ev) != HAL_OK) return false;
+    *ts = (uint16_t)ev.TxTimestamp;
+    return true;
 }
 
 void u64s(char *s, uint64_t v) { /* newlib-nano's printf has no %llu */
@@ -169,7 +220,16 @@ bool can_rx(int k, frame *f) {
 }
 
 void can_watch(void) {
+    static uint32_t reported[N_BUS];
     for (int k = 0; k < N_BUS; k++) {
+        if (stream_active()) { /* the stream's interrupt owns the TX FIFO (it counts what does not leave); this loop is too slow to judge it */
+            tx_since[k] = 0;
+            continue;
+        }
+        if (tx_fail[k] != reported[k]) {
+            reported[k] = tx_fail[k];
+            out("E tx b%d\n", k + 1);
+        }
         if (HAL_FDCAN_GetTxFifoFreeLevel(&can[k]) == 3) tx_since[k] = 0;
         else if (tx_since[k] && now_us() - tx_since[k] > STUCK_US) { /* nobody acks it: give it up */
             HAL_FDCAN_AbortTxRequest(&can[k], FDCAN_TX_BUFFER0 | FDCAN_TX_BUFFER1 | FDCAN_TX_BUFFER2);
@@ -183,7 +243,8 @@ void can_status(void) {
     for (int k = 0; k < N_BUS; k++) {
         uint32_t psr = can[k].Instance->PSR, ecr = can[k].Instance->ECR;
         const char *st = (psr & FDCAN_PSR_BO) ? "BUS_OFF" : (can[k].Instance->CCCR & FDCAN_CCCR_INIT) ? "STOPPED" : "RUNNING";
-        out("S %s %lu %lu 0 0 0 0 b%d\n", st, (unsigned long)(ecr & FDCAN_ECR_TEC), (unsigned long)((ecr & FDCAN_ECR_REC) >> FDCAN_ECR_REC_Pos), k + 1);
+        out("S %s %lu %lu %d 0 0 0 b%d\n", st, (unsigned long)(ecr & FDCAN_ECR_TEC), (unsigned long)((ecr & FDCAN_ECR_REC) >> FDCAN_ECR_REC_Pos),
+            !!(can[k].Instance->CCCR & FDCAN_CCCR_DAR), k + 1); /* 4th field: 1 = auto-retransmission off (a stream is running) */
     }
 }
 

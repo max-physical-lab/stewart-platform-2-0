@@ -48,3 +48,35 @@ button.stop { background: var(--bad); border-color: var(--bad); color: #fff; fon
 .horizon { width: 100%; max-width: 240px; justify-self: center; aspect-ratio: 1; height: auto; }
 .meter { height: 8px; background: var(--line); border-radius: 4px; position: relative; overflow: hidden; }
 .meter i { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; background: var(--acc); }
+.motor-page { max-width: 1040px; }
+.motor-page #motors { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; }
+.command-settings { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; }
+.command-settings p { margin: 3px 0 0; }
+#command-rate-form { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#command-rate-form .field { width: 100px; }
+.oscillation, .plot-card { padding: 20px; gap: 18px; }
+.osc-heading { display: flex; justify-content: space-between; align-items: start; gap: 16px; }
+.osc-heading h2 { margin: 3px 0; font-size: 19px; }
+.osc-heading p { margin: 0; color: var(--dim); font-size: 13px; }
+.eyebrow { color: var(--acc); font-size: 10px; font-weight: 700; letter-spacing: .12em; }
+.badge { background: var(--bg); border: 1px solid var(--line); border-radius: 99px; padding: 5px 10px; color: var(--dim); white-space: nowrap; }
+.badge.running { color: var(--ok); }
+.osc-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.osc-fields label { color: var(--dim); font-size: 12px; display: grid; gap: 6px; }
+.osc-fields select { min-width: 0; min-height: 40px; padding: 0 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 7px; font: inherit; }
+.field { display: flex; align-items: center; border: 1px solid var(--line); border-radius: 7px; padding-right: 10px; }
+.field input { border: 0; min-height: 38px; } .field small { white-space: nowrap; }
+.osc-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+.osc-actions button { min-height: 38px; padding: 0 18px; }
+.osc-note { color: var(--dim); font-size: 12px; margin: 0; }
+.legend { display: flex; gap: 12px; font-size: 12px; color: var(--dim); }
+.legend span::before { content: ''; display: inline-block; width: 18px; border-top: 2px solid; margin: 0 5px 4px 0; }
+.legend .theory::before { color: #6c8cad; border-top-style: dashed; } .legend .measured::before { color: #1b9d8b; }
+.legend .drive-speed::before { color: #d38232; border-top-style: dotted; }
+.plot-grid { display: grid; gap: 14px; }.plot-grid > div { min-width: 0; }
+.run-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--line); padding: 10px 0; }
+.run-row a { margin-right: 12px; color: var(--acc); }
+.plot-label { font-weight: 600; font-size: 13px; }.plot-label small { font-weight: 400; color: var(--dim); }
+canvas { width: 100%; height: 135px; display: block; }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+@media (max-width: 680px) { .osc-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } .oscillation, .plot-card { padding: 14px; } .osc-heading { flex-wrap: wrap; } }
