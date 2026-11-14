@@ -48,6 +48,8 @@ def grid(name: str):
 def enable(rig: Rig, cid: int):
     for _ in range(6):
         t = rig.lab.begin("manual")
+        if t is None:
+            raise SystemExit("device busy")
         try:
             rig._act(cid, "enable", None, t)
         finally:
@@ -68,13 +70,15 @@ def run(rig: Rig, ids: list[int], tag: str, cfg: dict, hz=400.0, div=1, lead=3.5
     for cid in ids:
         enable(rig, cid)
         t = rig.lab.begin("manual")
+        if t is None:
+            raise SystemExit("device busy")
         try:
             rig._act(cid, "current", ma, t)  # not saved: the flash value is back at the next power-up
         finally:
             rig.lab.finish(t)
     period = round(1e6 / hz)
     total = int(cfg["duration"] * 1e6 / period) + 1
-    centers = [rig.deg(rig.servos[c].pos() + rig.off[c]) for c in ids]
+    centers = [rig.deg(rig.servos[c].require_pos() + rig.off[c]) for c in ids]
     refs = [{**cfg, "center": c, "tshift": stagger * j * 2 * math.pi / cfg["omega"] / n} for j, c in enumerate(centers)]  # stagger 1: phases spread over one period
     targets = [rig.axis(ref_at((k + j / n) * period / 1e6 + lead / 1e3, refs[j])[0]) - rig.off[ids[j]] for k in range(total) for j in range(n)]  # send order
     lookahead = max(6, min(600, int(0.15e6 / period))) * n
@@ -89,8 +93,8 @@ def run(rig: Rig, ids: list[int], tag: str, cfg: dict, hz=400.0, div=1, lead=3.5
     t0_board = br.stream_go()
     t0 = time.monotonic() + 0.003
     rows: dict[int, list] = {c: [] for c in ids}  # cid -> (board_us, counts)
-    enabled = {c: None for c in ids}
-    lost, seen, polled, stats, reason = 0, 0, 0.0, {}, "completed"
+    enabled: dict[int, bool | None] = {c: None for c in ids}
+    lost, polled, stats, reason = 0, 0.0, {}, "completed"
     try:
         while time.monotonic() - t0 < cfg["duration"] + 0.05:
             now = time.monotonic()
