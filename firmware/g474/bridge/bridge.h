@@ -31,5 +31,10 @@ void imu_poll(void);    /* once per main-loop pass: a sample every 10 ms (M line
 void pin_scan(void);    /* 'g': which unused pins change or read low (bridge_hw.c) */
 void fan_pwm(int pct);         /* the fan test: PWM on PC7, duty 0-100 % */
 uint32_t fan_tach_hz(void);   /* the fan test: rising edges on PC6 in 1 s */
+void fan_tach_hist(void);     /* the fan test: tach pin level-duration histogram over 2 s */
+void imu_scan(void);          /* 'i': which I2C addresses answer on the IMU bus */
+void fan_response(int pin_no); /* 'x6' / 'x7': hold a fan line low 4 s, release, count PC6 changes */
+void fan_pullcheck(void);     /* 'd': pull-down / pull-up read of PC6 and PC7 (the fan's own pull-ups) */
+void pin_pullup_search(void); /* 'p': unused pins that read high with our pull-down (a pull-up on the far side) */
 void enter_dfu(void);   /* the ROM's USB DFU (flashing without the BOOT0 jumper); does not return */
 #endif

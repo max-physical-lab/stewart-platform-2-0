@@ -306,7 +306,8 @@ void fan_pwm(int pct) {
     TIM3->CCR2 = (uint32_t)((FAN_ARR + 1) * pct / 100);
 }
 
-/* rising edges on the tach pin in 1 s = its frequency in Hz (the fan's FG: 2 pulses per rev, manual 05 / spec) */
+/* rising edges on the tach pin in 1 s = its frequency in Hz. A level must hold 20 us before it counts, so the ringing of
+ * an unterminated wire does not count as pulses. */
 uint32_t fan_tach_hz(void) {
     GPIO_InitTypeDef g = {0};
     __HAL_RCC_GPIOC_CLK_ENABLE();
@@ -314,12 +315,141 @@ uint32_t fan_tach_hz(void) {
     g.Mode = GPIO_MODE_INPUT;
     g.Pull = GPIO_PULLUP;
     HAL_GPIO_Init(FAN_TACH_PORT, &g);
-    uint32_t n = 0, prev = FAN_TACH_PORT->IDR & FAN_TACH_PIN;
-    uint64_t end = now_us() + 1000000ULL;
-    while (now_us() < end) {
+    uint32_t n = 0, stable = FAN_TACH_PORT->IDR & FAN_TACH_PIN, cur = stable;
+    uint64_t end = now_us() + 1000000ULL, since = now_us();
+    while (true) {
+        uint64_t t = now_us();
+        if (t >= end) break;
         uint32_t v = FAN_TACH_PORT->IDR & FAN_TACH_PIN;
-        if (v && !prev) n++;
-        prev = v;
+        if (v != cur) {
+            cur = v;
+            since = t;
+        } else if (v != stable && t - since >= 20) {
+            stable = v;
+            if (v) n++;
+        }
     }
     return n;
+}
+
+/* the level-duration histogram of the tach pin over 2 s: how long each high or low stretch lasted, in us. A real FG
+ * pulse train shows a peak at half its period; noise piles up under 100 us. Lines: H <lo_us>-<hi_us> <count>. */
+void fan_tach_hist(void) {
+    static const uint32_t EDGES[] = {20, 100, 300, 1000, 3000, 10000, 30000, 0xFFFFFFFFU};
+    uint32_t count[8] = {0};
+    GPIO_InitTypeDef g = {0};
+    __HAL_RCC_GPIOC_CLK_ENABLE();
+    g.Pin = FAN_TACH_PIN;
+    g.Mode = GPIO_MODE_INPUT;
+    g.Pull = GPIO_PULLUP;
+    HAL_GPIO_Init(FAN_TACH_PORT, &g);
+    uint32_t cur = FAN_TACH_PORT->IDR & FAN_TACH_PIN;
+    uint64_t end = now_us() + 2000000ULL, since = now_us();
+    while (true) {
+        uint64_t t = now_us();
+        if (t >= end) break;
+        uint32_t v = FAN_TACH_PORT->IDR & FAN_TACH_PIN;
+        if (v != cur) {
+            uint64_t dt = t - since;
+            int b = 0;
+            while (dt >= EDGES[b] && b < 7) b++;
+            count[b]++;
+            cur = v;
+            since = t;
+        }
+    }
+    uint32_t lo = 0;
+    for (int b = 0; b < 8; b++) {
+        if (EDGES[b] == 0xFFFFFFFFU) out("H %lu-inf %lu\n", (unsigned long)lo, (unsigned long)count[b]);
+        else out("H %lu-%lu %lu\n", (unsigned long)lo, (unsigned long)EDGES[b], (unsigned long)count[b]);
+        lo = EDGES[b];
+    }
+    out("H done\n");
+}
+
+/* the 'x' command, a response test: hold a fan line (6 = yellow, 7 = green) low for 4 s, release it (its own pull-up then
+ * sets the level the fan sees: 100 % if it is the PWM input), and count the level changes on PC6 in 500 ms windows for
+ * 6 s. A PWM input's release spins the fan up, so the commutation noise on PC6 rises; a line that is not the PWM input
+ * changes nothing. Lines: X <ms> <changes>. */
+void fan_response(int pin_no) {
+    GPIO_TypeDef *port = GPIOC;
+    uint16_t pin = pin_no == 7 ? GPIO_PIN_7 : GPIO_PIN_6;
+    GPIO_InitTypeDef g = {0};
+    __HAL_RCC_GPIOC_CLK_ENABLE();
+    g.Pin = pin;
+    g.Mode = GPIO_MODE_OUTPUT_OD;
+    g.Pull = GPIO_NOPULL;
+    g.Speed = GPIO_SPEED_FREQ_LOW;
+    HAL_GPIO_Init(port, &g);
+    HAL_GPIO_WritePin(port, pin, GPIO_PIN_RESET);
+    uint64_t t0 = now_us();
+    while (now_us() - t0 < 4000000ULL) {}
+    g.Mode = GPIO_MODE_INPUT;
+    g.Pull = GPIO_PULLUP;
+    HAL_GPIO_Init(port, &g);
+    for (int w = 0; w < 12; w++) {
+        uint64_t end = now_us() + 500000ULL;
+        uint32_t n = 0, prev = FAN_TACH_PORT->IDR & FAN_TACH_PIN;
+        while (now_us() < end) {
+            uint32_t v = FAN_TACH_PORT->IDR & FAN_TACH_PIN;
+            if (v != prev) n++;
+            prev = v;
+        }
+        out("X %lu %lu\n", (unsigned long)((w + 1) * 500), (unsigned long)n);
+    }
+    out("X done\n");
+}
+
+/* the 'd' command: is there a pull-up on the fan's side of PC6 / PC7? Read each line with our own pull-DOWN: a PWM input
+ * (10 k to 5 V inside the fan) reads high through it, an open-collector line with no pull-up of its own reads low. Lines: D <pin> <level>. */
+void fan_pullcheck(void) {
+    static const uint16_t PINS2[2] = {GPIO_PIN_6, GPIO_PIN_7};
+    __HAL_RCC_GPIOC_CLK_ENABLE();
+    for (int i = 0; i < 2; i++) {
+        GPIO_InitTypeDef g = {0};
+        g.Pin = PINS2[i];
+        g.Mode = GPIO_MODE_INPUT;
+        g.Pull = GPIO_PULLDOWN;
+        HAL_GPIO_Init(GPIOC, &g);
+    }
+    HAL_Delay(2);
+    for (int i = 0; i < 2; i++) out("D C%d %d\n", i == 0 ? 6 : 7, (GPIOC->IDR & PINS2[i]) ? 1 : 0);
+    for (int i = 0; i < 2; i++) {
+        GPIO_InitTypeDef g = {0};
+        g.Pin = PINS2[i];
+        g.Mode = GPIO_MODE_INPUT;
+        g.Pull = GPIO_PULLUP;
+        HAL_GPIO_Init(GPIOC, &g);
+    }
+    HAL_Delay(2);
+    for (int i = 0; i < 2; i++) out("U C%d %d\n", i == 0 ? 6 : 7, (GPIOC->IDR & PINS2[i]) ? 1 : 0);
+    out("D done\n");
+}
+
+/* the 'p' command: every unused pin with OUR pull-down. A pin that reads high has a pull-up on the far side of its wire
+ * (a PWM input has one inside the fan). Lines: P <pin> high; P done. */
+void pin_pullup_search(void) {
+    GPIO_TypeDef *ports[6] = {GPIOA, GPIOB, GPIOC, GPIOD, GPIOE, GPIOF};
+    __HAL_RCC_GPIOA_CLK_ENABLE();
+    __HAL_RCC_GPIOB_CLK_ENABLE();
+    __HAL_RCC_GPIOC_CLK_ENABLE();
+    __HAL_RCC_GPIOD_CLK_ENABLE();
+    __HAL_RCC_GPIOE_CLK_ENABLE();
+    __HAL_RCC_GPIOF_CLK_ENABLE();
+    for (int p = 0; p < 6; p++)
+        for (int n = 0; n < 16; n++) {
+            if (scan_skip(p, n)) continue;
+            GPIO_InitTypeDef g = {0};
+            g.Pin = 1U << n;
+            g.Mode = GPIO_MODE_INPUT;
+            g.Pull = GPIO_PULLDOWN;
+            HAL_GPIO_Init(ports[p], &g);
+        }
+    HAL_Delay(2);
+    for (int p = 0; p < 6; p++)
+        for (int n = 0; n < 16; n++) {
+            if (scan_skip(p, n)) continue;
+            if (ports[p]->IDR & (1U << n)) out("P %c%d high\n", 'A' + p, n);
+        }
+    out("P done\n");
 }

@@ -85,3 +85,11 @@ void imu_poll(void) {
     u64s(ts, t);
     out("M %s %d %d %d %d %d %d\n", ts, v[0], v[1], v[2], v[4], v[5], v[6]); /* v[3] is the die temperature */
 }
+
+/* the 'i' command: which 7-bit addresses answer on the IMU bus (a bus with no answer at all = wiring or power, not the chip) */
+void imu_scan(void) {
+    bus_init();
+    for (uint16_t a = 1; a < 128; a++)
+        if (HAL_I2C_IsDeviceReady(&hi2c, (uint16_t)(a << 1), 1, 5) == HAL_OK) out("I2C 0x%02X\n", a);
+    out("I2C done\n");
+}

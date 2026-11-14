@@ -150,6 +150,11 @@ static void handle(char *line) {
     case 'g': pin_scan(); break;
     case 'f': fan_pwm(atoi(line + 1)); out("PWM %d%%\n", atoi(line + 1)); break;
     case 'h': out("H %lu\n", (unsigned long)fan_tach_hz()); break;
+    case 'k': fan_tach_hist(); break;
+    case 'i': imu_scan(); break;
+    case 'x': fan_response(atoi(line + 1)); break;
+    case 'd': fan_pullcheck(); break;
+    case 'o': pin_pullup_search(); break;
     case 'u': enter_dfu(); break;
     default: out("E unknown\n");
     }
