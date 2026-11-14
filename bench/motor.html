@@ -39,7 +39,7 @@
     </form>
     <p class="osc-note">角度使用上方選擇的軸；ω = 2πf。步階會在起步時間內上升、結束時間內回到起點；設定 0 秒為立即切換。命令頻率太低時可能無法充分取樣；每次最多 60 秒。過程記錄設定、提交命令與原始回覆。</p>
     <p class="osc-note">停止條件：時間到、手動停止、回授失敗、連線或記錄錯誤。bridge 沒有主機失聯看門狗；這些條件不保證硬體已停止。</p>
-    <div class="plot-label">運動預覽（相對起點）</div><canvas id="preview-plot" style="width:100%;height:140px"></canvas><p id="preview-warning" class="osc-note"></p>
+    <p id="preview-warning" class="osc-note"></p>
   </section>
   <section class="card plot-card">
     <div class="osc-heading"><div><span class="eyebrow">LIVE RESPONSE</span><h2>理論與實測</h2><p>選定軸的位置、估算運動與驅動器回報。</p></div><div class="legend"><span class="theory">理論</span><span>已提交目標</span><span class="measured">位置／估算</span><span class="drive-speed">驅動器速度</span></div></div>

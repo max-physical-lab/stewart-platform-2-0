@@ -55,7 +55,7 @@ function theoryAt(t, cfg, key) {
   return key === 'angle' ? cfg.center+cfg.amplitude*e*v : key === 'speed' ? cfg.amplitude*(de*v+e*dv) : cfg.amplitude*(dde*v+2*de*dv+e*ddv);
 }
 
-function drawPlot(canvas, samples, cfg, key, targets = [], full = false) {
+function drawPlot(canvas, samples, cfg, key, targets = []) {
   const rect = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
   if (!rect.width) return;
   canvas.width = Math.round(rect.width * dpr); canvas.height = Math.round(rect.height * dpr);
@@ -64,44 +64,56 @@ function drawPlot(canvas, samples, cfg, key, targets = [], full = false) {
   const css = getComputedStyle(document.body);
   const dim = css.getPropertyValue('--dim').trim(), grid = css.getPropertyValue('--line').trim();
   ctx.font = '11px system-ui'; ctx.fillStyle = dim;
-  if (!samples.length || !cfg || !Number.isFinite(cfg.omega)) { ctx.fillText('開始後顯示資料', left, height / 2); return; }
-  const end = samples.at(-1).t, start = full ? 0 : Math.max(0, end - 10), points = samples.filter((s) => s.t >= start);
+  if (!cfg || !Number.isFinite(cfg.omega) || !(cfg.duration > 0)) { ctx.fillText('請輸入有效的動作參數', left, height / 2); return; }
+  const start = 0, end = cfg.duration, points = samples;
   const scale = key === 'speed' ? rpmScale() : axisScale(), theory = (t) => theoryAt(t, cfg, key) * scale;
-  const vals = points.flatMap((s) => [theory(s.t), Number.isFinite(s[key]) ? s[key]*scale : null, key === 'speed' && Number.isFinite(s.drive_speed) ? s.drive_speed*scale : null]).filter(Number.isFinite);
+  const grid_t = Array.from({length: 301}, (_, i) => i * end / 300);
+  const vals = [...grid_t.map(theory), ...points.flatMap((s) => [Number.isFinite(s[key]) ? s[key]*scale : null, key === 'speed' && Number.isFinite(s.drive_speed) ? s.drive_speed*scale : null])].filter(Number.isFinite);
   let min = Math.min(...vals), max = Math.max(...vals);
   const pad = Math.max((max - min) * 0.12, 0.1); min -= pad; max += pad;
-  const x = (t) => left + (t - start) / Math.max(end - start, 1) * (right - left);
+  const x = (t) => left + (t - start) / end * (right - left);
   const y = (v) => bottom - (v - min) / (max - min) * (bottom - top);
   ctx.strokeStyle = grid; ctx.lineWidth = 1;
   for (let i = 0; i < 3; i++) { const py = top + i * (bottom - top) / 2; ctx.beginPath(); ctx.moveTo(left, py); ctx.lineTo(right, py); ctx.stroke(); ctx.fillText((max - i * (max - min) / 2).toFixed(1), 0, py + 4); }
-  ctx.fillText(`${start.toFixed(1)} s`, left, height - 3); ctx.textAlign = 'right'; ctx.fillText(`${end.toFixed(1)} s`, right, height - 3); ctx.textAlign = 'left';
+  ctx.fillText('0.0 s', left, height - 3); ctx.textAlign = 'right'; ctx.fillText(`${end.toFixed(1)} s`, right, height - 3); ctx.textAlign = 'left';
+  ctx.strokeStyle = '#6c8cad'; ctx.lineWidth = 1.7; ctx.setLineDash([5, 4]); ctx.beginPath();
+  grid_t.forEach((t, i) => i ? ctx.lineTo(x(t), y(theory(t))) : ctx.moveTo(x(t), y(theory(t)))); ctx.stroke(); ctx.setLineDash([]);
   const line = (color, dash, fn, when = (s) => s.t) => {
     ctx.strokeStyle = color; ctx.lineWidth = 1.7; ctx.setLineDash(dash); ctx.beginPath(); let connected = false, previous = null;
-    for (const s of points) { const v = fn(s), t = when(s); if (!Number.isFinite(v) || !Number.isFinite(t) || t < start) { connected = false; continue; } if (previous !== null && t - previous > 0.5) connected = false; if (connected) ctx.lineTo(x(t), y(v)); else ctx.moveTo(x(t), y(v)); connected = true; previous = t; }
+    for (const s of points) { const v = fn(s), t = when(s); if (!Number.isFinite(v) || !Number.isFinite(t) || t < 0 || t > end) { connected = false; continue; } if (previous !== null && t - previous > 0.5) connected = false; if (connected) ctx.lineTo(x(t), y(v)); else ctx.moveTo(x(t), y(v)); connected = true; previous = t; }
     ctx.stroke(); ctx.setLineDash([]);
   };
-  line('#6c8cad', [5, 4], (s) => theory(s.t));
-  if (key === 'angle') { ctx.fillStyle = '#7451a0'; for (const p of targets) if (p.t >= start && p.t <= end) ctx.fillRect(x(p.t)-1, y(p.angle*scale)-1, 2, 2); }
+  if (key === 'angle') { ctx.fillStyle = '#7451a0'; for (const p of targets) if (p.t >= 0 && p.t <= end) ctx.fillRect(x(p.t)-1, y(p.angle*scale)-1, 2, 2); }
   line('#1b9d8b', [], (s) => Number.isFinite(s[key]) ? s[key]*scale : null, (s) => key === 'angle' ? s.t : s[`${key}_t`]);
   if (key === 'speed') line('#d38232', [1, 4], (s) => Number.isFinite(s.drive_speed) ? s.drive_speed*scale : null, (s) => s.drive_t);
 }
 
+// The theory is drawn from the form (or from the running experiment); a finished run's data stays only while the form still matches it.
+function formConfig() {
+  const amp = num($('osc-amp')), omega = num($('osc-omega')), end = num($('osc-omega-end')), duration = num($('osc-duration')), rise = num($('osc-rise')), fall = num($('osc-fall'));
+  if (![amp, omega, end, duration, rise, fall].every(Number.isFinite) || amp <= 0 || omega <= 0 || end <= 0 || duration <= 0 || rise < 0 || fall < 0 || rise + fall > duration) return null;
+  return {center: 0, amplitude: amp / axisScale(), omega, omega_end: end, duration, rise, fall, profile: $('osc-profile').value};
+}
+const sameRun = (a, b) => ['amplitude', 'omega', 'omega_end', 'duration', 'rise', 'fall', 'profile'].every((k) => typeof a[k] === 'number' ? Math.abs(a[k] - b[k]) < 1e-9 * Math.max(1, Math.abs(a[k])) : a[k] === b[k]);
+function renderPlots() {
+  const osc = oscState, run = osc?.config && Number.isFinite(osc.config.omega) ? osc.config : null, form = formConfig();
+  const live = run && (osc.active || (form && sameRun(form, run)));
+  const cfg = live ? run : form;
+  const samples = live ? osc.samples : [], targets = live ? osc.targets : [];
+  for (const key of ['angle', 'speed', 'accel']) drawPlot($(`plot-${key}`), samples, cfg, key, targets);
+  return cfg;
+}
+
 function renderPreview() {
-  const amp = num($('osc-amp')), omega = num($('osc-omega')), end = num($('osc-omega-end'));
-  const duration = num($('osc-duration')), rise = num($('osc-rise')), fall = num($('osc-fall'));
-  if (![amp, omega, end, duration, rise, fall].every(Number.isFinite) || amp <= 0 || omega <= 0 || end <= 0 || duration <= 0 || duration > 60 || rise < 0 || fall < 0 || rise + fall > duration) {
-    set($('preview-warning'), '請檢查參數：振幅與頻率須大於 0，起步與結束時間相加不得超過總時間。'); return;
-  }
-  const cfg = {center: 0, amplitude: amp / axisScale(), omega, omega_end: end, duration, rise, fall, profile: $('osc-profile').value};
-  const points = Array.from({length: 151}, (_, i) => ({t: i*duration/150}));
-  drawPlot($('preview-plot'), points, cfg, 'angle', [], true);
-  const hz = num($('command-hz')), maxFrequency = Math.max(omega, cfg.profile === 'sweep' ? end : omega) / (2*Math.PI);
-  const peak = peakRpm(cfg), over = rpmWarning(peak);
+  const cfg = renderPlots(), hz = num($('command-hz'));
+  if (!formConfig()) { set($('preview-warning'), '請檢查參數：振幅與頻率須大於 0，起步與結束時間相加不得超過總時間。'); return; }
+  const peak = peakRpm(formConfig()), over = rpmWarning(peak);
   $('preview-warning').classList.toggle('warn', !!over);
-  if (over) { set($('preview-warning'), over); return; }
-  set($('preview-warning'), cfg.profile !== 'step' && Number.isFinite(hz) && hz < maxFrequency*10 ? '命令頻率低於最高軌跡頻率的 10 倍，預覽不代表實際可追蹤。' : '預覽只顯示理論目標，實際動作取決於設備與通訊。');
+  const maxFrequency = Math.max(cfg.omega, cfg.profile === 'sweep' ? cfg.omega_end : cfg.omega) / (2*Math.PI);
+  set($('preview-warning'), over || (cfg.profile !== 'step' && Number.isFinite(hz) && hz < maxFrequency*10 ? '命令頻率低於最高軌跡頻率的 10 倍，理論曲線不代表實際可追蹤。' : '虛線為理論，實線為實測；改動參數即更新理論曲線。'));
 }
 for (const id of ['osc-amp', 'osc-omega', 'osc-omega-end', 'osc-duration', 'osc-rise', 'osc-fall', 'osc-profile', 'command-hz', 'axis-unit']) $(id).addEventListener('input', renderPreview);
+$('osc-profile').addEventListener('change', renderPreview);
 document.addEventListener('DOMContentLoaded', renderPreview);
 
 function renderOscillation(state) {
@@ -137,6 +149,6 @@ function renderOscillation(state) {
   $('rpm-warning').hidden = !over; set($('rpm-warning'), over);
   if (oscState?.active && !osc.active) refreshHistory();
   oscState = osc;
-  for (const key of ['angle', 'speed', 'accel']) drawPlot($(`plot-${key}`), osc.samples, osc.config, key, osc.targets);
+  renderPlots();
 }
-addEventListener('resize', () => { if (oscState) for (const key of ['angle', 'speed', 'accel']) drawPlot($(`plot-${key}`), oscState.samples, oscState.config, key, oscState.targets); });
+addEventListener('resize', renderPlots);
