@@ -282,28 +282,28 @@ void pin_scan(void) {
 #define FAN_ARR 6799 /* 170 MHz / 6800 = 25 kHz */
 
 void fan_pwm(int pct) {
-    static bool up;
     if (pct < 0) pct = 0;
     if (pct > 100) pct = 100;
-    if (!up) {
-        __HAL_RCC_GPIOC_CLK_ENABLE();
-        __HAL_RCC_TIM3_CLK_ENABLE();
-        GPIO_InitTypeDef g = {0};
-        g.Pin = FAN_PWM_PIN;
-        g.Mode = GPIO_MODE_AF_OD; /* open drain: the fan's own pull-up (5 V rail) sets the high level, we only pull low */
-        g.Pull = GPIO_PULLUP;
-        g.Speed = GPIO_SPEED_FREQ_LOW;
-        g.Alternate = GPIO_AF2_TIM3;
-        HAL_GPIO_Init(FAN_PWM_PORT, &g);
-        TIM3->PSC = 0;
-        TIM3->ARR = FAN_ARR;
-        TIM3->CCMR1 = (TIM3->CCMR1 & ~(TIM_CCMR1_OC2M | TIM_CCMR1_CC2S)) | (6U << 12) | TIM_CCMR1_OC2PE; /* PWM mode 1 */
-        TIM3->CCER |= TIM_CCER_CC2E;
-        TIM3->CR1 |= TIM_CR1_ARPE | TIM_CR1_CEN;
-        TIM3->EGR = TIM_EGR_UG;
-        up = true;
-    }
-    TIM3->CCR2 = (uint32_t)((FAN_ARR + 1) * pct / 100);
+    /* (re)configured on every call: fan_pullcheck turns PC7 into an input, and the PWM must come back without a reset */
+    __HAL_RCC_GPIOC_CLK_ENABLE();
+    __HAL_RCC_TIM3_CLK_ENABLE();
+    GPIO_InitTypeDef g = {0};
+    g.Pin = FAN_PWM_PIN;
+    /* push-pull into the LR7843 gate (logic level, 3.3 V drives it fully). The MOSFET now sits between us and the fan's
+     * PWM input, so the fan's own pull-up is no longer ours to rely on; the open drain of the earlier wiring is gone. */
+    g.Mode = GPIO_MODE_AF_PP;
+    g.Pull = GPIO_NOPULL;
+    g.Speed = GPIO_SPEED_FREQ_LOW;
+    g.Alternate = GPIO_AF2_TIM3;
+    HAL_GPIO_Init(FAN_PWM_PORT, &g);
+    TIM3->PSC = 0;
+    TIM3->ARR = FAN_ARR;
+    TIM3->CCMR1 = (TIM3->CCMR1 & ~(TIM_CCMR1_OC2M | TIM_CCMR1_CC2S)) | (6U << 12) | TIM_CCMR1_OC2PE; /* PWM mode 1 */
+    TIM3->CCER |= TIM_CCER_CC2E;
+    TIM3->CR1 |= TIM_CR1_ARPE | TIM_CR1_CEN;
+    TIM3->EGR = TIM_EGR_UG;
+    /* the MOSFET inverts: gate high pulls the fan's PWM line low, so the gate duty is the complement of the fan duty */
+    TIM3->CCR2 = (uint32_t)((FAN_ARR + 1) * (100 - pct) / 100);
 }
 
 /* rising edges on the tach pin in 1 s = its frequency in Hz. A level must hold 20 us before it counts, so the ringing of
