@@ -211,3 +211,115 @@ void enter_dfu(void) { /* AN2606: the ROM bootloader at 0x1FFF0000, entered with
 }
 
 void SysTick_Handler(void) { HAL_IncTick(); }
+
+/* ---- the pin scan ('g'): every GPIO pin the bridge does not use is an input with a pull-up for 300 ms. A pin whose level
+ * changes is reported with its count (a tach line pulsing, a PWM line driven by something); a pin held low is reported too.
+ * Pins in use (console, USB, SWD, CAN, LED, IMU) are skipped. Unconnected pins read high and stay silent. */
+#define SCAN_MS 300
+static GPIO_TypeDef *const SCAN_PORT[6] = {GPIOA, GPIOB, GPIOC, GPIOD, GPIOE, GPIOF};
+
+static bool scan_skip(int p, int n) {
+    switch (p) {
+    case 0: return n == 2 || n == 3 || n == 11 || n == 12 || n == 13 || n == 14; /* console, USB, SWD */
+    case 1: return n >= 3 && n <= 6;                                              /* CAN2, CAN3 */
+    case 2: return n == 0 || n == 8 || n == 9;                                    /* LED, IMU */
+    case 3: return n == 0 || n == 1;                                              /* CAN1 */
+    default: return false;
+    }
+}
+
+void pin_scan(void) {
+    __HAL_RCC_GPIOA_CLK_ENABLE();
+    __HAL_RCC_GPIOB_CLK_ENABLE();
+    __HAL_RCC_GPIOC_CLK_ENABLE();
+    __HAL_RCC_GPIOD_CLK_ENABLE();
+    __HAL_RCC_GPIOE_CLK_ENABLE();
+    __HAL_RCC_GPIOF_CLK_ENABLE();
+    uint32_t mask[6], prev[6], trans[6][16] = {{0}};
+    for (int p = 0; p < 6; p++) {
+        mask[p] = 0;
+        for (int n = 0; n < 16; n++) {
+            if (scan_skip(p, n)) continue;
+            GPIO_InitTypeDef g = {0};
+            g.Pin = 1U << n;
+            g.Mode = GPIO_MODE_INPUT;
+            g.Pull = GPIO_PULLUP;
+            HAL_GPIO_Init(SCAN_PORT[p], &g);
+            mask[p] |= 1U << n;
+        }
+        prev[p] = SCAN_PORT[p]->IDR;
+    }
+    uint64_t end = now_us() + SCAN_MS * 1000ULL;
+    while (now_us() < end) {
+        for (int p = 0; p < 6; p++) {
+            uint32_t v = SCAN_PORT[p]->IDR;
+            uint32_t d = (v ^ prev[p]) & mask[p];
+            prev[p] = v;
+            for (int n = 0; d; n++, d >>= 1)
+                if (d & 1U) trans[p][n]++;
+        }
+    }
+    int active = 0;
+    for (int p = 0; p < 6; p++)
+        for (int n = 0; n < 16; n++) {
+            if (!(mask[p] & (1U << n))) continue;
+            int level = !!(prev[p] & (1U << n));
+            if (trans[p][n] > 0) {
+                out("G %c%d activity trans=%lu level=%d\n", 'A' + p, n, (unsigned long)trans[p][n], level);
+                active++;
+            } else if (!level) {
+                out("G %c%d low\n", 'A' + p, n);
+            }
+        }
+    out("G done active=%d window=%dms\n", active, SCAN_MS);
+}
+
+/* ---- fan test: PWM out on PC7 (TIM3_CH2, AF2), 25 kHz; tach read on PC6 (input, pull-up) ---- */
+#define FAN_PWM_PORT GPIOC
+#define FAN_PWM_PIN GPIO_PIN_7
+#define FAN_TACH_PORT GPIOC
+#define FAN_TACH_PIN GPIO_PIN_6
+#define FAN_ARR 6799 /* 170 MHz / 6800 = 25 kHz */
+
+void fan_pwm(int pct) {
+    static bool up;
+    if (pct < 0) pct = 0;
+    if (pct > 100) pct = 100;
+    if (!up) {
+        __HAL_RCC_GPIOC_CLK_ENABLE();
+        __HAL_RCC_TIM3_CLK_ENABLE();
+        GPIO_InitTypeDef g = {0};
+        g.Pin = FAN_PWM_PIN;
+        g.Mode = GPIO_MODE_AF_OD; /* open drain: the fan's own pull-up (5 V rail) sets the high level, we only pull low */
+        g.Pull = GPIO_PULLUP;
+        g.Speed = GPIO_SPEED_FREQ_LOW;
+        g.Alternate = GPIO_AF2_TIM3;
+        HAL_GPIO_Init(FAN_PWM_PORT, &g);
+        TIM3->PSC = 0;
+        TIM3->ARR = FAN_ARR;
+        TIM3->CCMR1 = (TIM3->CCMR1 & ~(TIM_CCMR1_OC2M | TIM_CCMR1_CC2S)) | (6U << 12) | TIM_CCMR1_OC2PE; /* PWM mode 1 */
+        TIM3->CCER |= TIM_CCER_CC2E;
+        TIM3->CR1 |= TIM_CR1_ARPE | TIM_CR1_CEN;
+        TIM3->EGR = TIM_EGR_UG;
+        up = true;
+    }
+    TIM3->CCR2 = (uint32_t)((FAN_ARR + 1) * pct / 100);
+}
+
+/* rising edges on the tach pin in 1 s = its frequency in Hz (the fan's FG: 2 pulses per rev, manual 05 / spec) */
+uint32_t fan_tach_hz(void) {
+    GPIO_InitTypeDef g = {0};
+    __HAL_RCC_GPIOC_CLK_ENABLE();
+    g.Pin = FAN_TACH_PIN;
+    g.Mode = GPIO_MODE_INPUT;
+    g.Pull = GPIO_PULLUP;
+    HAL_GPIO_Init(FAN_TACH_PORT, &g);
+    uint32_t n = 0, prev = FAN_TACH_PORT->IDR & FAN_TACH_PIN;
+    uint64_t end = now_us() + 1000000ULL;
+    while (now_us() < end) {
+        uint32_t v = FAN_TACH_PORT->IDR & FAN_TACH_PIN;
+        if (v && !prev) n++;
+        prev = v;
+    }
+    return n;
+}

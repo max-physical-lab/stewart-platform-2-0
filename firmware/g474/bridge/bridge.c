@@ -3,6 +3,7 @@
  * the hardware (every frame on every bus that is up) is bridge_hw.c. Time is the board's microseconds.
  *   host -> bridge: T <id> <data> | Q <id> <data> (wait for the id's reply, 150 ms) | P <id> <data> <period_us> <n> | S | R
  *                   | U (G474 only: into the ROM's USB DFU, to flash without the BOOT0 jumper)
+ *                   | G (pin scan, 300 ms: G <pin> activity|low lines, then G done)
  *   bridge -> host: F <id> <data> <t_us> | K <t_us> <data> | X <t_us> <n> | D | S <state> <tec> <rec> 0 0 0 0 b<bus> | E <msg>
  * No watchdog and no core: a bench tool (the controller firmware is src/main.c). */
 #include <stdlib.h>
@@ -146,6 +147,9 @@ static void handle(char *line) {
         can_recover();
         out("K recovery\n");
         break;
+    case 'g': pin_scan(); break;
+    case 'f': fan_pwm(atoi(line + 1)); out("PWM %d%%\n", atoi(line + 1)); break;
+    case 'h': out("H %lu\n", (unsigned long)fan_tach_hz()); break;
     case 'u': enter_dfu(); break;
     default: out("E unknown\n");
     }

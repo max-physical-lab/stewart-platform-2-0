@@ -28,5 +28,8 @@ void can_status(void); /* the S lines */
 void can_recover(void); /* bus-off: leave INIT */
 void imu_init(void);    /* imu.c: I2C3 + the MPU-9255 */
 void imu_poll(void);    /* once per main-loop pass: a sample every 10 ms (M line) */
+void pin_scan(void);    /* 'g': which unused pins change or read low (bridge_hw.c) */
+void fan_pwm(int pct);         /* the fan test: PWM on PC7, duty 0-100 % */
+uint32_t fan_tach_hz(void);   /* the fan test: rising edges on PC6 in 1 s */
 void enter_dfu(void);   /* the ROM's USB DFU (flashing without the BOOT0 jumper); does not return */
 #endif
