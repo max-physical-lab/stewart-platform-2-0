@@ -1,7 +1,7 @@
 """Operator settings of the single-motor lab: F5 command rate, read rate, reference lead (the measured golden values are the defaults)."""
 import math
 
-COMMAND_HZ, READ_HZ, LEAD_MS, FF_MS2 = 500.0, 400.0, 3.5, 0.0
+COMMAND_HZ, READ_HZ, LEAD_MS, FF_MS2 = 500.0, 500.0, 3.5, 0.0
 FRAME_BUDGET_HZ = 1005  # the drive serves one own-id frame per 0.995 ms tick: F5 + reads share it (bench.limits, 2026-11-14)
 
 

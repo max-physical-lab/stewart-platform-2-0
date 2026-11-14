@@ -42,7 +42,7 @@ class Oscillation:
         self.board_t0_us = 0
         self.reads = 0  # the G474's own stream stats (enqueue lateness vs its tick grid)
 
-    def start(self, cid, amp, omega, duration, profile="sine", omega_end=None, rise=0, fall=0, axis_unit="output"):
+    def start(self, cid, amp, omega, duration, profile="sine", omega_end=None, rise: float = 0, fall: float = 0, axis_unit="output"):
         try:
             amp, omega, duration = map(float, (amp, omega, duration))
             rise, fall = float(rise), float(fall)

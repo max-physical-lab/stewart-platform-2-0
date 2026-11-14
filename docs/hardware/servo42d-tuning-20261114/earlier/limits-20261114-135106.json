@@ -1,0 +1,396 @@
+{
+ "bus": [
+  {
+   "cmd_hz": 1000,
+   "wire_hz": 1000.3363789974342,
+   "wire_min_us": 998,
+   "wire_max_us": 1000,
+   "refused": 0,
+   "aborts": 0,
+   "tec_max": 0,
+   "underruns": 44,
+   "bus": "S RUNNING 0 0 0 0 0 0 b1",
+   "drive_enabled": 1
+  },
+  {
+   "cmd_hz": 2000,
+   "wire_hz": 2001.3394330254198,
+   "wire_min_us": 496,
+   "wire_max_us": 504,
+   "refused": 0,
+   "aborts": 0,
+   "tec_max": 0,
+   "underruns": 94,
+   "bus": "S RUNNING 0 0 0 0 0 0 b1",
+   "drive_enabled": 1
+  },
+  {
+   "cmd_hz": 3000,
+   "wire_hz": 3006.0218225058525,
+   "wire_min_us": 326,
+   "wire_max_us": 338,
+   "refused": 0,
+   "aborts": 0,
+   "tec_max": 0,
+   "underruns": 138,
+   "bus": "S RUNNING 0 0 0 0 0 0 b1",
+   "drive_enabled": 1
+  },
+  {
+   "cmd_hz": 3500,
+   "wire_hz": 3500.5942744227223,
+   "wire_min_us": 278,
+   "wire_max_us": 292,
+   "refused": 0,
+   "aborts": 0,
+   "tec_max": 0,
+   "underruns": 163,
+   "bus": "S RUNNING 0 0 0 0 0 0 b1",
+   "drive_enabled": 1
+  },
+  {
+   "cmd_hz": 4000,
+   "wire_hz": 4005.3541306708366,
+   "wire_min_us": 242,
+   "wire_max_us": 258,
+   "refused": 0,
+   "aborts": 0,
+   "tec_max": 0,
+   "underruns": 209,
+   "bus": "S RUNNING 0 0 0 0 0 0 b1",
+   "drive_enabled": 1
+  },
+  {
+   "cmd_hz": 4500,
+   "wire_hz": 4166.666666666667,
+   "wire_min_us": 240,
+   "wire_max_us": 240,
+   "refused": 704,
+   "aborts": 0,
+   "tec_max": 0,
+   "underruns": 231,
+   "bus": "S RUNNING 0 0 0 0 0 0 b1",
+   "drive_enabled": 1
+  },
+  {
+   "cmd_hz": 5000,
+   "wire_hz": 4166.666666666667,
+   "wire_min_us": 240,
+   "wire_max_us": 240,
+   "refused": 1719,
+   "aborts": 0,
+   "tec_max": 0,
+   "underruns": 244,
+   "bus": "S RUNNING 0 0 0 0 0 0 b1",
+   "drive_enabled": 1
+  }
+ ],
+ "read": {
+  "replies": 3016,
+  "reply_hz": 1005.3333333333334,
+  "timeouts": 0
+ },
+ "drive": [
+  {
+   "cmd_hz": 500,
+   "read_hz_set": 20,
+   "replies": 82,
+   "reply_hz": 20.5,
+   "refused": 0,
+   "tec_max": 0,
+   "speed_ratio": 0.9993872536219134
+  },
+  {
+   "cmd_hz": 800,
+   "read_hz_set": 20,
+   "replies": 82,
+   "reply_hz": 20.5,
+   "refused": 0,
+   "tec_max": 0,
+   "speed_ratio": 0.9993270397237297
+  },
+  {
+   "cmd_hz": 900,
+   "read_hz_set": 20,
+   "replies": 82,
+   "reply_hz": 20.5,
+   "refused": 0,
+   "tec_max": 0,
+   "speed_ratio": 0.9994510476244786
+  },
+  {
+   "cmd_hz": 1000,
+   "read_hz_set": 20,
+   "replies": 28,
+   "reply_hz": 7.0,
+   "refused": 0,
+   "tec_max": 0,
+   "speed_ratio": 1.0003183304780758
+  },
+  {
+   "cmd_hz": 1100,
+   "read_hz_set": 20,
+   "replies": 20,
+   "reply_hz": 5.0,
+   "refused": 0,
+   "tec_max": 0,
+   "speed_ratio": 0.999726038595191
+  },
+  {
+   "cmd_hz": 1250,
+   "read_hz_set": 20,
+   "replies": 1,
+   "reply_hz": 0.25,
+   "refused": 0,
+   "tec_max": 0
+  },
+  {
+   "cmd_hz": 1600,
+   "read_hz_set": 20,
+   "replies": 7,
+   "reply_hz": 1.75,
+   "refused": 0,
+   "tec_max": 0,
+   "speed_ratio": 1.0001691025220123
+  },
+  {
+   "cmd_hz": 2000,
+   "read_hz_set": 20,
+   "replies": 6,
+   "reply_hz": 1.5,
+   "refused": 0,
+   "tec_max": 0,
+   "speed_ratio": NaN
+  },
+  {
+   "cmd_hz": 3000,
+   "read_hz_set": 20,
+   "replies": 4,
+   "reply_hz": 1.0,
+   "refused": 0,
+   "tec_max": 0
+  }
+ ],
+ "region": [
+  {
+   "cmd_hz": 500,
+   "read_hz_set": 0,
+   "replies": 0,
+   "reply_hz": 0.0,
+   "refused": 0,
+   "tec_max": 0
+  },
+  {
+   "cmd_hz": 500,
+   "read_hz_set": 50,
+   "replies": 203,
+   "reply_hz": 50.75,
+   "refused": 0,
+   "tec_max": 0,
+   "speed_ratio": 0.9999575905288947
+  },
+  {
+   "cmd_hz": 500,
+   "read_hz_set": 100,
+   "replies": 406,
+   "reply_hz": 101.5,
+   "refused": 0,
+   "tec_max": 8,
+   "speed_ratio": 0.9998355868407951
+  },
+  {
+   "cmd_hz": 500,
+   "read_hz_set": 200,
+   "replies": 812,
+   "reply_hz": 203.0,
+   "refused": 0,
+   "tec_max": 8,
+   "speed_ratio": 0.9997492515459852
+  },
+  {
+   "cmd_hz": 500,
+   "read_hz_set": 400,
+   "replies": 1622,
+   "reply_hz": 405.5,
+   "refused": 0,
+   "tec_max": 7,
+   "speed_ratio": 0.99992430767796
+  },
+  {
+   "cmd_hz": 700,
+   "read_hz_set": 0,
+   "replies": 0,
+   "reply_hz": 0.0,
+   "refused": 0,
+   "tec_max": 0
+  },
+  {
+   "cmd_hz": 700,
+   "read_hz_set": 50,
+   "replies": 203,
+   "reply_hz": 50.75,
+   "refused": 0,
+   "tec_max": 8,
+   "speed_ratio": 0.9996017073204188
+  },
+  {
+   "cmd_hz": 700,
+   "read_hz_set": 100,
+   "replies": 406,
+   "reply_hz": 101.5,
+   "refused": 0,
+   "tec_max": 0,
+   "speed_ratio": 0.9995658442057347
+  },
+  {
+   "cmd_hz": 700,
+   "read_hz_set": 200,
+   "replies": 813,
+   "reply_hz": 203.25,
+   "refused": 0,
+   "tec_max": 8,
+   "speed_ratio": 0.999370698216171
+  },
+  {
+   "cmd_hz": 700,
+   "read_hz_set": 400,
+   "replies": 1233,
+   "reply_hz": 308.25,
+   "refused": 0,
+   "tec_max": 0,
+   "speed_ratio": 0.9995205530431001
+  },
+  {
+   "cmd_hz": 800,
+   "read_hz_set": 0,
+   "replies": 0,
+   "reply_hz": 0.0,
+   "refused": 0,
+   "tec_max": 0
+  },
+  {
+   "cmd_hz": 800,
+   "read_hz_set": 50,
+   "replies": 203,
+   "reply_hz": 50.75,
+   "refused": 0,
+   "tec_max": 0,
+   "speed_ratio": 0.9999274745328633
+  },
+  {
+   "cmd_hz": 800,
+   "read_hz_set": 100,
+   "replies": 406,
+   "reply_hz": 101.5,
+   "refused": 0,
+   "tec_max": 8,
+   "speed_ratio": 0.9998061820202983
+  },
+  {
+   "cmd_hz": 800,
+   "read_hz_set": 200,
+   "replies": 812,
+   "reply_hz": 203.0,
+   "refused": 0,
+   "tec_max": 0,
+   "speed_ratio": 0.999796208540495
+  },
+  {
+   "cmd_hz": 800,
+   "read_hz_set": 400,
+   "replies": 828,
+   "reply_hz": 207.0,
+   "refused": 0,
+   "tec_max": 0,
+   "speed_ratio": 0.9997368548982676
+  },
+  {
+   "cmd_hz": 900,
+   "read_hz_set": 0,
+   "replies": 0,
+   "reply_hz": 0.0,
+   "refused": 0,
+   "tec_max": 0
+  },
+  {
+   "cmd_hz": 900,
+   "read_hz_set": 50,
+   "replies": 203,
+   "reply_hz": 50.75,
+   "refused": 0,
+   "tec_max": 0,
+   "speed_ratio": 1.000010864050816
+  },
+  {
+   "cmd_hz": 900,
+   "read_hz_set": 100,
+   "replies": 406,
+   "reply_hz": 101.5,
+   "refused": 0,
+   "tec_max": 8,
+   "speed_ratio": 0.9998937088182607
+  },
+  {
+   "cmd_hz": 900,
+   "read_hz_set": 200,
+   "replies": 427,
+   "reply_hz": 106.75,
+   "refused": 0,
+   "tec_max": 0,
+   "speed_ratio": 0.9996808192757923
+  },
+  {
+   "cmd_hz": 900,
+   "read_hz_set": 400,
+   "replies": 428,
+   "reply_hz": 107.0,
+   "refused": 0,
+   "tec_max": 0,
+   "speed_ratio": 0.9997506721834842
+  },
+  {
+   "cmd_hz": 1000,
+   "read_hz_set": 0,
+   "replies": 0,
+   "reply_hz": 0.0,
+   "refused": 0,
+   "tec_max": 0
+  },
+  {
+   "cmd_hz": 1000,
+   "read_hz_set": 50,
+   "replies": 39,
+   "reply_hz": 9.75,
+   "refused": 0,
+   "tec_max": 0,
+   "speed_ratio": 1.0003244393183508
+  },
+  {
+   "cmd_hz": 1000,
+   "read_hz_set": 100,
+   "replies": 40,
+   "reply_hz": 10.0,
+   "refused": 0,
+   "tec_max": 0,
+   "speed_ratio": 1.0001761616991802
+  },
+  {
+   "cmd_hz": 1000,
+   "read_hz_set": 200,
+   "replies": 37,
+   "reply_hz": 9.25,
+   "refused": 0,
+   "tec_max": 0,
+   "speed_ratio": 1.0004036474756257
+  },
+  {
+   "cmd_hz": 1000,
+   "read_hz_set": 400,
+   "replies": 32,
+   "reply_hz": 8.0,
+   "refused": 0,
+   "tec_max": 0,
+   "speed_ratio": 1.000213450408585
+  }
+ ]
+}
