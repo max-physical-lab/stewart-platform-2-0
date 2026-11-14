@@ -1,29 +1,34 @@
 <!doctype html>
+<html lang="zh-Hant">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Motor control</title>
 <link rel="stylesheet" href="/ui.css">
 <main class="motor-page">
-  <nav>
+  <nav aria-label="實驗室頁面">
     <a href="/fan">風扇控制</a><a href="/imu">IMU姿態</a><a href="/motor">馬達控制</a>
   </nav>
   <header>
-    <h1>Motor jog <small id="ratio"></small></h1>
-    <button id="scan">Scan</button>
-    <button class="stop" id="stopall" title="Esc">STOP ALL</button>
+    <h1>Motor lab <small id="ratio"></small></h1>
+    <button id="scan">掃描馬達</button>
+    <button class="stop" id="stopall" title="Esc">停止全部 · Esc</button>
   </header>
-  <div class="bar"><span id="msg"></span></div>
+  <div class="bar"><span id="msg" role="status" aria-live="polite"></span></div>
   <div class="bar device-bar"><span id="device-status" class="dim">連線中…</span><button id="reconnect">重新連線</button><button id="clear-fault" hidden>清除故障</button></div>
+  <h2 class="section-label">馬達操作</h2>
+  <div id="motors"></div>
+  <h2 class="section-label">連續運動</h2>
   <section class="card command-settings">
-    <div><b>連續控制設定</b><p class="dim">所有連續運動共用；不影響單次點動與量測頻率。預設為實測最佳值：F5 500 Hz、位置讀取 400 Hz、參考領先 3.5 ms；驅動器每約 1 ms 只服務一個幀（≈1005 幀/秒），F5 與讀取共用。</p></div>
+    <div><b>連續控制設定</b><p class="dim">連續運動共用；不影響單次點動。命令與位置讀取共用驅動器通訊容量。</p></div>
+    <div class="settings-grid">
     <label>角度顯示與輸入 <select id="axis-unit"><option value="output">減速後輸出軸</option><option value="motor">馬達軸</option></select></label>
     <form id="command-rate-form" autocomplete="off"><label for="command-hz">命令頻率</label><span class="field"><input id="command-hz" type="text" inputmode="decimal"><small>Hz</small></span><button id="command-apply" type="submit">套用</button><span id="command-current" class="dim"></span></form>
     <form id="read-form" autocomplete="off"><label for="read-hz">位置讀取頻率</label><span class="field"><input id="read-hz" type="text" inputmode="decimal"><small>Hz</small></span><label for="lead-ms">參考領先</label><span class="field"><input id="lead-ms" type="text" inputmode="decimal"><small>ms</small></span><button id="read-apply" type="submit">套用</button><span id="read-current" class="dim"></span></form>
-    <p class="dim">F5 由 G474 板上計時器依固定時間格送出（主機只負責預先填入目標，不影響送出時刻）；速度欄位為協議最大值 3000 RPM，軌跡超過時只警告不禁止。命令頻率 20–5000 Hz；驅動器每約 1 ms 只服務一個同 ID 幀，F5 約 ≥950 Hz 時位置讀取會讀不到而中止。主機失聯 100 ms 板上自動煞車（F7）。</p>
+    </div>
+    <details><summary>通訊與限制說明</summary><p class="dim">預設 F5 500 Hz、位置讀取 400 Hz、參考領先 3.5 ms。G474 以板上計時器送出 F5；速度欄位為協議最大值 3000 RPM，超過時只警告。命令頻率可設 20–5000 Hz；約 ≥950 Hz 時位置讀取可能逾時而中止。串流期間主機失聯 100 ms 後板上送出 F7；此行為尚未完成實機失聯驗證。</p></details>
   </section>
-  <div id="motors"></div>
   <section class="card oscillation">
-    <div class="osc-heading"><div><span class="eyebrow">TRAJECTORY LAB</span><h2>運動實驗</h2><p>以目前位置為起點，記錄命令與回授。</p></div><span id="osc-status" class="badge">待機</span></div>
+    <div class="osc-heading"><div><span class="eyebrow">Trajectory lab</span><h2>運動實驗</h2><p>以目前位置為起點，記錄命令與回授。</p></div><span id="osc-status" class="badge">待機</span></div>
     <form id="osc-form" autocomplete="off">
       <div class="osc-fields">
         <label>馬達 <select id="osc-id" aria-label="馬達"></select></label>
@@ -38,17 +43,17 @@
       <div class="osc-actions"><button class="pri" id="osc-start" type="submit">開始實驗</button><button class="stop" id="osc-stop" type="button">停止實驗</button><span id="osc-frequency" class="dim"></span></div>
     </form>
     <p class="osc-note">角度使用上方選擇的軸；ω = 2πf。步階會在起步時間內上升、結束時間內回到起點；設定 0 秒為立即切換。命令頻率太低時可能無法充分取樣；每次最多 60 秒。過程記錄設定、提交命令與原始回覆。</p>
-    <p class="osc-note">停止條件：時間到、手動停止、回授失敗、連線或記錄錯誤。bridge 沒有主機失聯看門狗；這些條件不保證硬體已停止。</p>
+    <p class="osc-note">停止條件：時間到、手動停止、回授失敗、連線或記錄錯誤。送出停止命令不代表已確認硬體停止。</p>
     <p id="preview-warning" class="osc-note"></p>
   </section>
   <section class="card plot-card">
-    <div class="osc-heading"><div><span class="eyebrow">LIVE RESPONSE</span><h2>理論與實測</h2><p>選定軸的位置、估算運動與驅動器回報。</p></div><div class="legend"><span class="theory">理論</span><span>已提交目標</span><span class="measured">位置／估算</span><span class="drive-speed">驅動器速度</span></div></div>
+    <div class="osc-heading"><div><span class="eyebrow">Live response</span><h2>理論與實測</h2><p>選定軸的位置、估算運動與驅動器回報。</p></div><div class="legend"><span class="theory">理論</span><span>已提交目標</span><span class="measured">位置／估算</span><span class="drive-speed">驅動器速度</span></div></div>
     <div class="plot-grid"><div><div class="plot-label">角度 <small>°</small></div><canvas id="plot-angle"></canvas></div><div><div class="plot-label">速度 <small>RPM（馬達軸原始）</small></div><canvas id="plot-speed"></canvas></div><div><div class="plot-label">加速度 <small>°/s²</small></div><canvas id="plot-accel"></canvas></div></div>
     <p class="osc-note">估算值受取樣間隔及編碼器解析度影響；空白代表沒有有效資料。圖表時間依主機接收時間近似對齊，原始資料保留橋接器時鐘。</p>
     <p id="rpm-warning" class="warn" hidden></p>
     <p id="speed-warning" class="warn" hidden></p>
   </section>
-  <section class="card plot-card"><div class="osc-heading"><div><span class="eyebrow">RECORDS</span><h2>實驗紀錄</h2><p>原始回覆、主機命令與實驗設定；勾選最多兩次比較輸出軸相對起點的角度。</p></div><button id="history-refresh">重新整理</button></div><div id="history" class="dim">載入中…</div><p id="compare-label" class="osc-note"></p><canvas id="compare-plot" style="width:100%;height:180px"></canvas></section>
+  <section class="card plot-card"><div class="osc-heading"><div><span class="eyebrow">Records</span><h2>實驗紀錄</h2><p>原始回覆、主機命令與實驗設定；勾選最多兩次比較輸出軸相對起點的角度。</p></div><button id="history-refresh">重新整理</button></div><div id="history" class="dim">載入中…</div><p id="compare-label" class="osc-note"></p><canvas id="compare-plot" style="width:100%;height:180px"></canvas></section>
 </main>
 <script src="/ui.js"></script>
 <script src="/oscillation.js"></script>

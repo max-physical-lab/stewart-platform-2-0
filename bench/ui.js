@@ -27,13 +27,22 @@ async function post(body) {
 // render(state) every interval; skipped while an IME composes so a focused field is not disturbed
 function poll(render, ms = 250) {
   let busy = false;
+  let disconnected = false;
   const tick = async () => {
     if (busy) return;
     busy = true;
     try {
-      const s = await (await fetch('/api/state')).json();
+      const response = await fetch('/api/state');
+      if (!response.ok) throw new Error('state unavailable');
+      const s = await response.json();
+      if (disconnected) { say('連線已恢復'); disconnected = false; }
       if (!composing) render(s);
-    } catch { say('server not answering', true); }
+    } catch {
+      disconnected = true;
+      say('連線中斷，畫面數值可能已過期；停止指令也可能無法送達。', true);
+      const status = $('device-status');
+      if (status) set(status, '連線中斷 · 狀態未知');
+    }
     busy = false;
   };
   setInterval(tick, ms);
