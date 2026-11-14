@@ -101,16 +101,18 @@ function renderPlots() {
   const cfg = live ? run : form;
   const samples = live ? osc.samples : [], targets = live ? osc.targets : [];
   for (const key of ['angle', 'speed', 'accel']) drawPlot($(`plot-${key}`), samples, cfg, key, targets);
+  // The red line judges exactly what the plots show: the shown theory, plus the measured speed only while it belongs to that run.
+  const measured = Math.max(0, ...samples.flatMap((x) => [x.speed, x.drive_speed]).filter(Number.isFinite).map(Math.abs)) * rpmScale();
+  const over = cfg ? rpmWarning(Math.max(peakRpm(cfg), measured)) : '';
+  $('rpm-warning').hidden = !over; set($('rpm-warning'), over);
   return cfg;
 }
 
 function renderPreview() {
   const cfg = renderPlots(), hz = num($('command-hz'));
   if (!formConfig()) { set($('preview-warning'), '請檢查參數：振幅與頻率須大於 0，起步與結束時間相加不得超過總時間。'); return; }
-  const peak = peakRpm(formConfig()), over = rpmWarning(peak);
-  $('preview-warning').classList.toggle('warn', !!over);
   const maxFrequency = Math.max(cfg.omega, cfg.profile === 'sweep' ? cfg.omega_end : cfg.omega) / (2*Math.PI);
-  set($('preview-warning'), over || (cfg.profile !== 'step' && Number.isFinite(hz) && hz < maxFrequency*10 ? '命令頻率低於最高軌跡頻率的 10 倍，理論曲線不代表實際可追蹤。' : '虛線為理論，實線為實測；改動參數即更新理論曲線。'));
+  set($('preview-warning'), (cfg.profile !== 'step' && Number.isFinite(hz) && hz < maxFrequency*10 ? '命令頻率低於最高軌跡頻率的 10 倍，理論曲線不代表實際可追蹤。' : '虛線為理論，實線為實測；改動參數即更新理論曲線。'));
 }
 for (const id of ['osc-amp', 'osc-omega', 'osc-omega-end', 'osc-duration', 'osc-rise', 'osc-fall', 'osc-profile', 'command-hz', 'axis-unit']) $(id).addEventListener('input', renderPreview);
 $('osc-profile').addEventListener('change', renderPreview);
@@ -143,10 +145,6 @@ function renderOscillation(state) {
   set($('osc-status'), (osc.active ? `ID ${osc.id} · 執行中` : ({idle:'待機', stopped:'停止命令已送出', completed:'時間到，停止命令已送出', 'feedback lost':'回授中斷，停止命令已送出'}[osc.status] || osc.status)) + board + wire + feedback);
   $('speed-warning').hidden = !osc.speed_repeated_while_moving;
   set($('speed-warning'), '驅動器速度連續重複至少 1 秒，期間位置仍有變化；請以原始紀錄與位置差分交叉檢查。');
-  const measuredPeak = Math.max(0, ...osc.samples.flatMap((x) => [x.speed, x.drive_speed]).filter(Number.isFinite).map(Math.abs)) * rpmScale();
-  const livePeak = Number.isFinite(osc.config?.omega) ? Math.max(peakRpm(osc.config), measuredPeak) : measuredPeak;
-  const over = rpmWarning(livePeak).replace('軌跡峰值', '軌跡或實測峰值');
-  $('rpm-warning').hidden = !over; set($('rpm-warning'), over);
   if (oscState?.active && !osc.active) refreshHistory();
   oscState = osc;
   renderPlots();
