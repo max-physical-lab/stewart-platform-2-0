@@ -240,6 +240,8 @@ def handler(rig: Rig):
             if op == "scan":
                 rig.scan()
                 msg = "scanned"
+            elif op == "bus":  # the bridge's S lines: each bus's state and error counters
+                msg = " | ".join(rig.br.bus_states()) or "bus: no S reply from the bridge"
             elif op == "fan":
                 msg = rig.fan(int(float(req.get("arg", 0))))
             elif op in ("imu_zero", "imu_reset"):

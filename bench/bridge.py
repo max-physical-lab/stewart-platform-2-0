@@ -33,6 +33,7 @@ class Bridge:
         self._recent: deque[tuple[int, int, int, bytes]] = deque(maxlen=256)  # (seq, t, id, data)
         self._frame_seq = 0
         self._status: str | None = None
+        self._s_lines: list[str] = []  # every S line of the last bus_states() call (one per CAN bus)
         self.imu: tuple[int, ...] | None = None  # the latest M line of a G474 bridge with an IMU: (t_us, ax..gz raw counts)
         self.imu_who: str | None = None
         self.imu_seen = 0.0
@@ -94,6 +95,7 @@ class Bridge:
                 cap.timeouts.append(int(rest[0]))
         elif tag == "S":
             self._status = line
+            self._s_lines.append(line)
         elif tag == "M" and len(rest) == 7:  # G474 bridge IMU: M <t_us> ax ay az gx gy gz
             self.imu = tuple(int(x) for x in rest)
             self.imu_seen = time.monotonic()
@@ -158,6 +160,15 @@ class Bridge:
             while self._status is None and time.time() < end:
                 self._cond.wait(0.01)
             return self._status
+
+    def bus_states(self, timeout: float = 0.3) -> list[str]:
+        """`S` → one line per CAN bus (state, TEC, REC), in bus order."""
+        with self._cond:
+            self._s_lines = []
+        self.ser.write(b"S\n")
+        time.sleep(timeout)
+        with self._cond:
+            return list(self._s_lines)
 
     def capture(self) -> Capture:
         with self._cond:
