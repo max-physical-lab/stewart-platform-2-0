@@ -66,7 +66,7 @@ class Oscillation:
                 hz = rig.command_hz
                 config = {"id": cid, "amplitude": amp, "omega": omega, "omega_end": omega_end,
                           "hz": hz, "duration": duration, "profile": profile, "rise": rise, "fall": fall, "axis_unit": axis_unit,
-                          "lead": getattr(rig, "lead_s", 0.0), "read_hz": getattr(rig, "read_hz", 400.0)}
+                          "lead": getattr(rig, "lead_s", 0.0), "ff": getattr(rig, "ff_s2", 0.0), "read_hz": getattr(rig, "read_hz", 400.0)}
                 rec = rig.begin_record(config)
                 with rig.lock:
                     if ticket.cancelled.is_set():
@@ -159,7 +159,8 @@ class Oscillation:
         try:
             with rig.lock:
                 lead = cfg.get("lead", 0.0)  # send the reference this far ahead: cancels the drive's tracking delay
-                targets = [rig.axis(reference(k * period / 1e6 + lead, cfg)[0]) - rig.off[self.cid] for k in range(total)]
+                ff = cfg.get("ff", 0.0)  # + ff * acceleration: the second-order part of the inverse of the drive's lag (1/w0^2)
+                targets = [rig.axis((r := reference(k * period / 1e6 + lead, cfg))[0] + ff * r[2]) - rig.off[self.cid] for k in range(total)]
                 br.stream_arm(self.cid, period, F5_MAX_SPEED)
                 k = 0
                 while k < min(total, lookahead):

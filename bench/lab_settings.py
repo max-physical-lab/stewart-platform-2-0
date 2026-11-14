@@ -1,7 +1,7 @@
 """Operator settings of the single-motor lab: F5 command rate, read rate, reference lead (the measured golden values are the defaults)."""
 import math
 
-COMMAND_HZ, READ_HZ, LEAD_MS = 500.0, 400.0, 3.5
+COMMAND_HZ, READ_HZ, LEAD_MS, FF_MS2 = 500.0, 400.0, 3.5, 0.0
 FRAME_BUDGET_HZ = 1005  # the drive serves one own-id frame per 0.995 ms tick: F5 + reads share it (bench.limits, 2026-11-14)
 
 
@@ -17,15 +17,15 @@ WIRE_HZ = 4167  # 500 kbit/s: one 8-byte frame is 240 us on the wire
 
 
 def apply(rig, what: str, value) -> str:
-    x, why = _number(value, {"command_hz": "command rate (Hz)", "read_hz": "read rate (Hz)", "lead_ms": "lead (ms)"}[what])
+    x, why = _number(value, {"command_hz": "command rate (Hz)", "read_hz": "read rate (Hz)", "lead_ms": "lead (ms)", "ff_ms2": "acceleration feed-forward (ms²)"}[what])
     if x is None:
         return why
-    if what != "lead_ms" and x <= 0:
+    if what in ("command_hz", "read_hz") and x <= 0:
         return f"invalid {what}: must be positive"
     with rig.osc.guard:
         if rig.osc.active:
             return "stop oscillation before changing this setting"
-        setattr(rig, {"command_hz": "command_hz", "read_hz": "read_hz", "lead_ms": "lead_s"}[what], x / 1e3 if what == "lead_ms" else x)
+        setattr(rig, {"command_hz": "command_hz", "read_hz": "read_hz", "lead_ms": "lead_s", "ff_ms2": "ff_s2"}[what], x / 1e3 if what == "lead_ms" else x / 1e6 if what == "ff_ms2" else x)
     warn = []
     if rig.command_hz + rig.read_hz > FRAME_BUDGET_HZ:
         warn.append(f"F5 {rig.command_hz:g} + reads {rig.read_hz:g} exceed the drive's ~{FRAME_BUDGET_HZ} frames/s: reads will starve")

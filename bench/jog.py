@@ -54,6 +54,7 @@ class Rig:
         self.zero_source: dict[int, str] = {}
         self.synced: dict[int, bool] = {}
         self.command_hz, self.read_hz, self.lead_s = settings.COMMAND_HZ, settings.READ_HZ, settings.LEAD_MS / 1e3  # golden values (bench.limits / suite 2026-11-14)
+        self.ff_s2 = settings.FF_MS2 / 1e6  # acceleration feed-forward, s^2
         self.log: list[str] = []
         self.fan_pct: int | None = None  # the duty the bridge echoed for its last `f`
         self.tare: tuple[float, float] = (0.0, 0.0)  # the IMU page's zero (roll, pitch), this process only
@@ -244,7 +245,7 @@ class Rig:
                             "age_s": None if st.get("seen") is None else max(0.0, now - st["seen"])}
                       for cid, st in self.state.items()}
         return {"imu": self.imu(), "fan": self.fan_pct, "ratio": self.ratio,
-                "command_hz": self.command_hz, "read_hz": self.read_hz, "lead_ms": self.lead_s * 1e3, "command_budget_hz": settings.FRAME_BUDGET_HZ, "motors": motors,
+                "command_hz": self.command_hz, "read_hz": self.read_hz, "lead_ms": self.lead_s * 1e3, "ff_ms2": self.ff_s2 * 1e6, "command_budget_hz": settings.FRAME_BUDGET_HZ, "motors": motors,
                 "osc": self.osc.snapshot(), "lab": self.lab.snapshot(), "device": {"port": self.port, "error": self.br.error},
                 "log": self.log, "max_rpm": {MODES[m]: v for m, v in MODE_MAX_RPM.items()}}
 

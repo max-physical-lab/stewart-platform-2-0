@@ -1,5 +1,7 @@
 """HTTP routes for the local bench console."""
 import json
+
+from . import lab_settings as settings
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
@@ -90,6 +92,8 @@ def handler(rig):
                 msg = rig.set_read_hz(req.get("arg"))
             elif op == "lead_ms":
                 msg = rig.set_lead_ms(req.get("arg"))
+            elif op == "ff_ms2":
+                msg = settings.apply(rig, "ff_ms2", req.get("arg"))
             elif op == "osc_stop":
                 msg = rig.stop_all()
             elif op == "bus":  # the bridge's S lines: each bus's state and error counters

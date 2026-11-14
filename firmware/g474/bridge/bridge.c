@@ -189,7 +189,7 @@ int main(void) {
         read_bus();
         schedule();
         stream_service();
-        imu_poll();
+        if (!stream_active() && !poll_left) imu_poll(); /* its probe/retry blocks the loop 10-25 ms every 2 s: a read reply is then stamped late (a 15 deg glitch at 1600 RPM) */
         if (now_us() - blink > 250000) { /* 2 Hz: the bridge is alive */
             blink = now_us();
             led_toggle();

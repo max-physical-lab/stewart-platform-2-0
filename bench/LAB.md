@@ -20,3 +20,10 @@
 - 沒有實機量測的發送成功率、停止延遲、失聯行為、曲線精度或新的頻率驗證範圍。舊的歷史靜止資料不能診斷運動時 `0x32` 重複的原因。
 
 在確認可追溯的 CAN 線上時間、停止優先、失聯處理及單馬達排程前，這是開發中的實驗室，不是完整驗收的正式控制系統。
+
+## 2026-11-14 tuning pass (motor ID 4, no load, 16:1)
+- **Periodic 2 s glitch, fixed in firmware:** with no IMU fitted, `imu_poll` re-probed every 2 s and blocked the main loop 10–25 ms; one position reply was stamped late (12–15° error at 1600 RPM, err_max 15° → ≤1.4°). The IMU is now skipped while a stream or `P` poll runs.
+- **Read rate 250 / 400 / 500 Hz (F5 500 Hz, 100°, ω6, glitch-free):** error rms 0.167 / 0.175 / 0.158°, wire σ 87 / 87 / 50 µs: no meaningful difference. 100–600 Hz all within 0.15–0.17° (fast) and 0.043–0.049° (slow). F5 250/333 Hz are worse than 500; 700 is no better.
+- **Lead × acceleration feed-forward (lead 2.5/3.5/4.5 ms × ff 0–100 ms²; 100° ω6 and 150° ω5):** lead 3.5 ms, ff 0 is best (0.15° / 0.19° rms). Any ff makes it worse (0.27–0.31° at 100 ms²); lead ±1 ms costs 2–3×. Gain is 1.000 and the residual has no dominant frequency, so what remains is broadband (dead band, quantisation), not delay or lag. `ff_ms2` stays available (default 0).
+- **Speed/acceleration plots:** their spikes are measurement noise (reply stamps snap to the drive's ~1 ms tick; slow-speed ripple is 86–89 % above 100 Hz), not motion.
+- **One unexplained dropout** (TEC 128, drive reported disabled at ~2.7 s of a 150° sweep; identical rerun fine); power-cycle recovers.
