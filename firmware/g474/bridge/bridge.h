@@ -30,7 +30,7 @@ uint32_t can_ecr(int bus);
 void can_retransmit(bool on); /* off: a frame that errors is dropped, not repeated (the stream's F5s) */
 void stream_service(void);    /* main loop: gives the FDCANs their retransmission back once the stream is over */
 bool stream_active(void);
-bool can_rx(int bus, frame *f);
+bool can_rx(int bus, frame *f, uint64_t *t_us); /* t_us: the frame's hardware arrival time on the now_us() clock */
 void can_watch(void); /* aborts a frame stuck in a TX FIFO */
 void can_status(void); /* the S lines */
 void can_recover(void); /* bus-off: leave INIT */

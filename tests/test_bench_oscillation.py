@@ -62,6 +62,12 @@ class Bridge:
     def frame_seq(self):
         return self.n
 
+    def bus_states(self, timeout=0.3):
+        return ["S RUNNING 0 0 0 0 0 0 b1"]
+
+    def recent_frames(self, n=64):
+        return []
+
     def frames_since(self, seq, cid, code, timeout=0.02):
         time.sleep(0.01)
         if not self.feedback:

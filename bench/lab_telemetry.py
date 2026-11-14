@@ -15,7 +15,6 @@ def collect(osc, drive, ticket, rec, t0):
     board_t0 = osc.board_t0_us
     estimate = Kinematics(AXIS_PER_REV, rig.ratio)
     next_enable, last_rx, last_disp = time.monotonic() + 0.5, time.monotonic(), None
-    prev_pos_t = prev_speed_t = None
     seq = br.frame_seq()
     try:
         br.poll(cid, drive.frame(0x31), max(500, round(1e6 / read_hz)), int(osc.config["duration"] * read_hz * 1.3) + 20)
@@ -37,13 +36,12 @@ def collect(osc, drive, ticket, rec, t0):
                 angle = rig.deg(p + rig.off[cid])
                 osc.reads += 1
                 point = {"t": t, "angle": angle, "position_counts": p, "position_board_us": t_us, "speed": None, "accel": None, "drive_speed": None}
+                fit = estimate.sample(t_us, p)  # every reply feeds the window; one fitted point per DISPLAY_US is plotted
                 if last_disp is None or t_us - last_disp >= DISPLAY_US:
                     last_disp = t_us
-                    speed, acc = estimate.sample(t_us, p)
-                    speed_t = None if speed is None or prev_pos_t is None else (t + prev_pos_t) / 2
-                    accel_t = None if acc is None or speed_t is None or prev_speed_t is None else (speed_t + prev_speed_t) / 2
-                    prev_pos_t, prev_speed_t = t, speed_t
-                    point |= {"speed": speed, "accel": acc, "speed_t": speed_t, "accel_t": accel_t}
+                    if fit is not None:
+                        centre_t = (fit[0] - board_t0) / 1e6
+                        point |= {"speed": fit[1], "accel": fit[2], "speed_t": centre_t, "accel_t": centre_t}
                     with osc.guard:
                         osc.data.append(point)
                 rec.emit({"kind": "sample", **point})

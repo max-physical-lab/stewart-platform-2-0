@@ -4,6 +4,7 @@
 #   sh firmware/g474/flash.sh <firmware.bin>     (build: pio run -d firmware/g474 -e bridge, or via tools/run.sh -o …)
 set -eu
 bin=${1:?usage: flash.sh <firmware.bin>}
+[ -f "$bin" ] || { echo "no such file: $bin (pio builds to firmware/g474/.pio/build/<env>/firmware.bin)" >&2; exit 1; }
 in_dfu() { dfu-util -l 2>/dev/null | grep -q '0483:df11'; }
 if ! in_dfu; then
     port=$(ls /dev/cu.usbmodem* 2>/dev/null | head -1)
@@ -17,7 +18,7 @@ if ! in_dfu; then
         sleep 0.2
     done
 fi
-dfu-util -a 0 -s 0x08000000:leave -D "$bin" 2>&1 | grep -E 'Download done|downloaded successfully|Error opening|No DFU' || true
+dfu-util -a 0 -s 0x08000000:leave -D "$bin" 2>&1 | grep -E 'Download done|downloaded successfully|Error|error|No DFU|Could not' || true
 i=0
 until ls /dev/cu.usbmodem* >/dev/null 2>&1; do
     i=$((i + 1))

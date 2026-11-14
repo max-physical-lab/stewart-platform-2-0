@@ -210,10 +210,14 @@ void u64s(char *s, uint64_t v) { /* newlib-nano's printf has no %llu */
     *s = 0;
 }
 
-bool can_rx(int k, frame *f) {
+bool can_rx(int k, frame *f, uint64_t *t_us) {
     FDCAN_RxHeaderTypeDef rh;
     if (HAL_FDCAN_GetRxFifoFillLevel(&can[k], FDCAN_RX_FIFO0) == 0 || HAL_FDCAN_GetRxMessage(&can[k], FDCAN_RX_FIFO0, &rh, f->d) != HAL_OK)
         return false;
+    /* The frame's own arrival time: the FDCAN stamped it in hardware (16-bit, 2 us ticks, wraps in 131 ms) when it came in, whatever the
+     * main loop was doing since. now minus the ticks since that stamp; anything older than one wrap would be ambiguous. */
+    uint32_t ticks = (can[k].Instance->TSCV - rh.RxTimestamp) & 0xFFFFU;
+    *t_us = now_us() - 2ULL * ticks;
     f->id = (uint16_t)rh.Identifier;
     f->n = (uint8_t)(rh.DataLength > 8 ? 8 : rh.DataLength);
     return true;

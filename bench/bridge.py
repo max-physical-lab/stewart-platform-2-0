@@ -230,6 +230,11 @@ class Bridge(StreamMixin):
                 self._cond.wait(0.005)
         return None
 
+    def recent_frames(self, n: int = 64) -> list[list]:
+        """The last n received frames as [board_us, id, hex]: what the bus said just before something went wrong."""
+        with self._cond:
+            return [[t, cid, d.hex()] for _, t, cid, d in list(self._recent)[-n:]]
+
     def frame_seq(self) -> int:
         with self._cond:
             return self._frame_seq

@@ -66,7 +66,7 @@ class Oscillation:
                 hz = rig.command_hz
                 config = {"id": cid, "amplitude": amp, "omega": omega, "omega_end": omega_end,
                           "hz": hz, "duration": duration, "profile": profile, "rise": rise, "fall": fall, "axis_unit": axis_unit,
-                          "lead": getattr(rig, "lead_s", 0.0), "ff": getattr(rig, "ff_s2", 0.0), "read_hz": getattr(rig, "read_hz", 400.0)}
+                          "lead": getattr(rig, "lead_s", 0.0), "ff": getattr(rig, "ff_s2", 0.0), "dither": getattr(rig, "dither_deg", 0.0), "dither_hz": getattr(rig, "dither_hz", 0.0), "read_hz": getattr(rig, "read_hz", 400.0)}
                 rec = rig.begin_record(config)
                 with rig.lock:
                     if ticket.cancelled.is_set():
@@ -155,12 +155,14 @@ class Oscillation:
         lookahead = max(6, min(600, int(0.15e6 / period)))  # ticks buffered on the board (about 150 ms: what still plays if the host dies, before the 100 ms hold and the brake)
         reason = "stopped"
         telemetry = None
+        tec_warned = False
         stats = {}
         try:
             with rig.lock:
                 lead = cfg.get("lead", 0.0)  # send the reference this far ahead: cancels the drive's tracking delay
                 ff = cfg.get("ff", 0.0)  # + ff * acceleration: the second-order part of the inverse of the drive's lag (1/w0^2)
-                targets = [rig.axis((r := reference(k * period / 1e6 + lead, cfg))[0] + ff * r[2]) - rig.off[self.cid] for k in range(total)]
+                dither, dither_w = cfg.get("dither", 0.0), 2 * math.pi * cfg.get("dither_hz", 0.0)  # a small fast wobble (output deg) to keep the drive out of its dead band
+                targets = [rig.axis((r := reference(k * period / 1e6 + lead, cfg))[0] + ff * r[2] + dither * math.sin(dither_w * k * period / 1e6)) - rig.off[self.cid] for k in range(total)]
                 br.stream_arm(self.cid, period, F5_MAX_SPEED)
                 k = 0
                 while k < min(total, lookahead):
@@ -203,6 +205,10 @@ class Oscillation:
                     polled = now
                     stats = br.stream_stats()
                     self.board = stats
+                    if (stats.get("tec_max") or 0) >= 96 and not tec_warned:  # error-passive is 128: the drive is close to going deaf (2026-11-14 dropout)
+                        tec_warned = True
+                        rec.emit({"kind": "bus_warning", "tec_max": stats["tec_max"], "elapsed_s": now - t0, "frames": br.recent_frames()})
+                        rig.say(f"bus warning: TEC peak {stats['tec_max']} (128 = error-passive)")
                     if stats.get("tripped"):
                         reason = "stream stopped by the board: host fell behind (ring empty 100 ms)"
                         break
@@ -224,6 +230,11 @@ class Oscillation:
                     rig.synced[self.cid] = False
             except Exception as exc:
                 reason += f"; stop failed: {exc}"
+            if reason not in ("stopped", "completed"):  # keep what the bus looked like at the moment of the failure
+                try:
+                    rec.emit({"kind": "fault_snapshot", "reason": reason, "bus": br.bus_states(0.3), "frames": br.recent_frames()})
+                except Exception as exc:
+                    reason += f"; snapshot failed: {exc}"
             if telemetry is not None:
                 telemetry.join(1)
                 if telemetry.is_alive():

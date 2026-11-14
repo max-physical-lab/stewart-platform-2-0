@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
+from .lab_measure import local_fit
 from .lab_trajectory import reference
 
 ROOT = Path(__file__).resolve().parent.parent / "design" / "out" / "bench-lab"
@@ -43,10 +44,8 @@ def analyze(run: dict) -> dict:
     rms = [np.sqrt(np.mean(err(x) ** 2)) for x in shifts]
     tau = float(shifts[int(np.argmin(rms))])
     e0 = err(0.0)
-    dt = np.diff(t)
-    v = np.diff(a) / dt
-    tm = (t[1:] + t[:-1]) / 2
-    ok = (dt > 0) & (dt < 3 * np.median(dt))
+    tm, _, v, _ = local_fit(t, a)  # speed from a local quadratic fit (60 ms window): neighbour differences carry the drive's 1 ms reply-tick noise
+    ok = np.ones(len(v), dtype=bool)
     vr = np.interp(tm - tau, grid, vref_deg)
     ripple = (v - vr)[ok]
     k = ratio / 6.0  # output deg/s -> motor RPM
@@ -59,7 +58,7 @@ def analyze(run: dict) -> dict:
                   "peak_rpm_meas": float(np.abs(v[ok]).max() * k), "err_rms": float(np.sqrt(np.mean(e0**2))), "err_max": float(np.abs(e0).max()),
                   "err_rms_fit": float(min(rms)), "delay_ms": tau * 1e3, "ripple_rms_rpm": float(np.sqrt(np.mean(ripple**2)) * k),
                   "ripple_rel": float(np.sqrt(np.mean(ripple**2)) / max(np.sqrt(np.mean(vr[ok] ** 2)), 1e-9)),
-                  "read_dt_ms": float(np.median(dt) * 1e3), "board_std_us": st.get("lat_std_us"), "wire_std_us": w.get("std_us"),
+                  "read_dt_ms": float(np.median(np.diff(t)) * 1e3), "board_std_us": st.get("lat_std_us"), "wire_std_us": w.get("std_us"),
                   "wire_max_us": w.get("max_us"), "underruns": st.get("underruns"), "tec_max": st.get("tec_max")}
 
 

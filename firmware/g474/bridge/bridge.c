@@ -25,8 +25,8 @@ static int outstanding;
 static void read_bus(void) {
     frame f;
     for (int k = 0; k < N_BUS; k++) {
-        while (can_rx(k, &f)) {
-            uint64_t t = now_us();
+        uint64_t t;
+        while (can_rx(k, &f, &t)) {
             if (drain_until && t + QUIET_US > drain_until) drain_until = t + QUIET_US;
             if (outstanding && f.id == wait_id) {
                 outstanding--;
