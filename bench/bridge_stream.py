@@ -28,8 +28,11 @@ class StreamMixin:
                 raise ConnectionError(f"stream: no {tag} reply to {line.split()[0]}")
             return self.stream_rx[tag]
 
-    def stream_arm(self, cid: int, period_us: int, speed: int):
-        self._stream_cmd(f"a {cid:x} {period_us} {speed}", "AS")
+    def stream_arm(self, cids: int | list[int], period_us: int, speed: int, read_div: int = 0):
+        """One drive, or up to 3 sharing the bus (period_us is each drive's period; push targets in send order: drive 0, 1, 2, 0, ...).
+        read_div m > 0: the board asks each drive for 0x31 right after its F5, every m-th tick (replies arrive as F lines)."""
+        ids = ",".join(f"{c:x}" for c in ([cids] if isinstance(cids, int) else cids))
+        self._stream_cmd(f"a {ids} {period_us} {speed} {read_div}", "AS")
 
     def stream_push(self, axes: list[int]) -> tuple[int, int]:
         """Append absolute axis targets (<= 12 per line); returns (ring slots still free, accepted)."""

@@ -1,8 +1,13 @@
 /* Board-timed F5 stream (bench): the host fills a ring with absolute axis targets, a TIM2 compare interrupt (priority 0,
  * above USB) sends one F5 per period on a fixed grid, so the send times do not depend on the host or the USB link.
- *   A <id hex> <period_us> <speed>   configure (stops a running stream, clears the ring and the stats)
+ *   A <id hex>[,<id hex>...] <period_us> <speed> [<read_div>]
+ *                                    configure (stops a running stream, clears the ring and the stats). Up to 3 drives share the
+ *                                    bus: <period_us> is each drive's period, the ticks rotate through the ids (period/n apart) and
+ *                                    the ring holds the targets in send order (drive 0, 1, 2, 0, ...). read_div m > 0: right after a
+ *                                    drive's F5 the board also asks it for 0x31 (every m-th tick; every STAT_EVERY-th such read asks 0x3A
+ *                                    instead): the F5, the request and the reply then follow each other on the wire, no collisions.
  *   B <axis> ...                     append targets (signed int24 counts); replies "B <free>"
- *   W                                start on the grid; replies "W <t0_us>" (target k goes out at t0 + k*period)
+ *   W                                start on the grid; replies "W <t0_us>" (target k goes out at t0 + k*period/n)
  *   Z                                stop; Y                              report (Y, Y2, YW per bus, YH)
  * The ring running dry holds the last target; after HOLD_US without a new one the board brakes (F7) and stops itself.
  * Stats are the enqueue lateness against the ideal grid (TIM2 us, after the FDCAN TX FIFO write). */
@@ -16,14 +21,17 @@
 #define RING 1024U
 #define HOLD_US 100000U
 #define HIST 32
+#define MAX_IDS 3
+#define STAT_EVERY 250U /* per drive: one read in 250 asks the enable state (0x3A) instead of the position */
 
 static volatile int32_t ring[RING];
 static volatile uint16_t rhead, rtail;
 static volatile bool armed;
 static volatile bool tripped, ending, finished;
-static uint16_t sid, sspeed;
-static uint32_t period;
-static int32_t last_axis;
+static uint16_t sids[MAX_IDS], sspeed;
+static uint32_t period, tick, rd_div, rd_cnt[MAX_IDS], stat_cnt[MAX_IDS];
+static uint8_t nids, jrr;
+static int32_t last_axis[MAX_IDS];
 static bool have_last;
 static bool dar_on;
 static uint32_t idle_us, fail_run, fail_seen, prev_tec;
@@ -62,7 +70,7 @@ static void drain_events(void) {
     }
 }
 
-static void build(frame *f, uint8_t code, const uint8_t *p, uint8_t k) {
+static void build(frame *f, uint16_t sid, uint8_t code, const uint8_t *p, uint8_t k) {
     memset(f, 0, sizeof *f);
     f->id = sid;
     f->d[0] = code;
@@ -81,10 +89,12 @@ void TIM2_IRQHandler(void) {
         return;
     }
     uint32_t due = TIM2->CCR1, entry = TIM2->CNT - due;
-    TIM2->CCR1 = due + period;
+    TIM2->CCR1 = due + tick;
+    uint8_t j = jrr;
+    jrr = (uint8_t)((jrr + 1U) % nids);
     bool fresh = rhead != rtail;
     if (fresh) {
-        last_axis = ring[rtail];
+        last_axis[j] = ring[rtail];
         rtail = (uint16_t)((rtail + 1U) % RING);
         have_last = true;
         idle_us = 0;
@@ -94,25 +104,32 @@ void TIM2_IRQHandler(void) {
         return;
     } else {
         st.under++;
-        idle_us += period;
+        idle_us += tick;
     }
     frame f;
     if (idle_us >= HOLD_US) { /* the host is gone: brake and stand down */
-        build(&f, 0xF7, NULL, 0);
-        transmit(&f);
+        for (uint8_t i = 0; i < nids; i++) {
+            build(&f, sids[i], 0xF7, NULL, 0);
+            transmit(&f);
+        }
         armed = false;
         tripped = true;
         return;
     }
-    uint32_t v = (uint32_t)last_axis & 0xFFFFFFU;
+    uint32_t v = (uint32_t)last_axis[j] & 0xFFFFFFU;
     uint8_t p[6] = {(uint8_t)(sspeed >> 8), (uint8_t)sspeed, 0, (uint8_t)(v >> 16), (uint8_t)(v >> 8), (uint8_t)v};
-    build(&f, 0xF5, p, 6);
+    build(&f, sids[j], 0xF5, p, 6);
     transmit_marked(&f);
+    if (rd_div && ++rd_cnt[j] >= rd_div) { /* the drive answers within ~100 us: F5, request and reply are back to back, a tick later nothing is left on the wire */
+        rd_cnt[j] = 0;
+        build(&f, sids[j], ++stat_cnt[j] >= STAT_EVERY ? (stat_cnt[j] = 0, 0x3A) : 0x31, NULL, 0);
+        transmit(&f);
+    }
     uint32_t fails = can_tx_failures();
     if (fails != fail_seen) { /* a full FIFO: nobody takes the frames; after 20 ms give them up (what bridge_hw's can_watch does for single frames) */
         st.refused += fails - fail_seen;
         fail_seen = fails;
-        if (++fail_run * period >= 20000U) {
+        if (++fail_run * tick >= 20000U) {
             can_abort_all();
             st.aborts++;
             fail_run = 0;
@@ -151,12 +168,28 @@ static void halt(void) { /* (stream_service restores the retransmission) */
 void stream_arm(const char *p) {
     halt();
     char *e;
-    unsigned long id = strtoul(p, &e, 16), per = strtoul(e, &e, 10), spd = strtoul(e, NULL, 10);
-    if (!id || id > 0x7FF || per < 20 || spd > 65535) {
+    uint16_t ids[MAX_IDS];
+    uint8_t n = 0;
+    bool ok = true;
+    for (;;) { /* "4,5,6": hex ids */
+        unsigned long id = strtoul(p, &e, 16);
+        if (e == p || !id || id > 0x7FF || n == MAX_IDS) {
+            ok = false;
+            break;
+        }
+        ids[n++] = (uint16_t)id;
+        p = e;
+        if (*p != ',') break;
+        p++;
+    }
+    unsigned long per = strtoul(p, &e, 10), spd = strtoul(e, &e, 10), div = strtoul(e, NULL, 10);
+    if (!ok || per < 20U * n || spd > 65535 || div > 1000) {
         out("E bad stream\n");
         return;
     }
-    sid = (uint16_t)id, period = (uint32_t)per, sspeed = (uint16_t)spd;
+    nids = n, jrr = 0;
+    for (uint8_t i = 0; i < n; i++) sids[i] = ids[i], rd_cnt[i] = stat_cnt[i] = 0, last_axis[i] = 0;
+    period = (uint32_t)per, tick = period / n, sspeed = (uint16_t)spd, rd_div = (uint32_t)div;
     rhead = rtail = 0;
     have_last = tripped = ending = finished = false;
     idle_us = fail_run = 0;
@@ -202,8 +235,10 @@ void stream_go(void) {
     HAL_NVIC_EnableIRQ(TIM2_IRQn);
     /* the F5s are idempotent (the next tick carries a newer target): a collision with the drive's same-id reply drops one instead of
      * both nodes repeating it until the error counters separate them (16 failures, TEC 134, 1.4 ms) */
-    can_retransmit(false);
-    dar_on = true;
+    if (!rd_div) { /* with reads (several drives, replies on the bus) a frame that loses arbitration to another drive's reply must be repeated, not dropped */
+        can_retransmit(false);
+        dar_on = true;
+    }
     armed = true;
     TIM2->DIER |= TIM_DIER_CC1IE;
     char ts[21];
@@ -247,6 +282,6 @@ void stream_service(void) {
 
 bool stream_hold(uint64_t now) { /* host frames (reads) go out only between ticks: 300 us after one, 300 us before the next */
     if (!armed) return false;
-    uint32_t since = (uint32_t)now - (TIM2->CCR1 - period);
-    return since < 300U || since + 300U > period;
+    uint32_t since = (uint32_t)now - (TIM2->CCR1 - tick), busy = rd_div ? 700U : 300U, guard = rd_div ? 400U : 300U; /* after a tick: the F5 and the read's request and reply */
+    return since < busy || since + guard > tick;
 }

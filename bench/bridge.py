@@ -235,6 +235,15 @@ class Bridge(StreamMixin):
         with self._cond:
             return [[t, cid, d.hex()] for _, t, cid, d in list(self._recent)[-n:]]
 
+    def frames_after(self, seq: int, timeout: float = 0.02) -> tuple[list[tuple[int, int, bytes]], int]:
+        """Every received frame (board time, id, data) after frame number `seq`, and the new number; waits up to `timeout` for the first."""
+        with self._cond:
+            if self.error:
+                raise ConnectionError(self.error)
+            if self._frame_seq == seq:
+                self._cond.wait(timeout)
+            return [(t, fid, fd) for s, t, fid, fd in self._recent if s > seq], self._frame_seq
+
     def frame_seq(self) -> int:
         with self._cond:
             return self._frame_seq

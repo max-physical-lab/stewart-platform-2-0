@@ -1,0 +1,222 @@
+[
+ {
+  "tag": "L_2.5",
+  "ids": [
+   4,
+   5,
+   6
+  ],
+  "hz": 400,
+  "div": 1,
+  "lead": 2.5,
+  "stagger": 0.0,
+  "ma": 3000,
+  "status": "completed",
+  "lost_lines": 0,
+  "tec": 0,
+  "rec": 0,
+  "under": 0,
+  "refused": 0,
+  "aborts": 0,
+  "bus": "S RUNNING 0 0 0 0 0 0 b1",
+  "bus_load_worst_case": 0.744,
+  "id4": {
+   "n": 2392,
+   "read_hz": 398.7,
+   "gap_med_ms": 2.768,
+   "gap_max_ms": 5.0,
+   "err_rms": 0.1159,
+   "err_max": 0.331,
+   "fit": 0.1159,
+   "delay_ms": -0.0,
+   "ripple_rpm": 3.16
+  },
+  "id5": {
+   "n": 2392,
+   "read_hz": 398.7,
+   "gap_med_ms": 2.632,
+   "gap_max_ms": 5.0,
+   "err_rms": 0.1147,
+   "err_max": 0.481,
+   "fit": 0.1147,
+   "delay_ms": -0.0,
+   "ripple_rpm": 3.64
+  },
+  "id6": {
+   "n": 2392,
+   "read_hz": 398.7,
+   "gap_med_ms": 2.636,
+   "gap_max_ms": 5.02,
+   "err_rms": 0.1149,
+   "err_max": 0.399,
+   "fit": 0.1149,
+   "delay_ms": -0.0,
+   "ripple_rpm": 3.51
+  }
+ },
+ {
+  "tag": "L_3.5",
+  "ids": [
+   4,
+   5,
+   6
+  ],
+  "hz": 400,
+  "div": 1,
+  "lead": 3.5,
+  "stagger": 0.0,
+  "ma": 3000,
+  "status": "completed",
+  "lost_lines": 0,
+  "tec": 144,
+  "rec": 0,
+  "under": 0,
+  "refused": 3,
+  "aborts": 0,
+  "bus": "S RUNNING 0 0 0 0 0 0 b1",
+  "bus_load_worst_case": 0.744,
+  "id4": {
+   "n": 2391,
+   "read_hz": 398.5,
+   "gap_med_ms": 2.767,
+   "gap_max_ms": 5.02,
+   "err_rms": 0.1851,
+   "err_max": 0.501,
+   "fit": 0.1167,
+   "delay_ms": -1.0,
+   "ripple_rpm": 4.03
+  },
+  "id5": {
+   "n": 2390,
+   "read_hz": 398.3,
+   "gap_med_ms": 2.632,
+   "gap_max_ms": 7.69,
+   "err_rms": 0.1801,
+   "err_max": 0.518,
+   "fit": 0.1178,
+   "delay_ms": -1.0,
+   "ripple_rpm": 4.39
+  },
+  "id6": {
+   "n": 2390,
+   "read_hz": 398.3,
+   "gap_med_ms": 2.633,
+   "gap_max_ms": 6.72,
+   "err_rms": 0.181,
+   "err_max": 0.504,
+   "fit": 0.1158,
+   "delay_ms": -1.0,
+   "ripple_rpm": 4.33
+  }
+ },
+ {
+  "tag": "L_4.5",
+  "ids": [
+   4,
+   5,
+   6
+  ],
+  "hz": 400,
+  "div": 1,
+  "lead": 4.5,
+  "stagger": 0.0,
+  "ma": 3000,
+  "status": "completed",
+  "lost_lines": 0,
+  "tec": 0,
+  "rec": 0,
+  "under": 0,
+  "refused": 0,
+  "aborts": 0,
+  "bus": "S RUNNING 0 0 0 0 0 0 b1",
+  "bus_load_worst_case": 0.744,
+  "id4": {
+   "n": 2392,
+   "read_hz": 398.7,
+   "gap_med_ms": 2.767,
+   "gap_max_ms": 5.02,
+   "err_rms": 0.3346,
+   "err_max": 0.767,
+   "fit": 0.1172,
+   "delay_ms": -2.0,
+   "ripple_rpm": 6.3
+  },
+  "id5": {
+   "n": 2392,
+   "read_hz": 398.7,
+   "gap_med_ms": 2.63,
+   "gap_max_ms": 5.02,
+   "err_rms": 0.3216,
+   "err_max": 0.746,
+   "fit": 0.1198,
+   "delay_ms": -2.0,
+   "ripple_rpm": 6.32
+  },
+  "id6": {
+   "n": 2392,
+   "read_hz": 398.7,
+   "gap_med_ms": 2.634,
+   "gap_max_ms": 5.01,
+   "err_rms": 0.3258,
+   "err_max": 0.738,
+   "fit": 0.1161,
+   "delay_ms": -2.0,
+   "ripple_rpm": 6.3
+  }
+ },
+ {
+  "tag": "L_6.0",
+  "ids": [
+   4,
+   5,
+   6
+  ],
+  "hz": 400,
+  "div": 1,
+  "lead": 6.0,
+  "stagger": 0.0,
+  "ma": 3000,
+  "status": "completed",
+  "lost_lines": 0,
+  "tec": 0,
+  "rec": 0,
+  "under": 0,
+  "refused": 0,
+  "aborts": 0,
+  "bus": "S RUNNING 0 0 0 0 0 0 b1",
+  "bus_load_worst_case": 0.744,
+  "id4": {
+   "n": 2392,
+   "read_hz": 398.7,
+   "gap_med_ms": 2.768,
+   "gap_max_ms": 5.0,
+   "err_rms": 0.5669,
+   "err_max": 1.083,
+   "fit": 0.1103,
+   "delay_ms": -3.5,
+   "ripple_rpm": 9.97
+  },
+  "id5": {
+   "n": 2392,
+   "read_hz": 398.7,
+   "gap_med_ms": 2.633,
+   "gap_max_ms": 5.98,
+   "err_rms": 0.5566,
+   "err_max": 1.115,
+   "fit": 0.1178,
+   "delay_ms": -3.5,
+   "ripple_rpm": 10.05
+  },
+  "id6": {
+   "n": 2392,
+   "read_hz": 398.7,
+   "gap_med_ms": 2.634,
+   "gap_max_ms": 5.08,
+   "err_rms": 0.5591,
+   "err_max": 1.1,
+   "fit": 0.1154,
+   "delay_ms": -3.5,
+   "ripple_rpm": 9.99
+  }
+ }
+]
