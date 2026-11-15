@@ -23,7 +23,7 @@ FRAME_US = {"f5": 240, "req": 140, "reply": 240}  # worst-case wire time at 500 
 
 
 def ref_at(t: float, ref: dict) -> tuple:
-    return reference(t + ref.get("tshift", 0.0), ref)
+    return reference(t, ref)
 
 
 def bus_load(n_per_bus: int, hz: float, div: int) -> float:
@@ -72,7 +72,7 @@ def play(rig: Rig, ids: list[int], cfg: dict, hz: float, div: int, lead_ms: floa
     total = int(cfg["duration"] * 1e6 / period) + 1
     with rig.lock:
         centers = [rig.deg(rig.servos[c].require_pos() + rig.off[c]) for c in ids]
-    refs = [{**cfg, "center": c, "tshift": stagger * j * 2 * math.pi / cfg["omega"] / n} for j, c in enumerate(centers)]  # stagger 1: phases spread over one period
+    refs = [{**cfg, "center": c, "phase": stagger * j * 2 * math.pi / n} for j, c in enumerate(centers)]  # stagger 1: phases spread over one period
     targets = [rig.axis(ref_at((k + j / n) * period / 1e6 + lead_ms / 1e3, refs[j])[0]) - rig.off[ids[j]] for k in range(total) for j in range(n)]  # send order
     lookahead = max(6, min(600, int(0.15e6 / period))) * n
     rows: dict[int, list] = {c: [] for c in ids}

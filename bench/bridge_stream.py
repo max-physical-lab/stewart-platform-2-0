@@ -70,7 +70,10 @@ class StreamMixin:
         with self._cond:
             while "YH" not in self.stream_rx and time.monotonic() < end:
                 self._cond.wait(0.005)
-            rx = {t: [int(x) for x in v] for t, v in self.stream_rx.items() if t in ("Y", "Y2", "YH", "YE") or t.startswith("YW")}
+            try:
+                rx = {t: [int(x) for x in v] for t, v in self.stream_rx.items() if t in ("Y", "Y2", "YH", "YE") or t.startswith("YW")}
+            except ValueError:  # a report line garbled on the way (seen when a bus is error-passive): ask again, like a missing one
+                raise ConnectionError("stream: garbled stats line") from None
         if not {"Y", "Y2", "YH"} <= set(rx):
             raise ConnectionError("stream: no stats reply")
         y, y2, hist = rx["Y"], rx["Y2"], rx["YH"]

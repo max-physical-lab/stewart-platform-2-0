@@ -24,7 +24,7 @@ def reference(t, cfg):
     else:
         omega = cfg["omega"]
         slope = (cfg.get("omega_end", omega) - omega) / duration if kind == "sweep" else 0
-        phase = omega * t + slope * t * t / 2
+        phase = omega * t + slope * t * t / 2 + cfg.get("phase", 0.0)  # a start phase shifts the wave only, never the rise/fall envelope
         velocity = omega + slope * t
         wave = math.sin(phase)
         dwave = math.cos(phase) * velocity

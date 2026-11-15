@@ -10,7 +10,7 @@
       <label>實驗類型 <select id="g-profile"><option value="sine">正弦追蹤</option><option value="step">步階</option><option value="sweep">線性掃頻</option></select></label>
       ${F('amplitude', '振幅', 20, '°')}${F('omega', '角頻率 ω', 3, 'rad/s')}${F('omega_end', '掃頻終點 ω', 3, 'rad/s')}
       ${F('duration', '運行時間', 6, 's')}${F('rise', '平滑起步', 0.5, 's')}${F('fall', '平滑結束', 0.5, 's')}${F('stagger', '相位錯開 0–1', 0, '')}
-      ${F('hz', '每顆命令頻率', 400, 'Hz')}${F('div', '每 N 次命令讀一次', 1, '')}${F('lead', '參考領先', 2.5, 'ms')}${F('ma', '電流', 3000, 'mA')}
+      ${F('hz', '每顆命令頻率', 333.33, 'Hz')}${F('div', '每 N 次命令讀一次', 1, '')}${F('lead', '參考領先', 4, 'ms')}${F('ma', '電流', 3000, 'mA')}
     </div>
     <div class="osc-actions"><button class="pri" id="g-start">開始同步實驗</button><button class="stop" id="g-stop">停止</button></div>
     <p class="osc-note" id="g-note"></p>
@@ -21,7 +21,7 @@
     const n = picked().length, hz = num($('g-hz')), div = num($('g-div'));
     if (!n || !(hz > 0) || !(div >= 1)) return set($('g-note'), '');
     const load = (k) => (k * hz * (240 + 380 / div)) / 1e4;
-    set($('g-note'), `${n} 顆；每條匯流排最壞負載：平均分在兩條 ${load(Math.ceil(n / 2)).toFixed(0)} %，全在一條 ${load(n).toFixed(0)} %。以目前位置為中心，驅動器會先啟用並設電流（不存檔）。`);
+    set($('g-note'), `${n} 顆；每條匯流排最壞負載：平均分在兩條 ${load(Math.ceil(n / 2)).toFixed(0)} %，全在一條 ${load(n).toFixed(0)} %。以目前位置為中心，驅動器會先啟用並設電流（不存檔）。預設 333.33 Hz（週期 3000 µs，驅動器節拍的整數倍）配 4 ms 領先是實測最佳；500 Hz 以上匯流排過載。`);
   };
   $('g-start').onclick = () => {
     const ids = picked();
