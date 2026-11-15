@@ -135,11 +135,16 @@ class Servo:
         time.sleep(0.15)
         self._verify(0x82, bytes([mode]))
 
-    def set_current(self, ma: int):
-        """不存 flash 的形式（DLC=5，尾 00）。"""
-        self.send(0x83, ma >> 8, ma & 0xFF, 0x00)
-        time.sleep(0.05)
-        self._verify(0x83, ma.to_bytes(2, "big"))
+    def set_current(self, ma: int, save: bool = False) -> float:
+        """不存 flash 的形式（DLC=5，尾 00）；save=True 用存檔形式（無尾 00，驅動器寫 flash，約 5 ms 才回下一個讀取）。
+        回傳寫入後第一個讀取回覆的毫秒數：存檔形式慢（≈5 ms），不存檔形式快（<1 ms）。"""
+        self.send(0x83, ma >> 8, ma & 0xFF, *([] if save else [0x00]))
+        t = time.monotonic()
+        got = self.cfg(0x83)
+        took = (time.monotonic() - t) * 1e3
+        if got is None or not got.endswith(ma.to_bytes(2, "big")):
+            raise RuntimeError(f"cfg 83 want {ma.to_bytes(2, 'big').hex()} got {got and got.hex()}")
+        return took
 
     def set_microstep(self, n: int):
         assert 1 <= n <= 255

@@ -193,6 +193,13 @@ class Rig:
                     return "stopped"
                 self.state[cid]["mode"] = MODES[5]
                 self.state[cid]["max_rpm"] = MODE_MAX_RPM[5]
+            elif op == "current_save":  # 0x83 saved to the drive's flash: the value it powers up with
+                ma = max(0, int(arg or 0))
+                if not self.clear_lag(cid, s, ticket):
+                    return "stopped"
+                took = s.set_current(ma, save=True)
+                self.state[cid]["ma"] = ma
+                return f"ID{cid} current {ma} mA saved (first read {took:.1f} ms)"
             elif op == "current":  # 0x83 without saving: back to the flash value at the next power-up
                 ma = max(0, int(arg or 0))
                 if not self.clear_lag(cid, s, ticket):  # a target the weak current never reached would be chased the moment it rises
