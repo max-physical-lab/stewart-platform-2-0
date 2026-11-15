@@ -31,6 +31,20 @@ def bus_load(n_per_bus: int, hz: float, div: int) -> float:
     return n_per_bus * hz * (FRAME_US["f5"] + ((FRAME_US["req"] + FRAME_US["reply"]) / div if div else 0)) / 1e6
 
 
+def interleave(ids: list[int], s_lines: list[str]) -> list[int]:
+    """Send order that alternates buses (1,4,2,5,3,6 for 1-3 on one bus, 4-6 on the other): a bus then sees a tick every period/(n/buses),
+    not a burst of back-to-back ticks that overflows its 3-frame TX FIFO. S line field 5 is the bus's route mask; unknown ids go last."""
+    groups: dict[int, list[int]] = {}
+    for line in s_lines:
+        f = line.split()
+        if len(f) >= 9:
+            mask = int(f[5])
+            groups[int(f[-1][1:])] = [i for i in ids if mask >> i & 1]
+    queues = [q for q in groups.values() if q]
+    out = [i for k in range(max((len(q) for q in queues), default=0)) for q in queues for i in q[k:k + 1]]
+    return out + [i for i in ids if i not in out]
+
+
 def prepare(rig: Rig, ids: list[int], ma: int, ticket, say: Callable[[str], None] = lambda _: None) -> None:
     """Enable every drive, wait until it stands still, set the (unsaved) current. Raises RuntimeError with the reason."""
     for cid in ids:
@@ -53,6 +67,7 @@ def play(rig: Rig, ids: list[int], cfg: dict, hz: float, div: int, lead_ms: floa
     """Run the stream for cfg["duration"] s. Returns rows (cid -> [(board_us, counts)]), targets, refs, stats, buses, reason, lost.
     The caller must have prepared the drives; the drives are braked at the end whatever happened."""
     br, n = rig.br, len(ids)
+    ids = interleave(ids, br.bus_states(0.2))
     period = round(1e6 / hz)
     total = int(cfg["duration"] * 1e6 / period) + 1
     with rig.lock:
@@ -126,7 +141,7 @@ def play(rig: Rig, ids: list[int], cfg: dict, hz: float, div: int, lead_ms: floa
                     rig.synced[cid] = False
         except Exception as exc:
             reason += f"; stop failed: {exc}"
-    return {"rows": rows, "targets": targets, "refs": refs, "stats": stats, "buses": buses, "reason": reason, "lost": lost, "t0_board": t0_board}
+    return {"rows": rows, "targets": targets, "refs": refs, "stats": stats, "buses": buses, "reason": reason, "lost": lost, "t0_board": t0_board, "ids": ids}
 
 
 def per_drive(rig: Rig, cid: int, d: np.ndarray, ref: dict, t0_board: int, cfg: dict) -> dict:
@@ -155,11 +170,11 @@ def per_drive(rig: Rig, cid: int, d: np.ndarray, ref: dict, t0_board: int, cfg: 
 
 def summarize(rig: Rig, ids: list[int], res: dict, cfg: dict, hz: float, div: int, lead_ms: float) -> tuple[dict, dict]:
     """(json row, npz arrays) for one finished play()."""
-    st = res["stats"]
-    row = {"ids": ids, "hz": hz, "div": div, "lead": lead_ms, "status": res["reason"], "lost_lines": res["lost"], "tec": st.get("tec_max"), "rec": st.get("rec_max"),
+    st, order = res["stats"], res["ids"]
+    row = {"ids": sorted(ids), "order": order, "hz": hz, "div": div, "lead": lead_ms, "status": res["reason"], "lost_lines": res["lost"], "tec": st.get("tec_max"), "rec": st.get("rec_max"),
            "under": st.get("underruns"), "refused": st.get("refused"), "aborts": st.get("aborts"), "buses": res["buses"]}
-    save = {"t0_board_us": res["t0_board"], "ids": ids, "hz": hz, "div": div, "lead": lead_ms, "targets": np.array(res["targets"])}
-    for j, c in enumerate(ids):
+    save = {"t0_board_us": res["t0_board"], "ids": order, "hz": hz, "div": div, "lead": lead_ms, "targets": np.array(res["targets"])}
+    for j, c in enumerate(order):
         d = np.array(res["rows"][c], dtype=np.int64).reshape(-1, 2)
         save[f"t{c}"], save[f"p{c}"] = d[:, 0], d[:, 1]
         row[f"id{c}"] = per_drive(rig, c, d, res["refs"][j], res["t0_board"], cfg)

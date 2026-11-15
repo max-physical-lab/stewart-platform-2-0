@@ -259,8 +259,10 @@ void can_status(void) {
     for (int k = 0; k < N_BUS; k++) {
         uint32_t psr = can[k].Instance->PSR, ecr = can[k].Instance->ECR;
         const char *st = (psr & FDCAN_PSR_BO) ? "BUS_OFF" : (can[k].Instance->CCCR & FDCAN_CCCR_INIT) ? "STOPPED" : "RUNNING";
-        out("S %s %lu %lu %d 0 0 0 b%d\n", st, (unsigned long)(ecr & FDCAN_ECR_TEC), (unsigned long)((ecr & FDCAN_ECR_REC) >> FDCAN_ECR_REC_Pos),
-            !!(can[k].Instance->CCCR & FDCAN_CCCR_DAR), k + 1); /* 4th field: 1 = auto-retransmission off (a stream is running) */
+        uint32_t mask = 0; /* bit i: drive id i answered on this bus (the route table) */
+        for (int i = 0; i < 16; i++) mask |= (route[i] == k + 1) ? 1U << i : 0;
+        out("S %s %lu %lu %d %lu 0 0 b%d\n", st, (unsigned long)(ecr & FDCAN_ECR_TEC), (unsigned long)((ecr & FDCAN_ECR_REC) >> FDCAN_ECR_REC_Pos),
+            !!(can[k].Instance->CCCR & FDCAN_CCCR_DAR), (unsigned long)mask, k + 1); /* 4th field: 1 = auto-retransmission off (a stream is running); 5th: route mask */
     }
 }
 
