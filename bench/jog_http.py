@@ -10,7 +10,7 @@ from .lab_analysis import analyze
 
 BENCH = Path(__file__).parent
 ROUTES = {"/": "motor.html", "/motor": "motor.html", "/fan": "fan.html", "/imu": "imu.html",
-          "/ui.css": "ui.css", "/ui.js": "ui.js", "/oscillation.js": "oscillation.js", "/lab_history.js": "lab_history.js"}
+          "/ui.css": "ui.css", "/ui.js": "ui.js", "/oscillation.js": "oscillation.js", "/lab_history.js": "lab_history.js", "/group.js": "group.js"}
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript"}
 
 
@@ -94,12 +94,17 @@ def handler(rig):
                 msg = rig.set_lead_ms(req.get("arg"))
             elif op == "ff_ms2":
                 msg = settings.apply(rig, "ff_ms2", req.get("arg"))
+            elif op == "group_start":
+                msg = rig.group.start(req.get("ids", []), req)
+            elif op == "group_stop":
+                rig.group.stop()
+                msg = "group stop requested"
             elif op == "osc_stop":
                 msg = rig.stop_all()
             elif op == "bus":  # the bridge's S lines: each bus's state and error counters
                 msg = rig.aux(lambda: " | ".join(rig.br.bus_states()) or "bus: no S reply from the bridge")
             elif op == "fan":
-                msg = rig.aux(lambda: rig.fan(int(float(req.get("arg", 0)))))
+                msg = rig.aux(lambda: rig.fan(float(req.get("arg", 0)), bool(req.get("raw", False))))
             elif op in ("imu_zero", "imu_reset"):
                 msg = rig.imu_tare(op)
             elif op == "stop_all":

@@ -52,7 +52,7 @@ class Bridge(StreamMixin):
         self.imu: tuple[int, ...] | None = None  # the latest M line of a G474 bridge with an IMU: (t_us, ax..gz raw counts)
         self.imu_who: str | None = None
         self.imu_seen = 0.0
-        self.pwm_ack: int | None = None  # the G474 bridge's `PWM <n>%` echo of its last `f <n>` (fan duty on PC7)
+        self.pwm_ack: int | None = None  # the G474 bridge's `PWM <per-mille>` echo of its last `f <n>` (fan power duty on PC7)
         self.stream_rx: dict[str, list[str]] = {}  # the board-timed stream's replies (AS/B/W/Z/Y/Y2/YH), latest line each
         self.cap: Capture | None = None
         self.last_k_us = 0
@@ -147,7 +147,7 @@ class Bridge(StreamMixin):
                 cap.imu.append(self.imu)  # type: ignore[arg-type]
         elif tag == "I" and rest:
             self.imu_who = rest[0]
-        elif tag == "PWM" and rest:  # G474 bridge: PWM <n>%  (echo of `f <n>`)
+        elif tag == "PWM" and rest:  # G474 bridge: PWM <per-mille>  (echo of `f <n>`)
             self.pwm_ack = int(rest[0].rstrip("%"))
         elif tag == "YW" and len(rest) == 8:  # YW b<bus> n sum(hi lo) sum2(hi lo) min max: SOF-to-SOF intervals, 2 us ticks
             self.stream_rx["YW" + rest[0]] = rest[1:]

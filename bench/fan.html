@@ -8,43 +8,46 @@
     <a href="/fan">風扇控制</a><a href="/imu">IMU姿態</a><a href="/motor">馬達控制</a>
   </nav>
   <section class="card">
-    <div class="top"><b>Fan PWM</b><span class="dim">PC7 → LR7843 gate</span></div>
+    <div class="top"><b>Fan PWM</b><span class="dim">PC7 → LR7843 gate → fan power</span></div>
     <div class="big"><span id="duty">—</span></div>
-    <div class="grid3 pair">
-      <div><span id="gate">—</span><span>gate duty (inverted)</span></div>
-      <div><span id="rpm">not measured</span><span>speed</span></div>
+    <div class="row presets" id="mode">
+      <button data-raw="0">Mapped 11–18 %</button><button data-raw="1">Raw 0–100 %</button>
     </div>
     <form class="row go" id="set" autocomplete="off">
-      <input id="pct" type="text" placeholder="fan duty %, 0–100" aria-label="fan duty percent">
+      <input id="pct" type="text" placeholder="0–100" aria-label="fan duty percent">
       <button class="pri" type="submit">Set %</button>
     </form>
     <div class="row presets">
       <button data-pct="0">0</button><button data-pct="25">25</button><button data-pct="50">50</button><button data-pct="75">75</button><button data-pct="100">100</button>
     </div>
-    <p class="dim hint" id="note">
-      Fan duty is what the fan sees on its PWM input. The LR7843 inverts the line, so the gate gets 100 − duty.
-      Speed is not measured: the tach line is unplugged.
-    </p>
+    <p class="dim hint" id="note"></p>
   </section>
   <div class="bar"><span id="msg"></span></div>
 </main>
 <script src="/ui.js"></script>
 <script>
-// the duty the bridge last confirmed (state.fan); the box is written only on first load, never after
-let first = true;
-const pctOf = (el) => Math.max(0, Math.min(100, Math.round(num(el))));
+// the value the bridge last confirmed (state.fan, state.fan_raw); the box is written only on first load, never after
+let first = true, raw = false;
+const NOTE = [
+  'Mapped: 0 = off, 1–100 map linearly onto 11–18 % duty (the fan\'s measured run window). From off it is first driven at 16 % for 1 s.',
+  'Raw: the value is the duty in %, 0.1 steps, sent as is (no mapping, no kick). Only the power wires are connected; no speed feedback.'];
+const pctOf = (el) => Math.max(0, Math.min(100, num(el)));
+const send = (v) => post({ op: 'fan', arg: v, raw });
+const paint = () => {
+  for (const b of document.querySelectorAll('[data-raw]')) b.classList.toggle('pri', (b.dataset.raw === '1') === raw);
+  $('note').textContent = NOTE[raw ? 1 : 0];
+};
+for (const b of document.querySelectorAll('[data-raw]')) b.onclick = () => { raw = b.dataset.raw === '1'; paint(); };
 $('set').onsubmit = (e) => {
   e.preventDefault();
-  const n = num($('pct'));
-  if (Number.isFinite(n)) post({ op: 'fan', arg: pctOf($('pct')) });
+  if (Number.isFinite(num($('pct')))) send(pctOf($('pct')));
   else say('duty is not a number', true);
 };
 for (const b of document.querySelectorAll('[data-pct]')) {
-  b.onclick = () => { $('pct').value = b.dataset.pct; post({ op: 'fan', arg: +b.dataset.pct }); };
+  b.onclick = () => { $('pct').value = b.dataset.pct; send(+b.dataset.pct); };
 }
 poll((s) => {
-  if (first) { $('pct').value = s.fan ?? 50; first = false; }
+  if (first) { raw = !!s.fan_raw; $('pct').value = s.fan ?? 50; first = false; paint(); }
   set($('duty'), s.fan == null ? 'not set' : `${s.fan}%`);
-  set($('gate'), s.fan == null ? '—' : `${100 - s.fan}%`);
 });
 </script>

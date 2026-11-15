@@ -24,18 +24,36 @@ def imu_tare(self, op: str) -> str:
     self.tare = (self.tare[0] + m["roll"], self.tare[1] + m["pitch"])
     return "IMU zeroed here"
 
-def fan(self, pct: int) -> str:
-    """`f <pct>` to the bridge: the fan's PWM duty on PC7 (the MOSFET inverts it, the gate gets 100-pct).
-    The bridge echoes `PWM <pct>%`; no echo means it did not take the line."""
-    pct = max(0, min(100, pct))
-    with self.lock:
-        self.br.pwm_ack = None
-        self.br.raw(f"f {pct}")
-        end = time.monotonic() + 0.5
-        while self.br.pwm_ack != pct and time.monotonic() < end:
-            time.sleep(0.01)
-    if self.br.pwm_ack != pct:
-        return "fan: no echo from the bridge (G474 bridge with the fan line?)"
-    self.fan_pct = pct
-    return f"fan {pct}% (gate {100 - pct}%, MOSFET inverts)"
+# The fan's measured window (operator, 2026-11-14, power wires only on the LR7843): the lowest duty that keeps it running
+# is 11 %, it saturates near 18 %, and below ~15 % it only holds a speed if it was first spun above that.
+FAN_MIN_PM, FAN_MAX_PM, FAN_KICK_PM, FAN_KICK_S = 110, 180, 160, 1.0  # per-mille of the 25 kHz period; kick: 16 % for 1 s
 
+
+def fan(self, pct: float, raw: bool = False) -> str:
+    """The page's duty -> the bridge's `f <per-mille>`. Mapped mode (default): 0 is off, 1-100 map linearly onto 11-18 %
+    duty, and from off to a target under the kick level the fan is first driven at the kick duty. Raw mode: the value is
+    the duty in percent, 0.1 steps, no mapping, no kick. The bridge echoes `PWM <per-mille>`."""
+    pct = max(0.0, min(100.0, float(pct)))
+    if raw:
+        pm = round(pct * 10)
+    else:
+        pct = round(pct)
+        pm = 0 if pct == 0 else round(FAN_MIN_PM + (FAN_MAX_PM - FAN_MIN_PM) * pct / 100)
+    with self.lock:
+        if not raw and (self.fan_pct or 0) == 0 and 0 < pm < FAN_KICK_PM:
+            if (why := _fan_send(self, FAN_KICK_PM)):
+                return why
+            time.sleep(FAN_KICK_S)
+        if (why := _fan_send(self, pm)):
+            return why
+    self.fan_pct, self.fan_raw = pct, raw
+    return f"fan {pct:g}% ({'raw' if raw else 'mapped'}, duty {pm / 10:.1f}%)"
+
+
+def _fan_send(self, pm: int) -> str | None:
+    self.br.pwm_ack = None
+    self.br.raw(f"f {pm}")
+    end = time.monotonic() + 0.5
+    while self.br.pwm_ack != pm and time.monotonic() < end:
+        time.sleep(0.01)
+    return None if self.br.pwm_ack == pm else "fan: no echo from the bridge (G474 bridge with the fan line?)"

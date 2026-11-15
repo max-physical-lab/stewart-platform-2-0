@@ -13,3 +13,4 @@ design/out/
 firmware/g474/build/
 firmware/g474/.pio/
 firmware/g474/firmware.map
+.lab/

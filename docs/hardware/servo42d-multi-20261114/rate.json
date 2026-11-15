@@ -1,0 +1,112 @@
+[
+ {
+  "tag": "R_250_1",
+  "ids": [
+   4,
+   5,
+   6
+  ],
+  "hz": 250,
+  "div": 1,
+  "lead": 3.5,
+  "stagger": 0.0,
+  "ma": 3000,
+  "status": "completed",
+  "lost_lines": 0,
+  "tec": 0,
+  "rec": 0,
+  "under": 0,
+  "refused": 0,
+  "aborts": 0,
+  "bus": "S RUNNING 0 0 0 0 0 0 b1",
+  "bus_load_worst_case": 0.465,
+  "id4": {
+   "n": 1495,
+   "read_hz": 249.2,
+   "gap_med_ms": 3.994,
+   "gap_max_ms": 8.0,
+   "err_rms": 0.3427,
+   "err_max": 1.101,
+   "fit": 0.2255,
+   "delay_ms": 0.5,
+   "ripple_rpm": 10.49
+  },
+  "id5": {
+   "n": 1495,
+   "read_hz": 249.2,
+   "gap_med_ms": 3.986,
+   "gap_max_ms": 8.0,
+   "err_rms": 0.3559,
+   "err_max": 1.391,
+   "fit": 0.2268,
+   "delay_ms": 0.5,
+   "ripple_rpm": 10.96
+  },
+  "id6": {
+   "n": 1495,
+   "read_hz": 249.2,
+   "gap_med_ms": 3.988,
+   "gap_max_ms": 8.0,
+   "err_rms": 0.3665,
+   "err_max": 1.447,
+   "fit": 0.2402,
+   "delay_ms": 0.5,
+   "ripple_rpm": 11.41
+  }
+ },
+ {
+  "tag": "R_250_2",
+  "ids": [
+   4,
+   5,
+   6
+  ],
+  "hz": 250,
+  "div": 2,
+  "lead": 3.5,
+  "stagger": 0.0,
+  "ma": 3000,
+  "status": "completed",
+  "lost_lines": 0,
+  "tec": 0,
+  "rec": 0,
+  "under": 0,
+  "refused": 0,
+  "aborts": 0,
+  "bus": "S RUNNING 0 0 0 0 0 0 b1",
+  "bus_load_worst_case": 0.323,
+  "id4": {
+   "n": 747,
+   "read_hz": 124.5,
+   "gap_med_ms": 7.989,
+   "gap_max_ms": 15.99,
+   "err_rms": 0.3298,
+   "err_max": 1.067,
+   "fit": 0.2139,
+   "delay_ms": 0.5,
+   "ripple_rpm": 9.19
+  },
+  "id5": {
+   "n": 747,
+   "read_hz": 124.5,
+   "gap_med_ms": 7.973,
+   "gap_max_ms": 15.98,
+   "err_rms": 0.3574,
+   "err_max": 1.416,
+   "fit": 0.2287,
+   "delay_ms": 0.5,
+   "ripple_rpm": 10.66
+  },
+  "id6": {
+   "n": 747,
+   "read_hz": 124.5,
+   "gap_med_ms": 7.974,
+   "gap_max_ms": 15.99,
+   "err_rms": 0.3468,
+   "err_max": 1.279,
+   "fit": 0.2273,
+   "delay_ms": 0.5,
+   "ripple_rpm": 10.67
+  }
+ }
+]

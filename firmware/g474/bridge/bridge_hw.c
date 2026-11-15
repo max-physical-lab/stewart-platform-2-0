@@ -149,11 +149,22 @@ static void can_tx(int k, const frame *f) {
     else if (!tx_since[k]) tx_since[k] = now_us();
 }
 
+/* Drive ids 0-15 are routed: the bus a drive last answered on (learned in can_rx, 0 = not heard yet) is the only one its
+ * frames go to, so two buses of three drives each carry half the traffic each. Unheard ids, and any id whose bus is in
+ * bus-off, still go to every bus. */
+static volatile uint8_t route[16];
+
 bool transmit(const frame *f) { /* main loop and the stream interrupt both come here: the FIFO writes are one critical section */
     bool any = false;
     uint32_t pm = __get_PRIMASK();
     __disable_irq();
+    int only = f->id < 16 ? route[f->id] : 0;
+    if (only && (can[only - 1].Instance->CCCR & FDCAN_CCCR_INIT)) {
+        route[f->id] = 0;
+        only = 0;
+    }
     for (int k = 0; k < N_BUS; k++) {
+        if (only && k != only - 1) continue;
         if (can[k].Instance->CCCR & FDCAN_CCCR_INIT) continue; /* bus-off (nothing on it, or a fault): R brings it back */
         can_tx(k, f);
         any = true;
@@ -220,6 +231,7 @@ bool can_rx(int k, frame *f, uint64_t *t_us) {
     *t_us = now_us() - 2ULL * ticks;
     f->id = (uint16_t)rh.Identifier;
     f->n = (uint8_t)(rh.DataLength > 8 ? 8 : rh.DataLength);
+    if (f->id < 16) route[f->id] = (uint8_t)(k + 1);
     return true;
 }
 
@@ -339,156 +351,30 @@ void pin_scan(void) {
     out("G done active=%d window=%dms\n", active, SCAN_MS);
 }
 
-/* ---- fan test: PWM out on PC7 (TIM3_CH2, AF2), 25 kHz; tach read on PC6 (input, pull-up) ---- */
-#define FAN_PWM_PORT GPIOC
-#define FAN_PWM_PIN GPIO_PIN_7
-#define FAN_TACH_PORT GPIOC
-#define FAN_TACH_PIN GPIO_PIN_6
+/* ---- fan: PC7 (TIM3_CH2, AF2) is a 25 kHz hardware PWM into the LR7843 gate; the MOSFET switches the fan's 12 V
+ * return. Only the fan's power wires are connected (yellow and blue float), so the duty (per-mille) = the share of each period the
+ * fan is powered: 0 = off, 100 = fully on. No inversion, no tach, no feedback. */
 #define FAN_ARR 6799 /* 170 MHz / 6800 = 25 kHz */
 
-void fan_pwm(int pct) {
-    if (pct < 0) pct = 0;
-    if (pct > 100) pct = 100;
-    /* (re)configured on every call: fan_pullcheck turns PC7 into an input, and the PWM must come back without a reset */
+void fan_pwm(int pm) { /* per-mille of the period powered, 0-1000 */
+    if (pm < 0) pm = 0;
+    if (pm > 1000) pm = 1000;
     __HAL_RCC_GPIOC_CLK_ENABLE();
     __HAL_RCC_TIM3_CLK_ENABLE();
     GPIO_InitTypeDef g = {0};
-    g.Pin = FAN_PWM_PIN;
-    /* push-pull into the LR7843 gate (logic level, 3.3 V drives it fully). The MOSFET now sits between us and the fan's
-     * PWM input, so the fan's own pull-up is no longer ours to rely on; the open drain of the earlier wiring is gone. */
+    g.Pin = GPIO_PIN_7;
     g.Mode = GPIO_MODE_AF_PP;
     g.Pull = GPIO_NOPULL;
     g.Speed = GPIO_SPEED_FREQ_LOW;
     g.Alternate = GPIO_AF2_TIM3;
-    HAL_GPIO_Init(FAN_PWM_PORT, &g);
+    HAL_GPIO_Init(GPIOC, &g);
     TIM3->PSC = 0;
     TIM3->ARR = FAN_ARR;
     TIM3->CCMR1 = (TIM3->CCMR1 & ~(TIM_CCMR1_OC2M | TIM_CCMR1_CC2S)) | (6U << 12) | TIM_CCMR1_OC2PE; /* PWM mode 1 */
     TIM3->CCER |= TIM_CCER_CC2E;
     TIM3->CR1 |= TIM_CR1_ARPE | TIM_CR1_CEN;
     TIM3->EGR = TIM_EGR_UG;
-    /* the MOSFET inverts: gate high pulls the fan's PWM line low, so the gate duty is the complement of the fan duty */
-    TIM3->CCR2 = (uint32_t)((FAN_ARR + 1) * (100 - pct) / 100);
-}
-
-/* rising edges on the tach pin in 1 s = its frequency in Hz. A level must hold 20 us before it counts, so the ringing of
- * an unterminated wire does not count as pulses. */
-uint32_t fan_tach_hz(void) {
-    GPIO_InitTypeDef g = {0};
-    __HAL_RCC_GPIOC_CLK_ENABLE();
-    g.Pin = FAN_TACH_PIN;
-    g.Mode = GPIO_MODE_INPUT;
-    g.Pull = GPIO_PULLUP;
-    HAL_GPIO_Init(FAN_TACH_PORT, &g);
-    uint32_t n = 0, stable = FAN_TACH_PORT->IDR & FAN_TACH_PIN, cur = stable;
-    uint64_t end = now_us() + 1000000ULL, since = now_us();
-    while (true) {
-        uint64_t t = now_us();
-        if (t >= end) break;
-        uint32_t v = FAN_TACH_PORT->IDR & FAN_TACH_PIN;
-        if (v != cur) {
-            cur = v;
-            since = t;
-        } else if (v != stable && t - since >= 20) {
-            stable = v;
-            if (v) n++;
-        }
-    }
-    return n;
-}
-
-/* the level-duration histogram of the tach pin over 2 s: how long each high or low stretch lasted, in us. A real FG
- * pulse train shows a peak at half its period; noise piles up under 100 us. Lines: H <lo_us>-<hi_us> <count>. */
-void fan_tach_hist(void) {
-    static const uint32_t EDGES[] = {20, 100, 300, 1000, 3000, 10000, 30000, 0xFFFFFFFFU};
-    uint32_t count[8] = {0};
-    GPIO_InitTypeDef g = {0};
-    __HAL_RCC_GPIOC_CLK_ENABLE();
-    g.Pin = FAN_TACH_PIN;
-    g.Mode = GPIO_MODE_INPUT;
-    g.Pull = GPIO_PULLUP;
-    HAL_GPIO_Init(FAN_TACH_PORT, &g);
-    uint32_t cur = FAN_TACH_PORT->IDR & FAN_TACH_PIN;
-    uint64_t end = now_us() + 2000000ULL, since = now_us();
-    while (true) {
-        uint64_t t = now_us();
-        if (t >= end) break;
-        uint32_t v = FAN_TACH_PORT->IDR & FAN_TACH_PIN;
-        if (v != cur) {
-            uint64_t dt = t - since;
-            int b = 0;
-            while (dt >= EDGES[b] && b < 7) b++;
-            count[b]++;
-            cur = v;
-            since = t;
-        }
-    }
-    uint32_t lo = 0;
-    for (int b = 0; b < 8; b++) {
-        if (EDGES[b] == 0xFFFFFFFFU) out("H %lu-inf %lu\n", (unsigned long)lo, (unsigned long)count[b]);
-        else out("H %lu-%lu %lu\n", (unsigned long)lo, (unsigned long)EDGES[b], (unsigned long)count[b]);
-        lo = EDGES[b];
-    }
-    out("H done\n");
-}
-
-/* the 'x' command, a response test: hold a fan line (6 = yellow, 7 = green) low for 4 s, release it (its own pull-up then
- * sets the level the fan sees: 100 % if it is the PWM input), and count the level changes on PC6 in 500 ms windows for
- * 6 s. A PWM input's release spins the fan up, so the commutation noise on PC6 rises; a line that is not the PWM input
- * changes nothing. Lines: X <ms> <changes>. */
-void fan_response(int pin_no) {
-    GPIO_TypeDef *port = GPIOC;
-    uint16_t pin = pin_no == 7 ? GPIO_PIN_7 : GPIO_PIN_6;
-    GPIO_InitTypeDef g = {0};
-    __HAL_RCC_GPIOC_CLK_ENABLE();
-    g.Pin = pin;
-    g.Mode = GPIO_MODE_OUTPUT_OD;
-    g.Pull = GPIO_NOPULL;
-    g.Speed = GPIO_SPEED_FREQ_LOW;
-    HAL_GPIO_Init(port, &g);
-    HAL_GPIO_WritePin(port, pin, GPIO_PIN_RESET);
-    uint64_t t0 = now_us();
-    while (now_us() - t0 < 4000000ULL) {}
-    g.Mode = GPIO_MODE_INPUT;
-    g.Pull = GPIO_PULLUP;
-    HAL_GPIO_Init(port, &g);
-    for (int w = 0; w < 12; w++) {
-        uint64_t end = now_us() + 500000ULL;
-        uint32_t n = 0, prev = FAN_TACH_PORT->IDR & FAN_TACH_PIN;
-        while (now_us() < end) {
-            uint32_t v = FAN_TACH_PORT->IDR & FAN_TACH_PIN;
-            if (v != prev) n++;
-            prev = v;
-        }
-        out("X %lu %lu\n", (unsigned long)((w + 1) * 500), (unsigned long)n);
-    }
-    out("X done\n");
-}
-
-/* the 'd' command: is there a pull-up on the fan's side of PC6 / PC7? Read each line with our own pull-DOWN: a PWM input
- * (10 k to 5 V inside the fan) reads high through it, an open-collector line with no pull-up of its own reads low. Lines: D <pin> <level>. */
-void fan_pullcheck(void) {
-    static const uint16_t PINS2[2] = {GPIO_PIN_6, GPIO_PIN_7};
-    __HAL_RCC_GPIOC_CLK_ENABLE();
-    for (int i = 0; i < 2; i++) {
-        GPIO_InitTypeDef g = {0};
-        g.Pin = PINS2[i];
-        g.Mode = GPIO_MODE_INPUT;
-        g.Pull = GPIO_PULLDOWN;
-        HAL_GPIO_Init(GPIOC, &g);
-    }
-    HAL_Delay(2);
-    for (int i = 0; i < 2; i++) out("D C%d %d\n", i == 0 ? 6 : 7, (GPIOC->IDR & PINS2[i]) ? 1 : 0);
-    for (int i = 0; i < 2; i++) {
-        GPIO_InitTypeDef g = {0};
-        g.Pin = PINS2[i];
-        g.Mode = GPIO_MODE_INPUT;
-        g.Pull = GPIO_PULLUP;
-        HAL_GPIO_Init(GPIOC, &g);
-    }
-    HAL_Delay(2);
-    for (int i = 0; i < 2; i++) out("U C%d %d\n", i == 0 ? 6 : 7, (GPIOC->IDR & PINS2[i]) ? 1 : 0);
-    out("D done\n");
+    TIM3->CCR2 = (uint32_t)((FAN_ARR + 1) * pm / 1000);
 }
 
 /* the 'p' command: every unused pin with OUR pull-down. A pin that reads high has a pull-up on the far side of its wire

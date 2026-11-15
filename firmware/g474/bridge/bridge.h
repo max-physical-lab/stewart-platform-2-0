@@ -21,7 +21,7 @@ void out(const char *fmt, ...) __attribute__((format(printf, 1, 2))); /* a line 
 void hex(char *s, const uint8_t *d, uint8_t n);
 void u64s(char *s, uint64_t v); /* decimal */
 
-bool transmit(const frame *f); /* on every bus not in bus-off; false: none was up (an E line said so) */
+bool transmit(const frame *f); /* drive ids 0-15: only the bus the drive last answered on; every other id (and unheard ones): every bus not in bus-off; false: none was up (an E line said so) */
 bool transmit_marked(const frame *f);        /* transmit, with a TX event (SOF timestamp) for each copy */
 bool can_tx_event(int bus, uint16_t *ts);   /* next SOF timestamp of a marked frame (2 us ticks, 16 bits), or false */
 uint32_t can_tx_failures(void);
@@ -37,12 +37,8 @@ void can_recover(void); /* bus-off: leave INIT */
 void imu_init(void);    /* imu.c: I2C3 + the MPU-9255 */
 void imu_poll(void);    /* once per main-loop pass: a sample every 10 ms (M line) */
 void pin_scan(void);    /* 'g': which unused pins change or read low (bridge_hw.c) */
-void fan_pwm(int pct);         /* the fan test: PWM on PC7, duty 0-100 % */
-uint32_t fan_tach_hz(void);   /* the fan test: rising edges on PC6 in 1 s */
-void fan_tach_hist(void);     /* the fan test: tach pin level-duration histogram over 2 s */
+void fan_pwm(int pm);         /* 'f <per-mille>': 25 kHz PWM on PC7 into the LR7843 gate = the share of time the fan is powered, 0-1000 */
 void imu_scan(void);          /* 'i': which I2C addresses answer on the IMU bus */
-void fan_response(int pin_no); /* 'x6' / 'x7': hold a fan line low 4 s, release, count PC6 changes */
-void fan_pullcheck(void);     /* 'd': pull-down / pull-up read of PC6 and PC7 (the fan's own pull-ups) */
 void pin_pullup_search(void); /* 'p': unused pins that read high with our pull-down (a pull-up on the far side) */
 void stream_arm(const char *p);  /* stream.c: the board-timed F5 stream (A/B/G/Z/Y lines) */
 void stream_push(const char *p);

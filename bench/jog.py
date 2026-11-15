@@ -21,6 +21,7 @@ from .bridge import Bridge
 from .lab_state import LabState
 from .lab_connection import poll as poll_device, reconnect as reconnect_device
 from .offline import OfflineBridge
+from .lab_group import GroupRun
 from .oscillation import Oscillation
 from .jog_http import handler
 from .servo import AXIS_PER_REV, F5_MAX_SPEED, MODE_MAX_RPM, Servo
@@ -57,9 +58,12 @@ class Rig:
         self.ff_s2 = settings.FF_MS2 / 1e6  # acceleration feed-forward, s^2
         self.dither_deg, self.dither_hz = 0.0, 0.0  # experimental: dead-band dither (output deg, Hz); off
         self.log: list[str] = []
-        self.fan_pct: int | None = None  # the duty the bridge echoed for its last `f`
+        self.fan_pct: float | None = None  # the page value of the last `f` the bridge echoed
+        self.fan_raw = False  # ...and whether it was raw duty (True) or mapped onto the fan's run window (False)
         self.tare: tuple[float, float] = (0.0, 0.0)  # the IMU page's zero (roll, pitch), this process only
         self.osc = Oscillation(self)
+        self.group = GroupRun(self)
+        self.buses: list[str] = []  # the bridge's S lines, refreshed by the idle poll
 
     def say(self, msg: str):
         self.log = (self.log + [time.strftime("%H:%M:%S ") + msg])[-12:]
@@ -236,8 +240,8 @@ class Rig:
     def imu_tare(self, op):
         return peripherals.imu_tare(self, op)
 
-    def fan(self, pct):
-        return peripherals.fan(self, pct)
+    def fan(self, pct, raw=False):
+        return peripherals.fan(self, pct, raw)
 
     def snapshot(self) -> dict:
         now = time.monotonic()
@@ -245,9 +249,9 @@ class Rig:
             motors = {cid: {**st, "zero_source": self.zero_source.get(cid),
                             "age_s": None if st.get("seen") is None else max(0.0, now - st["seen"])}
                       for cid, st in self.state.items()}
-        return {"imu": self.imu(), "fan": self.fan_pct, "ratio": self.ratio,
+        return {"imu": self.imu(), "fan": self.fan_pct, "fan_raw": self.fan_raw, "ratio": self.ratio,
                 "command_hz": self.command_hz, "read_hz": self.read_hz, "lead_ms": self.lead_s * 1e3, "ff_ms2": self.ff_s2 * 1e6, "command_budget_hz": settings.FRAME_BUDGET_HZ, "motors": motors,
-                "osc": self.osc.snapshot(), "lab": self.lab.snapshot(), "device": {"port": self.port, "error": self.br.error},
+                "osc": self.osc.snapshot(), "group": self.group.snapshot(), "buses": self.buses, "lab": self.lab.snapshot(), "device": {"port": self.port, "error": self.br.error},
                 "log": self.log, "max_rpm": {MODES[m]: v for m, v in MODE_MAX_RPM.items()}}
 
 

@@ -7,8 +7,9 @@ from .offline import OfflineBridge
 
 
 def poll(self):
+    last_bus = 0.0
     while True:
-        if self.osc.active:
+        if self.osc.active or self.group.active:
             if self.br.error:
                 self.lab.offline(self.br.error)
             time.sleep(0.05)
@@ -20,6 +21,9 @@ def poll(self):
             with self.lock:
                 if self.br.error:
                     raise ConnectionError(self.br.error)
+                if time.monotonic() - last_bus > 2.0:
+                    last_bus = time.monotonic()
+                    self.buses = self.br.bus_states(0.2)
                 for cid, s in list(self.servos.items()):
                     p, en = s.pos(), s.enabled()
                     st = self.state[cid]
@@ -34,6 +38,10 @@ def poll(self):
             self.lab.offline(f"device disconnected: {exc}")
             for st in self.state.values():
                 st["ok"] = False
+            self.fan_pct = None  # a replugged bridge restarts with the fan off; never show the old duty
+            if glob.glob("/dev/cu.usbmodem*"):  # the board is back: reopen it without a click, after the port settles
+                time.sleep(1.0)
+                self.reconnect()
         time.sleep(0.1)
 
 def reconnect(self):

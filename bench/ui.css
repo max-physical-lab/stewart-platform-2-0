@@ -67,3 +67,6 @@ button:disabled { opacity:.5; cursor:not-allowed; }
 .run-row label { display:flex; align-items:center; gap:4px; flex-wrap:wrap; } .run-row input { width:auto; min-height:24px; } .run-row a { margin-right:12px; color:var(--acc); }
 canvas { width:100%; height:135px; display:block; }
 @media (max-width:680px) { body { padding:16px 12px 48px; } .osc-fields { grid-template-columns:repeat(2,minmax(0,1fr)); } .oscillation, .plot-card { padding:14px; } header h1 { width:100%; } .jog button, .ctl button { padding:0 3px; } }
+.g-drives { display:flex; flex-wrap:wrap; gap:8px 16px; } .g-drives label { display:flex; gap:6px; align-items:center; color:var(--ink); }
+.table-wrap { overflow-x:auto; } .table-wrap table { border-collapse:collapse; width:100%; } .table-wrap th, .table-wrap td { padding:4px 8px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; } .table-wrap th:first-child, .table-wrap td:first-child { text-align:left; }
+.g-drives label { white-space:nowrap; } .g-drives input { width:auto; }

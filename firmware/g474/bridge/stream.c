@@ -21,7 +21,7 @@
 #define RING 1024U
 #define HOLD_US 100000U
 #define HIST 32
-#define MAX_IDS 3
+#define MAX_IDS 6
 #define STAT_EVERY 250U /* per drive: one read in 250 asks the enable state (0x3A) instead of the position */
 
 static volatile int32_t ring[RING];
