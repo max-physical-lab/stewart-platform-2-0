@@ -6,10 +6,10 @@
 #   PORT=8741 ./lab.sh  another HTTP port
 # One server at a time: the previous one (pidfile, strays of this repo, whatever holds the port) is stopped first, and
 # the new one is started detached with its pid recorded, so nothing is left running unaccounted for.
-# `lab` on PATH: ln -sf <repo>/lab.sh ~/.local/bin/lab
+# `cheat` on PATH: ln -sf <repo>/lab.sh ~/.local/bin/cheat
 # Exit: 0 server up and board online | 2 server up but no board / board not answering | 1 server failed to start.
 set -u
-SELF=$0; [ -L "$SELF" ] && SELF=$(readlink "$SELF")  # `lab` on PATH is a symlink
+SELF=$0; [ -L "$SELF" ] && SELF=$(readlink "$SELF")  # `cheat` on PATH is a symlink
 cd "$(dirname "$SELF")" || exit 1
 ROOT=$(pwd -P)
 HTTP_PORT=${PORT:-8740}
@@ -82,13 +82,13 @@ safe_off() {
 
 case "${1:-on}" in
   on) stop_server ;;
-  off|stop) safe_off; stop_server; say "lab: OFF"; exit 0 ;;
+  off|stop) safe_off; stop_server; say "cheat: OFF"; exit 0 ;;
   status) status_only=1 ;;
-  *) say "usage: lab [on|off|status]"; exit 1 ;;
+  *) say "usage: cheat [on|off|status]"; exit 1 ;;
 esac
 
 if [ "${status_only:-}" = 1 ]; then
-  if [ -z "$(jog_pids)" ]; then say "lab: OFF"; exit 3; fi
+  if [ -z "$(jog_pids)" ]; then say "cheat: OFF"; exit 3; fi
   report; exit $?
 fi
 
