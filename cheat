@@ -1,12 +1,12 @@
 #!/bin/bash
-# lab.sh: (re)start the bench console server (bench.jog) and report the bench's state.
-#   ./lab.sh [on]       start (restart) the monitor on :8740 and print status; the server polls the drives/IMU until turned off
-#   ./lab.sh off        fully off: fan to 0, motors braked, server stopped, serial port released ("stop" is the same)
-#   ./lab.sh status     report only (exit 3 if the monitor is not running)
-#   PORT=8741 ./lab.sh  another HTTP port
+# cheat: (re)start the bench console server (bench.jog) and report the bench's state.
+#   ./cheat [on]       start (restart) the monitor on :8740 and print status; the server polls the drives/IMU until turned off
+#   ./cheat off        fully off: fan to 0, motors braked, server stopped, serial port released ("stop" is the same)
+#   ./cheat status     report only (exit 3 if the monitor is not running)
+#   PORT=8741 ./cheat  another HTTP port
 # One server at a time: the previous one (pidfile, strays of this repo, whatever holds the port) is stopped first, and
 # the new one is started detached with its pid recorded, so nothing is left running unaccounted for.
-# `cheat` on PATH: ln -sf <repo>/lab.sh ~/.local/bin/cheat
+# `cheat` on PATH: ln -sf <repo>/cheat ~/.local/bin/cheat
 # Exit: 0 server up and board online | 2 server up but no board / board not answering | 1 server failed to start.
 set -u
 SELF=$0; [ -L "$SELF" ] && SELF=$(readlink "$SELF")  # `cheat` on PATH is a symlink
@@ -95,7 +95,7 @@ fi
 # 1. the HTTP port must be free now; if something else holds it, say so and stop
 owner=$(port_owner)
 if [ -n "$owner" ]; then
-  say "ERROR: TCP :$HTTP_PORT is held by another program ($owner). Not touching it; free it or use PORT=<n> ./lab.sh"
+  say "ERROR: TCP :$HTTP_PORT is held by another program ($owner). Not touching it; free it or use PORT=<n> ./cheat"
   exit 1
 fi
 
