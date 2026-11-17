@@ -1,13 +1,16 @@
 #!/bin/bash
 # lab.sh: (re)start the bench console server (bench.jog) and report the bench's state.
-#   ./lab.sh            restart on :8740 and print status
-#   ./lab.sh stop       stop the server only
+#   ./lab.sh [on]       start (restart) the monitor on :8740 and print status; the server polls the drives/IMU until turned off
+#   ./lab.sh off        fully off: fan to 0, motors braked, server stopped, serial port released ("stop" is the same)
+#   ./lab.sh status     report only (exit 3 if the monitor is not running)
 #   PORT=8741 ./lab.sh  another HTTP port
 # One server at a time: the previous one (pidfile, strays of this repo, whatever holds the port) is stopped first, and
 # the new one is started detached with its pid recorded, so nothing is left running unaccounted for.
+# `lab` on PATH: ln -sf <repo>/lab.sh ~/.local/bin/lab
 # Exit: 0 server up and board online | 2 server up but no board / board not answering | 1 server failed to start.
 set -u
-cd "$(dirname "$0")" || exit 1
+SELF=$0; [ -L "$SELF" ] && SELF=$(readlink "$SELF")  # `lab` on PATH is a symlink
+cd "$(dirname "$SELF")" || exit 1
 ROOT=$(pwd -P)
 HTTP_PORT=${PORT:-8740}
 RUN="$ROOT/.lab"
@@ -46,8 +49,48 @@ stop_server() {
 
 port_owner() { lsof -nP -iTCP:"$HTTP_PORT" -sTCP:LISTEN -Fp -Fc 2>/dev/null | tr '\n' ' '; }
 
-stop_server
-if [ "${1:-}" = "stop" ]; then exit 0; fi
+report() {
+curl -s -m 3 "http://127.0.0.1:$HTTP_PORT/api/state" | uv run python -I -c '
+import json, sys
+s = json.load(sys.stdin)
+dev, lab = s["device"], s["lab"]
+print("server: up at http://127.0.0.1:%s/ (pages: /motor /fan /imu)" % sys.argv[1])
+if dev["error"]:
+    print("bridge: OFFLINE - " + dev["error"])
+    sys.exit(2)
+print("bridge: online on %s, lab state %s" % (dev["port"], lab["state"]))
+print("imu: %s" % ("answering" if s["imu"] else "NOT answering"))
+m = s["motors"]
+if not m:
+    print("drives: none answered (is the motor supply on? CAN wiring?)")
+    sys.exit(2)
+for cid, st in sorted(m.items(), key=lambda kv: int(kv[0])):
+    deg = st.get("deg")
+    print("drive %s: %s, mode %s, %s mA, enabled=%s" % (
+        cid, "%.1f deg" % deg if deg is not None else "no position reply", st.get("mode"), st.get("ma"), st.get("enabled")))
+' "$HTTP_PORT"
+}
+
+post() { curl -s -m 3 -o /dev/null -H 'Content-Type: application/json' -d "$1" "http://127.0.0.1:$HTTP_PORT/api/cmd"; }
+
+# bring the hardware to rest before the server goes away (a bridge keeps its last fan PWM and stream)
+safe_off() {
+  [ -n "$(jog_pids)" ] || return 0
+  post '{"op":"fan","arg":0}'
+  post '{"op":"stop"}'
+}
+
+case "${1:-on}" in
+  on) stop_server ;;
+  off|stop) safe_off; stop_server; say "lab: OFF"; exit 0 ;;
+  status) status_only=1 ;;
+  *) say "usage: lab [on|off|status]"; exit 1 ;;
+esac
+
+if [ "${status_only:-}" = 1 ]; then
+  if [ -z "$(jog_pids)" ]; then say "lab: OFF"; exit 3; fi
+  report; exit $?
+fi
 
 # 1. the HTTP port must be free now; if something else holds it, say so and stop
 owner=$(port_owner)
@@ -92,22 +135,4 @@ if [ $up -eq 0 ]; then
 fi
 sleep 1.5  # first scan of the drives
 
-# 5. report
-curl -s -m 3 "http://127.0.0.1:$HTTP_PORT/api/state" | uv run python -I -c '
-import json, sys
-s = json.load(sys.stdin)
-dev, lab = s["device"], s["lab"]
-print("server: up at http://127.0.0.1:%s/ (pages: /motor /fan /imu)" % sys.argv[1])
-if dev["error"]:
-    print("bridge: OFFLINE - " + dev["error"])
-    sys.exit(2)
-print("bridge: online on %s, lab state %s" % (dev["port"], lab["state"]))
-m = s["motors"]
-if not m:
-    print("drives: none answered (is the motor supply on? CAN wiring?)")
-    sys.exit(2)
-for cid, st in sorted(m.items(), key=lambda kv: int(kv[0])):
-    deg = st.get("deg")
-    print("drive %s: %s, mode %s, %s mA, enabled=%s" % (
-        cid, "%.1f deg" % deg if deg is not None else "no position reply", st.get("mode"), st.get("ma"), st.get("enabled")))
-' "$HTTP_PORT"
+report
