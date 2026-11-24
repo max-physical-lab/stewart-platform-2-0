@@ -5,7 +5,7 @@ fails. A mixin of host/firmware.py G474 (its frames, reads and fields).
 States (`state`):
   booting   power-up: configure, find each origin, then off
   off       drives disabled, the platform where it fell (reads go on)
-  enabling  0x92 → F3 1 → F5 here, per drive; on once all are enabled
+  enabling  F3 1 per drive, then (once all are enabled) 0x92 → F5 here, per drive; on
   on        the host's crank angles go out as F5 on the 800 Hz timer
             (silent past USB_FAULT: fault, the last targets held)
   stopped   F7: every drive braked to rest and holding; the host ignored
@@ -85,10 +85,8 @@ class Power(FwBase):
             if tripped:
                 raise ValueError(f"enable: legs {tripped} are tripped (0x3E): Clear first")
             if s == "off":
-                for i, dv in enumerate(drives):
-                    self._zero_here(i)
+                for i, dv in enumerate(drives):  # F3 1 first: it clears the lag a disabled drive gathered and shifts its coordinates by it (servo42d-model §5); the zero follows in _enabled
                     self._tx(i, 3, lambda ta, dv=dv: dv.f3(ta, True))
-                    self._f5(i, 0.0)
                     self.drives[i] = "on"
                 self._expect(range(n))
                 self.state = "enabling"
@@ -144,6 +142,9 @@ class Power(FwBase):
         elif not self.enabled.all():
             self._fail(f"enable: legs {np.flatnonzero(~self.enabled).tolist()} did not take F3 1")
         elif self.state == "enabling":
+            for i in range(self.p.n):
+                self._zero_here(i)  # where it stands now, lag cleared: 0x92 (0x39 ~ 0), then the F5 that holds there
+                self._f5(i, 0.0)
             self.state, self.usb_t = "on", self.p.t
 
     def _release(self) -> None:

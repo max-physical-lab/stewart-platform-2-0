@@ -15,6 +15,10 @@ static void enabled_step(fw_t *f) {
         snprintf(m, sizeof m, "enable: legs %s did not take F3 1", l);
         fw_fail(f, m, false, false);
     } else if (f->state == FW_ENABLING) {
+        for (int i = 0; i < FW_N; i++) {
+            fw_zero_here(f, i); /* where it stands now, lag cleared: 0x92 (0x39 ~ 0), then the F5 that holds there */
+            fw_f5(f, i, 0.0);
+        }
         f->state = FW_ON;
         f->usb_t = f->now;
     }

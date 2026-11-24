@@ -1,7 +1,7 @@
 /* The G474's power states and what it does when a drive fails: host/fwpower.py (controller-g474 §6).
  *   booting  power-up: configure, find each origin, then off
  *   off      drives disabled, the platform where it fell (reads go on)
- *   enabling 0x92 -> F3 1 -> F5 here, per drive; on once all are enabled
+ *   enabling F3 1 per drive, then (once all are enabled) 0x92 -> F5 here per drive; on
  *   on       the host's crank angles go out as F5 (silent past USB_FAULT: fault, the last targets held)
  *   stopped  F7: every drive braked to rest and holding; the host ignored
  *   fault    something failed: the running drives hold where they were (the heartbeat; after an E-stop no
@@ -71,11 +71,9 @@ bool fw_power(fw_t *f, double now, int action) {
         if (f->qok_mask != ALL) return refuse(f, "enable: legs", ALL & ~f->qok_mask, "have no crank angle (found running at power-up): POWER reboot each with the platform on its landing");
         if (tripped) return refuse(f, "enable: legs", tripped, "are tripped (0x3E): Clear first");
         if (s == FW_OFF) {
-            for (int i = 0; i < FW_N; i++) {
-                fw_zero_here(f, i);
+            for (int i = 0; i < FW_N; i++) { /* F3 1 first (it clears the lag a disabled drive has gathered and shifts its coordinates by it, servo42d-model §5); the zero follows in enabled_step, when 0x39 is ~0 */
                 f->leg[i].cmd = f->leg[i].q;
                 fw_send_ctl(f, i, 0xF3, true);
-                fw_f5(f, i, 0.0);
                 f->leg[i].drive = DV_ON;
             }
             fw_expect(f, ALL);
