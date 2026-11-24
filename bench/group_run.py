@@ -132,15 +132,25 @@ def play(rig: Rig, ids: list[int], cfg: dict, hz: float, div: int, lead_ms: floa
     except Exception as exc:
         reason = f"error: {exc}"
     finally:
-        try:
-            with rig.lock:
-                stats = br.stream_stop()
-                buses = br.bus_states(0.2)
-                for cid in ids:
+        with rig.lock:
+            for _ in range(3):  # a stats line garbled on an error-passive bus must not leave the drives un-braked
+                try:
+                    stats = br.stream_stop()
+                    break
+                except Exception as exc:
+                    stop_err = str(exc)
+            else:
+                reason += f"; stream stop failed: {stop_err}"
+            for cid in ids:
+                try:
                     rig.brake(rig.servos[cid])
                     rig.synced[cid] = False
-        except Exception as exc:
-            reason += f"; stop failed: {exc}"
+                except Exception as exc:
+                    reason += f"; brake ID{cid} failed: {exc}"
+            try:
+                buses = br.bus_states(0.2)
+            except Exception:
+                pass
     return {"rows": rows, "targets": targets, "refs": refs, "stats": stats, "buses": buses, "reason": reason, "lost": lost, "t0_board": t0_board, "ids": ids}
 
 
