@@ -118,10 +118,10 @@ class Rig:
             self.off, self.zero_source = offsets, origins
             self.synced = {cid: False for cid in found}
             for cid, s in found.items():
-                mode, cur = s.cfg(0x82), s.cfg(0x83)
+                mode = s.cfg(0x82)
                 self.state[cid]["mode"] = MODES.get(mode[-1], "?") if mode else None
                 self.state[cid]["max_rpm"] = MODE_MAX_RPM.get(mode[-1]) if mode else None
-                self.state[cid]["ma"] = int.from_bytes(cur[-2:], "big") if cur else None
+                self.state[cid]["ma"] = lab_drive.settle_current(self, cid, s)
         self.say(f"scan: {sorted(found) or 'no drive answered'}")
         return "scanned"
 

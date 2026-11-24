@@ -1,6 +1,7 @@
 """Drive frame synchronization, lag clearing and braking for the bench."""
 import time
 
+from .lab_settings import WORK_MA
 from .servo import Servo
 
 
@@ -44,3 +45,25 @@ def brake(self, s: Servo):
     bridge, moving or at rest), and a Q would hold the bus 150 ms for nothing."""
     s.br.send(s.id, s.frame(0xF7), "F7", expect=False)
 
+
+
+def settle_current(self, cid: int, s: Servo) -> int | None:
+    """The drive's working current in mA, put at WORK_MA. A rebooted drive reads 160 mA for ~2 s before its stored value loads
+    (measured 2026-11-24), so a mismatch is read again for 5 s first; a value that stays wrong (an unsaved 0x83 left from a
+    session; the flash holds WORK_MA) is written back without saving. A drive that refuses (running) keeps what it reads."""
+    def read():
+        c = s.cfg(0x83)
+        return int.from_bytes(c[-2:], "big") if c else None
+    end, ma = time.monotonic() + 5.0, read()
+    while ma != WORK_MA and time.monotonic() < end:
+        time.sleep(0.5)
+        ma = read()
+    if ma is not None and ma != WORK_MA:
+        try:
+            clear_lag(self, cid, s)  # a target the weak current never reached would be chased the moment it rises
+            s.set_current(WORK_MA)
+            self.say(f"ID{cid} read {ma} mA, set back to {WORK_MA} mA (not saved)")
+            return WORK_MA
+        except RuntimeError:
+            self.say(f"ID{cid} reads {ma} mA and refused {WORK_MA} mA")
+    return ma

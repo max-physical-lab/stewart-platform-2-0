@@ -2,6 +2,7 @@
 import math
 
 COMMAND_HZ, READ_HZ, LEAD_MS, FF_MS2 = 500.0, 500.0, 3.5, 0.0
+WORK_MA = 3000  # the working current of every drive: stored in each drive's flash, and put back at every scan if a drive reads otherwise
 FRAME_BUDGET_HZ = 1005  # the drive serves one own-id frame per 0.995 ms tick: F5 + reads share it (bench.limits, 2026-11-14)
 
 
