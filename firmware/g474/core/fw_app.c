@@ -67,6 +67,13 @@ static void handle(fw_app *a, double now, const fw_down *m) {
 
 void fw_app_rx(fw_app *a, double now, const uint8_t *p, size_t n) {
     fw_down m;
+    /* a host session that ended mid-frame leaves its half in the deframer, and the next session's first command would be glued to it and
+     * lost ("never processed"): a stream pauses this long only when somebody closed it (TARGETs run at 100 Hz or more) */
+    if (a->de.n && now - a->last_rx > 0.05) {
+        a->de.n = 0;
+        a->de.bad++;
+    }
+    a->last_rx = now;
     for (size_t i = 0; i < n; i++)
         if (fw_deframer_push(&a->de, p[i], &m)) handle(a, now, &m);
     a->bad_frames = a->de.bad;
