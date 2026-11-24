@@ -78,6 +78,7 @@ bool fw_power(fw_t *f, double now, int action) {
             }
             fw_expect(f, ALL);
             f->last_tag = f->last_arr = NAN;
+            f->en_tries = 0;
             f->state = FW_ENABLING;
             fw_at(f, now + FW_SETTLE, TS_ENABLED, 0, NAN);
         } else if (fw_legs_where(f, 2) != ALL) { /* stopped after a clear that never ran the others */

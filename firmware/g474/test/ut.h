@@ -28,4 +28,7 @@ void ut_qok(void);
 void ut_stop(void);
 void ut_silent(void);
 void ut_reboot(void);
+void ut_bus(void);
+void ut_canbits(void);
+void ut_dcmp(void);
 #endif

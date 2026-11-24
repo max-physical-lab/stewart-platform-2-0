@@ -20,7 +20,7 @@ static void acquire(fw_t *f, int i, bool has_gap, double gap) {
         int j = b->legs[k];
         fw_leg *l = &f->leg[j];
         if (j == i || isfinite(l->slot_t) || l->drive != DV_ON) continue;
-        bool due = isnan(l->asked) && f->now - l->acq_t >= 0.9 / f->cfg.read_hz && f->now >= l->quiet;
+        bool due = isnan(l->asked) && f->now - l->acq_t >= f->acq_gap && f->now >= l->quiet;
         if (!has_gap) {
             l->acq_hold = due;
         } else if (l->acq_hold) {
@@ -121,7 +121,11 @@ static void slot(fw_t *f, int i, bool skip) {
         }
         if (k == hold_k) acquire(f, i, false, 0.0);
     }
-    l->slot_t = fw_tick_time(&l->tick, fw_tick_index(&l->tick, tau + P / 2));
+    /* the tick after this one: index + 1 (tau is a tick of the fit, half a period short of the next, whose refits move by far less than that); the
+     * division and ceil of fw_tick_index only when the fit was restarted since tau was taken */
+    l->slot_i = l->slot_ep == l->tick.epoch ? l->slot_i + 1 : fw_tick_index(&l->tick, tau + P / 2);
+    l->slot_ep = l->tick.epoch;
+    l->slot_t = fw_tick_time(&l->tick, l->slot_i);
     l->slot_k = (k + 1) % f->pattern;
     l->send_at = fw_send_time(f, i);
 }
@@ -151,7 +155,7 @@ void fw_dispatch(fw_t *f, int bus, double t) {
         double after = -INFINITY;
         for (int k = 0; k < b->nlegs; k++) {
             const fw_leg *c = &f->leg[b->legs[k]];
-            if (go + wire > c->rw0 - FW_REPLY_GUARD && go < c->rw1 + FW_REPLY_GUARD) {
+            if (isfinite(c->rw0) && go + wire > c->rw0 - FW_REPLY_GUARD && go < c->rw1 + FW_REPLY_GUARD) { /* (no window: rw0 = +inf, never) */
                 quiet = true;
                 if (c->rw1 > after) after = c->rw1;
             }

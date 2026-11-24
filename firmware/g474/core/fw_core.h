@@ -48,9 +48,13 @@ typedef struct {
     bool adopted;      /* its drive was enabled at power-up: held where it stands, q relative to that pose, nothing written to it */
     uint8_t req_code, req_dlc; /* the reply the request out waits for (dlc 0: any length) */
     double quiet, q, qd, t_read, c, target;
+    double reply_due;  /* until when the reply to a control frame (F3 F7 0x92 0x3D) may still be on its way; -inf none (hardened: fw_reply_hazard) */
+    uint8_t reply_code; /* the code of that frame */
     double cmd;        /* the last crank angle a TARGET was admitted at (the slew limiter's base) */
     double slot_t, send_at, rw0, rw1, read_slot, read_at, acq_t;
     int slot_k;
+    int64_t slot_i;    /* the tick index slot_t was taken at (fw_tick_index), valid while slot_ep == tick.epoch: the next slot is the next index, no division */
+    uint32_t slot_ep;
     int64_t skips, gaps, slips;
     fw_tick tick;
 } fw_leg;
@@ -70,10 +74,12 @@ typedef struct { double t; int64_t k; int kind; unsigned mask; double until; } f
 
 typedef struct fw {
     fw_cfg_t cfg;
+    double acq_gap;    /* 0.9 / cfg.read_hz: the least time between two reads of a drive that is not locked (fw_slots.c acquire), divided once */
     fw_port port;
     fw_state state;
     char fault[FW_FAULT_LEN];
     bool has_fault, trip_only, relapse, braked;
+    int en_tries;                      /* F3 1 asked again so far this Enable (fw_steps.c enabled_step) */
     fw_state clear_to;
     unsigned booted_mask;              /* legs whose boot is done (an origin found, or the drive adopted) */
     unsigned adopted_mask;             /* legs whose drive 0x3A said enabled at power-up: the machine may be moving, the boot ends in fault */
@@ -100,7 +106,7 @@ typedef struct fw {
     int nctl;
     double release_ok_until;           /* a Release was refused for an unknown pose: the same command before this time confirms it (fw_power.c) */
     char err[256];            /* why the last power() was refused */
-    uint32_t f5_clipped, f5_sent, stray, bad_crc, bus_fault_n, tx_refused;
+    uint32_t f5_deferred, f5_clipped, f5_sent, stray, bad_crc, bus_fault_n, tx_refused;
     double now;              /* the time of the call in progress */
 } fw_t;
 
@@ -172,6 +178,8 @@ void fw_boot_finished(fw_t *f);
 void fw_send_ctl(fw_t *f, int leg, int code, bool on); /* F3 on/off or a one-byte command (0x92 0xF7 0x3D): queued if its bus cannot take it now, never dropped (fw_ctl.c) */
 void fw_ctl_flush(fw_t *f);                            /* the queued control frames that can go now */
 void fw_ctl_cancel_enables(fw_t *f);                   /* a fault: an F3 1 not yet sent is dropped (nothing enables itself after a fault) */
+void fw_ctl_push(fw_t *f, int leg, const fw_frame *fr); /* out now if its bus can take it, else queued (in order per bus) */
+bool fw_reply_hazard(const fw_t *f, int leg);          /* a frame queued to that drive now would start together with its reply (fw_send.c) */
 bool fw_ctl_leg_waiting(const fw_t *f, int leg);       /* a control frame for that drive is still waiting (its F5 must not overtake it) */
 unsigned fw_ctl_pending(const fw_t *f, int code);      /* legs with a frame of that first byte still waiting */
 unsigned fw_stale_legs(const fw_t *f);                 /* legs whose last position read is older than FW_READ_FRESH or none (hardened; else 0) */

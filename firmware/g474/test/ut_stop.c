@@ -182,6 +182,24 @@ static void an_adopted_leg_that_goes_silent_after_0x3a_gets_no_f5_ever(void) {
     CHECK(sent(2, 0xF5, at) == 0);
 }
 
+static void a_lost_f3_1_is_asked_again_and_a_drive_that_never_takes_it_faults(void) {
+    boot(0);
+    ud_run(&w, &b, 0.6);
+    CHECK(w.f.state == FW_OFF);
+    int n0 = w.n;
+    b.d[2].skip_f3_on = FW_ENABLE_TRIES; /* leg 2 loses its first F3 1 and the first retry: the second retry lands */
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE));
+    ud_run(&w, &b, w.now + 0.4);
+    CHECK(w.f.state == FW_ON && b.d[2].enabled && sent(2, 0xF3, n0) == FW_ENABLE_TRIES + 1 && sent(1, 0xF3, n0) == 1);
+    CHECK(fw_power(&w.f, w.now, FW_POWER_RELEASE));
+    ud_run(&w, &b, w.now + 0.4);
+    CHECK(w.f.state == FW_OFF);
+    b.d[4].skip_f3_on = FW_ENABLE_TRIES + 1; /* one more than it is asked for */
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE));
+    ud_run(&w, &b, w.now + 0.5);
+    CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, "legs [4] did not take F3 1") != NULL);
+}
+
 #define RUN(f) do { f(); CHECK(w.n < UW_MAX); } while (0) /* (a full frame log would refuse the core's frames: the run would mean nothing) */
 
 void ut_stop(void) {
@@ -195,4 +213,5 @@ void ut_stop(void) {
     RUN(a_full_tx_fifo_does_not_lose_the_stop_either);
     RUN(an_enable_waiting_for_its_bus_does_not_enable_after_a_fault);
     RUN(an_adopted_leg_that_goes_silent_after_0x3a_gets_no_f5_ever);
+    RUN(a_lost_f3_1_is_asked_again_and_a_drive_that_never_takes_it_faults);
 }

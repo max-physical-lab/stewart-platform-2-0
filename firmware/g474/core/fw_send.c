@@ -36,6 +36,13 @@ bool fw_tx(fw_t *f, int leg, const fw_frame *fr) {
         return false;
     }
     b->txq++;
+    if (f->cfg.hardened) { /* these draw a reply too: late for a 0x92 */
+        uint8_t c = fr->d[0];
+        if (c == 0x92 || c == 0xF3 || c == 0xF7 || c == 0x3D) {
+            f->leg[leg].reply_due = f->now + (c == 0x92 ? FW_ZERO_REPLY : FW_REPLY_PENDING);
+            f->leg[leg].reply_code = c;
+        }
+    }
     return true;
 }
 
@@ -49,6 +56,17 @@ void fw_bus_busy(fw_t *f, int bus, double until) {
 void fw_tx_done(fw_t *f, int bus, double t_end) {
     fw_bus *b = &f->bus[bus];
     if (b->txq > 0 && --b->txq == 0) b->free = t_end;
+}
+
+/* a frame to drive `leg` queued now could start together with its reply: the reply carries the request's CAN ID, so a frame of
+ * ours that reaches the wire in the same bit time (both wait for the same frame to end, or the drive's tick fires as ours is
+ * queued) is not arbitrated but a bit error: both retried in step, ~1.6 ms of error frames, the reply lost and its read 150 ms
+ * silent, an F3 0 not taken (bench 2026-11-25; same-ID rule of servo42d-model §1, which C2 kept only for requests). So no frame
+ * to a drive goes while its reply may still be on its way (until it came, at most FW_REPLY_PENDING): F5s and control frames wait
+ * in the control queue (fw_ctl.c). The unhardened core is the Python model, which has no such wait (parity runs) */
+bool fw_reply_hazard(const fw_t *f, int leg) {
+    const fw_leg *l = &f->leg[leg];
+    return f->cfg.hardened && ((!isnan(l->asked) && f->now < l->asked + FW_REPLY_PENDING) || f->now < l->reply_due);
 }
 
 void fw_f5(fw_t *f, int leg, double x) {
@@ -68,8 +86,13 @@ void fw_f5(fw_t *f, int leg, double x) {
                   (int32_t)can42d_quant(x)))
         f->f5_clipped++;
     f->f5_sent++;
-    fw_tx(f, leg, &fr);
     f->f5_t = f->now;
+    if (fw_reply_hazard(f, leg)) { /* waits with the control frames (the next F5 of its stream holds the same: one is queued per drive) */
+        f->f5_deferred++;
+        fw_ctl_push(f, leg, &fr);
+        return;
+    }
+    fw_tx(f, leg, &fr);
 }
 
 void fw_f5_all(fw_t *f) {
@@ -159,8 +182,15 @@ double fw_acquiring(const fw_t *f, int bus) {
 
 double fw_send_wake(const fw_t *f) {
     double w = f->tim_next;
-    for (int i = 0; i < FW_N; i++)
-        if (fw_lt(f->leg[i].send_at, w)) w = f->leg[i].send_at;
+    if (isnan(w)) return w; /* (nothing is earlier than NaN) */
+    int64_t wk = fw_ord(w); /* the earliest by its ordering key: fw_lt(x, w) for each leg, a NaN skipped, with one NaN test per leg and no repeated key of w */
+    for (int i = 0; i < FW_N; i++) {
+        double s = f->leg[i].send_at;
+        if (!isnan(s) && fw_ord(s) < wk) {
+            w = s;
+            wk = fw_ord(s);
+        }
+    }
     for (int k = 0; k < FW_NB; k++) {
         double a;
         if (f->bus[k].nheld && (a = fw_acquiring(f, k)) < INFINITY && a < w) w = a;
@@ -179,7 +209,9 @@ static void lock(fw_t *f, double t) {
             if (isfinite(l->slot_t)) fw_unhold(f, i);
             l->slot_t = l->send_at = INFINITY;
         } else if (!isfinite(l->slot_t)) {
-            l->slot_t = fw_tick_time(&l->tick, fw_tick_index(&l->tick, t + FW_AIM * l->tick.period + (FW_F5_TX + FW_DRIVE_TICK)));
+            l->slot_i = fw_tick_index(&l->tick, t + FW_AIM * l->tick.period + (FW_F5_TX + FW_DRIVE_TICK));
+            l->slot_ep = l->tick.epoch;
+            l->slot_t = fw_tick_time(&l->tick, l->slot_i);
             l->slot_k = fw_start_k(f, i);
             l->send_at = fw_send_time(f, i);
         }

@@ -27,6 +27,7 @@ static void start(void) {
 
 void hal_console(void *ctx, const char *line) {
     (void)ctx;
+    if (line[0] == 'X') hal_trace_freeze(); /* a request given up on: the wire's last moments stay (hal_trace.c) */
     size_t n = strlen(line);
     for (size_t i = 0; i < n; i++) hist[(hist_n + i) % sizeof hist] = line[i];
     hist_n += n;

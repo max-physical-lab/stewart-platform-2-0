@@ -26,6 +26,8 @@ static bool is_read(int kind) { return kind != RQ_NONE && kind != RQ_STALL_WR &&
 bool fw_request_frame(fw_t *f, int i, int kind, const fw_frame *fr, uint8_t code, uint8_t dlc) {
     fw_leg *l = &f->leg[i];
     if (!isnan(l->asked)) return false;
+    if (f->cfg.hardened && (f->now < l->reply_due || fw_ctl_leg_waiting(f, i))) return false; /* a control frame's reply is still due (fw_reply_hazard), or one waits to go out (fw_ctl.c): a read asked now is answered from before it
+                                                                                                * (a release's 0x3A would say "still running" of a drive whose F3 0 is queued behind another leg's, bench 2026-11-25) */
     int64_t asks = l->asks, ep = l->req_ep, k = l->req_k, kind0 = l->req_kind, code0 = l->req_code, dlc0 = l->req_dlc;
     uint32_t refused = f->tx_refused;
     l->asks++;
@@ -155,7 +157,10 @@ void fw_can_rx(fw_t *f, double now, int leg, const uint8_t *d, uint8_t dlc, doub
     bool mine = !isnan(l->asked) && r.code == l->req_code && (l->req_dlc == 0 || r.dlc == l->req_dlc);
     if (!mine) {
         if (is_read_reply(&r)) fw_reply_tick(f, leg, t_end, r.dlc, false); /* given up on: its tick, not that request's slot */
-        else f->stray++;
+        else {
+            f->stray++;
+            if (r.code == l->reply_code) l->reply_due = -INFINITY; /* the control frame's reply came */
+        }
         return;
     }
     int kind = l->req_kind;
@@ -171,9 +176,15 @@ void fw_can_rx(fw_t *f, double now, int leg, const uint8_t *d, uint8_t dlc, doub
 
 double fw_amin(const fw_t *f) {
     double a = NAN;
+    int64_t ak = 0;
     for (int i = 0; i < FW_N; i++) {
         double x = f->leg[i].asked;
-        if (!isnan(x) && (isnan(a) || fw_lt(x, a))) a = x;
+        if (isnan(x)) continue;
+        int64_t k = fw_ord(x);
+        if (isnan(a) || k < ak) {
+            a = x;
+            ak = k;
+        }
     }
     return a;
 }

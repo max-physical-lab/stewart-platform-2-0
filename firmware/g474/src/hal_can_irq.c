@@ -43,7 +43,7 @@ static void drain_events(int k) {
         for (int i = 1; i < b->txq_n; i++) b->txq[i - 1] = b->txq[i];
         b->txq_n--;
         b->last_tx = hal_ticks();
-        b->since = hal_now();
+        b->since = b->last_tx;
         hal_core_tx_done(k, (uint16_t)ev.TxTimestamp, &sent);
     }
 }
@@ -89,6 +89,16 @@ void HAL_FDCAN_ErrorCallback(FDCAN_HandleTypeDef *h) {
     hbus *b = &g_can[k];
     uint32_t code = h->ErrorCode;
     h->ErrorCode = HAL_FDCAN_ERROR_NONE;
+#ifdef HAL_TRACE
+    if (code & (HAL_FDCAN_ERROR_PROTOCOL_ARBT | FDCAN_IR_PED)) {
+        FDCAN_ErrorCountersTypeDef ec;
+        FDCAN_ProtocolStatusTypeDef ps;
+        HAL_FDCAN_GetErrorCounters(h, &ec);
+        HAL_FDCAN_GetProtocolStatus(h, &ps);
+        uint8_t d[3] = {(uint8_t)ec.TxErrorCnt, (uint8_t)ec.RxErrorCnt, (uint8_t)(code >> 16)};
+        hal_trace(k, 'E', ps.LastErrorCode, 3, d, (uint32_t)hal_ticks());
+    }
+#endif
     if (code & HAL_FDCAN_ERROR_PROTOCOL_ARBT) b->arb_lost++;
     if (code & FDCAN_IR_PED) b->proto_errs++;
     if (code & (HAL_FDCAN_ERROR_PROTOCOL_ARBT | FDCAN_IR_PED)) {
@@ -102,9 +112,10 @@ void HAL_FDCAN_ErrorCallback(FDCAN_HandleTypeDef *h) {
 /* once a wake (800 Hz): stuck TX frames; once a second: the S lines */
 void hal_can_watch(double now) {
     static double next_s;
+    uint64_t ticks = hal_ticks();
     for (int k = 0; k < CAN_N; k++) {
         hbus *b = &g_can[k];
-        if (b->txq_n > 0 && now - b->since > BOARD_TX_STUCK_S) {
+        if (b->txq_n > 0 && ticks - b->since > (uint64_t)(BOARD_TX_STUCK_S * BOARD_TICK_HZ)) {
             HAL_FDCAN_AbortTxRequest(&b->h, FDCAN_TX_BUFFER0 | FDCAN_TX_BUFFER1 | FDCAN_TX_BUFFER2);
             int n = lose_queued(k);
             char line[48];

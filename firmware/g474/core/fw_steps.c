@@ -10,8 +10,17 @@ static void enabled_step(fw_t *f) {
     if (!fw_fresh(f, ALL)) {
         fw_at(f, f->now + FW_RECHECK, TS_ENABLED, 0, NAN);
     } else if (fw_legs_where(f, 2) != ALL) {
+        unsigned miss = fw_legs_where(f, 1);
+        if (f->state == FW_ENABLING && f->en_tries < FW_ENABLE_TRIES) { /* asked again: a lost frame is not a fault yet */
+            f->en_tries++;
+            for (int i = 0; i < FW_N; i++)
+                if (miss >> i & 1) fw_send_ctl(f, i, 0xF3, true);
+            fw_expect(f, miss);
+            fw_at(f, f->now + FW_SETTLE, TS_ENABLED, 0, NAN);
+            return;
+        }
         char m[96], l[24];
-        fw_legs_str(l, sizeof l, fw_legs_where(f, 1));
+        fw_legs_str(l, sizeof l, miss);
         snprintf(m, sizeof m, "enable: legs %s did not take F3 1", l);
         fw_fail(f, m, false, false);
     } else if (f->state == FW_ENABLING) {

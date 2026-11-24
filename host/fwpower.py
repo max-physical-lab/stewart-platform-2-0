@@ -40,6 +40,7 @@ from .fwbase import FwBase
 
 RELEASE_AFTER = 0.01  # s from the F5 here to the F3 0 (the reference there, the lag gone)
 RECHECK = 0.01  # s: a check whose 0x3A is not in yet looks again (a read slot later)
+ENABLE_TRIES = 2  # a drive that did not take F3 1 gets it again this many times before the Enable faults (firmware/g474/core/fw_cfg.h)
 CHECK_FOR = 0.5  # s a clear's check waits for its 0x3A at most (past MISSES × NO_REPLY: a silent leg's)
 CLEAR_QUIET = 0.32  # s after 0x3D before the leg is read again (§6: no requests within 300 ms; DEAF ends 0.315)
 
@@ -89,6 +90,7 @@ class Power(FwBase):
                     self._tx(i, 3, lambda ta, dv=dv: dv.f3(ta, True))
                     self.drives[i] = "on"
                 self._expect(range(n))
+                self.en_tries = 0
                 self.state = "enabling"
                 self._at(t + self.SETTLE, self._enabled)
             elif not self.enabled.all():  # stopped after a clear that never ran the others
@@ -140,7 +142,15 @@ class Power(FwBase):
         if not self._fresh(range(self.p.n)):
             self._at(self.p.t + RECHECK, self._enabled)
         elif not self.enabled.all():
-            self._fail(f"enable: legs {np.flatnonzero(~self.enabled).tolist()} did not take F3 1")
+            miss = np.flatnonzero(~self.enabled).tolist()
+            if self.state == "enabling" and self.en_tries < ENABLE_TRIES:  # asked again: a lost frame is not a fault yet
+                self.en_tries += 1
+                for i in miss:
+                    self._tx(i, 3, lambda ta, dv=self.p.drives[i]: dv.f3(ta, True))
+                self._expect(miss)
+                self._at(self.p.t + self.SETTLE, self._enabled)
+                return
+            self._fail(f"enable: legs {miss} did not take F3 1")
         elif self.state == "enabling":
             for i in range(self.p.n):
                 self._zero_here(i)  # where it stands now, lag cleared: 0x92 (0x39 ~ 0), then the F5 that holds there

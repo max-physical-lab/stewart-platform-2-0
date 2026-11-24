@@ -46,6 +46,7 @@ from .machine import Status
 from .rate import RATE
 
 BELIEFS = ("command", "lagged")
+AGE_MAX = 0.1  # s: a read is carried this far at its rate, no farther (Reading.at; the G474's FW_READ_FRESH)
 LAG = 0.004  # s: the platform follows its setpoint this far behind (the drives' following lag); belief "lagged" reads it that late
 
 
@@ -58,8 +59,9 @@ class Reading:
     qd: np.ndarray
 
     def at(self, t: float) -> np.ndarray:
-        """Crank angles carried to time t."""
-        return self.q + self.qd * (t - self.t)
+        """Crank angles carried to time t: at most AGE_MAX s past the read (an older read is not carried further: a clock
+        map that is off, or a drive that stopped answering, would otherwise send its last rate on for seconds), never back."""
+        return self.q + self.qd * np.clip(t - self.t, 0.0, AGE_MAX)
 
     def update(self, st: Status) -> Reading:
         """With the reads in `st`; a drive not read yet (t NaN: a machine still

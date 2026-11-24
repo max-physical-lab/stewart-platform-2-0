@@ -126,6 +126,20 @@ static void two_playout_frames_a_microsecond_apart_do_not_extrapolate_a_huge_rat
     CHECK(fabs(out) < 0.1 + 0.1 / FW_PLAY_DT * FW_QUAD + 1e-9);
 }
 
+static void a_host_clock_that_starts_again_moves_the_playout_offset_but_a_latency_spike_does_not(void) {
+    fw_play p;
+    double q[FW_N] = {0};
+    fw_play_init(&p);
+    fw_play_put(&p, 80.0, 5.0, q);
+    CHECK(fabs(p.off - 75.0) < 1e-9);
+    fw_play_put(&p, 80.01, 5.01 - 0.5, q); /* half a second late: latency, the minimum stays */
+    CHECK(fabs(p.off - 75.0) < 1e-3);
+    fw_play_put(&p, 90.0, 2.0, q); /* a new host session: its tags from 0 again, 8 s after */
+    CHECK(fabs(p.off - 88.0) < 1e-9); /* (a leak of 200 us/s would keep 75 s for hours: hold, not playout) */
+    fw_play_put(&p, 90.01, 2.01, q);
+    CHECK(fabs(p.off - 88.0) < 1e-6);
+}
+
 static void the_return_value_is_what_tgt_counts(void) {
     double q[FW_N];
     on();
@@ -173,4 +187,5 @@ void ut_admit(void) {
     a_late_or_replayed_frame_is_dropped_and_does_not_feed_the_watchdog();
     the_f5_field_is_never_sent_a_count_it_cannot_hold();
     two_playout_frames_a_microsecond_apart_do_not_extrapolate_a_huge_rate();
+    a_host_clock_that_starts_again_moves_the_playout_offset_but_a_latency_spike_does_not();
 }

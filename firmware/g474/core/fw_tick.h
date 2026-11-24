@@ -9,6 +9,7 @@ typedef struct {
     double nref, tref, sn, sy, snn, sny; /* the fit's running sums of n - nref and t - tref (balance/tickfit.py) */
     int32_t good, locked, len, head;     /* head: where the oldest sample is in the ring n[], x[] */
     uint32_t v;                          /* counts the fit's changes */
+    uint32_t epoch;                      /* counts its restarts (fw_tick_reset): tick counts n are comparable within one */
     double n[FW_WINDOW], x[FW_WINDOW];   /* the ring of samples: tick counts from the anchor, their times */
 } fw_tick;
 

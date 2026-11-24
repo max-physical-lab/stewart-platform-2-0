@@ -82,10 +82,17 @@ static void init_bus(int k, const fw_bittime *bt) {
     f.FilterIndex = 0;
     f.FilterType = FDCAN_FILTER_RANGE; /* the six drives' addresses; which are on THIS bus is the core's to say (a stray is counted) */
     f.FilterConfig = FDCAN_FILTER_TO_RXFIFO0;
+#ifdef HAL_TRACE /* the recorder sees every frame on the wire, strays too */
+    f.FilterID1 = 0;
+    f.FilterID2 = 0x7FF;
+    if (HAL_FDCAN_ConfigFilter(h, &f) != HAL_OK) fail();
+    if (HAL_FDCAN_ConfigGlobalFilter(h, FDCAN_ACCEPT_IN_RX_FIFO0, FDCAN_ACCEPT_IN_RX_FIFO0, FDCAN_FILTER_REMOTE, FDCAN_FILTER_REMOTE) != HAL_OK) fail();
+#else
     f.FilterID1 = 1;
     f.FilterID2 = FW_N;
     if (HAL_FDCAN_ConfigFilter(h, &f) != HAL_OK) fail();
     if (HAL_FDCAN_ConfigGlobalFilter(h, FDCAN_REJECT, FDCAN_REJECT, FDCAN_REJECT_REMOTE, FDCAN_REJECT_REMOTE) != HAL_OK) fail();
+#endif
     if (HAL_FDCAN_ConfigTimestampCounter(h, FDCAN_TIMESTAMP_PRESC_1) != HAL_OK) fail();
     HAL_FDCAN_EnableTimestampCounter(h, FDCAN_TIMESTAMP_EXTERNAL);
     HAL_FDCAN_ConfigInterruptLines(h, FDCAN_IT_GROUP_RX_FIFO0 | FDCAN_IT_GROUP_TX_FIFO_ERROR | FDCAN_IT_GROUP_MISC |
@@ -125,7 +132,8 @@ bool hal_can_tx(void *ctx, int bus, const fw_frame *fr) {
         b->tx_full++;
         return false;
     }
-    if (b->txq_n == 0) b->since = hal_now();
+    hal_trace(bus, 'Q', fr->id, fr->dlc, fr->d, (uint32_t)hal_ticks());
+    if (b->txq_n == 0) b->since = hal_ticks();
     b->txq[b->txq_n++] = *fr;
     return true;
 }

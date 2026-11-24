@@ -5,6 +5,7 @@
 #include "hal_port.h"
 
 static uint32_t last_lo, hi;
+static double hi_d; /* hi * 2^32 as a double, updated when hi is: a tick count as a double is then one small conversion and one add, not a 64-bit one */
 static uint16_t ts_off; /* TIM2's low 16 bits minus TIM3, read back to back at start: 0-1 tick */
 
 void hal_time_init(void) {
@@ -28,31 +29,57 @@ void hal_time_init(void) {
     HAL_NVIC_EnableIRQ(TIM2_IRQn);
 }
 
-uint64_t hal_ticks(void) {
+static uint32_t read_lo(void) {
     uint32_t lo = TIM2->CNT;
-    if (lo < last_lo) hi++; /* (read at least every 214 s: the 800 Hz wake does) */
+    if (lo < last_lo) { /* (read at least every 214 s: the 800 Hz wake does) */
+        hi++;
+        hi_d = (double)hi * 4294967296.0;
+    }
     last_lo = lo;
+    return lo;
+}
+
+uint64_t hal_ticks(void) {
+    uint32_t lo = read_lo();
     return ((uint64_t)hi << 32) | lo;
 }
 
-double hal_now(void) { return (double)hal_ticks() * (1.0 / (double)BOARD_TICK_HZ); }
-
-double hal_ts_to_s(uint16_t ts16, uint64_t ref_ticks) {
-    uint16_t in_tim2 = (uint16_t)(ts16 + ts_off);
-    uint16_t ago = (uint16_t)((uint16_t)ref_ticks - in_tim2);
-    return (double)(ref_ticks - ago) * (1.0 / (double)BOARD_TICK_HZ);
+double hal_ticks_d(uint32_t *lo_out) {
+    uint32_t lo = read_lo();
+    if (lo_out) *lo_out = lo;
+    return hi_d + (double)lo;
 }
 
+uint64_t hal_ticks_both(double *d) {
+    uint32_t lo = read_lo();
+    *d = hi_d + (double)lo;
+    return ((uint64_t)hi << 32) | lo;
+}
+
+double hal_now(void) { return hal_ticks_d(NULL) * (1.0 / (double)BOARD_TICK_HZ); }
+
+uint64_t hal_ts_to_ticks(uint16_t ts16, uint64_t ref_ticks) {
+    uint16_t in_tim2 = (uint16_t)(ts16 + ts_off);
+    uint16_t ago = (uint16_t)((uint16_t)ref_ticks - in_tim2);
+    return ref_ticks - ago;
+}
+
+double hal_ts_to_s(uint16_t ts16, uint64_t ref_ticks) { return (double)hal_ts_to_ticks(ts16, ref_ticks) * (1.0 / (double)BOARD_TICK_HZ); }
+
 void hal_wake_arm(double t) {
-    uint64_t now = hal_ticks();
-    double dt = (t - (double)now * (1.0 / (double)BOARD_TICK_HZ)) * (double)BOARD_TICK_HZ;
-    if (!(dt > 4.0)) { /* due (or NaN): now, in the interrupt */
+    uint32_t now;
+    double dd = t * (double)BOARD_TICK_HZ - hal_ticks_d(&now); /* ticks from now to the wake: a multiply, a subtract, and a 32-bit conversion once it is in range (this runs at every event) */
+    int32_t dt;
+    if (dd != dd) dt = 0; /* NaN: due now */
+    else if (!(dd < 1000000.0)) dt = 1000000; /* never further than 100 ms (and +inf): the compare is 32-bit */
+    else if (dd <= 4.0) dt = 0;
+    else dt = (int32_t)dd;
+    if (dt <= 4) { /* due: now, in the interrupt */
         TIM2->DIER &= ~TIM_DIER_CC1IE;
         HAL_NVIC_SetPendingIRQ(TIM2_IRQn);
         return;
     }
-    if (dt > 1e6) dt = 1e6; /* never further than 100 ms: the compare is 32-bit */
-    uint32_t target = (uint32_t)now + (uint32_t)dt;
+    uint32_t target = now + (uint32_t)dt;
     TIM2->CCR1 = target;
     TIM2->SR = ~TIM_SR_CC1IF;
     TIM2->DIER |= TIM_DIER_CC1IE;

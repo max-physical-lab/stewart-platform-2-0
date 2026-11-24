@@ -59,7 +59,8 @@ UNLOCKED_EVERY = 3  # a drive not locked to its tick gets the F5 timer's frame o
 F5N = 1  # of them with an F5 (the first F5N), the rest gaps
 LAG = 2.5e-3  # s from the host time of a target to the middle of the hold it acts in (G474 clock)
 ASK_TX = frame_time(2)
-ACQUIRE = ASK_TX + DRIVE_TICK * 1.01 + REPLY_C + F5_TX + 50e-6  # s from a request to its reply's end at the latest
+QUEUE = 2  # drive ticks a request can wait: right behind an F5 it is served the tick after it (one frame per tick, servo42d-model §1; bench 2026-11-25: 1.1-2.2 ms)
+ACQUIRE = ASK_TX + QUEUE * DRIVE_TICK * 1.01 + REPLY_C + F5_TX + 50e-6  # s from a request to its reply's end at the latest
 WIRES = 12  # frames of a bus remembered (their spans: how long a reply waited)
 HOLD_TIMER = TICK / 2  # s: a timer frame's hold, halved (its middle after the serve)
 

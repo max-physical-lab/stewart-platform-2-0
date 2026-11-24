@@ -5,7 +5,8 @@ it went out (`now`) and the G474's own least offset of the host's frames
 (`off`: host/fwplay.py Playout's, G474 time − host tag, the downlink's least
 latency in it). The host keeps the uplink's, a leaky minimum of its arrival
 − `now` that rises RISE s per s as the G474's does (the crystals drift
-either way). The clock offset θ (G474 time = host time + θ) is then NTP's
+either way) and starts again from an arrival more than REBASE s above it
+(the G474 restarted: a leak would keep the old clock for hours). The clock offset θ (G474 time = host time + θ) is then NTP's
 (RFC 5905 §8): (off_down − off_up) / 2, exact when the two least latencies
 are equal (ASSUMED: one USB pipe each way, alike). Before the G474 has an
 offset (no host frame in yet; lumped drives: none ever) θ = −off_up, the
@@ -15,6 +16,8 @@ uplink's least latency in it (lumped, at once: 0, the stamps as they are).
 from __future__ import annotations
 
 import math
+
+from balance.usblink import REBASE
 
 from .fwplay import RISE
 
@@ -30,7 +33,10 @@ class ClockSync:
         if math.isnan(st.now) or st.now == self.now:
             return
         d = t - st.now
-        self.up = d if math.isnan(self.up) else min(self.up + RISE * (t - self.seen), d)
+        if math.isnan(self.up) or d > self.up + REBASE:  # (the G474 restarted: its clock from 0, not latency)
+            self.up = d
+        else:
+            self.up = min(self.up + RISE * (t - self.seen), d)
         self.seen, self.now = t, st.now
         self.theta = -self.up if math.isnan(st.off) else (st.off - self.up) / 2
 

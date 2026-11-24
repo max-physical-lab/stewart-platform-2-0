@@ -7,4 +7,5 @@
 
 /* bits from SOF to the end of the intermission (3 bit times after EOF), stuff bits counted */
 unsigned fw_can_bits(uint16_t id, uint8_t dlc, const uint8_t *data);
+void fw_can_bits_init(void); /* builds its two tables (the first fw_can_bits does it too: the port calls this at start so no interrupt pays for it) */
 #endif

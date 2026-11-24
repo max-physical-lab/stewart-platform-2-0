@@ -46,6 +46,8 @@ bool hal_usb_write(void *ctx, const uint8_t *p, size_t n, bool droppable) {
     return true;
 }
 
+size_t hal_usb_space(void) { return configured() ? sizeof ring - 1 - used() : 0; }
+
 static int8_t cdc_init(void) {
     USBD_CDC_SetTxBuffer(&h_usb, chunk, 0);
     USBD_CDC_SetRxBuffer(&h_usb, rx_buf);

@@ -10,7 +10,7 @@ typedef struct {
     FDCAN_HandleTypeDef h;
     fw_frame txq[TXQ];     /* the frames queued, oldest first: a TX event is the oldest's */
     int txq_n;
-    double since;          /* when the oldest was queued */
+    uint64_t since;        /* when the oldest was queued (timer ticks) */
     uint32_t tx_full, rx_lost, bus_offs, proto_errs, arb_lost, strays;
     uint64_t last_tx, last_rx; /* ticks */
 } hbus;

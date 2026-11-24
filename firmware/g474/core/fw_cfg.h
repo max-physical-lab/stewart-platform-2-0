@@ -50,7 +50,10 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_LAG 2.5e-3                 /* from a target's host time to the middle of the hold it acts in */
 #define FW_DRIVE_TICK 0.995e-3        /* balance/drive.py TICK: the drive's nominal command tick */
 #define FW_REPLY_C (0.55e-3 - FW_FT(2) - FW_FT(8)) /* balance/drivereply.py REPLY_PROC; boot calibration: g474-delivery §4.6 */
-#define FW_ACQUIRE (FW_ASK_TX + FW_DRIVE_TICK * 1.01 + FW_REPLY_C + FW_F5_TX + 50e-6)
+#define FW_QUEUE 2 /* drive ticks a request can wait: a request right behind an F5 is served the tick after it (one frame per tick, servo42d-model §1) */
+#define FW_ACQUIRE (FW_ASK_TX + FW_QUEUE * FW_DRIVE_TICK * 1.01 + FW_REPLY_C + FW_F5_TX + 50e-6)
+#define FW_REPLY_PENDING FW_ACQUIRE /* s after a request (or an F3, F7, 0x3D) during which its reply may still be on its way (fw_reply_hazard) */
+#define FW_ZERO_REPLY 40e-3         /* s after a 0x92: the drive writes its flash first, 13.8-33.7 ms to its reply (26 bench measurements, 2026-11-25) */
 #define FW_HOLD_TIMER (FW_TICK / 2)
 #define FW_WIRES 12                   /* frames of a bus remembered (spans) */
 #define FW_UNLOCKED_EVERY 3 /* host/fwsend.py UNLOCKED_EVERY: a drive not locked to its tick gets a timer F5 every this many ticks (bench 2026-11-24: 800 Hz of F5 off the drive's tick hangs the drive until a 24 V cycle) */
@@ -76,6 +79,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_USB_FAULT 0.25
 #define FW_REST 0.02
 #define FW_SETTLE 0.05
+#define FW_ENABLE_TRIES 2 /* a drive that did not take F3 1 gets it again this many times (FW_SETTLE apart) before the Enable faults: a frame lost on a loaded bus (docs/hardware/controller-g474.md) */
 #define FW_QUIET 2e-3
 #define FW_MISSES 3
 #define FW_QUIET_GIVE_UP 3e-3
@@ -110,6 +114,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_Q_HI_EVEN (1.63620)
 #define FW_SLEW (2500.0 * 2 * 3.14159265358979323846 / 60.0 / 16.0) /* crank rad/s */
 #define FW_SLEW_DT 0.01          /* the time one TARGET may be credited with (s): after a gap the step is no larger than this */
+#define FW_PLAY_REBASE 1.0      /* an arrival - tag this far above the held offset is a new host clock (its session began later, tags from 0), not latency: the offset takes it (the leaky minimum would keep the old epoch for hours) */
 #define FW_PLAY_DT 0.25e-3       /* the least spacing of two playout frames an extrapolation divides by (the host's is 1.25 ms) */
 /* the F5 frame: 16384 absAxis counts a motor turn (g474-delivery §4.3) */
 #define FW_ABS_AXIS 16384

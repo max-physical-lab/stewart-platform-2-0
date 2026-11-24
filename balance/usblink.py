@@ -28,6 +28,7 @@ fresh(__file__)
 (REPORT_T, PERIOD, K, DN_LAST, UP_LAST, DN_SENT, DN_LOST, DN_LATE, UP_SENT, UP_LOST, UP_LATE, LAT0, LAT1, LATE_P,
  LATE_LO, LATE_HI, DROP, VER, ON) = range(19)  # LK (K: draws used of the block; ON: the kernel's to pump)
 NLK = 19
+REBASE = 1.0  # s: an arrival - tag this far above the playout's offset is a new host clock (a session begun later: tags from 0), not latency (firmware/g474/core/fw_cfg.h FW_PLAY_REBASE)
 DN, UP = 0, 1  # RI rows
 HEAD, LEN = 0, 1
 CAP = 64  # frames in flight per pipe (a few: LATENCY + LATE at 800 Hz)
@@ -97,7 +98,7 @@ def report(LK, U, UR, RI, t, DF, KF, PL):
 def play_put(PL, n, local, tag, q, j0, rise):
     """Playout.put of the frame q (q[j0:j0 + n]) for host time tag, in at G474 time local."""
     d = local - tag
-    if math.isnan(PL[OFF]):
+    if math.isnan(PL[OFF]) or d > PL[OFF] + REBASE:  # (a new host clock: its tags from 0, not latency)
         PL[OFF] = d
     else:
         x = PL[OFF] + rise * (local - PL[SEEN])

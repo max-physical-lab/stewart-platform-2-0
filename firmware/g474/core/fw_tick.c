@@ -47,6 +47,7 @@ static void append(fw_tick *t, double m, double x) {
 }
 
 void fw_tick_reset(fw_tick *t) {
+    t->epoch++;
     t->phase = NAN;
     t->period = t->nominal;
     t->last = -INFINITY;

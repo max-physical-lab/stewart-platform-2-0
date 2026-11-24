@@ -79,6 +79,7 @@ SECTIONS
     /* the scheduler and the soft-double arithmetic run from RAM: the flash needs 8 wait states at 170 MHz and the code's
      * working set is far bigger than the instruction cache (controller-g474.md §4: the measured cost of an event) */
     *fw_*.o(.text .text.*)
+    *hal_dcmp.o(.text .text.*)
     *libgcc.a:_arm_*.o(.text .text.*)
     *libgcc.a:_aeabi_*.o(.text .text.*)
     *libgcc.a:_dvmd_*.o(.text .text.*)
@@ -177,6 +178,15 @@ SECTIONS
     . = ALIGN(4);
     _ebss = .;         /* define a global symbol at bss end */
     __bss_end__ = _ebss;
+  } >RAM
+
+  /* what a reset must not clear (the trace env's flight recorder: a stall's last moments survive the watchdog reset) */
+  .noinit (NOLOAD) :
+  {
+    . = ALIGN(4);
+    *(.noinit)
+    *(.noinit*)
+    . = ALIGN(4);
   } >RAM
 
   /* User_heap_stack section, used to check that there is enough "RAM" Ram  type memory left */

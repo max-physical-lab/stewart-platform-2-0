@@ -125,6 +125,7 @@ class G474(Boot, Reads, Power, Send):
         self.asks[:] = 0  # requests sent: a reply to one given up on is not the next one's
         self.misses[:] = 0  # unanswered requests in a row
         self.trip_only = self.relapse = self.braked = False  # the fault: stall trips only; clearing failed; F7 sent
+        self.en_tries = 0  # F3 1 asked again so far this Enable (host/fwpower.py _enabled)
         self.clear_to = "stopped"  # where a clear ends: stopped (from a fault) or off
         self.booted, self.boot_sent = set(), False
         self.boot = np.zeros(n, int)  # each drive's boot step (host/fwboot.py STEPS)

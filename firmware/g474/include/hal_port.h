@@ -18,7 +18,10 @@
 void hal_time_init(void);
 uint64_t hal_ticks(void);
 double hal_now(void);
-double hal_ts_to_s(uint16_t ts16, uint64_t ref_ticks); /* a 16-bit FDCAN timestamp (TIM3) -> G474 seconds, event younger than 6 ms */
+uint64_t hal_ticks_both(double *d); /* one read: the ticks, and the same as a double */
+double hal_ticks_d(uint32_t *lo); /* the tick count as a double (cheaper than a 64-bit conversion), and its low word */
+double hal_ts_to_s(uint16_t ts16, uint64_t ref_ticks);        /* a 16-bit FDCAN timestamp (TIM3) -> G474 seconds, event younger than 6 ms */
+uint64_t hal_ts_to_ticks(uint16_t ts16, uint64_t ref_ticks); /* the same in timer ticks */
 void hal_wake_arm(double t);                           /* the TIM2 compare: hal_tick_event() runs at t */
 
 /* what the core needs from the chip, and the chip's events into the core (main.c) */
@@ -42,6 +45,21 @@ void hal_can_watch(double now);                        /* once a wake: stuck TX 
 /* USB (usb_cdc.c, usb_conf.c, usb_desc.c) */
 void hal_usb_init(void);
 bool hal_usb_write(void *ctx, const uint8_t *p, size_t n, bool droppable);
+size_t hal_usb_space(void); /* bytes the link's queue takes now */
+/* the wire's flight recorder (hal_trace.c): bench diagnosis, built only into the env drg_st10_trace (-DHAL_TRACE) */
+#ifdef HAL_TRACE
+void hal_trace(int bus, char kind, uint32_t id, uint8_t dlc, const uint8_t *d, uint32_t t);
+void hal_trace_freeze(void);
+void hal_trace_dump_start(void);
+void hal_trace_step(void);
+void hal_trace_boot(bool keep);
+#else
+#define hal_trace(...) ((void)0)
+#define hal_trace_freeze() ((void)0)
+#define hal_trace_dump_start() ((void)0)
+#define hal_trace_step() ((void)0)
+#define hal_trace_boot(k) ((void)0)
+#endif
 
 /* console (hal_uart.c) */
 void hal_uart_init(void);

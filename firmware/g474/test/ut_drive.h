@@ -14,6 +14,7 @@ typedef struct {
     int refuse;              /* a write of this code is answered with status 0 (0: none) */
     bool mute, enabled, tripped;
     bool hold31;             /* 0x31 (position) requests are not answered: everything else is */
+    int skip_f3_on;          /* this many F3 1 are lost before it takes one (a frame lost on a loaded bus) */
     int64_t pos, abs;        /* 0x31, 0x35 counts */
     int sent[256];           /* frames of this first byte seen, by code */
     int writes;              /* settings written */
@@ -84,7 +85,10 @@ static inline void ud_serve(uw *w, ubus *b, const fw_frame *fr) {
         else { p[1] = code == 0x83 && ok ? 2 : ok; ud_reply(w, leg, p, 2); }
         break;
     }
-    case 0xF3: d->enabled = fr->d[1] != 0; break;
+    case 0xF3:
+        if (fr->d[1] && d->skip_f3_on > 0) d->skip_f3_on--;
+        else d->enabled = fr->d[1] != 0;
+        break;
     case 0xF7: case 0x92: case 0x3D: case 0xF5: break;
     default: break;
     }

@@ -238,3 +238,32 @@ def test_over_two_can_buses_it_boots_drives_and_loads_each_bus_35_percent():
     run.machine.power("release")
     run.advance(p.t + 1.0)
     assert run.machine.status().state == "off" and p.pose()[2] < z - 15
+
+
+def test_a_lost_f3_1_is_asked_again_and_a_drive_that_never_takes_it_faults():
+    from host.fwpower import ENABLE_TRIES
+
+    def lose(dv, n):  # the drive drops its next n F3 1 (a frame lost on a loaded bus)
+        take, left = dv.f3, [n]
+
+        def f3(t, on):
+            if on and left[0] > 0:
+                left[0] -= 1
+                return None
+            return take(t, on)
+        dv.f3 = f3
+
+    p, host, run = _cold()
+    lose(p.drives[2], ENABLE_TRIES)  # the first F3 1 and every retry but the last
+    run.machine.power("enable")
+    run.advance(p.t + 0.4)
+    assert run.machine.status().state == "on" and p.drives[2].enabled
+
+    run.machine.power("release")
+    run.advance(p.t + 0.4)
+    assert run.machine.status().state == "off"
+    lose(p.drives[4], ENABLE_TRIES + 1)
+    run.machine.power("enable")
+    run.advance(p.t + 0.5)
+    st = run.machine.status()
+    assert st.state == "fault" and st.fault is not None and "legs [4] did not take F3 1" in st.fault

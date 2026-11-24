@@ -29,6 +29,7 @@ void fw_set_cal(fw_t *f, const double *abs_zero, const double *land) {
 void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
     memset(f, 0, sizeof *f);
     f->cfg = *c;
+    f->acq_gap = 0.9 / c->read_hz;
     f->port = *p;
     f->state = FW_BOOTING;
     f->now = now;
@@ -46,6 +47,7 @@ void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
         f->slot0[i] = i * f->every / FW_N;
         l->asked = NAN;
         l->quiet = -INFINITY;
+        l->reply_due = -INFINITY;
         l->q = l->t_read = NAN;
         l->slot_t = l->send_at = l->rw0 = l->rw1 = l->read_slot = INFINITY;
         l->read_at = l->acq_t = -INFINITY;

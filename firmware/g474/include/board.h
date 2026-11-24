@@ -55,6 +55,7 @@
 #define BOARD_IMU_TIMING 0x30A0A7FBU /* 400 kHz from the 170 MHz PCLK1 (CubeMX value for the G4 at 170 MHz) */
 
 /* ---- supervision ---- */
-#define BOARD_IWDG_MS 50U         /* a reset if the timer ISR and the main loop do not both run for this long (drives stop on their own 0x98) */
+#define BOARD_IWDG_MS 50U         /* a reset if the core's timer event does not run for this long: SysTick (above every handler) feeds the dog while it does (drives stop on their own 0x98) */
+#define BOARD_STARVE_MS 400U      /* ... and the main loop (it only sleeps, blinks the LED, feeds nothing) is not starved of the CPU this long: a shorter starvation is a note (LOG!), not a reset */
 #define BOARD_TX_STUCK_S 0.020    /* a CAN frame still in the TX FIFO after this long is cancelled (controller-g474 §4) */
 #endif

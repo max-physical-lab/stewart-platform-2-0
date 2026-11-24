@@ -109,7 +109,7 @@ USB 收到（PC 每 tick 一幀，800 Hz）：6 個曲柄角 + 主機時間標�
   乘該腿符號；目標沒變也照送：同時是 0x98 的心跳），其餘是空檔、每隔數個空檔放一次讀取（100 Hz，同匯流排的顆數彼此錯開 2.5 tick）
   未鎖定的驅動器：800 Hz 計時器送軌跡（g474-delivery §4、§4.4）
 RX ISR：依 ID 解碼 → SOF 時間戳（FDCAN 外部時間戳）→ 該顆 tick 估計（g474-delivery §3）→ 該顆未回請求 −1
-USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的時間戳（G474 自己的時鐘；另附送出時刻與 G474 對主機幀的最小偏移，主機以 NTP 的 (下行 − 上行)/2 對時：`host/clocksync.py`，audit A30a）；速率由主機用每顆自己的兩次讀數與時間戳估（A7；不另讀 0x32，省匯流排預算；host/machine.py `Status`）
+USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的時間戳（G474 自己的時鐘；另附送出時刻與 G474 對主機幀的最小偏移，主機以 NTP 的 (下行 − 上行)/2 對時：`host/clocksync.py`，audit A30a；兩邊的「最小偏移」是每秒只升 200 µs 的漏最小值，**新的一端時鐘從 0 起算（主機換 session、G474 重開）時偏移會一次升 >1 s（`FW_PLAY_REBASE`／`balance/usblink.py REBASE`／`ClockSync`），否則舊 epoch 會留數小時**：2026-11-24 實測第二個 session 的 `local(t)` 差 33 s，`Reading.at` 把一顆讀數按它的速率外推 33 s，Enable 當下每條腿被送出幾十度的假目標，`Reading.at` 現在也只外推 `AGE_MAX`＝0.1 s）；速率由主機用每顆自己的兩次讀數與時間戳估（A7；不另讀 0x32，省匯流排預算；host/machine.py `Status`）
 ```
 
 - PC 的幀斷了（USB 逾時）：F5 照送最後的目標（保持），**PC 靜默 250 ms（on 時，沒有任何有效幀）→ G474 自己 fault 並保持**（各腿保持最後目標、0x98 心跳照送，絕不 release、絕不自動 enable；實作 `host/firmware.py` `USB_FAULT`，C 同）。這是主機當機、拔線、USB 接收卡死時的最後防線；主機自己的偵測更快（見下，50 ms）。不要讓 0x98 心跳跟著停。
@@ -138,7 +138,7 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 | 單顆無回應 | 未回請求 150 ms 逾時 ×3 | 視為 fault：其他腿保持；那顆有 0x98，300 ms 後自己停 |
 | 匯流排 bus-off | `PSR.BO` | §4 的恢復程序；如果是馬達端 bus-off → 該顆斷電重上 → 只對該顆重跑開機步驟 2–4（不必重開主控，A4 的根因是座標在主控、已由步驟 3 解決） |
 | 主控當機 | — | 六顆都有 0x98，300 ms 內硬停並保持致能 |
-| 主控非冷開機重啟（IWDG／軟體／低功耗／NRST） | **開機時對每顆讀 `0x3A`（任何寫入之前）**；RCC_CSR 只進 console 日誌，不作判斷（驅動器的電不隨 MCU 重啟，每種重啟都可能留下致能中的馬達） | 任一顆回致能 ⇒ 該顆被「接管」：不寫任何設定、**不 `0x92`**，只重下 `0x98`、讀 `0x31`，**讀到位置之後才**開始用慢速 F5（`FW_ADOPT_RPM`／`FW_ADOPT_ACC`）停在那個位置（讀到之前它只靠自己的 0x98 停著：不送任何 F5，否則會被送回它舊的零點）；其餘腿照常開機；全部做完進 **fault**（`legs [i]: enabled at power-up…`），不是 off。接管腿的 `q` 是相對上電姿勢的相對值，STATUS `qok` 該位元為 0（不是曲柄角），**STATUS 對該腿的 `q`、`t` 報 NaN（無姿態，不報相對值）**；`qok` 未滿時 Enable（從 off 與 stopped）一律拒絕且不送任何幀，ON 中遇到 `qok` 未滿（不可能經 Enable 到達）的 TARGET 是 fault（保持目標）。看門狗 50 ms，只有 TIM2 ISR 的心跳前進時主迴圈才餵（ISR 或主迴圈任一卡死都會重啟） |
+| 主控非冷開機重啟（IWDG／軟體／低功耗／NRST） | **開機時對每顆讀 `0x3A`（任何寫入之前）**；RCC_CSR 只進 console 日誌，不作判斷（驅動器的電不隨 MCU 重啟，每種重啟都可能留下致能中的馬達） | 任一顆回致能 ⇒ 該顆被「接管」：不寫任何設定、**不 `0x92`**，只重下 `0x98`、讀 `0x31`，**讀到位置之後才**開始用慢速 F5（`FW_ADOPT_RPM`／`FW_ADOPT_ACC`）停在那個位置（讀到之前它只靠自己的 0x98 停著：不送任何 F5，否則會被送回它舊的零點）；其餘腿照常開機；全部做完進 **fault**（`legs [i]: enabled at power-up…`），不是 off。接管腿的 `q` 是相對上電姿勢的相對值，STATUS `qok` 該位元為 0（不是曲柄角），**STATUS 對該腿的 `q`、`t` 報 NaN（無姿態，不報相對值）**；`qok` 未滿時 Enable（從 off 與 stopped）一律拒絕且不送任何幀，ON 中遇到 `qok` 未滿（不可能經 Enable 到達）的 TARGET 是 fault（保持目標）。看門狗 50 ms，由 SysTick（優先級高於所有 ISR）餵：核心的 TIM2 事件（心跳）有前進、且主迴圈沒有連續 400 ms（`BOARD_STARVE_MS`）搶不到 CPU 才餵（任一 ISR 卡死 50 ms 內重啟；主迴圈只是被 ISR 擠得慢 30–400 ms 不重啟，記在 `LOG!` 的 `starved` 計數；主迴圈只睡眠與閃 LED，USB／CAN 都在 ISR） |
 
 **接管之後（`qok` 未滿的機器；`fw_stop`／`fw_reboot`，測試 `ut_stop.c`、`ut_reboot.c`、`test_g474c_safety.py`）**：
 - 接管腿的曲柄角在韌體裡是**不可知**的（驅動器的座標原點是舊韌體最後一次 `0x92` 的姿勢，已隨 RAM 消失；`0x35` 只給單圈）。所以沒有「韌體自己慢慢降下來」這條路：下降要有絕對參考，那是 wire 上沒有的訊息。可走的路是：**Stop**（F7 煞停並保持）→ 人工托住／放下 → **Release 要問兩次**（見下）→ **reboot** 逐腿 → Enable。
@@ -181,7 +181,7 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 | # | 項目 | 怎麼驗 / 過關 |
 |---|---|---|
 | 1 | 板子假設（`board.h`：HSE、腳位與 AF、USB VID/PID、LED、console、IWDG 時間） | 對著實際板子的原理圖逐行改；`pio run` 後 console 開機行印出板名、`fw`、時鐘 |
-| 2 | **雙精度成本**：G474 的 FPU 只有單精度，核心用 double ＝ 軟體浮點 | 在 `hal_tick_event` 前後讀 DWT->CYCCNT，記最大值（800 Hz 週期 1.25 ms ＝ 212 k 週期；ISR 佔用過 ~50% 就要改）。太貴的處置是個設計題（改 float 就不再逐位元等於 Python 模型：重做比對門檻），不是開機問題 |
+| 2 | **雙精度成本**：G474 的 FPU 只有單精度，核心用 double ＝ 軟體浮點 | 在 `hal_tick_event` 前後讀 DWT->CYCCNT，記最大值（800 Hz 週期 1.25 ms ＝ 212 k 週期；ISR 佔用過 ~50% 就要改）。太貴的處置是個設計題（改 float 就不再逐位元等於 Python 模型：重做比對門檻），不是開機問題。**實測（2026-11-25，ON、6 顆、`LOG!` 的 `cpu:` ＝ SysTick 1 kHz 取樣在 ISR 內的比例）：2 條 × 3 顆的 F5／讀取排程 ≈ 3100 事件/s、每個 ~150 µs，中斷內 ~90%，主迴圈被餓過 ≥400 ms（約每 60–100 次 Enable/Release 一次，當時狗其實是 400 ms，見第 15 項）；砍掉逐位元 CAN 幀長（查表）、double 比較（`src/hal_dcmp.c` 以整數位元比，`-Wl,--wrap`）、每個 slot 的除法與 ceil（tick 索引快取）、TX 完成事件的重排程、時間換算的 64 位元轉換後約 65–68%。`drg_st10_prof`＝正式碼加 PC 直方圖（`PRF!`，caller 由堆疊回溯）可重量。剩下是 double 加／乘／除（~25%）與 USB／STATUS（~12%）：再降要動資料型別（見上）** |
 | 3 | 170 MHz 時鐘、HSE 起振、PLL 鎖定、TIM2 實際頻率 | MCO 腳量；或主機 `clocksync` 的偏差斜率（應 < 50 ppm） |
 | 4 | **FDCAN ↔ 42D 互通**（取樣點 79–80%）、六顆同時的 ACK 容差 | 單顆 → 兩顆 → 全部；用自動回報週期量每顆時脈偏差（1 s）；`S` 行的協定錯誤、仲裁失敗保持 0 |
 | 5 | **時間戳準確度**：TIM3 外部時間戳與 TIM2 的偏移、`fw_can_bits` 的幀結束 | 邏輯分析儀接 CANH：對比 SOF 與 `X`／讀取回覆的時刻（偏移應在 1 tick ＝ 0.1 µs 內，其餘是殘差）；幀長對示波器實測 |
@@ -194,7 +194,7 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 | 12 | 開機找原點（`0x35` mod 16384 ＋ CONFIG 圈數） | 逐腿手轉到已知曲柄角，開機後比對 STATUS 的 q 與 FK 的 home。**CONFIG 圈數這條路徑只驗了語意**（Python 模型沒有圈數，不是逐位元比對） |
 | 13 | 腿↔位址、符號、圈數（`host/calib.py`） | 用 `host/calib.py` 流程，逐腿小動，確認 q 的正方向與 CAD |
 | 14 | 讀取 100 Hz ＋ F5 的匯流排負載 | 分析儀量匯流排忙碌度，對 §3 的預算 |
-| 15 | 看門狗與主迴圈 | 確認 `heartbeat` 前進才餵；除錯暫停時 `__HAL_DBGMCU_FREEZE_IWDG` 有效 |
+| 15 | 看門狗與主迴圈 | `LOG!` 的 `iwdg pr=3 rlr=50`（HAL 寫的預除頻曾沒生效、讀回 6＝/256＝400 ms 的狗：`watchdog_init` 現在讀回驗證）；環境 `drg_st10_prof` 的演練字：`HNG<n>!` 讓 ISR 忙 n×10 ms（40 ms 活、60 ms 重啟）、`STV<n>!` 讓主迴圈被擠 n×100 ms（400 ms 活、500 ms 重啟）；除錯暫停時 `__HAL_DBGMCU_FREEZE_IWDG` 有效 |
 | 16 | CAN 幀長（HAL 的 `DataLength` 是原始 DLC 碼 0–8，`hal_can.c` 有 `_Static_assert`；主機端只驗過語法） | 分析儀量一顆 8 位元組的 F5 與一顆 2 位元組的 `0x3A`；回覆全被核心收下（`bad_crc` 為 0，`stray` 為 0） |
 | 17 | TX FIFO 深度 3 vs 控制幀突發（Enable 每條 bus 6 幀） | 分析儀看 F3 1→（50 ms）→0x92→F5 的順序；`S` 行 `tx_failed` 非零時，控制幀仍全數送出（核心佇列），F5 少一個 tick 無妨 |
 | 18 | bus-off 時 FIFO 裡的控制幀 | 短接 CANH-CANL 時下 Stop：恢復後 F7 送出、STATUS 的 `stop: F7 not yet on the wire` 消失；FIFO 裡的 0x92 遺失 ⇒ fault |

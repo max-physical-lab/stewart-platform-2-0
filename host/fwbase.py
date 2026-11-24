@@ -49,6 +49,7 @@ class FwBase:
         wire: dict
         booted: set
         braked: bool
+        en_tries: int
         q: np.ndarray
         qd: np.ndarray
         t_read: np.ndarray
