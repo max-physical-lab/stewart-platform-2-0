@@ -1,40 +1,57 @@
 #include "fw_tick.h"
 
-/* numpy add.reduce of a[:n], n <= 128 (balance/tickfit.py _sum: pairwise_sum without the halving) */
-static double psum(const double *a, int n) {
-    if (n < 8) {
-        double res = 0.0;
-        for (int i = 0; i < n; i++) res += a[i];
-        return 0.0 + res;
+#include <string.h>
+
+#define FW_REBASE 4096.0 /* balance/tickfit.py REBASE */
+
+#define AT(t, j) (((t)->head + (j)) % FW_WINDOW)
+
+/* the sums over the samples there are, from the first one as the reference */
+static void rebuild(fw_tick *t) {
+    double nref = t->n[t->head], tref = t->x[t->head], sn = 0.0, sy = 0.0, snn = 0.0, sny = 0.0;
+    for (int j = 0; j < t->len; j++) {
+        int a = AT(t, j);
+        double dn = t->n[a] - nref, dy = t->x[a] - tref;
+        sn += dn;
+        sy += dy;
+        snn += dn * dn;
+        sny += dn * dy;
     }
-    double r0 = a[0], r1 = a[1], r2 = a[2], r3 = a[3], r4 = a[4], r5 = a[5], r6 = a[6], r7 = a[7];
-    int i = 8;
-    while (i < n - n % 8) {
-        r0 += a[i]; r1 += a[i + 1]; r2 += a[i + 2]; r3 += a[i + 3];
-        r4 += a[i + 4]; r5 += a[i + 5]; r6 += a[i + 6]; r7 += a[i + 7];
-        i += 8;
-    }
-    double res = ((r0 + r1) + (r2 + r3)) + ((r4 + r5) + (r6 + r7));
-    while (i < n) res += a[i++];
-    return 0.0 + res;
+    t->nref = nref; t->tref = tref; t->sn = sn; t->sy = sy; t->snn = snn; t->sny = sny;
 }
 
 static void append(fw_tick *t, double m, double x) {
     int k = t->len;
-    if (k == FW_WINDOW) { /* full: the oldest goes */
-        for (int j = 0; j < k - 1; j++) { t->n[j] = t->n[j + 1]; t->x[j] = t->x[j + 1]; }
+    if (k == FW_WINDOW) { /* full: the oldest goes (out of the sums too) */
+        double dn = t->n[t->head] - t->nref, dy = t->x[t->head] - t->tref;
+        t->sn -= dn;
+        t->sy -= dy;
+        t->snn -= dn * dn;
+        t->sny -= dn * dy;
+        t->head = (t->head + 1) % FW_WINDOW;
         k--;
     }
-    t->n[k] = m;
-    t->x[k] = x;
+    int a = AT(t, k);
+    t->n[a] = m;
+    t->x[a] = x;
     t->len = k + 1;
+    if (k == 0 || m - t->nref > FW_REBASE) {
+        rebuild(t);
+    } else {
+        double dn = m - t->nref, dy = x - t->tref;
+        t->sn += dn;
+        t->sy += dy;
+        t->snn += dn * dn;
+        t->sny += dn * dy;
+    }
 }
 
 void fw_tick_reset(fw_tick *t) {
     t->phase = NAN;
     t->period = t->nominal;
     t->last = -INFINITY;
-    t->good = t->locked = t->len = 0;
+    t->good = t->locked = t->len = t->head = 0;
+    t->nref = t->tref = t->sn = t->sy = t->snn = t->sny = 0.0;
     t->v++;
 }
 
@@ -46,7 +63,7 @@ void fw_tick_init(fw_tick *t, double nominal) {
 
 static void anchor(fw_tick *t, double tick) {
     t->phase = tick;
-    append(t, 0.0, 0.0);
+    append(t, 0.0, tick);
 }
 
 void fw_tick_sample(fw_tick *t, double tick) {
@@ -62,22 +79,13 @@ void fw_tick_sample(fw_tick *t, double tick) {
         anchor(t, tick);
         return;
     }
-    if (m <= t->n[t->len - 1]) return; /* the same tick again (or an older one) */
-    append(t, m, tick - t->phase);
+    if (m <= t->n[AT(t, t->len - 1)]) return; /* the same tick again (or an older one) */
+    append(t, m, tick);
     int L = t->len;
-    if (t->n[L - 1] - t->n[0] >= FW_SPAN) { /* least squares over the window: x = a + P n */
-        double sxy[FW_WINDOW], sxx[FW_WINDOW];
-        double nm = psum(t->n, L) / L, xm = psum(t->x, L) / L;
-        for (int j = 0; j < L; j++) {
-            double dn = t->n[j] - nm;
-            sxy[j] = dn * (t->x[j] - xm);
-            sxx[j] = dn * dn;
-        }
-        P = psum(sxy, L) / psum(sxx, L);
-        t->period = P;
-        double a = xm - P * nm;
-        t->phase += a;
-        for (int j = 0; j < L; j++) t->x[j] = t->x[j] - a;
+    if (t->n[AT(t, L - 1)] - t->n[t->head] >= FW_SPAN) { /* least squares over the window: t = phase + P n */
+        double fit = ((double)L * t->sny - t->sn * t->sy) / ((double)L * t->snn - t->sn * t->sn);
+        t->period = fit;
+        t->phase = (t->tref + t->sy / (double)L) - fit * (t->nref + t->sn / (double)L);
     }
     t->good = fabs(e) < FW_LOCK_ERR ? t->good + 1 : 0;
     if (t->good >= FW_LOCK_N) t->locked = 1;
@@ -102,5 +110,5 @@ void fw_tick_known(fw_tick *t, double tick, double period, double local) {
     t->period = period;
     t->last = local;
     t->locked = 1;
-    append(t, 0.0, 0.0);
+    append(t, 0.0, tick);
 }

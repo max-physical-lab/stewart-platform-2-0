@@ -1,7 +1,8 @@
-"""balance/tickfit.py: the drive's tick fit in numba against the numpy one it replaced (the reference
-below: host/fwplay.py Tick before it moved), sample by sample on random streams of replies — slips,
-waits for the bus (confirm), ticks known otherwise, resets. Bit for bit on the Mac (the live twin's);
-elsewhere within a few ulp (another libm, another numpy build)."""
+"""balance/tickfit.py: the drive's tick fit (running sums, O(1) a sample) against a direct least squares
+over the window (the reference below, numpy, centred), sample by sample on random streams of replies —
+slips, waits for the bus (confirm), ticks known otherwise, resets. The sample lists and the lock are
+exact; the line to 1e-9 relative (the sums are another order of the same arithmetic). The C twin
+(core/fw_tick.c) is held to this one bit for bit by tests/test_g474c_dsp.py."""
 
 from __future__ import annotations
 
@@ -13,9 +14,6 @@ import pytest
 
 from balance import tickfit as T
 from balance.tickfit import Tick
-from source.platform import mirrors_accelerate
-
-ULP = 0 if mirrors_accelerate() else 4  # (tests/floatcmp.py: exact on the Mac numpy whose sums it follows)
 
 
 class Ref:
@@ -33,7 +31,7 @@ class Ref:
         if math.isnan(self.phase):
             self.phase = tick
             self.n.append(0)
-            self.x.append(0.0)
+            self.x.append(tick)
             return
         m = round((tick - self.phase) / self.period)
         e = tick - self.time(m)
@@ -44,14 +42,12 @@ class Ref:
         if m <= self.n[-1]:
             return
         self.n.append(m)
-        self.x.append(tick - self.phase)
+        self.x.append(tick)
         n, x = np.array(self.n, float), np.array(self.x)
         if n[-1] - n[0] >= T.SPAN:
             nm, xm = n.mean(), x.mean()
             self.period = float(((n - nm) * (x - xm)).sum() / ((n - nm) ** 2).sum())
-            a = xm - self.period * nm
-            self.phase += a
-            self.x = deque(x - a, maxlen=T.WINDOW)
+            self.phase = float(xm - self.period * nm)
         self.good = self.good + 1 if abs(e) < T.LOCK_ERR else 0
         self.locked = self.locked or self.good >= T.LOCK_N
 
@@ -63,7 +59,7 @@ class Ref:
         self.reset()
         self.phase, self.period, self.locked, self.last = tick, period, True, local
         self.n.append(0)
-        self.x.append(0.0)
+        self.x.append(tick)
 
     def index(self, local: float) -> int:
         return math.ceil((local - self.phase) / self.period - 1e-9)
@@ -72,10 +68,10 @@ class Ref:
         return self.phase + k * self.period
 
 
-def _ulps(a, b) -> int:
-    a, b = np.atleast_1d(np.asarray(a, float)), np.atleast_1d(np.asarray(b, float))
-    same = (a == b) | (np.isnan(a) & np.isnan(b))
-    return 0 if same.all() else int(np.max(np.abs(a.view(np.int64) - b.view(np.int64))[~same]))
+def _same_line(ref, tk) -> None:
+    assert ref.last == tk.last
+    for a, b, tol in ((ref.period, tk.period, 1e-9 * ref.nominal), (ref.phase, tk.phase, 1e-9)):
+        assert (math.isnan(a) and math.isnan(b)) or abs(a - b) <= tol, (a, b)
 
 
 @pytest.mark.parametrize("seed", range(4))
@@ -104,22 +100,20 @@ def test_the_fit_is_numpys(seed):
                 ref.sample(tick)
                 tk.sample(tick)
             assert (ref.good, ref.locked, list(map(float, ref.n))) == (tk.good, tk.locked, tk.n)
-            assert _ulps([ref.phase, ref.period, ref.last], [tk.phase, tk.period, tk.last]) <= ULP
-            assert _ulps(list(ref.x), tk.x) <= ULP
+            _same_line(ref, tk)
+            assert list(ref.x) == tk.x
 
 
-def test_the_sum_is_numpys_add_reduce():
-    rng = np.random.default_rng(5)
-    sumk = T._sum.py_func if hasattr(T._sum, "py_func") else T._sum
-    for n in range(1, T.WINDOW + 1):
-        for _ in range(20):
-            a = rng.standard_normal(n) * 10.0 ** rng.integers(-6, 3)
-            assert _ulps(sumk(a, n), a.sum()) <= ULP
-    for z in (np.array([-0.0]), np.full(9, -0.0)):  # numpy's identity +0.0
-        assert math.copysign(1, sumk(z, len(z))) == math.copysign(1, z.sum())
-
-
-def test_the_window_is_one_pairwise_block():
-    assert T.WINDOW <= 128  # _sum writes out numpy's pairwise sum below its halving only
-    with pytest.raises(ValueError):
-        T._sum(np.zeros(129), 129)
+def test_a_long_stream_rebases_its_sums_and_keeps_the_line():
+    # 20 000 ticks a drive: n - NREF passes REBASE many times, the window slides the whole way
+    P0, P = 1e-3, 1e-3 * (1 + 2e-4)
+    rng = np.random.default_rng(7)
+    ref, tk = Ref(P0), Tick(P0)
+    t = 50.0
+    for _ in range(3000):
+        t += P * int(rng.integers(5, 12))
+        tick = t + rng.normal(0, 2e-6)
+        ref.sample(tick)
+        tk.sample(tick)
+    _same_line(ref, tk)
+    assert abs(tk.period - P) < 2e-9  # and it is the drive's own

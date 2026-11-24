@@ -6,9 +6,10 @@
 
 typedef struct {
     double phase, period, nominal, last; /* G474 s: the anchor tick, the period, the nominal, the last sample */
-    int32_t good, locked, len;
+    double nref, tref, sn, sy, snn, sny; /* the fit's running sums of n - nref and t - tref (balance/tickfit.py) */
+    int32_t good, locked, len, head;     /* head: where the oldest sample is in the ring n[], x[] */
     uint32_t v;                          /* counts the fit's changes */
-    double n[FW_WINDOW], x[FW_WINDOW];   /* samples: tick counts from the anchor, their times less it */
+    double n[FW_WINDOW], x[FW_WINDOW];   /* the ring of samples: tick counts from the anchor, their times */
 } fw_tick;
 
 void fw_tick_init(fw_tick *t, double nominal);

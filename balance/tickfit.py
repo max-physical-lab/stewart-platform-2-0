@@ -2,16 +2,22 @@
 on arrays the firmware's Python and the plant's kernel (balance/fwread.py)
 both work on: one compiled implementation, so the two cannot differ.
 
-Rows of TF (float: PHASE, PERIOD, NOMINAL, LAST) and TI (int: GOOD, LOCKED,
-LEN, V) per drive; its samples (tick counts from the anchor, their times
-less it) the first TI[LEN] of its rows of TN and TX, oldest first: a deque
-of WINDOW (the oldest dropped). V counts the fit's changes (host/fwkernel.py
-_elig copies a drive's fit when it moved).
+Rows of TF (float: PHASE, PERIOD, NOMINAL, LAST, then the fit's sums NREF,
+TREF, SN, SY, SNN, SNY) and TI (int: GOOD, LOCKED, LEN, V) per drive; its
+samples (tick counts from the anchor, their times) the first TI[LEN] of its
+rows of TN and TX, oldest first: a deque of WINDOW (the oldest dropped). V
+counts the fit's changes (host/fwkernel.py _elig copies a drive's fit when
+it moved).
 
-The fit is numpy's arithmetic, operation for operation: its means and sums
-are add.reduce's pairwise summation (`_sum`: under 8 a running sum, up to
-128 eight interleaved ones, onto the identity +0.0), so the bits are those
-the numpy version gave (tests/test_tickfit.py).
+The least-squares line t = PHASE + PERIOD n over the window is kept from
+running sums, O(1) a sample: the G474's doubles are software (a sample of a
+128-window cost 130 k cycles the other way, and the chip hung at Enable,
+docs/hardware/controller-g474.md section 8). The sums are of n - NREF and
+t - TREF (a reference that moves to the window's first sample when n - NREF
+passes REBASE, the sums then rebuilt from the samples): small numbers, the
+integer ones exact. The firmware's C (core/fw_tick.c) does the same
+operations in the same order: the bits are equal (tests/test_g474c_dsp.py);
+tests/test_tickfit.py holds the fit to a direct least squares.
 """
 
 from __future__ import annotations
@@ -32,61 +38,63 @@ LOCK_ERR = 20e-6  # s
 LOST = 0.2  # of a period: a sample this far off the prediction starts the fit again (unlocked)
 STALE = 0.5  # s without a sample: unlocked (its reads stopped)
 
-PHASE, PERIOD, NOMINAL, LAST = range(4)  # TF columns
+REBASE = 4096  # ticks the sums' reference may lag the newest sample
+
+PHASE, PERIOD, NOMINAL, LAST, NREF, TREF, SN, SY, SNN, SNY = range(10)  # TF columns
 GOOD, LOCKED, LEN, V = range(4)  # TI columns
 
 
 @numba.njit(inline="always")
-def _sum(a, n):
-    """numpy add.reduce of a[:n] (n ≤ 128: its pairwise_sum without the halving)."""
-    if n > 128:
-        raise ValueError("_sum: n > 128 (numpy halves it: not written here)")
-    if n < 8:
-        res = 0.0
-        for i in range(n):
-            res += a[i]
-        return 0.0 + res
-    r0, r1, r2, r3, r4, r5, r6, r7 = a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]
-    i = 8
-    while i < n - n % 8:
-        r0 += a[i]
-        r1 += a[i + 1]
-        r2 += a[i + 2]
-        r3 += a[i + 3]
-        r4 += a[i + 4]
-        r5 += a[i + 5]
-        r6 += a[i + 6]
-        r7 += a[i + 7]
-        i += 8
-    res = ((r0 + r1) + (r2 + r3)) + ((r4 + r5) + (r6 + r7))
-    while i < n:
-        res += a[i]
-        i += 1
-    return 0.0 + res
+def _rebuild(TF, TI, TN, TX, i):
+    """The sums over the samples there are, from the first one as the reference."""
+    L = TI[i, LEN]
+    nref, tref = TN[i, 0], TX[i, 0]
+    sn = sy = snn = sny = 0.0
+    for j in range(L):
+        dn, dy = TN[i, j] - nref, TX[i, j] - tref
+        sn += dn
+        sy += dy
+        snn += dn * dn
+        sny += dn * dy
+    TF[i, NREF], TF[i, TREF], TF[i, SN], TF[i, SY], TF[i, SNN], TF[i, SNY] = nref, tref, sn, sy, snn, sny
 
 
 @numba.njit(inline="always")
-def _append(TI, TN, TX, i, m, x):
+def _append(TF, TI, TN, TX, i, m, t):
     k = TI[i, LEN]
-    if k == TN.shape[1]:  # full: the oldest goes
+    if k == TN.shape[1]:  # full: the oldest goes (out of the sums too)
+        dn, dy = TN[i, 0] - TF[i, NREF], TX[i, 0] - TF[i, TREF]
+        TF[i, SN] -= dn
+        TF[i, SY] -= dy
+        TF[i, SNN] -= dn * dn
+        TF[i, SNY] -= dn * dy
         for j in range(k - 1):
             TN[i, j], TX[i, j] = TN[i, j + 1], TX[i, j + 1]
         k -= 1
-    TN[i, k], TX[i, k] = m, x
+    TN[i, k], TX[i, k] = m, t
     TI[i, LEN] = k + 1
+    if k == 0 or m - TF[i, NREF] > REBASE:
+        _rebuild(TF, TI, TN, TX, i)
+    else:
+        dn, dy = m - TF[i, NREF], t - TF[i, TREF]
+        TF[i, SN] += dn
+        TF[i, SY] += dy
+        TF[i, SNN] += dn * dn
+        TF[i, SNY] += dn * dy
 
 
 @numba.njit(cache=True)
 def reset(TF, TI, i):
     TF[i, PHASE], TF[i, PERIOD], TF[i, LAST] = np.nan, TF[i, NOMINAL], -np.inf
     TI[i, GOOD], TI[i, LOCKED], TI[i, LEN] = 0, 0, 0
+    TF[i, NREF] = TF[i, TREF] = TF[i, SN] = TF[i, SY] = TF[i, SNN] = TF[i, SNY] = 0.0
     TI[i, V] += 1
 
 
 @numba.njit(inline="always")
 def _anchor(TF, TI, TN, TX, i, tick):
     TF[i, PHASE] = tick
-    _append(TI, TN, TX, i, 0.0, 0.0)
+    _append(TF, TI, TN, TX, i, 0.0, tick)
 
 
 @numba.njit(cache=True)
@@ -108,22 +116,14 @@ def sample(TF, TI, TN, TX, i, tick, buf):
     L = TI[i, LEN]
     if m <= TN[i, L - 1]:
         return  # the same tick again (or an older one)
-    _append(TI, TN, TX, i, float(m), tick - TF[i, PHASE])
+    _append(TF, TI, TN, TX, i, float(m), tick)
     L = TI[i, LEN]
-    n, x = TN[i], TX[i]
-    if n[L - 1] - n[0] >= SPAN:  # least squares over the window: x = a + P·n
-        nm, xm = _sum(n, L) / L, _sum(x, L) / L
-        sxy, sxx = buf[0], buf[1]
-        for j in range(L):
-            dn = n[j] - nm
-            sxy[j] = dn * (x[j] - xm)
-            sxx[j] = dn * dn
-        P = _sum(sxy, L) / _sum(sxx, L)
+    n = TN[i]
+    if n[L - 1] - n[0] >= SPAN:  # least squares over the window: t = PHASE + P n
+        sn, sy = TF[i, SN], TF[i, SY]
+        P = (L * TF[i, SNY] - sn * sy) / (L * TF[i, SNN] - sn * sn)
         TF[i, PERIOD] = P
-        a = xm - P * nm
-        TF[i, PHASE] += a
-        for j in range(L):
-            x[j] = x[j] - a
+        TF[i, PHASE] = (TF[i, TREF] + sy / L) - P * (TF[i, NREF] + sn / L)
     TI[i, GOOD] = TI[i, GOOD] + 1 if abs(e) < LOCK_ERR else 0
     if TI[i, GOOD] >= LOCK_N:
         TI[i, LOCKED] = 1
@@ -155,14 +155,14 @@ def known(TF, TI, TN, TX, i, tick, period, local):
     reset(TF, TI, i)
     TF[i, PHASE], TF[i, PERIOD], TF[i, LAST] = tick, period, local
     TI[i, LOCKED] = 1
-    _append(TI, TN, TX, i, 0.0, 0.0)
+    _append(TF, TI, TN, TX, i, 0.0, tick)
 
 
 class TickBank:
     """n drives' fits (a firmware's): `views` the Tick of each."""
 
     def __init__(self, n: int, nominal: float):
-        self.TF, self.TI = np.zeros((n, 4)), np.zeros((n, 4), np.int64)
+        self.TF, self.TI = np.zeros((n, 10)), np.zeros((n, 4), np.int64)
         self.TN, self.TX = np.zeros((n, WINDOW)), np.zeros((n, WINDOW))
         self.buf = np.zeros((2, WINDOW))
         self.TF[:, NOMINAL] = nominal
