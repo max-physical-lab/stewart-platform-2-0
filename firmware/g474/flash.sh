@@ -10,7 +10,8 @@ if ! in_dfu; then
     port=$(ls /dev/cu.usbmodem* 2>/dev/null | head -1)
     [ -n "$port" ] || { echo "no board: neither DFU nor /dev/cu.usbmodem*" >&2; exit 1; }
     stty -f "$port" 115200 2>/dev/null || true
-    printf 'U\n' > "$port"
+    printf 'U\n' > "$port" # the bridge's word
+    printf 'DFU!\n' > "$port" 2>/dev/null || true # the production firmware's (off or fault only)
     i=0
     until in_dfu; do
         i=$((i + 1))

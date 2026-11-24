@@ -80,7 +80,52 @@ int hal_outstanding(int bus) {
     return n;
 }
 
+/* Into the ROM's USB DFU without the BOOT0 jumper (flash.sh): the host writes "DFU!\n" to the link while the machine is off or in
+ * fault (nothing is being moved); the chip resets with a magic in a backup register and main() jumps to the ROM before anything
+ * else starts (the watchdog included: it is not running yet, the ROM would not refresh it). */
+#define DFU_MAGIC 0xDF0DF0A5U
+static const char DFU_WORD[] = "DFU!\n";
+static const char LOG_WORD[] = "LOG!\n";
+size_t hal_console_history(char *out, size_t max);
+
+static void dfu_if_asked(void) {
+    __HAL_RCC_RTCAPB_CLK_ENABLE();
+    if (TAMP->BKP0R != DFU_MAGIC) return;
+    __HAL_RCC_PWR_CLK_ENABLE();
+    HAL_PWR_EnableBkUpAccess();
+    TAMP->BKP0R = 0;
+    __HAL_RCC_SYSCFG_CLK_ENABLE();
+    __HAL_SYSCFG_REMAPMEMORY_SYSTEMFLASH();
+    const uint32_t *rom = (const uint32_t *)0x1FFF0000U; /* AN2606 */
+    __set_MSP(rom[0]);
+    ((void (*)(void))rom[1])();
+}
+
+static void dfu_watch(const uint8_t *p, size_t n) {
+    static size_t at, lat;
+    for (size_t i = 0; i < n; i++) {
+        lat = p[i] == (uint8_t)LOG_WORD[lat] ? lat + 1 : (p[i] == (uint8_t)LOG_WORD[0] ? 1 : 0);
+        if (lat == sizeof LOG_WORD - 1) { /* the console's last lines (S, A, X: TEC, errors, given-up requests) as text on the link */
+            static char text[1536];
+            lat = 0;
+            size_t m = hal_console_history(text, sizeof text);
+            for (size_t o = 0; o < m; o += 128) hal_usb_write(NULL, (const uint8_t *)text + o, m - o < 128 ? m - o : 128, false);
+        }
+        at = p[i] == (uint8_t)DFU_WORD[at] ? at + 1 : (p[i] == (uint8_t)DFU_WORD[0] ? 1 : 0);
+        if (at == sizeof DFU_WORD - 1) {
+            at = 0;
+            if (g_app.core.state == FW_OFF || g_app.core.state == FW_FAULT || g_app.core.state == FW_BOOTING) {
+                __HAL_RCC_PWR_CLK_ENABLE();
+                HAL_PWR_EnableBkUpAccess();
+                TAMP->BKP0R = DFU_MAGIC;
+                NVIC_SystemReset();
+            }
+        }
+    }
+}
+
 void hal_core_usb_rx(const uint8_t *p, size_t n) {
+    dfu_watch(p, n);
     fw_app_rx(&g_app, hal_now(), p, n);
     hal_pump();
 }
@@ -105,6 +150,7 @@ static void watchdog_init(void) {
 
 int main(void) {
     SCB->VTOR = FLASH_BASE; /* the ROM's DFU "leave" jumps here with the system memory still mapped at 0 */
+    dfu_if_asked();
     HAL_Init();
     hal_clock_init();
     fw_reset reset = hal_reset_cause();

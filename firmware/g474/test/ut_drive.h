@@ -66,7 +66,7 @@ static inline void ud_serve(uw *w, ubus *b, const fw_frame *fr) {
         for (int i = 0; i < 6; i++) p[1 + i] = (uint8_t)(v >> (8 * (5 - i)));
         ud_reply(w, leg, p, 7);
         break;
-    case 0x40: p[0] = 0x40; p[1] = 1; p[2] = 2; p[3] = 3; ud_reply(w, leg, p, 4); break;
+    case 0x40: p[0] = 0x40; p[1] = 0x12; p[2] = 1; p[3] = 0; p[4] = 9; ud_reply(w, leg, p, 5); break; /* (a real drive's: 40 12 01 00 09 + crc) */
     case 0x8C: case 0x82: case 0x83: case 0x95: case 0x4A: case 0x96: case 0x9D: case 0x98: case 0x01: {
         bool ok = d->refuse != code;
         if (ok) {

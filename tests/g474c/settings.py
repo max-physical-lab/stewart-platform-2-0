@@ -31,7 +31,7 @@ class SettingsWorld(CWorld):
     def _arrive(self, leg: int, d: bytes):
         code, dv = d[0], self.p.drives[leg]
         if code == 0x40:
-            return lambda ta: dv.request(ta, self._reply(leg, b"\x40\x01\x02\x03"))
+            return lambda ta: dv.request(ta, self._reply(leg, b"\x40\x12\x01\x00\x09"))  # a real drive's: 40 12 01 00 09 + crc
         if code == 0x00 and d[1] != 0x9D:
             key = (d[1], d[2] if d[1] == 0x96 else None)
             val = self.regs[leg].get(key, b"\xff\xff")

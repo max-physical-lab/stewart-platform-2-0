@@ -65,7 +65,7 @@ static void boot_step(fw_t *f, int i) {
         fw_request_frame(f, i, RQ_CFG, &fr, s == B_ENQ ? 0x3A : 0x31, s == B_ENQ ? 3 : 8);
     } else if (s == B_VER) {
         can42d_cmd(&fr, id, 0x40);
-        fw_request_frame(f, i, RQ_CFG, &fr, 0x40, 5);
+        fw_request_frame(f, i, RQ_CFG, &fr, 0x40, 6); /* (the real drive: 40 12 01 00 09 + crc) */
     } else {
         const cfgstep *c = &CFG[s];
         if (s == B_AUTO || l->boot_wr) {
