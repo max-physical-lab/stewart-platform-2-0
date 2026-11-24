@@ -14,12 +14,22 @@
 #define BOARD_SYSCLK_HZ 170000000UL
 #define BOARD_TICK_HZ 10000000UL  /* the time base TIM2 counts at (a divisor of SYSCLK) */
 
-/* ---- the three CAN buses (one VP230 each, two SERVO42D each): X(instance, rx port, rx pin, tx port, tx pin, AF) ----
- * FDCAN1 is on PD0/PD1 (header D0/D1): PB8 is BOOT0 on this package (jumper J3) and PA11/PA12 are the USB-C port */
+/* ---- the three FDCANs (one VP230 each): X(instance, rx port, rx pin, tx port, tx pin, AF) ----
+ * (the bridge firmware's list: its bus number is the position here) FDCAN1 is on PD0/PD1 (header D0/D1): PB8 is BOOT0 on this package (jumper J3)
+ * and PA11/PA12 are the USB-C port */
 #define BOARD_CAN_LIST \
     X(FDCAN1, GPIOD, GPIO_PIN_0, GPIOD, GPIO_PIN_1, GPIO_AF9_FDCAN1) \
     X(FDCAN2, GPIOB, GPIO_PIN_5, GPIOB, GPIO_PIN_6, GPIO_AF9_FDCAN2) \
     X(FDCAN3, GPIOB, GPIO_PIN_3, GPIOB, GPIO_PIN_4, GPIO_AF11_FDCAN3)
+
+/* ---- the production firmware's two CAN buses (three SERVO42D each; the bench wiring, 2026-11-24): X(..., AF, IRQ) ----
+ * The core's bus index is the position in this list: bus 0 carries drive ids 1-3 (legs 0-2) and is FDCAN2, bus 1 carries ids 4-6 (legs 3-5) and is
+ * FDCAN1; FDCAN3 is not wired to a drive and not started (its BUS_OFF is normal). */
+#define BOARD_DRIVE_CAN_LIST \
+    X(FDCAN2, GPIOB, GPIO_PIN_5, GPIOB, GPIO_PIN_6, GPIO_AF9_FDCAN2, FDCAN2_IT0_IRQn) \
+    X(FDCAN1, GPIOD, GPIO_PIN_0, GPIOD, GPIO_PIN_1, GPIO_AF9_FDCAN1, FDCAN1_IT0_IRQn)
+#define BOARD_BUS_FDCAN2 0 /* the core's bus of each instance (hal_can_irq.c's handlers) */
+#define BOARD_BUS_FDCAN1 1
 
 /* ---- USB full-speed device (PA11 DM / PA12 DP: the board's USB-C connector) ---- */
 #define BOARD_USB_VID 0x0483U     /* ST's, with its virtual-COM PID: a placeholder until the project has its own */

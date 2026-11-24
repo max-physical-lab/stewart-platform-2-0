@@ -1,11 +1,11 @@
 /* The locked delivery's slots: host/fwslots.py (g474-delivery §4). Per drive the next slot is its tick
- * slot_t and its place in the pattern slot_k (0 .. pattern-2 an F5, pattern-1 the gap), sent at send_at:
+ * slot_t and its place in the pattern slot_k (0 .. f5n-1 an F5, f5n .. pattern-1 a gap), sent at send_at:
  * AIM of a period before the tick, less its wire time. Per bus the frames due go earliest tick first
  * (earliest-deadline-first, non-preemptive as a CAN controller is, a frame that would miss its
  * deadline dropped, Liu & Layland 1973); a gap read's reply has its window kept clear. */
 #include "fw_core.h"
 
-static double wire_of(const fw_t *f, int i) { return f->leg[i].slot_k < f->pattern - 1 ? FW_F5_TX : FW_ASK_TX; }
+static double wire_of(const fw_t *f, int i) { return f->leg[i].slot_k < f->f5n ? FW_F5_TX : FW_ASK_TX; }
 
 double fw_send_time(const fw_t *f, int i) {
     const fw_leg *l = &f->leg[i];
@@ -16,7 +16,7 @@ double fw_send_time(const fw_t *f, int i) {
  * (_acquire); i's own read waits a gap */
 static void acquire(fw_t *f, int i, bool has_gap, double gap) {
     fw_bus *b = &f->bus[fw_bus_of(f, i)];
-    for (int k = 0; k < 2; k++) {
+    for (int k = 0; k < b->nlegs; k++) {
         int j = b->legs[k];
         fw_leg *l = &f->leg[j];
         if (j == i || isfinite(l->slot_t) || l->drive != DV_ON) continue;
@@ -37,13 +37,13 @@ static void acquire(fw_t *f, int i, bool has_gap, double gap) {
 
 void fw_unhold(fw_t *f, int i) { /* i's gap will not be quiet: its partner's timer F5s, held for a read in that gap, go again */
     fw_bus *b = &f->bus[fw_bus_of(f, i)];
-    for (int k = 0; k < 2; k++)
+    for (int k = 0; k < b->nlegs; k++)
         if (b->legs[k] != i) f->leg[b->legs[k]].acq_hold = false;
 }
 
 static bool partner_read(const fw_t *f, int i, double tau) {
     const fw_bus *b = &f->bus[fw_bus_of(f, i)];
-    for (int k = 0; k < 2; k++) {
+    for (int k = 0; k < b->nlegs; k++) {
         int j = b->legs[k];
         if (j != i && fabs(tau - f->leg[j].read_at) < FW_STAGGER * f->leg[i].tick.period) return true;
     }
@@ -52,16 +52,48 @@ static bool partner_read(const fw_t *f, int i, double tau) {
 
 static bool yields(const fw_t *f, int i, double tau) {
     const fw_bus *b = &f->bus[fw_bus_of(f, i)];
-    for (int k = 0; k < 2; k++) {
+    for (int k = 0; k < b->nlegs; k++) {
         int j = b->legs[k];
         const fw_leg *l = &f->leg[j];
         if (j != i && isfinite(l->slot_t) && l->drive == DV_ON && isnan(l->asked) && l->gaps + 1 >= f->read_gaps &&
             l->gaps + 1 > f->leg[i].gaps) {
-            double gap = l->slot_t + (double)(f->pattern - 1 - l->slot_k) * l->tick.period;
+            double gap = l->slot_t + (double)(f->f5n > l->slot_k ? f->f5n - l->slot_k : 0) * l->tick.period;
             if (fabs(gap - tau) < FW_STAGGER * f->leg[i].tick.period) return true;
         }
     }
     return false;
+}
+
+/* the place in the pattern drive i starts at (its slot_t set): of a pattern with F5s on at most half its ticks, the one that
+ * puts its F5s farthest (round the pattern's length) from those of the drives of its bus already locked; else 0 (host/fwsend.py _start_k) */
+int fw_start_k(const fw_t *f, int i) {
+    int pat = f->pattern, f5n = f->f5n;
+    if (2 * f5n > pat) return 0;
+    const fw_leg *li = &f->leg[i];
+    const fw_bus *b = &f->bus[fw_bus_of(f, i)];
+    double P = li->tick.period, w = pat * P, best = -1.0;
+    int best_k = 0;
+    for (int k = 0; k < pat; k++) {
+        double far = INFINITY;
+        for (int m = 0; m < f5n; m++) {
+            double a = li->slot_t + (double)(((m - k) % pat + pat) % pat) * P;
+            for (int q = 0; q < b->nlegs; q++) {
+                int j = b->legs[q];
+                const fw_leg *lj = &f->leg[j];
+                if (j == i || !isfinite(lj->slot_t)) continue;
+                for (int mj = 0; mj < f5n; mj++) {
+                    double d = fmod(fabs(a - (lj->slot_t + (double)(((mj - lj->slot_k) % pat + pat) % pat) * lj->tick.period)), w);
+                    double e = d < w - d ? d : w - d;
+                    if (e < far) far = e;
+                }
+            }
+        }
+        if (far > best) {
+            best = far;
+            best_k = k;
+        }
+    }
+    return best_k;
 }
 
 /* drive i's slot: its F5 (the hold to the next F5's tick), or the gap's read; none if skipped */
@@ -69,13 +101,14 @@ static void slot(fw_t *f, int i, bool skip) {
     fw_leg *l = &f->leg[i];
     double tau = l->slot_t, P = l->tick.period;
     int k = l->slot_k;
+    int hold_k = ((f->f5n - 2) % f->pattern + f->pattern) % f->pattern; /* the tick before the last F5 (a pattern of one F5: the gap before it) */
     if (skip || l->drive != DV_ON) { /* (a drive tripped: off the slots on the timer's next tick) */
-        if (k == f->pattern - 2) fw_unhold(f, i);
-    } else if (k < f->pattern - 1) {
-        double nxt = tau + P * (k + 1 < f->pattern - 1 ? 1 : 2);
+        if (k == f->f5n - 1) fw_unhold(f, i);
+    } else if (k < f->f5n) {
+        double nxt = tau + P * (k + 1 < f->f5n ? 1 : f->pattern - k);
         fw_stream(f, i, (tau + nxt) / 2);
-        if (k == f->pattern - 3) acquire(f, i, false, 0.0);
-        else if (k == f->pattern - 2) acquire(f, i, true, nxt - P);
+        if (k == hold_k) acquire(f, i, false, 0.0);
+        else if (k == f->f5n - 1) acquire(f, i, true, nxt - P);
     } else {
         l->gaps++;
         if (l->gaps >= f->read_gaps && !partner_read(f, i, tau) && !yields(f, i, tau)) {
@@ -86,6 +119,7 @@ static void slot(fw_t *f, int i, bool skip) {
             fw_read(f, 1u << i, -1);
             if (l->asks > asks) fw_expect_reply(f, i, tau); /* asked (none while one is out, C2) */
         }
+        if (k == hold_k) acquire(f, i, false, 0.0);
     }
     l->slot_t = fw_tick_time(&l->tick, fw_tick_index(&l->tick, tau + P / 2));
     l->slot_k = (k + 1) % f->pattern;
@@ -101,7 +135,7 @@ void fw_dispatch(fw_t *f, int bus, double t) {
     int waiting = 0;
     for (;;) {
         int j = -1;
-        for (int k = 0; k < 2; k++) {
+        for (int k = 0; k < b->nlegs; k++) {
             int c = b->legs[k];
             if (f->leg[c].send_at <= t && (j < 0 || f->leg[c].slot_t < f->leg[j].slot_t)) j = c;
         }
@@ -115,7 +149,7 @@ void fw_dispatch(fw_t *f, int bus, double t) {
         }
         bool quiet = false;
         double after = -INFINITY;
-        for (int k = 0; k < 2; k++) {
+        for (int k = 0; k < b->nlegs; k++) {
             const fw_leg *c = &f->leg[b->legs[k]];
             if (go + wire > c->rw0 - FW_REPLY_GUARD && go < c->rw1 + FW_REPLY_GUARD) {
                 quiet = true;
@@ -138,7 +172,7 @@ void fw_dispatch(fw_t *f, int bus, double t) {
 bool fw_acquiring_by_partner(const fw_t *f, int j) {
     const fw_bus *b = &f->bus[fw_bus_of(f, j)];
     bool partner = false;
-    for (int k = 0; k < 2; k++)
+    for (int k = 0; k < b->nlegs; k++)
         if (b->legs[k] != j && isfinite(f->leg[b->legs[k]].slot_t)) partner = true;
     return f->leg[j].drive == DV_ON && !isfinite(f->leg[j].slot_t) && partner;
 }

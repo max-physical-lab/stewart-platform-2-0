@@ -1,12 +1,12 @@
 """The CAN buses between the G474 and the drives (docs/hardware/controller-g474.md
-§0, §3, §4): three FDCAN instances, each through a VP230 to two SERVO42D at
-500 kbps, classic frames, standard IDs. What a frame costs and when it gets
+§0, §3, §4): two FDCAN instances, each through a VP230 to three SERVO42D at
+500 kbps, classic frames, standard IDs (the bench wiring, 2026-11-24). What a frame costs and when it gets
 there; the drives' side (one frame served per tick, C1) is balance/drive.py.
 
 A frame of n data bytes takes (47 + 8n) bits plus ~10 % stuffing (§3): an
 8-byte F5 0.244 ms, a 2-byte read request 0.139 ms. Each bus sends its
 frames one after another in the order queued (TX FIFO mode, §4: no reorder
-by ID); replies from the drives take the same wire back. The three buses
+by ID); replies from the drives take the same wire back. The two buses
 run side by side: a drive's frame waits only for its own bus.
 
 Not modeled: arbitration between a drive's reply and the G474's next frame
@@ -22,7 +22,7 @@ from collections import deque
 
 RATE = 500e3  # bit/s
 STUFF = 1.1  # bit stuffing, ~10 %
-PAIRS = ((0, 1), (2, 3), (4, 5))  # legs on FDCAN1, 2, 3 (§0: the pairs of the mechanism)
+BUSES = ((0, 1, 2), (3, 4, 5))  # legs on bus 0 (FDCAN2: drive IDs 1-3) and bus 1 (FDCAN1: IDs 4-6), §0
 
 
 def frame_time(nbytes: int) -> float:
@@ -34,7 +34,7 @@ F5_TX = frame_time(8)
 
 
 class Bus:
-    """One FDCAN + VP230 + its two drives' wire."""
+    """One FDCAN + VP230 + its three drives' wire."""
 
     def __init__(self, legs: tuple):
         self.legs = legs
@@ -62,4 +62,4 @@ class Bus:
 
 
 def buses() -> list[Bus]:
-    return [Bus(pair) for pair in PAIRS]
+    return [Bus(legs) for legs in BUSES]

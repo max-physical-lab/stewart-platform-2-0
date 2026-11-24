@@ -84,11 +84,11 @@ def timing(**fw) -> dict:
     send = {"fw": {k: fw[k] for k in sorted(fw)}, "play": [fwplay.RISE, fwplay.QUAD, fwplay.HOLD],
             "tick": [fwplay.REPLY_C, fwplay.WINDOW, fwplay.SPAN, fwplay.LOCK_N, fwplay.LOCK_ERR, fwplay.LOST,
                      fwplay.STALE],
-            "send": [fwsend.PATTERN, fwsend.LAG, fwslots.AIM, fwslots.REPLY_GUARD, fwslots.LATE_GUARD, fwslots.STAGGER,
+            "send": [fwsend.PATTERN, fwsend.F5N, fwsend.LAG, fwslots.AIM, fwslots.REPLY_GUARD, fwslots.LATE_GUARD, fwslots.STAGGER,
                      fwsend.QUANT, f5slots.ABS_AXIS, _source(f5slots.quant.py_func)]}
     return {"rate": RATE, "delivery": send, "latency": list(usb.LATENCY), "tick_jitter": usb.TICK_JITTER, "fw_tick": FW_TICK,
             "quiet": QUIET, "xtal": XTAL, "drive_tick": DRIVE_TICK, "drift": DRIFT, "read_hz": READ_HZ,
-            "can": [can.RATE, can.STUFF, [list(x) for x in can.PAIRS]],
+            "can": [can.RATE, can.STUFF, [list(x) for x in can.BUSES]],
             "drive": [drive.SERVICE, drive.BENCH_SERVE, drive.RX_DEPTH, drive.WRITE],
             "reads": [list(fwreads.ROTATION), fwreads.REPLY, fwreads.NO_REPLY],
             "protocol": [PHASES, list(SEEDS), SECONDS, SKIP, F5_RPM, WINDOW],

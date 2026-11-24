@@ -40,6 +40,7 @@ class FwBase:
         read_hz: float
         delivery: str
         pattern: int
+        f5n: int
         g: float  # G474 s per plant s (its crystal)
         # ---- drives and their reads (G474.__init__, host/fwreads.py) ----
         state: str

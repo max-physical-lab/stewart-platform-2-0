@@ -24,7 +24,7 @@ static void boot_asks_every_address(void) {
         fw_frame want;
         can42d_cfg_read(&want, w.fr[i].id, 0x9D, -1); /* the boot's first step: read 0x9D before writing it (C4) */
         if (w.fr[i].dlc == want.dlc && memcmp(w.fr[i].d, want.d, want.dlc) == 0) seen |= 1 << (w.fr[i].id - 1);
-        CHECK(w.bus[i] == (w.fr[i].id - 1) / 2);
+        CHECK(w.bus[i] == (w.fr[i].id - 1) / 3);
     }
     CHECK(seen == 63);
 }

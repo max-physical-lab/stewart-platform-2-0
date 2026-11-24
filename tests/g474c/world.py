@@ -121,10 +121,10 @@ def cal_and_start(clocks, rng):
 class PyWorld:
     name = "py"
 
-    def __init__(self, abs0, cal, theta0, clocks):
+    def __init__(self, abs0, cal, theta0, clocks, **delivery):
         self.log: list = []
         self.p = Plant(abs0, clocks, theta0, self.log)
-        self.fw = G474(self.p, cal, 3000, 0, 100.0)
+        self.fw = G474(self.p, cal, 3000, 0, 100.0, **delivery)
         self.wlog: list = []
         tap(self.fw.bus, self.wlog)
 
@@ -159,7 +159,7 @@ class CWorld:
 
     def __init__(self, abs0, cal, theta0, clocks, fw=None, addr=None):
         """fw: the firmware object (default: the bare core; tests/g474c/appworld.py gives the whole app over USB bytes);
-        addr: each leg's drive address (default leg + 1): the bus is (address - 1) // 2."""
+        addr: each leg's drive address (default leg + 1): the bus is (address - 1) // 3."""
         self.log: list = []
         self.p = Plant(abs0, clocks, theta0, self.log)
         self.buses = buses()
@@ -180,13 +180,13 @@ class CWorld:
             self.buses[bus].send(t, len(data), self._arrive(leg, data))
 
     def _reply(self, leg: int, payload: bytes | Callable[[], bytes]):
-        bus = self.buses[(self.addr[leg] - 1) // 2]
+        bus = self.buses[(self.addr[leg] - 1) // 3]
 
         def served(ts):
             body = payload() if callable(payload) else payload
             frame = c.make(self.addr[leg], body)
             end = bus.send(ts, len(frame), lambda tr: self.fw.can_rx(self.now, leg, frame, tr))
-            self.fw.bus_busy((self.addr[leg] - 1) // 2, end)  # the Python bus knows a reply from the moment the drive sends it
+            self.fw.bus_busy((self.addr[leg] - 1) // 3, end)  # the Python bus knows a reply from the moment the drive sends it
         return served
 
     def _arrive(self, leg: int, d: bytes):

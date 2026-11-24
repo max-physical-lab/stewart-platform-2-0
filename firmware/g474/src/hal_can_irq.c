@@ -15,9 +15,8 @@ static int bus_of(const FDCAN_HandleTypeDef *h) {
 
 static void say(const char *line) { hal_console(NULL, line); }
 
-void FDCAN1_IT0_IRQHandler(void) { HAL_FDCAN_IRQHandler(&g_can[0].h); }
-void FDCAN2_IT0_IRQHandler(void) { HAL_FDCAN_IRQHandler(&g_can[1].h); }
-void FDCAN3_IT0_IRQHandler(void) { HAL_FDCAN_IRQHandler(&g_can[2].h); }
+void FDCAN1_IT0_IRQHandler(void) { HAL_FDCAN_IRQHandler(&g_can[BOARD_BUS_FDCAN1].h); }
+void FDCAN2_IT0_IRQHandler(void) { HAL_FDCAN_IRQHandler(&g_can[BOARD_BUS_FDCAN2].h); }
 
 void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *h, uint32_t its) {
     int k = bus_of(h);

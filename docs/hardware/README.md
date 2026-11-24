@@ -26,14 +26,14 @@
 | 項目 | 現況 | 影響 |
 |---|---|---|
 | 開機定位 | **減速比已定 N = 16**：單圈編碼器只能在曲柄 ±11.25° 內唯一定位，但任務工作空間的曲柄擺動是 −33°…+35°（馬達 ±1.5 圈） | 需要其一：開機時平台在已知的降落位（曲柄角落在已知 ±11° 窗內）、歸零開關或曲柄端絕對感測器（馬達已定 42D，沒有原生多圈）。見 [lessons C](lessons-from-1.0.md#c-編碼器與校正--適用加減速箱後有新問題) |
-| 控制器 | **已定（2026-10-17）：STM32G474，FDCAN1/2/3 各接一顆 VP230，每條匯流排兩顆馬達** | 韌體與接線約束見 [`controller-g474.md`](controller-g474.md)。bench 目前用 ESP32-S3 + VP230 橋接（[`firmware/can-bridge`](../../firmware/can-bridge)） |
-| 各腿的 CAN 位址與方向 | 建議：ID = 腿號 + 1（全域唯一）；FDCAN1 接 leg_0/1、FDCAN2 接 leg_2/3、FDCAN3 接 leg_4/5（同一對腿）；方向在主機端處理 | 尚未寫進 `rig.json`（`motor_id` 仍是 `null`），裝機時實測確認。**2026-11-24 桌上實況**：六顆 ID 1–6，FDCAN2 = 1,2,3、FDCAN1 = 4,5,6（FDCAN3 未用）；5、6 以 0x8B 互換，`legmap` = [1,2,3,4,6,5]（placeholder，未簽核，sign/turns/zero 未量） |
+| 控制器 | **已定（2026-10-17）：STM32G474 + VP230；2026-11-24 桌上實況為兩條匯流排各三顆馬達（FDCAN2 = ID1–3、FDCAN1 = ID4–6，使用者保留）** | 韌體與接線約束見 [`controller-g474.md`](controller-g474.md)。bench 目前用 ESP32-S3 + VP230 橋接（[`firmware/can-bridge`](../../firmware/can-bridge)） |
+| 各腿的 CAN 位址與方向 | ID = 腿號 + 1（全域唯一）；核心 bus 0（FDCAN2）= leg_0/1/2、bus 1（FDCAN1）= leg_3/4/5；方向在主機端處理 | 尚未寫進 `rig.json`（`motor_id` 仍是 `null`），裝機時實測確認。**2026-11-24 桌上實況**：六顆 ID 1–6，FDCAN2 = 1,2,3、FDCAN1 = 4,5,6（FDCAN3 未用）；5、6 以 0x8B 互換，`legmap` = [1,2,3,4,6,5]（placeholder，未簽核，sign/turns/zero 未量） |
 
 ## 參考文檔（從 1.0 搬入，自成一體）
 
 - [`servo42d-model.md`](servo42d-model.md)：**SERVO42D 實測行為模型**（2.0 bench 三輪研究的整合：通訊、指令語意、控制迴路、狀態量、座標、保護、手冊勘誤、對 2.0 的含義、下一輪負載實驗）。手冊與實測衝突時以它為準。
-- [`controller-g474.md`](controller-g474.md)：STM32G474 × 3 條 CAN 主控的設計約束（FDCAN 官方限制、每條匯流排的預算、排程、開機與故障流程、接線檢查）。
-- [`g474-delivery.md`](g474-delivery.md)：G474 的 F5 送達韌體規格（主機時間標籤與軌跡重建、每顆驅動器的 tick 估計、5 tick 送 4 的時槽、匯流排派送、擷取、失效處理、設計比較、待 bench 量的假設）。
+- [`controller-g474.md`](controller-g474.md)：STM32G474 × 2 條 CAN（每條三顆）主控的設計約束（FDCAN 官方限制、每條匯流排的預算、排程、開機與故障流程、接線檢查）。
+- [`g474-delivery.md`](g474-delivery.md)：G474 的 F5 送達韌體規格（主機時間標籤與軌跡重建、每顆驅動器的 tick 估計、pattern 時槽（現 3 tick 送 1；5 送 4 與 8 送 7 為備案）、匯流排派送、擷取、失效處理、設計比較、待 bench 量的假設）。
 - [`lessons-from-1.0.md`](lessons-from-1.0.md)：**1.0 實機教訓精華**（CAN 同 ID 相剋、vFOC 純 P、編碼器、傾倒、安全紀律）。碰任何硬體之前必讀。
 - [`servo-can-hub.md`](servo-can-hub.md)：SERVO42D ↔ 42ES 雙產品線總覽（相容矩陣、碼重映射；2.0 只用 42D，42ES 部分僅供參考）。
 - [`servo42d/00-index.md`](servo42d/00-index.md)：SERVO42D/57D CAN 手冊（V1.0.9 整理版），可依指令碼查表。

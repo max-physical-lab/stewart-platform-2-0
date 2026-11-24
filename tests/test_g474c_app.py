@@ -30,7 +30,7 @@ def test_the_app_over_bytes_matches_the_python_machine_bit_for_bit():
     (py, cw), seen = run([(0.2, "power", "enable"), (0.45, "stream", 1), (2.0, "stream", 0), (2.05, "power", "release")], 2.5,
                          c_world=app_world, wire=True)
     assert {"booting", "off", "enabling", "on"} <= seen and cw.snap()["state"] == "off"
-    assert cast(AppAdapter, cw.fw).statuses > 1900 and len([e for e in py.log if e[2] == "f5"]) > 4000
+    assert cast(AppAdapter, cw.fw).statuses > 1900 and len([e for e in py.log if e[2] == "f5"]) > 3000
 
 
 def test_estop_a_stall_trip_and_a_mute_drive_over_bytes():
@@ -96,7 +96,7 @@ def test_each_leg_is_sent_to_its_own_address_on_the_bus_that_address_is_wired_to
     w, ad, calib, _ = machine()
     ad.config(w.p.t, calib)
     go(w, 1.5)
-    assert {a for _, a, _ in w.sent} == set(LEGMAP) and all(b == (a - 1) // 2 for b, a, _ in w.sent)
+    assert {a for _, a, _ in w.sent} == set(LEGMAP) and all(b == (a - 1) // 3 for b, a, _ in w.sent)
 
 
 def test_a_permuted_wiring_and_mirrored_legs_run_end_to_end():

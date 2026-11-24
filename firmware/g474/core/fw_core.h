@@ -31,6 +31,7 @@ typedef struct {
     int rpm, acc;      /* the F5 speed and acc fields */
     double read_hz;    /* reads per drive */
     int pattern;       /* drive ticks per pattern (FW_PATTERN) */
+    int f5n;           /* of them with an F5 (FW_F5N); 0: pattern - 1 for a pattern that is not the default */
     double tim_period, tim_phase; /* the F5 timer on the G474's clock */
     double isr_margin; /* dispatch ISR latency allowance (the Python's plant step, 0.1 ms) */
     double sign[FW_N]; /* +1 / -1 per leg: mirrored legs (controller-g474 §0; sim: all +1) */
@@ -55,11 +56,11 @@ typedef struct {
 } fw_leg;
 
 typedef struct {
-    int legs[2];
+    int legs[FW_PER_BUS], nlegs;
     double free;                       /* the wire is busy until then (predicted at each send) */
     double span_s[FW_WIRES], span_e[FW_WIRES];
     int span_h, span_len;
-    int held[2], nheld;                /* timer frames held for a reply */
+    int held[FW_PER_BUS], nheld;               /* timer frames held for a reply */
     int txq;                           /* frames queued, not yet reported done (fw_tx_done) */
     double quiet_until;                /* bus-off recovery: nothing sent before (fw_buserr.c) */
     uint32_t bus_offs[3];              /* the last bus-off times, in ms */
@@ -87,7 +88,7 @@ typedef struct fw {
     double last_tag, last_arr;         /* the last admitted TARGET's host tag and arrival (NaN: none since Enable) */
     uint32_t usb_late, usb_slewed, usb_rejected; /* TARGETs dropped as out of order; cut to the slew limit; refused (a fault: not a pose, outside the envelope, a leg with no angle) */
     int64_t tim_k;
-    int every, slot0[FW_N], read_gaps, pattern;
+    int every, slot0[FW_N], read_gaps, pattern, f5n;
     fw_play play;
     fw_leg leg[FW_N];
     fw_bus bus[FW_NB];
@@ -147,6 +148,7 @@ double fw_acquiring(const fw_t *f, int bus);
 void fw_dispatch(fw_t *f, int bus, double t);
 void fw_unhold(fw_t *f, int leg);
 bool fw_acquiring_by_partner(const fw_t *f, int leg);
+int fw_start_k(const fw_t *f, int leg);            /* the place in the pattern a drive starts at (fw_slots.c) */
 bool fw_locked(const fw_t *f, int leg);
 double fw_send_time(const fw_t *f, int leg);
 void fw_read(fw_t *f, unsigned which, int reg); /* reg < 0: by want / rotation */

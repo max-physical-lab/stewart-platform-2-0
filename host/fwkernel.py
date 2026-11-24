@@ -3,7 +3,7 @@ frames from (balance/f5slots.py): a mixin of host/fwsend.py Send. The
 Python (host/fwslots.py) reads and writes the same arrays through views
 (`slot_t`, `send_at`, `reply_win`, `slot_k`, `skips`, `gaps`, `read_at`,
 `asked`; `tim_next`, `f5_t`), each bus's last frames are a ring (`_span`), the playout writes its frames
-through (host/fwplay.py Playout), and `_kernel` hands the kernel the buses whose two drives are locked and on
+through (host/fwplay.py Playout), and `_kernel` hands the kernel the buses whose drives are all locked and on
 with nothing held (each the Python's own slots then: _acquire and _unhold do
 nothing), and with all of them the timer, before each batch of plant steps.
 
@@ -57,7 +57,8 @@ class Kernel(FwBase):
         self.DI = np.zeros((n, S.NDI), np.int64)
         self.BI = np.zeros((nb, S.W_LEN + 1), np.int64)
         for k, b in enumerate(self.bus or ()):
-            self.BI[k, S.LEG0], self.BI[k, S.LEG1] = b.legs
+            self.BI[k, S.LEG0:S.LEG0 + S.MAXL] = -1
+            self.BI[k, S.LEG0:S.LEG0 + len(b.legs)], self.BI[k, S.NLEG] = b.legs, len(b.legs)
             self.BI[k, S.BANK] = getattr(b, "b", k)
         self.bus_k = {leg: k for k, b in enumerate(self.bus or ()) for leg in b.legs}
         self.WR = np.zeros((nb, wires, 2))
@@ -65,6 +66,7 @@ class Kernel(FwBase):
         self.KF = KF = np.zeros(S.NKF)
         # host/fwslots.py's constants as it reads them (its module's, now: a test may set them)
         KF[S.G], KF[S.PATTERN], KF[S.AIM], KF[S.LATE_GUARD] = self.g, self.pattern, SL.AIM, SL.LATE_GUARD
+        KF[S.F5N] = self.f5n
         KF[S.REPLY_GUARD], KF[S.F5_TX], KF[S.ASK_TX], KF[S.LAG] = SL.REPLY_GUARD, SL.F5_TX, SL.ASK_TX, lag
         KF[S.QUAD], KF[S.HOLD], KF[S.RATIO], KF[S.READ_GAPS] = QUAD, HOLD, self.N, self.read_gaps
         KF[S.STAGGER], KF[S.TIM_PERIOD], KF[S.STALE], KF[S.RISE] = SL.STAGGER, period, STALE, RISE
@@ -163,14 +165,12 @@ class Kernel(FwBase):
         return self.delivery == "locked" and self.state == "on" and bool(self.play) and not self.shape
 
     def _elig(self, k: int, b, st: list | None = None, hold: list | None = None) -> bool:
-        """Bus b (k-th) is the kernel's (both drives locked and on, nothing held): its rows brought up to date.
+        """Bus b (k-th) is the kernel's (all its drives locked and on, nothing held): its rows brought up to date.
         (st, hold: slot_t, acq_hold as lists, `_kernel`'s for all its buses: numpy's scalar reads cost.)"""
-        l0, l1 = b.legs
         drives = self.drives
         sl: list = self.slot_t.tolist() if st is None else st
         hl: list = self.acq_hold.tolist() if hold is None else hold
-        e = (drives[l0] == "on" and drives[l1] == "on" and sl[l0] < math.inf and sl[l1] < math.inf
-             and not hl[l0] and not hl[l1] and not self.held[b])
+        e = (all(drives[j] == "on" and sl[j] < math.inf and not hl[j] for j in b.legs) and not self.held[b])
         self.BI[k, S.ELIG] = e
         if e:
             DF, DI, seen, kreads, pd = self.DF, self.DI, self.fitv, self.kreads, self.p.drives
@@ -202,12 +202,12 @@ class Kernel(FwBase):
         mine, w, every = math.inf, math.inf, len(self.booted) == self.p.n
         st, hold, sa = self.slot_t.tolist(), self.acq_hold.tolist(), send_at.tolist()
         for k, b in enumerate(self.bus):
-            l0, l1 = b.legs
+            sab = [sa[j] for j in b.legs]
             if self._elig(k, b, st, hold):
-                mine = min(mine, sa[l0], sa[l1])
+                mine = min(mine, *sab)
             else:
                 every = False
-                w = min(w, sa[l0], sa[l1])
+                w = min(w, *sab)
                 if self.held[b] and (a := self._acquiring(b)) < math.inf:
                     w = min(w, a)
         if mine == math.inf:

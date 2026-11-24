@@ -1,6 +1,6 @@
-# 主控：STM32G474 × 3 條 CAN（設計約束）
+# 主控：STM32G474 × 2 條 CAN（設計約束）
 
-> 2026-10-17 使用者定案：**STM32G474，FDCAN1/2/3 各接一顆 VP230，每條匯流排兩顆 SERVO42D**。
+> 2026-10-17 使用者定案 STM32G474 + VP230；**2026-11-24 桌上實況（使用者保留、不重接）：兩條匯流排各三顆 SERVO42D**（原設計是三條各兩顆）。韌體核心與 Python 鏡像已改成每條三顆（[g474-delivery](g474-delivery.md) §0）。
 > 本檔只列「韌體與接線必須遵守的事」：
 > - 官方事實（附出處）
 > - 由 bench 實測推得的約束（出處見 [`servo42d-model.md`](servo42d-model.md)）
@@ -10,21 +10,20 @@
 ## 0. 拓撲
 
 ```
-            ┌ FDCAN1 ─ VP230* ─┬─ ID1 (leg_0) [120Ω]   ← 方位角 90° 那一對
-            │                  └─ ID2 (leg_1) [120Ω]
-STM32G474 ──┼ FDCAN2 ─ VP230* ─┬─ ID3 (leg_2) [120Ω]   ← 210°
- (HSE 晶振) │                  └─ ID4 (leg_3) [120Ω]
-            └ FDCAN3 ─ VP230* ─┬─ ID5 (leg_4) [120Ω]   ← 330°
-                               └─ ID6 (leg_5) [120Ω]
- * 拆掉 VP230 模組上的 120R：兩顆 42D 板都自帶 120 Ω（使用者確認），它們就是匯流排的兩端
+            ┌ FDCAN2 ─ VP230* ─┬─ ID1 (leg_0) [120Ω]   ← 核心的 bus 0
+            │                  ├─ ID2 (leg_1)
+STM32G474 ──┤                  └─ ID3 (leg_2)
+ (HSE 晶振) │
+            └ FDCAN1 ─ VP230* ─┬─ ID4 (leg_3) [120Ω]   ← 核心的 bus 1
+                               ├─ ID5 (leg_4)    （桌上 5、6 以 0x8B 互換：legmap = [1,2,3,4,6,5]，
+                               └─ ID6 (leg_5)      `design/out/calibration.json`，placeholder 未簽核）
+            FDCAN3 不接（BUS_OFF 是正常的）
 ```
 
-- **終端**：42D 驅動板自帶 120 Ω，常見 VP230 模組也自帶一顆（絲印「120R」，焊死、沒有跳線）。三顆並聯 = 40 Ω，超出規格。→ VP230 放在兩顆馬達中間（短分支），**拆掉 VP230 模組的 120R**。兩顆馬達當端點，不用動馬達板。
-
-- **配對 = 機構上的同一對腿**（[`../mechanism.md`](../mechanism.md)：三對腿中心 90°/210°/330°，`leg_0..5` 從 +X 起逆時針）→ 線最短。
-- **ID 全域唯一（1–6）**，不要每條都用 1、2：
-  - 插錯匯流排會被 ID 過濾抓到，而不是默默驅動錯的腿；
-  - 遙測、log 的 ID 就等於腿號 +1；
+- **核心的 bus 號 = 驅動器 ID 分組**：`bus = (ID − 1) / 3`（`fw_config.c`；ID 1–3 → bus 0，4–6 → bus 1）。HAL 把 bus 0 接到 FDCAN2、bus 1 接到 FDCAN1（`board.h` `BOARD_DRIVE_CAN_LIST`；bridge 韌體仍用 `BOARD_CAN_LIST`，三條 FDCAN 依原序）。沒有 CONFIG 之前的預設接線是腿 i → ID i+1 → bus i/3。
+- **終端**：每條匯流排只能有兩個 120 Ω（一端一個）；42D 驅動板自帶 120 Ω、VP230 模組可能也有一顆。三顆一條時中間那顆不該算終端。**桌上實際的終端接法未記錄**（⚠️ 上電前斷電量 CANH–CANL，目標 ≈ 60 Ω，§7）。
+- **ID 全域唯一（1–6）**：
+  - 插錯匯流排會被 ID 過濾抓到（核心依 CONFIG 判哪個 ID 在哪條，不在的計數），而不是默默驅動錯的腿；
   - 撞 ID（lesson A1）的可能只剩一種：同一條匯流排上兩顆設成同 ID。
 - 方向：奇數腿鏡像。**在主機端用符號處理**（`0x86` 只對脈衝模式有效）。
 
@@ -52,19 +51,21 @@ STM32G474 ──┼ FDCAN2 ─ VP230* ─┬─ ID3 (leg_2) [120Ω]   ← 210°
 | C5 | 0x3D 解除後 +215 ms 起有 100 ms 聽不到，**但照收進佇列**：這段時間對該顆只能送 0 個請求 | model §1 |
 | C6 | 停止用 F5「目標 = 現位」或 F7。**不要 `F3 0`、不要讓 0x9D 跳脫來停**：失能 = 該腿失去力矩，負載下會下墜（下墜多快取決於 E5 的反驅扭矩） | model §2、§6，[lessons D](lessons-from-1.0.md#d-機構與安全--原理適用數值要用-20-幾何重算) |
 
-## 3. 每條匯流排的預算（500 kbps，兩顆）
+## 3. 每條匯流排的預算（500 kbps，三顆）
 
 幀長 47 + 8n bit（含 IFS；n = 資料位元組）：8 位元組 111 bit；位元填充約 +10% → 0.244 ms，2 位元組 0.139 ms。
 
-| 排程（每顆） | 每顆幀/s | 匯流排負載 | 判定 |
-|---|---|---|---|
-| **F5 鎖每顆的 tick，5 tick 送 4 + 讀取 100 Hz（採用，[g474-delivery](g474-delivery.md)）** | 904 | 46% | tick 上限的 90%（同 C1 的餘量）：每 10 tick 有一個空著 |
-| F5 800 Hz 計時器 + 讀取 100 Hz（舊） | 900 | 47% | C1 剛好，但計時器對 tick 拍頻：參考停 0–3 tick（spread 6.36 ms） |
-| F5 500 Hz + 讀取 400 Hz | 900 | 41% | 讀取多，但控制率低 |
-| F5 1000 Hz + 不讀 | 1000 | 49% | ✗ 吃滿 tick，連狀態都讀不到 |
-| F5 1000 Hz + 讀取 100 Hz | 1100 | 54% | ✗ 超過 C1，馬達端排隊 |
+負載 = 三顆合計（模型量到的，含每幀 10% 填充）；每顆 F5 速率受 C1（每顆每 tick 服務一幀）與下表「bench」欄約束。
 
-- **瓶頸在馬達，不在匯流排**：三條匯流排已經把 1.0 的匯流排瓶頸（A8：六顆 F5 = 1.46 ms）消掉了。換 1 Mbps **沒有收益**，還會踩到 A9 → **維持 500 kbps**。
+| 排程（每顆） | 每顆幀/s | 每條匯流排負載（三顆） | 判定 |
+|---|---|---|---|
+| **F5 鎖每顆的 tick，3 tick 送 1 + 讀取 100 Hz（採用，[g474-delivery](g474-delivery.md) §0）** | 335 + ~100 | 34.5% | bench 量過乾淨的 F5 速率（≤ 400 Hz：TEC 0）；模擬無跳過 |
+| F5 鎖 tick，5 tick 送 4 + 讀取（兩顆一條時的設計） | 804 + ~74 | 67% | 模型無跳過；**bench 未驗**：計時器自由跑的 F5 ≥ 600 Hz/顆就 TEC 135–144（即使每條只有一顆） |
+| F5 鎖 tick，8 tick 送 7 | 879 + ~60 | 71% | 比 5/4 更熱、spread 沒更好 → 不用 |
+| F5 800 Hz 計時器 + 讀取 100 Hz（舊） | 900 | 47%（兩顆）／70%（三顆） | 計時器對 tick 拍頻：參考停 0–3 tick（spread 6.36 ms） |
+| F5 1000 Hz + 讀取 100 Hz | 1100 | — | ✗ 超過 C1，馬達端排隊 |
+
+- **瓶頸在馬達與 bench 量到的 F5 速率，不在匯流排**：兩條匯流排各三顆，仍比 1.0 的單條六顆（A8：六顆 F5 = 1.46 ms）鬆一半。換 1 Mbps **沒有收益**，還會踩到 A9 → **維持 500 kbps**。
 - 讀取 100 Hz/顆就夠監視（1.0 也是 100 Hz，見 A7）。內容輪流讀：0x31 為主，0x3E/0x3A 穿插（0x3A 是 §6 跳脫判定要的；0x39 韌體沒有用到它的決策，需要時再插）。模擬（`host/fwreads.py`）：0x31、0x31、0x3E、0x31、0x31、0x3A 輪替，F3 之後的檢查插隊問 0x3A，讀到 0x3A = 0 先問 0x3E。估計速度時用該顆編碼器自己的時間戳（A7）。
 - **讀數到主機的速率與延遲**（RL 觀測的讀取路徑模型 `rl/encoder.py` 依此；主機端 `host/host.py` `Host.reads`，唯讀）：
   | 量 | 值 | 來源 |
@@ -80,7 +81,7 @@ STM32G474 ──┼ FDCAN2 ─ VP230* ─┬─ ID3 (leg_2) [120Ω]   ← 210°
 - [`../mechanics.md`](../mechanics.md) §4.2 的「F5 1000 Hz」在這顆馬達上做不到（C1）；800 Hz 與 1000 Hz 的轉矩抖動差多少，要回模擬確認（見 [model K1](servo42d-model.md#8-對-20-的含義n--16-皮帶減速)）。
 
 **時間對齊**：
-- 三條匯流排同時發送，彼此不排隊。同一條上的第二顆晚 0.24 ms。
+- 兩條匯流排同時發送，彼此不排隊。同一條上的三顆各依自己的 tick 送（`_start_k` 讓它們的 F5 在 3 tick 的循環裡錯開）。
 - 每顆馬達的 tick 相位各自獨立、會漂移（馬達時脈偏差 0.35%），所以每腿命令生效延遲在一個 tick 的範圍內各自不同（模型：擬合的 td − 0.09 … td + 0.90 ms，`balance/drive.py` `BENCH_SERVE`；bench 只看到一個相位，K7）。
 - → 腿間偏斜 ≤ ~1.3 ms，無法用同步旗標消除（C3）。**已做 tick 相位對齊**：G474 由讀取回覆估每顆的 tick，F5 對準它送，目標取主機軌跡在該幀保持期間中點的值，偏斜因此被軌跡內插吸收（[g474-delivery](g474-delivery.md)）。
 
@@ -91,7 +92,7 @@ STM32G474 ──┼ FDCAN2 ─ VP230* ─┬─ ID3 (leg_2) [120Ω]   ← 210°
 | 格式 | Classic CAN（`FDCAN_FRAME_CLASSIC`）、標準 ID、無 BRS | 42D 只有 classic |
 | 位元時序 | 時鐘取自 **HSE**（晶振）。tq = 10 MHz、20 tq：Seg1 15、Seg2 4、**SJW 4** → 取樣點 80%。韌體不寫死：`core/fw_bittime.c` 依 `board.h` 的 `HSE_VALUE` 選「位元率精確、取樣點最近 80%、tq 數最多」的組合（10 MHz → 上列；DRG ST-10 的 8 MHz → presc 1、16 tq、取樣點 81.25%；Nucleo 的 24 MHz → presc 2、24 tq、取樣點 79.2%；170 MHz 系統時鐘 → presc 17 同上列）；選不到精確組合就停機（不猜） | 與 bench 的 ESP32 `TWAI_TIMING_CONFIG_500KBITS` 相同（已驗證）。容差 ≈ 0.78%，而馬達時脈已偏 +0.35% → **不可用 HSI**（±1%） |
 | 濾波 | 標準 ID 範圍 1–6（`FDCAN_FILTER_RANGE`）→ FIFO0；其他與遠端幀拒收。哪個 ID 在這條匯流排由核心依 CONFIG 判（不在的計數、每 256 筆說一次） | 回覆以 ID 對應馬達；範圍濾波讓 CONFIG 改位址免重配硬體 |
-| RX | FIFO0 新訊息中斷，在 ISR 內立刻取出（只有 3 格） | 依 C2，每條最多同時 2 個回覆在路上，不會溢位；ISR 被長時間擋住就會溢位 |
+| RX | FIFO0 新訊息中斷，在 ISR 內立刻取出（只有 3 格） | 依 C2，每條最多同時 3 個回覆在路上（RX FIFO0 只有 3 格：三顆同時回覆是剛好的極限，ISR 一被擋就溢位），不會溢位；ISR 被長時間擋住就會溢位 |
 | TX | **FIFO 模式**（`FDCAN_TX_FIFO_OPERATION`），硬體 FIFO 每條同時最多 1 幀；順序與時刻由派送 ISR 決定（截止時間優先、回覆窗淨空、會遲到就跳過：[g474-delivery](g474-delivery.md) §4.3）；TX 完成中斷讀 TIM2 記每幀結束、TX event FIFO 記 SOF（g474-delivery §3、§4.2） | Queue 模式會依 ID 重排；硬體排隊會讓幀晚到別的 tick |
 | 自動重傳 | 開（預設） | 撞幀只來自同 ID，已由 C2 消除；另外加看門狗：一幀卡在 TX 超過 20 ms 就取消（`TXBCR`）並記錄 |
 | 錯誤 | 每秒一行 `S`（TEC/REC、RX 遺失、協定錯、仲裁失敗、TX 滿）；匯流排 bus-off／error-passive 與仲裁／協定錯誤各一行 `A`（格式同 can-bridge）；欄位命名 `tec`/`rec` | lesson A5 |
@@ -104,8 +105,8 @@ IK、設定點濾波、規劃、安全檢查都在 PC（`host/`，2026-10-17 定
 
 ```
 USB 收到（PC 每 tick 一幀，800 Hz）：6 個曲柄角 + 主機時間標籤 → 軌跡（最近三幀的二次式，g474-delivery §2）
-派送 ISR（TIM2 比較，每顆自己的 tick）：5 tick 中 4 個送 F5（acc=0，目標 = 軌跡在該幀保持中點 − LAG，
-  乘該腿符號；目標沒變也照送：同時是 0x98 的心跳），第 5 個是空檔、隔一次放讀取（100 Hz，同匯流排兩顆錯開 2.5 tick）
+派送 ISR（TIM2 比較，每顆自己的 tick）：`PATTERN` 個 tick 中前 `F5N` 個送 F5（現為 3 中 1；acc=0，目標 = 軌跡在該幀保持中點 − LAG，
+  乘該腿符號；目標沒變也照送：同時是 0x98 的心跳），其餘是空檔、每隔數個空檔放一次讀取（100 Hz，同匯流排的顆數彼此錯開 2.5 tick）
   未鎖定的驅動器：800 Hz 計時器送軌跡（g474-delivery §4、§4.4）
 RX ISR：依 ID 解碼 → SOF 時間戳（FDCAN 外部時間戳）→ 該顆 tick 估計（g474-delivery §3）→ 該顆未回請求 −1
 USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的時間戳（G474 自己的時鐘；另附送出時刻與 G474 對主機幀的最小偏移，主機以 NTP 的 (下行 − 上行)/2 對時：`host/clocksync.py`，audit A30a）；速率由主機用每顆自己的兩次讀數與時間戳估（A7；不另讀 0x32，省匯流排預算；host/machine.py `Status`）
@@ -151,21 +152,21 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 
 **板子：DRG ST-10 STM32G474VET6 V1.1**（Makerbase／GenBotter，8 MHz 晶振，USB-C 直連 PA11/PA12，無原理圖；`board.h` 是唯一真相）。排針絲印 → VP230：
 
-| 匯流排 | TX → VP230 D | RX ← VP230 R | 馬達 |
-|---|---|---|---|
-| FDCAN1 | D1（PD1） | D0（PD0） | ID1、ID2 |
-| FDCAN2 | B6（PB6） | B5（PB5） | ID3、ID4 |
-| FDCAN3 | B4（PB4） | B3（PB3） | ID5、ID6 |
+| 核心 bus | FDCAN | TX → VP230 D | RX ← VP230 R | 馬達 |
+|---|---|---|---|---|
+| 0 | FDCAN2 | B6（PB6） | B5（PB5） | ID1、ID2、ID3 |
+| 1 | FDCAN1 | D1（PD1） | D0（PD0） | ID4、ID5、ID6 |
+| — | FDCAN3 | B4（PB4） | B3（PB3） | 不接 |
 
 FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出），PA11/PA12 是 USB。VP230 VCC 接板子 3V3。console USART2 在 A2（TX）/A3（RX），要外接 USB-UART。**IMU：GY-9255（MPU-9255）接 3V3／GND／C8＝PC8＝I2C3 SCL／C9＝PC9＝I2C3 SDA（AF8），其餘腳位不接**（模組自帶上拉，AD0 低＝0x68，探測也試 0x69）；bridge 韌體 100 Hz 輸出 `M <t_us> ax ay az gx gy gz`（原始值，±4 g／±500 dps），啟動失敗每 2 s 重試並印 `E imu scl=… sda=…`（兩者皆 0＝沒有上拉＝模組未供電或沒接上）。磁力計（AK8963）尚未讀。LED1＝PC0（出廠示範程式反組譯得出，也引到排針 C0）。燒錄走 USB DFU、不動跳線（J3 常駐 BT0–GND）：`sh firmware/g474/flash.sh <firmware.bin>` 對執行中的 bridge 送 `U` 進 ROM DFU、寫入後自動跑起來（實測 6.4 s；`main` 開頭設 `SCB->VTOR`，因 DFU leave 是直接跳入、系統記憶體仍映射在 0）；板上沒有可回應 `U` 的韌體時才用 J3 跳 BT0–3V3＋RST。**簡易 bring-up 韌體** `pio run -d firmware/g474 -e bridge`（`bridge/`）：與 ESP32 `firmware/can-bridge` 同協議的 CAN↔USB 透明橋，每幀送上所有未 bus-off 的匯流排，`bench/bridge.py` 與 bench 工具直接用；點動頁 `uv run python -m bench.jog`（`bench/jog.py`）；**板上計時 F5 串流**（`bridge/stream.c`，bench 用）：`a <id hex> <period_us> <speed>` 設定、`b <int24 絕對目標>…`（≤12 個，回 `B <剩餘 ring> <收下>`；`b e` 表示結束）填 ring（1024）、`w` 於 3 ms 後起跑（回 `W <t0_us>`，第 k 個目標在 t0+k·period）、`z` 停、`y` 回報（`Y`/`Y2`/`YW b<n>`/`YH`：入列遲延對理想時間格的統計與直方圖、FDCAN TX 事件起始幀時戳的線上間隔、ring 與拒收／中止計數）。TIM2 CC1 中斷（優先權 0，高於 USB）送 F5，ring 空了保持上一個目標，空 100 ms 就送 F7 並停；一般幀（讀取）只在 tick 前後 300 µs 之外放行。串流期間關閉 FDCAN 自動重送（與驅動器同 ID 的回覆同時起跑會碰撞，開著重送要 17 次失敗＝1.4 ms、TEC 134；關掉只掉一個 F5），結束後 `stream_service` 恢復。`now_us` 與 `transmit` 在中斷與主迴圈共用，已加臨界區（曾因撕裂的 64 位時間造成假逾時）。實測（ID 3 零負載）：入列遲延 σ≈0.2 µs，無讀取時線上間隔 σ≈0.7 µs（20 Hz–3 kHz），同時讀取時 σ≈10–25 µs；主機端 `bench/bridge_stream.py`。出廠韌體備份在 oscar `~/files/firmware-backups/drg-st10-g474-factory.bin`。
 
-- 斷電量每條匯流排 CANH–CANL ≈ **60 Ω**（兩顆 42D 各 120 Ω）。量到約 40 Ω 表示 VP230 的 120R 還在。bench 的單顆接法（VP230 + 一顆 42D）本來就是 60 Ω，所以那組模組不必拆。
+- 斷電量每條匯流排 CANH–CANL ≈ **60 Ω**（只有兩端各一個 120 Ω；三顆一條時中間那顆的終端要拆）。量到約 40 Ω 表示三個終端並聯。bench 的單顆接法（VP230 + 一顆 42D）本來就是 60 Ω，所以那組模組不必拆。
 - VP230 的 Rs 接 GND（高速）；3.3 V 供電，與 G474 共地；馬達 24 V 的地也要跟控制器共地（非隔離）。
 - CANH/CANL 用絞線，GND 隨線走（1.0 的經驗：20 cm 杜邦線在 500k 沒問題，A6）。
 
 ## 8. 韌體實作（`firmware/g474/`）與 bench 清單
 
-**結構**：`core/` 是純 C（無 HAL）：[`host/firmware.py`](../../host/firmware.py) 的 C 移植（播放、tick 擬合、EDF 派送、讀取、開機、電源、匯流排錯誤）＋ `fw_wire`（[`host/wire.py`](../../host/wire.py) 的格式）＋ `fw_app`（USB 位元組 ↔ 核心）；`src/` 是 ST HAL 的接線（FDCAN×3、TIM2/TIM3、USB CDC、USART2、IWDG），全部 ISR 同一個 NVIC 優先級（核心不需鎖）；**板子相關的東西全在 `include/board.h`**（DRG ST-10 STM32G474VET6，§7）。
+**結構**：`core/` 是純 C（無 HAL）：[`host/firmware.py`](../../host/firmware.py) 的 C 移植（播放、tick 擬合、EDF 派送、讀取、開機、電源、匯流排錯誤）＋ `fw_wire`（[`host/wire.py`](../../host/wire.py) 的格式）＋ `fw_app`（USB 位元組 ↔ 核心）；`src/` 是 ST HAL 的接線（FDCAN×2（FDCAN2、FDCAN1）、TIM2/TIM3、USB CDC、USART2、IWDG），全部 ISR 同一個 NVIC 優先級（核心不需鎖）；**板子相關的東西全在 `include/board.h`**（DRG ST-10 STM32G474VET6，§7）。
 
 | 指令 | 作用 |
 |---|---|

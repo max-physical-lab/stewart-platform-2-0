@@ -1,11 +1,11 @@
 """The locked delivery's slots (host/fwsend.py "locked"; docs/hardware/g474-delivery.md
 §4): a mixin of host/fwsend.py Send. Per drive the next slot is its tick
-`slot_t` (G474 s) and its place in the pattern `slot_k` (0 … pattern − 2 an
-F5, pattern − 1 the gap), sent at `send_at` (plant s): AIM of a period
+`slot_t` (G474 s) and its place in the pattern `slot_k` (0 … f5n − 1 an
+F5, f5n … pattern − 1 a gap), sent at `send_at` (plant s): AIM of a period
 before the tick, less its wire time. Per bus the frames due go earliest tick
-first (`_dispatch`); a gap read's reply has its window kept clear; the two
-drives of a bus read STAGGER apart; a drive not locked yet reads in its
-locked partner's gap (`_acquire`). The dispatch is earliest-deadline-first
+first (`_dispatch`); a gap read's reply has its window kept clear; the drives
+of a bus read STAGGER apart; a drive not locked yet reads in a locked bus
+mate's gap (`_acquire`). The dispatch is earliest-deadline-first
 (Liu & Layland 1973), non-preemptive as a CAN controller is, with a frame
 that would miss its deadline dropped (firm deadlines) rather than sent late.
 """
@@ -23,13 +23,13 @@ from .fwbase import FwBase
 AIM = 0.75  # of a tick period: a slot frame aimed to arrive this far before its tick
 REPLY_GUARD = 0.11e-3  # s kept clear about a reply's window: REPLY_C known to ±0.1 ms (its boot calibration)
 LATE_GUARD = 30e-6  # s: a slot frame arrives at least this long before its tick (else it is skipped)
-STAGGER = 2.5  # ticks: the two drives of a bus read this far apart at least
+STAGGER = 2.5  # ticks: the drives of a bus read this far apart at least
 F5_TX, ASK_TX = frame_time(8), frame_time(2)
 
 
 class Slots(FwBase):
     def _wire(self, i: int) -> float:
-        return F5_TX if self.slot_k[i] < self.pattern - 1 else ASK_TX
+        return F5_TX if self.slot_k[i] < self.f5n else ASK_TX
 
     def _dispatch(self, b, t: float) -> None:
         """Bus b's slot frames due by t, earliest tick first. A frame that would be on the wire
@@ -73,14 +73,14 @@ class Slots(FwBase):
         tk, tau, k = self.ticks[i], self.slot_t[i], self.slot_k[i]
         P = tk.period
         if skip or self.drives[i] != "on":  # (a drive tripped: off the slots on the timer's next tick)
-            if k == self.pattern - 2:
+            if k == self.f5n - 1:
                 self._unhold(i)  # no quiet gap after it: its partner's read waits
-        elif k < self.pattern - 1:
-            nxt = tau + P * (1 if k + 1 < self.pattern - 1 else 2)
+        elif k < self.f5n:
+            nxt = tau + P * (1 if k + 1 < self.f5n else self.pattern - k)
             self._stream(i, (tau + nxt) / 2)
-            if k == self.pattern - 3:
+            if k == (self.f5n - 2) % self.pattern:
                 self._acquire(i, None)
-            elif k == self.pattern - 2:
+            elif k == self.f5n - 1:
                 self._acquire(i, nxt - P)
         else:
             self.gaps[i] += 1
@@ -91,6 +91,8 @@ class Slots(FwBase):
                 self._read(np.arange(self.p.n) == i)
                 if self.asks[i] > asks:  # asked (none while one is out, C2)
                     self._expect_reply(i, tau)
+            if k == (self.f5n - 2) % self.pattern:  # (a pattern of one F5: the tick before it is a gap)
+                self._acquire(i, None)
         self.slot_t[i] = tk.time(tk.index(tau + P / 2))
         self.slot_k[i] = (k + 1) % self.pattern
         self.send_at[i] = self._send_time(i)
@@ -134,18 +136,18 @@ class Slots(FwBase):
         return out
 
     def _partner_read(self, i: int, tau: float) -> bool:
-        """The other drive on i's bus reads within STAGGER ticks of tau (its reply and the F5s after
+        """Another drive on i's bus reads within STAGGER ticks of tau (its reply and the F5s after
         both would not fit before their ticks): i reads at its next gap instead."""
         return any(abs(tau - self.read_at[j]) < STAGGER * self.ticks[i].period for j in self.wire[i].legs if j != i)
 
     def _yields(self, i: int, tau: float) -> bool:
-        """The other drive on i's bus, locked and waiting longer for its read, has its gap within
+        """Another drive on i's bus, locked and waiting longer for its read, has its next gap within
         STAGGER ticks of i's at tau: i lets it read first (with a read every gap, `read_gaps` 1,
         the first to its gap would take every one)."""
         for j in self.wire[i].legs:
             if j != i and math.isfinite(self.slot_t[j]) and self.drives[j] == "on" and np.isnan(self.asked[j]) \
                     and self.gaps[j] + 1 >= self.read_gaps and self.gaps[j] + 1 > self.gaps[i]:  # (one that will read)
-                gap = self.slot_t[j] + (self.pattern - 1 - self.slot_k[j]) * self.ticks[j].period
+                gap = self.slot_t[j] + max(0, self.f5n - int(self.slot_k[j])) * self.ticks[j].period
                 if abs(gap - tau) < STAGGER * self.ticks[i].period:
                     return True
         return False

@@ -26,7 +26,7 @@ from . import tickfit as T
 from .can import frame_time
 from .canbank import ASK, BITS, F5, FREE, HEAD, LEN, NEXT, REPLY
 from .drive import REPLY_PROC, RX_DEPTH
-from .f5slots import (ASKED, ASKS, BANK, C, ELIG, EPOCH, FITV, G, LAST, LEG0, LEG1, MISSES, ON, PERIOD, PHASE, Q, QD,
+from .f5slots import (ASKED, ASKS, BANK, C, ELIG, EPOCH, FITV, G, LAST, LEG0, NLEG, MISSES, ON, PERIOD, PHASE, Q, QD,
                       RATIO, READ_SLOT, RW0, RW1, SLIPS, T_READ, W_HEAD, W_LEN)
 from .f5cols import F_EN, F_SUSPECT, F_TRIP, K_EN, WANT
 from .kernel import DROPPED, ENABLED, HEARD, N, RX_HEAD, RX_LEN, THETA, TRIPPED, ZERO_AT, _max, _min, _qpop, request
@@ -45,8 +45,9 @@ REPLY_C = REPLY_PROC  # host/fwplay.py's (its tick less this)
 def bus_of(BI, i):
     """Drive i's row of BI (the firmware's buses), -1: none."""
     for k in range(BI.shape[0]):
-        if BI[k, LEG0] == i or BI[k, LEG1] == i:
-            return k
+        for q in range(BI[k, NLEG]):
+            if BI[k, LEG0 + q] == i:
+                return k
     return -1
 
 

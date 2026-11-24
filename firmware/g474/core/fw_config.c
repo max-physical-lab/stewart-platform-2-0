@@ -76,12 +76,13 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
     f->cfg_crc = crc;
     int n[FW_NB] = {0};
     for (int i = 0; i < FW_N; i++) {
-        int b = (addr[i] - 1) / 2;
+        int b = (addr[i] - 1) / FW_PER_BUS; /* ids 1-3 are wired to bus 0, 4-6 to bus 1 */
         f->addr[i] = addr[i];
         f->bus_of[i] = (uint8_t)b;
         f->cfg.sign[i] = sign[i];
         f->turns[i] = turns[i];
         f->bus[b].legs[n[b]++] = i;
     }
+    for (int k = 0; k < FW_NB; k++) f->bus[k].nlegs = n[k];
     return true;
 }

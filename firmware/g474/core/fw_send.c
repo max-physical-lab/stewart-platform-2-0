@@ -145,9 +145,9 @@ void fw_expect_reply(fw_t *f, int i, double tau) {
 double fw_acquiring(const fw_t *f, int bus) {
     const fw_bus *b = &f->bus[bus];
     double a = -INFINITY;
-    for (int k = 0; k < 2; k++)
+    for (int k = 0; k < b->nlegs; k++)
         if (f->leg[b->legs[k]].acq_hold) return INFINITY;
-    for (int k = 0; k < 2; k++) {
+    for (int k = 0; k < b->nlegs; k++) {
         const fw_leg *l = &f->leg[b->legs[k]];
         if (!isfinite(l->slot_t) && !isnan(l->asked)) {
             double x = l->asked + FW_ACQUIRE;
@@ -180,7 +180,7 @@ static void lock(fw_t *f, double t) {
             l->slot_t = l->send_at = INFINITY;
         } else if (!isfinite(l->slot_t)) {
             l->slot_t = fw_tick_time(&l->tick, fw_tick_index(&l->tick, t + FW_AIM * l->tick.period + (FW_F5_TX + FW_DRIVE_TICK)));
-            l->slot_k = 0;
+            l->slot_k = fw_start_k(f, i);
             l->send_at = fw_send_time(f, i);
         }
         if (!isfinite(l->slot_t) && l->drive == DV_ON) {
@@ -215,7 +215,7 @@ void fw_sends(fw_t *f, double t) {
     for (int k = 0; k < FW_NB; k++) {
         fw_bus *b = &f->bus[k];
         if (b->nheld && (!sending || t >= fw_acquiring(f, k))) {
-            int held[2], n = b->nheld;
+            int held[FW_PER_BUS], n = b->nheld;
             memcpy(held, b->held, sizeof held);
             b->nheld = 0;
             for (int h = 0; h < (sending ? n : 0); h++) {
@@ -224,6 +224,8 @@ void fw_sends(fw_t *f, double t) {
                     fw_stream(f, i, t + (FW_F5_TX + FW_DRIVE_TICK / 2) + FW_HOLD_TIMER);
             }
         }
-        if (f->leg[b->legs[0]].send_at <= t || f->leg[b->legs[1]].send_at <= t) fw_dispatch(f, k, t);
+        bool due = false;
+        for (int j = 0; j < b->nlegs; j++) due = due || f->leg[b->legs[j]].send_at <= t;
+        if (due) fw_dispatch(f, k, t);
     }
 }

@@ -15,12 +15,12 @@ static void accepted_and_applied(void) {
     CHECK(fw_config(&w.f, 0.0, ADDR, SIGN, TURNS));
     CHECK(w.f.cfg_crc == V_CONFIG_CRC); /* the crc the host expects back in every STATUS */
     CHECK(w.f.cal_valid && w.f.use_turns);
-    CHECK(fw_bus_of(&w.f, 0) == 1 && fw_bus_of(&w.f, 1) == 0 && fw_bus_of(&w.f, 2) == 0 && fw_bus_of(&w.f, 4) == 2);
-    CHECK(w.f.bus[0].legs[0] == 1 && w.f.bus[0].legs[1] == 2 && w.f.bus[1].legs[0] == 0 && w.f.bus[1].legs[1] == 3);
-    CHECK(fw_leg_of(&w.f, 1, 3) == 0 && fw_leg_of(&w.f, 0, 1) == 1 && fw_leg_of(&w.f, 0, 3) == -1 && fw_leg_of(&w.f, 2, 9) == -1);
+    CHECK(fw_bus_of(&w.f, 0) == 0 && fw_bus_of(&w.f, 1) == 0 && fw_bus_of(&w.f, 2) == 0 && fw_bus_of(&w.f, 4) == 1);
+    CHECK(w.f.bus[0].nlegs == 3 && w.f.bus[0].legs[0] == 0 && w.f.bus[0].legs[1] == 1 && w.f.bus[0].legs[2] == 2 && w.f.bus[1].legs[0] == 3 && w.f.bus[1].legs[2] == 5);
+    CHECK(fw_leg_of(&w.f, 0, 3) == 0 && fw_leg_of(&w.f, 0, 1) == 1 && fw_leg_of(&w.f, 1, 3) == -1 && fw_leg_of(&w.f, 1, 9) == -1);
     CHECK(w.f.cfg.sign[1] == -1.0 && w.f.turns[5] == 40);
     uw_run(&w, 0.01);
-    for (int i = 0; i < w.n; i++) CHECK(w.bus[i] == (w.fr[i].id - 1) / 2); /* every frame on the bus its address is wired to */
+    for (int i = 0; i < w.n; i++) CHECK(w.bus[i] == (w.fr[i].id - 1) / 3); /* every frame on the bus its address is wired to */
     CHECK(w.n >= 6);
     CHECK(fw_config(&w.f, 0.02, ADDR, SIGN, TURNS) && w.f.boot_sent); /* again: nothing restarts */
 }

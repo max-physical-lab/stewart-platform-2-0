@@ -8,12 +8,13 @@ fields: p, bus, wire, N, c, state, …). Three deliveries, `delivery`:
   playout  the timer sends the host's trajectory (host/fwplay.py Playout)
            at the time the frame will act, LAG behind it
   locked   each drive on its own tick (host/fwplay.py Tick, from the replies
-           to its reads): F5 on `pattern` − 1 of every `pattern` ticks, each
+           to its reads): F5 on the first `f5n` of every `pattern` ticks, each
            aimed to arrive AIM of a period before the tick that serves it,
            with the trajectory at the middle of the hold it starts (until
-           the next F5 serves), LAG behind; the last tick of the pattern (the
-           gap) takes a read (every `read_gaps`-th: READ_HZ; the two drives of
-           a bus STAGGER apart) or nothing. Each
+           the next F5 serves), LAG behind; the other ticks of the pattern
+           (the gaps) take a read (every `read_gaps`-th: READ_HZ; the drives of
+           a bus STAGGER apart) or nothing; the drives of a bus start their
+           patterns at the places that spread their F5s (`_start_k`). Each
            bus's frames go earliest tick first, none across the window a gap
            read's reply is due in (its sample), none late (skipped: the hold
            before it runs a tick longer). A drive not locked (its reads not
@@ -53,7 +54,8 @@ DELIVERIES = ("timer", "playout", "locked")
 QUANTS = (None, "round", "shape")  # the F5 target as sent: floats (the sim's old), whole counts, counts noise-shaped
 QUANT = "round"  # the G474's (spec §4.3, B9): host/delivery_study.py quant — the same as floats but creep (+12 % ripple);
 #   shaped toggles a count at a held target (257 Hz, audible)
-PATTERN = 5  # drive ticks per pattern (default): F5 on all but the last
+PATTERN = 3  # drive ticks per pattern (default): the bench's 2 buses x 3 drives (g474-delivery §0)
+F5N = 1  # of them with an F5 (the first F5N), the rest gaps
 LAG = 2.5e-3  # s from the host time of a target to the middle of the hold it acts in (G474 clock)
 ASK_TX = frame_time(2)
 ACQUIRE = ASK_TX + DRIVE_TICK * 1.01 + REPLY_C + F5_TX + 50e-6  # s from a request to its reply's end at the latest
@@ -65,16 +67,17 @@ class Send(Slots, Kernel):
     if TYPE_CHECKING:  # (Kernel's narrower `bus`: the sends are called with buses, host/firmware.py)
         def _slots(self) -> None: ...  # host/firmware.py G474
 
-    def _init_send(self, tim: tuple, delivery: str, shape, pattern: int, read_hz: float, quant=QUANT) -> None:
+    def _init_send(self, tim: tuple, delivery: str, shape, pattern: int, read_hz: float, quant=QUANT, f5n: int | None = None) -> None:
         if delivery not in DELIVERIES:
             raise ValueError(f"delivery {delivery!r}: one of {DELIVERIES}")
         if quant not in QUANTS:
             raise ValueError(f"quant {quant!r}: one of {QUANTS}")
-        if pattern < 3:
-            raise ValueError(f"pattern {pattern}: at least 3 ticks (two F5s, the first a tick ahead of the gap's quiet, and the gap)")
+        f5n = (F5N if pattern == PATTERN else pattern - 1) if f5n is None else f5n  # (a pattern of another length: one gap)
+        if not 1 <= f5n < pattern:
+            raise ValueError(f"f5n {f5n} of pattern {pattern}: at least one F5 and one gap per pattern")
         n = self.p.n
-        self.delivery, self.shape, self.pattern = delivery, shape, pattern
-        self.read_gaps = max(1, round(1 / (read_hz * pattern * DRIVE_TICK)))  # gaps per read
+        self.delivery, self.shape, self.pattern, self.f5n = delivery, shape, pattern, f5n
+        self.read_gaps = max(1, round((pattern - f5n) / (read_hz * pattern * DRIVE_TICK)))  # gaps per read
         self.g = TICK / tim[0]  # G474 s per plant s (its crystal)
         # the kernel's arrays (host/fwkernel.py), viewed as: slot_t G474 s, a locked drive's next slot
         # tick (inf: on the timer); slot_k its place in the pattern; send_at plant s its frame goes out;
@@ -232,6 +235,30 @@ class Send(Slots, Kernel):
             if any(self.send_at[j] <= t for j in b.legs):
                 self._dispatch(b, t)
 
+    def _start_k(self, i: int) -> int:
+        """The place in the pattern drive i starts at (its slot_t set): of a pattern with F5s on at most
+        half its ticks, the one that puts its F5s farthest (round the pattern's length) from those of the
+        drives of its bus already locked; else 0."""
+        pat, f5n = self.pattern, self.f5n
+        if 2 * f5n > pat:
+            return 0
+        P = self.ticks[i].period
+        w = pat * P
+        mates = [(self.slot_t[j], self.slot_k[j], self.ticks[j].period) for j in self.wire[i].legs
+                 if j != i and math.isfinite(self.slot_t[j])]
+        best, best_k = -1.0, 0
+        for k in range(pat):
+            far = math.inf
+            for m in range(f5n):
+                a = self.slot_t[i] + ((m - k) % pat) * P
+                for tj, kj, Pj in mates:
+                    for mj in range(f5n):
+                        d = math.fmod(abs(a - (tj + ((mj - kj) % pat) * Pj)), w)
+                        far = min(far, min(d, w - d))
+            if far > best:
+                best, best_k = far, k
+        return best_k
+
     def _lock(self, t: float) -> None:
         """The F5 timer's tick (sending): each drive on its own tick if that is known and fresh
         (from the first slot it can still make), else it gets this tick's F5."""
@@ -244,7 +271,7 @@ class Send(Slots, Kernel):
                 self.slot_t[i] = self.send_at[i] = math.inf
             elif not math.isfinite(self.slot_t[i]):
                 self.slot_t[i] = tk.time(tk.index(local + AIM * tk.period + (F5_TX + DRIVE_TICK) * self.g))  # tk.period: G474 s
-                self.slot_k[i] = 0
+                self.slot_k[i] = self._start_k(i)
                 self.send_at[i] = self._send_time(i)
             if not math.isfinite(self.slot_t[i]) and self.drives[i] == "on":
                 b = self.wire[i]

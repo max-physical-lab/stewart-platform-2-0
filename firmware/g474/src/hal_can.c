@@ -1,4 +1,4 @@
-/* The three FDCANs (controller-g474 §4): classic CAN, standard ids, 500 kbit/s from the HSE with an 80 % sample point,
+/* The FDCANs (controller-g474 §4): classic CAN, standard ids, 500 kbit/s from the HSE with an 80 % sample point,
  * one VP230 each; a range filter for the drives' addresses 1-6 into RX FIFO0, the rest rejected; the TX FIFO in FIFO
  * (not queue) mode, so frames leave in the order the core queued them; TIM3 as the external timestamp source, so
  * every RX frame and every TX event carries its start-of-frame time. */
@@ -18,10 +18,11 @@ typedef struct {
     GPIO_TypeDef *rx_port, *tx_port;
     uint16_t rx_pin, tx_pin;
     uint32_t af;
+    IRQn_Type irq;
 } pins;
 
-#define X(inst, rxp, rxpin, txp, txpin, af) {inst, rxp, txp, rxpin, txpin, af},
-static const pins PINS[CAN_N] = {BOARD_CAN_LIST};
+#define X(inst, rxp, rxpin, txp, txpin, af, irq) {inst, rxp, txp, rxpin, txpin, af, irq},
+static const pins PINS[CAN_N] = {BOARD_DRIVE_CAN_LIST};
 #undef X
 
 static void gpio_af(GPIO_TypeDef *port, uint16_t pin, uint32_t af) {
@@ -43,9 +44,8 @@ void HAL_FDCAN_MspInit(FDCAN_HandleTypeDef *h) {
         if (h->Instance != PINS[k].inst) continue;
         gpio_af(PINS[k].rx_port, PINS[k].rx_pin, PINS[k].af);
         gpio_af(PINS[k].tx_port, PINS[k].tx_pin, PINS[k].af);
-        static const IRQn_Type IT0[CAN_N] = {FDCAN1_IT0_IRQn, FDCAN2_IT0_IRQn, FDCAN3_IT0_IRQn};
-        HAL_NVIC_SetPriority(IT0[k], HAL_PRIO_CORE, 0);
-        HAL_NVIC_EnableIRQ(IT0[k]);
+        HAL_NVIC_SetPriority(PINS[k].irq, HAL_PRIO_CORE, 0);
+        HAL_NVIC_EnableIRQ(PINS[k].irq);
     }
 }
 

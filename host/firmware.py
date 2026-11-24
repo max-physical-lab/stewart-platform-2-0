@@ -79,14 +79,15 @@ class G474(Boot, Reads, Power, Send):
         bus: list[Bus] | list[BusView] | None
 
     def __init__(self, plant, cal: Calibration | None, speed: float, acc: int, read_hz: float, origin=None,
-                 tim=(TICK, 0.0), delivery: str = "locked", shape=None, pattern: int = PATTERN, quant=QUANT):
+                 tim=(TICK, 0.0), delivery: str = "locked", shape=None, pattern: int = PATTERN, quant=QUANT,
+                 f5n: int | None = None):
         """`cal` None: the drives are already on, zeroed at pose 0, their origin
         `origin` (crank rad; the encoder zero error's negative): a booted machine.
         Else a cold one: it knows nothing of the plant but `cal` (what the
         factory measured) until its boot reads the drives; no position
         (NaN) before then.
         `tim` (period, phase) s: the F5 timer on the G474's own clock (clocked drives);
-        `delivery`, `shape`, `pattern`, `quant`: how the F5s go out (host/fwsend.py)."""
+        `delivery`, `shape`, `pattern`, `f5n`, `quant`: how the F5s go out (host/fwsend.py)."""
         if not 0 < speed <= F5_RPM_MAX or not 0 <= acc <= 255 or acc != int(acc):
             raise ValueError(f"F5 speed {speed} RPM (0–{F5_RPM_MAX}), acc {acc} (0–255): out of the frame's range")
         self.p, self.cal, self.speed, self.acc = plant, cal, speed, acc
@@ -108,7 +109,7 @@ class G474(Boot, Reads, Power, Send):
         self.bus = (buses() if bb is None else bb.views) if clocked else None
         self.banked = clocked and bank is not None
         self.wire = {leg: b for b in self.bus or () for leg in b.legs} if clocked else {}
-        self._init_send(tim, delivery, shape, pattern, read_hz, quant)  # (the kernel's arrays: the views below are theirs)
+        self._init_send(tim, delivery, shape, pattern, read_hz, quant, f5n)  # (the kernel's arrays: the views below are theirs)
         self.usb_t = plant.t  # (f5_t: host/fwsend.py)
         self.quiet[:] = -np.inf  # no read before this (a 0x92 in flight)
         self.FB[:] = False  # enabled, tripped as last read (0x3A, 0x3E), suspect: views (host/fwkernel.py)

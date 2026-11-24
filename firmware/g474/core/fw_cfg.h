@@ -11,7 +11,8 @@
 #include <stdint.h>
 
 #define FW_N 6  /* drives (legs) */
-#define FW_NB 3 /* FDCAN buses: legs {0,1} {2,3} {4,5} (balance/can.py PAIRS) */
+#define FW_NB 2      /* CAN buses: legs {0,1,2} {3,4,5} (balance/can.py BUSES) */
+#define FW_PER_BUS 3 /* drives on a bus (drive ids 1-3 on bus 0, 4-6 on bus 1: fw_config.c) */
 
 /* balance/can.py frame_time: a classic frame of n data bytes, 500 kbit/s, 10 % stuffing */
 #define FW_FT(n) ((double)(47 + 8 * (n)) * 1.1 / 500e3)
@@ -26,7 +27,8 @@
 #define FW_ACQUIRE (FW_ASK_TX + FW_DRIVE_TICK * 1.01 + FW_REPLY_C + FW_F5_TX + 50e-6)
 #define FW_HOLD_TIMER (FW_TICK / 2)
 #define FW_WIRES 12                   /* frames of a bus remembered (spans) */
-#define FW_PATTERN 5                  /* drive ticks per pattern: F5 on all but the last */
+#define FW_PATTERN 3                  /* drive ticks per pattern (host/fwsend.py PATTERN) */
+#define FW_F5N 1                      /* of them with an F5, the first ones: the rest are gaps (F5N) */
 /* host/fwslots.py */
 #define FW_AIM 0.75
 #define FW_REPLY_GUARD 0.11e-3

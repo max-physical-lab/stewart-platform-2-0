@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 
 from balance.drive import TICK as DRIVE_TICK
+from host import fwsend
 from host.delivery import OUT, PHASES, RATE, SEEDS, _run, ripple
 from host.dynamics import Dynamics
 from host.plan import budget
@@ -32,6 +33,6 @@ def test_the_budget_carries_the_live_timings_measured_chatter(rig_json):
     s, N = dyn.servo, dyn.drive["ratio"]
     peak = worst["max"]
     assert budget(dyn, RATE).chatter == pytest.approx(N * peak * s["kv"] * s["kp"] / js["kvkp"], rel=1e-12)
-    two = s["kv"] * s["kp"] * DRIVE_TICK  # a two-tick hold, centred: 174 per motor rad/s
-    assert two < peak < 1.25 * two  # measured 1.14× (the plant's 0.1 ms steps, the loop's own response)
+    hold = s["kv"] * s["kp"] * DRIVE_TICK * (fwsend.PATTERN - fwsend.F5N + 1) / 2  # the longest hold, centred (3 ticks of the 3-tick pattern): 261 per motor rad/s
+    assert hold < peak < 1.4 * hold  # measured 1.30× (the plant's 0.1 ms steps, the loop's own response)
     assert np.isfinite(js["spread"]) and js["spread"] > 0

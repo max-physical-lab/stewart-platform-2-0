@@ -125,16 +125,16 @@ static void stop_is_refused_while_booting_with_nothing_running(void) {
 static void stop_reaches_every_drive_and_a_blocked_bus_gets_it_when_it_can(void) {
     on();
     int at = w.n;
-    fw_bus_off(&w.f, w.now, 0); /* bus 0 (legs 0 and 1) recovering: 53 ms of silence */
+    fw_bus_off(&w.f, w.now, 0); /* bus 0 (legs 0, 1 and 2) recovering: 53 ms of silence */
     CHECK(fw_power(&w.f, w.now, FW_POWER_STOP));
     CHECK(w.f.state == FW_STOPPED && w.f.braked);
-    for (int i = 2; i < FW_N; i++) CHECK(sent(i, 0xF7, at) == 1); /* the other buses at once */
-    CHECK(sent(0, 0xF7, at) == 0 && sent(1, 0xF7, at) == 0 && fw_ctl_pending(&w.f, 0xF7) == 3);
+    for (int i = 3; i < FW_N; i++) CHECK(sent(i, 0xF7, at) == 1); /* the other bus at once */
+    CHECK(sent(0, 0xF7, at) == 0 && sent(1, 0xF7, at) == 0 && sent(2, 0xF7, at) == 0 && fw_ctl_pending(&w.f, 0xF7) == 7);
     fw_status_t st;
     fw_status(&w.f, w.now, &st);
-    CHECK(st.has_fault && strstr(st.fault, "stop: F7 not yet on the wire for legs [0, 1]") != NULL); /* the STATUS says it */
+    CHECK(st.has_fault && strstr(st.fault, "stop: F7 not yet on the wire for legs [0, 1, 2]") != NULL); /* the STATUS says it */
     ud_run(&w, &b, w.now + 0.07);
-    CHECK(sent(0, 0xF7, at) == 1 && sent(1, 0xF7, at) == 1 && fw_ctl_pending(&w.f, 0xF7) == 0); /* then it goes, once */
+    CHECK(sent(0, 0xF7, at) == 1 && sent(1, 0xF7, at) == 1 && sent(2, 0xF7, at) == 1 && fw_ctl_pending(&w.f, 0xF7) == 0); /* then it goes, once */
     fw_status(&w.f, w.now, &st);
     CHECK(!st.has_fault && st.state == FW_STOPPED);
 }
@@ -157,12 +157,12 @@ static void an_enable_waiting_for_its_bus_does_not_enable_after_a_fault(void) {
     ud_run(&w, &b, 0.6);
     CHECK(w.f.state == FW_OFF);
     fw_bus_off(&w.f, w.now, 0);
-    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE)); /* legs 0 and 1: 0x92 and F3 1 wait for the bus */
-    CHECK(fw_ctl_pending(&w.f, 0xF3) == 3 && fw_ctl_pending(&w.f, 0x92) == 3);
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE)); /* legs 0, 1 and 2: 0x92 and F3 1 wait for the bus */
+    CHECK(fw_ctl_pending(&w.f, 0xF3) == 7 && fw_ctl_pending(&w.f, 0x92) == 7);
     fw_fail(&w.f, "something else failed", false, false);
-    CHECK(fw_ctl_pending(&w.f, 0xF3) == 0 && fw_ctl_pending(&w.f, 0x92) == 3); /* the enables are dropped, the zero is not */
+    CHECK(fw_ctl_pending(&w.f, 0xF3) == 0 && fw_ctl_pending(&w.f, 0x92) == 7); /* the enables are dropped, the zero is not */
     ud_run(&w, &b, w.now + 0.2);
-    CHECK(enables(0) == 0 && enables(1) == 0 && enables(2) == 1); /* the other buses' drives were enabled in the same call */
+    CHECK(enables(0) == 0 && enables(1) == 0 && enables(2) == 0 && enables(3) == 1); /* the other bus's drives were enabled in the same call */
 }
 
 /* review B-1: a drive found enabled whose position never comes (0x3A answered, then silence or no 0x31) gets no F5 at all, in

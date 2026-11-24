@@ -18,7 +18,7 @@ from collections.abc import Callable
 import numpy as np
 
 from . import kernel as K
-from .can import PAIRS, frame_time
+from .can import BUSES, frame_time
 from .servo import RPM, f5_slew
 
 CAP = 64  # frames in flight per bus (a few at most: two F5 per timer tick, a read and its reply)
@@ -43,8 +43,8 @@ class F5Frame:
 
 
 class BusBank:
-    def __init__(self, drives, pairs=PAIRS):
-        self.drives, nb = drives, len(pairs)
+    def __init__(self, drives, buses=BUSES):
+        self.drives, nb = drives, len(buses)
         self.f = np.zeros((nb, CAP, 4))  # arrival, an F5's target, rad/s, slew
         self.k = np.zeros((nb, CAP, 3), np.int64)  # kind, leg, callback id
         self.i = np.zeros((nb, 2), np.int64)  # head, length
@@ -52,9 +52,9 @@ class BusBank:
         self.s[:, NEXT] = math.inf
         self.cbs: dict = {}
         self.n = 0
-        self.views = [BusView(self, b, legs) for b, legs in enumerate(pairs)]
+        self.views = [BusView(self, b, legs) for b, legs in enumerate(buses)]
         self.bus_of = np.full(len(drives), -1, np.int64)  # each drive's bus
-        for b, legs in enumerate(pairs):
+        for b, legs in enumerate(buses):
             self.bus_of[list(legs)] = b
         self.on_reply: Callable[..., None] = _unbound  # the firmware's handler of a REPLY delivered here (host/fwreads.py _replied)
         drives.wires = self  # the plant's kernel delivers its F5s

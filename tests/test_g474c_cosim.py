@@ -13,6 +13,7 @@ import pytest
 
 from tests.conftest import cold_clocks
 from tests.g474c.appworld import q32, us
+from tests.g474c import lib as c
 from tests.g474c.world import CWorld, PyWorld, cal_and_start
 
 
@@ -26,12 +27,14 @@ def same(a, b) -> bool:
     return a == b
 
 
-def run(events, seconds, seed=3, every=25, c_world=None, wire=False):
+def run(events, seconds, seed=3, every=25, c_world=None, wire=False, pattern=None):
     """events: (t, kind, arg…): power, stream (1/0), block (leg, limit), mute (leg), silent (1/0: the host stops sending)."""
     rng = np.random.default_rng(seed)
     clocks = cold_clocks(seed)
     abs0, cal, theta0 = cal_and_start(clocks, rng)
-    worlds = (PyWorld(abs0, cal, theta0, clocks), (c_world or CWorld)(abs0, cal, theta0, clocks))
+    kw = {} if pattern is None else {"pattern": pattern[0], "f5n": pattern[1]}  # the delivery's pattern: P ticks, F5 on the first f5n
+    worlds = (PyWorld(abs0, cal, theta0, clocks, **kw),
+              (c_world or CWorld)(abs0, cal, theta0, clocks, **({"fw": c.FwC(0.0, **kw)} if kw else {})))
     dt = worlds[0].p.dt
     amp = 0.05
     events, stream, silent, k, frames = sorted(events, key=lambda e: e[0]), False, False, 0, []
@@ -96,7 +99,7 @@ def test_cold_boot_and_enable_and_the_locked_stream_match():
     (py, cw), seen = run([(0.2, "power", "enable"), (0.45, "stream", 1), (2.0, "stream", 0), (2.05, "power", "release")], 2.5)
     assert {"booting", "off", "enabling", "on"} <= seen and py.fw.state == "off" and cw.snap()["state"] == "off"
     f5 = [e for e in py.log if e[2] == "f5"]
-    assert len(f5) > 4000 and all(py.fw.ticks[i].locked for i in range(6)) and len(set(e[3] for e in f5)) > 100
+    assert len(f5) > 3000 and all(py.fw.ticks[i].locked for i in range(6)) and len(set(e[3] for e in f5)) > 100
 
 
 @pytest.mark.parametrize("seed", [5, 9])
@@ -139,3 +142,12 @@ def test_a_drive_that_loses_its_enable_is_a_fault_in_both():
 @pytest.mark.parametrize("seed", [11, 12, 13])
 def test_other_clocks_other_calibrations_the_same_stream(seed):
     run([(0.2, "power", "enable"), (0.45, "stream", 1), (1.6, "stream", 0), (1.7, "power", "release")], 2.0, seed=seed)
+
+
+@pytest.mark.parametrize("pattern", [(3, 1), (4, 2), (8, 7), (2, 1)])
+def test_the_other_patterns_match_bit_for_bit(pattern):
+    """The three drives of a bus under the patterns that share it differently (host/fwsend.py _start_k's staggered starts, the
+    reads of every gap staggered by STAGGER): the C core and the Python make the same frames at the same times."""
+    (py, cw), _ = run([(0.2, "power", "enable"), (0.45, "stream", 1), (1.8, "stream", 0), (1.9, "power", "release")], 2.2,
+                      pattern=pattern)
+    assert all(py.fw.ticks[i].locked for i in range(6)) and len([e for e in py.log if e[2] == "f5"]) > 1500

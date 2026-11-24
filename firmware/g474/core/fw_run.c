@@ -11,6 +11,7 @@ void fw_cfg_default(fw_cfg_t *c) {
     c->acc = 0;    /* the reference jumps to each target (host/machine.py ACC) */
     c->read_hz = 100.0;
     c->pattern = FW_PATTERN;
+    c->f5n = 0;
     c->tim_period = FW_TICK;
     c->tim_phase = 0.0;
     c->isr_margin = 0.1e-3;
@@ -33,7 +34,8 @@ void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
     f->now = now;
     f->pattern = c->pattern;
     f->every = (int)nearbyint(1 / (c->read_hz * FW_TICK));
-    f->read_gaps = (int)nearbyint(1 / (c->read_hz * c->pattern * FW_DRIVE_TICK));
+    f->f5n = c->f5n ? c->f5n : c->pattern == FW_PATTERN ? FW_F5N : c->pattern - 1;
+    f->read_gaps = (int)nearbyint((f->pattern - f->f5n) / (c->read_hz * c->pattern * FW_DRIVE_TICK));
     if (f->read_gaps < 1) f->read_gaps = 1;
     f->usb_t = f->f5_t = now;
     f->last_tag = f->last_arr = NAN;
@@ -50,13 +52,13 @@ void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
         l->drive = DV_OFF;
         fw_tick_init(&l->tick, FW_DRIVE_TICK);
     }
-    for (int i = 0; i < FW_N; i++) { /* the wiring the sim has until a CONFIG says another: address leg+1, buses in pairs */
+    for (int i = 0; i < FW_N; i++) { /* the wiring the sim has until a CONFIG says another: address leg+1, buses in threes */
         f->addr[i] = (uint8_t)(i + 1);
-        f->bus_of[i] = (uint8_t)(i / 2);
+        f->bus_of[i] = (uint8_t)(i / FW_PER_BUS);
     }
     for (int k = 0; k < FW_NB; k++) {
-        f->bus[k].legs[0] = 2 * k;
-        f->bus[k].legs[1] = 2 * k + 1;
+        for (int j = 0; j < FW_PER_BUS; j++) f->bus[k].legs[j] = FW_PER_BUS * k + j;
+        f->bus[k].nlegs = FW_PER_BUS;
     }
 }
 

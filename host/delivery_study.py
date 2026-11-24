@@ -51,7 +51,10 @@ OUT = Path(__file__).resolve().parent.parent / "design" / "out" / "delivery"
 DESIGNS = {
     "A timer": {"delivery": "timer"},
     "B playout": {"delivery": "playout"},
-    "C locked 4/5": {"delivery": "locked"},
+    "C locked 1/3": {"delivery": "locked"},  # F5 on 1 of 3 ticks: the default (3 drives a bus: g474-delivery §0)
+    "C locked 4/5": {"delivery": "locked", "pattern": 5, "f5n": 4},  # the 2-drive-a-bus design: 804 F5/s a drive
+    "C locked 7/8": {"delivery": "locked", "pattern": 8, "f5n": 7},
+    "C locked 2/4": {"delivery": "locked", "pattern": 4, "f5n": 2},
     "C' locked 9/10": {"delivery": "locked", "pattern": 10},
     "D locked 4/5 + speed cap": {"delivery": "locked", "shape": (1.0, 20)},
     "C float": {"delivery": "locked", "quant": None},  # the targets as floats (the sim before B9)

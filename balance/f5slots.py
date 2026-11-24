@@ -42,10 +42,10 @@ from .canbank import BITS, F5, FREE, HEAD, LEN, NEXT
 from .f5cols import (  # noqa: F401 (the columns' module is this one to every user: S.<name>)
     SLOT_T, SEND_AT, RW0, RW1, PHASE, PERIOD, ORIGIN, READ_AT, ASKED, LAST, READ_SLOT, Q, QD, T_READ, C, TARGET,
     QUIET, NDF, SLOT_K, SKIPS, GAPS, ASKS, EPOCH, MISSES, SLIPS, FITV, ROT, WANT, KASK, K_EN, NDI, F_EN, F_TRIP,
-    F_SUSPECT, ROT_REGS, LEG0, LEG1,
+    F_SUSPECT, ROT_REGS, LEG0, NLEG,
     ELIG, BANK, W_HEAD, W_LEN, CNT, OFF, SEEN, T0, G, PATTERN, AIM, LATE_GUARD, REPLY_GUARD, F5_TX, ASK_TX, LAG,
     QUAD, HOLD, RATIO, SPEED, SLEW, F5T, ON, NLOG, FIELD, READ_GAPS, STAGGER, TIM_NEXT, TIM_PERIOD, STALE, ALL,
-    TIM_K, USB_T, RISE, REPLY_C, NKF, WAKE, W_EXACT, REWOKE, F5RES, F5Q, F5SHAPE, ABS_AXIS,
+    TIM_K, USB_T, RISE, REPLY_C, NKF, WAKE, W_EXACT, REWOKE, F5RES, F5Q, F5SHAPE, ABS_AXIS, F5N, MAXL,
 )
 from .f5ask import _ask, _wire_span
 
@@ -91,21 +91,25 @@ def _advance(DF, DI, KF, i):
     DF[i, SLOT_T] = DF[i, PHASE] + math.ceil((DF[i, SLOT_T] + P / 2 - DF[i, PHASE]) / P - 1e-9) * P
     k = (DI[i, SLOT_K] + 1) % pat
     DI[i, SLOT_K] = k
-    DF[i, SEND_AT] = (DF[i, SLOT_T] - KF[AIM] * P) / KF[G] - (KF[F5_TX] if k < pat - 1 else KF[ASK_TX])
+    DF[i, SEND_AT] = (DF[i, SLOT_T] - KF[AIM] * P) / KF[G] - (KF[F5_TX] if k < int(KF[F5N]) else KF[ASK_TX])
 
 
 @numba.njit(inline="always")
-def _reads(DF, DI, KF, i, o, tau):
-    """_slot's gap test (its gaps counted): drive i reads at its gap at tau (its partner o:
+def _reads(DF, DI, KF, BI, bb, i, tau):
+    """_slot's gap test (its gaps counted): drive i reads at its gap at tau (the other drives of its bus:
     _partner_read, _yields)."""
     if DI[i, GAPS] < KF[READ_GAPS]:
         return False
-    if abs(tau - DF[o, READ_AT]) < KF[STAGGER] * DF[i, PERIOD]:
-        return False
-    if math.isnan(DF[o, ASKED]) and DI[o, GAPS] + 1 >= KF[READ_GAPS] and DI[o, GAPS] + 1 > DI[i, GAPS]:
-        gap = DF[o, SLOT_T] + (int(KF[PATTERN]) - 1 - DI[o, SLOT_K]) * DF[o, PERIOD]
-        if abs(gap - tau) < KF[STAGGER] * DF[i, PERIOD]:
+    for q in range(BI[bb, NLEG]):
+        o = BI[bb, LEG0 + q]
+        if o != i and abs(tau - DF[o, READ_AT]) < KF[STAGGER] * DF[i, PERIOD]:
             return False
+    for q in range(BI[bb, NLEG]):
+        o = BI[bb, LEG0 + q]
+        if o != i and math.isnan(DF[o, ASKED]) and DI[o, GAPS] + 1 >= KF[READ_GAPS] and DI[o, GAPS] + 1 > DI[i, GAPS]:
+            gap = DF[o, SLOT_T] + max(0, int(KF[F5N]) - DI[o, SLOT_K]) * DF[o, PERIOD]
+            if abs(gap - tau) < KF[STAGGER] * DF[i, PERIOD]:
+                return False
     return True
 
 
@@ -128,7 +132,7 @@ def quant(DF, KF, i, x):
 def _f5(DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs, t, bb, i):
     """_slot's F5 (its hold to the next F5's tick), as _stream, _f5, _tx and BusView.send do it."""
     tau, P, k = DF[i, SLOT_T], DF[i, PERIOD], DI[i, SLOT_K]
-    nxt = tau + P * (1 if k + 1 < int(KF[PATTERN]) - 1 else 2)
+    nxt = tau + P * (1 if k + 1 < int(KF[F5N]) else int(KF[PATTERN]) - k)
     mid = (tau + nxt) / 2
     x = quant(DF, KF, i, KF[RATIO] * (_at(PL, KF, DF.shape[0], i, mid - KF[LAG]) - DF[i, ORIGIN]))
     b = BI[bb, BANK]
@@ -157,16 +161,17 @@ def _f5(DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs, t, bb, i):
 def _bus(t, tstep, DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs, bb, dry):
     """Bus bb's slot frames due by t, earliest tick first (Slots._dispatch, its doc). `dry` (on
     copies of DF, DI, bs): only the bus's timing, -> False at a gap read the Python's (DI KASK 0)."""
-    l0, l1, waiting, pat = BI[bb, LEG0], BI[bb, LEG1], 0, int(KF[PATTERN])
+    waiting, nl, f5n = 0, BI[bb, NLEG], int(KF[F5N])
     while True:
         j = -1
-        for jj in (l0, l1):
+        for q in range(nl):
+            jj = BI[bb, LEG0 + q]
             if DF[jj, SEND_AT] <= t and (j < 0 or DF[jj, SLOT_T] < DF[j, SLOT_T]):
                 j = jj
         if j < 0:
             return True
         k = DI[j, SLOT_K]
-        wire = KF[F5_TX] if k < pat - 1 else KF[ASK_TX]
+        wire = KF[F5_TX] if k < f5n else KF[ASK_TX]
         dead = DF[j, SLOT_T] / KF[G] - KF[LATE_GUARD]
         go = max(t, bs[BI[bb, BANK], FREE])
         if go + wire > dead:
@@ -174,7 +179,8 @@ def _bus(t, tstep, DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs, bb, dry):
             _advance(DF, DI, KF, j)
             continue
         quiet, after = False, -np.inf
-        for jj in (l0, l1):
+        for q in range(nl):
+            jj = BI[bb, LEG0 + q]
             if go + wire > DF[jj, RW0] - KF[REPLY_GUARD] and go < DF[jj, RW1] + KF[REPLY_GUARD]:
                 quiet, after = True, max(after, DF[jj, RW1])
         if quiet:
@@ -183,14 +189,14 @@ def _bus(t, tstep, DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs, bb, dry):
                 DF[j, SEND_AT] = after
                 waiting += 1
                 continue
-        if k < pat - 1:
+        if k < f5n:
             if dry:
                 bs[BI[bb, BANK], FREE] = max(t, bs[BI[bb, BANK], FREE]) + KF[F5_TX]
             else:
                 _f5(DF, DI, BI, PL, KF, WR, LG, bf, bk, bi, bs, t, bb, j)
         else:
             DI[j, GAPS] += 1
-            if _reads(DF, DI, KF, j, l1 if j == l0 else l0, DF[j, SLOT_T]) \
+            if _reads(DF, DI, KF, BI, bb, j, DF[j, SLOT_T]) \
                     and not _ask(t, DF, DI, BI, KF, WR, LG, bf, bk, bi, bs, bb, j, DF[j, SLOT_T], dry):
                 if not dry:
                     raise RuntimeError("a gap read in the plant kernel: its dry run let it through")
@@ -203,8 +209,10 @@ def _due(t, DF, BI, KF):
     """(the timer's tick due, a slot of an ELIG bus due) at t."""
     slot = False
     for bb in range(BI.shape[0]):
-        if BI[bb, ELIG] and (DF[BI[bb, LEG0], SEND_AT] <= t or DF[BI[bb, LEG1], SEND_AT] <= t):
-            slot = True
+        if BI[bb, ELIG]:
+            for q in range(BI[bb, NLEG]):
+                if DF[BI[bb, LEG0 + q], SEND_AT] <= t:
+                    slot = True
     return KF[ALL] != 0.0 and t >= KF[TIM_NEXT], slot
 
 

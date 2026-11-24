@@ -195,19 +195,19 @@ def test_the_boot_reads_0x9d_back_writes_it_only_if_it_differs_then_0x98_and_0x3
         while run.machine.fw.state == "booting":
             run.step()
         took[written] = p.t - t0
-        for log in seen:  # per bus, two drives: 0x00·0x9D 3 → 7, [0x9D 7 → 3,] 0x98 6 → 3, 0x35 2 → 8, 0x92 2
+        for log in seen:  # per bus, three drives: 0x00·0x9D 3 → 7, [0x9D 7 → 3,] 0x98 6 → 3, 0x35 2 → 8, 0x92 2
             sizes = sorted(n for _, n in log)
-            assert sizes == sorted([3, 7] * 2 + ([] if written else [7, 3] * 2) + [6, 3] * 2 + [2, 8] * 2 + [2] * 2)
+            assert sizes == sorted([3, 7] * 3 + ([] if written else [7, 3] * 3) + [6, 3] * 3 + [2, 8] * 3 + [2] * 3)
         assert run.machine.status().state == "off" and np.abs(run.machine.status().q - land).max() < 1e-3
     assert took[False] - took[True] > 5.4e-3  # the flash write: its reply 5.4 ms after it is sent (C4)
 
 
-def test_over_three_can_buses_it_boots_drives_and_loads_each_bus_46_percent():
+def test_over_two_can_buses_it_boots_drives_and_loads_each_bus_35_percent():
     p, land = _clocked()
     host = Host(p.rig, 800.0)
     run = Runner(host, SimMachine(p, cal=Calibration(ABS0, land)))
     fw = run.machine.fw
-    assert fw.bus is not None and [b.legs for b in fw.bus] == [(0, 1), (2, 3), (4, 5)]
+    assert fw.bus is not None and [b.legs for b in fw.bus] == [(0, 1, 2), (3, 4, 5)]
     run.advance(p.t + 0.05)
     st = run.machine.status()
     assert st.state == "off" and np.abs(st.q - land).max() < 1e-3
@@ -220,7 +220,7 @@ def test_over_three_can_buses_it_boots_drives_and_loads_each_bus_46_percent():
     fw.log(100_000)  # every frame the G474 sends, the kernel's gap reads too (host/fwkernel.py log)
     run.advance(p.t + 2.0)
     load = [(b.bits - u) / (p.t - t0) for b, u in zip(fw.bus, used)]
-    assert np.allclose(load, 0.46, atol=0.02)  # F5 4 of 5 ticks (804 Hz) + reads 100 Hz, two drives (§3)
+    assert np.allclose(load, 0.35, atol=0.02)  # F5 1 of 3 ticks (335 Hz) + reads 100 Hz, three drives (§3)
     asked = [0] * len(fw.bus)
     for i, _, n, *_ in fw.logged():
         asked[fw.bus_k[int(i)]] += n == 2
@@ -228,8 +228,8 @@ def test_over_three_can_buses_it_boots_drives_and_loads_each_bus_46_percent():
     for i in range(p.n):
         flags[fw.bus_k[i]] += sum(ROTATION[r % len(ROTATION)] != "pos" for r in range(rot0[i], fw.rot[i]))
     for k in range(len(fw.bus)):  # each read its own frame: a 2-byte request, answered by 0x31 (8 bytes) or a flag (3)
-        assert asked[k] / (p.t - t0) == pytest.approx(200, rel=0.03) and flags[k] / (p.t - t0) == pytest.approx(200 / 3, rel=0.05)
-    assert not any(dv.dropped for dv in p.drives)  # 900 frames/s against a tick of 1005: no backlog, no loss (C1)
+        assert asked[k] / (p.t - t0) == pytest.approx(283, rel=0.05) and flags[k] / (p.t - t0) == pytest.approx(100, rel=0.07)
+    assert not any(dv.dropped for dv in p.drives)  # 435 frames/s against a tick of 1005: no backlog, no loss (C1)
     assert fw.locked().all() and fw.skips.sum() == 0  # each drive on its own tick, learned while off (host/fwsend.py)
     assert np.abs(p.pose()).max() < 0.05 and np.isnan(fw.asked).sum() >= 4  # home; requests answered
     z = p.pose()[2]
