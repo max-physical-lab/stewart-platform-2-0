@@ -2,6 +2,7 @@
 import math
 
 COMMAND_HZ, READ_HZ, LEAD_MS, FF_MS2 = 500.0, 500.0, 3.5, 0.0
+MOVE_RPM, SPIN_RPM, SPIN_S, RPM_MAX = 3000, 60, 10.0, 3000  # motor-shaft RPM of a position move (F5 speed field) / of a constant-speed run (F6), run time s, protocol max
 WORK_MA = 3000  # the working current of every drive: stored in each drive's flash, and put back at every scan if a drive reads otherwise
 FRAME_BUDGET_HZ = 1005  # the drive serves one own-id frame per 0.995 ms tick: F5 + reads share it (bench.limits, 2026-11-14)
 
@@ -35,3 +36,14 @@ def apply(rig, what: str, value) -> str:
     if what == "lead_ms" and (x < 0 or x > 20):
         warn.append("lead outside the measured 0–20 ms range")
     return (f"continuous command rate {x:g} Hz" if what == "command_hz" else f"{what} = {x:g}") + "".join(f" · warning: {w}" for w in warn)
+
+
+def set_speed(rig, what: str, value) -> str:
+    """The shared speeds of the motor page: move_rpm (position mode), spin_rpm and spin_s (constant-speed mode). Motor-shaft RPM."""
+    x, why = _number(value, what)
+    if x is None:
+        return why
+    lo, hi = {"move_rpm": (1, RPM_MAX), "spin_rpm": (1, RPM_MAX), "spin_s": (0.5, 60.0)}[what]
+    x = min(max(x, lo), hi)
+    setattr(rig, what, x if what == "spin_s" else round(x))
+    return f"{what} {getattr(rig, what):g}"

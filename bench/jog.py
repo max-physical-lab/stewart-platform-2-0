@@ -24,7 +24,7 @@ from .offline import OfflineBridge
 from .lab_group import GroupRun
 from .oscillation import Oscillation
 from .jog_http import handler
-from .servo import AXIS_PER_REV, F5_MAX_SPEED, MODE_MAX_RPM, Servo
+from .servo import AXIS_PER_REV, MODE_MAX_RPM, Servo
 
 MODES = {0: "CR_OPEN", 1: "CR_CLOSE", 2: "CR_vFOC", 3: "SR_OPEN", 4: "SR_CLOSE", 5: "SR_vFOC"}
 
@@ -55,6 +55,7 @@ class Rig:
         self.zero_source: dict[int, str] = {}
         self.synced: dict[int, bool] = {}
         self.command_hz, self.read_hz, self.lead_s = settings.COMMAND_HZ, settings.READ_HZ, settings.LEAD_MS / 1e3  # golden values (bench.limits / suite 2026-11-14)
+        self.move_rpm, self.spin_rpm, self.spin_s = settings.MOVE_RPM, settings.SPIN_RPM, settings.SPIN_S  # shared by all drives, set from the page
         self.ff_s2 = settings.FF_MS2 / 1e6  # acceleration feed-forward, s^2
         self.dither_deg, self.dither_hz = 0.0, 0.0  # experimental: dead-band dither (output deg, Hz); off
         self.log: list[str] = []
@@ -208,6 +209,8 @@ class Rig:
                     return "stopped"
                 self.state[cid]["ma"] = ma
                 return f"ID{cid} current {ma} mA (not saved), holding here"
+            elif op == "spin":
+                return lab_drive.spin(self, cid, s, arg, ticket)
             elif op in ("goto", "jog"):
                 if arg is None:
                     return "no angle"
@@ -219,7 +222,7 @@ class Rig:
                 if ticket.cancelled.is_set():
                     return "stopped"
                 user = self.axis(arg) if op == "goto" else p + self.off[cid] + self.axis(arg)
-                if self.lab.dispatch(ticket, lambda: (s.f5(user - self.off[cid], F5_MAX_SPEED, 0), True)[1]) is None:
+                if self.lab.dispatch(ticket, lambda: (s.f5(user - self.off[cid], self.move_rpm, 0), True)[1]) is None:
                     return "stopped"
                 return f"ID{cid} → {self.deg(user):.2f}°"
             else:
@@ -257,7 +260,7 @@ class Rig:
                             "age_s": None if st.get("seen") is None else max(0.0, now - st["seen"])}
                       for cid, st in self.state.items()}
         return {"imu": self.imu(), "fan": self.fan_pct, "fan_raw": self.fan_raw, "ratio": self.ratio,
-                "command_hz": self.command_hz, "read_hz": self.read_hz, "lead_ms": self.lead_s * 1e3, "ff_ms2": self.ff_s2 * 1e6, "command_budget_hz": settings.FRAME_BUDGET_HZ, "motors": motors,
+                "move_rpm": self.move_rpm, "spin_rpm": self.spin_rpm, "spin_s": self.spin_s, "command_hz": self.command_hz, "read_hz": self.read_hz, "lead_ms": self.lead_s * 1e3, "ff_ms2": self.ff_s2 * 1e6, "command_budget_hz": settings.FRAME_BUDGET_HZ, "motors": motors,
                 "osc": self.osc.snapshot(), "group": self.group.snapshot(), "buses": self.buses, "lab": self.lab.snapshot(), "device": {"port": self.port, "error": self.br.error},
                 "log": self.log, "max_rpm": {MODES[m]: v for m, v in MODE_MAX_RPM.items()}}
 

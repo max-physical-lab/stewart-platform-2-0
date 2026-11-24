@@ -67,3 +67,19 @@ def settle_current(self, cid: int, s: Servo) -> int | None:
         except RuntimeError:
             self.say(f"ID{cid} reads {ma} mA and refused {WORK_MA} mA")
     return ma
+
+
+SPIN_ACC = 240  # F6 ramp: 1/[(256-acc)*50 us] RPM/s = 1250 RPM/s (servo42d-model §2)
+
+
+def spin(self, cid: int, s: Servo, direction: float | None, ticket) -> str:
+    """Constant speed: F6 at spin_rpm (motor shaft, direction > 0 = CW = angle up) for spin_s seconds; the drive times the stop itself."""
+    if not direction:
+        return "no direction"
+    if s.enabled() != 1:
+        return f"ID{cid} is released: Enable first"
+    rpm = self.spin_rpm if direction > 0 else -self.spin_rpm
+    if self.lab.dispatch(ticket, lambda: (s.speed(rpm, SPIN_ACC, run_s=self.spin_s), True)[1]) is None:
+        return "stopped"
+    self.synced[cid] = False
+    return f"ID{cid} spin {rpm} RPM motor ({abs(rpm) / self.ratio:.2f} RPM output) for {self.spin_s:g} s"

@@ -70,3 +70,17 @@ canvas { width:100%; height:135px; display:block; }
 .g-drives { display:flex; flex-wrap:wrap; gap:8px 16px; } .g-drives label { display:flex; gap:6px; align-items:center; color:var(--ink); }
 .table-wrap { overflow-x:auto; } .table-wrap table { border-collapse:collapse; width:100%; } .table-wrap th, .table-wrap td { padding:4px 8px; border-bottom:1px solid var(--line); text-align:right; white-space:nowrap; } .table-wrap th:first-child, .table-wrap td:first-child { text-align:left; }
 .g-drives label { white-space:nowrap; } .g-drives input { width:auto; }
+
+.modebar { grid-template-columns:auto minmax(0,1fr); align-items:center; gap:12px 24px; padding:12px 16px; }
+.seg { display:inline-flex; border:1px solid #bdbaba; border-radius:4px; overflow:hidden; }
+.seg button { border:0; border-radius:0; min-width:104px; } .seg button + button { border-left:1px solid #bdbaba; }
+.seg button[aria-checked="true"] { background:var(--ink); color:#fff; font-weight:700; }
+.speedbox { display:flex; align-items:center; gap:8px 14px; flex-wrap:wrap; min-width:0; } .speedbox > label { color:var(--dim); font-size:12px; }
+.speedbox input[type=range] { flex:1 1 180px; width:auto; min-width:120px; min-height:24px; padding:0; border:0; accent-color:var(--ink); }
+.speedbox .field { width:108px; } label.inline { display:flex; align-items:center; gap:8px; color:var(--dim); font-size:12px; } label.inline .field { width:84px; }
+#motors[data-mode="position"] .m-spin, #motors[data-mode="spin"] .m-pos { display:none; }
+.m-pos, .m-spin { display:grid; gap:8px; } .spin { grid-template-columns:1fr 1fr; } .spin button { min-height:46px; font-size:15px; }
+.hint:empty { display:none; } .spin-hint { text-align:center; }
+.top { justify-content:flex-start; } details.adv summary { color:var(--dim); font-size:12px; } details.adv .cur { grid-template-columns:1fr auto; margin-top:8px; }
+@media (max-width:680px) { .modebar { grid-template-columns:1fr; } }
+[hidden] { display:none !important; }

@@ -16,7 +16,17 @@
   <div class="bar"><span id="msg" role="status" aria-live="polite"></span></div>
   <div class="bar device-bar"><span id="device-status" class="dim">連線中…</span><span id="bus-bar" class="dim"></span><button id="reconnect">重新連線</button><button id="clear-fault" hidden>清除故障</button></div>
   <h2 class="section-label">馬達操作</h2>
-  <div id="motors"></div>
+  <section class="card modebar">
+    <div class="seg" role="radiogroup" aria-label="運動模式"><button type="button" role="radio" data-mode="position">位置模式</button><button type="button" role="radio" data-mode="spin">等速模式</button></div>
+    <div class="speedbox">
+      <label for="speed-num" id="speed-label"></label>
+      <input id="speed-range" type="range" min="0" max="1000" step="1" aria-label="速度">
+      <span class="field"><input id="speed-num" type="text" inputmode="decimal" autocomplete="off"><small id="speed-unit"></small></span>
+      <span id="speed-note" class="dim"></span>
+      <label id="spin-time" class="inline" hidden>持續 <span class="field"><input id="spin-s" type="text" inputmode="decimal" autocomplete="off"><small>s</small></span></label>
+    </div>
+  </section>
+  <div id="motors" data-mode="position"></div>
   <h2 class="section-label">連續運動</h2>
   <section class="card command-settings">
     <div><b>連續控制設定</b><p class="dim">連續運動共用；不影響單次點動。命令與位置讀取共用驅動器通訊容量。</p></div>
@@ -70,22 +80,29 @@ function build(id, cur) {
   const el = document.createElement('section');
   el.className = 'card';
   el.innerHTML = `
-    <div class="top"><b>ID ${id}</b><span class="on en-on" hidden>enabled</span><span class="off en-off" hidden>released</span><span class="dim mode"></span><span class="warn sync" hidden title="Next move will first wait for standstill and re-sync the drive's coordinate frames">unsynced</span></div><div class="dim freshness"></div>
+    <div class="top"><b>ID ${id}</b><span class="on en-on" hidden>enabled</span><span class="off en-off" hidden>released</span><span class="warn sync" hidden title="Next move will first wait for standstill and re-sync the drive's coordinate frames">unsynced</span><span class="dim mode"></span></div>
     <div class="deg"><span class="v">—</span><small>°</small></div>
-    <form class="row go" autocomplete="off"><input class="t" name="t" type="text" placeholder="target °, e.g. -45.5" aria-label="target angle"><button class="pri" type="submit">Go to °</button></form><div class="dim hint"></div>
-    <div class="row jog">${JOGS.map((d) => `<button data-j="${d}">${d > 0 ? '+' : ''}${d}</button>`).join('')}</div>
+    <div class="m-pos">
+      <form class="row go" autocomplete="off"><input class="t" name="t" type="text" placeholder="target °, e.g. -45.5" aria-label="target angle"><button class="pri" type="submit">Go to °</button></form><div class="dim hint"></div>
+      <div class="row jog">${JOGS.map((d) => `<button data-j="${d}">${d > 0 ? '+' : ''}${d}</button>`).join('')}</div>
+    </div>
+    <div class="m-spin">
+      <div class="row spin"><button class="pri" data-spin="-1">◀ 反轉</button><button class="pri" data-spin="1">正轉 ▶</button></div><div class="dim spin-hint"></div>
+    </div>
     <div class="row ctl"><button data-op="zero">Zero here</button><button data-op="enable">Enable</button><button data-op="release">Release</button><button class="stop" data-op="stop">Stop</button></div>
-    <form class="row cur" autocomplete="off"><span class="dim">current</span><input class="ma" name="ma" type="text" value="${cur ?? ''}" placeholder="mA" aria-label="current mA"><button type="submit">Set mA</button></form>`;
+    <details class="adv"><summary>電流</summary><form class="row cur" autocomplete="off"><input class="ma" name="ma" type="text" value="${cur ?? ''}" placeholder="mA" aria-label="current mA"><button type="submit">Set mA</button></form></details>
+    <div class="dim freshness"></div>`;
   const q = (s) => el.querySelector(s);
   // plain forms: Enter / the button submit natively; no key handlers, no focus tricks on the fields
-  const hint = () => { const n = num(q('.t')); q('.hint').textContent = Number.isFinite(n) ? `will go to ${n.toFixed(2)}°` : 'not a number'; };
+  const hint = () => { const n = num(q('.t')); q('.hint').textContent = q('.t').value.trim() === '' ? '' : Number.isFinite(n) ? `will go to ${n.toFixed(2)}°` : 'not a number'; };
   q('.t').addEventListener('input', hint);
   q('.go').onsubmit = (e) => { e.preventDefault(); const n = num(q('.t')); if (Number.isFinite(n)) post({ id, op: 'goto', arg: n / axisScale() }); else say('target is not a number', true); };
   el.querySelectorAll('[data-j]').forEach((b) => (b.onclick = () => post({ id, op: 'jog', arg: +b.dataset.j / axisScale() })));
+  el.querySelectorAll('[data-spin]').forEach((b) => (b.onclick = () => post({ id, op: 'spin', arg: +b.dataset.spin })));
   el.querySelectorAll('[data-op]').forEach((b) => (b.onclick = () => post({ id, op: b.dataset.op })));
   q('.cur').onsubmit = (e) => { e.preventDefault(); const n = num(q('.ma')); if (Number.isFinite(n)) post({ id, op: 'current', arg: n }); else say('current is not a number', true); };
   $('motors').append(el);
-  return { el, v: q('.v'), on: q('.en-on'), off: q('.en-off'), mode: q('.mode'), sync: q('.sync'), freshness: q('.freshness') };
+  return { el, v: q('.v'), on: q('.en-on'), off: q('.en-off'), mode: q('.mode'), sync: q('.sync'), freshness: q('.freshness'), spinHint: q('.spin-hint') };
 }
 
 function render(s) {
@@ -102,13 +119,50 @@ function render(s) {
     set(c.v, m.deg == null ? 'no reply' : (m.deg * axisScale()).toFixed(2));
     c.on.hidden = m.enabled !== 1;
     c.off.hidden = m.enabled !== 0;
-    set(c.mode, [m.mode, m.ma != null ? m.ma + ' mA' : '', m.max_rpm != null ? `模式參考 ${m.max_rpm} RPM` : ''].filter(Boolean).join(' · '));
+    set(c.mode, [m.mode, m.ma != null ? m.ma + ' mA' : ''].filter(Boolean).join(' · '));
+    c.mode.title = m.max_rpm != null ? `模式參考 ${m.max_rpm} RPM` : '';
     c.sync.hidden = !!m.synced;
     const origin = m.zero_source === 'operator_current_position' ? '手動歸零' : '掃描時位置歸零';
-    set(c.freshness, `${origin}（僅本次連線） · ${m.age_s == null ? '沒有位置讀數' : `讀數 ${m.age_s.toFixed(1)} 秒前`}`);
+    set(c.freshness, `${origin} · ${m.age_s == null ? '沒有位置讀數' : `讀數 ${m.age_s.toFixed(1)} 秒前`}`);
+    c.freshness.title = '歸零只在本次連線有效';
+    set(c.spinHint, `${fmtSpeed(s.spin_rpm)} · ${s.spin_s} s 後自動停止`);
     c.el.querySelectorAll('button').forEach((b) => { if (!b.classList.contains('stop')) b.disabled = !m.ok || (s.lab && s.lab.state !== 'idle'); });
   }
 }
+
+// ---- modes and the shared speed (position: the F5 speed of every move; spin: the F6 speed of every run)
+let mode = (() => { try { return localStorage.getItem('motor-mode') === 'spin' ? 'spin' : 'position'; } catch { return 'position'; } })();
+const RPM_MAX = 3000, SPEED_KEY = { position: 'move_rpm', spin: 'spin_rpm' };
+const dispRpm = (motor) => motor / ratio * axisScale();                 // shown in the page's axis unit
+const motorRpm = (disp) => disp * ratio / axisScale();
+const fmtSpeed = (motor) => { const d = dispRpm(motor); return `${d >= 100 ? d.toFixed(0) : d >= 10 ? d.toFixed(1) : d.toFixed(2)} RPM（${$('axis-unit').value === 'motor' ? '馬達軸' : '輸出軸'}）`; };
+const toPos = (rpm) => (1000 * Math.log(rpm)) / Math.log(RPM_MAX), toRpm = (pos) => Math.max(1, Math.round(Math.exp((pos / 1000) * Math.log(RPM_MAX))));
+let speedState = { move_rpm: RPM_MAX, spin_rpm: 60, spin_s: 10 };
+function setMode(m) {
+  mode = m;
+  try { localStorage.setItem('motor-mode', m); } catch {}
+  $('motors').dataset.mode = m;
+  document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.mode === m)));
+  $('spin-time').hidden = m !== 'spin';
+  set($('speed-label'), m === 'spin' ? '轉速' : '移動速度');
+  renderSpeed(true);
+}
+function renderSpeed(force) {
+  const rpm = speedState[SPEED_KEY[mode]], shown = dispRpm(rpm);
+  if (force || document.activeElement !== $('speed-range')) $('speed-range').value = Math.round(toPos(rpm));
+  if (force || document.activeElement !== $('speed-num')) $('speed-num').value = shown >= 100 ? shown.toFixed(0) : shown.toFixed(2);
+  if (force || document.activeElement !== $('spin-s')) $('spin-s').value = speedState.spin_s;
+  set($('speed-unit'), 'RPM');
+  set($('speed-note'), `${$('axis-unit').value === 'motor' ? '馬達軸' : `輸出軸（馬達軸 ${rpm} RPM）`} · ${(shown * 6).toFixed(1)} °/s`);
+}
+const commitSpeed = (motor) => post({ op: SPEED_KEY[mode], arg: Math.min(Math.max(motor, 1), RPM_MAX) });
+$('speed-range').oninput = () => { const r = toRpm(+$('speed-range').value); $('speed-num').value = dispRpm(r).toFixed(dispRpm(r) >= 100 ? 0 : 2); };
+$('speed-range').onchange = () => commitSpeed(toRpm(+$('speed-range').value));
+$('speed-num').onchange = () => { const n = num($('speed-num')); if (Number.isFinite(n) && n > 0) commitSpeed(motorRpm(n)); else say('speed is not a number', true); renderSpeed(true); };
+$('spin-s').onchange = () => { const n = num($('spin-s')); if (Number.isFinite(n) && n > 0) post({ op: 'spin_s', arg: n }); else say('run time is not a number', true); };
+document.querySelectorAll('.seg button').forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
+$('axis-unit').addEventListener('change', () => renderSpeed(true));
+setMode(mode);
 
 $('stopall').onclick = () => post({ op: 'stop_all' });
 $('scan').onclick = () => post({ op: 'scan' });
@@ -120,6 +174,8 @@ poll((s) => {
     set($('device-status'), `${s.device?.port || '無裝置'} · ${s.lab.state}` + (s.lab.reason ? ` · ${s.lab.reason}` : ''));
     $('clear-fault').hidden = s.lab.state !== 'fault' || !!s.device?.error;
   }
+  speedState = { move_rpm: s.move_rpm ?? RPM_MAX, spin_rpm: s.spin_rpm ?? 60, spin_s: s.spin_s ?? 10 };
+  renderSpeed(false);
   render(s);
   renderOscillation(s);
   renderGroup(s);

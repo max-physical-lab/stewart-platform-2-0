@@ -174,11 +174,11 @@ class Servo:
         time.sleep(0.05)
 
     # ---------- motion（no-ack，送出即返回；板上時間戳在 Capture.sends）----------
-    def speed(self, rpm: int, acc: int, label: str = "F6"):
-        """rpm > 0 = CW = axis 增加。"""
+    def speed(self, rpm: int, acc: int, label: str = "F6", run_s: float | None = None):
+        """rpm > 0 = CW = axis 增加。run_s：驅動器自己計時停（DLC 8，單位 10 ms，含加減速的總時間）——頁面或主機消失也不會一直轉。"""
         d = 0x80 if rpm > 0 else 0x00
         v = min(abs(rpm), 3000)
-        self.send(0xF6, d | (v >> 8), v & 0xFF, acc, label=label)
+        self.send(0xF6, d | (v >> 8), v & 0xFF, acc, *([] if run_s is None else i24(round(run_s * 100))), label=label)
 
     def speed_stop(self, acc: int = 240):
         self.send(0xF6, 0, 0, acc, label="F6stop")

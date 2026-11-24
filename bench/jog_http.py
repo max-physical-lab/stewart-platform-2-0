@@ -94,6 +94,8 @@ def handler(rig):
                 msg = rig.set_lead_ms(req.get("arg"))
             elif op == "ff_ms2":
                 msg = settings.apply(rig, "ff_ms2", req.get("arg"))
+            elif op in ("move_rpm", "spin_rpm", "spin_s"):
+                msg = settings.set_speed(rig, op, req.get("arg"))
             elif op == "group_start":
                 msg = rig.group.start(req.get("ids", []), req)
             elif op == "group_stop":
