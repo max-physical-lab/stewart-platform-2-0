@@ -26,11 +26,11 @@ static void span(fw_bus *b, double a, double e) { /* host/fwkernel.py _span: the
  * predicted here; the port's TX-complete report (fw_tx_done) corrects `free` when it is the last queued */
 bool fw_tx(fw_t *f, int leg, const fw_frame *fr) {
     fw_bus *b = &f->bus[fw_bus_of(f, leg)];
-    double start = f->now > b->free ? f->now : b->free;
-    double dt = FW_FT(fr->dlc);
+    double start = fw_gt(f->now, b->free) ? f->now : b->free;
+    double dt = FW_FTV(fr->dlc);
     b->free = start + dt;
     span(b, b->free - dt, b->free);
-    if (f->now < b->quiet_until) return false; /* bus recovering from bus-off: nothing goes out (fw_buserr.c) */
+    if (fw_lt(f->now, b->quiet_until)) return false; /* bus recovering from bus-off: nothing goes out (fw_buserr.c) */
     if (!f->port.can_tx(f->port.ctx, fw_bus_of(f, leg), fr)) { /* the port's FIFO is full: the frame is not on the wire */
         f->tx_refused++;
         return false;
@@ -107,7 +107,7 @@ void fw_stream(fw_t *f, int leg, double mid) {
 void fw_reply_tick(fw_t *f, int i, double tr, int nbytes, bool current) {
     fw_bus *b = &f->bus[fw_bus_of(f, i)];
     fw_leg *l = &f->leg[i];
-    double start = tr - FW_FT(nbytes), lo = start;
+    double start = tr - FW_FTV(nbytes), lo = start;
     bool found = true;
     while (found) { /* the bus busy back to there without a break */
         found = false;
@@ -160,7 +160,7 @@ double fw_acquiring(const fw_t *f, int bus) {
 double fw_send_wake(const fw_t *f) {
     double w = f->tim_next;
     for (int i = 0; i < FW_N; i++)
-        if (f->leg[i].send_at < w) w = f->leg[i].send_at;
+        if (fw_lt(f->leg[i].send_at, w)) w = f->leg[i].send_at;
     for (int k = 0; k < FW_NB; k++) {
         double a;
         if (f->bus[k].nheld && (a = fw_acquiring(f, k)) < INFINITY && a < w) w = a;
@@ -189,7 +189,7 @@ static void lock(fw_t *f, double t) {
                 bool in = false;
                 for (int k = 0; k < b->nheld; k++) in = in || b->held[k] == i;
                 if (!in) b->held[b->nheld++] = i;
-            } else {
+            } else if (f->tim_k % FW_UNLOCKED_EVERY == i % FW_UNLOCKED_EVERY) { /* an unlocked drive's timer F5 only every FW_UNLOCKED_EVERY-th tick, staggered by leg */
                 fw_stream(f, i, t + (FW_F5_TX + FW_DRIVE_TICK / 2) + FW_HOLD_TIMER);
             }
         }
@@ -225,7 +225,7 @@ void fw_sends(fw_t *f, double t) {
             }
         }
         bool due = false;
-        for (int j = 0; j < b->nlegs; j++) due = due || f->leg[b->legs[j]].send_at <= t;
+        for (int j = 0; j < b->nlegs; j++) due = due || fw_le(f->leg[b->legs[j]].send_at, t);
         if (due) fw_dispatch(f, k, t);
     }
 }

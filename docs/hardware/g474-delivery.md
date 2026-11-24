@@ -21,6 +21,7 @@
 桌上實況是**兩條匯流排各三顆**（核心 bus 0 = FDCAN2 = ID1–3 = 腿 0–2，bus 1 = FDCAN1 = ID4–6 = 腿 3–5；[controller-g474](controller-g474.md) §0），使用者不重接。本檔下文（§3–§6）的「5 tick 送 4」與「兩顆錯開讀取」寫的是每條兩顆的設計，數字（§6 的表）也是那個拓撲量的，保留作歷史；**現行韌體與模型把循環泛化成 `PATTERN` 個 tick 前 `F5N` 個送 F5、其餘是空檔**（`host/fwsend.py`、`firmware/g474/core/fw_cfg.h`，兩邊必須同值）。
 
 - **泛化**：F5 在位置 k < F5N，其餘 k 是空檔；F5 的保持 = 到下一個 F5 的 tick 數（k+1 < F5N 時 1，否則 PATTERN − k）；讀取每 `read_gaps` 個空檔一次（`read_gaps` = round((PATTERN − F5N)/(READ_HZ·PATTERN·DRIVE_TICK))）；同匯流排的**每一顆**都與其他顆錯開 STAGGER = 2.5 tick（`_partner_read`、`_yields` 對全部同匯流排的顆檢查）；EDF 派送、回覆窗淨空對全部同匯流排的顆。擷取（§4.4）的「夥伴空檔」＝同匯流排任一顆鎖定者的空檔（三顆時匯流排不再保證安靜：回覆若等過別的幀就是「相接」樣本，不更新擬合，多等幾個樣本即可）。
+- **未鎖定的驅動器**（還沒有新鮮的 tick）：F5 計時器每 tick 一個 F5 會到每顆 800 Hz 且沒對齊驅動器自己的 tick，bench 上驅動器因此卡死（見 controller-g474 §8）；改為每 `UNLOCKED_EVERY`（3）個計時器 tick 才一個、依腿序錯開（約 267 Hz）。C 與 Python 相同（`FW_UNLOCKED_EVERY`）。
 - **起始位置 `_start_k`**（`F5N·2 ≤ PATTERN` 的稀疏 pattern）：一顆鎖定時，從 PATTERN 個起點中選使它的 F5 離同匯流排已鎖定各顆的 F5（對 PATTERN·P 取圓周距離）最遠者，同分取最小 k；密 pattern（5/4、8/7）一律 0。C 與 Python 逐位元相同（`fw_start_k`／`Send._start_k`）。
 - **評估**（模型，`host.delivery.ripple`，2 seed × 3 計時器相位；匯流排負載 = 三顆的 `bus.bits`/時間）：
 

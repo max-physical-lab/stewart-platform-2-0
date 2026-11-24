@@ -96,7 +96,7 @@ static void a_failed_boot_leg_reboots_while_the_others_are_held(void) {
     CHECK(fw_reboot(&w.f, w.now, 5)); /* leg 5 only: state stays fault, leg 0 stays held */
     ud_run(&w, &b, w.now + 0.3);
     CHECK(w.f.booted_mask == 63 && (w.f.qok_mask >> 5 & 1) && w.f.state == FW_FAULT);
-    CHECK(frames_to(at, 0, MOVING) == 0 && count_from(at, 0, 0xF5) > 100 && w.f.leg[0].drive == DV_ON); /* still held by the slow F5 */
+    CHECK(frames_to(at, 0, MOVING) == 0 && count_from(at, 0, 0xF5) > 50 && w.f.leg[0].drive == DV_ON); /* still held by the slow F5 (every FW_UNLOCKED_EVERY-th tick: ~80 in 0.3 s) */
     for (int o = 1; o < 5; o++) CHECK(frames_to(at, o, MOVING) == 0);
 }
 

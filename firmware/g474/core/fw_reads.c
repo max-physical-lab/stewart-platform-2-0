@@ -26,6 +26,8 @@ static bool is_read(int kind) { return kind != RQ_NONE && kind != RQ_STALL_WR &&
 bool fw_request_frame(fw_t *f, int i, int kind, const fw_frame *fr, uint8_t code, uint8_t dlc) {
     fw_leg *l = &f->leg[i];
     if (!isnan(l->asked)) return false;
+    int64_t asks = l->asks, ep = l->req_ep, k = l->req_k, kind0 = l->req_kind, code0 = l->req_code, dlc0 = l->req_dlc;
+    uint32_t refused = f->tx_refused;
     l->asks++;
     l->asked = f->now;
     l->req_ep = l->epoch;
@@ -34,6 +36,12 @@ bool fw_request_frame(fw_t *f, int i, int kind, const fw_frame *fr, uint8_t code
     l->req_code = code;
     l->req_dlc = dlc;
     fw_tx(f, i, fr);
+    if (f->tx_refused != refused) { /* the port's FIFO was full: the request is not on the wire, so no reply is due (else 3 of them lost = a "no reply" fault); asked again at its next slot */
+        l->asks = asks;
+        l->asked = NAN;
+        l->req_ep = ep; l->req_k = k; l->req_kind = kind0; l->req_code = code0; l->req_dlc = dlc0;
+        return false;
+    }
     return true;
 }
 
@@ -165,7 +173,7 @@ double fw_amin(const fw_t *f) {
     double a = NAN;
     for (int i = 0; i < FW_N; i++) {
         double x = f->leg[i].asked;
-        if (x == x && (a != a || x < a)) a = x;
+        if (!isnan(x) && (isnan(a) || fw_lt(x, a))) a = x;
     }
     return a;
 }

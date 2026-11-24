@@ -137,7 +137,7 @@ void fw_dispatch(fw_t *f, int bus, double t) {
         int j = -1;
         for (int k = 0; k < b->nlegs; k++) {
             int c = b->legs[k];
-            if (f->leg[c].send_at <= t && (j < 0 || f->leg[c].slot_t < f->leg[j].slot_t)) j = c;
+            if (fw_le(f->leg[c].send_at, t) && (j < 0 || fw_lt(f->leg[c].slot_t, f->leg[j].slot_t))) j = c;
         }
         if (j < 0) return;
         double wire = wire_of(f, j), dead = f->leg[j].slot_t - FW_LATE_GUARD;

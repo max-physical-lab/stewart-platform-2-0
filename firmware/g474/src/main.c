@@ -62,7 +62,11 @@ void hal_tick_event(void) {
 
 /* a frame's end: its SOF (the FDCAN timestamp) plus its exact length on the wire, never in the future */
 static double frame_end(uint64_t ref, uint16_t ts16, uint16_t id, uint8_t dlc, const uint8_t *d) {
-    double end = hal_ts_to_s(ts16, ref) + (double)fw_can_bits(id, dlc, d) / CAN_BITRATE;
+    static double bit_s[256]; /* n bits / CAN_BITRATE, each divided once (a soft-double divide is 650 cycles) */
+    unsigned nb = fw_can_bits(id, dlc, d);
+    if (nb >= 256U) nb = 255U; /* (no frame is that long) */
+    if (bit_s[nb] == 0.0) bit_s[nb] = (double)nb / CAN_BITRATE;
+    double end = hal_ts_to_s(ts16, ref) + bit_s[nb];
     double now = (double)ref * (1.0 / (double)BOARD_TICK_HZ);
     return end < now ? end : now;
 }

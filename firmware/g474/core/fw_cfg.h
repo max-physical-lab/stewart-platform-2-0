@@ -9,6 +9,29 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
+
+/* isfinite/isnan on the exponent bits: on the G474 (no double FPU) the libm macros are two soft-double compares each, hundreds of cycles, and the
+ * scheduler tests them dozens of times an event. Same truth value for every double (NaN, infinities, finite). */
+static inline uint64_t fw_dbits(double x) {
+    uint64_t u;
+    memcpy(&u, &x, sizeof u);
+    return u;
+}
+#undef isfinite
+#undef isnan
+#define isfinite(x) (((fw_dbits(x) >> 52) & 0x7FFU) != 0x7FFU)
+#define isnan(x) ((fw_dbits(x) << 1) > 0xFFE0000000000000ULL)
+/* IEEE ordering on the integer bits (a few cycles against a soft-double compare's tens): the same answers as <, <=, > and >=, NaN included (false), -0 == +0 */
+static inline int64_t fw_ord(double x) {
+    uint64_t b = fw_dbits(x);
+    return (int64_t)((b >> 63) ? 0x8000000000000000ULL - b : b);
+}
+#define FW_UNORD(a, b) (isnan(a) || isnan(b))
+#define fw_lt(a, b) (!FW_UNORD(a, b) && fw_ord(a) < fw_ord(b))
+#define fw_le(a, b) (!FW_UNORD(a, b) && fw_ord(a) <= fw_ord(b))
+#define fw_gt(a, b) (!FW_UNORD(a, b) && fw_ord(a) > fw_ord(b))
+#define fw_ge(a, b) (!FW_UNORD(a, b) && fw_ord(a) >= fw_ord(b))
 
 #define FW_N 6  /* drives (legs) */
 #define FW_NB 2      /* CAN buses: legs {0,1,2} {3,4,5} (balance/can.py BUSES) */
@@ -16,6 +39,9 @@
 
 /* balance/can.py frame_time: a classic frame of n data bytes, 500 kbit/s, 10 % stuffing */
 #define FW_FT(n) ((double)(47 + 8 * (n)) * 1.1 / 500e3)
+/* FW_FT for the lengths 0..8 as compile-time constants: the same doubles, without the divide at run time */
+static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(4), FW_FT(5), FW_FT(6), FW_FT(7), FW_FT(8)};
+#define FW_FTV(n) (fw_ft_t[(unsigned)(n) > 8U ? 8U : (unsigned)(n)])
 #define FW_ASK_TX FW_FT(2)
 #define FW_F5_TX FW_FT(8)
 
@@ -27,6 +53,7 @@
 #define FW_ACQUIRE (FW_ASK_TX + FW_DRIVE_TICK * 1.01 + FW_REPLY_C + FW_F5_TX + 50e-6)
 #define FW_HOLD_TIMER (FW_TICK / 2)
 #define FW_WIRES 12                   /* frames of a bus remembered (spans) */
+#define FW_UNLOCKED_EVERY 3 /* host/fwsend.py UNLOCKED_EVERY: a drive not locked to its tick gets a timer F5 every this many ticks (bench 2026-11-24: 800 Hz of F5 off the drive's tick hangs the drive until a 24 V cycle) */
 #define FW_PATTERN 3                  /* drive ticks per pattern (host/fwsend.py PATTERN) */
 #define FW_F5N 1                      /* of them with an F5, the first ones: the rest are gaps (F5N) */
 /* host/fwslots.py */

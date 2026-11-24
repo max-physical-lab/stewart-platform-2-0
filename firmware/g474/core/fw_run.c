@@ -69,7 +69,7 @@ void fw_run(fw_t *f, double t) {
     if (!f->boot_sent && f->cal_valid) fw_boot_start(f);
     unsigned late = 0, out = 0;
     for (int i = 0; i < FW_N; i++)
-        if (t - f->leg[i].asked > FW_NO_REPLY) late |= 1u << i; /* (NaN: none out) */
+        if (!isnan(f->leg[i].asked) && t - f->leg[i].asked > FW_NO_REPLY) late |= 1u << i; /* (NaN: none out) */
     for (int i = 0; i < FW_N; i++) { /* given up on (C2): left alone a moment, asked again; MISSES in a row fault */
         if (!(late >> i & 1)) continue;
         fw_leg *l = &f->leg[i];
@@ -115,11 +115,11 @@ double fw_next_wake(const fw_t *f) {
     double w = fw_send_wake(f);
     if (f->ndue)
         for (int k = 0; k < f->ndue; k++)
-            if (f->due[k].t < w) w = f->due[k].t;
-    if (f->state == FW_ON && f->usb_t + FW_USB_FAULT < w) w = f->usb_t + FW_USB_FAULT;
-    if (f->nctl && f->now + FW_TICK < w) w = f->now + FW_TICK; /* a control frame waiting for its bus: asked again next tick */
+            if (fw_lt(f->due[k].t, w)) w = f->due[k].t;
+    if (f->state == FW_ON && fw_lt(f->usb_t + FW_USB_FAULT, w)) w = f->usb_t + FW_USB_FAULT;
+    if (f->nctl && fw_lt(f->now + FW_TICK, w)) w = f->now + FW_TICK; /* a control frame waiting for its bus: asked again next tick */
     double a = fw_amin(f);
-    if (!isnan(a) && a + FW_NO_REPLY < w) w = a + FW_NO_REPLY;
+    if (!isnan(a) && fw_lt(a + FW_NO_REPLY, w)) w = a + FW_NO_REPLY;
     if (!f->boot_sent && f->cal_valid) w = f->now;
     return w;
 }

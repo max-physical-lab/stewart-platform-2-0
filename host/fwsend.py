@@ -55,6 +55,7 @@ QUANTS = (None, "round", "shape")  # the F5 target as sent: floats (the sim's ol
 QUANT = "round"  # the G474's (spec §4.3, B9): host/delivery_study.py quant — the same as floats but creep (+12 % ripple);
 #   shaped toggles a count at a held target (257 Hz, audible)
 PATTERN = 3  # drive ticks per pattern (default): the bench's 2 buses x 3 drives (g474-delivery §0)
+UNLOCKED_EVERY = 3  # a drive not locked to its tick gets the F5 timer's frame only every this many ticks, staggered by leg: 800 Hz of F5 off the drive's tick hung the bench's drives (until a 24 V cycle); 267 Hz holds (firmware/g474/core/fw_cfg.h)
 F5N = 1  # of them with an F5 (the first F5N), the rest gaps
 LAG = 2.5e-3  # s from the host time of a target to the middle of the hold it acts in (G474 clock)
 ASK_TX = frame_time(2)
@@ -278,5 +279,5 @@ class Send(Slots, Kernel):
                 if t < self._acquiring(b):  # a reply that gives a tick is due: after it
                     if i not in self.held[b]:
                         self.held[b].append(i)
-                else:
+                elif self.delivery != "locked" or self.tim_k % UNLOCKED_EVERY == i % UNLOCKED_EVERY:
                     self._stream(i, local + (F5_TX + DRIVE_TICK / 2) * self.g + HOLD_TIMER)

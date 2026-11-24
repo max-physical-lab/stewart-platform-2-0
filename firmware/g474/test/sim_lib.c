@@ -115,7 +115,12 @@ double sl_tick_get(fw_tick *t, int what) {
 int sl_tick_fresh(fw_tick *t, double local) { return fw_tick_fresh(t, local); }
 int64_t sl_tick_index(fw_tick *t, double local) { return fw_tick_index(t, local); }
 double sl_tick_time(fw_tick *t, int64_t k) { return fw_tick_time(t, k); }
-void sl_tick_samples(fw_tick *t, double *n, double *x) { memcpy(n, t->n, sizeof t->n); memcpy(x, t->x, sizeof t->x); }
+void sl_tick_samples(fw_tick *t, double *n, double *x) { /* oldest first: the window is a ring from `head` */
+    for (int j = 0; j < t->len; j++) {
+        n[j] = t->n[(t->head + j) % FW_WINDOW];
+        x[j] = t->x[(t->head + j) % FW_WINDOW];
+    }
+}
 
 /* ---- the frames ---- */
 int sl_f5(int id, int rpm, int acc, int counts, uint8_t *out) {
