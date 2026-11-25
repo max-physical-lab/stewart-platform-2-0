@@ -109,22 +109,10 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 /* host/fwboot.py, in the drive's own register units (servo42d-model §6: 0x9D errors 36000 = 360 deg,
  * time 20.2 ms a unit; 129 deg = 12900, 0.202 s = 10; 0x98 in ms, the drive stops 302.6 ms after) */
 #define FW_STALL_ERR 12900
-#ifndef FW_ENABLE_STAGGER
-#define FW_ENABLE_STAGGER 0.0 /* s: Enable sends F3 1 to leg i at i * this (0: all together); bench env drg_st10_stagger tests the silent F5 hang against a supply that takes six drives' hold current at once */
-#endif
-#ifndef FW_ZERO_SETTLE
-#define FW_ZERO_SETTLE 0.0 /* s: no frame to a drive this long after its 0x92 reply (bench env drg_st10_zset tests the silent F5 hang against it) */
-#endif
-#ifndef FW_F5_RPM
-#define FW_F5_RPM 3000 /* the F5 speed field (bench envs override it) */
-#endif
-#ifndef FW_STALL_ON
-#define FW_STALL_ON 1 /* the drive's own stall guard (0x9D): the bench env drg_st10_nostall turns it off, to see whether the silent F5 hang (fw_reads.c follow_check) is the guard's */
-#endif
+#define FW_F5_RPM 3000 /* the F5 speed field (the bench hunt for the silent F5 hang tried 2500: no change) */
+#define FW_STALL_ON 1 /* the drive's own stall guard (0x9D); off it hung as often (2/301 vs ~1/50, bench 2026-11-25: not the cause of the silent F5 hang) */
 #define FW_STALL_TIME 10
-#ifndef FW_SILENCE_MS
-#define FW_SILENCE_MS 300 /* 0x98 heartbeat ms (bench hang hunt arm: 0 = off) */
-#endif
+#define FW_SILENCE_MS 300 /* 0x98 heartbeat ms (off too it hung as often: bench arm nosup 4/208) */
 #ifndef FW_F5_ACC
 #define FW_F5_ACC 0 /* the F5 acc field: 0 = the reference jumps (bench hang hunt arm: 255 = the gentlest ramp) */
 #endif

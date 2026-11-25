@@ -195,7 +195,7 @@ void fw_can_rx(fw_t *f, double now, int leg, const uint8_t *d, uint8_t dlc, doub
         if (is_read_reply(&r)) fw_reply_tick(f, leg, t_end, r.dlc, false); /* given up on: its tick, not that request's slot */
         else {
             f->stray++;
-            if (r.code == l->reply_code) l->reply_due = r.code == 0x92 ? now + FW_ZERO_SETTLE : -INFINITY; /* the control frame's reply came (a 0x92's: the drive may still be writing its flash: nothing for FW_ZERO_SETTLE more) */
+            if (r.code == l->reply_code) l->reply_due = -INFINITY; /* the control frame's reply came */
         }
         return;
     }
