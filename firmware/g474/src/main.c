@@ -34,8 +34,12 @@ void hal_pump(void) {
     int s = g_app.core.state;
     if ((s == FW_FAULT && prev != FW_FAULT && prev != FW_BOOTING) || (prev == FW_ON && s != FW_ON)) hal_trace_freeze(); /* (a fault, or the end of an ON: the ring holds the run up to it) */
     prev = s;
-#ifdef HAL_TRACE_STALL /* HAL_TRACE_STALL: a leg whose position read is older than 28 ms while ON (the default rotation's longest healthy gap is ~25) freezes the ring too (the third drive's read stalls: the wire up to it stays) */
-    if (s == FW_ON)
+#ifdef HAL_TRACE_STALL /* HAL_TRACE_STALL: a leg whose position read is older than 28 ms (the default rotation's longest healthy gap is ~25) while ON for 2 s freezes the ring too (the third drive's read stalls: the wire up to it stays; the first seconds of an ON are slow by design) */
+    static double on_at;
+    static bool was_on;
+    if (s == FW_ON && !was_on) on_at = g_app.core.now;
+    was_on = s == FW_ON;
+    if (s == FW_ON && g_app.core.now > on_at + 2.0)
         for (int i = 0; i < FW_N; i++)
             if (g_app.core.leg[i].drive == DV_ON && g_app.core.now - g_app.core.leg[i].t_read > 0.028) hal_trace_freeze();
 #endif
