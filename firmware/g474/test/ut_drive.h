@@ -13,6 +13,7 @@ typedef struct {
     int len[256][3];         /* its length, 0: never written */
     int refuse;              /* a write of this code is answered with status 0 (0: none) */
     bool mute, enabled, tripped;
+    bool frozen;             /* an F5 does not move it (the silent hang of bench 2026-11-25: on, untripped, deaf to F5); else its position becomes the F5's at once */
     bool hold31;             /* 0x31 (position) requests are not answered: everything else is */
     int skip_f3_on;          /* this many F3 1 are lost before it takes one (a frame lost on a loaded bus) */
     int64_t pos, abs;        /* 0x31, 0x35 counts */
@@ -89,7 +90,10 @@ static inline void ud_serve(uw *w, ubus *b, const fw_frame *fr) {
         if (fr->d[1] && d->skip_f3_on > 0) d->skip_f3_on--;
         else d->enabled = fr->d[1] != 0;
         break;
-    case 0xF7: case 0x92: case 0x3D: case 0xF5: break;
+    case 0xF5:
+        if (!d->frozen) d->pos = (int32_t)(((uint32_t)fr->d[4] << 16 | (uint32_t)fr->d[5] << 8 | fr->d[6]) << 8) >> 8;
+        break;
+    case 0xF7: case 0x92: case 0x3D: break;
     default: break;
     }
 }

@@ -51,6 +51,7 @@ typedef struct {
     double reply_due;  /* until when the reply to a control frame (F3 F7 0x92 0x3D) may still be on its way; -inf none (hardened: fw_reply_hazard) */
     uint8_t reply_code; /* the code of that frame */
     double cmd;        /* the last crank angle a TARGET was admitted at (the slew limiter's base) */
+    double fz_t, fz_r, fz_lo, fz_hi; /* the follow check (fw_reads.c fw_follow_check): since fz_t the read has stayed within FW_FOLLOW_MOVE of fz_r (motor rad) while the F5s sent spanned fz_lo..fz_hi; NaN fz_t: no window */
     double slot_t, send_at, rw0, rw1, read_slot, read_at, acq_t;
     int slot_k;
     int64_t slot_i;    /* the tick index slot_t was taken at (fw_tick_index), valid while slot_ep == tick.epoch: the next slot is the next index, no division */

@@ -14,7 +14,7 @@ static ubus b;
 
 static void boot(void) {
     memset(&b, 0, sizeof b);
-    for (int i = 0; i < FW_N; i++) b.d[i].pos = 12345 + 100 * i;
+    for (int i = 0; i < FW_N; i++) b.d[i].pos = 12345 + 100 * i, b.d[i].frozen = true; /* (scripted: stays where it reads) */
     uw_init_cfg(&w, true);
     uw_identity_cal(&w);
     b.done = 0;
@@ -100,10 +100,52 @@ static void a_stale_speed_is_not_rest(void) {
     CHECK(strstr(w.f.fault, "legs [1]") == NULL); /* (no fault: one given-up request is not three) */
 }
 
+/* a drive on and untripped that stops following F5 (bench 2026-11-25) is a fault within the window; one that follows a sweep, and a
+ * frozen one under a constant command, are not */
+static void sweep(double q0, double q1, double seconds, int *k) { /* a ramp q0 -> q1 on every leg */
+    double end = w.now + seconds, t0 = w.now, qq[FW_N];
+    while (w.now < end && w.f.state == FW_ON) {
+        for (int i = 0; i < FW_N; i++) qq[i] = q0 + (q1 - q0) * (w.now - t0) / seconds;
+        fw_usb(&w.f, w.now, qq, 10.0 + (*k)++ * 1.25e-3, true);
+        ud_run(&w, &b, w.now + 1.25e-3);
+    }
+}
+
+static void on_and_streaming(int *k) {
+    boot();
+    CHECK(w.f.state == FW_OFF && fw_power(&w.f, w.now, FW_POWER_ENABLE));
+    ud_run(&w, &b, w.now + 0.08);
+    CHECK(w.f.state == FW_ON);
+    stream(0.0, 0.05, k);
+}
+
+static void a_drive_that_stops_following_f5_is_a_fault(void) {
+    int k = 0;
+    on_and_streaming(&k);
+    for (int i = 0; i < FW_N; i++) b.d[i].frozen = false;
+    sweep(0.0, 0.3, 1.0, &k);
+    CHECK(w.f.state == FW_ON); /* all follow: no fault */
+    b.d[2].frozen = true;
+    double t_hang = w.now;
+    sweep(0.3, 0.6, 1.0, &k);
+    CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, "leg 2: drive does not follow F5") != NULL);
+    CHECK(w.now - t_hang < 0.6); /* found within the window (0.3 s) and the 2 deg of travel, not after the sweep */
+}
+
+static void a_frozen_drive_under_a_constant_command_is_not_a_fault(void) {
+    int k = 0;
+    on_and_streaming(&k);
+    b.d[4].frozen = true;
+    stream(0.0, 1.0, &k);
+    CHECK(w.f.state == FW_ON);
+}
+
 #define RUN(f) do { f(); CHECK(w.n < UW_MAX); } while (0) /* (a full frame log would refuse the core's frames: the run would mean nothing) */
 
 void ut_silent(void) {
     RUN(a_silent_leg_keeps_its_command_the_others_hold_where_they_read);
     RUN(enable_waits_for_a_fresh_read_of_every_leg);
     RUN(a_stale_speed_is_not_rest);
+    RUN(a_drive_that_stops_following_f5_is_a_fault);
+    RUN(a_frozen_drive_under_a_constant_command_is_not_a_fault);
 }

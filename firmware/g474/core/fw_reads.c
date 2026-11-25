@@ -71,8 +71,35 @@ void fw_read(fw_t *f, unsigned which, int reg) {
     }
 }
 
+/* a drive that reports on and untripped yet no longer follows its F5s (it holds its last read for seconds; not a bus fault, F5s go out and
+ * nothing is lost) is found by the read alone: a window since the read last moved FW_FOLLOW_MOVE, with the F5s' travel in it */
+static void follow_check(fw_t *f, int i, double r, double t) {
+    fw_leg *l = &f->leg[i];
+    double k = f->cfg.ratio * (FW_TWO_PI / 360.0); /* crank deg to motor rad */
+    if (!f->cfg.hardened || f->state != FW_ON || l->drive != DV_ON || l->adopted || !isfinite(l->target)) {
+        l->fz_t = NAN;
+        return;
+    }
+    if (isnan(l->fz_t) || fabs(r - l->fz_r) > FW_FOLLOW_MOVE * k) { /* moved (or no window): a new one from here */
+        l->fz_t = t;
+        l->fz_r = r;
+        l->fz_lo = l->fz_hi = l->target;
+        return;
+    }
+    if (l->target < l->fz_lo) l->fz_lo = l->target;
+    if (l->target > l->fz_hi) l->fz_hi = l->target;
+    if (t - l->fz_t > FW_FOLLOW_WIN && l->fz_hi - l->fz_lo > FW_FOLLOW_SPAN * k) {
+        char s[96];
+        snprintf(s, sizeof s, "leg %d: drive does not follow F5 (read still for %.0f ms, target moved %.1f deg)", i, (t - l->fz_t) * 1e3,
+                 (l->fz_hi - l->fz_lo) / k);
+        l->fz_t = NAN;
+        fw_fail(f, s, false, false);
+    }
+}
+
 void fw_got_pos(fw_t *f, int i, double r, double t) {
     fw_leg *l = &f->leg[i];
+    follow_check(f, i, r, t);
     double q = (f->cfg.sign[i] * r) / f->cfg.ratio + l->c;
     if (t > l->t_read) l->qd = (q - l->q) / (t - l->t_read);
     l->t_read = t;
