@@ -2,7 +2,7 @@
 angles the host sent and the encoders read back.
 
 `excite` is the stream (pose about home): a multisine 2–79 Hz for the linear gains and delay, then big heave and roll
-squares at periods incommensurate with the 100 Hz reads (each step is seen at a new phase), which drive the drive to
+squares at periods incommensurate with the reads' rhythm (each step is seen at a new phase), which drive the drive to
 its speed and torque ceilings, then small squares that ring at the loop's own frequency (what puts kv in reach).
 `fit` runs the cascade (ident/cascade.py) over the sent targets from the first read and least-squares the end-to-end
 response of all six legs at once: kp, kv_eff = kv·J0/(J0 + Jr), the accelerating and braking ceilings' scales on the
@@ -31,7 +31,7 @@ T_MULTI, T_BIG, T_END = 7.0, 14.0, 19.0  # s: the multisine ends, the big square
 SINES = ((2.0, 3.0, 0.0, 0.0), (4.6, 0.0, 1.5, 0.0), (7.3, 0.0, 0.0, 1.2), (11.0, 0.0, 0.0, 0.8),
          (17.0, 0.4, 0.0, 0.0), (23.0, 0.0, 0.25, 0.0), (31.0, 0.0, 0.0, 0.2),
          (43.0, 0.1, 0.0, 0.0), (61.0, 0.0, 0.03, 0.0), (79.0, 0.0, 0.0, 0.02))  # Hz, heave mm, roll°, pitch°: past
-# the reads' 50 Hz Nyquist the model sees what aliases
+# the reads' Nyquist (half their rate: 59.4 Hz measured on the board's default rotation, ident/reads.py) the model sees what aliases
 BIG = (8.0, 3.0, 0.307, 0.431)  # heave mm, roll deg, their periods s
 SMALL = (0.5, 0.08, 0.263, 0.347)
 SKIP = 0.5  # s of the stream not fitted (the fade-in)
