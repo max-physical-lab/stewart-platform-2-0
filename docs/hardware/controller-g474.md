@@ -148,7 +148,7 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 | 工具 | 作用 |
 |---|---|
 | `bench.recover` | 韌體重燒或驅動器被接管後把六顆帶到已知狀態：Release 兩次、逐腿 `power reboot`、再以 5 °/s 走到 `--deg`（空載的曲柄會隨機漂，每次串流前要回同一位置） |
-| `bench.hang_hunt cycles\|long\|record` | 抓掛起：重複 Enable／串流／Release 並計看門狗 fault；`long` ＝每次 Enable 串流到 fault 或上限，量「每次 Enable」與「每分鐘」哪個才是風險單位；`record` ＝錄一段 100 s 的送出對讀回（npz＋JSON） |
+| `bench.hang_hunt cycles\|long\|record` | 抓掛起：重複 Enable／串流／Release 並計看門狗 fault；`long` ＝每次 Enable 串流到 fault 或上限，量「每次 Enable」與「每分鐘」哪個才是風險單位；`record` ＝錄一段 100 s 的送出對讀回（npz＋JSON；JSON 的 `t_read`／`read_deg` 是去重後的新讀值〔`Run.reads`，約 60 Hz／腿〕，不是每 tick 一點，`t_sent` 才是每 tick） |
 | 環境 `drg_st10_trace_f5`／`_ctl`（`HAL_TRACE_F5`／`HAL_TRACE_CTL`＋`HAL_TRACE_LIVE`） | 線上飛行記錄器只留 F5 或只留控制幀；`TRC!` 傾印（`hal_trace.c`） |
 
 **接管之後（`qok` 未滿的機器；`fw_stop`／`fw_reboot`，測試 `ut_stop.c`、`ut_reboot.c`、`test_g474c_safety.py`）**：
