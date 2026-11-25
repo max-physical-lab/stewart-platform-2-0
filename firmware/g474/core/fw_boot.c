@@ -199,14 +199,21 @@ void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
             snprintf(m, sizeof m, "leg %d: setting 0x%02X refused (status %d)", i, kind == RQ_STALL_WR ? 0x9D : 0x98, (int)r->val);
             fw_fail(f, m, false, false);
         }
-    } else if (kind == RQ_ORIGIN && l->diag35) { /* (not an origin: the drive's own angle as a crank angle, logged beside the read and the command; nothing is zeroed) */
+    } else if (kind == RQ_ORIGIN && l->diag == 1) { /* (a follow fault's diagnosis, not an origin: nothing is zeroed) the drive's own angle as a crank angle */
         double N = f->cfg.ratio, sg = f->cfg.sign[i];
         double a = (double)(((r->val % FW_ABS_AXIS) + FW_ABS_AXIS) % FW_ABS_AXIS) / (FW_ABS_AXIS / FW_TWO_PI);
-        double qa = pymod(sg * (a - f->abs_zero[i]), FW_TWO_PI) / N + f->turns[i] * (FW_TWO_PI / N); /* as origin() reads it (turns known) */
-        double qc = sg * l->target / N + l->c;                                                         /* the crank angle of the last command */
+        l->dg_q = (pymod(sg * (a - f->abs_zero[i]), FW_TWO_PI) / N + f->turns[i] * (FW_TWO_PI / N)) * (180.0 / M_PI);
+        l->diag = 2;
+    } else if (kind == RQ_ERR) { /* 0x39: the position error, 51200 per turn of the motor */
+        int32_t e = (int32_t)((uint32_t)r->body[0] << 24 | (uint32_t)r->body[1] << 16 | (uint32_t)r->body[2] << 8 | r->body[3]);
+        l->dg_e = (double)e / 51200.0 * 360.0 / f->cfg.ratio;
+        l->diag = 3;
+    } else if (kind == RQ_SPD) { /* 0x32: the speed, RPM of the motor */
+        int rpm = (int16_t)((uint16_t)r->body[0] << 8 | r->body[1]);
+        double qc = f->cfg.sign[i] * l->target / f->cfg.ratio + l->c;
         char m[120];
-        l->diag35 = false;
-        snprintf(m, sizeof m, "leg %d: 0x35 says crank %.2f deg, last read %.2f, last command %.2f", i, qa * (180.0 / M_PI), l->q * (180.0 / M_PI), qc * (180.0 / M_PI));
+        l->diag = 0;
+        snprintf(m, sizeof m, "leg %d: 0x35 crank %.2f deg, read %.2f, command %.2f, 0x39 error %.2f deg(crank), 0x32 %d rpm", i, l->dg_q, l->q * (180.0 / M_PI), qc * (180.0 / M_PI), l->dg_e, rpm);
         fw_say(f, m);
     } else if (kind == RQ_ORIGIN) {
         double a = (double)(((r->val % FW_ABS_AXIS) + FW_ABS_AXIS) % FW_ABS_AXIS) / (FW_ABS_AXIS / FW_TWO_PI);

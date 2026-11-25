@@ -8,14 +8,18 @@
 
 #include "fw_core.h"
 
+#ifdef FW_ROT_POS_ONLY /* bench hang hunt arm: only position reads between F5s */
+static const int ROTATION[6] = {RQ_POS, RQ_POS, RQ_POS, RQ_POS, RQ_POS, RQ_POS};
+#else
 static const int ROTATION[6] = {RQ_POS, RQ_POS, RQ_TRIP, RQ_POS, RQ_POS, RQ_EN};
+#endif
 
 static double rad_of(int64_t counts) { return (double)counts / (FW_ABS_AXIS / FW_TWO_PI); }
 
 /* the reply a request waits for: its code and length (0: any length) */
 static void expected(int kind, uint8_t *code, uint8_t *dlc) {
-    static const uint8_t C[] = {0, 0x31, 0x3A, 0x3E, 0x9D, 0x9D, 0x98, 0x35};
-    static const uint8_t L[] = {0, 8, 3, 3, 7, 3, 3, 8};
+    static const uint8_t C[] = {0, 0x31, 0x3A, 0x3E, 0x9D, 0x9D, 0x98, 0x35, 0x39, 0x32};
+    static const uint8_t L[] = {0, 8, 3, 3, 7, 3, 3, 8, 6, 4};
     *code = kind < RQ_CFG ? C[kind] : 0;
     *dlc = kind < RQ_CFG ? L[kind] : 0;
 }
@@ -65,7 +69,7 @@ void fw_read(fw_t *f, unsigned which, int reg) {
     for (int i = 0; i < FW_N; i++) {
         fw_leg *l = &f->leg[i];
         if (!(which >> i & 1) || !(f->now >= l->quiet)) continue;
-        int wanted = l->diag35 ? RQ_ORIGIN : l->want == WANT_EN ? RQ_EN : l->want == WANT_TRIP ? RQ_TRIP : 0;
+        int wanted = l->diag == 1 ? RQ_ORIGIN : l->diag == 2 ? RQ_ERR : l->diag == 3 ? RQ_SPD : l->want == WANT_EN ? RQ_EN : l->want == WANT_TRIP ? RQ_TRIP : 0;
         int r = reg >= 0 ? reg : wanted ? wanted : ROTATION[l->rot % 6];
         if (fw_request(f, i, r) && !(reg >= 0 || wanted)) l->rot = (l->rot + 1) % 6;
     }
@@ -93,7 +97,7 @@ static void follow_check(fw_t *f, int i, double r, double t) {
         snprintf(s, sizeof s, "leg %d: drive does not follow F5 (read still for %.0f ms, target moved %.1f deg)", i, (t - l->fz_t) * 1e3,
                  (l->fz_hi - l->fz_lo) / k);
         l->fz_t = NAN;
-        l->diag35 = true;
+        l->diag = 1;
         fw_fail(f, s, false, true); /* (held at the commands: a read that froze is not where the leg is, so the stale read is no hold point) */
     }
 }
@@ -168,7 +172,7 @@ bool fw_fresh(fw_t *f, unsigned legs) {
 
 static bool is_read_reply(const fw_reply *r) {
     return (r->code == 0x31 && r->dlc == 8) || (r->code == 0x35 && r->dlc == 8) || (r->code == 0x3A && r->dlc == 3) ||
-           (r->code == 0x3E && r->dlc == 3) || (r->code == 0x9D && r->dlc == 7);
+           (r->code == 0x3E && r->dlc == 3) || (r->code == 0x9D && r->dlc == 7) || (r->code == 0x39 && r->dlc == 6) || (r->code == 0x32 && r->dlc == 4);
 }
 
 /* a frame from drive `leg` in at t_end (its last bit): the answer to the request out, a late one's
@@ -187,7 +191,7 @@ void fw_can_rx(fw_t *f, double now, int leg, const uint8_t *d, uint8_t dlc, doub
         if (is_read_reply(&r)) fw_reply_tick(f, leg, t_end, r.dlc, false); /* given up on: its tick, not that request's slot */
         else {
             f->stray++;
-            if (r.code == l->reply_code) l->reply_due = -INFINITY; /* the control frame's reply came */
+            if (r.code == l->reply_code) l->reply_due = r.code == 0x92 ? now + FW_ZERO_SETTLE : -INFINITY; /* the control frame's reply came (a 0x92's: the drive may still be writing its flash: nothing for FW_ZERO_SETTLE more) */
         }
         return;
     }

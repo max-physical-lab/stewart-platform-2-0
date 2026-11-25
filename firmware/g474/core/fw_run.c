@@ -7,8 +7,8 @@
 
 void fw_cfg_default(fw_cfg_t *c) {
     c->ratio = 16.0;
-    c->rpm = 3000; /* balance/servo.py F5_RPM_MAX, the machine's speed field */
-    c->acc = 0;    /* the reference jumps to each target (host/machine.py ACC) */
+    c->rpm = FW_F5_RPM; /* balance/servo.py F5_RPM_MAX, the machine's speed field */
+    c->acc = FW_F5_ACC; /* the reference jumps to each target (host/machine.py ACC) */
     c->read_hz = 100.0;
     c->pattern = FW_PATTERN;
     c->f5n = 0;

@@ -25,6 +25,7 @@ static void enabled_step(fw_t *f) {
         fw_fail(f, m, false, false);
     } else if (f->state == FW_ENABLING) {
         for (int i = 0; i < FW_N; i++) {
+            f->leg[i].diag = 0; /* (a follow fault's diagnosis ends with the fault) */
             fw_zero_here(f, i); /* where it stands now, lag cleared: 0x92 (0x39 ~ 0), then the F5 that holds there */
             fw_f5(f, i, 0.0);
         }

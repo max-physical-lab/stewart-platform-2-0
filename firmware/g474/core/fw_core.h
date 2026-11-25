@@ -11,7 +11,7 @@
 
 typedef enum { FW_BOOTING, FW_OFF, FW_ENABLING, FW_ON, FW_STOPPED, FW_FAULT, FW_CLEARING } fw_state;
 typedef enum { DV_OFF, DV_ON, DV_TRIPPED, DV_CLEARING } fw_dv;
-typedef enum { RQ_NONE, RQ_POS, RQ_EN, RQ_TRIP, RQ_STALL_RD, RQ_STALL_WR, RQ_SILENCE, RQ_ORIGIN, RQ_CFG, RQ_CFGW } fw_rq;
+typedef enum { RQ_NONE, RQ_POS, RQ_EN, RQ_TRIP, RQ_STALL_RD, RQ_STALL_WR, RQ_SILENCE, RQ_ORIGIN, RQ_ERR, RQ_SPD, RQ_CFG, RQ_CFGW } fw_rq;
 typedef enum { WANT_NONE, WANT_EN, WANT_TRIP } fw_want;
 typedef enum { TS_ENABLED, TS_RELEASE, TS_RELEASED, TS_EXPECT, TS_CLEARED } fw_ts;
 
@@ -45,7 +45,8 @@ typedef struct {
     int misses, rot, boot, rewrites, drive, want, req_kind;
     int64_t req_k, req_ep;
     bool enabled, tripped, suspect, acq_hold, boot_wr;
-    bool diag35;      /* a follow fault asked for the drive's own single-turn angle (0x35), logged next to what was read and commanded (fw_boot.c): the position read of a drive that stopped following is the one that cannot say if its motor moved */
+    uint8_t diag;     /* a follow fault reads the drive's 0x35 (1), 0x39 (2), 0x32 (3) one after another; dg_q, dg_e keep the first two until the line is logged (fw_boot.c). */
+    double dg_q, dg_e;
     bool adopted;      /* its drive was enabled at power-up: held where it stands, q relative to that pose, nothing written to it */
     uint8_t req_code, req_dlc; /* the reply the request out waits for (dlc 0: any length) */
     double quiet, q, qd, t_read, c, target;
