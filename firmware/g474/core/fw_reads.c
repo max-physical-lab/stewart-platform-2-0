@@ -53,7 +53,7 @@ bool fw_request(fw_t *f, int i, int kind) {
     expected(kind, &code, &dlc);
     switch (kind) {
     case RQ_STALL_RD: can42d_cfg_read(&fr, id, 0x9D, -1); break;
-    case RQ_STALL_WR: can42d_stall(&fr, id, true, FW_STALL_TIME, FW_STALL_ERR); break;
+    case RQ_STALL_WR: can42d_stall(&fr, id, FW_STALL_ON, FW_STALL_TIME, FW_STALL_ERR); break;
     case RQ_SILENCE: can42d_silence(&fr, id, FW_SILENCE_MS); break;
     default: can42d_cmd(&fr, id, code); break; /* 0x31 0x3A 0x3E 0x35 */
     }

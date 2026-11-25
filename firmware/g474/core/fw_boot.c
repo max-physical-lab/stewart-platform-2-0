@@ -188,7 +188,7 @@ void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
     fw_leg *l = &f->leg[i];
     int s = step_of(f, i);
     if (kind == RQ_STALL_RD) { /* already so: no write (C4) */
-        bool same = r->body[0] == 1 && ((r->body[1] << 8) | r->body[2]) == FW_STALL_TIME &&
+        bool same = r->body[0] == FW_STALL_ON && ((r->body[1] << 8) | r->body[2]) == FW_STALL_TIME &&
                     ((r->body[3] << 8) | r->body[4]) == FW_STALL_ERR;
         next_step(f, i, 1 + same);
     } else if (kind == RQ_STALL_WR || kind == RQ_SILENCE) {

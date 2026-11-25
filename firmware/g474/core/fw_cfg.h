@@ -100,6 +100,9 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 /* host/fwboot.py, in the drive's own register units (servo42d-model §6: 0x9D errors 36000 = 360 deg,
  * time 20.2 ms a unit; 129 deg = 12900, 0.202 s = 10; 0x98 in ms, the drive stops 302.6 ms after) */
 #define FW_STALL_ERR 12900
+#ifndef FW_STALL_ON
+#define FW_STALL_ON 1 /* the drive's own stall guard (0x9D): the bench env drg_st10_nostall turns it off, to see whether the silent F5 hang (fw_reads.c follow_check) is the guard's */
+#endif
 #define FW_STALL_TIME 10
 #define FW_SILENCE_MS 300
 #define FW_REWRITES 3
