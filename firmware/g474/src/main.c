@@ -252,6 +252,10 @@ static void dfu_watch(const uint8_t *p, size_t n) {
             size_t m = (size_t)snprintf(text, sizeof text, "N %s|reset=%d\nM %s\nP tick n=%lu avg=%lu max=%lu rx n=%lu avg=%lu max=%lu (cycles; 170 MHz) cpu: %lu of %lu ON samples (1 kHz) in an interrupt handler, main loop starved 30 ms or more: %lu times, longest %lu ms, iwdg pr=%lu rlr=%lu\n", boot_note, (int)boot_reset, boot_note2,
                                     (unsigned long)prof_n[0], (unsigned long)(prof_sum[0] / (prof_n[0] ? prof_n[0] : 1)), (unsigned long)prof_max[0],
                                     (unsigned long)prof_n[1], (unsigned long)(prof_sum[1] / (prof_n[1] ? prof_n[1] : 1)), (unsigned long)prof_max[1], (unsigned long)prof_irq, (unsigned long)prof_total, (unsigned long)starve_n, (unsigned long)starve_max, (unsigned long)IWDG->PR, (unsigned long)IWDG->RLR);
+            for (int q = 0; q < FW_N && m + 80 < sizeof text; q++) { /* the delivery's health per leg: slots skipped / read slips since boot, the tick fit's restarts, locked now (a drive that is not has its reads carried by its partners' gaps) */
+                const fw_leg *lg = &g_app.core.leg[q];
+                m += (size_t)snprintf(text + m, sizeof text - m, "L %d skips=%ld slips=%ld epoch=%lu locked=%d\n", q, (long)lg->skips, (long)lg->slips, (unsigned long)lg->tick.epoch, isfinite(lg->slot_t));
+            }
             m += hal_console_history(text + m, sizeof text - m);
             for (size_t o = 0; o < m; o += 128) hal_usb_write(NULL, (const uint8_t *)text + o, m - o < 128 ? m - o : 128, false);
         }
