@@ -150,13 +150,13 @@ def cmd_record(a) -> None:
         t_start = hunt.s.runner.clock.now()
         dur, ended = hunt.stream(a.arg)
         run = hunt.rec.run(scale=a.scale)
+        hunt.release()  # first: the export below holds the GIL for seconds, and a host write that waits for it past WRITE_TIMEOUT is a lost link
         tag = f"{a.log}_a{attempt}"
         run.save(tag + ".npz")
         meta = {"git_head": git, "scale": a.scale, "excitation_period_s": PERIOD, "duration_s": round(dur, 2), "attempt": attempt,
                 "fault": ended.fault if ended is not None else None, "units": "degrees, s since the stream start"}
         export_json(hunt, run, t_start, tag + ".json", meta)
         print("ATTEMPT", attempt, f"{dur:.1f} s", meta["fault"] or "clean", flush=True)
-        hunt.release()
         if ended is None:
             break
     hunt.close()
