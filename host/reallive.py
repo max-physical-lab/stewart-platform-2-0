@@ -58,7 +58,7 @@ class RealLive:
         self._stopped_here: set = set()  # Stops run on their own thread, still waiting in the inbox (ids): the command thread skips them
         self._closing, self._closed = threading.Lock(), False
         self._stops = threading.Lock()  # the Stop thread's state: one at a time (repeated Stops are one more run, not a thread each)
-        self._stop_epoch, self._stopping, self._stop_again = 0, False, False
+        self._stop_epoch, self._stopping, self._stop_waiting = 0, False, []
         self.thread = threading.Thread(target=self._guarded(self._frames, "frame"), name="real-frames", daemon=True)  # alive as this is
         self._others = [threading.Thread(target=self._guarded(self._commands, "command"), name="real-commands", daemon=True),
                         threading.Thread(target=self._guarded(self._watch, "watchdog"), name="real-watch", daemon=True)]
@@ -104,29 +104,26 @@ class RealLive:
         return bool(verdict)
 
     def _stop_soon(self, page, msg) -> None:
-        """A Stop on a thread of its own, at once. While one is waiting for its REPLY (up to REPLY_TIMEOUT) the next ones are one more run
-        after it, not a thread each: a burst of Stops is two sends at most."""
+        """A Stop on a thread of its own, at once. While one is waiting for its REPLY (up to REPLY_TIMEOUT) the next ones wait for the run
+        after it, all together: a burst of Stops is two sends at most, and each of its pages is told the answer that run got."""
         with self._stops:
+            self._stop_waiting.append((page, msg))
             if self._stopping:
-                self._stop_again = True
                 return
             self._stopping = True
-        threading.Thread(target=self._guarded(lambda: self._stop_loop(page, msg), "stop"), name="real-stop", daemon=True).start()
+        threading.Thread(target=self._guarded(self._stop_loop, "stop"), name="real-stop", daemon=True).start()
 
-    def _stop_loop(self, page, msg) -> None:
+    def _stop_loop(self) -> None:
         while True:
-            if page is None:  # a Stop sent after a drive command overtook the page's: nobody to tell
-                try:
-                    realcmd.power(self, msg)
-                except Exception:  # noqa: BLE001 — (the machine refusing a Stop of an off machine is the answer it should give)
-                    pass
-            else:
-                self._run(page, msg)
             with self._stops:
-                if not self._stop_again:
+                batch, self._stop_waiting = self._stop_waiting, []
+                if not batch:
                     self._stopping = False
                     return
-                self._stop_again = False
+            why = self._run(*batch[0])  # one send for the batch; the page of each other Stop is told what this one was (nothing: it went)
+            for page, msg in batch[1:]:
+                if why is not None and page is not None:
+                    self._out(realcmd.refused(msg, why, page))
 
     # ---- who drives ----
     def driver(self):
@@ -198,14 +195,19 @@ class RealLive:
                     return
             nxt = max(nxt, time.monotonic() - period)  # a slow frame is not made up with a burst
 
-    def _run(self, page, msg) -> None:
-        """One command, its refusal (anything it raises: a bug is a refusal, not a dead thread) said to its page."""
+    def _run(self, page, msg) -> str | None:
+        """One command, its refusal (anything it raises: a bug is a refusal, not a dead thread) said to its page (none: nobody to tell).
+        Returns the refusal's words, or None when it went."""
         try:
             realcmd.run(self, page, msg)
+            return None
         except (ValueError, LinkError) as e:
-            self._out(realcmd.refused(msg, str(e), page))
+            why = str(e)
         except Exception as e:
-            self._out(realcmd.refused(msg, f"{type(e).__name__}: {e}", page))
+            why = f"{type(e).__name__}: {e}"
+        if page is not None:
+            self._out(realcmd.refused(msg, why, page))
+        return why
 
     def _commands(self) -> None:
         while not self._stop.is_set():

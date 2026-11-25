@@ -149,6 +149,28 @@ def test_a_stop_is_not_overtaken_by_an_enable_taken_off_the_queue_before_it():
     run(go())
 
 
+def test_a_stop_that_waits_for_the_one_in_flight_still_gets_its_answer():
+    async def go():
+        async with emu_server() as (c, hub, live):
+            a, me = await _claimed(c, hub)
+            others = []
+            for _ in range(2):
+                w = await c.ws_connect("/ws")
+                await next_msg(w, "hello")
+                others.append(w)
+            stop = SlowEnable(live.session.machine, secs=0.4, slow="stop")
+            await a.send_str(json.dumps({"type": "power", "action": "stop"}))
+            await until(lambda: stop.entered)
+            for w in others:  # both wait for the run after the in-flight one: one send for the two
+                await w.send_str(json.dumps({"type": "power", "action": "stop"}))
+            for w in (a, *others):
+                await next_msg(w, "refused", has="stop")  # the cold machine's refusal, said to each (a page is never left waiting)
+            assert stop.calls == ["stop", "stop"]
+            for w in (a, *others):
+                await w.close()
+    run(go())
+
+
 def test_a_burst_of_stops_is_one_thread_and_two_sends_at_most():
     async def go():
         async with emu_server() as (c, hub, live):
