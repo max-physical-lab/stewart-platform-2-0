@@ -28,6 +28,9 @@ static bool dumping;
 
 void hal_trace(int bus, char kind, uint32_t id, uint8_t dlc, const uint8_t *d, uint32_t t) {
     if (frozen) return;
+#ifdef HAL_TRACE_RESTART
+    if (kind == 'Q') return; /* the frames sent (T) and taken (R) and the errors: 1024 records reach ~0.25 s back */
+#endif
 #ifdef HAL_TRACE_CTL /* HAL_TRACE_CTL: every frame but F5 and the position/enable/trip/lag reads and their answers (the control frames of Enable, Release, Stop; the protocol errors of the two used buses) */
     if (kind == 'E') {
         if (bus > 1) return;

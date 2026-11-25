@@ -34,6 +34,17 @@ void hal_pump(void) {
     int s = g_app.core.state;
     if ((s == FW_FAULT && prev != FW_FAULT && prev != FW_BOOTING) || (prev == FW_ON && s != FW_ON)) hal_trace_freeze(); /* (a fault, or the end of an ON: the ring holds the run up to it) */
     prev = s;
+#ifdef HAL_TRACE_RESTART /* HAL_TRACE_RESTART: a leg's tick fit restarting while ON for 2 s freezes the ring: the frames sent and taken up to a sample 200 us off its fit */
+    static double on_at;
+    static bool was_on;
+    static uint32_t ep[FW_N];
+    if (s == FW_ON && !was_on) on_at = g_app.core.now;
+    was_on = s == FW_ON;
+    for (int i = 0; i < FW_N; i++) {
+        if (s == FW_ON && g_app.core.now > on_at + 2.0 && g_app.core.leg[i].tick.epoch != ep[i]) hal_trace_freeze();
+        ep[i] = g_app.core.leg[i].tick.epoch;
+    }
+#endif
 #endif
     hal_wake_arm(fw_next_wake(&g_app.core));
 }
