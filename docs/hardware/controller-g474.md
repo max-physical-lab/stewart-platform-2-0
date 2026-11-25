@@ -149,6 +149,9 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 |---|---|
 | `bench.recover` | 韌體重燒或驅動器被接管後把六顆帶到已知狀態：Release 兩次、逐腿 `power reboot`、再以 5 °/s 走到 `--deg`（空載的曲柄會隨機漂，每次串流前要回同一位置） |
 | `bench.hang_hunt cycles\|long\|record` | 抓掛起：重複 Enable／串流／Release 並計看門狗 fault；`long` ＝每次 Enable 串流到 fault 或上限，量「每次 Enable」與「每分鐘」哪個才是風險單位；`record` ＝錄一段 100 s 的送出對讀回（npz＋JSON；JSON 的 `t_read`／`read_deg` 是去重後的新讀值〔`Run.reads`，約 60 Hz／腿〕，不是每 tick 一點，`t_sent` 才是每 tick） |
+| `bench.fwlog [--word LOG!\|TRC!]` | 關掉 session 後經 USB 讀 `LOG!`（N／M／P、每腿 L 行：skips／slips／epoch、停頓分解、tick 誤差直方圖、USB 封包處理最壞週期）或 `TRC!` 的文字傾印 |
+| `bench.read_cadence [秒] [seed]`／`<run.npz>…` | 位置讀值的間隔統計（median／p99／std／Hz）：C 核心共模擬或實機錄製檔，同一個 `ident/reads.py` 算 |
+| 環境 `drg_st10_trace`／`_prof`／`_beat`／`_acc255`／`_posonly` | 全幀飛行記錄器（`TRC!`，1024 筆）／只有 PC 直方圖（`PRF!`）／`FW_FLAG_EVERY=5` 讀值節拍候選／F5 acc 255、只讀位置（掛起假說的對照臂，皆無效） |
 | 環境 `drg_st10_trace_f5`／`_ctl`（`HAL_TRACE_F5`／`HAL_TRACE_CTL`＋`HAL_TRACE_LIVE`） | 線上飛行記錄器只留 F5 或只留控制幀；`TRC!` 傾印（`hal_trace.c`） |
 
 **主機寫入逾時（2026-11-25 歸因）**：主機 5 ms `WRITE_TIMEOUT` 在串流結尾的 Release 前後逾時，12/12 次（production 與 beat 各 6，交錯）都發生，與韌體版本無關；韌體端 USB 封包處理最壞 0.61 ms（`LOG!` 的 `usb n= max=`，103 k 週期）、主迴圈無 30 ms 餓死 → 不是 USB OUT 被擠壓。原因是主機：`bench.hang_hunt record` 在串流結束後先建 `run`／匯出（numpy／json，持 GIL 數百 ms，直譯器切換間隔恰為 5 ms），寫入的 `select` 回來後等不到 GIL 而逾時。改成先 Release 再建／匯出後 4/4 無逾時（Release 之後 session 關閉時仍有 off 狀態的逾時，無害）。教訓：量測腳本在串流中或剛結束時不要做重計算。串流途中的兩次 production 失聯（Enable 後 19 s、開 session 後 11 s）：失聯當下 G474 仍回報 `on`（無韌體保護、USB 封包處理 ≤2.1 ms、主迴圈餓死 0）→ 主機執行緒被排擠（felix 當時有別的工作）；之後 26 次 100 s 串流（Release 先於匯出、停頓修正韌體）0 次失聯。`SerialTransport.write` 現在在 `lost` 的原因裡寫「寫入等了幾 ms、距上次寫入結束幾 ms」：距上次寫入很久＝主機沒在跑，寫入本身等很久＝裝置端。`Runner.start` 已把 `sys.setswitchinterval` 設成 0.5 ms（`realrun.py`），擋得住純 Python 迴圈（`tests/test_link_live.py::test_a_cpu_bound_thread…` 在 felix 通過、在被別的工作占滿的 oscar 失敗，是機器負載而非缺陷），擋不住單次不放 GIL 的 C 呼叫（numpy `tolist`、`json.dump`）：所以量測腳本在串流中／剛結束時不做這類重計算。
