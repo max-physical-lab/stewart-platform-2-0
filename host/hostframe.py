@@ -68,11 +68,18 @@ def block(h, st) -> dict:
 # what only a running mode has (host/report.py frame: a move's progress, a script, Balance's estimate, Catch, Return, the stream's limit and
 # walk, a way out being certified, whose target it is): the real machine runs none yet, so a frame says none (tests/test_real_live.py
 # keeps this list to the simulated frame's keys)
-MODE_KEYS = ("move", "targetBy", "script", "est", "catch", "ret", "limit", "walking", "certifying")
+MODE_KEYS = frozenset(("move", "targetBy", "script", "est", "catch", "ret", "limit", "walking", "certifying"))
+
+
+def mode_keys(**v) -> dict:
+    """The frame's mode keys, exactly MODE_KEYS (the simulated frame says what its mode has, the real one `no_mode()`: one list)."""
+    if v.keys() != MODE_KEYS:
+        raise KeyError(f"the frame's mode keys are {sorted(MODE_KEYS)}, not {sorted(v)}")
+    return v
 
 
 def no_mode() -> dict:
-    return {k: (False if k == "walking" else None) for k in MODE_KEYS}
+    return mode_keys(move=None, targetBy=None, script=None, est=None, catch=None, ret=None, limit=None, walking=False, certifying=None)
 
 
 def machine_hello(ratio, home, safety, balance: dict, scripts=None) -> dict:
