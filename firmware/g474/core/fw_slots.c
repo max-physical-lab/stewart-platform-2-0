@@ -243,5 +243,12 @@ void fw_slots(fw_t *f) {
         }
         if (fw_locked(f, i) || (fw_acquiring_by_partner(f, i) && !starved)) due &= ~(1u << i); /* on its own tick: in its gaps */
     }
+    int64_t a0[FW_N];
+    for (int i = 0; i < FW_N; i++) {
+        a0[i] = f->leg[i].asks;
+        if ((due >> i & 1) && f->state == FW_ON && f->leg[i].drive == DV_ON && isfinite(f->leg[i].t_read) && f->now - f->leg[i].t_read > FW_READ_MAX) f->leg[i].old_n[6]++;
+    }
     if (due) fw_read(f, due, -1);
+    for (int i = 0; i < FW_N; i++)
+        if ((due >> i & 1) && f->state == FW_ON && f->leg[i].drive == DV_ON && isfinite(f->leg[i].t_read) && f->now - f->leg[i].t_read > FW_READ_MAX && f->leg[i].asks > a0[i]) f->leg[i].old_n[7]++;
 }
