@@ -93,7 +93,7 @@ static void follow_check(fw_t *f, int i, double r, double t) {
         snprintf(s, sizeof s, "leg %d: drive does not follow F5 (read still for %.0f ms, target moved %.1f deg)", i, (t - l->fz_t) * 1e3,
                  (l->fz_hi - l->fz_lo) / k);
         l->fz_t = NAN;
-        fw_fail(f, s, false, false);
+        fw_fail(f, s, false, true); /* (held at the commands: a read that froze is not where the leg is, so the stale read is no hold point) */
     }
 }
 
