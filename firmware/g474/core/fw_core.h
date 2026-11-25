@@ -65,6 +65,7 @@ typedef struct {
     int64_t asks_p;  /* the leg's request count at its last position reply */
     uint32_t ep_p; /* the tick fit's epoch at the last position reply */
     int64_t st_ep, st_unl; /* of the stalls: those with a tick-fit restart inside them; those answered by a drive not locked (a partner's gap or the acquire read) */
+    int64_t unl_ticks, on_ticks; /* F5 timer ticks while ON: all, and those with this drive not locked */
     bool st_ok; /* the last position reply came while ON */
     int64_t st_n, st_asks; /* position-read gaps over FW_STALL_READ while ON: how many; the requests asked inside the worst */
     double st_gap, st_wait, st_rt; /* the worst gap, split: the previous reply to the ask of this one (the scheduler's), the ask to its reply (bus, drive) */
