@@ -131,7 +131,8 @@ uv run python -m host.realsession --machine emu --scale 0.5      # cold: booting
 ```
 ls /dev/cu.usbmodem*                                              # the G474's CDC port
 uv run python -m host.realsession --machine real:/dev/cu.usbmodemXXXX --log design/out/bringup/link.jsonl
-# or the same through the server's launch path:  uv run python -m host.server --machine real:/dev/cu.usbmodemXXXX
+# or the server owns the link and the pages watch it (host/reallive.py; /control.html; a page is read-only until it sends {type: claim}, Stop is every page's):
+uv run python -m host.server 8731 --machine real:/dev/cu.usbmodemXXXX     # `--machine emu` for the emulator
 ```
 `open()` waits for the first STATUS (3 s), sends CONFIG only as above, and waits for a STATUS holding it, else says which (nothing heard / another CRC / the CONFIG's refusal reason / the device did not open); a machine it finds `on` is told `stop` (never resumed: `power enable` is yours). The port is opened exclusively (a second host process is refused). `--log` also writes every byte both ways to `<log>.raw.<n>` (`host.linklog.replay`). Every STATUS carries the firmware's source hash (`fw`): the log records it at connect and whenever it changes.
 

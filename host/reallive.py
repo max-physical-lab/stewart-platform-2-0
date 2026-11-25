@@ -1,0 +1,226 @@
+"""The real (or emulated) machine as a hwc session: what the server's hub serves the pages (host/server.py `--machine emu|real:<dev>`).
+
+One process owns the machine. This is the session the hub (hwc.serve.app) runs for it: the pages, scripts and agents are its clients;
+everyone sees the same frames, and the lease says who commands (host/realcmd.py). It wraps host/realsession.Session (the link, the
+host's tick loop on the wall clock, the power rules: not copied) and adds the threads a served session needs:
+
+- frames: host/realframe.py's, FRAME_HZ a second, while a page watches;
+- commands: the hub's loop never waits on the G474's reply (a power action takes up to REPLY_TIMEOUT), they run here, Release first
+  (hwc.serve.inbox). Stop does not wait here at all: it runs on a thread of its own at once, so an Enable that is waiting for its reply
+  never delays it; what was queued before a Stop is dropped by the inbox, as in the simulated session;
+- watchdog (WATCH_HZ): a mode the page that started it no longer leads (it left, or another page took the lease) is replaced by Hold at
+  the setpoint. Never a Release: the machine stays braked and holding (and the G474's own 250 ms, the link's loss and a killed server's
+  close(stop=True) are behind it).
+
+Every thread is guarded: one that dies of anything unforeseen ends the session as a frame thread's failure does (`_die`: a fatal error to
+the pages, the others stopped, the drives told stop at once, not at the next page): a safety thread that is gone silently is the one
+failure this class must not have. The session never parks: the G474 faults a host that is silent for 250 ms (host/realsession.py), so
+`RealGate` stays open whoever watches. A host that dies (host/realrun.py) ends the session the same way and is not rebuilt by itself
+(`build` refuses until the server restarts)."""
+
+from __future__ import annotations
+
+import threading
+import time
+
+from hwc.serve.gate import Gate
+from hwc.serve.inbox import Inbox
+
+from . import hostframe, machsel, realcmd, realframe
+from .host import Hold
+from .linkio import LinkError
+from .policy import REAL_POLICY
+from .realsession import Session, rig_of
+
+WATCH_HZ = 20
+SETTLE = 5.0  # link s a build waits for the G474's first status (its clock mapped); none: the build is refused
+FRAME_FAILS = 12  # frames that fail in a row before the session is given up (fatal)
+
+
+class RealGate(Gate):
+    """Open whoever watches: a machine that is driven cannot park. `watch` only records (the frame thread sends while watched)."""
+
+    @property
+    def open(self) -> bool:
+        return True
+
+
+class RealLive:
+    def __init__(self, session: Session, spec: machsel.MachineSpec, rig: dict, emit, lease, ratio: float,
+                 scripts: dict | None = None):
+        self.session, self.spec, self.rig, self._out, self.lease, self.ratio = session, spec, rig, emit, lease, ratio
+        self.scripts = scripts or {}  # name -> what hostframe.machine_hello reads (`.label`); none yet
+        self.gate, self.still, self.fatal = RealGate(watched=False), None, False
+        self.inbox = Inbox(REAL_POLICY)
+        self.joints = None  # the last solvable pose's joints
+        self.started_by = None  # the page whose lease a non-Hold mode runs under (the watchdog's); read and written under runner.lock
+        self._stop, self._wake = threading.Event(), threading.Event()
+        self._stopped_here: set = set()  # Stops run on their own thread, still waiting in the inbox (ids): the command thread skips them
+        self._closing, self._closed = threading.Lock(), False
+        self.thread = threading.Thread(target=self._guarded(self._frames, "frame"), name="real-frames", daemon=True)  # alive as this is
+        self._others = [threading.Thread(target=self._guarded(self._commands, "command"), name="real-commands", daemon=True),
+                        threading.Thread(target=self._guarded(self._watch, "watchdog"), name="real-watch", daemon=True)]
+
+    # ---- hwc.serve.app.Session ----
+    def hello(self) -> dict:
+        if self.fatal:  # a page joining a session that is dying is told so (the hub answers it fatally), not left with a hello and silence
+            raise RuntimeError("the host died: restart the server")
+        return realframe.hello(self)
+
+    def start(self) -> None:
+        self.thread.start()
+        for t in self._others:
+            t.start()
+
+    def stop(self) -> None:
+        """Past this nothing of the session runs: threads ended, the tick loop stopped, the drives told stop (braked and holding), the port let go."""
+        self._stop.set()
+        self._wake.set()
+        self.gate.close()
+        for t in (self.thread, *self._others):
+            if t.is_alive() and t is not threading.current_thread():
+                t.join(3.0)
+        self._shutdown()
+
+    def command(self, msg, page=None) -> bool:
+        """A page's command: whether the session took it (the lease's: hwc.serve.lease). A claim is taken and nothing more."""
+        verdict = realcmd.admit(self, msg, page)
+        if verdict is True:
+            key = id(msg)
+            if is_stop := REAL_POLICY.key(msg) == ("power", "stop"):
+                self._stopped_here.add(key)  # (before it is queued: the command thread must find it marked)
+            dropped = self.inbox.put(page, msg)  # a Stop drops the drives queued before it
+            for p, m, why in dropped:
+                self._out(realcmd.refused(m, why, p))
+            if is_stop:
+                if any(m is msg for _, m, _ in dropped):
+                    self._stopped_here.discard(key)  # (a flood's: never queued)
+                threading.Thread(target=self._guarded(lambda: self._run(page, msg), "stop"), name="real-stop", daemon=True).start()
+            self._wake.set()
+        return bool(verdict)
+
+    # ---- who drives ----
+    def driver(self):
+        return self.lease.holder
+
+    def drive(self, page, mode) -> None:
+        """A mode the page `page` started (a script, a recording's): the host's from now, under that page's lease."""
+        with self.session.runner.lock:
+            self.session.host.mode, self.started_by = mode, page
+
+    def hold(self, why: str | None = None) -> None:
+        """The host holds where it is (never a Release); with `why` (the watchdog's) it is logged and told to the pages."""
+        s = self.session
+        with s.runner.lock:
+            s.host.mode, self.started_by = Hold(s.host.setpoint), None
+        s.mode = "hold"
+        if why is not None:
+            s.log.add("watchdog_hold", why=why)
+            self._out({"type": "error", "message": f"holding: {why}"})
+
+    # ---- the session's end ----
+    def _guarded(self, fn, name: str):
+        def run() -> None:
+            try:
+                fn()
+            except BaseException as e:  # (a thread that ends silently is a safety function gone)
+                self._die(f"the {name} thread died: {type(e).__name__}: {e}")
+        return run
+
+    def _die(self, message: str) -> None:
+        """The session is over: told fatally, the other threads stopped, the machine braked and let go now (the hub's stop() finds it done)."""
+        if self.fatal:
+            return
+        self.fatal = True
+        self._out({"type": "error", "message": f"{message}. Restart the server", "fatal": True})
+        self._stop.set()
+        self._wake.set()
+        threading.Thread(target=self._shutdown, name="real-close", daemon=True).start()  # (off this thread: it ends now, the hub sees a dead session)
+
+    def _shutdown(self) -> None:
+        """The link closed once: the tick loop stopped, the drives told stop (braked and holding, never released), the port let go."""
+        with self._closing:
+            if self._closed:
+                return
+            self._closed = True
+            self.session.close(stop=True)
+
+    # ---- threads ----
+    def _frames(self) -> None:
+        period, nxt, fails = 1 / realframe.FRAME_HZ, time.monotonic(), 0
+        while not self._stop.is_set():
+            nxt += period
+            if self._stop.wait(max(0.0, nxt - time.monotonic())):
+                return
+            if (why := self.session.runner.failed) is not None:  # the host died (its drives were told stop)
+                self._die(f"the host died: {why}")
+                return
+            if not self.gate.watched:
+                continue
+            try:
+                self._out(realframe.frame(self))
+                fails = 0
+            except Exception as e:  # a frame that cannot be made is not the machine's trouble: told, and given up if it stays so
+                fails += 1
+                if fails == 1:
+                    self._out({"type": "error", "message": f"frame: {type(e).__name__}: {e}"})
+                if fails >= FRAME_FAILS:
+                    self._die(f"frames fail: {type(e).__name__}: {e}")
+                    return
+            nxt = max(nxt, time.monotonic() - period)  # a slow frame is not made up with a burst
+
+    def _run(self, page, msg) -> None:
+        """One command, its refusal (anything it raises: a bug is a refusal, not a dead thread) said to its page."""
+        try:
+            realcmd.run(self, page, msg)
+        except (ValueError, LinkError) as e:
+            self._out(realcmd.refused(msg, str(e), page))
+        except Exception as e:
+            self._out(realcmd.refused(msg, f"{type(e).__name__}: {e}", page))
+
+    def _commands(self) -> None:
+        while not self._stop.is_set():
+            self._wake.wait(0.5)
+            self._wake.clear()
+            while not self.inbox.empty() and not self._stop.is_set():
+                page, msg = self.inbox.get()
+                if id(msg) in self._stopped_here:  # a Stop: run already, on its own thread
+                    self._stopped_here.discard(id(msg))
+                    continue
+                self._run(page, msg)
+
+    def _watch(self) -> None:
+        h = self.session.host
+        while not self._stop.wait(1 / WATCH_HZ):
+            try:
+                with self.session.runner.lock:
+                    by = self.started_by
+                    lost = by is not None and self.lease.holder != by and not isinstance(h.mode, Hold)
+                if lost:
+                    self.hold(f"page #{by} no longer leads (the lease is {self.lease.holder})")
+            except Exception as e:  # the check failed: the safe side, a Hold, and told; the thread goes on
+                self._out({"type": "error", "message": f"watchdog: {type(e).__name__}: {e}"})
+                self.hold(f"the watchdog failed ({type(e).__name__}): holding")
+
+
+def build(spec: machsel.MachineSpec, scale: float, log_path, emit, lease) -> RealLive:
+    """The session, not started: the calibration gate and the link (MachineRefused / LinkError say why not), the twin's facts the
+    frames and Balance need, the drive's ratio, and the G474's clock mapped (no status within SETTLE: refused). Slow (seconds):
+    hwc.serve runs it in an executor."""
+    from balance.params import drive  # noqa: PLC0415
+    from balance.servo import load  # noqa: PLC0415
+
+    s = Session.open(spec, scale if spec.kind == "emu" else 1.0, log_path=log_path)
+    try:
+        end = s.clock.now() + SETTLE
+        while s.host.enc is None and s.clock.now() < end and s.runner.failed is None:
+            s.clock.sleep(0.02)
+        if s.host.enc is None:
+            raise LinkError(f"the G474 gave no status within {SETTLE:g} s ({s.runner.failed or 'nothing read'}): not served")
+        rig = rig_of()
+        live = RealLive(s, spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"])
+        hostframe.drawn(s.ready()[0]).target([0, 0, 0, 0, 0, 0])  # its IK kernels loaded now, not by the first frame
+    except BaseException:
+        s.close()
+        raise
+    return live

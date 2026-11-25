@@ -1,0 +1,83 @@
+"""What a hello and a frame say of the machine itself, for any session that has a Host: the simulated one (host/report.py) and the
+real one's (host/realframe.py) build their `host` block and the machine-wide part of hello from here, once.
+
+- `block(h, st)`: the frame's `host` keys the real host can report: power, pose, setpoint, crank targets, encoder angles
+  and rates, `unreachable`, `lost`, `folded` (host/host.py);
+- `machine_hello(...)`: hello's keys about the machine (rpmMax, torqueShare, ratio, scripts, f5Hz, clearWait, home, space, crank, balance);
+- `Drawn`/`drawn(plant)`: the target's joint vector (the pages run no IK: they draw a pose from joints), per plant."""
+
+from __future__ import annotations
+
+import weakref
+
+import numpy as np
+
+from balance import joints
+from space.platform import Platform
+
+from .firmware import CLEAR_WAIT
+from .firmware import TICK as F5_TICK
+from .plan import RPM_MAX, TORQUE_SHARE
+from .scripts import SCRIPTS
+
+
+class Drawn:
+    """What the pages draw without IK, per plant: its joint vector's qpos
+    addresses, and the target's full IK on the host (space/platform.py, not
+    the control loop's crank IK), its branch tracked from frame to frame (the
+    gimbals nearest the last frame's). Not session state: a restored session
+    walks from pose 0 again (the same branches: the cranks' kept by name)."""
+
+    def __init__(self, plant):
+        self.adr, self._aim = joints.addresses(plant.m, plant.rig), Platform(plant.rig)
+
+    def target(self, pose) -> list | None:
+        r = self._aim.solve(pose)
+        if not r.ok:  # the way from the last target may be what fails (a flip, out of reach between): from pose 0
+            self._aim.reset()
+            r = self._aim.solve(pose)
+        return joints.rounded(r.q) if r.ok else None  # unreachable: none (the pages keep the last)
+
+
+# plant -> Drawn, not the session's state (never written to a snapshot). Each plant's frames are built
+# on one thread (its session's, simulate.py's, a restore's before it starts); entries are GIL-atomic
+_drawn: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
+
+
+def drawn(plant) -> Drawn:
+    """The plant's Drawn (built on its first frame: ~1 ms, the first in a process ~0.5 s)."""
+    if (d := _drawn.get(plant)) is None:
+        d = _drawn[plant] = Drawn(plant)
+    return d
+
+
+def known(a) -> list | None:
+    """Crank angles or rates for a page; None while any is unknown (a machine still booting: JSON has no NaN)."""
+    return a.tolist() if np.isfinite(a).all() else None
+
+
+def block(h, st) -> dict:
+    """The frame's host keys of the machine as its host knows it (`st`: the machine's status now)."""
+    enc = h.enc
+    return {"power": {"state": st.state, "drives": list(st.drives), "fault": st.fault, "clearable": st.clearable},
+            "pose": h.measured().tolist(), "setpoint": h.setpoint.tolist(), "qTarget": known(h.q),
+            "q": None if enc is None else known(enc.q), "qd": None if enc is None else known(enc.qd),
+            "unreachable": h.unreachable, "lost": h.lost, "folded": h.folded}
+
+
+# what only a running mode has (host/report.py frame: a move's progress, a script, Balance's estimate, Catch, Return, the stream's limit and
+# walk, a way out being certified, whose target it is): the real machine runs none yet, so a frame says none (tests/test_real_live.py
+# keeps this list to the simulated frame's keys)
+MODE_KEYS = ("move", "targetBy", "script", "est", "catch", "ret", "limit", "walking", "certifying")
+
+
+def no_mode() -> dict:
+    return {k: (False if k == "walking" else None) for k in MODE_KEYS}
+
+
+def machine_hello(ratio, home, safety, balance: dict, scripts=None) -> dict:
+    """hello's keys about the machine: the drive's ratio, the rest pose, the motion space's extents and crank bands, Balance's target."""
+    return {"rpmMax": RPM_MAX, "torqueShare": TORQUE_SHARE, "ratio": ratio,
+            "scripts": {n: s.label for n, s in (SCRIPTS if scripts is None else scripts).items()},
+            "f5Hz": round(1 / F5_TICK), "clearWait": CLEAR_WAIT,  # the page's words: the F5 timer; 0x3D to enabled again
+            "home": home, "space": safety.extent, "crank": safety.crank, "balance": balance}

@@ -12,6 +12,8 @@ The queue, the lease and the refusals are hwc.serve's (inbox, lease, app); the P
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from hwc.serve.inbox import refusal as _refusal
 from hwc.serve.policy import Policy
 
@@ -27,6 +29,12 @@ POLICY = Policy(
 )
 DRIVES = POLICY.drives
 
+# The real machine's (host/reallive.py): the same queue and lease, a stricter table. Every page watches and Stop is every page's; Release
+# and what drives need the lease (`claim` takes or renews it: a page is read-only until it has claimed; a script client sends one a
+# second, host/realcmd.py); Stop and Release go around the queue.
+REAL_POLICY = replace(POLICY, drives=POLICY.drives | {"record"}, free=frozenset({("power", "stop")}), pausing=frozenset(),
+                      refusal_action=frozenset())  # (urgent, coalesced, with_action: the simulated session's)
+
 
 def refusal(msg, message: str, to=None) -> dict:
     """A refused command's answer to its page: re its type, and a sim's action (the page routes by it)."""
@@ -38,7 +46,8 @@ def refusal(msg, message: str, to=None) -> dict:
 # the rest is refused (nothing moves to act on it). Verified: admit -> inbox -> park() runs _commands()
 TAKEN = {("sim", "timescale"), ("sim", "preview"), ("sim", "undisturb"), ("power", "stop"), ("power", "release"),
          ("stopScript", None)}
-KINDS = {"mode", "stream", "move", "script", "stopScript", "ranges", "return", "rally", "power", "sim"}  # host/commands.py run's
+KINDS = {"mode", "stream", "move", "script", "stopScript", "ranges", "return", "rally", "power", "sim",
+         "claim", "record"}  # host/commands.py run's; claim and record are the real machine's (host/realcmd.py: the sim answers "unknown command")
 ACTED = "acted"  # admit's verdict for a Pause or Resume: done here, nothing queued
 
 

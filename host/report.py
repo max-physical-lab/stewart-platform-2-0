@@ -100,7 +100,6 @@ from __future__ import annotations
 import subprocess
 import time
 import warnings
-import weakref
 from pathlib import Path
 
 import numpy as np
@@ -114,41 +113,18 @@ from hwc import wire
 from space.platform import Platform
 
 from . import clock, commands, disturb, rallylive, robotjson
-from .firmware import CLEAR_WAIT
-from .firmware import TICK as F5_TICK
+from .hostframe import Drawn, block, drawn, machine_hello  # noqa: F401 — Drawn, drawn: what the tests and pages name here
+from .hostframe import known as _known  # noqa: F401
 from .catch import Catch
 from .returner import Return
 from .modereg import MODES
 from .modes import Balance
-from .plan import RPM_MAX, TORQUE_SHARE
-from .scripts import SCRIPTS, ScriptRun
+from .plan import RPM_MAX
+from .scripts import ScriptRun
 from .world import FLICK, PUSH_S
 
 # the drops the Monte Carlo verified (balance/scenarios.py DROP): the pitcher's bounds
 ENVELOPE = {"r_mm": DROP["r"], "height_mm": list(DROP["height"]), "v_max_mm_s": DROP_V}
-
-
-class Drawn:
-    """What the pages draw without IK, per plant: its joint vector's qpos
-    addresses, and the target's full IK on the host (space/platform.py, not
-    the control loop's crank IK), its branch tracked from frame to frame (the
-    gimbals nearest the last frame's). Not session state: a restored session
-    walks from pose 0 again (the same branches: the cranks' kept by name)."""
-
-    def __init__(self, plant):
-        self.adr, self._aim = joints.addresses(plant.m, plant.rig), Platform(plant.rig)
-
-    def target(self, pose) -> list | None:
-        r = self._aim.solve(pose)
-        if not r.ok:  # the way from the last target may be what fails (a flip, out of reach between): from pose 0
-            self._aim.reset()
-            r = self._aim.solve(pose)
-        return joints.rounded(r.q) if r.ok else None  # unreachable: none (the pages keep the last)
-
-
-# plant -> Drawn, not the session's state (never written to a snapshot). Each plant's frames are built
-# on one thread (its session's, simulate.py's, a restore's before it starts); entries are GIL-atomic
-_drawn: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 
 
 def warm(rig: dict) -> None:
@@ -197,13 +173,6 @@ def warm_tick(rig: dict) -> None:
             warnings.warn(f"The {name} tick kernels not warmed ({type(e).__name__}: {e}): their first tick loads them", stacklevel=2)
 
 
-def drawn(plant) -> Drawn:
-    """The plant's Drawn (built on its first frame: ~1 ms, the first in a process ~0.5 s)."""
-    if (d := _drawn.get(plant)) is None:
-        d = _drawn[plant] = Drawn(plant)
-    return d
-
-
 def _build() -> str | None:
     """The commit this host runs (a deploy's check that it took), None outside git."""
     try:
@@ -226,11 +195,8 @@ def hello(live) -> dict:
 
 
 def _hello(live) -> dict:
-    return {"rpmMax": RPM_MAX, "torqueShare": TORQUE_SHARE,
-            "ratio": live.motion.planner.drive["ratio"], "scripts": {n: s.label for n, s in SCRIPTS.items()},
-            "f5Hz": round(1 / F5_TICK), "clearWait": CLEAR_WAIT,  # the page's words: the F5 timer; 0x3D to enabled again
-            "home": live.plant.home.tolist(), "space": live.safety.extent, "crank": live.safety.crank,
-            "balance": {"target": list(live.spec.target), "settle": SETTLE_MM, "tiltMax": live.spec.tilt_max},
+    return {**machine_hello(live.motion.planner.drive["ratio"], live.plant.home.tolist(), live.safety,
+                            {"target": list(live.spec.target), "settle": SETTLE_MM, "tiltMax": live.spec.tilt_max}),
             "ret": {"aim": dict(live.return_aim), "range": {k: list(v) for k, v in commands.AIM_RANGE.items()}},
             "rally": {"aim": dict(live.rally_aim), "range": {k: list(v) for k, v in rallylive.RANGE.items()}, "ball": rallylive.BALL},
             "sim": {"balls": list(BALLS), "kind": live.ball, "plateTop": live.plant.plate_top, "k": live.k, "throw": live.throw,
@@ -254,12 +220,7 @@ def frame(live) -> dict:
         est = {"pos": e["pos"].tolist(), "vel": e["vel"].tolist()}
     if isinstance(mode, ScriptRun):
         script = {"name": mode.name, "elapsed": mode.elapsed(h.t), "T": mode.script.duration}
-    enc, st = h.enc, live.runner.machine.status()
-    out = {"t": h.t, "mode": live.mode, "power": {"state": st.state, "drives": list(st.drives), "fault": st.fault,
-                                                  "clearable": st.clearable}, "pose": h.measured().tolist(),
-           "setpoint": h.setpoint.tolist(), "qTarget": _known(h.q),
-           "q": None if enc is None else _known(enc.q), "qd": None if enc is None else _known(enc.qd),
-           "unreachable": h.unreachable, "lost": h.lost, "folded": h.folded,
+    out = {"t": h.t, "mode": live.mode, **block(h, live.runner.machine.status()),
            "move": motion.progress() if mode is motion else None,
            "target": (live.held if live.held is not None  # a stream's target waiting for its way in: where it goes
                       else motion.target() if mode is motion else h.setpoint).tolist(),
@@ -285,8 +246,3 @@ def frame(live) -> dict:
             "sim": {"ball": ball, "kind": live.ball, "throw": live.throw and live.throw["id"],
                     "radius": p.ball.radius * 1e3, "load": load.tolist(), "disturb": disturb.observe(live, world, load),
                     "rtMax": live.rt_max, "behind": live.rt < 0.95 * live.k}}
-
-
-def _known(a) -> list | None:
-    """Crank angles or rates for a page; None while any is unknown (a machine still booting: JSON has no NaN)."""
-    return a.tolist() if np.isfinite(a).all() else None
