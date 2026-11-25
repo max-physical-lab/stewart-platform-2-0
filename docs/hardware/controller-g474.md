@@ -232,3 +232,18 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 **與 Python 模型的已知差異**：Python 沒有 CONFIG 圈數與非冷開機；`fw_log` 的 64 位元十進位自己寫（newlib-nano 無 `%lld`）；`wire.py` 檔頭說 CONFIG 的 crc32 取 18 位元組，實際是 `seq` 之後的 24 位元組（`<6B6b6h`），兩端（Python 與 C）都用 24。
 
 移植來源：[`firmware/can-bridge/src/main.cpp`](../../firmware/can-bridge/src/main.cpp) 的未回請求計數（`expectReply`／150 ms 放棄／3 ms 靜默）、告警格式。
+
+## 10. Stamp day 清單（2026-11-26 整理；執行前須使用者點頭，一次 PR 一次重蓋章）
+
+鏡像（`host/fw*.py`、`balance/tickfit.py`、`balance/can.py`）都在 closure（`tools/closure-guard.py`，155 檔），改它們要 `--stamp-day` 並重跑 `npm run assets` 重蓋 law／delivery／joint_limits；`tests/g474c/*` 在 closure 之外。每一項的量測與對照命令都已在上文，這裡只列要改什麼。
+
+| # | 項目 | 改動（檔案） | 量測依據 | 需重蓋章 |
+|---|---|---|---|---|
+| 1 | **讀值節拍為預設** | 韌體 `fw_cfg.h` `FW_FLAG_EVERY=5` 設預設；鏡像 `host/fwslots.py`／`fwreads.py` 的輪替改成 beat（共同網格、leg 相位 T·m/nlegs、旗標讀在自己的空檔，`FW_STAGGER_BEAT` 1.2 tick）並同改 `host/fwbase.py` 的 `read_gaps` 語意 | 板上 median 10.97／p99 15 ms／std 2.3–2.6／≈95 Hz，對 production 15.0／25.0／59.4 Hz；co-sim 9.94／11.98／1.07 ms、100 Hz；TEC／REC 0、匯流排負載 35.9→39.5 % | host/fwslots.py、fwreads.py、fwbase.py（+ 其 import 的 closure 檔）|
+| 2 | **鎖定窗 50 µs** | `balance/tickfit.py` `LOCK_ERR` 20→50 µs；韌體 `fw_cfg.h` `FW_LOCK_ERR` 同步（環境 `drg_st10_lock50` 已驗） | 未鎖定 tick 19–42 → 8–20 %；殘差 RMS 0.040 對 0.044–0.045°；延遲同 6 ms；TEC 0；16 份傾印：回覆延遲 std ≥ 180 µs（只能放寬，不能收窄） | balance/tickfit.py |
+| 3 | **讀值年齡上限與重問** | 鏡像加 `READ_MAX`＝30 ms：位置讀值老過它的腿不等夥伴空檔，走計時器 slot；被 FIFO 拒收的讀取下個計時器 tick 重問（鏡像要有 TX FIFO 拒收模型才有意義）；常數與 `fw_cfg.h` `FW_READ_MAX` 對齊 | 板上 3×100 s 停頓 0（修前腿 5 每 100 s 8–33 次、最長 240 ms）；`ut_read_age.c`（拿掉重問 → 4 腿餓死 1.5 s） | host/fwslots.py、fwreads.py |
+| 4 | **共模擬 TX 完成／FIFO 深度** | 鏡像 `balance/can.py` 的 Bus 加 TX 完成回報與 3 深 FIFO；`tests/g474c/world.py`、`lib.py`（closure 外）呼叫 `fw_tx_done`、`sim_app.c` `can_tx` 在 `bus.txq>=3` 拒收 | 試過只回報 TX 完成：35 個核心對 Python 模型位元對照測試失敗（`bus.free` 校正不一致）→ 鏡像與核心要同時有這個模型；做完把 `ut_read_age.c` 的情境搬到共模擬 | balance/can.py、host/fwsend.py（TX 路徑） |
+| 5 | **驗收** | `uv run pytest tests/test_g474c_*.py`（核心對鏡像位元對照）、`make -C firmware/g474 test`、`bench.read_cadence`（共模擬）對 `bench.read_cadence <run.npz>`（實機），三個 100 s 實機串流 stalls 0、TEC 0 | 以上各項的數字 | `python tools/closure-guard.py --stamp-day`、`npm run assets` |
+
+順序：1→3→2→4（3 依賴 1 的讀取節拍；4 最後，因為它改的是測試世界的時序，先固定韌體行為）。每步後跑第 5 項；任何一項的對照數字不如表上，就不併入該次 stamp day。
+
