@@ -114,6 +114,8 @@ void fw_got_pos(fw_t *f, int i, double r, double t) {
     l->st_ok = f->state == FW_ON;
     if (ok && l->st_ok && t - l->t_read > FW_STALL_READ) {
         l->st_n++;
+        if (l->tick.epoch != l->ep_p) l->st_ep++;
+        if (!isfinite(l->slot_t)) l->st_unl++;
         if (t - l->t_read > l->st_gap) {
             l->st_gap = t - l->t_read;
             l->st_wait = l->ask_t - l->t_read;
@@ -122,6 +124,7 @@ void fw_got_pos(fw_t *f, int i, double r, double t) {
         }
     }
     l->asks_p = l->req_k;
+    l->ep_p = l->tick.epoch;
     if (t > l->t_read) l->qd = (q - l->q) / (t - l->t_read);
     l->t_read = t;
     l->q = q;
