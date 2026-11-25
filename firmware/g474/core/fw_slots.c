@@ -43,9 +43,10 @@ void fw_unhold(fw_t *f, int i) { /* i's gap will not be quiet: its partner's tim
 
 static bool partner_read(const fw_t *f, int i, double tau) {
     const fw_bus *b = &f->bus[fw_bus_of(f, i)];
+    double st = f->cfg.hardened && FW_FLAG_EVERY > 0 ? FW_STAGGER_BEAT : FW_STAGGER;
     for (int k = 0; k < b->nlegs; k++) {
         int j = b->legs[k];
-        if (j != i && fabs(tau - f->leg[j].read_at) < FW_STAGGER * f->leg[i].tick.period) return true;
+        if (j != i && fabs(tau - f->leg[j].read_at) < st * f->leg[i].tick.period) return true;
     }
     return false;
 }
@@ -96,6 +97,41 @@ int fw_start_k(const fw_t *f, int i) {
     return best_k;
 }
 
+/* a read of drive i at its gap tau, `reg` (-1: the position / what a check wants): its reply is waited for */
+static bool gap_read(fw_t *f, int i, double tau, int reg) {
+    fw_leg *l = &f->leg[i];
+    int64_t asks = l->asks;
+    l->read_at = tau;
+    l->read_slot = INFINITY;
+    fw_read(f, 1u << i, reg);
+    if (l->asks > asks) fw_expect_reply(f, i, tau);
+    return l->asks > asks;
+}
+
+/* hardened, FW_FLAG_EVERY > 0: the position is read on a fixed beat of the reads' period 1/read_hz in the G474's time (the drives of a bus a third of it
+ * apart), at the first gap slot within half a tick of the beat, not every n gaps (which alternated 10 and 11 ticks, and a read pushed aside by a partner's
+ * made the next one a slot later too: 89 Hz of the 100 asked, measured 2026-11-25); the flags have a slot of their own half a period after a position read */
+static void uniform_read(fw_t *f, int i, double tau) {
+    fw_leg *l = &f->leg[i];
+    double T = FW_BEAT_PATTERNS > 0 ? FW_BEAT_PATTERNS * f->pattern * FW_DRIVE_TICK : 1.0 / f->cfg.read_hz, P = l->tick.period;
+    const fw_bus *b = &f->bus[fw_bus_of(f, i)];
+    int m = 0;
+    for (int k = 0; k < b->nlegs; k++)
+        if (b->legs[k] == i) m = k;
+    double ph = T * m / (double)b->nlegs; /* one grid for every leg: the drives of a bus a third of the period apart, whenever each locked */
+    if (isnan(l->read_due)) l->read_due = ph + T * ceil((tau - ph) / T);
+    if (tau + 0.5 * P >= l->read_due) {
+        if (partner_read(f, i, tau)) return;
+        if (!gap_read(f, i, tau, -1)) return; /* (nothing asked: one is out, or the port was full: the next slot tries again) */
+        l->read_due += T;
+        if (l->read_due < tau + P) l->read_due = ph + T * ceil((tau + P - ph) / T); /* behind by more than a beat: the next beat of the grid, not a burst to catch up */
+    } else if (l->flag_pos >= FW_FLAG_EVERY && isnan(l->asked) && l->read_due - tau <= 0.5 * T && l->read_due - tau > 2.0 * P &&
+               !partner_read(f, i, tau)) {
+        l->flag_pos = 0;
+        gap_read(f, i, tau, l->flag_alt++ & 1 ? RQ_EN : RQ_TRIP);
+    }
+}
+
 /* drive i's slot: its F5 (the hold to the next F5's tick), or the gap's read; none if skipped */
 static void slot(fw_t *f, int i, bool skip) {
     fw_leg *l = &f->leg[i];
@@ -111,7 +147,9 @@ static void slot(fw_t *f, int i, bool skip) {
         else if (k == f->f5n - 1) acquire(f, i, true, nxt - P);
     } else {
         l->gaps++;
-        if (l->gaps >= f->read_gaps && !partner_read(f, i, tau) && !yields(f, i, tau)) {
+        if (f->cfg.hardened && FW_FLAG_EVERY > 0) {
+            uniform_read(f, i, tau);
+        } else if (l->gaps >= f->read_gaps && !partner_read(f, i, tau) && !yields(f, i, tau)) {
             l->gaps = 0;
             l->read_at = tau;
             int64_t asks = l->asks;

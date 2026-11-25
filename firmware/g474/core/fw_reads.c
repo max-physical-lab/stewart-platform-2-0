@@ -70,8 +70,12 @@ void fw_read(fw_t *f, unsigned which, int reg) {
         fw_leg *l = &f->leg[i];
         if (!(which >> i & 1) || !(f->now >= l->quiet)) continue;
         int wanted = l->diag == 1 ? RQ_ORIGIN : l->diag == 2 ? RQ_ERR : l->diag == 3 ? RQ_SPD : l->want == WANT_EN ? RQ_EN : l->want == WANT_TRIP ? RQ_TRIP : 0;
-        int r = reg >= 0 ? reg : wanted ? wanted : ROTATION[l->rot % 6];
-        if (fw_request(f, i, r) && !(reg >= 0 || wanted)) l->rot = (l->rot + 1) % 6;
+        bool uniform = f->cfg.hardened && FW_FLAG_EVERY > 0; /* every slot a position read; the flags have their own gap (fw_slots.c) */
+        int r = reg >= 0 ? reg : wanted ? wanted : uniform ? RQ_POS : ROTATION[l->rot % 6];
+        if (fw_request(f, i, r) && !(reg >= 0 || wanted)) {
+            l->rot = (l->rot + 1) % 6;
+            if (uniform) l->flag_pos++;
+        }
     }
 }
 

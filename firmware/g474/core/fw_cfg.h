@@ -92,6 +92,15 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_RECHECK 0.01
 #define FW_CHECK_FOR 0.5
 #define FW_CLEAR_QUIET 0.32
+#ifndef FW_FLAG_EVERY /* hardened reads: 0 = the flags (0x3E, 0x3A) take every 3rd/6th of a drive's read slots (host/fwreads.py ROTATION: the position then arrives 12 / 24 ms in turn, measured 2026-11-25); n > 0 = every slot is a position read and one flag read (0x3E and 0x3A in turn) goes in a spare gap after every n position reads */
+#define FW_FLAG_EVERY 0
+#endif
+#ifndef FW_STAGGER_BEAT
+#define FW_STAGGER_BEAT 1.2 /* ticks: two drives of a bus read this far apart at least, with the reads on a beat (FW_FLAG_EVERY; FW_STAGGER, 2.5, is for reads that wait their turn in gap counts) */
+#endif
+#ifndef FW_BEAT_PATTERNS
+#define FW_BEAT_PATTERNS 0 /* FW_FLAG_EVERY: n > 0 = the position beat is n patterns long (a whole number of F5 patterns: every read the same tick of the pattern, no 9..12 ms spread; 3 = 111.6 Hz, 4 = 83.7 Hz), 0 = 1/read_hz */
+#endif
 #define FW_FOLLOW_WIN 0.3 /* s: a drive whose read has not moved (FW_FOLLOW_MOVE) for this long while the F5s sent to it moved FW_FOLLOW_SPAN is not following them: a fault (bench 2026-11-25: a drive silently stops following F5 once in ~100 Enables, reports on and untripped, and only F3 0 then F3 1 brings it back) */
 #define FW_FOLLOW_MOVE 0.25 /* crank deg: the read moved less than this = not moving */
 #define FW_FOLLOW_SPAN 2.0 /* crank deg of F5 travel in the window that a drive must answer with a move */

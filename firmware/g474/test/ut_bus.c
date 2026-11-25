@@ -89,7 +89,7 @@ static void after_a_run_the_next_wake_lies_ahead(void) {
         if (!isnan(on_at)) on_events++;
     }
     CHECK(w.f.state == FW_ON);
-    CHECK(on_events < 200); /* 60 ms of 800 Hz timer + slots is ~100 */
+    CHECK(on_events < (FW_FLAG_EVERY ? 450 : 200)); /* 60 ms of 800 Hz timer + slots is ~100; with the reads on a beat the drives lock within it and each slot of the six is an event (6 x 60) */
 }
 
 /* a Release: F3 0 to all legs; leg 0 has a request out so its F3 0 waits, and leg 2's waits behind it (per-bus order). A read of leg 2 asked

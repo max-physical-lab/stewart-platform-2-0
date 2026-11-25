@@ -59,6 +59,8 @@ typedef struct {
     int64_t slot_i;    /* the tick index slot_t was taken at (fw_tick_index), valid while slot_ep == tick.epoch: the next slot is the next index, no division */
     uint32_t slot_ep;
     int64_t skips, gaps, slips;
+    double read_due; /* FW_FLAG_EVERY: the time of the next position read (NaN: not started) */
+    int flag_pos, flag_alt; /* FW_FLAG_EVERY: position reads since the last flag read; which flag is next */
     fw_tick tick;
 } fw_leg;
 

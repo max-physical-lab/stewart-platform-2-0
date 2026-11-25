@@ -46,6 +46,7 @@ void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
         fw_leg *l = &f->leg[i];
         f->slot0[i] = i * f->every / FW_N;
         l->asked = NAN;
+        l->read_due = NAN;
         l->quiet = -INFINITY;
         l->reply_due = -INFINITY;
         l->q = l->t_read = NAN;
