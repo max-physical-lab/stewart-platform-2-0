@@ -11,7 +11,7 @@
 
 | Rule | Why |
 |---|---|
-| Record everything: `Recorder().attach(host)` (works on `Host` for both machines), `Run.save("<step>.npz")`; the analysis reads files | lessons-from-1.0 E: no thinking from memory, no filtered logs |
+| Record everything: `Recorder().attach(host)` (works on `Host` for both machines), `Run.save("<step>.npz")`; the analysis reads files. A read is a new G474 stamp (`Run` keeps `stamp` and the clock fit's `theta`; `read_t = stamp − theta` moves with every STATUS and is not an identity: 74 % of a real run's ticks looked like reads, 59.5 Hz were); `Run.reads` / `intervals_ms` / `stale` / `follow_stalls` and `ident/reads.py` are the one definition (old files without `stamp`: a jump of 2 ms) | lessons-from-1.0 E: no thinking from memory, no filtered logs |
 | Order matters (below); step 2 runs **twice**: coarse at first power-on (the nominal 20 ms camera latency is enough to hold a ball), final after steps 3–4 | level needs a held ball; servo and latency need a trim |
 | Power-down only from home → landing pose (never at tilt) | 1.0 fell 65 mm from pitch 23° |
 | Speed: motor ≤ 1500 RPM until step 3 clears it (K8 limit cycle), 0x9D set (129° motor, `host/fwboot.py`) before any F5 stream | servo42d-model §6, §8 |
