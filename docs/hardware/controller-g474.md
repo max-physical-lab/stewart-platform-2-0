@@ -135,10 +135,20 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 | 事件 | 偵測 | 處置 |
 |---|---|---|
 | 0x9D 跳脫 | 0x3E = 1 或 0x3A = 0 | 其餘五顆 F5 保持現位 → 排除原因 → `0x3D`（不回覆；之後 300 ms 內不送請求）→ 等 1.4 s 自動重新致能 → 座標重同步（model §5）→ 緩慢回 home |
+| 驅動器不跟隨 F5（靜默掛起） | hardened：F5 目標在 `FW_FOLLOW_WIN`（0.3 s）內走了 > `FW_FOLLOW_SPAN`（2.0° 曲柄），而該腿的讀數沒動過 `FW_FOLLOW_MOVE`（0.25°）（`core/fw_reads.c` `follow_check`；目標不動的凍結不算） | fault `leg N: drive does not follow F5 (...)`，各腿保持目標；再讀 `0x35`／`0x39`／`0x32` 附一行診斷到 fault 文字；恢復＝見下「靜默掛起」 |
 | 單顆無回應 | 未回請求 150 ms 逾時 ×3 | 視為 fault：其他腿保持；那顆有 0x98，300 ms 後自己停 |
 | 匯流排 bus-off | `PSR.BO` | §4 的恢復程序；如果是馬達端 bus-off → 該顆斷電重上 → 只對該顆重跑開機步驟 2–4（不必重開主控，A4 的根因是座標在主控、已由步驟 3 解決） |
 | 主控當機 | — | 六顆都有 0x98，300 ms 內硬停並保持致能 |
 | 主控非冷開機重啟（IWDG／軟體／低功耗／NRST） | **開機時對每顆讀 `0x3A`（任何寫入之前）**；RCC_CSR 只進 console 日誌，不作判斷（驅動器的電不隨 MCU 重啟，每種重啟都可能留下致能中的馬達） | 任一顆回致能 ⇒ 該顆被「接管」：不寫任何設定、**不 `0x92`**，只重下 `0x98`、讀 `0x31`，**讀到位置之後才**開始用慢速 F5（`FW_ADOPT_RPM`／`FW_ADOPT_ACC`）停在那個位置（讀到之前它只靠自己的 0x98 停著：不送任何 F5，否則會被送回它舊的零點）；其餘腿照常開機；全部做完進 **fault**（`legs [i]: enabled at power-up…`），不是 off。接管腿的 `q` 是相對上電姿勢的相對值，STATUS `qok` 該位元為 0（不是曲柄角），**STATUS 對該腿的 `q`、`t` 報 NaN（無姿態，不報相對值）**；`qok` 未滿時 Enable（從 off 與 stopped）一律拒絕且不送任何幀，ON 中遇到 `qok` 未滿（不可能經 Enable 到達）的 TARGET 是 fault（保持目標）。看門狗 50 ms，由 SysTick（優先級高於所有 ISR）餵：核心的 TIM2 事件（心跳）有前進、且主迴圈沒有連續 400 ms（`BOARD_STARVE_MS`）搶不到 CPU 才餵（任一 ISR 卡死 50 ms 內重啟；主迴圈只是被 ISR 擠得慢 30–400 ms 不重啟，記在 `LOG!` 的 `starved` 計數；主迴圈只睡眠與閃 LED，USB／CAN 都在 ISR） |
+
+**靜默掛起（已知問題，未結；2026-11-25）**：六顆空載驅動器反覆 Enable→2.5 s 串流→Release，約每 35–60 輪有一顆：驅動器仍回 0x3A＝致能、0x3E＝未跳脫，F5 照收，**位置讀數凍結、不施力**。診斷（`leg 5`）：`0x35` 曲柄角＝凍結的 `0x31` 讀數，`0x39` 位置誤差＝讀數−最後一個 F5（內部參考確實跟著 F5），`0x32` 轉速 ≈ 0 ⇒ 驅動器收了參考卻沒出力；CAN 無錯誤、控制幀時序與正常輪相同。凍結出現在串流開始後 0.27–1.92 s、曲柄速度 5–68 °/s、任何方向。**已排除**：F5 速度／加速度／方向、`0x9D` 堵轉保護（關掉仍發生，2/301）、`0x92` 後的 100 ms 靜默、驅動器或腿位置（對調腿與位址，掛起不跟著驅動器走）、1500 rpm 上限（1/201，不足下結論）。**未驗**：驅動器端輸出級關斷但 CAN 無旗標（42D 手冊 12-errors-recovery 列有僅 OLED 的 `Low Voltage`／`Magnet Loss`／`Phase Line`／`Wrong Protect`；CAN 讀不到母線電壓）；風險隨 Enable 次數還是隨運轉時間（`bench.hang_hunt long`）。**處置**：看門狗在 0.3–0.5 s 內抓到並保持；恢復＝該腿 fault → 保持 → Release（要問的話問兩次）→ 重新 Enable；不要期待串流中自癒。注意平台在保持時是歪的：失能前先確認它被托住。
+
+**Bench 工具**（`bench/`，經 `PYTHONPATH=. uv run python -m bench.<名>`；板子在 felix 時用 `felix` 在那邊跑）：
+| 工具 | 作用 |
+|---|---|
+| `bench.recover` | 韌體重燒或驅動器被接管後把六顆帶到已知狀態：Release 兩次、逐腿 `power reboot`、再以 5 °/s 走到 `--deg`（空載的曲柄會隨機漂，每次串流前要回同一位置） |
+| `bench.hang_hunt cycles\|long\|record` | 抓掛起：重複 Enable／串流／Release 並計看門狗 fault；`long` ＝每次 Enable 串流到 fault 或上限，量「每次 Enable」與「每分鐘」哪個才是風險單位；`record` ＝錄一段 100 s 的送出對讀回（npz＋JSON） |
+| 環境 `drg_st10_trace_f5`／`_ctl`（`HAL_TRACE_F5`／`HAL_TRACE_CTL`＋`HAL_TRACE_LIVE`） | 線上飛行記錄器只留 F5 或只留控制幀；`TRC!` 傾印（`hal_trace.c`） |
 
 **接管之後（`qok` 未滿的機器；`fw_stop`／`fw_reboot`，測試 `ut_stop.c`、`ut_reboot.c`、`test_g474c_safety.py`）**：
 - 接管腿的曲柄角在韌體裡是**不可知**的（驅動器的座標原點是舊韌體最後一次 `0x92` 的姿勢，已隨 RAM 消失；`0x35` 只給單圈）。所以沒有「韌體自己慢慢降下來」這條路：下降要有絕對參考，那是 wire 上沒有的訊息。可走的路是：**Stop**（F7 煞停並保持）→ 人工托住／放下 → **Release 要問兩次**（見下）→ **reboot** 逐腿 → Enable。
