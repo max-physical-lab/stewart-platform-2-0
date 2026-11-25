@@ -58,8 +58,8 @@ def frame(live) -> dict:
     if j is not None:
         live.joints = j  # an unsolvable pose (past the reach): the pages keep the last
     elif live.joints is None:
-        live.joints = d.target([0, 0, 0, 0, 0, 0])
-    j = live.joints
+        live.joints = d.target([0, 0, 0, 0, 0, 0]) or []
+    j = live.joints or []
     return {"type": "frame", "t": round(t, 4), "w": time.perf_counter(), "q": [x for leg in j for x in leg],
             "base": {"pose": blk["pose"]}, "mode": mode, "paused": False, "k": 1.0, "rt": 1.0, "driver": live.driver(),
             "host": {"t": t, "mode": mode, **blk, "joints": j, "move": None, "target": blk["setpoint"], "targetBy": None,

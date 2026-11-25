@@ -106,7 +106,7 @@ def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None =
     allow: who else may reach it (hwc.serve.access; default SP2_ALLOW; loopback always);
     machine: `emu` or `real:<dev>` (default: the simulated one): the session is that machine's, `scale` and `log` its link's."""
     real = machine is not None and machine.kind != "sim"
-    app = hwc_app(real_config(machine, scale, log) if real else config(keep), allow=os.environ.get(ALLOW_ENV, "") if allow is None else allow, bind=bind, prewarm=prewarm)
+    app = hwc_app(real_config(machine, scale, log) if machine is not None and real else config(keep), allow=os.environ.get(ALLOW_ENV, "") if allow is None else allow, bind=bind, prewarm=prewarm)
     if real:
         app.on_startup.append(_hangup)
     inspect.add_routes(app)  # /api/: the pages' geometry questions (host/inspect.py)
