@@ -367,3 +367,4 @@
 | 411 | ![](411-playground-felix-rally-11-hits.jpg) | Playground 改在 felix 常駐（`http://100.118.39.104:8730/control.html`）：Pitcher 選 tennis → Enable → Rally → Serve，一次 Serve 連打 11 下沒失手（wall +0.4 ±0.9 mm）。golf 球選 Rally 會被主機拒絕（"the golf ball is not the rally's"），頁面只把按鈕亮起、沒顯示原因。 |
 | 412 | ![](412-playground-perf-before-1470x956.jpg) | Playground 效能前：1470×956 @DPR2（2940×1912）、Script sway 迴圈；GPU 23 ms／render、rAF 37 fps（p99 50 ms）。幽靈（半透明目標機）與模型各 ~1 M 三角形。 |
 | 413 | ![](413-playground-perf-after-1470x956.jpg) | 後：同場景，幾何簡化（0.3 %）＋像素預算 3.2 M＋2× MSAA；GPU 9.1 ms／render、rAF 59.9 fps（p99 16.8 ms）。1:1 對比看不出差別。 |
+| 414 | ![](414-playground-emu-real-machine.jpg) | `--machine emu` 經 server 的 /control.html：Pitcher 面板寫 "Real machine: no simulation"、Power off（冷機躺在擋塊上，pose z −20.3 mm，六顆曲柄 ±19.6°）、console 無錯誤；host tick jitter p99 0.019 ms（頁面載入 model.glb 同時）。 |
