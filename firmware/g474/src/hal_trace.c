@@ -10,11 +10,7 @@
 
 #ifdef HAL_TRACE
 
-#if defined(HAL_TRACE_F5) || defined(HAL_TRACE_CTL) || defined(HAL_TRACE_STALL) /* only the F5 frames on the wire (T) and the protocol errors: the ring then spans seconds of a quiet link and, once the host stops streaming, keeps the last F5s to every drive */
-#define TRN 1024U /* (the RAM the code in RAM leaves: 8 KB) */
-#else
-#define TRN 4096U
-#endif
+#define TRN 1024U /* (the RAM the code in RAM leaves: 8 KB; a 4096-record ring no longer links) */
 #define TRC_DUMP TRN
 
 typedef struct {
@@ -32,9 +28,6 @@ static bool dumping;
 
 void hal_trace(int bus, char kind, uint32_t id, uint8_t dlc, const uint8_t *d, uint32_t t) {
     if (frozen) return;
-#ifdef HAL_TRACE_STALL /* HAL_TRACE_STALL: the frames sent (T) and taken (R) and the errors, not the queueing: 1024 records reach ~0.25 s back */
-    if (kind == 'Q') return;
-#endif
 #ifdef HAL_TRACE_CTL /* HAL_TRACE_CTL: every frame but F5 and the position/enable/trip/lag reads and their answers (the control frames of Enable, Release, Stop; the protocol errors of the two used buses) */
     if (kind == 'E') {
         if (bus > 1) return;
