@@ -67,6 +67,7 @@ typedef struct {
     int64_t st_ep, st_unl; /* of the stalls: those with a tick-fit restart inside them; those answered by a drive not locked (a partner's gap or the acquire read) */
     int64_t unl_ticks, on_ticks; /* F5 timer ticks while ON: all, and those with this drive not locked */
     int64_t old_n[12]; /* timer ticks while ON with the position read older than FW_READ_MAX, by what the leg was: [0] locked [1] carried by a partner [2] neither [3] a request out [4] quiet [5] a control reply due [6] its timer slot came [7] and the request went out; a request of an old position refused: [8] one out [9] a control reply due [10] a control frame waiting [11] the port's FIFO full */
+    bool retry; /* its last read was refused by a full FIFO: the timer asks again on its next tick, not its next slot (a slot that always lands on a full FIFO starved leg 5 for 100+ ms) */
     bool st_ok; /* the last position reply came while ON */
     int64_t st_n, st_asks; /* position-read gaps over FW_STALL_READ while ON: how many; the requests asked inside the worst */
     double st_gap, st_wait, st_rt; /* the worst gap, split: the previous reply to the ask of this one (the scheduler's), the ask to its reply (bus, drive) */

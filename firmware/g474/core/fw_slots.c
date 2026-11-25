@@ -224,7 +224,7 @@ void fw_slots(fw_t *f) {
     if (!f->cal_valid) return; /* no wiring told yet: nothing is asked of any address */
     unsigned due = 0;
     for (int i = 0; i < FW_N; i++)
-        if (f->tim_k % f->every == f->slot0[i]) due |= 1u << i;
+        if (f->tim_k % f->every == f->slot0[i] || (f->cfg.hardened && f->leg[i].retry)) due |= 1u << i;
     if (f->boot_sent && f->booted_mask != (1u << FW_N) - 1) { /* a drive with no origin reads nothing worth reporting */
         for (int i = 0; i < FW_N; i++)
             if ((due >> i & 1) && f->now >= f->leg[i].quiet && !(f->booted_mask >> i & 1) && (f->state == FW_BOOTING || f->reboot_mask >> i & 1))

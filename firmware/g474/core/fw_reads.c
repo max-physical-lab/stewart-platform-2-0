@@ -42,6 +42,7 @@ bool fw_request_frame(fw_t *f, int i, int kind, const fw_frame *fr, uint8_t code
     int64_t asks = l->asks, ep = l->req_ep, k = l->req_k, kind0 = l->req_kind, code0 = l->req_code, dlc0 = l->req_dlc;
     uint32_t refused = f->tx_refused;
     l->asks++;
+    l->retry = false;
     l->asked = f->now;
     l->req_ep = l->epoch;
     l->req_k = l->asks;
@@ -51,6 +52,7 @@ bool fw_request_frame(fw_t *f, int i, int kind, const fw_frame *fr, uint8_t code
     fw_tx(f, i, fr);
     if (f->tx_refused != refused) { /* the port's FIFO was full: the request is not on the wire, so no reply is due (else 3 of them lost = a "no reply" fault); asked again at its next slot */
         l->old_n[11] += old;
+        l->retry = true;
         l->asks = asks;
         l->asked = NAN;
         l->req_ep = ep; l->req_k = k; l->req_kind = kind0; l->req_code = code0; l->req_dlc = dlc0;
