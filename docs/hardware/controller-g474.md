@@ -151,6 +151,8 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 | `bench.hang_hunt cycles\|long\|record` | 抓掛起：重複 Enable／串流／Release 並計看門狗 fault；`long` ＝每次 Enable 串流到 fault 或上限，量「每次 Enable」與「每分鐘」哪個才是風險單位；`record` ＝錄一段 100 s 的送出對讀回（npz＋JSON；JSON 的 `t_read`／`read_deg` 是去重後的新讀值〔`Run.reads`，約 60 Hz／腿〕，不是每 tick 一點，`t_sent` 才是每 tick） |
 | 環境 `drg_st10_trace_f5`／`_ctl`（`HAL_TRACE_F5`／`HAL_TRACE_CTL`＋`HAL_TRACE_LIVE`） | 線上飛行記錄器只留 F5 或只留控制幀；`TRC!` 傾印（`hal_trace.c`） |
 
+**主機寫入逾時（2026-11-25 歸因）**：主機 5 ms `WRITE_TIMEOUT` 在串流結尾的 Release 前後逾時，12/12 次（production 與 beat 各 6，交錯）都發生，與韌體版本無關；韌體端 USB 封包處理最壞 0.61 ms（`LOG!` 的 `usb n= max=`，103 k 週期）、主迴圈無 30 ms 餓死 → 不是 USB OUT 被擠壓。原因是主機：`bench.hang_hunt record` 在串流結束後先建 `run`／匯出（numpy／json，持 GIL 數百 ms，直譯器切換間隔恰為 5 ms），寫入的 `select` 回來後等不到 GIL 而逾時。改成先 Release 再建／匯出後 4/4 無逾時（Release 之後 session 關閉時仍有 off 狀態的逾時，無害）。教訓：量測腳本在串流中或剛結束時不要做重計算。串流途中的兩次 production 失聯（19 s、5 s）n=10 中 2 次、beat 0/6，未歸因。
+
 **第三顆的讀數停頓（已知，未結；2026-11-25）**：100 s 串流中，每條匯流排上第三顆（腿 2、腿 5；`bus.legs` 的第 3 個）偶有 ≥40 ms 的位置讀數停頓，成串出現（每串 0.2–1 s、間隔約 30 ms），最長 241 ms；腿 0、1、3、4 沒有。預設輪替每 100 s 約 1／6 次，beat 模式 12／10 次（讀得更頻繁）。**跟著腿的匯流排位置走，不跟驅動器**：legmap 對調後（腿 4 → 位址 5、腿 5 → 位址 6）停頓仍在腿 5（7 次）與腿 2（1 次），位址 5 的驅動器（現為腿 4）零次。`LOG!` 現在每腿報 `skips`／`slips`／tick 擬合 `epoch`／`locked`：串流 100 s 內每條腿的 epoch 都增加 106–197（約 1–2 次／秒的 tick 擬合重啟，未區分腿），`slips` ≈ 0，bus 1 的三條腿 skips 較多（263–422 對 74–110），沒有指向腿 2、5 的差別。**未驗**：第三顆的 F5 相位（`fw_start_k` 選離已鎖定者最遠）與同匯流排幀的撞擊讓它的 tick 取樣常落在「等匯流排」分支，重鎖期間它的讀取由夥伴的空檔代勞（≈30 ms 一次）。下一步＝在停頓窗口取 `drg_st10_trace` 的完整幀記錄對照。
 
 **接管之後（`qok` 未滿的機器；`fw_stop`／`fw_reboot`，測試 `ut_stop.c`、`ut_reboot.c`、`test_g474c_safety.py`）**：
