@@ -149,8 +149,8 @@ def cmd_record(a) -> None:
             break
         t_start = hunt.s.runner.clock.now()
         dur, ended = hunt.stream(a.arg)
+        hunt.release()  # first: building and exporting the run holds the GIL for seconds, and a host write that waits for it past WRITE_TIMEOUT is a lost link
         run = hunt.rec.run(scale=a.scale)
-        hunt.release()  # first: the export below holds the GIL for seconds, and a host write that waits for it past WRITE_TIMEOUT is a lost link
         tag = f"{a.log}_a{attempt}"
         run.save(tag + ".npz")
         meta = {"git_head": git, "scale": a.scale, "excitation_period_s": PERIOD, "duration_s": round(dur, 2), "attempt": attempt,
