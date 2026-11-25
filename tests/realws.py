@@ -59,16 +59,17 @@ async def emu_server():
 
 
 class SlowEnable:
-    """machine.power with Enable waiting `secs` first (a reply that does not come: REPLY_TIMEOUT is 0.5 s) or raising `boom`."""
+    """machine.power with `slow` (Enable) waiting `secs` first, before it is written (a reply that does not come: REPLY_TIMEOUT is 0.5 s),
+    or raising `boom`. `calls` is every action in the order it was called."""
 
-    def __init__(self, machine, secs=0.0, boom: Exception | None = None):
-        self.m, self.secs, self.boom, self.calls, self.entered = machine, secs, boom, [], False
+    def __init__(self, machine, secs=0.0, boom: Exception | None = None, slow: str = "enable"):
+        self.m, self.secs, self.boom, self.slow, self.calls, self.entered = machine, secs, boom, slow, [], False
         self.real = machine.power
         machine.power = self
 
     def __call__(self, action, *args):
         self.calls.append(action)
-        if action == "enable":
+        if action == self.slow:
             self.entered = True
             if self.boom is not None:
                 raise self.boom
