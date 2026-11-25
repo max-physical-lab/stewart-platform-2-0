@@ -13,7 +13,8 @@ session's life are hw-console's (hwc.serve.app: `make_app(Config(...))`); this m
   (a cold build takes 5–20 s: host/warming.py) and parks while no page is connected or the user paused it; parked or
   stopped, it is written to disk and a restarted server goes on from it (host/snapshot.py: same code and assets only, else
   a cold build); every page sees the same machine. The commands' queue and the lease know this machine's vocabulary from
-  host/policy.py;
+  host/policy.py. With `--machine emu|real:<dev>` the session is the real machine's (host/reallive.py): this process owns its link,
+  never parks, pages watch and a page commands only after `claim` (host/realcmd.py); scripts are clients of it too;
 - /api/: the robot's id and hash (the pages' boot), the pages' geometry questions (host/inspect.py: the collision report, a joint turned alone, the heat field),
   answered by space/; the joints at a pose (host/place.py: the pages run no IK, they draw from joints); the agent page's
   simulated runs (host/simulate.py: a script on the plant);
@@ -24,21 +25,24 @@ DNS-rebound one), an Origin of its own, and a peer on loopback or on the allow-l
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
+import signal
 import sys
 from pathlib import Path
 
 from aiohttp import web
+from aiohttp.web_runner import GracefulExit
 from hwc.serve import gzipped, qos
 from hwc.serve.access import LOCAL
 from hwc.serve.app import Config, Hub, make_app as hwc_app, run_app
 
 from balance.plant import ASSETS
 
-from . import inspect, machsel, place, robotjson, simulate, snapshot, warming
+from . import inspect, machsel, place, reallive, robotjson, simulate, snapshot, warming
 from .live import Live
-from .policy import POLICY
+from .policy import POLICY, REAL_POLICY
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
@@ -55,9 +59,31 @@ def config(keep: Path | None = None) -> Config:
                   policy=POLICY, allow_hint=ALLOW_HINT)
 
 
+def real_config(spec: machsel.MachineSpec, scale: float = 1.0, log: str | None = None) -> Config:
+    """The same hooks for the real (or emulated) machine (host/reallive.py): nothing is kept (the machine is the state), a page is
+    read-only until it claims the lease (REAL_POLICY), and a host that died is not rebuilt by the next page: the server restarts."""
+    last: list = []
+
+    def build(emit):
+        if last and last[0].fatal:
+            raise RuntimeError("the host died: restart the server (its drives were told stop)")
+        last[:] = [reallive.build(spec, scale, log, emit, cfg.lease)]
+        return last[0]
+
+    cfg = Config(build=build, policy=REAL_POLICY, allow_hint=ALLOW_HINT)
+    return cfg
+
+
 def hub(keep: Path | None = None) -> Hub:
     """The live session and the pages watching it, without a server (tests)."""
     return Hub(config(keep))
+
+
+async def _hangup(app: web.Application) -> None:
+    """SIGHUP ends the server as SIGTERM does (aiohttp handles only SIGINT and SIGTERM): the session closes, the drives are told stop."""
+    def graceful() -> None:
+        raise GracefulExit
+    asyncio.get_running_loop().add_signal_handler(signal.SIGHUP, graceful)
 
 
 async def index(_request: web.Request) -> web.FileResponse:
@@ -72,12 +98,17 @@ async def robot(_request: web.Request) -> web.Response:
 
 
 def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None = None,
-             allow: str | None = None) -> web.Application:
+             allow: str | None = None, machine: machsel.MachineSpec | None = None, scale: float = 1.0,
+             log: str | None = None) -> web.Application:
     """prewarm: build the live session at startup (the server's; tests build it on their first page);
     bind: the address it is served on, if not this computer's own (pages reaching it by it drive it too);
     keep: where the session is kept across restarts (the server's: host/snapshot.py PATH; tests: none);
-    allow: who else may reach it (hwc.serve.access; default SP2_ALLOW; loopback always)."""
-    app = hwc_app(config(keep), allow=os.environ.get(ALLOW_ENV, "") if allow is None else allow, bind=bind, prewarm=prewarm)
+    allow: who else may reach it (hwc.serve.access; default SP2_ALLOW; loopback always);
+    machine: `emu` or `real:<dev>` (default: the simulated one): the session is that machine's, `scale` and `log` its link's."""
+    real = machine is not None and machine.kind != "sim"
+    app = hwc_app(real_config(machine, scale, log) if real else config(keep), allow=os.environ.get(ALLOW_ENV, "") if allow is None else allow, bind=bind, prewarm=prewarm)
+    if real:
+        app.on_startup.append(_hangup)
     inspect.add_routes(app)  # /api/: the pages' geometry questions (host/inspect.py)
     place.add_routes(app)  # /api/place: the joints at a pose (host/place.py: the pages run no IK)
     simulate.add_routes(app)  # /api/simulate: the agent page's runs (host/simulate.py)
@@ -93,13 +124,14 @@ def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None =
 def main() -> None:
     Live.pick_camera(sys.argv)  # --camera sim (default) | usb:<index> | video:<file>, out of argv (vision/cli.py)
     port, host, spec, scale, log = machsel.server_cli(sys.argv[1:])  # felix's deploy binds its Tailscale address
-    if spec.kind != "sim":  # the real link: its bring-up session, not the pages' simulator (docs/bringup.md 1.2)
-        sys.exit(machsel.run_real(spec, scale, log))
+    real = spec.kind != "sim"  # the machine's session (host/reallive.py): the pages watch it, the lease says who commands it
     qos.interactive()  # the loop that sends the frames, ahead of batch work too
-    from catching import offwire
-    offwire.prestart()  # Catch's planner process (catching/offtick.py), started now: the first Catch would wait seconds
+    if not real:  # (the real machine runs no Catch: no planner process to start)
+        from catching import offwire
+        offwire.prestart()  # Catch's planner process (catching/offtick.py), started now: the first Catch would wait seconds
     print(f"serving {WEB} at http://{host}:{port}/ (control: /control.html, replay: /replay.html)", flush=True)
-    run_app(make_app(prewarm=True, bind=None if host in LOCAL else host, keep=snapshot.PATH), host=host, port=port, print=None)
+    run_app(make_app(prewarm=True, bind=None if host in LOCAL else host, keep=None if real else snapshot.PATH, machine=spec,
+                     scale=scale, log=log), host=host, port=port, print=None)
 
 
 if __name__ == "__main__":

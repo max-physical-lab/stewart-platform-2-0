@@ -1,0 +1,72 @@
+"""The real (or emulated) machine's hello and frame on the pages' wire (hwc/1; the protocol: host/report.py).
+
+The same `host` block as the simulated session's (host/hostframe.py), without what only a simulation has: no `sim`, no ball, no
+camera. The pages draw from the host's joint vector, which the host solves (host/hostframe.py Drawn) at the pose the encoders
+say: `q` (hwc/1's) and `host.joints` (the page's, 6×6) are the same numbers. What the real machine adds: `host.link` (the link's
+counters), `host.tick` (the host's own tick lateness: host/realrun.py jitter), `host.failed`, and `driver` (the page that holds the lease)."""
+
+from __future__ import annotations
+
+import time
+
+import numpy as np
+from hwc import wire
+
+from balance.control import ControlSpec
+from balance.params import drive
+from balance.scenarios import SETTLE_MM
+from balance.servo import load
+
+from . import hostframe, robotjson
+from .host import Hold
+from .report import BUILD
+
+FRAME_HZ = 30  # frames a second (the simulated session's are 60: the real host's tick must not wait on the GIL for them)
+MODES = [{"name": "idle", "label": "Hold"}]  # what the real host runs so far (S6: script)
+
+
+def mode_of(h) -> str:
+    return "idle" if isinstance(h.mode, Hold) else "script"
+
+
+def hello(live) -> dict:
+    """hwc/1's required keys and this machine's own (host/report.py hello's, less `sim`, `ret`, `rally`)."""
+    plant, safety = live.session.ready()
+    spec = ControlSpec()
+    cap = spec.tilt_max if plant.tilt_cap is None else plant.tilt_cap
+    h = live.session.host
+    return wire.hello(robotjson.robot_of(live.rig), rate={"frame_hz": FRAME_HZ, "ctrl_hz": live.session.runner.rate},
+                      mode=mode_of(h), modes=MODES, scene=robotjson.SCENE, power=live.session.status().state,
+                      paused=False, k=1.0, build=BUILD, machine=str(live.spec),
+                      **hostframe.machine_hello(drive(live.rig, load()[1]["j0"])["ratio"], plant.home.tolist(), safety,
+                                                {"target": list(spec.target), "settle": SETTLE_MM, "tiltMax": min(spec.tilt_max, cap)},
+                                                scripts=live.scripts))
+
+
+def frame(live) -> dict:
+    """The frame now. The host's state is read under the tick's lock (a copy); the joints are solved after it, off the tick."""
+    s = live.session
+    plant = s.ready()[0]
+    h, run = s.host, s.runner
+    with run.lock:
+        st = s.machine.status()
+        blk = hostframe.block(h, st)
+        t, mode, link, failed = run.clock.now(), mode_of(h), dict(s.machine.stats), run.failed
+    d = hostframe.drawn(plant)
+    tj = d.target(blk["setpoint"])
+    j = d.target(blk["pose"])
+    if j is not None:
+        live.joints = j  # an unsolvable pose (past the reach): the pages keep the last
+    elif live.joints is None:
+        live.joints = d.target([0, 0, 0, 0, 0, 0])
+    j = live.joints
+    return {"type": "frame", "t": round(t, 4), "w": time.perf_counter(), "q": [x for leg in j for x in leg],
+            "base": {"pose": blk["pose"]}, "mode": mode, "paused": False, "k": 1.0, "rt": 1.0, "driver": live.driver(),
+            "host": {"t": t, "mode": mode, **blk, "joints": j, "move": None, "target": blk["setpoint"], "targetBy": None,
+                     "targetJoints": tj, "script": None, "est": None, "catch": None, "ret": None, "limit": None, "walking": False,
+                     "certifying": None, "link": _finite(link), "tick": run.jitter(), "failed": failed}}
+
+
+def _finite(d: dict) -> dict:
+    """The link's counters for JSON: a NaN (none yet) is null."""
+    return {k: (None if isinstance(v, float) and not np.isfinite(v) else v) for k, v in d.items()}
