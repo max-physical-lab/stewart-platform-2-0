@@ -133,6 +133,8 @@ ls /dev/cu.usbmodem*                                              # the G474's C
 uv run python -m host.realsession --machine real:/dev/cu.usbmodemXXXX --log design/out/bringup/link.jsonl
 # or the server owns the link and the pages watch it (host/reallive.py; /control.html; a page is read-only until it sends {type: claim}, Stop is every page's):
 uv run python -m host.server 8731 --machine real:/dev/cu.usbmodemXXXX     # `--machine emu` for the emulator
+# a script or an agent is one more page of that server (host/client.py: sync API + CLI; `claim` renews the lease every 1 s; refused → `Refused`):
+uv run python -m host.client --url http://127.0.0.1:8731 power enable      # also: hello | frame | watch | wait <state> | mode <name> | run <script> [k=v …]
 ```
 `open()` waits for the first STATUS (3 s), sends CONFIG only as above, and waits for a STATUS holding it, else says which (nothing heard / another CRC / the CONFIG's refusal reason / the device did not open); a machine it finds `on` is told `stop` (never resumed: `power enable` is yours). The port is opened exclusively (a second host process is refused). `--log` also writes every byte both ways to `<log>.raw.<n>` (`host.linklog.replay`). Every STATUS carries the firmware's source hash (`fw`): the log records it at connect and whenever it changes.
 

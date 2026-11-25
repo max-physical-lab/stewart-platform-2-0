@@ -40,6 +40,7 @@
 | `sh tools/node-test.sh [--test-concurrency n] tests/<檔>.test.mjs` | 單跑 node 測試（頁面 import `hwc/…`：hw-console 的瀏覽器模組，要帶 resolver hook；`node --test` 直接跑會找不到） |
 | `uv run python tools/closure-guard.py [--stamp-day]` | 動到 155 檔簽章 closure（rl/fit、host/delivery、space/limits、twin/build 及其 import）就失敗；只有 stamp day 才加旗標 |
 | `npm run serve` | `host/server.py`：web/、`/ws`、`/api/`、`/runs/`；`-- --machine sim\|emu\|real:<dev>`（`[--scale S] [--log PATH]`）：非 sim 時這個行程擁有機器（host/reallive.py），頁面唯讀觀看、`claim` 後才能下指令（lease）|
+| `uv run python -m host.client [--url U] hello\|frame\|watch\|wait\|power\|mode\|run` | 腳本／代理端：`host.server --machine emu\|real:<dev>` 的 /ws 客戶端（同步 API `host.client.Client`；`claim` 自動每 1 s 續租，被拒 `Refused`；與頁面走同一條 lease 路徑） |
 | `uv run python -m host.realsession --machine emu\|real:<dev> [--scale S] [--log PATH]` | 實機／模擬 G474 的 bring-up 主控台（headless；`real:` 要 `design/out/calibration.json`，[bringup §1.2](docs/bringup.md)） |
 | `npm run servo` | 背：bench 數據 → servo.json |
 | `npm run delivery` | 背：F5 送達抖動 → delivery.json |
