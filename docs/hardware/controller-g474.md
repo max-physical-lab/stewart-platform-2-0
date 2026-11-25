@@ -151,6 +151,8 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 | `bench.hang_hunt cycles\|long\|record` | 抓掛起：重複 Enable／串流／Release 並計看門狗 fault；`long` ＝每次 Enable 串流到 fault 或上限，量「每次 Enable」與「每分鐘」哪個才是風險單位；`record` ＝錄一段 100 s 的送出對讀回（npz＋JSON） |
 | 環境 `drg_st10_trace_f5`／`_ctl`（`HAL_TRACE_F5`／`HAL_TRACE_CTL`＋`HAL_TRACE_LIVE`） | 線上飛行記錄器只留 F5 或只留控制幀；`TRC!` 傾印（`hal_trace.c`） |
 
+**第三顆的讀數停頓（已知，未結；2026-11-25）**：100 s 串流中，每條匯流排上第三顆（腿 2、腿 5；`bus.legs` 的第 3 個）偶有 ≥40 ms 的位置讀數停頓，成串出現（每串 0.2–1 s、間隔約 30 ms），最長 241 ms；腿 0、1、3、4 沒有。預設輪替每 100 s 約 1／6 次，beat 模式 12／10 次（讀得更頻繁）。**跟著腿的匯流排位置走，不跟驅動器**：legmap 對調後（腿 4 → 位址 5、腿 5 → 位址 6）停頓仍在腿 5（7 次）與腿 2（1 次），位址 5 的驅動器（現為腿 4）零次。`LOG!` 現在每腿報 `skips`／`slips`／tick 擬合 `epoch`／`locked`：串流 100 s 內每條腿的 epoch 都增加 106–197（約 1–2 次／秒的 tick 擬合重啟，未區分腿），`slips` ≈ 0，bus 1 的三條腿 skips 較多（263–422 對 74–110），沒有指向腿 2、5 的差別。**未驗**：第三顆的 F5 相位（`fw_start_k` 選離已鎖定者最遠）與同匯流排幀的撞擊讓它的 tick 取樣常落在「等匯流排」分支，重鎖期間它的讀取由夥伴的空檔代勞（≈30 ms 一次）。下一步＝在停頓窗口取 `drg_st10_trace` 的完整幀記錄對照。
+
 **接管之後（`qok` 未滿的機器；`fw_stop`／`fw_reboot`，測試 `ut_stop.c`、`ut_reboot.c`、`test_g474c_safety.py`）**：
 - 接管腿的曲柄角在韌體裡是**不可知**的（驅動器的座標原點是舊韌體最後一次 `0x92` 的姿勢，已隨 RAM 消失；`0x35` 只給單圈）。所以沒有「韌體自己慢慢降下來」這條路：下降要有絕對參考，那是 wire 上沒有的訊息。可走的路是：**Stop**（F7 煞停並保持）→ 人工托住／放下 → **Release 要問兩次**（見下）→ **reboot** 逐腿 → Enable。
 - **Stop**：booting 中有驅動器在跑（接管腿）也收；送給每一顆「是或可能致能」的腿（`DV_ON` 或接管）；它的 bus 當下收不下（bus-off 恢復的 53 ms、TX FIFO 滿）就排在核心的控制幀佇列等（`fw_ctl.c`：0x92／F3／F7／0x3D 一律不丟，每條 bus 內依序，F5 不超車同一顆待送的控制幀），STATUS 文字寫 `stop: F7 not yet on the wire for legs [..]` 直到真的送出；bus-off／取消時 FIFO 裡的 F7 由核心重送、0x92 遺失是 fault（`fw_tx_lost`）。fault 時佇列裡還沒送的 F3 1 一律丟掉（fault 之後什麼都不會自己致能）。
