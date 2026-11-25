@@ -10,8 +10,12 @@
 
 #ifdef HAL_TRACE
 
+#if defined(HAL_TRACE_F5) || defined(HAL_TRACE_CTL) /* only the F5 frames on the wire (T) and the protocol errors: the ring then spans seconds of a quiet link and, once the host stops streaming, keeps the last F5s to every drive */
+#define TRN 1024U /* (the RAM the code in RAM leaves: 8 KB) */
+#else
 #define TRN 4096U
-#define TRC_DUMP 4096U
+#endif
+#define TRC_DUMP TRN
 
 typedef struct {
     uint32_t t;
@@ -28,6 +32,16 @@ static bool dumping;
 
 void hal_trace(int bus, char kind, uint32_t id, uint8_t dlc, const uint8_t *d, uint32_t t) {
     if (frozen) return;
+#ifdef HAL_TRACE_CTL /* HAL_TRACE_CTL: every frame but F5 and the position/enable/trip/lag reads and their answers (the control frames of Enable, Release, Stop; the protocol errors of the two used buses) */
+    if (kind == 'E') {
+        if (bus > 1) return;
+    } else if (dlc == 0 || d[0] == 0xF5 || d[0] == 0x31 || d[0] == 0x3A || d[0] == 0x3E || d[0] == 0x39) {
+        return;
+    }
+#endif
+#ifdef HAL_TRACE_F5
+    if (kind != 'E' && !(kind == 'T' && dlc > 0 && d[0] == 0xF5)) return;
+#endif
     trec *r = &ring[n_rec % TRN];
     r->t = t;
     r->kb = (uint8_t)((kind == 'Q' ? 0 : kind == 'T' ? 1 : kind == 'R' ? 2 : 3) | bus << 2 | (dlc & 15U) << 4);
@@ -38,7 +52,11 @@ void hal_trace(int bus, char kind, uint32_t id, uint8_t dlc, const uint8_t *d, u
     n_rec++;
 }
 
-void hal_trace_freeze(void) { frozen = true; }
+void hal_trace_freeze(void) {
+#ifndef HAL_TRACE_LIVE /* HAL_TRACE_LIVE: only the dump freezes the ring (a bench hunt that Releases and Enables many times keeps the last records, not the first run's) */
+    frozen = true;
+#endif
+}
 
 /* at boot: after a stall or a crash (keep) the ring of the run before it is kept and frozen until `TRC!` dumps it; else it starts empty */
 void hal_trace_boot(bool keep) {
