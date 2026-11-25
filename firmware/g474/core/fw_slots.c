@@ -231,7 +231,10 @@ void fw_slots(fw_t *f) {
                 fw_boot_retry(f, i); /* its slot asks again one given up on */
         due &= f->booted_mask;
     }
-    for (int i = 0; i < FW_N; i++)
-        if (fw_locked(f, i) || fw_acquiring_by_partner(f, i)) due &= ~(1u << i); /* on its own tick: in its gaps */
+    for (int i = 0; i < FW_N; i++) {
+        const fw_leg *l = &f->leg[i];
+        bool starved = f->cfg.hardened && isfinite(l->t_read) && f->now - l->t_read > FW_READ_MAX; /* the bound on a position read's age: a drive its partner's gaps do not reach reads on the timer's slot */
+        if (fw_locked(f, i) || (fw_acquiring_by_partner(f, i) && !starved)) due &= ~(1u << i); /* on its own tick: in its gaps */
+    }
     if (due) fw_read(f, due, -1);
 }
