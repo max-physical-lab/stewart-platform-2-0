@@ -4,6 +4,8 @@ The real board's run (felix, 2026-11-25, 100 s of the servo stream, firmware's o
 new read to `diff(read_t) > 0`, because `read_t = stamp − theta` and the clock fit's theta moves with every STATUS; the reads were 59.5 Hz,
 the interval alternating 11 / 23 ms. `data/run100_slice6s.npz` is 6 s of it (a legacy file: it kept only read_t)."""
 
+import re
+
 import numpy as np
 import pytest
 
@@ -95,6 +97,44 @@ def test_follow_stalls_replays_the_firmwares_check():
 
 
 def test_thresholds_are_the_firmwares():
-    assert (reads.FOLLOW_WIN, reads.FOLLOW_MOVE, reads.FOLLOW_SPAN, reads.READ_FRESH) == (0.3, 0.25, 2.0, 0.1)
+    """The header's numbers, read independently of fw_const (its own parse of each #define line), match ident.reads."""
+    text = reads.CFG.read_text()
+    for name in ("FOLLOW_WIN", "FOLLOW_MOVE", "FOLLOW_SPAN", "READ_FRESH"):
+        (value,) = re.findall(rf"^#define FW_{name} ([0-9.]+) ", text, re.M)
+        assert getattr(reads, name) == float(value)
     from host.host import AGE_MAX  # (host/host.py is stamped: its copy of FW_READ_FRESH is checked here, not changed)
     assert AGE_MAX == reads.READ_FRESH
+
+
+def test_fw_const_refuses_what_is_not_a_plain_number(tmp_path, monkeypatch):
+    cfg = tmp_path / "fw_cfg.h"
+    cfg.write_text("#define FW_A 0.3 /* s: a comment */\n#define FW_B 2e-3\n#define FW_C (0.3 * 2)\n#define FW_D 1.0/2\n"
+                   "#define FW_E 0.3f\n#define FW_F 7// c\n#ifndef FW_G\n#define FW_G\n#endif\n")
+    monkeypatch.setattr(reads, "CFG", cfg)
+    assert (reads.fw_const("A"), reads.fw_const("B"), reads.fw_const("F")) == (0.3, 2e-3, 7.0)
+    for bad in "CDEGH":
+        with pytest.raises(KeyError):
+            reads.fw_const(bad)
+
+
+def test_a_run_with_no_interval_does_not_crash(tmp_path):
+    """607 ticks (lk_a1.npz): after the first second left out there is no interval; the report says so, it does not fail."""
+    run = synthetic(n_s=0.76)
+    assert len(run.tick_t) == 608 and all(len(x) == 0 for x in run.cadence())
+    c = reads.cadence(np.zeros(0))
+    assert c["n"] == 0 and np.isnan(c["hz"])
+    assert "n     0" in reads.line("leg 0", np.zeros(0))
+    run.save(tmp_path / "short.npz")
+    read_cadence.report((Run.load(tmp_path / "short.npz").cadence(), None, None))
+
+
+def test_a_g474_restart_is_a_new_read_with_no_negative_interval():
+    """The G474 restarts: its stamp counts from 0 again. The read after it is new; no interval is taken across the restart."""
+    stamp = np.r_[np.repeat([10.0, 10.011, 10.034], 5), np.repeat([0.004, 0.015, 0.038], 5)]
+    assert reads.fresh(stamp).sum() == 6
+    d = reads.intervals_ms(stamp)
+    assert list(np.round(d, 3)) == [11.0, 23.0, 11.0, 23.0] and (d > 0).all()
+    t = np.arange(len(stamp)) * 1e-3
+    run = Run(t, np.zeros((len(t), 6)), np.zeros((len(t), 6)), np.repeat(stamp[:, None], 6, 1), np.zeros(len(t)),
+              np.zeros((len(t), 6)), np.zeros(0), [])
+    assert len(run.reads(0)[0]) == 6

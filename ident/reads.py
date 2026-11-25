@@ -4,7 +4,8 @@ for the co-simulation (bench/read_cadence.py), which hand this module the same t
 A read is new when the stamp it carries moves: the G474 stamps each position read with its own TIM time (host/clocksync.py), and the
 STATUS that carries it comes every tick, so a stamp repeats until the next read. (The host-time stamp `stamp − theta` is NOT an
 identity: the clock fit's theta changes with every STATUS, so one read looks like many.) Legacy .npz files kept only that host-time
-stamp: for them a jump of more than LEGACY_JUMP is a new read (theta drifts by < 0.1 ms between ticks).
+stamp: for them a jump of more than LEGACY_JUMP is a new read (theta drifts by < 0.1 ms between ticks). A stamp that goes BACK
+(the G474 restarted and counts from 0) is a new read too; the interval across the restart is left out, so no interval is negative.
 
 The firmware's own thresholds for a read that is too old or a drive that stopped following its F5s are read from its header
 (`fw_const`: firmware/g474/core/fw_cfg.h), not copied: `follow_stalls` is core/fw_reads.c `follow_check` on a recorded run.
@@ -12,6 +13,7 @@ The firmware's own thresholds for a read that is too old or a drive that stopped
 
 from __future__ import annotations
 
+import math
 import re
 from pathlib import Path
 
@@ -24,9 +26,9 @@ ALTERNATING = 1.6  # an interval this many times its neighbour's: the short/long
 
 def fw_const(name: str) -> float:
     """`FW_<name>`'s number in the firmware's fw_cfg.h (the one place it is written)."""
-    m = re.search(rf"^#define\s+FW_{name}\s+([-+0-9.eE]+)", CFG.read_text(), re.M)
-    if m is None:
-        raise KeyError(f"FW_{name} is not a plain number in {CFG}")
+    m = re.search(rf"^#define\s+FW_{name}\s+(\S+?)(?=\s|/\*|//|$)", CFG.read_text(), re.M)  # (a comment or the line's end follows the value)
+    if m is None or not re.fullmatch(r"[-+]?\d+(\.\d*)?([eE][-+]?\d+)?", m.group(1)):
+        raise KeyError(f"FW_{name} is not a plain number in {CFG}: {m.group(1) if m else 'not defined'}")
     return float(m.group(1))
 
 
@@ -46,11 +48,14 @@ def intervals_ms(stamp: np.ndarray, tol: float = 0.0, keep: np.ndarray | None = 
     new = fresh(stamp, tol)
     if keep is not None:
         new &= keep
-    return np.diff(stamp[new]) * 1e3
+    d = np.diff(stamp[new]) * 1e3
+    return d[d > 0]  # (a stamp that went back is the G474 restarting: a new read, but no interval across the restart)
 
 
 def cadence(x: np.ndarray) -> dict:
     """Rhythm of intervals x (ms): n, median, p99, std, mean Hz, and the share of intervals that alternate short/long."""
+    if len(x) == 0:
+        return {"n": 0, "median": math.nan, "p99": math.nan, "std": math.nan, "hz": math.nan, "alternating": math.nan}
     alt = float(np.mean((x[1:] > ALTERNATING * x[:-1]) | (x[:-1] > ALTERNATING * x[1:]))) if len(x) > 2 else float("nan")
     return {"n": len(x), "median": float(np.median(x)), "p99": float(np.percentile(x, 99)), "std": float(x.std()),
             "hz": float(1e3 / x.mean()), "alternating": alt}

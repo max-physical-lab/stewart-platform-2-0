@@ -58,7 +58,7 @@ def report(res) -> None:
     d, frames, busy = res
     for i, x in enumerate(d):
         print(" ", reads.line(f"leg {i}", x))
-    print(" ", reads.line("all  ", np.concatenate(d)))
+    print(" ", reads.line("all  ", np.concatenate(d) if d else np.zeros(0)))
     if frames is not None:
         print(f"bus frames/s {frames[0]:.0f} {frames[1]:.0f}; wire busy (47+8n bits x1.15 stuffing, 500 kbps) {busy[0]:.1%} {busy[1]:.1%}")
 
