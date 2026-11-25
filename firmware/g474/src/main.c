@@ -54,6 +54,7 @@ static uint32_t busy_cyc, max_cyc, win_start, win_events;
 static uint32_t prof_total, prof_irq; /* CPU load while ON: SysTick (1 kHz, above every handler) finds an interrupt handler running (an IABR bit) or the main loop (idle: it only sleeps and feeds the watchdog); LOG! says the share */
 static uint32_t starve_n, starve_max; /* main-loop starvations of 30 ms or more (the load that the CPU could not give it) and the longest, ms: LOG! says them */
 static uint32_t prof_n[2], prof_sum[2], prof_max[2]; /* [0] the tick event, [1] a CAN rx: count, cycles, worst (live: LOG! prints them) */
+static uint32_t usb_n, usb_max; /* a USB packet in (the OTG interrupt: the OUT endpoint NAKs the host's write until it returns): count, worst cycles; LOG! prints them */
 static void load_note(uint32_t t0, int kind) {
     uint32_t c = DWT->CYCCNT - t0;
     prof_n[kind]++;
@@ -258,9 +259,9 @@ static void dfu_watch(const uint8_t *p, size_t n) {
         if (lat == sizeof LOG_WORD - 1) { /* the console's last lines (S, A, X: TEC, errors, given-up requests) as text on the link */
             static char text[1536];
             lat = 0;
-            size_t m = (size_t)snprintf(text, sizeof text, "N %s|reset=%d\nM %s\nP tick n=%lu avg=%lu max=%lu rx n=%lu avg=%lu max=%lu (cycles; 170 MHz) cpu: %lu of %lu ON samples (1 kHz) in an interrupt handler, main loop starved 30 ms or more: %lu times, longest %lu ms, iwdg pr=%lu rlr=%lu\n", boot_note, (int)boot_reset, boot_note2,
+            size_t m = (size_t)snprintf(text, sizeof text, "N %s|reset=%d\nM %s\nP tick n=%lu avg=%lu max=%lu rx n=%lu avg=%lu max=%lu usb n=%lu max=%lu (cycles; 170 MHz) cpu: %lu of %lu ON samples (1 kHz) in an interrupt handler, main loop starved 30 ms or more: %lu times, longest %lu ms, iwdg pr=%lu rlr=%lu\n", boot_note, (int)boot_reset, boot_note2,
                                     (unsigned long)prof_n[0], (unsigned long)(prof_sum[0] / (prof_n[0] ? prof_n[0] : 1)), (unsigned long)prof_max[0],
-                                    (unsigned long)prof_n[1], (unsigned long)(prof_sum[1] / (prof_n[1] ? prof_n[1] : 1)), (unsigned long)prof_max[1], (unsigned long)prof_irq, (unsigned long)prof_total, (unsigned long)starve_n, (unsigned long)starve_max, (unsigned long)IWDG->PR, (unsigned long)IWDG->RLR);
+                                    (unsigned long)prof_n[1], (unsigned long)(prof_sum[1] / (prof_n[1] ? prof_n[1] : 1)), (unsigned long)prof_max[1], (unsigned long)usb_n, (unsigned long)usb_max, (unsigned long)prof_irq, (unsigned long)prof_total, (unsigned long)starve_n, (unsigned long)starve_max, (unsigned long)IWDG->PR, (unsigned long)IWDG->RLR);
             for (int q = 0; q < FW_N && m + 80 < sizeof text; q++) { /* the delivery's health per leg: slots skipped / read slips since boot, the tick fit's restarts, locked now (a drive that is not has its reads carried by its partners' gaps) */
                 const fw_leg *lg = &g_app.core.leg[q];
                 m += (size_t)snprintf(text + m, sizeof text - m, "L %d skips=%ld slips=%ld epoch=%lu locked=%d\n", q, (long)lg->skips, (long)lg->slips, (unsigned long)lg->tick.epoch, isfinite(lg->slot_t));
@@ -287,9 +288,12 @@ void hal_core_usb_rx(const uint8_t *p, size_t n) {
     uint8_t e[3] = {0, 0, 1}; /* a USB packet in: 'E' on bus 2, id = its bytes, d2 1 at its start, 2 at its end with d0..1 = the cycles / 64 */
     hal_trace(2, 'E', (uint32_t)n, 3, e, (uint32_t)(uint64_t)(hal_now() * (double)BOARD_TICK_HZ));
 #endif
+    uint32_t u0 = DWT->CYCCNT;
     dfu_watch(p, n);
     fw_app_rx(&g_app, hal_now(), p, n);
     hal_pump();
+    usb_n++;
+    if (DWT->CYCCNT - u0 > usb_max) usb_max = DWT->CYCCNT - u0;
 #ifdef HAL_TRACE
     uint32_t cy = (DWT->CYCCNT - c0) >> 6;
     e[0] = (uint8_t)(cy >> 8);
