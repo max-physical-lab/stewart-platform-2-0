@@ -13,9 +13,7 @@ import numpy as np
 from hwc import wire
 
 from balance.control import ControlSpec
-from balance.params import drive
 from balance.scenarios import SETTLE_MM
-from balance.servo import load
 
 from . import hostframe, robotjson
 from .host import Hold
@@ -38,7 +36,7 @@ def hello(live) -> dict:
     return wire.hello(robotjson.robot_of(live.rig), rate={"frame_hz": FRAME_HZ, "ctrl_hz": live.session.runner.rate},
                       mode=mode_of(h), modes=MODES, scene=robotjson.SCENE, power=live.session.status().state,
                       paused=False, k=1.0, build=BUILD, machine=str(live.spec),
-                      **hostframe.machine_hello(drive(live.rig, load()[1]["j0"])["ratio"], plant.home.tolist(), safety,
+                      **hostframe.machine_hello(live.ratio, plant.home.tolist(), safety,
                                                 {"target": list(spec.target), "settle": SETTLE_MM, "tiltMax": min(spec.tilt_max, cap)},
                                                 scripts=live.scripts))
 
@@ -62,9 +60,8 @@ def frame(live) -> dict:
     j = live.joints or []
     return {"type": "frame", "t": round(t, 4), "w": time.perf_counter(), "q": [x for leg in j for x in leg],
             "base": {"pose": blk["pose"]}, "mode": mode, "paused": False, "k": 1.0, "rt": 1.0, "driver": live.driver(),
-            "host": {"t": t, "mode": mode, **blk, "joints": j, "move": None, "target": blk["setpoint"], "targetBy": None,
-                     "targetJoints": tj, "script": None, "est": None, "catch": None, "ret": None, "limit": None, "walking": False,
-                     "certifying": None, "link": _finite(link), "tick": run.jitter(), "failed": failed}}
+            "host": {"t": t, "mode": mode, **blk, "joints": j, "target": blk["setpoint"], "targetJoints": tj,
+                     **hostframe.no_mode(), "link": _finite(link), "tick": run.jitter(), "failed": failed}}
 
 
 def _finite(d: dict) -> dict:

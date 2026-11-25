@@ -1,0 +1,120 @@
+"""What keeps the real machine safe in its served session (host/reallive.py), through the ws and the lease, on the emulated G474
+(no serial device is opened): Stop is never queued behind a slow command, a command that blows up is a refusal and not a dead
+thread, a command waiting behind a slow one is checked against the lease again when it runs, a thread that dies ends the session
+at once (drives told stop), and frames that keep failing do. The faults are injected at the machine and the frame function (the
+hardware's side), the checks are what the pages see."""
+
+import asyncio
+import json
+import time
+
+import pytest
+
+from host import reallive, realframe
+from host.host import Follow, Hold
+
+from tests.realws import SlowEnable, emu_server, next_msg, run, until
+
+
+def ticking(live) -> bool:
+    t = live.session.runner.thread
+    return t is not None and t.is_alive()
+
+
+async def _claimed(c, hub):
+    ws = await c.ws_connect("/ws")
+    me = (await next_msg(ws, "hello"))["you"]
+    await ws.send_str(json.dumps({"type": "claim"}))
+    await until(lambda: hub.lease.holder == me)
+    return ws, me
+
+
+def test_stop_does_not_wait_behind_an_enable_that_waits_for_its_reply():
+    async def go():
+        async with emu_server() as (c, hub, live):
+            a, me = await _claimed(c, hub)
+            enable = SlowEnable(live.session.machine, secs=1.0)
+            await a.send_str(json.dumps({"type": "power", "action": "enable"}))
+            await until(lambda: enable.entered)  # the command thread is inside it now
+            t0 = time.monotonic()
+            await a.send_str(json.dumps({"type": "power", "action": "stop"}))
+            r = await next_msg(a, "refused", has="stop")  # (the cold machine is off: the G474 refuses a stop; the answer is the proof it ran)
+            assert time.monotonic() - t0 < 0.4 and r["re"] == "power", time.monotonic() - t0
+            assert enable.calls[:2] == ["enable", "stop"]
+            await a.close()
+    run(go())
+
+
+def test_a_command_that_blows_up_is_refused_and_stop_and_the_hold_still_work():
+    async def go():
+        async with emu_server() as (c, hub, live):
+            a, me = await _claimed(c, hub)
+            SlowEnable(live.session.machine, boom=KeyError("boom"))
+            await a.send_str(json.dumps({"type": "power", "action": "enable"}))
+            r = await next_msg(a, "refused", has="KeyError")
+            assert r["re"] == "power" and r["to"] == me
+            assert all(t.is_alive() for t in (live.thread, *live._others)) and not live.fatal
+            await a.send_str(json.dumps({"type": "power", "action": "stop"}))  # Stop still goes
+            await next_msg(a, "refused", has="stop")
+            live.drive(me, Follow(lambda t: live.session.host.setpoint))
+            await a.close()  # and the leader leaving still ends in a Hold
+            await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None)
+            assert all(t.is_alive() for t in (live.thread, *live._others))
+    run(go())
+
+
+def test_a_queued_command_is_checked_against_the_lease_when_it_runs():
+    async def go():
+        async with emu_server() as (c, hub, live):
+            a, me = await _claimed(c, hub)
+            enable = SlowEnable(live.session.machine, secs=1.0)
+            await a.send_str(json.dumps({"type": "power", "action": "enable"}))
+            await until(lambda: enable.entered)
+            await a.send_str(json.dumps({"type": "mode", "mode": "idle"}))  # waits behind the enable: A leads now
+            await asyncio.sleep(0.2)
+            hub.lease.last -= 6.0  # A is silent past the lease, B takes the machine
+            b = await c.ws_connect("/ws")
+            you = (await next_msg(b, "hello"))["you"]
+            await b.send_str(json.dumps({"type": "claim"}))
+            await until(lambda: hub.lease.holder == you)
+            r = await next_msg(a, "refused", re="mode")  # it runs after the enable's second: A no longer leads
+            assert "no longer leads" in r["message"]
+            await a.close()
+            await b.close()
+    run(go())
+
+
+def test_a_thread_that_dies_ends_the_session_at_once_with_the_drives_told_stop():
+    async def go():
+        async with emu_server() as (c, hub, live):
+            ws = await c.ws_connect("/ws")
+            await next_msg(ws, "hello")
+
+            def boom():
+                raise RuntimeError("the inbox broke")
+            live.inbox.empty = boom  # the command thread's loop, outside a command: nothing catches it there but the guard
+            live._wake.set()
+            e = await next_msg(ws, "error", fatal=True)
+            assert "command thread died" in e["message"] and "RuntimeError" in e["message"]
+            await until(lambda: live._closed and not live.thread.is_alive() and not ticking(live))  # closed now, not at the next page
+            assert live.fatal and not ticking(live)
+            with pytest.raises(RuntimeError, match="host died"):  # a page joining now is told so (the hub answers it fatally), not given a hello and silence
+                live.hello()
+            await ws.close()
+    run(go())
+
+
+def test_frames_that_keep_failing_end_the_session_at_once(monkeypatch):
+    async def go():
+        async with emu_server() as (c, hub, live):
+            ws = await c.ws_connect("/ws")
+            await next_msg(ws, "hello")
+
+            def boom(_live):
+                raise ValueError("no frame")
+            monkeypatch.setattr(realframe, "frame", boom)
+            e = await next_msg(ws, "error", fatal=True, timeout=10)
+            assert "frames fail" in e["message"] and reallive.FRAME_FAILS == 12
+            await until(lambda: live._closed)
+            await ws.close()
+    run(go())

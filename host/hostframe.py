@@ -65,6 +65,16 @@ def block(h, st) -> dict:
             "unreachable": h.unreachable, "lost": h.lost, "folded": h.folded}
 
 
+# what only a running mode has (host/report.py frame: a move's progress, a script, Balance's estimate, Catch, Return, the stream's limit and
+# walk, a way out being certified, whose target it is): the real machine runs none yet, so a frame says none (tests/test_real_live.py
+# keeps this list to the simulated frame's keys)
+MODE_KEYS = ("move", "targetBy", "script", "est", "catch", "ret", "limit", "walking", "certifying")
+
+
+def no_mode() -> dict:
+    return {k: (False if k == "walking" else None) for k in MODE_KEYS}
+
+
 def machine_hello(ratio, home, safety, balance: dict, scripts=None) -> dict:
     """hello's keys about the machine: the drive's ratio, the rest pose, the motion space's extents and crank bands, Balance's target."""
     return {"rpmMax": RPM_MAX, "torqueShare": TORQUE_SHARE, "ratio": ratio,

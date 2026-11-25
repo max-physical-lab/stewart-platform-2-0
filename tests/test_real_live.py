@@ -73,3 +73,24 @@ def test_a_page_is_read_only_until_it_claims_and_stop_is_everyones(session):
     lease.take(7, {"type": "claim"})  # what the hub does with a command the session took
     assert live.command({"type": "mode", "mode": "idle"}, 7) is True and live.driver() == 7
     lease.leave(7)
+
+
+def test_a_real_frame_says_what_the_simulated_one_says(rig_json, session):
+    """One vocabulary: every key of the real hello and frame is the simulated session's own (the real-only ones listed), and the keys a
+    running mode adds are the ones host/hostframe.py MODE_KEYS lets the real frame say none of (no second truth)."""
+    from host import hostframe, report
+    from host.live import Live
+    sim = Live(rig_json, lambda m: None, powered=True, seed=5)
+    sim.runner.advance(0.2)
+    sf, sh = report.frame(sim), report.hello(sim)
+    live, out, _ = session
+    rf, rh = _wait(out, lambda m: m.get("type") == "frame"), live.hello()
+    assert set(rf) - set(sf) == {"driver"} and set(rf["host"]) - set(sf["host"]) == {"joints", "link", "tick", "failed"}
+    assert set(rh) - set(sh) == {"machine"} and set(hostframe.MODE_KEYS) <= set(sf["host"]) and set(hostframe.MODE_KEYS) <= set(rf["host"])
+    assert set(rh["balance"]) == set(sh["balance"]) and rh["ratio"] == sh["ratio"] and rh["home"] == sh["home"]
+
+
+def test_a_machine_that_gives_no_status_is_not_served(monkeypatch):
+    monkeypatch.setattr(reallive, "SETTLE", 0.0)
+    with pytest.raises(Exception, match="gave no status"):
+        reallive.build(machsel.parse("emu"), SCALE, None, lambda m: None, Lease(REAL_POLICY))

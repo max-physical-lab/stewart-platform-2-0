@@ -5,7 +5,7 @@ action but stop, a mode, later a script or a record) is taken only from the page
 `claim` (taken, a no-op: the lease is renewed by any command the session takes, so a script client sends one a second to keep it
 past hwc.serve.lease.LEASE). A page that has not claimed is refused with the way out in the message.
 
-`run` executes on the command thread (the machine answers a power action within REPLY_TIMEOUT: never on the server's loop); the
+`run` executes on a command thread (the machine answers a power action within REPLY_TIMEOUT: never on the server loop); the
 actions are host/realsession.Session's own (its release guard, its enable rule), nothing new."""
 
 from __future__ import annotations
@@ -27,9 +27,14 @@ def admit(live, msg, page) -> bool | str:
         return _no(live, page, msg, f"unknown command {kind!r}")
     if kind == "claim":
         return "claimed"
-    if REAL_POLICY.key(msg) not in REAL_POLICY.free and live.lease.holder != page:
+    if not leads(live, msg, page):
         return _no(live, page, msg, f"{kind}: this page is read-only until it claims the machine ({{type: claim}})")
     return True
+
+
+def leads(live, msg, page) -> bool:
+    """Whether `page` may send this command now: Stop is every page's, the rest the lease holder's alone."""
+    return REAL_POLICY.key(msg) in REAL_POLICY.free or live.lease.holder == page
 
 
 def refused(msg, why: str, page) -> dict:
@@ -42,20 +47,28 @@ def _no(live, page, msg, why: str) -> bool:
     return False
 
 
+def power(live, msg: dict) -> None:
+    """A power action (Session.power's rules). Anything but Enable ends what drove the machine: the host holds where the encoders say."""
+    action = msg.get("action")
+    if action not in ACTIONS:
+        raise ValueError(f"power: {action!r}: one of {ACTIONS}")
+    live.session.power(action, force=msg.get("force") is True, leg=msg.get("leg"))
+    if action != "enable":
+        live.hold()
+
+
 def run(live, page, msg: dict) -> None:
-    """One admitted command, on the command thread; ValueError / LinkError: refused, nothing changed."""
-    kind, s = msg["type"], live.session
+    """One admitted command, on a command thread; ValueError / LinkError: refused, nothing changed. The lease is looked at again here:
+    the page that sent it may have left, or been taken over, while it waited behind a slow one."""
+    kind = msg["type"]
+    if not leads(live, msg, page):
+        raise ValueError(f"{kind}: page #{page} no longer leads (the lease is {live.lease.holder})")
     if kind == "power":
-        action = msg.get("action")
-        if action not in ACTIONS:
-            raise ValueError(f"power: {action!r}: one of {ACTIONS}")
-        s.power(action, force=msg.get("force") is True, leg=msg.get("leg"))
-        if action != "enable":
-            live.started_by = None  # whatever drove it is over (the host holds where the encoders say)
+        power(live, msg)
     elif kind == "mode":
         if msg.get("mode") != "idle":
             raise ValueError(f"mode {msg.get('mode')!r}: the real machine holds (idle) for now")
-        s.set_mode("hold")
-        live.started_by = None
+        live.session.set_mode("hold")
+        live.hold()
     else:
         raise ValueError(f"{kind}: not on the real machine yet")
