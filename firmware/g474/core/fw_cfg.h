@@ -100,6 +100,9 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 /* host/fwboot.py, in the drive's own register units (servo42d-model §6: 0x9D errors 36000 = 360 deg,
  * time 20.2 ms a unit; 129 deg = 12900, 0.202 s = 10; 0x98 in ms, the drive stops 302.6 ms after) */
 #define FW_STALL_ERR 12900
+#ifndef FW_ENABLE_STAGGER
+#define FW_ENABLE_STAGGER 0.0 /* s: Enable sends F3 1 to leg i at i * this (0: all together); bench env drg_st10_stagger tests the silent F5 hang against a supply that takes six drives' hold current at once */
+#endif
 #ifndef FW_ZERO_SETTLE
 #define FW_ZERO_SETTLE 0.0 /* s: no frame to a drive this long after its 0x92 reply (bench env drg_st10_zset tests the silent F5 hang against it) */
 #endif

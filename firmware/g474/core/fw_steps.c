@@ -120,6 +120,12 @@ static void cleared(fw_t *f, unsigned which, double until) {
 void fw_due_run(fw_t *f, const fw_due *d) {
     switch (d->kind) {
     case TS_ENABLED: enabled_step(f); break;
+    case TS_ENLEG:
+        if (f->state == FW_ENABLING)
+            for (int i = 0; i < FW_N; i++)
+                if (d->mask >> i & 1) fw_send_ctl(f, i, 0xF3, true);
+        fw_expect(f, d->mask);
+        break;
     case TS_RELEASE:
         if (f->state != FW_OFF) break;
         for (int i = 0; i < FW_N; i++) {

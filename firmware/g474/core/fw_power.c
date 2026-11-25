@@ -73,14 +73,15 @@ bool fw_power(fw_t *f, double now, int action) {
         if (s == FW_OFF) {
             for (int i = 0; i < FW_N; i++) { /* F3 1 first (it clears the lag a disabled drive has gathered and shifts its coordinates by it, servo42d-model §5); the zero follows in enabled_step, when 0x39 is ~0 */
                 f->leg[i].cmd = f->leg[i].q;
-                fw_send_ctl(f, i, 0xF3, true);
+                if (FW_ENABLE_STAGGER > 0.0 && i > 0) fw_at(f, now + i * FW_ENABLE_STAGGER, TS_ENLEG, 1u << i, NAN); /* (bench: one leg at a time) */
+                else fw_send_ctl(f, i, 0xF3, true);
                 f->leg[i].drive = DV_ON;
             }
-            fw_expect(f, ALL);
+            fw_expect(f, FW_ENABLE_STAGGER > 0.0 ? 1u : ALL);
             f->last_tag = f->last_arr = NAN;
             f->en_tries = 0;
             f->state = FW_ENABLING;
-            fw_at(f, now + FW_SETTLE, TS_ENABLED, 0, NAN);
+            fw_at(f, now + FW_SETTLE + (FW_ENABLE_STAGGER > 0.0 ? (FW_N - 1) * FW_ENABLE_STAGGER : 0.0), TS_ENABLED, 0, NAN);
         } else if (fw_legs_where(f, 2) != ALL) { /* stopped after a clear that never ran the others */
             return refuse(f, "enable: legs", fw_legs_where(f, 1), "are disabled: Release, then Enable");
         } else {
