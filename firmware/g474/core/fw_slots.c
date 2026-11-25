@@ -234,6 +234,13 @@ void fw_slots(fw_t *f) {
     for (int i = 0; i < FW_N; i++) {
         const fw_leg *l = &f->leg[i];
         bool starved = f->cfg.hardened && isfinite(l->t_read) && f->now - l->t_read > FW_READ_MAX; /* the bound on a position read's age: a drive its partner's gaps do not reach reads on the timer's slot */
+        if (starved && f->state == FW_ON && l->drive == DV_ON) {
+            fw_leg *w = &f->leg[i];
+            w->old_n[fw_locked(f, i) ? 0 : fw_acquiring_by_partner(f, i) ? 1 : 2]++;
+            if (!isnan(l->asked)) w->old_n[3]++;
+            if (f->now < l->quiet) w->old_n[4]++;
+            if (f->now < l->reply_due) w->old_n[5]++;
+        }
         if (fw_locked(f, i) || (fw_acquiring_by_partner(f, i) && !starved)) due &= ~(1u << i); /* on its own tick: in its gaps */
     }
     if (due) fw_read(f, due, -1);
