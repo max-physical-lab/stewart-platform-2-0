@@ -57,6 +57,8 @@ class RealLive:
         self._stop, self._wake = threading.Event(), threading.Event()
         self._stopped_here: set = set()  # Stops run on their own thread, still waiting in the inbox (ids): the command thread skips them
         self._closing, self._closed = threading.Lock(), False
+        self._stops = threading.Lock()  # the Stop thread's state: one at a time (repeated Stops are one more run, not a thread each)
+        self._stop_epoch, self._stopping, self._stop_again = 0, False, False
         self.thread = threading.Thread(target=self._guarded(self._frames, "frame"), name="real-frames", daemon=True)  # alive as this is
         self._others = [threading.Thread(target=self._guarded(self._commands, "command"), name="real-commands", daemon=True),
                         threading.Thread(target=self._guarded(self._watch, "watchdog"), name="real-watch", daemon=True)]
@@ -89,15 +91,42 @@ class RealLive:
             key = id(msg)
             if is_stop := REAL_POLICY.key(msg) == ("power", "stop"):
                 self._stopped_here.add(key)  # (before it is queued: the command thread must find it marked)
+                with self._stops:
+                    self._stop_epoch += 1  # (a drive command already taken off the queue is older than this Stop: _commands)
             dropped = self.inbox.put(page, msg)  # a Stop drops the drives queued before it
             for p, m, why in dropped:
                 self._out(realcmd.refused(m, why, p))
             if is_stop:
                 if any(m is msg for _, m, _ in dropped):
                     self._stopped_here.discard(key)  # (a flood's: never queued)
-                threading.Thread(target=self._guarded(lambda: self._run(page, msg), "stop"), name="real-stop", daemon=True).start()
+                self._stop_soon(page, msg)
             self._wake.set()
         return bool(verdict)
+
+    def _stop_soon(self, page, msg) -> None:
+        """A Stop on a thread of its own, at once. While one is waiting for its REPLY (up to REPLY_TIMEOUT) the next ones are one more run
+        after it, not a thread each: a burst of Stops is two sends at most."""
+        with self._stops:
+            if self._stopping:
+                self._stop_again = True
+                return
+            self._stopping = True
+        threading.Thread(target=self._guarded(lambda: self._stop_loop(page, msg), "stop"), name="real-stop", daemon=True).start()
+
+    def _stop_loop(self, page, msg) -> None:
+        while True:
+            if page is None:  # a Stop sent after a drive command overtook the page's: nobody to tell
+                try:
+                    realcmd.power(self, msg)
+                except Exception:  # noqa: BLE001 — (the machine refusing a Stop of an off machine is the answer it should give)
+                    pass
+            else:
+                self._run(page, msg)
+            with self._stops:
+                if not self._stop_again:
+                    self._stopping = False
+                    return
+                self._stop_again = False
 
     # ---- who drives ----
     def driver(self):
@@ -183,11 +212,15 @@ class RealLive:
             self._wake.wait(0.5)
             self._wake.clear()
             while not self.inbox.empty() and not self._stop.is_set():
+                epoch = self._stop_epoch  # (before the get: a Stop that lands after it is newer than this command, and may be ahead of its write)
                 page, msg = self.inbox.get()
                 if id(msg) in self._stopped_here:  # a Stop: run already, on its own thread
                     self._stopped_here.discard(id(msg))
                     continue
                 self._run(page, msg)
+                if self._stop_epoch != epoch and msg.get("type") == "power" and msg.get("action") != "stop":
+                    # a Stop came while this power action was on its way out: it may have gone out after the Stop, so the Stop is said again
+                    self._stop_soon(None, {"type": "power", "action": "stop"})
 
     def _watch(self) -> None:
         h = self.session.host

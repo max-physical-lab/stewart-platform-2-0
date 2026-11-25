@@ -48,13 +48,16 @@ def _no(live, page, msg, why: str) -> bool:
 
 
 def power(live, msg: dict) -> None:
-    """A power action (Session.power's rules). Anything but Enable ends what drove the machine: the host holds where the encoders say."""
+    """A power action (Session.power's rules). Anything but Enable ends what drove the machine whether or not the G474 took it (a Stop it
+    refuses, a link that drops mid-command): the host holds where it is, never a mode still running toward a target."""
     action = msg.get("action")
     if action not in ACTIONS:
         raise ValueError(f"power: {action!r}: one of {ACTIONS}")
-    live.session.power(action, force=msg.get("force") is True, leg=msg.get("leg"))
-    if action != "enable":
-        live.hold()
+    try:
+        live.session.power(action, force=msg.get("force") is True, leg=msg.get("leg"))
+    finally:
+        if action != "enable":
+            live.hold()
 
 
 def run(live, page, msg: dict) -> None:

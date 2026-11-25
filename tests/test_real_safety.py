@@ -6,6 +6,7 @@ hardware's side), the checks are what the pages see."""
 
 import asyncio
 import json
+import threading
 import time
 
 import pytest
@@ -117,4 +118,48 @@ def test_frames_that_keep_failing_end_the_session_at_once(monkeypatch):
             assert "frames fail" in e["message"] and reallive.FRAME_FAILS == 12
             await until(lambda: live._closed)
             await ws.close()
+    run(go())
+
+
+def test_a_refused_power_stop_still_leaves_the_host_holding():
+    async def go():
+        async with emu_server() as (c, hub, live):
+            a, me = await _claimed(c, hub)
+            live.drive(me, Follow(lambda t: live.session.host.setpoint))
+            assert not isinstance(live.session.host.mode, Hold)
+            await a.send_str(json.dumps({"type": "power", "action": "stop"}))
+            await next_msg(a, "refused", has="stop")  # the cold machine's G474 refuses it: the host holds all the same
+            await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None)
+            await a.close()
+    run(go())
+
+
+def test_a_stop_is_not_overtaken_by_an_enable_taken_off_the_queue_before_it():
+    async def go():
+        async with emu_server() as (c, hub, live):
+            a, me = await _claimed(c, hub)
+            enable = SlowEnable(live.session.machine, secs=0.8)  # taken off the queue, not yet written, when the Stop comes
+            await a.send_str(json.dumps({"type": "power", "action": "enable"}))
+            await until(lambda: enable.entered)
+            await a.send_str(json.dumps({"type": "power", "action": "stop"}))
+            await until(lambda: len(enable.calls) == 3, 5)  # the Enable, the Stop, and the Stop said again once the Enable is past it
+            await asyncio.sleep(0.3)
+            assert enable.calls == ["enable", "stop", "stop"] and isinstance(live.session.host.mode, Hold)
+            await a.close()
+    run(go())
+
+
+def test_a_burst_of_stops_is_one_thread_and_two_sends_at_most():
+    async def go():
+        async with emu_server() as (c, hub, live):
+            a, me = await _claimed(c, hub)
+            stop = SlowEnable(live.session.machine, secs=0.4, slow="stop")  # every Stop waits for its reply
+            peak = 0
+            for _ in range(40):
+                await a.send_str(json.dumps({"type": "power", "action": "stop"}))
+                peak = max(peak, sum(t.name == "real-stop" for t in threading.enumerate()))
+            await asyncio.sleep(1.6)
+            assert peak <= 1 and 1 <= stop.calls.count("stop") <= 3, (peak, stop.calls)
+            await until(lambda: not any(t.name == "real-stop" for t in threading.enumerate()), 5)
+            await a.close()
     run(go())

@@ -113,7 +113,7 @@ from hwc import wire
 from space.platform import Platform
 
 from . import clock, commands, disturb, rallylive, robotjson
-from .hostframe import Drawn, block, drawn, machine_hello  # noqa: F401 — Drawn, drawn: what the tests and pages name here
+from .hostframe import Drawn, block, drawn, machine_hello, mode_keys  # noqa: F401 — Drawn, drawn: what the tests and pages name here
 from .hostframe import known as _known  # noqa: F401
 from .catch import Catch
 from .returner import Return
@@ -221,14 +221,12 @@ def frame(live) -> dict:
     if isinstance(mode, ScriptRun):
         script = {"name": mode.name, "elapsed": mode.elapsed(h.t), "T": mode.script.duration}
     out = {"t": h.t, "mode": live.mode, **block(h, live.runner.machine.status()),
-           "move": motion.progress() if mode is motion else None,
            "target": (live.held if live.held is not None  # a stream's target waiting for its way in: where it goes
                       else motion.target() if mode is motion else h.setpoint).tolist(),
-           "targetBy": live.target_by if mode is motion else None,
-           "script": script, "est": est, "catch": catch, "ret": ret,
-           "limit": live.safety.limit if mode is motion else None,
-           "walking": live.mode == "stream" and live.safety.walking,
-           "certifying": live.certifier.job.state() if live.certifier.busy else None}
+           **mode_keys(move=motion.progress() if mode is motion else None, targetBy=live.target_by if mode is motion else None,
+                       script=script, est=est, catch=catch, ret=ret, limit=live.safety.limit if mode is motion else None,
+                       walking=live.mode == "stream" and live.safety.walking,
+                       certifying=live.certifier.job.state() if live.certifier.busy else None)}
     if mode is not motion:  # in Stream and Move the pages draw their sliders' target (host/place.py)
         out["targetJoints"] = drawn(p).target(out["target"])
     if isinstance(mode, (Balance, Catch, Return)):
