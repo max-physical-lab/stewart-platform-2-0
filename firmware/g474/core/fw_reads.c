@@ -65,7 +65,7 @@ void fw_read(fw_t *f, unsigned which, int reg) {
     for (int i = 0; i < FW_N; i++) {
         fw_leg *l = &f->leg[i];
         if (!(which >> i & 1) || !(f->now >= l->quiet)) continue;
-        int wanted = l->want == WANT_EN ? RQ_EN : l->want == WANT_TRIP ? RQ_TRIP : 0;
+        int wanted = l->diag35 ? RQ_ORIGIN : l->want == WANT_EN ? RQ_EN : l->want == WANT_TRIP ? RQ_TRIP : 0;
         int r = reg >= 0 ? reg : wanted ? wanted : ROTATION[l->rot % 6];
         if (fw_request(f, i, r) && !(reg >= 0 || wanted)) l->rot = (l->rot + 1) % 6;
     }
@@ -93,6 +93,7 @@ static void follow_check(fw_t *f, int i, double r, double t) {
         snprintf(s, sizeof s, "leg %d: drive does not follow F5 (read still for %.0f ms, target moved %.1f deg)", i, (t - l->fz_t) * 1e3,
                  (l->fz_hi - l->fz_lo) / k);
         l->fz_t = NAN;
+        l->diag35 = true;
         fw_fail(f, s, false, true); /* (held at the commands: a read that froze is not where the leg is, so the stale read is no hold point) */
     }
 }

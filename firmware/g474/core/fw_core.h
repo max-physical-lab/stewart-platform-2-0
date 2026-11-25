@@ -45,6 +45,7 @@ typedef struct {
     int misses, rot, boot, rewrites, drive, want, req_kind;
     int64_t req_k, req_ep;
     bool enabled, tripped, suspect, acq_hold, boot_wr;
+    bool diag35;      /* a follow fault asked for the drive's own single-turn angle (0x35), logged next to what was read and commanded (fw_boot.c): the position read of a drive that stopped following is the one that cannot say if its motor moved */
     bool adopted;      /* its drive was enabled at power-up: held where it stands, q relative to that pose, nothing written to it */
     uint8_t req_code, req_dlc; /* the reply the request out waits for (dlc 0: any length) */
     double quiet, q, qd, t_read, c, target;

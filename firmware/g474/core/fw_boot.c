@@ -199,6 +199,15 @@ void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
             snprintf(m, sizeof m, "leg %d: setting 0x%02X refused (status %d)", i, kind == RQ_STALL_WR ? 0x9D : 0x98, (int)r->val);
             fw_fail(f, m, false, false);
         }
+    } else if (kind == RQ_ORIGIN && l->diag35) { /* (not an origin: the drive's own angle as a crank angle, logged beside the read and the command; nothing is zeroed) */
+        double N = f->cfg.ratio, sg = f->cfg.sign[i];
+        double a = (double)(((r->val % FW_ABS_AXIS) + FW_ABS_AXIS) % FW_ABS_AXIS) / (FW_ABS_AXIS / FW_TWO_PI);
+        double qa = pymod(sg * (a - f->abs_zero[i]), FW_TWO_PI) / N + f->turns[i] * (FW_TWO_PI / N); /* as origin() reads it (turns known) */
+        double qc = sg * l->target / N + l->c;                                                         /* the crank angle of the last command */
+        char m[120];
+        l->diag35 = false;
+        snprintf(m, sizeof m, "leg %d: 0x35 says crank %.2f deg, last read %.2f, last command %.2f", i, qa * (180.0 / M_PI), l->q * (180.0 / M_PI), qc * (180.0 / M_PI));
+        fw_say(f, m);
     } else if (kind == RQ_ORIGIN) {
         double a = (double)(((r->val % FW_ABS_AXIS) + FW_ABS_AXIS) % FW_ABS_AXIS) / (FW_ABS_AXIS / FW_TWO_PI);
         origin(f, i, a, tr);
