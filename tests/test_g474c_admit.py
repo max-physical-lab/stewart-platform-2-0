@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 from host import wire
-from tests.g474c.settings import SettingsWorld
+from host.emu.settings import SettingsWorld
 from tests.test_g474c_app import go, heard, machine, stream
 from tests.test_repo_rules import ROOT
 

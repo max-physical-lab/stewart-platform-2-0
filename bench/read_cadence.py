@@ -19,8 +19,8 @@ import numpy as np
 from ident import reads
 from ident.log import Run
 from tests.conftest import cold_clocks
-from tests.g474c import lib as c
-from tests.g474c.settings import SettingsWorld
+from host.emu import lib as c
+from host.emu.settings import SettingsWorld
 from tests.g474c.world import cal_and_start
 
 

@@ -1,0 +1,117 @@
+"""The emulated machine as a whole: the C firmware (host/emu/applib.py AppC, hardened, the real build's safety layer on) over the
+co-simulation world (host/emu/world.py) with the drives' settings page (host/emu/settings.py), on a plant adapter
+(host/emu/plants.py). Cold: lying on its stops, the firmware booting from the host's CONFIG; its calibration (`calib`: the
+CONFIG the host must send, the homing turn counts of where the cranks landed against where the encoders say) is what a host
+reads from the emulator (host/emulator.py prints it).
+
+`booted`: the machine as a session left it (on, at pose 0, holding): the cold machine is configured, enabled and walked to pose 0
+by a stand-in host (`bring_up`) in link time before anyone connects, and that host goes on holding it (`Ghost`) until a real one
+speaks (the firmware faults a silent PC after 250 ms, so a host that connects late would find a fault, not a machine on)."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+
+from host import wire
+from host.calib import IDENTITY, Calib
+from host.machine import machine_clocks
+
+from . import applib as A
+from .plants import CrudePlant, MujocoPlant
+from .settings import SettingsWorld
+
+TURN = 2 * math.pi / 16  # one motor turn, in crank rad
+LANDING = 1.5  # s a cold machine is left to fall onto its stops (host/live.py LANDING)
+FW_ID = 0xC0DE  # what the emulated firmware reports (the real build's is a hash of its source)
+WALK = 3.0  # s a booted machine's cranks take to reach pose 0 from where they landed
+STREAM = 1.25e-3  # s: the host's 800 Hz
+
+
+@dataclass
+class Rig:
+    world: SettingsWorld
+    app: A.AppC
+    calib: Calib
+    ghost: Ghost | None = None  # a booted machine's stand-in host, until a real one speaks
+
+    def reboot(self, reset: int) -> None:
+        """The firmware powers up again (reset cause `reset`: host/emu/applib.py), the drives and the shafts as they are."""
+        self.app = self.world.fw = A.AppC(self.world.p.t, reset, fw_id=FW_ID, hardened=True)
+        self.world.sent.clear()
+
+
+def build(seed: int = 0, plant: str = "mujoco", booted: bool = False, ball: str = "golf") -> Rig:
+    """A cold machine (or, `booted`, one left on at pose 0) on the plant adapter `plant` ('mujoco' | 'crude'), drawn from `seed`."""
+    rng = np.random.default_rng(seed)
+    clocks, abs0, log = machine_clocks(rng)[0], rng.uniform(0, 2 * math.pi, 6), []
+    if plant == "crude":
+        p = CrudePlant(abs0, clocks, 16 * rng.uniform(-0.9, 0.5, 6), log)
+    elif plant == "mujoco":
+        p = MujocoPlant(abs0, clocks, log, ball)
+        p.run_to(round(LANDING / p.dt))
+    else:
+        raise ValueError(f"plant {plant!r}: mujoco or crude")
+    want = p.cranks() + abs0 / 16  # what the encoders say each crank is (identity wiring)
+    calib = Calib(IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in np.floor(want / TURN)), (0.0,) * 6)
+    app = A.AppC(p.t, 0, fw_id=FW_ID, hardened=True)  # (no calibration: the boot waits for the host's CONFIG)
+    rig = Rig(SettingsWorld(abs0, None, None, clocks, fw=app, plant=lambda _: p, log=log), app, calib)
+    if booted:
+        bring_up(rig)
+    return rig
+
+
+class Ghost:
+    """A stand-in host: 800 Hz TARGETs for `q` with tags of its own (negative: before any real host's), until `rig` hears a real one."""
+
+    def __init__(self, rig: Rig, q):
+        self.rig, self.q, self.k, self.next = rig, np.asarray(q, float), 0, rig.world.p.t
+
+    def feed(self, t: float) -> None:
+        while self.next <= t:
+            self.rig.app.rx(t, wire.encode(wire.Target(-1e3 + self.k * STREAM, self.q)))
+            self.k, self.next = self.k + 1, self.next + STREAM
+
+    def next_due(self) -> float:
+        return self.next
+
+
+def run_to(rig: Rig, t_end: float, ghost: Ghost | None = None) -> None:
+    """The world on to `t_end` (plant s), the ghost's frames fed as they fall due."""
+    w = rig.world
+    while w.p.t < t_end:
+        step_to = min(t_end, ghost.next_due() if ghost else t_end)
+        w.advance(max(step_to, w.p.t + w.p.dt))
+        if ghost:
+            ghost.feed(w.p.t)
+        w._emit()
+
+
+def _wait(rig: Rig, state: str, limit: float, ghost: Ghost | None = None) -> None:
+    end = rig.world.p.t + limit
+    while rig.app.state != state:
+        if rig.world.p.t > end:
+            raise RuntimeError(f"the emulated firmware did not reach {state!r} in {limit} s: {rig.app.state} {rig.app.status(0.0)['fault']!r}")
+        run_to(rig, rig.world.p.t + 0.01, ghost)
+
+
+def bring_up(rig: Rig) -> Ghost:
+    """CONFIG, Enable and a walk to pose 0 (crank 0), by a stand-in host; the ghost that keeps holding it is left on `rig.ghost`."""
+    w, app = rig.world, rig.app
+    app.rx(w.p.t, wire.encode(rig.calib.config(1)))
+    w._emit()
+    _wait(rig, "off", 10)
+    run_to(rig, w.p.t + 0.5)  # (the drives answered; the platform at rest: Enable refuses while it moves)
+    app.rx(w.p.t, wire.encode(wire.PowerCmd(2, "enable", None)))
+    w._emit()
+    start = w.p.cranks().copy()
+    ghost = Ghost(rig, start)
+    _wait(rig, "on", 10, ghost)
+    t0 = w.p.t
+    while w.p.t < t0 + WALK + 1.0:
+        ghost.q = start * max(0.0, 1.0 - (w.p.t - t0) / WALK)
+        run_to(rig, w.p.t + STREAM, ghost)
+    rig.ghost = ghost
+    return ghost
