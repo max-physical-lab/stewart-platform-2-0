@@ -133,6 +133,7 @@ ls /dev/cu.usbmodem*                                              # the G474's C
 uv run python -m host.realsession --machine real:/dev/cu.usbmodemXXXX --log design/out/bringup/link.jsonl
 # or the server owns the link and the pages watch it (host/reallive.py; /control.html; a page is read-only until it sends {type: claim}, Stop is every page's):
 uv run python -m host.server 8731 --machine real:/dev/cu.usbmodemXXXX     # `--machine emu` for the emulator
+# `run excite scale=0.25 secs=6 taper=1 [--record NAME]` is ident/servo.py's stream about home (the dry-run ladder, §3: 0.25, 0.4, then 1; certified in the motion space before it starts)
 # a script or an agent is one more page of that server (host/client.py: sync API + CLI; `claim` renews the lease every 1 s; refused → `Refused`):
 uv run python -m host.client --url http://127.0.0.1:8731 power enable      # also: hello | frame | watch | wait <state> | mode <name> | run <script> [k=v …]
 ```

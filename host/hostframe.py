@@ -78,8 +78,10 @@ def mode_keys(**v) -> dict:
     return v
 
 
-def no_mode() -> dict:
-    return mode_keys(move=None, targetBy=None, script=None, est=None, catch=None, ret=None, limit=None, walking=False, certifying=None)
+def no_mode(**running) -> dict:
+    """The mode keys of a frame whose mode has none of them, but for `running` (the real machine's `script`)."""
+    return mode_keys(**{**dict(move=None, targetBy=None, script=None, est=None, catch=None, ret=None, limit=None, walking=False,
+                               certifying=None), **running})
 
 
 def machine_hello(ratio, home, safety, balance: dict, scripts=None) -> dict:

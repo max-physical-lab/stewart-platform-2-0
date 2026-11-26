@@ -49,7 +49,7 @@
 | `npm run battery` | 背：穩定性電池（擾動裕度、Bode） |
 | `uv run python -m mech.plots`／`mech.servo_score`／`host.delivery_study` | 力學圖／伺服誤差／G474 送達比較 |
 | `uv run python -m balance.validate`／`sensing`／`scenarios`／`montecarlo -n 200`／`fidelity` | 球平衡驗證／相機濾波／擾動／隨機擾動／撞擊 |
-| `uv run python -m host.record [golf/flick …]` | 背：錄成回放檔（`/replay.html`） |
+| `uv run python -m host.record [golf/flick …]` | 背：錄成回放檔（`/replay.html`）；實機／emu 的腳本錄製走 `host.client run excite --record NAME`（`host/realrecord.py`，同一種檔） |
 | `uv run python -m returning.reach`；`sh tools/lane.sh 16 uv run python -m returning.bench -n 3` | Return 可達集；Monte Carlo |
 | `npm run study`；`uv run python -m design.threshold`／`design.select`／`design.run <spec>`／`design.plot_method` | 背：設計掃描與規格驅動研究 |
 | `uv run python -m twin.drawing` | 頂板 1:1 切割圖 |

@@ -46,6 +46,7 @@ class Client:
         self._frame: dict | None = None
         self._seq = 0
         self._refused: list[dict] = []
+        self.recorded: list[dict] = []  # the server's `recorded` messages: a recording written
         self._closed = False
         self._renewing = None
         self._loop = asyncio.new_event_loop()
@@ -86,6 +87,8 @@ class Client:
                 self._frame, self._seq = m, self._seq + 1
             elif kind == "refused":
                 self._refused.append(m)
+            elif kind == "recorded":
+                self.recorded.append(m)
             elif kind == "error" and m.get("fatal"):
                 self.fatal = m.get("message", "fatal")
             self._cv.notify_all()
@@ -174,16 +177,25 @@ class Client:
     def mode(self, name: str) -> None:
         self.command({"type": "mode", "mode": name})
 
-    def script(self, name: str, **params) -> None:
+    def _script_up(self) -> bool:
+        return self._frame is not None and self._frame["host"]["script"] is not None
+
+    def script(self, name: str, timeout: float = 60.0, **params) -> None:
         """Start a script (host/realscripts.py); it runs until its end, `stop_script()`, a Stop, or this client leaving."""
-        self.command({"type": "script", "name": name, **params})
+        self.command({"type": "script", "name": name, **params}, self._script_up, timeout)
 
     def stop_script(self) -> None:
         self.command({"type": "stopScript"})
 
-    def record(self, name: str, script: str, **params) -> None:
+    def record(self, name: str, script: str, timeout: float = 60.0, **params) -> None:
         """Run `script` and record it (host/realrecord.py) as design/out/runs/<name>.json."""
-        self.command({"type": "record", "name": name, "script": script, **params})
+        self.command({"type": "record", "name": name, "script": script, **params}, self._script_up, timeout)
+
+    def wait_recorded(self, name: str, timeout: float = 60.0) -> dict:
+        """The server's word that recording `name` is written ({name, path, samples, ended}); TimeoutError after `timeout` s."""
+        if not self._wait(lambda: any(m["name"] == name for m in self.recorded), timeout, "the recording"):
+            raise TimeoutError(f"recording {name} not written within {timeout:g} s")
+        return next(m for m in self.recorded if m["name"] == name)
 
     def close(self) -> None:
         if self._renewing is not None:
@@ -221,12 +233,11 @@ def _run(c: Client, args) -> None:
         c.record(args.record, args.name, **params)
     else:
         c.script(args.name, **params)
-    c.wait_for(lambda f: f["host"]["script"] is not None, 10)  # it started
     while not c.wait_for(lambda f: f["host"]["script"] is None, 1.0):
         s = c.frame()["host"]["script"]
         if s is not None:
             print(json.dumps(s), flush=True)
-    print(json.dumps({"done": args.name, "recorded": args.record}))
+    print(json.dumps({"done": args.name, **({"recorded": c.wait_recorded(args.record)} if args.record else {})}))
 
 
 def main(argv=None) -> None:

@@ -26,7 +26,7 @@ import time
 from hwc.serve.gate import Gate
 from hwc.serve.inbox import Inbox
 
-from . import hostframe, machsel, realcmd, realframe
+from . import hostframe, machsel, realcmd, realframe, realrecord, realscripts
 from .host import Hold
 from .linkio import LinkError
 from .policy import REAL_POLICY
@@ -49,7 +49,8 @@ class RealLive:
     def __init__(self, session: Session, spec: machsel.MachineSpec, rig: dict, emit, lease, ratio: float,
                  scripts: dict | None = None):
         self.session, self.spec, self.rig, self._out, self.lease, self.ratio = session, spec, rig, emit, lease, ratio
-        self.scripts = scripts or {}  # name -> what hostframe.machine_hello reads (`.label`); none yet
+        self.scripts = realscripts.REGISTRY if scripts is None else scripts  # name -> what hostframe.machine_hello reads (`.label`)
+        self.recording: realrecord.Recording | None = None  # the tap on the host while a recorded script runs (under runner.lock)
         self.gate, self.still, self.fatal = RealGate(watched=False), None, False
         self.inbox = Inbox(REAL_POLICY)
         self.joints = None  # the last solvable pose's joints
@@ -129,17 +130,25 @@ class RealLive:
     def driver(self):
         return self.lease.holder
 
-    def drive(self, page, mode) -> None:
-        """A mode the page `page` started (a script, a recording's): the host's from now, under that page's lease."""
+    def drive(self, page, mode, recording: realrecord.Recording | None = None) -> None:
+        """A mode the page `page` started (a script): the host's from now, under that page's lease; `recording` taps the host from the same tick."""
         with self.session.runner.lock:
-            self.session.host.mode, self.started_by = mode, page
+            if recording is not None:
+                recording.attach(self.session.host)
+            self.session.host.mode, self.started_by, self.recording = mode, page, recording
 
     def hold(self, why: str | None = None) -> None:
         """The host holds where it is (never a Release); with `why` (the watchdog's) it is logged and told to the pages."""
         s = self.session
         with s.runner.lock:
+            done = isinstance(s.host.mode, realscripts.Run) and s.host.mode.over(s.host.t)
             s.host.mode, self.started_by = Hold(s.host.setpoint), None
+            rec, self.recording = self.recording, None
+            if rec is not None:
+                rec.detach()  # (under the tick's lock: no tick is half through the tap)
         s.mode = "hold"
+        if rec is not None:
+            realrecord.save_soon(self, rec, "done" if done else why or "stopped")
         if why is not None:
             s.log.add("watchdog_hold", why=why)
             self._out({"type": "error", "message": f"holding: {why}"})
@@ -231,8 +240,13 @@ class RealLive:
                 with self.session.runner.lock:
                     by = self.started_by
                     lost = by is not None and self.lease.holder != by and not isinstance(h.mode, Hold)
+                    m = h.mode
+                    running = isinstance(m, realscripts.Run)
+                    over = (running and m.over(h.t)) or (self.recording is not None and not running)  # (or the host dropped it: the machine left `on`)
                 if lost:
                     self.hold(f"page #{by} no longer leads (the lease is {self.lease.holder})")
+                elif over:  # a script that has run its length: held at home, the recording (if any) written
+                    self.hold()
             except Exception as e:  # the check failed: the safe side, a Hold, and told; the thread goes on
                 self._out({"type": "error", "message": f"watchdog: {type(e).__name__}: {e}"})
                 self.hold(f"the watchdog failed ({type(e).__name__}): holding")

@@ -104,6 +104,25 @@ class Walks:
         from .nominal import nominal
         return nominal(self.probe, pose)
 
+    def script_check(self, call, params: dict, home, rate: float):
+        """(time s, pose) of the first pose of Excite(**params) about `home` (host/realscripts.py) that the motion space refuses (the stream's
+        FAST wall), None: all in. Sampled and asked here, off the session's GIL: the real host's tick is not made late by seconds of it."""
+        from space.space import FAST  # in the worker only
+
+        from . import realscripts
+        times, poses = realscripts.trajectory(realscripts.excite(**params), home, rate)
+        m = self.safety.mover
+        m.reset()
+        for t, pose in zip(times, poses, strict=True):
+            if call.cancelled() or m.check(pose, FAST) is not None:
+                return t, pose.tolist()
+        return None
+
+    def plan_home(self, call, start, home, rate: float):
+        """host/realsession.py home_plan, here: the certified, planned way home (the pose-space plan is the answer, a small picklable object)."""
+        from .realsession import home_plan, rig_of
+        return home_plan(self.safety, rig_of(), rate, start, home)
+
     def move(self, call, start, target, enter: bool = False) -> list:
         return self.safety.move(np.asarray(start, float), np.asarray(target, float), call.cancelled, call.progress,
                                 enter)

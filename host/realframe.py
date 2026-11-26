@@ -17,10 +17,11 @@ from balance.scenarios import SETTLE_MM
 
 from . import hostframe, robotjson
 from .host import Hold
+from .realscripts import Run
 from .report import BUILD
 
 FRAME_HZ = 30  # frames a second (the simulated session's are 60: the real host's tick must not wait on the GIL for them)
-MODES = [{"name": "idle", "label": "Hold"}]  # what the real host runs so far (S6: script)
+MODES = [{"name": "idle", "label": "Hold"}, {"name": "script", "label": "Script"}]  # what the real host runs (host/realscripts.py)
 
 
 def mode_of(h) -> str:
@@ -50,6 +51,7 @@ def frame(live) -> dict:
         st = s.machine.status()
         blk = hostframe.block(h, st)
         t, mode, link, failed = run.clock.now(), mode_of(h), dict(s.machine.stats), run.failed
+        script = h.mode.state(h.t) if isinstance(h.mode, Run) else None
     d = hostframe.drawn(plant)
     tj = d.target(blk["setpoint"])
     j = d.target(blk["pose"])
@@ -61,7 +63,7 @@ def frame(live) -> dict:
     return {"type": "frame", "t": round(t, 4), "w": time.perf_counter(), "q": [x for leg in j for x in leg],
             "base": {"pose": blk["pose"]}, "mode": mode, "paused": False, "k": 1.0, "rt": 1.0, "driver": live.driver(),
             "host": {"t": t, "mode": mode, **blk, "joints": j, "target": blk["setpoint"], "targetJoints": tj,
-                     **hostframe.no_mode(), "link": _finite(link), "tick": run.jitter(), "failed": failed}}
+                     **hostframe.no_mode(script=script), "link": _finite(link), "tick": run.jitter(), "failed": failed}}
 
 
 def _finite(d: dict) -> dict:

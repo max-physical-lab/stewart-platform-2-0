@@ -48,6 +48,13 @@ startReplay({
   },
 
   onLoad(run, ctx) {
+    if (run.meta.kind === 'script') { // a script of the served machine (host/realrecord.py): no ball, no camera, no plot
+      ball?.dispose();
+      ball = wall = null;
+      put(say, run.label);
+      put(facts, `${run.meta.script} ${JSON.stringify(run.meta.params)} · ended: ${run.meta.ended}`);
+      return `${run.t.length} samples`;
+    }
     const { metrics: m, plate_top: plateTop, frames } = run.meta;
     ball?.dispose();
     ball = makeBall(ctx.v, ctx.rig, plateTop);
@@ -63,6 +70,12 @@ startReplay({
 
   onFrame(s, run) {
     const { setpoint, setpoint_joints: setpointJoints, ball_pos: pos, ball_quat: quat, truth, est } = s.extra;
+    if (run.meta.kind === 'script') {
+      ghost.place(setpoint, setpointJoints);
+      put(word, s.ended ? 'done' : 'running');
+      put(now, `t ${num(s.t, 3, 6)} s · tilt ${num(Math.hypot(setpoint[3], setpoint[4]), 1, 4)}° · heave ${num(setpoint[2], 1, 5)} mm`);
+      return;
+    }
     const { metrics: m, target, ball: kind } = run.meta;
     ghost.place(setpoint, setpointJoints);
     ball.set({ pos, quat }, kind.kind, kind.radius);
