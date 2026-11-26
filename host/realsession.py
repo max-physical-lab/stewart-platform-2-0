@@ -205,6 +205,7 @@ class Session:
 
     def close(self, stop: bool = True) -> None:
         """Stop the tick loop, stop the drives (braked and holding, never released) and let go."""
+        self.log.add("ticks", **self.runner.jitter())  # (the lateness ring lives in memory only: what the log keeps of how the tick ran)
         self.runner.stop()
         self.machine.close(stop=stop)
         if self.emulator is not None:
