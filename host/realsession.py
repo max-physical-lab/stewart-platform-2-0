@@ -64,6 +64,16 @@ def twin_of(ball: str):
     return plant, safety
 
 
+def home_plan(safety, rig: dict, rate: float, start, home):
+    """The way from `start` to `home` certified in the motion space (host/safety.py move: ValueError if it leaves it) and planned
+    (host/plan.py plan_path, at half the fastest speed)."""
+    from .motion import Motion  # noqa: PLC0415
+    from .plan import plan_path  # noqa: PLC0415
+
+    pts = safety.move(np.asarray(start, float), np.asarray(home, float))
+    return plan_path(Motion(rig, rate).planner, rate, [np.asarray(start, float), *pts[1:]], 0.5)
+
+
 class Session:
     def __init__(self, machine, calib, clock: Clock, log: EventLog, emulator: EmuProcess | None = None, rate: float = RATE, ball: str = "golf"):
         self.machine, self.calib, self.clock, self.log, self.emulator, self.ball = machine, calib, clock, log, emulator, ball
@@ -151,10 +161,7 @@ class Session:
     def set_mode(self, mode: str) -> None:
         if mode not in MODES:
             raise ValueError(f"mode {mode!r}: one of {MODES}")
-        if self.machine.status().state != "on":
-            raise ValueError(f"the machine is {self.machine.status().state}: Enable it first")
-        if self.host.lost:
-            raise ValueError(f"not while the pose is unknown: {self.host.lost}")
+        self.require_on()
         new, plan = self._balance() if mode == "balance" else (None, None)
         with self.runner.lock:
             if new is not None:
@@ -162,6 +169,24 @@ class Session:
             self.host.mode = new if new is not None else Hold(self.host.setpoint)
             self.mode = mode
         self.log.add("mode", mode=mode)
+
+    def require_on(self) -> None:
+        """What anything that drives needs (ValueError: not): the machine on, and the pose known."""
+        if self.machine.status().state != "on":
+            raise ValueError(f"the machine is {self.machine.status().state}: Enable it first")
+        if self.host.lost:
+            raise ValueError(f"not while the pose is unknown: {self.host.lost}")
+
+    def way_home(self, plan=None):
+        """The planned, certified straight way from the setpoint to home (ValueError: it leaves the motion space), to be run from the tick that
+        installs it: Balance's and the scripts' (host/realscripts.py) first leg. `plan(start, home, rate)` makes it somewhere else (the scripts':
+        the certify worker's process, so the host's tick is not made late by seconds of work on this one); default: here."""
+        p, safety = self.ready()
+        with self.runner.lock:
+            start = self.host.setpoint.copy()
+        if plan is not None:
+            return plan(start, p.home, self.runner.rate)
+        return home_plan(safety, p.rig, self.runner.rate, start, p.home)
 
     def ready(self):
         """The twin (Plant, Safety) Balance plans on: built at the first Balance if `open` did not (seconds of compute)."""
@@ -179,17 +204,10 @@ class Session:
         from dataclasses import replace  # noqa: PLC0415
 
         from .modes import Balance  # noqa: PLC0415
-        from .motion import Motion  # noqa: PLC0415
-        from .plan import plan_path  # noqa: PLC0415
 
-        (p, safety), spec = self.ready(), ControlSpec()
+        p, spec = self.ready()[0], ControlSpec()
         spec = replace(spec, tilt_max=min(spec.tilt_max, spec.tilt_max if p.tilt_cap is None else p.tilt_cap))
-        with self.runner.lock:
-            start = self.host.setpoint.copy()
-        pts = safety.move(start, p.home)  # refused (ValueError) if the way leaves the space
-        way = [start, *pts[1:]]
-        planner = Motion(p.rig, self.runner.rate).planner
-        plan = plan_path(planner, self.runner.rate, way, 0.5)
+        plan = self.way_home()
         ball = BALLS[self.ball]
         return Balance(Balancer(ball.k, pivot(p), spec), ball.k, ball.radius * 1e3, Camera(p.rig), kf=KFSpec(),
                        lag=lag(self.ball), log=False, base=p.home), plan

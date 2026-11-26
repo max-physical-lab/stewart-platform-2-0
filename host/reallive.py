@@ -23,10 +23,11 @@ from __future__ import annotations
 import threading
 import time
 
+import numpy as np
 from hwc.serve.gate import Gate
 from hwc.serve.inbox import Inbox
 
-from . import hostframe, machsel, realcmd, realframe
+from . import hostframe, machsel, realcmd, realframe, realrecord, realscripts
 from .host import Hold
 from .linkio import LinkError
 from .policy import REAL_POLICY
@@ -49,7 +50,9 @@ class RealLive:
     def __init__(self, session: Session, spec: machsel.MachineSpec, rig: dict, emit, lease, ratio: float,
                  scripts: dict | None = None):
         self.session, self.spec, self.rig, self._out, self.lease, self.ratio = session, spec, rig, emit, lease, ratio
-        self.scripts = scripts or {}  # name -> what hostframe.machine_hello reads (`.label`); none yet
+        self.scripts = realscripts.REGISTRY if scripts is None else scripts  # name -> what hostframe.machine_hello reads (`.label`)
+        self.completed = 0.0  # the largest script scale run to its end in this session (realscripts.max_scale)
+        self.recording: realrecord.Recording | None = None  # the tap on the host while a recorded script runs (under runner.lock)
         self.gate, self.still, self.fatal = RealGate(watched=False), None, False
         self.inbox = Inbox(REAL_POLICY)
         self.joints = None  # the last solvable pose's joints
@@ -58,7 +61,7 @@ class RealLive:
         self._stopped_here: set = set()  # Stops run on their own thread, still waiting in the inbox (ids): the command thread skips them
         self._closing, self._closed = threading.Lock(), False
         self._stops = threading.Lock()  # the Stop thread's state: one at a time (repeated Stops are one more run, not a thread each)
-        self._stop_epoch, self._stopping, self._stop_again = 0, False, False
+        self._stop_epoch, self._stopping, self._stop_waiting = 0, False, []
         self.thread = threading.Thread(target=self._guarded(self._frames, "frame"), name="real-frames", daemon=True)  # alive as this is
         self._others = [threading.Thread(target=self._guarded(self._commands, "command"), name="real-commands", daemon=True),
                         threading.Thread(target=self._guarded(self._watch, "watchdog"), name="real-watch", daemon=True)]
@@ -104,45 +107,62 @@ class RealLive:
         return bool(verdict)
 
     def _stop_soon(self, page, msg) -> None:
-        """A Stop on a thread of its own, at once. While one is waiting for its REPLY (up to REPLY_TIMEOUT) the next ones are one more run
-        after it, not a thread each: a burst of Stops is two sends at most."""
+        """A Stop on a thread of its own, at once. While one is waiting for its REPLY (up to REPLY_TIMEOUT) the next ones wait for the run
+        after it, all together: a burst of Stops is two sends at most, and each of its pages is told the answer that run got."""
         with self._stops:
+            self._stop_waiting.append((page, msg))
             if self._stopping:
-                self._stop_again = True
                 return
             self._stopping = True
-        threading.Thread(target=self._guarded(lambda: self._stop_loop(page, msg), "stop"), name="real-stop", daemon=True).start()
+        threading.Thread(target=self._guarded(self._stop_loop, "stop"), name="real-stop", daemon=True).start()
 
-    def _stop_loop(self, page, msg) -> None:
+    def _stop_loop(self) -> None:
         while True:
-            if page is None:  # a Stop sent after a drive command overtook the page's: nobody to tell
-                try:
-                    realcmd.power(self, msg)
-                except Exception:  # noqa: BLE001 — (the machine refusing a Stop of an off machine is the answer it should give)
-                    pass
-            else:
-                self._run(page, msg)
             with self._stops:
-                if not self._stop_again:
+                batch, self._stop_waiting = self._stop_waiting, []
+                if not batch:
                     self._stopping = False
                     return
-                self._stop_again = False
+            why = self._run(*batch[0])  # one send for the batch; the page of each other Stop is told what this one was (nothing: it went)
+            for page, msg in batch[1:]:
+                if why is not None and page is not None:
+                    self._out(realcmd.refused(msg, why, page))
 
     # ---- who drives ----
     def driver(self):
         return self.lease.holder
 
-    def drive(self, page, mode) -> None:
-        """A mode the page `page` started (a script, a recording's): the host's from now, under that page's lease."""
+    def drive(self, page, mode, recording: realrecord.Recording | None = None, since=None) -> None:
+        """A mode the page `page` started (a script): the host's from now, under that page's lease; `recording` taps the host from the same tick.
+        `since` (a certified start: the setpoint it was certified from) has what the certification (up to 2·policy.CERTIFY_S s) assumed looked at again
+        under the tick's lock, ValueError if not: the machine still on, the lease still the page's, no script running, the setpoint where it was."""
         with self.session.runner.lock:
-            self.session.host.mode, self.started_by = mode, page
+            h = self.session.host
+            if since is not None:
+                self.session.require_on()
+                if page is not None and self.lease.holder != page:
+                    raise ValueError("not run: the lease moved on while it was certified")
+                if isinstance(h.mode, realscripts.Run) or not np.allclose(h.setpoint, since):
+                    raise ValueError("not run: the machine moved while it was certified")
+            if recording is not None:
+                recording.attach(h)
+            h.mode, self.started_by, self.recording = mode, page, recording
 
     def hold(self, why: str | None = None) -> None:
         """The host holds where it is (never a Release); with `why` (the watchdog's) it is logged and told to the pages."""
         s = self.session
         with s.runner.lock:
+            m = s.host.mode
+            done = isinstance(m, realscripts.Run) and m.over(s.host.t)
+            if done and isinstance(m, realscripts.Run):
+                self.completed = max(self.completed, m.scale)
             s.host.mode, self.started_by = Hold(s.host.setpoint), None
+            rec, self.recording = self.recording, None
+            if rec is not None:
+                rec.detach()  # (under the tick's lock: no tick is half through the tap)
         s.mode = "hold"
+        if rec is not None:
+            realrecord.save_soon(self, rec, "done" if done else why or "stopped")
         if why is not None:
             s.log.add("watchdog_hold", why=why)
             self._out({"type": "error", "message": f"holding: {why}"})
@@ -198,14 +218,19 @@ class RealLive:
                     return
             nxt = max(nxt, time.monotonic() - period)  # a slow frame is not made up with a burst
 
-    def _run(self, page, msg) -> None:
-        """One command, its refusal (anything it raises: a bug is a refusal, not a dead thread) said to its page."""
+    def _run(self, page, msg) -> str | None:
+        """One command, its refusal (anything it raises: a bug is a refusal, not a dead thread) said to its page (none: nobody to tell).
+        Returns the refusal's words, or None when it went."""
         try:
             realcmd.run(self, page, msg)
+            return None
         except (ValueError, LinkError) as e:
-            self._out(realcmd.refused(msg, str(e), page))
+            why = str(e)
         except Exception as e:
-            self._out(realcmd.refused(msg, f"{type(e).__name__}: {e}", page))
+            why = f"{type(e).__name__}: {e}"
+        if page is not None:
+            self._out(realcmd.refused(msg, why, page))
+        return why
 
     def _commands(self) -> None:
         while not self._stop.is_set():
@@ -229,8 +254,13 @@ class RealLive:
                 with self.session.runner.lock:
                     by = self.started_by
                     lost = by is not None and self.lease.holder != by and not isinstance(h.mode, Hold)
+                    m = h.mode
+                    running = isinstance(m, realscripts.Run)
+                    over = (running and m.over(h.t)) or (self.recording is not None and not running)  # (or the host dropped it: the machine left `on`)
                 if lost:
                     self.hold(f"page #{by} no longer leads (the lease is {self.lease.holder})")
+                elif over:  # a script that has run its length: held at home, the recording (if any) written
+                    self.hold()
             except Exception as e:  # the check failed: the safe side, a Hold, and told; the thread goes on
                 self._out({"type": "error", "message": f"watchdog: {type(e).__name__}: {e}"})
                 self.hold(f"the watchdog failed ({type(e).__name__}): holding")

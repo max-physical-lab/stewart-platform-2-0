@@ -86,14 +86,16 @@ def _finite(x):
     return x
 
 
-def run_doc(rig: dict, *, name: str, label: str, t, pose, setpoint, q, setpoint_joints, ball_pos, ball_quat, truth, est, meta: dict) -> dict:
+def run_doc(rig: dict, *, name: str, label: str, t, pose, setpoint, q, setpoint_joints, meta: dict, fps: float = FPS,
+            ball_pos=None, ball_quat=None, truth=None, est=None) -> dict:
     """The hwc.run/1 document of one run: the machine's q (36 per sample, from the 6×6 of each) and base pose, this machine's own
-    per-sample arrays under `extra`, what is not per sample under `meta`. The arrays come in the digits the page draws them in."""
+    per-sample arrays under `extra` (the ball's, when there is one: a script of the served machine has none), what is not per sample under
+    `meta`. The arrays come in the digits the page draws them in."""
     flat = [[x for leg in row for x in leg] for row in q]
-    return hwcrun.make(robotjson.robot_of(rig), name=name, label=label, fps=FPS, scene=robotjson.SCENE, t=t, q=flat,
+    ball = {"ball_pos": ball_pos, "ball_quat": ball_quat, "truth": truth, "est": est}
+    return hwcrun.make(robotjson.robot_of(rig), name=name, label=label, fps=fps, scene=robotjson.SCENE, t=t, q=flat,
                        base=[{"pose": p} for p in pose], meta=_finite(meta),
-                       extra={"setpoint": setpoint, "setpoint_joints": setpoint_joints, "ball_pos": ball_pos,
-                              "ball_quat": ball_quat, "truth": truth, "est": est})
+                       extra={"setpoint": setpoint, "setpoint_joints": setpoint_joints, **{k: v for k, v in ball.items() if v is not None}})
 
 
 def write_run(out: Path, rec: dict) -> None:

@@ -8,9 +8,11 @@ import json
 import os
 import time
 
+import numpy as np
 from aiohttp.test_utils import TestClient, TestServer
 
 from host import machsel, reallive
+from host.realsession import Session
 from host.server import make_app
 from hwc.serve.app import HUB
 
@@ -46,15 +48,30 @@ async def until(pred, timeout=10.0):
 
 
 @contextlib.asynccontextmanager
-async def emu_server():
-    """(client, hub, the RealLive once built) of the server on `--machine emu`, through its own app."""
+async def emu_server(booted: bool = False):
+    """(client, hub, the RealLive once built) of the server on `--machine emu`, through its own app. `booted`: the emulated machine starts
+    on at home (host/emulator.py --booted): a cold one rests on its blocks, outside the motion space, where a script has no way home."""
     app = make_app(prewarm=True, machine=machsel.parse("emu"), scale=SCALE)
+    real = Session.open.__func__
+    if booted:
+        Session.open = classmethod(lambda cls, *a, **k: real(cls, *a, **{**k, "emu": {"booted": True, "seed": 3}}))  # pyright: ignore[reportAttributeAccessIssue] -- a test patch of the classmethod
+    try:
+        async with _served(app) as got:
+            yield got
+    finally:
+        Session.open = classmethod(real)  # pyright: ignore[reportAttributeAccessIssue] -- the patch undone
+
+
+@contextlib.asynccontextmanager
+async def _served(app):
     async with TestClient(TestServer(app)) as c:
         hub = app[HUB]
         ws = await c.ws_connect("/ws")  # the first page waits for the build; it is the caller's `warm`
         await next_msg(ws, "hello", 120)
         await ws.close()
         assert isinstance(hub.live, reallive.RealLive)
+        h = hub.live.session.host  # the emulated machine boots (walks to its first reads) while the page is up: a command before that is refused
+        await until(lambda: h.enc is not None and np.isfinite(h.enc.q).all(), 60)
         yield c, hub, hub.live
 
 

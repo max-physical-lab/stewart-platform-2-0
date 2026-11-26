@@ -133,6 +133,14 @@ ls /dev/cu.usbmodem*                                              # the G474's C
 uv run python -m host.realsession --machine real:/dev/cu.usbmodemXXXX --log design/out/bringup/link.jsonl
 # or the server owns the link and the pages watch it (host/reallive.py; /control.html; a page is read-only until it sends {type: claim}, Stop is every page's):
 uv run python -m host.server 8731 --machine real:/dev/cu.usbmodemXXXX     # `--machine emu` for the emulator
+# `run excite scale=0.25 secs=6 taper=1 [--record NAME]` is ident/servo.py's stream about home, certified in the motion space before it starts.
+# The dry-run ladder (§3) is enforced by the server, per server session (host/realscripts.py `max_scale`, the one place): a scale is at most max(0.25, 1.6 × the
+# largest scale this session has run to its END; a Stop, a lost page or a refusal does not count), and at most 1. So 0.25, then 0.4, 0.64, 1.0; a restart of the server starts over.
+# A recording's name is a file in design/out/runs: `index` and an existing name are refused (choose another).
+# What the control page does not show yet: who holds the lease and that a script is running (`driver`, `host.script` are in every frame; the page's claim/driver display is a later step).
+# Watchdog: a script's page is watched by identity (is it still the lease's holder?), not by a time since its last message: a silent page keeps its script until another page takes the lease (allowed after LEASE = 5 s of its silence) or it leaves; then the machine holds.
+# a script or an agent is one more page of that server (host/client.py: sync API + CLI; `claim` renews the lease every 1 s; refused → `Refused`):
+uv run python -m host.client --url http://127.0.0.1:8731 power enable      # also: hello | frame | watch | wait <state> | mode <name> | run <script> [k=v …]
 ```
 `open()` waits for the first STATUS (3 s), sends CONFIG only as above, and waits for a STATUS holding it, else says which (nothing heard / another CRC / the CONFIG's refusal reason / the device did not open); a machine it finds `on` is told `stop` (never resumed: `power enable` is yours). The port is opened exclusively (a second host process is refused). `--log` also writes every byte both ways to `<log>.raw.<n>` (`host.linklog.replay`). Every STATUS carries the firmware's source hash (`fw`): the log records it at connect and whenever it changes.
 

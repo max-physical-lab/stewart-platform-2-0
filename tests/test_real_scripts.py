@@ -1,0 +1,122 @@
+"""host/realscripts.py and host/realrecord.py: Excite on the served (emulated) machine through the ws and the lease, the same trajectory on
+the simulated machine offline, and a recording that is an hwc.run/1 file whichever machine made it."""
+
+import json
+
+import numpy as np
+import pytest
+from hwc import run as hwcrun
+
+from host import client as hc
+from host import realrecord, realscripts, robotjson
+from ident.calibrate import HOME
+from host.host import Follow
+from ident.sim import World, stream
+
+from tests.realws import emu_server, next_msg, run, until
+from tests.test_real_client import _url, off_loop
+
+
+def test_excite_is_one_trajectory_and_the_simulated_machine_runs_it_offline():
+    s = realscripts.excite(0.25, 3.0, 1.0)
+    assert np.allclose(s.trajectory(0.0), 0) and np.allclose(s.trajectory(3.0), 0)  # from home, back to home
+    assert np.abs(s.trajectory(1.2)).max() > 0.2
+    for bad, why in ((dict(scale=0), "scale"), (dict(secs=99), "secs"), (dict(taper=0.0), "taper"), (dict(taper=9.0), "taper")):
+        with pytest.raises(ValueError, match=why):
+            realscripts.excite(**{"scale": 0.25, "secs": 3.0, "taper": 1.0, **bad})
+    w = World()
+    log = stream(w, Follow(lambda t: HOME + s.trajectory(t), s.duration).f, 3.5)  # the host's Follow on the simulated machine
+    t = log.tick_t - log.tick_t[0]
+    assert np.abs(log.setpoint - (HOME + np.array([s.trajectory(min(x, 3.0)) for x in t]))).max() < 1e-6
+    rig = realrecord_rig()
+    doc = realrecord.document(rig, log, None, "sim-excite", "sim", {"script": "excite"})  # the recording's code, on the sim's run
+    assert hwcrun.check(doc, robotjson.robot_of(rig)) == [] and doc["fps"] == pytest.approx(200, rel=0.05)
+    assert np.allclose(np.array(doc["extra"]["setpoint"])[0], HOME, atol=1e-3)
+
+
+def test_the_scale_ladder_is_the_first_rung_then_1_6_times_what_was_run_to_its_end_up_to_1():
+    ms = realscripts.max_scale
+    assert (ms(0.0), ms(0.1), ms(0.25), ms(0.4), ms(0.64), ms(1.0)) == pytest.approx((0.25, 0.25, 0.4, 0.64, 1.0, 1.0))
+    assert 0.4 <= ms(0.25) and 0.5 > ms(0.25)
+
+
+async def _enabled(c, hub):
+    ws = await c.ws_connect("/ws")
+    me = (await next_msg(ws, "hello"))["you"]
+    await ws.send_str(json.dumps({"type": "claim"}))
+    await until(lambda: hub.lease.holder == me)
+    return ws, me
+
+
+def test_excite_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home():
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            a, me = await _enabled(c, hub)
+            await a.send_str(json.dumps({"type": "script", "name": "excite"}))
+            assert "Enable it first" in (await next_msg(a, "refused", re="script"))["message"]
+            await a.send_str(json.dumps({"type": "power", "action": "enable"}))
+            await until(lambda: live.session.status().state == "on", 30)
+            await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 2}))
+            assert "scale" in (await next_msg(a, "refused", re="script"))["message"]
+            await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 0.5}))
+            assert "ladder allows at most 0.25" in (await next_msg(a, "refused", re="script"))["message"]  # the first rung of a session
+            await a.send_str(json.dumps({"type": "script", "name": "nope"}))
+            assert "one of" in (await next_msg(a, "refused", re="script"))["message"]
+            await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 0.25, "secs": 1.5, "taper": 0.5}))
+            f = await next_msg(a, "frame", timeout=60, mode="script")
+            assert f["host"]["script"]["name"] == "excite" and f["host"]["script"]["T"] == 1.5
+            await a.send_str(json.dumps({"type": "script", "name": "excite"}))
+            assert "running" in (await next_msg(a, "refused", re="script"))["message"]
+            await until(lambda: live.session.mode == "hold" and live.started_by is None, 120)  # it ran its length: held, by the watchdog
+            f = await next_msg(a, "frame", mode="idle")
+            assert live.completed == 0.25  # (run to its end: the next rung is 0.4)
+            assert f["host"]["script"] is None and np.allclose(f["host"]["setpoint"], HOME, atol=0.2)
+            await a.send_str(json.dumps({"type": "stopScript"}))
+            assert "no script" in (await next_msg(a, "refused", re="stopScript"))["message"]
+            await a.close()
+    run(go(), 300)
+
+
+def test_a_stop_ends_a_script_in_a_hold_and_a_page_that_leaves_ends_it_too():
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            a, me = await _enabled(c, hub)
+            await a.send_str(json.dumps({"type": "power", "action": "enable"}))
+            await until(lambda: live.session.status().state == "on", 30)
+            await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 0.25, "secs": 6, "taper": 1}))
+            await next_msg(a, "frame", timeout=60, mode="script")
+            await a.send_str(json.dumps({"type": "stopScript"}))  # the lease holder's
+            await until(lambda: live.session.mode == "hold" and live.started_by is None, 10)
+            await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 0.25, "secs": 6, "taper": 1}))
+            await next_msg(a, "frame", timeout=60, mode="script")
+            await a.close()  # the leader leaves: the watchdog holds
+            await until(lambda: live.session.mode == "hold" and live.started_by is None, 10)
+    run(go(), 300)
+
+
+def test_a_client_records_a_script_into_an_hwc_run_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(realrecord, "OUT", tmp_path)
+
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            cl = await off_loop(hc.Client, _url(c))
+            try:
+                await off_loop(cl.claim)
+                await off_loop(cl.power, "enable", 30.0)
+                with pytest.raises(hc.Refused, match="record name"):
+                    await off_loop(lambda: cl.record("bad/name", "excite"))
+                await off_loop(lambda: cl.record("e1", "excite", scale=0.25, secs=1.5, taper=0.5))
+                got = await off_loop(cl.wait_recorded, "e1", 180.0)
+                assert got["ended"] == "done" and got["samples"] > 100
+                doc = hwcrun.read(tmp_path / "e1.json", robotjson.robot_of(realrecord_rig()))  # hwc's own check: a playable run
+                assert doc["meta"]["kind"] == "script" and doc["meta"]["params"]["secs"] == 1.5
+                assert np.allclose(doc["extra"]["setpoint"][-1], HOME, atol=0.3)  # it ends at home
+                assert [e["name"] for e in json.loads((tmp_path / "index.json").read_text())] == ["e1"]
+            finally:
+                await off_loop(cl.close)
+    run(go(), 400)
+
+
+def realrecord_rig() -> dict:
+    from host.realsession import rig_of
+    return rig_of()

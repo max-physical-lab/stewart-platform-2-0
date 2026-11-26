@@ -21,15 +21,12 @@ from .plan import RPM_MAX, TORQUE_SHARE
 from .scripts import SCRIPTS
 
 
-class Drawn:
-    """What the pages draw without IK, per plant: its joint vector's qpos
-    addresses, and the target's full IK on the host (space/platform.py, not
-    the control loop's crank IK), its branch tracked from frame to frame (the
-    gimbals nearest the last frame's). Not session state: a restored session
-    walks from pose 0 again (the same branches: the cranks' kept by name)."""
+class Aim:
+    """The target's full IK on the host (space/platform.py, not the control loop's crank IK), its branch tracked from call to call (the
+    gimbals nearest the last's). Only the rig: a recording's file is made off the plant (host/realrecord.py, in the certify worker)."""
 
-    def __init__(self, plant):
-        self.adr, self._aim = joints.addresses(plant.m, plant.rig), Platform(plant.rig)
+    def __init__(self, rig: dict):
+        self._aim = Platform(rig)
 
     def target(self, pose) -> list | None:
         r = self._aim.solve(pose)
@@ -37,6 +34,15 @@ class Drawn:
             self._aim.reset()
             r = self._aim.solve(pose)
         return joints.rounded(r.q) if r.ok else None  # unreachable: none (the pages keep the last)
+
+
+class Drawn(Aim):
+    """What the pages draw without IK, per plant: its joint vector's qpos addresses and the target's joints (Aim). Not session state: a
+    restored session walks from pose 0 again (the same branches: the cranks' kept by name)."""
+
+    def __init__(self, plant):
+        super().__init__(plant.rig)
+        self.adr = joints.addresses(plant.m, plant.rig)
 
 
 # plant -> Drawn, not the session's state (never written to a snapshot). Each plant's frames are built
@@ -78,8 +84,10 @@ def mode_keys(**v) -> dict:
     return v
 
 
-def no_mode() -> dict:
-    return mode_keys(move=None, targetBy=None, script=None, est=None, catch=None, ret=None, limit=None, walking=False, certifying=None)
+def no_mode(**running) -> dict:
+    """The mode keys of a frame whose mode has none of them, but for `running` (the real machine's `script`)."""
+    return mode_keys(**{**dict(move=None, targetBy=None, script=None, est=None, catch=None, ret=None, limit=None, walking=False,
+                               certifying=None), **running})
 
 
 def machine_hello(ratio, home, safety, balance: dict, scripts=None) -> dict:

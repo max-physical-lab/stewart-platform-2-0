@@ -43,14 +43,13 @@ the ones it was certified from; then it is refused like any command.
 from __future__ import annotations
 
 import atexit
+import time
 import warnings
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
-
-import time
 
 from .policy import DRIVES, refusal
 from .worker import DEFAULT, CallFuture, Worker
@@ -100,9 +99,30 @@ class Walks:
             warnings.warn(f"certify: inside() warm-up failed ({type(e).__name__}: {e})", stacklevel=2)
 
     def inside(self, call, pose) -> bool:
-        """`pose` inside the motion space as it is (host/nominal.py): what a disturbance's response asks."""
-        from .nominal import nominal
+        from .nominal import nominal  # `pose` inside the motion space as it is: what a disturbance's response asks
         return nominal(self.probe, pose)
+
+    def script_check(self, call, params: dict, home, rate: float):
+        """(time s, pose) of the first pose of Excite(**params) about `home` (host/realscripts.py) that the motion space refuses (the stream's
+        FAST wall), None: all in. Sampled and asked here, off the session's GIL: the real host's tick is not made late by seconds of it."""
+        from space.space import FAST  # in the worker only
+
+        from . import realscripts
+        times, poses = realscripts.trajectory(realscripts.excite(**params), home, rate)
+        m = self.safety.mover
+        m.reset()
+        for t, pose in zip(times, poses, strict=True):
+            if call.cancelled() or m.check(pose, FAST) is not None:
+                return t, pose.tolist()
+        return None
+
+    def plan_home(self, call, start, home, rate: float):
+        from .realsession import home_plan, rig_of  # the certified, planned way home (host/realsession.py), a small picklable plan
+        return home_plan(self.safety, rig_of(), rate, start, home)
+
+    def save_run(self, call, run, trim, name: str, label: str, meta: dict, out: str) -> dict:
+        from . import realrecord  # a recorded run's file, made here (host/realrecord.py make)
+        return realrecord.make(run, trim, name, label, meta, out)
 
     def move(self, call, start, target, enter: bool = False) -> list:
         return self.safety.move(np.asarray(start, float), np.asarray(target, float), call.cancelled, call.progress,
