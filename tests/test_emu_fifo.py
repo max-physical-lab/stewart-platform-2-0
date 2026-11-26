@@ -41,6 +41,7 @@ def test_the_fifo_is_modelled_and_refuses_frames_and_the_core_as_built_never_sta
 
 
 @pytest.mark.slow
-def test_without_the_retry_and_the_age_bound_a_leg_starves_as_on_the_board():
-    worst, refused = longest_gaps(mutant.build(mutant.NO_READ_RETRY))
-    assert refused > 0 and worst.max() > 0.07, (refused, worst.round(3))
+def test_without_the_retry_and_the_age_bound_the_third_drives_starve_as_on_the_board():
+    worst, refused = longest_gaps(mutant.build(mutant.NO_READ_RETRY), seconds=60.0)
+    print("\nMUTANT longest gaps (s)", worst.round(3), "refused", refused)
+    assert worst[[2, 5]].max() > LONGEST > worst[[0, 1, 3, 4]].max(), (refused, worst.round(3))  # legs 2 and 5 only, as the board's
