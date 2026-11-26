@@ -212,6 +212,10 @@ class CWorld:
                 dv.request(ta, self._reply(leg, lambda: bytes([0x31]) + counts(dv.read_pos())))
             elif code == 0x35:
                 dv.request(ta, self._reply(leg, lambda: bytes([0x35]) + counts(dv.read_abs())))
+            elif code == 0x39:  # the position error, 51200 per turn of the motor (frozen while tripped: Drive.read_err)
+                dv.request(ta, self._reply(leg, lambda: bytes([0x39]) + round(dv.read_err() / (2 * math.pi) * 51200).to_bytes(4, "big", signed=True)))
+            elif code == 0x32:  # the speed, RPM of the motor
+                dv.request(ta, self._reply(leg, lambda: bytes([0x32]) + round(dv.omega * 60 / (2 * math.pi)).to_bytes(2, "big", signed=True)))
             elif code in (0x3A, 0x3E):
                 dv.request(ta, self._reply(leg, lambda: bytes([code, int(dv.enabled if code == 0x3A else dv.tripped)])))
             elif code == 0x00 and d[1] == 0x9D:
