@@ -116,10 +116,11 @@ def test_a_lost_uplink_is_the_hosts_stop_never_a_release_and_it_does_not_enable_
     m.power("enable")
     assert rig.state("on", 10)
     os.kill(rig.emu.proc.pid, signal.SIGUSR1)  # the G474's uplink goes quiet; the downlink still works
-    assert rig.until(lambda: m.status().state == "fault" and "link lost" in (m.status().fault or ""), 3.0)
-    os.kill(rig.emu.proc.pid, signal.SIGUSR1)  # it comes back (the host's explicit stop got there: below)
-    assert rig.until(lambda: m.status().fault is None, 10.0)
-    assert m.status().state == "stopped" and m.stats["losses"] == 1  # braked and holding: not enabled again by itself
+    # (status() reports "link lost" from the age alone, before the reader has decided: the loss and its stop are the log's events)
+    assert rig.until(lambda: m.stats["losses"] >= 1 and any(e.get("why") == "link lost" for e in m.log.events("stop")), 3.0), m.log.events()[-6:]
+    os.kill(rig.emu.proc.pid, signal.SIGUSR1)  # it comes back: the host's explicit stop is already on the downlink
+    assert rig.until(lambda: m.status().fault is None and m.status().state == "stopped", 10.0), (m.status().state, dict(m.stats))
+    assert m.stats["losses"] == 1  # braked and holding: not enabled again by itself
     actions = [e.get("action") for e in m.log.events("power")]
     assert "release" not in actions and actions.count("enable") == 1
 
