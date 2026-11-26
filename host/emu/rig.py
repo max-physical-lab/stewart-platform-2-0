@@ -25,7 +25,7 @@ from .settings import SettingsWorld
 
 TURN = 2 * math.pi / 16  # one motor turn, in crank rad
 LANDING = 1.5  # s a cold machine is left to fall onto its stops (host/live.py LANDING)
-JITTER = (35e-6, 0.015)  # a drive's reply past its tick: half-normal sigma s, share of 0.2-1 ms tails (world.py `_late`)
+JITTER = (50e-6, 0.015)  # a drive's reply past its tick: half-normal sigma s (the board's tick-fit error scale), share of 0.2-1 ms uniform tails (the shape is assumed; only the share is measured) (world.py `_late`)
 FIFO = 3  # the G474's CAN TX FIFO depth per bus (hal_can.c TXQ)
 FW_ID = 0xC0DE  # what the emulated firmware reports (the real build's is a hash of its source)
 WALK_RATE = math.radians(3.0)  # rad/s a booted machine's cranks are walked to pose 0 at (bench.recover walks at 5 deg/s)

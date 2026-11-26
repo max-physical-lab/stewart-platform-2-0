@@ -2,7 +2,7 @@
 landing on a full FIFO was refused, and asked again a whole `every` later at the same phase, 70-240 ms (bench 2026-11-26: legs 2 and 5, the third drive of a
 bus, ~6 a 100 s run). The fix (a refused read asked again on the next timer tick, a position older than FW_READ_MAX asked on the slot whatever else carries
 it) is the contract of firmware/g474/test/ut_read_age.c with the port refusing on purpose; here the port refuses as the board's does (frames queued, TX
-completion reported), over the six SERVO42D models, and the build without the fix has to starve a leg the way the board did."""
+completion reported), over the six SERVO42D models, in-process (host/emu/rig.py Rig, a stand-in host that streams ideally: not through the pty emulator), and the build without the fix has to starve a leg the way the board did."""
 
 from __future__ import annotations
 
