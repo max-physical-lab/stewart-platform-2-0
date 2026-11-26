@@ -34,6 +34,7 @@ def measure(seconds: float = 10.0, seed: int = 3, rig: R.Rig | None = None) -> t
         R.run_to(rig, w.p.t + R.STREAM, g)
         for i in range(6):
             stamps[i].append(app.get(4, i))
+    print(f"port TX FIFO full (frames refused): {int(app.count(20))}")
     frames = [sum(1 for t, k, nb in w.wlog[n0:] if k == bus) / seconds for bus in (0, 1)]
     busy = [sum((47 + 8 * nb) * 1.15 / 500e3 for t, k, nb in w.wlog[n0:] if k == bus) / seconds for bus in (0, 1)]
     return [reads.intervals_ms(np.array(x)) for x in stamps], frames, busy
