@@ -50,6 +50,7 @@ void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
         l->quiet = -INFINITY;
         l->reply_due = -INFINITY;
         l->q = l->t_read = NAN;
+        l->fz_t = l->fz_c = NAN; /* no follow window yet (fw_reads.c follow_check) */
         l->slot_t = l->send_at = l->rw0 = l->rw1 = l->read_slot = INFINITY;
         l->read_at = l->acq_t = -INFINITY;
         l->drive = DV_OFF;

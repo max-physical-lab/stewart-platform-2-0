@@ -14,6 +14,7 @@ int main(void) {
     ut_stop();
     ut_silent();
     ut_read_age();
+    ut_fuzz();
     ut_reboot();
     ut_bus();
     ut_canbits();

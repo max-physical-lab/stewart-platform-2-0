@@ -248,3 +248,9 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 
 順序：1→3→2→4（3 依賴 1 的讀取節拍；4 最後，因為它改的是測試世界的時序，先固定韌體行為）。每步後跑第 5 項；任何一項的對照數字不如表上，就不併入該次 stamp day。
 
+## 11. 2026-11-26 stamp day 執行紀錄（ops 3 與 2）
+
+- **FW_ID 含建置旗標**（`firmware/g474/extra.py`）：identity 的 crc 也吃 `CPPDEFINES`／`BUILD_FLAGS`，同源碼的實驗臂（`drg_st10` 0x8A6BCFBF、`drg_st10_beat` 0x29C7AB29）不再同 ID。校準檔不釘 `meta.fw`，故 production 重編不會被拒。
+- **生命週期模糊測試**（`firmware/g474/test/ut_fuzz.c`，純 C、不上板）：150 個隨機種子 × 4 s 虛擬時間，隨機電源指令、驅動器 mute／frozen／trip／disabled、bus-off、USB 靜默；每 tick 檢查「braked 的停止/開機/關機狀態不送 F5」與「ON 的腿有有限目標、位置有限」。結果：0 違反。狀態覆蓋：off 30k、enabling 3.8k、on 2.1k、stopped 5k、fault 52k、clearing 156k tick；ON 覆蓋偏少（fault／clearing 佔多數），所以「沒抓到」只對這段覆蓋成立。
+- **依 ops 規則的決定**：模糊測試沒有發現違反 → 「把生命週期收斂成單一模組」（ops 3 的第 2 步）不做，不值得；未來若要做，先把 ON 的覆蓋拉高（降低 fault 機率、分段重置）再重跑。
+

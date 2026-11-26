@@ -132,6 +132,22 @@ static void a_drive_that_stops_following_f5_is_a_fault(void) {
     CHECK(w.now - t_hang < 0.6); /* found within the window (0.3 s) and the 2 deg of travel, not after the sweep */
 }
 
+static void a_step_gives_a_still_drive_the_window_to_answer(void) {
+    int k = 0;
+    on_and_streaming(&k);
+    for (int i = 0; i < FW_N; i++) b.d[i].frozen = false;
+    stream(0.0, 1.0, &k);
+    b.d[2].frozen = true; /* leg 2 stays where it reads: its window opened long before the step */
+    stream(0.0, 1.0, &k);
+    CHECK(w.f.state == FW_ON);
+    double t_step = w.now;
+    stream(0.0873, 0.2, &k); /* a 5 deg step: the drive has FW_FOLLOW_WIN to answer it, not zero */
+    CHECK(w.f.state == FW_ON);
+    while (w.f.state == FW_ON && w.now < t_step + 1.0) stream(0.0873, 0.00125, &k);
+    CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, "leg 2: drive does not follow F5") != NULL);
+    CHECK(w.now - t_step > 0.25 && w.now - t_step < 0.45); /* FW_FOLLOW_WIN after the travel began */
+}
+
 static void a_frozen_drive_under_a_constant_command_is_not_a_fault(void) {
     int k = 0;
     on_and_streaming(&k);
@@ -148,4 +164,5 @@ void ut_silent(void) {
     RUN(a_stale_speed_is_not_rest);
     RUN(a_drive_that_stops_following_f5_is_a_fault);
     RUN(a_frozen_drive_under_a_constant_command_is_not_a_fault);
+    RUN(a_step_gives_a_still_drive_the_window_to_answer);
 }
