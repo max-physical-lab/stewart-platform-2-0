@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import ctypes as C
 import fcntl
+import hashlib
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -23,11 +25,15 @@ class Out(C.Structure):
 
 
 def _build() -> Path:
-    (FW / "build").mkdir(exist_ok=True)
-    with open(FW / "build" / ".lock", "w") as lock:  # pytest workers build once, one at a time
+    """The core's shared library, built once (pytest workers one at a time). A build flag from the environment (`CFLAGS=-DFW_FLAG_EVERY=5`: the
+    firmware's A/B arms, firmware/g474/platformio.ini) builds in a directory of its own, so two arms never share objects."""
+    flags = os.environ.get("CFLAGS", "")
+    sub = f"build/cf-{hashlib.md5(flags.encode()).hexdigest()[:8]}" if flags else "build"
+    (FW / sub).mkdir(parents=True, exist_ok=True)
+    with open(FW / sub / ".lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        subprocess.run(["make", "-C", str(FW), "-s", f"build/libg474sim.{EXT}"], check=True, capture_output=True)
-    return FW / "build" / f"libg474sim.{EXT}"
+        subprocess.run(["make", "-C", str(FW), "-s", f"B={sub}", f"{sub}/libg474sim.{EXT}"], check=True, capture_output=True)
+    return FW / sub / f"libg474sim.{EXT}"
 
 
 def _load() -> C.CDLL:

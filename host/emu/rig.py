@@ -25,6 +25,7 @@ from .settings import SettingsWorld
 
 TURN = 2 * math.pi / 16  # one motor turn, in crank rad
 LANDING = 1.5  # s a cold machine is left to fall onto its stops (host/live.py LANDING)
+FIFO = 3  # the G474's CAN TX FIFO depth per bus (hal_can.c TXQ)
 FW_ID = 0xC0DE  # what the emulated firmware reports (the real build's is a hash of its source)
 WALK_RATE = math.radians(3.0)  # rad/s a booted machine's cranks are walked to pose 0 at (bench.recover walks at 5 deg/s)
 STREAM = 1.25e-3  # s: the host's 800 Hz
@@ -37,15 +38,17 @@ class Rig:
     calib: Calib
     err: np.ndarray  # the encoders' zero error per leg, crank rad (q = crank + err)
     ghost: Ghost | None = None  # a booted machine's stand-in host, until a real one speaks
+    app_kw: dict | None = None  # how the firmware is built (AppC's: fifo, lib), for a reboot
 
     def reboot(self, reset: int) -> None:
         """The firmware powers up again (reset cause `reset`: host/emu/applib.py), the drives and the shafts as they are."""
-        self.app = self.world.fw = A.AppC(self.world.p.t, reset, fw_id=FW_ID, hardened=True)
+        self.app = self.world.fw = A.AppC(self.world.p.t, reset, fw_id=FW_ID, hardened=True, **(self.app_kw or {}))
         self.world.sent.clear()
 
 
-def build(seed: int = 0, plant: str = "mujoco", booted: bool = False, ball: str = "golf") -> Rig:
-    """A cold machine (or, `booted`, one left on at pose 0) on the plant adapter `plant` ('mujoco' | 'crude'), drawn from `seed`."""
+def build(seed: int = 0, plant: str = "mujoco", booted: bool = False, ball: str = "golf", fifo: int = FIFO, lib=None) -> Rig:
+    """A cold machine (or, `booted`, one left on at pose 0) on the plant adapter `plant` ('mujoco' | 'crude'), drawn from `seed`. `fifo`: the
+    port's TX FIFO depth (the G474's 3; 0: unbounded); `lib`: another build of the core (a mutant: tests/g474c/mutant.py)."""
     rng = np.random.default_rng(seed)
     clocks, abs0, log = machine_clocks(rng)[0], rng.uniform(0, 2 * math.pi, 6), []
     if plant == "crude":
@@ -60,8 +63,9 @@ def build(seed: int = 0, plant: str = "mujoco", booted: bool = False, ball: str 
     err = (abs0 / 16 + TURN / 2) % TURN - TURN / 2  # the encoders' zero error: q = crank + err, within half a turn (docs/bringup.md §2)
     turns = np.round((land + err - frac) / TURN).astype(int)  # the homing turn counts that put q there
     calib = Calib(IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in turns), tuple(float(-e) for e in err))  # (zero: crank = q + zero)
-    app = A.AppC(p.t, 0, fw_id=FW_ID, hardened=True)  # (no calibration: the boot waits for the host's CONFIG)
-    rig = Rig(SettingsWorld(abs0, None, None, clocks, fw=app, plant=lambda _: p, log=log), app, calib, err)
+    kw = {"fifo": fifo, "lib": lib}
+    app = A.AppC(p.t, 0, fw_id=FW_ID, hardened=True, **kw)  # (no calibration: the boot waits for the host's CONFIG)
+    rig = Rig(SettingsWorld(abs0, None, None, clocks, fw=app, plant=lambda _: p, log=log), app, calib, err, None, kw)
     if booted:
         bring_up(rig)
     return rig
