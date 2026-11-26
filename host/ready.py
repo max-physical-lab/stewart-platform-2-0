@@ -1,6 +1,6 @@
 """When a session is ready to be driven (Session.open's wait): every leg's encoder read valid (STATUS: q and t finite; a leg the G474
-does not know is NaN, host/realmachine.py) and the host's clock fitted from the newest STATUS (host/clocksync.py: θ is taken from `off`,
-at the tick that ingested that status; before any status with `off`, θ is the uplink's own, not a fit). The one place this is decided:
+does not know is NaN, host/realmachine.py) and the host's clock fitted at least once (host/clocksync.py: θ is taken from `off`;
+before any status with `off`, θ is the uplink's own, not a fit). The one place this is decided:
 the bring-up console, the server's build and the scripts all wait here, not on a sleep.
 """
 
@@ -14,14 +14,14 @@ from .machine import Status
 
 
 def missing(st: Status, sync_now: float, lost: str | None) -> list[str]:
-    """What is not ready yet (empty: ready). `sync_now`: the `now` the clock fit was last taken from; `lost`: why the link is down."""
+    """What is not ready yet (empty: ready). `sync_now`: the `now` the clock fit was last taken from (-inf: never); `lost`: why the link is down."""
     out = []
     if lost is not None:
         out.append(f"the link ({lost})")
     bad = [i for i in range(wire.N) if not (math.isfinite(st.q[i]) and math.isfinite(st.t[i]))]
     if bad:
         out.append(f"legs {bad} (no valid encoder read)")
-    if math.isnan(st.off) or sync_now != st.now:  # (NaN now: the fit cannot be taken from it, and NaN != NaN)
+    if math.isnan(st.off) or not math.isfinite(sync_now):  # (a fit taken from some status with `off`; the tick may lag the newest status)
         out.append("the clock fit (no G474 offset of the host's frames yet)")
     return out
 

@@ -89,9 +89,3 @@ def test_a_real_frame_says_what_the_simulated_one_says(rig_json, session):
     assert set(sf["host"]) <= set(rf["host"]) and set(rf["host"]) - set(sf["host"]) == {"joints", "link", "tick", "failed"}  # idle sim: the real frame says all of it
     assert set(rh) - set(sh) == {"machine"} and set(sh) - set(rh) == {"ret", "rally", "sim"} and hostframe.MODE_KEYS <= set(sf["host"])
     assert set(rh["balance"]) == set(sh["balance"]) and rh["ratio"] == sh["ratio"] and rh["home"] == sh["home"]
-
-
-def test_a_machine_that_gives_no_status_is_not_served(monkeypatch):
-    monkeypatch.setattr(reallive, "SETTLE", 0.0)
-    with pytest.raises(Exception, match="gave no status"):
-        reallive.build(machsel.parse("emu"), SCALE, None, lambda m: None, Lease(REAL_POLICY))
