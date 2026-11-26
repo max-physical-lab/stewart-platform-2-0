@@ -72,8 +72,8 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_WINDOW 128
 #define FW_SPAN 20
 #define FW_LOCK_N 6
-#ifndef FW_LOCK_ERR /* an env may try another (drg_st10_lock50); the Python mirror's balance/tickfit.py has 20 us */
-#define FW_LOCK_ERR 20e-6
+#ifndef FW_LOCK_ERR /* the Python mirror: balance/tickfit.py LOCK_ERR (50 us since the stamp day 2026-11-26) */
+#define FW_LOCK_ERR 50e-6
 #endif
 #define FW_LOST 0.2
 #define FW_STALE 0.5

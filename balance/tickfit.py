@@ -34,7 +34,7 @@ fresh(__file__)
 WINDOW = 128  # samples in the least-squares fit (~1.3 s at 100 Hz)
 SPAN = 20  # ticks the samples must span before the period is fitted (the nominal till then)
 LOCK_N = 6  # samples in a row within LOCK_ERR to lock
-LOCK_ERR = 20e-6  # s
+LOCK_ERR = 50e-6  # s (stamp day 2026-11-26: 50 us locks 8-20 % unlocked vs 19-42 % at 20 us; C: fw_cfg.h FW_LOCK_ERR)
 LOST = 0.2  # of a period: a sample this far off the prediction starts the fit again (unlocked)
 STALE = 0.5  # s without a sample: unlocked (its reads stopped)
 
