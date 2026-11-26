@@ -54,11 +54,14 @@ typedef struct {
     size_t console_n;
     bool busy;
     uint32_t lost, up_lost;
+    int depth, fifo[2], refused;  /* the port's TX FIFO (0: no limit, none reported done: the Python mirror's world): frames queued, not yet on the wire, by bus */
 } sa;
 
 static bool can_tx(void *ctx, int bus, const fw_frame *fr) {
     sa *s = ctx;
     if (s->len == SA_RING) { s->lost++; return false; }
+    if (s->depth && s->fifo[bus] >= s->depth) { s->refused++; return false; } /* full: the frame is not queued (hal_can.c hal_can_tx) */
+    s->fifo[bus]++;
     sa_out *o = &s->ring[(s->head + s->len++) % SA_RING];
     o->bus = bus; o->id = fr->id; o->dlc = fr->dlc; o->t = s->app.core.now;
     memcpy(o->d, fr->d, 8);
@@ -79,7 +82,7 @@ static void console(void *ctx, const char *line) {
     if (s->console_n + n < sizeof s->console) { memcpy(s->console + s->console_n, line, n); s->console_n += n; }
 }
 
-/* cfg: ratio, rpm, acc, read_hz, pattern, tim_period, tim_phase, isr_margin, hardened, fw_id */
+/* cfg: ratio, rpm, acc, read_hz, pattern, tim_period, tim_phase, isr_margin, hardened, fw_id, fifo depth (0: unbounded) */
 sa *sa_new(const double *c, double now, int reset) {
     sa *s = calloc(1, sizeof *s);
     s->ring = calloc(SA_RING, sizeof(sa_out));
@@ -88,6 +91,7 @@ sa *sa_new(const double *c, double now, int reset) {
     fw_cfg_default(&cfg);
     cfg.ratio = c[0]; cfg.rpm = (int)c[1]; cfg.acc = (int)c[2]; cfg.read_hz = c[3]; cfg.pattern = (int)c[4];
     cfg.tim_period = c[5]; cfg.tim_phase = c[6]; cfg.isr_margin = c[7]; cfg.hardened = c[8] != 0; cfg.fw_id = (uint32_t)c[9];
+    s->depth = (int)c[10];
     fw_app_port io = {s, can_tx, usb_write, console};
     fw_app_init(&s->app, &cfg, &io, (fw_reset)reset, now);
     return s;
@@ -100,6 +104,11 @@ void sa_can_rx(sa *s, double now, int leg, const uint8_t *d, int dlc, double t_e
     fw_can_rx(&s->app.core, now, leg, d, (uint8_t)dlc, t_end);
 }
 void sa_bus_busy(sa *s, int bus, double until) { fw_bus_busy(&s->app.core, bus, until); }
+/* a frame left the FIFO: its last bit is on the wire at t_end (the port's TX event, hal_can.c) */
+void sa_tx_done(sa *s, int bus, double t_end) {
+    if (s->fifo[bus] > 0) s->fifo[bus]--;
+    fw_tx_done(&s->app.core, bus, t_end);
+}
 void sa_set_busy(sa *s, int busy) { s->busy = busy != 0; }
 double sa_next_wake(sa *s) { return fw_next_wake(&s->app.core); }
 
@@ -140,7 +149,7 @@ double sa_get(sa *s, int what, int i) { /* app counters */
     case 8: return s->up_lost; case 9: return a->core.leg[i].q; case 10: return a->core.leg[i].c;
     case 11: return a->core.leg[i].drive; case 12: return a->core.booted_mask; case 13: return a->core.leg[i].t_read; case 14: return a->ack;
     case 15: return a->core.usb_slewed; case 16: return a->core.usb_late; case 17: return a->core.adopted_mask;
-    case 18: return a->core.qok_mask; case 19: return a->core.leg[i].cmd;
+    case 18: return a->core.qok_mask; case 19: return a->core.leg[i].cmd; case 20: return s->refused;
     }
     return NAN;
 }

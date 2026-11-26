@@ -26,7 +26,7 @@ from .settings import SettingsWorld
 TURN = 2 * math.pi / 16  # one motor turn, in crank rad
 LANDING = 1.5  # s a cold machine is left to fall onto its stops (host/live.py LANDING)
 FW_ID = 0xC0DE  # what the emulated firmware reports (the real build's is a hash of its source)
-WALK = 3.0  # s a booted machine's cranks take to reach pose 0 from where they landed
+WALK_RATE = math.radians(3.0)  # rad/s a booted machine's cranks are walked to pose 0 at (bench.recover walks at 5 deg/s)
 STREAM = 1.25e-3  # s: the host's 800 Hz
 
 
@@ -35,6 +35,7 @@ class Rig:
     world: SettingsWorld
     app: A.AppC
     calib: Calib
+    err: np.ndarray  # the encoders' zero error per leg, crank rad (q = crank + err)
     ghost: Ghost | None = None  # a booted machine's stand-in host, until a real one speaks
 
     def reboot(self, reset: int) -> None:
@@ -54,10 +55,13 @@ def build(seed: int = 0, plant: str = "mujoco", booted: bool = False, ball: str 
         p.run_to(round(LANDING / p.dt))
     else:
         raise ValueError(f"plant {plant!r}: mujoco or crude")
-    want = p.cranks() + abs0 / 16  # what the encoders say each crank is (identity wiring)
-    calib = Calib(IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in np.floor(want / TURN)), (0.0,) * 6)
+    land = p.cranks()
+    frac = ((16 * land + abs0) % (2 * math.pi)) / 16  # the single-turn encoder, as crank rad: what the firmware has of a leg's angle
+    err = (abs0 / 16 + TURN / 2) % TURN - TURN / 2  # the encoders' zero error: q = crank + err, within half a turn (docs/bringup.md §2)
+    turns = np.round((land + err - frac) / TURN).astype(int)  # the homing turn counts that put q there
+    calib = Calib(IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in turns), tuple(float(-e) for e in err))  # (zero: crank = q + zero)
     app = A.AppC(p.t, 0, fw_id=FW_ID, hardened=True)  # (no calibration: the boot waits for the host's CONFIG)
-    rig = Rig(SettingsWorld(abs0, None, None, clocks, fw=app, plant=lambda _: p, log=log), app, calib)
+    rig = Rig(SettingsWorld(abs0, None, None, clocks, fw=app, plant=lambda _: p, log=log), app, calib, err)
     if booted:
         bring_up(rig)
     return rig
@@ -106,12 +110,12 @@ def bring_up(rig: Rig) -> Ghost:
     run_to(rig, w.p.t + 0.5)  # (the drives answered; the platform at rest: Enable refuses while it moves)
     app.rx(w.p.t, wire.encode(wire.PowerCmd(2, "enable", None)))
     w._emit()
-    start = w.p.cranks().copy()
+    start = w.p.cranks() + rig.err  # (in the firmware's own coordinates: what its q says)
     ghost = Ghost(rig, start)
     _wait(rig, "on", 10, ghost)
-    t0 = w.p.t
-    while w.p.t < t0 + WALK + 1.0:
-        ghost.q = start * max(0.0, 1.0 - (w.p.t - t0) / WALK)
+    t0, walk = w.p.t, float(np.abs(start - rig.err).max() / WALK_RATE)
+    while w.p.t < t0 + walk + 1.0:
+        ghost.q = rig.err + (start - rig.err) * max(0.0, 1.0 - (w.p.t - t0) / walk)
         run_to(rig, w.p.t + STREAM, ghost)
     rig.ghost = ghost
     return ghost

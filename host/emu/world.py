@@ -48,7 +48,16 @@ class World:
         for bus, ident, data, t in self.fw.pop():
             self.sent.append((bus, ident, data[0]))
             leg = self.addr.index(ident)
-            self.buses[bus].send(t, len(data), self._arrive(leg, data))
+            arrive = self._arrive(leg, data)
+            if getattr(self.fw, "fifo", 0):  # a bounded TX FIFO: its frame leaves it when the last bit is on the wire (the port reports it)
+                arrive = self._on_wire(bus, arrive)
+            self.buses[bus].send(t, len(data), arrive)
+
+    def _on_wire(self, bus: int, arrive: Callable[[float], None]) -> Callable[[float], None]:
+        def done(ta: float) -> None:
+            self.fw.tx_done(bus, ta)
+            arrive(ta)
+        return done
 
     def _reply(self, leg: int, payload: bytes | Callable[[], bytes]):
         bus = self.buses[(self.addr[leg] - 1) // 3]
