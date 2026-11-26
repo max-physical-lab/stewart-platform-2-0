@@ -54,12 +54,12 @@ async def emu_server(booted: bool = False):
     app = make_app(prewarm=True, machine=machsel.parse("emu"), scale=SCALE)
     real = Session.open.__func__
     if booted:
-        Session.open = classmethod(lambda cls, *a, **k: real(cls, *a, **{**k, "emu": {"booted": True, "seed": 3}}))
+        Session.open = classmethod(lambda cls, *a, **k: real(cls, *a, **{**k, "emu": {"booted": True, "seed": 3}}))  # pyright: ignore[reportAttributeAccessIssue] -- a test patch of the classmethod
     try:
         async with _served(app) as got:
             yield got
     finally:
-        Session.open = classmethod(real)
+        Session.open = classmethod(real)  # pyright: ignore[reportAttributeAccessIssue] -- the patch undone
 
 
 @contextlib.asynccontextmanager
