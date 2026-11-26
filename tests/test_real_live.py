@@ -42,7 +42,7 @@ def test_hello_and_frame_pass_the_contract_and_carry_the_hosts_joints(session):
     frame = json.loads(json.dumps(_wait(out, lambda m: m.get("type") == "frame")))
     hello = json.loads(json.dumps(live.hello()))
     assert wire.check(hello, frame, robotjson.robot_of(live.rig)) == []
-    assert "sim" not in hello and hello["machine"] == "emu" and [m["name"] for m in hello["modes"]] == ["idle"]
+    assert "sim" not in hello and hello["machine"] == "emu" and [m["name"] for m in hello["modes"]] == ["idle", "script"] and list(hello["scripts"]) == ["excite"]
     j = np.asarray(frame["host"]["joints"], float)
     assert j.shape == (6, 6) and np.isfinite(j).all()
     assert np.array_equal(j.ravel(), frame["q"])  # q and host.joints: one solve
