@@ -95,22 +95,26 @@ static void follow_check(fw_t *f, int i, double r, double t) {
     fw_leg *l = &f->leg[i];
     double k = f->cfg.ratio * (FW_TWO_PI / 360.0); /* crank deg to motor rad */
     if (!f->cfg.hardened || f->state != FW_ON || l->drive != DV_ON || l->adopted || !isfinite(l->target)) {
-        l->fz_t = NAN;
+        l->fz_t = l->fz_c = NAN;
         return;
     }
     if (isnan(l->fz_t) || fabs(r - l->fz_r) > FW_FOLLOW_MOVE * k) { /* moved (or no window): a new one from here */
         l->fz_t = t;
         l->fz_r = r;
         l->fz_lo = l->fz_hi = l->target;
+        l->fz_c = NAN;
         return;
     }
     if (l->target < l->fz_lo) l->fz_lo = l->target;
     if (l->target > l->fz_hi) l->fz_hi = l->target;
-    if (t - l->fz_t > FW_FOLLOW_WIN && l->fz_hi - l->fz_lo > FW_FOLLOW_SPAN * k) {
+    /* the drive gets FW_FOLLOW_WIN to answer the travel from when it began (a step of the target begins it at once: a still drive
+     * is not judged before it could have moved) */
+    if (isnan(l->fz_c) && l->fz_hi - l->fz_lo > FW_FOLLOW_SPAN * k) l->fz_c = t;
+    if (!isnan(l->fz_c) && t - l->fz_c > FW_FOLLOW_WIN) {
         char s[96];
         snprintf(s, sizeof s, "leg %d: drive does not follow F5 (read still for %.0f ms, target moved %.1f deg)", i, (t - l->fz_t) * 1e3,
                  (l->fz_hi - l->fz_lo) / k);
-        l->fz_t = NAN;
+        l->fz_t = l->fz_c = NAN;
         l->diag = 1;
         fw_fail(f, s, false, true); /* (held at the commands: a read that froze is not where the leg is, so the stale read is no hold point) */
     }
