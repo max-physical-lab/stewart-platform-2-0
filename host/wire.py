@@ -68,7 +68,7 @@ if TYPE_CHECKING:
 N = 6
 NONE_US = -(2 ** 63)  # "none": a time that is not known (Status NaN)
 MAX_TEXT = 200
-T_TARGET, T_POWER, T_CONFIG, T_STATUS, T_REPLY = 0x01, 0x02, 0x03, 0x81, 0x82
+T_TARGET, T_POWER, T_CONFIG, T_STATUS, T_REPLY, T_HEALTH = 0x01, 0x02, 0x03, 0x81, 0x82, 0x83
 ACTIONS = ("enable", "release", "stop", "clear", "reboot")  # the code is the index + 1; host/fwpower.py has the first four
 LEG_ACTIONS = ("reboot",)  # the actions that carry a leg index
 QOK_ALL = 0x3F  # STATUS.qok when every leg's q is valid
@@ -118,6 +118,22 @@ class StatusMsg:
 
 
 @dataclass(frozen=True)
+class HealthMsg:
+    """The G474's per-leg health counters, every 80th STATUS (10 Hz; firmware fw_wire_health): lifetime counts since boot, low 32 bits.
+    f5_deferred / f5_clipped / stray / bad_crc / tx_refused are the core's; asks / misses / skips / slips are each leg's (six each)."""
+    seq: int
+    f5_deferred: int
+    f5_clipped: int
+    stray: int
+    bad_crc: int
+    tx_refused: int
+    asks: tuple
+    misses: tuple
+    skips: tuple
+    slips: tuple
+
+
+@dataclass(frozen=True)
 class Reply:
     seq: int
     ok: bool
@@ -158,6 +174,9 @@ def encode(msg) -> bytes:
 
 
 def _encode(msg) -> bytes:
+    if isinstance(msg, HealthMsg):
+        return frame(T_HEALTH, struct.pack("<H5I24I", msg.seq, msg.f5_deferred, msg.f5_clipped, msg.stray, msg.bad_crc, msg.tx_refused,
+                                           *msg.asks, *msg.misses, *msg.skips, *msg.slips))
     if isinstance(msg, Target):
         q = np.asarray(msg.q, float)
         if q.shape != (N,) or not np.isfinite(q).all():
@@ -235,6 +254,12 @@ def _decode(kind: int, p: bytes):
         st = Status(np.array([_s(t) for t in vals[:6]]), np.array(vals[6:12], float), STATES[state],
                     tuple(DRIVES[d] for d in vals[12:18]), text or None, bool(flags & 1), _s(now), _s(off))
         return StatusMsg(seq, st, fw, cfg, vals[18], vals[19], vals[20])
+    if kind == T_HEALTH:
+        if len(p) != 2 + 5 * 4 + 4 * 6 * 4:
+            raise WireError("health: wrong length")
+        seq, f5d, f5c, stray, bad, txr = struct.unpack("<H5I", p[:22])
+        legs = struct.unpack("<24I", p[22:])
+        return HealthMsg(seq, f5d, f5c, stray, bad, txr, legs[0:6], legs[6:12], legs[12:18], legs[18:24])
     if kind == T_REPLY:
         seq, ok = struct.unpack("<HB", p[:3])
         text, end = _read_text(p, 3)

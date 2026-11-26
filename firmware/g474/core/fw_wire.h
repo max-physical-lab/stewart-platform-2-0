@@ -14,7 +14,7 @@
 #define FW_WIRE_OUT 340          /* the longest frame we send: a STATUS with 200 bytes of text, COBS-coded, plus its 0x00 */
 #define FW_NONE_US INT64_MIN     /* "none yet" (a NaN time) */
 
-enum { WT_NONE = 0, WT_TARGET = 0x01, WT_POWER = 0x02, WT_CONFIG = 0x03, WT_STATUS = 0x81, WT_REPLY = 0x82 };
+enum { WT_NONE = 0, WT_TARGET = 0x01, WT_POWER = 0x02, WT_CONFIG = 0x03, WT_STATUS = 0x81, WT_REPLY = 0x82, WT_HEALTH = 0x83 };
 
 uint16_t fw_crc16(const uint8_t *p, size_t n);
 size_t fw_cobs_encode(const uint8_t *in, size_t n, uint8_t *out); /* out: at most n + n/254 + 1 */
@@ -43,6 +43,13 @@ void fw_deframer_init(fw_deframer *d);
 int fw_deframer_push(fw_deframer *d, uint8_t b, fw_down *m);
 
 /* the frames we send; each returns the bytes to write (with the closing 0x00) */
+/* the per-leg health counters, every FW_HEALTH_TICKS STATUS (10 Hz): the lifetime counts since boot, each the low 32 bits */
+typedef struct {
+    uint32_t f5_deferred, f5_clipped, stray, bad_crc, tx_refused;
+    uint32_t asks[FW_N], misses[FW_N], skips[FW_N], slips[FW_N];
+} fw_health_t;
+
+size_t fw_wire_health(uint8_t *out, uint16_t seq, const fw_health_t *h);
 size_t fw_wire_status(uint8_t *out, uint16_t seq, const fw_status_t *s, uint32_t fw_id, uint32_t cfg_crc, uint16_t tgt, uint16_t ack);
 size_t fw_wire_reply(uint8_t *out, uint16_t seq, bool ok, const char *text);
 #endif

@@ -37,6 +37,19 @@ void fw_app_report(fw_app *a) {
     size_t n = fw_wire_status(out, ++a->seq, &st, a->fw_id, a->core.cfg_crc, (uint16_t)a->targets, a->ack);
     if (a->io.usb_write(a->io.ctx, out, n, true)) a->status_sent++;
     else a->status_dropped++;
+    if (++a->health_div >= FW_HEALTH_TICKS) {
+        a->health_div = 0;
+        fw_health_t h;
+        h.f5_deferred = a->core.f5_deferred; h.f5_clipped = a->core.f5_clipped; h.stray = a->core.stray;
+        h.bad_crc = a->core.bad_crc; h.tx_refused = a->core.tx_refused;
+        for (int i = 0; i < FW_N; i++) {
+            const fw_leg *l = &a->core.leg[i];
+            h.asks[i] = (uint32_t)l->asks; h.misses[i] = (uint32_t)l->misses;
+            h.skips[i] = (uint32_t)l->skips; h.slips[i] = (uint32_t)l->slips;
+        }
+        size_t hn = fw_wire_health(out, ++a->hseq, &h);
+        if (a->io.usb_write(a->io.ctx, out, hn, true)) a->health_sent++;
+    }
 }
 
 static void reply(fw_app *a, uint16_t seq, bool ok, const char *text) {

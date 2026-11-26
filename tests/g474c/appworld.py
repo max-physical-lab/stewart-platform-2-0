@@ -28,6 +28,7 @@ class AppAdapter(A.AppC):
         super().__init__(*a, **k)
         self.n_seq, self.check, self.statuses, self.last = 0, check, 0, wire.Reply(0, True, "")
         self.last_status_seq, self.last_msg = None, None
+        self.health: list = []  # every HEALTH frame the core sent (host/wire.py HealthMsg), in order
 
     def _next(self) -> int:
         self.n_seq = (self.n_seq + 1) & 0xFFFF
@@ -52,6 +53,8 @@ class AppAdapter(A.AppC):
     def run(self, t: float) -> None:
         super().run(t)
         for m in self.messages():
+            if isinstance(m, wire.HealthMsg):
+                self.health.append(m)
             if isinstance(m, wire.StatusMsg):
                 self.statuses += 1
                 self.last_msg = m
