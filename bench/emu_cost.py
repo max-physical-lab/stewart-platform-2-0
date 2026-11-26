@@ -63,7 +63,7 @@ def run(w, seconds: float, coalesce: bool) -> float:
         if coalesce:
             nxt = min([b.next for b in w.buses] + [w.fw.next_wake, 0.2 if not powered else math.inf,
                       (frames[0][0] if frames else (k * 1.25e-3 + 0.5e-3 if q0 is not None else 0.45)), seconds])
-            s_stop = math.ceil(nxt / dt - 1e-9)
+            s_stop = math.ceil(max(nxt, p.t) / dt - 1e-9) if math.isfinite(nxt) else p.s
             if s_stop > p.s:
                 if hasattr(p, "run") and not isinstance(p, W.Plant):
                     p.run(s_stop)
