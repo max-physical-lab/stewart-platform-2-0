@@ -61,7 +61,7 @@ def run(w, seconds: float, coalesce: bool) -> float:
         if t >= 0.6 and t_start is None:
             t_start, steps0 = time.process_time(), p.s
         if not powered and t >= 0.2:
-            w.power("enable"); powered = True
+            print("enable:", w.power("enable") or "ok"); powered = True
         feed(t)
         if coalesce:
             nxt = min([b.next for b in w.buses] + [w.fw.next_wake, 0.2 if not powered else math.inf,
@@ -86,4 +86,4 @@ if __name__ == "__main__":
                 continue
             w = build(mu)
             us = run(w, float(sys.argv[1]) if len(sys.argv) > 1 else 3.0, co)
-            print(f"{'mujoco' if mu else 'crude '} coalesce={co}: {us:.1f} us/plant-step  state={w.fw.status(w.p.t)['state']} sent={len(w.sent)}")
+            print(f"{'mujoco' if mu else 'crude '} coalesce={co}: {us:.1f} us/plant-step  state={w.fw.status(w.p.t)['state']} sent={len(w.sent)} fault={w.fw.status(w.p.t)['fault']!r}")
