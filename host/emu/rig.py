@@ -25,6 +25,7 @@ from .settings import SettingsWorld
 
 TURN = 2 * math.pi / 16  # one motor turn, in crank rad
 LANDING = 1.5  # s a cold machine is left to fall onto its stops (host/live.py LANDING)
+JITTER = (35e-6, 0.015)  # a drive's reply past its tick: half-normal sigma s, share of 0.2-1 ms tails (world.py `_late`)
 FIFO = 3  # the G474's CAN TX FIFO depth per bus (hal_can.c TXQ)
 FW_ID = 0xC0DE  # what the emulated firmware reports (the real build's is a hash of its source)
 WALK_RATE = math.radians(3.0)  # rad/s a booted machine's cranks are walked to pose 0 at (bench.recover walks at 5 deg/s)
@@ -46,9 +47,10 @@ class Rig:
         self.world.sent.clear()
 
 
-def build(seed: int = 0, plant: str = "mujoco", booted: bool = False, ball: str = "golf", fifo: int = FIFO, lib=None) -> Rig:
+def build(seed: int = 0, plant: str = "mujoco", booted: bool = False, ball: str = "golf", fifo: int = FIFO, lib=None, jitter: tuple[float, float] | None = JITTER) -> Rig:
     """A cold machine (or, `booted`, one left on at pose 0) on the plant adapter `plant` ('mujoco' | 'crude'), drawn from `seed`. `fifo`: the
-    port's TX FIFO depth (the G474's 3; 0: unbounded); `lib`: another build of the core (a mutant: tests/g474c/mutant.py)."""
+    port's TX FIFO depth (the G474's 3; 0: unbounded); `lib`: another build of the core (a mutant: tests/g474c/mutant.py); `jitter`: the drives' reply
+    lateness (host/emu/world.py `_late`; None: none)."""
     rng = np.random.default_rng(seed)
     clocks, abs0, log = machine_clocks(rng)[0], rng.uniform(0, 2 * math.pi, 6), []
     if plant == "crude":
@@ -65,7 +67,7 @@ def build(seed: int = 0, plant: str = "mujoco", booted: bool = False, ball: str 
     calib = Calib(IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in turns), tuple(float(-e) for e in err))  # (zero: crank = q + zero)
     kw = {"fifo": fifo, "lib": lib}
     app = A.AppC(p.t, 0, fw_id=FW_ID, hardened=True, **kw)  # (no calibration: the boot waits for the host's CONFIG)
-    rig = Rig(SettingsWorld(abs0, None, None, clocks, fw=app, plant=lambda _: p, log=log), app, calib, err, None, kw)
+    rig = Rig(SettingsWorld(abs0, None, None, clocks, fw=app, plant=lambda _: p, log=log, jitter=jitter, seed=seed), app, calib, err, None, kw)
     if booted:
         bring_up(rig)
     return rig

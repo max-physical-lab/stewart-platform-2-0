@@ -27,10 +27,11 @@ class World:
     name = "c"
 
     def __init__(self, abs0, cal, theta0, clocks, fw=None, addr=None, plant: Callable[[list], object] | None = None,
-                 log: list | None = None):
+                 log: list | None = None, jitter: tuple[float, float] | None = None, seed: int = 0):
         """fw: the firmware object (default: the bare core; tests/g474c/appworld.py gives the whole app over USB bytes);
         addr: each leg's drive address (default leg + 1): the bus is (address - 1) // 3; plant: its adapter, built on the
-        world's drive log (`log`: one the caller already gave the plant; default: the crude shaft)."""
+        world's drive log (`log`: one the caller already gave the plant; default: the crude shaft). jitter: (sigma s, tail share) of a drive's reply
+        time past its tick (None: none, the parity worlds'); see `_late`."""
         self.log: list = [] if log is None else log
         self.p = plant(self.log) if plant else CrudePlant(abs0, clocks, theta0, self.log)
         self.buses = buses()
@@ -42,6 +43,7 @@ class World:
         if cal is not None:
             self.fw.set_cal(cal.abs_zero, cal.land)
         self.now = 0.0
+        self.jitter, self.rng = jitter, np.random.default_rng(seed)
 
     # ---- the buses: what the firmware sent reaches the drive; what it answers goes back ----
     def _emit(self) -> None:
@@ -59,13 +61,22 @@ class World:
             arrive(ta)
         return done
 
+    def _late(self) -> float:
+        """How late a drive's reply reaches the wire past its tick (docs/hardware/controller-g474.md §6, the tick fit's error histogram on the board:
+        half under 20 us, a quarter 20-50, 1-2 % beyond 200 us): a half-normal of sigma `jitter[0]`, and with probability `jitter[1]` 0.2-1 ms.
+        Without it the core's tick fit is always locked and its frames always meet an idle wire, which the board's never are."""
+        if self.jitter is None:
+            return 0.0
+        sigma, tail = self.jitter
+        return float(self.rng.uniform(2e-4, 1e-3) if self.rng.random() < tail else abs(self.rng.normal(0.0, sigma)))
+
     def _reply(self, leg: int, payload: bytes | Callable[[], bytes]):
         bus = self.buses[(self.addr[leg] - 1) // 3]
 
         def served(ts):
             body = payload() if callable(payload) else payload
             frame = c.make(self.addr[leg], body)
-            end = bus.send(ts, len(frame), lambda tr: self.fw.can_rx(self.now, leg, frame, tr))
+            end = bus.send(ts + self._late(), len(frame), lambda tr: self.fw.can_rx(self.now, leg, frame, tr))
             self.fw.bus_busy((self.addr[leg] - 1) // 3, end)  # the Python bus knows a reply from the moment the drive sends it
         return served
 
