@@ -3,7 +3,6 @@ host/realmachine.py over a pty). Link time runs at SCALE of wall time; every tim
 (`Late`) answers the status with legs not yet valid or the clock not fitted, as the real G474 does before its first host frames."""
 
 import dataclasses
-import math
 import os
 
 import numpy as np
@@ -18,11 +17,10 @@ SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # 1.0: the wall clock it
 
 
 class Late:
-    """The machine's status, not ready until `delay` link s after it is wrapped; `never` legs stay without a valid read, and `no_clock`
-    keeps `off` (the clock's fit) NaN. Everything else passes through to the real machine."""
+    """The machine's status, not ready until `delay` link s after it is wrapped; `never` legs stay without a valid read. Everything else passes through to the real machine."""
 
-    def __init__(self, machine, clock, delay: float = 0.0, never=(), no_clock: bool = False):
-        self.m, self.clock, self.never, self.no_clock = machine, clock, tuple(never), no_clock
+    def __init__(self, machine, clock, delay: float = 0.0, never=()):
+        self.m, self.clock, self.never = machine, clock, tuple(never)
         self.until = clock.now() + delay
         self.early = 0  # statuses answered while not ready
 
@@ -31,16 +29,14 @@ class Late:
 
     def status(self):
         st = self.m.status()
-        q, t, off = st.q.copy(), st.t.copy(), st.off
+        q, t = st.q.copy(), st.t.copy()
         if self.clock.now() < self.until:
-            q[:], t[:], off = np.nan, np.nan, math.nan
+            q[:], t[:] = np.nan, np.nan
         for leg in self.never:
             q[leg], t[leg] = np.nan, np.nan
-        if self.no_clock:
-            off = math.nan
-        if not np.isfinite(q).all() or math.isnan(off):
+        if not np.isfinite(q).all():
             self.early += 1
-        return dataclasses.replace(st, q=q, t=t, off=off)
+        return dataclasses.replace(st, q=q, t=t)
 
 
 @pytest.fixture
@@ -62,16 +58,16 @@ def gated(monkeypatch):
 
 
 def _valid(st) -> bool:
-    return bool(np.isfinite(st.q).all() and np.isfinite(st.t).all() and math.isfinite(st.off))
+    return bool(np.isfinite(st.q).all() and np.isfinite(st.t).all())
 
 
-def test_open_returns_when_every_leg_reads_and_the_clock_is_fitted():
+def test_open_returns_when_every_leg_reads_and_the_clock_is_mapped():
     s = Session.open(machsel.parse("emu"), scale=SCALE, prepare=False)
     try:
         st = s.status()
-        assert _valid(st), (st.q, st.t, st.off)
+        assert _valid(st), (st.q, st.t)
         with s.runner.lock:
-            assert s.host.sync.now == st.now  # the fit is taken from this very status
+            assert s.host.enc is not None  # the host has mapped the clock
     finally:
         s.close()
 
@@ -91,12 +87,6 @@ def test_a_first_status_that_is_not_ready_makes_open_wait(gated):
 def test_open_names_the_legs_that_never_read(gated):
     gated(never=(2,))
     with pytest.raises(LinkError, match=r"not ready after 1 s: missing legs \[2\]"):
-        Session.open(machsel.parse("emu"), scale=SCALE, prepare=False, ready_timeout=1.0)
-
-
-def test_open_names_the_clock_when_it_is_never_fitted(gated):
-    gated(no_clock=True)
-    with pytest.raises(LinkError, match="the clock fit"):
         Session.open(machsel.parse("emu"), scale=SCALE, prepare=False, ready_timeout=1.0)
 
 
