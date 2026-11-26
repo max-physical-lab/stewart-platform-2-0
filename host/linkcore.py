@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import math
 import threading
+import time
 from collections import deque
 from typing import Callable
 
@@ -27,6 +28,9 @@ DEAF_STALL = 0.04  # link s the G474's applied-TARGET count may stand still whil
 DEAF_WINDOW = 0.01  # s a TARGET is given to be applied before it counts as sent-and-ignored
 DEAF_FRAMES = 16  # TARGETs written (and old enough) during a stall that make it deaf
 LOCK_WAIT = 0.05  # s a write waits for another thread's (at most one WRITE_TIMEOUT)
+
+
+SLOW_WRITE = 0.002  # s: a write that took longer is logged (`slow_write`), whatever it was
 
 
 class LinkCore:
@@ -82,10 +86,14 @@ class LinkCore:
             data = b"\x00" + data
         if not self.wlock.acquire(timeout=LOCK_WAIT):
             raise LinkClosed("write lock busy")
+        t0 = time.monotonic()
         try:
             tp.write(data)
         finally:
+            slow = time.monotonic() - t0
             self.wlock.release()
+            if slow > SLOW_WRITE:  # (a record of the time only: what stalled a write is for the reader of the log to place)
+                self.log.add("slow_write", ms=round(slow * 1e3, 2), msg=type(msg).__name__)
             if self.log.raw is not None:  # (also a write that failed: what was tried is data; `down` never raises)
                 self.log.raw.down(data)
 
