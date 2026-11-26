@@ -1,5 +1,6 @@
 #include "fw_tick.h"
 
+#include <math.h>
 #include <string.h>
 
 #define FW_REBASE 4096.0 /* balance/tickfit.py REBASE */
@@ -74,6 +75,11 @@ void fw_tick_sample(fw_tick *t, double tick) {
     double P = t->period;
     double m = nearbyint((tick - t->phase) / P); /* round half to even, as Python's round */
     double e = tick - (t->phase + m * P);
+    {
+        double a = fabs(e) * 1e6;
+        t->st_n++;
+        t->st_h[a < 10 ? 0 : a < 20 ? 1 : a < 50 ? 2 : a < 100 ? 3 : a < 200 ? 4 : 5]++;
+    }
     if (fabs(e) > FW_LOST * P) { /* a slip, or a wrong count: start again from here */
         fw_tick_reset(t);
         t->last = tick;

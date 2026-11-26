@@ -215,7 +215,9 @@ static void lock(fw_t *f, double t) {
             l->slot_k = fw_start_k(f, i);
             l->send_at = fw_send_time(f, i);
         }
+        if (l->drive == DV_ON) l->on_ticks++;
         if (!isfinite(l->slot_t) && l->drive == DV_ON) {
+            l->unl_ticks++;
             fw_bus *b = &f->bus[fw_bus_of(f, i)];
             if (t < fw_acquiring(f, fw_bus_of(f, i))) { /* a reply that gives a tick is due: after it */
                 bool in = false;

@@ -72,7 +72,9 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_WINDOW 128
 #define FW_SPAN 20
 #define FW_LOCK_N 6
+#ifndef FW_LOCK_ERR /* an env may try another (drg_st10_lock50); the Python mirror's balance/tickfit.py has 20 us */
 #define FW_LOCK_ERR 20e-6
+#endif
 #define FW_LOST 0.2
 #define FW_STALE 0.5
 /* host/firmware.py */
@@ -93,6 +95,8 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_CHECK_FOR 0.5
 #define FW_CLEAR_QUIET 0.32
 #ifndef FW_FLAG_EVERY /* hardened reads: 0 = the flags (0x3E, 0x3A) take every 3rd/6th of a drive's read slots (host/fwreads.py ROTATION: the position then arrives 12 / 24 ms in turn, measured 2026-11-25); n > 0 = every slot is a position read and one flag read (0x3E and 0x3A in turn) goes in a spare gap after every n position reads */
+#define FW_READ_MAX 0.030 /* s: the oldest a position read of a drive that is ON may get before the timer's own slot asks (fw_slots.c; the contract tests/test_g474c_read_age.py) */
+#define FW_STALL_READ 0.045 /* s: a position-read gap this long while ON is counted per leg and its worst split into the scheduler's wait and the bus's round trip (LOG!, controller-g474.md §5) */
 #define FW_FLAG_EVERY 0
 #endif
 #ifndef FW_STAGGER_BEAT

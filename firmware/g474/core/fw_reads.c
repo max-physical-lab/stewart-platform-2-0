@@ -29,12 +29,20 @@ static bool is_read(int kind) { return kind != RQ_NONE && kind != RQ_STALL_WR &&
 /* ask drive i with a frame `fr` for a reply (code, dlc) of kind `kind`; false if one is out (C2) */
 bool fw_request_frame(fw_t *f, int i, int kind, const fw_frame *fr, uint8_t code, uint8_t dlc) {
     fw_leg *l = &f->leg[i];
-    if (!isnan(l->asked)) return false;
-    if (f->cfg.hardened && (f->now < l->reply_due || fw_ctl_leg_waiting(f, i))) return false; /* a control frame's reply is still due (fw_reply_hazard), or one waits to go out (fw_ctl.c): a read asked now is answered from before it
+    bool old = f->state == FW_ON && isfinite(l->t_read) && f->now - l->t_read > FW_READ_MAX;
+    if (!isnan(l->asked)) {
+        l->old_n[8] += old;
+        return false;
+    }
+    if (f->cfg.hardened && (f->now < l->reply_due || fw_ctl_leg_waiting(f, i))) {
+        l->old_n[f->now < l->reply_due ? 9 : 10] += old;
+        return false;
+    } /* a control frame's reply is still due (fw_reply_hazard), or one waits to go out (fw_ctl.c): a read asked now is answered from before it
                                                                                                 * (a release's 0x3A would say "still running" of a drive whose F3 0 is queued behind another leg's, bench 2026-11-25) */
     int64_t asks = l->asks, ep = l->req_ep, k = l->req_k, kind0 = l->req_kind, code0 = l->req_code, dlc0 = l->req_dlc;
     uint32_t refused = f->tx_refused;
     l->asks++;
+    l->retry = false;
     l->asked = f->now;
     l->req_ep = l->epoch;
     l->req_k = l->asks;
@@ -43,6 +51,8 @@ bool fw_request_frame(fw_t *f, int i, int kind, const fw_frame *fr, uint8_t code
     l->req_dlc = dlc;
     fw_tx(f, i, fr);
     if (f->tx_refused != refused) { /* the port's FIFO was full: the request is not on the wire, so no reply is due (else 3 of them lost = a "no reply" fault); asked again at its next slot */
+        l->old_n[11] += old;
+        l->retry = true;
         l->asks = asks;
         l->asked = NAN;
         l->req_ep = ep; l->req_k = k; l->req_kind = kind0; l->req_code = code0; l->req_dlc = dlc0;
@@ -110,6 +120,21 @@ void fw_got_pos(fw_t *f, int i, double r, double t) {
     fw_leg *l = &f->leg[i];
     follow_check(f, i, r, t);
     double q = (f->cfg.sign[i] * r) / f->cfg.ratio + l->c;
+    bool ok = l->st_ok;
+    l->st_ok = f->state == FW_ON;
+    if (ok && l->st_ok && t - l->t_read > FW_STALL_READ) {
+        l->st_n++;
+        if (l->tick.epoch != l->ep_p) l->st_ep++;
+        if (!isfinite(l->slot_t)) l->st_unl++;
+        if (t - l->t_read > l->st_gap) {
+            l->st_gap = t - l->t_read;
+            l->st_wait = l->ask_t - l->t_read;
+            l->st_rt = t - l->ask_t;
+            l->st_asks = l->req_k - 1 - l->asks_p;
+        }
+    }
+    l->asks_p = l->req_k;
+    l->ep_p = l->tick.epoch;
     if (t > l->t_read) l->qd = (q - l->q) / (t - l->t_read);
     l->t_read = t;
     l->q = q;
@@ -201,6 +226,7 @@ void fw_can_rx(fw_t *f, double now, int leg, const uint8_t *d, uint8_t dlc, doub
     }
     int kind = l->req_kind;
     if (is_read(kind)) fw_reply_tick(f, leg, t_end, r.dlc, true);
+    l->ask_t = l->asked;
     l->asked = NAN;
     l->misses = 0;
     if (l->req_ep != l->epoch) return; /* asked before a 0x92 or 0x3D: its reading means another coordinate */
