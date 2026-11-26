@@ -37,7 +37,7 @@ class Hunt:
         self.s = Session.open(machsel.parse(f"real:{port or default_port()}"), 1.0, log_path=log + ".jsonl")
         time.sleep(8)
         self.h, self.rec = self.s.host, None
-        self.rec = Recorder().attach(self.h)
+        self.rec = Recorder().attach(self.h, self.s.machine)
         if self.s.status().state in ("fault", "stopped", "on"):
             self.s.power("release", force=True)
             self.s.wait(("off",), 10)

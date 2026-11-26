@@ -109,7 +109,7 @@ def record_homing(ctx: Ctx) -> None:
     if w.cam is not None:
         sensor.cam = moved(sensor.cam, w.cam)
     run.sensor = sensor
-    rec = Recorder().attach(host)
+    rec = Recorder().attach(host, run.machine)
     run.advance(p.t + 1.0)
     r = rec.run()
     px = [f for f in r.frame_px if f is not None]
