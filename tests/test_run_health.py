@@ -1,0 +1,46 @@
+"""A Run keeps the G474's HEALTH frames (ident/log.py Health): saved and loaded whole, a simulated run says it has none, and a file
+from before the frames existed says so instead of reading as zeros."""
+from __future__ import annotations
+
+import numpy as np
+
+from host import wire
+from ident.log import Health, Run
+
+
+def _run(health: Health) -> Run:
+    n = 5
+    z = np.zeros((n, 6))
+    return Run(np.arange(n) * 1e-3, z, z, z, np.zeros(n), z, np.zeros(0), [], health)
+
+
+def _frame(t: float, k: int) -> tuple:
+    m = wire.HealthMsg(k, k, 2 * k, 3, 4, 5, tuple(range(6)), tuple(range(6, 12)), tuple(range(12, 18)), tuple(range(18, 24)))
+    return t, m
+
+
+def test_health_frames_round_trip_through_a_saved_run(tmp_path):
+    h = Health.of([_frame(0.1, 1), _frame(0.2, 2)])
+    p = tmp_path / "r.npz"
+    _run(h).save(p)
+    back = Run.load(p).health
+    assert back.present and np.allclose(back.t, [0.1, 0.2])
+    assert back.core["f5_clipped"].tolist() == [2, 4] and back.leg["asks"].shape == (2, 6)
+    assert back.leg["slips"][1].tolist() == [18, 19, 20, 21, 22, 23]
+
+
+def test_a_simulated_run_says_it_has_no_firmware_counts(tmp_path):
+    p = tmp_path / "s.npz"
+    _run(Health.absent()).save(p)
+    h = Run.load(p).health
+    assert not h.present and h.t.size == 0 and h.leg["asks"].shape == (0, 6)
+
+
+def test_a_file_from_before_the_frames_reads_as_absent_not_zeros(tmp_path):
+    p = tmp_path / "old.npz"
+    _run(Health.absent()).save(p)
+    d = dict(np.load(p))
+    for k in [k for k in d if k.startswith("h_")]:
+        del d[k]
+    np.savez_compressed(p, **d)
+    assert not Run.load(p).health.present
