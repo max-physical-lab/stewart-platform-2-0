@@ -1,5 +1,5 @@
 """The real link end to end without hardware: the host's real-machine code (host/realmachine.py, host/realrun.py,
-host/realsession.py) over a pty to the emulated G474 (host/emulator.py: the Python firmware over the MuJoCo plant, in its own
+host/realsession.py) over a pty to the emulated G474 (host/emulator.py: the C firmware over the MuJoCo plant, in its own
 process). Link time runs at SCALE of wall time on both sides (host/linkio.py Clock), so a loaded computer keeps up; every
 time below is link seconds. Loads the simulator twice (this process's twin for Balance, the emulator's plant): in the lane
 with n = 2."""
