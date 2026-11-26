@@ -36,13 +36,13 @@ def build(mu: bool, seed: int = 3):
     return SettingsWorld(abs0, cal, theta0, cold_clocks(seed), fw=c.FwC(0.0, hardened=True))
 
 
-def run(w, seconds: float, coalesce: bool) -> float:
+def run(w, seconds: float, coalesce: bool, en: float = 0.2) -> float:
     p, dt = w.p, 1e-4
     q0, k, frames = None, 0, []
 
     def feed(t):
         nonlocal q0, k
-        if q0 is None and t >= 0.45:
+        if q0 is None and t >= en + 0.25:
             q0, k = np.array([w.fw.get(2, i) for i in range(6)]), 0
         while q0 is not None and k * 1.25e-3 + 0.5e-3 <= t:
             tag = k * 1.25e-3
@@ -58,14 +58,14 @@ def run(w, seconds: float, coalesce: bool) -> float:
     steps0 = p.s
     while p.t < seconds:
         t = p.t
-        if t >= 0.6 and t_start is None:
+        if t >= en + 0.4 and t_start is None:
             t_start, steps0 = time.process_time(), p.s
-        if not powered and t >= 0.2:
+        if not powered and t >= en:
             print("enable:", w.power("enable") or "ok"); powered = True
         feed(t)
         if coalesce:
-            nxt = min([b.next for b in w.buses] + [w.fw.next_wake, 0.2 if not powered else math.inf,
-                      (frames[0][0] if frames else (k * 1.25e-3 + 0.5e-3 if q0 is not None else 0.45)), seconds])
+            nxt = min([b.next for b in w.buses] + [w.fw.next_wake, en if not powered else math.inf,
+                      (frames[0][0] if frames else (k * 1.25e-3 + 0.5e-3 if q0 is not None else en + 0.25)), seconds])
             s_stop = math.ceil(max(nxt, p.t) / dt - 1e-9) if math.isfinite(nxt) else p.s
             if s_stop > p.s:
                 if hasattr(p, "run") and not isinstance(p, CRUDE):
@@ -85,5 +85,5 @@ if __name__ == "__main__":
             if mu and not co:
                 continue
             w = build(mu)
-            us = run(w, float(sys.argv[1]) if len(sys.argv) > 1 else 3.0, co)
+            us = run(w, (float(sys.argv[1]) if len(sys.argv) > 1 else 3.0) + (2.0 if mu else 0.0), co, 2.0 if mu else 0.2)
             print(f"{'mujoco' if mu else 'crude '} coalesce={co}: {us:.1f} us/plant-step  state={w.fw.status(w.p.t)['state']} sent={len(w.sent)} fault={w.fw.status(w.p.t)['fault']!r}")
