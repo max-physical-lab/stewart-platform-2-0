@@ -9,6 +9,7 @@ the one the real one is given. What a real run is held to, at its start (`start`
 - the whole trajectory, sampled at the host's tick, is asked of the motion space (the stream's FAST wall; a pose it refuses is a refusal naming
   the time) and its way home (Session.way_home) is certified too, both in the certify worker's process (host/certify.py: on this process's
   GIL they made the tick 1-5 ms late for seconds);
+- its scale is within the ladder (`max_scale`: at most RUNG × the largest scale this server session has run to its end, from FIRST_SCALE, up to 1);
 - it is the lease holder's (host/realcmd.py), and ends in a Hold at home the moment it is over (`RealLive._watch`), or when its page is
   gone, a Stop comes, or the machine leaves `on`.
 
@@ -18,17 +19,22 @@ home. `{type: script, name: excite, scale, secs, taper}` runs it, `{type: record
 
 from __future__ import annotations
 
+import threading
+
 import numpy as np
 
 from ident import servo
 from ident.calibrate import HOME
 
 from . import certify
+from .policy import CERTIFY_S
 from .scripts import Script, ScriptRun, smoothstep
 
 DEFAULTS = {"scale": 0.25, "secs": 6.0, "taper": 1.0}
-LIMIT = 120.0  # s a certification may take (the worker builds its collider first: ~10 s cold)
+LIMIT = CERTIFY_S  # s a certification call may take (the worker builds its collider first: ~10 s cold); a start makes two
 MIN_TAPER = 0.2  # s: a script ends in a fade to home (a cut at full amplitude is a step the drives would take as one)
+FIRST_SCALE = 0.25  # the dry-run ladder (docs/bringup.md §3): the first rung, always allowed
+RUNG = 1.6  # each rung may be this many times the largest scale this server session has run to its end
 QUANT = np.array([0.05, 0.05, 0.05, 0.02, 0.02, 0.02])  # mm, deg: poses closer than this are one question to the motion space
 
 
@@ -46,6 +52,11 @@ def excite(scale: float, secs: float, taper: float) -> Script:
     return Script(f"Excite ×{scale:g}, {secs:g} s, taper {taper:g} s", trajectory, secs)
 
 
+def max_scale(done: float) -> float:
+    """The largest scale a run may have when `done` is the largest one this server session has run to its end (a Stop or a lost page is not)."""
+    return min(1.0, max(FIRST_SCALE, RUNG * done) + 1e-9)
+
+
 REGISTRY = {"excite": excite(**DEFAULTS)}  # what hello's `scripts` lists (the label)
 
 
@@ -60,8 +71,8 @@ def params(msg: dict) -> dict:
 class Run(ScriptRun):
     """Host mode: the certified way home, then `script` about it (host/scripts.py ScriptRun, with the script given, not looked up)."""
 
-    def __init__(self, name: str, script: Script, home_plan, t0: float):
-        self.name, self.script, self.home, self.t0 = name, script, home_plan, t0
+    def __init__(self, name: str, script: Script, home_plan, t0: float, scale: float = 0.0):
+        self.name, self.script, self.home, self.t0, self.scale = name, script, home_plan, t0, scale
 
     def over(self, t: float) -> bool:
         return self.elapsed(t) >= self.script.duration
@@ -83,16 +94,32 @@ def trajectory(script: Script, home, rate: float) -> tuple[list[float], list]:
     return times, poses
 
 
+def _ask(walks, name: str, *args):
+    """`walks.call(name, *args)` and its answer within LIMIT s. Past it the call is cancelled (the worker stops it at its next sample) and, if it is
+    still running after certify.GRACE, its child is restarted (host/certify.py Certifier does the same): the next start does not queue behind it."""
+    f = walks.call(name, *args)
+    try:
+        return f.result(LIMIT)
+    except TimeoutError:
+        walks.cancel(f)
+
+        def restart() -> None:
+            if not f.done() and walks.running == f.id:
+                walks.restart()
+        threading.Timer(certify.GRACE, restart).start()
+        raise
+
+
 def certified(walks, params: dict, home, rate: float):
     """The script's whole trajectory in the motion space, settled in the certify worker (host/certify.py: its own process, so the host's tick
     keeps its time) or ValueError. -> what `Session.way_home` plans the way home with (also in the worker)."""
     try:
-        bad = walks.call("script_check", params, np.asarray(home, float).tolist(), rate).result(LIMIT)
+        bad = _ask(walks, "script_check", params, np.asarray(home, float).tolist(), rate)
     except Exception as e:  # noqa: BLE001 — (a worker that failed or is not there is a refusal, not a run)
         raise ValueError(f"excite: not certified ({type(e).__name__}: {e})") from e
     if bad is not None:
         raise ValueError(f"excite {params}: leaves the motion space at {bad[0]:.2f} s (pose {np.round(bad[1], 2).tolist()}): not run")
-    return lambda start, target, r: walks.call("plan_home", start, target, r).result(LIMIT)
+    return lambda start, target, r: _ask(walks, "plan_home", start, target, r)
 
 
 def start(live, page, name, msg: dict, recording=None) -> None:
@@ -106,13 +133,16 @@ def start(live, page, name, msg: dict, recording=None) -> None:
     s.require_on()
     pr = params(msg)
     script = excite(**pr)
+    if pr["scale"] > max_scale(live.completed):
+        raise ValueError(f"excite scale {pr['scale']:g}: the ladder allows at most {max_scale(live.completed):.3g} now "
+                         f"({RUNG:g} × the largest run to its end this session, {live.completed:g}; first rung {FIRST_SCALE:g})")
     p = s.ready()[0]
     if not np.allclose(p.home, HOME):
         raise ValueError("the twin's home is not the stream's (ident/calibrate.py HOME): not run")
     with s.runner.lock:
         since = s.host.setpoint.copy()  # (what the certification starts from: `drive` looks at it again)
     way = s.way_home(certified(certify.worker(p.signature), pr, p.home, s.runner.rate))
-    live.drive(page, Run(name, script, way, s.runner.next), recording, since)
+    live.drive(page, Run(name, script, way, s.runner.next, pr["scale"]), recording, since)
     s.mode = "script"
     s.log.add("script", name=name, **pr)
 

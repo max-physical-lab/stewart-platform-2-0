@@ -48,6 +48,7 @@ TAKEN = {("sim", "timescale"), ("sim", "preview"), ("sim", "undisturb"), ("power
          ("stopScript", None)}
 KINDS = {"mode", "stream", "move", "script", "stopScript", "ranges", "return", "rally", "power", "sim",
          "claim", "record"}  # host/commands.py run's; claim and record are the real machine's (host/realcmd.py: the sim answers "unknown command")
+CERTIFY_S = 120.0  # s one certification call of a script's start may take (its trajectory's check, its way home: host/realscripts.py LIMIT, each)
 ACTED = "acted"  # admit's verdict for a Pause or Resume: done here, nothing queued
 
 

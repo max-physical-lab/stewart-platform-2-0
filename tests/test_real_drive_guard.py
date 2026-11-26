@@ -4,6 +4,8 @@ at again when it is in, as the simulated path's guard does: a Stop or a leader t
 import json
 import threading
 
+import pytest
+
 from host import realscripts
 from host.host import Hold
 
@@ -88,3 +90,32 @@ def test_a_leader_that_leaves_while_the_script_is_certified_starts_nothing(monke
         run(body(), 300)
     finally:
         go.set()
+
+
+def test_a_certification_past_its_limit_is_cancelled_and_its_stuck_worker_restarted(monkeypatch):
+    """host/realscripts.py `_ask`: the next start does not queue behind a call that never answers (host/certify.py's own rule for a way out)."""
+    from host import certify
+    from host.worker import CallFuture
+
+    class Stuck:
+        def __init__(self):
+            self.f, self.cancelled, self.restarted = None, [], threading.Event()
+            self.running = 1
+
+        def call(self, name, *args):
+            self.f = CallFuture()
+            self.f.id = 1
+            return self.f
+
+        def cancel(self, f):
+            self.cancelled.append(f)
+
+        def restart(self):
+            self.restarted.set()
+
+    monkeypatch.setattr(realscripts, "LIMIT", 0.05)
+    monkeypatch.setattr(certify, "GRACE", 0.05)
+    w = Stuck()
+    with pytest.raises(ValueError, match="not certified"):
+        realscripts.certified(w, {"scale": 0.25, "secs": 1.0, "taper": 0.5}, [0, 0, 0, 0, 0, 0], 800.0)
+    assert w.cancelled == [w.f] and w.restarted.wait(2)

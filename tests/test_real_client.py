@@ -86,3 +86,22 @@ def test_a_dead_server_raises_in_what_waits():
             finally:
                 await off_loop(cl.close)
     run(go())
+
+
+def test_a_server_that_never_says_hello_is_a_timeout_not_an_assertion_later():
+    from aiohttp import web
+    from aiohttp.test_utils import TestServer
+
+    async def silent(request):
+        ws = web.WebSocketResponse()
+        await ws.prepare(request)
+        await asyncio.sleep(5)
+        return ws
+
+    async def go():
+        app = web.Application()
+        app.add_routes([web.get("/ws", silent)])
+        async with TestServer(app) as srv:
+            with pytest.raises(TimeoutError, match="no hello"):
+                await off_loop(hc.Client, f"http://127.0.0.1:{srv.port}", 0.5)
+    run(go(), 30)

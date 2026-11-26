@@ -34,6 +34,12 @@ def test_excite_is_one_trajectory_and_the_simulated_machine_runs_it_offline():
     assert np.allclose(np.array(doc["extra"]["setpoint"])[0], HOME, atol=1e-3)
 
 
+def test_the_scale_ladder_is_the_first_rung_then_1_6_times_what_was_run_to_its_end_up_to_1():
+    ms = realscripts.max_scale
+    assert (ms(0.0), ms(0.1), ms(0.25), ms(0.4), ms(0.64), ms(1.0)) == pytest.approx((0.25, 0.25, 0.4, 0.64, 1.0, 1.0))
+    assert 0.4 <= ms(0.25) and 0.5 > ms(0.25)
+
+
 async def _enabled(c, hub):
     ws = await c.ws_connect("/ws")
     me = (await next_msg(ws, "hello"))["you"]
@@ -52,6 +58,8 @@ def test_excite_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home():
             await until(lambda: live.session.status().state == "on", 30)
             await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 2}))
             assert "scale" in (await next_msg(a, "refused", re="script"))["message"]
+            await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 0.5}))
+            assert "ladder allows at most 0.25" in (await next_msg(a, "refused", re="script"))["message"]  # the first rung of a session
             await a.send_str(json.dumps({"type": "script", "name": "nope"}))
             assert "one of" in (await next_msg(a, "refused", re="script"))["message"]
             await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 0.25, "secs": 1.5, "taper": 0.5}))
@@ -61,6 +69,7 @@ def test_excite_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home():
             assert "running" in (await next_msg(a, "refused", re="script"))["message"]
             await until(lambda: live.session.mode == "hold" and live.started_by is None, 120)  # it ran its length: held, by the watchdog
             f = await next_msg(a, "frame", mode="idle")
+            assert live.completed == 0.25  # (run to its end: the next rung is 0.4)
             assert f["host"]["script"] is None and np.allclose(f["host"]["setpoint"], HOME, atol=0.2)
             await a.send_str(json.dumps({"type": "stopScript"}))
             assert "no script" in (await next_msg(a, "refused", re="stopScript"))["message"]

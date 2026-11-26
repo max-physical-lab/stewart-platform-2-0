@@ -51,6 +51,7 @@ class RealLive:
                  scripts: dict | None = None):
         self.session, self.spec, self.rig, self._out, self.lease, self.ratio = session, spec, rig, emit, lease, ratio
         self.scripts = realscripts.REGISTRY if scripts is None else scripts  # name -> what hostframe.machine_hello reads (`.label`)
+        self.completed = 0.0  # the largest script scale run to its end in this session (realscripts.max_scale)
         self.recording: realrecord.Recording | None = None  # the tap on the host while a recorded script runs (under runner.lock)
         self.gate, self.still, self.fatal = RealGate(watched=False), None, False
         self.inbox = Inbox(REAL_POLICY)
@@ -150,7 +151,10 @@ class RealLive:
         """The host holds where it is (never a Release); with `why` (the watchdog's) it is logged and told to the pages."""
         s = self.session
         with s.runner.lock:
-            done = isinstance(s.host.mode, realscripts.Run) and s.host.mode.over(s.host.t)
+            m = s.host.mode
+            done = isinstance(m, realscripts.Run) and m.over(s.host.t)
+            if done and isinstance(m, realscripts.Run):
+                self.completed = max(self.completed, m.scale)
             s.host.mode, self.started_by = Hold(s.host.setpoint), None
             rec, self.recording = self.recording, None
             if rec is not None:

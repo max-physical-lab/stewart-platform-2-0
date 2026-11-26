@@ -23,7 +23,10 @@ from collections.abc import Callable
 
 import aiohttp
 
+from .policy import CERTIFY_S
+
 RENEW = 1.0  # s between claims that keep the lease (hwc.serve.lease.LEASE is 5)
+START = 2 * CERTIFY_S + 15.0  # s a script may take to start: its two certifications (the server refuses past that) and the first frame
 SETTLE = 0.7  # s a command waits for a refusal when nothing else says it went (a power action's REPLY_TIMEOUT is 0.5)
 EXPECT = {"enable": "on", "stop": "stopped"}  # the machine state a power action ends in (host/wire.py STATES)
 
@@ -54,7 +57,8 @@ class Client:
         self._thread.start()
         try:
             self._call(self._connect(url.rstrip("/") + "/ws"), timeout)
-            self._wait(lambda: self.hello_msg is not None, timeout, "the server's hello")
+            if not self._wait(lambda: self.hello_msg is not None, timeout, "the server's hello"):
+                raise TimeoutError(f"no hello from {url} within {timeout:g} s")
         except BaseException:
             self.close()
             raise
@@ -180,14 +184,14 @@ class Client:
     def _script_up(self) -> bool:
         return self._frame is not None and self._frame["host"]["script"] is not None
 
-    def script(self, name: str, timeout: float = 60.0, **params) -> None:
+    def script(self, name: str, timeout: float = START, **params) -> None:
         """Start a script (host/realscripts.py); it runs until its end, `stop_script()`, a Stop, or this client leaving."""
         self.command({"type": "script", "name": name, **params}, self._script_up, timeout)
 
     def stop_script(self) -> None:
         self.command({"type": "stopScript"})
 
-    def record(self, name: str, script: str, timeout: float = 60.0, **params) -> None:
+    def record(self, name: str, script: str, timeout: float = START, **params) -> None:
         """Run `script` and record it (host/realrecord.py) as design/out/runs/<name>.json."""
         self.command({"type": "record", "name": name, "script": script, **params}, self._script_up, timeout)
 

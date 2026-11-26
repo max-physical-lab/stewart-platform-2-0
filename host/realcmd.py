@@ -90,6 +90,6 @@ def record(live, page, msg: dict) -> None:
     if name not in realscripts.REGISTRY:
         raise ValueError(f"script {name!r}: one of {list(realscripts.REGISTRY)}")
     meta = {"script": name, "params": realscripts.params(msg), "machine": str(live.spec), "hz": live.session.runner.rate}
-    label = f"{live.spec} machine: {realscripts.REGISTRY[name].label}"
+    label = f"{live.spec} machine: {realscripts.excite(**meta['params']).label}"  # (the run's own numbers, not the registry's defaults)
     rec = realrecord.Recording(msg.get("name") or realrecord.stamp_name(str(live.spec), name), label, meta)
     realscripts.start(live, page, name, msg, rec)
