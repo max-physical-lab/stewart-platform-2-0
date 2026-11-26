@@ -14,6 +14,7 @@ import { num } from '../control/readout.js';
 import * as ui from '../control/ui.js';
 import { viewCube } from '../control/viewcube.js';
 import { runPlot } from './plot.js';
+import { showWall } from './wall.js';
 
 // the band a settled ball stays in: balance/scenarios.py's SETTLE_MM, the default for a run without its own settle_mm
 const SETTLE_MM = 5;
@@ -50,11 +51,14 @@ startReplay({
   onLoad(run, ctx) {
     if (run.meta.kind === 'script') { // a script of the served machine (host/realrecord.py): no ball, no camera, no plot
       ball?.dispose();
-      ball = wall = null;
+      ball = null;
+      wall = showWall(ctx.v, ctx.rig, null, wall); // the previous run's wall mesh goes (a rally's), the previous run's plot is hidden
+      plot.root.hidden = true;
       put(say, run.label);
       put(facts, `${run.meta.script} ${JSON.stringify(run.meta.params)} · ended: ${run.meta.ended}`);
-      return `${run.t.length} samples`;
+      return undefined; // (hwc's status line already says how many samples)
     }
+    plot.root.hidden = false;
     const { metrics: m, plate_top: plateTop, frames } = run.meta;
     ball?.dispose();
     ball = makeBall(ctx.v, ctx.rig, plateTop);
@@ -94,26 +98,3 @@ startReplay({
   if (sys) { sys.textContent = `ERROR: ${e.message}`; sys.hidden = false; }
   console.error(e);
 });
-
-// The rally's wall (run.meta.wall: distance m from the plate's center, azimuth deg, aim height m): a translucent face
-// 1.2 m wide, from the plate's level to 0.5 m over the aim, and the aim's mark. Replaces `old` (or removes it: none).
-function showWall(v, rig, w, old) {
-  const { THREE, scene } = v;
-  if (old) { scene.remove(old); old.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); }
-  if (!w) { v.render(); return null; }
-  const c = rig.platform.center, a = (w.azimuth * Math.PI) / 180, d = w.distance * 1000, h = (w.height + 0.5) * 1000;
-  const g = new THREE.Group();
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(1200, h),
-    new THREE.MeshStandardMaterial({ color: '#9aa4ae', transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
-  face.position.set(0, 0, h / 2);
-  face.rotation.set(Math.PI / 2, 0, 0); // the plane's normal along the group's y: toward the machine
-  const mark = new THREE.Mesh(new THREE.RingGeometry(25, 32, 40), new THREE.MeshBasicMaterial({ color: '#e64a3a', side: THREE.DoubleSide }));
-  mark.position.set(0, -1, w.height * 1000 + 100);
-  mark.rotation.set(Math.PI / 2, 0, 0);
-  g.add(face, mark);
-  g.position.set(c[0] + d * Math.cos(a), c[1] + d * Math.sin(a), c[2]);
-  g.rotation.set(0, 0, a - Math.PI / 2); // the group's y toward the wall's azimuth: its face across it
-  scene.add(g);
-  v.render();
-  return g;
-}
