@@ -34,12 +34,14 @@ from .host import Hold, Host
 from .linkio import Clock, EventLog, LinkError
 from .rate import RATE
 from .realconsole import Terminated, console, terminating
+from .ready import await_ready
 from .realrun import RealRunner
 
 if TYPE_CHECKING:
     from .emulator import EmuProcess
 
 READS_MAX_AGE = 0.25  # s: encoder reads older than this are not a pose to judge a release by
+READY_TIMEOUT = 15.0  # link s: what Session.open waits for the machine and its clock fit (host/ready.py)
 RELEASE_TILT = 5.0  # deg of roll/pitch above which a platform is not released (it falls: 1.0 fell 65 mm from 23°)
 MODES = ("hold", "balance")
 
@@ -86,10 +88,12 @@ class Session:
 
     @classmethod
     def open(cls, spec: machsel.MachineSpec, scale: float = 1.0, calib_path=None, log_path=None, emu: dict | None = None,
-             rate: float = RATE, ball: str = "golf", prepare: bool = True, link_timeout: float | None = None) -> Session:
-        """Gate (the calibration), connect, start the tick loop. MachineRefused / LinkError say why not. `prepare`: build what
-        Balance needs (the twin's facts, the motion space, the ball's lag fit: seconds of compute that would starve the link's
-        threads) before the tick starts, not at the first Balance."""
+             rate: float = RATE, ball: str = "golf", prepare: bool = True, link_timeout: float | None = None,
+             ready_timeout: float | None = READY_TIMEOUT) -> Session:
+        """Gate (the calibration), connect, start the tick loop, and return once it is ready (host/ready.py: every leg's read valid and the
+        clock fitted; LinkError naming what is missing after `ready_timeout` link s; None: return at once). MachineRefused / LinkError say
+        why not. `prepare`: build what Balance needs (the twin's facts, the motion space, the ball's lag fit: seconds of compute that would
+        starve the link's threads) before the tick starts, not at the first Balance."""
         calib = machsel.gate(spec, calib_path)
         assert calib is not None, "the simulated machine has no real link"
         clock = Clock(scale)
@@ -104,6 +108,12 @@ class Session:
         s = cls(machine, calib, clock, log, emulator, rate, ball)
         s._twin = twin
         s.runner.start()
+        if ready_timeout is not None:
+            try:
+                await_ready(s, ready_timeout)
+            except BaseException:
+                s.close()
+                raise
         return s
 
     # ---- operator ----
@@ -157,6 +167,22 @@ class Session:
         tilt = float(np.abs(pose[3:5]).max())
         if tilt > RELEASE_TILT:
             raise ValueError(f"release: the platform is tilted {tilt:.1f}° (> {RELEASE_TILT}°): it would fall. {hint}")
+
+    def release_retry(self, tries: int = 6, wait: float = 0.2, force: bool = True) -> bool:
+        """Hold at the setpoint, then release: a release is refused (ValueError) for ~0.1 s while a leg's last read is old, so it is asked
+        again `wait` link s apart, `tries` times (the last refusal is raised). True once the drives are off or faulted (10 s)."""
+        with self.runner.lock:
+            self.host.mode = Hold(self.host.setpoint)
+        self.mode = "hold"
+        for n in range(1, tries + 1):
+            try:
+                self.power("release", force=force)
+                break
+            except ValueError:
+                if n == tries:
+                    raise
+                self.clock.sleep(wait)
+        return self.wait(("off", "fault"), 10.0)
 
     def set_mode(self, mode: str) -> None:
         if mode not in MODES:

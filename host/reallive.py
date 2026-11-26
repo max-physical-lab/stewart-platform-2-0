@@ -34,7 +34,6 @@ from .policy import REAL_POLICY
 from .realsession import Session, rig_of
 
 WATCH_HZ = 20
-SETTLE = 5.0  # link s a build waits for the G474's first status (its clock mapped); none: the build is refused
 FRAME_FAILS = 12  # frames that fail in a row before the session is given up (fatal)
 
 
@@ -268,18 +267,14 @@ class RealLive:
 
 def build(spec: machsel.MachineSpec, scale: float, log_path, emit, lease) -> RealLive:
     """The session, not started: the calibration gate and the link (MachineRefused / LinkError say why not), the twin's facts the
-    frames and Balance need, the drive's ratio, and the G474's clock mapped (no status within SETTLE: refused). Slow (seconds):
+    frames and Balance need, the drive's ratio; Session.open returns once the G474 is ready (its reads valid, its clock fitted: not
+    ready within its ready_timeout: refused). Slow (seconds):
     hwc.serve runs it in an executor."""
     from balance.params import drive  # noqa: PLC0415
     from balance.servo import load  # noqa: PLC0415
 
     s = Session.open(spec, scale if spec.kind == "emu" else 1.0, log_path=log_path)
     try:
-        end = s.clock.now() + SETTLE
-        while s.host.enc is None and s.clock.now() < end and s.runner.failed is None:
-            s.clock.sleep(0.02)
-        if s.host.enc is None:
-            raise LinkError(f"the G474 gave no status within {SETTLE:g} s ({s.runner.failed or 'nothing read'}): not served")
         rig = rig_of()
         live = RealLive(s, spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"])
         hostframe.drawn(s.ready()[0]).target([0, 0, 0, 0, 0, 0])  # its IK kernels loaded now, not by the first frame
