@@ -29,21 +29,12 @@ def default_port() -> str:
 
 
 def open_session(port: str, log: str) -> Session:
-    s = Session.open(machsel.parse(f"real:{port}"), 1.0, log_path=log)
-    time.sleep(8)  # the first STATUS and the clock fit
-    return s
+    return Session.open(machsel.parse(f"real:{port}"), 1.0, log_path=log)  # (returns once every leg reads and the clock is fitted)
 
 
 def release_and_reboot(s: Session) -> None:
     m = s.machine
-    for _ in range(2):
-        try:
-            m.power("release", None)
-            break
-        except ValueError as e:
-            print("release:", str(e)[:90], flush=True)
-            time.sleep(0.5)
-    time.sleep(1.0)
+    s.release_retry()
     for leg in range(6):
         try:
             m.power("reboot", leg)

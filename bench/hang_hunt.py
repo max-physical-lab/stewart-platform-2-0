@@ -19,7 +19,7 @@ import time
 import numpy as np
 
 from host import machsel
-from host.host import Follow, Hold
+from host.host import Follow
 from host.realsession import Session
 from ident import servo
 from ident.calibrate import HOME
@@ -35,12 +35,10 @@ class Hunt:
     def __init__(self, log: str, scale: float, port: str | None):
         self.scale, self.log = scale, log
         self.s = Session.open(machsel.parse(f"real:{port or default_port()}"), 1.0, log_path=log + ".jsonl")
-        time.sleep(8)
         self.h, self.rec = self.s.host, None
         self.rec = Recorder().attach(self.h)
         if self.s.status().state in ("fault", "stopped", "on"):
-            self.s.power("release", force=True)
-            self.s.wait(("off",), 10)
+            self.s.release_retry()
 
     def enable(self) -> bool:
         self.s.power("enable")
@@ -79,16 +77,7 @@ class Hunt:
         return time.time() - t0, ended
 
     def release(self) -> None:
-        with self.s.runner.lock:
-            self.h.mode = Hold(self.h.setpoint)
-        for _ in range(6):  # (refused for ~0.1 s while a leg's last read is old)
-            try:
-                self.s.power("release", force=True)
-                break
-            except ValueError:
-                time.sleep(0.2)
-        self.s.wait(("off", "fault"), 5)
-        time.sleep(0.25)
+        self.s.release_retry()
 
     def close(self) -> None:
         self.s.close(stop=False)
