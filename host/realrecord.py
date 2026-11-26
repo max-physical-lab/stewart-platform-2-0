@@ -49,9 +49,9 @@ class Recording:
         self.name, self.label, self.meta, self.trim = name, label, meta, None
         self._tap, self._host = Recorder(), None
 
-    def attach(self, host) -> None:
+    def attach(self, host, machine) -> None:
         self._host = host
-        self._tap.attach(host)
+        self._tap.attach(host, machine)
 
     def detach(self) -> None:
         host = self._host

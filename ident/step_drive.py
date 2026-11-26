@@ -28,7 +28,7 @@ RECIPE_DRY = ("Plate level (after level), hand on the supply, 0x9D at 129 deg mo
               "{T:.1f} s with the host's Recorder on and save the Run to <dir>/runs/servo_dry_{s}.npz. Then `servo --scale {s}`.")
 RECIPE_SERVO = ("After both dry runs passed: the full stream (scale 1) -> <dir>/runs/servo.npz; then the hammer tap straight down at the centre\n"
                 "(soft mallet / fingertip, ~0.1-0.2 N.s, one hit, no follow-through; hold still >= 0.8 s before, record >= 1 s after) -> tap.npz\n"
-                "(3 repeats; tap.npz is the best by SNR). Recorder.attach(host) + Run.save; trim = the Cal in force.")
+                "(3 repeats; tap.npz is the best by SNR). Recorder.attach(host, machine) + Run.save; trim = the Cal in force.")
 RECIPE_LAT = ("Plate level, camera + marker pattern on: the host streams ident.latency.excite(t) for 5 s (multisine, 6 deg roll) with the\n"
               "Recorder on; Run.save to <dir>/runs/latency.npz, latency_2.npz, latency_3.npz (3 repeats: the real USB jitter is the spread).")
 

@@ -25,7 +25,12 @@ typedef struct {
     double last_rx;                       /* when bytes last came: a partial frame older than STALE_RX is a closed session's cut stream */
     uint32_t fw_id;
     uint32_t status_sent, status_dropped, targets, powers, configs, bad_frames;
+    uint16_t hseq;                        /* HEALTH counter (its own) */
+    uint32_t health_div;                  /* STATUS ticks since the last HEALTH frame */
+    uint32_t health_sent;
 } fw_app;
+
+#define FW_HEALTH_TICKS 80 /* STATUS ticks per HEALTH frame: 10 Hz at the 800 Hz tick (the diagnostic frame, host/wire.py HealthMsg) */
 
 /* `reset`: why the chip came up. Console log only: no reset flag says the drives lost their power (NRST and every
  * internal reset leave them running), so whether the machine may be moving is the boot's own 0x3A of each drive

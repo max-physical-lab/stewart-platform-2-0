@@ -36,7 +36,7 @@ class Hunt:
         self.scale, self.log = scale, log
         self.s = Session.open(machsel.parse(f"real:{port or default_port()}"), 1.0, log_path=log + ".jsonl")
         self.h, self.rec = self.s.host, None
-        self.rec = Recorder().attach(self.h)
+        self.rec = Recorder().attach(self.h, self.s.machine)
         if self.s.status().state in ("fault", "stopped", "on"):
             self.s.release_retry()
 

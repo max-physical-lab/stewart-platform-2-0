@@ -20,6 +20,32 @@ import numpy as np
 from . import reads as rd
 
 
+FIELDS = ("f5_deferred", "f5_clipped", "stray", "bad_crc", "tx_refused")  # the core's lifetime counters, one each per frame
+LEG_FIELDS = ("asks", "misses", "skips", "slips")  # each leg's, six each
+
+
+@dataclass
+class Health:
+    """The G474's HEALTH frames (10 Hz, host/wire.py HealthMsg) over one run: the host time each arrived and the counters as they
+    stood, lifetime since its boot (low 32 bits). `present` False: no counts were recorded (the simulation has no G474, or a file from
+    before the frames existed): the arrays are empty, never zeros."""
+    present: bool
+    t: np.ndarray  # (n,) host s
+    core: dict  # FIELDS -> (n,) uint32
+    leg: dict  # LEG_FIELDS -> (n, 6) uint32
+
+    @classmethod
+    def of(cls, frames: list) -> Health:
+        t = np.array([x[0] for x in frames], float)  # (a G474 with no frame yet in the run: present, empty)
+        core = {f: np.array([getattr(m, f) for _, m in frames], np.uint32) for f in FIELDS}
+        leg = {f: np.array([getattr(m, f) for _, m in frames], np.uint32).reshape(len(frames), 6) for f in LEG_FIELDS}
+        return cls(True, t, core, leg)
+
+    @classmethod
+    def absent(cls) -> Health:
+        return cls(False, np.zeros(0), {f: np.zeros(0, np.uint32) for f in FIELDS}, {f: np.zeros((0, 6), np.uint32) for f in LEG_FIELDS})
+
+
 @dataclass
 class Run:
     tick_t: np.ndarray  # host s, per tick
@@ -30,6 +56,7 @@ class Run:
     read_q: np.ndarray  # (n, 6) crank rad read (as the encoders say: the host's trim not applied)
     frame_t: np.ndarray  # host s each camera frame arrived
     frame_px: list  # per frame, pixels (k, 2) or None (not seen)
+    health: Health  # the G474's HEALTH frames over the run (required: a run says what its machine reported, or that it has no firmware)
     frame_truth_t: np.ndarray = field(default_factory=lambda: np.zeros(0))  # sim only: the exposure time (host s)
     meta: dict = field(default_factory=dict)
     exact: bool = True  # False: a legacy file, which kept only `stamp − theta` (as `stamp`, theta 0): a read is a jump (rd.LEGACY_JUMP)
@@ -52,7 +79,8 @@ class Run:
                 px[i, :len(p)] = p
         np.savez_compressed(Path(path), tick_t=self.tick_t, sent=self.sent, setpoint=self.setpoint, stamp=self.stamp, theta=self.theta,
                             read_q=self.read_q, frame_t=self.frame_t, frame_px=px, frame_truth_t=self.frame_truth_t,
-                            meta=json.dumps(self.meta))
+                            meta=json.dumps(self.meta), h_present=self.health.present, h_t=self.health.t,
+                            **{f"h_{f}": v for f, v in self.health.core.items()}, **{f"h_{f}": v for f, v in self.health.leg.items()})
 
     @classmethod
     def load(cls, path) -> Run:
@@ -60,7 +88,9 @@ class Run:
         px = [None if np.isnan(p).all() else p[~np.isnan(p).any(1)] for p in d["frame_px"]]
         exact = "stamp" in d.files
         stamp, theta = (d["stamp"], d["theta"]) if exact else (d["read_t"], np.zeros(len(d["tick_t"])))
-        return cls(d["tick_t"], d["sent"], d["setpoint"], stamp, theta, d["read_q"], d["frame_t"], px,
+        health = Health.absent() if "h_present" not in d.files else Health(bool(d["h_present"]), d["h_t"],
+                    {f: d[f"h_{f}"] for f in FIELDS}, {f: d[f"h_{f}"] for f in LEG_FIELDS})
+        return cls(d["tick_t"], d["sent"], d["setpoint"], stamp, theta, d["read_q"], d["frame_t"], px, health,
                    d["frame_truth_t"], json.loads(str(d["meta"])), exact)
 
     def reads(self, leg: int) -> tuple[np.ndarray, np.ndarray]:
@@ -94,8 +124,9 @@ class Recorder:
         self.tick: list = []
         self.frames: list = []
 
-    def attach(self, host) -> Recorder:
+    def attach(self, host, machine) -> Recorder:
         tick, frame = host.tick, host.frame
+        self.machine = machine  # its health() is the run's HEALTH frames
 
         def tick_(t, status):
             q = tick(t, status)
@@ -112,5 +143,6 @@ class Recorder:
 
     def run(self, **meta) -> Run:
         t, sent, sp, st, th, rq = (np.array(c) for c in zip(*self.tick))
+        health = Health.of([x for x in self.machine.health() if t[0] <= x[0] <= t[-1]]) if self.machine.has_firmware else Health.absent()
         return Run(t, sent, sp, st, th, rq, np.array([f[0] for f in self.frames]), [f[1] for f in self.frames],
-                   np.array([f[2] for f in self.frames]), meta)
+                   np.array([f[2] for f in self.frames]), health, meta=meta)

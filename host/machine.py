@@ -71,6 +71,10 @@ class Machine(Protocol):
 
     def power(self, action: str) -> None: ...
 
+    has_firmware: bool  # True: a G474 answers (its health() frames are the machine's); the simulation has none
+
+    def health(self) -> list: ...  # [(host s, wire.HealthMsg)] the G474's diagnostic frames, oldest first
+
 
 class SimMachine:
     """The G474 firmware over the plant: crank angles in, F5 frames out,
@@ -130,6 +134,11 @@ class SimMachine:
         tripped = "tripped" in fw.drives
         clearable = tripped and (fw.state == "off" or fw.state == "fault" and fw.trip_only)
         return fw.state, tuple(fw.drives), fw.fault, clearable
+
+    has_firmware = False  # the simulation has no G474
+
+    def health(self) -> list:
+        return []
 
     def status(self) -> Status:
         fw = self.fw

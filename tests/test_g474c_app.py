@@ -275,3 +275,21 @@ def test_a_drive_that_stops_answering_is_a_line_on_the_console_with_its_bus():
     assert lines and all(re.fullmatch(r"X 1 \d+ 1", ln) for ln in lines), lines
     assert ad.state == "fault"
     assert wire.STATES[ad.status(w.p.t)["state"]] == "fault"
+
+
+def test_health_frames_come_at_10_hz_and_their_counts_only_grow():
+    """The per-leg health counters (stamp day 2026-11-27, firmware app.c HEALTH): one frame every 80 STATUS, a sequence with no gap,
+    counts that never go down, and the decoder finds no bad frame among them."""
+    w, ad, calib, _ = machine(seed=3, hardened=True)
+    ad.config(w.p.t, calib)
+    go(w, 1.5)  # configured, booted
+    assert ad.power(w.p.t, 0)  # enable: the reads run
+    t0, n0 = w.p.t, len(ad.health)
+    while w.p.t < t0 + 2.0:
+        w.step()
+    h = ad.health[n0 - 1:]  # (the frame before the window is the first pair's)
+    assert 18 <= len(h) <= 22, len(h)  # 2 s at 10 Hz
+    assert all((b.seq - a.seq) & 0xFFFF == 1 for a, b in zip(h, h[1:]))
+    for a, b in zip(h, h[1:]):
+        assert all(x <= y for x, y in zip(a.asks + a.misses + a.skips + a.slips, b.asks + b.misses + b.skips + b.slips))
+    assert h[-1].asks[0] > 0 and h[-1].bad_crc == 0

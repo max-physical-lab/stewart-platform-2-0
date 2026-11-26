@@ -30,6 +30,7 @@ DEAF_FRAMES = 16  # TARGETs written (and old enough) during a stall that make it
 LOCK_WAIT = 0.05  # s a write waits for another thread's (at most one WRITE_TIMEOUT)
 
 
+HEALTH_KEEP = 4096  # HEALTH frames kept (10 Hz)
 SLOW_WRITE = 0.002  # s: a write that took longer is logged (`slow_write`), whatever it was
 
 
@@ -65,6 +66,7 @@ class LinkCore:
         self.last_send = -math.inf  # link time of the last TARGET written
         self.rx_seq: int | None = None
         self.bad_done = 0  # unparseable frames on earlier connections
+        self.health_rx: deque = deque(maxlen=HEALTH_KEEP)  # (host s, HealthMsg) of the G474's diagnostic frames: 10 Hz, ~7 min kept
         self.stats = {"sent": 0, "dropped": 0, "status": 0, "missed": 0, "bad": 0, "bad_q": 0, "losses": 0, "reconnects": 0,
                       "max_gap": 0.0}
 
@@ -73,6 +75,12 @@ class LinkCore:
         with self.lock:
             self.seq = (self.seq + 1) & 0xFFFF
             return self.seq
+
+    has_firmware = True  # a G474 answers over the link
+
+    def health(self) -> list:
+        with self.cond:
+            return list(self.health_rx)
 
     def _write(self, msg, resync: bool = False) -> None:
         """One frame down the pipe, then the raw log (queued: the pipe never waits for a disk). `resync`: a 0x00 goes first, so a
@@ -149,6 +157,10 @@ class LinkCore:
         """One frame in; True if it was a STATUS."""
         if isinstance(m, wire.Reply):
             self._on_reply(m)
+            return False
+        if isinstance(m, wire.HealthMsg):
+            with self.cond:
+                self.health_rx.append((now, m))
             return False
         if not isinstance(m, wire.StatusMsg):
             return False

@@ -115,7 +115,7 @@ def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=()):
         host.cal = np.asarray(cal, float)
         host.trim = host.cal.copy()
     host.mode = Follow(pose_of_t)  # pyright: ignore[reportAttributeAccessIssue]  # Host.mode takes any mode
-    rec = Recorder().attach(host)
+    rec = Recorder().attach(host, machine)
     sensor = None if marks is None else MarkerSensor(p, marks, w.camera, w.seed)
     if sensor is not None and w.cam is not None:
         from .extrinsics import moved

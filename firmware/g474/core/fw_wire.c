@@ -145,6 +145,22 @@ size_t fw_wire_status(uint8_t *out, uint16_t seq, const fw_status_t *s, uint32_t
     return frame(body, (size_t)(p - body), out);
 }
 
+size_t fw_wire_health(uint8_t *out, uint16_t seq, const fw_health_t *h) {
+    uint8_t body[FW_MAX_FRAME], *p = body;
+    p = u8(p, WT_HEALTH);
+    p = u16(p, seq);
+    p = u32(p, h->f5_deferred);
+    p = u32(p, h->f5_clipped);
+    p = u32(p, h->stray);
+    p = u32(p, h->bad_crc);
+    p = u32(p, h->tx_refused);
+    for (int i = 0; i < FW_N; i++) p = u32(p, h->asks[i]);
+    for (int i = 0; i < FW_N; i++) p = u32(p, h->misses[i]);
+    for (int i = 0; i < FW_N; i++) p = u32(p, h->skips[i]);
+    for (int i = 0; i < FW_N; i++) p = u32(p, h->slips[i]);
+    return frame(body, (size_t)(p - body), out);
+}
+
 size_t fw_wire_reply(uint8_t *out, uint16_t seq, bool ok, const char *msg) {
     uint8_t body[FW_MAX_FRAME], *p = body;
     p = u8(p, WT_REPLY);
