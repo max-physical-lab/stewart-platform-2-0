@@ -237,6 +237,9 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 
 鏡像（`host/fw*.py`、`balance/tickfit.py`、`balance/can.py`）都在 closure（`tools/closure-guard.py`，155 檔），改它們要 `--stamp-day` 並重跑 `npm run assets` 重蓋 law／delivery／joint_limits；`tests/g474c/*` 在 closure 之外。每一項的量測與對照命令都已在上文，這裡只列要改什麼。
 
+**2026-11-27 改定（此段優先於下表的「鏡像」欄）**：Python 鏡像只對應**非 hardened** 核心（research／RL 路徑）；hardened 的行為（beat、讀值年齡上限與 FIFO 重問、follow_check 視窗）**只在 C core**，驗證在 emu（`--machine emu`，跑同一份 C）與 `firmware/g474/test/ut_*.c`，不在鏡像。鏡像不加 hardened 分支（那會是第二份實作）。`balance/tickfit.py` 的鎖定窗是例外：它在 hardened 與非 hardened 都生效，所以兩側同改（已改，parity 測試綠）。
+各項現況：①beat＝C 預設已改（`fw_cfg.h` `FW_FLAG_EVERY 5`，hardened 限定）；②鎖定窗 50 µs＝鏡像與 C 皆已改；③讀值年齡上限＋FIFO 重問＝C only（`ut_read_age.c`）；④TX 完成／FIFO 深度＝C only（emu 的 `fifo=3`，見 §6）；⑥follow_check 視窗＝C only（`ut_silent.c` 新案例，見 §11）。下表「鏡像」欄的 1、3、4、6 因此只剩 C，不需要鏡像改動。
+
 | # | 項目 | 改動（檔案） | 量測依據 | 需重蓋章 |
 |---|---|---|---|---|
 | 1 | **讀值節拍為預設** | 韌體 `fw_cfg.h` `FW_FLAG_EVERY=5` 設預設；鏡像 `host/fwslots.py`／`fwreads.py` 的輪替改成 beat（共同網格、leg 相位 T·m/nlegs、旗標讀在自己的空檔，`FW_STAGGER_BEAT` 1.2 tick）並同改 `host/fwbase.py` 的 `read_gaps` 語意 | 板上 median 10.97／p99 15 ms／std 2.3–2.6／≈95 Hz，對 production 15.0／25.0／59.4 Hz；co-sim（舊，無回覆遲到）9.94／11.98／1.07 ms、100 Hz；emu 加回覆遲到後（2026-11-26，`bench.read_cadence`，σ 50 µs）預設 60.4–60.9 Hz／14.95／24.8 ms，beat 95.2 Hz／10.33／12.9／std 1.46，與板上同量級（std 偏低）；TEC／REC 0、匯流排負載 35.9→39.5 % | host/fwslots.py、fwreads.py、fwbase.py（+ 其 import 的 closure 檔）|
@@ -254,3 +257,11 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 - **生命週期模糊測試**（`firmware/g474/test/ut_fuzz.c`，純 C、不上板）：150 個隨機種子 × 4 s 虛擬時間，隨機電源指令、驅動器 mute／frozen／trip／disabled、bus-off、USB 靜默；每 tick 檢查「braked 的停止/開機/關機狀態不送 F5」與「ON 的腿有有限目標、位置有限」。結果：0 違反。狀態覆蓋：off 30k、enabling 3.8k、on 2.1k、stopped 5k、fault 52k、clearing 156k tick；ON 覆蓋偏少（fault／clearing 佔多數），所以「沒抓到」只對這段覆蓋成立。
 - **依 ops 規則的決定**：模糊測試沒有發現違反 → 「把生命週期收斂成單一模組」（ops 3 的第 2 步）不做，不值得；未來若要做，先把 ON 的覆蓋拉高（降低 fault 機率、分段重置）再重跑。
 
+
+### 11.1 2026-11-27 執行結果（stamp day 續）
+
+- **beat 預設**（c0b48cc5）：`FW_FLAG_EVERY 5`；僅 hardened 路徑（`fw_slots.c`／`fw_reads.c` 的條件皆含 `cfg.hardened`），非 hardened 與鏡像位元不變。C 共模擬（`bench.read_cadence 12 3`，felix）：median 10.04、p99 14.21、std 1.89 ms、98.5 Hz、alternating 12 %（板上 beat 量測 10.97／15／2.3–2.6 ms、≈95 Hz）。
+- **follow_check 視窗**（e68d4b0e）：修前，靜止的驅動器遇一步超過 `FW_FOLLOW_SPAN` 的目標時，視窗早已開著，故**當下就誤判**（新測試在舊碼上失敗、在新碼通過）。修後，視窗從 F5 行程開始超過 SPAN 時起算，再等 `FW_FOLLOW_WIN`（0.3 s）；實測 0.33 s 後故障（新測試確認）。同時 `fz_t`／`fz_c` 在 `fw_run.c` 初始化為 NaN（漏初始化時 `fz_c`＝0，於開機後 0.3 s 誤判；real-link 測試因此失敗，已修）。
+- **lock50**（808e2f57）：鏡像與 C 同改為 50 µs；`tests/test_tickfit.py`、`test_g474c_*`、`test_firmware.py`、`test_emu_hang.py` 共 126 項綠（C 單元 181,451 checks 綠）。
+- **READ_HZ／AGE_MAX 對齊**：host `READ_HZ`＝100.0（`host/machine.py`）＝C `read_hz 100.0`；host `AGE_MAX`＝0.1 s（`host/host.py`）＝C `FW_READ_FRESH` 0.1 s。C 專屬的 `FW_READ_MAX`（0.030 s，排程上限）在鏡像沒有對應，這是預期的。
+- **lifecycle 模糊測試**（§11，e49bba84）：不變。
