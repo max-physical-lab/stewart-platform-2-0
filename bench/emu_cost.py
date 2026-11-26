@@ -15,6 +15,9 @@ from tests.g474c import world as W
 from tests.g474c.settings import SettingsWorld
 
 
+CRUDE = W.Plant
+
+
 def ctypes_call_us(n: int = 200000) -> float:
     fw = c.FwC(0.0, hardened=True)
     t0 = time.perf_counter()
@@ -65,7 +68,7 @@ def run(w, seconds: float, coalesce: bool) -> float:
                       (frames[0][0] if frames else (k * 1.25e-3 + 0.5e-3 if q0 is not None else 0.45)), seconds])
             s_stop = math.ceil(max(nxt, p.t) / dt - 1e-9) if math.isfinite(nxt) else p.s
             if s_stop > p.s:
-                if hasattr(p, "run") and not isinstance(p, W.Plant):
+                if hasattr(p, "run") and not isinstance(p, CRUDE):
                     p.run(s_stop)
                 else:
                     while p.s < s_stop:
