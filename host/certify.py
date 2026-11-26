@@ -43,14 +43,13 @@ the ones it was certified from; then it is refused like any command.
 from __future__ import annotations
 
 import atexit
+import time
 import warnings
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
-
-import time
 
 from .policy import DRIVES, refusal
 from .worker import DEFAULT, CallFuture, Worker
@@ -100,8 +99,7 @@ class Walks:
             warnings.warn(f"certify: inside() warm-up failed ({type(e).__name__}: {e})", stacklevel=2)
 
     def inside(self, call, pose) -> bool:
-        """`pose` inside the motion space as it is (host/nominal.py): what a disturbance's response asks."""
-        from .nominal import nominal
+        from .nominal import nominal  # `pose` inside the motion space as it is: what a disturbance's response asks
         return nominal(self.probe, pose)
 
     def script_check(self, call, params: dict, home, rate: float):
@@ -119,9 +117,12 @@ class Walks:
         return None
 
     def plan_home(self, call, start, home, rate: float):
-        """host/realsession.py home_plan, here: the certified, planned way home (the pose-space plan is the answer, a small picklable object)."""
-        from .realsession import home_plan, rig_of
+        from .realsession import home_plan, rig_of  # the certified, planned way home (host/realsession.py), a small picklable plan
         return home_plan(self.safety, rig_of(), rate, start, home)
+
+    def save_run(self, call, run, trim, name: str, label: str, meta: dict, out: str) -> dict:
+        from . import realrecord  # a recorded run's file, made here (host/realrecord.py make)
+        return realrecord.make(run, trim, name, label, meta, out)
 
     def move(self, call, start, target, enter: bool = False) -> list:
         return self.safety.move(np.asarray(start, float), np.asarray(target, float), call.cancelled, call.progress,

@@ -10,7 +10,8 @@ from hwc import run as hwcrun
 from host import client as hc
 from host import realrecord, realscripts, robotjson
 from ident.calibrate import HOME
-from ident.sim import World, plant_of, stream
+from host.host import Follow
+from ident.sim import World, stream
 
 from tests.realws import emu_server, next_msg, run, until
 from tests.test_real_client import _url, off_loop
@@ -24,12 +25,11 @@ def test_excite_is_one_trajectory_and_the_simulated_machine_runs_it_offline():
         with pytest.raises(ValueError, match=why):
             realscripts.excite(**{"scale": 0.25, "secs": 3.0, "taper": 1.0, **bad})
     w = World()
-    log = stream(w, realscripts.follow(s).f, 3.5)  # the host's Follow on the simulated machine
+    log = stream(w, Follow(lambda t: HOME + s.trajectory(t), s.duration).f, 3.5)  # the host's Follow on the simulated machine
     t = log.tick_t - log.tick_t[0]
     assert np.abs(log.setpoint - (HOME + np.array([s.trajectory(min(x, 3.0)) for x in t]))).max() < 1e-6
-    plant = plant_of(w)
     rig = realrecord_rig()
-    doc = realrecord.document(rig, plant, log, None, "sim-excite", "sim", {"script": "excite"})  # the recording's code, on the sim's run
+    doc = realrecord.document(rig, log, None, "sim-excite", "sim", {"script": "excite"})  # the recording's code, on the sim's run
     assert hwcrun.check(doc, robotjson.robot_of(rig)) == [] and doc["fps"] == pytest.approx(200, rel=0.05)
     assert np.allclose(np.array(doc["extra"]["setpoint"])[0], HOME, atol=1e-3)
 
@@ -44,7 +44,7 @@ async def _enabled(c, hub):
 
 def test_excite_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home():
     async def go():
-        async with emu_server() as (c, hub, live):
+        async with emu_server(booted=True) as (c, hub, live):
             a, me = await _enabled(c, hub)
             await a.send_str(json.dumps({"type": "script", "name": "excite"}))
             assert "Enable it first" in (await next_msg(a, "refused", re="script"))["message"]
@@ -70,7 +70,7 @@ def test_excite_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home():
 
 def test_a_stop_ends_a_script_in_a_hold_and_a_page_that_leaves_ends_it_too():
     async def go():
-        async with emu_server() as (c, hub, live):
+        async with emu_server(booted=True) as (c, hub, live):
             a, me = await _enabled(c, hub)
             await a.send_str(json.dumps({"type": "power", "action": "enable"}))
             await until(lambda: live.session.status().state == "on", 30)
@@ -89,7 +89,7 @@ def test_a_client_records_a_script_into_an_hwc_run_file(tmp_path, monkeypatch):
     monkeypatch.setattr(realrecord, "OUT", tmp_path)
 
     async def go():
-        async with emu_server() as (c, hub, live):
+        async with emu_server(booted=True) as (c, hub, live):
             cl = await off_loop(hc.Client, _url(c))
             try:
                 await off_loop(cl.claim)
