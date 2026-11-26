@@ -2,8 +2,8 @@
 
 A script here is host/scripts.py's `Script`: a trajectory as offsets about home, a duration. The real machine runs it as `Run`
 (host/scripts.py ScriptRun's own mode: the certified way home first, then the trajectory about home), the simulated one offline as the
-host's `Follow` of the same trajectory (`follow`): one function, so a script validated on the simulated machine is the one the real one
-is given. What a real run is held to, at its start (`start`):
+host's `Follow` of the same trajectory (tests/test_real_scripts.py): one function, so a script validated on the simulated machine is
+the one the real one is given. What a real run is held to, at its start (`start`):
 
 - the machine is on and its pose known (Session.require_on); no script is already running;
 - the whole trajectory, sampled at the host's tick, is asked of the motion space (the stream's FAST wall; a pose it refuses is a refusal naming
@@ -24,7 +24,6 @@ from ident import servo
 from ident.calibrate import HOME
 
 from . import certify
-from .host import Follow
 from .scripts import Script, ScriptRun, smoothstep
 
 DEFAULTS = {"scale": 0.25, "secs": 6.0, "taper": 1.0}
@@ -56,11 +55,6 @@ def params(msg: dict) -> dict:
     if bad := [k for k, v in out.items() if isinstance(v, bool) or not isinstance(v, (int, float))]:
         raise ValueError(f"excite {', '.join(bad)}: numbers")
     return {k: float(v) for k, v in out.items()}
-
-
-def follow(script: Script, home=HOME) -> Follow:
-    """The same script as the host's `Follow` about `home` (the simulated machine's, offline: ident/sim.py stream)."""
-    return Follow(lambda t: np.asarray(home, float) + script.trajectory(t), script.duration)
 
 
 class Run(ScriptRun):
@@ -115,9 +109,10 @@ def start(live, page, name, msg: dict, recording=None) -> None:
     p = s.ready()[0]
     if not np.allclose(p.home, HOME):
         raise ValueError("the twin's home is not the stream's (ident/calibrate.py HOME): not run")
-    walks = certify.worker(p.signature)
-    way = s.way_home(certified(walks, pr, p.home, s.runner.rate))
-    live.drive(page, Run(name, script, way, s.runner.next), recording)
+    with s.runner.lock:
+        since = s.host.setpoint.copy()  # (what the certification starts from: `drive` looks at it again)
+    way = s.way_home(certified(certify.worker(p.signature), pr, p.home, s.runner.rate))
+    live.drive(page, Run(name, script, way, s.runner.next), recording, since)
     s.mode = "script"
     s.log.add("script", name=name, **pr)
 

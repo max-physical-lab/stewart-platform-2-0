@@ -23,6 +23,7 @@ from __future__ import annotations
 import threading
 import time
 
+import numpy as np
 from hwc.serve.gate import Gate
 from hwc.serve.inbox import Inbox
 
@@ -130,12 +131,20 @@ class RealLive:
     def driver(self):
         return self.lease.holder
 
-    def drive(self, page, mode, recording: realrecord.Recording | None = None) -> None:
-        """A mode the page `page` started (a script): the host's from now, under that page's lease; `recording` taps the host from the same tick."""
+    def drive(self, page, mode, recording: realrecord.Recording | None = None, since=None) -> None:
+        """A mode the page `page` started (a script): the host's from now, under that page's lease; `recording` taps the host from the same tick.
+        What its certification (up to 2·realscripts.LIMIT s) assumed is looked at again under the tick's lock, ValueError if not: the machine
+        still on, the lease still the page's, the host's mode and (`since`) its setpoint still the ones the way was certified from."""
         with self.session.runner.lock:
+            h = self.session.host
+            self.session.require_on()
+            if page is not None and self.lease.holder != page:
+                raise ValueError("not run: the lease moved on while it was certified")
+            if isinstance(h.mode, realscripts.Run) or (since is not None and not np.allclose(h.setpoint, since)):
+                raise ValueError("not run: the machine moved while it was certified")
             if recording is not None:
-                recording.attach(self.session.host)
-            self.session.host.mode, self.started_by, self.recording = mode, page, recording
+                recording.attach(h)
+            h.mode, self.started_by, self.recording = mode, page, recording
 
     def hold(self, why: str | None = None) -> None:
         """The host holds where it is (never a Release); with `why` (the watchdog's) it is logged and told to the pages."""
