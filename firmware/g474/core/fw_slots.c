@@ -224,14 +224,31 @@ void fw_slots(fw_t *f) {
     if (!f->cal_valid) return; /* no wiring told yet: nothing is asked of any address */
     unsigned due = 0;
     for (int i = 0; i < FW_N; i++)
-        if (f->tim_k % f->every == f->slot0[i]) due |= 1u << i;
+        if (f->tim_k % f->every == f->slot0[i] || (f->cfg.hardened && f->leg[i].retry)) due |= 1u << i;
     if (f->boot_sent && f->booted_mask != (1u << FW_N) - 1) { /* a drive with no origin reads nothing worth reporting */
         for (int i = 0; i < FW_N; i++)
             if ((due >> i & 1) && f->now >= f->leg[i].quiet && !(f->booted_mask >> i & 1) && (f->state == FW_BOOTING || f->reboot_mask >> i & 1))
                 fw_boot_retry(f, i); /* its slot asks again one given up on */
         due &= f->booted_mask;
     }
-    for (int i = 0; i < FW_N; i++)
-        if (fw_locked(f, i) || fw_acquiring_by_partner(f, i)) due &= ~(1u << i); /* on its own tick: in its gaps */
+    for (int i = 0; i < FW_N; i++) {
+        const fw_leg *l = &f->leg[i];
+        bool starved = f->cfg.hardened && isfinite(l->t_read) && f->now - l->t_read > FW_READ_MAX; /* the bound on a position read's age: a drive its partner's gaps do not reach reads on the timer's slot */
+        if (starved && f->state == FW_ON && l->drive == DV_ON) {
+            fw_leg *w = &f->leg[i];
+            w->old_n[fw_locked(f, i) ? 0 : fw_acquiring_by_partner(f, i) ? 1 : 2]++;
+            if (!isnan(l->asked)) w->old_n[3]++;
+            if (f->now < l->quiet) w->old_n[4]++;
+            if (f->now < l->reply_due) w->old_n[5]++;
+        }
+        if (fw_locked(f, i) || (fw_acquiring_by_partner(f, i) && !starved)) due &= ~(1u << i); /* on its own tick: in its gaps */
+    }
+    int64_t a0[FW_N];
+    for (int i = 0; i < FW_N; i++) {
+        a0[i] = f->leg[i].asks;
+        if ((due >> i & 1) && f->state == FW_ON && f->leg[i].drive == DV_ON && isfinite(f->leg[i].t_read) && f->now - f->leg[i].t_read > FW_READ_MAX) f->leg[i].old_n[6]++;
+    }
     if (due) fw_read(f, due, -1);
+    for (int i = 0; i < FW_N; i++)
+        if ((due >> i & 1) && f->state == FW_ON && f->leg[i].drive == DV_ON && isfinite(f->leg[i].t_read) && f->now - f->leg[i].t_read > FW_READ_MAX && f->leg[i].asks > a0[i]) f->leg[i].old_n[7]++;
 }

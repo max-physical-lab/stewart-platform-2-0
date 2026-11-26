@@ -75,6 +75,7 @@ class SerialTransport:
             raise LinkClosed(f"{device}: " + (f"already open in another process ({e}): only one host may drive the G474"
                                               if busy else str(e))) from e
         self.device = device
+        self._wrote = time.monotonic()
 
     def read(self, timeout: float) -> bytes:
         try:
@@ -89,11 +90,14 @@ class SerialTransport:
         return data
 
     def write(self, data: bytes) -> None:
+        t0 = time.monotonic()
         try:
             if self.port.write(data) != len(data):
                 raise LinkClosed(f"{self.device}: short write")
         except (OSError, ValueError, self._serial.SerialException) as e:
-            raise LinkClosed(f"{self.device}: {e}") from e
+            t1 = time.monotonic()  # which side stalled: the host (a long gap since the last write ended: the thread was not running) or the device (the write itself waited)
+            raise LinkClosed(f"{self.device}: {e} (the write waited {1e3 * (t1 - t0):.1f} ms, {1e3 * (t0 - self._wrote):.1f} ms after the previous one ended)") from e
+        self._wrote = time.monotonic()
 
     def close(self) -> None:
         try:

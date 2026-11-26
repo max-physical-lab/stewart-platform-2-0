@@ -1,5 +1,5 @@
 """The real link end to end without hardware: the host's real-machine code (host/realmachine.py, host/realrun.py,
-host/realsession.py) over a pty to the emulated G474 (host/emulator.py: the Python firmware over the MuJoCo plant, in its own
+host/realsession.py) over a pty to the emulated G474 (host/emulator.py: the C firmware over the MuJoCo plant, in its own
 process). Link time runs at SCALE of wall time on both sides (host/linkio.py Clock), so a loaded computer keeps up; every
 time below is link seconds. Loads the simulator twice (this process's twin for Balance, the emulator's plant): in the lane
 with n = 2."""
@@ -141,18 +141,17 @@ def test_config_under_power_is_refused_end_to_end_and_a_deaf_g474_is_caught():
     USB receive hung (SIGUSR2) the host sees the TARGETs go unapplied (STATUS.tgt), reports a fault, and refuses to enable."""
     import dataclasses
 
-    from host.calib import IDENTITY
     from host.emulator import launch
     from host.linkio import Clock, EventLog, LinkError, SerialTransport
     from host.realmachine import RealMachine
     emu = launch(booted=True, seed=5, timescale=SCALE)
     try:
         clock = Clock(SCALE)
-        turned = dataclasses.replace(IDENTITY, turns=(0, 1, 0, 0, 0, 0))
+        turned = dataclasses.replace(emu.calib, turns=(emu.calib.turns[0] + 1, *emu.calib.turns[1:]))
         with pytest.raises(LinkError, match="not changed under power"):
             RealMachine(lambda: SerialTransport(emu.device), turned, clock, EventLog(clock=clock), link_timeout=0.4).open()
         log = EventLog(clock=clock)
-        m = RealMachine(lambda: SerialTransport(emu.device), IDENTITY, clock, log, link_timeout=0.4).open()
+        m = RealMachine(lambda: SerialTransport(emu.device), emu.calib, clock, log, link_timeout=0.4).open()
         try:
             end = clock.now() + 20
             while m.status().state != "stopped" and clock.now() < end:

@@ -15,7 +15,7 @@ import pytest
 
 from host import wire
 from host.machine import Status
-from tests.g474c import applib as A
+from host.emu import applib as A
 from tests.test_wire_golden_frames import GOLD, _msg
 
 NAN = math.nan

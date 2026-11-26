@@ -5,7 +5,7 @@ F5 (servo42d-model §1: the frames that collide with the polling on a bus, C2). 
 
 from __future__ import annotations
 
-from tests.g474c.world import CWorld
+from host.emu.world import World as CWorld
 
 FACTORY = {  # (code, sub) -> the bytes its read answers after the code
     (0x8C, None): b"\x01\x01", (0x82, None): b"\x07", (0x83, None): b"\x03\x20", (0x96, 0): b"\x00\x20\x00\x00",

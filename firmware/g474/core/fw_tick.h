@@ -10,6 +10,7 @@ typedef struct {
     int32_t good, locked, len, head;     /* head: where the oldest sample is in the ring n[], x[] */
     uint32_t v;                          /* counts the fit's changes */
     uint32_t epoch;                      /* counts its restarts (fw_tick_reset): tick counts n are comparable within one */
+    uint32_t st_n, st_h[6];              /* diagnostics (kept across restarts): samples, and |error| against the fit by bin: <10 <20 <50 <100 <200 >=200 us */
     double n[FW_WINDOW], x[FW_WINDOW];   /* the ring of samples: tick counts from the anchor, their times */
 } fw_tick;
 

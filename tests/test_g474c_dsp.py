@@ -16,7 +16,7 @@ from balance.tickfit import Tick
 from bench.bridge import Bridge
 from bench.servo import Servo, i24
 from host.fwplay import QUAD, Playout
-from tests.g474c import lib as c
+from host.emu import lib as c
 
 N = 6
 

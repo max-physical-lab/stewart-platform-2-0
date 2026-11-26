@@ -12,7 +12,7 @@ import numpy as np
 from host import wire
 from host.calib import Calib
 
-from . import applib as A
+from host.emu import applib as A
 
 
 def q32(x) -> np.ndarray:

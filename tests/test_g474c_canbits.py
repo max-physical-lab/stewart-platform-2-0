@@ -8,7 +8,7 @@ import random
 
 import pytest
 
-from tests.g474c import lib
+from host.emu import lib
 
 L = lib.L
 L.fw_can_bits.restype, L.fw_can_bits.argtypes = C.c_uint, [C.c_uint16, C.c_uint8, C.c_char_p]

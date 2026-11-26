@@ -1,0 +1,195 @@
+"""The C firmware (core + USB codec, host/emu/lib.py, applib.py) over six SERVO42D models on the CAN buses (balance/can.py): the
+one simulated G474. What it sits on is an adapter (host/emu/plants.py: a crude unit-inertia shaft under each drive, or the MuJoCo
+machine); what a drive does wrong is another (host/emu/drivelink.py: mute, frozen, trip, lose_enable, set by `fault`).
+
+A frame the firmware sends reaches its drive when its last bit is on the wire (`_arrive` is the drive's side: the commands the
+model answers, including the follow-fault diagnosis 0x39 and 0x32); what the drive answers goes back over the same wire. `step`
+is one plant step (buses due, the firmware, the plant); `advance(t)` is the same steps with the idle ones left to the plant's own
+kernel (nothing due on a bus, no firmware wake: the firmware is event-driven, host/emu/lib.py `next_wake`)."""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Callable
+
+import numpy as np
+
+from balance.can import buses
+
+from . import lib as c
+from .drivelink import Q
+from .plants import N, CrudePlant, Plant
+
+FAULTS = ("mute", "frozen_f5")  # the attributes of DriveLink; `trip` and `lose_enable` are acts
+
+
+class World:
+    name = "c"
+
+    def __init__(self, abs0, cal, theta0, clocks, fw=None, addr=None, plant: Callable[[list], Plant] | None = None,
+                 log: list | None = None, jitter: tuple[float, float] | None = None, seed: int = 0):
+        """fw: the firmware object (default: the bare core; tests/g474c/appworld.py gives the whole app over USB bytes);
+        addr: each leg's drive address (default leg + 1): the bus is (address - 1) // 3; plant: its adapter, built on the
+        world's drive log (`log`: one the caller already gave the plant; default: the crude shaft). jitter: (sigma s, tail share) of a drive's reply
+        time past its tick (None: none, the parity worlds'); see `_late`."""
+        self.log: list = [] if log is None else log
+        self.p = plant(self.log) if plant else CrudePlant(abs0, clocks, theta0, self.log)
+        self.buses = buses()
+        self.wlog: list = []
+        tap(self.buses, self.wlog)
+        self.addr = list(addr) if addr else list(range(1, N + 1))
+        self.sent: list = []  # (bus, address, command byte) of every frame the firmware sent
+        self.fw = fw or c.FwC(0.0)
+        if cal is not None:
+            self.fw.set_cal(cal.abs_zero, cal.land)
+        self.now = 0.0
+        self.jitter, self.rng = jitter, np.random.default_rng(seed)
+
+    # ---- the buses: what the firmware sent reaches the drive; what it answers goes back ----
+    def _emit(self) -> None:
+        for bus, ident, data, t in self.fw.pop():
+            self.sent.append((bus, ident, data[0]))
+            leg = self.addr.index(ident)
+            arrive = self._arrive(leg, data)
+            if getattr(self.fw, "fifo", 0):  # a bounded TX FIFO: its frame leaves it when the last bit is on the wire (the port reports it)
+                arrive = self._on_wire(bus, arrive)
+            self.buses[bus].send(t, len(data), arrive)
+
+    def _on_wire(self, bus: int, arrive: Callable[[float], None]) -> Callable[[float], None]:
+        def done(ta: float) -> None:
+            self.fw.tx_done(bus, ta)
+            arrive(ta)
+        return done
+
+    def _late(self) -> float:
+        """How late a drive's reply reaches the wire past its tick (docs/hardware/controller-g474.md §6, the tick fit's error histogram on the board:
+        half under 20 us, a quarter 20-50, 1-2 % beyond 200 us): a half-normal of sigma `jitter[0]`, and with probability `jitter[1]` 0.2-1 ms.
+        Without it the core's tick fit is always locked and its frames always meet an idle wire, which the board's never are."""
+        if self.jitter is None:
+            return 0.0
+        sigma, tail = self.jitter
+        return float(self.rng.uniform(2e-4, 1e-3) if self.rng.random() < tail else abs(self.rng.normal(0.0, sigma)))
+
+    def _reply(self, leg: int, payload: bytes | Callable[[], bytes]):
+        bus = self.buses[(self.addr[leg] - 1) // 3]
+
+        def served(ts):
+            body = payload() if callable(payload) else payload
+            frame = c.make(self.addr[leg], body)
+            end = bus.send(ts + self._late(), len(frame), lambda tr: self.fw.can_rx(self.now, leg, frame, tr))
+            self.fw.bus_busy((self.addr[leg] - 1) // 3, end)  # the Python bus knows a reply from the moment the drive sends it
+        return served
+
+    def _arrive(self, leg: int, d: bytes):
+        dv = self.p.drives[leg]
+        code = d[0]
+
+        def counts(x: float) -> bytes:
+            return (round(x * Q) & 0xFFFFFFFFFFFF).to_bytes(6, "big")
+
+        def fn(ta: float) -> None:
+            if code == 0xF5:
+                n = int.from_bytes(d[4:7], "big", signed=True)
+                dv.f5(ta, n / Q, (d[1] << 8) | d[2], d[3])
+            elif code == 0xF3:
+                dv.f3(ta, bool(d[1]))
+            elif code == 0xF7:
+                dv.f7(ta)
+            elif code == 0x92:
+                dv.zero(ta)
+            elif code == 0x3D:
+                dv.clear(ta)
+            elif code == 0x31:
+                dv.request(ta, self._reply(leg, lambda: bytes([0x31]) + counts(dv.read_pos())))
+            elif code == 0x35:
+                dv.request(ta, self._reply(leg, lambda: bytes([0x35]) + counts(dv.read_abs())))
+            elif code == 0x39:  # the position error, 51200 per turn of the motor (frozen while tripped: Drive.read_err)
+                dv.request(ta, self._reply(leg, lambda: bytes([0x39]) + round(dv.read_err() / (2 * math.pi) * 51200).to_bytes(4, "big", signed=True)))
+            elif code == 0x32:  # the speed, RPM of the motor
+                dv.request(ta, self._reply(leg, lambda: bytes([0x32]) + round(dv.omega * 60 / (2 * math.pi)).to_bytes(2, "big", signed=True)))
+            elif code in (0x3A, 0x3E):
+                dv.request(ta, self._reply(leg, lambda: bytes([code, int(dv.enabled if code == 0x3A else dv.tripped)])))
+            elif code == 0x00 and d[1] == 0x9D:
+                def cfg():
+                    err, tm = dv.stall_config()
+                    units, cnt = round(tm / 0.0202), round(math.degrees(err) * 100)
+                    return bytes([0x9D, int(err > 0), units >> 8, units & 255, cnt >> 8, cnt & 255])
+                dv.request(ta, self._reply(leg, cfg))
+            elif code == 0x9D:
+                units, cnt = (d[2] << 8) | d[3], (d[4] << 8) | d[5]
+                dv.set_stall(ta, math.radians(cnt / 100), 0.202 if units == 10 else units * 0.0202,
+                             self._reply(leg, bytes([0x9D, 1])))
+            elif code == 0x98:
+                ms = int.from_bytes(d[1:5], "big")
+                dv.set_silence(ta, 0.3026 if ms == 300 else ms / 1e3, self._reply(leg, bytes([0x98, 1])))
+            else:
+                raise AssertionError(f"a frame the model has no drive for: {d.hex()}")
+        return fn
+
+    def fault(self, leg: int, kind: str, on: bool = True) -> None:
+        """Give drive `leg` a fault (host/emu/drivelink.py): `mute`, `frozen_f5` (an attribute: `on`), `trip`, `lose_enable` (acts)."""
+        dv = self.p.drives[leg]
+        if kind in FAULTS:
+            setattr(dv, kind, on)
+        elif kind in ("trip", "lose_enable"):
+            getattr(dv, kind)()
+        else:
+            raise ValueError(f"fault {kind!r}: one of {FAULTS + ('trip', 'lose_enable')}")
+
+    def usb(self, q, tag):
+        self.fw.usb(self.p.t, q, tag)
+        self._emit()
+
+    def power(self, action: str):
+        ok = self.fw.power(self.p.t, ["enable", "release", "stop", "clear"].index(action))
+        self._emit()
+        return "" if ok else self.fw.err
+
+    def step(self):
+        t = self.now = self.p.t
+        for b in self.buses:
+            if t >= b.next:
+                b.step(t)
+        self.fw.run(t)
+        self._emit()
+        self.p.step()
+
+    def advance(self, t_end: float) -> None:
+        """Steps until the plant's clock reaches t_end (`step`'s work only where something is due: a bus frame in flight, the
+        firmware's wake; the steps between are the plant's alone)."""
+        p, dt = self.p, self.p.dt
+        while p.t < t_end:
+            due = min([b.next for b in self.buses] + [self.fw.next_wake, t_end])
+            s_stop = math.ceil(max(due, p.t) / dt - 1e-9) if math.isfinite(due) else p.s
+            if s_stop > p.s:
+                p.run_to(s_stop)
+            else:
+                self.step()
+
+    def snap(self) -> dict:
+        fw, g = self.fw, self.fw.get
+        st = fw.status(self.p.t)
+        rng = range(N)
+        return {"state": ["booting", "off", "enabling", "on", "stopped", "fault", "clearing"][st["state"]],
+                "fault": st["fault"] if st["has_fault"] else "", "drives": [["off", "on", "tripped", "clearing"][d] for d in st["drives"]],
+                "c": np.array([g(5, i) for i in rng]), "q": np.array([g(2, i) for i in rng]),
+                "t_read": np.array([g(4, i) for i in rng]), "target": np.array([g(6, i) for i in rng]),
+                "slot_t": np.array([g(0, i) for i in rng]), "send_at": np.array([g(1, i) for i in rng]),
+                "slot_k": np.array([g(12, i) for i in rng]), "skips": np.array([g(13, i) for i in rng]),
+                "asks": np.array([g(16, i) for i in rng]), "epoch": np.array([g(17, i) for i in rng]),
+                "misses": np.array([g(18, i) for i in rng]), "tim_k": int(g(101)),
+                "locked": [bool(g(11, i)) for i in rng], "period": [g(9, i) for i in rng],
+                "phase": [g(8, i) for i in rng], "booted": bin(int(g(103))).count("1"),
+                "enabled": np.array([bool(g(21, i)) for i in rng]), "tripped": np.array([bool(g(22, i)) for i in rng]),
+                "usb_t": g(102)}
+
+
+def tap(buses_, wlog: list) -> None:
+    """Note every frame put on a bus: (time sent, bus, data bytes)."""
+    for k, b in enumerate(buses_):
+        send = b.send
+
+        def noting(t, nbytes, fn, send=send, k=k):
+            wlog.append((t, k, nbytes))
+            return send(t, nbytes, fn)
+        b.send = noting

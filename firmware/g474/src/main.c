@@ -34,14 +34,16 @@ void hal_pump(void) {
     int s = g_app.core.state;
     if ((s == FW_FAULT && prev != FW_FAULT && prev != FW_BOOTING) || (prev == FW_ON && s != FW_ON)) hal_trace_freeze(); /* (a fault, or the end of an ON: the ring holds the run up to it) */
     prev = s;
-#ifdef HAL_TRACE_STALL /* HAL_TRACE_STALL: a leg whose position read is older than 40 ms (healthy: the 24 ms gap plus the stamp's lag reads as ~28) while ON for 2 s freezes the ring too (the third drive's read stalls: the wire up to it stays; the first seconds of an ON are slow by design) */
+#ifdef HAL_TRACE_RESTART /* HAL_TRACE_RESTART: a leg's tick fit restarting while ON for 2 s freezes the ring: the frames sent and taken up to a sample 200 us off its fit */
     static double on_at;
     static bool was_on;
+    static uint32_t ep[FW_N];
     if (s == FW_ON && !was_on) on_at = g_app.core.now;
     was_on = s == FW_ON;
-    if (s == FW_ON && g_app.core.now > on_at + 2.0)
-        for (int i = 0; i < FW_N; i++)
-            if (g_app.core.leg[i].drive == DV_ON && g_app.core.now - g_app.core.leg[i].t_read > 0.040) hal_trace_freeze();
+    for (int i = 0; i < FW_N; i++) {
+        if (s == FW_ON && g_app.core.now > on_at + 2.0 && g_app.core.leg[i].tick.epoch != ep[i]) hal_trace_freeze();
+        ep[i] = g_app.core.leg[i].tick.epoch;
+    }
 #endif
 #endif
     hal_wake_arm(fw_next_wake(&g_app.core));
@@ -257,14 +259,14 @@ static void dfu_watch(const uint8_t *p, size_t n) {
 #endif
         lat = p[i] == (uint8_t)LOG_WORD[lat] ? lat + 1 : (p[i] == (uint8_t)LOG_WORD[0] ? 1 : 0);
         if (lat == sizeof LOG_WORD - 1) { /* the console's last lines (S, A, X: TEC, errors, given-up requests) as text on the link */
-            static char text[1536];
+            static char text[2816];
             lat = 0;
             size_t m = (size_t)snprintf(text, sizeof text, "N %s|reset=%d\nM %s\nP tick n=%lu avg=%lu max=%lu rx n=%lu avg=%lu max=%lu usb n=%lu max=%lu (cycles; 170 MHz) cpu: %lu of %lu ON samples (1 kHz) in an interrupt handler, main loop starved 30 ms or more: %lu times, longest %lu ms, iwdg pr=%lu rlr=%lu\n", boot_note, (int)boot_reset, boot_note2,
                                     (unsigned long)prof_n[0], (unsigned long)(prof_sum[0] / (prof_n[0] ? prof_n[0] : 1)), (unsigned long)prof_max[0],
                                     (unsigned long)prof_n[1], (unsigned long)(prof_sum[1] / (prof_n[1] ? prof_n[1] : 1)), (unsigned long)prof_max[1], (unsigned long)usb_n, (unsigned long)usb_max, (unsigned long)prof_irq, (unsigned long)prof_total, (unsigned long)starve_n, (unsigned long)starve_max, (unsigned long)IWDG->PR, (unsigned long)IWDG->RLR);
             for (int q = 0; q < FW_N && m + 80 < sizeof text; q++) { /* the delivery's health per leg: slots skipped / read slips since boot, the tick fit's restarts, locked now (a drive that is not has its reads carried by its partners' gaps) */
                 const fw_leg *lg = &g_app.core.leg[q];
-                m += (size_t)snprintf(text + m, sizeof text - m, "L %d skips=%ld slips=%ld epoch=%lu locked=%d\n", q, (long)lg->skips, (long)lg->slips, (unsigned long)lg->tick.epoch, isfinite(lg->slot_t));
+                m += (size_t)snprintf(text + m, sizeof text - m, "L %d skips=%ld slips=%ld epoch=%lu locked=%d stalls=%ld worst=%.1f wait=%.1f rt=%.1f asks=%ld ms restart=%ld unlocked=%ld unl_ticks=%ld/%ld old=%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld ref=%ld,%ld,%ld,%ld tick n=%lu err_us<10,20,50,100,200,more=%lu,%lu,%lu,%lu,%lu,%lu\n", q, (long)lg->skips, (long)lg->slips, (unsigned long)lg->tick.epoch, isfinite(lg->slot_t), (long)lg->st_n, lg->st_gap * 1e3, lg->st_wait * 1e3, lg->st_rt * 1e3, (long)lg->st_asks, (long)lg->st_ep, (long)lg->st_unl, (long)lg->unl_ticks, (long)lg->on_ticks, (long)lg->old_n[0], (long)lg->old_n[1], (long)lg->old_n[2], (long)lg->old_n[3], (long)lg->old_n[4], (long)lg->old_n[5], (long)lg->old_n[6], (long)lg->old_n[7], (long)lg->old_n[8], (long)lg->old_n[9], (long)lg->old_n[10], (long)lg->old_n[11], (unsigned long)lg->tick.st_n, (unsigned long)lg->tick.st_h[0], (unsigned long)lg->tick.st_h[1], (unsigned long)lg->tick.st_h[2], (unsigned long)lg->tick.st_h[3], (unsigned long)lg->tick.st_h[4], (unsigned long)lg->tick.st_h[5]);
             }
             m += hal_console_history(text + m, sizeof text - m);
             for (size_t o = 0; o < m; o += 128) hal_usb_write(NULL, (const uint8_t *)text + o, m - o < 128 ? m - o : 128, false);

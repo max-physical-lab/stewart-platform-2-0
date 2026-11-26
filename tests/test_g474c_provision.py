@@ -9,8 +9,8 @@ from __future__ import annotations
 import numpy as np
 
 from tests.conftest import cold_clocks
-from tests.g474c import lib as c
-from tests.g474c.settings import FACTORY, SettingsWorld
+from host.emu import lib as c
+from host.emu.settings import FACTORY, SettingsWorld
 from tests.g474c.world import cal_and_start
 
 LATE = {0xF3, 0xF5, 0x92, 0x3D, 0xF7}  # what moves a drive, or is the first thing that does

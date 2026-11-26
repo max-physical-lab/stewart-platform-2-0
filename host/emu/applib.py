@@ -39,13 +39,21 @@ _SIG = {
     "sa_new": (vp, [dp, C.c_double, C.c_int]), "sa_free": (None, [vp]), "sa_set_cal": (None, [vp, dp, dp]),
     "sa_rx": (None, [vp, C.c_double, u8p, C.c_size_t]), "sa_run": (None, [vp, C.c_double]),
     "sa_can_rx": (None, [vp, C.c_double, C.c_int, u8p, C.c_int, C.c_double]), "sa_bus_busy": (None, [vp, C.c_int, C.c_double]),
-    "sa_set_busy": (None, [vp, C.c_int]), "sa_next_wake": (C.c_double, [vp]),
+    "sa_set_busy": (None, [vp, C.c_int]), "sa_next_wake": (C.c_double, [vp]), "sa_tx_done": (None, [vp, C.c_int, C.c_double]),
     "sa_pop": (C.c_int, [vp, C.POINTER(lib.Out)]), "sa_up": (C.c_size_t, [vp, u8p, C.c_size_t]),
     "sa_console": (C.c_size_t, [vp, u8p, C.c_size_t]), "sa_get": (C.c_double, [vp, C.c_int, C.c_int]),
     "sa_core_get": (C.c_double, [vp, C.c_int, C.c_int]), "sa_core_status": (None, [vp, C.c_double, dp, u8p, C.c_int]),
 }
-for _n, (_r, _a) in _SIG.items():
-    getattr(L, _n).restype, getattr(L, _n).argtypes = _r, _a
+
+
+def bind(lib: C.CDLL) -> C.CDLL:
+    """`lib`'s app entry points with their types (the library of host/emu/lib.py, or a mutant build of it: tests/g474c/mutant.py)."""
+    for name, (res, args) in _SIG.items():
+        getattr(lib, name).restype, getattr(lib, name).argtypes = res, args
+    return lib
+
+
+bind(L)
 
 DRIVE_C = {"off": 0, "on": 1, "tripped": 2, "clearing": 3}  # core/fw_core.h fw_dv: the firmware's own order
 NONE_TEXT = b""
@@ -110,66 +118,72 @@ class AppC:
     """fw_app over flat calls: bytes from the PC in, bytes to the PC and CAN frames out."""
 
     def __init__(self, now: float, reset: int = 0, fw_id: int = 0xC0DE, ratio=16.0, rpm=3000, acc=0, read_hz=100.0, pattern=3,
-                 tim=(1 / 800, 0.0), isr_margin=1e-4, hardened=False):
-        c = (C.c_double * 10)(ratio, rpm, acc, read_hz, pattern, tim[0], tim[1], isr_margin, float(hardened), fw_id)
-        self.h = L.sa_new(c, now, reset)
+                 tim=(1 / 800, 0.0), isr_margin=1e-4, hardened=False, fifo=0, lib=None):
+        """fifo: the port's TX FIFO depth (the G474's is 3; 0: unbounded and no TX completion reported, as the Python mirror's world has it);
+        lib: another build of the core (a mutant), bound with `bind`."""
+        self.L, self.fifo = lib or L, fifo
+        c = (C.c_double * 11)(ratio, rpm, acc, read_hz, pattern, tim[0], tim[1], isr_margin, float(hardened), fw_id, fifo)
+        self.h = self.L.sa_new(c, now, reset)
         self.up = bytearray()
         self.dec = wire.Decoder()
 
     def set_cal(self, abs_zero, land) -> None:
-        L.sa_set_cal(self.h, lib._d(abs_zero), lib._d(land))
+        self.L.sa_set_cal(self.h, lib._d(abs_zero), lib._d(land))
 
     def rx(self, now: float, data: bytes) -> None:
-        L.sa_rx(self.h, now, data, len(data))
+        self.L.sa_rx(self.h, now, data, len(data))
 
     def run(self, t: float) -> None:
-        L.sa_run(self.h, t)
+        self.L.sa_run(self.h, t)
 
     def can_rx(self, t: float, leg: int, data: bytes, t_end: float) -> None:
-        L.sa_can_rx(self.h, t, leg, data, len(data), t_end)
+        self.L.sa_can_rx(self.h, t, leg, data, len(data), t_end)
+
+    def tx_done(self, bus: int, t_end: float) -> None:
+        self.L.sa_tx_done(self.h, bus, t_end)
 
     def bus_busy(self, bus: int, until: float) -> None:
-        L.sa_bus_busy(self.h, bus, until)
+        self.L.sa_bus_busy(self.h, bus, until)
 
     def set_busy(self, busy: bool) -> None:
-        L.sa_set_busy(self.h, int(busy))
+        self.L.sa_set_busy(self.h, int(busy))
 
     def pop(self) -> list[tuple[int, int, bytes, float]]:
         out, o = [], lib.Out()
-        while L.sa_pop(self.h, o):
+        while self.L.sa_pop(self.h, o):
             out.append((o.bus, o.id, bytes(o.d[: o.dlc]), o.t))
         return out
 
     def messages(self) -> list:
         """The messages the firmware wrote to USB since the last call, decoded by host/wire.py's own decoder."""
         buf = C.create_string_buffer(1 << 16)
-        n = L.sa_up(self.h, buf, 1 << 16)
+        n = self.L.sa_up(self.h, buf, 1 << 16)
         return self.dec.feed(buf.raw[:n])
 
     def up_bytes(self) -> bytes:
         """The raw USB bytes the firmware wrote since the last call (what the PC's serial port would read)."""
         buf = C.create_string_buffer(1 << 16)
-        n = L.sa_up(self.h, buf, 1 << 16)
+        n = self.L.sa_up(self.h, buf, 1 << 16)
         return buf.raw[:n]
 
     def console(self) -> str:
         buf = C.create_string_buffer(4096)
-        n = L.sa_console(self.h, buf, 4096)
+        n = self.L.sa_console(self.h, buf, 4096)
         return buf.raw[:n].decode()
 
     def get(self, what: int, i: int = 0) -> float:
-        return L.sa_core_get(self.h, what, i)
+        return self.L.sa_core_get(self.h, what, i)
 
     def count(self, what: int, i: int = 0) -> float:
-        return L.sa_get(self.h, what, i)
+        return self.L.sa_get(self.h, what, i)
 
-    next_wake = property(lambda s: L.sa_next_wake(s.h))
-    ack = property(lambda s: int(L.sa_get(s.h, 14, 0)))
-    cfg_crc = property(lambda s: int(L.sa_get(s.h, 6, 0)))
-    state = property(lambda s: wire.STATES[int(L.sa_get(s.h, 7, 0))])
+    next_wake = property(lambda s: s.L.sa_next_wake(s.h))
+    ack = property(lambda s: int(s.L.sa_get(s.h, 14, 0)))
+    cfg_crc = property(lambda s: int(s.L.sa_get(s.h, 6, 0)))
+    state = property(lambda s: wire.STATES[int(s.L.sa_get(s.h, 7, 0))])
 
     def status(self, now: float) -> dict:
         v, fault = (C.c_double * 24)(), C.create_string_buffer(256)
-        L.sa_core_status(self.h, now, v, fault, 256)
+        self.L.sa_core_status(self.h, now, v, fault, 256)
         return {"t": np.array(v[0:6]), "q": np.array(v[6:12]), "now": v[12], "off": v[13], "state": int(v[14]),
                 "clearable": bool(v[15]), "drives": [int(x) for x in v[16:22]], "has_fault": bool(v[22]), "qok": int(v[23]), "fault": fault.value.decode()}

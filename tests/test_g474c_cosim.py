@@ -13,8 +13,9 @@ import pytest
 
 from tests.conftest import cold_clocks
 from tests.g474c.appworld import q32, us
-from tests.g474c import lib as c
-from tests.g474c.world import CWorld, PyWorld, cal_and_start
+from host.emu import lib as c
+from host.emu.world import World as CWorld
+from tests.g474c.world import PyWorld, cal_and_start
 
 
 def same(a, b) -> bool:

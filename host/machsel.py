@@ -2,13 +2,13 @@
 
     sim              the simulated machine (default): host/live.py, the pages
     real:<device>    the G474 on a serial/CDC device, e.g. real:/dev/cu.usbmodem1101: host/realmachine.py
-    emu              the same real-link code against host/emulator.py's G474 on a pty (a child process)
+    emu              the same real-link code against host/emulator.py's G474 on a pty (a child process: the C firmware over the MuJoCo plant)
 
 `real` is refused unless the machine's calibration is present and valid (host/calib.py: the CAN leg map and
 directions, the homing turn counts, the encoders' zero error): without them the host would drive the wrong leg,
 or the right one the wrong way. The refusal names the bring-up step that makes the missing part, and a placeholder or
 identity file (nothing measured) is refused too unless its meta says `signed_off` (host/calib.py `require_signed`). `emu` is
-wired as the plant is (identity), so it needs none; it uses calib.IDENTITY.
+wired as the plant is (identity), so it needs no file; the calibration it is driven by is its own (the turns of where it landed).
 """
 
 from __future__ import annotations
@@ -107,6 +107,7 @@ def open_machine(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | 
 
         emulator = launch(timescale=clock.scale, **(emu or {}))
         device = emulator.device
+        calib = emulator.calib  # (identity wiring; the homing turns are where its cranks landed)
     kw = {} if link_timeout is None else {"link_timeout": link_timeout}
     # a real CDC port takes a write at once (WRITE_TIMEOUT: a stuck one is link trouble); the emulator's pty is read by a Python process
     # that steps a plant, on a loaded computer, at a fraction of real time: its pty buffer is small and drains slowly, so it gets a long one

@@ -15,8 +15,8 @@ from host import wire
 from host.calib import Calib
 from tests.conftest import cold_clocks
 from tests.g474c.appworld import AppAdapter
-from tests.g474c.settings import SettingsWorld
-from tests.g474c.world import CWorld
+from host.emu.settings import SettingsWorld
+from host.emu.world import World as CWorld
 from tests.test_g474c_cosim import run
 
 TURN = 2 * np.pi / 16

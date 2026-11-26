@@ -1,7 +1,6 @@
 """The C firmware behind the host's real-link code (host/realmachine.py), end to end over a pty: the host's bytes go through
-host/wire.py's encoder into the firmware's own USB codec, which drives the SERVO42D models on the CAN buses
-(tests/g474c/emulate.py; the plant is the co-simulation's crude shaft, not MuJoCo: host/emulator.py has that, with the Python
-firmware). What is checked is the link's contract (docs/hardware/controller-g474.md §5-6): CONFIG gates the boot, a
+host/wire.py's encoder into the firmware's own USB codec, which drives the SERVO42D models on the CAN buses (host/emulator.py
+`--plant crude`: a unit inertia on each shaft, so these link tests are cheap; tests/test_real_emu.py has the MuJoCo plant). What is checked is the link's contract (docs/hardware/controller-g474.md §5-6): CONFIG gates the boot, a
 refusal is the simulator's ValueError, a silent PC is the G474's fault after 250 ms and its drives hold, a lost uplink is
 the host's stop (never release), a reset firmware is sent its CONFIG again and comes up in fault. Link time runs at SCALE of
 wall time on both sides (host/linkio.py Clock)."""
@@ -9,15 +8,16 @@ wall time on both sides (host/linkio.py Clock)."""
 from __future__ import annotations
 
 import os
+import signal
 import threading
 import time
 
 import numpy as np
 import pytest
 
-from host.linkio import Clock, EventLog
+from host.emulator import launch
+from host.linkio import Clock, EventLog, SerialTransport
 from host.realmachine import RealMachine
-from tests.g474c.emulate import CEmulator
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.1"))  # link seconds per wall second: the C world is Python-stepped
 TIMEOUT = 0.5  # link s without a STATUS that is a loss
@@ -26,8 +26,9 @@ TIMEOUT = 0.5  # link s without a STATUS that is a loss
 class Rig:
     def __init__(self):
         self.clock = Clock(SCALE)
-        self.emu = CEmulator(self.clock)
-        self.m = RealMachine(self.emu.connect, self.emu.calib, self.clock, EventLog(clock=self.clock), link_timeout=TIMEOUT).open()
+        self.emu = launch(plant="crude", timescale=SCALE)
+        self.m = RealMachine(lambda: SerialTransport(self.emu.device), self.emu.calib, self.clock, EventLog(clock=self.clock),
+                             link_timeout=TIMEOUT).open()
         self.stream, self.hold = threading.Event(), None
         self._stop = threading.Event()
         self.thread = threading.Thread(target=self._feed, daemon=True)
@@ -114,12 +115,12 @@ def test_a_lost_uplink_is_the_hosts_stop_never_a_release_and_it_does_not_enable_
     rig.stream.set()
     m.power("enable")
     assert rig.state("on", 10)
-    rig.emu.mute = True  # the G474's uplink goes quiet; the downlink still works
-    assert rig.until(lambda: m.status().state == "fault" and "link lost" in (m.status().fault or ""), 3.0)
-    assert rig.until(lambda: rig.emu.state == "stopped", 3.0)  # the host's explicit stop got there
-    rig.emu.mute = False
-    assert rig.until(lambda: m.status().fault is None, 10.0)
-    assert m.status().state == "stopped" and m.stats["losses"] == 1  # braked and holding: not enabled again by itself
+    os.kill(rig.emu.proc.pid, signal.SIGUSR1)  # the G474's uplink goes quiet; the downlink still works
+    # (status() reports "link lost" from the age alone, before the reader has decided: the loss and its stop are the log's events)
+    assert rig.until(lambda: m.stats["losses"] >= 1 and any(e.get("why") == "link lost" for e in m.log.events("stop")), 3.0), m.log.events()[-6:]
+    os.kill(rig.emu.proc.pid, signal.SIGUSR1)  # it comes back: the host's explicit stop is already on the downlink
+    assert rig.until(lambda: m.status().fault is None and m.status().state == "stopped", 10.0), (m.status().state, dict(m.stats))
+    assert m.stats["losses"] == 1  # braked and holding: not enabled again by itself
     actions = [e.get("action") for e in m.log.events("power")]
     assert "release" not in actions and actions.count("enable") == 1
 
@@ -132,11 +133,11 @@ def test_a_reset_g474_is_sent_its_config_again_and_comes_up_in_fault_until_relea
     m.power("enable")
     assert rig.state("on", 10)
     n = len(m.log.events("config"))
-    rig.emu.reboot(3)  # a watchdog reset under a running machine: the drives are still enabled, the config is gone
+    rig.emu.command("reboot 3")  # a watchdog reset under a running machine: the drives are still enabled, the config is gone
     assert rig.until(lambda: len(m.log.events("config")) > n, 5.0)
     assert rig.until(lambda: m.status().fault is not None and "enabled at power-up" in (m.status().fault or ""), 20.0), m.status()
     assert m.status().state == "fault" and set(m.status().drives) == {"on"}  # held, not let go
-    assert rig.emu.app.status(rig.emu.world.p.t)["qok"] == 0  # and no leg's q is a crank angle any more
+    assert m.qok == 0  # and no leg's q is a crank angle any more
     with pytest.raises(ValueError, match="unknown height"):
         m.power("release")  # the platform may be standing up: asked twice, the first is refused with the reason
     assert m.status().state == "fault" and set(m.status().drives) == {"on"}

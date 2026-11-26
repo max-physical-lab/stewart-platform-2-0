@@ -1,0 +1,47 @@
+"""The G474's CAN TX FIFO (3 deep per bus, hal_can.c) in the emulated machine, and the starvation it caused: the core's slot for a drive's position read
+landing on a full FIFO was refused, and asked again a whole `every` later at the same phase, 70-240 ms (bench 2026-11-26: legs 2 and 5, the third drive of a
+bus, ~6 a 100 s run). The fix (a refused read asked again on the next timer tick, a position older than FW_READ_MAX asked on the slot whatever else carries
+it) is the contract of firmware/g474/test/ut_read_age.c with the port refusing on purpose; here the port refuses as the board's does (frames queued, TX
+completion reported), over the six SERVO42D models, in-process (host/emu/rig.py Rig, a stand-in host that streams ideally: not through the pty emulator), and the build without the fix has to starve a leg the way the board did."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from host.emu import rig as R
+from tests.g474c import mutant
+
+SECONDS = 20.0  # the stream (the board stalled ~6 times in 100 s)
+LONGEST = 0.045  # s: a position-read gap this long while ON is a stall (FW_STALL_READ)
+
+
+def longest_gaps(lib=None, seconds: float = SECONDS, seed: int = 3) -> tuple[np.ndarray, int]:
+    """(each leg's longest gap between new position reads, s; the port's refusals) over `seconds` of the stream of a booted machine."""
+    rig = R.build(seed, "crude", booted=True, lib=lib)
+    w, app, g = rig.world, rig.app, rig.ghost
+    assert g is not None
+    R.run_to(rig, w.p.t + 1.0, g)
+    last, worst = np.array([app.get(4, i) for i in range(6)]), np.zeros(6)
+    end = w.p.t + seconds
+    while w.p.t < end:
+        R.run_to(rig, w.p.t + R.STREAM, g)
+        now = np.array([app.get(4, i) for i in range(6)])
+        moved = now != last
+        worst = np.where(moved, np.maximum(worst, now - last), worst)
+        last = np.where(moved, now, last)
+    assert app.state == "on", (app.state, app.status(w.p.t)["fault"])
+    return worst, int(app.count(20))
+
+
+def test_the_fifo_is_modelled_and_refuses_frames_and_the_core_as_built_never_starves_a_read():
+    worst, refused = longest_gaps()
+    assert refused > 0, "the port never found its FIFO full: the model is not there"
+    assert worst.max() < LONGEST, worst.round(3)
+
+
+@pytest.mark.slow
+def test_without_the_retry_and_the_age_bound_the_third_drives_starve_as_on_the_board():
+    worst, refused = longest_gaps(mutant.build(mutant.NO_READ_RETRY), seconds=60.0)
+    print("\nMUTANT longest gaps (s)", worst.round(3), "refused", refused)
+    assert worst[[2, 5]].max() > LONGEST > worst[[0, 1, 3, 4]].max(), (refused, worst.round(3))  # legs 2 and 5 only, as the board's
