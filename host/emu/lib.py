@@ -172,6 +172,9 @@ class FwC:
         c = _d([ratio, rpm, acc, read_hz, pattern, tim[0], tim[1], isr_margin, float(hardened), *sign, f5n])
         self.h = L.sl_fw_new(c, now)
 
+    def tx_done(self, bus: int, t_end: float) -> None:
+        L.sl_fw_tx_done(self.h, bus, t_end)
+
     def set_cal(self, abs_zero, land) -> None:
         L.sl_fw_set_cal(self.h, _d(abs_zero), _d(land))
 

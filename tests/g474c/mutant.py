@@ -7,7 +7,6 @@ import ctypes as C
 import hashlib
 import shutil
 import subprocess
-from pathlib import Path
 
 from host.emu import applib as A
 from host.emu.lib import EXT, FW

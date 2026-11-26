@@ -25,6 +25,7 @@ import argparse
 import json
 import signal
 import sys
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -34,6 +35,9 @@ from .linkio import Clock, EventLog, LinkError
 from .rate import RATE
 from .realconsole import Terminated, console, terminating
 from .realrun import RealRunner
+
+if TYPE_CHECKING:
+    from .emulator import EmuProcess
 
 READS_MAX_AGE = 0.25  # s: encoder reads older than this are not a pose to judge a release by
 RELEASE_TILT = 5.0  # deg of roll/pitch above which a platform is not released (it falls: 1.0 fell 65 mm from 23°)
@@ -61,7 +65,7 @@ def twin_of(ball: str):
 
 
 class Session:
-    def __init__(self, machine, calib, clock: Clock, log: EventLog, emulator=None, rate: float = RATE, ball: str = "golf"):
+    def __init__(self, machine, calib, clock: Clock, log: EventLog, emulator: EmuProcess | None = None, rate: float = RATE, ball: str = "golf"):
         self.machine, self.calib, self.clock, self.log, self.emulator, self.ball = machine, calib, clock, log, emulator, ball
         self.host = Host(rig_of(), rate)
         if np.abs(calib.zero_error).max() > 0:

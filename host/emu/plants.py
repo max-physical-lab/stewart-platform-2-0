@@ -87,3 +87,6 @@ class MujocoPlant:
     @property
     def theta(self) -> np.ndarray:
         return self.cranks() * self.ratio
+
+
+Plant = CrudePlant | MujocoPlant  # what World.p is

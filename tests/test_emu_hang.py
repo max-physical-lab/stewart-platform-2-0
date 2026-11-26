@@ -4,7 +4,6 @@ must fault it, and hold -> release -> Enable must work after it (the hang_hunt/r
 import os
 
 import numpy as np
-import pytest
 
 from host import machsel
 from host.host import Follow, Hold
@@ -28,6 +27,8 @@ def _enable(s, timeout=30.0):
 
 def test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers():
     s = Session.open(machsel.parse("emu"), scale=SCALE, emu={"booted": True, "seed": 5}, link_timeout=0.4)
+    emu = s.emulator
+    assert emu is not None
     try:
         assert s.wait("stopped", 60), s.status()  # (found on at connect, stopped by the host)
         _enable(s)
@@ -38,7 +39,7 @@ def test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers():
         s.clock.sleep(1.0)
         assert s.status().state == "on", s.status()  # a streaming machine is healthy until the fault
         t_inject = s.clock.now()
-        s.emulator.command(f"fault {LEG} frozen_f5")
+        emu.command(f"fault {LEG} frozen_f5")
         while s.status().state == "on" and s.clock.now() - t_inject < 5.0:
             s.clock.sleep(0.02)
         st = s.status()
@@ -48,7 +49,7 @@ def test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers():
         print(f"emu frozen leg {LEG}: fault after {latency:.3f} s: {st.fault}")
         with s.runner.lock:
             s.host.mode = Hold(s.host.setpoint)
-        s.emulator.command(f"fault {LEG} frozen_f5 off")
+        emu.command(f"fault {LEG} frozen_f5 off")
         for _ in range(10):
             try:
                 s.power("release", force=True)

@@ -18,7 +18,7 @@ from balance.can import buses
 
 from . import lib as c
 from .drivelink import Q
-from .plants import N, CrudePlant
+from .plants import N, CrudePlant, Plant
 
 FAULTS = ("mute", "frozen_f5")  # the attributes of DriveLink; `trip` and `lose_enable` are acts
 
@@ -26,7 +26,7 @@ FAULTS = ("mute", "frozen_f5")  # the attributes of DriveLink; `trip` and `lose_
 class World:
     name = "c"
 
-    def __init__(self, abs0, cal, theta0, clocks, fw=None, addr=None, plant: Callable[[list], object] | None = None,
+    def __init__(self, abs0, cal, theta0, clocks, fw=None, addr=None, plant: Callable[[list], Plant] | None = None,
                  log: list | None = None, jitter: tuple[float, float] | None = None, seed: int = 0):
         """fw: the firmware object (default: the bare core; tests/g474c/appworld.py gives the whole app over USB bytes);
         addr: each leg's drive address (default leg + 1): the bus is (address - 1) // 3; plant: its adapter, built on the

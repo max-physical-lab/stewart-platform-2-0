@@ -12,7 +12,7 @@
 reader thread; `close()` stops the drives (F7: braked and holding, never released) and lets go. The tick is the host's
 (host/realrun.py): nothing here sleeps on the host's behalf. Supervision (the watchdog, the loss, the reconnect) is
 host/linksup.py, the frames host/linkcore.py; the G474 is the C firmware (`firmware/g474`, branch claude/fw-g474) or, without
-hardware, host/emulator.py's Python one.
+hardware, the same C firmware inside host/emulator.py.
 """
 
 from __future__ import annotations

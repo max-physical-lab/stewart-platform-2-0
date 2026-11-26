@@ -106,13 +106,13 @@ Reading: the calibration earns its keep in Balance (3 mm of standing error remov
 
 Code: `host/realmachine.py` (the `Machine` over a serial/CDC device), `host/wire.py` (the byte format, one codec for the host, the emulator and the firmware), `host/realrun.py` (the 800 Hz tick on the wall clock), `host/realsession.py` (the bring-up console), `host/calib.py` (the file below). Design: [architecture.md](architecture.md) "實機與模擬機".
 
-**1. Rehearse on the emulator first** (no hardware; the same host code over a pty to the Python firmware on the plant):
+**1. Rehearse on the emulator first** (no hardware; the same host code over a pty to the C firmware, the one the board runs, on the plant and six drive models; the difference from `--machine sim`, which runs the Python firmware, is in architecture.md "實機與模擬機"):
 
 ```
 uv run python -m host.realsession --machine emu --scale 0.5      # cold: booting -> off, lying on its stops
 > wait off          > power enable       > wait on        > mode balance (booted/near home only)       > status       > quit
 ```
-`--scale` < 1 runs the link slower than the wall clock (a loaded computer keeps up); the real machine is always 1. Tests: `tests/test_real_emu.py` (cold boot, enable, hold, stop, resume; Balance hold; a lost uplink; a dead G474), `tests/test_realmachine.py` (the supervision against a scripted G474), `tests/test_wire.py`.
+`--scale` < 1 runs the link slower than the wall clock (a loaded computer keeps up); the real machine is always 1. Tests: `tests/test_real_emu.py` (cold boot, enable, hold, stop, resume; Balance hold; a lost uplink; a dead G474), `tests/test_emu_hang.py` (the silent F5 hang injected: fault, release, Enable), `tests/test_realmachine.py` (the supervision against a scripted G474), `tests/test_wire.py`.
 
 **2. The calibration file** (the host refuses `real:` without it, naming the step that makes the missing part). `design/out/calibration.json` (or `SP2_CALIBRATION=<path>`), written by the bring-up flow:
 
