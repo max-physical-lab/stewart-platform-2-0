@@ -20,6 +20,7 @@ def test_move_is_refused_cold_and_out_of_range_then_a_dry_plan_drives_nothing_an
         async with emu_server(booted=True) as (c, hub, live):
             a, me = await _enabled(c, hub)
             z0 = float(HOME[2])
+            held = live.session.host.setpoint.copy()  # where the machine holds before any plan
             await a.send_str(json.dumps(_move(z0 + 4)))
             assert "Enable it first" in (await next_msg(a, "refused", re="move"))["message"]
             await a.send_str(json.dumps({"type": "power", "action": "enable"}))
@@ -32,7 +33,7 @@ def test_move_is_refused_cold_and_out_of_range_then_a_dry_plan_drives_nothing_an
             await a.send_str(json.dumps(_move(z0 + 4, dry=True)))
             p = await next_msg(a, "planned", timeout=90)
             assert p["dry"] is True and p["Tmin"] > 0 and p["T"] == p["Tmin"]
-            assert live.session.mode == "hold" and np.allclose(live.session.host.setpoint, HOME, atol=1e-6)  # nothing was driven
+            assert live.session.mode == "hold" and np.allclose(live.session.host.setpoint, held, atol=1e-6)  # nothing was driven
             await a.send_str(json.dumps(_move(z0 + 4, speed=0.5)))
             p = await next_msg(a, "planned", timeout=90)
             assert p["dry"] is False and p["T"] == np.float64(p["Tmin"] / 0.5) or abs(p["T"] - 2 * p["Tmin"]) < 1e-6
