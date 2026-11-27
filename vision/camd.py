@@ -4,8 +4,8 @@ never be shown the "Allow" prompt. Start it once from Terminal.app on felix (Scr
 
     cd ~/tmp/sp2/board-wt && uv run --frozen python -m vision.camd        (click Allow; leave the window open)
 
-It runs at nice NICE and detects at most MAX_FPS frames a second (the others are grabbed and dropped): felix also runs legsd,
-which faults the G474 if it is stalled > 250 ms. A still of 1.5 s is 15 detected frames.
+It runs at nice NICE, one OpenCV thread, and detects at most MAX_FPS frames a second while recording (1 a second otherwise; the
+rest are grabbed and dropped): felix also runs legsd, which faults the G474 if it is stalled > 250 ms. A 1.5 s still is ~9 frames.
 
 Then from anywhere on the tailnet (oscar):
     curl -s 100.118.39.104:8751/status                       camera mode, fps, corners in the newest frame
@@ -43,7 +43,8 @@ OUT = Path(os.path.expanduser("~/tmp/sp2/board"))
 LEGSD = Path(os.path.expanduser("~/tmp/sp2/ctl/status.txt"))
 IMG_EVERY = 0.5  # s between saved images in mode=plate
 LENS_MIN = 20  # corners a lens-mode frame needs to be kept
-MAX_FPS = 10.0  # frames detected per second: one detection is ~37 ms of a core, and legsd faults if felix stalls it (>250 ms)
+MAX_FPS = 6.0  # frames detected per second while recording (1 when not): a detection is 37 ms of an M4 core and ~2× that on
+# felix under load, where legsd faults if it is stalled > 250 ms (2026-11-28: 10/s with OpenCV's threads held ~1 core)
 NICE = 10  # below legsd and the host
 
 
@@ -89,9 +90,9 @@ class Camd:
             with self.lock:
                 img, t, n = self.frame, self.t, self.n
             if img is None or n == seen or time.monotonic() < due:
-                time.sleep(0.005)
+                time.sleep(0.01)
                 continue
-            seen, due = n, time.monotonic() + self.period
+            seen, due = n, time.monotonic() + (self.period if self.rec else 1.0)
             legs = legs_status() if self.rec and self.rec["mode"] == "plate" else {}
             ids, px = detect(self.target, img, self.det)
             self.last = (ids, px)
@@ -195,6 +196,7 @@ def main() -> None:
     ap.add_argument("--cam-fps", type=float, default=30.0, help="the camera's own rate (each frame is decoded)")
     a = ap.parse_args()
     os.nice(NICE)
+    cv2.setNumThreads(1)  # no bursts across felix's cores next to legsd
     camd = Camd(open_camera(a.exposure_ms, a.cam_fps), Target(square=a.square, marker=0.75 * a.square), a.max_fps)
     print(f"camd: {camd.src.info['size']} {camd.src.info['fourcc']} {camd.src.info['fps']:g} fps; http://{a.bind}:{a.port}/status", flush=True)
     serve(camd, a.bind, a.port)
