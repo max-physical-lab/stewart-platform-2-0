@@ -109,13 +109,16 @@ def _run(traj: np.ndarray) -> dict:
     r = _http(LEGSD + "/api/start", {"mode": "traj", "traj": traj.round(5).tolist(), "dt": DT, "peak": PEAK, "gate": GATE})
     if not r.get("ok"):
         _halt(f"legsd refused the run: {r.get('msg')}")
-    t_end = time.monotonic() + len(traj) * DT + 15
+    t0 = time.monotonic()
+    t_end, began = t0 + len(traj) * DT + 15, False
     while time.monotonic() < t_end:
         st = legs()
         run = st.get("run") or {}
         if st.get("fault"):
             _halt(f"fault {st['fault']}")
-        if run.get("phase") in ("done", "aborted"):
+        began = began or run.get("phase") in ("arming", "running", "pausing", "paused")
+        # the status is a snapshot a tick old: the last run's "done" until this one shows (or 2 s: it ended between polls)
+        if run.get("phase") in ("done", "aborted") and (began or time.monotonic() - t0 > 2.0):
             return run
         time.sleep(0.2)
     _halt("the run did not finish in time")
@@ -138,6 +141,15 @@ def go(ik: CrankIK, scale: float, name: str) -> None:
     if not r.get("ok"):
         raise SystemExit(f"camd: {r['msg']}")
     print(f"camd: {r['msg']}", flush=True)
+    if st["state"] == "off":  # legsd runs only from on / stopped: Enable holds the legs where they stand
+        r = _http(LEGSD + "/api/enable", {})
+        t_end = time.monotonic() + 10
+        while legs()["state"] != "on":
+            if not r.get("ok") or time.monotonic() > t_end:
+                _http(CAMD + "/stop")
+                raise SystemExit(f"enable: {r.get('msg')}; state {legs()['state']}")
+            time.sleep(0.2)
+        print(f"enabled, holding at {np.round(legs()['theta'], 2).tolist()}", flush=True)
     log = {"name": name, "scale": scale, "poses": design(scale).tolist(), "theta": th.tolist(), "runs": []}
     try:
         i, tries = 0, 0
