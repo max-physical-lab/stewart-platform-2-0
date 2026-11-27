@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 
 from host import wire
-from ident.log import Health, Run
+from ident.log import Health, Recorder, Run
 
 
 def _run(health: Health) -> Run:
@@ -44,3 +44,22 @@ def test_a_file_from_before_the_frames_reads_as_absent_not_zeros(tmp_path):
         del d[k]
     np.savez_compressed(p, **d)
     assert not Run.load(p).health.present
+
+
+def test_a_recorders_run_carries_the_machines_health_and_its_camera_truth_apart(tmp_path):
+    class Fw:  # a machine with a G474: two HEALTH frames, one inside the run's ticks and one before it
+        has_firmware = True
+
+        @staticmethod
+        def health():
+            return [_frame(-1.0, 1), _frame(0.002, 2)]
+
+    rec = Recorder()
+    rec.machine = Fw()
+    z = np.zeros(6)
+    rec.tick = [(t, z, z, z, 0.0, z) for t in (0.0, 0.004)]
+    rec.frames = [(0.001, None, 0.5)]
+    run = rec.run()
+    assert run.health.present and run.health.t.tolist() == [0.002] and run.frame_truth_t.tolist() == [0.5]
+    run.save(tmp_path / "rec.npz")  # (the saved file is what the bench reads)
+    assert Run.load(tmp_path / "rec.npz").health.core["f5_clipped"].tolist() == [4]

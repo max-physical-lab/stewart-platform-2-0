@@ -145,4 +145,4 @@ class Recorder:
         t, sent, sp, st, th, rq = (np.array(c) for c in zip(*self.tick))
         health = Health.of([x for x in self.machine.health() if t[0] <= x[0] <= t[-1]]) if self.machine.has_firmware else Health.absent()
         return Run(t, sent, sp, st, th, rq, np.array([f[0] for f in self.frames]), [f[1] for f in self.frames],
-                   np.array([f[2] for f in self.frames]), health, meta=meta)
+                   health, frame_truth_t=np.array([f[2] for f in self.frames]), meta=meta)
