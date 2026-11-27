@@ -138,14 +138,21 @@ def lens_cal(rec: Path, target: Target, through_cover: bool = True, cam: Camera 
 
 
 def first_guess(cam0: Camera, ik: CrankIK, target: Target, st: Still, intr: Intrinsics) -> np.ndarray:
-    """The 16 parameters' start from one still: the board's turn and shift as the CAD camera sees it at pose 0 (the real
-    camera's own turn about its axis is not known: the first view showed the board ~30° round, and Gauss–Newton does not
-    walk that far; at one pose it is the same picture as a turned board, so it goes there and the tilts split it later),
-    then each leg's whole turns read through that (±2–6°, BH.CAD_TOL): Gauss–Newton only fixes what is left."""
+    """The 16 parameters' start from one still: the camera turned about the vertical by the turn the board shows at pose 0,
+    the board at its design place, then each leg's whole turns read through that (±2–6°, BH.CAD_TOL): Gauss–Newton only
+    fixes what is left. The camera's own turn about its axis is not known (felix, 2026-11-28: the board shows −120°), and
+    Gauss–Newton does not walk that far. The board takes none of it: it is located on the seats (vision/backing.py), and
+    the platform is 3-fold symmetric, so the camera and the board both turned 120° explain the views as well with the legs'
+    zeros moved round by two (plate1: the fit went there, board yaw 241°, from a start with the turn in the board)."""
     p = np.zeros(16)
     px = to_model(intr, st.px, cam0)
-    p[6:10] = initial_place(lens(cam0, target, intr.through_cover), nominal(target, cam0.plate_top, cam0.plate_t), np.zeros(6),
-                            st.ids, px)
+    cam1, base = lens(cam0, target, intr.through_cover), nominal(target, cam0.plate_top, cam0.plate_t)
+    yaw = initial_place(cam1, base, np.zeros(6), st.ids, px)[2]
+    fits = []
+    for s in (1.0, -1.0):  # the camera turned by ± the board's seen turn: the one that puts this still (pose 0) at yaw ≈ 0
+        cad = BoardCal(np.r_[0, 0, 0, 0, 0, s * yaw, 0, 0, 0, 0], np.zeros(10), 0.0, 0, target, intr.through_cover)
+        fits.append((abs(BH.plate_pose(cad, cam0, st.ids, px)[0][5]), s))  # both fit alike (the pose's yaw is free)
+    p[5] = min(fits)[1] * yaw
     cad = BoardCal(p[:10].copy(), np.zeros(10), 0.0, 0, target, intr.through_cover)
     pose0, _, _ = BH.plate_pose(cad, cam0, st.ids, px)
     p[10:] = [r.turns * BH.TURN for r in BH.legs(ik, pose0, st.q, tol=BH.CAD_TOL)]
@@ -157,8 +164,8 @@ def selfcal(cam0: Camera, ik: CrankIK, target: Target, sts: list[Still], intr: I
     cam1, base = lens(cam0, target, intr.through_cover), nominal(target, cam0.plate_top, cam0.plate_t)
     obs = [(s.q, s.ids, to_model(intr, s.px, cam0)) for s in sts]
     p = first_guess(cam0, ik, target, sts[0], intr)
-    L0 = placed(base, p[6:10])
-    guess = [pnp_pose(cam1, L0[ids], px) for _, ids, px in obs]  # each still's FK starts from what the camera sees
+    L0, c0 = placed(base, p[6:10]), moved(cam1, [*p[:6], 0.0])
+    guess = [pnp_pose(c0, L0[ids], px) for _, ids, px in obs]  # each still's FK starts from what the camera sees
     y = np.concatenate([px.ravel() for _, _, px in obs])
 
     def f(p):

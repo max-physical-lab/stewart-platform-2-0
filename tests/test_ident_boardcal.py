@@ -24,11 +24,11 @@ def _theta(i: int, q_deg: float) -> float:
     return 16 - q_deg if i % 2 == 0 else 16 + q_deg
 
 
-def _recording(rig, seed, n_poses=20, board_yaw=0.0):
+def _recording(rig, seed, n_poses=20, cam_turn=0.0):
     """(rows as camd writes them, hidden z rad, pinhole intrinsics): each pose held 1 s at 25 Hz, a frame mid-move between."""
     rng = np.random.default_rng(seed)
     cam0, ik, t = Camera(rig), CrankIK(rig), Target()
-    d = np.r_[rng.normal(0, 1.7, 3), rng.normal(0, 0.6, 3), rng.normal(0, 0.3, 2), board_yaw + rng.normal(0, 0.2), rng.normal(0, 0.003)]
+    d = np.r_[rng.normal(0, 1.7, 3), rng.normal(0, 0.6, 3) + [0, 0, cam_turn], rng.normal(0, 0.3, 2), rng.normal(0, 0.2), rng.normal(0, 0.003)]
     cam = moved(lens(cam0, t, True), [*d[:6], 0.0])
     L = placed(nominal(t, cam0.plate_top, cam0.plate_t), d[6:])
     ids = np.flatnonzero(~hidden(rig, L))
@@ -61,12 +61,12 @@ def test_selfcal_finds_the_zero_with_nothing_trusted(rig_json, tmp_path):
     assert np.all(np.degrees(np.sqrt(np.diag(cov)[10:])) < 0.05)
 
 
-def test_selfcal_starts_from_the_view_when_the_board_shows_turned_30_degrees(rig_json, tmp_path):
-    # felix's first frame: the board ~30° round in the image (the camera's own turn about its axis is not known)
-    rows, z, intr = _recording(rig_json, 1, board_yaw=-30.0)
-    sts = BC.stills(rows)
-    p, _, rms, _ = BC.selfcal(Camera(rig_json), CrankIK(rig_json), Target(), sts, intr)
-    assert np.abs(np.degrees(p[10:] - z)).max() < 0.1 and rms < 0.1
+def test_selfcal_takes_the_cameras_turn_not_a_3_fold_twin(rig_json):
+    # felix (plate1): the camera turned −120° about its axis. A start with the turn in the board went to the twin turned by
+    # 120° (board yaw 241°, the legs' zeros moved round by two): the start gives the camera the turn, the board none.
+    rows, z, intr = _recording(rig_json, 1, cam_turn=-120.0)
+    p, _, rms, _ = BC.selfcal(Camera(rig_json), CrankIK(rig_json), Target(), BC.stills(rows), intr)
+    assert np.abs(np.degrees(p[10:] - z)).max() < 0.1 and rms < 0.1 and abs(p[8]) < 1
 
 
 def test_the_zero_commands_carry_legsd_sign():
