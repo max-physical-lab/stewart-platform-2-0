@@ -38,7 +38,7 @@ the two triangles involved (h/cos(½ fold) from both at height h over the
 fold), DEPTH cuts down a branch and LEAVES leaves at most.
 The slack starts at the recorded deflection + tolerance on a curved face,
 the tolerance on a plane. A part past SLACK_MAX is tessellated at half the
-deflection, down to 4·FINE, and refused if still past it.
+deflection, down to 0.0025 mm (still coarser than the FINE samples), and refused if still past it.
 tests/test_deflection.py checks the covering with another tessellation's
 nodes and random points inside its triangles.
 
@@ -202,7 +202,9 @@ def collision_mesh(solid, tol: float = COLLIDE) -> tuple:
     fine = fine_mesh(solid)
     while True:
         V, F, S, R = face_slack(meshed(solid, tol), fine)
-        if not len(S) or S.max() <= SLACK_MAX or tol / 2 < 2 * FINE:  # the samples stay finer than the mesh
+        # the samples stay finer than the mesh: down to 0.0025 (cad/arm.step's housing: OCCT records 0.044 mm on its
+        # r 1 mm 45° chamfer cone at 0.005, 0.0315 at 0.0025, while the fine nodes bound it at 0.003; docs/pitfalls.md)
+        if not len(S) or S.max() <= SLACK_MAX or tol / 2 < FINE:
             return V, F, S, R, tol, fine
         tol /= 2
 
