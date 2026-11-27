@@ -140,3 +140,19 @@ def test_a_trim_that_brings_the_cranks_back_into_reach_is_not_dropped_while_noth
         dropped.append(h.trim_dropped)
     assert h.lost is None and h.trim is not None and h.trim == pytest.approx(h.cal)
     assert dropped[-1] == 0
+
+
+def test_enabling_never_moves_a_crank_by_the_trim(rig_json):
+    """A calibrated zero error larger than the trim's tolerance, the machine off and then enabled: every tick after the Enable sends the
+    angles the drives read. Dropping that trim once sent the held pose's angles untrimmed: each crank jumped by its whole trim (9° on
+    the real machine, all six at once: the closed chain torn apart)."""
+    h = Host(rig_json)
+    sign = np.array([-1.0, 1, -1, 1, -1, 1])
+    raw = sign * np.radians(45.0)  # reachable, well inside
+    h.cal = np.radians(np.array([-9.5, -8.2, 4.1, 8.5, -3.5, 7.6]))  # the size the real calibration had
+    for i in range(int(5 * h.rate)):  # off: the trim ramps to the calibration
+        h.tick((i + 1) / h.rate, Status(np.zeros(6), raw, state="off"))
+    assert h.trim == pytest.approx(h.cal)
+    for i in range(int(5 * h.rate), int(6 * h.rate)):  # enabled: the drives read the same angles and are told them
+        sent = h.tick((i + 1) / h.rate, Status(np.zeros(6), raw, state="on"))
+        assert np.abs(sent - raw).max() < np.radians(0.2)

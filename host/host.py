@@ -220,9 +220,21 @@ class Host:
         except ValueError:
             ok = False
         if not ok:
-            self.trim, self.trim_dropped = None, self.trim_dropped + 1
-            return self.q
+            self.trim, self.cal, self.trim_dropped = None, None, self.trim_dropped + 1  # (the calibrated zero too: it is no zero error, and
+            return self._rebase(sent)  # left, the ramp would take the machine to it again, by its whole size, at the ramp's speed)
         return sent
+
+    def _rebase(self, raw: np.ndarray) -> np.ndarray:
+        """The trim is off, so the host's frame is the machine's: what the drives are told is what they read. A hold is re-aimed at the pose
+        the angles read close on; sending the held pose's angles (in the trimmed frame) untrimmed instead moves every crank by its whole
+        trim (2026-11-27: at Enable, 9° on each leg at once, the rods torn apart)."""
+        self.q = raw.copy()
+        pose, why = self._solve(raw)
+        if why is None:
+            self.setpoint = pose
+            if isinstance(self.mode, Hold):
+                self.mode = Hold(pose)
+        return self.q
 
     def _retrim(self) -> None:
         """The trim toward the level estimate's (on top of the calibrated zero error `cal`) for a mode that opts in
