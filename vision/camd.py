@@ -10,6 +10,7 @@ rest are grabbed and dropped): felix also runs legsd, which faults the G474 if i
 Then from anywhere on the tailnet (oscar):
     curl -s 100.118.39.104:8751/status                       camera mode, fps, corners in the newest frame
     curl -s 100.118.39.104:8751/snap -o snap.jpg             the newest frame with the corners drawn (look before trusting)
+    curl -s 100.118.39.104:8751/frame                        the newest corners (ids, px, wall time): ident/skipwatch.py
     curl -s '100.118.39.104:8751/record?name=plate1&mode=plate&seconds=120'   start a recording (returns at once)
     curl -s 100.118.39.104:8751/stop                         end it early
 
@@ -74,7 +75,8 @@ class Camd:
         self.src, self.target, self.det, self.period = src, target, detector(target), 1.0 / max_fps
         self.lock, self.frame, self.t, self.n, self.t0 = threading.Lock(), None, 0.0, 0, time.monotonic()
         self.rec: dict | None = None
-        self.last: tuple = (np.zeros(0, int), np.zeros((0, 2)))
+        self.last: tuple = (np.zeros(0, int), np.zeros((0, 2)), 0.0)  # ids, px, the grab on the wall clock
+        self.watched = 0.0  # monotonic: /frame was asked for until then (frames are detected at max_fps, not 1/s)
         threading.Thread(target=self._grab, daemon=True, name="grab").start()
         threading.Thread(target=self._work, daemon=True, name="work").start()
 
@@ -92,10 +94,11 @@ class Camd:
             if img is None or n == seen or time.monotonic() < due:
                 time.sleep(0.01)
                 continue
-            seen, due = n, time.monotonic() + (self.period if self.rec else 1.0)
+            busy = self.rec or time.monotonic() < self.watched
+            seen, due = n, time.monotonic() + (self.period if busy else 1.0)
             legs = legs_status() if self.rec and self.rec["mode"] == "plate" else {}
             ids, px = detect(self.target, img, self.det)
-            self.last = (ids, px)
+            self.last = (ids, px, time.time() - (time.monotonic() - t))
             if self.rec:
                 self._log(img, t, legs, ids, px)
 
@@ -140,10 +143,16 @@ class Camd:
         return {"ok": True, "msg": f"{r['dir']}: {r['count']} frames"}
 
     def status(self) -> dict:
-        ids, _ = self.last
+        ids = self.last[0]
         return {"camera": self.src.info, "frames": self.n, "fps": round(self.n / max(time.monotonic() - self.t0, 1e-9), 1),
                 "corners": len(ids), "of": len(self.target.corners()), "legs": legs_status(),
                 "recording": None if not self.rec else {"name": self.rec["name"], "frames": self.rec["count"]}}
+
+    def newest(self) -> dict:
+        """The newest detection (ident/skipwatch.py): asking keeps detection at max_fps for 3 s."""
+        self.watched = time.monotonic() + 3.0
+        ids, px, wall = self.last
+        return {"wall": round(wall, 4), "ids": ids.tolist(), "px": np.round(px, 3).tolist()}
 
     def snap(self) -> bytes:
         with self.lock:
@@ -168,12 +177,14 @@ def serve(camd: Camd, bind: str, port: int) -> None:
             else:
                 if u.path == "/status":
                     res = camd.status()
+                elif u.path == "/frame":
+                    res = camd.newest()
                 elif u.path == "/record":
                     res = camd.record(q.get("name", ""), q.get("mode", "plate"), float(q.get("seconds", 120)))
                 elif u.path == "/stop":
                     res = camd.stop()
                 else:
-                    res = {"ok": False, "msg": "GET /status | /snap | /record?name=&mode=plate|lens&seconds= | /stop"}
+                    res = {"ok": False, "msg": "GET /status | /frame | /snap | /record?name=&mode=plate|lens&seconds= | /stop"}
                 body, ctype = json.dumps(res, indent=1).encode(), "application/json"
             self.send_response(200)
             self.send_header("Content-Type", ctype)
