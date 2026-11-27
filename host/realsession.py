@@ -62,7 +62,10 @@ def twin_of(ball: str):
 
     plant = Plant(ball, surveyed=False)  # (the contacts survey is for the simulated model's contacts: nothing here is simulated)
     safety = Safety(plant.signature)
-    lag(ball)
+    try:
+        lag(ball)
+    except RuntimeError as e:  # the simulated plant it is fitted on is not stamped for these assets (npm run space unfinished): moves do not need it; Balance asks for it and is refused with this reason
+        print(f"ball lag not fitted ({e}): Balance is unavailable until it is", flush=True)
     return plant, safety
 
 
