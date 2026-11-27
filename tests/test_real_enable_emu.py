@@ -8,6 +8,7 @@ from host import machsel
 from host.realsession import Session
 
 CAL = np.radians([-9.5, -8.2, 4.1, 8.5, -3.5, 7.6])
+SMALL = np.radians([-4.0, -3.0, 2.0, 3.5, -2.0, 3.0])
 
 
 def test_enable_with_a_large_calibrated_zero_sends_what_the_drives_read():
@@ -32,5 +33,31 @@ def test_enable_with_a_large_calibrated_zero_sends_what_the_drives_read():
         assert max(np.abs(q - r).max() for q, r in on) < np.radians(0.5)  # told what they read
         assert max(np.abs(on[i][0] - on[i - 1][0]).max() for i in range(1, len(on))) < np.radians(0.05)  # no tick moves a crank
         assert s.host.trim_dropped == 0
+    finally:
+        s.close()
+
+
+def test_enable_before_the_trim_ramp_has_finished_moves_no_crank():
+    """2026-11-27 on the real machine, 1 s after connect: the calibrated trim was still ramping (2.9°/s) when the drives came on, and the
+    ramp then carried on in what the cranks were sent: legs crept 2-6° after Enable. Nothing is driven while off: the trim is the calibration
+    at once (a frame, not a move), so what is sent at the first 'on' tick is what is sent at the last."""
+    s = Session.open(machsel.parse("emu"), scale=0.25, emu={"plant": "crude", "seed": 3}, prepare=False)
+    try:
+        sent = []
+        send = s.machine.send
+
+        def rec(q, t=None):
+            sent.append((np.array(q), s.machine.status().state))
+            return send(q, t)
+
+        s.machine.send = rec
+        with s.runner.lock:
+            s.host.cal = SMALL  # (a larger one is dropped by the judge at Enable: the creep needs a trim that still looks like the setpoint)
+        s.clock.sleep(0.4)  # (the ramp, 2.9°/s, needs 1.4 s for the largest leg)
+        s.power("enable")
+        s.clock.sleep(4.0)
+        on = [q for q, state in sent if state == "on"]
+        assert len(on) > 100 and s.runner.failed is None
+        assert max(np.abs(q - on[0]).max() for q in on) < np.radians(0.3)  # no crank crept
     finally:
         s.close()

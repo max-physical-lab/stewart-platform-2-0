@@ -247,6 +247,9 @@ class Host:
         may = getattr(self.mode, "may_trim", None)
         if may is None or may():
             want = self.cal if lv is None else lv.trim() if self.cal is None else self.cal + lv.trim()
+            if self.power != "on" or self.lost is not None:  # nothing is driven: the frame is taken at once. A ramp is for a machine that moves; one
+                self.trim = None if want is None else np.asarray(want, float).copy()  # left unfinished at Enable crept the cranks by what it had left
+                return  # (2026-11-27, real machine: 2-6° in 4 s)
             self.trim = ramp(self.trim, want, 1 / self.rate)
 
     def frame(self, f) -> None:
