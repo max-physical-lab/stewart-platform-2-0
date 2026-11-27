@@ -68,6 +68,9 @@ main() {
       else echo 'felix-run: felix main not fast-forwarded (dirty, off main, or no news)' >&2; fi" || :
     fetch="git fetch -q oscar $ref:refs/runs/$id/ref || git fetch -q origin $ref:refs/runs/$id/ref"
   else fetch="git fetch -q origin $ref:refs/runs/$id/ref"; fi
+  # Run worktrees a killed run left behind (its cleanup never ran): idle (no process names the path) and over a day old go first.
+  ssh_ "$target" "cd $repo && { for d in /tmp/sp2-run-*; do [ -d \"\$d\" ] && [ -n \"\$(find \"\$d\" -maxdepth 0 -mmin +1440)\" ] \
+    && ! pgrep -f \"\$d\" >/dev/null && { git worktree remove --force \"\$d\" 2>/dev/null || rm -rf \"\$d\"; }; done; git worktree prune; } 2>/dev/null || :"
   ssh_ "$target" "cd $repo && { git cat-file -e $ref 2>/dev/null && git update-ref refs/runs/$id/ref $ref \
     || $fetch; } \
     && git worktree add -q --detach $run $ref && ln -s ~/$repo/node_modules $run/node_modules" \
