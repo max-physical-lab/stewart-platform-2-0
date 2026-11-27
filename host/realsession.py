@@ -60,7 +60,7 @@ def twin_of(ball: str):
 
     from .safety import Safety  # noqa: PLC0415
 
-    plant = Plant(ball)
+    plant = Plant(ball, surveyed=False)  # (the contacts survey is for the simulated model's contacts: nothing here is simulated)
     safety = Safety(plant.signature)
     lag(ball)
     return plant, safety
