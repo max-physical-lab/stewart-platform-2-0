@@ -116,3 +116,27 @@ def test_a_calibrated_zero_error_is_the_trim_at_rest_and_the_levels_sits_on_it(r
     h.cal = None
     run(h, 4000, Hold(np.zeros(6)))
     assert h.trim is None
+
+
+def test_a_trim_that_brings_the_cranks_back_into_reach_is_not_dropped_while_nothing_is_driven(rig_json):
+    """Every crank straight up, past the toggle: no pose closes on the raw angles, the calibrated trim brings them inside. The trim's
+    ramp crossing the toggle once judged the sent angles against the setpoint (still pose 0) and dropped the trim: the angles jumped
+    back, the ramp began again, a sawtooth in every crank. Off, the angles are only held and reported: the trim stays."""
+    h = Host(rig_json)
+    sign = np.array([-1.0, 1, -1, 1, -1, 1])
+    guess, raw = np.zeros(6), None
+    for a in np.arange(60.0, 100.0, 0.5):  # by continuation from pose 0: the first angle no pose closes on (the toggle)
+        try:
+            guess = h.ik.forward(sign * np.radians(a), guess)
+        except ValueError:
+            raw = sign * np.radians(a)
+            break
+    assert raw is not None and h._solve(raw)[1] is not None
+    h.cal = -sign * np.radians(20.0)  # the zero error: the true angles are 20° inside
+    st = Status(np.zeros(6), raw, state="off")
+    dropped = []
+    for i in range(int(9 * h.rate)):  # 9 s: the ramp (RAMP rad/s) crosses well within it
+        h.tick((i + 1) / h.rate, st)
+        dropped.append(h.trim_dropped)
+    assert h.lost is None and h.trim is not None and h.trim == pytest.approx(h.cal)
+    assert dropped[-1] == 0

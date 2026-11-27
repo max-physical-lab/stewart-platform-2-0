@@ -46,7 +46,9 @@ from .machine import Status
 from .rate import RATE
 
 FAR_SEEDS = tuple(np.array([0, 0, z, 0, 0, 0.0]) for z in (40, 80, 120, 138))  # poses FK also starts from when pose 0 and the last pose fail
-FAR_EVERY = 200  # ticks between those (800 Hz: 4 a second; each failed Newton costs)
+FAR_EVERY = 200
+NEAR_STEP = 0.01  # rad: nearest_pose's angle grid
+NEAR_BACKOFF = 0.97  # how far inside the closing fraction it draws  # ticks between those (800 Hz: 4 a second; each failed Newton costs)
 
 BELIEFS = ("command", "lagged")
 AGE_MAX = 0.1  # s: a read is carried this far at its rate, no farther (Reading.at; the G474's FW_READ_FRESH)
@@ -123,6 +125,7 @@ class Host:
         self.lost: str | None = None  # why the encoders' crank angles have no pose (FK); None: they have one
         self.folded: list[int] | None = None  # the legs on their other branch: a pose, but not one to drive from
         self.resynced = 0
+        self._near: tuple[bytes, np.ndarray | None] | None = None  # nearest_pose's last answer
         self._unsolved = 0  # solves in a row that found no pose
         self.sync = ClockSync()  # the G474's clock (its reads' stamps) → the host's
         self.trim: np.ndarray | None = None  # the encoders' zero error as corrected (crank rad): reads + trim, sends − trim
@@ -161,6 +164,37 @@ class Host:
             self.q, self.setpoint = q, pose.copy()
         return self._keep(t)
 
+    def nearest_pose(self, q: np.ndarray) -> np.ndarray | None:
+        """The pose to draw for crank angles that close on none (past the toggle: every crank straight up). Drawing only: nothing is driven
+        from it, so it is a function of the angles to 0.6° alone (encoder noise must not move the picture: at the toggle the pose
+        changes without bound for a tiny angle) and of no earlier call: the angles are rounded, pulled toward pose 0 to just inside the
+        fraction that closes (bisected, 3% in: off the edge, where the pose still has a derivative), each solve a Newton from fixed seeds."""
+        q = np.round(np.asarray(q, float) / NEAR_STEP) * NEAR_STEP
+        key = q.tobytes()
+        if self._near is not None and self._near[0] == key:
+            return self._near[1]
+        pose = self._fk_fixed(q)
+        if pose is None:
+            lo, hi = 0.0, 1.0
+            for _ in range(20):
+                mid = (lo + hi) / 2
+                if self._fk_fixed(q * mid) is None:
+                    hi = mid
+                else:
+                    lo = mid
+            pose = self._fk_fixed(q * lo * NEAR_BACKOFF)
+        self._near = (key, pose)
+        return pose
+
+    def _fk_fixed(self, q: np.ndarray) -> np.ndarray | None:
+        """FK from pose 0 and the far seeds, Newton alone (the answer a function of q only); none: no pose closes."""
+        for guess in (ZERO, *FAR_SEEDS):
+            try:
+                return self.ik.forward(q, guess, chord=False)
+            except ValueError:
+                pass
+        return None
+
     def _reach(self, pose: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         """ik.reach(pose, self.q), a held pose solved once: with every leg closed the angles are the pose's alone
         (the last angles are only a stuck leg's fallback), so the last such solve answers the same bits again."""
@@ -178,8 +212,8 @@ class Host:
         if self.trim is None:
             return self.q
         sent = self.q - self.trim
-        if self.lost is not None:  # no pose yet (found far from the setpoint): the trim is not judged against a setpoint that is not where the machine is
-            return sent
+        if self.lost is not None or self.power != "on":  # no pose yet, or nothing driven (the angles are only held and reported): the trim is not judged
+            return sent  # against a setpoint that is not where the machine is (judged, it was dropped each time the ramp crossed the toggle: a sawtooth)
         try:  # the angles sent close on a pose near the setpoint (the trim is the zero error's, not a move)
             dev = np.abs(self.ik.forward(sent, self.setpoint) - self.setpoint)
             ok = dev[:3].max() <= SENT[0] and dev[3:].max() <= SENT[1]

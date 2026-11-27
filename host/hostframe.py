@@ -8,7 +8,9 @@ real one's (host/realframe.py) build their `host` block and the machine-wide par
 
 from __future__ import annotations
 
+import json
 import weakref
+from pathlib import Path
 
 import numpy as np
 
@@ -19,6 +21,10 @@ from .firmware import CLEAR_WAIT
 from .firmware import TICK as F5_TICK
 from .plan import RPM_MAX, TORQUE_SHARE
 from .scripts import SCRIPTS
+
+
+# the crank angle of pose 0 above the CAD's horizontal (cad/hardware.json): the pages' θ = restDeg − own-sense q (0° horizontal out, 90° up)
+REST_DEG = float(json.loads((Path(__file__).resolve().parent.parent / "cad" / "hardware.json").read_text())["crank_rest_deg"])
 
 
 class Aim:
@@ -95,4 +101,4 @@ def machine_hello(ratio, home, safety, balance: dict, scripts=None) -> dict:
     return {"rpmMax": RPM_MAX, "torqueShare": TORQUE_SHARE, "ratio": ratio,
             "scripts": {n: s.label for n, s in (SCRIPTS if scripts is None else scripts).items()},
             "f5Hz": round(1 / F5_TICK), "clearWait": CLEAR_WAIT,  # the page's words: the F5 timer; 0x3D to enabled again
-            "home": home, "space": safety.extent, "crank": safety.crank, "balance": balance}
+            "home": home, "space": safety.extent, "crank": safety.crank, "restDeg": REST_DEG, "balance": balance}

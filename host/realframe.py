@@ -59,15 +59,19 @@ def frame(live) -> dict:
         move = h.mode.state(h.t) if isinstance(h.mode, Go) else None
     d = hostframe.drawn(plant)
     tj = d.target(blk["setpoint"])
-    j = d.target(blk["pose"])
+    drawn = blk["pose"]
+    if blk["lost"] and blk["q"] is not None:  # no pose: draw the nearest one the encoders' angles close on, not the stale pose
+        near = h.nearest_pose(np.asarray(blk["q"], float))
+        drawn = near.tolist() if near is not None else drawn
+    j = d.target(drawn)
     if j is not None:
         live.joints = j  # an unsolvable pose (past the reach): the pages keep the last
     elif live.joints is None:
         live.joints = d.target([0, 0, 0, 0, 0, 0]) or []
     j = live.joints or []
     return {"type": "frame", "t": round(t, 4), "w": time.perf_counter(), "q": [x for leg in j for x in leg],
-            "base": {"pose": blk["pose"]}, "mode": mode, "paused": False, "k": 1.0, "rt": 1.0, "driver": live.driver(),
-            "host": {"t": t, "mode": mode, **blk, "joints": j, "target": blk["setpoint"], "targetJoints": tj,
+            "base": {"pose": drawn}, "mode": mode, "paused": False, "k": 1.0, "rt": 1.0, "driver": live.driver(),
+            "host": {"t": t, "mode": mode, **blk, "joints": j, "drawn": drawn, "target": blk["setpoint"], "targetJoints": tj,
                      **hostframe.no_mode(script=script, move=move), "link": _finite(link), "tick": run.jitter(), "failed": failed}}
 
 

@@ -205,7 +205,7 @@ function build(app, link, first) {
       now.alert(''); // a stopped session's alarm ends with the new one
       script.configure(m.scripts);
       pose.home(m.home, m.space);
-      timeline.home(m.home); timeline.limits(m.crank ?? null);
+      timeline.home(m.home); timeline.limits(m.crank ?? null, m.restDeg ?? 0);
       catcher.hello(m);
       autos.hello(m);
       disturbs.hello(m);
@@ -246,7 +246,7 @@ function build(app, link, first) {
       catcher.frame(f);
       autos.frame(f);
       disturbs.frame(f);
-      const drawn = f.sim ? f.base.pose : host.pose;
+      const drawn = f.sim ? f.base.pose : host.drawn ?? host.pose; // the real host's `drawn`: the pose its joints are drawn at (the measured one, else the nearest the encoders close on)
       const joints = f.sim ? byLeg(f.q, app.rig.legs.length) : host.joints; // the host's: drawn as they are, no IK here (host/report.py)
       if (joints && (!shown || drawn.some((x, k) => Math.abs(x - shown.pose[k]) > 1e-6)
         || joints.some((q, i) => q.some((x, k) => x !== shown.joints[i][k])))) {

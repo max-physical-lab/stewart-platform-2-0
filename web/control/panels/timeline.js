@@ -16,7 +16,7 @@ const AXES = ['x', 'y', 'z', 'roll', 'pitch', 'yaw'];
 const SHORT = ['x', 'y', 'z', 'rol', 'pit', 'yaw'];
 const DEG = 180 / Math.PI;
 const H = { s: 0, h: 190, m: 190, l: 250 }; // px: the charts' height per size
-const NOTE = { pose: 'from home · mm, °', cranks: '° · odd legs mirrored · shaded: past the limits' };
+const NOTE = { pose: 'from home · mm, °', cranks: 'θ ° · 0 out, 90 up · shaded: past the limits' };
 const chart = () => { const c = el('canvas'); return { canvas: c, box: el('div', { class: 'chart' }, c) }; };
 const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
@@ -24,11 +24,11 @@ const put = (node, text) => { if (node.textContent !== text) node.textContent = 
 // per leg | null: no bands, an automatic scale), so they are the session's, not a file fetched at boot.
 export function timelinePanel(desk, feed) {
   let home = [0, 0, 0, 0, 0, 0], view = 'pose';
-  let sense = { sign: [1, 1, 1, 1, 1, 1] };
+  let sense = { sign: [1, 1, 1, 1, 1, 1] }, rest = 0; // rest: hello's restDeg; the cranks are shown as θ = rest − own (0° out, 90° up)
   /** @type {{ range: number[] | { sym: number }, ticks: number[] | undefined, bands: number[][] }} */
   const cs = { range: { sym: 30 }, ticks: undefined, bands: [] }; // the crank chart's axis, from the limits
   const rel = (p, k) => (p ? p[k] - home[k] : null);
-  const own = (q, i) => (q ? sense.sign[i] * q[i] * DEG : null);
+  const own = (q, i) => (q ? rest - sense.sign[i] * q[i] * DEG : null);
   const series = (ks, get, color) => ks.flatMap((k) => [
     { get: (b) => get(b, k, 'target'), color: color(k), dash: true },
     { get: (b) => get(b, k, 'actual'), color: color(k), label: (b) => `${SHORT[k]} ${num(get(b, k, 'actual'), 1)}` }]);
@@ -82,12 +82,14 @@ export function timelinePanel(desk, feed) {
 
   return {
     home: (h) => { home = [...h]; },
-    limits(limits) {
+    limits(limits, restDeg = 0) {
+      rest = restDeg;
       sense = limits ? crankSense(limits) : { sign: [1, 1, 1, 1, 1, 1] };
-      const pad = limits ? 0.12 * (sense.hi - sense.lo) : 0;
-      cs.range = limits ? [sense.lo - pad, sense.hi + pad] : { sym: 30 };
-      cs.ticks = limits ? [sense.lo, 0, sense.hi] : undefined;
-      cs.bands = limits ? [[sense.lo - pad, sense.lo], [sense.hi, sense.hi + pad]] : [];
+      const lo = limits ? rest - sense.hi : 0, hi = limits ? rest - sense.lo : 0; // θ = rest − own: the limits swap
+      const pad = limits ? 0.12 * (hi - lo) : 0;
+      cs.range = limits ? [lo - pad, hi + pad] : { sym: 30 };
+      cs.ticks = limits ? [lo, 0, 90, hi].filter((t) => t >= lo && t <= hi) : undefined;
+      cs.bands = limits ? [[lo - pad, lo], [hi, hi + pad]] : [];
       feed.redraw();
     },
     // every frame: the S size's values and the collapsed title's lag
