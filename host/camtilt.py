@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import numpy as np
 
-G_MM = 9810.0
+from .units import G_MM
 N_MIN = 15  # frames before the first fit
 EVERY = 4  # frames between refits
 CHI2 = 11.6  # χ²₂'s 99.7 % (3σ)

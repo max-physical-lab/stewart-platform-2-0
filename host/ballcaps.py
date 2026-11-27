@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import math
 
-G = 9.81  # m/s²
+from .units import G_M as G  # m/s² (the name tests/test_host_primitive.py imports)
 WIND = 0.3  # of the plate's holding limit: below the wind ladder's 0.36 (golf, default control)
 KICK = 0.5  # m/s: a tap's speed at its cap (the kick ladder's limit: 0.673)
 

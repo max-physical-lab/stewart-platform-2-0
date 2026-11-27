@@ -25,6 +25,7 @@ import numpy as np
 
 from .handoff import HAND_HOP
 from .flight import Flight
+from .units import G_MM
 
 KEEP = 0.12  # s of observations kept to put late ones in order (the under-plate camera is 20 ms late)
 EVERY = 0.004  # s: views come 2.8 ms apart (3 cameras at 120 fps), 1.4 ms (240 fps); a plan costs ~1–10 ms
@@ -86,7 +87,7 @@ class CatchTold(ExtFeed):
         f = self.flight
         if f.x is not None:
             zs, vs = self._surface(f.t)
-            self.low = f.x[2] - self.r - zs + (f.x[5] - vs) ** 2 / (2 * 9810.0) < HAND_HOP
+            self.low = f.x[2] - self.r - zs + (f.x[5] - vs) ** 2 / (2 * G_MM) < HAND_HOP
         self._plan(now)
 
     def expect(self, p, v, t: float, sigma_p: float = TOLD_P, sigma_v: float = TOLD_V, hold: bool = False) -> dict:

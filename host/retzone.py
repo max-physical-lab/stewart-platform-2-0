@@ -17,6 +17,8 @@ from typing import Any
 
 import numpy as np
 
+from .units import G_MM
+
 RINGS = (150.0, 200.0, 100.0, 250.0, 50.0, 300.0)  # mm off the target (for a 300 mm zone; scaled to others)
 ANGLES = 8
 FIRST = 3  # directions tried on every middle ring first
@@ -29,7 +31,7 @@ MAX = 48  # a flight's
 def natural(p, v, top_z: float, r: float, e: float) -> np.ndarray:
     """Where the ball (p mm, v mm/s; no drag) lands back at the plate top's height after bouncing off the plate
     waiting level at it (restitution e, no friction): the landing that needs no strike (xy, world mm)."""
-    g = 9810.0
+    g = G_MM
     z0, vz = float(p[2]) - top_z - r, float(v[2])
     t_c = (vz + np.sqrt(max(vz * vz + 2 * g * max(z0, 0.0), 0.0))) / g
     vzc = abs(vz - g * t_c)

@@ -42,6 +42,7 @@ from . import wallearn
 from .rallybits import share as _share, trim as _trim
 from .rallylearn import RallyLearn
 from .wallflight import WallFlight
+from .units import G_MM
 
 
 @dataclass(frozen=True)
@@ -272,7 +273,7 @@ class Rally(RallyLearn, Return):
         vz, dz = float(est["vel"][2]), float(est["pos"][2] - self.target[2] - 80.0)
         if vz >= 0.0 or self._before_wall(est):
             return np.inf
-        g = 9810.0
+        g = G_MM
         return float((vz + np.sqrt(vz * vz + 2 * g * max(dz, 0.0))) / g)
 
     def _before_wall(self, est) -> bool:

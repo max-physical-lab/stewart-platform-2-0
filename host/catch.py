@@ -53,6 +53,7 @@ from .handoff import HAND_HOP
 from .extfeed import CatchTold
 from .flight import Flight, FlightSpec, PlanSurface
 from .modes import Balance
+from .units import G_MM
 
 
 HISTORY = 100  # catches whose plan is kept
@@ -221,7 +222,7 @@ class Catch(CatchTold):
         if self.flight.x is not None:
             zs, vs = self._surface(self.flight.t)
             x = self.flight.x
-            self.low = x[2] - self.r - zs + (x[5] - vs) ** 2 / (2 * 9810.0) < HAND_HOP
+            self.low = x[2] - self.r - zs + (x[5] - vs) ** 2 / (2 * G_MM) < HAND_HOP
         self._plan(max(f.ready, host.t))
 
     def _plan(self, now: float) -> None:
@@ -235,7 +236,7 @@ class Catch(CatchTold):
         zb, vz = est["pos"][2] - self.r - self.z_off, est["vel"][2]
         assert self.path is not None  # (a frame comes after the first pose)
         z, vp, _ = (self.path.at(now, d) for d in range(3))
-        if self._resting(now) and zb - z + max(vz - vp, 0.0) ** 2 / (2 * 9810.0) < SETTLED_HOP:
+        if self._resting(now) and zb - z + max(vz - vp, 0.0) ** 2 / (2 * G_MM) < SETTLED_HOP:
             return  # a hop too small to plan (catching/oracle.py SETTLED_HOP): the plate waits it out
         # (one below HAND_HOP is still planned while there is time: not planning them landed balls at up to
         # 780 mm/s instead of 440, hops 10 mm instead of 6.6 (gates sample))
