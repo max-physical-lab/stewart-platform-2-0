@@ -4,6 +4,9 @@ never be shown the "Allow" prompt. Start it once from Terminal.app on felix (Scr
 
     cd ~/tmp/sp2/board-wt && uv run --frozen python -m vision.camd        (click Allow; leave the window open)
 
+It runs at nice NICE and detects at most MAX_FPS frames a second (the others are grabbed and dropped): felix also runs legsd,
+which faults the G474 if it is stalled > 250 ms. A still of 1.5 s is 15 detected frames.
+
 Then from anywhere on the tailnet (oscar):
     curl -s 100.118.39.104:8750/status                       camera mode, fps, corners in the newest frame
     curl -s 100.118.39.104:8750/snap -o snap.jpg             the newest frame with the corners drawn (look before trusting)
@@ -40,6 +43,8 @@ OUT = Path(os.path.expanduser("~/tmp/sp2/board"))
 LEGSD = Path(os.path.expanduser("~/tmp/sp2/ctl/status.txt"))
 IMG_EVERY = 0.5  # s between saved images in mode=plate
 LENS_MIN = 20  # corners a lens-mode frame needs to be kept
+MAX_FPS = 10.0  # frames detected per second: one detection is ~37 ms of a core, and legsd faults if felix stalls it (>250 ms)
+NICE = 10  # below legsd and the host
 
 
 def legs_status(path: Path = LEGSD) -> dict:
@@ -63,8 +68,8 @@ def open_camera(exposure_ms: float | None) -> UsbSource:
 
 
 class Camd:
-    def __init__(self, src: UsbSource, target: Target):
-        self.src, self.target, self.det = src, target, detector(target)
+    def __init__(self, src: UsbSource, target: Target, max_fps: float = MAX_FPS):
+        self.src, self.target, self.det, self.period = src, target, detector(target), 1.0 / max_fps
         self.lock, self.frame, self.t, self.n, self.t0 = threading.Lock(), None, 0.0, 0, time.monotonic()
         self.rec: dict | None = None
         self.last: tuple = (np.zeros(0, int), np.zeros((0, 2)))
@@ -78,14 +83,14 @@ class Camd:
                 self.frame, self.t, self.n = img, g.t_recv, self.n + 1
 
     def _work(self) -> None:
-        seen = -1
+        seen, due = -1, 0.0
         while True:
             with self.lock:
                 img, t, n = self.frame, self.t, self.n
-            if img is None or n == seen:
-                time.sleep(0.002)
+            if img is None or n == seen or time.monotonic() < due:
+                time.sleep(0.005)
                 continue
-            seen = n
+            seen, due = n, time.monotonic() + self.period
             legs = legs_status() if self.rec and self.rec["mode"] == "plate" else {}
             ids, px = detect(self.target, img, self.det)
             self.last = (ids, px)
@@ -184,8 +189,10 @@ def main() -> None:
     ap.add_argument("--port", type=int, default=PORT)
     ap.add_argument("--exposure-ms", type=float, default=None, help="manual exposure (still frames tolerate auto)")
     ap.add_argument("--square", type=float, default=Target.square, help="the print's measured square, mm")
+    ap.add_argument("--max-fps", type=float, default=MAX_FPS, help="frames detected per second (the rest are dropped)")
     a = ap.parse_args()
-    camd = Camd(open_camera(a.exposure_ms), Target(square=a.square, marker=0.75 * a.square))
+    os.nice(NICE)
+    camd = Camd(open_camera(a.exposure_ms), Target(square=a.square, marker=0.75 * a.square), a.max_fps)
     print(f"camd: {camd.src.info['size']} {camd.src.info['fourcc']} {camd.src.info['fps']:g} fps; http://{a.bind}:{a.port}/status", flush=True)
     serve(camd, a.bind, a.port)
 
