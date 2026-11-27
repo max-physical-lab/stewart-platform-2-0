@@ -9,6 +9,7 @@ designed one (twin/plate.py) and also written to cad/out/moving_plate.step
 for import into Shapr3D, with its 1:1 cutting drawing moving_plate.pdf
 (twin/drawing.py); its crank extension "e" (mm, needs the gearbox)
 moves every crank chain out along its motor axis (twin/extension.py); with
+cad/hardware.json its "crank_len" lengthens the crank to the built hardware (twin/crank.py); with
 cad/crank_hub.step present that extension is the redesigned hub's
 (twin/hub.py), measured and checked against "e". With cad/full_gearbox.step present, every leg gets
 the detailed belt gearbox (twin/drive.py) and rig.json its spec. Every
@@ -33,7 +34,7 @@ from build123d import export_step
 
 from source import provenance
 
-from . import bearings, gearbox
+from . import bearings, crank, gearbox
 from .catalog import build_catalog
 from .deflection import colliding, write_collision
 from .drawing import PLATE_STEP, drawing, pdf, profile
@@ -53,6 +54,7 @@ PLATE_DESIGN = ROOT / "cad" / "plate_design.json"
 PLATE_PDF = PLATE_STEP.with_suffix(".pdf")
 GEARBOX_STEP = ROOT / "cad" / "full_gearbox.step"
 CRANK_HUB_STEP = ROOT / "cad" / "crank_hub.step"
+HARDWARE = ROOT / "cad" / "hardware.json"
 
 
 def _plain(x):
@@ -120,6 +122,11 @@ def assemble(step: Path = DEFAULT_STEP) -> tuple:
         if gear is None:
             raise ValueError("a crank extension needs the gearbox (cad/full_gearbox.step)")
         parts = extend(parts, catalog, e, gear["output_hub_r"], hub)
+    crank_len, crank_rest = crank.load(HARDWARE)
+    if crank_len is not None:
+        parts = crank.lengthen(parts, catalog, crank_len)
+    if crank_rest:
+        parts = crank.raise_rest(parts, catalog, crank_rest)
     parts = bearings.install(parts, catalog)  # before the rig: bodies collect them by name
     return parts, catalog, design, pairs, gear, e, hub
 
@@ -172,7 +179,7 @@ def main(argv: list[str]) -> None:
     (ASSETS / "inventory.json").unlink(missing_ok=True)  # superseded by catalog.json
     print(f"collision meshes: {coll['triangles']} triangles, {coll['zero']:.0%} slack-free, slack ≤ {coll['max']:.4f} mm, "
           f"certificates within {coll['eps']:.4f} mm")
-    inputs = [step, *ACCESSORIES.values(), PLATE_DESIGN, GEARBOX_STEP, CRANK_HUB_STEP, bearings.STEP, MATERIALS]
+    inputs = [step, *ACCESSORIES.values(), PLATE_DESIGN, GEARBOX_STEP, CRANK_HUB_STEP, HARDWARE, bearings.STEP, MATERIALS]
     provenance.record("build", "twin.build", "npm run build", ["twin/build.py"], inputs)  # balance/plant.py checks it
     print(f"{len(parts)} solids -> {ASSETS}, {time.time() - t0:.1f}s")
 
