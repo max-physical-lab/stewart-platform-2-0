@@ -70,3 +70,18 @@ def test_off_nothing_is_judged():
     r._tick(0.0)
     r._tick(0.0)
     assert len(m.sent) == 2
+
+
+def test_a_non_finite_angle_is_told_to_nothing_in_any_state_it_would_pass_every_comparison():
+    for state in ("on", "off"):
+        for bad in (np.nan, np.inf):
+            m = Machine(state=state)
+            q = np.zeros(6)
+            q[2] = bad
+            r = runner(m, q)
+            try:
+                r._tick(0.0)
+                raise AssertionError("not refused")
+            except RuntimeError as e:
+                assert "finite" in str(e)
+            assert not m.sent

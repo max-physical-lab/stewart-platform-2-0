@@ -88,6 +88,8 @@ class RealRunner:
             self.skipped += 1
             return
         q = self.host.tick(t, st)
+        if not np.isfinite(np.asarray(q, float)).all():  # (NaN compares false against every limit: it would pass the jump guard below, in any state)
+            raise RuntimeError("the host's angles are not finite: told to nothing")
         if st.state == "on":  # the drives follow: a jump is told to nothing (2026-11-27: Enable, each crank 9° at once, the rods torn apart)
             ref, what = (self._sent, "the last tick's") if self._sent is not None else (st.q, "the drives' read")
             gap = np.abs(np.asarray(q, float) - ref).max()
