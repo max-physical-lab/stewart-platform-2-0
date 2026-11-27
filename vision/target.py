@@ -97,7 +97,7 @@ def sheet(target: Target, dpi: int = 300, margin_mm: float = 10.0) -> np.ndarray
     out = np.full((h + 2 * m, w + 2 * m), 255, np.uint8)
     out[m:m + h, m:m + w] = img
     cv2.putText(out, f"face down, this edge -Y | square {target.square} mm | {target.squares[0]}x{target.squares[1]}",
-                (m, max(m // 2, 12)), cv2.FONT_HERSHEY_SIMPLEX, ppm * 0.6, 0, max(1, int(ppm / 4)), cv2.LINE_AA)
+                (m, int(m * 0.7)), cv2.FONT_HERSHEY_SIMPLEX, ppm * 0.12, 0, max(1, int(ppm / 8)), cv2.LINE_AA)  # ~3 mm tall
     return out
 
 
