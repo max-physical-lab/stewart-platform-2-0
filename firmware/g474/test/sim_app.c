@@ -53,6 +53,7 @@ typedef struct {
     char console[4096];
     size_t console_n;
     bool busy;
+    int last_seq; /* STATUS seq of the report whose write was last accepted: a droppable write in the same report is refused (hal_usb_write: the STATUS just queued is in flight) */
     uint32_t lost, up_lost;
     int depth, fifo[2], refused;  /* the port's TX FIFO (0: no limit, none reported done: the Python mirror's world): frames queued, not yet on the wire, by bus */
 } sa;
@@ -70,9 +71,10 @@ static bool can_tx(void *ctx, int bus, const fw_frame *fr) {
 
 static bool usb_write(void *ctx, const uint8_t *p, size_t n, bool droppable) {
     sa *s = ctx;
-    if ((droppable && s->busy) || s->up_n + n > SA_UP) { s->up_lost += !droppable; return false; }
+    if ((droppable && (s->busy || s->last_seq == s->app.seq)) || s->up_n + n > SA_UP) { s->up_lost += !droppable; return false; }
     memcpy(s->up + s->up_n, p, n);
     s->up_n += n;
+    s->last_seq = s->app.seq;
     return true;
 }
 
@@ -85,6 +87,7 @@ static void console(void *ctx, const char *line) {
 /* cfg: ratio, rpm, acc, read_hz, pattern, tim_period, tim_phase, isr_margin, hardened, fw_id, fifo depth (0: unbounded) */
 sa *sa_new(const double *c, double now, int reset) {
     sa *s = calloc(1, sizeof *s);
+    s->last_seq = -1;
     s->ring = calloc(SA_RING, sizeof(sa_out));
     s->up = malloc(SA_UP);
     fw_cfg_t cfg;
