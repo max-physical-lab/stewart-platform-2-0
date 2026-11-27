@@ -170,7 +170,7 @@ class Session:
 
     def release_retry(self, tries: int = 6, wait: float = 0.2, force: bool = True) -> bool:
         """Hold at the setpoint, then release: a release is refused (ValueError) for ~0.1 s while a leg's last read is old, so it is asked
-        again `wait` link s apart, `tries` times (the last refusal is raised). True once the drives are off or faulted (10 s)."""
+        again `wait` link s apart, `tries` times (the last refusal is raised). `release: not while off` is success. True once they are off or faulted (10 s)."""
         with self.runner.lock:
             self.host.mode = Hold(self.host.setpoint)
         self.mode = "hold"
@@ -178,7 +178,9 @@ class Session:
             try:
                 self.power("release", force=force)
                 break
-            except ValueError:
+            except ValueError as e:
+                if "not while off" in str(e):  # (the G474's word for: nothing to release)
+                    break
                 if n == tries:
                     raise
                 self.clock.sleep(wait)

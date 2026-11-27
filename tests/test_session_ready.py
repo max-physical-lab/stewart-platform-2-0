@@ -139,3 +139,19 @@ def test_release_retry_gives_up_after_tries(cold, refusing):
     with pytest.raises(ValueError, match="refused"):
         cold.release_retry(tries=3, wait=0.2)
     assert r.calls == ["release"] * 3
+
+
+def test_release_retry_treats_not_while_off_as_done(cold, refusing):
+    r = refusing(refusals=0)
+    real = r.m.power
+
+    def off_refuses(action, *a):
+        if action == "release":
+            raise ValueError("release: not while off")
+        return real(action, *a)
+
+    r.m = type("M", (), {"power": staticmethod(off_refuses)})()
+    r.left = 0
+    r.power = lambda action, *a: off_refuses(action, *a)
+    cold.machine.power = r.power
+    assert cold.release_retry(tries=6, wait=0.2) is True  # no retries, no raise
