@@ -1,4 +1,4 @@
-/* The bridge's hardware side (bridge_hw.c) for its protocol side (bridge.c). Everything runs in the main loop but
+/* The bridge's hardware side (bridge_hw.c board, bridge_can.c CAN, bridge_probe.c bench probes) for its protocol side (bridge.c). Everything runs in the main loop but
  * hal_core_usb_rx (the USB interrupt). */
 #ifndef BRIDGE_H
 #define BRIDGE_H
@@ -14,6 +14,7 @@ typedef struct {
 
 uint64_t now_us(void); /* TIM2 at 1 MHz, extended to 64 bits */
 void hw_init(void);    /* clocks, TIM2, the LED, the three FDCANs, USB */
+void can_init(void);   /* bridge_can.c: the pins and the three FDCANs (hw_init calls it) */
 void led_toggle(void);
 
 int usb_getc(void); /* the next byte from the PC, or -1 */
@@ -36,7 +37,7 @@ void can_status(void); /* the S lines */
 void can_recover(void); /* bus-off: leave INIT */
 void imu_init(void);    /* imu.c: I2C3 + the MPU-9255 */
 void imu_poll(void);    /* once per main-loop pass: a sample every 10 ms (M line) */
-void pin_scan(void);    /* 'g': which unused pins change or read low (bridge_hw.c) */
+void pin_scan(void);    /* 'g': which unused pins change or read low (bridge_probe.c) */
 void fan_pwm(int pm);         /* 'f <per-mille>': 25 kHz PWM on PC7 into the LR7843 gate = the share of time the fan is powered, 0-1000 */
 void imu_scan(void);          /* 'i': which I2C addresses answer on the IMU bus */
 void pin_pullup_search(void); /* 'p': unused pins that read high with our pull-down (a pull-up on the far side) */
