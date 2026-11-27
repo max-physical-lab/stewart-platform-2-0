@@ -17,12 +17,14 @@ import argparse
 import json
 import os
 import queue
+import signal
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from host import machsel
+from host.realconsole import Terminated, terminating
 from host.realsession import Session
 
 from . import ops
@@ -65,6 +67,8 @@ class Daemon:
                 eng.clock.sleep(max(0.0, 1 / self.hz - (eng.clock.now() - t0)))
         except ops.Quit:
             pass
+        except Terminated as e:  # SIGTERM / SIGHUP (main() installs the handlers): the same stop as an exception
+            eng.shutdown(f"terminated by {e}")
         except BaseException as e:
             eng.shutdown(f"exception {type(e).__name__}: {e}")
         finally:
@@ -176,11 +180,21 @@ def main(argv=None) -> None:
         ap.error("--machine sim has no link: emu or real:<device>")
     runs, ctl = os.path.expanduser(args.runs), os.path.expanduser(args.ctl)
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    session = open_session(spec, args.scale, runs, stamp)
+    old = terminating()  # SIGTERM / SIGHUP raise Terminated: serve() stops the machine, then the session closes here
+    session = None
     try:
+        session = open_session(spec, args.scale, runs, stamp)
         Daemon(Engine(session, runs, f"link-{stamp}.jsonl", str(spec)), ctl, args.bind, args.port).serve()
+    except Terminated as e:  # before the loop (the link was coming up) or in the close
+        print(f"terminated by {e}", flush=True)
     finally:
-        session.close()
+        if session is not None:
+            try:
+                session.close()
+            except Terminated:  # a second signal inside close() is ignored by the handler: the retry runs clean
+                session.close()
+        for sig, handler in old.items():
+            signal.signal(sig, handler)
 
 
 if __name__ == "__main__":
