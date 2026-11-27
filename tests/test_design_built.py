@@ -47,7 +47,8 @@ def test_the_built_rig_realizes_the_design_parameters(scene):
     d = current_design(scene.rig)
     assert abs(d["r"] - DESIGN["r"]) < 1e-6, d["r"]
     assert abs(d["beta"] - DESIGN["beta"]) < 1e-6, d["beta"]
-    assert d["e"] == DESIGN["e"], "crank extension"
+    # with the built hub (cad/arm.step) the extension is the hub's at its seat, not the study's e
+    assert d["e"] == (scene.rig["crank_extension"] if scene.rig.get("crank_hub") else DESIGN["e"]), "crank extension"
     assert all(g["check"]["hole_fit_mm"] < 1e-3 for g in scene.rig["legs"])
     assert d["radius"] == DESIGN["radius"], "built plate radius"  # a stock size: at least the mounts + rim
     assert DESIGN["radius"] >= plate_for(scene, scene.rig)[1] - 1e-9

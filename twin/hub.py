@@ -1,9 +1,8 @@
-"""Redesigned crank hub (cad/crank_hub.step): the crank extension e built
-into the part instead of a printed spacer under it. The file is the user's
-Shapr3D export of one leg's hub (body `主體 125 (n)`) in assembly
-coordinates. Its gearbox-side face sits where the CAD hub's does; the arm
-bore (the crank shaft's seat) and everything beyond it sit e mm further out
-along the motor axis A.
+"""The built crank hub (the crank holder; cad/arm.step, twin/arm.py) in place of the CAD's. The file is the user's
+Shapr3D export of one leg's hub in assembly coordinates. It is bolted flush on the output pulley: its gearbox-side
+face on the CAD hub's (twin/extension.py seat_hub seats it there first; the export's place along A is reported, not
+used); the arm bore (the crank shaft's seat) lands e mm along the motor axis A from the CAD's, which the rest of the
+crank chain follows.
 
 Every leg gets a copy by the rotation taking the exported instance's CAD hub
 onto that leg's CAD hub: six identical printed parts. The CAD hub is
@@ -17,23 +16,14 @@ along A of the bore coaxial with that leg's CAD crank shaft.
 from __future__ import annotations
 
 from dataclasses import replace
-from pathlib import Path
-
 import numpy as np
 from build123d import GeomType
 
 from .features import cylinder_axes
 from .gearbox import _moved, register
-from .step_parts import Part, load_parts
+from .step_parts import Part
 
 FIT_MM = 1e-3  # bore axis miss, gearbox-face offset (mm)
-
-
-def load(step: Path) -> Part:
-    parts = load_parts(step)
-    if len(parts) != 1:
-        raise ValueError(f"{step}: {len(parts)} solids, want the hub alone")
-    return replace(parts[0], path=(step.name, *parts[0].path[1:]))  # its root label is the Shapr3D document's
 
 
 def _span(solid, a_pt, a_dir) -> tuple[float, float]:
@@ -109,16 +99,28 @@ def _pattern(old, new, a_dir, leg: int) -> None:
                              f"(nearest axis {near:.4f} mm): not on the gearbox's bolt pattern")
 
 
-def install(parts: list[Part], catalog: dict, hub: Part) -> tuple[list[Part], list[float]]:
-    """Parts with every leg's CAD hub replaced by a copy of `hub` (same part
-    id, so the catalog keeps its name; CAD path and body are the hub
-    file's), and each copy's measured e (mm)."""
+def _cad_hubs(parts: list[Part], catalog: dict, hub: Part):
+    """(the CAD hubs, the motor axes A, the leg whose CAD hub the file's sits on)."""
     names = {pid: entry["name"] for pid, entry in catalog["parts"].items()}
-    by = {names[p.id]: p for p in parts}
+    by = {names[p.id]: p for p in parts if p.id in names}
     axes = [tuple(np.asarray(v, float) for v in g["A"]) for g in catalog["legs"]]
     cad = [by[f"legs/leg_{i}/crank/hub"] for i in range(len(axes))]
     c = hub.solid.center()
-    k = min(range(len(cad)), key=lambda i: (cad[i].solid.center() - c).length)
+    return cad, axes, min(range(len(cad)), key=lambda i: (cad[i].solid.center() - c).length)
+
+
+def seat_of(parts: list[Part], catalog: dict, hub: Part) -> tuple[float, np.ndarray]:
+    """Where the file puts the hub: its gearbox-side face along A above its leg's CAD hub's (mm), and that A."""
+    cad, axes, k = _cad_hubs(parts, catalog, hub)
+    return _span(hub.solid, *axes[k])[0] - _span(cad[k].solid, *axes[k])[0], axes[k][1]
+
+
+def install(parts: list[Part], catalog: dict, hub: Part) -> tuple[list[Part], list[float]]:
+    """Parts with every leg's CAD hub replaced by a copy of `hub` (same part id, so the catalog keeps its name; CAD
+    path and body are the hub file's), and each copy's measured e (mm)."""
+    names = {pid: entry["name"] for pid, entry in catalog["parts"].items()}
+    by = {names[p.id]: p for p in parts}
+    cad, axes, k = _cad_hubs(parts, catalog, hub)
     copies, es = {}, []
     for i, old in enumerate(cad):
         r, t = register(cad[k].solid, old.solid, axes[k], axes[i], proper=True)

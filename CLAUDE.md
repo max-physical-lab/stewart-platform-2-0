@@ -17,7 +17,7 @@
 4. **結構要親眼看過**：零件是什麼、怎麼連，必須在 viewer 隔離／上色渲染確認；只看特徵數據的結論標「未經目視確認」。
 5. **過程影像全保存**：有意義的截圖依序存 `docs/process/NN-描述.jpg`（截圖一律 .jpg；繪圖模組產出的圖表為 .png），並在 `docs/process/README.md` 加一行（原檔 `mcp-Claude_Browser-blob-*.jpg` 在 tool-results）。
 6. **三個頁面，操作分開**：agent 頁（`web/index.html` + `main.js` + hwc 的 `agent.js`）唯讀，不加按鈕、滑桿、OrbitControls、事件處理器，只經 `window.twin`／URL 參數操作；UI 只加在 `web/control.html`、`web/replay.html`；共用模組不加輸入處理。**控制只在主機 `host/`**，**頁面不跑 IK**，只依主機的關節向量組 FK（[全文](docs/workflow.md#鐵律全文claudemd-只留摘要)）。
-7. **STEP 與生成物不准手改**：`cad/*.step` 只能由使用者從 Shapr3D 重匯（`simplified`、`crank_hub`、`full_gearbox`；`608zz` 是供應商模型）；`web/assets/` 是 build 產物；幾何數字只取自 `rig.json`，JS 不寫死。
+7. **STEP 與生成物不准手改**：`cad/*.step` 只能由使用者從 Shapr3D 重匯（`simplified`、`arm`、`full_gearbox`；`608zz` 是供應商模型）；`web/assets/` 是 build 產物；幾何數字只取自 `rig.json`，JS 不寫死。
 8. **分階段 commit，每次 commit／合併立刻 `git push`**（新 worktree 從 origin/main 切）。研究專案：LLM 審查為主，合併前只跑 `npm run lint` 與 `npm run test:changed`（[細節](docs/workflow.md#合併閘claudemd-規則-8)；新命中修掉，不塞 baseline；檢查器誤報才用帶理由的 `# noqa`／`# pyright: ignore`；不跑 `ruff format`）；行為不變的改寫另比軌跡雜湊；合併後背景派 agent review（`phased`），問題往前修，不回滾、不阻塞；不跑全套 `npm test`（除非使用者要求）。
 9. **數據說話**：結論附量測值或渲染圖；不確定就說不確定。
 

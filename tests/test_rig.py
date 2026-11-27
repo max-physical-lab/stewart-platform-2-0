@@ -124,36 +124,46 @@ def test_gearbox_installed_on_every_leg(geared):
                 assert e.get("collide", True) == (p.id in out_ids), e["name"]
 
 
-HUB = STEP.parent / "crank_hub.step"
-DESIGN = STEP.parent / "plate_design.json"
+ARM = STEP.parent / "arm.step"
 BUILT_RIG = STEP.parent.parent / "web" / "assets" / "rig.json"
 
 
-def test_crank_hub_realizes_the_design_extension(parts, catalog):
-    """The redesigned hub, copied onto every leg by a rotation (six identical
-    printed parts), seats the crank shaft e mm further out along A; a design
-    asking for another e is refused."""
-    from twin.extension import extend
-    from twin.hub import install, load
+@pytest.fixture(scope="module")
+def built_parts(parts, catalog):
+    from twin import arm
 
-    hub = load(HUB)
-    e = json.loads(DESIGN.read_text())["e"]
-    out, es = install(parts, catalog, hub)
-    assert es == pytest.approx([e] * 6, abs=1e-3)
-    assert len(out) == len(parts)
-    names = {pid: x["name"] for pid, x in catalog["parts"].items()}
+    return arm.load(ARM, parts, catalog)
+
+
+def test_arm_step_holds_the_built_hub_and_housing(built_parts):
+    """cad/arm.step: each solid replaces the CAD part it sits on (leg 0's hub, leg 4's motor block)."""
+    assert set(built_parts) == {"crank/hub", "drive/motor_block"}
+    assert all(p.path[0] == ARM.name for p in built_parts.values())
+
+
+def test_built_hub_bolts_flush_and_carries_e(parts, catalog, built_parts):
+    """The built hub, copied onto every leg by a rotation (six identical printed parts), bolted flush on the output
+    pulley: the export has it 3 mm up (its arm bore at the CAD's), the built machine 13 mm from pulley face to crank
+    shaft (user, 2026-11-27), so the crank sits 3 mm nearer the gearbox than the CAD's: e = -3."""
+    import copy
+
+    from twin.extension import seat_hub
+
+    cat = copy.deepcopy(catalog)
+    out, e, at = seat_hub(parts, cat, built_parts["crank/hub"])
+    assert at == pytest.approx(3.0, abs=1e-3) and e == pytest.approx(-3.0, abs=1e-3)
+    names = {pid: x["name"] for pid, x in cat["parts"].items()}
     hubs = [p for p in out if names[p.id].endswith("/crank/hub")]
-    assert len(hubs) == 6 and all(p.path[0] == HUB.name and p.body == hub.body for p in hubs)  # catalog source
-    with pytest.raises(ValueError, match="realizes e"):
-        extend(parts, catalog, e - 1, 17.5, hub)
+    assert len(hubs) == 6 and all(p.path[0] == ARM.name for p in hubs)  # catalog source
+    assert not any(names[p.id].endswith("/crank/extension") for p in out)
 
 
 @pytest.mark.parametrize("move, gate", [
-    ("along", "gearbox-side face"),  # 0.5 mm off the output face
+    ("along", "gearbox-side face"),  # 0.5 mm off the output pulley's face
     ("across", "bolt pattern"),  # 1 mm sideways: face and arm bore still fit
     ("turn", "bolt pattern"),  # 5° about A
 ])
-def test_a_misplaced_crank_hub_is_refused(parts, catalog, move, gate):
+def test_a_misplaced_crank_hub_is_refused(parts, catalog, built_parts, move, gate):
     from dataclasses import replace
 
     from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
@@ -161,9 +171,11 @@ def test_a_misplaced_crank_hub_is_refused(parts, catalog, move, gate):
     from OCP.TopoDS import TopoDS
     from build123d import Solid
 
-    from twin.hub import install, load
+    from twin.extension import _translated
+    from twin.hub import install, seat_of
 
-    hub = load(HUB)
+    at, a_k = seat_of(parts, catalog, built_parts["crank/hub"])
+    hub = replace(built_parts["crank/hub"], solid=_translated(built_parts["crank/hub"].solid, -a_k * at))  # flush
     c = hub.solid.center()
     names = {pid: x["name"] for pid, x in catalog["parts"].items()}
     k = min(range(6), key=lambda i: (next(p for p in parts if names[p.id] == f"legs/leg_{i}/crank/hub")
@@ -180,17 +192,45 @@ def test_a_misplaced_crank_hub_is_refused(parts, catalog, move, gate):
         install(parts, catalog, moved)
 
 
+def test_built_housing_replaces_every_motor_block(geared, built_parts):
+    """The printed housing on every leg (a mirror copy on the odd legs, as the CAD's blocks): same faces along A,
+    a bore on A; a housing shifted along A is refused."""
+    import copy
+    from dataclasses import replace
+
+    from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
+    from OCP.gp import gp_Trsf, gp_Vec
+    from OCP.TopoDS import TopoDS
+    from build123d import Solid
+
+    from twin.housing import install
+
+    _, out, cat, _ = geared
+    cat = copy.deepcopy(cat)
+    box = built_parts["drive/motor_block"]
+    done = install(out, cat, box)
+    names = {pid: x["name"] for pid, x in cat["parts"].items()}
+    blocks = [p for p in done if names.get(p.id, "").endswith("/drive/motor_block")]
+    assert len(blocks) == 6 and all(p.body == box.body and p.path[0] == ARM.name for p in blocks)
+    assert all(p.solid.volume == pytest.approx(box.solid.volume, rel=1e-6) for p in blocks)
+    tr = gp_Trsf()
+    tr.SetTranslation(gp_Vec(*(0.5 * np.asarray(cat["legs"][4]["A"][1], float))))
+    moved = replace(box, solid=Solid(TopoDS.Solid(BRepBuilderAPI_Transform(box.solid.wrapped, tr, True).Shape())))
+    with pytest.raises(ValueError, match="faces along A"):
+        install(out, cat, moved)
+
+
 def test_built_crank_joints_are_the_cad_ones_moved_e_along_a(rig):
-    """web/assets/rig.json (npm run build): A stays, Rc/R1 move e along A."""
+    """web/assets/rig.json (npm run build): A stays, Rc/R1 move e along A; e is the built hub's, bolted flush (-3)."""
     built = json.loads(BUILT_RIG.read_text())
     e = built["crank_extension"]
-    assert built["crank_hub"] == HUB.name and e == json.loads(DESIGN.read_text())["e"]
+    assert built["crank_hub"] == ARM.name and e == pytest.approx(-3.0, abs=1e-3)
     for cad, now in zip(rig["legs"], built["legs"]):
         a = np.array(cad["joints"][0]["dir"])
         assert now["joints"][0]["point"] == pytest.approx(cad["joints"][0]["point"], abs=1e-9)
-        for k in (1, 2):
+        for k in (1, 2):  # along A only: cad/hardware.json's crank_len and crank_rest_deg move them across A
             moved = np.array(now["joints"][k]["point"]) - np.array(cad["joints"][k]["point"])
-            assert moved == pytest.approx(e * a, abs=1e-6)
+            assert moved @ a == pytest.approx(e, abs=1e-6)
 
 
 def test_camera_static_under_the_cover(parts, catalog, rig):

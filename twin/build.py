@@ -9,10 +9,11 @@ designed one (twin/plate.py) and also written to cad/out/moving_plate.step
 for import into Shapr3D, with its 1:1 cutting drawing moving_plate.pdf
 (twin/drawing.py); its crank extension "e" (mm, needs the gearbox)
 moves every crank chain out along its motor axis (twin/extension.py); with
-cad/hardware.json its "crank_len" lengthens the crank to the built hardware (twin/crank.py); with
-cad/crank_hub.step present that extension is the redesigned hub's
-(twin/hub.py), measured and checked against "e". With cad/full_gearbox.step present, every leg gets
-the detailed belt gearbox (twin/drive.py) and rig.json its spec. Every
+cad/hardware.json its "crank_len" lengthens the crank to the built hardware (twin/crank.py). With
+cad/arm.step (the built parts, twin/arm.py) its gearbox housing replaces every motor block (twin/housing.py)
+and its crank hub every hub (twin/hub.py), bolted flush on the output pulley: the extension is then the built
+hub's, measured, and the design's "e" is not used. With cad/full_gearbox.step
+present, every leg gets the detailed belt gearbox (twin/drive.py) and rig.json its spec. Every
 passive joint seat gets its 608ZZ from cad/608zz.step (twin/bearings.py).
 
 Everything is computed before anything is written, so a failing rule or
@@ -34,14 +35,13 @@ from build123d import export_step
 
 from source import provenance
 
-from . import bearings, crank, gearbox
+from . import arm, bearings, crank, gearbox, housing
 from .catalog import build_catalog
 from .deflection import colliding, write_collision
 from .drawing import PLATE_STEP, drawing, pdf, profile
 from .drive import group_inertia, install
-from .extension import extend, hub_radius
+from .extension import extend, hub_radius, seat_hub
 from .glb import write_glb
-from .hub import load as load_hub
 from .mjcf import check, export_meshes, to_xml
 from .materials import PATH as MATERIALS
 from .model import ACCESSORIES, DEFAULT_STEP, ROOT, load_model
@@ -53,7 +53,7 @@ ASSETS = ROOT / "web" / "assets"
 PLATE_DESIGN = ROOT / "cad" / "plate_design.json"
 PLATE_PDF = PLATE_STEP.with_suffix(".pdf")
 GEARBOX_STEP = ROOT / "cad" / "full_gearbox.step"
-CRANK_HUB_STEP = ROOT / "cad" / "crank_hub.step"
+ARM_STEP = ROOT / "cad" / "arm.step"
 HARDWARE = ROOT / "cad" / "hardware.json"
 
 
@@ -114,14 +114,18 @@ def assemble(step: Path = DEFAULT_STEP) -> tuple:
             "groups": group_inertia(gparts, spec)}
     if gear:
         gear["output_hub_r"] = hub_radius(catalog["legs"][0]["drive"]["supports"])
-    e = design.get("e", 0) if design else 0
-    hub = load_hub(CRANK_HUB_STEP) if CRANK_HUB_STEP.exists() else None
-    if hub is not None and not design:
-        raise ValueError(f"{CRANK_HUB_STEP.name} carries a crank extension: give its e in {PLATE_DESIGN.name}")
+    built = arm.load(ARM_STEP, parts, catalog) if ARM_STEP.exists() else {}
+    if (box := built.get("drive/motor_block")) is not None:
+        parts = housing.install(parts, catalog, box)
+    e, hub = (design.get("e", 0) if design else 0), built.get("crank/hub")
     if e or hub is not None:
         if gear is None:
             raise ValueError("a crank extension needs the gearbox (cad/full_gearbox.step)")
-        parts = extend(parts, catalog, e, gear["output_hub_r"], hub)
+        if hub is not None:  # the built hub carries the extension: the design's e is the study's, not the machine's
+            parts, e, at = seat_hub(parts, catalog, hub)
+            print(f"{ARM_STEP.name}: crank hub seated flush on the output pulley ({at:+.3f} mm along A in the file), e {e:+.4f} mm")
+        else:
+            parts = extend(parts, catalog, e, gear["output_hub_r"])
     crank_len, crank_rest = crank.load(HARDWARE)
     if crank_len is not None:
         parts = crank.lengthen(parts, catalog, crank_len)
@@ -141,7 +145,7 @@ def main(argv: list[str]) -> None:
     rig["platform"]["pairs"] = pairs
     rig["platform"]["radius"] = plate_profile["outline"][2]  # mm, the built disk (design studies: plateFor)
     rig["crank_extension"] = e  # mm, already in every leg (design studies extend from here)
-    rig["crank_hub"] = CRANK_HUB_STEP.name if hub else None  # the extension is in this part, not a spacer
+    rig["crank_hub"] = ARM_STEP.name if hub else None  # the extension is in this part
     if gear:
         rig["gearbox"] = gear
     cat_json = {"source": step.name, "finishes": catalog["finishes"],
@@ -179,7 +183,7 @@ def main(argv: list[str]) -> None:
     (ASSETS / "inventory.json").unlink(missing_ok=True)  # superseded by catalog.json
     print(f"collision meshes: {coll['triangles']} triangles, {coll['zero']:.0%} slack-free, slack ≤ {coll['max']:.4f} mm, "
           f"certificates within {coll['eps']:.4f} mm")
-    inputs = [step, *ACCESSORIES.values(), PLATE_DESIGN, GEARBOX_STEP, CRANK_HUB_STEP, HARDWARE, bearings.STEP, MATERIALS]
+    inputs = [step, *ACCESSORIES.values(), PLATE_DESIGN, GEARBOX_STEP, ARM_STEP, HARDWARE, bearings.STEP, MATERIALS]
     provenance.record("build", "twin.build", "npm run build", ["twin/build.py"], inputs)  # balance/plant.py checks it
     print(f"{len(parts)} solids -> {ASSETS}, {time.time() - t0:.1f}s")
 
