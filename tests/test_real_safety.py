@@ -185,3 +185,25 @@ def test_a_burst_of_stops_is_one_thread_and_two_sends_at_most():
             await until(lambda: not any(t.name == "real-stop" for t in threading.enumerate()), 5)
             await a.close()
     run(go())
+
+
+def test_a_frame_made_past_its_slot_is_counted_and_told_not_made_up(monkeypatch):
+    real, period = realframe.frame, 1 / realframe.FRAME_HZ
+    calls = {"n": 0}
+
+    def slow(live):
+        calls["n"] += 1
+        if calls["n"] <= 3:
+            time.sleep(3 * period)  # three frames each a few periods long: their slots have passed when they are made
+        return real(live)
+    monkeypatch.setattr(realframe, "frame", slow)
+
+    async def go():
+        async with emu_server() as (c, hub, live):
+            ws = await c.ws_connect("/ws")
+            await next_msg(ws, "hello")
+            await until(lambda: live.late_frames >= 2, 20)
+            f = await next_msg(ws, "frame", timeout=20)
+            assert isinstance(f["host"]["late_frames"], int) and f["host"]["late_frames"] >= 2
+            await ws.close()
+    run(go())

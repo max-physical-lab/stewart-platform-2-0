@@ -55,6 +55,7 @@ class RealLive:
         self.gate, self.still, self.fatal = RealGate(watched=False), None, False
         self.inbox = Inbox(REAL_POLICY)
         self.joints = None  # the last solvable pose's joints
+        self.late_frames = 0  # frames whose slot had already passed when they were made (the schedule restarts from now: none is made up)
         self.started_by = None  # the page whose lease a non-Hold mode runs under (the watchdog's); read and written under runner.lock
         self._stop, self._wake = threading.Event(), threading.Event()
         self._stopped_here: set = set()  # Stops run on their own thread, still waiting in the inbox (ids): the command thread skips them
@@ -215,7 +216,10 @@ class RealLive:
                 if fails >= FRAME_FAILS:
                     self._die(f"frames fail: {type(e).__name__}: {e}")
                     return
-            nxt = max(nxt, time.monotonic() - period)  # a slow frame is not made up with a burst
+            now = time.monotonic()
+            if now - period > nxt:  # more than a period late: that slot is dropped, not made up with a burst
+                self.late_frames += 1
+            nxt = max(nxt, now - period)
 
     def _run(self, page, msg) -> str | None:
         """One command, its refusal (anything it raises: a bug is a refusal, not a dead thread) said to its page (none: nobody to tell).
