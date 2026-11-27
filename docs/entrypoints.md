@@ -22,7 +22,7 @@
 | 8710 | `host.server` 預設 | 任何機器 |
 | 8720 | `tools/clouddash` | |
 | 8730 | felix 的 Playground（部署自 `~/deploy/sp2-live`） | felix，tailnet |
-| 8740 | `host.legs.daemon` 預設；felix 上目前跑的是原型 `~/tmp/sp2/legsd.py` | felix，tailnet |
+| 8740 | `host.legs.daemon`（felix 上自 2026-11-28 起跑它：`~/tmp/sp2/z-wt` 的 bench-108，`lg start` 啟動；原型 `legsd.py` 留作回退，`LEGSD=proto lg start`） | felix，tailnet |
 | 8741 | `host.legs.daemon` 的 emu 實例（慣例） | |
 | 8745 | `bench.jog` 預設（2026-11-28 從 8740 改，避免與 legs 撞） | |
 | 8750／8751 | felix 的相機服務 `camsrv`（`~/tmp/camsrv.py`）／`vision.camd` | felix，tailnet |
@@ -48,4 +48,4 @@
 
 ## felix 的 `~/tmp/sp2/`（台架暫存區，不在 repo）
 
-2026-11-28 整理：根目錄只留活的（`legsd.py`、`runstat.py`、`xtraj.py`、`bin/lg`、`ctl/`、`runs/`、`calibration.current.json`、三個 `*-wt`、`camd.*`、`stamp.*`）；舊實驗資料在 `data/`、一次性腳本在 `scripts/`、log 在 `logs/`、校正快照在 `calibrations/`、舊 daemon 在 `legsd-old/`；`manifest.json` 記每個搬動（只改名，沒刪任何東西）。新程式在 `host/legs/`，部署到 felix 後取代 `legsd.py`。
+2026-11-28 整理：根目錄只留活的（`legsd.py`、`runstat.py`、`xtraj.py`、`bin/lg`、`ctl/`、`runs/`、`calibration.current.json`、三個 `*-wt`、`camd.*`、`stamp.*`）；舊實驗資料在 `data/`、一次性腳本在 `scripts/`、log 在 `logs/`、校正快照在 `calibrations/`、舊 daemon 在 `legsd-old/`；`manifest.json` 記每個搬動（只改名，沒刪任何東西）。legsd 現在就是 `host/legs/`（`lg start` 用 `z-wt`；更新＝`git -C ~/tmp/sp2/z-wt fetch && merge --ff-only origin/bench-108`、`lg quit`、再 `sh -c 'nohup $HOME/tmp/sp2/bin/lg start >/dev/null 2>&1 </dev/null &'`，這樣 NI 0）。
