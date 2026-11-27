@@ -24,9 +24,9 @@
       "runtimeExecutable": "sh",
       "runtimeArgs": [
         "-c",
-        "exec uv run python -m bench.jog --http ${PORT:-8740}"
+        "exec uv run python -m bench.jog --http ${PORT:-8745}"
       ],
-      "port": 8740
+      "port": 8745
     }
   ]
 }

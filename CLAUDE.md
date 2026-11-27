@@ -1,6 +1,6 @@
 # Stewart Platform 2.0 — Agent 守則
 
-> `AGENTS.md` → 本檔（symlink）。只放規則與指標，細節在 `docs/`。先讀 [`architecture.md`](docs/architecture.md)、[`mechanism.md`](docs/mechanism.md)。
+> `AGENTS.md` → 本檔（symlink）。只放規則與指標，細節在 `docs/`。先讀 [`architecture.md`](docs/architecture.md)、[`mechanism.md`](docs/mechanism.md)；要開哪個頁面／控制台／埠：[`entrypoints.md`](docs/entrypoints.md)。
 
 ## 身分：全新的 2.0
 

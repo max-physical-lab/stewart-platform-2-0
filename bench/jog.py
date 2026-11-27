@@ -1,7 +1,7 @@
-"""bench 三頁控制台（同一個 server，`--http 8740`）：/fan 風扇 PWM、/imu 姿態、/motor 馬達點動。
+"""bench 三頁控制台（同一個 server，`--http 8745`）：/fan 風扇 PWM、/imu 姿態、/motor 馬達點動。
 走 CAN 橋（G474 bridge 或 ESP32 can-bridge）；風扇與 IMU 只有 G474 bridge 有。
 
-    uv run python -m bench.jog [--port /dev/cu.usbmodemXXX] [--http 8740] [--ratio 16]
+    uv run python -m bench.jog [--port /dev/cu.usbmodemXXX] [--http 8745] [--ratio 16]
 
 馬達角度一律是減速後的輸出軸（馬達 0x31 軸 ÷ ratio）。F5 的 speed 欄位使用手冊容許的最大值；
 驅動器的運作模式仍有物理與韌體限制。bench 工具，不是 host/ 的控制路徑。
@@ -269,7 +269,7 @@ class Rig:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", default=None, help="the bridge's serial port (default: the only /dev/cu.usbmodem*)")
-    ap.add_argument("--http", type=int, default=8740)
+    ap.add_argument("--http", type=int, default=8745)
     ap.add_argument("--ratio", type=float, default=16.0, help="gearbox reduction (motor turns per output turn)")
     a = ap.parse_args()
     port = a.port
