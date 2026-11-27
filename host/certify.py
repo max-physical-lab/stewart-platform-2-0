@@ -120,9 +120,9 @@ class Walks:
         from .realsession import home_plan, rig_of  # the certified, planned way home (host/realsession.py), a small picklable plan
         return home_plan(self.safety, rig_of(), rate, start, home, speed)
 
-    def save_run(self, call, run, trim, name: str, label: str, meta: dict, out: str) -> dict:
+    def save_run(self, call, run, trim, name: str, label: str, meta: dict, out: str, sent: list | None = None) -> dict:
         from . import realrecord  # a recorded run's file, made here (host/realrecord.py make)
-        return realrecord.make(run, trim, name, label, meta, out)
+        return realrecord.make(run, trim, name, label, meta, out, sent)
 
     def move(self, call, start, target, enter: bool = False) -> list:
         return self.safety.move(np.asarray(start, float), np.asarray(target, float), call.cancelled, call.progress,

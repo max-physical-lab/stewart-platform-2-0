@@ -15,6 +15,7 @@ write are no work for the tick's GIL; the tick's process takes only the run's ar
 
 from __future__ import annotations
 
+import hashlib
 import re
 import time
 from pathlib import Path
@@ -25,6 +26,9 @@ from hwc import run as hwcrun
 from balance import joints
 from ident.log import Recorder
 from ident.log import Run
+from source import provenance
+
+from . import calib
 
 from . import certify, hostframe, robotjson
 from .host import ZERO, Host
@@ -48,10 +52,20 @@ class Recording:
             raise ValueError(f"record name {name!r}: a recording of that name is there (design/out/runs): choose another")
         self.name, self.label, self.meta, self.trim = name, label, meta, None
         self._tap, self._host = Recorder(), None
+        self.sent: list = []  # (link s, crank angles sent) per tick, while the run is on (host/realrun.py sent_log)
+        self._runner = None
 
-    def attach(self, host, machine) -> None:
+    def attach(self, host, machine, runner=None) -> None:
+        """Tap `host`; with `runner` (host/realrun.py) also its sent angles and the rate. The machine's
+        firmware id and config crc as the G474 last reported them (what the run is a run of)."""
         self._host = host
         self._tap.attach(host, machine)
+        msg = getattr(machine, "msg", None)
+        self.meta |= {"fw": None if msg is None else int(msg.fw), "cfg": None if msg is None else int(msg.cfg)}
+        if runner is not None:
+            self._runner = runner
+            runner.sent_log = self.sent
+            self.meta["rate"] = float(runner.rate)
 
     def detach(self) -> None:
         host = self._host
@@ -59,13 +73,16 @@ class Recording:
         host.__dict__.pop("tick", None)  # (the tap's wrappers were instance attributes over the class's methods)
         host.__dict__.pop("frame", None)
         self.trim = None if host.trim is None else host.trim.copy()
+        if self._runner is not None:
+            self._runner.sent_log = None
 
     def run(self) -> Run:
         return self._tap.run()
 
 
-def document(rig: dict, run: Run, trim, name: str, label: str, meta: dict) -> dict:
-    """The hwc.run/1 document of `run` (ident/log.py Run): see the module's doc; host/record.py's run_doc puts it together."""
+def document(rig: dict, run: Run, trim, name: str, label: str, meta: dict, sent: list | None = None) -> dict:
+    """The hwc.run/1 document of `run` (ident/log.py Run): see the module's doc; host/record.py's run_doc puts it together.
+    `sent` (the runner's per-tick (t, angles), when there is one): extra.sent, one row per sample, the angles the host sent that tick."""
     dt = float(np.median(np.diff(run.tick_t)))
     step = max(1, round(1 / FPS / dt))
     idx = np.arange(0, len(run.tick_t), step)
@@ -81,9 +98,15 @@ def document(rig: dict, run: Run, trim, name: str, label: str, meta: dict) -> di
         q6.append(aim.target(p) or (q6[-1] if q6 else aim.target(ZERO)))
     qs = np.unwrap(np.array(q6), axis=0)
     sp = run.setpoint[idx]
-    return run_doc(rig, name=name, label=label, fps=round(1 / (dt * step), 1), t=np.round(run.tick_t[idx] - run.tick_t[0], 5).tolist(),
-                   q=joints.rounded(qs), pose=[np.round(p, 4).tolist() for p in pose], setpoint=np.round(sp, 4).tolist(),
-                   setpoint_joints=joints.rounded(setpoint_joints(rig, sp)), meta={**meta, "kind": "script", "trim": trim.tolist()})
+    doc = run_doc(rig, name=name, label=label, fps=round(1 / (dt * step), 1), t=np.round(run.tick_t[idx] - run.tick_t[0], 5).tolist(),
+                  q=joints.rounded(qs), pose=[np.round(p, 4).tolist() for p in pose], setpoint=np.round(sp, 4).tolist(),
+                  setpoint_joints=joints.rounded(setpoint_joints(rig, sp)), meta={**meta, "kind": "script", "trim": trim.tolist()})
+    if sent is not None:
+        st, sq = np.array([t for t, _ in sent]), np.array([q for _, q in sent], float).reshape(-1, 6)
+        if len(st) != len(run.tick_t) or not np.array_equal(st, run.tick_t):
+            raise ValueError(f"the angles sent ({len(st)}) are not the run's ticks ({len(run.tick_t)}): the tap and the sends disagree")
+        doc["extra"]["sent"] = np.round(sq[idx], 6).tolist()  # (the samples' rows: the sent angles, rad, as the host sent them)
+    return doc
 
 
 def unique(name: str, out: Path) -> str:
@@ -95,17 +118,25 @@ def unique(name: str, out: Path) -> str:
     return n
 
 
-def make(run: Run, trim, name: str, label: str, meta: dict, out: str) -> dict:
+def make(run: Run, trim, name: str, label: str, meta: dict, out: str, sent: list | None = None) -> dict:
     """The file of a run, made and written (hwc.run.write checks it against the rig's robot document; the run list, index.json, made again);
-    -> {name, path, samples}. Called in the certify worker's process (host/certify.py Walks.save_run): a minute of IK and the write are
-    no work for the tick's GIL."""
+    -> {name, path, samples}. Called in the certify worker's process (host/certify.py Walks.save_run): a minute of IK, the git call and the
+    write are no work for the tick's GIL. meta.git (the source's commit) and meta.calibration_sha (the calibration file as it is now) are
+    added here."""
     from .realsession import rig_of  # noqa: PLC0415
 
     rig, out_dir = rig_of(), Path(out)
-    doc = document(rig, run, trim, unique(name, out_dir), label, meta)
+    meta = {**meta, "git": provenance.commit(), "calibration_sha": calibration_sha()}
+    doc = document(rig, run, trim, unique(name, out_dir), label, meta, sent)
     path = hwcrun.write(out_dir / f"{doc['name']}.json", doc, robotjson.robot_of(rig))
     hwcrun.write_index(out_dir)
     return {"name": doc["name"], "path": str(path), "samples": len(doc["t"])}
+
+
+def calibration_sha() -> str | None:
+    """sha256 of the calibration file host/calib.py loads (default_path()), None when there is none."""
+    path = calib.default_path()
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
 
 
 def save_soon(live, rec: Recording, ended: str) -> None:
@@ -118,6 +149,6 @@ def save_soon(live, rec: Recording, ended: str) -> None:
             live._out({"type": "error", "message": f"record {rec.name}: {type(e).__name__}: {e}"})
     try:
         walks = certify.worker(live.session.ready()[0].signature)
-        walks.call("save_run", rec.run(), rec.trim, rec.name, rec.label, {**rec.meta, "ended": ended}, str(OUT)).add_done_callback(told)
+        walks.call("save_run", rec.run(), rec.trim, rec.name, rec.label, {**rec.meta, "ended": ended}, str(OUT), rec.sent).add_done_callback(told)
     except Exception as e:  # noqa: BLE001
         live._out({"type": "error", "message": f"record {rec.name}: {type(e).__name__}: {e}"})

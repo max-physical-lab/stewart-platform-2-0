@@ -38,6 +38,7 @@ class RealRunner:
         self.late = np.zeros(KEEP)
         self.failed: str | None = None
         self._sent: np.ndarray | None = None  # the last angles sent while the drives were on (the jump guard's reference)
+        self.sent_log: list | None = None  # while a recording runs: (link s, crank angles sent) per tick (host/realrecord.py Recording)
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
 
@@ -96,6 +97,8 @@ class RealRunner:
         else:
             self._sent = None
         self.machine.send(q, t)
+        if self.sent_log is not None:
+            self.sent_log.append((t, np.array(q, float)))
 
     def _die(self, e: Exception) -> None:
         self.failed = f"{type(e).__name__}: {e}"

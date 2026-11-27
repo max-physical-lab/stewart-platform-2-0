@@ -144,7 +144,7 @@ class RealLive:
                 if isinstance(h.mode, realscripts.Run) or not np.allclose(h.setpoint, since):
                     raise ValueError("not run: the machine moved while it was certified")
             if recording is not None:
-                recording.attach(h, self.session.machine)
+                recording.attach(h, self.session.machine, self.session.runner)
             h.mode, self.started_by, self.recording = mode, page, recording
 
     def hold(self, why: str | None = None) -> None:
