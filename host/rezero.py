@@ -8,6 +8,7 @@ turns, and so does one calibrated by eye. The operator (or a fixture: "the crank
     plan(calib, q, truth, legs)      the calibration that makes `legs` read `truth`: the whole turns k (the G474's ORIGIN) and
                                      the fraction that is left, the host's `zero` (|zero| < half a turn)
     rezero(session, truth, legs)     check the machine is still, apply ORIGIN, check the leg now reads what it was told, save
+                                     (`keep_fraction`: `truth` only picks the whole turn; the calibrated fraction of a turn stays)
 
 Nothing moves and nothing is written to a drive: the G474 relabels its frame (host/wire.py ORIGIN); a drive keeps holding
 where it is. Allowed while `off` or `stopped`; a machine that is `on` is stopped first (braked and holding, the same hold),
@@ -57,7 +58,7 @@ def _still(session, seconds: float = 0.3) -> np.ndarray:
     return b
 
 
-def rezero(session, truth, legs=range(N), path=None) -> dict:
+def rezero(session, truth, legs=range(N), path=None, keep_fraction: bool = False) -> dict:
     """Make each of `legs` read `truth[i]` (crank rad, true angle). ValueError: refused or not at rest; the machine, then, is as it was
     (a leg that reads wrong after ORIGIN is asked again, three times). Returns {"legs", "turns", "zero", "read"}: what was set, and what each leg reads now."""
     legs = sorted(set(int(i) for i in legs))
@@ -77,11 +78,15 @@ def rezero(session, truth, legs=range(N), path=None) -> dict:
         raise ValueError(f"rezero: not while {state} (off or stopped)")
     for _ in range(3):
         q = _still(session)
-        k_of, new = plan(m.calib, q, truth, legs)
+        want = truth
+        if keep_fraction:  # the nearest whole turn from the truth, the leg's own calibrated fraction kept (a truth good to a few degrees is no better than the zero)
+            have = q + m.calib.zero_error
+            want = have + np.round((truth - have) / TURN) * TURN
+        k_of, new = plan(m.calib, q, want, legs)
         m.origin(k_of)
         session.clock.sleep(0.1)  # the next STATUS carries the relabelled q
         read = m.status().q + new.zero_error
-        miss = np.abs(read - truth)[legs]
+        miss = np.abs(read - want)[legs]
         if np.all(miss < TOLERANCE):
             _calib.save(new, path)
             session.calib = m.calib = new

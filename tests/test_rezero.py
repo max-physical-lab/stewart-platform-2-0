@@ -27,6 +27,17 @@ def test_plan_takes_the_nearest_whole_turn_and_leaves_the_least_zero():
         rezero.plan(BASE, np.full(6, np.nan), truth, [0])
 
 
+def test_keep_fraction_changes_only_the_whole_turn_and_keeps_the_calibrated_zero():
+    cal = C.Calib(BASE.legmap, BASE.sign, BASE.turns, (0.05, -0.1, 0.12, 0.0, -0.08, 0.0))
+    q = np.array([0.30, -0.10, 1.2, 0.0, 0.5, -0.9])
+    truth = q + cal.zero_error + np.array([0, 0, 2, 0, 0, 0]) * TURN + 0.03  # the truth is good to ~2°
+    have = q + cal.zero_error
+    want = have + np.round((truth - have) / TURN) * TURN
+    _, new = rezero.plan(cal, q, want, [2])
+    assert new.zero[2] == pytest.approx(cal.zero[2]) and new.zero[:2] == cal.zero[:2]
+    assert (q[2] + 2 * TURN) // TURN == new.turns[2]
+
+
 def _session():
     return Session.open(machsel.parse("emu"), scale=0.25, emu={"plant": "crude", "seed": 3}, prepare=False)
 
