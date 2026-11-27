@@ -16,6 +16,7 @@ Only at a still; the board on its pins as at the baseline (off and back on: re-c
 
     uv run python -m ident.skipwatch baseline <rec dir>... --out B.json [--rig R]   each dir: rows.jsonl, intrinsics.json, runs/
     uv run python -m ident.skipwatch check B.json [--frames 8] [--apply]           the legs as they stand now (felix's camd, legsd)
+    uv run python -m ident.skiplanding B.json [--apply]                            every landing at pose 0, logged (felix)
 """
 
 from __future__ import annotations
@@ -181,27 +182,57 @@ def grab(frames: int) -> tuple[BC.Still | None, dict]:
     return (sts[0] if len(sts) == 1 and sts[0].frames == frames else None), _get(LEGSD + "/api/status")
 
 
-def check(model: Model, frames: int, apply: bool) -> int:
+@dataclass
+class Judgement:
+    state: str
+    theta: list[float]  # legsd's, the still's mean
+    e_deg: list[float]  # each crank's error (true − read), host degrees
+    rms_px: float
+    corners: int
+    bad: list[int]  # legs past LIMIT (empty when rms_px > TRUST_PX: not judged)
+    cmds: list[str]  # the recovery for `bad`
+
+    @property
+    def trusted(self) -> bool:
+        return self.rms_px <= TRUST_PX
+
+
+def judge(model: Model, frames: int) -> Judgement | None:
+    """One still now (None: the legs or the board moved, or too few corners) and what it says of every crank."""
     still, st = grab(frames)
     if still is None:
+        return None
+    e, rms = model.crank_error(still.q, still.ids, still.px)
+    bad = [i for i in range(6) if verdict(e[i]) != "ok"] if rms <= TRUST_PX else []
+    cmds = [c for i, c in enumerate(BC.zero_commands(np.array([correction(x) for x in e]), np.asarray(still.theta))) if i in bad]
+    return Judgement(st["state"], np.round(still.theta, 3).tolist(), np.round(e, 3).tolist(), round(rms, 3), len(still.ids), bad, cmds)
+
+
+def lg(cmd: str) -> str:
+    """Run `lg <cmd>` on felix (here when this is felix)."""
+    here = Path(LG).expanduser()
+    argv = [str(here), *cmd.split()] if here.exists() else ["ssh", FELIX, f"{LG} {cmd}"]
+    out = subprocess.run(argv, capture_output=True, text=True, timeout=30)
+    return (out.stdout + out.stderr).strip()
+
+
+def check(model: Model, frames: int, apply: bool) -> int:
+    j = judge(model, frames)
+    if j is None:
         print(f"no still: the legs or the board moved during {frames} frames, or camd sees < {BC.MIN_IDS} corners")
         return 2
-    e, rms = model.crank_error(still.q, still.ids, still.px)
-    print(f"legsd {st['state']}, theta {np.round(still.theta, 2).tolist()}; {len(still.ids)} corners, rms {rms:.2f} px")
-    if rms > TRUST_PX:
+    print(f"legsd {j.state}, theta {np.round(j.theta, 2).tolist()}; {j.corners} corners, rms {j.rms_px:.2f} px")
+    if not j.trusted:
         print(f"rms above {TRUST_PX} px: not judged (is the board where the baseline had it?)")
         return 2
-    bad = [i for i in range(6) if verdict(e[i]) != "ok"]
-    for i in range(6):
-        print(f"  id{i + 1}: {e[i]:+6.2f} deg  {verdict(e[i])}")
-    if not bad:
+    for i, x in enumerate(j.e_deg):
+        print(f"  id{i + 1}: {x:+6.2f} deg  {verdict(x)}")
+    if not j.bad:
         return 0
-    cmds = [c for i, c in enumerate(BC.zero_commands(np.array([correction(x) for x in e]), np.asarray(still.theta))) if i in bad]
-    print("recovery (`lg zero`, nothing moves; a leg that is on is braked):\n  " + "\n  ".join(cmds))
+    print("recovery (`lg zero`, nothing moves; a leg that is on is braked):\n  " + "\n  ".join(j.cmds))
     if apply:
-        for c in cmds:
-            out = subprocess.run(["ssh", FELIX, f"{LG} {c.removeprefix('lg ')}"], capture_output=True, text=True, timeout=30)
-            print(f"  {c}: {(out.stdout + out.stderr).strip()}")
+        for c in j.cmds:
+            print(f"  {c}: {lg(c.removeprefix('lg '))}")
     return 1
 
 

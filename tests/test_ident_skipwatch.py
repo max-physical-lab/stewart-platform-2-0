@@ -30,3 +30,25 @@ def test_one_still_finds_the_skipped_leg_and_its_tooth(rig_json):
     assert SW.verdict(e[2]) == "SKIPPED +1 stage-1 tooth" and SW.verdict(e[0]) == "ok"
     assert SW.verdict(-4.5) == "SKIPPED -4 stage-1 tooth or -1 stage-2" and SW.verdict(1.7).startswith("MOVED")
     assert SW.correction(e[2]) == 1.125 and SW.correction(1.7) == 1.7 and SW.correction(0.3) == 0.0  # a skip: whole teeth exactly
+
+
+def test_a_landing_is_checked_once_per_arrival_at_pose_0_while_held():
+    from ident.skiplanding import due
+
+    home, away = {"state": "on", "theta": [16.1, 15.9, 16, 16, 16.2, 16]}, {"state": "on", "theta": [20, 16, 16, 16, 16, 16]}
+    assert due(home, True) == (True, True)
+    assert due(home, False) == (False, False)  # checked already: not again until it leaves
+    assert due(away, False) == (False, True)  # left: armed for the next landing
+    assert due({**home, "state": "off"}, True)[0] is False  # released (it sags): not pose 0
+    assert due({**home, "run": {"phase": "running"}}, True)[0] is False and due({**home, "fault": "x"}, True)[0] is False
+
+
+def test_a_skip_is_applied_only_when_a_second_still_agrees():
+    from ident.skiplanding import same_skip
+
+    def j(e):
+        bad = [i for i, x in enumerate(e) if SW.verdict(x) != "ok"]
+        return SW.Judgement("on", [16] * 6, e, 0.5, 60, bad, [])
+
+    one, again, other = j([1.1, 0, 0, 0, 0, 0]), j([1.05, 0.1, 0, 0, 0, 0]), j([0, 1.1, 0, 0, 0, 0])
+    assert same_skip(one, again) and not same_skip(one, other) and not same_skip(j([1.7, 0, 0, 0, 0, 0]), j([1.7, 0, 0, 0, 0, 0]))
