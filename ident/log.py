@@ -22,6 +22,7 @@ from . import reads as rd
 
 FIELDS = ("f5_deferred", "f5_clipped", "stray", "bad_crc", "tx_refused")  # the core's lifetime counters, one each per frame
 LEG_FIELDS = ("asks", "misses", "skips", "slips")  # each leg's, six each
+BUS_FIELDS = ("tec0", "tec1", "rec0", "rec1")  # each CAN bus's FDCAN error counters (now, not lifetime: TEC 0-255, REC 0-127)
 
 
 @dataclass
@@ -38,12 +39,13 @@ class Health:
     def of(cls, frames: list) -> Health:
         t = np.array([x[0] for x in frames], float)  # (a G474 with no frame yet in the run: present, empty)
         core = {f: np.array([getattr(m, f) for _, m in frames], np.uint32) for f in FIELDS}
+        core |= {f"{k}{b}": np.array([getattr(m, k)[b] for _, m in frames], np.uint32) for k in ("tec", "rec") for b in range(2)}
         leg = {f: np.array([getattr(m, f) for _, m in frames], np.uint32).reshape(len(frames), 6) for f in LEG_FIELDS}
         return cls(True, t, core, leg)
 
     @classmethod
     def absent(cls) -> Health:
-        return cls(False, np.zeros(0), {f: np.zeros(0, np.uint32) for f in FIELDS}, {f: np.zeros((0, 6), np.uint32) for f in LEG_FIELDS})
+        return cls(False, np.zeros(0), {f: np.zeros(0, np.uint32) for f in FIELDS + BUS_FIELDS}, {f: np.zeros((0, 6), np.uint32) for f in LEG_FIELDS})
 
 
 @dataclass
@@ -88,8 +90,9 @@ class Run:
         px = [None if np.isnan(p).all() else p[~np.isnan(p).any(1)] for p in d["frame_px"]]
         exact = "stamp" in d.files
         stamp, theta = (d["stamp"], d["theta"]) if exact else (d["read_t"], np.zeros(len(d["tick_t"])))
-        health = Health.absent() if "h_present" not in d.files else Health(bool(d["h_present"]), d["h_t"],
-                    {f: d[f"h_{f}"] for f in FIELDS}, {f: d[f"h_{f}"] for f in LEG_FIELDS})
+        # (a file from before the bus counters has no h_tec0: it says it has none, not zeros)
+        health = Health(bool(d["h_present"]), d["h_t"], {f: d[f"h_{f}"] for f in FIELDS + BUS_FIELDS}, {f: d[f"h_{f}"] for f in LEG_FIELDS}) \
+            if "h_present" in d.files and "h_tec0" in d.files else Health.absent()
         return cls(d["tick_t"], d["sent"], d["setpoint"], stamp, theta, d["read_q"], d["frame_t"], px, health,
                    d["frame_truth_t"], json.loads(str(d["meta"])), exact)
 

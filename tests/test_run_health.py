@@ -15,7 +15,7 @@ def _run(health: Health) -> Run:
 
 
 def _frame(t: float, k: int) -> tuple:
-    m = wire.HealthMsg(k, k, 2 * k, 3, 4, 5, tuple(range(6)), tuple(range(6, 12)), tuple(range(12, 18)), tuple(range(18, 24)))
+    m = wire.HealthMsg(k, k, 2 * k, 3, 4, 5, (k, k + 1), (k + 2, k + 3), tuple(range(6)), tuple(range(6, 12)), tuple(range(12, 18)), tuple(range(18, 24)))
     return t, m
 
 
@@ -27,6 +27,16 @@ def test_health_frames_round_trip_through_a_saved_run(tmp_path):
     assert back.present and np.allclose(back.t, [0.1, 0.2])
     assert back.core["f5_clipped"].tolist() == [2, 4] and back.leg["asks"].shape == (2, 6)
     assert back.leg["slips"][1].tolist() == [18, 19, 20, 21, 22, 23]
+
+
+def test_each_buss_error_counters_are_kept_per_bus_and_saved(tmp_path):
+    h = Health.of([_frame(0.1, 1), _frame(0.2, 2)])
+    assert h.core["tec0"].tolist() == [1, 2] and h.core["tec1"].tolist() == [2, 3]
+    assert h.core["rec0"].tolist() == [3, 4] and h.core["rec1"].tolist() == [4, 5]
+    p = tmp_path / "r.npz"
+    _run(h).save(p)
+    back = Run.load(p).health
+    assert back.core["rec1"].tolist() == [4, 5] and back.core["tec0"].tolist() == [1, 2]
 
 
 def test_a_simulated_run_says_it_has_no_firmware_counts(tmp_path):

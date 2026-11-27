@@ -44,9 +44,11 @@ int fw_deframer_push(fw_deframer *d, uint8_t b, fw_down *m);
 
 /* the frames we send; each returns the bytes to write (with the closing 0x00) */
 /* the per-leg health counters, every FW_HEALTH_TICKS STATUS (10 Hz): the lifetime counts since boot, each the low 32 bits */
+#define FW_BUSES 2 /* the CAN buses (the port's bus index 0..1; hal_can.h CAN_N) */
 typedef struct {
     uint32_t f5_deferred, f5_clipped, stray, bad_crc, tx_refused;
     uint32_t asks[FW_N], misses[FW_N], skips[FW_N], slips[FW_N];
+    uint8_t tec[FW_BUSES], rec[FW_BUSES];  /* each bus' FDCAN error counters now (TEC 0-255, REC 0-127): the port reads them */
 } fw_health_t;
 
 size_t fw_wire_health(uint8_t *out, uint16_t seq, const fw_health_t *h);

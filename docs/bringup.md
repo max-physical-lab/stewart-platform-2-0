@@ -70,7 +70,7 @@ Reading: the calibration earns its keep in Balance (3 mm of standing error remov
 
 | | |
 |---|---|
-| Measured | bus health (TEC/REC = 0), each drive's address, firmware, 0x35 single-turn angle at the landing pose, which leg an address moves and which way +q turns it |
+| Measured | bus health (TEC/REC = 0; the HEALTH frame's `tec／rec`, controller-g474 §11.2), each drive's address, firmware, 0x35 single-turn angle at the landing pose, which leg an address moves and which way +q turns it |
 | How | Bus: lessons-from-1.0 A (no-ack `8C 00 00`, **one unanswered request per drive**, 500 kbit/s, G474 three buses × two drives; `controller-g474.md`). Mapping: with the marker camera (§4) on, step **one** drive by +3° crank (others holding, current ≤ 1 A) and read the plate's pose change; `ident/legmap.py` `match` names the leg and sign whose Jacobian column explains it (cos ≥ 0.99, runner-up ≤ 0.8 in the synthetic test; smallest angle between two legs' columns at home is `confusable` ≥ 20°) |
 | Safety | ≤ 1 A, ±3°, others held; abort on any drive state ≠ on |
 | Sets | the address → leg table and sign (firmware, **not** the sim: the sim's legs are indexed by the CAD) |

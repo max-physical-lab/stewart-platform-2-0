@@ -55,6 +55,7 @@ typedef struct {
     bool busy;
     int last_seq; /* STATUS seq of the report whose write was last accepted: a droppable write in the same report is refused (hal_usb_write: the STATUS just queued is in flight) */
     uint32_t lost, up_lost;
+    uint8_t ec[2][2];  /* per bus: TEC, REC as the HEALTH frame reads them (0: the mock's; sa_set_ec sets them) */
     int depth, fifo[2], refused;  /* the port's TX FIFO (0: no limit, none reported done: the Python mirror's world): frames queued, not yet on the wire, by bus */
 } sa;
 
@@ -78,6 +79,11 @@ static bool usb_write(void *ctx, const uint8_t *p, size_t n, bool droppable) {
     return true;
 }
 
+static void can_ec(void *ctx, int bus, uint8_t *tec, uint8_t *rec) {
+    const sa *s = ctx;
+    *tec = s->ec[bus][0]; *rec = s->ec[bus][1];
+}
+
 static void console(void *ctx, const char *line) {
     sa *s = ctx;
     size_t n = strlen(line);
@@ -95,7 +101,7 @@ sa *sa_new(const double *c, double now, int reset) {
     cfg.ratio = c[0]; cfg.rpm = (int)c[1]; cfg.acc = (int)c[2]; cfg.read_hz = c[3]; cfg.pattern = (int)c[4];
     cfg.tim_period = c[5]; cfg.tim_phase = c[6]; cfg.isr_margin = c[7]; cfg.hardened = c[8] != 0; cfg.fw_id = (uint32_t)c[9];
     s->depth = (int)c[10];
-    fw_app_port io = {s, can_tx, usb_write, console};
+    fw_app_port io = {s, can_tx, usb_write, console, can_ec};
     fw_app_init(&s->app, &cfg, &io, (fw_reset)reset, now);
     return s;
 }
@@ -113,6 +119,7 @@ void sa_tx_done(sa *s, int bus, double t_end) {
     fw_tx_done(&s->app.core, bus, t_end);
 }
 void sa_set_busy(sa *s, int busy) { s->busy = busy != 0; }
+void sa_set_ec(sa *s, int bus, int tec, int rec) { s->ec[bus][0] = (uint8_t)tec; s->ec[bus][1] = (uint8_t)rec; }
 double sa_next_wake(sa *s) { return fw_next_wake(&s->app.core); }
 
 int sa_pop(sa *s, sa_out *o) {

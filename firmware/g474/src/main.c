@@ -351,7 +351,7 @@ int main(void) {
     fw_cfg_t cfg;
     fw_cfg_default(&cfg);
     cfg.fw_id = FW_ID;
-    fw_app_port io = {NULL, hal_can_tx, hal_usb_write, hal_console};
+    fw_app_port io = {NULL, hal_can_tx, hal_usb_write, hal_console, hal_can_ec};
     hal_uart_init(); /* before the core: its first line (why the chip reset) goes to a console that is up */
     fw_app_init(&g_app, &cfg, &io, reset, hal_now());
     hal_trace_boot(TAMP->BKP14R == STALL_MARK || TAMP->BKP1R == CRASH_MARK);

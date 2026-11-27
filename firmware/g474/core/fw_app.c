@@ -47,6 +47,7 @@ void fw_app_report(fw_app *a) {
             h.asks[i] = (uint32_t)l->asks; h.misses[i] = (uint32_t)l->misses;
             h.skips[i] = (uint32_t)l->skips; h.slips[i] = (uint32_t)l->slips;
         }
+        for (int b = 0; b < FW_BUSES; b++) a->io.can_ec(a->io.ctx, b, &h.tec[b], &h.rec[b]);
         size_t hn = fw_wire_health(out, ++a->hseq, &h);
         if (a->io.usb_write(a->io.ctx, out, hn, false)) a->health_sent++;  /* not droppable: the STATUS just written is still in flight (a droppable write is refused then: the bench saw no HEALTH at all) */
     }

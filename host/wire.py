@@ -119,14 +119,15 @@ class StatusMsg:
 
 @dataclass(frozen=True)
 class HealthMsg:
-    """The G474's per-leg health counters, every 80th STATUS (10 Hz; firmware fw_wire_health): lifetime counts since boot, low 32 bits.
-    f5_deferred / f5_clipped / stray / bad_crc / tx_refused are the core's; asks / misses / skips / slips are each leg's (six each)."""
+    """The G474's health counters (10 Hz, fw_wire_health): lifetime since boot, low 32 bits; tec / rec: each CAN bus's TEC / REC now."""
     seq: int
     f5_deferred: int
     f5_clipped: int
     stray: int
     bad_crc: int
     tx_refused: int
+    tec: tuple
+    rec: tuple
     asks: tuple
     misses: tuple
     skips: tuple
@@ -175,8 +176,8 @@ def encode(msg) -> bytes:
 
 def _encode(msg) -> bytes:
     if isinstance(msg, HealthMsg):
-        return frame(T_HEALTH, struct.pack("<H5I24I", msg.seq, msg.f5_deferred, msg.f5_clipped, msg.stray, msg.bad_crc, msg.tx_refused,
-                                           *msg.asks, *msg.misses, *msg.skips, *msg.slips))
+        return frame(T_HEALTH, struct.pack("<H5I24I4B", msg.seq, msg.f5_deferred, msg.f5_clipped, msg.stray, msg.bad_crc, msg.tx_refused,
+                                           *msg.asks, *msg.misses, *msg.skips, *msg.slips, *msg.tec, *msg.rec))
     if isinstance(msg, Target):
         q = np.asarray(msg.q, float)
         if q.shape != (N,) or not np.isfinite(q).all():
@@ -255,11 +256,10 @@ def _decode(kind: int, p: bytes):
                     tuple(DRIVES[d] for d in vals[12:18]), text or None, bool(flags & 1), _s(now), _s(off))
         return StatusMsg(seq, st, fw, cfg, vals[18], vals[19], vals[20])
     if kind == T_HEALTH:
-        if len(p) != 2 + 5 * 4 + 4 * 6 * 4:
+        if len(p) != 2 + 5 * 4 + 4 * 6 * 4 + 4:
             raise WireError("health: wrong length")
-        seq, f5d, f5c, stray, bad, txr = struct.unpack("<H5I", p[:22])
-        legs = struct.unpack("<24I", p[22:])
-        return HealthMsg(seq, f5d, f5c, stray, bad, txr, legs[0:6], legs[6:12], legs[12:18], legs[18:24])
+        v = struct.unpack("<H5I24I4B", p)  # seq, the core's five, asks/misses/skips/slips (six each), tec (2), rec (2)
+        return HealthMsg(v[0], *v[1:6], v[30:32], v[32:34], v[6:12], v[12:18], v[18:24], v[24:30])
     if kind == T_REPLY:
         seq, ok = struct.unpack("<HB", p[:3])
         text, end = _read_text(p, 3)

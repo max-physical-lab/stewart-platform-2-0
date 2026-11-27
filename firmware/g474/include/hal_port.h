@@ -40,6 +40,7 @@ void hal_core_usb_rx(const uint8_t *p, size_t n);
 /* CAN (hal_can.c, hal_can_irq.c) */
 void hal_can_init(void);
 bool hal_can_tx(void *ctx, int bus, const fw_frame *fr); /* false: the frame is not queued (FIFO full) */
+void hal_can_ec(void *ctx, int bus, uint8_t *tec, uint8_t *rec); /* the bus' FDCAN error counters (ECR: TEC 0-7, REC 8-14) */
 void hal_can_watch(double now);                        /* once a wake: stuck TX frames, the once-a-second S lines */
 
 /* USB (usb_cdc.c, usb_conf.c, usb_desc.c) */

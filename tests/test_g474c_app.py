@@ -284,6 +284,7 @@ def test_health_frames_come_at_10_hz_and_their_counts_only_grow():
     ad.config(w.p.t, calib)
     go(w, 1.5)  # configured, booted
     assert ad.power(w.p.t, 0)  # enable: the reads run
+    ad.set_ec(1, 37, 5)  # the port's bus-1 error counters: the frames carry them (the mock's set values)
     t0, n0 = w.p.t, len(ad.health)
     while w.p.t < t0 + 2.0:
         w.step()
@@ -293,3 +294,4 @@ def test_health_frames_come_at_10_hz_and_their_counts_only_grow():
     for a, b in zip(h, h[1:]):
         assert all(x <= y for x, y in zip(a.asks + a.misses + a.skips + a.slips, b.asks + b.misses + b.skips + b.slips))
     assert h[-1].asks[0] > 0 and h[-1].bad_crc == 0
+    assert h[-1].tec == (0, 37) and h[-1].rec == (0, 5)

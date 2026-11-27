@@ -14,6 +14,8 @@ typedef struct {
      * buffer is busy (and says so by returning false). A REPLY is not droppable: the port queues it. */
     bool (*usb_write)(void *ctx, const uint8_t *p, size_t n, bool droppable);
     void (*console)(void *ctx, const char *line); /* may be NULL */
+    /* the bus' FDCAN error counters (TEC, REC) for a HEALTH frame: the G474 reads its ECR, the simulation its set values */
+    void (*can_ec)(void *ctx, int bus, uint8_t *tec, uint8_t *rec);
 } fw_app_port;
 
 typedef struct {

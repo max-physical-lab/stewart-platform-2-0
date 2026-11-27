@@ -173,3 +173,12 @@ def test_each_golden_frame_is_what_c_encodes_or_decodes(case):
         else:
             assert (g.seq, list(g.addr), list(g.sign), list(g.turns)) == (f["seq"], f["addr"], f["sign"], f["turns"])
             assert A.crc32(struct.pack("<6B6b6h", *f["addr"], *f["sign"], *f["turns"])) == f["crc32"]
+
+
+def test_health_carries_each_buss_tec_and_rec_and_the_old_layout_is_refused():
+    m = wire.HealthMsg(9, 1, 2, 3, 4, 5, (37, 200), (5, 127), tuple(range(6)), tuple(range(6, 12)), tuple(range(12, 18)), tuple(range(18, 24)))
+    back = wire.decode(wire.encode(m)[:-1])  # (decode takes one frame's body, the bytes before its 0x00)
+    assert isinstance(back, wire.HealthMsg) and back.tec == (37, 200) and back.rec == (5, 127) and back.slips == m.slips
+    old = struct.pack("<H5I24I", 9, 1, 2, 3, 4, 5, *range(24))  # the frame before the bus counters: a different length
+    with pytest.raises(wire.WireError):
+        wire._decode(wire.T_HEALTH, old)

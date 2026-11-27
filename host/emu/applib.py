@@ -39,7 +39,7 @@ _SIG = {
     "sa_new": (vp, [dp, C.c_double, C.c_int]), "sa_free": (None, [vp]), "sa_set_cal": (None, [vp, dp, dp]),
     "sa_rx": (None, [vp, C.c_double, u8p, C.c_size_t]), "sa_run": (None, [vp, C.c_double]),
     "sa_can_rx": (None, [vp, C.c_double, C.c_int, u8p, C.c_int, C.c_double]), "sa_bus_busy": (None, [vp, C.c_int, C.c_double]),
-    "sa_set_busy": (None, [vp, C.c_int]), "sa_next_wake": (C.c_double, [vp]), "sa_tx_done": (None, [vp, C.c_int, C.c_double]),
+    "sa_set_busy": (None, [vp, C.c_int]), "sa_set_ec": (None, [vp, C.c_int, C.c_int, C.c_int]), "sa_next_wake": (C.c_double, [vp]), "sa_tx_done": (None, [vp, C.c_int, C.c_double]),
     "sa_pop": (C.c_int, [vp, C.POINTER(lib.Out)]), "sa_up": (C.c_size_t, [vp, u8p, C.c_size_t]),
     "sa_console": (C.c_size_t, [vp, u8p, C.c_size_t]), "sa_get": (C.c_double, [vp, C.c_int, C.c_int]),
     "sa_core_get": (C.c_double, [vp, C.c_int, C.c_int]), "sa_core_status": (None, [vp, C.c_double, dp, u8p, C.c_int]),
@@ -147,6 +147,10 @@ class AppC:
 
     def set_busy(self, busy: bool) -> None:
         self.L.sa_set_busy(self.h, int(busy))
+
+    def set_ec(self, bus: int, tec: int, rec: int) -> None:
+        """The error counters the port reports for `bus` from now on (the mock of the G474's ECR)."""
+        self.L.sa_set_ec(self.h, bus, tec, rec)
 
     def pop(self) -> list[tuple[int, int, bytes, float]]:
         out, o = [], lib.Out()

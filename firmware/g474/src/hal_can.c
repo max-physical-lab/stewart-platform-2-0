@@ -6,6 +6,8 @@
 
 #include "fw_bittime.h"
 #include "hal_can.h"
+#include "fw_wire.h"
+_Static_assert(CAN_N == FW_BUSES, "the bus count the core reports (fw_wire.h) is the HAL's");
 
 hbus g_can[CAN_N];
 
@@ -116,6 +118,13 @@ void hal_can_init(void) {
 /* a frame from the core into bus `bus`' TX FIFO. The core sends only when the wire is meant to be free, so the FIFO is
  * normally empty. A full one (the FIFO is 3 deep) is counted and refused: the core sends a read or an F5 again (C2, the next tick)
  * and keeps a control frame (0x92 F3 F7 0x3D) in its own queue until the port takes it (fw_ctl.c). */
+void hal_can_ec(void *ctx, int bus, uint8_t *tec, uint8_t *rec) {
+    (void)ctx;
+    uint32_t ecr = g_can[bus].h.Instance->ECR;
+    *tec = (uint8_t)(ecr & FDCAN_ECR_TEC);
+    *rec = (uint8_t)((ecr & FDCAN_ECR_REC) >> FDCAN_ECR_REC_Pos);
+}
+
 bool hal_can_tx(void *ctx, int bus, const fw_frame *fr) {
     hbus *b = &g_can[bus];
     FDCAN_TxHeaderTypeDef hdr = {0};
