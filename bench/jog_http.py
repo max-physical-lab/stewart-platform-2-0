@@ -1,5 +1,7 @@
 """HTTP routes for the local bench console."""
 import json
+import signal
+import sys
 
 from . import lab_settings as settings
 from http.server import BaseHTTPRequestHandler
@@ -11,6 +13,28 @@ from .lab_analysis import analyze
 BENCH = Path(__file__).parent
 ROUTES = {"/": "motor.html", "/motor": "motor.html", "/fan": "fan.html", "/imu": "imu.html",
           "/ui.css": "ui.css", "/ui.js": "ui.js", "/oscillation.js": "oscillation.js", "/lab_history.js": "lab_history.js", "/group.js": "group.js"}
+
+
+def serve(rig, server) -> None:
+    """Serve `server` until the process is told to end: SIGTERM, SIGHUP or Ctrl-C. Then the page's own Stop (rig.stop_all: every drive
+    braked and holding), the bridge's port let go, and the HTTP port released (server_close) — also when serving raised."""
+    def ended(signum, _frame):
+        raise SystemExit(128 + signum)
+
+    old = {sig: signal.signal(sig, ended) for sig in (signal.SIGTERM, signal.SIGHUP)}
+    try:
+        server.serve_forever()
+    finally:
+        try:
+            print(f"stopping: {rig.stop_all()}", file=sys.stderr)
+        except Exception as exc:  # noqa: BLE001 — the stop is the last word of a process that is ending: said, not raised over the rest
+            print(f"stop failed: {type(exc).__name__}: {exc}", file=sys.stderr)
+        rig.br.close()
+        server.server_close()
+        for sig, handler in old.items():
+            signal.signal(sig, handler)
+
+
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css", ".js": "text/javascript"}
 
 

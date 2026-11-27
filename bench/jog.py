@@ -23,7 +23,7 @@ from .lab_connection import poll as poll_device, reconnect as reconnect_device
 from .offline import OfflineBridge
 from .lab_group import GroupRun
 from .oscillation import Oscillation
-from .jog_http import handler
+from .jog_http import handler, serve
 from .servo import AXIS_PER_REV, MODE_MAX_RPM, Servo
 
 MODES = {0: "CR_OPEN", 1: "CR_CLOSE", 2: "CR_vFOC", 3: "SR_OPEN", 4: "SR_CLOSE", 5: "SR_vFOC"}
@@ -281,7 +281,7 @@ def main():
         rig.scan()
     threading.Thread(target=rig.poll, daemon=True).start()
     print(f"bridge {port}; open http://127.0.0.1:{a.http}/")
-    ThreadingHTTPServer(("127.0.0.1", a.http), handler(rig)).serve_forever()
+    serve(rig, ThreadingHTTPServer(("127.0.0.1", a.http), handler(rig)))
 
 
 if __name__ == "__main__":

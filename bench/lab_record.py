@@ -9,6 +9,8 @@ import time
 import uuid
 from pathlib import Path
 
+from source import provenance
+
 from .bridge import Capture
 
 ROOT = Path(__file__).resolve().parent.parent / "design" / "out" / "bench-lab"
@@ -24,6 +26,7 @@ class Recording:
         self.started_wall = time.time()
         self.error = ""
         self.dropped = 0
+        self.git = provenance.commit()  # the source the run was taken with (manifest.json `git`)
         self._queue: queue.Queue[dict | None] = queue.Queue(maxsize=capacity)
         self._done = threading.Event()
         # Open synchronously: a run must not start if storage cannot be created.
@@ -39,7 +42,7 @@ class Recording:
     def _manifest(self, status: str):
         dest = self.path / "manifest.json"
         temp = self.path / "manifest.tmp"
-        temp.write_text(json.dumps({"id": self.id, "status": status, "meta": self.meta,
+        temp.write_text(json.dumps({"id": self.id, "status": status, "meta": self.meta, "git": self.git,
                                     "started_wall": self.started_wall, "error": self.error,
                                     "dropped_events": self.dropped}, ensure_ascii=False, indent=2))
         temp.replace(dest)
