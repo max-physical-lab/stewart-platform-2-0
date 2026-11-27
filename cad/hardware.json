@@ -1,0 +1,4 @@
+{
+ "crank_len": 108.6,
+ "note": "2026-11-27: the built crank is 108.6 mm (pivot to lower joint; the CAD has 68.8): a stand-in until the STEP is re-exported with it, then delete this file (the build refuses it once the STEP matches)"
+}
