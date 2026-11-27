@@ -103,11 +103,23 @@ class Model:
         return np.degrees(e), float(np.sqrt(np.mean((y - f(e)) ** 2)))
 
 
+def teeth(e_deg: float) -> int:
+    """Whole stage-1 teeth in a crank's error (0: none, or not a whole number of them)."""
+    k = round(e_deg / TOOTH[0])
+    return k if abs(e_deg) >= LIMIT and abs(e_deg - k * TOOTH[0]) < LIMIT / 2 else 0
+
+
+def correction(e_deg: float) -> float:
+    """What recovery sets right: a skip is whole teeth exactly (the calibration comes back, not the camera's read of it)."""
+    k = teeth(e_deg)
+    return k * TOOTH[0] if k else (e_deg if abs(e_deg) >= LIMIT else 0.0)
+
+
 def verdict(e_deg: float) -> str:
     if abs(e_deg) < LIMIT:
         return "ok"
-    k = round(e_deg / TOOTH[0])
-    if k and abs(e_deg - k * TOOTH[0]) < LIMIT / 2:
+    k = teeth(e_deg)
+    if k:
         st2 = f" or {k // 4:+d} stage-2" if k % 4 == 0 else ""
         return f"SKIPPED {k:+d} stage-1 tooth{st2}"
     return "MOVED (not a whole tooth: the crank on its shaft?)"
@@ -184,7 +196,7 @@ def check(model: Model, frames: int, apply: bool) -> int:
         print(f"  id{i + 1}: {e[i]:+6.2f} deg  {verdict(e[i])}")
     if not bad:
         return 0
-    cmds = [c for i, c in enumerate(BC.zero_commands(np.where(np.isin(np.arange(6), bad), e, 0.0), np.asarray(still.theta))) if i in bad]
+    cmds = [c for i, c in enumerate(BC.zero_commands(np.array([correction(x) for x in e]), np.asarray(still.theta))) if i in bad]
     print("recovery (`lg zero`, nothing moves; a leg that is on is braked):\n  " + "\n  ".join(cmds))
     if apply:
         for c in cmds:

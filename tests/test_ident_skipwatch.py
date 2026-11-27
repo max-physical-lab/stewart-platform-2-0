@@ -29,3 +29,4 @@ def test_one_still_finds_the_skipped_leg_and_its_tooth(rig_json):
     assert abs(e[2] - 1.125) < 0.05 and np.abs(np.delete(e, 2)).max() < 0.05 and rms < 0.3, (e, rms)
     assert SW.verdict(e[2]) == "SKIPPED +1 stage-1 tooth" and SW.verdict(e[0]) == "ok"
     assert SW.verdict(-4.5) == "SKIPPED -4 stage-1 tooth or -1 stage-2" and SW.verdict(1.7).startswith("MOVED")
+    assert SW.correction(e[2]) == 1.125 and SW.correction(1.7) == 1.7 and SW.correction(0.3) == 0.0  # a skip: whole teeth exactly
