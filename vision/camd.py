@@ -56,12 +56,13 @@ def legs_status(path: Path = LEGSD) -> dict:
         return {}
 
 
-def open_camera(exposure_ms: float | None) -> UsbSource:
-    """The first camera that gives 1280 × 960 at 120 fps MJPG (the DECXIN; felix's own FaceTime camera does not)."""
+def open_camera(exposure_ms: float | None, fps: float = 30.0) -> UsbSource:
+    """The first camera that gives 1280 × 960 MJPG (the DECXIN; felix's own FaceTime camera does not), asked for `fps`: every
+    grabbed frame is decoded (120 fps cost 1.3 cores on felix, 2026-11-28) and the USB hub is shared with the G474."""
     errs = []
     for i in range(4):
         try:
-            return UsbSource(i, exposure_ms=exposure_ms)
+            return UsbSource(i, fps=fps, exposure_ms=exposure_ms)
         except CameraError as e:
             errs.append(f"{i}: {e}")
     raise CameraError("no 1280x960 camera (is it plugged into felix, and was Allow clicked?): " + "; ".join(errs))
@@ -191,9 +192,10 @@ def main() -> None:
     ap.add_argument("--exposure-ms", type=float, default=None, help="manual exposure (still frames tolerate auto)")
     ap.add_argument("--square", type=float, default=Target.square, help="the print's measured square, mm")
     ap.add_argument("--max-fps", type=float, default=MAX_FPS, help="frames detected per second (the rest are dropped)")
+    ap.add_argument("--cam-fps", type=float, default=30.0, help="the camera's own rate (each frame is decoded)")
     a = ap.parse_args()
     os.nice(NICE)
-    camd = Camd(open_camera(a.exposure_ms), Target(square=a.square, marker=0.75 * a.square), a.max_fps)
+    camd = Camd(open_camera(a.exposure_ms, a.cam_fps), Target(square=a.square, marker=0.75 * a.square), a.max_fps)
     print(f"camd: {camd.src.info['size']} {camd.src.info['fourcc']} {camd.src.info['fps']:g} fps; http://{a.bind}:{a.port}/status", flush=True)
     serve(camd, a.bind, a.port)
 
