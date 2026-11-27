@@ -122,9 +122,11 @@ def assemble(step: Path = DEFAULT_STEP) -> tuple:
         if gear is None:
             raise ValueError("a crank extension needs the gearbox (cad/full_gearbox.step)")
         parts = extend(parts, catalog, e, gear["output_hub_r"], hub)
-    crank_len = crank.load(HARDWARE)
+    crank_len, crank_rest = crank.load(HARDWARE)
     if crank_len is not None:
         parts = crank.lengthen(parts, catalog, crank_len)
+    if crank_rest:
+        parts = crank.raise_rest(parts, catalog, crank_rest)
     parts = bearings.install(parts, catalog)  # before the rig: bodies collect them by name
     return parts, catalog, design, pairs, gear, e, hub
 
