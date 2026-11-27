@@ -3,6 +3,7 @@ enable, a short traj run, the stat line it leaves, its replay (same command hash
 Stops a run, and the refusals (no Enable, a traj that does not start where the legs are). Slow (the emulator at scale 0.25 is 4 wall s per
 link s): marked `slow`, so the default tier skips it; run it with `-m ''` (npm test does)."""
 
+import hashlib
 import json
 import os
 import threading
@@ -12,10 +13,10 @@ import urllib.request
 import numpy as np
 import pytest
 
-from host import machsel
+from host import calib, machsel
 from host.legs import gap, record, replay
 from host.legs.daemon import Daemon, open_session
-from host.legs.engine import Engine
+from host.legs.engine import HZ, Engine
 
 pytestmark = pytest.mark.slow
 SCALE = 0.25  # link s per wall s: the emulator's plant steps at a quarter of real time (light on this laptop); delays are link time
@@ -116,6 +117,10 @@ def test_a_traj_run_leaves_a_stat_line_in_its_file(bench):
     # (the emulated bench shows 0-3 ms on this laptop, the prototype's daemon 2.8 and 3.45 on the same paths; the real bench 12.6)
     assert 0.0 <= rec.stat["delay_ms"] < 20.0 and rec.stat["rms"] < 1.0 and rec.stat["n"] == len(rec.ticks)
     assert rec.header["machine"] == "emu" and rec.header["mode"] == "traj" and rec.header["dur"] == pytest.approx(1.0)
+    # provenance: the code (git describe, -dirty when the tree is), the calibration file's bytes (zero saved it before the run), the loop rate
+    assert isinstance(rec.header["git"], str) and rec.header["git"]
+    assert rec.header["hz"] == HZ and rec.header["calibration_sha"] == hashlib.sha256(open(calib.default_path(), "rb").read()).hexdigest()
+    assert rec.end["overruns"] >= 0 and rec.end["loop_ms_max"] >= rec.end["loop_ms_mean"] > 0 and rec.end["dropped"] == 0
     assert rec.stat == run["stat"] == record.read(run["file"]).stat
     assert os.path.exists(os.path.join(runs, "link-test.jsonl"))  # every byte of the link is kept beside the runs
 
