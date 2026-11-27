@@ -38,3 +38,15 @@
 - 同名跨模組：`safety`（`host/`、`host/legs/`、`bench/protection.py`）、`limits`（`host/`、`bench/`）、`frf`（`host/`、`host/legs/`）、`record`（`host/`、`host/legs/`、`bench/lab_record.py`、`ident/`）。
 - 「延遲／誤差」有多套且量的對象不同：`host/legs/runstat.py`（指令→讀回，每次 run 結束都算）、`mech/servo_score.py`（SERVO42D 模型評分）、`bench/metrics*.py`（擷取檔解碼）、`host/streamlat.py`（即時 Stream 響應）、`ident/latency.py`（相機曝光→主機）。
 - 錄製格式兩種：`hwc.run/1` 與 `run-<stamp>.jsonl`（legs）。
+
+## bench/ 的編號檔（不改名：歷史結果的 README 與 log 記著 `python -m bench.plots3` 這類重現指令）
+
+| 檔 | 內容 |
+|---|---|
+| `metrics.py`／`metrics2.py`／`metrics3.py`／`metrics4.py` | 擷取檔指標：基礎（位置、速度、延遲）／指令比較、中途改指令、低速漣波／保護實驗時間軸／匯流排與同步 |
+| `plots.py`～`plots4.py` | 學術格式圖：基礎／速度、加速、重複性、極限環／保護／匯流排與同步 |
+| `tests.py`～`tests6.py` | 實驗原語（只下指令＋錄原始資料）：基礎／第二輪探測／保護（0x9D、0x98）／0x9D 觸發判據／bus error 定位／匯流排服務能力與群組 |
+
+## felix 的 `~/tmp/sp2/`（台架暫存區，不在 repo）
+
+2026-11-28 整理：根目錄只留活的（`legsd.py`、`runstat.py`、`xtraj.py`、`bin/lg`、`ctl/`、`runs/`、`calibration.current.json`、三個 `*-wt`、`camd.*`、`stamp.*`）；舊實驗資料在 `data/`、一次性腳本在 `scripts/`、log 在 `logs/`、校正快照在 `calibrations/`、舊 daemon 在 `legsd-old/`；`manifest.json` 記每個搬動（只改名，沒刪任何東西）。新程式在 `host/legs/`，部署到 felix 後取代 `legsd.py`。
