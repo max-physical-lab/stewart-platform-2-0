@@ -14,10 +14,11 @@ from pathlib import Path
 
 import numpy as np
 
+from host.wiremsg import N
+
 ROOT = Path(__file__).resolve().parents[2]
 FW = ROOT / "firmware" / "g474"
 EXT = "dylib" if sys.platform == "darwin" else "so"
-N = 6
 
 
 class Out(C.Structure):

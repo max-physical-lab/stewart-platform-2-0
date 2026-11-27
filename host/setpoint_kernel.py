@@ -28,6 +28,7 @@ import numpy as np
 from llvmlite import ir
 from numba.extending import intrinsic
 
+from host.wiremsg import N
 from source.jitcache import fresh
 
 fresh(__file__)
@@ -35,7 +36,6 @@ fresh(__file__)
 BRAKE_MIN = 0.1  # of the room
 SNAP = 1e-4  # mm, deg: closer than this and slower than MOVING: at the target
 MOVING = 1e-3  # mm/s, deg/s: faster than this on some axis is still on its way
-N = 6
 J0, A0, VA0, VT0, R0 = 0, 36, 72, 108, 144  # offsets in the pack: J, A, VA (6×6, rows), Vᵀ (k, leg), room (6)
 PACK = 150
 SCRATCH = 30

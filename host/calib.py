@@ -35,8 +35,7 @@ from pathlib import Path
 import numpy as np
 
 from .wire import CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN, ConfigCmd
-
-N = 6
+from .wiremsg import N
 VERSION = 1
 PATH = Path(__file__).resolve().parent.parent / "design" / "out" / "calibration.json"
 MAX_TURNS = 40  # |turns| beyond this is not a crank (the full space spans -6.2..+3.8 turns of 22.5°)

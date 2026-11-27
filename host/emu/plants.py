@@ -15,10 +15,9 @@ import numpy as np
 
 from balance.drive import Drive
 from balance.servo import MACHINE_VDC, load, with_vdc
+from host.wiremsg import N
 
 from .drivelink import DriveLink
-
-N = 6
 
 
 class CrudePlant:

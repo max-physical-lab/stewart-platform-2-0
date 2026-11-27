@@ -9,11 +9,11 @@ from dataclasses import dataclass
 import numpy as np
 
 from host import wire
+from host.wiremsg import N
 
 from . import lib
 
 L = lib.L
-N = 6
 vp, dp, u8p = C.c_void_p, C.POINTER(C.c_double), C.c_char_p
 
 
