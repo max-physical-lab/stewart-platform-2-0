@@ -109,7 +109,8 @@ class Camd:
         if save:
             cv2.imwrite(str(r["dir"] / name), img, [cv2.IMWRITE_PNG_COMPRESSION, 1])
             r["last_img"] = t
-        row = {"k": k, "t": round(t - self.t0, 4), **legs, "ids": ids.tolist(), "px": np.round(px, 3).tolist(), "img": name}
+        wall = time.time() - (time.monotonic() - t)  # the grab on the wall clock: legsd's run files tick on it (5 ms, full precision)
+        row = {"k": k, "t": round(t - self.t0, 4), "wall": round(wall, 4), **legs, "ids": ids.tolist(), "px": np.round(px, 3).tolist(), "img": name}
         r["fh"].write(json.dumps(row) + "\n")
         r["count"] = k + 1
 
