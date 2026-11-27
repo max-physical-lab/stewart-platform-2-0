@@ -78,6 +78,8 @@ class Daemon:
         except BaseException as e:
             eng.shutdown(f"exception {type(e).__name__}: {e}")
         finally:
+            if eng.run is not None:
+                eng.run.settle(2.0)  # the run file's writer thread has its end line down before the process goes
             self.httpd.shutdown()
             self.httpd.server_close()
             try:
