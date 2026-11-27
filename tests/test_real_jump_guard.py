@@ -72,16 +72,22 @@ def test_off_nothing_is_judged():
     assert len(m.sent) == 2
 
 
-def test_a_non_finite_angle_is_told_to_nothing_in_any_state_it_would_pass_every_comparison():
-    for state in ("on", "off"):
-        for bad in (np.nan, np.inf):
-            m = Machine(state=state)
-            q = np.zeros(6)
-            q[2] = bad
-            r = runner(m, q)
-            try:
-                r._tick(0.0)
-                raise AssertionError("not refused")
-            except RuntimeError as e:
-                assert "finite" in str(e)
-            assert not m.sent
+def test_a_non_finite_angle_with_the_drives_on_is_told_to_nothing_it_would_pass_a_gap_greater_than_check():
+    for bad in (np.nan, np.inf):
+        m = Machine()
+        q = np.zeros(6)
+        q[2] = bad
+        r = runner(m, q)
+        try:
+            r._tick(0.0)
+            raise AssertionError("not refused")
+        except RuntimeError as e:
+            assert "jumped" in str(e)
+        assert not m.sent
+
+
+def test_off_a_non_finite_angle_is_not_judged_the_host_follows_encoders_a_booting_machine_has_none():
+    m = Machine(state="off")
+    r = runner(m, np.full(6, np.nan))
+    r._tick(0.0)
+    assert len(m.sent) == 1
