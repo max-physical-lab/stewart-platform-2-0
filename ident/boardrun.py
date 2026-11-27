@@ -28,7 +28,7 @@ import numpy as np
 from balance.kin import CrankIK
 from balance.plant import ASSETS
 
-LEGSD, CAMD = "http://100.118.39.104:8740", "http://100.118.39.104:8750"
+LEGSD, CAMD = "http://100.118.39.104:8740", "http://100.118.39.104:8751"
 BOX = np.array([8.0, 8.0, 8.0, 3.0, 3.0, 5.0])  # half-range: x y z mm, roll pitch yaw deg (z about ZMID)
 ZMID = 3.0
 CORNER = 0.7

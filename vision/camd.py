@@ -8,10 +8,10 @@ It runs at nice NICE and detects at most MAX_FPS frames a second (the others are
 which faults the G474 if it is stalled > 250 ms. A still of 1.5 s is 15 detected frames.
 
 Then from anywhere on the tailnet (oscar):
-    curl -s 100.118.39.104:8750/status                       camera mode, fps, corners in the newest frame
-    curl -s 100.118.39.104:8750/snap -o snap.jpg             the newest frame with the corners drawn (look before trusting)
-    curl -s '100.118.39.104:8750/record?name=plate1&mode=plate&seconds=120'   start a recording (returns at once)
-    curl -s 100.118.39.104:8750/stop                         end it early
+    curl -s 100.118.39.104:8751/status                       camera mode, fps, corners in the newest frame
+    curl -s 100.118.39.104:8751/snap -o snap.jpg             the newest frame with the corners drawn (look before trusting)
+    curl -s '100.118.39.104:8751/record?name=plate1&mode=plate&seconds=120'   start a recording (returns at once)
+    curl -s 100.118.39.104:8751/stop                         end it early
 
 A recording (~/tmp/sp2/board/<name>/): `rows.jsonl`, one line per detected frame: t (s, the daemon's clock at the grab),
 the legs' theta and state read from legsd's status file at that moment (mode=plate; deg, legsd's own convention), the
@@ -38,7 +38,7 @@ import numpy as np
 from .source import CameraError, UsbSource
 from .target import Target, detect, detector
 
-BIND, PORT = "100.118.39.104", 8750
+BIND, PORT = "100.118.39.104", 8751
 OUT = Path(os.path.expanduser("~/tmp/sp2/board"))
 LEGSD = Path(os.path.expanduser("~/tmp/sp2/ctl/status.txt"))
 IMG_EVERY = 0.5  # s between saved images in mode=plate
