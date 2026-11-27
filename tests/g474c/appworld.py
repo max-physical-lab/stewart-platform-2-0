@@ -50,6 +50,9 @@ class AppAdapter(A.AppC):
     def config(self, t: float, calib: Calib) -> wire.Reply:
         return self._send(t, calib.config(self._next()))
 
+    def origin(self, t: float, turns) -> wire.Reply:
+        return self._send(t, wire.OriginCmd(self._next(), tuple(turns)))
+
     def run(self, t: float) -> None:
         super().run(t)
         for m in self.messages():

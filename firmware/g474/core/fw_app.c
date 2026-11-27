@@ -76,6 +76,12 @@ static void handle(fw_app *a, double now, const fw_down *m) {
         bool ok = fw_config(&a->core, now, m->addr, m->sign, m->turns, m->current);
         a->ack = m->seq;
         reply(a, m->seq, ok, ok ? "" : a->core.err);
+    } else if (m->type == WT_ORIGIN) {
+        a->configs++;
+        a->core.now = now;
+        bool ok = fw_origin(&a->core, now, m->turns);
+        a->ack = m->seq;
+        reply(a, m->seq, ok, ok ? "" : a->core.err);
     }
 }
 

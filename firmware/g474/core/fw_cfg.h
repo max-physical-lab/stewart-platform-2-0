@@ -141,6 +141,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_PLAY_DT 0.25e-3       /* the least spacing of two playout frames an extrapolation divides by (the host's is 1.25 ms) */
 /* the F5 frame: 16384 absAxis counts a motor turn (g474-delivery §4.3) */
 #define FW_ABS_AXIS 16384
+#define FW_NO_TURN INT16_MIN /* ORIGIN: this leg's turns are not changed */
 #define FW_TWO_PI (2 * 3.14159265358979323846)
 
 #endif

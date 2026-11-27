@@ -30,6 +30,11 @@ Down (PC -> G474), one TARGET every host tick (800 Hz):
                leg the wrong way on the next TARGET. The host therefore waits for the first STATUS, and sends CONFIG
                only to an `off`/`booting` G474 that reports another `cfg`; to a powered one reporting another `cfg`
                it refuses to connect (the operator stops and releases it, or power-cycles it).
+  0x04 ORIGIN  seq u16, turns 6 x i16 (NO_TURN: that leg is left alone)                         -> REPLY
+               The live re-zero of crank turns (host/rezero.py): "leg i's whole turn, in the frame you report, is k". The G474
+               sets that leg's q to (q mod one 22.5 deg turn) + k turns, moving its offset and slew base with it, so what the drive is
+               told is unchanged and nothing moves; its `turns` (and the CRC in STATUS.cfg) become k, which is what a boot at this pose
+               needs. Absolute, so asking again is harmless. Allowed only while no leg is driven: `off`, or `stopped`.
 Up (G474 -> PC), one STATUS every F5 timer tick (800 Hz) whether or not the PC talks:
   0x81 STATUS  seq u16 (counts, wraps: a gap is a lost frame), state u8 (STATES), flags u8 (bit 0 clearable),
                fw u32 (the firmware's source hash: lessons-from-1.0 E), cfg u32, now i64 µs and off i64 µs
@@ -39,10 +44,10 @@ Up (G474 -> PC), one STATUS every F5 timer tick (800 Hz) whether or not the PC t
                qok: bit i set = leg i's `q` (and `t`) is a valid crank angle. After an unsafe reset (watchdog, lockup) the
                G474 may not know the true positions: for the legs it does not know it sends NaN q and t (the C firmware, fw_status), and their q is not a pose.
                tgt: how many TARGET frames the G474 has applied (a valid frame it took into its trajectory), mod 65536.
-               ack: the seq of the last POWER or CONFIG it processed (answered or refused). They are the host's proof
+               ack: the seq of the last POWER, CONFIG or ORIGIN it processed (answered or refused). They are the host's proof
                that it is heard: TARGETs sent but `tgt` standing still, or a command whose `ack` never arrives, is a deaf
                G474 (USB receive hung) whatever its STATUS otherwise says. The fixed fields come first, the text last.
-  0x82 REPLY   seq u16 (of the POWER or CONFIG), ok u8, text u8 length + UTF-8 (a refusal's reason)
+  0x82 REPLY   seq u16 (of the POWER, CONFIG or ORIGIN), ok u8, text u8 length + UTF-8 (a refusal's reason)
 STATUS is a FIXED 800 Hz in every state and every scheduling tier (controller-g474.md §5: the ACTIVE/SETTLED/IDLE
 tiers govern only the CAN F5 traffic to the motors): the host reads 50 ms (40 reports) of STATUS silence as a lost link.
 The PC's silence is the G474's to watch: no valid frame from the PC for 250 ms while `on` -> fault, the drives hold.
@@ -69,7 +74,8 @@ if TYPE_CHECKING:
 N = 6
 NONE_US = -(2 ** 63)  # "none": a time that is not known (Status NaN)
 MAX_TEXT = 200
-T_TARGET, T_POWER, T_CONFIG, T_STATUS, T_REPLY, T_HEALTH = 0x01, 0x02, 0x03, 0x81, 0x82, 0x83
+T_TARGET, T_POWER, T_CONFIG, T_ORIGIN, T_STATUS, T_REPLY, T_HEALTH = 0x01, 0x02, 0x03, 0x04, 0x81, 0x82, 0x83
+NO_TURN = -(2 ** 15)  # ORIGIN: this leg's turn is left as it is
 ACTIONS = ("enable", "release", "stop", "clear", "reboot")  # the code is the index + 1; host/fwpower.py has the first four
 LEG_ACTIONS = ("reboot",)  # the actions that carry a leg index
 CURRENT_MIN, CURRENT_MAX, CURRENT_DEFAULT = 100, 3000, 3000  # mA: the drive's working current (42D max 3000: servo42d/04 0x83); the default is what the flash holds
@@ -103,6 +109,12 @@ class ConfigCmd:
     @property
     def crc(self) -> int:
         return config_crc(self.addr, self.sign, self.turns, self.current)
+
+
+@dataclass(frozen=True)
+class OriginCmd:
+    seq: int
+    turns: tuple  # per leg: the whole crank turn to set, or NO_TURN
 
 
 @dataclass(frozen=True)
@@ -200,6 +212,8 @@ def _encode(msg) -> bytes:
         return frame(T_POWER, struct.pack("<HB", msg.seq, code))
     if isinstance(msg, ConfigCmd):
         return frame(T_CONFIG, struct.pack("<H6B6b6h6H", msg.seq, *msg.addr, *msg.sign, *msg.turns, *msg.current))
+    if isinstance(msg, OriginCmd):
+        return frame(T_ORIGIN, struct.pack("<H6h", msg.seq, *msg.turns))
     if isinstance(msg, StatusMsg):
         st = msg.status
         flags = 1 if st.clearable else 0
@@ -248,6 +262,9 @@ def _decode(kind: int, p: bytes):
     if kind == T_CONFIG:
         seq, *rest = struct.unpack("<H6B6b6h6H", p)
         return ConfigCmd(seq, tuple(rest[:6]), tuple(rest[6:12]), tuple(rest[12:18]), tuple(rest[18:]))
+    if kind == T_ORIGIN:
+        seq, *turns = struct.unpack("<H6h", p)
+        return OriginCmd(seq, tuple(turns))
     if kind == T_STATUS:
         seq, state, flags, fw, cfg, now, off = struct.unpack("<HBBIIqq", p[:28])
         vals = struct.unpack("<6q6f6BHHB", p[28:28 + 83])

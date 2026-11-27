@@ -143,6 +143,7 @@ void fw_cfg_default(fw_cfg_t *c);
 void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now);
 void fw_set_cal(fw_t *f, const double *abs_zero, const double *land); /* the factory's: abs_zero motor rad, land crank rad */
 bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, const int16_t *turns, const uint16_t *current); /* host/wire.py CONFIG; false: refused, f->err says why */
+bool fw_origin(fw_t *f, double now, const int16_t *turns);   /* host/wire.py ORIGIN: the live re-zero of crank turns (fw_config.c); false: refused, f->err says why */
 int fw_leg_of(const fw_t *f, int bus, unsigned id); /* the leg whose drive has that address on that bus; -1 none */
 uint32_t fw_crc32(const uint8_t *p, size_t n);
 bool fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged); /* host/firmware.py usb(); true: counted in STATUS tgt (fw_admit.c) */

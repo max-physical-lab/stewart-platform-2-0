@@ -94,7 +94,45 @@ static void a_change_waits_for_a_step_under_way_or_a_held_drive_and_keeps_the_bu
     CHECK(w.f.bus[1].bus_offs[2] == 1000 && w.f.bus_fault_n == 1 && w.f.bus[1].quiet_until > 1.05); /* the 3-in-10-s count survives the restart */
 }
 
+static void origin_sets_a_legs_whole_turn_absolutely_and_moves_nothing(void) {
+    uw_init(&w);
+    CHECK(fw_config(&w.f, 0.0, ADDR, SIGN, TURNS, CURRENT));
+    const double T = FW_TWO_PI / 16;
+    int16_t k[6] = {FW_NO_TURN, FW_NO_TURN, FW_NO_TURN, FW_NO_TURN, FW_NO_TURN, FW_NO_TURN};
+    k[1] = 5;
+    CHECK(!fw_origin(&w.f, 1.0, k) && strstr(w.f.err, "not while booting") != NULL);
+    w.f.state = FW_STOPPED;
+    CHECK(!fw_origin(&w.f, 1.0, k) && strstr(w.f.err, "no crank angle") != NULL); /* legs without a q: no */
+    w.f.qok_mask = 0x3F;
+    w.f.state = FW_ON;
+    CHECK(!fw_origin(&w.f, 1.0, k) && strstr(w.f.err, "not while on") != NULL);
+    w.f.state = FW_STOPPED;
+    for (int i = 0; i < FW_N; i++) { w.f.leg[i].q = 0.3 * i - 0.7; w.f.leg[i].c = 0.02 * i; w.f.leg[i].cmd = w.f.leg[i].q; }
+    double q1 = w.f.leg[1].q, m1 = fw_motor(&w.f, 1, q1), frac = q1 - floor(q1 / T) * T;
+    CHECK(fw_origin(&w.f, 1.1, k) && w.f.state == FW_STOPPED);
+    CHECK(fabs(w.f.leg[1].q - (frac + 5 * T)) < 1e-12 && w.f.turns[1] == 5 && w.f.leg[1].cmd == w.f.leg[1].q);
+    CHECK(fabs(fw_motor(&w.f, 1, w.f.leg[1].q) - m1) < 1e-9); /* what the drive is told: the same */
+    CHECK(w.f.leg[0].q == -0.7 && w.f.turns[0] == TURNS[0] && w.f.turns[2] == TURNS[2]); /* the others stay */
+    int16_t again[6];
+    memcpy(again, TURNS, sizeof again);
+    again[1] = 5;
+    uint32_t crc = w.f.cfg_crc;
+    CHECK(crc != V_CONFIG_CRC && fw_origin(&w.f, 1.2, k) && w.f.cfg_crc == crc && fabs(w.f.leg[1].q - (frac + 5 * T)) < 1e-12); /* asked again: the same */
+    w.f.state = FW_OFF;
+    CHECK(fw_config(&w.f, 1.3, ADDR, SIGN, again, CURRENT) && w.f.state == FW_OFF && w.f.cfg_crc == crc);
+    w.f.state = FW_STOPPED;
+    k[1] = 41;
+    CHECK(!fw_origin(&w.f, 1.4, k) && strstr(w.f.err, "within +-40") != NULL && w.f.turns[1] == 5);
+    k[1] = 3;
+    w.f.state = FW_OFF;
+    w.f.ndue = 1;
+    CHECK(!fw_origin(&w.f, 1.5, k) && strstr(w.f.err, "still being carried out") != NULL);
+    w.f.ndue = 0;
+    CHECK(fw_origin(&w.f, 1.6, k) && w.f.turns[1] == 3 && fabs(w.f.leg[1].q - (frac + 3 * T)) < 1e-12); /* off: ok too */
+}
+
 void ut_config(void) {
+    origin_sets_a_legs_whole_turn_absolutely_and_moves_nothing();
     a_change_waits_for_a_step_under_way_or_a_held_drive_and_keeps_the_bus_off_history();
     accepted_and_applied();
     refused_with_the_reason();

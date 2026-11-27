@@ -195,6 +195,9 @@ static int parse(const uint8_t *b, size_t n, fw_down *m) { /* b: type + payload 
         memcpy(m->sign, p + 2 + FW_N, FW_N);
         memcpy(m->turns, p + 2 + 2 * FW_N, 2 * FW_N);
         memcpy(m->current, p + 2 + 4 * FW_N, 2 * FW_N);
+    } else if (b[0] == WT_ORIGIN && len == 2 + 2 * FW_N) {
+        memcpy(&m->seq, p, 2);
+        memcpy(m->turns, p + 2, 2 * FW_N);
     } else {
         return WT_NONE;
     }

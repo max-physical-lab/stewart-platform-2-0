@@ -24,7 +24,7 @@ from typing import Callable
 import numpy as np
 
 from . import wire
-from .calib import Calib
+from .calib import MAX_TURNS, Calib
 from .linkcore import LINK_TIMEOUT, Q_MAX, REPLY_TIMEOUT  # noqa: F401 — re-exported
 from .linkio import Clock, EventLog, LinkClosed, LinkError, Transport
 from .linksup import CONNECT_TIMEOUT, RECONNECT, RUNNING, Supervisor, running  # noqa: F401 — re-exported
@@ -91,7 +91,7 @@ class RealMachine(Supervisor):
                 raise ValueError(f"crank angles {np.round(q, 3).tolist()} are not a pose (|q| > {Q_MAX} rad or not finite)")
             return
         now = self.clock.now()
-        if self.lost is not None or msg is None or msg.cfg != self.expect or now - self.rx > self.link_timeout:
+        if self.lost is not None or msg is None or not self.holds(msg.cfg) or now - self.rx > self.link_timeout:
             self.stats["dropped"] += 1  # (a stale status: the host's follow-the-encoders angles are extrapolated from reads that stopped)
             return
         try:
@@ -112,7 +112,7 @@ class RealMachine(Supervisor):
             lost = f"no status for {age * 1e3:.0f} ms"  # a host stalled by its own work finds a backlog, not silence)
         if lost is not None:
             return replace(st, state="fault", clearable=False, fault=f"link lost: {lost} (the G474 last said {st.state})")
-        if msg.cfg != self.expect:
+        if not self.holds(msg.cfg):
             return replace(st, state="fault", clearable=False,
                            fault=self.cfg_note or f"the G474 holds config {msg.cfg:#010x}, ours is {self.expect:#010x}: sending it again")
         return st
@@ -148,13 +148,53 @@ class RealMachine(Supervisor):
             raise ValueError(f"reboot: not while {msg.status.state} (off or fault only)")
         self._command(action, leg)
 
+    def origin(self, turns: dict[int, int]) -> None:
+        """ORIGIN (host/wire.py): set each leg's whole crank turn (`turns`: leg -> k) in the G474's frame, live: nothing moves. Only while off
+        or stopped. The calibration this machine holds takes the same turns, so the CRC the G474 reports stays ours; the caller saves it.
+        ValueError: refused (the G474's reason); LinkError: no link or no answer (declared lost: the G474 may or may not have applied it)."""
+        if not turns or any(not 0 <= i < wire.N or type(k) is not int or abs(k) > MAX_TURNS for i, k in turns.items()):
+            raise ValueError(f"origin: want leg (0-{wire.N - 1}) -> whole turn (within ±{MAX_TURNS}), got {turns!r}")
+        self._require_live("origin")
+        state = self.status().state
+        if state not in ("off", "stopped"):
+            raise ValueError(f"origin: not while {state} (off or stopped only: Stop first)")
+        old = self.calib
+        new = replace(old, turns=tuple(turns.get(i, old.turns[i]) for i in range(wire.N)))
+        seq = self._next()
+        with self.cond:
+            self.waiting.add(seq)
+            self.calib, self.expect, self.expect_was = new, new.config().crc, old.config().crc
+            self.cfg_sent = self.clock.now()  # (a STATUS before the G474 has applied it must not look like a reset to send our CONFIG over)
+        ok = False
+        try:
+            self._write(wire.OriginCmd(seq, tuple(turns.get(i, wire.NO_TURN) for i in range(wire.N))))
+            self.log.add("origin", seq=seq, turns=dict(turns), cfg=self.expect)
+            rep = self._await_reply(seq)
+            self.log.add("reply", action="origin", seq=seq, ok=rep.ok, text=rep.text)
+            ok = rep.ok
+            if not rep.ok:
+                raise ValueError(rep.text or "origin refused")
+        except LinkClosed as e:
+            self.waiting.discard(seq)
+            self._lose(f"write: {e}")
+            raise LinkError(f"link lost: {e}") from e
+        except LinkError as e:
+            if self.lost is None:
+                self._lose(f"no reply to origin: {self._ack_note(seq)}")
+            raise LinkError(f"origin: {e}") from e
+        finally:
+            with self.cond:
+                if not ok and self.lost is None:  # refused: ours stays what it was
+                    self.calib, self.expect = old, old.config().crc
+                self.expect_was = None
+
     def _require_live(self, what: str) -> None:
         msg, now = self.msg, self.clock.now()
         if self.lost is not None:
             raise LinkError(f"{what}: the link is down ({self.lost})")
         if self.deaf:
             raise LinkError(f"{what}: the G474 is not applying our TARGETs ({self.trouble or 'deaf'})")
-        if msg is None or msg.cfg != self.expect:
+        if msg is None or not self.holds(msg.cfg):
             raise LinkError(f"{what}: the G474 does not hold our config yet ({self.cfg_note or 'sending it'})")
         if now - self.rx > self.link_timeout:
             raise LinkError(f"{what}: the G474's status is {(now - self.rx) * 1e3:.0f} ms old (> {self.link_timeout * 1e3:.0f} ms)")

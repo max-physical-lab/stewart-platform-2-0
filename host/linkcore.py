@@ -41,6 +41,7 @@ class LinkCore:
         self.log = log or EventLog(clock=self.clock)
         self.link_timeout = link_timeout
         self.expect = calib.config().crc  # the config CRC the G474 must report
+        self.expect_was: int | None = None  # while an ORIGIN is in flight: the CRC the G474 reports until it has applied it (also ours)
         self.expect_fw = calib.expected_fw  # the firmware hash it must report, if the calibration names one
         self.lock, self.wlock = threading.Lock(), threading.Lock()  # state; writes
         self.cond = threading.Condition(self.lock)
@@ -69,6 +70,10 @@ class LinkCore:
         self.health_rx: deque = deque(maxlen=HEALTH_KEEP)  # (host s, HealthMsg) of the G474's diagnostic frames: 10 Hz, ~7 min kept
         self.stats = {"sent": 0, "dropped": 0, "status": 0, "missed": 0, "bad": 0, "bad_q": 0, "losses": 0, "reconnects": 0,
                       "max_gap": 0.0}
+
+    def holds(self, cfg: int) -> bool:
+        """`cfg` (a STATUS's) is our config: the one we expect, or, while an ORIGIN is in flight, the one before it."""
+        return cfg == self.expect or cfg == self.expect_was
 
     # ---- writing ----
     def _next(self) -> int:
@@ -199,7 +204,7 @@ class LinkCore:
     def _supervise_status(self, m: wire.StatusMsg, now: float) -> None:
         """Runtime rules on a STATUS (the supervisor adds the loss): the CONFIG resend of a G474 that reset, the firmware it runs."""
         st = m.status
-        if m.cfg != self.expect:
+        if not self.holds(m.cfg):
             if st.state in CONFIG_STATES:
                 if now - self.cfg_sent > CONFIG_RESEND:  # it reset (booting/off, another CRC): it takes ours now
                     try:

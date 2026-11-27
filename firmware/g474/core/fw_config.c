@@ -1,6 +1,7 @@
 /* The wiring the host tells the G474 at every connect (host/wire.py CONFIG, host/calib.py): each leg's drive
  * address, which way +q turns it, the whole crank turns its boot residue is off, and the drive's working current. The firmware keeps
  * nothing across a reset: until the first CONFIG it does not know which address is which leg, so it does not boot. */
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -88,5 +89,46 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
         f->bus[b].legs[n[b]++] = i;
     }
     for (int k = 0; k < FW_NB; k++) f->bus[k].nlegs = n[k];
+    return true;
+}
+
+/* ORIGIN: "the whole turn of each of these cranks, in the frame we report, is k" - the live re-zero. A boot reads each crank's fraction of a
+ * turn off its encoder and takes the whole turns from the calibration (`turns`), so a leg that stands far from the pose the calibration was
+ * made at reads wrong by whole 22.5 deg turns. Here the operator has said what a leg truly is: its q becomes (its fraction) + k turns, where
+ * its fraction is q mod one turn (what the encoder says; the host's `zero` is the rest). c and the slew base move with q, so
+ * N (q - c), what a drive is told, is the same number: nothing moves, nothing is written to a drive. Absolute, so a lost REPLY is
+ * asked again harmlessly; `turns` (and so the CRC every STATUS reports) becomes k, which is what a boot at this pose needs, and the
+ * host saves the same numbers. Only while no leg is driven (off, or stopped: braked and holding). */
+bool fw_origin(fw_t *f, double now, const int16_t *turns) {
+    f->now = now;
+    f->err[0] = 0;
+    if (!f->cal_valid) return refuse(f, "origin: no CONFIG yet");
+    if (f->state != FW_OFF && f->state != FW_STOPPED) {
+        snprintf(f->err, sizeof f->err, "origin: not while %s (off or stopped only: Stop first)", f->state == FW_ON ? "on" : f->state == FW_BOOTING ? "booting" : f->state == FW_FAULT ? "fault" : "enabling or clearing");
+        return false;
+    }
+    if (f->qok_mask != (1u << FW_N) - 1) return refuse(f, "origin: a leg has no crank angle yet");
+    if (f->ndue || f->nctl) return refuse(f, "origin: a command is still being carried out: wait");
+    for (int i = 0; i < FW_N; i++)
+        if (turns[i] != FW_NO_TURN && (turns[i] > MAX_TURNS || turns[i] < -MAX_TURNS)) return refuse(f, "origin: a turn count is within +-40");
+    const double turn = FW_TWO_PI / f->cfg.ratio;
+    int8_t sign[FW_N];
+    int16_t held[FW_N];
+    for (int i = 0; i < FW_N; i++) {
+        sign[i] = (int8_t)f->cfg.sign[i];
+        if (turns[i] == FW_NO_TURN) {
+            held[i] = (int16_t)f->turns[i];
+            continue;
+        }
+        fw_leg *l = &f->leg[i];
+        double d = (turns[i] - floor(l->q / turn)) * turn;
+        l->q += d;
+        l->c += d;
+        l->cmd += d;
+        f->turns[i] = turns[i];
+        held[i] = turns[i];
+    }
+    f->cfg_crc = config_crc(f->addr, sign, held, f->current_ma);
+    fw_play_reset(&f->play);
     return true;
 }
