@@ -557,10 +557,10 @@ def to_zip(spec: _specs.MjSpec, file: str | typing.IO[bytes]) -> None:
       spec: The mjSpec to save to a file.
       file: The path to the file to save to or the file object to write to.
     """
-HEADERS_DIR: str = '/Users/chenliangyu/project/stewart-platform-2-0/.claude/worktrees/codebase-health-2c30ed/.venv/lib/python3.13/site-packages/mujoco/include/mujoco'
+HEADERS_DIR: str = ...
 MJTNUM_BYTES: int = 8
 MjStruct: typing._UnionGenericAlias
-PLUGINS_DIR: str = '/Users/chenliangyu/project/stewart-platform-2-0/.claude/worktrees/codebase-health-2c30ed/.venv/lib/python3.13/site-packages/mujoco/plugin'
+PLUGINS_DIR: str = ...
 PLUGIN_HANDLES: list
 _SYSTEM: str = 'Darwin'
 __version__: str = '3.16.0'
