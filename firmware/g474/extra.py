@@ -4,7 +4,7 @@ newlib-nano's printf has no %f unless asked), and FW_ID = the crc32 of the sourc
 import zlib
 from pathlib import Path
 
-Import("env")  # noqa: F821 — provided by PlatformIO's SCons
+Import("env", "projenv")  # noqa: F821 — provided by PlatformIO's SCons (projenv: what the project's own sources compile with; a `post:` script's Append on env does not reach it)
 
 here = Path(env["PROJECT_DIR"])  # noqa: F821
 crc = 0
@@ -15,7 +15,7 @@ flags = sorted(repr(d) for d in list(env.get("CPPDEFINES", [])) + list(env.get("
 crc = zlib.crc32(" ".join(flags).encode(), crc)
 print("FW_ID 0x%08X (%d build flags)" % (crc, len(flags)))
 
+projenv.Append(CPPDEFINES=[("FW_ID", "0x%08XU" % crc)])  # noqa: F821 — main.c reads it: until now the board always reported fw 0
 env.Append(  # noqa: F821
-    CPPDEFINES=[("FW_ID", "0x%08XU" % crc)],
     LINKFLAGS=["-mfloat-abi=hard", "-mfpu=fpv4-sp-d16", "-Wl,-u,_printf_float", "-Wl,-Map=firmware.map"],
 )
