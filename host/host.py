@@ -178,6 +178,8 @@ class Host:
         if self.trim is None:
             return self.q
         sent = self.q - self.trim
+        if self.lost is not None:  # no pose yet (found far from the setpoint): the trim is not judged against a setpoint that is not where the machine is
+            return sent
         try:  # the angles sent close on a pose near the setpoint (the trim is the zero error's, not a move)
             dev = np.abs(self.ik.forward(sent, self.setpoint) - self.setpoint)
             ok = dev[:3].max() <= SENT[0] and dev[3:].max() <= SENT[1]
