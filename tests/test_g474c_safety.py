@@ -75,3 +75,17 @@ def test_reboot_brings_one_legs_crank_angle_back_acks_in_status_and_touches_no_o
     assert not [e for e in w.sent[n0:] if e[1] != LEGMAP[1] and e[2] in moving]  # no other drive was written to or moved
     assert ad.power(w.p.t, 0)  # every angle known again
 
+
+def test_a_read_given_up_on_counts_for_good_while_misses_goes_back_to_zero_on_the_answer():
+    """C2 gives up on a read unanswered 150 ms and asks again. misses counts those in a row (the answer clears it); giveups never goes down."""
+    w, ad, calib, _ = machine()
+    ad.config(w.p.t, calib)
+    go(w, 1.5)
+    before = ad.health[-1].giveups[3]
+    w.p.drives[3].mute = True  # leg 3: silent for 0.2 s, past the 150 ms the core waits for a reply
+    go(w, 0.2)
+    w.p.drives[3].mute = False
+    go(w, 0.5)
+    h = ad.health[-1]
+    assert h.giveups[3] > before and h.misses[3] == 0
+    assert h.asks[3] > h.giveups[3]  # (a give-up is also an ask: asks is every request, unchanged)

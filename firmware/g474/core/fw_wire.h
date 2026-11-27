@@ -47,7 +47,7 @@ int fw_deframer_push(fw_deframer *d, uint8_t b, fw_down *m);
 #define FW_BUSES 2 /* the CAN buses (the port's bus index 0..1; hal_can.h CAN_N) */
 typedef struct {
     uint32_t f5_deferred, f5_clipped, stray, bad_crc, tx_refused;
-    uint32_t asks[FW_N], misses[FW_N], skips[FW_N], slips[FW_N];
+    uint32_t asks[FW_N], misses[FW_N], skips[FW_N], slips[FW_N], giveups[FW_N];
     uint8_t tec[FW_BUSES], rec[FW_BUSES];  /* each bus' FDCAN error counters now (TEC 0-255, REC 0-127): the port reads them */
 } fw_health_t;
 

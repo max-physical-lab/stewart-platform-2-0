@@ -132,6 +132,7 @@ class HealthMsg:
     misses: tuple
     skips: tuple
     slips: tuple
+    giveups: tuple
 
 
 @dataclass(frozen=True)
@@ -176,8 +177,8 @@ def encode(msg) -> bytes:
 
 def _encode(msg) -> bytes:
     if isinstance(msg, HealthMsg):
-        return frame(T_HEALTH, struct.pack("<H5I24I4B", msg.seq, msg.f5_deferred, msg.f5_clipped, msg.stray, msg.bad_crc, msg.tx_refused,
-                                           *msg.asks, *msg.misses, *msg.skips, *msg.slips, *msg.tec, *msg.rec))
+        return frame(T_HEALTH, struct.pack("<H5I30I4B", msg.seq, msg.f5_deferred, msg.f5_clipped, msg.stray, msg.bad_crc, msg.tx_refused,
+                                           *msg.asks, *msg.misses, *msg.skips, *msg.slips, *msg.giveups, *msg.tec, *msg.rec))
     if isinstance(msg, Target):
         q = np.asarray(msg.q, float)
         if q.shape != (N,) or not np.isfinite(q).all():
@@ -256,10 +257,9 @@ def _decode(kind: int, p: bytes):
                     tuple(DRIVES[d] for d in vals[12:18]), text or None, bool(flags & 1), _s(now), _s(off))
         return StatusMsg(seq, st, fw, cfg, vals[18], vals[19], vals[20])
     if kind == T_HEALTH:
-        if len(p) != 2 + 5 * 4 + 4 * 6 * 4 + 4:
-            raise WireError("health: wrong length")
-        v = struct.unpack("<H5I24I4B", p)  # seq, the core's five, asks/misses/skips/slips (six each), tec (2), rec (2)
-        return HealthMsg(v[0], *v[1:6], v[30:32], v[32:34], v[6:12], v[12:18], v[18:24], v[24:30])
+        if len(p) != 2 + 5 * 4 + 5 * 6 * 4 + 4: raise WireError("health: wrong length")
+        v = struct.unpack("<H5I30I4B", p)  # seq, the core's five, asks/misses/skips/slips/giveups (six each), tec (2), rec (2)
+        return HealthMsg(v[0], *v[1:6], v[36:38], v[38:40], v[6:12], v[12:18], v[18:24], v[24:30], v[30:36])
     if kind == T_REPLY:
         seq, ok = struct.unpack("<HB", p[:3])
         text, end = _read_text(p, 3)

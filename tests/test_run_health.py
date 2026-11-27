@@ -15,7 +15,8 @@ def _run(health: Health) -> Run:
 
 
 def _frame(t: float, k: int) -> tuple:
-    m = wire.HealthMsg(k, k, 2 * k, 3, 4, 5, (k, k + 1), (k + 2, k + 3), tuple(range(6)), tuple(range(6, 12)), tuple(range(12, 18)), tuple(range(18, 24)))
+    m = wire.HealthMsg(k, k, 2 * k, 3, 4, 5, (k, k + 1), (k + 2, k + 3), tuple(range(6)), tuple(range(6, 12)), tuple(range(12, 18)), tuple(range(18, 24)),
+                       tuple(range(24, 30)))
     return t, m
 
 
@@ -26,7 +27,7 @@ def test_health_frames_round_trip_through_a_saved_run(tmp_path):
     back = Run.load(p).health
     assert back.present and np.allclose(back.t, [0.1, 0.2])
     assert back.core["f5_clipped"].tolist() == [2, 4] and back.leg["asks"].shape == (2, 6)
-    assert back.leg["slips"][1].tolist() == [18, 19, 20, 21, 22, 23]
+    assert back.leg["slips"][1].tolist() == [18, 19, 20, 21, 22, 23] and back.leg["giveups"][1].tolist() == [24, 25, 26, 27, 28, 29]
 
 
 def test_each_buss_error_counters_are_kept_per_bus_and_saved(tmp_path):

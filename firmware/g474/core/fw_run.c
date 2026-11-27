@@ -81,6 +81,7 @@ void fw_run(fw_t *f, double t) {
         l->read_slot = l->rw0 = l->rw1 = INFINITY; /* (its reply, if it comes yet, samples the tick only) */
         if (t + FW_QUIET_GIVE_UP > l->quiet) l->quiet = t + FW_QUIET_GIVE_UP;
         l->asks++;
+        l->giveups++;
         if (f->port.log) { /* the bridge's "X": a request unanswered 150 ms */
             char line[48];
             fw_log_giveup(line, sizeof line, fw_bus_of(f, i), t, 1);

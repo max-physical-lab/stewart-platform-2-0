@@ -21,7 +21,7 @@ from . import reads as rd
 
 
 FIELDS = ("f5_deferred", "f5_clipped", "stray", "bad_crc", "tx_refused")  # the core's lifetime counters, one each per frame
-LEG_FIELDS = ("asks", "misses", "skips", "slips")  # each leg's, six each
+LEG_FIELDS = ("asks", "misses", "skips", "slips", "giveups")  # each leg's, six each; giveups: C2 gave up on a read (lifetime)
 BUS_FIELDS = ("tec0", "tec1", "rec0", "rec1")  # each CAN bus's FDCAN error counters (now, not lifetime: TEC 0-255, REC 0-127)
 
 
@@ -90,9 +90,9 @@ class Run:
         px = [None if np.isnan(p).all() else p[~np.isnan(p).any(1)] for p in d["frame_px"]]
         exact = "stamp" in d.files
         stamp, theta = (d["stamp"], d["theta"]) if exact else (d["read_t"], np.zeros(len(d["tick_t"])))
-        # (a file from before the bus counters has no h_tec0: it says it has none, not zeros)
-        health = Health(bool(d["h_present"]), d["h_t"], {f: d[f"h_{f}"] for f in FIELDS + BUS_FIELDS}, {f: d[f"h_{f}"] for f in LEG_FIELDS}) \
-            if "h_present" in d.files and "h_tec0" in d.files else Health.absent()
+        # (a file from before the bus counters or the giveups has no h_tec0 / h_giveups: it says it has none, not zeros)
+        ok = "h_present" in d.files and "h_tec0" in d.files and "h_giveups" in d.files
+        health = Health(bool(d["h_present"]), d["h_t"], {f: d[f"h_{f}"] for f in FIELDS + BUS_FIELDS}, {f: d[f"h_{f}"] for f in LEG_FIELDS}) if ok else Health.absent()
         return cls(d["tick_t"], d["sent"], d["setpoint"], stamp, theta, d["read_q"], d["frame_t"], px, health,
                    d["frame_truth_t"], json.loads(str(d["meta"])), exact)
 

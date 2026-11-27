@@ -60,6 +60,7 @@ typedef struct {
     int64_t slot_i;    /* the tick index slot_t was taken at (fw_tick_index), valid while slot_ep == tick.epoch: the next slot is the next index, no division */
     uint32_t slot_ep;
     int64_t skips, gaps, slips;
+    int64_t giveups; /* C2 gave up on a read unanswered FW_NO_REPLY: lifetime (misses is the run in a row, cleared by an answer) */
     double read_due; /* FW_FLAG_EVERY: the time of the next position read (NaN: not started) */
     int flag_pos, flag_alt; /* FW_FLAG_EVERY: position reads since the last flag read; which flag is next */
     double ask_t;    /* when the request whose reply is being taken was asked (set by the reply, read by fw_got_pos) */

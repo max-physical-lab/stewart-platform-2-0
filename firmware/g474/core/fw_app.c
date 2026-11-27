@@ -45,7 +45,7 @@ void fw_app_report(fw_app *a) {
         for (int i = 0; i < FW_N; i++) {
             const fw_leg *l = &a->core.leg[i];
             h.asks[i] = (uint32_t)l->asks; h.misses[i] = (uint32_t)l->misses;
-            h.skips[i] = (uint32_t)l->skips; h.slips[i] = (uint32_t)l->slips;
+            h.skips[i] = (uint32_t)l->skips; h.slips[i] = (uint32_t)l->slips; h.giveups[i] = (uint32_t)l->giveups;
         }
         for (int b = 0; b < FW_BUSES; b++) a->io.can_ec(a->io.ctx, b, &h.tec[b], &h.rec[b]);
         size_t hn = fw_wire_health(out, ++a->hseq, &h);

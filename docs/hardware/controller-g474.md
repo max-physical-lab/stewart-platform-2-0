@@ -268,7 +268,7 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 
 ### 11.2 HEALTH 幀與 Run 紀錄（step 4，2026-11-27）
 
-- **線上格式**：`0x83` HEALTH，10 Hz（每 80 個 STATUS，`firmware/g474/core/fw_app.h` `FW_HEALTH_TICKS`），序號自己一套；承載核心的 `f5_deferred／f5_clipped／stray／bad_crc／tx_refused`（各 u32，自開機累計，取低 32 位），以及每腿六個的 `asks／misses／skips／slips`，另加每條 CAN 匯流排的 `tec／rec`（各 u8，**當下值**，讀自 FDCAN ECR；模擬器經同一個埠回呼，預設 0、可設）。`host/wire.py` 的 `HealthMsg` 解碼；`linkcore` 收進 `health_rx`（約 7 分鐘）。模擬器（`--machine emu`，同一份 C）經同一路徑提供，實測 3 s 內 30 幀、序號連續、`bad_crc` 0。
+- **線上格式**：`0x83` HEALTH，10 Hz（每 80 個 STATUS，`firmware/g474/core/fw_app.h` `FW_HEALTH_TICKS`），序號自己一套；承載核心的 `f5_deferred／f5_clipped／stray／bad_crc／tx_refused`（各 u32，自開機累計，取低 32 位），以及每腿六個的 `asks／misses／skips／slips／giveups`（`misses` 是連續計數，收到回覆歸零；`giveups` 才是累計，C2 放棄一次讀值（150 ms 無回覆）就加一），另加每條 CAN 匯流排的 `tec／rec`（各 u8，**當下值**，讀自 FDCAN ECR；模擬器經同一個埠回呼，預設 0、可設）。`host/wire.py` 的 `HealthMsg` 解碼；`linkcore` 收進 `health_rx`（約 7 分鐘）。模擬器（`--machine emu`，同一份 C）經同一路徑提供，實測 3 s 內 30 幀、序號連續、`bad_crc` 0。
 - **Run**：`ident/log.py` 的 `Run.health`（`Health`，必填）：各幀到達的主機時間與計數；`tec0／tec1／rec0／rec1` 是當下值不是累計；模擬機與缺 `h_tec0` 的舊檔 `present=False`（沒有數字，不是零）。`Recorder.attach(host, machine)` 現在要傳 machine；`Machine.has_firmware` 區分有無 G474。
 - **未做**：`RealMachine` 的計數器尚未進 bench 的分析工具（`bench/read_cadence` 等）；要用時直接讀 `Run.health`。
 
