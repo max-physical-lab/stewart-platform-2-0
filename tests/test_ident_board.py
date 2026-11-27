@@ -1,6 +1,6 @@
 """ident/boardfit.py, ident/boardhome.py on pixels through the rig's refracting camera model: a hidden camera offset, board
 placement and print scale fitted from the reference poses; then one frame of a sagged platform whose cranks read wrong by whole
-turns, a belt slip and a fold, re-homed. Pixel geometry only (no plant, no images: tests/test_vision_board.py has those)."""
+turns, a belt slip and a fold, re-homed through the seats' shadow and a remount on the backing's hole and slot (±0.05 mm). Pixel geometry only (no plant, no images: tests/test_vision_board.py has those)."""
 
 import math
 
@@ -14,6 +14,7 @@ from ident import boardhome as BH
 from ident.calibrate import CAM_POSES
 from ident.extrinsics import moved
 from ident.marker import pixels
+from vision.backing import hidden
 from vision.target import Target, nominal, placed
 
 SAG = np.array([4.0, -6.0, -30.0, 3.0, -2.0, 5.0])  # a platform at rest where the re-home frame is taken
@@ -27,14 +28,14 @@ def _world(cam0, target, seed):
     return d, cam, placed(nominal(target, cam0.plate_top, cam0.plate_t), d[6:])
 
 
-def _reference(cam, local, seed, px_sd=0.1):
+def _reference(cam, local, seed, px_sd=0.1, ids=None):
     """The reference session: the board at CAM_POSES, the host's pose the FK of calibrated encoders (§2: 0.05 mm / 0.008°)."""
     rng = np.random.default_rng(100 + seed)
-    ids = np.arange(len(local))
+    ids = np.arange(len(local)) if ids is None else ids
     out = []
     for p in CAM_POSES:
         p = np.asarray(p, float)
-        px = pixels(p, cam, local) + rng.normal(0, px_sd, (len(local), 2))
+        px = pixels(p, cam, local[ids]) + rng.normal(0, px_sd, (len(ids), 2))
         out.append((p + np.r_[rng.normal(0, 0.05, 3), rng.normal(0, 0.008, 3)], ids, px))
     return out
 
@@ -58,18 +59,20 @@ def test_the_camera_and_the_board_placement_are_fitted_from_the_reference_poses(
 def test_one_frame_rehomes_whole_turns_a_slip_and_a_fold(rig_json):
     cam0, ik, t = Camera(rig_json), CrankIK(rig_json), Target()
     d, cam, local = _world(cam0, t, 3)
-    cal = BF.fit(cam0, t, _reference(cam, local, 3))
+    ids = np.flatnonzero(~hidden(rig_json, local))  # the seats hide 10 corners (vision/backing.py)
+    cal = BF.fit(cam0, t, _reference(cam, local, 3, ids=ids))
+    remounted = placed(nominal(t, cam0.plate_top, cam0.plate_t), d[6:] + [0.05, -0.05, np.degrees(0.05 / 182), 0])  # off and on
     truth = ik.solve(SAG)
     other = ik.reach(SAG, branch=1 - np.asarray(ik.branch))[0]
     truth[5] = other[5]  # leg 5 folded past its toggle (a collapse)
     q = truth - np.array([0, 1, 0, -2, 0, 3]) * BH.TURN  # boot took the wrong whole turns
     q[4] -= math.radians(3.7)  # and leg 4's belt skipped: the crank moved against its motor
     rng = np.random.default_rng(7)
-    ids = np.arange(len(local))
-    pose, cov, rms = BH.plate_pose(cal, cam0, ids, pixels(SAG, cam, local) + rng.normal(0, 0.1, (len(local), 2)))
+    pose, cov, rms = BH.plate_pose(cal, cam0, ids, pixels(SAG, cam, remounted[ids]) + rng.normal(0, 0.1, (len(ids), 2)))
     reads = BH.legs(ik, pose, q, cov)
     err = np.degrees([r.truth - x for r, x in zip(reads, truth)])
-    assert np.abs(err).max() < 0.3, err  # deg: every crank's true angle (the fraction, not only the turn)
+    assert np.abs(err).max() < 0.5, err  # deg: every crank's true angle (the fraction, not only the turn; leg 3 is the
+    # sensitive one at SAG, sd ~0.09°: 0.37° here, 0.24° max over 6 worlds in the sweep)
     assert [r.turns for r in reads] == [0, 1, 0, -2, 0, 3]
     assert reads[4].slipped and not reads[4].folded and math.degrees(reads[4].frac) == pytest.approx(3.7, abs=0.3)
     assert reads[5].folded and not reads[5].slipped

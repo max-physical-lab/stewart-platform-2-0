@@ -3,7 +3,7 @@
 The under-plate camera sees the plate's whole pose from the board (ident/boardfit.py, ident/boardhome.py). It is a mode, not a
 fixture: printed opaque, it would hide the ball; printed on clear film its "white" cells would show whatever is above (light,
 ceiling, the ball) and the markers' contrast would vary with it. What makes a removable board useful is that it goes back to
-**the same place** every time (dowel pins into the plate's holes, or a corner stop): the camera's pose is fitted once
+**the same place** every time (vision/backing.py: a disc over the seats' 18 M3 heads): the camera's pose is fitted once
 (boardfit), the board's placement on the plate with it, and a later re-home trusts both. Placed by eye (±2 mm, ±1°) only the
 whole turns of a crank are sure (§ ident/boardhome.py).
 
@@ -87,15 +87,20 @@ def detect(target: Target, gray: np.ndarray, det: cv2.aruco.CharucoDetector | No
     return ids.ravel().astype(int), corners.reshape(-1, 2).astype(float)
 
 
-def sheet(target: Target, dpi: int = 300, margin_mm: float = 10.0) -> np.ndarray:
+def sheet(target: Target, dpi: int = 300, margin_mm: float = 10.0, cuts=()) -> np.ndarray:
     """The printable image (gray, white margin) at `dpi`: print at 100 % (no fit-to-page), then measure `square`.
-    The print is the camera's view: lay it face down with its top edge (image row 0) toward −Y."""
+    The print is the camera's view: lay it face down with its top edge (image row 0) toward −Y. `cuts`: circles [x, y, r]
+    (plate frame mm, the nominal placement) drawn as thin gray lines to cut along (vision/backing.py)."""
     ppm = dpi / 25.4
     w, h = (target.size() * ppm).round().astype(int)
     m = int(round(margin_mm * ppm))
     img = target.board().generateImage((w, h), marginSize=0, borderBits=1)
     out = np.full((h + 2 * m, w + 2 * m), 255, np.uint8)
     out[m:m + h, m:m + w] = img
+    half = target.size() / 2
+    for x, y, r in cuts:  # sub-pixel centers (shift 4): the hole is where the screw head is, to 0.01 mm
+        c = np.round(((np.array([x, y]) + half) * ppm + m - 0.5) * 16).astype(int)
+        cv2.circle(out, (int(c[0]), int(c[1])), int(round(r * ppm * 16)), 128, max(1, int(ppm / 5)), cv2.LINE_AA, 4)
     cv2.putText(out, f"face down, this edge -Y | square {target.square} mm | {target.squares[0]}x{target.squares[1]}",
                 (m, int(m * 0.7)), cv2.FONT_HERSHEY_SIMPLEX, ppm * 0.12, 0, max(1, int(ppm / 8)), cv2.LINE_AA)  # ~3 mm tall
     return out
