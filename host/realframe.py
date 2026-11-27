@@ -33,7 +33,10 @@ def hello(live) -> dict:
     """hwc/1's required keys and this machine's own (host/report.py hello's, less `sim`, `ret`, `rally`)."""
     plant, safety = live.session.ready()
     spec = ControlSpec()
-    cap = spec.tilt_max if plant.tilt_cap is None else plant.tilt_cap
+    try:
+        cap = spec.tilt_max if plant.tilt_cap is None else plant.tilt_cap
+    except RuntimeError:  # no certified Balance cone in motion_space.json yet (npm run space unfinished): no tilt is offered to Balance; moves are unaffected
+        cap = 0.0
     h = live.session.host
     return wire.hello(robotjson.robot_of(live.rig), rate={"frame_hz": FRAME_HZ, "ctrl_hz": live.session.runner.rate},
                       mode=mode_of(h), modes=MODES, scene=robotjson.SCENE, power=live.session.status().state,
