@@ -116,9 +116,9 @@ class Walks:
                 return t, pose.tolist()
         return None
 
-    def plan_home(self, call, start, home, rate: float):
+    def plan_home(self, call, start, home, rate: float, speed: float = 0.5):
         from .realsession import home_plan, rig_of  # the certified, planned way home (host/realsession.py), a small picklable plan
-        return home_plan(self.safety, rig_of(), rate, start, home)
+        return home_plan(self.safety, rig_of(), rate, start, home, speed)
 
     def save_run(self, call, run, trim, name: str, label: str, meta: dict, out: str) -> dict:
         from . import realrecord  # a recorded run's file, made here (host/realrecord.py make)

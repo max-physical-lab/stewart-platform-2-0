@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from hwc.serve.inbox import refusal
 
-from . import realrecord, realscripts
+from . import realmove, realrecord, realscripts
 from .policy import KINDS, REAL_POLICY
 
 ACTIONS = ("enable", "release", "stop", "clear", "reboot")
@@ -76,6 +76,8 @@ def run(live, page, msg: dict) -> None:
         live.hold()
     elif kind == "script":
         realscripts.start(live, page, msg.get("name"), msg)
+    elif kind == "move":
+        realmove.start(live, page, msg)
     elif kind == "record":
         record(live, page, msg)
     elif kind == "stopScript":

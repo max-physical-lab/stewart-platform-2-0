@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Z move</title>
+<link rel="stylesheet" href="zmove/zmove.css">
+</head>
+<body>
+<header>
+  <h1>Z move</h1>
+  <span id="link" class="pill">connecting…</span>
+  <span id="lease" class="pill"></span>
+  <span id="power" class="pill"></span>
+  <span id="drives"></span>
+  <button id="stop" class="stop" title="Stop (E-stop): braked and holding. Space or Esc.">STOP</button>
+</header>
+<main>
+  <section id="gauge-box">
+    <div id="gauge"><div id="band"></div><div id="tgt"></div><div id="now"></div></div>
+    <div id="scale"><span id="hi"></span><span id="lo"></span></div>
+  </section>
+  <section id="controls">
+    <p class="line">Z now <b id="z-now">—</b> mm <span class="dim">(setpoint <span id="z-set">—</span>)</span></p>
+    <label>Target Z (mm from pose 0)
+      <input id="z" type="number" step="0.5" value="0">
+    </label>
+    <input id="zr" type="range" step="0.5" value="0" aria-label="target Z">
+    <div class="row">
+      <button id="home">Home</button>
+      <button id="dn" title="−5 mm">−5</button><button id="up" title="+5 mm">+5</button>
+    </div>
+    <label>Speed <b id="sp-txt"></b>
+      <input id="sp" type="range" min="2" max="100" step="1" value="20">
+    </label>
+    <p class="line dim" id="time">—</p>
+    <div class="row">
+      <button id="go" class="go" disabled>Go</button>
+      <button id="enable" disabled>Enable</button>
+      <button id="release" disabled>Release</button>
+      <button id="clear" hidden>Clear</button>
+    </div>
+    <div id="bar"><div id="fill"></div></div>
+    <p id="msg" class="line"></p>
+    <p class="dim small">Other axes (x, y, roll, pitch, yaw) go to 0. Speed 100 % is the fastest the drives allow for this distance; 50 % takes twice as long.</p>
+  </section>
+</main>
+<script type="module" src="zmove/main.js"></script>
+</body>
+</html>

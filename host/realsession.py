@@ -66,14 +66,14 @@ def twin_of(ball: str):
     return plant, safety
 
 
-def home_plan(safety, rig: dict, rate: float, start, home):
+def home_plan(safety, rig: dict, rate: float, start, home, speed: float = 0.5):
     """The way from `start` to `home` certified in the motion space (host/safety.py move: ValueError if it leaves it) and planned
-    (host/plan.py plan_path, at half the fastest speed)."""
+    (host/plan.py plan_path, at `speed` of the fastest: half for a way home, a page's Go sets its own)."""
     from .motion import Motion  # noqa: PLC0415
     from .plan import plan_path  # noqa: PLC0415
 
     pts = safety.move(np.asarray(start, float), np.asarray(home, float))
-    return plan_path(Motion(rig, rate).planner, rate, [np.asarray(start, float), *pts[1:]], 0.5)
+    return plan_path(Motion(rig, rate).planner, rate, [np.asarray(start, float), *pts[1:]], speed)
 
 
 class Session:

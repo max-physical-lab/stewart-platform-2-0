@@ -27,7 +27,7 @@ import numpy as np
 from hwc.serve.gate import Gate
 from hwc.serve.inbox import Inbox
 
-from . import hostframe, machsel, realcmd, realframe, realrecord, realscripts
+from . import hostframe, machsel, realcmd, realframe, realmove, realrecord, realscripts
 from .host import Hold
 from .linkio import LinkError
 from .policy import REAL_POLICY
@@ -254,7 +254,7 @@ class RealLive:
                     by = self.started_by
                     lost = by is not None and self.lease.holder != by and not isinstance(h.mode, Hold)
                     m = h.mode
-                    running = isinstance(m, realscripts.Run)
+                    running = isinstance(m, (realscripts.Run, realmove.Go))
                     over = (running and m.over(h.t)) or (self.recording is not None and not running)  # (or the host dropped it: the machine left `on`)
                 if lost:
                     self.hold(f"page #{by} no longer leads (the lease is {self.lease.holder})")
