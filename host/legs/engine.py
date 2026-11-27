@@ -112,6 +112,7 @@ class Engine:
         try:
             res = runstat.stat([b[0] for b in run.buf], [b[1] for b in run.buf], [b[2] for b in run.buf])
             assert run.file is not None
+            run.settle()  # the writer has the end line down: the stat goes after it
             record.append_stat(run.file, res)
             run.stat = res
             self.log("run stat", "too slow for a delay" if res["slow"] else f"delay {res['delay_ms']:.1f} ms, error after it rms {res['rms']:.3f} max {res['max']:.3f} deg")

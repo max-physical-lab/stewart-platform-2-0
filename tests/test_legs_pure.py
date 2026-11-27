@@ -251,3 +251,44 @@ def test_loop_window_is_the_run_since_mark_and_life_is_kept():
     assert w["overruns"] == 0 and w["loops"] == 2 and w["loop_ms_max"] == pytest.approx(5.0)
     life = st.summary()
     assert life["overruns"] == 1 and life["loops"] == 3 and life["loop_ms_max"] == pytest.approx(20.0)
+
+
+def test_run_writer_lines_are_byte_identical_to_the_old_format(tmp_path):
+    w = record.RunWriter(str(tmp_path / "run.jsonl"))
+    w.line("header", wall=1.5, t=2.0, th0=[1.0, 2.0])
+    w.line("tick", t=2.005, theta_cmd=None, g474_t=[None, 3.25])
+    w.close("end", phase="done", why="", wall=9.0, t=3.0, prog=1.0)
+    assert w.join(10)
+    text = open(tmp_path / "run.jsonl").read()
+    head = json.dumps({"kind": "header", "wall": 1.5, "t": 2.0, "th0": [1.0, 2.0]}) + "\n"
+    tick = json.dumps({"kind": "tick", "t": 2.005, "theta_cmd": None, "g474_t": [None, 3.25]}) + "\n"
+    end = json.dumps({"kind": "end", "phase": "done", "why": "", "wall": 9.0, "t": 3.0, "prog": 1.0, "dropped": 0}) + "\n"
+    assert text == head + tick + end
+
+
+def test_run_writer_never_blocks_the_tick_and_counts_drops(tmp_path, monkeypatch):
+    import threading
+    import time
+
+    monkeypatch.setattr(record, "QUEUE", 4)
+    gate = threading.Event()
+    real_emit = record.RunWriter._emit
+
+    def stalled(self, kind, fields):  # a disk that does not answer until released
+        gate.wait(30)
+        real_emit(self, kind, fields)
+
+    monkeypatch.setattr(record.RunWriter, "_emit", stalled)
+    w = record.RunWriter(str(tmp_path / "run.jsonl"))
+    t0 = time.monotonic()
+    for i in range(50):  # the tick queues 50 lines against a queue of 4 and a stalled writer
+        w.line("tick", i=i)
+    assert time.monotonic() - t0 < 1.0  # never waited on the disk
+    assert w.dropped >= 40
+    dropped_before_close = w.dropped
+    gate.set()
+    w.close("end", phase="aborted", why="test")
+    assert w.join(10)
+    rows = [json.loads(x) for x in open(tmp_path / "run.jsonl")]
+    assert rows[-1]["kind"] == "end" and rows[-1]["dropped"] == dropped_before_close
+    assert len(rows) - 1 + dropped_before_close == 50  # every tick line is written or counted as dropped

@@ -16,6 +16,8 @@ import gzip
 import hashlib
 import json
 import os
+import queue
+import threading
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -25,12 +27,24 @@ from . import runstat
 DT = 0.005  # s: the sampling of a replayed command (prog axis)
 
 
+QUEUE = 8192  # lines: about 40 s of 200 Hz ticks in hand before a line is dropped (the drop is counted, never silent)
+
+
 class RunWriter:
-    """One run's file, line-buffered: a crash loses at most the line being written."""
+    """One run's file. The control tick only queues lines (`line`, `close`); a writer thread serializes and writes them, so the
+    tick never waits on the disk. A full queue drops the line and counts it; the end line carries the count as `dropped`.
+    The file is opened here (synchronously: a run must not start if its file cannot be made) and flushed after every line."""
 
     def __init__(self, path: str):
         self.path = path
-        self._fh = open(path, "x", buffering=1)  # noqa: SIM115 — closed by close()
+        self._fh = open(path, "x")  # noqa: SIM115 — closed by the writer thread
+        self.dropped = 0
+        self.error = ""  # a write that failed: the rest of the lines are dropped (and counted)
+        self._q: queue.Queue = queue.Queue(maxsize=QUEUE)
+        self._closing = threading.Event()
+        self._final: tuple[str, dict] = ("end", {})
+        self._thread = threading.Thread(target=self._write, name="run-writer", daemon=True)
+        self._thread.start()
 
     @classmethod
     def create(cls, directory: str, stamp: str) -> RunWriter:
@@ -44,10 +58,44 @@ class RunWriter:
         raise FileExistsError(f"no free run file name for {stamp} in {directory}")
 
     def line(self, kind: str, **fields) -> None:
-        self._fh.write(json.dumps({"kind": kind, **fields}) + "\n")
+        """Queue one line (never blocks: a full queue drops it and counts it). Only the tick thread calls this, before `close`."""
+        try:
+            self._q.put_nowait((kind, fields))
+        except queue.Full:
+            self.dropped += 1
 
-    def close(self) -> None:
-        if not self._fh.closed:
+    def close(self, kind: str = "end", **fields) -> None:
+        """Queue the file's last line (`kind` + `fields` + `dropped`) and let the writer finish. Returns at once; `join` waits."""
+        self._final = (kind, fields)
+        self._closing.set()
+
+    def join(self, timeout: float | None = None) -> bool:
+        """Wait for the writer thread to finish (after `close`); True if it has."""
+        self._thread.join(timeout)
+        return not self._thread.is_alive()
+
+    def _emit(self, kind: str, fields: dict) -> None:
+        if self.error:  # after a failed write the lines are not written (the thread goes on consuming so the tick never waits)
+            return
+        try:
+            self._fh.write(json.dumps({"kind": kind, **fields}) + "\n")
+            self._fh.flush()
+        except Exception as e:
+            self.error = repr(e)
+
+    def _write(self) -> None:
+        try:
+            while True:
+                try:
+                    kind, fields = self._q.get(timeout=0.1)
+                except queue.Empty:
+                    if self._closing.is_set():  # the producer is done (it sets this after its last line): nothing is left
+                        break
+                    continue
+                self._emit(kind, fields)
+            kind, fields = self._final
+            self._emit(kind, {**fields, "dropped": self.dropped, **({"write_error": self.error} if self.error else {})})
+        finally:
             self._fh.close()
 
 

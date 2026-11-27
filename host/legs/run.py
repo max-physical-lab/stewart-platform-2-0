@@ -33,6 +33,7 @@ class Run:
         self.stat: dict | None = None
         self.buf: list[tuple[float, list, list]] = []  # (link t, theta_cmd, theta_read) of every commanded tick
         self._w: record.RunWriter | None = None  # open while the run records
+        self._closed_w: record.RunWriter | None = None  # the last file's writer, kept until its thread is joined (settle)
 
     @property
     def live(self) -> bool:
@@ -96,7 +97,10 @@ class Run:
             return False
         self.phase, self.why = phase, why
         if self._w is not None:
-            self._w.line("end", phase=phase, why=why, wall=time.time(), t=now, prog=self.prog, **(loop or {}))
-            self._w.close()
-            self._w = None
+            self._w.close("end", phase=phase, why=why, wall=time.time(), t=now, prog=self.prog, **(loop or {}))
+            self._closed_w, self._w = self._w, None
         return True
+
+    def settle(self, timeout: float | None = None) -> bool:
+        """Wait until the file's writer has written its end line (the stat line goes after it); True when it has (or there is none)."""
+        return True if self._closed_w is None else self._closed_w.join(timeout)
