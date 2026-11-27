@@ -68,7 +68,10 @@ def rezero(session, truth, legs=range(N), path=None, keep_fraction: bool = False
     m = session.machine
     state = m.status().state
     if state == "on":
-        m.power("stop")
+        try:
+            m.power("stop")
+        except ValueError:  # (somebody stopped it a moment ago: the status read here was older)
+            pass
         for _ in range(100):
             session.clock.sleep(0.02)
             if m.status().state == "stopped":
