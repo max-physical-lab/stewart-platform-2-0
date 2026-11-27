@@ -25,6 +25,7 @@ from .catalog import line_dist
 from .features import cylinder_axes
 from .mating import bolt_mount, plate_holes
 from .step_parts import Part
+from .legnames import root
 
 CHAIN = ["A", "Rc", "R1", "Rr", "R2", "R3"]
 BODIES = ["crank", "crank_yoke", "rod", "rod_yoke", "fork", "mount"]
@@ -125,7 +126,7 @@ def build_rig(parts: list[Part], catalog: dict) -> dict:
     holes, under, up = plate_holes(by_name["platform/moving_plate"])
     legs, moving, bolts = [], set(), []
     for i, g in enumerate(catalog["legs"]):
-        root = f"legs/leg_{i}"
+        root = f"{root(i)}"
         info = leg_rig(by_name, root, g["A"])
         bodies = {b: sorted(pid for pid, n in names.items() if n.startswith(f"{root}/{b}/"))
                   for b in BODIES}

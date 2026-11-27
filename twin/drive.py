@@ -26,6 +26,7 @@ from .catalog import _srgb
 from .gearbox import _moved, register
 from .mass import solid_props
 from .step_parts import Part
+from .legnames import root
 
 GROUP = {"motor_pulley": "motor", "intermediate": "intermediate", "output": "output",
          "m4_threaded_insert": "output"}  # inserts are pressed into the output hub
@@ -94,7 +95,7 @@ def install(parts: list[Part], catalog: dict, gparts: list[Part], spec: dict) ->
     up = np.array([0.0, 0.0, 1.0])
     out = list(parts)
     for i, g in enumerate(catalog["legs"]):
-        root = f"legs/leg_{i}/drive"
+        root = f"{root(i)}/drive"
         r, t = register(spec["one"]["base"].solid, by_name[f"{root}/motor_block"].solid,
                         (spec["axes"]["output"], up), g["A"])
         old = by_name[f"{root}/gearbox"]

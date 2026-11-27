@@ -60,6 +60,7 @@ from .cuts import split, steps
 from .outer import outer
 from .slab import prisms
 from .tessellation import CHORD
+from .legnames import root
 
 PAD = CHORD  # mm: how far the true surface may bulge past the tessellation's vertices
 TOL = CHORD  # mm: how far a grown hull's few planes may overstep it (twin/outer.py)
@@ -198,7 +199,7 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
     MJCF body's frame (twin/mjcf.layout), mm. A slab is hulls named `<name>.<k>`."""
     names = {pid: e["name"] for pid, e in catalog["parts"].items()}
     where = {p.id: (body, p, rel) for body, b in bodies.items() for p, _, rel in b["solids"]}
-    jobs = [(name(role, g["index"]), g, rule, [f"legs/leg_{g['index']}/{w}" for w in rule.parts])
+    jobs = [(name(role, g["index"]), g, rule, [f"{root(g['index'])}/{w}" for w in rule.parts])
             for g in rig["legs"] for role, rule in RULES.items()]
     for role, rule in FRAME.items():
         each = [n for n in names.values() for pat in rule.parts if "*" in pat and fnmatchcase(n, pat)]

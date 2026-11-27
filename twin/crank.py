@@ -32,6 +32,7 @@ from .extension import _translated
 from .features import cylinder_axes
 from .rig import BODIES, leg_rig
 from .step_parts import Part
+from .legnames import root
 
 TOL_MM = 0.01  # the STEP's crank already is the override's length
 SHAFT_VOLUME_TOL = 0.03  # the shaft must be a plain cylinder: volume within 3 % of pi r^2 L
@@ -69,7 +70,7 @@ def lengthen(parts: list[Part], catalog: dict, target: float) -> list[Part]:
     by_name = {names[p.id]: p for p in parts}
     out = list(parts)
     for i, g in enumerate(catalog["legs"]):
-        root = f"legs/leg_{i}"
+        root = f"{root(i)}"
         info = leg_rig(by_name, root, g["A"])
         d = target - info["crank_len"]
         if abs(d) < TOL_MM:
@@ -99,7 +100,7 @@ def raise_rest(parts: list[Part], catalog: dict, deg: float) -> list[Part]:
     by_name = {names[p.id]: p for p in parts}
     out = list(parts)
     for i, g in enumerate(catalog["legs"]):
-        root = f"legs/leg_{i}"
+        root = f"{root(i)}"
         info = leg_rig(by_name, root, g["A"])
         a_pt, a_dir = (np.asarray(v, float) for v in g["A"])
         up = np.sign(np.cross(a_dir, np.asarray(info["lower"]) - np.asarray(info["pivot"]))[2])  # turning +about A: up or down

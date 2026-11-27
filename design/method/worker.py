@@ -27,6 +27,7 @@ import dataclasses
 import json
 import time
 from collections import OrderedDict
+from twin.legnames import root
 
 HOME = [0, 0, 0, 0, 0, 0]
 KEEP = 12  # design scenes kept (LRU)
@@ -120,7 +121,7 @@ def _sweep(design, leg):
         return {"row": built[leg], "joints": []}
     joints = list(s.resweep or [])
     own = dataclasses.replace(s, catalog={**s.catalog, "parts": [p for p in s.catalog["parts"]
-                                                                 if p["name"].startswith(f"legs/leg_{leg}/")]})
+                                                                 if p["name"].startswith(f"{root(leg)}/")]})
     swept = sweep_limits(Collider(own, cache=ops.cache), which=lambda lg, j: lg == leg and j in joints)
     return {"row": [swept[leg][j] if swept[leg][j] is not None else b for j, b in enumerate(built[leg])], "joints": joints}
 

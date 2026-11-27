@@ -29,6 +29,7 @@ from .features import cylinder_axes, cylinder_of
 from .materials import density
 from .model import ROOT
 from .step_parts import Part, load_parts
+from .legnames import root
 
 STEP = ROOT / "cad" / "608zz.step"
 MASS_G, MASS_TOL = 12.0, 0.01  # datasheet (608-2Z), relative
@@ -120,7 +121,7 @@ def install(parts: list[Part], catalog: dict) -> list[Part]:
     names = {pid: e["name"] for pid, e in catalog["parts"].items()}
     out = list(parts)
     for i in range(len(catalog["legs"])):
-        root = f"legs/leg_{i}"
+        root = f"{root(i)}"
         body = lambda b: [p for p in parts if names[p.id].startswith(f"{root}/{b}/")]  # noqa: B023
         named = {n: p for p in parts if (n := names[p.id]).startswith(root)}
         found: dict[str, list[dict]] = {}

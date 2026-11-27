@@ -28,6 +28,7 @@ from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt, gp_Trsf, gp_Vec
 from .hub import FIT_MM, install
 from .rig import BODIES
 from .step_parts import Part
+from .legnames import number, root
 
 ID_BASE = 200  # spacer part ids "200-<leg>#0" (gearbox parts use 100 + leg)
 
@@ -61,7 +62,7 @@ def extend(parts: list[Part], catalog: dict, e: float, hub_r: float, new_hub: Pa
             raise ValueError(f"crank hub realizes e = {[round(x, 4) for x in es]} mm, the design says {e}")
         for i, g in enumerate(catalog["legs"]):
             a_dir = np.asarray(g["A"][1], float)
-            chain, hub_name = tuple(f"legs/leg_{i}/{b}/" for b in BODIES), f"legs/leg_{i}/crank/hub"
+            chain, hub_name = tuple(f"{root(i)}/{b}/" for b in BODIES), f"{root(i)}/crank/hub"
             parts = [replace(p, solid=_translated(p.solid, a_dir * e))
                      if names[p.id].startswith(chain) and names[p.id] != hub_name else p for p in parts]
         return parts
@@ -70,10 +71,10 @@ def extend(parts: list[Part], catalog: dict, e: float, hub_r: float, new_hub: Pa
     out, spacers = list(parts), []
     for i, g in enumerate(catalog["legs"]):
         a_pt, a_dir = (np.asarray(v, float) for v in g["A"])
-        chain = tuple(f"legs/leg_{i}/{b}/" for b in BODIES)
-        hub = next((p for p in parts if names[p.id] == f"legs/leg_{i}/crank/hub"), None)
+        chain = tuple(f"{root(i)}/{b}/" for b in BODIES)
+        hub = next((p for p in parts if names[p.id] == f"{root(i)}/crank/hub"), None)
         if hub is None:
-            raise ValueError(f"leg {i}: no part legs/leg_{i}/crank/hub")
+            raise ValueError(f"leg {number(i)}: no part {root(i)}/crank/hub")
         # gearbox-side end of the hub along A: a planar face normal to A, so its
         # vertices carry the extreme (the old design/variant.mjs took it from the mesh)
         s0 = min(float((np.array([v.X, v.Y, v.Z]) - a_pt) @ a_dir) for v in hub.solid.vertices())
@@ -86,6 +87,6 @@ def extend(parts: list[Part], catalog: dict, e: float, hub_r: float, new_hub: Pa
         if part.id in catalog["parts"]:
             raise ValueError(f"spacer id {part.id} already in the catalog")
         spacers.append(part)
-        catalog["parts"][part.id] = {"name": f"legs/leg_{i}/crank/extension", "cad_body": "",
+        catalog["parts"][part.id] = {"name": f"{root(i)}/crank/extension", "cad_body": "",
                                      "color": catalog["parts"][hub.id]["color"], "finish": "matte"}
     return out + spacers

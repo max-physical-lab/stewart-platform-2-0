@@ -25,6 +25,7 @@ from build123d import GeomType
 from .features import cylinder_axes
 from .gearbox import _moved, register
 from .step_parts import Part, load_parts
+from .legnames import root
 
 FIT_MM = 1e-3  # bore axis miss, gearbox-face offset (mm)
 
@@ -116,7 +117,7 @@ def install(parts: list[Part], catalog: dict, hub: Part) -> tuple[list[Part], li
     names = {pid: entry["name"] for pid, entry in catalog["parts"].items()}
     by = {names[p.id]: p for p in parts}
     axes = [tuple(np.asarray(v, float) for v in g["A"]) for g in catalog["legs"]]
-    cad = [by[f"legs/leg_{i}/crank/hub"] for i in range(len(axes))]
+    cad = [by[f"{root(i)}/crank/hub"] for i in range(len(axes))]
     c = hub.solid.center()
     k = min(range(len(cad)), key=lambda i: (cad[i].solid.center() - c).length)
     copies, es = {}, []
@@ -127,7 +128,7 @@ def install(parts: list[Part], catalog: dict, hub: Part) -> tuple[list[Part], li
         if abs(lo_new - lo_old) > FIT_MM:
             raise ValueError(f"leg {i}: new hub's gearbox-side face {lo_new - lo_old:+.4f} mm off the CAD hub's")
         _pattern(old.solid, new, axes[i][1], i)
-        shaft = cylinder_axes(by[f"legs/leg_{i}/crank/shaft"].solid)[0]
+        shaft = cylinder_axes(by[f"{root(i)}/crank/shaft"].solid)[0]
         es.append(_bore_shift(old.solid, new, shaft, axes[i][1]))
         copies[old.id] = new
     return [replace(p, solid=copies[p.id], path=hub.path, body=hub.body) if p.id in copies else p

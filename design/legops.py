@@ -31,6 +31,7 @@ from space.scene import Mesh, Scene
 
 from .frame import frame_follows
 from .mesh import I3, ID, T, apply, apply4, compose, compose4, cylinder, f32, from_unit_vectors, inv, nest, rz, verts
+from twin.legnames import root
 
 DEG = np.pi / 180
 
@@ -180,12 +181,12 @@ def extension(s0, e: float):
         G = (I3, d)
         for b in s.rig["bodies"]:  # the gearbox output (drive/) and built spacers turn with the crank but stay put
             for pid in g["bodies"][b]:
-                if not names[pid].startswith(f"legs/leg_{i}/drive/") and names[pid] != f"legs/leg_{i}/crank/extension":
+                if not names[pid].startswith(f"{root(i)}/drive/") and names[pid] != f"{root(i)}/crank/extension":
                     move_rest(s, pid, G)
-        hub = next(p["id"] for p in s0.catalog["parts"] if p["name"] == f"legs/leg_{i}/crank/hub")
+        hub = next(p["id"] for p in s0.catalog["parts"] if p["name"] == f"{root(i)}/crank/hub")
         pid = f"ext-{i}"  # from the hub's gearbox-side face back to where it sat
         s.meshes[pid] = spacer(s0.rig, i, float(_along(verts(s0, hub), p0, w).min()), de, hub_r)
-        s.catalog["parts"].append({"id": pid, "name": f"legs/leg_{i}/crank/extension_study", "finish": "matte"})
+        s.catalog["parts"].append({"id": pid, "name": f"{root(i)}/crank/extension_study", "finish": "matte"})
         moved = move_leg(g, G, lambda k: k >= 1)
         legs.append({**moved, **{k: (np.array(g[k]) + d).tolist() for k in ("lower", "upper", "pivot")},
                      "bodies": {**g["bodies"], "crank": [*g["bodies"]["crank"], pid]}})

@@ -21,6 +21,7 @@ import numpy as np
 
 from .features import cylinder_axes
 from .step_parts import Part
+from .legnames import root
 
 SUFFIX = re.compile(r"\s*\(\d+\)$")
 VOL_TOL = 0.01  # relative volume tolerance for fingerprints
@@ -158,7 +159,7 @@ def build_catalog(all_parts: list[Part]) -> dict:
     b_of = assign(blocks, legs, a_dist)
 
     for i, g in enumerate(legs):
-        root = f"legs/leg_{i}"
+        root = f"{root(i)}"
         names[g["gearbox"].id] = f"{root}/drive/gearbox"
         for b in blocks:
             if b_of[id(b)] == i:
