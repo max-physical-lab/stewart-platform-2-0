@@ -89,3 +89,23 @@ def test_a_read_given_up_on_counts_for_good_while_misses_goes_back_to_zero_on_th
     h = ad.health[-1]
     assert h.giveups[3] > before and h.misses[3] == 0
     assert h.asks[3] > h.giveups[3]  # (a give-up is also an ask: asks is every request, unchanged)
+
+
+def test_in_fault_a_valid_target_is_counted_but_never_moves_the_held_drives():
+    """The upper layer need not stop talking to make a fault safe: the firmware ignores the host in every state but `on`, so a residual
+    command after a fault is heard (the deaf check) and not applied (the drives keep what they held)."""
+    w, ad, want = on_machine()
+    go(w, 0.01)
+    t0 = w.p.t
+    bad = want.copy()
+    bad[2] = 9.0
+    ad.usb(w.p.t, bad, t0 + 1e-3)
+    go(w, 0.02)
+    assert ad.state == "fault"
+    held = w.p.cranks()[0].copy()
+    far = want + np.radians(8.0)  # 8 degrees away from where it holds, and a pose in the envelope
+    for k in range(40):
+        ad.usb(w.p.t, far, w.p.t + 1e-3)
+        go(w, 2e-3)
+    assert ad.state == "fault"
+    assert np.abs(w.p.cranks()[0] - held).max() < np.radians(0.5)
