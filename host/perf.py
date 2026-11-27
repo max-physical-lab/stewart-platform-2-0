@@ -27,6 +27,7 @@ from balance.plant import ASSETS, Plant
 from .host import Host
 from .live import Live
 from .machine import SimMachine, machine_clocks
+from .rate import RATE
 from .runner import Runner
 
 SEED = 7
@@ -45,10 +46,10 @@ def _plant_us(seconds: float) -> float:
 def _tick_us(seconds: float) -> float:
     clocks, tim = machine_clocks(np.random.default_rng(SEED))
     p = Plant("golf", clocks=clocks)
-    run = Runner(Host(p.rig, 800.0), SimMachine(p, tim=tim))
+    run = Runner(Host(p.rig, RATE), SimMachine(p, tim=tim))
     t0 = time.process_time()
     run.advance(p.t + seconds)
-    return (time.process_time() - t0) / (seconds * 800.0) * 1e6
+    return (time.process_time() - t0) / (seconds * RATE) * 1e6
 
 
 def _live_rate(seconds: float) -> float:

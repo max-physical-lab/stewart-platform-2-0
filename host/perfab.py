@@ -55,7 +55,7 @@ for line in sys.stdin:
         kc.s = kc.n = 0
         t0, s0 = time.process_time(), live.plant.t
         M._drive(live, mode, float(a[0]), frames)
-        out({"cpu": time.process_time() - t0, "kernel": kc.s, "calls": kc.n, "ticks": (live.plant.t - s0) * 800})
+        out({"cpu": time.process_time() - t0, "kernel": kc.s, "calls": kc.n, "ticks": (live.plant.t - s0) * M.RATE})
     else:
         out({"digest": M.digest(live)})
         kc.close()

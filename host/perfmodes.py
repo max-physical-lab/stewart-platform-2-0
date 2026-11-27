@@ -31,6 +31,7 @@ from balance.stepper import Stepper
 
 from .live import Live
 from .perf import SEED
+from .rate import RATE
 
 CHUNK = 0.025  # simulated s per chunk (host/clock.py chunk at 3×: half a frame of wall)
 FRAME_EVERY = 2  # chunks per frame (1/60 s of wall at 3×)
@@ -131,7 +132,7 @@ def measure(rig: dict, mode: str, seconds: float, prof: cProfile.Profile | None 
         if prof is not None:
             prof.disable()
         cpu, wall, sim = time.process_time() - t0, time.perf_counter() - w0, live.plant.t - s0
-        ticks = sim * 800
+        ticks = sim * RATE
         return {"mode": mode, "rt": sim / cpu, "rt_wall": sim / wall, "us_tick": cpu / ticks * 1e6,
                 "kernel_us_tick": kc.s / ticks * 1e6, "calls_tick": kc.n / ticks,
                 "digest": digest(live), "frames": len(frames), "host": live.mode}
@@ -208,7 +209,7 @@ def main(argv: list) -> list:
               f"{r['kernel_us_tick']:.0f} ({r['calls_tick']:.1f} calls), Python {r['us_tick'] - r['kernel_us_tick']:.0f} · "
               f"digest {r['digest']} · {r['frames']} frames · host {r['host']}", flush=True)
         if prof is not None:
-            r["components"], r["top"], r["entries"] = components(prof), top(prof), entries(prof, seconds * 800)
+            r["components"], r["top"], r["entries"] = components(prof), top(prof), entries(prof, seconds * RATE)
             print("   " + ", ".join(f"{k} {100 * v:.0f} %" for k, v in r["components"].items()))
             print("   µs/tick profiled: " + ", ".join(f"{k} {v:.0f}" for k, v in r["entries"].items()))
             for row in r["top"]:

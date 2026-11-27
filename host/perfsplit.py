@@ -26,6 +26,7 @@ from balance.stepper import Stepper
 
 from .host import Host
 from .machine import SimMachine, machine_clocks
+from .rate import RATE
 from .perf import SEED
 from .runner import Runner
 
@@ -47,9 +48,9 @@ def _batched_us(p: Plant, n: int) -> float:
 def _tick_us(lumped: bool, ticks: int) -> float:
     clocks, tim = machine_clocks(np.random.default_rng(SEED))
     p = Plant("golf", clocks=None if lumped else clocks)
-    run = Runner(Host(p.rig, 800.0), SimMachine(p) if lumped else SimMachine(p, tim=tim))
+    run = Runner(Host(p.rig, RATE), SimMachine(p) if lumped else SimMachine(p, tim=tim))
     t0 = time.process_time()
-    run.advance(p.t + ticks / 800.0)
+    run.advance(p.t + ticks / RATE)
     return (time.process_time() - t0) / ticks * 1e6
 
 
@@ -62,7 +63,7 @@ def main(n: int = 20000) -> dict:
     m = SimMachine(Plant("golf", clocks=clocks), tim=tim)
     # cam made before the plant loop: its first update takes that loop's n steps' exposures (one per
     # 83), so its n calls cost what n steps of camera cost (keep "camera" after "plant")
-    st, host, cam = m.status(), Host(p.rig, 800.0), Sensor(p)
+    st, host, cam = m.status(), Host(p.rig, RATE), Sensor(p)
     th = np.zeros(p.n)
     bank, drag = p.bank, p._drag
     assert bank is not None and drag is not None  # the full plant
