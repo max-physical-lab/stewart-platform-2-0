@@ -236,6 +236,18 @@ class Host:
                 self.mode = Hold(pose)
         return self.q
 
+    def set_cal(self, cal: np.ndarray) -> None:
+        """The calibrated zero error (crank rad): refused if taking it out moves the plate's model past SENT (mm, deg) at pose 0. A trim
+        that large is no zero error: `_keep` would drop it at the first tick the drives are on, and the encoders' angles are off by whole
+        turns or a wrong origin, which belongs to the firmware's origin (landing window, turns), not to a host correction."""
+        cal = np.asarray(cal, float)
+        dev = np.abs(self.ik.forward(self.ik.solve(ZERO, np.zeros(self.ik.n)) - cal, ZERO) - ZERO)
+        if dev[:3].max() > SENT[0] or dev[3:].max() > SENT[1]:
+            raise ValueError(f"calibration zero error {np.degrees(cal).round(1).tolist()}° moves the plate {dev[:3].max():.1f} mm / "
+                             f"{dev[3:].max():.1f}° (the trim's limit {SENT[0]} mm / {SENT[1]}°): fix the firmware origin (turns, landing), "
+                             "not the host's zero")
+        self.cal = cal
+
     def _retrim(self) -> None:
         """The trim toward the level estimate's (on top of the calibrated zero error `cal`) for a mode that opts in
         (`trims`), else toward `cal` (0: none), while the mode
