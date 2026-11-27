@@ -45,6 +45,9 @@ from .level import SENT, Level, ramp
 from .machine import Status
 from .rate import RATE
 
+FAR_SEEDS = tuple(np.array([0, 0, z, 0, 0, 0.0]) for z in (40, 80, 120, 138))  # poses FK also starts from when pose 0 and the last pose fail
+FAR_EVERY = 200  # ticks between those (800 Hz: 4 a second; each failed Newton costs)
+
 BELIEFS = ("command", "lagged")
 AGE_MAX = 0.1  # s: a read is carried this far at its rate, no farther (Reading.at; the G474's FW_READ_FRESH)
 LAG = 0.004  # s: the platform follows its setpoint this far behind (the drives' following lag); belief "lagged" reads it that late
@@ -120,6 +123,7 @@ class Host:
         self.lost: str | None = None  # why the encoders' crank angles have no pose (FK); None: they have one
         self.folded: list[int] | None = None  # the legs on their other branch: a pose, but not one to drive from
         self.resynced = 0
+        self._unsolved = 0  # solves in a row that found no pose
         self.sync = ClockSync()  # the G474's clock (its reads' stamps) → the host's
         self.trim: np.ndarray | None = None  # the encoders' zero error as corrected (crank rad): reads + trim, sends − trim
         self.cal: np.ndarray | None = None  # the calibrated zero error (ident/, crank rad): the trim at rest, under the level's
@@ -246,13 +250,15 @@ class Host:
         if self.folded is not None and (got := self.ik.folded(q, (self._fk,))) is not None:  # most likely still
             return self._fold(*got)
         why = None
-        for guess in (self._fk, ZERO):
+        far = FAR_SEEDS if self._unsolved % FAR_EVERY == 0 else ()  # (a machine found far from pose 0, e.g. the cranks up at z 138: Newton from pose 0 does not reach it)
+        for guess in (self._fk, ZERO, *far):
             try:
                 self._fk = self.ik.forward(q, guess)
-                self.folded = None
+                self.folded, self._unsolved = None, 0
                 return self._fk.copy(), None
             except ValueError as e:
                 why = f"the crank angles have no platform pose ({e})"
+        self._unsolved += 1
         if (got := self.ik.folded(q, (self._fk, ZERO))) is not None:
             return self._fold(*got)
         self.folded = None
