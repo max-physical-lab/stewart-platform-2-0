@@ -89,3 +89,22 @@ def test_camd_logs_rows_with_the_legs_and_never_overwrites(tmp_path, monkeypatch
     row = json.loads((tmp_path / "board/r1/rows.jsonl").read_text())
     assert row["theta"][0] == 90.0 and row["ids"] == [3, 4] and row["img"] == "000000.png"
     assert d.record("r1", "plate", 60)["ok"] is False  # recordings are never overwritten
+
+
+def test_retime_takes_theta_from_the_ticks_inside_a_run(tmp_path):
+    f = tmp_path / "run.jsonl"
+    f.write_text("\n".join(json.dumps(r) for r in [{"kind": "header", "wall": 0.0}] + [
+        {"kind": "tick", "wall": 100 + 0.005 * k, "theta_read": [16 + 0.01 * k] * 6} for k in range(201)]))
+    rows = BC.retime([{"wall": 100.5025, "theta": [9] * 6}, {"wall": 99.0, "theta": [9] * 6}, {"theta": [9] * 6}], *BC.ticks([f]))
+    assert abs(rows[0]["theta"][0] - 17.005) < 1e-9 and "theta" not in rows[1] and "theta" not in rows[2]
+
+
+def test_the_run_plan_starts_and_ends_at_pose_0_within_legsd_rules(rig_json):
+    from ident import boardrun as BR
+
+    P = BR.design(0.5)
+    th = BR.thetas(CrankIK(rig_json), P)
+    assert np.allclose(th[0], 16) and np.allclose(th[-1], 16) and len({tuple(p) for p in P[1:-1].round(6)}) == len(P) - 2
+    seg = BR.segment(th[0] + 0.3, th[1:5])
+    assert np.allclose(seg[0], th[0] + 0.3) and np.allclose(seg[-int(BR.HOLD_S / BR.DT):], th[4])  # from where it stands; held
+    assert np.abs(np.diff(seg, axis=0)).max() / BR.DT < BR.PEAK_SOFT and seg.min() > 0

@@ -51,9 +51,12 @@ class Intrinsics:
         return Intrinsics.from_json(json.loads(Path(path).read_text()))
 
 
-def calibrate(target: Target, frames, through_cover: bool = True, rational: bool = False) -> Intrinsics:
+def calibrate(target: Target, frames, through_cover: bool = True, rational: bool = False, K0=None) -> Intrinsics:
     """OpenCV's camera calibration from gray frames of the board (each view's corners -> its board-frame points).
-    `rational`: the 8-coefficient model (wide lenses whose edge 5 coefficients leave over ~0.5 px)."""
+    `rational`: the 8-coefficient model (wide lenses whose edge 5 coefficients leave over ~0.5 px).
+    `K0`: hold the focal length and principal point at this K, fit the distortion only: for views that are all nearly face-on
+    at one distance (the board on the plate), where f trades with the distance and the center with the camera's turn. Those
+    trades are what ident/boardcal.py's self-calibration fits anyway (the camera's pose, the board's scale)."""
     board, det = target.board(), detector(target)
     corners3 = np.asarray(board.getChessboardCorners(), np.float32)
     obj, img, size = [], [], None
@@ -66,7 +69,10 @@ def calibrate(target: Target, frames, through_cover: bool = True, rational: bool
     if len(obj) < 3 or size is None:
         raise ValueError(f"{len(obj)} usable views (≥ {MIN_CORNERS} corners each): at least 3 are needed, 15 recommended")
     flags = cv2.CALIB_RATIONAL_MODEL if rational else 0
-    rms, K, dist, _, _ = cv2.calibrateCamera(obj, img, size, np.eye(3), np.zeros(8 if rational else 5), flags=flags)
+    if K0 is not None:
+        flags |= cv2.CALIB_USE_INTRINSIC_GUESS | cv2.CALIB_FIX_FOCAL_LENGTH | cv2.CALIB_FIX_PRINCIPAL_POINT
+    K_in = np.eye(3) if K0 is None else np.array(K0, float)
+    rms, K, dist, _, _ = cv2.calibrateCamera(obj, img, size, K_in, np.zeros(8 if rational else 5), flags=flags)
     return Intrinsics(np.asarray(K, float), np.asarray(dist, float).ravel(), size, float(rms), len(obj), through_cover)
 
 

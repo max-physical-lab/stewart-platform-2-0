@@ -67,6 +67,35 @@ def load(rec: Path) -> list[dict]:
     return [json.loads(ln) for ln in (Path(rec) / "rows.jsonl").read_text().splitlines() if ln.strip()]
 
 
+def ticks(files) -> tuple[np.ndarray, np.ndarray]:
+    """legsd's run files (~/tmp/sp2/runs/run-*.jsonl) -> (wall s, theta_read deg (n, 6)), every 5 ms tick, in time order."""
+    w, th = [], []
+    for f in files:
+        for ln in Path(f).read_text().splitlines():
+            r = json.loads(ln)
+            if r.get("kind") == "tick" and r.get("theta_read") is not None:
+                w.append(r["wall"])
+                th.append(r["theta_read"])
+    o = np.argsort(w)
+    return np.asarray(w, float)[o], np.asarray(th, float).reshape(-1, 6)[o]
+
+
+def retime(rows: list[dict], wall: np.ndarray, theta: np.ndarray, gap: float = 0.02) -> list[dict]:
+    """Each camd row's theta from the run ticks at its wall time (status.txt's is a 0.1°, 0.2 s snapshot); a row no tick
+    brackets within `gap` s loses its theta (between runs: not a still)."""
+    out = []
+    for r in rows:
+        r = {k: v for k, v in r.items() if k != "theta"}
+        t = r.get("wall")
+        if t is not None and len(wall):
+            k = int(np.searchsorted(wall, t))
+            if 0 < k < len(wall) and wall[k] - wall[k - 1] <= gap:
+                a = (t - wall[k - 1]) / (wall[k] - wall[k - 1])
+                r["theta"] = (theta[k - 1] + a * (theta[k] - theta[k - 1])).tolist()
+        out.append(r)
+    return out
+
+
 def stills(rows: list[dict]) -> list[Still]:
     """Runs of frames where every leg stays within STILL_DEG and the corners' median shift within STILL_PX, for ≥ STILL_S."""
     out, run = [], []
@@ -100,10 +129,12 @@ def stills(rows: list[dict]) -> list[Still]:
     return out
 
 
-def lens_cal(rec: Path, target: Target, through_cover: bool = True) -> Intrinsics:
+def lens_cal(rec: Path, target: Target, through_cover: bool = True, cam: Camera | None = None) -> Intrinsics:
+    """From the recording's images; `cam`: hold f and the center at the model's (the board on the plate: calibrate K0)."""
     frames = [cv2.imread(str(p), cv2.IMREAD_GRAYSCALE) for p in sorted(Path(rec).glob("*.png"))]
     pick = np.linspace(0, len(frames) - 1, min(len(frames), 40)).round().astype(int) if frames else []
-    return calibrate(target, [frames[i] for i in pick], through_cover)
+    K0 = None if cam is None else [[cam.f, 0, (cam.w - 1) / 2], [0, cam.f, (cam.h - 1) / 2], [0, 0, 1]]  # OpenCV: pixel i at i
+    return calibrate(target, [frames[i] for i in pick], through_cover, K0=K0)
 
 
 def selfcal(cam0: Camera, ik: CrankIK, target: Target, sts: list[Still], intr: Intrinsics, iters: int = 12):
@@ -150,10 +181,12 @@ def main() -> None:
     ap.add_argument("--intr", type=Path, help="intrinsics.json (from `lens`)")
     ap.add_argument("--rig", type=Path, default=ASSETS / "rig.json")
     ap.add_argument("--square", type=float, default=Target.square)
+    ap.add_argument("--runs", type=Path, nargs="*", default=[], help="legsd run files: the legs' theta at each frame's time")
+    ap.add_argument("--fix-f", action="store_true", help="lens: f and the center at the model's (the board on the plate)")
     a = ap.parse_args()
     target = Target(square=a.square, marker=0.75 * a.square)
     if a.step == "lens":
-        intr = lens_cal(a.rec, target)
+        intr = lens_cal(a.rec, target, cam=Camera(json.loads(a.rig.read_text())) if a.fix_f else None)
         intr.save(a.rec / "intrinsics.json")
         print(f"{a.rec}/intrinsics.json: {intr.views} views, rms {intr.rms:.3f} px, K diag {np.diag(intr.K)[:2].round(1)}")
         return
@@ -162,7 +195,10 @@ def main() -> None:
     if not a.intr:
         ap.error("--intr: the lens first (`lens`)")
     intr = Intrinsics.load(a.intr)
-    sts = stills(load(a.rec))
+    rows = load(a.rec)
+    if a.runs:
+        rows = retime(rows, *ticks(a.runs))
+    sts = stills(rows)
     print(f"{len(sts)} stills ({sum(s.frames for s in sts)} frames) in {a.rec}")
     if a.step == "turns":
         cad = BoardCal(np.zeros(10), np.zeros(10), 0.0, 0, target, intr.through_cover)
