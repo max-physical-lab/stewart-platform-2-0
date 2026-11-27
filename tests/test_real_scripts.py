@@ -113,8 +113,9 @@ def test_a_client_records_a_script_into_an_hwc_run_file(tmp_path, monkeypatch):
                 assert np.allclose(doc["extra"]["setpoint"][-1], HOME, atol=0.3)  # it ends at home
                 assert [e["name"] for e in json.loads((tmp_path / "index.json").read_text())] == ["e1"]
                 m = doc["meta"]  # the provenance and the loop the run was made on (realrecord.py make, Recording.attach/detach)
-                assert {"git", "fw", "cfg", "calibration_sha", "rate"} <= set(m)
+                assert {"git", "fw", "cfg", "calibration_sha", "rate", "loop"} <= set(m)
                 assert m["fw"] is not None and m["cfg"] is not None and m["rate"] > 0
+                assert set(m["loop"]) >= {"ticks", "overruns", "skipped", "mean_ms", "max_ms"} and m["loop"]["ticks"] > 0
                 assert len(doc["extra"]["sent"]) == len(doc["t"]) and np.asarray(doc["extra"]["sent"]).shape[1] == 6
             finally:
                 await off_loop(cl.close)

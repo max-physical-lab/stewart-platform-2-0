@@ -53,17 +53,17 @@ class Recording:
         self.name, self.label, self.meta, self.trim = name, label, meta, None
         self._tap, self._host = Recorder(), None
         self.sent: list = []  # (link s, crank angles sent) per tick, while the run is on (host/realrun.py sent_log)
-        self._runner = None
+        self._runner, self._mark = None, None
 
     def attach(self, host, machine, runner=None) -> None:
-        """Tap `host`; with `runner` (host/realrun.py) also its sent angles and the rate. The machine's
+        """Tap `host`; with `runner` (host/realrun.py) also its sent angles, the loop's counters from here, and the rate. The machine's
         firmware id and config crc as the G474 last reported them (what the run is a run of)."""
         self._host = host
         self._tap.attach(host, machine)
         msg = getattr(machine, "msg", None)
         self.meta |= {"fw": None if msg is None else int(msg.fw), "cfg": None if msg is None else int(msg.cfg)}
         if runner is not None:
-            self._runner = runner
+            self._runner, self._mark = runner, runner.mark()
             runner.sent_log = self.sent
             self.meta["rate"] = float(runner.rate)
 
@@ -75,6 +75,7 @@ class Recording:
         self.trim = None if host.trim is None else host.trim.copy()
         if self._runner is not None:
             self._runner.sent_log = None
+            self.meta["loop"] = self._runner.since(self._mark)  # the loop over this run: lateness (ms), overruns, skipped, ticks
 
     def run(self) -> Run:
         return self._tap.run()

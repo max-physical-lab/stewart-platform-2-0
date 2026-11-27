@@ -109,6 +109,19 @@ class RealRunner:
         except (ValueError, LinkError):
             pass  # (refused: nothing was running; no answer: the G474's own 250 ms)
 
+    def mark(self) -> tuple[int, int, int]:
+        """The counters now (ticks, overruns, skipped): what `since` measures a run's loop by."""
+        return self.ticks, self.overruns, self.skipped
+
+    def since(self, m: tuple[int, int, int]) -> dict:
+        """The loop since `mark` m: ticks, overruns, skipped, and the lateness (ms) of the ticks run since (the last KEEP of them)."""
+        n = min(self.ticks - m[0], KEEP)
+        out = {"ticks": self.ticks - m[0], "overruns": self.overruns - m[1], "skipped": self.skipped - m[2]}
+        if n <= 0:
+            return {**out, "mean_ms": None, "max_ms": None}
+        late = self.late[np.arange(self.ticks - n, self.ticks) % KEEP] * 1e3
+        return {**out, "mean_ms": float(late.mean()), "max_ms": float(late.max())}
+
     def jitter(self) -> dict:
         """Tick lateness (ms): the median, p99, and max over the last KEEP ticks."""
         n = min(self.ticks, KEEP)
