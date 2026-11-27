@@ -214,8 +214,9 @@ class Host:
         sent = self.q - self.trim
         if self.lost is not None or self.power != "on":  # no pose yet, or nothing driven (the angles are only held and reported): the trim is not judged
             return sent  # against a setpoint that is not where the machine is (judged, it was dropped each time the ramp crossed the toggle: a sawtooth)
-        try:  # the angles sent close on a pose near the setpoint (the trim is the zero error's, not a move)
-            dev = np.abs(self.ik.forward(sent, self.setpoint) - self.setpoint)
+        try:  # the angles sent, the calibrated zero put back (it is the frame's, however large: the encoders' constant offset), close on a pose near
+            # the setpoint: what is judged is the level's trim on top of it, not a move
+            dev = np.abs(self.ik.forward(sent + (0.0 if self.cal is None else self.cal), self.setpoint) - self.setpoint)
             ok = dev[:3].max() <= SENT[0] and dev[3:].max() <= SENT[1]
         except ValueError:
             ok = False
@@ -235,18 +236,6 @@ class Host:
             if isinstance(self.mode, Hold):
                 self.mode = Hold(pose)
         return self.q
-
-    def set_cal(self, cal: np.ndarray) -> None:
-        """The calibrated zero error (crank rad): refused if taking it out moves the plate's model past SENT (mm, deg) at pose 0. A trim
-        that large is no zero error: `_keep` would drop it at the first tick the drives are on, and the encoders' angles are off by whole
-        turns or a wrong origin, which belongs to the firmware's origin (landing window, turns), not to a host correction."""
-        cal = np.asarray(cal, float)
-        dev = np.abs(self.ik.forward(self.ik.solve(ZERO, np.zeros(self.ik.n)) - cal, ZERO) - ZERO)
-        if dev[:3].max() > SENT[0] or dev[3:].max() > SENT[1]:
-            raise ValueError(f"calibration zero error {np.degrees(cal).round(1).tolist()}° moves the plate {dev[:3].max():.1f} mm / "
-                             f"{dev[3:].max():.1f}° (the trim's limit {SENT[0]} mm / {SENT[1]}°): fix the firmware origin (turns, landing), "
-                             "not the host's zero")
-        self.cal = cal
 
     def _retrim(self) -> None:
         """The trim toward the level estimate's (on top of the calibrated zero error `cal`) for a mode that opts in

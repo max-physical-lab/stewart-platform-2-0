@@ -84,7 +84,7 @@ class Session:
         self.machine, self.calib, self.clock, self.log, self.emulator, self.ball = machine, calib, clock, log, emulator, ball
         self.host = Host(rig_of(), rate)
         if np.abs(calib.zero_error).max() > 0:
-            self.host.set_cal(calib.zero_error)  # the encoders' zero error, taken out of every read and send (ident/); refused if too large
+            self.host.cal = calib.zero_error  # the encoders' zero error, taken out of every read and send (ident/)
         self.runner = RealRunner(self.host, machine, clock, rate, log)
         self.mode = "hold"
         self._twin = None  # (Plant, Safety), built at the first Balance

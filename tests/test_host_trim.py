@@ -125,7 +125,7 @@ def test_a_trim_that_brings_the_cranks_back_into_reach_is_not_dropped_while_noth
     h = Host(rig_json)
     sign = np.array([-1.0, 1, -1, 1, -1, 1])
     guess, raw = np.zeros(6), None
-    for a in np.arange(60.0, 100.0, 0.5):  # by continuation from pose 0: the first angle no pose closes on (the toggle)
+    for a in np.arange(1.0, 100.0, 1.0):  # by continuation from pose 0: the first angle no pose closes on (the toggle)
         try:
             guess = h.ik.forward(sign * np.radians(a), guess)
         except ValueError:
@@ -156,13 +156,5 @@ def test_enabling_never_moves_a_crank_by_the_trim(rig_json):
     for i in range(int(5 * h.rate), int(6 * h.rate)):  # enabled: the drives read the same angles and are told them
         sent = h.tick((i + 1) / h.rate, Status(np.zeros(6), raw, state="on"))
         assert np.abs(sent - raw).max() < np.radians(0.2)
+    assert h.trim == pytest.approx(h.cal) and h.trim_dropped == 0  # a large calibrated zero is the frame's: kept, not judged a move
 
-
-def test_a_calibration_too_large_to_be_a_zero_error_is_refused_not_applied(rig_json):
-    h = Host(rig_json)
-    with pytest.raises(ValueError, match="firmware origin"):
-        h.set_cal(np.radians([-9.5, -8.2, 4.1, 8.5, -3.5, 7.6]))  # the real calibration of 2026-11-27: Enable moved each leg by it
-    assert h.cal is None
-    small = np.radians([0.5, -0.4, 0.3, 0.2, -0.5, 0.4])
-    h.set_cal(small)
-    assert h.cal == pytest.approx(small)

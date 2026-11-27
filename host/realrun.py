@@ -25,6 +25,8 @@ from .rate import RATE
 
 SPIN = 1.5e-3  # wall s before a tick the loop stops sleeping and yields instead (time.sleep wakes ~1 ms late on a loaded Mac)
 KEEP = 8192  # tick latenesses kept
+JUMP = np.radians(2.0)  # rad: what one tick may change any crank's angle sent (1600°/s at 800 Hz: no planned move comes near it)
+ENABLE_GAP = np.radians(3.0)  # rad: the first angles sent with the drives on may differ from what they read by this much
 
 
 class RealRunner:
@@ -35,6 +37,7 @@ class RealRunner:
         self.ticks = self.overruns = self.skipped = 0
         self.late = np.zeros(KEEP)
         self.failed: str | None = None
+        self._sent: np.ndarray | None = None  # the last angles sent while the drives were on (the jump guard's reference)
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
 
@@ -83,7 +86,16 @@ class RealRunner:
         except LinkError:
             self.skipped += 1
             return
-        self.machine.send(self.host.tick(t, st), t)
+        q = self.host.tick(t, st)
+        if st.state == "on":  # the drives follow: a jump is told to nothing (2026-11-27: Enable, each crank 9° at once, the rods torn apart)
+            ref, what = (self._sent, "the last tick's") if self._sent is not None else (st.q, "the drives' read")
+            gap = np.abs(np.asarray(q, float) - ref).max()
+            if gap > (JUMP if self._sent is not None else ENABLE_GAP):
+                raise RuntimeError(f"the host's angles jumped {np.degrees(gap):.1f}° from {what} angles in one tick: told to nothing")
+            self._sent = np.asarray(q, float).copy()
+        else:
+            self._sent = None
+        self.machine.send(q, t)
 
     def _die(self, e: Exception) -> None:
         self.failed = f"{type(e).__name__}: {e}"

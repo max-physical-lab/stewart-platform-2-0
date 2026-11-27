@@ -1,0 +1,36 @@
+"""Enable on the emulated G474 (crude plant: no stamped assets needed) with a calibrated zero as large as the real machine's (up to 9.5°
+per leg): from the first tick the drives are on, the host's angles are the angles they read, and no tick moves a crank. 2026-11-27: the
+host dropped that trim at the first 'on' tick and sent the trimmed frame untrimmed: 9.5° on a leg at once (the real machine's rods torn)."""
+
+import numpy as np
+
+from host import machsel
+from host.realsession import Session
+
+CAL = np.radians([-9.5, -8.2, 4.1, 8.5, -3.5, 7.6])
+
+
+def test_enable_with_a_large_calibrated_zero_sends_what_the_drives_read():
+    s = Session.open(machsel.parse("emu"), scale=0.25, emu={"plant": "crude", "seed": 3}, prepare=False)
+    try:
+        sent = []
+        send = s.machine.send
+
+        def rec(q, t=None):
+            st = s.machine.status()
+            sent.append((np.array(q), st.q.copy(), st.state))
+            return send(q, t)
+
+        s.machine.send = rec
+        with s.runner.lock:
+            s.host.cal = CAL
+        s.clock.sleep(6.0)  # off: the trim ramps to the calibration
+        s.power("enable")
+        s.clock.sleep(3.0)
+        on = [(q, r) for q, r, state in sent if state == "on"]
+        assert len(on) > 100 and s.runner.failed is None
+        assert max(np.abs(q - r).max() for q, r in on) < np.radians(0.5)  # told what they read
+        assert max(np.abs(on[i][0] - on[i - 1][0]).max() for i in range(1, len(on))) < np.radians(0.05)  # no tick moves a crank
+        assert s.host.trim_dropped == 0
+    finally:
+        s.close()
