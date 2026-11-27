@@ -48,8 +48,9 @@ def test_power_config_and_reply_round_trip():
     for action in wire.ACTIONS:
         cmd = wire.PowerCmd(7, action, 2 if action in wire.LEG_ACTIONS else None)
         assert _roundtrip(cmd) == cmd
-    cfg = wire.ConfigCmd(9, (3, 1, 2, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, -3, 5, 0, 1, 40))
-    assert _roundtrip(cfg) == cfg and cfg.crc == wire.config_crc(cfg.addr, cfg.sign, cfg.turns) != IDENTITY.config().crc
+    cfg = wire.ConfigCmd(9, (3, 1, 2, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, -3, 5, 0, 1, 40), (3000, 1000, 100, 2500, 1500, 3000))
+    assert _roundtrip(cfg) == cfg and cfg.crc == wire.config_crc(cfg.addr, cfg.sign, cfg.turns, cfg.current) != IDENTITY.config().crc
+    assert wire.ConfigCmd(9, cfg.addr, cfg.sign, cfg.turns, (1000,) * 6).crc != wire.ConfigCmd(9, cfg.addr, cfg.sign, cfg.turns).crc  # (the current is in the CRC: another current is another config)
     assert _roundtrip(wire.Reply(3, False, "enable: legs [2] are tripped (0x3E): Clear first")) == wire.Reply(3, False, "enable: legs [2] are tripped (0x3E): Clear first")
     assert _roundtrip(wire.Reply(4, True)) == wire.Reply(4, True, "")
 

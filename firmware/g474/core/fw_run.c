@@ -56,7 +56,8 @@ void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
         l->drive = DV_OFF;
         fw_tick_init(&l->tick, FW_DRIVE_TICK);
     }
-    for (int i = 0; i < FW_N; i++) { /* the wiring the sim has until a CONFIG says another: address leg+1, buses in threes */
+    for (int i = 0; i < FW_N; i++) { /* the wiring the sim has until a CONFIG says another: address leg+1, buses in threes, the flash's current */
+        f->current_ma[i] = FW_CURRENT_MA_DEFAULT;
         f->addr[i] = (uint8_t)(i + 1);
         f->bus_of[i] = (uint8_t)(i / FW_PER_BUS);
     }

@@ -30,6 +30,7 @@ typedef struct {
     uint8_t addr[FW_N];          /* CONFIG */
     int8_t sign[FW_N];
     int16_t turns[FW_N];
+    uint16_t current[FW_N];      /* mA: each drive's working current (0x83) */
 } fw_down;
 
 typedef struct {

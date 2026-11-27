@@ -64,6 +64,30 @@ static void a_provisioned_drive_is_not_written(void) {
     CHECK(w.f.state == FW_OFF);
 }
 
+/* the working current is the leg's own (CONFIG current_ma): each drive ends with its leg's value, and a changed value
+ * rewrites that setting alone (a drive that already holds it is not written: C4) */
+static void each_drive_gets_its_legs_working_current_and_a_change_rewrites_only_that(void) {
+    static const uint16_t cur[FW_N] = {3000, 1000, 100, 2500, 1500, 3000};
+    udrive keep[FW_N];
+    memset(&b, 0, sizeof b);
+    start(true);
+    memcpy(w.f.current_ma, cur, sizeof cur);
+    ud_run(&w, &b, 1.0);
+    for (int i = 0; i < FW_N; i++) CHECK(b.d[i].reg[0x83][0][0] == cur[i] >> 8 && b.d[i].reg[0x83][0][1] == (cur[i] & 255));
+    CHECK(w.f.state == FW_OFF);
+    memcpy(keep, b.d, sizeof keep);
+    memset(&b, 0, sizeof b); /* the G474 boots again over drives that kept their settings, leg 1 now asked for 500 mA */
+    memcpy(b.d, keep, sizeof keep);
+    for (int i = 0; i < FW_N; i++) { b.d[i].writes = 0; b.d[i].sent[0x92] = 0; }
+    start(true);
+    memcpy(w.f.current_ma, cur, sizeof cur);
+    w.f.current_ma[1] = 500;
+    ud_run(&w, &b, 1.0);
+    for (int i = 0; i < FW_N; i++) CHECK(b.d[i].writes == (i == 1 ? 3 : 2)); /* 0x98 and 0x01 as ever, and for leg 1 the 0x83 */
+    CHECK(b.d[1].reg[0x83][0][0] == 500 >> 8 && b.d[1].reg[0x83][0][1] == (500 & 255));
+    CHECK(b.d[0].reg[0x83][0][0] == 3000 >> 8 && b.d[0].reg[0x83][0][1] == (3000 & 255));
+}
+
 static void a_refused_write_is_a_fault_naming_it(void) {
     static const int codes[] = {0x8C, 0x82, 0x83, 0x96, 0x95, 0x4A, 0x9D, 0x98, 0x01};
     for (size_t k = 0; k < sizeof codes / sizeof codes[0]; k++) {
@@ -153,6 +177,7 @@ void ut_boot(void) {
     an_enabled_drive_that_stays_silent_still_faults_the_boot();
     a_fresh_drive_is_provisioned_in_order();
     a_provisioned_drive_is_not_written();
+    each_drive_gets_its_legs_working_current_and_a_change_rewrites_only_that();
     a_refused_write_is_a_fault_naming_it();
     a_mute_drive_faults_the_boot();
     the_unhardened_boot_is_the_pythons();

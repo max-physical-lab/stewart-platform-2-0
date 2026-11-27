@@ -18,6 +18,20 @@ def test_a_good_calibration_validates_and_round_trips_through_a_file(tmp_path):
     assert c.config(5).addr == c.legmap and c.config().crc == calib.load(path).config().crc
 
 
+def test_the_working_current_defaults_to_3000_travels_in_the_config_and_changes_its_crc(tmp_path):
+    c = calib.validate(GOOD)
+    assert c.current_ma == (3000,) * 6 and c.config().current == (3000,) * 6  # (a file without it: what the drives' flash holds)
+    low = calib.validate({**GOOD, "current_ma": [1000, 1000, 1000, 500, 100, 3000]})
+    assert low.config().current == (1000, 1000, 1000, 500, 100, 3000) and low.config().crc != c.config().crc
+    assert calib.load(calib.save(low, tmp_path / "c.json")) == low  # (written out and read back)
+
+
+@pytest.mark.parametrize("bad", [[1000] * 5, [99] * 6, [3001] * 6, [1000.0] * 6, [True] * 6, "1000", None])
+def test_a_working_current_outside_100_to_3000_mA_or_not_one_per_leg_is_refused(bad):
+    with pytest.raises(calib.CalibrationError, match="current_ma"):
+        calib.validate({**GOOD, "current_ma": bad})
+
+
 @pytest.mark.parametrize("field, bad, names", [
     ("legmap", [1, 1, 3, 4, 5, 6], "§1"), ("legmap", [0, 1, 2, 3, 4, 5], "permutation"), ("legmap", [1, 2, 3], "list of 6"),
     ("sign", [1, 1, 1, 1, 1, 2], r"\+1 or -1"), ("sign", [1.0] * 6, r"\+1 or -1"),

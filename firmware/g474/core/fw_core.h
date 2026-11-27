@@ -105,7 +105,8 @@ typedef struct fw {
     bool boot_sent, cal_valid, use_turns;
     uint8_t addr[FW_N], bus_of[FW_N];  /* each leg: its drive's CAN address (1-6) and the bus that address is wired to */
     int turns[FW_N];                   /* each crank's whole 22.5 deg turns off its boot residue (host/calib.py) */
-    uint32_t cfg_crc;                  /* crc32 of the 24 config bytes (6B 6b 6h) the host sent (0: none yet) */
+    uint16_t current_ma[FW_N];         /* each drive's working current, mA (0x83: written at the boot if the drive reads another) */
+    uint32_t cfg_crc;                  /* crc32 of the 36 config bytes (6B 6b 6h 6H) the host sent (0: none yet) */
     double abs_zero[FW_N], land[FW_N];
     double usb_t, f5_t, tim_next;
     double last_tag, last_arr;         /* the last admitted TARGET's host tag and arrival (NaN: none since Enable) */
@@ -141,7 +142,7 @@ enum { FW_POWER_ENABLE, FW_POWER_RELEASE, FW_POWER_STOP, FW_POWER_CLEAR, FW_POWE
 void fw_cfg_default(fw_cfg_t *c);
 void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now);
 void fw_set_cal(fw_t *f, const double *abs_zero, const double *land); /* the factory's: abs_zero motor rad, land crank rad */
-bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, const int16_t *turns); /* host/wire.py CONFIG; false: refused, f->err says why */
+bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, const int16_t *turns, const uint16_t *current); /* host/wire.py CONFIG; false: refused, f->err says why */
 int fw_leg_of(const fw_t *f, int bus, unsigned id); /* the leg whose drive has that address on that bus; -1 none */
 uint32_t fw_crc32(const uint8_t *p, size_t n);
 bool fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged); /* host/firmware.py usb(); true: counted in STATUS tgt (fw_admit.c) */

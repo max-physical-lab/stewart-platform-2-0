@@ -189,11 +189,12 @@ static int parse(const uint8_t *b, size_t n, fw_down *m) { /* b: type + payload 
         memcpy(&m->seq, p, 2);
         m->action = p[2] - 1;
         m->leg = p[2] == FW_POWER_REBOOT + 1 ? p[3] : 0;
-    } else if (b[0] == WT_CONFIG && len == 2 + FW_N + FW_N + 2 * FW_N) {
+    } else if (b[0] == WT_CONFIG && len == 2 + FW_N + FW_N + 2 * FW_N + 2 * FW_N) {
         memcpy(&m->seq, p, 2);
         memcpy(m->addr, p + 2, FW_N);
         memcpy(m->sign, p + 2 + FW_N, FW_N);
         memcpy(m->turns, p + 2 + 2 * FW_N, 2 * FW_N);
+        memcpy(m->current, p + 2 + 4 * FW_N, 2 * FW_N);
     } else {
         return WT_NONE;
     }

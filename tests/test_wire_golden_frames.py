@@ -56,7 +56,7 @@ def _msg(f: dict):
     if kind == "power":
         return wire.PowerCmd(f["seq"], f["action"], f.get("leg"))
     if kind == "config":
-        return wire.ConfigCmd(f["seq"], tuple(f["addr"]), tuple(f["sign"]), tuple(f["turns"]))
+        return wire.ConfigCmd(f["seq"], tuple(f["addr"]), tuple(f["sign"]), tuple(f["turns"]), tuple(f["current"]))
     if kind == "reply":
         return wire.Reply(f["seq"], f["ok"], f["text"])
     st = Status(np.array([_nan(None if t is None else t * 1e-6) for t in f["t_us"]]), np.array([_nan(x) for x in f["q"]]), f["state"],

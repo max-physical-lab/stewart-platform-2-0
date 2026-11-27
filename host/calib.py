@@ -9,13 +9,16 @@ the wrong leg or the right one the wrong way, and a wrong turn count swings a cr
      "sign":   [1, -1, 1, -1, 1, -1],     # sign[i]: +1 if +q (crank rad, web/kin) turns leg i's motor forward, else -1
      "turns":  [0, 0, 0, 0, 0, 0],        # turns[i]: the whole crank turns (2π/N each) leg i's boot residue is off (§1.1: ident/turns.py)
      "zero":   [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],   # zero[i]: leg i's encoder zero error, crank rad (§2: ident/homing.py -> Host.cal)
+     "current_ma": [3000, 3000, 3000, 3000, 3000, 3000],  # optional, default 3000: leg i's drive working current, mA (100-3000)
      "meta":   {...}}                     # optional: who/when/how it was measured. Read: `signed_off` (true: the operator
                                           # confirms the mapping against the wiring), `placeholder`, `fw` (the firmware hash
                                           # the G474 must report: an int or "0x…"; another is refused)
 
-`legmap`, `sign` and `turns` go to the G474 in a CONFIG frame at every connect (host/wire.py: the firmware
+`legmap`, `sign`, `turns` and `current_ma` go to the G474 in a CONFIG frame at every connect (host/wire.py: the firmware
 applies them; it reports the CRC it holds, and the host refuses to drive a G474 that holds another); `zero`
-is the host's own (Host.cal). Where it lives: SP2_CALIBRATION, else design/out/calibration.json.
+is the host's own (Host.cal). To change the working current: edit `current_ma`, Release the machine (off), reconnect:
+the host sends the new CONFIG to the off G474, whose boot provisions every drive again (0x83, RAM only: each drive's
+flash is never written, so a drive power-cycled on its own comes back at the flash value until the G474 boots it). Where it lives: SP2_CALIBRATION, else design/out/calibration.json.
 `real:` refuses a placeholder (`meta.placeholder`) or an identity file (the emulator's wiring: nothing was measured)
 unless `meta.signed_off` is true: `require_signed`. `save` writes through a temporary file and `os.replace`.
 """
@@ -30,7 +33,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .wire import ConfigCmd
+from .wire import CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN, ConfigCmd
 
 N = 6
 VERSION = 1
@@ -56,9 +59,10 @@ class Calib:
     turns: tuple
     zero: tuple
     meta: dict = field(default_factory=dict)
+    current_ma: tuple = (CURRENT_DEFAULT,) * N
 
     def config(self, seq: int = 0) -> ConfigCmd:
-        return ConfigCmd(seq, self.legmap, self.sign, self.turns)
+        return ConfigCmd(seq, self.legmap, self.sign, self.turns, self.current_ma)
 
     @property
     def zero_error(self) -> np.ndarray:
@@ -76,7 +80,7 @@ class Calib:
 
     def to_json(self) -> dict:
         return {"version": VERSION, "legmap": list(self.legmap), "sign": list(self.sign), "turns": list(self.turns),
-                "zero": list(self.zero), "meta": self.meta}
+                "zero": list(self.zero), "current_ma": list(self.current_ma), "meta": self.meta}
 
 
 IDENTITY_MAP = tuple(range(1, N + 1))
@@ -103,6 +107,11 @@ def validate(raw) -> Calib:
     if any(isinstance(z, bool) or not isinstance(z, (int, float)) or not math.isfinite(z) or abs(z) > MAX_ZERO for z in zero):
         raise CalibrationError(f"zero {zero!r}: want finite crank rad within ±{MAX_ZERO} (a larger one is a wrong turn count). "
                                f"Made by {FIELDS['zero']}")
+    current = raw.get("current_ma", [CURRENT_DEFAULT] * N)
+    if (not isinstance(current, list) or len(current) != N
+            or any(type(c) is not int or not CURRENT_MIN <= c <= CURRENT_MAX for c in current)):
+        raise CalibrationError(f"current_ma {current!r}: want {N} whole mA (one per leg) within {CURRENT_MIN}-{CURRENT_MAX}, or leave it out "
+                               f"for {CURRENT_DEFAULT}")
     meta = raw.get("meta", {})
     if not isinstance(meta, dict):
         raise CalibrationError("meta: want an object (or leave it out)")
@@ -115,7 +124,7 @@ def validate(raw) -> Calib:
             ok = False
         if not ok:
             raise CalibrationError(f"meta.fw {fw!r}: want the firmware hash as an int below 2**32 or a hex string")
-    return Calib(tuple(legmap), tuple(sign), tuple(turns), tuple(float(z) for z in zero), meta)
+    return Calib(tuple(legmap), tuple(sign), tuple(turns), tuple(float(z) for z in zero), meta, tuple(current))
 
 
 def require_signed(calib: Calib) -> Calib:

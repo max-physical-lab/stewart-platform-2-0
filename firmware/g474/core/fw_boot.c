@@ -27,13 +27,22 @@ typedef struct { uint8_t code; int8_t sub; uint8_t ne; uint8_t exp[4]; uint8_t n
 static const cfgstep CFG[] = {
     [B_ACK] = {0x8C, -1, 2, {0, 0}, 3, {0x8C, 0, 0}},
     [B_MODE] = {0x82, -1, 1, {5}, 2, {0x82, 5}},
-    [B_CUR] = {0x83, -1, 2, {FW_CURRENT_MA >> 8, FW_CURRENT_MA & 255}, 4, {0x83, FW_CURRENT_MA >> 8, FW_CURRENT_MA & 255, 0}},
+    [B_CUR] = {0x83, -1, 2, {0, 0}, 4, {0x83, 0, 0, 0}}, /* (the current is the leg's: cfg_of) */
     [B_PID0] = {0x96, 0, 4, {FW_KP >> 8, FW_KP & 255, 0, 0}, 6, {0x96, 0, FW_KP >> 8, FW_KP & 255, 0, 0}},
     [B_PID1] = {0x96, 1, 4, {0, 0, 0, 0}, 6, {0x96, 1, 0, 0, 0, 0}},
     [B_REACH] = {0x95, -1, 3, {1, 0, 200}, 4, {0x95, 1, 0, 200}},
     [B_SYNC] = {0x4A, -1, 1, {0}, 2, {0x4A, 0}},
     [B_AUTO] = {0x01, -1, 0, {0}, 4, {0x01, 0x31, 0, 0}}, /* written blind: 0x31 auto-report off */
 };
+
+/* the step's setting for leg i: B_CUR carries that leg's working current (the host's CONFIG: host/calib.py current_ma) */
+static const cfgstep *cfg_of(const fw_t *f, int i, int s, cfgstep *tmp) {
+    if (s != B_CUR) return &CFG[s];
+    *tmp = CFG[s];
+    tmp->exp[0] = tmp->wr[1] = (uint8_t)(f->current_ma[i] >> 8);
+    tmp->exp[1] = tmp->wr[2] = (uint8_t)(f->current_ma[i] & 255);
+    return tmp;
+}
 
 static const uint8_t *steps(const fw_t *f, int i, int *n) {
     if (f->leg[i].adopted) { *n = (int)sizeof ADOPT; return ADOPT; }
@@ -67,7 +76,8 @@ static void boot_step(fw_t *f, int i) {
         can42d_cmd(&fr, id, 0x40);
         fw_request_frame(f, i, RQ_CFG, &fr, 0x40, 6); /* (the real drive: 40 12 01 00 09 + crc) */
     } else {
-        const cfgstep *c = &CFG[s];
+        cfgstep tmp;
+        const cfgstep *c = cfg_of(f, i, s, &tmp);
         if (s == B_AUTO || l->boot_wr) {
             can42d_make(&fr, id, c->wr, c->nw);
             fw_request_frame(f, i, RQ_CFGW, &fr, c->wr[0], 0);
@@ -225,7 +235,8 @@ void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
     } else if (kind == RQ_CFG && s == B_ADOPT) {
         adopted_at(f, i, r->val, tr);
     } else if (kind == RQ_CFG) {
-        const cfgstep *c = &CFG[s];
+        cfgstep tmp;
+        const cfgstep *c = cfg_of(f, i, s, &tmp);
         unsigned have = r->dlc >= 2 ? (unsigned)r->dlc - 2 : 0;
         bool same = s == B_VER || (c->ne <= have && memcmp(r->body + have - c->ne, c->exp, c->ne) == 0);
         if (same) {

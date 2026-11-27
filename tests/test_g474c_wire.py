@@ -75,7 +75,7 @@ def test_what_the_pc_sends_is_read_the_same():
     for action in wire.ACTIONS:
         msgs.append(wire.PowerCmd(65535, action, 2 if action in wire.LEG_ACTIONS else None))
         stream += wire.encode(msgs[-1])
-    cfg = wire.ConfigCmd(9, (3, 1, 2, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, -3, 5, 0, 1, 40))
+    cfg = wire.ConfigCmd(9, (3, 1, 2, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, -3, 5, 0, 1, 40), (3000, 1000, 100, 2500, 1500, 3000))
     msgs.append(cfg)
     stream += wire.encode(cfg)
     msgs.append(wire.Target(NAN, np.zeros(6)))
@@ -89,7 +89,7 @@ def test_what_the_pc_sends_is_read_the_same():
         elif isinstance(m, wire.PowerCmd):
             assert (g.type, g.seq, g.action, g.leg) == (wire.T_POWER, m.seq, wire.ACTIONS.index(m.action), m.leg or 0)
         else:
-            assert (g.type, g.seq, tuple(g.addr), tuple(g.sign), tuple(g.turns)) == (wire.T_CONFIG, m.seq, m.addr, m.sign, m.turns)
+            assert (g.type, g.seq, tuple(g.addr), tuple(g.sign), tuple(g.turns), tuple(g.current)) == (wire.T_CONFIG, m.seq, m.addr, m.sign, m.turns, m.current)
 
 
 def test_a_stream_corrupted_or_joined_late_gives_the_same_messages_and_never_a_wrong_one():
@@ -171,8 +171,8 @@ def test_each_golden_frame_is_what_c_encodes_or_decodes(case):
             assert (g.seq, g.action) == (f["seq"], wire.ACTIONS.index(f["action"]))
             assert g.leg == (f["leg"] if f["action"] == "reboot" else 0)
         else:
-            assert (g.seq, list(g.addr), list(g.sign), list(g.turns)) == (f["seq"], f["addr"], f["sign"], f["turns"])
-            assert A.crc32(struct.pack("<6B6b6h", *f["addr"], *f["sign"], *f["turns"])) == f["crc32"]
+            assert (g.seq, list(g.addr), list(g.sign), list(g.turns), list(g.current)) == (f["seq"], f["addr"], f["sign"], f["turns"], f["current"])
+            assert A.crc32(struct.pack("<6B6b6h6H", *f["addr"], *f["sign"], *f["turns"], *f["current"])) == f["crc32"]
 
 
 def test_health_carries_each_buss_tec_and_rec_and_the_old_layout_is_refused():

@@ -69,6 +69,8 @@ static void what_we_receive(void) {
     const int8_t sign[] = {1, -1, 1, -1, 1, -1};
     const int16_t turns[] = {0, -3, 5, 0, 1, 40};
     CHECK(memcmp(m.addr, addr, 6) == 0 && memcmp(m.sign, sign, 6) == 0 && memcmp(m.turns, turns, sizeof turns) == 0);
+    const uint16_t current[] = {3000, 1000, 100, 2500, 1500, 3000};
+    CHECK(memcmp(m.current, current, sizeof current) == 0);
     CHECK(d.frames == 8 && d.bad == 0);
     CHECK(feed(&d, V_REPLY_OK, sizeof V_REPLY_OK, &m) == WT_NONE && d.bad == 1); /* an uplink frame is not ours to take */
 }

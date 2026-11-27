@@ -21,9 +21,10 @@ Down (PC -> G474), one TARGET every host tick (800 Hz):
   0x02 POWER   seq u16, action u8 (ACTIONS: enable release stop clear reboot), and for `reboot` only leg u8 (0-5, the
                leg whose drive is rebooted: allowed only in off/fault)           -> REPLY
                (3 bytes of payload, or 4 for reboot; any other length or a leg > 5 is not a frame)
-  0x03 CONFIG  seq u16, addr 6 x u8, sign 6 x i8, turns 6 x i16               -> REPLY
-               (host/calib.py: CAN address of each leg, which way +q turns it, the homing turn count;
-               the G474 applies it and reports crc32 of the 24 bytes after `seq` (<6B6b6h) in every STATUS: `cfg`)
+  0x03 CONFIG  seq u16, addr 6 x u8, sign 6 x i8, turns 6 x i16, current 6 x u16 mA   -> REPLY
+               (host/calib.py: CAN address of each leg, which way +q turns it, the homing turn count, the drive's
+               working current (0x83, no-save form, written at the boot's provisioning: CURRENT_MIN..CURRENT_MAX);
+               the G474 applies it and reports crc32 of the 36 bytes after `seq` (<6B6b6h6H) in every STATUS: `cfg`)
                CONFIG RULE: the G474 answers CONFIG ok=0 (text: why) unless its state is `off` or `booting`, and then
                changes nothing. A map changed under powered drives would move a crank by a turn (22.5 deg) or turn a
                leg the wrong way on the next TARGET. The host therefore waits for the first STATUS, and sends CONFIG
@@ -71,6 +72,7 @@ MAX_TEXT = 200
 T_TARGET, T_POWER, T_CONFIG, T_STATUS, T_REPLY, T_HEALTH = 0x01, 0x02, 0x03, 0x81, 0x82, 0x83
 ACTIONS = ("enable", "release", "stop", "clear", "reboot")  # the code is the index + 1; host/fwpower.py has the first four
 LEG_ACTIONS = ("reboot",)  # the actions that carry a leg index
+CURRENT_MIN, CURRENT_MAX, CURRENT_DEFAULT = 100, 3000, 3000  # mA: the drive's working current (42D max 3000: servo42d/04 0x83); the default is what the flash holds
 QOK_ALL = 0x3F  # STATUS.qok when every leg's q is valid
 # host/firmware.py STATES and the drives' states (tests/test_wire.py pins them to the firmware's)
 STATES = ("booting", "off", "enabling", "on", "stopped", "fault", "clearing")
@@ -96,10 +98,11 @@ class ConfigCmd:
     addr: tuple
     sign: tuple
     turns: tuple
+    current: tuple = (CURRENT_DEFAULT,) * 6  # mA per leg
 
     @property
     def crc(self) -> int:
-        return config_crc(self.addr, self.sign, self.turns)
+        return config_crc(self.addr, self.sign, self.turns, self.current)
 
 
 @dataclass(frozen=True)
@@ -163,8 +166,8 @@ def _read_text(b: bytes, at: int) -> tuple[str, int]:
     return b[at + 1:at + 1 + n].decode("utf-8", "replace"), at + 1 + n
 
 
-def config_crc(addr, sign, turns) -> int:
-    return zlib.crc32(struct.pack("<6B6b6h", *addr, *sign, *turns)) & 0xFFFFFFFF
+def config_crc(addr, sign, turns, current=(CURRENT_DEFAULT,) * 6) -> int:
+    return zlib.crc32(struct.pack("<6B6b6h6H", *addr, *sign, *turns, *current)) & 0xFFFFFFFF
 
 
 # ---- encode ----
@@ -196,7 +199,7 @@ def _encode(msg) -> bytes:
             raise WireError(f"power {msg.action} takes no leg")
         return frame(T_POWER, struct.pack("<HB", msg.seq, code))
     if isinstance(msg, ConfigCmd):
-        return frame(T_CONFIG, struct.pack("<H6B6b6h", msg.seq, *msg.addr, *msg.sign, *msg.turns))
+        return frame(T_CONFIG, struct.pack("<H6B6b6h6H", msg.seq, *msg.addr, *msg.sign, *msg.turns, *msg.current))
     if isinstance(msg, StatusMsg):
         st = msg.status
         flags = 1 if st.clearable else 0
@@ -243,8 +246,8 @@ def _decode(kind: int, p: bytes):
             raise WireError(f"power {action}: trailing bytes")
         return PowerCmd(seq, action)
     if kind == T_CONFIG:
-        seq, *rest = struct.unpack("<H6B6b6h", p)
-        return ConfigCmd(seq, tuple(rest[:6]), tuple(rest[6:12]), tuple(rest[12:]))
+        seq, *rest = struct.unpack("<H6B6b6h6H", p)
+        return ConfigCmd(seq, tuple(rest[:6]), tuple(rest[6:12]), tuple(rest[12:18]), tuple(rest[18:]))
     if kind == T_STATUS:
         seq, state, flags, fw, cfg, now, off = struct.unpack("<HBBIIqq", p[:28])
         vals = struct.unpack("<6q6f6BHHB", p[28:28 + 83])

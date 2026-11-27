@@ -1,5 +1,5 @@
 /* The wiring the host tells the G474 at every connect (host/wire.py CONFIG, host/calib.py): each leg's drive
- * address, which way +q turns it, and the whole crank turns its boot residue is off. The firmware keeps
+ * address, which way +q turns it, the whole crank turns its boot residue is off, and the drive's working current. The firmware keeps
  * nothing across a reset: until the first CONFIG it does not know which address is which leg, so it does not boot. */
 #include <stdio.h>
 #include <string.h>
@@ -28,30 +28,33 @@ static bool refuse(fw_t *f, const char *why) {
     return false;
 }
 
-/* struct.pack("<6B6b6h", ...): what the host's crc32 is over */
-static uint32_t config_crc(const uint8_t *addr, const int8_t *sign, const int16_t *turns) {
-    uint8_t raw[24];
+/* struct.pack("<6B6b6h6H", ...): what the host's crc32 is over */
+static uint32_t config_crc(const uint8_t *addr, const int8_t *sign, const int16_t *turns, const uint16_t *current) {
+    uint8_t raw[36];
     memcpy(raw, addr, 6);
     memcpy(raw + 6, sign, 6);
     for (int i = 0; i < FW_N; i++) {
         raw[12 + 2 * i] = (uint8_t)(turns[i] & 0xFF);
         raw[13 + 2 * i] = (uint8_t)((uint16_t)turns[i] >> 8);
+        raw[24 + 2 * i] = (uint8_t)(current[i] & 0xFF);
+        raw[25 + 2 * i] = (uint8_t)(current[i] >> 8);
     }
     return fw_crc32(raw, sizeof raw);
 }
 
-bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, const int16_t *turns) {
+bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, const int16_t *turns, const uint16_t *current) {
     unsigned seen = 0;
     for (int i = 0; i < FW_N; i++) {
         if (addr[i] < 1 || addr[i] > FW_N || (seen >> addr[i] & 1)) return refuse(f, "addresses must be 1-6, each once");
         seen |= 1u << addr[i];
         if (sign[i] != 1 && sign[i] != -1) return refuse(f, "a sign is +1 or -1");
         if (turns[i] > MAX_TURNS || turns[i] < -MAX_TURNS) return refuse(f, "a turn count is within +-40");
+        if (current[i] < FW_CURRENT_MA_MIN || current[i] > FW_CURRENT_MA_MAX) return refuse(f, "a working current is within 100-3000 mA");
     }
     /* the wiring is never re-mapped under power: only while the machine is booting (a boot waiting for it, or one under
      * way) or off. Anywhere else the answer is no, even for the wiring it already has (nothing to resend then). */
     if (f->state != FW_OFF && f->state != FW_BOOTING) return refuse(f, "the machine is not off or booting: Release first");
-    uint32_t crc = config_crc(addr, sign, turns);
+    uint32_t crc = config_crc(addr, sign, turns, current);
     if (f->cal_valid && crc == f->cfg_crc) return true; /* the host asking again (its reply was lost) */
     if (f->cal_valid) { /* another wiring: start over, as a reset would (the USB link stays; the boot asks every drive 0x3A again) */
         bool held = false;
@@ -81,6 +84,7 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
         f->bus_of[i] = (uint8_t)b;
         f->cfg.sign[i] = sign[i];
         f->turns[i] = turns[i];
+        f->current_ma[i] = current[i];
         f->bus[b].legs[n[b]++] = i;
     }
     for (int k = 0; k < FW_NB; k++) f->bus[k].nlegs = n[k];
