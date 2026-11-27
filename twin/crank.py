@@ -105,8 +105,7 @@ def raise_rest(parts: list[Part], catalog: dict, deg: float) -> list[Part]:
         up = np.sign(np.cross(a_dir, np.asarray(info["lower"]) - np.asarray(info["pivot"]))[2])  # turning +about A: up or down
         if up == 0:
             raise ValueError(f"leg {i}: the crank is vertical at the CAD angle; no up to raise it towards")
-        keep = {f"{root}/crank/hub", f"{root}/crank/extension"}
-        chain = tuple(f"{root}/{b}/" for b in BODIES)
+        chain = tuple(f"{root}/{b}/" for b in BODIES)  # the hub too: its clamp holds the shaft, they turn as one (lengthen leaves it: it sits on A)
         out = [replace(p, solid=_rotated(p.solid, a_pt, a_dir, up * deg))
-               if names[p.id].startswith(chain) and names[p.id] not in keep else p for p in out]
+               if names[p.id].startswith(chain) else p for p in out]
     return out
