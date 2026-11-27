@@ -29,6 +29,7 @@ from host.realsession import Session
 
 from . import ops
 from .engine import HZ, Engine
+from .looptime import LoopStats
 from .page import PAGE
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -39,6 +40,7 @@ ANSWER_TIMEOUT = 3.0  # s: how long an HTTP request waits for the loop
 class Daemon:
     def __init__(self, engine: Engine, ctl_dir: str, bind: str = "127.0.0.1", port: int = 8740, hz: float = HZ):
         self.engine, self.ctl, self.hz = engine, ctl_dir, hz
+        engine.loop = LoopStats(hz)  # the loop's period statistics at this rate (engine.snap, status.txt, each run's end line)
         self.reqs: queue.Queue = queue.Queue()  # the page's commands, executed by the loop
         self._stop = threading.Event()
         self._seq = -1
@@ -58,8 +60,12 @@ class Daemon:
         threading.Thread(target=self.httpd.serve_forever, daemon=True, name="page").start()
         eng.log("legs daemon up; zero", eng.zero.round(2).tolist(), "port", self.port)
         try:
+            prev = None
             while not self._stop.is_set():
                 t0 = eng.clock.now()
+                if prev is not None:  # the period since the last iteration's start (1/hz nominal; overruns counted in looptime)
+                    eng.loop.observe(t0 - prev)
+                prev = t0
                 self._read_ctl()
                 self._answer()
                 eng.tick()

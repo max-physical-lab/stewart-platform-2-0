@@ -225,3 +225,29 @@ def test_gap_difference_is_each_run_minus_the_first():
     lines = gap.table([("a", "real", s1), ("b", "emu", s2), ("c", "emu", {"slow": True})])
     assert "-1.00" in lines[3] and "+0.100" in lines[3]  # delay -1.0 ms, spread -1.0, rms +0.1
     assert "too slow" in lines[4]
+
+
+def test_loop_stats_count_overruns_and_keep_max_and_mean():
+    from host.legs.looptime import LoopStats
+
+    st = LoopStats(200.0)  # nominal 5 ms; an overrun is beyond 7.5 ms
+    assert st.summary() == {"loop_ms_max": 0.0, "loop_ms_mean": 0.0, "overruns": 0, "loops": 0}
+    for p in (0.005, 0.005, 0.0074, 0.0076, 0.012):  # 7.6 ms and 12 ms are overruns; 7.4 ms is not
+        st.observe(p)
+    s = st.summary()
+    assert s["overruns"] == 2 and s["loops"] == 5
+    assert s["loop_ms_max"] == pytest.approx(12.0) and s["loop_ms_mean"] == pytest.approx((5 + 5 + 7.4 + 7.6 + 12) / 5)
+
+
+def test_loop_window_is_the_run_since_mark_and_life_is_kept():
+    from host.legs.looptime import LoopStats
+
+    st = LoopStats(200.0)
+    st.observe(0.020)  # before the run: a 20 ms overrun
+    st.mark()
+    st.observe(0.005)
+    st.observe(0.005)
+    w = st.window()
+    assert w["overruns"] == 0 and w["loops"] == 2 and w["loop_ms_max"] == pytest.approx(5.0)
+    life = st.summary()
+    assert life["overruns"] == 1 and life["loops"] == 3 and life["loop_ms_max"] == pytest.approx(20.0)

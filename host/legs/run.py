@@ -32,7 +32,7 @@ class Run:
         self.file: str | None = None
         self.stat: dict | None = None
         self.buf: list[tuple[float, list, list]] = []  # (link t, theta_cmd, theta_read) of every commanded tick
-        self._w: record.RunWriter | None = None
+        self._w: record.RunWriter | None = None  # open while the run records
 
     @property
     def live(self) -> bool:
@@ -89,13 +89,14 @@ class Run:
         self._w.line("tick", wall=time.time(), t=now, phase=self.phase, prog=self.prog, rate=self.rate,
                      theta_cmd=None if th_cmd is None else th_cmd.tolist(), theta_read=th_read.tolist(), **fields)
 
-    def end(self, phase: str, why: str, now: float) -> bool:
-        """Close the run (done | aborted); False if it was not live or already over."""
+    def end(self, phase: str, why: str, now: float, loop: dict | None = None) -> bool:
+        """Close the run (done | aborted); False if it was not live or already over. `loop`: the daemon loop's window over the run
+        (host/legs/looptime.py), written into the end line with the file's drop count."""
         if self.phase in ("done", "aborted"):
             return False
         self.phase, self.why = phase, why
         if self._w is not None:
-            self._w.line("end", phase=phase, why=why, wall=time.time(), t=now, prog=self.prog)
+            self._w.line("end", phase=phase, why=why, wall=time.time(), t=now, prog=self.prog, **(loop or {}))
             self._w.close()
             self._w = None
         return True

@@ -18,6 +18,7 @@ import numpy as np
 from host import calib as _calib
 
 from . import ops, record, runstat
+from .looptime import LoopStats
 from .run import Run
 from .safety import Refused, err_limit, minjerk, parse_start, q_th, size_run, th_q
 
@@ -43,6 +44,7 @@ class Engine:
         self.run_seq = 0
         self.snap: dict = {}
         self.status_txt, self.status_seq = "", 0
+        self.loop = LoopStats(HZ)  # the daemon replaces it with its own rate (Daemon.__init__) and feeds it each iteration's period
 
     # ---- small things ----
     def log(self, *a) -> None:
@@ -89,6 +91,7 @@ class Engine:
         assert run is not None and self.c is not None
         th0 = self.theta(self.c)
         msg = getattr(self.m, "msg", None)
+        self.loop.mark()  # the loop window of this run: its end line carries it
         run.begin(self.clock.now(), th0, self.runs_dir, zero_deg=self.zero.tolist(), turns=list(self.s.calib.turns), fw=msg.fw if msg else None,
                   cfg=msg.cfg if msg else None, link_log=f"{self.link_log} (+ .raw.N: every byte of the wire)",
                   machine=self.machine, scale=self.clock.scale)
@@ -97,7 +100,7 @@ class Engine:
 
     def run_end(self, phase: str, why: str = "") -> None:
         run = self.run
-        if run is None or not run.end(phase, why, self.clock.now()):
+        if run is None or not run.end(phase, why, self.clock.now(), loop=self.loop.window()):
             return
         self.s.log.add("run", phase=phase, why=why, prog=run.prog, file=run.file)
         if run.file:  # the delay and the error left after it (a run stopped before its first commanded tick: slow, n 0): off the control thread (the fit is ~0.1 s of numpy)
@@ -237,12 +240,14 @@ class Engine:
         self.last_stat = self.clock.now()
         m, run = self.m, self.run
         msg = getattr(m, "msg", None)
-        self.snap = {"state": st.state, "drives": list(st.drives), "fault": st.fault or "", "task": self.task, "current": list(self.s.calib.current_ma),
+        lp = self.loop.summary()
+        self.snap = {"state": st.state, "drives": list(st.drives), "fault": st.fault or "", "task": self.task, "current": list(self.s.calib.current_ma), **lp,
                      "cfg_ok": bool(msg is not None and m.holds(msg.cfg)), "theta": [round(float(x), 2) for x in self.theta(r)],
                      "run": None if run is None else {"n": run.n, "phase": run.phase, "prog": run.prog, "dur": run.dur, "to": np.asarray(run.start.to).tolist(),
                                                       "why": run.why, "file": run.file, "stat": run.stat}}
         self.status_txt = (f"fw={'0x%08X' % msg.fw if msg else ''} cfg={'0x%08X' % msg.cfg if msg else ''} expect={'0x%08X' % getattr(m, 'expect', 0)}\n"
                            f"state={st.state}\ndrives={','.join(st.drives)}\nfault={st.fault or ''}\ntask={self.task}\n"
-                           f"theta={ops.fmt(self.theta(r))}\ndone={self.done}\nresult={self.result}\n")
+                           f"theta={ops.fmt(self.theta(r))}\ndone={self.done}\nresult={self.result}\n"
+                           f"loop_ms_max={lp['loop_ms_max']:.2f}\nloop_ms_mean={lp['loop_ms_mean']:.2f}\noverruns={lp['overruns']}\n")
         self.status_seq += 1
 
