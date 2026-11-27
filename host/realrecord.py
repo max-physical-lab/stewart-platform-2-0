@@ -104,9 +104,10 @@ def document(rig: dict, run: Run, trim, name: str, label: str, meta: dict, sent:
                   setpoint_joints=joints.rounded(setpoint_joints(rig, sp)), meta={**meta, "kind": "script", "trim": trim.tolist()})
     if sent is not None:
         st, sq = np.array([t for t, _ in sent]), np.array([q for _, q in sent], float).reshape(-1, 6)
-        if len(st) != len(run.tick_t) or not np.array_equal(st, run.tick_t):
-            raise ValueError(f"the angles sent ({len(st)}) are not the run's ticks ({len(run.tick_t)}): the tap and the sends disagree")
-        doc["extra"]["sent"] = np.round(sq[idx], 6).tolist()  # (the samples' rows: the sent angles, rad, as the host sent them)
+        if len(st) == len(run.tick_t) and np.array_equal(st, run.tick_t):
+            doc["extra"]["sent"] = np.round(sq[idx], 6).tolist()  # (the samples' rows: the sent angles, rad, as the host sent them)
+        else:  # the tap and the sends disagree: the run is still recorded, without the sent angles, and says so
+            doc["meta"]["sent_mismatch"] = [len(st), len(run.tick_t)]
     return doc
 
 
