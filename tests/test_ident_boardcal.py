@@ -24,11 +24,11 @@ def _theta(i: int, q_deg: float) -> float:
     return 16 - q_deg if i % 2 == 0 else 16 + q_deg
 
 
-def _recording(rig, seed, n_poses=20):
+def _recording(rig, seed, n_poses=20, board_yaw=0.0):
     """(rows as camd writes them, hidden z rad, pinhole intrinsics): each pose held 1 s at 25 Hz, a frame mid-move between."""
     rng = np.random.default_rng(seed)
     cam0, ik, t = Camera(rig), CrankIK(rig), Target()
-    d = np.r_[rng.normal(0, 1.7, 3), rng.normal(0, 0.6, 3), rng.normal(0, 0.3, 2), rng.normal(0, 0.2), rng.normal(0, 0.003)]
+    d = np.r_[rng.normal(0, 1.7, 3), rng.normal(0, 0.6, 3), rng.normal(0, 0.3, 2), board_yaw + rng.normal(0, 0.2), rng.normal(0, 0.003)]
     cam = moved(lens(cam0, t, True), [*d[:6], 0.0])
     L = placed(nominal(t, cam0.plate_top, cam0.plate_t), d[6:])
     ids = np.flatnonzero(~hidden(rig, L))
@@ -59,6 +59,14 @@ def test_selfcal_finds_the_zero_with_nothing_trusted(rig_json, tmp_path):
     assert np.abs(err).max() < 0.1, err  # deg, whole turns included
     assert rms < 0.1 and max(per) < 0.15, (rms, per)  # px: the median of 25 frames at 0.15 px
     assert np.all(np.degrees(np.sqrt(np.diag(cov)[10:])) < 0.05)
+
+
+def test_selfcal_starts_from_the_view_when_the_board_shows_turned_30_degrees(rig_json, tmp_path):
+    # felix's first frame: the board ~30° round in the image (the camera's own turn about its axis is not known)
+    rows, z, intr = _recording(rig_json, 1, board_yaw=-30.0)
+    sts = BC.stills(rows)
+    p, _, rms, _ = BC.selfcal(Camera(rig_json), CrankIK(rig_json), Target(), sts, intr)
+    assert np.abs(np.degrees(p[10:] - z)).max() < 0.1 and rms < 0.1
 
 
 def test_the_zero_commands_carry_legsd_sign():

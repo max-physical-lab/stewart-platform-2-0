@@ -34,7 +34,7 @@ from vision.target import Target, nominal, placed
 
 from . import boardhome as BH
 from .boardfit import STEP as FIT_STEP
-from .boardfit import BoardCal, lens, pnp_pose
+from .boardfit import BoardCal, initial_place, lens, pnp_pose
 from .extrinsics import moved
 from .marker import pixels
 
@@ -137,11 +137,28 @@ def lens_cal(rec: Path, target: Target, through_cover: bool = True, cam: Camera 
     return calibrate(target, [frames[i] for i in pick], through_cover, K0=K0)
 
 
+def first_guess(cam0: Camera, ik: CrankIK, target: Target, st: Still, intr: Intrinsics) -> np.ndarray:
+    """The 16 parameters' start from one still: the board's turn and shift as the CAD camera sees it at pose 0 (the real
+    camera's own turn about its axis is not known: the first view showed the board ~30° round, and Gauss–Newton does not
+    walk that far; at one pose it is the same picture as a turned board, so it goes there and the tilts split it later),
+    then each leg's whole turns read through that (±2–6°, BH.CAD_TOL): Gauss–Newton only fixes what is left."""
+    p = np.zeros(16)
+    px = to_model(intr, st.px, cam0)
+    p[6:10] = initial_place(lens(cam0, target, intr.through_cover), nominal(target, cam0.plate_top, cam0.plate_t), np.zeros(6),
+                            st.ids, px)
+    cad = BoardCal(p[:10].copy(), np.zeros(10), 0.0, 0, target, intr.through_cover)
+    pose0, _, _ = BH.plate_pose(cad, cam0, st.ids, px)
+    p[10:] = [r.turns * BH.TURN for r in BH.legs(ik, pose0, st.q, tol=BH.CAD_TOL)]
+    return p
+
+
 def selfcal(cam0: Camera, ik: CrankIK, target: Target, sts: list[Still], intr: Intrinsics, iters: int = 12):
     """(params (16: camera 6, placement 4, z 6 rad), their covariance at the residual's rms, rms px, per-still rms px)."""
     cam1, base = lens(cam0, target, intr.through_cover), nominal(target, cam0.plate_top, cam0.plate_t)
     obs = [(s.q, s.ids, to_model(intr, s.px, cam0)) for s in sts]
-    guess = [pnp_pose(cam1, base[ids], px) for _, ids, px in obs]  # each still's FK starts from what the camera sees
+    p = first_guess(cam0, ik, target, sts[0], intr)
+    L0 = placed(base, p[6:10])
+    guess = [pnp_pose(cam1, L0[ids], px) for _, ids, px in obs]  # each still's FK starts from what the camera sees
     y = np.concatenate([px.ravel() for _, _, px in obs])
 
     def f(p):
@@ -149,10 +166,6 @@ def selfcal(cam0: Camera, ik: CrankIK, target: Target, sts: list[Still], intr: I
         return np.concatenate([pixels(ik.forward(q + p[10:], guess=g, chord=False), c, L[ids]).ravel()
                                for (q, ids, _), g in zip(obs, guess)])
 
-    p = np.zeros(16)  # whole turns first (the CAD camera reads them, ±2–6°): Gauss–Newton only fixes what is left
-    cad = BoardCal(np.zeros(10), np.zeros(10), 0.0, 0, target, intr.through_cover)
-    pose0, _, _ = BH.plate_pose(cad, cam0, obs[0][1], obs[0][2])
-    p[10:] = [r.turns * BH.TURN for r in BH.legs(ik, pose0, obs[0][0], tol=BH.CAD_TOL)]
     J = np.zeros((len(y), 16))
     for _ in range(iters):
         r0 = f(p)
@@ -201,7 +214,7 @@ def main() -> None:
     sts = stills(rows)
     print(f"{len(sts)} stills ({sum(s.frames for s in sts)} frames) in {a.rec}")
     if a.step == "turns":
-        cad = BoardCal(np.zeros(10), np.zeros(10), 0.0, 0, target, intr.through_cover)
+        cad = BoardCal(first_guess(cam0, ik, target, sts[0], intr)[:10], np.zeros(10), 0.0, 0, target, intr.through_cover)
         for s in sts:
             pose, _, rms = BH.plate_pose(cad, cam0, s.ids, to_model(intr, s.px, cam0))
             print(BH.report(BH.legs(ik, pose, s.q, tol=BH.CAD_TOL), pose, rms))
