@@ -71,13 +71,9 @@ def cancel(job: str) -> None:
 
 
 def alive(pid: int) -> bool:
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
+    """Running: a zombie (ended, not yet reaped by its parent) is not running."""
+    state = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    return bool(state) and not state.startswith("Z")
 
 
 def watch(log: Path, pid: int, procs: int, gb: str | None, files: list[str]) -> str | None:
