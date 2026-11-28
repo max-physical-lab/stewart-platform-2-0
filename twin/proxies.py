@@ -115,6 +115,10 @@ RULES = {
     "fork_a": Rule(["fork/half_a"], "hull"),
     "fork_b": Rule(["fork/half_b"], "hull"),
     "mount_lower": Rule(["mount/plate_lower"], "hull"),  # the yoke's clamps reach its underside
+    # uncovered until the 108.6 mm crank: leg 1's crank_yoke/clamp_b met leg 2's mount/core (contacts.py, a drag at
+    # the plate's edge). Hulls 1.21× and 1.82× the parts (under FAT): every part of the mount has a proxy
+    "mount_core": Rule(["mount/core"], "hull"),
+    "mount_upper": Rule(["mount/plate_upper"], "hull"),
 }
 # role -> Rule; a part matched by a `*` pattern gets a proxy of its own,
 # named after it (frame/walls/wall_0: px_wall_0)
