@@ -36,6 +36,7 @@ class RealMachine(Supervisor):
                  log: EventLog | None = None, link_timeout: float = LINK_TIMEOUT):
         super().__init__(connect, calib, clock, log, link_timeout)
         self.hold_enable: str | None = None  # set when the calibration journal holds an operation whose outcome is unknown (host/rezero.py)
+        self.enable_check: Callable[[], None] | None = None  # called at each Enable, before the hold (host/lastpose.py: the whole-turn check)
 
     def adopt(self, calib: Calib) -> bool:
         """Take `calib` as this machine's calibration, if and only if the G474 reports its CRC (ORIGIN applied, the host died before the file
@@ -148,6 +149,8 @@ class RealMachine(Supervisor):
             raise ValueError(f"power {action}: " + ("needs a leg 0-5" if action in wire.LEG_ACTIONS else "takes no leg"))
         if action == "stop":
             return self._stop()
+        if action == "enable" and self.enable_check is not None:
+            self.enable_check()  # (a G474 reset since the last Enable may have relabelled a leg: judged again here, not once at open)
         if action == "enable" and self.hold_enable:  # (the message starts `cal_pending:`: P1.1 turns it into the verdict code)
             raise ValueError(f"enable: {self.hold_enable}")
         self._require_live(f"power {action}")

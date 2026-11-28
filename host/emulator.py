@@ -55,12 +55,14 @@ class Emulator:
 
     def _apply(self, line: str) -> None:
         a = line.split()
-        if a[0] == "fault":
+        if a[0] == "fault" and a[2] == "turn":
+            self.rig.world.fault(int(a[1]), "turn", k=int(a[3]))
+        elif a[0] == "fault":
             self.rig.world.fault(int(a[1]), a[2], len(a) < 4 or a[3] != "off")
         elif a[0] == "reboot":
             self.rig.reboot(int(a[1]))
         else:
-            raise ValueError(f"emulator command {line!r}: fault <leg> <kind> [off] | reboot <cause>")
+            raise ValueError(f"emulator command {line!r}: fault <leg> <kind> [off] | fault <leg> turn <k> | reboot <cause>")
 
     def _advance(self) -> float:
         """The world on toward the clock's time by at most CHUNK; how far behind it is, plant s."""

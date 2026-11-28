@@ -28,9 +28,10 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from . import calsign, machsel, rezero, wire
+from . import calsign, machsel, paths, rezero, wire
 from .calstore import CalStore
 from .host import Hold, Host
+from .lastpose import Keeper
 from .linkio import Clock, EventLog, LinkError
 from .rate import RATE
 from .realconsole import Terminated, console, terminating
@@ -57,11 +58,12 @@ class Session:
         self.geom: dict | None = None  # the rig's geometry the calibration is stamped with (host/calsign.py geom_of): the real machine's only
         self.mode = "hold"
         self._twin = None  # (Plant, Safety), built at the first Balance
+        self.keeper: Keeper | None = None  # the whole-turn continuity (host/lastpose.py): on for the real machine, opt-in for emu
 
     @classmethod
     def open(cls, spec: machsel.MachineSpec, scale: float = 1.0, calib_path=None, log_path=None, emu: dict | None = None,
              rate: float = RATE, ball: str = "golf", prepare: bool = True, link_timeout: float | None = None,
-             ready_timeout: float | None = READY_TIMEOUT) -> Session:
+             ready_timeout: float | None = READY_TIMEOUT, continuity: bool | None = None) -> Session:
         """Gate (the calibration), connect, start the tick loop, and return once it is ready (host/ready.py: every leg's read valid and the
         clock fitted; LinkError naming what is missing after `ready_timeout` link s; None: return at once). MachineRefused / LinkError say
         why not. `prepare`: build what Balance needs (the twin's facts, the motion space, the ball's lag fit: seconds of compute that would
@@ -82,6 +84,7 @@ class Session:
         except BaseException:
             log.close()
             raise
+        rev0 = calib.rev
         if real:
             try:  # a journal a dead host left is settled from what the G474 holds, before anything else may move it
                 calib = rezero.reconcile(machine, CalStore(calib_path, geom=geom), calib, log)
@@ -95,6 +98,8 @@ class Session:
         s = cls(machine, calib, clock, log, emulator, rate, ball)
         s._twin = twin
         s.geom = geom
+        if (real if continuity is None else continuity):  # (the real machine by default; emu opts in)
+            s.keeper = Keeper(machine, str(paths.state_dir() / "last_pose.json"), log)
         log.add("calibration", rev=calib.rev, code=calib.gate.get("code"), warnings=list(calib.gate.get("warnings", ())))
         s.runner.start()
         if ready_timeout is not None:
@@ -103,6 +108,11 @@ class Session:
             except BaseException:
                 s.close()
                 raise
+        if s.keeper is not None:  # (before Enable: a G474 that lost its turns while the host was away is held here, not at the first Enable)
+            if calib.rev != rev0:  # (after ready: reconcile committed a new calibration, and its angles are the reference of that frame)
+                s.keeper.seed(calib, calib.rev)
+            s.keeper.check()
+            s.keeper.start()
         return s
 
     # ---- operator ----
@@ -241,6 +251,8 @@ class Session:
     def close(self, stop: bool = True) -> None:
         """Stop the tick loop, stop the drives (braked and holding, never released) and let go."""
         self.log.add("ticks", **self.runner.jitter())  # (the lateness ring lives in memory only: what the log keeps of how the tick ran)
+        if self.keeper is not None:
+            self.keeper.stop()
         self.runner.stop()
         self.machine.close(stop=stop)
         if self.emulator is not None:

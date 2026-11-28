@@ -186,6 +186,8 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
                     if doc is None:
                         raise
                 session.calib = m.calib = replace(new, rev=doc["rev"])
+                if getattr(session, "keeper", None) is not None:  # (the commit's own reference, and the one exit from a continuity hold: host/lastpose.py)
+                    session.keeper.seed(session.calib, doc["rev"])
                 with session.runner.lock:
                     session.host.cal = new.zero_error if np.abs(new.zero_error).max() > 0 else None
                 return {"legs": legs, "turns": {i: new.turns[i] for i in legs}, "zero": {i: new.zero[i] for i in legs}, "read": read[legs],
