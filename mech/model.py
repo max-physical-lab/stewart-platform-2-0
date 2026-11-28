@@ -18,15 +18,15 @@ from dataclasses import dataclass, field, replace
 
 import numpy as np
 
-from twin.materials import MATERIALS  # not twin.mass: that loads OCCT (OCP), 6 s in every fresh worker
+from twin.materials import materials  # not twin.mass: that loads OCCT (OCP), 6 s in every fresh worker
 
 KG_M3 = 1000  # per g/cm³
-PRINT = {"density": MATERIALS["print"]["density"] * KG_M3, "fill": MATERIALS["print"]["fill"]}
+PRINT = {"density": materials()["print"]["density"] * KG_M3, "fill": materials()["print"]["fill"]}
 G = 9.81  # m/s²
 
 
 def _density(fill: float) -> dict:
-    return {"matte": PRINT["density"] * fill, **{k: v * KG_M3 for k, v in MATERIALS["density"].items()}}
+    return {"matte": PRINT["density"] * fill, **{k: v * KG_M3 for k, v in materials()["density"].items()}}
 
 
 @dataclass(frozen=True, eq=False)
@@ -36,7 +36,7 @@ class Assumed:
     ceiling is J0·A_MAX = 0.38 N·m."""
     density: dict = field(default_factory=lambda: _density(PRINT["fill"]))  # by catalog finish
     rotor_inertia: float = 128e-7
-    stage_efficiency: float = MATERIALS["stage_efficiency"]  # per GT2 belt stage (typ. 0.95–0.98)
+    stage_efficiency: float = field(default_factory=lambda: materials()["stage_efficiency"])  # per GT2 belt stage (typ. 0.95–0.98)
     payload_m: float = 0.0
     payload_c: tuple = (0.0, 0.0, 20.0)  # mm above the plate center at home
 

@@ -63,7 +63,9 @@ from .whatif import set_j0
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
 MM = 1e-3
 MACRO_DEFAULT = 5  # DT steps per MuJoCo step (balance/multirate.py): host/delivery.py measures on it
-MACRO = int(os.environ.get("SP2_MACRO", MACRO_DEFAULT))  # the plants' default (SP2_MACRO=1: single-rate)
+def macro_steps() -> int:
+    """DT steps per MuJoCo step: SP2_MACRO, else MACRO_DEFAULT (read when a plant is made: no environment read at import, tests/test_jitcache_guard.py)."""
+    return int(os.environ.get("SP2_MACRO", MACRO_DEFAULT))  # SP2_MACRO=1: single-rate
 
 
 def _constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
@@ -145,7 +147,7 @@ class Plant(BallWorld, Reads):
         self.wrench = np.zeros(6)  # N, N·m (world) on the platform about its center: a script's push
         self.s, self.alpha, self.load = 0, np.zeros(self.n), np.zeros(self.n)  # load: peak |α|/ceiling since take_load()
         self._stepper = Stepper(self, self.bank, (DETENT, DETENTS, FRICTION, OMEGA_C),  # read once
-                                macro=MACRO if macro is None else macro) if fast else None  # step_py: every DT
+                                macro=macro_steps() if macro is None else macro) if fast else None  # step_py: every DT
         self.mr = self._stepper.mr if self._stepper else Macro(self.n, 1, 0.0, dt)  # balance/macro.py
         self._forward()
 
