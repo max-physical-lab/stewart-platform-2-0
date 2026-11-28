@@ -8,8 +8,8 @@ the cranks' zero comes back to ≤ 0.02° at scale 1, ≤ 0.04° at 0.5). Each i
 legsd's rules (stewart-platform session, 2026-11-28): a run is a `traj` that starts within 0.5° of where the legs stand, every
 theta in 0..100, peak ≤ the run's; its 5 ms write timeout stalls about once per 1–2 min under felix's load and the run is then
 aborted with the legs held (`stopped`): so runs of PER_RUN poses, each built from where the legs stand, and an aborted run is
-sent again (at most RETRIES times). The legs end at pose 0 and are released there only (gearbox friction holds pose 0; a release
-anywhere else is how the legs burst apart on 2026-11-27); anything else: `stop` (brakes, holds) and a person decides.
+sent again (at most RETRIES times). The legs end at pose 0, the landing, and are released there; a run that ends anywhere else
+is `stop`ped (brakes, holds) and a person decides.
 Kinematic reach only: legsd checks no plate collision; the box was checked corner by corner for reach and branch (all 64).
 
     uv run python -m ident.boardrun plan [--scale 0.5]            the poses, the thetas, the time: moves nothing
