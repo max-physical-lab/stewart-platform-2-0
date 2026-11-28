@@ -17,6 +17,7 @@ from typing import Callable
 from balance.camera import Camera
 
 from .detect import Detector, DetectorSpec
+from . import camowner
 from .sensor import VisionSensor
 from .source import Source, UsbSource, VideoSource
 
@@ -58,6 +59,7 @@ def open_source(spec: str, clock: Callable[[], float] | None = None, **o) -> Sou
     kind, arg = parse(spec)
     o = {**DEFAULTS, **o}
     if kind == "usb":
+        camowner.refuse_if_owned(f"--camera {spec}", "use /api/camera/snap or the camd tap")
         return UsbSource(int(arg), o["width"], o["height"], o["fps"], o["fourcc"], o["exposure_ms"])
     if kind == "video":
         return VideoSource(arg, o["fps"] if o["fps"] != DEFAULTS["fps"] else None, pace="clock" if clock else "virtual", clock=clock)

@@ -1,5 +1,7 @@
 """H7: how long after the exposure the host has the frame (docs/bringup.md §4). Measured, never tuned around.
 
+lab (11 §2.O): a second camera opener. It runs only while camd is stopped: usb: is refused while camd holds the camera (vision/camowner.py).
+
     uv run python -m vision.latency flash --camera usb:0 --serial /dev/cu.usbmodemXXXX [--n 40]
     uv run python -m vision.latency flash --selftest [--tau-ms 24]       # a software camera and LED of known latency
     uv run python -m vision.latency shake DIR [DIR …]                    # the §4 method on recorded dossiers (ident/dossier.py)

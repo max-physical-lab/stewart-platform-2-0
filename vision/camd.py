@@ -1,10 +1,9 @@
-"""camd: the board camera's daemon on felix. One process owns the camera: HTTP (vision/camd_http.py), the ball head's socket
-(vision/camd_uds.py). Why a daemon: macOS gives the camera only to a process a person allowed (TCC): start it once from
-Terminal.app on felix, click Allow, leave it open: `uv run --frozen python -m vision.camd`.
+"""camd: the board camera's daemon on felix. One process owns the camera (run/camera.owner, vision/camowner.py): HTTP
+(vision/camd_http.py) and the ball head's socket (vision/camd_uds.py). Start it once from Terminal.app on felix (macOS gives the
+camera only to a process a person allowed: click Allow), leave it open: `uv run --frozen python -m vision.camd`.
 
 A camera that fails or ends marks camd dead and the process exits EXIT_DEAD (launchd KeepAlive restarts it). The board head
-detects at MAX_FPS while recording or watched, 1 a second otherwise; each frame goes to every tap. Recordings: <board_dir>/<name>/
-(rows.jsonl per detected frame, info.json; images per IMG_EVERY s in plate mode, every frame with corners in lens mode).
+detects at MAX_FPS while recording or watched, 1 a second otherwise; each frame goes to every tap. Recordings: <board_dir>/<name>/.
 """
 
 from __future__ import annotations
@@ -24,6 +23,7 @@ import numpy as np
 
 from host import paths
 
+from . import camowner
 from .source import CameraError, Grab, Source, UsbSource
 from .tap import TapSource
 from .target import Target, detect, detector
@@ -285,12 +285,13 @@ def main() -> None:
         while True:
             time.sleep(0.2)
             if camd.exit:
-                os._exit(camd.exit)
+                camowner.leave(camd.exit)
 
     threading.Thread(target=watch, daemon=True, name="watch").start()
     from .camd_http import serve  # (imports this module's errors: so, here)
     from .camd_uds import start as uds_start
 
+    camowner.claim(camd.src.info["source"])  # the camera is camd's: usb:<i> openers refuse (vision/camowner.py)
     uds_start(camd)
     serve(camd, a.bind, a.port)
 
