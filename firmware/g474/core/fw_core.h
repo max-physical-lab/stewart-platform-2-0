@@ -144,6 +144,9 @@ void fw_cfg_default(fw_cfg_t *c);
 void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now);
 void fw_set_cal(fw_t *f, const double *abs_zero, const double *land); /* the factory's: abs_zero motor rad, land crank rad */
 bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, const int16_t *turns, const uint16_t *current); /* host/wire.py CONFIG; false: refused, f->err says why */
+bool fw_config_ref(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, const int16_t *turns, const uint16_t *current, unsigned ref_mask, const float *q_ref);
+/* CONFIG with its tail: the legs in ref_mask also get q_ref (crank rad: where the host last saw them at rest). A boot that has not read a leg yet
+ * picks that leg's whole turn nearest to it, not from the CONFIG window; a leg that already has its angle, or a q_ref of its own (fw_q_forget), keeps it. */
 bool fw_origin(fw_t *f, double now, const int16_t *turns);   /* host/wire.py ORIGIN: the live re-zero of crank turns (fw_config.c); false: refused, f->err says why */
 int fw_leg_of(const fw_t *f, int bus, unsigned id); /* the leg whose drive has that address on that bus; -1 none */
 uint32_t fw_crc32(const uint8_t *p, size_t n);

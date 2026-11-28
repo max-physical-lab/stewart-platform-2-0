@@ -19,7 +19,8 @@ vp, dp, u8p = C.c_void_p, C.POINTER(C.c_double), C.c_char_p
 
 class Msg(C.Structure):
     _fields_ = [("type", C.c_int32), ("seq", C.c_int32), ("action", C.c_int32), ("leg", C.c_int32), ("tag_us", C.c_int64), ("q", C.c_float * N),
-                ("addr", C.c_uint8 * N), ("sign", C.c_int8 * N), ("turns", C.c_int16 * N), ("current", C.c_uint16 * N)]
+                ("addr", C.c_uint8 * N), ("sign", C.c_int8 * N), ("turns", C.c_int16 * N), ("current", C.c_uint16 * N),
+                ("ref_mask", C.c_uint8), ("q_ref", C.c_float * N)]
 
 
 class BitTime(C.Structure):

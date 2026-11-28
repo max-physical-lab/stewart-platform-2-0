@@ -89,7 +89,54 @@ static void a_leg_that_never_had_an_angle_has_no_reference(void) {
     CHECK(isnan(w.f.leg[2].q_ref) && !isnan(w.f.leg[1].q_ref));
 }
 
+static float rad(double deg) { return (float)(deg * (M_PI / 180.0)); }
+
+static void boot_with_ref(const double *q_deg_at, unsigned mask, const float *ref) { /* a G474 that just reset, and a CONFIG that carries the host's last poses */
+    memset(&b, 0, sizeof b);
+    for (int i = 0; i < FW_N; i++) b.d[i].abs = counts_of(q_deg_at[i]);
+    uw_init_cfg(&w, true);
+    CHECK(fw_config_ref(&w.f, 0.0, ADDR, SIGN, TURNS, CURRENT, mask, ref));
+    b.done = 0;
+    ud_run(&w, &b, 1.0);
+}
+
+static void a_config_that_carries_the_last_poses_boots_at_them_not_in_the_window(void) {
+    double where[FW_N] = {9.13, -5.11, -0.98, 1.4, 1.57, -0.84}; /* the reset found leg 3 above its window: the window alone reads it -21.1 */
+    const float ref[FW_N] = {rad(9.13), rad(-5.11), rad(-0.98), rad(1.4), rad(1.57), rad(-0.84)};
+    boot_with_ref(where, 0x3F, ref);
+    CHECK(w.f.state == FW_OFF && w.f.qok_mask == 63);
+    for (int i = 0; i < FW_N; i++) CHECK(fabs(q_deg(i) - where[i]) < 0.05);
+    for (int i = 0; i < FW_N; i++) CHECK(isnan(w.f.leg[i].q_ref)); /* used once */
+    const float some[FW_N] = {0, 0, 0, rad(1.4), 0, 0}; /* only the legs the mask names: the others take the window as before */
+    boot_with_ref(where, 1u << 3, some);
+    CHECK(fabs(q_deg(3) - 1.4) < 0.05 && fabs(q_deg(5) - (-0.84)) < 0.05);
+}
+
+static void a_reference_is_a_hint_the_leg_may_already_have_a_better_one(void) {
+    double where[FW_N] = {9.13, -5.11, -0.98, 1.4, 1.57, -0.84};
+    boot_at(where);
+    for (int i = 0; i < FW_N; i++) w.f.leg[i].q_ref = NAN;
+    w.f.leg[0].q_ref = 0.3; /* what fw_q_forget kept: the memory of the machine itself */
+    w.f.qok_mask = 1u << 1; /* white box: leg 1 has its angle, the rest are to be read */
+    const float ref[FW_N] = {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+    CHECK(fw_config_ref(&w.f, w.now, ADDR, SIGN, TURNS, CURRENT, 0x3F, ref)); /* the same wiring again: accepted, idempotent */
+    CHECK(w.f.leg[0].q_ref == 0.3 && isnan(w.f.leg[1].q_ref) && w.f.leg[2].q_ref == 1.0 && w.f.leg[5].q_ref == 1.0);
+}
+
+static void a_bad_reference_refuses_the_whole_config(void) {
+    uw_init_cfg(&w, true);
+    float ref[FW_N] = {0, 0, 0, 0, 0, 0};
+    ref[2] = NAN;
+    CHECK(!fw_config_ref(&w.f, 0.0, ADDR, SIGN, TURNS, CURRENT, 1u << 2, ref) && !w.f.cal_valid);
+    ref[2] = 17.0f; /* beyond 41 turns of 22.5 deg (16.1 rad) */
+    CHECK(!fw_config_ref(&w.f, 0.0, ADDR, SIGN, TURNS, CURRENT, 1u << 2, ref) && !w.f.cal_valid && strstr(w.f.err, "q_ref") != NULL);
+    CHECK(fw_config_ref(&w.f, 0.0, ADDR, SIGN, TURNS, CURRENT, 1u << 3, ref) && w.f.cal_valid); /* a bad entry the mask does not name is not looked at */
+}
+
 void ut_continuity(void) {
+    a_config_that_carries_the_last_poses_boots_at_them_not_in_the_window();
+    a_reference_is_a_hint_the_leg_may_already_have_a_better_one();
+    a_bad_reference_refuses_the_whole_config();
     a_boot_with_no_reference_takes_the_window_of_the_config();
     silence_takes_every_angle_and_keeps_the_last_q_as_the_reference();
     the_reboot_that_takes_the_angles_again_picks_the_turn_by_continuity();

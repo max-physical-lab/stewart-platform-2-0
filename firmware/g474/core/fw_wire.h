@@ -31,6 +31,8 @@ typedef struct {
     int8_t sign[FW_N];
     int16_t turns[FW_N];         /* CONFIG; ORIGIN (FW_NO_TURN: that leg is left alone) */
     uint16_t current[FW_N];      /* mA: each drive's working current (0x83) */
+    uint8_t ref_mask;            /* CONFIG's optional tail (none: 0): bit i = leg i's q_ref is given */
+    float q_ref[FW_N];           /* CONFIG tail: where the host last saw each crank at rest, in the frame we report (crank rad) */
 } fw_down;
 
 typedef struct {

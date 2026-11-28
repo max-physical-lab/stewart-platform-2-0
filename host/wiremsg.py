@@ -3,6 +3,7 @@ limits both ends agree on, and the CONFIG crc. Plain data: no encoding here."""
 
 from __future__ import annotations
 
+import math
 import struct
 import zlib
 from dataclasses import dataclass
@@ -24,6 +25,7 @@ LEG_ACTIONS = ("reboot",)  # the actions that carry a leg index
 CURRENT_MIN, CURRENT_MAX, CURRENT_DEFAULT = 100, 3000, 3000  # mA: the drive's working current (42D max 3000: servo42d/04 0x83); the default is what the flash holds
 RESETS = ("power", "pin", "software", "watchdog", "lowpower")  # fw_reset (firmware/g474/core/fw_app.h): why the chip came up; power = power-on or brown-out (one flag), watchdog = IWDG/WWDG
 QOK_ALL = 0x3F  # STATUS.qok when every leg's q is valid
+QREF_MAX = 41 * 2 * math.pi / 16  # CONFIG q_ref: within (host/calib.py MAX_TURNS + 1) turns of 22.5 deg, what fw_config_ref accepts
 # host/firmware.py STATES and the drives' states (tests/test_wire.py pins them to the firmware's)
 STATES = ("booting", "off", "enabling", "on", "stopped", "fault", "clearing")
 DRIVES = ("on", "off", "tripped", "clearing")
@@ -49,6 +51,12 @@ class ConfigCmd:
     sign: tuple
     turns: tuple
     current: tuple = (CURRENT_DEFAULT,) * 6  # mA per leg
+    q_ref: tuple | None = None  # wire rev 2: per leg (float | None) the crank angle the host last saw it at rest at (rad, the G474's frame): a boot picks the
+    # leg's whole turn nearest it. None: no reference (the legacy frame, byte for byte). Not part of the CRC: it is a hint for the next boot, not the wiring.
+
+    def __post_init__(self):
+        if self.q_ref is not None and all(x is None for x in self.q_ref):
+            object.__setattr__(self, "q_ref", None)
 
     @property
     def crc(self) -> int:

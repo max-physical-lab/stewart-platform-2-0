@@ -92,6 +92,18 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
     return true;
 }
 
+bool fw_config_ref(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, const int16_t *turns, const uint16_t *current, unsigned ref_mask, const float *q_ref) {
+    const double lim = (MAX_TURNS + 1) * FW_TWO_PI / f->cfg.ratio; /* a q_ref is within the turns a CONFIG may name */
+    for (int i = 0; i < FW_N; i++)
+        if ((ref_mask >> i & 1) && !(isfinite(q_ref[i]) && fabs((double)q_ref[i]) <= lim)) return refuse(f, "q_ref is finite and within +-40 turns");
+    if (!fw_config(f, now, addr, sign, turns, current)) return false;
+    for (int i = 0; i < FW_N; i++) { /* a leg that has its angle, or the one it kept when its drive went silent, is the better reference */
+        fw_leg *l = &f->leg[i];
+        if ((ref_mask >> i & 1) && !(f->qok_mask >> i & 1) && !isfinite(l->q_ref)) l->q_ref = (double)q_ref[i];
+    }
+    return true;
+}
+
 /* ORIGIN: "the whole turn of each of these cranks, in the frame we report, is k" - the live re-zero. A boot reads each crank's fraction of a
  * turn off its encoder and takes the whole turns from the calibration (`turns`), so a leg that stands far from the pose the calibration was
  * made at reads wrong by whole 22.5 deg turns. Here the operator has said what a leg truly is: its q becomes (its fraction) + k turns, where

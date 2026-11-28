@@ -20,7 +20,7 @@ size_t sw_status(uint8_t *out, int seq, const double *t, const double *q, double
 
 size_t sw_reply(uint8_t *out, int seq, int ok, const char *text) { return fw_wire_reply(out, (uint16_t)seq, ok != 0, text); }
 
-typedef struct { int32_t type, seq, action, leg; int64_t tag_us; float q[FW_N]; uint8_t addr[FW_N]; int8_t sign[FW_N]; int16_t turns[FW_N]; uint16_t current[FW_N]; } sw_msg;
+typedef struct { int32_t type, seq, action, leg; int64_t tag_us; float q[FW_N]; uint8_t addr[FW_N]; int8_t sign[FW_N]; int16_t turns[FW_N]; uint16_t current[FW_N]; uint8_t ref_mask; float q_ref[FW_N]; } sw_msg;
 
 /* a fresh deframer over `in`: the messages (up to `max`), then its counters */
 int sw_decode(const uint8_t *in, size_t n, sw_msg *out, int max, uint32_t *frames, uint32_t *bad) {
@@ -33,6 +33,7 @@ int sw_decode(const uint8_t *in, size_t n, sw_msg *out, int max, uint32_t *frame
             o->type = m.type; o->seq = m.seq; o->action = m.action; o->leg = m.leg; o->tag_us = m.tag_us;
             memcpy(o->q, m.q, sizeof o->q); memcpy(o->addr, m.addr, sizeof o->addr);
             memcpy(o->sign, m.sign, sizeof o->sign); memcpy(o->turns, m.turns, sizeof o->turns); memcpy(o->current, m.current, sizeof o->current);
+            o->ref_mask = m.ref_mask; memcpy(o->q_ref, m.q_ref, sizeof o->q_ref);
         }
     *frames = d->frames; *bad = d->bad;
     free(d);

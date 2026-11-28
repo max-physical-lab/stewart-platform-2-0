@@ -173,6 +173,9 @@ def test_each_golden_frame_is_what_c_encodes_or_decodes(case):
         else:
             assert (g.seq, list(g.addr), list(g.sign), list(g.turns), list(g.current)) == (f["seq"], f["addr"], f["sign"], f["turns"], f["current"])
             assert A.crc32(struct.pack("<6B6b6h6H", *f["addr"], *f["sign"], *f["turns"], *f["current"])) == f["crc32"]
+            ref = f.get("q_ref") or [None] * 6  # the tail (wire rev 2): the mask names the legs, the others are 0
+            assert g.ref_mask == sum(1 << i for i, x in enumerate(ref) if x is not None)
+            assert list(g.q_ref) == [np.float32(0.0 if x is None else x) for x in ref]
 
 
 def _health(**kw):

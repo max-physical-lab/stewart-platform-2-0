@@ -56,7 +56,8 @@ def _msg(f: dict):
     if kind == "power":
         return wire.PowerCmd(f["seq"], f["action"], f.get("leg"))
     if kind == "config":
-        return wire.ConfigCmd(f["seq"], tuple(f["addr"]), tuple(f["sign"]), tuple(f["turns"]), tuple(f["current"]))
+        return wire.ConfigCmd(f["seq"], tuple(f["addr"]), tuple(f["sign"]), tuple(f["turns"]), tuple(f["current"]),
+                              tuple(f["q_ref"]) if "q_ref" in f else None)
     if kind == "reply":
         return wire.Reply(f["seq"], f["ok"], f["text"])
     st = Status(np.array([_nan(None if t is None else t * 1e-6) for t in f["t_us"]]), np.array([_nan(x) for x in f["q"]]), f["state"],
@@ -73,7 +74,7 @@ def test_each_message_type_encodes_to_its_golden_frame_and_decodes_back(case):
     (got,) = dec.feed(raw)
     assert dec.bad == 0 and wire.encode(got) == raw  # (decode then encode: the same bytes)
     if case["fields"]["type"] == "config":
-        assert got.crc == case["fields"]["crc32"]
+        assert got.crc == case["fields"]["crc32"] and got.q_ref == (tuple(case["fields"]["q_ref"]) if "q_ref" in case["fields"] else None)
     if case["fields"]["type"] == "status":
         assert got.status.state == case["fields"]["state"] and got.seq == case["fields"]["seq"]
         assert (got.tgt, got.ack, got.qok) == (case["fields"]["tgt"], case["fields"]["ack"], case["fields"]["qok"])
