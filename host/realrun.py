@@ -122,6 +122,14 @@ class RealRunner:
         late = self.late[np.arange(self.ticks - n, self.ticks) % KEEP] * 1e3
         return {**out, "mean_ms": float(late.mean()), "max_ms": float(late.max())}
 
+    def recent(self, n: int = 800) -> dict:
+        """The last n ticks' lateness (ms): p99 and max, and the overruns so far (the shadow's feed reports the hub's load)."""
+        n = min(n, self.ticks, KEEP)
+        if n <= 0:
+            return {"p99_ms": None, "max_ms": None, "overruns": self.overruns}
+        late = self.late[np.arange(self.ticks - n, self.ticks) % KEEP] * 1e3
+        return {"p99_ms": float(np.percentile(late, 99)), "max_ms": float(late.max()), "overruns": self.overruns}
+
     def jitter(self) -> dict:
         """Tick lateness (ms): the median, p99, and max over the last KEEP ticks."""
         n = min(self.ticks, KEEP)
