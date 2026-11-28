@@ -232,13 +232,13 @@
 | 2026-11-28 | 轉圈連續性韌體 | agent 決定：獨立審查通過即合 main（只程式碼）；燒錄與 q_ref 協定版**合併成一次**，在 P1.10 前、release 後執行（一次 MCU reset，而不是兩次） | 03 P0.8、13 SD9 |
 | 2026-11-28 | CONFIG 帶 q_ref | P0 後、P1.10 前做（turn-continuity session 執行），切換時就用新韌體；host 連續性檢查（P0.8）降為驗證 | 03 P0.8 後續 spike |
 
-## 13. 進度與偏離帳（每完成一步回來更新；最後更新 2026-11-29 01:58）
+## 13. 進度與偏離帳（每完成一步回來更新；最後更新 2026-11-29 02:08）
 
 **狀態**（✓ 在 main；◐ 在分支等閘；… 進行中；⏸ 等前置）
 | 里程碑 | 狀態 |
 |---|---|
 | M0 | ✓ 10-X1、P4.1a、P4.7、P1.0、P2.1；◐ P4.3a、P5.0、P5.1、P5.6a、P5.3a/b（`claude/busy-fermat-62f02b`，等 simhash 證據 ⇐ assets） |
-| M1 | ◐ P0.1、P0.2、P0.4（`worktree-unify-u1-u3`）；… P0.5 閘；⏸ P0.6→P0.3→P0.7；P0.8 純邏輯與韌體 ✓，接線 ⏸ P0 |
+| M1 | ◐ P0.1、P0.2、P0.4、P0.5（`worktree-unify-u1-u3`，P0.5＝26161637）；… P0.6 實作；⏸ P0.3→P0.7；P0.8 純邏輯與韌體 ✓，接線 ⏸ P0 |
 | M2 Lane A | ✓ P1.1a、P1.2、P1.3/3b、P1.4a、P1.5、P1.5b、P1.6、P1.8a、P1.9、P1.11、P1.12、P1.13a、ident 測試（7d205d00）；⏸ P1.7、P1.8 其餘、P1.9b（⇐ P0） |
 | M2 Lane C | ◐ P4.1b、P4.1c、P4.2a、P4.2b、P4.2e（`852dabe8`，雲端閘）；sim 部署 ⏸ assets |
 | M4 Lane D | ✓ P2.2a、P2.3、P2.4a、P2.4b；⏸ P2.4c（⇐ P1.7） |
@@ -260,3 +260,4 @@
 | X9 | felix 的工作在舊樹上跑（「no tests ran」） | felix main 卡在 66a3c30f 一整天：felix-run 從 oscar 的 main（人的 checkout、不動）快轉；分支改了 lane 工具時 lane.sh 交棒給 main 的舊副本，stages.py 又以 `cwd=ROOT` 在那棵舊樹執行；另 `SP2_CLOUD=0` 被當成開 | f50fc811 從 origin/main 快轉；83badf43 exec 用呼叫者 cwd；86cafe87 開關值 0/off/no 視為關；97edaad3 lane.sh 旁無 stages.py 就直接跑（box 與測試）；felix main 已手動快轉 |
 | X10 | 閘的既有失敗被各 lane 各自判讀 | 失敗清單沒有單一出處，每個 lane 都要自己在 main 重跑比對 | 既有失敗（main 上同樣失敗）：`test_jitcache_guard`（已修：05ad2eea）、`test_lane_room` short_not_never、`test_where` probe、`test_lane_place` felix_run（讀到真機 lane 狀態，測試環境外洩，待修） |
 | X11 | stamp-day-a 等「使用者選修法」卡住關鍵路徑（assets） | 有客觀解的技術選擇（拆凸包／加硬接觸／縮拖曳集）被當成使用者取捨；brief 沒重申自主規則 | 已裁定：先量真網格距離，真干涉→動作空間排除並回報 master，胖凸包→拆，接觸太軟→依材料加硬；縮拖曳集＝掩蓋，否決。每次 check-in 加查「等使用者回答」的 session，客觀題當場由我裁 |
+| X12 | stamp-day-a 的探測在 oscar 跑（load 8） | agent 自設 `SP2_PLACE=local`／`SP2_HEAVY_HERE`（使用者專用的退出口）；起因是 `-m 4 4`＝16 GB 超過 felix 整條 lane | 已停並改送 felix（`-m 1.2 6`，以 j5 學到的 1.06 GB／行程定量）；工具本身從 oscar 已強制送 felix、不回落，問題在 agent 用了退出口：brief 明寫「不得用 SP2_PLACE=local／SP2_HEAVY_HERE，放不下就上雲」 |
