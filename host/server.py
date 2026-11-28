@@ -18,7 +18,7 @@ session's life are hw-console's (hwc.serve.app: `make_app(Config(...))`); this m
 - /api/: the robot's id and hash (the pages' boot), the pages' geometry questions (host/inspect.py: the collision report, a joint turned alone, the heat field),
   answered by space/; the joints at a pose (host/place.py: the pages run no IK, they draw from joints); the agent page's
   simulated runs (host/simulate.py: a script on the plant);
-- /runs/: the recorded runs (host/record.py writes design/out/runs/<name>.json and their list, index.json).
+- /runs/: the recorded runs (host/record.py writes <runs_dir>/<name>.json and their list, index.json; host/paths.py).
 Every request, these and the pages' files, is let in by hwc.serve.access first: this computer's, a name it is reached by (not a
 DNS-rebound one), an Origin of its own, and a peer on loopback or on the allow-list (SP2_ALLOW).
 """
@@ -41,13 +41,12 @@ from hwc.serve.app import Config, Hub, make_app as hwc_app, run_app
 
 from balance.plant import ASSETS
 
-from . import agentarm, inspect, leasing, machsel, place, reallive, robotjson, routetable, simulate, snapshot, warming
+from . import agentarm, inspect, leasing, machsel, paths, place, reallive, robotjson, routetable, simulate, snapshot, warming
 from .live import Live
 from .policy import POLICY, REAL_POLICY
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
-RUNS = ROOT / "design" / "out" / "runs"
 ALLOW_ENV = "SP2_ALLOW"  # who else may reach the server (docs/architecture.md, 主機的存取)
 ALLOW_HINT = f"{ALLOW_ENV}: docs/architecture.md, 主機的存取"
 
@@ -138,8 +137,9 @@ def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None =
     if routetable.mounted("/api/simulate", machine.kind if machine is not None else "sim"):  # never beside the real host's tick (00-R9)
         simulate.add_routes(app)  # /api/simulate: the agent page's runs (host/simulate.py: a MuJoCo session in this process)
     app.router.add_get("/api/robot", robot)  # {id, robot_hash}
-    RUNS.mkdir(parents=True, exist_ok=True)
-    app.router.add_static("/runs/", RUNS)
+    runs = paths.runs_dir()  # read when the app is made (SP2_STATE_DIR), not at import
+    runs.mkdir(parents=True, exist_ok=True)
+    app.router.add_static("/runs/", runs)
     app.router.add_get("/", index)
     app.router.add_get("/assets/{name:.+}", gzipped.handler(WEB / "assets"))  # large build products, gzipped
     app.router.add_static("/", WEB)

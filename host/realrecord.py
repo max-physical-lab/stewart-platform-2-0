@@ -49,7 +49,7 @@ class Recording:
         if not NAME.match(name) or name in RESERVED:
             raise ValueError(f"record name {name!r}: letters, digits, _ - . (a file name), at most 64, not {sorted(RESERVED)}")
         if (OUT / f"{name}.json").exists():
-            raise ValueError(f"record name {name!r}: a recording of that name is there (design/out/runs): choose another")
+            raise ValueError(f"record name {name!r}: a recording of that name is there ({OUT}): choose another")
         self.name, self.label, self.meta, self.trim = name, label, meta, None
         self._tap, self._host = Recorder(), None
         self.sent: list = []  # (link s, crank angles sent) per tick, while the run is on (host/realrun.py sent_log)

@@ -21,9 +21,8 @@ import signal
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 
-from host import machsel
+from host import machsel, paths
 from host.realconsole import Terminated, terminating
 from host.realsession import Session
 
@@ -32,7 +31,6 @@ from .engine import HZ, Engine
 from .looptime import LoopStats
 from .page import PAGE
 
-ROOT = Path(__file__).resolve().parents[2]
 CTL_FILES = ("cmd", "cmd.tmp", "status.txt", "status.txt.tmp")  # what the daemon owns in the ctl directory (nothing else is touched)
 ANSWER_TIMEOUT = 3.0  # s: how long an HTTP request waits for the loop
 
@@ -173,10 +171,10 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser(prog="python -m host.legs.daemon", description="The legs-apart bench console: one process owns the machine")
     ap.add_argument("--machine", default=env("SP2_MACHINE"), metavar="emu|real:<device>", help="the machine (env SP2_MACHINE); real needs a signed-off calibration")
     ap.add_argument("--scale", type=float, default=float(env("SP2_SCALE", "0.25")), help="link seconds per wall second (emu only; default 0.25)")
-    ap.add_argument("--port", type=int, default=int(env("SP2_PORT", "8740")))
+    ap.add_argument("--port", type=int, default=int(env("SP2_PORT", paths.port("legsd"))))
     ap.add_argument("--bind", default=env("SP2_BIND", "127.0.0.1"), help="the page's address (default loopback; the bench: the tailnet address)")
-    ap.add_argument("--runs", default=env("SP2_RUNS", str(ROOT / "design/out/legs/runs")), help="run files and the link log")
-    ap.add_argument("--ctl", default=env("SP2_CTL", str(ROOT / "design/out/legs/ctl")), help="the shell client's directory")
+    ap.add_argument("--runs", default=env("SP2_RUNS", str(paths.tapes_dir())), help="run files and the link log")
+    ap.add_argument("--ctl", default=env("SP2_CTL", str(paths.state_dir() / "ctl")), help="the shell client's directory")
     args = ap.parse_args(argv)
     if not args.machine:
         ap.error("--machine emu|real:<device> (or SP2_MACHINE)")

@@ -1,6 +1,6 @@
-"""camd: the board camera's daemon on felix. One process owns the camera; you talk to it over HTTP (the tailnet only), as
+"""camd: the board camera's daemon on felix. One process owns the camera; you talk to it over HTTP (felix's loopback: deploy/endpoints.json; pages reach it through the hub), as
 the host (host.server) owns the G474. Why a daemon: macOS gives the camera only to a process a person allowed (TCC), and an ssh session can
-never be shown the "Allow" prompt. Start it once from Terminal.app on felix (Screen Sharing: vnc://100.118.39.104):
+never be shown the "Allow" prompt. Start it once from Terminal.app on felix (Screen Sharing: vnc://<felix>, deploy/endpoints.json):
 
     cd ~/tmp/sp2/board-wt && uv run --frozen python -m vision.camd        (click Allow; leave the window open)
 
@@ -8,13 +8,13 @@ It runs at nice NICE, one OpenCV thread, and detects at most MAX_FPS frames a se
 rest are grabbed and dropped): felix also runs the host, whose G474 faults the G474 if it is stalled > 250 ms. A 1.5 s still is ~9 frames.
 
 Then from anywhere on the tailnet (oscar):
-    curl -s 100.118.39.104:8751/status                       camera mode, fps, corners in the newest frame
-    curl -s 100.118.39.104:8751/snap -o snap.jpg             the newest frame with the corners drawn (look before trusting)
-    curl -s 100.118.39.104:8751/frame                        the newest corners (ids, px, wall time): ident/skipwatch.py
-    curl -s '100.118.39.104:8751/record?name=plate1&mode=plate&seconds=120'   start a recording (returns at once)
-    curl -s 100.118.39.104:8751/stop                         end it early
+    curl -s $(uv run python -m host.paths url camd)/status                       camera mode, fps, corners in the newest frame
+    curl -s $(uv run python -m host.paths url camd)/snap -o snap.jpg             the newest frame with the corners drawn (look before trusting)
+    curl -s $(uv run python -m host.paths url camd)/frame                        the newest corners (ids, px, wall time): ident/skipwatch.py
+    curl -s "$(uv run python -m host.paths url camd)/record?name=plate1&mode=plate&seconds=120"   start a recording (returns at once)
+    curl -s $(uv run python -m host.paths url camd)/stop                         end it early
 
-A recording (~/tmp/sp2/board/<name>/): `rows.jsonl`, one line per detected frame: t (s, the daemon's clock at the grab),
+A recording (<board_dir>/<name>/, host/paths.py): `rows.jsonl`, one line per detected frame: t (s, the daemon's clock at the grab),
 wall (the grab on the wall clock: ident/boardcal.py `retime` gives each row the legs' angles from the host's run ticks), the
 ChArUco ids and their raw pixels (OpenCV convention). Raw images: every frame's PNG in mode=lens (the hand-held lens
 calibration needs the images themselves, ident/boardcal.py lens), one every IMG_EVERY s in mode=plate (the corners are the
@@ -30,17 +30,18 @@ import threading
 import time
 from dataclasses import asdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import cv2
 import numpy as np
 
+from host import paths
+
 from .source import CameraError, UsbSource
 from .target import Target, detect, detector
 
-BIND, PORT = "100.118.39.104", 8751
-OUT = Path(os.path.expanduser("~/tmp/sp2/board"))
+BIND, PORT = paths.bind_addr("camd"), paths.port("camd")  # deploy/endpoints.json (loopback: pages reach it through the hub)
+OUT = paths.board_dir()
 IMG_EVERY = 0.5  # s between saved images in mode=plate
 LENS_MIN = 20  # corners a lens-mode frame needs to be kept
 MAX_FPS = 6.0  # frames detected per second while recording (1 when not): a detection is 37 ms of an M4 core and ~2× that on

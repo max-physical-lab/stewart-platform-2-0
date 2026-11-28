@@ -92,3 +92,12 @@ def test_cli(capsys):
 def test_paths_imports_stdlib_only():
     code = "import sys, host.paths; sys.exit(1 if {'numpy', 'mujoco', 'coal'} & set(sys.modules) else 0)"
     assert subprocess.run([sys.executable, "-c", code], cwd=paths.ROOT).returncode == 0
+
+
+def test_server_runs_dir_follows_state_dir(monkeypatch, tmp_path):
+    """/runs/ is the state dir's runs/, read when the app is made (not frozen at import)."""
+    from host.server import make_app
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    dirs = [dict(r.get_info()).get("directory") for r in make_app().router.resources() if dict(r.get_info()).get("prefix") == "/runs"]
+    assert dirs == [tmp_path / "runs"] and (tmp_path / "runs").is_dir()
+
