@@ -1,0 +1,106 @@
+"""The link's records as typed events (docs/unify-plan/05 P2.4a): what the shadow's engine replays, live (the wire tap's
+records, host/shadow/wiretap.py) and offline (a raw log, host/linklog.py read_raw) alike. One wire.Decoder a direction, as
+linklog.replay: a frame cut across two records is decoded once, whole. HEALTH frames are not events here. Times are the
+link clock's (the record's stamp: when the bytes were written or read)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from host import wire
+from host.shadow.wiretap import DOWN, UP
+
+
+@dataclass(frozen=True)
+class Target:  # down: crank angles for host time `tag`
+    t_rx: float
+    tag: float
+    q: np.ndarray
+
+
+@dataclass(frozen=True)
+class Power:  # down: a power command (reboot: `leg`)
+    t: float
+    seq: int
+    action: str
+    leg: int | None
+
+
+@dataclass(frozen=True)
+class Reply:  # up: the G474's answer to a command `seq`
+    t: float
+    seq: int
+    ok: bool
+    text: str
+
+
+@dataclass(frozen=True)
+class Origin:  # down: set whole crank turns
+    t: float
+    seq: int
+    turns: tuple
+
+
+@dataclass(frozen=True)
+class Config:  # down: the configuration, by its CRC
+    t: float
+    seq: int
+    crc: int
+
+
+@dataclass(frozen=True)
+class Status:  # up: the machine's state and each leg's reading (stamp: G474 s of each read)
+    t_rx: float
+    seq: int
+    now: float
+    stamp: np.ndarray
+    q: np.ndarray
+    qok: int
+    state: str
+    drives: tuple
+    fault: str | None
+    off: float
+
+
+Event = Target | Power | Reply | Origin | Config | Status
+
+
+def event(t: float, msg) -> Event | None:
+    """One decoded frame as an event; None for what the shadow does not use (HEALTH)."""
+    if isinstance(msg, wire.Target):
+        return Target(t, float(msg.tag), np.asarray(msg.q, float))
+    if isinstance(msg, wire.StatusMsg):
+        s = msg.status
+        return Status(t, msg.seq, float(s.now), np.asarray(s.t, float), np.asarray(s.q, float), msg.qok, s.state,
+                      tuple(s.drives), s.fault, float(s.off))
+    if isinstance(msg, wire.PowerCmd):
+        return Power(t, msg.seq, msg.action, msg.leg)
+    if isinstance(msg, wire.Reply):
+        return Reply(t, msg.seq, bool(msg.ok), msg.text)
+    if isinstance(msg, wire.OriginCmd):
+        return Origin(t, msg.seq, tuple(msg.turns))
+    if isinstance(msg, wire.ConfigCmd):
+        return Config(t, msg.seq, msg.crc)
+    return None
+
+
+class Events:
+    """Records (t, direction, bytes) → events in record order; the decoders keep a frame cut across records."""
+
+    def __init__(self):
+        self.dec = {DOWN: wire.Decoder(), UP: wire.Decoder()}
+
+    def feed(self, records) -> list[Event]:
+        out = []
+        for t, direction, data in records:
+            for msg in self.dec[direction].feed(data):
+                if (e := event(t, msg)) is not None:
+                    out.append(e)
+        return out
+
+    @property
+    def bad(self) -> int:
+        """Frames that did not parse, both directions."""
+        return self.dec[DOWN].bad + self.dec[UP].bad
