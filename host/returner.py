@@ -42,8 +42,6 @@ from returning.strike import law
 from .extfeed import ReturnExt
 from .returnbits import SPEC, ReturnOff, ReturnSpec, _Glide, _pose, target_of
 from .flight import Flight, FlightSpec
-from .plan import plan_path
-from .rate import RATE
 from .retlearn import Learner
 from .retzone import PER_TOLD, ZoneAim
 
@@ -58,13 +56,11 @@ ARMED = 2.0  # s after a told launch the host keeps its trim still (the ball out
 AIM = {"distance": 1000.0, "azimuth": 180.0, "height": 0.0}  # mm, deg, mm: the live session's target at start
 
 
-def of(live, approach, cls=None) -> "Return":
-    """The live session's Return (host/live.py): its ball and camera, home first (`approach`), the target set."""
-    a = live.return_aim
-    target = target_of(live.sensor.cam, float(live.plant.home[2]), a["distance"], a["azimuth"], a["height"])
-    home = np.asarray(live.plant.home, float)
-    glide = lambda sp: plan_path(live.motion.planner, RATE, [np.asarray(sp, float), home], 0.5)
-    return (cls or Return)(BALLS[live.ball], live.sensor.cam, target, approach=approach, base=live.plant.home, glide=glide)
+def of(ctx, approach, cls=None) -> "Return":
+    """A session's Return (host/automodes.py, a host/modectx.py context): its ball and camera, home first (`approach`), the target set."""
+    a = ctx.return_aim
+    target = target_of(ctx.camera, float(ctx.home[2]), a["distance"], a["azimuth"], a["height"])
+    return (cls or Return)(BALLS[ctx.ball_name], ctx.camera, target, approach=approach, base=ctx.home, glide=ctx.glide())
 
 
 class Return(Learner, ReturnExt, ZoneAim, ReturnOff):

@@ -16,7 +16,7 @@ from .host import Hold
 from .motion import as_pose
 from .plan import plan_path
 from .scripts import SCRIPTS, ScriptRun
-from . import disturb, powerrules, powerview, rallylive, returner, world
+from . import disturb, modectx, powerrules, powerview, rallylive, returner, world
 
 
 def apply(live, msg: dict, page=None) -> None:
@@ -154,7 +154,7 @@ def power(live) -> None:
         if live.mode != "idle":
             live.plant.wrench[:] = 0
             live.mode, live.target_by, live.entering, live.held = "idle", None, None, None
-            rallylive.wall(live, "idle")  # (the world's wall goes with the mode)
+            rallylive.wall(modectx.from_live(live), "idle")  # (the world's wall goes with the mode)
             if h.power != "on":
                 h.mode = Hold(h.setpoint)
     if live.entering is not None and live.motion.plan is None:  # a stream's way in has arrived

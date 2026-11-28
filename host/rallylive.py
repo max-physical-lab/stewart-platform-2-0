@@ -26,9 +26,7 @@ from balance.wall import Wall
 from catching.offtick import offtick
 from rally.orbit import Setup
 
-from .plan import plan_path
 from .rallier import Rally
-from .rate import RATE
 
 AIM = {"distance": 300.0, "azimuth": 270.0, "height": 800.0, "offset": 0.0}  # mm, deg, mm, mm
 RANGE = {"distance": (250.0, 600.0), "azimuth": (-360.0, 360.0), "height": (400.0, 1500.0), "offset": (-20.0, 20.0)}
@@ -43,11 +41,14 @@ def setup(aim: dict) -> Setup:
     return Setup(Wall(distance=aim["distance"] * 1e-3, azimuth=aim["azimuth"]), aim["height"] * 1e-3)
 
 
-def wall(live, mode: str | None) -> None:
-    """The plant's wall: the world's own face (the taped distance − `offset`) while the mode is Rally, none else."""
-    a = live.rally_aim
-    live.plant.set_wall(Wall(distance=(a["distance"] - a["offset"]) * 1e-3, azimuth=a["azimuth"]) if mode == "rally" else None,
-                        live.sensor.cam.center)
+def wall(ctx, mode: str | None) -> None:
+    """The plant's wall (a host/modectx.py context's): the world's own face (the taped distance − `offset`) while the mode is
+    Rally, none else; no world (the real machine: set_wall None), nothing to set."""
+    if ctx.set_wall is None:
+        return
+    a = ctx.rally_aim
+    ctx.set_wall(Wall(distance=(a["distance"] - a["offset"]) * 1e-3, azimuth=a["azimuth"]) if mode == "rally" else None,
+                 ctx.camera.center)
 
 
 def configure(live, msg: dict, page=None) -> None:
@@ -72,27 +73,24 @@ def configure(live, msg: dict, page=None) -> None:
         job.undo = lambda: setattr(live, "rally_aim", old) if live.rally_aim is new else None
 
 
-def of(live, approach):
-    """The live session's Rally (host/automodes.py offticks it): its ball and camera, home first (`approach`), as
-    host/returner.py of; the wall set in the plant (`wall`) by the mode's entry (host/live.py _enter)."""
-    if live.ball != BALL:
-        raise ValueError(f"rally: the {live.ball} ball is not the rally's: it is planned for the {BALL} (choose it in the Pitcher)")
-    home = np.asarray(live.plant.home, float)
-    glide = lambda sp: plan_path(live.motion.planner, RATE, [np.asarray(sp, float), home], 0.5)
-    r = LiveRally(BALLS[live.ball], live.sensor.cam, setup(live.rally_aim), approach=approach, base=live.plant.home, glide=glide)
-    carry(live, r)
+def of(ctx, approach):
+    """A session's Rally (host/automodes.py offticks it; a host/modectx.py context): its ball and camera, home first
+    (`approach`), as host/returner.py of; the wall set in the plant (`wall`) by the mode's entry (host/live.py _enter)."""
+    if ctx.ball_name != BALL:
+        raise ValueError(f"rally: the {ctx.ball_name} ball is not the rally's: it is planned for the {BALL} (choose it in the Pitcher)")
+    r = LiveRally(BALLS[ctx.ball_name], ctx.camera, setup(ctx.rally_aim), approach=approach, base=ctx.home, glide=ctx.glide())
+    carry(ctx.rally_cam, r)
     return r
 
 
-def carry(live, r: Rally) -> None:
+def carry(kept: dict, r: Rally) -> None:
     """The camera's learners outlive the mode's entry (docs/rally.md §4.13). The frames' noise (host/wallearn.py Noise: pixel and
     diameter) and the mount's tilt (host/tiltlearn.py TiltLearn: the serves' reads, the tilt in use) are properties of the
     camera and its mount, not of the wall: a slider that re-enters the mode (a new wall), or a visit to another mode, must not
     send the next serve in with the 0.6 px guess and no tilt (the first serve of an entry is the one that suffers them: the
     rest state's gate, the filter's R, §4.12). The wall's learners (place, e_w, the landing's bias) belong to the setup and
-    start anew. Kept on the session (`live.rally_cam`); the learners themselves are the sessions' objects, shared by the
-    entries one after the other (only the current mode's tick thread feeds them)."""
-    kept: dict = live.__dict__.setdefault("rally_cam", {})
+    start anew. Kept on the session (`kept`: the sim's live.rally_cam, host/modectx.py); the learners themselves are the
+    sessions' objects, shared by the entries one after the other (only the current mode's tick thread feeds them)."""
     f = r.flight
     if f.noise is not None:
         f.noise = kept.setdefault("noise", f.noise)
