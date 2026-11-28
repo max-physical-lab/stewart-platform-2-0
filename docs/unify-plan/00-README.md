@@ -256,3 +256,4 @@
 | X5 | 板子校正（skipwatch、per-leg 桿長）在 P3 之前由 master 在真機完成 | 實機齒輪跳齒的需求早於 P3 | 2026-11-29 修正成為 P3.5 驗收夾具（06）；Lane E 正式化時不重造模型 |
 | X6 | R38（短暫供電中斷重啟驅動器而無 fault）是計劃外新風險 | bench 實測才看得到 | 韌體跳變偵測（R38）＋ SD9 的 Python 鏡像；P1.10 前 bench 量 TOL／MARGIN |
 | X7 | P0.4 閘卡 30 分 | `test_real_signals` 的等待吞掉所有例外、重連 600 次；assets 過期時每次重建 emulator 都死（`check_fresh`），單測試掛 ~25 分×2 | 653176e6：只等「尚未 listen」，其他回覆立即帶伺服器訊息失敗；通則：測試的等待迴圈不得 `except Exception: pass`；**根治** facf61d9：每個測試硬上限（pytest-timeout 600 s、slow 3600 s、node 120 s），任何掛住都在上限內帶 stack 失敗；協調端另有 stall 警報（felix lane job > 40 分、P0 工作流 > 45 分無進展、j5 > 60 分無新階段） |
+| X8 | 三個 lane 閘在雲端 box 排隊 2 h，box 只用約 1/3 CPU、20／61 GB | j5（`npm run assets`）首次上雲，沒有學到的記憶體值，lane 依預設 2 GB×24＝48 GB 收取（量到約 20 GB），閘等不到 slot | 已有的 `cloud_mem.py learn` 在 j5 結束時學到實測峰值，下次照實收；協調端 stall 警報加「cloud-run > 30 分」並列出是排隊還是在跑；預算依使用者改 $90 |
