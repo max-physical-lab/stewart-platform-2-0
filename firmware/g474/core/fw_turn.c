@@ -50,20 +50,20 @@ void fw_q_forget(fw_t *f, unsigned mask) {
 
 /* A drive that restarted (its supply cut, bench 2026-11-28) reads 0x31 from 0 where its shaft stands: the crank's q jumps by the shaft's
  * move since its last 0x92. The crank cannot move faster than FW_SLEW (the host's certified ceiling), so a read that jumped more than that
- * over the time since the last good read is a restart. In OFF (the platform at rest: FW_REST) the first read after a give-up is also held
- * to the rest drift. Only OFF is judged: while ON the 0x3A poll (fw_got_en) already faults a restarted drive, and FAULT / STOPPED hold or
- * brake the drives. Returns true: the angle is forgotten and a fault said. Detection is limited to jumps above the bound: a restart with
- * the shaft exactly at its last 0x92 pose is not seen here. */
+ * over the time since the last good read is a restart, in every state (a held or driven crank moves no faster than the ceiling, with
+ * FW_JUMP_MARGIN for overshoot). In OFF (the platform at rest: FW_REST) the first read after a give-up is also held to the rest drift.
+ * A drive disabled while held is found by fw_got_en / disabled (fw_reads.c). Returns true: the angle is forgotten and a fault said. A
+ * restart with the shaft exactly at its last 0x92 pose is not seen by either test. */
 bool fw_restart_seen(fw_t *f, int i, double q, double t) {
     fw_leg *l = &f->leg[i];
     bool gave = l->gave_up;
     l->gave_up = false;
-    if (f->state != FW_OFF || !(f->qok_mask >> i & 1) || !isfinite(l->q) || !isfinite(q)) return false; /* driven (ON: the 0x3A poll; FAULT, STOPPED: held or braked) is not at rest: not judged here */
+    if (!(f->qok_mask >> i & 1) || !isfinite(l->q) || !isfinite(q)) return false;
     double el = t - l->t_read;
     el = el < 0.0 ? 0.0 : el;
     double d = fabs(q - l->q);
-    bool jump = d > FW_SLEW * (el > FW_TICK ? el : FW_TICK) + FW_JUMP_TOL;
-    bool drift = gave && d > FW_REST * el + FW_JUMP_TOL;
+    bool jump = d > FW_JUMP_MARGIN * FW_SLEW * (el > FW_TICK ? el : FW_TICK) + FW_JUMP_TOL; /* any state: a held or driven crank moves no faster than the ceiling */
+    bool drift = f->state == FW_OFF && gave && d > FW_REST * el + FW_JUMP_TOL; /* at rest only: OFF */
     if (!jump && !drift) return false;
     char m[144];
     fw_q_forget(f, 1u << i);
@@ -100,3 +100,4 @@ bool fw_turn_pick(fw_t *f, int i, double res, double *q) {
     l->amb = false;
     return true;
 }
+

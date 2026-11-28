@@ -75,6 +75,7 @@ bool fw_power(fw_t *f, double now, int action) {
                 f->leg[i].cmd = f->leg[i].q;
                 fw_send_ctl(f, i, 0xF3, true);
                 f->leg[i].drive = DV_ON;
+                f->leg[i].en_seen = false; /* (its 0x3A = 1 comes with the F3's effect: until then a disabled read is not a lost enable) */
             }
             fw_expect(f, ALL);
             f->last_tag = f->last_arr = NAN;

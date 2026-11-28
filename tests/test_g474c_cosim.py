@@ -60,6 +60,10 @@ def run(events, seconds, seed=3, every=25, c_world=None, wire=False, pattern=Non
                 amp = arg[0]
             elif kind == "silent":
                 silent = bool(arg[0])
+            elif kind == "held_disable":  # a drive held by the core loses its enable (a supply cut): the C core takes its angle away (SD9)
+                for w in worlds:
+                    w.p.drives[arg[0]].enabled = False
+                diverged = True
             elif kind == "restart":  # a drive's supply cut: its 0x31 starts at 0 where its shaft stands (balance/drive.py read_pos)
                 for w in worlds:
                     dv = w.p.drives[arg[0]]
@@ -178,8 +182,22 @@ def test_a_boot_with_a_mute_drive_fails_the_same_way():
 
 
 def test_a_drive_that_loses_its_enable_is_a_fault_in_both():
-    _, seen = run([(0.2, "power", "enable"), (0.45, "stream", 1), (0.9, "disable", 4), (1.8, "power", "release")], 2.2)
+    """ON: the fault is the same in both. SD9: the C core also forgets that leg's angle (fw_reads.c disabled: its 0x31 restarted), so its
+    first Release is refused until a second one confirms; the Python spec (no qok) releases at once. Each side answers as its model says."""
+    split: list = []
+    _, seen = run([(0.2, "power", "enable"), (0.45, "stream", 1), (0.9, "disable", 4), (1.8, "split", "release"), (1.9, "split", "release")], 2.2,
+                  split=split)
     assert any("disabled (0x3A = 0)" in f for f in seen)
+    (py1, c1), (py2, c2) = split
+    assert "unknown height (no crank angle, qok 0)" in c1 and py1 == "" and c2 == "", (py1, c1)
+
+
+def test_a_drive_that_loses_its_enable_while_stopped_is_a_fault_in_c_only():
+    """STOPPED: a held drive (the core still drives it) reads 0x3A = 0 through the gap flags (fw_reads.c, the locked timer), and the C core
+    faults and forgets that leg's angle; the Python spec faults only while on, so it stays stopped (SD9)."""
+    (py, cw), _ = run([(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "power", "stop"), (1.3, "held_disable", 2)], 2.2)
+    assert cw.snap()["state"] == "fault" and "leg 2: disabled (0x3A = 0) while held (stopped)" in cw.snap()["fault"]
+    assert py.snap()["state"] == "stopped" and py.snap()["fault"] == ""
 
 
 @pytest.mark.parametrize("seed", [11, 12, 13])

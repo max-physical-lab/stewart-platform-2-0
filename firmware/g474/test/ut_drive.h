@@ -17,6 +17,9 @@ typedef struct {
     bool hold31;             /* 0x31 (position) requests are not answered: everything else is */
     int skip_f3_on;          /* this many F3 1 are lost before it takes one (a frame lost on a loaded bus) */
     int64_t pos, abs;        /* 0x31, 0x35 counts */
+    int64_t tgt;             /* the F5 target (counts): the shaft moves toward it at the physical ceiling, as of the last read or F5 (ud_track) */
+    double t_mv;             /* that time; t_seen: a time has been set */
+    bool t_seen;
     int sent[256];           /* frames of this first byte seen, by code */
     int writes;              /* settings written */
     int nack;                /* ack-mode replies it would have sent unasked (never in this scripted model) */
@@ -33,6 +36,17 @@ static inline void ud_reply(uw *w, int leg, const uint8_t *p, int n) {
 static inline void ud_store(udrive *d, int code, int sub, const uint8_t *v, int n) {
     memcpy(d->reg[code][sub + 1], v, (size_t)n);
     d->len[code][sub + 1] = n;
+}
+
+/* the shaft of a live drive moves toward its F5 target at most at FW_SLEW (crank rad/s: 16 motor rad per crank rad, 16384 counts a motor
+ * turn) since the last time it was advanced; a frozen drive (scripted pos) does not move. The first call only sets the clock. */
+static inline void ud_track(udrive *d, double now) {
+    if (!d->t_seen) { d->t_seen = true; d->t_mv = now; return; }
+    double dt = now - d->t_mv;
+    d->t_mv = now;
+    if (dt <= 0 || d->frozen) return;
+    double step = dt * FW_SLEW * 16.0 * (FW_ABS_AXIS / FW_TWO_PI), e = (double)(d->tgt - d->pos);
+    d->pos += (int64_t)llround(e > step ? step : e < -step ? -step : e);
 }
 
 /* one frame the core sent, answered */
@@ -63,6 +77,7 @@ static inline void ud_serve(uw *w, ubus *b, const fw_frame *fr) {
     case 0x3A: case 0x3E: p[0] = code; p[1] = code == 0x3A ? d->enabled : d->tripped; ud_reply(w, leg, p, 2); break;
     case 0x31: case 0x35:
         if (code == 0x31 && d->hold31) break;
+        if (code == 0x31) ud_track(d, w->now);
         v = code == 0x31 ? d->pos : d->abs;
         p[0] = code;
         for (int i = 0; i < 6; i++) p[1 + i] = (uint8_t)(v >> (8 * (5 - i)));
@@ -90,8 +105,11 @@ static inline void ud_serve(uw *w, ubus *b, const fw_frame *fr) {
         if (fr->d[1] && d->skip_f3_on > 0) d->skip_f3_on--;
         else d->enabled = fr->d[1] != 0;
         break;
-    case 0xF5:
-        if (!d->frozen) d->pos = (int32_t)(((uint32_t)fr->d[4] << 16 | (uint32_t)fr->d[5] << 8 | fr->d[6]) << 8) >> 8;
+    case 0xF5: /* the F5 target: the shaft follows it at the physical ceiling (ud_track), not at once */
+        if (!d->frozen) {
+            ud_track(d, w->now);
+            d->tgt = (int32_t)(((uint32_t)fr->d[4] << 16 | (uint32_t)fr->d[5] << 8 | fr->d[6]) << 8) >> 8;
+        }
         break;
     case 0xF7: case 0x92: case 0x3D: break;
     default: break;

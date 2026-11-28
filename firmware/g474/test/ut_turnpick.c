@@ -28,6 +28,7 @@ static void sync(int i) {
     int64_t s = (int64_t)llround(shaft[i]);
     b.d[i].abs = ((s % 16384) + 16384) % 16384;
     b.d[i].pos = (int64_t)llround(shaft[i] - zero92[i]);
+    b.d[i].frozen = true; /* (this model's 0x31 is the shaft's own; the F5 target does not move it) */
 }
 
 static void run_to(double until) { /* the core at 0.1 ms steps; each frame answered by its drive as the shafts are now */
@@ -166,14 +167,17 @@ static bool restart_seen_at(double d, double el, bool gave, int state) {
 static void the_restart_bounds_are_exact(void) {
     boot(LANDING, 0, NULL);
     const double tol = FW_JUMP_TOL, rest = FW_REST, ceil = FW_SLEW;
-    CHECK(!restart_seen_at(rest * 0.5 + tol - 1e-4, 0.5, true, FW_OFF));  /* drift: just under the bound, after a give-up: kept */
-    CHECK(restart_seen_at(rest * 0.5 + tol + 1e-4, 0.5, true, FW_OFF));   /* just over: a restart */
+    const double m = FW_JUMP_MARGIN * ceil;
+    CHECK(!restart_seen_at(rest * 0.5 + tol - 1e-4, 0.5, true, FW_OFF)); /* drift: just under the bound, after a give-up: kept */
+    CHECK(restart_seen_at(rest * 0.5 + tol + 1e-4, 0.5, true, FW_OFF));  /* just over: a restart */
     CHECK(!restart_seen_at(rest * 0.5 + tol + 1e-4, 0.5, false, FW_OFF)); /* the same drift with no give-up behind it: motion, not judged here */
-    CHECK(!restart_seen_at(ceil * 0.01 + tol - 1e-4, 0.01, false, FW_OFF)); /* jump: just under FW_SLEW over 10 ms, kept */
-    CHECK(restart_seen_at(ceil * 0.01 + tol + 1e-4, 0.01, false, FW_OFF));  /* just over: a restart */
-    CHECK(!restart_seen_at(ceil * FW_TICK + tol - 1e-4, 0.0, false, FW_OFF)); /* a read at the same instant: the 800 Hz tick is the least time */
-    CHECK(restart_seen_at(ceil * FW_TICK + tol + 1e-4, 0.0, false, FW_OFF));
-    CHECK(!restart_seen_at(0.5, 0.01, true, FW_ON)); /* ON: the 0x3A poll's, not this check's */
+    CHECK(!restart_seen_at(rest * 0.5 + tol + 1e-4, 0.5, true, FW_ON));  /* drift is an OFF check only: a driven leg's motion is not judged by it */
+    CHECK(!restart_seen_at(m * 0.01 + tol - 1e-4, 0.01, false, FW_ON));  /* jump: just under the margin's ceiling over 10 ms, kept */
+    CHECK(restart_seen_at(m * 0.01 + tol + 1e-4, 0.01, false, FW_ON));   /* just over: a restart, while driven too */
+    CHECK(!restart_seen_at(m * FW_TICK + tol - 1e-4, 0.0, false, FW_OFF)); /* a read at the same instant: the 800 Hz tick is the least time */
+    CHECK(restart_seen_at(m * FW_TICK + tol + 1e-4, 0.0, false, FW_OFF));
+    CHECK(restart_seen_at(0.5, 0.01, false, FW_STOPPED));                  /* a jump in STOPPED or FAULT (held drives) too */
+    CHECK(restart_seen_at(0.5, 0.01, false, FW_FAULT));
 }
 
 /* the snapshot is let go once the leg is well again: a later fault keeps its q of then, not of a past give-up */

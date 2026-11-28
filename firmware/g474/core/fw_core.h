@@ -53,6 +53,7 @@ typedef struct {
     double q_ref;      /* the crank angle the leg had when its drive went silent (fw_q_forget): the next origin picks its whole turn nearest to it; NaN: none, the CONFIG's window */
     double q_pre, t_giveup; /* its q at the first give-up of a run of misses (NaN: none; fw_turn.c), and the last give-up's time */
     bool amb;          /* its last origin was refused as ambiguous (fw_turn_pick): a CONFIG's q_ref replaces its own */
+    bool en_seen;      /* a 0x3A = 1 was read since its last Enable: a disabled read while held is then a drive that lost its enable, not one not yet enabled */
     bool gave_up;      /* a request to it was given up on and no good read has come since (fw_turn.c restart check) */
     double reply_due;  /* until when the reply to a control frame (F3 F7 0x92 0x3D) may still be on its way; -inf none (hardened: fw_reply_hazard) */
     uint8_t reply_code; /* the code of that frame */
