@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -27,6 +28,17 @@ from .realmachine import RealMachine
 
 EMU_WRITE_TIMEOUT = 0.25  # s: a write to the emulator's pty may wait this long (link trouble beyond)
 KINDS = ("sim", "real", "emu")
+
+
+RIGS = ("platform", "crank-level")  # the served machine's rig: the Stewart platform, or the six crank angles (host/crankrig/)
+
+
+def rig_kind() -> str:
+    """The served rig (env SP2_RIG; `platform` by default). Read once when the server builds its machine: a change needs a restart."""
+    r = os.environ.get("SP2_RIG", "platform")
+    if r not in RIGS:
+        raise ValueError(f"SP2_RIG {r!r}: one of {RIGS}")
+    return r
 
 
 class MachineRefused(RuntimeError):

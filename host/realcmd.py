@@ -12,7 +12,8 @@ from __future__ import annotations
 
 from hwc.serve.inbox import refusal
 
-from . import agentarm, leasing, modegate, realmove, realrecord, realscripts, verbs, wire
+from . import agentarm, calverbs, leasing, modegate, realmove, realrecord, realscripts, verbs, wire
+from .crankrig import verbs as crankverbs
 from .policy import KINDS, REAL_POLICY
 
 
@@ -62,6 +63,10 @@ def power(live, msg: dict) -> None:
     action = msg.get("action")
     if action not in wire.ACTIONS:
         raise ValueError(f"power: {action!r}: one of {wire.ACTIONS}")
+    if live.crank is not None:  # the crank-level rig: its engine's own enable, release, stop (host/crankrig/verbs.py power)
+        with live.crank.lock:
+            crankverbs.power(live.crank.eng, action, msg.get("leg"))
+        return
     try:
         live.session.power(action, force=msg.get("force") is True, leg=msg.get("leg"))
     finally:
@@ -105,8 +110,40 @@ def run(live, page, msg: dict) -> None:
         realmove.start(live, page, msg)
     elif kind == "stopScript":
         realscripts.stop(live)
+    elif kind == "legs":
+        legs(live, msg)
+    elif kind == "calrun":
+        calrun(live, msg)
     else:
         raise ValueError(f"{kind}: not on the real machine yet")
+
+
+def legs(live, msg: dict) -> None:
+    """A legs verb (crankrig/verbs.py) on the crank-level rig: its outcome in words is the engine's note (the frame's `legs.note`)."""
+    if live.crank is None:
+        raise ValueError("legs: this machine is not a crank-level rig")
+    with live.crank.lock:
+        out = crankverbs.run(live.crank.eng, msg.get("action"), msg)
+        live.crank.eng.note = out
+
+
+def calrun(live, msg: dict) -> None:
+    """A calibration verb that acts on the running machine (host/calverbs.py); crank-level only in P1.7."""
+    if live.crank is None:
+        raise ValueError("calrun: this machine is not a crank-level rig")
+    eng, action = live.crank.eng, msg.get("action")
+    with live.crank.lock:
+        if action == "trim":
+            out = calverbs.trim(eng, int(msg["leg"]), float(msg["deg"]))
+        elif action == "current":
+            out = calverbs.current(eng, [float(x) for x in (msg["ma"] if isinstance(msg["ma"], list) else [msg["ma"]] * 6)])
+        elif action == "zero.apply":
+            if msg.get("source") != "manual":
+                raise ValueError(f"zero.apply: source {msg.get('source')!r}: manual only (P1.7)")
+            out = calverbs.zero_apply(eng, crankverbs.legs_of(msg["legs"]), msg.get("truth_deg"), int(msg["expect_rev"]), msg.get("keep_fraction") is True)
+        else:
+            raise ValueError(f"calrun: no action {action!r}")
+        eng.note = out
 
 
 def record(live, page, msg: dict) -> None:

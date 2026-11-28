@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from hwc.serve.gate import Gate
 
-from . import hostframe, machsel, owner
+from . import hostframe, machsel, owner, paths, verbs
 from .realsession import Session, rig_of
 
 
@@ -15,6 +15,19 @@ class RealGate(Gate):
     @property
     def open(self) -> bool:
         return True
+
+
+def attach(live, rig_kind: str, runs_dir: str) -> None:
+    """The served rig's own parts. The crank-level rig: its Engine and LegsLoop (host/crankrig/), the platform's tick stopped (the loop is the
+    only sender) and the loop a companion of the session's threads (started and stopped with them). The platform rig has none."""
+    live.rig_kind = rig_kind
+    if rig_kind != verbs.CRANK:
+        return
+    from .crankrig.engine import Engine  # noqa: PLC0415 (the platform's processes do not need the crank rig)
+    from .crankrig.loop import LegsLoop  # noqa: PLC0415
+
+    live.crank = LegsLoop(Engine(live.session, runs_dir, machine=str(live.spec)), on_fail=live._die)
+    live.companions.append(live.crank)
 
 
 def build(spec: machsel.MachineSpec, scale: float, log_path, emit, lease):
@@ -32,6 +45,7 @@ def build(spec: machsel.MachineSpec, scale: float, log_path, emit, lease):
             owner.claim(spec.device, f"host.server {spec}")
         rig = rig_of()
         live = RealLive(s, spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"])
+        attach(live, machsel.rig_kind(), str(paths.runs_dir()))
         hostframe.drawn(s.ready()[0]).target([0, 0, 0, 0, 0, 0])  # its IK kernels loaded now, not by the first frame
     except BaseException:
         s.close()

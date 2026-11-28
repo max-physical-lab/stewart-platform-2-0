@@ -163,6 +163,13 @@ class RealMachine(Supervisor):
             raise ValueError(f"reboot: not while {msg.status.state} (off or fault only)")
         self._command(action, leg)
 
+    def set_calib(self, new) -> None:
+        """The calibration the host holds from now (a `calrun.current`: the file's new keys). Its CONFIG is expected from now on, and an off
+        G474 holding another is sent ours at once (the supervision: cfg_sent in the past)."""
+        with self.cond:
+            self.calib, self.expect = new, new.config().crc
+            self.cfg_sent = -1e9
+
     def origin(self, turns: dict[int, int]) -> None:
         """ORIGIN (host/wire.py): set each leg's whole crank turn (`turns`: leg -> k) in the G474's frame, live: nothing moves. Only while off
         or stopped. The calibration this machine holds takes the same turns, so the CRC the G474 reports stays ours; the caller saves it.

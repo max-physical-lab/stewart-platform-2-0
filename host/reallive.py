@@ -46,6 +46,8 @@ class RealLive(Stops, Drive):
         self.completed = 0.0  # the largest script scale run to its end in this session (realscripts.max_scale)
         self.recording: realrecord.Recording | None = None  # the tap on the host while a recorded script runs (under runner.lock)
         self.gate, self.still, self.fatal = RealGate(watched=False), None, False
+        self.rig_kind = "platform"  # the served rig (host/realrig.attach sets it); crank: self.crank is its LegsLoop (host/crankrig/loop.py)
+        self.crank = None
         self.inbox = Inbox(REAL_POLICY)
         self.joints = None  # the last solvable pose's joints
         self.late_frames = 0  # frames whose slot had already passed when they were made (the schedule restarts from now: none is made up)
