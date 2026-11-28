@@ -12,7 +12,7 @@ from ident import calibrate as C
 from ident.apply import Applied
 from ident.calfile import STEPS, CalFile, Check, NeedsData, Outcome
 from ident.ctx import Ctx
-from ident.log import Run
+from ident.log import Health, Run
 
 
 def ok(**kw) -> Outcome:
@@ -115,7 +115,7 @@ def test_h7_stops_a_camera_slower_than_30_ms_and_does_not_tune_around_it(tau, ex
     c = ctx_of(tmp_path)
     n = 5
     run = Run(np.arange(n) * 1e-3, np.zeros((n, 6)), np.zeros((n, 6)), np.ones((n, 6)), np.zeros(n), np.ones((n, 6)), np.arange(3) * 8e-3, [None] * 3,
-              np.zeros(3), {})
+              Health.absent(), frame_truth_t=np.zeros(3), meta={})
     for name in ("latency.npz", "latency_2.npz", "latency_3.npz"):
         run.save(c.path(name))
     k = iter(range(10))
@@ -221,7 +221,7 @@ def test_camera_is_resected_from_the_poses_and_the_noise_read_off_a_still_plate(
     np.savez_compressed(c.path("camera_holds.npz"), poses=poses, px=px, frames=np.full(len(poses), 78))
     ft = np.arange(0.1, 3.0, 1 / 120)
     still = Run(np.arange(0, 3.0, 1e-3), np.zeros((3000, 6)), np.zeros((3000, 6)), np.ones((3000, 6)), np.zeros(3000), np.ones((3000, 6)), ft,
-                [pixels(C.HOME, truth) + rng.normal(0, 0.45, (5, 2)) for _ in ft], np.zeros(len(ft)), {})
+                [pixels(C.HOME, truth) + rng.normal(0, 0.45, (5, 2)) for _ in ft], Health.absent(), frame_truth_t=np.zeros(len(ft)), meta={})
     still.save(c.path("camera_still.npz"))
     o = analyse_camera(c)
     assert o.ok, [x for x in o.checks if not x.ok]
