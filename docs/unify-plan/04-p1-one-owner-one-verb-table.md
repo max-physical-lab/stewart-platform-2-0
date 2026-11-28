@@ -52,7 +52,7 @@
 | P4.1 `host/paths.py`、`deploy/endpoints.json` | `--hub real\|sim` 的端點；`serial.owner` 路徑 | P1.3、P1.9、P1.8 的 `LEGSD`／`CAMD` 字面值 | **無須退路**：P4.1a 排在 M0（00-README §7），先於 P1.3；`--hub dev|sim|real|emu:<port>|URL` 從一開始就讀 `deploy/endpoints.json`（12 §5），`serial.owner` 放 `paths.run_dir()`（07 §8.1） |
 | P4.2 `com.stewart2.sim`／`com.stewart2.real` launchd 與 `deploy/install.sh` | felix 切換 | **P1.10 硬依賴**；並且 `com.stewart2.sim` 已服務 main ≥ 24 h | 無 |
 | felix 的 stamp-day lane（`npm run assets`，pid 39508；`web/assets/rig.json` 在 oscar 的 checkout 是 crank 68.8、`cad/hardware.json:2` 是 108.6） | **若 felix 切換時裝了平台**：資產與 `motion_space.json` 必須是 crank 108.6 | P1.10（platform rig） | 若 rig 是 crank-level 則不需 108.6，但 hello 仍要有 `motion_space.json`（見 D13） |
-| hw-console（僅 U2＝是） | additive 的 `Lease.hand(page)` | P1.3b（可選） | U2＝否則略過 |
+| hw-console（U2＝是，已定 2026-11-28） | additive 的 `Lease.hand(page)` | P1.3b（必做） | — |
 | 使用者在場 | U1 時間窗、U13 實機 rig、U12 agent 權限 | P1.10 | — |
 
 建議順序：P1.1 → P1.2 → P1.3 → P1.4 → P1.5 → P1.6 → P1.7（等 P0）→ P1.8 → P1.9 → P1.10。P1.9 與 P1.1–P1.6 沒有程式相依，可提前，但 P1.10 需要它。
@@ -291,7 +291,7 @@ page → server：
 
 ```json
 {"type":"claim","who":"agent:host.client"}
-{"type":"claim","action":"take","who":"user:playground"}           // 僅 U2＝是
+{"type":"claim","action":"take","who":"user:playground"}           // U2＝是（已定）；只收 role=gui
 {"type":"power","action":"release","force":true,"hand_on_plate":true}
 {"type":"move","target":[0,0,5,0,0,0],"speed":0.2,"dry":true}       // sim 新增 dry；兩種 kind 都 modeless
 {"type":"legs","action":"start","mode":"traj","traj":[[…6]…],"dt":0.005,"peak":40,"gate":4,"cmd_sha1":"…"}
@@ -435,13 +435,13 @@ server → page，frame（sim 與 real）：`driver`、`lease: {holder, who, ttl
 - `host/report.py frame()`（`:208-246`）：加 `"driver": live.driver()`（sim 的 `Live` 加 `def driver(self): return self.lease.holder if self.lease else None`）、`"lease": leasing.lease_frame(live)`。
 - `host/realframe.py:73`：`"lease": leasing.lease_frame(live)`。
 - `host/server.py real_config()`：`Config(…, max_msg=4 * 2**20)`（`hwc/serve/app.py:75` 預設 64 KiB 容不下 `legs.start` 軌跡：60 s、DT 0.005 約 650 kB，`host/legs/record.py:27`）；`crankrig.crankmap` 的軌跡上限 60 000 樣本（P1.7）。
-- `host/realcmd.power`（`:51-61`）：`force` 而沒有 `hand_on_plate is True` → 拒絕，code `needs_force_confirm`；sim 在 `commands.py` 做同樣檢查。
+- `host/realcmd.power`（`:51-61`）：`force` 而沒有 `hand_on_plate is True` → 拒絕，code `needs_force_confirm`；`force` 來自非 `role: "gui"`（同源 `Origin`，與 13 §A5 `agentArm` 同一個判定）的連線 → 拒絕，code `force_human_only`（U3 已定）；sim 在 `commands.py` 做同樣檢查。
 - Client：
   - `RENEW` 改讀 `hello["leaseRenewS"]`（缺時 1.0；`client.py:28`）。
   - `claim()` 送 `who`；`power("stop")` 與 `stop_script()` **永不 claim**；CLI 只對 `hello.verbs` 中 `lease == "lease"` 的動詞 claim（修 `client.py:280-283`）。
   - 新 API：`move(target, speed=1, dry=False) -> planned`（client 自己記下 `planned` 訊息）、`legs(action, **kw)`、`calrun(action, **kw)`、`take()`、`send(msg)`（Python API 的原始送出，供測試；**不是** CLI 子命令）。
-  - CLI：**由 `host/client/cli.py` 遍歷 `VERBS`／`ROUTES` 自動產生**，每列的確切字串見 12 §3–§4（00-R5）；不得有手寫子命令模組，舊稿的通用 `send TYPE [ACTION] k=v…` 與 `take` 作廢（改 `claim --take`）。內建 `hello`、`frame`、`watch`、`wait`、`verbs`（印 `hello.verbs`）。`--hub dev|sim|real|emu:<port>|URL`，**預設 `dev`（127.0.0.1:8710，同現行 `client.py:43,249`），永遠不預設 real**；連上 kind=real 而指令列沒有字面 `--hub real` 時，租約動詞在 client 端拒絕；每個指令先在 stderr 印 `[REAL <device> rig=<rig> sha=<sha12>]`（12 §5）。`--timeout`；`_params` 的錯誤改成 usage error（修 `client.py:225-230`）；`--force` 必須搭 `--hand-on-plate` 並把兩者記進輸出。
-- **P1.3b（僅 U2＝是）**：先在 hw-console 加 additive `Lease.hand(page)`（commit＋push），再 `uv lock --upgrade-package hwc`；`("claim","take")` 成為 free key，`leasing.admit_claim` 對 `action == "take"` 呼叫 `lease.hand(page)`。`hwc/1` schema 不動。
+  - CLI：**由 `host/client/cli.py` 遍歷 `VERBS`／`ROUTES` 自動產生**，每列的確切字串見 12 §3–§4（00-R5）；不得有手寫子命令模組，舊稿的通用 `send TYPE [ACTION] k=v…` 與 `take` 作廢（改 `claim --take`）。內建 `hello`、`frame`、`watch`、`wait`、`verbs`（印 `hello.verbs`）。`--hub dev|sim|real|emu:<port>|URL`，**預設 `dev`（127.0.0.1:8710，同現行 `client.py:43,249`），永遠不預設 real**；連上 kind=real 而指令列沒有字面 `--hub real` 時，租約動詞在 client 端拒絕；每個指令先在 stderr 印 `[REAL <device> rig=<rig> sha=<sha12>]`（12 §5）。`--timeout`；`_params` 的錯誤改成 usage error（修 `client.py:225-230`）；CLI 不產生 `--force`（`power.release` 的 `force`／`hand_on_plate` 標 `gui_only`，產生器跳過；U3 已定）。
+- **P1.3b（U2＝是，已定 2026-11-28；必做）**：只收 `role: "gui"` 連線送的 `take`，agent 送被拒 `take_gui_only`；先在 hw-console 加 additive `Lease.hand(page)`（commit＋push），再 `uv lock --upgrade-package hwc`；`("claim","take")` 成為 free key，`leasing.admit_claim` 對 `action == "take"` 呼叫 `lease.hand(page)`。`hwc/1` schema 不動。
 
 **測試**
 
@@ -700,7 +700,7 @@ def describe() -> str                               # "held by <label> pid <n> s
 | `host/machine.py` 在 closure | `Machine` Protocol 不能加 `leg` 或 `origin` | 維持；`powerview` 用 `getattr`；型別放 `powerview.py` 的 `RealMachineLike` |
 | `host/host.py`、`hostfk.py`、`plan.py`、`rate.py`、`runner.py`、`modes.py`、`firmware.py` 在 closure | 沒有直接曲柄的 Host 模式；legs 的 min-jerk 不能搬進 plan.py；sim runner 沒有 `failed` | legs rig 維持自己的 200 Hz 迴圈、停掉平台 runner；呼叫 `plan.min_jerk(u)[0]`；`getattr(runner, "failed", None)` |
 | hwc/1 凍結（只加） | — | 所有新鍵走消費者的 `**extra`（`hwc/wire.py:33,43,61`）；`max_msg` 是 `Config` 欄位，不需改 hwc 程式碼 |
-| `claim.take`（U2） | hub 在 session 看到之前就拒絕 | U2＝是時，先在 hw-console 加 additive `Lease.hand(page)`，commit＋push，再 `uv lock --upgrade-package hwc`；`("claim","take")` 成為 free key，admit 呼叫 `lease.hand(page)` |
+| `claim.take`（U2） | hub 在 session 看到之前就拒絕 | U2＝是（已定），先在 hw-console 加 additive `Lease.hand(page)`，commit＋push，再 `uv lock --upgrade-package hwc`；`("claim","take")` 成為 free key，admit 呼叫 `lease.hand(page)` |
 | closure-guard | 任何落在 159 檔內的 diff 都失敗 | 每步 `npm run lint` 看到「0 in it」；P1 改的每個檔都已實測在 closure 外（§6） |
 
 ## 11. 與其他工作流的介面
@@ -737,8 +737,8 @@ def describe() -> str                               # "held by <label> pid <n> s
 ## 13. 待使用者決定（只有這幾項才需要你）
 
 - **U1**：切換的時間窗，你要在場。
-- **U2**：GUI 是否可以立即從正在續租的 agent 手上取走控制（`claim.take`）。建議：是，加二段式確認；Stop 無論如何都有效。
-- **U3**：force release 只能從 GUI 做（勾「手在板上」），`host.client` 只能 `--force --hand-on-plate` 並記錄。
+- **U2（已定 2026-11-28）**：GUI 可以立即從正在續租的 agent 手上取走控制（`claim.take`），二段式確認；Stop 無論如何都有效。
+- **U3（已定 2026-11-28）**：force release 只能從 GUI 做（勾「手在板上」＋二段確認），`host.client` 沒有 `--force`，送了也被拒（`force_human_only`）；簽核同樣只由使用者本人。
 - **U7**：版面。P1.7 的 `PLANS` 結構假設選項 B（工作區）。
 - **U12**：agent 可否在你不在場時自行驅動**實機**？預設：每個 session 只有你在聊天中同意才行；由 P1.11 `agentArm`（13 §A5）在系統內強制：只能由你在 GUI 武裝。
 - **U13**：felix 上現在板有沒有裝？它決定切換時的 `--rig`。證據（boardrun、camd plate 模式）說有。

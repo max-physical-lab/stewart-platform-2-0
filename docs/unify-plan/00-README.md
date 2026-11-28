@@ -218,3 +218,11 @@
 - `e197d335`：`host/legs/recover.py`，新增 legs 的 `recover` 動詞（supply 斷電後的 fault 自救階梯：reboot 無角度的腿 → release；驅動持扭矩時拒絕）。**P1 把 legs daemon 收進 host.server 時，`recover` 要成為 12 目錄的一列**（`power.recover`，lease＋off 前置、kinds real／emu、按鈕與 CLI 同列），不得留在 `lg` 專屬。
 - `f0dc8ad8`：`host/linkwatch.py`＋HEALTH 帶 reset cause／uptime，fault 時凍結現場（health 時序、`g474_boot`、`fault_snapshot`、raw segment 以 hard link 釘住）。**屬 P4 錄製／診斷層**：P4.3 的 tape 與 13 的 `fw log` 觀察動詞要讀它，不另做第二份 fault 記錄。
 - 兩者都在 link／legs 層，與本計劃各步不衝突；P1.0 動工時先 `git log 3ba6e417..origin/main` 重核一次所有 `路徑:行` 引用。
+
+## 12. 已定的使用者決定（決定紀錄，依日期）
+
+| 日期 | ID | 決定 | 落點 |
+|---|---|---|---|
+| 2026-11-28 | U1 | P0 與 P1.1–P1.9 在 sim／emu 全做完、emu 驗收綠燈後，agent 通知使用者約 1–2 小時時段做 P1.10；之前 felix 真機與 pid 18708 一律不動 | 10 §11、H1 |
+| 2026-11-28 | U2 | GUI 可立即搶走正在續租的 agent 租約，兩段確認；只收 `role: "gui"`；Stop 不受影響 | 04 P1.3b（hw-console `Lease.hand` 必做）、12 `claim.take` |
+| 2026-11-28 | U3 | force release 與校準簽核都只由使用者本人：force 只從 GUI（勾「手在板上」＋兩段確認），agent 送回 `force_human_only`、CLI 無 `--force`；簽核只走 GUI，P0 的 `calcli signoff` 以互動式 TTY＋手打 rev 為閘 | 04 §7、12 `gui_only` 欄、03 §12、10 §11 |

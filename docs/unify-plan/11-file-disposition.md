@@ -543,7 +543,7 @@
 | U9 | 是否刪除 felix 原始檔（歸檔並驗 sha 之後） | 先歸檔；要你說 yes 才刪 |
 | U10 | `com.butler.stewart`（1.0）與其 150 MB log | 不碰 |
 | U13 | 現場平台是否已裝（決定 `--rig`） | 證據顯示已裝 |
-| U2/U3/U12 | GUI 是否可奪取租約、force release 僅限人、agent 無人在場是否可駕駛實機 | 依 `04` §9 的預設 |
+| U2/U3/U12 | GUI 是否可奪取租約、force release 僅限人、agent 無人在場是否可駕駛實機 | U2＝可（兩段確認）、U3＝僅人（含簽核），2026-11-28 已定；U12 依 `04` §9 的預設 |
 | U6 | camd 的 TCC：app bundle 或 Terminal 登入項目 | 先試 bundle，失敗退回 Terminal |
 
 ---

@@ -395,7 +395,7 @@ flowchart LR
 - **決策**：`host/powerrules.py` 是純函式，不做 I/O，輸入是 `(action, view, ctx)`：`view` 是 state、drives、qok、pose 是否已知、讀數新舊、tilt、runner 是否失敗；`ctx` 是 kind、rig、force、leg、actor。它回傳穩定的 `code`：`pose_unknown`、`qok_bad`、`reads_stale`、`tilted`、`host_dead`、`state_not_allowed`、`needs_force_confirm`、`not_on_kind`，等等。
   - `Session.power`、sim `commands.py` 的 power 分支、crankrig 都呼叫它。
   - frame 帶 `power_can`（每個動作的 verdict）；頁面依它畫按鈕和提示。
-  - `force`：只接受人類頁面送來的，而且要先拿到 `needs_force_confirm` 的確認 token（10 秒內）。`host.client` 送 `--force` 必須同時帶 `--hand-on-plate`，並寫進事件 log。這條規則本身需要使用者確認（§10 U3）。
+  - `force`：只接受人類頁面送來的，而且要先拿到 `needs_force_confirm` 的確認 token（10 秒內）。`host.client`（`agent` 角色）送 `force` 一律拒絕（`force_human_only`），CLI 不提供 `--force`（U3 已定 2026-11-28：僅人類）。
   - `release_retry` 的預設改成 `force=False`；`bench/recover.py:37` 和 `hang_hunt.py:41,80` 明確傳 `force=True` 並印出警告。
   - 補上 runner 已死時拒絕 enable。
 - **替代方案**：
@@ -583,8 +583,8 @@ flowchart TD
 | # | 決定 | 為什麼只能由使用者決定 | 本章的預設或建議 |
 |---|---|---|---|
 | U1 | **切換擁有者的時間窗**（停掉 felix pid 18708 的 legs daemon，換成 `com.stewart2.real`） | 機器在實體上的狀態要有人看著；agent 不碰實機 | 驅動器關閉，人在機器旁；回滾路徑見 P1.10 |
-| U2 | **人和 agent 搶控制權時誰優先**：GUI 能不能立刻搶走 agent 的租約（不等 5 秒） | 產品手感和安全取捨 | 預設：不能立刻搶，Stop 永遠人人可用；GUI 分頁隱藏時停止續約 |
-| U3 | **強制釋放（`force` release）** 能不能讓 agent 使用 | 釋放之後平台會掉到限位上（`realsession.py:14-15`），是「手要放在平台上」的動作 | 預設：只有人類頁面能用，而且要兩段確認；`host.client` 必須帶 `--hand-on-plate` 並記錄 |
+| U2 | **人和 agent 搶控制權時誰優先**：GUI 能不能立刻搶走 agent 的租約（不等 5 秒） | 產品手感和安全取捨 | **已定（2026-11-28）：能，兩段確認**（P1.3b `Lease.hand`）；Stop 永遠人人可用；GUI 分頁隱藏時停止續約 |
+| U3 | **強制釋放（`force` release）** 能不能讓 agent 使用 | 釋放之後平台會掉到限位上（`realsession.py:14-15`），是「手要放在平台上」的動作 | **已定（2026-11-28）：只有人類頁面能用**（勾「手在板上」＋兩段確認）；`host.client` 送 force 一律拒絕；簽核同樣僅限使用者本人 |
 | U4 | **從 Shapr3D 重匯 108.6 mm 曲柄的 STEP**（鐵律 7：STEP 只能由使用者匯） | STEP 只能由使用者產生 | 在那之前 `cad/hardware.json:2` 是曲柄長度的唯一真相；文件改成 108.6 |
 | U5 | **腿的對應、方向和 sign 的實體量測**：felix 的檔案寫著「sign NOT measured」 | 實體量測（CLAUDE.md「待使用者決定」的既有項目） | P0.4 的 sign-off 閘會要求這一步完成 |
 | U6 | **相機的 TCC 授權**：在 felix 點一次允許；選 app bundle 或 Terminal 登入項目 | 權限提示不是 agent 能核准的 | 先試 app bundle，失敗就退回登入項目 |

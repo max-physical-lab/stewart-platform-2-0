@@ -20,6 +20,7 @@
 | widget | playground 控制項的 `data-verb` 值必須等於 `type.action`；本欄是元素 id（00-R7） | `tests/control_verbs.test.mjs` |
 | CLI | `uv run python -m host.client [--hub H] <這一欄>`；`無` 必須附 `cli_why` | `host/client/cli.py` 自動產生（00-R5） |
 | agentArm | kind=real 時，非 GUI 連線送此動詞是否需要 `agentArm`（00-R16）。`—`＝不需要 | `host/agentarm.py` |
+| `gui_only` | 整列或某個參數只收 `role: "gui"`（同源 `Origin`，與 agentArm 同一個判定，13 §A5）的連線；其他連線送來回 `<code>_gui_only`／`force_human_only`，CLI 產生器跳過。所有 kind 都適用（sim／emu 也擋，讓 agent 在 emu 上練的序列與 real 一致）。目前只有三處：`claim.take`（U2）、`power.release` 的 `force`／`hand_on_plate`、`calrun.signoff`（U3），使用者 2026-11-28 定 | `verbs.allowed()`；`test_verbs_parity` 斷言 CLI 無對應旗標 |
 | 擁有步驟 | 建立該列的 commit | — |
 
 `free` 與 `lease` 是 (type, action) 級；`drives`／`coalesced` 是 type 級。這就是為什麼校準要拆成兩個 type（§3.5）。
@@ -47,7 +48,7 @@
 | type.action | kinds | rigs | lease | type 旗標 | key 旗標 | args | widget | CLI | agentArm | 擁有步驟 |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `claim` | all | both | lease | — | paused_ok | `who?:str≤40` | `lease.chip` | `claim [--who S]`（租約指令前 client 也自動送） | 需要 | P1.3 |
-| `claim.take` | all | both | free | — | — | `who?:str` | `lease.take`（二段） | `claim --take` | 需要 | P1.3（僅 U2＝是才存在） |
+| `claim.take` | all | both | free | — | — | `who?:str` | `lease.take`（二段） | 無（`gui_only`；U2 已定：只給人類） | — | P1.3b（U2＝是，已定 2026-11-28） |
 | `agent.arm` | emu、real（emu 只在 `agent_arm=True` 的測試 hub 生效，13 §A5） | both | free（只收 GUI 角色，00-R16） | — | — | `minutes:int 1..30` | `agent.arm`（二段＋倒數） | 無（`cli_why`: 只能由人在 GUI 武裝） | — | P1.11 |
 | `agent.disarm` | emu、real | both | free | — | — | — | `agent.disarm` | `agent disarm` | — | P1.11 |
 | `readiness.get` | all | both | free | — | paused_ok | `mode?:enum(modereg.MODES)` | （預飛卡開啟時自動） | `readiness [MODE]` | — | P1.4 |
@@ -61,7 +62,7 @@
 | type.action | kinds | rigs | lease | key 旗標 | args | widget | CLI | agentArm | 擁有步驟 |
 |---|---|---|---|---|---|---|---|---|---|
 | `power.enable` | all | both | lease | — | — | `power.enable` | `power enable` | 需要 | P1.1/P1.2 |
-| `power.release` | all | both | lease | urgent、paused_ok | `force?:bool`、`hand_on_plate?:bool` | `power.release`（二段） | `power release [--force --hand-on-plate]`（`--force` 是否給 agent：U3） | 需要 | P1.1 |
+| `power.release` | all | both | lease | urgent、paused_ok | `force?:bool`、`hand_on_plate?:bool` | `power.release`（二段） | `power release`（`force`／`hand_on_plate` 標 `gui_only`，CLI 不產生；U3 已定 2026-11-28） | 需要 | P1.1 |
 | `power.stop` | all | both | **free** | urgent、paused_ok | — | `bar.estop`、`power.stop` | `power stop`（永不先 claim） | **永遠免** | P1.1 |
 | `power.clear` | all | both | lease | — | — | `power.clear` | `power clear` | 需要 | P1.1 |
 | `power.reboot` | emu、real | both | lease | — | `leg:leg` | `power.reboot` | `power reboot LEG` | 需要 | P1.1 |
@@ -123,7 +124,7 @@
 | `calrun.zero.apply` | both | off／stopped | `source:enum(manual\|board\|skip)`、`legs:legs`、`truth_deg?:deg6`、`expect_rev:int`、`keep_fraction?:bool` | `cal-zero-apply-<source>`（二段） | `cal zero --source S --legs L [--truth a,b,c,d,e,f] --rev N` | 需要 | **P1.7 建立，只收 `source:"manual"`**；P3.5 加 `board`、`skip` |
 | `calrun.trim` | crank-level | on／stopped | `leg:leg`（pos）、`deg:num`（pos，\|deg\|≤2） | `cal-trim-<leg>±` | `cal trim LEG DEG` | 需要 | P1.7 |
 | `calrun.current` | both | off | `ma:ma6`（100..3000） | `cal-current` | `cal current MA[,MA×5]` | 需要 | P1.7 |
-| `calrun.signoff` | both | 任何 | `expect_rev:int`、`statement:str`、`basis:str` | `cal-signoff` | 無（`cli_why`: U3 建議簽核只由使用者本人；U3 改答才加 `cal signoff --rev N --statement S --basis B`） | — | P3.5a（函式 `calsign.signoff`，10-C14） |
+| `calrun.signoff` | both | 任何 | `expect_rev:int`、`statement:str`、`basis:str` | `cal-signoff` | 無（`cli_why`: U3 已定 2026-11-28，簽核只由使用者本人；`gui_only`） | — | P3.5a（函式 `calsign.signoff`，10-C14） |
 | `calrun.restore` | both | off | `rev:int`（pos）、`expect_rev:int` | `cal-restore` | `cal restore REV --rev N` | 需要 | P3.5a |
 | `calrun.restamp` | both | off | `expect_rev:int` | `cal-restamp`（二段） | `cal restamp --rev N` | 需要 | P3.5a（函式 `calcli` 的 `restamp`，03 §7.7、P0.6） |
 | `calrun.trim.discard` | both | off | `expect_rev:int` | `cal-trim-discard`（二段） | `cal trim-discard --rev N` | 需要 | P3.5a（函式 `calcli` 的 `trim-discard`，03 §7.7） |

@@ -375,13 +375,13 @@ Lane D 與 F 不在關鍵路徑上，應在 M3 之前就把純邏輯與 emu 部�
 
 | ID | 決定 | 選項 | 建議 | 卡住 |
 |---|---|---|---|---|
-| U1 | 切換的時間窗，你在場 | 自選時段 | 挑一個你有 1 到 2 小時、可以守在電源旁的時段；V9 的 assets lane 結束之後 | P1.10 |
+| U1 | 切換的時間窗，你在場 | 自選時段 | **已定（2026-11-28）**：P0 與 P1.1–P1.9 在 sim／emu 做完、emu 驗收綠燈後，agent 通知你約 1–2 小時時段；在那之前 felix 真機不動 | P1.10 |
 | U13 | 切換當下 felix 上是否已裝平板（rig） | A 平板已裝（`--rig platform`）／B 腿分開（`--rig crank-level`）／C 不確定，現場看 | C，現場確認；證據目前分歧（C1），所以步驟 2 由你當場回答 | P1.10、P2.9、H-S1 |
 | U4 | 從 Shapr3D 重匯 108.6 mm 曲柄的 STEP（鐵律 7：STEP 只能由你重匯） | 現在重匯／延後 | 延後也可以；在那之前以 `cad/hardware.json:2` 為準，P0.6 會拒絕不合的校準 | 平台 rig、P5 |
 | U5 | 實體量測腿的對應、方向、sign（felix 校準檔寫著 sign NOT measured） | 現在量／延後；延後則停在 legacy 簽核 | 在 S3 之前量完；之前以 `legacy_signed` 警告運作 | H-P0 簽核、S3 起 |
 | U12 | agent 能否在你不在場時操作真機 | 不可以（每個 session 聊天同意）／可以（限定動作） | **不可以**，維持標準規則 2；`power stop` 例外。**系統內強制**：P1.11 `agentArm`（13 §A5）——只能由你在 GUI 武裝（≤ 30 min），未武裝時 agent 的租約動詞被拒（`agent_not_armed`） | H5 |
-| U2 | GUI 能否不等 5 s 租約過期，立刻搶走 renewing 的 agent | 能（兩段確認）／不能 | 能，兩段確認；需 hw-console 先加 `Lease.hand` | P1.3 |
-| U3 / U-P3-2 | 誰能強制 release、誰能簽核 | force：僅人類 GUI／agent 也可帶 `--hand-on-plate`；簽核：僅你本人／agent 代簽 | force 僅人類 GUI；簽核僅你本人 | P1.6、P3.5 |
+| U2 | GUI 能否不等 5 s 租約過期，立刻搶走 renewing 的 agent | 能（兩段確認）／不能 | **已定（2026-11-28）：能，兩段確認**；hw-console 先加 `Lease.hand`；只收 `role: "gui"` | P1.3 |
+| U3 / U-P3-2 | 誰能強制 release、誰能簽核 | force：僅人類 GUI／agent 也可帶 `--hand-on-plate`；簽核：僅你本人／agent 代簽 | **已定（2026-11-28）：force 僅人類 GUI；簽核僅你本人**（agent 送被拒；P0 `calcli signoff` 要互動式 TTY 並手打 rev 確認，P3.5 後只留 GUI） | P1.6、P3.5 |
 | U7 / U-P3-1 / U11 | 版面：工作區切換；Calibrate 當 runbook 導軌；影子顯示為疊合 ghost 加數字 | 每項 A 停靠／B 工作區／C 並排 | B、A、A；實作前先給你 2 到 3 張草圖挑（這類「認得出但講不出」的偏好，不替你賭單一版本） | P1.6、P2.5、P3.8 |
 | U6 | camd 的相機 TCC：app bundle 或 Terminal 登入項目 | bundle／Terminal | 先試 bundle，失敗退 Terminal；需你透過 Screen Sharing 點一次授權 | P3.10 |
 | U-P3-3 | 重新錄 lens 並重建離開 twin 的基準 | 現在做／延後 | 做（目前基準站在 twin 上，R20） | P3.10 以後 |

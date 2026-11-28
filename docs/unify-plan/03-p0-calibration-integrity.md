@@ -665,7 +665,7 @@ F1–F19 逐條複查結果見 5.1，沒有發現與碼矛盾之處；唯一的�
 - bring-up `--real` 不做 staging 檔：sign-off 就是晉升。
 - 拆 `calhist.py`：避免 `calstore.py` 貼近 300 行上限。
 - tick 執行緒鎖逾時 0.05 s：不為了寫檔讓控制迴圈沉默超過 G474 的 250 ms。
-- 仍待使用者決定（P0 沒有新增）：**U5** sign 的實體量測（非舊式 sign-off 的前提）；**U3** 誰能執行 sign-off（建議只准人類）；**U9** 匯入後刪 felix 原檔。
+- 仍待使用者決定（P0 沒有新增）：**U5** sign 的實體量測（非舊式 sign-off 的前提）；**U3** 已定（2026-11-28）：sign-off 只由使用者本人——P0 的 `calcli signoff` 要求 `sys.stdin.isatty()` 且手打要簽的 rev（agent 的工具沒有 TTY，拒絕 `signoff_needs_tty`），P3.5 起只留 GUI；**U9** 匯入後刪 felix 原檔。
 
 ---
 
@@ -718,4 +718,4 @@ F1–F19 逐條複查結果見 5.1，沒有發現與碼矛盾之處；唯一的�
 | **H4** | — | rollback／reconcile **不在實機上做故障注入**；只有 emu 證據 | — | — |
 | **H5** | U5（sign 實測）之後 | 使用者親自：`calcli signoff --by <你> --basis operator`（或在 bring-up 的 legmap 加 `--confirm` 後用 `--basis legmap-step`） | code 變 `signed` | 維持 `legacy_signed`，機器照舊能開 |
 
-另外三個仍待使用者決定的事：**U5**（實體量測 sign；felix 檔寫著「sign NOT measured (+1 assumed)」，F15）、**U3**（誰能執行 sign-off）、**U9**（歸檔冷藏碟後才能刪 felix 的原快照）。
+另外三個仍待使用者決定的事：**U5**（實體量測 sign；felix 檔寫著「sign NOT measured (+1 assumed)」，F15）、**U3**（已定：只由使用者本人，P0 以互動式 TTY 閘）、**U9**（歸檔冷藏碟後才能刪 felix 的原快照）。
