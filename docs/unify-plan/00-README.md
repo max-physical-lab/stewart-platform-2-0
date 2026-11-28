@@ -239,14 +239,14 @@
 | 里程碑 | 狀態 |
 |---|---|
 | M0 | ✓ 10-X1、P4.1a、P4.7、P1.0、P2.1；◐ P4.3a、P5.0、P5.1、P5.6a、P5.3a/b（`claude/busy-fermat-62f02b`，等 simhash 證據 ⇐ assets） |
-| M1 | ◐ P0.1、P0.2、P0.4、P0.5、P0.6（`worktree-unify-u1-u3`，P0.6＝50f5c9dc，步驟閘依 X14）、P0.3、P0.7 ✓；04:4x P0 branch rebase 到 origin/main（4 處衝突：test_real_no_sim_imports 模組聯集、bringup.md／hostcalib 取 main 的 13 §A3 `can` 加 P0.4 sign-off、linksup 兩條件並存；lint／closure 綠，339d3ba7，純測試 168/168）；**P0.8 ✓ 2a79f13d**（`host/lastpose.py` Keeper：housekeeping 寫入看連續樣本、停機補寫、開機 seed 在 await_ready 後；emu 加 `fault <leg> turn <k>`／`restart` 注入；77 passed --noconftest）。偏差：last_pose 不在 CalStore 內，rezero commit 後才 seed，中間崩潰＝frame 不符→fail closed（安全方向，接受）。**P0 程式碼完成**；⏸ 整體寬閘＋ff main ⇐ j6；最終 P0 寬閘 ⏸ j6 assets；P0.8 純邏輯與韌體 ✓，接線 ⏸ P0 |
-| M2 Lane A | P1.7 ✓ 分支 `p1-7-realsplit` b32ee4ea（疊在 P0；realrig／realstops／realdrive 拆分＋crankmap 改名；felix 15 pass／30 fail／8 err 據報全為 X2，待逐條核）；… P1.8 其餘→P1.9b；P0 進 main 後才合；✓ P1.1a、P1.2、P1.3/3b、P1.4a、P1.5、P1.5b、P1.6、P1.8a、P1.9、P1.11、P1.12、P1.13a、ident 測試（7d205d00）；⏸ P1.7、P1.8 其餘、P1.9b（⇐ P0） |
+| M1 | ◐ P0.1、P0.2、P0.4、P0.5、P0.6（`worktree-unify-u1-u3`，P0.6＝50f5c9dc，步驟閘依 X14）、P0.3、P0.7 ✓；04:4x P0 branch rebase 到 origin/main（4 處衝突：test_real_no_sim_imports 模組聯集、bringup.md／hostcalib 取 main 的 13 §A3 `can` 加 P0.4 sign-off、linksup 兩條件並存；lint／closure 綠，339d3ba7，純測試 168/168）；**P0.8 ✓ 2a79f13d**（`host/lastpose.py` Keeper：housekeeping 寫入看連續樣本、停機補寫、開機 seed 在 await_ready 後；emu 加 `fault <leg> turn <k>`／`restart` 注入；77 passed --noconftest）。偏差：last_pose 不在 CalStore 內，rezero commit 後才 seed，中間崩潰＝frame 不符→fail closed（安全方向，接受）。**P0 程式碼完成**（＋9869dc4a test_single_source KNOWN：TURN、calibration_sha 已單一來源，Lane D 發現）；⏸ 整體寬閘＋ff main ⇐ j6；最終 P0 寬閘 ⏸ j6 assets；P0.8 純邏輯與韌體 ✓，接線 ⏸ P0 |
+| M2 Lane A | P1.7 ✓ 分支 `p1-7-realsplit` b32ee4ea（疊在 P0；realrig／realstops／realdrive 拆分＋crankmap 改名；felix 15 pass／30 fail／8 err 據報全為 X2，待逐條核）；P1.8 realrecord 瘦身 5c500666；P1.7 稽核 30 fail／8 err 全 X2、無回歸。決定（07:3x）：hostframe 的 mujoco 鏈在 closure 內→real 路徑延後 import、SD 項；fw.log 在 sim HAL 照實機實作 console history（模擬即實機）；順序 a→c→P1.7 part 2 crankrig→P1.8 刪除→P1.4b→P1.13 其餘→P1.9b；P0 進 main 後才合；✓ P1.1a、P1.2、P1.3/3b、P1.4a、P1.5、P1.5b、P1.6、P1.8a、P1.9、P1.11、P1.12、P1.13a、ident 測試（7d205d00）；⏸ P1.7、P1.8 其餘、P1.9b（⇐ P0） |
 | M2 Lane C | ◐ P4.1b、P4.1c、P4.2a、P4.2b、P4.2e、X2 閘檢查已合併（`53814b0e`，11-29 03:1x）；P4.2c／P4.2d sim 部署 ⏸ j6 assets（X2 檢查在 assets 落地前讓 test:changed 失敗，屬預期） |
 | M4 Lane D | ✓ P2.2a、P2.3、P2.4a、P2.4b；⏸ P2.4c（⇐ P1.7） |
 | 韌體 | ✓ 轉圈連續性（wire rev 2）、R38（553d73ba、78b99503）；燒錄 ⏸ P1.10 |
 | stamp day A | ✗ j5 在 12/13 `balance.contacts` 失敗：13 處全是網格相觸（d＝0）、無一在認證姿態，**非真干涉**，是模型假象（平板碰撞體缺 PAD、clamp 凸包 2.6× 胖）→ 07c20740 修；… j6 重跑（簽章比對不等：差在 `collision.npz` 的 mesh_key＝輸出位元組 SHA-256，felix 與 box 的建置只差浮點末位就改了 key；未證相等 → j6 全跑，約 200 分）；完成後一個雲端批次清掉所有 DEFERRED-ASSETS 測試與 simhash A/B |
-| Lane R（由 Lane D session 兼任） | … P4.3b→P4.3d，疊在 p1-7-realsplit；之後 Lane D 回 P2.4c |
-| Lane E（由 turn-continuity session 兼任） | … P3.1→P3.3，疊在 p1-7-realsplit；P3.4 起 ⇐ P1.10 |
+| Lane R（由 Lane D session 兼任） | P4.3b ✓ c1a761ba（felix 58/58）；… P4.3d，疊在 p1-7-realsplit；之後 Lane D 回 P2.4c |
+| Lane E（由 turn-continuity session 兼任） | P3.1 ✓ 41f3cb64；… P3.2a→P3.3，疊在 p1-7-realsplit；P3.4 起 ⇐ P1.10 |
 | M3、Lane F、M5、M6 | 未開始（⇐ P0 進 main、P1.10） |
 
 **偏離與根因**（只記改變計劃認知的；修法寫「徹底」那一層）
