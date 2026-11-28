@@ -30,6 +30,7 @@
 #   npm run test:changed -- HEAD web/assets/rig.json --depth 2
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit
+. tools/plat.sh  # (it also normalizes the opt-in switches: SP2_CLOUD=0 is off)
 remote=0
 auto=1
 for a in "$@"; do shift; case $a in --remote) remote=1 ;; --local) auto=0; SP2_LOCAL=1; export SP2_LOCAL ;; *) set -- "$@" "$a" ;; esac; done

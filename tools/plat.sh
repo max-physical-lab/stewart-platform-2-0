@@ -134,3 +134,12 @@ plat_size() {
 plat_sha256() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi
 }
+
+# Opt-in switches are ON only for a value other than empty, 0, false, no or off. Every tool tests them with `[ -n "${SP2_X:-}" ]`,
+# so SP2_CLOUD=0 used to mean ON (2026-11-29: a gate set SP2_CLOUD=0 and went to the cloud box). Normalized once here, for every
+# script that sources this file and for its children.
+for _plat_f in SP2_CLOUD SP2_LOCAL SP2_HEAVY_HERE SP2_OSCAR_UNCAPPED SP2_NO_STAGES SP2_ON_BOX SP2_LANE_CPU; do
+  eval "_plat_v=\${$_plat_f:-}"
+  case $_plat_v in 0|false|False|FALSE|no|No|NO|off|Off|OFF) unset "$_plat_f" ;; esac
+done
+unset _plat_f _plat_v
