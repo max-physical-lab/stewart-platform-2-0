@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from hwc.serve.inbox import refusal
 
-from . import agentarm, calverbs, leasing, modegate, realmove, realrecord, realscripts, verbs, wire
+from . import agentarm, calverbs, leasing, modegate, realmachine, realmove, realrecord, realscripts, verbs, wire
 from .crankrig import verbs as crankverbs
 from .policy import KINDS, REAL_POLICY
 
@@ -112,10 +112,22 @@ def run(live, page, msg: dict) -> None:
         realscripts.stop(live)
     elif kind == "legs":
         legs(live, msg)
+    elif kind == "fw":
+        fw_log(live, page, msg)
     elif kind == "calrun":
         calrun(live, msg)
     else:
         raise ValueError(f"{kind}: not on the real machine yet")
+
+
+def fw_log(live, page, msg: dict) -> None:
+    """fw.log: the console text of the G474, read with the reader held and the drives off (RealMachine.diag). Refused with its code
+    (streaming, no_link, busy) as a ValueError, which the page gets as a refusal."""
+    try:
+        got = live.session.machine.diag(float(msg.get("wait", 1.0)))
+    except realmachine.DiagRefused as e:
+        raise ValueError(str(e)) from e
+    live._out({"type": "fw", "to": page, **got})
 
 
 def legs(live, msg: dict) -> None:

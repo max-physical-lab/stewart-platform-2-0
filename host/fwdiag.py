@@ -5,6 +5,7 @@
            P tick n= avg= max= rx n= avg= max= usb n= max= (cycles) cpu: a of b ON samples …, main loop starved …: n times, longest m ms, iwdg pr= rlr=
            L <leg> skips= slips= … (one per leg, six)
            <the console's last lines, as the core said them>
+           LOG end
 
 `parse_log(text)` -> {"reset", "boot", "boot2", "tick", "rx", "usb", "cpu", "starve", "iwdg", "legs", "history"}. The numbers are ints (the
 C's %lu/%ld), the per-leg fields are the raw text of each `key=value` (their lists stay strings). Fields the emulator does not model read 0.
@@ -22,7 +23,8 @@ _L = re.compile(r"^L (\d+) (.*)$")
 
 
 def parse_log(text: str) -> dict:
-    """LOG!'s text -> its fields (see the module doc). ValueError when the N or P line is not there (not a LOG! answer)."""
+    """LOG!'s text -> its fields (see the module doc); `complete`: the terminator "LOG end" is there (a read that got it all).
+    ValueError when the N or P line is not there (not a LOG! answer)."""
     lines = text.split("\n")
     out: dict = {"legs": [], "history": ""}
     n_line = next((ln for ln in lines if ln.startswith("N ")), None)
@@ -55,5 +57,9 @@ def parse_log(text: str) -> dict:
             break
         fields = dict(tok.split("=", 1) for tok in lg.group(2).split() if "=" in tok)
         out["legs"].append({"leg": int(lg.group(1)), **fields})
-    out["history"] = "\n".join(body)
+    hist = "\n".join(body)
+    out["complete"] = hist.endswith("LOG end\n") or hist == "LOG end"  # the terminator fw_diag.c writes last
+    if out["complete"]:
+        hist = hist[: len(hist) - len("LOG end") - (1 if hist.endswith("\n") else 0)]
+    out["history"] = hist
     return out

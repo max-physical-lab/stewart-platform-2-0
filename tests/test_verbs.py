@@ -26,7 +26,7 @@ DELIBERATE = {
     ("drives", "real"): (set(), {"stream", "record"}),  # no stream on real; {type: record} is gone (00-R3: script's record)
     ("coalesced", "real"): (set(), {"stream", "ranges"}),  # sim-only types
     ("with_action", "sim"): ({"claim", "readiness"}, set()),  # claim.take, readiness.get
-    ("with_action", "real"): ({"claim", "readiness", "agent", "legs", "calrun"}, {"sim"}),  # legs, calrun: the crank-level rows (P1.7)
+    ("with_action", "real"): ({"claim", "readiness", "agent", "legs", "calrun", "fw"}, {"sim"}),  # legs, calrun: the crank-level rows (P1.7); fw: the console (P1.9b)
 }
 
 
@@ -41,7 +41,7 @@ def test_derived_policy_equals_previous_except_listed():
             assert _diff(field, kind, old) == DELIBERATE.get((field, kind), (set(), set())), (field, kind)
     assert verbs.policy_for("emu") == verbs.policy_for("real")
     assert verbs.taken("sim") - OLD_TAKEN == {("claim", None), READY} and OLD_TAKEN <= verbs.taken("sim")  # claim: D18 (no simulated time)
-    assert verbs.message_types() == OLD_KINDS - {"record"} | {"readiness", "agent", "legs", "calrun"}
+    assert verbs.message_types() == OLD_KINDS - {"record"} | {"readiness", "agent", "legs", "calrun", "fw"}
 
 
 def test_rows_unique_and_type_level_flags_are_uniform():

@@ -46,7 +46,7 @@ typedef struct {
 /* feed one byte: true on the byte that completes the word (the matcher starts over) */
 int fw_word_feed(fw_word *w, uint8_t c);
 
-/* LOG!: the text into out (cap bytes), the N, M, P and per-leg L lines, then the console history. Returns the length, as the board writes
+/* LOG!: the text into out (cap bytes), the N, M, P and per-leg L lines, then the console history, then "LOG end\n". Returns the length, as the board writes
  * it in 128-byte chunks. legs: the core's fw_leg array of nlegs (FW_N) legs. */
 size_t fw_diag_log(const fw_diag *d, const fw_leg *legs, int nlegs, char *out, size_t cap);
 

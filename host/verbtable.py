@@ -82,6 +82,8 @@ VERBS: tuple[Verb, ...] = (
          agent_arm=True, summary="move legs to a theta (min-jerk, at most peak deg/s)", owner="P1.7"),
     Verb("legs", "recover", kinds=MACHINE, rigs=frozenset({CRANK}), cli="legs recover", agent_arm=True,
          summary="the way out of a fault that needs no one at the machine (host/crankrig/recover.py)", owner="P1.7"),
+    Verb("fw", "log", kinds=MACHINE, rigs=BOTH, args=args("wait?:num"), cli="fw log [--wait S]", agent_arm=True,
+         summary="the G474's console (LOG!: its last lines and counters), read with the drives off (13 §A4)", owner="P1.9b"),
     Verb("calrun", "trim", kinds=MACHINE, rigs=frozenset({CRANK}), args=args("leg:leg@ deg:num@"), cli="cal trim LEG DEG", agent_arm=True,
          summary="move one leg's zero by DEG (|deg| <= 2) while it is on", owner="P1.7"),
     Verb("calrun", "current", kinds=MACHINE, rigs=BOTH, args=args("ma:ma6@"), cli="cal current MA", agent_arm=True,
