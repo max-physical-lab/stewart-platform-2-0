@@ -144,7 +144,7 @@ def make(run: Run, trim, name: str, label: str, meta: dict, out: str, sent: list
                       cfg=meta.get("cfg"), name=name, label=label, script=meta.get("script"), params=meta.get("params"),
                       ended=meta.get("ended"))
     write_run(tpath, hdr, run, trim=trim, loop=meta.get("loop"), ended=meta.get("ended"), sent=sent)
-    tape_meta = {"file": tpath.name, "sha256": hashlib.sha256(tpath.read_bytes()).hexdigest()}
+    tape_meta = {"file": tpath.name, "sha256": hashlib.sha256(tpath.read_bytes()).hexdigest(), "schema": tape.SCHEMA}
     doc = document(rig, run, trim, name, label, {**meta, "tape": tape_meta}, sent)
     path = hwcrun.write(out_dir / f"{name}.json", doc, robotjson.robot_of(rig))
     hwcrun.write_index(out_dir)
