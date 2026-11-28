@@ -89,8 +89,9 @@ static void boot_step(fw_t *f, int i) {
 }
 
 /* POWER reboot of leg i (fw_power.c checked it is disabled and has no crank angle): its boot from the 0x3A, only its drive is
- * asked, nothing else is touched. Like a power-up it takes the leg to be on its landing (the origin is the residue plus the
- * CONFIG's turns). A request already out for it is waited out by the leg's read slot (fw_boot_retry). */
+ * asked, nothing else is touched. The origin is the residue plus the whole turn nearest the leg's q_ref (the angle it had before
+ * its drive went silent, or a CONFIG's), else the CONFIG's turns (fw_turn.c). A request already out for it is waited out by the leg's
+ * read slot (fw_boot_retry). */
 void fw_boot_restart(fw_t *f, int i) {
     fw_leg *l = &f->leg[i];
     unsigned bit = 1u << i;
@@ -103,18 +104,6 @@ void fw_boot_restart(fw_t *f, int i) {
     l->rewrites = l->misses = 0;
     l->drive = DV_OFF;
     boot_step(f, i);
-}
-
-/* The drives of `mask` may have restarted (they were silent): each one's 0x31 begins again at 0 where its shaft is, but the core's q is that 0x31 plus
- * the c of the last 0x92, so a read after it is the pose of that 0x92, not the crank (bench 2026-11-28). Their angles are taken away (qok 0: no Enable,
- * TARGET or confirmed-less Release) and the last q kept as the reference of the origin that takes them again (POWER reboot). */
-void fw_q_forget(fw_t *f, unsigned mask) {
-    for (int i = 0; i < FW_N; i++) {
-        unsigned bit = 1u << i;
-        if (!(mask & bit) || !(f->qok_mask & bit)) continue;
-        f->leg[i].q_ref = f->leg[i].q;
-        f->qok_mask &= ~bit;
-    }
 }
 
 void fw_boot_start(fw_t *f) {
@@ -166,15 +155,18 @@ static void origin(fw_t *f, int i, double a, double t) {
     double N = f->cfg.ratio, sg = f->cfg.sign[i];
     l->t_read = t;
     if (f->use_turns) { /* the crank is its residue in [0, 22.5 deg) plus a whole number of turns: the one nearest where it was when its drive went silent, else the host's (calibration.json) */
-        double turn = FW_TWO_PI / N, res = pymod(sg * (a - f->abs_zero[i]), FW_TWO_PI) / N;
-        l->q = isfinite(l->q_ref) ? res + turn * nearbyint((l->q_ref - res) / turn) : res + f->turns[i] * turn;
+        if (!fw_turn_pick(f, i, pymod(sg * (a - f->abs_zero[i]), FW_TWO_PI) / N, &l->q)) { /* ambiguous: its boot ends with no angle (qok 0), no 0x92; the fault says why */
+            l->qd = 0.0;
+            leg_done(f, i);
+            return;
+        }
     } else { /* the sim: the turn from the factory's landing window */
         double m = pymod(a - f->abs_zero[i] + FW_TWO_PI / 2, FW_TWO_PI) - FW_TWO_PI / 2;
         m += FW_TWO_PI * nearbyint((sg * (N * f->land[i]) - m) / FW_TWO_PI);
         l->q = (sg * m) / N; /* the crank then; no motion yet */
+        l->q_ref = NAN;
     }
     l->qd = 0.0;
-    l->q_ref = NAN; /* used */
     fw_zero_here(f, i);
     f->qok_mask |= 1u << i;
     leg_done(f, i);
@@ -226,7 +218,8 @@ void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
     } else if (kind == RQ_ORIGIN && l->diag == 1) { /* (a follow fault's diagnosis, not an origin: nothing is zeroed) the drive's own angle as a crank angle */
         double N = f->cfg.ratio, sg = f->cfg.sign[i];
         double a = (double)(((r->val % FW_ABS_AXIS) + FW_ABS_AXIS) % FW_ABS_AXIS) / (FW_ABS_AXIS / FW_TWO_PI);
-        l->dg_q = (pymod(sg * (a - f->abs_zero[i]), FW_TWO_PI) / N + f->turns[i] * (FW_TWO_PI / N)) * (180.0 / M_PI);
+        double turn = FW_TWO_PI / N; /* the residue in the whole turn q is in (not the CONFIG window: a continuity pick may differ from it) */
+        l->dg_q = (pymod(sg * (a - f->abs_zero[i]), FW_TWO_PI) / N + turn * floor(l->q / turn)) * (180.0 / M_PI);
         l->diag = 2;
     } else if (kind == RQ_ERR) { /* 0x39: the position error, 51200 per turn of the motor */
         int32_t e = (int32_t)((uint32_t)r->body[0] << 24 | (uint32_t)r->body[1] << 16 | (uint32_t)r->body[2] << 8 | r->body[3]);

@@ -20,6 +20,7 @@ int main(void) {
     ut_canbits();
     ut_dcmp();
     ut_continuity();
+    ut_turnpick();
     printf("%d checks, %d failed\n", ut_checks, ut_failures);
     return ut_failures ? 1 : 0;
 }

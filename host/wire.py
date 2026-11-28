@@ -108,6 +108,8 @@ def _encode(msg) -> bytes:
                            *msg.asks, *msg.misses, *msg.skips, *msg.slips, *msg.giveups, *msg.tec, *msg.rec)
         if msg.reset is not None and msg.up_ms is not None:
             body += struct.pack("<BI", msg.reset, msg.up_ms)
+            if msg.turns is not None and msg.turns_crc is not None:
+                body += struct.pack("<6hI", *msg.turns, msg.turns_crc)
         return frame(T_HEALTH, body)
     if isinstance(msg, Target):
         q = np.asarray(msg.q, float)
@@ -207,13 +209,14 @@ def _decode(kind: int, p: bytes):
         return StatusMsg(seq, st, fw, cfg, vals[18], vals[19], vals[20])
     if kind == T_HEALTH:
         base = 2 + 5 * 4 + 5 * 6 * 4 + 4
-        if len(p) not in (base, base + 5): raise WireError("health: wrong length")  # (the layout before reset/up_ms is base: read, with no reset to tell)
+        if len(p) not in (base, base + 5, base + 21): raise WireError("health: wrong length")  # (older layouts: base, then + reset/up_ms; each read with None for what it lacks)
         v = struct.unpack("<H5I30I4B", p[:base])  # seq, the core's five, asks/misses/skips/slips/giveups (six each), tec (2), rec (2)
-        reset, up_ms = struct.unpack("<BI", p[base:]) if len(p) > base else (None, None)
+        reset, up_ms = struct.unpack("<BI", p[base:base + 5]) if len(p) > base else (None, None)
+        tail = struct.unpack("<6hI", p[base + 5:]) if len(p) > base + 5 else None
         if reset is not None and reset >= len(RESETS): raise WireError("health: reset cause out of range")
         f5_deferred, f5_clipped, stray, bad_crc, tx_refused = v[1:6]
         return HealthMsg(v[0], f5_deferred, f5_clipped, stray, bad_crc, tx_refused, v[36:38], v[38:40], v[6:12], v[12:18], v[18:24], v[24:30], v[30:36],
-                         reset, up_ms)
+                         reset, up_ms, None if tail is None else tail[:6], None if tail is None else tail[6])
     if kind == T_REPLY:
         seq, ok = struct.unpack("<HB", p[:3])
         text, end = _read_text(p, 3)

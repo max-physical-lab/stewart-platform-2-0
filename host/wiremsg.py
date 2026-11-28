@@ -102,6 +102,8 @@ class HealthMsg:
     giveups: tuple
     reset: int | None = None  # why the chip came up (RESETS index), latched at boot; None: a frame of the older layout, which has none
     up_ms: int | None = None  # ms since boot (wraps at 49 d); a value below the last frame's is a reboot
+    turns: tuple | None = None  # the whole turns each leg's last origin took (a continuity pick may differ from CONFIG's); None: an older layout
+    turns_crc: int | None = None  # config_crc with those turns: what STATUS.cfg becomes once the host makes them its own (ORIGIN)
 
 
 @dataclass(frozen=True)

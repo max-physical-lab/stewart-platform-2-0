@@ -84,7 +84,7 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
         f->addr[i] = addr[i];
         f->bus_of[i] = (uint8_t)b;
         f->cfg.sign[i] = sign[i];
-        f->turns[i] = turns[i];
+        f->turns[i] = f->picked[i] = turns[i];
         f->current_ma[i] = current[i];
         f->bus[b].legs[n[b]++] = i;
     }
@@ -97,11 +97,25 @@ bool fw_config_ref(fw_t *f, double now, const uint8_t *addr, const int8_t *sign,
     for (int i = 0; i < FW_N; i++)
         if ((ref_mask >> i & 1) && !(isfinite(q_ref[i]) && fabs((double)q_ref[i]) <= lim)) return refuse(f, "q_ref is finite and within +-40 turns");
     if (!fw_config(f, now, addr, sign, turns, current)) return false;
-    for (int i = 0; i < FW_N; i++) { /* a leg that has its angle, or the one it kept when its drive went silent, is the better reference */
+    for (int i = 0; i < FW_N; i++) { /* a leg that has its angle, or the one it kept when its drive went silent, is the better reference; unless that one was
+                                      * ambiguous (fw_turn_pick refused it): then the host's, which it stands behind (its last pose, its vision check) */
         fw_leg *l = &f->leg[i];
-        if ((ref_mask >> i & 1) && !(f->qok_mask >> i & 1) && !isfinite(l->q_ref)) l->q_ref = (double)q_ref[i];
+        if ((ref_mask >> i & 1) && !(f->qok_mask >> i & 1) && (!isfinite(l->q_ref) || l->amb)) {
+            l->q_ref = (double)q_ref[i];
+            l->amb = false;
+        }
     }
     return true;
+}
+
+uint32_t fw_picked_crc(const fw_t *f) {
+    int8_t sign[FW_N];
+    int16_t t[FW_N];
+    for (int i = 0; i < FW_N; i++) {
+        sign[i] = (int8_t)f->cfg.sign[i];
+        t[i] = (int16_t)f->picked[i];
+    }
+    return config_crc(f->addr, sign, t, f->current_ma);
 }
 
 /* ORIGIN: "the whole turn of each of these cranks, in the frame we report, is k" - the live re-zero. A boot reads each crank's fraction of a
@@ -137,7 +151,7 @@ bool fw_origin(fw_t *f, double now, const int16_t *turns) {
         l->q += d;
         l->c += d;
         l->cmd += d;
-        f->turns[i] = turns[i];
+        f->turns[i] = f->picked[i] = turns[i];
         held[i] = turns[i];
     }
     f->cfg_crc = config_crc(f->addr, sign, held, f->current_ma);

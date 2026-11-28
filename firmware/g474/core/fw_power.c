@@ -68,7 +68,7 @@ bool fw_power(fw_t *f, double now, int action) {
     f->err[0] = 0;
     if (action == FW_POWER_ENABLE && (s == FW_OFF || s == FW_STOPPED)) {
         if (!at_rest(f, "enable")) return false; /* (also: every leg's position is a fresh read, the zero and the slew base are taken from it) */
-        if (f->qok_mask != ALL) return refuse(f, "enable: legs", ALL & ~f->qok_mask, "have no crank angle (found running at power-up): POWER reboot each with the platform on its landing");
+        if (f->qok_mask != ALL) return refuse(f, "enable: legs", ALL & ~f->qok_mask, "have no crank angle (qok 0): Release (twice), do not move the platform, reboot the legs");
         if (tripped) return refuse(f, "enable: legs", tripped, "are tripped (0x3E): Clear first");
         if (s == FW_OFF) {
             for (int i = 0; i < FW_N; i++) { /* F3 1 first (it clears the lag a disabled drive has gathered and shifts its coordinates by it, servo42d-model §5); the zero follows in enabled_step, when 0x39 is ~0 */

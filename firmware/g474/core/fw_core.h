@@ -51,6 +51,8 @@ typedef struct {
     uint8_t req_code, req_dlc; /* the reply the request out waits for (dlc 0: any length) */
     double quiet, q, qd, t_read, c, target;
     double q_ref;      /* the crank angle the leg had when its drive went silent (fw_q_forget): the next origin picks its whole turn nearest to it; NaN: none, the CONFIG's window */
+    double q_pre, t_giveup; /* its q at the first give-up of a run of misses (NaN: none; fw_turn.c), and the last give-up's time */
+    bool amb;          /* its last origin was refused as ambiguous (fw_turn_pick): a CONFIG's q_ref replaces its own */
     double reply_due;  /* until when the reply to a control frame (F3 F7 0x92 0x3D) may still be on its way; -inf none (hardened: fw_reply_hazard) */
     uint8_t reply_code; /* the code of that frame */
     double cmd;        /* the last crank angle a TARGET was admitted at (the slew limiter's base) */
@@ -106,6 +108,7 @@ typedef struct fw {
     bool boot_sent, cal_valid, use_turns;
     uint8_t addr[FW_N], bus_of[FW_N];  /* each leg: its drive's CAN address (1-6) and the bus that address is wired to */
     int turns[FW_N];                   /* each crank's whole 22.5 deg turns off its boot residue (host/calib.py) */
+    int picked[FW_N];                  /* the whole turns each leg's last origin took (by continuity, or the window): HEALTH reports them and their CRC */
     uint16_t current_ma[FW_N];         /* each drive's working current, mA (0x83: written at the boot if the drive reads another) */
     uint32_t cfg_crc;                  /* crc32 of the 36 config bytes (6B 6b 6h 6H) the host sent (0: none yet) */
     double abs_zero[FW_N], land[FW_N];
@@ -188,7 +191,11 @@ bool fw_fresh(fw_t *f, unsigned legs);
 void fw_boot_start(fw_t *f);
 void fw_boot_retry(fw_t *f, int leg);
 void fw_boot_restart(fw_t *f, int leg);            /* POWER reboot of one leg: its boot again, nothing sent to any other (fw_boot.c) */
-void fw_q_forget(fw_t *f, unsigned mask);          /* the drives of `mask` were silent (may have restarted): their angles are taken away (qok 0), the last q kept as the next origin's reference (fw_boot.c) */
+void fw_q_forget(fw_t *f, unsigned mask);          /* the drives of `mask` were silent (may have restarted): their angles are taken away (qok 0), the q before the silence kept as the next origin's reference (fw_turn.c) */
+void fw_q_giveup(fw_t *f, int leg, double t);      /* a request to `leg` was given up on (before misses counts it): fw_turn.c */
+void fw_q_settle(fw_t *f, double t);               /* lets go of the q_pre of legs well again (fw_turn.c) */
+bool fw_turn_pick(fw_t *f, int leg, double res, double *q); /* the origin's whole turn: continuity with q_ref, else the window; false: ambiguous, refused (fw_turn.c) */
+uint32_t fw_picked_crc(const fw_t *f);             /* the CONFIG CRC with each leg's picked turns in place of `turns` (fw_config.c) */
 void fw_boot_done(fw_t *f, int leg, int kind, const fw_reply *r, double tr);
 void fw_got_pos(fw_t *f, int leg, double r, double t);
 void fw_got_trip(fw_t *f, int leg, bool tripped);

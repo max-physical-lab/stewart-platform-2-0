@@ -188,13 +188,18 @@ def test_health_carries_each_buss_tec_and_rec_the_reset_cause_and_the_uptime():
     back = wire.decode(wire.encode(m)[:-1])  # (decode takes one frame's body, the bytes before its 0x00)
     assert isinstance(back, wire.HealthMsg) and back.tec == (37, 200) and back.rec == (5, 127) and back.slips == m.slips
     assert back.giveups == (24, 25, 26, 27, 28, 29) and back.reset == 3 and wire.RESETS[back.reset] == "watchdog" and back.up_ms == 123456
+    assert back.turns is None and back.turns_crc is None  # (the layout before the turns tail)
+    t = _health(reset=0, up_ms=7, turns=(0, -1, -1, 0, 40, -40), turns_crc=0xDEADBEEF)
+    assert wire.decode(wire.encode(t)[:-1]) == t  # the turns each origin took and their CRC (fw_turn.c, 2026-11-28)
 
 
 def test_health_of_the_layout_before_the_reset_cause_still_reads_with_no_cause_and_other_lengths_are_refused():
     back = wire.decode(wire.encode(_health())[:-1])  # no reset / up_ms: the layout the board ran before 2026-11-28
     assert isinstance(back, wire.HealthMsg) and back.reset is None and back.up_ms is None and back.giveups == (24, 25, 26, 27, 28, 29)
     older = struct.pack("<H5I24I4B", 9, 1, 2, 3, 4, 5, *range(24), 37, 200, 5, 127)  # before the giveups
-    for bad in (older, wire.encode(_health(reset=0, up_ms=1))[1:-1] + b"\x00", struct.pack("<H5I30I4BB", 9, 1, 2, 3, 4, 5, *range(30), 1, 2, 3, 4, 0)):
+    full = struct.pack("<H5I30I4BBI6hI", 9, 1, 2, 3, 4, 5, *range(30), 1, 2, 3, 4, 0, 1, *range(6), 0)
+    for bad in (older, wire.encode(_health(reset=0, up_ms=1))[1:-1] + b"\x00", struct.pack("<H5I30I4BB", 9, 1, 2, 3, 4, 5, *range(30), 1, 2, 3, 4, 0),
+                full[:-1], full + b"\x00"):
         with pytest.raises(wire.WireError):
             wire._decode(wire.T_HEALTH, bad)
     with pytest.raises(wire.WireError, match="out of range"):

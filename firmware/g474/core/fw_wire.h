@@ -54,6 +54,8 @@ typedef struct {
     uint8_t tec[FW_BUSES], rec[FW_BUSES];  /* each bus' FDCAN error counters now (TEC 0-255, REC 0-127): the port reads them */
     uint8_t reset;                         /* why the chip came up (fw_reset: power, pin, software, watchdog, low-power), latched at boot: a host that connects late still reads it */
     uint32_t up_ms;                        /* ms since boot (wraps at 49 d): a value lower than the last HEALTH's is a reboot the link never saw */
+    int16_t turns[FW_N];                   /* the whole turns each leg's last origin took (fw_t.picked: a continuity pick may differ from CONFIG's) */
+    uint32_t turns_crc;                    /* the CONFIG CRC with those turns: the STATUS CRC once the host makes them its own (ORIGIN); == it while none differs */
 } fw_health_t;
 
 size_t fw_wire_health(uint8_t *out, uint16_t seq, const fw_health_t *h);

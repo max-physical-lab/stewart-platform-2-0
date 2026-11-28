@@ -1,0 +1,77 @@
+/* Whole-turn continuity (bench 2026-11-28; host/continuity.py is the host's half). A crank's q is its encoder residue in [0, one turn)
+ * plus a whole number of turns; the residue is measured, the whole number is not. A boot takes it from the CONFIG window (`turns`),
+ * right only near the pose the calibration was made at; a drive that was silent may have restarted, its 0x31 at 0 again, so the core's
+ * q (c + 0x31) is no longer the crank. Here:
+ *   - the last good q of a leg is kept when its drive first goes quiet (q_pre: the first give-up of a run, never overwritten by a reply
+ *     that comes between give-ups, which may already be the restarted 0x31);
+ *   - a no-reply fault takes away the angles of the legs that were silent (qok 0) and keeps that q as the reference (q_ref);
+ *   - the origin that takes a leg again picks the whole turn nearest q_ref; a residue more than a quarter turn from every whole turn of
+ *     q_ref is ambiguous: no angle (qok stays 0), the reboot refused, until a CONFIG gives that leg a q_ref the host stands behind. */
+#include <math.h>
+#include <stdio.h>
+
+#include "fw_core.h"
+
+#define AMBIGUOUS 0.25   /* of a turn (host/continuity.py AMBIGUOUS): past it the two nearest whole turns are almost equally far */
+#define PRE_KEEP 1.0     /* s with no give-up before a leg's q_pre is let go (a run of misses is FW_MISSES x FW_NO_REPLY = 0.45 s) */
+#define MAX_TURNS 40     /* host/calib.py MAX_TURNS */
+
+/* a request to leg i was given up on (fw_run, before misses counts it): the first of a run keeps the leg's q as it was */
+void fw_q_giveup(fw_t *f, int i, double t) {
+    fw_leg *l = &f->leg[i];
+    l->t_giveup = t;
+    if (l->misses == 0 && isnan(l->q_pre) && (f->qok_mask >> i & 1)) l->q_pre = l->q;
+}
+
+/* every fw_run: a leg that has answered PRE_KEEP s without a give-up is well again, its q_pre is let go */
+void fw_q_settle(fw_t *f, double t) {
+    for (int i = 0; i < FW_N; i++) {
+        fw_leg *l = &f->leg[i];
+        if (!isnan(l->q_pre) && l->misses == 0 && t - l->t_giveup > PRE_KEEP) l->q_pre = NAN;
+    }
+}
+
+/* The drives of `mask` were silent (no-reply fault): each may have restarted, its 0x31 at 0 again where its shaft is, while the core's q is
+ * that 0x31 plus the c of the last 0x92, the pose of that 0x92, not the crank (bench 2026-11-28). Their angles are taken away (qok 0: no
+ * Enable, TARGET or unconfirmed Release) and the q they had before they went quiet kept as the next origin's reference (POWER reboot). */
+void fw_q_forget(fw_t *f, unsigned mask) {
+    for (int i = 0; i < FW_N; i++) {
+        unsigned bit = 1u << i;
+        fw_leg *l = &f->leg[i];
+        if (!(mask & bit)) continue;
+        if (f->qok_mask & bit) {
+            l->q_ref = isfinite(l->q_pre) ? l->q_pre : l->q;
+            f->qok_mask &= ~bit;
+        }
+        l->q_pre = NAN;
+    }
+}
+
+/* the origin of leg i (fw_boot.c): `res` its residue (crank rad, [0, one turn)); *q the crank angle. With a reference, the whole turn nearest
+ * it (said when it is not the window's); false: ambiguous, the leg gets no angle and the machine faults saying so */
+bool fw_turn_pick(fw_t *f, int i, double res, double *q) {
+    fw_leg *l = &f->leg[i];
+    const double turn = FW_TWO_PI / f->cfg.ratio;
+    int k = f->turns[i];
+    if (isfinite(l->q_ref)) {
+        double d = l->q_ref - res, kk = nearbyint(d / turn), r = d - kk * turn;
+        char m[112];
+        if (fabs(r) > AMBIGUOUS * turn || fabs(kk) > MAX_TURNS) {
+            snprintf(m, sizeof m, "leg %d ambiguous: \xce\x94%+.1f deg from the last angle (over %.0f%% of a turn): no crank angle; CONFIG its q_ref, reboot it", i,
+                     -r * (180.0 / M_PI), AMBIGUOUS * 100);
+            l->amb = true;
+            fw_fail(f, m, false, false);
+            return false;
+        }
+        if ((int)kk != k) {
+            snprintf(m, sizeof m, "leg %d: turn %d by continuity, window %d", i, (int)kk, k);
+            fw_say(f, m);
+        }
+        k = (int)kk;
+    }
+    f->picked[i] = k;
+    *q = res + k * turn;
+    l->q_ref = NAN; /* used */
+    l->amb = false;
+    return true;
+}
