@@ -21,22 +21,24 @@ in any state, by host/rezero.py (ORIGIN: nothing moves; it saves `turns` and `ze
 the host sends the new CONFIG to the off G474, whose boot provisions every drive again (0x83, RAM only: each drive's
 flash is never written, so a drive power-cycled on its own comes back at the flash value until the G474 boots it). Where it lives: SP2_CALIBRATION, else design/out/calibration.json.
 `real:` refuses a placeholder (`meta.placeholder`) or an identity file (the emulator's wiring: nothing was measured)
-unless `meta.signed_off` is true: `require_signed`. `save` writes through a temporary file and `os.replace`.
+unless `meta.signed_off` is true: `require_signed`. `save`/`write_host` write through host/calstore.py (one writer: read, change their keys, write back under a lock, as a new rev with a snapshot).
 """
 
 from __future__ import annotations
 
 import json
 import math
-import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
 
+from . import paths
 from .wire import CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN, ConfigCmd
 from .wiremsg import N
 VERSION = 1
+RATIO = 16  # the gearbox (rig.json gearbox.ratio; tests/test_calib.py checks it)
+TURN = 2 * math.pi / RATIO  # one motor turn, in crank rad: the unit of `turns`
 PATH = Path(__file__).resolve().parent.parent / "design" / "out" / "calibration.json"
 MAX_TURNS = 40  # |turns| beyond this is not a crank (the full space spans -6.2..+3.8 turns of 22.5°)
 MAX_ZERO = 0.2  # rad: a zero error beyond 11° of crank is a wrong turn, not a zero (§1.1: half a turn is 11.25°)
@@ -60,6 +62,8 @@ class Calib:
     zero: tuple
     meta: dict = field(default_factory=dict)
     current_ma: tuple = (CURRENT_DEFAULT,) * N
+    rev: int | None = field(default=None, compare=False)  # the file's rev this was read at (None: built in code, never loaded; host/calstore.py)
+    gate: dict = field(default_factory=dict, compare=False)  # the sign-off verdict (host/calsign.py, P0.4); empty until then
 
     def config(self, seq: int = 0) -> ConfigCmd:
         return ConfigCmd(seq, self.legmap, self.sign, self.turns, self.current_ma)
@@ -124,7 +128,7 @@ def validate(raw) -> Calib:
             ok = False
         if not ok:
             raise CalibrationError(f"meta.fw {fw!r}: want the firmware hash as an int below 2**32 or a hex string")
-    return Calib(tuple(legmap), tuple(sign), tuple(turns), tuple(float(z) for z in zero), meta, tuple(current))
+    return Calib(tuple(legmap), tuple(sign), tuple(turns), tuple(float(z) for z in zero), meta, tuple(current), raw.get("rev"))
 
 
 def require_signed(calib: Calib) -> Calib:
@@ -139,7 +143,7 @@ def require_signed(calib: Calib) -> Calib:
 
 
 def default_path() -> Path:
-    return Path(os.environ.get("SP2_CALIBRATION") or PATH)
+    return paths.calibration_path()
 
 
 def load(path: str | Path | None = None) -> Calib:
@@ -150,27 +154,34 @@ def load(path: str | Path | None = None) -> Calib:
         raise CalibrationError(f"no calibration at {path}. The real machine is not driven without one: run the bring-up flow "
                                f"that writes it (its steps, in order):\n{steps}")
     try:
-        raw = json.loads(path.read_text())
+        raw = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         raise CalibrationError(f"{path}: cannot be read ({e})") from e
     try:
-        return validate(raw)
+        c = validate(raw)
     except CalibrationError as e:
         raise CalibrationError(f"{path}: {e}") from e
+    return c if c.rev is not None else replace(c, rev=0)  # (a file no store has written: rev 0)
+
+
+def write_host(calib: Calib, keys: tuple[str, ...], actor: str, reason: str, path: str | Path | None = None, *, lock_timeout: float = 10.0) -> Calib:
+    """Write `keys` of `calib` (validated first) through the store: every other section of the file stays as it is. Conflict if another writer
+    changed one of the host keys since `calib` was loaded (calib.rev); a file that is not there yet is created whole. -> calib at its new rev."""
+    from .calstore import HOST_KEYS, CalStore  # noqa: PLC0415 (calstore imports this module lazily too)
+    validate(calib.to_json())
+    path = Path(path) if path else default_path()
+    mine = calib.to_json()
+
+    def fn(doc: dict) -> None:
+        doc.update({k: mine[k] for k in (mine if not doc else keys)})  # (no file yet: all of it, N2)
+
+    doc = CalStore(path, lock_timeout=lock_timeout).update(actor, reason, fn, expect_rev=calib.rev, create=not path.exists(),
+                                                          guard=tuple(k for k in keys if k in HOST_KEYS))
+    return replace(calib, rev=doc["rev"])
 
 
 def save(calib: Calib, path: str | Path | None = None) -> Path:
-    """Write `calib` (validated first); for the bring-up flow and tests."""
-    path = Path(path) if path else default_path()
-    validate(calib.to_json())
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    try:
-        with open(tmp, "w") as f:
-            f.write(json.dumps(calib.to_json(), indent=1) + "\n")
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, path)  # (a reader sees the old file or the new one, never half)
-    finally:
-        tmp.unlink(missing_ok=True)
-    return path
+    """Write the host's keys of `calib` (for tests and tools; the host's own writers name their keys: write_host)."""
+    from .calstore import HOST_KEYS  # noqa: PLC0415
+    write_host(calib, (*HOST_KEYS, "meta"), "host:save", "save", path)
+    return Path(path) if path else default_path()

@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from host import calib, machsel
+from host import calib, calstore, machsel
 
 GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
         "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "meta": {"by": "test"}}
@@ -119,13 +119,14 @@ def test_save_is_atomic_a_failed_write_leaves_the_old_file_and_no_temporary(tmp_
 
     def boom(*a, **k):
         raise OSError("disk full")
-    monkeypatch.setattr(calib.os, "replace", boom)
+    monkeypatch.setattr(calstore.os, "replace", boom)
     with pytest.raises(OSError):
         calib.save(new, path)
-    assert path.read_text() == before and [p.name for p in tmp_path.iterdir()] == ["c.json"]
+    kept = {"c.json", ".c.json.lock", "c.history"}  # (the store's lock file and snapshots; no temporary)
+    assert path.read_text() == before and {p.name for p in tmp_path.iterdir()} == kept
     monkeypatch.undo()
-    calib.save(new, path)
-    assert calib.load(path).turns == new.turns and [p.name for p in tmp_path.iterdir()] == ["c.json"]
+    calib.save(new, path)  # (built in code: no rev, so unchecked)
+    assert calib.load(path).turns == new.turns and {p.name for p in tmp_path.iterdir()} == kept
 
 
 def test_the_expected_firmware_hash_in_meta_is_an_int_or_a_hex_string():

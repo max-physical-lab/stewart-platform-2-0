@@ -93,7 +93,8 @@ def apply_trim(eng: Engine, i: int, d: float) -> dict:
     z[i] -= dq
     new = replace(s.calib, zero=tuple(float(x) for x in np.radians(z)))
     if np.abs(new.zero_error).max() <= _calib.MAX_ZERO:
-        _calib.save(new)  # (a zero beyond half a turn is saved by fold_zero, once the leg has stopped: as a whole turn and a fraction)
+        new = _calib.write_host(new, ("zero",), "host:trim", f"trim id{i + 1} {d:+g}", lock_timeout=0.05)  # (the tick must not wait on the lock)
+        # (a zero beyond half a turn is saved by fold_zero, once the leg has stopped: as a whole turn and a fraction)
     s.calib = eng.m.calib = new
     with s.runner.lock:
         s.host.cal = new.zero_error if np.abs(new.zero_error).max() > 0 else None
@@ -122,7 +123,7 @@ def apply_current(eng: Engine, ma: float, legs: list[int]) -> dict:
     for i in legs:
         cur[i] = int(round(ma))
     new = replace(s.calib, current_ma=tuple(cur))
-    _calib.save(new)
+    new = _calib.write_host(new, ("current_ma",), "host:current", f"current {cur}", lock_timeout=0.05)
     s.calib = m.calib = new
     m.expect, m.cfg_sent = new.config().crc, -1e9  # (the host's supervision sends the CONFIG to the off G474)
     eng.task = f"current {cur}"
@@ -138,7 +139,7 @@ def fold_zero(eng: Engine, legs: list[int]) -> None:
     eng.log("fold zero of legs", legs, "zero", eng.zero[legs].round(2).tolist())
     eng.do_stop("whole turn of the zero")
     try:
-        out = rezero.rezero(s, truth, legs)  # pyright: ignore[reportArgumentType] — rezero takes any iterable of legs (it is annotated range)
+        out = rezero.rezero(s, truth, legs, lock_timeout=0.05)
     except Exception as e:
         eng.log("fold failed:", e)
         eng.task = f"fold failed (stopped): {e}"
@@ -212,6 +213,6 @@ def _zero(eng: Engine, cid: str, st, args: list[str]) -> None:
     if st.state == "on":
         eng.do_stop("zero")
     truth = np.radians([th_q(i, th) for i in range(6)])  # (only the named legs are used)
-    out = rezero.rezero(eng.s, truth, legs, keep_fraction=keep)  # pyright: ignore[reportArgumentType] — as above
+    out = rezero.rezero(eng.s, truth, legs, keep_fraction=keep, lock_timeout=0.05)
     eng.zero = np.degrees(eng.s.calib.zero_error)
     eng.finish(cid, f"zeroed {legs} at {th:g}: turns {out['turns']} zero_deg {({i: round(float(np.degrees(z)), 2) for i, z in out['zero'].items()})}")

@@ -18,6 +18,7 @@ and is left stopped: Enable resumes where it stands, in the new frame.
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from dataclasses import replace
 
 import numpy as np
@@ -26,7 +27,7 @@ from . import calib as _calib
 from .calib import Calib
 from .wire import N
 
-TURN = 2 * math.pi / 16  # one crank turn: the motor's, through the 1:16 belt
+TURN = _calib.TURN  # one crank turn: the motor's, through the 1:16 belt (host/calib.py has the one definition)
 STILL = math.radians(0.05)  # a leg that moved more than this while it was watched is not at rest: no zero is taken from it
 TOLERANCE = math.radians(1.0)  # after ORIGIN a leg reads its truth within this, or something is wrong (a wrong turn is 22.5°)
 
@@ -39,7 +40,7 @@ def plan(calib: Calib, q, truth, legs) -> tuple[dict[int, int], Calib]:
     for i in legs:
         if not (math.isfinite(q[i]) and math.isfinite(truth[i])):
             raise ValueError(f"leg {i}: no angle to zero from ({q[i]!r} read, {truth[i]!r} wanted)")
-        shift = round((truth[i] - q[i]) / TURN)  # whole turns the frame is off, the nearest: what is left is the least zero error
+        shift = round(float(truth[i] - q[i]) / TURN)  # whole turns the frame is off, the nearest: what is left is the least zero error
         frame = q[i] + shift * TURN  # what the G474 will read
         k_of[i] = math.floor(frame / TURN)  # its whole turn, ORIGIN's number (the G474 keeps the fraction it reads)
         turns[i], zero[i] = k_of[i], float(truth[i] - frame)
@@ -58,9 +59,11 @@ def _still(session, seconds: float = 0.3) -> np.ndarray:
     return b
 
 
-def rezero(session, truth, legs=range(N), path=None, keep_fraction: bool = False) -> dict:
+def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fraction: bool = False, lock_timeout: float = 10.0) -> dict:
     """Make each of `legs` read `truth[i]` (crank rad, true angle). ValueError: refused or not at rest; the machine, then, is as it was
-    (a leg that reads wrong after ORIGIN is asked again, three times). Returns {"legs", "turns", "zero", "read"}: what was set, and what each leg reads now."""
+    (a leg that reads wrong after ORIGIN is asked again, three times). Returns {"legs", "turns", "zero", "read"}: what was set, and what each leg reads now.
+    `lock_timeout`: the control thread passes 0.05 (its tick must not wait on the calibration lock). CalibrationError after ORIGIN: the G474 holds
+    the new frame but the file could not be written (another writer, the lock, the disk): the session keeps the new frame, the file the old one."""
     legs = sorted(set(int(i) for i in legs))
     if not legs or any(not 0 <= i < N for i in legs):
         raise ValueError(f"rezero: legs within 0-{N - 1}, got {legs!r}")
@@ -91,9 +94,15 @@ def rezero(session, truth, legs=range(N), path=None, keep_fraction: bool = False
         read = m.status().q + new.zero_error
         miss = np.abs(read - want)[legs]
         if np.all(miss < TOLERANCE):
-            _calib.save(new, path)
+            err = None
+            try:
+                new = _calib.write_host(new, ("turns", "zero"), "host:rezero", f"rezero legs {legs}", path, lock_timeout=lock_timeout)  # (-> new, at the file's new rev)
+            except Exception as e:  # (ORIGIN is done: the session must believe what the G474 holds, whatever happened to the file)
+                err = e
             session.calib = m.calib = new
             with session.runner.lock:
                 session.host.cal = new.zero_error if np.abs(new.zero_error).max() > 0 else None
+            if err is not None:
+                raise _calib.CalibrationError(f"rezero: ORIGIN applied to the G474 but the calibration file was NOT saved ({err}): reconcile") from err
             return {"legs": legs, "turns": {i: new.turns[i] for i in legs}, "zero": {i: new.zero[i] for i in legs}, "read": read[legs]}
     raise ValueError(f"rezero: legs read {np.degrees(miss).round(2).tolist()}° off after three tries: not saved")

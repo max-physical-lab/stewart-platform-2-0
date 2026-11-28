@@ -84,3 +84,23 @@ def test_rezero_while_off_and_stopped_moves_nothing_and_saves_the_calibration(tm
         assert s.machine.status().state == "stopped" and abs(out["read"][0] - truth[2]) < 1e-3
     finally:
         s.close()
+
+
+def test_a_save_that_fails_after_origin_leaves_the_session_with_what_the_g474_holds(tmp_path, monkeypatch):
+    monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
+    s = _session()
+    try:
+        s.clock.sleep(5.0)
+        before = s.machine.status().q.copy()
+        truth = before + np.array([1, 0, 0, 0, 0, 0]) * TURN
+
+        def refuse(*a, **k):
+            raise C.CalibrationError("busy")
+        monkeypatch.setattr(C, "write_host", refuse)
+        with pytest.raises(C.CalibrationError, match="NOT saved"):
+            rezero.rezero(s, truth, [0], lock_timeout=0.05)
+        s.clock.sleep(0.3)
+        assert s.machine.msg.cfg == s.machine.expect == s.calib.config().crc  # session and G474 agree (the file is behind)
+        assert not (tmp_path / "cal.json").exists()  # (nothing was written: the file is the one that is behind)
+    finally:
+        s.close()
