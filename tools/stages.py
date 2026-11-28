@@ -1,15 +1,15 @@
 """A long job as named stages with a log each, a status file, a heartbeat, and a stall watchdog.
 
-`uv run python tools/stages.py run NAME [--from N] [--stall MIN] [--tick S]` runs the stages of PIPELINES[NAME] in order and stops at the
-first failure. Nothing goes to /dev/null: each stage's output is `design/out/stages/NAME/NN-stage.log`, and `status.json` beside them
-says, atomically rewritten every tick, which stage runs, since when, how many bytes it has written, how long it has been silent, the
-CPU seconds of its whole process tree, and (finished stages) the exit code and wall time. A line of the same goes to stdout.
+`run NAME [--from N] [--stall MIN] [--tick S]` runs PIPELINES[NAME]'s stages in order and stops at the first failure; `exec [--name N] --
+cmd …` runs any one command the same way (tools/lane.sh does, for every job). Nothing goes to /dev/null: a stage's output is
+`design/out/stages/NAME/NN-stage.log` and `status.json` beside it (atomically rewritten every tick) says which stage runs, since when, its
+log bytes, the CPU seconds of its whole process tree, how long it has been idle, exit codes, the commit and whether the tree was dirty.
 
-Stall: a stage whose log has not grown AND whose process tree has used no CPU for `--stall` minutes (default 30) is hung, not busy
-(a silent stage that burns CPU is only reported as `busy, silent`): its process group is killed, the stage is `stalled` (rc 124) and
-the pipeline stops. SIGTERM/SIGINT kill the stage's group and leave `interrupted`. `--from N` resumes at stage N (earlier logs stay).
-
-`status NAME` prints status.json as a table; `list` names the pipelines. The commit and whether the tree was dirty are in status.json.
+Stall: a stage whose log has not grown AND whose tree used no CPU for `--stall` minutes (default 30) is hung, not busy (a silent stage
+burning CPU is `silent, busy`; a SIGSTOPped one, the lane's memory watchdog, is `PAUSED`): its group is killed, rc 124, the pipeline stops.
+SIGTERM/SIGINT kill the stage's group (`interrupted`). Every runner is in /tmp/sp2-jobs while alive: `ps` lists what runs on this machine,
+and the same job already running is refused at the same commit (DUP_RC 17; SP2_ALLOW_DUP=1 overrides) or reported at another.
+`status NAME` prints a pipeline's status.json; `list` names the pipelines.
 """
 
 from __future__ import annotations
@@ -17,15 +17,21 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shlex
 import signal
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 OUT = ROOT / "design" / "out" / "stages"
 STALLED_RC = 124
+DUP_RC = 17
+
+from jobreg import _now, duplicates, jobs_table, register  # noqa: E402  (beside this file: tools/ is not a package)
 
 SPACE = [  # the motion space and what is derived from it (was `npm run space`, one && chain)
     "npm run limits",
@@ -45,29 +51,31 @@ PIPELINES = {
 }
 
 
-def _now() -> float:
-    return round(time.time(), 1)
 
-
-def tree_cpu(pid: int) -> float:
-    """CPU seconds used so far by `pid` and all its descendants (0 when it is gone)."""
+def tree_info(pid: int) -> tuple[float, bool]:
+    """(CPU seconds used so far by `pid` and all its descendants, whether any of them is stopped: the lane's memory watchdog SIGSTOPs
+    a job's tree, and a paused job is neither hung nor busy). (0, False) when it is gone."""
     try:
-        txt = subprocess.run(["ps", "-axo", "pid=,ppid=,time="], capture_output=True, text=True, timeout=10).stdout
+        txt = subprocess.run(["ps", "-axo", "pid=,ppid=,stat=,time="], capture_output=True, text=True, timeout=10).stdout
     except (OSError, subprocess.SubprocessError):
-        return 0.0
+        return 0.0, False
     kids: dict[int, list[int]] = {}
     cpu: dict[int, float] = {}
+    stopped: set[int] = set()
     for line in txt.splitlines():
         f = line.split()
-        if len(f) == 3 and f[0].isdigit() and f[1].isdigit():
+        if len(f) == 4 and f[0].isdigit() and f[1].isdigit():
             kids.setdefault(int(f[1]), []).append(int(f[0]))
-            cpu[int(f[0])] = _hms(f[2])
-    total, todo = 0.0, [pid]
+            cpu[int(f[0])] = _hms(f[3])
+            if f[2].startswith("T"):
+                stopped.add(int(f[0]))
+    total, todo, seen = 0.0, [pid], set()
     while todo:
         p = todo.pop()
+        seen.add(p)
         total += cpu.get(p, 0.0)
         todo += kids.get(p, [])
-    return total
+    return total, bool(seen & stopped)
 
 
 def _hms(s: str) -> float:
@@ -109,7 +117,11 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float) -> int:
     s.update(state="running", started=_now(), bytes=0, cpu_s=0.0, silent_s=0.0)
     interrupted: list[int] = []
     with open(log, "wb") as fh:
-        proc = subprocess.Popen(["sh", "-c", s["cmd"]], cwd=ROOT, stdout=fh, stderr=subprocess.STDOUT, start_new_session=True)
+        proc = subprocess.Popen(["sh", "-c", s["cmd"]], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
+                                env={**os.environ, "PYTHONUNBUFFERED": "1"})
+        counted = [0]  # bytes through the pump: the log's size and what the caller sees are the same stream
+        pump = threading.Thread(target=_pump, args=(proc.stdout, fh, counted), daemon=True)
+        pump.start()
 
         def stop(sig, _frame):
             interrupted.append(sig)
@@ -126,30 +138,49 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float) -> int:
                 except subprocess.TimeoutExpired:
                     pass
                 now = time.time()
-                size, cpu = log.stat().st_size, tree_cpu(proc.pid)
+                size = counted[0]
+                cpu, paused = tree_info(proc.pid)
                 grew_log, grew_cpu = size > last_size, cpu - last_cpu > 0.02 * tick
-                if grew_log or grew_cpu:
+                if grew_log or grew_cpu or paused:  # (a paused job is waiting its turn, not hung)
                     last_progress = now
                 last_size, last_cpu = size, cpu
                 silent = now - last_progress
                 s.update(bytes=size, cpu_s=round(cpu, 1), silent_s=round(silent, 1), elapsed_s=round(now - t0, 1))
                 st.save()
-                what = "writing" if grew_log else "silent, busy" if grew_cpu else "silent, idle"
-                print(f"[{st.data['name']}] {s['n']}/{len(st.data['stages'])} {s['cmd']}  {now - t0:.0f}s  log {size}B  cpu {cpu:.0f}s  {what}  (idle {silent:.0f}s)",
-                      flush=True)
+                what = "writing" if grew_log else "PAUSED (SIGSTOP)" if paused else "silent, busy" if grew_cpu else "silent, idle"
+                say(f"[{st.data['name']}] {s['n']}/{len(st.data['stages'])} {s['cmd']}  {now - t0:.0f}s  log {size}B  cpu {cpu:.0f}s  {what}  (idle {silent:.0f}s)")
                 if silent >= stall:
                     s["state"] = "stalled"
                     _kill(proc)
                     proc.wait()
-                    print(f"[{st.data['name']}] STALLED: {s['cmd']} wrote nothing and used no CPU for {silent:.0f}s: killed", flush=True)
+                    pump.join(5)
+                    say(f"[{st.data['name']}] STALLED: {s['cmd']} wrote nothing and used no CPU for {silent:.0f}s: killed")
                     return STALLED_RC
         finally:
             for sg, h in old.items():
                 signal.signal(sg, h)
+    pump.join(5)
     if interrupted:
         s["state"] = "interrupted"
         return 128 + interrupted[0]
     return rc
+
+
+def say(msg: str) -> None:
+    """Heartbeat and summaries: stderr, so the job's own output on stdout stays exactly the job's."""
+    print(msg, file=sys.stderr, flush=True)
+
+
+def _pump(src, fh, counted: list) -> None:
+    """The job's output to its log and to our stdout as it comes."""
+    while chunk := src.read1(65536):
+        fh.write(chunk)
+        fh.flush()
+        counted[0] += len(chunk)
+        try:
+            os.write(1, chunk)
+        except OSError:  # (the reader of our stdout went away: the log still has it all)
+            pass
 
 
 def _kill(proc: subprocess.Popen) -> None:
@@ -163,10 +194,29 @@ def _kill(proc: subprocess.Popen) -> None:
         os.killpg(proc.pid, signal.SIGKILL)
 
 
-def run(name: str, cmds: list[str], out: Path, first: int = 1, tick: float = 30.0, stall_min: float = 30.0) -> int:
-    """Run `cmds` as the pipeline `name` from stage `first`; 0 when all pass, else the failing stage's code."""
+def run(name: str, cmds: list[str], out: Path, first: int = 1, tick: float = 30.0, stall_min: float = 30.0, ident: str | None = None,
+        allow_dup: bool = False) -> int:
+    """Run `cmds` as the pipeline `name` from stage `first`; 0 when all pass, else the failing stage's code. `ident` names the job in the
+    registry (default `pipeline:name`): the same ident already running on this machine is refused (DUP_RC) at the same commit and reported
+    at another, unless `allow_dup`."""
     out.mkdir(parents=True, exist_ok=True)
     st = Status(name, cmds, out)
+    ident = ident or f"pipeline:{name}"
+    for j in duplicates(ident):
+        same = j.get("commit") == st.data["commit"] and not allow_dup
+        say(f"[{name}] {'REFUSED' if same else 'WARNING'}: pid {j['pid']} already runs `{ident}` (commit {j.get('commit')}, since "
+              f"{time.time() - j['started']:.0f}s ago, in {j['cwd']}); status {j['status']}" + ("" if not same else "  (SP2_ALLOW_DUP=1 to run it anyway)"))
+        if same:
+            return DUP_RC
+    reg = register(name, ident, out, ROOT, {"commit": st.data["commit"]})
+    try:
+        return _run_stages(st, cmds, out, first, tick, stall_min)
+    finally:
+        reg.unlink(missing_ok=True)
+
+
+def _run_stages(st: Status, cmds: list[str], out: Path, first: int, tick: float, stall_min: float) -> int:
+    name = st.data["name"]
     if first > 1 and (out / "status.json").exists():  # (a resume keeps what the earlier stages recorded)
         old = json.loads((out / "status.json").read_text())
         for s, o in zip(st.data["stages"][: first - 1], old["stages"]):
@@ -178,7 +228,8 @@ def run(name: str, cmds: list[str], out: Path, first: int = 1, tick: float = 30.
         s.update(rc=rc, ended=_now(), elapsed_s=round(time.time() - t0, 1))
         if s["state"] == "running":
             s["state"] = "done" if rc == 0 else "failed"
-        print(f"[{name}] {s['n']}/{len(cmds)} {s['cmd']}: {s['state']} rc={rc} in {s['elapsed_s']:.0f}s  ({s['log']})", flush=True)
+        if rc != 0 or s["elapsed_s"] > 60 or len(cmds) > 1:  # (a quick one-command job says nothing)
+            say(f"[{name}] {s['n']}/{len(cmds)} {s['cmd']}: {s['state']} rc={rc} in {s['elapsed_s']:.0f}s  ({s['log']})")
         if rc != 0:
             st.data.update(state=s["state"], failed=s["n"], ended=_now())
             st.save()
@@ -203,23 +254,38 @@ def show(name: str, out: Path) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    cmd = []
+    if "--" in argv:  # `exec [options] -- command …`: everything after is the job's own argv
+        i = argv.index("--")
+        argv, cmd = argv[:i], argv[i + 1:]
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("verb", choices=("run", "status", "list"))
+    ap.add_argument("verb", choices=("run", "exec", "status", "list", "ps"))
     ap.add_argument("name", nargs="?")
     ap.add_argument("--from", dest="first", type=int, default=1)
     ap.add_argument("--stall", type=float, default=30.0, help="minutes without log growth and CPU before a stage is killed")
     ap.add_argument("--tick", type=float, default=30.0, help="seconds between heartbeats")
     a = ap.parse_args(argv)
+    allow = bool(os.environ.get("SP2_ALLOW_DUP"))
     if a.verb == "list":
         for n, c in PIPELINES.items():
             print(f"{n}: {len(c)} stages")
         return 0
+    if a.verb == "ps":
+        return jobs_table()
+    if a.verb == "exec":
+        if not cmd:
+            ap.error("exec needs `-- command …`")
+        line = shlex.join(cmd)
+        name = a.name or _slug(line) or "job"
+        out = OUT / "jobs" / f"{time.strftime('%Y%m%d-%H%M%S')}-{name}-{os.getpid()}"
+        return run(name, [line], out, 1, a.tick, a.stall, ident=line, allow_dup=allow)
     if a.name not in PIPELINES:
         ap.error(f"name one of {', '.join(PIPELINES)}")
     out = OUT / a.name
     if a.verb == "status":
         return show(a.name, out)
-    return run(a.name, PIPELINES[a.name], out, a.first, a.tick, a.stall)
+    return run(a.name, PIPELINES[a.name], out, a.first, a.tick, a.stall, allow_dup=allow)
 
 
 if __name__ == "__main__":
