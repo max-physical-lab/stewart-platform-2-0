@@ -67,15 +67,17 @@ def main():
     rig = Rig((sorted(glob.glob("/dev/cu.usbmodem*")) or [""])[0], 16.0)
     if rig.br.error:
         raise SystemExit(rig.br.error)
-    rig.scan()
-    if not set(ids) <= set(rig.servos):
-        raise SystemExit(f"missing drives: {sorted(set(ids) - set(rig.servos))}")
-    rows = []
-    for tag, kw in grid(a.grid):
-        amp = kw.pop("amp", FAST["amplitude"])
-        rows.append(run(rig, ids, tag, {**FAST, "amplitude": amp}, **kw))
-        json.dump(rows, open(a.out, "w"), indent=1)
-    rig.stop_all()
+    try:
+        rig.scan()
+        if not set(ids) <= set(rig.servos):
+            raise SystemExit(f"missing drives: {sorted(set(ids) - set(rig.servos))}")
+        rows = []
+        for tag, kw in grid(a.grid):
+            amp = kw.pop("amp", FAST["amplitude"])
+            rows.append(run(rig, ids, tag, {**FAST, "amplitude": amp}, **kw))
+            json.dump(rows, open(a.out, "w"), indent=1)
+    finally:
+        rig.stop_all()  # every drive braked, also when a run raised
 
 
 if __name__ == "__main__":

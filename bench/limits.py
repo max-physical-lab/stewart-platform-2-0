@@ -69,7 +69,7 @@ def test_bus(rig: Rig, cid: int, rates) -> list[dict]:
         st = stream(rig.br, cid, hz, [p0] * 100000, 2.0)
         w = st["wire"].get("b1", {})
         rate = 1e6 / w["mean_us"] if w else 0
-        bus = rig.br.bus_states()[0]
+        bus = (rig.br.bus_states() or [None])[0]  # no S reply from the bridge: recorded as None
         alive = s.enabled()
         res.append({"cmd_hz": hz, "wire_hz": rate, "wire_min_us": w.get("min_us"), "wire_max_us": w.get("max_us"), "refused": st["refused"],
                     "aborts": st["aborts"], "tec_max": st["tec_max"], "underruns": st["underruns"], "bus": bus, "drive_enabled": alive})
@@ -123,24 +123,26 @@ def main():
     ap.add_argument("--only", default="bus,read,drive,region")
     a = ap.parse_args()
     rig = Rig(a.port or sorted(glob.glob("/dev/cu.usbmodem*"))[0], 16.0)
-    rig.scan()
-    only, out = set(a.only.split(",")), {}
-    if "bus" in only:
-        out["bus"] = test_bus(rig, a.id, [1000, 2000, 3000, 3500, 4000, 4500, 5000])
-    if "read" in only:
-        out["read"] = test_read(rig, a.id)
-    if "drive" in only:
-        out["drive"] = [ramp_run(rig, a.id, hz, 20, 30.0) for hz in (500, 800, 900, 1000, 1100, 1250, 1600, 2000, 3000)]
-        for r in out["drive"]:
-            print("drive", r)
-    if "region" in only:
-        out["region"] = []
-        for hz in (500, 700, 800, 900, 1000):
-            for rd in (0, 50, 100, 200, 400):
-                r = ramp_run(rig, a.id, hz, rd, 30.0)
-                out["region"].append(r)
-                print("region", r)
-    rig.stop_all()
+    try:
+        rig.scan()
+        only, out = set(a.only.split(",")), {}
+        if "bus" in only:
+            out["bus"] = test_bus(rig, a.id, [1000, 2000, 3000, 3500, 4000, 4500, 5000])
+        if "read" in only:
+            out["read"] = test_read(rig, a.id)
+        if "drive" in only:
+            out["drive"] = [ramp_run(rig, a.id, hz, 20, 30.0) for hz in (500, 800, 900, 1000, 1100, 1250, 1600, 2000, 3000)]
+            for r in out["drive"]:
+                print("drive", r)
+        if "region" in only:
+            out["region"] = []
+            for hz in (500, 700, 800, 900, 1000):
+                for rd in (0, 50, 100, 200, 400):
+                    r = ramp_run(rig, a.id, hz, rd, 30.0)
+                    out["region"].append(r)
+                    print("region", r)
+    finally:
+        rig.stop_all()  # every drive braked, also when a run raised
     path = OUT / f"limits-{time.strftime('%Y%m%d-%H%M%S')}.json"
     path.write_text(json.dumps(out, indent=1, default=float))
     print("saved", path)

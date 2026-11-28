@@ -72,21 +72,23 @@ def main():
     rig.read_hz = a.read_hz
     if rig.br.error:
         raise SystemExit(rig.br.error)
-    rig.scan()
-    out = ROOT / f"suite-{time.strftime('%Y%m%d-%H%M%S')}{'-' + a.tag if a.tag else ''}"
-    out.mkdir(parents=True)
-    results = []
-    for name, spec, hz, lead in plan(set(a.only.split(",")) if a.only else None):
-        rid = run_one(rig, a.id, name, spec, hz, lead)
-        if rid is None:
-            continue
-        res = analyze(load(rid))
-        res["name"] = name
-        if res.get("ok"):
-            plot_run(res, out / f"{name}.png")
-        results.append({k: v for k, v in res.items() if not hasattr(v, "shape") and k not in ("t",)})
-        (out / "summary.json").write_text(json.dumps(results, indent=1, default=float))
-    rig.stop_all()
+    try:
+        rig.scan()
+        out = ROOT / f"suite-{time.strftime('%Y%m%d-%H%M%S')}{'-' + a.tag if a.tag else ''}"
+        out.mkdir(parents=True)
+        results = []
+        for name, spec, hz, lead in plan(set(a.only.split(",")) if a.only else None):
+            rid = run_one(rig, a.id, name, spec, hz, lead)
+            if rid is None:
+                continue
+            res = analyze(load(rid))
+            res["name"] = name
+            if res.get("ok"):
+                plot_run(res, out / f"{name}.png")
+            results.append({k: v for k, v in res.items() if not hasattr(v, "shape") and k not in ("t",)})
+            (out / "summary.json").write_text(json.dumps(results, indent=1, default=float))
+    finally:
+        rig.stop_all()  # every drive braked, also when a run raised
     summary_plots(results, out)
     print("suite output:", out)
 

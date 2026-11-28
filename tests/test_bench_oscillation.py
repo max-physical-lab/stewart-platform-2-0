@@ -84,6 +84,9 @@ def test_drive_disabled_during_oscillation_stops():
     assert rig.brakes == 1
 
 
+JSON = {'Content-Type': 'application/json'}
+
+
 def test_http_start_and_stop_with_fake_drive():
     rig = Rig()
     rig.osc = Oscillation(rig)
@@ -92,18 +95,20 @@ def test_http_start_and_stop_with_fake_drive():
     thread.start()
     try:
         conn = HTTPConnection('127.0.0.1', server.server_port, timeout=2)
-        conn.request('POST', '/api/cmd', json.dumps({'op': 'command_hz', 'arg': 25}))
+        conn.request('POST', '/api/cmd', json.dumps({'op': 'command_hz', 'arg': 25}))  # no Content-Type: a form-like POST
+        assert conn.getresponse().status == 403  # bench/jog_guard.py
+        conn.request('POST', '/api/cmd', json.dumps({'op': 'command_hz', 'arg': 25}), JSON)
         assert '25 Hz' in json.loads(conn.getresponse().read())['msg']
-        conn.request('POST', '/api/cmd', json.dumps({'op': 'osc_start', 'id': 3, 'amplitude': 1, 'omega': 1, 'duration': 2}))
+        conn.request('POST', '/api/cmd', json.dumps({'op': 'osc_start', 'id': 3, 'amplitude': 1, 'omega': 1, 'duration': 2}), JSON)
         assert 'started' in json.loads(conn.getresponse().read())['msg']
         conn.request('GET', '/api/state')
         state = json.loads(conn.getresponse().read())
         assert state['osc']['active'] and state['command_hz'] == 25
         assert state['osc']['config']['hz'] == 25
-        conn.request('POST', '/api/cmd', json.dumps({'op': 'command_hz', 'arg': 30}))
+        conn.request('POST', '/api/cmd', json.dumps({'op': 'command_hz', 'arg': 30}), JSON)
         assert 'stop oscillation' in json.loads(conn.getresponse().read())['msg']
         assert rig.command_hz == 25
-        conn.request('POST', '/api/cmd', json.dumps({'op': 'osc_stop'}))
+        conn.request('POST', '/api/cmd', json.dumps({'op': 'osc_stop'}), JSON)
         assert 'stop sent' in json.loads(conn.getresponse().read())['msg']
         wait_stopped(rig.osc)
         assert rig.brakes >= 1

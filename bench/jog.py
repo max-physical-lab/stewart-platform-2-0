@@ -230,18 +230,24 @@ class Rig:
         return f"ID{cid} {op}"
 
     def stop_all(self) -> str:
+        """Brake every known drive, each on its own: one that cannot be reached does not leave the rest running."""
         self.lab.stop()
+        failed: dict[int, str] = {}
         try:
             with self.lock:
                 ids = list(self.servos)
                 for cid, s in self.servos.items():
-                    self.brake(s)
+                    try:
+                        self.brake(s)
+                    except (OSError, ConnectionError) as exc:
+                        failed[cid] = f"{type(exc).__name__}: {exc}"
                     self.synced[cid] = False
-        except (OSError, ConnectionError) as exc:
-            self.lab.fault(f"stop could not be sent: {exc}")
-            return f"stop failed: {exc}"
+            if failed:
+                self.lab.fault(f"stop could not be sent to {sorted(failed)}: {failed}")
         finally:
             self.lab.stopped()
+        if failed:
+            return f"stop sent to {len(ids) - len(failed)}/{len(ids)}; failed: {failed}"
         return f"stop sent to {ids} (not confirmed)" if ids else "no known drive: stop not sent"
 
     def imu(self):

@@ -17,7 +17,7 @@ function say(t, err) {
 
 async function post(body) {
   try {
-    const r = await fetch('/api/cmd', { method: 'POST', body: JSON.stringify(body) });
+    const r = await fetch('/api/cmd', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });  // bench/jog_guard.py refuses other POSTs
     const { msg } = await r.json();
     say(msg);
     return msg;

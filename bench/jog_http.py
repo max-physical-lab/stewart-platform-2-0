@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 from . import lab_runs
+from .jog_guard import allowed
 from .lab_analysis import analyze
 
 BENCH = Path(__file__).parent
@@ -50,7 +51,15 @@ def handler(rig):
             self.end_headers()
             self.wfile.write(body)
 
+        def refused(self, method: str) -> bool:
+            why = allowed(dict(self.headers.items()), self.connection.getsockname()[1], method)  # the port this request came in on
+            if why:
+                self.reply(403, why.encode(), "text/plain; charset=utf-8")
+            return why is not None
+
         def do_GET(self):
+            if self.refused("GET"):
+                return
             name = ROUTES.get(self.path)
             if name:
                 self.reply(200, (BENCH / name).read_bytes(), TYPES[Path(name).suffix])
@@ -89,6 +98,8 @@ def handler(rig):
                 self.reply(404, b"", "text/plain")
 
         def do_POST(self):
+            if self.refused("POST"):
+                return
             try:
                 self.post_command()
             except (OSError, ConnectionError) as exc:

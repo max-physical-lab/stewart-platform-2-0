@@ -105,13 +105,15 @@ def main():
     rig = Rig((sorted(glob.glob("/dev/cu.usbmodem*")) or [""])[0], 16.0)
     if rig.br.error:
         raise SystemExit(rig.br.error)
-    rig.scan()
-    rows = []
-    for tag, spec, kw in grid(a.grid):
-        if (r := one(rig, a.id, tag, spec, **kw)) is not None:
-            rows.append(r)
-            json.dump(rows, open(a.out, "w"), indent=1)
-    rig.stop_all()
+    try:
+        rig.scan()
+        rows = []
+        for tag, spec, kw in grid(a.grid):
+            if (r := one(rig, a.id, tag, spec, **kw)) is not None:
+                rows.append(r)
+                json.dump(rows, open(a.out, "w"), indent=1)
+    finally:
+        rig.stop_all()  # every drive braked, also when a run raised
 
 
 if __name__ == "__main__":

@@ -35,7 +35,7 @@
     <form id="command-rate-form" autocomplete="off"><label for="command-hz">命令頻率</label><span class="field"><input id="command-hz" type="text" inputmode="decimal"><small>Hz</small></span><button id="command-apply" type="submit">套用</button><span id="command-current" class="dim"></span></form>
     <form id="read-form" autocomplete="off"><label for="read-hz">位置讀取頻率</label><span class="field"><input id="read-hz" type="text" inputmode="decimal"><small>Hz</small></span><label for="lead-ms">參考領先</label><span class="field"><input id="lead-ms" type="text" inputmode="decimal"><small>ms</small></span><button id="read-apply" type="submit">套用</button><span id="read-current" class="dim"></span></form>
     </div>
-    <details><summary>通訊與限制說明</summary><p class="dim">預設 F5 500 Hz、位置讀取 400 Hz、參考領先 3.5 ms。G474 以板上計時器送出 F5；速度欄位為協議最大值 3000 RPM，超過時只警告。命令頻率可設 20–5000 Hz；約 ≥950 Hz 時位置讀取可能逾時而中止。串流期間主機失聯 100 ms 後板上送出 F7；此行為尚未完成實機失聯驗證。</p></details>
+    <details><summary>通訊與限制說明</summary><p class="dim">預設 F5 500 Hz、位置讀取 500 Hz、參考領先 3.5 ms。G474 以板上計時器送出 F5；速度欄位為協議最大值 3000 RPM，超過時只警告。命令頻率可設 20–5000 Hz；約 ≥950 Hz 時位置讀取可能逾時而中止。串流期間主機失聯 100 ms 後板上送出 F7；此行為尚未完成實機失聯驗證。</p></details>
   </section>
   <section class="card oscillation" id="group"></section>
   <section class="card oscillation">
