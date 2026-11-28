@@ -111,9 +111,6 @@ def run_step(ctx: Ctx, step: str, as_json: bool, force: bool = False) -> int:
         return 2
     record, analyse = hooks(step)
     try:
-        if ctx.mode == "real" and step == "can" and ctx.opts.get("machine"):
-            from .live import record_can
-            record_can(ctx, ctx.opts["machine"])
         if ctx.mode == "sim":
             if step == "servo":  # the operator's ladder on the simulated machine: dry runs first, as the real one is run
                 for s in DRY:
@@ -206,9 +203,6 @@ def main(argv=None) -> int:
     g.add_argument("--sim", action="store_true", help="record the simulated machine (a hidden truth), then analyse")
     g.add_argument("--real", action="store_true", help="analyse the recordings in <dir>/runs")
     ap.add_argument("--json", action="store_true")
-    ap.add_argument("--machine", default=None, metavar="real:<device>|emu",
-                    help="--real: record `can` from the link (host/machsel.py); the other steps are recorded by the human or the console")
-    ap.add_argument("--link-scale", type=float, default=1.0, help="--machine emu: link seconds per wall second (host/emulator.py)")
     ap.add_argument("--dir", type=Path, default=None, help="calibration.json + runs/ (default: --sim design/out/bringup/sim; --real the host's own file, host/calib.py)")
     ap.add_argument("--seed", type=int, default=0, help="--sim: the hidden truth's seed")
     ap.add_argument("--case", default="mix", help="--sim: validate.CASES, the hidden drive")
@@ -229,15 +223,6 @@ def main(argv=None) -> int:
     mode = _mode(a)
     path, d = _paths(mode, a.dir)
     f = CalFile(path, mode)
-    spec = None
-    if a.machine:
-        from host import machsel
-        try:
-            spec = machsel.parse(a.machine)
-        except ValueError as e:
-            ap.error(str(e))
-        if mode != "real" or spec.kind == "sim":
-            ap.error("--machine real:<device> | emu records from the link: with --real (--sim has its own plant)")
     if a.step == "status":
         return status(f, a.json)
     if a.step == "next":
@@ -251,7 +236,7 @@ def main(argv=None) -> int:
         truth = Truth.load(tf) if tf.exists() else draw(a.seed, a.case)
         d.mkdir(parents=True, exist_ok=True)
         truth.save(tf)
-    ctx = Ctx(d, mode, f, truth, {"machine": spec, "scale": a.link_scale, "confirm": a.confirm, "wall_distance": a.wall_distance, "wall_azimuth": a.wall_azimuth})
+    ctx = Ctx(d, mode, f, truth, {"confirm": a.confirm, "wall_distance": a.wall_distance, "wall_azimuth": a.wall_azimuth})
     try:
         if a.step == "all":
             if mode != "sim":

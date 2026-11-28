@@ -1,5 +1,5 @@
 """The bring-up writes host/calib.py's file, not a parallel one: the host's four fields are derived from the steps' sections and
-validated there at every save; `--real` lands where the host looks; `can` records live from the emulated G474 (host/machsel.py)."""
+validated there at every save; `--real` lands where the host looks; `can` is not recorded from a link here (13 §A3: the hub's, P3.5c)."""
 
 import json
 
@@ -60,16 +60,6 @@ def test_real_lands_where_the_host_looks_and_status_says_what_the_host_makes_of_
     assert "host/calib.py:" in capsys.readouterr().out
 
 
-def test_can_records_live_from_the_emulated_g474_through_machsel(tmp_path):
-    from ident.live import record_can
-    from ident.step_can import analyse_can
-    ctx = Ctx(tmp_path, "real", CalFile(tmp_path / "calibration.json", "real"), None, {"scale": 0.25})
-    record_can(ctx, machsel.parse("emu"))
-    o = analyse_can(ctx)
-    assert o.ok, [c for c in o.checks if not c.ok]
-    assert o.values["state"] == "off" and o.sections["can"]["addresses"] == [1, 2, 3, 4, 5, 6]
-
-
 PLACEHOLDER = {"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1] * 6, "turns": [0] * 6, "zero": [0.0] * 6, "meta": {"placeholder": True}}
 
 
@@ -84,8 +74,8 @@ def test_the_flow_does_not_get_around_the_hosts_gate_for_the_real_machine(tmp_pa
     ctx = Ctx(tmp_path, "real", CalFile(f, "real"), None, {})
     with pytest.raises(Refused, match="placeholder"):  # valid but unsigned
         calibration_so_far(ctx, real)
-    assert bringup.main(["can", "--real", "--dir", str(tmp_path), "--machine", "real:/dev/cu.nonexistent"]) == 2
-    assert "placeholder" in capsys.readouterr().err
+    with pytest.raises(SystemExit):  # no link of its own any more (13 §A3): `can` is the hub's to record, or the human's
+        bringup.main(["can", "--real", "--dir", str(tmp_path), "--machine", "real:/dev/cu.nonexistent"])
     ctx.cal.data["meta"]["signed_off"] = True  # the operator's own word, in the file
     ctx.cal.save()
     c, _ = calibration_so_far(Ctx(tmp_path, "real", CalFile(f, "real"), None, {}), real)

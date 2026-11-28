@@ -51,6 +51,9 @@ class SerialFlasher:
                  delay_sd: float = 0.001, clock: Callable[[], float] = time.monotonic):
         import serial  # pyserial: the bench group
 
+        from host import owner  # noqa: PLC0415
+        owner.refuse_if_owned("vision.latency", "that port is the G474's: the LED board is another", device=port)
+
         self.ser, self.on, self.off, self.delay, self.delay_sd, self.clock = serial.Serial(port, baud), on, off, delay, delay_sd, clock
 
     def set(self, on: bool) -> float:

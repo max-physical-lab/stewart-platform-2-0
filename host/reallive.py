@@ -27,7 +27,7 @@ import numpy as np
 from hwc.serve.gate import Gate
 from hwc.serve.inbox import Inbox
 
-from . import hostframe, machsel, realcmd, realframe, realmove, realrecord, realscripts
+from . import hostframe, machsel, owner, realcmd, realframe, realmove, realrecord, realscripts
 from .host import Hold
 from .linkio import LinkError
 from .policy import REAL_POLICY
@@ -198,6 +198,7 @@ class RealLive:
                 return
             self._closed = True
             self.session.close(stop=True)
+            owner.release()  # (host/owner.py: the port is let go)
 
     # ---- threads ----
     def _frames(self) -> None:
@@ -284,10 +285,13 @@ def build(spec: machsel.MachineSpec, scale: float, log_path, emit, lease) -> Rea
 
     s = Session.open(spec, scale if spec.kind == "emu" else 1.0, log_path=log_path)
     try:
+        if spec.device is not None:  # the G474's port: who holds it, for the next opener's words (host/owner.py; the lock is the port's)
+            owner.claim(spec.device, f"host.server {spec}")
         rig = rig_of()
         live = RealLive(s, spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"])
         hostframe.drawn(s.ready()[0]).target([0, 0, 0, 0, 0, 0])  # its IK kernels loaded now, not by the first frame
     except BaseException:
         s.close()
+        owner.release()
         raise
     return live
