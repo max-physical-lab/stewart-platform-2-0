@@ -33,13 +33,15 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-import mujoco
 import numpy as np
 
 from .hit import PARTS, air
 from .impact import CONDIM
+
+if TYPE_CHECKING:  # (the ball's data and the host's strike law need no MuJoCo: only `add_ball` builds a model)
+    import mujoco
 
 AIR = 1.2  # kg/m³
 CONTACT_W = 2000.0  # rad/s: contact natural frequency (ω·dt = 0.2; contact lasts π/ω ≈ 1.6 ms)
@@ -101,6 +103,8 @@ def damping_ratio(e: float) -> float:
 def add_ball(spec: mujoco.MjSpec, ball: Ball) -> None:
     """A free `ball` body, parked (no weight, no contact) until Plant.place_ball
     puts it on the plate (unpark)."""
+    import mujoco  # here, not at the top: importing the ball's data must not load the simulator
+
     body: Any = spec.worldbody.add_body(name="ball", pos=[0, 0, 1])  # the stubs lack MjsBody's inertial fields
     body.explicitinertial = True
     body.ipos = np.zeros(3)  # unset, MjSpec puts the center of mass at the body's pos

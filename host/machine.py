@@ -31,12 +31,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
 
 from balance.kin import CrankIK
-from balance.plant import Plant
 
 from balance.drive import TICK as DRIVE_TICK
 from balance.servo import F5_RPM_MAX, RPM_MAX
@@ -45,6 +44,9 @@ from .firmware import TICK as FW_TICK
 from .firmware import G474, Calibration
 from .fwboot import SILENCE, STALL_ERR, STALL_TIME
 from .usb import Link
+
+if TYPE_CHECKING:  # (annotations only: the machine's interface does not need the MuJoCo plant to be imported)
+    from balance.plant import Plant
 
 READ_HZ = 100.0  # read slots per drive (controller-g474.md §3): 0x31 in 2/3 of them
 SPEED_RPM = F5_RPM_MAX  # F5 speed field default: above every speed the host plans for

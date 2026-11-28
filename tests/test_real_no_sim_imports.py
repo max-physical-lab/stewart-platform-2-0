@@ -1,0 +1,30 @@
+"""The real machine's control path does not load a simulator: importing what runs a real or emulated machine (the host's tick loop, the
+legs daemon, the G474 link) leaves MuJoCo and coal (the collision library) unimported. The sim and the real machine share the control
+code through its interface (host/machine.py `Machine`), not through the physics engine (acceptance 1: control core decoupled from I/O and sim)."""
+
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+MODULES = ("host.realrun", "host.realmachine", "host.host", "host.legs.daemon")
+
+
+def test_the_real_machines_modules_import_without_mujoco_or_coal():
+    code = ("import importlib, sys\n"
+            f"for m in {MODULES!r}: importlib.import_module(m)\n"
+            "print(sorted(m for m in ('mujoco', 'coal') if m in sys.modules))")
+    r = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, %r)\n%s" % (str(ROOT), code)],
+                       capture_output=True, text=True, cwd=ROOT)
+    assert r.returncode == 0, r.stderr[-800:]
+    assert r.stdout.strip() == "[]", f"a simulator was imported by the real path: {r.stdout.strip()}"
+
+
+def test_the_ball_still_builds_its_mujoco_body_when_asked():
+    import mujoco
+
+    from balance.ball import BALLS, add_ball
+
+    spec = mujoco.MjSpec()
+    add_ball(spec, BALLS["golf"])
+    assert spec.compile().nbody == 2  # world + ball
