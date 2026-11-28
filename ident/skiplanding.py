@@ -32,7 +32,9 @@ def due(st: dict, last: tuple[str, np.ndarray] | None) -> bool:
         return False
     if (st.get("run") or {}).get("phase") in BUSY or st.get("fault"):
         return False
-    return st.get("state") == "off" or (st.get("state") in HELD and np.abs(th - 16.0).max() < HOME_TOL)
+    if st.get("state") == "off":  # released at pose 0 the legs sag below it; released anywhere else (θ80 stays up) is not a landing,
+        return bool(th.max() < 16.0 + HOME_TOL)  # and the judge's FK did not converge there (2026-11-29, it killed the watcher)
+    return st.get("state") in HELD and bool(np.abs(th - 16.0).max() < HOME_TOL)
 
 
 def same_skip(a: SW.Judgement, b: SW.Judgement) -> bool:

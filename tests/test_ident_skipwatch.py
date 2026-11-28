@@ -41,6 +41,7 @@ def test_a_landing_is_checked_once_per_arrival_at_pose_0_while_held():
     assert not due(home, ("on", np.array(home["theta"])))  # checked already: not again while it rests there
     assert due(landed, ("on", np.array(home["theta"])))  # released after the held check: the landed one too
     assert not due({**home, "theta": [20, 16, 16, 16, 16, 16]}, None)  # held away from pose 0
+    assert not due({"state": "off", "theta": [79.6, 79.9, 79.8, 79.7, 79.9, 79.8]}, None)  # released up at θ80: not a landing
     assert due(landed, ("off", np.array(landed["theta"]) + [3, 0, 0, 0, 0, 0]))  # turned by hand since: again
     assert not due({**home, "run": {"phase": "running"}}, None) and not due({**home, "fault": "x"}, None)
 
