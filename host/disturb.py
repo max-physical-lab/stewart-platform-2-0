@@ -43,7 +43,7 @@ from .rate import RATE
 from .readout import Readout
 from .response import Response, baseline
 
-ACTIONS = ("disturb", "undisturb", "stream")
+from .verbtable import DISTURB_ACTIONS as ACTIONS  # noqa: F401  (re-exported for host/commands.py; the one list: host/verbtable.py)
 KEEP = 8  # events the frames list (the newest)
 WINDOW = 0.3  # s of deviation before an event: its baseline
 SAMPLE = 2.5e-3  # s between the live session's samples of an open response (a host slower than 400 Hz: every tick)

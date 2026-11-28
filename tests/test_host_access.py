@@ -92,12 +92,13 @@ def test_one_page_drives_any_page_stops():
     assert lease.refuses(1, go) is None and lease.holder is None  # not taken by the session: takes nothing
     assert admit(1, go) is None and lease.holder == 1
     assert "#1" in (admit(2, {"type": "stream", "pose": [0] * 6}) or "")  # another page's: refused, says whose
-    for free in ({"type": "power", "action": "stop"}, {"type": "power", "action": "release"}, {"type": "stopScript"},
+    for free in ({"type": "power", "action": "stop"}, {"type": "stopScript"},
                  {"type": "sim", "action": "pause", "on": True}, {"type": "sim", "action": "undisturb"},
                  {"type": "ranges", "pose": [0] * 6}, {"type": "sim", "action": "preview"}):
         assert admit(2, free) is None and lease.holder == 1  # every page's, and they take nothing
     assert admit(2, {"type": "sim", "action": "pause", "on": False}) is not None  # a Resume moves it
     assert admit(2, {"type": "power", "action": "enable"}) is not None
+    assert admit(2, {"type": "power", "action": "release"}) is not None  # guarded on every kind: the holder's (verbs, 04 §7.4)
     now[0] = LEASE + 0.1  # the holder silent past LEASE: the next page's
     assert admit(2, go) is None and lease.holder == 2
     lease.leave(2)  # its page closed

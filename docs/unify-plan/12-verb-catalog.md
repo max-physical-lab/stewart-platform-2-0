@@ -72,13 +72,13 @@
 | type.action | kinds | lease | type 旗標 | key 旗標 | args | widget | CLI | agentArm | 擁有步驟 |
 |---|---|---|---|---|---|---|---|---|---|
 | `mode` | all | lease | drives | — | `mode:enum(modereg.MODES)`（pos）、`secs?:num (0,300]`（real／emu 必填）、`scale?:num (0,1]`、`record?:slug`、`base?:int 0..13`（只給 balance，`ident/calibrate.py:30-33`） | `bar.modes`、`preflight.start` | `mode NAME [--secs S] [--scale K] [--record ID] [--base K]` | 需要（idle 免） | P1.4（欄位 secs/scale/record/base：P5.5） |
-| `stream` | sim | lease | drives、coalesced | — | `target:pose` | `target.sliders` | 無（`cli_why`: 連續手勢；agent 用 `move`／`run`） | — | 既有 |
-| `move` | all | lease | drives | — | `target:pose`、`speed?:num`、`dry?:bool` | `move.go`、`ztool.go` | `move --pose x,y,z,r,p,w [--speed S] [--dry]` | 需要（`--dry` 免） | P1.2 |
-| `script` | all | lease | drives | — | `name:enum(scripts.SCRIPTS)`（pos）、`params?:params`、`record?:slug` | `script.run` | `run NAME [k=v …] [--record ID]` | 需要 | P1.2；`record` 欄位 P4.3d |
+| `stream` | sim | lease | drives、coalesced | — | `pose:pose`（現行線路鍵，P1.2 不改 sim 訊息形狀） | `target.sliders` | 無（`cli_why`: 連續手勢；agent 用 `move`／`run`） | — | 既有 |
+| `move` | all | lease | drives | — | `target:pose`、`speed?:num`、`dry?:bool` | `move.go`、`ztool.go` | `move --target x,y,z,r,p,w [--speed S] [--dry]`（旗標名＝線路鍵） | 需要（`--dry` 免） | P1.2 |
+| `script` | all | lease | drives | — | `name:str`（pos；sim 的 `scripts.SCRIPTS` 與 real 的 `realscripts.REGISTRY` 是兩張表，由處理器驗）、`params?:params`、`record?:slug`（P1.2 起取代 `{type:record}`） | `script.run` | `run NAME [k=v …] [--record ID]` | 需要 | P1.2；`record` 欄位 P4.3d |
 | `stopScript` | all | **free** | — | paused_ok | — | `script.stop` | `stop-script` | 永遠免 | P1.3 |
 | `ranges` | sim | free | coalesced | — | 現行處理器的鍵（`host/commands.py`） | `target.walls` | 無（`cli_why`: 只供頁面畫可達邊界；agent 用 `geom` 路由） | — | 既有 |
-| `return` | all（emu／real 自 P5.7） | lease | — | — | `distance:num`、`azimuth:num`、`height?:num`、`offset?`（sim only，08 D9） | `ret.aim` | `return --distance D --azimuth A [--height H]` | 需要 | P1.2；`host/aims.py` P5.5a |
-| `rally` | all（emu／real 自 P5.7） | lease | — | — | `distance:num`、`azimuth:num`、`height:num` | `rally.aim` | `rally --distance D --azimuth A --height H` | 需要 | 同上 |
+| `return` | sim（P5.7 起加 emu／real；P1.2 落地為 sim-only，其他 kind 回 `not_on_kind`） | lease | — | — | `distance?:num`、`azimuth?:num`、`height?:num`（現行處理器三者皆可選）、`offset?`（sim only，08 D9） | `ret.aim` | `return --distance D --azimuth A [--height H]` | 需要 | P1.2；`host/aims.py` P5.5a |
+| `rally` | sim（P5.7 起加 emu／real） | lease | — | — | `params?:params`（現行 `rallylive.configure` 的鍵；P5.7 定型） | `rally.aim` | `rally --distance D --azimuth A --height H` | 需要 | 同上 |
 
 `{type:"record"}` 作廢，錄製只經 `script`／`mode` 的 `record` 欄位（00-R3、10-C4、11-C11）。
 
@@ -94,7 +94,7 @@
 | `sim.{reset,kind}` | lease | — | 現行鍵 | `pitcher.reset`、`pitcher.kind` | `sim reset`、`sim kind NAME` |
 | `sim.{disturb,stream}` | lease | — | 現行鍵（`host/disturb.py:46` `ACTIONS`） | `disturb.*` | `sim disturb …`、`sim stream …` |
 
-`sim` type 現在已在 `with_action` 與 `refusal_action`（`host/policy.py:27-28`）。「現行鍵」在 P1.2 以 `tests/fixtures/playground_msgs.json`（10-X5）錄到的實際訊息為準寫進 schema；P1.2 不得改變任何 sim 訊息的形狀（`test_wire_golden`）。
+`sim` type 現在已在 `with_action` 與 `refusal_action`（`host/policy.py:27-28`）。「現行鍵」在 P1.2 以 `params?:params`（尾端 `k=v`，放在訊息頂層）落地；`tests/fixtures/playground_msgs.json`（10-X5）錄到實際訊息後再逐列定型；P1.2 不得改變任何 sim 訊息的形狀（`test_wire_golden`）。
 
 ### 3.5 腿台架與校準
 

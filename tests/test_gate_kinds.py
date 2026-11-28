@@ -3,7 +3,9 @@ policy.KINDS is refused as unknown before it reaches the inbox (Return's aim was
 import ast
 from pathlib import Path
 
-from host.policy import KINDS
+from host.verbs import message_types
+
+KINDS = message_types()
 
 ROOT = Path(__file__).resolve().parents[1]
 

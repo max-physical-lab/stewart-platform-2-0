@@ -1,7 +1,7 @@
 """The real machine's commands (host/reallive.py): what a page may send, who may, and what each does.
 
 Everyone watches; the lease (hwc.serve.lease) says who commands. Stop is every page's. Anything else that drives the machine (a power
-action but stop, a mode, a script, a record) is taken only from the page that holds the lease, and a page holds it after a
+action but stop, a mode, a script) is taken only from the page that holds the lease, and a page holds it after a
 `claim` (taken, a no-op: the lease is renewed by any command the session takes, so a script client sends one a second to keep it
 past hwc.serve.lease.LEASE). A page that has not claimed is refused with the way out in the message.
 
@@ -12,10 +12,8 @@ from __future__ import annotations
 
 from hwc.serve.inbox import refusal
 
-from . import realmove, realrecord, realscripts
+from . import realmove, realrecord, realscripts, verbs, wire
 from .policy import KINDS, REAL_POLICY
-
-ACTIONS = ("enable", "release", "stop", "clear", "reboot")
 
 
 def admit(live, msg, page) -> bool | str:
@@ -26,6 +24,8 @@ def admit(live, msg, page) -> bool | str:
         return _no(live, page, msg, "a command is a JSON object with a string type (and action)")
     if kind not in KINDS:
         return _no(live, page, msg, f"unknown command {kind!r}")
+    if why := verbs.allowed(verbs.find(msg), live.spec.kind, getattr(live, "rig_kind", "platform")):
+        return _no(live, page, msg, why)
     if kind == "claim":
         return "claimed"
     if not leads(live, msg, page):
@@ -52,8 +52,8 @@ def power(live, msg: dict) -> None:
     """A power action (Session.power's rules). Anything but Enable ends what drove the machine whether or not the G474 took it (a Stop it
     refuses, a link that drops mid-command): the host holds where it is, never a mode still running toward a target."""
     action = msg.get("action")
-    if action not in ACTIONS:
-        raise ValueError(f"power: {action!r}: one of {ACTIONS}")
+    if action not in wire.ACTIONS:
+        raise ValueError(f"power: {action!r}: one of {wire.ACTIONS}")
     try:
         live.session.power(action, force=msg.get("force") is True, leg=msg.get("leg"))
     finally:
@@ -74,12 +74,12 @@ def run(live, page, msg: dict) -> None:
             raise ValueError(f"mode {msg.get('mode')!r}: the real machine holds (idle) for now")
         live.session.set_mode("hold")
         live.hold()
+    elif kind == "script" and msg.get("record") is not None:
+        record(live, page, msg)
     elif kind == "script":
         realscripts.start(live, page, msg.get("name"), msg)
     elif kind == "move":
         realmove.start(live, page, msg)
-    elif kind == "record":
-        record(live, page, msg)
     elif kind == "stopScript":
         realscripts.stop(live)
     else:
@@ -87,11 +87,12 @@ def run(live, page, msg: dict) -> None:
 
 
 def record(live, page, msg: dict) -> None:
-    """Run `msg.script` and record it as design/out/runs/<msg.name>.json (host/realrecord.py): refused before anything starts if either fails."""
-    name = msg.get("script")
+    """A script with `record` (a slug, or "" for a stamped name): run `msg.name` and record it as design/out/runs/<record>.json
+    (host/realrecord.py); refused before anything starts if either fails. ({type: record} is gone: 00-R3.)"""
+    name = msg.get("name")
     if name not in realscripts.REGISTRY:
         raise ValueError(f"script {name!r}: one of {list(realscripts.REGISTRY)}")
     meta = {"script": name, "params": realscripts.params(msg), "machine": str(live.spec), "hz": live.session.runner.rate}
     label = f"{live.spec} machine: {realscripts.excite(**meta['params']).label}"  # (the run's own numbers, not the registry's defaults)
-    rec = realrecord.Recording(msg.get("name") or realrecord.stamp_name(str(live.spec), name), label, meta)
+    rec = realrecord.Recording(msg.get("record") or realrecord.stamp_name(str(live.spec), name), label, meta)
     realscripts.start(live, page, name, msg, rec)

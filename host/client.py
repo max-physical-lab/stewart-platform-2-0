@@ -193,7 +193,7 @@ class Client:
 
     def record(self, name: str, script: str, timeout: float = START, **params) -> None:
         """Run `script` and record it (host/realrecord.py) as design/out/runs/<name>.json."""
-        self.command({"type": "record", "name": name, "script": script, **params}, self._script_up, timeout)
+        self.command({"type": "script", "name": script, "record": name, **params}, self._script_up, timeout)
 
     def wait_recorded(self, name: str, timeout: float = 60.0) -> dict:
         """The server's word that recording `name` is written ({name, path, samples, ended}); TimeoutError after `timeout` s."""

@@ -1,0 +1,96 @@
+"""host/verbs.py + host/verbtable.py: one table derives the policies, KINDS, TAKEN and hello.verbs (12-verb-catalog.md §6)."""
+
+import ast
+import subprocess
+import sys
+from pathlib import Path
+
+from host import verbs
+
+ROOT = Path(__file__).resolve().parents[1]
+STOP, REL, SS = ("power", "stop"), ("power", "release"), ("stopScript", None)
+
+# host/policy.py before the table (3ba6e417 :20-36, :44-50), literally
+OLD_SIM = dict(urgent={STOP, REL}, coalesced={"stream", "ranges"}, drives={"mode", "stream", "move", "script", "power"},
+               free={STOP, REL, SS, ("sim", "undisturb"), ("ranges", None), ("sim", "preview")}, pausing={("sim", "pause")},
+               with_action={"power", "sim"}, refusal_action={"sim"})
+OLD_REAL = dict(OLD_SIM, drives=OLD_SIM["drives"] | {"record"}, free={STOP}, pausing=set(), refusal_action=set())
+OLD_TAKEN = {("sim", "timescale"), ("sim", "preview"), ("sim", "undisturb"), STOP, REL, SS}
+OLD_KINDS = {"mode", "stream", "move", "script", "stopScript", "ranges", "return", "rally", "power", "sim", "claim", "record"}
+# 04 §7.4: every difference is on purpose. (field, kind) -> (added, removed)
+DELIBERATE = {
+    ("free", "sim"): (set(), {REL}),  # Release is guarded on every kind: the holder's
+    ("free", "real"): ({SS}, set()),  # a script's Stop is every page's (realcmd.py:3 always said so)
+    ("drives", "real"): (set(), {"stream", "record"}),  # no stream on real; {type: record} is gone (00-R3: script's record)
+    ("coalesced", "real"): (set(), {"stream", "ranges"}),  # sim-only types
+    ("with_action", "real"): (set(), {"sim"}),
+}
+
+
+def _diff(field: str, kind: str, old: dict) -> tuple[set, set]:
+    new = set(getattr(verbs.policy_for(kind), field))
+    return new - set(old[field]), set(old[field]) - new
+
+
+def test_derived_policy_equals_previous_except_listed():
+    for kind, old in (("sim", OLD_SIM), ("real", OLD_REAL)):
+        for field in old:
+            assert _diff(field, kind, old) == DELIBERATE.get((field, kind), (set(), set())), (field, kind)
+    assert verbs.policy_for("emu") == verbs.policy_for("real")
+    assert verbs.taken("sim") - OLD_TAKEN == {("claim", None)} and OLD_TAKEN <= verbs.taken("sim")  # claim: D18 (no simulated time)
+    assert verbs.message_types() == OLD_KINDS - {"record"}
+
+
+def test_rows_unique_and_type_level_flags_are_uniform():
+    rows = verbs.rows()
+    assert len({v.key for v in rows}) == len(rows)
+    for t in {v.type for v in rows}:
+        assert len({(v.drives, v.coalesced) for v in rows if v.type == t}) == 1, t
+    assert all(v.lease in ("free", "lease") for v in rows)
+    assert all(a.type in verbs.ARG_TYPES for v in rows for a in v.args)
+
+
+def _compared(path: str, fn: str, name: str = "kind") -> set[str]:
+    tree = ast.parse((ROOT / path).read_text())
+    f = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == fn)
+    return {c.value for node in ast.walk(f) if isinstance(node, ast.Compare) and isinstance(node.left, ast.Name) and node.left.id == name
+            for c in node.comparators if isinstance(c, ast.Constant) and isinstance(c.value, str)}
+
+
+def test_every_dispatched_kind_is_a_verb_and_back():
+    sim, real = _compared("host/commands.py", "apply"), _compared("host/realcmd.py", "run") | _compared("host/realcmd.py", "admit")
+    assert sim and real
+    types = verbs.message_types()
+    assert sim <= types and real <= types, (sim - types, real - types)
+    assert types <= sim | real, f"a verb nobody dispatches: {types - sim - real}"
+    for kind, handled in (("sim", sim | {"claim"}), ("real", real)):  # (the sim's claim: unknown until P1.3)
+        assert {v.type for v in verbs.on(kind)} <= handled, (kind, {v.type for v in verbs.on(kind)} - handled)
+
+
+def test_allowed_names_where_a_verb_is():
+    reboot = verbs.find({"type": "power", "action": "reboot", "leg": 1})
+    assert reboot is not None and verbs.allowed(reboot, "sim", "platform").startswith("not_on_kind")  # pyright: ignore[reportOptionalMemberAccess]
+    assert verbs.allowed(reboot, "emu", "platform") is None
+    stream = verbs.find({"type": "stream", "pose": [0] * 6})
+    assert "sim" in (verbs.allowed(stream, "real") or "")
+    assert verbs.find({"type": "power", "action": "jump"}) is None and verbs.allowed(None, "real") is None
+    assert verbs.find({"type": "move", "action": "x"}) is verbs.find({"type": "move"})  # (no action in a type without one)
+
+
+def test_hello_verbs_filtered_by_kind_and_rig():
+    sim = {(v["type"], v["action"]) for v in verbs.hello_verbs("sim")}
+    real = {(v["type"], v["action"]) for v in verbs.hello_verbs("real")}
+    assert ("stream", None) in sim and ("stream", None) not in real
+    assert ("power", "reboot") in real and ("power", "reboot") not in sim
+    assert not [v for v in verbs.hello_verbs("real", "crank-level") if v["type"] in ("move", "script", "mode")]
+    rel = next(v for v in verbs.hello_verbs("real") if v["action"] == "release")
+    assert rel["args"] == {"force?": "bool", "hand_on_plate?": "bool"} and rel["guiOnly"] == ["force", "hand_on_plate"]
+
+
+def test_verbs_imports_nothing_heavy():
+    code = ("import sys; sys.path.insert(0, %r)\nimport host.verbs, host.verbtable\nhost.verbs.rows()\n"
+            "a = sorted(m for m in ('mujoco', 'coal', 'numpy') if m in sys.modules)\nimport host.powerrules\n"
+            "print(a, sorted(m for m in ('mujoco', 'coal') if m in sys.modules))") % str(ROOT)
+    r = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, cwd=ROOT)
+    assert r.returncode == 0, r.stderr[-800:]
+    assert r.stdout.strip() == "[] []", r.stdout  # (powerrules reads wiremsg, which has numpy: no simulator)

@@ -1,0 +1,149 @@
+"""One verb table (docs/unify-plan/12-verb-catalog.md): the rows live in host/verbtable.py; this module derives from them what used to be
+written out several times — hwc's Policy per kind (host/policy.py POLICY / REAL_POLICY), the session's message types (KINDS), what is
+taken while the simulation is paused (TAKEN), hello.verbs, and whether a verb exists on this kind and rig (`allowed`).
+
+hwc keys `drives` and `coalesced` by type, so every row of one type must agree on them (asserted at import). Light on purpose: importing
+it loads no simulator and no numpy (tests/test_verbs.py::test_verbs_imports_nothing_heavy)."""
+
+from __future__ import annotations
+
+import functools
+import importlib
+from dataclasses import dataclass, field
+
+from hwc.serve.policy import Policy
+
+SIM, EMU, REAL = "sim", "emu", "real"
+ALL, MACHINE = frozenset({SIM, EMU, REAL}), frozenset({EMU, REAL})
+PLATFORM, CRANK = "platform", "crank-level"
+BOTH = frozenset({PLATFORM, CRANK})
+ARG_TYPES = ("num", "int", "bool", "str", "slug", "leg", "legs", "pose", "deg6", "ma6", "enum", "params", "traj")  # 12 §2
+
+
+@dataclass(frozen=True)
+class Arg:
+    name: str
+    type: str
+    optional: bool = False
+    pos: bool = False  # a positional CLI argument (schema order)
+    source: str | None = None  # enum: "module:NAME" of the one list it takes its values from (resolved lazily)
+
+    def choices(self) -> tuple[str, ...]:
+        if self.source is None:
+            return ()
+        mod, name = self.source.split(":")
+        return tuple(getattr(importlib.import_module(mod), name))
+
+
+def args(spec: str) -> tuple[Arg, ...]:
+    """'mode:enum(host.modereg:MODES)@ speed?:num' -> Args: `?` optional, `@` positional, enum(<module:NAME>) its values' source."""
+    out = []
+    for tok in spec.split():
+        name, _, typ = tok.partition(":")
+        pos, typ = typ.endswith("@"), typ.rstrip("@")
+        typ, _, src = typ.partition("(")
+        assert typ in ARG_TYPES, tok
+        out.append(Arg(name.rstrip("?"), typ, name.endswith("?"), pos, src.rstrip(")") or None))
+    return tuple(out)
+
+
+@dataclass(frozen=True)
+class Verb:
+    type: str
+    action: str | None = None
+    kinds: frozenset = ALL
+    rigs: frozenset = frozenset({PLATFORM})
+    lease: str = "lease"  # "free": every page's; "lease": the holder's (or nobody's: the first command takes it)
+    urgent: bool = False  # around the queue (hwc Inbox)
+    drives: bool = False  # dropped when an urgent one comes after it (type-level)
+    coalesced: bool = False  # only a page's latest waits (type-level)
+    paused_ok: bool = False  # taken while the simulation is paused (TAKEN)
+    pausing: bool = False  # free with on:true only (hwc Policy.pausing)
+    route_by_action: bool = False  # a refusal repeats `action` (the page routes by it)
+    args: tuple = ()
+    widget: str | None = None  # the playground control's id; its data-verb is "type.action"
+    cli: str | None = None  # host.client usage; None: not exposed (cli_why says why)
+    cli_why: str = ""
+    gui_only: tuple = ()  # argument names only a GUI connection may send ("*": the whole row): 12 §1 gui_only
+    agent_arm: bool = False  # on kind=real, an agent connection needs the user's agentArm (13 §A5, P1.11)
+    summary: str = ""
+    owner: str = field(default="", compare=False)  # the step that made the row (12's "擁有步驟")
+
+    @property
+    def key(self) -> tuple[str, str | None]:
+        return self.type, self.action
+
+    @property
+    def name(self) -> str:
+        return self.type if self.action is None else f"{self.type}.{self.action}"
+
+
+@functools.cache
+def rows() -> tuple[Verb, ...]:
+    """host/verbtable.py's VERBS, checked once: one row per (type, action), drives / coalesced uniform within a type."""
+    from .verbtable import VERBS  # noqa: PLC0415  (the table imports Verb and args from here)
+
+    assert len({v.key for v in VERBS}) == len(VERBS), "a (type, action) row twice"
+    for t in {v.type for v in VERBS}:
+        assert len({(v.drives, v.coalesced) for v in VERBS if v.type == t}) == 1, f"{t}: drives / coalesced differ within the type"
+    return VERBS
+
+
+@functools.cache
+def _by_key() -> dict:
+    return {v.key: v for v in rows()}
+
+
+@functools.cache
+def with_action() -> frozenset[str]:
+    return frozenset(v.type for v in rows() if v.action is not None)
+
+
+def find(msg) -> Verb | None:
+    """The row of a command (None: no such type and action)."""
+    if not isinstance(msg, dict):
+        return None
+    kind = msg.get("type")
+    return _by_key().get((kind, msg.get("action") if kind in with_action() else None))
+
+
+def allowed(v: Verb | None, kind: str, rig: str = PLATFORM) -> str | None:
+    """None, or why the verb is not on this machine: "not_on_kind: …" / "not_on_rig: …" naming where it is."""
+    if v is None:
+        return None
+    if kind not in v.kinds:
+        return f"not_on_kind: {v.name} is not on the {kind} machine (it is on {', '.join(sorted(v.kinds))})"
+    if rig not in v.rigs:
+        return f"not_on_rig: {v.name} is not on the {rig} rig (it is on {', '.join(sorted(v.rigs))})"
+    return None
+
+
+def on(kind: str) -> tuple[Verb, ...]:
+    return tuple(v for v in rows() if kind in v.kinds)
+
+
+def policy_for(kind: str) -> Policy:
+    """hwc's Policy for this kind, derived from the rows that exist on it."""
+    vs = on(kind)
+    return Policy(urgent=frozenset(v.key for v in vs if v.urgent), coalesced=frozenset(v.type for v in vs if v.coalesced),
+                  drives=frozenset(v.type for v in vs if v.drives), free=frozenset(v.key for v in vs if v.lease == "free"),
+                  pausing=frozenset(v.key for v in vs if v.pausing), with_action=with_action() & {v.type for v in vs},
+                  refusal_action=frozenset(v.type for v in vs if v.route_by_action))
+
+
+def taken(kind: str) -> set:
+    """What a paused simulation takes (applied at once by the parked thread)."""
+    return {v.key for v in on(kind) if v.paused_ok}
+
+
+def message_types() -> set[str]:
+    """Every command type of any kind: the session's admit knows them all, and refuses one that is not on its kind by `allowed`."""
+    return {v.type for v in rows()}
+
+
+def hello_verbs(kind: str, rig: str = PLATFORM) -> list[dict]:
+    """hello.verbs: the rows on this kind and rig, as the pages and host.client read them."""
+    return [{"type": v.type, "action": v.action, "lease": v.lease, "urgent": v.urgent, "widget": v.widget, "cli": v.cli,
+             "args": {a.name + ("?" if a.optional else ""): a.type for a in v.args}, "summary": v.summary, "agentArm": v.agent_arm,
+             **({"guiOnly": list(v.gui_only)} if v.gui_only else {})}
+            for v in on(kind) if rig in v.rigs]

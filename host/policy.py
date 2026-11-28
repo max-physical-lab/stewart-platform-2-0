@@ -4,7 +4,7 @@ The queue, the lease and the refusals are hwc.serve's (inbox, lease, app); the P
 
 - urgent: Stop and Release go around the queue, and what drove the machine before them is dropped (`DRIVES`);
 - coalesced: a page's stream target and its sliders' ranges request: only the latest waits;
-- free: every page's whoever holds the lease: Stop, Release, a script's Stop, the disturbances' Stop all, a throw's
+- free: every page's whoever holds the lease: Stop, a script's Stop, the disturbances' Stop all, a throw's
   `preview`, the sliders' `ranges`; a Pause (not a Resume) is every page's too;
 - refusals repeat a sim command's `action` (the page routes the answer by it).
 
@@ -12,28 +12,16 @@ The queue, the lease and the refusals are hwc.serve's (inbox, lease, app); the P
 
 from __future__ import annotations
 
-from dataclasses import replace
-
 from hwc.serve.inbox import refusal as _refusal
-from hwc.serve.policy import Policy
 
-POLICY = Policy(
-    urgent=frozenset({("power", "stop"), ("power", "release")}),
-    coalesced=frozenset({"stream", "ranges"}),
-    drives=frozenset({"mode", "stream", "move", "script", "power"}),  # moot once a Stop or Release came after them
-    free=frozenset({("power", "stop"), ("power", "release"), ("stopScript", None), ("sim", "undisturb"),
-                    ("ranges", None), ("sim", "preview")}),
-    pausing=frozenset({("sim", "pause")}),
-    with_action=frozenset({"power", "sim"}),
-    refusal_action=frozenset({"sim"}),
-)
+from . import verbs
+
+POLICY = verbs.policy_for("sim")  # derived from the verb table (host/verbtable.py; 12-verb-catalog.md)
 DRIVES = POLICY.drives
 
-# The real machine's (host/reallive.py): the same queue and lease, a stricter table. Every page watches and Stop is every page's; Release
-# and what drives need the lease (`claim` takes or renews it: a page is read-only until it has claimed; a script client sends one a
-# second, host/realcmd.py); Stop and Release go around the queue.
-REAL_POLICY = replace(POLICY, drives=POLICY.drives | {"record"}, free=frozenset({("power", "stop")}), pausing=frozenset(),
-                      refusal_action=frozenset())  # (urgent, coalesced, with_action: the simulated session's)
+# The real machine's (host/reallive.py): the same queue and lease, a stricter table (Release needs the lease there, as here; Stop and a
+# script's Stop are every page's; `claim` takes or renews the lease, host/realcmd.py). emu and real share it.
+REAL_POLICY = verbs.policy_for("real")
 
 
 def refusal(msg, message: str, to=None) -> dict:
@@ -41,13 +29,10 @@ def refusal(msg, message: str, to=None) -> dict:
     return _refusal(msg, message, to, POLICY)
 
 
-# taken while paused (applied at once by the parked thread: no simulated time passes): the timescale, the
-# Pitcher's preview, an undisturb (it only takes load off: FREE), Stop, Release, a script's Stop;
-# the rest is refused (nothing moves to act on it). Verified: admit -> inbox -> park() runs _commands()
-TAKEN = {("sim", "timescale"), ("sim", "preview"), ("sim", "undisturb"), ("power", "stop"), ("power", "release"),
-         ("stopScript", None)}
-KINDS = {"mode", "stream", "move", "script", "stopScript", "ranges", "return", "rally", "power", "sim",
-         "claim", "record"}  # host/commands.py run's; claim and record are the real machine's (host/realcmd.py: the sim answers "unknown command")
+# taken while paused (applied at once by the parked thread: no simulated time passes): the rows marked paused_ok (the timescale, the
+# Pitcher's preview, an undisturb, Stop, Release, a script's Stop); the rest is refused (nothing moves to act on it).
+TAKEN = verbs.taken("sim")
+KINDS = verbs.message_types()  # every type of every kind: one not on the sim is refused by verbs.allowed, naming where it is
 CERTIFY_S = 120.0  # s one certification call of a script's start may take (its trajectory's check, its way home: host/realscripts.py LIMIT, each)
 ACTED = "acted"  # admit's verdict for a Pause or Resume: done here, nothing queued
 
@@ -66,6 +51,9 @@ def admit(live, msg, page) -> bool | str:
         return False
     if kind not in KINDS:
         live._out({"type": "refused", "to": page, "re": kind, "message": f"unknown command {kind!r}"})
+        return False
+    if why := verbs.allowed(verbs.find(msg), "sim", "platform"):
+        live._out({"type": "refused", "to": page, "re": kind, **({"action": act} if kind in POLICY.refusal_action else {}), "message": why})
         return False
     gate, key = live.gate, POLICY.key(msg)  # (type, action): the action only for the types POLICY says have one
     if key in POLICY.pausing:
