@@ -3,8 +3,8 @@ open of the G474: a second opener, 13 §A3); it is recorded through the hub (`ca
 (`RECIPE_CAN`), and `--real` only analyses.
 
 The link needs a CONFIG (host/calib.py). `real:` goes through the host's own gate (host/machsel.py `gate`): the file must
-validate AND be signed off (`meta.signed_off`, or measured: a placeholder or identity file is refused), exactly as for the server and
-the console; there is no bring-up exception, so before the leg map exists the operator signs a placeholder off (docs/bringup.md §1.2)
+validate AND carry a sign-off that holds for its wiring (host/calsign.py; a placeholder or identity file is refused until the operator signs
+it off with `host.calcli signoff`), exactly as for the server and the console; there is no bring-up exception, so before the leg map exists the operator signs a placeholder off (docs/bringup.md §1.2)
 or this step is recorded by hand (`RECIPE_CAN`). `emu` is wired as the plant is: the file's calibration when it validates, else identity.
 """
 

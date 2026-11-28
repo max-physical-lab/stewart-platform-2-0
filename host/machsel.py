@@ -6,8 +6,9 @@
 
 `real` is refused unless the machine's calibration is present and valid (host/calib.py: the CAN leg map and
 directions, the homing turn counts, the encoders' zero error): without them the host would drive the wrong leg,
-or the right one the wrong way. The refusal names the bring-up step that makes the missing part, and a placeholder or
-identity file (nothing measured) is refused too unless its meta says `signed_off` (host/calib.py `require_signed`). `emu` is
+or the right one the wrong way. The refusal names the bring-up step that makes the missing part. A file without a sign-off that holds
+for its wiring is refused too (host/calsign.py: `host.calcli signoff` by the operator; a placeholder or identity file included; host/calib.py
+`require_signed`). `emu` is
 wired as the plant is (identity), so it needs no file; the calibration it is driven by is its own (the turns of where it landed).
 """
 

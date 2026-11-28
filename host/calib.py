@@ -10,9 +10,9 @@ the wrong leg or the right one the wrong way, and a wrong turn count swings a cr
      "turns":  [0, 0, 0, 0, 0, 0],        # turns[i]: the whole crank turns (2π/N each) leg i's boot residue is off (§1.1: ident/turns.py)
      "zero":   [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],   # zero[i]: leg i's encoder zero error, crank rad (§2: ident/homing.py -> Host.cal)
      "current_ma": [3000, 3000, 3000, 3000, 3000, 3000],  # optional, default 3000: leg i's drive working current, mA (100-3000)
-     "meta":   {...}}                     # optional: who/when/how it was measured. Read: `signed_off` (true: the operator
-                                          # confirms the mapping against the wiring), `placeholder`, `fw` (the firmware hash
-                                          # the G474 must report: an int or "0x…"; another is refused)
+     "meta":   {...}}                     # optional: who/when/how it was measured. Read: `placeholder`, `fw` (the firmware hash
+                                          # the G474 must report: an int or "0x…"; another is refused). `signed_off` is read only
+                                          # in a flat file (no store sections): the sign-off of a store file is host/calsign.py
 
 `legmap`, `sign`, `turns` and `current_ma` go to the G474 in a CONFIG frame at every connect (host/wire.py: the firmware
 applies them; it reports the CRC it holds, and the host refuses to drive a G474 that holds another); `zero`
@@ -20,15 +20,16 @@ is the host's own (Host.cal). A leg that reads wrong by whole turns (moved while
 in any state, by host/rezero.py (ORIGIN: nothing moves; it saves `turns` and `zero`). To change the working current: edit `current_ma`, Release the machine (off), reconnect:
 the host sends the new CONFIG to the off G474, whose boot provisions every drive again (0x83, RAM only: each drive's
 flash is never written, so a drive power-cycled on its own comes back at the flash value until the G474 boots it). Where it lives: SP2_CALIBRATION, else design/out/calibration.json.
-`real:` refuses a placeholder (`meta.placeholder`) or an identity file (the emulator's wiring: nothing was measured)
-unless `meta.signed_off` is true: `require_signed`. `save`/`write_host` write through host/calstore.py (one writer: read, change their keys, write back under a lock, as a new rev with a snapshot).
+`real:` refuses a file without a sign-off that holds for its wiring (host/calsign.py `verdict`: a store file needs `signoff`, bound to the
+legmap and signs it was made for; a flat file needs `meta.signed_off`, the placeholder and identity included): `require_signed`.
+`save`/`write_host` write through host/calstore.py (one writer: read, change their keys, write back under a lock, as a new rev with a snapshot).
 """
 
 from __future__ import annotations
 
 import json
 import math
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -128,12 +129,18 @@ def validate(raw) -> Calib:
             ok = False
         if not ok:
             raise CalibrationError(f"meta.fw {fw!r}: want the firmware hash as an int below 2**32 or a hex string")
-    return Calib(tuple(legmap), tuple(sign), tuple(turns), tuple(float(z) for z in zero), meta, tuple(current), raw.get("rev"))
+    from . import calsign  # noqa: PLC0415 (calsign reads the store; this module is read by it)
+    gate = asdict(calsign.verdict(raw))
+    return Calib(tuple(legmap), tuple(sign), tuple(turns), tuple(float(z) for z in zero), meta, tuple(current), raw.get("rev"), gate)
 
 
 def require_signed(calib: Calib) -> Calib:
-    """`calib` for the real machine: a placeholder or an identity file (nothing measured: the wiring the emulator has) only with
-    `meta.signed_off` true, set by the operator who has confirmed the mapping against the wiring (or that nothing is attached)."""
+    """`calib` for the real machine. A loaded calibration carries its sign-off verdict (`gate`, host/calsign.py): refused unless it is ok.
+    A calibration built in code has none: then a placeholder or the identity (nothing measured) needs `meta.signed_off` true."""
+    if calib.gate:
+        if not calib.gate["ok"]:
+            raise CalibrationError(calib.gate["msg"])
+        return calib
     if (calib.meta.get("placeholder") or calib.is_identity) and calib.meta.get("signed_off") is not True:
         what = "a placeholder" if calib.meta.get("placeholder") else "the identity wiring (legmap 1-6, sign +1, no turns, no zero error)"
         raise CalibrationError(f"this calibration is {what}: nothing was measured. A wrong map drives the wrong leg or the right one "
@@ -154,13 +161,16 @@ def load(path: str | Path | None = None) -> Calib:
         raise CalibrationError(f"no calibration at {path}. The real machine is not driven without one: run the bring-up flow "
                                f"that writes it (its steps, in order):\n{steps}")
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        data = path.read_bytes()
+        raw = json.loads(data.decode("utf-8"))
     except (OSError, ValueError) as e:
         raise CalibrationError(f"{path}: cannot be read ({e})") from e
     try:
         c = validate(raw)
     except CalibrationError as e:
         raise CalibrationError(f"{path}: {e}") from e
+    from . import calsign  # noqa: PLC0415 (calsign reads the store; this module is read by it)
+    c = replace(c, gate=asdict(calsign.file_verdict(path, data, raw)))  # (the file's own history decides, not only its content)
     return c if c.rev is not None else replace(c, rev=0)  # (a file no store has written: rev 0)
 
 

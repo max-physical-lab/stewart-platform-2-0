@@ -79,8 +79,8 @@ def _host_says(f: CalFile) -> str:
     """What host.calib makes of this file: the host starts the real machine only when this says valid."""
     from host import calib
     try:
-        calib.require_signed(calib.load(f.path))
-        return "valid and signed off: the host can start the real machine with this file"
+        c = calib.require_signed(calib.load(f.path))
+        return f"valid and signed off ({c.gate['code']}): the host can start the real machine with this file"
     except calib.CalibrationError as e:
         return str(e).splitlines()[0].replace(str(f.path) + ": ", "") + " (the host refuses the real machine until it validates)"
 

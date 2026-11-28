@@ -164,6 +164,12 @@ def has_rev(hdir: Path, rev: int) -> bool:
     return hdir.is_dir() and any(hdir.glob(f"{rev:06d}-*.json.gz"))
 
 
+def last_digest(hdir: Path) -> str | None:
+    """sha256 of the bytes the index recorded for the highest live rev (None: no live rev). The live file must still be exactly these bytes."""
+    rows = [r for r in _rows(hdir) if r.get("import_seq") is None and isinstance(r.get("rev"), int)]
+    return max(rows, key=lambda r: r["rev"]).get("sha256") if rows else None
+
+
 def _entry(hdir: Path, name: str, row: dict | None) -> Entry:
     file = hdir / name
     if row is not None:

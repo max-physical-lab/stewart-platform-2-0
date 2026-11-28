@@ -131,6 +131,15 @@ class CalStore:
         """Run fn on a copy of the file under the lock; write it back as rev+1. `expect_rev` (the rev the caller loaded) with `guard` (the host
         keys it writes): Conflict if another writer changed one of those after it; without `guard`, if the rev moved at all; None = unchecked
         (a Calib built in code was never loaded). ValueError: the actor changed a key that is not its own (a programming error)."""
+        return self._update(actor, reason, fn, expect_rev=expect_rev, guard=guard, create=create)
+
+    def adopt(self, actor: str, reason: str, fn: Callable[[dict], None]) -> dict:
+        """Only `calcli adopt` uses this: the file was rewritten by a program that does not know the store (ForeignWrite otherwise), and is
+        taken in as the next rev. fn sees the foreign content and must not leave anything the operator did not sign (see calcli)."""
+        return self._update(actor, reason, fn, accept_foreign=True)
+
+    def _update(self, actor: str, reason: str, fn: Callable[[dict], None], *, expect_rev: int | None = None, guard: Iterable[str] = (),
+                create: bool = False, accept_foreign: bool = False) -> dict:
         prefix, allowed = _rule(actor)
         with self._lock(actor):
             raw = self._bytes()
@@ -138,13 +147,15 @@ class CalStore:
             if not before and not create:
                 raise _error(f"no calibration at {self.path}")
             hdir, last = self.history_dir, calhist.last_rev(self.history_dir)
-            if before and "rev" not in before and last > 0:
+            if before and "rev" not in before and last > 0 and not accept_foreign:
                 raise ForeignWrite(f"{self.path} was rewritten by a program that does not know the calibration store (it has no rev; its history "
                                    f"reaches rev {last}): look with `calcli diff`, then `calcli adopt`", "foreign", None, last)
             have = int(before["rev"]) if "rev" in before else last
             if have < last:
-                raise ForeignWrite(f"{self.path} is at rev {have} but its history reaches rev {last}: an older copy was put back; look with "
-                                   f"`calcli diff`, then `calcli adopt`", "foreign", have, last)
+                if not accept_foreign:
+                    raise ForeignWrite(f"{self.path} is at rev {have} but its history reaches rev {last}: an older copy was put back; look with "
+                                       f"`calcli diff`, then `calcli adopt`", "foreign", have, last)
+                have = last  # (adopted: the next rev goes after everything in the history, never over a snapshot)
             self._check_guard(before, have, expect_rev, tuple(guard))
             doc = deepcopy(before)
             fn(doc)
@@ -235,8 +246,9 @@ class CalStore:
         return self.update(actor, f"abort: {why}", fn)
 
     def restore(self, rev: int, actor: str, reason: str) -> dict:
-        """The file as it was at `rev` (without the store's own keys), written as a new rev. Refused while an operation is pending."""
-        old = {k: v for k, v in self.snapshot(rev).items() if k not in STORE_KEYS and k != "pending"}
+        """The file as it was at `rev` (without the store's own keys), written as a new rev. Refused while an operation is pending. A sign-off
+        never comes back with it: it was made for the wiring of that rev, which the operator may have since changed; sign off again."""
+        old = {k: v for k, v in self.snapshot(rev).items() if k not in STORE_KEYS and k not in ("pending", "signoff")}
 
         def fn(doc: dict) -> None:
             if "pending" in doc:
