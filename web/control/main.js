@@ -50,7 +50,7 @@ import { gateFrom, has, targetHint, whyNot } from './status.js';
 import { viewCube } from './viewcube.js';
 import { makeDesk } from './win/desk.js';
 import { phoneShell } from './win/phone.js';
-
+import { legsPanel } from './panels/legs.js';
 function build(app, link, first) {
   const ghost = makeGhost(app), feed = makeFeed();
   let bar = null;
@@ -63,7 +63,7 @@ function build(app, link, first) {
 
   // ---- windows, in the order a phone stacks them ----
   const now = nowPanel(desk);
-  const power = powerCard(desk, link.send);
+  const power = powerCard(desk, link.send), legs = legsPanel(desk, link.send);
   let pose = null, inspect = null;
   const move = movePanel({ running: link.up, go: (target, speed) => { lead.sent(); adopt.sent(); link.send({ type: 'move', target, speed }); },
     getTarget: () => pose.pose(), check: () => inspect.check() });
@@ -216,7 +216,7 @@ function build(app, link, first) {
       // a mode whose way in is being certified (host/certify.py) is the one asked, not refused yet
       const host = f.host, m = modeAsked.see(host.certifying?.mode ?? host.mode);
       power.frame(host.power, f.power_can); // what the host says may run now (host/powerrules.py)
-      lease.frame(f); pill.frame(f);
+      lease.frame(f); pill.frame(f); legs.frame(f.legs); // (the crank-level rig's card: hidden unless frame.legs is there, panels/legs.js)
       const on = !host.power || host.power.state === 'on'; // off: no target to show, nothing to drive
       if (on !== powered) { powered = on; ghost.visible(on && bar.ghost()); }
       if (modes.includes(m) && m !== mode) { bar.show(m); setMode(m, false); }
