@@ -211,3 +211,27 @@ def test_the_legs_verbs_are_crank_level_rows_and_a_platform_refuses_them_by_name
     assert str(verbs.allowed(verbs.find({"type": "calrun", "action": "trim"}), "real", verbs.PLATFORM)).startswith("not_on_rig")
 
 
+
+
+
+def test_theta_is_not_folded_when_a_leg_crosses_a_turn_boundary():
+    """r_deg is the G474's absolute crank angle in the calibrated frame: its residue plus its whole turns, kept continuous across the
+    residue's wrap (firmware/g474/core/fw_turn.c; wire.py ORIGIN). So a leg that crosses a turn boundary arrives without a jump, and the
+    engine must read it as it comes: no fold to the residue. The ramp below takes leg 0 from theta 20 to 40, q from -4 to -24 deg,
+    across the boundary at q = -22.5: theta follows the command within 0.05 deg, and no tick jumps by a turn (22.5 deg)."""
+    m = Machine(state="on")
+    eng = engine(m)
+    m.q = np.radians([16.0 - 20.0, 0, 0, 0, 0, 0])
+    tick(eng, 2)
+    eng.start_ramp([0], th=40.0, peak=7.0)
+    steps, last = [], float(eng.theta(np.degrees(m.q))[0])
+    for _ in range(2000):
+        tick(eng, 1, dt=0.01)
+        now = float(eng.theta(np.degrees(m.q))[0])
+        steps.append(abs(now - last))
+        last = now
+        if eng.ramp is None:
+            break
+    assert eng.ramp is None
+    assert max(steps) < 1.0  # no jump of a turn at the boundary
+    assert abs(last - 40.0) < 0.05
