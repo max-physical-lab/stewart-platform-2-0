@@ -66,7 +66,7 @@
 3. emu 驗收 E3 連跑 3 次，除預期的拒絕外沒有任何拒絕；隱藏的頁籤讓 agent 在 ≤ 6.0 s 內 `claim` 成功。
 4. legs 迴圈在 felix 上 p99 週期 ≤ 7.5 ms、60 s 內 overruns ≤ 1 %（`looptime.OVERRUN` 定義：週期 > 1.5 × 1/200 s）。
 5. felix 上 `com.stewart2.real` 是 `/dev/cu.usbmodem*` 的唯一持有者；`serial.owner` 檔名指它；`host.client --hub real hello` 回 `kind: real`、正確的 `machineInfo.rig`。
-6. camd 的 `legs_status` 刪除；boardrun、skipwatch、skiplanding 的網路路徑刪除、入口改為 `SystemExit("disabled until P3.6 (U14)")`（10-C5、00-R19）；`motion/send.py` 改呼叫 hub `legs.start`；沒有任何程式再碰 `:8740` 或 `status.txt`。
+6. camd 的 `legs_status` 刪除；boardrun、skipwatch、skiplanding 的網路路徑刪除、入口改為 `SystemExit("disabled until P3.6 (U14)")`（10-C5、00-R19）；沒有任何程式再碰 `:8740` 或 `status.txt`。
 7. §16 的 H1–H5 由使用者在場完成並記錄；舊 daemon 的回退指令已演練過一次說明（不必真的演練實機）。
 8. `docs/entrypoints.md`、`CLAUDE.md:44` 中指向已刪入口的列已修正（其餘文件改寫屬 P4.6）。
 
@@ -609,7 +609,6 @@ server → page，frame（sim 與 real）：`driver`、`lease: {holder, who, ttl
 
 **修改**
 
-- **⏸ 暫緩（07:3x Master）**：使用者指出 motion/ 與 host.server 的 move／script／certify 重複、成了第二個擁有者；Master 提議 revert 並改成 host.server scripts（`host/scripts.py`、`realscripts.py`）＋速度上限進 `host/safety.py`，等使用者回覆。同意則本項移除，Lane A 不動 motion/。 `motion/send.py`（Master 的通用動作執行器，使用者 2026-11-29 要求）：**移植而非停用**，是唯一被移植的 8740 消費者。`send(traj, dt, peak)` 由 POST `:8740/api/start`（mode traj）改呼叫 hub 的 `legs.start`（參數相同，一個函式）；改動在 P1.8 commit，於 P1.10 部署時在 felix 生效（P1.8 合併到 P1.10 之間，motion 的實機路徑只走 emu hub）。擁有者：Lane A（P1.7／P1.8）。
 - `tests/test_real_no_sim_imports.py:10`：`MODULES = ("host.realrun","host.realmachine","host.host","host.realsession","host.reallive","host.crankrig.engine","host.verbs","host.powerrules")`。若 `realsession` 或 `reallive` 經 `balance.*` 載入 mujoco（`reallive.py:277-278` 與 `realsession.py:197-204` 都是函式內 lazy import），維持 lazy（Q10）。
 - 文件：只修指到已刪入口的列——`CLAUDE.md:44`（realsession console 列）與 `docs/entrypoints.md:15,32,37` 中的 zmove／legs／realsession 列；整份改寫屬 P4.6。
 
