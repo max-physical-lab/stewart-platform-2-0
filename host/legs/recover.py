@@ -3,7 +3,7 @@
 The commonest fault is a drive supply that was cut and came back (2026-11-28: the supply restarted, every drive answered nothing for 3 x 150 ms,
 the G474 faulted; it never retries by itself). Then the drives are off or silent and hold no torque: the platform is at rest, so reading the
 legs again, releasing and rebooting cannot move it. The ladder, one rung per RETRY s on the control thread, ends at state `off`, every leg's
-angle valid (STATUS.qok all set):
+angle known (STATUS.qok all set; a drive that was silent takes its legs' angles away itself, and the reboot takes the whole turn nearest the last one):
   1. a leg without a valid angle (qok bit clear): `power reboot <leg>` (the G474 refuses it for a leg whose angle it knows)
   2. every angle known: release (the engine's retry loop; the G474 confirms a second one over unknown legs itself)
 Refused up front: a drive that holds torque (state on, a drive `on`): the platform may be held at a height the legs do not know, and a
