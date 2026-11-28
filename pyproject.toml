@@ -97,7 +97,7 @@ ignore_names = ["typingctx", "mtime", "mtime_ns", "exc", "no_figure", "size", "c
 
 [tool.uv.sources]
 # hwc (hw-console, the shared browser toolset; a private repo): pinned by git rev. Bump: docs/workflow.md 〈升 hwc 的 pin〉.
-hwc = { git = "https://github.com/max-physical-lab/hw-console", rev = "950c360bedf006ffdceadcb88cc4d04869f0b80a" }
+hwc = { git = "https://github.com/max-physical-lab/hw-console", rev = "2e4bf3de19e73f568624f1146b065bb0b7e34a41" }
 # torch on the CPU-only cloud boxes (Linux aarch64): the CPU wheels, not the default CUDA ones (GBs of nvidia-* per box)
 torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 
