@@ -38,7 +38,10 @@ if TYPE_CHECKING:
 READS_MAX_AGE = 0.25  # s: encoder reads older than this are not a pose to judge a release by
 READY_TIMEOUT = 15.0  # link s: what Session.open waits for the machine and its clock fit (host/ready.py)
 RELEASE_TILT = 5.0  # deg of roll/pitch above which a platform is not released (it falls: 1.0 fell 65 mm from 23°)
-MODES = ("hold", "balance")
+# The modes this session takes (host/modereg.py names every mode; a page's `mode idle` is HELD here, and balance is the one Balance
+# the real machine runs so far: the rest of the registry is not on this path yet, P5)
+HELD = "hold"
+REAL_MODES = (HELD, "balance")
 
 
 class Session:
@@ -61,6 +64,7 @@ class Session:
         clock fitted; LinkError naming what is missing after `ready_timeout` link s; None: return at once). MachineRefused / LinkError say
         why not. `prepare`: build what Balance needs (the twin's facts, the motion space, the ball's lag fit: seconds of compute that would
         starve the link's threads) before the tick starts, not at the first Balance."""
+        spec = machsel.resolve(spec)  # (real:sn:<serial> -> the port it is on now; NoDevice if it is not plugged in)
         rig = rig_of() if spec.kind == "real" else None  # (the real machine's geometry gate; emu and sim have no stamp to check)
         calib = machsel.gate(spec, calib_path, rig=rig)
         assert calib is not None, "the simulated machine has no real link"
@@ -179,8 +183,8 @@ class Session:
         return self.wait(("off", "fault"), 10.0)
 
     def set_mode(self, mode: str) -> None:
-        if mode not in MODES:
-            raise ValueError(f"mode {mode!r}: one of {MODES}")
+        if mode not in REAL_MODES:
+            raise ValueError(f"mode {mode!r}: one of {REAL_MODES}")
         self.require_on()
         new, plan = self._balance() if mode == "balance" else (None, None)
         with self.runner.lock:

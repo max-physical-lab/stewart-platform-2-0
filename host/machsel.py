@@ -45,26 +45,53 @@ class MachineRefused(RuntimeError):
     """The chosen machine cannot be started; the message says why and what to do."""
 
 
+class NoDevice(MachineRefused):
+    """`real:sn:<serial>` names a G474 that is not plugged in now (the hub stays up and retries: the pill says `no device`, 13 §A7)."""
+
+
 @dataclass(frozen=True)
 class MachineSpec:
     kind: str = "sim"
-    device: str | None = None
+    device: str | None = None  # the port, as the spec gave it (real:<device>) or as resolved from `serial`
+    serial: str | None = None  # the G474's USB serial number (real:sn:<serial>): the port is found at open, wherever the USB put it
 
     def __str__(self) -> str:
+        if self.serial is not None:
+            return f"{self.kind}:sn:{self.serial}"
         return self.kind if self.device is None else f"{self.kind}:{self.device}"
 
 
 def parse(text: str | None) -> MachineSpec:
-    """`sim`, `emu` or `real:<device>`; ValueError otherwise."""
+    """`sim`, `emu`, `real:<device>` or `real:sn:<serial>`; ValueError otherwise."""
     text = (text or "sim").strip()
     kind, _, device = text.partition(":")
     if kind not in KINDS:
-        raise ValueError(f"--machine {text!r}: one of sim, emu, real:<device> (e.g. real:/dev/cu.usbmodem1101)")
+        raise ValueError(f"--machine {text!r}: one of sim, emu, real:<device>, real:sn:<serial> (e.g. real:/dev/cu.usbmodem1101)")
+    if kind == "real" and device.startswith("sn:"):
+        serial = device[3:]
+        if not serial:
+            raise ValueError("--machine real:sn: needs the USB serial number, real:sn:<serial>")
+        return MachineSpec(kind, None, serial)
     if kind == "real" and not device:
         raise ValueError("--machine real: needs the device, real:<device> (e.g. real:/dev/cu.usbmodem1101)")
     if kind != "real" and device:
         raise ValueError(f"--machine {kind}: takes no device (only real:<device> does)")
     return MachineSpec(kind, device or None)
+
+
+def resolve(spec: MachineSpec, ports=None) -> MachineSpec:
+    """The spec with its port: a `real:sn:<serial>` is looked up among the USB serial ports now (`ports`: an iterable of list_ports entries, for
+    tests). NoDevice when none carries that serial. Any other spec is returned as it is."""
+    if spec.serial is None:
+        return spec
+    if ports is None:
+        from serial.tools import list_ports  # noqa: PLC0415 (the port list is a system call: read where it is needed)
+
+        ports = list_ports.comports()
+    for p in ports:
+        if p.serial_number == spec.serial:
+            return MachineSpec(spec.kind, p.device, spec.serial)
+    raise NoDevice(f"no USB device with serial {spec.serial!r} is plugged in: connect the G474, or serve it by port (real:<device>)")
 
 
 def add_argument(ap) -> None:

@@ -91,9 +91,8 @@ def frame(live) -> dict:
 
 
 def machine(spec, lost: str | None) -> dict:
-    """frame `machine` (13 §A7, the playground's pill): {kind, link: connected | link_down, why, device}. `no_device` (the hub up, the
-    G474 absent, retried) and `sn` come with P1.13's `real:sn:` (host/machsel.py, after P0)."""
-    return {"kind": spec.kind, "link": "connected" if lost is None else "link_down", "why": lost, "device": spec.device}
+    """frame `machine` (13 §A7, the playground's pill): {kind, link: connected | link_down, why, device, sn}. `sn`: the spec's serial (real:sn:)."""
+    return {"kind": spec.kind, "link": "connected" if lost is None else "link_down", "why": lost, "device": spec.device, "sn": spec.serial}
 
 
 def _finite(d: dict) -> dict:

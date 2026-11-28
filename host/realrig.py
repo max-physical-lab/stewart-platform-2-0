@@ -40,6 +40,7 @@ def build(spec: machsel.MachineSpec, scale: float, log_path, emit, lease):
 
     from .reallive import RealLive  # noqa: PLC0415 (reallive imports this module: the class is looked up when built)
 
+    spec = machsel.resolve(spec)  # (the port of a real:sn:<serial> now: the frames and the pill name it)
     s = Session.open(spec, scale if spec.kind == "emu" else 1.0, log_path=log_path)
     try:
         if spec.device is not None:  # the G474's port: who holds it, for the next opener's words (host/owner.py; the lock is the port's)
