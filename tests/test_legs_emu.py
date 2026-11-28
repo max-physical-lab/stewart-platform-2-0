@@ -14,7 +14,8 @@ import numpy as np
 import pytest
 
 from host import calib, machsel
-from host.legs import gap, record, replay
+from host import tape, tapestat
+from host.legs import gap, replay
 from host.legs.daemon import Daemon, open_session
 from host.legs.engine import HZ, Engine
 
@@ -112,7 +113,7 @@ def test_a_traj_run_leaves_a_stat_line_in_its_file(bench):
     assert res["ok"], res
     run = final_run(daemon.port, 0)
     assert run["phase"] == "done" and run["stat"]["slow"] is False
-    rec = record.read(run["file"])
+    rec = tape.read(run["file"])
     assert rec.stat is not None and rec.end is not None and rec.end["phase"] == "done"  # the stat line is in the file, after `end`
     # (the emulated bench shows 0-3 ms on this laptop, the prototype's daemon 2.8 and 3.45 on the same paths; the real bench 12.6)
     assert 0.0 <= rec.stat["delay_ms"] < 20.0 and rec.stat["rms"] < 1.0 and rec.stat["n"] == len(rec.ticks)
@@ -121,7 +122,7 @@ def test_a_traj_run_leaves_a_stat_line_in_its_file(bench):
     assert isinstance(rec.header["git"], str) and rec.header["git"]
     assert rec.header["hz"] == HZ and rec.header["calibration_sha"] == hashlib.sha256(open(calib.default_path(), "rb").read()).hexdigest()
     assert rec.end["overruns"] >= 0 and rec.end["loop_ms_max"] >= rec.end["loop_ms_mean"] > 0 and rec.end["dropped"] == 0
-    assert rec.stat == run["stat"] == record.read(run["file"]).stat
+    assert rec.stat == run["stat"] == tape.read(run["file"]).stat
     assert os.path.exists(os.path.join(runs, "link-test.jsonl"))  # every byte of the link is kept beside the runs
 
 
@@ -130,9 +131,9 @@ def test_the_replay_has_the_same_command_and_a_like_delay(bench, capsys):
     first = sorted(f for f in os.listdir(runs) if f.startswith("run-"))[-1]
     rep = replay.replay(os.path.join(runs, first), "127.0.0.1", daemon.port, timeout=120)
     assert rep is not None and rep["phase"] == "done", rep
-    a, b = record.read(os.path.join(runs, first)), record.read(rep["file"])
+    a, b = tape.read(os.path.join(runs, first)), tape.read(rep["file"])
     assert a.stat is not None and b.stat is not None
-    assert record.recording_hash(a) == record.recording_hash(b) and rep["file"] != a.path
+    assert tapestat.recording_hash(a) == tapestat.recording_hash(b) and rep["file"] != a.path
     assert abs(a.stat["delay_ms"] - b.stat["delay_ms"]) < 2.0  # (the same emulated machine, the same path)
     assert gap.main([a.path, b.path]) == 0
     cap = capsys.readouterr()

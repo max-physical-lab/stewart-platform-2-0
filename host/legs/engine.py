@@ -17,9 +17,9 @@ import numpy as np
 
 from host import calib as _calib
 
-from host import tape
+from host import tape, tapestat
 
-from . import ops, recover, runstat
+from . import ops, recover
 from .looptime import LoopStats
 from .run import Run
 from ..crankrig.crankmap import Refused, err_limit, minjerk, parse_start, q_th, size_run, th_q
@@ -112,9 +112,9 @@ class Engine:
         self.log("run", phase, why)
 
     def _run_stat(self, run: Run) -> None:
-        """runstat.stat of the run's ticks -> run.stat, one {"kind": "stat"} line at the end of its file, the log."""
+        """tapestat.stat of the run's ticks -> run.stat, one {"kind": "stat"} line at the end of its file, the log."""
         try:
-            res = runstat.stat([b[0] for b in run.buf], [b[1] for b in run.buf], [b[2] for b in run.buf])
+            res = tapestat.stat([b[0] for b in run.buf], [b[1] for b in run.buf], [b[2] for b in run.buf])
             assert run.file is not None
             run.settle()  # the writer has the end line down: the stat goes after it
             tape.append_stat(run.file, res)

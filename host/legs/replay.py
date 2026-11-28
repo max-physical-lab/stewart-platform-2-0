@@ -3,8 +3,8 @@
     uv run python -m host.legs.replay RUNFILE --port N [--host H] [--peak 600] [--gate DEG]
 
 The command is theta_cmd(prog) of RUNFILE (the executed path, ease not included: the daemon eases its own start), resampled every
-record.DT: the same input for every machine; it is labelled with the run's command hash (record.recording_hash), so the replay's file
-and the original have the same `cmd_sha1` (host/legs/gap.py checks it). The daemon must be enabled and the legs at the path's start (a traj starts where the legs are,
+tape.DT: the same input for every machine. The replay is labelled with the hash of the bytes it sends (`cmd_sha1`) and with the
+original's root (`replay_of`: its own `cmd_root`, so a replay of a replay keeps the root): host/legs/gap.py groups runs by root. The daemon must be enabled and the legs at the path's start (a traj starts where the legs are,
 host/crankrig/crankmap.py): arrive there first. Exit status 1 if the replay was aborted (Stop, a gate) or never finished."""
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import sys
 import time
 import urllib.request
 
-from . import record
+from host import tape, tapestat
 
 
 def call(host: str, port: int, path: str, body: dict | None = None) -> dict:
@@ -24,12 +24,19 @@ def call(host: str, port: int, path: str, body: dict | None = None) -> dict:
         return json.loads(r.read())
 
 
-def replay(path: str, host: str, port: int, peak: float = 600.0, gate: float | None = None, timeout: float = 600.0) -> dict | None:
-    """POST the run's command as a traj and wait for it to end; the daemon's run report {phase, why, stat, file, ...}, None on timeout."""
-    rec = record.read(path)
-    body = {"mode": "traj", "traj": record.command(rec).tolist(), "dt": record.DT, "peak": peak, "cmd_sha1": record.recording_hash(rec)}
+def request(rec: tape.Recording, peak: float = 600.0, gate: float | None = None) -> dict:
+    """The `start` body of a replay: the executed command as a traj at DT, labelled with the hash of the bytes sent and the original's root."""
+    traj = tapestat.command(rec).tolist()
+    body = {"mode": "traj", "traj": traj, "dt": tape.DT, "peak": peak, "cmd_sha1": tape.command_hash(traj),
+            "replay_of": tapestat.identity(rec)["cmd_root"]}
     if gate is not None:
         body["gate"] = gate
+    return body
+
+
+def replay(path: str, host: str, port: int, peak: float = 600.0, gate: float | None = None, timeout: float = 600.0) -> dict | None:
+    """POST the run's command as a traj and wait for it to end; the daemon's run report {phase, why, stat, file, ...}, None on timeout."""
+    body = request(tape.read(path), peak, gate)
     prev = (call(host, port, "status").get("run") or {}).get("n", 0)  # (the status is refreshed 5 times a link second: tell the new run from the last)
     res = call(host, port, "start", body)
     print(res, flush=True)

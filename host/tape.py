@@ -150,16 +150,6 @@ def _tape0(rec: Recording) -> None:
         rec.end.setdefault("dropped", None)
 
 
-def command(rec: Recording, dt: float = DT) -> np.ndarray:
-    """The executed path: theta_cmd (deg, N x 6) of the 'running' ticks over prog, resampled every `dt` of prog."""
-    T = [x for x in rec.ticks if x["phase"] == "running" and x.get("theta_cmd")]
-    if len(T) < 2:
-        raise ValueError(f"{rec.path}: no running ticks with a command")
-    pr, th = np.array([x["prog"] for x in T]), np.array([x["theta_cmd"] for x in T])
-    u = np.arange(0, pr[-1], dt)
-    return np.stack([np.interp(u, pr, th[:, i]) for i in range(6)], 1)
-
-
 def command_hash(traj, dt: float = DT) -> str:
     """sha1 of a trajectory (deg, N x 6) at the DT grid (as given when its dt is DT, else resampled), to 1e-6 deg."""
     a = np.asarray(traj, float)
@@ -167,11 +157,6 @@ def command_hash(traj, dt: float = DT) -> str:
         u = np.arange(0.0, (len(a) - 1) * dt + 1e-12, DT)
         a = np.stack([np.interp(u, np.arange(len(a)) * dt, a[:, i]) for i in range(a.shape[1])], 1)
     return hashlib.sha1(np.round(a * 1e6).astype("<i8").tobytes()).hexdigest()
-
-
-def recording_hash(rec: Recording) -> str:
-    """The identity of what the run was told to do: its header's `cmd_sha1` (a traj run), else the hash of its executed path."""
-    return rec.header.get("cmd_sha1") or command_hash(command(rec))
 
 
 # ---- the header: one builder, the provenance every tape carries ----

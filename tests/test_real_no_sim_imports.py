@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MODULES = ("host.realrun", "host.realmachine", "host.host", "host.legs.daemon", "host.deployinfo", "host.paths", "host.calstore", "host.calhist", "host.calib", "host.rezero", "host.realrecord", "host.tape", "host.tapeout")
+MODULES = ("host.realrun", "host.realmachine", "host.host", "host.legs.daemon", "host.deployinfo", "host.paths", "host.calstore", "host.calhist", "host.calib", "host.rezero", "host.realrecord", "host.tape", "host.tapeout", "host.tapestat")
 
 
 def test_the_real_machines_modules_import_without_mujoco_or_coal():

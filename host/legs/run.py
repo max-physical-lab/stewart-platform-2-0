@@ -58,6 +58,8 @@ class Run:
         self._w = tape.RunWriter.create(directory, time.strftime("%Y%m%d-%H%M%S"))
         self.file = self._w.path
         extra = {} if st.traj is None or st.dt is None else {"cmd_sha1": st.cmd_sha1 or tape.command_hash(st.traj, st.dt)}
+        if st.replay_of is not None:
+            extra["replay_of"] = st.replay_of
         self._w.line("header", **tape.header("legs-run", channels=LEGS_CHANNELS, machine=machine, scale=scale, hz=hz, fw=fw, cfg=cfg,
                                              wall=time.time(), t=now, to=np.asarray(st.to).tolist(), gate=st.gate, dur=self.dur,
                                              th0=th0.tolist(), mode=st.mode, shape=SHAPE[st.mode], ease_s=EASE, **header, **extra))

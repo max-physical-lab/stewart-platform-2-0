@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from host import tape
+from host import tape, tapestat
 
 ROOT = Path(__file__).resolve().parent.parent
 FIX = ROOT / "tests" / "fixtures" / "tape0"
@@ -69,8 +69,8 @@ def test_unknown_header_and_end_keys_are_ignored(tmp_path):
     b.write_text("".join(json.dumps(x) + "\n" for x in extra))
     ra, rb = tape.read(str(a)), tape.read(str(b))
     assert rb.header["git"] == "abc-dirty" and rb.end is not None and rb.end["overruns"] == 1
-    assert np.array_equal(tape.command(ra), tape.command(rb))
-    assert tape.recording_hash(ra) == tape.recording_hash(rb)
+    assert np.array_equal(tapestat.command(ra), tapestat.command(rb))
+    assert tapestat.recording_hash(ra) == tapestat.recording_hash(rb)
 
 
 def test_v0_files_read_as_tape0():
@@ -92,11 +92,12 @@ def test_header_has_the_provenance_keys_from_one_builder(monkeypatch):
     assert h["schema"] == tape.SCHEMA and h["run_kind"] == "legs-run" and h["to"] == [1.0]
 
 
-def test_legs_record_shim_reexports(tmp_path):
+def test_legs_record_shim_reexports():
     from host.legs import record
 
     assert record.RunWriter is tape.RunWriter and record.read is tape.read and record.command_hash is tape.command_hash
-    assert record.DT == tape.DT and record.recording_hash is tape.recording_hash
+    assert record.DT == tape.DT and record.recording_hash is tapestat.recording_hash and record.stat_of is tapestat.stat_of
+    assert record.command is tapestat.command
 
 
 def test_tape_modules_import_no_simulator():
