@@ -78,9 +78,10 @@ def api(eng: Engine, verb: str, args: dict) -> dict:
     return {"ok": False, "msg": f"unknown {verb}"}
 
 
-def _write(base: _calib.Calib, actor: str, reason: str, put, guard: tuple[str, ...]) -> dict:
+def _write(base: _calib.Calib, actor: str, reason: str, put, guard: tuple[str, ...], geom: dict | None = None) -> dict:
     """`put(doc)` changes the keys `actor` owns, through the store under its lock (0.05 s: the tick must not wait). `base.rev` guards `guard`
-    against a writer that came since (Conflict). A file that is not there yet is created whole from `base`. -> the file as written."""
+    against a writer that came since (Conflict). A file that is not there yet is created whole from `base`. `geom`: the session's rig
+    geometry, stamped on a host-key write. -> the file as written."""
     path = _calib.default_path()
 
     def fn(doc: dict) -> None:
@@ -88,7 +89,7 @@ def _write(base: _calib.Calib, actor: str, reason: str, put, guard: tuple[str, .
             doc.update(base.to_json())
         put(doc)
 
-    return CalStore(path, lock_timeout=0.05).update(actor, reason, fn, expect_rev=base.rev, guard=guard, create=not path.exists())
+    return CalStore(path, geom, lock_timeout=0.05).update(actor, reason, fn, expect_rev=base.rev, guard=guard, create=not path.exists())
 
 
 def _adopt(base: _calib.Calib, doc: dict, zero: tuple) -> _calib.Calib:
@@ -98,7 +99,7 @@ def _adopt(base: _calib.Calib, doc: dict, zero: tuple) -> _calib.Calib:
                    current_ma=tuple(doc.get("current_ma", base.current_ma)), rev=doc["rev"])
 
 
-def _save_zero(base: _calib.Calib, zero: tuple, reason: str) -> _calib.Calib:
+def _save_zero(base: _calib.Calib, zero: tuple, reason: str, geom: dict | None = None) -> _calib.Calib:
     """The trimmed zero (crank rad, all six legs). Within MAX_ZERO it is the file's zero. Beyond it the file keeps its last zero in range and
     `trim_pending` holds all six: a restart only reports it (DV6: applying it would enable the machine), and the next re-zero clears it."""
     out = [j for j, z in enumerate(zero) if abs(z) > _calib.MAX_ZERO]
@@ -111,7 +112,7 @@ def _save_zero(base: _calib.Calib, zero: tuple, reason: str) -> _calib.Calib:
             doc["zero"] = list(zero)
             doc.pop("trim_pending", None)
 
-    return _adopt(base, _write(base, "host:trim", reason, put, ("zero",)), zero)
+    return _adopt(base, _write(base, "host:trim", reason, put, ("zero",), geom), zero)
 
 
 def _refused(e: Conflict) -> dict:
@@ -145,7 +146,7 @@ def apply_trim(eng: Engine, i: int, d: float) -> dict:
     z = eng.zero.copy()
     z[i] -= dq
     try:
-        new = _save_zero(s.calib, tuple(float(x) for x in np.radians(z)), f"trim id{i + 1} {d:+g}")
+        new = _save_zero(s.calib, tuple(float(x) for x in np.radians(z)), f"trim id{i + 1} {d:+g}", getattr(s, "geom", None))
     except Conflict as e:
         return _refused(e)
     s.calib = eng.m.calib = new

@@ -1,11 +1,15 @@
 """The real machine's calibration file (host/calib.py) and the machine choice that gates on it (host/machsel.py)."""
 
+import ast
 import json
+import math
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
 from host import calib, calstore, machsel
+from host.realtwin import rig_of
 
 GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
         "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "meta": {"by": "test"}}
@@ -162,3 +166,16 @@ def test_the_server_passes_log_and_scale_through_to_the_real_session(capsys):
     with pytest.raises(SystemExit):
         machsel.server_cli(["--log", "x.jsonl"])  # (the simulated machine has no link to log)
     assert "--log and --scale" in capsys.readouterr().err
+
+
+def test_turn_single_source():
+    """One definition of a crank turn (host/calib.py), equal to the rig's gearbox: every other module imports it (a second `TURN =` is a second unit)."""
+    root = Path(__file__).resolve().parent.parent
+    defs = []
+    for d in ("host", "ident", "vision", "tests"):
+        for f in sorted((root / d).rglob("*.py")):
+            for node in ast.parse(f.read_text(encoding="utf-8")).body:
+                if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "TURN" for t in node.targets):
+                    defs.append(f.relative_to(root).as_posix())
+    assert defs == ["host/calib.py"]
+    assert calib.TURN == pytest.approx(2 * math.pi / rig_of()["gearbox"]["ratio"])

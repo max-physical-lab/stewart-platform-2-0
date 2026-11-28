@@ -24,10 +24,9 @@ from dataclasses import replace
 import numpy as np
 
 from . import calib as _calib
-from .calib import Calib
+from .calib import TURN, Calib  # (one crank turn, the motor's through the 1:16 belt: host/calib.py has the one definition)
 from .wire import N
 
-TURN = _calib.TURN  # one crank turn: the motor's, through the 1:16 belt (host/calib.py has the one definition)
 STILL = math.radians(0.05)  # a leg that moved more than this while it was watched is not at rest: no zero is taken from it
 TOLERANCE = math.radians(1.0)  # after ORIGIN a leg reads its truth within this, or something is wrong (a wrong turn is 22.5°)
 
@@ -96,7 +95,8 @@ def rezero(session, truth, legs: Iterable[int] = range(N), path=None, keep_fract
         if np.all(miss < TOLERANCE):
             err = None
             try:
-                new = _calib.write_host(new, ("turns", "zero"), "host:rezero", f"rezero legs {legs}", path, lock_timeout=lock_timeout)  # (-> new, at the file's new rev)
+                new = _calib.write_host(new, ("turns", "zero"), "host:rezero", f"rezero legs {legs}", path, lock_timeout=lock_timeout,
+                                        geom=getattr(session, "geom", None))  # (-> new, at the file's new rev; stamped with the session's geometry)
             except Exception as e:  # (ORIGIN is done: the session must believe what the G474 holds, whatever happened to the file)
                 err = e
             session.calib = m.calib = new

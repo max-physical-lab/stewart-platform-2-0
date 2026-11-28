@@ -34,13 +34,13 @@ import numpy as np
 from balance.camera import Camera
 from balance.kin import CrankIK
 from balance.plant import ASSETS
+from host.calib import TURN  # one crank turn of the motor (host/calib.py has the one definition)
 from vision.intrinsics import Intrinsics, to_model
 from vision.target import detect
 
 from .boardfit import BoardCal, pnp_pose
 from .marker import pixels, pose_from_pixels
 
-TURN = 2 * math.pi / 16  # one crank turn of the motor (host/rezero.py TURN)
 FRAC_OK = math.radians(1.0)  # a branch within this of a whole turn from the reading explains it: the calibrated fraction
 # (~0.1–0.5°, by eye or §2) plus this read's own (≤ 0.25°); the other branch lands inside it by chance ~9 % of the time
 FOLD_K = 3.0  # a fold is taken only when the pose-0 branch misses by this many tolerances

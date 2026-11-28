@@ -174,10 +174,14 @@ class CalStore:
             for k in keys:
                 if k in HOST_KEYS:
                     doc["host_writes"][k] = {"rev": new_rev, "actor": actor, "at": at}
-            if self.geom is not None and "geom" not in keys and (prefix == "cal:restamp" or any(k in keys for k in ("legmap", "sign", "turns", "zero"))):
-                doc["geom"] = deepcopy(self.geom)  # (the geometry the new numbers were made for; a restamp says so on its own)
-                if doc["geom"] != before.get("geom") and prefix == "cal:restamp":
-                    keys = sorted({*keys, "geom"})
+            own_geom = prefix in ("cal:restore", "adopt")  # (they write the geometry of the content they take in, as it was)
+            if not own_geom and "geom" not in keys and (prefix == "cal:restamp" or any(k in keys for k in ("legmap", "sign", "turns", "zero"))):
+                if self.geom is not None:
+                    doc["geom"] = deepcopy(self.geom)  # (the geometry the new numbers were made for; a restamp says so on its own)
+                    if doc["geom"] != before.get("geom") and prefix == "cal:restamp":
+                        keys = sorted({*keys, "geom"})
+                else:  # a writer with no rig (emu, sim, a tool): the stamp would now describe numbers it did not make, so it goes (the gate warns)
+                    doc.pop("geom", None)
             doc["rev"] = new_rev
             doc["write"] = {"rev": new_rev, "actor": actor, "reason": reason, "at": at, "keys": keys, "host": socket.gethostname(), "pid": os.getpid()}
             if raw is not None and "rev" not in before and not calhist.has_rev(hdir, 0):  # (a legacy file: keep its own bytes as rev 0)
@@ -248,12 +252,12 @@ class CalStore:
     def restore(self, rev: int, actor: str, reason: str) -> dict:
         """The file as it was at `rev` (without the store's own keys), written as a new rev. Refused while an operation is pending. A sign-off
         never comes back with it: it was made for the wiring of that rev, which the operator may have since changed; sign off again."""
-        old = {k: v for k, v in self.snapshot(rev).items() if k not in STORE_KEYS and k not in ("pending", "signoff")}
+        old = {k: v for k, v in self.snapshot(rev).items() if k not in ("rev", "write", "host_writes", "pending", "signoff")}  # (its geom too)
 
         def fn(doc: dict) -> None:
             if "pending" in doc:
                 raise Conflict("calibration has a pending operation: reconcile it before a restore", "journal", by=doc["pending"].get("actor"))
-            for k in [k for k in doc if k not in STORE_KEYS]:
-                del doc[k]
+            for k in [k for k in doc if k not in ("rev", "write", "host_writes")]:
+                del doc[k]  # (the geometry stamp included: the rev's numbers come back with the geometry they were made for)
             doc.update(deepcopy(old))
         return self.update(actor, reason, fn)

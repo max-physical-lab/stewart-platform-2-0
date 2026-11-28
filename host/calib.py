@@ -153,16 +153,17 @@ def default_path() -> Path:
     return paths.calibration_path()
 
 
-def load(path: str | Path | None = None) -> Calib:
-    """The calibration at `path` (default: default_path()); CalibrationError if there is none or it does not validate."""
+def load(path: str | Path | None = None, *, data: bytes | None = None) -> Calib:
+    """The calibration at `path` (default: default_path()); CalibrationError if there is none or it does not validate. `data`: the file's
+    bytes when the caller has read them already (the gate checks the geometry stamp on the same read, not a second one)."""
     path = Path(path) if path else default_path()
     if not path.is_file():
         steps = "\n".join(f"  - {k}: {v}" for k, v in FIELDS.items())
         raise CalibrationError(f"no calibration at {path}. The real machine is not driven without one: run the bring-up flow "
                                f"that writes it (its steps, in order):\n{steps}")
     try:
-        data = path.read_bytes()
-        raw = json.loads(data.decode("utf-8"))
+        blob = path.read_bytes() if data is None else data
+        raw = json.loads(blob.decode("utf-8"))
     except (OSError, ValueError) as e:
         raise CalibrationError(f"{path}: cannot be read ({e})") from e
     try:
@@ -170,13 +171,15 @@ def load(path: str | Path | None = None) -> Calib:
     except CalibrationError as e:
         raise CalibrationError(f"{path}: {e}") from e
     from . import calsign  # noqa: PLC0415 (calsign reads the store; this module is read by it)
-    c = replace(c, gate=asdict(calsign.file_verdict(path, data, raw)))  # (the file's own history decides, not only its content)
+    c = replace(c, gate=asdict(calsign.file_verdict(path, blob, raw)))  # (the file's own history decides, not only its content)
     return c if c.rev is not None else replace(c, rev=0)  # (a file no store has written: rev 0)
 
 
-def write_host(calib: Calib, keys: tuple[str, ...], actor: str, reason: str, path: str | Path | None = None, *, lock_timeout: float = 10.0) -> Calib:
+def write_host(calib: Calib, keys: tuple[str, ...], actor: str, reason: str, path: str | Path | None = None, *, lock_timeout: float = 10.0,
+               geom: dict | None = None) -> Calib:
     """Write `keys` of `calib` (validated first) through the store: every other section of the file stays as it is. Conflict if another writer
-    changed one of the host keys since `calib` was loaded (calib.rev); a file that is not there yet is created whole. -> calib at its new rev."""
+    changed one of the host keys since `calib` was loaded (calib.rev); a file that is not there yet is created whole. `geom`: the rig's
+    geometry (host/calsign.py geom_of) the numbers are made for; the store stamps it on a host write. -> calib at its new rev."""
     from .calstore import HOST_KEYS, CalStore  # noqa: PLC0415 (calstore imports this module lazily too)
     validate(calib.to_json())
     path = Path(path) if path else default_path()
@@ -185,7 +188,7 @@ def write_host(calib: Calib, keys: tuple[str, ...], actor: str, reason: str, pat
     def fn(doc: dict) -> None:
         doc.update({k: mine[k] for k in (mine if not doc else keys)})  # (no file yet: all of it, N2)
 
-    doc = CalStore(path, lock_timeout=lock_timeout).update(actor, reason, fn, expect_rev=calib.rev, create=not path.exists(),
+    doc = CalStore(path, geom, lock_timeout=lock_timeout).update(actor, reason, fn, expect_rev=calib.rev, create=not path.exists(),
                                                           guard=tuple(k for k in keys if k in HOST_KEYS))
     return replace(calib, rev=doc["rev"])
 

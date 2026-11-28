@@ -18,9 +18,10 @@ def calibration_so_far(ctx: Ctx, spec=None):
     """(host.calib.Calib, note). `real:`: the host's gate on the file (MachineRefused says why not). Else the file's own
     when it validates, else IDENTITY (the emulator's wiring)."""
     from host import calib, machsel
+    from host.realtwin import rig_of  # noqa: PLC0415 (the gate checks the file's geometry stamp: can opens the real link too, CONFIG included)
     if spec is not None and spec.kind == "real":
         try:
-            if (c := machsel.gate(spec, ctx.cal.path)) is None:
+            if (c := machsel.gate(spec, ctx.cal.path, rig=rig_of())) is None:
                 raise Refused(f"{spec}: the host's gate returned no calibration")
             return c, "the signed-off calibration in the file"
         except machsel.MachineRefused as e:

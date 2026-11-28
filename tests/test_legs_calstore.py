@@ -108,6 +108,15 @@ def test_trim_beyond_max_zero_persisted_pending(tmp_path, cal_file):
     assert e.s.calib.zero[0] == pytest.approx(math.radians(e.zero[0])) and e.s.calib.rev == doc["rev"]  # memory holds it too
 
 
+def test_trim_stamps_the_geometry_of_the_session(tmp_path, cal_file):
+    """apply_trim writes through the store with the session's rig geometry (P0.6): the saved zero is stamped with it."""
+    geom = {"ratio": 16.0, "crank_len_mm": [108.6] * 6, "pivot": [[0.0] * 3] * 6, "lower": [[0.0] * 3] * 6, "rig_sha": "t"}
+    e = engine(tmp_path, Machine(), calib.load(cal_file))
+    e.s.geom = geom
+    assert ops.apply_trim(e, 0, 2.0)["ok"]
+    assert file_of(cal_file)["geom"] == geom
+
+
 def test_trim_back_within_limit_removes_the_pending_leg(tmp_path, cal_file):
     e = engine(tmp_path, Machine(), calib.load(cal_file))
     ops.apply_trim(e, 0, 20.0)

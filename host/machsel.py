@@ -15,9 +15,12 @@ wired as the plant is (identity), so it needs no file; the calibration it is dri
 from __future__ import annotations
 
 import argparse
-from dataclasses import dataclass
+import json
+from dataclasses import dataclass, replace
+from pathlib import Path
 
 from . import calib as calibration
+from . import calsign
 from .calib import Calib, CalibrationError
 from .linkio import WRITE_TIMEOUT, Clock, EventLog, SerialTransport
 from .realmachine import RealMachine
@@ -85,17 +88,21 @@ def server_args(argv) -> tuple[int, str, MachineSpec]:
     return server_cli(argv)[:3]
 
 
-def gate(spec: MachineSpec, path=None) -> Calib | None:
-    """What the machine must have before it starts: the calibration for `real` (MachineRefused if it is absent or
-    invalid), IDENTITY for `emu`, nothing for `sim`."""
+def gate(spec: MachineSpec, path=None, rig: dict | None = None) -> Calib | None:
+    """What the machine must have before it starts: the calibration for `real` (MachineRefused if it is absent, unsigned, or made for another
+    geometry than `rig`, rig.json's; no stamp is a warning, in the gate's `warnings`), IDENTITY for `emu`, nothing for `sim`."""
     if spec.kind == "sim":
         return None
     if spec.kind == "emu":
         return calibration.IDENTITY
     try:
-        return calibration.require_signed(calibration.load(path))
-    except CalibrationError as e:
+        p = Path(path) if path else calibration.default_path()
+        data = p.read_bytes() if p.is_file() else b""  # one read: the sign-off and the geometry stamp are judged on the same bytes
+        calib = calibration.require_signed(calibration.load(p, data=data))  # (no file: load refuses before the bytes are parsed)
+        warns = calsign.check_geom(json.loads(data), rig)
+    except (CalibrationError, OSError) as e:
         raise MachineRefused(f"refusing to start the real machine ({spec}): {e}") from e
+    return replace(calib, gate={**calib.gate, "warnings": (*calib.gate.get("warnings", ()), *warns)}) if warns else calib
 
 
 def open_machine(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | None = None, emu: dict | None = None,

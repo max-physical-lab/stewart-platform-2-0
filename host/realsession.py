@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from . import machsel, wire
+from . import calsign, machsel, wire
 from .host import Hold, Host
 from .linkio import Clock, EventLog, LinkError
 from .rate import RATE
@@ -53,6 +53,7 @@ class Session:
         if np.abs(calib.zero_error).max() > 0:
             self.host.cal = calib.zero_error  # the encoders' zero error, taken out of every read and send (ident/)
         self.runner = RealRunner(self.host, machine, clock, rate, log)
+        self.geom: dict | None = None  # the rig's geometry the calibration is stamped with (host/calsign.py geom_of): the real machine's only
         self.mode = "hold"
         self._twin = None  # (Plant, Safety), built at the first Balance
 
@@ -64,7 +65,8 @@ class Session:
         clock fitted; LinkError naming what is missing after `ready_timeout` link s; None: return at once). MachineRefused / LinkError say
         why not. `prepare`: build what Balance needs (the twin's facts, the motion space, the ball's lag fit: seconds of compute that would
         starve the link's threads) before the tick starts, not at the first Balance."""
-        calib = machsel.gate(spec, calib_path)
+        rig = rig_of() if spec.kind == "real" else None  # (the real machine's geometry gate; emu and sim have no stamp to check)
+        calib = machsel.gate(spec, calib_path, rig=rig)
         assert calib is not None, "the simulated machine has no real link"
         clock = Clock(scale)
         log = EventLog(log_path, clock, raw=log_path is not None)
@@ -77,6 +79,8 @@ class Session:
             raise
         s = cls(machine, calib, clock, log, emulator, rate, ball)
         s._twin = twin
+        s.geom = calsign.geom_of(rig) if rig is not None else None
+        log.add("calibration", rev=calib.rev, code=calib.gate.get("code"), warnings=list(calib.gate.get("warnings", ())))
         s.runner.start()
         if ready_timeout is not None:
             try:

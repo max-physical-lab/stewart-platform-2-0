@@ -1,14 +1,18 @@
 """The sign-off gate (host/calsign.py): a store file's sign-off is bound to the wiring it was made for; a flat file keeps `meta.signed_off`."""
 
+import copy
 import io
 import json
 import sys
 from dataclasses import replace
 
+import numpy as np
 import pytest
 
-from host import calcli, calib, calsign, machsel
+from host import calcli, calib, calsign, machsel, rezero
 from host.calstore import CalStore, Conflict
+from host.realsession import Session
+from host.realtwin import rig_of
 from ident.calfile import CalFile, Outcome
 
 PERM, SIGN = [2, 0, 1, 5, 3, 4], [1, -1, 1, 1, -1, -1]  # address a drives leg PERM[a], +q turns it by SIGN[a]
@@ -220,3 +224,58 @@ def test_a_signoff_with_no_history_is_foreign(tmp_path):
     shutil.rmtree(f.store.history_dir)  # a hand-written file with a sign-off and no store history: forged, not the store's
     with pytest.raises(machsel.MachineRefused, match=r"\[foreign\]"):
         machsel.gate(REAL, f.path)
+
+
+def rig_at(crank: float | None = None, shift: float = 0.0) -> dict:
+    """rig.json (the assets: crank 108.6 mm) with a change: every crank's length `crank`, and leg 0's pivot moved `shift` mm in x."""
+    r = copy.deepcopy(rig_of())
+    for leg in r["legs"]:
+        if crank is not None:
+            leg["crank_len"] = crank
+    r["legs"][0]["pivot"][0] += shift
+    return r
+
+
+def stamped(tmp_path, rig: dict):
+    """A signed store file whose geometry stamp is `rig`'s (the restamp a person runs after checking the numbers)."""
+    f = measured(tmp_path)
+    calsign.signoff(f.store, "the operator", "legmap-step")
+    CalStore(f.path, calsign.geom_of(rig)).update("cal:restamp", "stamp the geometry", lambda d: None)
+    return f.path
+
+
+def test_geom_mismatch_refused(tmp_path):
+    path = stamped(tmp_path, rig_at(crank=108.6))
+    assert calib.load(path).gate["ok"]
+    with pytest.raises(machsel.MachineRefused, match=r"\[geom_mismatch\]") as e:  # the oscar rig (68.8) against felix's stamp (108.6)
+        machsel.gate(REAL, path, rig_at(crank=68.8))
+    assert "108.6" in str(e.value) and "68.8" in str(e.value)
+    assert machsel.gate(REAL, path, rig_at(crank=108.6, shift=0.05)) is not None  # 0.05 mm is within the tolerance
+
+
+def test_missing_stamp_warns(tmp_path):
+    f = measured(tmp_path)
+    calsign.signoff(f.store, "the operator", "legmap-step")
+    g = machsel.gate(REAL, f.path, rig_at())  # a signed file with no stamp: a warning, not a refusal
+    assert g is not None and g.gate["ok"] and any("no geometry stamp" in w for w in g.gate["warnings"])
+
+
+def test_geom_detects_crank_rest_deg(tmp_path):
+    path = stamped(tmp_path, rig_at())
+    moved = rig_at()
+    moved["legs"][0]["lower"][1] += 1.0  # crank_rest_deg moved the lower joint; the crank length did not
+    with pytest.raises(machsel.MachineRefused, match=r"\[geom_mismatch\].*lower"):
+        machsel.gate(REAL, path, moved)
+
+
+def test_rezero_stamps_geom(tmp_path, monkeypatch):
+    monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
+    s = Session.open(machsel.parse("emu"), scale=0.25, emu={"plant": "crude", "seed": 3}, prepare=False)
+    try:
+        s.clock.sleep(5.0)  # booted: off
+        s.geom = calsign.geom_of(rig_of())
+        before = s.machine.status().q.copy()
+        rezero.rezero(s, before + np.array([2, 0, 0, 0, 0, 0]) * rezero.TURN, [0])
+        assert CalStore(tmp_path / "cal.json").read()["geom"] == calsign.geom_of(rig_of())
+    finally:
+        s.close()
