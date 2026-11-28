@@ -232,13 +232,13 @@
 | 2026-11-28 | 轉圈連續性韌體 | agent 決定：獨立審查通過即合 main（只程式碼）；燒錄與 q_ref 協定版**合併成一次**，在 P1.10 前、release 後執行（一次 MCU reset，而不是兩次） | 03 P0.8、13 SD9 |
 | 2026-11-28 | CONFIG 帶 q_ref | P0 後、P1.10 前做（turn-continuity session 執行），切換時就用新韌體；host 連續性檢查（P0.8）降為驗證 | 03 P0.8 後續 spike |
 
-## 13. 進度與偏離帳（每完成一步回來更新；最後更新 2026-11-29 00:10）
+## 13. 進度與偏離帳（每完成一步回來更新；最後更新 2026-11-29 01:30）
 
 **狀態**（✓ 在 main；◐ 在分支等閘；… 進行中；⏸ 等前置）
 | 里程碑 | 狀態 |
 |---|---|
 | M0 | ✓ 10-X1、P4.1a、P4.7、P1.0、P2.1；◐ P4.3a、P5.0、P5.1、P5.6a、P5.3a/b（`claude/busy-fermat-62f02b`，等 simhash 證據 ⇐ assets） |
-| M1 | ◐ P0.1、P0.2（`worktree-unify-u1-u3`）；… P0.4 閘；⏸ P0.5→P0.6→P0.3→P0.7；P0.8 純邏輯與韌體 ✓，接線 ⏸ P0 |
+| M1 | ◐ P0.1、P0.2、P0.4（`worktree-unify-u1-u3`）；… P0.5 閘；⏸ P0.6→P0.3→P0.7；P0.8 純邏輯與韌體 ✓，接線 ⏸ P0 |
 | M2 Lane A | ✓ P1.1a、P1.2、P1.3/3b、P1.4a、P1.5、P1.5b、P1.6、P1.8a、P1.9、P1.11、P1.12、P1.13a；◐ 4ace54ca（ident 測試）；⏸ P1.7、P1.8 其餘、P1.9b（⇐ P0） |
 | M2 Lane C | ◐ P4.1b、P4.1c、P4.2a、P4.2b、P4.2e（`852dabe8`，雲端閘）；sim 部署 ⏸ assets |
 | M4 Lane D | ✓ P2.2a、P2.3、P2.4a、P2.4b；⏸ P2.4c（⇐ P1.7） |
@@ -256,4 +256,4 @@
 | X5 | 板子校正（skipwatch、per-leg 桿長）在 P3 之前由 master 在真機完成 | 實機齒輪跳齒的需求早於 P3 | 2026-11-29 修正成為 P3.5 驗收夾具（06）；Lane E 正式化時不重造模型 |
 | X6 | R38（短暫供電中斷重啟驅動器而無 fault）是計劃外新風險 | bench 實測才看得到 | 韌體跳變偵測（R38）＋ SD9 的 Python 鏡像；P1.10 前 bench 量 TOL／MARGIN |
 | X7 | P0.4 閘卡 30 分 | `test_real_signals` 的等待吞掉所有例外、重連 600 次；assets 過期時每次重建 emulator 都死（`check_fresh`），單測試掛 ~25 分×2 | 653176e6：只等「尚未 listen」，其他回覆立即帶伺服器訊息失敗；通則：測試的等待迴圈不得 `except Exception: pass`；**根治** facf61d9：每個測試硬上限（pytest-timeout 600 s、slow 3600 s、node 120 s），任何掛住都在上限內帶 stack 失敗；協調端另有 stall 警報（felix lane job > 40 分、P0 工作流 > 45 分無進展、j5 > 60 分無新階段） |
-| X8 | 三個 lane 閘在雲端 box 排隊 2 h，box 只用約 1/3 CPU、20／61 GB | j5（`npm run assets`）首次上雲，沒有學到的記憶體值，lane 依預設 2 GB×24＝48 GB 收取（量到約 20 GB），閘等不到 slot | 已有的 `cloud_mem.py learn` 在 j5 結束時學到實測峰值，下次照實收；協調端 stall 警報加「cloud-run > 30 分」並列出是排隊還是在跑；預算依使用者改 $90 |
+| X8 | 三個 lane 閘在雲端 box 排隊 2 h，box 只用約 1/3 CPU、20／61 GB | j5（`npm run assets`）首次上雲，沒有學到的記憶體值，lane 依預設 2 GB×24＝48 GB 收取（量到約 20 GB），閘等不到 slot | 已有的 `cloud_mem.py learn` 在 j5 結束時學到實測峰值，下次照實收；協調端 stall 警報加「cloud-run > 30 分」並列出是排隊還是在跑；預算依使用者改 $90；01:26 取消三個排隊閘、改回 felix 重跑。**待做**：`test:changed` 的雲端閘排隊超過 10 分且 felix 有 slot 時自動改送 felix（排隊不得無上限） |
