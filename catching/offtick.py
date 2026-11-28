@@ -16,6 +16,9 @@ tick applies what the plan changed:
   a real host's timing on the plant's clock, whatever the run's real-time factor. The live session runs it
   (host/automodes.py): its plant's clock is not the wall's (host/clock.py chunks), so a result applied when it is
   back by the wall would land at a time that depends on the session's pace, not on the plan's.
+- "wall": the real machine's (its ticks are the wall clock's): sent and not waited for; the first tick that finds the
+  answer in (the pipe polled, never blocking) applies it, by the same late and stale rules. A worker found dead is a
+  lost plan ("dead"), its successor started at the next call; nothing is raised into the tick.
 
 A result is dropped as `late` when it is back after its plan was due (the call + plan_delay; a held ball's aim is
 planned from then on, not from the call), and as `stale` when the tick thread replaced, since the call, anything
@@ -31,7 +34,7 @@ from collections import deque
 
 from .offwire import Est, Wire, promoted, reply, worker
 
-MODES = ("proc", "model")
+MODES = ("proc", "model", "wall")
 KEEP = frozenset({"balance", "cam", "flight", "stats", "past", "hand_offs", "seen", "approach", "blend", "_off"})
 TAKES = (("pending", ("path", "events")), ("slid", ("xs", "ys")))  # (a plan waiting, what it takes over when in force)
 STATS = 20000  # as host/catch.py's
@@ -90,8 +93,10 @@ class OffTick:
             o["wire"].reset()
         o["conn"].send((self._base, o["wire"].dumps(state), kind, args, o["mode"] != "proc", o["reset"]))
         o["reset"] = False
-        o["out"] = {"due": due, "refs": state, "gen": o["gen"], "t0": t0, "at": now, "back": None, "kind": kind}
+        o["out"] = {"due": due, "refs": state, "gen": o["gen"], "t0": t0, "at": now, "back": None, "kind": kind, "msg": None}
         out = o["out"]
+        if o["mode"] == "wall":  # taken at a tick (_take), not waited for: `waited` stays 0
+            return
         self._back(out, reply(o["conn"]))
         o["waited"] += out["rtt"]
         if o["mode"] == "proc":
@@ -108,6 +113,8 @@ class OffTick:
         o = self._off
         out = o["out"]
         if out is None:
+            return
+        if o["mode"] == "wall" and out["msg"] is None and not self._polled(out):
             return
         if o["mode"] == "model" and t < out["at"] + out["rtt"] - 1e-12:
             return
@@ -139,6 +146,25 @@ class OffTick:
                     self.stats.setdefault(k, {})[b] = self.stats.get(k, {}).get(b, 0) + n
             else:
                 self.stats[k] = self.stats.get(k, 0) + v
+
+    def _polled(self, out: dict) -> bool:
+        """wall: the answer, if it is in (then `_back`); False while it is not. A dead worker (or a pickled session's
+        missing pipe) drops the call as lost "dead"; a worker's exception as lost "error": the tick goes on (False)."""
+        o = self._off
+        try:
+            if not o["conn"].poll(0):
+                return False
+            msg = o["conn"].recv()
+        except (AttributeError, EOFError, OSError):
+            o["out"] = None
+            self._lost("dead")
+            return False
+        if isinstance(msg, tuple) and msg and msg[0] == "error":
+            o["out"] = None
+            self._lost("error")
+            return False
+        self._back(out, msg)
+        return True
 
     def _lost(self, kind: str) -> None:
         """A call's result dropped (busy, late, stale), by its kind: stats["lost"] (Return's told launch: "_early")."""
