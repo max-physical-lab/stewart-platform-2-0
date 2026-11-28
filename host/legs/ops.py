@@ -17,7 +17,7 @@ from host import calib as _calib
 from host.calstore import CalStore, Conflict
 
 from . import recover
-from .safety import MOVE_PEAK_MAX, TH_MAX, TH_MIN, TRIM_PEAK, th_q
+from ..crankrig.crankmap import MOVE_PEAK_MAX, TH_MAX, TH_MIN, TRIM_PEAK, th_q
 
 if TYPE_CHECKING:
     from .engine import Engine

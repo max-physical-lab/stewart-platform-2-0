@@ -5,7 +5,7 @@
 The command is theta_cmd(prog) of RUNFILE (the executed path, ease not included: the daemon eases its own start), resampled every
 record.DT: the same input for every machine; it is labelled with the run's command hash (record.recording_hash), so the replay's file
 and the original have the same `cmd_sha1` (host/legs/gap.py checks it). The daemon must be enabled and the legs at the path's start (a traj starts where the legs are,
-host/legs/safety.py): arrive there first. Exit status 1 if the replay was aborted (Stop, a gate) or never finished."""
+host/crankrig/crankmap.py): arrive there first. Exit status 1 if the replay was aborted (Stop, a gate) or never finished."""
 
 from __future__ import annotations
 

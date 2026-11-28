@@ -17,7 +17,7 @@ import numpy as np
 from host.calstore import sha as calibration_sha  # noqa: F401 (engine.py: the calibration file's sha256 when a run is armed)
 
 from . import record
-from .safety import ACTIVE, LIVE, Start
+from ..crankrig.crankmap import ACTIVE, LIVE, Start
 
 EASE = 0.8  # s
 SHAPE = {"arrive": "theta_i(u) = th0_i + (to - th0_i) (1 - cos pi u)/2, u = prog / dur: there, at rest at both ends",

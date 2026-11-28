@@ -21,7 +21,7 @@ from source import provenance
 from . import ops, record, recover, runstat
 from .looptime import LoopStats
 from .run import Run, calibration_sha
-from .safety import Refused, err_limit, minjerk, parse_start, q_th, size_run, th_q
+from ..crankrig.crankmap import Refused, err_limit, minjerk, parse_start, q_th, size_run, th_q
 
 HZ = 200.0  # loop rate
 ENABLE_TIMEOUT, RELEASE_RETRY, RELEASE_TIMEOUT = 6.0, 1.0, 12.0  # s

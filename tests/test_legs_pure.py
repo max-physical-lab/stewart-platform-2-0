@@ -12,7 +12,7 @@ import pytest
 
 from host.legs import gap, record, runstat
 from host.legs.run import EASE, Run
-from host.legs.safety import HOLD_ERR, RAMP_ERR, RUN_PEAK, Refused, err_limit, parse_start, q_th, size_run, th_q
+from host.crankrig.crankmap import HOLD_ERR, RAMP_ERR, RUN_PEAK, Refused, err_limit, parse_start, q_th, size_run, th_q
 
 REAL = str(Path(__file__).parent / "fixtures" / "legs_run_real.jsonl.gz")  # run-20261128-002810 of the real bench (ticks rounded to 1e-4 deg)
 TH0 = np.full(6, 16.0)
