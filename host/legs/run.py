@@ -14,9 +14,9 @@ import time
 
 import numpy as np
 
-from host.calstore import sha as calibration_sha  # noqa: F401 (engine.py: the calibration file's sha256 when a run is armed)
+from host import tape
+from host.tapeout import LEGS_CHANNELS
 
-from . import record
 from ..crankrig.crankmap import ACTIVE, LIVE, Start
 
 EASE = 0.8  # s
@@ -34,8 +34,8 @@ class Run:
         self.file: str | None = None
         self.stat: dict | None = None
         self.buf: list[tuple[float, list, list]] = []  # (link t, theta_cmd, theta_read) of every commanded tick
-        self._w: record.RunWriter | None = None  # open while the run records
-        self._closed_w: record.RunWriter | None = None  # the last file's writer, kept until its thread is joined (settle)
+        self._w: tape.RunWriter | None = None  # open while the run records
+        self._closed_w: tape.RunWriter | None = None  # the last file's writer, kept until its thread is joined (settle)
 
     @property
     def live(self) -> bool:
@@ -49,15 +49,18 @@ class Run:
     def recording(self) -> bool:
         return self._w is not None
 
-    def begin(self, now: float, th0: np.ndarray, directory: str, **header) -> None:
-        """The first 'on' tick: the starting pose is what the legs were holding; the file opens and its header says what was asked."""
+    def begin(self, now: float, th0: np.ndarray, directory: str, *, machine: str, scale: float, hz: float, fw=None, cfg=None,
+              **header) -> None:
+        """The first 'on' tick: the starting pose is what the legs were holding; the file opens and its header (tape.header: the one
+        builder of the provenance) says what was asked. `directory` is the tapes dir (the daemon's --runs; paths.tapes_dir() by default)."""
         st = self.start
         self.th0, self.prog, self.rate, self.last, self.phase, self.want = th0, 0.0, 0.0, now, "running", True
-        self._w = record.RunWriter.create(directory, time.strftime("%Y%m%d-%H%M%S"))
+        self._w = tape.RunWriter.create(directory, time.strftime("%Y%m%d-%H%M%S"))
         self.file = self._w.path
-        extra = {} if st.traj is None or st.dt is None else {"cmd_sha1": st.cmd_sha1 or record.command_hash(st.traj, st.dt)}
-        self._w.line("header", wall=time.time(), t=now, to=np.asarray(st.to).tolist(), gate=st.gate, dur=self.dur, th0=th0.tolist(),
-                     mode=st.mode, shape=SHAPE[st.mode], ease_s=EASE, **header, **extra)
+        extra = {} if st.traj is None or st.dt is None else {"cmd_sha1": st.cmd_sha1 or tape.command_hash(st.traj, st.dt)}
+        self._w.line("header", **tape.header("legs-run", channels=LEGS_CHANNELS, machine=machine, scale=scale, hz=hz, fw=fw, cfg=cfg,
+                                             wall=time.time(), t=now, to=np.asarray(st.to).tolist(), gate=st.gate, dur=self.dur,
+                                             th0=th0.tolist(), mode=st.mode, shape=SHAPE[st.mode], ease_s=EASE, **header, **extra))
 
     def step(self, now: float) -> tuple[np.ndarray, str]:
         """One tick while on: progress advances at `rate` (0 paused .. 1); returns (theta command, the engine's task text)."""

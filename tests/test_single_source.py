@@ -34,7 +34,7 @@ RULES: dict[str, Rule] = {
     "MODES": Rule(r"""^MODES\s*=.*["'](idle|hold|balance|stream|move|script)["']""", PY, only=("host/modereg.py",)),
     "ACTIONS": Rule(r'^ACTIONS = \("enable"', PY, only=("host/wiremsg.py",)),
     "const CAN": Rule(r"\bconst CAN\b", ("web/*.js", "web/*.mjs", "web/*.html"), most=0),
-    "calibration_sha": Rule(r"^def calibration_sha\b", PY),
+    "calibration_sha": Rule(r"^def sha\b", ("host/*.py",)),  # P0.1: host/calstore.py sha() is the one calibration hash
     "th_q/theta_of": Rule(r"^def (th_q|theta_of)\b", PY),
     "marker 0.75": Rule(r"marker\s*=\s*0\.75 \*", PY),
     "glide lambda": Rule(r"lambda sp: plan_path", ("host/*.py",)),
@@ -47,10 +47,8 @@ RULES: dict[str, Rule] = {
 
 # rule -> (the step that removes the duplicates, the files that match today). Exact; only shrinks.
 KNOWN: dict[str, tuple[str, set[str]]] = {
-    "TURN": ("P0 (host/calib.py)", {"host/emu/rig.py", "host/rezero.py", "ident/boardhome.py", "tests/test_g474c_app.py"}),
     "MODES": ("P1.4b (realsession: after P0)", {"host/modereg.py", "host/realsession.py"}),
     "const CAN": ("P1.8", {"web/zmove/main.js"}),  # the playground's went in P1.6 (frame.power_can)
-    "calibration_sha": ("P4.3b", {"host/legs/run.py", "host/realrecord.py"}),
     "th_q/theta_of": ("P3.1", {"host/crankrig/crankmap.py", "ident/boardcal.py", "ident/boardrun.py"}),
     "marker 0.75": ("P3.1", {"ident/boardcal.py", "vision/backing.py", "vision/camd.py", "vision/target.py"}),
     "glide lambda": ("P5.1", {"host/rallylive.py", "host/returner.py"}),

@@ -4,7 +4,7 @@ The engine is the only sender (the host's tick loop is stopped: with no platform
 HZ by the daemon, on one thread; the page's verbs and the ctl commands (host/legs/ops.py) run on that same thread, between ticks.
 Enabled, it commands the raw angle it reads (a hold) or a min-jerk ramp (`move`, a trim) or a run (host/legs/run.py); anything
 abnormal -> Stop (braked, holding): a leg reading more than its limit from its command (safety.err_limit), the machine leaving
-`on`, an exception. A run's file (host/legs/record.py) gets every tick; its stat (host/legs/runstat.py) is computed after it ends.
+`on`, an exception. A run's file (host/tape.py) gets every tick; its stat (host/legs/runstat.py) is computed after it ends.
 
 State (the daemon and the page read it): `snap` (the page's status, replaced whole each 0.2 s), `status_txt` (the ctl status file's
 text) and `status_seq` (changes with each); `task`, `done`/`result` (the last ctl command's id and outcome)."""
@@ -16,11 +16,12 @@ import threading
 import numpy as np
 
 from host import calib as _calib
-from source import provenance
 
-from . import ops, record, recover, runstat
+from host import tape
+
+from . import ops, recover, runstat
 from .looptime import LoopStats
-from .run import Run, calibration_sha
+from .run import Run
 from ..crankrig.crankmap import Refused, err_limit, minjerk, parse_start, q_th, size_run, th_q
 
 HZ = 200.0  # loop rate
@@ -47,8 +48,7 @@ class Engine:
         self.snap: dict = {}
         self.status_txt, self.status_seq = "", 0
         self.loop = LoopStats(HZ)  # the daemon replaces it with its own rate (Daemon.__init__) and feeds it each iteration's period
-        self.git = provenance.commit()  # the code that runs (`git describe --dirty`), once: every run's header carries it
-        self._calib_sha: str | None = None  # the calibration file's sha256, read when a run is armed (start_run)
+        tape.static_provenance()  # the code, the host and the rig's identity: read once here, never on the control thread
 
     # ---- small things ----
     def log(self, *a) -> None:
@@ -86,7 +86,6 @@ class Engine:
             return {"ok": False, "msg": str(e)}
         self.run_seq += 1
         self.run = Run(req, dur, self.run_seq)
-        self._calib_sha = calibration_sha()
         if st.state == "stopped":
             self.begin_enable(None)
         return {"ok": True, "msg": f"peak {req.peak:.1f} deg/s, {dur:.2f} s"}
@@ -99,7 +98,7 @@ class Engine:
         self.loop.mark()  # the loop window of this run: its end line carries it
         run.begin(self.clock.now(), th0, self.runs_dir, zero_deg=self.zero.tolist(), turns=list(self.s.calib.turns), fw=msg.fw if msg else None,
                   cfg=msg.cfg if msg else None, link_log=f"{self.link_log} (+ .raw.N: every byte of the wire)",
-                  machine=self.machine, scale=self.clock.scale, git=self.git, calibration_sha=self._calib_sha, hz=self.loop.hz)
+                  machine=self.machine, scale=self.clock.scale, hz=self.loop.hz)
         self.s.log.add("run", phase="running", to=np.asarray(run.start.to).tolist(), dur=run.dur, th0=th0.tolist(), file=run.file)
         self.log("run start", np.round(run.start.to, 2).tolist(), run.dur, "->", run.file)
 
@@ -118,7 +117,7 @@ class Engine:
             res = runstat.stat([b[0] for b in run.buf], [b[1] for b in run.buf], [b[2] for b in run.buf])
             assert run.file is not None
             run.settle()  # the writer has the end line down: the stat goes after it
-            record.append_stat(run.file, res)
+            tape.append_stat(run.file, res)
             run.stat = res
             self.log("run stat", "too slow for a delay" if res["slow"] else f"delay {res['delay_ms']:.1f} ms, error after it rms {res['rms']:.3f} max {res['max']:.3f} deg")
         except Exception as e:
