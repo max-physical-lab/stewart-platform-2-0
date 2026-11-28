@@ -238,7 +238,7 @@
 | 里程碑 | 狀態 |
 |---|---|
 | M0 | ✓ 10-X1、P4.1a、P4.7、P1.0、P2.1；◐ P4.3a、P5.0、P5.1、P5.6a、P5.3a/b（`claude/busy-fermat-62f02b`，等 simhash 證據 ⇐ assets） |
-| M1 | ◐ P0.1、P0.2、P0.4、P0.5、P0.6（`worktree-unify-u1-u3`，P0.6＝50f5c9dc，步驟閘依 X14）；… P0.3 實作（04:07）；⏸ P0.7；最終 P0 寬閘 ⏸ j6 assets；P0.8 純邏輯與韌體 ✓，接線 ⏸ P0 |
+| M1 | ◐ P0.1、P0.2、P0.4、P0.5、P0.6（`worktree-unify-u1-u3`，P0.6＝50f5c9dc，步驟閘依 X14）、P0.3（28e0bf08）；… P0.7 閘（04:26）；最終 P0 寬閘 ⏸ j6 assets；P0.8 純邏輯與韌體 ✓，接線 ⏸ P0 |
 | M2 Lane A | ✓ P1.1a、P1.2、P1.3/3b、P1.4a、P1.5、P1.5b、P1.6、P1.8a、P1.9、P1.11、P1.12、P1.13a、ident 測試（7d205d00）；⏸ P1.7、P1.8 其餘、P1.9b（⇐ P0） |
 | M2 Lane C | ◐ P4.1b、P4.1c、P4.2a、P4.2b、P4.2e、X2 閘檢查已合併（`53814b0e`，11-29 03:1x）；P4.2c／P4.2d sim 部署 ⏸ j6 assets（X2 檢查在 assets 落地前讓 test:changed 失敗，屬預期） |
 | M4 Lane D | ✓ P2.2a、P2.3、P2.4a、P2.4b；⏸ P2.4c（⇐ P1.7） |
