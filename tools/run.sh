@@ -79,6 +79,8 @@ shippable() {  # 0, or 1 with $why_not: the other Mac can run what is committed 
     [ "$me" = oscar ] || { why_not="uncommitted changes (the other Mac gets the commit, not the files: commit and push)"; return 1; }
     head=$(snapshot) || { why_not="could not snapshot the working tree"; return 1; }
     ref=$head
+    printf 'run: DIRTY TREE — testing snapshot %s of the working tree (%s paths differ from HEAD %s); a pass proves the files here, not any pushed commit: commit, push, rerun before reporting a gate\n' \
+      "${head:0:8}" "$(git status --porcelain | wc -l | tr -d ' ')" "$(git rev-parse --short HEAD)" >&2
   fi
   if [ "$me" != oscar ]; then  # (oscar -> felix: felix fetches the sha from oscar's repo itself)
     [ -n "$(git for-each-ref --count=1 --contains "$head" refs/remotes 2>/dev/null)" ] || { why_not="HEAD ${head:0:8} is on no remote (git push)"; return 1; }

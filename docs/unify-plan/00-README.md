@@ -246,7 +246,7 @@
 | 韌體 | ✓ 轉圈連續性（wire rev 2）、R38（553d73ba、78b99503）；燒錄 ⏸ P1.10 |
 | stamp day A | **07:29** j6 5/13 space ✓（9289 s，motion space 7b27f22c），6/13 ✓；剩 7–13（含 12/13 contacts，j5 失敗處）。✗ j5 在 12/13 `balance.contacts` 失敗：13 處全是網格相觸（d＝0）、無一在認證姿態，**非真干涉**，是模型假象（平板碰撞體缺 PAD、clamp 凸包 2.6× 胖）→ 07c20740 修；… j6 重跑（簽章比對不等：差在 `collision.npz` 的 mesh_key＝輸出位元組 SHA-256，felix 與 box 的建置只差浮點末位就改了 key；未證相等 → j6 全跑，約 200 分）；完成後一個雲端批次清掉所有 DEFERRED-ASSETS 測試與 simhash A/B |
 | Lane R（由 Lane D session 兼任） | P4.3b ✓ c1a761ba（felix 58/58）；… P4.3d，疊在 p1-7-realsplit；之後 Lane D 回 P2.4c |
-| Lane E（由 turn-continuity session 兼任） | **07:3x** P3.2b ✓ 32b9b733（`origin/lane-e-p3`：camd UDS 訂閱、`host/camproxy.py` 三條路由、§6.5 修正；felix 全綠，2 個 base 失敗已由 P0 c0330828 修）；下一步 P3.2c（13 §A9，第二個相機擁有者）→ P3.3。舊記錄：P3.1 ✓ 41f3cb64；… P3.2a→P3.3，疊在 p1-7-realsplit；P3.4 起 ⇐ P1.10 |
+| Lane E（由 turn-continuity session 兼任） | **08:0x** P3.2c ✓ 90527afc（`vision/camowner.py`、open_source 拒絕、snap／latency 標 lab、test_camera_owner）；P3.2b 漏檔修 1e03c59b（X18）；P3.3 已實作待 felix。偏差：listener regex 屬 07 P4.5（尚未存在）→ P4.5 實作時照 13 §A9 步驟 3 加入；P3.10 延遲量測改為 `vision.remote --probe`（P3.3，讀 camd 的 ready−t），不開第二相機行程。舊記錄：**07:3x** P3.2b ✓ 32b9b733（`origin/lane-e-p3`：camd UDS 訂閱、`host/camproxy.py` 三條路由、§6.5 修正；felix 全綠，2 個 base 失敗已由 P0 c0330828 修）；下一步 P3.2c（13 §A9，第二個相機擁有者）→ P3.3。舊記錄：P3.1 ✓ 41f3cb64；… P3.2a→P3.3，疊在 p1-7-realsplit；P3.4 起 ⇐ P1.10 |
 | motion/（Master） | ✗ 已撤回 65b2ad37（第二個擁有者；使用者指出）。若使用者同意重建：改為 `host/scripts.py`／`realscripts.py` 的 script＋`host/safety.py` 速度上限規則（三檔目前無 lane 持有、不在 closure）；實機路徑在 P1.10 之後 |
 | M3、Lane F、M5、M6 | 未開始（⇐ P0 進 main、P1.10） |
 
@@ -256,6 +256,7 @@
 | X1 | 關鍵路徑 M1 落後：P0 只在分支，Lane A 已跑到 P1.13 | P0 工作流被 session 重啟（journal 遺失）、lanewatch 凍結、模型切換打斷；P0 一直是單一 workflow，沒有獨立的 lane session | journal 復原續跑；P0 合併前不再開新 P1 卡；P0.8 接線併入 P0 尾端 |
 | X2 | 載入 plant 的測試在 A／C／D／tc 全部延後，M0-F 六個 commit 卡住 | `cad/hardware.json` 改曲柄 108.6 mm 那刻起 assets 就過期，但計劃把「收割 108.6 assets」放在 M3 的輸入，沒當成合併閘的前置 | stamp day A 重建；**待做**：CAD 輸入（`cad/hardware.json`、STEP）變了而 assets 未重建時，合併閘直接失敗（併入 Lane C 的 `host.deploygate`），不再默默延後測試 |
 | X17 | Lane D 先做了 P2.4c（熱檔 reallive／realcmd／realframe／realrig），違反熱檔順序 P1.7→P1.9b→P1.11→P2.4c | 我的改派訊息排在它的進行中回合之後才送達（佇列）；裁決只用訊息傳，lane 開工前沒有讀帳本 | 接受（疊在 Lane A 上、合併順序 Lane A 先、衝突由後者 rebase 解）；之後的改派同時寫進 §13 該 lane 列，lane 開新步驟前讀 §13 |
+| X18 | Lane E 推上的 32b9b733 少了 4 個檔（import 失敗），但它在 felix 的測試是綠的 | `tools/run.sh` 從 oscar 把髒樹打包成快照 commit 送 felix：綠燈證明的是工作樹，不是推上去的 commit | run.sh 對髒樹大聲印 `DIRTY TREE — testing snapshot …`（本 commit）；回報閘結果必須是乾淨樹＋已 push 的 sha |
 | X3 | felix lane 被凍 ~18 分、各 lane 改用雲端閘，預算剩 $10.6／$75 | lanewatch 把 legsd 殘留的 `run.phase: done` 當成在跑 | 已修 lanewatch／felixok；根治＝P1.10 退役 legsd（安全狀態改讀 host.server 的 power_can） |
 | X4 | DV5 `not_at_pose0` 刪除 | 計劃引用 2026-11-27「release 爆裂」紀錄未核實；實為誤解（使用者、master 實測 θ80 hold） | 安全規則只引用量到的證據；同一事件裡真的 Enable 跳變（每腿 9°）守衛保留；`RELEASE_TILT` 5° 保留（master：2.0 尚無傾斜姿態 release 的量測） |
 | X5 | 板子校正（skipwatch、per-leg 桿長）在 P3 之前由 master 在真機完成 | 實機齒輪跳齒的需求早於 P3 | 2026-11-29 修正成為 P3.5 驗收夾具（06）；Lane E 正式化時不重造模型 |
