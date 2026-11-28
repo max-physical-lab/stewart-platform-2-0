@@ -1,0 +1,20 @@
+{
+  "schema": "sp2.endpoints/1",
+  "hosts": {
+    "felix": {"ip": "100.118.39.104", "ssh": "chenliangyu@100.118.39.104"},
+    "oscar": {"ip": "100.79.106.79", "ssh": "chenliangyu@100.79.106.79"}
+  },
+  "services": {
+    "dev":       {"host": "local", "port": 8710, "bind": "loopback"},
+    "scratch1":  {"host": "felix", "port": 8711, "bind": "tailnet"},
+    "scratch2":  {"host": "felix", "port": 8739, "bind": "tailnet"},
+    "clouddash": {"host": "local", "port": 8720, "bind": "loopback"},
+    "sim":       {"host": "felix", "port": 8730, "bind": "tailnet", "label": "com.stewart2.sim", "page": "/control.html"},
+    "real":      {"host": "felix", "port": 8731, "bind": "tailnet", "label": "com.stewart2.real", "page": "/control.html"},
+    "legsd":     {"host": "felix", "port": 8740, "bind": "tailnet", "retire": "P1.8"},
+    "bench":     {"host": "local", "port": 8745, "bind": "loopback"},
+    "camsrv":    {"host": "felix", "port": 8750, "bind": "tailnet", "retire": "P3.10"},
+    "camd":      {"host": "felix", "port": 8751, "bind": "loopback", "label": "com.stewart2.camd"}
+  },
+  "allow": ["100.79.106.79"]
+}
