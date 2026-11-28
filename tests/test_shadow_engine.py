@@ -1,0 +1,119 @@
+"""The shadow's engine (host/shadow/engine.py), driven in process: the "real" machine is a second SimMachine (no Live, no
+emulator) whose TARGETs and STATUSes are encoded as the wire tap's records; the shadow replays them. Pull convergence, an
+identical machine's residual, the reply barrier, a zero change, the zero's sign (docs/unify-plan/05 P2.4b)."""
+
+from typing import Any, cast
+
+import numpy as np
+
+from host import wire
+from host.rate import RATE
+from host.runner import Runner
+from host.shadow import machine as shm
+from host.shadow.engine import Shadow
+from host.shadow.wiretap import DOWN, UP
+
+SEED = 7
+
+
+class Script:
+    """The real host: crank angles (encoder frame) of plant time."""
+
+    def __init__(self, f):
+        self.f, self.rate = f, RATE
+
+    def tick(self, t, status):
+        return self.f(t)
+
+
+def real_run(seconds, f, cal=None, seed=SEED, extra=()):
+    """Records (t, dir, bytes) of a real run: a TARGET each tick, a STATUS after it; `extra`: (t, dir, msg) put in at t."""
+    p, m = shm.build(np.random.default_rng(seed), cal=cal)
+    r = Runner(cast(Any, Script(f)), m, None, link=None)  # a scripted host: rate and tick
+    recs, seq, extra = [], 0, sorted(extra, key=lambda e: e[0])
+
+    def tap(p):
+        nonlocal seq
+        t = p.t
+        while extra and extra[0][0] <= t:
+            _, d, msg = extra.pop(0)
+            recs.append((t, d, wire.encode(msg)))
+        recs.append((t, DOWN, wire.encode(wire.Target(t, f(t)))))
+        seq = (seq + 1) % 65536
+        recs.append((t, UP, wire.encode(wire.StatusMsg(seq, m.status()))))
+    r.on_tick.append(tap)
+    r.advance(p.t + seconds)
+    return recs, m.fw._local(p.t) - p.t, (p, m)
+
+
+def replay(shadow, recs, theta, cal=None, every=0.05):
+    out, i = [], 0
+    while i < len(recs):
+        t0 = recs[i][0]
+        j = i
+        while j < len(recs) and recs[j][0] < t0 + every:
+            j += 1
+        out.append(shadow.feed(None, recs[i:j], {"theta": theta, "cal": cal, "recent": {}}))
+        i = j
+    for _ in range(40):  # let it catch up to the last record
+        out.append(shadow.feed(None, [], {"theta": theta, "cal": cal, "recent": {}}))
+    return out
+
+
+def shadow(seed=SEED, cal=None, **o):
+    return Shadow(None, cal, {"seed": seed, "nice": 0, **o})
+
+
+def hold(q):
+    return lambda t: np.asarray(q, float)
+
+
+def test_pull_converges():
+    q1 = np.radians([5, -4, 3, -2, 6, -5])
+    recs, theta, _ = real_run(1.2, hold(q1), seed=SEED)
+    sh = shadow(seed=SEED + 1)  # another machine: its own clocks, starting at pose 0
+    replay(sh, [r for r in recs if r[0] >= 0.8], theta)  # the real one already there and still
+    assert sh.anchors.last is not None
+    err = shm.encoders(sh.p, sh.m) - q1
+    assert np.abs(np.degrees(err)).max() <= 0.05
+
+
+def test_identical_machine_residual_near_zero():
+    f = lambda t: np.radians(3) * np.sin(2 * np.pi * 1.5 * max(0.0, t - 0.5)) * np.ones(6)  # noqa: E731
+    recs, theta, _ = real_run(3.0, f)
+    blocks = replay(shadow(mode="free"), recs, theta)
+    res = [b["res"]["rms"] for b in blocks if b["res"]["rms"] is not None]
+    assert res and max(res[1:] or res) < 1e-4, res
+
+
+def test_reply_barrier():
+    q1 = np.zeros(6)
+    refused = [(0.3, DOWN, wire.PowerCmd(901, "release")), (0.31, UP, wire.Reply(901, False, "busy"))]
+    recs, theta, _ = real_run(0.6, hold(q1), extra=refused)
+    sh = shadow()
+    replay(sh, recs, theta)
+    assert sh.m.status().state == "on" and sh.refused is None  # the refused release is not applied
+    taken = [(0.3, DOWN, wire.PowerCmd(902, "release")), (0.31, UP, wire.Reply(902, True, ""))]
+    recs, theta, _ = real_run(0.6, hold(q1), extra=taken)
+    sh = shadow()
+    replay(sh, recs, theta)
+    assert sh.m.status().state != "on"  # the accepted one is
+
+
+def test_zero_change_moves_nothing():
+    recs, theta, _ = real_run(0.4, hold(np.zeros(6)))
+    sh = shadow()
+    replay(sh, recs, theta)
+    before = sh.p.cranks()[0].copy()
+    z = np.radians([1, -1, 2, 0, -2, 0.5])
+    sh.feed(None, [], {"theta": theta, "cal": z, "recent": {}})
+    assert np.allclose(sh.p.cranks()[0], before, atol=1e-6) and np.allclose(sh.m.zero, z)
+
+
+def test_sign_of_zero():
+    z = np.radians([1.0, -1.5, 2.0, -0.5, 1.2, -2.0])
+    f = lambda t: np.radians(2) * np.sin(2 * np.pi * max(0.0, t - 0.5)) * np.ones(6)  # noqa: E731
+    recs, theta, _ = real_run(2.6, f, cal=z)
+    right = [b["res"]["rms"] for b in replay(shadow(cal=z, mode="free"), recs, theta, cal=z) if b["res"]["rms"]]
+    wrong = [b["res"]["rms"] for b in replay(shadow(cal=-z, mode="free"), recs, theta, cal=-z) if b["res"]["rms"]]
+    assert right and wrong and min(wrong) > 10 * max(right), (right, wrong)
