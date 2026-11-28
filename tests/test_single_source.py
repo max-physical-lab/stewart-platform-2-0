@@ -50,7 +50,7 @@ KNOWN: dict[str, tuple[str, set[str]]] = {
     "MODES": ("P1.4b (realsession: after P0)", {"host/modereg.py", "host/realsession.py"}),
     "const CAN": ("P1.8", {"web/zmove/main.js"}),  # the playground's went in P1.6 (frame.power_can)
     "calibration_sha": ("P4.3b", {"host/legs/run.py", "host/realrecord.py"}),
-    "th_q/theta_of": ("P3.1", {"host/legs/safety.py", "ident/boardcal.py", "ident/boardrun.py"}),
+    "th_q/theta_of": ("P3.1", {"host/crankrig/crankmap.py", "ident/boardcal.py", "ident/boardrun.py"}),
     "marker 0.75": ("P3.1", {"ident/boardcal.py", "vision/backing.py", "vision/camd.py", "vision/target.py"}),
     "glide lambda": ("P5.1", {"host/rallylive.py", "host/returner.py"}),
     "KFSpec()": ("P5.1", {"host/live.py", "host/modes.py", "host/realsession.py"}),
@@ -118,7 +118,11 @@ def first_known() -> dict[str, tuple[str, set[str]]]:
         return KNOWN
     src = subprocess.run(["git", "show", f"{shas[-1]}:{rel}"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     value = next(n.value for n in ast.parse(src).body if isinstance(n, ast.AnnAssign) and getattr(n.target, "id", "") == "KNOWN" and n.value)
-    return ast.literal_eval(value)
+    known = ast.literal_eval(value)
+    return {k: (step, {RENAMED.get(f, f) for f in files}) for k, (step, files) in known.items()}
+
+
+RENAMED = {"host/legs/safety.py": "host/crankrig/crankmap.py"}  # a file that moved (00-R23): the same duplicate under its new name, not a new one
 
 
 def test_known_only_shrinks() -> None:

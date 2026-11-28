@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from host.legs import frf, protocol, record
-from host.legs.safety import parse_start
+from host.crankrig.crankmap import parse_start
 
 REAL = "tests/fixtures/legs_run_real.jsonl.gz"
 HOME = np.full(6, protocol.HOME)
