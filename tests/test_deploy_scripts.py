@@ -133,3 +133,27 @@ def test_shell_tools_parse():
         assert subprocess.run(["sh", "-n", str(DEPLOY / f)]).returncode == 0, f
     if shutil.which("bash"):
         assert subprocess.run(["bash", "-n", str(DEPLOY / "backup.sh")]).returncode == 0
+
+
+def harvest(tmp: Path, stale: str):
+    lane, dep = tmp / "lane", tmp / "deploy" / "sp2-abcdef123456"
+    (lane / "web/assets").mkdir(parents=True)
+    (lane / "web/assets/rig.json").write_text("{}")
+    (lane / "cad/out").mkdir(parents=True)
+    (dep / "web").mkdir(parents=True)
+    (dep / "cad").mkdir()
+    env = {**shims(tmp, uv=f"printf '%s' '{stale}'"), "SP2_STATE_DIR": str(tmp / "s"), "SP2_DEPLOY_DIR": str(tmp / "deploy")}
+    return subprocess.run(["sh", str(DEPLOY / "harvest-assets.sh"), str(lane), "abcdef123456"], env=env, capture_output=True,
+                          text=True, timeout=30), dep
+
+
+def test_harvest_refuses_stale(tmp_path):
+    r, dep = harvest(tmp_path, "motion_space.json  stale: rig.json")
+    assert r.returncode == 4 and "stale" in r.stderr and not (tmp_path / "s/deploy.log").exists()
+
+
+def test_harvest_clones_and_logs(tmp_path):
+    r, dep = harvest(tmp_path, "")
+    assert r.returncode == 0, r.stderr
+    assert (dep / "web/assets/rig.json").exists() and (dep / "cad/out").is_dir()
+    assert '"assets":"harvested"' in (tmp_path / "s/deploy.log").read_text()

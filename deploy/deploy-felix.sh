@@ -98,7 +98,12 @@ fi
 
 # 4
 if [ -n "$from" ]; then
-  sh "$here/harvest-assets.sh" "$from" "$sha12" || exit 4
+  sh "$here/harvest-assets.sh" "$from" "$sha12"
+  rc=$?
+  if [ "$rc" -ne 0 ]; then
+    log refused gate "$(jq -nc --arg f "$from" --argjson rc "$rc" '{code: "harvest_refused", msg: ("harvest-assets.sh " + $f + " exited " + ($rc | tostring))}')"
+    exit "$rc"
+  fi
   assets=harvested
 elif [ "$build" = 1 ]; then
   log building
