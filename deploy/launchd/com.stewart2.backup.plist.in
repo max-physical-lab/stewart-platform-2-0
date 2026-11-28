@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Rendered by deploy/install.sh backup. ~/sp2-state -> the cold drive, daily 04:20 (deploy/backup.sh). Launched through uv:
+     launchd's /bin/bash has no Full Disk Access and cannot write a removable volume; uv has it (as com.kg.backup). -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.stewart2.@SVC@</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>@HOME@/.local/bin/uv</string>
+		<string>run</string>
+		<string>--no-project</string>
+		<string>/bin/bash</string>
+		<string>@HOME@/deploy/sim/deploy/backup.sh</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>PATH</key>
+		<string>@HOME@/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+		<key>SP2_STATE_DIR</key>
+		<string>@HOME@/sp2-state</string>
+	</dict>
+	<key>StartCalendarInterval</key>
+	<dict>
+		<key>Hour</key>
+		<integer>4</integer>
+		<key>Minute</key>
+		<integer>20</integer>
+	</dict>
+	<key>RunAtLoad</key>
+	<false/>
+	<key>StandardOutPath</key>
+	<string>@HOME@/sp2-state/logs/backup.out.log</string>
+	<key>StandardErrorPath</key>
+	<string>@HOME@/sp2-state/logs/backup.err.log</string>
+</dict>
+</plist>

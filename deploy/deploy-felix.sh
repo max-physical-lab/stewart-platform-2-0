@@ -1,0 +1,169 @@
+#!/bin/sh
+# deploy/deploy-felix.sh <sim|real|camd> <sha|main> [--build-assets] [--assets-from <lane dir>] [--force-human '<reason>']
+# On felix, from the main checkout: put commit <sha> (main: origin/main) behind com.stewart2.<svc>. Each sha is its own worktree,
+# ~/deploy/sp2-<sha12>; the service's symlink ~/deploy/<svc> says which one runs, so a rollback is `deploy-felix.sh <svc> <prev>`
+# (the previous directory is kept). docs/unify-plan/07 §8.6; every step is one line of ~/sp2-state/deploy.log (JSONL).
+#   0 one deploy at a time (lockf on ~/sp2-state/run/deploy.lock)
+#   1 fetch, resolve the sha
+#   2 gate (real, camd): host.deploygate; real is also refused when it would be newer than sim (U16: real may only lag)
+#   3 the worktree (reused if there), uv sync --frozen; it must be clean (a dirty one would serve a `-dirty` commit)
+#   4 assets: --assets-from (deploy/harvest-assets.sh), else an APFS clone of the running deploy's; stale -> exit 4 (rerun with
+#     --build-assets: npm run assets in the background under tools/lane.sh; call again when it is done)
+#   5 host.server --check in the staged directory (no port, no session)
+#   6 gate again (real), just before the switch
+#   7 the symlink, launchctl kickstart -k (not installed yet: stop here, deploy/install.sh <svc>)
+#   8 poll /api/deploy until it answers with the new sha (SP2_POLL_S, 90 s); otherwise roll back to the previous one, exit 6
+# Exit: 0 live (or staged, not installed) | 2 refused by the gate | 4 stale assets | 5 check failed | 6 rolled back | 7 dirty | 64 usage
+set -u
+state=${SP2_STATE_DIR:-$HOME/sp2-state}
+mkdir -p "$state/run" "$state/logs"
+if [ -z "${SP2_DEPLOY_LOCKED:-}" ]; then  # 0: one at a time (-t 0: a second one says so at once instead of queueing)
+  SP2_DEPLOY_LOCKED=1 exec lockf -k -t 0 "$state/run/deploy.lock" sh "$0" "$@"
+fi
+svc=${1:-} ref=${2:-}
+case $svc in sim | real | camd) ;; *) echo "usage: sh deploy/deploy-felix.sh sim|real|camd <sha|main> [--build-assets] [--assets-from DIR] [--force-human REASON]" >&2; exit 64 ;; esac
+[ -n "$ref" ] || { echo "deploy: which commit? <sha|main>" >&2; exit 64; }
+shift 2
+build=0 from= force=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --build-assets) build=1 ;;
+    --assets-from) from=${2:?--assets-from <lane dir>}; shift ;;
+    --force-human) force=${2:-}; [ -n "$force" ] || { echo "deploy: --force-human needs the reason" >&2; exit 64; }; shift ;;
+    *) echo "deploy: unknown option $1" >&2; exit 64 ;;
+  esac
+  shift
+done
+here=$(cd "$(dirname "$0")" && pwd)
+deploys=${SP2_DEPLOY_DIR:-$HOME/deploy}
+repo=${SP2_REPO:-$(dirname "$here")}
+label=com.stewart2.$svc
+t0=$(date +%s)
+who=agent
+[ -z "$force" ] || who=human
+prev=$(readlink "$deploys/$svc" 2>/dev/null | sed 's|.*/||; s|^sp2-||')
+if [ -z "$prev" ] && [ "$svc" = sim ] && [ -d "$deploys/sp2-live" ]; then  # the first sim deploy replaces com.stewart2.twin's checkout
+  prev=$(git -C "$deploys/sp2-live" rev-parse --short=12 HEAD 2>/dev/null)
+fi
+sha12=
+
+log() {  # log <phase> [key json]…: one deploy.log line
+  phase=$1; shift
+  extra='{}'
+  while [ $# -ge 2 ]; do extra=$(printf '%s' "$extra" | jq -c --arg k "$1" --argjson v "$2" '. + {($k): $v}'); shift 2; done
+  jq -nc --arg utc "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg svc "$svc" --arg sha "$sha12" --arg prev "$prev" --arg phase "$phase" \
+    --arg who "$who" --arg force "$force" --argjson el "$(( $(date +%s) - t0 ))" --argjson x "$extra" \
+    '{utc: $utc, svc: $svc, sha: $sha, prev: $prev, phase: $phase, who: $who, force_reason: (if $force == "" then null else $force end), elapsed_s: $el} + $x' \
+    >> "$state/deploy.log"
+}
+say() { echo "deploy[$svc]: $*"; }
+gate() {  # gate <dir>: host.deploygate in that checkout; 0 ok, else logs `refused` and exits 2
+  out=$(cd "$1" && uv run --frozen python -m host.deploygate "$svc" ${force:+--force-human "$force"}) && return 0
+  log refused gate "$(printf '%s' "$out" | jq -c . 2>/dev/null || echo null)"
+  say "refused by the gate: $out"
+  exit 2
+}
+
+# 1
+git -C "$repo" fetch -q origin || { say "git fetch failed"; exit 1; }
+[ "$ref" = main ] && ref=origin/main
+sha=$(git -C "$repo" rev-parse --verify -q "$ref^{commit}") || { say "no commit $ref"; exit 64; }
+sha12=$(printf '%s' "$sha" | cut -c1-12)
+staging="$deploys/sp2-$sha12"
+say "$ref = $sha12 (now: ${prev:-none})"
+
+# 2
+if [ "$svc" = real ]; then  # U16: real may lag sim, never lead it
+  simsha=$(readlink "$deploys/sim" 2>/dev/null | sed 's|.*/||; s|^sp2-||')
+  if [ -z "$force" ] && { [ -z "$simsha" ] || ! git -C "$repo" merge-base --is-ancestor "$sha" "$simsha"; }; then
+    log refused gate "$(jq -nc --arg s "${simsha:-none}" '{code: "real_ahead_of_sim", msg: ("sim runs " + $s)}')"
+    say "refused: $sha12 is not sim's commit (${simsha:-none}) or an ancestor of it: deploy sim first (U16)"
+    exit 2
+  fi
+fi
+
+# 3
+mkdir -p "$deploys"
+if [ ! -d "$staging" ]; then
+  git -C "$repo" worktree add -q --detach "$staging" "$sha" || { say "worktree add failed"; exit 1; }
+fi
+log staged
+[ "$svc" = sim ] || gate "$staging"
+(cd "$staging" && uv sync --frozen -q) || { say "uv sync failed in $staging"; exit 1; }
+if [ -n "$(git -C "$staging" status --porcelain)" ]; then
+  say "$staging is not clean (git status): it would serve a -dirty commit"
+  git -C "$staging" status --short | head -n 20
+  exit 7
+fi
+
+# 4
+if [ -n "$from" ]; then
+  sh "$here/harvest-assets.sh" "$from" "$sha12" || exit 4
+  assets=harvested
+elif [ "$build" = 1 ]; then
+  log building
+  say "npm run assets in the background (lane, 6 slots): $state/logs/assets-$sha12.log; deploy again when it is done"
+  (cd "$staging" && nohup sh tools/lane.sh 6 npm run assets > "$state/logs/assets-$sha12.log" 2>&1 < /dev/null &)
+  exit 0
+else
+  assets=kept
+  if [ ! -e "$staging/web/assets/rig.json" ]; then
+    for src in "$deploys/$svc" "$deploys/sim" "$deploys/sp2-live"; do
+      if [ -e "$src/web/assets/rig.json" ]; then
+        say "assets: an APFS clone of $(cd "$src" && pwd -P)"
+        cp -cR "$src/web/assets" "$staging/web/" && { [ ! -d "$src/cad/out" ] || cp -cR "$src/cad/out" "$staging/cad/"; } || exit 1
+        assets=cloned
+        break
+      fi
+    done
+  fi
+fi
+stale=$(cd "$staging" && uv run --frozen python -c "from host.deployinfo import stale_assets; from source import provenance; print('\n'.join(stale_assets(provenance.report())))")
+if [ -n "$stale" ]; then
+  log refused gate "$(jq -nc --arg m "$stale" '{code: "stale_assets", msg: $m}')"
+  say "stale assets: rerun with --build-assets"
+  printf '%s\n' "$stale"
+  exit 4
+fi
+
+# 5
+machine=$(sed -n 's/^SP2_MACHINE=//p' "$state/env/$svc.env" 2>/dev/null | tail -n 1 | tr -d "\"'")
+check=$(cd "$staging" && SP2_STATE_DIR=$state uv run --frozen python -m host.server --check --machine "${machine:-sim}")
+rc=$?
+checked=$(printf '%s' "$check" | jq -c . 2>/dev/null || echo null)
+if [ "$rc" -ne 0 ]; then
+  log refused check "$checked"
+  say "host.server --check failed:"
+  printf '%s\n' "$check"
+  exit 5
+fi
+log checked check "$checked" assets "\"$assets\""
+
+# 6, 7
+[ "$svc" = sim ] || gate "$staging"
+ln -sfn "sp2-$sha12" "$deploys/$svc"
+if ! launchctl print "gui/$(id -u)/$label" >/dev/null 2>&1; then
+  say "$deploys/$svc -> sp2-$sha12; $label is not installed: sh deploy/install.sh $svc"
+  exit 0
+fi
+launchctl kickstart -k "gui/$(id -u)/$label" || say "kickstart failed (launchd will retry)"
+
+# 8
+url=$(cd "$staging" && uv run --frozen python -m host.paths url "$svc")
+end=$(( $(date +%s) + ${SP2_POLL_S:-90} ))
+while [ "$(date +%s)" -lt "$end" ]; do
+  got=$(curl -s -m 3 "$url/api/deploy" | jq -r '.sha // empty' 2>/dev/null)
+  if [ "$got" = "$sha12" ]; then
+    log live
+    say "live: $url answers $sha12"
+    exit 0
+  fi
+  sleep 2
+done
+say "$url did not answer $sha12 within ${SP2_POLL_S:-90} s: rolling back to ${prev:-nothing}"
+if [ -n "$prev" ] && [ -d "$deploys/sp2-$prev" ]; then
+  ln -sfn "sp2-$prev" "$deploys/$svc"
+  launchctl kickstart -k "gui/$(id -u)/$label" || true
+fi
+log rolled_back
+exit 6
