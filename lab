@@ -1,6 +1,6 @@
 #!/bin/bash
 # lab: (re)start the bench console server (bench.jog) and report the bench's state.
-#   ./lab [on]       start (restart) the monitor on :8745 and print status; the server polls the drives/IMU until turned off
+#   ./lab [on]       start (restart) the monitor on :8745 (deploy/endpoints.json: bench) and print status; the server polls the drives/IMU until turned off
 #   ./lab off        fully off: fan to 0, motors braked, server stopped, serial port released ("stop" is the same)
 #   ./lab status     report only (exit 3 if the monitor is not running)
 #   PORT=8741 ./lab  another HTTP port
@@ -12,7 +12,7 @@ set -u
 SELF=$0; [ -L "$SELF" ] && SELF=$(readlink "$SELF")  # `lab` on PATH is a symlink
 cd "$(dirname "$SELF")" || exit 1
 ROOT=$(pwd -P)
-HTTP_PORT=${PORT:-8745}  # deploy/endpoints.json services.bench (8740 is felix's legs daemon); P4.1c reads it with jq
+HTTP_PORT=${PORT:-$(jq -r .services.bench.port deploy/endpoints.json)}
 RUN="$ROOT/.lab"
 PIDFILE="$RUN/jog.pid"
 LOG="$RUN/jog.log"

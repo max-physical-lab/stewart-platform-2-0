@@ -101,3 +101,9 @@ def test_server_runs_dir_follows_state_dir(monkeypatch, tmp_path):
     dirs = [dict(r.get_info()).get("directory") for r in make_app().router.resources() if dict(r.get_info()).get("prefix") == "/runs"]
     assert dirs == [tmp_path / "runs"] and (tmp_path / "runs").is_dir()
 
+
+def test_no_felix_literal_in_code():
+    """The hosts' addresses live in deploy/endpoints.json only (tests keep their own fixtures: they pin what they check)."""
+    out = subprocess.run(["git", "grep", "-nE", r"100\.118\.39\.104|100\.79\.106\.79", "--", "*.py", "*.sh", "*.mjs", "*.js", "lab",
+                          ":!deploy/endpoints.json", ":!tests/"], cwd=paths.ROOT, capture_output=True, text=True)
+    assert out.stdout == "", out.stdout

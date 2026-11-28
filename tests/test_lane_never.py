@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 from tests.lane_harness import stderr, until
+from tests.lane_harness import reaped  # noqa: F401 — autouse: the test's lanes are torn down at its end
 from tests.test_lane_place import FITS, Box, place
 
 ROOT = Path(__file__).resolve().parent.parent

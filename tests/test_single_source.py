@@ -40,7 +40,7 @@ RULES: dict[str, Rule] = {
     "KFSpec()": Rule(r"KFSpec\(\)", ("host/*.py",)),
     "FIRST_SCALE": Rule(r"^FIRST_SCALE\s*=", ("host/*.py",)),
     "RUNG": Rule(r"^RUNG\s*=", ("host/*.py",)),
-    "machine IPs": Rule(r"100\.118\.39\.104|100\.79\.106\.79", ("*.py", "*.sh", "*.mjs", "*.js", "lab"),
+    "machine IPs": Rule(r"100\.118\.39\.104|100\.79\.106\.79", ("*.py", "*.sh", "*.mjs", "*.js", "lab", "deploy/endpoints.json"),
                         only=("deploy/endpoints.json",), skip=("tests/",)),  # 07 P4.1c: tests pin the values they check
 }
 
@@ -54,8 +54,6 @@ KNOWN: dict[str, tuple[str, set[str]]] = {
     "marker 0.75": ("P3.1", {"ident/boardcal.py", "vision/backing.py", "vision/camd.py", "vision/target.py"}),
     "glide lambda": ("P5.1", {"host/rallylive.py", "host/returner.py"}),
     "KFSpec()": ("P5.1", {"host/live.py", "host/modes.py", "host/realsession.py"}),
-    "machine IPs": ("P4.1b/P4.1c", {"host/server.py", "tools/felix-lib.sh",
-                                    "tools/pgperf.mjs", "tools/where.sh", "vision/camd.py"}),
 }
 
 

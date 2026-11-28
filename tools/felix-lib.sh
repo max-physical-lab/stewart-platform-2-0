@@ -2,8 +2,10 @@
 # what a throwaway checkout on felix needs of
 # its script. The caller sets $tool (its name, for warnings) and, for
 # felix_hold / felix_cleanup, $id (<sha>-<pid>) and $run (/tmp/sp2-run-$id).
-felix=chenliangyu@100.118.39.104
-oscar=chenliangyu@100.79.106.79
+# The hosts: deploy/endpoints.json (the one table; no fallback here, or there would be two)
+endpoints=${here:-$(dirname "$0")}/../deploy/endpoints.json
+command -v jq >/dev/null 2>&1 && [ -r "$endpoints" ] || { echo "${tool:-felix}: needs jq and $endpoints (the host table)" >&2; exit 2; }
+felix=$(jq -r .hosts.felix.ssh "$endpoints") oscar=$(jq -r .hosts.oscar.ssh "$endpoints")
 repo=project/max-physical-lab/stewart-platform-2-0
 # The Mac a run goes to: felix, or oscar (SP2_REMOTE=oscar: tools/run.sh sends a job there from felix when oscar has the room; it may be asleep,
 # and its main checkout is a person's working copy: felix-run never fast-forwards it). Everything below says "felix" for the default.

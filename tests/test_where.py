@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 from tests.lane_harness import until
+from tests.lane_harness import reaped  # noqa: F401 — autouse: the test's lanes are torn down at its end
 
 ROOT = Path(__file__).resolve().parent.parent
 WHERE = ROOT / "tools" / "where.sh"

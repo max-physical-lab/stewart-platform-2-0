@@ -2,7 +2,7 @@
 // no occlusion throttling: the built-in browser pane of a hidden desktop app runs rAF at 1 Hz) over CDP,
 // loads the page with tools/pgperf.js injected before its first script, brings the machine up in a mode,
 // then measures it. Light by design (one tab, seconds): oscar is a laptop in use. Usage:
-//   node tools/pgperf.mjs http://100.118.39.104:8730/control.html [--size 1024x768] [--dpr 2] [--seconds 6]
+//   node tools/pgperf.mjs [http://<felix>:8730/control.html (default: the sim service in deploy/endpoints.json)] [--size 1024x768] [--dpr 2] [--seconds 6]
 //     [--mode script|balance|catch|…|none (script: Run 'sway' in a loop, the default for a steady load)] [--warm 6] [--shot docs/process/NN-x.jpg] [--query 'quality=low']
 // Prints one JSON report: tools/pgperf.js's page numbers plus the browser's processes (CPU % of one core, over
 // the window, from `ps` cputime deltas: renderer, GPU process, browser), the GPU's utilisation (ioreg, whole
@@ -14,8 +14,9 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? d : process.argv[i + 1]; };
-const url = process.argv.find((a, i) => i > 1 && /^https?:/.test(a));
-if (!url) { console.error('usage: node tools/pgperf.mjs URL [--size WxH] [--dpr n] [--seconds n] [--mode m] [--warm s] [--shot file.jpg]'); process.exit(2); }
+const endpoints = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'deploy', 'endpoints.json'), 'utf8'));
+const sim = endpoints.services.sim;
+const url = process.argv.find((a, i) => i > 1 && /^https?:/.test(a)) ?? `http://${endpoints.hosts[sim.host].ip}:${sim.port}${sim.page}`;
 const [W, H] = arg('size', '1024x768').split('x').map(Number);
 const DPR = +arg('dpr', 2), SECONDS = +arg('seconds', 6), WARM = +arg('warm', 6), MODE = arg('mode', 'script');
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';

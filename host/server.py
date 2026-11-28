@@ -2,7 +2,7 @@
 session's life are hw-console's (hwc.serve.app: `make_app(Config(...))`); this module is this machine's part of it.
 
     uv run python -m host.server [port] [addr] [--machine sim|real:<dev>|emu] [--scale S] [--log PATH]   # 8710 on 127.0.0.1; felix: its Tailscale IP
-    SP2_ALLOW=100.79.106.79 …                    # who else may reach it (hwc.serve.access; loopback always)
+    SP2_ALLOW=<oscar ip> …                       # (deploy/endpoints.json `allow`) who else may reach it (hwc.serve.access; loopback always)
 
 - web/ as static files (index.html: the agent's page; control.html: the operator's; replay.html: recorded
   runs) and hw-console's browser modules at /hwc/ (the pages' importmap entry "hwc/"), with
