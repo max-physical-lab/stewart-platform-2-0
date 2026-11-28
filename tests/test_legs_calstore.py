@@ -1,0 +1,224 @@
+"""host/legs/ops.py on the calibration store (P0.5): every trim and current is saved through CalStore; a zero beyond MAX_ZERO waits in
+`trim_pending` (never in memory alone); a refused write moves nothing; a failed fold does not loop. Engines are built on fakes (no link)."""
+
+import math
+import threading
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from host import calhist, calib, rezero
+from host.calstore import CalStore
+from host.legs import ops
+from host.legs.engine import Engine
+from host.legs.looptime import LoopStats
+
+GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
+        "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "current_ma": [1000] * 6, "meta": {"by": "test"}}
+
+
+class Clock:
+    t = 0.0
+
+    def now(self):
+        return self.t
+
+    def sleep(self, s):
+        self.t += s
+
+
+class Machine:
+    """A G474 that is on until a stop, then stopped; enable turns it on again. `calib` is what the session holds (the store's copy)."""
+
+    def __init__(self, state="on", q=None):
+        self.state, self.q, self.calls, self.msg = state, np.zeros(6) if q is None else q, [], None
+        self.calib: calib.Calib | None = None
+        self.expect, self.cfg_sent = 0, 0.0
+
+    def status(self):
+        drives = ("on",) * 6 if self.state == "on" else ("off",) * 6
+        return SimpleNamespace(state=self.state, drives=drives, fault="", q=self.q.copy())
+
+    def power(self, action, leg=None):
+        self.calls.append(action)
+        if action == "stop":
+            self.state = "stopped"
+        elif action == "enable":
+            self.state = "on"
+
+    def send(self, *_):
+        pass
+
+
+def engine(tmp_path, m: Machine, c: calib.Calib) -> Engine:
+    """The engine's own fields, with the session stood in by a namespace (Engine.__init__ needs the link)."""
+    e = Engine.__new__(Engine)
+    e.s = SimpleNamespace(calib=c, machine=m, runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None),
+                          log=SimpleNamespace(add=lambda *a, **k: None))
+    e.m, e.clock, e.runs_dir, e.link_log = m, Clock(), str(tmp_path), ""
+    m.calib = c
+    e.zero = np.degrees(c.zero_error)
+    e.c, e.ramp, e.run, e.enabling, e.releasing, e.recovering = np.zeros(6), None, None, None, None, None
+    e.last_rel, e.last_stat, e.status_seq, e.status_txt, e.snap = 0.0, 0.0, 0, "", {}
+    e.done, e.result, e.task = "", "", "idle"
+    e.loop = LoopStats(200.0)
+    e.th_now = lambda: e.theta(np.degrees(m.status().q))
+    e.log = lambda *a: None
+    return e
+
+
+@pytest.fixture
+def cal_file(tmp_path, monkeypatch):
+    """A calibration the store wrote (rev 1), the path in SP2_CALIBRATION, and the Calib as loaded."""
+    path = tmp_path / "calibration.json"
+    monkeypatch.setenv("SP2_CALIBRATION", str(path))
+    calib.save(calib.validate(GOOD), path)
+    return path
+
+
+def file_of(path) -> dict:
+    return CalStore(path).read()
+
+
+def test_trim_within_max_zero_saves_zero_only(tmp_path, cal_file):
+    c = calib.load(cal_file)
+    e = engine(tmp_path, Machine(), c)
+    before = file_of(cal_file)
+    assert ops.apply_trim(e, 0, 2.0)["ok"]
+    after = file_of(cal_file)
+    changed = {k for k in before.keys() | after.keys() if before.get(k) != after.get(k)}
+    assert changed == {"zero", "write", "host_writes", "rev"}
+    assert after["zero"][0] == pytest.approx(math.radians(e.zero[0])) and abs(after["zero"][0]) <= calib.MAX_ZERO
+    assert "trim_pending" not in after
+    assert after["host_writes"]["zero"]["actor"] == "host:trim" and after["host_writes"]["turns"] == before["host_writes"]["turns"]
+
+
+def test_trim_beyond_max_zero_persisted_pending(tmp_path, cal_file):
+    c = calib.load(cal_file)
+    e = engine(tmp_path, Machine(), c)
+    assert ops.apply_trim(e, 0, 20.0)["ok"]  # 20° of theta moves leg 0's zero beyond MAX_ZERO (0.2 rad)
+    doc = file_of(cal_file)
+    tp = doc["trim_pending"]
+    assert tp["legs"] == [0] and tp["zero"][0] == pytest.approx(math.radians(e.zero[0])) and abs(tp["zero"][0]) > calib.MAX_ZERO
+    assert tp["base_rev"] == 1
+    assert doc["zero"] == GOOD["zero"]  # the file keeps its last zero in range
+    assert CalStore(cal_file).read()["trim_pending"] == tp  # (reloaded, the same)
+    assert not (tmp_path / "zero-unbounded.json").exists()
+    assert e.s.calib.zero[0] == pytest.approx(math.radians(e.zero[0])) and e.s.calib.rev == doc["rev"]  # memory holds it too
+
+
+def test_trim_back_within_limit_removes_the_pending_leg(tmp_path, cal_file):
+    e = engine(tmp_path, Machine(), calib.load(cal_file))
+    ops.apply_trim(e, 0, 20.0)
+    assert "trim_pending" in file_of(cal_file)
+    assert ops.apply_trim(e, 0, -20.0)["ok"]  # back to zero for leg 0
+    doc = file_of(cal_file)
+    assert "trim_pending" not in doc and doc["zero"][0] == pytest.approx(GOOD["zero"][0])  # back where it was, and written
+
+
+def test_fold_commit_clears_trim_pending(tmp_path, cal_file, monkeypatch):
+    """A fake re-zero commit (P0.3 adds the real one): it folds the zero to in range and drops `trim_pending`, as the spec's commit does."""
+    e = engine(tmp_path, Machine(), calib.load(cal_file))
+    ops.apply_trim(e, 0, 20.0)
+    assert "trim_pending" in file_of(cal_file)
+
+    def fake_rezero(session, truth, legs, lock_timeout=10.0, **_):
+        def fn(doc):
+            doc["zero"] = [0.0] * 6
+            doc.pop("trim_pending", None)
+        CalStore(cal_file).update("host:rezero", "fake fold", fn, expect_rev=session.calib.rev, guard=("zero",))
+        session.calib = session.machine.calib = calib.load(cal_file)
+        return {"turns": {}, "zero": {}, "read": None}
+
+    monkeypatch.setattr(rezero, "rezero", fake_rezero)
+    ops.fold_zero(e, [0])
+    doc = file_of(cal_file)
+    assert "trim_pending" not in doc and e.m.state == "on"  # (the fold ends with an Enable, as before)
+    assert float(np.abs(e.zero).max()) == pytest.approx(0.0, abs=1e-9)
+
+
+def test_apply_current_keeps_sections(tmp_path, cal_file):
+    """A bring-up file (its sections and signoff) takes a working current: only current_ma changes."""
+    CalStore(cal_file).update("bringup:can", "can", lambda d: d.update(can={"addresses": [1, 2, 3, 4, 5, 6]}, h5={"ok": True}))
+    before = file_of(cal_file)
+    m = Machine(state="off")
+    e = engine(tmp_path, m, calib.load(cal_file))
+    assert ops.apply_current(e, 1500.0, [0])["ok"]
+    after = file_of(cal_file)
+    skip = {"current_ma", "rev", "write", "host_writes"}
+    assert {k: v for k, v in before.items() if k not in skip} == {k: v for k, v in after.items() if k not in skip}
+    assert after["current_ma"] == [1500, 1000, 1000, 1000, 1000, 1000]
+    assert m.expect == e.s.calib.config().crc
+
+
+def test_trim_conflict_leaves_memory_unchanged(tmp_path, cal_file):
+    c = calib.load(cal_file)
+    e = engine(tmp_path, Machine(), c)
+    zero_before, host_before, eng_zero_before = c, e.s.host.cal, e.zero.copy()
+
+    def other(doc):  # another writer moves the zero after this one loaded it
+        doc["zero"] = [0.05, -0.02, 0.0, 0.003, 0.0, -0.1]
+    CalStore(cal_file).update("host:rezero", "other writer", other, expect_rev=None)
+    res = ops.apply_trim(e, 0, 2.0)
+    assert res["ok"] is False and res["msg"].startswith("calibration changed on disk by host:rezero")
+    assert e.s.calib is zero_before and e.m.calib is zero_before and e.zero == pytest.approx(eng_zero_before)
+    assert e.s.host.cal is host_before and e.ramp is None
+
+
+def test_trim_lock_busy_returns_retry_message(tmp_path, cal_file):
+    e = engine(tmp_path, Machine(), calib.load(cal_file))
+    held = CalStore(cal_file).lock_path
+    with calhist.flock(held, 1.0, "test holds the lock"):
+        res = ops.apply_trim(e, 0, 2.0)
+    assert res == {"ok": False, "msg": "calibration busy: retry"}
+    assert e.ramp is None and e.zero[0] == pytest.approx(np.degrees(GOOD["zero"][0]))
+
+
+def test_failed_fold_does_not_loop(tmp_path, cal_file, monkeypatch):
+    """A fold that fails stops the machine (do_stop clears the control), so the ticks after it do not fold again: the file gets one
+    begin/abort pair from the one attempt, and the rezero is asked once."""
+    m = Machine(state="on")
+    e = engine(tmp_path, m, calib.load(cal_file))
+    e.zero = np.array([20.0, 0, 0, 0, 0, 0])  # leg 0 beyond MAX_ZERO: a fold is due
+    calls = []
+
+    def failing_rezero(session, truth, legs, lock_timeout=10.0, **_):
+        calls.append(list(legs))
+        store = CalStore(cal_file)
+        store.begin("rezero", "host:rezero", {"legs": list(legs)}, expect_rev=session.calib.rev)
+        store.abort(store.read()["pending"]["id"], "host:rezero", "not at rest", True)
+        raise ValueError("legs [0] are moving: a zero is taken at rest")
+
+    monkeypatch.setattr(rezero, "rezero", failing_rezero)
+    rev0 = file_of(cal_file)["rev"]
+    e.tick()
+    assert m.state == "stopped" and e.task.startswith("fold failed") and e.c is None
+    for _ in range(5):
+        e.tick()  # stopped: the off-state tick, which never folds
+    assert len(calls) == 1
+    assert file_of(cal_file)["rev"] == rev0 + 2  # one begin and one abort
+
+
+def test_emulator_session_never_writes_the_file(tmp_path, cal_file):
+    """The emulator's IDENTITY has no file (rev None): its trim and current are refused, and the real file stays byte-identical."""
+    raw = cal_file.read_bytes()
+    m = Machine(state="on")
+    e = engine(tmp_path, m, calib.IDENTITY)
+    assert ops.apply_trim(e, 0, 2.0) == {"ok": False, "msg": ops._no_file()["msg"]}
+    m.state = "off"
+    assert ops.apply_current(e, 1500.0, [0])["ok"] is False
+    assert cal_file.read_bytes() == raw
+
+
+def test_foreign_turns_are_adopted_into_memory(tmp_path, cal_file):
+    """Another writer moves the turns (a key the trim's guard does not name) before a trim: memory takes the file's turns, not the stale ones,
+    so the next CONFIG carries what the file holds."""
+    e = engine(tmp_path, Machine(), calib.load(cal_file))
+
+    def other(doc):
+        doc["turns"] = [1, 1, 1, 1, 1, 1]
+    CalStore(cal_file).update("host:rezero", "other writer", other, expect_rev=None)
+    assert ops.apply_trim(e, 0, 2.0)["ok"]
+    doc = file_of(cal_file)
+    assert e.s.calib.turns == (1, 1, 1, 1, 1, 1) and e.s.calib.rev == doc["rev"]
