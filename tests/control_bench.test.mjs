@@ -1,0 +1,75 @@
+// The crank-level bench's pure logic (web/control/bench/legs.js) and the Z gauge it shares with the platform's Z tool
+// (web/control/bench/gauge.js): the six-leg table, the bounds each message is checked against, the run's progress line,
+// and the gauge's mapping from millimetres to the bar's percentages. No DOM: the gauge gets plain objects.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { LEGS, currentMsg, legRows, moveMsg, pauseMsg, runText, startMsg, trimMsg } from '../web/control/bench/legs.js';
+import { makeGauge } from '../web/control/bench/gauge.js';
+
+test('the six-leg table: theta and command rounded to 0.1, the error, and no reading is null (NaN error)', () => {
+  const rows = legRows([10.04, 20, NaN, 30, 40, 50], [10, 19.5, 0, 30, 40.2, 50]);
+  assert.equal(rows.length, 6);
+  assert.equal(rows[0].theta, 10);
+  assert.ok(Math.abs(rows[0].err - 0.04) < 1e-9);
+  assert.equal(rows[2].theta, null);
+  assert.ok(Number.isNaN(rows[2].err));
+  assert.ok(Math.abs(rows[1].err - 0.5) < 1e-9);
+});
+
+test('trim: a leg 0-5 and a step of at most 2 deg, not 0 (the host refuses the rest)', () => {
+  assert.deepEqual(trimMsg(3, -0.1), { type: 'calrun', action: 'trim', leg: 3, deg: -0.1 });
+  assert.throws(() => trimMsg(6, 0.1), RangeError);
+  assert.throws(() => trimMsg(0, 0), RangeError);
+  assert.throws(() => trimMsg(0, 2.5), RangeError);
+});
+
+test('move: legs (one, a list, or all), theta 0..95, peak 0..15 deg/s', () => {
+  assert.deepEqual(moveMsg([1, 2], 40, 7), { type: 'legs', action: 'move', legs: [1, 2], theta: 40, peak: 7 });
+  assert.equal(moveMsg('all', 40).legs, 'all');
+  assert.throws(() => moveMsg([], 40), RangeError);
+  assert.throws(() => moveMsg([0], 96), RangeError);
+  assert.throws(() => moveMsg([0], 40, 16), RangeError);
+});
+
+test('start: arrive and roundtrip carry `to`; traj carries traj and dt; a gate is kept only when positive', () => {
+  assert.deepEqual(startMsg({ mode: 'arrive', to: 30, peak: 7 }), { type: 'legs', action: 'start', mode: 'arrive', peak: 7, to: 30 });
+  const t = startMsg({ mode: 'traj', traj: [[0, 0, 0, 0, 0, 0], [1, 1, 1, 1, 1, 1], [2, 2, 2, 2, 2, 2]], dt: 0.01, peak: 60, gate: 3 });
+  assert.equal(t.dt, 0.01);
+  assert.equal(t.gate, 3);
+  assert.equal('gate' in startMsg({ mode: 'arrive', to: 1, peak: 7, gate: 0 }), false);
+  assert.throws(() => startMsg({ mode: 'spin', to: 1, peak: 7 }), RangeError);
+  assert.throws(() => startMsg({ mode: 'traj', traj: [[0]], dt: 0.01, peak: 7 }), RangeError);
+});
+
+test('pause and resume are the run verbs', () => {
+  assert.equal(pauseMsg(false).action, 'pause');
+  assert.equal(pauseMsg(true).action, 'resume');
+});
+
+test('current: six values 100..3000 mA, and only while the machine is off (null otherwise)', () => {
+  assert.equal(currentMsg(1000, 'on'), null);
+  assert.deepEqual(currentMsg(800, 'off').ma, [800, 800, 800, 800, 800, 800]);
+  assert.throws(() => currentMsg([1000, 1000, 1000, 1000, 1000], 'off'), RangeError);
+  assert.throws(() => currentMsg(50, 'off'), RangeError);
+});
+
+test('the run line: phase, progress over duration, and why it ended', () => {
+  assert.equal(runText(null), 'no run');
+  assert.equal(runText({ phase: 'running', prog: 3.24, dur: 10 }), 'running 3.2/10.0 s');
+  assert.equal(runText({ phase: 'aborted', prog: 1, dur: 4, why: 'leg 2 reads 3 commanded 0' }), 'aborted 1.0/4.0 s — leg 2 reads 3 commanded 0');
+  assert.deepEqual(LEGS, [0, 1, 2, 3, 4, 5]);
+});
+
+test('the Z gauge maps a height to the bar and shades the motion space, clamped to it', () => {
+  const el = () => ({ style: {}, textContent: '', title: '' });
+  const band = el(), tgt = el(), now = el(), hi = el(), lo = el(), box = el();
+  const g = makeGauge({ band, tgt, now, hi, lo, box });
+  g.range(-10, 30);
+  assert.equal(hi.textContent, '30');
+  assert.equal(lo.textContent, '-10');
+  g.now(-1000); // far below the space: pinned to the bottom
+  assert.equal(now.style.top, '100.00%');
+  g.target(1000); // far above: pinned to the top
+  assert.equal(tgt.style.top, '0.00%');
+});
