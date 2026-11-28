@@ -85,3 +85,18 @@ def test_gui_only_has_no_flag():
         for name in getattr(row, "gui_only", ()):
             with pytest.raises(SystemExit):
                 ap.parse_args([*ws, f"--{name.replace('_', '-')}"])
+
+
+def test_every_route_is_listed():
+    """Every non-static route of the sim's and the emulator's server is a row of ROUTES on that kind, and a sim-only one is not on emu."""
+    from host import machsel
+    from host.routetable import ROUTES
+    from host.server import make_app
+
+    static = ("/", "/ws", "/assets/{name}", "/runs", "/hwc")
+    for kind, app in (("sim", make_app()), ("emu", make_app(machine=machsel.parse("emu")))):
+        paths = {r.resource.canonical for r in app.router.routes() if r.resource is not None}
+        api = {p for p in paths if p.startswith("/api/")}
+        listed = {r.path for r in ROUTES if kind in r.kinds and r.path.startswith("/api/")}
+        assert api == listed, (kind, api ^ listed)
+        assert not [p for p in paths if p and p not in api and not p.startswith(static)], (kind, paths - api)  # ("": the web/ catch-all)

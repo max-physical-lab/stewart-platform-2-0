@@ -40,7 +40,7 @@ from hwc.serve.app import Config, Hub, make_app as hwc_app, run_app
 
 from balance.plant import ASSETS
 
-from . import inspect, leasing, machsel, place, reallive, robotjson, simulate, snapshot, warming
+from . import inspect, leasing, machsel, place, reallive, robotjson, routetable, simulate, snapshot, warming
 from .live import Live
 from .policy import POLICY, REAL_POLICY
 
@@ -121,7 +121,8 @@ def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None =
         app.on_startup.append(_hangup)
     inspect.add_routes(app)  # /api/: the pages' geometry questions (host/inspect.py)
     place.add_routes(app)  # /api/place: the joints at a pose (host/place.py: the pages run no IK)
-    simulate.add_routes(app)  # /api/simulate: the agent page's runs (host/simulate.py)
+    if routetable.mounted("/api/simulate", machine.kind if machine is not None else "sim"):  # never beside the real host's tick (00-R9)
+        simulate.add_routes(app)  # /api/simulate: the agent page's runs (host/simulate.py: a MuJoCo session in this process)
     app.router.add_get("/api/robot", robot)  # {id, robot_hash}
     RUNS.mkdir(parents=True, exist_ok=True)
     app.router.add_static("/runs/", RUNS)

@@ -40,6 +40,11 @@ def _geom(what: str) -> Route:
                  owner="P1.3 (CLI)")
 
 
+def mounted(path: str, kind: str) -> bool:
+    """Whether the server of this kind serves `path` (host/server.py make_app mounts by this)."""
+    return any(r.path == path and kind in r.kinds for r in ROUTES)
+
+
 ROUTES: tuple[Route, ...] = (
     Route("/api/robot", ("GET",), cli="robot"),
     Route("/api/inspect", ("GET",), cli="geom inspect", owner="P1.3 (CLI)"),
