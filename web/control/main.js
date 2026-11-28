@@ -38,10 +38,8 @@ import { reloadPrompt } from './rebuilt.js';
 import { makeRefusals } from './refusals.js';
 import { modeNames, PLAN } from './plan.js';
 import { byLeg } from './frameq.js';
-import { cameraPanel } from './panels/camera.js';
-import { drivesPanel, trackingPanel } from './panels/drives.js';
+import { instrumentsPanel } from './panels/instruments.js';
 import { nowPanel } from './panels/now.js';
-import { timelinePanel } from './panels/timeline.js';
 import { attachPick } from './pick.js';
 import { makeRouter } from './pointer.js';
 import { posePanel } from './pose.js';
@@ -50,8 +48,7 @@ import { powerCard } from './power.js';
 import { scriptCard } from './scriptcard.js';
 import { start } from './start.js';
 import { adopter, leader, machine, paused, pending } from './sync.js';
-import { gateFrom, progress, status, targetHint, whyNot } from './status.js';
-import { ang, dist, RPM } from './units.js';
+import { gateFrom, targetHint, whyNot } from './status.js';
 import { viewCube } from './viewcube.js';
 import { makeDesk } from './win/desk.js';
 import { phoneShell } from './win/phone.js';
@@ -99,10 +96,7 @@ function build(app, link, first) {
   const catcher = makeCatch(app, { sim: link.sim, desk, feed });
   const autos = makeAutos(desk, link.send, app.v); // Return's target and strike (host/returner.py), Rally's wall (host/rallylive.py)
   const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls, router, onLoads: (on) => bar?.loads(on) }); // the world's loads (their gestures are the Disturb tool's)
-  const timeline = timelinePanel(desk, feed);
-  const tracking = trackingPanel(desk, feed);
-  const drives = drivesPanel(desk, feed, { rpmMax: first.rpmMax, torqueShare: first.torqueShare });
-  const eye = cameraPanel(desk, app);
+  const { timeline, drives, sample } = instrumentsPanel(desk, app, feed, first, { now, disturbs, catcher }); // panels/instruments.js
   pick = attachPick(app, router, { show: inspect.show, shown: inspect.shown });
   const dropped = settler(); // Stream: after a drop, the target becomes where the host's walk along the wall ended
   attachDrag(app, camera, router, { active: () => slider(mode) && gateOf().ok, streaming: () => mode === 'stream', pose: () => pose.pose(),
@@ -266,18 +260,7 @@ function build(app, link, first) {
         ball.estimate(host.est, drawn);
       }
       const goal = slider(mode) ? pose.pose() : host.target;
-      const load = f.sim?.load ?? null, rpm = host.qd ? Math.max(...host.qd.map((w) => Math.abs(w) * h.ratio * RPM)) : null;
-      const toGoal = dist(host.pose, goal), lag = dist(host.pose, host.setpoint), b = catcher.ball();
-      feed.push({ ...disturbs.sample(f), t: host.t, goal, pose: host.pose, q: host.q, qTarget: host.qTarget,
-        loadMax: load ? 100 * Math.max(...load) : null, wMax: rpm == null ? null : (100 * rpm) / h.rpmMax,
-        dist: toGoal, lag, ballR: b ? Math.hypot(...b.pos) : null, estR: host.est ? Math.hypot(...host.est.pos) : null });
-      const toDeg = ang(host.pose, goal), lagDeg = ang(host.pose, host.setpoint);
-      now.update({ status: catcher.status(status(f, { mode, goal, ...h.balance })), progress: progress(f), dist: toGoal,
-        deg: toDeg, t: host.t });
-      timeline.update(feed.hist.last(), lag);
-      drives.update(load);
-      tracking.update(toGoal, lag, toDeg, lagDeg);
-      eye.update(host);
+      sample(f, host, goal, mode, h); // the feed, then the instruments' numbers
       move.progress(host.move, host.certifying?.move ? host.certifying : null);
       script.frame(f);
     },
