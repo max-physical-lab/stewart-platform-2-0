@@ -13,6 +13,7 @@ from ident import boardcal as BC
 from ident import boardhome as BH
 from ident.boardfit import lens
 from ident.extrinsics import moved
+from host.crankrig.crankmap import q_th, th_q
 from ident.marker import pixels
 from vision.backing import hidden
 from vision.intrinsics import Intrinsics
@@ -20,7 +21,7 @@ from vision.target import Target, nominal, placed
 
 
 def _theta(i: int, q_deg: float) -> float:
-    """The host's crank angle -> legsd's theta: BC.th_q inverted."""
+    """The host's crank angle -> legsd's theta: the inverse of host.crankrig.crankmap.th_q."""
     return 16 - q_deg if i % 2 == 0 else 16 + q_deg
 
 
@@ -52,7 +53,7 @@ def _recording(rig, seed, n_poses=20, cam_turn=0.0):
 def test_selfcal_finds_the_zero_with_nothing_trusted(rig_json, tmp_path):
     rows, z, intr = _recording(rig_json, 0)
     (tmp_path / "rows.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
-    sts = BC.stills(BC.load(tmp_path))
+    sts = BC.stills(BC.rows_q(BC.load(tmp_path)))
     assert len(sts) == 20 and all(s.frames == 25 for s in sts)
     p, cov, rms, per = BC.selfcal(Camera(rig_json), CrankIK(rig_json), Target(), sts, intr)
     err = np.degrees(p[10:] - z)
@@ -114,3 +115,12 @@ def test_the_run_plan_starts_and_ends_at_pose_0_within_legsd_rules(rig_json):
     seg = BR.segment(th[0] + 0.3, th[1:5])
     assert np.allclose(seg[0], th[0] + 0.3) and np.allclose(seg[-int(BR.HOLD_S / BR.DT):], th[4])  # from where it stands; held
     assert np.abs(np.diff(seg, axis=0)).max() / BR.DT < BR.PEAK_SOFT and seg.min() > 0
+
+
+def test_still_q_from_theta_matches_legs_limits():
+    th = [9.0, 81.5, 30.0, 70.0, 16.0, 0.0]
+    row = BC.rows_q([{"t": 0.0, "theta": th, "ids": [], "px": []}])[0]
+    assert np.allclose(row["q"], np.radians([th_q(i, t) for i, t in enumerate(th)]))
+    assert all(abs(q_th(i, math.degrees(q)) - t) < 1e-9 for i, (q, t) in enumerate(zip(row["q"], th)))
+    hub = {"t": 0.0, "q": [0.1] * 6, "ids": [], "px": []}
+    assert BC.rows_q([hub])[0]["q"] == [0.1] * 6  # the hub's rows carry q already: passed through

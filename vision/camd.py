@@ -198,7 +198,7 @@ def main() -> None:
     a = ap.parse_args()
     os.nice(NICE)
     cv2.setNumThreads(1)  # no bursts across felix's cores next to the host
-    camd = Camd(open_camera(a.exposure_ms, a.cam_fps), Target(square=a.square, marker=0.75 * a.square), a.max_fps)
+    camd = Camd(open_camera(a.exposure_ms, a.cam_fps), Target(square=a.square), a.max_fps)
     print(f"camd: {camd.src.info['size']} {camd.src.info['fourcc']} {camd.src.info['fps']:g} fps; http://{a.bind}:{a.port}/status", flush=True)
     serve(camd, a.bind, a.port)
 

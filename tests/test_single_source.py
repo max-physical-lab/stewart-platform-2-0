@@ -13,6 +13,7 @@ import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 ROOT = Path(__file__).resolve().parent.parent
 SELECTED_BY = ("*.py", "*.js", "*.mjs", "*.sh", "lab")  # any source file may add a duplicate
@@ -35,7 +36,7 @@ RULES: dict[str, Rule] = {
     "const CAN": Rule(r"\bconst CAN\b", ("web/*.js", "web/*.mjs", "web/*.html"), most=0),
     "calibration_sha": Rule(r"^def calibration_sha\b", PY),
     "th_q/theta_of": Rule(r"^def (th_q|theta_of)\b", PY),
-    "marker 0.75": Rule(r"marker\s*=\s*0\.75 \*", PY),
+    "marker 0.75": Rule(r"^MARKER_RATIO\s*=\s*0\.75\b|marker\s*=\s*0\.75 \*", PY),  # the one definition: vision/target.py
     "glide lambda": Rule(r"lambda sp: plan_path", ("host/*.py",)),
     "KFSpec()": Rule(r"KFSpec\(\)", ("host/*.py",)),
     "FIRST_SCALE": Rule(r"^FIRST_SCALE\s*=", ("host/*.py",)),
@@ -50,8 +51,6 @@ KNOWN: dict[str, tuple[str, set[str]]] = {
     "MODES": ("P1.4b (realsession: after P0)", {"host/modereg.py", "host/realsession.py"}),
     "const CAN": ("P1.8", {"web/zmove/main.js"}),  # the playground's went in P1.6 (frame.power_can)
     "calibration_sha": ("P4.3b", {"host/legs/run.py", "host/realrecord.py"}),
-    "th_q/theta_of": ("P3.1", {"host/crankrig/crankmap.py", "ident/boardcal.py", "ident/boardrun.py"}),
-    "marker 0.75": ("P3.1", {"ident/boardcal.py", "vision/backing.py", "vision/camd.py", "vision/target.py"}),
     "glide lambda": ("P5.1", {"host/rallylive.py", "host/returner.py"}),
     "KFSpec()": ("P5.1", {"host/live.py", "host/modes.py", "host/realsession.py"}),
 }
@@ -118,7 +117,7 @@ def first_known() -> dict[str, tuple[str, set[str]]]:
         return KNOWN
     src = subprocess.run(["git", "show", f"{shas[-1]}:{rel}"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     value = next(n.value for n in ast.parse(src).body if isinstance(n, ast.AnnAssign) and getattr(n.target, "id", "") == "KNOWN" and n.value)
-    known = ast.literal_eval(value)
+    known = cast(dict[str, tuple[str, set[str]]], ast.literal_eval(value))
     return {k: (step, {RENAMED.get(f, f) for f in files}) for k, (step, files) in known.items()}
 
 

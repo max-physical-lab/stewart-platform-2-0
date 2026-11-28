@@ -29,6 +29,7 @@ import numpy as np
 from balance.camera import Camera
 from balance.kin import CrankIK
 from balance.plant import ASSETS
+from host.crankrig.crankmap import q_th, th_q  # the one definition of the crank map
 from vision.intrinsics import Intrinsics, calibrate, to_model
 from vision.target import Target, nominal, placed
 
@@ -45,22 +46,13 @@ MIN_IDS = 12
 STEP = np.r_[FIT_STEP, [1e-5] * 6]
 
 
-def th_q(i: int, th: float) -> float:
-    """legsd's theta (deg; 90 = vertical, 0 = horizontal out) -> the host's crank angle (deg, 0 at pose 0): legsd.py th_q."""
-    return (16 - th) if i % 2 == 0 else (th - 16)
-
-
 @dataclass
 class Still:
     t: tuple[float, float]
-    theta: np.ndarray  # (6,) deg, legsd's
+    q: np.ndarray  # (6,) rad: the host's crank angle (host/crankrig/crankmap.th_q of legsd's theta)
     ids: np.ndarray
     px: np.ndarray  # (k, 2) raw OpenCV pixels, the median over the still
     frames: int
-
-    @property
-    def q(self) -> np.ndarray:
-        return np.radians([th_q(i, th) for i, th in enumerate(self.theta)])
 
 
 def load(rec: Path) -> list[dict]:
@@ -96,8 +88,19 @@ def retime(rows: list[dict], wall: np.ndarray, theta: np.ndarray, gap: float = 0
     return out
 
 
+def rows_q(rows: list[dict]) -> list[dict]:
+    """Each row's crank angle q (rad): a row carrying legsd's theta (deg) is converted with th_q; one carrying q (the hub) keeps it;
+    a row with neither is not a still (stills() skips it)."""
+    out = []
+    for r in rows:
+        if "q" not in r and "theta" in r:
+            r = {**r, "q": np.radians([th_q(i, th) for i, th in enumerate(r["theta"])]).tolist()}
+        out.append(r)
+    return out
+
+
 def stills(rows: list[dict]) -> list[Still]:
-    """Runs of frames where every leg stays within STILL_DEG and the corners' median shift within STILL_PX, for ≥ STILL_S."""
+    """Runs of frames (rows_q's q) where every leg stays within STILL_DEG and the corners' median shift within STILL_PX, ≥ STILL_S."""
     out, run = [], []
 
     def close(run):
@@ -108,16 +111,16 @@ def stills(rows: list[dict]) -> list[Still]:
         if len(ids) < MIN_IDS:
             return
         px = np.median([np.array(r["px"])[[r["ids"].index(i) for i in ids]] for r in run], 0)
-        out.append(Still((run[0]["t"], run[-1]["t"]), np.mean([r["theta"] for r in run], 0), ids, px, len(run)))
+        out.append(Still((run[0]["t"], run[-1]["t"]), np.mean([r["q"] for r in run], 0), ids, px, len(run)))
 
     for r in rows:
-        if "theta" not in r or len(r["ids"]) < MIN_IDS:
+        if "q" not in r or len(r["ids"]) < MIN_IDS:
             close(run)
             run = []
             continue
         if run:
             a = run[0]
-            moved_deg = np.abs(np.subtract(r["theta"], a["theta"])).max()
+            moved_deg = np.degrees(np.abs(np.subtract(r["q"], a["q"]))).max()
             both = sorted(set(r["ids"]) & set(a["ids"]))
             d = np.array(r["px"])[[r["ids"].index(i) for i in both]] - np.array(a["px"])[[a["ids"].index(i) for i in both]]
             moved_px = float(np.median(np.hypot(*d.T))) if both else np.inf
@@ -204,7 +207,7 @@ def main() -> None:
     ap.add_argument("--runs", type=Path, nargs="*", default=[], help="legsd run files: the legs' theta at each frame's time")
     ap.add_argument("--fix-f", action="store_true", help="lens: f and the center at the model's (the board on the plate)")
     a = ap.parse_args()
-    target = Target(square=a.square, marker=0.75 * a.square)
+    target = Target(square=a.square)
     if a.step == "lens":
         intr = lens_cal(a.rec, target, cam=Camera(json.loads(a.rig.read_text())) if a.fix_f else None)
         intr.save(a.rec / "intrinsics.json")
@@ -218,7 +221,7 @@ def main() -> None:
     rows = load(a.rec)
     if a.runs:
         rows = retime(rows, *ticks(a.runs))
-    sts = stills(rows)
+    sts = stills(rows_q(rows))
     print(f"{len(sts)} stills ({sum(s.frames for s in sts)} frames) in {a.rec}")
     if a.step == "turns":
         cad = BoardCal(first_guess(cam0, ik, target, sts[0], intr)[:10], np.zeros(10), 0.0, 0, target, intr.through_cover)
@@ -235,7 +238,7 @@ def main() -> None:
     cal = BoardCal(p[:10], np.sqrt(np.diag(cov)[:10]), rms, len(sts), target, intr.through_cover)
     cal.save(a.rec / "boardcal.json")
     (a.rec / "zero.json").write_text(json.dumps({"z_deg": z.tolist(), "sd_deg": sd.tolist(), "rms_px": rms}, indent=1))
-    print("for the legs as they stand at the last still (do not move them before):\n  " + "\n  ".join(zero_commands(z, sts[-1].theta)))
+    print("for the legs as they stand at the last still (do not move them before):\n  " + "\n  ".join(zero_commands(z, np.array([q_th(i, math.degrees(q)) for i, q in enumerate(sts[-1].q)]))))
 
 
 if __name__ == "__main__":
