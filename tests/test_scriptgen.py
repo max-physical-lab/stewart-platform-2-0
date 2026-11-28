@@ -1,18 +1,12 @@
 """host/scriptgen.py and its place in host/realscripts.py: generated motions (wave, brown, chirp) rest on home at both ends and peak at
 `amp`; their numbers come from a command like Excite's; the one speed rule (`speed`: min(vmax, the host's ceiling)) slows a script that
-turns a crank faster (the same path, in more time); on the served (emulated) machine a wave runs to a hold at home."""
-
-import json
+turns a crank faster (the same path, in more time). On the served (emulated) machine: tests/test_real_scripts.py."""
 
 import numpy as np
 import pytest
 
 from host import realscripts, scriptgen
-from host.host import Hold
 from ident.calibrate import HOME
-
-from tests.realws import emu_server, next_msg, run, until
-from tests.test_real_scripts import _enabled
 
 AMP = np.array([5, 5, 10, 3, 3, 4.0])
 
@@ -52,19 +46,3 @@ def test_the_speed_rule_slows_a_fast_script_to_its_cap():
     slow = scriptgen.speed(scriptgen.stretched(fast, got["k"]), HOME, 200, 250)
     assert slow["peak"] <= 250 * 1.02 and slow["k"] == pytest.approx(1.0, abs=0.02)
     assert scriptgen.speed(fast, HOME, 200, 1e9)["cap"] < 1e9  # never above the host's ceiling
-
-
-def test_a_wave_runs_on_the_served_machine_to_a_hold_at_home():
-    async def go():
-        async with emu_server(booted=True) as (c, hub, live):
-            a, _ = await _enabled(c, hub)
-            await a.send_str(json.dumps({"type": "power", "action": "enable"}))
-            await until(lambda: live.session.status().state == "on", 30)
-            await a.send_str(json.dumps({"type": "script", "name": "wave", "amp": [2, 2, 4, 1, 1, 1], "hz": 0.5, "secs": 3, "ramp": 1}))
-            f = await next_msg(a, "frame", timeout=60, mode="script")
-            assert f["host"]["script"]["name"] == "wave"
-            await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120)
-            f = await next_msg(a, "frame", mode="script")
-            assert f["host"]["script"] is None and np.allclose(f["host"]["setpoint"], HOME, atol=0.2)
-            await a.close()
-    run(go(), 300)

@@ -142,3 +142,19 @@ def test_record_name_refused_if_either_file_exists(tmp_path, monkeypatch):
 def realrecord_rig() -> dict:
     from host.realsession import rig_of
     return rig_of()
+
+
+def test_a_wave_runs_on_the_served_machine_to_a_hold_at_home():
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            a, _ = await _enabled(c, hub)
+            await a.send_str(json.dumps({"type": "power", "action": "enable"}))
+            await until(lambda: live.session.status().state == "on", 30)
+            await a.send_str(json.dumps({"type": "script", "name": "wave", "amp": [2, 2, 4, 1, 1, 1], "hz": 0.5, "secs": 3, "ramp": 1}))
+            f = await next_msg(a, "frame", timeout=60, mode="script")
+            assert f["host"]["script"]["name"] == "wave"
+            await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120)
+            f = await next_msg(a, "frame", mode="script")
+            assert f["host"]["script"] is None and np.allclose(f["host"]["setpoint"], HOME, atol=0.2)
+            await a.close()
+    run(go(), 300)
