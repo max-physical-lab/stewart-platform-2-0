@@ -1,0 +1,102 @@
+"""A Run written as a tape (host/tapeout.py write_run) and read back (ident/log.py Run.from_tape) is the Run it was written from: the
+same arrays as the npz it is the successor of (Run.save / Run.load), NaN and absent frames and HEALTH included (docs/unify-plan/07 P4.3d)."""
+
+import hashlib
+
+import numpy as np
+
+from host import tape
+from host.tapeout import write_run
+from ident.log import FIELDS, BUS_FIELDS, LEG_FIELDS, Health, Run
+
+HDR = {"schema": tape.SCHEMA, "run_kind": "script", "machine": "emu"}
+
+
+def _run(health_present=True, truth=None) -> Run:
+    rng = np.random.default_rng(7)
+    n = 50
+    t = 100.0 + np.linspace(0, 1, n)
+    read_q = rng.normal(size=(n, 6))
+    read_q[3, 2] = np.nan
+    theta = rng.normal(size=n)
+    theta[5] = np.nan
+    if health_present:
+        h = Health(True, np.array([100.2, 100.4]), {f: np.array([1, 2], np.uint32) for f in FIELDS + BUS_FIELDS},
+                   {f: np.arange(12, dtype=np.uint32).reshape(2, 6) for f in LEG_FIELDS})
+    else:
+        h = Health.absent()
+    return Run(t, rng.normal(size=(n, 6)), rng.normal(size=(n, 6)), rng.normal(size=(n, 6)), theta, read_q,
+               np.array([100.1, 100.3, 100.5]), [np.array([[1.0, 2.0], [3.0, 4.0]]), None, np.array([[5.0, 6.0]])], h,
+               frame_truth_t=truth if truth is not None else np.zeros(0), meta={"a": 1}, exact=True)
+
+
+def _same(a: Run, b: Run) -> None:
+    for k in ("tick_t", "sent", "setpoint", "stamp", "theta", "read_q", "frame_t", "frame_truth_t"):
+        assert np.array_equal(getattr(a, k), getattr(b, k), equal_nan=True), k
+    assert len(a.frame_px) == len(b.frame_px)
+    for p, q in zip(a.frame_px, b.frame_px):
+        assert (p is None and q is None) or np.array_equal(np.asarray(p, float), np.asarray(q, float))
+    assert a.health.present == b.health.present
+    assert np.array_equal(a.health.t, b.health.t) and set(a.health.core) == set(b.health.core)
+    for f in a.health.core:
+        assert np.array_equal(a.health.core[f], b.health.core[f])
+    for f in a.health.leg:
+        assert np.array_equal(a.health.leg[f], b.health.leg[f])
+
+
+def test_run_roundtrips_like_npz(tmp_path):
+    run = _run(truth=np.array([100.05, 100.25, 100.45]))  # sim: the exposure times too
+    p = write_run(tmp_path / "r.tape.jsonl.gz", HDR, run, trim=None, loop=None, ended="done")
+    back = Run.from_tape(p)
+    run.save(tmp_path / "r.npz")
+    _same(back, Run.load(tmp_path / "r.npz"))
+    _same(back, run)
+    assert back.exact and back.meta["machine"] == "emu"
+
+
+def test_health_absent_roundtrip(tmp_path):
+    run = _run(health_present=False)
+    back = Run.from_tape(write_run(tmp_path / "h.tape.jsonl.gz", {**HDR, "health_present": False}, run, trim=None, loop=None, ended="done"))
+    assert not back.health.present and len(back.health.t) == 0
+    _same(back, run)
+
+
+def test_npz_without_frame_truth_loads(tmp_path):
+    run = _run()
+    run.save(tmp_path / "old.npz")
+    d = dict(np.load(tmp_path / "old.npz"))
+    d.pop("frame_truth_t")  # a file from before the exposure times were kept
+    np.savez_compressed(tmp_path / "old2.npz", **d)
+    assert Run.load(tmp_path / "old2.npz").frame_truth_t.size == 0
+
+
+def test_make_writes_the_tape_and_the_document_from_the_same_run(tmp_path, monkeypatch):
+    """realrecord.make: the tape (the record) and the hwc.run/1 document are written; the document is what document() makes from the tape
+    read back (Run.from_tape), array for array (docs/unify-plan/07 P4.3d: the derived file is byte-for-byte the same run)."""
+    import json
+
+    from hwc import run as hwcrun
+
+    from host import realrecord, robotjson
+    from host.realsession import rig_of
+
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    rig = rig_of()
+    n = 1000  # 5 s at 200 Hz
+    t = 50.0 + np.arange(n) * 0.005
+    home = np.zeros(6)
+    rng = np.random.default_rng(3)
+    run = Run(t, home + 0.01 * np.sin(t[:, None] * 2 + np.arange(6)), np.tile(np.array([0.0, 0.0, 1.0, 0, 0, 0]), (n, 1)),
+              np.tile(np.arange(6) * 0.1, (n, 1)) + t[:, None], rng.normal(size=n) * 0.001,
+              home + 0.01 * np.sin(t[:, None] * 2 + np.arange(6)), np.array([50.1, 50.3]), [None, np.array([[10.0, 20.0]])],
+              Health.absent(), frame_truth_t=np.zeros(0), meta={}, exact=True)
+    meta = {"script": "excite", "params": {}, "machine": "emu", "rate": 200.0, "fw": 1, "cfg": 2, "ended": "done",
+            "loop": {"ticks": n}}
+    out = realrecord.make(run, None, "syn1", "synthetic", meta, str(tmp_path / "runs"))
+    tp = tmp_path / "tapes" / "syn1.tape.jsonl.gz"
+    assert tp.exists() and out["samples"] > 0
+    doc = hwcrun.read(tmp_path / "runs" / "syn1.json", robotjson.robot_of(rig))
+    assert doc["meta"]["tape"]["sha256"] == hashlib.sha256(tp.read_bytes()).hexdigest()
+    again = realrecord.document(rig, Run.from_tape(tp), None, "syn1", "synthetic", doc["meta"])
+    assert json.loads(json.dumps(again)) == json.loads(json.dumps(doc))  # the whole document, as the page reads it
+    assert json.loads((tmp_path / "runs" / "index.json").read_text())[0]["name"] == "syn1"

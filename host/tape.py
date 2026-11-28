@@ -206,14 +206,14 @@ def calibration_identity() -> dict:
     return {"calibration_sha": calstore.sha()}
 
 
-def provenance(*, machine: str, scale: float, hz: float, fw=None, cfg=None, rig: str | None = None) -> dict:
+def provenance(*, machine: str, scale: float | None, hz: float | None, fw=None, cfg=None, rig: str | None = None) -> dict:
     """The flat provenance keys of a header: the static part, the calibration's, and what this run ran on (`rig`: SP2_RIG if not given)."""
     return {**static_provenance(), **calibration_identity(), "machine": machine, "scale": scale, "hz": hz, "fw": fw, "cfg": cfg,
             "rig": rig if rig is not None else os.environ.get("SP2_RIG")}
 
 
-def header(run_kind: str, *, channels: dict, machine: str, scale: float, hz: float, fw=None, cfg=None, rig: str | None = None,
-           **fields) -> dict:
+def header(run_kind: str, *, channels: dict, machine: str, scale: float | None, hz: float | None, fw=None, cfg=None,
+           rig: str | None = None, **fields) -> dict:
     """The first line of a tape (the writer adds its `kind`): the schema, the run's kind and channels, the provenance, the caller's fields."""
     return {"schema": SCHEMA, "run_kind": run_kind, "channels": channels,
             **provenance(machine=machine, scale=scale, hz=hz, fw=fw, cfg=cfg, rig=rig), **fields}

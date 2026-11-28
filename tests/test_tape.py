@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from host import tape
 
@@ -106,3 +107,25 @@ def test_tape_modules_import_no_simulator():
                        capture_output=True, text=True, cwd=ROOT)
     assert r.returncode == 0, r.stderr[-800:]
     assert r.stdout.strip() == "[]", r.stdout.strip()
+
+
+def test_write_run_is_exclusive_and_atomic(tmp_path, monkeypatch):
+    import os
+
+    from host.tapeout import write_run
+    from tests.test_ident_from_tape import HDR, _run
+
+    run = _run()
+    final = tmp_path / "x.tape.jsonl.gz"
+    write_run(final, HDR, run, trim=None, loop=None, ended="done")
+    with pytest.raises(FileExistsError):  # a recording is never replaced
+        write_run(final, HDR, run, trim=None, loop=None, ended="done")
+
+    def broken(src, dst):  # the rename fails: the partial file goes, the final name stays unwritten
+        raise OSError("disk gone")
+
+    monkeypatch.setattr(os, "replace", broken)
+    other = tmp_path / "y.tape.jsonl.gz"
+    with pytest.raises(OSError, match="disk gone"):
+        write_run(other, HDR, run, trim=None, loop=None, ended="done")
+    assert not other.exists() and not (tmp_path / "y.tape.jsonl.gz.part").exists()
