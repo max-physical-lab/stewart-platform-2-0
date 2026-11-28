@@ -35,12 +35,14 @@ def test_one_still_finds_the_skipped_leg_and_its_tooth(rig_json):
 def test_a_landing_is_checked_once_per_arrival_at_pose_0_while_held():
     from ident.skiplanding import due
 
-    home, away = {"state": "on", "theta": [16.1, 15.9, 16, 16, 16.2, 16]}, {"state": "on", "theta": [20, 16, 16, 16, 16, 16]}
-    assert due(home, True) == (True, True)
-    assert due(home, False) == (False, False)  # checked already: not again until it leaves
-    assert due(away, False) == (False, True)  # left: armed for the next landing
-    assert due({**home, "state": "off"}, True)[0] is False  # released (it sags): not pose 0
-    assert due({**home, "run": {"phase": "running"}}, True)[0] is False and due({**home, "fault": "x"}, True)[0] is False
+    home = {"state": "on", "theta": [16.1, 15.9, 16, 16, 16.2, 16]}
+    landed = {"state": "off", "theta": [12.5, 9.2, 15.5, 10.6, 9.8, 10.6]}  # released at pose 0: sagged
+    assert due(home, None) and due(landed, None)
+    assert not due(home, ("on", np.array(home["theta"])))  # checked already: not again while it rests there
+    assert due(landed, ("on", np.array(home["theta"])))  # released after the held check: the landed one too
+    assert not due({**home, "theta": [20, 16, 16, 16, 16, 16]}, None)  # held away from pose 0
+    assert due(landed, ("off", np.array(landed["theta"]) + [3, 0, 0, 0, 0, 0]))  # turned by hand since: again
+    assert not due({**home, "run": {"phase": "running"}}, None) and not due({**home, "fault": "x"}, None)
 
 
 def test_a_skip_is_applied_only_when_a_second_still_agrees():

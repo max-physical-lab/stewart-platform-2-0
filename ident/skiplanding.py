@@ -1,8 +1,9 @@
 """Every landing at pose 0 checked for a skipped belt tooth (ident/skipwatch.py), from felix, logged.
 
-A landing: legsd holds the legs (on / stopped, no fault, no run under way) all within HOME_TOL of pose 0 (theta 16), having
-been away (some leg past LEAVE) since the last check: one check per arrival, not one per poll. Held at pose 0 is where the
-baseline's stills were taken (each run of the recordings starts and ends there), so its margin is the widest.
+At rest, no fault, no run under way: held (on / stopped) within HOME_TOL of pose 0 (theta 16), or landed (off: released at
+pose 0, the legs rest where they sag). One check per arrival, not per poll: again only after the state changed or a leg moved
+past LEAVE. Held at pose 0 is where the baseline's stills were taken (widest margin); the sagged rest read 0.42 / −0.55° on
+id2 / id5 with no skip (2026-11-28), within LIMIT by 0.05°.
 
 A whole-tooth skip is set right (`--apply`) only when a second still agrees (the same legs, the same teeth): one bad frame
 never moves a calibration. Anything else past LIMIT (a crank moved by no whole tooth: on its shaft) is logged for a person.
@@ -31,13 +32,15 @@ BUSY = ("arming", "running", "pausing", "paused")
 LOG = Path("~/tmp/sp2/board/skiplog.jsonl").expanduser()
 
 
-def due(st: dict, armed: bool) -> tuple[bool, bool]:
-    """(check now, armed after this status): one check per arrival at pose 0 while held and idle."""
-    off = np.abs(np.asarray(st["theta"], float) - 16.0).max()
-    if off > LEAVE:
-        return False, True
-    idle = (st.get("run") or {}).get("phase") not in BUSY and not st.get("fault")
-    return (armed and off < HOME_TOL and st.get("state") in HELD and idle), armed
+def due(st: dict, last: tuple[str, np.ndarray] | None) -> bool:
+    """Check now? At rest: held at pose 0, or landed (released: the legs rest where they sag). Once per arrival: not again
+    until the state changed or a leg moved more than LEAVE since `last` (the state and theta of the last check)."""
+    th = np.asarray(st["theta"], float)
+    if last is not None and st.get("state") == last[0] and np.abs(th - last[1]).max() <= LEAVE:
+        return False
+    if (st.get("run") or {}).get("phase") in BUSY or st.get("fault"):
+        return False
+    return st.get("state") == "off" or (st.get("state") in HELD and np.abs(th - 16.0).max() < HOME_TOL)
 
 
 def same_skip(a: SW.Judgement, b: SW.Judgement) -> bool:
@@ -66,15 +69,17 @@ def landing(model: SW.Model, frames: int, apply: bool) -> dict:
 
 
 def run(model: SW.Model, frames: int, apply: bool, poll: float = 0.5) -> None:
-    armed, down = True, False
+    last: tuple[str, np.ndarray] | None = None
+    down = False
     while True:
         try:
             st = SW._get(SW.LEGSD + "/api/status")
-            fire, armed = due(st, armed)
+            fire = due(st, last)
             down = False
             if fire:
                 rec = landing(model, frames, apply)
-                armed = rec["action"] == "no still"  # a still not found: try again while it stays
+                if rec["action"] != "no still":  # a still not found: try again while it stays
+                    last = (st["state"], np.asarray(st["theta"], float))
                 with LOG.open("a") as f:
                     f.write(json.dumps(rec) + "\n")
                 print(time.strftime("%H:%M:%S"), rec["action"], rec.get("verdicts", ""), flush=True)
