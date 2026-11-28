@@ -102,19 +102,19 @@ class Walks:
         from .nominal import nominal  # `pose` inside the motion space as it is: what a disturbance's response asks
         return nominal(self.probe, pose)
 
-    def script_check(self, call, params: dict, home, rate: float):
-        """(time s, pose) of the first pose of Excite(**params) about `home` (host/realscripts.py) that the motion space refuses (the stream's
-        FAST wall), None: all in. Sampled and asked here, off the session's GIL: the real host's tick is not made late by seconds of it."""
+    def script_check(self, call, name: str, params: dict, home, rate: float) -> dict:
+        """Script `name` about `home`, off the session's GIL: {bad: (s, pose) first outside the FAST wall | None, **scriptgen.speed}."""
         from space.space import FAST  # in the worker only
 
-        from . import realscripts
-        times, poses = realscripts.trajectory(realscripts.build(params), home, rate)
+        from . import realscripts, scriptgen
+        script = realscripts.build(name, params)
+        times, poses = realscripts.trajectory(script, home, rate)
         m = self.safety.mover
         m.reset()
         for t, pose in zip(times, poses, strict=True):
             if call.cancelled() or m.check(pose, FAST) is not None:
-                return t, pose.tolist()
-        return None
+                return {"bad": (t, pose.tolist()), "peak": 0.0, "cap": 0.0, "k": 1.0}
+        return {"bad": None, **scriptgen.speed(script, home, rate, params.get("vmax"))}
 
     def plan_home(self, call, start, home, rate: float, speed: float = 0.5):
         from .realsession import home_plan, rig_of  # the certified, planned way home (host/realsession.py), a small picklable plan

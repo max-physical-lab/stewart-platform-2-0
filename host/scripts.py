@@ -121,6 +121,21 @@ class Entry:
         return self.build(**{**self.defaults, **params})
 
 
+def _gen(kind: str) -> Callable[..., Script]:
+    """A host/scriptgen.py builder, imported at use (it imports this module)."""
+    def build(**p) -> Script:
+        from . import scriptgen  # noqa: PLC0415
+        return getattr(scriptgen, kind)(**p)
+    return build
+
+
+VMAX = 250.0  # deg/s of crank: a generated script's default speed cap (user 2026-11-29); excite's is the host's ceiling (vmax 0)
+GEN_DEFAULTS = {
+    "wave": {"amp": 5.0, "hz": 0.3, "secs": 20.0, "mix": 3, "seed": 0, "ramp": 2.0},
+    "brown": {"amp": 5.0, "fc": 0.5, "secs": 30.0, "seed": 0, "ramp": 2.0},
+    "chirp": {"amp": 5.0, "f0": 0.1, "f1": 2.0, "secs": 30.0, "ramp": 2.0},
+}
 REGISTRY: dict[str, Entry] = {**{n: Entry(n, SIM, functools.partial(_fixed, s)) for n, s in _FIXED.items()},
-                              "excite": Entry("excite", REAL, excite, EXCITE_DEFAULTS)}
+                              "excite": Entry("excite", REAL, excite, EXCITE_DEFAULTS),
+                              **{n: Entry(n, REAL, _gen(n), d) for n, d in GEN_DEFAULTS.items()}}
 SCRIPTS: dict[str, Script] = {n: e.make() for n, e in REGISTRY.items() if SIM <= e.kinds and not e.defaults}  # the sim's view

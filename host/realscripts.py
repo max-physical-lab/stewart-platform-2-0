@@ -1,4 +1,4 @@
-"""The scripts the served machine (host/reallive.py, `--machine emu|real:<dev>`) runs: Excite.
+"""The scripts the served machine (host/reallive.py, `--machine emu|real:<dev>`) runs: Excite, and the generated wave, brown, chirp (host/scriptgen.py).
 
 A script here is host/scripts.py's `Script`: a trajectory as offsets about home, a duration. The real machine runs it as `Run`
 (host/scripts.py ScriptRun's own mode: the certified way home first, then the trajectory about home), the simulated one offline as the
@@ -25,12 +25,12 @@ import numpy as np
 
 from ident.calibrate import HOME
 
-from . import certify
+from . import certify, scriptgen
 from .ladder import FIRST_SCALE, RUNG, max_scale  # the ladder (host/ladder.py); max_scale re-exported for tests/test_real_scripts.py
 from .policy import CERTIFY_S
 from .posehold import pose_hold
 from .scriptrun import ScriptRun
-from .scripts import EXCITE_DEFAULTS, MIN_TAPER, REAL, REGISTRY as _REGISTRY, Progress, Script, excite, smoothstep  # noqa: F401 (the one table)
+from .scripts import EXCITE_DEFAULTS, MIN_TAPER, REAL, REGISTRY as _REGISTRY, VMAX, Progress, Script, excite, smoothstep  # noqa: F401 (the one table)
 
 DEFAULTS = EXCITE_DEFAULTS  # the one table (host/scripts.py REGISTRY)
 LIMIT = CERTIFY_S  # s a certification call may take (the worker builds its collider first: ~10 s cold); a start makes two
@@ -42,18 +42,26 @@ POSE_HOLD = "pose-hold"  # the camera stage's poses through the hub (host/poseho
 KNOWN = (*REGISTRY, POSE_HOLD)  # the script names a command may name
 
 
-def params(msg: dict) -> dict:
-    """Excite's numbers from a command (the defaults for any left out); ValueError: not numbers."""
-    out = {k: msg.get(k, v) for k, v in DEFAULTS.items()}
-    if bad := [k for k, v in out.items() if isinstance(v, bool) or not isinstance(v, (int, float))]:
-        raise ValueError(f"excite {', '.join(bad)}: numbers")
-    return {k: float(v) for k, v in out.items()}
+INTS = ("mix", "seed")
+
+
+def params(name: str, msg: dict) -> dict:
+    """A registry script's numbers from a command (the defaults for any left out; `amp` one number or six; `vmax` deg/s of crank, 0: the
+    host's ceiling, excite's default); ValueError: unknown, not numbers."""
+    if name not in REGISTRY:
+        raise ValueError(f"script {name!r}: one of {list(REGISTRY)}")
+    out = {k: msg.get(k, v) for k, v in {**_REGISTRY[name].defaults, "vmax": 0.0 if name == "excite" else VMAX}.items()}
+    for k, v in out.items():
+        vs = v if k == "amp" and isinstance(v, list) and len(v) == 6 else [v]
+        if any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in vs):
+            raise ValueError(f"{name} {k}: {'one number or six' if k == 'amp' else 'a number'}")
+    return {k: (int(v) if k in INTS else [float(x) for x in v] if isinstance(v, list) else float(v)) for k, v in out.items()}
 
 
 def params_for(name: str, msg: dict) -> dict:
-    """A run's own numbers: excite's (params) or pose-hold's (its poses about home, mm and deg, and its dwell and move, s)."""
+    """A run's own numbers: a registry script's (params) or pose-hold's (its poses about home, mm and deg, and its dwell and move, s)."""
     if name != POSE_HOLD:
-        return params(msg)
+        return params(name, msg)
     try:
         poses = [[float(x) for x in p] for p in msg.get("poses", [])]
         dwell, move = float(msg.get("dwell", 2.0)), float(msg.get("move", 2.0))
@@ -61,12 +69,16 @@ def params_for(name: str, msg: dict) -> dict:
         raise ValueError(f"pose-hold: poses (six numbers each, mm and deg about home), dwell and move (s): {e}") from e
     if not poses:
         raise ValueError("pose-hold: poses: at least one pose (six numbers each, mm and deg about home)")
-    return {"name": POSE_HOLD, "poses": poses, "dwell": dwell, "move": move}
+    return {"poses": poses, "dwell": dwell, "move": move}
 
 
-def build(p: dict) -> Script:
-    """The script a run's numbers name (the certify worker builds it from the same dict)."""
-    return pose_hold(p["poses"], p["dwell"], p["move"]) if p.get("name") == POSE_HOLD else excite(**p)
+def build(name: str, p: dict) -> Script:
+    """The script `name` with its run's numbers `p`, not yet held to the speed cap (the certify worker builds it from the same dict)."""
+    if name == POSE_HOLD:
+        return pose_hold(p["poses"], p["dwell"], p["move"])
+    if name not in REGISTRY:
+        raise ValueError(f"script {name!r}: one of {list(KNOWN)}")
+    return _REGISTRY[name].make(**{k: v for k, v in p.items() if k != "vmax"})
 
 
 def trajectory(script: Script, home, rate: float) -> tuple[list[float], list]:
@@ -97,16 +109,17 @@ def _ask(walks, name: str, *args):
         raise
 
 
-def certified(walks, params: dict, home, rate: float):
-    """The script's whole trajectory in the motion space, settled in the certify worker (host/certify.py: its own process, so the host's tick
-    keeps its time) or ValueError. -> what `Session.way_home` plans the way home with (also in the worker)."""
+def certified(walks, name: str, params: dict, home, rate: float):
+    """The script's whole trajectory in the motion space and its fastest crank, settled in the certify worker (host/certify.py: its own process,
+    so the host's tick keeps its time) or ValueError. -> (what `Session.way_home` plans the way home with (also in the worker), the check:
+    {peak, cap} deg/s, k the slow-down the cap needs (1: none))."""
     try:
-        bad = _ask(walks, "script_check", params, np.asarray(home, float).tolist(), rate)
+        got = _ask(walks, "script_check", name, params, np.asarray(home, float).tolist(), rate)
     except Exception as e:  # noqa: BLE001 — (a worker that failed or is not there is a refusal, not a run)
-        raise ValueError(f"excite: not certified ({type(e).__name__}: {e})") from e
-    if bad is not None:
-        raise ValueError(f"excite {params}: leaves the motion space at {bad[0]:.2f} s (pose {np.round(bad[1], 2).tolist()}): not run")
-    return lambda start, target, r: _ask(walks, "plan_home", start, target, r)
+        raise ValueError(f"{name}: not certified ({type(e).__name__}: {e})") from e
+    if (bad := got["bad"]) is not None:
+        raise ValueError(f"{name} {params}: leaves the motion space at {bad[0]:.2f} s (pose {np.round(bad[1], 2).tolist()}): not run")
+    return (lambda start, target, r: _ask(walks, "plan_home", start, target, r)), got
 
 
 def start(live, page, name, msg: dict, recording=None) -> None:
@@ -119,7 +132,7 @@ def start(live, page, name, msg: dict, recording=None) -> None:
         raise ValueError("a script is running: Stop it first")
     s.require_on()
     pr = params_for(name, msg)
-    script = build(pr)
+    script = build(name, pr)
     scale = pr.get("scale", FIRST_SCALE)  # a pose-hold runs its calibration poses at the first rung: each pose is still certified in the motion space
     if scale > max_scale(live.completed):
         raise ValueError(f"{name} scale {scale:g}: the ladder allows at most {max_scale(live.completed):.3g} now "
@@ -130,13 +143,15 @@ def start(live, page, name, msg: dict, recording=None) -> None:
     epoch = live._stop_epoch  # (a Stop from now on voids this run, even after an Enable: `drive`)
     with s.runner.lock:
         since = s.host.setpoint.copy()  # (what the certification starts from: `drive` looks at it again)
-    way = s.way_home(certified(certify.worker(p.signature), pr, p.home, s.runner.rate))
+    plan, got = certified(certify.worker(p.signature), name, pr, p.home, s.runner.rate)
+    way = s.way_home(plan)
+    script = scriptgen.stretched(script, got["k"])  # the speed cap: the same path, slower
     t0 = s.runner.next
     if recording is not None:  # the script's own time 0, host s (after the way home): the recording's windows are cut from it
         recording.meta["script_t0"] = t0 + way.T
     live.drive(page, ScriptRun(name, way, t0, script=script, scale=scale), recording, since, epoch)
     s.mode = "script"
-    s.log.add("script", name=name, **pr)
+    s.log.add("script", name=name, **pr, peak=round(got["peak"], 1), cap=round(got["cap"], 1), slowed=round(got["k"], 3))
 
 
 def stop(live) -> None:
