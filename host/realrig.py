@@ -7,6 +7,7 @@ from hwc.serve.gate import Gate
 
 from . import machsel, owner, paths, verbs
 from .realsession import Session, rig_of
+from .shadow.attach import attach as shadow_attach
 
 
 class RealGate(Gate):
@@ -73,6 +74,7 @@ def build(spec: machsel.MachineSpec, scale: float, log_path, emit, lease):
         if spec.serial is not None:  # a device by serial: a pulled cable is taken down to absent, and looked for again (host/relink.py)
             from .relink import Unplug  # noqa: PLC0415
             live.companions.append(Unplug(live, scale if spec.kind == "emu" else 1.0, log_path))
+        shadow_attach(live, spec.kind, machsel.rig_kind())  # a companion when SP2_SHADOW=1 (the platform rig only, until P2.8)
         hostframe.drawn(s.ready()[0]).target([0, 0, 0, 0, 0, 0])  # its IK kernels loaded now, not by the first frame
     except BaseException:
         s.close()

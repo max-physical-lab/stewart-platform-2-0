@@ -95,6 +95,17 @@ def mode(live, name: str) -> None:
         raise ValueError(f"mode {name!r}: one of {list(modegate.MODES)}")
 
 
+def shadow(live, msg: dict) -> None:
+    """`shadow on|off` (12 §3.1, P2.4c): the shadow beside this machine; refused when the session has none (SP2_SHADOW=0)."""
+    action = msg.get("action")
+    if action not in ("on", "off"):
+        raise ValueError(f"shadow: action on or off, not {action!r}")
+    feed = getattr(live, "shadow", None)
+    if feed is None:
+        raise ValueError("shadow disabled: SP2_SHADOW=0")
+    feed.set(action == "on")
+
+
 def run(live, page, msg: dict) -> None:
     """One admitted command, on a command thread; ValueError / LinkError: refused, nothing changed. The lease is looked at again here:
     the page that sent it may have left, or been taken over, while it waited behind a slow one."""
@@ -123,6 +134,8 @@ def run(live, page, msg: dict) -> None:
         calverbs.run(live, page, msg)
     elif kind == "calrun":
         calrun(live, msg)
+    elif kind == "shadow":
+        shadow(live, msg)
     else:
         raise ValueError(f"{kind}: not on the real machine yet")
 

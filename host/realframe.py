@@ -47,7 +47,7 @@ def hello(live) -> dict:
                       mode=mode_of(live.session), modes=modereg.hello_modes(), readiness=modegate.report(live), scene=robotjson.SCENE, power=live.session.status().state,
                       paused=False, k=1.0, build=BUILD,
                       **hostframe.identity(live.spec.kind, getattr(live, "rig_kind", "platform"), str(live.spec), BUILD, live.spec.device),
-                      agentArm=agentarm.frame(live),
+                      agentArm=agentarm.frame(live), shadow=_shadow_hello(live),
                       **hostframe.machine_hello(live.ratio, plant.home.tolist(), safety,
                                                 {"target": list(spec.target), "settle": SETTLE_MM, "tiltMax": min(spec.tilt_max, cap)},
                                                 scripts=live.scripts))
@@ -83,12 +83,22 @@ def frame(live) -> dict:
     return {"type": "frame", "t": round(t, 4), "w": time.perf_counter(), "q": [x for leg in j for x in leg],
             "base": {"pose": drawn}, "mode": mode, "paused": False, "k": 1.0, "rt": 1.0, "driver": live.driver(),
             "lease": leasing.lease_frame(live), "power_can": can, "agentArm": agentarm.frame(live),
-            "machine": machine(live.spec, lost, absent=live.absent),
+            "machine": machine(live.spec, lost, absent=live.absent), "shadow": _shadow_block(live),
             **({"legs": live.crank.eng.snap} if live.crank is not None else {}),
             **({"cal": {"skip": live.skip.snapshot()}} if getattr(live, "skip", None) is not None else {}),
             "host": {"t": t, "mode": mode, **blk, "joints": j, "drawn": drawn, "target": blk["setpoint"], "targetJoints": tj,
                      **hostframe.no_mode(script=script, move=move), "link": _finite(link), "tick": run.jitter(), "failed": failed,
                      "late_frames": live.late_frames}}
+
+
+def _shadow_hello(live) -> dict | None:
+    feed = getattr(live, "shadow", None)  # (host/shadow/feed.py ShadowFeed; None: no shadow in this session)
+    return None if feed is None else feed.hello()
+
+
+def _shadow_block(live) -> dict | None:
+    feed = getattr(live, "shadow", None)
+    return None if feed is None else feed.block()
 
 
 def machine(spec, lost: str | None, absent: bool = False) -> dict:
