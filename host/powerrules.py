@@ -18,7 +18,6 @@ STATES = {"enable": ("off", "stopped"), "release": ("on", "stopped", "fault"),
           "clear": ("fault", "off"), "reboot": ("off", "fault")}  # stop: never refused by the host
 READS_MAX_AGE = 0.25  # s: encoder reads older than this are not a pose to judge a release by
 RELEASE_TILT = 5.0  # deg of roll/pitch above which a platform is not released (it falls: 1.0 fell 65 mm from 23°)
-RELEASE_POSE0_DEG = 0.5  # deg: every crank within this of pose 0 for a release on emu/real (the 2026-11-27 burst)
 PLATFORM, CRANK = "platform", "crank-level"
 MACHINE = ("emu", "real")
 HINT = "Go home first, or force it with a hand on the plate"
@@ -35,7 +34,6 @@ class View:
     pose_lost: str | None = None  # why the encoders give no pose (Host.lost)
     reads_age: float | None = None  # s, the oldest leg's read; None: the reads give no pose
     tilt: float | None = None  # deg, max(|roll|, |pitch|) of the pose the reads give
-    crank_max: float | None = None  # deg, the largest crank read off pose 0's
     cranks_known: bool = True  # every leg's read angle finite (the crank-level rig's pose)
     host_dead: str | None = None  # the tick (runner.failed) or the legs loop died
 
@@ -71,7 +69,7 @@ WORDS = {  # code -> the static text the pages show for a refusal drawn from the
     "pose_unknown": "the platform's pose is unknown", "qok_bad": "legs have no valid position (STATUS.qok)",
     "reads_none": "the encoders give no pose yet", "reads_stale": "the encoder reads are old",
     "tilted": f"the platform is tilted past {RELEASE_TILT:g}°: it would fall",
-    "not_at_pose0": f"a crank is more than {RELEASE_POSE0_DEG:g}° off pose 0", "not_clearable": "no drive is tripped",
+    "not_clearable": "no drive is tripped",
     "needs_leg": "power reboot needs a leg 0-5", "nothing_to_reboot": "no leg is disabled with an unknown crank angle",
 }
 
@@ -119,9 +117,6 @@ def verdict(action: str, v: View, c: Ctx) -> Verdict:
             return _no("reads_stale", f"release: the encoder reads are {v.reads_age * 1e3:.0f} ms old, the tilt is unknown. {HINT}", HINT)
         if platform and v.tilt is not None and v.tilt > RELEASE_TILT:
             return _no("tilted", f"release: the platform is tilted {v.tilt:.1f}° (> {RELEASE_TILT}°): it would fall. {HINT}", HINT)
-        if machine and platform and v.crank_max is not None and v.crank_max > RELEASE_POSE0_DEG:
-            return _no("not_at_pose0", f"release: a crank is {v.crank_max:.2f}° off pose 0 (> {RELEASE_POSE0_DEG}°): the legs are "
-                                       f"let go only at pose 0. {HINT}", HINT)
     if action == "clear" and not v.clearable:
         return _no("not_clearable", "clear: no drive is tripped: Release, then Enable")
     if action == "reboot" and (c.leg is None or not 0 <= c.leg < N):

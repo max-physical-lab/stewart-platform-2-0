@@ -124,7 +124,7 @@
   - `tests/test_real_live.py:45`（目前已過期）與 `:63-74`、`:78-91`（claim／lease 與 hello／frame key 對等）
   - `tests/test_page_contract.py:19-25,63-68`（`HELLO_NUMBERS`／`HELLO_PRESENT`）
   - `tests/test_real_safety.py`：加「certify 期間按 Stop 會作廢 start」（DV6）
-  - `tests/test_realsession_safety.py`：runner 死亡、受保護的 `release_retry`、open 洩漏、`not_at_pose0`
+  - `tests/test_realsession_safety.py`：runner 死亡、受保護的 `release_retry`、open 洩漏
   - `tests/test_link_hostsafety.py`：**先寫 Q2 的重現**（對一個 booting、drive 已 ON 的 G474 送 CONFIG）。它若失敗，就是**安全缺口**：立即回報使用者、並在 P1.1 修掉，不排進後面。
 - **搬移**：`tests/test_legs_pure.py`、`tests/test_legs_record.py` 的 import 改為 `host.crankrig.*`。
 - **刪除（P1.8）**：

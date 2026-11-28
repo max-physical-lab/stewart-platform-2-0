@@ -9,7 +9,7 @@ import { words } from './hostwords.js';
 import { button, checkbox, el, note, tag } from './ui.js';
 
 export const ARM_MS = 3000;
-export const GUARD = new Set(['tilted', 'reads_stale', 'not_at_pose0', 'qok_bad', 'pose_unknown']); // a release the user may force
+export const GUARD = new Set(['tilted', 'reads_stale', 'qok_bad', 'pose_unknown']); // a release the user may force
 
 // power {state, drives, fault} -> {text, tone, say}: pure (status.js uses it too).
 export function powerView(p) {

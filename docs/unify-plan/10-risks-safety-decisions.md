@@ -105,7 +105,7 @@
 
 1. 你人在現場，手放在電源開關上（`docs/bringup.md:18`）。
 2. agent 沒有你在聊天中對「該 session」的同意，絕不 Enable、移動、強制 release，也不點 TCC 對話框。`power stop` 永遠允許。
-3. 斷電順序是 home、降落位、再斷電，**不在傾斜時斷電**（`docs/hardware/lessons-from-1.0.md:52`）。Release 只在 pose 0 的 0.5° 內被接受（`not_at_pose0`），或由人類在 GUI 打勾 `--force` 並確認手扶著平板。
+3. 斷電順序是 home、降落位、再斷電，**不在傾斜時斷電**（`docs/hardware/lessons-from-1.0.md:52`）。Release 不限姿態（使用者 2026-11-28 保證摩擦 hold 住，master 2026-11-29 於 θ80 實測）；只有 `tilted`／`pose_unknown`／`qok_bad`／`reads_*` 會擋，由人類在 GUI 打勾 `--force` 並確認手扶著平板才覆蓋。
 4. 燒錄韌體前先降落（`docs/hardware/lessons-from-1.0.md:53`）。
 5. bus-off 或某顆驅動器沉默：先斷 24 V 再上電，然後在 G474 為 `off` 時 reset 或重送 CONFIG（`lessons-from-1.0.md:12-13`；`docs/bringup.md:127`）。
 6. 部署閘：`/api/deploy` 回報 off、或 fault 且全部驅動器 off，才允許 `deploy-felix.sh real`；`--force-human` 只有你能打 [設計 07 §6]。

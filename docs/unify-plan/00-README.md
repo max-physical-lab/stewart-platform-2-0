@@ -227,7 +227,7 @@
 | 2026-11-28 | U2 | GUI 可立即搶走正在續租的 agent 租約，兩段確認；只收 `role: "gui"`；Stop 不受影響 | 04 P1.3b（hw-console `Lease.hand` 必做）、12 `claim.take` |
 | 2026-11-28 | U3 | force release 與校準簽核都只由使用者本人：force 只從 GUI（勾「手在板上」＋兩段確認），agent 送回 `force_human_only`、CLI 無 `--force`；簽核只走 GUI，P0 的 `calcli signoff` 以互動式 TTY＋手打 rev 為閘 | 04 §7、12 `gui_only` 欄、03 §12、10 §11 |
 | 2026-11-28 | U4–U16、U-P2-1/2、U-P3-1/3/4/5 | **全部照 10 §11 的建議定案**：U4 延後（以 `cad/hardware.json` 為準）；U5 在 S3 前實量；U6 先試 app bundle；U7 工作區切換、U11 疊合 ghost＋殘差數字、U-P3-1 runbook 導軌（實作前仍給 2–3 張草圖挑）；U8 採 08 §4、從 S1 起、每次升階由使用者在聊天說；U9 冷藏碟封存＋sha 核對、7 天後刪；U10 刪；U12 不可以（agentArm 強制）；U13 現場看；U14 接受空窗；U15 兩個網址互連；U16 real 只能落後 sim；U-P2-1 等平板；U-P2-2 預設開；U-P3-3 做；U-P3-4 關；U-P3-5 使用者自己按 | 10 §11 |
-| 2026-11-28 | 機構安全事實（使用者保證） | **任何姿態 release 都能靠摩擦 hold 住、不會坍塌、會自己恢復**：felix 的「drives on、link lost、stopped」不需人到場；P1.1 `powerrules` 的 release 守衛（`not_at_pose0`、force 的必要性）以此為輸入重新評估，但守衛仍保留到實測紀錄為止 | 04 P1.1、10 R06 |
+| 2026-11-28 | 機構安全事實（使用者保證） | **任何姿態 release 都能靠摩擦 hold 住、不會坍塌、會自己恢復**：felix 的「drives on、link lost、stopped」不需人到場；P1.1 `powerrules` 的 release 守衛以此為輸入重新評估；master 2026-11-29 於 θ80 實測 hold 後，`not_at_pose0` 已刪（DV5 撤銷） | 04 P1.1、10 R06 |
 | 2026-11-28 | 自主權（使用者） | 可恢復的決定 agent 全權決定、自動執行、先做後報（附理由）；不再問這類問題；felix 已給足操作權限，需要新權限一次申請完 | 全計劃 |
 | 2026-11-28 | 轉圈連續性韌體 | agent 決定：獨立審查通過即合 main（只程式碼）；燒錄與 q_ref 協定版**合併成一次**，在 P1.10 前、release 後執行（一次 MCU reset，而不是兩次） | 03 P0.8、13 SD9 |
 | 2026-11-28 | CONFIG 帶 q_ref | P0 後、P1.10 前做（turn-continuity session 執行），切換時就用新韌體；host 連續性檢查（P0.8）降為驗證 | 03 P0.8 後續 spike |
