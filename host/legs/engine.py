@@ -18,7 +18,7 @@ import numpy as np
 from host import calib as _calib
 from source import provenance
 
-from . import ops, record, runstat
+from . import ops, record, recover, runstat
 from .looptime import LoopStats
 from .run import Run, calibration_sha
 from .safety import Refused, err_limit, minjerk, parse_start, q_th, size_run, th_q
@@ -38,6 +38,7 @@ class Engine:
         self.ramp: dict | None = None
         self.enabling: tuple[str | None, float] | None = None  # (ctl command id | None, since link s)
         self.releasing: tuple[str | None, float] | None = None
+        self.recovering: tuple[str | None, float, float] | None = None  # (ctl id, since, last rung) while `recover` climbs (host/legs/recover.py)
         self.last_rel = self.last_stat = 0.0
         self.done = self.result = ""
         self.task = "idle"
@@ -229,6 +230,8 @@ class Engine:
         if self.enabling and (st.state == "fault" or clock.now() - self.enabling[1] > ENABLE_TIMEOUT):
             self.finish(self.enabling[0], f"enable failed: {st.state} {st.fault}")
             self.enabling, self.task = None, "idle"
+        if self.recovering:
+            recover.step(self, st)
         if self.releasing:
             if st.state == "off":
                 self.finish(self.releasing[0], "off")

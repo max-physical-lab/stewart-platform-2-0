@@ -22,7 +22,7 @@
 | 8710 | `host.server` 預設 | 任何機器 |
 | 8720 | `tools/clouddash` | |
 | 8730 | felix 的 Playground（部署自 `~/deploy/sp2-live`） | felix，tailnet |
-| 8740 | `host.legs.daemon`（felix 上自 2026-11-28 起跑它：`~/tmp/sp2/z-wt` 的 bench-108，`lg start` 啟動；原型 `legsd.py` 留作回退，`LEGSD=proto lg start`） | felix，tailnet |
+| 8740 | `host.legs.daemon`（felix 上自 2026-11-28 起跑它：`~/tmp/sp2/z-wt` 的 bench-108，`lg start` 啟動；原型 `legsd.py` 留作回退，`LEGSD=proto lg start`） | felix，tailnet |；**驅動器電源被切又恢復後的故障：`lg recover`**（host/legs/recover.py：只重啟沒有角度的腿、再 release，不需重開電源；有驅動器持扭矩時拒絕）
 | 8741 | `host.legs.daemon` 的 emu 實例（慣例） | |
 | 8745 | `bench.jog` 預設（2026-11-28 從 8740 改，避免與 legs 撞） | |
 | 8750／8751 | felix 的相機服務 `camsrv`（`~/tmp/camsrv.py`）／`vision.camd` | felix，tailnet |

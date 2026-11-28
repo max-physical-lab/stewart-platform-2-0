@@ -1,0 +1,99 @@
+"""host/legs/recover.py on a stub machine (no emulator, no link): the ladder reboots only the legs without an angle, releases once every angle is
+known, refuses a drive that holds torque, and says why when a leg stays silent (the drive supply is absent)."""
+
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from host import wire
+from host.legs import recover
+from host.legs.engine import Engine
+
+
+class Clock:
+    t = 0.0
+
+    def now(self):
+        return self.t
+
+
+class Machine:
+    """A G474 whose drive supply just came back: fault, no angle; `reboot <leg>` gives that leg its angle (unless `silent`), release ends in off."""
+
+    def __init__(self, qok=0, drives=("off",) * 6, state="fault", silent=()):
+        self.qok, self.drives, self.state, self.silent, self.calls = qok, drives, state, set(silent), []
+
+    def status(self):
+        return SimpleNamespace(state=self.state, drives=self.drives, fault="legs [3]: no reply 3× 150 ms", q=np.zeros(6))
+
+    def power(self, action, leg=None):
+        self.calls.append((action, leg))
+        if action == "reboot":
+            if self.qok >> leg & 1:
+                raise ValueError("crank angle known")
+            if leg not in self.silent:
+                self.qok |= 1 << leg
+        elif action == "release" and self.qok == wire.QOK_ALL:
+            self.state = "off"
+
+    def send(self, *_):
+        pass
+
+
+def engine(m):
+    e = Engine.__new__(Engine)  # the ladder needs the engine's fields, not its session
+    e.m, e.clock, e.done, e.result, e.task = m, Clock(), "", "", "idle"
+    e.recovering = e.releasing = e.enabling = e.c = None
+    e.last_rel = 0.0
+    e.log = lambda *a: None
+    e.th_now = lambda: np.full(6, 16.0)
+    return e
+
+
+def run(e, until=40.0):
+    """The engine's own off-state tick, every 0.5 link s (its release loop and the ladder's rungs are what is under test)."""
+    while e.clock.t < until and (e.recovering or e.releasing):
+        e.clock.t += 0.5
+        e._tick_off(e.m.status(), np.zeros(6))
+
+
+def test_legs_without_an_angle_are_rebooted_then_released_to_off():
+    m = Machine(qok=0b000111)  # legs 0-2 still know theirs
+    e = engine(m)
+    recover.begin(e, "1")
+    run(e)
+    assert [c for c in m.calls if c[0] == "reboot"] == [("reboot", 3), ("reboot", 4), ("reboot", 5)]  # only the ones that lost it
+    assert m.state == "off" and m.qok == wire.QOK_ALL
+    assert e.result.startswith("recovered: off") and e.recovering is None
+
+
+def test_a_drive_that_holds_torque_is_refused_and_nothing_is_sent():
+    m = Machine(drives=("on",) + ("off",) * 5)
+    e = engine(m)
+    recover.begin(e, "1")
+    assert e.result.startswith("refused: drives") and e.recovering is None and m.calls == []
+
+
+def test_silent_legs_end_in_a_failure_that_names_them_and_the_supply():
+    m = Machine(qok=0, silent=(3,))
+    e = engine(m)
+    recover.begin(e, "1")
+    run(e, until=60.0)
+    assert e.result.startswith("recover failed") and "legs [3]" in e.result and "supply" in e.result
+    assert e.recovering is None and e.releasing is None and m.state == "fault"
+
+
+def test_an_off_machine_with_every_angle_has_nothing_to_recover():
+    m = Machine(qok=wire.QOK_ALL, state="off")
+    e = engine(m)
+    recover.begin(e, "1")
+    assert e.result.startswith("nothing to recover") and m.calls == []
+
+
+@pytest.mark.parametrize("state", ["on", "enabling", "stopped"])
+def test_it_is_for_fault_or_off_only(state):
+    m = Machine(state=state)
+    e = engine(m)
+    recover.begin(e, "1")
+    assert e.result.startswith("refused: state") and m.calls == []

@@ -1,7 +1,7 @@
 """The operator's verbs on an Engine (host/legs/engine.py), run on the control thread between ticks.
 
     api(eng, verb, args)     the page's POST /api/<verb>: start | pause | resume | stop | enable | release | trim | current -> {"ok", "msg"}
-    command(eng, line)       a ctl-file line `<id> <verb> <args>`: enable | release | stop | move <legs..|all> <theta> [peak=N]
+    command(eng, line)       a ctl-file line `<id> <verb> <args>`: enable | release | stop | recover | move <legs..|all> <theta> [peak=N]
                              | zero <legs..|all> <theta> [turn] | quit; its outcome is `eng.done`/`eng.result` for the shell client (`lg`)
     fold_zero(eng, legs)     a zero beyond half a turn becomes a whole turn plus a fraction (called by the engine's tick)"""
 
@@ -17,6 +17,7 @@ import numpy as np
 
 from host import calib as _calib, rezero, wire
 
+from . import recover
 from .safety import MOVE_PEAK_MAX, TH_MAX, TH_MIN, TRIM_PEAK, th_q
 
 if TYPE_CHECKING:
@@ -66,6 +67,9 @@ def api(eng: Engine, verb: str, args: dict) -> dict:
             return apply_trim(eng, int(args["leg"]), float(args["delta"]))
         except (KeyError, ValueError) as e:
             return {"ok": False, "msg": f"trim: {e}"}
+    if verb == "recover":
+        recover.begin(eng, None)
+        return {"ok": True, "msg": eng.result if eng.recovering is None else "recovering: reboot the legs without an angle, then release"}
     if verb == "stop":
         eng.do_stop("operator (page)")
         return {"ok": True, "msg": "stopped: braked and holding"}
@@ -159,6 +163,8 @@ def command(eng: Engine, line: str) -> None:
         elif verb == "stop":
             eng.do_stop("operator")
             eng.finish(cid, "stopped")
+        elif verb == "recover":
+            recover.begin(eng, cid)
         elif verb == "move":
             _move(eng, cid, st, args)
         elif verb == "zero":
