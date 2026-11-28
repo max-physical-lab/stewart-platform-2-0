@@ -107,7 +107,7 @@ class Supervisor(LinkCore):
         if self.expect_fw is not None and msg.fw != self.expect_fw:
             raise LinkError(f"the G474 runs firmware {msg.fw:#010x}, the calibration expects {self.expect_fw:#010x}: not driven")
         if msg.cfg != self.expect:
-            if st.state not in CONFIG_STATES:
+            if st.state not in CONFIG_STATES or "on" in st.drives:  # (booting with drives it found on is powered too: 04 P1.1 Q2)
                 raise LinkError(f"the G474 is {st.state} (drives {list(st.drives)}) and holds config {msg.cfg:#010x}, ours is "
                                 f"{self.expect:#010x}: a config is not changed under power (a leg would jump a turn, or turn the wrong "
                                 "way). Stop and release the drives (plate low, a hand on it), or power-cycle the G474, then connect")

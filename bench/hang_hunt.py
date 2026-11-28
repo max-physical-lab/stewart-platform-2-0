@@ -20,6 +20,7 @@ import numpy as np
 
 from host import machsel
 from host.host import Follow
+from host.machine import Status
 from host.realsession import Session
 from ident import servo
 from ident.calibrate import HOME
@@ -35,10 +36,11 @@ class Hunt:
     def __init__(self, log: str, scale: float, port: str | None):
         self.scale, self.log = scale, log
         self.s = Session.open(machsel.parse(f"real:{port or default_port()}"), 1.0, log_path=log + ".jsonl")
-        self.h, self.rec = self.s.host, None
+        self.h = self.s.host
         self.rec = Recorder().attach(self.h, self.s.machine)
         if self.s.status().state in ("fault", "stopped", "on"):
-            self.s.release_retry()
+            print("force: the tilt guard is skipped; a hand on the plate", flush=True)
+            self.s.release_retry(force=True)
 
     def enable(self) -> bool:
         self.s.power("enable")
@@ -48,7 +50,7 @@ class Hunt:
         time.sleep(0.15)
         return True
 
-    def stream(self, secs: float) -> tuple[float, object | None]:
+    def stream(self, secs: float) -> tuple[float, Status | None]:
         """Follow the excitation (repeated) for up to `secs`; (time run, the STATUS that ended it early or None)."""
         h = self.h
         with self.s.runner.lock:
@@ -77,7 +79,8 @@ class Hunt:
         return time.time() - t0, ended
 
     def release(self) -> None:
-        self.s.release_retry()
+        print("force: the tilt guard is skipped; a hand on the plate", flush=True)
+        self.s.release_retry(force=True)
 
     def close(self) -> None:
         self.s.close(stop=False)
@@ -110,7 +113,7 @@ def cmd_long(a) -> None:
         dur, ended = hunt.stream(cap)
         total += dur
         faults += ended is not None
-        print("SEG", n, f"FAULT at {dur:.2f} s: {ended.fault[:110]}" if ended is not None else f"ran {dur:.1f} s, no fault", flush=True)
+        print("SEG", n, f"FAULT at {dur:.2f} s: {(ended.fault or '')[:110]}" if ended is not None else f"ran {dur:.1f} s, no fault", flush=True)
         if ended is not None:
             hunt.rec.run(scale=a.scale).save(f"{a.log}_fault{n}.npz")
         hunt.release()

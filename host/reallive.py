@@ -132,12 +132,15 @@ class RealLive:
     def driver(self):
         return self.lease.holder
 
-    def drive(self, page, mode, recording: realrecord.Recording | None = None, since=None) -> None:
+    def drive(self, page, mode, recording: realrecord.Recording | None = None, since=None, epoch: int | None = None) -> None:
         """A mode the page `page` started (a script): the host's from now, under that page's lease; `recording` taps the host from the same tick.
         `since` (a certified start: the setpoint it was certified from) has what the certification (up to 2·policy.CERTIFY_S s) assumed looked at again
-        under the tick's lock, ValueError if not: the machine still on, the lease still the page's, no script running, the setpoint where it was."""
+        under the tick's lock, ValueError if not: the machine still on, the lease still the page's, no script running, the setpoint where it was;
+        `epoch` (the Stop count taken before certifying): no Stop since, even one followed by an Enable (DV6)."""
         with self.session.runner.lock:
             h = self.session.host
+            if epoch is not None and epoch != self._stop_epoch:
+                raise ValueError("not run: a Stop came while it was certified")
             if since is not None:
                 self.session.require_on()
                 if page is not None and self.lease.holder != page:

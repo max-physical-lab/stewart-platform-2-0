@@ -119,3 +119,29 @@ def test_a_certification_past_its_limit_is_cancelled_and_its_stuck_worker_restar
     with pytest.raises(ValueError, match="not certified"):
         realscripts.certified(w, {"scale": 0.25, "secs": 1.0, "taper": 0.5}, [0, 0, 0, 0, 0, 0], 800.0)
     assert w.cancelled == [w.f] and w.restarted.wait(2)
+
+
+def test_a_stop_during_certification_voids_the_start_even_after_reenable(monkeypatch):
+    """DV6 (04 P1.1): Stop, then Enable again, while a script is certified: the run that was certified before the Stop is not installed."""
+    entered, go = _slow(monkeypatch)
+
+    async def body():
+        async with emu_server(booted=True) as (c, hub, live):
+            a, me = await _enabled(c, hub)
+            seen = _watch_drive(live)
+            await a.send_str(json.dumps({"type": "power", "action": "enable"}))
+            await until(lambda: live.session.status().state == "on", 60)
+            await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 0.25, "secs": 1.5, "taper": 0.5}))
+            await _until_set(entered, 120)
+            await a.send_str(json.dumps({"type": "power", "action": "stop"}))
+            await until(lambda: live.session.status().state == "stopped", 30)
+            await a.send_str(json.dumps({"type": "power", "action": "enable"}))
+            await until(lambda: live.session.status().state == "on", 60)
+            go.set()
+            assert "a Stop came while it was certified" in (await next_msg(a, "refused", re="script"))["message"]
+            assert "a Stop came" in str(seen[0]) and not isinstance(live.session.host.mode, realscripts.Run)
+            await a.close()
+    try:
+        run(body(), 300)
+    finally:
+        go.set()

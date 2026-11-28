@@ -139,10 +139,11 @@ def start(live, page, name, msg: dict, recording=None) -> None:
     p = s.ready()[0]
     if not np.allclose(p.home, HOME):
         raise ValueError("the twin's home is not the stream's (ident/calibrate.py HOME): not run")
+    epoch = live._stop_epoch  # (a Stop from now on voids this run, even after an Enable: `drive`)
     with s.runner.lock:
         since = s.host.setpoint.copy()  # (what the certification starts from: `drive` looks at it again)
     way = s.way_home(certified(certify.worker(p.signature), pr, p.home, s.runner.rate))
-    live.drive(page, Run(name, script, way, s.runner.next, pr["scale"]), recording, since)
+    live.drive(page, Run(name, script, way, s.runner.next, pr["scale"]), recording, since, epoch)
     s.mode = "script"
     s.log.add("script", name=name, **pr)
 

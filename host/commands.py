@@ -16,7 +16,7 @@ from .host import Hold
 from .motion import as_pose
 from .plan import plan_path
 from .scripts import SCRIPTS, ScriptRun
-from . import disturb, rallylive, returner, world
+from . import disturb, powerrules, powerview, rallylive, returner, world
 
 
 def apply(live, msg: dict, page=None) -> None:
@@ -66,10 +66,11 @@ def apply(live, msg: dict, page=None) -> None:
         aim(live, msg)
     elif kind == "rally":  # Rally's wall (host/rallylive.py): kept for the mode, in force at once if it is on
         rallylive.configure(live, msg, page)
-    elif kind == "power":
-        if msg.get("action") == "enable" and h.lost:
-            raise ValueError(f"not while the pose is unknown: {h.lost}")
-        live.runner.machine.power(msg["action"])
+    elif kind == "power":  # the one rule set (host/powerrules.py): the sim refuses what the real machine's host refuses
+        act, m = str(msg.get("action")), live.runner.machine
+        powerrules.check(act, powerview.view(h, m, failed=getattr(live.runner, "failed", None)),
+                         powerrules.Ctx("sim", force=msg.get("force") is True, leg=msg.get("leg")))
+        m.power(act)
     elif kind == "sim" and msg.get("action") in disturb.ACTIONS:  # the world's (host/disturb.py)
         disturb.command(live, msg)
     elif kind == "sim":

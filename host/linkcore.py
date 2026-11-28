@@ -210,7 +210,7 @@ class LinkCore:
         """Runtime rules on a STATUS (the supervisor adds the loss): the CONFIG resend of a G474 that reset, the firmware it runs."""
         st = m.status
         if not self.holds(m.cfg):
-            if st.state in CONFIG_STATES:
+            if st.state in CONFIG_STATES and "on" not in st.drives:  # (booting with drives it found on is powered: never under power, Q2)
                 if now - self.cfg_sent > CONFIG_RESEND:  # it reset (booting/off, another CRC): it takes ours now
                     try:
                         self._send_config(wait=False)

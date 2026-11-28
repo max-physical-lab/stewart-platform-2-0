@@ -34,7 +34,8 @@ def open_session(port: str, log: str) -> Session:
 
 def release_and_reboot(s: Session) -> None:
     m = s.machine
-    s.release_retry()
+    print("force: the tilt guard is skipped; a hand on the plate", flush=True)
+    s.release_retry(force=True)
     for leg in range(6):
         try:
             m.power("reboot", leg)

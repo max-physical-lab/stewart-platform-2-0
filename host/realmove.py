@@ -47,11 +47,12 @@ def start(live, page, msg: dict) -> None:
         raise ValueError("still moving: Stop it, or wait for it to end")
     s.require_on()
     p = s.ready()[0]
+    epoch = live._stop_epoch  # (a Stop from now on voids this Go, even after an Enable: `drive`)
     with s.runner.lock:
         since = s.host.setpoint.copy()  # what the certification starts from: `drive` looks at it again
     plan = _ask(certify.worker(p.signature), "plan_home", since, target, s.runner.rate, float(speed))
     if not dry:
-        live.drive(page, Go(plan, s.runner.next), None, since)
+        live.drive(page, Go(plan, s.runner.next), None, since, epoch)
         s.mode = "move"
         s.log.add("move", target=target.tolist(), speed=float(speed), T=plan.T)
     live._out({"type": "planned", "to": page, "T": plan.T, "Tmin": plan.Tmin, "binding": plan.binding, "dry": dry})

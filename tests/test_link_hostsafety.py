@@ -179,6 +179,25 @@ def test_a_g474_found_booting_with_drives_on_is_told_stop_at_connect_and_a_refus
         g.close()
 
 
+def test_config_not_sent_to_booting_g474_with_drive_on():
+    """Q2 (04 P1.1): a G474 booting with drives it found on holds a config that is not ours: a CONFIG under power would make a leg jump a
+    turn, so none is sent at connect (the connect is refused, naming why) nor by the runtime resend."""
+    g = FakeG474(state="booting", cfg=0, adopted=True)
+    m = machine(g)
+    try:
+        with pytest.raises(LinkError, match="not changed under power"):
+            m.open()
+        assert g.configs == []
+    finally:
+        m.close()
+        g.close()
+    m, pipe = primed("booting", drives=("on", *("off",) * 5))
+    m.msg = wire.StatusMsg(2, Status(np.zeros(6), np.zeros(6), "booting", ("on", *("off",) * 5), None, False, 0.0, 0.0), 0xF00D, 0)
+    m.cfg_sent = -1e9
+    m._supervise_status(m.msg, m.clock.now())
+    assert not m.log.events("config") and m.cfg_note.startswith("powered:")
+
+
 # ---- M-4: the raw log is not on the tick ----
 def test_the_raw_log_never_blocks_the_writer_of_frames_and_counts_what_it_dropped(tmp_path):
     release = threading.Event()
