@@ -75,6 +75,7 @@ def test_a_person_takes_the_lease_an_agent_cannot():
             gui, hello = await _gui(c)
             f = await next_msg(gui, "frame")
             assert f["lease"]["holder"] == ya and f["lease"]["who"] == "bench"
+            assert f["machine"] == {"kind": "emu", "link": "connected", "why": None, "device": None}  # the pill's (P1.13)
             await gui.send_str(json.dumps({"type": "power", "action": "enable"}))
             assert f"(#{ya}) has control" in (await next_msg(gui, "refused", re="power"))["message"]  # hwc's words (hwc.serve.lease)
             await agent.send_str(json.dumps({"type": "claim", "action": "take"}))

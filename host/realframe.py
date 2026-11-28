@@ -61,6 +61,7 @@ def frame(live) -> dict:
         blk = hostframe.block(h, st)
         can = hostframe.can(h, s.machine, live.spec.kind, getattr(live, "rig_kind", "platform"), run.failed)  # (under the tick's lock)
         t, mode, link, failed = run.clock.now(), mode_of(s), dict(s.machine.stats), run.failed
+        lost = getattr(s.machine, "lost", None)  # (host/realmachine.py: why the link is down, None while it is up)
         script = h.mode.state(h.t) if isinstance(h.mode, Run) else None
         move = h.mode.state(h.t) if isinstance(h.mode, Go) else None
     d = hostframe.drawn(plant)
@@ -78,9 +79,16 @@ def frame(live) -> dict:
     return {"type": "frame", "t": round(t, 4), "w": time.perf_counter(), "q": [x for leg in j for x in leg],
             "base": {"pose": drawn}, "mode": mode, "paused": False, "k": 1.0, "rt": 1.0, "driver": live.driver(),
             "lease": leasing.lease_frame(live), "power_can": can, "agentArm": agentarm.frame(live),
+            "machine": machine(live.spec, lost),
             "host": {"t": t, "mode": mode, **blk, "joints": j, "drawn": drawn, "target": blk["setpoint"], "targetJoints": tj,
                      **hostframe.no_mode(script=script, move=move), "link": _finite(link), "tick": run.jitter(), "failed": failed,
                      "late_frames": live.late_frames}}
+
+
+def machine(spec, lost: str | None) -> dict:
+    """frame `machine` (13 §A7, the playground's pill): {kind, link: connected | link_down, why, device}. `no_device` (the hub up, the
+    G474 absent, retried) and `sn` come with P1.13's `real:sn:` (host/machsel.py, after P0)."""
+    return {"kind": spec.kind, "link": "connected" if lost is None else "link_down", "why": lost, "device": spec.device}
 
 
 def _finite(d: dict) -> dict:

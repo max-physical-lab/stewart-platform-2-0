@@ -242,7 +242,7 @@ def frame(live) -> dict:
     return {"type": "frame", "t": p.t, "w": time.perf_counter(), "q": [x for leg in joints.rounded(p.d.qpos[drawn(p).adr]) for x in leg],
             "base": {"pose": world.tolist()}, "mode": live.mode, "paused": live.gate.paused, "k": live.k, "rt": live.rt,
             "driver": leasing.driver(live), "lease": leasing.lease_frame(live),
-            "power_can": can(h, live.runner.machine, "sim", failed=getattr(live.runner, "failed", None)), "agentArm": None, "host": out,
+            "power_can": can(h, live.runner.machine, "sim", failed=getattr(live.runner, "failed", None)), "agentArm": None, "machine": None, "host": out,
             "sim": {"ball": ball, "kind": live.ball, "throw": live.throw and live.throw["id"],
                     "radius": p.ball.radius * 1e3, "load": load.tolist(), "disturb": disturb.observe(live, world, load),
                     "rtMax": live.rt_max, "behind": live.rt < 0.95 * live.k}}

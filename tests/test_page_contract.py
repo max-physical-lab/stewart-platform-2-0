@@ -64,7 +64,7 @@ def test_hello_has_every_path_the_page_reads(session):
 def test_frame_has_the_sections_the_page_reads(session):
     _, frame = session
     assert frame["type"] == "frame"
-    for p in ["host", "host.power", "sim", "sim.disturb", "t", "q", "base.pose", "paused", "k", "rt", "lease", "power_can", "agentArm"]:
+    for p in ["host", "host.power", "sim", "sim.disturb", "t", "q", "base.pose", "paused", "k", "rt", "lease", "power_can", "agentArm", "machine"]:
         at(frame, p)
 
 
