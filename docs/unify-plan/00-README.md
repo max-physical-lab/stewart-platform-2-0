@@ -243,7 +243,7 @@
 | M2 Lane C | ◐ P4.1b、P4.1c、P4.2a、P4.2b、P4.2e（`852dabe8`，雲端閘）；sim 部署 ⏸ assets |
 | M4 Lane D | ✓ P2.2a、P2.3、P2.4a、P2.4b；⏸ P2.4c（⇐ P1.7） |
 | 韌體 | ✓ 轉圈連續性（wire rev 2）、R38（553d73ba、78b99503）；燒錄 ⏸ P1.10 |
-| stamp day A | ✗ j5 在 12/13 `balance.contacts` 失敗：13 處全是網格相觸（d＝0）、無一在認證姿態，**非真干涉**，是模型假象（平板碰撞體缺 PAD、clamp 凸包 2.6× 胖）→ 07c20740 修；… j6 重跑（space 簽章不含代理，j5 的 space 輸出可經簽章相等證明重用，省約 150 分）；完成後一個雲端批次清掉所有 DEFERRED-ASSETS 測試與 simhash A/B |
+| stamp day A | ✗ j5 在 12/13 `balance.contacts` 失敗：13 處全是網格相觸（d＝0）、無一在認證姿態，**非真干涉**，是模型假象（平板碰撞體缺 PAD、clamp 凸包 2.6× 胖）→ 07c20740 修；… j6 重跑（簽章比對不等：差在 `collision.npz` 的 mesh_key＝輸出位元組 SHA-256，felix 與 box 的建置只差浮點末位就改了 key；未證相等 → j6 全跑，約 200 分）；完成後一個雲端批次清掉所有 DEFERRED-ASSETS 測試與 simhash A/B |
 | M3、Lane E/R/F、M5、M6 | 未開始（⇐ P0、P1.7、P1.10） |
 
 **偏離與根因**（只記改變計劃認知的；修法寫「徹底」那一層）
@@ -261,4 +261,4 @@
 | X10 | 閘的既有失敗被各 lane 各自判讀 | 失敗清單沒有單一出處，每個 lane 都要自己在 main 重跑比對 | 既有失敗（main 上同樣失敗）：`test_jitcache_guard`（已修：05ad2eea）、`test_lane_room` short_not_never、`test_where` probe、`test_lane_place` felix_run（讀到真機 lane 狀態，測試環境外洩，待修） |
 | X11 | stamp-day-a 等「使用者選修法」卡住關鍵路徑（assets） | 有客觀解的技術選擇（拆凸包／加硬接觸／縮拖曳集）被當成使用者取捨；brief 沒重申自主規則 | 已裁定：先量真網格距離，真干涉→動作空間排除並回報 master，胖凸包→拆，接觸太軟→依材料加硬；縮拖曳集＝掩蓋，否決。每次 check-in 加查「等使用者回答」的 session，客觀題當場由我裁 |
 | X12 | stamp-day-a 的探測在 oscar 跑（load 8） | agent 自設 `SP2_PLACE=local`／`SP2_HEAVY_HERE`（使用者專用的退出口）；起因是 `-m 4 4`＝16 GB 超過 felix 整條 lane | 已停並改送 felix（`-m 1.2 6`，以 j5 學到的 1.06 GB／行程定量）；工具本身從 oscar 已強制送 felix、不回落，問題在 agent 用了退出口：brief 明寫「不得用 SP2_PLACE=local／SP2_HEAVY_HERE，放不下就上雲」 |
-| X13 | assets 一次 200 分，79%（157 分）是 `space` 單核跑在 32 vCPU 的 box 上 | space 搜尋序列化；每次重建都整段重算，即使其簽章輸入未變 | 短期：簽章相等就重用上次的 space 輸出（X13 本身就是 pitfall 規則允許的省工捷徑，以簽章為證明）；**待做**（效能 lane）：space 搜尋改多行程平行（coal 不放 GIL → 行程池），目標 32 核 box 上 < 15 分 |
+| X13 | assets 一次 200 分，79%（157 分）是 `space` 單核跑在 32 vCPU 的 box 上 | space 搜尋序列化；每次重建都整段重算，即使其簽章輸入未變 | 短期：簽章相等就重用上次的 space 輸出（X13 本身就是 pitfall 規則允許的省工捷徑，以簽章為證明）；**待做**（效能 lane）：① space 搜尋改多行程平行（coal 不放 GIL → 行程池），目標 32 核 box 上 < 15 分；② `mesh_key` 改以建置**輸入**（STEP 的 sha＋建置程式版本）定址，不以輸出位元組：跨平台浮點末位差（CLAUDE.md 跨平台條）讓同幾何得到不同 key，簽章快取永遠無法命中 |
