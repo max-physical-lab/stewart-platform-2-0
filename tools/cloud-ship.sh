@@ -6,6 +6,7 @@
 # are tools/cloud-ship-legacy.sh, loaded only with SP2_SHIP_LEGACY=1 (an escape hatch for one release).
 . "$(dirname "${BASH_SOURCE[0]}")/cloud-s3.sh"
 . "$(dirname "${BASH_SOURCE[0]}")/cloud-pullwait.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/cloud-hwc.sh"
 [ "${SP2_SHIP_LEGACY:-0}" != 1 ] || . "$(dirname "${BASH_SOURCE[0]}")/cloud-ship-legacy.sh"
 # scp_: the same door as ssh_.
 scp_() { scp -q -i "$CLOUD_KEY_FILE" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR $(mux_opts) "$@"; }
@@ -18,9 +19,10 @@ scp_() { scp -q -i "$CLOUD_KEY_FILE" -o StrictHostKeyChecking=no -o UserKnownHos
 # The hash is the build products' content (0.6 s for 150 MB): a mtime key re-shipped all of it
 # (~5 min) for every worktree that copied the assets in with `cp -R`.
 cloud_ship() {
-  local ref=$1 id=$2 ah=none st=0 names base= prep_ref prep_patch= gh_url= snap=
+  local ref=$1 id=$2 ah=none st=0 names base= prep_ref prep_patch= gh_url= snap= hwc_pins
   tmpref=refs/sp2-cloud/$$
   git update-ref "$tmpref" "$ref" || return 1
+  hwc_pins=$(hwc_ref_revs "$ref")  # (the private hwc revs uv.lock pins: tools/cloud-hwc.sh sends those the box lacks)
   _ship_base "$ref"  # sets $base ($ref, or its parent, as GitHub has it), $gh_url and $tmp/patch (the rest as a diff)
   # $tmp/manifest: "<sha256>  <path>" a file; $ah is the hash of it (cloud-s3.sh), or none: a fresh worktree has no build products.
   # SP2_SHIP_AH (cloud-run --assets, a queued job's spec): the set the job was queued with, already in S3: this working tree's files
@@ -130,7 +132,7 @@ _cloud_ship_stage() {
       && { ls -dt shims.d/* | tail -n +4 | xargs rm -rf; true; }; }; } \
     && mkdir -p assets/none && mv -f stage.$id/plat.sh plat.sh && mkdir -p tools && cp plat.sh tools/plat.sh && for f in cloud-s3.sh cloud-publish.sh cloud-state.sh cloud-bill.sh cloud.env; do mv -f stage.$id/\$f tools/\$f; done && mv -f stage.$id/cloud-store.sh store.sh && mv -f stage.$id/cloud-job.sh job.sh && mv -f stage.$id/lane.sh lane.sh && { cmp -s stage.$id/cloud-idle.sh /usr/local/bin/sp2-idle.sh || { sudo -n install -m 755 stage.$id/cloud-idle.sh /usr/local/bin/sp2-idle.sh && sudo -n systemctl restart sp2-idle; } 2>/dev/null; true; } && rm -rf stage.$id && { [ -d sp2.git ] || git init -q --bare sp2.git; } \
     && { if git -C sp2.git cat-file -e ${base:-$ref}^{commit} 2>/dev/null; then echo HAVE-CODE; else echo NEED-CODE; git -C sp2.git for-each-ref --format='%(objectname)' refs/heads; fi; \
-         if [ -d assets/$ah ] || [ $ah = none ]; then echo HAVE-ASSETS; else echo NEED-ASSETS; fi; command -v aws >/dev/null 2>&1 || echo NO-AWS; }") || return 1
+         if [ -d assets/$ah ] || [ $ah = none ]; then echo HAVE-ASSETS; else echo NEED-ASSETS; fi; command -v aws >/dev/null 2>&1 || echo NO-AWS; $(hwc_probe $hwc_pins) }") || return 1
   case $reply in  # the box reads and writes the artifact bucket (build products, job logs and results, the deploy key): it needs the CLI
     *NO-AWS*) [ "${SP2_SHIP_LEGACY:-0}" = 1 ] || ssh_ "$box" 9>&- "sh -s" < "$here/cloud-box-aws.sh" >&2 || echo "$tool: could not install the aws CLI on the box" >&2 ;;
   esac
@@ -153,6 +155,7 @@ _cloud_ship_stage() {
           && git -C sp2.git update-ref -d refs/heads/in-$id; r=\$?; rm -f code-$id.bundle; exit \$r" < "$tmp/code.bundle" || return 1
       fi ;;
   esac
+  hwc_ship "$id" $(printf '%s\n' "$reply" | sed -n 's/^NEED-HWC-//p') || return 1
   if [ "$prep_ref" = "$base" ] && [ -s "$tmp/patch" ]; then  # the uncommitted changes: a patch of KB (a big one goes via S3)
     prep_patch=patch-$id.diff
     if [ "$(plat_size "$tmp/patch")" -le "${SP2_PATCH_MAX:-262144}" ]; then

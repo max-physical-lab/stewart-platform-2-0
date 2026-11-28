@@ -21,7 +21,7 @@ class Home:
         (self.home / ".local" / "bin").mkdir(parents=True)  # (the script puts ~/.local/bin ahead of /usr/local/bin: a real uv on the box must not win)
         (self.home / "job.sh").write_text(JOB.read_text())
         # lane.sh -m <GB> <p> <cmd…>: no slots here; what the box's lane is told is kept in lane.args
-        (self.home / "lane.sh").write_text('#!/bin/sh\necho "$SP2_LANE_MEMGB $SP2_LANE_PRIO $1 $2 $3" > "$HOME/lane.args"\nshift 3\n"$@"\n')
+        (self.home / "lane.sh").write_text('#!/bin/sh\necho "$SP2_LANE_MEMGB $SP2_LANE_PRIO $1 $2 $3" > "$HOME/lane.args"\necho "${SP2_NO_STAGES:-}" > "$HOME/lane.nostages"\nshift 3\n"$@"\n')
         for name, body in (("uv", "exit 0"), ("nproc", "echo 4")):
             (self.home / ".local" / "bin" / name).write_text(f"#!/bin/sh\n{body}\n")
             (self.home / ".local" / "bin" / name).chmod(0o755)
@@ -161,6 +161,7 @@ def test_a_job_with_no_estimate_is_charged_two_gb_and_the_normal_priority(tmp_pa
     h.job("submit", "j1", "1", "true")
     h.wait_exit()
     assert (h.home / "lane.args").read_text().split() == ["50", "1", "-m", "2", "1"]
+    assert (h.home / "lane.nostages").read_text().strip() == "1"  # (the box's ~/lane.sh has no tools/stages.py beside it: run bare)
 
 
 @pytest.mark.skipif(sys.platform != "linux", reason="the box measures /proc")

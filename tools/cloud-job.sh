@@ -14,6 +14,7 @@
 # calls, falling back to the S3 copies when the link is down. No ssh connection holds the job.
 # Modes:
 #   gitfetch <id> <sha> <url>  fetch commit <sha> from GitHub with the read-only deploy key (SSM /sp2/deploy-key)
+#   hwcget <id> <rev>        ~/hwc-<id>.bundle (hw-console at <rev>, tools/cloud-hwc.sh) into ~/hwc.git, the job's hwc source
 #   patchget <id> <s3 key>   a big patch from S3 to ~/patch-<id>.diff (a small one comes down the ssh as that file)
 #   prep <id> <ref> <hash> [patch file]  worktree of <ref> in jobs/<id> (the patch, a `git diff --binary`, applied: the caller's uncommitted changes), assets copied in, node_modules linked
 #   submit <id> <p> <cmd> [path …]  start the job (p processes in the lane); result paths: those paths of the checkout,
@@ -34,17 +35,22 @@ export PATH=$HOME/shims:$HOME/.local/bin:/usr/local/bin:$PATH
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1  # one BLAS summation order on every box (tests/conftest.py sets the same)
 export MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1 NUMBA_NUM_THREADS=1  # a worker is one thread: running more processes than cores (cloud-batch-cpu.sh) is extra processes, never threads x processes
 cd ~
-case $mode in prep|finish|gitfetch) exec 9>>~/git.lock; flock 9 ;; esac  # jobs share one bare repo: one at a time in it
+case $mode in prep|finish|gitfetch|hwcget) exec 9>>~/git.lock; flock 9 ;; esac  # jobs share one bare repo: one at a time in it
 
 newer() {  # NUL-separated paths of what the job wrote (not the venv, node_modules, caches), relative to jobs/<id>; $xprune: more to leave out
   find . \( -path ./.venv -o -path ./node_modules -o -path ./.git -o -name __pycache__ -o -name .pytest_cache -o -name .ruff_cache ${xprune:-} \) -prune \
     -o -type f -newer .sp2-mark ! -name .sp2-mark -print0
 }
-hwc_private() {  # hwc_private <checkout>: refuse a checkout that pins hwc (uv.lock), a private repo the box's deploy key (stewart only) cannot fetch
-  grep -q 'max-physical-lab/hw-console' "$1/uv.lock" 2>/dev/null || return 0
-  [ ! -e "$HOME/hwc-readable" ] || return 0  # touched on the box once its key reads hw-console (docs/compute.md): the ssh does not forward env
-  echo "cloud-job: hwc is private: add a read-only deploy key for max-physical-lab/hw-console to the lane box (user decision) before the first cloud batch (then touch ~/hwc-readable there)" >&2
-  return 78
+hwc_private() {  # hwc_private <checkout>: refuse a checkout whose uv.lock pins a rev of the private hwc (max-physical-lab/hw-console)
+  # that ~/hwc.git lacks: the box has no key for that repo, the caller ships each pinned rev as a bundle (tools/cloud-hwc.sh `hwc_ship`)
+  for r in $(grep -oE 'max-physical-lab/hw-console\?rev=[0-9a-f]{40}' "$1/uv.lock" 2>/dev/null | sed 's/.*rev=//' | sort -u); do
+    git -C "$HOME/hwc.git" cat-file -e "$r^{commit}" 2>/dev/null && continue
+    echo "cloud-job: hw-console $r (pinned by uv.lock) is not in ~/hwc.git: the caller ships it with the code (tools/cloud-hwc.sh); ship this job through tools/cloud-run.sh" >&2
+    return 78
+  done
+}
+hwc_env() {  # git (uv's git fetch) reads the hwc GitHub URL from ~/hwc.git; never a credential prompt
+  export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.file://$HOME/hwc.git.insteadOf" GIT_CONFIG_VALUE_0=https://github.com/max-physical-lab/hw-console GIT_TERMINAL_PROMPT=0
 }
 body() {  # uv sync, then the command in tools/lane.sh (p processes; the box's RAM sizes the lane)
   p=$1 cmd=$2
@@ -52,7 +58,8 @@ body() {  # uv sync, then the command in tools/lane.sh (p processes; the box's R
   cd "jobs/$id"
   mem=$(awk '/MemTotal/ {print int($2/1048576)}' /proc/meminfo)
   echo "box: $(nproc --all) vCPU, ${mem} GB, $(uname -m); job $id, $p processes, numba cache $(du -sh ~/.cache/sp2-numba 2>/dev/null | cut -f1)"
-  hwc_private . || return $?  # (the sync would hang on a git credential prompt)
+  hwc_private . || return $?
+  hwc_env  # (the command's own `uv run` syncs through it too)
   uv sync --frozen -q || return $?  # (the caller runs body inside `||`, where set -e is off)
   echo "@@SP2 setup=$(($(date +%s) - ts))"  # (tools/cloud_kpi.py: venv sync before the command)
   touch .sp2-mark; sleep 1  # what the job writes is newer than this (`back`)
@@ -61,13 +68,14 @@ body() {  # uv sync, then the command in tools/lane.sh (p processes; the box's R
   # the vCPUs (2 processes a vCPU: jobs hold their slots through serial phases, so 1× left the box at load 7 of 32), whichever is
   # more. EVERY job of the box goes through it, a batch job and a gate alike: nothing oversubscribes the RAM (at 40 batch slots on
   # 62 GB a gate's workers died of memory), and SP2_LANE_PRIO (0 gate … 3 filler) orders the jobs waiting for room.
-  # SP2_ON_BOX: a lane.sh called by the job does not forward again.
+  # SP2_ON_BOX: a lane.sh called by the job does not forward again. SP2_NO_STAGES: no tools/stages.py wrapper (~/lane.sh has no stages.py beside it,
+  # and this script already keeps the job's log, status and peak; its same-command refusal would refuse a batch's sibling jobs).
   # An opportunistic job (SP2_OPP: the batch started it on the box's measured idle room, tools/cloud-batch-opp.sh) is not charged to the RAM the guaranteed jobs hold:
   # a lane of its own (a slot a process, SP2_OPP_SLOTS = 128 for all of them), so it neither waits behind a job's charged peak nor makes a guaranteed one wait.
   lane_unset=
   if [ -n "${SP2_OPP:-}" ]; then lane_unset="-u SP2_LANE_MEMGB" lane_mem="SP2_LANE_SLOTS=${SP2_OPP_SLOTS:-128} SP2_LANE_DIR=$HOME/lane-opp"
   else lane_mem="SP2_LANE_MEMGB=${SP2_LANE_MEMGB:-$(awk '/MemTotal/ { printf "%d", $2 / 1048576 * 0.9 }' /proc/meminfo 2>/dev/null)}"; fi
-  env $lane_unset SP2_ON_BOX=1 SP2_LANE_CPU=1 $lane_mem \
+  env $lane_unset SP2_ON_BOX=1 SP2_NO_STAGES=1 SP2_LANE_CPU=1 $lane_mem \
     SP2_LANE_PRIO="${SP2_LANE_PRIO:-1}" sh ~/lane.sh -m "${SP2_JOB_GB:-2}" "$p" sh -c "$cmd"  # lockf, sysctl: ~/shims
 }
 peakwatch() {  # (run in the background: exec makes $! the python itself) every 2 s the resident memory of the processes whose cwd is in this job's checkout (what tools/clouddash/sampler.py
@@ -167,6 +175,12 @@ gitfetch)  # the commit from GitHub, not from the caller's uplink; 1: not possib
   git -C sp2.git update-ref -d "refs/heads/in-$id"
   git -C sp2.git cat-file -e "$sha^{commit}"
   ;;
+hwcget)  # one hw-console rev from the caller's bundle; HEAD names it (uv fetches HEAD and refs/heads/*)
+  rev=$1 b=$HOME/hwc-$id.bundle
+  [ -d hwc.git ] || git init -q --bare hwc.git
+  r=0; git -C hwc.git fetch -q "$b" "refs/heads/pin-$rev:refs/heads/pin-$rev" && git -C hwc.git cat-file -e "$rev^{commit}" \
+    && git -C hwc.git symbolic-ref HEAD "refs/heads/pin-$rev" || r=$?
+  rm -f "$b"; exit $r ;;
 patchget)  # a big patch comes from S3, not down the ssh pipe
   aws s3 cp --only-show-errors "s3://${SP2_BUCKET:?}/$1" "$HOME/patch-$id.diff" ;;
 prep)
