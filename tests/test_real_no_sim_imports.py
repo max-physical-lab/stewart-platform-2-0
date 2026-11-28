@@ -8,7 +8,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MODULES = ("host.realrun", "host.realmachine", "host.host", "host.deployinfo", "host.paths", "host.calstore", "host.calhist", "host.calib", "host.rezero", "host.realrecord",
-           "host.crankrig.engine", "host.crankrig.loop", "host.crankrig.verbs", "host.calverbs", "host.realmove", "host.realscripts", "host.realdrive", "host.realstops", "host.realcmd", "host.realsession")
+           "host.crankrig.engine", "host.crankrig.loop", "host.crankrig.verbs", "host.calverbs", "host.realmove", "host.realscripts", "host.realdrive", "host.realstops", "host.realcmd", "host.realsession",
+           "host.reallive", "host.realframe", "host.realrig")  # host.hostframe is not here: plan -> dynamics (closure; the stamp-day item SD1)
 
 
 def test_the_real_machines_modules_import_without_mujoco_or_coal():

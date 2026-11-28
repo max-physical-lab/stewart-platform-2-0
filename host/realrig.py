@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from hwc.serve.gate import Gate
 
-from . import hostframe, machsel, owner, paths, verbs
+from . import machsel, owner, paths, verbs
 from .realsession import Session, rig_of
 
 
@@ -35,6 +35,7 @@ def build(spec: machsel.MachineSpec, scale: float, log_path, emit, lease):
     frames and Balance need, the drive's ratio; Session.open returns once the G474 is ready (its reads valid, its clock fitted: not
     ready within its ready_timeout: refused). Slow (seconds): hwc.serve runs it in an executor."""
     from balance.params import drive  # noqa: PLC0415
+    from . import hostframe  # noqa: PLC0415 (the platform's IK kernels: loaded here, and only by the platform rig's process)
     from balance.servo import load  # noqa: PLC0415
 
     from .reallive import RealLive  # noqa: PLC0415 (reallive imports this module: the class is looked up when built)

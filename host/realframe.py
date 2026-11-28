@@ -13,13 +13,13 @@ import numpy as np
 from hwc import wire
 
 from balance.control import ControlSpec
-from balance.scenarios import SETTLE_MM
+from balance.settle import SETTLE_MM
 
-from . import agentarm, hostframe, leasing, modegate, modereg, robotjson
+from . import agentarm, leasing, modegate, modereg, robotjson
 from .host import Hold
 from .realmove import Go
 from .realscripts import Run
-from .report import BUILD
+from .buildid import BUILD
 
 FRAME_HZ = 30  # frames a second (the simulated session's are 60: the real host's tick must not wait on the GIL for them)
 
@@ -35,6 +35,8 @@ def mode_of(s) -> str:
 
 def hello(live) -> dict:
     """hwc/1's required keys and this machine's own (host/report.py hello's, less `sim`, `ret`, `rally`)."""
+    from . import hostframe  # noqa: PLC0415 (the platform's frame math: loaded where it is used, see realrig.build)
+
     plant, safety = live.session.ready()
     spec = ControlSpec()
     try:
@@ -53,6 +55,8 @@ def hello(live) -> dict:
 
 def frame(live) -> dict:
     """The frame now. The host's state is read under the tick's lock (a copy); the joints are solved after it, off the tick."""
+    from . import hostframe  # noqa: PLC0415 (see hello)
+
     s = live.session
     plant = s.ready()[0]
     h, run = s.host, s.runner
