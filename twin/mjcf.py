@@ -128,7 +128,11 @@ def plate_collider(parts, catalog: dict, rig: dict) -> dict:
     r = (hi - lo)[:2] / 2
     if abs(r[0] - r[1]) > 0.5:
         raise ValueError(f"moving plate is not a disk: bbox half-extents {r}")
-    return {"pos": (lo + hi) / 2 - rig["platform"]["center"], "size": [r.mean(), (hi - lo)[2] / 2]}
+    # grown by the proxies' PAD (twin/proxies.py: every proxy lies outside its part by it) on the rim and the underside
+    # only: the top face is the ball's contact and stays the real one (balance/ballworld.py)
+    pad = proxies.PAD
+    lo = lo - np.array([0.0, 0.0, pad])
+    return {"pos": (lo + hi) / 2 - rig["platform"]["center"], "size": [r.mean() + pad, (hi - lo)[2] / 2]}
 
 
 def _el(parent, tag: str, **attrs) -> ET.Element:

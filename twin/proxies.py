@@ -91,10 +91,10 @@ RULES = {
     "motor_block": Rule(["drive/motor_block"], "hull", "A"),
     "crank_hub": Rule(["crank/hub"], "hull"),  # meets a rod's end plate at the machine's roll −36° extreme
     "gear_output": Rule(["drive/gearbox/output"], "hull"),  # meets the next leg's rod end plates past a power cut
-    # hull 2.63× the part, kept (the build refuses past 2×): over zero, home and the 37 certified poses ≥ 7.3 mm
-    # from every proxy it collides with (the motor block; clamp_b: 12.9 mm), nothing passes near
-    "crank_yoke_a": Rule(["crank_yoke/clamp_a"], "hull", fat_ok="2.63x the part; >= 7.3 mm from every proxy at the certified poses"),
-    "crank_yoke_b": Rule(["crank_yoke/clamp_b"], "hull", fat_ok="2.63x the part; >= 12.9 mm from every proxy at the certified poses"),
+    # one hull 2.63× the part (fat_ok on the certified poses only): the stamp-day drags pressed each into the
+    # neighbouring clamp_b 2.4–2.8 mm with the meshes touching (d 0). 3 slabs along the long axis, as end_plate_a
+    "crank_yoke_a": Rule(["crank_yoke/clamp_a"], "hull", split=3),
+    "crank_yoke_b": Rule(["crank_yoke/clamp_b"], "hull", split=3),
     # a hull, not the least capsule on Rr it was: its caps stood 2.6 mm past the tube's flat ends (the
     # survey declared 346 pairs with it, 326 without, on the one-hull block; 426 on the cut one)
     "rod": Rule(["rod/rod"], "hull"),
