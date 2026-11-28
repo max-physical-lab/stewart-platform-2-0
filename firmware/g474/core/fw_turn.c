@@ -20,6 +20,7 @@
 void fw_q_giveup(fw_t *f, int i, double t) {
     fw_leg *l = &f->leg[i];
     l->t_giveup = t;
+    l->gave_up = true;
     if (l->misses == 0 && isnan(l->q_pre) && (f->qok_mask >> i & 1)) l->q_pre = l->q;
 }
 
@@ -45,6 +46,30 @@ void fw_q_forget(fw_t *f, unsigned mask) {
         }
         l->q_pre = NAN;
     }
+}
+
+/* A drive that restarted (its supply cut, bench 2026-11-28) reads 0x31 from 0 where its shaft stands: the crank's q jumps by the shaft's
+ * move since its last 0x92. The crank cannot move faster than FW_SLEW (the host's certified ceiling), so a read that jumped more than that
+ * over the time since the last good read is a restart. In OFF (the platform at rest: FW_REST) the first read after a give-up is also held
+ * to the rest drift. Only OFF is judged: while ON the 0x3A poll (fw_got_en) already faults a restarted drive, and FAULT / STOPPED hold or
+ * brake the drives. Returns true: the angle is forgotten and a fault said. Detection is limited to jumps above the bound: a restart with
+ * the shaft exactly at its last 0x92 pose is not seen here. */
+bool fw_restart_seen(fw_t *f, int i, double q, double t) {
+    fw_leg *l = &f->leg[i];
+    bool gave = l->gave_up;
+    l->gave_up = false;
+    if (f->state != FW_OFF || !(f->qok_mask >> i & 1) || !isfinite(l->q) || !isfinite(q)) return false; /* driven (ON: the 0x3A poll; FAULT, STOPPED: held or braked) is not at rest: not judged here */
+    double el = t - l->t_read;
+    el = el < 0.0 ? 0.0 : el;
+    double d = fabs(q - l->q);
+    bool jump = d > FW_SLEW * (el > FW_TICK ? el : FW_TICK) + FW_JUMP_TOL;
+    bool drift = gave && d > FW_REST * el + FW_JUMP_TOL;
+    if (!jump && !drift) return false;
+    char m[144];
+    fw_q_forget(f, 1u << i);
+    snprintf(m, sizeof m, "leg %d: its drive restarted (a %.2f deg jump in %.0f ms: a supply cut): crank angle lost (qok 0)", i, d * (180.0 / M_PI), el * 1e3);
+    fw_fail(f, m, false, false);
+    return true;
 }
 
 /* the origin of leg i (fw_boot.c): `res` its residue (crank rad, [0, one turn)); *q the crank angle. With a reference, the whole turn nearest

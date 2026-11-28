@@ -109,6 +109,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_FOLLOW_MOVE 0.25 /* crank deg: the read moved less than this = not moving */
 #define FW_FOLLOW_SPAN 2.0 /* crank deg of F5 travel in the window that a drive must answer with a move */
 #define FW_READ_FRESH 0.1 /* s: a position read older than this is not where the leg is (cfg.hardened: nothing is zeroed, resumed or judged at rest on it) */
+#define FW_JUMP_TOL 0.0087 /* crank rad (0.5 deg): a read's jump is no restart while within the physical bound plus this. A guess pending the bench's measured read noise (before P1.10) */
 #define FW_RELEASE_CONFIRM 10.0 /* s a refused Release (a leg with no crank angle) stays open for its confirmation */
 /* host/fwboot.py, in the drive's own register units (servo42d-model §6: 0x9D errors 36000 = 360 deg,
  * time 20.2 ms a unit; 129 deg = 12900, 0.202 s = 10; 0x98 in ms, the drive stops 302.6 ms after) */

@@ -53,6 +53,7 @@ typedef struct {
     double q_ref;      /* the crank angle the leg had when its drive went silent (fw_q_forget): the next origin picks its whole turn nearest to it; NaN: none, the CONFIG's window */
     double q_pre, t_giveup; /* its q at the first give-up of a run of misses (NaN: none; fw_turn.c), and the last give-up's time */
     bool amb;          /* its last origin was refused as ambiguous (fw_turn_pick): a CONFIG's q_ref replaces its own */
+    bool gave_up;      /* a request to it was given up on and no good read has come since (fw_turn.c restart check) */
     double reply_due;  /* until when the reply to a control frame (F3 F7 0x92 0x3D) may still be on its way; -inf none (hardened: fw_reply_hazard) */
     uint8_t reply_code; /* the code of that frame */
     double cmd;        /* the last crank angle a TARGET was admitted at (the slew limiter's base) */
@@ -194,6 +195,7 @@ void fw_boot_restart(fw_t *f, int leg);            /* POWER reboot of one leg: i
 void fw_q_forget(fw_t *f, unsigned mask);          /* the drives of `mask` were silent (may have restarted): their angles are taken away (qok 0), the q before the silence kept as the next origin's reference (fw_turn.c) */
 void fw_q_giveup(fw_t *f, int leg, double t);      /* a request to `leg` was given up on (before misses counts it): fw_turn.c */
 void fw_q_settle(fw_t *f, double t);               /* lets go of the q_pre of legs well again (fw_turn.c) */
+bool fw_restart_seen(fw_t *f, int leg, double q, double t); /* a position read q of `leg` at t says its drive restarted (fw_turn.c): the angle is forgotten, a fault said */
 bool fw_turn_pick(fw_t *f, int leg, double res, double *q); /* the origin's whole turn: continuity with q_ref, else the window; false: ambiguous, refused (fw_turn.c) */
 uint32_t fw_picked_crc(const fw_t *f);             /* the CONFIG CRC with each leg's picked turns in place of `turns` (fw_config.c) */
 void fw_boot_done(fw_t *f, int leg, int kind, const fw_reply *r, double tr);

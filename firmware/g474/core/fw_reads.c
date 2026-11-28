@@ -124,6 +124,7 @@ void fw_got_pos(fw_t *f, int i, double r, double t) {
     fw_leg *l = &f->leg[i];
     follow_check(f, i, r, t);
     double q = (f->cfg.sign[i] * r) / f->cfg.ratio + l->c;
+    if (fw_restart_seen(f, i, q, t)) return; /* the drive restarted: this read is not the crank's (fw_turn.c) */
     bool ok = l->st_ok;
     l->st_ok = f->state == FW_ON;
     if (ok && l->st_ok && t - l->t_read > FW_STALL_READ) {

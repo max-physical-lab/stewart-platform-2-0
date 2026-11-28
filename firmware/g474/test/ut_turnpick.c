@@ -117,8 +117,9 @@ static void only_the_silent_legs_lose_their_angle_and_the_reboot_keeps_the_turn(
     CHECK(w.f.leg[3].diag == 2 && fabs(w.f.leg[3].dg_q - 2.4) < 0.01);
 }
 
-/* F3: a reply between two give-ups may already be the restarted 0x31 (here 8 deg off): the q kept is the one before the first give-up */
-static void a_reply_between_give_ups_does_not_replace_the_kept_angle(void) {
+/* F3 + the restart check (OFF): the drive restarts during a short blip. Its 0x31 starts at 0 where the shaft stands (8 deg above the landing,
+ * read before the blip): the first reply reads the zero pose, 8 deg below q_pre. The angle is forgotten at that reply, q_pre is the reference */
+static void a_short_blip_that_restarts_the_drive_loses_the_angle_and_keeps_the_pre_blip_reference(void) {
     boot(LANDING, 0, NULL);
     place(2, LANDING[2] + 8.0);
     run_to(w.now + 0.3);
@@ -127,16 +128,52 @@ static void a_reply_between_give_ups_does_not_replace_the_kept_angle(void) {
     CHECK(fabs(w.f.leg[2].q_pre * (180.0 / M_PI) - (LANDING[2] + 8.0)) < 0.01);
     restart(2);
     mute(1u << 2, false);
-    for (double end = w.now + 0.5; w.now < end && w.f.leg[2].misses; run_to(w.now + 1e-3)) {}
-    run_to(w.now + 0.02);
-    CHECK(w.f.leg[2].misses == 0 && fabs(q_deg(2) - LANDING[2]) < 0.01 && w.f.qok_mask == 63); /* answered: q jumped back 8 deg */
-    mute(1u << 2, true);
-    run_to(w.now + 1.0);
-    CHECK(w.f.state == FW_FAULT && !(w.f.qok_mask >> 2 & 1) && fabs(w.f.leg[2].q_ref * (180.0 / M_PI) - (LANDING[2] + 8.0)) < 0.01);
-    mute(1u << 2, false);
+    run_to(w.now + 0.05);
+    CHECK(!(w.f.qok_mask >> 2 & 1) && w.f.state == FW_FAULT && strstr(w.f.fault, "leg 2: its drive restarted") != NULL);
+    CHECK(fabs(w.f.leg[2].q_ref * (180.0 / M_PI) - (LANDING[2] + 8.0)) < 0.01);
     release_twice();
     reboot(2);
-    CHECK((w.f.qok_mask >> 2 & 1) && fabs(q_deg(2) - (LANDING[2] + 8.0)) < 0.01); /* with the jumped q as reference: 0.36 turn, ambiguous */
+    CHECK((w.f.qok_mask >> 2 & 1) && fabs(q_deg(2) - (LANDING[2] + 8.0)) < 0.01); /* back where it was before the blip, not the window's */
+}
+
+/* the physical ceiling, with no give-up at all: 20 deg in one 10 ms read is faster than FW_SLEW allows (a restart), 5 deg is motion */
+static void a_jump_past_the_ceiling_is_a_restart_and_one_within_it_is_motion(void) {
+    boot(LANDING, 0, NULL);
+    place(2, LANDING[2] + 5.0);
+    run_to(w.now + 0.05);
+    CHECK(w.f.state == FW_OFF && w.f.qok_mask == 63 && fabs(q_deg(2) - (LANDING[2] + 5.0)) < 0.01);
+    place(4, LANDING[4] + 20.0);
+    run_to(w.now + 0.05);
+    CHECK(w.f.state == FW_FAULT && !(w.f.qok_mask >> 4 & 1) && strstr(w.f.fault, "leg 4: its drive restarted") != NULL);
+}
+
+/* The bounds of fw_restart_seen, exact: a read of leg 2 at `d` rad off its last good q, `el` s after it, on a booted (OFF) machine. Each call
+ * restores the leg first (a restart forgets it and faults). The jump bound: FW_SLEW x max(el, FW_TICK) + FW_JUMP_TOL; the drift bound (OFF, after
+ * a give-up): FW_REST x el + FW_JUMP_TOL. */
+static bool restart_seen_at(double d, double el, bool gave, int state) {
+    fw_leg *l = &w.f.leg[2];
+    double q0 = LANDING[2] * (M_PI / 180.0);
+    w.f.state = state;
+    w.f.qok_mask |= 1u << 2;
+    w.f.has_fault = false;
+    l->q = q0;
+    l->q_pre = q0;
+    l->t_read = w.now - el;
+    l->gave_up = gave;
+    return fw_restart_seen(&w.f, 2, q0 + d, w.now);
+}
+
+static void the_restart_bounds_are_exact(void) {
+    boot(LANDING, 0, NULL);
+    const double tol = FW_JUMP_TOL, rest = FW_REST, ceil = FW_SLEW;
+    CHECK(!restart_seen_at(rest * 0.5 + tol - 1e-4, 0.5, true, FW_OFF));  /* drift: just under the bound, after a give-up: kept */
+    CHECK(restart_seen_at(rest * 0.5 + tol + 1e-4, 0.5, true, FW_OFF));   /* just over: a restart */
+    CHECK(!restart_seen_at(rest * 0.5 + tol + 1e-4, 0.5, false, FW_OFF)); /* the same drift with no give-up behind it: motion, not judged here */
+    CHECK(!restart_seen_at(ceil * 0.01 + tol - 1e-4, 0.01, false, FW_OFF)); /* jump: just under FW_SLEW over 10 ms, kept */
+    CHECK(restart_seen_at(ceil * 0.01 + tol + 1e-4, 0.01, false, FW_OFF));  /* just over: a restart */
+    CHECK(!restart_seen_at(ceil * FW_TICK + tol - 1e-4, 0.0, false, FW_OFF)); /* a read at the same instant: the 800 Hz tick is the least time */
+    CHECK(restart_seen_at(ceil * FW_TICK + tol + 1e-4, 0.0, false, FW_OFF));
+    CHECK(!restart_seen_at(0.5, 0.01, true, FW_ON)); /* ON: the 0x3A poll's, not this check's */
 }
 
 /* the snapshot is let go once the leg is well again: a later fault keeps its q of then, not of a past give-up */
@@ -235,7 +272,9 @@ static void the_quarter_turn_band(double frac) {
 
 void ut_turnpick(void) {
     only_the_silent_legs_lose_their_angle_and_the_reboot_keeps_the_turn();
-    a_reply_between_give_ups_does_not_replace_the_kept_angle();
+    a_short_blip_that_restarts_the_drive_loses_the_angle_and_keeps_the_pre_blip_reference();
+    a_jump_past_the_ceiling_is_a_restart_and_one_within_it_is_motion();
+    the_restart_bounds_are_exact();
     a_leg_well_again_lets_its_kept_angle_go();
     a_leg_missing_when_another_faults_loses_its_angle_too();
     two_no_reply_faults_in_a_row();

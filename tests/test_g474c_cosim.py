@@ -60,6 +60,11 @@ def run(events, seconds, seed=3, every=25, c_world=None, wire=False, pattern=Non
                 amp = arg[0]
             elif kind == "silent":
                 silent = bool(arg[0])
+            elif kind == "restart":  # a drive's supply cut: its 0x31 starts at 0 where its shaft stands (balance/drive.py read_pos)
+                for w in worlds:
+                    dv = w.p.drives[arg[0]]
+                    dv.zero_at = dv.theta
+                diverged = True  # the C core judges the restart (qok, fw_turn.c); the Python spec has no qok: compared no more (SD9)
             else:
                 for w in worlds:
                     p: Any = w.p  # (a CrudePlant here: lo / hi are its stops)
@@ -69,6 +74,8 @@ def run(events, seconds, seed=3, every=25, c_world=None, wire=False, pattern=Non
                             p.lo[arg[0]], p.hi[arg[0]] = -np.inf, np.inf
                     elif kind == "mute":
                         w.p.drives[arg[0]].mute = True
+                    elif kind == "unmute":
+                        w.p.drives[arg[0]].mute = False
                     elif kind == "disable":  # a drive that lost its enable behind the firmware's back
                         w.p.drives[arg[0]].enabled = False
         if stream and not silent:
@@ -146,6 +153,16 @@ def test_a_silent_host_and_a_mute_drive_fault_the_same_way():
     _, seen = run(MUTE_RELEASE, 2.0, split=split)
     assert any("no reply" in f for f in seen)
     assert_mute_release_split(split)
+
+
+def test_a_short_blip_that_restarts_a_drive_while_off_is_a_fault_in_c_only():
+    """SD9 (docs/unify-plan/13-addenda-new-steps.md): after the platform moved and was released, a drive's supply is cut for 0.25 s (one give-up,
+    not three) and it comes back with its 0x31 at 0. The C core sees the jump of q on the first reply after the give-ups (fw_turn.c) and faults,
+    forgetting that leg's angle; the Python spec has no qok, sees nothing, and stays off. Each side answers as its own model says."""
+    (py, cw), _ = run([(0.2, "power", "enable"), (0.45, "stream", 1), (1.2, "stream", 0), (1.3, "power", "release"),
+                       (2.5, "mute", 2), (2.55, "restart", 2), (2.75, "unmute", 2)], 3.2)
+    assert cw.snap()["state"] == "fault" and "leg 2: its drive restarted" in cw.snap()["fault"]
+    assert py.snap()["state"] == "off" and py.snap()["fault"] == ""
 
 
 def test_commands_out_of_turn_are_refused_in_the_same_words():
