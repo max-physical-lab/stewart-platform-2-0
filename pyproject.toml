@@ -93,7 +93,7 @@ extraPaths = [".venv/lib/python3.13/site-packages/cmeel.prefix/lib/python3.13/si
 [tool.vulture]
 # `uv run vulture`: dead code at >= 80 % confidence. Names it cannot know are used: numba intrinsics' typingctx, the
 # mtime/size arguments that key an lru_cache, __exit__'s *exc, a pytest fixture requested by name.
-paths = ["balance", "bench", "catching", "design", "host", "ident", "mech", "motion", "returning", "rl", "source", "space", "tools", "twin", "tests"]
+paths = ["balance", "bench", "catching", "design", "host", "ident", "mech", "returning", "rl", "source", "space", "tools", "twin", "tests"]
 min_confidence = 80
 ignore_names = ["typingctx", "mtime", "mtime_ns", "exc", "no_figure", "size", "cls"]
 
