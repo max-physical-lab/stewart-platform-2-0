@@ -74,14 +74,12 @@ def test_the_zero_commands_carry_legsd_sign():
     assert cmds[0] == "lg zero 0 15.000" and cmds[1] == "lg zero 1 17.000"  # even legs: theta = 16 − q; odd: 16 + q
 
 
-def test_camd_logs_rows_with_the_legs_and_never_overwrites(tmp_path, monkeypatch):
+def test_camd_logs_rows_and_never_overwrites(tmp_path, monkeypatch):
+    """camd reads no legs' status (04 P1.8: the legs daemon is retired); its rows carry the grab's wall time, and ident/boardcal.retime
+    gives each the legs' angles from the host's run ticks."""
     from vision import camd
 
-    status = tmp_path / "status.txt"
-    status.write_text("state=off\ntheta=90 16 16 16 16 16.5\n")
     monkeypatch.setattr(camd, "OUT", tmp_path / "board")
-    assert camd.legs_status(status) == {"theta": [90.0, 16, 16, 16, 16, 16.5], "state": "off"}
-    assert camd.legs_status(tmp_path / "none.txt") == {}
 
     class Src:
         info = {"size": [1280, 960], "fourcc": "MJPG", "fps": 120.0}
@@ -92,10 +90,10 @@ def test_camd_logs_rows_with_the_legs_and_never_overwrites(tmp_path, monkeypatch
     d = camd.Camd(Src(), Target())  # type: ignore[arg-type]
     assert d.record("a b", "plate", 1)["ok"] is False and d.record("x", "video", 1)["ok"] is False
     assert d.record("r1", "plate", 60)["ok"] and d.record("r2", "plate", 60)["ok"] is False  # one at a time
-    d._log(np.zeros((960, 1280), np.uint8), 1.0, camd.legs_status(status), np.array([3, 4]), np.array([[1.0, 2.0], [3.0, 4.0]]))
+    d._log(np.zeros((960, 1280), np.uint8), 1.0, np.array([3, 4]), np.array([[1.0, 2.0], [3.0, 4.0]]))
     assert d.stop()["ok"]
     row = json.loads((tmp_path / "board/r1/rows.jsonl").read_text())
-    assert row["theta"][0] == 90.0 and row["ids"] == [3, 4] and row["img"] == "000000.png"
+    assert "theta" not in row and row["ids"] == [3, 4] and row["img"] == "000000.png" and "wall" in row
     assert d.record("r1", "plate", 60)["ok"] is False  # recordings are never overwritten
 
 
