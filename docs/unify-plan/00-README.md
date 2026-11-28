@@ -255,4 +255,4 @@
 | X4 | DV5 `not_at_pose0` 刪除 | 計劃引用 2026-11-27「release 爆裂」紀錄未核實；實為誤解（使用者、master 實測 θ80 hold） | 安全規則只引用量到的證據；同一事件裡真的 Enable 跳變（每腿 9°）守衛保留；`RELEASE_TILT` 5° 保留（master：2.0 尚無傾斜姿態 release 的量測） |
 | X5 | 板子校正（skipwatch、per-leg 桿長）在 P3 之前由 master 在真機完成 | 實機齒輪跳齒的需求早於 P3 | 2026-11-29 修正成為 P3.5 驗收夾具（06）；Lane E 正式化時不重造模型 |
 | X6 | R38（短暫供電中斷重啟驅動器而無 fault）是計劃外新風險 | bench 實測才看得到 | 韌體跳變偵測（R38）＋ SD9 的 Python 鏡像；P1.10 前 bench 量 TOL／MARGIN |
-| X7 | P0.4 閘卡 30 分 | `test_real_signals` 的等待吞掉所有例外、重連 600 次；assets 過期時每次重建 emulator 都死（`check_fresh`），單測試掛 ~25 分×2 | 653176e6：只等「尚未 listen」，其他回覆立即帶伺服器訊息失敗；通則：測試的等待迴圈不得 `except Exception: pass` |
+| X7 | P0.4 閘卡 30 分 | `test_real_signals` 的等待吞掉所有例外、重連 600 次；assets 過期時每次重建 emulator 都死（`check_fresh`），單測試掛 ~25 分×2 | 653176e6：只等「尚未 listen」，其他回覆立即帶伺服器訊息失敗；通則：測試的等待迴圈不得 `except Exception: pass`；**根治** facf61d9：每個測試硬上限（pytest-timeout 600 s、slow 3600 s、node 120 s），任何掛住都在上限內帶 stack 失敗；協調端另有 stall 警報（felix lane job > 40 分、P0 工作流 > 45 分無進展、j5 > 60 分無新階段） |
