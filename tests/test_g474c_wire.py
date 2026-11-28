@@ -175,12 +175,26 @@ def test_each_golden_frame_is_what_c_encodes_or_decodes(case):
             assert A.crc32(struct.pack("<6B6b6h6H", *f["addr"], *f["sign"], *f["turns"], *f["current"])) == f["crc32"]
 
 
-def test_health_carries_each_buss_tec_and_rec_and_the_old_layout_is_refused():
-    m = wire.HealthMsg(9, 1, 2, 3, 4, 5, (37, 200), (5, 127), tuple(range(6)), tuple(range(6, 12)), tuple(range(12, 18)), tuple(range(18, 24)),
-                       tuple(range(24, 30)))
+def _health(**kw):
+    return wire.HealthMsg(9, 1, 2, 3, 4, 5, (37, 200), (5, 127), tuple(range(6)), tuple(range(6, 12)), tuple(range(12, 18)), tuple(range(18, 24)),
+                          tuple(range(24, 30)), **kw)
+
+
+def test_health_carries_each_buss_tec_and_rec_the_reset_cause_and_the_uptime():
+    m = _health(reset=3, up_ms=123456)
     back = wire.decode(wire.encode(m)[:-1])  # (decode takes one frame's body, the bytes before its 0x00)
     assert isinstance(back, wire.HealthMsg) and back.tec == (37, 200) and back.rec == (5, 127) and back.slips == m.slips
-    assert back.giveups == (24, 25, 26, 27, 28, 29)
-    old = struct.pack("<H5I24I4B", 9, 1, 2, 3, 4, 5, *range(24), 37, 200, 5, 127)  # the frame before the giveups: a different length
-    with pytest.raises(wire.WireError):
-        wire._decode(wire.T_HEALTH, old)
+    assert back.giveups == (24, 25, 26, 27, 28, 29) and back.reset == 3 and wire.RESETS[back.reset] == "watchdog" and back.up_ms == 123456
+
+
+def test_health_of_the_layout_before_the_reset_cause_still_reads_with_no_cause_and_other_lengths_are_refused():
+    back = wire.decode(wire.encode(_health())[:-1])  # no reset / up_ms: the layout the board ran before 2026-11-28
+    assert isinstance(back, wire.HealthMsg) and back.reset is None and back.up_ms is None and back.giveups == (24, 25, 26, 27, 28, 29)
+    older = struct.pack("<H5I24I4B", 9, 1, 2, 3, 4, 5, *range(24), 37, 200, 5, 127)  # before the giveups
+    for bad in (older, wire.encode(_health(reset=0, up_ms=1))[1:-1] + b"\x00", struct.pack("<H5I30I4BB", 9, 1, 2, 3, 4, 5, *range(30), 1, 2, 3, 4, 0)):
+        with pytest.raises(wire.WireError):
+            wire._decode(wire.T_HEALTH, bad)
+    with pytest.raises(wire.WireError, match="out of range"):
+        wire._decode(wire.T_HEALTH, struct.pack("<H5I30I4BBI", 9, 1, 2, 3, 4, 5, *range(30), 1, 2, 3, 4, len(wire.RESETS), 0))
+
+

@@ -161,6 +161,8 @@ size_t fw_wire_health(uint8_t *out, uint16_t seq, const fw_health_t *h) {
     for (int i = 0; i < FW_N; i++) p = u32(p, h->giveups[i]);
     for (int b = 0; b < FW_BUSES; b++) p = u8(p, h->tec[b]);
     for (int b = 0; b < FW_BUSES; b++) p = u8(p, h->rec[b]);
+    p = u8(p, h->reset);
+    p = u32(p, h->up_ms);
     return frame(body, (size_t)(p - body), out);
 }
 

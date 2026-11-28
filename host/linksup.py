@@ -65,6 +65,7 @@ class Supervisor(LinkCore):
             self.sent_times.clear()
             self.tgt_last, self.tgt_changed = -1, self.clock.now()
         self.log.add("connect")
+        self.watch.connected()
         try:
             self._handshake()
         except (LinkClosed, LinkError) as e:
@@ -192,6 +193,7 @@ class Supervisor(LinkCore):
                 stop_err = e
         try:
             self.log.add("lost", why=why, was=was)
+            self.watch.snapshot("lost", why=why, was=was)
             if due:  # (a failed stop: the G474's own 250 ms holds it)
                 self.log.add("stop" if stop_err is None else "stop_failed", why="link lost" if stop_err is None else str(stop_err))
         finally:  # (whatever the log does, the pipe is let go: an exclusive serial fd that leaks fails every reconnect)

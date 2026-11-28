@@ -50,6 +50,8 @@ typedef struct {
     uint32_t f5_deferred, f5_clipped, stray, bad_crc, tx_refused;
     uint32_t asks[FW_N], misses[FW_N], skips[FW_N], slips[FW_N], giveups[FW_N];
     uint8_t tec[FW_BUSES], rec[FW_BUSES];  /* each bus' FDCAN error counters now (TEC 0-255, REC 0-127): the port reads them */
+    uint8_t reset;                         /* why the chip came up (fw_reset: power, pin, software, watchdog, low-power), latched at boot: a host that connects late still reads it */
+    uint32_t up_ms;                        /* ms since boot (wraps at 49 d): a value lower than the last HEALTH's is a reboot the link never saw */
 } fw_health_t;
 
 size_t fw_wire_health(uint8_t *out, uint16_t seq, const fw_health_t *h);

@@ -19,6 +19,8 @@ void fw_app_init(fw_app *a, const fw_cfg_t *cfg, const fw_app_port *io, fw_reset
     memset(a, 0, sizeof *a);
     a->io = *io;
     a->fw_id = cfg->fw_id;
+    a->reset = (uint8_t)reset;
+    a->t_boot = now;
     fw_port p = {a, tx_cb, report_cb, log_cb};
     fw_init(&a->core, cfg, &p, now);
     fw_deframer_init(&a->de);
@@ -48,6 +50,8 @@ void fw_app_report(fw_app *a) {
             h.skips[i] = (uint32_t)l->skips; h.slips[i] = (uint32_t)l->slips; h.giveups[i] = (uint32_t)l->giveups;
         }
         for (int b = 0; b < FW_BUSES; b++) a->io.can_ec(a->io.ctx, b, &h.tec[b], &h.rec[b]);
+        h.reset = a->reset;
+        h.up_ms = (uint32_t)((a->core.now - a->t_boot) * 1000.0);
         size_t hn = fw_wire_health(out, ++a->hseq, &h);
         if (a->io.usb_write(a->io.ctx, out, hn, false)) a->health_sent++;  /* not droppable: the STATUS just written is still in flight (a droppable write is refused then: the bench saw no HEALTH at all) */
     }

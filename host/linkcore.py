@@ -17,6 +17,7 @@ from typing import Callable
 from . import wire
 from .calib import Calib
 from .linkio import Clock, EventLog, LinkClosed, LinkError, Transport
+from .linkwatch import LinkWatch
 
 LINK_TIMEOUT = 0.05  # link s without a STATUS: the link is lost (40 of the G474's 1.25 ms reports)
 REPLY_TIMEOUT = 0.5  # s a POWER or CONFIG waits for its REPLY
@@ -70,6 +71,7 @@ class LinkCore:
         self.health_rx: deque = deque(maxlen=HEALTH_KEEP)  # (host s, HealthMsg) of the G474's diagnostic frames: 10 Hz, ~7 min kept
         self.stats = {"sent": 0, "dropped": 0, "status": 0, "missed": 0, "bad": 0, "bad_q": 0, "losses": 0, "reconnects": 0,
                       "max_gap": 0.0}
+        self.watch = LinkWatch(self.log, self.health, self.stats)  # what explains a fault afterwards (host/linkwatch.py)
 
     def holds(self, cfg: int) -> bool:
         """`cfg` (a STATUS's) is our config: the one we expect, or, while an ORIGIN is in flight, the one before it."""
@@ -166,6 +168,7 @@ class LinkCore:
         if isinstance(m, wire.HealthMsg):
             with self.cond:
                 self.health_rx.append((now, m))
+            self.watch.on_health(now, m)
             return False
         if not isinstance(m, wire.StatusMsg):
             return False
@@ -185,6 +188,8 @@ class LinkCore:
             self.log.add("firmware", fw=m.fw, was=old_fw, expected=self.expect_fw)
         if m.status.state != old_state:
             self.log.add("state", state=m.status.state, was=old_state, drives=list(m.status.drives), fault=m.status.fault)
+            if m.status.state == "fault":
+                self.watch.snapshot("fault", was=old_state, drives=list(m.status.drives), fault=m.status.fault, qok=m.qok, ack=m.ack)
         if self.up:
             self._supervise_status(m, now)
         return True

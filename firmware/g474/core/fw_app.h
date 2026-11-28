@@ -30,6 +30,8 @@ typedef struct {
     uint16_t hseq;                        /* HEALTH counter (its own) */
     uint32_t health_div;                  /* STATUS ticks since the last HEALTH frame */
     uint32_t health_sent;
+    uint8_t reset;                        /* fw_reset: why the chip came up, sent in every HEALTH */
+    double t_boot;                        /* the core's clock at fw_app_init: HEALTH's up_ms counts from it */
 } fw_app;
 
 #define FW_HEALTH_TICKS 80 /* STATUS ticks per HEALTH frame: 10 Hz at the 800 Hz tick (the diagnostic frame, host/wire.py HealthMsg) */

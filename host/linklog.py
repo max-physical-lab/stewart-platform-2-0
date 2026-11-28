@@ -117,6 +117,31 @@ class RawLog:
             self.file = None
 
 
+PIN_SETS = 3  # faults whose raw segments stay (older sets are deleted: each can hold KEEP x SEGMENT bytes the rotation would have dropped)
+
+
+def pin(raw: RawLog, name: str) -> list[str]:
+    """Hard-link every segment now on disk (the one being written too: its link keeps growing until it rotates) to `<base>.pin<name>.<n>`: the
+    rotation unlinks only the `.raw.<n>` names, so the data stays, with no copy. Beyond PIN_SETS the oldest sets are deleted. Returns the names."""
+    import os
+    base = Path(str(raw.base).removesuffix(".raw"))
+    out = []
+    for seg in segments(raw.base):
+        dst = base.with_name(f"{base.name}.pin{name}.{seg.suffix[1:]}")
+        try:
+            os.link(seg, dst)
+            out.append(dst.name)
+        except FileExistsError:
+            out.append(dst.name)
+        except OSError as e:
+            _io_error("the raw log", f"cannot pin {seg.name}", e)
+    sets = sorted({p.name.split(".pin")[1].split(".")[0] for p in base.parent.glob(f"{base.name}.pin*.*")}, key=lambda s: int(s) if s.isdigit() else 0)
+    for old in sets[:-PIN_SETS]:
+        for p in base.parent.glob(f"{base.name}.pin{old}.*"):
+            p.unlink(missing_ok=True)
+    return out
+
+
 def segments(base: str | Path) -> list[Path]:
     """The raw log's segment files, oldest first."""
     base = Path(base)
@@ -182,6 +207,14 @@ class EventLog:
             elif self.failed:
                 self.errors += 1  # (after the first failure: counted, not said again)
         return ev
+
+    def pin_raw(self, name: str) -> list[str]:
+        """The raw log's segments kept past rotation (see `pin`); [] without a raw log. Never raises."""
+        try:
+            return [] if self.raw is None else pin(self.raw, name)
+        except Exception as e:  # noqa: BLE001 — the safety path logs
+            self.add("pin_failed", error=repr(e))
+            return []
 
     def health(self) -> dict:
         """What the logs lost: events not in the file after a write error, raw records dropped (queue full or file gone)."""

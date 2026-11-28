@@ -64,7 +64,7 @@ import numpy as np
 
 from .wireframe import MAX_FRAME, WireError, cobs_decode, cobs_encode, crc16, frame  # noqa: F401 — the codec's framing, re-exported
 from .wiremsg import (  # noqa: F401 — the vocabulary (host/wiremsg.py), re-exported: `wire.Target`, `wire.STATES`, ... is what the users call
-    ACTIONS, CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN, DRIVES, LEG_ACTIONS, MAX_TEXT, N, NO_TURN, NONE_US, QOK_ALL, STATES, T_CONFIG,
+    ACTIONS, CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN, DRIVES, LEG_ACTIONS, MAX_TEXT, N, NO_TURN, NONE_US, QOK_ALL, RESETS, STATES, T_CONFIG,
     T_HEALTH, T_ORIGIN, T_POWER, T_REPLY, T_STATUS, T_TARGET, ConfigCmd, HealthMsg, OriginCmd, PowerCmd, Reply, StatusMsg, Target, config_crc,
 )
 
@@ -101,8 +101,11 @@ def encode(msg) -> bytes:
 
 def _encode(msg) -> bytes:
     if isinstance(msg, HealthMsg):
-        return frame(T_HEALTH, struct.pack("<H5I30I4B", msg.seq, msg.f5_deferred, msg.f5_clipped, msg.stray, msg.bad_crc, msg.tx_refused,
-                                           *msg.asks, *msg.misses, *msg.skips, *msg.slips, *msg.giveups, *msg.tec, *msg.rec))
+        body = struct.pack("<H5I30I4B", msg.seq, msg.f5_deferred, msg.f5_clipped, msg.stray, msg.bad_crc, msg.tx_refused,
+                           *msg.asks, *msg.misses, *msg.skips, *msg.slips, *msg.giveups, *msg.tec, *msg.rec)
+        if msg.reset is not None and msg.up_ms is not None:
+            body += struct.pack("<BI", msg.reset, msg.up_ms)
+        return frame(T_HEALTH, body)
     if isinstance(msg, Target):
         q = np.asarray(msg.q, float)
         if q.shape != (N,) or not np.isfinite(q).all():
@@ -186,9 +189,14 @@ def _decode(kind: int, p: bytes):
                     tuple(DRIVES[d] for d in vals[12:18]), text or None, bool(flags & 1), _s(now), _s(off))
         return StatusMsg(seq, st, fw, cfg, vals[18], vals[19], vals[20])
     if kind == T_HEALTH:
-        if len(p) != 2 + 5 * 4 + 5 * 6 * 4 + 4: raise WireError("health: wrong length")
-        v = struct.unpack("<H5I30I4B", p)  # seq, the core's five, asks/misses/skips/slips/giveups (six each), tec (2), rec (2)
-        return HealthMsg(v[0], *v[1:6], v[36:38], v[38:40], v[6:12], v[12:18], v[18:24], v[24:30], v[30:36])
+        base = 2 + 5 * 4 + 5 * 6 * 4 + 4
+        if len(p) not in (base, base + 5): raise WireError("health: wrong length")  # (the layout before reset/up_ms is base: read, with no reset to tell)
+        v = struct.unpack("<H5I30I4B", p[:base])  # seq, the core's five, asks/misses/skips/slips/giveups (six each), tec (2), rec (2)
+        reset, up_ms = struct.unpack("<BI", p[base:]) if len(p) > base else (None, None)
+        if reset is not None and reset >= len(RESETS): raise WireError("health: reset cause out of range")
+        f5_deferred, f5_clipped, stray, bad_crc, tx_refused = v[1:6]
+        return HealthMsg(v[0], f5_deferred, f5_clipped, stray, bad_crc, tx_refused, v[36:38], v[38:40], v[6:12], v[12:18], v[18:24], v[24:30], v[30:36],
+                         reset, up_ms)
     if kind == T_REPLY:
         seq, ok = struct.unpack("<HB", p[:3])
         text, end = _read_text(p, 3)

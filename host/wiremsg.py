@@ -22,6 +22,7 @@ NO_TURN = -(2 ** 15)  # ORIGIN: this leg's turn is left as it is
 ACTIONS = ("enable", "release", "stop", "clear", "reboot")  # the code is the index + 1; host/fwpower.py has the first four
 LEG_ACTIONS = ("reboot",)  # the actions that carry a leg index
 CURRENT_MIN, CURRENT_MAX, CURRENT_DEFAULT = 100, 3000, 3000  # mA: the drive's working current (42D max 3000: servo42d/04 0x83); the default is what the flash holds
+RESETS = ("power", "pin", "software", "watchdog", "lowpower")  # fw_reset (firmware/g474/core/fw_app.h): why the chip came up; power = power-on or brown-out (one flag), watchdog = IWDG/WWDG
 QOK_ALL = 0x3F  # STATUS.qok when every leg's q is valid
 # host/firmware.py STATES and the drives' states (tests/test_wire.py pins them to the firmware's)
 STATES = ("booting", "off", "enabling", "on", "stopped", "fault", "clearing")
@@ -91,6 +92,8 @@ class HealthMsg:
     skips: tuple
     slips: tuple
     giveups: tuple
+    reset: int | None = None  # why the chip came up (RESETS index), latched at boot; None: a frame of the older layout, which has none
+    up_ms: int | None = None  # ms since boot (wraps at 49 d); a value below the last frame's is a reboot
 
 
 @dataclass(frozen=True)
