@@ -239,12 +239,14 @@
 |---|---|
 | M0 | ✓ 10-X1、P4.1a、P4.7、P1.0、P2.1；◐ P4.3a、P5.0、P5.1、P5.6a、P5.3a/b（`claude/busy-fermat-62f02b`，等 simhash 證據 ⇐ assets） |
 | M1 | ◐ P0.1、P0.2、P0.4、P0.5、P0.6（`worktree-unify-u1-u3`，P0.6＝50f5c9dc，步驟閘依 X14）、P0.3、P0.7 ✓；04:4x P0 branch rebase 到 origin/main（4 處衝突：test_real_no_sim_imports 模組聯集、bringup.md／hostcalib 取 main 的 13 §A3 `can` 加 P0.4 sign-off、linksup 兩條件並存；lint／closure 綠，339d3ba7，純測試 168/168）；**P0.8 ✓ 2a79f13d**（`host/lastpose.py` Keeper：housekeeping 寫入看連續樣本、停機補寫、開機 seed 在 await_ready 後；emu 加 `fault <leg> turn <k>`／`restart` 注入；77 passed --noconftest）。偏差：last_pose 不在 CalStore 內，rezero commit 後才 seed，中間崩潰＝frame 不符→fail closed（安全方向，接受）。**P0 程式碼完成**；⏸ 整體寬閘＋ff main ⇐ j6；最終 P0 寬閘 ⏸ j6 assets；P0.8 純邏輯與韌體 ✓，接線 ⏸ P0 |
-| M2 Lane A | （05:3x）P1.7 疊在 P0 分支上開工，P0 進 main 後才合；✓ P1.1a、P1.2、P1.3/3b、P1.4a、P1.5、P1.5b、P1.6、P1.8a、P1.9、P1.11、P1.12、P1.13a、ident 測試（7d205d00）；⏸ P1.7、P1.8 其餘、P1.9b（⇐ P0） |
+| M2 Lane A | P1.7 ✓ 分支 `p1-7-realsplit` b32ee4ea（疊在 P0；realrig／realstops／realdrive 拆分＋crankmap 改名；felix 15 pass／30 fail／8 err 據報全為 X2，待逐條核）；… P1.8 其餘→P1.9b；P0 進 main 後才合；✓ P1.1a、P1.2、P1.3/3b、P1.4a、P1.5、P1.5b、P1.6、P1.8a、P1.9、P1.11、P1.12、P1.13a、ident 測試（7d205d00）；⏸ P1.7、P1.8 其餘、P1.9b（⇐ P0） |
 | M2 Lane C | ◐ P4.1b、P4.1c、P4.2a、P4.2b、P4.2e、X2 閘檢查已合併（`53814b0e`，11-29 03:1x）；P4.2c／P4.2d sim 部署 ⏸ j6 assets（X2 檢查在 assets 落地前讓 test:changed 失敗，屬預期） |
 | M4 Lane D | ✓ P2.2a、P2.3、P2.4a、P2.4b；⏸ P2.4c（⇐ P1.7） |
 | 韌體 | ✓ 轉圈連續性（wire rev 2）、R38（553d73ba、78b99503）；燒錄 ⏸ P1.10 |
 | stamp day A | ✗ j5 在 12/13 `balance.contacts` 失敗：13 處全是網格相觸（d＝0）、無一在認證姿態，**非真干涉**，是模型假象（平板碰撞體缺 PAD、clamp 凸包 2.6× 胖）→ 07c20740 修；… j6 重跑（簽章比對不等：差在 `collision.npz` 的 mesh_key＝輸出位元組 SHA-256，felix 與 box 的建置只差浮點末位就改了 key；未證相等 → j6 全跑，約 200 分）；完成後一個雲端批次清掉所有 DEFERRED-ASSETS 測試與 simhash A/B |
-| M3、Lane E/R/F、M5、M6 | 未開始（⇐ P0、P1.7、P1.10） |
+| Lane R（由 Lane D session 兼任） | … P4.3b→P4.3d，疊在 p1-7-realsplit；之後 Lane D 回 P2.4c |
+| Lane E（由 turn-continuity session 兼任） | … P3.1→P3.3，疊在 p1-7-realsplit；P3.4 起 ⇐ P1.10 |
+| M3、Lane F、M5、M6 | 未開始（⇐ P0 進 main、P1.10） |
 
 **偏離與根因**（只記改變計劃認知的；修法寫「徹底」那一層）
 | # | 偏離 | 根因 | 徹底修法 |
@@ -264,3 +266,4 @@
 | X13 | assets 一次 200 分，79%（157 分）是 `space`，在 32 vCPU 的 box 上平均只用 1.4 核（j5；j6 某段約 5.8 核） | space 搜尋序列化；每次重建都整段重算，即使其簽章輸入未變 | 短期：簽章相等就重用上次的 space 輸出（X13 本身就是 pitfall 規則允許的省工捷徑，以簽章為證明）；**待做**（效能 lane）：① space 搜尋改多行程平行（coal 不放 GIL → 行程池），目標 32 核 box 上 < 15 分；② `mesh_key` 改以建置**輸入**（STEP 的 sha＋建置程式版本＋平台）定址。實測（stamp-day-a 2026-11-29）：同機兩次建置位元相同；felix（macOS）與 box（Linux）的 OCC 細分在 23／254 個曲面零件（各腿 clamp、frame、camera、board）差 ±20 頂點，**不只浮點末位**，與 CLAUDE.md 跨平台條的假設不符（待改 pitfalls）。`collision.npz` 不含代理。推論：**動作空間只對產生它的那組網格成立 → assets 必須整組出貨（同一次建置的產物），不得與本機重建混用** |
 | X14 | P0.6 閘跑了 84 min、三輪 felix（估計 ≤30 min） | 閘 agent 把 X2 的過期 assets 失敗（`contacts of stewart.xml were not checked`）當成待查，反覆重跑分類；X2 檢查合併後**每個**閘在 j6 前都會這樣 | 協調者裁定（03:47）：X2 訊息的失敗計為 deferred-X2、不擋；其餘只比 origin/main 單測一次即判。根治＝j6 assets 落地（X2 本身）；之後閘 brief 一律帶此分類規則。**結構根因（03:5x 查明）**：P0 工作流每步閘都要求 `test:changed -- origin/main` 全綠，X2 合併後在 j6 前不可能，P0.6 閘 agent 回 468 failed／213 errors 未分類即停。修法：工作流改由新腳本續跑（task w93329sea，cache 重放到 P0.6），P0.6／P0.3／P0.7 的步驟閘＝lint＋closure＋該步測試＋repo_rules（plant 測試的 X2 失敗記 deferred），寬閘改為**整個 P0 在新 assets 上跑一次**後才 ff 到 main |
 | X15 | j6 在 space 第 130 min 遺失，又空等 18 min 才發現 | 04:30 spot stop→04:31 箱子重開（同 EBS），box 上的 j6 程序消失；cloud-run 斷 ssh 後改跟 S3 log，**不檢查箱子是否重開／停機**，batch 永遠顯示 running=1；stall 警報的「60 min 無新階段」門檻對單一 2 h 長階段太鈍 | 04:48 協調者 kill 跟隨程序→batch 自動改名 j6.box1.log 並重跑（ETA 08:10）。根治（stamp-day-a）：跟 S3 期間每 60 s 驗箱子 running 且 boot time 早於 job 起點、S3 log 有在長，否則專屬退出碼讓 batch 立即重排＋測試；stall 警報加「j6 log 15 min 未增長」。**已落地 `74a73128`**：`cloud_follow` 斷線期間每 60 s 驗箱子（沒有 running lane，或 lane 的 LaunchTime 晚於 job 提交時間 → 255，由 batch 重排；AWS 不回應算 unknown 不算遺失），7 個測試 felix 綠。只對新的 job 生效；正在跑的 j6 由 stall 警報的 log 增長檢查兜底（stages.py 每 30 s 的心跳讓 log 增長可作活性訊號） |
+| X16 | Lane R／E 派工後 85 min 零 diff | 新 session 開不了（本 session 有 cron 且走 Remote Control，app 拒絕 start_session），改派給閒置的 Lane D 與 turn-continuity session；兩者訊息排隊未即時處理、無人追 | 07:05 查 worktree 才發現；之後每次 check-in 以**各 lane 分支 ahead 數＋worktree diff** 判活，不只看 session running 狀態 |
