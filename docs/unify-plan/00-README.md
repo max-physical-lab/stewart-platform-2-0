@@ -231,3 +231,27 @@
 | 2026-11-28 | 自主權（使用者） | 可恢復的決定 agent 全權決定、自動執行、先做後報（附理由）；不再問這類問題；felix 已給足操作權限，需要新權限一次申請完 | 全計劃 |
 | 2026-11-28 | 轉圈連續性韌體 | agent 決定：獨立審查通過即合 main（只程式碼）；燒錄與 q_ref 協定版**合併成一次**，在 P1.10 前、release 後執行（一次 MCU reset，而不是兩次） | 03 P0.8、13 SD9 |
 | 2026-11-28 | CONFIG 帶 q_ref | P0 後、P1.10 前做（turn-continuity session 執行），切換時就用新韌體；host 連續性檢查（P0.8）降為驗證 | 03 P0.8 後續 spike |
+
+## 13. 進度與偏離帳（每完成一步回來更新；最後更新 2026-11-29 00:10）
+
+**狀態**（✓ 在 main；◐ 在分支等閘；… 進行中；⏸ 等前置）
+| 里程碑 | 狀態 |
+|---|---|
+| M0 | ✓ 10-X1、P4.1a、P4.7、P1.0、P2.1；◐ P4.3a、P5.0、P5.1、P5.6a、P5.3a/b（`claude/busy-fermat-62f02b`，等 simhash 證據 ⇐ assets） |
+| M1 | ◐ P0.1、P0.2（`worktree-unify-u1-u3`）；… P0.4 閘；⏸ P0.5→P0.6→P0.3→P0.7；P0.8 純邏輯與韌體 ✓，接線 ⏸ P0 |
+| M2 Lane A | ✓ P1.1a、P1.2、P1.3/3b、P1.4a、P1.5、P1.5b、P1.6、P1.8a、P1.9、P1.11、P1.12、P1.13a；◐ 4ace54ca（ident 測試）；⏸ P1.7、P1.8 其餘、P1.9b（⇐ P0） |
+| M2 Lane C | ◐ P4.1b、P4.1c、P4.2a、P4.2b、P4.2e（`852dabe8`，雲端閘）；sim 部署 ⏸ assets |
+| M4 Lane D | ✓ P2.2a、P2.3、P2.4a、P2.4b；⏸ P2.4c（⇐ P1.7） |
+| 韌體 | ✓ 轉圈連續性（wire rev 2）；◐ R38（`r38-restart-wip`）；燒錄 ⏸ P1.10 |
+| stamp day A | … j5 `npm run assets`（108.6 曲柄、接觸代理修正），完成後一個雲端批次清掉所有 DEFERRED-ASSETS 測試與 simhash A/B |
+| M3、Lane E/R/F、M5、M6 | 未開始（⇐ P0、P1.7、P1.10） |
+
+**偏離與根因**（只記改變計劃認知的；修法寫「徹底」那一層）
+| # | 偏離 | 根因 | 徹底修法 |
+|---|---|---|---|
+| X1 | 關鍵路徑 M1 落後：P0 只在分支，Lane A 已跑到 P1.13 | P0 工作流被 session 重啟（journal 遺失）、lanewatch 凍結、模型切換打斷；P0 一直是單一 workflow，沒有獨立的 lane session | journal 復原續跑；P0 合併前不再開新 P1 卡；P0.8 接線併入 P0 尾端 |
+| X2 | 載入 plant 的測試在 A／C／D／tc 全部延後，M0-F 六個 commit 卡住 | `cad/hardware.json` 改曲柄 108.6 mm 那刻起 assets 就過期，但計劃把「收割 108.6 assets」放在 M3 的輸入，沒當成合併閘的前置 | stamp day A 重建；**待做**：CAD 輸入（`cad/hardware.json`、STEP）變了而 assets 未重建時，合併閘直接失敗（併入 Lane C 的 `host.deploygate`），不再默默延後測試 |
+| X3 | felix lane 被凍 ~18 分、各 lane 改用雲端閘，預算剩 $10.6／$75 | lanewatch 把 legsd 殘留的 `run.phase: done` 當成在跑 | 已修 lanewatch／felixok；根治＝P1.10 退役 legsd（安全狀態改讀 host.server 的 power_can） |
+| X4 | DV5 `not_at_pose0` 刪除 | 計劃引用 2026-11-27「release 爆裂」紀錄未核實；實為誤解（使用者、master 實測 θ80 hold） | 安全規則只引用量到的證據；同一事件裡真的 Enable 跳變（每腿 9°）守衛保留 |
+| X5 | 板子校正（skipwatch、per-leg 桿長）在 P3 之前由 master 在真機完成 | 實機齒輪跳齒的需求早於 P3 | 2026-11-29 修正成為 P3.5 驗收夾具（06）；Lane E 正式化時不重造模型 |
+| X6 | R38（短暫供電中斷重啟驅動器而無 fault）是計劃外新風險 | bench 實測才看得到 | 韌體跳變偵測（R38）＋ SD9 的 Python 鏡像；P1.10 前 bench 量 TOL／MARGIN |
