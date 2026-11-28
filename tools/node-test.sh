@@ -5,4 +5,4 @@
 cd "$(dirname "$0")/.." || exit 2
 resolver=$(uv run hwc path resolver) || exit
 export HWC_WEB=$(dirname "$resolver")  # the hwc web directory, for tests that read its files (css_tokens)
-exec node --import "$resolver" --test "$@"
+exec node --import "$resolver" --test --test-timeout=120000 "$@"  # ms per test: a hang fails, it does not hold a gate

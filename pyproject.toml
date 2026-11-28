@@ -28,6 +28,7 @@ dev = [
     "cadquery-ocp-stubs==8.0.1.1.0",
     "pypdf>=5.0",
     "pytest>=9.1.1",
+    "pytest-timeout>=2.4.0",
     "pytest-xdist>=3.8.0",
     "ruff==0.17.1",
     "vulture>=2.16",
@@ -41,6 +42,7 @@ rl = [
 [tool.pytest.ini_options]
 pythonpath = ["."]
 addopts = "-p tests.goldens -m 'not slow'"  # the default tier; npm test (the whole suite) passes -m ''
+timeout = 600  # s per test (pytest-timeout): a hang fails with its stack instead of holding a gate (00-README §13 X7); slow tier: tests/conftest.py
 markers = [
     "slow: a test the durations profile puts far above the rest; only the whole suite runs it (npm test)",
     "golden: compares against a digest or number recorded per platform (tests/goldens/<source.platform.key()>/, tests/goldens.py): a platform without a golden fails with 'record it', never skips; runs on the cloud box. Applied by the plugin to every test that requests the `golden` fixture (test_fwsend_pin.py)",
