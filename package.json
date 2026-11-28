@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "uv run python -m twin.build",
-    "assets": "npm run build && npm run servo && npm run space && npm run delivery",
+    "assets": "uv run python tools/stages.py run assets",
     "servo": "uv run python -m mech.servo_fit",
     "delivery": "uv run python -m host.delivery",
     "test": "uv run pytest -q -rs -m '' -n auto --dist worksteal && sh tools/node-test.sh --test-concurrency=$(uv run python -m space.cores) tests/*.test.mjs",
@@ -14,7 +14,7 @@
     "serve": "uv run python -m host.server",
     "limits": "uv run python -m space limits",
     "clearance": "uv run python -m space clearance",
-    "space": "npm run limits && npm run clearance && uv run python -m space space && uv run python -m twin.constrain && uv run python -m balance.envelope && uv run python -m catching.heave && uv run python -m catching.lateral && uv run python -m catching.tiltreach && uv run python -m returning.sheet && uv run python -m balance.contacts",
+    "space": "uv run python tools/stages.py run space",
     "reach": "uv run python -m space reach",
     "collide": "uv run python -m space collide",
     "study": "uv run python -m design.study",

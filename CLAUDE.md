@@ -27,7 +27,7 @@
 
 | 指令 | 用途 |
 |---|---|
-| `npm run assets` | 背：build → servo → space → delivery（乾淨 checkout 測試前必跑） |
+| `npm run assets` | 背：build → servo → space → delivery（乾淨 checkout 測試前必跑）；逐階段 log 與心跳在 `design/out/stages/assets/`，`uv run python tools/stages.py status assets` 看進度，卡死（無輸出無 CPU 30 分）自動殺 |
 | `npm run build` | 背：model.glb、MJCF、collision.npz |
 | `npm run limits` | 每個關節單獨的幾何極限 |
 | `npm run clearance` | 背：零件對的二維間隙表 |
