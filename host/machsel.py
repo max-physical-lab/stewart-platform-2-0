@@ -106,8 +106,9 @@ def gate(spec: MachineSpec, path=None, rig: dict | None = None) -> Calib | None:
 
 
 def open_machine(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | None = None, emu: dict | None = None,
-                 link_timeout: float | None = None):
-    """(a RealMachine, opened, and what to close after it: the emulator process if any). `emu`: its launch arguments."""
+                 link_timeout: float | None = None, adoptable: frozenset[int] = frozenset()):
+    """(a RealMachine, opened, and what to close after it: the emulator process if any). `emu`: its launch arguments. `adoptable`: the
+    CRCs an unsettled journal operation may have left the G474 holding (rezero.journal_crcs), accepted at the handshake."""
     emulator = None
     device = spec.device
     if spec.kind == "emu":
@@ -121,6 +122,7 @@ def open_machine(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | 
     # that steps a plant, on a loaded computer, at a fraction of real time: its pty buffer is small and drains slowly, so it gets a long one
     wt = WRITE_TIMEOUT if spec.kind == "real" else EMU_WRITE_TIMEOUT
     machine = RealMachine(lambda: SerialTransport(device, write_timeout=wt), calib, clock, log, **kw)  # pyright: ignore[reportArgumentType]
+    machine.adoptable = adoptable
     try:
         machine.open()
     except Exception:

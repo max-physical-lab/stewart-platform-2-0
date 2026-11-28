@@ -28,7 +28,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from . import calsign, machsel, wire
+from . import calsign, machsel, rezero, wire
+from .calstore import CalStore
 from .host import Hold, Host
 from .linkio import Clock, EventLog, LinkError
 from .rate import RATE
@@ -70,16 +71,30 @@ class Session:
         assert calib is not None, "the simulated machine has no real link"
         clock = Clock(scale)
         log = EventLog(log_path, clock, raw=log_path is not None)
+        geom = calsign.geom_of(rig) if rig is not None else None
+        real = spec.kind == "real"  # (an emulator holds the identity wiring, not this file: its journal is not the emulator's to settle)
         try:
             log.add("session", machine=str(spec), scale=scale, rate=rate)
             twin = twin_of(ball) if prepare else None  # (before the link opens: the G474 faults a host that is silent for 250 ms)
-            machine, emulator = machsel.open_machine(spec, calib, clock, log, emu, link_timeout)
+            # a journal a dead host left: the G474 may hold its new config, which the handshake must not overwrite (reconcile decides below)
+            adopt = rezero.journal_crcs(CalStore(calib_path, geom=geom), calib) if real else frozenset()
+            machine, emulator = machsel.open_machine(spec, calib, clock, log, emu, link_timeout, adopt)
         except BaseException:
             log.close()
             raise
+        if real:
+            try:  # a journal a dead host left is settled from what the G474 holds, before anything else may move it
+                calib = rezero.reconcile(machine, CalStore(calib_path, geom=geom), calib, log)
+            except BaseException:  # (machine.close() closes the log too)
+                machine.close()
+                if emulator is not None:
+                    emulator.close()
+                raise
+            if machine.hold_enable is None:  # (a held machine keeps its CRC accepted: no CONFIG overwrites what the journal cannot settle)
+                machine.adoptable = frozenset()
         s = cls(machine, calib, clock, log, emulator, rate, ball)
         s._twin = twin
-        s.geom = calsign.geom_of(rig) if rig is not None else None
+        s.geom = geom
         log.add("calibration", rev=calib.rev, code=calib.gate.get("code"), warnings=list(calib.gate.get("warnings", ())))
         s.runner.start()
         if ready_timeout is not None:

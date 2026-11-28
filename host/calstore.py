@@ -26,7 +26,7 @@ _CREATED = {*HOST_KEYS, "meta", "version"}  # (what a first version of the file 
 ACTOR_KEYS: dict[str, frozenset[str] | None] = {
     "host:save": frozenset({*HOST_KEYS, "meta", "version"}),  # the calib.save shim (tests, tools)
     "host:rezero": frozenset({"turns", "zero", "pending", "last_abort", "trim_pending"}),
-    "host:reconcile": frozenset({"turns", "zero", "pending", "last_abort"}),
+    "host:reconcile": frozenset({"turns", "zero", "pending", "last_abort", "trim_pending"}),  # (trim_pending: commit folds it, as rezero does)
     "host:trim": frozenset({"zero", "trim_pending"}),
     "host:current": frozenset({"current_ma"}),
     "bringup:": None,
@@ -235,10 +235,19 @@ class CalStore:
         return cur
 
     def commit(self, op_id: str, actor: str, apply: Callable[[dict], None], reason: str) -> dict:
+        """Apply the operation and drop `pending`. The legs it names (`pending.legs`) are folded: their trimmed zero (trim_pending, P0.5) is
+        superseded by the zero just set, so they leave trim_pending (the whole of it when none is left)."""
         def fn(doc: dict) -> None:
-            self._pending(doc, op_id)
+            p = self._pending(doc, op_id)
             apply(doc)
             del doc["pending"]
+            tp = doc.get("trim_pending")
+            if tp and p.get("legs"):
+                left = [j for j in tp.get("legs", []) if j not in p["legs"]]
+                if left:
+                    doc["trim_pending"] = {**tp, "legs": left}
+                else:
+                    del doc["trim_pending"]
         return self.update(actor, reason, fn)
 
     def abort(self, op_id: str, actor: str, why: str, rolled_back: bool | str) -> dict:
