@@ -18,7 +18,7 @@ STATES = {"enable": ("off", "stopped"), "release": ("on", "stopped", "fault"),
           "clear": ("fault", "off"), "reboot": ("off", "fault")}  # stop: never refused by the host
 READS_MAX_AGE = 0.25  # s: encoder reads older than this are not a pose to judge a release by
 RELEASE_TILT = 5.0  # deg of roll/pitch above which a platform is not released (it falls: 1.0 fell 65 mm from 23°)
-RELEASE_POSE0_DEG = 0.5  # deg: every crank within this of pose 0 for a release on emu/real (the 2026-11-27 burst; ident/boardrun.py HOME_TOL)
+RELEASE_POSE0_DEG = 0.5  # deg: every crank within this of pose 0 for a release on emu/real (the 2026-11-27 burst)
 PLATFORM, CRANK = "platform", "crank-level"
 MACHINE = ("emu", "real")
 HINT = "Go home first, or force it with a hand on the plate"

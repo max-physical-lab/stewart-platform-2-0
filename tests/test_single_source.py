@@ -54,7 +54,7 @@ KNOWN: dict[str, tuple[str, set[str]]] = {
     "marker 0.75": ("P3.1", {"ident/boardcal.py", "vision/backing.py", "vision/camd.py", "vision/target.py"}),
     "glide lambda": ("P5.1", {"host/rallylive.py", "host/returner.py"}),
     "KFSpec()": ("P5.1", {"host/live.py", "host/modes.py", "host/realsession.py"}),
-    "machine IPs": ("P4.1b/P4.1c", {"host/server.py", "ident/boardrun.py", "ident/skipwatch.py", "tools/felix-lib.sh",
+    "machine IPs": ("P4.1b/P4.1c", {"host/server.py", "tools/felix-lib.sh",
                                     "tools/pgperf.mjs", "tools/where.sh", "vision/camd.py"}),
 }
 

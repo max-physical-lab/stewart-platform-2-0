@@ -1,11 +1,11 @@
 """camd: the board camera's daemon on felix. One process owns the camera; you talk to it over HTTP (the tailnet only), as
-`legsd` owns the G474. Why a daemon: macOS gives the camera only to a process a person allowed (TCC), and an ssh session can
+the host (host.server) owns the G474. Why a daemon: macOS gives the camera only to a process a person allowed (TCC), and an ssh session can
 never be shown the "Allow" prompt. Start it once from Terminal.app on felix (Screen Sharing: vnc://100.118.39.104):
 
     cd ~/tmp/sp2/board-wt && uv run --frozen python -m vision.camd        (click Allow; leave the window open)
 
 It runs at nice NICE, one OpenCV thread, and detects at most MAX_FPS frames a second while recording (1 a second otherwise; the
-rest are grabbed and dropped): felix also runs legsd, which faults the G474 if it is stalled > 250 ms. A 1.5 s still is ~9 frames.
+rest are grabbed and dropped): felix also runs the host, whose G474 faults the G474 if it is stalled > 250 ms. A 1.5 s still is ~9 frames.
 
 Then from anywhere on the tailnet (oscar):
     curl -s 100.118.39.104:8751/status                       camera mode, fps, corners in the newest frame
@@ -15,7 +15,7 @@ Then from anywhere on the tailnet (oscar):
     curl -s 100.118.39.104:8751/stop                         end it early
 
 A recording (~/tmp/sp2/board/<name>/): `rows.jsonl`, one line per detected frame: t (s, the daemon's clock at the grab),
-the legs' theta and state read from legsd's status file at that moment (mode=plate; deg, legsd's own convention), the
+wall (the grab on the wall clock: ident/boardcal.py `retime` gives each row the legs' angles from the host's run ticks), the
 ChArUco ids and their raw pixels (OpenCV convention). Raw images: every frame's PNG in mode=lens (the hand-held lens
 calibration needs the images themselves, ident/boardcal.py lens), one every IMG_EVERY s in mode=plate (the corners are the
 measurement; the images are for looking back). `info.json`: the camera's negotiated mode, the target, when.
@@ -41,21 +41,11 @@ from .target import Target, detect, detector
 
 BIND, PORT = "100.118.39.104", 8751
 OUT = Path(os.path.expanduser("~/tmp/sp2/board"))
-LEGSD = Path(os.path.expanduser("~/tmp/sp2/ctl/status.txt"))
 IMG_EVERY = 0.5  # s between saved images in mode=plate
 LENS_MIN = 20  # corners a lens-mode frame needs to be kept
 MAX_FPS = 6.0  # frames detected per second while recording (1 when not): a detection is 37 ms of an M4 core and ~2× that on
-# felix under load, where legsd faults if it is stalled > 250 ms (2026-11-28: 10/s with OpenCV's threads held ~1 core)
-NICE = 10  # below legsd and the host
-
-
-def legs_status(path: Path = LEGSD) -> dict:
-    """legsd's theta (6, deg) and state, read now ({} if legsd is not running)."""
-    try:
-        kv = dict(ln.split("=", 1) for ln in path.read_text().splitlines() if "=" in ln)
-        return {"theta": [float(v) for v in kv["theta"].split()], "state": kv.get("state", "")}
-    except (OSError, KeyError, ValueError):
-        return {}
+# felix under load, where the host faults if it is stalled > 250 ms (2026-11-28: 10/s with OpenCV's threads held ~1 core)
+NICE = 10  # below the host
 
 
 def open_camera(exposure_ms: float | None, fps: float = 30.0) -> UsbSource:
@@ -96,13 +86,12 @@ class Camd:
                 continue
             busy = self.rec or time.monotonic() < self.watched
             seen, due = n, time.monotonic() + (self.period if busy else 1.0)
-            legs = legs_status() if self.rec and self.rec["mode"] == "plate" else {}
             ids, px = detect(self.target, img, self.det)
             self.last = (ids, px, time.time() - (time.monotonic() - t))
             if self.rec:
-                self._log(img, t, legs, ids, px)
+                self._log(img, t, ids, px)
 
-    def _log(self, img, t: float, legs: dict, ids, px) -> None:
+    def _log(self, img, t: float, ids, px) -> None:
         r = self.rec
         assert r is not None
         if time.monotonic() > r["until"]:
@@ -114,8 +103,8 @@ class Camd:
         if save:
             cv2.imwrite(str(r["dir"] / name), img, [cv2.IMWRITE_PNG_COMPRESSION, 1])
             r["last_img"] = t
-        wall = time.time() - (time.monotonic() - t)  # the grab on the wall clock: legsd's run files tick on it (5 ms, full precision)
-        row = {"k": k, "t": round(t - self.t0, 4), "wall": round(wall, 4), **legs, "ids": ids.tolist(), "px": np.round(px, 3).tolist(), "img": name}
+        wall = time.time() - (time.monotonic() - t)  # the grab on the wall clock: the host's run ticks are on it (5 ms, full precision)
+        row = {"k": k, "t": round(t - self.t0, 4), "wall": round(wall, 4), "ids": ids.tolist(), "px": np.round(px, 3).tolist(), "img": name}
         r["fh"].write(json.dumps(row) + "\n")
         r["count"] = k + 1
 
@@ -129,7 +118,7 @@ class Camd:
             return {"ok": False, "msg": f"{d} exists: choose another name (recordings are never overwritten)"}
         d.mkdir(parents=True)
         info = {"name": name, "mode": mode, "seconds": seconds, "started": time.strftime("%Y-%m-%d %H:%M:%S"),
-                "camera": self.src.info, "target": asdict(self.target), "legsd": legs_status()}
+                "camera": self.src.info, "target": asdict(self.target)}
         (d / "info.json").write_text(json.dumps(info, indent=1))
         self.rec = {"name": name, "mode": mode, "dir": d, "fh": open(d / "rows.jsonl", "w"), "count": 0, "last_img": -1e9,
                     "until": time.monotonic() + seconds}
@@ -145,7 +134,7 @@ class Camd:
     def status(self) -> dict:
         ids = self.last[0]
         return {"camera": self.src.info, "frames": self.n, "fps": round(self.n / max(time.monotonic() - self.t0, 1e-9), 1),
-                "corners": len(ids), "of": len(self.target.corners()), "legs": legs_status(),
+                "corners": len(ids), "of": len(self.target.corners()),
                 "recording": None if not self.rec else {"name": self.rec["name"], "frames": self.rec["count"]}}
 
     def newest(self) -> dict:
@@ -207,7 +196,7 @@ def main() -> None:
     ap.add_argument("--cam-fps", type=float, default=30.0, help="the camera's own rate (each frame is decoded)")
     a = ap.parse_args()
     os.nice(NICE)
-    cv2.setNumThreads(1)  # no bursts across felix's cores next to legsd
+    cv2.setNumThreads(1)  # no bursts across felix's cores next to the host
     camd = Camd(open_camera(a.exposure_ms, a.cam_fps), Target(square=a.square, marker=0.75 * a.square), a.max_fps)
     print(f"camd: {camd.src.info['size']} {camd.src.info['fourcc']} {camd.src.info['fps']:g} fps; http://{a.bind}:{a.port}/status", flush=True)
     serve(camd, a.bind, a.port)
