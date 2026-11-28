@@ -37,6 +37,9 @@ from .envelope import balance_pose, floor2
 
 TH0, PH0 = 4, 8  # the first grid: θ in TH0 cells, φ in PH0 (then each split halves the side that asks more)
 DEPTH = 24  # splits at most (one side halved each): a cell that still asks a ball below e there fails
+BUDGET = 40_000  # corner checks one grid pass (`_cells`) may spend. A cap whose cells keep failing along a wall (the cap AT the walk's own
+# boundary: its cells can never close) splits them down to DEPTH, hours of checks (golf 23.7° at e = −3: 14 h, 12 h CPU for one ball); the
+# pass that runs out is NOT certified at that θ (never the unsafe side): the cap search lowers it, where a pass is seconds (22° in 16 s).
 
 ASSUMED = ("balls above e (ladder 2e, 4e) rest on FORM fitted at e and audited at 2e, 4e (space/climbaudit.py), "
            "not proven: the same as the sliders' ranges")
@@ -76,7 +79,11 @@ class _Corners:
         return stop is None
 
 
-def _cells(corners, e, rho, cap, own, phi=(0.0, 2 * math.pi, PH0)):
+class OutOfBudget(Exception):
+    """A grid pass spent BUDGET corner checks without closing or failing every cell: unknown, so not certified."""
+
+
+def _cells(corners, e, rho, cap, own, phi=(0.0, 2 * math.pi, PH0), budget=None):
     """Every cell of [0, cap] × [φ0, φ1) (phi: (φ0, φ1, its first cells), default every azimuth) closed or failed ->
     (failed [(θ0, φ0, θ1, φ1)], cells closed); own: each pose's own error ball inside a corner's (the corner's ball
     holds the cover's reach plus e)."""
@@ -84,7 +91,10 @@ def _cells(corners, e, rho, cap, own, phi=(0.0, 2 * math.pi, PH0)):
     todo = [(cap * i / TH0, f0 + (f1 - f0) * j / nf, cap * (i + 1) / TH0, f0 + (f1 - f0) * (j + 1) / nf, 0)
             for i in range(TH0) for j in range(nf)]
     failed, closed, least = [], 0, 1 if own else 0  # least: the level every cell asks at least (own: > e)
+    spent0, budget = corners.checks, BUDGET if budget is None else budget
     while todo:
+        if corners.checks - spent0 > budget:
+            raise OutOfBudget
         t0, p0, t1, p1, depth = todo.pop()
         la, lb = _rate(corners.c, rho, t1)
         need = la * (t1 - t0) / 2 + lb * (p1 - p0) / 2 + (e if own else 0.0)
@@ -128,12 +138,21 @@ def certify_sector(corners: _Corners, err: dict, cap: float, own: bool = False,
     cap per push sector, to 0.25°)."""
     e, rho, worst = err["e"], err["rho"], None
     fl = floor2 if res == 0.01 else (lambda t: math.floor(t / res + 1e-9) * res)
+    tol = res * 1e-6  # (0.58 − 0.57 > 0.01 in floats: without it the search asks the same top for ever)
     lo, hi, top, closed = 0.0, float(cap), float(cap), 0  # lo certified, hi not (unless top == cap passes)
     while True:
-        failed, n = _cells(corners, e, rho, math.radians(top), own, phi)
-        if not failed:
+        try:
+            failed, n = _cells(corners, e, rho, math.radians(top), own, phi)
+        except OutOfBudget:  # unknown at top: not certified there, and no failing pose to name
+            failed, n = None, 0
+            hi = top
+            if hi - lo <= res + tol:
+                return {"ok": False, "cap_certified": lo, "worst": worst, "cells": closed}
+        if failed is None:
+            pass
+        elif not failed:
             lo, closed = top, n
-            if top == cap or hi - lo <= res:
+            if top == cap or hi - lo <= res + tol:
                 return {"ok": top == cap, "cap_certified": top, "worst": worst, "cells": n}
         else:
             bad = sorted((t, p) for f in failed for t in (f[0], f[2]) for p in (f[1], f[3])  # failing at the
@@ -141,6 +160,9 @@ def certify_sector(corners: _Corners, err: dict, cap: float, own: bool = False,
             if bad and (worst is None or math.degrees(bad[0][0]) < worst["theta"]):
                 worst = {"theta": math.degrees(bad[0][0]), "push": math.degrees(bad[0][1]) % 360}
             hi = min(top, math.degrees(bad[0][0])) if bad else top
-            if hi - lo <= res:
+            if hi - lo <= res + tol:
                 return {"ok": False, "cap_certified": lo, "worst": worst, "cells": closed}
-        top = fl((lo + hi) / 2) if hi - lo > 2 * res else lo + res if lo + res < hi else lo
+        nxt = fl((lo + hi) / 2) if hi - lo > 2 * res else lo + res if lo + res < hi else lo
+        if nxt == top:  # no new θ to ask (the grid is exhausted): what is certified stands
+            return {"ok": False, "cap_certified": lo, "worst": worst, "cells": closed}
+        top = nxt

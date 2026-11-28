@@ -52,3 +52,23 @@ def test_a_cone_certified_with_its_own_balls_holds_to_the_oracle():
         assert P.solve(balance_pose(home, C, th, ph)).ok
         bad, _, _ = oracle.at(P, n=6)
         assert bad is None, (th, ph, bad)
+
+
+class _Wall:
+    """Corners whose cells can never close: every pose passes at the least ball and none at a larger one (the cap at a wall)."""
+
+    c, checks = C, 0
+
+    def passes(self, th, ph, k):
+        self.checks += 1
+        return k <= 0
+
+
+def test_a_cap_at_a_wall_ends_within_the_budget_and_is_not_certified(monkeypatch):
+    """A grid pass that cannot close its cells (splitting them down to DEPTH: hours at e = −3) runs out of BUDGET: that cap is unknown,
+    so not certified, and the search ends with the cap it did certify (here none) instead of running on."""
+    monkeypatch.setattr(cone, "BUDGET", 300)
+    corners = _Wall()
+    r = cone.certify_sector(corners, ERR, 20.0)
+    assert r["ok"] is False and r["cap_certified"] < 20.0
+    assert corners.checks < 300 * 40  # (each of the ~11 bisection passes spends at most BUDGET + one cell's corners)
