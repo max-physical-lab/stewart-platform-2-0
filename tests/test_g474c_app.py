@@ -36,7 +36,7 @@ def test_the_app_over_bytes_matches_the_python_machine_bit_for_bit():
 def test_estop_a_stall_trip_and_a_mute_drive_over_bytes():
     run([(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "power", "stop"), (1.3, "power", "enable"), (1.8, "power", "release")],
         2.4, seed=5, c_world=app_world, wire=True)
-    _, seen = run([(0.2, "power", "enable"), (0.45, "stream", 1), (0.8, "mute", 3), (1.6, "power", "release")], 2.0,
+    _, seen = run([(0.2, "power", "enable"), (0.45, "stream", 1), (0.8, "mute", 3)], 2.0,  # (no Release: the C core takes the angles away at a no-reply fault, see test_g474c_cosim)
                   c_world=app_world, wire=True)
     assert any("no reply" in f for f in seen)
 

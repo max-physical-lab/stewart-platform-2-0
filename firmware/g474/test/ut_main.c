@@ -19,6 +19,7 @@ int main(void) {
     ut_bus();
     ut_canbits();
     ut_dcmp();
+    ut_continuity();
     printf("%d checks, %d failed\n", ut_checks, ut_failures);
     return ut_failures ? 1 : 0;
 }

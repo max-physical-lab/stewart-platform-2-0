@@ -119,7 +119,9 @@ def test_a_stall_trip_and_its_clear_match():
 def test_a_silent_host_and_a_mute_drive_fault_the_same_way():
     _, seen = run([(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "silent", 1), (1.6, "power", "release")], 2.0)
     assert any("host silent" in f for f in seen)
-    _, seen = run([(0.2, "power", "enable"), (0.45, "stream", 1), (0.8, "mute", 3), (1.6, "power", "release")], 2.0)
+    # (no Release after it: the C core also takes every leg's angle away at a no-reply fault, a drive that was silent may have restarted
+    # (fw_q_forget, firmware/g474/test/ut_continuity.c); the Python spec has no qok, so its Release would be answered differently)
+    _, seen = run([(0.2, "power", "enable"), (0.45, "stream", 1), (0.8, "mute", 3)], 2.0)
     assert any("no reply" in f for f in seen)
 
 

@@ -50,6 +50,7 @@ void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
         l->quiet = -INFINITY;
         l->reply_due = -INFINITY;
         l->q = l->t_read = NAN;
+        l->q_ref = NAN;
         l->fz_t = l->fz_c = NAN; /* no follow window yet (fw_reads.c follow_check) */
         l->slot_t = l->send_at = l->rw0 = l->rw1 = l->read_slot = INFINITY;
         l->read_at = l->acq_t = -INFINITY;
@@ -94,6 +95,7 @@ void fw_run(fw_t *f, double t) {
         char m[96], l[24];
         for (int i = 0; i < FW_N; i++)
             if (out >> i & 1) f->leg[i].misses = 0;
+        fw_q_forget(f, (1u << FW_N) - 1); /* a drive that was silent may have restarted: its 0x31 begins at 0 again, so no leg's q (c + 0x31) is kept */
         fw_legs_str(l, sizeof l, out);
         snprintf(m, sizeof m, "legs %s: no reply %d\xc3\x97 %.0f ms (\xc2\xa7" "6)", l, FW_MISSES, FW_NO_REPLY * 1e3);
         fw_fail(f, m, false, false);

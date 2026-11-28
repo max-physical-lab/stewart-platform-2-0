@@ -50,6 +50,7 @@ typedef struct {
     bool adopted;      /* its drive was enabled at power-up: held where it stands, q relative to that pose, nothing written to it */
     uint8_t req_code, req_dlc; /* the reply the request out waits for (dlc 0: any length) */
     double quiet, q, qd, t_read, c, target;
+    double q_ref;      /* the crank angle the leg had when its drive went silent (fw_q_forget): the next origin picks its whole turn nearest to it; NaN: none, the CONFIG's window */
     double reply_due;  /* until when the reply to a control frame (F3 F7 0x92 0x3D) may still be on its way; -inf none (hardened: fw_reply_hazard) */
     uint8_t reply_code; /* the code of that frame */
     double cmd;        /* the last crank angle a TARGET was admitted at (the slew limiter's base) */
@@ -184,6 +185,7 @@ bool fw_fresh(fw_t *f, unsigned legs);
 void fw_boot_start(fw_t *f);
 void fw_boot_retry(fw_t *f, int leg);
 void fw_boot_restart(fw_t *f, int leg);            /* POWER reboot of one leg: its boot again, nothing sent to any other (fw_boot.c) */
+void fw_q_forget(fw_t *f, unsigned mask);          /* the drives of `mask` were silent (may have restarted): their angles are taken away (qok 0), the last q kept as the next origin's reference (fw_boot.c) */
 void fw_boot_done(fw_t *f, int leg, int kind, const fw_reply *r, double tr);
 void fw_got_pos(fw_t *f, int leg, double r, double t);
 void fw_got_trip(fw_t *f, int leg, bool tripped);
