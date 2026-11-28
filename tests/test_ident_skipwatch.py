@@ -1,0 +1,54 @@
+"""ident/skipwatch.py: against a baseline (camera off its CAD place, board placed, rods off by mm), one still frame finds the leg
+whose crank moved against its motor by a belt tooth, the others untouched, and names the tooth."""
+
+import math
+
+import numpy as np
+
+from balance.camera import Camera
+from ident import skipwatch as SW
+from ident.marker import pixels
+from vision.backing import hidden
+from vision.intrinsics import Intrinsics
+
+
+def test_one_still_finds_the_skipped_leg_and_its_tooth(rig_json):
+    rng = np.random.default_rng(3)
+    cam0 = Camera(rig_json)
+    K = np.array([[cam0.f, 0, cam0.w / 2], [0, cam0.f, cam0.h / 2], [0, 0, 1]])
+    intr = Intrinsics(K, np.zeros(5), (cam0.w, cam0.h), 0.0, 0)  # the model's own pinhole: to_model is the identity
+    bl = SW.Baseline([*rng.normal(0, 1.5, 3), *rng.normal(0, 0.5, 3)], [0.4, -0.3, 0.6, 0.002], rng.normal(0, 3, 6).tolist(),
+                     intr.to_json(), 0.6, 38)
+    m = SW.Model(rig_json, bl)
+    ids = np.flatnonzero(~hidden(rig_json, m.L))
+    pose = np.array([2.0, -3.0, 4.0, 1.0, -1.0, 2.0])
+    px = pixels(pose, m.cam, m.L[ids]) + rng.normal(0, 0.15, (len(ids), 2))
+    q = m.ik.solve(pose)  # the true cranks, on the baseline's rods
+    q[2] -= math.radians(1.125)  # leg 2's belt jumped a stage-1 tooth: its crank is 1.125° past what its motor reads
+    e, rms = m.crank_error(q, ids, px)
+    assert abs(e[2] - 1.125) < 0.05 and np.abs(np.delete(e, 2)).max() < 0.05 and rms < 0.3, (e, rms)
+    assert SW.verdict(e[2]) == "SKIPPED +1 stage-1 tooth" and SW.verdict(e[0]) == "ok"
+    assert SW.verdict(-4.5) == "SKIPPED -4 stage-1 tooth or -1 stage-2" and SW.verdict(1.7).startswith("MOVED")
+    assert SW.correction(e[2]) == 1.125 and SW.correction(1.7) == 1.7 and SW.correction(0.3) == 0.0  # a skip: whole teeth exactly
+
+
+def test_a_landing_is_checked_once_per_arrival_at_pose_0_while_held():
+    from ident.skiplanding import due
+
+    home, away = {"state": "on", "theta": [16.1, 15.9, 16, 16, 16.2, 16]}, {"state": "on", "theta": [20, 16, 16, 16, 16, 16]}
+    assert due(home, True) == (True, True)
+    assert due(home, False) == (False, False)  # checked already: not again until it leaves
+    assert due(away, False) == (False, True)  # left: armed for the next landing
+    assert due({**home, "state": "off"}, True)[0] is False  # released (it sags): not pose 0
+    assert due({**home, "run": {"phase": "running"}}, True)[0] is False and due({**home, "fault": "x"}, True)[0] is False
+
+
+def test_a_skip_is_applied_only_when_a_second_still_agrees():
+    from ident.skiplanding import same_skip
+
+    def j(e):
+        bad = [i for i, x in enumerate(e) if SW.verdict(x) != "ok"]
+        return SW.Judgement("on", [16] * 6, e, 0.5, 60, bad, [])
+
+    one, again, other = j([1.1, 0, 0, 0, 0, 0]), j([1.05, 0.1, 0, 0, 0, 0]), j([0, 1.1, 0, 0, 0, 0])
+    assert same_skip(one, again) and not same_skip(one, other) and not same_skip(j([1.7, 0, 0, 0, 0, 0]), j([1.7, 0, 0, 0, 0, 0]))
