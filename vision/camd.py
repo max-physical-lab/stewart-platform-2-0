@@ -1,14 +1,10 @@
-"""camd: the board camera's daemon on felix. One process owns the camera; HTTP is vision/camd_http.py (felix's loopback,
-deploy/endpoints.json). Why a daemon: macOS gives the camera only to a process a person allowed (TCC); start it once from
-Terminal.app on felix (Screen Sharing), click Allow, and leave the window open: `uv run --frozen python -m vision.camd`.
+"""camd: the board camera's daemon on felix. One process owns the camera: HTTP (vision/camd_http.py), the ball head's socket
+(vision/camd_uds.py). Why a daemon: macOS gives the camera only to a process a person allowed (TCC): start it once from
+Terminal.app on felix, click Allow, leave it open: `uv run --frozen python -m vision.camd`.
 
-Supervised: a camera that fails or ends marks camd dead (`/status` camera "dead") and the process exits EXIT_DEAD for launchd's
-KeepAlive to restart. One board head (its own TapSource) detects at MAX_FPS while recording or watched, 1 a second otherwise;
-each grabbed frame goes to every tap, so a slow consumer only drops its own frames. A detector exception is counted; the head
-carries on.
-
-A recording (<board_dir>/<name>/): rows.jsonl (k, mono, t, wall, ids, px, img per detected frame; ident/boardcal.py retime adds
-the legs' angles from the host's run ticks), info.json. Images: every frame in mode=lens, one every IMG_EVERY s in mode=plate.
+A camera that fails or ends marks camd dead and the process exits EXIT_DEAD (launchd KeepAlive restarts it). The board head
+detects at MAX_FPS while recording or watched, 1 a second otherwise; each frame goes to every tap. Recordings: <board_dir>/<name>/
+(rows.jsonl per detected frame, info.json; images per IMG_EVERY s in plate mode, every frame with corners in lens mode).
 """
 
 from __future__ import annotations
@@ -40,7 +36,7 @@ MAX_FPS = 6.0  # frames detected per second while recording or watched (1 otherw
 # ~2× that on felix under load, where the host faults if it is stalled > 250 ms (2026-11-28: 10/s with OpenCV's threads held ~1 core)
 NICE = 10  # below the host
 PROFILES = {"board": dict(fps=30.0), "ball": dict(fps=120.0)}  # the camera's rate per profile (main: --cam-fps, --ball-fps)
-EXIT_DEAD = 3  # the process exit when the camera died: launchd restarts it (KeepAlive)
+EXIT_DEAD = 3  # the exit when the camera died (launchd KeepAlive restarts it)
 DEATH_NONES = 5  # consecutive empty reads before the stream counts as ended
 REC_MAX_S = 600.0
 NAME = re.compile(r"^[a-z0-9_-]{1,40}$")
@@ -83,7 +79,7 @@ class Camd:
         self.src = open_src(profile)
         self.frame, self.t, self.n, self.t0 = None, 0.0, 0, time.monotonic()
         self.rec: dict | None = None
-        self.last: tuple = (np.zeros(0, int), np.zeros((0, 2)), 0.0)  # ids, px, the grab on the wall clock
+        self.last: tuple = (np.zeros(0, int), np.zeros((0, 2)), 0.0, None)  # ids, px, the grab on the wall clock, its mono (None: none yet)
         self.watched = 0.0  # monotonic: /frame was asked for until then (frames are detected at max_fps, not 1/s)
         self.dead: str | None = None
         self.exit = 0  # the process exit code once the camera died (EXIT_DEAD), else 0
@@ -153,7 +149,7 @@ class Camd:
                 img = gray(g.image)
                 ids, px = detect(self.target, img, self.det)
                 with self.lock:
-                    self.last = (ids, px, time.time() - (time.monotonic() - g.t_recv))
+                    self.last = (ids, px, time.time() - (time.monotonic() - g.t_recv), g.t_recv)
                 self._log(img, g.t_recv, ids, px)
             except Exception as e:  # a detector exception is counted; the head carries on
                 with self.lock:
@@ -247,8 +243,10 @@ class Camd:
         """The newest detection (ident/skipwatch.py): asking keeps detection at max_fps for 3 s."""
         with self.lock:
             self.watched = time.monotonic() + 3.0
-            ids, px, wall = self.last
-        return {"wall": round(wall, 4), "ids": ids.tolist(), "px": np.round(px, 3).tolist()}
+            ids, px, wall, mono = self.last
+        if mono is None:
+            raise Unavailable("no frame yet")
+        return {"mono": round(mono, 6), "wall": round(wall, 4), "ids": ids.tolist(), "px": np.round(px, 3).tolist()}
 
     def snap(self) -> bytes:
         with self.lock:
@@ -290,8 +288,10 @@ def main() -> None:
                 os._exit(camd.exit)
 
     threading.Thread(target=watch, daemon=True, name="watch").start()
-    from .camd_http import serve  # the HTTP face imports this module's errors, so it is imported here
+    from .camd_http import serve  # (imports this module's errors: so, here)
+    from .camd_uds import start as uds_start
 
+    uds_start(camd)
     serve(camd, a.bind, a.port)
 
 

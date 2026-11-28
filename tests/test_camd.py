@@ -81,7 +81,7 @@ def test_board_head_survives_a_detector_exception(monkeypatch):
 
     monkeypatch.setattr(camd, "detect", flaky)
     d = camd.Camd(lambda p: FakeSrc([frame(0), frame(1), frame(2)], pace=0.25), Target())
-    d.newest()  # watched: detection at max_fps, so each 0.25 s frame is detected
+    d.watched = time.monotonic() + 3.0  # watched: detection at max_fps, so each 0.25 s frame is detected
     assert wait_for(lambda: len(seen) >= 2 and d.health()["errors"] == 1, 2.0)
     assert d.health()["camera"] == "ok" and len(seen) >= 2
 
@@ -123,6 +123,15 @@ def test_profile_switch_refused_while_recording(out):
     d.stop()
 
 
+def call_on(server, path: str, method: str = "GET") -> int:
+    req = urllib.request.Request(f"http://127.0.0.1:{server.server_address[1]}{path}", method=method, data=b"" if method == "POST" else None)
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            return r.status
+    except urllib.error.HTTPError as e:
+        return e.code
+
+
 def test_http_status_codes(out):
     live = camd.Camd(lambda p: FakeSrc(), Target())
     dead = camd.Camd(lambda p: FakeSrc([CameraError("gone")]), Target())
@@ -142,7 +151,7 @@ def test_http_status_codes(out):
     try:
         assert call("GET", "/status") == 200
         assert call("GET", "/snap") == 503  # no frame yet
-        assert call("POST", "/record?name=r1&mode=plate&seconds=60") == 200
+        assert call("POST", "/record?name=r1&mode=plate&seconds=60") == 201
         assert call("POST", "/record?name=r2&mode=plate&seconds=60") == 409  # one at a time
         assert call("POST", "/record?name=a%20b&mode=plate&seconds=60") == 400  # a bad name is refused before "busy"
         assert call("GET", "/record?name=r3") == 405
@@ -150,7 +159,7 @@ def test_http_status_codes(out):
         assert call("GET", "/nope") == 404
         dead_server = ThreadingHTTPServer(("127.0.0.1", 0), camd_http.make_handler(dead, threading.Semaphore(2)))
         threading.Thread(target=dead_server.serve_forever, daemon=True).start()
-        assert urllib.request.urlopen(f"http://127.0.0.1:{dead_server.server_address[1]}/status", timeout=5).status == 200
+        assert call_on(dead_server, "/status") == 503  # a dead camera's status says so
         dead_server.shutdown()
     finally:
         server.shutdown()

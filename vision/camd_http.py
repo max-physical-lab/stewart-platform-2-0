@@ -19,8 +19,9 @@ from .camd import BadRequest, Busy, Camd, Unavailable
 
 GET_PATHS = ("/status", "/frame", "/snap", "/stream")
 POST_PATHS = ("/record", "/stop", "/profile")
-STREAM_MAX = 2  # concurrent /stream clients (00-R10: the hub's proxy caps its own too)
-STREAM_FPS, STREAM_W = 10.0, 640  # the defaults; the proxy asks for exactly these
+STREAM_MAX = 3  # concurrent /stream clients (§6.5): a fourth gets 503
+STREAM_FPS = 5.0  # the most a stream client gets a second (§6.5); a request above it is capped
+STREAM_W, STREAM_H, STREAM_Q = 640, 480, 70  # the frame size and JPEG quality (§6.5)
 
 
 def _num(q: dict, key: str, default: float) -> float:
@@ -30,14 +31,13 @@ def _num(q: dict, key: str, default: float) -> float:
         raise BadRequest(f"{key}: a number") from None
 
 
-def _jpeg(img, w: int) -> bytes:
-    if w < img.shape[1]:
-        img = cv2.resize(img, (w, round(img.shape[0] * w / img.shape[1])), interpolation=cv2.INTER_AREA)
-    return cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
+def _jpeg(img) -> bytes:
+    img = cv2.resize(img, (STREAM_W, STREAM_H), interpolation=cv2.INTER_AREA)
+    return cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, STREAM_Q])[1].tobytes()
 
 
 def make_handler(camd: Camd, streams: threading.Semaphore) -> type[BaseHTTPRequestHandler]:
-    def stream(fps: float, w: int) -> Generator[bytes, None, None]:
+    def stream(fps: float) -> Generator[bytes, None, None]:
         """multipart/x-mixed-replace frames of the newest image, at most `fps` a second: one tap for this client only."""
         tap = camd.tap()
         try:
@@ -46,7 +46,7 @@ def make_handler(camd: Camd, streams: threading.Semaphore) -> type[BaseHTTPReque
                 if time.monotonic() < due:
                     continue
                 due = time.monotonic() + 1.0 / fps
-                body = _jpeg(g.image, w)
+                body = _jpeg(g.image)
                 yield b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n" % len(body) + body + b"\r\n"
         finally:
             camd.untap(tap)
@@ -66,7 +66,7 @@ def make_handler(camd: Camd, streams: threading.Semaphore) -> type[BaseHTTPReque
                     return self._stream(parse_qs(u.query))
                 if u.path == "/frame":
                     return self._send(200, camd.newest())
-                return self._send(200, camd.health())
+                return self._send(503 if camd.dead else 200, camd.health())  # dead: 503 with camera "dead" and the error
             except Unavailable as e:
                 return self._send(503, {"ok": False, "msg": str(e)})
             except BadRequest as e:
@@ -86,7 +86,7 @@ def make_handler(camd: Camd, streams: threading.Semaphore) -> type[BaseHTTPReque
                     res = camd.stop()
                 else:
                     res = camd.set_profile(q.get("name", ""))
-                return self._send(200, res)
+                return self._send(201 if u.path == "/record" else 200, res)
             except BadRequest as e:
                 return self._send(400, {"ok": False, "msg": str(e)})
             except Busy as e:
@@ -95,18 +95,18 @@ def make_handler(camd: Camd, streams: threading.Semaphore) -> type[BaseHTTPReque
                 return self._send(503, {"ok": False, "msg": str(e)})
 
         def _stream(self, q: dict) -> None:
-            fps, w = _num(q, "fps", STREAM_FPS), int(_num(q, "w", STREAM_W))
-            if not 0 < fps <= 30 or not 160 <= w <= 1280:
-                raise BadRequest("fps in (0, 30], w in [160, 1280]")
+            fps = _num(q, "fps", STREAM_FPS)
+            if not 0 < fps <= 30:
+                raise BadRequest("fps: a number in (0, 30]")
             if camd.dead:
                 raise Unavailable(camd.dead)
             if not streams.acquire(blocking=False):
-                return self._send(409, {"ok": False, "msg": f"{STREAM_MAX} stream clients already"})
+                return self._send(503, {"ok": False, "msg": f"{STREAM_MAX} stream clients already"})
             self.send_response(200)
             self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-            gen = stream(fps, w)
+            gen = stream(min(fps, STREAM_FPS))
             try:
                 for chunk in gen:
                     self.wfile.write(chunk)

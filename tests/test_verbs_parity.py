@@ -63,6 +63,8 @@ def test_every_cli_round_trips():
     from host.routetable import ROUTES
 
     for r in ROUTES:
+        if r.cli is None:  # a route with no CLI usage says why (cli_why): nothing to round-trip
+            continue
         argv, want = _example(r)
         ns = ap.parse_args(argv)
         assert ns.row is r and {k: getattr(ns, k) for k in want} == want, (r.path, argv)
