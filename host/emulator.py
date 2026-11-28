@@ -1,6 +1,6 @@
 """The emulated G474 on a pty: the real link's code tested end to end without hardware.
 
-    uv run python -m host.emulator [--plant mujoco|crude] [--ball golf] [--seed 0] [--booted] [--timescale 1]
+    uv run python -m host.emulator [--plant mujoco|crude] [--ball golf] [--seed 0] [--booted] [--timescale 1] [--camera-fd N]
         EMU_DEVICE=/dev/ttys012      (printed once the machine is built: connect a host to it)
         EMU_CALIB={"turns": [...]}   (the CONFIG's homing turns of where its cranks landed: the host's calibration for it)
 
@@ -14,6 +14,8 @@ when the host's CONFIG comes); `--booted`: on at pose 0.
 Faults for tests: SIGUSR1 toggles MUTE (the uplink goes silent, the downlink still works), SIGUSR2 DEAF (host frames are ignored: a
 G474 whose USB RX hung; its USB_FAULT then fires); and, as lines on stdin (EmuProcess.command), the drives' (host/emu/drivelink.py):
 `fault <leg> mute|frozen_f5|trip|lose_enable [off]`, and `reboot <cause>` (the firmware powers up again, the drives as they were).
+With `--camera-fd N` (mujoco plant) the sim's camera looks at the plant and writes its frames to fd N (host/emu/camwire.py, read by
+host/emucam.py), and `ball place|drop|throw|remove [json]` on stdin is the world's hand; without it nothing of this runs.
 
 What it does not model: the USB bus (no latency, jitter or loss beyond the pty's; host/usb.py has those for the simulated link),
 bus-off and error frames (the buses are balance/can.py's), a wiring other than the identity one."""
@@ -42,8 +44,8 @@ CHUNK = 0.004  # plant s the world advances between two looks at the pty
 
 
 class Emulator:
-    def __init__(self, rig: R.Rig, clock: Clock):
-        self.rig, self.clock = rig, clock
+    def __init__(self, rig: R.Rig, clock: Clock, cam=None):
+        self.rig, self.clock, self.cam = rig, clock, cam  # cam: a host/emu/camwire.py CamWire, or None
         self.base, self.c0 = rig.world.p.t, clock.now()  # plant s at serving's start
         self.mute = self.deaf = False
         self.cmds: queue.SimpleQueue = queue.SimpleQueue()
@@ -59,8 +61,16 @@ class Emulator:
             self.rig.world.fault(int(a[1]), a[2], len(a) < 4 or a[3] != "off")
         elif a[0] == "reboot":
             self.rig.reboot(int(a[1]))
+        elif a[0] == "ball" and self.cam is not None:
+            from .emu.camwire import parse_ball  # noqa: PLC0415
+
+            act, msg = parse_ball(line)
+            try:
+                self.cam.ball(act, msg)
+            except ValueError as e:  # (a throw that is not physical: said, the emulator goes on)
+                print(f"EMU_BALL_REFUSED {act}: {e}", file=sys.stderr, flush=True)
         else:
-            raise ValueError(f"emulator command {line!r}: fault <leg> <kind> [off] | reboot <cause>")
+            raise ValueError(f"emulator command {line!r}: fault <leg> <kind> [off] | reboot <cause> | ball <act> [json] (--camera-fd)")
 
     def _advance(self) -> float:
         """The world on toward the clock's time by at most CHUNK; how far behind it is, plant s."""
@@ -68,8 +78,10 @@ class Emulator:
         want = self.base + self.clock.now() - self.c0
         if ghost:
             ghost.feed(w.p.t)
-        w.advance(min(want, w.p.t + CHUNK))
+        w.advance(min(want, w.p.t + CHUNK) if self.cam is None else min(want, w.p.t + CHUNK, self.cam.next_exposure()))
         w._emit()
+        if self.cam is not None:
+            self.cam.pump()
         return want - w.p.t
 
     def serve(self, tp: FdTransport, stop: threading.Event) -> None:
@@ -114,6 +126,10 @@ class EmuProcess:
         self.proc.stdin.write(line + "\n")
         self.proc.stdin.flush()
 
+    def ball(self, act: str, **msg) -> None:
+        """The world's hand (launched with a camera): `act` one of place, drop, throw, remove; msg as the page's."""
+        self.command(f"ball {act} {json.dumps(msg)}" if msg else f"ball {act}")
+
     def close(self) -> None:
         if self.proc.poll() is None:
             self.proc.terminate()
@@ -124,11 +140,14 @@ class EmuProcess:
                 self.proc.wait()
 
 
-def launch(ball: str = "golf", seed: int = 0, booted: bool = False, timescale: float = 1.0, plant: str = "mujoco") -> EmuProcess:
-    """The emulator as a child process (its own plant), once it has printed its device and calibration; RuntimeError if it does not come up."""
+def launch(ball: str = "golf", seed: int = 0, booted: bool = False, timescale: float = 1.0, plant: str = "mujoco",
+           camera_fd: int | None = None, camera_truth: bool = False) -> EmuProcess:
+    """The emulator as a child process (its own plant), once it has printed its device and calibration; RuntimeError if it does not come up.
+    camera_fd: a pipe's write end the child inherits (the same number there) for its camera's frames (host/emu/camwire.py)."""
     cmd = [sys.executable, "-m", "host.emulator", "--ball", ball, "--seed", str(seed), "--timescale", str(timescale), "--plant", plant]
-    proc = subprocess.Popen(cmd + (["--booted"] if booted else []), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
-                            cwd=Path(__file__).resolve().parent.parent)
+    cam = [] if camera_fd is None else ["--camera-fd", str(camera_fd), *(["--camera-truth"] if camera_truth else [])]
+    proc = subprocess.Popen(cmd + (["--booted"] if booted else []) + cam, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                            cwd=Path(__file__).resolve().parent.parent, pass_fds=() if camera_fd is None else (camera_fd,))
     box: list = []
 
     def read() -> None:
@@ -153,10 +172,17 @@ def main(argv=None) -> None:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--booted", action="store_true", help="on at pose 0 instead of cold")
     ap.add_argument("--timescale", type=float, default=1.0, help="link seconds per wall second (the host must use the same)")
+    ap.add_argument("--camera-fd", type=int, default=None, help="write the camera's frames to this fd (host/emu/camwire.py; mujoco plant)")
+    ap.add_argument("--camera-truth", action="store_true", help="(tests) each row with the ball's true x, y")
     args = ap.parse_args(argv)
     rig = R.build(args.seed, args.plant, args.booted, args.ball)
     clock = Clock(args.timescale)
-    emu = Emulator(rig, clock)
+    cam = None
+    if args.camera_fd is not None:
+        from .emu.camwire import CamWire  # noqa: PLC0415
+
+        cam = CamWire(getattr(rig.world.p, "plant", rig.world.p), args.camera_fd, args.seed, args.camera_truth)
+    emu = Emulator(rig, clock, cam)
     tp, device, slave = open_pty()
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
