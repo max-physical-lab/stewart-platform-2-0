@@ -27,8 +27,9 @@ const SILENT_MS = 4000; // frames come at ~60 Hz while the session runs; a rebui
 
 export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onPlan = (..._a) => {}, onRanges = (..._a) => {},
   onRefused = (..._a) => {}, onError = (..._a) => {}, onDown = (..._a) => {}, onOpen = (..._a) => {}, onWarming = (..._a) => {},
-  onThrow = (..._a) => {}, onPreview = (..._a) => {}, now = () => performance.now() } = {}) {
-  const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?progress=1`;
+  onThrow = (..._a) => {}, onPreview = (..._a) => {}, onReadiness = (..._a) => {}, now = () => performance.now() } = {}) {
+  // role=gui: a person's page (host/leasing.py: with this server's own Origin, which a browser sends, it may take the lease: U2)
+  const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?progress=1&role=gui`;
   // heard: the last message; still: no frames due; ever: a line has been up (a failed redial is not "no host")
   let ws = null, up = false, ever = false, ticking = false, heard = 0, still = true;
   // a handler that throws costs its own message, not the line: the frames behind it, and the animation frame that hands them on, go on
@@ -41,7 +42,7 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
   document.addEventListener('visibilitychange', () => { if (document.hidden) play.flush(); });
   // what is not a frame is handled in its place among them: after the frames the host sent before it
   const inOrder = (fn) => (m) => { const run = () => guard(fn)(m); if (document.hidden) run(); else play.after(run); };
-  const [plan, ranges, refused, error, thrown, preview] = [onPlan, onRanges, onRefused, onError, onThrow, onPreview].map(inOrder);
+  const [plan, ranges, refused, error, thrown, preview, readiness] = [onPlan, onRanges, onRefused, onError, onThrow, onPreview, onReadiness].map(inOrder);
 
   function connect() {
     const s = ws = new WebSocket(url);
@@ -62,6 +63,7 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
       else if (m.type === 'error') error(m);
       else if (m.type === 'throw') thrown(m.throw); // every page's: a throw let go, with the host's arc
       else if (m.type === 'preview') preview(m.throw); // this page's aim, solved by the host
+      else if (m.type === 'readiness') readiness(m); // which modes may run now (08 §4.3), anew
     };
     s.onclose = () => { if (s === ws) lost(); };
   }

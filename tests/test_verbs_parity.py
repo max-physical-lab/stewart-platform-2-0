@@ -100,3 +100,27 @@ def test_every_route_is_listed():
         listed = {r.path for r in ROUTES if kind in r.kinds and r.path.startswith("/api/")}
         assert api == listed, (kind, api ^ listed)
         assert not [p for p in paths if p and p not in api and not p.startswith(static)], (kind, paths - api)  # ("": the web/ catch-all)
+
+
+FIXTURE = "tests/fixtures/verbs.json"  # the rows with a widget, for tests/control_verbs.test.mjs (node reads no Python)
+
+
+def fixture() -> list[dict]:
+    from host import verbs
+
+    return [{"verb": v.name, "widget": v.widget} for v in verbs.rows() if v.widget]
+
+
+def test_the_page_fixture_is_the_verb_table():
+    """tests/fixtures/verbs.json is the table's widget rows (regenerate: uv run python -m tests.test_verbs_parity)."""
+    import json
+    from pathlib import Path
+
+    assert json.loads((Path(__file__).resolve().parents[1] / FIXTURE).read_text()) == fixture()
+
+
+if __name__ == "__main__":
+    import json
+    from pathlib import Path
+
+    (Path(__file__).resolve().parents[1] / FIXTURE).write_text(json.dumps(fixture(), indent=1) + "\n")

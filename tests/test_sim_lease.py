@@ -32,8 +32,8 @@ def test_sim_frame_carries_driver_and_lease():
     run(go())
 
 
-def test_sim_takeover_needs_claim_after_lapse(monkeypatch):
-    monkeypatch.setattr(leasing, "STRICT_TAKEOVER", True)
+def test_sim_takeover_needs_claim_after_lapse():
+    assert leasing.STRICT_TAKEOVER is True  # P1.6 (D10)
 
     async def go():
         app = make_app(prewarm=True)

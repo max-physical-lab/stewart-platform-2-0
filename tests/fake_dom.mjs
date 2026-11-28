@@ -15,6 +15,7 @@ class Node {
   append(...cs) { this.children.push(...cs.map((c) => (typeof c === 'string' ? text(c) : c))); }
   prepend(...cs) { this.children.unshift(...cs.map((c) => (typeof c === 'string' ? text(c) : c))); }
   replaceChildren(...cs) { this.children = []; this.append(...cs); }
+  insertBefore(n, ref) { this.children = this.children.filter((c) => c !== n); const i = this.children.indexOf(ref); this.children.splice(i < 0 ? this.children.length : i, 0, n); return n; }
   get textContent() { return this._text + this.children.map((c) => c.textContent).join(''); }
   set textContent(t) { this.children = []; this._text = String(t); }
   get classList() { const n = this; return { toggle: () => {}, add: () => {}, remove: () => {}, contains: (c) => n.className.split(' ').includes(c) }; }

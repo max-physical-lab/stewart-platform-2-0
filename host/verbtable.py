@@ -52,7 +52,7 @@ VERBS: tuple[Verb, ...] = (
          cli="run NAME [k=v …] [--record ID]", agent_arm=True, summary="run a script (record: tape it as a run)", owner="P1.2"),
     Verb("stopScript", None, lease="free", paused_ok=True, widget="script.stop", cli="stop-script", summary="end the running script",
          owner="P1.3"),
-    Verb("ranges", None, kinds=frozenset({SIM}), lease="free", coalesced=True, args=args("pose:pose params?:params"), widget="target.walls",
+    Verb("ranges", None, kinds=frozenset({SIM}), lease="free", coalesced=True, args=args("pose:pose params?:params"), widget=None,
          cli_why="the sliders' reachable intervals for the page; an agent uses the geom routes", owner="existing"),
     Verb("return", None, kinds=frozenset({SIM}), args=args("distance?:num azimuth?:num height?:num"), widget="ret.aim",
          cli="return [--distance D] [--azimuth A] [--height H]", agent_arm=True, summary="Return's target (emu/real from P5.7)",
@@ -65,7 +65,7 @@ VERBS: tuple[Verb, ...] = (
     _sim("preview", lease="free", paused_ok=True, widget="pitcher.preview"),
     _sim("undisturb", lease="free", paused_ok=True, widget="disturb.off"),
     *(_sim(a, widget=f"pitcher.{a}") for a in BALL_ACTIONS),
-    _sim("reset", widget="pitcher.reset", cli="sim reset"),
+    _sim("reset", cli="sim reset"),  # no widget: the page has no Reset (a new ball, sim.kind, rebuilds)
     _sim("kind", args=args("kind:str@"), widget="pitcher.kind", cli="sim kind NAME"),
     _sim("disturb", widget="disturb.add"),
     _sim("stream", widget="disturb.stream"),

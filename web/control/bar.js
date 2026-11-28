@@ -10,7 +10,7 @@
 import { sliderOf, spanOf, spanText } from './chart/timeaxis.js';
 import { LO, ceiling, cut, rateText, settle } from './timescale.js';
 import { icon } from './disturb/gicons.js';
-import { el } from './ui.js';
+import { el, tag } from './ui.js';
 
 const KEY = 'stewart-control-theme';
 const store = {
@@ -31,15 +31,16 @@ const helpNodes = () => HELP.flatMap(({ title, items }) => [el('h3', {}, title),
 // the ⋯ band: a tablet's width, not a phone's (phone.js owns a phone's bar: body.phone)
 const TABLET = '(min-width: 641px) and (max-width: 900px) and (min-height: 521px)';
 
-// modes: [[id, label, title, group]]; onMode(id) chosen here; onGhost(on);
+// modes: [[id, label, title, group]] (modebar.js modeList: the host's); onMode(id) chosen here; onGhost(on);
 // onRate(k) (a timescale asked); onStop() (E-stop: sent always; the host refuses what does not apply); feed: the
-// charts' (its window); onReset: the layout; show: nodes for the Show popover; pause: the Pause button (pause.js), first in SIM.
-export function makeBar({ modes, onMode, onGhost, onRate, onStop, onEndLoads = () => {}, feed, onReset, show, pause }) {
+// charts' (its window); onReset: the layout; show: nodes for the Show popover; pause: the Pause button (pause.js), first in SIM;
+// badges: sections after E-stop (the lease chip, lease.js; the machine pill, machinepill.js).
+export function makeBar({ modes, onMode, onGhost, onRate, onStop, onEndLoads = () => {}, feed, onReset, show, pause, badges = [] }) {
   const opt = (label, title, onclick) => el('button', { class: 'opt', title, onclick }, label);
   const sec = (...c) => el('div', { class: 'sec' }, ...c);
 
   // ---- SIM ----
-  const rate = el('input', { type: 'range', id: 'rate', min: LO, max: 2, step: 0.01, value: 0,
+  const rate = el('input', { type: 'range', id: 'rate', 'data-verb': 'sim.timescale', 'data-widget': 'bar.rate', min: LO, max: 2, step: 0.01, value: 0,
     'aria-label': 'time scale (log2)' });
   const rateOut = el('output', { id: 'rate-out' }, '–'), rateMax = el('span', { class: 'muted' }, '');
   let kMax = null, top = 2, asked = null; // top: the ceiling, log2; asked: what this page sent, until the frames carry it
@@ -63,6 +64,7 @@ export function makeBar({ modes, onMode, onGhost, onRate, onStop, onEndLoads = (
   const pills = new Map(), own = new Map();
   const mode = sec(el('b', {}, 'MODE'));
   mode.classList.add('mode');
+  tag(mode, 'mode', 'bar.modes');
   let group = null;
   for (const [id, label, title, g] of modes) {
     if (g !== group) mode.append(el('span', { class: 'title' }, g)); // Auto | Manual: the machine's, then the user's
@@ -169,7 +171,7 @@ export function makeBar({ modes, onMode, onGhost, onRate, onStop, onEndLoads = (
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMore(false); });
 
   const root = el('nav', { class: 'topbar sys' },
-    sec(el('h1', {}, 'Playground')), sim, mode, estop, tool, moreSec);
+    sec(el('h1', {}, 'Playground')), sim, mode, estop, ...badges, tool, moreSec);
   document.body.append(root, pop, helpPop, more, chip);
   place();
   // the bar's bottom (it wraps on a phone): what sits under it starts there (--bar-bottom: the chip row, the paused badge)
@@ -206,9 +208,13 @@ export function makeBar({ modes, onMode, onGhost, onRate, onStop, onEndLoads = (
     },
     show: mark, // a mode chosen elsewhere (another page, the host)
     loads(on) { if (on) endLoads.removeAttribute('data-off'); else endLoads.setAttribute('data-off', ''); },
-    // why the controls wait (paused, power off, no link: null when none): the pills' titles say it (their own back
-    // when none), and the chip under the bar
-    lock(w) { why = w; for (const [id, p] of pills) { p.disabled = !!w; p.title = w ?? own.get(id); } paintChip(); },
+    // why the controls wait (paused, power off, no link, another page drives: null when none): the pills' titles say it
+    // (their own back when none), and the chip under the bar; modeWhy(id): why that mode may not run (modebar.js), else null
+    lock(w, modeWhy = (_id) => null) {
+      why = w;
+      for (const [id, p] of pills) { const m = w ?? modeWhy(id); p.disabled = !!m; p.title = m ?? own.get(id); }
+      paintChip();
+    },
     say,
     ghost: () => ghostOn,
     // hello.sim: {kMax, disturb} | null (a real machine: no time scale, no Disturb)

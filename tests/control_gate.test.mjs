@@ -6,33 +6,43 @@ import test from 'node:test';
 import { install } from './fake_dom.mjs';
 
 install();
-const { PAUSED_DRAFT, WHY, gateFrom, outOfReach, status, targetHint, whyNot } = await import('../web/control/status.js');
+const { LEASED, PAUSED_DRAFT, WHY, gateFrom, has, outOfReach, status, targetHint, whyNot } = await import('../web/control/status.js');
 const { noteOf } = await import('../web/control/target.js');
 const { pauseControl } = await import('../web/control/pause.js');
 const { makeRefusals, plain, route } = await import('../web/control/refusals.js');
 const { powerCard } = await import('../web/control/power.js');
 const { movePanel } = await import('../web/control/move.js');
 
-const up = { up: true, paused: false, off: false, real: false };
+const up = { up: true, paused: false, off: false, lead: null };
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
 const POWER = (state, o = {}) => ({ state, drives: ['on', 'on', 'on', 'on', 'on', 'on'], fault: null, clearable: false, ...o });
 const byLabel = (root, label) => root.querySelectorAll('button').find((b) => b.textContent === label);
 
-test('the gate: ok when linked, running and powered; one reason each for paused, off, real and a lost link', () => {
+test('the gate: ok when linked, running, powered and nobody else drives; one reason each, the link first', () => {
   assert.equal(gateFrom(up).ok, true);
   assert.equal(whyNot(gateFrom(up)), null);
   const paused = gateFrom({ ...up, paused: true });
   assert.equal(paused.ok, false);
   assert.equal(whyNot(paused), WHY.paused);
+  assert.equal(whyNot(paused, { paused: false }), null, 'Release: taken while paused');
   const off = gateFrom({ ...up, off: true });
   assert.equal(whyNot(off), WHY.off);
   assert.equal(whyNot(off, { off: false }), null, 'the Pitcher: its world runs without the drives');
-  const real = gateFrom({ ...up, real: true });
-  assert.equal(whyNot(real), null, 'a real machine takes the machine\'s commands');
-  assert.equal(whyNot(real, { sim: true }), WHY.real);
+  const led = gateFrom({ ...up, lead: '#7 agent' });
+  assert.equal(led.ok, false);
+  assert.equal(whyNot(led), LEASED('#7 agent'));
+  assert.equal(whyNot(led), 'Another page drives (#7 agent): Take control');
+  assert.equal(whyNot(led, { free: true }), null, 'a free verb (E-stop, a script\'s Stop) is every page\'s');
   const down = gateFrom({ ...up, up: false, paused: true });
   assert.equal(down.ok, false);
   assert.equal(whyNot(down), WHY.down, 'no link is the first reason');
+});
+
+test('has: whether this hub takes a verb (hello.verbs), not a kind flag', () => {
+  const hello = { verbs: [{ type: 'sim', action: 'drop' }, { type: 'move', action: null }] };
+  assert.ok(has(hello, 'sim', 'drop') && has(hello, 'move'));
+  assert.equal(has(hello, 'sim', 'throw'), null);
+  assert.equal(has({}, 'move'), null);
 });
 
 test('refusals: one route per type, and per sim action; a pause or a rate never lands on the Pitcher', () => {
@@ -113,13 +123,14 @@ test('the no-ball line names the Pitcher\'s Place, not a Drop', () => {
 
 test('Enable waits with its reason while gated; Release stays (the host takes it while paused)', () => {
   const sent = [];
-  const c = powerCard(desk, (m) => sent.push(m));
-  c.frame(POWER('stopped'));
+  const c = powerCard(desk, (m) => sent.push(m), { clock: () => 0, later: () => 0 });
+  c.frame(POWER('stopped'), { enable: null, release: null, stop: null, clear: 'not_clearable', reboot: 'not_a_machine' });
   c.gate(WHY.paused);
   assert.equal(byLabel(c.root, 'Enable').disabled, true);
   assert.equal(byLabel(c.root, 'Enable').title, WHY.paused);
   assert.equal(byLabel(c.root, 'Release').disabled, false);
   byLabel(c.root, 'Release').dispatch('click');
+  byLabel(c.root, 'Confirm release').dispatch('click'); // two presses (power.js ARM_MS)
   assert.deepEqual(sent, [{ type: 'power', action: 'release' }]);
   c.gate(null);
   assert.equal(byLabel(c.root, 'Enable').disabled, false);

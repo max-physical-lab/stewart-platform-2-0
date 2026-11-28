@@ -6,7 +6,7 @@
 // is not checked); it checks first when the verdict is missing.
 import { num } from './readout.js';
 import { wayOut } from './status.js';
-import { button, el, note } from './ui.js';
+import { button, el, note, tag } from './ui.js';
 
 // running() -> the host is connected; go(target, speed) sends the move.
 export function movePanel({ running, go: send, getTarget, check }) {
@@ -18,7 +18,7 @@ export function movePanel({ running, go: send, getTarget, check }) {
   const out = el('output', {}, '60 %');
   range.addEventListener('input', () => { out.textContent = `${range.value} %`; });
   const speed = { get: () => +range.value };
-  const goBtn = button('Go', go, true), goTitle = 'Go: plan the move from the machine\'s setpoint and run it';
+  const goBtn = tag(button('Go', go, true), 'move', 'move.go'), goTitle = 'Go: plan the move from the machine\'s setpoint and run it';
   let blocked = null; // why Go waits (paused, power off, no link: gate()), null: it does not
 
   function go() {

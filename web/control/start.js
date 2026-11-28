@@ -33,6 +33,7 @@ export async function start(build) {
     onRanges: (r) => ui?.ranges(r),
     onThrow: (t) => ui?.thrown(t),
     onPreview: (t) => ui?.preview(t),
+    onReadiness: (r) => ui?.readiness(r),
     onRefused: (r) => ui?.refused(r),
     onError: (e) => { // a fatal one closes the line: a new session on reconnect
       if (ui) ui.error(e);

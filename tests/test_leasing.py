@@ -50,14 +50,15 @@ def test_first_command_takes_a_free_lease_and_another_page_is_refused(kind):
 
 
 @pytest.mark.parametrize("kind", ["sim", "real"])
-def test_lapsed_lease_goes_to_any_command_unless_strict(kind, monkeypatch):
+def test_lapsed_lease_is_taken_by_a_claim_only(kind, monkeypatch):
     live, out = _live(kind)
     admit, mode = _admit(kind), {"type": "mode", "mode": "idle"}
     live.lease.take(7, mode)
     live.lease.clock.t += LEASE + 0.1
-    assert admit(live, mode, 8) is True  # P1.3: a lapsed lease is any page's next command (as hwc's own rule)
-    monkeypatch.setattr(leasing, "STRICT_TAKEOVER", True)  # P1.6 (D10): only a claim takes a lapsed lease
+    assert leasing.STRICT_TAKEOVER is True  # P1.6 (D10): only a claim takes a lapsed lease
     assert admit(live, mode, 8) is False and admit(live, {"type": "claim"}, 8) == "claimed"
+    monkeypatch.setattr(leasing, "STRICT_TAKEOVER", False)  # P1.3's transition: a lapsed lease was any page's next command
+    assert admit(live, mode, 9) is True
 
 
 def test_force_needs_hand_on_plate_and_a_person():

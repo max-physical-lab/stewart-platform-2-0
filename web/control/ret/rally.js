@@ -7,7 +7,7 @@
 // and the wall's restitution, host/wallearn.py). In the scene: the wall's face as the host believes it now (the taped
 // one plus what it has learned) with the aim mark. Nothing here plans or measures: the numbers are the host's
 // (frame host.ret.rally); no input handling is added to the view (the wall is not pickable).
-import { button, el, note, slider } from '../ui.js';
+import { button, el, note, slider, tag } from '../ui.js';
 
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const PHASES = { approaching: 'going home', waiting: 'waiting for the serve: Serve, or drop one (Pitcher)',
@@ -74,6 +74,7 @@ export function rallyCard(desk, send, v) {
   const win = desk.add({ id: 'rally', kind: 'card', title: 'Rally', sizes: ['m'], widths: { m: 286 },
     body: [rows.distance.root, rows.azimuth.root, rows.height.root, rows.offset.root,
       el('div', { class: 'cells four' }, serve), readout, status.root] });
+  tag(win.root, 'rally', 'rally.aim');
   const wall = wallMesh(v);
   const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
   const hide = () => { if (wall.root.visible) { wall.root.visible = false; drawn = ''; v.render(); } };

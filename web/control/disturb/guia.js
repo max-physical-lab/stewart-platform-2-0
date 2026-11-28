@@ -6,6 +6,7 @@
 // it says Resume to disturb (the tools stay on).
 import { GESTURES, SURFACE, activeOf, icon } from './gicons.js';
 import { DIRS, KINDS, axisWord } from './gmodel.js';
+import { tag } from '../ui.js';
 
 const NAME = { hit: 'Click', push: 'Drag', twist: 'Rim', wind: 'Ball', shake: 'Table', weight: 'Weight', loop: 'Loop' }; // the short labels
 const TIP = { hit: 'Press on the plate: a click hits, its ring fills to the cap', push: 'Drag on the plate: a push along the drag',
@@ -45,7 +46,7 @@ export function mountDock(ctx) {
   root.append(note, kindRow, mods);
 
   const cells = {};
-  const grid = make('div', 'g-grid');
+  const grid = tag(make('div', 'g-grid'), 'sim.stream', 'disturb.stream'); // a press-and-drag streams the load (gesture.js)
   for (const g of GESTURES) {
     const c = make('button', 'g-ic', { type: 'button', title: TIP[g], 'aria-label': `${NAME[g]}: ${TIP[g]}` }, `${icon(g, 26)}<span class="g-name">${NAME[g]}</span><span class="g-badge"></span>`);
     c.addEventListener('pointerenter', () => { if (!ctx.busy()) ctx.hover(SURFACE[g]); }); // not while a press has the surface lit

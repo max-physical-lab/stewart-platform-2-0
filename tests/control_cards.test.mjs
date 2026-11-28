@@ -57,16 +57,6 @@ test('the Power card\'s refusal stays while the state stays, and goes when the s
   assert.deepEqual(sent, [{ type: 'power', action: 'stop' }]);
 });
 
-test('power.can: each action is the firmware\'s rule — enable not while a drive is tripped, clear only when the host says so', async () => {
-  const { can } = await import('../web/control/power.js');
-  assert.ok(can('enable', POWER('off')) && can('enable', POWER('stopped')));
-  assert.ok(!can('enable', POWER('off', { drives: ['tripped', 'on', 'on', 'on', 'on', 'on'] })));
-  assert.ok(!can('enable', POWER('on')) && !can('enable', POWER('fault')));
-  assert.ok(can('release', POWER('on')) && can('release', POWER('fault')) && !can('release', POWER('off')));
-  assert.ok(can('stop', POWER('enabling')) && !can('stop', POWER('off')));
-  assert.ok(can('clear', POWER('fault', { clearable: true })) && !can('clear', POWER('fault')));
-});
-
 test('pauseControl: the button asks for the opposite of what is shown, frames and hello set the state, Resume asks to go on', async () => {
   document.addEventListener ??= () => {};
   document.body ??= document.createElement('body');

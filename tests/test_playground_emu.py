@@ -1,0 +1,88 @@
+"""The playground's exact messages (tests/fixtures/playground_msgs.json; the page's builders make them: tests/control_power.test.mjs)
+on the emulated hub, from a GUI connection (`?role=gui` with the server's own Origin, as a browser sends it): each takes effect or is
+refused as the host says, the hello says EMU, a release does what frame.power_can said it would, and claim.take is a person's (U2)."""
+
+import json
+from pathlib import Path
+
+from host.host import Hold
+from ident.calibrate import HOME
+
+from tests.realws import emu_server, next_msg, run, until
+
+STEPS = json.loads((Path(__file__).parent / "fixtures" / "playground_msgs.json").read_text())["steps"]
+
+
+async def _gui(c):
+    """A page as a browser opens it: /ws?role=gui, Origin this server."""
+    ws = await c.ws_connect("/ws?progress=1&role=gui", headers={"Origin": f"http://{c.server.host}:{c.server.port}"})
+    return ws, await next_msg(ws, "hello", 120)
+
+
+def _target(step) -> list:
+    return [float(x) for x in HOME[:6]] if step["dz"] == 0 else [*map(float, HOME[:2]), float(HOME[2]) + step["dz"], *map(float, HOME[3:6])]
+
+
+async def _then(ws, live, hub, me, step, can):
+    then, s = step["then"], live.session
+    if then == "claimed":
+        await until(lambda: hub.lease.holder == me)
+    elif then == "on":
+        await until(lambda: s.status().state == "on", 30)
+    elif then == "planned_dry":
+        assert (await next_msg(ws, "planned", timeout=90))["dry"] is True
+    elif then == "held_there":
+        assert (await next_msg(ws, "planned", timeout=90))["dry"] is False
+        await until(lambda: isinstance(s.host.mode, Hold) and live.started_by is None, 120)
+        assert abs(s.host.setpoint[2] - _target(step)[2]) < 0.05
+    elif then.startswith("refused:"):
+        assert then[8:] in (await next_msg(ws, "refused", re=step["msg"]["type"]))["message"]
+    elif then == "stopped":
+        await until(lambda: s.status().state == "stopped", 30)
+    elif then == "as_power_can":  # the page showed Release as the host said: it is taken, or refused with that code's words
+        if can is None:
+            await until(lambda: s.status().state == "off", 30)
+        else:
+            assert (await next_msg(ws, "refused", re="power"))["message"]
+    else:
+        raise AssertionError(then)
+
+
+def test_the_playgrounds_messages_on_the_emulated_hub():
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            ws, hello = await _gui(c)
+            assert hello["kind"] == "emu" and hello["machineInfo"]["kind"] == "emu"
+            assert {(v["type"], v["action"]) for v in hello["verbs"]} >= {("claim", None), ("claim", "take"), ("power", "release")}
+            for step in STEPS:
+                msg = dict(step["msg"])
+                if "dz" in step:
+                    msg["target"] = _target(step)
+                can = (await next_msg(ws, "frame"))["power_can"]["release"]
+                await ws.send_str(json.dumps(msg))
+                await _then(ws, live, hub, hello["you"], step, can)
+            await ws.close()
+    run(go(), 400)
+
+
+def test_a_person_takes_the_lease_an_agent_cannot():
+    async def go():
+        async with emu_server() as (c, hub, _live):
+            agent = await c.ws_connect("/ws")  # host.client's way: no role, no Origin
+            ya = (await next_msg(agent, "hello", 120))["you"]
+            await agent.send_str(json.dumps({"type": "claim", "who": "bench"}))
+            await until(lambda: hub.lease.holder == ya)
+            gui, hello = await _gui(c)
+            f = await next_msg(gui, "frame")
+            assert f["lease"]["holder"] == ya and f["lease"]["who"] == "bench"
+            await gui.send_str(json.dumps({"type": "power", "action": "enable"}))
+            assert f"(#{ya}) has control" in (await next_msg(gui, "refused", re="power"))["message"]  # hwc's words (hwc.serve.lease)
+            await agent.send_str(json.dumps({"type": "claim", "action": "take"}))
+            assert "take_gui_only" in (await next_msg(agent, "refused", re="claim"))["message"]
+            await gui.send_str(json.dumps({"type": "claim", "action": "take", "who": "playground"}))
+            await until(lambda: hub.lease.holder == hello["you"])
+            await agent.send_str(json.dumps({"type": "claim"}))  # live: the person's now, the agent waits for it to lapse
+            assert "has control" in (await next_msg(agent, "refused", re="claim"))["message"]
+            await agent.close()
+            await gui.close()
+    run(go(), 200)

@@ -21,7 +21,7 @@ from hwc.serve.lease import LEASE, Lease
 from . import verbs
 
 LEASE_RENEW_S = LEASE / 5  # s between a driving client's claims (hello.leaseRenewS)
-STRICT_TAKEOVER = False  # P1.3: False (a lapsed lease goes to any page's next command, as before); P1.6 makes it True (D10)
+STRICT_TAKEOVER = True  # D10: a lapsed lease is taken by a claim only (P1.6: the playground claims; P1.3 had False)
 WHO_MAX = 40
 _PAGES: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()  # Lease -> {page: {"role", "who"}} (hwc's Config.lease is built by hwc: D16)
 

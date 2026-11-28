@@ -7,7 +7,7 @@
 // limit that stopped a plan. In the scene: a ring at the target (world mm, the
 // host's) and the planned contact point. Nothing here plans: the numbers are
 // the host's (frame host.ret).
-import { el, note, slider } from '../ui.js';
+import { el, note, slider, tag } from '../ui.js';
 
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const PHASES = { approaching: 'going home', waiting: 'waiting for a ball: throw one (Pitcher)',
@@ -45,6 +45,7 @@ export function returnCard(desk, send, v) {
     el('span', {}, 'u ', outs.u), el('span', {}, 'flight ', outs.tf), el('span', {}, 'σ_L ', outs.sigma));
   const win = desk.add({ id: 'return', kind: 'card', title: 'Return', sizes: ['m'], widths: { m: 286 },
     body: [rows.distance.root, rows.azimuth.root, rows.height.root, readout, status.root] });
+  tag(win.root, 'return', 'ret.aim');
   const mk = marker(v);
   const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
