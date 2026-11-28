@@ -2,6 +2,7 @@
 session's life are hw-console's (hwc.serve.app: `make_app(Config(...))`); this module is this machine's part of it.
 
     uv run python -m host.server [port] [addr] [--machine sim|real:<dev>|emu] [--scale S] [--log PATH]   # 8710 on 127.0.0.1; felix: its Tailscale IP
+    uv run python -m host.server --check [--machine …]   # would it serve? (host/preflight.py: no port opened, no session built); exit 1 if not
     SP2_ALLOW=<oscar ip> …                       # (deploy/endpoints.json `allow`) who else may reach it (hwc.serve.access; loopback always)
 
 - web/ as static files (index.html: the agent's page; control.html: the operator's; replay.html: recorded
@@ -37,11 +38,11 @@ from aiohttp import web
 from aiohttp.web_runner import GracefulExit
 from hwc.serve import gzipped, qos
 from hwc.serve.access import LOCAL
-from hwc.serve.app import Config, Hub, make_app as hwc_app, run_app
+from hwc.serve.app import HUB, Config, Hub, make_app as hwc_app, run_app
 
 from balance.plant import ASSETS
 
-from . import agentarm, inspect, leasing, machsel, paths, place, reallive, robotjson, routetable, simulate, snapshot, warming
+from . import agentarm, deployinfo, inspect, leasing, machsel, paths, place, reallive, robotjson, routetable, simulate, snapshot, warming
 from .live import Live
 from .policy import POLICY, REAL_POLICY
 
@@ -137,6 +138,7 @@ def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None =
     if routetable.mounted("/api/simulate", machine.kind if machine is not None else "sim"):  # never beside the real host's tick (00-R9)
         simulate.add_routes(app)  # /api/simulate: the agent page's runs (host/simulate.py: a MuJoCo session in this process)
     app.router.add_get("/api/robot", robot)  # {id, robot_hash}
+    deployinfo.add_routes(app, machine or machsel.MachineSpec(), lambda: app[HUB].live)  # /api/deploy: what this server is
     runs = paths.runs_dir()  # read when the app is made (SP2_STATE_DIR), not at import
     runs.mkdir(parents=True, exist_ok=True)
     app.router.add_static("/runs/", runs)
@@ -148,7 +150,13 @@ def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None =
 
 def main() -> None:
     Live.pick_camera(sys.argv)  # --camera sim (default) | usb:<index> | video:<file>, out of argv (vision/cli.py)
-    port, host, spec, scale, log = machsel.server_cli(sys.argv[1:])  # felix's deploy binds its Tailscale address
+    check = "--check" in sys.argv  # would this checkout serve? (host/preflight.py; the deploy's step 5) — then exit
+    port, host, spec, scale, log = machsel.server_cli([a for a in sys.argv[1:] if a != "--check"])  # felix's deploy binds its Tailscale address
+    if check:
+        from . import preflight  # noqa: PLC0415
+        result = preflight.check(spec)
+        print(json.dumps(result, indent=1))
+        sys.exit(0 if result["ok"] else 1)
     real = spec.kind != "sim"  # the machine's session (host/reallive.py): the pages watch it, the lease says who commands it
     if real:
         reallive.FATAL_EXIT = fatal_exit
