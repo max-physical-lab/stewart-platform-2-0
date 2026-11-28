@@ -5,6 +5,9 @@
 <a id="cad-step"></a>
 ## CAD / STEP / viewer
 
+<a id="tessellation-platform"></a>
+- **OCC 網格化不是跨平台逐位元一致**（不是只差浮點最後一位）：同一個 commit 在 felix 上建兩次，`collision.npz` 逐位元相同（`cmp` 0）；但 cloud（Linux arm64）與 felix（macOS arm64）建出的同一個 commit，有 23／254 個零件頂點數不同（±20，正負都有：所有腿的 crank_yoke／rod_yoke 的 clamp_a／clamp_b 與 `frame/camera/board`；頂板不在其中）。`collision.npz` 的 key 是原始位元組的 SHA-256，所以 space 的 signature 跨機不同（7b27f22c vs 4dbaf0df）。原因（平台或程式碼）待查。規則：生成物整套（web/assets＋cad/out）由同一次 build 產出並整套分發，不混入他機重建的檔。
+
 <a id="gltf-names"></a>
 - **GLTFLoader 會刪掉 node 名中的 `.` `[` `]` `:` `/` 和空白**。所以 part id 用 `-`/`#`；階層名不放進 GLB，只在 `catalog.json` 裡。
 
