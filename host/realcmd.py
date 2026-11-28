@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from hwc.serve.inbox import refusal
 
-from . import leasing, realmove, realrecord, realscripts, verbs, wire
+from . import leasing, modegate, realmove, realrecord, realscripts, verbs, wire
 from .policy import KINDS, REAL_POLICY
 
 
@@ -62,6 +62,22 @@ def power(live, msg: dict) -> None:
             live.hold()
 
 
+def mode(live, name: str) -> None:
+    """A mode (host/modegate.py says which may run): idle holds; move and script hold with their label (Go and Run need no mode
+    switch: modeless, 04 P1.4); the rest is refused with what it misses."""
+    if why := modegate.refusal(modegate.report(live), name):
+        raise ValueError(why)
+    if name == "idle":
+        live.session.set_mode("hold")
+        live.hold()
+    elif name in modegate.RUNS:
+        live.session.require_on()
+        live.hold(keep_label=True)
+        live.session.mode = name
+    else:
+        raise ValueError(f"mode {name!r}: one of {list(modegate.MODES)}")
+
+
 def run(live, page, msg: dict) -> None:
     """One admitted command, on a command thread; ValueError / LinkError: refused, nothing changed. The lease is looked at again here:
     the page that sent it may have left, or been taken over, while it waited behind a slow one."""
@@ -71,10 +87,9 @@ def run(live, page, msg: dict) -> None:
     if kind == "power":
         power(live, msg)
     elif kind == "mode":
-        if msg.get("mode") != "idle":
-            raise ValueError(f"mode {msg.get('mode')!r}: the real machine holds (idle) for now")
-        live.session.set_mode("hold")
-        live.hold()
+        mode(live, str(msg.get("mode")))
+    elif kind == "readiness":
+        live._out({"type": "readiness", "to": page, **modegate.report(live)})
     elif kind == "script" and msg.get("record") is not None:
         record(live, page, msg)
     elif kind == "script":

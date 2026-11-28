@@ -130,7 +130,7 @@ def _aimed(plant, msg) -> tuple[Release, dict]:
     az = math.radians(_scalar(msg, "azimuth", -360.0, 360.0, "deg", 0.0))
     d = _scalar(msg, "distance", 0.0, REACH, "mm", 0.0)
     spin = _spin(msg)
-    given = [k for k in launch.MODES if k in msg]
+    given = [k for k in launch.LAUNCH_MODES if k in msg]
     if len(given) > 1:
         raise ValueError(f"throw: one of speed, elevation, time, apex (not {', '.join(given)})")
     T = touching(plant, xy)

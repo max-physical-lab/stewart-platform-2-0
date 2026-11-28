@@ -15,18 +15,22 @@ from hwc import wire
 from balance.control import ControlSpec
 from balance.scenarios import SETTLE_MM
 
-from . import hostframe, leasing, robotjson
+from . import hostframe, leasing, modegate, modereg, robotjson
 from .host import Hold
 from .realmove import Go
 from .realscripts import Run
 from .report import BUILD
 
 FRAME_HZ = 30  # frames a second (the simulated session's are 60: the real host's tick must not wait on the GIL for them)
-MODES = [{"name": "idle", "label": "Hold"}, {"name": "move", "label": "Move"}, {"name": "script", "label": "Script"}]  # what the real host runs (host/realscripts.py)
 
 
-def mode_of(h) -> str:
-    return "idle" if isinstance(h.mode, Hold) else "move" if isinstance(h.mode, Go) else "script"
+def mode_of(s) -> str:
+    """The mode the frame says: a running Go or Run is move or script; a Hold keeps the label the last one left (D9: a finished move
+    is still Move), the session's own `hold` is idle (its rename: P1.4b)."""
+    m = s.host.mode
+    if isinstance(m, Hold):
+        return {"hold": "idle"}.get(s.mode, s.mode) if s.mode in ("hold", *modegate.RUNS) else "idle"
+    return "move" if isinstance(m, Go) else "script"
 
 
 def hello(live) -> dict:
@@ -37,9 +41,8 @@ def hello(live) -> dict:
         cap = spec.tilt_max if plant.tilt_cap is None else plant.tilt_cap
     except RuntimeError:  # no certified Balance cone in motion_space.json yet (npm run space unfinished): no tilt is offered to Balance; moves are unaffected
         cap = 0.0
-    h = live.session.host
     return wire.hello(robotjson.robot_of(live.rig), rate={"frame_hz": FRAME_HZ, "ctrl_hz": live.session.runner.rate},
-                      mode=mode_of(h), modes=MODES, scene=robotjson.SCENE, power=live.session.status().state,
+                      mode=mode_of(live.session), modes=modereg.hello_modes(), readiness=modegate.report(live), scene=robotjson.SCENE, power=live.session.status().state,
                       paused=False, k=1.0, build=BUILD, machine=str(live.spec),
                       **hostframe.machine_hello(live.ratio, plant.home.tolist(), safety,
                                                 {"target": list(spec.target), "settle": SETTLE_MM, "tiltMax": min(spec.tilt_max, cap)},
@@ -54,7 +57,7 @@ def frame(live) -> dict:
     with run.lock:
         st = s.machine.status()
         blk = hostframe.block(h, st)
-        t, mode, link, failed = run.clock.now(), mode_of(h), dict(s.machine.stats), run.failed
+        t, mode, link, failed = run.clock.now(), mode_of(s), dict(s.machine.stats), run.failed
         script = h.mode.state(h.t) if isinstance(h.mode, Run) else None
         move = h.mode.state(h.t) if isinstance(h.mode, Go) else None
     d = hostframe.drawn(plant)

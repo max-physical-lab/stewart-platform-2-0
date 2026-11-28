@@ -23,10 +23,12 @@ import numpy as np
 from balance.plant import ASSETS
 from balance.scenarios import SETTLE_MM
 
+from . import modereg
 from .live import Live
 from .response import Response
 
-MODES = ("balance", "stream", "move")
+TRIAL_MODES = ("balance", "stream", "move")  # the modes a trial drives (a subset of host/modereg.py MODES)
+assert set(TRIAL_MODES) <= set(modereg.MODES)
 T_D = 3.0  # s: when the disturbance comes
 SAMPLE = 1e-3  # s
 MOVE_TO, MOVE_SPEED, MOVE_LEAD = (20.0, 0.0, 0.0, 0.0, 0.0, 0.0), 0.3, 0.25
@@ -58,7 +60,7 @@ def session(mode: str, seed: int, ball: str = "golf", level: tuple[float, float]
         _run(s, T_D - MOVE_LEAD - s.plant.t)
         s._apply({"type": "move", "target": (s.plant.home + MOVE_TO).tolist(), "speed": MOVE_SPEED})
     else:
-        raise ValueError(f"mode {mode!r}: one of {MODES}")
+        raise ValueError(f"mode {mode!r}: one of {TRIAL_MODES}")
     _run(s, T_D - s.plant.t)
     return s
 

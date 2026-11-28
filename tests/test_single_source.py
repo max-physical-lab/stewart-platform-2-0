@@ -47,7 +47,7 @@ RULES: dict[str, Rule] = {
 # rule -> (the step that removes the duplicates, the files that match today). Exact; only shrinks.
 KNOWN: dict[str, tuple[str, set[str]]] = {
     "TURN": ("P0 (host/calib.py)", {"host/emu/rig.py", "host/rezero.py", "ident/boardhome.py", "tests/test_g474c_app.py"}),
-    "MODES": ("P1.4", {"host/modereg.py", "host/realframe.py", "host/realsession.py", "host/trial.py"}),
+    "MODES": ("P1.4b (realsession: after P0)", {"host/modereg.py", "host/realsession.py"}),
     "const CAN": ("P1.8", {"web/control/power.js", "web/zmove/main.js"}),
     "calibration_sha": ("P4.3b", {"host/legs/run.py", "host/realrecord.py"}),
     "th_q/theta_of": ("P3.1", {"host/legs/safety.py", "ident/boardcal.py", "ident/boardrun.py"}),

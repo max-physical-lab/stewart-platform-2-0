@@ -48,6 +48,7 @@ class Client:
         self._refused: list[dict] = []
         self.recorded: list[dict] = []  # the server's `recorded` messages: a recording written
         self.planned: list[dict] = []  # the server's `planned` messages: a move's plan (move's answer)
+        self.ready_doc: dict | None = None  # the latest `readiness` message (host/modegate.py)
         self.who = who  # what a claim calls this client (shown to the pages, never trusted)
         self._closed = False
         self._renewing = None
@@ -94,6 +95,8 @@ class Client:
                 self.recorded.append(m)
             elif kind == "planned":
                 self.planned.append(m)
+            elif kind == "readiness":
+                self.ready_doc = m
             elif kind == "error" and m.get("fatal"):
                 self.fatal = m.get("message", "fatal")
             self._cv.notify_all()
@@ -203,6 +206,13 @@ class Client:
         self.command({"type": "move", "target": [float(x) for x in target], "speed": speed, **({"dry": True} if dry else {})},
                      lambda: len(self.planned) > mark, timeout)
         return self.planned[mark]
+
+    def readiness(self, timeout: float = 5.0) -> dict:
+        """Which modes may run now, and why not (readiness.get: the server's document, 08 §4.3)."""
+        self.ready_doc = None
+        self.command({"type": "readiness", "action": "get"}, lambda: self.ready_doc is not None, timeout)
+        assert self.ready_doc is not None
+        return self.ready_doc
 
     def legs(self, action: str, **kw) -> None:
         """A leg-bench command (`legs.<action>`, 12 §3.5)."""

@@ -151,8 +151,9 @@ class RealLive:
                 recording.attach(h, self.session.machine, self.session.runner)
             h.mode, self.started_by, self.recording = mode, page, recording
 
-    def hold(self, why: str | None = None) -> None:
-        """The host holds where it is (never a Release); with `why` (the watchdog's) it is logged and told to the pages."""
+    def hold(self, why: str | None = None, keep_label: bool = False) -> None:
+        """The host holds where it is (never a Release); with `why` (the watchdog's) it is logged and told to the pages. `keep_label`:
+        the mode's label stays (a script or move that ended, or was stopped: still Script or Move, D9), else idle."""
         s = self.session
         with s.runner.lock:
             m = s.host.mode
@@ -163,7 +164,8 @@ class RealLive:
             rec, self.recording = self.recording, None
             if rec is not None:
                 rec.detach()  # (under the tick's lock: no tick is half through the tap)
-        s.mode = "hold"
+        if not keep_label:
+            s.mode = "hold"
         if rec is not None:
             realrecord.save_soon(self, rec, "done" if done else why or "stopped")
         if why is not None:
@@ -266,7 +268,7 @@ class RealLive:
                 if lost:
                     self.hold(f"page #{by} no longer leads (the lease is {self.lease.holder})")
                 elif over:  # a script that has run its length: held at home, the recording (if any) written
-                    self.hold()
+                    self.hold(keep_label=True)
             except Exception as e:  # the check failed: the safe side, a Hold, and told; the thread goes on
                 self._out({"type": "error", "message": f"watchdog: {type(e).__name__}: {e}"})
                 self.hold(f"the watchdog failed ({type(e).__name__}): holding")

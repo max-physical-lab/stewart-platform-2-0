@@ -37,7 +37,7 @@ from catching.flight import G, crossing, fly
 TOL = 2e-4  # m: the largest miss a solved launch may have
 DT = 5e-3  # s: the solver's RK4 step (its error at 20 m: < 1 µm; the crossing's interpolation < 0.1 mm)
 ITERS = 25
-MODES = ("speed", "elevation", "time", "apex")
+LAUNCH_MODES = ("speed", "elevation", "time", "apex")
 
 
 def _flights(H, us, unpack, spin, ball, t_max, z_stop):
@@ -90,8 +90,8 @@ def solve(H, T, mode: str, value: float, ball: Ball, spin=None, azimuth: float =
     """(v0 (3,) m/s, miss m) of the launch from the hand H (3,) to the aim T (3,), both m;
     `azimuth` (rad) sets the plane when H is above T; no faster than v_max. Raises ValueError where
     no launch does. The launch returned is the best one flown (its miss measured, not predicted)."""
-    if mode not in MODES:
-        raise ValueError(f"throw: the launch is set by one of {MODES}")
+    if mode not in LAUNCH_MODES:
+        raise ValueError(f"throw: the launch is set by one of {LAUNCH_MODES}")
     H, T = np.asarray(H, float), np.asarray(T, float)
     flat = T[:2] - H[:2]
     d, dz = float(np.hypot(*flat)), float(T[2] - H[2])

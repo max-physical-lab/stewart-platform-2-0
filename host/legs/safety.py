@@ -23,7 +23,7 @@ TRAJ_TH_MAX = 100.0
 TRAJ_START_TOL = 0.5  # deg
 TRAJ_DT = (0.002, 0.1)  # s
 TRAJ_MIN_N = 3
-MODES = ("arrive", "traj", "roundtrip")
+LEG_MOVES = ("arrive", "traj", "roundtrip")
 LIVE = ("arming", "running", "pausing", "paused")  # a run's phases while it holds the legs
 ACTIVE = LIVE[1:]  # ...and while it is being commanded
 NUMBERS = "theta (one, or six) and peak speed (deg/s, > 0) are numbers"
@@ -72,7 +72,7 @@ def parse_start(args: dict, th_now: np.ndarray) -> Start:
         to = np.array(args["to"], float) if isinstance(args.get("to"), list) else float(args["to"]) if "to" in args else None
     except (KeyError, TypeError, ValueError) as e:
         raise Refused(f"{NUMBERS} ({e!r})") from e
-    if mode not in MODES:
+    if mode not in LEG_MOVES:
         raise Refused(f"mode {mode!r}: arrive, roundtrip or traj")
     traj = dt = None
     if mode == "traj":

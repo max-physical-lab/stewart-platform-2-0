@@ -11,7 +11,7 @@ import pytest
 from hwc import wire
 from hwc.serve.lease import Lease
 
-from host import machsel, reallive, robotjson
+from host import machsel, modereg, reallive, robotjson
 from host.policy import REAL_POLICY
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (the emulator keeps up on a loaded computer)
@@ -42,7 +42,8 @@ def test_hello_and_frame_pass_the_contract_and_carry_the_hosts_joints(session):
     frame = json.loads(json.dumps(_wait(out, lambda m: m.get("type") == "frame")))
     hello = json.loads(json.dumps(live.hello()))
     assert wire.check(hello, frame, robotjson.robot_of(live.rig)) == []
-    assert "sim" not in hello and hello["machine"] == "emu" and [m["name"] for m in hello["modes"]] == ["idle", "script"] and list(hello["scripts"]) == ["excite"]
+    assert "sim" not in hello and hello["machine"] == "emu" and [m["name"] for m in hello["modes"]] == list(modereg.MODES) and list(hello["scripts"]) == ["excite"]
+    assert {n for n, m in hello["readiness"]["modes"].items() if m["ok"]} == {"idle", "move", "script"} and frame["mode"] == "idle"
     j = np.asarray(frame["host"]["joints"], float)
     assert j.shape == (6, 6) and np.isfinite(j).all()
     assert np.array_equal(j.ravel(), frame["q"])  # q and host.joints: one solve

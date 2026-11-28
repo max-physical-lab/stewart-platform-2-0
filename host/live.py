@@ -41,14 +41,14 @@ from .host import Hold, Host
 from .machine import calibrate, machine_clocks, wired
 from .motion import Motion
 from .plan import plan_path
-from . import automodes, certify, clock, commands, modereg, progress, rallylive, report, returner
+from . import automodes, certify, clock, commands, progress, rallylive, report, returner
 from .policy import POLICY, admit, refusal
 from .livestate import Built, camera_sensor
 from .runner import Runner
 from .rate import RATE  # Hz, the host's ticks (host/rate.py)
 from .safety import Safety
 
-MODES = modereg.MODES  # the one registry of modes (host/modereg.py), published by hello
+from .modereg import MODES  # the one registry of modes (host/modereg.py), published by hello
 MAX_K = 4.0  # fastest timescale
 SPEC = ControlSpec()  # the balancer's
 KF = KFSpec()  # its filter's

@@ -112,12 +112,11 @@ from returning import plan as return_plan
 from hwc import wire
 from space.platform import Platform
 
-from . import clock, commands, disturb, leasing, rallylive, robotjson
+from . import clock, commands, disturb, leasing, modegate, modereg, rallylive, robotjson
 from .hostframe import Drawn, block, drawn, machine_hello, mode_keys  # noqa: F401 — Drawn, drawn: what the tests and pages name here
 from .hostframe import known as _known  # noqa: F401
 from .catch import Catch
 from .returner import Return
-from .modereg import MODES
 from .modes import Balance
 from .plan import RPM_MAX
 from .scripts import ScriptRun
@@ -190,7 +189,7 @@ def hello(live) -> dict:
     """hwc/1's required keys (wire.hello: proto, robot, robot_hash, rate, joints, q_home, scene, mode, modes, power, paused, k,
     build) and this machine's own at the top level."""
     return wire.hello(robotjson.robot_of(live.rig), rate={"frame_hz": round(1 / clock.FRAME), "ctrl_hz": live.rate}, mode=live.mode,
-                      modes=[{"name": n, "label": m.label} for n, m in MODES.items()], scene=robotjson.SCENE,
+                      modes=modereg.hello_modes(), readiness=modegate.report(live), scene=robotjson.SCENE,
                       power=live.runner.machine.status().state, paused=live.gate.paused, k=live.k, build=BUILD, **_hello(live))
 
 

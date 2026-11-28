@@ -152,4 +152,4 @@ def stop(live) -> None:
     """stopScript: a running script ends in a Hold where the host is (nothing running: refused)."""
     if not isinstance(live.session.host.mode, Run):
         raise ValueError("Stop: no script is running")
-    live.hold()
+    live.hold(keep_label=True)

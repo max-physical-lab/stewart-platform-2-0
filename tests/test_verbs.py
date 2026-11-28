@@ -19,13 +19,14 @@ OLD_TAKEN = {("sim", "timescale"), ("sim", "preview"), ("sim", "undisturb"), STO
 OLD_KINDS = {"mode", "stream", "move", "script", "stopScript", "ranges", "return", "rally", "power", "sim", "claim", "record"}
 # 04 §7.4: every difference is on purpose. (field, kind) -> (added, removed)
 TAKE = ("claim", "take")  # P1.3b (U2): a person's takeover, every connection may send it (gui_only decides, host/leasing.py)
+READY = ("readiness", "get")  # P1.4: every page's, paused too
 DELIBERATE = {
-    ("free", "sim"): ({TAKE}, {REL}),  # Release is guarded on every kind: the holder's
-    ("free", "real"): ({SS, TAKE}, set()),  # a script's Stop is every page's (realcmd.py:3 always said so)
+    ("free", "sim"): ({TAKE, READY}, {REL}),  # Release is guarded on every kind: the holder's
+    ("free", "real"): ({SS, TAKE, READY}, set()),  # a script's Stop is every page's (realcmd.py:3 always said so)
     ("drives", "real"): (set(), {"stream", "record"}),  # no stream on real; {type: record} is gone (00-R3: script's record)
     ("coalesced", "real"): (set(), {"stream", "ranges"}),  # sim-only types
-    ("with_action", "sim"): ({"claim"}, set()),  # claim.take
-    ("with_action", "real"): ({"claim"}, {"sim"}),
+    ("with_action", "sim"): ({"claim", "readiness"}, set()),  # claim.take, readiness.get
+    ("with_action", "real"): ({"claim", "readiness"}, {"sim"}),
 }
 
 
@@ -39,8 +40,8 @@ def test_derived_policy_equals_previous_except_listed():
         for field in old:
             assert _diff(field, kind, old) == DELIBERATE.get((field, kind), (set(), set())), (field, kind)
     assert verbs.policy_for("emu") == verbs.policy_for("real")
-    assert verbs.taken("sim") - OLD_TAKEN == {("claim", None)} and OLD_TAKEN <= verbs.taken("sim")  # claim: D18 (no simulated time)
-    assert verbs.message_types() == OLD_KINDS - {"record"}
+    assert verbs.taken("sim") - OLD_TAKEN == {("claim", None), READY} and OLD_TAKEN <= verbs.taken("sim")  # claim: D18 (no simulated time)
+    assert verbs.message_types() == OLD_KINDS - {"record"} | {"readiness"}
 
 
 def test_rows_unique_and_type_level_flags_are_uniform():

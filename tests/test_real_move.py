@@ -5,6 +5,7 @@ import json
 
 import numpy as np
 
+from host.host import Hold
 from ident.calibrate import HOME
 
 from tests.realws import emu_server, next_msg, run, until
@@ -41,7 +42,8 @@ def test_move_is_refused_cold_and_out_of_range_then_a_dry_plan_drives_nothing_an
             assert f["host"]["move"]["T"] == p["T"]
             await a.send_str(json.dumps(_move(z0 + 8)))
             assert "still moving" in (await next_msg(a, "refused", re="move"))["message"]
-            await until(lambda: live.session.mode == "hold" and live.started_by is None, 120)  # it ran its length: held, by the watchdog
+            await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120)  # it ran its length: held, by the watchdog
+            assert live.session.mode == "move" and (await next_msg(a, "frame", mode="move"))["host"]["move"] is None  # D9: still Move
             assert abs(live.session.host.setpoint[2] - (z0 + 4)) < 0.05
             await a.close()
     run(go(), 300)

@@ -193,6 +193,9 @@ def _verb(c: Client, msg: dict, timeout: float) -> None:
         _script(c, msg, timeout)
     elif kind == "stopScript":
         c.stop_script()
+    elif kind == "readiness":
+        doc = c.readiness(timeout)
+        print(json.dumps(doc["modes"][msg["mode"]] if msg.get("mode") else doc))
     else:
         c.command(msg)
 

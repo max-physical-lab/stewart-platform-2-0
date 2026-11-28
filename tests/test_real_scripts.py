@@ -10,7 +10,7 @@ from hwc import run as hwcrun
 from host import client as hc
 from host import realrecord, realscripts, robotjson
 from ident.calibrate import HOME
-from host.host import Follow
+from host.host import Follow, Hold
 from ident.sim import World, stream
 
 from tests.realws import emu_server, next_msg, run, until
@@ -67,8 +67,8 @@ def test_excite_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home():
             assert f["host"]["script"]["name"] == "excite" and f["host"]["script"]["T"] == 1.5
             await a.send_str(json.dumps({"type": "script", "name": "excite"}))
             assert "running" in (await next_msg(a, "refused", re="script"))["message"]
-            await until(lambda: live.session.mode == "hold" and live.started_by is None, 120)  # it ran its length: held, by the watchdog
-            f = await next_msg(a, "frame", mode="idle")
+            await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120)  # it ran its length: held
+            f = await next_msg(a, "frame", mode="script")  # D9: the label stays (a finished script is still Script)
             assert live.completed == 0.25  # (run to its end: the next rung is 0.4)
             assert f["host"]["script"] is None and np.allclose(f["host"]["setpoint"], HOME, atol=0.2)
             await a.send_str(json.dumps({"type": "stopScript"}))
@@ -86,7 +86,7 @@ def test_a_stop_ends_a_script_in_a_hold_and_a_page_that_leaves_ends_it_too():
             await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 0.25, "secs": 6, "taper": 1}))
             await next_msg(a, "frame", timeout=60, mode="script")
             await a.send_str(json.dumps({"type": "stopScript"}))  # the lease holder's
-            await until(lambda: live.session.mode == "hold" and live.started_by is None, 10)
+            await until(lambda: live.session.mode == "script" and isinstance(live.session.host.mode, Hold) and live.started_by is None, 10)
             await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 0.25, "secs": 6, "taper": 1}))
             await next_msg(a, "frame", timeout=60, mode="script")
             await a.close()  # the leader leaves: the watchdog holds

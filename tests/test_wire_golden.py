@@ -17,7 +17,7 @@ FRAME_ADDED = ["mode", "driver", "lease"]  # mode: hwc/1 requires it at the top 
 FRAME_VOLATILE = ["w"]
 # hello: kept as they were except `rate`, a number then, {frame_hz, ctrl_hz} now (hwc/1); the rest are additions
 HELLO_MOVED = {"rate.ctrl_hz": "rate"}
-HELLO_ADDED = ["proto", "robot", "robot_hash", "joints", "q_home", "scene", "modes", "k", "paused", "leaseRenewS"]
+HELLO_ADDED = ["proto", "robot", "robot_hash", "joints", "q_home", "scene", "modes", "k", "paused", "leaseRenewS", "readiness"]
 HELLO_VOLATILE = ["build"]
 
 

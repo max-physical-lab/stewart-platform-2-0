@@ -16,7 +16,7 @@ from .host import Hold
 from .motion import as_pose
 from .plan import plan_path
 from .scripts import SCRIPTS, ScriptRun
-from . import disturb, powerrules, powerview, rallylive, returner, world
+from . import disturb, modegate, powerrules, powerview, rallylive, returner, world
 
 
 def apply(live, msg: dict, page=None) -> None:
@@ -37,28 +37,33 @@ def apply(live, msg: dict, page=None) -> None:
             live.safety.start(rest(live))
         streamed(live, live.safety.stream(as_pose(msg["pose"])))  # as far as the space lets it (maybe later)
         live.target_by = page
-    elif kind == "move":
-        if live.mode != "move":
-            raise ValueError("Go: switch to Move first")
+    elif kind == "move":  # modeless (04 P1.4): a Go from another mode enters Move first (at once: not homing); a dry one plans only
         speed = float(msg["speed"])
         if not 0 < speed <= 1:
             raise ValueError(f"speed {msg['speed']!r}: want 0 < speed ≤ 1 (of the fastest move)")
         target = as_pose(msg["target"])
+        if msg.get("dry") is True:
+            live._certified(page, "move", {"move": target.tolist(), "dry": True}, target, lambda pts: planned(live, page, pts, speed))
+            return
+        if live.mode != "move":
+            live._set_mode("move", page)
         if live.motion.plan is not None or live.motion.filter.moving():
             raise ValueError("still moving: Go again once it has settled")
         live._certified(page, "move", {"move": target.tolist(), "mode": "move"}, target, lambda pts: go(live, page, pts, speed))
-    elif kind == "script":
-        if live.mode != "script":
-            raise ValueError("Run: switch to Script first")
+    elif kind == "script":  # modeless, as a move
         name = msg["name"]
         if name not in SCRIPTS:
             raise ValueError(f"script {name!r}: one of {list(SCRIPTS)}")
+        if live.mode != "script":
+            live._set_mode("script", page)
         live._certified(page, "script", {"script": name}, live.plant.home, lambda pts: script(live, name, pts))
     elif kind == "stopScript":
         if not isinstance(h.mode, ScriptRun):
             raise ValueError("Stop: no script is running")
         live.plant.wrench[:] = 0
         h.mode = Hold(h.setpoint)
+    elif kind == "readiness":  # every page's, paused too (host/modegate.py; the sim runs every mode)
+        live.emit({"type": "readiness", "to": page, **modegate.report(live)})
     elif kind == "ranges":  # the sliders' feasible intervals at a pose (host/wallgate.py): to this page, later
         box = msg.get("box")  # [lo, hi]: the sliders' tracks, no walk past them
         live.safety.wall.ranges(page, as_pose(msg["pose"]), None if box is None else [as_pose(box[0]), as_pose(box[1])])
@@ -203,6 +208,12 @@ def go(live, page, points, speed: float) -> None:
     plan = live.motion.move(live.host.setpoint, points[-1], speed, live.runner.next, via=points[1:-1])
     live.target_by = page
     live.emit({"type": "planned", "to": page, "T": plan.T, "Tmin": plan.Tmin, "binding": plan.binding})
+
+
+def planned(live, page, points, speed: float) -> None:
+    """A dry Go: the move certified and planned as `go` would, told to its page, nothing installed (host/motion.py plan_path)."""
+    plan = plan_path(live.motion.planner, live.rate, [live.host.setpoint, *points[1:]], speed)
+    live.emit({"type": "planned", "to": page, "T": plan.T, "Tmin": plan.Tmin, "binding": plan.binding, "dry": True})
 
 
 def script(live, name: str, points) -> None:

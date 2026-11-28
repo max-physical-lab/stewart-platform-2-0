@@ -9,7 +9,7 @@ from .verbs import ALL, BOTH, MACHINE, SIM, Verb, args
 
 BALL_ACTIONS = ("place", "drop", "throw", "flick", "push", "remove")  # the world's hand (host/world.py)
 DISTURB_ACTIONS = ("disturb", "undisturb", "stream")  # the world's disturbances (host/disturb.py)
-MODES = "enum(host.modereg:MODES)"
+MODE_ENUM = "enum(host.modereg:MODES)"
 GESTURE = "a continuous gesture of the page's; an agent uses move or run"
 
 
@@ -30,6 +30,8 @@ VERBS: tuple[Verb, ...] = (
     Verb("claim", "take", rigs=BOTH, lease="free", args=args("who?:str"), gui_only=("*",), widget="lease.take",
          cli_why="a person's two-step takeover from the playground (U2); an agent claims when the lease lapses",
          summary="take the lease now, from whoever holds it (a person's, from the playground)", owner="P1.3b"),
+    Verb("readiness", "get", rigs=BOTH, lease="free", paused_ok=True, args=args(f"mode?:{MODE_ENUM}@"), cli="readiness [MODE]",
+         summary="which modes may run now, and why not (08 §4.3; also hello.readiness)", owner="P1.4"),
     # ---- power (12 §3.2) ----
     _power("enable", agent_arm=True, summary="the drives on, holding where they stand"),
     _power("release", urgent=True, paused_ok=True, args=args("force?:bool hand_on_plate?:bool"), gui_only=("force", "hand_on_plate"),
@@ -39,7 +41,7 @@ VERBS: tuple[Verb, ...] = (
     Verb("power", "reboot", kinds=MACHINE, rigs=BOTH, drives=True, args=args("leg:leg@"), widget="power.reboot", cli="power reboot LEG",
          agent_arm=True, summary="boot one leg's drive again (its crank angle unknown, its drive off)", owner="P1.1"),
     # ---- motion and modes (12 §3.3) ----
-    Verb("mode", None, drives=True, args=args(f"mode:{MODES}@"), widget="bar.modes", cli="mode NAME", agent_arm=True,
+    Verb("mode", None, drives=True, args=args(f"mode:{MODE_ENUM}@"), widget="bar.modes", cli="mode NAME", agent_arm=True,
          summary="switch the mode", owner="P1.4"),
     Verb("stream", None, kinds=frozenset({SIM}), drives=True, coalesced=True, args=args("pose:pose"), widget="target.sliders",
          cli_why=GESTURE, summary="the sliders' target, streamed", owner="existing"),

@@ -83,11 +83,11 @@ def test_the_pages_word_defaults_are_the_hosts():
 
 
 def test_the_pages_enumerations_are_the_hosts(session):
-    """The control page's modes are hello.modes (plan.js modeNames: no copy of them); its throw-spec keys are launch.MODES."""
+    """The control page's modes are hello.modes (plan.js modeNames: no copy of them); its throw-spec keys are launch.LAUNCH_MODES."""
     hello, _ = session
     js = ("Promise.all([import('./web/control/plan.js'), import('./web/control/catch/throwspec.js')])"
           ".then(([a, b]) => { const hello = JSON.parse(process.argv[1]); console.log(JSON.stringify({ modes: a.modeNames(hello), by: b.BY })); })")
     out = subprocess.run(["node", "-e", js, json.dumps({"modes": hello["modes"]})], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     page = json.loads(out)
     assert page["modes"] == list(MODES)
-    assert set(page["by"]) == set(launch.MODES) | {"rest"}
+    assert set(page["by"]) == set(launch.LAUNCH_MODES) | {"rest"}
