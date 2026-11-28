@@ -609,7 +609,7 @@ server → page，frame（sim 與 real）：`driver`、`lease: {holder, who, ttl
 
 **修改**
 
-- `motion/send.py`（Master 的通用動作執行器，使用者 2026-11-29 要求）：**移植而非停用**，是唯一被移植的 8740 消費者。`send(traj, dt, peak)` 由 POST `:8740/api/start`（mode traj）改呼叫 hub 的 `legs.start`（參數相同，一個函式）；改動在 P1.8 commit，於 P1.10 部署時在 felix 生效（P1.8 合併到 P1.10 之間，motion 的實機路徑只走 emu hub）。擁有者：Lane A（P1.7／P1.8）。
+- **⏸ 暫緩（07:3x Master）**：使用者指出 motion/ 與 host.server 的 move／script／certify 重複、成了第二個擁有者；Master 提議 revert 並改成 host.server scripts（`host/scripts.py`、`realscripts.py`）＋速度上限進 `host/safety.py`，等使用者回覆。同意則本項移除，Lane A 不動 motion/。 `motion/send.py`（Master 的通用動作執行器，使用者 2026-11-29 要求）：**移植而非停用**，是唯一被移植的 8740 消費者。`send(traj, dt, peak)` 由 POST `:8740/api/start`（mode traj）改呼叫 hub 的 `legs.start`（參數相同，一個函式）；改動在 P1.8 commit，於 P1.10 部署時在 felix 生效（P1.8 合併到 P1.10 之間，motion 的實機路徑只走 emu hub）。擁有者：Lane A（P1.7／P1.8）。
 - `tests/test_real_no_sim_imports.py:10`：`MODULES = ("host.realrun","host.realmachine","host.host","host.realsession","host.reallive","host.crankrig.engine","host.verbs","host.powerrules")`。若 `realsession` 或 `reallive` 經 `balance.*` 載入 mujoco（`reallive.py:277-278` 與 `realsession.py:197-204` 都是函式內 lazy import），維持 lazy（Q10）。
 - 文件：只修指到已刪入口的列——`CLAUDE.md:44`（realsession console 列）與 `docs/entrypoints.md:15,32,37` 中的 zmove／legs／realsession 列；整份改寫屬 P4.6。
 
