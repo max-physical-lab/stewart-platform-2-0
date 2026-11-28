@@ -51,7 +51,7 @@ def test_host_save_keeps_every_bringup_section(tmp_path):
     c = calib.load(path)
     calib.save(replace(c, turns=(1, 1, -2, 0, 0, 3)), path)
     after = json.loads(path.read_text())
-    assert after["turns"] == [1, 1, -2, 0, 0, 3] and after["rev"] == 1
+    assert after["turns"] == [1, 1, -2, 0, 0, 3] and after["rev"] == before["rev"] + 1  # (one rev for each bring-up record, then the host's)
     skip = {*HOST_KEYS, *STORE_KEYS}
     assert calhist.canonical({k: v for k, v in before.items() if k not in skip}) == calhist.canonical({k: v for k, v in after.items() if k not in skip})
 
