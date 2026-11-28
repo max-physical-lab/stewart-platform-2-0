@@ -30,6 +30,9 @@ VERBS: tuple[Verb, ...] = (
     Verb("claim", "take", rigs=BOTH, lease="free", args=args("who?:str"), gui_only=("*",), widget="lease.take",
          cli_why="a person's two-step takeover from the playground (U2); an agent claims when the lease lapses",
          summary="take the lease now, from whoever holds it (a person's, from the playground)", owner="P1.3b"),
+    Verb("agent", "arm", kinds=MACHINE, rigs=BOTH, lease="free", paused_ok=True, args=args("minutes:int"), gui_only=("*",),
+         widget="agent.arm", cli_why="only the user arms agents, from the playground (00-R16, U12)",
+         summary="let agent connections drive this machine for 1..30 minutes (a person's, from the playground)", owner="P1.11"),
     Verb("readiness", "get", rigs=BOTH, lease="free", paused_ok=True, args=args(f"mode?:{MODE_ENUM}@"), cli="readiness [MODE]",
          summary="which modes may run now, and why not (08 §4.3; also hello.readiness)", owner="P1.4"),
     # ---- power (12 §3.2) ----

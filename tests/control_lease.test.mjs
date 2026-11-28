@@ -69,3 +69,27 @@ test('the renewal: a claim each leaseRenewS while this page drives and is visibl
   seen = true; up = false; ticks[0]();
   assert.equal(sent.length, 2, 'no link: nothing to send');
 });
+
+test('Arm agents: only on a hub with the gate, two presses while visible; the chip counts the arming down', async () => {
+  const { ARM_MIN, armText } = await import('../web/control/lease.js');
+  let t = 0, seen = true;
+  const sent = [];
+  const l = makeLease({ send: (m) => sent.push(m), visible: () => seen, clock: () => t, every: () => 0 });
+  const arm = () => l.root.querySelectorAll('button').find((b) => b.attrs['data-verb'] === 'agent.arm');
+  l.hello({ you: 3, leaseRenewS: 1, agentArm: null });
+  assert.equal(arm().hidden, true, 'the sim, an emulator without the gate');
+  l.hello({ you: 3, leaseRenewS: 1, agentArm: { until: null, by: null, left: 0 } });
+  assert.equal(arm().hidden, false);
+  seen = false;
+  arm().dispatch('click'); arm().dispatch('click');
+  assert.deepEqual(sent, [], 'a hidden page never arms');
+  seen = true;
+  arm().dispatch('click');
+  assert.equal(arm().textContent, 'Confirm arm');
+  t += 100;
+  arm().dispatch('click');
+  assert.deepEqual(sent, [{ type: 'agent', action: 'arm', minutes: ARM_MIN }]);
+  assert.equal(armText({ until: 1, by: 'playground', left: 125.4 }), 'agents armed 2:05');
+  assert.equal(armText({ until: null, by: null, left: 0 }), 'agents not armed');
+  assert.equal(armText(null), '');
+});

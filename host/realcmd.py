@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from hwc.serve.inbox import refusal
 
-from . import leasing, modegate, realmove, realrecord, realscripts, verbs, wire
+from . import agentarm, leasing, modegate, realmove, realrecord, realscripts, verbs, wire
 from .policy import KINDS, REAL_POLICY
 
 
@@ -27,8 +27,15 @@ def admit(live, msg, page) -> bool | str:
     if why := (verbs.allowed(verbs.find(msg), live.spec.kind, getattr(live, "rig_kind", "platform")) or leasing.gui_refusal(live, msg, page)
                or (kind == "claim" and verbs.find(msg) is None and f"claim: no action {act!r} (none, or take)")):
         return _no(live, page, msg, why)
+    if why := agentarm.check(live, msg, page):  # an agent on the real machine: only while the user armed it (13 §A5)
+        return _no(live, page, msg, why)
     if kind == "claim":
         return leasing.admit_claim(live, msg, page)
+    if kind == "agent":  # agent.arm (a GUI's: gui_refusal above), acted on at once
+        try:
+            return agentarm.arm(live, msg, page)
+        except ValueError as e:
+            return _no(live, page, msg, str(e))
     if not leads(live, msg, page):
         return _no(live, page, msg, leasing.not_leading(live, msg))
     return True
