@@ -113,7 +113,7 @@ from hwc import wire
 from space.platform import Platform
 
 from . import clock, commands, disturb, leasing, modegate, modereg, rallylive, robotjson
-from .hostframe import Drawn, block, drawn, machine_hello, mode_keys  # noqa: F401 — Drawn, drawn: what the tests and pages name here
+from .hostframe import Drawn, block, can, drawn, identity, machine_hello, mode_keys  # noqa: F401 — Drawn, drawn: what the tests and pages name here
 from .hostframe import known as _known  # noqa: F401
 from .catch import Catch
 from .returner import Return
@@ -190,7 +190,8 @@ def hello(live) -> dict:
     build) and this machine's own at the top level."""
     return wire.hello(robotjson.robot_of(live.rig), rate={"frame_hz": round(1 / clock.FRAME), "ctrl_hz": live.rate}, mode=live.mode,
                       modes=modereg.hello_modes(), readiness=modegate.report(live), scene=robotjson.SCENE,
-                      power=live.runner.machine.status().state, paused=live.gate.paused, k=live.k, build=BUILD, **_hello(live))
+                      power=live.runner.machine.status().state, paused=live.gate.paused, k=live.k, build=BUILD,
+                      **identity("sim", "platform", "sim", BUILD), **_hello(live))
 
 
 def _hello(live) -> dict:
@@ -240,7 +241,8 @@ def frame(live) -> dict:
     # k, rt; `host` is what the real host can report, `sim` what only a simulation has
     return {"type": "frame", "t": p.t, "w": time.perf_counter(), "q": [x for leg in joints.rounded(p.d.qpos[drawn(p).adr]) for x in leg],
             "base": {"pose": world.tolist()}, "mode": live.mode, "paused": live.gate.paused, "k": live.k, "rt": live.rt,
-            "driver": leasing.driver(live), "lease": leasing.lease_frame(live), "host": out,
+            "driver": leasing.driver(live), "lease": leasing.lease_frame(live),
+            "power_can": can(h, live.runner.machine, "sim", failed=getattr(live.runner, "failed", None)), "host": out,
             "sim": {"ball": ball, "kind": live.ball, "throw": live.throw and live.throw["id"],
                     "radius": p.ball.radius * 1e3, "load": load.tolist(), "disturb": disturb.observe(live, world, load),
                     "rtMax": live.rt_max, "behind": live.rt < 0.95 * live.k}}

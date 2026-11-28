@@ -13,11 +13,12 @@ from tests import wirescenario
 
 # frame: the new path -> the old one (the data are moved, not copied)
 FRAME_MOVED = {"t": "sim.t", "q": "sim.joints", "base.pose": "sim.world", "k": "sim.k", "rt": "sim.rt", "paused": "sim.paused"}
-FRAME_ADDED = ["mode", "driver", "lease"]  # mode: hwc/1 requires it at the top level (host.mode, the page's reader, stays); P1.3: the lease
+FRAME_ADDED = ["mode", "driver", "lease", "power_can"]  # mode: hwc/1 requires it at the top level (host.mode stays); P1.3, P1.5
 FRAME_VOLATILE = ["w"]
 # hello: kept as they were except `rate`, a number then, {frame_hz, ctrl_hz} now (hwc/1); the rest are additions
 HELLO_MOVED = {"rate.ctrl_hz": "rate"}
-HELLO_ADDED = ["proto", "robot", "robot_hash", "joints", "q_home", "scene", "modes", "k", "paused", "leaseRenewS", "readiness"]
+HELLO_ADDED = ["proto", "robot", "robot_hash", "joints", "q_home", "scene", "modes", "k", "paused", "leaseRenewS", "readiness",
+               "kind", "machine", "machineInfo", "verbs", "powerWords"]  # P1.3-P1.5 (04 §7.6)
 HELLO_VOLATILE = ["build"]
 
 
@@ -67,21 +68,28 @@ def test_the_wire_moved_keys_and_nothing_else(rig_json, golden):
     golden("hello", digest(old_hello(hello)))
 
 
-P50_BEFORE = 1900 + 60  # P1.3: +60 B, every frame's `"driver":null,"lease":{…null}` (no hub here); P1.5 re-measures it.
-# bytes: the median compact-JSON frame (without `w`) of this scenario on origin/main 8d0e761d (docs: 1.49-2.66 kB)
+P50_BEFORE = 1900  # bytes: the median compact-JSON frame (without `w`) of this scenario on origin/main 8d0e761d (docs: 1.49-2.66 kB)
+P50_ADDED_MAX = 160  # bytes the P1 keys (driver, lease, power_can) may add to the median frame (04 P1.5, D2)
+LATER = ("driver", "lease", "power_can")
+
+
+def _p50(frames, drop=()) -> float:
+    sizes = sorted(len(json.dumps({k: v for k, v in f.items() if k != "w" and k not in drop}, separators=(",", ":"))) for f in frames)
+    return (sizes[len(sizes) // 2 - 1] + sizes[len(sizes) // 2]) / 2
 
 
 def test_the_median_frame_is_within_one_percent_of_what_it_was(rig_json):
-    """The data moved, they were not duplicated: the frame is +5 bytes (1905) (the `base` wrapper and top-level `mode`, less shorter keys)."""
+    """The data moved, they were not duplicated: the frame is +5 bytes (1905) (the `base` wrapper and top-level `mode`, less shorter keys),
+    without the keys P1 added; those add at most P50_ADDED_MAX to the median."""
     _, frames = wirescenario.run(rig_json)
-    sizes = sorted(len(json.dumps({k: v for k, v in f.items() if k != "w"}, separators=(",", ":"))) for f in frames)
-    p50 = (sizes[len(sizes) // 2 - 1] + sizes[len(sizes) // 2]) / 2
+    p50 = _p50(frames, LATER)
     assert abs(p50 - P50_BEFORE) <= 0.01 * P50_BEFORE, f"median frame {p50} B, was {P50_BEFORE} B"
+    assert _p50(frames) - p50 <= P50_ADDED_MAX, f"the P1 keys add {_p50(frames) - p50} B to the median frame"
 
 
 def test_every_frame_row_is_used_and_the_robot_is_the_rigs(rig_json):
     """The table is the whole difference: no moved key is left in `sim`, and hello's joints are the rig's 36."""
     hello, frames = wirescenario.run(rig_json)
     assert not {"t", "joints", "world", "k", "rt", "paused"} & set(frames[0]["sim"])
-    assert set(frames[0]) == {"type", "t", "w", "q", "base", "mode", "paused", "k", "rt", "driver", "lease", "host", "sim"}
+    assert set(frames[0]) == {"type", "t", "w", "q", "base", "mode", "paused", "k", "rt", "driver", "lease", "power_can", "host", "sim"}
     assert hello["joints"] == [j["name"] for j in robotjson.robot_of(rig_json)["joints"]] and len(hello["joints"]) == 36

@@ -8,6 +8,7 @@ real one's (host/realframe.py) build their `host` block and the machine-wide par
 
 from __future__ import annotations
 
+import hashlib
 import json
 import weakref
 from pathlib import Path
@@ -19,6 +20,7 @@ from space.platform import Platform
 
 from .firmware import CLEAR_WAIT
 from .firmware import TICK as F5_TICK
+from . import calib, powerrules, powerview, verbs
 from .leasing import LEASE_RENEW_S
 from .plan import RPM_MAX, TORQUE_SHARE
 from .scripts import SCRIPTS
@@ -102,5 +104,38 @@ def machine_hello(ratio, home, safety, balance: dict, scripts=None) -> dict:
     return {"rpmMax": RPM_MAX, "torqueShare": TORQUE_SHARE, "ratio": ratio,
             "scripts": {n: s.label for n, s in (SCRIPTS if scripts is None else scripts).items()},
             "f5Hz": round(1 / F5_TICK), "clearWait": CLEAR_WAIT,  # the page's words: the F5 timer; 0x3D to enabled again
-            "home": home, "space": safety.extent, "crank": safety.crank, "restDeg": REST_DEG, "balance": balance,
-            "leaseRenewS": LEASE_RENEW_S}  # s between a driving client's claims (host/leasing.py)
+            "home": home, "space": safety.extent, "crank": safety.crank, "restDeg": REST_DEG, "balance": balance}
+
+
+def calibration_info(kind: str, path=None) -> dict | None:
+    """hello.machineInfo.calibration before P0's stamps (04 §3): the file, its sha256 and `signed_off`; `rev`, `legacy` null."""
+    if kind == "sim":
+        return None
+    p = Path(path) if path is not None else calib.default_path()
+    out = {"path": str(p), "sha256": None, "signed_off": None, "legacy": None, "rev": None}
+    if kind == "real" and p.is_file():
+        data = p.read_bytes()
+        try:
+            meta = json.loads(data).get("meta") or {}
+        except ValueError:
+            meta = {}
+        out.update(sha256=hashlib.sha256(data).hexdigest(), signed_off=meta.get("signed_off") is True)
+    return out
+
+
+def identity(kind: str, rig: str, spec: str, build: str | None, device: str | None = None, calib_path=None) -> dict:
+    """hello's keys that say which machine this is and what it takes (04 §7.6), the same on every kind."""
+    return {"kind": kind, "machine": spec,
+            "machineInfo": {"spec": spec, "kind": kind, "rig": rig, "device": device, "build": build,
+                            "calibration": calibration_info(kind, calib_path)},
+            "verbs": verbs.hello_verbs(kind, rig), "leaseRenewS": LEASE_RENEW_S, "powerWords": dict(powerrules.WORDS)}
+
+
+def can(host, machine, kind: str, rig: str = "platform", failed=None) -> dict:
+    """frame.power_can now (the caller holds the tick's lock on the real machine: Host.reads under it)."""
+    return power_can(powerrules.can_all(powerview.view(host, machine, failed=failed, rig=rig), powerrules.Ctx(kind, rig)))
+
+
+def power_can(can: dict) -> dict:
+    """frame.power_can (04 §7.6, D2): null = may; a code = may not (hello.powerWords[code]); reboot, when it may: {legs}."""
+    return {a: (({"legs": v["legs"]} if a == "reboot" else None) if v["ok"] else v["code"]) for a, v in can.items()}

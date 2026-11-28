@@ -21,7 +21,8 @@ ROOT = Path(__file__).resolve().parents[1]
 HELLO_NUMBERS = ["rate.ctrl_hz", "rate.frame_hz", "k", "f5Hz", "clearWait", "rpmMax", "torqueShare", "ratio", "sim.plateTop", "sim.hand.flick", "sim.hand.pushS",
                  "sim.kMax", "sim.k", "sim.landed_mm", "sim.dwell", "balance.settle", "balance.tiltMax"]
 HELLO_PRESENT = ["build", "scripts", "mode", "power", "home", "space", "crank", "balance.target", "sim.balls", "sim.kind", "sim.drop",
-                 "sim.paused", "sim.disturb"]
+                 "sim.paused", "sim.disturb", "kind", "machine", "machineInfo.kind", "machineInfo.rig", "verbs", "leaseRenewS", "powerWords",
+                 "readiness.modes"]
 
 
 def at(m, path):
@@ -63,7 +64,7 @@ def test_hello_has_every_path_the_page_reads(session):
 def test_frame_has_the_sections_the_page_reads(session):
     _, frame = session
     assert frame["type"] == "frame"
-    for p in ["host", "host.power", "sim", "sim.disturb", "t", "q", "base.pose", "paused", "k", "rt"]:
+    for p in ["host", "host.power", "sim", "sim.disturb", "t", "q", "base.pose", "paused", "k", "rt", "lease", "power_can"]:
         at(frame, p)
 
 

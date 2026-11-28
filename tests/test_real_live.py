@@ -101,7 +101,7 @@ def test_a_real_frame_says_what_the_simulated_one_says(rig_json, session):
     sf, sh = report.frame(sim), report.hello(sim)
     live, out, _ = session
     rf, rh = _wait(out, lambda m: m.get("type") == "frame"), live.hello()
-    assert set(rf) - set(sf) == {"driver"} and set(sf) - set(rf) == {"sim"}
+    assert set(rf) ^ set(sf) == {"sim"}  # driver, lease, power_can on both (P1.3, P1.5)
     assert set(sf["host"]) <= set(rf["host"]) and set(rf["host"]) - set(sf["host"]) == {"joints", "link", "tick", "failed"}  # idle sim: the real frame says all of it
-    assert set(rh) - set(sh) == {"machine"} and set(sh) - set(rh) == {"ret", "rally", "sim"} and hostframe.MODE_KEYS <= set(sf["host"])
+    assert set(rh) ^ set(sh) == {"ret", "rally", "sim"} and hostframe.MODE_KEYS <= set(sf["host"])
     assert set(rh["balance"]) == set(sh["balance"]) and rh["ratio"] == sh["ratio"] and rh["home"] == sh["home"]

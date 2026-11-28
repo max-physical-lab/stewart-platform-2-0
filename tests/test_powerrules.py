@@ -136,3 +136,25 @@ def test_state_sets_match_the_python_firmware_model():
         fw_not_while = said is not None and "not while" in said
         ours = R.verdict(action, v(state=state, clearable=True), Ctx("sim"))
         assert (not ours.ok and ours.code == "state_not_allowed") == fw_not_while, (state, action, said, ours)
+
+
+def test_power_can_matches_check():
+    """frame.power_can (host/hostframe.py) is null exactly where the verdict is ok, else its code; reboot names its legs."""
+    import random
+
+    from host import hostframe
+
+    rng = random.Random(4)
+    for _ in range(200):
+        v = R.View(rng.choice(["off", "on", "stopped", "fault", "booting", "unknown"]),
+                    tuple(rng.choice(["on", "off", "stopped"]) for _ in range(6)), rng.random() < 0.3, rng.choice([0x3F, 0x3E, 0x1F]),
+                    rng.choice([None, "lost"]), rng.choice([None, "pose lost"]), rng.choice([None, 0.01, 0.4]), rng.choice([None, 1.0, 7.0]),
+                    rng.choice([None, 0.1, 3.0]), rng.random() < 0.8, None)
+        c = R.Ctx(rng.choice(["sim", "emu", "real"]), rng.choice(["platform", "crank-level"]))
+        enc = hostframe.power_can(R.can_all(v, c))
+        for a in ("enable", "release", "clear"):
+            r = R.verdict(a, v, c)
+            assert (enc[a] is None) == r.ok and (r.ok or enc[a] == r.code), (a, v, c)
+        assert enc["stop"] is None and (enc["reboot"] is None or isinstance(enc["reboot"], (dict, str)))
+        if isinstance(enc["reboot"], dict):
+            assert enc["reboot"]["legs"] == R.reboot_legs(v) != []
