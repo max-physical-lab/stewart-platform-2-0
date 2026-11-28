@@ -12,16 +12,16 @@ host's tick loop on the wall clock, the power rules: not copied) and adds the th
   the setpoint. Never a Release: the machine stays braked and holding (and the G474's own 250 ms, the link's loss and a killed server's
   close(stop=True) are behind it).
 
-Every thread is guarded: one that dies of anything unforeseen ends the session as a frame thread's failure does (`_die`: a fatal error to
-the pages, the others stopped, the drives told stop at once, not at the next page): a safety thread that is gone silently is the one
-failure this class must not have. The session never parks: the G474 faults a host that is silent for 250 ms (host/realsession.py), so
-`RealGate` stays open whoever watches. A host that dies (host/realrun.py) ends the session the same way and is not rebuilt by itself
-(`build` refuses until the server restarts)."""
+Every thread is guarded: one that dies of anything unforeseen ends the session (`_die`: a fatal error to the pages, the others stopped,
+the drives told stop at once): a safety thread gone silently is the one failure this class must not have. The session never parks: the
+G474 faults a host silent for 250 ms (host/realsession.py), so `RealGate` stays open whoever watches. A host that dies (host/realrun.py)
+ends the session the same way; under `host.server` the process then exits 75 for launchd to restart (13 §A6: FATAL_EXIT)."""
 
 from __future__ import annotations
 
 import threading
 import time
+from collections.abc import Callable
 
 import numpy as np
 from hwc.serve.gate import Gate
@@ -35,6 +35,7 @@ from .realsession import Session, rig_of
 
 WATCH_HZ = 20
 FRAME_FAILS = 12  # frames that fail in a row before the session is given up (fatal)
+FATAL_EXIT: Callable[[], None] | None = None  # the server's (host/server.py main): after a fatal session closed, the process exits for launchd (13 §A6)
 
 
 class RealGate(Gate):
@@ -59,8 +60,7 @@ class RealLive:
         self.started_by = None  # the page whose lease a non-Hold mode runs under (the watchdog's); read and written under runner.lock
         self._stop, self._wake = threading.Event(), threading.Event()
         self._stopped_here: set = set()  # Stops run on their own thread, still waiting in the inbox (ids): the command thread skips them
-        self._closing, self._closed = threading.Lock(), False
-        self._stops = threading.Lock()  # the Stop thread's state: one at a time (repeated Stops are one more run, not a thread each)
+        self._closing, self._closed, self._stops = threading.Lock(), False, threading.Lock()  # _stops: the Stop thread's (one at a time)
         self._stop_epoch, self._stopping, self._stop_waiting = 0, False, []
         self.thread = threading.Thread(target=self._guarded(self._frames, "frame"), name="real-frames", daemon=True)  # alive as this is
         self._others = [threading.Thread(target=self._guarded(self._commands, "command"), name="real-commands", daemon=True),
@@ -187,6 +187,7 @@ class RealLive:
             return
         self.fatal = True
         self._out({"type": "error", "message": f"{message}. Restart the server", "fatal": True})
+        self._out({"type": "fatal", "why": message})  # (13 §A6: the server exits once the drives are told stop; launchd restarts it)
         self._stop.set()
         self._wake.set()
         threading.Thread(target=self._shutdown, name="real-close", daemon=True).start()  # (off this thread: it ends now, the hub sees a dead session)
@@ -199,6 +200,8 @@ class RealLive:
             self._closed = True
             self.session.close(stop=True)
             owner.release()  # (host/owner.py: the port is let go)
+        if self.fatal and FATAL_EXIT is not None:
+            FATAL_EXIT()
 
     # ---- threads ----
     def _frames(self) -> None:

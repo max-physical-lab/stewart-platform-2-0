@@ -30,6 +30,7 @@ import json
 import os
 import signal
 import sys
+import time
 from pathlib import Path
 
 from aiohttp import web
@@ -86,6 +87,16 @@ def real_config(spec: machsel.MachineSpec, scale: float = 1.0, log: str | None =
     return cfg
 
 
+FATAL_CODE = 75  # EX_TEMPFAIL: launchd's KeepAlive {SuccessfulExit = false} restarts the server (13 §A6)
+
+
+def fatal_exit(flush_s: float = 0.5) -> None:
+    """A fatal real session closed (its drives told stop): the pages are told (flush_s for the loop to send it), then the process
+    ends with FATAL_CODE and launchd starts it anew; a new server begins braked (host/linksup.py). No restart verb: one mechanism."""
+    time.sleep(flush_s)
+    os._exit(FATAL_CODE)
+
+
 def hub(keep: Path | None = None) -> Hub:
     """The live session and the pages watching it, without a server (tests)."""
     return Hub(config(keep))
@@ -139,6 +150,8 @@ def main() -> None:
     Live.pick_camera(sys.argv)  # --camera sim (default) | usb:<index> | video:<file>, out of argv (vision/cli.py)
     port, host, spec, scale, log = machsel.server_cli(sys.argv[1:])  # felix's deploy binds its Tailscale address
     real = spec.kind != "sim"  # the machine's session (host/reallive.py): the pages watch it, the lease says who commands it
+    if real:
+        reallive.FATAL_EXIT = fatal_exit
     qos.interactive()  # the loop that sends the frames, ahead of batch work too
     if not real:  # (the real machine runs no Catch: no planner process to start)
         from catching import offwire
