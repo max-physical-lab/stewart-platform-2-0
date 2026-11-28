@@ -9,7 +9,7 @@ import pytest
 
 from host import continuity as c
 
-TURN = 2 * math.pi / 16
+from host.rezero import TURN  # one crank turn (the single definition, host/rezero.py)
 FRAME = {"sign": [1] * 6, "turns": [0, -1, -1, -1, 0, -1], "cal_rev": 3}
 GOOD: dict[str, Any] = dict(linked=True, state="off", qok=0x3F, q=[0.1] * 6, age_s=0.05, reference_ok=True)
 
