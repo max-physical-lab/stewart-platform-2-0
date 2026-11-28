@@ -8,12 +8,15 @@
 // and its leg, red past the planner's share.
 // Tracking: how far the machine is from its target (to target) and behind
 // its command (lag): mm, and the largest angle off (deg); small, the numbers;
-// larger, the mm over time (one unit per chart: the angles stay in numbers).
+// larger, the mm over time (one unit per chart: the angles stay in numbers)
+// and each leg's crank lag (panels/legbars.js).
 import { timeChart } from '../chart/timechart.js';
 import { num } from '../readout.js';
+import { legBars } from './legbars.js';
 import { el } from '../ui.js';
 
 const LEGS = [0, 1, 2, 3, 4, 5];
+const LAG_SCALE = 5; // deg: a crank lag bar's full width (clipped past it; the number says)
 const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 const key = (color, text) => el('span', { class: 'key', style: `color: var(${color})` }, el('i'), text);
 const chartBox = (height) => { const c = el('canvas'); return { canvas: c, box: el('div', { class: 'chart', 'data-min': 'm', style: `height:${height}px` }, c) }; };
@@ -78,13 +81,16 @@ export function trackingPanel(desk, feed) {
   const to = el('b', { class: 'big', style: 'color: var(--amber)' }, '–'), lag = el('b', { class: 'big', style: 'color: var(--sky)' }, '–');
   const toDeg = el('span', { class: 'deg' }, ''), lagDeg = el('span', { class: 'deg' }, '');
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '–');
+  const legRows = el('div', { class: 'meters' }), bars = legBars(legRows);
   desk.add({ id: 'tracking', kind: 'panel', title: 'Tracking', sizes: ['s', 'm'], widths: { s: 200, m: 286 },
     end: [mini, el('span', { class: 'keys', 'data-min': 'm' }, key('--amber', 'to target'), key('--sky', 'lag'))],
     body: [el('div', { class: 'pair', 'data-only': 's' }, el('div', {}, el('span', {}, 'to target mm'), to, toDeg),
-      el('div', {}, el('span', {}, 'lag mm'), lag, lagDeg)), chart.box] });
+      el('div', {}, el('span', {}, 'lag mm'), lag, lagDeg)), chart.box,
+    el('div', { 'data-min': 'm' }, el('span', { class: 'muted' }, 'crank lag ° (incl. drive delay)'), legRows)] });
   return {
-    // mm and deg: to the target, behind the command
-    update(dist, lagMm, distDeg, lagDegs) {
+    // mm and deg: to the target, behind the command; legs: each crank's lag (legbars.js legLag), or null
+    update(dist, lagMm, distDeg, lagDegs, legs = null) {
+      bars.update(legs ? legs.deg : null, LAG_SCALE);
       put(to, num(dist, 2));
       put(lag, num(lagMm, 3));
       put(toDeg, `${num(distDeg, 2)}°`);

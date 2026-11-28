@@ -58,3 +58,21 @@ test("place: the host's target, the same again draws nothing; after a slider sho
   g.place(P(4), null); // it does not close: the ghost stays
   assert.deepEqual(at(), [3, 0, 0]);
 });
+
+test('a second ghost has its own material, name and opacity; the defaults are unchanged', () => {
+  const scene = new THREE.Scene(), byId = new Map();
+  for (const id of [...rig.platform.ids, ...rig.legs.flatMap((g) => BODIES.map((b) => g.bodies[b][0]))]) {
+    byId.set(id, { geometry: new THREE.BoxGeometry(1, 1, 1) });
+  }
+  const app = { v: { THREE, scene, render: () => {}, stage: { watchTheme: () => {} } }, rig, parts: { byId } };
+  makeGhost(app);
+  makeGhost(app, { token: '--stage-simghost', opacity: 0.22, name: 'simghost', order: 3 });
+  const a = scene.getObjectByName('ghost'), b = scene.getObjectByName('simghost');
+  assert.ok(a && b && scene.getObjectByName('simghost-legs') && scene.getObjectByName('ghost-legs'));
+  const ma = a.children.find((c) => c.isMesh), mb = b.children.find((c) => c.isMesh);
+  assert.notEqual(ma.material, mb.material);
+  assert.equal(ma.material.opacity, 0.28);
+  assert.equal(ma.renderOrder, 2);
+  assert.equal(mb.material.opacity, 0.22);
+  assert.equal(mb.renderOrder, 3);
+});

@@ -4,6 +4,7 @@
 // sliders' or the host's target), the page's mode and the host's words (hello: h).
 import { cameraPanel } from './camera.js';
 import { drivesPanel, trackingPanel } from './drives.js';
+import { legLag } from './legbars.js';
 import { timelinePanel } from './timeline.js';
 import { progress, status } from '../status.js';
 import { ang, dist, RPM } from '../units.js';
@@ -24,7 +25,7 @@ export function instrumentsPanel(desk, app, feed, first, { now, disturbs, catche
       deg: toDeg, t: host.t });
     timeline.update(feed.hist.last(), lag);
     drives.update(load);
-    tracking.update(toGoal, lag, toDeg, lagDeg);
+    tracking.update(toGoal, lag, toDeg, lagDeg, legLag(host));
     eye.update(host);
   };
   return { timeline, drives, sample };

@@ -11,6 +11,9 @@
 //     last that closed while a sure pose is being asked, or none).
 //   place(pose, joints): the host's target with its joints (frames'
 //     host.targetJoints, a run's setpoint_joints); the same again draws nothing.
+// Options make another one (the shadow simulator's, docs/unify-plan 05): its
+// own color token, opacity, scene name (name, name-legs) and draw order; the
+// defaults are the target ghost's.
 // One mesh per rigid body (the plate, each leg's crank … mount: 37 draw calls
 // instead of 145), since the parts of a body share one placement (checked
 // when the ghost is built).
@@ -22,7 +25,7 @@ const OPACITY = 0.28;
 const COARSE = 0.012; // a faint copy needs no detail: each body's merged geometry simplified within this bound (of the body's extent)
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-export function makeGhost(app) {
+export function makeGhost(app, { token: tok = '--stage-ghost', opacity = OPACITY, name = 'ghost', order = 2 } = {}) {
   const { v, rig, parts } = app, { THREE } = v;
   const MOUNT = rig.bodies.length - 1; // the last chain body, bolted to the plate
   if (rig.bodies[MOUNT] !== 'mount') throw new Error(`ghost: the chain's last body is ${rig.bodies[MOUNT]}, not the mount`);
@@ -45,25 +48,25 @@ export function makeGhost(app) {
     const odd = ids.find((id) => home.get(id) !== home.get(ids[0]));
     if (odd !== undefined) throw new Error(`ghost: part ${odd} does not move with part ${ids[0]}`);
   }
-  const material = new THREE.MeshStandardMaterial({ color: token('--stage-ghost') || '#9ccdf2',
-    transparent: true, opacity: OPACITY, depthWrite: false, roughness: 0.4, metalness: 0 });
+  const material = new THREE.MeshStandardMaterial({ color: token(tok) || '#9ccdf2',
+    transparent: true, opacity, depthWrite: false, roughness: 0.4, metalness: 0 });
   const root = new THREE.Group(), legs = new THREE.Group(); // legs: crank … fork, the host's joints
-  root.name = 'ghost';
-  legs.name = 'ghost-legs';
+  root.name = name;
+  legs.name = `${name}-legs`;
   root.add(legs);
   let plate = null;
   const mounts = [], links = []; // links[i][k]: leg i's chain body k < MOUNT
   for (const b of bodies) {
     const m = new THREE.Mesh(merged(b.ids), material);
     m.matrixAutoUpdate = false;
-    m.renderOrder = 2; // after the opaque model
+    m.renderOrder = order; // after the opaque model
     if (b.i === undefined) plate = m;
     else if (b.k === MOUNT) mounts[b.i] = m;
     else (links[b.i] ??= [])[b.k] = m;
     (b.i === undefined || b.k === MOUNT ? root : legs).add(m);
   }
   v.scene.add(root);
-  v.stage.watchTheme(() => { material.color.set(token('--stage-ghost') || '#9ccdf2'); v.render(); });
+  v.stage.watchTheme(() => { material.color.set(token(tok) || '#9ccdf2'); v.render(); });
 
   const put = (m, { R, t }) => {
     m.matrix.set(R[0], R[1], R[2], t[0], R[3], R[4], R[5], t[1], R[6], R[7], R[8], t[2], 0, 0, 0, 1);

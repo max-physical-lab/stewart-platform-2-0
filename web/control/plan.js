@@ -17,3 +17,6 @@ export const PLAN = { left: ['power', 'target', 'script', 'collision', 'pitcher'
   strip: ['drives', 'tracking', 'time', 'ball', 'camera'],
   narrow: { right: [], bottom: ['now'], fill: 'now', min: { power: 's', target: 's', disturb: 'm' },
     shrink: ['pitcher', 'script', 'collision', 'return', 'rally', 'now'] } };
+// the phone's sheet (win/phone.js): Control holds the desk's left column, Monitor its bottom row then its right column
+/** @param {{ left: string[], bottom: string[], right: string[] }} plan @returns {{ Control: string[], Monitor: string[] }} */
+export const phoneGroups = (plan) => ({ Control: plan.left, Monitor: [...plan.bottom, ...plan.right] });

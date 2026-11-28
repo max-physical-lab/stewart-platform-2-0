@@ -8,6 +8,7 @@
 // on the right, the view left of it. Where the sheet was and which half it
 // showed are remembered in this browser (a convenience: it works without).
 // Not a phone: nothing here applies, the desk is as it was.
+import { phoneGroups, PLAN } from '../plan.js';
 import { el } from '../ui.js';
 import { cover, detents, dragged, settle } from './sheet.js';
 
@@ -15,9 +16,8 @@ import { cover, detents, dragged, settle } from './sheet.js';
 // as the tokens' breakpoints (look/tokens.css) when those are on main; keep the three in step
 export const PHONE = '(max-width: 640px), (max-height: 520px)'; // portrait, or a phone on its side
 
-// which windows (win-<id>) each half of the sheet holds, in the order shown
-const GROUPS = { Control: ['power', 'target', 'script', 'collision', 'pitcher', 'return', 'rally', 'disturb'],
-  Monitor: ['now', 'time', 'tracking', 'drives', 'ball', 'camera'] };
+// which windows (win-<id>) each half of the sheet holds, in the order shown: the desk's plan's (plan.js)
+const GROUPS = phoneGroups(PLAN);
 const KEY = 'stewart.phone';
 
 // desk: the desk's root (.desk); bar: the top bar's root; onCover(): the

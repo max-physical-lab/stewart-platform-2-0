@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FLICK, cover, detents, dragged, settle } from '../web/control/win/sheet.js';
+import { PLAN, phoneGroups } from '../web/control/plan.js';
 
 const d = detents(812); // a 375 × 812 phone
 
@@ -33,4 +34,12 @@ test('dragging is kept between a little under peek and the top', () => {
 test('the view is framed between the bar and the sheet, or left of the column on its side', () => {
   assert.deepEqual(cover({ W: 375, H: 812, barBottom: 56, sheet: 406, column: 375 }), { top: 64, bottom: 406, left: 0, right: 0 });
   assert.deepEqual(cover({ W: 844, H: 390, barBottom: 50, sheet: 195, column: 360 }), { top: 58, bottom: 0, left: 0, right: 372 });
+});
+
+test('every desk window id is in exactly one phone group, and the groups cover the desk', () => {
+  const groups = phoneGroups(PLAN), ids = Object.values(groups).flat();
+  assert.deepEqual(Object.keys(groups), ['Control', 'Monitor']);
+  assert.equal(new Set(ids).size, ids.length); // none twice
+  assert.deepEqual([...ids].sort(), Object.keys(PLAN.sizes).sort()); // every window the desk sizes, and only those
+  assert.deepEqual(groups.Control, PLAN.left);
 });
