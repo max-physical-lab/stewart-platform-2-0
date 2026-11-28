@@ -3,14 +3,13 @@ the prefix of a write that timed out (H-2), `booting` with a drive on is not idl
 `enable` nobody acknowledged is stopped on a loss (M-5), the release guard lives with the wire (N-1), close stops before it flags (N-4)."""
 
 import errno
-import io
 import threading
 import time
 
 import numpy as np
 import pytest
 
-from host import linkcore, realconsole, wire
+from host import linkcore, wire
 from host.calib import IDENTITY
 from host.linkio import Clock, EventLog, LinkError, RawLog
 from host.machine import Status
@@ -262,21 +261,7 @@ def test_close_writes_its_stop_before_it_sets_closing():
     assert flags == [False] and len(stops(pipe)) == 1
 
 
-# ---- M-2: the console passes the leg; a refused reboot is a refusal ----
-def test_the_console_passes_a_leg_and_force_and_refuses_any_other_word(monkeypatch, capsys):
-    calls = []
-
-    class S:
-        def power(self, action, force=False, leg=None):
-            calls.append((action, force, leg))
-
-    monkeypatch.setattr("sys.stdin", io.StringIO("power reboot 3\npower release force\npower enable fore\npower reboot 1 2\npower stop\n"))
-    realconsole.console(S())
-    out = capsys.readouterr().out
-    assert calls == [("reboot", False, 3), ("release", True, None), ("stop", False, None)]
-    assert out.count("refused: power enable: unexpected 'fore'") == 1 and out.count("refused: power reboot: unexpected '2'") == 1
-
-
+# ---- M-2: a refused reboot is a refusal ----
 def test_a_reboot_the_g474_refuses_is_a_refusal_with_its_reason():
     g = FakeG474(state="off", cfg=IDENTITY_CRC)
     g.refuse["reboot"] = "reboot: not implemented"

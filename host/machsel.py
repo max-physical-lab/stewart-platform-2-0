@@ -142,10 +142,3 @@ def open_machine(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | 
             emulator.close()
         raise
     return machine, emulator
-
-
-def run_real(spec: MachineSpec, scale: float = 1.0, log: str | None = None) -> str | None:
-    """The bring-up console on a real or emulated machine (host/realsession.py); None, or a refusal's message (an exit status)."""
-    from . import realsession  # noqa: PLC0415 — the host and its models load only for a session
-
-    return realsession.serve(spec, scale, log)

@@ -1,4 +1,4 @@
-"""host/legs/recover.py on a stub machine (no emulator, no link): the ladder reboots only the legs without an angle, releases once every angle is
+"""host/crankrig/recover.py on a stub machine (no emulator, no link): the ladder reboots only the legs without an angle, releases once every angle is
 known, refuses a drive that holds torque, and says why when a leg stays silent (the drive supply is absent)."""
 
 from types import SimpleNamespace
@@ -7,8 +7,9 @@ import numpy as np
 import pytest
 
 from host import wire
-from host.legs import recover
-from host.legs.engine import Engine
+from host.crankrig import recover
+from host.crankrig.crankmap import Refused
+from host.crankrig.engine import Engine
 
 
 class Clock:
@@ -27,7 +28,7 @@ class Machine:
     def status(self):
         return SimpleNamespace(state=self.state, drives=self.drives, fault="legs [3]: no reply 3× 150 ms", q=np.zeros(6))
 
-    def power(self, action, leg=None):
+    def power(self, action, leg=0):
         self.calls.append((action, leg))
         if action == "reboot":
             if self.qok >> leg & 1:
@@ -43,9 +44,9 @@ class Machine:
 
 def engine(m):
     e = Engine.__new__(Engine)  # the ladder needs the engine's fields, not its session
-    e.m, e.clock, e.done, e.result, e.task = m, Clock(), "", "", "idle"
-    e.recovering = e.releasing = e.enabling = e.c = None
-    e.last_rel = 0.0
+    e.m, e.clock, e.note, e.task, e.machine = m, Clock(), "", "idle", "stub"
+    e.recovering = e.enabling = e.c = e.ramp = e.run = None
+    e.zero, e.snap = np.zeros(6), {}
     e.log = lambda *a: None
     e.th_now = lambda: np.full(6, 16.0)
     return e
@@ -53,7 +54,7 @@ def engine(m):
 
 def run(e, until=40.0):
     """The engine's own off-state tick, every 0.5 link s (its release loop and the ladder's rungs are what is under test)."""
-    while e.clock.t < until and (e.recovering or e.releasing):
+    while e.clock.t < until and e.recovering:
         e.clock.t += 0.5
         e._tick_off(e.m.status(), np.zeros(6))
 
@@ -61,39 +62,42 @@ def run(e, until=40.0):
 def test_legs_without_an_angle_are_rebooted_then_released_to_off():
     m = Machine(qok=0b000111)  # legs 0-2 still know theirs
     e = engine(m)
-    recover.begin(e, "1")
+    recover.begin(e)
     run(e)
     assert [c for c in m.calls if c[0] == "reboot"] == [("reboot", 3), ("reboot", 4), ("reboot", 5)]  # only the ones that lost it
     assert m.state == "off" and m.qok == wire.QOK_ALL
-    assert e.result.startswith("recovered: off") and e.recovering is None
+    assert e.note.startswith("recovered: off") and e.recovering is None
 
 
 def test_a_drive_that_holds_torque_is_refused_and_nothing_is_sent():
     m = Machine(drives=("on",) + ("off",) * 5)
     e = engine(m)
-    recover.begin(e, "1")
-    assert e.result.startswith("refused: drives") and e.recovering is None and m.calls == []
+    with pytest.raises(Refused, match="hold torque"):
+        recover.begin(e)
+    assert e.recovering is None and m.calls == []
 
 
 def test_silent_legs_end_in_a_failure_that_names_them_and_the_supply():
     m = Machine(qok=0, silent=(3,))
     e = engine(m)
-    recover.begin(e, "1")
+    recover.begin(e)
     run(e, until=60.0)
-    assert e.result.startswith("recover failed") and "legs [3]" in e.result and "supply" in e.result
-    assert e.recovering is None and e.releasing is None and m.state == "fault"
+    assert e.note.startswith("recover failed") and "legs [3]" in e.note and "supply" in e.note
+    assert e.recovering is None and m.state == "fault"
 
 
 def test_an_off_machine_with_every_angle_has_nothing_to_recover():
     m = Machine(qok=wire.QOK_ALL, state="off")
     e = engine(m)
-    recover.begin(e, "1")
-    assert e.result.startswith("nothing to recover") and m.calls == []
+    with pytest.raises(Refused, match="nothing to recover"):
+        recover.begin(e)
+    assert m.calls == []
 
 
 @pytest.mark.parametrize("state", ["on", "enabling", "stopped"])
 def test_it_is_for_fault_or_off_only(state):
     m = Machine(state=state)
     e = engine(m)
-    recover.begin(e, "1")
-    assert e.result.startswith("refused: state") and m.calls == []
+    with pytest.raises(Refused, match="recover is for fault or off"):
+        recover.begin(e)
+    assert m.calls == []
