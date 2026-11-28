@@ -1,6 +1,6 @@
 """A long job as named stages with a log each, a status file, a heartbeat, and a stall watchdog.
 
-`run NAME [--from N] [--stall MIN] [--tick S]` runs PIPELINES[NAME]'s stages in order and stops at the first failure; `exec [--name N] --
+`run NAME [--from N] [--stall MIN] [--tick S]` runs PIPELINES[NAME]'s stages in order and stops at the first failure; `exec [NAME] --
 cmd …` runs any one command the same way (tools/lane.sh does, for every job). Nothing goes to /dev/null: a stage's output is
 `design/out/stages/NAME/NN-stage.log` and `status.json` beside it (atomically rewritten every tick) says which stage runs, since when, its
 log bytes, the CPU seconds of its whole process tree, how long it has been idle, exit codes, the commit and whether the tree was dirty.
@@ -48,6 +48,11 @@ SPACE = [  # the motion space and what is derived from it (was `npm run space`, 
 PIPELINES = {
     "space": SPACE,
     "assets": ["npm run build", "npm run servo", *SPACE, "npm run delivery"],  # (was `npm run assets`)
+    "test": ["uv run pytest -q -rs -m '' -n auto --dist worksteal",  # (was `npm test`: pytest && node)
+             "sh tools/node-test.sh --test-concurrency=$(uv run python -m space.cores) tests/*.test.mjs"],
+    "fw-test": ["make -C firmware/g474 test",  # (was `npm run fw:test`)
+                "uv run pytest -q -m '' -n auto tests/test_g474c_dsp.py tests/test_g474c_cosim.py tests/test_g474c_wire.py tests/test_g474c_app.py "
+                "tests/test_g474c_canbits.py tests/test_g474c_real.py tests/test_g474c_admit.py tests/test_g474c_provision.py tests/test_g474c_safety.py"],
 }
 
 
@@ -118,7 +123,7 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float) -> int:
     interrupted: list[int] = []
     with open(log, "wb") as fh:
         proc = subprocess.Popen(["sh", "-c", s["cmd"]], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
-                                env={**os.environ, "PYTHONUNBUFFERED": "1"})
+                                env={**os.environ, "PYTHONUNBUFFERED": "1", "SP2_STAGED": "1"})
         counted = [0]  # bytes through the pump: the log's size and what the caller sees are the same stream
         pump = threading.Thread(target=_pump, args=(proc.stdout, fh, counted), daemon=True)
         pump.start()
@@ -276,6 +281,8 @@ def main(argv: list[str] | None = None) -> int:
     if a.verb == "exec":
         if not cmd:
             ap.error("exec needs `-- command …`")
+        if os.environ.get("SP2_STAGED"):  # already under a runner (the lane's, or a pipeline's): one watcher, not two
+            os.execvp(cmd[0], cmd)
         line = shlex.join(cmd)
         name = a.name or _slug(line) or "job"
         out = OUT / "jobs" / f"{time.strftime('%Y%m%d-%H%M%S')}-{name}-{os.getpid()}"
