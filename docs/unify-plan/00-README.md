@@ -244,7 +244,7 @@
 | M2 Lane C | ◐ P4.1b、P4.1c、P4.2a、P4.2b、P4.2e、X2 閘檢查已合併（`53814b0e`，11-29 03:1x）；P4.2c／P4.2d sim 部署 ⏸ j6 assets（X2 檢查在 assets 落地前讓 test:changed 失敗，屬預期） |
 | M4 Lane D | ✓ P2.2a、P2.3、P2.4a、P2.4b；⏸ P2.4c（⇐ P1.7） |
 | 韌體 | ✓ 轉圈連續性（wire rev 2）、R38（553d73ba、78b99503）；燒錄 ⏸ P1.10 |
-| stamp day A | ✗ j5 在 12/13 `balance.contacts` 失敗：13 處全是網格相觸（d＝0）、無一在認證姿態，**非真干涉**，是模型假象（平板碰撞體缺 PAD、clamp 凸包 2.6× 胖）→ 07c20740 修；… j6 重跑（簽章比對不等：差在 `collision.npz` 的 mesh_key＝輸出位元組 SHA-256，felix 與 box 的建置只差浮點末位就改了 key；未證相等 → j6 全跑，約 200 分）；完成後一個雲端批次清掉所有 DEFERRED-ASSETS 測試與 simhash A/B |
+| stamp day A | **07:29** j6 5/13 space ✓（9289 s，motion space 7b27f22c），6/13 ✓；剩 7–13（含 12/13 contacts，j5 失敗處）。✗ j5 在 12/13 `balance.contacts` 失敗：13 處全是網格相觸（d＝0）、無一在認證姿態，**非真干涉**，是模型假象（平板碰撞體缺 PAD、clamp 凸包 2.6× 胖）→ 07c20740 修；… j6 重跑（簽章比對不等：差在 `collision.npz` 的 mesh_key＝輸出位元組 SHA-256，felix 與 box 的建置只差浮點末位就改了 key；未證相等 → j6 全跑，約 200 分）；完成後一個雲端批次清掉所有 DEFERRED-ASSETS 測試與 simhash A/B |
 | Lane R（由 Lane D session 兼任） | P4.3b ✓ c1a761ba（felix 58/58）；… P4.3d，疊在 p1-7-realsplit；之後 Lane D 回 P2.4c |
 | Lane E（由 turn-continuity session 兼任） | P3.1 ✓ 41f3cb64；… P3.2a→P3.3，疊在 p1-7-realsplit；P3.4 起 ⇐ P1.10 |
 | motion/（Master，使用者 11-29 要求） | 新頂層套件，通用動作執行器：任何動作（波形、布朗、chirp、檔案、路點；pose 或 θ）→ 一條 5 ms θ 軌跡，唯一限制是速度上限 250 deg/s → `send(traj, dt, peak)`；不碰 host/legs、host/crankrig。P1.10 前 `send` 打 `:8740/api/start`；**Lane A 在 P1.8 把它改呼叫 hub `legs.start`**（04 P1.8 修改、完成定義 6；G1 的 8740 grep 才會空）。Master 接著在 felix 做 emu 乾跑（第二個 daemon、獨立埠、輕量）；實機測試需使用者在場並同意，上電前 Master 通知我（R37 暫停 felix 重運算、H1）。daemon 的 θ 0..100 範圍不動；要移除屬 Lane A 的 crankmap.py |
