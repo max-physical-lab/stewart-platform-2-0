@@ -560,11 +560,24 @@ Q1 已查證（F9–F11），本步不用再等任何調查。
 - **commit**：`tools/calimport.py: import hand-made calibration snapshots as history (bytes verbatim, idempotent)`。
 - **回退**：刪除 import 檔與其 index 行。
 
-### P0.8 轉圈連續性檢查（2026-11-28 新增；規格由 turn-continuity session 提供）
+### P0.8 轉圈連續性檢查（2026-11-28 新增；規格由 turn-continuity session 提供，韌體側在 branch `worktree-turn-continuity-fix` 7a912f84／e296dc03，未合 main）
 
-- **根因**（該 session 的 log 實證）：驅動器斷電重啟後 0x31 歸零，G474 的 `q = c + 0x31` 悄悄回到上次 Enable 的姿態；開機 turns 取 CONFIG 固定視窗，離 landing 姿態 reset 會整圈翻（F9）。韌體側修正（`fw_q_forget`，no-reply fault 清 qok、reboot 以 `q_ref` 選整圈）在 branch `worktree-turn-continuity-fix`。
-- **host 側（本步）**：owner 持久化逐腿「最後已知曲柄姿態」`last_q`（獨立小檔，與現行校準檔同目錄、原子寫；連線中週期寫、乾淨 stop 寫；**不經 CalStore**，避免每次寫一個 history rev）；開機 reconcile（P0.3）之後、允許 enable 之前比對 STATUS q 與 `last_q`：任一腿差 ≥ 半圈（TURN/2）→ `hold_enable = "cal_pending: continuity leg i Δ…"`，唯一修正入口 `rezero(keep_fraction)`／`calrun.zero.apply`。視覺裁判在 P3.7。
-- **依賴**：P0.3（reconcile、`hold_enable`）、P4.1a（路徑）。檔案格式、寫入週期、無 `last_q` 的首次開機處理與 emu 情境，等 turn-continuity session 交規格與測試案例後補成完整卡片。
+- **根因**（log 實證，14:44:43／14:50:06 兩次重現）：A. 驅動器斷電重啟後 0x31 歸零，G474 的 `q = c + 0x31` 悄悄回到上次 Enable 的姿態，qok 仍 0x3F（腿 3、5 差 −4.76／−4.28°）；B. 開機 turns 取 CONFIG 固定視窗，離 landing 姿態 reset 會整圈翻（F9）。韌體修 A 路徑（`fw_q_forget`：no-reply fault 清 qok、reboot 以 `q_ref` 選整圈）；**MCU 重啟會清 `q_ref`**，B 路徑只能靠 host 的 `last_q`。
+- **依賴**：P0.3（reconcile、`hold_enable`）、P4.1a（`paths.state_dir()`）、P0.6（單一 `TURN`）。
+- **新增 `host/continuity.py`**（≤120 行、stdlib＋math、不在 closure）：`classify(last_q, q, turn) -> list[Verdict]` 逐腿 Δ＝q−last_q、k＝round(Δ/turn)、r＝Δ−k·turn：非有限 → `no_data`；|r| > 0.25·turn（5.625°）→ `ambiguous`（含 k＝0）；否則 k＝0 → `ok`、k≠0 → `flipped(k)`（建議真值 q − k·turn）。0.25 圈是保守帶：0.25–0.5 圈兩個候選整圈幾乎等距，選錯＝平台 22.5° 偏差。**只 hold 不自動修**（零點寫入是不可逆類；P3 視覺一致才可自動）。
+- **狀態檔 `paths.state_dir()/last_pose.json`**（不進 CalStore）：`{"v":1,"t":<utc>,"seq":n,"frame":{"sign":[6],"turns":[6],"cal_rev":int|null},"q_rad":[6]}`，q 是 STATUS 的 G474 座標（含整圈）；`frame` 用 sign＋turns 而非 `cfg_crc`（crc 含 current_ma，trim 電流會誤作廢）。owner 唯一寫入，`tmp → fsync → os.replace`。**寫入條件全部成立**：link 上、`qok == ALL`、讀齡 ≤ 0.25 s、q 全有限、狀態非 fault；**永不從 fault／silence 寫**。週期：變化 ≥ 0.05° 且距上次 ≥ 2 s（≤ 0.5 Hz），在 housekeeping 執行緒（不在控制 tick）；另在乾淨 stop／off 轉換、以及每次 rezero／`calrun.zero.apply` commit 的**同一事務**寫（turns 變了 frame 同步，否則 rezero 後自判不連續）。
+- **檢查**（P0.3 reconcile 之後、允許 enable 之前）：檔案 OK 且 frame 符合當前 sign／turns → classify；任一腿 `flipped`／`ambiguous` → `hold_enable = "cal_pending: continuity leg i k=… Δ=…°"`，enable 拒絕 code `continuity`，唯一出口 `calrun.zero.apply`（P0 期間＝`rezero(keep_fraction)`）。**無 last_q**（不存在／不可解析／frame 不符）＝`unknown` → **fail closed**：`hold_enable = "cal_pending: no last_q — confirm landing"`，由第一次成功的 rezero／`calrun.zero.apply` 播種；**不自動播種**（會把已錯的標號固化）。felix 部署後第一次開機屬此情況（多一次確認）。手轉曲柄 > 半圈同一出口。
+- **測試**（`tests/test_continuity.py` pure；`tests/test_continuity_emu.py` emu＝實機 C 韌體＋plant＋驅動器模型）：
+  | 測試 | 斷言 |
+  |---|---|
+  | `test_classify_table` | Δ ∈ {0, ±0.2, ±1, ±1.2, ±2, 0.3, 0.5 turn, NaN} 各一列的 verdict |
+  | `test_silence_restart_forgets_qok_and_reboot_recovers`（emu） | 靜音全部驅動器 ≥ 1 s、解除並把 0x31 歸 0：qok＝0、enable／release `qok_bad`；逐腿 `power reboot` 後 q＝真實姿態 ±0.05°、qok＝ALL；期間 `last_pose.json` 的 mtime／seq 不變 |
+  | `test_mcu_reset_off_landing_flips_and_zero_apply_fixes`（emu） | 腿 3 真 q≈+1.4° 時 MCU 重啟：STATUS q[3]＝1.4−22.5°，`flipped(k=−1)`，enable 被 `continuity` 擋；rezero(keep_fraction) 後 q[3]＝+1.4°、turns[3]＋1、`last_pose.json` 與校準同一事務更新、enable 通過 |
+  | `test_ambiguous_holds_without_suggestion` | Δ＝0.4·turn 與 1.4·turn 都 hold、不給修正建議 |
+  | `test_no_last_q_fails_closed_then_seeds` | 無檔 hold；播種後同情境通過；out-of-band 改 turns（frame 不符）＝無檔 |
+  | `test_write_discipline` | qok≠ALL／NaN／讀齡 > 0.25 s／fault 不寫；`os.replace` 前 crash 舊檔可讀；寫頻 ≤ 0.5 Hz |
+- **commit**：`continuity: last_pose.json + classify; hold enable on a whole-turn jump or missing reference`。**回退**：`git revert`（`last_pose.json` 無害）。
+- **後續 spike（不擋本卡，排在 P0 之後由使用者決定）**：CONFIG 攜帶逐腿 `q_ref`，韌體開機直接以連續性選整圈＝B 類缺陷的單一機制解（host 檢查只剩驗證）；代價 wire 協定加欄（`wire.py`／`wiremsg.py` 與 C 側 `fw_wire`／CRC 同改、協定版本升）、重燒。
 
 ---
 
