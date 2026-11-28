@@ -560,6 +560,12 @@ Q1 已查證（F9–F11），本步不用再等任何調查。
 - **commit**：`tools/calimport.py: import hand-made calibration snapshots as history (bytes verbatim, idempotent)`。
 - **回退**：刪除 import 檔與其 index 行。
 
+### P0.8 轉圈連續性檢查（2026-11-28 新增；規格由 turn-continuity session 提供）
+
+- **根因**（該 session 的 log 實證）：驅動器斷電重啟後 0x31 歸零，G474 的 `q = c + 0x31` 悄悄回到上次 Enable 的姿態；開機 turns 取 CONFIG 固定視窗，離 landing 姿態 reset 會整圈翻（F9）。韌體側修正（`fw_q_forget`，no-reply fault 清 qok、reboot 以 `q_ref` 選整圈）在 branch `worktree-turn-continuity-fix`。
+- **host 側（本步）**：owner 持久化逐腿「最後已知曲柄姿態」`last_q`（獨立小檔，與現行校準檔同目錄、原子寫；連線中週期寫、乾淨 stop 寫；**不經 CalStore**，避免每次寫一個 history rev）；開機 reconcile（P0.3）之後、允許 enable 之前比對 STATUS q 與 `last_q`：任一腿差 ≥ 半圈（TURN/2）→ `hold_enable = "cal_pending: continuity leg i Δ…"`，唯一修正入口 `rezero(keep_fraction)`／`calrun.zero.apply`。視覺裁判在 P3.7。
+- **依賴**：P0.3（reconcile、`hold_enable`）、P4.1a（路徑）。檔案格式、寫入週期、無 `last_q` 的首次開機處理與 emu 情境，等 turn-continuity session 交規格與測試案例後補成完整卡片。
+
 ---
 
 ## 9. 與設計稿的差異（以程式碼為準）

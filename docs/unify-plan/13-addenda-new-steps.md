@@ -154,5 +154,6 @@
 | SD6 | 操作誤差 E 加入歸零殘差 | `space/error.py` `ERR`（CLAUDE.md 待決項） | 待真機 `level-final` 殘差出來後由使用者決定數值 | `motion_space.json` 重算、`SEARCH` 加一 | CLAUDE.md |
 | SD7 | `servo.json` 以真機 servo 擬合重建 | `npm run servo`（bench 數據 → servo.json）；真機擬合在 store（A8） | 改用 store 的擬合 | `rl.fit` 的 sysid 輸入檢查（擬合輸入一變就拒跑） | 本章 A8 |
 | SD8 | `host/plan.py` 的 min-jerk 副本（`rl/impactfull.py`） | 11 §3 D13 | `rl/` 改呼叫 `host.plan` | rl digest 不變 | 11 §3 |
+| SD9 | no-reply fault 清 qok（`fw_q_forget`，turn-continuity session 的韌體修正，branch `worktree-turn-continuity-fix`） | 真機在 silence fault 後 6 腿都可 reboot、enable／release 皆 `qok_bad`；`host/fwpower.py` 沒有 qok，sim 不會 | `fwpower` 加 qok 與 no-reply 清除，與 SD3 一起做 | `tests/test_g474c_cosim.py` mute-drive 情境恢復事後 `release` 並與 C 一致 | 2026-11-28 turn-continuity |
 
 這張表是 stamp-day 待辦的**唯一**清單；01 H-6、05 §13、11 §2.G 改為指向本節。

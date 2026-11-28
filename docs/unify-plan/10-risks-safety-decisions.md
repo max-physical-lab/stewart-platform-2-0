@@ -93,6 +93,8 @@
 | R32 | agent 在你不在場時操作真機 | 低 | 危害 | §3 標準規則 2：每個 session 都要你在聊天裡同意；`power stop` 永遠允許；組織規則「agent 不碰實機」 | §3 |
 | R33 | `calstore.update` 在 200 Hz 迴圈間隔內太慢，使 G474 因 250 ms 無資料而停 | 低 | 高 | 在 felix 量 p99 ≤ 40 ms 才算過；寫入放在 tick 之間 | P0.1 |
 | R34 | 熱路徑新增模組意外載入 mujoco | 中 | 中 | C10：模組只在「已通過」的同一個 commit 才加進 `MODULES`；P4.3d、`hostframe` 瘦身提前到 P1.8 | P1.8 |
+| R36 | 轉圈連續性假設「斷電期間機構移動 < 半圈（11.25° 曲柄）」：G474 reboot 以 `q_ref` 選整圈（`fw_q_forget`）、host 以 last_q 比對（P0.8）；平台斷電落下超過半圈會選錯整圈 | 低 | 高 | P0.8 連續性檢查設 `hold_enable`、只經 rezero(keep_fraction)／`calrun.zero.apply` 修正；P3 視覺 still 當裁判（第二張一致＋整齒）；韌體須在 landing 姿態燒錄（使用者） | P0.8、P3.7 |
+| R37 | felix 上的重運算拖慢 legs daemon（實測 `loop_ms_max` 718 ms、`link lost: Write timeout`）→ G474 250 ms 靜默 fault | 中 | 高 | 驅動器 on 時不在 felix 起重工作（`tools/run.sh` 送 felix 前先讀 owner 狀態）；P1 以後 owner 行程 nice −5／QoS user-interactive，lane 工作 nice 10 | P1.10、P4.2 |
 | R35 | 純文字文件與現實漂移（CLAUDE.md 說「twin 停著」、實際是 felix 在跑） | 高（現況） | 低 | P4.6 重寫；`test_entrypoints.py` 比對註冊表與 `deploy/endpoints.json` | P4.5、P4.6 |
 
 ---

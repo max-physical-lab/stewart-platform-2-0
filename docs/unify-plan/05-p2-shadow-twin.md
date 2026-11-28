@@ -562,6 +562,8 @@ P2.8（受 U-P2-1 決定，大綱）
 
 已併入唯一的 stamp-day 清單 13 §C（SD1 `RPM_MAX`、SD2 `FW_SLEW`）。在那之前，floor 測試就是在量這個落差。
 
+**已知未建模差（SD9，2026-11-28）**：真機 silence fault 後 G474 清全部 qok（`fw_q_forget`），之後 6 腿都可 reboot、enable／release 回 `qok_bad`；影子（Python `fwpower`）沒有 qok，不會出現這組拒絕。影子殘差在 fault 後到 reboot 完成之間不計分，frame 標 `shadow.unmodeled: "qok_forget"`。
+
 ## 14. 量測計畫（設計稿標「未驗證」者，各有關卡）
 
 | 項 | 內容 | 關卡 |
