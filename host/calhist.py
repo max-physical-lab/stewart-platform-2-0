@@ -21,6 +21,7 @@ from pathlib import Path
 
 INDEX = "index.jsonl"
 _SNAP = re.compile(r"^(\d{6})-[0-9TZ]+-.*\.json\.gz$")
+_IMPORT = re.compile(r"^import-(\d{3})-.*\.json\.gz$")
 
 
 @dataclass(frozen=True)
@@ -130,10 +131,25 @@ def write_snapshot(hdir: Path, rev: int, actor: str, at: str, data: bytes, *, fs
     return _put(hdir, f"{rev:06d}-{at.replace('-', '').replace(':', '')}-{_tag(actor)}.json.gz", data, fsync)
 
 
+def _torn_tail(path: Path) -> bool:
+    """True when the index does not end in a newline: a crash cut its last row. The next row starts on its own line, or it is lost too."""
+    try:
+        with open(path, "rb") as f:
+            n = f.seek(0, os.SEEK_END)
+            if n == 0:
+                return False
+            f.seek(n - 1)
+            return f.read(1) != b"\n"
+    except FileNotFoundError:
+        return False
+
+
 def append_index(hdir: Path, row: dict, *, fsync: bool = True) -> None:
     hdir.mkdir(parents=True, exist_ok=True)
-    with open(hdir / INDEX, "a", encoding="utf-8") as f:
-        f.write(json.dumps(row, sort_keys=True) + "\n")
+    path = hdir / INDEX
+    lead = "\n" if _torn_tail(path) else ""
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(lead + json.dumps(row, sort_keys=True) + "\n")
         f.flush()
         if fsync:
             os.fsync(f.fileno())
@@ -175,11 +191,12 @@ def _entry(hdir: Path, name: str, row: dict | None) -> Entry:
     if row is not None:
         return Entry(row["rev"], row.get("at", ""), row.get("actor", ""), row.get("reason", ""), tuple(row.get("keys", ())),
                      row.get("sha256", ""), file, row.get("import_seq"))
-    data = gzip.decompress(file.read_bytes())  # (no index row: rebuilt from the snapshot itself)
+    data = gzip.decompress(file.read_bytes())  # (no index row: rebuilt from the snapshot itself, an import's seq from its name)
     rev = int(name[:6]) if _SNAP.match(name) else 0
     w = (json.loads(data).get("write") or {}) if rev else {}
+    m = _IMPORT.match(name)
     return Entry(rev, w.get("at", ""), w.get("actor", "adopt" if _SNAP.match(name) else ""), w.get("reason", ""),
-                 tuple(w.get("keys", ())), digest(data), file)
+                 tuple(w.get("keys", ())), digest(data), file, int(m[1]) if m else None)
 
 
 def history(hdir: Path, live_rev: int) -> list[Entry]:
@@ -215,15 +232,28 @@ def diff(a: dict, b: dict) -> dict[str, tuple]:
     return {k: (a.get(k), b.get(k)) for k in sorted(set(a) | set(b)) if a.get(k) != b.get(k)}
 
 
+def imports(hdir: Path) -> dict[str, int]:
+    """sha256 -> import_seq of every import on disk: the index's rows, plus an import file whose row a crash cut off (its seq is in its name).
+
+    add_import skips these and a dry run reports them, so both see the same set; the files are the truth (the index is an accelerator).
+    """
+    out = {r["sha256"]: r["import_seq"] for r in _rows(hdir) if r.get("import_seq") is not None and "sha256" in r}
+    for p in sorted(hdir.glob("import-*.json.gz")) if hdir.is_dir() else ():
+        m = _IMPORT.match(p.name)
+        if m and int(m[1]) not in out.values():
+            out.setdefault(digest(gzip.decompress(p.read_bytes())), int(m[1]))
+    return out
+
+
 def add_import(hdir: Path, src: Path, *, fsync: bool = True) -> Entry | None:
-    """Keep `src` (a JSON object file) byte for byte as an import; None when the index already has its sha256 (idempotent)."""
+    """Keep `src` (a JSON object file) byte for byte as an import; None when the history already has its sha256 (idempotent)."""
     data = src.read_bytes()
     if not isinstance(json.loads(data), dict):
         raise ValueError(f"{src}: not a JSON object")
-    sha, rows = digest(data), _rows(hdir)
-    if any(r.get("sha256") == sha and r.get("import_seq") is not None for r in rows):
+    sha, known = digest(data), imports(hdir)
+    if sha in known:
         return None
-    seq = max((r["import_seq"] for r in rows if r.get("import_seq") is not None), default=0) + 1
+    seq = max(known.values(), default=0) + 1
     mtime = datetime.fromtimestamp(src.stat().st_mtime, timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     name = f"import-{seq:03d}-{mtime}-{_tag(src.name)}.json.gz"
     _put(hdir, name, data, fsync)
