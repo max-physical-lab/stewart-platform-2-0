@@ -60,6 +60,9 @@ class LastPose:
     t: float  # utc
 
 
+N_LEGS = 6  # the length a file read without a frame must have (with one: len(sign) == len(turns) == len(q))
+
+
 def read_last_pose(path: str, frame: dict | None = None) -> LastPose | None:
     """None (= unknown: fail closed) for a missing, unparseable or malformed file, and, given `frame`, for another sign/turns than it was written under."""
     try:
@@ -68,16 +71,19 @@ def read_last_pose(path: str, frame: dict | None = None) -> LastPose | None:
         q, fr = tuple(float(x) for x in d["q_rad"]), dict(d["frame"])
         if d["v"] != 1 or not q or not all(map(math.isfinite, q)) or not {"sign", "turns"} <= fr.keys():
             return None
+        if not len(q) == len(fr["sign"]) == len(fr["turns"]) or (frame is None and len(q) != N_LEGS):
+            return None
         if frame is not None and (fr["sign"], fr["turns"]) != (list(frame["sign"]), list(frame["turns"])):
             return None
         return LastPose(q, fr, int(d["seq"]), float(d["t"]))
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, OverflowError):  # (OverflowError: int(inf), a "seq" of 1e400)
         return None
 
 
 def write_last_pose(path: str, q: Sequence[float], frame: dict, seq: int, t: float) -> None:
-    """tmp -> fsync -> os.replace: a crash leaves the old file whole. Owner process only; the caller checks `may_write` and the pacer."""
-    body = json.dumps({"v": 1, "t": t, "seq": seq, "frame": frame, "q_rad": [float(x) for x in q]}, separators=(",", ":"))
+    """tmp -> fsync -> os.replace: a crash leaves the old file whole. Owner process only; the caller checks `may_write` and the pacer.
+    A non-finite q (or t) raises ValueError before any file is made: the file never holds a NaN."""
+    body = json.dumps({"v": 1, "t": t, "seq": seq, "frame": frame, "q_rad": [float(x) for x in q]}, separators=(",", ":"), allow_nan=False)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path) or ".", prefix=".last_pose.")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -91,21 +97,44 @@ def write_last_pose(path: str, q: Sequence[float], frame: dict, seq: int, t: flo
         raise
 
 
-def may_write(*, linked: bool, state: str, qok: int, q: Sequence[float], age_s: float) -> bool:
-    """Every condition at once; never from a fault or a silence (q may be false then and would overwrite the one good reference)."""
-    return linked and state != "fault" and qok == QOK_ALL and age_s <= MAX_AGE_S and all(math.isfinite(x) for x in q)
+def reference_ok(last: LastPose | None, q: Sequence[float], turn: float, *, hold_pending: bool) -> bool:
+    """The periodic write may replace the reference only when it is good: the file was read (`last`, by `read_last_pose` with the live frame,
+    so the frame matches), every leg of q is in the same whole turn as it (classify ok), and no continuity hold is pending. A missing or
+    unreadable file is never seeded from here (that is `seed_last_pose`, at a rezero commit); a flipped q while held is never written."""
+    return last is not None and not hold_pending and all(v.kind == "ok" for v in classify(last.q, q, turn))
+
+
+def may_write(*, linked: bool, state: str, qok: int, q: Sequence[float], age_s: float, reference_ok: bool) -> bool:
+    """Every condition at once; never from a fault or a silence (q may be false then and would overwrite the one good reference), and never
+    over a reference that is missing or that q disagrees with (`reference_ok`)."""
+    return reference_ok and linked and state != "fault" and qok == QOK_ALL and age_s <= MAX_AGE_S and all(math.isfinite(x) for x in q)
+
+
+def seed_last_pose(path: str, q: Sequence[float], frame: dict, seq: int, t: float, *, qok: int) -> None:
+    """The only way a reference starts (or is replaced against a disagreeing one): at a rezero commit (`calrun.zero.apply`, an ORIGIN the
+    operator confirmed), with every leg's angle known. Not from the periodic path (`may_write` needs `reference_ok`)."""
+    if qok != QOK_ALL or not all(math.isfinite(x) for x in q):
+        raise ValueError(f"seed_last_pose: every leg's angle must be known and finite (qok {qok:#x}, q {list(q)})")
+    write_last_pose(path, q, frame, seq, t)
 
 
 class Pacer:
-    """When to write: >= MIN_PERIOD_S since the last and some leg moved >= MIN_STEP (the clock is injected); `force` (stop/off, a rezero commit) skips both."""
+    """When to write: >= MIN_PERIOD_S since the last attempt (written or failed: a full disk is not retried faster) and some leg moved
+    >= MIN_STEP since the last written (the clock is injected); `force` (stop/off, a rezero commit) skips both."""
 
     def __init__(self) -> None:
-        self.t, self.q = -math.inf, None
+        self.t, self.q, self.failures = -math.inf, None, 0
 
     def due(self, now: float, q: Sequence[float], force: bool = False) -> bool:
-        if force or self.q is None:
+        if force:
             return True
-        return now - self.t >= MIN_PERIOD_S and max(abs(a - b) for a, b in zip(q, self.q, strict=True)) >= MIN_STEP
+        if now - self.t < MIN_PERIOD_S:
+            return False
+        return self.q is None or max(abs(a - b) for a, b in zip(q, self.q, strict=True)) >= MIN_STEP
 
     def wrote(self, now: float, q: Sequence[float]) -> None:
         self.t, self.q = now, tuple(q)
+
+    def failed(self, now: float) -> None:
+        """A write attempt that raised (disk full, read-only): it counts for the period, so retries stay <= 1 / MIN_PERIOD_S."""
+        self.t, self.failures = now, self.failures + 1

@@ -11,7 +11,7 @@ from host import continuity as c
 
 TURN = 2 * math.pi / 16
 FRAME = {"sign": [1] * 6, "turns": [0, -1, -1, -1, 0, -1], "cal_rev": 3}
-GOOD: dict[str, Any] = dict(linked=True, state="off", qok=0x3F, q=[0.1] * 6, age_s=0.05)
+GOOD: dict[str, Any] = dict(linked=True, state="off", qok=0x3F, q=[0.1] * 6, age_s=0.05, reference_ok=True)
 
 
 def kinds(delta_turns, n=1):
@@ -96,7 +96,7 @@ def test_no_last_q_is_unknown(tmp_path):
 
 @pytest.mark.parametrize("bad", [
     dict(linked=False), dict(state="fault"), dict(qok=0x37), dict(qok=0), dict(age_s=0.26), dict(q=[0.1, math.nan, 0, 0, 0, 0]),
-    dict(q=[math.inf] + [0.0] * 5),
+    dict(q=[math.inf] + [0.0] * 5), dict(reference_ok=False),
 ])
 def test_write_discipline_conditions(bad: dict[str, Any]):
     assert c.may_write(**GOOD)
@@ -124,3 +124,66 @@ def test_pacer_needs_motion_and_force_skips_both():
     assert p.due(10.0, [math.radians(0.06)] + [0.0] * 5)
     assert not p.due(1.0, [1.0] * 6)  # moved, but < 2 s
     assert p.due(0.1, q, force=True)  # a stop / a rezero commit
+
+
+def test_the_periodic_path_never_writes_over_a_bad_reference_nor_seeds_a_missing_one(tmp_path):
+    p, q = str(tmp_path / "last_pose.json"), [0.1, -0.2, 0.3, 0.02, -0.5, 0.0]
+    assert not c.reference_ok(c.read_last_pose(p, FRAME), q, TURN, hold_pending=False)  # missing: never auto-seeded
+    assert not c.may_write(**{**GOOD, "reference_ok": c.reference_ok(None, q, TURN, hold_pending=False)})
+    assert not os.path.exists(p)
+    c.seed_last_pose(p, q, FRAME, 1, 1.0, qok=0x3F)  # the rezero commit is the only seed
+    last = c.read_last_pose(p, FRAME)
+    assert c.reference_ok(last, q, TURN, hold_pending=False)
+    flipped = [q[0], q[1], q[2], q[3] - TURN, q[4], q[5]]  # leg 3 relabelled a whole turn low (the bench, 2026-11-28)
+    assert not c.reference_ok(last, flipped, TURN, hold_pending=True) and not c.reference_ok(last, flipped, TURN, hold_pending=False)
+    assert not c.reference_ok(last, q, TURN, hold_pending=True)  # a hold not yet resolved: nothing written even where q agrees
+    assert not c.reference_ok(last, [q[0], q[1], q[2], q[3] + 0.3 * TURN, q[4], q[5]], TURN, hold_pending=False)  # ambiguous
+    assert not c.reference_ok(c.read_last_pose(p, {**FRAME, "turns": [0] * 6}), q, TURN, hold_pending=False)  # another frame
+    again = c.read_last_pose(p, FRAME)
+    assert again is not None and again.q == tuple(q)  # nothing replaced it
+
+
+def test_seed_needs_every_angle_known_and_finite(tmp_path):
+    p = str(tmp_path / "last_pose.json")
+    for qok, q in ((0x37, [0.1] * 6), (0x3F, [0.1] * 5 + [math.nan])):
+        with pytest.raises(ValueError):
+            c.seed_last_pose(p, q, FRAME, 1, 1.0, qok=qok)
+    assert os.listdir(tmp_path) == []
+
+
+def test_write_refuses_a_non_finite_value_before_any_file(tmp_path):
+    p = str(tmp_path / "last_pose.json")
+    for q, t in (([0.1] * 5 + [math.nan], 1.0), ([math.inf] + [0.1] * 5, 1.0), ([0.1] * 6, math.nan)):
+        with pytest.raises(ValueError):
+            c.write_last_pose(p, q, FRAME, 1, t)
+    assert os.listdir(tmp_path) == []  # no tmp made, nothing replaced
+
+
+@pytest.mark.parametrize("body", [
+    {"v": 1, "t": 0, "seq": 1e400, "frame": FRAME, "q_rad": [0.0] * 6},  # json reads 1e400 as inf: int(inf) is an OverflowError
+    {"v": 1, "t": 0, "seq": 0, "frame": FRAME, "q_rad": [0.0] * 5},  # fewer q than sign / turns
+    {"v": 1, "t": 0, "seq": 0, "frame": {**FRAME, "sign": [1] * 5}, "q_rad": [0.0] * 6},
+    {"v": 1, "t": 0, "seq": 0, "frame": {**FRAME, "turns": [0] * 7}, "q_rad": [0.0] * 6},
+])
+def test_a_malformed_file_is_unknown(tmp_path, body):
+    p = tmp_path / "last_pose.json"
+    p.write_text(json.dumps(body))
+    assert c.read_last_pose(str(p)) is None and c.read_last_pose(str(p), body["frame"]) is None
+
+
+def test_a_file_of_another_leg_count_reads_only_against_its_own_frame(tmp_path):
+    p, fr = tmp_path / "last_pose.json", {"sign": [1] * 3, "turns": [0] * 3}
+    p.write_text(json.dumps({"v": 1, "t": 0, "seq": 0, "frame": fr, "q_rad": [0.0] * 3}))
+    assert c.read_last_pose(str(p)) is None and c.read_last_pose(str(p), fr) is not None
+
+
+def test_failed_writes_count_for_the_period(tmp_path):
+    p, q, attempts = c.Pacer(), [0.0] * 6, []
+    for i in range(2001):  # 100 s at 20 Hz, the disk full: every attempt raises
+        now, q = i * 0.05, [i * math.radians(0.1)] + [0.0] * 5
+        if p.due(now, q):
+            attempts.append(now)
+            p.failed(now)
+    assert p.failures == len(attempts) and len(attempts) <= 100 / c.MIN_PERIOD_S + 1
+    assert all(b - a >= c.MIN_PERIOD_S - 1e-9 for a, b in zip(attempts, attempts[1:]))
+    assert p.q is None and p.due(1e3, q)  # still nothing written: the next attempt is due once the period passed
