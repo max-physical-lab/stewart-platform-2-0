@@ -14,7 +14,7 @@ from host.legs import gap, record, runstat
 from host.crankrig.run import EASE, Run
 from host.crankrig.crankmap import HOLD_ERR, RAMP_ERR, RUN_PEAK, Refused, err_limit, parse_start, q_th, size_run, th_q
 
-REAL = str(Path(__file__).parent / "fixtures" / "legs_run_real.jsonl.gz")  # run-20261128-002810 of the real bench (ticks rounded to 1e-4 deg)
+REAL = str(Path(__file__).parent / "fixtures" / "legs_realrun.jsonl.gz")  # run-20261128-002810 of the real bench (ticks rounded to 1e-4 deg)
 TH0 = np.full(6, 16.0)
 
 
@@ -212,10 +212,10 @@ def test_gap_table_ledger_and_the_same_command_warning(tmp_path, capsys):
     cap = capsys.readouterr()
     lines = cap.out.splitlines()
     assert lines[0].split()[:3] == ["run", "machine", "peak"] and "run-B*" in lines[2] and "emu" in lines[2]  # (B has no stat line: computed)
-    assert "vs legs_run_real" in lines[3] and "run-C*" in lines[4]
+    assert "vs legs_realrun" in lines[3] and "run-C*" in lines[4]
     assert "WARNING" in cap.err and "run-C" in cap.err and "run-B" not in cap.err  # B has the first's command, C does not
     rows = [json.loads(x) for x in open(led)]
-    assert [r["run"] for r in rows] == ["legs_run_real", "run-B", "run-C"] and rows[1]["machine"] == "emu" and rows[0]["machine"] is None
+    assert [r["run"] for r in rows] == ["legs_realrun", "run-B", "run-C"] and rows[1]["machine"] == "emu" and rows[0]["machine"] is None
     assert rows[0]["cmd_sha1"] == rows[1]["cmd_sha1"] != rows[2]["cmd_sha1"] and rows[0]["date"].startswith("2026-11-2") and rows[0]["stat"]["slow"] is False
     gap.main([REAL, b, "--ledger", led])  # again: nothing is added twice
     assert len(open(led).readlines()) == 3 and "0 new" in capsys.readouterr().out
