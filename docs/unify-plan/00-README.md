@@ -238,8 +238,8 @@
 | 里程碑 | 狀態 |
 |---|---|
 | M0 | ✓ 10-X1、P4.1a、P4.7、P1.0、P2.1；◐ P4.3a、P5.0、P5.1、P5.6a、P5.3a/b（`claude/busy-fermat-62f02b`，等 simhash 證據 ⇐ assets） |
-| M1 | ◐ P0.1、P0.2、P0.4、P0.5、P0.6（`worktree-unify-u1-u3`，P0.6＝50f5c9dc，步驟閘依 X14）、P0.3、P0.7 ✓；04:4x P0 branch rebase 到 origin/main（4 處衝突：test_real_no_sim_imports 模組聯集、bringup.md／hostcalib 取 main 的 13 §A3 `can` 加 P0.4 sign-off、linksup 兩條件並存；lint／closure 綠，head 339d3ba7）；… P0.8 接線（工作流 wrvopz6pp）；最終 P0 寬閘 ⏸ j6 assets；P0.8 純邏輯與韌體 ✓，接線 ⏸ P0 |
-| M2 Lane A | ✓ P1.1a、P1.2、P1.3/3b、P1.4a、P1.5、P1.5b、P1.6、P1.8a、P1.9、P1.11、P1.12、P1.13a、ident 測試（7d205d00）；⏸ P1.7、P1.8 其餘、P1.9b（⇐ P0） |
+| M1 | ◐ P0.1、P0.2、P0.4、P0.5、P0.6（`worktree-unify-u1-u3`，P0.6＝50f5c9dc，步驟閘依 X14）、P0.3、P0.7 ✓；04:4x P0 branch rebase 到 origin/main（4 處衝突：test_real_no_sim_imports 模組聯集、bringup.md／hostcalib 取 main 的 13 §A3 `can` 加 P0.4 sign-off、linksup 兩條件並存；lint／closure 綠，339d3ba7，純測試 168/168）；**P0.8 ✓ 2a79f13d**（`host/lastpose.py` Keeper：housekeeping 寫入看連續樣本、停機補寫、開機 seed 在 await_ready 後；emu 加 `fault <leg> turn <k>`／`restart` 注入；77 passed --noconftest）。偏差：last_pose 不在 CalStore 內，rezero commit 後才 seed，中間崩潰＝frame 不符→fail closed（安全方向，接受）。**P0 程式碼完成**；⏸ 整體寬閘＋ff main ⇐ j6；最終 P0 寬閘 ⏸ j6 assets；P0.8 純邏輯與韌體 ✓，接線 ⏸ P0 |
+| M2 Lane A | （05:3x）P1.7 疊在 P0 分支上開工，P0 進 main 後才合；✓ P1.1a、P1.2、P1.3/3b、P1.4a、P1.5、P1.5b、P1.6、P1.8a、P1.9、P1.11、P1.12、P1.13a、ident 測試（7d205d00）；⏸ P1.7、P1.8 其餘、P1.9b（⇐ P0） |
 | M2 Lane C | ◐ P4.1b、P4.1c、P4.2a、P4.2b、P4.2e、X2 閘檢查已合併（`53814b0e`，11-29 03:1x）；P4.2c／P4.2d sim 部署 ⏸ j6 assets（X2 檢查在 assets 落地前讓 test:changed 失敗，屬預期） |
 | M4 Lane D | ✓ P2.2a、P2.3、P2.4a、P2.4b；⏸ P2.4c（⇐ P1.7） |
 | 韌體 | ✓ 轉圈連續性（wire rev 2）、R38（553d73ba、78b99503）；燒錄 ⏸ P1.10 |
