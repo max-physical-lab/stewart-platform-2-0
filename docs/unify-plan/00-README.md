@@ -155,7 +155,7 @@
 | **M0 前置**（全部平行） | 10-X1 `tests/test_single_source.py` ∥ P5.0 `simhash --mode` ∥ P4.1a `host/paths.py`＋`endpoints.json`（camd loopback）∥ P4.3a hw-console 原子寫入＋升 pin ∥ P4.7 bench 衛生 ∥ **P1.0 `main.js` 預拆 → P2.1** | lint、test:changed 綠；記下四個基準 digest |
 | **M1 校準** | P0.1 → P0.2 → P0.4 → P0.5 → P0.6 → P0.3；P0.7 在 felix `--dry` | 09 EA-P0 |
 | **M2 擁有者與部署** | **Lane A**：P1.1 → P1.2 → P1.3 → P1.4 → P1.5 → P1.5b → P1.6 → P1.7（需 M1）→ P1.8 → P1.9 → P1.9b → P1.11 → P1.12 → P1.13 ∥ **Lane C**：P4.1b → P4.1c → P4.2a → P4.2b → P4.2c → P4.2d → **P4.2e（stamp-day lane 一綠就收割）** ∥ **Lane R**：P4.3b →（等 Lane D 的 P2.2）→ P4.3d | EA-P1、EA-RC；sim 服務 main ≥ 24 h |
-| **M3 切換**（使用者在場） | P1.10，依 10 §4 runbook（H1–H5）；需 Lane A、Lane C、收割好的 108.6 assets、U1、U13 | 穩定 7 天 |
+| **M3 切換**（agent 執行，2026-11-29 使用者改定） | P1.10，依 10 §4 runbook（H1–H5）；需 Lane A、Lane C、收割好的 108.6 assets、U1、U13 | 穩定 7 天 |
 | **M4 影子與視覺** | **Lane D**：P2.2 → P2.3 → P2.4a → P2.4b → P2.4c → P2.6 → P2.5 → P2.7 →（P3.9 後）P2.10 → H-P2／P2.9 ∥ **Lane E**：P3.1 → P3.2a → P3.2b → P3.2c → P3.3 → P3.4 → P3.9 → P3.5a → P3.5b → **P3.5c(a–c)**（需 Lane R）→ P3.6 → P3.7 → P3.8 → P3.10（使用者在場） | EA-P2、EA-P3；H-P2、H-P3-* |
 | **M5 記錄** | P4.3c → P4.3e → P4.3f → P4.4（M3＋7 天後）→ P4.5（註冊表上線）→ P4.6 | EA-P4；`test_no_orphan_entrypoints` 綠 |
 | **M6 模式** | **Lane F 提早（sim 半邊，從 M0 起）**：P5.1 sim ∥ P5.3 ∥ P5.6。之後 P5.2 → P5.4 → P5.5 → P3.5c(d) → H-S1 → H-S2 → P5.7 → H-S3…S5 → P5.8 → P5.9 → P3.11（受閘） | 各階 EA-P5-Sk；`KNOWN = {}` |
@@ -230,6 +230,7 @@
 | 2026-11-28 | 機構安全事實（使用者保證） | **任何姿態 release 都能靠摩擦 hold 住、不會坍塌、會自己恢復**：felix 的「drives on、link lost、stopped」不需人到場；P1.1 `powerrules` 的 release 守衛以此為輸入重新評估；master 2026-11-29 於 θ80 實測 hold 後，`not_at_pose0` 已刪（DV5 撤銷） | 04 P1.1、10 R06 |
 | 2026-11-28 | 自主權（使用者） | 可恢復的決定 agent 全權決定、自動執行、先做後報（附理由）；不再問這類問題；felix 已給足操作權限，需要新權限一次申請完 | 全計劃 |
 | 2026-11-28 | 轉圈連續性韌體 | agent 決定：獨立審查通過即合 main（只程式碼）；燒錄與 q_ref 協定版**合併成一次**，在 P1.10 前、release 後執行（一次 MCU reset，而不是兩次） | 03 P0.8、13 SD9 |
+| 2026-11-29 | U1／U13／H1–H5 改定（使用者） | **P1.10 實機切換不需使用者在場，agent 可自行執行**（「機構本身非常穩定」）：取代 U1 的「通知使用者約時段」與「之前 felix 真機不動」——前置（P0 與 Lane A P1.1–P1.13 進 main、emu 驗收綠、108.6 assets 收割、Lane C sim 部署）一齊即由 agent 依 10 §4 runbook 執行 H1–H5（含停 pid 18708 舊 daemon、換 `com.stewart2.real`、燒錄轉圈連續性＋R38＋q_ref 韌體）；U13 的 rig 由 agent 依證據／相機判定並記錄；回滾路徑照 P1.10。不變：U3（force release 與校準簽核仍只由使用者本人）；上電期間 felix 不跑重運算 lane job | 04 P1.10、§16；10 §4、§11 |
 | 2026-11-28 | CONFIG 帶 q_ref | P0 後、P1.10 前做（turn-continuity session 執行），切換時就用新韌體；host 連續性檢查（P0.8）降為驗證 | 03 P0.8 後續 spike |
 
 ## 13. 進度與偏離帳（每完成一步回來更新；最後更新 2026-11-29 02:08）
