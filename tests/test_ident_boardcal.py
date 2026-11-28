@@ -6,6 +6,7 @@ import json
 import math
 
 import numpy as np
+import pytest
 
 from balance.camera import Camera
 from balance.kin import CrankIK
@@ -66,7 +67,7 @@ def test_selfcal_takes_the_cameras_turn_not_a_3_fold_twin(rig_json):
     # felix (plate1): the camera turned −120° about its axis. A start with the turn in the board went to the twin turned by
     # 120° (board yaw 241°, the legs' zeros moved round by two): the start gives the camera the turn, the board none.
     rows, z, intr = _recording(rig_json, 1, cam_turn=-120.0)
-    p, _, rms, _ = BC.selfcal(Camera(rig_json), CrankIK(rig_json), Target(), BC.stills(rows), intr)
+    p, _, rms, _ = BC.selfcal(Camera(rig_json), CrankIK(rig_json), Target(), BC.stills(BC.rows_q(rows)), intr)
     assert np.abs(np.degrees(p[10:] - z)).max() < 0.1 and rms < 0.1 and abs(p[8]) < 1
 
 
@@ -78,6 +79,8 @@ def test_the_zero_commands_carry_legsd_sign():
 def test_camd_logs_rows_and_never_overwrites(tmp_path, monkeypatch):
     """camd reads no legs' status (04 P1.8: the legs daemon is retired); its rows carry the grab's wall time, and ident/boardcal.retime
     gives each the legs' angles from the host's run ticks."""
+    import threading
+
     from vision import camd
 
     monkeypatch.setattr(camd, "OUT", tmp_path / "board")
@@ -86,16 +89,26 @@ def test_camd_logs_rows_and_never_overwrites(tmp_path, monkeypatch):
         info = {"size": [1280, 960], "fourcc": "MJPG", "fps": 120.0}
 
         def read(self):
+            threading.Event().wait()  # a live camera with no frames
             return None
 
-    d = camd.Camd(Src(), Target())  # type: ignore[arg-type]
-    assert d.record("a b", "plate", 1)["ok"] is False and d.record("x", "video", 1)["ok"] is False
-    assert d.record("r1", "plate", 60)["ok"] and d.record("r2", "plate", 60)["ok"] is False  # one at a time
+        def close(self):
+            pass
+
+    d = camd.Camd(lambda p: Src(), Target())  # type: ignore[arg-type]
+    with pytest.raises(camd.BadRequest):
+        d.record("a b", "plate", 1)
+    with pytest.raises(camd.BadRequest):
+        d.record("x", "video", 1)
+    assert d.record("r1", "plate", 60)["ok"]
+    with pytest.raises(camd.Busy):
+        d.record("r2", "plate", 60)  # one at a time
     d._log(np.zeros((960, 1280), np.uint8), 1.0, np.array([3, 4]), np.array([[1.0, 2.0], [3.0, 4.0]]))
     assert d.stop()["ok"]
     row = json.loads((tmp_path / "board/r1/rows.jsonl").read_text())
     assert "theta" not in row and row["ids"] == [3, 4] and row["img"] == "000000.png" and "wall" in row
-    assert d.record("r1", "plate", 60)["ok"] is False  # recordings are never overwritten
+    with pytest.raises(camd.Busy):
+        d.record("r1", "plate", 60)  # recordings are never overwritten
 
 
 def test_retime_takes_theta_from_the_ticks_inside_a_run(tmp_path):
