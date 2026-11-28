@@ -2,6 +2,7 @@
 machine over ssh, once, "unreachable" when ssh fails."""
 
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -24,9 +25,19 @@ def total() -> int:
     return max(2 * (ram - 4), 2)
 
 
+def ps_of(tmp: Path) -> dict:
+    """A `ps` whose table is only this test's processes (the ones whose command names tmp): what the machine runs elsewhere
+    (another session's lanes, a felix-run job) must not change the probe's answer."""
+    shim = tmp / "psbin"
+    shim.mkdir()
+    (shim / "ps").write_text(f"#!/bin/sh\n{shutil.which('ps')} \"$@\" | grep -F '{tmp}/' || :\n")
+    (shim / "ps").chmod(0o755)
+    return {"PATH": f"{shim}:{os.environ['PATH']}"}
+
+
 def test_the_probe_counts_slots_reads_memory_and_lists_the_lane_jobs(tmp_path):
     go = tmp_path / "go"
-    e = env(tmp_path)
+    e = env(tmp_path) | ps_of(tmp_path) | {"SP2_OSCAR_UNCAPPED": "1"}  # the slots are 2·(RAM−4) here, not the laptop's cap (total() says so too)
     job = subprocess.Popen(["sh", str(LANE), "2", "sh", "-c", f"touch {tmp_path}/up; while [ ! -e {go} ]; do sleep 0.05; done"],
                            env=e, stderr=subprocess.DEVNULL)
     until(tmp_path / "up", 20)
@@ -38,7 +49,9 @@ def test_the_probe_counts_slots_reads_memory_and_lists_the_lane_jobs(tmp_path):
     lane = out[0].split()
     assert lane[:5] == ["lane", str(total() - 2), str(total()), "5.5", lane[4]] and lane[6] == "2", out
     jobs = [ln.split() for ln in out if ln.startswith("job ")]
-    assert len(jobs) == 1 and jobs[0][2] == "2" and "touch" in " ".join(jobs[0]), out  # one job (outermost lockf), 2 slots
+    # one job (the outermost lockf) with 2 slots: the shim shows only this test's processes, so the one row is its own job (the row's
+    # command is cut at 90 characters and the stages.py wrapper made it longer: its text is not what is checked)
+    assert len(jobs) == 1 and jobs[0][2] == "2", out
 
 
 def test_the_other_machine_that_does_not_answer_is_reported_once_not_retried(tmp_path):

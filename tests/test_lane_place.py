@@ -159,7 +159,7 @@ def felix_run(b: Box, *args: str, **extra: str) -> subprocess.CompletedProcess[s
     """The real tools/felix-run.sh in the Box's checkout against a fake ssh that grants the lock and refuses the fetch (nothing is started)."""
     b.write(b.t / "bin" / "ssh", f"""
 printf "@@ %s\\n" "$*" >> {b.t}/ssh-calls
-case "$*" in *lockf*) echo held; cat >/dev/null ;; *"git fetch"*|*worktree*) exit 1 ;; esac
+case "$*" in *lockf*) echo held; cat >/dev/null ;; *"git fetch"*|*"worktree add"*) exit 1 ;; esac
 exit 0
 """)
     return subprocess.run(["sh", str(ROOT / "tools" / "felix-run.sh"), *args], cwd=b.repo, env=b.env | extra, capture_output=True, text=True, timeout=60)
