@@ -1,0 +1,244 @@
+"""host.client's command line: generated from the verb table (host/verbtable.py) and the route table (host/routetable.py), 12 §5.
+
+    uv run python -m host.client [--hub dev|sim|real|emu:<port>|URL] [--timeout S] [--who S] <command> …
+    uv run python -m host.client verbs        # what this hub takes (hello.verbs: type, action, lease, args, summary)
+
+Every subcommand is a row's `cli` string: its leading words are the command, its arguments the row's schema (12 §2). This is the
+only module that builds an argparse (tests/test_verbs_parity.py). Built in, sending nothing: hello, frame, watch, wait, verbs.
+The hub defaults to `dev` (127.0.0.1:8710), never to real: a hub that says it is real takes a lease command only when the command
+line says `--hub real` literally. Each command first prints `[KIND device rig=R sha=S]` to stderr. A `lease` verb claims first
+(and renews while it runs); Stop and a script's Stop never claim. A `gui_only` argument (a forced release) has no flag here (U3)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+import urllib.request
+from typing import Any
+
+import aiohttp
+
+from .. import paths, verbs
+from ..routetable import ROUTES, Route
+from .api import Client, Refused
+
+BUILTINS = ("hello", "frame", "watch", "wait", "verbs")
+
+
+def words(cli: str) -> list[str]:
+    """A row's command words: its leading lowercase tokens (placeholders are upper case, flags start with -, [ is optional)."""
+    out = []
+    for tok in cli.split():
+        if tok[0] in "[-" or not tok.islower() or any(c in tok for c in ",=|"):
+            break
+        out.append(tok)
+    return out
+
+
+def _floats(n: int | None):
+    def parse(text: str) -> list:
+        v = [float(x) for x in text.split(",")]
+        if n is not None and len(v) != n:
+            raise argparse.ArgumentTypeError(f"{text!r}: {n} comma-separated numbers")
+        return v
+    return parse
+
+
+def _legs(text: str):
+    return "all" if text == "all" else [int(x) for x in text.split(",")]
+
+
+def _ma6(text: str) -> list:
+    v = [int(x) for x in text.split(",")]
+    if len(v) not in (1, 6):
+        raise argparse.ArgumentTypeError(f"{text!r}: 6 comma-separated integers, or one (every leg's)")
+    return v * 6 if len(v) == 1 else v  # one value: the six legs' (12 §2: a type rule, not a CLI special case)
+
+
+TYPES: dict[str, Any] = {"num": float, "int": int, "leg": int, "str": str, "slug": str, "pose": _floats(6), "deg6": _floats(6),
+                         "ma6": _ma6, "legs": _legs}
+
+
+def params(pairs: list[str]) -> dict:
+    """k=v … -> {k: num|str}; a pair without `=` is a usage error."""
+    out = {}
+    for p in pairs:
+        k, eq, v = p.partition("=")
+        if not eq or not k:
+            raise argparse.ArgumentTypeError(f"{p!r}: key=value")
+        try:
+            out[k] = float(v)
+        except ValueError:
+            out[k] = v
+    return out
+
+
+def _add(sp: argparse.ArgumentParser, a: verbs.Arg) -> None:
+    if a.type == "params":
+        sp.add_argument("params", nargs="*", metavar="k=v", default=[])
+    elif a.type == "bool":
+        sp.add_argument(f"--{a.name.replace('_', '-')}", dest=a.name, action=argparse.BooleanOptionalAction, default=None)
+    elif a.type == "traj":
+        sp.add_argument("--traj", dest=a.name, metavar="FILE", required=not a.optional, type=lambda f: json.loads(open(f).read()))
+    else:
+        kw: dict[str, Any] = {"choices": a.choices()} if a.type == "enum" else {"type": TYPES[a.type]}
+        if a.pos:
+            sp.add_argument(a.name, nargs="?" if a.optional else None, **kw)
+        else:
+            sp.add_argument(f"--{a.name.replace('_', '-')}", dest=a.name, required=not a.optional, **kw)
+
+
+def commands() -> list[tuple[list[str], verbs.Verb | Route]]:
+    """Every generated command: (its words, its row). A row without `cli`, or a person's alone (gui_only "*"), has none."""
+    out: list[tuple[list[str], verbs.Verb | Route]] = [(words(v.cli), v) for v in verbs.rows() if v.cli and "*" not in v.gui_only]
+    return out + [(words(r.cli), r) for r in ROUTES if r.cli]
+
+
+def parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="host.client", description=(__doc__ or "").splitlines()[0])
+    ap.add_argument("--hub", default="dev", help="dev (default) | sim | real | emu:<port> | URL")
+    ap.add_argument("--timeout", type=float, default=30.0, help="s to connect, and for a command to take effect")
+    ap.add_argument("--who", help="what a claim calls this client (shown to the pages)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("hello")
+    sub.add_parser("frame")
+    sub.add_parser("watch").add_argument("secs", nargs="?", type=float, default=10.0)
+    sub.add_parser("wait").add_argument("state")
+    sub.add_parser("verbs")
+    groups: dict[str, Any] = {}
+    for ws, row in commands():
+        head, *rest = ws
+        if rest:
+            if head not in groups:
+                groups[head] = sub.add_parser(head).add_subparsers(dest="sub", required=True)
+            sp = groups[head].add_parser(rest[0], help=getattr(row, "summary", None))
+        else:
+            sp = sub.add_parser(head, help=getattr(row, "summary", None))
+        sp.set_defaults(row=row)
+        for a in row.args:
+            if a.name not in getattr(row, "gui_only", ()):
+                _add(sp, a)
+    return ap
+
+
+def message(ns: argparse.Namespace) -> dict:
+    """A verb's command line -> its message (12 §3: the type, the action, the arguments given; k=v pairs at the top level)."""
+    v: verbs.Verb = ns.row
+    msg: dict = {"type": v.type, **({"action": v.action} if v.action else {})}
+    for a in v.args:
+        if a.type == "params":
+            msg.update(params(getattr(ns, "params", [])))
+        elif getattr(ns, a.name, None) is not None:
+            msg[a.name] = getattr(ns, a.name)
+    return msg
+
+
+def hub_url(hub: str) -> str:
+    if hub in ("dev", "sim", "real"):
+        return paths.url(hub)
+    if hub.startswith("emu:"):
+        return f"http://127.0.0.1:{int(hub[4:])}"
+    if hub.startswith(("http://", "https://")):
+        return hub
+    raise SystemExit(f"--hub {hub!r}: dev | sim | real | emu:<port> | URL")
+
+
+def kind_of(hello: dict) -> tuple[str, str]:
+    """(kind, device) from a hello: `machine` is "emu" or "real:<dev>" (the simulated hub's has none)."""
+    kind, _, dev = str(hello.get("machine") or "sim").partition(":")
+    return kind, dev or "-"
+
+
+def banner(hello: dict) -> str:
+    kind, dev = kind_of(hello)
+    return f"[{kind.upper()} {dev} rig={hello.get('rig', 'platform')} sha={str(hello.get('build') or '-')[:12]}]"
+
+
+def _route(url: str, r: Route, ns: argparse.Namespace, timeout: float) -> None:
+    a = {x.name: getattr(ns, x.name, None) for x in r.args}
+    body = r.body(a)
+    req = urllib.request.Request(url.rstrip("/") + r.url(a), method="GET" if body is None else "POST",
+                                 data=None if body is None else json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        data = resp.read()
+    if (out := a.get("out")) is not None:
+        with open(out, "wb") as f:
+            f.write(data)
+        print(json.dumps({"written": out, "bytes": len(data)}))
+    else:
+        print(data.decode())
+
+
+def _script(c: Client, msg: dict, timeout: float) -> None:
+    rec = msg.get("record")
+    c.command(msg, lambda: c.frame()["host"]["script"] is not None, max(timeout, 30.0))
+    while not c.wait_for(lambda f: f["host"]["script"] is None, 1.0):
+        if (s := c.frame()["host"]["script"]) is not None:
+            print(json.dumps(s), flush=True)
+    print(json.dumps({"done": msg["name"], **({"recorded": c.wait_recorded(rec)} if rec else {})}))
+
+
+def _verb(c: Client, msg: dict, timeout: float) -> None:
+    kind = msg["type"]
+    if kind == "claim":
+        c.claim(timeout)
+        print(json.dumps({"driver": c.you}))
+    elif kind == "power":
+        c.power(msg["action"], timeout, **{k: v for k, v in msg.items() if k not in ("type", "action")})
+    elif kind == "move":
+        print(json.dumps(c.move(msg["target"], msg.get("speed", 1.0), msg.get("dry") is True, timeout)))
+    elif kind == "script":
+        _script(c, msg, timeout)
+    elif kind == "stopScript":
+        c.stop_script()
+    else:
+        c.command(msg)
+
+
+def _builtin(c: Client, ns: argparse.Namespace) -> None:
+    if ns.cmd == "hello":
+        print(json.dumps(c.hello()))
+    elif ns.cmd == "frame":
+        print(json.dumps(c.frame()))
+    elif ns.cmd == "verbs":
+        kind = kind_of(c.hello())[0]
+        print(json.dumps(c.hello().get("verbs") or verbs.hello_verbs(kind, c.hello().get("rig", "platform")), indent=1))
+    elif ns.cmd == "watch":
+        end = time.monotonic() + ns.secs
+        while time.monotonic() < end:
+            f = c.frame(fresh=True)
+            print(json.dumps({"t": f["t"], "power": f["host"]["power"]["state"], "pose": f["host"]["pose"], "driver": f.get("driver")}))
+            time.sleep(1.0)
+    elif not c.wait(ns.state, ns.timeout):
+        sys.exit(f"not {ns.state} within {ns.timeout:g} s")
+
+
+def main(argv=None) -> None:
+    argv = sys.argv[1:] if argv is None else list(argv)
+    ap = parser()
+    ns = ap.parse_args(argv)
+    url, row = hub_url(ns.hub), getattr(ns, "row", None)
+    try:
+        msg = message(ns) if isinstance(row, verbs.Verb) else None
+    except (argparse.ArgumentTypeError, ValueError) as e:
+        ap.error(str(e))
+    try:
+        if isinstance(row, Route):
+            return _route(url, row, ns, ns.timeout)
+        with Client(url, ns.timeout, who=ns.who) as c:
+            print(banner(c.hello()), file=sys.stderr, flush=True)
+            if msg is None or not isinstance(row, verbs.Verb):
+                return _builtin(c, ns)
+            kind = kind_of(c.hello())[0]
+            if why := verbs.allowed(row, kind, c.hello().get("rig", "platform")):
+                sys.exit(f"Refused: {why}")
+            if row.lease == "lease":
+                if kind == "real" and ns.hub != "real":  # (the default is dev: only a literal `--hub real` says real)
+                    sys.exit("Refused: this hub is the real machine: say `--hub real` to command it")
+                if msg["type"] != "claim":
+                    c.claim(min(ns.timeout, 5.0))
+            _verb(c, msg, ns.timeout)
+    except (Refused, TimeoutError, ConnectionError, RuntimeError, OSError, aiohttp.ClientError) as e:
+        sys.exit(f"{type(e).__name__}: {e}")

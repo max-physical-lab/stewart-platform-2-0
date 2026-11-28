@@ -40,7 +40,7 @@ from hwc.serve.app import Config, Hub, make_app as hwc_app, run_app
 
 from balance.plant import ASSETS
 
-from . import inspect, machsel, place, reallive, robotjson, simulate, snapshot, warming
+from . import inspect, leasing, machsel, place, reallive, robotjson, simulate, snapshot, warming
 from .live import Live
 from .policy import POLICY, REAL_POLICY
 
@@ -53,10 +53,18 @@ ALLOW_HINT = f"{ALLOW_ENV}: docs/architecture.md, 主機的存取"
 
 def config(keep: Path | None = None) -> Config:
     """hwc.serve's session hooks for this machine: built by host/warming.py, kept across restarts at `keep` (host/snapshot.py)."""
-    return Config(build=lambda emit: warming.build(keep, emit),
-                  keep=None if keep is None else lambda live: snapshot.keep(live, keep),
-                  discard=None if keep is None else lambda: snapshot.discard(keep),
-                  policy=POLICY, allow_hint=ALLOW_HINT)
+    cfg = Config(build=lambda emit: _with_lease(warming.build(keep, emit), cfg.lease),
+                 keep=None if keep is None else lambda live: snapshot.keep(live, keep),
+                 discard=None if keep is None else lambda: snapshot.discard(keep),
+                 policy=POLICY, allow_hint=ALLOW_HINT)
+    cfg.on_page = leasing.on_page(cfg.lease)  # who each connection is (gui or agent: host/leasing.py)
+    return cfg
+
+
+def _with_lease(live: Live, lease) -> Live:
+    """The session, built or restored, reads the hub's lease (host/leasing.py: its admit leads by it, its frames show it)."""
+    live.lease = lease
+    return live
 
 
 def real_config(spec: machsel.MachineSpec, scale: float = 1.0, log: str | None = None) -> Config:
@@ -70,7 +78,9 @@ def real_config(spec: machsel.MachineSpec, scale: float = 1.0, log: str | None =
         last[:] = [reallive.build(spec, scale, log, emit, cfg.lease)]
         return last[0]
 
-    cfg = Config(build=build, policy=REAL_POLICY, allow_hint=ALLOW_HINT)
+    # max_msg: a legs.start trajectory (60 s at DT 0.005, ~650 kB: host/legs/record.py) is past hwc's 64 KiB default
+    cfg = Config(build=build, policy=REAL_POLICY, allow_hint=ALLOW_HINT, max_msg=4 * 2**20)
+    cfg.on_page = leasing.on_page(cfg.lease)
     return cfg
 
 

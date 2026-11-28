@@ -158,7 +158,7 @@ hub 經自己擁有的連線送 console word（`LOG!\n`／`TRC!\n`，現行寫�
 | `/api/report`、`/api/joint`、`/api/heat` | POST | all | worker 子行程（`host/inspect.py:176-177`） | `geom report\|joint\|heat --body JSON` | 同上 |
 | `/api/place` | POST | all | 行程內、鎖內約 0.1 ms（`host/place.py` docstring） | `place --pose x,y,z,r,p,w` | 同上 |
 | `/api/simulate` | GET、POST | **sim only**（00-R9） | 行程內建完整 MuJoCo `Live`（`host/simulate.py:75`） | `simulate [SCENARIO]` | P1.5b |
-| `/runs/` | GET（靜態） | all | 檔案 | `runs ls`、`runs get NAME [-o F]` | CLI P1.3；目錄自 P4.1b 起為 `paths.runs_dir()`（felix＝`~/sp2-state/runs`，07 §8.1） |
+| `/runs/` | GET（靜態） | all | 檔案 | `runs ls`、`runs get NAME [--out F]`（旗標名＝參數名，與動詞列同一條規則） | CLI P1.3；目錄自 P4.1b 起為 `paths.runs_dir()`（felix＝`~/sp2-state/runs`，07 §8.1） |
 | `/api/deploy` | GET | all | 讀狀態 | `deploy` | P4.2a |
 | `/api/deploy/hold` | POST | real（loopback） | — | 無（`cli_why`: 只給 `deploy-felix.sh`） | P4.2a |
 | `/api/camera/status` | GET | emu、real | proxy 到 camd | `camera status` | P3.2b |
@@ -168,6 +168,8 @@ hub 經自己擁有的連線送 console word（`LOG!\n`／`TRC!\n`，現行寫�
 靜態路由（`/`、`/assets/`、`web/`）不是動詞，不列。
 
 ## 5. client（agent 介面）的組成
+
+> P1.3 落地：`host/client/{api,cli,__init__,__main__}.py`；`render.py` 未建（輸出就是 JSON 行，cli.py 內兩行，抽檔等真的有第二種格式）。`--url` 移除，改 `--hub`。`hello.leaseRenewS` 已發（`host/hostframe.py machine_hello`）；`hello.verbs` 尚未發（P1.5 與 hello 其他欄位一起），`verbs` 子命令暫用 client 端同一張表依 hello 的 kind／rig 推導。
 
 - `host/client/api.py`：`Client`（同步 API，現行 `host/client.py:42-` 搬入）。
 - `host/client/cli.py`：**唯一**建立 argparse 的地方；遍歷 `VERBS` 與 `ROUTES`，依 `cli` 字串與 `args` schema 產生子命令。禁止其他模組呼叫 `add_parser(`（`test_verbs_parity` 以 grep 斷言）。04 原寫的手寫 `cli.py`、06 的 `host/client/cal.py`、08 的 `host/client/modes.py` 作廢（00-R5）。

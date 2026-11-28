@@ -112,7 +112,7 @@ from returning import plan as return_plan
 from hwc import wire
 from space.platform import Platform
 
-from . import clock, commands, disturb, rallylive, robotjson
+from . import clock, commands, disturb, leasing, rallylive, robotjson
 from .hostframe import Drawn, block, drawn, machine_hello, mode_keys  # noqa: F401 — Drawn, drawn: what the tests and pages name here
 from .hostframe import known as _known  # noqa: F401
 from .catch import Catch
@@ -240,7 +240,8 @@ def frame(live) -> dict:
     # the machine's joint vector read off the MuJoCo state, leg-major, 1e-5 rad), base.pose (the plate's true pose), mode, paused,
     # k, rt; `host` is what the real host can report, `sim` what only a simulation has
     return {"type": "frame", "t": p.t, "w": time.perf_counter(), "q": [x for leg in joints.rounded(p.d.qpos[drawn(p).adr]) for x in leg],
-            "base": {"pose": world.tolist()}, "mode": live.mode, "paused": live.gate.paused, "k": live.k, "rt": live.rt, "host": out,
+            "base": {"pose": world.tolist()}, "mode": live.mode, "paused": live.gate.paused, "k": live.k, "rt": live.rt,
+            "driver": leasing.driver(live), "lease": leasing.lease_frame(live), "host": out,
             "sim": {"ball": ball, "kind": live.ball, "throw": live.throw and live.throw["id"],
                     "radius": p.ball.radius * 1e3, "load": load.tolist(), "disturb": disturb.observe(live, world, load),
                     "rtMax": live.rt_max, "behind": live.rt < 0.95 * live.k}}

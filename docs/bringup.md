@@ -139,8 +139,8 @@ uv run python -m host.server 8731 --machine real:/dev/cu.usbmodemXXXX     # `--m
 # A recording's name is a file in design/out/runs: `index` and an existing name are refused (choose another).
 # What the control page does not show yet: who holds the lease and that a script is running (`driver`, `host.script` are in every frame; the page's claim/driver display is a later step).
 # Watchdog: a script's page is watched by identity (is it still the lease's holder?), not by a time since its last message: a silent page keeps its script until another page takes the lease (allowed after LEASE = 5 s of its silence) or it leaves; then the machine holds.
-# a script or an agent is one more page of that server (host/client.py: sync API + CLI; `claim` renews the lease every 1 s; refused → `Refused`):
-uv run python -m host.client --url http://127.0.0.1:8731 power enable      # also: hello | frame | watch | wait <state> | mode <name> | run <script> [k=v …]
+# a script or an agent is one more page of that server (host/client/: sync API + a CLI generated from the verb table; a lease verb claims first and renews every hello.leaseRenewS; refused → `Refused`):
+uv run python -m host.client --hub real power enable      # also: verbs | hello | frame | watch | wait <state> | mode <name> | run <script> [k=v …]; emu: --hub emu:<port>
 ```
 `open()` waits for the first STATUS (3 s), sends CONFIG only as above, and waits for a STATUS holding it, else says which (nothing heard / another CRC / the CONFIG's refusal reason / the device did not open); `Session.open` then returns only once every leg reads valid and the host has mapped the clock (host/ready.py: `ready_timeout` 15 link s, else LinkError naming the legs or the clock; `release_retry` for a refused release); a machine it finds `on` is told `stop` (never resumed: `power enable` is yours). The port is opened exclusively (a second host process is refused). `--log` also writes every byte both ways to `<log>.raw.<n>` (`host.linklog.replay`). Every STATUS carries the firmware's source hash (`fw`): the log records it at connect and whenever it changes.
 

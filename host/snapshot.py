@@ -53,7 +53,7 @@ ASSETS = ("stewart.xml", "rig.json", "servo.json", "motion_space.json", "joint_l
           "catalog.json", "clearance.npz")
 DATA = ("twin/materials.json",)
 # Live's own attributes that are not state: the restarted session's
-EXTERNAL = ("rig", "_out", "inbox", "safety", "certifier", "later", "_stop", "thread", "gate", "still", "keep", "fatal")
+EXTERNAL = ("rig", "_out", "inbox", "safety", "certifier", "later", "_stop", "thread", "gate", "still", "keep", "fatal", "lease")
 SMALL = 200_000  # model arrays up to this many elements are fingerprinted by value (meshes: by the assets' hash)
 # model arrays the session changes as it runs (balance/ball.py park, unpark: the ball's weight and
 # contact; balance/gate.py: the pairs it shuts; balance/external.py: the weight's body and what

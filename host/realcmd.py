@@ -1,9 +1,9 @@
 """The real machine's commands (host/reallive.py): what a page may send, who may, and what each does.
 
-Everyone watches; the lease (hwc.serve.lease) says who commands. Stop is every page's. Anything else that drives the machine (a power
-action but stop, a mode, a script) is taken only from the page that holds the lease, and a page holds it after a
-`claim` (taken, a no-op: the lease is renewed by any command the session takes, so a script client sends one a second to keep it
-past hwc.serve.lease.LEASE). A page that has not claimed is refused with the way out in the message.
+Everyone watches; the lease (hwc.serve.lease; the rules both sessions apply: host/leasing.py) says who commands. Stop and a script's
+Stop are every page's. Anything else is taken from the page that holds the lease, or from any page while nobody holds it (that page
+then does); a `claim` takes or renews it (a client driving the machine sends one each leaseRenewS). A page refused is told who has
+control and the way out.
 
 `run` executes on a command thread (the machine answers a power action within REPLY_TIMEOUT: never on the server loop); the
 actions are host/realsession.Session's own (its release guard, its enable rule), nothing new."""
@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from hwc.serve.inbox import refusal
 
-from . import realmove, realrecord, realscripts, verbs, wire
+from . import leasing, realmove, realrecord, realscripts, verbs, wire
 from .policy import KINDS, REAL_POLICY
 
 
@@ -24,18 +24,19 @@ def admit(live, msg, page) -> bool | str:
         return _no(live, page, msg, "a command is a JSON object with a string type (and action)")
     if kind not in KINDS:
         return _no(live, page, msg, f"unknown command {kind!r}")
-    if why := verbs.allowed(verbs.find(msg), live.spec.kind, getattr(live, "rig_kind", "platform")):
+    if why := (verbs.allowed(verbs.find(msg), live.spec.kind, getattr(live, "rig_kind", "platform")) or leasing.gui_refusal(live, msg, page)
+               or (kind == "claim" and verbs.find(msg) is None and f"claim: no action {act!r} (none, or take)")):
         return _no(live, page, msg, why)
     if kind == "claim":
-        return "claimed"
+        return leasing.admit_claim(live, msg, page)
     if not leads(live, msg, page):
-        return _no(live, page, msg, f"{kind}: this page is read-only until it claims the machine ({{type: claim}})")
+        return _no(live, page, msg, leasing.not_leading(live, msg))
     return True
 
 
 def leads(live, msg, page) -> bool:
-    """Whether `page` may send this command now: Stop is every page's, the rest the lease holder's alone."""
-    return REAL_POLICY.key(msg) in REAL_POLICY.free or live.lease.holder == page
+    """Whether `page` may send this command now (host/leasing.py: a free verb, or the lease nobody's, this page's, or lapsed)."""
+    return leasing.leads(live, msg, page, REAL_POLICY)
 
 
 def refused(msg, why: str, page) -> dict:

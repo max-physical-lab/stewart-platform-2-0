@@ -1,0 +1,81 @@
+"""host.client's command line (host/client/cli.py, 12 §5): where it connects, what it claims, and that it never commands the real machine
+unless the command line says so. A fake Client: no server."""
+
+import pytest
+
+from host.client import cli
+
+
+class Fake:
+    """host.client.api.Client's surface the CLI uses; records what is sent."""
+    made: list = []
+    machine = "emu"
+
+    def __init__(self, url, timeout=30.0, who=None):
+        self.url, self.who, self.sent, self.claims, self.you = url, who, [], 0, 3
+        Fake.made.append(self)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        pass
+
+    def hello(self):
+        return {"machine": Fake.machine, "build": "0123456789abcdef", "rig": "platform"}
+
+    def claim(self, timeout=5.0):
+        self.claims += 1
+
+    def power(self, action, timeout=5.0, **fields):
+        self.sent.append({"type": "power", "action": action, **fields})
+
+    def stop_script(self):
+        self.sent.append({"type": "stopScript"})
+
+    def command(self, msg, until=None, timeout=5.0):
+        self.sent.append(msg)
+
+
+@pytest.fixture
+def fake(monkeypatch):
+    Fake.made, Fake.machine = [], "emu"
+    monkeypatch.setattr(cli, "Client", Fake)
+    return Fake
+
+
+def test_client_never_defaults_to_real(fake, monkeypatch, capsys):
+    monkeypatch.setenv("SP2_HUB", "real")  # not a default: only --hub says where
+    cli.main(["power", "enable"])
+    assert fake.made[-1].url == cli.hub_url("dev") == "http://127.0.0.1:8710"
+    fake.machine = "real:/dev/ttyACM0"  # a dev port that turns out to be the real machine
+    with pytest.raises(SystemExit, match="--hub real"):
+        cli.main(["power", "enable"])
+    assert fake.made[-1].sent == [] and fake.made[-1].claims == 0
+    with pytest.raises(SystemExit, match="--hub real"):
+        cli.main(["--hub", "http://127.0.0.1:8731", "mode", "idle"])
+    cli.main(["--hub", "real", "power", "stop"])  # Stop: free, every page's
+    cli.main(["power", "stop"])  # free verbs need no literal --hub real either
+    cli.main(["--hub", "real", "power", "enable"])
+    assert fake.made[-1].sent == [{"type": "power", "action": "enable"}] and fake.made[-1].claims == 1
+    assert "[REAL /dev/ttyACM0 rig=platform sha=0123456789ab]" in capsys.readouterr().err
+
+
+def test_stop_and_stop_script_never_claim(fake):
+    cli.main(["power", "stop"])
+    cli.main(["stop-script"])
+    cli.main(["mode", "idle"])
+    assert [f.claims for f in fake.made] == [0, 0, 1]
+    assert [f.sent for f in fake.made] == [[{"type": "power", "action": "stop"}], [{"type": "stopScript"}], [{"type": "mode", "mode": "idle"}]]
+
+
+def test_hubs_and_usage_errors(fake):
+    assert cli.hub_url("emu:8799") == "http://127.0.0.1:8799" and cli.hub_url("http://h:1") == "http://h:1"
+    assert cli.hub_url("sim").endswith(":8730") and cli.hub_url("real").endswith(":8731")
+    with pytest.raises(SystemExit):
+        cli.hub_url("felix")
+    with pytest.raises(SystemExit):  # a k=v pair without `=`: argparse's usage error, not a crash
+        cli.main(["run", "excite", "scale"])
+    with pytest.raises(SystemExit):  # gui_only: no --force flag (U3)
+        cli.main(["power", "release", "--force"])
+    assert not fake.made

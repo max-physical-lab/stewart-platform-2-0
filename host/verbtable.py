@@ -27,6 +27,9 @@ VERBS: tuple[Verb, ...] = (
     # ---- the lease (12 §3.1) ----
     Verb("claim", None, rigs=BOTH, paused_ok=True, args=args("who?:str"), widget="lease.chip", cli="claim [--who S]", agent_arm=True,
          summary="take or renew the lease (a client sends one each leaseRenewS while it drives)", owner="P1.3"),
+    Verb("claim", "take", rigs=BOTH, lease="free", args=args("who?:str"), gui_only=("*",), widget="lease.take",
+         cli_why="a person's two-step takeover from the playground (U2); an agent claims when the lease lapses",
+         summary="take the lease now, from whoever holds it (a person's, from the playground)", owner="P1.3b"),
     # ---- power (12 §3.2) ----
     _power("enable", agent_arm=True, summary="the drives on, holding where they stand"),
     _power("release", urgent=True, paused_ok=True, args=args("force?:bool hand_on_plate?:bool"), gui_only=("force", "hand_on_plate"),

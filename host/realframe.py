@@ -15,7 +15,7 @@ from hwc import wire
 from balance.control import ControlSpec
 from balance.scenarios import SETTLE_MM
 
-from . import hostframe, robotjson
+from . import hostframe, leasing, robotjson
 from .host import Hold
 from .realmove import Go
 from .realscripts import Run
@@ -71,6 +71,7 @@ def frame(live) -> dict:
     j = live.joints or []
     return {"type": "frame", "t": round(t, 4), "w": time.perf_counter(), "q": [x for leg in j for x in leg],
             "base": {"pose": drawn}, "mode": mode, "paused": False, "k": 1.0, "rt": 1.0, "driver": live.driver(),
+            "lease": leasing.lease_frame(live),
             "host": {"t": t, "mode": mode, **blk, "joints": j, "drawn": drawn, "target": blk["setpoint"], "targetJoints": tj,
                      **hostframe.no_mode(script=script, move=move), "link": _finite(link), "tick": run.jitter(), "failed": failed,
                      "late_frames": live.late_frames}}

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from hwc.serve.inbox import refusal as _refusal
 
-from . import verbs
+from . import leasing, verbs
 
 POLICY = verbs.policy_for("sim")  # derived from the verb table (host/verbtable.py; 12-verb-catalog.md)
 DRIVES = POLICY.drives
@@ -52,9 +52,13 @@ def admit(live, msg, page) -> bool | str:
     if kind not in KINDS:
         live._out({"type": "refused", "to": page, "re": kind, "message": f"unknown command {kind!r}"})
         return False
-    if why := verbs.allowed(verbs.find(msg), "sim", "platform"):
-        live._out({"type": "refused", "to": page, "re": kind, **({"action": act} if kind in POLICY.refusal_action else {}), "message": why})
-        return False
+    if why := (verbs.allowed(verbs.find(msg), "sim", "platform") or leasing.gui_refusal(live, msg, page)
+               or (kind == "claim" and verbs.find(msg) is None and f"claim: no action {act!r} (none, or take)")):
+        return _no(live, page, msg, why)
+    if kind == "claim":  # before the pause (D18): a claim moves nothing; the hub gives the page the lease (host/leasing.py)
+        return leasing.admit_claim(live, msg, page)
+    if not leasing.leads(live, msg, page, POLICY):
+        return _no(live, page, msg, leasing.not_leading(live, msg))
     gate, key = live.gate, POLICY.key(msg)  # (type, action): the action only for the types POLICY says have one
     if key in POLICY.pausing:
         if not isinstance(msg.get("on"), bool):
@@ -66,7 +70,10 @@ def admit(live, msg, page) -> bool | str:
             return ACTED
         return False
     if gate.paused and key not in TAKEN:
-        live._out({"type": "refused", "to": page, "re": kind, **({"action": act} if kind in POLICY.refusal_action else {}),
-                   "message": "the simulation is paused: Resume first"})
-        return False
+        return _no(live, page, msg, "the simulation is paused: Resume first")
     return True
+
+
+def _no(live, page, msg: dict, why: str) -> bool:
+    live._out(refusal(msg, why, page))
+    return False

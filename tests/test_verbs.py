@@ -18,12 +18,14 @@ OLD_REAL = dict(OLD_SIM, drives=OLD_SIM["drives"] | {"record"}, free={STOP}, pau
 OLD_TAKEN = {("sim", "timescale"), ("sim", "preview"), ("sim", "undisturb"), STOP, REL, SS}
 OLD_KINDS = {"mode", "stream", "move", "script", "stopScript", "ranges", "return", "rally", "power", "sim", "claim", "record"}
 # 04 §7.4: every difference is on purpose. (field, kind) -> (added, removed)
+TAKE = ("claim", "take")  # P1.3b (U2): a person's takeover, every connection may send it (gui_only decides, host/leasing.py)
 DELIBERATE = {
-    ("free", "sim"): (set(), {REL}),  # Release is guarded on every kind: the holder's
-    ("free", "real"): ({SS}, set()),  # a script's Stop is every page's (realcmd.py:3 always said so)
+    ("free", "sim"): ({TAKE}, {REL}),  # Release is guarded on every kind: the holder's
+    ("free", "real"): ({SS, TAKE}, set()),  # a script's Stop is every page's (realcmd.py:3 always said so)
     ("drives", "real"): (set(), {"stream", "record"}),  # no stream on real; {type: record} is gone (00-R3: script's record)
     ("coalesced", "real"): (set(), {"stream", "ranges"}),  # sim-only types
-    ("with_action", "real"): (set(), {"sim"}),
+    ("with_action", "sim"): ({"claim"}, set()),  # claim.take
+    ("with_action", "real"): ({"claim"}, {"sim"}),
 }
 
 

@@ -1,31 +1,28 @@
-"""A script's or an agent's end of the hub: a /ws client of `host.server --machine emu|real:<dev>` with a plain synchronous API.
+"""A script's or an agent's end of the hub: a /ws client of `host.server` (sim, emu or real) with a plain synchronous API (the CLI
+over it: host/client/cli.py).
 
-    uv run python -m host.client [--url http://127.0.0.1:8710] hello | frame | watch [secs] | wait <state> | power <action>
-                                 | mode <name> | run <script> [key=value …] [--record NAME]
-
-The server's one process owns the machine; this is one more page of it (host/reallive.py): everyone watches, and the hub's lease
-(hwc.serve.lease) says who commands. `claim()` takes the lease and renews it every RENEW s (the lease lapses after 5 s of silence);
-a command is refused with `Refused` (its words are the server's) unless this client leads. A success has no reply on the wire, so a
-command waits for what it is for (`power` its state; the others a short settle for a refusal) and raises `Refused` when one comes.
+The server's one process owns the machine; this is one more page of it: everyone watches, and the hub's lease (host/leasing.py)
+says who commands. `claim()` takes the lease and renews it every hello.leaseRenewS (it lapses after 5 s of silence); a command is
+refused with `Refused` (its words are the server's) unless this client leads or nobody does. Stop and a script's Stop never claim
+(every page's). A success has no reply on the wire, so a command waits for what it is for (`power` its state, `move` its plan; the
+others a short settle for a refusal) and raises `Refused` when one comes. This client connects as `role=agent` (host/leasing.py).
 
 The socket is read by a thread of its own (an asyncio loop): `frame()` is the latest one, `wait()` and `wait_for()` look at the frames
 as they come, and a fatal error from the server (its host died) raises in whatever is waiting."""
 
 from __future__ import annotations
 
-import argparse
 import asyncio
 import json
-import sys
 import threading
 import time
 from collections.abc import Callable
 
 import aiohttp
 
-from .policy import CERTIFY_S
+from ..policy import CERTIFY_S
 
-RENEW = 1.0  # s between claims that keep the lease (hwc.serve.lease.LEASE is 5)
+RENEW = 1.0  # s between claims that keep the lease, when the hello does not say (hello.leaseRenewS)
 START = 2 * CERTIFY_S + 15.0  # s a script may take to start: its two certifications (the server refuses past that) and the first frame
 SETTLE = 0.7  # s a command waits for a refusal when nothing else says it went (a power action's REPLY_TIMEOUT is 0.5)
 EXPECT = {"enable": "on", "stop": "stopped"}  # the machine state a power action ends in (host/wire.py STATES)
@@ -40,7 +37,7 @@ class Refused(Exception):
 
 
 class Client:
-    def __init__(self, url: str = "http://127.0.0.1:8710", timeout: float = 30.0):
+    def __init__(self, url: str = "http://127.0.0.1:8710", timeout: float = 30.0, who: str | None = None):
         self._cv = threading.Condition()
         self.hello_msg: dict | None = None
         self.you: int | None = None
@@ -50,13 +47,15 @@ class Client:
         self._seq = 0
         self._refused: list[dict] = []
         self.recorded: list[dict] = []  # the server's `recorded` messages: a recording written
+        self.planned: list[dict] = []  # the server's `planned` messages: a move's plan (move's answer)
+        self.who = who  # what a claim calls this client (shown to the pages, never trusted)
         self._closed = False
         self._renewing = None
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(target=self._loop.run_forever, name="hwc-client", daemon=True)
         self._thread.start()
         try:
-            self._call(self._connect(url.rstrip("/") + "/ws"), timeout)
+            self._call(self._connect(url.rstrip("/") + "/ws?role=agent"), timeout)
             if not self._wait(lambda: self.hello_msg is not None, timeout, "the server's hello"):
                 raise TimeoutError(f"no hello from {url} within {timeout:g} s")
         except BaseException:
@@ -93,6 +92,8 @@ class Client:
                 self._refused.append(m)
             elif kind == "recorded":
                 self.recorded.append(m)
+            elif kind == "planned":
+                self.planned.append(m)
             elif kind == "error" and m.get("fatal"):
                 self.fatal = m.get("message", "fatal")
             self._cv.notify_all()
@@ -135,18 +136,31 @@ class Client:
         return self.wait_for(lambda f: f["host"]["power"]["state"] in want, timeout)
 
     # ---- what it is told ----
+    @property
+    def renew(self) -> float:
+        """s between the claims that keep the lease (the server's hello.leaseRenewS)."""
+        return float((self.hello_msg or {}).get("leaseRenewS", RENEW))
+
+    def _claim_msg(self) -> dict:
+        return {"type": "claim", **({"who": self.who} if self.who else {})}
+
     def claim(self, timeout: float = 5.0) -> None:
-        """Take the lease and keep it (renewed every RENEW s) until `close()`. Refused: another page holds it."""
-        self.command({"type": "claim"}, until=lambda: self._frame is not None and self._frame.get("driver") == self.you, timeout=timeout)
+        """Take the lease and keep it (renewed every `renew` s) until `close()`. Refused: another page holds it."""
+        self.command(self._claim_msg(), until=lambda: self._frame is not None and self._frame.get("driver") == self.you, timeout=timeout)
         if self._renewing is None:
             self._renewing = asyncio.run_coroutine_threadsafe(self._renew(), self._loop)
 
+    def take(self, timeout: float = 5.0) -> None:
+        """`claim.take`: a person's takeover (U2): refused to this client (`take_gui_only`); here for the tests and the record."""
+        self.command({"type": "claim", "action": "take"}, until=lambda: self._frame is not None and self._frame.get("driver") == self.you,
+                     timeout=timeout)
+
     async def _renew(self) -> None:
         while True:
-            await asyncio.sleep(RENEW)
+            await asyncio.sleep(self.renew)
             with self._cv:
                 mark = len(self._refused)
-            await self._ws.send_str(json.dumps({"type": "claim"}))
+            await self._ws.send_str(json.dumps(self._claim_msg()))
             await asyncio.sleep(0.3)
             with self._cv:
                 if (r := next((m for m in self._refused[mark:] if m.get("re") == "claim"), None)) is not None:
@@ -180,6 +194,27 @@ class Client:
 
     def mode(self, name: str) -> None:
         self.command({"type": "mode", "mode": name})
+
+    def move(self, target, speed: float = 1.0, dry: bool = False, timeout: float = START) -> dict:
+        """Go: a certified move to `target` (6 numbers, mm and deg from pose 0) at `speed`; `dry`: planned and told only. The plan
+        ({T, Tmin, binding, dry})."""
+        with self._cv:
+            mark = len(self.planned)
+        self.command({"type": "move", "target": [float(x) for x in target], "speed": speed, **({"dry": True} if dry else {})},
+                     lambda: len(self.planned) > mark, timeout)
+        return self.planned[mark]
+
+    def legs(self, action: str, **kw) -> None:
+        """A leg-bench command (`legs.<action>`, 12 §3.5)."""
+        self.command({"type": "legs", "action": action, **kw})
+
+    def calrun(self, action: str, **kw) -> None:
+        """A calibration run's command (`calrun.<action>`, 12 §3.5)."""
+        self.command({"type": "calrun", "action": action, **kw})
+
+    def send(self, msg: dict) -> None:
+        """Send `msg` as it is and wait for nothing (the tests' raw end; not a CLI command)."""
+        self._call(self._ws.send_str(json.dumps(msg)))
 
     def _script_up(self) -> bool:
         return self._frame is not None and self._frame["host"]["script"] is not None
@@ -221,73 +256,3 @@ class Client:
     def __exit__(self, *exc) -> None:
         self.close()
 
-
-def _params(pairs: list[str]) -> dict:
-    out = {}
-    for p in pairs:
-        k, _, v = p.partition("=")
-        out[k] = float(v) if v.replace(".", "", 1).replace("-", "", 1).isdigit() else v
-    return out
-
-
-def _run(c: Client, args) -> None:
-    c.claim()
-    params = _params(args.params)
-    if args.record:
-        c.record(args.record, args.name, **params)
-    else:
-        c.script(args.name, **params)
-    while not c.wait_for(lambda f: f["host"]["script"] is None, 1.0):
-        s = c.frame()["host"]["script"]
-        if s is not None:
-            print(json.dumps(s), flush=True)
-    print(json.dumps({"done": args.name, **({"recorded": c.wait_recorded(args.record)} if args.record else {})}))
-
-
-def main(argv=None) -> None:
-    ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("--url", default="http://127.0.0.1:8710")
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("hello")
-    sub.add_parser("frame")
-    sub.add_parser("watch").add_argument("secs", nargs="?", type=float, default=10.0)
-    w = sub.add_parser("wait")
-    w.add_argument("state")
-    w.add_argument("--timeout", type=float, default=20.0)
-    p = sub.add_parser("power")
-    p.add_argument("action")
-    p.add_argument("--force", action="store_true")
-    sub.add_parser("mode").add_argument("name")
-    r = sub.add_parser("run")
-    r.add_argument("name")
-    r.add_argument("params", nargs="*", help="key=value, e.g. scale=0.25 secs=6 taper=1")
-    r.add_argument("--record", metavar="NAME", help="record the run as design/out/runs/NAME.json")
-    args = ap.parse_args(argv)
-    try:
-        with Client(args.url) as c:
-            if args.cmd == "hello":
-                print(json.dumps(c.hello()))
-            elif args.cmd == "frame":
-                print(json.dumps(c.frame()))
-            elif args.cmd == "watch":
-                end = time.monotonic() + args.secs
-                while time.monotonic() < end:
-                    f = c.frame(fresh=True)
-                    print(json.dumps({"t": f["t"], "power": f["host"]["power"]["state"], "pose": f["host"]["pose"], "driver": f["driver"]}))
-                    time.sleep(1.0)
-            elif args.cmd == "wait":
-                sys.exit(0 if c.wait(args.state, args.timeout) else f"not {args.state} within {args.timeout:g} s")
-            else:
-                c.claim()
-                if args.cmd == "power":
-                    c.power(args.action, **({"force": True} if args.force else {}))
-                elif args.cmd == "mode":
-                    c.mode(args.name)
-                else:
-                    _run(c, args)
-    except (Refused, TimeoutError, ConnectionError, RuntimeError, aiohttp.ClientError) as e:
-        sys.exit(f"{type(e).__name__}: {e}")
-
-
-if __name__ == "__main__":
-    main()
