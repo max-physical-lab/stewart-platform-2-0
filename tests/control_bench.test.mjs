@@ -4,7 +4,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { readFileSync } from 'node:fs';
 import { LEGS, currentMsg, legRows, moveMsg, pauseMsg, runText, startMsg, trimMsg } from '../web/control/bench/legs.js';
+import { rowOf, setVerbs } from '../web/control/verbmsg.js';
+
+// the host's rows (tests/verb_rows.json: hello.verbs of the crank-level rig, pinned by tests/test_verbs.py): every bound comes from them
+setVerbs(JSON.parse(readFileSync(new URL('./verb_rows.json', import.meta.url), 'utf8')));
+const TRIM = rowOf('calrun', 'trim'), CURRENT = rowOf('calrun', 'current'), MOVE = rowOf('move');
 import { makeGauge } from '../web/control/bench/gauge.js';
 
 test('the six-leg table: theta and command rounded to 0.1, the error, and no reading is null (NaN error)', () => {
@@ -17,21 +23,21 @@ test('the six-leg table: theta and command rounded to 0.1, the error, and no rea
   assert.ok(Math.abs(rows[1].err - 0.5) < 1e-9);
 });
 
-test('trim: a leg 0-5 and a step of at most 2 deg, not 0 (the host refuses the rest)', () => {
-  assert.deepEqual(trimMsg(3, -0.1), { type: 'calrun', action: 'trim', leg: 3, deg: -0.1 });
-  assert.throws(() => trimMsg(6, 0.1), RangeError);
-  assert.throws(() => trimMsg(0, 0), RangeError);
-  assert.throws(() => trimMsg(0, 2.5), RangeError);
+test('trim: a leg 0-5 and a step within the row bound (|deg| <= 2), not 0: the host refuses the rest', () => {
+  assert.deepEqual(trimMsg(TRIM, 3, -0.1), { type: 'calrun', action: 'trim', leg: 3, deg: -0.1 });
+  assert.throws(() => trimMsg(TRIM, 6, 0.1), RangeError);
+  assert.throws(() => trimMsg(TRIM, 0, 0), RangeError);
+  assert.throws(() => trimMsg(TRIM, 0, 2.5), RangeError);
 });
 
-test('move: legs (one, a list, or all), theta 0..95, speed a share (0,1] of the 15 deg/s budget; the default is 7 deg/s', () => {
-  assert.deepEqual(moveMsg([1, 2], 40, 0.5), { type: 'move', target: 40, legs: [1, 2], speed: 0.5 });
-  assert.equal(moveMsg([1], 40).speed * 15, 7);
-  assert.equal(moveMsg('all', 40).legs, 'all');
-  assert.throws(() => moveMsg([], 40), RangeError);
-  assert.throws(() => moveMsg([0], 96), RangeError);
-  assert.throws(() => moveMsg([0], 40, 1.5), RangeError);
-  assert.throws(() => moveMsg([0], 40, 0), RangeError);
+test('move: legs, a theta in the rig range, a speed share in (0,1] (the row bound)', () => {
+  assert.deepEqual(moveMsg(MOVE, [1, 2], 40, 0.5), { type: 'move', target: 40, legs: [1, 2], speed: 0.5 });
+  assert.equal(moveMsg(MOVE, [1], 40).speed * 15, 7);
+  assert.equal(moveMsg(MOVE, 'all', 40).legs, 'all');
+  assert.throws(() => moveMsg(MOVE, [], 40), RangeError);
+  assert.throws(() => moveMsg(MOVE, [0], 96), RangeError);
+  assert.throws(() => moveMsg(MOVE, [0], 40, 1.5), RangeError);
+  assert.throws(() => moveMsg(MOVE, [0], 40, 0), RangeError);
 });
 
 test('start: arrive and roundtrip carry `to`; traj carries traj and dt; a gate is kept only when positive', () => {
@@ -49,11 +55,12 @@ test('pause and resume are the run verbs', () => {
   assert.deepEqual(pauseMsg(true), { type: 'script', action: 'resume' });
 });
 
-test('current: six values 100..3000 mA, and only while the machine is off (null otherwise)', () => {
-  assert.equal(currentMsg(1000, 'on'), null);
-  assert.deepEqual(currentMsg(800, 'off').ma, [800, 800, 800, 800, 800, 800]);
-  assert.throws(() => currentMsg([1000, 1000, 1000, 1000, 1000], 'off'), RangeError);
-  assert.throws(() => currentMsg(50, 'off'), RangeError);
+test('current: the row bound 100..3000 mA, one value or six, and only while the machine is off (null otherwise)', () => {
+  assert.equal(currentMsg(CURRENT, 1000, 'on'), null);
+  assert.deepEqual(currentMsg(CURRENT, 800, 'off'), { type: 'calrun', action: 'current', ma: 800 });
+  assert.deepEqual(currentMsg(CURRENT, [800, 800, 800, 800, 800, 800], 'off').ma, [800, 800, 800, 800, 800, 800]);
+  assert.throws(() => currentMsg(CURRENT, [1000, 1000, 1000, 1000, 1000], 'off'), RangeError);
+  assert.throws(() => currentMsg(CURRENT, 50, 'off'), RangeError);
 });
 
 test('the run line: phase, progress over duration, and why it ended', () => {

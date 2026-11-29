@@ -36,6 +36,7 @@ import { movePanel } from './move.js';
 import { pauseControl } from './pause.js';
 import { reloadPrompt } from './rebuilt.js';
 import { makeRefusals } from './refusals.js';
+import { setVerbs } from './verbmsg.js';
 import { modeNames, PLAN } from './plan.js';
 import { byLeg } from './frameq.js';
 import { instrumentsPanel } from './panels/instruments.js';
@@ -197,6 +198,7 @@ function build(app, link, first) {
       sw.retitle('stream', `streaming: sliders streamed live (${words.f5Hz} Hz)`); poseCtl.hello(m.modes);
       lead.hello(m.you);
       modes = modeNames(m); // hello.modes: the host's registry (host/modereg.py MODES)
+      setVerbs(m.verbs); // the verb rows: every card builds its messages from them (verbmsg.js)
       ready = m.readiness; lease.hello(m); pill.hello(m); power.hello(m);
       catcher.card.win.show(!!has(m, 'sim', 'drop')); // the Pitcher only where the hub has a simulated world
       desk.tabs.offer({ pitcher: has(m, 'sim', 'drop'), disturb: m.sim?.disturb, legs: m.machineInfo?.rig === 'crank-level', compare: m.shadow }); // Components: this machine's

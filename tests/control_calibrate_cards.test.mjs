@@ -3,12 +3,15 @@
 // and the panel's tab shows its windows and polls only while shown. Runs on tests/fake_dom.mjs (no layout).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import { install } from './fake_dom.mjs';
 
 install();
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }; // (the vision timeline's charts size themselves with one)
 globalThis.requestAnimationFrame ??= () => 0;
 const { legsCard } = await import('../web/control/calibrate/legs.js');
+const { setVerbs } = await import('../web/control/verbmsg.js');
+setVerbs(JSON.parse(readFileSync(new URL('./verb_rows.json', import.meta.url), 'utf8'))); // the host's rows (hello.verbs)
 const { historyCard } = await import('../web/control/calibrate/history.js');
 const { jobCard } = await import('../web/control/calibrate/job.js');
 const { calibratePanel } = await import('../web/control/calibrate/panel.js');

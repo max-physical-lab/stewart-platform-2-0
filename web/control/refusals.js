@@ -1,22 +1,22 @@
-// The host's refusals of this page's commands, put where the operator who sent one sees them. One table, ROUTE, keyed by
-// the command's type, or by type.action for sim (the simulator's actions); each route names a place: the Target's
-// status line (stream, ranges), the top bar's chip (mode, pause, rate, the lease), the Disturb card, the Pitcher card (every other sim
-// action), or the card of the command's type. The words are the host's, without the protocol's prefix. A refused mode
-// is followed (the page takes the host's mode again). A refused stream is moot when this page is no longer in Stream
-// (another page left it: its frame says so) or a mode was just refused (the first target after it): it is judged on
-// the next frame, or LATE_MS on when no frame comes (paused).
+// The host's refusals of this page's commands, put where the operator who sent one sees them. The host answers each with its verb row's
+// `widget` (host/verbs.py refusal) and the command's type (and action, for sim): the place comes from the widget's prefix first (power.* →
+// the Power card, move.* → the Move card …), else from ROUTE, keyed by the type or type.action. The words are the host's, as sent (it
+// strips the command's own prefix). A refused mode is followed (the page takes the host's mode again). A refused stream is moot when this
+// page is no longer in Stream (another page left it: its frame says so) or a mode was just refused (the first target after it): it is
+// judged on the next frame, or LATE_MS on when no frame comes (paused).
 const ROUTE = {
   stream: 'target', ranges: 'target', mode: 'mode', claim: 'lease', legs: 'legs', calrun: 'legs', cal: 'legs', stopScript: 'script', move: 'move', power: 'power', sim: 'pitch',
   'sim.pause': 'pause', 'sim.timescale': 'rate', 'sim.disturb': 'disturb', 'sim.undisturb': 'disturb', 'sim.stream': 'disturb',
 };
-// the place a refusal of command type re (and action) goes: a ROUTE name, or null (the Now panel)
-export function route(re, action) {
+// a verb row's widget prefix → the place (the widget names what the operator pressed; its prefix is the card it sits on)
+const WIDGET = { power: 'power', move: 'move', script: 'script', target: 'target', lease: 'lease' };
+// the place a refusal of command type re (and action, and the row's widget) goes: a ROUTE name, or null (the Now panel)
+export function route(re, action, widget) {
   if (re == null) return null;
+  const byWidget = widget ? WIDGET[String(widget).split('.')[0]] : undefined;
+  if (byWidget) return byWidget;
   return (action != null && ROUTE[`${re}.${action}`]) || ROUTE[re] || null;
 }
-// the host's words without the protocol prefix ("sim: …", "stopScript: …")
-const PROTO = /^(stopScript|stream|mode|move|sim|power|ranges|claim|legs|cal|calrun|script|disturb|undisturb|pause|timescale|preview|throw|drop|place)(\.\w+)?: /;
-export const plain = (msg) => String(msg ?? '').replace(PROTO, '');
 
 export function makeRefusals({ now, pose, move, script, catcher, power, disturbs, modeAsked, bar, pause, mode }) {
   const LATE_MS = 300; // no frame comes (paused): judged anyway
@@ -45,7 +45,7 @@ export function makeRefusals({ now, pose, move, script, catcher, power, disturbs
   };
   function report(r) {
     if (r.re === 'mode') modeRefused = performance.now();
-    const where = route(r.re, r.action), text = plain(r.message);
+    const where = route(r.re, r.action, r.widget), text = String(r.message ?? '');
     if (where) to[where](text, r.action);
     else now.alert(text);
   }
