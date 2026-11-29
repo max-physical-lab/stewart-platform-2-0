@@ -52,7 +52,7 @@ def m_eff(m, d, pa: str, pb: str) -> float:
             mujoco.mj_jac(m, d, jp, jr, con.pos, body)
             Jn += (1.0 if g == con.geom1 else -1.0) * (n @ jp)
         x = np.zeros((m.nv, 1))
-        mujoco.mj_solveM(m, d, x, Jn.reshape(-1, 1).copy(), 1)  # x = M^-1 J^T
+        mujoco.mj_solveM(m, d, x, Jn.reshape(-1, 1).copy())  # x = M^-1 J^T
         return 1.0 / float(Jn @ x[:, 0])
     return float("nan")
 
@@ -60,6 +60,7 @@ def m_eff(m, d, pa: str, pb: str) -> float:
 def main() -> None:
     dmaxs = [float(a) for a in sys.argv[1:]] or [0.985, 0.987, 0.989, 0.99, 0.991, 0.993]
     pa, pb = covering(A), covering(B)
+    assert pa and pb  # both parts have proxies (twin/proxies.py)
     q38 = state_at_row()
     for dm in dmaxs:
         xml = variant(dm)
