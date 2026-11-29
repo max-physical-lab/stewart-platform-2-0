@@ -56,7 +56,8 @@ main() {
   pid=  # set before the traps: an interrupt before the background ssh starts has nothing to kill
 
   felix_hold  # (the other Mac down: it says so and fails; no job was started: SP2_RUN_STARTED below)
-  trap felix_cleanup EXIT
+  heartbeat_start  # X25: while the run is alive, felix's queue and locks are named every SP2_FELIX_HEARTBEAT_S (600) s on stderr
+  trap 'heartbeat_stop; felix_cleanup' EXIT
   trap '[ -z "$pid" ] || kill $pid 2>/dev/null || :; exit 130' INT TERM
 
   # felix main fast-forwarded from origin/main (clean, on main only; every commit is pushed there. It used to fetch oscar's main,
@@ -83,9 +84,15 @@ main() {
     COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - $ins | ssh_ "$target" "tar -C $run -xf -" || { echo "felix-run: could not ship$ins" >&2; exit 69; }
     echo "felix-run: shipped$ins" >&2
   fi
-  # uv sync before the lane (it is light; the lane's memory is the job's); UV_FROZEN: the run never rewrites uv.lock
-  ssh_ "$target" "cd $run && PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH nice -n 10 uv sync --frozen --group rl -q" >&2 \
-    || { echo "felix-run: uv sync failed on $target_name" >&2; exit 1; }
+  # uv sync before the lane (it is light; the lane's memory is the job's); UV_FROZEN: the run never rewrites uv.lock. X25: NOT silent and
+  # NOT unbounded: uv's own output (its "Waiting for file lock" lines included: -q hid them) goes to a log on felix, and the step is bounded
+  # by SP2_FELIX_SYNC_S (900): when it does not finish, the log's tail and felix's state are printed (the wedge names itself).
+  if ! ssh_ "$target" "cd $run && PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH perl -e 'alarm shift; exec @ARGV' ${SP2_FELIX_SYNC_S:-900} \
+      nice -n 10 uv sync --frozen --group rl > $run.sync.log 2>&1" >&2; then
+    echo "felix-run: uv sync on $target_name did not finish (${SP2_FELIX_SYNC_S:-900} s, or it failed); its log: $run.sync.log" >&2
+    ssh_ "$target" "tail -n 8 $run.sync.log 2>/dev/null; sh ~/$repo/tools/felix-state.sh" 2>&1 | sed 's/^/felix-run:   /' >&2 || :
+    exit 1
+  fi
 
   # In the background and waited for: a TERM runs the cleanup now, not once the run ends. A plain sh -c, no
   # exec: its command line holds $run, which is how the cleanup finds the group (the job's own need not).
@@ -108,6 +115,17 @@ main() {
   echo "$target_name: $cmd at $short: exit $status"
   exit $status
 }
+# heartbeat_start / heartbeat_stop: every SP2_FELIX_HEARTBEAT_S (600) s while the run is alive, felix's queue and locks (tools/felix-state.sh) to
+# stderr, one dated line first: a run that waits names what it waits on (X25). A heartbeat that does not reach felix says so.
+heartbeat_start() {
+  _hb_every=${SP2_FELIX_HEARTBEAT_S:-600}
+  ( while sleep "$_hb_every"; do
+      echo "felix-run: heartbeat $(date +%H:%M:%S) $short on $target_name (run $id)" >&2
+      ssh_ "$target" "sh ~/$repo/tools/felix-state.sh" 2>&1 | sed 's/^/felix-run:   /' >&2 || echo "felix-run: heartbeat: felix did not answer" >&2
+    done ) &
+  hb_pid=$!
+}
+heartbeat_stop() { [ -z "${hb_pid:-}" ] || kill "$hb_pid" 2>/dev/null || :; }
 usage_() { echo "usage: sh tools/felix-run.sh [-m GB] [-i path …] <processes ≥ 1> <ref> '<command>' [path …]" >&2; exit 2; }
 # assets_: web/assets and cad/out into the run worktree: linked to felix main's when their signature is the same, else tarred.
 assets_() {
