@@ -159,7 +159,7 @@ assets_() {
         exit 69
       fi
     fi
-    have=$(cd "$top" && ls -d web/assets cad/out 2>/dev/null | tr '\n' ' ')  # cad/out may be absent (a checkout that never built): ship what is here, say what is not
+    have=$(cd "$top" && { ls -d web/assets cad/out 2>/dev/null || :; } | tr '\n' ' ')  # cad/out may be absent (a checkout that never built): ship what is here, say what is not
     COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - $have | ssh_ "$target" "tar -C $run -xf -"
     [ -d "$top/cad/out" ] || echo "felix-run: this checkout has no cad/out: not shipped (a job that reads it fails there; npm run build makes it)" >&2
     echo "felix-run: ${have% }: shipped (signature here ${mine:-?}, felix main ${there:-?}; $fresh)" >&2
