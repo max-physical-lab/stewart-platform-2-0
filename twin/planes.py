@@ -102,4 +102,16 @@ def _halves(V: np.ndarray, F: np.ndarray, spike: np.ndarray) -> list[tuple[np.nd
     """The closed sides of the part cut at the spike's walls: (vertices, faces, piece cap) each, the cap sharing the budget."""
     meshes = split([trimesh.Trimesh(V, F)], pick_planes(V, F, spike, CUTS))
     cap = max(4, MAX_PIECES_PART // max(1, len(meshes)))
-    return [(np.asarray(m.vertices), np.asarray(m.faces), cap) for m in meshes]
+    return [(*_clean(m), cap) for m in meshes]
+
+
+def _clean(m: trimesh.Trimesh) -> tuple[np.ndarray, np.ndarray]:
+    """A cut side's vertices and faces, without the zero-area and duplicate triangles the boolean leaves on the cut's faces: CoACD
+    asserts on them (intersection.h, d0 != d2) and its worker pool dies (fb5d6096). Still a closed outward solid, or an error."""
+    m = trimesh.Trimesh(m.vertices, m.faces)
+    m.update_faces(m.nondegenerate_faces())
+    m.update_faces(m.unique_faces())
+    m.fix_normals()
+    if not (m.is_watertight and m.volume > 1.0):
+        raise ValueError(f"a cut side is not a closed solid after its clean-up (watertight {m.is_watertight}, volume {m.volume:.3f})")
+    return np.asarray(m.vertices), np.asarray(m.faces)
