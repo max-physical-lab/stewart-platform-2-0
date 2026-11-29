@@ -24,8 +24,8 @@ READY = ("readiness", "get")  # P1.4: every page's, paused too
 DELIBERATE = {
     ("free", "real"): ({SS, TAKE, READY, ("agent", "arm"), ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "job"), ("cal", "next"), SHADOW_ON, SHADOW_OFF, ("ladder", "status")}, set()),  # the cal reads (P3.5a): free; ladder.status (P5.5)
     ("free", "sim"): ({TAKE, READY, ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "job"), ("cal", "next")}, {REL}),  # Release is guarded on every kind: the holder's; the cal reads answer on the sim too (P3.5b); agent.arm: a GUI's (P1.11)
-    ("drives", "real"): ({"calrun"}, {"stream", "record"}),  # no stream on real; {type: record} is gone (00-R3: script's record); calrun: writes drive (P3.5a)
-    ("coalesced", "real"): (set(), {"stream", "ranges"}),  # sim-only types
+    ("drives", "real"): ({"calrun"}, {"record"}),  # stream is every kind's (P1.14b2); {type: record} is gone (00-R3: script's record); calrun: writes drive (P3.5a)
+    ("coalesced", "real"): (set(), {"ranges"}),  # sim-only types (stream is every kind's from P1.14b2)
     ("with_action", "sim"): ({"claim", "readiness", "cal", "script"}, set()),  # claim.take, readiness.get, cal (P3.5b); script.pause/resume (P1.14b2)
     ("with_action", "real"): ({"claim", "readiness", "agent", "script", "calrun", "fw", "cal", "shadow", "ladder"}, {"sim"}),  # legs.* is gone (P1.14b2): script.pause/resume, calrun: the crank-level rows (P1.7); fw: the console (P1.9b); shadow: P2.4c; ladder: P5.5
 }
@@ -75,8 +75,8 @@ def test_allowed_names_where_a_verb_is():
     reboot = verbs.find({"type": "power", "action": "reboot", "leg": 1})
     assert reboot is not None and verbs.allowed(reboot, "sim", "platform").startswith("not_on_kind")  # pyright: ignore[reportOptionalMemberAccess]
     assert verbs.allowed(reboot, "emu", "platform") is None
-    stream = verbs.find({"type": "stream", "pose": [0] * 6})
-    assert "sim" in (verbs.allowed(stream, "real") or "")
+    stream = verbs.find({"type": "stream", "target": [0] * 6})
+    assert verbs.allowed(stream, "real") is None and verbs.allowed(stream, "emu", "crank-level") is None  # every kind, both rigs (P1.14b2)
     assert verbs.find({"type": "power", "action": "jump"}) is None and verbs.allowed(None, "real") is None
     assert verbs.find({"type": "move", "action": "x"}) is verbs.find({"type": "move"})  # (no action in a type without one)
 
@@ -84,7 +84,7 @@ def test_allowed_names_where_a_verb_is():
 def test_hello_verbs_filtered_by_kind_and_rig():
     sim = {(v["type"], v["action"]) for v in verbs.hello_verbs("sim")}
     real = {(v["type"], v["action"]) for v in verbs.hello_verbs("real")}
-    assert ("stream", None) in sim and ("stream", None) not in real
+    assert ("stream", None) in sim and ("stream", None) in real  # stream is every kind's (P1.14b2 step 4)
     assert ("power", "reboot") in real and ("power", "reboot") not in sim
     crank = verbs.hello_verbs("real", "crank-level")
     assert [v for v in crank if v["type"] == "move"] and not [v for v in crank if v["type"] == "mode"]  # move is on both rigs (12 §3.3)

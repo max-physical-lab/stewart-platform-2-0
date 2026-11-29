@@ -68,7 +68,7 @@ def test_a_way_out_past_its_wall_time_is_refused_and_stream_is_not_left_frozen(r
         drive(s, 0.0)
         assert s.certifier.busy
         for dz in range(30):  # a slider at 60 Hz meanwhile: one target waits, the latest
-            s.command({"type": "stream", "pose": (home() + [0, 0, dz / 10, 0, 0, 0]).tolist()}, page=3)
+            s.command({"type": "stream", "target": (home() + [0, 0, dz / 10, 0, 0, 0]).tolist()}, page=3)
         drive(s, 0.0)
         assert [m["type"] for _, m in s.later] == ["stream"] and s.later[0][1]["pose"][2] == home()[2] + 2.9
         monkeypatch.setattr(certify, "LIMIT", 0.0)  # its wall time is up
@@ -86,7 +86,7 @@ def test_a_way_out_past_its_wall_time_is_refused_and_stream_is_not_left_frozen(r
     while s.mode != "stream" or s.entering is not None or s.certifier.busy:
         assert time.time() - t0 < 120, f"no way in: {out[-3:]}"
         drive(s, 0.1)
-    s.command({"type": "stream", "pose": (home() + [0, 0, 3, 0, 0, 0]).tolist()}, page=3)
+    s.command({"type": "stream", "target": (home() + [0, 0, 3, 0, 0, 0]).tolist()}, page=3)
     t0 = time.time()
     while np.abs(np.array(drive(s, 0.2)["base"]["pose"]) - (home() + [0, 0, 3, 0, 0, 0])).max() > 0.1:
         assert time.time() - t0 < 60, "the stream never arrived"

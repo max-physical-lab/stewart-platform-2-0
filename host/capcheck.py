@@ -56,7 +56,7 @@ def _session(mode: str, seed: int, ball: str) -> Any:
         s._apply({"type": "sim", "action": "place"})
     else:
         s._apply({"type": "mode", "mode": "stream"})
-        s._apply({"type": "stream", "pose": s.plant.home.tolist()})
+        s._apply({"type": "stream", "target": s.plant.home.tolist()})
     T._run(s, T.T_D - s.plant.t)
     return s
 

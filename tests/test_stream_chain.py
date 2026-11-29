@@ -130,7 +130,7 @@ def test_a_move_under_the_stream_holds_its_targets_until_it_ends(rig_json):
     s._apply({"type": "mode", "mode": "stream"})  # mid-move: it carries on, the stream starts at its end
     assert s.entering is not None and np.array_equal(s.entering, up())
     there = up() + [4, -3, 0, 2, 0, 0]
-    s._apply({"type": "stream", "pose": there.tolist()}, page=1)  # waits (no chord from mid-move)
+    s._apply({"type": "stream", "target": there.tolist()}, page=1)  # waits (no chord from mid-move)
     assert s.held is not None and np.array_equal(s.held, there) and s.motion.plan is not None
     _run(s, 3.0)  # the move ends: the stream starts there, the held target is streamed
     assert s.entering is None and np.allclose(s.motion.target(), there)

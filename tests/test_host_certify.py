@@ -89,7 +89,7 @@ def test_a_new_mode_drops_the_way_out_at_once_and_runs_in_the_same_pass(fallen):
     f = drive(s, 0.05)
     assert f["host"]["certifying"]["mode"] == "move"  # a Go's says its mode (the page shows Move, not the old one)
     s.command({"type": "mode", "mode": "stream"}, page=5)
-    s.command({"type": "stream", "pose": (s.plant.home + [4, 0, 0, 0, 0, 0]).tolist()}, page=5)
+    s.command({"type": "stream", "target": (s.plant.home + [4, 0, 0, 0, 0, 0]).tolist()}, page=5)
     s._commands()
     refused = [m for m in out if m["type"] == "refused"]
     assert [(m["re"], m["message"], "to" in m) for m in refused] == [("move", "cancelled: mode stream", False)]
@@ -203,7 +203,7 @@ def test_a_stop_drops_what_waited_for_the_way_out(fallen):
     s, gate = fallen(out := [])
     s.command({"type": "mode", "mode": "stream"}, page=5)
     s._commands()
-    s.command({"type": "stream", "pose": (s.plant.home + [4, 0, 0, 0, 0, 0]).tolist()}, page=5)
+    s.command({"type": "stream", "target": (s.plant.home + [4, 0, 0, 0, 0, 0]).tolist()}, page=5)
     s._commands()
     assert [m["type"] for _, m in s.later] == ["stream"]
     s.command({"type": "power", "action": "stop"}, page=6)

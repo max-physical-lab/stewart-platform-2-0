@@ -59,7 +59,7 @@ test('send goes out on a line that is up; down, it is refused to the page that s
     assert.deepEqual(sock.sent, [{ type: 'mode', mode: 'move' }, { type: 'sim', action: 'disturb', kind: 'tap' }]);
     sock.onclose(); // the host went away
     assert.equal(link.up(), false);
-    link.send({ type: 'stream', pose: [0, 0, 0, 0, 0, 0] });
+    link.send({ type: 'stream', target: [0, 0, 0, 0, 0, 0] });
     assert.equal(sock.sent.length, 2);
     assert.deepEqual(got.at(-1), ['refused', { re: 'stream', message: 'not connected to the host: not sent' }]);
   } finally {

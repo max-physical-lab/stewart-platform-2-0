@@ -28,7 +28,7 @@ def live(rig_json):
 
 def test_a_streamed_target_is_reached(live):
     live._apply({"type": "mode", "mode": "stream"})
-    live._apply({"type": "stream", "pose": [10, 0, 5, 0, 3, 0]})
+    live._apply({"type": "stream", "target": [10, 0, 5, 0, 3, 0]})
     f = drive(live, 0.6)
     assert set(f) == {"type", "t", "w", "q", "base", "mode", "paused", "k", "rt", "host", "sim"}  # hwc/1 on top; w: sent at (web/control/playout.js)
     assert np.allclose(f["host"]["setpoint"], [10, 0, 5, 0, 3, 0], atol=1e-3)
@@ -38,9 +38,9 @@ def test_a_streamed_target_is_reached(live):
 
 def test_switching_stream_and_move_keeps_the_motion_going(live):
     live._apply({"type": "mode", "mode": "stream"})
-    live._apply({"type": "stream", "pose": [0, 0, 0, 0, 0, 0]}, page=7)
+    live._apply({"type": "stream", "target": [0, 0, 0, 0, 0, 0]}, page=7)
     drive(live, 0.8)
-    live._apply({"type": "stream", "pose": [20, 0, 0, 0, 0, 0]}, page=7)
+    live._apply({"type": "stream", "target": [20, 0, 0, 0, 0, 0]}, page=7)
     drive(live, 0.1)
     v = live.motion.filter.v.copy()
     assert v[0] > 10  # mm/s, on its way
@@ -51,13 +51,13 @@ def test_switching_stream_and_move_keeps_the_motion_going(live):
     with pytest.raises(ValueError, match="still moving"):
         live._apply({"type": "move", "target": [0] * 6, "speed": 1})
     with pytest.raises(ValueError, match="switch to Stream"):
-        live._apply({"type": "stream", "pose": [0] * 6})
+        live._apply({"type": "stream", "target": [0] * 6})
     while live.motion.filter.moving():
         drive(live, 0.1)
     live._apply({"type": "move", "target": [0, 0, 0, 8, 0, 0], "speed": 1}, page=8)  # inside the motion space
     drive(live, 0.05)
     live._apply({"type": "mode", "mode": "stream"})  # mid-move: the move carries on, the stream starts at its end
-    live._apply({"type": "stream", "pose": [0, 0, 0, 10, 0, 0]}, page=8)
+    live._apply({"type": "stream", "target": [0, 0, 0, 10, 0, 0]}, page=8)
     assert live.motion.plan is not None and np.array_equal(live.held, [0, 0, 0, 10, 0, 0])  # no chord from mid-move
     drive(live, 1.0)  # the move ends: the held target streamed from there
     assert np.array_equal(live.motion.target(), [0, 0, 0, 10, 0, 0])
@@ -161,7 +161,7 @@ def _script(live, name):
 
 def test_a_script_from_anywhere_goes_home_and_its_push_lands_on_time(live):
     live._apply({"type": "mode", "mode": "stream"})
-    live._apply({"type": "stream", "pose": [15, 0, 5, 0, 0, 0]})
+    live._apply({"type": "stream", "target": [15, 0, 5, 0, 0, 0]})
     drive(live, 0.5)
     run, start = _script(live, "push")
     assert run.home.T > 0  # a real move home from (15, 0, 5)
@@ -189,8 +189,8 @@ def test_a_stopped_or_replaced_script_takes_its_push_with_it(live):
 def test_a_bad_command_changes_nothing(live):
     live._apply({"type": "mode", "mode": "stream"})
     before = live.ball, live.plant
-    for msg in ({"type": "sim", "action": "kind", "kind": "bogus"}, {"type": "stream", "pose": [1, 2, 3]},
-                {"type": "stream", "pose": [0, 0, float("nan"), 0, 0, 0]}, {"type": "stream", "pose": "home"}):
+    for msg in ({"type": "sim", "action": "kind", "kind": "bogus"}, {"type": "stream", "target": [1, 2, 3]},
+                {"type": "stream", "target": [0, 0, float("nan"), 0, 0, 0]}, {"type": "stream", "target": "home"}):
         with pytest.raises(ValueError):
             live._apply(msg)
     assert (live.ball, live.plant) == before
@@ -233,14 +233,14 @@ def test_only_this_computers_pages_reach_the_machine():
                 assert (await c.get("/ws", headers={**hs, **headers})).status == 403
             ws = await c.ws_connect("/ws", headers={"Origin": f"http://{here}"})  # the page itself
             assert json.loads((await ws.receive(timeout=30)).data)["type"] == "hello"
-            for bad, why in (('{"type": "stream", "pose": [NaN, 0, 0, 0, 0, 0]}', "not a number"),
+            for bad, why in (('{"type": "stream", "target": [NaN, 0, 0, 0, 0, 0]}', "not a number"),
                              ("[" * 20_000 + "]" * 20_000, "not JSON"),  # past the parser's depth (RecursionError)
                              ('{"type": ["power"], "action": "stop"}', "string type")):  # once a TypeError
                 await ws.send_str(bad)
                 while (m := json.loads((await ws.receive(timeout=10)).data))["type"] != "refused":
                     pass
                 assert why in m["message"]  # refused; the page's connection goes on
-            await ws.send_str(json.dumps({"type": "stream", "pose": [0] * 6, "pad": "x" * 70_000}))
+            await ws.send_str(json.dumps({"type": "stream", "target": [0] * 6, "pad": "x" * 70_000}))
             while (m := await ws.receive(timeout=10)).type == WSMsgType.TEXT:
                 pass
             assert m.type == WSMsgType.CLOSE and m.data == WSCloseCode.MESSAGE_TOO_BIG  # past MAX_MSG

@@ -91,7 +91,7 @@ def test_one_page_drives_any_page_stops():
 
     assert lease.refuses(1, go) is None and lease.holder is None  # not taken by the session: takes nothing
     assert admit(1, go) is None and lease.holder == 1
-    assert "#1" in (admit(2, {"type": "stream", "pose": [0] * 6}) or "")  # another page's: refused, says whose
+    assert "#1" in (admit(2, {"type": "stream", "target": [0] * 6}) or "")  # another page's: refused, says whose
     for free in ({"type": "power", "action": "stop"}, {"type": "stopScript"},
                  {"type": "sim", "action": "pause", "on": True}, {"type": "sim", "action": "undisturb"},
                  {"type": "ranges", "pose": [0] * 6}, {"type": "sim", "action": "preview"}):
@@ -123,9 +123,9 @@ def test_a_stop_jumps_the_queue_and_makes_the_driving_before_it_moot():
 def test_a_pages_stream_targets_coalesce_and_a_flood_is_bounded():
     box = Inbox(POLICY)
     for x in range(100):  # a slider behind a busy thread: one target, its latest
-        box.put(1, {"type": "stream", "pose": [x, 0, 0, 0, 0, 0]})
-    box.put(2, {"type": "stream", "pose": [7, 0, 0, 0, 0, 0]})  # another page's own
-    assert box.qsize() == 2 and box.get()[1]["pose"][0] == 99
+        box.put(1, {"type": "stream", "target": [x, 0, 0, 0, 0, 0]})
+    box.put(2, {"type": "stream", "target": [7, 0, 0, 0, 0, 0]})  # another page's own
+    assert box.qsize() == 2 and box.get()[1]["target"][0] == 99
     for x in range(CAP - 1):
         assert box.put(1, {"type": "sim", "action": "drop", "n": x}) == []
     (p, m, why), = box.put(1, {"type": "sim", "action": "drop", "n": "last"})  # full: dropped, said

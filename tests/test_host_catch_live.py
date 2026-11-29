@@ -52,7 +52,7 @@ def test_a_catch_that_cannot_be_built_is_refused_to_its_page_and_changes_nothing
 
 def test_catch_waits_catches_a_drop_hands_it_to_balance_and_waits_again(live):
     live._apply({"type": "mode", "mode": "stream"})
-    live._apply({"type": "stream", "pose": [20, -10, 5, 0, 2, 0]})
+    live._apply({"type": "stream", "target": [20, -10, 5, 0, 2, 0]})
     drive(live, 0.6)  # off center, tilted: the way home ends ~1e-5 short of it
     live._apply({"type": "mode", "mode": "catch"})
     assert drive(live, 0.0)["host"]["catch"]["phase"] == "approaching"

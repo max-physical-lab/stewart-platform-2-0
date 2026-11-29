@@ -54,7 +54,7 @@ def run(seconds: float, hz: float, amp: float, axis: int, period: float = 2.0, i
             target[axis] += amp * math.sin(2 * math.pi * k / hz / period)
             target = np.round(target, 6)
             sent.append((time.perf_counter(), target))
-            live.command({"type": "stream", "pose": target.tolist()}, page=1)
+            live.command({"type": "stream", "target": target.tolist()}, page=1)
             time.sleep(max(0.0, t0 + (k + 1) / hz - time.perf_counter()))
         time.sleep(seconds if idle else 1.0)
     finally:

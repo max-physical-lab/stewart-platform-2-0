@@ -145,6 +145,11 @@ def run(live, page, msg: dict) -> None:
             live.crank.note = crankverbs.move(live.crank, msg)
     elif kind == "move":
         realmove.start(live, page, msg)
+    elif kind == "stream" and live.crank is not None:  # the crank-level rig's stream (host/crankrig/verbs.py stream)
+        with live.crank.lock:
+            live.crank.note = crankverbs.stream(live.crank, msg)
+    elif kind == "stream":
+        raise ValueError("stream: the platform's stream is not on the real machine yet (the sim's is)")
     elif kind == "stopScript" and live.crank is not None:
         with live.crank.lock:
             live.crank.script_stop("the script was stopped")

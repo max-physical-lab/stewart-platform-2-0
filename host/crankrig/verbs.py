@@ -75,6 +75,24 @@ def script(eng: Engine, args: dict) -> str:
     return eng.start_run({**req, "mode": mode})
 
 
+def stream(eng: Engine, args: dict) -> str:
+    """`stream{target}` on the crank-level rig (12 §3.3): the target theta (deg: one for every leg, or six). The legs follow it, velocity- and
+    acceleration-limited (host/crankrig/engine.py _follow_step); a re-target replaces the last. Refused under a move or a run."""
+    tgt = args.get("target")
+    if tgt is None:
+        raise Refused("stream: target (deg: one theta, or six) is needed")
+    try:
+        th = np.array([float(x) for x in tgt], float) if isinstance(tgt, (list, tuple)) else float(tgt)
+    except (TypeError, ValueError) as e:
+        raise Refused(f"stream: target (deg: one theta, or six) is a number ({e!r})") from e
+    if np.ndim(th) == 1 and np.shape(th) != (6,):
+        raise Refused("stream: six thetas, or one")
+    if not np.all((np.asarray(th) >= TH_MIN) & (np.asarray(th) <= TH_MAX)):
+        raise Refused(f"stream: theta {TH_MIN:g}..{TH_MAX:g}")
+    eng.stream_target(th)
+    return "stream " + str(np.round(np.broadcast_to(np.asarray(th, float), (6,)), 2).tolist())
+
+
 def script_action(eng: Engine, action: str | None) -> str:
     """`script.pause` / `script.resume` on the crank-level rig: the run holds where it stands, or goes on."""
     if action not in ("pause", "resume"):

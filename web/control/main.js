@@ -135,7 +135,7 @@ function build(app, link, first) {
   // -> sent (paused: not; the page still leads, so a resume tells the target: pose.retell)
   const stream = (p) => {
     if (pause.paused()) return false;
-    dropped.cancel(); lead.sent(); adopt.sent(); link.send({ type: 'stream', pose: p });
+    dropped.cancel(); lead.sent(); adopt.sent(); link.send({ type: 'stream', target: p });
     return true;
   };
   // the host's machine was built anew (another ball on any page, a reset, a restart after a failure): it is at pose 0

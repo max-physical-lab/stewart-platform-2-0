@@ -95,7 +95,7 @@ def test_a_frame_carries_the_machines_joints_and_the_targets(rig_json):
     live = Live(rig_json, lambda _m: None, powered=True, seed=0)
     try:
         live._apply({"type": "mode", "mode": "stream"})
-        live._apply({"type": "stream", "pose": [10, 0, 5, 0, 3, 0]})
+        live._apply({"type": "stream", "target": [10, 0, 5, 0, 3, 0]})
         live.runner.advance(live.plant.t + 0.6)
         f = live._frame()
         assert "targetJoints" not in f["host"]  # Stream: the pages' sliders (host/place.py)

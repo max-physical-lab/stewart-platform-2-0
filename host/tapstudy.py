@@ -44,7 +44,7 @@ def hold(off, seed: int) -> Any:
     s: Any = T.session("stream", seed)
     off = np.asarray(off, float)
     if np.any(off):
-        s._apply({"type": "stream", "pose": (s.plant.home + off).tolist()})
+        s._apply({"type": "stream", "target": (s.plant.home + off).tolist()})
         last, still, t0 = s.host.setpoint.copy(), 0.0, s.plant.t
         while still < STILL and s.plant.t - t0 < TRAVEL:
             T._run(s, 0.05)

@@ -25,7 +25,7 @@ def test_a_restored_session_goes_on_bit_for_bit(rig_json, tmp_path):
     path = tmp_path / "snap.pkl"
     a = Live(rig_json, lambda m: None, powered=True, seed=5)
     a._set_mode("stream")
-    a.command({"type": "stream", "pose": [5, 0, 0, 0, 3, 0]})
+    a.command({"type": "stream", "target": [5, 0, 0, 0, 3, 0]})
     a._commands()
     a.command({"type": "sim", "action": "drop"})  # a ball in the air: contacts to come, the world's random stream
     a._commands()
@@ -40,7 +40,7 @@ def test_a_restored_session_goes_on_bit_for_bit(rig_json, tmp_path):
     snapshot.restore(b, path)
     assert np.array_equal(b.safety.cursor, a.safety.cursor)  # the stream walks on from where it stood, not pose 0
     for live in (a, b):
-        live.command({"type": "stream", "pose": [-4, 2, 1, 1, 0, 2]})
+        live.command({"type": "stream", "target": [-4, 2, 1, 1, 0, 2]})
         live._commands()
         _on(live, 1.0)
     assert np.array_equal(a.safety.cursor, b.safety.cursor) and a.safety.limit == b.safety.limit

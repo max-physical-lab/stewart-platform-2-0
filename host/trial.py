@@ -53,7 +53,7 @@ def session(mode: str, seed: int, ball: str = "golf", level: tuple[float, float]
         s._apply({"type": "sim", "action": "place"})
     elif mode == "stream":
         s._apply({"type": "mode", "mode": "stream"})
-        s._apply({"type": "stream", "pose": s.plant.home.tolist()})
+        s._apply({"type": "stream", "target": s.plant.home.tolist()})
     elif mode == "move":
         s._apply({"type": "mode", "mode": "move"})
         s._apply({"type": "move", "target": s.plant.home.tolist(), "speed": 1})

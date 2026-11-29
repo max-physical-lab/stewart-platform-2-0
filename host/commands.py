@@ -36,7 +36,7 @@ def apply(live, msg: dict, page=None) -> None:
             return
         if not live.safety.anchored:  # a refused start or a dead gate since: anew where the host rests
             live.safety.start(rest(live))
-        streamed(live, live.safety.stream(as_pose(msg["pose"])))  # as far as the space lets it (maybe later)
+        streamed(live, live.safety.stream(as_pose(msg["target"])))  # as far as the space lets it (maybe later)
         live.target_by = page
     elif kind == "move":  # modeless (04 P1.4): a Go from another mode enters Move first (at once: not homing); a dry one plans only
         speed = float(msg["speed"])

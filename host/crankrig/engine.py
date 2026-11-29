@@ -20,6 +20,7 @@ from source import provenance
 
 from host import accel_bound
 from host.minjerk import min_jerk
+from host.rate import RATE
 
 from host.rigmap import to_crank, to_target
 
@@ -30,12 +31,20 @@ from host import tape
 
 from .run import Run
 
-HZ = 200.0  # loop rate
+HZ = RATE  # the one tick (host/rate.py): the crank rig runs on the platform's 800 Hz link (P1.14b2)
 ENABLE_TIMEOUT = 6.0  # s: an Enable not on by then is a failed one
+
+
+FOLLOW_V = 15.0  # deg/s: the stream's fastest leg speed (MOVE_PEAK_MAX)
+FOLLOW_A = 200.0  # deg/s²: the stream's acceleration bound per leg (accel_bound: the cap is 5,000)
+FOLLOW_LEAD = 0.5  # s: the time the velocity takes to reach the target's offset (before the speed limit)
 
 
 class Engine:
     _last_t: float | None = None  # the previous tick's link time (host_tick's period); class default: a partial engine has none yet
+    follow: np.ndarray | None = None  # a stream's target: the commanded angles (deg, six, zero taken out), or None
+    fv: np.ndarray | None = None  # the stream's velocity (deg/s, six), the follower's state
+    dt_tick: float = 1.0 / HZ  # the last tick's period (s): host_tick's, the follower's step
     def __init__(self, session, runs_dir: str, machine: str = "", link_log: str = ""):
         """`machine`: the spec's text (`emu`, `real:<dev>`), written in every run's header so a table of runs says where each was made."""
         self.s, self.m, self.clock = session, session.machine, session.clock
@@ -137,6 +146,26 @@ class Engine:
         self.task = "releasing"
         self.m.power("release")
 
+    def stream_target(self, th) -> None:
+        """A stream of target thetas (deg: one for every leg, or six): the legs follow it (`_follow_step`), a re-target at any time. Refused
+        while a move or a run is under way (the stream is the page's gesture: it takes the legs when they are free)."""
+        if self.ramp is not None or self.run_live():
+            raise Refused("a move or a run is under way: stop it first")
+        if self.c is None:
+            raise Refused("the machine is not on: enable it first")
+        self.follow = to_crank("crank", np.broadcast_to(np.asarray(th, float), (6,))) - self.zero
+        if self.fv is None:
+            self.fv = np.zeros(6)
+
+    def _follow_step(self) -> None:
+        """One tick of the stream: the velocity heads for the target (at most FOLLOW_V, over FOLLOW_LEAD s), and changes by at most FOLLOW_A
+        per second, so no leg's acceleration is above FOLLOW_A (host/accel_bound.py: the cap is 5,000 deg/s², this is 200)."""
+        assert self.follow is not None and self.c is not None and self.fv is not None
+        dt = min(max(self.dt_tick, 0.0), 0.05)
+        v_des = np.clip((self.follow - self.c) / FOLLOW_LEAD, -FOLLOW_V, FOLLOW_V)
+        self.fv = self.fv + np.clip(v_des - self.fv, -FOLLOW_A * dt, FOLLOW_A * dt)
+        self.c = self.c + self.fv * dt
+
     def script_stop(self, why: str) -> None:
         """stopScript on the crank-level rig: the run ends `stopped`; the legs hold where they stand (no drive is told stop)."""
         if self.run_live():
@@ -170,6 +199,7 @@ class Engine:
         a = accel_bound.move_peak_accel(float(np.abs(dq).max()), T)
         if not accel_bound.within(a):
             raise Refused(f"move: peak acceleration {a:.0f} deg/s² > the cap {accel_bound.A_LIM:g} (over {T:.2f} s): slower or shorter")
+        self.follow = None  # a move takes the legs: the stream is over
         self.ramp = {"c0": self.c.copy(), "dq": dq, "T": T, "t0": self.clock.now(), "legs": legs, "th": th6.tolist(), "trim": False}
         self.task = f"move {legs} -> {fmt(th6)}"
         self.log("move", legs, "->", fmt(th6), "raw delta", dq.round(1).tolist(), "T", round(T, 1))
@@ -180,6 +210,7 @@ class Engine:
         sends what this returns. A folded zero sends what the legs read (no move), and no status."""
         if self._last_t is not None:
             self.loop.observe(t - self._last_t)
+            self.dt_tick = t - self._last_t
         self._last_t = t
         r = np.degrees(st.q)
         if st.state == "on":
@@ -207,6 +238,9 @@ class Engine:
         if run and run.active:
             th_cmd, self.task = run.step(clock.now())
             c = self.c = to_crank("crank", th_cmd) - self.zero
+        if self.follow is not None and self.ramp is None and not (run and run.live) and self.c is not None:
+            self._follow_step()  # a stream: velocity- and acceleration-limited toward its target (the certified cap is far above these)
+            c = self.c
         if self.ramp:
             u = min(1.0, (clock.now() - self.ramp["t0"]) / self.ramp["T"])
             c = self.c = self.ramp["c0"] + self.ramp["dq"] * min_jerk(u)[0]

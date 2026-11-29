@@ -17,7 +17,7 @@ def test_stream_from_a_collapse_goes_into_the_space_then_streams_the_latest_targ
     assert np.abs(s.entering - s.plant.home).max() > 1  # not home: in is all a stream needs
     first, latest = s.plant.home + [0, 0, 8, 0, 0, 0], s.plant.home + [5, 0, 4, 0, 2, 0]
     for p in (first, latest):  # a drag on the way in: only the latest counts
-        s._apply({"type": "stream", "pose": p.tolist()}, page="a")
+        s._apply({"type": "stream", "target": p.tolist()}, page="a")
     assert s.target_by == "a" and np.allclose(s.held, latest)
     entry = s.entering.copy()
     for _ in range(3000):  # in: the session thread hands over to the stream at the chunk where the way in ends
@@ -40,7 +40,7 @@ def test_stream_during_a_way_out_waits_for_its_end(collapsed):
     s._apply({"type": "mode", "mode": "stream"})  # at once: the setpoint still rests on its parts
     assert s.mode == "stream" and np.allclose(s.entering, s.plant.home) and s.motion.plan is not None
     there = s.plant.home + [3, 0, 2, 0, 0, 0]
-    s._apply({"type": "stream", "pose": there.tolist()}, page="a")
+    s._apply({"type": "stream", "target": there.tolist()}, page="a")
     assert np.allclose(s.held, there)
     for _ in range(20):  # the slow way out home, then the hand-over (_power)
         if s.entering is None:
@@ -92,6 +92,6 @@ def test_a_sag_past_a_streams_limit_enters_where_it_is_not_home(rig_json, monkey
     s._apply({"type": "mode", "mode": "stream"})
     assert s.mode == "stream" and np.abs(s.entering - sag).max() <= 0.16  # one way-out sample (WAY_STEP)
     up = wall + [0, 0, 3, 0, 0, 0]
-    s._apply({"type": "stream", "pose": up.tolist()}, page="a")
+    s._apply({"type": "stream", "target": up.tolist()}, page="a")
     drive(s, 1.0)
     assert s.entering is None and np.allclose(s.motion.target(), up)

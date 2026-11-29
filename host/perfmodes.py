@@ -74,7 +74,7 @@ def _drive(live: Live, mode: str, seconds: float, frames: list) -> None:
     end, n = live.plant.t + seconds, 0
     while live.plant.t < end - 1e-9:
         if mode.startswith("stream") and n % (1 if mode == "stream60" else FRAME_EVERY) == 0:  # a page's slider
-            live._apply({"type": "stream", "pose": _stream_pose(live.plant.t)})
+            live._apply({"type": "stream", "target": _stream_pose(live.plant.t)})
         live._commands()
         live.runner.advance(min(live.plant.t + CHUNK, end))
         live._power()
