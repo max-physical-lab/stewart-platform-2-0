@@ -217,11 +217,24 @@ def restore(live, msg: dict) -> dict:
     return {"rev": doc.get("rev")}
 
 
+def next_step(whole: bool = False) -> object:
+    """cal.next (06 P3.5a): the bring-up's next step (ident/steps.next_info), or with `whole` the whole list (steps.step_list: the page's
+    runbook reads it). Over the file the host reads, as the bring-up reads it (its own view; the kind is the file's). A file that is not a
+    bring-up calibration is a refusal."""
+    from ident.calfile import CalFile  # noqa: PLC0415 (the bring-up's view of the file: loaded when a page asks for it)
+    from ident.steps import next_info, step_list  # noqa: PLC0415
+    doc = _store().read() or {}
+    f = CalFile(_calib.default_path(), kind=doc.get("kind", "real"))
+    return step_list(f) if whole else next_info(f)
+
+
 def read(msg: dict) -> object:
     """The cal.* reads (free, any page, the real machine, the emulator and the simulation: the same file). A refusal is raised."""
     action = msg.get("action")
     if action == "status":
         return status()
+    if action == "next":
+        return next_step(whole=msg.get("all") is True)
     if action == "history":
         return history(int(msg.get("limit", 50)))
     if action == "diff":

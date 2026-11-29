@@ -26,7 +26,7 @@ from .calfile import DEPENDS, CalFile, NeedsData, Outcome, Refused
 from .calfile import STEPS as ORDER
 from .ctx import Ctx
 from .step_drive import DRY
-from .steps import BY_ID, STEPS, hooks, runbook_md
+from .steps import BY_ID, STEPS, hooks, next_info, runbook_md
 
 SIM_DIR = Path("design/out/bringup/sim")
 
@@ -182,15 +182,16 @@ def plan(step: str) -> int:
 
 
 def next_step(f: CalFile, as_json: bool) -> int:
-    n = f.next_step()
-    if n is None:
+    info = next_info(f)  # the same answer cal.next gives the playground (steps.next_info)
+    if info is None:
         print("all steps are done and current." if not as_json else json.dumps({"next": None}))
         return 0
+    n = info["step"]
     s, last = BY_ID[n], f.data["steps"].get(ORDER[ORDER.index(n) - 1] if ORDER.index(n) else "", {})
     if as_json:
-        print(json.dumps({"next": n, "title": s.title, "gate": s.gate, "human": s.human, "open": s.open}, indent=1))
+        print(json.dumps({"next": n, "title": info["title"], "gate": info["gate"], "human": info["human"], "open": s.open}, indent=1))
         return 0
-    print(f"next: {n} - {s.title} ({s.doc})\n  human: {s.human}\n  gate:  {s.gate}" + (f"\n  [open] {s.open}" if s.open else ""))
+    print(f"next: {n} - {info['title']} ({s.doc})\n  human: {info['human']}\n  gate:  {info['gate']}" + (f"\n  [open] {s.open}" if s.open else ""))
     st = f.status(n)
     if st in ("stale", "failed"):
         print(f"  ({n} is {st}: it is run again)")
