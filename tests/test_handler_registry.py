@@ -45,12 +45,14 @@ def test_needs_device_is_a_row_column_and_names_the_movers():
 
 def test_bounds_are_declared_once_and_checked_by_the_row():
     trim = verbs.find({"type": "calrun", "action": "trim"})
+    assert trim is not None
     assert [(a.name, a.lo, a.hi) for a in trim.args if a.lo is not None] == [("leg", 0.0, 5.0), ("deg", -2.0, 2.0)]
     verbs.check(trim, {"type": "calrun", "action": "trim", "leg": 5, "deg": -2})
     for bad in ({"leg": 6, "deg": 1}, {"leg": 0, "deg": 2.5}, {"leg": 0, "deg": True}):
         with pytest.raises(ValueError, match="calrun.trim"):
             verbs.check(trim, {"type": "calrun", "action": "trim", **bad})
     cur = verbs.find({"type": "calrun", "action": "current"})
+    assert cur is not None
     verbs.check(cur, {"type": "calrun", "action": "current", "ma": [100, 3000, 1000, 1000, 1000, 1000]})
     with pytest.raises(ValueError):
         verbs.check(cur, {"type": "calrun", "action": "current", "ma": [100, 3001, 1000, 1000, 1000, 1000]})

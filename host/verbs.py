@@ -13,7 +13,9 @@ from __future__ import annotations
 import functools
 import importlib
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Any
 
 from hwc.serve.inbox import refusal as _hwc_refusal
 from hwc.serve.policy import Policy
@@ -125,10 +127,16 @@ def find(msg) -> Verb | None:
     return _by_key().get((kind, act))
 
 
-def handler_for(table: dict, msg) -> object | None:
+Handler = Callable[[Any, Any, dict], None]  # (live, page, msg): one admitted command; ValueError: refused
+
+
+def handler_for(table: dict[str, Handler], msg) -> Handler | None:
     """The registered handler of a command: its row's name ("calrun.trim"), else its type's ("cal" for "cal.status"). None: none."""
     v = find(msg)
-    return table.get(v.name) if v is not None and v.name in table else table.get(msg.get("type")) if isinstance(msg, dict) else None
+    if v is not None and v.name in table:
+        return table[v.name]
+    kind = msg.get("type") if isinstance(msg, dict) else None
+    return table.get(kind) if isinstance(kind, str) else None
 
 
 def allowed(v: Verb | None, kind: str, rig: str = PLATFORM) -> str | None:
@@ -145,7 +153,9 @@ def allowed(v: Verb | None, kind: str, rig: str = PLATFORM) -> str | None:
 def check(v: Verb | None, msg: dict) -> None:
     """The bounds the row's args declare, on the values the message gives (a number, or a list of them): ValueError when one lies outside.
     A message with no such argument is not checked here (the handler says what it needs)."""
-    for a in (v.args if v is not None else ()):
+    if v is None:
+        return
+    for a in v.args:
         if a.lo is None or a.name not in msg:
             continue
         given = msg[a.name]

@@ -53,7 +53,9 @@ def test_diff_gives_the_old_and_new_of_each_changed_key(cal_file):
 def test_a_read_answers_the_page_with_its_id_and_ok(cal_file):
     out: list = []
     msg = {"type": "cal", "action": "status", "id": "abc"}
-    verbs.handler_for(realcmd.REAL_HANDLERS, msg)(live_in("off", out), 7, msg)
+    handler = verbs.handler_for(realcmd.REAL_HANDLERS, msg)
+    assert handler is not None
+    handler(live_in("off", out), 7, msg)
     assert out[0]["type"] == "cal" and out[0]["ok"] is True and out[0]["id"] == "abc" and out[0]["to"] == 7
     assert out[0]["data"]["rev"] == 1
 
