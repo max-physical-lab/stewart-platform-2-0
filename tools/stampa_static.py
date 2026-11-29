@@ -73,7 +73,7 @@ def main() -> None:
         F = DRAG_N * np.r_[U, 0.0]
         t0 = time.time()
         steps = int(HOLD_S / m.opt.timestep)
-        gaps, forces = [], []
+        gaps = []
         print(f"dmax {dm}: holding {HOLD_S:.0f} s ({steps} steps)", flush=True)
         for k in range(steps):
             d.xfrc_applied[plate, :3] = F[:3]

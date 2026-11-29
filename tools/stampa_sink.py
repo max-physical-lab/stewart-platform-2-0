@@ -38,6 +38,7 @@ def contact_rows(m, d, pa: str, pb: str):
 def main() -> None:
     drag_s = float(sys.argv[1]) if len(sys.argv) > 1 else 0.4
     pa, pb = covering(A), covering(B)
+    assert pa and pb  # both parts have proxies (twin/proxies.py)
     for dm in DMAX:
         xml = ASSETS / f"stewart_sink_{dm}.xml"
         xml.write_text(BASE.replace('solimp="0.9 0.95 0.001"', f'solimp="0.9 {dm} 0.001"'))
