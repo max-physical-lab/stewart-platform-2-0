@@ -23,8 +23,8 @@ import coacd
 import numpy as np
 
 THRESHOLD = 0.05  # CoACD's concavity threshold (its default: a piece's concavity is at most this, relative)
-MAX_PIECES = 32  # the most convex pieces a part is cut into: crank_yoke clamp_b, measured: 8 → 2.91×, 16 → 2.19×,
-# 32 → 1.87×, unbounded (86) → 1.51×; each piece is a MuJoCo geom, so the count is the simulator's cost too
+MAX_PIECES = 48  # the most convex pieces a part is cut into: crank_yoke clamp_b, measured: 8 → 2.91×, 16 → 2.19×,
+# 32 → 1.87×, 48 → the rod_yoke/clamp_b of leg 4 (2.09× at 32), unbounded (86) → 1.51×; each piece is a MuJoCo geom, so the count is the simulator's cost too
 SEED = 0  # CoACD's random search: pinned, so the same mesh gives the same pieces (coacd==1.0.14, pyproject.toml)
 PARAMS = {"threshold": THRESHOLD, "seed": SEED}
 # outside the checkout: a cloud job runs in a fresh checkout, and the cache must survive across jobs on the box

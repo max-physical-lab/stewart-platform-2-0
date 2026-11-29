@@ -89,7 +89,7 @@ RULES = {
     # that slot, where its own rod passes at the roll −35° extreme (the hull 6.6 mm off the block there;
     # meshes 2.0 mm apart, the proxies 1.26 mm into each other; cut: 1.74 mm apart). 10 pieces; over zero, home
     # and the SEARCH 13 space's 37 certified poses ≥ 0.212 mm from every proxy it collides with
-    "motor_block": Rule(["drive/motor_block"], "hull", "A"),
+    "motor_block": Rule(["drive/motor_block"], "decomp"),  # a step cut was 2.83× the part
     "crank_hub": Rule(["crank/hub"], "hull"),  # meets a rod's end plate at the machine's roll −36° extreme
     "gear_output": Rule(["drive/gearbox/output"], "hull"),  # meets the next leg's rod end plates past a power cut
     # a cut along one axis leaves the slabs' hulls at 2.3–2.4× the part; convex pieces (twin/decomp.py) at 1.87×
@@ -109,7 +109,7 @@ RULES = {
     # each half an L along the rod: a wide base, a narrower prong; one hull
     # filled the step, where its own mount's flange passes (0.004 mm off the
     # hull at the SEARCH 7 space's pitch extreme, the meshes 0.345 mm apart)
-    "rod_yoke_a": Rule(["rod_yoke/clamp_a"], "hull", "Rr"),
+    "rod_yoke_a": Rule(["rod_yoke/clamp_a"], "decomp"),  # a step cut was 2.19× the part
     # a step cut was 2.45× the part, unchecked (the fat check skips cut hulls)
     "rod_yoke_b": Rule(["rod_yoke/clamp_b"], "decomp"),
     "fork_a": Rule(["fork/half_a"], "hull"),
