@@ -10,6 +10,9 @@ from pathlib import Path
 import numpy as np
 
 
+SETTLED_MM_S = 20.0  # mm/s: the ball counts as released-and-settled below this (08 §P5.8's proposal)
+
+
 class HoldTap:
     def __init__(self) -> None:
         self.rows: list[tuple[float, np.ndarray, np.ndarray, np.ndarray]] = []
@@ -35,6 +38,14 @@ class HoldTap:
     def detach(self) -> None:
         if self.host is not None:
             self.host.__dict__.pop("tick", None)
+
+    def release_time(self, tol: float = SETTLED_MM_S) -> float | None:
+        """The release proposed from the record (08 §P5.8: the release is not observable on the real machine): the first tick whose
+        estimate is there and whose speed is under `tol` mm/s, else None. Unverified against the sim's own release (P5.8's test)."""
+        for t, _, pos, vel in self.rows:
+            if np.isfinite(pos).all() and np.isfinite(vel).all() and np.hypot(*vel) < tol:
+                return float(t)
+        return None
 
     def save(self, path: Path, t0: float, trim) -> Path:
         """The hold's file (ValueError: no tick was taken). `t0`: the release (link s): the file's t counts from it."""

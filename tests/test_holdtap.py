@@ -69,3 +69,26 @@ def test_a_plan_base_other_than_home_is_refused_with_the_reason(tmp_path, monkey
     monkeypatch.setattr(paths, "calibration_path", lambda: tmp_path / "calibration.json")
     with pytest.raises(ValueError, match="only home"):
         calrecord.start(SimpleNamespace(session=object()), "p", {"step": "level", "k": 3})
+
+
+
+def test_the_release_is_proposed_at_the_first_settled_tick_and_the_file_counts_from_it(tmp_path):
+    h = Host(est_x=None)
+    tap = holdtap.HoldTap().attach(h)
+    speeds = [40.0, 30.0, 10.0, 5.0]  # mm/s: the ball still fast, then settling below 20 mm/s at the third tick
+    for k, vx in enumerate(speeds):
+        h.mode = SimpleNamespace(est=SimpleNamespace(x=np.array([[1.0 + k, vx, 0.0], [0.0, 0.0, 0.0]])))
+        h.tick(1.0 + 0.005 * k, None)
+    tap.detach()
+    t_rel = tap.release_time()
+    assert t_rel is not None and t_rel == pytest.approx(1.01)
+    d = np.load(tap.save(tmp_path / "h.npz", t0=t_rel, trim=None))
+    assert d["t"][0] == pytest.approx(-0.01) and len(d["t"]) == 4
+
+
+def test_no_settled_tick_means_no_release_proposal():
+    h = Host(est_x=np.array([[0.0, 500.0, 0.0], [0.0, 0.0, 0.0]]))  # 500 mm/s: never settled
+    tap = holdtap.HoldTap().attach(h)
+    h.tick(2.0, None)
+    tap.detach()
+    assert tap.release_time() is None
