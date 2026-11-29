@@ -142,7 +142,7 @@ def make(run: Run, trim, name: str, label: str, meta: dict, out: str, sent: list
     meta = {**meta, "git": tape.static_provenance()["git"], "calibration_sha": tape.calibration_identity()["calibration_sha"]}
     hdr = tape.header("script", channels=SCRIPT_CHANNELS, machine=meta["machine"], scale=None, hz=meta.get("rate"), fw=meta.get("fw"),
                       cfg=meta.get("cfg"), name=name, label=label, script=meta.get("script"), params=meta.get("params"),
-                      ended=meta.get("ended"))
+                      ended=meta.get("ended"), script_t0=meta.get("script_t0"))
     write_run(tpath, hdr, run, trim=trim, loop=meta.get("loop"), ended=meta.get("ended"), sent=sent)
     tape_meta = {"file": tpath.name, "sha256": hashlib.sha256(tpath.read_bytes()).hexdigest(), "schema": tape.SCHEMA}
     doc = document(rig, run, trim, name, label, {**meta, "tape": tape_meta}, sent)

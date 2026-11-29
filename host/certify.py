@@ -108,7 +108,7 @@ class Walks:
         from space.space import FAST  # in the worker only
 
         from . import realscripts
-        times, poses = realscripts.trajectory(realscripts.excite(**params), home, rate)
+        times, poses = realscripts.trajectory(realscripts.build(params), home, rate)
         m = self.safety.mover
         m.reset()
         for t, pose in zip(times, poses, strict=True):

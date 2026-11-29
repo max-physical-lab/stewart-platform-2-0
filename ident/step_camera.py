@@ -44,9 +44,10 @@ def analyse_camera(ctx: Ctx) -> Outcome:
     o = Outcome(runs=["runs/camera_holds.npz", "runs/camera_still.npz"])
     cam0 = ctx.camera
     poses, px, n = d["poses"], d["px"], d["frames"]
-    o.check("markers seen at every pose", int(np.isfinite(px).all(axis=(1, 2)).sum()), f"== {len(poses)}", bool(np.isfinite(px).all()),
-            note="a pose where the pattern is out of view: the pattern layout is the user's (§8 #3)")
-    if not np.isfinite(px).all():
+    seen = np.isfinite(px).sum(axis=(1, 2)) >= 6  # a pose's coordinates: six needed, three ChArUco corners (ident/marker.py pose_from_pixels)
+    o.check("board in view at every pose (>= 3 corners)", int(seen.sum()), f"== {len(poses)}", bool(seen.all()),
+            note="a pose where the board is out of view: the board's placement is the user's (§8 #3)")
+    if not seen.all():
         return o
     sd = 0.3 / np.sqrt(float(n.mean()))
     obs = list(zip(poses, px))

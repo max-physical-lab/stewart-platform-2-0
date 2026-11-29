@@ -69,11 +69,15 @@ def open_sensor(spec: str, rig: dict, clock: Callable[[], float], *, fd: int | N
     VisionSensor (vision/cli.py, `options` its keys) on the host's clock. `rig`: the rig's dict (the camera's model). Else refused there."""
     if spec == "none":
         return None
-    if spec == "emu" and (fd is None or theta is None):
-        raise ValueError("camera emu: needs the emulator's pipe (fd) and the host's clock theta")
+    if spec in ("emu", "emu-marks") and (fd is None or theta is None):
+        raise ValueError(f"camera {spec}: needs the emulator's pipe (fd) and the host's clock theta")
     from balance.camera import Camera  # noqa: PLC0415 — the simulator's camera model (balance/camera.py), on the camera's own path only
 
     cam = Camera(rig)
+    if spec == "emu-marks":
+        from host.emumarkcam import EmuMarkCam  # noqa: PLC0415 — the emulator's marker rows (X32); a real machine never loads it
+
+        return RealSensor(EmuMarkCam(fd, cam, theta, clock), cam, clock)  # pyright: ignore[reportArgumentType]
     if spec == "emu":
         from host.emucam import EmuCam  # noqa: PLC0415 — the simulator's camera pipe reader; a real machine never loads it
 
