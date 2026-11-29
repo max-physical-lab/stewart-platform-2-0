@@ -33,7 +33,8 @@ export function legsCard({ send, rev }) {
   });
   rows.forEach((r) => body.append(r.tr));
   const map = el('p', { class: 'cal-note' }, '');
-  const root = el('section', { class: 'cal-legs' }, el('div', { class: 'cal-row' }, ma, cur, zero), el('div', { class: 'cal-row' }, basis, sign),
+  const status = tag(el('button', { class: 'btn sm', type: 'button', title: 'read the calibration file now', onclick: () => send({ type: 'cal', action: 'status' }) }, 'Status'), 'cal.status', 'cal-header');
+  const root = el('section', { class: 'cal-legs' }, el('div', { class: 'cal-row' }, status, ma, cur, zero), el('div', { class: 'cal-row' }, basis, sign),
     map, el('table', { class: 'cal-legtable' }, el('thead', {}, el('tr', {}, ...['leg', 'legmap', 'zero°', 'turns', 'current', 'trim'].map((h) => el('th', {}, h)))), body));
   return {
     root,

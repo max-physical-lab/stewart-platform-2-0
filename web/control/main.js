@@ -39,6 +39,8 @@ import { byLeg } from './frameq.js';
 import { instrumentsPanel } from './panels/instruments.js';
 import { shadowTwin } from './compare/shadow.js';
 import { calibratePanel } from './calibrate/panel.js';
+import { tabbed, tabBar } from './tabs.js';
+import { palette } from './palette.js';
 import { nowPanel } from './panels/now.js';
 import { attachPick } from './pick.js';
 import { makeRouter } from './pointer.js';
@@ -56,8 +58,8 @@ import { legsPanel } from './panels/legs.js';
 function build(app, link, first) {
   const ghost = makeGhost(app), feed = makeFeed();
   let bar = null;
-  const desk = makeDesk({ plan: PLAN, obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean),
-    band: () => [bar?.root, document.querySelector('.chip-row'), document.querySelector('.paused-badge')] });
+  const desk = tabbed(makeDesk({ plan: PLAN, obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean),
+    band: () => [bar?.root, document.querySelector('.chip-row'), document.querySelector('.paused-badge')] }));
   // mode: the page's; modeAsked: what it asked the host and the frames do not show yet; lead: whether its sliders are the host's target
   let mode = null, ball = null, plateTop = null, shown = null, h = first, powered = true, modes = [];
   let off = false, ready = first.readiness; // the power is not on (hello, then frames); which modes may run (hello, readiness)
@@ -98,7 +100,10 @@ function build(app, link, first) {
   const autos = makeAutos(desk, link.send, app.v); // Return's target and strike (host/returner.py), Rally's wall (host/rallylive.py)
   const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls, router, onLoads: (on) => bar?.loads(on) }); // the world's loads (their gestures are the Disturb tool's)
   const shadow = shadowTwin(app, desk, { send: link.send, feed }); // the sim beside the real machine (compare/shadow.js): nothing built without one
-  const calib = calibratePanel(desk, { send: link.send }); // the Calibrate tab and its windows (calibrate/panel.js)
+  const calib = calibratePanel(desk, { send: link.send }); // the Calibrate tab's windows and reads (calibrate/panel.js)
+  const tabs = tabBar(desk), pal = palette({ verbs: () => first.verbs ?? [] }); // the workspace tabs (tabs.js); the ⌘K palette (palette.js)
+  desk.tabs.onChange((name) => calib.active(name === 'Calibrate')); calib.active(desk.tabs.get() === 'Calibrate');
+  document.body.append(pal.root); document.addEventListener('keydown', pal.shortcut);
   const { timeline, drives, sample } = instrumentsPanel(desk, app, feed, first, { now, disturbs, catcher, shadow }); // panels/instruments.js
   pick = attachPick(app, router, { show: inspect.show, shown: inspect.shown });
   const dropped = settler(); // Stream: after a drop, the target becomes where the host's walk along the wall ended
@@ -167,7 +172,7 @@ function build(app, link, first) {
     }
   }
 
-  bar = makeBar({ modes: modeList(first), badges: [lease.root, pill.root, calib.tab], // the host's modes (hello.modes)
+  bar = makeBar({ modes: modeList(first), badges: [lease.root, pill.root, tabs.root, pal.button], // the host's modes (hello.modes)
     onMode: setMode, onGhost: (on) => ghost.visible(on && powered), onStop: () => link.send({ type: 'power', action: 'stop' }),
     onRate: (k) => link.sim('timescale', { k }), // the session's: every page shows it (frames)
     feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button, onEndLoads: () => disturbs.stopAll(),

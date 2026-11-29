@@ -1,35 +1,39 @@
-// The Calibrate runbook (docs/unify-plan/06 P3.8, Lane D's ruling: the bottom strip, a linear six-step flow): progress at a glance, and
-// no controls of its own (the card does the writes, so each verb has one control). A step's state is read from what the host reports:
-// zero (the file's zero is set), current (current_ma), record and fit (the job's state), sign-off (sign.ok). Done steps are checked; the
-// first step not done is the next one. The page derives nothing from the calibration itself.
+// The runbook strip (docs/unify-plan/06 P3.8, U-P3-1 = B: the bottom strip): a linear flow of steps, rendered from data. It takes any
+// list of steps ({title, detail, done}) and marks the first one not done as next; it has no controls of its own (the card does the
+// writes, so each verb has one control). The calibration's steps are read from what the host reports (calibrationSteps); when the
+// host's cal.next lands, its order (legmap → lens → board → apply → baseline → skip watch) replaces that list, not this renderer.
 import { el } from '../ui.js';
 
-const STEPS = [
-  { t: 'Zero', d: 'calrun.zero.apply · manual', done: (st) => st?.zero != null },
-  { t: 'Current', d: 'calrun.current · drives off', done: (st) => st?.current_ma != null },
-  { t: 'Trim', d: 'calrun.trim · crank level', done: (st) => st?.zero != null && !st?.trim_pending },
-  { t: 'Record', d: 'calrun.lens.record · hand-held board', done: (_st, j) => j?.state === 'done' },
-  { t: 'Fit', d: 'calrun.fit · lens | selfcal | baseline', done: (_st, j) => j?.state === 'done' && j?.stage === 'fit' },
-  { t: 'Sign off', d: 'calrun.signoff · you, at the playground', done: (st) => st?.sign?.ok === true },
-];
+/** the calibration's six steps, each done from the host's own fields: zero (zero set), current (current_ma), trim (zero set, no trim
+ *  pending), record and fit (the job's state), sign-off (sign.ok). The page derives nothing from the calibration itself. */
+export function calibrationSteps(st, j) {
+  return [
+    { title: 'Zero', detail: 'calrun.zero.apply · manual', done: st?.zero != null },
+    { title: 'Current', detail: 'calrun.current · drives off', done: st?.current_ma != null },
+    { title: 'Trim', detail: 'calrun.trim · crank level', done: st?.zero != null && !st?.trim_pending },
+    { title: 'Record', detail: 'calrun.lens.record · hand-held board', done: j?.state === 'done' },
+    { title: 'Fit', detail: 'calrun.fit · lens | selfcal | baseline', done: j?.state === 'done' && j?.stage === 'fit' },
+    { title: 'Sign off', detail: 'calrun.signoff · you, at the playground', done: st?.sign?.ok === true },
+  ];
+}
 
 export function runbookStrip() {
-  const tiles = STEPS.map((s, k) => {
-    const chip = el('span', { class: 'cal-chip' }, '–'), tile = el('li', { class: 'cal-step', 'data-step': k + 1 }, el('span', { class: 'cal-n' }, String(k + 1)),
-      el('span', {}, s.t, el('small', {}, s.d)), chip);
-    return { tile, chip, s };
-  });
-  const root = el('section', { class: 'cal-runbook' }, el('ol', { class: 'cal-hstep' }, ...tiles.map((t) => t.tile)));
+  const ol = el('ol', { class: 'cal-hstep' });
+  const root = el('section', { class: 'cal-runbook' }, ol);
+  let key = '';
   return {
     root,
-    /** the cal status and the current job (either may be null before the first read) */
-    update(st, j) {
-      const next = tiles.findIndex((t) => !t.s.done(st, j));
-      tiles.forEach((t, k) => {
-        const done = t.s.done(st, j);
-        t.tile.className = `cal-step ${done ? 'done' : k === next ? 'next' : ''}`;
-        t.chip.textContent = done ? 'done' : k === next ? 'next' : 'waits';
-      });
+    /** steps: [{title, detail, done}] in order; the first not done is next, the rest wait */
+    set(steps) {
+      const next = steps.findIndex((s) => !s.done);
+      const k = steps.map((s, i) => `${s.title}:${s.done ? 1 : i === next ? 'n' : 0}`).join('|');
+      if (k === key) return; // the same flow: the tiles stay (a button's focus survives a frame)
+      key = k;
+      ol.replaceChildren(...steps.map((s, i) => {
+        const state = s.done ? 'done' : i === next ? 'next' : 'waits';
+        return el('li', { class: `cal-step ${state}`, 'data-step': i + 1 }, el('span', { class: 'cal-n' }, String(i + 1)),
+          el('span', {}, s.title, el('small', {}, s.detail ?? '')), el('span', { class: 'cal-chip' }, state === 'done' ? 'done' : state === 'next' ? 'next' : 'waits'));
+      }));
     },
   };
 }

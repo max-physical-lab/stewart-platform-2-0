@@ -1,0 +1,52 @@
+// The ⌘K command palette (U7, docs/unify-plan/00-R7): the host's verbs, read from hello.verbs (the verb table, host/verbtable.py; no list
+// of the page's own). Type to filter; Enter or a click on a verb with a control on this page moves to that control (scrolled to, focused,
+// flashed). A verb with no control here shows its summary and its CLI line. The palette never sends a verb: the controls send theirs.
+import { el } from './ui.js';
+
+export const verbKey = (v) => (v.action ? `${v.type}.${v.action}` : v.type);
+const leaseWord = (v) => (v.lease === 'free' ? 'free' : v.lease === 'lease' ? 'lease' : v.lease ?? '');
+
+/** @param {{ verbs: () => object[] }} o verbs: the hello's rows (hello.verbs), read at each open */
+export function palette({ verbs }) {
+  const input = el('input', { class: 'pal-q', placeholder: 'Type a verb or a name…', 'aria-label': 'command' });
+  const list = el('ul', { class: 'pal-list', role: 'listbox' });
+  const info = el('p', { class: 'pal-info' }, '');
+  const box = el('div', { class: 'pal-box', role: 'dialog', 'aria-label': 'commands' }, input, list, info);
+  const root = el('div', { class: 'pal', hidden: '' }, box);
+  let rows = [], sel = 0;
+  const shown = () => rows.filter((v) => `${verbKey(v)} ${v.summary ?? ''}`.toLowerCase().includes(input.value.trim().toLowerCase()));
+  function render() {
+    const hits = shown();
+    sel = Math.min(sel, Math.max(0, hits.length - 1));
+    list.replaceChildren(...hits.map((v, i) => {
+      const li = el('li', { class: i === sel ? 'sel' : '', 'data-verb': verbKey(v), 'data-widget': v.widget ?? '', role: 'option',
+        onclick: () => pick(v) }, el('span', {}, el('b', {}, verbKey(v)), ' ', v.summary ?? ''), el('small', { class: 'pal-lease' }, leaseWord(v)));
+      return li;
+    }));
+    info.textContent = '';
+  }
+  // the page's control for a verb (00-R7: every control carries data-verb); none: null
+  const controlOf = (key) => document.querySelector(`[data-verb="${key}"]`);
+  function pick(v) {
+    const c = /** @type {HTMLElement | null} */ (controlOf(verbKey(v)));
+    if (c) { close(); c.scrollIntoView({ block: 'center' }); c.focus(); c.classList.add('flash'); return; }
+    info.textContent = `${verbKey(v)}: no control on this page · CLI: ${v.cli ?? '–'}`;
+  }
+  function open(on) {
+    root.hidden = !on;
+    if (on) { rows = verbs() ?? []; input.value = ''; sel = 0; render(); input.focus?.(); }
+  }
+  const close = () => open(false);
+  input.addEventListener('input', () => { sel = 0; render(); });
+  input.addEventListener('keydown', (e) => {
+    const hits = shown();
+    if (e.key === 'ArrowDown') { sel = Math.min(sel + 1, hits.length - 1); render(); }
+    else if (e.key === 'ArrowUp') { sel = Math.max(sel - 1, 0); render(); }
+    else if (e.key === 'Enter' && hits[sel]) pick(hits[sel]);
+    else if (e.key === 'Escape') close();
+  });
+  root.addEventListener('click', (e) => { if (e.target === root) close(); });
+  const button = el('button', { class: 'opt', type: 'button', title: 'command palette (Ctrl/⌘ K)', onclick: () => open(root.hidden) }, 'Commands ⌘K');
+  const shortcut = (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); open(root.hidden); } };
+  return { root, button, open, shortcut, close, isOpen: () => !root.hidden };
+}

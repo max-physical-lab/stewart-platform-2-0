@@ -9,7 +9,7 @@ install();
 const { legsCard } = await import('../web/control/calibrate/legs.js');
 const { historyCard } = await import('../web/control/calibrate/history.js');
 const { jobCard } = await import('../web/control/calibrate/job.js');
-const { runbookStrip } = await import('../web/control/calibrate/runbook.js');
+const { runbookStrip, calibrationSteps } = await import('../web/control/calibrate/runbook.js');
 const { calibratePanel } = await import('../web/control/calibrate/panel.js');
 
 const byVerb = (root, verb) => [root, ...root.all()].filter((n) => n.attrs?.['data-verb'] === verb);
@@ -77,26 +77,28 @@ test('the job card shows the host job or none, and sends the fit and the lens re
 
 test('the runbook marks the steps the host’s fields show done, and the first other one as next', () => {
   const strip = runbookStrip();
-  strip.update(STATUS, null);
+  strip.set(calibrationSteps(STATUS, null));
   const steps = strip.root.querySelectorAll('li');
-  assert.deepEqual(steps.map((s) => s.className), ['cal-step done', 'cal-step done', 'cal-step done', 'cal-step next', 'cal-step ', 'cal-step ']);
-  strip.update({ ...STATUS, sign: { ok: true } }, { state: 'done', stage: 'fit' });
+  assert.deepEqual(steps.map((s) => s.className), ['cal-step done', 'cal-step done', 'cal-step done', 'cal-step next', 'cal-step waits', 'cal-step waits']);
+  strip.set(calibrationSteps({ ...STATUS, sign: { ok: true } }, { state: 'done', stage: 'fit' }));
   assert.equal(strip.root.querySelectorAll('li')[5].className, 'cal-step done');
 });
 
-test('the panel: its tab shows the windows and polls while shown; replies reach the cards; a calrun reply re-reads', () => {
-  const shown = [], sent = [];
-  const desk = { add: (o) => ({ root: {}, body: o.body, show: (on) => shown.push([o.id, on]) }) };
+test('the panel reads only while its tab is active, replies reach the cards, and a calrun reply re-reads', () => {
+  const added = [], sent = [];
+  const desk = { add: (o) => { added.push(o.id); return { root: {}, body: o.body, show() {} }; } };
   const panel = calibratePanel(desk, { send: (m) => sent.push(m) });
+  assert.deepEqual(added, ['calibrate', 'runbook'], 'the panel adds its two windows; the tabs show them');
   panel.reply({ type: 'cal', action: 'status', data: STATUS });
-  assert.match(panel.tab.textContent, /Calibrate/);
-  panel.tab.dispatch('click');
-  assert.deepEqual(shown, [['calibrate', false], ['runbook', false], ['calibrate', true], ['runbook', true]]);
+  assert.equal(sent.length, 0, 'an inactive tab does not read');
+  panel.active(true);
   assert.ok(sent.some((m) => m.type === 'cal' && m.action === 'status'));
   assert.ok(sent.some((m) => m.type === 'cal' && m.action === 'history'));
   sent.length = 0;
   panel.reply({ type: 'calrun', action: 'trim', ok: true, data: null });
   assert.ok(sent.some((m) => m.action === 'status'), 'a write is followed by the reads');
-  panel.tab.dispatch('click'); // off: the poll stops (the test process must not wait on the interval)
-  assert.deepEqual(shown.slice(-2), [['calibrate', false], ['runbook', false]]);
+  panel.active(false); // off: the poll stops (the test process must not wait on the interval)
+  sent.length = 0;
+  panel.reply({ type: 'calrun', action: 'trim', ok: true, data: null });
+  assert.equal(sent.length, 0);
 });
