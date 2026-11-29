@@ -37,6 +37,7 @@ import mujoco
 import numpy as np
 
 from balance.kin import CrankIK, euler_rates, pose_rotation
+from .planning import ReachBoundary  # (the one definition: host/planning.py, the planner's and the platform model's)
 from balance.params import drive
 from balance.plant import ASSETS
 from balance.servo import F5_RPM_MAX, MACHINE_VDC, load, rpm_cap, with_vdc
@@ -67,8 +68,6 @@ def _bodies_only(spec: mujoco.MjSpec) -> None:
         spec.delete(el)
 
 
-class ReachBoundary(ValueError):
-    """The pose, or a finite-difference neighbor, has a leg that cannot close."""
 
 
 class Dynamics:
@@ -128,6 +127,12 @@ class Dynamics:
             mujoco.mj_jacSite(m, d, pb, rb, b)
             J[6 * i:6 * i + 3], J[6 * i + 3:6 * i + 6] = pa - pb, ra - rb
         return r, J
+
+    def budget(self, rate: float):
+        """The platform's budget for the one planner (host/plan.py PlanRig): the drives' ceilings at the host's `rate`."""
+        from .plan import budget as _budget  # noqa: PLC0415 (plan.py imports this module)
+
+        return _budget(self, rate)
 
     def place(self, pose) -> tuple[np.ndarray, np.ndarray]:
         """Put the model at `pose` (mm, deg): (crank angles, Jc there);

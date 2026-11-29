@@ -109,7 +109,7 @@ def test_a_move_reaches_its_theta_and_says_so():
     m = Machine(state="on")
     eng = engine(m)
     tick(eng, 2)
-    eng.start_ramp([0, 1], th=40.0, peak=7.0)
+    eng.start_move([0, 1], th=40.0, speed=7.0 / 15)
     tick(eng, 1000, dt=0.01)  # 10 s: the ramp (1.875 x its span / peak) is over
     assert eng.ramp is None and eng.note.startswith("at 40")
     assert np.allclose(eng.theta(np.degrees(m.q))[[0, 1]], 40.0, atol=0.05)  # the moved legs read the theta; the others hold
@@ -119,7 +119,7 @@ def test_a_leg_that_does_not_follow_is_braked_and_held():
     m = Machine(state="on", follow=False)
     eng = engine(m)
     tick(eng, 2)
-    eng.start_ramp([2], th=60.0, peak=7.0)
+    eng.start_move([2], th=60.0, speed=7.0 / 15)
     for _ in range(20000):  # until the leg has lagged its command past the ramp's limit
         if eng.c is None:
             break
@@ -146,7 +146,7 @@ def test_move_is_refused_out_of_range_and_by_state():
     m = Machine(state="off")
     eng = engine(m)
     with pytest.raises(Refused):
-        crank.move(eng, {"legs": "all", "target": 40.0})  # not on: refused by the state (start_ramp)
+        crank.move(eng, {"legs": "all", "target": 40.0})  # not on: refused by the state (start_move)
     m2 = Machine(state="on")
     eng2 = engine(m2)
     tick(eng2, 2)
@@ -226,7 +226,7 @@ def test_theta_is_not_folded_when_a_leg_crosses_a_turn_boundary():
     eng = engine(m)
     m.q = np.radians([16.0 - 20.0, 0, 0, 0, 0, 0])
     tick(eng, 2)
-    eng.start_ramp([0], th=40.0, peak=7.0)
+    eng.start_move([0], th=40.0, speed=7.0 / 15)
     steps, last = [], float(eng.theta(np.degrees(m.q))[0])
     for _ in range(2000):
         tick(eng, 1, dt=0.01)

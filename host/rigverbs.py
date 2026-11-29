@@ -51,10 +51,10 @@ def move(eng: Engine, args: dict) -> str:
     legs = legs_of(args.get("legs", "all"))
     if not all(TH_MIN <= th6[i] <= TH_MAX for i in legs) or not 0 < speed <= 1:
         raise Refused(f"move: theta {TH_MIN:g}..{TH_MAX:g}, speed 0 < speed <= 1 (a share of {MOVE_PEAK_MAX:g} deg/s)")
-    peak = speed * MOVE_PEAK_MAX
     if args.get("dry") is True:
-        return f"planned: move {legs} -> {[round(float(th6[i]), 2) for i in legs]} at {peak:g} deg/s (not started)"
-    eng.start_ramp(legs, th6, peak)
+        _, _, T = eng.move_plan(legs, th6, speed)
+        return f"planned: move {legs} -> {[round(float(th6[i]), 2) for i in legs]} in {T:.2f} s at speed {speed:g} (not started)"
+    eng.start_move(legs, th6, speed)
     return f"move {legs} -> {[round(float(th6[i]), 2) for i in legs]}"
 
 

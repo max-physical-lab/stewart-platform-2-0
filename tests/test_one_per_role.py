@@ -52,9 +52,8 @@ def test_one_engine():
     assert len(_defs("def", {"Host", "Engine"})) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="open: one move planner: host/plan.py plan_move (closure) and rigengine's start_ramp")
 def test_one_move_planner():
-    assert len(_defs("def", {"plan_move", "start_ramp"})) == 1
+    assert _defs("def", {"plan_move", "start_ramp"}) == ["host/planning.py:plan_move"]
 
 
 def test_one_script_runner():

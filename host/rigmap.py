@@ -11,10 +11,32 @@ from __future__ import annotations
 
 import numpy as np
 
-from host.rigdata import MAP_OFFSET, MAP_SIGN
+from host.accel_bound import A_LIM
+from host.planning import Budget
+from host.rigdata import MAP_OFFSET, MAP_SIGN, MOVE_PEAK_MAX
 
 _SIGN = np.asarray(MAP_SIGN, float)
 _OFFSET = np.asarray(MAP_OFFSET, float)
+
+
+class CrankRig:
+    """The crank-level rig as the one planner's rig (host/plan.py PlanRig): its pose is the crank angles themselves (rad; the affine map of
+    to_crank is a sign and an offset, so a straight line in theta is a straight line in crank angles and the planner's magnitudes are the
+    same), one inertia (M = I), no gravity or coupling terms, and the budget of host/streamparts.py CrankBudget: the speed W (MOVE_PEAK_MAX,
+    deg/s → rad/s) and the room A_LIM (deg/s² → rad/s²), with no chatter and no power ceiling (p_max inf)."""
+
+    def place(self, pose) -> None:
+        return None
+
+    def crank_q(self, pose) -> np.ndarray:
+        return np.asarray(pose, float)
+
+    def model(self, pose, qd=None) -> dict:
+        return {"M": np.eye(6), "g": np.zeros(6), "h": np.zeros(6)}
+
+    def budget(self, rate: float) -> Budget:
+        return Budget(per_torque=1.0, chatter=0.0, a_max=float(np.radians(A_LIM)), p_max=float("inf"), ratio=1.0,
+                      w_max=float(np.radians(MOVE_PEAK_MAX)))
 
 
 def to_crank(rig: str, target, *, ik=None, q0=None) -> np.ndarray:

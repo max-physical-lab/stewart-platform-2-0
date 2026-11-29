@@ -30,42 +30,24 @@ filter: host/streambudget.py.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 import numpy as np
 
 from balance.servo import RPM
 
-from .dynamics import Dynamics, ReachBoundary
+from .planning import Budget, Plan, PlanRig, plan_move  # (the one planner: host/planning.py, pure; re-exported here for the platform's callers)
+from .dynamics import Dynamics
 from .delivery import check_rate, spread
 from .machine import ACC, RPM_MAX  # noqa: F401 (RPM_MAX re-exported:) the default cap (the host's parameter: Dynamics.rpm_max)
 
 # Share of the fitted acceleration ceiling a plan may use; the rest is the
 # servo's feedback headroom (delays, leg-to-leg skew, model error).
 TORQUE_SHARE = 0.8
-SAMPLES = 61  # along τ ∈ [0, 1]
-DU = 1e-3  # path-parameter step for dq/du, d²q/du²
 
 
 def min_jerk(tau: float) -> tuple[float, float, float]:
     """(u, du/dτ, d²u/dτ²)."""
     t = min(max(tau, 0.0), 1.0)
     return t ** 3 * (10 - 15 * t + 6 * t * t), 30 * t * t * (1 - t) ** 2, 60 * t * (1 - t) * (1 - 2 * t)
-
-
-@dataclass(frozen=True)
-class Budget:
-    """The motor-side budget of one drive (identical for every leg)."""
-    per_torque: float  # motor rad/s² per crank N·m
-    chatter: float  # motor rad/s² per crank rad/s
-    a_max: float  # rad/s², the acceleration share
-    p_max: float  # rad²/s³, its voltage-limited share (ceiling p_max/ω at motor speed ω)
-    ratio: float
-    w_max: float  # crank rad/s, the speed ceiling
-
-    def share(self, a: float, w: float) -> float:
-        """Share of the drive ceiling used by acceleration need a (rad/s²) at crank speed w."""
-        return a / min(self.a_max, self.p_max / max(self.ratio * w, 1e-9))
 
 
 def delivery_spread(rate: float) -> float:
@@ -103,91 +85,6 @@ def _power(servo: dict, w_max: float) -> float:
     return float(np.min(alpha[m] * w[m])) if m.any() else servo["amax"] * w_max
 
 
-def _root2(a: float, b: float, c: float) -> float:
-    """Largest x ≥ 0 with a·x² + b·x ≤ c (a, b ≥ 0, c > 0)."""
-    if a > 0:
-        return (-b + np.sqrt(b * b + 4 * a * c)) / (2 * a)
-    return c / b if b > 0 else np.inf
-
-
-def _root3(a: float, b: float, c: float, k: float, p: float) -> float:
-    """Largest x ≥ 0 with (a·x² + b·x + c)·k·x ≤ p (all ≥ 0; the left side rises with x)."""
-    if not k > 0 or a + b + c == 0:
-        return np.inf
-    f = lambda x: (a * x * x + b * x + c) * k * x - p  # noqa: E731
-    lo, hi = 0.0, 1.0
-    while f(hi) < 0:
-        hi *= 2
-    for _ in range(60):
-        mid = (lo + hi) / 2
-        lo, hi = (mid, hi) if f(mid) < 0 else (lo, mid)
-    return lo
-
-
-@dataclass(frozen=True)
-class Plan:
-    start: np.ndarray
-    end: np.ndarray
-    T: float  # s
-    Tmin: float  # s, at full speed
-    binding: dict | None  # {kind: speed|torque, leg, tau} that sets Tmin
-
-    def __call__(self, t: float) -> np.ndarray:
-        """The pose at t s into the move."""
-        if self.T <= 0:
-            return self.end.copy()
-        return self.start + min_jerk(t / self.T)[0] * (self.end - self.start)
-
-    def rate(self, t: float) -> np.ndarray:
-        """Pose units/s at t."""
-        if self.T <= 0 or not 0 <= t <= self.T:
-            return np.zeros(6)
-        return min_jerk(t / self.T)[1] / self.T * (self.end - self.start)
-
-
-def plan_move(dyn: Dynamics, rate: float, start, end, speed: float = 1.0) -> Plan:
-    """Minimum-jerk move start -> end (poses, mm, deg) at `speed` of the
-    fastest the drives allow. Raises if the straight path leaves the workspace."""
-    if not 0 < speed <= 1:
-        raise ValueError(f"speed {speed}: need 0 < speed <= 1")
-    a, b = np.asarray(start, float), np.asarray(end, float)
-    d = b - a
-    if np.abs(d).max() < 1e-9:
-        return Plan(a, b, 0.0, 0.0, None)
-    B = budget(dyn, rate)
-    dyn.place(a)
-    Tmin, binding = 0.0, None
-    for j in range(SAMPLES):
-        tau = j / (SAMPLES - 1)
-        u, s1, s2 = min_jerk(tau)
-        if s1 == 0 and s2 == 0:
-            continue  # the ends: at rest, gravity only (always within budget)
-        qm, q0, qp = (dyn.crank_q(a + uu * d) for uu in (u - DU, u, u + DU))
-        if qm is None or q0 is None or qp is None:
-            raise ValueError(f"the straight path leaves the workspace near u = {u:.3f}")
-        qu, quu = (qp - qm) / (2 * DU), (qp - 2 * q0 + qm) / DU ** 2
-        qd1 = qu * s1  # at T = 1: q̇₁ = q_u·s1, q̈₁ = q_uu·s1² + q_u·s2; h is quadratic in q̇
-        try:
-            m = dyn.model(a + u * d, qd1)
-        except ReachBoundary as e:
-            raise ValueError(f"the straight path leaves the workspace near u = {u:.3f}") from e
-        Mq = m["M"] @ (quu * s1 * s1 + qu * s2)
-        for i in range(len(qu)):
-            T = abs(qd1[i]) / B.w_max
-            if T > Tmin:
-                Tmin, binding = T, {"kind": "speed", "leg": i, "tau": tau}
-            room = B.a_max - B.per_torque * abs(m["g"][i])
-            if not room > 0:
-                raise ValueError(f"gravity alone exceeds the torque share on leg {i}")
-            # |c|·x² + chatter·|q̇₁|·x ≤ room, and (that + gravity)·N·|q̇₁|·x ≤ p_max; x = 1/T
-            c, bb = B.per_torque * abs(Mq[i] + m["h"][i]), B.chatter * abs(qd1[i])
-            x = min(_root2(c, bb, room),
-                    _root3(c, bb, B.per_torque * abs(m["g"][i]), B.ratio * abs(qd1[i]), B.p_max))
-            if 1 / x > Tmin:
-                Tmin, binding = 1 / x, {"kind": "torque", "leg": i, "tau": tau}
-    return Plan(a, b, Tmin / speed, Tmin, binding)
-
-
 class Path:
     """Plans through waypoints, one after another, at rest at each (a way out from a rest
     outside the motion space: host/safety.py, host/escape.py): a Plan's interface."""
@@ -214,7 +111,7 @@ class Path:
         return p.rate(s)
 
 
-def plan_path(dyn: Dynamics, rate: float, points, speed: float = 1.0) -> Plan | Path:
+def plan_path(rig: PlanRig, rate: float, points, speed: float = 1.0) -> Plan | Path:
     """Minimum-jerk moves through `points` (the certified waypoints, start first), at rest at each."""
-    plans = [plan_move(dyn, rate, a, b, speed) for a, b in zip(points[:-1], points[1:])]
+    plans = [plan_move(rig, rate, a, b, speed) for a, b in zip(points[:-1], points[1:])]
     return plans[0] if len(plans) == 1 else Path(plans)

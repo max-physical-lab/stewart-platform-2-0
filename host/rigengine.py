@@ -25,7 +25,8 @@ from host.rigdata import ENABLE_TIMEOUT, MOVE_PEAK_MAX
 from host.setpoint import StreamFilter
 from host.streamparts import CrankBudget
 
-from host.rigmap import to_crank, to_target
+from host.rigmap import CrankRig, to_crank, to_target
+from host.planning import plan_move
 
 from host import recover
 from host.admit import err_limit, parse_start, size_run
@@ -174,25 +175,30 @@ class Engine:
         self.task = "stopped: " + why
 
     # ---- moves (verb legs.move, calrun.trim) ----
-    def start_ramp(self, legs: list[int], th, peak: float) -> None:
-        """A min-jerk move of `legs` to their thetas `th` (six, deg: each leg its own) at most `peak` deg/s (the others hold). Refused unless the
-        machine is on and holding."""
+    def move_plan(self, legs: list[int], th, speed: float) -> tuple[np.ndarray, np.ndarray, float]:
+        """The one planner's move (host/planning.py plan_move on CrankRig, the crank rig's budget) of `legs` to their thetas `th` (six, deg:
+        each leg its own; the others hold) at `speed` of the budget: (c0, dq, T), deg and s, T at least 0.5 s. Nothing is started."""
+        if self.c is None:
+            raise Refused("the machine is not on: enable it first")
+        th6 = np.broadcast_to(np.asarray(th, float), (6,)).copy()
+        dq = np.zeros(6)
+        qth = to_crank("crank", th6)
+        for i in legs:
+            dq[i] = qth[i] - self.zero[i] - self.c[i]
+        plan = plan_move(CrankRig(), RATE, np.radians(self.c), np.radians(self.c + dq), speed)
+        return self.c.copy(), dq, max(0.5, plan.T)
+
+    def start_move(self, legs: list[int], th, speed: float) -> None:
+        """A min-jerk move of `legs` (move_plan) at `speed` of the budget. Refused unless the machine is on and no run is under way."""
         th6 = np.broadcast_to(np.asarray(th, float), (6,)).copy()
         st = self.m.status()
         if st.state != "on" or self.c is None:
             raise Refused(f"the machine is {st.state}")
         if self.run_live():
             raise Refused("a run is under way")
-        dq = np.zeros(6)
-        qth = to_crank("crank", th6)
-        for i in legs:
-            dq[i] = qth[i] - self.zero[i] - self.c[i]
-        T = max(0.5, 1.875 * float(np.abs(dq).max()) / peak)
-        a = accel_bound.move_peak_accel(float(np.abs(dq).max()), T)
-        if not accel_bound.within(a):
-            raise Refused(f"move: peak acceleration {a:.0f} deg/s² > the cap {accel_bound.A_LIM:g} (over {T:.2f} s): slower or shorter")
+        c0, dq, T = self.move_plan(legs, th6, speed)
         self.stream = None  # a move takes the legs: the stream is over
-        self.ramp = {"c0": self.c.copy(), "dq": dq, "T": T, "t0": self.clock.now(), "legs": legs, "th": th6.tolist(), "trim": False}
+        self.ramp = {"c0": c0, "dq": dq, "T": T, "t0": self.clock.now(), "legs": legs, "th": th6.tolist(), "trim": False}
         self.task = f"move {legs} -> {fmt(th6)}"
         self.log("move", legs, "->", fmt(th6), "raw delta", dq.round(1).tolist(), "T", round(T, 1))
 
