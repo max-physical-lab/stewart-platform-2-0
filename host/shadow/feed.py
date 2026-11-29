@@ -78,8 +78,9 @@ def enabled(kind: str, rig: str) -> bool:
 class ShadowFeed:
     """One served session's shadow: its tap on the machine, its child, and the feed thread. `live` is the session's RealLive."""
 
-    def __init__(self, live):
+    def __init__(self, live, fit: dict | None = None):
         self.live = live
+        self.fit = fit  # the calibrated plant's servo fit (plantver.fit_from_calibration), None: nominal
         self.tap = WireTap(live.session.clock)
         self.worker: Worker | None = None
         self.on = False
@@ -102,7 +103,7 @@ class ShadowFeed:
         if self.worker is None:
             host = self.live.session.host
             cal = None if host.cal is None else np.array(host.cal, float)
-            self.worker = Worker("host.shadow.engine:Shadow", self.live.rig, cal, None, qos=SHADOW_QOS)
+            self.worker = Worker("host.shadow.engine:Shadow", self.live.rig, cal, None if self.fit is None else {"fit": self.fit}, qos=SHADOW_QOS)
         self.set(True)
         self._thread = threading.Thread(target=self._run, name="shadow-feed", daemon=True)
         self._thread.start()

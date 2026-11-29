@@ -111,6 +111,7 @@ from hwc import wire
 from space.platform import Platform
 
 from . import clock, commands, disturb, leasing, modegate, modereg, rallylive, robotjson
+from .shadow import plantver
 from .hostframe import Drawn, block, can, drawn, identity, machine_hello, mode_keys  # noqa: F401 — Drawn, drawn: what the tests and pages name here
 from .hostframe import known as _known  # noqa: F401
 from .catch import Catch
@@ -179,7 +180,7 @@ def hello(live) -> dict:
     return wire.hello(robotjson.robot_of(live.rig), rate={"frame_hz": round(1 / clock.FRAME), "ctrl_hz": live.rate}, mode=live.mode,
                       modes=modereg.hello_modes(), readiness=modegate.report(live), scene=robotjson.SCENE,
                       power=live.runner.machine.status().state, paused=live.gate.paused, k=live.k, build=BUILD,
-                      **identity("sim", "platform", "sim", BUILD), agentArm=None, shadow=None, **_hello(live))  # (no agent gate on the sim: 13 §A5)
+                      **identity("sim", "platform", "sim", BUILD), agentArm=None, shadow=None, calibratedSim=plantver.hello(getattr(live, "fit", None)), **_hello(live))  # (no agent gate on the sim: 13 §A5)
 
 
 def _hello(live) -> dict:

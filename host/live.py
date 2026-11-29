@@ -29,7 +29,7 @@ import numpy as np
 
 from balance.ball import BALLS
 from balance.control import ControlSpec
-from balance.plant import Plant
+from .shadow.plantver import plant as make_plant  # the sim hub's plant: nominal, or calibrated (05 P2.10)
 from balance.scenarios import lag
 from balance.sensor import Sensor
 from hwc.serve.gate import Gate
@@ -60,10 +60,10 @@ class Live(Built):
     belief = "lagged"  # the host's plate-pose belief (host/host.py BELIEFS); host/limits.py --belief sets it for a ladder
 
     def __init__(self, rig: dict, emit, ball: str = "golf", powered: bool = False, seed=None,
-                 background: bool = False):
+                 background: bool = False, fit: dict | None = None):
         """`seed`: the machine (its magnets, clocks), its USB link and the world's hand, drawn from it;
         `background`: ways out certified off the session thread (host/certify.py)."""
-        self.rig, self._out, self.ball = rig, emit, ball  # rig: the server's read (host/snapshot.py's); the machine plans on its plant's own
+        self.rig, self._out, self.ball, self.fit = rig, emit, ball, fit  # rig: the server's read (host/snapshot.py's); the machine plans on its plant's own
         self.inbox = Inbox(POLICY)  # the pages' commands: Stop and Release ahead, a page's stream target coalesced
         self.k = 1.0
         self.cost = None  # this computer's wall s per simulated s of advancing (host/clock.py chunk), kept
@@ -152,10 +152,10 @@ class Live(Built):
         landed, cal, motion = (self.landed, self.cal, self.motion) if same else ({}, None, None)
         progress.step("plant")  # told to the pages waiting for the session (hwc.serve.warming)
         if powered:
-            p = Plant(ball, clocks=clocks, abs0=self.abs0)
+            p = make_plant(ball, self.fit, clocks=clocks, abs0=self.abs0)
             fw = {}
         else:  # the factory calibration knows the landing pose (controller-g474.md §6 step 3)
-            p = Plant(ball, clocks=clocks, powered=False, abs0=self.abs0)
+            p = make_plant(ball, self.fit, clocks=clocks, powered=False, abs0=self.abs0)
             at_zero = calibrate(p, np.zeros(p.n)) if cal is None else None  # the factory's 0x35 at pose 0
             if ball in landed:  # the same fall again: where it ended (deterministic)
                 p.restore(*landed[ball])
