@@ -83,3 +83,22 @@ def test_the_ladder_status_the_hub_answers(tmp_path):
     doc = status(Ladder(tmp_path / "l.json", "real"), SIG)
     assert doc["sig"] == SIG and doc["machine"] == "real" and set(doc["stages"]) == {"S1", "S2", "S3", "S4", "S5"}
     assert doc["stages"]["S1"]["passed"] and not doc["stages"]["S2"]["passed"] and doc["stages"]["S2"]["allowed"] == pytest.approx(0.25)
+
+
+def test_finish_keeps_a_done_trial_and_no_other(tmp_path):
+    from host import realmodes
+    from host.trialmeter import Meter, Trial
+    import numpy as np
+
+    tr = Trial("balance", "S1", "bring-up", 0.25, 0.0, 12.0, None)
+    m = Meter(tr, np.zeros(6), 100.0)
+    for i in range(120):
+        m.sample(i * 0.1, (0.1, 0, 0, 0, 0, 0))
+    store = tmp_path / "ladder.emu.json"
+    stopped = realmodes.finish(tr, m, "stopped", SIG, "emu", store, 0.0)
+    assert stopped is not None and stopped.ok is False and stopped.ended == "stopped"  # judged; a stopped trial is no evidence
+    assert not store.exists()
+    ev = realmodes.finish(tr, m, "done", SIG, "emu", store, 0.0)
+    assert ev is not None and ev.ok and Ladder(store, "emu").passed("S1", SIG)
+    assert realmodes.finish(None, None, "done", SIG, "emu", store, 0.0) is None
+    assert realmodes.store_path("real").name == "ladder.json" and realmodes.store_path("emu").name == "ladder.emu.json"

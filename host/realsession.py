@@ -205,13 +205,14 @@ class Session:
         with self.runner.lock:
             self.runner.sensor = sensor
 
-    def set_mode(self, mode: str) -> None:
+    def set_mode(self, mode: str, scale: float = 1.0) -> None:
+        """`scale` (0 < scale ≤ 1): Balance's tilt cap as a fraction of the certified one (the ladder's rung, 08 §5 S2)."""
         if mode not in REAL_MODES:
             raise ValueError(f"mode {mode!r}: one of {REAL_MODES}")
         if mode == "balance" and self.runner.sensor_fault is not None:
             raise ValueError(f"camera: {self.runner.sensor_fault}: Balance is not run without its camera (open the session again)")
         self.require_on()
-        new, plan = self._balance() if mode == "balance" else (None, None)
+        new, plan = self._balance(scale) if mode == "balance" else (None, None)
         with self.runner.lock:
             if new is not None:
                 new.approach = plan, self.runner.next  # the way home starts at the next tick after it is installed (building took seconds)
@@ -243,7 +244,7 @@ class Session:
             self._twin = twin_of(self.ball)
         return self._twin
 
-    def _balance(self) -> tuple:
+    def _balance(self, scale: float = 1.0) -> tuple:
         """(Balance about home, the certified straight way there it runs first: host/safety.py; host/automodes.py's build)."""
         from balance.ball import BALLS  # noqa: PLC0415
         from balance.camera import Camera  # noqa: PLC0415
@@ -255,7 +256,7 @@ class Session:
         from .modes import Balance  # noqa: PLC0415
 
         p, spec = self.ready()[0], ControlSpec()
-        spec = replace(spec, tilt_max=min(spec.tilt_max, spec.tilt_max if p.tilt_cap is None else p.tilt_cap))
+        spec = replace(spec, tilt_max=scale * min(spec.tilt_max, spec.tilt_max if p.tilt_cap is None else p.tilt_cap))
         plan = self.way_home()
         ball, cam = BALLS[self.ball], self.applied.camera(Camera(p.rig))
         return Balance(Balancer(ball.k, pivot(p), spec), ball.k, ball.radius * 1e3, cam, kf=self.applied.kf_noise(cam) or KFSpec(),

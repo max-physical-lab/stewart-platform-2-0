@@ -9,9 +9,12 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from pathlib import Path
+
+from . import paths
 
 from . import modegate
-from .ladder import FIRST_SCALE, max_scale
+from .ladder import FIRST_SCALE, Evidence, max_scale
 from .modereg import MODES
 from .realrecord import NAME
 from .trialmeter import TRIAL_MAX_S
@@ -67,3 +70,55 @@ def plan(snap: modegate.Snapshot, msg: dict) -> Plan:
     done = snap.ladder.done(stage, snap.sig) if stage is not None and snap.ladder is not None else 0.0
     req = parse(msg, done=done)
     return Plan(req, stage, tier, req.scale if stage is not None else None)
+
+
+TRIAL_MODES = ("balance",)  # the real trials: balance (S1, S2). catch, return and rally wait for their stages (P5.7; P5.5b's d-stage)
+MM = 1e-3
+
+
+def plate_radius_mm(plant) -> float:
+    """The plate's half-width (mm) from the plant's geometry: the estimate must stay this far from the centre (S2's 20 mm margin)."""
+    return float(plant.m.geom("plate").size[0]) / MM
+
+
+def finish(tr, meter, ended: str, sig: str, machine: str, store, overrun: float) -> Evidence | None:
+    """A finished trial's evidence (host/trialmeter.py judge), kept in the ladder only when it ended done (a stopped or lost trial is no
+    evidence). Returns the Evidence (kept or not) or None when there is nothing to judge."""
+    from .ladder import Ladder  # noqa: PLC0415
+    from .trialmeter import judge  # noqa: PLC0415
+
+    if tr is None or meter is None:
+        return None
+    ev = judge(tr, meter.summary(ended, overrun), machine=machine, sig=sig, run=tr.record)
+    if ended == "done" and store is not None:
+        Ladder(store, machine).add(ev)
+    return ev
+
+
+def start(live, page, msg: dict) -> None:
+    """{type: mode, mode: balance, secs, scale?, record?}: the real machine's trial. Refused (ValueError, nothing changed) unless the
+    readiness gate and the request's limits pass; then the session's Balance at the rung's tilt cap, the trial's clock and meter, and the
+    recording, if asked for. The trial ends in a Hold (realdrive: the watchdog's `over`), and its evidence is kept when it ended done."""
+    snap = modegate.snapshot(live)
+    p = plan(snap, msg)
+    if p.request.mode not in TRIAL_MODES:
+        raise ValueError(f"mode {p.request.mode}: the real trials run {' and '.join(TRIAL_MODES)} for now (its stage's trial comes with P5.7)")
+    from . import realrecord  # noqa: PLC0415
+
+    rec = realrecord.Recording(p.request.record, f"trial {p.request.mode}", {"mode": p.request.mode, "stage": p.stage, "scale": p.scale}) \
+        if p.request.record is not None else None  # (a bad or taken name is refused here, before the machine moves)
+    live.session.set_mode(p.request.mode, scale=p.scale)  # (refused: ValueError, nothing started)
+    live.start_trial(page, p, rec, snap.sig)
+
+
+def store_path(kind: str) -> Path:
+    """The ladder's file for this machine: the real machine's, or the emulator's (which never opens a real stage, host/ladder.py)."""
+    return paths.state_dir() / ("ladder.json" if kind == "real" else "ladder.emu.json")
+
+
+def ladder_status(live) -> dict:
+    """ladder.status (08 §P5.5): the evidence this machine has, under the calibration's signature now."""
+    from .ladder import status  # noqa: PLC0415
+
+    snap = modegate.snapshot(live)
+    return status(snap.ladder, snap.sig) if snap.ladder is not None else {"sig": snap.sig, "machine": snap.kind, "stages": {}}
