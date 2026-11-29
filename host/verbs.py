@@ -65,7 +65,6 @@ class Verb:
     cli: str | None = None  # host.client usage; None: not exposed (cli_why says why)
     cli_why: str = ""
     gui_only: tuple = ()  # argument names only a GUI connection may send ("*": the whole row): 12 §1 gui_only
-    agent_arm: bool = False  # on kind=real, an agent connection needs the user's agentArm (13 §A5, P1.11)
     summary: str = ""
     owner: str = field(default="", compare=False)  # the step that made the row (12's "擁有步驟")
 
@@ -144,6 +143,6 @@ def message_types() -> set[str]:
 def hello_verbs(kind: str, rig: str = PLATFORM) -> list[dict]:
     """hello.verbs: the rows on this kind and rig, as the pages and host.client read them."""
     return [{"type": v.type, "action": v.action, "lease": v.lease, "urgent": v.urgent, "widget": v.widget, "cli": v.cli,
-             "args": {a.name + ("?" if a.optional else ""): a.type for a in v.args}, "summary": v.summary, "agentArm": v.agent_arm,
+             "args": {a.name + ("?" if a.optional else ""): a.type for a in v.args}, "summary": v.summary,
              **({"guiOnly": list(v.gui_only)} if v.gui_only else {})}
             for v in on(kind) if rig in v.rigs]

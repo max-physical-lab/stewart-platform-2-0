@@ -146,7 +146,7 @@ def hello(live) -> dict:
     return wire.hello(robotjson.robot_of(live.rig), rate={"frame_hz": round(1 / clock.FRAME), "ctrl_hz": live.rate}, mode=live.mode,
                       modes=modereg.hello_modes(), readiness=modegate.report(live), scene=robotjson.SCENE,
                       power=live.runner.machine.status().state, paused=live.gate.paused, k=live.k, build=BUILD,
-                      **identity("sim", "platform", "sim", BUILD), agentArm=None, shadow=None, calibratedSim=plantver.hello(getattr(live, "fit", None)), **_hello(live))  # (no agent gate on the sim: 13 §A5)
+                      **identity("sim", "platform", "sim", BUILD), shadow=None, calibratedSim=plantver.hello(getattr(live, "fit", None)), **_hello(live))
 
 
 def _hello(live) -> dict:
@@ -190,7 +190,7 @@ def frame(live) -> dict:
     return {"type": "frame", "t": p.t, "w": time.perf_counter(), "q": [x for leg in joints.rounded(p.d.qpos[drawn(p).adr]) for x in leg],
             "base": {"pose": world.tolist()}, "mode": live.mode, "paused": live.gate.paused, "k": live.k, "rt": live.rt,
             "driver": leasing.driver(live), "lease": leasing.lease_frame(live),
-            "power_can": can(h, live.runner.machine, "sim", failed=getattr(live.runner, "failed", None)), "agentArm": None, "machine": None, "shadow": None, "host": out,
+            "power_can": can(h, live.runner.machine, "sim", failed=getattr(live.runner, "failed", None)), "machine": None, "shadow": None, "host": out,
             "sim": {"ball": ball, "kind": live.ball, "throw": live.throw and live.throw["id"],
                     "radius": p.ball.radius * 1e3, "load": load.tolist(), "disturb": disturb.observe(live, world, load),
                     "rtMax": live.rt_max, "behind": live.rt < 0.95 * live.k}}

@@ -2,7 +2,7 @@
 // happens — no control appears, moves or reflows when a lock, a refusal or a load comes; each has its own room. Its rows,
 // top to bottom, in the order a person reads a machine before touching it:
 //   head      which machine (machinepill.js: SIM blue | REAL red badge, name, its clock or its link)
-//   DRIVER    who drives (lease.js), Take control / Arm agents
+//   DRIVER    who drives (lease.js), Take control
 //   LINK      the real machine's device and counters (not on a sim)
 //   E-stop    every drive brakes and holds (never locked); End loads (a sim's: lit while a load acts)
 //   MODE      the host's modes, Manual | Auto, one segmented control

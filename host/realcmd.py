@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from hwc.serve.inbox import refusal
 
-from . import agentarm, calverbs, leasing, modegate, powerverb, realmachine, realmodes, realmove, realrecord, realscripts, scriptverb, streamverb, verbs
+from . import calverbs, leasing, modegate, powerverb, realmachine, realmodes, realmove, realrecord, realscripts, scriptverb, streamverb, verbs
 from host import rigverbs
 from .policy import KINDS, REAL_POLICY
 
@@ -30,15 +30,8 @@ def admit(live, msg, page) -> bool | str:
         return _no(live, page, msg, why)
     if live.absent and kind in NEEDS_DEVICE:  # no device yet (host/absent.py): nothing that drives or calibrates
         return _no(live, page, msg, f"no_device: {live.session.machine.why}: the G474 is not plugged in (the frames say so)")
-    if why := agentarm.check(live, msg, page):  # an agent on the real machine: only while the user armed it (13 §A5)
-        return _no(live, page, msg, why)
     if kind == "claim":
         return leasing.admit_claim(live, msg, page)
-    if kind == "agent":  # agent.arm (a GUI's: gui_refusal above), acted on at once
-        try:
-            return agentarm.arm(live, msg, page)
-        except ValueError as e:
-            return _no(live, page, msg, str(e))
     if not leads(live, msg, page):
         return _no(live, page, msg, leasing.not_leading(live, msg))
     return True

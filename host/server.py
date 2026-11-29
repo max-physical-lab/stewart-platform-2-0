@@ -42,7 +42,7 @@ from hwc.serve.app import HUB, Config, Hub, make_app as hwc_app, run_app
 
 from balance.plant import ASSETS
 
-from . import agentarm, camproxy, deployinfo, hubs, inspect, leasing, machsel, paths, place, reallive, robotjson, routetable, simulate, snapshot, warming
+from . import camproxy, deployinfo, hubs, inspect, leasing, machsel, paths, place, reallive, robotjson, routetable, simulate, snapshot, warming
 from .live import Live
 from .policy import POLICY, REAL_POLICY
 
@@ -68,17 +68,16 @@ def _with_lease(live: Live, lease) -> Live:
     return live
 
 
-def real_config(spec: machsel.MachineSpec, scale: float = 1.0, log: str | None = None, agent_arm: bool = False) -> Config:
+def real_config(spec: machsel.MachineSpec, scale: float = 1.0, log: str | None = None) -> Config:
     """The same hooks for the real (or emulated) machine (host/reallive.py): nothing is kept (the machine is the state), a page is
     read-only until it claims the lease (REAL_POLICY), and a host that died is not rebuilt by the next page: the server restarts.
-    The agent gate (host/agentarm.py) is the real machine's, and an emulator's only when built with `agent_arm` (the tests')."""
+    No agent gate: an agent drives the real machine under the lease like a page (user 11-30: the user is told aloud, not asked by a button)."""
     last: list = []
 
     def build(emit):
         if last and last[0].fatal:
             raise RuntimeError("the host died: restart the server (its drives were told stop)")
         last[:] = [reallive.build(spec, scale, log, emit, cfg.lease)]
-        agentarm.gate(last[0], spec.kind == "real" or agent_arm)
         return last[0]
 
     # max_msg: a legs.start trajectory (60 s at DT 0.005, ~650 kB: host/legs/record.py) is past hwc's 64 KiB default
@@ -122,15 +121,14 @@ async def robot(_request: web.Request) -> web.Response:
 
 def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None = None,
              allow: str | None = None, machine: machsel.MachineSpec | None = None, scale: float = 1.0,
-             log: str | None = None, agent_arm: bool = False) -> web.Application:
+             log: str | None = None) -> web.Application:
     """prewarm: build the live session at startup (the server's; tests build it on their first page);
     bind: the address it is served on, if not this computer's own (pages reaching it by it drive it too);
     keep: where the session is kept across restarts (the server's: host/snapshot.py PATH; tests: none);
     allow: who else may reach it (hwc.serve.access; default SP2_ALLOW; loopback always);
-    machine: `emu` or `real:<dev>` (default: the simulated one): the session is that machine's, `scale` and `log` its link's;
-    agent_arm: an emulated machine's agents need arming as the real one's do (tests only: not a flag, 13 §A5)."""
+    machine: `emu` or `real:<dev>` (default: the simulated one): the session is that machine's, `scale` and `log` its link's."""
     real = machine is not None and machine.kind != "sim"
-    app = hwc_app(real_config(machine, scale, log, agent_arm) if machine is not None and real else config(keep), allow=os.environ.get(ALLOW_ENV, "") if allow is None else allow, bind=bind, prewarm=prewarm)
+    app = hwc_app(real_config(machine, scale, log) if machine is not None and real else config(keep), allow=os.environ.get(ALLOW_ENV, "") if allow is None else allow, bind=bind, prewarm=prewarm)
     if real:
         app.on_startup.append(_hangup)
     inspect.add_routes(app)  # /api/: the pages' geometry questions (host/inspect.py)

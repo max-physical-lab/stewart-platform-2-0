@@ -15,7 +15,7 @@ from hwc import wire
 from balance.control import ControlSpec
 from balance.settle import SETTLE_MM
 
-from . import agentarm, leasing, modegate, modereg, robotjson
+from . import leasing, modegate, modereg, robotjson
 from .shadow import plantver
 from .host import Hold
 from .realmove import Go
@@ -48,7 +48,7 @@ def hello(live) -> dict:
                       mode=mode_of(live.session), modes=modereg.hello_modes(), readiness=modegate.report(live), scene=robotjson.SCENE, power=live.session.status().state,
                       paused=False, k=1.0, build=BUILD,
                       **hostframe.identity(live.spec.kind, getattr(live, "rig_kind", "platform"), str(live.spec), BUILD, live.spec.device),
-                      agentArm=agentarm.frame(live), shadow=_shadow_hello(live),
+                      shadow=_shadow_hello(live),
                       calibratedSim=plantver.hello(None if getattr(live, "shadow", None) is None else live.shadow.fit),
                       **hostframe.machine_hello(live.ratio, plant.home.tolist(), safety,
                                                 {"target": list(spec.target), "settle": SETTLE_MM, "tiltMax": min(spec.tilt_max, cap)},
@@ -84,7 +84,7 @@ def frame(live) -> dict:
     j = live.joints or []
     return {"type": "frame", "t": round(t, 4), "w": time.perf_counter(), "q": [x for leg in j for x in leg],
             "base": {"pose": drawn}, "mode": mode, "paused": False, "k": 1.0, "rt": 1.0, "driver": leasing.driver(live),
-            "lease": leasing.lease_frame(live), "power_can": can, "agentArm": agentarm.frame(live),
+            "lease": leasing.lease_frame(live), "power_can": can,
             "machine": machine(live.spec, lost, absent=live.absent), "shadow": _shadow_block(live),
             **({"legs": live.crank.snap} if live.crank is not None else {}),
             **({"cal": {"skip": live.skip.snapshot()}} if getattr(live, "skip", None) is not None else {}),

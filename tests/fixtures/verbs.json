@@ -8,10 +8,6 @@
   "widget": "lease.take"
  },
  {
-  "verb": "agent.arm",
-  "widget": "agent.arm"
- },
- {
   "verb": "power.enable",
   "widget": "power.enable"
  },
