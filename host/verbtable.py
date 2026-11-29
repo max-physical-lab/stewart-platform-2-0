@@ -93,6 +93,8 @@ VERBS: tuple[Verb, ...] = (
          summary="what changed between two revs (keys: the old and new values)", owner="P3.5a"),
     Verb("cal", "job", kinds=ALL, rigs=BOTH, lease="free", cli="cal job", summary="the current calibration job: its state and progress (06 P3.5b)",
          owner="P3.5b"),
+    Verb("cal", "next", kinds=ALL, rigs=BOTH, lease="free", cli="cal next",
+         summary="the bring-up's next step: its step, title, the human part and the gate (ident/steps.next_info; 06 P3.5a)", owner="P3.5a"),
     Verb("calrun", "fit", kinds=MACHINE, rigs=BOTH, drives=True, args=args("step:enum(host.caljobs:FIT_STEPS)@ recs:str@"),
          cli="cal fit STEP RECS", summary="a fit of recorded boards (ident.boardcal lens|selfcal, skipwatch baseline), as a job (06 P3.5b)",
          owner="P3.5b"),
