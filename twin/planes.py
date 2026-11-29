@@ -36,7 +36,10 @@ def split(meshes: list[tuple[np.ndarray, np.ndarray]], planes) -> list[tuple[np.
             m = trimesh.Trimesh(v, f)
             for sgn in (1.0, -1.0):
                 h = trimesh.intersections.slice_mesh_plane(m, sgn * n, o, cap=True)
-                if h is not None and len(h.faces) > 0:
+                if h is None or len(h.faces) == 0:
+                    continue
+                h = trimesh.Trimesh(h.vertices, h.faces)  # merged; a side that is not a closed solid of volume is dropped
+                if h.is_watertight and h.volume > 1.0:
                     out.append((np.asarray(h.vertices), np.asarray(h.faces)))
         meshes = out
     return meshes
