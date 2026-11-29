@@ -155,13 +155,19 @@ def test_a_hub_takes_vmax_only_when_its_move_verb_says_so():
 
 
 class FakeHub:
-    """A client whose crank follows each move's target: one frame per call, `moving` frames of mode move, then rest."""
+    """A client whose crank follows each move's target: one frame per call, `moving` frames of mode move, then rest. A dry move plans
+    nothing: it answers its planned peak crank speed, `peak_dps` on every leg."""
 
-    def __init__(self, step_deg, moving=3):
-        self.planned, self.step, self.moving = [], step_deg, moving
+    def __init__(self, step_deg, moving=3, peak_dps=120.0):
+        self.planned, self.step, self.moving, self.peak = [], step_deg, moving, peak_dps
         self.q = np.zeros(6)
         self.frames_left = 0
         self.sent = []
+
+    def move(self, target, speed=1.0, dry=False, timeout=5.0):
+        assert dry and speed == 1.0, "emulation dry-runs each waypoint at speed 1"
+        self.sent.append({"type": "move", "target": list(target), "speed": speed, "dry": True})
+        return {"type": "planned", "dry": True, "peak_dps": [self.peak] * 6}
 
     def command(self, msg, until=None, timeout=5.0):
         self.sent.append(msg)
@@ -197,7 +203,15 @@ def test_a_motion_the_hub_refuses_is_recorded_as_refused():
     assert r == {"id": "t", "refused": "leaves the space"}
 
 
-def test_the_ratio_fallback_sends_speed_not_vmax():
-    hub = FakeHub(step_deg=[1.0] * 6)
-    accept.run_motion(hub, {"id": "t", "waypoints": [[0] * 6]}, {"vmax": 60}, 0.5)
-    assert hub.sent[0]["speed"] == 0.5 and "vmax" not in hub.sent[0]
+def test_the_emulated_ratio_is_vmax_over_the_dry_run_peak_and_at_most_one():
+    hub = FakeHub(step_deg=[1.0] * 6, peak_dps=120.0)
+    assert accept.emulated_ratio(hub, [0] * 6, 60.0) == pytest.approx(0.5)
+    assert accept.emulated_ratio(hub, [0] * 6, 250.0) == 1.0  # the hub's peak is under vmax: as fast as it goes
+
+
+def test_an_emulated_motion_runs_each_waypoint_at_its_ratio_and_says_so():
+    hub = FakeHub(step_deg=[1.0] * 6, peak_dps=120.0)
+    r = accept.run_motion(hub, {"id": "t", "waypoints": [[1, 0, 0, 0, 0, 0], [0] * 6]}, {"vmax": 60}, 60.0)
+    assert "vmax" not in hub.sent[-1] and [x["speed"] for x in hub.sent if x.get("dry") is not True] == [0.5, 0.5]
+    assert r["ratios"] == [0.5, 0.5] and r["label"] == "vmax 60 emulated by ratio 0.5000"
+    assert "refused" not in r
