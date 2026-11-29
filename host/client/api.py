@@ -214,9 +214,9 @@ class Client:
         assert self.ready_doc is not None
         return self.ready_doc
 
-    def legs(self, action: str, **kw) -> None:
-        """A leg-bench command (`legs.<action>`, 12 §3.5)."""
-        self.command({"type": "legs", "action": action, **kw})
+    def script_action(self, action: str) -> None:
+        """script.pause / script.resume (12 §3.3): the crank-level run holds, or goes on."""
+        self.command({"type": "script", "action": action})
 
     def calrun(self, action: str, **kw) -> None:
         """A calibration run's command (`calrun.<action>`, 12 §3.5)."""

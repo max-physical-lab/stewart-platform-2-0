@@ -26,8 +26,8 @@ DELIBERATE = {
     ("free", "sim"): ({TAKE, READY, ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "job"), ("cal", "next")}, {REL}),  # Release is guarded on every kind: the holder's; the cal reads answer on the sim too (P3.5b); agent.arm: a GUI's (P1.11)
     ("drives", "real"): ({"calrun"}, {"stream", "record"}),  # no stream on real; {type: record} is gone (00-R3: script's record); calrun: writes drive (P3.5a)
     ("coalesced", "real"): (set(), {"stream", "ranges"}),  # sim-only types
-    ("with_action", "sim"): ({"claim", "readiness", "cal"}, set()),  # claim.take, readiness.get, cal (P3.5b)
-    ("with_action", "real"): ({"claim", "readiness", "agent", "legs", "calrun", "fw", "cal", "shadow", "ladder"}, {"sim"}),  # legs, calrun: the crank-level rows (P1.7); fw: the console (P1.9b); shadow: P2.4c; ladder: P5.5
+    ("with_action", "sim"): ({"claim", "readiness", "cal", "script"}, set()),  # claim.take, readiness.get, cal (P3.5b); script.pause/resume (P1.14b2)
+    ("with_action", "real"): ({"claim", "readiness", "agent", "script", "calrun", "fw", "cal", "shadow", "ladder"}, {"sim"}),  # legs.* is gone (P1.14b2): script.pause/resume, calrun: the crank-level rows (P1.7); fw: the console (P1.9b); shadow: P2.4c; ladder: P5.5
 }
 
 
@@ -42,7 +42,7 @@ def test_derived_policy_equals_previous_except_listed():
             assert _diff(field, kind, old) == DELIBERATE.get((field, kind), (set(), set())), (field, kind)
     assert verbs.policy_for("emu") == verbs.policy_for("real")
     assert verbs.taken("sim") - OLD_TAKEN == {("claim", None), READY} and OLD_TAKEN <= verbs.taken("sim")  # claim: D18 (no simulated time)
-    assert verbs.message_types() == OLD_KINDS - {"record"} | {"readiness", "agent", "legs", "calrun", "fw", "cal", "shadow", "ladder"}
+    assert verbs.message_types() == OLD_KINDS - {"record"} | {"readiness", "agent", "calrun", "fw", "cal", "shadow", "ladder"}  # (no legs type: P1.14b2)
 
 
 def test_rows_unique_and_type_level_flags_are_uniform():

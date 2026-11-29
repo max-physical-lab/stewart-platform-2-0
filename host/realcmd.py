@@ -44,7 +44,7 @@ def admit(live, msg, page) -> bool | str:
     return True
 
 
-NEEDS_DEVICE = frozenset({"power", "mode", "move", "script", "stopScript", "legs", "calrun", "stream"})  # the verbs that move or calibrate
+NEEDS_DEVICE = frozenset({"power", "mode", "move", "script", "stopScript", "calrun", "stream"})  # the verbs that move or calibrate
 
 
 def leads(live, msg, page) -> bool:
@@ -115,7 +115,12 @@ def run(live, page, msg: dict) -> None:
     kind = msg["type"]
     if not leads(live, msg, page):
         raise ValueError(f"{kind}: page #{page} no longer leads (the lease is {live.lease.holder})")
-    if kind == "power":
+    if kind == "power" and msg.get("action") == "recover":  # the crank-level rig's ladder (host/crankrig/recover.py), a power verb
+        if live.crank is None:
+            raise ValueError("power recover: this machine is not a crank-level rig")
+        with live.crank.lock:
+            live.crank.note = crankverbs.run(live.crank, "recover", msg)
+    elif kind == "power":
         power(live, msg)
     elif kind == "mode":
         mode(live, str(msg.get("mode")), msg, page)
@@ -123,6 +128,14 @@ def run(live, page, msg: dict) -> None:
         live._out({"type": "ladder", "to": page, "ok": True, "data": realmodes.ladder_status(live)})
     elif kind == "readiness":
         live._out({"type": "readiness", "to": page, **modegate.report(live)})
+    elif kind == "script" and live.crank is not None:  # the crank-level rig's run (host/crankrig/verbs.py script / script_action)
+        if msg.get("record") is not None:
+            raise ValueError("script: record is the platform's; the crank-level rig's runs are filed by the engine (runs_dir)")
+        with live.crank.lock:
+            if msg.get("action") in ("pause", "resume"):
+                live.crank.note = crankverbs.script_action(live.crank, msg.get("action"))
+            else:
+                live.crank.note = crankverbs.script(live.crank, msg)
     elif kind == "script" and msg.get("record") is not None:
         record(live, page, msg)
     elif kind == "script":
@@ -132,10 +145,11 @@ def run(live, page, msg: dict) -> None:
             live.crank.note = crankverbs.move(live.crank, msg)
     elif kind == "move":
         realmove.start(live, page, msg)
+    elif kind == "stopScript" and live.crank is not None:
+        with live.crank.lock:
+            live.crank.script_stop("the script was stopped")
     elif kind == "stopScript":
         realscripts.stop(live)
-    elif kind == "legs":
-        legs(live, msg)
     elif kind == "fw":
         fw_log(live, page, msg)
     elif kind == "cal" or kind == "calrun":  # the calibration verbs (12 §3.5; host/calverbs.py)
@@ -156,15 +170,6 @@ def fw_log(live, page, msg: dict) -> None:
     except realmachine.DiagRefused as e:
         raise ValueError(str(e)) from e
     live._out({"type": "fw", "to": page, **got})
-
-
-def legs(live, msg: dict) -> None:
-    """A legs verb (crankrig/verbs.py) on the crank-level rig: its outcome in words is the engine's note (the frame's `legs.note`)."""
-    if live.crank is None:
-        raise ValueError("legs: this machine is not a crank-level rig")
-    with live.crank.lock:
-        out = crankverbs.run(live.crank, msg.get("action"), msg)
-        live.crank.note = out
 
 
 def calrun(live, msg: dict) -> None:

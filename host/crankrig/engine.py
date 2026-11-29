@@ -137,6 +137,11 @@ class Engine:
         self.task = "releasing"
         self.m.power("release")
 
+    def script_stop(self, why: str) -> None:
+        """stopScript on the crank-level rig: the run ends `stopped`; the legs hold where they stand (no drive is told stop)."""
+        if self.run_live():
+            self.run_end("stopped", why)
+
     def do_stop(self, why: str) -> None:
         self.run_end("aborted", why)
         self.log("STOP:", why)

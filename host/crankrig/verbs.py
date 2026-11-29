@@ -57,14 +57,35 @@ def move(eng: Engine, args: dict) -> str:
     return f"move {legs} -> {[round(float(th6[i]), 2) for i in legs]}"
 
 
+def script(eng: Engine, args: dict) -> str:
+    """`script{name | traj, to?, peak?, gate?, dt?, cmd_sha1?, replay_of?}` on the crank-level rig (12 §3.3): a run of the legs. The name is the
+    registry's shape (arrive, roundtrip: `to`, `peak`); a sampled `traj` (N x 6 theta, `dt`) is a run of its own. Checked as before
+    (crankmap.parse_start)."""
+    traj = args.get("traj")
+    name = args.get("name")
+    if traj is not None:
+        mode = "traj"
+    elif name in ("arrive", "roundtrip"):
+        mode = name
+    else:
+        raise Refused(f"script {name!r}: on the crank-level rig, arrive, roundtrip, or a traj")
+    req = {k: args[k] for k in ("to", "peak", "gate", "dt", "cmd_sha1", "replay_of") if args.get(k) is not None}
+    if traj is not None:
+        req["traj"] = traj
+    return eng.start_run({**req, "mode": mode})
+
+
+def script_action(eng: Engine, action: str | None) -> str:
+    """`script.pause` / `script.resume` on the crank-level rig: the run holds where it stands, or goes on."""
+    if action not in ("pause", "resume"):
+        raise Refused(f"script: no action {action!r} (pause or resume)")
+    if not eng.run or eng.run.phase not in ("running", "pausing", "paused"):
+        raise Refused("no run under way")
+    eng.run.want = action == "resume"
+    return action
+
+
 def run(eng: Engine, action: str | None, args: dict) -> str:
-    if action == "start":
-        return eng.start_run(args)
-    if action in ("pause", "resume"):
-        if not eng.run or eng.run.phase not in ("running", "pausing", "paused"):
-            raise Refused("no run under way")
-        eng.run.want = action == "resume"
-        return action
     if action == "recover":
         recover.begin(eng)
         return "recovering"

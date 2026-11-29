@@ -74,7 +74,8 @@
 | `mode` | all | lease | drives | — | `mode:enum(modereg.MODES)`（pos）、`secs?:num (0,300]`（real／emu 必填）、`scale?:num (0,1]`、`record?:slug`、`base?:int 0..13`（只給 balance，`ident/calibrate.py:30-33`） | `bar.modes`、`preflight.start` | `mode NAME [--secs S] [--scale K] [--record ID] [--base K]` | 需要（idle 免） | P1.4（欄位 secs/scale/record/base：P5.5） |
 | `stream` | sim | lease | drives、coalesced | — | `pose:pose`（現行線路鍵，P1.2 不改 sim 訊息形狀） | `target.sliders` | 無（`cli_why`: 連續手勢；agent 用 `move`／`run`） | — | 既有 |
 | `move` | all | lease | drives | — | `target:pose|deg6|num`（依 rig：平台＝pose；曲柄＝一個 θ 或六個 θ）、`legs?:legs`、`speed?:num`、`dry?:bool` | `move.go`、`ztool.go`、`bench.move` | `move --target x,y,z,r,p,w [--legs L] [--speed S] [--dry]`（旗標名＝線路鍵；P1.14b2：`legs.move` 已刪） | 需要（`--dry` 免） | P1.2 |
-| `script` | all | lease | drives | — | `name:str`（pos；sim 的 `scripts.SCRIPTS` 與 real 的 `realscripts.REGISTRY` 是兩張表，由處理器驗）、`params?:params`、`record?:slug`（P1.2 起取代 `{type:record}`） | `script.run` | `run NAME [k=v …] [--record ID]` | 需要 | P1.2；`record` 欄位 P4.3d |
+| `script` | all | lease | drives | — | `name?:str`（pos；平台：註冊表的名字；曲柄：`arrive`／`roundtrip`＋`to`，或 `traj`）、`traj?:traj`、`dt?:num`、`to?:num`、`peak?:num`、`gate?:num`、`cmd_sha1?:str`、`params?:params`、`record?:slug`（平台；曲柄的 run 由引擎歸檔） | `script.run` | `run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [k=v …] [--record ID]` | 需要 | P1.2；P1.14b2：曲柄的 `legs.start` 併入此列；註冊表合併仍待（§3.3） |
+| `script.pause`／`script.resume` | lease | — | `script.pause`／`.resume` | `script pause`／`script resume` | 需要 | P1.14b2（曲柄；平台待辦） |
 | `stopScript` | all | **free** | — | paused_ok | — | `script.stop` | `stop-script` | 永遠免 | P1.3 |
 | `ranges` | sim | free | coalesced | — | 現行處理器的鍵（`host/commands.py`） | —（P1.6：頁面內部對 sliders 的詢問，不是人操作的控制項） | 無（`cli_why`: 只供頁面畫可達邊界；agent 用 `geom` 路由） | — | 既有 |
 | `return` | sim（P5.7 起加 emu／real；P1.2 落地為 sim-only，其他 kind 回 `not_on_kind`） | lease | — | — | `distance?:num`、`azimuth?:num`、`height?:num`（現行處理器三者皆可選）、`offset?`（sim only，08 D9） | `ret.aim` | `return --distance D --azimuth A [--height H]` | 需要 | P1.2；`host/aims.py` P5.5a |
@@ -102,9 +103,9 @@
 
 | type.action | lease | args | widget | CLI | agentArm | 擁有步驟 |
 |---|---|---|---|---|---|---|
-| `legs.start` | lease | `mode:enum(traj\|…)`、`traj:traj`、`dt?:num`、`peak?:num`、`gate?:num`、`cmd_sha1?:str` | `bench.legs.start` | `legs start --traj FILE [--dt S] [--peak P] [--gate G]` | 需要 | P1.7 |
-| `legs.pause`／`legs.resume` | lease | — | `bench.legs.pause`／`.resume` | `legs pause`／`legs resume` | 需要 | P1.7 |
+| ~~`legs.start`／`legs.pause`／`legs.resume`~~ | — | — | — | — | 已刪：由 `script`、`script.pause`、`script.resume` 取代（P1.14b2） | P1.14b2 |
 | ~~`legs.move`~~ | — | — | — | — | 已刪：由 `move`（rig 型別的 target）取代（P1.14b2） | P1.14b2 |
+| `power.recover` | lease | — | `power.recover` | `power recover` | 需要 | P1.14b2（曲柄；原 `legs.recover`） |
 
 **type `cal`（觀察；不 drives；全部 free；kinds all；rigs both）**
 

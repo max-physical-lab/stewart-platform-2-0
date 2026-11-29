@@ -39,12 +39,13 @@ export function moveMsg(legs, theta, speed = 7) {
 }
 
 /** @param {{ mode?: string, to?: any, peak?: number, gate?: number, traj?: any[], dt?: number }} [o] */
-/** legs.start: a run of `mode` (arrive, roundtrip to `to`, or a sampled `traj` with `dt`), at most `peak` deg/s, stopped past `gate` deg. */
+/** script on the crank-level rig (12 §3.3): a run of `mode` (arrive, roundtrip to `to`, or a sampled `traj` with `dt`), at most `peak` deg/s,
+ * stopped past `gate` deg. The message is the script verb's: { type: 'script', name, … } (name: the registry shape). */
 export function startMsg(o = /** @type {any} */ ({})) {
   const { mode = 'roundtrip', to, peak, gate, traj, dt } = o;
   if (!MODES.includes(mode)) throw new RangeError(`start: mode ${MODES.join(', ')}`);
   if (!finite(peak) || peak <= 0) throw new RangeError('start: peak (deg/s) is a positive number');
-  const msg = { type: 'legs', action: 'start', mode, peak };
+  const msg = { type: 'script', name: mode, peak };
   if (mode === 'traj') {
     if (!Array.isArray(traj) || traj.length < 3 || !finite(dt)) throw new RangeError('start: traj (N x 6, N >= 3) and dt (s)');
     Object.assign(msg, { traj, dt });
@@ -56,8 +57,8 @@ export function startMsg(o = /** @type {any} */ ({})) {
   return msg;
 }
 
-/** legs.pause / legs.resume. */
-export const pauseMsg = (resume) => ({ type: 'legs', action: resume ? 'resume' : 'pause' });
+/** script.pause / script.resume. */
+export const pauseMsg = (resume) => ({ type: 'script', action: resume ? 'resume' : 'pause' });
 
 /** calrun.current: six mA values, sent only while the machine is off (the G474 takes a current only then). null: not now. */
 export function currentMsg(ma, state) {

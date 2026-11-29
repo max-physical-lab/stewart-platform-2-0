@@ -25,7 +25,7 @@ def request(rec: tape.Recording, peak: float = 600.0, gate: float | None = None)
     """The `legs start` body of a replay: the executed command as a traj at DT, labelled with the hash of the bytes sent and the original's
     root (its own `cmd_root`, so a replay of a replay keeps the root: host/analysis/gap.py groups by it)."""
     traj = tapestat.command(rec).tolist()
-    body = {"mode": "traj", "traj": traj, "dt": tape.DT, "peak": peak, "cmd_sha1": tape.command_hash(traj),
+    body = {"traj": traj, "dt": tape.DT, "peak": peak, "cmd_sha1": tape.command_hash(traj),
             "replay_of": tapestat.identity(rec)["cmd_root"]}
     if gate is not None:
         body["gate"] = gate
@@ -38,7 +38,7 @@ def replay(path: str, url: str, peak: float = 600.0, gate: float | None = None, 
     with hc.Client(url) as c:
         c.claim()
         prev = (c.frame(fresh=True)["legs"].get("run") or {}).get("n", 0)  # (tell the new run from the last one)
-        c.legs("start", **body)
+        c.script("traj", **body)
         t0 = time.time()
         while time.time() - t0 < timeout:
             time.sleep(0.5)

@@ -33,7 +33,7 @@ test('move: legs (one, a list, or all), theta 0..95, peak 0..15 deg/s', () => {
 });
 
 test('start: arrive and roundtrip carry `to`; traj carries traj and dt; a gate is kept only when positive', () => {
-  assert.deepEqual(startMsg({ mode: 'arrive', to: 30, peak: 7 }), { type: 'legs', action: 'start', mode: 'arrive', peak: 7, to: 30 });
+  assert.deepEqual(startMsg({ mode: 'arrive', to: 30, peak: 7 }), { type: 'script', name: 'arrive', peak: 7, to: 30 });
   const t = startMsg({ mode: 'traj', traj: [[0, 0, 0, 0, 0, 0], [1, 1, 1, 1, 1, 1], [2, 2, 2, 2, 2, 2]], dt: 0.01, peak: 60, gate: 3 });
   assert.equal(t.dt, 0.01);
   assert.equal(t.gate, 3);
@@ -43,8 +43,8 @@ test('start: arrive and roundtrip carry `to`; traj carries traj and dt; a gate i
 });
 
 test('pause and resume are the run verbs', () => {
-  assert.equal(pauseMsg(false).action, 'pause');
-  assert.equal(pauseMsg(true).action, 'resume');
+  assert.deepEqual(pauseMsg(false), { type: 'script', action: 'pause' });
+  assert.deepEqual(pauseMsg(true), { type: 'script', action: 'resume' });
 });
 
 test('current: six values 100..3000 mA, and only while the machine is off (null otherwise)', () => {
