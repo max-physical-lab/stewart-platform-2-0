@@ -47,12 +47,13 @@ def minjerk(u):
     return 10 * u**3 - 15 * u**4 + 6 * u**5
 
 
-def err_limit(ramp_legs, leg: int, phase: str | None, gate: float | None, scope: str = errgate.SCOPE) -> float | None:
+def err_limit(ramp_legs, leg: int, phase: str | None, gate: float | None, scope: str = errgate.SCOPE,
+              peak_dps: float | None = None) -> float | None:
     """deg that `leg` may read from its command before Stop. None: not gated (a run without a `gate` is only recorded).
     A held or ramped leg's limit is the derived one inside its scope (errgate: X63 rows 10, 35), else the CURRENT 4 deg."""
     if phase in ACTIVE:
         return gate if gate else None
-    th = errgate.thresholds(scope)
+    th = errgate.thresholds(scope, peak_dps=peak_dps)  # a planned peak above the sampled one: ramp None (record only), hold CURRENT
     return th["ramp"] if leg in ramp_legs else th["hold"]
 
 
@@ -72,7 +73,7 @@ def parse_start(args: dict, th_now: np.ndarray) -> Start:
     """The page's `start` {mode, to, peak[, gate][, traj, dt]} checked against where the legs are now (`th_now`, theta of each leg)."""
     try:
         peak = float(args["peak"])
-        gate = errgate.thresholds()["ramp"] if args.get("gate") is None else float(args["gate"])  # X63 ①: a run's gate defaults to T_ramp
+        gate = errgate.thresholds(peak_dps=peak)["ramp"] if args.get("gate") is None else float(args["gate"])  # X63 ①: default T_ramp
         mode = args.get("mode", "roundtrip")
         to = np.array(args["to"], float) if isinstance(args.get("to"), list) else float(args["to"]) if "to" in args else None
     except (KeyError, TypeError, ValueError) as e:

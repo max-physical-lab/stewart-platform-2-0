@@ -7,14 +7,17 @@ The derived values live in host/crankrig/errgate.json, written by `uv run python
 the provenance list (run names), the scope and the per-run maxima. False positives: by construction about 1 % of runs per gate; on the
 196 runs they were derived from, 0 held and 1 moving run exceeded the new values (docs/unify-plan/17-limits.md rows 10, 35).
 
-SCOPE: these runs had no external load (no ball, nobody touching the plate). Outside that scope, or with no derived file, the CURRENT
-values (4 deg) stand. The envelope modes (ball, catch, rally) are another scope: they keep CURRENT until their own runs are derived.
+SCOPE = {no_external_load, peak_dps_max}: these runs had no external load (no ball, nobody touching the plate), and their planned
+peaks (the requested `peak` of each run, errgate.planned_peak) reach at most peak_dps_max. A run planned above that is out of range: its ramp gate is None (record
+only), its hold stays CURRENT (4 deg), and a rederive hint is printed. Without a derived file, or for the envelope modes (ball, catch,
+rally), the CURRENT values stand.
 """
 
 from __future__ import annotations
 
 import datetime
 import json
+import math
 import sys
 from functools import lru_cache
 from pathlib import Path
@@ -23,10 +26,10 @@ import numpy as np
 
 CURRENT = {"hold": 4.0, "ramp": 4.0}  # the values before the derivation: the fallback
 HELD_DEG_S = 0.5  # a leg commanded slower than this is held
-SCOPE = "no-external-load"
+SCOPE = "no-external-load"  # the name of the validity scope (its peak cap is in the file)
 ENVELOPE_MODES = ("ball", "catch", "rally")
 DATA = Path(__file__).with_name("errgate.json")
-SCHEMA = "sp2.errgate/1"
+SCHEMA = "sp2.errgate/2"
 MIN_RUNS = 100  # a q99 over fewer runs is a single run's maximum
 
 
@@ -44,15 +47,39 @@ def _file(path: str) -> dict | None:
         d = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None  # a broken file is no file: the current values stand
-    return d if d.get("schema") == SCHEMA and d.get("scope") == SCOPE else None
+    ok = d.get("schema") == SCHEMA and isinstance(d.get("scope"), dict) and d["scope"].get("no_external_load") is True
+    return d if ok else None
 
 
-def thresholds(scope: str = SCOPE, path: str | Path = DATA) -> dict:
-    """{"hold", "ramp", "source"}: the derived values inside their scope; the CURRENT values outside it or without a file."""
+_HINTED: set[float] = set()
+
+
+def thresholds(scope: str = SCOPE, path: str | Path = DATA, peak_dps: float | None = None) -> dict:
+    """{"hold", "ramp", "source"}. Inside the scope: the derived values. A planned peak above the sampled one: ramp None (record only),
+    hold CURRENT, source "out-of-range", and a rederive hint on stderr. Outside the scope or with no file: the CURRENT values."""
     d = _file(str(path))
     if scope != SCOPE or d is None:
         return {"hold": CURRENT["hold"], "ramp": CURRENT["ramp"], "source": "current"}
+    cap = float(d["scope"]["peak_dps_max"])
+    if peak_dps is not None and peak_dps > cap:
+        if peak_dps not in _HINTED:
+            _HINTED.add(peak_dps)
+            print(f"errgate: a run planned at {peak_dps:.1f} deg/s is above the sampled {cap:.1f} deg/s: the derived gates do not hold "
+                  f"there (ramp: record only; hold: {CURRENT['hold']:g} deg). Rederive: uv run python -m host.crankrig.errgate derive "
+                  f"<runs at that speed> --out host/crankrig/errgate.json", file=sys.stderr)
+        return {"hold": CURRENT["hold"], "ramp": None, "source": "out-of-range", "peak_dps": peak_dps, "peak_dps_max": cap}
     return {"hold": float(d["hold"]), "ramp": float(d["ramp"]), "source": "derived"}
+
+
+def planned_peak(header: dict) -> float:
+    """The planned peak speed of a run, deg/s: the inverse of crankmap.size_run. A cosine move's peak is far * pi / dur, half of that for
+    `arrive` (one half period), so this is the run's requested `peak` (start.peak) exactly."""
+    far = float(np.max(np.abs(np.asarray(header["to"], float) - np.asarray(header["th0"], float))))
+    return far * np.pi / float(header["dur"]) / (2 if header["mode"] == "arrive" else 1)
+
+
+def read_header(path: str | Path) -> dict:
+    return json.loads(Path(path).read_text(encoding="utf-8").splitlines()[0])
 
 
 def run_maxima(t, cmd, read) -> tuple[float, float] | None:
@@ -79,7 +106,7 @@ def read_ticks(path: str | Path):
 
 def derive(paths, out: Path = DATA, machine: str | None = None) -> dict:
     """Write the derived file from run files (jsonl ticks). Raises if fewer than MIN_RUNS runs have an identifiable lag."""
-    names, holds, ramps = [], [], []
+    names, holds, ramps, peaks = [], [], [], []
     for p in paths:
         m = run_maxima(*read_ticks(p))
         if m is None:
@@ -87,20 +114,24 @@ def derive(paths, out: Path = DATA, machine: str | None = None) -> dict:
         names.append(Path(p).name.removesuffix(".jsonl"))
         holds.append(m[0])
         ramps.append(m[1])
+        peaks.append(planned_peak(read_header(p)))
     if len(names) < MIN_RUNS:
         raise ValueError(f"{len(names)} runs with an identifiable lag: need {MIN_RUNS} for a q99")
     hold = 2 * float(np.quantile(holds, 0.99))
     ramp = 2 * float(np.quantile(ramps, 0.99))
+    cap = math.ceil(max(peaks) * 10) / 10  # the sampled max, rounded up to 0.1 deg/s
     doc = {
-        "schema": SCHEMA, "scope": SCOPE,
-        "scope_note": "runs with no external load: no ball, nobody touching the plate. Other modes keep the CURRENT values until derived.",
+        "schema": SCHEMA,
+        "scope": {"no_external_load": True, "peak_dps_max": cap},
+        "scope_note": "runs with no external load (no ball, nobody touching the plate), planned at most peak_dps_max deg/s. Above that, or in "
+                      "the envelope modes (ball, catch, rally), the CURRENT values stand (a rederive hint is printed).",
         "method": "T = 2 * q99 over runs of the per-run max |e| (held: commanded speed < 0.5 deg/s; moving: the rest); e = read - command at the run's lag (tapestat.stat)",
         "formula": {"hold": "2 * q99(held max |e| per run)", "ramp": "2 * q99(moving max |e| per run)"},
         "fp_per_run": "~0.01 by construction (q99); observed at derivation: see per_run",
         "current": CURRENT, "hold": hold, "ramp": ramp,
         "n_runs": len(names), "machine": machine, "created": datetime.date.today().isoformat(),
         "provenance": names,
-        "per_run": {n: [round(h, 6), round(r, 6)] for n, h, r in zip(names, holds, ramps)},
+        "per_run": {n: [round(h, 6), round(r, 6), round(p, 3)] for n, h, r, p in zip(names, holds, ramps, peaks)},
         "q99": {"hold_max": float(np.quantile(holds, 0.99)), "ramp_max": float(np.quantile(ramps, 0.99))},
     }
     Path(out).write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
