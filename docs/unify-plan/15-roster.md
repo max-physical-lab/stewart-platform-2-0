@@ -33,7 +33,7 @@
 
 stamp-day-a「assets stamped」→ 協調者下令 → lane-m0-f：列車 `--push-to main`＋`closure-guard --stamp-day` → 各 lane 跑 `x2-rerun`（A、C、D、D-p38、E、charuco、cloud）→ Lane C sim deploy＋24 h → EA-P1 → 跟 Master 協調 P1.10（Lane A 執行 H1–H5）→ 依 07 §P4.6 修改 CLAUDE.md（協調者）。
 
-**stamp-day 批次的 closure 改動**（只在 `closure-guard --stamp-day` 那次一起上）：`stamp-minjerk` 82b05224（X69：`plan.py` 改 import `host/minjerk.py`，one-definition 守衛同 commit 翻為通過）；下一個 stamp day 的 headroom 匯出、X59 扭矩約束抽出、SINK_MM、ERR 重校。
+**stamp-day 批次的 closure 改動**（只在 `closure-guard --stamp-day` 那次一起上）：`stamp-minjerk` 82b05224（X69：`plan.py` 改 import `host/minjerk.py`，one-definition 守衛同 commit 翻為通過）；`stamp-engine`（X69 擴充：Host 為唯一引擎、`plan_move` 為唯一 move 規劃器，刪 `rigengine.Engine`／`start_ramp`）；平台實機 stream 的 budget 表（若需新 assets 階段）；下一個 stamp day 的 headroom 匯出、X59 扭矩約束抽出、SINK_MM、ERR 重校。
 
 ## 運動控制（16-motion-control.md，2026-11-29 12:2x 加入）
 
