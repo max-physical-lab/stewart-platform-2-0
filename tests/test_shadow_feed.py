@@ -232,3 +232,29 @@ def test_the_feed_pauses_its_tap_and_gate_on_lateness_and_says_so(monkeypatch, f
     assert name == "feed" and info["gap"] is True
     assert f.lateness is not None and f.lateness.why is None
     f.stop()
+
+
+def test_lateness_is_disarmed_while_the_machine_is_off(monkeypatch, fake_worker):
+    """A late tick drives nothing while the G474 says off: overruns then (the host's load, measured on felix 11-30: 3.3/s with the shadow
+    paused and p99 0.13 ms) do not pause it, and a feed paused while on resumes, re-anchored, once the machine is off."""
+    live = fake_live()
+    late, power = {"over": 0}, {"state": "on"}
+    live.session.runner.recent = lambda n=800: {"p99_ms": 0.1, "max_ms": 1.0, "overruns": late["over"]}
+    live.session.status = lambda: SimpleNamespace(state=power["state"])
+    f = feed.ShadowFeed(live)
+    f.start()
+    late["over"] = 1
+    f.tick()
+    assert block_of(f)["state"] == "paused" and live.session.machine.tap is None  # on: P2.6 as written
+    power["state"] = "off"
+    f.tick()
+    assert live.session.machine.tap is f.tap and fake_worker_of(f).gate.open is True
+    assert fake_worker_of(f).calls[-1][1][1]["gap"] is True
+    late["over"] = 9
+    fake_worker_of(f).futures[-1].set_result(None)
+    f.tick()
+    assert f.lateness is not None and f.lateness.why is None and live.session.machine.tap is f.tap
+    power["state"] = "on"  # the overruns while off are not counted once on again
+    f.tick()
+    assert f.lateness.why is None
+    f.stop()
