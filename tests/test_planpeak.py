@@ -8,6 +8,7 @@ import pytest
 
 from balance.servo import RPM
 from host import planpeak
+from tests.current_geometry import current_platform
 
 
 class Dyn:
@@ -101,10 +102,10 @@ def test_a_plans_own_torque_bound_moves_report_a_share_of_one():
     torque share sits at its bound (1), within TORQUE_TOL. If plan.py's law changes and this copy does not, this fails."""
     from host.dynamics import Dynamics
     from host.plan import plan_move
-    from host.realtwin import rig_of
 
     rate = 800.0
-    dyn = Dynamics(rig_of())
+    rig, xml = current_platform()
+    dyn = Dynamics(rig, xml=xml)
     home = np.zeros(6)
     ends = [[0, 0, 20, 0, 0, 0], [0, 0, -15, 0, 0, 0], [10, 5, 0, 0, 0, 0], [0, 0, 0, 10, 0, 0], [0, 0, 0, 0, 10, 0], [0, 0, 0, 0, 0, 15],
             [-20, 0, 0, 0, 0, 0], [0, 0, 30, 5, 5, 0]]
@@ -128,10 +129,10 @@ def test_a_plans_own_rpm_bound_move_reports_rpm_and_a_share_under_one():
     """The same guard on a plan bound by the speed ceiling (a slower rpm cap than the machine's): the binder is rpm, the share stays ≤ 1."""
     from host.dynamics import Dynamics
     from host.plan import plan_move
-    from host.realtwin import rig_of
 
     rate = 800.0
-    dyn = Dynamics(rig_of(), rpm_max=300.0)
+    rig, xml = current_platform()
+    dyn = Dynamics(rig, xml=xml, rpm_max=300.0)
     plan = plan_move(dyn, rate, np.zeros(6), np.asarray([0, 0, 20, 0, 0, 0], float), 1.0)
     assert plan.binding is not None and plan.binding["kind"] == "speed"
     times, poses = _plan_samples(plan, rate)

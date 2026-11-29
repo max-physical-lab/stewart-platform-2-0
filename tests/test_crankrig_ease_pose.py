@@ -18,9 +18,10 @@ HEAVY = np.array([0.0, 0.0, 40.0, 0.0, 20.0, 0.0])  # a tilted, high pose: the l
 @pytest.fixture(scope="module")
 def dyn():
     from host.dynamics import Dynamics
-    from host.realtwin import rig_of
+    from tests.current_geometry import current_platform
 
-    return Dynamics(rig_of())
+    rig, xml = current_platform()  # the current geometry (or skip): never the local web/assets
+    return Dynamics(rig, xml=xml)
 
 
 def _theta(dyn, pose):
@@ -57,15 +58,16 @@ def test_a_heavy_pose_has_a_longer_ease_than_home_and_the_bound_is_named(dyn):
     assert e_heavy < 0.05 and e_home < 0.05
 
 
-def test_at_250_deg_s_the_budget_has_no_room_to_brake_and_the_run_is_refused(dyn):
-    """The planner's chatter term at 250 deg/s (chatter·ω) uses ~98% of a_max (W = 127.6 deg/s is the stream's ceiling for the same
-    reason): no torque is left to decelerate, so the ease is undefined and ease_for_path refuses the pose. A finding, not a default."""
+def test_at_250_deg_s_the_budget_has_no_room_and_amax_is_used_with_the_bound_named(dyn):
+    """The planner's chatter term at 250 deg/s (chatter·ω) uses ~98% of a_max: the model leaves no torque to decelerate. The real machine ran
+    these roundtrips (W-C: realised/planned 1.01), so the model is what is recorded as unverified, not obeyed: amax is used and the bound says so."""
     th0, to, dur = _path(dyn, HEAVY, peak=250.0)
     prog = np.linspace(0.0, dur, 40)
     th = _roundtrip(th0, to, prog, dur)
     dth = (to - th0) * (2 * np.pi / dur) * np.sin(2 * np.pi * prog[:, None] / dur) / 2
-    with pytest.raises(ValueError, match="no deceleration"):
-        planpeak.ease_for_path(dyn, RATE, th, dth, np.radians(amax_crank()))
+    ease, bound = planpeak.ease_for_path(dyn, RATE, th, dth, np.radians(amax_crank()))
+    assert "torque: no room (chatter" in bound and "amax used" in bound  # the chatter share is named where the budget has no room
+    assert ease >= 250.0 / amax_crank() * 0.95  # never shorter than the amax ease (min of the two bounds)
 
 
 def test_the_pause_at_a_heavy_pose_stays_inside_the_torque_budget(dyn):
