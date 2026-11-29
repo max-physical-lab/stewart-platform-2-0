@@ -8,7 +8,7 @@ import numpy as np
 from host.host import Hold
 from ident.calibrate import HOME
 
-from tests.realws import frame_where, emu_server, next_msg, run, until
+from tests.realws import emu_server, frame_where, next_msg, run, until
 from tests.test_real_scripts import _enabled
 
 

@@ -42,18 +42,33 @@ async def next_msg(ws, kind, timeout=30.0, has=None, **want):
 
 
 async def frame_where(ws, pred, timeout=30.0) -> dict:
-    """The first frame on the socket for which `pred(frame)` holds. A test that waited with `until` (reading nothing) has frames from
-    before queued: the server skips frames only past its own backlog (hwc.serve.app BACKLOG), and on one computer the socket's buffers
-    hold hundreds first, so `next_msg(ws, "frame")` after a wait is a frame from back then, not the machine now."""
+    """The first frame on the socket for which `pred(frame)` holds; AssertionError after `timeout` s naming the last other message (a
+    refusal, an error: why it never came). A test that waited with `until` (reading nothing) has frames from before queued: the server
+    skips frames only past its own backlog (hwc.serve.app BACKLOG), and on one computer the socket's buffers hold hundreds first, so
+    `next_msg(ws, "frame")` after a wait is a frame from back then, not the machine now (`fresh` for a frame made from now on)."""
+    said = "nothing"
+
     async def read():
+        nonlocal said
         while True:
-            m = await next_msg(ws, "frame", timeout)
-            if pred(m):
-                return m
+            f = await ws.receive()
+            if f.type != aiohttp.WSMsgType.TEXT:
+                raise AssertionError(f"the socket closed (code {f.data}) before the frame: the server's last message: {said}")
+            m = json.loads(f.data)
+            if m.get("type") == "frame":
+                if pred(m):
+                    return m
+            else:
+                said = json.dumps(m)[:300]
     try:
         return await asyncio.wait_for(read(), timeout)
     except TimeoutError:
-        raise AssertionError(f"no frame where {pred} within {timeout:g} s") from None
+        raise AssertionError(f"no frame where {getattr(pred, '__name__', pred)} within {timeout:g} s; the last other message: {said}") from None
+
+
+def fresh(m: dict, since: float) -> bool:
+    """Whether frame `m` was made at or after `since` (time.perf_counter() in this process: the server is in it)."""
+    return m.get("w", -1.0) >= since
 
 
 def run(coro, timeout=150.0):

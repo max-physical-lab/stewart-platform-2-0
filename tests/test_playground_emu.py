@@ -3,12 +3,13 @@ on the emulated hub, from a GUI connection (`?role=gui` with the server's own Or
 refused as the host says, the hello says EMU, a release does what frame.power_can said it would, and claim.take is a person's (U2)."""
 
 import json
+import time
 from pathlib import Path
 
 from host.host import Hold
 from ident.calibrate import HOME
 
-from tests.realws import emu_server, next_msg, run, until
+from tests.realws import emu_server, frame_where, fresh, next_msg, run, until
 
 STEPS = json.loads((Path(__file__).parent / "fixtures" / "playground_msgs.json").read_text())["steps"]
 
@@ -58,7 +59,8 @@ def test_the_playgrounds_messages_on_the_emulated_hub():
                 msg = dict(step["msg"])
                 if "dz" in step:
                     msg["target"] = _target(step)
-                can = (await next_msg(ws, "frame"))["power_can"]["release"]
+                now = time.perf_counter()
+                can = (await frame_where(ws, lambda m, now=now: fresh(m, now)))["power_can"]["release"]  # the machine now, not a queued frame
                 await ws.send_str(json.dumps(msg))
                 await _then(ws, live, hub, hello["you"], step, can)
             await ws.close()
