@@ -1,7 +1,7 @@
 """Pin the motion acceptance's sequence and baselines from the legsd run files (felix ~/tmp/sp2/runs), into host/accept_motions.json.
 
 - The sequence: the 14 legsd `arrive` runs of 2026-11-29 (run-20261129-115949 … 120006, in time order). Each header's `to` is the bench's
-  crank angles θ (deg, six legs); the host's crank angles are q_i = th_q(i, θ_i) (host/crankplan.py: the inverse of the bench's
+  crank angles θ (deg, six legs); the host's crank angles are q_i = to_crank(θ) (host/crankplan.py: the inverse of the bench's
   q_th, 16 − θ on even legs, θ − 16 on odd); the pose is balance/kin.py CrankIK.forward(q) from pose 0 (chord=False: a function of q
   alone). Each pose is checked against CrankIK.solve (the round trip returns q).
 - The baselines, per run file, with the same functions host/accept.py uses on the hub:
@@ -109,7 +109,7 @@ def main(runs_dir: str, rig_path: str) -> None:
     doc = json.loads(accept.DATA.read_text())
     doc["baseline"] = baseline
     doc["sequence"] = {"poses": poses, "theta_deg": [r["to"] for r in seq], "provenance": [r["name"] for r in seq],
-                       "note": "the 14 legsd arrive runs in time order: pose = CrankIK.forward(th_q(i, θ_i)) from pose 0"}
+                       "note": "the 14 legsd arrive runs in time order: pose = CrankIK.forward(to_crank(θ)) from pose 0"}
     doc["motions"] = accept.motions(poses, baseline)
     accept.DATA.write_text(json.dumps(doc, indent=1) + "\n")
     print(json.dumps({k: {kk: vv for kk, vv in v.items() if kk not in ("provenance", "note")} for k, v in baseline.items()}, indent=1))

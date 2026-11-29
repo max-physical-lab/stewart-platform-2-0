@@ -256,7 +256,7 @@ def act_for(name: str, env: Env, st: dict) -> str:
 
 
 def keep_theta(q) -> str:
-    """The θ values (deg, comma-separated) that write every leg back as read: the crank map's q_th of each leg's angle at the snapshot."""
+    """The θ values (deg, comma-separated) that write every leg back as read: the crank map's to_target of each leg's angle at the snapshot."""
     return ",".join(f"{v:.6f}" for v in to_target("crank", [math.degrees(x) for x in q]))
 
 
@@ -275,7 +275,7 @@ def probe_checks(env: Env, name: str) -> list[Check]:
 
 def keep_command(env: Env, st: dict) -> str:
     """The empty keep-proportion rezero as a command (the same calrun.zero.apply the playground sends, keep_fraction true): every leg's
-    angle is written back as read (θ from the snapshot's q, through the crank map's q_th), so nothing moves and the rev goes up."""
+    angle is written back as read (θ from the snapshot's q, through the crank map's to_target), so nothing moves and the rev goes up."""
     snap = st.get("snap") or {}
     theta = keep_theta(snap.get("q") or [0.0] * 6)
     return (f'cd "$HOME/deploy/{SERVICE}" && uv run python -m host.client --hub {env.hub} cal zero --source manual --legs all '

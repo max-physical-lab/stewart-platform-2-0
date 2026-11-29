@@ -22,7 +22,7 @@ from vision.target import Target, nominal, placed
 
 
 def _theta(i: int, q_deg: float) -> float:
-    """The host's crank angle -> legsd's theta: the inverse of host.crankrig.crankmap.th_q."""
+    """The host's crank angle -> legsd's theta: the inverse of host.rigmap.to_crank."""
     return 16 - q_deg if i % 2 == 0 else 16 + q_deg
 
 

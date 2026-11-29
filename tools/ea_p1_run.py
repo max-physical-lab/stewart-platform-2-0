@@ -69,7 +69,7 @@ def start_hub(rig: str, state: Path) -> tuple[subprocess.Popen, str]:
 
 def move_for(rig: str):
     """The first action (04 P1.10 step 11, and step 12's): platform: Z +2 mm at speed 0.2; crank-level: leg `all` to its angle + 1 at
-    peak 3 deg/s (the crankrig `move` verb; its fields are checked against the verb table after P1)."""
+    peak 3 deg/s (the crank rig's `move` verb; its fields are checked against the verb table after P1)."""
     def platform(client) -> None:
         client.move([0.0, 0.0, 2.0, 0.0, 0.0, 0.0], speed=0.2)
 

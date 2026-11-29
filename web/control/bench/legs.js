@@ -1,6 +1,6 @@
 // The legs bench's logic (the crank-level rig's page, docs/unify-plan/12 §3.6): the six-leg table, the messages of its verbs, the run's
 // progress. Pure: no DOM, no socket. The window that shows it is the layout's (U7, not yet chosen); the messages are the host's verbs
-// (host/crankrig/verbs.py, host/calverbs.py), bounded here as the host bounds them so a refusal is never the first thing a page learns.
+// (host/crankverbs.py, host/calverbs.py), bounded here as the host bounds them so a refusal is never the first thing a page learns.
 
 export const LEGS = [0, 1, 2, 3, 4, 5];
 export const TRIM_STEPS = [-1, -0.1, 0.1, 1]; // deg: the trim buttons (a ± step each)

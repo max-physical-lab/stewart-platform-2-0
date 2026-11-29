@@ -49,7 +49,7 @@ export function legsPanel(desk, send) {
 
   return {
     card,
-    /** the frame's legs block: { state, theta, note, run, … } (host/crankrig/engine.py snapshot) */
+    /** the frame's legs block: { state, theta, note, run, … } (host/crankmode.py snapshot) */
     frame(legs) {
       card.root.hidden = legs === undefined;
       if (legs === undefined) return;

@@ -22,14 +22,14 @@ MIN_IDS = 12
 @dataclass
 class Still:
     t: tuple[float, float]
-    q: np.ndarray  # (6,) rad: the host's crank angle (host/crankmap.th_q of legsd's theta)
+    q: np.ndarray  # (6,) rad: the host's crank angle (host/rigmap.to_crank of legsd's theta)
     ids: np.ndarray
     px: np.ndarray  # (k, 2) raw OpenCV pixels, the median over the still
     frames: int
 
 
 def rows_q(rows: list[dict]) -> list[dict]:
-    """Each row's crank angle q (rad): a row carrying legsd's theta (deg) is converted with th_q; one carrying q (the hub) keeps it;
+    """Each row's crank angle q (rad): a row carrying legsd's theta (deg) is converted with to_crank; one carrying q (the hub) keeps it;
     a row with neither is not a still (stills() skips it)."""
     out = []
     for r in rows:
