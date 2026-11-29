@@ -91,7 +91,7 @@ def test_a_run_that_never_steps_has_no_step():
 def test_the_lag_is_the_tapestat_delay_on_the_legs_that_travel():
     pytest.importorskip("host.tapestat", reason="the train's host/tapestat.py (the lag's one computation)")
     t = np.arange(0.0, 1.0, 0.005)
-    cmd = np.stack([np.interp(t, [0, 1], [0, 60 * (i + 1) / 6]) for i in range(6)], 1)  # every leg travels, at different rates
+    cmd = np.stack([np.interp(t, [0, 0.5], [0, 60 * (i + 1) / 6]) for i in range(6)], 1)  # every leg travels, at different rates; in 0.5 s each is fast enough for the per-leg rule (X47)
     read = np.stack([np.interp(t - 0.02, t, cmd[:, i]) for i in range(6)], 1)  # the readback follows 20 ms behind
     lag, legs = accept.lag_ms(t, cmd, read)
     assert lag == pytest.approx(20.0, abs=0.5) and legs == [0, 1, 2, 3, 4, 5]

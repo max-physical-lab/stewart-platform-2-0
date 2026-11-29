@@ -18,33 +18,45 @@ import numpy as np
 from host import paths, tape
 from host.tape import DT, Recording
 
-MIN_PEAK = 10.0  # deg/s
+MIN_PEAK = 10.0  # deg/s: the run's own peak; a run slower than this has no identifiable delay at all
 MAX_DELAY = 0.060  # s
+FINE_STEP = 0.0001  # s: the delay search's fine grid (its 0.1 ms resolution, below)
+COUNT_DEG = 360 / 2**18  # deg: one encoder count (18 bits per turn; the roll+ run's readback steps are multiples of it: 0.001373)
+MIN_PEAK_LEG = COUNT_DEG / FINE_STEP  # deg/s (13.7): MIN_PEAK per leg. A leg that moves less than one count per fine step cannot show its
+# delay above the readback's quantisation; its fit is the quantised readback's bias, not an estimate (the roll+ run: legs 2-5 at 1.6-5.1 deg/s
+# gave 26-53 ms, legs 0-1 at 61 deg/s gave 12 ms). Derived, not tuned: the run's MIN_PEAK stays as the whole run's gate.
 DEG = 180 / np.pi  # radians -> degrees (a shadow window is in radians)
 
 
-def stat(t, cmd, read, *, min_peak: float = MIN_PEAK) -> dict:
-    """t (s, N), cmd and read (deg, N x 6) -> {"slow", "n", "peak", "delay_ms", "delay_leg_ms", "rms", "rms_leg", "max", "bias"}
-    (a slow run has only slow, n and, when it has enough ticks, peak)."""
+def stat(t, cmd, read, *, min_peak: float = MIN_PEAK, min_leg: float = MIN_PEAK_LEG) -> dict:
+    """t (s, N), cmd and read (deg, N x 6) -> {"slow", "n", "peak", "delay_ms", "delay_leg_ms", "delay_legs", "rms", "rms_leg", "max",
+    "bias"}. The delay is the mean over the legs that move fast enough (`delay_legs`, peak >= min_leg); the other legs' delay_leg_ms is None.
+    No such leg: {"slow": True, "delay_ms": None, "delay_reason"}. The error statistics use the one D for all six legs."""
     t, cmd, rd = np.asarray(t, float), np.asarray(cmd, float), np.asarray(read, float)
     if len(t) < 20:
         return {"slow": True, "n": int(len(t))}
     peak = float(np.abs(np.gradient(cmd, t, axis=0)).max())
     if peak < min_peak:
         return {"slow": True, "n": int(len(t)), "peak": peak}
+    leg_peak = np.abs(np.gradient(cmd, t, axis=0)).max(0)
+    legs = [i for i in range(6) if leg_peak[i] >= min_leg]
+    if not legs:
+        return {"slow": True, "n": int(len(t)), "peak": peak, "delay_ms": None, "delay_legs": [], "delay_reason":
+                f"no leg moves at least {min_leg:.1f} deg/s (one encoder count per {FINE_STEP * 1e3:.1f} ms)"}
 
     def mse(i, tau):
         return float(np.mean((rd[:, i] - np.interp(t - tau, t, cmd[:, i])) ** 2))
 
-    best = []
-    for i in range(6):
+    best = {}
+    for i in legs:
         coarse = np.arange(0.0, MAX_DELAY + 1e-9, 0.001)
         c = coarse[int(np.argmin([mse(i, x) for x in coarse]))]
-        fine = np.arange(max(0.0, c - 0.001), min(MAX_DELAY, c + 0.001) + 1e-9, 0.0001)
-        best.append(float(fine[int(np.argmin([mse(i, x) for x in fine]))]))
-    D = float(np.mean(best))
+        fine = np.arange(max(0.0, c - 0.001), min(MAX_DELAY, c + 0.001) + 1e-9, FINE_STEP)
+        best[i] = float(fine[int(np.argmin([mse(i, x) for x in fine]))])
+    D = float(np.mean([best[i] for i in legs]))
     e = np.stack([rd[:, i] - np.interp(t - D, t, cmd[:, i]) for i in range(6)], 1)
-    return {"slow": False, "n": int(len(t)), "peak": peak, "delay_ms": 1e3 * D, "delay_leg_ms": [1e3 * x for x in best],
+    return {"slow": False, "n": int(len(t)), "peak": peak, "delay_ms": 1e3 * D, "delay_legs": legs,
+            "delay_leg_ms": [1e3 * best[i] if i in best else None for i in range(6)],
             "rms": float(np.sqrt((e ** 2).mean())), "rms_leg": np.sqrt((e ** 2).mean(0)).tolist(),
             "max": float(np.abs(e).max()), "bias": float(e.mean())}
 
@@ -105,7 +117,7 @@ def _vals(st: dict) -> list[float | None] | None:
     """[peak, delay ms, spread of the per-leg delays, rms, max, bias]; None: a run too slow for a delay."""
     if st.get("slow"):
         return None
-    d = st.get("delay_leg_ms")  # a shadow window keeps no per-leg delays
+    d = [x for x in (st.get("delay_leg_ms") or []) if x is not None]  # a shadow window keeps no per-leg delays; a leg left out has none
     return [st["peak"], st["delay_ms"], (max(d) - min(d)) if d else None, st["rms"], st["max"], st["bias"]]
 
 

@@ -47,7 +47,7 @@ def test_runstat_means_the_legs_and_reports_each():
 
 def test_runstat_output_keys_and_slow_runs():
     t, cmd, read = signals([8.0] * 6)
-    assert set(tapestat.stat(t, cmd, read)) == {"slow", "n", "peak", "delay_ms", "delay_leg_ms", "rms", "rms_leg", "max", "bias"}
+    assert set(tapestat.stat(t, cmd, read)) == {"slow", "n", "peak", "delay_ms", "delay_leg_ms", "delay_legs", "rms", "rms_leg", "max", "bias"}
     assert tapestat.stat(t[:10], cmd[:10], read[:10]) == {"slow": True, "n": 10}
     r = tapestat.stat(t, 16 + 0.001 * (cmd - 16), read)  # peak below 10 deg/s: no identifiable delay
     assert r["slow"] and set(r) == {"slow", "n", "peak"}
@@ -57,7 +57,7 @@ def test_runstat_of_the_recorded_real_run_is_its_own_stat_line():
     rec = tape.read(REAL)
     assert rec.stat is not None and len(rec.ticks) == 2031
     now = tapestat.stat_of(rec)
-    assert set(now) == set(rec.stat)
+    assert set(now) - {"delay_legs"} == set(rec.stat) and now["delay_legs"] == [0, 1, 2, 3, 4, 5]  # (the engine's line predates delay_legs; every leg of this run is fast)
     assert abs(now["delay_ms"] - rec.stat["delay_ms"]) < 0.05 and 12.0 < now["delay_ms"] < 13.5  # (the fixture's ticks are rounded)
     assert abs(now["rms"] - rec.stat["rms"]) < 1e-4 and abs(now["max"] - rec.stat["max"]) < 1e-3
 
