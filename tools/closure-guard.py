@@ -1,4 +1,4 @@
-"""uv run python tools/closure-guard.py [--base REF] [--stamp-day]: fail if the diff touches a file of the stamped closure
+"""uv run python tools/closure-guard.py [--base REF] [--stamp-day] [--count]: --count prints the closure size and exits 0 (no check); fail if the diff touches a file of the stamped closure
 union (rl/fit.py, host/delivery.py, space/limits.py, twin/build.py and every module they import: ~155 files).
 An edit, a move or a delete there voids law.json, delivery.json and joint_limits.json and Plant refuses a stale build:
 it is for a stamp day (--stamp-day: npm run assets re-run, the law re-stamped), never a side effect of another change.
@@ -65,6 +65,9 @@ def run(repo: Path, roots: tuple[str, ...], base_ref: str, stamp_day: bool) -> i
 
 
 def main(argv: list[str]) -> int:
+    if "--count" in argv:  # the closure union's size (tests/test_closure_guard.py asserts it against closure())
+        print(len(closure(ROOT, ROOTS)))
+        return 0
     base = argv[argv.index("--base") + 1] if "--base" in argv else "origin/main"
     return run(ROOT, ROOTS, base, "--stamp-day" in argv)
 

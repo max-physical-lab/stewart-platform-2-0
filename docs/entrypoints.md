@@ -35,7 +35,7 @@
 
 ## 重複與撞名（逐個讀過 docstring 的結論）
 
-- **真的重複**：enable／release／stop／move 的操作面有五套（`web/control/`、`web/zmove/`、`host/legs/page.py`＋`ops.py`、`bench/motor.html`、`host.client power`），各帶一套安全規則；錄製格式兩種（`hwc.run/1` 與 legs 的 `run-<stamp>.jsonl`）。要收斂時以「一台機器一個擁有者、頁面是客戶端」為準，不是合併檔案。
+- **真的重複**：enable／release／stop／move 的操作面有五套（`web/control/`、`web/zmove/`、legs 頁與 `ops.py`（已於 P1.8 刪除）、`bench/motor.html`、`host.client power`），各帶一套安全規則；錄製格式兩種（`hwc.run/1` 與 legs 的 `run-<stamp>.jsonl`）。要收斂時以「一台機器一個擁有者、頁面是客戶端」為準，不是合併檔案。
 - **只是撞名，用途不同，不要合併**：`safety`（`host/` 是動作空間認證、`host/legs/` 是台架的腿角限制與請求檢查）、`limits`（`host/` 是 Balance 推到多狠、`bench/` 是匯流排／驅動器實測極限）、`frf`（`host/` 是擾動 chirp→偏差、`host/legs/` 是指令→讀回）、`record`（`host/` 錄回放檔、`host/legs/` 是 run 檔、`bench/lab_record.py` 是實驗日誌、`ident/` 是模擬 Dossier）。
 - **量不同東西的「延遲／誤差」**：`host/legs/runstat.py`（指令→讀回，每次 run 結束都算）、`mech/servo_score.py`（SERVO42D 模型評分）、`bench/metrics*.py`（擷取檔解碼）、`host/streamlat.py`（即時 Stream 響應）、`ident/latency.py`（相機曝光→主機）。
 
@@ -50,3 +50,26 @@
 ## felix 的 `~/tmp/sp2/`（台架暫存區，不在 repo）
 
 2026-11-28 整理：根目錄只留活的（`legsd.py`、`runstat.py`、`xtraj.py`、`bin/lg`、`ctl/`、`runs/`、`calibration.current.json`、兩個 `*-wt`（board-wt、z-wt；bench-wt 已於 2026-11-28 移除）、`camd.*`、`stamp.*`）；舊實驗資料在 `data/`、一次性腳本在 `scripts/`、log 在 `logs/`、校正快照在 `calibrations/`、舊 daemon 在 `legsd-old/`；`manifest.json` 記每個搬動（只改名，沒刪任何東西）。legsd 現在就是 `host/legs/`（`lg start` 用 `z-wt`；更新＝`git -C ~/tmp/sp2/z-wt fetch && merge --ff-only origin/bench-108`、`lg quit`、再 `sh -c 'nohup $HOME/tmp/sp2/bin/lg start >/dev/null 2>&1 </dev/null &'`，這樣 NI 0）。
+
+## 進入點登錄（service／lab）
+
+完整登錄（含 library、tool、study、build、client、analysis）在 `deploy/entrypoints.json`；`tests/test_entrypoints.py` 檢查它與程式碼一致。`owner_check`：碰硬體的 lab／service 必須先確認對應擁有者（serial／camera）。
+
+| 路徑 | 角色 | owner_check |
+|---|---|---|
+| `host/server.py` | service | serial |
+| `vision/camd.py` | service | camera |
+| `bench/campaign.py` | lab | serial |
+| `bench/fwlog.py` | lab | serial |
+| `bench/gaps.py` | lab | serial |
+| `bench/hang_hunt.py` | lab | serial |
+| `bench/jog.py` | lab | serial |
+| `bench/limits.py` | lab | serial |
+| `bench/load.py` | lab | serial |
+| `bench/multi_tune.py` | lab | serial |
+| `bench/protection.py` | lab | serial |
+| `bench/recover.py` | lab | serial |
+| `bench/suite.py` | lab | serial |
+| `bench/tune.py` | lab | serial |
+| `vision/latency.py` | lab | serial+camera |
+| `vision/snap.py` | lab | camera |
