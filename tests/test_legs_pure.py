@@ -253,3 +253,41 @@ def test_loop_window_is_the_run_since_mark_and_life_is_kept():
     assert w["overruns"] == 0 and w["loops"] == 2 and w["loop_ms_max"] == pytest.approx(5.0)
     life = st.summary()
     assert life["overruns"] == 1 and life["loops"] == 3 and life["loop_ms_max"] == pytest.approx(20.0)
+
+
+# X68: the per-sample acceleration bound (A_LIM = A_MAX, the motor's 86,650 deg/s²; the transmission's is unmeasured)
+def _step_train(n=10, step=5.0, dt=0.0084, th0=16.0):
+    """±5° steps, one per 8.4 ms sample, reversing each time: the corner of the X68 step test (595 deg/s, reversed each sample)."""
+    return {"mode": "traj", "traj": [[th0 + step * (k % 2)] * 6 for k in range(n)], "dt": dt, "peak": 600}
+
+
+def test_a_five_degree_step_train_is_refused_with_the_largest_acceleration_and_where():
+    from host.legs.safety import A_LIM, traj_accel
+
+    st = _step_train()
+    acc, k, leg = traj_accel(np.array(st["traj"]), st["dt"])
+    assert acc == pytest.approx(2 * (5.0 / 0.0084) / 0.0084, rel=1e-6) and acc > A_LIM
+    with pytest.raises(Refused, match=r"traj acceleration 141,\d{3} deg/s² at sample 1 .*refused, not smoothed"):
+        parse_start(st, TH0)
+
+
+def test_an_isolated_five_degree_step_from_rest_is_under_the_motor_bound_and_says_so():
+    """One 5° step from rest (then held) is 595 deg/s in one 8.4 ms sample: 70,833 deg/s², under A_MAX. The bound does not refuse it; it is
+    the reversal (the corner) that exceeds it. Recorded as a finding, not hidden by the test."""
+    from host.legs.safety import A_LIM, traj_accel
+
+    one = [[16.0] * 6] + [[21.0] * 6] * 9
+    acc, _, _ = traj_accel(np.array(one), 0.0084)
+    assert acc == pytest.approx(5.0 / 0.0084 / 0.0084, rel=1e-6) and acc < A_LIM
+    assert parse_start({"mode": "traj", "traj": one, "dt": 0.0084, "peak": 600}, TH0).mode == "traj"
+
+
+def test_a_cosine_past_the_bound_is_refused_and_the_w_runs_pass():
+    from host.legs.safety import A_LIM, cosine_accel
+
+    with pytest.raises(Refused, match="acceleration .* refused, not smoothed"):
+        parse_start({"mode": "arrive", "to": 17.0, "peak": 600}, TH0)  # 1° at 600 deg/s: 2·600²/1 = 720,000 deg/s²
+    # the recorded W-A / W-C cosines (their own amplitudes and peaks) are all under the bound: 250 deg/s over 10° is 12,500 deg/s²
+    for amp, peak in ((87.4, 9.5), (10.0, 250.0), (62.0, 60.0), (3.6, 60.0), (34.8, 150.0)):
+        assert cosine_accel(peak, amp) < A_LIM
+        parse_start({"mode": "roundtrip", "to": 16.0 + amp, "peak": peak}, TH0)
