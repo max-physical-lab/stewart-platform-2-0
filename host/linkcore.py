@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING, Callable
 
 from . import wire
 from .calib import Calib
-from .linkio import Clock, EventLog, LinkClosed, LinkError, Transport
+from .linkio import WRITE_STALL_S, Clock, EventLog, LinkClosed, LinkError, Transport
 from .linkwatch import LinkWatch
 
 if TYPE_CHECKING:
@@ -76,7 +76,7 @@ class LinkCore:
         self.bad_done = 0  # unparseable frames on earlier connections
         self.health_rx: deque = deque(maxlen=HEALTH_KEEP)  # (host s, HealthMsg) of the G474's diagnostic frames: 10 Hz, ~7 min kept
         self.stats = {"sent": 0, "dropped": 0, "status": 0, "missed": 0, "bad": 0, "bad_q": 0, "losses": 0, "reconnects": 0,
-                      "max_gap": 0.0}
+                      "max_gap": 0.0, "write_stall_n": 0, "write_stall_max_ms": 0.0}  # write stalls past WRITE_STALL_S: counted, never a fault
         self.watch = LinkWatch(self.log, self.health, self.stats)  # what explains a fault afterwards (host/linkwatch.py)
 
     def holds(self, cfg: int) -> bool:
@@ -108,11 +108,17 @@ class LinkCore:
         if not self.wlock.acquire(timeout=LOCK_WAIT):
             raise LinkClosed("write lock busy")
         t0 = time.monotonic()
+        done = False
         try:
             tp.write(data)
+            done = True
         finally:
             slow = time.monotonic() - t0
             self.wlock.release()
+            if done and slow > WRITE_STALL_S:  # a stall the write budget rode out (X43): counted in the status and the log, not a fault
+                self.stats["write_stall_n"] += 1
+                self.stats["write_stall_max_ms"] = max(self.stats["write_stall_max_ms"], round(slow * 1e3, 2))
+                self.log.add("write_stall", ms=round(slow * 1e3, 2), msg=type(msg).__name__)
             if slow > SLOW_WRITE:  # (a record of the time only: what stalled a write is for the reader of the log to place)
                 self.log.add("slow_write", ms=round(slow * 1e3, 2), msg=type(msg).__name__)
             if self.log.raw is not None:  # (also a write that failed: what was tried is data; `down` never raises)

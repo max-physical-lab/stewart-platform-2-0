@@ -23,7 +23,7 @@ from pathlib import Path
 from . import calib as calibration
 from . import calsign
 from .calib import Calib, CalibrationError
-from .linkio import WRITE_TIMEOUT, Clock, EventLog, SerialTransport
+from .linkio import REAL_WRITE_TIMEOUT, Clock, EventLog, SerialTransport
 from .realmachine import RealMachine
 
 EMU_WRITE_TIMEOUT = 0.25  # s: a write to the emulator's pty may wait this long (link trouble beyond)
@@ -159,7 +159,7 @@ def open_machine(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | 
     kw = {} if link_timeout is None else {"link_timeout": link_timeout}
     # a real CDC port takes a write at once (WRITE_TIMEOUT: a stuck one is link trouble); the emulator's pty is read by a Python process
     # that steps a plant, on a loaded computer, at a fraction of real time: its pty buffer is small and drains slowly, so it gets a long one
-    wt = WRITE_TIMEOUT if spec.kind == "real" else EMU_WRITE_TIMEOUT
+    wt = REAL_WRITE_TIMEOUT if spec.kind == "real" else EMU_WRITE_TIMEOUT  # the real port's budget, derived in host/linkio.py (X43)
     machine = RealMachine(lambda: SerialTransport(device, write_timeout=wt), calib, clock, log, **kw)  # pyright: ignore[reportArgumentType]
     machine.adoptable = adoptable
     try:
