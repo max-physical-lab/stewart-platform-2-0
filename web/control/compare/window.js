@@ -6,12 +6,11 @@
 import { timeChart } from '../chart/timechart.js';
 import { legBars, legLag } from '../panels/legbars.js';
 import { num } from '../readout.js';
-import { el } from '../ui.js';
+import { el, put } from '../ui.js';
 
 const DEG = 180 / Math.PI;
 const LEG_SCALE = 0.5; // deg: a leg's residual bar's full width
 const TONE = { tracking: 'ok', drift: 'alarm', uncal: 'hot', warming: 'hot', paused: 'hot', lost: 'muted', off: 'muted' };
-const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 const deg = (x) => (x == null ? null : x * DEG);
 
 // the block's words: the chip's text and tone (pure)

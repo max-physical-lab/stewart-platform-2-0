@@ -13,11 +13,10 @@
 import { timeChart } from '../chart/timechart.js';
 import { num } from '../readout.js';
 import { legBars } from './legbars.js';
-import { el } from '../ui.js';
+import { el, put } from '../ui.js';
 
 const LEGS = [0, 1, 2, 3, 4, 5];
 const LAG_SCALE = 5; // deg: a crank lag bar's full width (clipped past it; the number says)
-const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 const key = (color, text) => el('span', { class: 'key', style: `color: var(${color})` }, el('i'), text);
 const chartBox = (height) => { const c = el('canvas'); return { canvas: c, box: el('div', { class: 'chart', 'data-min': 'm', style: `height:${height}px` }, c) }; };
 

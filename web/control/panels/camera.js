@@ -5,10 +5,9 @@
 // the ball is seen. The FOV is remembered in this browser (a convenience).
 import { eyeView } from '../eyeview.js';
 import { num } from '../readout.js';
-import { el } from '../ui.js';
+import { el, put } from '../ui.js';
 
 const KEY = 'stewart.camera.fov';
-const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
 export function cameraPanel(desk, app) {
   let saved = null;

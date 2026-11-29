@@ -14,7 +14,7 @@
 // Small: the presets and the buttons; medium: the pad and the throw's
 // sliders; large: spin and the numbers.
 import { words } from '../hostwords.js';
-import { button, el, note, select, tag } from '../ui.js';
+import { button, el, note, put, select, tag } from '../ui.js';
 import { BY, ENVELOPES, PRESETS, RANGE, command, fromLog, randomShot, toLog } from './throwspec.js';
 
 // Keep (x, y) within R: the axis being moved gives way.
@@ -32,7 +32,6 @@ const svg = (tag, attrs = {}) => {
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
   return e;
 };
-const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 const fmt = (mm) => (mm >= 1000 ? `${(mm / 1000).toFixed(mm >= 10000 ? 1 : 2)} m` : `${Math.round(mm)} mm`);
 const PREVIEW_MS = 120; // a preview asked at most this often while a slider moves (the host solves it: ~10–300 ms)
 

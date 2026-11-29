@@ -3,12 +3,11 @@
 // clock; a real machine's link) — the tab's title, and a 3 px edge along the top of the page: a person never mistakes the
 // real machine's playground for the sim's. The real machine has a LINK row too: the device and the link's counters
 // (frame.machine: host/realframe.py machine; frame.host.link: the link's stats).
-import { el } from './ui.js';
+import { el, put } from './ui.js';
 
 const TONE = { real: 'alarm', emu: 'hot', sim: 'cool' };
 const LINK = { connected: 'connected', link_down: 'link down', no_device: 'no device' };
 const LTONE = { connected: 'fine', link_down: 'alarm', no_device: 'hot' };
-const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
 // hello, frame -> {text, tone}: pure
 export function pill(hello, frame) {

@@ -137,3 +137,25 @@ export function note(lines = 0) {
     if (lines) p.title = text;
   } };
 }
+
+// A node's text, written only when it changes (every panel's repaint: no DOM churn while nothing moves).
+export const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+
+// Two presses within ARM_MS: the first arms (the page says so), a second of the same `what` within it sends (power.js Release, lease.js
+// Take control, the calibration's restore). clock(): ms.
+export const ARM_MS = 3000;
+export function arming(clock = () => performance.now()) {
+  let at = -Infinity, what = null;
+  return {
+    /** true: this press completes the two (and disarms); false: it arms `what` */
+    press(w) {
+      if (what === w && clock() - at < ARM_MS) { at = -Infinity; what = null; return true; }
+      at = clock(); what = w;
+      return false;
+    },
+    /** armed for `w` and still within ARM_MS */
+    live: (w) => what === w && clock() - at < ARM_MS,
+    /** nothing armed (a press that sent something else) */
+    disarm() { at = -Infinity; what = null; },
+  };
+}

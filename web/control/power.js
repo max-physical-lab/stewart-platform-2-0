@@ -6,9 +6,10 @@
 // hello.powerForceable, host/powerrules.py RELEASE_GUARD: the platform may be tilted or its pose unknown) "Force…" offers a
 // forced release: a person's only (U3), behind "my hand is on the plate" and two presses again. While the machine is not on, no mode drives it: the mode pills wait.
 import { words } from './hostwords.js';
-import { button, checkbox, el, note, tag } from './ui.js';
+import { ARM_MS, arming, button, checkbox, el, note, tag } from './ui.js';
+import { has } from './status.js';
 
-export const ARM_MS = 3000;
+export { ARM_MS };
 
 // power {state, drives, fault} -> {text, tone, say}: pure (status.js uses it too).
 export function powerView(p) {
@@ -62,15 +63,15 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     'The host has no record of where the cranks last were. Look at the machine: if every leg is where the page draws it, confirm.'), landBtn);
   const w = desk.add({ id: 'power', kind: 'card', title: 'Power', sizes: ['s', 'm'], widths: { s: 220, m: 268 }, pinned: true, // the page's one E-stop: never off the desk
     head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, clear, release, stop), forceLink, forceRow, reboot, landRow, status.root] });
-  let last = '', why = null, held = null, p0 = null, can = null, armed = { at: -Infinity, what: null }, wordsOf = {}, legs = false;
+  let last = '', why = null, held = null, p0 = null, can = null, wordsOf = {}, legs = false;
   let forceable = new Set(); // the release codes a person may force (hello.powerForceable: the host's release guard)
+  const arm = arming(clock);
   const twice = (what, go) => { // the first press arms, a second within ARM_MS sends
-    if (armed.what === what && clock() - armed.at < ARM_MS) { armed = { at: -Infinity, what: null }; go(); paint(); return; }
-    armed = { at: clock(), what };
+    if (arm.press(what)) { go(); paint(); return; }
     paint();
     later(paint, ARM_MS);
   };
-  const live = (what) => armed.what === what && clock() - armed.at < ARM_MS;
+  const live = (what) => arm.live(what);
   const no = (action) => (can ? can[action] : 'no_report'); // null: may
   const sayNo = (code) => (code == null ? null : wordsOf[code] ?? (code === 'no_report' ? 'no frame from the host yet' : code));
 
@@ -111,7 +112,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
       if (why) status.set(why, 'warn');
       paint();
     },
-    hello(m) { wordsOf = m.powerWords ?? {}; forceable = new Set(m.powerForceable ?? []); legs = (m.verbs ?? []).some((v) => v.type === 'power' && v.action === 'reboot'); paint(); },
+    hello(m) { wordsOf = m.powerWords ?? {}; forceable = new Set(m.powerForceable ?? []); legs = !!has(m, 'power', 'reboot'); paint(); },
     // host.power {state, drives, fault} | undefined (a host without power); can: frame.power_can
     frame(p, can_) {
       can = can_ ?? null;
