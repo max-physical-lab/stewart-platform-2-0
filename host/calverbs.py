@@ -218,18 +218,26 @@ def restore(live, msg: dict) -> dict:
     return {"rev": doc.get("rev")}
 
 
+def read(msg: dict) -> object:
+    """The cal.* reads (free, any page, the real machine, the emulator and the simulation: the same file). A refusal is raised."""
+    action = msg.get("action")
+    if action == "status":
+        return status()
+    if action == "history":
+        return history(int(msg.get("limit", 50)))
+    if action == "diff":
+        return diff(int(msg["a"]), int(msg["b"]))
+    raise ValueError(f"cal: no action {action!r}")
+
+
 def run(live, page, msg: dict) -> None:
     """realcmd's `cal` and `calrun` branch: one verb, its answer to the page (`type` as the verb's, `ok`, `data`); a refusal is raised."""
     kind, action, data = msg["type"], msg.get("action"), None
     if kind == "cal":
-        if action == "status":
-            data = status()
-        elif action == "history":
-            data = history(int(msg.get("limit", 50)))
-        elif action == "diff":
-            data = diff(int(msg["a"]), int(msg["b"]))
-        else:
-            raise ValueError(f"cal: no action {action!r}")
+        data = read(msg)
+    elif action == "lens.record":
+        from host import caljobs  # noqa: PLC0415 (camd's calibration requests: the lens record)
+        data = caljobs.lens_record(msg)
     elif action == "signoff":
         data = signoff(page, msg)
     elif action == "restore":
