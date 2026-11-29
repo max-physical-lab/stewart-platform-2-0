@@ -12,7 +12,7 @@ import pytest
 
 from host import tape, tapestat
 from host.legs import gap
-from host.crankrig.run import EASE, Run
+from host.crankrig.run import Run
 from host.crankrig.crankmap import HOLD_ERR, RAMP_ERR, RUN_PEAK, Refused, err_limit, parse_start, q_th, size_run, th_q
 
 REAL = str(Path(__file__).parent / "fixtures" / "legs_realrun.jsonl.gz")  # run-20261128-002810 of the real bench (ticks rounded to 1e-4 deg)
@@ -167,7 +167,7 @@ def test_run_eases_in_pauses_and_resumes(tmp_path):
         run.step(t)
     assert run.rate == pytest.approx(1.0) and run.prog == pytest.approx(1.0, abs=0.01)  # 1 s of path in 1 s of wall
     run.want = False
-    for _ in range(int(EASE / 0.005) + 5):
+    for _ in range(int(run.ease / 0.005) + 5):
         t += 0.005
         th, task = run.step(t)
     assert run.phase == "paused" and "paused" in task

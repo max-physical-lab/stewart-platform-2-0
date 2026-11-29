@@ -1,6 +1,6 @@
 """One run: the path it follows, how far along it is, and its file.
 
-A run moves along a path theta(prog) (prog = seconds of path, 0..dur) at full rate from its first tick; a pause or a resume takes EASE s to
+A run moves along a path theta(prog) (prog = seconds of path, 0..dur) at full rate from its first tick; a pause or a resume takes ease s to
 slow to rest / get back to speed, so the command is never a step (the time-warp is the same for every machine; the recorded `theta_cmd` over
 `prog` is the path itself, which is what a replay feeds another machine). Shapes:
   arrive     theta_i(u) = th0_i + (to - th0_i) (1 - cos pi u)/2, u = prog / dur: there, at rest at both ends
@@ -19,7 +19,30 @@ from host.tapeout import LEGS_CHANNELS
 
 from .crankmap import ACTIVE, LIVE, Start
 
-EASE = 0.8  # s
+def ease_time(peak_dps: float, amax_dps2: float) -> float:
+    """s, the time a pause or a resume takes to slow to rest / get back to speed (the progress rate's ramp, 1/ease per s). A path whose crank
+    speed is `peak_dps` changes its crank speed at peak/ease: that must stay within the drive's acceleration ceiling `amax_dps2` (the
+    servo's amax at the crank), so ease = peak / amax. (It was 0.8 s, a constant: 460× softer than the drive; the start had no ease
+    since ceb821a3.) A ceiling-speed ease is about one host tick: the drive's own limit, not a margin."""
+    return max(float(peak_dps) / float(amax_dps2), 1e-4)
+
+
+def peak_speed(start, th0: np.ndarray, dur: float) -> float:
+    """deg/s: the largest crank speed of the run's own path (the cosine shapes' peaks: pi/2 (arrive) and pi (roundtrip) × amplitude / dur;
+    a sampled trajectory's largest step / dt)."""
+    if start.traj is not None:
+        return float(np.max(np.abs(np.diff(np.asarray(start.traj, float), axis=0)))) / float(start.dt)
+    amp = float(np.max(np.abs(np.asarray(start.to, float) - th0)))
+    return (np.pi / 2 if start.mode == "arrive" else np.pi) * amp / dur
+
+
+def amax_crank() -> float:
+    """deg/s²: the drive's acceleration ceiling at the crank, servo.json's amax (motor rad/s²) over the gearbox ratio, in degrees."""
+    from balance.servo import load  # noqa: PLC0415 — the fitted servo (web/assets), read where a run begins
+    from host.calib import RATIO  # noqa: PLC0415 — rig.json gearbox.ratio (tests/test_calib.py checks it)
+
+    p, _ = load()
+    return float(np.degrees(p["amax"] / RATIO))
 SHAPE = {"arrive": "theta_i(u) = th0_i + (to - th0_i) (1 - cos pi u)/2, u = prog / dur: there, at rest at both ends",
          "traj": "theta_i(t) = the client's sampled trajectory (uniform dt, linear between samples), starting at rest from where the legs are",
          "roundtrip": "theta_i(u) = th0_i + (to - th0_i) (1 - cos 2 pi u)/2, u = prog / dur: there and back, at rest at both ends"}
@@ -31,6 +54,7 @@ class Run:
         self.phase, self.why = "arming", ""
         self.want, self.prog, self.rate, self.last = True, 0.0, 0.0, 0.0
         self.th0 = np.zeros(6)
+        self.ease: float | None = None  # s, set at the first 'on' tick (begin): from the path's own peak speed and the drive's amax
         self.file: str | None = None
         self.stat: dict | None = None
         self.buf: list[tuple[float, list, list]] = []  # (link t, theta_cmd, theta_read) of every commanded tick
@@ -50,13 +74,14 @@ class Run:
         return self._w is not None
 
     def begin(self, now: float, th0: np.ndarray, directory: str, *, machine: str, scale: float, hz: float, fw=None, cfg=None,
-              **header) -> None:
+              amax_dps2: float | None = None, **header) -> None:
         """The first 'on' tick: the starting pose is what the legs were holding; the file opens and its header (tape.header: the one
         builder of the provenance) says what was asked. `directory` is the tapes dir (the daemon's --runs; paths.tapes_dir() by default)."""
         st = self.start
         # at full rate from the first tick: every shape is at rest at its ends by construction (the cosines, the traj's start), so the
         # ease is for a pause or a resume only; easing in from 0 time-warped a short run (a 0.3 s roundtrip ran 0.69 s, peak 0.76 of asked)
         self.th0, self.prog, self.rate, self.last, self.phase, self.want = th0, 0.0, 1.0, now, "running", True
+        self.ease = ease_time(peak_speed(st, th0, self.dur), amax_crank() if amax_dps2 is None else amax_dps2)
         self._w = tape.RunWriter.create(directory, time.strftime("%Y%m%d-%H%M%S"))
         self.file = self._w.path
         extra = {} if st.traj is None or st.dt is None else {"cmd_sha1": st.cmd_sha1 or tape.command_hash(st.traj, st.dt)}
@@ -64,7 +89,7 @@ class Run:
             extra["replay_of"] = st.replay_of
         self._w.line("header", **tape.header("legs-run", channels=LEGS_CHANNELS, machine=machine, scale=scale, hz=hz, fw=fw, cfg=cfg,
                                              wall=time.time(), t=now, to=np.asarray(st.to).tolist(), gate=st.gate, dur=self.dur,
-                                             th0=th0.tolist(), mode=st.mode, shape=SHAPE[st.mode], ease_s=EASE, **header, **extra))
+                                             th0=th0.tolist(), mode=st.mode, shape=SHAPE[st.mode], ease_s=self.ease, **header, **extra))
 
     def step(self, now: float) -> tuple[np.ndarray, str]:
         """One tick while on: progress advances at `rate` (0 paused .. 1); returns (theta command, the engine's task text)."""
@@ -72,7 +97,8 @@ class Run:
         dt = max(0.0, now - self.last)
         self.last = now
         goal = 1.0 if self.want else 0.0
-        self.rate += max(-dt / EASE, min(dt / EASE, goal - self.rate))
+        assert self.ease is not None  # begin() set it
+        self.rate += max(-dt / self.ease, min(dt / self.ease, goal - self.rate))
         self.prog = min(self.dur, self.prog + self.rate * dt)
         if st.traj is not None:
             assert st.dt is not None
