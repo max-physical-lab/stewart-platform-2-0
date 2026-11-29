@@ -32,7 +32,7 @@ case "$lane" in
   charuco)    branch=origin/lane-e-charuco; label='Lane E (lane-e-charuco, X32)'; pre=''
               extra_files='tests/test_emu_marks_e2e.py tests/test_calrecord_marks_emu.py tests/test_homing_emu.py tests/test_legmap_pose.py tests/test_calmarks.py tests/test_emumarkcam.py tests/test_posehold.py'
               extra_ids='tests/test_ident_sim.py::test_balance_holds_calibrate_the_machine tests/test_ident_sim.py::test_the_default_plan_through_the_driver_leaves_the_crank_zero_error_under_half_the_catch_tolerance tests/test_ident_sim.py::test_the_plan_and_the_camera_poses_are_inside_the_certified_motion_space' ;;
-  lane-cloud) branch=origin/sd10-real-no-sim; label='lane-cloud-hwc (sd10-real-no-sim)'
+  lane-cloud) branch=origin/sd2-on-train; label='lane-cloud-hwc (sd2-on-train: SD10 + SD2)'
               pre='uv run python tools/stages.py exec delivery -- uv run python -m host.delivery; ' ;;
   *) echo "usage: sh tools/x2-rerun.sh {p0|lane-a|lane-d|lane-d-p38|lane-e|lane-m0|lane-c|lane-cloud|m0f-p51|charuco} [<sha-or-ref>]" >&2; exit 2 ;;
 esac
