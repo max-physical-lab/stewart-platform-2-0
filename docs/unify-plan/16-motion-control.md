@@ -53,3 +53,20 @@ P1.10 之後：M8 的 real 部分（W-M 時窗，Master 排）。
 
 - **M1 ✓（Lane A，12:3x，唯讀）**：`host.server` 路徑沒有任何 EASE 或其他整形（EASE 只在 legsd 的 `host/legs/run.py:24,78`）。`move`：`commands.py:41–52` → `motion.py:66–72` → `plan_path`／`plan_move`。real 的 `realmove.py:40–57` 以 `pose = plan(t)` 執行，不截斷。min-jerk 本身從速度 0 起步，這是 legsd ease 在設計上的對應物，不是缺陷。`budget` 的 w_max＝rpm_cap 2500 RPM／16＝937.5 deg/s（`balance/servo.py:118–121`），從不起作用；host 端唯一更低的曲柄速度限制是 stream 濾波 W＝127.6 deg/s（`streambudget.py:93`，只用在 stream 與中途煞車）。模型上 roll 7／15／23°（speed 1）：T＝0.050／0.095／0.140 s，峰值曲柄 208／229／235 deg/s，全部由轉矩綁住（腿 0／1，τ≈0.4）。峰值隨 delivery 抖動的 chatter 項變約 40%（spread 0 時 298／364／387 deg/s），所以 X2 stamp 之前的數字只是模型值。**結論**：legsd 的 200 deg/s 是 legsd 自己的設定，host 沒有對應的上限；M3 的 `vmax` 250 會成為這些移動實際起作用的限制（現在轉矩剛好讓峰值落在 210–390 deg/s）。emu 量測不另跑，由 M7／M8 的峰值曲柄速度欄涵蓋。
 - **M7 ✓（Lane E，main 17f1986d）**：`host/accept.py`＋`host/accept_motions.json`（26 個動作；序列是 Master 那 14 個 legsd arrive 的原樣，θ 經 `th_q` 與 `CrankIK.forward` 換成 pose，附 run 檔名）＋`tools/accept_pin.py`。判定＝max error＋lag：lag 用 `host/tapestat.stat`（legsd 與 real hub 同一個函式），只取行程 ≥ 5° 的腿（X47 修好前避開幾乎不動的腿的偏差；Lane D 的 `delay_legs` 上 main 後改用它）。基準：max error 2.707°／1.637°，lag 13.0／12.73 ms；第一個 0.5° 步的時間（193／131 ms，量的是軌跡的起步）只回報不判定。**lag 的容差（協調者定）**：基準＋2 個 host 取樣週期（量化誤差兩邊各一個；real hub STATUS 800 Hz → +2.5 ms，emu／sim 依其 frame 週期），runner 把用的週期印出來。`th_q` 暫時是本地副本，列車上 main 後改 import。
+- **M3 速度掃描（W-A，Lane E，2026-11-29，唯讀分析；不需 stamp）**：資料 `felix ~/tmp/sp2/runs/run-20261129-175754…175854`（24 個有效 run；175829 中止，175842 是 pitch− 200 的重跑，故 175829 與 175842 只取後者）。**窗內只有 150 與 200 deg/s；60 與 250 不在 W-A 裡，M3 的「250 是否綁住」在這批資料上無法判定。** 圖：`docs/unify-plan/fig_m3_wa_speed.png`（來源 `fig_m3_wa_speed.py`）。
+  - **定義**（回應 Master 的三點）：① 規劃峰值＝`π·A/dur`（roundtrip 的餘弦峰，取最大腿；與 `host/planpeak.py` 的 min-jerk 峰同一精神，legsd 不是 host 的 Go，故用解析式）；實現峰值＝Savitzky–Golay 一階導數（61 ms，二次），對 800 Hz 網格上的 readback，取運動腿中最大值的 p99，不用 `stat.peak`。指令本身另以 33 點 SG 檢查「是否達到規劃峰」（達到＝≥ 0.95 規劃）。② 誤差＝原始 `max|cmd−read|`（運動腿，travel > 5°）與各運動腿自己的延遲對齊後最大誤差（同 `legerr.py` 的搜尋，0–60 ms、0.5 ms 步）。③ EASE：指令本身沒到規劃峰的 run 標 ×，不進統計。
+  - **EASE 旗標**：175756（150，dur 0.171 s，指令峰 82.8＝0.56 規劃）與 175822（200，dur 0.128 s，指令峰 95.2＝0.48）指令本身就沒到規劃峰（短到容不下加速段）；其餘 22 個 run 的指令峰都在 0.98–1.00 規劃（33 點 SG；窄窗 9 點會把 jitter 誤當峰，175842/175852 出現 228–248 的假峰，已排除）。
+  - **結果**（達到峰的 11 + 11；median，範圍）：
+
+    | 速度 | 實現 p99 ÷ 規劃 | 實現 p99 (deg/s) | 延遲對齊最大誤差 | 原始最大誤差 |
+    |---|---|---|---|---|
+    | 150 | 1.051（1.000–1.148） | 157.6 | 0.93（0.77–1.43） | 2.57 |
+    | 200 | 1.013（0.985–1.089） | 202.7 | 1.15（0.81–1.70） | 3.27 |
+
+    - 各運動腿自己的延遲 10.5–19.5 ms，中位數約 13.5 ms（與 X47 的「延遲隨腿與 run 變」一致）。
+    - `stat.peak` 的尖峰（775.7 yaw+150、328.7 pitch−200、293 x+150、281.9 yaw−200、261.5 y+200）在實現峰裡全部不見（同 run 的實現 p99 分別 159、209、150、218、203 deg/s）。
+  - **M3 三問的答案**：
+    1. **實現速度跟著規劃走**：150 與 200 都在 ±5% 內（150 的中位數高 5%，與 servo 過衝相符；模型預測的 1.25–1.41× 峰在 legsd 的 roundtrip 上沒有出現）。兩檔之間沒有看得見的折點。
+    2. **誤差隨實現峰上升**：延遲對齊後，中位數由 150 的 0.93 到 200 的 1.15（+0.22°，+24%）。線性外推到 250 約 1.37°，這只是外推，不是 250 的證據。原始誤差 2.57 → 3.27（+0.70°），其中大部分是延遲（200 時 13.5 ms × 200 deg/s ≈ 2.7°）。
+    3. **250 是否綁住／餘量**：W-A 無法回答。需要 60、150、200、250 各跑（roundtrip，dur ≥ 0.5 s 以免 EASE，每檔 ≥ 3 次重複），在實機時窗跑（felix 目前忙於 stamp，本分析未排隊任何新 run）。
+  - **對 M7 驗收閘的含意**：`accept.verdict` 比的是原始 `max_err_deg` 與 legsd 基線 `max_err_deg`（roundtrip 2.707）。W-A 的 200 原始誤差中位數 3.27、最大 4.29，超過 2.707 的 run 數為大多數；但延遲對齊後最大只 1.70。所以 M7 的誤差閘目前是延遲主導，必須改用各運動腿自己的延遲對齊（X47）才有意義；legsd 的 `stat.max`（≤ 2.32）也是對齊後的量，不能直接與原始誤差比。
