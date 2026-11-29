@@ -392,3 +392,4 @@
 | 436 | ![](436-pose-control-console.jpg) | Pose control（11-30）：模式切換搬進卡內，四組 Hold｜Streaming｜Position（Move、Script）｜Auto；console 拿掉 E-STOP 與 MODE（Power 卡釘選，全頁唯一 E-stop）。 |
 | 437 | ![](437-calibrate-manual-vision.jpg) | Calibrate 兩模式 Manual｜Vision；SIM 沒有相機，Vision 灰掉（hello.verbs 無 cal.vision）。current mA 輸入框加了標籤。 |
 | 438 | ![](438-components-waits.jpg) | Components：Collision 移到 Calibration；等待中的視窗改成琥珀色虛線框＋「waits: …」徽章（取代斜體），等待中的項目佔整列：Collision 等 Streaming 或 Move、Ball 等 Balance。 |
+| 439 | ![](439-console-compact-desktop.jpg) | console 由 7 列收成 5 列：End loads 併進 TOOL 列尾、狀態併進 foot（user 11-30：「空間利用率差、層次感死亡」）；Pose control 的錯誤訊息（bad tone）不再截斷，整段顯示。1600×1000。 |
