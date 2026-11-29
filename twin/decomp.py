@@ -27,7 +27,8 @@ MAX_PIECES = 32  # the most convex pieces a part is cut into: crank_yoke clamp_b
 # 32 → 1.87×, unbounded (86) → 1.51×; each piece is a MuJoCo geom, so the count is the simulator's cost too
 SEED = 0  # CoACD's random search: pinned, so the same mesh gives the same pieces (coacd==1.0.14, pyproject.toml)
 PARAMS = {"threshold": THRESHOLD, "seed": SEED}
-CACHE = Path(os.environ.get("SP2_DECOMP_CACHE", Path(__file__).resolve().parent.parent / "design" / "out" / "decomp"))
+# outside the checkout: a cloud job runs in a fresh checkout, and the cache must survive across jobs on the box
+CACHE = Path(os.environ.get("SP2_DECOMP_CACHE", Path.home() / ".cache" / "sp2-decomp"))
 
 
 def _key(pts: np.ndarray, faces: np.ndarray, max_pieces: int) -> str:

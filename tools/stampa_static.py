@@ -73,10 +73,13 @@ def main() -> None:
         t0 = time.time()
         steps = int(HOLD_S / m.opt.timestep)
         gaps, forces = [], []
+        print(f"dmax {dm}: holding {HOLD_S:.0f} s ({steps} steps)", flush=True)
         for k in range(steps):
             d.xfrc_applied[plate, :3] = F[:3]
             d.xfrc_applied[plate, 3:] = np.cross(r3, F[:3])  # the push at the drag point: force and its moment
             mujoco.mj_step(m, d)
+            if k % 10000 == 0 and k:
+                print(f"dmax {dm}: step {k}/{steps}, t {k * m.opt.timestep:.1f} s, {time.time() - t0:.0f} s elapsed", flush=True)
             if k % 50 == 0:
                 g = held(m, d, d.qpos.copy(), pa, pb)
                 gaps.append((k * m.opt.timestep, np.nan if g is None else g))
