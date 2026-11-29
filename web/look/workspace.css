@@ -2,7 +2,7 @@
    panel at ≥ 4.5:1 in both themes (--ink on --card; the selected row is --accent with --accent-ink, 4.8:1 light, 5.9:1 dark). */
 .tabs { display: inline-flex; gap: 2px; align-items: center; }
 .tabs .opt[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
-.pal { position: fixed; inset: 0; z-index: 30; background: rgba(8, 11, 15, .45); display: flex; align-items: flex-start; justify-content: center;
+.pal { position: fixed; inset: 0; z-index: 30; background: color-mix(in srgb, var(--panel) 50%, transparent); display: flex; align-items: flex-start; justify-content: center;
   padding-top: 14vh; }
 .pal[hidden] { display: none; }
 .pal-box { width: min(520px, calc(100vw - 32px)); background: var(--card); color: var(--ink); border: 1px solid var(--card-line);

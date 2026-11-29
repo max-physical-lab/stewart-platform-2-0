@@ -107,8 +107,8 @@ test('the page\'s power, lease and script messages are the ones tests/test_playg
   l.frame({ lease: { holder: 3, who: 'playground', ttl: 5 } });
   assert.deepEqual(claims, want((m) => m.type === 'claim'));
   const { scriptCard } = await import('../web/control/scriptcard.js');
-  const s = [], sc = scriptCard(desk, (m) => s.push(m));
+  const s = [], sc = scriptCard((m) => s.push(m));
   sc.configure({ sway: 'sways' });
-  byLabel(sc.win.root, 'Stop').dispatch('click');
+  byLabel(sc.root, 'Stop').dispatch('click');
   assert.deepEqual(s, want((m) => m.type === 'stopScript'));
 });

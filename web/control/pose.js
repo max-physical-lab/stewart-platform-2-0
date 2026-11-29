@@ -1,4 +1,4 @@
-// The Target window (a card on the desk; Stream and Move): six sliders set
+// Pose control's six-axis template (posecontrol.js; Stream and Move: one template, user 11-30): six sliders set
 // the target, [x,y,z mm, roll,pitch,yaw deg] from home (the host's rest pose,
 // hello.home: 0 is home, as on the Pose chart), each in its axis's hue (the
 // Pose chart's); drawn by the ghost (ghost.js); its reachability under them.
@@ -40,7 +40,7 @@ const dot = (k) => el('i', { class: 'dot', style: `background: var(--pose-${AXES
 // onSettle(pose) once a slider settles; onAsk(pose, box): the host's ranges are wanted there, within
 // box [lo, hi] (the tracks: no walk past them; answered by ranges(reply));
 // tail: nodes after Home on the last row (Move's speed and Go), after: under it (its lines).
-export function posePanel(desk, { home: start, extent: reach0, host, show = (..._a) => {}, timing = {}, onPose = (..._a) => {},
+export function posePanel({ home: start, extent: reach0, host, show = (..._a) => {}, timing = {}, onPose = (..._a) => {},
   stream = () => false,
   onSettle = (..._a) => {}, onAsk = (..._a) => {}, tail = [], after = [] }) {
   let home = [...start]; // the host's rest pose
@@ -148,16 +148,15 @@ export function posePanel(desk, { home: start, extent: reach0, host, show = (...
   const hint = el('span', { class: 'end-hint', 'data-min': 'm' }, '');
   const rest = button('Rest', () => set(home)); // the rest pose as the target (in Stream: the machine goes there)
   rest.title = 'Rest: sets the target to the rest pose';
-  const w = desk.add({ id: 'target', kind: 'card', title: 'Target', sizes: ['s', 'm'], widths: { s: 240, m: 280 },
-    end: [mini, hint],
-    body: [vals, el('div', { class: 'axes', 'data-min': 'm', 'data-verb': 'stream', 'data-widget': 'target.sliders' }, ...sliders.map((s) => s.root)), reach.root,
-      el('div', { class: 'cells lastrow' }, rest, ...tail), ...after] });
+  const root = el('section', { class: 'joystick' }, vals,
+    el('div', { class: 'axes', 'data-min': 'm', 'data-verb': 'stream', 'data-widget': 'target.sliders' }, ...sliders.map((s) => s.root)), reach.root,
+    el('div', { class: 'cells lastrow' }, rest, ...tail), ...after);
   // the sliders and Rest are locked while a command would be refused (main.js: why); unlocked: null
   const lock = (why) => {
     for (const s of sliders) for (const i of s.root.querySelectorAll('input')) i.disabled = !!why;
     rest.disabled = !!why;
   };
-  return { root: w.root, window: w, set, follow, adopt, lock, failed: (msg) => reach.set(msg, 'bad'), ask, ranges, redraw, idle: () => target.idle(), pose: () => [...good], hint: (text) => put(hint, text),
+  return { root, end: [mini, hint], set, follow, adopt, lock, failed: (msg) => reach.set(msg, 'bad'), ask, ranges, redraw, idle: () => target.idle(), pose: () => [...good], hint: (text) => put(hint, text),
     streaming: (on) => { target.streaming(on); rest.title = on ? 'Rest: moves the machine to its rest pose (Stream: live)' : 'Rest: sets the target to the rest pose'; },
     retell: () => target.retell(), leads: () => target.leads(),
     home(h, reach = extent) { // the same target, read from the new home (and the machine's reach)

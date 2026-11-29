@@ -1,4 +1,4 @@
-// The MODE pills from the host (web/control/modebar.js, console.js lock; 08 §4.3): their names are hello.modes', in its order;
+// The mode pills from the host (web/control/modebar.js, modeswitch.js lock; 08 §4.3): their names are hello.modes', in its order;
 // a mode the readiness says may not run is disabled, its title the host's words verbatim; the page's own gate comes first.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -9,16 +9,14 @@ const mq = () => ({ matches: false, addEventListener() {} });
 Object.assign(globalThis, { window: { matchMedia: mq, addEventListener() {}, innerWidth: 1200 }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} } });
 Object.assign(document, { addEventListener() {}, body: document.createElement('body'), documentElement: Object.assign(document.createElement('html'), { dataset: {} }) });
 const { gate, lockModes, modeList, newer } = await import('../web/control/modebar.js');
-const { makeConsole: makeBar } = await import('../web/control/console.js');
+const { modeSwitch } = await import('../web/control/modeswitch.js');
 
 const HELLO = { modes: [{ name: 'idle', label: 'Idle', group: 'Manual', summary: 'the host holds where it is' },
   { name: 'move', label: 'Move', group: 'Manual', summary: 'set a target, then Go' },
   { name: 'balance', label: 'Balance', group: 'Auto', summary: 'the host keeps a ball on the plate' }] };
 const MISS = [{ code: 'stage_max', why: 'P5: not on the real machine yet', hint: null }, { code: 'camera', why: 'no camera', hint: null }];
 const READY = { rev: 1, modes: { idle: { ok: true, missing: [] }, move: { ok: true, missing: [] }, balance: { ok: false, missing: MISS } } };
-const feed = { span: () => 10, setSpan() {}, onSpan() {} };
-const bar = () => makeBar({ modes: modeList(HELLO), onMode() {}, onGhost() {}, onRate() {}, onStop() {}, feed, onReset() {}, show: [],
-  pause: document.createElement('button') });
+const bar = () => modeSwitch({ modes: modeList(HELLO), onMode() {} });
 const pills = (b) => b.root.querySelectorAll('button').filter((p) => p.className === 'opt' && HELLO.modes.some((m) => m.label === p.textContent));
 
 test('modeList: the host\'s modes, in its order, as the bar takes them', () => {

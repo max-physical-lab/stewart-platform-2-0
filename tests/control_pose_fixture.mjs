@@ -16,8 +16,7 @@ export const J = [[0, 0, 0, 0, 0, 0]];
 export function panel(host = () => ({ ok: true, joints: J })) {
   const calls = { pose: [], settle: [], asked: [], ask: [], shown: [], stream: [] };
   let t = 0;
-  const desk = { add: ({ body, end }) => { const root = document.createElement('section'); root.append(...end, ...body); return { root }; } };
-  const p = posePanel(desk, {
+  const p = posePanel({
     home: HOME, extent: EXTENT, timing: { now: () => (t += 100) },
     host: (body) => { calls.asked.push(body); return Promise.resolve(host(body.pose, body)); },
     show: (v) => calls.shown.push(v),
@@ -26,6 +25,7 @@ export function panel(host = () => ({ ok: true, joints: J })) {
     onSettle: (x) => calls.settle.push([...x]),
     onAsk: (x) => calls.ask.push([...x]),
   });
+  p.root.prepend(...p.end); // the card's head (mini, hint), where Pose control puts them
   p.redraw();
   const boxes = p.root.querySelectorAll('input').filter((i) => i.attrs.type === 'number'); // x y z roll pitch yaw
   const ranges = p.root.querySelectorAll('input').filter((i) => i.attrs.type === 'range');

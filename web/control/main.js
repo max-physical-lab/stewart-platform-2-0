@@ -30,6 +30,8 @@ import { fail } from './loader.js';
 import { makeLease } from './lease.js';
 import { machinePill } from './machinepill.js';
 import { lockModes, modeList, newer } from './modebar.js';
+import { modeSwitch } from './modeswitch.js';
+import { poseControl } from './posecontrol.js';
 import { movePanel } from './move.js';
 import { pauseControl } from './pause.js';
 import { reloadPrompt } from './rebuilt.js';
@@ -72,7 +74,7 @@ function build(app, link, first) {
   let pose = null, inspect = null;
   const move = movePanel({ running: link.up, go: (target, speed) => { lead.sent(); adopt.sent(); link.send({ type: 'move', target, speed }); },
     getTarget: () => pose.pose(), check: () => inspect.check() });
-  pose = posePanel(desk, {
+  pose = posePanel({
     home: first.home, extent: first.space,
     host: (body, signal) => ask('place', body, { signal }), show: (v) => ghost.show(v), // target.js decides, the ghost draws
     onPose: () => inspect.onPose(),
@@ -94,9 +96,11 @@ function build(app, link, first) {
   router.onCancel(() => move.escape()); // Escape: a pending Go is dropped, never sent
   let pick = null; // attached below: it needs Show (inspect.js)
   inspect = inspectPanel(app, pose.pose, { onResult: (v) => move.verdict(v), focus: camera.focus, onShow: () => pick?.sync() });
-  const script = scriptCard(desk, link.send);
+  const script = scriptCard(link.send);
+  const sw = modeSwitch({ modes: modeList(first), onMode: (m) => setMode(m) }); // the host's modes, at the top of Pose control
+  const poseCtl = poseControl(desk, { sw, pose, script });
   const collision = desk.add({ id: 'collision', kind: 'card', title: 'Collision', sizes: ['m'], widths: { m: 268 },
-    body: inspect.collide }); // inspect.js's card body, on the desk
+    body: inspect.collide }); // inspect.js's card body, on the desk (a Calibration window: Live | Off)
   const catcher = makeCatch(app, { sim: link.sim, desk, feed });
   const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls, router, onLoads: (on) => bar?.loads(on) }); // the world's loads (their gestures are the Disturb tool's)
   const shadow = shadowTwin(app, desk, { send: link.send, feed }); // the sim beside the real machine (compare/shadow.js): nothing built without one
@@ -123,7 +127,7 @@ function build(app, link, first) {
   // the controls wait while the gate says why (each says it: title, chip, line); the router and the hint follow
   const lock = () => {
     const g = gateOf();
-    lockModes(bar, ready, whyNot(g));
+    lockModes(sw, ready, whyNot(g)); bar.lock(whyNot(g)); poseCtl.readiness(ready);
     catcher.card.lock(whyNot(g, { off: false }));
     power.gate(whyNot(g, { off: false }), whyNot(g, { off: false, paused: false }));
     pose.lock(mode === 'stream' ? whyNot(g) : null); // Stream's sliders and Rest send; Move's draft stays editable
@@ -149,10 +153,9 @@ function build(app, link, first) {
     if (send) modeAsked.ask(m);
     if (m === mode) return;
     mode = m;
-    pose.window.show(slider(m));
+    poseCtl.select(m); // its template: six axes (Stream, Move), the menu (Script), Auto's words, Hold's
     collision.show(slider(m));
     for (const n of [...move.tail, ...move.notes]) n.hidden = m !== 'move';
-    script.win.show(m === 'script');
     catcher.show(m === 'balance');
     now.reset('…');
     move.cancel();
@@ -171,8 +174,8 @@ function build(app, link, first) {
     }
   }
 
-  bar = makeConsole({ modes: modeList(first), machine: pill, lease: lease.root, tabs: lib.phone, palette: pal.button, // the host's modes (hello.modes)
-    onMode: setMode, onGhost: (on) => ghost.visible(on && powered), onStop: () => link.send({ type: 'power', action: 'stop' }),
+  bar = makeConsole({ machine: pill, lease: lease.root, tabs: lib.phone, palette: pal.button,
+    onGhost: (on) => ghost.visible(on && powered),
     onRate: (k) => link.sim('timescale', { k }), // the session's: every page shows it (frames)
     feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button, onEndLoads: () => disturbs.stopAll(),
   });
@@ -191,7 +194,7 @@ function build(app, link, first) {
       h = m;
       reload.hello(m.build);
       setWords(m);
-      bar.retitle('stream', `manual: sliders streamed live (${words.f5Hz} Hz)`);
+      sw.retitle('stream', `streaming: sliders streamed live (${words.f5Hz} Hz)`); poseCtl.hello(m.modes);
       lead.hello(m.you);
       modes = modeNames(m); // hello.modes: the host's registry (host/modereg.py MODES)
       ready = m.readiness; lease.hello(m); pill.hello(m); power.hello(m);
@@ -204,7 +207,7 @@ function build(app, link, first) {
       script.configure(m.scripts);
       pose.home(m.home, m.space);
       timeline.home(m.home); timeline.limits(m.crank ?? null, m.restDeg ?? 0);
-      catcher.hello(m); shadow.hello(m);
+      catcher.hello(m); shadow.hello(m); calib.hello(m);
       disturbs.hello(m);
       drives.configure(m);
       bar.configure(m.sim ?? null, m.kind); pause.hello(m.sim ?? null);
@@ -216,7 +219,7 @@ function build(app, link, first) {
         ball = plateTop === null ? null : makeBall(app.v, app.rig, plateTop);
       }
       const want = modes.includes(m.mode) ? m.mode : 'idle'; // the host's: a page never picks one on connect
-      bar.show(want);
+      sw.show(want);
       mode = null; // the host may hold another mode than this page last chose: set it again
       setMode(want, false);
     },
@@ -227,7 +230,7 @@ function build(app, link, first) {
       lease.frame(f); pill.frame(f); legs.frame(f.legs); // (the crank-level rig's card: hidden unless frame.legs is there, panels/legs.js)
       const on = !host.power || host.power.state === 'on'; // off: no target to show, nothing to drive
       if (on !== powered) { powered = on; ghost.visible(on && bar.ghost()); }
-      if (modes.includes(m) && m !== mode) { bar.show(m); setMode(m, false); }
+      if (modes.includes(m) && m !== mode) { sw.show(m); setMode(m, false); }
       if (f.sim) {
         const was = pause.paused();
         bar.frame(f.k, f.sim.rtMax ?? null);

@@ -1,14 +1,15 @@
-// Collision card and the Show controls (the System panel's: system.js) of
+// Collision (a Calibration window, user 11-30) and the Show controls (the System panel's: system.js) of
 // the user's control page.
 // Collision: the target pose (the ghost) checked by the host on its own IK
-// (inspect.js report, space/ in Python: parts, joint limits, near misses), on
-// demand or after every settled move, and shown as a heat map at the target
+// (inspect.js report, space/ in Python: parts, joint limits, near misses), Live (after every settled move) or
+// Off (on Check now) — liveswitch.js, as the vision calibration's — and shown as a heat map at the target
 // (heat.js);
 // the real model is never moved or recolored, so a running simulation is
 // undisturbed. Each finding in the list turns the camera to it. A pending or
 // shown result is dropped when the target moves. Show: one subsystem alone
 // (the others hidden or ghosted), or a part picked on the model (pick.js).
 import { makeHeat } from './heat.js';
+import { liveSwitch } from './liveswitch.js';
 import { button, buttons, checkbox, el, note, select } from './ui.js';
 
 const GHOST = 0.12;
@@ -89,7 +90,9 @@ export function inspectPanel(app, getPose, { onResult = (..._a) => {}, focus = (
     onShow();
   }
 
-  const auto = checkbox('check after every move', true);
+  const now = button('Check now', check, true);
+  const auto = liveSwitch({ key: 'stewart.collision.live', initial: true, titles: { live: 'check the target after every settled move',
+    off: 'check on Check now only' }, onChange: (live) => { now.hidden = live; if (live) check(); } });
   const legs = rig.legs.map((_, i) => [`legs/leg_${i}`, `leg ${i}`]);
   const show = select('show', [['**', 'everything'], ...legs, ['platform', 'moving plate'],
     ['frame', 'frame'], ['legs/*/drive', 'drives (motor + gearbox)']], pattern,
@@ -110,7 +113,7 @@ export function inspectPanel(app, getPose, { onResult = (..._a) => {}, focus = (
 
   return {
     // the Collision card's body (nodes; main.js puts it on the desk)
-    collide: [auto.root, buttons(button('Check now', check, true), button('Clear', clear)), result.root, legend, list],
+    collide: [auto.root, buttons(now, button('Clear', clear)), result.root, legend, list],
     showControls: [show.root, ghosted.root],
     onPose: clear, // a result must not outlive the target it was for
     onSettle: () => { if (auto.get()) check(); },

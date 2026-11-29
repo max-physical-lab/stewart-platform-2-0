@@ -1,4 +1,4 @@
-// Script card (Script mode): the host runs a scripted trajectory
+// Pose control's menu template (posecontrol.js; Position · Script): the host runs a scripted trajectory
 // (host/scripts.py, listed by hello.scripts) — a planned move home first,
 // then the trajectory streamed as written. Run / Stop are host commands;
 // loop runs it again once it has ended. The readout is the panels' (dash.js).
@@ -6,10 +6,9 @@ import { button, checkbox, el, note, select, tag } from './ui.js';
 
 const LOOP_REST = 0.5; // s held at the end before a loop runs again
 
-// A window of the desk (a card): small, the script and Run / Stop; medium,
-// what it does and loop. Collapsed: its name, and whether it runs.
+// Small: the script and Run / Stop; medium, what it does and loop. Its mini (the card's head): its name, and whether it runs.
 // send(msg): to the host (link.js).
-export function scriptCard(desk, send) {
+export function scriptCard(send) {
   // state: idle | sent (Run sent, the host has not shown it yet) | running
   let scripts = {}, state = 'idle', mine = null; // mine: the script this page ran (only that one loops)
   const describe = note(), status = note();
@@ -30,9 +29,9 @@ export function scriptCard(desk, send) {
   }
 
   return {
-    win: desk.add({ id: 'script', kind: 'card', title: 'Script', sizes: ['s', 'm'], widths: { s: 240, m: 268 },
-      end: [mini], body: [pick.root, describe.root, loop.root,
-        el('div', { class: 'cells two' }, tag(button('Run', run, true), 'script', 'script.run'), tag(button('Stop', stop), 'stopScript', 'script.stop')), status.root] }),
+    root: el('section', { class: 'menu' }, pick.root, describe.root, loop.root,
+      el('div', { class: 'cells two' }, tag(button('Run', run, true), 'script', 'script.run'), tag(button('Stop', stop), 'stopScript', 'script.stop')), status.root),
+    mini,
     // hello.scripts: name -> label
     configure(list) {
       scripts = list;

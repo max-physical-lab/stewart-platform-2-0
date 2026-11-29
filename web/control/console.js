@@ -4,55 +4,31 @@
 //   head      which machine (machinepill.js: SIM blue | REAL red badge, name, its clock or its link)
 //   DRIVER    who drives (lease.js), Take control
 //   LINK      the real machine's device and counters (not on a sim)
-//   E-stop    every drive brakes and holds (never locked); End loads (a sim's: lit while a load acts)
-//   MODE      the host's modes, Manual | Auto, one segmented control
+//   End loads a sim's: lit while a load acts (E-stop is the Power card's, pinned: power.js; the modes are Pose control's: modeswitch.js)
 //   TIME      a sim's: Pause (pause.js), the time scale (timescale.js: log, to hello.sim.kMax, hatched past what this computer runs)
 //   TOOL      a sim's: the tool of a press on the view (✥ Move | ✋ Hand, pointer.js; M / D); its windows are the Components menu's
 //   status    why the controls wait (lock), else what a press was refused (say, 4 s), else ready: one line, always there
 //   foot      Components (a phone's: library.js; a desktop's is at the top left), Ghost, View ▾ (viewmenu.js), ⌘K (palette.js)
-// A phone (body.phone, win/phone.js): across the top, head + E-stop and MODE, its ⋯ opens the rest under them.
+// A phone (body.phone, win/phone.js): across the top, the head, its ⋯ opens the rest under it.
 import { LO, ceiling, cut, rateText, settle } from './timescale.js';
 import { icon } from './disturb/gicons.js';
-import { el, tag } from './ui.js';
+import { el } from './ui.js';
 import { viewMenu } from './viewmenu.js';
 
 const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 const READY = 'ready';
 
-// modes: [[id, label, title, group]] (modebar.js modeList); onMode(id); onGhost(on); onRate(k); onStop() (E-stop: sent
-// always); onEndLoads(); feed: the charts' (its window); onReset: the layout; show: Show's nodes; pause: Pause (pause.js);
-// machine: machinePill(); lease: its root (lease.js); tabs: the phone's Components button; palette: the ⌘K button.
-export function makeConsole({ modes, onMode, onGhost, onRate, onStop, onEndLoads = () => {}, feed, onReset, show, pause,
+// onGhost(on); onRate(k); onEndLoads(); feed: the charts' (its window); onReset: the layout; show: Show's nodes; pause: Pause
+// (pause.js); machine: machinePill(); lease: its root (lease.js); tabs: the phone's Components button; palette: the ⌘K button.
+export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onReset, show, pause,
   machine = null, lease = null, tabs = null, palette = null }) {
   const opt = (label, title, onclick) => el('button', { class: 'opt', title, onclick }, label);
   const row = (cls, label, ...c) => el('div', { class: `row ${cls}` }, label == null ? null : el('b', {}, label), ...c);
 
-  // ---- E-stop | End loads ----
-  const estop = el('button', { class: 'opt danger estop-b', title: 'brake and hold: every drive brakes to rest (F7) and holds',
-    onclick: () => onStop() }, 'E-stop');
+  // ---- End loads (a sim's) ----
   const endLoads = el('button', { class: 'opt danger endloads', 'data-off': '', title: 'end every load and take the weight off',
     onclick: () => onEndLoads() }, 'End loads');
-  const stop = row('stop', null, estop, endLoads);
-
-  // ---- MODE: Manual | Auto, a group each (a pill's title: its mode's, or the lock's reason while locked) ----
-  const pills = new Map(), own = new Map(), groups = new Map();
-  const segs = el('div', { class: 'segs' });
-  tag(segs, 'mode', 'bar.modes');
-  for (const [id, label, title, g] of modes) {
-    if (!groups.has(g)) {
-      const seg = el('div', { class: 'seg' }), grp = el('div', { class: 'grp' }, el('span', { class: 'cap' }, g), seg);
-      groups.set(g, { seg, grp });
-      segs.append(grp);
-    }
-    const t = `${g.toLowerCase()}: ${title}`, { seg, grp } = groups.get(g);
-    own.set(id, t);
-    const p = opt(label, t, () => { mark(id); onMode(id); });
-    pills.set(id, p);
-    seg.append(p);
-    grp.style.flexGrow = String(seg.children.length); // each group as wide as its pills
-  }
-  const mark = (id) => { for (const [k, p] of pills) p.classList.toggle('on', k === id); };
-  const modeRow = row('modes', 'MODE', segs);
+  const stop = row('stop', null, endLoads);
 
   // ---- TIME (a sim's) ----
   const rate = el('input', { type: 'range', id: 'rate', 'data-verb': 'sim.timescale', 'data-widget': 'bar.rate', min: LO, max: 2, step: 0.01,
@@ -91,7 +67,7 @@ export function makeConsole({ modes, onMode, onGhost, onRate, onStop, onEndLoads
   const foot = row('foot', null, tabs, el('span', { class: 'gap' }), ghost, view.button, palette);
 
   const root = el('nav', { class: 'console sys', 'data-kind': 'sim', 'aria-label': 'machine console' },
-    machine?.head, row('driver', null, lease), machine?.link, stop, modeRow, time, world, status, foot);
+    machine?.head, row('driver', null, lease), machine?.link, stop, time, world, status, foot);
   document.body.append(root, view.pop);
   // where what hangs from the top of the page starts (--bar-bottom: the paused badge, the rebuilt prompt): under the
   // console when it runs across the top (a phone), else the page's own top
@@ -128,12 +104,10 @@ export function makeConsole({ modes, onMode, onGhost, onRate, onStop, onEndLoads
         b.move.title = can ? 'Move pose: drag the plate (M)' : `Move pose: ${router.reason() ?? 'not here'}`;
       });
     },
-    show: mark, // a mode chosen elsewhere (another page, the host)
     loads(on) { if (on) endLoads.removeAttribute('data-off'); else endLoads.setAttribute('data-off', ''); },
-    // why the controls wait (null: none): the pills' titles and the status line; modeWhy(id): why that mode may not run
-    lock(w, modeWhy = (_id) => null) {
+    // why the controls wait (null: none): the status line (the mode pills are Pose control's: modeswitch.js)
+    lock(w) {
       why = w;
-      for (const [id, p] of pills) { const m = w ?? modeWhy(id); p.disabled = !!m; p.title = m ?? own.get(id); }
       paintStatus();
     },
     say,
@@ -143,7 +117,7 @@ export function makeConsole({ modes, onMode, onGhost, onRate, onStop, onEndLoads
       root.dataset.kind = simInfo ? 'sim' : kind;
       kMax = simInfo?.kMax ?? null;
       time.hidden = world.hidden = !simInfo;
-      endLoads.hidden = !simInfo?.disturb;
+      stop.hidden = !simInfo?.disturb;
       if (machine?.link) machine.link.hidden = !!simInfo;
       if (toolBtn) toolBtn.disturb.hidden = !simInfo?.disturb;
       if (!kMax) return;
@@ -163,6 +137,5 @@ export function makeConsole({ modes, onMode, onGhost, onRate, onStop, onEndLoads
       show_(2 ** want);
     },
     failedRate: () => { asked = null; },
-    retitle: (id, title) => { own.set(id, title); pills.get(id).title = why ?? title; }, // a mode's words once the host says them
   };
 }

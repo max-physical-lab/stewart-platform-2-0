@@ -61,7 +61,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   landBtn.classList.add('primary');
   const landRow = el('div', { class: 'landing', hidden: '' }, el('p', { class: 'hint' },
     'The host has no record of where the cranks last were. Look at the machine: if every leg is where the page draws it, confirm.'), landBtn);
-  const w = desk.add({ id: 'power', kind: 'card', title: 'Power', sizes: ['s', 'm'], widths: { s: 220, m: 268 },
+  const w = desk.add({ id: 'power', kind: 'card', title: 'Power', sizes: ['s', 'm'], widths: { s: 220, m: 268 }, pinned: true, // the page's one E-stop: never off the desk
     head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, clear, release, stop), forceLink, forceRow, reboot, landRow, status.root] });
   let last = '', why = null, held = null, p0 = null, can = null, armed = { at: -Infinity, what: null }, wordsOf = {}, legs = false;
   const twice = (what, go) => { // the first press arms, a second within ARM_MS sends

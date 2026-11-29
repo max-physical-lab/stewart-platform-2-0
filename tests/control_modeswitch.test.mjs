@@ -1,0 +1,56 @@
+// The mode switch (web/control/modeswitch.js, at the top of Pose control): the host's groups (Hold | Streaming | Position | Auto,
+// host/modereg.py), a locked pill says why and gets its own title back when unlocked, a retitle while locked keeps the reason,
+// and Pose control (posecontrol.js) shows one template a mode: six axes for Stream and Move, the menu for Script, Auto's words.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { install } from './fake_dom.mjs';
+
+install();
+const { modeSwitch } = await import('../web/control/modeswitch.js');
+const { poseControl } = await import('../web/control/posecontrol.js');
+
+const MODES = [['idle', 'Idle', 'the host holds where it is', 'Hold'], ['stream', 'Stream', 'sliders streamed live', 'Streaming'],
+  ['move', 'Move', 'set a target, then Go', 'Position'], ['script', 'Script', 'a scripted trajectory', 'Position'],
+  ['balance', 'Balance', 'the host keeps a ball on the plate', 'Auto']];
+const titleOf = (n) => n.title || n.getAttribute('title');
+
+test('the host\'s groups, in its order: Position holds Move and Script', () => {
+  const sw = modeSwitch({ modes: MODES, onMode: () => {} });
+  const caps = sw.root.querySelectorAll('span').filter((n) => n.className === 'cap').map((n) => n.textContent);
+  assert.deepEqual(caps, ['Hold', 'Streaming', 'Position', 'Auto']);
+});
+
+test('a locked pill says why; unlocked, its own title back; a retitle while locked keeps the reason', () => {
+  let asked = null;
+  const sw = modeSwitch({ modes: MODES, onMode: (m) => { asked = m; } });
+  const pill = (id) => sw.root.querySelectorAll('button').find((b) => b.attrs['data-mode'] === id);
+  assert.equal(titleOf(pill('balance')), 'auto: the host keeps a ball on the plate');
+  sw.lock(null, (id) => (id === 'balance' ? 'no camera' : null));
+  assert.equal(pill('balance').disabled, true);
+  assert.equal(pill('balance').title, 'no camera');
+  assert.equal(pill('move').disabled, false);
+  sw.lock('Power is off');
+  sw.retitle('stream', 'streaming: sliders streamed live (50 Hz)');
+  assert.equal(pill('stream').title, 'Power is off');
+  sw.lock(null);
+  assert.equal(pill('stream').title, 'streaming: sliders streamed live (50 Hz)');
+  pill('move').dispatch('click');
+  assert.equal(asked, 'move');
+});
+
+test('Pose control shows one template a mode', () => {
+  const desk = { add: (o) => { const root = document.createElement('section'); root.append(...o.body); return { root }; } };
+  const sw = modeSwitch({ modes: MODES, onMode: () => {} });
+  const pose = { root: document.createElement('section'), end: [document.createElement('span')] };
+  const script = { root: document.createElement('section'), mini: document.createElement('span') };
+  const pc = poseControl(desk, { sw, pose, script });
+  pc.hello([{ name: 'balance', summary: 'the host keeps a ball on the plate' }]);
+  const shown = () => [pose.root.hidden, script.root.hidden];
+  pc.select('stream'); assert.deepEqual(shown(), [false, true]);
+  pc.select('move'); assert.deepEqual(shown(), [false, true]);
+  pc.select('script'); assert.deepEqual(shown(), [true, false]);
+  pc.select('balance'); assert.deepEqual(shown(), [true, true]);
+  pc.readiness({ modes: { balance: { ok: false, missing: [{ why: 'camera is none' }] } } });
+  assert.match(pc.window.root.textContent, /no manual control/);
+  assert.match(pc.window.root.textContent, /camera is none/);
+});

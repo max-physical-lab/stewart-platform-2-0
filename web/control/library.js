@@ -7,11 +7,11 @@
 import { el } from './ui.js';
 
 export const GROUPS = {
-  Control: ['power', 'target', 'script', 'collision', 'pitcher', 'disturb', 'legs'],
-  Calibration: ['calibrate'],
+  Control: ['power', 'target', 'pitcher', 'disturb', 'legs'],
+  Calibration: ['calibrate', 'collision'],
   Monitor: ['now', 'time', 'drives', 'tracking', 'ball', 'camera', 'compare'],
 };
-export const DEFAULT = [...GROUPS.Control, 'now', 'time']; // a first visit's desk
+export const DEFAULT = [...GROUPS.Control, 'collision', 'now', 'time']; // a first visit's desk
 const KEY = 'stewart.library';
 const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY) ?? 'null'); return Array.isArray(v) ? v : null; } catch { return null; } };
 const keep = (ids) => { try { localStorage.setItem(KEY, JSON.stringify(ids)); } catch { /* private window */ } };
@@ -24,8 +24,9 @@ export function library(desk) {
   const listeners = [];
   const td = Object.create(desk);
   td.add = (opts) => {
-    const rec = { inner: null, want: true, title: opts.title ?? opts.id };
-    const w = desk.add({ ...opts, onClose: () => td.tabs.away(opts.id, true) });
+    const rec = { inner: null, want: true, title: opts.title ?? opts.id, pinned: !!opts.pinned };
+    if (rec.pinned) on.add(opts.id); // pinned (Power: the page's one E-stop): always on the desk, no ×, not in the menu
+    const w = desk.add({ ...opts, onClose: rec.pinned ? null : () => td.tabs.away(opts.id, true) });
     rec.inner = w.show;
     wins.set(opts.id, rec);
     w.show = (v) => { rec.want = v; rec.inner(v && on.has(opts.id)); listeners.forEach((fn) => fn(opts.id)); };
@@ -35,7 +36,7 @@ export function library(desk) {
   td.tabs = {
     /** id off the desk (true) or onto it (false); its panel's own show(on) still decides */
     away(id, off) {
-      if (on.has(id) === !off) return;
+      if (on.has(id) === !off || wins.get(id)?.pinned) return;
       if (off) on.delete(id); else on.add(id);
       keep([...on]);
       const r = wins.get(id);
@@ -44,7 +45,7 @@ export function library(desk) {
     },
     isAway: (id) => !on.has(id),
     /** id -> {title, on (on the desk), want (its panel shows it)} | null (no such window on this page) */
-    item: (id) => { const r = wins.get(id); return r && offered.get(id) !== false ? { title: r.title, on: on.has(id), want: r.want } : null; },
+    item: (id) => { const r = wins.get(id); return r && !r.pinned && offered.get(id) !== false ? { title: r.title, on: on.has(id), want: r.want } : null; },
     /** {id: bool}: which windows this machine can use (main.js, from hello) */
     offer(o) { for (const [id, v] of Object.entries(o)) offered.set(id, !!v); listeners.forEach((fn) => fn(null)); },
     onChange: (fn) => { listeners.push(fn); },
