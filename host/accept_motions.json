@@ -1,4 +1,11 @@
 {
+ "frame": "pose 0 (the host's home): [x, y, z mm; roll, pitch, yaw deg]; a roundtrip is waypoints [target, home]",
+ "units": {
+  "waypoints": "[x, y, z mm; roll, pitch, yaw deg] from pose 0",
+  "vmax": "deg/s, crank peak",
+  "max_err_deg": "deg",
+  "delay_ms": "ms"
+ },
  "baseline": {
   "roundtrip": {
    "max_err_deg": 2.707,
@@ -41,7 +48,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 2.707,
+    "delay_ms": 13.57,
+    "n_runs": 52,
+    "worst_run": "run-20261129-112717",
+    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+   }
   },
   {
    "id": "rt-x+62-250",
@@ -64,7 +78,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 2.707,
+    "delay_ms": 13.57,
+    "n_runs": 52,
+    "worst_run": "run-20261129-112717",
+    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+   }
   },
   {
    "id": "rt-x-62-60",
@@ -87,7 +108,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 2.707,
+    "delay_ms": 13.57,
+    "n_runs": 52,
+    "worst_run": "run-20261129-112717",
+    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+   }
   },
   {
    "id": "rt-x-62-250",
@@ -110,7 +138,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 2.707,
+    "delay_ms": 13.57,
+    "n_runs": 52,
+    "worst_run": "run-20261129-112717",
+    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+   }
   },
   {
    "id": "rt-y+68-60",
@@ -133,7 +168,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 2.707,
+    "delay_ms": 13.57,
+    "n_runs": 52,
+    "worst_run": "run-20261129-112717",
+    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+   }
   },
   {
    "id": "rt-y+68-250",
@@ -156,7 +198,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 2.707,
+    "delay_ms": 13.57,
+    "n_runs": 52,
+    "worst_run": "run-20261129-112717",
+    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+   }
   },
   {
    "id": "rt-y-54-60",
@@ -179,7 +228,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 2.707,
+    "delay_ms": 13.57,
+    "n_runs": 52,
+    "worst_run": "run-20261129-112717",
+    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+   }
   },
   {
    "id": "rt-y-54-250",
@@ -202,7 +258,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 2.707,
+    "delay_ms": 13.57,
+    "n_runs": 52,
+    "worst_run": "run-20261129-112717",
+    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+   }
   },
   {
    "id": "rt-z+120-60",
@@ -225,7 +288,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 2.707,
+    "delay_ms": 13.57,
+    "n_runs": 52,
+    "worst_run": "run-20261129-112717",
+    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+   }
   },
   {
    "id": "rt-z+120-250",
@@ -248,7 +318,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 2.707,
+    "delay_ms": 13.57,
+    "n_runs": 52,
+    "worst_run": "run-20261129-112717",
+    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+   }
   },
   {
    "id": "rt-z-19-60",
@@ -271,7 +348,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 2.707,
+    "delay_ms": 13.57,
+    "n_runs": 52,
+    "worst_run": "run-20261129-112717",
+    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+   }
   },
   {
    "id": "rt-z-19-250",
@@ -294,7 +378,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 2.707,
+    "delay_ms": 13.57,
+    "n_runs": 52,
+    "worst_run": "run-20261129-112717",
+    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+   }
   },
   {
    "id": "rt-roll+33-60",
@@ -317,7 +408,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 2.707,
+    "delay_ms": 13.57,
+    "n_runs": 52,
+    "worst_run": "run-20261129-112717",
+    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+   }
   },
   {
    "id": "rt-roll+33-250",
@@ -340,7 +438,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 2.707,
+    "delay_ms": 13.57,
+    "n_runs": 52,
+    "worst_run": "run-20261129-112717",
+    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+   }
   },
   {
    "id": "rt-roll-33-60",
@@ -363,7 +468,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 2.707,
+    "delay_ms": 13.57,
+    "n_runs": 52,
+    "worst_run": "run-20261129-112717",
+    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+   }
   },
   {
    "id": "rt-roll-33-250",
@@ -386,7 +498,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 2.707,
+    "delay_ms": 13.57,
+    "n_runs": 52,
+    "worst_run": "run-20261129-112717",
+    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+   }
   },
   {
    "id": "rt-pitch+38-60",
@@ -409,7 +528,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 2.707,
+    "delay_ms": 13.57,
+    "n_runs": 52,
+    "worst_run": "run-20261129-112717",
+    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+   }
   },
   {
    "id": "rt-pitch+38-250",
@@ -432,7 +558,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 2.707,
+    "delay_ms": 13.57,
+    "n_runs": 52,
+    "worst_run": "run-20261129-112717",
+    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+   }
   },
   {
    "id": "rt-pitch-38-60",
@@ -455,7 +588,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 2.707,
+    "delay_ms": 13.57,
+    "n_runs": 52,
+    "worst_run": "run-20261129-112717",
+    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+   }
   },
   {
    "id": "rt-pitch-38-250",
@@ -478,7 +618,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 2.707,
+    "delay_ms": 13.57,
+    "n_runs": 52,
+    "worst_run": "run-20261129-112717",
+    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+   }
   },
   {
    "id": "rt-yaw+57-60",
@@ -501,7 +648,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 2.707,
+    "delay_ms": 13.57,
+    "n_runs": 52,
+    "worst_run": "run-20261129-112717",
+    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+   }
   },
   {
    "id": "rt-yaw+57-250",
@@ -524,7 +678,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 2.707,
+    "delay_ms": 13.57,
+    "n_runs": 52,
+    "worst_run": "run-20261129-112717",
+    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+   }
   },
   {
    "id": "rt-yaw-57-60",
@@ -547,7 +708,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 2.707,
+    "delay_ms": 13.57,
+    "n_runs": 52,
+    "worst_run": "run-20261129-112717",
+    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+   }
   },
   {
    "id": "rt-yaw-57-250",
@@ -570,7 +738,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 2.707,
+    "delay_ms": 13.57,
+    "n_runs": 52,
+    "worst_run": "run-20261129-112717",
+    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+   }
   },
   {
    "id": "seq14-60",
@@ -689,7 +864,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 1.637,
+    "delay_ms": 13.41,
+    "n_runs": 14,
+    "worst_run": "run-20261129-120000",
+    "note": "worst max error of the 14 arrive runs (the 14 waypoints); median delay of the 14"
+   }
   },
   {
    "id": "seq14-250",
@@ -808,7 +990,14 @@
      0.0,
      0.0
     ]
-   ]
+   ],
+   "baseline": {
+    "max_err_deg": 1.637,
+    "delay_ms": 13.41,
+    "n_runs": 14,
+    "worst_run": "run-20261129-120000",
+    "note": "worst max error of the 14 arrive runs (the 14 waypoints); median delay of the 14"
+   }
   }
  ]
 }

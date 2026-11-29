@@ -21,6 +21,7 @@ import numpy as np
 
 DATA = Path(__file__).with_name("accept_motions.json")
 HOME = [0.0] * 6
+FRAME = "pose 0 (the host's home): [x, y, z mm; roll, pitch, yaw deg]; a roundtrip is waypoints [target, home]"
 SPEEDS = (60, 250)  # deg/s, the crank's peak ceiling each motion is run at (M3's vmax)
 ROUNDTRIP = (  # the 85%-of-reach edge targets from home: 12 poses, each out and back
     ("x+62", [62, 0, 0, 0, 0, 0]), ("x-62", [-62, 0, 0, 0, 0, 0]), ("y+68", [0, 68, 0, 0, 0, 0]), ("y-54", [0, -54, 0, 0, 0, 0]),
@@ -55,6 +56,8 @@ def motions() -> list[dict]:
     out = [{"id": f"rt-{name}-{v}", "kind": "roundtrip", "vmax": v, "waypoints": [t, list(HOME)]}
            for name, t in ROUNDTRIP for v in SPEEDS]
     out += [{"id": f"seq14-{v}", "kind": "sequence", "vmax": v, "waypoints": sequence()} for v in SPEEDS]
+    for m in out:  # self-describing: each motion carries its baseline (the legsd run it is compared with)
+        m["baseline"] = BASELINE[m["kind"]]
     return out
 
 
@@ -67,7 +70,7 @@ BASELINE = {  # felix ~/tmp/sp2/runs: the legsd run files (crank level, the same
 
 
 def write_data(path: Path = DATA) -> None:
-    doc = {"baseline": BASELINE, "speeds_deg_s": list(SPEEDS), "motions": motions()}
+    doc = {"frame": FRAME, "units": {"waypoints": "[x, y, z mm; roll, pitch, yaw deg] from pose 0", "vmax": "deg/s, crank peak", "max_err_deg": "deg", "delay_ms": "ms"}, "baseline": BASELINE, "speeds_deg_s": list(SPEEDS), "motions": motions()}
     path.write_text(json.dumps(doc, indent=1) + "\n")
 
 
