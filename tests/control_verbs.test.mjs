@@ -9,7 +9,8 @@ import test from 'node:test';
 
 const root = new URL('../web/control/', import.meta.url).pathname;
 const rows = JSON.parse(readFileSync(new URL('./fixtures/verbs.json', import.meta.url), 'utf8'));
-const files = (d) => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? files(join(d, n)) : n.endsWith('.js') ? [join(d, n)] : []));
+// web/control/calibrate is checked against the §3.5 catalog by control_calibrate.test.mjs until P3.5 puts its rows in the fixture
+const files = (d) => readdirSync(d).filter((n) => n !== 'calibrate').flatMap((n) => (statSync(join(d, n)).isDirectory() ? files(join(d, n)) : n.endsWith('.js') ? [join(d, n)] : []));
 const PAIR = /'data-verb': '([\w.]+)', 'data-widget': '([\w.]+)'/g;
 const TAG = /\btag\([^\n]*?, '([\w.]+)', '([\w.]+)'\)/g;
 
