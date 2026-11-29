@@ -7,12 +7,15 @@ never created by a verb on an emulator (its default path is the real machine's f
 from __future__ import annotations
 
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 
-from host import calhist, rezero, wire
+from host import calhist, calsign, rezero, wire
 from host import calib as _calib
+from host.calib import CalibrationError
 from host.calstore import CalStore, Conflict
+from host.crankrig.verbs import legs_of
 from host.crankrig.crankmap import TRIM_PEAK, Refused, th_q
 from host.crankrig.engine import Engine
 
@@ -144,3 +147,110 @@ def zero_apply(eng: Engine, legs: list[int], truth_deg: list[float] | None, expe
 
 
 ZERO_SOURCES = ("manual",)  # calrun.zero.apply's sources: manual (P1.7); board and skip come with P3.5 (12 §3.5, 10-C5)
+
+
+# ---- P3.5a: the calibration verbs (12 §3.5): reads free, writes lease + drives. Dispatch from realcmd.run (kind "cal" or "calrun") ----
+SIGN_STATEMENT = "wiring checked"  # the statement a sign-off is made with (the GUI's line; 06 P3.5)
+
+
+def _store() -> CalStore:
+    return CalStore(_calib.default_path())
+
+
+def _json(x: object) -> object:
+    """A value the page can read: tuples and paths as lists and strings; numbers as they are."""
+    if isinstance(x, dict):
+        return {str(k): _json(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_json(v) for v in x]
+    if isinstance(x, Path):
+        return str(x)
+    return x
+
+
+def status() -> dict:
+    """cal.status: the file's rev, its sign-off verdict (calsign.verdict: the code and its words), the host keys a trim or re-zero moves, and
+    what is pending. A read of the last whole write."""
+    store = _store()
+    doc = store.read()
+    v = calsign.verdict(doc)
+    return {"path": str(_calib.default_path()), "rev": doc.get("rev"), "sign": {"ok": v.ok, "code": v.code, "msg": v.msg, "warnings": list(v.warnings)},
+            "legmap": doc.get("legmap"), "sign_keys": doc.get("sign"), "zero": doc.get("zero"), "turns": doc.get("turns"),
+            "current_ma": doc.get("current_ma"), "trim_pending": doc.get("trim_pending"), "pending": doc.get("pending"),
+            "history": len(store.history())}
+
+
+def history(limit: int = 50) -> list[dict]:
+    """cal.history: the newest `limit` revs (at most 200), oldest first: rev, time, actor, reason, the keys it changed."""
+    if not 1 <= limit <= 200:
+        raise ValueError("cal history: limit 1..200")
+    return [{"rev": e.rev, "at": e.at, "actor": e.actor, "reason": e.reason, "keys": list(e.keys)} for e in _store().history()[-limit:]]
+
+
+def diff(a: int, b: int) -> dict:
+    """cal.diff: each key that differs between revs a and b, as [a's value, b's value]."""
+    return {k: list(v) for k, v in _store().diff(a, b).items()}
+
+
+def signoff(page, msg: dict) -> object:
+    """calrun.signoff (the playground only: gui_only): calsign.signoff with the statement "wiring checked", by the page. Refused unless the
+    rev is the one the operator was shown (expect_rev) and the basis is one calsign knows."""
+    if msg.get("statement") != SIGN_STATEMENT:
+        raise ValueError(f"signoff: statement must be {SIGN_STATEMENT!r}")
+    try:
+        rec = calsign.signoff(_store(), f"page#{page}", str(msg.get("basis", "")), SIGN_STATEMENT, expect_rev=int(msg["expect_rev"]))
+    except (CalibrationError, Conflict) as e:
+        raise ValueError(str(e)) from e
+    return _json(rec)
+
+
+def restore(live, msg: dict) -> dict:
+    """calrun.restore: the file as it was at `rev`, as a new rev. Only while the machine is off, and at the rev the page saw."""
+    if live.session.machine.status().state != "off":
+        raise ValueError("restore: the machine is not off (the calibration is written only with the drives off)")
+    store = _store()
+    if int(msg["expect_rev"]) != store.rev():
+        raise ValueError(f"calibration rev {store.rev()}, the page has {msg['expect_rev']}: reload")
+    try:
+        doc = store.restore(int(msg["rev"]), "cal:restore", f"restore rev {msg['rev']}")
+    except (Conflict, KeyError) as e:
+        raise ValueError(str(e)) from e
+    return {"rev": doc.get("rev")}
+
+
+def run(live, page, msg: dict) -> None:
+    """realcmd's `cal` and `calrun` branch: one verb, its answer to the page (`type` as the verb's, `ok`, `data`); a refusal is raised."""
+    kind, action, data = msg["type"], msg.get("action"), None
+    if kind == "cal":
+        if action == "status":
+            data = status()
+        elif action == "history":
+            data = history(int(msg.get("limit", 50)))
+        elif action == "diff":
+            data = diff(int(msg["a"]), int(msg["b"]))
+        else:
+            raise ValueError(f"cal: no action {action!r}")
+    elif action == "signoff":
+        data = signoff(page, msg)
+    elif action == "restore":
+        data = restore(live, msg)
+    elif action in ("zero.apply", "trim", "current"):
+        data = _crank_write(live, action, msg)
+    else:
+        raise ValueError(f"calrun: no action {action!r}")
+    live._out({"type": kind, "action": action, "to": page, "id": msg.get("id"), "ok": True, "data": _json(data)})
+
+
+def _crank_write(live, action: str, msg: dict):
+    """The P1.7 writes (crank-level rig only, as before): through the rig's lock, on its engine."""
+    if live.crank is None:
+        raise ValueError(f"calrun.{action}: this machine is not a crank-level rig")
+    eng = live.crank.eng
+    with live.crank.lock:
+        if action == "trim":
+            return trim(eng, int(msg["leg"]), float(msg["deg"]))
+        if action == "current":
+            return current(eng, [float(x) for x in (msg["ma"] if isinstance(msg["ma"], list) else [msg["ma"]] * 6)])
+        if msg.get("source") != "manual":
+            raise ValueError(f"zero.apply: source {msg.get('source')!r}: manual only (board and skip wait for P3.2 and P3.7)")
+        return zero_apply(eng, legs_of(msg["legs"]), msg.get("truth_deg"), int(msg["expect_rev"]), msg.get("keep_fraction") is True)

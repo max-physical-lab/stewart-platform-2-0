@@ -119,6 +119,8 @@ def run(live, page, msg: dict) -> None:
         legs(live, msg)
     elif kind == "fw":
         fw_log(live, page, msg)
+    elif kind == "cal" or kind == "calrun":  # the calibration verbs (12 §3.5; host/calverbs.py)
+        calverbs.run(live, page, msg)
     elif kind == "calrun":
         calrun(live, msg)
     else:
