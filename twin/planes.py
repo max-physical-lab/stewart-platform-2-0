@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 import trimesh
 
-from .decomp import decompose
+from .decomp import convex_pieces
 from .fat import overhang_point
 from .outer import outer
 
@@ -61,7 +61,7 @@ def cut_pieces(V: np.ndarray, F: np.ndarray, pad: float, tol: float) -> list[np.
     """The convex pieces of the part after at most one round of two plane cuts from its worst outside point (none if the
     uncut decomposition already has no point past the bound). Refused past MAX_PIECES_PART pieces. The overhang is reported,
     not gated (twin/proxies.py: a warning)."""
-    pieces = decompose(V, F)
+    pieces = convex_pieces(V, F)
     worst, spike = 0.0, None
     for p in pieces:
         over, at = overhang_point(outer(p, pad + tol, tol), V, F)
@@ -71,7 +71,7 @@ def cut_pieces(V: np.ndarray, F: np.ndarray, pad: float, tol: float) -> list[np.
         return pieces
     meshes = split([(V, F)], pick_planes(V, F, spike, CUTS))
     cap = max(4, MAX_PIECES_PART // max(1, len(meshes)))
-    cut = [p for v, f in meshes for p in decompose(v, f, cap)]
+    cut = [p for v, f in meshes for p in convex_pieces(v, f, cap)]
     if not cut:  # the cuts left no closed side: the uncut decomposition stands
         return pieces
     if len(cut) > MAX_PIECES_PART:
