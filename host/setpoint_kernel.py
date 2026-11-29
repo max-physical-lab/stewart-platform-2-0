@@ -129,24 +129,30 @@ def is_still(x, v, target):
 
 
 @numba.njit(cache=True, error_model="numpy")
-def step(x, v, target, P, y, W, C, w2, tw, dt, nx, nv, S):
-    """One filter step (host/setpoint.py `StreamFilter.at`): x, v -> nx, nv. S: scratch."""
+def step(x, v, target, P, y, W, C, w2, tw, dt, nx, nv, S, braking):
+    """One filter step (host/setpoint.py `StreamFilter.at`): x, v -> nx, nv. S: scratch. braking: a target flipped behind the stream
+    while it moved (StreamFilter.set): the step brakes v to a stop at the room, never through zero, instead of the spring (M6)."""
     if is_still(x, v, target):  # a = 0 and v = 0: the step below ends in the snap to the target, without the work
         for i in range(N):
             nx[i], nv[i] = target[i], 0.0
         return
     a, pk, c, vn = S[0:6], S[6:12], S[12:18], S[18:24]
     over = 1 / _fit(P, v, W, np.inf, a)  # the fastest crank rate, in W
-    if over > 1:  # brake: dv = −s·v·dt with A·(s·v) at what the chatter leaves, stopping at W
+    if over > 1 or braking:  # brake: dv = −s·v·dt with A·(s·v) at what the chatter leaves, stopping at W
+        # (or, braking, to a stop: the room of the servo's peak, never through zero: M6)
         _peak(P, y, v, pk, c)
         left = S[24:30]
+        excess = (over - 1) * C if over > 1 else 0.0
         for i in range(N):
-            lo, hi = BRAKE_MIN * P[R0 + i], P[R0 + i] - (over - 1) * C
+            lo, hi = BRAKE_MIN * P[R0 + i], P[R0 + i] - excess
             left[i] = lo if lo >= hi else hi
         s = _cap(pk, left, np.inf)
         f = 1 - s * dt
-        g = 1 / over
-        f = g if g > f else f
+        if over > 1:
+            g = 1 / over
+            f = g if g > f else f
+        elif f < 0:
+            f = 0.0
         for i in range(N):
             nv[i] = v[i] * f
             nx[i] = x[i] + nv[i] * dt
@@ -184,5 +190,5 @@ def step(x, v, target, P, y, W, C, w2, tw, dt, nx, nv, S):
 def warm() -> None:
     """Compile (the first run on this tree) or load the kernels now, not on a session's first tick."""
     z = np.zeros(N)
-    step(z, z, z, np.zeros(PACK), np.zeros((1, N)), 1.0, 1.0, 1.0, 1.0, 0.0, np.empty(N), np.empty(N), np.empty(SCRATCH))
+    step(z, z, z, np.zeros(PACK), np.zeros((1, N)), 1.0, 1.0, 1.0, 1.0, 0.0, np.empty(N), np.empty(N), np.empty(SCRATCH), False)
     is_still(z, z, z)

@@ -14,7 +14,10 @@ velocity so no crank rate (J·v) exceeds W, then the step that made, again
 gets the full budget and several share it. Not covered: a step on top of
 one still ringing, worst a reversal at full acceleration (a 2·room jump:
 ≤ (2κ − 1)/κ = 1.29 room, 1.18 measured on a yaw target flipped mid-way at W 616 RPM),
-paid from the chatter half and TORQUE_SHARE.
+paid from the chatter half and TORQUE_SHARE. A flip (M6: a target set behind the moving
+stream, StreamFilter.set) is braked instead: v to a stop at the room on the moving legs,
+never through zero, then the spring from rest. The spring alone caps its command on the
+largest leg, so a sideways flip leaves the reversing leg a weak brake and it runs on.
 Taken over faster than W (a planned move cut short: its peak is past W), the
 filter first brakes along v until the crank rates are back within W, never
 a jump in speed: as hard as the room left by the extra chatter, (over − 1)·C,
@@ -58,6 +61,7 @@ class StreamFilter:
         self.good = self.x.copy()  # the last pose its budget held at (where a refused stream stops)
         self.refused: str | None = None  # why it stopped short (a gravity limit), till taken (take_refusal)
         self.blocked = False  # stopped short: targets where gravity does not hold are not taken
+        self.braking = False  # a target flipped behind the moving stream (set): braked to a stop, not sprung (M6)
         kern.warm()
 
     def _refresh(self, t: float) -> None:
@@ -93,7 +97,7 @@ class StreamFilter:
         """x, v one step on (the kernel), the pose."""
         nx, nv = np.empty(6), np.empty(6)
         kern.step(self.x, self.v, self.target, self._packed[1], y, self.budget.W, self.budget.C,
-                  self.omega ** 2, 2 * self.omega, dt, nx, nv, self._scratch)
+                  self.omega ** 2, 2 * self.omega, dt, nx, nv, self._scratch, self.braking)
         self.x, self.v = nx, nv
         return nx.copy()
 
@@ -108,13 +112,18 @@ class StreamFilter:
         assert L is not None  # _refresh raises where it has none
         if self._packed[0] is not L:
             self._packed = (L, kern.pack(L.J, L.A, L.VA, L.V, L.room))
-        return self._step(L.y, dt)
+        x = self._step(L.y, dt)
+        if self.braking and not self.moving():  # stopped: the spring takes over from rest
+            self.braking = False
+        return x
 
     def set(self, pose) -> None:
         """The latest command from the UI (stopped short of a gravity limit: taken only where gravity holds)."""
         pose = np.array(pose, float)
         if self.blocked and self.holds is not None and not self.holds(pose):
             return
+        if self.moving() and float(self.v @ (pose - self.x)) < 0:  # a flip: the new target is behind the stream's motion
+            self.braking = True
         self.blocked, self.target = False, pose
 
     def reset(self, pose, vel=None) -> None:
@@ -122,7 +131,7 @@ class StreamFilter:
         planned move handing over at its end (at rest) or cut short by a new stream."""
         self.x = np.array(pose, float)
         self.v = np.zeros(6) if vel is None else np.array(vel, float)
-        self.target, self.good, self.blocked = self.x.copy(), self.x.copy(), False
+        self.target, self.good, self.blocked, self.braking = self.x.copy(), self.x.copy(), False, False
         self.last, self.since = None, -np.inf
 
     def moving(self) -> bool:
