@@ -30,9 +30,9 @@ test('a window shows while it is on the desk and its panel wants it; any group m
   td.tabs.away('calibrate', false);
   assert.equal(shown.get('drives'), true);
   assert.equal(shown.get('calibrate'), true, 'Control, Calibration and Monitor on the desk at once');
-  cal.show(false);
+  cal.show(false, 'Streaming or Move');
   assert.equal(shown.get('calibrate'), false, 'its panel asked it off');
-  assert.deepEqual(td.tabs.item('calibrate'), { title: 'calibrate', on: true, want: false });
+  assert.deepEqual(td.tabs.item('calibrate'), { title: 'calibrate', on: true, want: false, why: 'Streaming or Move' }, 'the menu says what it waits for');
   cal.show(true);
   td.tabs.away('power', true);
   assert.equal(shown.get('power'), false);

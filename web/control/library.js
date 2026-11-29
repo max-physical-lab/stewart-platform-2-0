@@ -2,7 +2,7 @@
 // one menu at the top left; a press puts a window on the desk or takes it off (its × does too). Any mix may be on the desk at once
 // (the tabs this replaces showed one group at a time). What this machine cannot use is not in the menu at all (offer: a real
 // machine has no Pitcher or Disturb, a platform rig no Legs). A window shows when it is on the desk AND its panel wants it
-// (Script in Script mode…): the menu marks one that waits for its mode. What is on the desk is remembered in this browser.
+// (Collision in Streaming or Move…): the menu marks one that waits, with what it waits for (show(v, why)), in amber. What is on the desk is remembered in this browser.
 // Wraps the desk (win/desk.js) panels get, so no panel changes.
 import { el } from './ui.js';
 
@@ -24,12 +24,13 @@ export function library(desk) {
   const listeners = [];
   const td = Object.create(desk);
   td.add = (opts) => {
-    const rec = { inner: null, want: true, title: opts.title ?? opts.id, pinned: !!opts.pinned };
+    const rec = { inner: null, want: true, why: null, title: opts.title ?? opts.id, pinned: !!opts.pinned };
     if (rec.pinned) on.add(opts.id); // pinned (Power: the page's one E-stop): always on the desk, no ×, not in the menu
     const w = desk.add({ ...opts, onClose: rec.pinned ? null : () => td.tabs.away(opts.id, true) });
     rec.inner = w.show;
     wins.set(opts.id, rec);
-    w.show = (v) => { rec.want = v; rec.inner(v && on.has(opts.id)); listeners.forEach((fn) => fn(opts.id)); };
+    // why: what a window that does not show waits for (the menu says it), e.g. 'Streaming or Move mode'
+    w.show = (v, why = null) => { rec.want = v; rec.why = v ? null : why; rec.inner(v && on.has(opts.id)); listeners.forEach((fn) => fn(opts.id)); };
     if (!on.has(opts.id)) rec.inner(false);
     return w;
   };
@@ -44,8 +45,8 @@ export function library(desk) {
       listeners.forEach((fn) => fn(id));
     },
     isAway: (id) => !on.has(id),
-    /** id -> {title, on (on the desk), want (its panel shows it)} | null (no such window on this page) */
-    item: (id) => { const r = wins.get(id); return r && !r.pinned && offered.get(id) !== false ? { title: r.title, on: on.has(id), want: r.want } : null; },
+    /** id -> {title, on (on the desk), want (its panel shows it), why (what it waits for)} | null (no such window on this page) */
+    item: (id) => { const r = wins.get(id); return r && !r.pinned && offered.get(id) !== false ? { title: r.title, on: on.has(id), want: r.want, why: r.why } : null; },
     /** {id: bool}: which windows this machine can use (main.js, from hello) */
     offer(o) { for (const [id, v] of Object.entries(o)) offered.set(id, !!v); listeners.forEach((fn) => fn(null)); },
     onChange: (fn) => { listeners.push(fn); },
@@ -63,8 +64,9 @@ export function libraryMenu(td) {
     const it = td.tabs.item(id);
     if (!it) return null;
     const b = el('button', { class: `libitem${it.on ? ' on' : ''}`, type: 'button', role: 'menuitemcheckbox', 'aria-checked': String(it.on),
-      title: !it.want ? 'waits for its mode (it shows when its panel does)' : it.on ? 'take it off the desk' : 'put it on the desk',
-      onclick: () => { td.tabs.away(id, it.on); paint(); } }, el('i', { class: 'box', 'aria-hidden': 'true' }), it.title);
+      title: !it.want ? `waits for ${it.why ?? 'its mode'}: it shows then${it.on ? '' : ', if it is on the desk'}` : it.on ? 'take it off the desk' : 'put it on the desk',
+      onclick: () => { td.tabs.away(id, it.on); paint(); } }, el('i', { class: 'box', 'aria-hidden': 'true' }), it.title,
+      it.want ? null : el('span', { class: 'wait' }, `waits: ${it.why ?? 'its mode'}`));
     if (!it.want) b.classList.add('na');
     return b;
   };
