@@ -71,3 +71,34 @@ def test_the_guard_needs_two_ticks_for_a_reference_then_checks():
     g.push(0.0, np.zeros(6))
     g.push(1 / RATE, np.radians(np.full(6, 50.0)) / 1000)  # the reference is the first velocity: never a stop on it
     assert g.n == 2
+
+
+class _Hold:
+    """A host that holds 0 rad, then lets go (a release or a stop) and sends the reads, 0.05° off: the bench's 2026-11-30 release."""
+
+    def __init__(self, rebase: bool):
+        self.rebase, self.rebased, self.n = rebase, 0, 0
+
+    def tick(self, t, st):
+        self.n += 1
+        if self.n == 6:
+            self.rebased += self.rebase
+        return np.zeros(6) if self.n < 6 else np.radians(np.full(6, 0.05))
+
+
+def _run(host) -> None:
+    from types import SimpleNamespace
+
+    from host.realrun import RealRunner
+
+    st = SimpleNamespace(state="on", q=np.zeros(6))
+    m = SimpleNamespace(status=lambda: st, send=lambda q, t: None)
+    r = RealRunner(host, m, SimpleNamespace(now=lambda: 0.0))  # pyright: ignore[reportArgumentType]
+    for i in range(12):
+        r._tick(i / RATE)  # pyright: ignore[reportPrivateUsage]
+
+
+def test_a_host_that_lets_go_sends_the_reads_without_tripping_the_guard():
+    with pytest.raises(RuntimeError, match="commanded crank accelerates"):  # the step itself is 32,000 deg/s² at the tick
+        _run(_Hold(rebase=False))
+    _run(_Hold(rebase=True))  # rebased: the guard's reference starts again from the reads (the jump check bounds the step)

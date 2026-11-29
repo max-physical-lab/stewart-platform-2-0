@@ -34,6 +34,7 @@ from host import tape
 from host.refused import Refused
 
 from host.scriptrun import ScriptRun
+from host.rigfold import fold_zero, snapshot  # (the whole-turn fold and the page's block)
 
 HZ = RATE  # the one tick (host/rate.py): the crank rig runs on the platform's 800 Hz link (P1.14b2)
 
@@ -56,7 +57,7 @@ class Engine:
         self.ramp: dict | None = None  # a min-jerk move or trim: {c0, dq, T, t0, legs, th, trim}
         self.enabling: float | None = None  # link s the Enable was asked at
         self.recovering: tuple[float, float] | None = None  # (since, last rung) while `recover` climbs (host/recover.py)
-        self.last_stat = 0.0
+        self.last_stat, self.rebased = 0.0, 0  # rebased: a count of the times the command let go (a stop, a release: realrun's guard)
         self.note = ""  # the last outcome in words (a refused move, a failed enable, a recover's end): the page shows it
         self.task = "idle"
         self.run: ScriptRun | None = None
@@ -140,7 +141,7 @@ class Engine:
     def do_release(self) -> None:
         """Release the legs (limp). The G474 refuses a release over unknown legs; that refusal is raised to the verb's page."""
         self.run_end("aborted", "release")
-        self.ramp = self.c = None
+        self.ramp, self.c, self.rebased = None, None, self.rebased + 1  # (the next ticks send the reads: a step, not an acceleration)
         self.task = "releasing"
         self.m.power("release")
 
@@ -171,7 +172,7 @@ class Engine:
             self.m.power("stop")
         except Exception as e:
             self.log("stop refused:", e)
-        self.c = self.ramp = self.enabling = None
+        self.c, self.ramp, self.enabling, self.rebased = None, None, None, self.rebased + 1
         self.task = "stopped: " + why
 
     # ---- moves (verb legs.move, calrun.trim) ----
@@ -291,38 +292,8 @@ class Engine:
             self.do_stop("the rig is closing")
 
     def refresh_status(self, st, r) -> None:
-        if self.clock.now() - self.last_stat < 0.2:
-            return
-        self.last_stat = self.clock.now()
-        m, run = self.m, self.run
-        msg = getattr(m, "msg", None)
-        lp = self.runner.period.summary()
-        self.snap = {"state": st.state, "drives": list(st.drives), "fault": st.fault or "", "task": self.task, "note": self.note,
-                     "current": list(self.s.calib.current_ma), **lp, "loop_window": self.runner.period.window(),
-                     "cfg_ok": bool(msg is not None and m.holds(msg.cfg)),
-                     "theta": [round(float(x), 2) for x in self.theta(r)],
-                     "run": None if run is None else {"n": run.n, "phase": run.phase, "prog": run.prog, "dur": run.dur,
-                                                      "to": np.asarray(run.start.to).tolist(), "why": run.why, "file": run.file, "stat": run.stat}}
-
+        if self.clock.now() - self.last_stat >= 0.2:  # the page's legs block (host/rigfold.py snapshot), five times a second
+            self.last_stat, self.snap = self.clock.now(), snapshot(self, st, r)
 
 def fmt(th) -> str:
     return " ".join("%.1f" % x for x in th)
-
-
-def fold_zero(eng: Engine, legs: list[int]) -> None:
-    """A zero beyond half a turn is a whole turn plus a fraction: Stop (braked, holding), relabel the whole turn (ORIGIN: nothing moves,
-    host/rezero.py), save, Enable again in place. The leg is what it was: its theta is the same. P1.14c: the one route to rezero is
-    calverbs.zero_apply (calrun.zero.apply), so the fold goes through it with the rig's own theta as the truth; it refuses unless the
-    machine is stopped, and then the fold fails safe and says why."""
-    from host import calverbs  # noqa: PLC0415
-
-    eng.log("fold zero of legs", legs, "zero", eng.zero[legs].round(2).tolist())
-    eng.do_stop("whole turn of the zero")
-    try:
-        calverbs.zero_apply(eng, legs, [float(x) for x in eng.th_now()], eng.s.calib.rev, source="fold")
-    except Exception as e:
-        eng.log("fold failed:", e)
-        eng.task = f"fold failed (stopped): {e}"
-        return
-    eng.log("folded: zero", eng.zero.round(2).tolist())
-    eng.begin_enable()

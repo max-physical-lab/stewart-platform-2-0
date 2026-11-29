@@ -90,9 +90,10 @@ def test_silence_restart_forgets_qok_and_reboot_recovers(emu):
         s.emulator.command(f"fault {leg} mute")
     s.clock.sleep(1.5)
     assert s.machine.qok == 0  # the firmware forgot every angle a silent drive hid
-    with pytest.raises(ValueError, match="unknown|position"):  # the host's own word for the pose: no valid angles
+    # refused: a silence latches the fault, and the one rule set (host/powerrules.py) says the state before the pose (no valid angles)
+    with pytest.raises(ValueError, match="not while fault|unknown|position"):
         s.drive_power("enable")
-    with pytest.raises(ValueError, match="unknown"):
+    with pytest.raises(ValueError, match="not while fault|unknown"):
         s.drive_power("release")
     for leg in range(6):  # the supply cut while silent: each 0x31 reads 0 where its shaft stands
         s.emulator.command(f"fault {leg} restart")
