@@ -94,12 +94,29 @@ class Engine:
         if st.state not in ("on", "stopped"):
             raise Refused(f"the machine is {st.state}: Enable it first")
         dur = size_run(req, th)
+        ease = self._ease(req, th, dur)  # refused (Refused) where the pose cannot brake the path
         self.run_seq += 1
         self.run = ScriptRun.for_start(req, dur, self.run_seq)
         self._calib_sha = tape.calibration_identity()["calibration_sha"]
         if st.state == "stopped":
             self.begin_enable()
         return f"peak {req.peak:.1f} deg/s, {dur:.2f} s"
+
+    def _ease(self, req, th: np.ndarray, dur: float) -> tuple[float, str]:
+        """The pause/resume ease of this path, at the poses it runs through (host/planpeak.py): the planner's own torque budget on the
+        platform model (the same rig and MuJoCo model the planner uses), with the drive's amax as the other bound."""
+        from host.planpeak import ease_for_path  # noqa: PLC0415
+        from host.dynamics import Dynamics  # noqa: PLC0415
+        from host.realtwin import rig_of  # noqa: PLC0415
+        from .run import amax_crank, path_samples  # noqa: PLC0415
+
+        if getattr(self, "_dyn", None) is None:
+            self._dyn = Dynamics(rig_of())
+        th_s, dth_s = path_samples(req, th, dur)
+        try:
+            return ease_for_path(self._dyn, 800.0, th_s, dth_s, np.radians(amax_crank()))
+        except ValueError as e:
+            raise Refused(str(e)) from e
 
     def _begin_run(self) -> None:
         run = self.run

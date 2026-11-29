@@ -5,6 +5,7 @@ rate; the ease stays for a pause or a resume (host/scriptrun.py)."""
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from host.admit import parse_start, size_run
 from host.scriptrun import ScriptRun
@@ -14,7 +15,7 @@ PEAK = 200.0  # deg/s: 2·peak²/far under the 5,000 deg/s² cap at this duratio
 DUR = 0.302  # s: the run's duration at that peak (a roundtrip covers A = peak·dur/π, and its peak is A·π/dur)
 
 
-def _run(tmp_path, mode="roundtrip", peak=PEAK, dur=DUR):
+def _run(tmp_path, mode="roundtrip", peak=PEAK, dur=DUR, amax_dps2=None):
     a = peak * dur / np.pi  # the roundtrip's excursion for that peak and duration (size_run inverts this)
     st = parse_start({"mode": mode, "to": (TH0 + a).tolist(), "peak": peak}, TH0)
     assert abs(size_run(st, TH0) - dur) < 1e-9  # the sizing agrees with the requested duration
@@ -54,12 +55,23 @@ def test_a_pause_still_eases_to_rest_and_a_resume_back_to_speed(tmp_path):
         t += 0.005
         run.step(t)
     run.want = False
-    for _ in range(int(EASE / 0.005) + 5):
+    for _ in range(int(run.ease / 0.005) + 5):
         t += 0.005
         run.step(t)
     assert run.phase == "paused" and run.rate == 0.0
     run.want = True
     t += 0.005
     run.step(t)
-    assert 0.0 < run.rate < 1.0  # back up to speed over EASE, not in a step
+    assert 0.0 < run.rate < 1.0  # back up to speed over its ease, not in a step
     run.end("aborted", "test", t)
+
+
+def test_the_ease_is_the_paths_peak_speed_over_the_drives_acceleration(tmp_path):
+    """ease = peak / amax at the crank: a pause changes the crank speed at no more than the drive's acceleration ceiling (no constant)."""
+    from host.crankrig.run import amax_crank, ease_time, peak_speed
+
+    run = _run(tmp_path, peak=PEAK, dur=DUR)
+    assert run.ease == pytest.approx(PEAK / amax_crank(), rel=1e-9)
+    assert run.ease == pytest.approx(ease_time(peak_speed(run.start, TH0, DUR), amax_crank()), rel=1e-9)
+    assert peak_speed(run.start, TH0, DUR) == pytest.approx(PEAK, rel=1e-6)  # a roundtrip's peak is A·π/dur, the asked peak
+    run.end("aborted", "test", 0.0)

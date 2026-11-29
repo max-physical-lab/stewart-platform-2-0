@@ -18,7 +18,12 @@ import numpy as np
 from host import paths, tape
 from host.tape import REPLAY_DT, Recording
 
-MIN_PEAK = 10.0  # deg/s
+# A leg's delay is identified only if it moves at least one encoder count per fine search step (the fit's own grid, FINE_STEP): below
+# that the read position is quantization, not the command's delay (X47's derivation, on main). The same bound gates the run (its fastest leg).
+# (Measured: the still legs' readback σ is 0.001°, the bootstrap CI of the delay is ~0.9 ms at every travel and peak, so neither says more.)
+COUNT_DEG = 360.0 / 2**18  # the encoder's count (18 bits)
+FINE_STEP = 1e-4  # s: the fine delay search's step (stat below)
+MIN_PEAK = COUNT_DEG / FINE_STEP  # deg/s: 13.7
 MAX_DELAY = 0.060  # s
 DEG = 180 / np.pi  # radians -> degrees (a shadow window is in radians)
 
