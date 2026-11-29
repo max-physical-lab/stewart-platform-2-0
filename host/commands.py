@@ -77,6 +77,9 @@ def apply(live, msg: dict, page=None) -> None:
         powerrules.check(act, powerview.view(h, m, failed=getattr(live.runner, "failed", None)),
                          powerrules.Ctx("sim", force=msg.get("force") is True, leg=msg.get("leg")))
         m.power(act)
+    elif kind == "cal":  # the calibration reads (12 §3.5): the same file, the simulation answers them too (free)
+        from host import calverbs  # noqa: PLC0415
+        live.emit({"type": "cal", "action": msg.get("action"), "to": page, "id": msg.get("id"), "ok": True, "data": calverbs._json(calverbs.read(msg))})
     elif kind == "sim" and msg.get("action") in disturb.ACTIONS:  # the world's (host/disturb.py)
         disturb.command(live, msg)
     elif kind == "sim":
