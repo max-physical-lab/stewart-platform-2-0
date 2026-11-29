@@ -16,14 +16,14 @@ from .host import Hold
 from .motion import as_pose
 from .plan import plan_path
 from .rigdata import MOVE_SPEED
-from . import disturb, modectx, modegate, powerrules, powerview, rallylive, returner, scriptverb, streamverb, world
+from . import disturb, modectx, modegate, powerverb, rallylive, returner, scriptverb, streamverb, world
 from .aims import RETURN_RANGE, return_aim
 
 
 def apply(live, msg: dict, page=None) -> None:
     if not isinstance(msg, dict):
         raise ValueError(f"a command is a JSON object, not {type(msg).__name__}")
-    kind, h = msg["type"], live.host
+    kind = msg["type"]
     if kind == "mode":
         live._set_mode(msg["mode"], page)
     elif kind == "stream":  # host/streamverb.py: the one handler of the verb
@@ -54,11 +54,8 @@ def apply(live, msg: dict, page=None) -> None:
         aim(live, msg)
     elif kind == "rally":  # Rally's wall (host/rallylive.py): kept for the mode, in force at once if it is on
         rallylive.configure(live, msg, page)
-    elif kind == "power":  # the one rule set (host/powerrules.py): the sim refuses what the real machine's host refuses
-        act, m = str(msg.get("action")), live.runner.machine
-        powerrules.check(act, powerview.view(h, m, failed=getattr(live.runner, "failed", None)),
-                         powerrules.Ctx("sim", force=msg.get("force") is True, leg=msg.get("leg")))
-        m.power(act)
+    elif kind == "power":  # host/powerverb.py: the one handler of the verb (the sim's backend: the one rule set, host/powerrules.py)
+        powerverb.power(live, msg)
     elif kind == "cal":  # the calibration reads (12 §3.5): the same file, the simulation answers them too (free)
         from host import calverbs  # noqa: PLC0415
         live.emit({"type": "cal", "action": msg.get("action"), "to": page, "id": msg.get("id"), "ok": True, "data": calverbs._json(calverbs.read(msg))})

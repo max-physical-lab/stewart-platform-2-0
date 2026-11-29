@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from hwc.serve.inbox import refusal
 
-from . import agentarm, calverbs, leasing, modegate, realmachine, realmodes, realmove, realrecord, realscripts, scriptverb, streamverb, verbs, wire
+from . import agentarm, calverbs, leasing, modegate, powerverb, realmachine, realmodes, realmove, realrecord, realscripts, scriptverb, streamverb, verbs
 from host import rigverbs
 from .policy import KINDS, REAL_POLICY
 
@@ -62,23 +62,6 @@ def _no(live, page, msg, why: str) -> bool:
     return False
 
 
-def power(live, msg: dict) -> None:
-    """A power action (Session.power's rules). Anything but Enable ends what drove the machine whether or not the G474 took it (a Stop it
-    refuses, a link that drops mid-command): the host holds where it is, never a mode still running toward a target."""
-    action = msg.get("action")
-    if action not in wire.ACTIONS:
-        raise ValueError(f"power: {action!r}: one of {wire.ACTIONS}")
-    if live.crank is not None:  # the crank-level rig: its engine's own enable, release, stop (host/rigverbs.py power)
-        with live.crank.lock:
-            rigverbs.power(live.crank, action, msg.get("leg"), force=msg.get("force") is True)
-        return
-    try:
-        live.session.power(action, force=msg.get("force") is True, leg=msg.get("leg"))
-    finally:
-        if action != "enable":
-            live.hold()
-
-
 def mode(live, name: str, msg: dict | None = None, page=None) -> None:
     """A mode (host/modegate.py says which may run): idle holds; move and script hold with their label (Go and Run need no mode
     switch: modeless, 04 P1.4); balance is a real trial (host/realmodes.py start: its secs, scale and record); the rest is refused with what it misses."""
@@ -115,13 +98,8 @@ def run(live, page, msg: dict) -> None:
     kind = msg["type"]
     if not leads(live, msg, page):
         raise ValueError(f"{kind}: page #{page} no longer leads (the lease is {live.lease.holder})")
-    if kind == "power" and msg.get("action") == "recover":  # the crank-level rig's ladder (host/recover.py), a power verb
-        if live.crank is None:
-            raise ValueError("power recover: this machine is not a crank-level rig")
-        with live.crank.lock:
-            live.crank.note = rigverbs.run(live.crank, "recover", msg)
-    elif kind == "power":
-        power(live, msg)
+    if kind == "power":  # host/powerverb.py: the one handler of the verb (the recover ladder included)
+        powerverb.power(live, msg)
     elif kind == "mode":
         mode(live, str(msg.get("mode")), msg, page)
     elif kind == "ladder":
