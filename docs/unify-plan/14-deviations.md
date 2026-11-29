@@ -56,3 +56,29 @@
 | X50 | stamp j21（`--from 6`，37 min）在第 12 階段 `balance.contacts` 被拒：60 N 拖曳下 leg_3 rod_yoke/clamp_b × leg_4 crank_yoke/clamp_a 壓入 2.42／2.03 mm；leg_5 crank_yoke/clamp_b × moving_plate 網格互穿、代理相距 0.22 mm。沒有寫出 stamp | (a) 接觸對有作用但壓入超過容差：剛度或單側 PAD 不足，待量；(b) 代理沒有覆蓋網格（contact proxy gap 這一類）。每修一處就花 37 min 雲端重跑，一次只看到一批失敗 | stamp-day-a：兩個缺陷各自找根因（不放寬閘），(b) 以類別修（所有腿的 clamp_b，含鏡像件）；在 felix 用 j21 的產物迴圈跑 build＋contacts（分鐘級），survey 一次列出所有失敗；本地過了才送 j22 |
 | X51 | 列車第 17 次在第 5 步 basedpyright 失敗（`tests/test_real_emu.py:91` 找不到 `modectx.from_real`）；lane-m0-f 只補回 modectx，第 18 次照跑 | X48 的 rebase 丟掉合併 commit 時，連同合併裡手寫的解衝突內容一起丟了（evil merge）：`git show --remerge-diff` 顯示 779eeb38、4da6ff23、9435e41d 帶手寫內容，其中 53 行在任何列車分支都沒有——`host/modegate.py` 的 tilt cap 讀值（11 行）、`host/realmodes.py` 經 `modectx.from_real` 的實機 mode 啟動（13 行，P5.1 實機半邊因此沒接上，lint 抓不到）、`test_modectx` 的 from_real 測試（25 行） | 停掉第 18 次；lane-m0-f 依現行 Lane A／E 程式碼補回三塊（fast-forward），再從第 1 步跑第 19 次。規則：rebase 要丟合併 commit 前，`git show --remerge-diff <merge>` 必須為空或已搬過去；協調者對每條列車分支的 rebase 都做這個檢查。補完後第 19 次過第 1–5 步，停在第 5b 步：lane-e-charuco 底部仍是 M0F 四個 commit 的 rebase 前副本（db9a2273…55726f53），m0f 以新 sha 重放後 merge 看到兩份（8 檔）——X48 的檢查只查了舊 Lane A／D 的祖先，沒查舊 M0F。Lane E `rebase --onto origin/m0f-p51-real 55726f53`（只重放自己的 17 個）。檢查規則補上：每條列車分支 `git log <前一步>..<分支>` 只能是自己的 commit（patch-id 與作者核對）|
 | X52 | 修 X50 時把胖檢查改為「代理到網格的單向 Hausdorff ≤ PAD+TOL」，felix 預覽有 89 個代理超過（motor_block 19–20 mm、gear_output 8.3、mount_upper 8.0、fork 5.8、crank_hub 5.4、yoke 5.0…）；stamp-day-a 把它降為警告（35d172e1），以 contacts 探針為準 | 原本的胖檢查跳過 cut／分解的代理，所以這些外凸一直沒被量過；凹形零件的凸塊必然外凸。探針只查拖曳情境裡「漏掉的接觸」，查不到運動空間裡的「假接觸」（孿生停住、實機其實有間隙）＝保真度錯誤，不是安全錯誤 | 這次 stamp（j24）接受警告：與先前已 stamp 的 assets 相同，不是退步。SD-motion 那個 stamp day 把它改回拒絕：每個超標代理要嘛 `fat_ok`（在 space 階段的認證姿態上，該代理到每個鄰件網格的最小距離 > 0，逐代理記錄），要嘛切開 |
+
+## X47 驗證：W-B 與 26 個 accept 基線（2026-11-29，Lane D）
+
+資料：felix `~/tmp/sp2/runs/` 的 W-B run（175942–180024，25 個檔；175952 中止不計；175920、175859 false gate 不計）；accept 基線的 66 個 provenance run（52 roundtrip + 14 sequence）。重算用 `x47-perleg` 1fc91d68 的 `tapestat.stat` 與 `accept.lag_ms`。
+
+**① W-B 逐 run（Master (a)(b) 的核對）**
+
+- 每個 run 只有一條腿過 MIN_PEAK_LEG（13.7 °/s），移動腿峰值 157–199 °/s。新 `delay_ms` 等於該腿自己的 lag，25/25，差 0.00 ms（±1 ms 通過）。
+- 該腿自己的 lag：10.9–14.8 ms，中位數 11.8 ms（Master 的 10.5–15.5、中位 ~11.75）。
+- 舊的全六腿平均：重連前 40.3–51.9 ms（175942–175951，七個 run）；重連後 1.8–2.5 ms（175958 起）。Master (a) 的 40–52 與 1.8–2.5 成立。
+- 六腿誤差 max：舊規則 1.85–8.05°（重連前 5.1–8.0°）；新規則 0.59–1.43°；未移位的 raw 2.14–3.64°。Master (a) 的 raw 2.1–3.6° 成立。
+- **與 Master (b) 不符的地方**：Master 說移位後 ≤1.14°。Master (b) 不成立：180003 1.43、180010 1.30、180021 1.23；其餘 22 個 ≤ 1.12°（最大的是 175942 1.116；先前寫的「≤1.04」是錯的）。待 Master 確認其計算（只算移動腿？去掉首尾 tick？）。
+- 結論：X47 的規則對這批資料選到正確的腿，`tapestat` 不需再改。
+
+**② 26 個 accept 基線（host/accept_motions.json，26 個 motion 共用兩組 baseline）**
+
+重算：`accept.lag_ms`（行程 ≥ 5° 的腿取中位數）與 worst run 的 `stat.max`。用舊規則重算完全重現 pin（13.0、2.707、12.73、1.637），所以 pin 就是這兩個量的舊值。
+
+| 群組 | delay_ms：pin → 新 | max_err_deg（worst run）：pin → 新 |
+|---|---|---|
+| roundtrip（52 run） | 13.0 → 12.772（−0.23 ms） | 2.707（112717）→ 2.497（112837）；112717 本身 2.707 → 1.915（delay 17.85 → 14.55） |
+| sequence（14 run） | 12.73 → 12.73（不變） | 1.637（120000）→ 0.651（115953）；120000 本身 1.637 → 0.56（delay 24.05 → 13.15） |
+
+- 有偏的是：roundtrip 的 delay 與 max；sequence 的 max（delay 在行程 ≥ 5° 的腿上已經夠好，但 max 仍含慢腿造成的誤差）。
+- `host/accept_motions.json` 已改寫成新規則（X47/X61，同樣的 66 個 provenance run，沒有新增 run）：roundtrip delay 13.0 → 12.772、max 2.707（112717）→ 2.497（112837）；sequence delay 12.73 → 12.73、max 1.637（120000）→ 0.651（115953）。舊值與理由保留在每組 baseline 的 `x47` 欄（`old`、`rule`）。`tests/test_accept.py` 釘住新值與舊值。
+- `accept.lag_ms` 在 X47 分支上已改為只平均「行程 ≥ 5° 且 `delay_legs` 含有的腿」。

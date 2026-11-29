@@ -269,7 +269,7 @@ class Engine:
         gate = run.start.gate if run else None
         q = np.radians(r)  # a stop: the legs hold where they read
         for i in range(6):
-            lim = err_limit(ramp_legs, i, phase, gate)
+            lim = err_limit(ramp_legs, i, phase, gate, peak_dps=run.start.peak if run else None)
             if lim is not None and err[i] > lim:
                 self.do_stop(f"leg {i} reads {r[i]:.2f} commanded {c[i]:.2f} (|err| {err[i]:.2f} > {lim})")
                 break

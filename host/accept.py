@@ -70,6 +70,7 @@ def lag_ms(t, cmd_deg, read_deg) -> tuple[float | None, list[int]]:
     tt = np.asarray(t, float)
     legs = [i for i in range(6) if np.abs(np.gradient(cmd[:, i], tt)).max() >= MIN_PEAK]
     st = stat(t, cmd, rd)
+    legs = [i for i in legs if i in st.get("delay_legs", [])]  # (X47: the legs the stat's own rule lets count: a leg that barely moves has no delay)
     if not legs or st.get("slow") or "delay_leg_ms" not in st:
         return None, []
     return float(np.mean([st["delay_leg_ms"][i] for i in legs])), legs

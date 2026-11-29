@@ -29,7 +29,8 @@ def err_limit(ramp_legs, leg: int, phase: str | None, gate: float | None) -> flo
     """deg that `leg` may read from its command before Stop. None: not gated (a run without a `gate` is only recorded)."""
     if phase in ACTIVE:
         return gate if gate else None
-    return RAMP_ERR if leg in ramp_legs else HOLD_ERR
+    th = errgate.thresholds(scope, peak_dps=peak_dps)  # a planned peak above the sampled one: ramp None (record only), hold CURRENT
+    return th["ramp"] if leg in ramp_legs else th["hold"]
 
 
 @dataclass(frozen=True)
@@ -48,7 +49,7 @@ def parse_start(args: dict, th_now: np.ndarray) -> Start:
     """The page's `start` {mode, to, peak[, gate][, traj, dt]} checked against where the legs are now (`th_now`, theta of each leg)."""
     try:
         peak = float(args["peak"])
-        gate = None if args.get("gate") is None else float(args["gate"])
+        gate = errgate.thresholds(peak_dps=peak)["ramp"] if args.get("gate") is None else float(args["gate"])  # X63 ①: default T_ramp
         mode = args.get("mode", "roundtrip")
         to = np.array(args["to"], float) if isinstance(args.get("to"), list) else float(args["to"]) if "to" in args else None
     except (KeyError, TypeError, ValueError) as e:

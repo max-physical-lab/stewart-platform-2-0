@@ -15,7 +15,7 @@ from host.analysis.replay import request
 from host.tape import Recording
 
 RUN = Path(__file__).resolve().parent / "fixtures/legs_realrun.jsonl.gz"
-GOLDEN = {'slow': False, 'n': 2031, 'peak': 96.37609372268753, 'delay_ms': 12.599999999999994, 'delay_leg_ms': [12.299999999999992, 12.499999999999996, 12.899999999999995, 12.399999999999991, 12.399999999999991, 13.099999999999994], 'rms': 0.12881291452451724, 'rms_leg': [0.11316024845347297, 0.1436213450678144, 0.12039386486496223, 0.14274583854746434, 0.11727026806633173, 0.13229095285987186], 'max': 0.7497713709678422, 'bias': 0.048290843148161545}
+GOLDEN = {'slow': False, 'n': 2031, 'peak': 96.37609372268753, 'delay_ms': 12.599999999999994, 'delay_leg_ms': [12.299999999999992, 12.499999999999996, 12.899999999999995, 12.399999999999991, 12.399999999999991, 13.099999999999994], 'delay_legs': [0, 1, 2, 3, 4, 5], 'rms': 0.12881291452451724, 'rms_leg': [0.11316024845347297, 0.1436213450678144, 0.12039386486496223, 0.14274583854746434, 0.11727026806633173, 0.13229095285987186], 'max': 0.7497713709678422, 'bias': 0.048290843148161545}
 GAP_GOLDEN = [
     "run                                    machine  peak  delay ms  spread  rms deg  max deg    bias",
     "a                                         real    96     12.60    0.80    0.129    0.750   0.048",
@@ -49,7 +49,7 @@ def test_min_peak_is_a_parameter_with_the_old_default():
     t = [k * 1e-3 for k in range(100)]
     cmd = [[0.001 * k] * 6 for k in range(100)]  # 1 deg/s
     assert tapestat.stat(t, cmd, cmd)["slow"] is True
-    assert tapestat.stat(t, cmd, cmd, min_peak=0.5)["slow"] is False
+    assert tapestat.stat(t, cmd, cmd, min_peak=0.5, min_leg=0.0)["slow"] is False  # the run gate; the per-leg gate is its own test
 
 
 def test_gap_table_is_unchanged():
