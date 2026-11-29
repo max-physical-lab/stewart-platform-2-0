@@ -7,7 +7,6 @@ Raw replies of each run go to design/out/multi-tune/<tag>.npz (board time, count
 from __future__ import annotations
 
 import argparse
-import glob
 import json
 from pathlib import Path
 
@@ -15,6 +14,7 @@ import numpy as np
 
 from .jog import Rig
 from . import group_run
+from host import machsel
 
 RAW = Path(__file__).resolve().parent.parent / "design" / "out" / "multi-tune"
 FAST = {"profile": "sine", "amplitude": 100.0, "omega": 6.0, "omega_end": 6.0, "duration": 6.0, "rise": 0.5, "fall": 0.5}
@@ -64,7 +64,7 @@ def main():
     ap.add_argument("--ids", default="4,5,6")
     a = ap.parse_args()
     ids = [int(x) for x in a.ids.split(",")]
-    rig = Rig((sorted(glob.glob("/dev/cu.usbmodem*")) or [""])[0], 16.0)
+    rig = Rig((machsel.usb_modems() or [""])[0], 16.0)
     if rig.br.error:
         raise SystemExit(rig.br.error)
     try:

@@ -70,6 +70,14 @@ class Transport(Protocol):
     def close(self) -> None: ...
 
 
+def open_serial(device: str, baud: int = 115200, *, timeout: float = 0, write_timeout: float | None = None):
+    """The one pyserial opener (19 §13-D): every port the host or a bench tool opens goes through here, exclusive: a second
+    process (or a terminal program) on the same port would stream against ours. Raises pyserial's errors as they are."""
+    import serial  # noqa: PLC0415 — pyserial: only the real link needs it
+
+    return serial.Serial(device, baud, timeout=timeout, write_timeout=write_timeout, exclusive=True)
+
+
 class SerialTransport:
     """A serial/CDC device through pyserial. The baud rate means nothing to a CDC port (USB bulk); a standard one
     keeps macOS from asking the driver for a custom rate (IOSSIOSPEED), which a pty (the emulator) refuses."""
@@ -79,8 +87,7 @@ class SerialTransport:
 
         self._serial = serial
         try:
-            # exclusive: a second host process (or a terminal program) on the same port would stream TARGETs against ours
-            self.port = serial.Serial(device, baud, timeout=0, write_timeout=write_timeout, exclusive=True)
+            self.port = open_serial(device, baud, timeout=0, write_timeout=write_timeout)
         except (OSError, serial.SerialException) as e:
             busy = "exclusively lock" in str(e) or getattr(e, "errno", None) in (errno.EBUSY, errno.EAGAIN)
             raise LinkClosed(f"{device}: " + (f"already open in another process ({e}; {owner.describe()}): only one host may "

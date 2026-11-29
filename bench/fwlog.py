@@ -8,16 +8,15 @@ from __future__ import annotations
 import argparse
 import time
 
-import serial
-
 from host import owner
+from host.linkio import open_serial
 
 from .recover import default_port
 
 
 def read_log(port: str, wait: float = 2.5, word: bytes = b"LOG!\n") -> str:
     owner.refuse_if_owned("bench.fwlog", "use host.client fw log (the hub reads it for you)")  # (host/owner.py)
-    with serial.Serial(port, 115200, timeout=0.2) as s:
+    with open_serial(port, 115200, timeout=0.2) as s:
         s.reset_input_buffer()
         s.write(word)
         end, buf = time.time() + wait, b""

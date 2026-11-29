@@ -17,7 +17,7 @@ SELECTED_BY = ("*.py", "*.sh", "docs/entrypoints.md", "deploy/*")
 ROOT = Path(__file__).resolve().parent.parent  # not tests.conftest: that imports the plant, and its warm-up needs fresh assets
 
 REG = ROOT / "deploy" / "entrypoints.json"
-LISTENER = re.compile(r"run_app\(|HTTPServer\(|serve_forever\(|TCPSite\(|serial\.Serial\(|SerialTransport\(|UsbSource\(|cv2\.VideoCapture\(")
+LISTENER = re.compile(r"run_app\(|HTTPServer\(|serve_forever\(|TCPSite\(|serial\.Serial\(|open_serial\(|SerialTransport\(|UsbSource\(|cv2\.VideoCapture\(")
 MAIN = re.compile(r"""if __name__ == ["']__main__["']""")
 ROLES = {"service", "client", "lab", "analysis", "study", "build", "tool", "library"}
 OWNERS = {"serial", "camera", "serial+camera", "n/a"}

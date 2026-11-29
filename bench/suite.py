@@ -1,17 +1,17 @@
 """Single-motor stress suite: runs a matrix of profiles on the board-timed stream, then analyzes and plots every run.
 
-    uv run python -m bench.suite [--port /dev/cu.usbmodemXXX] [--only name,name] [--id 3] [--tag label]
+    uv run python -m bench.suite [--port <device>] [--only name,name] [--id 3] [--tag label]
 
 No-load, operator-attended. Output: design/out/bench-lab/suite-<stamp>-<tag>/ (summary.json, summary.md, one PNG per run, summary PNGs)."""
 from __future__ import annotations
 
 import argparse
-import glob
 import json
 import time
 
 from .jog import Rig
 from .suite_report import ROOT, analyze, load, plot_run, summary_plots
+from host import machsel
 
 # name: (profile, amplitude deg out, omega, omega_end, duration s, rise s, fall s)
 MATRIX = {
@@ -67,7 +67,7 @@ def main():
     ap.add_argument("--tag", default="")
     ap.add_argument("--read-hz", type=float, default=400.0, help="board-polled 0x31 rate")
     a = ap.parse_args()
-    port = a.port or (sorted(glob.glob("/dev/cu.usbmodem*")) or [""])[0]
+    port = a.port or (machsel.usb_modems() or [""])[0]
     rig = Rig(port, 16.0)
     rig.read_hz = a.read_hz
     if rig.br.error:

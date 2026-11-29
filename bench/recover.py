@@ -10,7 +10,6 @@ A leg whose crank angle is already known (qok 1) refuses a reboot: that is not a
 from __future__ import annotations
 
 import argparse
-import glob
 import time
 
 import numpy as np
@@ -22,9 +21,9 @@ RATE = np.radians(5.0)  # rad/s
 
 
 def default_port() -> str:
-    ports = sorted(glob.glob("/dev/cu.usbmodem*"))
+    ports = machsel.usb_modems()
     if not ports:
-        raise SystemExit("no /dev/cu.usbmodem*: the G474 is not on USB (in DFU? then flash it)")
+        raise SystemExit("no USB modem: the G474 is not on USB (in DFU? then flash it)")
     return ports[0]
 
 
