@@ -2,7 +2,7 @@
 // drawn as a second ghost (--stage-simghost: translucent amber) and as the Compare window's numbers. A page builds it only when its
 // hello has a shadow (hello.shadow: a sim page has none, and none is built). A frame's shadow block says where it is: hidden.pose
 // and q (its six legs' joints, leg-major: 36 numbers). The ghost fades while the shadow runs behind the machine (lag_s past LAG_FADE)
-// and goes when the shadow is off, paused or lost. shadowTwin(app, desk, { send, feed }) is the page's one object: hello, frame, sample.
+// and goes when the shadow is off, paused or lost (the Both twin: below). shadowTwin(app, desk, { send, feed }) is the page's one object: hello, frame, sample.
 // The Both view (?view=both, user 11-30) passes `twin` (compare/twin.js): the shadow is then a solid machine beside the real one, never
 // faded, and a hello whose shadow is off turns it on (the `shadow` verb, free): the view is the two machines side by side.
 import { makeGhost } from '../ghost.js';
@@ -19,7 +19,7 @@ export const byLeg = (q) => Array.from({ length: 6 }, (_, i) => q.slice(6 * i, 6
  *  @param {{ send: Function, feed: object, build?: Function, win?: Function, twin?: {ghost: object} | null }} o
  *  build/win: injected for the tests (the page passes the real makeGhost and compareWindow); twin: the Both view's machine */
 export function shadowTwin(app, desk, { send, feed, build = makeGhost, win = compareWindow, twin = null }) {
-  let ghost = twin?.ghost ?? null;
+  let ghost = twin?.ghost ?? null, placed = false;
   const cmp = win(desk, { send, feed });
   return {
     /** the hello: the ghost exists only where the host has a shadow; the window shows then */
@@ -34,10 +34,16 @@ export function shadowTwin(app, desk, { send, feed, build = makeGhost, win = com
     frame(f) {
       const s = f?.shadow;
       if (ghost) {
-        const draw = !!s && !GONE.has(s.state) && s.hidden?.pose && s.q?.length === 36;
-        ghost.visible(!!draw);
-        if (draw && !twin) ghost.alpha(s.lag_s > LAG_FADE ? FADED : OPACITY);
-        if (draw) ghost.place(s.hidden.pose, byLeg(s.q));
+        const has = !!s && !!s.hidden?.pose && s.q?.length === 36;
+        if (twin) { // a machine, not a comparison: drawn wherever the shadow is (its state 'off' is the verdict's: the real one is off),
+          // and where it last was while paused or lost (no q then)
+          if (has) { ghost.place(s.hidden.pose, byLeg(s.q)); placed = true; }
+          ghost.visible(placed && !!s);
+        } else {
+          const draw = has && !GONE.has(s.state);
+          ghost.visible(draw);
+          if (draw) { ghost.alpha(s.lag_s > LAG_FADE ? FADED : OPACITY); ghost.place(s.hidden.pose, byLeg(s.q)); }
+        }
       }
       cmp.frame(f);
     },
