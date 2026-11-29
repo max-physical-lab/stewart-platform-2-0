@@ -187,9 +187,9 @@ def record(live, page, msg: dict) -> None:
     """A script with `record` (a slug, or "" for a stamped name): run `msg.name` and record it as <runs_dir>/<record>.json (host.paths)
     (host/realrecord.py); refused before anything starts if either fails. ({type: record} is gone: 00-R3.)"""
     name = msg.get("name")
-    if name not in realscripts.REGISTRY:
-        raise ValueError(f"script {name!r}: one of {list(realscripts.REGISTRY)}")
-    meta = {"script": name, "params": realscripts.params(msg), "machine": str(live.spec)}
-    label = f"{live.spec} machine: {realscripts.excite(**meta['params']).label}"  # (the run's own numbers, not the registry's defaults)
+    if name not in realscripts.KNOWN:
+        raise ValueError(f"script {name!r}: one of {list(realscripts.KNOWN)}")
+    meta = {"script": name, "params": realscripts.params_for(name, msg), "machine": str(live.spec)}
+    label = f"{live.spec} machine: {realscripts.build(meta['params']).label}"  # (the run's own numbers, not the registry's defaults)
     rec = realrecord.Recording(msg.get("record") or realrecord.stamp_name(str(live.spec), name), label, meta)
     realscripts.start(live, page, name, msg, rec)

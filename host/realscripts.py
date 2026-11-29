@@ -29,6 +29,7 @@ from ident.calibrate import HOME
 from . import certify
 from .ladder import FIRST_SCALE, RUNG, max_scale  # the ladder (host/ladder.py); max_scale re-exported for tests/test_real_scripts.py
 from .policy import CERTIFY_S
+from .posehold import pose_hold
 from .scripts import Script, ScriptRun, smoothstep
 
 DEFAULTS = {"scale": 0.25, "secs": 6.0, "taper": 1.0}
@@ -52,6 +53,8 @@ def excite(scale: float, secs: float, taper: float) -> Script:
 
 
 REGISTRY = {"excite": excite(**DEFAULTS)}  # what hello's `scripts` lists (the label)
+POSE_HOLD = "pose-hold"  # the camera stage's poses through the hub (host/posehold.py): a min-jerk move to each, a measured dwell
+KNOWN = (*REGISTRY, POSE_HOLD)  # the script names a command may name
 
 
 def params(msg: dict) -> dict:
@@ -60,6 +63,25 @@ def params(msg: dict) -> dict:
     if bad := [k for k, v in out.items() if isinstance(v, bool) or not isinstance(v, (int, float))]:
         raise ValueError(f"excite {', '.join(bad)}: numbers")
     return {k: float(v) for k, v in out.items()}
+
+
+def params_for(name: str, msg: dict) -> dict:
+    """A run's own numbers: excite's (params) or pose-hold's (its poses about home, mm and deg, and its dwell and move, s)."""
+    if name != POSE_HOLD:
+        return params(msg)
+    try:
+        poses = [[float(x) for x in p] for p in msg.get("poses", [])]
+        dwell, move = float(msg.get("dwell", 2.0)), float(msg.get("move", 2.0))
+    except (TypeError, ValueError) as e:
+        raise ValueError(f"pose-hold: poses (six numbers each, mm and deg about home), dwell and move (s): {e}") from e
+    if not poses:
+        raise ValueError("pose-hold: poses: at least one pose (six numbers each, mm and deg about home)")
+    return {"name": POSE_HOLD, "poses": poses, "dwell": dwell, "move": move}
+
+
+def build(p: dict) -> Script:
+    """The script a run's numbers name (the certify worker builds it from the same dict)."""
+    return pose_hold(p["poses"], p["dwell"], p["move"]) if p.get("name") == POSE_HOLD else excite(**p)
 
 
 class Run(ScriptRun):
@@ -119,16 +141,17 @@ def certified(walks, params: dict, home, rate: float):
 def start(live, page, name, msg: dict, recording=None) -> None:
     """A script's start, refused (ValueError) before anything changes: a known name, the machine on, nothing running, the whole trajectory
     and the way home in the motion space. Then it is the host's, under `page`'s lease (and `recording`, if any, taps the host)."""
-    if name not in REGISTRY:
-        raise ValueError(f"script {name!r}: one of {list(REGISTRY)}")
+    if name not in KNOWN:
+        raise ValueError(f"script {name!r}: one of {list(KNOWN)}")
     s = live.session
     if isinstance(s.host.mode, Run):
         raise ValueError("a script is running: Stop it first")
     s.require_on()
-    pr = params(msg)
-    script = excite(**pr)
-    if pr["scale"] > max_scale(live.completed):
-        raise ValueError(f"excite scale {pr['scale']:g}: the ladder allows at most {max_scale(live.completed):.3g} now "
+    pr = params_for(name, msg)
+    script = build(pr)
+    scale = pr.get("scale", 1.0)  # (a pose-hold is a full-scale motion: the ladder asks for its full rung too)
+    if scale > max_scale(live.completed):
+        raise ValueError(f"{name} scale {scale:g}: the ladder allows at most {max_scale(live.completed):.3g} now "
                          f"({RUNG:g} × the largest run to its end this session, {live.completed:g}; first rung {FIRST_SCALE:g})")
     p = s.ready()[0]
     if not np.allclose(p.home, HOME):
@@ -137,7 +160,7 @@ def start(live, page, name, msg: dict, recording=None) -> None:
     with s.runner.lock:
         since = s.host.setpoint.copy()  # (what the certification starts from: `drive` looks at it again)
     way = s.way_home(certified(certify.worker(p.signature), pr, p.home, s.runner.rate))
-    live.drive(page, Run(name, script, way, s.runner.next, pr["scale"]), recording, since, epoch)
+    live.drive(page, Run(name, script, way, s.runner.next, scale), recording, since, epoch)
     s.mode = "script"
     s.log.add("script", name=name, **pr)
 
