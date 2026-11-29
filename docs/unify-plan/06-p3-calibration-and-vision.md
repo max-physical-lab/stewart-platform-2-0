@@ -37,7 +37,7 @@ P3 做完之後：
 | G2 | camd 出錯會讓人知道，並自己重啟 | 擷取執行緒掛掉 → `/status` 回 503 `camera: dead`，行程 `exit(3)`，launchd 重啟 |
 | G3 | 視覺結果只有一個家 | `rg "boardcal.json\|zero.json\|zero_commands\|lg zero" ident/ vision/ host/ tests/` 無結果 |
 | G4 | 零點只有一個套用入口 | `calrun.zero.apply` 是唯一會呼叫 `rezero` 的動詞；GUI 與 CLI 一對一（`tests/test_verbs_parity.py` 與 `tests/control_verbs.test.mjs`，12 §6） |
-| G5 | skip 監視一套規則、兩張照片、不碰單張 | `rg "skiplanding\|def lg\(\|--apply" ident/ host/` 無結果；felix 上沒有獨立的 skiplanding 行程 |
+| G5 | skip 監視一套規則、兩張照片、不碰單張 | `rg "skiplanding\|def lg\(\|skipwatch check\|check --apply" ident/ host/`（新動詞 `calrun.skip.watch` 自己的 `--apply` 旗標是核可的路徑，不在此列；X37） 無結果；felix 上沒有獨立的 skiplanding 行程 |
 | G6 | 主機使用擬合後的相機與延遲 | `host/` 底下有 `Applied` 的 importer；`rg "ident.apply\|from .apply"` 無結果 |
 | G7 | 球偵測與板子偵測共用一個擷取 | 一個 grab 執行緒、fan-out 給兩個頭（`TapSource`） |
 | G8 | 步驟 bring-up（校準面板）從 GUI 與 CLI 都能走完 | 見 §9 與 §16 的實機步驟 |
@@ -99,7 +99,7 @@ P3 整體完成，必須同時成立：
    |---|---|
    | `rg "ctl/status.txt\|LEGSD\|legs_status" vision/` | 無 |
    | `rg "boardcal.json\|zero.json\|zero_commands\|lg zero" ident/ vision/ host/ tests/` | 無 |
-   | `rg "skiplanding\|def lg\(\|--apply" ident/ host/` | 無 |
+   | `rg "skiplanding\|def lg\(\|skipwatch check\|check --apply" ident/ host/`（新動詞 `calrun.skip.watch` 自己的 `--apply` 旗標是核可的路徑，不在此列；X37） | 無 |
    | `rg "8740\|8751\|100\.118\.39\.104" ident/ vision/ host/` | 只剩 `deploy/endpoints.json` 經 `host/paths.py` 讀取的路徑（P4.1 測試擋） |
    | `rg "def th_q\|def theta_of\|16 - th"` | 只在 `host/crankrig/crankmap.py`（P1.7 改名前是 `host/legs/safety.py:36-41`） |
    | `rg "0\.75 \*" vision/ ident/` | 只在 `vision/target.py` |
@@ -762,7 +762,7 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
 **驗收**
 
 - 全部測試通過。
-- `rg "skiplanding\|def lg\(\|--apply" ident/ host/` 無結果。
+- `rg "skiplanding\|def lg\(\|skipwatch check\|check --apply" ident/ host/`（新動詞 `calrun.skip.watch` 自己的 `--apply` 旗標是核可的路徑，不在此列；X37） 無結果。
 - P3.10 之後，felix 的 `ps` 沒有 `ident.skiplanding` 行程。
 
 **commit 邊界**：P3.7a、P3.7b 各一個。**回退**：revert；felix 上舊的 skiplanding 可以從 `board-wt` 暫時起回來，直到 P4.5。
