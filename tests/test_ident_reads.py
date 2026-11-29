@@ -9,7 +9,6 @@ import re
 import numpy as np
 import pytest
 
-from bench import read_cadence
 from ident import reads
 from ident.log import Health, Run
 
@@ -60,11 +59,10 @@ def test_the_boards_recorded_run_reads_59hz_alternating_11_23():
 
 
 def test_co_simulation_and_recorded_run_are_one_function():
-    """bench.read_cadence feeds the co-simulation's per-tick stamps to the function a Run's intervals go through."""
+    """A co-simulation's per-tick stamps go through the function a Run's intervals go through."""
     run = synthetic()
     got = reads.intervals_ms(run.stamp[:, 0], 0.0, run.tick_t > run.tick_t[0] + 1.0)
     assert np.array_equal(got, run.intervals_ms(0))
-    assert read_cadence.reads is reads
 
 
 def test_old_files_roundtrip(tmp_path):
@@ -118,14 +116,14 @@ def test_fw_const_refuses_what_is_not_a_plain_number(tmp_path, monkeypatch):
 
 
 def test_a_run_with_no_interval_does_not_crash(tmp_path):
-    """607 ticks (lk_a1.npz): after the first second left out there is no interval; the report says so, it does not fail."""
+    """607 ticks (lk_a1.npz): after the first second left out there is no interval: the cadence says so, it does not fail."""
     run = synthetic(n_s=0.76)
     assert len(run.tick_t) == 608 and all(len(x) == 0 for x in run.cadence())
     c = reads.cadence(np.zeros(0))
     assert c["n"] == 0 and np.isnan(c["hz"])
     assert "n     0" in reads.line("leg 0", np.zeros(0))
     run.save(tmp_path / "short.npz")
-    read_cadence.report((Run.load(tmp_path / "short.npz").cadence(), None, None))
+    assert all(len(x) == 0 for x in Run.load(tmp_path / "short.npz").cadence())
 
 
 def test_a_g474_restart_is_a_new_read_with_no_negative_interval():

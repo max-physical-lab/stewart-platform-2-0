@@ -13,7 +13,7 @@ from typing import Callable
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # host.* for the crank map (one definition)
-from host.crankrig.crankmap import q_th  # noqa: E402
+from host.rigmap import to_target  # noqa: E402
 from host import machsel
 
 FELIX = json.loads((Path(__file__).resolve().parent.parent / "deploy" / "endpoints.json").read_text())["hosts"]["felix"]["ssh"]  # the one table of hosts (deploy/endpoints.json)
@@ -258,8 +258,8 @@ def act_for(name: str, env: Env, st: dict) -> str:
 
 
 def keep_theta(q) -> str:
-    """The θ values (deg, comma-separated) that write every leg back as read: the crank map's q_th of each leg's angle at the snapshot."""
-    return ",".join(f"{q_th(i, math.degrees(x)):.6f}" for i, x in enumerate(q))
+    """The θ values (deg, comma-separated) that write every leg back as read: the crank map's theta of each leg's angle at the snapshot."""
+    return ",".join(f"{t:.6f}" for t in to_target("crank", [math.degrees(x) for x in q]))
 
 
 def probe_checks(env: Env, name: str) -> list[Check]:
