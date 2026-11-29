@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from . import paths
+from .calhoming import homing  # the landing state's capture (its own module: this one is at its line limit)
 
 RUNS = "runs"  # the folder under the calibration file's directory (ident/ctx.py Ctx.runs)
 CAN_ADDRESSES = tuple(range(1, 7))  # the six drives' CAN ids (ident/step_can.py record_can)
@@ -38,7 +39,7 @@ class Step:
 RECORDABLE: dict[str, Step] = {
     "can": Step("a", ("can.json",), "can"),
     "h5": Step("a", ("h5.json",), "h5"),
-    "homing": Step("a", ("homing.json",), None, "the marker target is the ChArUco board (X32; ident/marker.py MARKS = vision/target.py's corners), but a hub recording carries no camera frames yet (host/realrecord.py: no camera) and the hub has no hold script for these poses (only excite)", camera=True),
+    "homing": Step("a", ("homing.json",), "homing", camera=True),  # the landing state: a tap of the host, nothing moves
     "servo": Step("b", ("servo_dry_<s>.npz", "servo.npz"), "servo"),  # tap.npz is a person's hammer tap, not a recording
     "latency": Step("b", ("latency.npz", "latency_2.npz", "latency_3.npz"), "latency", camera=True),
     "legmap": Step("c", ("legmap_probe.npz",), "legmap", camera=True),  # the platform rig: one pose move (ident/legmap_pose.py)
@@ -291,4 +292,4 @@ def legmap(live, page, msg: dict) -> dict:
 
 
 RECORDERS: dict[str, Any] = {"can": can, "h5": h5, "servo": servo, "level": level, "camera": camera, "latency": latency,
-                             "legmap": legmap}
+                             "legmap": legmap, "homing": homing}

@@ -31,6 +31,21 @@ def holds(frame_t, frame_px, t0: float, poses, dwell: float, move: float) -> tup
     return px, count
 
 
+MIN_FRAMES = 20  # the landed plate's frames the homing document needs (ident/step_homing.py: the mean of >= 20 frames)
+
+
+def homing_doc(read_q, frame_px) -> dict:
+    """The homing file of the landing state (ident/step_homing.py analyse_homing): the encoders' mean crank angles (rad) and the board's
+    mean corners over the frames seen, NaN where a corner was not. ValueError under MIN_FRAMES frames: the board is not in view."""
+    from ident.marker import mean_seen  # noqa: PLC0415 (the marker module loads the camera model: only when collecting)
+
+    px = [p for p in frame_px if p is not None]
+    if len(px) < MIN_FRAMES:
+        raise ValueError(f"homing: {len(px)} frames with the board in view (want {MIN_FRAMES}): the board is not in view on the plate")
+    q = np.asarray(read_q, float)
+    return {"q_read_rad": q.mean(axis=0).tolist(), "px": mean_seen(px).tolist(), "frames": len(px)}
+
+
 def collect_holds(tape: str, dest) -> str:
     """The pose-hold tape `tape` (host/tape.py) as camera_holds.npz at `dest`: each pose absolute (the script's poses about home plus
     `home`), its dwell's corner pixels and its frame count. ValueError: the tape is not a pose-hold, or has no script time 0."""

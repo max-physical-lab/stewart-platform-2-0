@@ -87,8 +87,8 @@ def test_every_step_is_recordable_by_a_known_recorder_or_says_why():
 
 
 def test_a_step_not_yet_recordable_is_refused_with_its_reason(cal):
-    with pytest.raises(ValueError, match="not recordable yet: the marker target is the ChArUco board"):
-        calrecord.start(live_of(FakeSession()), None, {"step": "homing"})
+    with pytest.raises(ValueError, match="not recordable yet: "):
+        calrecord.start(live_of(FakeSession()), None, {"step": "ball"})
     with pytest.raises(ValueError, match="step 'nope'"):
         calrecord.start(live_of(FakeSession()), None, {"step": "nope"})
 
@@ -138,5 +138,5 @@ def test_collect_is_only_for_servo(cal):
 
 
 def test_the_marker_steps_say_what_is_missing_not_that_the_pattern_is_undecided():
-    assert "ChArUco" in calrecord.RECORDABLE["homing"].why and "camera frames" in calrecord.RECORDABLE["homing"].why
-    assert calrecord.RECORDABLE["legmap"].recorder == "legmap" and calrecord.RECORDABLE["camera"].recorder == "camera"
+    assert calrecord.RECORDABLE["homing"].recorder == "homing" and calrecord.RECORDABLE["legmap"].recorder == "legmap"
+    assert calrecord.RECORDABLE["camera"].recorder == "camera" and calrecord.RECORDABLE["latency"].recorder == "latency"
