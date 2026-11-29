@@ -87,3 +87,19 @@ test('the window\'s summary is in degrees and milliseconds; the feed sample is t
   assert.ok(Math.abs(got.cmdLagRms - (0.1 * 180 / Math.PI) / Math.sqrt(6)) < 1e-9);  // one leg 0.1 rad off: its rms over six
   assert.equal(win.sample({ shadow: null, host: null }).shadowRms, null);
 });
+
+test('Both (?view=both): the twin is the shadow, never faded, and a hello with the shadow off turns it on', () => {
+  const f = fakes(), sent = [];
+  const twin = shadowTwin({}, {}, { send: (m) => sent.push(m), feed: {}, build: f.build, win: f.win, twin: { ghost: f.ghost } });
+  twin.hello({ shadow: { on: false } });
+  assert.equal(f.builds.length, 0, 'the Both view brings its own machine');
+  assert.deepEqual(sent, [{ type: 'shadow', action: 'on' }]);
+  twin.hello({ shadow: { on: true } });
+  assert.equal(sent.length, 1, 'on already: nothing sent');
+  f.log.length = 0;
+  twin.frame({ shadow: block({ lag_s: 10 * LAG_FADE }) });
+  assert.ok(!f.log.some(([k]) => k === 'alpha'), 'a lagging shadow is still a whole machine');
+  assert.deepEqual(f.log.filter(([k]) => k === 'place')[0][1], [1, 2, 3, 0, 0, 0]);
+  twin.frame({ shadow: block({ state: 'lost' }) });
+  assert.deepEqual(f.log.filter(([k]) => k === 'visible').at(-1), ['visible', false]);
+});

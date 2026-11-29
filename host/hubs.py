@@ -6,7 +6,11 @@ is watching. What is shared is each machine's state, because each has one host (
 
 The page cannot ask the other hub itself (another port is another origin: hwc.serve.access refuses its Origin), so this server
 asks each hub's /api/deploy (server to server: no Origin, from the bound address the other hub lets in) and says what it heard:
-{hubs: [{name, url, self, up, kind, device, power, sha, uptime_s}]}. A hub that does not answer within TIMEOUT_S is down."""
+{hubs: [{name, url, view, self, up, kind, device, power, sha, uptime_s}]}. A hub that does not answer within TIMEOUT_S is down.
+
+A service's `views` are more segments on the same hub, one per view of its page (`?view=<name>`): the real hub's "both" (user 11-30:
+the real machine and its shadow simulator side by side, one console: web/control/compare/twin.js). `self` is the hub's; which view
+the tab shows is the page's to tell (web/control/hubswitch.js)."""
 
 from __future__ import annotations
 
@@ -23,14 +27,15 @@ TIMEOUT_S = 1.0
 
 
 def table(path: Path = ENDPOINTS) -> list[dict]:
-    """The hubs a page can be (services with a `page`), in the table's order: [{name, origin, url}]."""
+    """The hubs a page can be (services with a `page`), each followed by its views, in the table's order: [{name, origin, url, view}]."""
     ep = json.loads(path.read_text())
     out = []
     for name, s in ep["services"].items():
         if "page" not in s or s.get("host") not in ep["hosts"]:
             continue
         origin = f"http://{ep['hosts'][s['host']]['ip']}:{s['port']}"
-        out.append({"name": name, "origin": origin, "url": origin + s["page"]})
+        out.append({"name": name, "origin": origin, "url": origin + s["page"], "view": None})
+        out += [{"name": v, "origin": origin, "url": f"{origin}{s['page']}?view={v}", "view": v} for v in s.get("views", [])]
     return out
 
 
@@ -53,7 +58,7 @@ async def hubs(here: str, path: Path = ENDPOINTS) -> dict:
     rows = table(path)
     async with aiohttp.ClientSession() as s:
         probes = await asyncio.gather(*(_probe(s, r["origin"]) for r in rows))
-    return {"schema": SCHEMA, "hubs": [{"name": r["name"], "url": r["url"], "self": r["origin"].endswith("//" + here), **p}
+    return {"schema": SCHEMA, "hubs": [{"name": r["name"], "url": r["url"], "view": r["view"], "self": r["origin"].endswith("//" + here), **p}
                                        for r, p in zip(rows, probes, strict=True)]}
 
 

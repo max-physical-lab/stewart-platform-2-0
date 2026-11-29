@@ -40,6 +40,7 @@ import { modeNames, PLAN } from './plan.js';
 import { byLeg } from './frameq.js';
 import { instrumentsPanel } from './panels/instruments.js';
 import { shadowTwin } from './compare/shadow.js';
+import { twinBeside, widenView } from './compare/twin.js';
 import { calibratePanel } from './calibrate/panel.js';
 import { library, libraryMenu } from './library.js';
 import { palette } from './palette.js';
@@ -57,8 +58,11 @@ import { viewCube } from './viewcube.js';
 import { makeDesk } from './win/desk.js';
 import { phoneShell } from './win/phone.js';
 import { legsPanel } from './panels/legs.js';
+const BOTH = new URLSearchParams(location.search).get('view') === 'both'; // the real machine and its shadow side by side (host/hubs.py views)
 function build(app, link, first) {
-  const ghost = makeGhost(app), feed = makeFeed();
+  const twin = BOTH ? twinBeside(app) : null; // Both: the shadow as a whole machine beside this one (compare/twin.js)
+  if (twin) widenView(app.v, twin.offset); // before the orbit keeps its home
+  const ghost = twin ? twin.intent(makeGhost(app)) : makeGhost(app), feed = makeFeed(); // the target: the intent, on both machines
   let bar = null, lib = null;
   const hubs = hubSwitch(); // top center: SIM | REAL, this tab's machine (hubswitch.js)
   const desk = library(makeDesk({ plan: PLAN, obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean),
@@ -103,7 +107,7 @@ function build(app, link, first) {
     body: inspect.collide }); // inspect.js's card body, on the desk (a Calibration window: Live | Off)
   const catcher = makeCatch(app, { sim: link.sim, desk, feed });
   const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls, router, onLoads: (on) => bar?.loads(on) }); // the world's loads (their gestures are the Disturb tool's)
-  const shadow = shadowTwin(app, desk, { send: link.send, feed }); // the sim beside the real machine (compare/shadow.js): nothing built without one
+  const shadow = shadowTwin(app, desk, { send: link.send, feed, twin }); // the sim beside the real machine (compare/shadow.js): nothing built without one
   const calib = calibratePanel(desk, { send: link.send }); // the Calibration windows and reads (calibrate/panel.js)
   lib = libraryMenu(desk); const pal = palette({ verbs: () => first.verbs ?? [] }); // Components (library.js); the ⌘K palette (palette.js)
   const calOn = () => calib.active(!desk.tabs.isAway('calibrate')); desk.tabs.onChange(calOn); calOn(); // its reads while it is on the desk
