@@ -5,7 +5,7 @@
 # (the previous directory is kept). docs/unify-plan/07 §8.6; every step is one line of ~/sp2-state/deploy.log (JSONL).
 #   0 one deploy at a time (lockf on ~/sp2-state/run/deploy.lock)
 #   1 fetch, resolve the sha
-#   2 gate (real, camd): host.deploygate; real is also refused when it would be newer than sim (U16: real may only lag)
+#   2 gate (real, camd): host.deploygate; real is also refused when it would be newer than what the sim hub serves (U16: real may only lag)
 #   3 the worktree (reused if there), uv sync --frozen; it must be clean (a dirty one would serve a `-dirty` commit)
 #   4 assets: --assets-from (deploy/harvest-assets.sh), else an APFS clone of the running deploy's; stale -> exit 4 (rerun with
 #     --build-assets: npm run assets in the background under tools/lane.sh; call again when it is done). Stale is two checks:
@@ -80,8 +80,9 @@ staging="$deploys/sp2-$sha12"
 say "$ref = $sha12 (now: ${prev:-none})"
 
 # 2
-if [ "$svc" = real ]; then  # U16: real may lag sim, never lead it
-  simsha=$(readlink "$deploys/sim" 2>/dev/null | sed 's|.*/||; s|^sp2-||')
+if [ "$svc" = real ]; then  # U16: real may lag sim, never lead it. Sim's commit is what the sim hub serves (its /api/deploy), not a
+  # directory name: com.stewart2.twin runs sp2-live, which no symlink names, and a checkout switched but not restarted is not what runs
+  simsha=$(curl -s -m 5 "$(cd "$repo" && uv run --frozen python -m host.paths url sim)/api/deploy" | jq -r '.sha // empty' 2>/dev/null)
   if [ -z "$force" ] && { [ -z "$simsha" ] || ! git -C "$repo" merge-base --is-ancestor "$sha" "$simsha"; }; then
     log refused gate "$(jq -nc --arg s "${simsha:-none}" '{code: "real_ahead_of_sim", msg: ("sim runs " + $s)}')"
     say "refused: $sha12 is not sim's commit (${simsha:-none}) or an ancestor of it: deploy sim first (U16)"
