@@ -1,7 +1,8 @@
 // The runbook strip (docs/unify-plan/06 P3.8, U-P3-1 = B: the bottom strip): a linear flow of steps, rendered from data. It takes any
 // list of steps ({title, detail, done}) and marks the first one not done as next; it has no controls of its own (the card does the
-// writes, so each verb has one control). The calibration's steps are read from what the host reports (calibrationSteps); when the
-// host's cal.next lands, its order (legmap → lens → board → apply → baseline → skip watch) replaces that list, not this renderer.
+// writes, so each verb has one control). The calibration's six tiles are read from what the host reports (calibrationSteps); the
+// host's own next step (cal.next, ident/steps.next_info) is said in words above them (next(info)). The tiles follow the bring-up's
+// order once the host sends it; until then they are this list's, and the renderer does not change.
 import { el } from '../ui.js';
 
 /** the calibration's six steps, each done from the host's own fields: zero (zero set), current (current_ma), trim (zero set, no trim
@@ -18,11 +19,15 @@ export function calibrationSteps(st, j) {
 }
 
 export function runbookStrip() {
-  const ol = el('ol', { class: 'cal-hstep' });
-  const root = el('section', { class: 'cal-runbook' }, ol);
+  const ol = el('ol', { class: 'cal-hstep' }), says = el('p', { class: 'cal-note' }, 'next: –');
+  const root = el('section', { class: 'cal-runbook' }, says, ol);
   let key = '';
   return {
     root,
+    /** cal.next's answer (steps.next_info: {step, title, human, gate}; null: all done): the host's next step, in words */
+    next(info) {
+      says.textContent = info ? `next (host): ${info.step} · ${info.title} — ${info.human} · gate: ${info.gate}` : 'all steps done (host)';
+    },
     /** steps: [{title, detail, done}] in order; the first not done is next, the rest wait */
     set(steps) {
       const next = steps.findIndex((s) => !s.done);

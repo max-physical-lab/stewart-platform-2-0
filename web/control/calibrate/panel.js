@@ -15,7 +15,7 @@ export function calibratePanel(desk, { send }) {
   const legs = legsCard({ send, rev }), hist = historyCard({ send, rev }), jobs = jobCard({ send }), strip = runbookStrip();
   desk.add({ id: 'calibrate', kind: 'card', title: 'Calibrate', sizes: ['m'], widths: { m: 340 }, body: [legs.root, hist.root, jobs.root] });
   desk.add({ id: 'runbook', kind: 'card', title: 'Calibrate · runbook', sizes: ['m'], widths: { m: 1000 }, body: [strip.root] });
-  const reads = () => { send({ type: 'cal', action: 'status' }); send({ type: 'cal', action: 'job' }); };
+  const reads = () => { send({ type: 'cal', action: 'status' }); send({ type: 'cal', action: 'job' }); send({ type: 'cal', action: 'next' }); };
   const refresh = () => { legs.update(st); strip.set(calibrationSteps(st, job)); };
   return {
     /** the Calibrate tab is shown (true) or left (false): reads poll only while it is */
@@ -31,6 +31,7 @@ export function calibratePanel(desk, { send }) {
       else if (m.type === 'cal' && m.action === 'job') { job = m.data; jobs.update(job); refresh(); }
       else if (m.type === 'cal' && m.action === 'history') hist.set(m.data);
       else if (m.type === 'cal' && m.action === 'diff') hist.diff(m.data);
+      else if (m.type === 'cal' && m.action === 'next') strip.next(m.data);
       else if (m.type === 'calrun' && on) { reads(); send({ type: 'cal', action: 'history', limit: 50 }); }
     },
   };

@@ -102,3 +102,17 @@ test('the panel reads only while its tab is active, replies reach the cards, and
   panel.reply({ type: 'calrun', action: 'trim', ok: true, data: null });
   assert.equal(sent.length, 0);
 });
+
+test('the runbook says the host’s next step (cal.next) in words, and the panel asks for it with the other reads', () => {
+  const strip = runbookStrip();
+  strip.next({ step: 'legmap', title: 'leg map', human: 'read the labels', gate: 'a sign-off' });
+  assert.match(strip.root.textContent, /next \(host\): legmap · leg map — read the labels · gate: a sign-off/);
+  strip.next(null);
+  assert.match(strip.root.textContent, /all steps done \(host\)/);
+  const sent = [], desk = { add: (o) => ({ root: {}, body: o.body, show() {} }) };
+  const panel = calibratePanel(desk, { send: (m) => sent.push(m) });
+  panel.active(true);
+  assert.ok(sent.some((m) => m.type === 'cal' && m.action === 'next'));
+  panel.reply({ type: 'cal', action: 'next', data: { step: 'can', title: 'CAN', human: 'h', gate: 'g' } });
+  panel.active(false);
+});
