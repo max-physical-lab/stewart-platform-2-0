@@ -23,36 +23,20 @@ import threading
 
 import numpy as np
 
-from ident import servo
 from ident.calibrate import HOME
 
 from . import certify
 from .ladder import FIRST_SCALE, RUNG, max_scale  # the ladder (host/ladder.py); max_scale re-exported for tests/test_real_scripts.py
 from .policy import CERTIFY_S
 from .posehold import pose_hold
-from .scripts import Script, ScriptRun, smoothstep
+from .scripts import EXCITE_DEFAULTS, MIN_TAPER, REAL, REGISTRY as _REGISTRY, Script, ScriptRun, excite, smoothstep  # noqa: F401 (the one table)
 
-DEFAULTS = {"scale": 0.25, "secs": 6.0, "taper": 1.0}
+DEFAULTS = EXCITE_DEFAULTS  # the one table (host/scripts.py REGISTRY)
 LIMIT = CERTIFY_S  # s a certification call may take (the worker builds its collider first: ~10 s cold); a start makes two
-MIN_TAPER = 0.2  # s: a script ends in a fade to home (a cut at full amplitude is a step the drives would take as one)
 QUANT = np.array([0.05, 0.05, 0.05, 0.02, 0.02, 0.02])  # mm, deg: poses closer than this are one question to the motion space
 
 
-def excite(scale: float, secs: float, taper: float) -> Script:
-    """ident/servo.py's excite about home, `scale` of it, `secs` long, faded out over the last `taper` s (ValueError: out of range)."""
-    if not 0 < scale <= 1:
-        raise ValueError(f"excite scale {scale!r}: want 0 < scale ≤ 1")
-    if not 0 < secs <= servo.T_END:
-        raise ValueError(f"excite secs {secs!r}: want 0 < secs ≤ {servo.T_END:g} (the stream's length)")
-    if not MIN_TAPER <= taper <= secs:
-        raise ValueError(f"excite taper {taper!r}: want {MIN_TAPER:g} ≤ taper ≤ secs (it ends faded out, at home)")
-
-    def trajectory(t: float) -> np.ndarray:
-        return (1.0 - smoothstep((t - (secs - taper)) / taper)) * (servo.excite(t, scale) - HOME)
-    return Script(f"Excite ×{scale:g}, {secs:g} s, taper {taper:g} s", trajectory, secs)
-
-
-REGISTRY = {"excite": excite(**DEFAULTS)}  # what hello's `scripts` lists (the label)
+REGISTRY = {n: e.make() for n, e in _REGISTRY.items() if REAL <= e.kinds}  # what hello's `scripts` lists (the label): the real machine's entries
 POSE_HOLD = "pose-hold"  # the camera stage's poses through the hub (host/posehold.py): a min-jerk move to each, a measured dwell
 KNOWN = (*REGISTRY, POSE_HOLD)  # the script names a command may name
 
