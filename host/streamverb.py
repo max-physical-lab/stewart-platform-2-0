@@ -2,15 +2,16 @@
 
 The backend is the machine and rig (host/backends.py `where`): the simulated machine (the certified stream of host/commands.py's session:
 the gate, the motion's filter), the crank-level rig (host/rigverbs.py stream: the one stream filter on the rig's budget), and the real
-platform, whose stream is refused until its budget table is produced and loaded (Lane E's module; the realcmd stream wiring follows it).
-The key is `target` on every rig (the wire's `pose` key is retired, P1.14b2).
+platform (host/realstream.py: the same filter on the real machine's budget table, host/budgettable.py; a missing or stale table, or a target
+it does not hold, is refused). The key is `target` on every rig (the wire's `pose` key is retired, P1.14b2).
 """
 
 from __future__ import annotations
 
-from . import rigverbs, verbs
+from . import budgettable, rigverbs, verbs
 from .backends import SIM, where
 from .poseio import as_pose
+from .realstream import Stream
 
 
 def stream(live, page, msg: dict) -> None:
@@ -21,7 +22,34 @@ def stream(live, page, msg: dict) -> None:
         with live.crank.lock:
             live.crank.note = rigverbs.stream(live.crank, msg)
     else:
-        raise ValueError("stream: the platform's stream is not on the real machine yet (the sim's is; its budget table is Lane E's)")
+        _platform(live, page, msg)
+
+
+def _platform(live, page, msg: dict) -> None:
+    """The real platform's stream: refused (ValueError) before anything changes unless the budget table is there and current, the target is
+    inside it, and the machine is on with its pose known. A running stream takes the new target; otherwise it is installed (live.drive)."""
+    try:
+        table = budgettable.load()
+    except RuntimeError as e:
+        raise ValueError(f"stream: {e}") from e
+    target = as_pose(msg.get("target"))
+    if table.at(target) is None:
+        raise ValueError("stream: the target is outside the certified budget table (the motion space's extents): not followed")
+    s = live.session
+    if isinstance(s.host.mode, Stream):
+        with s.runner.lock:
+            s.host.mode.set(target)
+        return
+    s.require_on()
+    s.ready()
+    epoch = live._stop_epoch  # (a Stop from now on voids this stream, even after an Enable: `drive`)
+    with s.runner.lock:
+        since = s.host.setpoint.copy()
+    if table.at(since) is None:
+        raise ValueError("stream: the machine's pose is outside the certified budget table: move it home first")
+    mode = Stream(table, since, s.runner.next)
+    mode.set(target)
+    live.drive(page, mode, None, since, epoch)
 
 
 def _sim(live, page, msg: dict) -> None:

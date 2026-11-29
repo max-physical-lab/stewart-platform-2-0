@@ -28,8 +28,14 @@ def test_where_is_one_definition_for_every_verb():
     assert where(crank_live()) == ("real", "crank-level")
 
 
-def test_the_platform_stream_is_refused_on_the_real_machine_until_its_table_is_loaded():
-    with pytest.raises(ValueError, match="not on the real machine yet"):
+def test_the_platform_stream_without_its_table_is_refused_with_the_build_command(monkeypatch):
+    from host import budgettable  # noqa: PLC0415
+
+    def missing():
+        raise RuntimeError("no budget_table.npz: run `uv run python -m host.budgettable`")
+
+    monkeypatch.setattr(budgettable, "load", missing)
+    with pytest.raises(ValueError, match="budget_table.npz"):
         streamverb.stream(platform_live(), 1, {"type": "stream", "target": [0] * 6})
 
 
