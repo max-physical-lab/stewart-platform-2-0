@@ -145,13 +145,13 @@ def start(live, page, name, msg: dict, recording=None) -> None:
         since = s.host.setpoint.copy()  # (what the certification starts from: `drive` looks at it again)
     plan, got = certified(certify.worker(p.signature), name, pr, p.home, s.runner.rate)
     way = s.way_home(plan)
-    script = scriptgen.stretched(script, got["k"])  # the speed cap: the same path, slower
+    script = scriptgen.stretched(script, got["k"])  # the speed and acceleration caps (scriptgen.speed): the same path, slower
     t0 = s.runner.next
     if recording is not None:  # the script's own time 0, host s (after the way home): the recording's windows are cut from it
         recording.meta["script_t0"] = t0 + way.T
     live.drive(page, ScriptRun(name, way, t0, script=script, scale=scale), recording, since, epoch)
     s.mode = "script"
-    s.log.add("script", name=name, **pr, peak=round(got["peak"], 1), cap=round(got["cap"], 1), slowed=round(got["k"], 3))
+    s.log.add("script", name=name, **pr, peak=round(got["peak"], 1), cap=round(got["cap"], 1), slowed=round(got["k"], 3), accel=round(got.get("accel", 0.0)))
 
 
 def stop(live) -> None:

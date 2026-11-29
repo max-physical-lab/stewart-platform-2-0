@@ -42,7 +42,22 @@ def test_a_scripts_numbers_come_from_its_command_with_defaults():
 def test_the_speed_rule_slows_a_fast_script_to_its_cap():
     fast = realscripts.build("wave", realscripts.params("wave", {"amp": [0, 0, 15, 8, 0, 0], "hz": 4, "secs": 3, "mix": 1, "ramp": 1}))
     got = scriptgen.speed(fast, HOME, 200, 250)
-    assert got["cap"] == 250 and got["peak"] > 250 and got["k"] == pytest.approx(got["peak"] / 250)
+    assert got["cap"] == 250 and got["peak"] > 250 and got["k"] >= got["peak"] / 250 * (1 - 1e-12)  # (more where acceleration binds)
     slow = scriptgen.speed(scriptgen.stretched(fast, got["k"]), HOME, 200, 250)
     assert slow["peak"] <= 250 * 1.02 and slow["k"] == pytest.approx(1.0, abs=0.02)
     assert scriptgen.speed(fast, HOME, 200, 1e9)["cap"] < 1e9  # never above the host's ceiling
+
+
+def test_a_script_is_slowed_to_the_crank_acceleration_cap_at_the_tick():
+    """11-30: Excite ×0.25, 1.5 s, certified by speed alone, commanded 5,840 deg/s² and the runtime guard stopped the host (X68). The
+    k a start uses holds the cap where the guard measures it: the commanded cranks at the host's rate, from rest and back to it."""
+    from host import accel_bound
+    from host.dynamics import Dynamics
+    from host.rate import RATE
+    from host.realtwin import rig_of
+
+    exc = realscripts.build("excite", realscripts.params("excite", {"scale": 0.25, "secs": 1.5, "taper": 0.5}))
+    got = scriptgen.speed(exc, HOME, RATE, None)
+    _, acc = scriptgen.crank_motion(scriptgen.stretched(exc, got["k"]), HOME, RATE, Dynamics(rig_of()).crank_q)
+    assert accel_bound.within(acc), (acc, got)
+    assert got["accel"] > accel_bound.A_LIM and got["k"] > 1  # this one needed slowing (the case that stopped the host)
