@@ -19,7 +19,8 @@ class RealMachineLike(Protocol):  # (host/machine.py is in the signed closure: t
     def status(self) -> Any: ...
 
 
-def view(host, machine: RealMachineLike, *, failed=None, lock=None, rig: str = "platform") -> View:
+def view(host, machine: RealMachineLike, *, failed=None, lock=None) -> View:
+    """The platform's View: the pose the encoders give (host.reads) and the link's facts."""
     try:
         st = machine.status()
     except RuntimeError as e:  # (LinkError: no STATUS yet)
@@ -32,7 +33,19 @@ def view(host, machine: RealMachineLike, *, failed=None, lock=None, rig: str = "
         pose, age = got
         reads_age, tilt = float(np.max(age)), float(np.abs(pose[3:5]).max())
     known = q is not None and bool(np.isfinite(q).all())
-    if rig != "platform" and reads_age is None and known:  # crank-level: no pose, the legs' read ages are the reads' (Status.t)
-        reads_age = float(np.max(host.sync.local(host.t) - host.enc.t))
     return View(st.state, tuple(st.drives), bool(st.clearable), int(getattr(machine, "qok", QOK_ALL)), getattr(machine, "lost", None),
                 host.lost, reads_age, tilt, known, failed)
+
+
+def crank(eng, now: float) -> View:
+    """The crank-level rig's View (host/rigengine.py): no platform pose, so no tilt and no pose_lost. The reads are the last tick's
+    (the engine's link time of its last status), the cranks are the status's. The caller holds the engine's lock."""
+    failed = getattr(eng.runner, "failed", None)
+    try:
+        st = eng.m.status()
+    except RuntimeError as e:  # (LinkError: no STATUS yet)
+        return View("unknown", link_lost=str(e), reads_age=None, cranks_known=False, host_dead=failed)
+    known = bool(np.isfinite(np.asarray(st.q, float)).all())
+    age = None if eng._last_t is None else now - eng._last_t
+    return View(st.state, tuple(st.drives), bool(st.clearable), int(getattr(eng.m, "qok", QOK_ALL)), getattr(eng.m, "lost", None),
+                None, age, None, known, failed)

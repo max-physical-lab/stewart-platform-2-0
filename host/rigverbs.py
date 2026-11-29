@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from host import recover
+from host import powerrules, powerview, recover
 from host.rigengine import Engine
 from host.refused import Refused
 from host.rigdata import MOVE_PEAK_MAX, TH_MAX, TH_MIN
@@ -111,21 +111,18 @@ def run(eng: Engine, action: str | None, args: dict) -> str:
     raise Refused(f"no legs action {action!r}")
 
 
-def power(eng: Engine, action: str, leg: int | None = None) -> None:
-    """A power verb on the crank-level rig (realcmd routes here; the platform's Session.power is not used on this rig)."""
+def power(eng: Engine, action: str, leg: int | None = None, force: bool = False) -> None:
+    """A power verb on the crank-level rig: the one rule set (host/powerrules.py, rig CRANK) on the View of this rig's machine
+    (host/powerview.py; the caller holds the engine's lock), then the engine's own enable / release / stop or the machine's reboot / clear."""
+    kind = "emu" if eng.machine.startswith("emu") else "real"
+    powerrules.check(action, powerview.crank(eng, eng.clock.now()), powerrules.Ctx(kind, powerrules.CRANK, force=force, leg=leg))
     if action == "enable":
-        if eng.m.status().state not in ("off", "stopped"):
-            raise Refused(f"the machine is {eng.m.status().state}")
         eng.begin_enable()
     elif action == "release":
         eng.do_release()
     elif action == "stop":
         eng.do_stop("operator (page)")
     elif action == "reboot":
-        if leg is None or not 0 <= leg < 6:
-            raise Refused("power reboot needs a leg 0-5")
         eng.m.power("reboot", leg)
     elif action == "clear":
         eng.m.power("clear")
-    else:
-        raise Refused(f"no power action {action!r} on the crank-level rig")

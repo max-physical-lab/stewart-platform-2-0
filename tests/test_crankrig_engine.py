@@ -54,7 +54,7 @@ class Machine:
         self.expect = 0
 
     def status(self):
-        return SimpleNamespace(state=self.state, drives=list(self.drives), fault=self.fault, q=self.q.copy(), t=self.t.copy())
+        return SimpleNamespace(state=self.state, drives=list(self.drives), fault=self.fault, q=self.q.copy(), t=self.t.copy(), clearable=False)
 
     def send(self, q, t: float) -> None:
         self.sent.append(np.asarray(q, float).copy())

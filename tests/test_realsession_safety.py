@@ -8,17 +8,18 @@ import pytest
 from host.calib import IDENTITY
 from host.linkio import Clock, EventLog
 from host.machine import Status
-from host.realsession import RELEASE_TILT, Session
+from host.powerrules import RELEASE_TILT
+from host.realsession import Session
 
 
 class StubMachine:
     lost = None
 
     def __init__(self):
-        self.powered, self.closed, self.stop_on_close = [], False, None
+        self.powered, self.closed, self.stop_on_close, self.state = [], False, None, "on"
 
     def status(self):
-        return Status(np.zeros(6), np.zeros(6), "on", ("on",) * 6, None, False, 0.0, 0.0)
+        return Status(np.zeros(6), np.zeros(6), self.state, ("on",) * 6, None, False, 0.0, 0.0)
 
     def power(self, action, leg=None):
         self.powered.append(action if leg is None else (action, leg))
@@ -75,6 +76,7 @@ def test_force_is_the_release_guards_alone_and_a_leg_reaches_the_machine(session
     m.powered.clear()
     with pytest.raises(ValueError, match="force overrides the release guard only"):
         s.power("enable", force=True)  # (it used to be silently ignored)
+    m.state = "fault"  # a reboot is for a fault or off machine (host/powerrules.py STATES)
     s.power("reboot", leg=3)
     assert m.powered == [("reboot", 3)]
 

@@ -71,7 +71,7 @@ def power(live, msg: dict) -> None:
         raise ValueError(f"power: {action!r}: one of {wire.ACTIONS}")
     if live.crank is not None:  # the crank-level rig: its engine's own enable, release, stop (host/rigverbs.py power)
         with live.crank.lock:
-            rigverbs.power(live.crank, action, msg.get("leg"))
+            rigverbs.power(live.crank, action, msg.get("leg"), force=msg.get("force") is True)
         return
     try:
         live.session.power(action, force=msg.get("force") is True, leg=msg.get("leg"))

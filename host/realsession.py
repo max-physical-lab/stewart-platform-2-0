@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from . import calsign, machsel, paths, rezero, wire
+from . import calsign, machsel, paths, powerrules, powerview, rezero
 from .absent import AbsentMachine
 from .applied import Applied
 from .calib import IDENTITY
@@ -39,9 +39,7 @@ from .realtwin import home_plan, rig_of, twin_of  # (host/realtwin.py; reallive,
 if TYPE_CHECKING:
     from .emulator import EmuProcess
 
-READS_MAX_AGE = 0.25  # s: encoder reads older than this are not a pose to judge a release by
 READY_TIMEOUT = 15.0  # link s: what Session.open waits for the machine and its clock fit (host/ready.py)
-RELEASE_TILT = 5.0  # deg of roll/pitch above which a platform is not released (it falls: 1.0 fell 65 mm from 23°)
 # The modes this session takes itself: hold (a page's `mode idle`). The ball modes are trials (host/realmodes.py), built by host/automodes.py.
 HELD = "hold"
 
@@ -140,42 +138,13 @@ class Session:
         return False
 
     def power(self, action: str, force: bool = False, leg: int | None = None) -> None:
-        """`force` is the operator's override of the release guard and nothing else (the G474 confirms a release over unknown legs itself); `leg`: reboot's."""
-        h = self.host
-        if force and action != "release":
-            raise ValueError(f"power {action} force: force overrides the release guard only")
-        if action == "enable" and h.lost:
-            raise ValueError(f"not while the pose is unknown: {h.lost}")
-        if action == "release" and not force:
-            self._release_guard()
-        if action == "reboot" and leg is None:
-            raise ValueError("power reboot needs a leg 0-5")
+        """The power verb on the platform: the one rule set (host/powerrules.py) on the View the reads give (host/powerview.py), then the
+        machine's action. `force` overrides the release guard only (the G474 confirms a release over unknown legs itself); `leg`: reboot's."""
+        powerrules.check(action, powerview.view(self.host, self.machine, failed=getattr(self.runner, "failed", None), lock=self.runner.lock),
+                         powerrules.Ctx("real", force=force, leg=leg))
         self.machine.power(action, leg)
         if action in ("release", "stop", "clear"):
             self.mode = "hold"
-
-    def _release_guard(self) -> None:
-        """Refuse `release` unless the platform is known to be level: a platform whose pose is unknown (link lost, no encoder pose,
-        old reads) is treated as one that would fall."""
-        h = self.host
-        hint = "Go home first, or force it with a hand on the plate"
-        if (why := getattr(self.machine, "lost", None) or h.lost) is not None:
-            raise ValueError(f"release: the platform's pose is unknown ({why}): it may be tilted and would fall. {hint}")
-        qok = getattr(self.machine, "qok", wire.QOK_ALL)
-        if qok != wire.QOK_ALL:
-            legs = [i for i in range(wire.N) if not qok >> i & 1]
-            raise ValueError(f"release: legs {legs} have no valid position (STATUS.qok {qok:#04x}), so the platform's pose is "
-                             f"unknown and it may be tilted. {hint}")
-        with self.runner.lock:
-            got = h.reads(h.t, np.zeros(6))
-        if got is None:
-            raise ValueError(f"release: the encoders give no pose yet, so the tilt is unknown. {hint}")
-        pose, age = got
-        if float(np.max(age)) > READS_MAX_AGE:
-            raise ValueError(f"release: the encoder reads are {float(np.max(age)) * 1e3:.0f} ms old, the tilt is unknown. {hint}")
-        tilt = float(np.abs(pose[3:5]).max())
-        if tilt > RELEASE_TILT:
-            raise ValueError(f"release: the platform is tilted {tilt:.1f}° (> {RELEASE_TILT}°): it would fall. {hint}")
 
     def release_retry(self, tries: int = 6, wait: float = 0.2, force: bool = True) -> bool:
         """Hold at the setpoint, then release: a release is refused (ValueError) for ~0.1 s while a leg's last read is old, so it is asked
