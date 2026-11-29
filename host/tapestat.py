@@ -20,6 +20,7 @@ from host.tape import DT, Recording
 
 MIN_PEAK = 10.0  # deg/s
 MAX_DELAY = 0.060  # s
+DEG = 180 / np.pi  # radians -> degrees (a shadow window is in radians)
 
 
 def stat(t, cmd, read, *, min_peak: float = MIN_PEAK) -> dict:
@@ -100,12 +101,12 @@ def name(path: str) -> str:
     return os.path.basename(path).removesuffix(".gz").removesuffix(".jsonl")
 
 
-def _vals(st: dict) -> list[float] | None:
+def _vals(st: dict) -> list[float | None] | None:
     """[peak, delay ms, spread of the per-leg delays, rms, max, bias]; None: a run too slow for a delay."""
     if st.get("slow"):
         return None
-    d = st["delay_leg_ms"]
-    return [st["peak"], st["delay_ms"], max(d) - min(d), st["rms"], st["max"], st["bias"]]
+    d = st.get("delay_leg_ms")  # a shadow window keeps no per-leg delays
+    return [st["peak"], st["delay_ms"], (max(d) - min(d)) if d else None, st["rms"], st["max"], st["bias"]]
 
 
 HEAD = f"{'run':34s}{'machine':>12s}{'peak':>6s}{'delay ms':>10s}{'spread':>8s}{'rms deg':>9s}{'max deg':>9s}{'bias':>8s}"
@@ -120,10 +121,12 @@ def table(runs: list[tuple[str, str, dict]]) -> list[str]:
         if v is None:
             out.append(f"{nm:34s}{machine:>12s}   (too slow: no delay)")
             continue
-        out.append(f"{nm:34s}{machine:>12s}{v[0]:6.0f}{v[1]:10.2f}{v[2]:8.2f}{v[3]:9.3f}{v[4]:9.3f}{v[5]:8.3f}")
+        cells = [_cell(v[0], 6, 0), _cell(v[1], 10, 2), _cell(v[2], 8, 2), _cell(v[3], 9, 3), _cell(v[4], 9, 3), _cell(v[5], 8, 3)]
+        out.append(f"{nm:34s}{machine:>12s}{''.join(cells)}")
         if k and first is not None:
-            d = [a - b for a, b in zip(v, first)]
-            out.append(f"{'  vs ' + runs[0][0][:28]:34s}{'':>12s}{d[0]:+6.0f}{d[1]:+10.2f}{d[2]:+8.2f}{d[3]:+9.3f}{d[4]:+9.3f}{d[5]:+8.3f}")
+            d = [None if a is None or b is None else a - b for a, b in zip(v, first)]
+            dc = [_cell(d[0], 6, 0, "+"), _cell(d[1], 10, 2, "+"), _cell(d[2], 8, 2, "+"), _cell(d[3], 9, 3, "+"), _cell(d[4], 9, 3, "+"), _cell(d[5], 8, 3, "+")]
+            out.append(f"{'  vs ' + runs[0][0][:28]:34s}{'':>12s}{''.join(dc)}")
     return out
 
 
@@ -154,3 +157,16 @@ def append_ledger(path: str, rows: list[dict]) -> list[dict]:
             for r in new:
                 f.write(json.dumps(r) + "\n")
     return new
+
+
+def window_stat(w: dict) -> dict:
+    """A shadow window (host/shadow/metrics.py, radians) as a stat line in degrees: its delay, rms, max, bias (host/legs/gap.py's
+    table reads it as the machine "shadow" rows)."""
+    rad = lambda x: None if x is None else x * DEG  # noqa: E731
+    return {"slow": w.get("delay_ms") is None, "peak": None, "delay_ms": w.get("delay_ms"), "delay_leg_ms": None,
+            "rms": rad(w.get("rms")), "max": rad(w.get("max")), "bias": rad(w.get("bias"))}
+
+
+def _cell(x: float | None, width: int, prec: int, sign: str = "") -> str:
+    """One column: a number in `width` characters with `prec` decimals (`sign` "+" for a difference), `-` for a missing one."""
+    return f"{'-':>{width}}" if x is None else f"{x:{sign}{width}.{prec}f}"

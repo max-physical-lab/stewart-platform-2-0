@@ -84,6 +84,8 @@ def apply(live, msg: dict, page=None) -> None:
         disturb.command(live, msg)
     elif kind == "sim":
         sim(live, msg, page)
+    elif kind == "shadow":  # the shadow is the real machine's (12 §3.1): the sim has none
+        raise ValueError("the sim has no shadow")
     else:
         raise ValueError(f"unknown command {kind!r}")
 

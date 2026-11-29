@@ -99,5 +99,6 @@ export function makeGhost(app, { token: tok = '--stage-ghost', opacity = OPACITY
   }
 
   const visible = (on) => { root.visible = on; v.render(); };
-  return { show, place, visible, shown: () => root.visible };
+  const alpha = (a) => { material.opacity = a; v.render(); }; // the ghost's opacity now (the shadow fades while it lags)
+  return { show, place, visible, alpha, shown: () => root.visible };
 }
