@@ -297,3 +297,25 @@ def test_install_lanewatch_never_kills_a_pid_that_is_not_a_lanewatch(tmp_path):
     finally:
         other.kill()
         other.wait()
+
+
+def test_uninstall_lanewatch_restores_the_lane_jobs_it_leaves_demoted(tmp_path):
+    """After the watchdog is unloaded, every lane job tree goes back to normal QoS (taskpolicy -B -p): nothing is left throttled."""
+    env = _lanewatch_env(tmp_path)
+    tp = tmp_path / "taskpolicy"
+    tp.write_text('#!/bin/sh\necho "$@" >>"$FAKE_TP_LOG"\n')
+    tp.chmod(0o755)
+    env = {**env, "SP2_LANEWATCH_TASKPOLICY": str(tp), "FAKE_TP_LOG": str(tmp_path / "tp.log")}
+    job = subprocess.Popen(["sh", "-c", "sleep 120; :", f"/tmp/sp2-run-uninstall-{os.getpid()}-{id(tp)}"])
+    threading.Thread(target=job.wait, daemon=True).start()
+    try:
+        assert _run_install(env).returncode == 0
+        r = _run_install(env, "--uninstall")
+        assert r.returncode == 0, r.stdout + r.stderr
+        calls = (tmp_path / "tp.log").read_text()
+        assert f"-B -p {job.pid}" in calls, calls
+        assert job.poll() is None  # restored, not stopped
+        assert not (tmp_path / "Library/LaunchAgents/com.stewart2.lanewatch.plist").exists()
+    finally:
+        job.kill()
+

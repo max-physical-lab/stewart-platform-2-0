@@ -7,6 +7,8 @@
 # (`taskpolicy -b -p`, efficiency cores, throttled I/O), every tick, so a job started meanwhile is caught. Back to normal (`taskpolicy -B -p`)
 # once neither holds. An unreachable daemon is unsafe, and logged once per edge (down, back). Nothing is stopped, held or signalled: only QoS.
 #
+#   --restore            once, and exit: every lane job tree back to normal QoS (taskpolicy -B -p), and the demotion marker removed.
+#                        install.sh --uninstall runs it after the watchdog has stopped, so no job is left throttled with nothing watching.
 #   --continue-stopped   once, at start: SIGCONT to the lane jobs (the retired SIGSTOP watcher may have left some stopped). Felix only: on oscar
 #                        it would continue real jobs of this Mac, so it is never the default.
 # Environment (tests and overrides): SP2_LEGS_STATUS_URL, SP2_LANEWATCH_SOURCE, SP2_ENDPOINTS (the table; default deploy/endpoints.json),
@@ -78,6 +80,12 @@ unsafe() {
   case "$ph" in done | aborted | failed | stopped) return 1 ;; *) return 0 ;; esac
 }
 
+if [ "${1:-}" = --restore ]; then
+  for p in $(tree); do "$tp" -B -p "$p" 2>/dev/null; done
+  rm -f "$dir/lanewatch.demoted"
+  log "restored: lane jobs back to normal QoS (--restore, at uninstall)"
+  exit 0
+fi
 if [ "${1:-}" = --continue-stopped ]; then
   for p in $(tree); do kill -CONT "$p" 2>/dev/null; done
   log "continued the lane jobs stopped by the retired watcher (once, at start)"

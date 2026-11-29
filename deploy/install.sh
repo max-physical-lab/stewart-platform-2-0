@@ -25,6 +25,9 @@ fi
 
 if [ "$action" = --uninstall ]; then
   launchctl bootout "$domain/$label" 2>/dev/null || true
+  if [ "$svc" = lanewatch ]; then  # after the watchdog has stopped: the lane jobs it demoted go back to normal QoS
+    sh "$(dirname "$here")/tools/lanewatch.sh" --restore || echo "install: the lane jobs could not be restored (lanewatch.sh --restore)" >&2
+  fi
   if [ -e "$dest" ]; then
     mkdir -p "$state/legacy"
     mv -f "$dest" "$state/legacy/$label.plist.$(date -u +%Y%m%d-%H%M%S)"
