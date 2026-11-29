@@ -109,8 +109,8 @@ RULES = {
     # with (leg 1's motor block, cert pose 14; split it if a space reaches closer; unpowered: balance/contacts.py)
     "end_plate_b": Rule(["rod/end_plate_b"], "hull", fat_ok="2.40x the part; >= 0.212 mm from every proxy at the certified poses"),
     # each half an L along the rod: one hull filled the step its mount's flange passes (0.004 mm off, SEARCH 7)
-    "rod_yoke_a": Rule(["rod_yoke/clamp_a"], "decomp"),  # a step cut was 2.19× the part
-    "rod_yoke_b": Rule(["rod_yoke/clamp_b"], "decomp"),
+    "rod_yoke_a": Rule(["rod_yoke/clamp_a"], "planes"),
+    "rod_yoke_b": Rule(["rod_yoke/clamp_b"], "planes"),
     "fork_a": Rule(["fork/half_a"], "hull"),
     "fork_b": Rule(["fork/half_b"], "hull"),
     "mount_lower": Rule(["mount/plate_lower"], "decomp"),  # the yoke's clamps reach its underside; a hull was 1.82x (1.38x in pieces)

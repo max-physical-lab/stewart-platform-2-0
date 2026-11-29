@@ -16,12 +16,17 @@ from .outer import outer
 
 
 def pick_planes(V: np.ndarray, F: np.ndarray, spike: np.ndarray, k: int = 2) -> list[tuple[np.ndarray, np.ndarray]]:
-    """(origin, normal) of the k faces nearest the spike, each normal turned toward it (into the gap)."""
+    """(origin, normal) of the two walls of the gap at the spike: the face nearest it, and the nearest face whose normal
+    opposes the first (the wall across the gap). Each normal is turned toward the spike (into the gap)."""
     mesh = trimesh.Trimesh(V, F)
-    centres = mesh.triangles_center
+    centres, normals = mesh.triangles_center, mesh.face_normals
+    order = np.argsort(np.linalg.norm(centres - spike, axis=1))
+    first = int(order[0])
+    opposing = [int(f) for f in order if np.dot(normals[f], normals[first]) < -0.5]
+    picked = [first] + opposing[: k - 1]
     planes = []
-    for f in np.argsort(np.linalg.norm(centres - spike, axis=1))[:k]:
-        n = mesh.face_normals[f]
+    for f in picked:
+        n = normals[f]
         if np.dot(n, spike - centres[f]) < 0:
             n = -n
         planes.append((centres[f], n))
