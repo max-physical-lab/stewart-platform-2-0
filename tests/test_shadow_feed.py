@@ -166,3 +166,69 @@ def test_the_sim_refuses_the_verb_with_its_own_words():
 
     src = open(commands.__file__).read()
     assert '"the sim has no shadow"' in src  # the branch exists; the sim's dispatch test is tests/test_sim_commands.py's job
+
+
+# ---- P2.6: the tick-lateness gate (pure) ----
+
+def test_lateness_pauses_after_two_seconds_over_the_limit_not_before():
+    g = feed.Lateness(1.0, 0)  # limit: max(1.5, 1.1) = 1.5 ms
+    assert g.update(0.0, 5.0, 0) is None
+    assert g.update(1.9, 5.0, 0) is None
+    assert g.update(2.0, 5.0, 0) == "pause" and g.why is not None and "tick p99" in g.why
+
+
+def test_lateness_a_dip_under_the_limit_restarts_the_clock():
+    g = feed.Lateness(1.0, 0)
+    g.update(0.0, 5.0, 0)
+    g.update(1.0, 1.0, 0)  # back under: the two seconds start again
+    assert g.update(2.5, 5.0, 0) is None and g.update(4.5, 5.0, 0) == "pause"
+
+
+def test_lateness_a_new_overrun_pauses_at_once():
+    g = feed.Lateness(1.0, 3)
+    assert g.update(0.0, 1.0, 3) is None
+    assert g.update(0.1, 1.0, 4) == "pause" and g.why == "the tick overran its period"
+
+
+def test_lateness_resumes_after_ten_seconds_calm_and_a_relapse_restarts_it():
+    g = feed.Lateness(1.0, 0)
+    g.update(0.0, 5.0, 0)
+    assert g.update(2.0, 5.0, 0) == "pause"
+    assert g.update(3.0, 1.0, 0) is None  # calm (under 1.2 ms) from here
+    assert g.update(12.0, 1.0, 0) is None  # 9 s: not yet
+    assert g.update(13.0, 1.5, 0) is None  # a relapse (not under 1.2): the calm restarts
+    assert g.update(14.0, 1.0, 0) is None
+    assert g.update(24.0, 1.0, 0) == "resume" and g.why is None
+
+
+def test_lateness_decides_nothing_without_readings_and_its_limit_has_a_floor():
+    g = feed.Lateness(None, 0)  # a baseline of 0: the limit is baseline + 0.1 ms
+    assert g.update(0.0, None, 0) is None and g.update(9.0, None, 0) is None
+    assert g.limit == pytest.approx(0.1)
+    assert g.update(0.0, 0.5, 0) is None and g.update(2.0, 0.5, 0) == "pause"
+
+
+def test_the_feed_pauses_its_tap_and_gate_on_lateness_and_says_so(monkeypatch, fake_worker):
+    live = fake_live()
+    late = {"p99": 0.4, "over": 0}
+    live.session.runner.recent = lambda n=800: {"p99_ms": late["p99"], "max_ms": 1.0, "overruns": late["over"]}
+    clock = {"t": 100.0}
+    monkeypatch.setattr(feed.time, "perf_counter", lambda: clock["t"])
+    f = feed.ShadowFeed(live)
+    f.start()  # the baseline: p99 0.4 ms, so the limit is 0.6 ms
+    assert f.lateness is not None and f.lateness.limit == pytest.approx(0.6)
+    late["p99"] = 5.0
+    for step in range(3):  # 2 s over the limit
+        clock["t"] = 100.0 + step
+        f.tick()
+    assert live.session.machine.tap is None and fake_worker_of(f).gate.open is False
+    assert f.lateness is not None and block_of(f) == {"state": "paused", "why": f.lateness.why, "t": None}
+    late["p99"] = 0.2
+    for step in range(12):  # 11 s calm (under 1.2 × 0.4 ms = 0.48 ms)
+        clock["t"] = 103.0 + step
+        f.tick()
+    assert live.session.machine.tap is f.tap and fake_worker_of(f).gate.open is True
+    name, (_recs, info) = fake_worker_of(f).calls[-1]  # the resume's first call says the records it missed are gone
+    assert name == "feed" and info["gap"] is True
+    assert f.lateness is not None and f.lateness.why is None
+    f.stop()
