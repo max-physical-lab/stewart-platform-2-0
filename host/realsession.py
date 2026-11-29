@@ -31,7 +31,6 @@ from .calstore import CalStore
 from .host import Hold, Host
 from .lastpose import Keeper
 from .linkio import Clock, EventLog
-from .powerrules import RELEASE_TILT
 from .rate import RATE
 from .ready import await_ready
 from .realrun import RealRunner

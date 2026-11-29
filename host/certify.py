@@ -19,7 +19,7 @@ at the default class, 0.85–0.86 at background (efficiency cores only, the walk
 Utility was chosen for that, but on an overloaded felix (load 30–50, the
 plant at 0.23 of real time) a utility walk crawled: the user's Stream sat at
 "planning way out… 8 %" for minutes. Someone always waits on a way out while
-the machine only holds still, so the walk takes the default class, and WAY_OUT_S
+the machine only holds still, so the walk takes the default class, and LIMIT
 bounds it in wall time: past it, it is refused as overloaded (the command
 answered, the deferred ones go on), not left pending. A refusal goes to every
 page: the mode (or the Go) it was for is every page's. Inline (tests,
@@ -57,7 +57,7 @@ from .worker import DEFAULT, CallFuture, Worker
 # what needs the motion space (host/live.py _apply): waits while a way out is certified
 DEFERRED = {"move", "script", "mode", "stream"}
 CANCELS = {"mode", "script", "stopScript"}  # a new intent: the way out pending is moot (and Stop, Release)
-WAY_OUT_S = 60.0  # s of wall time a way out may walk while the session runs (felix unloaded: 4–19 s)
+LIMIT = 60.0  # s of wall time a way out may walk while the session runs (felix unloaded: 4–19 s)
 GRACE = 5.0  # s an expired walk gets to stop at its next sample before its worker is restarted
 
 
@@ -103,14 +103,22 @@ class Walks:
         return nominal(self.probe, pose)
 
     def script_check(self, call, params: dict, home, rate: float):
-        """The script's trajectory checked in the motion space and its crank acceleration (realscripts.check_trajectory; X68), here, off the
-        session's GIL: (time s, pose) of the first wall refusal, None: all in. A crank acceleration past the cap raises (time, leg named)."""
-        from . import realscripts  # noqa: PLC0415
-        return realscripts.check_trajectory(self.safety.mover, call, params, home, rate)
+        """(time s, pose) of the first pose of Excite(**params) about `home` (host/realscripts.py) that the motion space refuses (the stream's
+        FAST wall), None: all in. Sampled and asked here, off the session's GIL: the real host's tick is not made late by seconds of it."""
+        from space.space import FAST  # in the worker only
 
-    def plan_home(self, call, start, home, rate: float, speed: float = 0.5, report: bool = False):
-        from .realtwin import home_plan, home_plan_report, rig_of  # the certified, planned way home: a small picklable plan (report: with planpeak's, realmove)
-        return (home_plan_report if report else home_plan)(self.safety, rig_of(), rate, start, home, speed)
+        from . import realscripts
+        times, poses = realscripts.trajectory(realscripts.build(params), home, rate)
+        m = self.safety.mover
+        m.reset()
+        for t, pose in zip(times, poses, strict=True):
+            if call.cancelled() or m.check(pose, FAST) is not None:
+                return t, pose.tolist()
+        return None
+
+    def plan_home(self, call, start, home, rate: float, speed: float = 0.5):
+        from .realsession import home_plan, rig_of  # the certified, planned way home (host/realsession.py), a small picklable plan
+        return home_plan(self.safety, rig_of(), rate, start, home, speed)
 
     def save_run(self, call, run, trim, name: str, label: str, meta: dict, out: str, sent: list | None = None) -> dict:
         from . import realrecord  # a recorded run's file, made here (host/realrecord.py make)
@@ -212,8 +220,8 @@ class Certifier:
                     _refuse(live, job, f"{e}")
                 except Exception as e:  # refused, reported; the session goes on
                     _refuse(live, job, f"failed: {type(e).__name__}: {e}")
-            elif job.spent > WAY_OUT_S:  # dropped: the worker stops it at its next sample (else GRACE)
-                self.cancel(f"it took over {WAY_OUT_S:.0f} s of wall time ({job.state().get('stage', 'starting')}): "
+            elif job.spent > LIMIT:  # dropped: the worker stops it at its next sample (else GRACE)
+                self.cancel(f"it took over {LIMIT:.0f} s of wall time ({job.state().get('stage', 'starting')}): "
                             "the host is overloaded")
         for job in self.dropped:
             _refuse(live, job, f"cancelled: {job.why}")

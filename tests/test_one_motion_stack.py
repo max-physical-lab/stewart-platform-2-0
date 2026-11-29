@@ -5,7 +5,6 @@ host.server's one verb set and realrun's one tick (each step removes a `defined`
 import ast
 from pathlib import Path
 
-import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 PROD_DIRS = ("host", "ident", "vision", "bench", "tools")

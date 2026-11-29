@@ -13,7 +13,8 @@ from typing import Callable
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # host.* for the crank map (one definition)
-from host.rigmap import to_target  # noqa: E402
+from host.crankrig.crankmap import q_th  # noqa: E402
+from host import machsel
 
 FELIX = json.loads((Path(__file__).resolve().parent.parent / "deploy" / "endpoints.json").read_text())["hosts"]["felix"]["ssh"]  # the one table of hosts (deploy/endpoints.json)
 OLD_DAEMON_PID = 18708  # the z-wt legs daemon (10 V9): pre-P0 calib.save, owns the serial port
@@ -100,7 +101,7 @@ def track(f: dict) -> Check:
 
 
 def move_argv(env: Env, hello: dict) -> list[str]:
-    return ["move", "--theta", "1", "--legs", "all", "--speed", "3"] if (hello.get("rig") or "") == "crank-level" else ["move", "--target", "0,0,2,0,0,0", "--speed", "0.2"]
+    return ["legs", "move", "all", "1", "--peak", "3"] if (hello.get("rig") or "") == "crank-level" else ["move", "--target", "0,0,2,0,0,0", "--speed", "0.2"]
 
 
 # ---- the gates --------------------------------------------------------------------------------------------------------------------------------
@@ -186,7 +187,7 @@ def units_probe(env: Env) -> Check:
     if env.on_felix:
         return Check(name, None, "emu only", "0.01745 rad")
     q0 = env.frame()["host"].get("q")
-    env.exec_hub(["move", "--theta", "1", "--legs", "0", "--speed", "3"])
+    env.exec_hub(["legs", "move", "0", "1", "--peak", "3"])
     env.sleep(10.0)
     q1 = env.frame()["host"].get("q")
     if not (six_finite(q0) and six_finite(q1)):
@@ -257,8 +258,8 @@ def act_for(name: str, env: Env, st: dict) -> str:
 
 
 def keep_theta(q) -> str:
-    """The θ values (deg, comma-separated) that write every leg back as read: the crank map's to_target of each leg's angle at the snapshot."""
-    return ",".join(f"{v:.6f}" for v in to_target("crank", [math.degrees(x) for x in q]))
+    """The θ values (deg, comma-separated) that write every leg back as read: the crank map's q_th of each leg's angle at the snapshot."""
+    return ",".join(f"{q_th(i, math.degrees(x)):.6f}" for i, x in enumerate(q))
 
 
 def probe_checks(env: Env, name: str) -> list[Check]:
@@ -276,7 +277,7 @@ def probe_checks(env: Env, name: str) -> list[Check]:
 
 def keep_command(env: Env, st: dict) -> str:
     """The empty keep-proportion rezero as a command (the same calrun.zero.apply the playground sends, keep_fraction true): every leg's
-    angle is written back as read (θ from the snapshot's q, through the crank map's to_target), so nothing moves and the rev goes up."""
+    angle is written back as read (θ from the snapshot's q, through the crank map's q_th), so nothing moves and the rev goes up."""
     snap = st.get("snap") or {}
     theta = keep_theta(snap.get("q") or [0.0] * 6)
     return (f'cd "$HOME/deploy/{SERVICE}" && uv run python -m host.client --hub {env.hub} cal zero --source manual --legs all '

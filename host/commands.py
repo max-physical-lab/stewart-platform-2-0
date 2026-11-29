@@ -175,15 +175,13 @@ def go(live, page, points, speed: float) -> None:
     the host's setpoint, its first tick the next."""
     plan = live.motion.move(live.host.setpoint, points[-1], speed, live.runner.next, via=points[1:-1])
     live.target_by = page
-    live.emit({"type": "planned", "to": page, "T": plan.T, "Tmin": plan.Tmin, "binding": plan.binding,
-               **planpeak.report(live.motion.planner, plan)})
+    live.emit({"type": "planned", "to": page, "T": plan.T, "Tmin": plan.Tmin, "binding": plan.binding})
 
 
 def planned(live, page, points, speed: float) -> None:
     """A dry Go: the move certified and planned as `go` would, told to its page, nothing installed (host/motion.py plan_path)."""
     plan = plan_path(live.motion.planner, live.rate, [live.host.setpoint, *points[1:]], speed)
-    live.emit({"type": "planned", "to": page, "T": plan.T, "Tmin": plan.Tmin, "binding": plan.binding, "dry": True,
-               **planpeak.report(live.motion.planner, plan)})
+    live.emit({"type": "planned", "to": page, "T": plan.T, "Tmin": plan.Tmin, "binding": plan.binding, "dry": True})
 
 
 

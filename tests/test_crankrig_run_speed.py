@@ -47,7 +47,6 @@ def test_a_run_starts_at_its_full_rate(tmp_path):
 
 
 def test_a_pause_still_eases_to_rest_and_a_resume_back_to_speed(tmp_path):
-    from host.scriptrun import EASE
 
     run = _run(tmp_path, dur=2.0, peak=60.0)  # a long run, so there is room to pause
     t = 0.0

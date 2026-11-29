@@ -29,8 +29,7 @@ def err_limit(ramp_legs, leg: int, phase: str | None, gate: float | None) -> flo
     """deg that `leg` may read from its command before Stop. None: not gated (a run without a `gate` is only recorded)."""
     if phase in ACTIVE:
         return gate if gate else None
-    th = errgate.thresholds(scope, peak_dps=peak_dps)  # a planned peak above the sampled one: ramp None (record only), hold CURRENT
-    return th["ramp"] if leg in ramp_legs else th["hold"]
+    return RAMP_ERR if leg in ramp_legs else HOLD_ERR
 
 
 @dataclass(frozen=True)
@@ -45,26 +44,11 @@ class Start:
     replay_of: str | None = None  # a replay's original root (host/tapestat.py identity): kept in the header, never checked against the file
 
 
-def traj_accel(traj, dt: float) -> tuple[float, int, int]:
-    """(largest |Δv/Δt| over the samples, its sample index, its leg): the velocities between consecutive samples, the legs at rest before
-    the first and after the last (a traj starts and ends at rest). The index is the sample where the velocity changes."""
-    traj = np.asarray(traj, float)
-    v = np.vstack([np.zeros((1, 6)), np.diff(traj, axis=0) / dt, np.zeros((1, 6))])
-    a = np.abs(np.diff(v, axis=0)) / dt  # (N, 6): a[k] = the change of velocity between samples k-1 and k
-    k, leg = np.unravel_index(int(np.argmax(a)), a.shape)
-    return float(a[k, leg]), int(k), int(leg)
-
-
-def cosine_accel(peak: float, amp: float) -> float:
-    """deg/s²: the peak acceleration of a cosine arrive or roundtrip with amplitude `amp` and peak speed `peak` (2·peak²/amp, both shapes)."""
-    return 2.0 * peak * peak / amp
-
-
 def parse_start(args: dict, th_now: np.ndarray) -> Start:
     """The page's `start` {mode, to, peak[, gate][, traj, dt]} checked against where the legs are now (`th_now`, theta of each leg)."""
     try:
         peak = float(args["peak"])
-        gate = errgate.thresholds(peak_dps=peak)["ramp"] if args.get("gate") is None else float(args["gate"])  # X63 ①: default T_ramp
+        gate = None if args.get("gate") is None else float(args["gate"])
         mode = args.get("mode", "roundtrip")
         to = np.array(args["to"], float) if isinstance(args.get("to"), list) else float(args["to"]) if "to" in args else None
     except (KeyError, TypeError, ValueError) as e:
@@ -98,13 +82,6 @@ def parse_start(args: dict, th_now: np.ndarray) -> Start:
         raise Refused("replay_of: 40 hex digits (tapestat.identity)")
     if to is None or not (np.all(np.isfinite(to)) and np.shape(to) in ((), (6,)) and np.isfinite(peak) and peak > 0 and (gate is None or gate > 0)):
         raise Refused(NUMBERS)
-    if traj is None:  # arrive and roundtrip: a cosine, its acceleration from its own amplitude and peak
-        amp = float(np.abs(np.asarray(to, float) - th_now).max())
-        if amp >= 0.05:
-            acc = cosine_accel(min(peak, RUN_PEAK), amp)
-            if not within(acc):
-                raise Refused(f"{mode} acceleration {acc:,.0f} deg/s² (peak {peak:g} deg/s over {amp:.2f}°) > {A_LIM:,.0f} deg/s² "
-                              f"({A_LIM_NOTE}): refused, not smoothed (X68)")
     return Start(mode, to, peak, gate, traj, dt, label, root)
 
 

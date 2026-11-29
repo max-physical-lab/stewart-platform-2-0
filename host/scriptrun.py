@@ -6,7 +6,7 @@ machine and rig. Three uses, one class:
   the crank-level rig's run                  ScriptRun.for_start(start, dur, n): a path from where the legs are (arrive | roundtrip | traj),
                                              its phase (arming | running | pausing | paused | done | aborted), its tape file (begin/tick/end).
 
-A run moves along a path theta(prog) (prog = seconds of path, 0..dur) at full rate from its first tick; a pause or a resume takes ease s to
+A run moves along a path theta(prog) (prog = seconds of path, 0..dur) at full rate from its first tick; a pause or a resume takes EASE s to
 slow to rest / get back to speed, so the command is never a step (the time-warp is the same for every machine; the recorded `theta_cmd` over
 `prog` is the path itself, which is what a replay feeds another machine). The crank shapes:
   arrive     theta_i(u) = th0_i + (to - th0_i) (1 - cos pi u)/2, u = prog / dur: there, at rest at both ends
@@ -52,9 +52,6 @@ class ScriptRun:
         self.start, self.dur, self.n = start, dur, n  # n: the run's number in its daemon's life (a client tells a new run's report from the last one's)
         self.phase, self.why = "arming", ""
         self.th0 = np.zeros(6)
-        self.ease: float | None = None  # s, set at the first 'on' tick (begin): from the path's own peak speed and the drive's amax
-        self.ease_bound = ""  # which bound set it: "torque" (the pose's budget), "amax", or "amax (no pose model)"
-        self._ease_plan: tuple[float, str] | None = None  # the pose-aware ease, if the engine computed it (set_ease)
         self.file: str | None = None
         self.stat: dict | None = None
         self.buf: list[tuple[float, list, list]] = []  # (link t, theta_cmd, theta_read) of every commanded tick
@@ -107,12 +104,8 @@ class ScriptRun:
     def recording(self) -> bool:
         return self._w is not None
 
-    def set_ease(self, ease: float, bound: str) -> None:
-        """The pose-aware ease (host/planpeak.py ease_for_path), computed before the run is armed; begin() uses it."""
-        self._ease_plan = (float(ease), bound)
-
     def begin(self, now: float, th0: np.ndarray, directory: str, *, machine: str, scale: float, hz: float, fw=None, cfg=None,
-              amax_dps2: float | None = None, **header) -> None:
+              **header) -> None:
         """The first 'on' tick: the starting pose is what the legs were holding; the file opens and its header (tape.header: the one
         builder of the provenance) says what was asked. `directory` is the tapes dir (the daemon's --runs; paths.tapes_dir() by default)."""
         st = self.start
@@ -128,7 +121,7 @@ class ScriptRun:
             extra["replay_of"] = st.replay_of
         self._w.line("header", **tape.header("legs-run", channels=LEGS_CHANNELS, machine=machine, scale=scale, hz=hz, fw=fw, cfg=cfg,
                                              wall=time.time(), t=now, to=np.asarray(st.to).tolist(), gate=st.gate, dur=self.dur,
-                                             th0=th0.tolist(), mode=st.mode, shape=SHAPE[st.mode], ease_s=self.ease, ease_bound=self.ease_bound, **header, **extra))
+                                             th0=th0.tolist(), mode=st.mode, shape=SHAPE[st.mode], ease_s=EASE, **header, **extra))
 
     def step(self, now: float) -> tuple[np.ndarray, str]:
         """One tick while on: progress advances at `rate` (0 paused .. 1); returns (theta command, the engine's task text)."""

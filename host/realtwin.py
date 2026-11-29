@@ -34,18 +34,8 @@ def twin_of(ball: str):
 def home_plan(safety, rig: dict, rate: float, start, home, speed: float = 0.5):
     """The way from `start` to `home` certified in the motion space (host/safety.py move: ValueError if it leaves it) and planned
     (host/plan.py plan_path, at `speed` of the fastest: half for a way home, a page's Go sets its own)."""
-    return home_plan_report(safety, rig, rate, start, home, speed)[0]
-
-
-def home_plan_report(safety, rig: dict, rate: float, start, home, speed: float = 0.5):
-    """(the plan, its report: host/planpeak.py per-leg peak crank speed and binder), on the one planner the plan was made with."""
     from .motion import Motion  # noqa: PLC0415
     from .plan import plan_path  # noqa: PLC0415
-    from .planpeak import report  # noqa: PLC0415
-
-    from .accel_check import check_poses  # noqa: PLC0415
 
     pts = safety.move(np.asarray(start, float), np.asarray(home, float))
-    plan = plan_path(Motion(rig, rate).planner, rate, [np.asarray(start, float), *pts[1:]], speed)
-    check_poses(rig, [plan(i / rate) for i in range(int(plan.T * rate) + 1)], rate, "the way home")  # X68: its crank, refused past the cap
-    return plan
+    return plan_path(Motion(rig, rate).planner, rate, [np.asarray(start, float), *pts[1:]], speed)
