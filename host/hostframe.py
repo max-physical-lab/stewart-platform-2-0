@@ -133,7 +133,7 @@ def identity(kind: str, rig: str, spec: str, build: str | None, device: str | No
 
 def can(host, machine, kind: str, rig: str = "platform", failed=None) -> dict:
     """frame.power_can now (the caller holds the tick's lock on the real machine: Host.reads under it)."""
-    return power_can(powerrules.can_all(powerview.view(host, machine, failed=failed, rig=rig), powerrules.Ctx(kind, rig)))
+    return power_can(powerrules.can_all(powerview.view(host, machine, failed=failed), powerrules.Ctx(kind, rig)))
 
 
 def power_can(can: dict) -> dict:

@@ -63,7 +63,7 @@ def digest(camera: str | None = None, seconds: float | None = None, mode: str = 
 
 def _run(live, seconds: float) -> None:
     """`seconds` of simulated time in the session loop's chunks (host/clock.py at the session's k)."""
-    end, step = live.plant.t + seconds, clock.TICK * live.k
+    end, step = live.plant.t + seconds, clock.CLOCK_CHUNK_S * live.k
     while live.plant.t < end - 1e-9:
         live._commands()
         live.runner.advance(min(live.plant.t + step, end))
