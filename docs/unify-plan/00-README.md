@@ -260,6 +260,7 @@
 | X20 | P5.6b 被我當成「Lane F sim 半邊」派出，實際依賴 `modectx.from_real`（P5.1 真機半邊）與 `realmodes`（P5.5，⇐ P1.10） | §7 M6 列把整個 P5.6 寫成早做，沒拆 (a)／(b) 的前置；派工前我沒逐項核對前置 | §7 M6：P5.6a 早做、**P5.6b 在 P5.5 之後**；派工前先對該步驟卡的「硬前置」逐項核對（本列） |
 | X21 | j6 在 contacts 第二次失敗（j5 也是），兩次各耗約 3 小時才在第 12 階段發現 | contacts 讀動作空間（carried poses），只能在 space 之後；真正的浪費是「修 contacts 就整套重跑」——因為 tessellation 跨機不逐位元相同（90d9f591），重建會改 space 簽章 | 修正不動 space 輸入時，以 `stampa_sig` 證明簽章不變、拉 S3 已發佈產物，只重跑 12–13；根治＝SD11 ② 建置產物以輸入定址的快取（不含平台），重建得到同一份位元組 |
 | X22 | j7 量測少跑 `twin.constrain`，limits 失敗、約 1 小時白費 | 量測工作手寫 `&&` 串接階段，而非用 `tools/stages.py` 的 PIPELINES（唯一的階段清單） | 正式與量測工作一律 `stages.py run assets --from N`；若缺「只重建 MJCF 再從 space 之後續跑」的路徑，補 runner |
+| X23 | j8 被同時啟動兩次（c824d7e8-24644 與 -24808），重複那份在 box 上排隊等 96 槽 | `cloud-batch.sh run --follow` 沒有每佇列互斥：j7 批次的 runner（pid 4155）仍在 follow，stamp-day-a 又起一個 run，兩者都取走新 job | 08:2x 協調端殺掉重複 runner 與其 box job（box 不停）；Lane E 加每佇列排他鎖（第二個 run 拒絕並點名持有者、死 pid 的鎖可接管）＋測試 |
 | X19 | `tools/run.sh` 從 oscar 送 felix 時在沒有 `cad/out` 的 checkout 失敗（`tar: cad/out: Cannot stat`） | `felix-run.sh` assets_ 在簽章不同時無條件 tar 兩個目錄 | 只 tar 存在的、缺的明說（本 commit） |
 | X3 | felix lane 被凍 ~18 分、各 lane 改用雲端閘，預算剩 $10.6／$75 | lanewatch 把 legsd 殘留的 `run.phase: done` 當成在跑 | 已修 lanewatch／felixok；根治＝P1.10 退役 legsd（安全狀態改讀 host.server 的 power_can） |
 | X4 | DV5 `not_at_pose0` 刪除 | 計劃引用 2026-11-27「release 爆裂」紀錄未核實；實為誤解（使用者、master 實測 θ80 hold） | 安全規則只引用量到的證據；同一事件裡真的 Enable 跳變（每腿 9°）守衛保留；`RELEASE_TILT` 5° 保留（master：2.0 尚無傾斜姿態 release 的量測） |
