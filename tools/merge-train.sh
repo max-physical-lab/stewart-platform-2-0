@@ -24,6 +24,7 @@ set -u
 
 ROOT=$(git rev-parse --show-toplevel) || exit 2
 LIST="$ROOT/tools/merge-train.list"
+. "$ROOT/tools/merge-train-fixup.sh"  # apply_fixup
 INTO=merge-train
 BASE=origin/main
 FROM=""
@@ -118,12 +119,6 @@ for s in "${STEPS[@]}"; do
       for f in $unresolved; do
         if grep -q '^<<<<<<< ' "$f"; then hand="$hand $f"; else git add -- "$f"; rerere_files="$rerere_files $f"; fi
       done
-      # a step with a fixup patch: its hand conflicts take ours by default, and the fixup carries the resolution (a visible commit)
-      defaulted=""
-      if [ -n "$hand" ] && [ -f "$ROOT/tools/merge-train.fixups/$id.patch" ]; then
-        for f in $hand; do git checkout --ours -- "$f" && git add -- "$f" || { echo "merge-train: could not take ours for $f" >&2; }; done
-        defaulted="$hand"; hand=""
-      fi
       if [ -n "$hand" ]; then
         echo "| $id | $name | $3 | - | - | CONFLICT (rerere resolved:${rerere_files:- none}) | - | - | STOP: resolve by hand, git add, then --continue --from $id |" >> "$TABLE"
         echo "merge-train: step $id ($name, origin/$3) needs a person for:$hand" >&2
@@ -131,25 +126,16 @@ for s in "${STEPS[@]}"; do
         stop_step=$id; break
       fi
       git -c rerere.enabled=true commit -q --no-edit || { echo "merge-train: could not commit the rerere-resolved merge of $name" >&2; stop_step=$id; break; }
-      conflicts="rerere:${rerere_files# } fixup-default-ours:${defaulted# }"
+      conflicts="rerere:${rerere_files# }"
     elif [ "$rc" -ne 0 ]; then
       echo "merge-train: step $id merge failed (see $OUT/$id.merge.log)" >&2; stop_step=$id; break
     fi
   fi
 
-  # a fixup: the resolutions rerere cannot replay (a file taken whole from a commit, not a conflict), as a patch from the
-  # step's own tree (tools/merge-train.fixups/<id>.patch, on this checkout). Applied once; a re-run finds it applied and skips it.
+  # a fixup (cross-branch semantic resolution, on top of the step's merge): applies cleanly or the train stops as stale
   fixup="$ROOT/tools/merge-train.fixups/$id.patch"
   if [ -f "$fixup" ]; then
-    if git apply --check "$fixup" 2>/dev/null; then
-      git apply --index "$fixup" && git -c rerere.enabled=true commit -q -m "merge-train fixup $id ($name): $(basename "$fixup")" \
-        || { echo "merge-train: fixup $fixup did not commit" >&2; stop_step=$id; break; }
-      echo "merge-train: step $id: fixup applied ($fixup)" >&2
-    elif git apply --reverse --check "$fixup" 2>/dev/null; then
-      echo "merge-train: step $id: fixup already in place" >&2
-    else
-      echo "merge-train: step $id: fixup $fixup does not apply to this tree" >&2; stop_step=$id; break
-    fi
+    apply_fixup "$id" "$name" "$fixup" || { stop_step=$id; break; }
   fi
 
   head=$(git rev-parse --short HEAD)

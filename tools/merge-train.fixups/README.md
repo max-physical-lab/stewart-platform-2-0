@@ -1,11 +1,12 @@
-Cross-branch semantic resolutions only (the coordinator's rule). Each patch is applied as its own visible commit
-("merge-train fixup <id>") right after its step's merge, and carries a one-line reason here.
+Cross-branch semantic fixups only. A fixup is a patch on top of a step's merge, applied as its own visible commit
+("merge-train fixup <id>") by tools/merge-train-fixup.sh. It applies to the step's base or the train stops with "fixup <id> stale"
+and the conflicting hunks; nothing is merged over a stale fixup. Regenerating one is a deliberate, visible act.
+
+Only rerere-recorded resolutions and fixups apply by themselves. An unrecorded conflict stops the train (a person resolves it,
+and the commit records the resolution for rerere).
 
 - 3.patch: step 3 (lane-d-p24c) keeps the step-2 side of host/legs/gap.py and tests/test_tapestat.py. The shadow windows
   (tapestat.window_stat, DEG) come from the m0f union, which is step 5; they arrive with step 5, not step 3.
-- 4.patch: step 4 (lane-e-p210) keeps both sides' rows: host/verbtable.py (the cal next and calrun step.run rows and lane E's skip.watch), tests/test_verbs.py (cal next in the policy expectations). Hand-resolved in run 2; the parity test is the arbiter.
-- 5.patch: step 5 (m0f-p51-real) takes its side of host/legs/gap.py and tests/test_tapestat.py: the shadow windows (tapestat.window_stat, DEG) arrive here, not at step 3.
-- 6.patch: step 6 (lane C) tests/test_verbs.py: the lane-P5.1 side (ladder.status rows) plus cal next. The verb table is the same as step 5's.
 
-How a step with a fixup resolves: a hand conflict in a file takes ours by default, then the patch applies as its own commit
-("merge-train fixup <id>"). A fixup already in place (rerere replayed the same resolution) is skipped.
+Removed: 4, 5, 6 (the hand resolutions of run 2 and 3). They are resolutions of conflicts, so they belong in rerere's cache,
+recorded by the commit that resolves them, not in this directory. The default-to-ours behaviour is gone with them.
