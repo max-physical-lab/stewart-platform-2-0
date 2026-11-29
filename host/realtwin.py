@@ -37,5 +37,9 @@ def home_plan(safety, rig: dict, rate: float, start, home, speed: float = 0.5):
     from .motion import Motion  # noqa: PLC0415
     from .plan import plan_path  # noqa: PLC0415
 
+    from .accel_check import check_poses  # noqa: PLC0415
+
     pts = safety.move(np.asarray(start, float), np.asarray(home, float))
-    return plan_path(Motion(rig, rate).planner, rate, [np.asarray(start, float), *pts[1:]], speed)
+    plan = plan_path(Motion(rig, rate).planner, rate, [np.asarray(start, float), *pts[1:]], speed)
+    check_poses(rig, [plan(i / rate) for i in range(int(plan.T * rate) + 1)], rate, "the way home")  # X68: its crank, refused past the cap
+    return plan
