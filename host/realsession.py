@@ -23,6 +23,8 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from . import calsign, machsel, paths, rezero, wire
+from .absent import AbsentMachine
+from .calib import IDENTITY
 from .calstore import CalStore
 from .host import Hold, Host
 from .lastpose import Keeper
@@ -244,6 +246,13 @@ class Session:
                 "clearable": st.clearable, "mode": self.mode, "pose": np.round(pose, 3).tolist(), "lost": self.host.lost,
                 "q_deg": np.round(np.degrees(st.q), 3).tolist(), "link": dict(self.machine.stats),
                 "tick": self.runner.jitter(), "failed": self.runner.failed}
+
+    @classmethod
+    def absent(cls, why: str) -> Session:
+        """A session with no machine behind it yet (host/absent.py): what a hub serves while its device is not plugged in. Nothing is opened
+        and nothing is driven; host/relink.py takes it over when the device comes (RealLive.adopt)."""
+        clock = Clock(1.0)
+        return cls(AbsentMachine(why), IDENTITY, clock, EventLog(None, clock, raw=False))
 
     def close(self, stop: bool = True) -> None:
         """Stop the tick loop, stop the drives (braked and holding, never released) and let go."""

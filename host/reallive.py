@@ -26,7 +26,8 @@ from collections.abc import Callable
 
 from hwc.serve.inbox import Inbox
 
-from . import machsel, owner, realcmd, realframe, realrecord, realscripts
+from . import machsel, owner, paths, realcmd, realframe, realrecord, realscripts, verbs
+from .absent import AbsentMachine
 from .linkio import LinkError
 from .policy import REAL_POLICY
 from .realdrive import Drive
@@ -73,6 +74,22 @@ class RealLive(Stops, Drive):
             t.start()
         for c in self.companions:
             c.start()
+
+    @property
+    def absent(self) -> bool:
+        """No device behind the session yet (host/absent.py): nothing drives, and the frames say `no_device`."""
+        return isinstance(self.session.machine, AbsentMachine)
+
+    def adopt(self, session: Session, spec: machsel.MachineSpec) -> None:
+        """The device an absent hub waited for is here (host/relink.py): its session takes over, and a crank-level rig's loop is made for it
+        and started with the session's threads. The absent session is closed (it has nothing to stop)."""
+        old, self.session, self.spec = self.session, session, spec
+        old.close(stop=False)
+        if self.rig_kind == verbs.CRANK:
+            from .realrig import attach  # noqa: PLC0415
+            attach(self, self.rig_kind, str(paths.runs_dir()))
+            if self.thread.is_alive() and self.crank is not None:
+                self.crank.start()
 
     def stop(self) -> None:
         """Past this nothing of the session runs: threads ended, the tick loop stopped, the drives told stop (braked and holding), the port let go."""

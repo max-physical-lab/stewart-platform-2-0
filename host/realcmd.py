@@ -28,6 +28,8 @@ def admit(live, msg, page) -> bool | str:
     if why := (verbs.allowed(verbs.find(msg), live.spec.kind, getattr(live, "rig_kind", "platform")) or leasing.gui_refusal(live, msg, page)
                or (kind == "claim" and verbs.find(msg) is None and f"claim: no action {act!r} (none, or take)")):
         return _no(live, page, msg, why)
+    if live.absent and kind in NEEDS_DEVICE:  # no device yet (host/absent.py): nothing that drives or calibrates
+        return _no(live, page, msg, f"no_device: {live.session.machine.why}: the G474 is not plugged in (the frames say so)")
     if why := agentarm.check(live, msg, page):  # an agent on the real machine: only while the user armed it (13 §A5)
         return _no(live, page, msg, why)
     if kind == "claim":
@@ -40,6 +42,9 @@ def admit(live, msg, page) -> bool | str:
     if not leads(live, msg, page):
         return _no(live, page, msg, leasing.not_leading(live, msg))
     return True
+
+
+NEEDS_DEVICE = frozenset({"power", "mode", "move", "script", "stopScript", "legs", "calrun", "stream"})  # the verbs that move or calibrate
 
 
 def leads(live, msg, page) -> bool:

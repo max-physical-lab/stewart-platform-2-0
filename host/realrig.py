@@ -30,6 +30,21 @@ def attach(live, rig_kind: str, runs_dir: str) -> None:
     live.companions.append(live.crank)
 
 
+def absent(spec: machsel.MachineSpec, scale: float, log_path, emit, lease, why: str):
+    """The hub's live session with no device behind it (host/absent.py): served, frames say `no_device`, and host/relink.py looks for the
+    device until it is there; then RealLive.adopt takes its session over. The ratio is the drive's, as with a device."""
+    from balance.params import drive  # noqa: PLC0415
+    from balance.servo import load  # noqa: PLC0415
+
+    from .reallive import RealLive  # noqa: PLC0415
+    from .relink import Relink  # noqa: PLC0415
+
+    rig = rig_of()
+    live = RealLive(Session.absent(why), spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"])
+    live.companions.append(Relink(live, spec, scale, log_path))
+    return live
+
+
 def build(spec: machsel.MachineSpec, scale: float, log_path, emit, lease):
     """The session, not started: the calibration gate and the link (MachineRefused / LinkError say why not), the twin's facts the
     frames and Balance need, the drive's ratio; Session.open returns once the G474 is ready (its reads valid, its clock fitted: not
@@ -40,7 +55,10 @@ def build(spec: machsel.MachineSpec, scale: float, log_path, emit, lease):
 
     from .reallive import RealLive  # noqa: PLC0415 (reallive imports this module: the class is looked up when built)
 
-    spec = machsel.resolve(spec)  # (the port of a real:sn:<serial> now: the frames and the pill name it)
+    try:
+        spec = machsel.resolve(spec)  # (the port of a real:sn:<serial> now: the frames and the pill name it)
+    except machsel.NoDevice as e:  # not plugged in: the hub is still served, absent until the device comes (13 §A7, host/relink.py)
+        return absent(spec, scale, log_path, emit, lease, str(e))
     s = Session.open(spec, scale if spec.kind == "emu" else 1.0, log_path=log_path)
     try:
         if spec.device is not None:  # the G474's port: who holds it, for the next opener's words (host/owner.py; the lock is the port's)
