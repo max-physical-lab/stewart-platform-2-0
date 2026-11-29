@@ -106,18 +106,23 @@ class Applied:
         builds it) when it is applied; else the camera step's delta; else the rig's own."""
         from ident.boardfit import lens  # noqa: PLC0415 (balance.camera: mujoco)
         from ident.extrinsics import moved  # noqa: PLC0415
-        if self.model is not None:
-            from vision.intrinsics import Intrinsics  # noqa: PLC0415
+        intr = self._board_lens()
+        if self.model is not None and intr is not None:
             from vision.target import Target  # noqa: PLC0415
-            return moved(lens(cam, Target(), Intrinsics.from_json(self.lens).through_cover), [*self.model["cam"], 0.0])
+            return moved(lens(cam, Target(), intr.through_cover), [*self.model["cam"], 0.0])
         return cam if self.cam_delta is None else moved(cam, self.cam_delta)
+
+    def _board_lens(self):
+        """The lens the board's model was fitted through (None unless both the model and its lens are applied)."""
+        from vision.intrinsics import Intrinsics  # noqa: PLC0415
+        return None if self.model is None or self.lens is None else Intrinsics.from_json(self.lens)
 
     def pixel_map(self, cam):
         """raw pixels -> the model's ideal pixels for the rig's `cam` (identity unless the board's lens is applied)."""
-        if self.model is None:
+        from vision.intrinsics import to_model  # noqa: PLC0415
+        intr = self._board_lens()
+        if intr is None:
             return lambda px: px
-        from vision.intrinsics import Intrinsics, to_model  # noqa: PLC0415
-        intr = Intrinsics.from_json(self.lens)
         return lambda px: to_model(intr, px, cam)
 
     def stamp(self, true_latency: float) -> float:
