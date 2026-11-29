@@ -54,8 +54,9 @@ async def emu_server(booted: bool = False, camera: str | None = None):
     app = make_app(prewarm=True, machine=machsel.parse("emu"), scale=SCALE)
     real = Session.open.__func__
     if booted or camera:
-        extra = {"emu": {"booted": True, "seed": 3}} if booted else {}
-        extra.update({"camera": camera} if camera else {})
+        extra: dict = {"emu": {"booted": True, "seed": 3}} if booted else {}
+        if camera:
+            extra["camera"] = camera
         Session.open = classmethod(lambda cls, *a, **k: real(cls, *a, **{**k, **extra}))  # pyright: ignore[reportAttributeAccessIssue] -- a test patch of the classmethod
     try:
         async with _served(app) as got:
