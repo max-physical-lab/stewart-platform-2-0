@@ -41,8 +41,8 @@ async def _then(ws, live, hub, me, step, can):
     elif then == "stopped":
         await until(lambda: s.status().state == "stopped", 30)
     elif then == "as_power_can":  # the page showed Release as the host said: it is taken, or refused with that code's words
-        if can is None:
-            await until(lambda: s.status().state == "off", 30)
+        if can is None:  # (read through the frames: a refusal that comes instead is named, not a bare timeout)
+            await frame_where(ws, lambda m: s.status().state == "off", 30)
         else:
             assert (await next_msg(ws, "refused", re="power"))["message"]
     else:
