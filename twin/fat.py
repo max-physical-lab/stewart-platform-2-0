@@ -10,7 +10,8 @@ padding alone pushes a correct clamp past 2x.
 from __future__ import annotations
 
 import numpy as np
-from scipy.spatial import ConvexHull, KDTree
+import trimesh
+from scipy.spatial import ConvexHull
 
 
 def part_volume(pts: np.ndarray, faces: np.ndarray) -> float:
@@ -37,11 +38,18 @@ def surface_points(verts: np.ndarray, faces: np.ndarray) -> np.ndarray:
 
 
 def overhang(grown: np.ndarray, pts: np.ndarray, faces: np.ndarray) -> float:
-    """The directed Hausdorff distance from the grown proxy's surface to the part's surface (mm): the proxy's farthest
-    surface point from the part."""
+    """The grown proxy's overhang (mm): the farthest of its surface samples that lie OUTSIDE the part's solid, from the part's
+    surface. Samples inside the solid count 0: a decomposed piece's interface faces lie in the solid and are not overhang."""
+    mesh = trimesh.Trimesh(pts, faces, process=False)
+    if not mesh.is_watertight:
+        raise ValueError("the part's mesh is not watertight: its inside test is not defined (check the STEP)")
     hull = ConvexHull(grown)
-    d, _ = KDTree(surface_points(pts, faces)).query(surface_points(grown, hull.simplices))
-    return float(d.max())
+    samples = surface_points(grown, hull.simplices)
+    outside = samples[~mesh.contains(samples)]
+    if len(outside) == 0:
+        return 0.0
+    _, dist, _ = trimesh.proximity.closest_point(mesh, outside)  # the exact distance to the part's surface
+    return float(np.max(dist))
 
 
 def flag_fat(nm: str | None, rule, pieces: list[np.ndarray], grown: list[np.ndarray], pts: np.ndarray, faces: np.ndarray,
@@ -53,7 +61,7 @@ def flag_fat(nm: str | None, rule, pieces: list[np.ndarray], grown: list[np.ndar
     if rule.fat_ok:
         return
     over = max(overhang(g, pts, faces) for g in grown)
-    if over > PAD + rule.tol:
+    if over > np.sqrt(3) * (PAD + rule.tol):  # a grown box's corner lies √3 (PAD + TOL) from the part's corner
         flagged.append((nm, over, pieces_fatness(pieces, pts, faces), rule))
 
 
