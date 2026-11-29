@@ -271,15 +271,25 @@ def test_a_five_degree_step_train_is_refused_with_the_largest_acceleration_and_w
         parse_start(st, TH0)
 
 
-def test_an_isolated_five_degree_step_from_rest_is_under_the_motor_bound_and_says_so():
-    """One 5° step from rest (then held) is 595 deg/s in one 8.4 ms sample: 70,833 deg/s², under A_MAX. The bound does not refuse it; it is
-    the reversal (the corner) that exceeds it. Recorded as a finding, not hidden by the test."""
-    from host.legs.safety import A_LIM, traj_accel
+def test_the_incident_step_from_rest_is_refused_at_the_observed_failure():
+    """The X68 incident: one 5° step from rest (then held), 595 deg/s in one 8.4 ms sample = 70,862 deg/s² (exact; the incident quotes
+    70,833 with 595 rounded). The transmission skipped at
+    that acceleration (run-20261129-191913): the bound is the observed failure, strict, so this step is refused."""
+    from host.accel_bound import A_FAIL_OBS, A_LIM
+    from host.legs.safety import traj_accel
 
     one = [[16.0] * 6] + [[21.0] * 6] * 9
-    acc, _, _ = traj_accel(np.array(one), 0.0084)
-    assert acc == pytest.approx(5.0 / 0.0084 / 0.0084, rel=1e-6) and acc < A_LIM
-    assert parse_start({"mode": "traj", "traj": one, "dt": 0.0084, "peak": 600}, TH0).mode == "traj"
+    acc, k, leg = traj_accel(np.array(one), 0.0084)
+    assert acc == pytest.approx(5.0 / 0.0084 / 0.0084, rel=1e-6) and acc >= A_FAIL_OBS
+    assert A_LIM == A_FAIL_OBS == 70833.0  # the observed failure governs (below the motor's 86,650)
+    with pytest.raises(Refused, match=r"traj acceleration 70,8\d\d deg/s² at sample 0 .*refused, not smoothed"):
+        parse_start({"mode": "traj", "traj": one, "dt": 0.0084, "peak": 600}, TH0)
+
+
+def test_the_bound_is_strict_just_under_the_failure_is_accepted():
+    from host.accel_bound import within
+
+    assert within(70832.9) and not within(70833.0) and not within(70833.4)
 
 
 def test_a_cosine_past_the_bound_is_refused_and_the_w_runs_pass():

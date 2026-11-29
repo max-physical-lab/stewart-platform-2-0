@@ -17,10 +17,7 @@ import numpy as np
 HOLD_ERR, RAMP_ERR = 4.0, 4.0
 TH_MIN, TH_MAX = 0.0, 95.0
 MOVE_PEAK_MAX = 15.0  # deg/s: the fastest `move` (the ctl command)
-# X68: the acceleration every run is held to, sample to sample. A_MAX is the motor's bound (doc 16 row 6: 0.8·amax/N, 86,650 deg/s²);
-# the transmission's (belt teeth, crank clamp) is unmeasured (L5): a run past it is refused, not smoothed. The header records the bound.
-A_LIM = 86650.0  # deg/s²
-A_LIM_NOTE = "motor bound; transmission bound unmeasured (L5)"
+from host.accel_bound import A_LIM, A_LIM_NOTE, within  # X68: the acceleration bound (host/accel_bound.py)
 RUN_PEAK = 600.0
 TRIM_PEAK = 60.0  # deg/s: how fast a trim turns the leg (a speed, not a bound: any step is allowed)
 TRAJ_TH_MAX = 100.0
@@ -109,7 +106,7 @@ def parse_start(args: dict, th_now: np.ndarray) -> Start:
         if v > min(peak, RUN_PEAK) * 1.0001:
             raise Refused(f"traj peak speed {v:.1f} deg/s > {min(peak, RUN_PEAK):g}")
         acc, k, leg = traj_accel(traj, dt)
-        if acc > A_LIM:
+        if not within(acc):
             raise Refused(f"traj acceleration {acc:,.0f} deg/s² at sample {k} (t = {k * dt:.4f} s, leg {leg}) > {A_LIM:,.0f} deg/s² "
                           f"({A_LIM_NOTE}): refused, not smoothed (X68)")
         to = traj[-1]
@@ -122,7 +119,7 @@ def parse_start(args: dict, th_now: np.ndarray) -> Start:
         amp = float(np.abs(np.asarray(to, float) - th_now).max())
         if amp >= 0.05:
             acc = cosine_accel(min(peak, RUN_PEAK), amp)
-            if acc > A_LIM:
+            if not within(acc):
                 raise Refused(f"{mode} acceleration {acc:,.0f} deg/s² (peak {peak:g} deg/s over {amp:.2f}°) > {A_LIM:,.0f} deg/s² "
                               f"({A_LIM_NOTE}): refused, not smoothed (X68)")
     return Start(mode, to, peak, gate, traj, dt, label)
