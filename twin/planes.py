@@ -69,6 +69,8 @@ def cut_pieces(V: np.ndarray, F: np.ndarray, pad: float, tol: float) -> list[np.
     meshes = split([(V, F)], pick_planes(V, F, spike, CUTS))
     cap = max(4, MAX_PIECES_PART // max(1, len(meshes)))
     cut = [p for v, f in meshes for p in convex_pieces(v, f, cap)]
+    if not cut:  # the cuts left no closed side: the uncut decomposition stands
+        return pieces
     if len(cut) > MAX_PIECES_PART:
         raise ValueError(f"{len(cut)} convex pieces after the cuts, past the budget of {MAX_PIECES_PART}")
     return cut

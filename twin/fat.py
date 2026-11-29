@@ -66,7 +66,7 @@ def flag_fat(nm: str | None, rule, pieces: list[np.ndarray], grown: list[np.ndar
 
     if rule.fat_ok:
         return
-    over = max(overhang(g, pts, faces) for g in grown)
+    over = max((overhang(g, pts, faces) for g in grown), default=0.0)
     if over > np.sqrt(3) * (PAD + rule.tol):  # a grown box's corner lies √3 (PAD + TOL) from the part's corner
         flagged.append((nm, over, pieces_fatness(pieces, pts, faces), rule))
 
