@@ -1,0 +1,46 @@
+"""The skip rule (ident/skiprule.py, 06 P3.7a): a single still never applies; a non-whole-tooth error is flagged, never applied; a leg that moved
+between two agreeing stills is refused; an untrusted still is not judged. Pure."""
+
+import numpy as np
+
+from ident import skiprule as R
+
+
+def j(e_deg, rms=0.5, q=(0.0,) * 6, mono=0.0):
+    bad = [i for i, e in enumerate(e_deg) if abs(e) >= R.LIMIT]
+    return R.Judgement("on", [0.0] * 6, list(e_deg), rms, 20, bad, list(np.radians(q)), mono)
+
+
+def test_single_still_never_applies():
+    one = j([0, 2 * R.TOOTH[0], 0, 0, 0, 0])
+    assert R.decide(one, None).action != "apply" and R.decide(None, one).action != "apply"
+
+
+def test_second_still_must_agree():
+    a = j([0, 2 * R.TOOTH[0], 0, 0, 0, 0])
+    b = j([0, 2 * R.TOOTH[0], 0, 0, 0, 0], mono=1.0)
+    assert R.decide(a, b).action == "apply" and R.decide(a, b).legs == (1,)
+    c = j([0, 0, 0, 0, 0, 0])
+    assert R.decide(a, c).action != "apply"
+
+
+def test_non_whole_tooth_refused():
+    a = j([0, 1.7, 0, 0, 0, 0])  # 1.7° is neither a whole tooth (1.125°) nor within half a tooth of one
+    assert R.teeth(1.7) == 0 and "MOVED" in R.verdict(1.7)
+    assert R.decide(a, a).action == "flagged"
+
+
+def test_moved_between_stills_refused():
+    a = j([0, 2 * R.TOOTH[0], 0, 0, 0, 0], q=(0, 0, 0, 0, 0, 0))
+    b = j([0, 2 * R.TOOTH[0], 0, 0, 0, 0], q=(0, 0.5, 0, 0, 0, 0), mono=1.0)  # leg 1 moved 0.5° (far past STILL)
+    assert R.decide(a, b).action == "flagged"
+
+
+def test_untrusted_rms_not_judged():
+    a = j([0, 2 * R.TOOTH[0], 0, 0, 0, 0], rms=R.TRUST_PX + 1)
+    assert R.decide(a, a).action == "untrusted"
+
+
+def test_a_whole_tooth_is_corrected_to_its_teeth():
+    assert R.correction(2 * R.TOOTH[0]) == 2 * R.TOOTH[0]
+    assert R.correction(0.2) == 0.0
