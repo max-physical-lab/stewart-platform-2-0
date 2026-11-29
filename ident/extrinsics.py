@@ -78,21 +78,22 @@ def solve(cam0: Camera, obs: list, local=None, sd_px: float = 0.3, iters: int = 
     """(δ (9: eye, turn, f, principal point; 7 without it), its covariance, rms px) that makes `cam0` moved by δ show the markers `local` (plate frame; default the
     pattern, ident/marker.py) at the pixels of `obs`: [(plate pose mm/deg the target stood at, pixels (k, 2))]."""
     y = np.concatenate([np.asarray(px, float).ravel() for _, px in obs])
+    ok = np.isfinite(y)  # NaN: a corner not seen (ident/marker.py: the fixed id set); only the seen coordinates count
 
     def f(d):
         c = moved(cam0, d)
-        return np.concatenate([pixels(pose, c, local).ravel() for pose, _ in obs])
+        return np.concatenate([pixels(pose, c, local).ravel() for pose, _ in obs])[ok]
 
     n = 9 if principal_point else 7
     d = np.zeros(n)
     for _ in range(iters):
         r0 = f(d)
         J = np.stack([(f(d + h * e) - r0) / h for e, h in zip(np.eye(n), STEP[:n])], 1)
-        step = np.linalg.lstsq(J, y - r0, rcond=None)[0]
+        step = np.linalg.lstsq(J, y[ok] - r0, rcond=None)[0]
         d = d + step
         if np.abs(step / STEP[:n]).max() < 1e-2:
             break
-    r = y - f(d)
+    r = y[ok] - f(d)
     return d, np.linalg.inv(J.T @ J) * sd_px ** 2, float(np.sqrt(np.mean(r ** 2)))
 
 
