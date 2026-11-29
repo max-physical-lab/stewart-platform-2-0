@@ -253,6 +253,9 @@ def run(live, page, msg: dict) -> None:
     elif action == "board.record":
         from host import boardrec  # noqa: PLC0415 (the board record: its own module, loaded when one is asked for)
         data = boardrec.start(live, msg)
+    elif action == "record":
+        from host import calrecord  # noqa: PLC0415 (the bring-up's recordings, 13 §A10: loaded when one is asked for)
+        data = calrecord.start(live, page, msg)
     else:
         raise ValueError(f"calrun: no action {action!r}")
     live._out({"type": kind, "action": action, "to": page, "id": msg.get("id"), "ok": True, "data": _json(data)})

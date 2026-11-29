@@ -21,7 +21,9 @@ from source import provenance
 from .crankmap import Refused, err_limit, minjerk, parse_start, q_th, size_run, th_q
 from . import recover
 from .looptime import LoopStats
-from .run import Run, calibration_sha
+from host import tape
+
+from .run import Run
 
 HZ = 200.0  # loop rate
 ENABLE_TIMEOUT = 6.0  # s: an Enable not on by then is a failed one
@@ -78,7 +80,7 @@ class Engine:
         dur = size_run(req, th)
         self.run_seq += 1
         self.run = Run(req, dur, self.run_seq)
-        self._calib_sha = calibration_sha()
+        self._calib_sha = tape.calibration_identity()["calibration_sha"]
         if st.state == "stopped":
             self.begin_enable()
         return f"peak {req.peak:.1f} deg/s, {dur:.2f} s"

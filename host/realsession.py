@@ -18,6 +18,7 @@ the tick loop stops, the drives are told `stop` (braked and holding), the port i
 
 from __future__ import annotations
 
+import os
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -61,11 +62,11 @@ class Session:
     @classmethod
     def open(cls, spec: machsel.MachineSpec, scale: float = 1.0, calib_path=None, log_path=None, emu: dict | None = None,
              rate: float = RATE, ball: str = "golf", prepare: bool = True, link_timeout: float | None = None,
-             ready_timeout: float | None = READY_TIMEOUT, continuity: bool | None = None) -> Session:
+             ready_timeout: float | None = READY_TIMEOUT, continuity: bool | None = None, camera: str = "none") -> Session:
         """Gate (the calibration), connect, start the tick loop, and return once it is ready (host/ready.py: every leg's read valid and the
         clock fitted; LinkError naming what is missing after `ready_timeout` link s; None: return at once). MachineRefused / LinkError say
         why not. `prepare`: build what Balance needs (the twin's facts, the motion space, the ball's lag fit: seconds of compute that would
-        starve the link's threads) before the tick starts, not at the first Balance."""
+        starve the link's threads) before the tick starts, not at the first Balance. `camera`: host/realsensor.py's spec (a fault holds)."""
         spec = machsel.resolve(spec)  # (real:sn:<serial> -> the port it is on now; NoDevice if it is not plugged in)
         rig = rig_of() if spec.kind == "real" else None  # (the real machine's geometry gate; emu and sim have no stamp to check)
         calib = machsel.gate(spec, calib_path, rig=rig)
@@ -74,15 +75,26 @@ class Session:
         log = EventLog(log_path, clock, raw=log_path is not None)
         geom = calsign.geom_of(rig) if rig is not None else None
         real = spec.kind == "real"  # (an emulator holds the identity wiring, not this file: its journal is not the emulator's to settle)
+        r = w = None  # the camera pipe's ends (emu): the read end is the host's, the write end the emulator's
         try:
-            log.add("session", machine=str(spec), scale=scale, rate=rate)
+            log.add("session", machine=str(spec), scale=scale, rate=rate, camera=camera)
             twin = twin_of(ball) if prepare else None  # (before the link opens: the G474 faults a host that is silent for 250 ms)
             # a journal a dead host left: the G474 may hold its new config, which the handshake must not overwrite (reconcile decides below)
             adopt = rezero.journal_crcs(CalStore(calib_path, geom=geom), calib) if real else frozenset()
+            if camera == "emu":
+                if spec.kind != "emu":
+                    raise ValueError("camera emu is the emulator's: --machine emu")
+                r, w = os.pipe()
+                emu = {**(emu or {}), "camera_fd": w}
             machine, emulator = machsel.open_machine(spec, calib, clock, log, emu, link_timeout, adopt)
         except BaseException:
             log.close()
+            if r is not None:
+                os.close(r)
             raise
+        finally:
+            if w is not None:
+                os.close(w)  # (the emulator inherited its own copy, and the pipe's EOF is its exit)
         rev0 = calib.rev
         if real:
             try:  # a journal a dead host left is settled from what the G474 holds, before anything else may move it
@@ -101,12 +113,13 @@ class Session:
             s.keeper = Keeper(machine, str(paths.state_dir() / "last_pose.json"), log)
         log.add("calibration", rev=calib.rev, code=calib.gate.get("code"), warnings=list(calib.gate.get("warnings", ())))
         s.runner.start()
-        if ready_timeout is not None:
-            try:
+        try:
+            s._attach(camera, r)
+            if ready_timeout is not None:
                 await_ready(s, ready_timeout)
-            except BaseException:
-                s.close()
-                raise
+        except BaseException:
+            s.close()
+            raise
         if s.keeper is not None:  # (before Enable: a G474 that lost its turns while the host was away is held here, not at the first Enable)
             if calib.rev != rev0:  # (after ready: reconcile committed a new calibration, and its angles are the reference of that frame)
                 s.keeper.seed(calib, calib.rev)
@@ -184,9 +197,19 @@ class Session:
                 self.clock.sleep(wait)
         return self.wait(("off", "fault"), 10.0)
 
+    def _attach(self, camera: str, fd: int | None) -> None:
+        """The camera on the tick, once the link and the tick are up (its I/O may take seconds): attached under the lock."""
+        from .realsensor import open_sensor  # noqa: PLC0415 — (a camera-less session loads none of it)
+
+        sensor = open_sensor(camera, rig_of(), self.clock.now, fd=fd, theta=lambda: self.host.sync.theta)
+        with self.runner.lock:
+            self.runner.sensor = sensor
+
     def set_mode(self, mode: str) -> None:
         if mode not in REAL_MODES:
             raise ValueError(f"mode {mode!r}: one of {REAL_MODES}")
+        if mode == "balance" and self.runner.sensor_fault is not None:
+            raise ValueError(f"camera: {self.runner.sensor_fault}: Balance is not run without its camera (open the session again)")
         self.require_on()
         new, plan = self._balance() if mode == "balance" else (None, None)
         with self.runner.lock:
@@ -243,9 +266,12 @@ class Session:
         with self.runner.lock:
             pose = self.host.measured()
         return {"t": round(self.clock.now(), 3), "state": st.state, "drives": list(st.drives), "fault": st.fault,
-                "clearable": st.clearable, "mode": self.mode, "pose": np.round(pose, 3).tolist(), "lost": self.host.lost,
+                "clearable": st.clearable, "mode": self.mode if self.runner.sensor_fault is None else "hold",
+                "pose": np.round(pose, 3).tolist(), "lost": self.host.lost,
                 "q_deg": np.round(np.degrees(st.q), 3).tolist(), "link": dict(self.machine.stats),
-                "tick": self.runner.jitter(), "failed": self.runner.failed}
+                "tick": self.runner.jitter(), "failed": self.runner.failed,
+                "camera": None if self.runner.sensor is None else self.runner.sensor.report(),
+                "camera_fault": self.runner.sensor_fault}
 
     @classmethod
     def absent(cls, why: str) -> Session:
@@ -260,6 +286,8 @@ class Session:
         if self.keeper is not None:
             self.keeper.stop()
         self.runner.stop()
+        if self.runner.sensor is not None:
+            self.runner.sensor.close()
         self.machine.close(stop=stop)
         if self.emulator is not None:
             self.emulator.close()

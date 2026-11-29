@@ -63,6 +63,8 @@ if [ $remote -eq 1 ]; then
       bash tools/cloud-run.sh --up --allow-tests --lane-prio 0 -w "$rw" @work \
         "uv run pytest -v -m 'not slow and not timing' -n \$SP2_WORKERS --dist worksteal$rfiles" >"$rlog" 2>&1 &
       rpid=$!
+      # X8: queued on the box past 10 min while felix has room: the gate goes to felix (tools/gate_reroute.py; its reason is printed)
+      uv run --no-project python tools/gate_reroute.py "$rlog" "$rpid" "$rw" ${gb:+-m $gb} $rfiles >/dev/null &
     fi
   fi
 fi
@@ -96,6 +98,11 @@ wait $node || nd=$?
 rm -f "$log"
 if [ -n "$rpid" ]; then
   wait $rpid || rpy=$?
+  if [ -f "$rlog.rerouted" ]; then  # X8: the box's wait outlasted the threshold while felix had room: the files run there
+    rm -f "$rlog.rerouted"; rpy=0
+    fl=; [ "$rn" -le 3 ] || fl="-n 2 --dist worksteal"
+    sh tools/run.sh ${gb:+-m $gb} "$rw" uv run pytest -v -m 'not slow and not timing' $fl $rfiles >"$rlog" 2>&1 || rpy=$?
+  fi
   # the peak memory the box measured for these files (a `@@SP2 peak_gb` line ends the job's log) is what the next gate is charged
   ! grep -q '^@@SP2 peak_gb=' "$rlog" 2>/dev/null || uv run --no-project python tools/cloud_mem.py learn "pytest$rfiles" "$rlog" || :
   refused=0

@@ -1,6 +1,7 @@
 """host/realscripts.py and host/realrecord.py: Excite on the served (emulated) machine through the ws and the lease, the same trajectory on
 the simulated machine offline, and a recording that is an hwc.run/1 file whichever machine made it."""
 
+import hashlib
 import json
 
 import numpy as np
@@ -10,6 +11,7 @@ from hwc import run as hwcrun
 from host import client as hc
 from host import realrecord, realscripts, robotjson
 from ident.calibrate import HOME
+from ident.log import Run
 from host.host import Follow, Hold
 from ident.sim import World, stream
 
@@ -95,7 +97,7 @@ def test_a_stop_ends_a_script_in_a_hold_and_a_page_that_leaves_ends_it_too():
 
 
 def test_a_client_records_a_script_into_an_hwc_run_file(tmp_path, monkeypatch):
-    monkeypatch.setattr(realrecord, "OUT", tmp_path)
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))  # the tapes and the runs dir are read at call time (host/paths.py)
 
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
@@ -108,10 +110,13 @@ def test_a_client_records_a_script_into_an_hwc_run_file(tmp_path, monkeypatch):
                 await off_loop(lambda: cl.record("e1", "excite", scale=0.25, secs=1.5, taper=0.5))
                 got = await off_loop(cl.wait_recorded, "e1", 180.0)
                 assert got["ended"] == "done" and got["samples"] > 100
-                doc = hwcrun.read(tmp_path / "e1.json", robotjson.robot_of(realrecord_rig()))  # hwc's own check: a playable run
+                doc = hwcrun.read(tmp_path / "runs" / "e1.json", robotjson.robot_of(realrecord_rig()))  # hwc's own check: a playable run
                 assert doc["meta"]["kind"] == "script" and doc["meta"]["params"]["secs"] == 1.5
                 assert np.allclose(doc["extra"]["setpoint"][-1], HOME, atol=0.3)  # it ends at home
-                assert [e["name"] for e in json.loads((tmp_path / "index.json").read_text())] == ["e1"]
+                assert [e["name"] for e in json.loads((tmp_path / "runs" / "index.json").read_text())] == ["e1"]
+                tp = tmp_path / "tapes" / "e1.tape.jsonl.gz"  # the record: the tape, the document is derived from it
+                assert tp.exists() and doc["meta"]["tape"]["sha256"] == hashlib.sha256(tp.read_bytes()).hexdigest()
+                assert len(Run.from_tape(tp).tick_t) > 100  # the tape reads back as the run it was written from
                 m = doc["meta"]  # the provenance and the loop the run was made on (realrecord.py make, Recording.attach/detach)
                 assert {"git", "fw", "cfg", "calibration_sha", "rate", "loop"} <= set(m)
                 assert m["fw"] is not None and m["cfg"] is not None and m["rate"] > 0
@@ -120,6 +125,18 @@ def test_a_client_records_a_script_into_an_hwc_run_file(tmp_path, monkeypatch):
             finally:
                 await off_loop(cl.close)
     run(go(), 400)
+
+
+def test_record_name_refused_if_either_file_exists(tmp_path, monkeypatch):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    (tmp_path / "tapes").mkdir()
+    (tmp_path / "tapes" / "t1.tape.jsonl.gz").write_bytes(b"")
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "runs" / "d1.json").write_text("{}")
+    for taken in ("t1", "d1"):  # the tape alone, or the document alone: refused the same way
+        with pytest.raises(ValueError, match="a recording of that name is there"):
+            realrecord.Recording(taken, "label", {})
+    realrecord.Recording("fresh", "label", {})
 
 
 def realrecord_rig() -> dict:

@@ -19,7 +19,7 @@ import time
 
 import numpy as np
 
-from .host import Host
+from .host import Hold, Host
 from .linkio import Clock, LinkError
 from .rate import RATE
 
@@ -30,8 +30,11 @@ ENABLE_GAP = np.radians(3.0)  # rad: the first angles sent with the drives on ma
 
 
 class RealRunner:
-    def __init__(self, host: Host, machine, clock: Clock, rate: float = RATE, log=None):
+    def __init__(self, host: Host, machine, clock: Clock, rate: float = RATE, log=None, sensor=None):
+        """sensor: the camera on the tick (host/realsensor.py RealSensor; None: no camera), its frames in before each tick."""
         self.host, self.machine, self.clock, self.rate, self.log = host, machine, clock, rate, log
+        self.sensor = sensor
+        self.sensor_fault: str | None = None  # the camera's first fault: kept; the host holds at once (_look)
         self.lock = threading.RLock()
         self.next = clock.now()  # link s of the next tick
         self.ticks = self.overruns = self.skipped = 0
@@ -87,6 +90,8 @@ class RealRunner:
         except LinkError:
             self.skipped += 1
             return
+        if (sensor := self.sensor) is not None:
+            self._look(sensor)
         q = self.host.tick(t, st)
         if st.state == "on":  # the drives follow: a jump is told to nothing (2026-11-27: Enable, each crank 9° at once, the rods torn apart)
             ref, what = (self._sent, "the last tick's") if self._sent is not None else (st.q, "the drives' read")
@@ -99,6 +104,19 @@ class RealRunner:
         self.machine.send(q, t)
         if self.sent_log is not None:
             self.sent_log.append((t, np.array(q, float)))
+
+    def _look(self, sensor) -> None:
+        """The camera's frames in, under the lock, before the tick. A camera that fails is not the host's death: its first fault is
+        kept, and a mode that takes frames is put in Hold where the platform stands, so nothing is driven on a view that is gone.
+        A frame that breaks the host (a mode's bug) is `_die`'s, as before."""
+        for f in sensor.poll():
+            self.host.frame(f)
+        if sensor.fault is not None and self.sensor_fault is None:
+            self.sensor_fault = sensor.fault
+            if getattr(self.host.mode, "frame", None) is not None:
+                self.host.mode = Hold(self.host.setpoint)
+            if self.log is not None:
+                self.log.add("camera_fault", why=self.sensor_fault)
 
     def _die(self, e: Exception) -> None:
         self.failed = f"{type(e).__name__}: {e}"

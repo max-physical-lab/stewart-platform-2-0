@@ -1,0 +1,105 @@
+"""host/ladder.py: the scale ladder (the values realscripts had), the stage of a mode, the signature, and the evidence store (flock,
+atomic rewrite, one machine's runs only). Pure: tmp files, no simulator."""
+
+import json
+import multiprocessing as mp
+from datetime import datetime, timezone
+
+import pytest
+
+from host import ladder
+from host.ladder import STAGES, Evidence, Ladder, max_scale, signature, stage_of
+
+AT = datetime(2026, 11, 29, 10, 0, tzinfo=timezone.utc)
+
+
+def ev(stage="S2", scale=0.25, ok=True, machine="real", sig="abc", mode="balance"):
+    return Evidence(stage=stage, mode=mode, machine=machine, scale=scale, secs=20.0, ended="done", ok=ok,
+                    checks=[{"name": "x", "value": 1, "limit": "x", "ok": ok}], sig=sig, at=AT.strftime("%Y-%m-%dT%H:%M:%SZ"))
+
+
+def test_the_ladder_is_the_one_realscripts_had():
+    assert [max_scale(d) for d in (0.0, 0.25, 0.4, 0.64)] == pytest.approx([0.25, 0.4, 0.64, 1.0], abs=1e-6)
+    assert ladder.FIRST_SCALE == 0.25 and ladder.RUNG == 1.6
+
+
+def test_stage_of_a_mode_balance_by_its_camera():
+    assert stage_of("balance", False) == "S1" and stage_of("balance", True) == "S2"
+    assert stage_of("catch", True) == "S3" and stage_of("return", True) == "S4" and stage_of("rally", True) == "S5"
+    assert stage_of("move", False) is None
+
+
+def test_signature_is_stable_and_changes_with_what_it_depends_on():
+    a = signature({"k": 1}, "rig")
+    assert a == signature({"k": 1}, "rig") and len(a) == 16
+    assert a != signature({"k": 2}, "rig")
+
+
+def test_evidence_persists_across_instances_and_graded_stages_need_the_top(tmp_path):
+    store = tmp_path / "ladder.json"
+    Ladder(store, "real").add(ev(scale=0.25))
+    lad = Ladder(store, "real")
+    assert lad.done("S2", "abc") == 0.25 and lad.allowed("S2", "abc") == pytest.approx(0.4)
+    assert not lad.passed("S2", "abc")
+    Ladder(store, "real").add(ev(scale=1.0))
+    assert Ladder(store, "real").passed("S2", "abc")
+    assert json.loads(store.read_text())["schema"] == "sp2.ladder/1"
+
+
+def test_a_changed_signature_sees_none_of_the_old_evidence(tmp_path):
+    store = tmp_path / "ladder.json"
+    Ladder(store, "real").add(ev(scale=1.0, sig="old"))
+    lad = Ladder(store, "real")
+    assert lad.done("S2", "new") == 0.0 and not lad.passed("S2", "new") and lad.allowed("S2", "new") == pytest.approx(0.25)
+
+
+def test_emulator_evidence_never_opens_a_real_stage(tmp_path):
+    store = tmp_path / "ladder.emu.json"
+    Ladder(store, "emu").add(ev(stage="S1", machine="emu"))
+    assert Ladder(store, "emu").passed("S1", "abc")
+    assert not Ladder(store, "real").passed("S1", "abc")
+
+
+def test_a_non_graded_stage_passes_on_one_trial_and_runs_at_the_first_rung(tmp_path):
+    store = tmp_path / "ladder.json"
+    lad = Ladder(store, "real")
+    assert not lad.passed("S4", "abc") and lad.allowed("S4", "abc") == 0.25
+    lad.add(ev(stage="S4", mode="return"))
+    assert lad.passed("S4", "abc") and lad.allowed("S4", "abc") == 0.25
+
+
+def test_a_failed_trial_is_kept_and_passes_nothing(tmp_path):
+    store = tmp_path / "ladder.json"
+    Ladder(store, "real").add(ev(stage="S1", ok=False, mode="balance"))
+    assert not Ladder(store, "real").passed("S1", "abc")
+    assert len(json.loads(store.read_text())["entries"]) == 1
+
+
+def test_an_unknown_schema_is_refused(tmp_path):
+    store = tmp_path / "ladder.json"
+    store.write_text(json.dumps({"schema": "sp2.ladder/9", "entries": []}))
+    with pytest.raises(ValueError, match="sp2.ladder/9"):
+        Ladder(store, "real").done("S1", "abc")
+
+
+def _add(store, n):
+    lad = Ladder(store, "real")
+    for _ in range(n):
+        lad.add(ev(stage="S1", mode="balance"))
+
+
+def test_two_processes_adding_at_once_keep_every_entry(tmp_path):
+    store = tmp_path / "ladder.json"
+    ctx = mp.get_context("spawn")
+    procs = [ctx.Process(target=_add, args=(store, 10)) for _ in range(2)]
+    for p in procs:
+        p.start()
+    for p in procs:
+        p.join(60)
+        assert p.exitcode == 0
+    assert len(json.loads(store.read_text())["entries"]) == 20
+
+
+def test_stages_are_the_five_of_the_table():
+    assert list(STAGES) == ["S1", "S2", "S3", "S4", "S5"]
+    assert {n for n, s in STAGES.items() if s.graded} == {"S2", "S3"}

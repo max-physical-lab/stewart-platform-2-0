@@ -4,8 +4,8 @@
     uv run python -m host.legs.replay RUNFILE [--hub dev|sim|real|emu:<port>|URL] [--peak 600] [--gate DEG]
 
 The command is theta_cmd(prog) of RUNFILE (the executed path, ease not included: the loop eases its own start), resampled every
-record.DT: the same input for every machine; it is labelled with the run's command hash (record.recording_hash), so the replay's file
-and the original have the same `cmd_sha1` (host/legs/gap.py checks it). The legs must be enabled and at the path's start (a traj starts where
+tape.DT: the same input for every machine; it is labelled with the hash of the bytes sent (`cmd_sha1`) and with the original's
+root (`replay_of`): host/legs/gap.py groups runs by root. The legs must be enabled and at the path's start (a traj starts where
 the legs are, host/crankrig/crankmap.py): arrive there first. Exit status 1 if the replay was aborted (Stop, a gate) or never finished."""
 
 from __future__ import annotations
@@ -18,15 +18,23 @@ import time
 from host import client as hc
 from host.client.cli import hub_url
 
-from . import record
+from host import tape, tapestat
+
+
+def request(rec: tape.Recording, peak: float = 600.0, gate: float | None = None) -> dict:
+    """The `legs start` body of a replay: the executed command as a traj at DT, labelled with the hash of the bytes sent and the original's
+    root (its own `cmd_root`, so a replay of a replay keeps the root: host/legs/gap.py groups by it)."""
+    traj = tapestat.command(rec).tolist()
+    body = {"mode": "traj", "traj": traj, "dt": tape.DT, "peak": peak, "cmd_sha1": tape.command_hash(traj),
+            "replay_of": tapestat.identity(rec)["cmd_root"]}
+    if gate is not None:
+        body["gate"] = gate
+    return body
 
 
 def replay(path: str, url: str, peak: float = 600.0, gate: float | None = None, timeout: float = 600.0) -> dict | None:
     """Send the run's command as a legs.start traj and wait for its end; the run's report {phase, why, stat, file, n}, None on timeout."""
-    rec = record.read(path)
-    body = {"mode": "traj", "traj": record.command(rec).tolist(), "dt": record.DT, "peak": peak, "cmd_sha1": record.recording_hash(rec)}
-    if gate is not None:
-        body["gate"] = gate
+    body = request(tape.read(path), peak, gate)
     with hc.Client(url) as c:
         c.claim()
         prev = (c.frame(fresh=True)["legs"].get("run") or {}).get("n", 0)  # (tell the new run from the last one)

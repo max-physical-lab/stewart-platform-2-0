@@ -27,14 +27,13 @@ from ident import servo
 from ident.calibrate import HOME
 
 from . import certify
+from .ladder import FIRST_SCALE, RUNG, max_scale  # the ladder (host/ladder.py); max_scale re-exported for tests/test_real_scripts.py
 from .policy import CERTIFY_S
 from .scripts import Script, ScriptRun, smoothstep
 
 DEFAULTS = {"scale": 0.25, "secs": 6.0, "taper": 1.0}
 LIMIT = CERTIFY_S  # s a certification call may take (the worker builds its collider first: ~10 s cold); a start makes two
 MIN_TAPER = 0.2  # s: a script ends in a fade to home (a cut at full amplitude is a step the drives would take as one)
-FIRST_SCALE = 0.25  # the dry-run ladder (docs/bringup.md §3): the first rung, always allowed
-RUNG = 1.6  # each rung may be this many times the largest scale this server session has run to its end
 QUANT = np.array([0.05, 0.05, 0.05, 0.02, 0.02, 0.02])  # mm, deg: poses closer than this are one question to the motion space
 
 
@@ -50,11 +49,6 @@ def excite(scale: float, secs: float, taper: float) -> Script:
     def trajectory(t: float) -> np.ndarray:
         return (1.0 - smoothstep((t - (secs - taper)) / taper)) * (servo.excite(t, scale) - HOME)
     return Script(f"Excite ×{scale:g}, {secs:g} s, taper {taper:g} s", trajectory, secs)
-
-
-def max_scale(done: float) -> float:
-    """The largest scale a run may have when `done` is the largest one this server session has run to its end (a Stop or a lost page is not)."""
-    return min(1.0, max(FIRST_SCALE, RUNG * done) + 1e-9)
 
 
 REGISTRY = {"excite": excite(**DEFAULTS)}  # what hello's `scripts` lists (the label)

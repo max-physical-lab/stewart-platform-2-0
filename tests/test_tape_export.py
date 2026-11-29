@@ -1,0 +1,102 @@
+"""host/tape_export.py (docs/unify-plan/07 P4.3e): a tape becomes an hwc.run/1 document. A tape/0 legs run (built here from the real
+legs fixture, with the encoder reads it lacks: r_deg = the inverse of the crank map) exports and checks clean; a script recording's
+export is the document its own recording wrote; an unknown run_kind is refused with the list. G-E1 (the crank mapping against the
+tape's own theta_read) is zero on a tape whose reads were made by that mapping; the felix tape/0 files give 0.0 deg (in the commit)."""
+
+import gzip
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from host import tape, tape_export
+from host.crankrig.crankmap import th_q
+
+FIX = Path(__file__).resolve().parent / "fixtures" / "legs_run_real.jsonl.gz"
+
+
+def _legs_tape0(path: Path) -> Path:
+    """The real legs fixture (a tape/0 file) with each tick's encoder read added: r_deg = th_q(i, theta_read) − zero (the map inverted)."""
+    lines = [json.loads(x) for x in gzip.open(FIX, "rt") if x.strip()]
+    zero = np.array(lines[0]["zero_deg"], float)
+    out = []
+    for d in lines:
+        if d["kind"] == "tick":
+            th = np.array(d["theta_read"], float)
+            r = [float(th_q(i, th[i]) - zero[i]) for i in range(6)]
+            d = {**d, "r_deg": r, "c_deg": r}
+        out.append(d)
+    path.write_text("".join(json.dumps(x) + "\n" for x in out))
+    return path
+
+
+def test_legs_tape0_exports_valid_doc(tmp_path):
+    src = _legs_tape0(tmp_path / "legs.jsonl")
+    res = tape_export.export(src, tmp_path / "runs")
+    assert res["kind"] == "legs-run" and res["problems"] == [] and res["samples"] > 2000
+    doc = json.loads(Path(res["path"]).read_text())
+    assert doc["meta"]["drawn"] == "verified crank mapping" and doc["meta"]["crank_check_deg"] == pytest.approx(0.0, abs=1e-9)
+    assert doc["meta"]["kind"] == "tape-legs" and doc["meta"]["tape"]["schema"] == tape.LEGACY
+    assert len(doc["extra"]["theta_read"]) == res["samples"] and np.asarray(doc["extra"]["err"]).shape[1] == 6
+
+
+def test_g_e1_flags_an_unverified_mapping(tmp_path):
+    src = _legs_tape0(tmp_path / "legs.jsonl")
+    lines = [json.loads(x) for x in open(src)]
+    for d in lines:
+        if d["kind"] == "tick":
+            d["r_deg"] = [x + 0.5 for x in d["r_deg"]]  # a mapping that is off by half a degree
+    bad = tmp_path / "bad.jsonl"
+    bad.write_text("".join(json.dumps(x) + "\n" for x in lines))
+    res = tape_export.export(bad, tmp_path / "runs")
+    doc = json.loads(Path(res["path"]).read_text())
+    assert doc["meta"]["drawn"] == "unverified crank mapping" and doc["meta"]["crank_check_deg"] > tape_export.G_E1_TOL
+
+
+def test_script_tape_export_equals_realrecord_doc(tmp_path, monkeypatch):
+    """realrecord.make writes a script recording's tape and document; exporting that tape gives the same document, byte for byte."""
+    from hwc import run as hwcrun
+
+    from host import realrecord, robotjson
+    from host.realsession import rig_of
+    from ident.log import Health, Run
+    from ident.log import FIELDS, BUS_FIELDS, LEG_FIELDS
+
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    rig = rig_of()
+    n = 1000
+    t = 50.0 + np.arange(n) * 0.005
+    rng = np.random.default_rng(3)
+    home = np.zeros(6)
+    wave = home + 0.01 * np.sin(t[:, None] * 2 + np.arange(6))
+    health = Health(True, np.array([50.4, 50.6]), {f: np.array([1, 2], np.uint32) for f in FIELDS + BUS_FIELDS},
+                    {f: np.arange(12, dtype=np.uint32).reshape(2, 6) for f in LEG_FIELDS})
+    run = Run(t, wave, np.tile(np.array([0.0, 0.0, 1.0, 0, 0, 0]), (n, 1)), np.tile(np.arange(6) * 0.1, (n, 1)) + t[:, None],
+              rng.normal(size=n) * 0.001, wave, np.array([50.1, 50.3]), [None, np.array([[10.0, 20.0]])], health,
+              frame_truth_t=np.zeros(0), meta={}, exact=True)
+    meta = {"script": "excite", "params": {"secs": 5.0}, "machine": "emu", "rate": 200.0, "fw": 1, "cfg": 2, "ended": "done",
+            "loop": {"ticks": n}}
+    realrecord.make(run, None, "syn1", "synthetic", meta, str(tmp_path / "runs"))
+    made = json.loads((tmp_path / "runs" / "syn1.json").read_text())
+    res = tape_export.export(tmp_path / "tapes" / "syn1.tape.jsonl.gz", tmp_path / "exported")
+    assert res["kind"] == "script" and res["problems"] == []
+    exported = json.loads(Path(res["path"]).read_text())
+    assert exported == made  # the tape's own maker and the export are one code path: the same document
+    assert hwcrun.check(made, robotjson.robot_of(rig)) == []
+
+
+def test_unknown_run_kind_refused_with_list(tmp_path):
+    from host.tapeout import write_run
+
+    from ident.log import Run
+
+    from ident.log import Health
+
+    t = 1.0 + np.arange(20) * 0.005
+    z = np.zeros((20, 6))
+    run = Run(t, z, z, z, np.zeros(20), z, np.zeros(0), [], Health.absent(), meta={}, exact=True)
+    p = write_run(tmp_path / "x.tape.jsonl.gz", {"schema": tape.SCHEMA, "run_kind": "mystery", "machine": "emu", "scale": None,
+                                                  "hz": None}, run, trim=None, loop=None, ended="done")
+    with pytest.raises(ValueError, match="one of \\['legs-run', 'script'\\]"):
+        tape_export.export(p, tmp_path / "out")

@@ -16,7 +16,8 @@ from .host import Hold
 from .motion import as_pose
 from .plan import plan_path
 from .scripts import SCRIPTS, ScriptRun
-from . import disturb, modegate, powerrules, powerview, rallylive, returner, world
+from . import disturb, modectx, modegate, powerrules, powerview, rallylive, returner, world
+from .aims import RETURN_RANGE, return_aim
 
 
 def apply(live, msg: dict, page=None) -> None:
@@ -87,18 +88,12 @@ def apply(live, msg: dict, page=None) -> None:
         raise ValueError(f"unknown command {kind!r}")
 
 
-AIM_RANGE = {"distance": (0.0, 5000.0), "azimuth": (-360.0, 360.0), "height": (-300.0, 3000.0)}
+AIM_RANGE = RETURN_RANGE  # (host/aims.py)
 
 
 def aim(live, msg: dict) -> None:
     """{type: return, distance?, azimuth?, height?} (mm, deg, mm): Return's target."""
-    new = dict(live.return_aim)
-    for k, (lo, hi) in AIM_RANGE.items():
-        if k in msg:
-            x = msg[k]
-            if not isinstance(x, (int, float)) or isinstance(x, bool) or not (math.isfinite(x) and lo <= x <= hi):
-                raise ValueError(f"return: {k} {x!r}: a number in [{lo:g}, {hi:g}]")
-            new[k] = float(x)
+    new = return_aim(live.return_aim, msg)
     live.return_aim = new
     if isinstance(m := live.host.mode, returner.Return):
         m.set_target(returner.target_of(live.sensor.cam, float(live.plant.home[2]), new["distance"], new["azimuth"],
@@ -162,7 +157,7 @@ def power(live) -> None:
         if live.mode != "idle":
             live.plant.wrench[:] = 0
             live.mode, live.target_by, live.entering, live.held = "idle", None, None, None
-            rallylive.wall(live, "idle")  # (the world's wall goes with the mode)
+            rallylive.wall(modectx.from_live(live), "idle")  # (the world's wall goes with the mode)
             if h.power != "on":
                 h.mode = Hold(h.setpoint)
     if live.entering is not None and live.motion.plan is None:  # a stream's way in has arrived
