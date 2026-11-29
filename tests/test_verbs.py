@@ -22,12 +22,12 @@ TAKE = ("claim", "take")  # P1.3b (U2): a person's takeover, every connection ma
 SHADOW_ON, SHADOW_OFF = ("shadow", "on"), ("shadow", "off")  # P2.4c: the shadow beside a real machine (12 §3.1), free, refused without SP2_SHADOW
 READY = ("readiness", "get")  # P1.4: every page's, paused too
 DELIBERATE = {
-    ("free", "real"): ({SS, TAKE, READY, ("agent", "arm"), ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "job"), SHADOW_ON, SHADOW_OFF}, set()),  # the cal reads (P3.5a): free
-    ("free", "sim"): ({TAKE, READY, ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "job")}, {REL}),  # Release is guarded on every kind: the holder's; the cal reads answer on the sim too (P3.5b); agent.arm: a GUI's (P1.11)
+    ("free", "real"): ({SS, TAKE, READY, ("agent", "arm"), ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "job"), ("cal", "next"), SHADOW_ON, SHADOW_OFF}, set()),  # the cal reads (P3.5a): free
+    ("free", "sim"): ({TAKE, READY, ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "job"), ("cal", "next")}, {REL}),  # Release is guarded on every kind: the holder's; the cal reads answer on the sim too (P3.5b); agent.arm: a GUI's (P1.11)
     ("drives", "real"): ({"calrun"}, {"stream", "record"}),  # no stream on real; {type: record} is gone (00-R3: script's record); calrun: writes drive (P3.5a)
     ("coalesced", "real"): (set(), {"stream", "ranges"}),  # sim-only types
     ("with_action", "sim"): ({"claim", "readiness", "cal"}, set()),  # claim.take, readiness.get, cal (P3.5b)
-    ("with_action", "real"): ({"claim", "readiness", "agent", "legs", "calrun", "fw", "cal"}, {"sim"}),  # legs, calrun: the crank-level rows (P1.7); fw: the console (P1.9b)
+    ("with_action", "real"): ({"claim", "readiness", "agent", "legs", "calrun", "fw", "cal", "shadow"}, {"sim"}),  # legs, calrun: the crank-level rows (P1.7); fw: the console (P1.9b); shadow: P2.4c
 }
 
 
