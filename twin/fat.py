@@ -58,12 +58,27 @@ def overhang(grown: np.ndarray, pts: np.ndarray, faces: np.ndarray) -> float:
     return overhang_point(grown, pts, faces)[0]
 
 
+def uncovered(grown: list[np.ndarray], pts: np.ndarray, faces: np.ndarray) -> float:
+    """The converse of the overhang: the worst surface sample of the part (mm) outside every grown piece; <= 0 when each sample
+    lies inside one. A dropped side or a hole in the cover leaves its surface uncovered: the proxy would not reach its mesh."""
+    samples = surface_points(pts, faces)
+    best = np.full(len(samples), np.inf)
+    for g in grown:
+        eq = ConvexHull(g).equations
+        best = np.minimum(best, (samples @ eq[:, :3].T + eq[:, 3]).max(axis=1))
+    return float(best.max())
+
+
 def flag_fat(nm: str | None, rule, pieces: list[np.ndarray], grown: list[np.ndarray], pts: np.ndarray, faces: np.ndarray,
              flagged: list) -> None:
     """Note the proxy `nm` if a grown piece overhangs its part past PAD + TOL (unless its Rule is fat_ok: its clearance is
     measured). `pieces` are the raw convex pieces (the screen); `grown` is what the proxy is made of."""
     from .proxies import PAD  # noqa: PLC0415  (twin/proxies.py imports this module)
 
+    cover = uncovered(grown, pts, faces)  # refused, never flagged: a proxy that does not reach its own mesh is a bug
+    if cover > 1e-9:
+        raise ValueError(f"proxy {nm}: a surface sample of its part lies {cover:.3f} mm outside every grown piece (a dropped "
+                         "side or a hole in the cover; twin/fat.py uncovered)")
     if rule.fat_ok:
         return
     over = max((overhang(g, pts, faces) for g in grown), default=0.0)

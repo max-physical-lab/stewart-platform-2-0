@@ -2,7 +2,7 @@
 each piece is decomposed (twin/decomp.py), until every grown piece's overhang (twin/fat.py) is within the corner bound.
 
 The planes come from the worst point: the faces nearest it, whose normals are turned toward it (the gap the convex pieces
-bridge). Slicing is trimesh's (`slice_mesh_plane`, capped), so each side is a closed solid the decomposition accepts.
+bridge). Each cut is a boolean with a half-space (manifold3d, `_side`), so each side is a closed solid the decomposition accepts.
 """
 
 from __future__ import annotations
@@ -33,22 +33,34 @@ def pick_planes(V: np.ndarray, F: np.ndarray, spike: np.ndarray, k: int = 2) -> 
     return planes
 
 
-def split(meshes: list[tuple[np.ndarray, np.ndarray]], planes) -> list[tuple[np.ndarray, np.ndarray]]:
-    """Every mesh sliced by every plane, both sides, each side capped (closed)."""
+HALF = 1e4  # mm: the side of the half-space box a cut intersects (far beyond any part)
+
+
+def _side(m: trimesh.Trimesh, n: np.ndarray, o: np.ndarray) -> trimesh.Trimesh:
+    """The part's material on the +n side of the plane (o, n), closed: trimesh's boolean on manifold3d. trimesh's
+    slice_mesh_plane(cap=True) leaves the cut loops of a holed part (a through bore) open: its cap fails, so the side is not
+    a solid (leg_5 clamp_a, the stamp's class: 439 boundary edges on the plane, both sides open)."""
+    box = trimesh.creation.box(extents=[HALF] * 3)
+    box.apply_transform(trimesh.geometry.align_vectors([0, 0, 1], n))
+    box.apply_translation(o + n * HALF / 2)  # the box spans the plane to HALF along n
+    return trimesh.boolean.intersection([m, box], engine="manifold")
+
+
+def split(meshes: list[trimesh.Trimesh], planes) -> list[trimesh.Trimesh]:
+    """Every mesh cut by every plane, both sides (each a closed solid, or empty when the plane misses the part). The sides stay
+    trimesh objects between planes: a round trip through arrays re-merges the vertices and can open a closed side."""
     for o, n in planes:
         out = []
-        for v, f in meshes:
-            m = trimesh.Trimesh(v, f)
+        for m in meshes:
+            if not (m.is_watertight and m.volume > 0):  # the boolean needs an outward, closed part: never guessed here
+                raise ValueError(f"a cut's input is not a closed outward solid (watertight {m.is_watertight}, volume {m.volume:.3f})")
             for sgn in (1.0, -1.0):
-                h = trimesh.intersections.slice_mesh_plane(m, sgn * n, o, cap=True)
-                if h is None or len(h.faces) == 0:
-                    continue
-                h = trimesh.Trimesh(h.vertices, h.faces)  # merged
-                h.update_faces(h.nondegenerate_faces())  # the caps' zero-area triangles abort CoACD's manifold check
-                h.update_faces(h.unique_faces())
-                h.fix_normals()
-                if h.is_watertight and h.volume > 1.0:
-                    out.append((np.asarray(h.vertices), np.asarray(h.faces)))
+                h = _side(m, sgn * n, o)
+                if len(h.faces) == 0 or h.volume <= 1.0:  # the plane misses the part on this side (a wall face lying in the plane
+                    continue  # leaves a zero-volume sheet, not a solid)
+                if not h.is_watertight:  # a failed cut is an error, never a silent drop
+                    raise ValueError(f"a plane cut left an open side (watertight {h.is_watertight}, volume {h.volume:.3f} mm^3)")
+                out.append(h)
         meshes = out
     return meshes
 
@@ -88,6 +100,6 @@ def cut_planes[K](parts: dict[K, tuple[np.ndarray, np.ndarray, float]], uncut: d
 
 def _halves(V: np.ndarray, F: np.ndarray, spike: np.ndarray) -> list[tuple[np.ndarray, np.ndarray, int]]:
     """The closed sides of the part cut at the spike's walls: (vertices, faces, piece cap) each, the cap sharing the budget."""
-    meshes = split([(V, F)], pick_planes(V, F, spike, CUTS))
+    meshes = split([trimesh.Trimesh(V, F)], pick_planes(V, F, spike, CUTS))
     cap = max(4, MAX_PIECES_PART // max(1, len(meshes)))
-    return [(v, f, cap) for v, f in meshes]
+    return [(np.asarray(m.vertices), np.asarray(m.faces), cap) for m in meshes]

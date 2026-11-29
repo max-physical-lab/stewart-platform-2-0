@@ -10,6 +10,7 @@ dependencies = [
     "coal>=3.0.3",
     "gymnasium>=1.4.0",
     "hwc",
+    "manifold3d>=3.5.5",
     "mapbox-earcut>=2.1.0",
     "mujoco==3.16.0",
     "networkx>=3.7",
