@@ -1,4 +1,4 @@
-"""The crank-level rig's loop: `Engine.tick()` at HZ on its own guarded thread, under `lock` (the verbs take the same lock between ticks).
+"""The crank-level rig's loop: `Engine.host_tick()` at HZ on its own guarded thread, under `lock` (the verbs take the same lock between ticks).
 
 A companion of RealLive (start/stop, host/reallive.py): started with the session's threads, stopped before the drives are told stop
 (the engine's do_stop runs in `stop()`), so the drives are never left to a loop that has gone. A tick that raises ends the loop and
@@ -34,7 +34,8 @@ class LegsLoop:
             last = now
             try:
                 with self.lock:
-                    self.eng.tick()
+                    st = self.eng.m.status()
+                    self.eng.m.send(self.eng.host_tick(self.eng.clock.now(), st), self.eng.clock.now())
             except Exception as e:  # noqa: BLE001 (any failure ends the rig: braked, reported)
                 self.failed = f"crank loop: {type(e).__name__}: {e}"
                 with self.lock:

@@ -16,6 +16,12 @@ from host.realsession import Session
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 
 
+def _step(eng):
+    """One loop iteration (what LegsLoop does under its lock): the status in, the host's angles out."""
+    t = eng.clock.now()
+    eng.m.send(eng.host_tick(t, eng.m.status()), t)
+
+
 def theta_now(eng) -> float:
     return float(eng.theta(np.degrees(eng.m.status().q))[0])
 
@@ -23,7 +29,7 @@ def theta_now(eng) -> float:
 def run_until(eng, s, cond, timeout=60.0) -> bool:
     end = s.clock.now() + timeout
     while s.clock.now() < end:
-        eng.tick()
+        _step(eng)
         if cond():
             return True
         s.clock.sleep(0.005)

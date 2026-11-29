@@ -10,7 +10,7 @@ from host.crankrig.crankmap import parse_start, size_run
 from host.crankrig.run import Run
 
 TH0 = np.full(6, 16.0)
-PEAK = 250.0  # deg/s
+PEAK = 200.0  # deg/s: 2·peak²/far under the 5,000 deg/s² cap at this duration (accel_bound)  # deg/s
 DUR = 0.302  # s: the run's duration at that peak (a roundtrip covers A = peak·dur/π, and its peak is A·π/dur)
 
 

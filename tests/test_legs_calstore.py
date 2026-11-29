@@ -15,6 +15,12 @@ from host.crankrig.crankmap import Refused
 from host.crankrig.engine import Engine, fold_zero
 from host.crankrig.looptime import LoopStats
 
+
+def _step(eng):
+    """One loop iteration (what LegsLoop does under its lock): the status in, the host's angles out."""
+    t = eng.clock.now()
+    eng.m.send(eng.host_tick(t, eng.m.status()), t)
+
 GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
         "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "current_ma": [1000] * 6, "meta": {"by": "test"}}
 
@@ -222,10 +228,10 @@ def test_failed_fold_does_not_loop(tmp_path, cal_file, monkeypatch):
 
     monkeypatch.setattr(rezero, "rezero", failing_rezero)
     rev0 = file_of(cal_file)["rev"]
-    e.tick()
+    _step(e)
     assert m.state == "stopped" and e.task.startswith("fold failed") and e.c is None
     for _ in range(5):
-        e.tick()  # stopped: the off-state tick, which never folds
+        _step(e)  # stopped: the off-state tick, which never folds
     assert len(calls) == 1
     assert file_of(cal_file)["rev"] == rev0 + 2  # one begin and one abort
 

@@ -3,7 +3,7 @@ per leg. The platform's IK is not run here: a leg's command is its angle (theta:
 
 Ported from the legs daemon (host/legs/engine.py), with the ctl file, the per-command ids and the release retry loop gone: a verb
 (host/crankrig/verbs.py, host/calverbs.py) acts at once or raises ValueError, and a page reads progress from `snapshot()` (the frame's
-`legs` block). `tick()` runs at HZ on the LegsLoop's thread (host/crankrig/loop.py) under the rig's lock, the only sender.
+`legs` block). `host_tick()` runs at HZ on the LegsLoop's thread (host/crankrig/loop.py) under the rig's lock, the only sender.
 
 Abnormal -> Stop (braked, holding): a leg reading more than its limit from its command (crankmap.err_limit), the machine leaving `on`,
 an exception. A run's file (host/tape.py) gets every tick; its stat (host/tapestat.py) is computed after it ends."""
@@ -161,18 +161,21 @@ class Engine:
         self.log("move", legs, "->", th, "raw delta", dq.round(1).tolist(), "T", round(T, 1))
 
     # ---- the loop ----
-    def tick(self) -> None:
-        st = self.m.status()
+    def host_tick(self, t: float, st) -> np.ndarray:
+        """One tick at link time `t` from the machine's status `st`: the crank angles (rad) to send. Nothing is sent here: the loop (or the
+        runner of the one tick, host/realrun.py) sends what this returns. A folded zero sends what the legs read (no move), and no status."""
         r = np.degrees(st.q)
         if st.state == "on":
-            if self._tick_on(st, r):
-                return  # (a whole-turn zero was folded: the next tick is the first of an Enable)
+            q = self._tick_on(t, st, r)
+            if q is None:  # (a whole-turn zero was folded: the next tick is the first of an Enable)
+                return np.radians(r)
         else:
-            self._tick_off(st, r)
+            q = self._tick_off(t, st, r)
         self.refresh_status(st, r)
+        return q
 
-    def _tick_on(self, st, r) -> bool:
-        """One tick while on; True if it folded a zero (nothing was sent, no status)."""
+    def _tick_on(self, t: float, st, r) -> np.ndarray | None:
+        """One tick while on: the angles (rad) to send; None if it folded a zero (no status then)."""
         clock = self.clock
         if self.c is None:
             self.c = r.copy()
@@ -196,39 +199,40 @@ class Engine:
         over = [j for j in range(6) if abs(np.radians(self.zero[j])) > _calib.MAX_ZERO]
         if over and self.ramp is None and not (run and run.live):
             fold_zero(self, over)
-            return True
+            return None
         assert c is not None
         err = np.abs(r - c)
         ramp_legs = self.ramp["legs"] if self.ramp else ()
         phase = run.phase if run else None
         gate = run.start.gate if run else None
+        q = np.radians(r)  # a stop: the legs hold where they read
         for i in range(6):
             lim = err_limit(ramp_legs, i, phase, gate)
             if lim is not None and err[i] > lim:
                 self.do_stop(f"leg {i} reads {r[i]:.2f} commanded {c[i]:.2f} (|err| {err[i]:.2f} > {lim})")
                 break
         else:
-            self.m.send(np.radians(c), clock.now())
+            q = np.radians(c)
             if run and run.recording:
-                run.tick(clock.now(), th_cmd, self.theta(r), c_deg=c.tolist(), r_deg=r.tolist(), state=st.state, drives=list(st.drives),
+                run.tick(t, th_cmd, self.theta(r), c_deg=c.tolist(), r_deg=r.tolist(), state=st.state, drives=list(st.drives),
                          fault=st.fault, g474_t=[None if x != x else x for x in st.t.tolist()])
             if run and run.active and run.prog >= run.dur:
                 self.run_end("done")
-        return False
+        return q
 
-    def _tick_off(self, st, r) -> None:
+    def _tick_off(self, t: float, st, r) -> np.ndarray:
         if self.c is not None:  # (a release we asked for ends in off: not an abnormal exit; a release is the page's own)
             if self.task != "releasing":
                 self.do_stop(f"state {st.state}: {st.fault}")
         self.c = None
-        self.m.send(np.radians(r), self.clock.now())  # told what they read
-        if self.enabling is not None and (st.state == "fault" or self.clock.now() - self.enabling > ENABLE_TIMEOUT):
+        if self.enabling is not None and (st.state == "fault" or t - self.enabling > ENABLE_TIMEOUT):
             self.note = f"enable failed: {st.state} {st.fault}"
             self.enabling, self.task = None, "idle"
         if self.recovering is not None:
             recover.step(self, st)
         if self.task == "releasing" and st.state == "off":
             self.task = "idle"
+        return np.radians(r)  # told what they read
 
     def refresh_status(self, st, r) -> None:
         if self.clock.now() - self.last_stat < 0.2:

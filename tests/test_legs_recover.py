@@ -52,11 +52,17 @@ def engine(m):
     return e
 
 
+def _step(e):
+    """The off-state tick alone (this engine is a partial one: no stats fields; the ladder is what is under test)."""
+    t = e.clock.now()
+    e.m.send(e._tick_off(t, e.m.status(), np.zeros(6)), t)
+
+
 def run(e, until=40.0):
     """The engine's own off-state tick, every 0.5 link s (its release loop and the ladder's rungs are what is under test)."""
     while e.clock.t < until and e.recovering:
         e.clock.t += 0.5
-        e._tick_off(e.m.status(), np.zeros(6))
+        _step(e)
 
 
 def test_legs_without_an_angle_are_rebooted_then_released_to_off():

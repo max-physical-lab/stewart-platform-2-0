@@ -87,9 +87,11 @@ def engine(machine: Machine) -> Engine:
 
 
 def tick(eng: Engine, n: int = 1, dt: float = 0.005) -> None:
+    """One loop iteration: the status in, the host's angles out (what LegsLoop does under its lock)."""
     for _ in range(n):
         eng.clock.t += dt
-        eng.tick()
+        t = eng.clock.now()
+        eng.m.send(eng.host_tick(t, eng.m.status()), t)
 
 
 def test_enable_holds_where_the_legs_lie():
