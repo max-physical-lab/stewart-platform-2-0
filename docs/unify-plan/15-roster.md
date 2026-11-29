@@ -7,7 +7,7 @@
 
 | session | 角色 | 現在 | stamp 之後 | 停下回報的條件 |
 |---|---|---|---|---|
-| **stamp-day-a** `local_f62dda31` | stamp 擁有者（**關鍵路徑**） | j21 → 收割到 felix → 在 felix 驗證（check_fresh、motion-space、Plant、短 emu Balance）→ 回報「assets stamped」 | 無 | j21 失敗、felix 上 check_fresh 或 emu Balance 失敗 |
+| **stamp-day-a** `local_f62dda31` | stamp 擁有者（**關鍵路徑**） | j21 第 12 階段 contacts 被拒（X50）→ 在 felix 修 (a) 壓入、(b) 代理缺口並迴圈 build＋contacts → j22 → 收割、驗證 → 回報「assets stamped」 | 無 | j21 失敗、felix 上 check_fresh 或 emu Balance 失敗 |
 | **lane-m0-f** `local_f8a58224` | 合併列車操作者＋M0-F 分支 | 只在列車分支 tip 有變時才跑；改用 main 上的清單（含 5b，e5570efc） | 我下令後：`merge-train.sh --push-to main`（9 步）→ `closure-guard --stamp-day`，每個 digest 變化附理由 | rerere 解不了的衝突、fixup 過期 |
 | **lane-a-p1** `local_47653c55` | Lane A：P1＋P1.10 工具；P1.10 的執行者 | X43：real link 寫入超時改由 250 ms 靜默預算推導、停頓只計數（P1.10 關鍵） | `x2-rerun lane-a` → P1.10 準備（10 §4，清單 6、7）；列車上 main 後：P0.8 重播（X45）→ USB 來回延遲計數器（X47b）→ H1 前先告知 Master、等時段 | stamp 與列車上 main 之前不碰 P1.10 |
 | **lane-c-p4** `local_6273e9a3` | Lane C：deploy／entrypoints | lanewatch 加入 `deploy/install.sh`；legsd 退役後 URL 改指向 `real`（只 dry-run） | `x2-rerun lane-c` → sim deploy（P4.2c／d）→ 24 h sim | 不安裝 real 服務（屬 P1.10） |
