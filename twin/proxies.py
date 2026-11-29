@@ -95,8 +95,7 @@ RULES = {
     # a cut along one axis leaves the slabs' hulls at 2.3–2.4× the part; convex pieces (twin/decomp.py) at 1.87×
     "crank_yoke_a": Rule(["crank_yoke/clamp_a"], "decomp"),
     "crank_yoke_b": Rule(["crank_yoke/clamp_b"], "decomp"),
-    # a hull, not the least capsule on Rr it was: its caps stood 2.6 mm past the tube's flat ends (the
-    # survey declared 346 pairs with it, 326 without, on the one-hull block; 426 on the cut one)
+    # a hull, not the least capsule on Rr (its caps stood 2.6 mm past the tube's flat ends)
     "rod": Rule(["rod/rod"], "hull"),
     # a 60 × 22 × 5.4 mm bent plate: its hull is 2.4× the part's volume (5588 vs 2333 mm³), the grown proxy reached
     # 4.7 mm past the plate where the motor block's last piece passes at the SEARCH 13 pitch −36.6° extreme
@@ -111,7 +110,8 @@ RULES = {
     # filled the step, where its own mount's flange passes (0.004 mm off the
     # hull at the SEARCH 7 space's pitch extreme, the meshes 0.345 mm apart)
     "rod_yoke_a": Rule(["rod_yoke/clamp_a"], "hull", "Rr"),
-    "rod_yoke_b": Rule(["rod_yoke/clamp_b"], "hull", "Rr"),
+    # a step cut was 2.45× the part, unchecked (the fat check skips cut hulls)
+    "rod_yoke_b": Rule(["rod_yoke/clamp_b"], "decomp"),
     "fork_a": Rule(["fork/half_a"], "hull"),
     "fork_b": Rule(["fork/half_b"], "hull"),
     "mount_lower": Rule(["mount/plate_lower"], "decomp"),  # the yoke's clamps reach its underside; a hull was 1.82x (1.38x in pieces)
