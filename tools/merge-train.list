@@ -6,5 +6,6 @@
 3b   P3.8     p3-8-calibrate
 4    LaneE     lane-e-p210
 5    P5.1      m0f-p51-real
+5b   Charuco   lane-e-charuco
 6    LaneC     claude/p4-5-entrypoints
 7    SD10      sd10-on-train
