@@ -114,7 +114,7 @@ RULES = {
     "rod_yoke_b": Rule(["rod_yoke/clamp_b"], "hull", "Rr"),
     "fork_a": Rule(["fork/half_a"], "hull"),
     "fork_b": Rule(["fork/half_b"], "hull"),
-    "mount_lower": Rule(["mount/plate_lower"], "hull"),  # the yoke's clamps reach its underside
+    "mount_lower": Rule(["mount/plate_lower"], "decomp"),  # the yoke's clamps reach its underside; a hull was 1.82x (1.38x in pieces)
     # uncovered until the 108.6 mm crank: leg 1's crank_yoke/clamp_b met leg 2's mount/core (contacts.py, a drag at
     # the plate's edge). Hulls 1.21× and 1.82× the parts (under FAT): every part of the mount has a proxy
     "mount_core": Rule(["mount/core"], "hull"),
