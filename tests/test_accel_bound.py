@@ -26,9 +26,13 @@ def test_the_real_stream_room_is_under_the_bound_so_the_clamp_changes_nothing(ri
     from host.dynamics import Dynamics
 
     budget = streambudget.StreamBudget(Dynamics(rig_json), 800.0)
-    clamped = budget.at(np.zeros(6)).room  # motor rad/s² per leg, the clamp on
+    on = budget.at(np.zeros(6))
+    assert on is not None, "home is inside the reach boundary"
+    clamped = on.room  # motor rad/s² per leg, the clamp on
     monkeypatch.setattr(streambudget, "clamp_room", lambda room, ratio: room)
-    raw = budget.at(np.zeros(6)).room
+    off = budget.at(np.zeros(6))
+    assert off is not None
+    raw = off.room
     assert np.array_equal(clamped, raw)
     crank_deg2 = np.degrees(raw / budget.dyn.drive["ratio"])
     assert (crank_deg2 < A_LIM).all(), crank_deg2
