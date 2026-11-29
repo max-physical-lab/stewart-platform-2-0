@@ -4,7 +4,8 @@ resume eases it back and carries on from where it stopped. Pure: no simulator, n
 import numpy as np
 
 from host.rigdata import EASE
-from host.scripts import SCRIPTS, Progress, ScriptRun
+from host.scripts import SCRIPTS, Progress
+from host.scriptrun import ScriptRun
 
 
 def test_the_clock_holds_on_a_pause_and_carries_on_on_a_resume():

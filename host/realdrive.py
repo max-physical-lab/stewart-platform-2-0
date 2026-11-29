@@ -10,7 +10,8 @@ import numpy as np
 from collections.abc import Callable
 from typing import Any
 
-from . import realmove, realrecord, realscripts
+from . import realmove, realrecord
+from .scriptrun import ScriptRun
 from .host import Hold
 from .realsession import Session
 
@@ -47,7 +48,7 @@ class Drive:
                 self.session.require_on()
                 if page is not None and self.lease.holder != page:
                     raise ValueError("not run: the lease moved on while it was certified")
-                if isinstance(h.mode, realscripts.Run) or not np.allclose(h.setpoint, since):
+                if isinstance(h.mode, ScriptRun) or not np.allclose(h.setpoint, since):
                     raise ValueError("not run: the machine moved while it was certified")
             if recording is not None:
                 recording.attach(h, self.session.machine, self.session.runner)
@@ -79,8 +80,8 @@ class Drive:
         s = self.session
         with s.runner.lock:
             m = s.host.mode
-            done = isinstance(m, realscripts.Run) and m.over(s.host.t)
-            if done and isinstance(m, realscripts.Run):
+            done = isinstance(m, ScriptRun) and m.over(s.host.t)
+            if done and isinstance(m, ScriptRun):
                 self.completed = max(self.completed, m.scale)
             tr, mt, mark = self.trial, self.meter, self.trial_mark
             self.trial = self.meter = None
@@ -121,7 +122,7 @@ class Drive:
                     by = self.started_by
                     lost = by is not None and self.lease.holder != by and not isinstance(h.mode, Hold)
                     m = h.mode
-                    running = isinstance(m, (realscripts.Run, realmove.Go))
+                    running = isinstance(m, (ScriptRun, realmove.Go))
                     tr = self.trial
                     over = (running and m.over(h.t)) or (self.recording is not None and not running and tr is None)  # (or the host dropped it: the machine left `on`)
                     if tr is not None and self.meter is not None:

@@ -7,7 +7,7 @@ from __future__ import annotations
 import numpy as np
 
 from host.admit import parse_start, size_run
-from host.scriptrun import Run
+from host.scriptrun import ScriptRun
 
 TH0 = np.full(6, 16.0)
 PEAK = 200.0  # deg/s: 2·peak²/far under the 5,000 deg/s² cap at this duration (accel_bound)  # deg/s
@@ -18,7 +18,7 @@ def _run(tmp_path, mode="roundtrip", peak=PEAK, dur=DUR):
     a = peak * dur / np.pi  # the roundtrip's excursion for that peak and duration (size_run inverts this)
     st = parse_start({"mode": mode, "to": (TH0 + a).tolist(), "peak": peak}, TH0)
     assert abs(size_run(st, TH0) - dur) < 1e-9  # the sizing agrees with the requested duration
-    run = Run(st, size_run(st, TH0))
+    run = ScriptRun.for_start(st, size_run(st, TH0))
     run.begin(0.0, TH0, str(tmp_path), machine="emu", scale=1.0, hz=200.0)
     return run
 

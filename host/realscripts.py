@@ -29,7 +29,8 @@ from . import certify
 from .ladder import FIRST_SCALE, RUNG, max_scale  # the ladder (host/ladder.py); max_scale re-exported for tests/test_real_scripts.py
 from .policy import CERTIFY_S
 from .posehold import pose_hold
-from .scripts import EXCITE_DEFAULTS, MIN_TAPER, REAL, REGISTRY as _REGISTRY, Progress, Script, ScriptRun, excite, smoothstep  # noqa: F401 (the one table)
+from .scriptrun import ScriptRun
+from .scripts import EXCITE_DEFAULTS, MIN_TAPER, REAL, REGISTRY as _REGISTRY, Progress, Script, excite, smoothstep  # noqa: F401 (the one table)
 
 DEFAULTS = EXCITE_DEFAULTS  # the one table (host/scripts.py REGISTRY)
 LIMIT = CERTIFY_S  # s a certification call may take (the worker builds its collider first: ~10 s cold); a start makes two
@@ -66,21 +67,6 @@ def params_for(name: str, msg: dict) -> dict:
 def build(p: dict) -> Script:
     """The script a run's numbers name (the certify worker builds it from the same dict)."""
     return pose_hold(p["poses"], p["dwell"], p["move"]) if p.get("name") == POSE_HOLD else excite(**p)
-
-
-class Run(ScriptRun):
-    """Host mode: the certified way home, then `script` about it (host/scripts.py ScriptRun, with the script given, not looked up)."""
-
-    def __init__(self, name: str, script: Script, home_plan, t0: float, scale: float = 0.0):
-        self.name, self.script, self.home, self.t0, self.scale = name, script, home_plan, t0, scale
-        self.progress = Progress(script.duration)
-
-    def over(self, t: float) -> bool:
-        return self.elapsed(t) >= self.script.duration
-
-    def state(self, t: float) -> dict:
-        """The frame's `script` (host/report.py's: name, s into the script, its length)."""
-        return {"name": self.name, "elapsed": round(self.elapsed(t), 3), "T": self.script.duration}
 
 
 def trajectory(script: Script, home, rate: float) -> tuple[list[float], list]:
@@ -129,7 +115,7 @@ def start(live, page, name, msg: dict, recording=None) -> None:
     if name not in KNOWN:
         raise ValueError(f"script {name!r}: one of {list(KNOWN)}")
     s = live.session
-    if isinstance(s.host.mode, Run):
+    if isinstance(s.host.mode, ScriptRun):
         raise ValueError("a script is running: Stop it first")
     s.require_on()
     pr = params_for(name, msg)
@@ -148,13 +134,13 @@ def start(live, page, name, msg: dict, recording=None) -> None:
     t0 = s.runner.next
     if recording is not None:  # the script's own time 0, host s (after the way home): the recording's windows are cut from it
         recording.meta["script_t0"] = t0 + way.T
-    live.drive(page, Run(name, script, way, t0, scale), recording, since, epoch)
+    live.drive(page, ScriptRun(name, way, t0, script=script, scale=scale), recording, since, epoch)
     s.mode = "script"
     s.log.add("script", name=name, **pr)
 
 
 def stop(live) -> None:
     """stopScript: a running script ends in a Hold where the host is (nothing running: refused)."""
-    if not isinstance(live.session.host.mode, Run):
+    if not isinstance(live.session.host.mode, ScriptRun):
         raise ValueError("Stop: no script is running")
     live.hold(keep_label=True)

@@ -32,7 +32,7 @@ from host.admit import err_limit, parse_start, size_run
 from host import tape
 from host.refused import Refused
 
-from host.scriptrun import Run
+from host.scriptrun import ScriptRun
 
 HZ = RATE  # the one tick (host/rate.py): the crank rig runs on the platform's 800 Hz link (P1.14b2)
 
@@ -58,7 +58,7 @@ class Engine:
         self.last_stat = 0.0
         self.note = ""  # the last outcome in words (a refused move, a failed enable, a recover's end): the page shows it
         self.task = "idle"
-        self.run: Run | None = None
+        self.run: ScriptRun | None = None
         self.run_seq = 0
         self.snap: dict = {}
         self.git = provenance.commit()  # the code that runs: every run's header carries it
@@ -94,7 +94,7 @@ class Engine:
             raise Refused(f"the machine is {st.state}: Enable it first")
         dur = size_run(req, th)
         self.run_seq += 1
-        self.run = Run(req, dur, self.run_seq)
+        self.run = ScriptRun.for_start(req, dur, self.run_seq)
         self._calib_sha = tape.calibration_identity()["calibration_sha"]
         if st.state == "stopped":
             self.begin_enable()
@@ -119,7 +119,7 @@ class Engine:
         if run.file:  # the delay and the error after it: off the tick (the fit is ~0.1 s of numpy)
             threading.Thread(target=self._run_stat, args=(run,), daemon=True).start()
 
-    def _run_stat(self, run: Run) -> None:
+    def _run_stat(self, run: ScriptRun) -> None:
         """runstat.stat of the run's ticks -> run.stat, one {"kind": "stat"} line at the end of its file."""
         try:
             res = runstat.stat([b[0] for b in run.buf], [b[1] for b in run.buf], [b[2] for b in run.buf])

@@ -19,14 +19,14 @@ from . import agentarm, leasing, modegate, modereg, robotjson
 from .shadow import plantver
 from .host import Hold
 from .realmove import Go
-from .realscripts import Run
+from .scriptrun import ScriptRun
 from .buildid import BUILD
 
 FRAME_HZ = 30  # frames a second (the simulated session's are 60: the real host's tick must not wait on the GIL for them)
 
 
 def mode_of(s) -> str:
-    """The mode the frame says: a running Go or Run is move or script; a Hold keeps the label the last one left (D9: a finished move
+    """The mode the frame says: a running Go or ScriptRun is move or script; a Hold keeps the label the last one left (D9: a finished move
     is still Move), the session's own `hold` is idle (its rename: P1.4b)."""
     m = s.host.mode
     if isinstance(m, Hold):
@@ -68,7 +68,7 @@ def frame(live) -> dict:
         can = hostframe.can(h, s.machine, live.spec.kind, getattr(live, "rig_kind", "platform"), run.failed)  # (under the tick's lock)
         t, mode, link, failed = run.clock.now(), mode_of(s), dict(s.machine.stats), run.failed
         lost = getattr(s.machine, "lost", None)  # (host/realmachine.py: why the link is down, None while it is up)
-        script = h.mode.state(h.t) if isinstance(h.mode, Run) else None
+        script = h.mode.state(h.t) if isinstance(h.mode, ScriptRun) else None
         move = h.mode.state(h.t) if isinstance(h.mode, Go) else None
     d = hostframe.drawn(plant)
     tj = d.target(blk["setpoint"])

@@ -10,7 +10,8 @@ from __future__ import annotations
 from . import realscripts, rigverbs, verbs
 from .backends import SIM, where
 from .host import Hold
-from .scripts import SCRIPTS, ScriptRun
+from .scripts import SCRIPTS
+from .scriptrun import ScriptRun
 
 
 def script(live, page, msg: dict) -> None:

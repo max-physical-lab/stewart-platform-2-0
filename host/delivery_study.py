@@ -44,7 +44,8 @@ from .host import Follow, Host
 from .machine import SimMachine, machine_clocks
 from .motion import Motion
 from .runner import Runner
-from .scripts import SCRIPTS, ScriptRun
+from .scripts import SCRIPTS
+from .scriptrun import ScriptRun
 from .streambudget import StreamBudget
 
 OUT = Path(__file__).resolve().parent.parent / "design" / "out" / "delivery"

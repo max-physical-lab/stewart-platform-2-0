@@ -57,7 +57,6 @@ def test_one_move_planner():
     assert len(_defs("def", {"plan_move", "start_ramp"})) == 1
 
 
-@pytest.mark.xfail(strict=True, reason="open: one script runner: scripts.py ScriptRun and scriptrun.py Run (pause/resume on both rigs)")
 def test_one_script_runner():
     assert len(_defs("def", {"ScriptRun", "Run"})) == 1
 

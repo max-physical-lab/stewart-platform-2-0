@@ -12,7 +12,7 @@ import pytest
 
 from host import tape, tapestat
 from host.analysis import gap
-from host.scriptrun import EASE, Run
+from host.scriptrun import EASE, ScriptRun
 from host.refused import Refused
 from host.rigdata import HOLD_ERR, RAMP_ERR, RUN_PEAK
 from host.admit import err_limit, parse_start, size_run
@@ -79,14 +79,14 @@ def test_command_is_the_executed_path_and_its_hash_is_its_identity():
 def test_a_traj_run_hashes_the_trajectory_it_was_given(tmp_path):
     traj = np.stack([16 + np.linspace(0, 5, 11)] * 6, 1)
     st = parse_start({"mode": "traj", "traj": traj.tolist(), "dt": 0.005, "peak": 600}, TH0)
-    run = Run(st, 0.05)
+    run = ScriptRun.for_start(st, 0.05)
     run.begin(1.0, TH0, str(tmp_path), machine="emu", scale=1.0, hz=200.0)
     run.end("aborted", "test", 1.1)
     assert run.settle(10)  # the writer thread writes the file: wait for it before reading
     rec = tape.read(str(run.file))
     assert rec.header["cmd_sha1"] == tape.command_hash(traj) == tapestat.recording_hash(rec) and rec.header["machine"] == "emu"
     lab = "ab" * 20  # a replay labels its traj with the hash of the run it replays
-    run2 = Run(parse_start({"mode": "traj", "traj": traj.tolist(), "dt": 0.005, "peak": 600, "cmd_sha1": lab}, TH0), 0.05)
+    run2 = ScriptRun.for_start(parse_start({"mode": "traj", "traj": traj.tolist(), "dt": 0.005, "peak": 600, "cmd_sha1": lab}, TH0), 0.05)
     run2.begin(1.0, TH0, str(tmp_path), machine="emu", scale=1.0, hz=200.0)
     run2.end("done", "", 1.1)
     assert run2.settle(10)
@@ -159,7 +159,7 @@ def test_theta_and_crank_are_inverse():
 
 def test_run_eases_in_pauses_and_resumes(tmp_path):
     st = parse_start({"mode": "arrive", "to": 46.0, "peak": 20}, TH0)  # 4.7 s long
-    run = Run(st, size_run(st, TH0))
+    run = ScriptRun.for_start(st, size_run(st, TH0))
     run.begin(0.0, TH0, str(tmp_path), machine="emu", scale=1.0, hz=200.0)
     th, task = run.step(0.0)
     assert np.allclose(th, TH0) and run.phase == "running" and task.startswith("run 0.0/")

@@ -1,12 +1,18 @@
-"""One run: the path it follows, how far along it is, and its file.
+"""The one script run (P1.14b2): a path followed on the one script clock (host/scripts.py Progress), paused and resumed through it, on every
+machine and rig. Three uses, one class:
+
+  the sim's and the real platform's script   ScriptRun(name, home_plan, t0, script=…): the planned way home first (home_plan), then the
+                                             script about the home's end; `pose(t, host)` is the host mode's; the script time is the clock's.
+  the crank-level rig's run                  ScriptRun.for_start(start, dur, n): a path from where the legs are (arrive | roundtrip | traj),
+                                             its phase (arming | running | pausing | paused | done | aborted), its tape file (begin/tick/end).
 
 A run moves along a path theta(prog) (prog = seconds of path, 0..dur) at full rate from its first tick; a pause or a resume takes EASE s to
 slow to rest / get back to speed, so the command is never a step (the time-warp is the same for every machine; the recorded `theta_cmd` over
-`prog` is the path itself, which is what a replay feeds another machine). Shapes:
+`prog` is the path itself, which is what a replay feeds another machine). The crank shapes:
   arrive     theta_i(u) = th0_i + (to - th0_i) (1 - cos pi u)/2, u = prog / dur: there, at rest at both ends
   roundtrip  theta_i(u) = th0_i + (to - th0_i) (1 - cos 2 pi u)/2: there and back, at rest at both ends
   traj       the client's sampled trajectory (uniform dt, linear between samples), starting at rest from where the legs are
-The run's phase: arming (waiting for the first 'on' tick) | running | pausing | paused | done | aborted."""
+"""
 
 from __future__ import annotations
 
@@ -15,23 +21,36 @@ import time
 import numpy as np
 
 from host import tape
-from host.tapeout import LEGS_CHANNELS
-
-from host.rigdata import EASE  # noqa: F401 (the header's ease_s; tests read it here)
-from host.scripts import Progress
-
 from host.admit import ACTIVE, LIVE, Start
+from host.rigdata import EASE
+from host.scripts import SCRIPTS, Progress, Script
+from host.tapeout import LEGS_CHANNELS
 
 SHAPE = {"arrive": "theta_i(u) = th0_i + (to - th0_i) (1 - cos pi u)/2, u = prog / dur: there, at rest at both ends",
          "traj": "theta_i(t) = the client's sampled trajectory (uniform dt, linear between samples), starting at rest from where the legs are",
          "roundtrip": "theta_i(u) = th0_i + (to - th0_i) (1 - cos 2 pi u)/2, u = prog / dur: there and back, at rest at both ends"}
 
 
-class Run:
-    def __init__(self, start: Start, dur: float, n: int = 0):
+class ScriptRun:
+    def __init__(self, name: str, home_plan, t0: float, *, script: Script | None = None, scale: float = 0.0):
+        """A script about its home: `script` is given by the real path (its numbers), else the sim's registry looks `name` up."""
+        self.name, self.script, self.home, self.t0, self.scale = name, SCRIPTS[name] if script is None else script, home_plan, t0, scale
+        self.progress = Progress(self.script.duration)
+        self.progress.last = t0 + home_plan.T  # the script clock starts where the way home ends, not at the first tick that asks for it
+        self._init_crank(None, 0.0, 0)
+
+    @classmethod
+    def for_start(cls, start: Start, dur: float, n: int = 0) -> "ScriptRun":
+        """The crank-level rig's run: `start` (host/admit.py), `dur` s of path, `n` the run's number in its daemon's life."""
+        run = cls.__new__(cls)
+        run.name, run.script, run.home, run.t0, run.scale = None, None, None, 0.0, 0.0
+        run.progress = Progress(dur)
+        run._init_crank(start, dur, n)
+        return run
+
+    def _init_crank(self, start, dur: float, n: int) -> None:
         self.start, self.dur, self.n = start, dur, n  # n: the run's number in its daemon's life (a client tells a new run's report from the last one's)
         self.phase, self.why = "arming", ""
-        self.progress = Progress(dur)  # the one script clock (host/scripts.py): progress along the path, its rate (eases on a pause), `want`
         self.th0 = np.zeros(6)
         self.file: str | None = None
         self.stat: dict | None = None
@@ -39,6 +58,24 @@ class Run:
         self._w: tape.RunWriter | None = None  # open while the run records
         self._closed_w: tape.RunWriter | None = None  # the last file's writer, kept until its thread is joined (settle)
 
+    # ---- the platform's: the way home, then the script about it (host/realscripts.py, host/scriptverb.py)
+    def elapsed(self, t: float) -> float:
+        """s into the script itself (0 while going home)."""
+        return self.progress.prog
+
+    def pose(self, t: float, host) -> np.ndarray:
+        if t - self.t0 < self.home.T:  # going home: the planned move's own time
+            return self.home(t - self.t0)
+        return self.home.end + self.script.trajectory(self.progress.advance(t))
+
+    def over(self, t: float) -> bool:
+        return self.elapsed(t) >= self.script.duration
+
+    def state(self, t: float) -> dict:
+        """The frame's `script` (host/report.py's: name, s into the script, its length)."""
+        return {"name": self.name, "elapsed": round(self.elapsed(t), 3), "T": self.script.duration}
+
+    # ---- the crank-level rig's: its clock, phase and tape file (host/rigengine.py)
     @property
     def prog(self) -> float:
         return self.progress.prog

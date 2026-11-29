@@ -118,7 +118,7 @@ from .catch import Catch
 from .returner import Return
 from .modes import Balance
 from .plan import RPM_MAX
-from .scripts import ScriptRun
+from .scriptrun import ScriptRun
 from .world import FLICK, PUSH_S
 
 # the drops the Monte Carlo verified (balance/scenarios.py DROP): the pitcher's bounds

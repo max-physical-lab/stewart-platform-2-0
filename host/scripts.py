@@ -12,7 +12,7 @@ a push is the simulated world's (balance/plant.py `wrench`), not the host's.
 push*: hold home and take a hand-sized push (10 N sideways / 0.5 N·m tilt)
 for 0.5 s, then let go.
 
-ScriptRun is the host mode that runs one: a planned move home first, so the
+host/scriptrun.py ScriptRun is the host mode that runs one: a planned move home first, so the
 script starts from home whatever the setpoint was.
 """
 
@@ -77,26 +77,6 @@ class Progress:
         self.rate += max(-dt / self.ease, min(dt / self.ease, goal - self.rate))
         self.prog = min(self.duration, self.prog + self.rate * dt)
         return self.prog
-
-
-class ScriptRun:
-    """Host mode: `home_plan` (a planned move home, host/plan.py), then the
-    script, from host time t0 on (the tick it takes over), as offsets from
-    the plan's end: wherever the host puts home, the script runs about it.
-    Its script time is the Progress clock's (a pause holds it; `progress.want`)."""
-
-    def __init__(self, name: str, home_plan, t0: float):
-        self.name, self.script, self.home, self.t0 = name, SCRIPTS[name], home_plan, t0
-        self.progress = Progress(self.script.duration)
-
-    def elapsed(self, t: float) -> float:
-        """s into the script itself (0 while going home)."""
-        return self.progress.prog
-
-    def pose(self, t: float, host) -> np.ndarray:
-        if t - self.t0 < self.home.T:  # going home: the planned move's own time
-            return self.home(t - self.t0)
-        return self.home.end + self.script.trajectory(self.progress.advance(t))
 
 
 # ---- the one registry (P1.14b2 verb series step 3): every script by name, with the kinds it runs on and the numbers it takes. The sim's

@@ -14,7 +14,8 @@ import numpy as np
 from . import certify
 from .poseio import as_pose
 from .rigdata import MOVE_SPEED
-from .realscripts import _ask, Run
+from .realscripts import _ask
+from .scriptrun import ScriptRun
 
 
 class Go:
@@ -44,7 +45,7 @@ def start(live, page, msg: dict) -> None:
     target = as_pose(msg.get("target"))
     dry = msg.get("dry") is True  # only planned and said (planned, dry): nothing is driven (the page's "how long would it take")
     s = live.session
-    if isinstance(s.host.mode, (Go, Run)):
+    if isinstance(s.host.mode, (Go, ScriptRun)):
         raise ValueError("still moving: Stop it, or wait for it to end")
     s.require_on()
     p = s.ready()[0]

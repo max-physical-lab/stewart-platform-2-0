@@ -171,7 +171,7 @@ def _cap(twin) -> tuple[float | None, str | None]:
 
 
 def _busy(s) -> bool:
-    from .scripts import ScriptRun  # noqa: PLC0415
+    from .scriptrun import ScriptRun  # noqa: PLC0415
 
     return isinstance(s.host.mode, ScriptRun)
 

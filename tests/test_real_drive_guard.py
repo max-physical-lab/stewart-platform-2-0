@@ -7,6 +7,7 @@ import threading
 import pytest
 
 from host import realscripts
+from host.scriptrun import ScriptRun
 from host.host import Hold
 
 from tests.realws import emu_server, next_msg, run, until
@@ -84,7 +85,7 @@ def test_a_leader_that_leaves_while_the_script_is_certified_starts_nothing(monke
             go.set()
             await until(lambda: seen, 10)
             assert "lease moved" in str(seen[0])
-            assert not isinstance(live.session.host.mode, realscripts.Run) and live.started_by is None
+            assert not isinstance(live.session.host.mode, ScriptRun) and live.started_by is None
             assert live.session.mode == "hold" and live.recording is None
     try:
         run(body(), 300)
@@ -139,7 +140,7 @@ def test_a_stop_during_certification_voids_the_start_even_after_reenable(monkeyp
             await until(lambda: live.session.status().state == "on", 60)
             go.set()
             assert "a Stop came while it was certified" in (await next_msg(a, "refused", re="script"))["message"]
-            assert "a Stop came" in str(seen[0]) and not isinstance(live.session.host.mode, realscripts.Run)
+            assert "a Stop came" in str(seen[0]) and not isinstance(live.session.host.mode, ScriptRun)
             await a.close()
     try:
         run(body(), 300)
