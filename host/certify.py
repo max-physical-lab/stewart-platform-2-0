@@ -103,18 +103,10 @@ class Walks:
         return nominal(self.probe, pose)
 
     def script_check(self, call, params: dict, home, rate: float):
-        """(time s, pose) of the first pose of Excite(**params) about `home` (host/realscripts.py) that the motion space refuses (the stream's
-        FAST wall), None: all in. Sampled and asked here, off the session's GIL: the real host's tick is not made late by seconds of it."""
-        from space.space import FAST  # in the worker only
-
-        from . import realscripts
-        times, poses = realscripts.trajectory(realscripts.build(params), home, rate)
-        m = self.safety.mover
-        m.reset()
-        for t, pose in zip(times, poses, strict=True):
-            if call.cancelled() or m.check(pose, FAST) is not None:
-                return t, pose.tolist()
-        return None
+        """The script's trajectory checked in the motion space and its crank acceleration (realscripts.check_trajectory; X68), here, off the
+        session's GIL: (time s, pose) of the first wall refusal, None: all in. A crank acceleration past the cap raises (time, leg named)."""
+        from . import realscripts  # noqa: PLC0415
+        return realscripts.check_trajectory(self.safety.mover, call, params, home, rate)
 
     def plan_home(self, call, start, home, rate: float, speed: float = 0.5):
         from .realsession import home_plan, rig_of  # the certified, planned way home (host/realsession.py), a small picklable plan

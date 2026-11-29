@@ -110,6 +110,30 @@ def trajectory(script: Script, home, rate: float) -> tuple[list[float], list]:
     return times, poses
 
 
+def ticks(script: Script, home, rate: float) -> list:
+    """Every host tick's pose of `script` about `home` (no dedup: an acceleration is a difference of neighbours)."""
+    return [np.asarray(home, float) + script.trajectory(i / rate) for i in range(int(script.duration * rate) + 1)]
+
+
+def check_trajectory(mover, call, params: dict, home, rate: float):
+    """(time s, pose) of the first pose of Excite(**params) about `home` that the motion space refuses (the stream's FAST wall), None: all in;
+    then the crank's acceleration along it at the tick (X68): past the cap, ValueError naming the time and the leg. Sampled and asked in the
+    certify worker (host/certify.py Walks), off the session's GIL: the host's tick is not made late by seconds of it."""
+    from space.space import FAST  # noqa: PLC0415 — in the worker only
+
+    from . import accel_check  # noqa: PLC0415
+    from .realtwin import rig_of  # noqa: PLC0415
+
+    script = build(params)
+    times, poses = trajectory(script, home, rate)
+    mover.reset()
+    for t, pose in zip(times, poses, strict=True):
+        if call.cancelled() or mover.check(pose, FAST) is not None:
+            return t, pose.tolist()
+    accel_check.check_poses(rig_of(), ticks(script, home, rate), rate, f"excite {params}")
+    return None
+
+
 def _ask(walks, name: str, *args):
     """`walks.call(name, *args)` and its answer within LIMIT s. Past it the call is cancelled (the worker stops it at its next sample) and, if it is
     still running after certify.GRACE, its child is restarted (host/certify.py Certifier does the same): the next start does not queue behind it."""

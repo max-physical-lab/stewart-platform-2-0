@@ -19,6 +19,7 @@ import time
 
 import numpy as np
 
+from .accel_check import AccelGuard
 from .host import Hold, Host
 from .linkio import Clock, LinkError
 from .rate import RATE
@@ -41,6 +42,7 @@ class RealRunner:
         self.late = np.zeros(KEEP)
         self.failed: str | None = None
         self._sent: np.ndarray | None = None  # the last angles sent while the drives were on (the jump guard's reference)
+        self.accel = AccelGuard()  # X68: the commanded crank's acceleration while the drives are on (host/accel_check.py)
         self.sent_log: list | None = None  # while a recording runs: (link s, crank angles sent) per tick (host/realrecord.py Recording)
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
@@ -99,8 +101,10 @@ class RealRunner:
             if not gap <= (JUMP if self._sent is not None else ENABLE_GAP):  # (not `>`: a NaN gap is no jump by that, and a non-finite angle must be told to nothing)
                 raise RuntimeError(f"the host's angles jumped {np.degrees(gap):.1f}° (or is not finite) from {what} angles in one tick: told to nothing")
             self._sent = np.asarray(q, float).copy()
+            self.accel.push(t, q)  # raises past the cap: _loop's death (the drives told to stop), not a smoothed angle
         else:
             self._sent = None
+            self.accel.reset()
         self.machine.send(q, t)
         if self.sent_log is not None:
             self.sent_log.append((t, np.array(q, float)))
