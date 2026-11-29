@@ -40,7 +40,7 @@ def test_a_scripts_numbers_come_from_its_command_with_defaults():
 
 
 def test_the_speed_rule_slows_a_fast_script_to_its_cap():
-    fast = realscripts.build("wave", realscripts.params("wave", {"amp": [0, 0, 15, 8, 0, 0], "hz": 3, "secs": 3, "mix": 1, "ramp": 1}))
+    fast = realscripts.build("wave", realscripts.params("wave", {"amp": [0, 0, 15, 8, 0, 0], "hz": 4, "secs": 3, "mix": 1, "ramp": 1}))
     got = scriptgen.speed(fast, HOME, 200, 250)
     assert got["cap"] == 250 and got["peak"] > 250 and got["k"] == pytest.approx(got["peak"] / 250)
     slow = scriptgen.speed(scriptgen.stretched(fast, got["k"]), HOME, 200, 250)
