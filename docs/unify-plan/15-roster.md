@@ -32,3 +32,11 @@
 ## stamp day 順序
 
 stamp-day-a「assets stamped」→ 協調者下令 → lane-m0-f：列車 `--push-to main`＋`closure-guard --stamp-day` → 各 lane 跑 `x2-rerun`（A、C、D、D-p38、E、charuco、cloud）→ Lane C sim deploy＋24 h → EA-P1 → 跟 Master 協調 P1.10（Lane A 執行 H1–H5）→ 依 07 §P4.6 修改 CLAUDE.md（協調者）。
+
+## 運動控制（16-motion-control.md，2026-11-29 12:2x 加入）
+
+| session | 新工作 | 時機 | 理由 |
+|---|---|---|---|
+| lane-c-p4 | M5：TOPP-RA vs plan_move、Ruckig vs streambudget（研究碼只在 `design/motion/`，新分支 `motion-study`） | 現在；stamp 到了先做自己的 x2-rerun／deploy | 閒置到 stamp；研究不碰 `host/`（plan.py 在 closure），跟列車零衝突。本來要開新 session，app 在使用者經 Remote Control 且有 cron 時拒絕開 |
+| lane-a-p1 | M1：real／emu 路徑有沒有 EASE-from-rate-0 的稽核（唯讀）；M8 real 驗收（W-M 時窗） | M1 現在；M8 在 P1.10 之後 | Lane A 寫了 real link，最快找到整形；實機一律由它執行 |
+| lane-tc-fix（Lane E） | M7 驗收工具（新分支 `motion-accept`、只加新檔）→ 列車上 main 後 M2 → M4（含 C1 scripts-motion）→ SD-motion 的 M3 | M7 現在 | verbtable／realcmd／shadow 都是它寫的；M2、M3、M4 動同一批檔，只能一個寫入者 |
