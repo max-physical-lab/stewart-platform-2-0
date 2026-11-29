@@ -68,7 +68,7 @@ class Shadow:
         o = {"seed": 0, "mode": "window", "every": 2.0, "threshold": None, "nice": 10, **(opts or {})}
         if o["nice"]:
             os.nice(o["nice"])
-        self.p, self.m = shm.build(np.random.default_rng(o["seed"]), cal=cal)
+        self.p, self.m = shm.build(np.random.default_rng(o["seed"]), cal=cal, **(o.get("fit") or {}))  # fit: the calibrated plant (plantver)
         self.cal = np.zeros(6) if cal is None else np.asarray(cal, float)
         self.tape = TapeHost()
         self.runner = Runner(self.tape, self.m, None, link=None)  # type: ignore[arg-type] — the tape host is the Host here

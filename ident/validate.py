@@ -145,6 +145,7 @@ def main() -> None:
     ap.add_argument("--perturb", nargs="*", default=[], metavar="kp=1.4", help="scale the refit drive (td=+0.001: seconds)")
     ap.add_argument("--reuse", action="store_true", help="--selftest: keep the machine's dossier already in --out")
     ap.add_argument("--out", type=Path, default=Path("design/out/validate"))
+    ap.add_argument("--store", type=Path, default=None, help="the calibration store: the verdict goes into its validate section (calrun.step.run)")
     a = ap.parse_args()
     ik = _env()[1]
     with ProcessPoolExecutor(int(os.environ.get("SP2_WORKERS", 4)), mp_context=mp.get_context("spawn")) as pool:
@@ -158,6 +159,12 @@ def main() -> None:
     rep, ok = report(measure(sim, est["td"], est["tau"], trace), measure(real, est["td"], est["tau"], trace))
     (a.out / "report.json").write_text(json.dumps({"estimates": est, "compare": rep, "ok": ok}, default=float, indent=1))
     print(show(rep))
+    if a.store is not None:  # the gate's verdict, as the calibration's own section (one writer: the store; actor calrun:validate)
+        from datetime import datetime, timezone  # noqa: PLC0415
+        from host.calstore import CalStore  # noqa: PLC0415
+        verdict = {"ok": bool(ok), "compare": json.loads(json.dumps(rep, default=float)), "dossier": str(a.real or a.out / "machine"),
+                   "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        CalStore(a.store).update("calrun:validate", f"validate: {'PASS' if ok else 'FAIL'}", lambda d: d.__setitem__("validate", verdict))
     print("PASS" if ok else "FAIL")
     raise SystemExit(0 if ok else 1)
 

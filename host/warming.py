@@ -9,11 +9,13 @@ its steps are told anew, from the first."""
 from __future__ import annotations
 
 import json
+import os
 import time
 from pathlib import Path
 
 from . import progress, report, snapshot
 from .live import Live
+from .shadow import plantver
 
 WEB = Path(__file__).resolve().parent.parent / "web"
 
@@ -22,6 +24,7 @@ def build(keep: Path | None, emit) -> Live:
     """The session: as it was kept (host/snapshot.py), else cold. Ways out off its thread (host/certify.py)."""
     rig = json.loads((WEB / "assets" / "rig.json").read_text())
     report.warm(rig)  # the frames' IK kernels load here, off the session thread
+    fit = plantver.fit_from_calibration(os.environ.get("SP2_SIM_PLANT", plantver.NOMINAL))  # the sim's plant (05 P2.10): nominal unless asked
     live, h = None, None
     if keep is not None:
         progress.plan((progress.CHECK, *progress.BUILD))  # cold, unless the snapshot is this code's
@@ -30,7 +33,7 @@ def build(keep: Path | None, emit) -> Live:
     if keep is not None and h is not None:
         progress.plan((*progress.BUILD, progress.RESTORE))
         try:
-            live = Live(rig, emit, ball=h["ball"], powered=h["on"], background=True)
+            live = Live(rig, emit, ball=h["ball"], powered=h["on"], background=True, fit=fit)
             progress.step(progress.RESTORE)
             snapshot.restore(live, keep)
             live.keep = keep
@@ -46,6 +49,6 @@ def build(keep: Path | None, emit) -> Live:
                 live.stop()  # its motion space's sessions (no thread yet)
     if h is not None or keep is None:
         progress.plan(progress.BUILD)
-    live = Live(rig, emit, background=True)
+    live = Live(rig, emit, background=True, fit=fit)
     live.keep = keep
     return live

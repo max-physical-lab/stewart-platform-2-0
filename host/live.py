@@ -38,6 +38,7 @@ from space.scene import stamp
 
 from .host import Hold, Host
 from .machine import calibrate, machine_clocks, wired
+from balance.whatif import set_j0
 from .motion import Motion
 from .plan import plan_path
 from . import automodes, certify, clock, commands, modectx, progress, rallylive, report, returner
@@ -60,10 +61,11 @@ class Live(Built):
     belief = "lagged"  # the host's plate-pose belief (host/host.py BELIEFS); host/limits.py --belief sets it for a ladder
 
     def __init__(self, rig: dict, emit, ball: str = "golf", powered: bool = False, seed=None,
-                 background: bool = False):
+                 background: bool = False, fit: dict | None = None):
         """`seed`: the machine (its magnets, clocks), its USB link and the world's hand, drawn from it;
         `background`: ways out certified off the session thread (host/certify.py)."""
         self.rig, self._out, self.ball = rig, emit, ball  # rig: the server's read (host/snapshot.py's); the machine plans on its plant's own
+        self.fit = fit  # the calibrated plant's servo fit (host/shadow/plantver.py), None: the nominal plant
         self.inbox = Inbox(POLICY)  # the pages' commands: Stop and Release ahead, a page's stream target coalesced
         self.k = 1.0
         self.cost = None  # this computer's wall s per simulated s of advancing (host/clock.py chunk), kept
@@ -134,6 +136,15 @@ class Live(Built):
         if (old := self._commit(self._machine(ball, powered))) is not None:
             old.close()
 
+    def _plant(self, ball: str, **kw) -> Plant:
+        """The sim hub's plant: nominal, or with the calibration's servo fit and inertia (05 P2.10; host/shadow/plantver.py)."""
+        if self.fit is None:
+            return Plant(ball, **kw)
+        p = Plant(ball, servo=self.fit["servo"], **kw)
+        if self.fit["j0"] is not None:
+            set_j0(p, self.fit["j0"])
+        return p
+
     def _machine(self, ball: str, powered: bool) -> dict:
         """What _build sets, set on nothing yet (the random stream drawn in its order; put back on a failure)."""
         if ball not in BALLS:
@@ -152,10 +163,10 @@ class Live(Built):
         landed, cal, motion = (self.landed, self.cal, self.motion) if same else ({}, None, None)
         progress.step("plant")  # told to the pages waiting for the session (hwc.serve.warming)
         if powered:
-            p = Plant(ball, clocks=clocks, abs0=self.abs0)
+            p = self._plant(ball, clocks=clocks, abs0=self.abs0)
             fw = {}
         else:  # the factory calibration knows the landing pose (controller-g474.md §6 step 3)
-            p = Plant(ball, clocks=clocks, powered=False, abs0=self.abs0)
+            p = self._plant(ball, clocks=clocks, powered=False, abs0=self.abs0)
             at_zero = calibrate(p, np.zeros(p.n)) if cal is None else None  # the factory's 0x35 at pose 0
             if ball in landed:  # the same fall again: where it ended (deterministic)
                 p.restore(*landed[ball])
