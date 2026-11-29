@@ -32,7 +32,8 @@ from __future__ import annotations
 import numpy as np
 
 from . import setpoint_kernel as kern
-from .streambudget import GravityLimit, Local, StreamBudget
+from .streamparts import Budget, GravityLimit, Local
+
 from .setpoint_kernel import BRAKE_MIN, MOVING, SNAP  # noqa: F401 (BRAKE_MIN, SNAP re-exported: the filter's constants)
 
 OMEGA = 25.0  # rad/s: ~0.19 s to settle on a released slider
@@ -44,7 +45,7 @@ REFRESH = 8e-3
 
 
 class StreamFilter:
-    def __init__(self, budget: StreamBudget, start=None, omega: float = OMEGA, holds=None):
+    def __init__(self, budget: Budget, start=None, omega: float = OMEGA, holds=None):
         """holds(pose) -> bool: gravity leaves the drives room there (StreamBudget.holds on a model of its
         own): after a refusal a new target is taken only where it holds (None: every one)."""
         self.budget, self.omega, self.holds = budget, omega, holds

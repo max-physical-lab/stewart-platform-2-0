@@ -78,7 +78,7 @@ def script(eng: Engine, args: dict) -> str:
 
 def stream(eng: Engine, args: dict) -> str:
     """`stream{target}` on the crank-level rig (12 §3.3): the target theta (deg: one for every leg, or six). The legs follow it, velocity- and
-    acceleration-limited (host/rigengine.py _follow_step); a re-target replaces the last. Refused under a move or a run."""
+    filtered by the one stream filter (host/setpoint.py) on the rig's budget; a re-target replaces the last. Refused under a move or a run."""
     tgt = args.get("target")
     if tgt is None:
         raise Refused("stream: target (deg: one theta, or six) is needed")

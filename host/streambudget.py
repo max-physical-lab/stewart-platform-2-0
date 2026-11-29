@@ -6,42 +6,12 @@ does not: its room holds the peak of the servo's catch-up (catch_up).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 import numpy as np
 
 from .dynamics import SI, Dynamics, ReachBoundary
+from .streamparts import CrankBudget, GravityLimit, Local  # noqa: F401 (the stream filter's parts: streamparts.py, re-exported)
 from .machine import ACC
 from .plan import budget
-
-
-class GravityLimit(ValueError):
-    """A pose where gravity alone takes a drive's whole stream room (half its ceiling at W): the stream
-    cannot be shaped there. The filter stops short of it (host/setpoint.py), never in a host tick."""
-
-    def __init__(self, pose, legs):
-        self.pose, self.legs = [float(x) for x in pose], [int(i) for i in legs]
-        super().__init__(f"gravity alone exceeds the acceleration budget of legs {self.legs} at "
-                         f"[{', '.join(f'{x:.1f}' for x in self.pose)}]")
-
-
-@dataclass(frozen=True)
-class Local:
-    """The budget at one pose: J crank rate per pose rate, A motor acceleration
-    per pose acceleration (= per_torque·M·J), the drives' catch-up modes
-    (V, y: catch_up) with VA = Vᵀ·A, room per leg (rad/s²: half the ceiling
-    at W, less gravity)."""
-    J: np.ndarray
-    A: np.ndarray
-    V: np.ndarray
-    y: np.ndarray  # (samples, n)
-    VA: np.ndarray
-    room: np.ndarray
-
-    def peak(self, a) -> np.ndarray:
-        """Each drive's peak |α_cmd| (rad/s²) after a step to pose acceleration
-        a: max over t of |H(t)·A·a| = |V·(y(t) ∘ Vᵀ·A·a)|, and the steady |A·a|."""
-        return np.maximum(np.abs(self.A @ a), np.abs((self.y * (self.VA @ a)) @ self.V.T).max(axis=0))
 
 
 def catch_up(servo: dict, Jr, ff: float = 0.0, periods: float = 3,

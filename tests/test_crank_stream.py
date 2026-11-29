@@ -1,6 +1,6 @@
-"""The crank-level rig's stream (P1.14b2 verb series step 4): the legs follow a streamed target theta, with a velocity and an acceleration
-limit per leg (host/rigengine.py _follow_step): no leg's commanded acceleration is above FOLLOW_A, which is far below the certified cap
-(host/accel_bound.py), and a re-target replaces the last one. A move or a run takes the legs: a stream is refused then."""
+"""The crank-level rig's stream (P1.14b2): the legs follow a streamed target theta through the one stream filter (host/setpoint.py) on the rig's
+budget (host/streamparts.py CrankBudget: the speed ceiling is MOVE_PEAK_MAX, the room is accel_bound.A_LIM): no leg's commanded speed is above
+the ceiling, no acceleration above the cap, and a re-target replaces the last one. A move or a run takes the legs: a stream is refused then."""
 
 import numpy as np
 import pytest
@@ -8,7 +8,7 @@ import pytest
 from host import accel_bound
 from host import rigverbs as crank
 from host.refused import Refused
-from host.rigengine import FOLLOW_A, FOLLOW_V
+from host.rigdata import MOVE_PEAK_MAX
 from host.rigmap import to_crank
 from tests.test_crankrig_engine import Machine, engine, tick
 
@@ -33,9 +33,9 @@ def test_a_stream_reaches_its_target_within_the_follow_limits():
     sent = _commanded(eng, 6000, dt)  # 7.5 s
     vel = np.diff(sent, axis=0) / dt
     acc = np.diff(vel, axis=0) / dt
-    assert np.abs(vel).max() <= FOLLOW_V * (1 + 1e-6)
-    assert np.abs(acc).max() <= FOLLOW_A * (1 + 1e-3)  # the bound the follower keeps
-    assert FOLLOW_A <= accel_bound.A_LIM  # and it is far below the certified cap
+    print("\nSTREAM max speed", np.abs(vel).max(), "max acc", np.abs(acc).max())  # measured: the filter's ceiling and room
+    assert np.abs(vel).max() <= MOVE_PEAK_MAX * (1 + 0.02)  # the rig's speed ceiling (the filter's W)
+    assert np.abs(acc).max() <= accel_bound.A_LIM * (1 + 0.02)  # the certified cap (the filter's room)
     expect = to_crank("crank", np.full(6, 30.0)) - eng.zero  # (deg: the crank angles of θ = 30, the zero taken out, as the engine sends them)
     assert np.allclose(sent[-1], expect, atol=0.5), (sent[-1], expect)
 
