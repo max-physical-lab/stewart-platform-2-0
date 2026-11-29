@@ -32,10 +32,10 @@ def power(live, msg: dict) -> None:
         raise ValueError(f"power: {action!r}: one of {wire.ACTIONS}")
     if rig == powerrules.CRANK:  # the crank-level rig: its engine's own enable, release, stop (host/rigverbs.py power)
         with live.crank.lock:
-            rigverbs.power(live.crank, action, leg, force=force)
+            rigverbs.crank_power(live.crank, action, leg, force=force)
         return
     try:
-        live.session.power(action, force=force, leg=leg)
+        live.session.drive_power(action, force=force, leg=leg)
     finally:
         if action != "enable":
             live.hold()

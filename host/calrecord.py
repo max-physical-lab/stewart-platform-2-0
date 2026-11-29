@@ -143,13 +143,13 @@ def h5(live, page, msg: dict) -> dict:
     if s.host.lost:
         raise ValueError(f"h5: not while the pose is unknown: {s.host.lost}")
     if s.status().state == "off":
-        s.power("enable")
+        s.drive_power("enable")
         if not s.wait("on", 10.0):
             raise ValueError("h5: the drives did not come on in 10 s")
     if not _at_home(s):
         raise ValueError("h5: the plate is not at home: put it on home first (a way home is not on the hub yet)")
     home = np.degrees(s.status().q)
-    s.power("release")  # (refused by the platform's guard if it is tilted: nothing is let go)
+    s.drive_power("release")  # (refused by the platform's guard if it is tilted: nothing is let go)
     if not s.wait(("off", "fault"), 10.0):
         raise ValueError("h5: the drives did not release in 10 s")
     _rest(s)

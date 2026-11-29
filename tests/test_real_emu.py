@@ -37,7 +37,7 @@ def _enable(s, timeout=30.0):
     end = s.clock.now() + timeout
     while True:
         try:
-            return s.power("enable")
+            return s.drive_power("enable")
         except ValueError as e:
             if "moving" not in str(e) or s.clock.now() > end:
                 raise
@@ -57,7 +57,7 @@ def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold
     s.clock.sleep(0.5)
     assert s.host.lost is None and s.host.power == "off"
     with pytest.raises(ValueError, match="stop: not while off"):
-        s.power("stop")  # the G474's refusal, over the wire, as the simulator raises it
+        s.drive_power("stop")  # the G474's refusal, over the wire, as the simulator raises it
     before = _pose(s)
     _enable(s)
     assert s.wait("on", 30), s.status()
@@ -65,7 +65,7 @@ def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold
     drift = np.abs(_pose(s) - before)
     assert drift[:3].max() < 1.0 and drift[3:].max() < 0.2, drift  # held where it lay: Hold(measured) (host/host.py)
     assert s.host.resynced >= 1
-    s.power("stop")
+    s.drive_power("stop")
     assert s.wait("stopped", 10)
     _enable(s)  # resume from the brake
     assert s.wait("on", 10)

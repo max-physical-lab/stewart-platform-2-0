@@ -291,7 +291,7 @@ class Live(Built):
 
     def _power(self) -> None:
         """The mode follows the machine's power; a stream's way in, arrived (host/commands.py power)."""
-        commands.power(self)
+        commands.follow_power(self)
 
     def _frame(self) -> dict:
         """The frame now (host/report.py), rt and rt_max updated (host/clock.py rates)."""

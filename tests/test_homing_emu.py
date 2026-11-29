@@ -17,7 +17,7 @@ def test_the_landing_state_is_written_as_homing_json(tmp_path, monkeypatch):
 
     async def go():
         async with emu_server(booted=True, camera="emu-marks") as (c, hub, live):
-            await off_loop(live.session.power, "release")  # the drives off: the plate falls to its blocks, as after H5
+            await off_loop(live.session.drive_power, "release")  # the drives off: the plate falls to its blocks, as after H5
             await off_loop(lambda: live.session.wait(("off", "fault"), 10.0))
             got = await off_loop(calhoming.homing, live, None, {})
             assert got["frames"] >= MIN_FRAMES

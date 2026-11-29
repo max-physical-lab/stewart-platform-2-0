@@ -81,7 +81,7 @@ def facts(spec, rig: str | None = None, started: float | None = None) -> dict:
             "machine": describe(spec, rig), "calibration": calibration(spec), "assets": assets(), "state_dir": str(paths.state_dir())}
 
 
-def power(live) -> dict | None:
+def power_info(live) -> dict | None:
     """The drives as the machine reports them (emu/real: a RealLive's session); None for the simulated one or before it is built."""
     session = getattr(live, "session", None)
     if session is None or not hasattr(session, "status"):
@@ -99,7 +99,7 @@ def add_routes(app: web.Application, spec, live: Callable[[], object], rig: str 
         if not cached:  # git and the provenance read block: off the loop that sends the frames
             cached.append(await asyncio.get_running_loop().run_in_executor(None, facts, spec, rig, started))
         out = {**cached[0], "uptime_s": round(time.time() - started, 1)}
-        if (p := power(live())) is not None:
+        if (p := power_info(live())) is not None:
             out["power"] = p
         return web.json_response(out)
 

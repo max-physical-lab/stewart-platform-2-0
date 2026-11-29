@@ -75,7 +75,7 @@ def test_rezero_while_off_and_stopped_moves_nothing_and_saves_the_calibration(tm
             return send(q, t)
 
         s.machine.send = rec
-        s.power("enable")  # holds where it is: in the new frame, no leg is sent anywhere
+        s.drive_power("enable")  # holds where it is: in the new frame, no leg is sent anywhere
         s.clock.sleep(2.0)
         assert s.machine.status().state == "on" and s.runner.failed is None
         on = [(q, r) for q, r, state in sent if state == "on"]

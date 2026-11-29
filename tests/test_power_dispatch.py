@@ -1,4 +1,4 @@
-"""The power verb's backends on the real machine: the platform (host/realsession.py Session.power) and the crank-level rig (host/rigverbs.py
+"""The power verb's backends on the real machine: the platform (host/realsession.py Session.drive_power) and the crank-level rig (host/rigverbs.py
 power) both take the one rule set (host/powerrules.py) before any action, so a refusal never reaches the machine, and an accepted action
 reaches its backend. Stubs only: no link, no emulator."""
 
@@ -44,14 +44,14 @@ def test_platform_refuses_a_release_it_cannot_judge_before_the_machine_is_told()
     m = Machine(state="on")
     s = platform(m, host(reads=None))  # no encoder pose yet: the tilt is unknown
     with pytest.raises(Refused) as e:
-        s.power("release")
+        s.drive_power("release")
     assert e.value.code == "reads_none" and m.calls == []
 
 
 def test_platform_releases_once_the_rules_pass_and_holds_after():
     m = Machine(state="on")
     s = platform(m, host(reads=(np.zeros(6), np.zeros(6))))
-    s.power("release")
+    s.drive_power("release")
     assert m.calls == [("release", None)] and s.mode == "hold"
 
 
@@ -59,10 +59,10 @@ def test_platform_enable_goes_to_the_machine_only_when_the_pose_is_known():
     m = Machine(state="off")
     s = platform(m, host(reads=None, lost="link lost"))
     with pytest.raises(Refused) as e:
-        s.power("enable")
+        s.drive_power("enable")
     assert e.value.code == "pose_unknown" and m.calls == []
     s = platform(Machine(state="off"), host(reads=None))
-    s.power("enable")
+    s.drive_power("enable")
     assert s.machine.calls == [("enable", None)]
 
 
@@ -70,7 +70,7 @@ def test_platform_reboot_needs_a_leg_and_is_refused_on_a_running_machine():
     m = Machine(state="on")
     s = platform(m, host())
     with pytest.raises(Refused) as e:
-        s.power("reboot", leg=2)
+        s.drive_power("reboot", leg=2)
     assert e.value.code == "state_not_allowed" and m.calls == []
 
 
@@ -88,33 +88,33 @@ def engine(machine_text="real:dev", state="off") -> tuple[Any, Machine]:
 def test_crank_enable_is_refused_by_the_rule_set_and_never_begun():
     eng, m = engine(state="on")
     with pytest.raises(Refused) as e:
-        rigverbs.power(eng, "enable")
+        rigverbs.crank_power(eng, "enable")
     assert e.value.code == "state_not_allowed" and eng.calls == []
 
 
 def test_crank_enable_begins_on_an_off_machine():
     eng, _ = engine(state="off")
-    rigverbs.power(eng, "enable")
+    rigverbs.crank_power(eng, "enable")
     assert eng.calls == ["begin_enable"]
 
 
 def test_crank_stop_is_never_refused_and_ends_the_engine_stop():
     eng, _ = engine(state="fault")
-    rigverbs.power(eng, "stop")
+    rigverbs.crank_power(eng, "stop")
     assert eng.calls == [("stop", "operator (page)")]
 
 
 def test_crank_reboot_needs_a_leg_by_the_rule_set_and_reaches_the_machine_when_it_has_one():
     eng, m = engine(state="off")
     with pytest.raises(Refused) as e:
-        rigverbs.power(eng, "reboot", None)
+        rigverbs.crank_power(eng, "reboot", None)
     assert e.value.code == "needs_leg" and m.calls == []
-    rigverbs.power(eng, "reboot", 3)
+    rigverbs.crank_power(eng, "reboot", 3)
     assert m.calls == [("reboot", 3)]
 
 
 def test_crank_release_is_judged_by_the_crank_rule_set():
     eng, m = engine(state="on")
     with pytest.raises(Refused) as e:
-        rigverbs.power(eng, "release")
+        rigverbs.crank_power(eng, "release")
     assert e.value.code == "reads_none" and eng.calls == []

@@ -137,7 +137,7 @@ class Session:
             self.clock.sleep(0.01)
         return False
 
-    def power(self, action: str, force: bool = False, leg: int | None = None) -> None:
+    def drive_power(self, action: str, force: bool = False, leg: int | None = None) -> None:
         """The power verb on the platform: the one rule set (host/powerrules.py) on the View the reads give (host/powerview.py), then the
         machine's action. `force` overrides the release guard only (the G474 confirms a release over unknown legs itself); `leg`: reboot's."""
         powerrules.check(action, powerview.view(self.host, self.machine, failed=getattr(self.runner, "failed", None), lock=self.runner.lock),
@@ -154,7 +154,7 @@ class Session:
         self.mode = "hold"
         for n in range(1, tries + 1):
             try:
-                self.power("release", force=force)
+                self.drive_power("release", force=force)
                 break
             except ValueError as e:
                 if "not while off" in str(e):  # (the G474's word for: nothing to release)

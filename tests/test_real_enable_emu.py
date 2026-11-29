@@ -26,7 +26,7 @@ def test_enable_with_a_large_calibrated_zero_sends_what_the_drives_read():
         with s.runner.lock:
             s.host.cal = CAL
         s.clock.sleep(6.0)  # off: the trim ramps to the calibration
-        s.power("enable")
+        s.drive_power("enable")
         s.clock.sleep(3.0)
         on = [(q, r) for q, r, state in sent if state == "on"]
         assert len(on) > 100 and s.runner.failed is None
@@ -54,7 +54,7 @@ def test_enable_before_the_trim_ramp_has_finished_moves_no_crank():
         with s.runner.lock:
             s.host.cal = SMALL  # (a larger one is dropped by the judge at Enable: the creep needs a trim that still looks like the setpoint)
         s.clock.sleep(0.4)  # (the ramp, 2.9°/s, needs 1.4 s for the largest leg)
-        s.power("enable")
+        s.drive_power("enable")
         s.clock.sleep(4.0)
         on = [q for q, state in sent if state == "on"]
         assert len(on) > 100 and s.runner.failed is None

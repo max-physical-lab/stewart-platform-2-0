@@ -128,7 +128,7 @@ def rebuild(live, ball: str, powered: bool, mode: str) -> None:
         old.close()
 
 
-def power(live) -> None:
+def follow_power(live) -> None:
     """The mode follows the machine's power: none while it is not on, and after it comes on the
     host holds where it stands (host/host.py); a stream's way into the space, arrived: its start."""
     h = live.host

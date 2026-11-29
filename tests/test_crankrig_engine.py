@@ -139,7 +139,7 @@ def test_release_is_the_machines_and_its_refusal_reaches_the_caller():
     eng = engine(m)
     tick(eng, 2)
     with pytest.raises(ValueError, match="no valid position"):
-        crank.power(eng, "release")
+        crank.crank_power(eng, "release")
 
 
 def test_move_is_refused_out_of_range_and_by_state():

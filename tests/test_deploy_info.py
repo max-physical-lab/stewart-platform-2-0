@@ -59,8 +59,8 @@ class _Live:
 
 
 def test_power_read_from_a_real_session_only():
-    assert deployinfo.power(None) is None and deployinfo.power(object()) is None
-    assert deployinfo.power(_Live()) == {"state": "off", "drives": ["off"] * 6}
+    assert deployinfo.power_info(None) is None and deployinfo.power_info(object()) is None
+    assert deployinfo.power_info(_Live()) == {"state": "off", "drives": ["off"] * 6}
 
 
 def test_real_calibration_fact(monkeypatch, tmp_path):

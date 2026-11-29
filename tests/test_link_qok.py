@@ -75,10 +75,10 @@ def test_the_release_guard_treats_an_invalid_leg_as_pose_unknown():
     _read(s, [0, 0, 0, 0, 0, 0])  # level, fresh, known to the host
     s.machine.qok = 0x2F  # type: ignore[attr-defined]
     with pytest.raises(ValueError, match=r"legs \[4\] have no valid position"):
-        s.power("release")
+        s.drive_power("release")
     assert s.machine.powered == []  # type: ignore[attr-defined]
-    s.power("release", force=True)
+    s.drive_power("release", force=True)
     s.machine.qok = 0x3F  # type: ignore[attr-defined]
-    s.power("release")
+    s.drive_power("release")
     assert s.machine.powered == ["release", "release"]  # type: ignore[attr-defined]
     time.sleep(0)

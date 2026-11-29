@@ -43,7 +43,7 @@ class Hunt:
             self.s.release_retry(force=True)
 
     def enable(self) -> bool:
-        self.s.power("enable")
+        self.s.drive_power("enable")
         if not self.s.wait("on", 4):
             print("not on:", self.s.status().state, flush=True)
             return False

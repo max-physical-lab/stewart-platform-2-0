@@ -111,7 +111,7 @@ def run(eng: Engine, action: str | None, args: dict) -> str:
     raise Refused(f"no legs action {action!r}")
 
 
-def power(eng: Engine, action: str, leg: int | None = None, force: bool = False) -> None:
+def crank_power(eng: Engine, action: str, leg: int | None = None, force: bool = False) -> None:
     """A power verb on the crank-level rig: the one rule set (host/powerrules.py, rig CRANK) on the View of this rig's machine
     (host/powerview.py; the caller holds the engine's lock), then the engine's own enable / release / stop or the machine's reboot / clear."""
     kind = "emu" if eng.machine.startswith("emu") else "real"

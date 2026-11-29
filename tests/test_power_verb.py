@@ -11,7 +11,7 @@ from host.refused import Refused
 
 
 def platform_live(calls):
-    session = SimpleNamespace(power=lambda action, force=False, leg=None: calls.append(("session", action, force, leg)))
+    session = SimpleNamespace(drive_power=lambda action, force=False, leg=None: calls.append(("session", action, force, leg)))
     return SimpleNamespace(rig_kind="platform", crank=None, session=session, hold=lambda: calls.append(("hold",)))
 
 
@@ -37,7 +37,7 @@ def test_an_unknown_action_is_refused_before_the_machine():
 
 def test_a_crank_action_goes_to_the_rig_under_its_lock_with_force_and_leg(monkeypatch):
     seen = []
-    monkeypatch.setattr(powerverb.rigverbs, "power", lambda eng, action, leg, force=False: seen.append((action, leg, force)))
+    monkeypatch.setattr(powerverb.rigverbs, "crank_power", lambda eng, action, leg, force=False: seen.append((action, leg, force)))
     calls = []
     powerverb.power(crank_live(calls), {"type": "power", "action": "reboot", "leg": 3})
     powerverb.power(crank_live(calls), {"type": "power", "action": "release", "force": True})

@@ -47,27 +47,27 @@ def test_release_is_refused_when_the_pose_is_unknown_stale_or_tilted_and_force_o
     s, m = session, session.machine
     s.host.enc = None
     with pytest.raises(ValueError, match="encoders give no pose"):
-        s.power("release")  # no reads: measured() would say ZERO, which is level: a lie
+        s.drive_power("release")  # no reads: measured() would say ZERO, which is level: a lie
     _read(s, [0, 0, 0, 0, 0, 0], age=1.0)
     with pytest.raises(ValueError, match="ms old"):
-        s.power("release")
+        s.drive_power("release")
     _read(s, [0, 0, 0, RELEASE_TILT + 4, 0, 0])
     with pytest.raises(ValueError, match="tilted"):
-        s.power("release")
+        s.drive_power("release")
     m.lost = "no status for 80 ms"  # the link is down: the last pose is not now
     _read(s, [0, 0, 0, 0, 0, 0])
     with pytest.raises(ValueError, match="pose is unknown.*no status for 80 ms"):
-        s.power("release")
+        s.drive_power("release")
     m.lost = None
     s.host.lost = "legs 1 are folded"
     with pytest.raises(ValueError, match="pose is unknown.*folded"):
-        s.power("release")
+        s.drive_power("release")
     assert m.powered == []
-    s.power("release", force=True)  # an operator with a hand on the plate
+    s.drive_power("release", force=True)  # an operator with a hand on the plate
     assert m.powered == ["release"]
     s.host.lost = None
     _read(s, [0, 0, 0, 0, 0, 0])
-    s.power("release")  # level, known, fresh: released
+    s.drive_power("release")  # level, known, fresh: released
     assert m.powered == ["release", "release"]
 
 
@@ -75,9 +75,9 @@ def test_force_is_the_release_guards_alone_and_a_leg_reaches_the_machine(session
     s, m = session, session.machine
     m.powered.clear()
     with pytest.raises(ValueError, match="force overrides the release guard only"):
-        s.power("enable", force=True)  # (it used to be silently ignored)
+        s.drive_power("enable", force=True)  # (it used to be silently ignored)
     m.state = "fault"  # a reboot is for a fault or off machine (host/powerrules.py STATES)
-    s.power("reboot", leg=3)
+    s.drive_power("reboot", leg=3)
     assert m.powered == [("reboot", 3)]
 
 
