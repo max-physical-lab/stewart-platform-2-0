@@ -148,24 +148,26 @@ class Engine:
         self.task = "stopped: " + why
 
     # ---- moves (verb legs.move, calrun.trim) ----
-    def start_ramp(self, legs: list[int], th: float, peak: float) -> None:
-        """A min-jerk move of `legs` to theta `th` at most `peak` deg/s (the others hold). Refused unless the machine is on and holding."""
+    def start_ramp(self, legs: list[int], th, peak: float) -> None:
+        """A min-jerk move of `legs` to their thetas `th` (six, deg: each leg its own) at most `peak` deg/s (the others hold). Refused unless the
+        machine is on and holding."""
+        th6 = np.broadcast_to(np.asarray(th, float), (6,)).copy()
         st = self.m.status()
         if st.state != "on" or self.c is None:
             raise Refused(f"the machine is {st.state}")
         if self.run_live():
             raise Refused("a run is under way")
         dq = np.zeros(6)
-        qth = to_crank("crank", np.full(6, th))
+        qth = to_crank("crank", th6)
         for i in legs:
             dq[i] = qth[i] - self.zero[i] - self.c[i]
         T = max(0.5, 1.875 * float(np.abs(dq).max()) / peak)
         a = accel_bound.move_peak_accel(float(np.abs(dq).max()), T)
         if not accel_bound.within(a):
             raise Refused(f"move: peak acceleration {a:.0f} deg/s² > the cap {accel_bound.A_LIM:g} (over {T:.2f} s): slower or shorter")
-        self.ramp = {"c0": self.c.copy(), "dq": dq, "T": T, "t0": self.clock.now(), "legs": legs, "th": th, "trim": False}
-        self.task = f"move {legs} -> {th:g}"
-        self.log("move", legs, "->", th, "raw delta", dq.round(1).tolist(), "T", round(T, 1))
+        self.ramp = {"c0": self.c.copy(), "dq": dq, "T": T, "t0": self.clock.now(), "legs": legs, "th": th6.tolist(), "trim": False}
+        self.task = f"move {legs} -> {fmt(th6)}"
+        self.log("move", legs, "->", fmt(th6), "raw delta", dq.round(1).tolist(), "T", round(T, 1))
 
     # ---- the loop ----
     def host_tick(self, t: float, st) -> np.ndarray:
@@ -204,7 +206,7 @@ class Engine:
             u = min(1.0, (clock.now() - self.ramp["t0"]) / self.ramp["T"])
             c = self.c = self.ramp["c0"] + self.ramp["dq"] * min_jerk(u)[0]
             if u >= 1.0:
-                self.note = f"at {self.ramp['th']:g}: theta " + fmt(self.theta(r))
+                self.note = f"at {fmt(self.ramp['th'])}: theta " + fmt(self.theta(r))
                 self.ramp, self.task = None, "holding"
         over = [j for j in range(6) if abs(np.radians(self.zero[j])) > _calib.MAX_ZERO]
         if over and self.ramp is None and not (run and run.live):

@@ -99,7 +99,7 @@ def track(f: dict) -> Check:
 
 
 def move_argv(env: Env, hello: dict) -> list[str]:
-    return ["legs", "move", "all", "1", "--peak", "3"] if (hello.get("rig") or "") == "crank-level" else ["move", "--target", "0,0,2,0,0,0", "--speed", "0.2"]
+    return ["move", "--theta", "1", "--legs", "all", "--speed", "3"] if (hello.get("rig") or "") == "crank-level" else ["move", "--target", "0,0,2,0,0,0", "--speed", "0.2"]
 
 
 # ---- the gates --------------------------------------------------------------------------------------------------------------------------------
@@ -185,7 +185,7 @@ def units_probe(env: Env) -> Check:
     if env.on_felix:
         return Check(name, None, "emu only", "0.01745 rad")
     q0 = env.frame()["host"].get("q")
-    env.exec_hub(["legs", "move", "0", "1", "--peak", "3"])
+    env.exec_hub(["move", "--theta", "1", "--legs", "0", "--speed", "3"])
     env.sleep(10.0)
     q1 = env.frame()["host"].get("q")
     if not (six_finite(q0) and six_finite(q1)):

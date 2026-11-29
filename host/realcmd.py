@@ -127,6 +127,9 @@ def run(live, page, msg: dict) -> None:
         record(live, page, msg)
     elif kind == "script":
         realscripts.start(live, page, msg.get("name"), msg)
+    elif kind == "move" and live.crank is not None:  # the crank-level rig: its move (host/crankrig/verbs.py move)
+        with live.crank.lock:
+            live.crank.note = crankverbs.move(live.crank, msg)
     elif kind == "move":
         realmove.start(live, page, msg)
     elif kind == "stopScript":

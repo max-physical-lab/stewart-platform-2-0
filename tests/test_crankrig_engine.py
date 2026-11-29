@@ -146,12 +146,12 @@ def test_move_is_refused_out_of_range_and_by_state():
     m = Machine(state="off")
     eng = engine(m)
     with pytest.raises(Refused):
-        crank.run(eng, "move", {"legs": "all", "theta": 40.0})  # not on: refused by the state (start_ramp)
+        crank.move(eng, {"legs": "all", "target": 40.0})  # not on: refused by the state (start_ramp)
     m2 = Machine(state="on")
     eng2 = engine(m2)
     tick(eng2, 2)
     with pytest.raises(Refused, match="theta"):
-        crank.run(eng2, "move", {"legs": "all", "theta": 120.0})
+        crank.move(eng2, {"legs": "all", "target": 120.0})
     with pytest.raises(Refused, match="legs"):
         crank.legs_of([6])
 
@@ -207,10 +207,9 @@ def test_calibration_verbs_refuse_before_they_touch_the_store():
 
 
 def test_the_legs_verbs_are_crank_level_rows_and_a_platform_refuses_them_by_name():
-    v = verbs.find({"type": "legs", "action": "move"})
-    assert v is not None and v.rigs == frozenset({verbs.CRANK})
-    why = verbs.allowed(v, "real", verbs.PLATFORM)
-    assert why is not None and why.startswith("not_on_rig: legs.move")  # (why: str | None)
+    v = verbs.find({"type": "move"})
+    assert v is not None and v.rigs == frozenset({verbs.CRANK, verbs.PLATFORM})  # one move row, typed by rig (12 §3.3)
+    assert verbs.allowed(v, "real", verbs.CRANK) is None and verbs.allowed(v, "real", verbs.PLATFORM) is None
     assert verbs.allowed(verbs.find({"type": "calrun", "action": "current"}), "real", verbs.PLATFORM) is None  # both rigs
     assert str(verbs.allowed(verbs.find({"type": "calrun", "action": "trim"}), "real", verbs.PLATFORM)).startswith("not_on_rig")
 

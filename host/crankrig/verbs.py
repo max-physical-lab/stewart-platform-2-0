@@ -8,6 +8,8 @@ a release by, so a release is the machine's (the G474 refuses it over unknown le
 
 from __future__ import annotations
 
+import numpy as np
+
 from . import recover
 from .crankmap import MOVE_PEAK_MAX, TH_MAX, TH_MIN, Refused
 from .engine import Engine
@@ -30,6 +32,31 @@ def legs_of(v) -> list[int]:
     return out
 
 
+def move(eng: Engine, args: dict) -> str:
+    """`move{target, speed?, dry?, legs?}` on the crank-level rig (12 §3.3): `target` one theta (deg: every leg in `legs`, default all) or six
+    (deg: each leg its own, the legs in `legs` moving, the others holding). speed: the peak (deg/s, default PEAK). dry: planned, not started."""
+    tgt = args.get("target")
+    try:
+        if isinstance(tgt, (list, tuple)):
+            th6 = np.array([float(x) for x in tgt], float)
+            if th6.shape != (6,):
+                raise ValueError("six thetas")
+        elif tgt is None:
+            raise ValueError("no target")
+        else:
+            th6 = np.full(6, float(tgt))
+        speed = float(args.get("speed", args.get("peak", PEAK)))
+    except (KeyError, TypeError, ValueError) as e:
+        raise Refused(f"move: target (deg: one theta, or six) and speed (deg/s) are numbers ({e!r})") from e
+    legs = legs_of(args.get("legs", "all"))
+    if not all(TH_MIN <= th6[i] <= TH_MAX for i in legs) or not 0 < speed <= MOVE_PEAK_MAX:
+        raise Refused(f"move: theta {TH_MIN:g}..{TH_MAX:g}, speed 0 < s <= {MOVE_PEAK_MAX:g} deg/s")
+    if args.get("dry") is True:
+        return f"planned: move {legs} -> {[round(float(th6[i]), 2) for i in legs]} at {speed:g} deg/s (not started)"
+    eng.start_ramp(legs, th6, speed)
+    return f"move {legs} -> {[round(float(th6[i]), 2) for i in legs]}"
+
+
 def run(eng: Engine, action: str | None, args: dict) -> str:
     if action == "start":
         return eng.start_run(args)
@@ -38,16 +65,6 @@ def run(eng: Engine, action: str | None, args: dict) -> str:
             raise Refused("no run under way")
         eng.run.want = action == "resume"
         return action
-    if action == "move":
-        try:
-            th, peak = float(args["theta"]), float(args.get("peak", PEAK))
-        except (KeyError, TypeError, ValueError) as e:
-            raise Refused(f"move: theta (deg) and peak (deg/s) are numbers ({e!r})") from e
-        legs = legs_of(args.get("legs", "all"))
-        if not (TH_MIN <= th <= TH_MAX) or not 0 < peak <= MOVE_PEAK_MAX:
-            raise Refused(f"move: theta {TH_MIN:g}..{TH_MAX:g}, peak 0 < p <= {MOVE_PEAK_MAX:g} deg/s")
-        eng.start_ramp(legs, th, peak)
-        return f"move {legs} -> {th:g}"
     if action == "recover":
         recover.begin(eng)
         return "recovering"

@@ -51,7 +51,7 @@ def test_rows_unique_and_type_level_flags_are_uniform():
     for t in {v.type for v in rows}:
         assert len({(v.drives, v.coalesced) for v in rows if v.type == t}) == 1, t
     assert all(v.lease in ("free", "lease") for v in rows)
-    assert all(a.type in verbs.ARG_TYPES for v in rows for a in v.args)
+    assert all(t in verbs.ARG_TYPES for v in rows for a in v.args for t in a.type.split("|"))  # a rig-typed argument names each of its types
 
 
 def _compared(path: str, fn: str, name: str = "kind") -> set[str]:
@@ -86,7 +86,8 @@ def test_hello_verbs_filtered_by_kind_and_rig():
     real = {(v["type"], v["action"]) for v in verbs.hello_verbs("real")}
     assert ("stream", None) in sim and ("stream", None) not in real
     assert ("power", "reboot") in real and ("power", "reboot") not in sim
-    assert not [v for v in verbs.hello_verbs("real", "crank-level") if v["type"] in ("move", "script", "mode")]
+    crank = verbs.hello_verbs("real", "crank-level")
+    assert [v for v in crank if v["type"] == "move"] and not [v for v in crank if v["type"] == "mode"]  # move is on both rigs (12 §3.3)
     rel = next(v for v in verbs.hello_verbs("real") if v["action"] == "release")
     assert rel["args"] == {"force?": "bool", "hand_on_plate?": "bool"} and rel["guiOnly"] == ["force", "hand_on_plate"]
 

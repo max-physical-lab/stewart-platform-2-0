@@ -25,7 +25,7 @@ test('trim: a leg 0-5 and a step of at most 2 deg, not 0 (the host refuses the r
 });
 
 test('move: legs (one, a list, or all), theta 0..95, peak 0..15 deg/s', () => {
-  assert.deepEqual(moveMsg([1, 2], 40, 7), { type: 'legs', action: 'move', legs: [1, 2], theta: 40, peak: 7 });
+  assert.deepEqual(moveMsg([1, 2], 40, 7), { type: 'move', target: 40, legs: [1, 2], speed: 7 });
   assert.equal(moveMsg('all', 40).legs, 'all');
   assert.throws(() => moveMsg([], 40), RangeError);
   assert.throws(() => moveMsg([0], 96), RangeError);

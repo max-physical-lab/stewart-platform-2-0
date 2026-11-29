@@ -29,13 +29,13 @@ export function trimMsg(leg, deg) {
   return { type: 'calrun', action: 'trim', leg, deg };
 }
 
-/** legs.move: `legs` (one leg, a list, or 'all') to theta, at most `peak` deg/s. */
-export function moveMsg(legs, theta, peak = 7) {
+/** move on the crank-level rig (12 §3.3): `legs` (one leg, a list, or 'all') to theta, at most `speed` deg/s. */
+export function moveMsg(legs, theta, speed = 7) {
   const list = legs === 'all' ? LEGS : [].concat(legs);
   if (!list.length || !list.every(legOk)) throw new RangeError('move: legs 0-5 (or all)');
   if (!finite(theta) || theta < TH_RANGE[0] || theta > TH_RANGE[1]) throw new RangeError(`move: theta ${TH_RANGE[0]}..${TH_RANGE[1]} deg`);
-  if (!finite(peak) || peak <= 0 || peak > PEAK_MAX) throw new RangeError(`move: peak 0 < p <= ${PEAK_MAX} deg/s`);
-  return { type: 'legs', action: 'move', legs: legs === 'all' ? 'all' : list, theta, peak };
+  if (!finite(speed) || speed <= 0 || speed > PEAK_MAX) throw new RangeError(`move: speed 0 < s <= ${PEAK_MAX} deg/s`);
+  return { type: 'move', target: theta, legs: legs === 'all' ? 'all' : list, speed };
 }
 
 /** @param {{ mode?: string, to?: any, peak?: number, gate?: number, traj?: any[], dt?: number }} [o] */

@@ -57,8 +57,19 @@ def _ma6(text: str) -> list:
     return v * 6 if len(v) == 1 else v  # one value: the six legs' (12 §2: a type rule, not a CLI special case)
 
 
+def _target(text: str) -> float | list[float]:
+    """A rig-typed target ("pose|deg6|num", 12 §2): one number (the theta of every leg in --legs), or six comma-separated numbers (a pose on the
+    platform, six thetas on the crank-level rig: the rig says which)."""
+    parts = text.split(",")
+    if len(parts) == 1:
+        return float(text)
+    if len(parts) != 6:
+        raise argparse.ArgumentTypeError(f"{text!r}: one number, or six comma-separated numbers")
+    return [float(p) for p in parts]
+
+
 TYPES: dict[str, Any] = {"num": float, "int": int, "leg": int, "str": str, "slug": str, "pose": _floats(6), "deg6": _floats(6),
-                         "ma6": _ma6, "legs": _legs}
+                         "ma6": _ma6, "legs": _legs, "pose|deg6|num": _target}
 
 
 def params(pairs: list[str]) -> dict:

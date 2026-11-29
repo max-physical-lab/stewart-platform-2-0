@@ -42,7 +42,7 @@ def args(spec: str) -> tuple[Arg, ...]:
         name, _, typ = tok.partition(":")
         pos, typ = typ.endswith("@"), typ.rstrip("@")
         typ, _, src = typ.partition("(")
-        assert typ in ARG_TYPES, tok
+        assert all(t in ARG_TYPES for t in typ.split("|")), tok  # a rig-typed argument: "pose|deg6|num" (the rig picks)
         out.append(Arg(name.rstrip("?"), typ, name.endswith("?"), pos, src.rstrip(")") or None))
     return tuple(out)
 

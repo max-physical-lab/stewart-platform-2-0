@@ -41,8 +41,8 @@ class Hub:
             return self.cal
         if args[:2] == ["cal", "diff"]:
             return self.diff_doc
-        if args[:2] == ["legs", "move"]:
-            return {"moved": args[2:4]}
+        if args[:1] == ["move"]:
+            return {"moved": args[1:]}
         if args[:2] == ["cal", "zero"]:
             self.zero_calls.append(args)
             self.cal = {**self.cal, "rev": self.cal["rev"] + 2}  # the write: rev +2
