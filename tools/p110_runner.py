@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 from typing import Callable
 
-from p110_gates import (CHECKS, FELIX, FELIX_DEPLOY, PRE, REPO, SNAP, STAGES, Check, Env, act_for, rollback_for, wants_human)
+from p110_gates import (CHECKS, FELIX, FELIX_DEPLOY, PRE, REPO, SNAP, STAGES, Check, Env, act_for, probe_checks, rollback_for, wants_human)
 
 # ---- the loop: one pass, gates in order; PASS is recorded in the state file so a re-run resumes ----------------------------------------------
 
@@ -109,12 +109,28 @@ def hub_exec(machine: str, hub: str) -> Callable[[list[str]], dict]:
     return call
 
 
+def run_probe(env: Env, name: str, out=sys.stdout) -> int:
+    """One probe, for a lane row: its checks printed with their measured values; exit 0 when every check passed, 1 when one failed (or the probe
+    could not run), 2 when nothing could be measured here (a felix-only probe on the emulator, or the reverse)."""
+    print(f"probe {name} ({env.machine}, hub {env.hub})", file=out)
+    try:
+        checks = probe_checks(env, name)
+    except Exception as e:  # noqa: BLE001 (a probe that cannot run is a failure, with the reason)
+        print(f"    [FAIL] {name}: error: {type(e).__name__}: {e}", file=out)
+        return 1
+    show(checks, out)
+    if any(c.ok is False for c in checks):
+        return 1
+    return 2 if all(c.ok is None for c in checks) else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="P1.10 switchover, staged (10 §3.2/§4)")
     ap.add_argument("--machine", choices=("felix", "emu"), default="felix")
     ap.add_argument("--hub", help="felix: real (default); emu: emu:<port> (required)")
     ap.add_argument("--continue", dest="cont", metavar="STAGE", choices=STAGES, help="the human act of STAGE is done: run its checks")
     ap.add_argument("--state", type=Path, help="state file (default: /tmp/p110-<machine>.json)")
+    ap.add_argument("--probe", choices=("units", "keep"), help="run one probe alone (exit 0 PASS, 1 FAIL, 2 not run here): units | keep")
     ap.add_argument("--reset", action="store_true", help="forget the recorded PASSes")
     a = ap.parse_args(argv)
     if a.machine == "emu" and not (a.hub or "").startswith("emu:"):
@@ -124,6 +140,8 @@ def main(argv: list[str] | None = None) -> int:
     if a.reset and state_path.exists():
         state_path.unlink()
     env = Env(a.machine, hub, FELIX_DEPLOY, felix_exec(), hub_exec(a.machine, hub))
+    if a.probe:
+        return run_probe(env, a.probe)
     print(f"p110: machine={a.machine} hub={hub} deploy={FELIX_DEPLOY} state={state_path}", flush=True)
     return run(env, load_state(state_path), state_path, a.cont)
 

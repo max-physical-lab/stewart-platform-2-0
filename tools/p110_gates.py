@@ -9,7 +9,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from host.crankrig.crankmap import q_th
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # host.* for the crank map (one definition)
+from host.crankrig.crankmap import q_th  # noqa: E402
 
 FELIX = "chenliangyu@100.118.39.104"  # felix on the tailnet (CLAUDE.md, xmachine.sh)
 OLD_DAEMON_PID = 18708  # the z-wt legs daemon (10 V9): pre-P0 calib.save, owns the serial port
@@ -24,7 +26,6 @@ EPS_RAD = math.radians(0.05)  # H-P0-2: reading difference bound
 JUMP_S = 6.0  # H2: Enable must reach `on` within this
 STAGES = ("H0", "H1", "H1a", "H1b", "H2", "H3", "H4", "H5", "H-P0-2")
 REPO = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(REPO))  # host.* (the crank map's θ↔q, one definition)
 SERVICE = "real"  # the service whose deploy the switchover is (deploy/endpoints.json services.real)
 FELIX_DEPLOY = f"$HOME/deploy/{SERVICE}"  # deploy/deploy-felix.sh: a symlink to sp2-<sha12>, the checkout the hub runs from
 
@@ -253,12 +254,29 @@ def act_for(name: str, env: Env, st: dict) -> str:
     }[name]
 
 
+def keep_theta(q) -> str:
+    """The θ values (deg, comma-separated) that write every leg back as read: the crank map's q_th of each leg's angle at the snapshot."""
+    return ",".join(f"{q_th(i, math.degrees(x)):.6f}" for i, x in enumerate(q))
+
+
+def probe_checks(env: Env, name: str) -> list[Check]:
+    """One probe on its own (the emulator's lane rows): `units` = units_probe; `keep` = the keep-fraction empty rezero, then its store diff
+    (hp02_checks: rev +2, turns unchanged, host keys only, readings within 0.05°)."""
+    if name == "units":
+        return [units_probe(env)]
+    if name == "keep":
+        snap = SNAP["H-P0-2"](env)
+        env.exec_hub(["cal", "zero", "--source", "manual", "--legs", "all", "--truth-deg", keep_theta(snap.get("q") or [0.0] * 6),
+                      "--expect-rev", str(snap.get("rev")), "--keep-fraction"])
+        return hp02_checks(env, {"snap": snap})
+    raise ValueError(f"no probe {name!r}: units | keep")
+
+
 def keep_command(env: Env, st: dict) -> str:
     """The empty keep-proportion rezero as a command (the same calrun.zero.apply the playground sends, keep_fraction true): every leg's
     angle is written back as read (θ from the snapshot's q, through the crank map's q_th), so nothing moves and the rev goes up."""
     snap = st.get("snap") or {}
-    q = snap.get("q") or [0.0] * 6
-    theta = ",".join(f"{q_th(i, math.degrees(x)):.6f}" for i, x in enumerate(q))
+    theta = keep_theta(snap.get("q") or [0.0] * 6)
     return (f'cd "$HOME/deploy/{SERVICE}" && uv run python -m host.client --hub {env.hub} cal zero --source manual --legs all '
             f"--truth-deg {theta} --expect-rev {snap.get('rev')} --keep-fraction   (machine off; then --continue H-P0-2)")
 

@@ -34,6 +34,7 @@ class Hub:
         self.cal = cal or {"rev": 5, "turns": [0] * 6}
         self.diff_doc = diff or {}
         self.calls: list[list[str]] = []
+        self.zero_calls: list[list[str]] = []
 
     def __call__(self, args: list[str]) -> dict:
         self.calls.append(args)
@@ -47,6 +48,10 @@ class Hub:
             return self.diff_doc
         if args[:2] == ["legs", "move"]:
             return {"moved": args[2:4]}
+        if args[:2] == ["cal", "zero"]:
+            self.zero_calls.append(args)
+            self.cal = {**self.cal, "rev": self.cal["rev"] + 2}  # the write: rev +2
+            return {"written": True}
         raise AssertionError(f"unexpected hub call {args}")
 
 
@@ -281,3 +286,37 @@ def test_the_cli_keep_fraction_and_the_playground_reach_the_same_write(monkeypat
     calcrank.write(live, "zero.apply", page_msg)
     assert len(calls) == 2 and calls[0] == calls[1]
     assert calls[0][0][3] == 7 and calls[0][0][4] is True  # expect_rev and keep_fraction, as the store write takes them
+
+
+def test_the_units_probe_exits_zero_on_a_one_degree_move_and_one_on_a_wrong_one(tmp_path):
+    ok_hub = Hub(frames=[frame(q=[0.0] * 6), frame(q=[math.radians(1.0), 0, 0, 0, 0, 0])])
+    assert R.run_probe(env(ok_hub), "units", out=io.StringIO()) == 0
+    assert ["legs", "move", "0", "1", "--peak", "3"] in ok_hub.calls
+    bad_hub = Hub(frames=[frame(q=[0.0] * 6), frame(q=[math.radians(3.0), 0, 0, 0, 0, 0])])
+    buf = io.StringIO()
+    assert R.run_probe(env(bad_hub), "units", out=buf) == 1 and "[FAIL]" in buf.getvalue()
+
+
+def test_the_units_probe_is_not_run_on_felix_and_exits_two(tmp_path):
+    assert R.run_probe(env(Hub(), machine="felix"), "units", out=io.StringIO()) == 2
+
+
+def test_the_keep_probe_writes_once_with_keep_fraction_and_exits_zero_on_a_clean_store_diff(tmp_path):
+    q0 = [0.0] * 6
+    hub = Hub(cal={"rev": 5, "turns": [0] * 6}, diff={"zero": [[0], [0]]}, frames=[frame(q=q0)])
+    buf = io.StringIO()
+    assert R.run_probe(env(hub), "keep", out=buf) == 0, buf.getvalue()
+    assert len(hub.zero_calls) == 1
+    call = hub.zero_calls[0]
+    assert call[:2] == ["cal", "zero"] and "--keep-fraction" in call and "--expect-rev" in call and call[call.index("--expect-rev") + 1] == "5"
+    assert call[call.index("--legs") + 1] == "all" and call[call.index("--truth-deg") + 1].count(",") == 5  # six θ, written back as read
+
+
+def test_the_keep_probe_fails_on_a_non_host_key_change(tmp_path):
+    hub = Hub(cal={"rev": 5, "turns": [0] * 6}, diff={"meta": [{}, {"x": 1}]}, frames=[frame(q=[0.0] * 6)])
+    buf = io.StringIO()
+    assert R.run_probe(env(hub), "keep", out=buf) == 1 and "changed non-host keys: ['meta']" in buf.getvalue()
+
+
+def test_keep_theta_is_the_crank_map_inverse_of_the_readings():
+    assert G.keep_theta([0.0] * 6) == "16.000000,16.000000,16.000000,16.000000,16.000000,16.000000"
