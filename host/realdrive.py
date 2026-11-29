@@ -105,7 +105,8 @@ class Drive:
             done = trial_done
             if ht is not None and trial_done:  # the level hold's file, as ident/step_level.py reads it (calrecord.runs_dir)
                 from . import calrecord  # noqa: PLC0415
-                ht.save(calrecord.runs_dir() / f"{tr.record}.npz", tr.t0, trim)
+                t_release = ht.release_time()  # the proposed release (host/holdtap.py); the trial's start when none is seen
+                ht.save(calrecord.runs_dir() / f"{tr.record}.npz", tr.t0 if t_release is None else t_release, trim)
         if rec is not None:
             realrecord.save_soon(self, rec, "done" if done else why or "stopped")
         if why is not None:
