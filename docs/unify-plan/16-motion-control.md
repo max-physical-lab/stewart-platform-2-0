@@ -25,6 +25,7 @@
 | 步 | 內容 | 擁有者 | 依賴 | closure？ | 實機時窗 |
 |---|---|---|---|---|---|
 | **M1** | B3 稽核：`host.server` real／emu 路徑（`realmotion`、`reallive`、real link）有沒有「從速率 0 起 EASE」或其他讓峰值速度低於 `vmax` 的整形；用 emu 量 7–23° 的 move 在 200 deg/s 上限下的峰值，與 √(0.8T)/0.8 模型對照 | Lane A（唯讀，不動凍結分支） | 無，現在做 | 否 | 否 |
+| **M2a** | `move --dry` 與 script 的 certify 結果回報每條腿的規劃峰值曲柄 deg/s 與綁住它的限制（rpm／torque／vmax）：在 plan.py 外取樣 `plan.rate(t)` 經 `crank_q` 算（plan.py 在 closure，不改），binder 取 `plan.binding`（Master 12:3x 要求：M3 stamp 前實機移動用 `speed` 比例壓到峰值 ≤ 250，要從規劃本身的輸出檢查） | Lane E | 列車上 main；M2 之前，P1.10 之前 | 否 | 否 |
 | **M2** | 離散序列：`move.target` 收列表＋`hold`；整條先認證；`progress` 回報段號；CLI `move --target "x,y,z,r,p,w;…" [--hold S]`；12 §3.3 改列 | Lane E | 列車上 main | 否 | 否（驗收在 M8） |
 | **M3** | `vmax`：`plan_move`／`plan_path` 收 `vmax`（budget 的 w_max = min(物理, vmax)）；`move`、`script`、`stream` 同名；刪 `speed` | Lane E（程式）；stamp 由 stamp 擁有者 | SD-motion（與 SD2 同一個 stamp day） | **是**（plan.py） | 否 |
 | **M4** | 一個腳本註冊表（含 C1：scripts-motion rebase 到 main，只留它自己的 commit，產生器搬進註冊表）；sim 上跑 wave／brown／chirp | Lane E | 列車上 main；M2 之後（同一批檔，一個寫入者） | 否 | 否 |
