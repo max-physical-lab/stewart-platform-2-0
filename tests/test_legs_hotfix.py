@@ -31,8 +31,8 @@ class StallPort:
 
 def _transport(stall: float, budget: float) -> linkio.SerialTransport:
     tp: linkio.SerialTransport = linkio.SerialTransport.__new__(linkio.SerialTransport)
-    tp._serial = type("S", (), {"SerialException": OSError})
-    tp.port, tp.device, tp._wrote = StallPort(stall, budget), "/dev/stub", time.monotonic()
+    tp._serial = type("S", (), {"SerialException": OSError})  # pyright: ignore[reportAttributeAccessIssue] — test stub for the pyserial module
+    tp.port, tp.device, tp._wrote = StallPort(stall, budget), "/dev/stub", time.monotonic()  # pyright: ignore[reportAttributeAccessIssue] — a stalling stub stands in for serial.Serial
     return tp
 
 
