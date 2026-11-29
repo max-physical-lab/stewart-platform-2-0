@@ -128,7 +128,7 @@ def rally_job(a) -> dict:
     from .sessions import hidden_for
     arm, tj, cp, seed, cap = a
     if arm == "ref":
-        r = bench.job((seed, {}, {}, cap, (bench.D, bench.H, bench.AZ), "tick", True, True, {}, 0.0))
+        r = bench.job((seed, {}, {}, cap, (bench.D, bench.H, bench.AZ), "tick", True, True, {}, 0.0, False))[0]  # one serve, no session
         return {"arm": arm, "seed": seed, "hits": r["hits"], "end": r["end"]}
     t, ap = _arm(tj, cp)
     nom = Wall(distance=bench.D, azimuth=bench.AZ)
