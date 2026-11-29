@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Rendered by deploy/install.sh (lanewatch). tools/lanewatch.sh: while the legs are unsafe, every lane job tree is demoted to background QoS
+     (taskpolicy -b, descendants included), and released once safe. Never stops a job. --continue-stopped: once at start, for the jobs an old
+     SIGSTOP watcher left stopped. Runs from the deployed checkout (~/deploy/real), so it is the same code as the hub's. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.stewart2.lanewatch</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/sh</string>
+		<string>@HOME@/deploy/real/tools/lanewatch.sh</string>
+		<string>--continue-stopped</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>PATH</key>
+		<string>/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+		<key>SP2_LANEWATCH_DIR</key>
+		<string>@HOME@/tmp/sp2</string>
+	</dict>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>StandardOutPath</key>
+	<string>@HOME@/tmp/sp2/lanewatch.out.log</string>
+	<key>StandardErrorPath</key>
+	<string>@HOME@/tmp/sp2/lanewatch.err.log</string>
+</dict>
+</plist>
