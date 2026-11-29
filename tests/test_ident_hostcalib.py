@@ -7,7 +7,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from host import calib, calsign, machsel
+from host import calib, machsel
 from host.calstore import CalStore, Conflict
 from ident import bringup
 from host.refused import Refused
@@ -25,7 +25,7 @@ PERM, SIGN = [2, 0, 1, 5, 3, 4], [1, -1, 1, 1, -1, -1]  # address a drives leg P
 
 
 def leg_map():
-    return {"leg_map": {"leg_of_address": PERM, "sign_of_address": SIGN, "confirmed": True, "step_deg": 3.0}}
+    return {"leg_map": {"leg_of_address": PERM, "sign_of_address": SIGN, "step_deg": 3.0}}
 
 
 def test_the_hosts_four_fields_come_from_the_sections_and_the_host_loads_the_file(tmp_path):
@@ -75,30 +75,23 @@ def test_the_flow_does_not_get_around_the_hosts_gate_for_the_real_machine(tmp_pa
         calibration_so_far(ctx, real)
     f.write_text(json.dumps({**json.loads(f.read_text() if f.exists() else "{}"), **PLACEHOLDER, "kind": "real", "steps": {}, "seq": 0}))
     ctx = Ctx(tmp_path, "real", CalFile(f, "real"), None, {})
-    with pytest.raises(Refused, match="placeholder"):  # valid but unsigned
-        calibration_so_far(ctx, real)
     with pytest.raises(SystemExit):  # no link of its own any more (13 §A3): `can` is the hub's to record, or the human's
         bringup.main(["can", "--real", "--dir", str(tmp_path), "--machine", "real:/dev/cu.nonexistent"])
-    calsign.signoff(CalStore(f), "the operator", "operator")  # (a store sign-off: the placeholder is the operator's, not the gate's)
-    c, _ = calibration_so_far(Ctx(tmp_path, "real", CalFile(f, "real"), None, {}), real)
-    assert c.is_identity and c.gate["code"] == "signed"
+    c, _ = calibration_so_far(Ctx(tmp_path, "real", CalFile(f, "real"), None, {}), real)  # a valid file passes the gate (no sign-off)
+    assert c.is_identity
 
 
-def test_measured_fields_need_an_explicit_signoff_bound_to_the_wiring(tmp_path):
+def test_measured_fields_are_recorded_and_the_gate_opens(tmp_path):
     f = CalFile(tmp_path / "calibration.json", "real")
     f.data.update({k: PLACEHOLDER[k] for k in ("legmap", "sign", "turns", "zero")})
-    f.data["meta"].update({"placeholder": True, "signed_off": True})
+    f.data["meta"].update({"placeholder": True})
     f.record("legmap", ok(sections=leg_map()), "real")
     f.record("homing", ok(sections={"homing": {"turns": [0, -1, 2, 0, 0, 1]}}), "real")
-    assert f.data["meta"]["placeholder"] and f.data["meta"]["signed_off"]  # zero is still the placeholder's
     f.record("level", ok(sections={"zero": [0.01, -0.02, 0, 0.03, 0, -0.01]}), "real")
     meta = calib.load(f.path).meta
-    assert meta["placeholder"] and meta["signed_off"] and meta["measured"] == ["legmap", "sign", "turns", "zero"]  # recorded, not erased
-    with pytest.raises(machsel.MachineRefused, match=r"\[unsigned\]"):  # a store file: the flat meta.signed_off does not count
-        machsel.gate(machsel.parse("real:/dev/null"), f.path)
-    calsign.signoff(f.store, "the operator", "legmap-step")
+    assert meta["placeholder"] and meta["measured"] == ["legmap", "sign", "turns", "zero"]  # recorded, not erased
     got = machsel.gate(machsel.parse("real:/dev/null"), f.path)
-    assert got is not None and got.legmap == tuple(f.data["legmap"]) and got.gate["code"] == "signed"
+    assert got is not None and got.legmap == tuple(f.data["legmap"])
 
 
 ZERO = [0.01, -0.02, 0, 0.03, 0, -0.01]

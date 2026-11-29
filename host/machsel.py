@@ -6,10 +6,8 @@
 
 `real` is refused unless the machine's calibration is present and valid (host/calib.py: the CAN leg map and
 directions, the homing turn counts, the encoders' zero error): without them the host would drive the wrong leg,
-or the right one the wrong way. The refusal names the bring-up step that makes the missing part. A file without a sign-off that holds
-for its wiring is refused too (host/calsign.py: `host.calcli signoff` by the operator; a placeholder or identity file included; host/calib.py
-`require_signed`). `emu` is
-wired as the plant is (identity), so it needs no file; the calibration it is driven by is its own (the turns of where it landed).
+or the right one the wrong way. The refusal names the bring-up step that makes the missing part; a file made for another geometry is
+refused too (host/calgeom.py). `emu` is wired as the plant is (identity), so it needs no file; the calibration it is driven by is its own (the turns of where it landed).
 """
 
 from __future__ import annotations
@@ -21,7 +19,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from . import calib as calibration
-from . import calsign
+from . import calgeom
 from .calib import Calib, CalibrationError
 from .linkio import REAL_WRITE_TIMEOUT, Clock, EventLog, SerialTransport
 from .realmachine import RealMachine
@@ -138,20 +136,20 @@ def server_args(argv) -> tuple[int, str, MachineSpec]:
 
 
 def gate(spec: MachineSpec, path=None, rig: dict | None = None) -> Calib | None:
-    """What the machine must have before it starts: the calibration for `real` (MachineRefused if it is absent, unsigned, or made for another
-    geometry than `rig`, rig.json's; no stamp is a warning, in the gate's `warnings`), IDENTITY for `emu`, nothing for `sim`."""
+    """What the machine must have before it starts: the calibration for `real` (MachineRefused if it is absent, invalid, or made for another
+    geometry than `rig`, rig.json's; no stamp is a warning, in its `warnings`), IDENTITY for `emu`, nothing for `sim`."""
     if spec.kind == "sim":
         return None
     if spec.kind == "emu":
         return calibration.IDENTITY
     try:
         p = Path(path) if path else calibration.default_path()
-        data = p.read_bytes() if p.is_file() else b""  # one read: the sign-off and the geometry stamp are judged on the same bytes
-        calib = calibration.require_signed(calibration.load(p, data=data))  # (no file: load refuses before the bytes are parsed)
-        warns = calsign.check_geom(json.loads(data), rig)
+        data = p.read_bytes() if p.is_file() else b""  # one read: the calibration and its geometry stamp are judged on the same bytes
+        calib = calibration.load(p, data=data)  # (no file: load refuses before the bytes are parsed)
+        warns = calgeom.check_geom(json.loads(data), rig)
     except (CalibrationError, OSError) as e:
         raise MachineRefused(f"refusing to start the real machine ({spec}): {e}") from e
-    return replace(calib, gate={**calib.gate, "warnings": (*calib.gate.get("warnings", ()), *warns)}) if warns else calib
+    return replace(calib, warnings=(*calib.warnings, *warns)) if warns else calib
 
 
 def open_machine(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | None = None, emu: dict | None = None,

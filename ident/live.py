@@ -2,10 +2,8 @@
 open of the G474: a second opener, 13 §A3); it is recorded through the hub (`calrun.record {step: "can"}`, P3.5c) or by hand
 (`RECIPE_CAN`), and `--real` only analyses.
 
-The link needs a CONFIG (host/calib.py). `real:` goes through the host's own gate (host/machsel.py `gate`): the file must
-validate AND carry a sign-off that holds for its wiring (host/calsign.py; a placeholder or identity file is refused until the operator signs
-it off with `host.calcli signoff`), exactly as for the server and the console; there is no bring-up exception, so before the leg map exists the operator signs a placeholder off (docs/bringup.md §1.2)
-or this step is recorded by hand (`RECIPE_CAN`). `emu` is wired as the plant is: the file's calibration when it validates, else identity.
+The link needs a CONFIG (host/calib.py). `real:` goes through the host's own gate (host/machsel.py `gate`): the file must validate and match
+the rig's geometry, exactly as for the server and the console; before the leg map exists this step is recorded by hand (`RECIPE_CAN`). `emu` is wired as the plant is: the file's calibration when it validates, else identity.
 """
 
 from __future__ import annotations
@@ -23,7 +21,7 @@ def calibration_so_far(ctx: Ctx, spec=None):
         try:
             if (c := machsel.gate(spec, ctx.cal.path, rig=rig_of())) is None:
                 raise Refused(f"{spec}: the host's gate returned no calibration")
-            return c, "the signed-off calibration in the file"
+            return c, "the calibration in the file (the host's gate)"
         except machsel.MachineRefused as e:
             raise Refused(str(e)) from e
     try:

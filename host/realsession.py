@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from . import calsign, machsel, paths, powerrules, powerview, rezero
+from . import calgeom, machsel, paths, powerrules, powerview, rezero
 from .absent import AbsentMachine
 from .applied import Applied
 from .calib import IDENTITY
@@ -50,7 +50,7 @@ class Session:
         self.host = Host(rig_of(), rate)
         self.host.cal = calib.zero_error if np.abs(calib.zero_error).max() > 0 else self.host.cal  # the encoders' zero error, taken out of every read and send (ident/)
         self.runner = RealRunner(self.host, machine, clock, rate, log)
-        self.geom: dict | None = None  # the rig's geometry the calibration is stamped with (host/calsign.py geom_of): the real machine's only
+        self.geom: dict | None = None  # the rig's geometry the calibration is stamped with (host/calgeom.py geom_of): the real machine's only
         self.mode, self.applied = "hold", Applied()  # the calibration as the host applies it (host/applied.py; open loads it)
         self._twin = None  # (Plant, Safety), built at the first Balance
         self.keeper: Keeper | None = None  # the whole-turn continuity (host/lastpose.py): on for the real machine, opt-in for emu
@@ -69,7 +69,7 @@ class Session:
         assert calib is not None, "the simulated machine has no real link"
         clock = Clock(scale)
         log = EventLog(log_path, clock, raw=log_path is not None)
-        geom = calsign.geom_of(rig) if rig is not None else None
+        geom = calgeom.geom_of(rig) if rig is not None else None
         real = spec.kind == "real"  # (an emulator holds the identity wiring, not this file: its journal is not the emulator's to settle)
         r = w = None  # the camera pipe's ends (emu): the read end is the host's, the write end the emulator's
         try:
@@ -107,7 +107,7 @@ class Session:
         s.applied = Applied.load(calib_path or paths.calibration_path(), s.log)  # (logged: what the host applies)
         if (real if continuity is None else continuity):  # (the real machine by default; emu opts in)
             s.keeper = Keeper(machine, str(paths.state_dir() / "last_pose.json"), log)
-        log.add("calibration", rev=calib.rev, code=calib.gate.get("code"), warnings=list(calib.gate.get("warnings", ())))
+        log.add("calibration", rev=calib.rev, warnings=list(calib.warnings))
         s.runner.start()
         try:
             s._attach(camera, r)

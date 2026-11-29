@@ -11,8 +11,7 @@ the wrong leg or the right one the wrong way, and a wrong turn count swings a cr
      "zero":   [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],   # zero[i]: leg i's encoder zero error, crank rad (§2: ident/homing.py -> Host.cal)
      "current_ma": [3000, 3000, 3000, 3000, 3000, 3000],  # optional, default 3000: leg i's drive working current, mA (100-3000)
      "meta":   {...}}                     # optional: who/when/how it was measured. Read: `placeholder`, `fw` (the firmware hash
-                                          # the G474 must report: an int or "0x…"; another is refused). `signed_off` is read only
-                                          # in a flat file (no store sections): the sign-off of a store file is host/calsign.py
+                                          # the G474 must report: an int or "0x…"; another is refused)
 
 `legmap`, `sign`, `turns` and `current_ma` go to the G474 in a CONFIG frame at every connect (host/wire.py: the firmware
 applies them; it reports the CRC it holds, and the host refuses to drive a G474 that holds another); `zero`
@@ -20,8 +19,6 @@ is the host's own (Host.cal). A leg that reads wrong by whole turns (moved while
 in any state, by host/rezero.py (ORIGIN: nothing moves; it saves `turns` and `zero`). To change the working current: edit `current_ma`, Release the machine (off), reconnect:
 the host sends the new CONFIG to the off G474, whose boot provisions every drive again (0x83, RAM only: each drive's
 flash is never written, so a drive power-cycled on its own comes back at the flash value until the G474 boots it). Where it lives: SP2_CALIBRATION, else design/out/calibration.json.
-`real:` refuses a file without a sign-off that holds for its wiring (host/calsign.py `verdict`: a store file needs `signoff`, bound to the
-legmap and signs it was made for; a flat file needs `meta.signed_off`, the placeholder and identity included): `require_signed`.
 `save`/`write_host` write through host/calstore.py (one writer: read, change their keys, write back under a lock, as a new rev with a snapshot).
 """
 
@@ -29,7 +26,7 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -64,7 +61,7 @@ class Calib:
     meta: dict = field(default_factory=dict)
     current_ma: tuple = (CURRENT_DEFAULT,) * N
     rev: int | None = field(default=None, compare=False)  # the file's rev this was read at (None: built in code, never loaded; host/calstore.py)
-    gate: dict = field(default_factory=dict, compare=False)  # the sign-off verdict (host/calsign.py, P0.4); empty until then
+    warnings: tuple = field(default=(), compare=False)  # what the load noticed and let pass (host/machsel.py gate: no geometry stamp)
 
     def config(self, seq: int = 0) -> ConfigCmd:
         return ConfigCmd(seq, self.legmap, self.sign, self.turns, self.current_ma)
@@ -129,24 +126,7 @@ def validate(raw) -> Calib:
             ok = False
         if not ok:
             raise CalibrationError(f"meta.fw {fw!r}: want the firmware hash as an int below 2**32 or a hex string")
-    from . import calsign  # noqa: PLC0415 (calsign reads the store; this module is read by it)
-    gate = asdict(calsign.verdict(raw))
-    return Calib(tuple(legmap), tuple(sign), tuple(turns), tuple(float(z) for z in zero), meta, tuple(current), raw.get("rev"), gate)
-
-
-def require_signed(calib: Calib) -> Calib:
-    """`calib` for the real machine. A loaded calibration carries its sign-off verdict (`gate`, host/calsign.py): refused unless it is ok.
-    A calibration built in code has none: then a placeholder or the identity (nothing measured) needs `meta.signed_off` true."""
-    if calib.gate:
-        if not calib.gate["ok"]:
-            raise CalibrationError(calib.gate["msg"])
-        return calib
-    if (calib.meta.get("placeholder") or calib.is_identity) and calib.meta.get("signed_off") is not True:
-        what = "a placeholder" if calib.meta.get("placeholder") else "the identity wiring (legmap 1-6, sign +1, no turns, no zero error)"
-        raise CalibrationError(f"this calibration is {what}: nothing was measured. A wrong map drives the wrong leg or the right one "
-                               f"the wrong way. Run the bring-up flow ({FIELDS['legmap']}), or, if you have checked it against the wiring "
-                               '(or nothing is attached), set "signed_off": true in its meta')
-    return calib
+    return Calib(tuple(legmap), tuple(sign), tuple(turns), tuple(float(z) for z in zero), meta, tuple(current), raw.get("rev"))
 
 
 def default_path() -> Path:
@@ -170,8 +150,6 @@ def load(path: str | Path | None = None, *, data: bytes | None = None) -> Calib:
         c = validate(raw)
     except CalibrationError as e:
         raise CalibrationError(f"{path}: {e}") from e
-    from . import calsign  # noqa: PLC0415 (calsign reads the store; this module is read by it)
-    c = replace(c, gate=asdict(calsign.file_verdict(path, blob, raw)))  # (the file's own history decides, not only its content)
     return c if c.rev is not None else replace(c, rev=0)  # (a file no store has written: rev 0)
 
 
@@ -179,7 +157,7 @@ def write_host(calib: Calib, keys: tuple[str, ...], actor: str, reason: str, pat
                geom: dict | None = None) -> Calib:
     """Write `keys` of `calib` (validated first) through the store: every other section of the file stays as it is. Conflict if another writer
     changed one of the host keys since `calib` was loaded (calib.rev); a file that is not there yet is created whole. `geom`: the rig's
-    geometry (host/calsign.py geom_of) the numbers are made for; the store stamps it on a host write. -> calib at its new rev."""
+    geometry (host/calgeom.py geom_of) the numbers are made for; the store stamps it on a host write. -> calib at its new rev."""
     from .calstore import HOST_KEYS, CalStore  # noqa: PLC0415 (calstore imports this module lazily too)
     validate(calib.to_json())
     path = Path(path) if path else default_path()

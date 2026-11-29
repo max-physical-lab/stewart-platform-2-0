@@ -11,9 +11,8 @@ from pathlib import Path
 
 import numpy as np
 
-from host import calhist, calsign, rezero, wire
+from host import calhist, rezero, wire
 from host import calib as _calib
-from host.calib import CalibrationError
 from host.calstore import CalStore, Conflict
 from host.refused import Refused
 from host.rigdata import TRIM_PEAK
@@ -161,7 +160,6 @@ ZERO_SOURCES = ("manual", "skip", "landing")  # calrun.zero.apply's sources: man
 
 
 # ---- P3.5a: the calibration verbs (12 §3.5): reads free, writes lease + drives. Dispatch from realcmd.run (kind "cal" or "calrun") ----
-SIGN_STATEMENT = "wiring checked"  # the statement a sign-off is made with (the GUI's line; 06 P3.5)
 
 
 def _store() -> CalStore:
@@ -180,12 +178,10 @@ def _json(x: object) -> object:
 
 
 def status() -> dict:
-    """cal.status: the file's rev, its sign-off verdict (calsign.verdict: the code and its words), the host keys a trim or re-zero moves, and
-    what is pending. A read of the last whole write."""
+    """cal.status: the file's rev, the host keys a trim or re-zero moves, and what is pending. A read of the last whole write."""
     store = _store()
     doc = store.read()
-    v = calsign.verdict(doc)
-    return {"path": str(_calib.default_path()), "rev": doc.get("rev"), "sign": {"ok": v.ok, "code": v.code, "msg": v.msg, "warnings": list(v.warnings)},
+    return {"path": str(_calib.default_path()), "rev": doc.get("rev"),
             "legmap": doc.get("legmap"), "sign_keys": doc.get("sign"), "zero": doc.get("zero"), "turns": doc.get("turns"),
             "current_ma": doc.get("current_ma"), "trim_pending": doc.get("trim_pending"), "pending": doc.get("pending"),
             "history": len(store.history())}
@@ -201,18 +197,6 @@ def history(limit: int = 50) -> list[dict]:
 def diff(a: int, b: int) -> dict:
     """cal.diff: each key that differs between revs a and b, as [a's value, b's value]."""
     return {k: list(v) for k, v in _store().diff(a, b).items()}
-
-
-def signoff(page, msg: dict) -> object:
-    """calrun.signoff (the playground only: gui_only): calsign.signoff with the statement "wiring checked", by the page. Refused unless the
-    rev is the one the operator was shown (expect_rev) and the basis is one calsign knows."""
-    if msg.get("statement") != SIGN_STATEMENT:
-        raise ValueError(f"signoff: statement must be {SIGN_STATEMENT!r}")
-    try:
-        rec = calsign.signoff(_store(), f"page#{page}", str(msg.get("basis", "")), SIGN_STATEMENT, expect_rev=int(msg["expect_rev"]))
-    except (CalibrationError, Conflict) as e:
-        raise ValueError(str(e)) from e
-    return _json(rec)
 
 
 def restore(live, msg: dict) -> dict:
@@ -271,8 +255,6 @@ def run(live, page, msg: dict) -> None:
     elif action == "step.run":
         from host import caljobs  # noqa: PLC0415 (a bring-up step's analysis, as a job: caljobs.step_run)
         data = caljobs.step_run(str(msg["step"]), str(msg["name"]))
-    elif action == "signoff":
-        data = signoff(page, msg)
     elif action == "restore":
         data = restore(live, msg)
     elif action in ("zero.apply", "trim", "current"):

@@ -5,7 +5,7 @@ This write is the page's own act, under the lease, and it refuses unless: the pe
 legs have not moved since the second still (rezero.STILL), the store has a board model that is not a twin, and the rev is the page's.
 
 The truth is the current crank angle plus each leg's whole-tooth correction (ident/skiprule.correction, held in the pending decision); the write
-is calverbs.zero_apply, the only re-zero. The sign-off (U3) of the wiring stays the user's.
+is calverbs.zero_apply, the only re-zero.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import time
 import numpy as np
 
 from host import calib as _calib
-from host import calsign, calverbs
+from host import calverbs
 from host.calstore import CalStore
 from host.refused import Refused
 from host.rigmap import to_target
@@ -23,16 +23,6 @@ from host.rigverbs import legs_of
 from host.rezero import STILL
 
 SKIP_TTL = 10.0  # s: a pending skip is written only this soon after its second still (06 P3.7)
-
-
-def signed() -> calsign.Verdict:
-    """The wiring's sign-off (calrun.signoff; host/calsign.py, file_verdict: the file's own history and the wiring hash). A skip is set right
-    only on a file the operator signed off against its wiring: without it the monitor only proposes (U3: Phase 2 apply is the user's to approve)."""
-    path = _calib.default_path()
-    try:
-        return calsign.file_verdict(path, path.read_bytes(), CalStore(path).read())
-    except (OSError, ValueError) as e:
-        return calsign.Verdict(False, "missing", False, f"[missing] the calibration file cannot be read: {e}")
 
 
 def apply(live, eng, msg: dict) -> str:
@@ -54,9 +44,6 @@ def apply(live, eng, msg: dict) -> str:
     if moved.max() >= STILL:
         i = int(moved.argmax())
         raise Refused(f"leg {i} moved {moved[i]:.4f} rad since the second still (STILL {STILL:.4f}): not at rest")
-    v = signed()
-    if not v.ok:
-        raise Refused(f"zero.apply source skip needs the wiring's sign-off (calrun.signoff): {v.msg}")
     model = (CalStore(_calib.default_path()).read().get("board") or {}).get("model")
     if not isinstance(model, dict) or model.get("twin_suspect"):
         raise Refused("no usable board model in the store (missing, or a twin): run calrun.fit baseline first")

@@ -13,7 +13,7 @@
 | 單軸 Z 小面板 | `/zmove.html`（`host.server` 提供） | 為 emu／real 設計，sim 也能載 |
 | 回放錄製檔 | `/replay.html` | `/runs/*.json` |
 | 無頭 bring-up | `host.realsession --machine …`、`host.client` | `host.client` 與頁面共用租約 |
-| 校準檔：狀態、歷史、還原、簽核 | `uv run python -m host.calcli status\|history\|diff\|restore\|signoff\|adopt` | 只碰檔案、不碰序列埠；`signoff` 只在互動終端機、手打 rev（`signoff_needs_tty`），agent 不執行（[bringup §1.2](bringup.md)） |
+| 校準檔：狀態、歷史、還原、重蓋幾何戳記 | `uv run python -m host.calcli status\|history\|diff\|restore\|restamp\|adopt` | 只碰檔案、不碰序列埠；沒有簽核 |
 | 雲端用量 | `tools/clouddash/server.py` | 與機器無關 |
 
 ## 埠

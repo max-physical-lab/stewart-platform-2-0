@@ -13,7 +13,7 @@ import contextlib
 from dataclasses import dataclass, field
 from typing import Any
 
-from . import calsign, paths
+from . import paths
 from .calstore import CalStore
 from .ladder import FIRST_SCALE, Ladder, signature, stage_of
 from .modereg import MODES
@@ -21,7 +21,6 @@ from .modereg import MODES
 # 08 §4.3: code -> what it means (the `why` a missing entry carries unless it says more). No `ext` (00-R27).
 CODES = {
     "rig": "the legs' rig is not the platform's (or its crank lengths do not match the CAD or the calibration's stamp)",
-    "signoff": "the calibration is not signed off",
     "power": "the machine is not on",
     "pose": "the pose is unknown",
     "lease": "this page does not hold the lease",
@@ -50,7 +49,6 @@ class Snapshot:
     power: str = "off"
     lost: str | None = None  # the pose's reason it is unknown (host.lost), or None
     busy: bool = False  # a script is running
-    signed: bool = False  # calsign.verdict is ok
     steps: dict[str, str] = field(default_factory=dict)  # step -> todo | done | failed | stale
     camera: str = "none"  # none | live | stale | dead | slow
     ball: str = "golf"
@@ -80,8 +78,6 @@ def missing(snap: Snapshot, mode: str) -> list[dict]:
     if mode in RUNS:
         return []
     out: list[dict] = []
-    if not snap.signed:
-        out.append(_missing("signoff"))
     if snap.power != "on":
         out.append(_missing("power", f"the machine is {snap.power}: Enable it first"))
     if snap.lost:
@@ -149,7 +145,7 @@ def snapshot(live) -> Snapshot:
         cap, why = _cap(twin)
         sensor = s.runner.sensor
         snap = Snapshot(kind=kind, rig=rig, power=s.status().state, lost=s.host.lost, busy=_busy(s),
-                        signed=calsign.verdict(doc).ok, steps=steps,
+                        steps=steps,
                         camera="none" if sensor is None else ("dead" if sensor.fault else sensor.state),
                         ball=s.ball, stage_max=snap.stage_max, planner=twin is not None,
                         tilt_cap=cap, tilt_why=why,

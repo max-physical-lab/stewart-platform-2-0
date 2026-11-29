@@ -50,5 +50,5 @@ def test_every_stage_a_mode_names_is_a_ladder_stage_and_matches_stage_of():
 def test_the_readiness_codes_have_no_ext():
     from host.modegate import CODES
 
-    assert {"rig", "signoff", "power", "pose", "lease", "busy", "step", "camera", "ball", "tilt_cap", "ladder", "planner",
-            "stage_max", "lag"} <= set(CODES) and "ext" not in CODES
+    assert {"rig", "power", "pose", "lease", "busy", "step", "camera", "ball", "tilt_cap", "ladder", "planner",
+            "stage_max", "lag"} <= set(CODES) and "ext" not in CODES and "signoff" not in CODES

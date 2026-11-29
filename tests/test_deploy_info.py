@@ -67,10 +67,10 @@ def test_real_calibration_fact(monkeypatch, tmp_path):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     monkeypatch.delenv("SP2_CALIBRATION", raising=False)
     assert deployinfo.calibration(machsel.parse("emu")) is None
-    assert deployinfo.calibration(machsel.parse("real:/dev/x")) == {"path": str(tmp_path / "calibration.json"), "sha256": None, "signed_off": False}
-    (tmp_path / "calibration.json").write_text('{"meta": {"signed_off": true, "rev": 7}}')
+    assert deployinfo.calibration(machsel.parse("real:/dev/x")) == {"path": str(tmp_path / "calibration.json"), "sha256": None, "rev": None}
+    (tmp_path / "calibration.json").write_text('{"rev": 7}')
     c = deployinfo.calibration(machsel.parse("real:/dev/x"))
-    assert c is not None and c["signed_off"] and c["rev"] == 7 and len(c["sha256"]) == 64
+    assert c is not None and c["rev"] == 7 and len(c["sha256"]) == 64
 
 
 @pytest.mark.slow

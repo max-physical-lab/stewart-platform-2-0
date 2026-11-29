@@ -79,7 +79,7 @@ def test_id4_at_twenty_teeth_is_inside_the_tolerance():
 
 def test_under_the_derived_tolerance_four_logged_pairs_would_be_proposed_and_the_six_leg_one_is_global():
     """The 0.4-tooth cap accepts most residuals as some whole number of teeth (80% of the line): the logged pairs that now agree as whole teeth.
-    They are proposals only: no zero is written without the wiring's sign-off (06 P3.7)."""
+    Nothing is written by the monitor itself: the page's write (skipapply) consumes a pending skip (06 P3.7)."""
     pairs = [(r["judged"], r["second"]) for r in ROWS if r.get("judged") and r.get("second")]
     actions = [(a["state"], a["bad"], R.decide(_j(a), _j(b)).action) for a, b in pairs]
     applies = [(s, bad) for s, bad, act in actions if act == "apply"]

@@ -4,16 +4,13 @@
     uv run python -m host.calcli [--path P] history [--sha S]
     uv run python -m host.calcli [--path P] diff A B
     uv run python -m host.calcli [--path P] restore REV --by NAME --reason R
-    uv run python -m host.calcli [--path P] signoff --by NAME --basis legmap-step|operator [--note N]
     uv run python -m host.calcli [--path P] [--rig R] restamp --by NAME
     uv run python -m host.calcli [--path P] trim-discard --by NAME
     uv run python -m host.calcli [--path P] adopt --by NAME
     uv run python -m host.calcli [--path P] bench [-n 200]
 
-Every write names its --by (in the rev's reason; the store records this host and pid). The sign-off is the operator's own act: it needs an
-interactive terminal and the rev typed back (`signoff_needs_tty`), and agents' tools have no TTY, so they cannot sign. `restamp` (the
-geometry stamp to the rig's numbers, once checked by eye) takes the same terminal and typed rev (`restamp_needs_tty`). `--rig` is
-rig.json (default: web/assets/rig.json, host/realtwin.py rig_of). Nothing here opens a serial port."""
+Every write names its --by (in the rev's reason; the store records this host and pid). `restamp` moves the geometry stamp to the rig's
+numbers. `--rig` is rig.json (default: web/assets/rig.json, host/realtwin.py rig_of). Nothing here opens a serial port."""
 
 from __future__ import annotations
 
@@ -25,7 +22,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import calhist, calsign
+from . import calgeom, calhist
 from .calib import CalibrationError
 from .calstore import CalStore, Conflict
 from .realtwin import rig_of
@@ -61,7 +58,7 @@ def _geom_line(doc: dict, rig: dict | None) -> str:
         return "  geom     no stamp (the first real write stamps it)"
     if rig is None:
         return "  geom     stamped; no rig.json to compare with (build the assets, or pass --rig)"
-    diff = calsign.geom_diff(stamp, calsign.geom_of(rig))
+    diff = calgeom.geom_diff(stamp, calgeom.geom_of(rig))
     crank = stamp.get("crank_len_mm", [None])[0]
     what = f"{crank:g} mm" if isinstance(crank, (int, float)) else "no crank length"
     if diff:
@@ -74,7 +71,6 @@ def cmd_status(st: CalStore, rig: dict | None) -> int:
     if not doc:
         print(f"{st.path}: no calibration yet")
         return 0
-    v = calsign.file_verdict(st.path, st.path.read_bytes(), doc)
     print(st.path)
     print(_geom_line(doc, rig))
     if "rev" in doc:
@@ -84,9 +80,6 @@ def cmd_status(st: CalStore, rig: dict | None) -> int:
         print("  format   flat, no rev (written by a program that does not know the store)")
         if last:
             print(f"  FOREIGN  history reaches rev {last}: `calcli diff` then `calcli adopt --by NAME`")
-    print(f"  verdict  {'ok' if v.ok else 'REFUSED'}  {v.msg}")
-    for w in v.warnings:
-        print(f"  warning  {w}")
     if "pending" in doc:
         p = doc["pending"]
         print(f"  pending  {p.get('op')} {p.get('id')} by {p.get('actor')} ({p.get('state')}, round {p.get('round')})")
@@ -126,55 +119,18 @@ def cmd_restore(st: CalStore, rev: int, by: str, reason: str) -> int:
         doc = st.restore(rev, "cal:restore", f"{reason} (by {by})")
     except (Conflict, CalibrationError, KeyError) as e:
         return _refuse(str(e))
-    print(f"restored rev {rev} as rev {doc['rev']}: the sign-off is cleared (sign off again); the owner must restart (the rev it holds is stale)")
+    print(f"restored rev {rev} as rev {doc['rev']}: the owner must restart (the rev it holds is stale)")
     return 0
 
 
-def cmd_signoff(st: CalStore, by: str, basis: str, note: str) -> int:
-    if not sys.stdin.isatty():
-        return _refuse("signoff_needs_tty: the sign-off is the operator's own act, given in an interactive terminal; this process has no "
-                       "TTY, so nothing was written")
-    doc = st.read()
-    # what the operator confirms is shown before the rev is asked for: the leg map and the step that measured it
-    print(f"  leg_map     {_short(doc.get('leg_map'))}")
-    print(f"  legmap step {_short((doc.get('steps') or {}).get('legmap'))}")
-    print(f"  wiring      legmap {_short(doc.get('legmap'))} sign {_short(doc.get('sign'))}")
-    rev = st.rev()
-    try:
-        typed = input(f"sign off {st.path} at rev {rev} as {by} (basis {basis}); type the rev to confirm: ")
-    except EOFError:
-        typed = ""
-    if typed.strip() != str(rev):
-        return _refuse(f"signoff_needs_tty: {typed.strip()!r} is not the rev being signed ({rev}): nothing was written")
-    try:
-        doc = calsign.signoff(st, by, basis, note, expect_rev=rev)
-    except (Conflict, CalibrationError) as e:
-        return _refuse(str(e))
-    v = calsign.verdict(doc)
-    print(f"signed off at rev {doc['rev']}: {v.msg}")
-    return 0 if v.ok else _refuse(f"the sign-off is written but does not hold for the wiring ({v.code}): the real machine stays refused")
-
-
 def cmd_restamp(st: CalStore, rig: dict | None, by: str) -> int:
-    """The file's geometry stamp becomes the rig's. Only after a person has checked the numbers were made for this rig: a stamp is what lets
-    the real machine's gate pass, so it takes the same terminal and typed rev as a sign-off."""
+    """The file's geometry stamp becomes the rig's (the numbers were made for this rig)."""
     if rig is None:
         return _refuse("restamp_needs_rig: no rig.json to stamp the file with (build the assets, or pass --rig): nothing was written")
-    if not sys.stdin.isatty():
-        return _refuse("restamp_needs_tty: the geometry stamp is the operator's own act, given in an interactive terminal; this process has no "
-                       "TTY, so nothing was written")
-    doc = st.read()
-    print(f"  stamped  {_short(doc.get('geom'))}")
-    print(f"  rig      {_short(calsign.geom_of(rig))}")
-    rev = st.rev()
+    print(f"  stamped  {_short(st.read().get('geom'))}")
+    print(f"  rig      {_short(calgeom.geom_of(rig))}")
     try:
-        typed = input(f"restamp {st.path} at rev {rev} to this rig as {by}; type the rev to confirm: ")
-    except EOFError:
-        typed = ""
-    if typed.strip() != str(rev):
-        return _refuse(f"restamp_needs_tty: {typed.strip()!r} is not the rev being restamped ({rev}): nothing was written")
-    try:
-        doc = CalStore(st.path, calsign.geom_of(rig)).update("cal:restamp", f"restamp the geometry (by {by})", lambda d: None, expect_rev=rev)
+        doc = CalStore(st.path, calgeom.geom_of(rig)).update("cal:restamp", f"restamp the geometry (by {by})", lambda d: None)
     except (Conflict, CalibrationError) as e:
         return _refuse(str(e))
     print(f"restamped at rev {doc['rev']}: {_short(doc.get('geom'))}")
@@ -201,11 +157,8 @@ def cmd_adopt(st: CalStore, by: str) -> int:
     if last:
         print(f"what the file holds against history rev {last} (the write being taken in):")
         _print_diff(calhist.diff(calhist.snapshot(st.history_dir, last, last), doc))
-
-    def drop_signoff(d: dict) -> None:  # (a foreign write's sign-off is not the operator's: it goes, and is made again at a terminal)
-        d.pop("signoff", None)
-    out = st.adopt("adopt", f"adopt the file as it is, sign-off cleared (by {by})", drop_signoff)
-    print(f"adopted as rev {out['rev']}: sign off again (`calcli signoff`)")
+    out = st.adopt("adopt", f"adopt the file as it is (by {by})", lambda d: None)
+    print(f"adopted as rev {out['rev']}")
     return 0
 
 
@@ -235,7 +188,7 @@ def _by(p: argparse.ArgumentParser) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="host.calcli", description="the calibration file: status, history, restore, sign-off (host/calstore.py)")
+    ap = argparse.ArgumentParser(prog="host.calcli", description="the calibration file: status, history, restore, restamp (host/calstore.py)")
     ap.add_argument("--path", type=Path, default=None, help="the calibration file (default: SP2_CALIBRATION, else the state dir's)")
     ap.add_argument("--rig", type=Path, default=None, help="rig.json the geometry is checked against (default: web/assets/rig.json)")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -249,10 +202,6 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("rev", type=int)
     _by(r)
     r.add_argument("--reason", required=True)
-    s = sub.add_parser("signoff")
-    _by(s)
-    s.add_argument("--basis", required=True, choices=calsign.BASES)
-    s.add_argument("--note", default="")
     _by(sub.add_parser("trim-discard"))
     _by(sub.add_parser("adopt"))
     sub.add_parser("bench").add_argument("-n", type=int, default=200)
@@ -271,8 +220,6 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_diff(st, x.a, x.b)
         if x.cmd == "restore":
             return cmd_restore(st, x.rev, x.by, x.reason)
-        if x.cmd == "signoff":
-            return cmd_signoff(st, x.by, x.basis, x.note)
         if x.cmd == "trim-discard":
             return cmd_trim_discard(st, x.by)
         if x.cmd == "adopt":

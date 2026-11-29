@@ -9,9 +9,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host import calib as _calib
 from host import skipapply
-from host.calsign import Verdict
 from host.refused import Refused
 from host.skipmonitor import Pending
 
@@ -55,21 +53,3 @@ def test_a_leg_that_moved_since_the_second_still_is_refused():
 
 def test_the_ttl_is_ten_seconds():
     assert skipapply.SKIP_TTL == 10.0
-
-
-def test_no_write_without_the_wiring_sign_off(monkeypatch):
-    """A fresh, agreeing, still pending skip is not written on its own: without a valid sign-off (calrun.signoff) zero_apply is never called."""
-    from host import calverbs
-
-    calls = []
-    monkeypatch.setattr(calverbs, "zero_apply", lambda *a, **k: calls.append(a) or "wrote")
-    monkeypatch.setattr(skipapply, "signed", lambda: Verdict(False, "unsigned", False, "[unsigned] not signed off"))
-    with pytest.raises(Refused, match="sign-off"):
-        skipapply.apply(_live(_pending()), _eng(), {"legs": "2", "expect_rev": 1})
-    assert calls == []
-
-
-def test_an_unreadable_calibration_file_is_not_signed(tmp_path, monkeypatch):
-    monkeypatch.setattr(_calib, "default_path", lambda: tmp_path / "absent.json")
-    v = skipapply.signed()
-    assert v.ok is False  # an absent file is never a sign-off

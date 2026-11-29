@@ -38,20 +38,19 @@ def describe(spec, rig: str | None = None) -> dict:
 
 
 def calibration(spec) -> dict | None:
-    """The real machine's calibration file as it is on disk (path, sha256, signed_off); None for sim and emu (emu is wired as the plant)."""
+    """The real machine's calibration file as it is on disk (path, sha256, rev); None for sim and emu (emu is wired as the plant)."""
     if spec.kind != "real":
         return None
     p = paths.calibration_path()
     try:
         raw = p.read_bytes()
     except OSError:
-        return {"path": str(p), "sha256": None, "signed_off": False}
+        return {"path": str(p), "sha256": None, "rev": None}
     try:
-        meta = json.loads(raw).get("meta") or {}
+        rev = json.loads(raw).get("rev")
     except (ValueError, AttributeError):
-        meta = {}
-    return {"path": str(p), "sha256": hashlib.sha256(raw).hexdigest(), "rev": meta.get("rev"), "legacy": meta.get("legacy"),
-            "signed_off": bool(meta.get("signed_off"))}
+        rev = None
+    return {"path": str(p), "sha256": hashlib.sha256(raw).hexdigest(), "rev": rev}
 
 
 def stale_assets(lines: list[str]) -> list[str]:

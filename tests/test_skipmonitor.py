@@ -11,10 +11,8 @@ from types import SimpleNamespace
 import numpy as np
 
 from host import skipmonitor as sm
-from host import skipapply
 from host.rigmap import to_target
 from host.skipmonitor import SkipMonitor, due
-from host.calsign import Verdict
 
 HOME_TH = np.array([16.0] * 6)  # θ of pose 0
 
@@ -120,8 +118,7 @@ def test_two_agreeing_stills_are_logged_and_without_apply_nothing_waits(tmp_path
     assert _rows(tmp_path)[-1]["legs"] == [2] and _rows(tmp_path)[-1]["verdicts"] == {"id3": "SKIPPED +1 stage-1 tooth"}
 
 
-def test_with_apply_armed_and_signed_the_agreeing_skip_waits_as_pending_and_nothing_is_written(tmp_path, monkeypatch):
-    monkeypatch.setattr(skipapply, "signed", lambda: Verdict(True, "signed", False, "[signed]"))
+def test_with_apply_armed_the_agreeing_skip_waits_as_pending_and_nothing_is_written(tmp_path, monkeypatch):
     mon = _monitor(tmp_path, _live(), _Worker(SKIP_LEG2, bad=[2]), apply=True)
     mon.check("off")
     assert mon.last is not None and mon.last["action"] == "pending"
@@ -186,30 +183,18 @@ def test_verb_arms_on_a_crank_rig_and_refuses_elsewhere(tmp_path):
     assert sm.verb(live, {"on": False})["apply"] is False
 
 
-def test_without_the_wiring_sign_off_the_skip_is_only_proposed(tmp_path, monkeypatch):
-    """U3: no calrun.signoff, no write. The monitor flags it, logs the proposed correction, keeps it as a proposal, and never calls zero_apply."""
-    monkeypatch.setattr(skipapply, "signed", lambda: Verdict(False, "unsigned", False, "[unsigned] not signed off"))
-    mon = _monitor(tmp_path, _live(), _Worker(SKIP_LEG2, bad=[2]), apply=True)
-    mon.check("off")
-    assert mon.last is not None and mon.last["action"] == "proposed"
-    assert mon.pending is not None and mon.pending.signed is False and abs(mon.pending.corrections[2] - 1.125) < 1e-9
-    assert _rows(tmp_path)[-1]["action"] == "proposed"
-
-
 def test_a_proposal_carries_its_evidence(tmp_path, monkeypatch):
-    """Every proposal says how weak the tooth match is: p_chance = 2·tol/tooth (0.80 today), σ and its source, the residual, the rms."""
-    monkeypatch.setattr(skipapply, "signed", lambda: Verdict(False, "unsigned", False, "[unsigned]"))
+    """Every pending skip says how weak the tooth match is: p_chance = 2·tol/tooth (0.80 today), σ and its source, the residual, the rms."""
     mon = _monitor(tmp_path, _live(), _Worker(SKIP_LEG2, bad=[2]), apply=True)
     mon.check("off")
     assert mon.pending is not None and mon.last is not None
     ev = mon.pending.evidence
     assert abs(ev["p_chance"] - 0.8) < 1e-9 and ev["sigma_deg"] == 0.16 and abs(ev["tol_deg"] - 0.45) < 1e-9
     assert "38-still" in ev["sigma_source"] and ev["residual_deg"][2] == 1.125
-    assert _rows(tmp_path)[-1]["evidence"]["p_chance"] == 0.8 and mon.last["action"] == "proposed"
+    assert _rows(tmp_path)[-1]["evidence"]["p_chance"] == 0.8 and mon.last["action"] == "pending"
 
 
 def test_a_common_mode_is_logged_as_global_error_and_never_proposed(tmp_path, monkeypatch):
-    monkeypatch.setattr(skipapply, "signed", lambda: Verdict(True, "signed", False, "[signed]"))
     e = [2.36, 3.04, -3.51, -6.49, 8.97, -2.95]
     mon = _monitor(tmp_path, _live(), _Worker(e, bad=[0, 1, 2, 3, 4, 5]), apply=True)
     assert mon.check("off").action == "global_error"

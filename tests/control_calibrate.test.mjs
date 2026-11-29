@@ -11,7 +11,7 @@ import test from 'node:test';
 const CATALOG = new URL('../docs/unify-plan/12-verb-catalog.md', import.meta.url);
 const DIR = new URL('../web/control/calibrate/', import.meta.url).pathname;
 // the verbs the workspace owes now: the host's table has them (verbtable.py); cal.next, calrun.step.run, calrun.record wait for P3.5c and P3.7
-const OWED = ['cal.status', 'cal.history', 'cal.diff', 'calrun.current', 'calrun.zero.apply', 'calrun.signoff', 'calrun.trim',
+const OWED = ['cal.status', 'cal.history', 'cal.diff', 'calrun.current', 'calrun.zero.apply', 'calrun.trim',
   'calrun.restore', 'calrun.fit', 'calrun.lens.record'];
 const TAG = /'(cal(?:run)?\.[\w.]+)',\s*(?:`([^`]*)`|'([^']*)')/g;
 

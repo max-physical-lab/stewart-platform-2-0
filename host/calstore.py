@@ -31,7 +31,6 @@ ACTOR_KEYS: dict[str, frozenset[str] | None] = {
     "host:current": frozenset({"current_ma"}),
     "bringup:": None,
     "calrun:validate": frozenset({"validate"}),  # the sim-vs-real gate (ident/validate.py; 13 A8): its own section, no host key
-    "cal:signoff": frozenset({"signoff"}),
     "cal:restamp": frozenset({"geom"}),
     "cal:trim-discard": frozenset({"trim_pending"}),
     "cal:restore": None,
@@ -42,7 +41,7 @@ ACTOR_KEYS: dict[str, frozenset[str] | None] = {
     "skipwatch:baseline": frozenset({"board", "steps"}),
     "import:skip-baseline": frozenset({"lens", "board", "steps"}),
 }
-_DENY = {"bringup:": frozenset({"signoff", "pending", "trim_pending"})}  # bring-up writes its own sections, host keys and meta only
+_DENY = {"bringup:": frozenset({"pending", "trim_pending"})}  # bring-up writes its own sections, host keys and meta only
 _PARTIAL_OK = ("bringup:", "cal:restore", "adopt", "boardcal:", "skipwatch:", "import:")  # (a bring-up file lacks some of legmap/sign/turns/zero until its steps ran; the vision fit runs in that order too: lens, board)
 
 
@@ -265,9 +264,8 @@ class CalStore:
         return self.update(actor, f"abort: {why}", fn)
 
     def restore(self, rev: int, actor: str, reason: str) -> dict:
-        """The file as it was at `rev` (without the store's own keys), written as a new rev. Refused while an operation is pending. A sign-off
-        never comes back with it: it was made for the wiring of that rev, which the operator may have since changed; sign off again."""
-        old = {k: v for k, v in self.snapshot(rev).items() if k not in ("rev", "write", "host_writes", "pending", "signoff")}  # (its geom too)
+        """The file as it was at `rev` (without the store's own keys), written as a new rev. Refused while an operation is pending."""
+        old = {k: v for k, v in self.snapshot(rev).items() if k not in ("rev", "write", "host_writes", "pending")}  # (its geom too)
 
         def fn(doc: dict) -> None:
             if "pending" in doc:

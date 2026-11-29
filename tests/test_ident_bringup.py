@@ -101,10 +101,7 @@ def test_the_leg_table_comes_back_from_a_wired_machine_and_waits_for_the_users_s
     np.savez_compressed(c.path("legmap.npz"), px=px, step_deg=STEP_DEG)
     o = analyse_legmap(c)
     assert o.ok and o.sections["leg_map"]["leg_of_address"] == perm.tolist() and o.sections["leg_map"]["sign_of_address"] == sign.tolist()
-    assert not o.sections["leg_map"]["confirmed"] and any(k.warn and "sign-off" in k.name for k in o.checks)
-    assert any("USER" in n for n in o.next)
-    c.opts["confirm"] = True
-    assert analyse_legmap(c).sections["leg_map"]["confirmed"]
+    assert "confirmed" not in o.sections["leg_map"] and not any(k.warn for k in o.checks)  # no human sign-off: the camera checks decide
     px[1] = px[0]  # two addresses that move the same leg
     np.savez_compressed(c.path("legmap.npz"), px=px, step_deg=STEP_DEG)
     assert not analyse_legmap(c).ok

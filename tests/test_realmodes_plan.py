@@ -10,7 +10,7 @@ SIG = "abc"
 
 
 def ready(**kw):
-    base = dict(kind="real", power="on", signed=True, tilt_cap=2.4, planner=True, stage_max="S2", sig=SIG, camera="live")
+    base = dict(kind="real", power="on", tilt_cap=2.4, planner=True, stage_max="S2", sig=SIG, camera="live")
     return modegate.Snapshot(**{**base, **kw})
 
 
@@ -26,11 +26,11 @@ def test_a_ready_s1_balance_runs_at_the_first_rung_and_its_plan_says_so(tmp_path
 
 
 def test_a_mode_refused_names_every_missing_item_and_changes_nothing(tmp_path):
-    snap = ready(power="off", signed=False, ladder=Ladder(tmp_path / "l.json", "real"))
+    snap = ready(power="off", ladder=Ladder(tmp_path / "l.json", "real"))
     with pytest.raises(ValueError) as e:
         realmodes.plan(snap, {"mode": "balance", "secs": 10.0})
     lines = str(e.value).splitlines()
-    assert lines[0].startswith("mode balance: not ready") and "  signoff:" in lines[1] and "  power:" in lines[2]
+    assert lines[0].startswith("mode balance: not ready") and "  power:" in lines[1]
 
 
 def test_secs_is_required_and_bounded(tmp_path):

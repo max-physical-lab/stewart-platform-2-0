@@ -1,6 +1,6 @@
 """The calibration verbs (12 §3.5; host/calverbs.py), pure: a calibration file in a temporary directory (SP2_CALIBRATION), no hub, no link.
 
-cal.* reads are free; calrun.signoff is the playground's only (gui_only); calrun.restore is off-only and at the rev the page saw. The status
+cal.* reads are free; calrun.restore is off-only and at the rev the page saw. The status
 document's keys are pinned here (its golden shape)."""
 
 from __future__ import annotations
@@ -57,16 +57,6 @@ def test_a_read_answers_the_page_with_its_id_and_ok(cal_file):
     assert out[0]["data"]["rev"] == 1
 
 
-def test_signoff_needs_its_statement_and_the_rev_the_operator_saw(cal_file):
-    out: list = []
-    with pytest.raises(ValueError, match="statement"):
-        calverbs.run(live_in("off", out), 7, {"type": "calrun", "action": "signoff", "statement": "ok", "basis": "operator", "expect_rev": 1})
-    with pytest.raises(ValueError, match="changed|rev"):
-        calverbs.run(live_in("off", out), 7, {"type": "calrun", "action": "signoff", "statement": "wiring checked", "basis": "operator", "expect_rev": 9})
-    calverbs.run(live_in("off", out), 7, {"type": "calrun", "action": "signoff", "statement": "wiring checked", "basis": "operator", "expect_rev": 1})
-    assert CalStore(cal_file).read()["signoff"]["by"] == "page#7"
-
-
 def test_restore_is_off_only_and_at_the_rev_the_page_saw(cal_file):
     CalStore(cal_file).update("host:save", "a second rev", lambda d: d.update(current_ma=[1100] * 6))
     out: list = []
@@ -78,8 +68,8 @@ def test_restore_is_off_only_and_at_the_rev_the_page_saw(cal_file):
     assert CalStore(cal_file).rev() == 3 and CalStore(cal_file).read()["current_ma"] == [1000] * 6
 
 
-def test_the_sign_off_is_the_playground_s_only_and_the_reads_are_free():
+def test_the_reads_are_free_and_there_is_no_sign_off():
     rows = {v.name: v for v in verbs.rows()}
-    assert rows["calrun.signoff"].gui_only == ("*",)
+    assert "calrun.signoff" not in rows
     assert rows["cal.status"].lease == "free"
     assert rows["calrun.restore"].drives is True

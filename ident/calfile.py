@@ -2,7 +2,7 @@
 
 The host's own keys, at the top level, exactly as host/calib.py validates them (never a parallel copy):
   version   1
-  legmap    legmap[leg] = the CAN address (1-6) of that leg        (step legmap; the user signs it off: `leg_map.confirmed`)
+  legmap    legmap[leg] = the CAN address (1-6) of that leg        (step legmap)
   sign      sign[leg] = +1/-1, which way +q turns the leg          (step legmap)
   turns     turns[leg] = whole crank turns the boot is off         (step homing)
   zero      zero[leg] = the encoders' zero error, crank rad        (steps level, level-final: Cal.zero, Host.cal); `zero_cov` its 6x6
@@ -111,8 +111,7 @@ def _derived(sections: dict) -> tuple[str, ...]:
 
 
 def _measured(d: dict, *keys: str) -> None:
-    """Note which of host/calib.py's four fields a step measured (meta.measured). Only a record: the operator's placeholder and `signed_off`
-    stay in the file until a sign-off bound to the wiring replaces them (host/calsign.py)."""
+    """Note which of host/calib.py's four fields a step measured (meta.measured). Only a record."""
     meta = d.setdefault("meta", {})
     have = meta.get("measured")
     meta["measured"] = sorted({*(have if isinstance(have, (list, tuple)) else ()), *keys})  # (felix's file has `measured: false`)

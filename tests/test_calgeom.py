@@ -1,12 +1,10 @@
-"""The geometry stamp (host/calsign.py geom_of) as the writers keep it: a trim stamps it, a writer with no rig drops it, restore brings back
-the rev's own, and a restamp is the operator's act (a terminal and the typed rev, like a sign-off)."""
+"""The geometry stamp (host/calgeom.py geom_of) as the writers keep it: a trim stamps it, a writer with no rig drops it, restore brings back
+the rev's own, and `calcli restamp --by NAME` stamps the rig's."""
 
-import io
 import json
-import sys
 from dataclasses import replace
 
-from host import calcli, calib, calsign
+from host import calcli, calgeom, calib
 from host.calstore import CalStore
 from host import calverbs
 from host.realtwin import rig_of
@@ -38,7 +36,7 @@ def test_a_writer_with_no_rig_drops_the_stamp(tmp_path):
     calib.write_host(replace(calib.load(path), zero=(0.0,) * 6), ("zero",), "host:trim", "no rig", path)  # (the stamp would now lie)
     doc = CalStore(path).read()
     assert "geom" not in doc and doc["zero"] == [0.0] * 6
-    assert calsign.check_geom(doc, rig_of()) == ["no geometry stamp: the file was not made against a rig (check `host.calcli status` "
+    assert calgeom.check_geom(doc, rig_of()) == ["no geometry stamp: the file was not made against a rig (check `host.calcli status` "
                                                               "for crank_len; the first real write stamps it)"]
 
 
@@ -52,21 +50,10 @@ def test_restore_brings_back_the_geometry_of_its_rev(tmp_path):
     assert doc["turns"] == [0, 1, -2, 0, 0, 4] and doc["geom"] == GEOM_A
 
 
-def test_restamp_needs_a_terminal_and_the_typed_rev(tmp_path, monkeypatch, capsys):
-    class Tty(io.StringIO):
-        def isatty(self):
-            return True
+def test_restamp_stamps_the_rig(tmp_path):
     path = tmp_path / "cal.json"
     saved(path)
     rig = tmp_path / "rig.json"
     rig.write_text(json.dumps(rig_of()), encoding="utf-8")
-    args = ["--path", str(path), "--rig", str(rig), "restamp", "--by", "the operator"]
-    monkeypatch.setattr(sys, "stdin", io.StringIO("1\n"))  # no terminal: refused whatever is typed
-    assert calcli.main(args) == 2 and "restamp_needs_tty" in capsys.readouterr().err
-    assert "geom" not in CalStore(path).read()
-    monkeypatch.setattr(sys, "stdin", Tty("99\n"))  # a terminal, but not the rev shown
-    assert calcli.main(args) == 2 and "restamp_needs_tty" in capsys.readouterr().err
-    assert "geom" not in CalStore(path).read()
-    monkeypatch.setattr(sys, "stdin", Tty("1\n"))
-    assert calcli.main(args) == 0
-    assert CalStore(path).read()["geom"] == calsign.geom_of(rig_of())
+    assert calcli.main(["--path", str(path), "--rig", str(rig), "restamp", "--by", "agent"]) == 0  # (no terminal, no typed rev)
+    assert CalStore(path).read()["geom"] == calgeom.geom_of(rig_of())

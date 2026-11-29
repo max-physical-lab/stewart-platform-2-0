@@ -43,7 +43,7 @@ def test_p1_rules():
     assert sim["kind"] == "sim" and ok(sim) == set(MODES)
     real = modegate.report(_live("real"))
     assert ok(real) == {"idle", "move", "script"}
-    assert [x["code"] for x in real["modes"]["balance"]["missing"]] == ["signoff", "power", "tilt_cap", "planner", "stage_max"]
+    assert [x["code"] for x in real["modes"]["balance"]["missing"]] == ["power", "tilt_cap", "planner", "stage_max"]
     assert ok(modegate.report(_live("emu", "crank-level"))) == {"idle"}
     assert modegate.report(_live("emu", "crank-level"))["modes"]["move"]["missing"][0]["code"] == "rig"
     assert set(real["modes"]["catch"]) == {"ok", "stage", "tier", "scale", "tiltCapDeg", "missing"}
@@ -56,7 +56,7 @@ from host.ladder import Evidence, Ladder  # noqa: E402
 
 def _ready(**kw):
     """A real machine that passes every rule for S1 (balance, no camera) with stage_max S1, unless `kw` says otherwise."""
-    base = dict(kind="real", power="on", signed=True, tilt_cap=2.4, planner=True, stage_max="S1", sig="abc")
+    base = dict(kind="real", power="on", tilt_cap=2.4, planner=True, stage_max="S1", sig="abc")
     return modegate.Snapshot(**{**base, **kw})
 
 
@@ -91,9 +91,9 @@ def test_stage_max_stops_a_stage_past_the_deploy(tmp_path):
     assert [x for x in modegate.missing(snap, "return") if x["code"] == "stage_max"][0]["why"].startswith("S4 is past")
 
 
-def test_a_lost_pose_power_off_busy_and_no_signoff_refuse_each_by_its_code():
-    snap = _ready(power="off", lost="no encoder pose", busy=True, signed=False)
-    assert _codes(snap, "balance") == ["signoff", "power", "pose", "busy"]
+def test_a_lost_pose_power_off_and_busy_refuse_each_by_its_code():
+    snap = _ready(power="off", lost="no encoder pose", busy=True)
+    assert _codes(snap, "balance") == ["power", "pose", "busy"]
 
 
 def test_a_stalled_camera_refuses_the_camera_modes_and_a_dead_one_says_so():
@@ -113,5 +113,5 @@ def test_the_view_gives_stage_tier_and_scale_only_when_ok(tmp_path):
 def test_the_snapshot_of_a_session_that_is_not_up_refuses_everything():
     live = SimpleNamespace(spec=SimpleNamespace(kind="real"), rig_kind="platform", session=None, stage_max=None)
     snap = modegate.snapshot(live)
-    assert snap.kind == "real" and snap.power == "off" and not snap.signed
+    assert snap.kind == "real" and snap.power == "off"
     assert all(x["code"] for m in modegate.report(live)["modes"].values() for x in m["missing"])

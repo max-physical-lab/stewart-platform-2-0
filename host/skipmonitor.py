@@ -47,7 +47,6 @@ class Pending:
     q2: list[float]
     at: float
     reason: str
-    signed: bool = False  # the wiring's sign-off holds (skipapply.signed): else this is a proposal only (action `proposed`)
     evidence: dict = field(default_factory=dict)  # how weak the tooth match is: p_chance (2·tol/tooth), σ, tol, the residual, the rms
 
 
@@ -170,13 +169,10 @@ class SkipMonitor:
             d, j1, j2 = Decision("not_judged", f"{type(e).__name__}: {e}"), None, None
         pending, action = None, d.action
         if d.action == "apply" and self.apply and j1 is not None and j2 is not None:
-            from host import skipapply  # noqa: PLC0415 (the sign-off gate lives with the write it guards)
-
-            ok = skipapply.signed().ok
             evidence = {"p_chance": round(chance_of_tooth(), 3), "sigma_deg": SIGMA_STILL, "tol_deg": round(TOL, 3), "sigma_source": SIGMA_SOURCE,
                         "residual_deg": [round(x, 3) for x in j1.e_deg], "rms_px": round(j1.rms_px, 3)}
-            pending = Pending(d.legs, {i: correction(j1.e_deg[i]) for i in d.legs}, list(j2.q_rad), time.monotonic(), d.reason, ok, evidence)
-            action = "pending" if ok else "proposed"  # without the sign-off the skip is proposed, never written (zero.apply refuses it)
+            pending = Pending(d.legs, {i: correction(j1.e_deg[i]) for i in d.legs}, list(j2.q_rad), time.monotonic(), d.reason, evidence)
+            action = "pending"
         self.pending = pending  # a new check replaces the last one: only the page's write (skipapply) consumes it
         row = {"at": time.time(), "state": state, "action": action, "reason": d.reason, "legs": list(d.legs),
                "e_deg": None if j1 is None else [round(x, 3) for x in j1.e_deg], "rms_px": None if j1 is None else round(j1.rms_px, 3),

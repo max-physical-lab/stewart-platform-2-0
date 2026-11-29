@@ -108,18 +108,18 @@ def machine_hello(ratio, home, safety, balance: dict, scripts=None) -> dict:
 
 
 def calibration_info(kind: str, path=None) -> dict | None:
-    """hello.machineInfo.calibration before P0's stamps (04 §3): the file, its sha256 and `signed_off`; `rev`, `legacy` null."""
+    """hello.machineInfo.calibration before P0's stamps (04 §3): the file, its sha256 and its rev."""
     if kind == "sim":
         return None
     p = Path(path) if path is not None else calib.default_path()
-    out = {"path": str(p), "sha256": None, "signed_off": None, "legacy": None, "rev": None}
+    out = {"path": str(p), "sha256": None, "rev": None}
     if kind == "real" and p.is_file():
         data = p.read_bytes()
         try:
-            meta = json.loads(data).get("meta") or {}
-        except ValueError:
-            meta = {}
-        out.update(sha256=hashlib.sha256(data).hexdigest(), signed_off=meta.get("signed_off") is True)
+            rev = json.loads(data).get("rev")
+        except (ValueError, AttributeError):
+            rev = None
+        out.update(sha256=hashlib.sha256(data).hexdigest(), rev=rev)
     return out
 
 

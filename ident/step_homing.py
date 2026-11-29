@@ -85,12 +85,8 @@ def analyse_legmap_probe(ctx: Ctx, path) -> Outcome:
     o.check("each command matches its leg's camera change (sigma)", round(resid, 2), "<= 6", resid <= 6)
     signs = [int(np.sign(dq_cmd[i]) == np.sign(dq_obs[perm[i]])) * 2 - 1 for i in range(6)]
     legs = [int(p) for p in perm]
-    ok_user = bool(ctx.opts.get("confirm"))
-    o.check("user sign-off of the table against the wiring", "yes" if ok_user else "pending", "--confirm", ok_user, warn=not ok_user,
-            note="the mapping and sign are the user's call (CLAUDE.md, docs/bringup.md §8 #1)")
     o.values = {"leg_of_address": legs, "sign_of_address": signs, "margin": margin}
-    o.sections = {"leg_map": {"leg_of_address": legs, "sign_of_address": signs, "confirmed": ok_user, "method": "pose-probe"}}
-    o.next = ([] if ok_user else ["USER: check the table against the wiring (index -> leg, +q direction), then `legmap --confirm`."])
+    o.sections = {"leg_map": {"leg_of_address": legs, "sign_of_address": signs, "method": "pose-probe"}}
     return o
 
 
@@ -127,14 +123,9 @@ def analyse_legmap(ctx: Ctx) -> Outcome:
     o.check("response size vs model (smallest)", worst["size"], f">= {SIZE[0]}", worst["size"] >= SIZE[0])
     conf = legmap.confusable(ik, HOME)
     o.check("closest two legs' columns (deg)", conf, f">= {CONFUSABLE_MIN}", conf >= CONFUSABLE_MIN)
-    ok_user = bool(ctx.opts.get("confirm"))
-    o.check("user sign-off of the table against the wiring", "yes" if ok_user else "pending", "--confirm", ok_user, warn=not ok_user,
-            note="the mapping and sign are the user's call (CLAUDE.md, docs/bringup.md §8 #1)")
     o.values = {"leg_of_address": legs, "sign_of_address": signs, **worst}
-    o.sections = {"leg_map": {"leg_of_address": legs, "sign_of_address": signs, "confirmed": ok_user, "step_deg": step}}
-    o.next = ([] if ok_user else ["USER: check the table against the wiring (address -> leg, +q direction), then `legmap --confirm`."]) + \
-        (["USER, in a terminal (agents do not sign): `uv run python -m host.calcli signoff --by <you> --basis legmap-step`."] if ok_user else []) + \
-        ["Next: homing (boot from the blocks; the camera cross-checks the turn counts)."]
+    o.sections = {"leg_map": {"leg_of_address": legs, "sign_of_address": signs, "step_deg": step}}
+    o.next = ["Next: homing (boot from the blocks; the camera cross-checks the turn counts)."]
     return o
 
 

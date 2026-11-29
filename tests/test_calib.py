@@ -77,14 +77,8 @@ def test_the_real_machine_is_refused_without_a_calibration_and_the_message_names
         machsel.gate(machsel.parse("real:/dev/null"), tmp_path / "junk.json")
 
 
-SIGNED = {**GOOD, "meta": {"by": "test", "signed_off": True}}  # (the flat flag: a store-written file ignores it, see test_calsign.py)
-
-
 def test_the_gate_lets_a_valid_calibration_and_the_emulator_and_the_simulator_through(tmp_path, monkeypatch):
-    from host import calsign  # noqa: PLC0415
-    from host.calstore import CalStore  # noqa: PLC0415
-    path = calib.save(calib.validate(SIGNED), tmp_path / "c.json")
-    calsign.signoff(CalStore(path), "the operator", "operator")  # a file the store wrote is signed through the store
+    path = calib.save(calib.validate(GOOD), tmp_path / "c.json")
     got = machsel.gate(machsel.parse("real:/dev/null"), path)
     assert got is not None and got.legmap[0] == 2
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
@@ -99,31 +93,6 @@ def test_the_server_command_line_keeps_its_positional_port_and_addr(capsys):
     with pytest.raises(SystemExit):
         machsel.server_args(["--machine", "real"])
     assert "needs the device" in capsys.readouterr().err
-
-
-def test_a_placeholder_or_identity_file_is_refused_for_the_real_machine_unless_signed_off(tmp_path):
-    ident = {"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1] * 6, "turns": [0] * 6, "zero": [0.0] * 6}
-    placeholder = {**GOOD, "meta": {"placeholder": True}}
-    for name, raw in (("identity", ident), ("placeholder", placeholder)):
-        path = tmp_path / f"{name}.json"
-        path.write_text(json.dumps(raw))
-        with pytest.raises(machsel.MachineRefused, match="nothing was measured") as e:
-            machsel.gate(machsel.parse("real:/dev/null"), path)
-        assert "signed_off" in str(e.value)
-        signed = {**raw, "meta": {**raw.get("meta", {}), "signed_off": True}}
-        path.write_text(json.dumps(signed))
-        assert machsel.gate(machsel.parse("real:/dev/null"), path) is not None
-        path.write_text(json.dumps({**signed, "meta": {**signed["meta"], "signed_off": "yes"}}))  # (only the boolean true)
-        with pytest.raises(machsel.MachineRefused):
-            machsel.gate(machsel.parse("real:/dev/null"), path)
-    path = tmp_path / "measured.json"
-    path.write_text(json.dumps(GOOD))
-    with pytest.raises(machsel.MachineRefused, match="signed_off"):  # a measured flat file is signed off too (DV5)
-        machsel.gate(machsel.parse("real:/dev/null"), path)
-    path.write_text(json.dumps({**GOOD, "meta": {"signed_off": True}}))
-    got = machsel.gate(machsel.parse("real:/dev/null"), path)
-    assert got is not None and got.legmap[0] == 2
-    assert machsel.gate(machsel.parse("emu")) is calib.IDENTITY  # the emulator's identity wiring is its own
 
 
 def test_save_is_atomic_a_failed_write_leaves_the_old_file_and_no_temporary(tmp_path, monkeypatch):

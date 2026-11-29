@@ -19,7 +19,7 @@ import json
 import sys
 from pathlib import Path
 
-from host.calsign import geom_of
+from host.calgeom import geom_of
 from host.calstore import Conflict
 
 from host.refused import Refused  # the one refusal (host/refused.py)
@@ -82,8 +82,8 @@ def _host_says(f: CalFile) -> str:
     """What host.calib makes of this file: the host starts the real machine only when this says valid."""
     from host import calib
     try:
-        c = calib.require_signed(calib.load(f.path))
-        return f"valid and signed off ({c.gate['code']}): the host can start the real machine with this file"
+        calib.load(f.path)
+        return "valid: the host can start the real machine with this file"
     except calib.CalibrationError as e:
         return str(e).splitlines()[0].replace(str(f.path) + ": ", "") + " (the host refuses the real machine until it validates)"
 
@@ -138,7 +138,7 @@ def run_step(ctx: Ctx, step: str, as_json: bool, force: bool = False) -> int:
         print(f"{step}: {e}", file=sys.stderr)
         return 2
     try:
-        # the real file is stamped with the geometry the numbers were measured on (host/calsign.py); the sim's is not stamped
+        # the real file is stamped with the geometry the numbers were measured on (host/calgeom.py); the sim's is not stamped
         f.record(step, out, ctx.mode, geom=geom_of(ctx.rig) if ctx.mode == "real" else None)
     except Conflict as e:  # the host wrote a field this step is about to write (a rezero, a trim): its numbers were made for the old one
         print(f"{step}: {_changed(e, f)}", file=sys.stderr)
@@ -198,7 +198,7 @@ def next_step(f: CalFile, as_json: bool) -> int:
     if st in ("stale", "failed"):
         print(f"  ({n} is {st}: it is run again)")
     if last:
-        print(f"  command: uv run python -m ident.bringup {n} --{f.data['kind']}" + (" --confirm" if n == "legmap" else ""))
+        print(f"  command: uv run python -m ident.bringup {n} --{f.data['kind']}")
     return 0
 
 
@@ -226,7 +226,6 @@ def main(argv=None) -> int:
     ap.add_argument("--dir", type=Path, default=None, help="calibration.json + runs/ (default: --sim design/out/bringup/sim; --real the host's own file, host/calib.py)")
     ap.add_argument("--seed", type=int, default=0, help="--sim: the hidden truth's seed")
     ap.add_argument("--case", default="mix", help="--sim: validate.CASES, the hidden drive")
-    ap.add_argument("--confirm", action="store_true", help="legmap: you checked the table against the wiring")
     ap.add_argument("--scale", type=float, default=None, help="servo: a dry run at this scale (0.25, 0.4) instead of the full stream")
     ap.add_argument("--wall-distance", type=float, default=None, help="rally: tape, plate centre to the wall face, m")
     ap.add_argument("--wall-azimuth", type=float, default=None, help="rally: the wall's azimuth from the camera +x, deg")
@@ -256,13 +255,12 @@ def main(argv=None) -> int:
         truth = Truth.load(tf) if tf.exists() else draw(a.seed, a.case)
         d.mkdir(parents=True, exist_ok=True)
         truth.save(tf)
-    ctx = Ctx(d, mode, f, truth, {"confirm": a.confirm, "wall_distance": a.wall_distance, "wall_azimuth": a.wall_azimuth})
+    ctx = Ctx(d, mode, f, truth, {"wall_distance": a.wall_distance, "wall_azimuth": a.wall_azimuth})
     try:
         if a.step == "all":
             if mode != "sim":
                 print("all: only --sim runs every step; on the real machine you record and run them one at a time", file=sys.stderr)
                 return 2
-            ctx.opts["confirm"] = True  # (the simulated machine's table is checked against its truth by ident.dryrun)
             for s in ORDER[:ORDER.index(a.upto) + 1]:
                 if f.status(s) == "done" and not a.redo:
                     print(f"== {s}: done already ({f.data['steps'][s]['at']}); --redo runs it again")

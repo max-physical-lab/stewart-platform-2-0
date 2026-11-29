@@ -15,20 +15,18 @@ const { calibratePanel } = await import('../web/control/calibrate/panel.js');
 const byVerb = (root, verb) => [root, ...root.all()].filter((n) => n.attrs?.['data-verb'] === verb);
 const byWidget = (root, widget) => [root, ...root.all()].find((n) => n.attrs?.['data-widget'] === widget);
 const STATUS = { rev: 7, legmap: [1, 2, 3, 4, 5, 6], zero: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6], turns: [0, 0, 0, 0, 0, 0], current_ma: 800,
-  sign: { ok: false, msg: 'no sign-off' }, trim_pending: null };
+  trim_pending: null };
 
-test('the legs card sends the zero, current, trim and sign-off verbs in the host shape', () => {
+test('the legs card sends the zero, current and trim verbs in the host shape', () => {
   const sent = [];
   const card = legsCard({ send: (m) => sent.push(m), rev: () => 7 });
   byVerb(card.root, 'calrun.zero.apply')[0].dispatch('click');
   byWidget(card.root, 'cal-trim-2-').dispatch('click');
   byWidget(card.root, 'cal-trim-0+').dispatch('click');
-  byVerb(card.root, 'calrun.signoff')[0].dispatch('click');
+  assert.equal(byVerb(card.root, 'calrun.signoff').length, 0, 'no sign-off');
   assert.deepEqual(sent[0], { type: 'calrun', action: 'zero.apply', source: 'manual', legs: 'all', expect_rev: 7 });
   assert.deepEqual(sent[1], { type: 'calrun', action: 'trim', leg: 2, deg: -0.1 });
   assert.deepEqual(sent[2], { type: 'calrun', action: 'trim', leg: 0, deg: 0.1 });
-  assert.equal(sent[3].statement, 'wiring checked');
-  assert.equal(sent[3].expect_rev, 7);
 });
 
 test('the legs card shows the host’s per-leg values, and a dash where the host has none', () => {
@@ -79,7 +77,7 @@ test('the job card shows the host job or none, and sends the fit and the lens re
 const LIST = [
   { step: 'can', title: 'CAN', human: 'wire the bus', gate: 'every drive answers', status: 'done' },
   { step: 'h5', title: 'H5', human: 'home the legs', gate: 'homing residual', status: 'done' },
-  { step: 'legmap', title: 'Leg map', human: 'read the labels', gate: 'a sign-off', status: 'stale' },
+  { step: 'legmap', title: 'Leg map', human: 'read the labels', gate: 'the camera checks', status: 'stale' },
   { step: 'homing', title: 'Homing', human: 'run homing', gate: 'turns set', status: 'todo' },
 ];
 
@@ -89,7 +87,7 @@ test('the runbook renders the host’s list in its order: the first not done is 
   const tiles = strip.root.querySelectorAll('li');
   assert.deepEqual(tiles.map((t) => t.className), ['cal-step done', 'cal-step done', 'cal-step next', 'cal-step waits']);
   assert.deepEqual(tiles.map((t) => t.getAttribute('data-step')), ['can', 'h5', 'legmap', 'homing']);
-  assert.match(strip.root.textContent, /next: legmap · Leg map — read the labels · gate: a sign-off/);
+  assert.match(strip.root.textContent, /next: legmap · Leg map — read the labels · gate: the camera checks/);
   assert.match(strip.root.textContent, /stale/, 'a stale step says stale');
   assert.deepEqual(nextOf(LIST)?.step, 'legmap');
   strip.set(LIST.map((s) => ({ ...s, status: 'done' })));
