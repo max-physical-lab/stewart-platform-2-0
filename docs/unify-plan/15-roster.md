@@ -26,6 +26,7 @@
 7. **X43 是 P1.10 關鍵**：5 ms 的寫入超時不是從安全預算推出來的，而 real hub 用的是同一個常數；只在 real link 修，legsd 不改（P1.8 就退役，而且 Master 正在用它測）。
 8. **實機時窗不停 lane**（使用者，經 Master）：lanewatch 只降級、永不停止；real hub 明確 `Nice` 0，lanewatch 不會降級它。
 10. **列車分支在 stamp 前凍結**（X46）：疊在別人分支上的 lane，一旦底下又有新 commit，就會帶著過期的副本；Lane A 停在 25f665f8（X45 的文件＋測試，b1ec1b1c 是它的祖先），之後的工作（X45）只剩 P0.8 重播，等列車上 main 再做。破例只用在修補（例如 Lane D rebase 到 b1ec1b1c）。
+11. **列車的 rebase 一次做到底**（X48）：疊起來的列車裡 rebase 一條分支，同一輪就要把所有下游一起 rebase（先用 `merge-base --is-ancestor` 查出整條鏈）；整條鏈都 rebase 完之前，列車不再跑。
 9. **推到 main**：tooling 與帳本由協調者推（使用者的常設自主授權）；lane 交出分支＋sha；跨 session 的訊息不等於使用者核准。
 
 ## stamp day 順序
