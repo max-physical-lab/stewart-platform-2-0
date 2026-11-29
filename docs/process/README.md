@@ -375,3 +375,12 @@
 | 419 | ![](419-shadow-C.jpg) | 影子 UI 草圖 C：分割視窗（Real \| Shadow）同步；兩份渲染成本加倍，純 sim 無意義。**草圖，未實測**；至多作為 U7 工作區模式。 |
 | 420 | ![](420-shadow-compare-m.jpg) | Compare 視窗（`m`，桌面一欄）：狀態晶片 TRACKING、rms／delay、逐腿殘差條、最大／偏差／讀數／覆蓋率／錨定年齡、`shadow off` 按鈕、10 s 圖。**工作台示意**：以合成的影子幀在真實 desk 與 PLAN 上渲染（無硬體、無 3D 幽靈）；寬度不溢出（scrollWidth＝clientWidth）、高度不截斷。 |
 | 421 | ![](421-shadow-compare-s.jpg) | 同一視窗的 `s` 尺寸：rms 與 delay 兩行完整（標籤縮成 `rms`／`delay`），詳細區隱藏（`data-min=m`），無溢出。**工作台示意**，同上。 |
+| 422 | ![](422-u7-tabs-control.jpg) | U7 B1 頂部分頁（草圖）：Control 分頁，只留 Power／Target／Script 三卡；舞台為真實 3D（agent 頁 iframe，`model.glb`），窗格為真實 `makeDesk`＋真實 CSS。**內容靜態、數字未實測**；截圖 800×520（窗格上限）。 |
+| 423 | ![](423-u7-tabs-monitor.jpg) | 同一草圖的 Monitor 分頁：Now／Drives／Tracking／Time。**草圖，未實測**。 |
+| 424 | ![](424-u7-rail-control.jpg) | U7 B2 左側圖示欄（草圖）：60 px 欄（Control／Monitor／Cal.）切換群組，Control 群組展開。**草圖，未實測**。 |
+| 425 | ![](425-u7-rail-calibrate.jpg) | 側欄 Cal.：Calibrate 卡（六腿列、Current／Zero 按鈕）與 History 卡。**草圖，未實測**。 |
+| 426 | ![](426-u7-palette-open-cal.jpg) | U7 B3 指令面板（草圖）：⌘K 開啟，輸入 `cal` 篩選，列出動詞與 free／lease 標記；舞台全幅，無常駐窗格。**草圖，未實測**。 |
+| 427 | ![](427-u7-palette-picked.jpg) | 同一面板選 `calrun.trim` 後關閉，開出 Calibrate·trim 小卡與 Now 卡。**草圖，未實測**。 |
+| 428 | ![](428-rb-a-rail-card.jpg) | U-P3-1 runbook A（草圖）：左欄直立 6 步卡，每步標 ✓ 完成／進行中／下一步／gate 阻擋原因（verb 取自 12 §3.5）。**狀態為示意，未實測**。 |
+| 429 | ![](429-rb-b-strip.jpg) | runbook B（草圖）：底列橫向 6 步磚取代 Now／Time 底列，阻擋原因直接寫在磚上。**示意，未實測**。 |
+| 430 | ![](430-rb-c-next-card.jpg) | runbook C（草圖）：右側「Next」卡，大按鈕＋gate 說明＋前 4 步。**示意，未實測**。 |
