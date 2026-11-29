@@ -84,20 +84,21 @@ main() {
     COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - $ins | ssh_ "$target" "tar -C $run -xf -" || { echo "felix-run: could not ship$ins" >&2; exit 69; }
     echo "felix-run: shipped$ins" >&2
   fi
-  # uv sync before the lane (it is light; the lane's memory is the job's); UV_FROZEN: the run never rewrites uv.lock. X25: NOT silent and
-  # NOT unbounded: uv's own output (its "Waiting for file lock" lines included: -q hid them) goes to a log on felix, and the step is bounded
-  # by SP2_FELIX_SYNC_S (900): when it does not finish, the log's tail and felix's state are printed (the wedge names itself).
-  if ! ssh_ "$target" "cd $run && PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH perl -e 'alarm shift; exec @ARGV' ${SP2_FELIX_SYNC_S:-900} \
-      nice -n 10 uv sync --frozen --group rl > $run.sync.log 2>&1" >&2; then
-    echo "felix-run: uv sync on $target_name did not finish (${SP2_FELIX_SYNC_S:-900} s, or it failed); its log: $run.sync.log" >&2
-    ssh_ "$target" "tail -n 8 $run.sync.log 2>/dev/null; $(felix_state_cmd)" 2>&1 | sed 's/^/felix-run:   /' >&2 || :
+  # The venv for this checkout's uv.lock (X25): built once per key (tools/felix-venv.sh: bounded, logged, stamped last, one build at a time
+  # per key), then used as it is: a stamped venv costs no uv call. The build's own output is on felix (<venv>.log); its failure says where.
+  # UV_FROZEN: the run never rewrites uv.lock.
+  venv=$(ssh_ "$target" "cd $run && sh tools/felix-venv.sh ensure \$HOME/.cache/sp2-venv rl" | tail -n 1) || {
+    echo "felix-run: the venv for this uv.lock is not ready on $target_name (see the lines above; $(felix_state_cmd) names felix's queue)" >&2
+    ssh_ "$target" "$(felix_state_cmd)" 2>&1 | sed 's/^/felix-run:   /' >&2 || :
     exit 1
-  fi
+  }
+  case $venv in /*) ;; *) echo "felix-run: no venv path from $target_name: got '$venv'" >&2; exit 1 ;; esac
 
   # In the background and waited for: a TERM runs the cleanup now, not once the run ends. A plain sh -c, no
   # exec: its command line holds $run, which is how the cleanup finds the group (the job's own need not).
   status=0
-  job='cd "$1" && shift && nice -n 10 env PATH=$HOME/.local/bin:/opt/homebrew/bin:$PATH UV_FROZEN=1 SP2_LOCAL=1 sh "$@"; r=$?; exit $r'
+  # the job runs in the keyed venv, with no sync of its own (the stamp says it matches this uv.lock)
+  job="cd \"\$1\" && shift && nice -n 10 env PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH UV_FROZEN=1 UV_NO_SYNC=1 UV_PROJECT_ENVIRONMENT=$(q "$venv") SP2_LOCAL=1 sh \"\$@\"; r=\$?; exit \$r"
   [ -z "${SP2_RUN_STARTED:-}" ] || : >"$SP2_RUN_STARTED"  # from here the job may have run: tools/run.sh does not run it again here
   ssh_ "$target" "sh -c $(q "$job") felix-run $(q "$run") tools/lane.sh ${gb:+-m $gb} $n sh -c $(q "$cmd")" </dev/null &
   pid=$!

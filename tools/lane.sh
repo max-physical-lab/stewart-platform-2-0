@@ -240,10 +240,20 @@ me="$dir/queue/$((${SP2_LANE_PRIO:-1} * 10000000000 + t0))-$$-$n"
 trap 'rm -f "$me"; [ -z "$memacc" ] || job_del' EXIT
 trap 'exit 130' INT TERM
 said= said_mem= never0= nv_said=
+adm_since= adm_said=0  # X25: a contended admit lock says so (who holds it), after SP2_LANE_CONTENDED_S (60) s, then every SP2_LANE_CONTENDED_EVERY_S (300) s
+admit_contended() {  # the silent retries were the blind spot: the holders are named here, as tools/felix-state.sh names them
+  now=$(date +%s)
+  [ -n "$adm_since" ] || adm_since=$now
+  [ $((now - adm_since)) -ge "${SP2_LANE_CONTENDED_S:-60}" ] && [ $((now - adm_said)) -ge "${SP2_LANE_CONTENDED_EVERY_S:-300}" ] || return 0
+  holders=$(lsof "$dir/admit.lock" 2>/dev/null | tail -n +2 | awk '{print $1 "(" $2 ")"}' | tr '\n' ' ')
+  echo "lane: the admit lock has been contended for $((now - adm_since)) s; holders: ${holders:-none} (sh tools/felix-state.sh: the queue)" >&2
+  adm_said=$now
+}
 while :; do
   : >"$me"
   fit=0
   if admit_lock; then  # a waiter that cannot get the lock in SP2_LANE_ADMIT_S tries again next round
+    adm_since=
     scan
     [ -z "$memacc" ] || never_gate  # a request that no ending of lane jobs could admit does not wait forever: exit 76 (tools/lane-mem.sh)
     if [ "$spare" -ge $((n + $(ahead))) ]; then
@@ -265,6 +275,8 @@ while :; do
       rm -f "$me"  # running: no longer in the way of the queue
     fi
     admit_unlock
+  else
+    admit_contended
   fi
   if [ $fit -eq 1 ]; then
     pick=$(echo $free | cut -d ' ' -f "1-$n")
