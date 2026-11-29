@@ -136,7 +136,7 @@ class TargetRtt:
             self._base = None
 
     def sent(self, t: float) -> None:
-        """A TARGET was written at link time t (after the write: one that failed never reached the G474)."""
+        """A TARGET is about to be written at link time t (before the write: a STATUS that counts it can come before the write returns)."""
         with self._lock:
             self._n_written += 1
             self._writes[self._n_written] = t
@@ -146,6 +146,16 @@ class TargetRtt:
             if len(self._wtimes) > WRITES_KEEP:
                 del self._wtimes[:WRITES_KEEP // 2]
                 self._wfirst += WRITES_KEEP // 2
+
+    def unsent(self) -> None:
+        """The last TARGET recorded never left (its write failed): it is taken back out of the count before any STATUS can see it."""
+        with self._lock:
+            if self._n_written == 0:
+                return
+            self._writes.pop(self._n_written, None)
+            self._n_written -= 1
+            if self._wtimes:
+                self._wtimes.pop()
 
     def on_status(self, tgt: int, now: float) -> int:
         """A STATUS at link time `now` with `tgt`. Returns how many samples it completed."""

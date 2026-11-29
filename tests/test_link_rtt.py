@@ -16,7 +16,7 @@ import pytest
 from host import wire
 from host.calib import IDENTITY
 from host.linkcore import LinkCore
-from host.linkio import Clock, EventLog
+from host.linkio import Clock, EventLog, LinkClosed
 from host.rtt import RES_S, AckRtt, Rtt, TargetRtt
 from tests.linkkit import StubPipe
 
@@ -210,3 +210,37 @@ def test_the_link_write_path_times_a_target_and_a_power_into_their_sources():
     core._write(wire.Target(1.0, np.zeros(6)))
     assert core.rtt.tgt._n_written == 1 and 1 in core.rtt.tgt._writes
     assert len(pipe.written) == 2
+
+
+class _FastGate(StubPipe):
+    """A G474 that applies a TARGET at once: its STATUS (the hook) is read before the write returns."""
+
+    hook = None
+
+    def write(self, data):
+        super().write(data)
+        if self.hook is not None:
+            self.hook()
+
+
+def test_a_status_that_counts_a_target_during_its_own_write_is_not_a_reset():
+    """The race measured on the logs: recorded after the write, that STATUS counted a TARGET the meter had not seen (a false realign)."""
+    pipe = _FastGate()
+    clock = Clock()
+    core = LinkCore(connect=lambda: pipe, calib=IDENTITY, clock=clock, log=EventLog(clock=clock), link_timeout=0.5)
+    core.tp = pipe
+    core.rtt.tgt.on_status(0, clock.now())  # aligned
+    pipe.hook = lambda: core.rtt.tgt.on_status(1, clock.now() + 0.001)  # applied and read while the write is still in progress
+    core._write(wire.Target(1.0, np.zeros(6)))
+    assert core.rtt.tgt.realigns == 0 and core.rtt.tgt.dropped == 0
+    assert len(core.rtt.tgt._samples) == 1
+
+
+def test_a_failed_target_write_is_taken_back_out_of_the_count():
+    pipe = StubPipe(fail_writes=True)
+    clock = Clock()
+    core = LinkCore(connect=lambda: pipe, calib=IDENTITY, clock=clock, log=EventLog(clock=clock), link_timeout=0.5)
+    core.tp = pipe
+    with pytest.raises(LinkClosed):
+        core._write(wire.Target(1.0, np.zeros(6)))
+    assert core.rtt.tgt._n_written == 0 and core.rtt.tgt._writes == {}

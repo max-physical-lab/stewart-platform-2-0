@@ -111,9 +111,14 @@ class LinkCore:
         if not self.wlock.acquire(timeout=LOCK_WAIT):
             raise LinkClosed("write lock busy")
         rtt_seq = msg.seq if isinstance(msg, (wire.PowerCmd, wire.ConfigCmd, wire.OriginCmd)) else None  # X47b: the seq the ack will name
-        t_rtt = self.clock.now()  # X47b: the write's link time (the ack source records before the write, the TARGET source after it)
+        # X47b: both sources record a write BEFORE it is written. A G474 that applies it can answer in a STATUS the reader handles before
+        # this thread returns: recorded after, that STATUS counts a TARGET the meter has not seen (a false reset, measured on the logs).
+        t_rtt = self.clock.now()
+        is_target = isinstance(msg, wire.Target)
         if rtt_seq is not None:
             self.rtt.ack.sent(rtt_seq, t_rtt)
+        if is_target:
+            self.rtt.tgt.sent(t_rtt)
         t0 = time.monotonic()
         done = False
         try:
@@ -124,8 +129,8 @@ class LinkCore:
             self.wlock.release()
             if not done and rtt_seq is not None:
                 self.rtt.ack.discard(rtt_seq)  # the command never left: no ack can come
-            if done and isinstance(msg, wire.Target):
-                self.rtt.tgt.sent(t_rtt)  # X47b: an applied TARGET is counted in STATUS.tgt
+            if not done and is_target:
+                self.rtt.tgt.unsent()  # the TARGET never left: it is not in the count
             if done and slow > WRITE_STALL_S:  # a stall the write budget rode out (X43): counted in the status and the log, not a fault
                 self.stats["write_stall_n"] += 1
                 self.stats["write_stall_max_ms"] = max(self.stats["write_stall_max_ms"], round(slow * 1e3, 2))
