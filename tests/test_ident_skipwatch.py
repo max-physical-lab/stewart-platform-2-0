@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 from balance.camera import Camera
+from ident import skiprule as R
 from ident import skipwatch as SW
 from ident.marker import pixels
 from vision.backing import hidden
@@ -29,34 +30,9 @@ def test_one_still_finds_the_skipped_leg_and_its_tooth(rig_json):
     q[2] -= math.radians(1.125)  # leg 2's belt jumped a stage-1 tooth: its crank is 1.125° past what its motor reads
     e, rms = m.crank_error(q, ids, px)
     assert abs(e[2] - 1.125) < 0.05 and np.abs(np.delete(e, 2)).max() < 0.05 and rms < 0.3, (e, rms)
-    assert SW.verdict(e[2]) == "SKIPPED +1 stage-1 tooth" and SW.verdict(e[0]) == "ok"
-    assert SW.verdict(-4.5) == "SKIPPED -4 stage-1 tooth or -1 stage-2" and SW.verdict(1.7).startswith("MOVED")
-    assert SW.correction(e[2]) == 1.125 and SW.correction(1.7) == 1.7 and SW.correction(0.3) == 0.0  # a skip: whole teeth exactly
-
-
-def test_a_landing_is_checked_once_per_arrival_at_pose_0_while_held():
-    from ident.skiplanding import due
-
-    home = {"state": "on", "theta": [16.1, 15.9, 16, 16, 16.2, 16]}
-    landed = {"state": "off", "theta": [12.5, 9.2, 15.5, 10.6, 9.8, 10.6]}  # released at pose 0: sagged
-    assert due(home, None) and due(landed, None)
-    assert not due(home, ("on", np.array(home["theta"])))  # checked already: not again while it rests there
-    assert due(landed, ("on", np.array(home["theta"])))  # released after the held check: the landed one too
-    assert not due({**home, "theta": [20, 16, 16, 16, 16, 16]}, None)  # held away from pose 0
-    assert not due({"state": "off", "theta": [79.6, 79.9, 79.8, 79.7, 79.9, 79.8]}, None)  # released up at θ80: not a landing
-    assert due(landed, ("off", np.array(landed["theta"]) + [3, 0, 0, 0, 0, 0]))  # turned by hand since: again
-    assert not due({**home, "run": {"phase": "running"}}, None) and not due({**home, "fault": "x"}, None)
-
-
-def test_a_skip_is_applied_only_when_a_second_still_agrees():
-    from ident.skiplanding import same_skip
-
-    def j(e):
-        bad = [i for i, x in enumerate(e) if SW.verdict(x) != "ok"]
-        return SW.Judgement("on", [16] * 6, e, 0.5, 60, bad, [])
-
-    one, again, other = j([1.1, 0, 0, 0, 0, 0]), j([1.05, 0.1, 0, 0, 0, 0]), j([0, 1.1, 0, 0, 0, 0])
-    assert same_skip(one, again) and not same_skip(one, other) and not same_skip(j([1.7, 0, 0, 0, 0, 0]), j([1.7, 0, 0, 0, 0, 0]))
+    assert R.verdict(e[2]) == "SKIPPED +1 stage-1 tooth" and R.verdict(e[0]) == "ok"
+    assert R.verdict(-4.5) == "SKIPPED -4 stage-1 tooth or -1 stage-2" and R.verdict(1.7).startswith("MOVED")
+    assert R.correction(e[2]) == 1.125 and R.correction(1.7) == 1.7 and R.correction(0.3) == 0.0  # a skip: whole teeth exactly
 
 
 def test_the_model_comes_from_the_store_not_a_file(rig_json):

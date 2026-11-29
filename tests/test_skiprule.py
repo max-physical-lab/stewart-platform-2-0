@@ -44,3 +44,9 @@ def test_untrusted_rms_not_judged():
 def test_a_whole_tooth_is_corrected_to_its_teeth():
     assert R.correction(2 * R.TOOTH[0]) == 2 * R.TOOTH[0]
     assert R.correction(0.2) == 0.0
+
+
+def test_same_skip_needs_the_same_teeth_on_the_same_legs():
+    one, again, other = j([1.1, 0, 0, 0, 0, 0]), j([1.05, 0.1, 0, 0, 0, 0]), j([0, 1.1, 0, 0, 0, 0])
+    assert R.same_skip(one, again) and not R.same_skip(one, other)
+    assert not R.same_skip(j([1.7, 0, 0, 0, 0, 0]), j([1.7, 0, 0, 0, 0, 0]))  # not whole teeth: never the same skip

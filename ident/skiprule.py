@@ -1,8 +1,8 @@
 """The skip rule (06 P3.7a): one judgement per still, and a decision from two still: a skip is applied only when two trusted stills agree on
 the same whole teeth, and nothing moved between them. Pure numpy: no balance import (the hub reads this, and the monitor's worker judges).
 
-Moved here from ident/skipwatch.py (teeth, correction, verdict, the constants) and ident/skiplanding.py (same_skip): their old homes are the
-scripts that are retired in P3.7b. A crank that is off by something that is not a whole tooth is MOVED: a person decides, never the rule.
+Moved here from ident/skipwatch.py (teeth, correction, verdict, the constants) and the retired landing checker (same_skip); their old
+homes are gone (P3.7b). A crank that is off by something that is not a whole tooth is MOVED: a person decides, never the rule.
 """
 
 from __future__ import annotations

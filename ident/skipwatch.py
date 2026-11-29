@@ -9,13 +9,10 @@ board's placement (4) and each leg's effective rod length (6), with the cranks' 
 not a zero, takes up the geometry's error: on felix's two recordings (2026-11-28, 38 stills) zeros alone left 0.78 px, lengths
 0.65 px (both together cannot be told apart near pose 0), and it is what a still is then judged against. After that a single
 still gives six numbers (the plate's pose) for six unknowns (each crank's error), so one frame checks every leg: on those
-recordings one still's error was 0.11–0.16° sd per leg, 0.53° worst. LIMIT 0.6° flags a stage-1 tooth (1.125°) with margin.
-
-Recovery is a zero set to the angle the camera sees (nothing moves). `check` and ident/skiplanding.py are disabled until P3.7 (U14):
-they read and drove the retired legs daemon (04 P1.8); the baseline, the model and the verdicts here stay for P3.7.
+recordings one still's error was 0.11–0.16° sd per leg, 0.53° worst. LIMIT 0.6° flags a stage-1 tooth (1.125°) with margin (ident/skiprule.py: the verdicts, and the monitor that checks landings:
+host/skipmonitor.py, in the served machine).
 
     uv run python -m ident.skipwatch baseline <rec dir>... --out B.json [--rig R]   each dir: rows.jsonl, intrinsics.json, runs/
-    uv run python -m ident.skipwatch check …                                       disabled until P3.7 (U14)
 """
 
 from __future__ import annotations
@@ -24,7 +21,6 @@ import argparse
 import copy
 import glob
 import json
-import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -41,12 +37,7 @@ from .boardfit import lens, pnp_pose
 from .extrinsics import moved
 from .marker import pixels
 
-TOOTH = (1.125, 4.5)  # deg of crank: one tooth of belt stage 1, of stage 2
-LIMIT = 0.6  # deg: a crank moved against its motor (one still's worst on the baseline recordings: 0.53°)
-TRUST_PX = 2.0  # a still whose rms is above this is not judged (the board moved on the plate, glare, a hand in view)
 ROD_STEP = 1e-3  # mm
-DISABLED = ("ident.skipwatch check: disabled until P3.7 (U14): it read and drove the retired legs daemon (04 P1.8); P3.7 folds the skip "
-            "watch into the hub, and a zero is set only through calrun.zero.apply")
 
 
 @dataclass
@@ -105,28 +96,6 @@ class Model:
         return np.degrees(e), float(np.sqrt(np.mean((y - f(e)) ** 2)))
 
 
-def teeth(e_deg: float) -> int:
-    """Whole stage-1 teeth in a crank's error (0: none, or not a whole number of them)."""
-    k = round(e_deg / TOOTH[0])
-    return k if abs(e_deg) >= LIMIT and abs(e_deg - k * TOOTH[0]) < LIMIT / 2 else 0
-
-
-def correction(e_deg: float) -> float:
-    """What recovery sets right: a skip is whole teeth exactly (the calibration comes back, not the camera's read of it)."""
-    k = teeth(e_deg)
-    return k * TOOTH[0] if k else (e_deg if abs(e_deg) >= LIMIT else 0.0)
-
-
-def verdict(e_deg: float) -> str:
-    if abs(e_deg) < LIMIT:
-        return "ok"
-    k = teeth(e_deg)
-    if k:
-        st2 = f" or {k // 4:+d} stage-2" if k % 4 == 0 else ""
-        return f"SKIPPED {k:+d} stage-1 tooth{st2}"
-    return "MOVED (not a whole tooth: the crank on its shaft?)"
-
-
 def fit_baseline(rig: dict, recs: list[tuple[list[BC.Still], Intrinsics]], target: Target | None = None, iters: int = 15) -> Baseline:
     """Pooled fit: camera 6 + board 4 + rods 6, the cranks at their calibration (the recordings' q); started from selfcal."""
     target = target or Target()
@@ -166,24 +135,7 @@ def recording(d: Path) -> list[BC.Still]:
     return [s for s in BC.stills(BC.rows_q(rows)) if s.frames >= 8]
 
 
-@dataclass
-class Judgement:
-    state: str
-    theta: list[float]  # legsd's, the still's mean
-    e_deg: list[float]  # each crank's error (true − read), host degrees
-    rms_px: float
-    corners: int
-    bad: list[int]  # legs past LIMIT (empty when rms_px > TRUST_PX: not judged)
-    cmds: list[str]  # the recovery for `bad`
-
-    @property
-    def trusted(self) -> bool:
-        return self.rms_px <= TRUST_PX
-
-
 def main() -> None:
-    if sys.argv[1:2] == ["check"]:
-        raise SystemExit(DISABLED)
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     sub = ap.add_subparsers(dest="step", required=True)
     b = sub.add_parser("baseline")

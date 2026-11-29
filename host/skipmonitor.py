@@ -1,4 +1,4 @@
-"""The skip monitor, owned by the served machine (06 P3.7a; replaces ident/skiplanding.py, which read and drove the retired legs daemon).
+"""The skip monitor, owned by the served machine (06 P3.7a; the landing checker of the retired legs daemon, removed in P3.7b).
 
 When the rig lands at pose 0 (off, the cranks at home, nothing running) the monitor takes two stills from camd, judges each in the VisionWork
 child (host/visionwork.py) and decides with ident/skiprule.decide: a skip is `apply` only when two trusted stills agree. Everything is logged to
