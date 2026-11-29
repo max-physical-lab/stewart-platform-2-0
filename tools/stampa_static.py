@@ -33,8 +33,8 @@ def variant(dm: float) -> Path:
 def state_at_row() -> np.ndarray:
     """qpos at the row's 0.38 s (the drag with the base model, sampled at t = 0.38)."""
     _, f = drag(ASSETS / "stewart.xml", POINT, DRAG_N * np.r_[U, 0.0], T38 + 0.02, 3.0)
-    i = int(np.argmin(np.abs(np.asarray(f["t"]) - T38)))
-    return np.asarray(f["qpos"][i], float)
+    i = int(np.argmin(np.abs(np.asarray(f.t) - T38)))
+    return np.asarray(f.qpos[i], float)
 
 
 def m_eff(m, d, pa: str, pb: str) -> float:
