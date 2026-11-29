@@ -1,75 +1,15 @@
-"""The P1.10 staged runner (tools/p110_runner.py, tools/p110_gates.py; 10 §3.2/§4), pure: the transports are fakes (scripted frames, hello,
-cal answers), time is injected. It pins: a human act is never assumed (exit 3, no hub call), a failed check stops with its rollback (exit 1),
-the H2 jump window, the H1b gap budget, the H4 tracking bound, H-P0-2's rev and non-host keys, SKIP is not PASS, and a re-run resumes."""
+"""The P1.10 staged runner (tools/p110_runner.py, tools/p110_gates.py; 10 §3.2/§4), pure: the transports are fakes (tests/p110_fake.py). It pins:
+a human act is never assumed (exit 3, no hub call), a failed check stops with its rollback (exit 1), the H2 jump window, the H1b gap budget,
+the H4 tracking bound, H-P0-2's rev and non-host keys, SKIP is not PASS, and a re-run resumes."""
 
 from __future__ import annotations
 
-import importlib
-import io
 import json
 import math
-import sys
-from pathlib import Path
 
-import pytest
+import pytest  # noqa: F401
 
-TOOLS = Path(__file__).resolve().parent.parent / "tools"
-sys.path.insert(0, str(TOOLS))
-G = importlib.import_module("p110_gates")  # tools/ is not a package: loaded by path
-R = importlib.import_module("p110_runner")
-
-
-def frame(state="off", fault="", bad=0, q=None, qt=None, gap=0.1):
-    q = [0.0] * 6 if q is None else q
-    return {"host": {"power": {"state": state, "fault": fault, "drives": [], "clearable": False}, "q": q,
-                     "qTarget": q if qt is None else qt, "link": {"bad": bad, "max_gap": gap}}}
-
-
-class Hub:
-    """Scripted host.client answers, keyed by the first verb word; `frames` is a list consumed in order (the last one repeats)."""
-
-    def __init__(self, frames=None, hello=None, cal=None, diff=None):
-        self.frames = list(frames or [frame()])
-        self.hello_doc = hello or {"kind": "emu", "rig": "crank-level", "machineInfo": {"calibration": {"legacy": True}}}
-        self.cal = cal or {"rev": 5, "turns": [0] * 6}
-        self.diff_doc = diff or {}
-        self.calls: list[list[str]] = []
-        self.zero_calls: list[list[str]] = []
-
-    def __call__(self, args: list[str]) -> dict:
-        self.calls.append(args)
-        if args == ["frame"]:
-            return self.frames.pop(0) if len(self.frames) > 1 else self.frames[0]
-        if args == ["hello"]:
-            return self.hello_doc
-        if args[:2] == ["cal", "status"]:
-            return self.cal
-        if args[:2] == ["cal", "diff"]:
-            return self.diff_doc
-        if args[:2] == ["legs", "move"]:
-            return {"moved": args[2:4]}
-        if args[:2] == ["cal", "zero"]:
-            self.zero_calls.append(args)
-            self.cal = {**self.cal, "rev": self.cal["rev"] + 2}  # the write: rev +2
-            return {"written": True}
-        raise AssertionError(f"unexpected hub call {args}")
-
-
-def env(hub: Hub, machine="emu", exec_felix=None, t=None):
-    clock = {"t": 0.0}
-
-    def now():
-        clock["t"] += 0.5
-        return clock["t"] if t is None else t
-
-    return R.Env(machine, "emu:9999" if machine == "emu" else "real", "~/deploy/real",
-                 exec_felix or (lambda cmd: (0, "")), hub, sleep=lambda s: None, now=now)
-
-
-def go(e, state_path: Path, cont=None, stop_at=None):
-    out = io.StringIO()
-    rc = R.run(e, R.load_state(state_path), state_path, cont, out)
-    return rc, out.getvalue()
+from tests.p110_fake import G, R, Hub, env, frame, go  # noqa: F401
 
 
 def test_a_human_act_is_never_assumed_and_makes_no_hub_call(tmp_path):
@@ -288,35 +228,3 @@ def test_the_cli_keep_fraction_and_the_playground_reach_the_same_write(monkeypat
     assert calls[0][0][3] == 7 and calls[0][0][4] is True  # expect_rev and keep_fraction, as the store write takes them
 
 
-def test_the_units_probe_exits_zero_on_a_one_degree_move_and_one_on_a_wrong_one(tmp_path):
-    ok_hub = Hub(frames=[frame(q=[0.0] * 6), frame(q=[math.radians(1.0), 0, 0, 0, 0, 0])])
-    assert R.run_probe(env(ok_hub), "units", out=io.StringIO()) == 0
-    assert ["legs", "move", "0", "1", "--peak", "3"] in ok_hub.calls
-    bad_hub = Hub(frames=[frame(q=[0.0] * 6), frame(q=[math.radians(3.0), 0, 0, 0, 0, 0])])
-    buf = io.StringIO()
-    assert R.run_probe(env(bad_hub), "units", out=buf) == 1 and "[FAIL]" in buf.getvalue()
-
-
-def test_the_units_probe_is_not_run_on_felix_and_exits_two(tmp_path):
-    assert R.run_probe(env(Hub(), machine="felix"), "units", out=io.StringIO()) == 2
-
-
-def test_the_keep_probe_writes_once_with_keep_fraction_and_exits_zero_on_a_clean_store_diff(tmp_path):
-    q0 = [0.0] * 6
-    hub = Hub(cal={"rev": 5, "turns": [0] * 6}, diff={"zero": [[0], [0]]}, frames=[frame(q=q0)])
-    buf = io.StringIO()
-    assert R.run_probe(env(hub), "keep", out=buf) == 0, buf.getvalue()
-    assert len(hub.zero_calls) == 1
-    call = hub.zero_calls[0]
-    assert call[:2] == ["cal", "zero"] and "--keep-fraction" in call and "--expect-rev" in call and call[call.index("--expect-rev") + 1] == "5"
-    assert call[call.index("--legs") + 1] == "all" and call[call.index("--truth-deg") + 1].count(",") == 5  # six θ, written back as read
-
-
-def test_the_keep_probe_fails_on_a_non_host_key_change(tmp_path):
-    hub = Hub(cal={"rev": 5, "turns": [0] * 6}, diff={"meta": [{}, {"x": 1}]}, frames=[frame(q=[0.0] * 6)])
-    buf = io.StringIO()
-    assert R.run_probe(env(hub), "keep", out=buf) == 1 and "changed non-host keys: ['meta']" in buf.getvalue()
-
-
-def test_keep_theta_is_the_crank_map_inverse_of_the_readings():
-    assert G.keep_theta([0.0] * 6) == "16.000000,16.000000,16.000000,16.000000,16.000000,16.000000"
