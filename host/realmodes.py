@@ -1,15 +1,16 @@
 """The real machine's mode request, checked before anything moves (08 §P5.5, `{type: mode, mode, secs, scale?, record?, base?}`).
 
-This module is the request's shape and its limits, pure: a trial's length, its scale against the ladder's allowance, its
-record name, and `base` (balance only: Return and Rally are about the sheet's origin, host/returner.py). Starting the mode (the
-readiness gate, the way home, the drive) is the session's, in host/realdrive.py: it calls `parse` first and refuses with its
-ValueError, and changes nothing."""
+Pure: `plan` joins the request's own limits (secs, record name, base: balance only, host/realmodes.py `parse`) with the readiness
+gate (host/modegate.py `require`: the stage, tier and scale the mode runs at, or every missing item). It changes nothing. Starting
+the mode (the way home, the drive, the trial's recording) is host/realdrive.py's and host/realcmd.py's, which call `plan` first and
+refuse with its ValueError; that wiring waits for p1-7 on main (the hot files)."""
 
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass
 
+from . import modegate
 from .ladder import FIRST_SCALE, max_scale
 from .modereg import MODES
 from .realrecord import NAME
@@ -23,6 +24,14 @@ class Request:
     scale: float
     record: str | None
     base: str  # "home" (the only base offered yet)
+
+
+@dataclass(frozen=True)
+class Plan:
+    request: Request
+    stage: str | None  # None: a mode with no stage (idle, move, script)
+    tier: str | None
+    scale: float | None
 
 
 def parse(msg: dict, *, done: float = 0.0) -> Request:
@@ -46,3 +55,15 @@ def parse(msg: dict, *, done: float = 0.0) -> Request:
     if base != "home":
         raise ValueError(f"mode {mode}: base {base!r}: only 'home' is offered (the plan's bases are not on the real machine yet)")
     return Request(mode, float(secs), float(scale), record, base)
+
+
+def plan(snap: modegate.Snapshot, msg: dict) -> Plan:
+    """The start of `msg`'s mode on the machine `snap` describes: refused (ValueError) with every missing item, or the stage, tier and
+    scale it runs at. The request's own limits are checked against the ladder's allowance for that stage."""
+    mode = msg.get("mode")
+    if mode not in MODES:
+        raise ValueError(f"mode {mode!r}: one of {tuple(MODES)}")
+    stage, tier, _ = modegate.require(snap, mode, {"scale": msg["scale"]} if "scale" in msg else {})
+    done = snap.ladder.done(stage, snap.sig) if stage is not None and snap.ladder is not None else 0.0
+    req = parse(msg, done=done)
+    return Plan(req, stage, tier, req.scale if stage is not None else None)

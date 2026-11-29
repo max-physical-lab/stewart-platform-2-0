@@ -136,6 +136,13 @@ class Evidence:
         return asdict(self)
 
 
+def status(lad: Ladder, sig: str) -> dict[str, Any]:
+    """What `ladder.status` answers (08 §P5.5): each stage's done scale, its allowance, whether it has passed, and the signature."""
+    return {"sig": sig, "machine": lad.machine,
+            "stages": {n: {"graded": st.graded, "done": lad.done(n, sig), "allowed": lad.allowed(n, sig), "passed": lad.passed(n, sig)}
+                       for n, st in STAGES.items()}}
+
+
 def _atomic(path: Path, doc: dict[str, Any]) -> None:
     tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     tmp.write_text(json.dumps(doc, indent=1, sort_keys=True))

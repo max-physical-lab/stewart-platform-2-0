@@ -171,6 +171,22 @@ def report(live) -> dict:
             "modes": {m: _stage_view(snap, m, missing(snap, m)) for m in MODES}}
 
 
+def require(snap: Snapshot, mode: str, msg: dict) -> tuple[str | None, str | None, float | None]:
+    """(stage, tier, scale) a start of `mode` runs at on this machine. ValueError naming EVERY missing item, one line each (nothing
+    changed); a mode with no stage (idle, move, script) runs at (None, None, None). `msg.scale` (default FIRST_SCALE) is checked
+    against the ladder's allowance (ValueError: the allowance, so the page can say it)."""
+    view = _stage_view(snap, mode, missing(snap, mode))
+    if not view["ok"]:
+        raise ValueError(f"mode {mode}: not ready:\n" + "\n".join(f"  {x['code']}: {x['why']}" for x in view["missing"]))
+    if view["stage"] is None:
+        return None, None, None
+    scale = msg.get("scale", FIRST_SCALE)
+    allowed = view["scale"]["allowed"]
+    if not isinstance(scale, (int, float)) or isinstance(scale, bool) or not 0 < scale <= allowed + 1e-12:
+        raise ValueError(f"mode {mode}: scale {scale!r}: the ladder allows at most {allowed:.3g} for {view['stage']} now")
+    return view["stage"], view["tier"], float(scale)
+
+
 def refusal(doc: dict, mode: str) -> str | None:
     """Why `mode` may not run now (its missing codes and words), or None."""
     m = doc["modes"].get(mode)
