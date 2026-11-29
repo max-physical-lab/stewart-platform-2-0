@@ -46,6 +46,11 @@ def _run(job) -> list[np.ndarray]:
     return [np.asarray(v, float) for v, _ in parts]
 
 
+def decompose(pts: np.ndarray, faces: np.ndarray, max_pieces: int = MAX_PIECES) -> list[np.ndarray]:
+    """One mesh's convex pieces, computed in this process (no pool: the plane cuts' halves, one at a time)."""
+    return _run((pts, faces, max_pieces))
+
+
 def _load(f: Path) -> list[np.ndarray] | None:
     if not f.exists():
         return None
