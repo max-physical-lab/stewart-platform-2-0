@@ -51,7 +51,9 @@ def test_a_request_that_fits_once_the_running_jobs_end_is_short_not_never(tmp_pa
     running = job(tmp_path, e, 4, "0.5")  # (admitted with room) 2 GB charged: 1 + 2 = 3 = the floor 2 + the job's 1 GB: it fits when that job ends
     low = e | {"SP2_PLAT_AVAIL_GB": "1.0"}  # (the memory outside the lane went away)
     r = room(low)
-    assert r["fit"] == 0 and r["score"] == 4.0, r  # 2 floor + 1 job + 2 charged beyond what they hold − 1 available
+    # 2 floor + 1 job + 2 charged beyond what they hold − 1 available = 4.0. The job holds its RSS as it starts, so "beyond what they hold" is a race of
+    # ~0.1 GB at the instant of the reading (unreal = charge − RSS, tools/lane-mem.sh): the verdict is exact, the GB is within 0.25.
+    assert r["fit"] == 0 and abs(r["score"] - 4.0) <= 0.25, r
     assert room(low, 3)["fit"] == 2  # 1.5 GB asked: 2 + 1.5 > 1 + 2
     (tmp_path / "go").touch()
     assert running.wait(20) == 0
