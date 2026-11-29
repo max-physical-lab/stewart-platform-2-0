@@ -94,6 +94,13 @@ def main() -> None:
             if (n1 in ga and n2 in gb) or (n1 in gb and n2 in ga):
                 contacts.append((c.dist / MM, n1, n2, c.pos / MM))
         resid = connect_residual(m, d)
+        st0 = walker.joints(pose, joints)
+        R0, t0 = C.placed(st0)
+        i0 = names.index(a)
+        cad_c = (np.asarray(C.parts[i0]["V"], float) @ R0[i0].T + t0[i0]).mean(axis=0)
+        gids = [m.geom(g).id for g in ga]
+        mj_c = np.mean([d.geom_xpos[g] / MM for g in gids], axis=0)
+        print(f"  frame check: neq {m.neq} | part centroid walker {np.round(cad_c, 2).tolist()} vs MuJoCo proxies {np.round(mj_c, 2).tolist()}", flush=True)
         print(f"== {a} x {b} | pose {pose_l} | proxy contacts {len(contacts)} | connect residual {resid:.3f} mm", flush=True)
         if not contacts:
             continue
