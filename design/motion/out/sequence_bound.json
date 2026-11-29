@@ -1,0 +1,31 @@
+{
+ "segments": 12,
+ "caps": {
+  "speed1": 16.36246173744684,
+  "vmax250": 4.363323129985824,
+  "vmax60": 1.0471975511965976
+ },
+ "regimes": {
+  "speed1": {
+   "minjerk_stops_s": 0.5956495270729064,
+   "topp_stops_s": 0.484346214950071,
+   "topp_blended_s": 0.770535357408378,
+   "gain_stops": 0.18686040542967153,
+   "gain_blended_vs_minjerk_stops": -0.29360525340275445
+  },
+  "vmax250": {
+   "minjerk_stops_s": 1.3563233621120452,
+   "topp_stops_s": 0.813935765126476,
+   "topp_blended_s": 2.1892387562994218,
+   "gain_stops": 0.39989549110248446,
+   "gain_blended_vs_minjerk_stops": -0.6140979485086608
+  },
+  "vmax60": {
+   "minjerk_stops_s": 5.6513440246582025,
+   "topp_stops_s": 3.069869256022557,
+   "topp_blended_s": 9.099936562309864,
+   "gain_stops": 0.45678952783126225,
+   "gain_blended_vs_minjerk_stops": -0.6102251999886408
+  }
+ }
+}
