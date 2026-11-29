@@ -6,6 +6,7 @@ dependencies = [
     "aiohttp>=3.14.5",
     "build123d>=0.13.0",
     "cloudpickle>=3.1.2",
+    "coacd>=1.0.14",
     "coal>=3.0.3",
     "gymnasium>=1.4.0",
     "hwc",
