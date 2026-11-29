@@ -38,6 +38,10 @@ test('a window shows while it is on the desk and its panel wants it; any group m
   assert.equal(shown.get('power'), false);
   assert.deepEqual(JSON.parse(stored.get('stewart.library')).sort(), [...DEFAULT.filter((id) => id !== 'power'), 'drives', 'calibrate'].sort());
   assert.ok(Object.values(GROUPS).flat().includes('calibrate') && Object.keys(GROUPS).join() === 'Control,Calibration,Monitor');
+  td.add({ id: 'disturb', title: 'Disturb' });
+  assert.equal(td.tabs.item('disturb').title, 'Disturb');
+  td.tabs.offer({ disturb: false });
+  assert.equal(td.tabs.item('disturb'), null, 'what this machine cannot use is not in the menu');
 });
 
 test('the palette lists the hello’s verbs, filters them, and moves to a control only where the page has one', () => {

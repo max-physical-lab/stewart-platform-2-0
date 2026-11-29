@@ -3,7 +3,7 @@ per leg. The platform's IK is not run here: a leg's command is its angle (theta:
 
 Ported from the legs daemon (host/legs/engine.py), with the ctl file, the per-command ids and the release retry loop gone: a verb
 (host/rigverbs.py, host/calverbs.py) acts at once or raises ValueError, and a page reads progress from `snapshot()` (the frame's
-`legs` block). `host_tick()` is the one tick's host (host/realrun.py RealRunner, 800 Hz), under the runner's lock.
+`legs` block). `tick()` is the one tick's host (host/realrun.py RealRunner, 800 Hz), under the runner's lock.
 
 Abnormal -> Stop (braked, holding): a leg reading more than its limit from its command (crankmap.err_limit), the machine leaving `on`,
 an exception. A run's file (host/tape.py) gets every tick; its stat (host/tapestat.py) is computed after it ends."""
@@ -41,7 +41,7 @@ HZ = RATE  # the one tick (host/rate.py): the crank rig runs on the platform's 8
 
 
 class Engine:
-    _last_t: float | None = None  # the previous tick's link time (host_tick's period); class default: a partial engine has none yet
+    _last_t: float | None = None  # the previous tick's link time (tick's period); class default: a partial engine has none yet
     stream: StreamFilter | None = None  # the stream: the one stream filter (host/setpoint.py) on the crank rig's budget (host/streamparts.py)
     def __init__(self, session, runs_dir: str, machine: str = "", link_log: str = ""):
         """`machine`: the spec's text (`emu`, `real:<dev>`), written in every run's header so a table of runs says where each was made."""
@@ -203,7 +203,7 @@ class Engine:
         self.log("move", legs, "->", fmt(th6), "raw delta", dq.round(1).tolist(), "T", round(T, 1))
 
     # ---- the loop ----
-    def host_tick(self, t: float, st) -> np.ndarray:
+    def tick(self, t: float, st) -> np.ndarray:
         """One tick at link time `t` from the machine's status `st`: the crank angles (rad) to send. The runner of the one tick (host/realrun.py)
         sends what this returns. A folded zero sends what the legs read (no move), and no status."""
         self._last_t = t

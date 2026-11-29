@@ -19,7 +19,7 @@ def _commanded(eng, n: int, dt: float):
     for _ in range(n):
         eng.clock.t += dt
         t = eng.clock.now()
-        eng.m.send(eng.host_tick(t, eng.m.status()), t)
+        eng.m.send(eng.tick(t, eng.m.status()), t)
         out.append(np.degrees(eng.m.sent[-1]).copy())
     return np.array(out)
 

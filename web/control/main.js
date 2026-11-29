@@ -171,7 +171,7 @@ function build(app, link, first) {
     }
   }
 
-  bar = makeConsole({ modes: modeList(first), machine: pill, lease: lease.root, tabs: lib.phone, palette: pal.button, away: desk.tabs, // the host's modes (hello.modes)
+  bar = makeConsole({ modes: modeList(first), machine: pill, lease: lease.root, tabs: lib.phone, palette: pal.button, // the host's modes (hello.modes)
     onMode: setMode, onGhost: (on) => ghost.visible(on && powered), onStop: () => link.send({ type: 'power', action: 'stop' }),
     onRate: (k) => link.sim('timescale', { k }), // the session's: every page shows it (frames)
     feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button, onEndLoads: () => disturbs.stopAll(),
@@ -196,6 +196,7 @@ function build(app, link, first) {
       modes = modeNames(m); // hello.modes: the host's registry (host/modereg.py MODES)
       ready = m.readiness; lease.hello(m); pill.hello(m); power.hello(m);
       catcher.card.win.show(!!has(m, 'sim', 'drop')); // the Pitcher only where the hub has a simulated world
+      desk.tabs.offer({ pitcher: has(m, 'sim', 'drop'), disturb: m.sim?.disturb, legs: m.machineInfo?.rig === 'crank-level', compare: m.shadow }); // Components: this machine's
       built.forget();
       refusals.forget();
       modeAsked.clear();

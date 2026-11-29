@@ -139,7 +139,7 @@ def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None =
     if routetable.mounted("/api/simulate", machine.kind if machine is not None else "sim"):  # never beside the real host's tick (00-R9)
         simulate.add_routes(app)  # /api/simulate: the agent page's runs (host/simulate.py: a MuJoCo session in this process)
     app.router.add_get("/api/robot", robot)  # {id, robot_hash}
-    deployinfo.add_routes(app, machine or machsel.MachineSpec(), lambda: app[HUB].live)  # /api/deploy: what this server is
+    deployinfo.add_routes(app, machine or machsel.MachineSpec(), lambda: app[HUB].live, machsel.rig_kind() if real else None)  # /api/deploy: what this server is
     hubs.add_routes(app)  # /api/hubs: the machines' hubs as they answer now (the page's switcher)
     runs = paths.runs_dir()  # read when the app is made (SP2_STATE_DIR), not at import
     runs.mkdir(parents=True, exist_ok=True)

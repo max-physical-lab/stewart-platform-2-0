@@ -7,7 +7,7 @@
 //   E-stop    every drive brakes and holds (never locked); End loads (a sim's: lit while a load acts)
 //   MODE      the host's modes, Manual | Auto, one segmented control
 //   TIME      a sim's: Pause (pause.js), the time scale (timescale.js: log, to hello.sim.kMax, hatched past what this computer runs)
-//   WORLD     a sim's: the tool of a press on the view (✥ Move | ✋ Hand, pointer.js; M / D) and its Pitcher and Disturb windows
+//   TOOL      a sim's: the tool of a press on the view (✥ Move | ✋ Hand, pointer.js; M / D); its windows are the Components menu's
 //   status    why the controls wait (lock), else what a press was refused (say, 4 s), else ready: one line, always there
 //   foot      Components (a phone's: library.js; a desktop's is at the top left), Ghost, View ▾ (viewmenu.js), ⌘K (palette.js)
 // A phone (body.phone, win/phone.js): across the top, head + E-stop and MODE, its ⋯ opens the rest under them.
@@ -21,10 +21,9 @@ const READY = 'ready';
 
 // modes: [[id, label, title, group]] (modebar.js modeList); onMode(id); onGhost(on); onRate(k); onStop() (E-stop: sent
 // always); onEndLoads(); feed: the charts' (its window); onReset: the layout; show: Show's nodes; pause: Pause (pause.js);
-// machine: machinePill(); lease: its root (lease.js); tabs: the phone's Components button; palette: the ⌘K button; away: the
-// library's handle (library.js away / isAway), for the WORLD row's window toggles.
+// machine: machinePill(); lease: its root (lease.js); tabs: the phone's Components button; palette: the ⌘K button.
 export function makeConsole({ modes, onMode, onGhost, onRate, onStop, onEndLoads = () => {}, feed, onReset, show, pause,
-  machine = null, lease = null, tabs = null, palette = null, away = null }) {
+  machine = null, lease = null, tabs = null, palette = null }) {
   const opt = (label, title, onclick) => el('button', { class: 'opt', title, onclick }, label);
   const row = (cls, label, ...c) => el('div', { class: `row ${cls}` }, label == null ? null : el('b', {}, label), ...c);
 
@@ -70,19 +69,9 @@ export function makeConsole({ modes, onMode, onGhost, onRate, onStop, onEndLoads
   const time = row('time', 'TIME', pause, rate, rateOut, rateMax);
   time.title = 'simulated time ÷ real time (log). Hatched: past what this computer runs (max); asked there, it runs as fast as it can. Double-click: 1×';
 
-  // ---- WORLD (a sim's): the tool, and the world's windows ----
+  // ---- TOOL (a sim's): what a press on the view does ----
   const toolBox = el('div', { class: 'seg tools' });
-  const winBtn = (id, label, title) => {
-    const b = opt(label, title, () => away?.away(id, !away.isAway(id)));
-    const paint = () => b.classList.toggle('on', !away?.isAway(id)); // on the desk (the Components menu and its × move it too)
-    b.classList.add('wtoggle');
-    paint();
-    away?.onChange?.(paint);
-    return b;
-  };
-  const world = row('world', 'WORLD', toolBox,
-    el('div', { class: 'wins' }, winBtn('pitcher', 'Pitcher', 'the Pitcher window: throw, drop, place the ball'),
-      winBtn('disturb', 'Disturb', 'the Disturb window: hits, pushes, shakes, wind')));
+  const world = row('world', 'TOOL', toolBox);
 
   // ---- status: the lock's reason, else what was refused (4 s), else ready ----
   const status = el('div', { class: 'row status', role: 'status' }, READY);
@@ -149,7 +138,7 @@ export function makeConsole({ modes, onMode, onGhost, onRate, onStop, onEndLoads
     },
     say,
     ghost: () => ghostOn,
-    // hello.sim: {kMax, disturb} | null (a real machine: no time, no world); kind: hello.kind (sim | emu | real)
+    // hello.sim: {kMax, disturb} | null (a real machine: no time, no tool); kind: hello.kind (sim | emu | real)
     configure(simInfo, kind = simInfo ? 'sim' : 'real') {
       root.dataset.kind = simInfo ? 'sim' : kind;
       kMax = simInfo?.kMax ?? null;

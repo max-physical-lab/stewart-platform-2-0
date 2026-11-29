@@ -1,6 +1,6 @@
 // The console (web/control/console.js) on a fake DOM: a locked pill's title is the reason and its own title back when
 // unlocked (its disabled state too); E-stop is in it, never locked, and sends its onStop; End loads keeps its room; a
-// refusal's words show in its status line; a sim has TIME and WORLD and no LINK, a real machine the other way round;
+// refusal's words show in its status line; a sim has TIME and TOOL and no LINK, a real machine the other way round;
 // View ▾'s help is grouped (a heading and a list per group).
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -100,7 +100,7 @@ test('a refusal says its words in the status line, a lock first, ready when neit
   assert.equal(status.textContent, 'Power is off', 'the lock is said over a refusal');
 });
 
-test('a sim has TIME and WORLD and no LINK; a real machine has LINK and neither', () => {
+test('a sim has TIME and TOOL and no LINK; a real machine has LINK and neither', () => {
   appended.length = 0;
   const machine = machinePill();
   const b = makeBar({ modes: MODES, onMode: noop, onGhost: noop, onRate: noop, onStop: noop, feed, onReset: noop, show: [],

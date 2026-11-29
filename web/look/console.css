@@ -75,10 +75,8 @@
 .console .pause:is([data-s="paused"], [data-s="resuming"]) .ico { border-width: 4.5px 0 4.5px 8px;
   border-color: transparent transparent transparent currentColor; }
 
-/* WORLD: the tool (Move | Hand) and the world's windows */
+/* TOOL: Move | Hand (a sim's) */
 .console .tools .opt { display: inline-flex; align-items: center; gap: 3px; padding: 2px var(--space-3); }
-.console .wins { display: flex; gap: 2px; margin-left: auto; }
-.console .wtoggle:not(.on) { color: var(--ink-muted); text-decoration: line-through; }
 
 /* status: one line, always there */
 .console .status { min-height: 26px; padding-top: 2px; padding-bottom: 2px; display: block; line-height: 22px; overflow: hidden;

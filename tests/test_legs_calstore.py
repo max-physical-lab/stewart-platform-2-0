@@ -19,7 +19,7 @@ from host.realrun import LoopStats
 def _step(eng):
     """One loop iteration (what the runner does at its tick): the status in, the host's angles out."""
     t = eng.clock.now()
-    eng.m.send(eng.host_tick(t, eng.m.status()), t)
+    eng.m.send(eng.tick(t, eng.m.status()), t)
 
 GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
         "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "current_ma": [1000] * 6, "meta": {"by": "test"}}

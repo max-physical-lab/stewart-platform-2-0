@@ -1,7 +1,8 @@
 // The component library (look/console.css .lib): every window of the page in three groups — Control, Calibration, Monitor — behind
 // one menu at the top left; a press puts a window on the desk or takes it off (its × does too). Any mix may be on the desk at once
-// (the tabs this replaces showed one group at a time). A window shows when it is on the desk AND its panel wants it (a sim's
-// Pitcher, Script in Script mode…): the menu says when a panel does not. What is on the desk is remembered in this browser.
+// (the tabs this replaces showed one group at a time). What this machine cannot use is not in the menu at all (offer: a real
+// machine has no Pitcher or Disturb, a platform rig no Legs). A window shows when it is on the desk AND its panel wants it
+// (Script in Script mode…): the menu marks one that waits for its mode. What is on the desk is remembered in this browser.
 // Wraps the desk (win/desk.js) panels get, so no panel changes.
 import { el } from './ui.js';
 
@@ -19,6 +20,7 @@ const keep = (ids) => { try { localStorage.setItem(KEY, JSON.stringify(ids)); } 
 export function library(desk) {
   const on = new Set(load() ?? DEFAULT); // ids on the desk (a window the page never makes is ignored)
   const wins = new Map(); // id -> {inner, want, title}
+  const offered = new Map(); // id -> false: this machine has no use for it (not in the menu); absent: offered
   const listeners = [];
   const td = Object.create(desk);
   td.add = (opts) => {
@@ -42,7 +44,9 @@ export function library(desk) {
     },
     isAway: (id) => !on.has(id),
     /** id -> {title, on (on the desk), want (its panel shows it)} | null (no such window on this page) */
-    item: (id) => { const r = wins.get(id); return r ? { title: r.title, on: on.has(id), want: r.want } : null; },
+    item: (id) => { const r = wins.get(id); return r && offered.get(id) !== false ? { title: r.title, on: on.has(id), want: r.want } : null; },
+    /** {id: bool}: which windows this machine can use (main.js, from hello) */
+    offer(o) { for (const [id, v] of Object.entries(o)) offered.set(id, !!v); listeners.forEach((fn) => fn(null)); },
     onChange: (fn) => { listeners.push(fn); },
   };
   return td;
@@ -58,7 +62,7 @@ export function libraryMenu(td) {
     const it = td.tabs.item(id);
     if (!it) return null;
     const b = el('button', { class: `libitem${it.on ? ' on' : ''}`, type: 'button', role: 'menuitemcheckbox', 'aria-checked': String(it.on),
-      title: !it.want ? 'not on this machine or in this mode: it shows when its panel does' : it.on ? 'take it off the desk' : 'put it on the desk',
+      title: !it.want ? 'waits for its mode (it shows when its panel does)' : it.on ? 'take it off the desk' : 'put it on the desk',
       onclick: () => { td.tabs.away(id, it.on); paint(); } }, el('i', { class: 'box', 'aria-hidden': 'true' }), it.title);
     if (!it.want) b.classList.add('na');
     return b;

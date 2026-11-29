@@ -91,7 +91,7 @@ def tick(eng: Engine, n: int = 1, dt: float = 0.005) -> None:
     for _ in range(n):
         eng.clock.t += dt
         t = eng.clock.now()
-        eng.m.send(eng.host_tick(t, eng.m.status()), t)
+        eng.m.send(eng.tick(t, eng.m.status()), t)
 
 
 def test_enable_holds_where_the_legs_lie():
