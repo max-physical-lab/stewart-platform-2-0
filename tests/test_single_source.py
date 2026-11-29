@@ -36,7 +36,6 @@ RULES: dict[str, Rule] = {
     "const CAN": Rule(r"\bconst CAN\b", ("web/*.js", "web/*.mjs", "web/*.html"), most=0),
     "calibration_sha": Rule(r"^def sha\b", ("host/*.py",)),  # P0.1: host/calstore.py sha() is the one calibration hash
     "th_q/theta_of": Rule(r"^def (th_q|theta_of)\b", PY),
-    "marker 0.75": Rule(r"marker\s*=\s*0\.75 \*", PY),
     "glide lambda": Rule(r"lambda sp: plan_path", ("host/*.py",)),
     "KFSpec()": Rule(r"KFSpec\(\)", ("host/*.py",)),
     "FIRST_SCALE": Rule(r"^FIRST_SCALE\s*=", ("host/*.py",)),
@@ -47,8 +46,6 @@ RULES: dict[str, Rule] = {
 
 # rule -> (the step that removes the duplicates, the files that match today). Exact; only shrinks.
 KNOWN: dict[str, tuple[str, set[str]]] = {
-    "th_q/theta_of": ("P3.1", {"host/crankrig/crankmap.py", "ident/boardcal.py", "ident/boardrun.py"}),
-    "marker 0.75": ("P3.1", {"ident/boardcal.py", "vision/backing.py", "vision/camd.py", "vision/target.py"}),
     "glide lambda": ("P5.1", {"host/rallylive.py", "host/returner.py"}),
     "KFSpec()": ("P5.1", {"host/live.py", "host/modes.py", "host/realsession.py"}),
 }

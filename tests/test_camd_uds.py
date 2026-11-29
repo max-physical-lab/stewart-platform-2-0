@@ -1,0 +1,88 @@
+"""vision/camd_uds.py: the ball head's socket on a fake camera (no camera, no felix): the protocol lines, monotonic stamps, the
+profile going to ball on a subscription and back to board on the last one leaving, and the refusal while recording."""
+
+import json
+import os
+import socket
+import tempfile
+import threading
+import time
+
+import pytest
+
+from tests.test_camd import FakeSrc, frame, wait_for
+from vision import camd, camd_uds
+from vision.target import Target
+
+
+class Endless(FakeSrc):
+    """A camera that never runs dry: a frame every 10 ms until closed."""
+
+    def __init__(self):
+        super().__init__()
+        self.i = 0
+
+    def read(self):
+        if self.stop.is_set():
+            return None
+        time.sleep(0.01)
+        self.i += 1
+        return frame(self.i)
+
+
+@pytest.fixture
+def sock(tmp_path, monkeypatch):
+    monkeypatch.setattr(camd, "OUT", tmp_path / "board")
+    d = camd.Camd(lambda p: Endless(), Target())
+    path = os.path.join(tempfile.mkdtemp(), "camd.sock")  # short: AF_UNIX paths are capped near 104 bytes
+    threading.Thread(target=camd_uds.UdsServer(d, path).serve, daemon=True).start()
+    assert wait_for(lambda: os.path.exists(path))
+    yield d, path
+    d.src.close()
+
+
+def subscribe(path: str):
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(5)
+    s.connect(path)
+    s.sendall(json.dumps({"op": "subscribe", "head": "ball", "spec": {}, "f": 650.0, "center": [640, 480],
+                          "stamp_lag": 0.0, "queue": 16}).encode() + b"\n")
+    return s, s.makefile("rb")
+
+
+def test_subscribe_streams_frames_with_monotonic_stamps(sock):
+    d, path = sock
+    s, rd = subscribe(path)
+    first = json.loads(rd.readline())
+    assert first["op"] == "ok" and first["clock"] == "monotonic" and "size" in first["info"]
+    ts = []
+    for _ in range(60):
+        msg = json.loads(rd.readline())
+        if msg.get("op") == "hb":
+            continue
+        assert set(msg) >= {"k", "t", "ready", "px", "d_px", "conf", "mode", "drop_q", "drop_drv"}
+        assert msg["ready"] >= msg["t"]
+        ts.append(msg["t"])
+    assert len(ts) >= 20 and all(b >= a for a, b in zip(ts, ts[1:]))
+    assert d.profile == "ball"
+    rd.close()
+    s.close()
+
+
+def test_last_unsubscribe_returns_to_board_profile(sock):
+    d, path = sock
+    s, rd = subscribe(path)
+    json.loads(rd.readline())
+    assert d.profile == "ball"
+    rd.close()
+    s.close()  # both: the makefile holds the descriptor open
+    assert wait_for(lambda: d.profile == "board", 3.0)
+
+
+def test_a_subscription_is_refused_while_recording(sock, tmp_path):
+    d, path = sock
+    assert d.record("rec", "plate", 60)["ok"]
+    s, rd = subscribe(path)
+    assert json.loads(rd.readline()) == {"op": "error", "why": "recording"}
+    s.close()
+    d.stop()

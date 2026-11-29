@@ -1,0 +1,122 @@
+"""vision/remote.py: RemoteSensor against a fake camd socket (no camera): frames in order with camd's stamp, a dead camd raises at the
+next update, bright only, the px map, and a clock jump re-anchors (the shared Anchor)."""
+
+import json
+import os
+import socket
+import tempfile
+import threading
+import time
+
+import numpy as np
+import pytest
+
+from vision.detect import DetectorSpec
+from vision.remote import RemoteSensor
+
+
+class FakeCamd:
+    """Serves one subscriber: the `ok` line, then each script item: a frame dict (one line), "hb" (a heartbeat line),
+    "close" (the socket closed), or "silent" (nothing more, the socket left open)."""
+
+    def __init__(self, script, pace: float = 0.01):
+        self.path = os.path.join(tempfile.mkdtemp(), "camd.sock")
+        self.srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.srv.bind(self.path)
+        self.srv.listen(1)
+        self.script, self.pace = list(script), pace
+        threading.Thread(target=self._serve, daemon=True).start()
+
+    def _serve(self):
+        conn, _ = self.srv.accept()
+        conn.makefile("rb").readline()  # the subscription
+        conn.sendall(json.dumps({"op": "ok", "info": {"size": [1280, 960]}, "clock": "monotonic"}).encode() + b"\n")
+        for item in self.script:
+            if item == "close":
+                conn.close()
+                return
+            if item == "silent":
+                time.sleep(30)
+                return
+            line = {"op": "hb", "mono": time.monotonic()} if item == "hb" else item
+            conn.sendall((json.dumps(line) + "\n").encode())
+            time.sleep(self.pace)
+
+
+def frames(n: int, start: float | None = None, px=(100.0, 50.0)) -> list[dict]:
+    t0 = time.monotonic() if start is None else start
+    return [{"k": i, "t": t0 + 0.01 * i, "ready": t0 + 0.01 * i, "px": list(px), "d_px": 20.0, "conf": 0.9, "mode": "track",
+             "drop_q": 0, "drop_drv": 0} for i in range(n)]
+
+
+def collect(s: RemoteSensor, n: int, timeout: float = 5.0) -> list:
+    out, end = [], time.monotonic() + timeout
+    while len(out) < n and time.monotonic() < end:
+        out += s.update()
+        time.sleep(0.002)
+    return out
+
+
+def test_frames_in_order_with_camd_stamp():
+    fake = FakeCamd(frames(30), pace=0.003)
+    s = RemoteSensor(fake.path, DetectorSpec(), 650.0, 1280, 960, queue_max=64)
+    got = collect(s, 30)
+    assert len(got) == 30
+    t = [f.t for f in got]
+    assert all(b >= a for a, b in zip(t, t[1:]))  # exposure order
+    assert all(f.ready >= f.t for f in got)
+    assert all(f.px is not None and f.d_px == 20.0 for f in got)
+    assert s.report()["frames"] == 30 and s.stamp == "camd"
+    s.stop()
+
+
+def test_dead_camd_raises_at_next_update():
+    fake = FakeCamd(frames(5) + ["close"])
+    s = RemoteSensor(fake.path, DetectorSpec(), 650.0, 1280, 960, queue_max=64)
+    start = time.monotonic()
+    with pytest.raises(RuntimeError, match="camera stopped"):
+        while True:
+            s.update()
+            time.sleep(0.005)
+            assert time.monotonic() - start < 0.6
+    s.stop()
+
+
+def test_a_silent_camd_is_dead_after_the_line_timeout():
+    fake = FakeCamd(frames(3) + ["silent"])
+    s = RemoteSensor(fake.path, DetectorSpec(), 650.0, 1280, 960, dead_after=0.3)
+    start = time.monotonic()
+    with pytest.raises(RuntimeError, match="camera stopped"):
+        while True:
+            s.update()
+            time.sleep(0.02)
+            assert time.monotonic() - start < 1.5
+    s.stop()
+
+
+def test_dark_polarity_refused():
+    with pytest.raises(ValueError, match="decoys need the host pose"):
+        RemoteSensor("/nonexistent.sock", DetectorSpec(polarity="dark"), 650.0, 1280, 960)
+
+
+def test_px_map_applied():
+    fake = FakeCamd(frames(3, px=(10.0, 20.0)), pace=0.003)
+    s = RemoteSensor(fake.path, DetectorSpec(), 650.0, 1280, 960, px_map=lambda p: p + np.array([1000.0, 0.0]), queue_max=64)
+    got = collect(s, 3)
+    assert len(got) == 3 and np.allclose(got[0].px, [1010.0, 20.0])
+    s.stop()
+
+
+def test_clock_jump_reanchors():
+    """The host's clock moves by 1 s after the third frame: the shared Anchor re-anchors once (as VisionSensor does)."""
+    calls = [0]
+
+    def clock():
+        calls[0] += 1
+        return time.monotonic() + (0.0 if calls[0] <= 3 else 1.0)
+
+    fake = FakeCamd(frames(6), pace=0.005)
+    s = RemoteSensor(fake.path, DetectorSpec(), 650.0, 1280, 960, clock=clock, queue_max=64)
+    collect(s, 6)
+    assert s.report()["reanchored"] == 1
+    s.stop()

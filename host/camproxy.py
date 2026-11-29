@@ -1,0 +1,101 @@
+"""The hub's view of camd (06 §6.5): /api/camera/status, /api/camera/snap, /api/camera/stream. camd runs on this machine's loopback
+(paths.url("camd")); each call is a blocking HTTP read, made in a thread so the hub's loop never waits on the camera.
+
+The stream is a pass-through of camd's /stream at fps 10 and 640 wide (camd caps the rate at 5); at most two stream clients
+here (00-R10), a third gets 503. camd unreachable: 503 {"camera": "down"}.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import threading
+import time
+import urllib.error
+import urllib.request
+
+from aiohttp import web
+
+from host import paths
+
+CAMD = paths.url("camd")
+STATUS_TTL = 1.0  # s: health() asks camd at most this often (calverbs.status and frame.cal read it per frame)
+STREAM_CLIENTS = 2  # 00-R10
+STREAM_QUERY = "/stream?fps=10&w=640"
+_cache: dict = {"t": -1e9, "v": {"camera": "down"}}
+_cache_lock = threading.Lock()
+_streams = threading.BoundedSemaphore(STREAM_CLIENTS)
+
+
+def _get(path: str, timeout: float = 3.0):
+    """(status, body bytes, content type) from camd; raises OSError when camd is not answering."""
+    try:
+        with urllib.request.urlopen(CAMD + path, timeout=timeout) as r:
+            return r.status, r.read(), r.headers.get("Content-Type", "")
+    except urllib.error.HTTPError as e:  # camd answered with an error status (its body says why)
+        return e.code, e.read(), e.headers.get("Content-Type", "")
+
+
+def health() -> dict:
+    """camd's /status as a dict, cached for STATUS_TTL; {"camera": "down"} when camd does not answer (blocking: call it in a thread)."""
+    with _cache_lock:
+        if time.monotonic() - _cache["t"] < STATUS_TTL:
+            return _cache["v"]
+    try:
+        _, body, _ = _get("/status", timeout=1.0)
+        v = json.loads(body)
+    except (OSError, ValueError):
+        v = {"camera": "down"}
+    with _cache_lock:
+        _cache["t"], _cache["v"] = time.monotonic(), v
+    return v
+
+
+def _down(msg: str = "camd is not answering") -> web.Response:
+    return web.json_response({"camera": "down", "msg": msg}, status=503)
+
+
+async def status(_request: web.Request) -> web.Response:
+    try:
+        code, body, ctype = await asyncio.to_thread(_get, "/status")
+    except OSError:
+        return _down()
+    return web.Response(body=body, status=code, content_type=ctype.split(";")[0] or "application/json")
+
+
+async def snap(_request: web.Request) -> web.Response:
+    try:
+        code, body, ctype = await asyncio.to_thread(_get, "/snap")
+    except OSError:
+        return _down()
+    return web.Response(body=body, status=code, content_type=ctype.split(";")[0] or "image/jpeg")
+
+
+async def stream(request: web.Request) -> web.StreamResponse:
+    if not _streams.acquire(blocking=False):
+        return web.json_response({"ok": False, "msg": f"{STREAM_CLIENTS} stream clients already"}, status=503)
+    try:
+        up = await asyncio.to_thread(urllib.request.urlopen, CAMD + STREAM_QUERY, None, 5.0)
+    except urllib.error.HTTPError as e:  # camd refused the stream (its limit, or the camera is dead)
+        _streams.release()
+        return web.json_response({"ok": False, "msg": f"camd: {e.code}"}, status=e.code)
+    except OSError:
+        _streams.release()
+        return _down()
+    resp = web.StreamResponse(headers={"Content-Type": up.headers.get("Content-Type", "multipart/x-mixed-replace")})
+    try:
+        await resp.prepare(request)
+        while chunk := await asyncio.to_thread(up.read1, 65536):
+            await resp.write(chunk)
+    except (ConnectionResetError, ConnectionError):
+        pass  # the page went away
+    finally:
+        up.close()
+        _streams.release()
+    return resp
+
+
+def add_routes(app: web.Application) -> None:
+    app.router.add_get("/api/camera/status", status)
+    app.router.add_get("/api/camera/snap", snap)
+    app.router.add_get("/api/camera/stream", stream)

@@ -43,6 +43,8 @@ class Built:
             from vision import cli
 
             i = argv.index("--camera")
+            if i + 1 >= len(argv):
+                raise SystemExit("--camera needs a value: sim | usb:<i> | video:<f> | camd[:<sock>]")
             cls.camera = argv[i + 1]
             cli.parse(cls.camera)
             del argv[i:i + 2]
