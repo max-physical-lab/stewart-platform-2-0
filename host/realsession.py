@@ -1,8 +1,5 @@
 """The host driving a real (or emulated) machine, headless: the bring-up session.
 
-    uv run python -m host.realsession --machine emu            # the emulator in a child process
-    uv run python -m host.realsession --machine real:/dev/cu.usbmodem1101
-
 The same Host as the live session's (host/host.py), on the wall clock (host/realrun.py), over host/realmachine.py.
 It is the real-link counterpart of host/live.py for what bring-up needs before the pages do: connect (the
 calibration refused if absent: host/machsel.py), power (enable, release, stop, clear), hold, a certified way home and
@@ -15,25 +12,25 @@ lessons-from-1.0 D; `force` overrides, for the operator who has a hand on the pl
 the height against yet (the blocks the plate rests on are the user's open call: docs/bringup.md §1.1): z is not guarded. Enable is
 refused while the pose is unknown (host/commands.py's rule); a way to home is certified in the motion space
 (host/safety.py) before it is driven; a crashed tick loop stops the drives (host/realrun.py).
-Console commands: status | power <action> | mode hold|balance | wait <state> | quit. SIGTERM and SIGHUP (and Ctrl-C) end the
-console through `close()`: the tick loop stops, the drives are told `stop` (braked and holding), the port is let go.
+The bring-up console is retired (P1.8): the served machine's commands are host/realcmd.py's, and the session closes through `close()`:
+the tick loop stops, the drives are told `stop` (braked and holding), the port is let go.
 """
 
 from __future__ import annotations
 
-import argparse
 import os
-import signal
-import sys
 from typing import TYPE_CHECKING
 
 import numpy as np
 
-from . import machsel, wire
+from . import calsign, machsel, paths, rezero, wire
+from .absent import AbsentMachine
+from .calib import IDENTITY
+from .calstore import CalStore
 from .host import Hold, Host
-from .linkio import Clock, EventLog, LinkError
+from .lastpose import Keeper
+from .linkio import Clock, EventLog
 from .rate import RATE
-from .realconsole import Terminated, console, terminating
 from .ready import await_ready
 from .realrun import RealRunner
 from .realtwin import home_plan, rig_of, twin_of  # (host/realtwin.py; reallive, certify and realrecord import rig_of / home_plan from here)
@@ -44,7 +41,10 @@ if TYPE_CHECKING:
 READS_MAX_AGE = 0.25  # s: encoder reads older than this are not a pose to judge a release by
 READY_TIMEOUT = 15.0  # link s: what Session.open waits for the machine and its clock fit (host/ready.py)
 RELEASE_TILT = 5.0  # deg of roll/pitch above which a platform is not released (it falls: 1.0 fell 65 mm from 23°)
-MODES = ("hold", "balance")
+# The modes this session takes (host/modereg.py names every mode; a page's `mode idle` is HELD here, and balance is the one Balance
+# the real machine runs so far: the rest of the registry is not on this path yet, P5)
+HELD = "hold"
+REAL_MODES = (HELD, "balance")
 
 
 class Session:
@@ -54,31 +54,39 @@ class Session:
         if np.abs(calib.zero_error).max() > 0:
             self.host.cal = calib.zero_error  # the encoders' zero error, taken out of every read and send (ident/)
         self.runner = RealRunner(self.host, machine, clock, rate, log)
+        self.geom: dict | None = None  # the rig's geometry the calibration is stamped with (host/calsign.py geom_of): the real machine's only
         self.mode = "hold"
         self._twin = None  # (Plant, Safety), built at the first Balance
+        self.keeper: Keeper | None = None  # the whole-turn continuity (host/lastpose.py): on for the real machine, opt-in for emu
 
     @classmethod
     def open(cls, spec: machsel.MachineSpec, scale: float = 1.0, calib_path=None, log_path=None, emu: dict | None = None,
              rate: float = RATE, ball: str = "golf", prepare: bool = True, link_timeout: float | None = None,
-             ready_timeout: float | None = READY_TIMEOUT, camera: str = "none") -> Session:
+             ready_timeout: float | None = READY_TIMEOUT, continuity: bool | None = None, camera: str = "none") -> Session:
         """Gate (the calibration), connect, start the tick loop, and return once it is ready (host/ready.py: every leg's read valid and the
         clock fitted; LinkError naming what is missing after `ready_timeout` link s; None: return at once). MachineRefused / LinkError say
         why not. `prepare`: build what Balance needs (the twin's facts, the motion space, the ball's lag fit: seconds of compute that would
         starve the link's threads) before the tick starts, not at the first Balance. `camera`: host/realsensor.py's spec (a fault holds)."""
-        calib = machsel.gate(spec, calib_path)
+        spec = machsel.resolve(spec)  # (real:sn:<serial> -> the port it is on now; NoDevice if it is not plugged in)
+        rig = rig_of() if spec.kind == "real" else None  # (the real machine's geometry gate; emu and sim have no stamp to check)
+        calib = machsel.gate(spec, calib_path, rig=rig)
         assert calib is not None, "the simulated machine has no real link"
         clock = Clock(scale)
         log = EventLog(log_path, clock, raw=log_path is not None)
+        geom = calsign.geom_of(rig) if rig is not None else None
+        real = spec.kind == "real"  # (an emulator holds the identity wiring, not this file: its journal is not the emulator's to settle)
         r = w = None  # the camera pipe's ends (emu): the read end is the host's, the write end the emulator's
         try:
             log.add("session", machine=str(spec), scale=scale, rate=rate, camera=camera)
             twin = twin_of(ball) if prepare else None  # (before the link opens: the G474 faults a host that is silent for 250 ms)
+            # a journal a dead host left: the G474 may hold its new config, which the handshake must not overwrite (reconcile decides below)
+            adopt = rezero.journal_crcs(CalStore(calib_path, geom=geom), calib) if real else frozenset()
             if camera == "emu":
                 if spec.kind != "emu":
                     raise ValueError("camera emu is the emulator's: --machine emu")
                 r, w = os.pipe()
                 emu = {**(emu or {}), "camera_fd": w}
-            machine, emulator = machsel.open_machine(spec, calib, clock, log, emu, link_timeout)
+            machine, emulator = machsel.open_machine(spec, calib, clock, log, emu, link_timeout, adopt)
         except BaseException:
             log.close()
             if r is not None:
@@ -87,8 +95,23 @@ class Session:
         finally:
             if w is not None:
                 os.close(w)  # (the emulator inherited its own copy, and the pipe's EOF is its exit)
+        rev0 = calib.rev
+        if real:
+            try:  # a journal a dead host left is settled from what the G474 holds, before anything else may move it
+                calib = rezero.reconcile(machine, CalStore(calib_path, geom=geom), calib, log)
+            except BaseException:  # (machine.close() closes the log too)
+                machine.close()
+                if emulator is not None:
+                    emulator.close()
+                raise
+            if machine.hold_enable is None:  # (a held machine keeps its CRC accepted: no CONFIG overwrites what the journal cannot settle)
+                machine.adoptable = frozenset()
         s = cls(machine, calib, clock, log, emulator, rate, ball)
         s._twin = twin
+        s.geom = geom
+        if (real if continuity is None else continuity):  # (the real machine by default; emu opts in)
+            s.keeper = Keeper(machine, str(paths.state_dir() / "last_pose.json"), log)
+        log.add("calibration", rev=calib.rev, code=calib.gate.get("code"), warnings=list(calib.gate.get("warnings", ())))
         s.runner.start()
         try:
             s._attach(camera, r)
@@ -97,15 +120,12 @@ class Session:
         except BaseException:
             s.close()
             raise
+        if s.keeper is not None:  # (before Enable: a G474 that lost its turns while the host was away is held here, not at the first Enable)
+            if calib.rev != rev0:  # (after ready: reconcile committed a new calibration, and its angles are the reference of that frame)
+                s.keeper.seed(calib, calib.rev)
+            s.keeper.check()
+            s.keeper.start()
         return s
-
-    def _attach(self, camera: str, fd: int | None) -> None:
-        """The camera on the tick, once the link and the tick are up (its I/O may take seconds): attached under the lock."""
-        from .realsensor import open_sensor  # noqa: PLC0415 — (a camera-less session loads none of it)
-
-        sensor = open_sensor(camera, rig_of(), self.clock.now, fd=fd, theta=lambda: self.host.sync.theta)
-        with self.runner.lock:
-            self.runner.sensor = sensor
 
     # ---- operator ----
     def status(self):
@@ -177,9 +197,17 @@ class Session:
                 self.clock.sleep(wait)
         return self.wait(("off", "fault"), 10.0)
 
+    def _attach(self, camera: str, fd: int | None) -> None:
+        """The camera on the tick, once the link and the tick are up (its I/O may take seconds): attached under the lock."""
+        from .realsensor import open_sensor  # noqa: PLC0415 — (a camera-less session loads none of it)
+
+        sensor = open_sensor(camera, rig_of(), self.clock.now, fd=fd, theta=lambda: self.host.sync.theta)
+        with self.runner.lock:
+            self.runner.sensor = sensor
+
     def set_mode(self, mode: str) -> None:
-        if mode not in MODES:
-            raise ValueError(f"mode {mode!r}: one of {MODES}")
+        if mode not in REAL_MODES:
+            raise ValueError(f"mode {mode!r}: one of {REAL_MODES}")
         if mode == "balance" and self.runner.sensor_fault is not None:
             raise ValueError(f"camera: {self.runner.sensor_fault}: Balance is not run without its camera (open the session again)")
         self.require_on()
@@ -245,53 +273,21 @@ class Session:
                 "camera": None if self.runner.sensor is None else self.runner.sensor.report(),
                 "camera_fault": self.runner.sensor_fault}
 
+    @classmethod
+    def absent(cls, why: str) -> Session:
+        """A session with no machine behind it yet (host/absent.py): what a hub serves while its device is not plugged in. Nothing is opened
+        and nothing is driven; host/relink.py takes it over when the device comes (RealLive.adopt)."""
+        clock = Clock(1.0)
+        return cls(AbsentMachine(why), IDENTITY, clock, EventLog(None, clock, raw=False))
+
     def close(self, stop: bool = True) -> None:
         """Stop the tick loop, stop the drives (braked and holding, never released) and let go."""
         self.log.add("ticks", **self.runner.jitter())  # (the lateness ring lives in memory only: what the log keeps of how the tick ran)
+        if self.keeper is not None:
+            self.keeper.stop()
         self.runner.stop()
         if self.runner.sensor is not None:
             self.runner.sensor.close()
         self.machine.close(stop=stop)
         if self.emulator is not None:
             self.emulator.close()
-
-
-def serve(spec: machsel.MachineSpec, scale: float = 1.0, log_path=None) -> str | None:
-    """The bring-up console on `spec` (real or emu) until `quit`; None, or the message of a refusal (the exit status's)."""
-    old = terminating()
-    ended = None
-    try:
-        try:
-            s = Session.open(spec, scale if spec.kind == "emu" else 1.0, log_path=log_path)
-        except (machsel.MachineRefused, LinkError) as e:
-            return str(e)
-        except Terminated as e:
-            return f"terminated by {e} before the link was up"
-        try:
-            console(s)
-        except Terminated as e:
-            ended = f"terminated by {e}: the drives were told stop"
-        finally:
-            try:
-                s.close()
-            except Terminated:  # the one signal (the handler fires once) landed inside close(): it is idempotent, finish it
-                s.close()
-    finally:
-        for sig, handler in old.items():
-            signal.signal(sig, handler)
-    return ended
-
-
-def main(argv=None) -> None:
-    ap = argparse.ArgumentParser(description="Drive a real or emulated machine from the host (bring-up console)")
-    machsel.add_argument(ap)
-    machsel.add_real_arguments(ap)
-    args = ap.parse_args(argv)
-    spec = machsel.parse(args.machine)
-    if spec.kind == "sim":
-        sys.exit("the simulated machine is the pages' session: uv run python -m host.server")
-    sys.exit(serve(spec, args.scale, args.log))
-
-
-if __name__ == "__main__":
-    main()

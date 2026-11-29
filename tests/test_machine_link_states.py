@@ -1,0 +1,71 @@
+"""A hub whose G474 is not plugged in is still served (13 §A7, U15 B): its session is absent (host/absent.py), its frames say
+`machine.link = "no_device"`, every motion and calibration verb refuses with the code `no_device`, and host/relink.py takes the device
+over when it is plugged in (RealLive.adopt) and the frames go back to `connected`. Pure: the device, the port list and the open are fakes
+(the emulator's pty is the device's test, after the stamp: tests/test_realdiag_emu.py's fixtures)."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+
+from host import machsel, realcmd, realframe
+from host import relink as relink_mod
+from host.absent import AbsentMachine
+from host.realmachine import DiagRefused
+from host.realsession import Session
+from host.reallive import RealLive
+
+
+def absent_live(emitted: list):
+    spec = machsel.parse("real:sn:D6B0C1")
+    return RealLive(Session.absent("no USB device with serial 'D6B0C1' is plugged in"), spec, {}, emitted.append, None, 1.0)
+
+
+def test_an_absent_machine_has_a_fault_that_says_why_and_refuses_every_drive_and_read():
+    m = AbsentMachine("not plugged in")
+    assert m.status().state == "fault" and "no device" in (m.status().fault or "")
+    with pytest.raises(ValueError, match="no_device"):
+        m.power("enable")
+    with pytest.raises(DiagRefused) as e:
+        m.diag(1.0)
+    assert e.value.code == "no_link"
+
+
+def test_the_frames_say_no_device_while_absent_and_connected_once_adopted():
+    emitted: list = []
+    live = absent_live(emitted)
+    assert live.absent
+    assert realframe.machine(live.spec, live.session.machine.lost, absent=live.absent)["link"] == "no_device"
+
+
+def test_a_motion_or_calibration_verb_is_refused_with_no_device_while_absent():
+    emitted: list = []
+    live = absent_live(emitted)
+    assert realcmd.admit(live, {"type": "move", "target": [0, 0, 0, 0, 0, 0]}, 1) is False
+    assert any(m.get("type") == "refused" and "no_device" in m.get("message", "") for m in emitted), emitted
+
+
+def test_retries_until_the_device_is_there_and_takes_it_over(monkeypatch):
+    emitted: list = []
+    live = absent_live(emitted)
+    monkeypatch.setattr(relink_mod, "BACKOFF", (0.01, 0.02))
+    tries = iter([machsel.NoDevice("still not plugged in"), machsel.NoDevice("still not plugged in")])
+
+    def resolve(spec, ports=None):
+        try:
+            raise next(tries)
+        except StopIteration:
+            return machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1")
+
+    fresh = SimpleNamespace(machine=SimpleNamespace(), close=lambda stop=True: None)
+    monkeypatch.setattr(machsel, "resolve", resolve)
+    monkeypatch.setattr(relink_mod.Session, "open", classmethod(lambda cls, spec, scale=1.0, log_path=None: fresh))
+    monkeypatch.setattr(relink_mod.owner, "claim", lambda device, label: None)
+    monkeypatch.setattr(RealLive, "hold", lambda self, why=None, keep_label=False: None)  # (the fake session has no runner)
+    r = relink_mod.Relink(live, live.spec, 1.0, None)
+    r._run()
+    assert r.tries == 3
+    assert live.session is fresh and live.spec.device == "/dev/cu.usbmodem9"
+    assert not live.absent
+    assert realframe.machine(live.spec, None, absent=live.absent)["link"] == "connected"

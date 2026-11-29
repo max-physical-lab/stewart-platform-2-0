@@ -27,23 +27,28 @@ import numpy as np
 
 DICT = cv2.aruco.DICT_5X5_250  # 5×5 bits: robust at ~15 px a marker; 250 ids is far more than the board's 54
 SURFACES = ("top", "under")
+MARKER_RATIO = 0.75  # the marker side as a fraction of the square: the one definition
 
 
 @dataclass(frozen=True)
 class Target:
     squares: tuple[int, int] = (12, 9)  # along x, y: 234 × 176 mm, 88 inner corners, inside the field at the plate (±143 × ±108 mm)
     square: float = 19.5  # mm, as printed: measure the print (a 10-square span with calipers) and set it
-    marker: float = 14.6  # mm (0.75 of a square: ~65 px at the plate, 9 px a bit)
+    marker: float | None = None  # mm; None: MARKER_RATIO of the square (~65 px at the plate, 9 px a bit)
     surface: str = "top"
     dictionary: int = DICT
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "squares", tuple(self.squares))  # JSON gives a list: equal targets must compare equal
+        if self.marker is None:
+            object.__setattr__(self, "marker", MARKER_RATIO * self.square)
         if self.surface not in SURFACES:
             raise ValueError(f"surface {self.surface!r}: one of {SURFACES}")
 
     def board(self) -> cv2.aruco.CharucoBoard:
         d = cv2.aruco.getPredefinedDictionary(self.dictionary)
-        return cv2.aruco.CharucoBoard(self.squares, self.square, self.marker, d)
+        marker = self.marker if self.marker is not None else MARKER_RATIO * self.square
+        return cv2.aruco.CharucoBoard(self.squares, self.square, marker, d)
 
     def corners(self) -> np.ndarray:
         """(n, 2) board-frame mm of every inner corner, row i = ChArUco id i."""
@@ -112,7 +117,7 @@ def main() -> None:
     ap.add_argument("--dpi", type=int, default=300)
     ap.add_argument("--square", type=float, default=Target.square)
     a = ap.parse_args()
-    t = Target(square=a.square, marker=0.75 * a.square)
+    t = Target(square=a.square)
     cv2.imwrite(str(a.out), sheet(t, a.dpi), [cv2.IMWRITE_PNG_COMPRESSION, 9])
     w, h = t.size()
     print(f"{a.out}: {w:.0f} x {h:.0f} mm board at {a.dpi} dpi; print at 100 %, measure a 10-square span, pass --square to the fit")

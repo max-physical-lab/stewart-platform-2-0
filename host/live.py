@@ -40,14 +40,14 @@ from .host import Hold, Host
 from .machine import calibrate, machine_clocks, wired
 from .motion import Motion
 from .plan import plan_path
-from . import automodes, certify, clock, commands, modectx, modereg, progress, rallylive, report, returner
+from . import automodes, certify, clock, commands, modectx, progress, rallylive, report, returner
 from .policy import POLICY, admit, refusal
 from .livestate import Built, camera_sensor
 from .runner import Runner
 from .rate import RATE  # Hz, the host's ticks (host/rate.py)
 from .safety import Safety
 
-MODES = modereg.MODES  # the one registry of modes (host/modereg.py), published by hello
+from .modereg import MODES  # the one registry of modes (host/modereg.py), published by hello
 MAX_K = 4.0  # fastest timescale
 SPEC = ControlSpec()  # the balancer's
 KF = modectx.KF  # its filter's (host/modectx.py)
@@ -56,7 +56,7 @@ LANDING = 1.5  # s an unpowered machine is left to fall onto its stops before it
 
 class Live(Built):
     rate, spec, max_k = RATE, SPEC, MAX_K
-    kf = KF  # the Balance filter's
+    kf, lease = KF, None  # the Balance filter's; the hub's lease (host/server.py _with_lease; host/snapshot.py EXTERNAL: not state)
     belief = "lagged"  # the host's plate-pose belief (host/host.py BELIEFS); host/limits.py --belief sets it for a ladder
 
     def __init__(self, rig: dict, emit, ball: str = "golf", powered: bool = False, seed=None,

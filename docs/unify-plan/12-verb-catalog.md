@@ -17,7 +17,7 @@
 | type 旗標 | `drives`、`coalesced`：hwc 以 **type** 為鍵（`host/policy.py:22-23` 的 `coalesced={"stream","ranges"}`、`drives={"mode",…}`），所以同一 type 的所有 action 必須一致（`test_type_level_flags_are_uniform`） | `Policy.drives`、`Policy.coalesced` |
 | key 旗標 | `urgent`（繞過佇列）、`pausing`、`paused_ok`（sim 暫停時仍收，即 `TAKEN`） | `Policy.urgent`、`Policy.pausing`、`TAKEN` |
 | args | 參數 schema（型別見 §2）；`?` 為可選 | 線路驗證、CLI parser、`hello.verbs[].args` |
-| widget | playground 控制項的 `data-verb` 值必須等於 `type.action`；本欄是元素 id（00-R7） | `tests/control_verbs.test.mjs` |
+| widget | playground 控制項的 `data-verb` 值必須等於 `type.action`；本欄是元素的 `data-widget`（00-R7；P1.6 改用屬性而非 id：hwc 的 look CSS 以 `#rate` 等既有 id 為選擇器） | `tests/control_verbs.test.mjs` |
 | CLI | `uv run python -m host.client [--hub H] <這一欄>`；`無` 必須附 `cli_why` | `host/client/cli.py` 自動產生（00-R5） |
 | agentArm | kind=real 時，非 GUI 連線送此動詞是否需要 `agentArm`（00-R16）。`—`＝不需要 | `host/agentarm.py` |
 | `gui_only` | 整列或某個參數只收 `role: "gui"`（同源 `Origin`，與 agentArm 同一個判定，13 §A5）的連線；其他連線送來回 `<code>_gui_only`／`force_human_only`，CLI 產生器跳過。所有 kind 都適用（sim／emu 也擋，讓 agent 在 emu 上練的序列與 real 一致）。目前只有三處：`claim.take`（U2）、`power.release` 的 `force`／`hand_on_plate`、`calrun.signoff`（U3），使用者 2026-11-28 定 | `verbs.allowed()`；`test_verbs_parity` 斷言 CLI 無對應旗標 |
@@ -76,7 +76,7 @@
 | `move` | all | lease | drives | — | `target:pose`、`speed?:num`、`dry?:bool` | `move.go`、`ztool.go` | `move --target x,y,z,r,p,w [--speed S] [--dry]`（旗標名＝線路鍵） | 需要（`--dry` 免） | P1.2 |
 | `script` | all | lease | drives | — | `name:str`（pos；sim 的 `scripts.SCRIPTS` 與 real 的 `realscripts.REGISTRY` 是兩張表，由處理器驗）、`params?:params`、`record?:slug`（P1.2 起取代 `{type:record}`） | `script.run` | `run NAME [k=v …] [--record ID]` | 需要 | P1.2；`record` 欄位 P4.3d |
 | `stopScript` | all | **free** | — | paused_ok | — | `script.stop` | `stop-script` | 永遠免 | P1.3 |
-| `ranges` | sim | free | coalesced | — | 現行處理器的鍵（`host/commands.py`） | `target.walls` | 無（`cli_why`: 只供頁面畫可達邊界；agent 用 `geom` 路由） | — | 既有 |
+| `ranges` | sim | free | coalesced | — | 現行處理器的鍵（`host/commands.py`） | —（P1.6：頁面內部對 sliders 的詢問，不是人操作的控制項） | 無（`cli_why`: 只供頁面畫可達邊界；agent 用 `geom` 路由） | — | 既有 |
 | `return` | sim（P5.7 起加 emu／real；P1.2 落地為 sim-only，其他 kind 回 `not_on_kind`） | lease | — | — | `distance?:num`、`azimuth?:num`、`height?:num`（現行處理器三者皆可選）、`offset?`（sim only，08 D9） | `ret.aim` | `return --distance D --azimuth A [--height H]` | 需要 | P1.2；`host/aims.py` P5.5a |
 | `rally` | sim（P5.7 起加 emu／real） | lease | — | — | `params?:params`（現行 `rallylive.configure` 的鍵；P5.7 定型） | `rally.aim` | `rally --distance D --azimuth A --height H` | 需要 | 同上 |
 
@@ -91,7 +91,7 @@
 | `sim.preview` | free | paused_ok | 現行鍵 | `pitcher.preview` | `sim preview …` |
 | `sim.undisturb` | free | paused_ok | 現行鍵 | `disturb.off` | `sim undisturb` |
 | `sim.{place,drop,throw,flick,push,remove}` | lease | — | 現行鍵（`host/world.py:17` `BALL_ACTIONS`） | `pitcher.*` | `sim ACTION [--k v …]` |
-| `sim.{reset,kind}` | lease | — | 現行鍵 | `pitcher.reset`、`pitcher.kind` | `sim reset`、`sim kind NAME` |
+| `sim.{reset,kind}` | lease | — | 現行鍵 | —（P1.6：頁面沒有 Reset 控制項）、`pitcher.kind` | `sim reset`、`sim kind NAME` |
 | `sim.{disturb,stream}` | lease | — | 現行鍵（`host/disturb.py:46` `ACTIONS`） | `disturb.*` | `sim disturb …`、`sim stream …` |
 
 `sim` type 現在已在 `with_action` 與 `refusal_action`（`host/policy.py:27-28`）。「現行鍵」在 P1.2 以 `params?:params`（尾端 `k=v`，放在訊息頂層）落地；`tests/fixtures/playground_msgs.json`（10-X5）錄到實際訊息後再逐列定型；P1.2 不得改變任何 sim 訊息的形狀（`test_wire_golden`）。
@@ -158,7 +158,7 @@ hub 經自己擁有的連線送 console word（`LOG!\n`／`TRC!\n`，現行寫�
 | `/api/report`、`/api/joint`、`/api/heat` | POST | all | worker 子行程（`host/inspect.py:176-177`） | `geom report\|joint\|heat --body JSON` | 同上 |
 | `/api/place` | POST | all | 行程內、鎖內約 0.1 ms（`host/place.py` docstring） | `place --pose x,y,z,r,p,w` | 同上 |
 | `/api/simulate` | GET、POST | **sim only**（00-R9） | 行程內建完整 MuJoCo `Live`（`host/simulate.py:75`） | `simulate [SCENARIO]` | P1.5b |
-| `/runs/` | GET（靜態） | all | 檔案 | `runs ls`、`runs get NAME [-o F]` | CLI P1.3；目錄自 P4.1b 起為 `paths.runs_dir()`（felix＝`~/sp2-state/runs`，07 §8.1） |
+| `/runs/` | GET（靜態） | all | 檔案 | `runs ls`、`runs get NAME [--out F]`（旗標名＝參數名，與動詞列同一條規則） | CLI P1.3；目錄自 P4.1b 起為 `paths.runs_dir()`（felix＝`~/sp2-state/runs`，07 §8.1） |
 | `/api/deploy` | GET | all | 讀狀態 | `deploy` | P4.2a |
 | `/api/deploy/hold` | POST | real（loopback） | — | 無（`cli_why`: 只給 `deploy-felix.sh`） | P4.2a |
 | `/api/camera/status` | GET | emu、real | proxy 到 camd | `camera status` | P3.2b |
@@ -168,6 +168,8 @@ hub 經自己擁有的連線送 console word（`LOG!\n`／`TRC!\n`，現行寫�
 靜態路由（`/`、`/assets/`、`web/`）不是動詞，不列。
 
 ## 5. client（agent 介面）的組成
+
+> P1.3 落地：`host/client/{api,cli,__init__,__main__}.py`；`render.py` 未建（輸出就是 JSON 行，cli.py 內兩行，抽檔等真的有第二種格式）。`--url` 移除，改 `--hub`。`hello.leaseRenewS` 已發（`host/hostframe.py machine_hello`）；`hello.verbs` 尚未發（P1.5 與 hello 其他欄位一起），`verbs` 子命令暫用 client 端同一張表依 hello 的 kind／rig 推導。
 
 - `host/client/api.py`：`Client`（同步 API，現行 `host/client.py:42-` 搬入）。
 - `host/client/cli.py`：**唯一**建立 argparse 的地方；遍歷 `VERBS` 與 `ROUTES`，依 `cli` 字串與 `args` schema 產生子命令。禁止其他模組呼叫 `add_parser(`（`test_verbs_parity` 以 grep 斷言）。04 原寫的手寫 `cli.py`、06 的 `host/client/cal.py`、08 的 `host/client/modes.py` 作廢（00-R5）。

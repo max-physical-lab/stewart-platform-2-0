@@ -15,7 +15,6 @@ write are no work for the tick's GIL; the tick's process takes only the run's ar
 
 from __future__ import annotations
 
-import hashlib
 import re
 import time
 from pathlib import Path
@@ -28,11 +27,13 @@ from ident.log import Recorder
 from ident.log import Run
 from source import provenance
 
-from . import calib
-
-from . import certify, hostframe, robotjson
+from . import certify, paths, robotjson
+from .calstore import sha as calibration_sha
 from .host import ZERO, Host
-from .record import FPS, OUT, run_doc, setpoint_joints
+
+# The makers of a file (the IK of the pose, the run document) load MuJoCo through host/record.py and host/hostframe.py: they are imported
+# where they run (document, make), so the real machine's process imports this module without the simulator (10-C10, 07 F4).
+OUT = paths.runs_dir()  # the recordings' folder: record.OUT's value (the -o default there)
 
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 RESERVED = {"index"}  # the run list's own file (index.json)
@@ -49,7 +50,7 @@ class Recording:
         if not NAME.match(name) or name in RESERVED:
             raise ValueError(f"record name {name!r}: letters, digits, _ - . (a file name), at most 64, not {sorted(RESERVED)}")
         if (OUT / f"{name}.json").exists():
-            raise ValueError(f"record name {name!r}: a recording of that name is there (design/out/runs): choose another")
+            raise ValueError(f"record name {name!r}: a recording of that name is there ({OUT}): choose another")
         self.name, self.label, self.meta, self.trim = name, label, meta, None
         self._tap, self._host = Recorder(), None
         self.sent: list = []  # (link s, crank angles sent) per tick, while the run is on (host/realrun.py sent_log)
@@ -84,10 +85,13 @@ class Recording:
 def document(rig: dict, run: Run, trim, name: str, label: str, meta: dict, sent: list | None = None) -> dict:
     """The hwc.run/1 document of `run` (ident/log.py Run): see the module's doc; host/record.py's run_doc puts it together.
     `sent` (the runner's per-tick (t, angles), when there is one): extra.sent, one row per sample, the angles the host sent that tick."""
+    from .hostframe import Aim  # noqa: PLC0415 (MuJoCo: host/hostframe.py -> host/plan.py)
+    from .record import FPS, run_doc, setpoint_joints  # noqa: PLC0415 (MuJoCo: host/record.py -> balance/plant.py)
+
     dt = float(np.median(np.diff(run.tick_t)))
     step = max(1, round(1 / FPS / dt))
     idx = np.arange(0, len(run.tick_t), step)
-    ref, aim = Host(rig), hostframe.Aim(rig)
+    ref, aim = Host(rig), Aim(rig)
     trim = np.zeros(6) if trim is None else np.asarray(trim, float)
     pose, last = [], ZERO.copy()
     for i in idx:
@@ -133,12 +137,6 @@ def make(run: Run, trim, name: str, label: str, meta: dict, out: str, sent: list
     path = hwcrun.write(out_dir / f"{doc['name']}.json", doc, robotjson.robot_of(rig))
     hwcrun.write_index(out_dir)
     return {"name": doc["name"], "path": str(path), "samples": len(doc["t"])}
-
-
-def calibration_sha() -> str | None:
-    """sha256 of the calibration file host/calib.py loads (default_path()), None when there is none."""
-    path = calib.default_path()
-    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
 
 
 def save_soon(live, rec: Recording, ended: str) -> None:

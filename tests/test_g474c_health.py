@@ -21,3 +21,13 @@ def test_the_uptime_counts_from_boot_in_ms_and_only_grows():
     ups = [h.up_ms for h in ad.health]
     assert len(ups) >= 10 and all(b > a for a, b in zip(ups, ups[1:]))
     assert abs(ups[-1] - w.p.t * 1e3) < 200  # (the frame is up to a tenth of a second old)
+
+
+def test_health_reports_the_turns_each_origin_took_and_their_crc():
+    """After a boot by the CONFIG window the turns are the CONFIG's and their CRC is STATUS's; a continuity pick that differs from the window
+    (firmware/g474/test/ut_turnpick.c) is reported here for the host to journal (host/continuity.py, P0.8)."""
+    w, ad, calib, _ = machine(seed=3, hardened=True)
+    ad.config(w.p.t, calib)
+    go(w, 1.0)
+    h = ad.health[-1]
+    assert h.turns == tuple(calib.turns) and h.turns_crc == ad.cfg_crc == calib.config().crc

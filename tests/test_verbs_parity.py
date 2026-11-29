@@ -1,8 +1,133 @@
 """The two interfaces of one verb table (12-verb-catalog.md §6): every row is reachable from the CLI or says why not."""
 
+from pathlib import Path
+
+import pytest
+
 from host import verbs
 
 
 def test_cli_none_has_reason():
     for v in verbs.rows():
         assert (v.cli is None) == bool(v.cli_why), f"{v.name}: a CLI usage or a reason it has none (cli_why), not both"
+
+
+SAMPLE = {"num": ("2.5", 2.5), "int": ("3", 3), "leg": ("1", 1), "str": ("abc", "abc"), "slug": ("ab-1", "ab-1"),
+          "pose": ("1,2,3,4,5,6", [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]), "deg6": ("1,2,3,4,5,6", [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]),
+          "ma6": ("300", [300] * 6), "legs": ("0,4", [0, 4]),
+          "traj": (str(Path(__file__).parent / "fixtures" / "crank_traj_sample.json"), [[0.0] * 6, [1.0] * 6, [2.0] * 6])}
+
+
+def _example(row) -> tuple[list[str], dict]:
+    """A row's `cli` string read as a usage line, every placeholder given a sample of its argument's type: (argv, the arguments)."""
+    from host.client import cli
+
+    toks = [t.strip("[]") for t in row.cli.split() if t.strip("[]") not in ("…", "")]
+    by, pos = {a.name: a for a in row.args}, [a for a in row.args if a.pos]
+    argv, want, i = list(cli.words(row.cli)), {}, len(cli.words(row.cli))
+
+    def sample(a):
+        return (a.choices()[0], a.choices()[0]) if a.type == "enum" else SAMPLE[a.type]
+    while i < len(toks):
+        t = toks[i]
+        if t.startswith("--"):
+            name = t.split("|")[0][2:].replace("-", "_")
+            a = by[name]
+            if a.type == "bool":
+                argv.append(t.split("|")[0])
+                want[name] = True
+            else:
+                text, want[name] = sample(a)
+                argv += [t, text]
+                i += 1
+        elif t == "k=v":
+            argv.append("a=1")
+            want["a"] = 1.0
+        else:  # a placeholder: the next positional argument
+            a = pos.pop(0)
+            text, want[a.name] = sample(a)
+            argv.append(text)
+        i += 1
+    return argv, want
+
+
+def test_every_cli_round_trips():
+    """Each row's usage line, parsed by the generated CLI, is that row's message (and every argument it names is the row's)."""
+    from host.client import cli
+
+    ap = cli.parser()
+    for v in verbs.rows():
+        if not v.cli or "*" in v.gui_only:
+            continue
+        argv, want = _example(v)
+        ns = ap.parse_args(argv)
+        assert ns.row is v, (v.name, argv)
+        assert cli.message(ns) == {"type": v.type, **({"action": v.action} if v.action else {}), **want}, (v.name, argv)
+    from host.routetable import ROUTES
+
+    for r in ROUTES:
+        if r.cli is None:  # a route with no CLI usage says why (cli_why): nothing to round-trip
+            continue
+        argv, want = _example(r)
+        ns = ap.parse_args(argv)
+        assert ns.row is r and {k: getattr(ns, k) for k in want} == want, (r.path, argv)
+
+
+def test_no_handwritten_subcommands():
+    """host/client/cli.py is the only module of the host that builds subcommands of the hub (12 §5, 00-R5; rl/'s research CLIs are not the
+    host's). host/calcli.py is the one other: the calibration file's offline tool (03 P0.4), never a hub verb, because a sign-off is made
+    at a terminal by the person (U3, 00-README §12)."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    out = sorted(str(f.relative_to(root)) for f in (root / "host").rglob("*.py") if "add_parser(" in f.read_text())
+    assert out == ["host/calcli.py", "host/client/cli.py"], out
+
+
+def test_gui_only_has_no_flag():
+    from host.client import cli
+
+    ap = cli.parser()
+    for ws, row in cli.commands():
+        for name in getattr(row, "gui_only", ()):
+            with pytest.raises(SystemExit):
+                ap.parse_args([*ws, f"--{name.replace('_', '-')}"])
+
+
+def test_every_route_is_listed():
+    """Every non-static route of the sim's and the emulator's server is a row of ROUTES on that kind, and a sim-only one is not on emu."""
+    from host import machsel
+    from host.routetable import ROUTES
+    from host.server import make_app
+
+    static = ("/", "/ws", "/assets/{name}", "/runs", "/hwc")
+    for kind, app in (("sim", make_app()), ("emu", make_app(machine=machsel.parse("emu")))):
+        paths = {r.resource.canonical for r in app.router.routes() if r.resource is not None}
+        api = {p for p in paths if p.startswith("/api/")}
+        listed = {r.path for r in ROUTES if kind in r.kinds and r.path.startswith("/api/")}
+        assert api == listed, (kind, api ^ listed)
+        assert not [p for p in paths if p and p not in api and not p.startswith(static)], (kind, paths - api)  # ("": the web/ catch-all)
+
+
+FIXTURE = "tests/fixtures/verbs.json"  # the rows with a widget, for tests/control_verbs.test.mjs (node reads no Python)
+
+
+def fixture() -> list[dict]:
+    from host import verbs
+
+    return [{"verb": v.name, "widget": v.widget} for v in verbs.rows() if v.widget]
+
+
+def test_the_page_fixture_is_the_verb_table():
+    """tests/fixtures/verbs.json is the table's widget rows (regenerate: uv run python -m tests.test_verbs_parity)."""
+    import json
+    from pathlib import Path
+
+    assert json.loads((Path(__file__).resolve().parents[1] / FIXTURE).read_text()) == fixture()
+
+
+if __name__ == "__main__":
+    import json
+    from pathlib import Path
+
+    (Path(__file__).resolve().parents[1] / FIXTURE).write_text(json.dumps(fixture(), indent=1) + "\n")

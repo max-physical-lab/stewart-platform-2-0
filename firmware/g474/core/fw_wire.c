@@ -163,6 +163,8 @@ size_t fw_wire_health(uint8_t *out, uint16_t seq, const fw_health_t *h) {
     for (int b = 0; b < FW_BUSES; b++) p = u8(p, h->rec[b]);
     p = u8(p, h->reset);
     p = u32(p, h->up_ms);
+    for (int i = 0; i < FW_N; i++) p = u16(p, (uint16_t)h->turns[i]);
+    p = u32(p, h->turns_crc);
     return frame(body, (size_t)(p - body), out);
 }
 
@@ -178,6 +180,8 @@ size_t fw_wire_reply(uint8_t *out, uint16_t seq, bool ok, const char *msg) {
 /* ---- down ---- */
 void fw_deframer_init(fw_deframer *d) { memset(d, 0, sizeof *d); }
 
+enum { CONFIG_LEN = 2 + FW_N + FW_N + 2 * FW_N + 2 * FW_N }; /* CONFIG's payload without the tail: seq, addr, sign, turns, current */
+
 static int parse(const uint8_t *b, size_t n, fw_down *m) { /* b: type + payload (the CRC cut); host/wire.py _decode */
     const uint8_t *p = b + 1;
     size_t len = n - 1;
@@ -191,12 +195,16 @@ static int parse(const uint8_t *b, size_t n, fw_down *m) { /* b: type + payload 
         memcpy(&m->seq, p, 2);
         m->action = p[2] - 1;
         m->leg = p[2] == FW_POWER_REBOOT + 1 ? p[3] : 0;
-    } else if (b[0] == WT_CONFIG && len == 2 + FW_N + FW_N + 2 * FW_N + 2 * FW_N) {
+    } else if (b[0] == WT_CONFIG && (len == CONFIG_LEN || (len == CONFIG_LEN + 1 + 4 * FW_N && p[CONFIG_LEN] < (1u << FW_N)))) {
         memcpy(&m->seq, p, 2);
         memcpy(m->addr, p + 2, FW_N);
         memcpy(m->sign, p + 2 + FW_N, FW_N);
         memcpy(m->turns, p + 2 + 2 * FW_N, 2 * FW_N);
         memcpy(m->current, p + 2 + 4 * FW_N, 2 * FW_N);
+        if (len > CONFIG_LEN) { /* the optional tail (wire rev 2): a mask, then q_ref for the legs it names */
+            m->ref_mask = p[CONFIG_LEN];
+            memcpy(m->q_ref, p + CONFIG_LEN + 1, 4 * FW_N);
+        }
     } else if (b[0] == WT_ORIGIN && len == 2 + 2 * FW_N) {
         memcpy(&m->seq, p, 2);
         memcpy(m->turns, p + 2, 2 * FW_N);

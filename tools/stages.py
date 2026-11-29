@@ -115,14 +115,14 @@ def _slug(cmd: str) -> str:
     return "".join(c if c.isalnum() else "-" for c in cmd.replace("uv run python -m ", "").replace("npm run ", ""))[:40].strip("-")
 
 
-def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float) -> int:
+def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Path = ROOT) -> int:
     """One stage under the heartbeat; its exit code (STALLED_RC if the watchdog killed it, 128+signal if interrupted)."""
     log = out / s["log"]
     t0 = time.time()
     s.update(state="running", started=_now(), bytes=0, cpu_s=0.0, silent_s=0.0)
     interrupted: list[int] = []
     with open(log, "wb") as fh:
-        proc = subprocess.Popen(["sh", "-c", s["cmd"]], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
+        proc = subprocess.Popen(["sh", "-c", s["cmd"]], cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
                                 env={**os.environ, "PYTHONUNBUFFERED": "1", "SP2_STAGED": "1"})
         counted = [0]  # bytes through the pump: the log's size and what the caller sees are the same stream
         pump = threading.Thread(target=_pump, args=(proc.stdout, fh, counted), daemon=True)
@@ -200,7 +200,7 @@ def _kill(proc: subprocess.Popen) -> None:
 
 
 def run(name: str, cmds: list[str], out: Path, first: int = 1, tick: float = 30.0, stall_min: float = 30.0, ident: str | None = None,
-        allow_dup: bool = False) -> int:
+        allow_dup: bool = False, cwd: Path = ROOT) -> int:
     """Run `cmds` as the pipeline `name` from stage `first`; 0 when all pass, else the failing stage's code. `ident` names the job in the
     registry (default `pipeline:name`): the same ident already running on this machine is refused (DUP_RC) at the same commit and reported
     at another, unless `allow_dup`."""
@@ -215,12 +215,12 @@ def run(name: str, cmds: list[str], out: Path, first: int = 1, tick: float = 30.
             return DUP_RC
     reg = register(name, ident, out, ROOT, {"commit": st.data["commit"]})
     try:
-        return _run_stages(st, cmds, out, first, tick, stall_min)
+        return _run_stages(st, cmds, out, first, tick, stall_min, cwd)
     finally:
         reg.unlink(missing_ok=True)
 
 
-def _run_stages(st: Status, cmds: list[str], out: Path, first: int, tick: float, stall_min: float) -> int:
+def _run_stages(st: Status, cmds: list[str], out: Path, first: int, tick: float, stall_min: float, cwd: Path = ROOT) -> int:
     name = st.data["name"]
     if first > 1 and (out / "status.json").exists():  # (a resume keeps what the earlier stages recorded)
         old = json.loads((out / "status.json").read_text())
@@ -229,7 +229,7 @@ def _run_stages(st: Status, cmds: list[str], out: Path, first: int, tick: float,
     st.save()
     for s in st.data["stages"][first - 1:]:
         t0 = time.time()
-        rc = run_stage(st, s, out, tick, stall_min * 60)
+        rc = run_stage(st, s, out, tick, stall_min * 60, cwd)
         s.update(rc=rc, ended=_now(), elapsed_s=round(time.time() - t0, 1))
         if s["state"] == "running":
             s["state"] = "done" if rc == 0 else "failed"
@@ -264,7 +264,7 @@ def main(argv: list[str] | None = None) -> int:
     if "--" in argv:  # `exec [options] -- command …`: everything after is the job's own argv
         i = argv.index("--")
         argv, cmd = argv[:i], argv[i + 1:]
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     ap.add_argument("verb", choices=("run", "exec", "status", "list", "ps"))
     ap.add_argument("name", nargs="?")
     ap.add_argument("--from", dest="first", type=int, default=1)
@@ -286,7 +286,7 @@ def main(argv: list[str] | None = None) -> int:
         line = shlex.join(cmd)
         name = a.name or _slug(line) or "job"
         out = OUT / "jobs" / f"{time.strftime('%Y%m%d-%H%M%S')}-{name}-{os.getpid()}"
-        return run(name, [line], out, 1, a.tick, a.stall, ident=line, allow_dup=allow)
+        return run(name, [line], out, 1, a.tick, a.stall, ident=line, allow_dup=allow, cwd=Path.cwd())  # the caller's tree (lane.sh's hand-over runs main's stages.py)
     if a.name not in PIPELINES:
         ap.error(f"name one of {', '.join(PIPELINES)}")
     out = OUT / a.name

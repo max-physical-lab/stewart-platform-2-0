@@ -13,6 +13,7 @@ import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 ROOT = Path(__file__).resolve().parent.parent
 SELECTED_BY = ("*.py", "*.js", "*.mjs", "*.sh", "lab")  # any source file may add a duplicate
@@ -23,39 +24,29 @@ class Rule:
     pattern: str  # a line regex (Python re, per line)
     globs: tuple[str, ...]  # git ls-files pathspecs it searches
     most: int = 1  # files allowed to match
-    only: tuple[str, ...] = ()  # when set: the owner(s), the files allowed (most of them may match); KNOWN lists the others
+    only: tuple[str, ...] = ()  # when set: the files allowed (most of them may match)
     skip: tuple[str, ...] = ()  # path prefixes left out (tests restate values on purpose)
 
 
 PY = ("*.py",)
 RULES: dict[str, Rule] = {
-    "TURN": Rule(r"^TURN\s*=\s*2\s*\*", PY, only=("host/calib.py",)),  # 2π/16, one crank turn; 03 F13 counts the test copy too
+    "TURN": Rule(r"^TURN\s*=\s*2\s*\*", PY),  # 2π/16, one crank turn; 03 F13 counts the test copy too
     "MODES": Rule(r"""^MODES\s*=.*["'](idle|hold|balance|stream|move|script)["']""", PY, only=("host/modereg.py",)),
     "ACTIONS": Rule(r'^ACTIONS = \("enable"', PY, only=("host/wiremsg.py",)),
     "const CAN": Rule(r"\bconst CAN\b", ("web/*.js", "web/*.mjs", "web/*.html"), most=0),
-    "calibration_sha": Rule(r"^def calibration_sha\b", PY),
+    "calibration_sha": Rule(r"^def sha\b", ("host/*.py",)),  # P0.1: host/calstore.py sha() is the one calibration hash
     "th_q/theta_of": Rule(r"^def (th_q|theta_of)\b", PY),
-    "marker 0.75": Rule(r"marker\s*=\s*0\.75 \*", PY),
-    "glide lambda": Rule(r"lambda sp: plan_path", ("host/*.py",), only=("host/modectx.py",)),
-    "KFSpec()": Rule(r"KFSpec\(\)", ("host/*.py",), only=("host/modectx.py",)),
     "FIRST_SCALE": Rule(r"^FIRST_SCALE\s*=", ("host/*.py",), only=("host/ladder.py",)),
     "RUNG": Rule(r"^RUNG\s*=", ("host/*.py",), only=("host/ladder.py",)),
-    "machine IPs": Rule(r"100\.118\.39\.104|100\.79\.106\.79", ("*.py", "*.sh", "*.mjs", "*.js", "lab"),
+    "glide lambda": Rule(r"lambda sp: plan_path", ("host/*.py",), only=("host/modectx.py",)),
+    "KFSpec()": Rule(r"KFSpec\(\)", ("host/*.py",), only=("host/modectx.py",)),
+    "machine IPs": Rule(r"100\.118\.39\.104|100\.79\.106\.79", ("*.py", "*.sh", "*.mjs", "*.js", "lab", "deploy/endpoints.json"),
                         only=("deploy/endpoints.json",), skip=("tests/",)),  # 07 P4.1c: tests pin the values they check
 }
 
-# rule -> (the step that removes the duplicates, the files that match today besides the rule's owner). Exact; only shrinks.
+# rule -> (the step that removes the duplicates, the files that match today). Exact; only shrinks.
 KNOWN: dict[str, tuple[str, set[str]]] = {
-    "TURN": ("P0 (host/calib.py)", {"host/emu/rig.py", "host/rezero.py", "ident/boardhome.py", "tests/test_g474c_app.py"}),
-    "MODES": ("P1.4", {"host/realframe.py", "host/realsession.py", "host/trial.py"}),
-    "const CAN": ("P1.8", {"web/control/power.js", "web/zmove/main.js"}),
-    "calibration_sha": ("P4.3b", {"host/legs/run.py", "host/realrecord.py"}),
-    "th_q/theta_of": ("P3.1", {"host/legs/safety.py", "ident/boardcal.py", "ident/boardrun.py"}),
-    "marker 0.75": ("P3.1", {"ident/boardcal.py", "vision/backing.py", "vision/camd.py", "vision/target.py"}),
-    "KFSpec()": ("P5.1 real half (realsession); host/modes.py's default is in the signed closure: stamp day",
-                 {"host/modes.py", "host/realsession.py"}),
-    "machine IPs": ("P4.1b/P4.1c", {"host/server.py", "ident/boardrun.py", "ident/skipwatch.py", "tools/felix-lib.sh",
-                                    "tools/pgperf.mjs", "tools/where.sh", "vision/camd.py"}),
+    "KFSpec()": ("P5.1 real half (realsession); host/modes.py default is in the closure: stamp day", {"host/modes.py", "host/realsession.py"}),
 }
 
 
@@ -82,9 +73,9 @@ def check(rules: dict[str, Rule], known: dict[str, tuple[str, set[str]]], hit) -
             if name in known:
                 errors.append(f"{name}: single source now ({sorted(hits)}): drop it from KNOWN")
             continue
-        listed, hits = known.get(name, ("", set()))[1], hits - set(rule.only)  # KNOWN: the files besides the owner
-        if hits - listed:
-            errors.append(f"{name}: new duplicate {sorted(hits - listed)} (allowed: {rule.only or rule.most})")
+        listed = known.get(name, ("", set()))[1]
+        if hits - listed - set(rule.only):  # (the owner(s) of an `only` rule are the one allowed match)
+            errors.append(f"{name}: new duplicate {sorted(hits - listed - set(rule.only))} (allowed: {rule.only or rule.most})")
         if listed - hits:
             errors.append(f"{name}: fixed {sorted(listed - hits)}: drop from KNOWN")
     errors += [f"{name}: KNOWN names no rule" for name in set(known) - set(rules)]
@@ -120,7 +111,11 @@ def first_known() -> dict[str, tuple[str, set[str]]]:
         return KNOWN
     src = subprocess.run(["git", "show", f"{shas[-1]}:{rel}"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     value = next(n.value for n in ast.parse(src).body if isinstance(n, ast.AnnAssign) and getattr(n.target, "id", "") == "KNOWN" and n.value)
-    return ast.literal_eval(value)
+    known = cast(dict[str, tuple[str, set[str]]], ast.literal_eval(value))
+    return {k: (step, {RENAMED.get(f, f) for f in files}) for k, (step, files) in known.items()}
+
+
+RENAMED = {"host/legs/safety.py": "host/crankrig/crankmap.py"}  # a file that moved (00-R23): the same duplicate under its new name, not a new one
 
 
 def test_known_only_shrinks() -> None:

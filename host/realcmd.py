@@ -1,9 +1,9 @@
 """The real machine's commands (host/reallive.py): what a page may send, who may, and what each does.
 
-Everyone watches; the lease (hwc.serve.lease) says who commands. Stop is every page's. Anything else that drives the machine (a power
-action but stop, a mode, a script) is taken only from the page that holds the lease, and a page holds it after a
-`claim` (taken, a no-op: the lease is renewed by any command the session takes, so a script client sends one a second to keep it
-past hwc.serve.lease.LEASE). A page that has not claimed is refused with the way out in the message.
+Everyone watches; the lease (hwc.serve.lease; the rules both sessions apply: host/leasing.py) says who commands. Stop and a script's
+Stop are every page's. Anything else is taken from the page that holds the lease, or from any page while nobody holds it (that page
+then does); a `claim` takes or renews it (a client driving the machine sends one each leaseRenewS). A page refused is told who has
+control and the way out.
 
 `run` executes on a command thread (the machine answers a power action within REPLY_TIMEOUT: never on the server loop); the
 actions are host/realsession.Session's own (its release guard, its enable rule), nothing new."""
@@ -12,7 +12,8 @@ from __future__ import annotations
 
 from hwc.serve.inbox import refusal
 
-from . import realmove, realrecord, realscripts, verbs, wire
+from . import agentarm, calverbs, leasing, modegate, realmachine, realmove, realrecord, realscripts, verbs, wire
+from .crankrig import verbs as crankverbs
 from .policy import KINDS, REAL_POLICY
 
 
@@ -24,18 +25,31 @@ def admit(live, msg, page) -> bool | str:
         return _no(live, page, msg, "a command is a JSON object with a string type (and action)")
     if kind not in KINDS:
         return _no(live, page, msg, f"unknown command {kind!r}")
-    if why := verbs.allowed(verbs.find(msg), live.spec.kind, getattr(live, "rig_kind", "platform")):
+    if why := (verbs.allowed(verbs.find(msg), live.spec.kind, getattr(live, "rig_kind", "platform")) or leasing.gui_refusal(live, msg, page)
+               or (kind == "claim" and verbs.find(msg) is None and f"claim: no action {act!r} (none, or take)")):
+        return _no(live, page, msg, why)
+    if live.absent and kind in NEEDS_DEVICE:  # no device yet (host/absent.py): nothing that drives or calibrates
+        return _no(live, page, msg, f"no_device: {live.session.machine.why}: the G474 is not plugged in (the frames say so)")
+    if why := agentarm.check(live, msg, page):  # an agent on the real machine: only while the user armed it (13 §A5)
         return _no(live, page, msg, why)
     if kind == "claim":
-        return "claimed"
+        return leasing.admit_claim(live, msg, page)
+    if kind == "agent":  # agent.arm (a GUI's: gui_refusal above), acted on at once
+        try:
+            return agentarm.arm(live, msg, page)
+        except ValueError as e:
+            return _no(live, page, msg, str(e))
     if not leads(live, msg, page):
-        return _no(live, page, msg, f"{kind}: this page is read-only until it claims the machine ({{type: claim}})")
+        return _no(live, page, msg, leasing.not_leading(live, msg))
     return True
 
 
+NEEDS_DEVICE = frozenset({"power", "mode", "move", "script", "stopScript", "legs", "calrun", "stream"})  # the verbs that move or calibrate
+
+
 def leads(live, msg, page) -> bool:
-    """Whether `page` may send this command now: Stop is every page's, the rest the lease holder's alone."""
-    return REAL_POLICY.key(msg) in REAL_POLICY.free or live.lease.holder == page
+    """Whether `page` may send this command now (host/leasing.py: a free verb, or the lease nobody's, this page's, or lapsed)."""
+    return leasing.leads(live, msg, page, REAL_POLICY)
 
 
 def refused(msg, why: str, page) -> dict:
@@ -54,11 +68,31 @@ def power(live, msg: dict) -> None:
     action = msg.get("action")
     if action not in wire.ACTIONS:
         raise ValueError(f"power: {action!r}: one of {wire.ACTIONS}")
+    if live.crank is not None:  # the crank-level rig: its engine's own enable, release, stop (host/crankrig/verbs.py power)
+        with live.crank.lock:
+            crankverbs.power(live.crank.eng, action, msg.get("leg"))
+        return
     try:
         live.session.power(action, force=msg.get("force") is True, leg=msg.get("leg"))
     finally:
         if action != "enable":
             live.hold()
+
+
+def mode(live, name: str) -> None:
+    """A mode (host/modegate.py says which may run): idle holds; move and script hold with their label (Go and Run need no mode
+    switch: modeless, 04 P1.4); the rest is refused with what it misses."""
+    if why := modegate.refusal(modegate.report(live), name):
+        raise ValueError(why)
+    if name == "idle":
+        live.session.set_mode("hold")
+        live.hold()
+    elif name in modegate.RUNS:
+        live.session.require_on()
+        live.hold(keep_label=True)
+        live.session.mode = name
+    else:
+        raise ValueError(f"mode {name!r}: one of {list(modegate.MODES)}")
 
 
 def run(live, page, msg: dict) -> None:
@@ -70,10 +104,9 @@ def run(live, page, msg: dict) -> None:
     if kind == "power":
         power(live, msg)
     elif kind == "mode":
-        if msg.get("mode") != "idle":
-            raise ValueError(f"mode {msg.get('mode')!r}: the real machine holds (idle) for now")
-        live.session.set_mode("hold")
-        live.hold()
+        mode(live, str(msg.get("mode")))
+    elif kind == "readiness":
+        live._out({"type": "readiness", "to": page, **modegate.report(live)})
     elif kind == "script" and msg.get("record") is not None:
         record(live, page, msg)
     elif kind == "script":
@@ -82,12 +115,58 @@ def run(live, page, msg: dict) -> None:
         realmove.start(live, page, msg)
     elif kind == "stopScript":
         realscripts.stop(live)
+    elif kind == "legs":
+        legs(live, msg)
+    elif kind == "fw":
+        fw_log(live, page, msg)
+    elif kind == "cal" or kind == "calrun":  # the calibration verbs (12 §3.5; host/calverbs.py)
+        calverbs.run(live, page, msg)
+    elif kind == "calrun":
+        calrun(live, msg)
     else:
         raise ValueError(f"{kind}: not on the real machine yet")
 
 
+def fw_log(live, page, msg: dict) -> None:
+    """fw.log: the console text of the G474, read with the reader held and the drives off (RealMachine.diag). Refused with its code
+    (streaming, no_link, busy) as a ValueError, which the page gets as a refusal."""
+    try:
+        got = live.session.machine.diag(float(msg.get("wait", 1.0)))
+    except realmachine.DiagRefused as e:
+        raise ValueError(str(e)) from e
+    live._out({"type": "fw", "to": page, **got})
+
+
+def legs(live, msg: dict) -> None:
+    """A legs verb (crankrig/verbs.py) on the crank-level rig: its outcome in words is the engine's note (the frame's `legs.note`)."""
+    if live.crank is None:
+        raise ValueError("legs: this machine is not a crank-level rig")
+    with live.crank.lock:
+        out = crankverbs.run(live.crank.eng, msg.get("action"), msg)
+        live.crank.eng.note = out
+
+
+def calrun(live, msg: dict) -> None:
+    """A calibration verb that acts on the running machine (host/calverbs.py); crank-level only in P1.7."""
+    if live.crank is None:
+        raise ValueError("calrun: this machine is not a crank-level rig")
+    eng, action = live.crank.eng, msg.get("action")
+    with live.crank.lock:
+        if action == "trim":
+            out = calverbs.trim(eng, int(msg["leg"]), float(msg["deg"]))
+        elif action == "current":
+            out = calverbs.current(eng, [float(x) for x in (msg["ma"] if isinstance(msg["ma"], list) else [msg["ma"]] * 6)])
+        elif action == "zero.apply":
+            if msg.get("source") != "manual":
+                raise ValueError(f"zero.apply: source {msg.get('source')!r}: manual only (P1.7)")
+            out = calverbs.zero_apply(eng, crankverbs.legs_of(msg["legs"]), msg.get("truth_deg"), int(msg["expect_rev"]), msg.get("keep_fraction") is True)
+        else:
+            raise ValueError(f"calrun: no action {action!r}")
+        eng.note = out
+
+
 def record(live, page, msg: dict) -> None:
-    """A script with `record` (a slug, or "" for a stamped name): run `msg.name` and record it as design/out/runs/<record>.json
+    """A script with `record` (a slug, or "" for a stamped name): run `msg.name` and record it as <runs_dir>/<record>.json (host.paths)
     (host/realrecord.py); refused before anything starts if either fails. ({type: record} is gone: 00-R3.)"""
     name = msg.get("name")
     if name not in realscripts.REGISTRY:

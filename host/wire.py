@@ -21,7 +21,10 @@ Down (PC -> G474), one TARGET every host tick (800 Hz):
   0x02 POWER   seq u16, action u8 (ACTIONS: enable release stop clear reboot), and for `reboot` only leg u8 (0-5, the
                leg whose drive is rebooted: allowed only in off/fault)           -> REPLY
                (3 bytes of payload, or 4 for reboot; any other length or a leg > 5 is not a frame)
-  0x03 CONFIG  seq u16, addr 6 x u8, sign 6 x i8, turns 6 x i16, current 6 x u16 mA   -> REPLY
+  0x03 CONFIG  seq u16, addr 6 x u8, sign 6 x i8, turns 6 x i16, current 6 x u16 mA [, ref mask u8, q_ref 6 x f32]   -> REPLY
+               (wire rev 2: the optional tail names, per leg, the crank angle the host last saw it at rest at, rad, the G474's frame;
+               a boot picks the whole turn of a leg nearest it instead of reading it from the window `turns` gives. Not in the
+               crc below. A G474 of rev 1 drops the longer frame, so the host sends the tail only when it has a reference.)
                (host/calib.py: CAN address of each leg, which way +q turns it, the homing turn count, the drive's
                working current (0x83, no-save form, written at the boot's provisioning: CURRENT_MIN..CURRENT_MAX);
                the G474 applies it and reports crc32 of the 36 bytes after `seq` (<6B6b6h6H) in every STATUS: `cfg`)
@@ -64,7 +67,7 @@ import numpy as np
 
 from .wireframe import MAX_FRAME, WireError, cobs_decode, cobs_encode, crc16, frame  # noqa: F401 — the codec's framing, re-exported
 from .wiremsg import (  # noqa: F401 — the vocabulary (host/wiremsg.py), re-exported: `wire.Target`, `wire.STATES`, ... is what the users call
-    ACTIONS, CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN, DRIVES, LEG_ACTIONS, MAX_TEXT, N, NO_TURN, NONE_US, QOK_ALL, RESETS, STATES, T_CONFIG,
+    ACTIONS, CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN, DRIVES, LEG_ACTIONS, MAX_TEXT, N, NO_TURN, NONE_US, QOK_ALL, QREF_MAX, RESETS, STATES, T_CONFIG,
     T_HEALTH, T_ORIGIN, T_POWER, T_REPLY, T_STATUS, T_TARGET, ConfigCmd, HealthMsg, OriginCmd, PowerCmd, Reply, StatusMsg, Target, config_crc,
 )
 
@@ -105,6 +108,8 @@ def _encode(msg) -> bytes:
                            *msg.asks, *msg.misses, *msg.skips, *msg.slips, *msg.giveups, *msg.tec, *msg.rec)
         if msg.reset is not None and msg.up_ms is not None:
             body += struct.pack("<BI", msg.reset, msg.up_ms)
+            if msg.turns is not None and msg.turns_crc is not None:
+                body += struct.pack("<6hI", *msg.turns, msg.turns_crc)
         return frame(T_HEALTH, body)
     if isinstance(msg, Target):
         q = np.asarray(msg.q, float)
@@ -123,7 +128,12 @@ def _encode(msg) -> bytes:
             raise WireError(f"power {msg.action} takes no leg")
         return frame(T_POWER, struct.pack("<HB", msg.seq, code))
     if isinstance(msg, ConfigCmd):
-        return frame(T_CONFIG, struct.pack("<H6B6b6h6H", msg.seq, *msg.addr, *msg.sign, *msg.turns, *msg.current))
+        body = struct.pack("<H6B6b6h6H", msg.seq, *msg.addr, *msg.sign, *msg.turns, *msg.current)
+        if msg.q_ref is not None:  # wire rev 2's tail: mask u8, q_ref 6 x f32 (0 where the mask is clear)
+            if len(msg.q_ref) != N or any(x is not None and not (math.isfinite(x) and abs(x) <= QREF_MAX) for x in msg.q_ref):
+                raise WireError(f"config q_ref: {N} entries, each None or finite within +-{QREF_MAX:.3g} rad")
+            body += struct.pack("<B6f", sum(1 << i for i, x in enumerate(msg.q_ref) if x is not None), *(0.0 if x is None else x for x in msg.q_ref))
+        return frame(T_CONFIG, body)
     if isinstance(msg, OriginCmd):
         return frame(T_ORIGIN, struct.pack("<H6h", msg.seq, *msg.turns))
     if isinstance(msg, StatusMsg):
@@ -172,8 +182,17 @@ def _decode(kind: int, p: bytes):
             raise WireError(f"power {action}: trailing bytes")
         return PowerCmd(seq, action)
     if kind == T_CONFIG:
-        seq, *rest = struct.unpack("<H6B6b6h6H", p)
-        return ConfigCmd(seq, tuple(rest[:6]), tuple(rest[6:12]), tuple(rest[12:18]), tuple(rest[18:]))
+        n0 = struct.calcsize("<H6B6b6h6H")
+        if len(p) not in (n0, n0 + struct.calcsize("<B6f")):
+            raise WireError(f"config: {len(p)} bytes of payload")
+        seq, *rest = struct.unpack("<H6B6b6h6H", p[:n0])
+        ref = None
+        if len(p) > n0:
+            mask, *qs = struct.unpack("<B6f", p[n0:])
+            if mask >> N:
+                raise WireError(f"config q_ref mask 0x{mask:02x}")
+            ref = tuple(q if mask >> i & 1 else None for i, q in enumerate(qs))
+        return ConfigCmd(seq, tuple(rest[:6]), tuple(rest[6:12]), tuple(rest[12:18]), tuple(rest[18:]), ref)
     if kind == T_ORIGIN:
         seq, *turns = struct.unpack("<H6h", p)
         return OriginCmd(seq, tuple(turns))
@@ -190,13 +209,14 @@ def _decode(kind: int, p: bytes):
         return StatusMsg(seq, st, fw, cfg, vals[18], vals[19], vals[20])
     if kind == T_HEALTH:
         base = 2 + 5 * 4 + 5 * 6 * 4 + 4
-        if len(p) not in (base, base + 5): raise WireError("health: wrong length")  # (the layout before reset/up_ms is base: read, with no reset to tell)
+        if len(p) not in (base, base + 5, base + 21): raise WireError("health: wrong length")  # (older layouts: base, then + reset/up_ms; each read with None for what it lacks)
         v = struct.unpack("<H5I30I4B", p[:base])  # seq, the core's five, asks/misses/skips/slips/giveups (six each), tec (2), rec (2)
-        reset, up_ms = struct.unpack("<BI", p[base:]) if len(p) > base else (None, None)
+        reset, up_ms = struct.unpack("<BI", p[base:base + 5]) if len(p) > base else (None, None)
+        tail = struct.unpack("<6hI", p[base + 5:]) if len(p) > base + 5 else None
         if reset is not None and reset >= len(RESETS): raise WireError("health: reset cause out of range")
         f5_deferred, f5_clipped, stray, bad_crc, tx_refused = v[1:6]
         return HealthMsg(v[0], f5_deferred, f5_clipped, stray, bad_crc, tx_refused, v[36:38], v[38:40], v[6:12], v[12:18], v[18:24], v[24:30], v[30:36],
-                         reset, up_ms)
+                         reset, up_ms, None if tail is None else tail[:6], None if tail is None else tail[6])
     if kind == T_REPLY:
         seq, ok = struct.unpack("<HB", p[:3])
         text, end = _read_text(p, 3)

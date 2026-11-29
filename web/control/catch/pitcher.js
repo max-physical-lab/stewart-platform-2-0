@@ -14,7 +14,7 @@
 // Small: the presets and the buttons; medium: the pad and the throw's
 // sliders; large: spin and the numbers.
 import { words } from '../hostwords.js';
-import { button, el, note, select } from '../ui.js';
+import { button, el, note, select, tag } from '../ui.js';
 import { BY, ENVELOPES, PRESETS, RANGE, command, fromLog, randomShot, toLog } from './throwspec.js';
 
 // Keep (x, y) within R: the axis being moved gives way.
@@ -54,15 +54,18 @@ function row(label, { lo, hi, log = true, zero = false, fix = 0, unit = '' }, on
 export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThrow = (..._a) => {} } = {}) {
   const status = note(), mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
   const kind = select('', [], '', (k) => { status.set(''); sim('kind', { kind: k }); ask(); });
-  const remove = el('button', { class: 'x', title: 'take the ball away', onclick: () => { status.set(''); sim('remove'); } }, '×');
+  const remove = tag(el('button', { class: 'x', title: 'take the ball away', onclick: () => { status.set(''); sim('remove'); } }, '×'), 'sim.remove', 'pitcher.remove');
   const act = (label, action, title) => Object.assign(button(label, () => { status.set(''); sim(action); }), { title });
-  const flickBtn = act('Flick', 'flick', ''), pushBtn = act('Push', 'push', ''); // titles from the host's hand (configure)
-  const placeBtn = act('Place', 'place', 'set a ball down at the center'), throwBtn = button('Throw', go, true);
+  const flickBtn = tag(act('Flick', 'flick', ''), 'sim.flick', 'pitcher.flick'); // titles from the host's hand (configure)
+  const pushBtn = tag(act('Push', 'push', ''), 'sim.push', 'pitcher.push');
+  const placeBtn = tag(act('Place', 'place', 'set a ball down at the center'), 'sim.place', 'pitcher.place');
+  const throwBtn = tag(button('Throw', go, true), 'sim.throw', 'pitcher.throw');
+  tag(kind.root, 'sim.kind', 'pitcher.kind');
   let shot = { ...PRESETS.drop1[1] }, envelope = null, world = null, timer = 0;
 
   // ---- the pad: the plate from above, x right, y up (SVG y down); the hand on the rim ----
   const P = plate * 1.3, bR = plate * 0.08;
-  const pad = svg('svg', { viewBox: `${-P} ${-P} ${2 * P} ${2 * P}`, class: 'pad', role: 'img', 'aria-label': 'aim the throw' });
+  const pad = tag(svg('svg', { viewBox: `${-P} ${-P} ${2 * P} ${2 * P}`, class: 'pad', role: 'img', 'aria-label': 'aim the throw' }), 'sim.preview', 'pitcher.preview');
   const env = svg('circle', { class: 'env', r: 0 }), envText = svg('text', { class: 'env-t', 'text-anchor': 'middle' });
   envText.textContent = 'Balance verified';
   const way = svg('line', { class: 'way' }), hand = svg('circle', { class: 'handle', r: bR * 0.8 });
@@ -77,7 +80,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     preset.set('');
   });
   const pool = select('', Object.entries(ENVELOPES), 'drops20', (..._a) => {});
-  const die = Object.assign(button('🎲', () => roll()), { title: 'a random throw within the envelope' });
+  const die = tag(Object.assign(button('🎲', () => roll()), { title: 'a random throw within the envelope' }), 'sim.drop', 'pitcher.drop');
   const height = row('height', { lo: 10, hi: 20000, unit: 'mm' }, (x) => set({ ...shot, height: x }));
   const distance = row('distance', { lo: 100, hi: 20000, zero: true, unit: 'mm' }, (x) =>
     set({ ...shot, distance: x, by: x && shot.by === 'rest' ? 'apex' : shot.by, value: x && shot.by === 'rest' ? shot.height + 1000 : shot.value }));
@@ -158,7 +161,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
 
   return {
     win: w,
-    // hello.sim: {balls, kind, drop (Balance's verified drops), throw?}; null on a real machine (the ball is put on by hand)
+    // hello.sim: {balls, kind, drop (Balance's verified drops), throw?}; null on a hub with no simulated world
     configure(sim_) {
       world = sim_ ?? null;
       flickBtn.dataset.base = flickBtn.title = `kick the ball sideways (${world?.hand?.flick ?? words.flick} mm/s)`;
@@ -169,7 +172,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
         kind.options(world.balls.map((b) => [b, b === 'pingpong' ? 'ping-pong' : b]), world.kind);
         kind.set(world.kind);
         put(mini, world.kind);
-      } else status.set('Real machine: no simulation: the ball is put on by hand', 'warn');
+      } // none: a hub with no simulated world (the window is hidden: main.js, hello.verbs)
       env.setAttribute('r', envelope?.r_mm ?? 0);
       envText.setAttribute('y', -(envelope?.r_mm ?? 0) - P * 0.04);
       paint();

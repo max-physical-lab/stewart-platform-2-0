@@ -3,7 +3,10 @@
 #include <math.h>
 #include <stdio.h>
 
+#include <string.h>
+
 #include "app_priv.h"
+#include "fw_diag.h"
 #include "hal_port.h"
 
 /* Into the ROM's USB DFU without the BOOT0 jumper (flash.sh): the host writes "DFU!\n" to the link while the machine is off or in
@@ -11,7 +14,6 @@
  * else starts (the watchdog included: it is not running yet, the ROM would not refresh it). */
 #define DFU_MAGIC 0xDF0DF0A5U
 static const char DFU_WORD[] = "DFU!\n";
-static const char LOG_WORD[] = "LOG!\n";
 #ifdef HAL_TRACE
 static const char TRC_WORD[] = "TRC!\n";
 #endif
@@ -24,7 +26,6 @@ volatile uint32_t starve_req_ms;
 #ifdef HAL_PRF
 static const char PRF_WORD[] = "PRF!\n";
 #endif
-size_t hal_console_history(char *out, size_t max);
 static uint32_t usb_n, usb_max; /* a USB packet in (the OTG interrupt: the OUT endpoint NAKs the host's write until it returns): count, worst cycles; LOG! prints them */
 
 void dfu_if_asked(void) {
@@ -41,7 +42,8 @@ void dfu_if_asked(void) {
 }
 
 static void dfu_watch(const uint8_t *p, size_t n) {
-    static size_t at, lat;
+    static size_t at;
+    static fw_word log_w = {"LOG!\n", sizeof "LOG!\n" - 1, 0};
 #ifdef HAL_TRACE
     static size_t trc;
 #endif
@@ -75,18 +77,15 @@ static void dfu_watch(const uint8_t *p, size_t n) {
         }
         if (p[i] == 'S' && i + 3 < n && p[i + 1] == 'T' && p[i + 2] == 'V' && p[i + 3] >= '1' && p[i + 3] <= '9') starve_req_ms = (uint32_t)(p[i + 3] - '0') * 100U;
 #endif
-        lat = p[i] == (uint8_t)LOG_WORD[lat] ? lat + 1 : (p[i] == (uint8_t)LOG_WORD[0] ? 1 : 0);
-        if (lat == sizeof LOG_WORD - 1) { /* the console's last lines (S, A, X: TEC, errors, given-up requests) as text on the link */
+        if (fw_word_feed(&log_w, p[i])) { /* the console's last lines (S, A, X: TEC, errors, given-up requests) as text on the link (core/fw_diag.c) */
             static char text[2816];
-            lat = 0;
-            size_t m = (size_t)snprintf(text, sizeof text, "N %s|reset=%d\nM %s\nP tick n=%lu avg=%lu max=%lu rx n=%lu avg=%lu max=%lu usb n=%lu max=%lu (cycles; 170 MHz) cpu: %lu of %lu ON samples (1 kHz) in an interrupt handler, main loop starved 30 ms or more: %lu times, longest %lu ms, iwdg pr=%lu rlr=%lu\n", boot_note, (int)boot_reset, boot_note2,
-                                    (unsigned long)prof_n[0], (unsigned long)(prof_sum[0] / (prof_n[0] ? prof_n[0] : 1)), (unsigned long)prof_max[0],
-                                    (unsigned long)prof_n[1], (unsigned long)(prof_sum[1] / (prof_n[1] ? prof_n[1] : 1)), (unsigned long)prof_max[1], (unsigned long)usb_n, (unsigned long)usb_max, (unsigned long)prof_irq, (unsigned long)prof_total, (unsigned long)starve_n, (unsigned long)starve_max, (unsigned long)IWDG->PR, (unsigned long)IWDG->RLR);
-            for (int q = 0; q < FW_N && m + 80 < sizeof text; q++) { /* the delivery's health per leg: slots skipped / read slips since boot, the tick fit's restarts, locked now (a drive that is not has its reads carried by its partners' gaps) */
-                const fw_leg *lg = &g_app.core.leg[q];
-                m += (size_t)snprintf(text + m, sizeof text - m, "L %d skips=%ld slips=%ld epoch=%lu locked=%d stalls=%ld worst=%.1f wait=%.1f rt=%.1f asks=%ld ms restart=%ld unlocked=%ld unl_ticks=%ld/%ld old=%ld,%ld,%ld,%ld,%ld,%ld,%ld,%ld ref=%ld,%ld,%ld,%ld tick n=%lu err_us<10,20,50,100,200,more=%lu,%lu,%lu,%lu,%lu,%lu\n", q, (long)lg->skips, (long)lg->slips, (unsigned long)lg->tick.epoch, isfinite(lg->slot_t), (long)lg->st_n, lg->st_gap * 1e3, lg->st_wait * 1e3, lg->st_rt * 1e3, (long)lg->st_asks, (long)lg->st_ep, (long)lg->st_unl, (long)lg->unl_ticks, (long)lg->on_ticks, (long)lg->old_n[0], (long)lg->old_n[1], (long)lg->old_n[2], (long)lg->old_n[3], (long)lg->old_n[4], (long)lg->old_n[5], (long)lg->old_n[6], (long)lg->old_n[7], (long)lg->old_n[8], (long)lg->old_n[9], (long)lg->old_n[10], (long)lg->old_n[11], (unsigned long)lg->tick.st_n, (unsigned long)lg->tick.st_h[0], (unsigned long)lg->tick.st_h[1], (unsigned long)lg->tick.st_h[2], (unsigned long)lg->tick.st_h[3], (unsigned long)lg->tick.st_h[4], (unsigned long)lg->tick.st_h[5]);
-            }
-            m += hal_console_history(text + m, sizeof text - m);
+            fw_diag d = {.usb_n = usb_n, .usb_max = usb_max, .prof_irq = prof_irq, .prof_total = prof_total, .starve_n = starve_n,
+                         .starve_max = starve_max, .iwdg_pr = (uint32_t)IWDG->PR, .iwdg_rlr = (uint32_t)IWDG->RLR, .boot_reset = (int)boot_reset,
+                         .boot_note = boot_note, .boot_note2 = boot_note2, .hist = hal_console_ring()};
+            memcpy(d.prof_n, prof_n, sizeof d.prof_n);
+            memcpy(d.prof_sum, prof_sum, sizeof d.prof_sum);
+            memcpy(d.prof_max, prof_max, sizeof d.prof_max);
+            size_t m = fw_diag_log(&d, g_app.core.leg, FW_N, text, sizeof text);
             for (size_t o = 0; o < m; o += 128) hal_usb_write(NULL, (const uint8_t *)text + o, m - o < 128 ? m - o : 128, false);
         }
         at = p[i] == (uint8_t)DFU_WORD[at] ? at + 1 : (p[i] == (uint8_t)DFU_WORD[0] ? 1 : 0);

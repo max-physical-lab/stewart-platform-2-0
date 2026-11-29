@@ -10,13 +10,8 @@
 // pose, motion_space.json's): the sliders and the Pose chart read from it.
 // Changing mode moves nothing by itself: a slider mode takes the host's
 // target as it is (sync.js adopter) and sends none until a slider moves;
-// Balance and Script go home on the host. Modes are the host's:
-//   Script   a scripted trajectory (host/scripts.py), after a move home
-//   Stream   the sliders stream the target; the host shapes it to the F5 rate (hostwords f5Hz)
-//   Move     the sliders place the target; Go: the host plans a min-jerk move
-//   Balance  the host keeps a ball on the plate (camera → filter → balancer); Catch, Return, Rally: the host's auto modes
-// Every page connected sees the same machine: a mode chosen on one is shown
-// on all. The page is a desk of windows (win/desk.js) under one top bar
+// Balance and Script go home on the host. Modes, which may run, which controls exist and who drives are the host's
+// (hello.modes, readiness, verbs; frame.lease): every page sees the same machine. The page is a desk of windows (win/desk.js) under one top bar
 // (bar.js): controls (light cards: Power, Target, Script, Collision, Pitcher, Return, Rally, Disturb),
 // instruments (dark panels: Now, Pose · Cranks, Drives, Tracking, Ball, Camera); every time chart reads one feed (chart/timechart.js).
 import { makeBall } from '../shared/ball.js';
@@ -32,6 +27,9 @@ import { makeGhost } from './ghost.js';
 import { ask } from '../shared/inspect.js';
 import { inspectPanel } from './inspect.js';
 import { fail } from './loader.js';
+import { makeLease } from './lease.js';
+import { machinePill } from './machinepill.js';
+import { lockModes, modeList, newer } from './modebar.js';
 import { movePanel } from './move.js';
 import { pauseControl } from './pause.js';
 import { reloadPrompt } from './rebuilt.js';
@@ -48,11 +46,11 @@ import { powerCard } from './power.js';
 import { scriptCard } from './scriptcard.js';
 import { start } from './start.js';
 import { adopter, leader, machine, paused, pending } from './sync.js';
-import { gateFrom, targetHint, whyNot } from './status.js';
+import { gateFrom, has, targetHint, whyNot } from './status.js';
 import { viewCube } from './viewcube.js';
 import { makeDesk } from './win/desk.js';
 import { phoneShell } from './win/phone.js';
-
+import { legsPanel } from './panels/legs.js';
 function build(app, link, first) {
   const ghost = makeGhost(app), feed = makeFeed();
   let bar = null;
@@ -60,12 +58,12 @@ function build(app, link, first) {
     band: () => [bar?.root, document.querySelector('.chip-row'), document.querySelector('.paused-badge')] });
   // mode: the page's; modeAsked: what it asked the host and the frames do not show yet; lead: whether its sliders are the host's target
   let mode = null, ball = null, plateTop = null, shown = null, h = first, powered = true, modes = [];
-  let off = false, real = false; // the power is not on (hello, then frames); a machine with no simulation (hello)
+  let off = false, ready = first.readiness; // the power is not on (hello, then frames); which modes may run (hello, readiness)
   const modeAsked = pending(), lead = leader(), adopt = adopter(), wanted = paused(), built = machine();
 
   // ---- windows, in the order a phone stacks them ----
   const now = nowPanel(desk);
-  const power = powerCard(desk, link.send);
+  const power = powerCard(desk, link.send), legs = legsPanel(desk, link.send);
   let pose = null, inspect = null;
   const move = movePanel({ running: link.up, go: (target, speed) => { lead.sent(); adopt.sent(); link.send({ type: 'move', target, speed }); },
     getTarget: () => pose.pose(), check: () => inspect.check() });
@@ -76,14 +74,15 @@ function build(app, link, first) {
     stream: (p) => stream(p), // target.js decides when (Stream, the page leading); false: not sent (paused)
     onSettle: () => { if (slider(mode)) inspect.onSettle(); }, // a decision that lands after the mode left: no check
     onAsk: (p, box) => { // band.js; paused: asked on Resume
-      if (slider(mode) && link.up()) { if (pause.paused()) wanted.mark(); else link.send({ type: 'ranges', pose: p, box }); }
+      if (slider(mode) && link.up() && has(h, 'ranges')) { if (pause.paused()) wanted.mark(); else link.send({ type: 'ranges', pose: p, box }); }
     },
     tail: move.tail, after: move.notes,
   });
   const camera = orbit(app.v);
   const slider = (m) => m === 'stream' || m === 'move'; // the target is the sliders'
   // the page's one gate (status.js): what it may send the host now; every control reads it
-  const gateOf = () => gateFrom({ up: link.up(), paused: pause.paused(), off, real });
+  const lease = makeLease({ send: link.send, up: link.up }), pill = machinePill(); // who drives (lease.js); which machine
+  const gateOf = () => gateFrom({ up: link.up(), paused: pause.paused(), off, lead: lease.view().lead });
   // the one owner of a press on the 3D view (pointer.js): Move where the plate can be dragged, Disturb elsewhere
   const router = makeRouter(app.v.renderer.domElement, { controls: camera.controls, canMove: () => slider(mode) && gateOf().ok,
     why: () => (slider(mode) ? whyNot(gateOf()) : 'Move edits the target in Stream or Move mode'), say: (m) => bar?.say(m) });
@@ -115,9 +114,9 @@ function build(app, link, first) {
   // the controls wait while the gate says why (each says it: title, chip, line); the router and the hint follow
   const lock = () => {
     const g = gateOf();
-    bar.lock(whyNot(g));
-    catcher.card.lock(whyNot(g, { sim: true, off: false }));
-    power.gate(whyNot(g, { off: false }));
+    lockModes(bar, ready, whyNot(g));
+    catcher.card.lock(whyNot(g, { off: false }));
+    power.gate(whyNot(g, { off: false }), whyNot(g, { off: false, paused: false }));
     pose.lock(mode === 'stream' ? whyNot(g) : null); // Stream's sliders and Rest send; Move's draft stays editable
     move.gate(whyNot(g));
     if (slider(mode)) pose.hint(targetHint(mode, whyNot(g))); // the Target's line: only where its sliders are the target
@@ -164,13 +163,7 @@ function build(app, link, first) {
     }
   }
 
-  bar = makeBar({
-    modes: [['balance', 'Balance', 'the host keeps a ball on the plate', 'Auto'],
-      ['catch', 'Catch', 'the host catches a dropped ball, then balances it', 'Auto'],
-      ['return', 'Return', 'the host strikes a thrown ball back to a target', 'Auto'],
-      ['rally', 'Rally', 'the host rallies a ball off a wall, strike after strike', 'Auto'],
-      ['script', 'Script', 'a scripted trajectory', 'Manual'], ['move', 'Move', 'set a target, then Go', 'Manual'],
-      ['stream', 'Stream', 'sliders streamed live', 'Manual']],
+  bar = makeBar({ modes: modeList(first), badges: [lease.root, pill.root], // the host's modes (hello.modes)
     onMode: setMode, onGhost: (on) => ghost.visible(on && powered), onStop: () => link.send({ type: 'power', action: 'stop' }),
     onRate: (k) => link.sim('timescale', { k }), // the session's: every page shows it (frames)
     feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button, onEndLoads: () => disturbs.stopAll(),
@@ -192,7 +185,9 @@ function build(app, link, first) {
       setWords(m);
       bar.retitle('stream', `manual: sliders streamed live (${words.f5Hz} Hz)`);
       lead.hello(m.you);
-      modes = modeNames(m); // hello.modes: the host's registry (host/live.py MODES)
+      modes = modeNames(m); // hello.modes: the host's registry (host/modereg.py MODES)
+      ready = m.readiness; lease.hello(m); pill.hello(m); power.hello(m);
+      catcher.card.win.show(!!has(m, 'sim', 'drop')); // the Pitcher only where the hub has a simulated world
       built.forget();
       refusals.forget();
       modeAsked.clear();
@@ -205,7 +200,7 @@ function build(app, link, first) {
       disturbs.hello(m);
       drives.configure(m);
       bar.configure(m.sim ?? null); pause.hello(m.sim ?? null);
-      off = !!m.power && m.power !== 'on'; real = !m.sim; // before the first frame says so
+      off = !!m.power && m.power !== 'on'; // before the first frame says so
       lock();
       if ((m.sim?.plateTop ?? null) !== plateTop) { // a new plant, or a real machine (no simulated ball)
         ball?.dispose();
@@ -220,7 +215,8 @@ function build(app, link, first) {
     frame(f) {
       // a mode whose way in is being certified (host/certify.py) is the one asked, not refused yet
       const host = f.host, m = modeAsked.see(host.certifying?.mode ?? host.mode);
-      power.frame(host.power);
+      power.frame(host.power, f.power_can); // what the host says may run now (host/powerrules.py)
+      lease.frame(f); pill.frame(f); legs.frame(f.legs); // (the crank-level rig's card: hidden unless frame.legs is there, panels/legs.js)
       const on = !host.power || host.power.state === 'on'; // off: no target to show, nothing to drive
       if (on !== powered) { powered = on; ghost.visible(on && bar.ghost()); }
       if (modes.includes(m) && m !== mode) { bar.show(m); setMode(m, false); }
@@ -268,6 +264,7 @@ function build(app, link, first) {
     ranges: (r) => pose.ranges(r), // this page's sliders' walls
     thrown: (t) => catcher.thrown(t), // any page's throw, with the host's arc
     preview: (t) => catcher.preview(t), // this page's aim
+    readiness: (r) => { ready = newer(ready, r); lock(); }, // the modes that may run, anew
     refused: (r) => refusals.refused(r), // one of this page's commands, by its type (refusals.js)
     error(e) { // the session's or the world's: every page
       now.alert(e.fatal ? `${e.message} — a new session on reconnect` : e.message, !!e.fatal);

@@ -30,6 +30,7 @@
 #   npm run test:changed -- HEAD web/assets/rig.json --depth 2
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit
+. tools/plat.sh  # (it also normalizes the opt-in switches: SP2_CLOUD=0 is off)
 remote=0
 auto=1
 for a in "$@"; do shift; case $a in --remote) remote=1 ;; --local) auto=0; SP2_LOCAL=1; export SP2_LOCAL ;; *) set -- "$@" "$a" ;; esac; done
@@ -38,6 +39,8 @@ for a in "$@"; do shift; case $a in --remote) remote=1 ;; --local) auto=0; SP2_L
 # the lane. --local or SP2_LOCAL=1 keeps them here even then. A spent budget is NOT a reason to run them on this laptop (below).
 av=0
 if [ $remote -eq 0 ] && [ $auto -eq 1 ] && [ -n "${SP2_CLOUD:-}" ] && [ -z "${SP2_LOCAL:-}" ]; then bash tools/lane-remote.sh --available; av=$?; [ $av -ne 0 ] && [ $av -ne 3 ] || remote=1; fi
+# 00 §13 X2: a CAD input newer than the built assets (or no build at all) fails the gate here, with the one fix; it never defers the plant tests
+uv run python -m source.assetsfresh || exit 1
 files=$(uv run python -m source.affected --why "$@") || exit
 if [ $av -eq 2 ] && [ -n "$files" ] && [ "$(printf '%s\n' $files | grep -c .)" -gt "${SP2_LOCAL_MAX_FILES:-20}" ]; then  # no cloud key: a few files run here, a pile does not
   echo "test:changed: there is no cloud key here and $(printf '%s\n' $files | grep -c .) pytest files are selected (more than ${SP2_LOCAL_MAX_FILES:-20}); not running them on this laptop. Run them here on purpose: SP2_LOCAL=1 npm run test:changed" >&2

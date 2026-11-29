@@ -39,6 +39,7 @@ from returning.plan import Planner, Strike
 from returning.restitution import SPAN, Restitution
 from returning.strike import law
 
+from .aims import RETURN_AIM
 from .extfeed import ReturnExt
 from .returnbits import SPEC, ReturnOff, ReturnSpec, _Glide, _pose, target_of
 from .flight import Flight, FlightSpec
@@ -53,7 +54,7 @@ GLIDES = 3  # glides home ending off the line before Return holds ("off line": t
 ARMED = 2.0  # s after a told launch the host keeps its trim still (the ball out, not yet seen: host/level.py)
 
 
-AIM = {"distance": 1000.0, "azimuth": 180.0, "height": 0.0}  # mm, deg, mm: the live session's target at start
+AIM = RETURN_AIM  # mm, deg, mm: the live session's target at start (host/aims.py)
 
 
 def of(ctx, approach, cls=None) -> "Return":

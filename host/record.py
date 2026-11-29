@@ -1,10 +1,10 @@
 """Recorded runs for the replay page (web/replay.html): balance trials on
 the simulated machine (balance/scenarios.py), sampled for drawing.
 
-    uv run python -m host.record [golf/flick …] [-o design/out/runs]   # default: every scenario × ball
+    uv run python -m host.record [golf/flick …] [-o <runs_dir>]   # default: every scenario × ball
     uv run python -m host.record tennis/rally --hits 36 [--seed 1]     # a wall rally (rally/record.py), run to 36 hits
 
-Each run is design/out/runs/<ball>-<scenario>.json, an hwc.run/1 file (hwc/run.py; the replay page is hwc's, web/replay/):
+Each run is <runs_dir>/<ball>-<scenario>.json (host/paths.py: design/out/runs unless SP2_STATE_DIR), an hwc.run/1 file (hwc/run.py; the replay page is hwc's, web/replay/):
     schema, name, label, robot/robot_hash/scene (host/robotjson.py: the rig read as an hwc.robot/1 document), fps (200: a
     sample every 5 ms), t (s, 0 = the ball placed),
     q (the machine's joints, rad, read off the MuJoCo state: 36 per sample, leg-major [leg][A, Rc, R1, Rr, R2, R3], the wire's q),
@@ -39,10 +39,9 @@ from balance.plant import ASSETS, Plant
 from balance.scenarios import NAMED, run
 from space.platform import Platform
 
-from . import robotjson
+from . import paths, robotjson
 
-ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "design" / "out" / "runs"
+OUT = paths.runs_dir()  # read at import: the -o default
 LABELS = {
     "offset": "let go at rest 72 mm out",
     "flick": "flicked at 400 mm/s",

@@ -115,7 +115,7 @@ def main() -> None:
     prof = profile(rig, a.head, a.fit)
     a.out.mkdir(parents=True, exist_ok=True)
     (a.out / "backing.pdf").write_bytes(pdf(prof["holes"], prof["slots"], prof["outline"]))
-    sheet_pdf(Target(square=a.square, marker=0.75 * a.square), paper_cuts(rig, a.head), a.out / "sheet.pdf")
+    sheet_pdf(Target(square=a.square), paper_cuts(rig, a.head), a.out / "sheet.pdf")
     loc, sl = prof["holes"][0], prof["slots"][0]
     print(f"{a.out}/backing.pdf: Ø{2 * prof['outline'][2]:g} disc; locating hole Ø{2 * loc[2]:g} at ({loc[0]:.1f}, {loc[1]:.1f}), "
           f"slot {sl[2]:g} x {sl[3]:g} at ({sl[0]:.1f}, {sl[1]:.1f}), {len(prof['holes']) - 1} clear holes Ø{a.head + CLEAR:g}\n"

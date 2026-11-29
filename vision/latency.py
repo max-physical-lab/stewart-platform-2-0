@@ -1,5 +1,7 @@
 """H7: how long after the exposure the host has the frame (docs/bringup.md §4). Measured, never tuned around.
 
+lab (11 §2.O): a second camera opener. It runs only while camd is stopped: usb: is refused while camd holds the camera (vision/camowner.py).
+
     uv run python -m vision.latency flash --camera usb:0 --serial /dev/cu.usbmodemXXXX [--n 40]
     uv run python -m vision.latency flash --selftest [--tau-ms 24]       # a software camera and LED of known latency
     uv run python -m vision.latency shake DIR [DIR …]                    # the §4 method on recorded dossiers (ident/dossier.py)
@@ -50,6 +52,9 @@ class SerialFlasher:
     def __init__(self, port: str, baud: int = 115200, on: bytes = b"1", off: bytes = b"0", delay: float = 0.001,
                  delay_sd: float = 0.001, clock: Callable[[], float] = time.monotonic):
         import serial  # pyserial: the bench group
+
+        from host import owner  # noqa: PLC0415
+        owner.refuse_if_owned("vision.latency", "that port is the G474's: the LED board is another", device=port)
 
         self.ser, self.on, self.off, self.delay, self.delay_sd, self.clock = serial.Serial(port, baud), on, off, delay, delay_sd, clock
 

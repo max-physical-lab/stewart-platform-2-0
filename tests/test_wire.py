@@ -3,6 +3,7 @@ anywhere is back in step at the next frame, and the codec's constants are the fi
 
 import math
 import random
+import struct
 
 import numpy as np
 import pytest
@@ -55,6 +56,23 @@ def test_power_config_and_reply_round_trip():
     assert _roundtrip(origin) == origin
     assert _roundtrip(wire.Reply(3, False, "enable: legs [2] are tripped (0x3E): Clear first")) == wire.Reply(3, False, "enable: legs [2] are tripped (0x3E): Clear first")
     assert _roundtrip(wire.Reply(4, True)) == wire.Reply(4, True, "")
+
+
+def test_config_q_ref_is_a_tail_the_legacy_frame_does_not_have():
+    base = ((3, 1, 2, 4, 5, 6), (1,) * 6, (0, -1, -1, -1, 0, -1), (1000,) * 6)
+    legacy = wire.ConfigCmd(9, *base)
+    assert legacy.q_ref is None and wire.ConfigCmd(9, *base, (None,) * 6) == legacy  # nothing named = the old frame, byte for byte
+    assert wire.encode(wire.ConfigCmd(9, *base, (None,) * 6)) == wire.encode(legacy)
+    ref = wire.ConfigCmd(9, *base, (0.5, None, -0.25, None, 1.0, None))
+    assert _roundtrip(ref) == ref and ref.crc == legacy.crc  # not part of the wiring's identity
+    assert len(wire.encode(ref)) == len(wire.encode(legacy)) + 25 and _roundtrip(legacy).q_ref is None
+    for bad in ((math.nan,) + (None,) * 5, (math.inf,) + (None,) * 5, (wire.QREF_MAX * 1.01,) + (None,) * 5, (0.0,) * 5):
+        with pytest.raises(wire.WireError):
+            wire.encode(wire.ConfigCmd(9, *base, bad))
+    head = struct.pack("<H6B6b6h6H", 9, *base[0], *base[1], *base[2], *base[3])
+    for tail in (struct.pack("<B6f", 0x01, *([0.0] * 6))[:-1], struct.pack("<B6f", 0x41, *([0.0] * 6)), b"\x00"):  # a tail cut short; a mask naming a seventh leg; a mask without legs
+        dec = wire.Decoder()
+        assert dec.feed(wire.frame(wire.T_CONFIG, head + tail)) == [] and dec.bad == 1
 
 
 def test_what_cannot_be_on_the_wire_is_refused_not_truncated():

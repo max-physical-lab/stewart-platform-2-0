@@ -554,7 +554,7 @@
 |---|---|---|
 | G1 | felix 現行 `calibration.current.json` 是否已是 `CalFile` 豐富檔（決定 B1 是否已造成遺失）。**已驗證：它是平 7 鍵、`signed_off:true`，且 `meta.measured:false` 為 bool**；結論＝尚無豐富區段可遺失，但風險依然存在 | P0.7 |
 | G2 | `host.realsession`／`host.reallive` 是否傳遞載入 mujoco | P1.8 `test_real_no_sim_imports` |
-| G3 | `host.q` 在 pose 0 是否為 0（`not_at_pose0` 與 `theta_of_frame` 的前提） | P1.1／P1.8 |
+| G3 | `host.q` 在 pose 0 是否為 0（`theta_of_frame` 的前提） | P1.1／P1.8 |
 | G4 | legs tape 繪製的曲柄角對映 vs `engine.theta()`（≤ 0.01°） | P4.3e |
 | G5 | `bench/motor.html:38` 400 vs 500 Hz | P4.7 |
 | G6 | launchd StandardOutPath 是否以 O_APPEND 開啟（影響 copy-then-truncate 輪替） | P4.2d |

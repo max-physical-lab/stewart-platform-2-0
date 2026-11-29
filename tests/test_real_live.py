@@ -1,6 +1,6 @@
 """The real machine as a hwc session (host/reallive.py), on the emulated G474 (`emu`: a pty and a child process; no serial device is
-ever opened): its hello and frames pass hwc's contract and carry the host's joints, it never parks, a page is read-only until it
-claims and Stop is every page's. Loads the simulator twice (the twin, the emulator's plant): in the lane with n = 2."""
+ever opened): its hello and frames pass hwc's contract and carry the host's joints, it never parks, the lease is host/leasing.py's
+(the first command of a free lease takes it) and Stop is every page's. Loads the simulator twice (the twin, the emulator's plant): in the lane with n = 2."""
 
 import json
 import os
@@ -11,7 +11,7 @@ import pytest
 from hwc import wire
 from hwc.serve.lease import Lease
 
-from host import machsel, reallive, robotjson
+from host import machsel, modereg, reallive, robotjson
 from host.policy import REAL_POLICY
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (the emulator keeps up on a loaded computer)
@@ -42,7 +42,8 @@ def test_hello_and_frame_pass_the_contract_and_carry_the_hosts_joints(session):
     frame = json.loads(json.dumps(_wait(out, lambda m: m.get("type") == "frame")))
     hello = json.loads(json.dumps(live.hello()))
     assert wire.check(hello, frame, robotjson.robot_of(live.rig)) == []
-    assert "sim" not in hello and hello["machine"] == "emu" and [m["name"] for m in hello["modes"]] == ["idle", "script"] and list(hello["scripts"]) == ["excite"]
+    assert "sim" not in hello and hello["machine"] == "emu" and [m["name"] for m in hello["modes"]] == list(modereg.MODES) and list(hello["scripts"]) == ["excite"]
+    assert {n for n, m in hello["readiness"]["modes"].items() if m["ok"]} == {"idle", "move", "script"} and frame["mode"] == "idle"
     j = np.asarray(frame["host"]["joints"], float)
     assert j.shape == (6, 6) and np.isfinite(j).all()
     assert np.array_equal(j.ravel(), frame["q"])  # q and host.joints: one solve
@@ -60,18 +61,33 @@ def test_the_gate_never_parks_the_host(session):
     assert live.session.runner.ticks > n and live.thread.is_alive()
 
 
-def test_a_page_is_read_only_until_it_claims_and_stop_is_everyones(session):
+def test_first_command_takes_a_free_lease_and_another_page_is_refused(session):
     live, out, lease = session
-    assert live.command({"type": "power", "action": "enable"}, 7) is False  # nobody claimed
-    r = _wait(out, lambda m: m.get("type") == "refused" and m.get("to") == 7)
-    assert r["re"] == "power" and "claim" in r["message"]
-    assert live.command({"type": "mode", "mode": "idle"}, 7) is False
-    assert live.command({"type": "power", "action": "stop"}, 7) is True  # Stop: every page's, no claim
-    r = _wait(out, lambda m: m.get("type") == "refused" and m.get("re") == "power" and m.get("to") == 7 and "claim" not in m["message"])
-    assert "stop" in r["message"]  # (the cold machine is off: the G474 refuses a stop, over the wire, said to its page)
-    assert live.command({"type": "claim"}, 7) is True
-    lease.take(7, {"type": "claim"})  # what the hub does with a command the session took
-    assert live.command({"type": "mode", "mode": "idle"}, 7) is True and live.driver() == 7
+    assert live.command({"type": "power", "action": "enable"}, 7) is True  # nobody holds the lease: taken (host/leasing.py rule 1)
+    lease.take(7, {"type": "power", "action": "enable"})  # what the hub does with a command the session took
+    assert live.command({"type": "mode", "mode": "idle"}, 8) is False
+    r = _wait(out, lambda m: m.get("type") == "refused" and m.get("to") == 8)
+    assert r["re"] == "mode" and "page #7" in r["message"]
+    assert live.command({"type": "power", "action": "stop"}, 8) is True and live.command({"type": "stopScript"}, 8) is True
+    assert live.driver() == 7 and live.command({"type": "claim"}, 7) == "claimed"
+    lease.leave(7)
+
+
+def test_stopscript_free_on_real(session):
+    live, out, lease = session
+    lease.take(7, {"type": "claim"})
+    assert live.command({"type": "stopScript"}, 8) is True  # a script's Stop: every page's (12 §3.3)
+    assert live.command({"type": "script", "name": "excite"}, 8) is False
+    lease.leave(7)
+
+
+def test_force_needs_hand_on_plate(session):
+    live, out, lease = session
+    lease.take(7, {"type": "claim"})
+    assert live.command({"type": "power", "action": "release", "force": True}, 7) is False
+    assert _wait(out, lambda m: m.get("to") == 7 and "needs_force_confirm" in m.get("message", ""))
+    assert live.command({"type": "power", "action": "release", "force": True, "hand_on_plate": True}, 7) is False  # an agent's
+    assert _wait(out, lambda m: m.get("to") == 7 and "force_human_only" in m.get("message", ""))
     lease.leave(7)
 
 
@@ -85,7 +101,7 @@ def test_a_real_frame_says_what_the_simulated_one_says(rig_json, session):
     sf, sh = report.frame(sim), report.hello(sim)
     live, out, _ = session
     rf, rh = _wait(out, lambda m: m.get("type") == "frame"), live.hello()
-    assert set(rf) - set(sf) == {"driver"} and set(sf) - set(rf) == {"sim"}
+    assert set(rf) ^ set(sf) == {"sim"}  # driver, lease, power_can on both (P1.3, P1.5)
     assert set(sf["host"]) <= set(rf["host"]) and set(rf["host"]) - set(sf["host"]) == {"joints", "link", "tick", "failed"}  # idle sim: the real frame says all of it
-    assert set(rh) - set(sh) == {"machine"} and set(sh) - set(rh) == {"ret", "rally", "sim"} and hostframe.MODE_KEYS <= set(sf["host"])
+    assert set(rh) ^ set(sh) == {"ret", "rally", "sim"} and hostframe.MODE_KEYS <= set(sf["host"])
     assert set(rh["balance"]) == set(sh["balance"]) and rh["ratio"] == sh["ratio"] and rh["home"] == sh["home"]

@@ -1,10 +1,15 @@
 """The real machine's calibration file (host/calib.py) and the machine choice that gates on it (host/machsel.py)."""
 
+import ast
 import json
+import math
+from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
-from host import calib, machsel
+from host import calib, calstore, machsel
+from host.realtwin import rig_of
 
 GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
         "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "meta": {"by": "test"}}
@@ -72,8 +77,14 @@ def test_the_real_machine_is_refused_without_a_calibration_and_the_message_names
         machsel.gate(machsel.parse("real:/dev/null"), tmp_path / "junk.json")
 
 
+SIGNED = {**GOOD, "meta": {"by": "test", "signed_off": True}}  # (the flat flag: a store-written file ignores it, see test_calsign.py)
+
+
 def test_the_gate_lets_a_valid_calibration_and_the_emulator_and_the_simulator_through(tmp_path, monkeypatch):
-    path = calib.save(calib.validate(GOOD), tmp_path / "c.json")
+    from host import calsign  # noqa: PLC0415
+    from host.calstore import CalStore  # noqa: PLC0415
+    path = calib.save(calib.validate(SIGNED), tmp_path / "c.json")
+    calsign.signoff(CalStore(path), "the operator", "operator")  # a file the store wrote is signed through the store
     got = machsel.gate(machsel.parse("real:/dev/null"), path)
     assert got is not None and got.legmap[0] == 2
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
@@ -107,8 +118,11 @@ def test_a_placeholder_or_identity_file_is_refused_for_the_real_machine_unless_s
             machsel.gate(machsel.parse("real:/dev/null"), path)
     path = tmp_path / "measured.json"
     path.write_text(json.dumps(GOOD))
+    with pytest.raises(machsel.MachineRefused, match="signed_off"):  # a measured flat file is signed off too (DV5)
+        machsel.gate(machsel.parse("real:/dev/null"), path)
+    path.write_text(json.dumps({**GOOD, "meta": {"signed_off": True}}))
     got = machsel.gate(machsel.parse("real:/dev/null"), path)
-    assert got is not None and got.legmap[0] == 2  # a measured file needs no sign-off
+    assert got is not None and got.legmap[0] == 2
     assert machsel.gate(machsel.parse("emu")) is calib.IDENTITY  # the emulator's identity wiring is its own
 
 
@@ -119,13 +133,24 @@ def test_save_is_atomic_a_failed_write_leaves_the_old_file_and_no_temporary(tmp_
 
     def boom(*a, **k):
         raise OSError("disk full")
-    monkeypatch.setattr(calib.os, "replace", boom)
+    monkeypatch.setattr(calstore.os, "replace", boom)
     with pytest.raises(OSError):
         calib.save(new, path)
-    assert path.read_text() == before and [p.name for p in tmp_path.iterdir()] == ["c.json"]
+    kept = {"c.json", ".c.json.lock", "c.history"}  # (the store's lock file and snapshots; no temporary)
+    assert path.read_text() == before and {p.name for p in tmp_path.iterdir()} == kept
     monkeypatch.undo()
-    calib.save(new, path)
-    assert calib.load(path).turns == new.turns and [p.name for p in tmp_path.iterdir()] == ["c.json"]
+    calib.save(new, path)  # (built in code: no rev, so unchecked)
+    assert calib.load(path).turns == new.turns and {p.name for p in tmp_path.iterdir()} == kept
+
+
+def test_replace_keeps_rev_until_store_write(tmp_path):
+    """A Calib made by dataclasses.replace carries the rev it was read at: only a store write moves it (R10)."""
+    path = calib.save(calib.validate(GOOD), tmp_path / "c.json")
+    c = calib.load(path)
+    new = replace(c, turns=(1, 1, -2, 0, 0, 3))
+    assert c.rev == 1 and new.rev == 1
+    out = calib.write_host(new, ("turns",), "host:rezero", "test", path)
+    assert out.rev == 2 and calib.load(path).rev == 2 and calib.load(path).turns == (1, 1, -2, 0, 0, 3)
 
 
 def test_the_expected_firmware_hash_in_meta_is_an_int_or_a_hex_string():
@@ -141,3 +166,16 @@ def test_the_server_passes_log_and_scale_through_to_the_real_session(capsys):
     with pytest.raises(SystemExit):
         machsel.server_cli(["--log", "x.jsonl"])  # (the simulated machine has no link to log)
     assert "--log and --scale" in capsys.readouterr().err
+
+
+def test_turn_single_source():
+    """One definition of a crank turn (host/calib.py), equal to the rig's gearbox: every other module imports it (a second `TURN =` is a second unit)."""
+    root = Path(__file__).resolve().parent.parent
+    defs = []
+    for d in ("host", "ident", "vision", "tests"):
+        for f in sorted((root / d).rglob("*.py")):
+            for node in ast.parse(f.read_text(encoding="utf-8")).body:
+                if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "TURN" for t in node.targets):
+                    defs.append(f.relative_to(root).as_posix())
+    assert defs == ["host/calib.py"]
+    assert calib.TURN == pytest.approx(2 * math.pi / rig_of()["gearbox"]["ratio"])

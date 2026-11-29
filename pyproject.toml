@@ -28,6 +28,7 @@ dev = [
     "cadquery-ocp-stubs==8.0.1.1.0",
     "pypdf>=5.0",
     "pytest>=9.1.1",
+    "pytest-timeout>=2.4.0",
     "pytest-xdist>=3.8.0",
     "ruff==0.17.1",
     "vulture>=2.16",
@@ -41,6 +42,7 @@ rl = [
 [tool.pytest.ini_options]
 pythonpath = ["."]
 addopts = "-p tests.goldens -m 'not slow'"  # the default tier; npm test (the whole suite) passes -m ''
+timeout = 600  # s per test (pytest-timeout): a hang fails with its stack instead of holding a gate (00-README §13 X7); slow tier: tests/conftest.py
 markers = [
     "slow: a test the durations profile puts far above the rest; only the whole suite runs it (npm test)",
     "golden: compares against a digest or number recorded per platform (tests/goldens/<source.platform.key()>/, tests/goldens.py): a platform without a golden fails with 'record it', never skips; runs on the cloud box. Applied by the plugin to every test that requests the `golden` fixture (test_fwsend_pin.py)",
@@ -97,7 +99,7 @@ ignore_names = ["typingctx", "mtime", "mtime_ns", "exc", "no_figure", "size", "c
 
 [tool.uv.sources]
 # hwc (hw-console, the shared browser toolset; a private repo): pinned by git rev. Bump: docs/workflow.md 〈升 hwc 的 pin〉.
-hwc = { git = "https://github.com/max-physical-lab/hw-console", rev = "f6ae305ce48d9b993beefdb969c4a3e067550989" }
+hwc = { git = "https://github.com/max-physical-lab/hw-console", rev = "2e4bf3de19e73f568624f1146b065bb0b7e34a41" }
 # torch on the CPU-only cloud boxes (Linux aarch64): the CPU wheels, not the default CUDA ones (GBs of nvidia-* per box)
 torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
 

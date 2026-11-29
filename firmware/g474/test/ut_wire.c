@@ -71,7 +71,12 @@ static void what_we_receive(void) {
     CHECK(memcmp(m.addr, addr, 6) == 0 && memcmp(m.sign, sign, 6) == 0 && memcmp(m.turns, turns, sizeof turns) == 0);
     const uint16_t current[] = {3000, 1000, 100, 2500, 1500, 3000};
     CHECK(memcmp(m.current, current, sizeof current) == 0);
-    CHECK(d.frames == 8 && d.bad == 0);
+    CHECK(m.ref_mask == 0); /* the legacy frame: no tail */
+    const float all[] = {0.5f, -0.25f, 1.0f, 0.125f, -1.5f, 2.0f}, some[] = {0.0f, 0.5f, 0.0f, 0.0f, 0.0f, -0.5f};
+    CHECK(feed(&d, V_CONFIG_REF_ALL, sizeof V_CONFIG_REF_ALL, &m) == WT_CONFIG && m.seq == 12 && m.ref_mask == 0x3F && memcmp(m.q_ref, all, sizeof all) == 0);
+    CHECK(memcmp(m.addr, addr, 6) == 0 && memcmp(m.turns, turns, sizeof turns) == 0 && memcmp(m.current, current, sizeof current) == 0); /* the wiring is the same frame's */
+    CHECK(feed(&d, V_CONFIG_REF_SOME, sizeof V_CONFIG_REF_SOME, &m) == WT_CONFIG && m.ref_mask == 0x22 && memcmp(m.q_ref, some, sizeof some) == 0);
+    CHECK(d.frames == 10 && d.bad == 0);
     CHECK(feed(&d, V_REPLY_OK, sizeof V_REPLY_OK, &m) == WT_NONE && d.bad == 1); /* an uplink frame is not ours to take */
 }
 

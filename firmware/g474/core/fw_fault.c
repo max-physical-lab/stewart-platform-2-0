@@ -19,7 +19,7 @@ void fw_boot_finished(fw_t *f) {
     }
     char m[FW_FAULT_LEN], l[24];
     fw_legs_str(l, sizeof l, f->adopted_mask);
-    snprintf(m, sizeof m, "legs %s: enabled at power-up (0x3A = 1), held where they stand, crank angle unknown (qok 0): Stop, support the platform, Release (twice: the second confirms), reboot the legs, Enable", l);
+    snprintf(m, sizeof m, "legs %s: enabled at power-up (0x3A = 1), held where they stand, crank angle unknown (qok 0): Release (twice), do not move the platform, reboot the legs", l);
     f->state = FW_FAULT;
     f->has_fault = false;
     fw_say(f, m);

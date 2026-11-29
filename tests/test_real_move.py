@@ -1,10 +1,11 @@
 """host/realmove.py: Go on the served (emulated) machine through the ws and the lease: refused cold and out of range, a dry plan that
-drives nothing, then a move that runs to a Hold at its target; and the Z-move page (web/zmove.html) is served."""
+drives nothing, then a move that runs to a Hold at its target; (the Z-move page is retired with the legs daemon: P1.8)."""
 
 import json
 
 import numpy as np
 
+from host.host import Hold
 from ident.calibrate import HOME
 
 from tests.realws import emu_server, next_msg, run, until
@@ -41,16 +42,10 @@ def test_move_is_refused_cold_and_out_of_range_then_a_dry_plan_drives_nothing_an
             assert f["host"]["move"]["T"] == p["T"]
             await a.send_str(json.dumps(_move(z0 + 8)))
             assert "still moving" in (await next_msg(a, "refused", re="move"))["message"]
-            await until(lambda: live.session.mode == "hold" and live.started_by is None, 120)  # it ran its length: held, by the watchdog
+            await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120)  # it ran its length: held, by the watchdog
+            assert live.session.mode == "move" and (await next_msg(a, "frame", mode="move"))["host"]["move"] is None  # D9: still Move
             assert abs(live.session.host.setpoint[2] - (z0 + 4)) < 0.05
             await a.close()
     run(go(), 300)
 
 
-def test_the_z_move_page_is_served():
-    async def go():
-        async with emu_server() as (c, _hub, _live):
-            for path in ("/zmove.html", "/zmove/main.js", "/zmove/gauge.js", "/zmove/zmove.css"):
-                r = await c.get(path)
-                assert r.status == 200, path
-    run(go(), 120)

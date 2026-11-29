@@ -539,7 +539,7 @@ flowchart TD
 | **P2.4** 影子子行程 | 新增 `host/shadow/shadow.py`、`host/shadow/metrics.py`；改 `host/reallive.py`（spawn 子行程、合併最新訊息，超過 0.5 s 視為過期） | `Shadow.start(spec, calib)`、`TapeHost(rate, tick, frame)`、`metrics.window_residual(...)` | 子行程用 spawn、QoS background、nice；預設每 2 s 重新錨定；`state` 依序為 `off|warming|tracking|drift|lost` | 新增 `tests/test_twin_emu.py`：`test_null_residual_floor`（emu 的 MuJoCo plant 對影子）、`test_crude_plant_exceeds_threshold`、`test_fault_injection_drift_or_lost`（`fault <leg> trip`、`frozen_f5`、`mute`）；`tests/test_real_no_sim_imports.py` 確認 hub 的 import 鏈仍不含 mujoco | 量到 null floor 並寫入 `docs/simulation.md`；門檻設成 floor 的 3 倍；開影子後 emu 的 realrun lateness p99 增加 ≤10%（用 `SP2_LOCAL=1 sh tools/rtf.sh` 在 felix 量） | git revert；`SP2_SHADOW=0` 可以在執行期關掉 |
 | **P2.5** 畫出影子 | `web/control/compare/twin.js`、`machinepill.js`（影子狀態） | — | 影子畫成半透明的第二台機器（第二種顏色 token）；Compare 視窗顯示 rms、max、每條腿的殘差和錨點時間 | `tests/control_twin.test.mjs` | emu 上：注入 fault 後，晶片在 1 秒內變成 `drift` | git revert |
 | **P2.6** tick 保護 | `host/realrun.py`、`host/shadow/shadow.py` | `realrun` 的 jitter 超過門檻時暫停影子（`SIGSTOP`，或停止送 tape） | — | `tests/test_twin_emu.py::test_shadow_pauses_on_tick_lateness` | — | git revert |
-| **P2.7** 離線重播 | 新增 `host/shadow/replay.py`（CLI）；`host/legs/gap.py` 改成 `twin.metrics` 上的一層 view | `uv run python -m host.twin.replay <tape|raw-log>` 寫出 `extra.twin` | — | `tests/test_twin_replay.py`（用 `tests/fixtures/legs_run_real.jsonl.gz`） | `gap` 的輸出跟現有表格逐欄相同 | git revert |
+| **P2.7** 離線重播 | 新增 `host/shadow/replay.py`（CLI）；`host/legs/gap.py` 改成 `twin.metrics` 上的一層 view | `uv run python -m host.twin.replay <tape|raw-log>` 寫出 `extra.twin` | — | `tests/test_twin_replay.py`（用 `tests/fixtures/legs_realrun.jsonl.gz`） | `gap` 的輸出跟現有表格逐欄相同 | git revert |
 
 ### P3 校準與視覺
 

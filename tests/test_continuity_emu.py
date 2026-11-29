@@ -1,0 +1,162 @@
+"""host/lastpose.py on the emulated G474 (the C firmware on the crude plant, the drive models): the whole-turn check, the hold, its lift by a rezero.
+
+The emulator's faults used here (host/emulator.py `fault <leg> ...`, `reboot <cause>`): `mute` (a drive that does not answer), `restart` (a
+drive whose supply was cut: its 0x31 reads 0 where its shaft stands), `turn <k>` (its count k whole turns off: the bench's CONFIG-window
+error, injected on the counter because the emulator's CONFIG carries the host's own turns: the only added hook), and `reboot <cause>`
+(an MCU reset)."""
+
+import math
+import os
+
+import numpy as np
+import pytest
+
+from host import continuity as c
+from host import machsel, rezero
+from host.realsession import Session
+from host.rezero import TURN
+
+ALL = 0x3F  # == host.wire.QOK_ALL
+SEED_TRUTH_LEG3 = math.radians(1.4)  # the leg the bench read at +1.4 deg, the case the MCU reset flipped on the bench
+
+
+@pytest.fixture
+def emu(tmp_path, monkeypatch):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
+    monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
+    s = Session.open(machsel.parse("emu"), scale=0.25, emu={"plant": "crude", "seed": 3}, prepare=False, continuity=True)
+    try:
+        yield s
+    finally:
+        s.close()
+
+
+def _path(s) -> str:
+    return s.keeper.path
+
+
+def _read(s) -> np.ndarray:
+    """The angles as the host reads them (STATUS q plus the encoders' zero error: what a rezero makes true)."""
+    return s.machine.status().q + s.calib.zero_error
+
+
+def _last(s) -> c.LastPose:
+    lp = c.read_last_pose(_path(s), s.keeper.frame())
+    assert lp is not None, "no last_pose.json in the frame"
+    return lp
+
+
+def _wait_qok(s, want: int, timeout: float = 20.0) -> bool:
+    end = s.clock.now() + timeout
+    while s.clock.now() < end:
+        if s.machine.qok == want:
+            return True
+        s.clock.sleep(0.02)
+    return False
+
+
+def test_no_last_q_fails_closed_then_seeds(emu):
+    s = emu
+    s.clock.sleep(5.0)  # booted: off
+    assert s.keeper.held is not None and "no last_q — confirm landing" in s.keeper.held  # no file: held at open, never seeded by itself
+    assert not os.path.exists(_path(s))
+    with pytest.raises(ValueError, match="no last_q"):
+        s.power("enable")
+    before = s.machine.status().q.copy()
+    rezero.rezero(s, before, [0])  # a rezero commit is the one seed, and it lifts the hold
+    s.clock.sleep(0.3)
+    assert s.keeper.held is None and s.machine.hold_enable is None
+    lp = _last(s)
+    other = {**s.keeper.frame(), "turns": [t + 1 for t in s.keeper.frame()["turns"]]}
+    c.write_last_pose(_path(s), list(lp.q), other, lp.seq + 1, lp.t)  # out of band: the file's turns are not the calibration's
+    s.keeper.held, s.machine.hold_enable = None, None  # (the file was changed out of band: judged afresh, at the next Enable)
+    with pytest.raises(ValueError, match="no last_q"):
+        s.power("enable")
+    rezero.rezero(s, before, [0])
+    s.clock.sleep(0.3)
+    assert s.keeper.held is None and s.machine.hold_enable is None
+    s.power("enable")
+    assert s.wait("on", 10.0)
+
+
+def test_silence_restart_forgets_qok_and_reboot_recovers(emu):
+    s = emu
+    s.clock.sleep(5.0)
+    before = s.machine.status().q.copy()
+    rezero.rezero(s, before, range(6))  # seeds the reference at the pose the legs stand at
+    s.clock.sleep(0.3)
+    seq0, mtime0 = _last(s).seq, os.stat(_path(s)).st_mtime_ns
+    for leg in range(6):  # a drive silent for >= 1 s
+        s.emulator.command(f"fault {leg} mute")
+    s.clock.sleep(1.5)
+    assert s.machine.qok == 0  # the firmware forgot every angle a silent drive hid
+    with pytest.raises(ValueError, match="unknown|position"):  # the host's own word for the pose: no valid angles
+        s.power("enable")
+    with pytest.raises(ValueError, match="unknown"):
+        s.power("release")
+    for leg in range(6):  # the supply cut while silent: each 0x31 reads 0 where its shaft stands
+        s.emulator.command(f"fault {leg} restart")
+    for leg in range(6):
+        s.emulator.command(f"fault {leg} mute off")
+    s.clock.sleep(1.0)
+    assert s.machine.qok == 0  # a restarted drive's 0x31 is not the crank: nothing re-learns it until a POWER reboot
+    assert _last(s).seq == seq0 and os.stat(_path(s)).st_mtime_ns == mtime0  # nothing written off a silence
+    for leg in range(6):  # each drive's power-up reads its own turn back
+        s.power("reboot", leg=leg)
+    assert _wait_qok(s, ALL)
+    s.clock.sleep(0.3)
+    assert np.abs(s.machine.status().q - before).max() < math.radians(0.05)
+    assert s.keeper.held is None
+
+
+def test_mcu_reset_off_landing_flips_and_zero_apply_fixes(emu):
+    """Bench 2026-11-28: leg 3 at +1.4 deg; the MCU reset's CONFIG window reads it a whole turn low (-21.1 deg). Enable is refused as
+    continuity k=-1; a rezero(keep_fraction) commit (the zero apply) brings it back to +1.4 and writes the reference."""
+    s = emu
+    s.clock.sleep(5.0)
+    before = s.machine.status().q.copy()
+    truth = before.copy()
+    truth[3] = SEED_TRUTH_LEG3
+    rezero.rezero(s, truth, [3])  # leg 3 reads +1.4 deg: the reference (in the calibration's frame)
+    s.clock.sleep(0.3)
+    t0 = s.calib.turns[3]
+    assert abs(_read(s)[3] - SEED_TRUTH_LEG3) < math.radians(0.05)
+    s.emulator.command("fault 3 turn -1")  # the CONFIG window's whole-turn error, on the drive's count (the shaft stays)
+    s.emulator.command("reboot 2")  # the MCU reset: the firmware boots from the host's CONFIG again
+    assert s.wait("off", 30.0)
+    s.clock.sleep(0.3)
+    assert abs(_read(s)[3] - (SEED_TRUTH_LEG3 - TURN)) < math.radians(0.05)  # the flipped reading: a whole turn low
+    with pytest.raises(ValueError, match="continuity leg 3 k=-1"):
+        s.power("enable")
+    assert s.keeper.held is not None
+    rezero.rezero(s, truth, [3], keep_fraction=True)  # the one exit: the zero apply, a commit that seeds the reference
+    s.clock.sleep(0.3)
+    assert s.keeper.held is None and s.machine.hold_enable is None
+    assert s.calib.turns[3] == t0  # the leg's own whole turn (the one it read before the flip): the G474 goes from its flipped turn back to it
+    assert abs(_read(s)[3] - SEED_TRUTH_LEG3) < math.radians(0.05)
+    assert abs(_last(s).q[3] - s.machine.status().q[3]) < math.radians(0.05)  # the file holds the angles the reads now have
+    s.power("enable")
+    assert s.wait("on", 10.0)
+    s.power("stop")
+    assert s.wait("stopped", 10.0)
+
+
+def test_ambiguous_reference_holds_without_a_suggestion(emu):
+    """A reference 0.4 turn from where leg 0 stands is held as ambiguous, with no whole-turn offer (classify's ambiguous band, owner side)."""
+    s = emu
+    s.clock.sleep(5.0)
+    before = s.machine.status().q.copy()
+    rezero.rezero(s, before, range(6))
+    s.clock.sleep(0.3)
+    lp = _last(s)
+    off = [float(x) for x in lp.q]
+    off[0] += 0.4 * TURN  # the file says leg 0 stood 0.4 turn away from where it stands now
+    c.write_last_pose(_path(s), off, s.keeper.frame(), lp.seq + 1, lp.t)
+    s.keeper.held = None  # (the file was changed out of band: judged afresh, at the next Enable)
+    s.machine.hold_enable = None
+    with pytest.raises(ValueError, match="continuity leg 0 ambiguous") as err:
+        s.power("enable")
+    assert "k=" not in str(err.value)
+    rezero.rezero(s, before, range(6))  # the exit: a rezero commit seeds the reference again
+    s.clock.sleep(0.3)
+    assert s.keeper.held is None

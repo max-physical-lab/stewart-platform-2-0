@@ -227,7 +227,39 @@
 | 2026-11-28 | U2 | GUI 可立即搶走正在續租的 agent 租約，兩段確認；只收 `role: "gui"`；Stop 不受影響 | 04 P1.3b（hw-console `Lease.hand` 必做）、12 `claim.take` |
 | 2026-11-28 | U3 | force release 與校準簽核都只由使用者本人：force 只從 GUI（勾「手在板上」＋兩段確認），agent 送回 `force_human_only`、CLI 無 `--force`；簽核只走 GUI，P0 的 `calcli signoff` 以互動式 TTY＋手打 rev 為閘 | 04 §7、12 `gui_only` 欄、03 §12、10 §11 |
 | 2026-11-28 | U4–U16、U-P2-1/2、U-P3-1/3/4/5 | **全部照 10 §11 的建議定案**：U4 延後（以 `cad/hardware.json` 為準）；U5 在 S3 前實量；U6 先試 app bundle；U7 工作區切換、U11 疊合 ghost＋殘差數字、U-P3-1 runbook 導軌（實作前仍給 2–3 張草圖挑）；U8 採 08 §4、從 S1 起、每次升階由使用者在聊天說；U9 冷藏碟封存＋sha 核對、7 天後刪；U10 刪；U12 不可以（agentArm 強制）；U13 現場看；U14 接受空窗；U15 兩個網址互連；U16 real 只能落後 sim；U-P2-1 等平板；U-P2-2 預設開；U-P3-3 做；U-P3-4 關；U-P3-5 使用者自己按 | 10 §11 |
-| 2026-11-28 | 機構安全事實（使用者保證） | **任何姿態 release 都能靠摩擦 hold 住、不會坍塌、會自己恢復**：felix 的「drives on、link lost、stopped」不需人到場；P1.1 `powerrules` 的 release 守衛（`not_at_pose0`、force 的必要性）以此為輸入重新評估，但守衛仍保留到實測紀錄為止 | 04 P1.1、10 R06 |
+| 2026-11-28 | 機構安全事實（使用者保證） | **任何姿態 release 都能靠摩擦 hold 住、不會坍塌、會自己恢復**：felix 的「drives on、link lost、stopped」不需人到場；P1.1 `powerrules` 的 release 守衛以此為輸入重新評估；master 2026-11-29 於 θ80 實測 hold 後，`not_at_pose0` 已刪（DV5 撤銷） | 04 P1.1、10 R06 |
 | 2026-11-28 | 自主權（使用者） | 可恢復的決定 agent 全權決定、自動執行、先做後報（附理由）；不再問這類問題；felix 已給足操作權限，需要新權限一次申請完 | 全計劃 |
 | 2026-11-28 | 轉圈連續性韌體 | agent 決定：獨立審查通過即合 main（只程式碼）；燒錄與 q_ref 協定版**合併成一次**，在 P1.10 前、release 後執行（一次 MCU reset，而不是兩次） | 03 P0.8、13 SD9 |
 | 2026-11-28 | CONFIG 帶 q_ref | P0 後、P1.10 前做（turn-continuity session 執行），切換時就用新韌體；host 連續性檢查（P0.8）降為驗證 | 03 P0.8 後續 spike |
+
+## 13. 進度與偏離帳（每完成一步回來更新；最後更新 2026-11-29 02:08）
+
+**狀態**（✓ 在 main；◐ 在分支等閘；… 進行中；⏸ 等前置）
+| 里程碑 | 狀態 |
+|---|---|
+| M0 | ✓ 10-X1、P4.1a、P4.7、P1.0、P2.1；◐ P4.3a、P5.0、P5.1、P5.6a、P5.3a/b（`claude/busy-fermat-62f02b`，等 simhash 證據 ⇐ assets） |
+| M1 | ◐ P0.1、P0.2、P0.4、P0.5、P0.6（`worktree-unify-u1-u3`，P0.6＝50f5c9dc，步驟閘依 X14）、P0.3（28e0bf08）；… P0.7 閘（04:26）；最終 P0 寬閘 ⏸ j6 assets；P0.8 純邏輯與韌體 ✓，接線 ⏸ P0 |
+| M2 Lane A | ✓ P1.1a、P1.2、P1.3/3b、P1.4a、P1.5、P1.5b、P1.6、P1.8a、P1.9、P1.11、P1.12、P1.13a、ident 測試（7d205d00）；⏸ P1.7、P1.8 其餘、P1.9b（⇐ P0） |
+| M2 Lane C | ◐ P4.1b、P4.1c、P4.2a、P4.2b、P4.2e、X2 閘檢查已合併（`53814b0e`，11-29 03:1x）；P4.2c／P4.2d sim 部署 ⏸ j6 assets（X2 檢查在 assets 落地前讓 test:changed 失敗，屬預期） |
+| M4 Lane D | ✓ P2.2a、P2.3、P2.4a、P2.4b；⏸ P2.4c（⇐ P1.7） |
+| 韌體 | ✓ 轉圈連續性（wire rev 2）、R38（553d73ba、78b99503）；燒錄 ⏸ P1.10 |
+| stamp day A | ✗ j5 在 12/13 `balance.contacts` 失敗：13 處全是網格相觸（d＝0）、無一在認證姿態，**非真干涉**，是模型假象（平板碰撞體缺 PAD、clamp 凸包 2.6× 胖）→ 07c20740 修；… j6 重跑（簽章比對不等：差在 `collision.npz` 的 mesh_key＝輸出位元組 SHA-256，felix 與 box 的建置只差浮點末位就改了 key；未證相等 → j6 全跑，約 200 分）；完成後一個雲端批次清掉所有 DEFERRED-ASSETS 測試與 simhash A/B |
+| M3、Lane E/R/F、M5、M6 | 未開始（⇐ P0、P1.7、P1.10） |
+
+**偏離與根因**（只記改變計劃認知的；修法寫「徹底」那一層）
+| # | 偏離 | 根因 | 徹底修法 |
+|---|---|---|---|
+| X1 | 關鍵路徑 M1 落後：P0 只在分支，Lane A 已跑到 P1.13 | P0 工作流被 session 重啟（journal 遺失）、lanewatch 凍結、模型切換打斷；P0 一直是單一 workflow，沒有獨立的 lane session | journal 復原續跑；P0 合併前不再開新 P1 卡；P0.8 接線併入 P0 尾端 |
+| X2 | 載入 plant 的測試在 A／C／D／tc 全部延後，M0-F 六個 commit 卡住 | `cad/hardware.json` 改曲柄 108.6 mm 那刻起 assets 就過期，但計劃把「收割 108.6 assets」放在 M3 的輸入，沒當成合併閘的前置 | stamp day A 重建；**待做**：CAD 輸入（`cad/hardware.json`、STEP）變了而 assets 未重建時，合併閘直接失敗（併入 Lane C 的 `host.deploygate`），不再默默延後測試 |
+| X3 | felix lane 被凍 ~18 分、各 lane 改用雲端閘，預算剩 $10.6／$75 | lanewatch 把 legsd 殘留的 `run.phase: done` 當成在跑 | 已修 lanewatch／felixok；根治＝P1.10 退役 legsd（安全狀態改讀 host.server 的 power_can） |
+| X4 | DV5 `not_at_pose0` 刪除 | 計劃引用 2026-11-27「release 爆裂」紀錄未核實；實為誤解（使用者、master 實測 θ80 hold） | 安全規則只引用量到的證據；同一事件裡真的 Enable 跳變（每腿 9°）守衛保留；`RELEASE_TILT` 5° 保留（master：2.0 尚無傾斜姿態 release 的量測） |
+| X5 | 板子校正（skipwatch、per-leg 桿長）在 P3 之前由 master 在真機完成 | 實機齒輪跳齒的需求早於 P3 | 2026-11-29 修正成為 P3.5 驗收夾具（06）；Lane E 正式化時不重造模型 |
+| X6 | R38（短暫供電中斷重啟驅動器而無 fault）是計劃外新風險 | bench 實測才看得到 | 韌體跳變偵測（R38）＋ SD9 的 Python 鏡像；P1.10 前 bench 量 TOL／MARGIN |
+| X7 | P0.4 閘卡 30 分 | `test_real_signals` 的等待吞掉所有例外、重連 600 次；assets 過期時每次重建 emulator 都死（`check_fresh`），單測試掛 ~25 分×2 | 653176e6：只等「尚未 listen」，其他回覆立即帶伺服器訊息失敗；通則：測試的等待迴圈不得 `except Exception: pass`；**根治** facf61d9：每個測試硬上限（pytest-timeout 600 s、slow 3600 s、node 120 s），任何掛住都在上限內帶 stack 失敗；協調端另有 stall 警報（felix lane job > 40 分、P0 工作流 > 45 分無進展、j5 > 60 分無新階段） |
+| X8 | 三個 lane 閘在雲端 box 排隊 2 h，box 只用約 1/3 CPU、20／61 GB | j5（`npm run assets`）首次上雲，沒有學到的記憶體值，lane 依預設 2 GB×24＝48 GB 收取（量到約 20 GB），閘等不到 slot | 已有的 `cloud_mem.py learn` 在 j5 結束時學到實測峰值，下次照實收；協調端 stall 警報加「cloud-run > 30 分」並列出是排隊還是在跑；預算依使用者改 $90；01:26 取消三個排隊閘、改回 felix 重跑。**待做**：`test:changed` 的雲端閘排隊超過 10 分且 felix 有 slot 時自動改送 felix（排隊不得無上限） |
+| X9 | felix 的工作在舊樹上跑（「no tests ran」） | felix main 卡在 66a3c30f 一整天：felix-run 從 oscar 的 main（人的 checkout、不動）快轉；分支改了 lane 工具時 lane.sh 交棒給 main 的舊副本，stages.py 又以 `cwd=ROOT` 在那棵舊樹執行；另 `SP2_CLOUD=0` 被當成開 | f50fc811 從 origin/main 快轉；83badf43 exec 用呼叫者 cwd；86cafe87 開關值 0/off/no 視為關；97edaad3 lane.sh 旁無 stages.py 就直接跑（box 與測試）；felix main 已手動快轉 |
+| X10 | 閘的既有失敗被各 lane 各自判讀 | 失敗清單沒有單一出處，每個 lane 都要自己在 main 重跑比對 | 既有失敗（main 上同樣失敗）：`test_jitcache_guard`（已修：05ad2eea）、`test_lane_room` short_not_never、`test_where` probe、`test_lane_place` felix_run。**11-29 02:50 查明根因**：`Box.full()` 起的 holder lane job（`while [ ! -e release ]`）及其 guard/memguard 無 teardown，每個測試永久留在機上（oscar 清掉 pytest-203 的 135 個孤兒，存活 46 min），之後的 lane 測試讀到它們而失敗。根治：Box 改 fixture，finalizer 放 release、wait、收掉該 tmp 下的常駐（Lane C 一併修）；stall 警報加「pytest-of- 下 >20 min 的孤兒」兩機檢查。**已落地 `d134242d`**（`tests/lane_harness.py` autouse 收尾＋`lane_box.py`），felix 五檔 61 pass／2 fail、孤兒 0；剩 2 個已修 `449234f8`（felix_run：假 ssh 誤拒 `worktree remove`；probe：`ps` 看整台機器＋oscar 槽上限 4）→ felix 五檔 63/63、孤兒 0。**X10 結案** |
+| X11 | stamp-day-a 等「使用者選修法」卡住關鍵路徑（assets） | 有客觀解的技術選擇（拆凸包／加硬接觸／縮拖曳集）被當成使用者取捨；brief 沒重申自主規則 | 已裁定：先量真網格距離，真干涉→動作空間排除並回報 master，胖凸包→拆，接觸太軟→依材料加硬；縮拖曳集＝掩蓋，否決。每次 check-in 加查「等使用者回答」的 session，客觀題當場由我裁 |
+| X12 | stamp-day-a 的探測在 oscar 跑（load 8） | agent 自設 `SP2_PLACE=local`／`SP2_HEAVY_HERE`（使用者專用的退出口）；起因是 `-m 4 4`＝16 GB 超過 felix 整條 lane | 已停並改送 felix（`-m 1.2 6`，以 j5 學到的 1.06 GB／行程定量）；工具本身從 oscar 已強制送 felix、不回落，問題在 agent 用了退出口：brief 明寫「不得用 SP2_PLACE=local／SP2_HEAVY_HERE，放不下就上雲」 |
+| X13 | assets 一次 200 分，79%（157 分）是 `space`，在 32 vCPU 的 box 上平均只用 1.4 核（j5；j6 某段約 5.8 核） | space 搜尋序列化；每次重建都整段重算，即使其簽章輸入未變 | 短期：簽章相等就重用上次的 space 輸出（X13 本身就是 pitfall 規則允許的省工捷徑，以簽章為證明）；**待做**（效能 lane）：① space 搜尋改多行程平行（coal 不放 GIL → 行程池），目標 32 核 box 上 < 15 分；② `mesh_key` 改以建置**輸入**（STEP 的 sha＋建置程式版本＋平台）定址。實測（stamp-day-a 2026-11-29）：同機兩次建置位元相同；felix（macOS）與 box（Linux）的 OCC 細分在 23／254 個曲面零件（各腿 clamp、frame、camera、board）差 ±20 頂點，**不只浮點末位**，與 CLAUDE.md 跨平台條的假設不符（待改 pitfalls）。`collision.npz` 不含代理。推論：**動作空間只對產生它的那組網格成立 → assets 必須整組出貨（同一次建置的產物），不得與本機重建混用** |
+| X14 | P0.6 閘跑了 84 min、三輪 felix（估計 ≤30 min） | 閘 agent 把 X2 的過期 assets 失敗（`contacts of stewart.xml were not checked`）當成待查，反覆重跑分類；X2 檢查合併後**每個**閘在 j6 前都會這樣 | 協調者裁定（03:47）：X2 訊息的失敗計為 deferred-X2、不擋；其餘只比 origin/main 單測一次即判。根治＝j6 assets 落地（X2 本身）；之後閘 brief 一律帶此分類規則。**結構根因（03:5x 查明）**：P0 工作流每步閘都要求 `test:changed -- origin/main` 全綠，X2 合併後在 j6 前不可能，P0.6 閘 agent 回 468 failed／213 errors 未分類即停。修法：工作流改由新腳本續跑（task w93329sea，cache 重放到 P0.6），P0.6／P0.3／P0.7 的步驟閘＝lint＋closure＋該步測試＋repo_rules（plant 測試的 X2 失敗記 deferred），寬閘改為**整個 P0 在新 assets 上跑一次**後才 ff 到 main |

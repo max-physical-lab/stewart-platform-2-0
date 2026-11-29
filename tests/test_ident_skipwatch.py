@@ -1,6 +1,8 @@
 """ident/skipwatch.py: against a baseline (camera off its CAD place, board placed, rods off by mm), one still frame finds the leg
 whose crank moved against its motor by a belt tooth, the others untouched, and names the tooth."""
 
+import dataclasses
+import json
 import math
 
 import numpy as np
@@ -10,6 +12,7 @@ from ident import skipwatch as SW
 from ident.marker import pixels
 from vision.backing import hidden
 from vision.intrinsics import Intrinsics
+from vision.target import Target
 
 
 def test_one_still_finds_the_skipped_leg_and_its_tooth(rig_json):
@@ -41,6 +44,7 @@ def test_a_landing_is_checked_once_per_arrival_at_pose_0_while_held():
     assert not due(home, ("on", np.array(home["theta"])))  # checked already: not again while it rests there
     assert due(landed, ("on", np.array(home["theta"])))  # released after the held check: the landed one too
     assert not due({**home, "theta": [20, 16, 16, 16, 16, 16]}, None)  # held away from pose 0
+    assert not due({"state": "off", "theta": [79.6, 79.9, 79.8, 79.7, 79.9, 79.8]}, None)  # released up at θ80: not a landing
     assert due(landed, ("off", np.array(landed["theta"]) + [3, 0, 0, 0, 0, 0]))  # turned by hand since: again
     assert not due({**home, "run": {"phase": "running"}}, None) and not due({**home, "fault": "x"}, None)
 
@@ -54,3 +58,16 @@ def test_a_skip_is_applied_only_when_a_second_still_agrees():
 
     one, again, other = j([1.1, 0, 0, 0, 0, 0]), j([1.05, 0.1, 0, 0, 0, 0]), j([0, 1.1, 0, 0, 0, 0])
     assert same_skip(one, again) and not same_skip(one, other) and not same_skip(j([1.7, 0, 0, 0, 0, 0]), j([1.7, 0, 0, 0, 0, 0]))
+
+
+def test_baseline_carries_its_target(rig_json, tmp_path):
+    cam0 = Camera(rig_json)
+    intr = Intrinsics(np.eye(3), np.zeros(5), (cam0.w, cam0.h), 0.0, 0)
+    bl = SW.Baseline([0.0] * 6, [0.0] * 4, [0.0] * 6, intr.to_json(), 0.5, 20, dataclasses.asdict(Target(square=21.0)))
+    bl.save(tmp_path / "bl.json")
+    back = SW.Baseline.load(tmp_path / "bl.json")
+    assert Target(**back.target) == Target(square=21.0) and Target(**back.target).marker == 15.75
+    old = json.loads((tmp_path / "bl.json").read_text())
+    del old["target"]  # a baseline written before the target was saved
+    (tmp_path / "old.json").write_text(json.dumps(old))
+    assert Target(**SW.Baseline.load(tmp_path / "old.json").target) == Target()

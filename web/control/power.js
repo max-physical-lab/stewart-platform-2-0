@@ -1,26 +1,22 @@
 // Power (first of the controls, every mode; Stop stays in every size): the machine's power as the host reports it (frame host.power:
-// the firmware's state, each drive's, the fault; host/firmware.py) and its
-// four commands — Enable, Release, Stop (E-stop: F7, braked and holding),
-// Clear (stall trips). Which ones a state takes is the firmware's rule
-// (can(), host/fwpower.py); the host refuses the rest anyway.
-// While the machine is not on, no mode drives it: the mode pills wait.
+// the firmware's state, each drive's, the fault; host/firmware.py) and its commands — Enable, Clear (stall trips), Release,
+// E-stop (F7, braked and holding) and, on a machine, Reboot a leg. Which ones may run now is the host's (frame.power_can,
+// host/powerrules.py: null = may, else a code whose words are hello.powerWords[code]); the page decides none of it.
+// E-stop is never disabled (DV8). Release takes two presses within ARM_MS; while the host's guard holds it (GUARD: the
+// platform may be tilted or its pose unknown) "Force…" offers a forced release: a person's only (U3), behind "my hand is
+// on the plate" and two presses again. While the machine is not on, no mode drives it: the mode pills wait.
 import { words } from './hostwords.js';
-import { button, el, note } from './ui.js';
+import { button, checkbox, el, note, tag } from './ui.js';
 
-const CAN = {
-  enable: ['off', 'stopped'], release: ['on', 'stopped', 'fault'],
-  stop: ['on', 'enabling', 'fault', 'clearing'], clear: ['fault'],
-};
-const tripped = (p) => p.drives.some((d) => d === 'tripped');
-// whether power {state, drives, clearable} takes the action (the host says whether a clear would)
-export const can = (action, p) => (action === 'clear' ? !!p.clearable
-  : CAN[action].includes(p.state) && !(action === 'enable' && tripped(p)));
+export const ARM_MS = 3000;
+export const GUARD = new Set(['tilted', 'reads_stale', 'qok_bad', 'pose_unknown']); // a release the user may force
 
 // power {state, drives, fault} -> {text, tone, say}: pure (status.js uses it too).
 export function powerView(p) {
+  const tripped = p.drives.some((d) => d === 'tripped');
   switch (p.state) {
     case 'booting': return { text: 'booting', tone: 'cool', say: 'configuring the drives, finding where each crank lies' };
-    case 'off': return tripped(p) ? { text: 'off', tone: 'hot', say: 'drives disabled; a leg is still tripped: Clear it, then Enable' }
+    case 'off': return tripped ? { text: 'off', tone: 'hot', say: 'drives disabled; a leg is still tripped: Clear it, then Enable' }
       : { text: 'off', tone: 'cool', say: 'Enable holds the platform here, then pick a mode. Off: it rests where it fell.' };
     case 'enabling': return { text: 'enabling', tone: 'hot', say: 'each drive: zero here, enable, hold here' };
     case 'on': return { text: 'on', tone: 'fine', say: `the host drives it: ${words.f5Hz} Hz crank angles` };
@@ -34,68 +30,94 @@ export function powerView(p) {
   }
 }
 
-// The Power window (the desk's, a card; it never collapses past its commands:
-// small, the state, a dot per drive and the three commands, each whole on one
-// row; medium, a cell per drive and the sentence).
-// Enable becomes Clear while a drive is tripped and the host says a clear
-// would take. send(msg): to the host (link.js).
-export function powerCard(desk, send) {
+// The Power window (the desk's, a card; it never collapses past its commands: small, the state, a dot per drive and the
+// three commands, each whole on one row; medium, a cell per drive and the sentence). send(msg): to the host (link.js);
+// clock(): ms, later(fn, ms): setTimeout (the two presses).
+export function powerCard(desk, send, { clock = () => performance.now(), later = (fn, ms) => setTimeout(fn, ms) } = {}) {
   const word = el('span', { class: 'pword', 'data-c': 'also' }, '–');
   const dots = el('span', { class: 'legdots', 'data-only': 's', 'data-c': 'also' });
   const cells = el('div', { class: 'cells legs6', 'data-min': 'm' });
   const say = el('p', { class: 'hint', 'data-min': 'm' }, '');
   const status = note();
-  const act = (label, action, title) => {
-    const b = button(label, () => { status.set(''); send({ type: 'power', action: b.dataset.action }); });
-    b.title = title;
-    b.dataset.action = action;
-    return b;
-  };
-  const enable = act('Enable', 'enable', 'zero each drive where it stands, enable it, hold there');
-  const release = act('Release', 'release', 'disable the drives at rest: the platform falls onto its stops');
-  const stop = act('E-stop', 'stop', 'brake and hold: every drive brakes to rest (F7) and holds');
+  const cmd = (action, extra = {}) => { status.set(''); send({ type: 'power', action, ...extra }); };
+  const enable = tag(button('Enable', () => cmd('enable')), 'power.enable', 'power.enable');
+  const clear = tag(button('Clear', () => cmd('clear')), 'power.clear', 'power.clear');
+  const release = tag(button('Release', () => twice('release', () => cmd('release'))), 'power.release', 'power.release');
+  const stop = tag(button('E-stop', () => cmd('stop')), 'power.stop', 'power.stop');
+  stop.title = 'brake and hold: every drive brakes to rest (F7) and holds';
   stop.classList.add('danger');
+  // the forced release (U3): a person's, behind the hand on the plate; its row shows only while the guard holds Release
+  const hand = checkbox('my hand is on the plate', false, () => paint());
+  const forceBtn = button('Force release', () => twice('force', () => cmd('release', { force: true, hand_on_plate: true })));
+  forceBtn.classList.add('danger');
+  const forceRow = el('div', { class: 'force', hidden: '' }, hand.root, forceBtn);
+  const forceLink = el('button', { class: 'x', title: 'release although the host guards it (your hand on the plate)',
+    onclick: () => { forceRow.hidden = !forceRow.hidden; paint(); } }, 'Force…');
+  const reboot = tag(el('div', { class: 'cells reboot', hidden: '' }), 'power.reboot', 'power.reboot');
   const w = desk.add({ id: 'power', kind: 'card', title: 'Power', sizes: ['s', 'm'], widths: { s: 220, m: 268 },
-    head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, release, stop), status.root] });
-  let last = '', locked = null, p0 = null, base = ''; // locked: why Enable waits (paused, no link), null: it does not
-
-  // Enable is the only one a pause or a lost link holds (Release and E-stop are taken while paused: host/policy.py)
-  function gate(why) {
-    if (locked && !why) status.set('');
-    locked = why;
-    if (why) status.set(why, 'warn');
+    head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, clear, release, stop), forceLink, forceRow, reboot, status.root] });
+  let last = '', why = null, held = null, p0 = null, can = null, armed = { at: -Infinity, what: null }, wordsOf = {}, legs = false;
+  const twice = (what, go) => { // the first press arms, a second within ARM_MS sends
+    if (armed.what === what && clock() - armed.at < ARM_MS) { armed = { at: -Infinity, what: null }; go(); paint(); return; }
+    armed = { at: clock(), what };
     paint();
-  }
+    later(paint, ARM_MS);
+  };
+  const live = (what) => armed.what === what && clock() - armed.at < ARM_MS;
+  const no = (action) => (can ? can[action] : 'no_report'); // null: may
+  const sayNo = (code) => (code == null ? null : wordsOf[code] ?? (code === 'no_report' ? 'no frame from the host yet' : code));
+
   function paint() {
-    enable.disabled = !p0 || !can(enable.dataset.action, p0) || !!locked;
-    enable.title = locked ?? base;
+    const clearing = !!can && can.clear === null; // a tripped drive the host would clear: Clear in Enable's place
+    enable.hidden = clearing;
+    clear.hidden = !clearing;
+    enable.disabled = no('enable') !== null || !!why;
+    enable.title = why ?? sayNo(no('enable')) ?? 'zero each drive where it stands, enable it, hold there';
     enable.classList.toggle('primary', !enable.disabled);
+    clear.disabled = !!why;
+    clear.title = why ?? `clear a stall trip (0x3D): the drive re-enables in ${words.clearWait.toFixed(1)} s`;
+    release.disabled = no('release') !== null || !!held;
+    release.textContent = live('release') ? 'Confirm release' : 'Release';
+    release.title = held ?? sayNo(no('release')) ?? 'disable the drives at rest: the platform falls onto its stops';
+    const guarded = GUARD.has(no('release')) && !held;
+    forceLink.hidden = !guarded;
+    if (!guarded) forceRow.hidden = true;
+    forceBtn.disabled = !hand.get();
+    forceBtn.textContent = live('force') ? 'Confirm force' : 'Force release';
+    const r = can?.reboot;
+    reboot.hidden = !legs || !r || typeof r !== 'object';
+    if (!reboot.hidden) {
+      reboot.replaceChildren(...r.legs.map((i) => Object.assign(button(`Reboot L${i}`, () => cmd('reboot', { leg: i })),
+        { disabled: !!why, title: why ?? `boot leg ${i}'s drive again (its crank angle unknown, its drive off)` })));
+    }
   }
 
   return {
     root: w.root,
-    gate,
-    // host.power {state, drives, fault, clearable} | undefined (a host without power)
-    frame(p) {
-      const key = p ? `${p.state}|${p.drives.join()}|${p.fault}|${p.clearable}` : '';
+    // why: what holds Enable, Clear and Reboot (no link, paused, another page drives); held: what holds Release (it is
+    // taken paused: no link, another page drives). E-stop: nothing.
+    gate(w_, held_ = null) {
+      if (why && !w_) status.set('');
+      why = w_ ?? null; held = held_;
+      if (why) status.set(why, 'warn');
+      paint();
+    },
+    hello(m) { wordsOf = m.powerWords ?? {}; legs = (m.verbs ?? []).some((v) => v.type === 'power' && v.action === 'reboot'); paint(); },
+    // host.power {state, drives, fault} | undefined (a host without power); can: frame.power_can
+    frame(p, can_) {
+      can = can_ ?? null;
+      const key = p ? `${p.state}|${p.drives.join()}|${p.fault}|${JSON.stringify(can)}` : '';
       p0 = p ?? null;
       if (key === last) { paint(); return; }
       last = key;
-      status.set(locked ?? '', locked ? 'warn' : ''); // a refusal said why the state then would not take the command: the state moved on
-      const v = p ? powerView(p) : { text: '–', tone: '', say: '' };
+      status.set(why ?? '', why ? 'warn' : ''); // a refusal said why the state then would not take the command: the state moved on
+      const v = p0 ? powerView(p0) : { text: '–', tone: '', say: '' };
       word.textContent = v.text;
       word.className = `pword ${v.tone}`;
       word.title = say.textContent = say.title = v.say;
-      const drives = p?.drives ?? [];
+      const drives = p0?.drives ?? [];
       cells.replaceChildren(...drives.map((d, i) => el('span', { class: `legcell ${d}`, title: d }, `L${i}`)));
       dots.replaceChildren(...drives.map((d, i) => el('i', { class: d, title: `L${i} ${d}` })));
-      const clear = !!p && can('clear', p); // a tripped drive: the first button clears it
-      enable.textContent = clear ? 'Clear' : 'Enable';
-      enable.dataset.action = clear ? 'clear' : 'enable';
-      base = clear ? `clear a stall trip (0x3D): the drive re-enables in ${words.clearWait.toFixed(1)} s`
-        : 'zero each drive where it stands, enable it, hold there';
-      release.disabled = !p || !can('release', p);
-      stop.disabled = !p || !can('stop', p);
       paint();
     },
     failed: (msg) => status.set(msg, 'bad'),

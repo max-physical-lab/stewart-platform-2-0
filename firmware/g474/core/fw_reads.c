@@ -124,6 +124,7 @@ void fw_got_pos(fw_t *f, int i, double r, double t) {
     fw_leg *l = &f->leg[i];
     follow_check(f, i, r, t);
     double q = (f->cfg.sign[i] * r) / f->cfg.ratio + l->c;
+    if (fw_restart_seen(f, i, q, t)) return; /* the drive restarted: this read is not the crank's (fw_turn.c) */
     bool ok = l->st_ok;
     l->st_ok = f->state == FW_ON;
     if (ok && l->st_ok && t - l->t_read > FW_STALL_READ) {
@@ -144,14 +145,18 @@ void fw_got_pos(fw_t *f, int i, double r, double t) {
     l->q = q;
 }
 
+/* a drive the core holds (driven or held, ON, STOPPED or FAULT) reads 0x3A = 0 and is not tripped: its supply was cut, so it restarted, its
+ * 0x31 is 0 where the shaft stands and the crank angle is gone (fw_turn.c): the angle is forgotten and the machine faults. The ON words are
+ * the Python spec's (host/firmware.py): kept, so the parity compares the same fault; the angle forgetting is C-only (SD9). */
 static void disabled(fw_t *f, int i) {
     fw_leg *l = &f->leg[i];
-    if (!l->enabled && l->drive == DV_ON && f->state == FW_ON) {
-        char s[64];
-        l->drive = DV_OFF;
-        snprintf(s, sizeof s, "leg %d: disabled (0x3A = 0) while on", i);
-        fw_fail(f, s, false, false);
-    }
+    if (l->enabled || !l->en_seen || l->drive != DV_ON || !(f->state == FW_ON || f->state == FW_STOPPED || f->state == FW_FAULT)) return;
+    char s[120];
+    l->drive = DV_OFF;
+    if (f->state == FW_ON) snprintf(s, sizeof s, "leg %d: disabled (0x3A = 0) while on", i);
+    else snprintf(s, sizeof s, "leg %d: disabled (0x3A = 0) while held (%s): its drive restarted, crank angle lost (qok 0)", i, f->state == FW_STOPPED ? "stopped" : "fault");
+    fw_q_forget(f, 1u << i);
+    fw_fail(f, s, false, false);
 }
 
 void fw_got_trip(fw_t *f, int i, bool tripped) {
@@ -175,9 +180,10 @@ void fw_got_trip(fw_t *f, int i, bool tripped) {
 void fw_got_en(fw_t *f, int i, bool enabled) {
     fw_leg *l = &f->leg[i];
     l->enabled = enabled;
+    if (enabled) l->en_seen = true;
     l->k_en = l->asks;
     if (l->want == WANT_EN && l->asks > l->since) l->want = WANT_NONE; /* one asked before the check does not do */
-    if (!enabled && l->drive == DV_ON && f->state == FW_ON) { /* a trip shows 0x3A = 0 as well: 0x3E tells them apart, asked next */
+    if (!enabled && l->drive == DV_ON && (f->state == FW_ON || f->state == FW_STOPPED || f->state == FW_FAULT)) { /* a trip shows 0x3A = 0 as well: 0x3E tells them apart, asked next */
         l->suspect = true;
         l->want = WANT_TRIP;
     }

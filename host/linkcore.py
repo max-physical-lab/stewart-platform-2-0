@@ -46,8 +46,10 @@ class LinkCore:
         self.link_timeout = link_timeout
         self.expect = calib.config().crc  # the config CRC the G474 must report
         self.expect_was: int | None = None  # while an ORIGIN is in flight: the CRC the G474 reports until it has applied it (also ours)
+        self.adoptable: frozenset[int] = frozenset()  # CRCs a calibration journal says the G474 may hold (host/rezero.py journal_crcs): taken as they are, reconcile decides
         self.expect_fw = calib.expected_fw  # the firmware hash it must report, if the calibration names one
         self.lock, self.wlock = threading.Lock(), threading.Lock()  # state; writes
+        self.pump_lock = threading.Lock()  # held by the reader while it pumps the pipe; a diagnosis read takes it (host/realdiag.py)
         self.cond = threading.Condition(self.lock)
         self.tp: Transport | None = None
         self.tap: WireTap | None = None  # a read-only byte tap (host/shadow/wiretap.py WireTap): the raw log's bytes, also to the shadow
@@ -79,7 +81,7 @@ class LinkCore:
 
     def holds(self, cfg: int) -> bool:
         """`cfg` (a STATUS's) is our config: the one we expect, or, while an ORIGIN is in flight, the one before it."""
-        return cfg == self.expect or cfg == self.expect_was
+        return cfg == self.expect or cfg == self.expect_was or cfg in self.adoptable
 
     # ---- writing ----
     def _next(self) -> int:

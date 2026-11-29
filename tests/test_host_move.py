@@ -35,3 +35,26 @@ def test_go_while_a_move_runs_is_refused_and_the_move_goes_on(rig_json):
     assert np.abs(np.array(f["base"]["pose"]) - s.plant.home).max() < 0.05
     s._apply({"type": "move", "target": s.plant.home.tolist(), "speed": 1})  # Go again there: nothing to do
     assert s.motion.plan is not None and s.motion.plan.T == 0
+
+
+def test_move_without_mode_switch_enters_move(rig_json):
+    """Modeless (04 P1.4): a Go from Idle enters Move first (at once: Move does not home), then runs."""
+    s = Live(rig_json, (out := []).append, powered=True, seed=0)
+    drive(s, 0.3)
+    assert s.mode == "idle"
+    s._apply({"type": "move", "target": s.plant.home.tolist(), "speed": 1}, page=1)
+    assert s.mode == "move" and s.motion.plan is not None
+    p = next(m for m in out if m["type"] == "planned")
+    assert "dry" not in p or p["dry"] is False
+
+
+def test_sim_dry_move_plans_and_drives_nothing(rig_json):
+    s = Live(rig_json, (out := []).append, powered=True, seed=0)
+    drive(s, 0.3)
+    before = s.host.setpoint.copy()
+    s._apply({"type": "move", "target": s.plant.home.tolist(), "speed": 0.5, "dry": True}, page=1)
+    p = next(m for m in out if m["type"] == "planned")
+    assert p["dry"] is True and p["to"] == 1 and abs(p["T"] - p["Tmin"] / 0.5) < 1e-6
+    assert s.mode == "idle" and s.motion.plan is None
+    drive(s, 0.2)
+    assert np.allclose(s.host.setpoint, before)

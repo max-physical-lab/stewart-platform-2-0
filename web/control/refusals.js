@@ -1,12 +1,12 @@
 // The host's refusals of this page's commands, put where the operator who sent one sees them. One table, ROUTE, keyed by
 // the command's type, or by type.action for sim (the simulator's actions); each route names a place: the Target's
-// status line (stream), the top bar's chip (mode, pause, rate), the Disturb card, the Pitcher card (every other sim
+// status line (stream, ranges), the top bar's chip (mode, pause, rate, the lease), the Disturb card, the Pitcher card (every other sim
 // action), or the card of the command's type. The words are the host's, without the protocol's prefix. A refused mode
 // is followed (the page takes the host's mode again). A refused stream is moot when this page is no longer in Stream
 // (another page left it: its frame says so) or a mode was just refused (the first target after it): it is judged on
 // the next frame, or LATE_MS on when no frame comes (paused).
 const ROUTE = {
-  stream: 'target', mode: 'mode', stopScript: 'script', move: 'move', power: 'power', return: 'return', rally: 'rally', sim: 'pitch',
+  stream: 'target', ranges: 'target', mode: 'mode', claim: 'lease', legs: 'legs', calrun: 'legs', cal: 'legs', stopScript: 'script', move: 'move', power: 'power', return: 'return', rally: 'rally', sim: 'pitch',
   'sim.pause': 'pause', 'sim.timescale': 'rate', 'sim.disturb': 'disturb', 'sim.undisturb': 'disturb', 'sim.stream': 'disturb',
 };
 // the place a refusal of command type re (and action) goes: a ROUTE name, or null (the Now panel)
@@ -15,7 +15,7 @@ export function route(re, action) {
   return (action != null && ROUTE[`${re}.${action}`]) || ROUTE[re] || null;
 }
 // the host's words without the protocol prefix ("sim: …", "stopScript: …")
-const PROTO = /^(stopScript|stream|mode|move|sim|power|ranges|return|rally|script|disturb|undisturb|pause|timescale|preview|throw|drop|place)(\.\w+)?: /;
+const PROTO = /^(stopScript|stream|mode|move|sim|power|ranges|claim|legs|cal|calrun|return|rally|script|disturb|undisturb|pause|timescale|preview|throw|drop|place)(\.\w+)?: /;
 export const plain = (msg) => String(msg ?? '').replace(PROTO, '');
 
 export function makeRefusals({ now, pose, move, script, catcher, returner, rallier, power, disturbs, modeAsked, bar, pause, mode }) {
@@ -35,6 +35,8 @@ export function makeRefusals({ now, pose, move, script, catcher, returner, ralli
     mode: (t) => { bar.say(t); now.alert(`mode refused: ${t}`); modeAsked.clear(); },
     pause: (t) => { bar.say(t); pause.failed(); },
     rate: (t) => { bar.say(t); bar.failedRate(); },
+    lease: (t) => bar.say(t),
+    legs: (t) => now.alert(t), // the legs' and calibration's commands: no card of their own on this page yet
     disturb: (t, a) => disturbs.failed(t, a),
     move: (t) => move.failed(t),
     script: (t, a) => script.failed(t, a),

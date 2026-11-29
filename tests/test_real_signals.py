@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from aiohttp import ClientSession
+from aiohttp import ClientConnectorError, ClientSession, WSMsgType
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -23,19 +23,23 @@ def _port() -> int:
 
 
 async def _built(port: int, proc) -> None:
-    """The first page's hello: the session is built and served."""
+    """The first page's hello: the session is built and served. Only "not listening yet" is waited out; any other answer (a
+    session that failed to build closes the page) fails at once with what the server said, not after 600 rebuilds."""
     async with ClientSession() as c:
         for _ in range(600):
             assert proc.poll() is None, "the server exited before it was up"
             try:
-                async with c.ws_connect(f"http://127.0.0.1:{port}/ws") as ws:
-                    msg = await asyncio.wait_for(ws.receive(), 180)
-                    if json.loads(msg.data)["type"] == "hello":
-                        return
-            except Exception:
-                pass
-            await asyncio.sleep(0.5)
-    raise AssertionError("the server never served a hello")
+                ws = await c.ws_connect(f"http://127.0.0.1:{port}/ws")
+            except ClientConnectorError:
+                await asyncio.sleep(0.5)
+                continue
+            async with ws:
+                msg = await asyncio.wait_for(ws.receive(), 180)
+                assert msg.type == WSMsgType.TEXT, f"the server answered the first page with {msg.type.name} {msg.data} {msg.extra}"
+                got = json.loads(msg.data)
+                assert got["type"] == "hello", f"the first message was not a hello: {got}"
+                return
+    raise AssertionError("the server never listened")
 
 
 @pytest.mark.parametrize("sig", [signal.SIGHUP, signal.SIGTERM])

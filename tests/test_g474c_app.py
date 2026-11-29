@@ -12,14 +12,13 @@ import numpy as np
 import pytest
 
 from host import wire
-from host.calib import Calib
+from host.calib import TURN, Calib
 from tests.conftest import cold_clocks
 from tests.g474c.appworld import AppAdapter
 from host.emu.settings import SettingsWorld
 from host.emu.world import World as CWorld
-from tests.test_g474c_cosim import run
+from tests.test_g474c_cosim import MUTE_RELEASE, assert_mute_release_split, run
 
-TURN = 2 * np.pi / 16
 
 
 def app_world(abs0, cal, theta0, clocks):
@@ -36,9 +35,10 @@ def test_the_app_over_bytes_matches_the_python_machine_bit_for_bit():
 def test_estop_a_stall_trip_and_a_mute_drive_over_bytes():
     run([(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "power", "stop"), (1.3, "power", "enable"), (1.8, "power", "release")],
         2.4, seed=5, c_world=app_world, wire=True)
-    _, seen = run([(0.2, "power", "enable"), (0.45, "stream", 1), (0.8, "mute", 3), (1.6, "power", "release")], 2.0,
-                  c_world=app_world, wire=True)
+    split: list = []
+    _, seen = run(MUTE_RELEASE, 2.0, c_world=app_world, wire=True, split=split)  # (the Release after it: SD9, per side)
     assert any("no reply" in f for f in seen)
+    assert_mute_release_split(split)
 
 
 # ---- the CONFIG: leg map, signs, turns ----

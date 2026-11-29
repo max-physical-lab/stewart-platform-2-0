@@ -80,7 +80,7 @@
 | DV2 | 切換目標 `--rig crank-level` | 目標 rig＝**實體當下裝了什麼**，由使用者事實決定；證據顯示**平台已裝上**，故目標是 `--rig platform`，boardrun 改成走經認證的 `move` | `ident/boardrun.py:1-12`（平台在 legsd 上過一串姿態；「releasing anywhere else is how the legs burst apart on 2026-11-27」；「legsd checks no plate collision」）；`vision/camd.py:99`（`mode == "plate"`） |
 | DV3（已被 10-C2／00-R2 取代：名稱改 `calrun.trim{leg,deg}`、`calrun.zero.apply{source,legs,truth_deg,expect_rev}`、`calrun.current{ma:[6]}`） | `legs.*` 含 trim、zero、current；P3.4 再加 `calrun.trim`、`calrun.current` | 動作名只取一次：`legs.start\|pause\|resume\|move` 是運動動詞（僅 crank-level）；`calrun.trim\|zero\|current` 是校準動詞（P1.7 建）；P3.4 在旁邊加其餘 `cal.*` | 否則 trim、current 會有兩個動詞名，正是使用者禁止的重複 |
 | DV4（已被 10-C5／00-R19 取代：P1.8 不移植，只停用） | P3.7 才把 boardrun 改走 `host.client` | **提前到 P1.8**：8740 的消費者（camd `legs_status`、boardrun、skipwatch、skiplanding）在切換前先改指 hub | 停掉 pid 18708 會讓它們全部失效：camd 讀 `~/tmp/sp2/ctl/status.txt`（`vision/camd.py:44,52-58`），其餘打 `:8740/api/status`（`ident/boardrun.py:31,98`、`ident/skipwatch.py:51,176-182`、`ident/skiplanding.py:76`） |
-| DV5 | 無 | 新增 release 規則 `not_at_pose0`：真機與 emu 的 platform rig，所有 host 曲柄角須在 pose 0 的 0.5° 內才准 release；`force` 可覆蓋 | 2026-11-27 事件與 `HOME_TOL = 0.5`（`ident/boardrun.py:10-11,37`） |
+| DV5 | 無 | **撤銷（2026-11-29）**：release 不限姿態，沒有 `not_at_pose0`；pose 0 只是建議的降落位，不是規則 | 使用者保證任何姿態 release 都靠摩擦 hold 住（2026-11-28，00-README 機構安全事實），master 2026-11-29 於 θ80 實測 hold；原依據的 11-27「release 爆裂」紀錄不實 |
 | DV6 | 無 | 認證期間來的 Stop 使待啟動的 Go／Run 作廢，**即使之後又 Enable** | `RealLive.drive(since)` 只檢查 `require_on`、租約、setpoint（`reallive.py:139-149`）；Stop 再 Enable 不改 setpoint，Stop 之前認證完的計畫會在 Stop 之後裝上（`realmove.py:50-54`、`realscripts.py:133-145`） |
 | DV7 | 要修 ctl 的 `move` 與畸形行的 bug | **不修**：ctl 入口整個刪除（P1.8），bug 隨之消失 | `ops.py:147-149,176-195`；`daemon.py:94-102` |
 | DV8 | E-stop 依狀態啟用（`power.js:98`） | **E-stop 永遠可按**；主機端從不拒絕 Stop，韌體可能回「not while off」 | 業界 E-stop 慣例，且少一條頁面規則 |
@@ -94,7 +94,7 @@
 | D2 | sim 的 wire 黃金測試會被新欄位打破：`FRAME_ADDED`、`HELLO_ADDED` 要加列；`set(frames[0]) == {...}` 要加 `driver`、`lease`、`power_can`；**`P50_BEFORE = 1900` 允許 ±1 %**，設計稿的 `power_can`（含訊息文字）每個 60 Hz 的 sim 幀會多數百位元組 | `tests/test_wire_golden.py:16,20,70,78,85`；`tests/wirescenario.py:27-39` | **`power_can` 在幀裡只放代碼**（允許＝`null`，不允許＝代碼字串；reboot 為 `{"legs":[…]}`），訊息文字放 hello 的 `powerWords`（靜態）。目標：中位數幀增量 ≤ 160 B。`P50_BEFORE` 改為新量測值，並新增 `P50_ADDED_MAX = 160` 斷言保留「資料搬動、不重複」的原意（見 P1.5） |
 | D3 | `Session.mode` 的標籤 `"hold"` 被多個測試斷言；設計稿只列了 `realsession.py` 與 `reallive.py` 的行 | `tests/test_real_drive_guard.py:48,88`；`tests/test_real_move.py:36,44`；`tests/test_real_scripts.py:70,89,93`；`realsession.py:56,116,146,168`；`reallive.py:163` | P1.4 一併改測試（`"hold"` → `"idle"`） |
 | D4 | `Session.set_mode("balance")` 與 `Session.report()` **有真實呼叫者**（`tests/test_real_emu.py:86,94`），不能當死碼；`realconsole` 只用 `report()`（`realconsole.py:41`）但測試還在用 | 同左 | P1.8 只刪 `serve`／`main`／`realconsole`；`_balance`、`way_home`、`report`、`set_mode("balance")` 保留。P1.4 的 readiness 擋在 `realcmd.mode`（頁面入口），**不擋** `Session.set_mode`（bring-up 測試入口） |
-| D5 | `Host.q` 是**指令**（`h.q = ik.solve(ZERO, …)`、tick 寫回；`host.py:111,147,160`），不是讀值；`not_at_pose0` 必須看**編碼器讀值** | `host.py:249-253`（`reads()` 以 `self.enc.q` 做 FK） | `powerview.crank_max` ＝ `max |degrees(enc.q − home_q)|`，`home_q = h.ik.solve(ZERO, zeros)` 於 View 建立時（每個 `Host` 一次）快取；V1 閘驗證 `home_q ≈ 0`（< 1e-6 rad），成立則簡化為 `max|degrees(enc.q)|` |
+| D5 | `Host.q` 是**指令**（`h.q = ik.solve(ZERO, …)`、tick 寫回；`host.py:111,147,160`），不是讀值；release 的姿態判斷（`tilted`）必須看**編碼器讀值** | `host.py:249-253`（`reads()` 以 `self.enc.q` 做 FK） | `View.tilt` 取自 `reads()`（編碼器 FK），不取 `Host.q`；不建 `crank_max`（DV5 撤銷） |
 | D6 | `Session` 在測試中被直接建構（`Session(StubMachine(), IDENTITY, Clock(), EventLog())`），設計稿的必填 `kind` 會一次打破 7 處建構 | `tests/test_realsession_safety.py:38,83,124,136`；`tests/test_link_qok.py:74` | 建構子改為 `kind: str = "real", rig: str = "platform"`（預設取最嚴格）；`open()` 傳 `spec.kind` |
 | D7 | 預設 `release_retry(force=False)` 會打破 `release_retry` 的既有測試：stub 機器的 state 不在 `STATES["release"]` 內時，powerrules 先答 `state_not_allowed`，stub 的 `power` 呼叫次數變 0 | `tests/test_session_ready.py:94-157`（`refusing` stub；斷言 `r.calls == ["release"] * 3`） | P1.1 更新 `refusing`：`status()` 回報 `fault`（在 `STATES["release"]` 內）並傳 `force=True`；這些測試驗的是「G474 拒絕後重試」，不是守衛 |
 | D8 | 主機端新增 state 檢查有一個競態窗：STATUS 週期內剛改變的狀態，主機以舊值拒絕（例如 Release 後立刻 Enable） | `realsession.py:98`（`machine.status()` 是最近一筆 STATUS） | 接受：保守方向、重試即可；§15 R10。Stop 永不在主機端拒絕 |
@@ -155,7 +155,7 @@
 ```python
 STATES = {"enable": ("off","stopped"), "release": ("on","stopped","fault"),
           "clear": ("fault","off"), "reboot": ("off","fault")}          # stop：主機端永不拒絕
-READS_MAX_AGE, RELEASE_TILT, RELEASE_POSE0_DEG = 0.25, 5.0, 0.5          # 前兩個自 realsession.py:43,45 搬來；第三個 DV5
+READS_MAX_AGE, RELEASE_TILT = 0.25, 5.0          # 自 realsession.py:43,45 搬來（DV5 的 RELEASE_POSE0_DEG 已撤銷）
 
 @dataclass(frozen=True)
 class View:                       # 一個瞬間，由 host/powerview.py 建
@@ -163,7 +163,6 @@ class View:                       # 一個瞬間，由 host/powerview.py 建
     link_lost: str | None; pose_lost: str | None
     reads_age: float | None       # s，各腿最大；None＝讀值給不出姿態
     tilt: float | None            # deg，讀到的姿態的 max(|roll|,|pitch|)
-    crank_max: float | None       # deg，編碼器讀值相對 pose 0 的最大偏差（D5）
     leg_age: tuple[float, ...] | None   # legs rig：每腿讀值年齡（Status.t）
     host_dead: str | None         # runner.failed 或 legs 迴圈失敗
 
@@ -200,7 +199,7 @@ def can_all(view, ctx) -> dict[str, dict]     # 供 frame.power_can（含訊息�
 | 11 | release（無 force） | 讀不到姿態 | `reads_none` | `realsession.py:132-133`（"encoders give no pose"） |
 | 12 | release（無 force） | 讀值年齡 > 0.25 s（legs rig：取各腿 `Status.t` 的最大年齡） | `reads_stale` | `realsession.py:135-136`（"… ms old"） |
 | 13 | release（無 force） | 傾斜 > 5°（platform） | `tilted` | `realsession.py:137-139`（"tilted"） |
-| 14 | release（無 force） | `crank_max > 0.5°`（emu／real，platform） | `not_at_pose0` | **新（DV5）** |
+| 14 | （已撤銷） | — | — | DV5 撤銷：release 不限姿態 |
 | 15 | clear | `not clearable` | `not_clearable` | `fwpower.py:133-134` 的概念 |
 | 16 | reboot | leg 缺或超出 0–5（emu／real） | `needs_leg` | `realsession.py:112-113`（"power reboot needs a leg 0-5"） |
 | 17 | stop | 無 | `ok` | 全部 |
@@ -213,7 +212,7 @@ def can_all(view, ctx) -> dict[str, dict]     # 供 frame.power_can（含訊息�
 def view(host, machine, *, failed=None, lock=None, rig="platform") -> View
 ```
 
-它讀 `machine.status()`、`getattr(machine, "lost", None)`、`getattr(machine, "qok", wire.QOK_ALL)`、`host.lost`，以及在 `lock` 下（`realsession.py:130-131` 今日就是這樣取）的 `host.reads(host.t, zeros)`。`crank_max` 依 D5。sim 沒有 `runner.lock`／`failed`，故 `lock=None`、`failed=getattr(runner, "failed", None)`。`RealMachineLike` Protocol 放在本檔（`machine.py` 在 closure，不能加欄位）。
+它讀 `machine.status()`、`getattr(machine, "lost", None)`、`getattr(machine, "qok", wire.QOK_ALL)`、`host.lost`，以及在 `lock` 下（`realsession.py:130-131` 今日就是這樣取）的 `host.reads(host.t, zeros)`（`tilt` 依 D5）。sim 沒有 `runner.lock`／`failed`，故 `lock=None`、`failed=getattr(runner, "failed", None)`。`RealMachineLike` Protocol 放在本檔（`machine.py` 在 closure，不能加欄位）。
 
 ### 7.3 狀態集合的 pin 測試
 
@@ -380,7 +379,7 @@ server → page，frame（sim 與 real）：`driver`、`lease: {holder, who, ttl
   - `test_state_sets_match_the_python_firmware_model`（§7.3）
   - `test_messages_keep_the_substrings_the_old_tests_match`（"encoders give no pose"、"ms old"、"tilted"、"pose is unknown"、"force overrides the release guard only"、"not while"、"needs a leg 0-5"）
   - `test_reboot_legs_follow_the_c_rule`（V2）
-- `tests/test_realsession_safety.py` 新增：`test_enable_refused_after_runner_died`、`test_release_retry_default_is_guarded`、`test_open_failure_closes_machine_emulator_and_log`（monkeypatch `cls.__init__` 丟錯，斷言 `machine.close`、`emulator.close` 被呼叫）、`test_not_at_pose0_refuses_release_and_force_overrides`。`StubMachine`（`:20` 起）沿用，`Session(...)` 建構因預設 `kind="real"` 不需改。
+- `tests/test_realsession_safety.py` 新增：`test_enable_refused_after_runner_died`、`test_release_retry_default_is_guarded`、`test_open_failure_closes_machine_emulator_and_log`（monkeypatch `cls.__init__` 丟錯，斷言 `machine.close`、`emulator.close` 被呼叫）。`StubMachine`（`:20` 起）沿用，`Session(...)` 建構因預設 `kind="real"` 不需改。
 - `tests/test_real_safety.py` 新增 `test_a_stop_during_certification_voids_the_start_even_after_reenable`：用既有 `SlowEnable` 與 `emu_server`（`tests/realws.py:78-92`、`:51-70`）；`_ask` 卡住 2 s（monkeypatch `realscripts.certified` 或 `_ask`，仿 `tests/test_real_drive_guard.py:21` 的 `slow`），在期間送 Stop 再 Enable，斷言沒有 Go／Run 被裝上並收到 refusal。
 - `tests/test_session_ready.py:94-157`（D7）：`refusing` 的 `status()` 回 `fault`、呼叫 `release_retry(…, force=True)`；`test_release_retry_default_is_guarded` 補 force 預設。
 - sim 副作用：跑 `test:changed` 的集合（`test_host_release`、`test_host_rest`、`test_host_live`、`tests/session.py` 的使用者）。`test_host_release.py:50-57` 的大 yaw release 仍過（傾斜只看 roll、pitch）。任何在傾斜時 release 的 sim 測試先回家，不默默 `force`。
@@ -388,7 +387,7 @@ server → page，frame（sim 與 real）：`driver`、`lease: {holder, who, ttl
 **驗收**
 
 - `tests/test_powerrules.py` 每列綠；`git grep -n '_release_guard\|"not while the pose is unknown' host` 只剩 `powerrules.py`。
-- 同一個 `View` 在 sim 與 emu 給同一個 code，除了 kind 專屬碼（`not_on_kind`、`qok_bad`、`not_at_pose0`）。
+- 同一個 `View` 在 sim 與 emu 給同一個 code，除了 kind 專屬碼（`not_on_kind`、`qok_bad`）。
 - 既有 `test_real_*safety*`、`test_realsession_safety`、`test_link_*`、`test_session_ready` 保持綠。
 
 **commit**：`powerrules: one rule set for power on sim, emu and real; Session safety fixes`，push。
@@ -519,7 +518,7 @@ server → page，frame（sim 與 real）：`driver`、`lease: {holder, who, ttl
 
 **修改**
 
-- `power.js`：刪 `CAN`、`can`（`:10-17`）；`frame(p, can)` 依 `frame.power_can` 上色；Release 二段式（第一次按顯示「Confirm release」3 s，第二次才送）；`power_can.release` 為守衛代碼（tilted、reads_stale、not_at_pose0、qok_bad、pose_unknown）時出現「Force…」連結，需勾「my hand is on the plate」＋二段式，送 `{force:true, hand_on_plate:true}`；**E-stop 永遠可按**（DV8；改 `:98`）；`power_can.reboot.legs` 每條腿一列。
+- `power.js`：刪 `CAN`、`can`（`:10-17`）；`frame(p, can)` 依 `frame.power_can` 上色；Release 二段式（第一次按顯示「Confirm release」3 s，第二次才送）；`power_can.release` 為守衛代碼（tilted、reads_stale、qok_bad、pose_unknown）時出現「Force…」連結，需勾「my hand is on the plate」＋二段式，送 `{force:true, hand_on_plate:true}`；**E-stop 永遠可按**（DV8；改 `:98`）；`power_can.reboot.legs` 每條腿一列。
 - `status.js:112-127`：`gateFrom({up, paused, off, lead})`、`whyNot(g, {verb})`：因租約而不可用時說「Another page drives (#3 agent): Take control」；動詞存在與否由 `has(hello, type, action)` 決定；刪 `sim`／`real` 旗標與 `WHY.real`。
 - `main.js`：刪 `modes` 字面（`:173-179`）與 `real` 旗標（`:66,214`）；接上 lease、modebar、machinepill；Pitcher、Disturb、Return、Rally 卡、Stream 藥丸、`ranges` 詢問只在 `hello.verbs` 有該動詞時建立（取代 `main.js:125` 與 `catch/pitcher.js`、`disturb/card.js`、`catch/view.js` 的 `sim == null` 鎖；它們對 `f.sim` 的資料存在檢查保留）；**先拆再加，目標 ≤ 280 行**。
 - `bar.js`：`makeBar({modes: modeList(first)})` 與 `lockModes`；租約晶片與機器藥丸放進 bar 右側群組。
@@ -723,7 +722,7 @@ def describe() -> str                               # "held by <label> pid <n> s
 8. 休息標籤只有 `idle`（移除 `hold`），Go／Script 正常結束與 stopScript 不重設標籤（D9）：與 sim 一致。
 9. `cal.*` 的名字在 P1 先建好：trim、zero、current 不會有第二個動詞名。
 10. legs rig 略過 pose 與 tilt，但保留 qok、讀值年齡與 state：沒有平台就沒有 FK。
-11. `not_at_pose0`（0.5°）套用在 real 與 emu：2026-11-27 事件與 boardrun 已實踐的容差。
+11. release 不限姿態（DV5 撤銷）：使用者保證任何姿態 release 都靠摩擦 hold 住（2026-11-28，00-README 機構安全事實），master 2026-11-29 於 θ80 實測 hold；原依據的 11-27「release 爆裂」紀錄不實。
 12. 認證期間的 Stop 使啟動作廢，即使之後重 Enable：關閉競態（DV6）。
 13. real 的 `max_msg` 取 4 MiB、軌跡上限 60 000 樣本：legs 軌跡才放得下。
 14. `serial.owner` 是諮詢性（pyserial `exclusive=True` 仍是鎖）：只負責點名擁有者。
@@ -750,7 +749,7 @@ def describe() -> str                               # "held by <label> pid <n> s
 | Q2 | CONFIG 是否會送給有驅動 ON 的 booting G474 | P1.1，測試先行 |
 | Q4 | legs rig 下平台 runner 的乾淨停止 | P1.7 `test_rig_switch_requires_restart` |
 | Q10 | `realsession`、`reallive` 的 import 鏈是否有 mujoco | P1.8 import 測試 |
-| V1 | `home_q = ik.solve(ZERO, zeros)` 是否 ≈ 0（`crank_max` 與 `theta_of_frame` 用） | P1.1 與 P1.8 |
+| V1 | `home_q = ik.solve(ZERO, zeros)` 是否 ≈ 0（`theta_of_frame` 用） | P1.1 與 P1.8 |
 | V2 | C 韌體的逐腿 reboot 規則（`fw_power.c:156-169`：state off／fault、`qok` 位元 0、驅動 off 且未 enabled） | P1.1（寫入前重讀） |
 | V3 | sim `motion.move` 是否有純規劃縫（供 `dry`） | P1.4 |
 | V4 | `wire.check` 對新增的 `modes[].ready/missing` 與頂層鍵無問題（`wire.schema.json` 的 modes items 無 `additionalProperties:false`，已讀；實跑確認） | P1.4／P1.5 |
@@ -761,7 +760,7 @@ def describe() -> str                               # "held by <label> pid <n> s
 |---|---|---|---|
 | R1 | legs 迴圈與 hub 同一個 GIL（幀、aiohttp）；G474 在主機沉默 250 ms 後 fault；camd 的註解已記錄「felix 負載下 5 ms 寫入逾時約每 1–2 分鐘一次、10/s 偵測曾佔滿一核」（`vision/camd.py:46-51`） | P1.7 驗收 p99 ≤ 7.5 ms；`qos.interactive()` 已在跑（`server.py:128`）；200 Hz 很輕；camd 已限制 `MAX_FPS`、`NICE`。若不達標，把幀建構移出 legs 迴圈的鎖 | revert P1.7；舊 daemon 仍在 |
 | R2 | sim 的 release 守衛改變 sim 行為（傾斜 > 5° 的 release 被拒） | P1.1 在 felix 跑 `test:changed`；測試先回家 | revert P1.1 |
-| R3 | `not_at_pose0` 擋住從奇怪姿態 fault 後的 release | Force＋手在板上是人的出路；與 2026-11-27 教訓一致 | 無（設計如此） |
+| R3 | （已撤銷）原 `not_at_pose0` 擋 fault 後的 release | DV5 撤銷，任何姿態可 release | 無 |
 | R4 | 4 MiB 的 `max_msg` 讓一個大 JSON 的解析約拖慢 Stop 的接納 50 ms | 軌跡上限 60 000 樣本；Stop 自己在獨立執行緒（`reallive.py:109-129`） | 降 `max_msg` |
 | R5 | 隱含取得：agent 的租約過期且沒人持有時，舊的 GUI 分頁可能取得控制 | 晶片可見；續租僅可見時；與 hwc 既有語意相同 | — |
 | R6 | 平台 rig 上 felix 但 108.6 資產尚未存在 | P1.10 前置條件與 P0.6 戳記檢查，hub 拒絕啟動 | 不切換 |
@@ -786,7 +785,7 @@ def describe() -> str                               # "held by <label> pid <n> s
 | H1 | 擁有者切換（P1.10 步驟 2–7） | 同意停 skiplanding 與 `lg quit`；手放電源旁 | 唯讀記錄、`lg quit`、複製校準、安裝 launchd | `lsof` 為空 → `com.stewart2.real` 持有；`serial.owner` 點名它。任何非預期的 fault：停，回退 |
 | H1b | 重啟 camd（步驟 8） | 在 felix 開 Terminal 執行 `camd.command` | 無（TCC） | `:8751/status` 顯示 hub 的 legs 狀態 |
 | H2 | 第一次 Enable（步驟 9） | 在 playground 按 Enable | 觀察 frame | 6 s 內 on，無 `jump` fault；否則 E-stop，回退 |
-| H3 | 第一次 Release（步驟 10） | 在 pose 0 二段式 release | 無 | off；若主機回 `not_at_pose0` 或 `tilted`，**不要 force**，先回家或支撐板 |
+| H3 | 第一次 Release（步驟 10） | 在 pose 0 二段式 release | 無 | off；若主機回 `tilted`，**不要 force**，先回家或支撐板 |
 | H4 | 第一個動作（步驟 11） | 看著板；E-stop 可及 | 發出 Z +2 mm（speed 0.2）或 `legs move all <θ+1> --peak 3` | 抵達，追蹤誤差 < 4°；超過即 Stop |
 | H5 | 第一個 agent 驅動的指令（步驟 12） | 在旁並同意 | 同一個 Z move 經 `host.client` | 結果與 H4 相同 |
 | H6 | 任何 force release | **僅你**，手在板上，勾「my hand is on the plate」 | 不得代做 | — |

@@ -1,61 +1,61 @@
-"""camd: the board camera's daemon on felix. One process owns the camera; you talk to it over HTTP (the tailnet only), as
-`legsd` owns the G474. Why a daemon: macOS gives the camera only to a process a person allowed (TCC), and an ssh session can
-never be shown the "Allow" prompt. Start it once from Terminal.app on felix (Screen Sharing: vnc://100.118.39.104):
+"""camd: the board camera's daemon on felix. One process owns the camera (run/camera.owner, vision/camowner.py): HTTP
+(vision/camd_http.py) and the ball head's socket (vision/camd_uds.py). Start it once from Terminal.app on felix (macOS gives the
+camera only to a process a person allowed: click Allow), leave it open: `uv run --frozen python -m vision.camd`.
 
-    cd ~/tmp/sp2/board-wt && uv run --frozen python -m vision.camd        (click Allow; leave the window open)
-
-It runs at nice NICE, one OpenCV thread, and detects at most MAX_FPS frames a second while recording (1 a second otherwise; the
-rest are grabbed and dropped): felix also runs legsd, which faults the G474 if it is stalled > 250 ms. A 1.5 s still is ~9 frames.
-
-Then from anywhere on the tailnet (oscar):
-    curl -s 100.118.39.104:8751/status                       camera mode, fps, corners in the newest frame
-    curl -s 100.118.39.104:8751/snap -o snap.jpg             the newest frame with the corners drawn (look before trusting)
-    curl -s 100.118.39.104:8751/frame                        the newest corners (ids, px, wall time): ident/skipwatch.py
-    curl -s '100.118.39.104:8751/record?name=plate1&mode=plate&seconds=120'   start a recording (returns at once)
-    curl -s 100.118.39.104:8751/stop                         end it early
-
-A recording (~/tmp/sp2/board/<name>/): `rows.jsonl`, one line per detected frame: t (s, the daemon's clock at the grab),
-the legs' theta and state read from legsd's status file at that moment (mode=plate; deg, legsd's own convention), the
-ChArUco ids and their raw pixels (OpenCV convention). Raw images: every frame's PNG in mode=lens (the hand-held lens
-calibration needs the images themselves, ident/boardcal.py lens), one every IMG_EVERY s in mode=plate (the corners are the
-measurement; the images are for looking back). `info.json`: the camera's negotiated mode, the target, when.
+A camera that fails or ends marks camd dead and the process exits EXIT_DEAD (launchd KeepAlive restarts it). The board head
+detects at MAX_FPS while recording or watched, 1 a second otherwise; each frame goes to every tap. Recordings: <board_dir>/<name>/.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
+import re
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import asdict
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
-from urllib.parse import parse_qs, urlparse
 
 import cv2
 import numpy as np
 
-from .source import CameraError, UsbSource
+from host import paths
+
+from . import camowner
+from .source import CameraError, Grab, Source, UsbSource
+from .tap import TapSource
 from .target import Target, detect, detector
 
-BIND, PORT = "100.118.39.104", 8751
-OUT = Path(os.path.expanduser("~/tmp/sp2/board"))
-LEGSD = Path(os.path.expanduser("~/tmp/sp2/ctl/status.txt"))
+BIND, PORT = paths.bind_addr("camd"), paths.port("camd")  # deploy/endpoints.json (loopback: pages reach it through the hub)
+OUT = paths.board_dir()
 IMG_EVERY = 0.5  # s between saved images in mode=plate
 LENS_MIN = 20  # corners a lens-mode frame needs to be kept
-MAX_FPS = 6.0  # frames detected per second while recording (1 when not): a detection is 37 ms of an M4 core and ~2× that on
-# felix under load, where legsd faults if it is stalled > 250 ms (2026-11-28: 10/s with OpenCV's threads held ~1 core)
-NICE = 10  # below legsd and the host
+MAX_FPS = 6.0  # frames detected per second while recording or watched (1 otherwise): a detection is 37 ms of an M4 core and
+# ~2× that on felix under load, where the host faults if it is stalled > 250 ms (2026-11-28: 10/s with OpenCV's threads held ~1 core)
+NICE = 10  # below the host
+PROFILES = {"board": dict(fps=30.0), "ball": dict(fps=120.0)}  # the camera's rate per profile (main: --cam-fps, --ball-fps)
+EXIT_DEAD = 3  # the exit when the camera died (launchd KeepAlive restarts it)
+DEATH_NONES = 5  # consecutive empty reads before the stream counts as ended
+REC_MAX_S = 600.0
+NAME = re.compile(r"^[a-z0-9_-]{1,40}$")
 
 
-def legs_status(path: Path = LEGSD) -> dict:
-    """legsd's theta (6, deg) and state, read now ({} if legsd is not running)."""
-    try:
-        kv = dict(ln.split("=", 1) for ln in path.read_text().splitlines() if "=" in ln)
-        return {"theta": [float(v) for v in kv["theta"].split()], "state": kv.get("state", "")}
-    except (OSError, KeyError, ValueError):
-        return {}
+class BadRequest(ValueError):
+    """The request is wrong (400)."""
+
+
+class Busy(RuntimeError):
+    """The daemon is doing something else (409): a recording, a name taken."""
+
+
+class Unavailable(RuntimeError):
+    """The camera is down, or has no frame yet (503)."""
+
+
+def gray(img: np.ndarray) -> np.ndarray:
+    return img if img.ndim == 2 else cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
 
 
 def open_camera(exposure_ms: float | None, fps: float = 30.0) -> UsbSource:
@@ -71,130 +71,197 @@ def open_camera(exposure_ms: float | None, fps: float = 30.0) -> UsbSource:
 
 
 class Camd:
-    def __init__(self, src: UsbSource, target: Target, max_fps: float = MAX_FPS):
-        self.src, self.target, self.det, self.period = src, target, detector(target), 1.0 / max_fps
-        self.lock, self.frame, self.t, self.n, self.t0 = threading.Lock(), None, 0.0, 0, time.monotonic()
+    def __init__(self, open_src: Callable[[str], Source], target: Target, max_fps: float = MAX_FPS, profile: str = "board"):
+        self.open_src, self.target, self.period, self.profile = open_src, target, 1.0 / max_fps, profile
+        self.det = detector(target)  # the board head's detector: used by _work only
+        self.snap_det, self.snap_lock = detector(target), threading.Lock()  # snap() has its own: never shared with the head
+        self.lock = threading.Lock()  # guards everything below that is written by more than one thread
+        self.src = open_src(profile)
+        self.frame, self.t, self.n, self.t0 = None, 0.0, 0, time.monotonic()
         self.rec: dict | None = None
-        self.last: tuple = (np.zeros(0, int), np.zeros((0, 2)), 0.0)  # ids, px, the grab on the wall clock
+        self.last: tuple = (np.zeros(0, int), np.zeros((0, 2)), 0.0, None)  # ids, px, the grab on the wall clock, its mono (None: none yet)
         self.watched = 0.0  # monotonic: /frame was asked for until then (frames are detected at max_fps, not 1/s)
-        threading.Thread(target=self._grab, daemon=True, name="grab").start()
-        threading.Thread(target=self._work, daemon=True, name="work").start()
+        self.dead: str | None = None
+        self.exit = 0  # the process exit code once the camera died (EXIT_DEAD), else 0
+        self.errors, self.error_last = 0, None  # detector exceptions (the head carries on)
+        self.gen = 0  # the camera generation: a closed source's thread must not kill the new one
+        self.taps: list[TapSource] = []
+        self.board_tap = self.tap()
+        self._start_grab()
+        threading.Thread(target=self._work, args=(self.board_tap,), daemon=True, name="work").start()
 
-    def _grab(self) -> None:
-        while (g := self.src.read()) is not None:
-            img = g.image if g.image.ndim == 2 else cv2.cvtColor(g.image, cv2.COLOR_BGR2GRAY)
-            with self.lock:
-                self.frame, self.t, self.n = img, g.t_recv, self.n + 1
+    def tap(self) -> TapSource:
+        t = TapSource(self.src.info)
+        with self.lock:
+            self.taps.append(t)
+        return t
 
-    def _work(self) -> None:
-        seen, due = -1, 0.0
-        while True:
-            with self.lock:
-                img, t, n = self.frame, self.t, self.n
-            if img is None or n == seen or time.monotonic() < due:
-                time.sleep(0.01)
+    def untap(self, t: TapSource) -> None:
+        t.close()
+        with self.lock:
+            if t in self.taps:
+                self.taps.remove(t)
+
+    def _start_grab(self) -> None:
+        threading.Thread(target=self._grab, args=(self.src, self.gen), daemon=True, name="grab").start()
+
+    def _grab(self, src: UsbSource, gen: int) -> None:
+        nones = 0
+        try:
+            while True:
+                g = src.read()
+                if g is None:
+                    nones += 1
+                    if nones >= DEATH_NONES:
+                        return self._die(gen, "camera stream ended")
+                    continue
+                nones = 0
+                img = gray(g.image)
+                with self.lock:
+                    if gen != self.gen:
+                        return
+                    self.frame, self.t, self.n = img, g.t_recv, self.n + 1
+                    taps = list(self.taps)
+                for t in taps:
+                    t.put(Grab(img, g.t_recv, g.t_capture, g.index))
+        except Exception as e:  # CameraError and anything else: the camera is gone
+            self._die(gen, repr(e))
+
+    def _die(self, gen: int, why: str) -> None:
+        with self.lock:
+            if gen != self.gen or self.dead:
+                return
+            self.dead, self.exit = why, EXIT_DEAD
+            taps, self.taps = self.taps, []
+        for t in taps:
+            t.close()
+
+    def _work(self, tap: TapSource) -> None:
+        due = 0.0
+        while (g := tap.read()) is not None:
+            now = time.monotonic()
+            if now < due:
                 continue
-            busy = self.rec or time.monotonic() < self.watched
-            seen, due = n, time.monotonic() + (self.period if busy else 1.0)
-            legs = legs_status() if self.rec and self.rec["mode"] == "plate" else {}
-            ids, px = detect(self.target, img, self.det)
-            self.last = (ids, px, time.time() - (time.monotonic() - t))
-            if self.rec:
-                self._log(img, t, legs, ids, px)
+            with self.lock:
+                busy = self.rec is not None or now < self.watched
+            due = now + (self.period if busy else 1.0)
+            try:
+                img = gray(g.image)
+                ids, px = detect(self.target, img, self.det)
+                with self.lock:
+                    self.last = (ids, px, time.time() - (time.monotonic() - g.t_recv), g.t_recv)
+                self._log(img, g.t_recv, ids, px)
+            except Exception as e:  # a detector exception is counted; the head carries on
+                with self.lock:
+                    self.errors, self.error_last = self.errors + 1, repr(e)
 
-    def _log(self, img, t: float, legs: dict, ids, px) -> None:
-        r = self.rec
-        assert r is not None
+    def _log(self, img: np.ndarray, t: float, ids: np.ndarray, px: np.ndarray) -> None:
+        with self.lock:
+            r = self.rec
+        if r is None:
+            return
         if time.monotonic() > r["until"]:
             self.stop()
             return
-        k = r["count"]
-        save = (len(ids) >= LENS_MIN) if r["mode"] == "lens" else (t - r["last_img"] >= IMG_EVERY)
-        name = f"{k:06d}.png" if save else None
-        if save:
-            cv2.imwrite(str(r["dir"] / name), img, [cv2.IMWRITE_PNG_COMPRESSION, 1])
-            r["last_img"] = t
-        wall = time.time() - (time.monotonic() - t)  # the grab on the wall clock: legsd's run files tick on it (5 ms, full precision)
-        row = {"k": k, "t": round(t - self.t0, 4), "wall": round(wall, 4), **legs, "ids": ids.tolist(), "px": np.round(px, 3).tolist(), "img": name}
-        r["fh"].write(json.dumps(row) + "\n")
-        r["count"] = k + 1
+        with self.lock:
+            if self.rec is not r:
+                return
+            k = r["count"]
+            save = (len(ids) >= LENS_MIN) if r["mode"] == "lens" else (t - r["last_img"] >= IMG_EVERY)
+            name = f"{k:06d}.png" if save else None
+            if save:
+                cv2.imwrite(str(r["dir"] / name), img, [cv2.IMWRITE_PNG_COMPRESSION, 1])
+                r["last_img"] = t
+            wall = time.time() - (time.monotonic() - t)  # the grab on the wall clock: the host's run ticks are on it
+            row = {"k": k, "mono": round(t, 6), "t": round(t - self.t0, 4), "wall": round(wall, 4), "ids": ids.tolist(),
+                   "px": np.round(px, 3).tolist(), "img": name}
+            r["fh"].write(json.dumps(row) + "\n")
+            r["count"] = k + 1
 
     def record(self, name: str, mode: str, seconds: float) -> dict:
-        if self.rec:
-            return {"ok": False, "msg": f"recording {self.rec['name']}: stop it first"}
-        if mode not in ("plate", "lens") or not name.replace("-", "").replace("_", "").isalnum():
-            return {"ok": False, "msg": "name: letters, digits, - _; mode: plate | lens"}
-        d = OUT / name
-        if d.exists():
-            return {"ok": False, "msg": f"{d} exists: choose another name (recordings are never overwritten)"}
-        d.mkdir(parents=True)
-        info = {"name": name, "mode": mode, "seconds": seconds, "started": time.strftime("%Y-%m-%d %H:%M:%S"),
-                "camera": self.src.info, "target": asdict(self.target), "legsd": legs_status()}
-        (d / "info.json").write_text(json.dumps(info, indent=1))
-        self.rec = {"name": name, "mode": mode, "dir": d, "fh": open(d / "rows.jsonl", "w"), "count": 0, "last_img": -1e9,
-                    "until": time.monotonic() + seconds}
+        if not isinstance(seconds, (int, float)) or not math.isfinite(seconds) or not 0 < seconds <= REC_MAX_S:
+            raise BadRequest(f"seconds: a number in (0, {REC_MAX_S:g}]")
+        if not NAME.match(name):
+            raise BadRequest("name: 1 to 40 of a-z 0-9 _ -")
+        if mode not in ("plate", "lens"):
+            raise BadRequest("mode: plate | lens")
+        if self.dead:
+            raise Unavailable(self.dead)
+        with self.lock:
+            if self.rec:
+                raise Busy(f"recording {self.rec['name']}: stop it first")
+            d = OUT / name
+            if d.exists():
+                raise Busy(f"{d} exists: choose another name (recordings are never overwritten)")
+            d.mkdir(parents=True)
+            info = {"name": name, "mode": mode, "seconds": seconds, "started": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    "camera": self.src.info, "target": asdict(self.target)}
+            (d / "info.json").write_text(json.dumps(info, indent=1))
+            self.rec = {"name": name, "mode": mode, "dir": d, "fh": open(d / "rows.jsonl", "w"), "count": 0, "last_img": -1e9,
+                        "until": time.monotonic() + seconds}
         return {"ok": True, "msg": f"recording {d} for {seconds:g} s ({mode})"}
 
     def stop(self) -> dict:
-        r, self.rec = self.rec, None
+        with self.lock:
+            r, self.rec = self.rec, None
         if r is None:
             return {"ok": True, "msg": "not recording"}
         r["fh"].close()
         return {"ok": True, "msg": f"{r['dir']}: {r['count']} frames"}
 
-    def status(self) -> dict:
-        ids = self.last[0]
-        return {"camera": self.src.info, "frames": self.n, "fps": round(self.n / max(time.monotonic() - self.t0, 1e-9), 1),
-                "corners": len(ids), "of": len(self.target.corners()), "legs": legs_status(),
-                "recording": None if not self.rec else {"name": self.rec["name"], "frames": self.rec["count"]}}
+    def set_profile(self, name: str) -> dict:
+        if name not in PROFILES:
+            raise BadRequest("profile: " + " | ".join(PROFILES))
+        with self.lock:
+            if self.rec:
+                raise Busy("recording: stop it first")
+            if name == self.profile and not self.dead:
+                return {"ok": True, "msg": f"already {name}"}
+            self.gen += 1
+            gen, old, self.profile = self.gen, self.src, name
+        old.close()
+        try:
+            src = self.open_src(name)
+        except Exception as e:
+            self._die(gen, repr(e))
+            return {"ok": False, "msg": f"profile {name}: {e!r}"}
+        with self.lock:
+            self.src = src
+        self._start_grab()
+        return {"ok": True, "msg": f"profile {name}"}
+
+    def health(self) -> dict:
+        with self.lock:
+            ids = self.last[0]
+            return {"camera": "dead" if self.dead else "ok", "error": self.dead, "profile": self.profile,
+                    "fps": round(self.n / max(time.monotonic() - self.t0, 1e-9), 1), "frames": self.n,
+                    "corners": len(ids), "of": len(self.target.corners()), "errors": self.errors,
+                    "recording": None if not self.rec else {"name": self.rec["name"], "frames": self.rec["count"]},
+                    "subscribers": sum(t is not self.board_tap for t in self.taps)}
 
     def newest(self) -> dict:
         """The newest detection (ident/skipwatch.py): asking keeps detection at max_fps for 3 s."""
-        self.watched = time.monotonic() + 3.0
-        ids, px, wall = self.last
-        return {"wall": round(wall, 4), "ids": ids.tolist(), "px": np.round(px, 3).tolist()}
+        with self.lock:
+            self.watched = time.monotonic() + 3.0
+            ids, px, wall, mono = self.last
+        if mono is None:
+            raise Unavailable("no frame yet")
+        return {"mono": round(mono, 6), "wall": round(wall, 4), "ids": ids.tolist(), "px": np.round(px, 3).tolist()}
 
     def snap(self) -> bytes:
         with self.lock:
+            if self.dead:
+                raise Unavailable(self.dead)
             img = None if self.frame is None else self.frame.copy()
         if img is None:
-            return b""
-        ids, px = detect(self.target, img, self.det)
+            raise Unavailable("no frame yet")
+        with self.snap_lock:
+            ids, px = detect(self.target, img, self.snap_det)
         out = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
         for p in px:
             cv2.circle(out, (int(round(p[0])), int(round(p[1]))), 5, (0, 220, 0), 2)
         cv2.putText(out, f"{len(ids)} corners", (12, 36), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 220, 0), 2)
         return cv2.imencode(".jpg", out, [cv2.IMWRITE_JPEG_QUALITY, 90])[1].tobytes()
-
-
-def serve(camd: Camd, bind: str, port: int) -> None:
-    class Handler(BaseHTTPRequestHandler):
-        def do_GET(self):
-            u = urlparse(self.path)
-            q = {k: v[0] for k, v in parse_qs(u.query).items()}
-            if u.path == "/snap":
-                body, ctype = camd.snap(), "image/jpeg"
-            else:
-                if u.path == "/status":
-                    res = camd.status()
-                elif u.path == "/frame":
-                    res = camd.newest()
-                elif u.path == "/record":
-                    res = camd.record(q.get("name", ""), q.get("mode", "plate"), float(q.get("seconds", 120)))
-                elif u.path == "/stop":
-                    res = camd.stop()
-                else:
-                    res = {"ok": False, "msg": "GET /status | /frame | /snap | /record?name=&mode=plate|lens&seconds= | /stop"}
-                body, ctype = json.dumps(res, indent=1).encode(), "application/json"
-            self.send_response(200)
-            self.send_header("Content-Type", ctype)
-            self.end_headers()
-            self.wfile.write(body)
-
-        def log_message(self, *a):
-            pass
-
-    ThreadingHTTPServer((bind, port), Handler).serve_forever()
 
 
 def main() -> None:
@@ -204,12 +271,28 @@ def main() -> None:
     ap.add_argument("--exposure-ms", type=float, default=None, help="manual exposure (still frames tolerate auto)")
     ap.add_argument("--square", type=float, default=Target.square, help="the print's measured square, mm")
     ap.add_argument("--max-fps", type=float, default=MAX_FPS, help="frames detected per second (the rest are dropped)")
-    ap.add_argument("--cam-fps", type=float, default=30.0, help="the camera's own rate (each frame is decoded)")
+    ap.add_argument("--cam-fps", type=float, default=PROFILES["board"]["fps"], help="the board profile's camera rate")
+    ap.add_argument("--ball-fps", type=float, default=PROFILES["ball"]["fps"], help="the ball profile's camera rate")
     a = ap.parse_args()
     os.nice(NICE)
-    cv2.setNumThreads(1)  # no bursts across felix's cores next to legsd
-    camd = Camd(open_camera(a.exposure_ms, a.cam_fps), Target(square=a.square, marker=0.75 * a.square), a.max_fps)
-    print(f"camd: {camd.src.info['size']} {camd.src.info['fourcc']} {camd.src.info['fps']:g} fps; http://{a.bind}:{a.port}/status", flush=True)
+    cv2.setNumThreads(1)  # no bursts across felix's cores next to the host
+    rates = {"board": a.cam_fps, "ball": a.ball_fps}
+    camd = Camd(lambda p: open_camera(a.exposure_ms, rates[p]), Target(square=a.square), a.max_fps)
+    print(f"camd: {camd.src.info['size']} {camd.src.info['fourcc']} {camd.src.info['fps']:g} fps; http://{a.bind}:{a.port}/status",
+          flush=True)
+
+    def watch() -> None:  # the process ends when the camera died: launchd restarts it
+        while True:
+            time.sleep(0.2)
+            if camd.exit:
+                camowner.leave(camd.exit)
+
+    threading.Thread(target=watch, daemon=True, name="watch").start()
+    from .camd_http import serve  # (imports this module's errors: so, here)
+    from .camd_uds import start as uds_start
+
+    camowner.claim(camd.src.info["source"])  # the camera is camd's: usb:<i> openers refuse (vision/camowner.py)
+    uds_start(camd)
     serve(camd, a.bind, a.port)
 
 

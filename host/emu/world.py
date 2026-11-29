@@ -126,15 +126,18 @@ class World:
                 raise AssertionError(f"a frame the model has no drive for: {d.hex()}")
         return fn
 
-    def fault(self, leg: int, kind: str, on: bool = True) -> None:
-        """Give drive `leg` a fault (host/emu/drivelink.py): `mute`, `frozen_f5` (an attribute: `on`), `trip`, `lose_enable` (acts)."""
+    def fault(self, leg: int, kind: str, on: bool = True, k: int = 0) -> None:
+        """Give drive `leg` a fault (host/emu/drivelink.py): `mute`, `frozen_f5` (attributes: `on`), `trip`, `lose_enable`, `restart` (acts),
+        `turn` (acts, k whole turns of count)."""
         dv = self.p.drives[leg]
         if kind in FAULTS:
             setattr(dv, kind, on)
-        elif kind in ("trip", "lose_enable"):
+        elif kind in ("trip", "lose_enable", "restart"):
             getattr(dv, kind)()
+        elif kind == "turn":
+            dv.turn(k)
         else:
-            raise ValueError(f"fault {kind!r}: one of {FAULTS + ('trip', 'lose_enable')}")
+            raise ValueError(f"fault {kind!r}: one of {FAULTS + ('trip', 'lose_enable', 'restart', 'turn')}")
 
     def usb(self, q, tag):
         self.fw.usb(self.p.t, q, tag)

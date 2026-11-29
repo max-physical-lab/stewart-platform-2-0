@@ -4,7 +4,7 @@ import dataclasses
 
 import pytest
 
-from host.modereg import MODES, ModeSpec
+from host.modereg import MODES, ModeSpec, hello_modes
 
 
 def test_the_registry_names_every_mode_the_host_runs():
@@ -19,16 +19,23 @@ def test_each_label_is_the_mode_name_capitalised():
     assert all(spec.label == name.capitalize() for name, spec in MODES.items())
 
 
+def test_groups_and_needs():
+    assert {n for n, m in MODES.items() if m.group == "Auto"} == {n for n, m in MODES.items() if m.homing}
+    assert all(m.summary for m in MODES.values()) and not any(m.needs for n, m in MODES.items() if not m.homing)
+    assert [m["name"] for m in hello_modes()] == list(MODES) and set(hello_modes()[0]) == {"name", "label", "group", "summary"}
+
+
 def test_a_spec_is_frozen_and_homing_is_off_by_default():
     assert ModeSpec("X").homing is False
     with pytest.raises(dataclasses.FrozenInstanceError):
         MODES["idle"].label = "Other"  # type: ignore[misc] — the point of the test
 
 
-def test_every_calibration_step_a_mode_needs_is_a_step_of_the_calibration_file():
-    from ident.calfile import STEPS
 
-    assert all(spec.needs <= set(STEPS) for spec in MODES.values())
+def test_every_code_a_mode_needs_is_a_code_of_the_readiness_table():
+    from host.modegate import CODES
+
+    assert all(set(spec.needs) <= set(CODES) for spec in MODES.values())
 
 
 def test_every_stage_a_mode_names_is_a_ladder_stage_and_matches_stage_of():
@@ -40,9 +47,8 @@ def test_every_stage_a_mode_names_is_a_ladder_stage_and_matches_stage_of():
     assert stage_of("balance", True) == "S2"
 
 
-def test_the_missing_codes_are_the_readiness_table():
-    from host.modereg import CODES
+def test_the_readiness_codes_have_no_ext():
+    from host.modegate import CODES
 
     assert {"rig", "signoff", "power", "pose", "lease", "busy", "step", "camera", "ball", "tilt_cap", "ladder", "planner",
-            "stage_max", "lag"} <= set(CODES)
-    assert "ext" not in CODES
+            "stage_max", "lag"} <= set(CODES) and "ext" not in CODES

@@ -59,12 +59,14 @@ main() {
   trap felix_cleanup EXIT
   trap '[ -z "$pid" ] || kill $pid 2>/dev/null || :; exit 130' INT TERM
 
-  # felix main fast-forwarded (clean, on main only; oscar's main is a person's checkout: never), then the commit: from oscar
+  # felix main fast-forwarded from origin/main (clean, on main only; every commit is pushed there. It used to fetch oscar's main,
+  # a person's checkout that never moves: felix main sat at the plan's base for a day and lane.sh's hand-over ran its old tools),
+  # then the commit: from oscar
   # by its sha (git's v2 protocol serves any sha), else origin; kept under refs/runs/<id> (the cleanup deletes it) for the worktree.
   # Sent from felix to oscar the commit must be on origin (tools/run.sh checks).
   if [ "$target_name" = felix ]; then
     ssh_ "$target" "cd $repo && if [ \"\$(git branch --show-current)\" = main ] && git diff --quiet && git diff --cached --quiet \
-      && git fetch -q oscar main 2>/dev/null && git merge -q --ff-only FETCH_HEAD 2>/dev/null; then :; \
+      && git fetch -q origin main 2>/dev/null && git merge -q --ff-only FETCH_HEAD 2>/dev/null; then :; \
       else echo 'felix-run: felix main not fast-forwarded (dirty, off main, or no news)' >&2; fi" || :
     fetch="git fetch -q oscar $ref:refs/runs/$id/ref || git fetch -q origin $ref:refs/runs/$id/ref"
   else fetch="git fetch -q origin $ref:refs/runs/$id/ref"; fi

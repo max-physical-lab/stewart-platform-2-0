@@ -8,7 +8,7 @@ from build123d import Box, Location
 
 from twin.home import rot
 from twin.mass import combine, solid_props
-from twin.materials import DENSITY, MATERIALS, density
+from twin.materials import density, materials
 
 I3 = (np.eye(3), np.zeros(3))
 
@@ -43,16 +43,16 @@ def test_combine_two_boxes_parallel_axis():
 def test_combine_rotates_into_body_frame():
     vol, c, inertia = solid_props(Box(10, 20, 30).solid().wrapped)
     r = rot([1, 0, 0], np.pi / 2)  # y <-> z
-    body = combine([(vol, c, inertia, DENSITY["metal"], (r, np.zeros(3)))])
+    body = combine([(vol, c, inertia, density("metal"), (r, np.zeros(3)))])
     # extents become x=10, y=30, z=20; mm⁵·g/cm³ -> kg·m² is 1e-12
-    k = 6000 / 12 * DENSITY["metal"] * 1e-12
+    k = 6000 / 12 * density("metal") * 1e-12
     assert np.allclose(body["inertia"], np.diag([1300, 500, 1000]) * k, atol=1e-15)
 
 
 def test_density_by_finish():
     # twin/materials.py, which mech/model.py weighs with too: matte = print × fill
-    assert density("matte") == pytest.approx(MATERIALS["print"]["density"] * MATERIALS["print"]["fill"])
-    assert MATERIALS["print"]["fill"] == 0.5  # the parts' infill (user, 2026-10-17)
+    assert density("matte") == pytest.approx(materials()["print"]["density"] * materials()["print"]["fill"])
+    assert materials()["print"]["fill"] == 0.5  # the parts' infill (user, 2026-10-17)
     assert density("rod") == 2.7 and density("metal") == 7.85 and density("clear") == 1.19
     with pytest.raises(ValueError, match="no density"):
         density("motor")  # drive parts are not weighed

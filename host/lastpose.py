@@ -1,0 +1,209 @@
+"""The owner's side of the whole-turn continuity check (host/continuity.py is the pure half): the last-pose file, its writes, and the hold on Enable.
+
+    check()     at open and before every Enable: the G474's angles against the file, in the calibration's frame. A leg that is a whole
+                turn away (flipped), or between two turns (ambiguous), or no file (or another frame): Enable is held until a rezero.
+    housekeep() on the housekeeping thread, never the control tick: the periodic writes (paced, <= 0.5 Hz) and the write at a clean stop.
+                A write follows the live reads: each sample must be continuous with the last one (a relabel is a whole turn), so a crank
+                that moves steadily keeps its reference current; the file is judged against the reads only before the first sample.
+    seed()      a rezero commit (host/rezero.py, host/realsession.py at open): the reference becomes the G474's angles in the frame that
+                commit made, and it is the only exit from a continuity hold.
+
+Nothing here moves a drive or a turn: the hold only refuses Enable, and the reference is never seeded by the periodic path.
+"""
+
+from __future__ import annotations
+
+import math
+import os
+import threading
+import time
+from collections.abc import Sequence
+
+from . import continuity as c
+from . import wire
+from .calib import TURN, Calib
+from .linkio import LinkError
+
+HOUSEKEEP = 0.1  # s (wall) between housekeeping passes; the file itself is written at most every continuity.MIN_PERIOD_S
+NO_REFERENCE = "cal_pending: no last_q — confirm landing"
+
+
+def _step_ok(prev: Sequence[float], q: Sequence[float]) -> bool:
+    """Two samples a housekeeping pass apart: a relabel moves a leg by about a turn, the crank by far less than half of one in 0.1 s."""
+    return all(math.isfinite(a) and math.isfinite(b) and abs(b - a) < TURN / 2 for a, b in zip(prev, q, strict=True))
+
+
+class Pacer:
+    """When to write: >= MIN_PERIOD_S since the last attempt (written or failed: a full disk is not retried faster) and some leg moved
+    >= MIN_STEP since the last written (the clock is injected); `force` (stop/off, a rezero commit) skips both."""
+
+    def __init__(self) -> None:
+        self.t, self.q, self.failures, self.failed_last = -math.inf, None, 0, False
+
+    def due(self, now: float, q: Sequence[float], force: bool = False) -> bool:
+        if force:
+            return True
+        if now - self.t < c.MIN_PERIOD_S:
+            return False
+        return self.q is None or max(abs(a - b) for a, b in zip(q, self.q, strict=True)) >= c.MIN_STEP
+
+    def wrote(self, now: float, q: Sequence[float]) -> None:
+        self.t, self.q, self.failed_last = now, tuple(q), False
+
+    def failed(self, now: float) -> None:
+        """A write attempt that raised (disk full, read-only): it counts for the period, so retries stay <= 1 / MIN_PERIOD_S."""
+        self.t, self.failures, self.failed_last = now, self.failures + 1, True
+
+
+class Keeper:
+    def __init__(self, machine, path: str, log=None) -> None:
+        self.machine, self.path, self.log = machine, path, log
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)  # (the state dir may be new on a host: the reference's tmp file lives beside it)
+        self.clock = machine.clock
+        self.pacer = Pacer()
+        last = c.read_last_pose(path)  # (any frame: only the sequence number carries on from it)
+        self.seq = last.seq if last is not None else 0
+        self.held: str | None = None  # the hold this keeper set; a seed clears it, nothing else does
+        self._prev: str | None = None  # the machine's state at the last pass (a stop is a transition out of `on`)
+        self._owed = False  # a clean stop's write is due and not yet made
+        self._trail: tuple[float, ...] | None = None  # the last sample that did not jump a turn; None until a pass has judged the file
+        self._lk = threading.Lock()  # housekeep, check and seed: a seed never lands between a pass's sample and its write
+        self._stop = threading.Event()
+        self.thread: threading.Thread | None = None
+        machine.enable_check = self.check  # (host/realmachine.py power: called before the hold check, at each Enable)
+
+    def frame(self, calib: Calib | None = None) -> dict:
+        cal = self.machine.calib if calib is None else calib
+        return {"sign": list(cal.sign), "turns": list(cal.turns), "cal_rev": cal.rev}
+
+    # ---- the check ----
+    def check(self) -> None:
+        """Hold Enable when the angles disagree with the reference or there is none. Sticky: only `seed` (a rezero commit) lifts it.
+        No valid STATUS yet is no decision (the machine refuses Enable without one anyway, and the next call judges)."""
+        with self._lk:
+            if self.held is not None:
+                return
+            try:
+                msg = self._judge()
+            except LinkError:
+                return
+            if msg is not None:
+                self._hold(msg)
+
+    def _judge(self) -> str | None:
+        """None: the G474 stands where the reference says (or cannot be judged yet); else the hold's message."""
+        m = self.machine
+        if m.qok != wire.QOK_ALL:
+            return None
+        st = m.status()
+        last = c.read_last_pose(self.path, self.frame())
+        if last is None:
+            return NO_REFERENCE
+        bad = [(i, v) for i, v in enumerate(c.classify(last.q, st.q, TURN)) if v.holds]
+        if not bad:
+            return None
+        return "cal_pending: continuity " + "; ".join(_word(i, v) for i, v in bad)
+
+    def _hold(self, msg: str) -> None:
+        self.held = msg
+        if self.machine.hold_enable is None:  # (a reconcile hold already says why: it stands, and this one is the same refusal)
+            self.machine.hold_enable = msg
+        self._note("hold", why=msg)
+
+    # ---- the writes ----
+    def housekeep(self) -> None:
+        """One pass: the reads and the frame they are counted in are sampled together; a write when the pacer, the continuity and the
+        machine all allow it (`force` at a clean stop or off)."""
+        m = self.machine
+        with self._lk:
+            try:
+                st = m.status()
+            except LinkError:
+                return
+            if self._prev == "on" and st.state in ("stopped", "off"):
+                self._owed = True  # (the stop's write is owed until one is made: a pass with qok not ALL does not forfeit it)
+            self._prev = st.state
+            force = self._owed
+            q, qok, now, frame = st.q, m.qok, self.clock.now(), self.frame()
+            if qok != wire.QOK_ALL or not all(math.isfinite(x) for x in q):
+                return  # (never a write over a leg whose angle is unknown: may_write would refuse it too)
+            ok = self._continuous(q, frame)
+            if ok:
+                self._trail = tuple(q)
+            if self.pacer.failed_last and now - self.pacer.t < c.MIN_PERIOD_S:
+                return  # (a failed write is not retried faster than the period, a stop's included)
+            if not (force or self.pacer.due(now, q)):
+                return
+            if c.may_write(linked=m.lost is None, state=st.state, qok=qok, q=q, age_s=now - m.rx, reference_ok=ok):
+                self._write(q, now, force, frame)
+
+    def _continuous(self, q, frame: dict) -> bool:
+        """The reference may follow q: no hold pending, and q is in the same whole turns as the last sample (before the first one, as the file)."""
+        if self.machine.hold_enable is not None:
+            return False
+        if self._trail is None:
+            return c.reference_ok(c.read_last_pose(self.path, frame), q, TURN, hold_pending=False)
+        return _step_ok(self._trail, q)
+
+    def _write(self, q, now: float, force: bool, frame: dict) -> None:
+        seq = self.seq + 1
+        try:
+            c.write_last_pose(self.path, q, frame, seq, time.time())
+        except (OSError, ValueError) as e:
+            self.pacer.failed(now)
+            self._note("write_failed", why=repr(e))
+            return
+        self.seq = seq
+        self.pacer.wrote(now, q)
+        self._owed = False
+        if force:
+            self._note("write", seq=seq, why="stop")
+
+    def seed(self, calib: Calib, rev: int | None) -> None:
+        """A rezero commit: the reference becomes the G474's angles (its turns are `calib`'s, the commit's). Never raises: the commit has
+        happened and rezero does not undo it on an error here, so a reference that cannot be written holds Enable instead."""
+        m = self.machine
+        with self._lk:
+            try:
+                st = m.status()
+                c.seed_last_pose(self.path, st.q, self.frame(calib), self.seq + 1, time.time(), qok=m.qok)
+            except Exception as e:  # (any failure: the commit stands, the hold is what is left to do)
+                self._hold(f"cal_pending: no last_q — confirm landing (the reference after rev {rev} was not recorded: {e})")
+                return
+            self.seq += 1
+            self._trail = tuple(st.q)
+            self.pacer.wrote(self.clock.now(), st.q)
+            if self.held is not None:
+                if m.hold_enable == self.held:
+                    m.hold_enable = None
+                self.held = None
+            self._note("seed", seq=self.seq, rev=rev)
+
+    # ---- the housekeeping thread ----
+    def start(self) -> None:
+        self.thread = threading.Thread(target=self._loop, name="host-continuity", daemon=True)
+        self.thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        if self.thread is not None:
+            self.thread.join(2.0)
+
+    def _loop(self) -> None:
+        while not self._stop.wait(HOUSEKEEP):
+            try:
+                self.housekeep()
+            except Exception as e:  # (a bad pass is logged; the session it keeps going)
+                self._note("housekeep_failed", why=repr(e))
+
+    def _note(self, kind: str, **kw) -> None:
+        if self.log is not None:
+            self.log.add("continuity", what=kind, **kw)  # (EventLog.add's first parameter is the kind: `what` is this keeper's own)
+
+
+def _word(i: int, v: c.Verdict) -> str:
+    if v.kind == "flipped":
+        return f"leg {i} k={v.k:+d} Δ={math.degrees(v.delta):.1f}°"
+    if v.kind == "ambiguous":
+        return f"leg {i} ambiguous Δ={math.degrees(v.delta):.1f}°"
+    return f"leg {i} no angle"

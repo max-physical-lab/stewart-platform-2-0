@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import atexit
 import glob
 import threading
 import time
@@ -17,6 +18,8 @@ from http.server import ThreadingHTTPServer
 from . import lab_drive
 from . import lab_peripherals as peripherals
 from . import lab_runs, lab_settings as settings
+from host import owner
+
 from .bridge import Bridge
 from .lab_state import LabState
 from .lab_connection import poll as poll_device, reconnect as reconnect_device
@@ -278,10 +281,12 @@ def main():
     ap.add_argument("--http", type=int, default=8745)
     ap.add_argument("--ratio", type=float, default=16.0, help="gearbox reduction (motor turns per output turn)")
     a = ap.parse_args()
-    port = a.port
-    if port is None:
-        ports = sorted(glob.glob("/dev/cu.usbmodem*"))
-        port = ports[0] if len(ports) == 1 else ""
+    ports = sorted(glob.glob("/dev/cu.usbmodem*"))
+    port = a.port if a.port is not None else ports[0] if len(ports) == 1 else ""
+    if port:  # the G474 is the hub's while it holds it: reflash to the bridge image only after it is released (host/owner.py)
+        owner.refuse_if_owned("bench.jog", "reflash to the bridge image only after it is released")
+        owner.claim(port, "bench.jog")
+        atexit.register(owner.release)
     rig = Rig(port, a.ratio)
     if rig.br.error is None:
         rig.scan()

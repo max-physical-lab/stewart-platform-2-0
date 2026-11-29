@@ -39,7 +39,7 @@ def lines(path: str) -> int:
 
 
 def test_files_are_at_most_300_lines() -> None:
-    suffixes = (".py", ".js", ".mjs", ".c", ".h")  # .c/.h: firmware/g474 (core, src, include, test)
+    suffixes = (".py", ".js", ".mjs", ".c", ".h", ".sh")  # .c/.h: firmware/g474 (core, src, include, test); .sh: tools/, deploy/
     files = tracked(*suffixes)
     assert {s for f in files for s in suffixes if f.endswith(s)} == set(suffixes), "git ls-files found no file of some kind"
     over = {f: n for f in files if (n := lines(f)) > MAX_LINES}

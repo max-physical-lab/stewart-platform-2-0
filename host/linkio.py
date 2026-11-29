@@ -19,6 +19,7 @@ import select
 import time
 from typing import Protocol
 
+from . import owner
 from .linklog import EventLog, RawLog  # noqa: F401 — re-exported
 
 WRITE_TIMEOUT = 0.005  # s a write may wait for the pipe: the tick is 1.25 ms, a CDC write is ~0.1 ms; a stuck one is link trouble
@@ -72,8 +73,8 @@ class SerialTransport:
             self.port = serial.Serial(device, baud, timeout=0, write_timeout=write_timeout, exclusive=True)
         except (OSError, serial.SerialException) as e:
             busy = "exclusively lock" in str(e) or getattr(e, "errno", None) in (errno.EBUSY, errno.EAGAIN)
-            raise LinkClosed(f"{device}: " + (f"already open in another process ({e}): only one host may drive the G474"
-                                              if busy else str(e))) from e
+            raise LinkClosed(f"{device}: " + (f"already open in another process ({e}; {owner.describe()}): only one host may "
+                                              "drive the G474" if busy else str(e))) from e
         self.device = device
         self._wrote = time.monotonic()
 

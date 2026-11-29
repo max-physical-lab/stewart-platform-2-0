@@ -4,6 +4,26 @@ import subprocess
 import time
 from pathlib import Path
 
+import pytest
+
+_OPEN: list = []  # the Box objects of the running test (objects with close()): closed, then swept, when it ends
+
+
+def track(obj):
+    """Register `obj` for the test's teardown (lane_place.Box: its holder is released and waited for)."""
+    _OPEN.append(obj)
+    return obj
+
+
+@pytest.fixture(autouse=True)
+def reaped(tmp_path):
+    """Every lane job, holder, waiter, guard and watchdog a test starts under its tmp_path is gone when the test ends, pass or fail
+    (a job left behind kept its lane slot and its guard for ~46 min, and failed the next test's lane: 00 §13 X10)."""
+    yield tmp_path
+    while _OPEN:
+        _OPEN.pop().close()
+    reap(tmp_path)
+
 
 def stderr(p: subprocess.Popen[str]) -> str:
     assert p.stderr is not None

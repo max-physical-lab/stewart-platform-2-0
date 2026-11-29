@@ -11,7 +11,7 @@ import pytest
 
 from bench import read_cadence
 from ident import reads
-from ident.log import Run
+from ident.log import Health, Run
 
 SLICE = "tests/data/run100_slice6s.npz"
 TICK = 1 / 800
@@ -29,7 +29,7 @@ def synthetic(n_s: float = 20.0, gaps=(0.011, 0.023), follow: bool = True) -> Ru
     stamp = np.column_stack([s0] * 6)  # (a drive that stops following still answers: new stamps, one angle)
     theta = 0.5 + np.cumsum(np.random.default_rng(0).normal(0, 2e-7, len(t)))  # every STATUS: a new theta
     q = np.column_stack([q0, q1] + [q0] * 4)
-    return Run(t, np.repeat(sent[:, None], 6, 1), np.zeros((len(t), 6)), stamp, theta, q, np.zeros(0), [])
+    return Run(t, np.repeat(sent[:, None], 6, 1), np.zeros((len(t), 6)), stamp, theta, q, np.zeros(0), [], Health.absent())
 
 
 def test_a_read_is_a_new_stamp_not_a_new_host_time():
@@ -136,5 +136,5 @@ def test_a_g474_restart_is_a_new_read_with_no_negative_interval():
     assert list(np.round(d, 3)) == [11.0, 23.0, 11.0, 23.0] and (d > 0).all()
     t = np.arange(len(stamp)) * 1e-3
     run = Run(t, np.zeros((len(t), 6)), np.zeros((len(t), 6)), np.repeat(stamp[:, None], 6, 1), np.zeros(len(t)),
-              np.zeros((len(t), 6)), np.zeros(0), [])
+              np.zeros((len(t), 6)), np.zeros(0), [], Health.absent())
     assert len(run.reads(0)[0]) == 6

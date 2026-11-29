@@ -1,0 +1,114 @@
+[
+ {
+  "verb": "claim",
+  "widget": "lease.chip"
+ },
+ {
+  "verb": "claim.take",
+  "widget": "lease.take"
+ },
+ {
+  "verb": "agent.arm",
+  "widget": "agent.arm"
+ },
+ {
+  "verb": "power.enable",
+  "widget": "power.enable"
+ },
+ {
+  "verb": "power.release",
+  "widget": "power.release"
+ },
+ {
+  "verb": "power.stop",
+  "widget": "power.stop"
+ },
+ {
+  "verb": "power.clear",
+  "widget": "power.clear"
+ },
+ {
+  "verb": "power.reboot",
+  "widget": "power.reboot"
+ },
+ {
+  "verb": "mode",
+  "widget": "bar.modes"
+ },
+ {
+  "verb": "stream",
+  "widget": "target.sliders"
+ },
+ {
+  "verb": "move",
+  "widget": "move.go"
+ },
+ {
+  "verb": "script",
+  "widget": "script.run"
+ },
+ {
+  "verb": "stopScript",
+  "widget": "script.stop"
+ },
+ {
+  "verb": "return",
+  "widget": "ret.aim"
+ },
+ {
+  "verb": "rally",
+  "widget": "rally.aim"
+ },
+ {
+  "verb": "sim.pause",
+  "widget": "bar.pause"
+ },
+ {
+  "verb": "sim.timescale",
+  "widget": "bar.rate"
+ },
+ {
+  "verb": "sim.preview",
+  "widget": "pitcher.preview"
+ },
+ {
+  "verb": "sim.undisturb",
+  "widget": "disturb.off"
+ },
+ {
+  "verb": "sim.place",
+  "widget": "pitcher.place"
+ },
+ {
+  "verb": "sim.drop",
+  "widget": "pitcher.drop"
+ },
+ {
+  "verb": "sim.throw",
+  "widget": "pitcher.throw"
+ },
+ {
+  "verb": "sim.flick",
+  "widget": "pitcher.flick"
+ },
+ {
+  "verb": "sim.push",
+  "widget": "pitcher.push"
+ },
+ {
+  "verb": "sim.remove",
+  "widget": "pitcher.remove"
+ },
+ {
+  "verb": "sim.kind",
+  "widget": "pitcher.kind"
+ },
+ {
+  "verb": "sim.disturb",
+  "widget": "disturb.add"
+ },
+ {
+  "verb": "sim.stream",
+  "widget": "disturb.stream"
+ }
+]

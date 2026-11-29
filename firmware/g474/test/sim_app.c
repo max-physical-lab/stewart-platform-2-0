@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "fw_app.h"
+#include "fw_diag.h"
 
 /* ---- the codec alone ---- */
 size_t sw_status(uint8_t *out, int seq, const double *t, const double *q, double now, double off, int state, const int *drives,
@@ -20,7 +21,7 @@ size_t sw_status(uint8_t *out, int seq, const double *t, const double *q, double
 
 size_t sw_reply(uint8_t *out, int seq, int ok, const char *text) { return fw_wire_reply(out, (uint16_t)seq, ok != 0, text); }
 
-typedef struct { int32_t type, seq, action, leg; int64_t tag_us; float q[FW_N]; uint8_t addr[FW_N]; int8_t sign[FW_N]; int16_t turns[FW_N]; uint16_t current[FW_N]; } sw_msg;
+typedef struct { int32_t type, seq, action, leg; int64_t tag_us; float q[FW_N]; uint8_t addr[FW_N]; int8_t sign[FW_N]; int16_t turns[FW_N]; uint16_t current[FW_N]; uint8_t ref_mask; float q_ref[FW_N]; } sw_msg;
 
 /* a fresh deframer over `in`: the messages (up to `max`), then its counters */
 int sw_decode(const uint8_t *in, size_t n, sw_msg *out, int max, uint32_t *frames, uint32_t *bad) {
@@ -33,6 +34,7 @@ int sw_decode(const uint8_t *in, size_t n, sw_msg *out, int max, uint32_t *frame
             o->type = m.type; o->seq = m.seq; o->action = m.action; o->leg = m.leg; o->tag_us = m.tag_us;
             memcpy(o->q, m.q, sizeof o->q); memcpy(o->addr, m.addr, sizeof o->addr);
             memcpy(o->sign, m.sign, sizeof o->sign); memcpy(o->turns, m.turns, sizeof o->turns); memcpy(o->current, m.current, sizeof o->current);
+            o->ref_mask = m.ref_mask; memcpy(o->q_ref, m.q_ref, sizeof o->q_ref);
         }
     *frames = d->frames; *bad = d->bad;
     free(d);
@@ -52,6 +54,10 @@ typedef struct {
     size_t up_n;
     char console[4096];
     size_t console_n;
+    fw_hist hist;      /* the console's last lines: what LOG! dumps (the board's hal_uart.c keeps the same ring) */
+    fw_word log_w;     /* the LOG! word on the link (the board's usb_link.c matches it the same way) */
+    int reset;         /* this boot's reset cause (fw_reset): LOG! reports it */
+    uint32_t usb_n;    /* USB packets in: the board's usb_n */
     bool busy;
     int last_seq; /* STATUS seq of the report whose write was last accepted: a droppable write in the same report is refused (hal_usb_write: the STATUS just queued is in flight) */
     uint32_t lost, up_lost;
@@ -87,6 +93,7 @@ static void can_ec(void *ctx, int bus, uint8_t *tec, uint8_t *rec) {
 static void console(void *ctx, const char *line) {
     sa *s = ctx;
     size_t n = strlen(line);
+    fw_hist_put(&s->hist, line, n);
     if (s->console_n + n < sizeof s->console) { memcpy(s->console + s->console_n, line, n); s->console_n += n; }
 }
 
@@ -94,6 +101,8 @@ static void console(void *ctx, const char *line) {
 sa *sa_new(const double *c, double now, int reset) {
     sa *s = calloc(1, sizeof *s);
     s->last_seq = -1;
+    s->reset = reset;
+    s->log_w = (fw_word){"LOG!\n", 5, 0};
     s->ring = calloc(SA_RING, sizeof(sa_out));
     s->up = malloc(SA_UP);
     fw_cfg_t cfg;
@@ -107,7 +116,27 @@ sa *sa_new(const double *c, double now, int reset) {
 }
 void sa_free(sa *s) { free(s->ring); free(s->up); free(s); }
 void sa_set_cal(sa *s, const double *a, const double *l) { fw_set_cal(&s->app.core, a, l); }
-void sa_rx(sa *s, double now, const uint8_t *p, size_t n) { fw_app_rx(&s->app, now, p, n); }
+/* LOG!: the board's text (core/fw_diag.c) from the emulator's own state. The fields it does not model are 0 or empty; nothing is made up.
+ * The board writes the same text in 128-byte chunks (usb_link.c). */
+static void log_word(sa *s) {
+    static char text[2816];
+    fw_diag d = {0};
+    d.usb_n = s->usb_n;
+    d.boot_reset = s->reset;
+    d.boot_note = "";   /* the boot's note (hal_stall.c): not modelled here */
+    d.boot_note2 = "";
+    d.hist = &s->hist;
+    size_t m = fw_diag_log(&d, s->app.core.leg, FW_N, text, sizeof text);
+    for (size_t o = 0; o < m; o += 128) usb_write(s, (const uint8_t *)text + o, m - o < 128 ? m - o : 128, false);
+}
+
+/* the link's bytes: the console words first (the board's dfu_watch, usb_link.c: the same order), then the core; the packet counts after */
+void sa_rx(sa *s, double now, const uint8_t *p, size_t n) {
+    for (size_t i = 0; i < n; i++)
+        if (fw_word_feed(&s->log_w, p[i])) log_word(s);
+    fw_app_rx(&s->app, now, p, n);
+    s->usb_n++;
+}
 void sa_run(sa *s, double now) { fw_run(&s->app.core, now); }
 void sa_can_rx(sa *s, double now, int leg, const uint8_t *d, int dlc, double t_end) {
     fw_can_rx(&s->app.core, now, leg, d, (uint8_t)dlc, t_end);

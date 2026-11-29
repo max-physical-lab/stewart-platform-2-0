@@ -52,6 +52,8 @@ void fw_app_report(fw_app *a) {
         for (int b = 0; b < FW_BUSES; b++) a->io.can_ec(a->io.ctx, b, &h.tec[b], &h.rec[b]);
         h.reset = a->reset;
         h.up_ms = (uint32_t)((a->core.now - a->t_boot) * 1000.0);
+        for (int i = 0; i < FW_N; i++) h.turns[i] = (int16_t)a->core.picked[i];
+        h.turns_crc = fw_picked_crc(&a->core);
         size_t hn = fw_wire_health(out, ++a->hseq, &h);
         if (a->io.usb_write(a->io.ctx, out, hn, false)) a->health_sent++;  /* not droppable: the STATUS just written is still in flight (a droppable write is refused then: the bench saw no HEALTH at all) */
     }
@@ -77,7 +79,7 @@ static void handle(fw_app *a, double now, const fw_down *m) {
     } else if (m->type == WT_CONFIG) {
         a->configs++;
         a->core.now = now;
-        bool ok = fw_config(&a->core, now, m->addr, m->sign, m->turns, m->current);
+        bool ok = fw_config_ref(&a->core, now, m->addr, m->sign, m->turns, m->current, m->ref_mask, m->q_ref);
         a->ack = m->seq;
         reply(a, m->seq, ok, ok ? "" : a->core.err);
     } else if (m->type == WT_ORIGIN) {

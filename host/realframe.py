@@ -13,34 +13,41 @@ import numpy as np
 from hwc import wire
 
 from balance.control import ControlSpec
-from balance.scenarios import SETTLE_MM
+from balance.settle import SETTLE_MM
 
-from . import hostframe, robotjson
+from . import agentarm, leasing, modegate, modereg, robotjson
 from .host import Hold
 from .realmove import Go
 from .realscripts import Run
-from .report import BUILD
+from .buildid import BUILD
 
 FRAME_HZ = 30  # frames a second (the simulated session's are 60: the real host's tick must not wait on the GIL for them)
-MODES = [{"name": "idle", "label": "Hold"}, {"name": "move", "label": "Move"}, {"name": "script", "label": "Script"}]  # what the real host runs (host/realscripts.py)
 
 
-def mode_of(h) -> str:
-    return "idle" if isinstance(h.mode, Hold) else "move" if isinstance(h.mode, Go) else "script"
+def mode_of(s) -> str:
+    """The mode the frame says: a running Go or Run is move or script; a Hold keeps the label the last one left (D9: a finished move
+    is still Move), the session's own `hold` is idle (its rename: P1.4b)."""
+    m = s.host.mode
+    if isinstance(m, Hold):
+        return {"hold": "idle"}.get(s.mode, s.mode) if s.mode in ("hold", *modegate.RUNS) else "idle"
+    return "move" if isinstance(m, Go) else "script"
 
 
 def hello(live) -> dict:
     """hwc/1's required keys and this machine's own (host/report.py hello's, less `sim`, `ret`, `rally`)."""
+    from . import hostframe  # noqa: PLC0415 (the platform's frame math: loaded where it is used, see realrig.build)
+
     plant, safety = live.session.ready()
     spec = ControlSpec()
     try:
         cap = spec.tilt_max if plant.tilt_cap is None else plant.tilt_cap
     except RuntimeError:  # no certified Balance cone in motion_space.json yet (npm run space unfinished): no tilt is offered to Balance; moves are unaffected
         cap = 0.0
-    h = live.session.host
     return wire.hello(robotjson.robot_of(live.rig), rate={"frame_hz": FRAME_HZ, "ctrl_hz": live.session.runner.rate},
-                      mode=mode_of(h), modes=MODES, scene=robotjson.SCENE, power=live.session.status().state,
-                      paused=False, k=1.0, build=BUILD, machine=str(live.spec),
+                      mode=mode_of(live.session), modes=modereg.hello_modes(), readiness=modegate.report(live), scene=robotjson.SCENE, power=live.session.status().state,
+                      paused=False, k=1.0, build=BUILD,
+                      **hostframe.identity(live.spec.kind, getattr(live, "rig_kind", "platform"), str(live.spec), BUILD, live.spec.device),
+                      agentArm=agentarm.frame(live),
                       **hostframe.machine_hello(live.ratio, plant.home.tolist(), safety,
                                                 {"target": list(spec.target), "settle": SETTLE_MM, "tiltMax": min(spec.tilt_max, cap)},
                                                 scripts=live.scripts))
@@ -48,13 +55,17 @@ def hello(live) -> dict:
 
 def frame(live) -> dict:
     """The frame now. The host's state is read under the tick's lock (a copy); the joints are solved after it, off the tick."""
+    from . import hostframe  # noqa: PLC0415 (see hello)
+
     s = live.session
     plant = s.ready()[0]
     h, run = s.host, s.runner
     with run.lock:
         st = s.machine.status()
         blk = hostframe.block(h, st)
-        t, mode, link, failed = run.clock.now(), mode_of(h), dict(s.machine.stats), run.failed
+        can = hostframe.can(h, s.machine, live.spec.kind, getattr(live, "rig_kind", "platform"), run.failed)  # (under the tick's lock)
+        t, mode, link, failed = run.clock.now(), mode_of(s), dict(s.machine.stats), run.failed
+        lost = getattr(s.machine, "lost", None)  # (host/realmachine.py: why the link is down, None while it is up)
         script = h.mode.state(h.t) if isinstance(h.mode, Run) else None
         move = h.mode.state(h.t) if isinstance(h.mode, Go) else None
     d = hostframe.drawn(plant)
@@ -71,9 +82,20 @@ def frame(live) -> dict:
     j = live.joints or []
     return {"type": "frame", "t": round(t, 4), "w": time.perf_counter(), "q": [x for leg in j for x in leg],
             "base": {"pose": drawn}, "mode": mode, "paused": False, "k": 1.0, "rt": 1.0, "driver": live.driver(),
+            "lease": leasing.lease_frame(live), "power_can": can, "agentArm": agentarm.frame(live),
+            "machine": machine(live.spec, lost, absent=live.absent),
+            **({"legs": live.crank.eng.snap} if live.crank is not None else {}),
             "host": {"t": t, "mode": mode, **blk, "joints": j, "drawn": drawn, "target": blk["setpoint"], "targetJoints": tj,
                      **hostframe.no_mode(script=script, move=move), "link": _finite(link), "tick": run.jitter(), "failed": failed,
                      "late_frames": live.late_frames}}
+
+
+def machine(spec, lost: str | None, absent: bool = False) -> dict:
+    """frame `machine` (13 §A7, the playground's pill): {kind, link: connected | link_down | no_device, why, device, sn}. `sn`: the spec's serial
+    (real:sn:). `absent`: no device behind the session yet (host/absent.py); its `why` is the retry's last word."""
+    if absent:
+        return {"kind": spec.kind, "link": "no_device", "why": lost, "device": None, "sn": spec.serial}
+    return {"kind": spec.kind, "link": "connected" if lost is None else "link_down", "why": lost, "device": spec.device, "sn": spec.serial}
 
 
 def _finite(d: dict) -> dict:

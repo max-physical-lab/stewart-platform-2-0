@@ -36,7 +36,7 @@ export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => 
   let paused = false, shown = null, t = null;
   const ico = el('i', { class: 'ico', 'aria-hidden': 'true' }), lbl = el('span', { class: 'lbl' }, 'Pause');
   // hidden until hello says there is a simulation (the keys wait for it too)
-  const button = el('button', { class: 'opt pause', 'aria-pressed': 'false', 'data-s': 'running', hidden: '' }, ico, lbl); // a phone: the icon
+  const button = el('button', { class: 'opt pause', 'aria-pressed': 'false', 'data-s': 'running', 'data-verb': 'sim.pause', 'data-widget': 'bar.pause', hidden: '' }, ico, lbl); // a phone: the icon
   const clock = el('span', { class: 'when' }, '');
   const resume = el('button', { class: 'btn primary' }, 'Resume');
   const badge = el('div', { class: 'sys paused-badge', role: 'status', hidden: '' },

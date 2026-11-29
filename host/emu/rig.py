@@ -16,14 +16,13 @@ from dataclasses import dataclass
 import numpy as np
 
 from host import wire
-from host.calib import IDENTITY, Calib
+from host.calib import IDENTITY, TURN, Calib
 from host.machine import machine_clocks
 
 from . import applib as A
 from .plants import CrudePlant, MujocoPlant
 from .settings import SettingsWorld
 
-TURN = 2 * math.pi / 16  # one motor turn, in crank rad
 LANDING = 1.5  # s a cold machine is left to fall onto its stops (host/live.py LANDING)
 JITTER = (50e-6, 0.015)  # a drive's reply past its tick: half-normal sigma s (the board's tick-fit error scale), share of 0.2-1 ms uniform tails (the shape is assumed; only the share is measured) (world.py `_late`)
 FIFO = 3  # the G474's CAN TX FIFO depth per bus (hal_can.c TXQ)

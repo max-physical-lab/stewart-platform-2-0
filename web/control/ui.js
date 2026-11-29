@@ -14,6 +14,14 @@ export function el(tag, attrs = {}, ...children) {
   return e;
 }
 
+// the control's verb (12 §3 `type.action`) and widget (the row's `widget`), on the element (00-R7: the GUI half of the
+// parity hook; tests/control_verbs.test.mjs reads these literals, so both are written out at the call)
+export function tag(node, verb, widget) {
+  node.setAttribute('data-verb', verb);
+  node.setAttribute('data-widget', widget);
+  return node;
+}
+
 const heading = (text) => el('h2', {}, text);
 
 // A light control card (look/components.css .card) with a small-caps title.

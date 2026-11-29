@@ -276,3 +276,10 @@ def glb_vertices() -> dict:
             pts.append(np.frombuffer(blob, "<f4", acc["count"] * 3, at).reshape(-1, 3))
         out[node["name"]] = np.vstack(pts).astype(float)
     return out
+
+
+def pytest_collection_modifyitems(items):
+    """The slow tier (npm test only) gets an hour per test unless it names its own; every other test pyproject's `timeout`."""
+    for item in items:
+        if item.get_closest_marker("slow") and not item.get_closest_marker("timeout"):
+            item.add_marker(pytest.mark.timeout(3600))

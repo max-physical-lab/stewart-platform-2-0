@@ -8,7 +8,6 @@
 # over ssh on stdin: the other machine needs no checkout of this version.
 #   oscar:  sh tools/where.sh            felix:  sh tools/felix-run.sh [-m GB] <n> <ref> '<cmd>' [path …]
 set -u
-oscar=chenliangyu@100.79.106.79 felix=chenliangyu@100.118.39.104
 dir=${SP2_LANE_DIR:-/tmp/sp2-lane-gb}
 here=$(dirname "$0")
 command -v plat_ncpu >/dev/null 2>&1 || . "$here/plat.sh"
@@ -57,7 +56,10 @@ report() {  # report <name> <this machine?> : the probe's lines (here, or over s
     END { if (w) printf "    waiting %d job(s), %d slots\n", w, ws }'
 }
 
-if [ "${1:-}" = --probe ]; then probe; exit 0; fi
+if [ "${1:-}" = --probe ]; then probe; exit 0; fi  # (the other machine runs only this: it has no checkout, so the table is read below)
+
+endpoints="$here/../deploy/endpoints.json"
+oscar=$(jq -r .hosts.oscar.ssh "$endpoints") && felix=$(jq -r .hosts.felix.ssh "$endpoints") || { echo "where: needs jq and $endpoints" >&2; exit 2; }
 
 me=$(plat_machine); [ "$me" != unknown ] || me=  # (tools/plat.sh: by the Tailscale IP)
 for r in oscar felix; do

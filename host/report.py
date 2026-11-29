@@ -97,10 +97,8 @@ frame sim: the ball (world mm,
 
 from __future__ import annotations
 
-import subprocess
 import time
 import warnings
-from pathlib import Path
 
 import numpy as np
 
@@ -112,12 +110,11 @@ from returning import plan as return_plan
 from hwc import wire
 from space.platform import Platform
 
-from . import clock, commands, disturb, rallylive, robotjson
-from .hostframe import Drawn, block, drawn, machine_hello, mode_keys  # noqa: F401 — Drawn, drawn: what the tests and pages name here
+from . import clock, commands, disturb, leasing, modegate, modereg, rallylive, robotjson
+from .hostframe import Drawn, block, can, drawn, identity, machine_hello, mode_keys  # noqa: F401 — Drawn, drawn: what the tests and pages name here
 from .hostframe import known as _known  # noqa: F401
 from .catch import Catch
 from .returner import Return
-from .modereg import MODES
 from .modes import Balance
 from .plan import RPM_MAX
 from .scripts import ScriptRun
@@ -173,25 +170,16 @@ def warm_tick(rig: dict) -> None:
             warnings.warn(f"The {name} tick kernels not warmed ({type(e).__name__}: {e}): their first tick loads them", stacklevel=2)
 
 
-def _build() -> str | None:
-    """The commit this host runs (a deploy's check that it took), None outside git."""
-    try:
-        out = subprocess.run(["git", "rev-parse", "HEAD"], cwd=Path(__file__).resolve().parent,
-                             capture_output=True, text=True, timeout=5)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    return out.stdout.strip() or None
-
-
-BUILD = _build()
+from .buildid import BUILD  # noqa: F401 (the commit this host runs: host/buildid.py)
 
 
 def hello(live) -> dict:
     """hwc/1's required keys (wire.hello: proto, robot, robot_hash, rate, joints, q_home, scene, mode, modes, power, paused, k,
     build) and this machine's own at the top level."""
     return wire.hello(robotjson.robot_of(live.rig), rate={"frame_hz": round(1 / clock.FRAME), "ctrl_hz": live.rate}, mode=live.mode,
-                      modes=[{"name": n, "label": m.label} for n, m in MODES.items()], scene=robotjson.SCENE,
-                      power=live.runner.machine.status().state, paused=live.gate.paused, k=live.k, build=BUILD, **_hello(live))
+                      modes=modereg.hello_modes(), readiness=modegate.report(live), scene=robotjson.SCENE,
+                      power=live.runner.machine.status().state, paused=live.gate.paused, k=live.k, build=BUILD,
+                      **identity("sim", "platform", "sim", BUILD), agentArm=None, **_hello(live))  # (no agent gate on the sim: 13 §A5)
 
 
 def _hello(live) -> dict:
@@ -240,7 +228,9 @@ def frame(live) -> dict:
     # the machine's joint vector read off the MuJoCo state, leg-major, 1e-5 rad), base.pose (the plate's true pose), mode, paused,
     # k, rt; `host` is what the real host can report, `sim` what only a simulation has
     return {"type": "frame", "t": p.t, "w": time.perf_counter(), "q": [x for leg in joints.rounded(p.d.qpos[drawn(p).adr]) for x in leg],
-            "base": {"pose": world.tolist()}, "mode": live.mode, "paused": live.gate.paused, "k": live.k, "rt": live.rt, "host": out,
+            "base": {"pose": world.tolist()}, "mode": live.mode, "paused": live.gate.paused, "k": live.k, "rt": live.rt,
+            "driver": leasing.driver(live), "lease": leasing.lease_frame(live),
+            "power_can": can(h, live.runner.machine, "sim", failed=getattr(live.runner, "failed", None)), "agentArm": None, "machine": None, "host": out,
             "sim": {"ball": ball, "kind": live.ball, "throw": live.throw and live.throw["id"],
                     "radius": p.ball.radius * 1e3, "load": load.tolist(), "disturb": disturb.observe(live, world, load),
                     "rtMax": live.rt_max, "behind": live.rt < 0.95 * live.k}}

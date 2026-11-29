@@ -17,7 +17,6 @@ strike's contact error, the host's own reading (the filter's ball nearest the st
 
 from __future__ import annotations
 
-import math
 
 import numpy as np
 
@@ -26,10 +25,10 @@ from balance.wall import Wall
 from catching.offtick import offtick
 from rally.orbit import Setup
 
+from .aims import RALLY_AIM, RALLY_RANGE, rally_aim
 from .rallier import Rally
 
-AIM = {"distance": 300.0, "azimuth": 270.0, "height": 800.0, "offset": 0.0}  # mm, deg, mm, mm
-RANGE = {"distance": (250.0, 600.0), "azimuth": (-360.0, 360.0), "height": (400.0, 1500.0), "offset": (-20.0, 20.0)}
+AIM, RANGE = RALLY_AIM, RALLY_RANGE  # (host/aims.py: the defaults and the ranges a page's message may set)
 # (the frame of the screened grid, docs/rally.md §3.1: D 0.25–0.6 m × H 0.4–1.5 m, not every cell of it plans (D 0.4 m needs H ≥ 1.25 m: the planner
 # refuses the others); the offset is validated to ±5 mm only (docs/rally.md §4.4), the rest of ±20 is untested)
 BALL = "tennis"  # the ball the rally's orbit and law were made for (docs/rally.md §5)
@@ -54,13 +53,7 @@ def wall(ctx, mode: str | None) -> None:
 def configure(live, msg: dict, page=None) -> None:
     """{type: rally, distance?, azimuth?, height?, offset?}: the setup kept for the mode, in force at once if it is
     Rally's (a new orbit: entered again; refused with nothing changed if it cannot be)."""
-    new = dict(live.rally_aim)
-    for k, (lo, hi) in RANGE.items():
-        if k in msg:
-            x = msg[k]
-            if not isinstance(x, (int, float)) or isinstance(x, bool) or not (math.isfinite(x) and lo <= x <= hi):
-                raise ValueError(f"rally: {k} {x!r}: a number in [{lo:g}, {hi:g}]")
-            new[k] = float(x)
+    new = rally_aim(live.rally_aim, msg)
     old, live.rally_aim = live.rally_aim, new
     if live.mode != "rally" or new == old:
         return

@@ -2,7 +2,8 @@
 session's life are hw-console's (hwc.serve.app: `make_app(Config(...))`); this module is this machine's part of it.
 
     uv run python -m host.server [port] [addr] [--machine sim|real:<dev>|emu] [--scale S] [--log PATH]   # 8710 on 127.0.0.1; felix: its Tailscale IP
-    SP2_ALLOW=100.79.106.79 …                    # who else may reach it (hwc.serve.access; loopback always)
+    uv run python -m host.server --check [--machine …]   # would it serve? (host/preflight.py: no port opened, no session built); exit 1 if not
+    SP2_ALLOW=<oscar ip> …                       # (deploy/endpoints.json `allow`) who else may reach it (hwc.serve.access; loopback always)
 
 - web/ as static files (index.html: the agent's page; control.html: the operator's; replay.html: recorded
   runs) and hw-console's browser modules at /hwc/ (the pages' importmap entry "hwc/"), with
@@ -18,7 +19,7 @@ session's life are hw-console's (hwc.serve.app: `make_app(Config(...))`); this m
 - /api/: the robot's id and hash (the pages' boot), the pages' geometry questions (host/inspect.py: the collision report, a joint turned alone, the heat field),
   answered by space/; the joints at a pose (host/place.py: the pages run no IK, they draw from joints); the agent page's
   simulated runs (host/simulate.py: a script on the plant);
-- /runs/: the recorded runs (host/record.py writes design/out/runs/<name>.json and their list, index.json).
+- /runs/: the recorded runs (host/record.py writes <runs_dir>/<name>.json and their list, index.json; host/paths.py).
 Every request, these and the pages' files, is let in by hwc.serve.access first: this computer's, a name it is reached by (not a
 DNS-rebound one), an Origin of its own, and a peer on loopback or on the allow-list (SP2_ALLOW).
 """
@@ -30,48 +31,70 @@ import json
 import os
 import signal
 import sys
+import time
 from pathlib import Path
 
 from aiohttp import web
 from aiohttp.web_runner import GracefulExit
 from hwc.serve import gzipped, qos
 from hwc.serve.access import LOCAL
-from hwc.serve.app import Config, Hub, make_app as hwc_app, run_app
+from hwc.serve.app import HUB, Config, Hub, make_app as hwc_app, run_app
 
 from balance.plant import ASSETS
 
-from . import inspect, machsel, place, reallive, robotjson, simulate, snapshot, warming
+from . import agentarm, camproxy, deployinfo, inspect, leasing, machsel, paths, place, reallive, robotjson, routetable, simulate, snapshot, warming
 from .live import Live
 from .policy import POLICY, REAL_POLICY
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
-RUNS = ROOT / "design" / "out" / "runs"
 ALLOW_ENV = "SP2_ALLOW"  # who else may reach the server (docs/architecture.md, 主機的存取)
 ALLOW_HINT = f"{ALLOW_ENV}: docs/architecture.md, 主機的存取"
 
 
 def config(keep: Path | None = None) -> Config:
     """hwc.serve's session hooks for this machine: built by host/warming.py, kept across restarts at `keep` (host/snapshot.py)."""
-    return Config(build=lambda emit: warming.build(keep, emit),
-                  keep=None if keep is None else lambda live: snapshot.keep(live, keep),
-                  discard=None if keep is None else lambda: snapshot.discard(keep),
-                  policy=POLICY, allow_hint=ALLOW_HINT)
+    cfg = Config(build=lambda emit: _with_lease(warming.build(keep, emit), cfg.lease),
+                 keep=None if keep is None else lambda live: snapshot.keep(live, keep),
+                 discard=None if keep is None else lambda: snapshot.discard(keep),
+                 policy=POLICY, allow_hint=ALLOW_HINT)
+    cfg.on_page = leasing.on_page(cfg.lease)  # who each connection is (gui or agent: host/leasing.py)
+    return cfg
 
 
-def real_config(spec: machsel.MachineSpec, scale: float = 1.0, log: str | None = None) -> Config:
+def _with_lease(live: Live, lease) -> Live:
+    """The session, built or restored, reads the hub's lease (host/leasing.py: its admit leads by it, its frames show it)."""
+    live.lease = lease
+    return live
+
+
+def real_config(spec: machsel.MachineSpec, scale: float = 1.0, log: str | None = None, agent_arm: bool = False) -> Config:
     """The same hooks for the real (or emulated) machine (host/reallive.py): nothing is kept (the machine is the state), a page is
-    read-only until it claims the lease (REAL_POLICY), and a host that died is not rebuilt by the next page: the server restarts."""
+    read-only until it claims the lease (REAL_POLICY), and a host that died is not rebuilt by the next page: the server restarts.
+    The agent gate (host/agentarm.py) is the real machine's, and an emulator's only when built with `agent_arm` (the tests')."""
     last: list = []
 
     def build(emit):
         if last and last[0].fatal:
             raise RuntimeError("the host died: restart the server (its drives were told stop)")
         last[:] = [reallive.build(spec, scale, log, emit, cfg.lease)]
+        agentarm.gate(last[0], spec.kind == "real" or agent_arm)
         return last[0]
 
-    cfg = Config(build=build, policy=REAL_POLICY, allow_hint=ALLOW_HINT)
+    # max_msg: a legs.start trajectory (60 s at DT 0.005, ~650 kB: host/legs/record.py) is past hwc's 64 KiB default
+    cfg = Config(build=build, policy=REAL_POLICY, allow_hint=ALLOW_HINT, max_msg=4 * 2**20)
+    cfg.on_page = leasing.on_page(cfg.lease)
     return cfg
+
+
+FATAL_CODE = 75  # EX_TEMPFAIL: launchd's KeepAlive {SuccessfulExit = false} restarts the server (13 §A6)
+
+
+def fatal_exit(flush_s: float = 0.5) -> None:
+    """A fatal real session closed (its drives told stop): the pages are told (flush_s for the loop to send it), then the process
+    ends with FATAL_CODE and launchd starts it anew; a new server begins braked (host/linksup.py). No restart verb: one mechanism."""
+    time.sleep(flush_s)
+    os._exit(FATAL_CODE)
 
 
 def hub(keep: Path | None = None) -> Hub:
@@ -99,22 +122,27 @@ async def robot(_request: web.Request) -> web.Response:
 
 def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None = None,
              allow: str | None = None, machine: machsel.MachineSpec | None = None, scale: float = 1.0,
-             log: str | None = None) -> web.Application:
+             log: str | None = None, agent_arm: bool = False) -> web.Application:
     """prewarm: build the live session at startup (the server's; tests build it on their first page);
     bind: the address it is served on, if not this computer's own (pages reaching it by it drive it too);
     keep: where the session is kept across restarts (the server's: host/snapshot.py PATH; tests: none);
     allow: who else may reach it (hwc.serve.access; default SP2_ALLOW; loopback always);
-    machine: `emu` or `real:<dev>` (default: the simulated one): the session is that machine's, `scale` and `log` its link's."""
+    machine: `emu` or `real:<dev>` (default: the simulated one): the session is that machine's, `scale` and `log` its link's;
+    agent_arm: an emulated machine's agents need arming as the real one's do (tests only: not a flag, 13 §A5)."""
     real = machine is not None and machine.kind != "sim"
-    app = hwc_app(real_config(machine, scale, log) if machine is not None and real else config(keep), allow=os.environ.get(ALLOW_ENV, "") if allow is None else allow, bind=bind, prewarm=prewarm)
+    app = hwc_app(real_config(machine, scale, log, agent_arm) if machine is not None and real else config(keep), allow=os.environ.get(ALLOW_ENV, "") if allow is None else allow, bind=bind, prewarm=prewarm)
     if real:
         app.on_startup.append(_hangup)
     inspect.add_routes(app)  # /api/: the pages' geometry questions (host/inspect.py)
     place.add_routes(app)  # /api/place: the joints at a pose (host/place.py: the pages run no IK)
-    simulate.add_routes(app)  # /api/simulate: the agent page's runs (host/simulate.py)
+    camproxy.add_routes(app)  # /api/camera/*: camd's status, snap and stream (06 §6.5; host/camproxy.py)
+    if routetable.mounted("/api/simulate", machine.kind if machine is not None else "sim"):  # never beside the real host's tick (00-R9)
+        simulate.add_routes(app)  # /api/simulate: the agent page's runs (host/simulate.py: a MuJoCo session in this process)
     app.router.add_get("/api/robot", robot)  # {id, robot_hash}
-    RUNS.mkdir(parents=True, exist_ok=True)
-    app.router.add_static("/runs/", RUNS)
+    deployinfo.add_routes(app, machine or machsel.MachineSpec(), lambda: app[HUB].live)  # /api/deploy: what this server is
+    runs = paths.runs_dir()  # read when the app is made (SP2_STATE_DIR), not at import
+    runs.mkdir(parents=True, exist_ok=True)
+    app.router.add_static("/runs/", runs)
     app.router.add_get("/", index)
     app.router.add_get("/assets/{name:.+}", gzipped.handler(WEB / "assets"))  # large build products, gzipped
     app.router.add_static("/", WEB)
@@ -123,8 +151,16 @@ def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None =
 
 def main() -> None:
     Live.pick_camera(sys.argv)  # --camera sim (default) | usb:<index> | video:<file>, out of argv (vision/cli.py)
-    port, host, spec, scale, log = machsel.server_cli(sys.argv[1:])  # felix's deploy binds its Tailscale address
+    check = "--check" in sys.argv  # would this checkout serve? (host/preflight.py; the deploy's step 5) — then exit
+    port, host, spec, scale, log = machsel.server_cli([a for a in sys.argv[1:] if a != "--check"])  # felix's deploy binds its Tailscale address
+    if check:
+        from . import preflight  # noqa: PLC0415
+        result = preflight.check(spec)
+        print(json.dumps(result, indent=1))
+        sys.exit(0 if result["ok"] else 1)
     real = spec.kind != "sim"  # the machine's session (host/reallive.py): the pages watch it, the lease says who commands it
+    if real:
+        reallive.FATAL_EXIT = fatal_exit
     qos.interactive()  # the loop that sends the frames, ahead of batch work too
     if not real:  # (the real machine runs no Catch: no planner process to start)
         from catching import offwire

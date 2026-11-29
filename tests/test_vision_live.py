@@ -60,6 +60,20 @@ def test_the_servers_camera_option_is_taken_out_of_argv_and_checked(monkeypatch)
         Live.pick_camera(["server", "--camera", "webcam"])
 
 
+def test_camd_is_a_socket_and_a_bare_camera_option_needs_a_value(monkeypatch):
+    from vision import cli
+
+    assert cli.parse("camd") == ("camd", "") and cli.parse("camd:/tmp/x.sock") == ("camd", "/tmp/x.sock")
+    with pytest.raises(ValueError, match="camd"):
+        cli.parse("camx")
+    monkeypatch.setattr(Live, "camera", "sim")
+    with pytest.raises(SystemExit, match="needs a value"):
+        Live.pick_camera(["server", "--camera"])
+    argv = ["server", "--camera", "camd:/tmp/x.sock", "8800"]
+    Live.pick_camera(argv)
+    assert Live.camera == "camd:/tmp/x.sock" and argv == ["server", "8800"]
+
+
 def test_a_session_on_a_real_camera_is_not_kept_across_restarts(rig_json, clip, tmp_path):  # noqa: F811
     """The camera's thread and device are not state a snapshot (cloudpickle) can write: keep() drops the older file and
     does not raise at the server's shutdown (host/server.py close)."""

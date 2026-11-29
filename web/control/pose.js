@@ -150,7 +150,7 @@ export function posePanel(desk, { home: start, extent: reach0, host, show = (...
   rest.title = 'Rest: sets the target to the rest pose';
   const w = desk.add({ id: 'target', kind: 'card', title: 'Target', sizes: ['s', 'm'], widths: { s: 240, m: 280 },
     end: [mini, hint],
-    body: [vals, el('div', { class: 'axes', 'data-min': 'm' }, ...sliders.map((s) => s.root)), reach.root,
+    body: [vals, el('div', { class: 'axes', 'data-min': 'm', 'data-verb': 'stream', 'data-widget': 'target.sliders' }, ...sliders.map((s) => s.root)), reach.root,
       el('div', { class: 'cells lastrow' }, rest, ...tail), ...after] });
   // the sliders and Rest are locked while a command would be refused (main.js: why); unlocked: null
   const lock = (why) => {

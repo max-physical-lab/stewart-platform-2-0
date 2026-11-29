@@ -11,7 +11,7 @@ from host.powerrules import Ctx, View
 from host.wiremsg import QOK_ALL, STATES
 
 KINDS, RIGS = ("sim", "emu", "real"), (R.PLATFORM, R.CRANK)
-GOOD = View("on", ("on",) * 6, False, QOK_ALL, None, None, 0.01, 0.0, 0.0, True, None)
+GOOD = View("on", ("on",) * 6, False, QOK_ALL, None, None, 0.01, 0.0, True, None)
 
 
 def v(**kw) -> View:
@@ -45,7 +45,6 @@ def test_each_rule_has_its_code():
     assert code("release", v(reads_age=None)) == "reads_none"
     assert code("release", v(reads_age=0.3)) == "reads_stale"
     assert code("release", v(tilt=7.0)) == "tilted"
-    assert code("release", v(crank_max=0.6)) == "not_at_pose0"
     assert code("release", GOOD) == "ok"
     assert code("clear", v(state="fault")) == "not_clearable"
     assert code("clear", v(state="fault", clearable=True)) == "ok"
@@ -55,7 +54,7 @@ def test_each_rule_has_its_code():
 
 
 def test_force_overrides_the_release_guard_only():
-    bad = v(link_lost="x", qok=0, reads_age=None, tilt=30.0, crank_max=40.0)
+    bad = v(link_lost="x", qok=0, reads_age=None, tilt=30.0)
     assert R.verdict("release", bad, Ctx("real", force=True)).ok
     assert code("release", v(state="off"), force=True) == "state_not_allowed"  # (not the state rule)
 
@@ -63,7 +62,7 @@ def test_force_overrides_the_release_guard_only():
 def test_legs_rig_skips_pose_and_tilt_only():
     for kind in ("emu", "real"):
         assert code("enable", v(state="off", pose_lost="no pose"), kind, R.CRANK) == "ok"
-        assert code("release", v(pose_lost="no pose", tilt=30.0, crank_max=40.0), kind, R.CRANK) == "ok"
+        assert code("release", v(pose_lost="no pose", tilt=30.0), kind, R.CRANK) == "ok"
         assert code("release", v(cranks_known=False), kind, R.CRANK) == "pose_unknown"
         assert code("release", v(link_lost="x"), kind, R.CRANK) == "pose_unknown"
         assert code("enable", v(state="off", qok=0x3E), kind, R.CRANK) == "qok_bad"
@@ -72,9 +71,9 @@ def test_legs_rig_skips_pose_and_tilt_only():
 
 
 def test_one_view_one_code_on_sim_and_emu_but_the_kind_codes():
-    views = [GOOD, v(state="off"), v(tilt=9.0), v(reads_age=None), v(reads_age=1.0), v(pose_lost="p"), v(qok=1), v(crank_max=3.0),
+    views = [GOOD, v(state="off"), v(tilt=9.0), v(reads_age=None), v(reads_age=1.0), v(pose_lost="p"), v(qok=1),
              v(state="fault", clearable=True), v(state="stopped")]
-    kind_only = {"not_on_kind", "qok_bad", "not_at_pose0"}
+    kind_only = {"not_on_kind", "qok_bad"}
     for view, a in itertools.product(views, ("enable", "release", "clear", "reboot", "stop")):
         s, e = code(a, view, "sim", leg=0), code(a, view, "emu", leg=0)
         assert s == e or kind_only & {s, e}, (a, view, s, e)
@@ -136,3 +135,25 @@ def test_state_sets_match_the_python_firmware_model():
         fw_not_while = said is not None and "not while" in said
         ours = R.verdict(action, v(state=state, clearable=True), Ctx("sim"))
         assert (not ours.ok and ours.code == "state_not_allowed") == fw_not_while, (state, action, said, ours)
+
+
+def test_power_can_matches_check():
+    """frame.power_can (host/hostframe.py) is null exactly where the verdict is ok, else its code; reboot names its legs."""
+    import random
+
+    from host import hostframe
+
+    rng = random.Random(4)
+    for _ in range(200):
+        v = R.View(rng.choice(["off", "on", "stopped", "fault", "booting", "unknown"]),
+                    tuple(rng.choice(["on", "off", "stopped"]) for _ in range(6)), rng.random() < 0.3, rng.choice([0x3F, 0x3E, 0x1F]),
+                    rng.choice([None, "lost"]), rng.choice([None, "pose lost"]), rng.choice([None, 0.01, 0.4]), rng.choice([None, 1.0, 7.0]),
+                    rng.random() < 0.8, None)
+        c = R.Ctx(rng.choice(["sim", "emu", "real"]), rng.choice(["platform", "crank-level"]))
+        enc = hostframe.power_can(R.can_all(v, c))
+        for a in ("enable", "release", "clear"):
+            r = R.verdict(a, v, c)
+            assert (enc[a] is None) == r.ok and (r.ok or enc[a] == r.code), (a, v, c)
+        assert enc["stop"] is None and (enc["reboot"] is None or isinstance(enc["reboot"], (dict, str)))
+        if isinstance(enc["reboot"], dict):
+            assert enc["reboot"]["legs"] == R.reboot_legs(v) != []

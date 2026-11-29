@@ -23,18 +23,37 @@ from typing import Callable
 
 import numpy as np
 
-from . import wire
+from . import realdiag, wire
 from .calib import MAX_TURNS, Calib
-from .linkcore import LINK_TIMEOUT, Q_MAX, REPLY_TIMEOUT  # noqa: F401 — re-exported
+from .linkcore import LINK_TIMEOUT, LOCK_WAIT, Q_MAX, REPLY_TIMEOUT  # noqa: F401 — re-exported
 from .linkio import Clock, EventLog, LinkClosed, LinkError, Transport
 from .linksup import CONNECT_TIMEOUT, RECONNECT, RUNNING, Supervisor, running  # noqa: F401 — re-exported
 from .machine import Status
+
+
+class DiagRefused(ValueError):
+    """`diag` refused: `code` names why (streaming: a drive may be on; no_link: no live pipe; busy: the reader or the writer did not let go)."""
+
+    def __init__(self, code: str, why: str):
+        super().__init__(f"fw log refused ({code}): {why}")
+        self.code = code
 
 
 class RealMachine(Supervisor):
     def __init__(self, connect: Callable[[], Transport], calib: Calib, clock: Clock | None = None,
                  log: EventLog | None = None, link_timeout: float = LINK_TIMEOUT):
         super().__init__(connect, calib, clock, log, link_timeout)
+        self.hold_enable: str | None = None  # set when the calibration journal holds an operation whose outcome is unknown (host/rezero.py)
+        self.enable_check: Callable[[], None] | None = None  # called at each Enable, before the hold (host/lastpose.py: the whole-turn check)
+
+    def adopt(self, calib: Calib) -> bool:
+        """Take `calib` as this machine's calibration, if and only if the G474 reports its CRC (ORIGIN applied, the host died before the file
+        was written). False: the G474 holds another config, and nothing changed."""
+        with self.cond:
+            if self.msg is None or self.msg.cfg != calib.config().crc:
+                return False
+            self.calib, self.expect, self.expect_was, self.cfg_note = calib, calib.config().crc, None, ""
+        return True
 
     # ---- lifecycle ----
     def open(self) -> RealMachine:
@@ -128,6 +147,42 @@ class RealMachine(Supervisor):
         q[bad], t[bad] = np.nan, np.nan
         return replace(st, q=q, t=t)
 
+    def diag(self, wait: float = 1.0) -> dict:
+        """LOG! -> {text, complete, wait}: the console's text (host/realdiag.py), read with the reader held. Refused (DiagRefused, with a
+        `code`) while a drive may be on (streaming: nothing is read) or without a live pipe. The reader is held for this read only and is let
+        go in a finally; the freshness it had is restored (this host's own silence is not the G474's). The binary frames are not touched:
+        they go on being decoded by the reader once it resumes; the ones that come during the read are not decoded."""
+        if not 0 < wait <= 5:
+            raise ValueError(f"fw log: wait {wait!r} s: 0 < wait <= 5")
+        try:
+            st = self.status()
+        except LinkError as e:
+            raise DiagRefused("no_link", str(e)) from e
+        if st.state == "on" or "on" in st.drives:
+            raise DiagRefused("streaming", f"the drives are {st.state} {list(st.drives)}: Release first (the console is read with the drives off)")
+        if self.tp is None or self.lost is not None:
+            raise DiagRefused("no_link", str(self.lost or "not connected"))
+        if not self.pump_lock.acquire(timeout=REPLY_TIMEOUT):
+            raise DiagRefused("busy", "the reader did not let the pipe go")
+        raw = bytearray()
+        try:
+            if not self.wlock.acquire(timeout=LOCK_WAIT):
+                raise DiagRefused("busy", "the pipe's write lock is held")
+            try:
+                self.tp.write(realdiag.LOG_WORD)
+            finally:
+                self.wlock.release()
+            end = self.clock.now() + wait
+            while self.clock.now() < end and not realdiag.done(bytes(raw)):
+                raw += self.tp.read(self.clock.wall(0.05))
+        except LinkClosed as e:
+            raise DiagRefused("no_link", str(e)) from e
+        finally:
+            self.rx = self.clock.now()  # (the silence was this read's: the reader resumes with a fresh stamp)
+            self.pump_lock.release()
+        text = realdiag.text_of(bytes(raw))
+        return {"text": text, "complete": realdiag.END.decode() in text, "wait": wait}
+
     def power(self, action: str, leg: int | None = None) -> None:
         """enable, release, stop, clear, or reboot (`leg` 0-5: that drive; off or fault only). ValueError: refused (the G474's
         reason, or here: enable while a leg's position is unknown; the G474 itself asks twice for a release over unknown legs);
@@ -138,6 +193,10 @@ class RealMachine(Supervisor):
             raise ValueError(f"power {action}: " + ("needs a leg 0-5" if action in wire.LEG_ACTIONS else "takes no leg"))
         if action == "stop":
             return self._stop()
+        if action == "enable" and self.enable_check is not None:
+            self.enable_check()  # (a G474 reset since the last Enable may have relabelled a leg: judged again here, not once at open)
+        if action == "enable" and self.hold_enable:  # (the message starts `cal_pending:`: P1.1 turns it into the verdict code)
+            raise ValueError(f"enable: {self.hold_enable}")
         self._require_live(f"power {action}")
         msg = self.msg
         assert msg is not None
@@ -147,6 +206,13 @@ class RealMachine(Supervisor):
         if action == "reboot" and msg.status.state not in ("off", "fault"):
             raise ValueError(f"reboot: not while {msg.status.state} (off or fault only)")
         self._command(action, leg)
+
+    def set_calib(self, new) -> None:
+        """The calibration the host holds from now (a `calrun.current`: the file's new keys). Its CONFIG is expected from now on, and an off
+        G474 holding another is sent ours at once (the supervision: cfg_sent in the past)."""
+        with self.cond:
+            self.calib, self.expect = new, new.config().crc
+            self.cfg_sent = -1e9
 
     def origin(self, turns: dict[int, int]) -> None:
         """ORIGIN (host/wire.py): set each leg's whole crank turn (`turns`: leg -> k) in the G474's frame, live: nothing moves. Only while off

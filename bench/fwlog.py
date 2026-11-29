@@ -10,10 +10,13 @@ import time
 
 import serial
 
+from host import owner
+
 from .recover import default_port
 
 
 def read_log(port: str, wait: float = 2.5, word: bytes = b"LOG!\n") -> str:
+    owner.refuse_if_owned("bench.fwlog", "use host.client fw log (the hub reads it for you)")  # (host/owner.py)
     with serial.Serial(port, 115200, timeout=0.2) as s:
         s.reset_input_buffer()
         s.write(word)

@@ -3,21 +3,16 @@
  * the core's, so the ring needs no lock. */
 #include <string.h>
 
+#include "fw_diag.h"
 #include "hal_port.h"
 
 static UART_HandleTypeDef hu;
 static uint8_t ring[1024];
 static size_t head, tail, in_flight;
 uint32_t console_dropped;
-static char hist[1536]; /* the last lines, whatever the UART did: `LOG!` over the USB link dumps them (main.c) */
-static size_t hist_n;
+static fw_hist hist; /* the last lines, whatever the UART did: `LOG!` over the USB link dumps them (usb_link.c, core/fw_diag.c) */
 
-size_t hal_console_history(char *out, size_t max) { /* the oldest first, up to `max` bytes */
-    size_t n = hist_n < sizeof hist ? hist_n : sizeof hist, from = hist_n - n;
-    if (n > max) { from += n - max; n = max; }
-    for (size_t i = 0; i < n; i++) out[i] = hist[(from + i) % sizeof hist];
-    return n;
-}
+const fw_hist *hal_console_ring(void) { return &hist; }
 
 static void start(void) {
     if (in_flight || head == tail) return;
@@ -29,8 +24,7 @@ void hal_console(void *ctx, const char *line) {
     (void)ctx;
     if (line[0] == 'X') hal_trace_freeze(); /* a request given up on: the wire's last moments stay (hal_trace.c) */
     size_t n = strlen(line);
-    for (size_t i = 0; i < n; i++) hist[(hist_n + i) % sizeof hist] = line[i];
-    hist_n += n;
+    fw_hist_put(&hist, line, n);
     if ((tail - head - 1 + sizeof ring) % sizeof ring < n) {
         console_dropped++;
         return;

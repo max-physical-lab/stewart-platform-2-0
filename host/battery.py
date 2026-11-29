@@ -144,7 +144,7 @@ HORIZON = max(_horizon(b) for b, *_ in LADDERS.values())
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("--quick", action="store_true")
-    ap.add_argument("--modes", default=",".join(T.MODES))
+    ap.add_argument("--modes", default=",".join(T.TRIAL_MODES))
     ap.add_argument("--only", default=None, help="ladder names containing any of these, |-separated")
     ap.add_argument("-j", type=count, default=None)
     ap.add_argument("-o", "--out", type=Path, default=OUT)

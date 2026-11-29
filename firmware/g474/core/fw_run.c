@@ -50,6 +50,7 @@ void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
         l->quiet = -INFINITY;
         l->reply_due = -INFINITY;
         l->q = l->t_read = NAN;
+        l->q_ref = l->q_pre = NAN;
         l->fz_t = l->fz_c = NAN; /* no follow window yet (fw_reads.c follow_check) */
         l->slot_t = l->send_at = l->rw0 = l->rw1 = l->read_slot = INFINITY;
         l->read_at = l->acq_t = -INFINITY;
@@ -72,7 +73,7 @@ void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
 void fw_run(fw_t *f, double t) {
     f->now = t;
     if (!f->boot_sent && f->cal_valid) fw_boot_start(f);
-    unsigned late = 0, out = 0;
+    unsigned late = 0, out = 0, silent = 0;
     for (int i = 0; i < FW_N; i++)
         if (!isnan(f->leg[i].asked) && t - f->leg[i].asked > FW_NO_REPLY) late |= 1u << i; /* (NaN: none out) */
     for (int i = 0; i < FW_N; i++) { /* given up on (C2): left alone a moment, asked again; MISSES in a row fault */
@@ -88,12 +89,17 @@ void fw_run(fw_t *f, double t) {
             fw_log_giveup(line, sizeof line, fw_bus_of(f, i), t, 1);
             f->port.log(f->port.ctx, line);
         }
+        fw_q_giveup(f, i, t); /* (the first of a run keeps its q: fw_turn.c) */
         if (++l->misses >= FW_MISSES) out |= 1u << i;
     }
+    fw_q_settle(f, t);
     if (out) {
         char m[96], l[24];
+        for (int i = 0; i < FW_N; i++) /* the legs that went silent, before their count is reset: these out, and any other not answering lately */
+            if (f->leg[i].misses > 0) silent |= 1u << i;
         for (int i = 0; i < FW_N; i++)
             if (out >> i & 1) f->leg[i].misses = 0;
+        fw_q_forget(f, out | silent); /* a drive that was silent may have restarted: its 0x31 begins at 0 again, so its q (c + 0x31) is not kept; the others keep theirs */
         fw_legs_str(l, sizeof l, out);
         snprintf(m, sizeof m, "legs %s: no reply %d\xc3\x97 %.0f ms (\xc2\xa7" "6)", l, FW_MISSES, FW_NO_REPLY * 1e3);
         fw_fail(f, m, false, false);
