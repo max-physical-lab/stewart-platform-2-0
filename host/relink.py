@@ -53,8 +53,10 @@ class Unplug:
     """A companion of RealLive for a connected real:sn: session: when its link is down AND its port is gone (the USB was pulled, and a replug
     re-enumerates it under another /dev/cu.*), the session is taken down to an absent one and host/relink.py looks for the device again.
 
-    A link that is down while its port is still there stays what it is (a silent drive: link_down, the machine's own reconnect). The hold does
-    not change: the old session's close stops the drives (braked and holding), and nothing resumes by itself (RealLive.demote, RealLive.adopt)."""
+    A link that is down while its port is still there stays what it is (a silent drive: link_down, the machine's own reconnect). Once the port is
+    gone the host cannot reach the drives: its close() cannot write to them. What keeps them safe is the firmware's own silence handling (the
+    no-reply fault, R38). The host commands nothing while the device is absent, and when it returns it adopts the session in hold: nothing
+    resumes by itself (RealLive.demote, RealLive.adopt)."""
 
     def __init__(self, live, scale: float, log_path, period: float = 0.5):
         self.live, self.scale, self.log_path, self.period = live, scale, log_path, period

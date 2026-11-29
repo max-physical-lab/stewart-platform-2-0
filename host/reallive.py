@@ -82,7 +82,8 @@ class RealLive(Stops, Drive):
 
     def demote(self, why: str, scale: float, log_path) -> None:
         """The device's port is gone (host/relink.py Unplug): this session becomes an absent one, the old session is closed (its drives told
-        stop: braked and holding), and the device is looked for again (a Relink, started now). The pages see `no_device` from the next frame."""
+        close attempts a stop, which cannot reach a device that is gone; the firmware's silence handling holds the drives (R38). The host commands
+        nothing while absent. The device is looked for again (a Relink, started now); the pages see `no_device` from the next frame."""
         from .relink import Relink  # noqa: PLC0415
         old = self.session
         self.session = Session.absent(why)
@@ -155,7 +156,8 @@ class RealLive(Stops, Drive):
         threading.Thread(target=self._shutdown, name="real-close", daemon=True).start()  # (off this thread: it ends now, the hub sees a dead session)
 
     def _shutdown(self) -> None:
-        """The link closed once: the companions stopped, the tick loop stopped, the drives told stop (braked and holding, never released), the port let go."""
+        """The link closed once: the companions stopped, the tick loop stopped, a stop written to the drives while the port is still open (never a
+        release), the port let go. A port already gone cannot take the write: the firmware's silence handling holds the drives (R38)."""
         with self._closing:
             if self._closed:
                 return
