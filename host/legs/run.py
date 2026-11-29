@@ -19,7 +19,7 @@ import numpy as np
 from host import calib
 
 from . import record
-from .safety import A_LIM, A_LIM_NOTE, ACTIVE, LIVE, Start
+from .safety import ACTIVE, LIVE, Start
 
 EASE = 0.8  # s
 SHAPE = {"arrive": "theta_i(u) = th0_i + (to - th0_i) (1 - cos pi u)/2, u = prog / dur: there, at rest at both ends",
@@ -67,7 +67,7 @@ class Run:
         self.file = self._w.path
         extra = {} if st.traj is None or st.dt is None else {"cmd_sha1": st.cmd_sha1 or record.command_hash(st.traj, st.dt)}
         self._w.line("header", wall=time.time(), t=now, to=np.asarray(st.to).tolist(), gate=st.gate, dur=self.dur, th0=th0.tolist(),
-                     mode=st.mode, shape=SHAPE[st.mode], ease_s=EASE, accel_lim=A_LIM, accel_bound=A_LIM_NOTE, **header, **extra)
+                     mode=st.mode, shape=SHAPE[st.mode], ease_s=EASE, **header, **extra)
 
     def step(self, now: float) -> tuple[np.ndarray, str]:
         """One tick while on: progress advances at `rate` (0 paused .. 1); returns (theta command, the engine's task text)."""

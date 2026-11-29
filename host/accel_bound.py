@@ -1,4 +1,4 @@
-"""The acceleration a real run is held to (X68), at the crank, deg/s² (legsd admission: host/legs/safety.py).
+"""The acceleration a real run is held to (X68), at the crank, deg/s²: ONE rule, for host.server's safety layer only (unify-plan P1.14a; legsd keeps no copy).
 
 Class (a), protection of the transmission (docs/unify-plan/17-limits.md L5). Evidence, camera-judged (visualhome after every round;
 the encoder sits upstream of the belt and cannot see a slip, so encoder-only runs are not evidence of no slip):

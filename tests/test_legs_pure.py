@@ -73,7 +73,7 @@ def test_command_is_the_executed_path_and_its_hash_is_its_identity():
 
 
 def test_a_traj_run_hashes_the_trajectory_it_was_given(tmp_path):
-    traj = np.stack([16 + 2.5 * (1 - np.cos(np.pi * np.linspace(0, 1, 401)))] * 6, 1)  # 5° cosine over 2 s: ~6 deg/s², under the X68 cap
+    traj = np.stack([16 + np.linspace(0, 5, 11)] * 6, 1)
     st = parse_start({"mode": "traj", "traj": traj.tolist(), "dt": 0.005, "peak": 600}, TH0)
     run = Run(st, 0.05)
     run.begin(1.0, TH0, str(tmp_path), machine="emu")
@@ -130,7 +130,7 @@ def test_cosine_runs_are_sized_and_refused():
     assert size_run(parse_start({"mode": "roundtrip", "to": 46.0, "peak": 60}, TH0), TH0) == pytest.approx(30 * np.pi / 60)
     with pytest.raises(Refused, match="already there"):
         size_run(parse_start({"mode": "arrive", "to": 16.02, "peak": 60}, TH0), TH0)
-    with pytest.raises(Refused, match=f"> {RUN_PEAK:g}|acceleration"):  # past RUN_PEAK a cosine within TH's range is past the X68 cap too
+    with pytest.raises(Refused, match=f"> {RUN_PEAK:g}"):
         size_run(parse_start({"mode": "arrive", "to": 46.0, "peak": 601}, TH0), TH0)
     for bad in ({"to": "x", "peak": 5}, {"to": [1, 2], "peak": 5}, {"peak": 5}, {"to": 5, "peak": 0}, {"to": 5, "peak": 5, "gate": 0}, {"to": float("inf"), "peak": 5}):
         with pytest.raises(Refused, match="numbers"):
