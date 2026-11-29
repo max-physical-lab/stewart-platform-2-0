@@ -978,7 +978,7 @@ wheels = [
 [[package]]
 name = "hwc"
 version = "0.1.0"
-source = { git = "https://github.com/max-physical-lab/hw-console?rev=2e4bf3de19e73f568624f1146b065bb0b7e34a41#2e4bf3de19e73f568624f1146b065bb0b7e34a41" }
+source = { git = "https://github.com/max-physical-lab/hw-console?rev=b50f01194162a89894448a6a0e9329fc8a59aaf1#b50f01194162a89894448a6a0e9329fc8a59aaf1" }
 dependencies = [
     { name = "aiohttp" },
     { name = "jsonschema" },
@@ -2514,7 +2514,7 @@ requires-dist = [
     { name = "cloudpickle", specifier = ">=3.1.2" },
     { name = "coal", specifier = ">=3.0.3" },
     { name = "gymnasium", specifier = ">=1.4.0" },
-    { name = "hwc", git = "https://github.com/max-physical-lab/hw-console?rev=2e4bf3de19e73f568624f1146b065bb0b7e34a41" },
+    { name = "hwc", git = "https://github.com/max-physical-lab/hw-console?rev=b50f01194162a89894448a6a0e9329fc8a59aaf1" },
     { name = "mujoco", specifier = "==3.16.0" },
     { name = "numba", specifier = ">=0.68.0" },
     { name = "numpy", specifier = ">=2.5.4" },
