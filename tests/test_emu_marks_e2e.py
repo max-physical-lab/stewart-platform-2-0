@@ -16,6 +16,7 @@ SCALE = 0.25
 def test_the_emulators_camera_sees_the_board_corners(monkeypatch):
     s = Session.open(machsel.parse("emu"), scale=SCALE, emu={"booted": True, "seed": 3}, link_timeout=0.4, camera="emu-marks")
     try:
+        assert s.runner is not None and s.runner.sensor is not None
         inner = s.runner.sensor.sensor
         seen, update = [], inner.update
 

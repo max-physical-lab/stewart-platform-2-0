@@ -43,7 +43,7 @@ class MarkWire(CamWire):
         """Expose if due and write every frame that is in, each with its corners; the number written."""
         out = []
         for f in self.sensor.update():
-            full = pad(f.ids, f.marks)
+            full = pad(getattr(f, "ids", None), getattr(f, "marks", None))  # (the marker sensor's frames: ids and marks)
             out.append(pack_row(f.t, f.ready, full))
         if out:
             os.write(self.fd, b"".join(out))
