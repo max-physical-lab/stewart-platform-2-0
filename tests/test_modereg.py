@@ -8,11 +8,11 @@ from host.modereg import MODES, ModeSpec, hello_modes
 
 
 def test_the_registry_names_every_mode_the_host_runs():
-    assert list(MODES) == ["idle", "stream", "move", "script", "balance", "catch", "return", "rally"]
+    assert list(MODES) == ["idle", "stream", "move", "script", "balance"]  # (prune B: Catch, Return, Rally out)
 
 
-def test_only_the_four_modes_that_home_first_are_homing():
-    assert {name for name, spec in MODES.items() if spec.homing} == {"balance", "catch", "return", "rally"}
+def test_only_balance_homes_first():
+    assert {name for name, spec in MODES.items() if spec.homing} == {"balance"}
 
 
 def test_each_label_is_the_mode_name_capitalised():
@@ -42,8 +42,7 @@ def test_every_stage_a_mode_names_is_a_ladder_stage_and_matches_stage_of():
     from host.ladder import STAGES, stage_of
 
     assert all(spec.stage is None or spec.stage in STAGES for spec in MODES.values())
-    assert {n: spec.stage for n, spec in MODES.items() if spec.stage} == {
-        "balance": "S1", "catch": "S3", "return": "S4", "rally": "S5"}
+    assert {n: spec.stage for n, spec in MODES.items() if spec.stage} == {"balance": "S1"}
     assert stage_of("balance", True) == "S2"
 
 

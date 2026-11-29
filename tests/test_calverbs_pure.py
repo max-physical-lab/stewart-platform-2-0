@@ -31,8 +31,7 @@ def live_in(state: str, out: list):
 
 def test_status_has_the_golden_keys(cal_file):
     doc = calverbs.status()
-    assert set(doc) == {"path", "rev", "sign", "legmap", "sign_keys", "zero", "turns", "current_ma", "trim_pending", "pending", "history"}
-    assert set(doc["sign"]) == {"ok", "code", "msg", "warnings"}
+    assert set(doc) == {"path", "rev", "legmap", "sign_keys", "zero", "turns", "current_ma", "trim_pending", "pending", "history"}  # no sign-off (11-30)
     assert doc["rev"] == 1 and doc["turns"] == [0, 1, -2, 0, 0, 3]
 
 

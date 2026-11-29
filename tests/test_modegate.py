@@ -46,8 +46,8 @@ def test_p1_rules():
     assert [x["code"] for x in real["modes"]["balance"]["missing"]] == ["power", "tilt_cap", "planner", "stage_max"]
     assert ok(modegate.report(_live("emu", "crank-level"))) == {"idle"}
     assert modegate.report(_live("emu", "crank-level"))["modes"]["move"]["missing"][0]["code"] == "rig"
-    assert set(real["modes"]["catch"]) == {"ok", "stage", "tier", "scale", "tiltCapDeg", "missing"}
-    assert modegate.refusal(real, "idle") is None and "stage_max" in (modegate.refusal(real, "rally") or "")
+    assert set(real["modes"]["balance"]) == {"ok", "stage", "tier", "scale", "tiltCapDeg", "missing"}
+    assert modegate.refusal(real, "idle") is None and "stage_max" in (modegate.refusal(real, "balance") or "")
 
 
 # ---- P5.4: the rules over a snapshot (pure) ----
@@ -77,18 +77,17 @@ def test_s2_balance_with_a_camera_needs_it_live_and_the_s1_pass(tmp_path):
     assert _codes(_ready(camera="live", ladder=lad, stage_max="S2"), "balance") == []
 
 
-def test_catch_needs_its_steps_its_ball_and_the_previous_stage(tmp_path):
-    lad = Ladder(tmp_path / "l.json", "real")
-    snap = _ready(camera="live", ladder=lad, stage_max="S3", ball="pingpong", steps={"level-final": "done"})
-    assert _codes(snap, "catch") == ["step", "step", "ladder"]  # latency and camera steps not done; S2 not passed
-    snap2 = _ready(camera="live", ladder=lad, stage_max="S3", ball="tennis", steps={"level-final": "done", "latency": "done", "camera": "done"})
-    assert "ball" in _codes(snap2, "catch")
-
-
 def test_stage_max_stops_a_stage_past_the_deploy(tmp_path):
     lad = Ladder(tmp_path / "l.json", "real")
     snap = _ready(camera="live", ladder=lad, stage_max="S1")
-    assert [x for x in modegate.missing(snap, "return") if x["code"] == "stage_max"][0]["why"].startswith("S4 is past")
+    assert [x for x in modegate.missing(snap, "balance") if x["code"] == "stage_max"][0]["why"].startswith("S2 is past")
+
+
+def test_stream_needs_power_and_a_pose_never_a_camera():
+    """Stream (sliders streamed live) does not use the camera: it was refused 'camera is none' on the real machine (11-30)."""
+    for cam in ("none", "stale", "dead", "live"):
+        assert _codes(_ready(camera=cam), "stream") == []
+    assert _codes(_ready(power="off", lost="no encoder pose"), "stream") == ["power", "pose"]
 
 
 def test_a_lost_pose_power_off_and_busy_refuse_each_by_its_code():
@@ -97,8 +96,8 @@ def test_a_lost_pose_power_off_and_busy_refuse_each_by_its_code():
 
 
 def test_a_stalled_camera_refuses_the_camera_modes_and_a_dead_one_says_so():
-    assert "camera" in _codes(_ready(camera="stale", stage_max="S5"), "rally")
-    assert [x["why"] for x in modegate.missing(_ready(camera="dead", stage_max="S5"), "rally") if x["code"] == "camera"] == [
+    assert "camera" in _codes(_ready(camera="stale", stage_max="S2"), "balance")
+    assert [x["why"] for x in modegate.missing(_ready(camera="dead", stage_max="S2"), "balance") if x["code"] == "camera"] == [
         "camera is dead"]
 
 

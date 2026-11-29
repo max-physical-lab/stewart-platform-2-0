@@ -88,7 +88,7 @@ def engine(tmp_path, m: Machine, c: calib.Calib) -> Engine:
     e.zero = np.degrees(c.zero_error)
     e.machine = "stub"
     e.c, e.ramp, e.run, e.enabling, e.recovering = np.zeros(6), None, None, None, None
-    e.last_stat, e.snap, e.note, e.task = 0.0, {}, "", "idle"
+    e.last_stat, e.snap, e.note, e.task, e.rebased = 0.0, {}, "", "idle", 0
     e.runner = SimpleNamespace(period=LoopStats(200.0))
     e.th_now = lambda: e.theta(np.degrees(m.status().q))
     e.log = lambda *a: None

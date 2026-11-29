@@ -240,7 +240,6 @@ frame 新增 `host.readiness_rev`（頁面漏了廣播就發 `readiness.get`）�
 | code | 意義 |
 |---|---|
 | `rig` | 腿分開的 rig；`rig_mismatch`（曲柄長度 `rig.json` ≠ `cad/hardware.json`，或有戳記時 ≠ 校準戳記）；`rig_unstamped` |
-| `signoff` | 校準未簽核（`host/calib.py:132-137` 的規則） |
 | `power`、`pose`、`lease`、`busy` | 機器不是 on；姿態未知（`host.lost`）；頁面沒租約；Run／Go 正在跑 |
 | `step:<id>` | `ident/calfile.py:32` 的 `STEPS` 之一未完成 |
 | `camera` | 沒設定、停滯 > 0.25 s、死了、太慢（ready−t p95 > 30 ms） |

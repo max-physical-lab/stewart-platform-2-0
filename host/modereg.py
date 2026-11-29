@@ -13,7 +13,7 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class ModeSpec:
     label: str  # the page's word for it
-    group: str = "Manual"  # the bar's group: Auto (a control model runs) or Manual
+    group: str = "Hold"  # Pose control's group (web/control/modeswitch.js): Hold, Streaming, Position (move, script), Auto (a control model runs; user 11-30)
     summary: str = ""  # the page's title for it
     homing: bool = False  # about home: the way there certified like a move, then the mode (host/automodes.py build)
     needs: tuple[str, ...] = ()  # host/modegate.py CODES it needs on the real machine (no `ext`: 00-R27)
@@ -21,9 +21,9 @@ class ModeSpec:
 
 
 MODES = {"idle": ModeSpec("Idle", summary="the host holds where it is"),
-         "stream": ModeSpec("Stream", summary="sliders streamed live"),
-         "move": ModeSpec("Move", summary="set a target, then Go"),
-         "script": ModeSpec("Script", summary="a scripted trajectory"),
+         "stream": ModeSpec("Stream", "Streaming", "sliders streamed live"),
+         "move": ModeSpec("Move", "Position", "set a target, then Go"),
+         "script": ModeSpec("Script", "Position", "a scripted trajectory"),
          "balance": ModeSpec("Balance", "Auto", "the host keeps a ball on the plate", True, ("camera", "ball", "tilt_cap"), "S1")}
 
 

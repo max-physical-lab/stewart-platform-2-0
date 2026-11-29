@@ -81,7 +81,7 @@ def test_can_and_h5_gates_read_the_recordings(tmp_path):
         assert analyse_h5(c).ok == want
 
 
-def test_the_leg_table_comes_back_from_a_wired_machine_and_waits_for_the_users_sign_off(tmp_path, rig_json):
+def test_the_leg_table_comes_back_from_a_wired_machine_and_the_camera_checks_decide(tmp_path, rig_json):
     from balance.camera import Camera
     from ident.marker import pixels
     from ident.step_homing import STEP_DEG, analyse_legmap
@@ -90,14 +90,15 @@ def test_the_leg_table_comes_back_from_a_wired_machine_and_waits_for_the_users_s
     rng = np.random.default_rng(3)
     perm, sign = rng.permutation(6), rng.choice([-1, 1], 6)
     q0 = ik.solve(C.HOME, np.zeros(6))
-    px = np.zeros((6, 4, 5, 2))
+    k = len(pixels(C.HOME, cam))  # the board's corners (X32: the ChArUco board is the only marker target)
+    px = np.zeros((6, 4, k, 2))
     for a in range(6):  # address a turns leg perm[a] by sign[a] * (what the host sent)
         poses = [C.HOME]
         for s in (1, -1):
             q = q0.copy()
             q[perm[a]] += sign[a] * s * np.radians(STEP_DEG)
             poses += [ik.forward(q, C.HOME), C.HOME][: 2 if s == 1 else 1]
-        px[a] = [pixels(p, cam) + rng.normal(0, 0.03, (5, 2)) for p in poses]
+        px[a] = [pixels(p, cam) + rng.normal(0, 0.03, (k, 2)) for p in poses]
     np.savez_compressed(c.path("legmap.npz"), px=px, step_deg=STEP_DEG)
     o = analyse_legmap(c)
     assert o.ok and o.sections["leg_map"]["leg_of_address"] == perm.tolist() and o.sections["leg_map"]["sign_of_address"] == sign.tolist()
@@ -156,7 +157,7 @@ def test_applied_gives_the_host_and_the_sim_only_what_was_fitted(tmp_path, rig_j
     assert w.zero.sum() == 0 and w.cam is not None  # (the refit sim has no zero error: the host trims it away)
     ph = ap.placeholders()
     assert "drive kp, kv, td, J0, ceilings" not in ph and "camera latency" not in ph
-    assert "ball golf, pingpong: e(v_n), lambda" in ph and "rim cameras: mounts (jig fit)" in ph  # not fitted / never built: flagged
+    assert "rim cameras: mounts (jig fit)" in ph  # never built: flagged (the ball fits left with the ball modes, prune B)
     (tmp_path / "x").mkdir()
     empty = make_applied(tmp_path / "x", upto=None)
     assert empty.zero is None and empty.camera(cam0) is cam0 and empty.servo is None and "encoder zero error" in empty.placeholders()
@@ -215,11 +216,12 @@ def test_camera_is_resected_from_the_poses_and_the_noise_read_off_a_still_plate(
     d = np.r_[rng.normal(0, 1.7, 3), rng.normal(0, 0.6, 3), 0.002, 4.0, -3.0]
     truth = X.moved(cam0, d)
     poses = np.array(C.CAM_POSES)
-    px = np.array([pixels(p + np.r_[rng.normal(0, 0.05, 3), rng.normal(0, 0.005, 3)], truth) + rng.normal(0, 0.03, (5, 2)) for p in poses])
+    k = len(pixels(C.HOME, truth))  # the board's corners (X32)
+    px = np.array([pixels(p + np.r_[rng.normal(0, 0.05, 3), rng.normal(0, 0.005, 3)], truth) + rng.normal(0, 0.03, (k, 2)) for p in poses])
     np.savez_compressed(c.path("camera_holds.npz"), poses=poses, px=px, frames=np.full(len(poses), 78))
     ft = np.arange(0.1, 3.0, 1 / 120)
     still = Run(np.arange(0, 3.0, 1e-3), np.zeros((3000, 6)), np.zeros((3000, 6)), np.ones((3000, 6)), np.zeros(3000), np.ones((3000, 6)), ft,
-                [pixels(C.HOME, truth) + rng.normal(0, 0.45, (5, 2)) for _ in ft], Health.absent(), frame_truth_t=np.zeros(len(ft)), meta={})
+                [pixels(C.HOME, truth) + rng.normal(0, 0.45, (k, 2)) for _ in ft], Health.absent(), frame_truth_t=np.zeros(len(ft)), meta={})
     still.save(c.path("camera_still.npz"))
     o = analyse_camera(c)
     assert o.ok, [x for x in o.checks if not x.ok]

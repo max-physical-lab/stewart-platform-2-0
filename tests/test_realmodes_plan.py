@@ -73,7 +73,7 @@ def test_a_mode_with_no_stage_runs_without_a_ladder(tmp_path):
 
 def test_base_is_balance_s_only_and_only_home_is_offered():
     with pytest.raises(ValueError, match="base is balance's"):
-        realmodes.parse({"mode": "rally", "secs": 5.0, "base": "plan"})
+        realmodes.parse({"mode": "script", "secs": 5.0, "base": "plan"})
     with pytest.raises(ValueError, match="only 'home'"):
         realmodes.parse({"mode": "balance", "secs": 5.0, "base": "plan"})
 
@@ -81,7 +81,7 @@ def test_base_is_balance_s_only_and_only_home_is_offered():
 def test_the_ladder_status_the_hub_answers(tmp_path):
     passed_s1(tmp_path / "l.json", 0.25)
     doc = status(Ladder(tmp_path / "l.json", "real"), SIG)
-    assert doc["sig"] == SIG and doc["machine"] == "real" and set(doc["stages"]) == {"S1", "S2", "S3", "S4", "S5"}
+    assert doc["sig"] == SIG and doc["machine"] == "real" and set(doc["stages"]) == {"S1", "S2"}  # (prune B: Balance only)
     assert doc["stages"]["S1"]["passed"] and not doc["stages"]["S2"]["passed"] and doc["stages"]["S2"]["allowed"] == pytest.approx(0.25)
 
 

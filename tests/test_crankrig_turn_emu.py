@@ -2,7 +2,7 @@
 
 Normal motion: a leg ramped across a crank turn boundary reads back the theta it was commanded, within 0.05 deg (the G474 reports the
 absolute angle, so nothing is folded). A whole-turn error the calibration did not set (`fault 0 turn 1`: the drive's count moves one
-turn, the shaft does not): the continuity hold must fire, and the engine must not follow the jump (it stops, braked, and holds)."""
+turn, the shaft does not): the engine must not follow the jump (it stops, braked), and the next Enable is held (lastpose.check)."""
 
 import os
 
@@ -69,5 +69,9 @@ def test_a_whole_turn_error_is_held_and_the_engine_does_not_follow(booted):
     eng = _enabled(s)
     assert run_until(eng, s, lambda: eng.c is not None)
     s.emulator.command("fault 0 turn 1")  # the drive's count is one whole turn off; the shaft does not move
-    assert run_until(eng, s, lambda: s.machine.hold_enable is not None, 30.0)  # the continuity hold fired (lastpose.py)
-    assert eng.c is None and eng.task.startswith(("stopped", "state"))  # braked: no commanded angle is followed after the jump
+    assert run_until(eng, s, lambda: eng.c is None, 30.0)  # the read is a turn from the command: the engine stops, it never follows the jump
+    assert eng.task.startswith(("stopped", "state"))  # braked
+    assert s.release_retry()  # the operator's way out of the stop (fault): Release (powerrules: release from fault), then Enable
+    with pytest.raises(ValueError, match="continuity leg 0"):  # the next Enable is held (lastpose.check, before every Enable): a whole turn
+        s.drive_power("enable")
+    assert s.machine.hold_enable is not None

@@ -13,7 +13,7 @@ from tests import wirescenario
 
 # frame: the new path -> the old one (the data are moved, not copied)
 FRAME_MOVED = {"t": "sim.t", "q": "sim.joints", "base.pose": "sim.world", "k": "sim.k", "rt": "sim.rt", "paused": "sim.paused"}
-FRAME_ADDED = ["mode", "driver", "lease", "power_can", "machine"]  # mode: hwc/1 requires it at the top level (host.mode stays); P1.3, P1.5, P1.13 (agentArm: gone 11-30)
+FRAME_ADDED = ["mode", "driver", "lease", "power_can", "machine", "shadow"]  # mode: hwc/1 requires it at the top level (host.mode stays); P1.3, P1.5, P1.13, P2.4c (agentArm: gone 11-30)
 FRAME_VOLATILE = ["w"]
 # hello: kept as they were except `rate`, a number then, {frame_hz, ctrl_hz} now (hwc/1); the rest are additions
 HELLO_MOVED = {"rate.ctrl_hz": "rate"}
@@ -69,7 +69,7 @@ def test_the_wire_moved_keys_and_nothing_else(rig_json, golden):
 
 
 P50_BEFORE = 1900  # bytes: the median compact-JSON frame (without `w`) of this scenario on origin/main 8d0e761d (docs: 1.49-2.66 kB)
-P50_ADDED_MAX = 175  # bytes the P1 keys (driver, lease, power_can: 160, 04 P1.5, D2; machine: null, 15, P1.13) may add to the median frame
+P50_ADDED_MAX = 185  # bytes the P1 keys (driver, lease, power_can) may add to the median frame (04 P1.5, D2; 181 measured 11-30: power_can 108 B)
 LATER = ("driver", "lease", "power_can")
 
 
@@ -91,5 +91,5 @@ def test_every_frame_row_is_used_and_the_robot_is_the_rigs(rig_json):
     """The table is the whole difference: no moved key is left in `sim`, and hello's joints are the rig's 36."""
     hello, frames = wirescenario.run(rig_json)
     assert not {"t", "joints", "world", "k", "rt", "paused"} & set(frames[0]["sim"])
-    assert set(frames[0]) == {"type", "t", "w", "q", "base", "mode", "paused", "k", "rt", "driver", "lease", "power_can", "host", "sim"}
+    assert set(frames[0]) == {"type", "t", "w", "q", "base", "mode", "paused", "k", "rt", "driver", "lease", "power_can", "machine", "shadow", "host", "sim"}
     assert hello["joints"] == [j["name"] for j in robotjson.robot_of(rig_json)["joints"]] and len(hello["joints"]) == 36
