@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import numpy as np
 
+import pytest
+
 from host.setpoint import StreamFilter
 from host.streambudget import Local, catch_up
 
@@ -24,10 +26,10 @@ class Budget:
     """StreamBudget's interface on a synthetic pose: no ceiling but the room (W, C: never binding)."""
     W, C = 1e9, 0.0
 
-    def __init__(self):
+    def __init__(self, room: float = ROOM):
         V, y = catch_up(SERVO, np.eye(6))
         eye = np.eye(6)
-        self.local = Local(J=eye, A=eye, V=V, y=y, VA=V.T @ eye, room=np.full(6, ROOM))
+        self.local = Local(J=eye, A=eye, V=V, y=y, VA=V.T @ eye, room=np.full(6, room))
 
     def at(self, pose):
         return self.local
@@ -100,3 +102,42 @@ def test_the_velocity_slows_to_zero_and_does_not_turn_back_before_it_stops():
     v0 = vs[:, 0]
     stop = int(np.argmax(v0 <= 0.0)) if (v0 <= 0.0).any() else len(v0)
     assert stop > 0 and (v0[:stop] >= -1e-12).all()
+
+
+def _settle_case(room: float, L: float, flip_v: float = 5.0, n_after: int = 8000):
+    """Accelerate on leg 0 to flip_v mm/s, then flip sideways (leg 1 to +L, leg 0 to 5 mm behind). Returns (v at the flip, the stop in s after
+    the flip (braking cleared), the stream's overshoot past the target on leg 1, the settle time in s (within 0.5 mm of the target, for good))."""
+    f = StreamFilter(Budget(room), start=np.zeros(6))
+    t = 0.0
+    tgt = np.zeros(6)
+    tgt[0] = 100.0
+    f.set(tgt)
+    while f.v[0] < flip_v:
+        t += DT
+        f.at(t)
+    v_flip = float(f.v[0])
+    tgt = f.x.copy() + np.array([-5.0, L, 0, 0, 0, 0])
+    f.set(tgt)
+    xs, stop = [], None
+    for k in range(1, n_after + 1):
+        t += DT
+        xs.append(f.at(t).copy())
+        if stop is None and not f.braking:
+            stop = k * DT
+    xs = np.array(xs)
+    err = np.abs(xs - tgt).max(axis=1)
+    settle = next(k * DT for k in range(len(err)) if (err[k:] < 0.5).all())
+    return v_flip, stop, max(0.0, float((xs[:, 1] - tgt[1]).max())), settle, float(err[-1])
+
+
+@pytest.mark.parametrize("room, L, settle_max_s, overshoot_max", [(2000.0, 30.0, 0.4, 0.5), (200.0, 30.0, 2.5, 20.0)])
+def test_the_brake_stops_in_v_over_the_room_then_the_stream_settles_on_the_new_target(room, L, settle_max_s, overshoot_max):
+    """Pinned from the measured filter (the regression bounds, with margin): the stop comes within a factor 1.3 of v/room (the room is the
+    servo's peak, its catch-up overshoot: 1.15–1.17 measured), and the spring from rest then settles on the new target within settle_max_s
+    with an overshoot past it of at most overshoot_max mm. The overshoot at 200 is the spring from rest at a saturated room, not the brake's."""
+    v_flip, stop, overshoot, settle, final_err = _settle_case(room, L)
+    assert 0.5 * v_flip / room <= stop <= 1.3 * v_flip / room + 2 * DT
+    assert overshoot <= overshoot_max
+    assert settle <= settle_max_s
+    assert final_err < 0.5
+
