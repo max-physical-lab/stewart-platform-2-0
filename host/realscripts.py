@@ -29,7 +29,7 @@ from . import certify
 from .ladder import FIRST_SCALE, RUNG, max_scale  # the ladder (host/ladder.py); max_scale re-exported for tests/test_real_scripts.py
 from .policy import CERTIFY_S
 from .posehold import pose_hold
-from .scripts import EXCITE_DEFAULTS, MIN_TAPER, REAL, REGISTRY as _REGISTRY, Script, ScriptRun, excite, smoothstep  # noqa: F401 (the one table)
+from .scripts import EXCITE_DEFAULTS, MIN_TAPER, REAL, REGISTRY as _REGISTRY, Progress, Script, ScriptRun, excite, smoothstep  # noqa: F401 (the one table)
 
 DEFAULTS = EXCITE_DEFAULTS  # the one table (host/scripts.py REGISTRY)
 LIMIT = CERTIFY_S  # s a certification call may take (the worker builds its collider first: ~10 s cold); a start makes two
@@ -73,6 +73,7 @@ class Run(ScriptRun):
 
     def __init__(self, name: str, script: Script, home_plan, t0: float, scale: float = 0.0):
         self.name, self.script, self.home, self.t0, self.scale = name, script, home_plan, t0, scale
+        self.progress = Progress(script.duration)
 
     def over(self, t: float) -> bool:
         return self.elapsed(t) >= self.script.duration

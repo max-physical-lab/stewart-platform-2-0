@@ -15,6 +15,7 @@ from hwc.serve.inbox import refusal
 from . import agentarm, calverbs, leasing, modegate, realmachine, realmodes, realmove, realrecord, realscripts, verbs, wire
 from host import rigverbs
 from .policy import KINDS, REAL_POLICY
+from .scripts import ScriptRun
 
 
 def admit(live, msg, page) -> bool | str:
@@ -136,6 +137,12 @@ def run(live, page, msg: dict) -> None:
                 live.crank.note = rigverbs.script_action(live.crank, msg.get("action"))
             else:
                 live.crank.note = rigverbs.script(live.crank, msg)
+    elif kind == "script" and msg.get("action") in ("pause", "resume"):  # the platform's run: its one clock (host/scripts.py Progress)
+        with live.session.runner.lock:
+            script_run = live.session.host.mode
+            if not isinstance(script_run, ScriptRun):
+                raise ValueError("script pause: no script is running")
+            script_run.progress.want = msg["action"] == "resume"
     elif kind == "script" and msg.get("record") is not None:
         record(live, page, msg)
     elif kind == "script":

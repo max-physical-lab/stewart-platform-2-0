@@ -17,7 +17,8 @@ import numpy as np
 from host import tape
 from host.tapeout import LEGS_CHANNELS
 
-from host.rigdata import EASE
+from host.rigdata import EASE  # noqa: F401 (the header's ease_s; tests read it here)
+from host.scripts import Progress
 
 from host.admit import ACTIVE, LIVE, Start
 
@@ -30,13 +31,29 @@ class Run:
     def __init__(self, start: Start, dur: float, n: int = 0):
         self.start, self.dur, self.n = start, dur, n  # n: the run's number in its daemon's life (a client tells a new run's report from the last one's)
         self.phase, self.why = "arming", ""
-        self.want, self.prog, self.rate, self.last = True, 0.0, 0.0, 0.0
+        self.progress = Progress(dur)  # the one script clock (host/scripts.py): progress along the path, its rate (eases on a pause), `want`
         self.th0 = np.zeros(6)
         self.file: str | None = None
         self.stat: dict | None = None
         self.buf: list[tuple[float, list, list]] = []  # (link t, theta_cmd, theta_read) of every commanded tick
         self._w: tape.RunWriter | None = None  # open while the run records
         self._closed_w: tape.RunWriter | None = None  # the last file's writer, kept until its thread is joined (settle)
+
+    @property
+    def prog(self) -> float:
+        return self.progress.prog
+
+    @property
+    def rate(self) -> float:
+        return self.progress.rate
+
+    @property
+    def want(self) -> bool:
+        return self.progress.want
+
+    @want.setter
+    def want(self, v: bool) -> None:
+        self.progress.want = v
 
     @property
     def live(self) -> bool:
@@ -57,7 +74,9 @@ class Run:
         st = self.start
         # at full rate from the first tick: every shape is at rest at its ends by construction (the cosines, the traj's start), so the
         # ease is for a pause or a resume only; easing in from 0 time-warped a short run (a 0.3 s roundtrip ran 0.69 s, peak 0.76 of asked)
-        self.th0, self.prog, self.rate, self.last, self.phase, self.want = th0, 0.0, 1.0, now, "running", True
+        self.th0, self.phase = th0, "running"
+        self.progress = Progress(self.dur)
+        self.progress.last = now
         self._w = tape.RunWriter.create(directory, time.strftime("%Y%m%d-%H%M%S"))
         self.file = self._w.path
         extra = {} if st.traj is None or st.dt is None else {"cmd_sha1": st.cmd_sha1 or tape.command_hash(st.traj, st.dt)}
@@ -70,11 +89,7 @@ class Run:
     def step(self, now: float) -> tuple[np.ndarray, str]:
         """One tick while on: progress advances at `rate` (0 paused .. 1); returns (theta command, the engine's task text)."""
         st = self.start
-        dt = max(0.0, now - self.last)
-        self.last = now
-        goal = 1.0 if self.want else 0.0
-        self.rate += max(-dt / EASE, min(dt / EASE, goal - self.rate))
-        self.prog = min(self.dur, self.prog + self.rate * dt)
+        self.progress.advance(now)
         if st.traj is not None:
             assert st.dt is not None
             x = min(self.prog / st.dt, len(st.traj) - 1 - 1e-9)

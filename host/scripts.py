@@ -24,6 +24,8 @@ from typing import Callable
 
 import numpy as np
 
+from host.rigdata import EASE
+
 
 def smoothstep(u: float) -> float:
     return 0.0 if u <= 0 else 1.0 if u >= 1 else u * u * (3 - 2 * u)
@@ -59,21 +61,42 @@ _FIXED = {
 }
 
 
+class Progress:
+    """The one script clock (P1.14b2): the progress along a script (s, 0..duration), advanced by the tick's time at a rate that eases toward 1
+    while it runs and toward 0 while it is paused (`ease` s each way: the command is never a step). Every script's run uses it, on both rigs
+    and in the sim: a pause or a resume is `want = False` / `True`."""
+
+    def __init__(self, duration: float, ease: float = EASE):
+        self.duration, self.ease = duration, ease
+        self.prog, self.rate, self.want, self.last = 0.0, 1.0, True, None
+
+    def advance(self, now: float) -> float:
+        dt = 0.0 if self.last is None else max(0.0, now - self.last)
+        self.last = now
+        goal = 1.0 if self.want else 0.0
+        self.rate += max(-dt / self.ease, min(dt / self.ease, goal - self.rate))
+        self.prog = min(self.duration, self.prog + self.rate * dt)
+        return self.prog
+
+
 class ScriptRun:
     """Host mode: `home_plan` (a planned move home, host/plan.py), then the
     script, from host time t0 on (the tick it takes over), as offsets from
-    the plan's end: wherever the host puts home, the script runs about it."""
+    the plan's end: wherever the host puts home, the script runs about it.
+    Its script time is the Progress clock's (a pause holds it; `progress.want`)."""
 
     def __init__(self, name: str, home_plan, t0: float):
         self.name, self.script, self.home, self.t0 = name, SCRIPTS[name], home_plan, t0
+        self.progress = Progress(self.script.duration)
 
     def elapsed(self, t: float) -> float:
-        """s into the script itself (negative while going home)."""
-        return t - self.t0 - self.home.T
+        """s into the script itself (0 while going home)."""
+        return self.progress.prog
 
     def pose(self, t: float, host) -> np.ndarray:
-        s = self.elapsed(t)
-        return self.home(t - self.t0) if s < 0 else self.home.end + self.script.trajectory(min(s, self.script.duration))
+        if t - self.t0 < self.home.T:  # going home: the planned move's own time
+            return self.home(t - self.t0)
+        return self.home.end + self.script.trajectory(self.progress.advance(t))
 
 
 # ---- the one registry (P1.14b2 verb series step 3): every script by name, with the kinds it runs on and the numbers it takes. The sim's
