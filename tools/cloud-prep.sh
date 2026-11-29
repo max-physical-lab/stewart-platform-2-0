@@ -47,10 +47,13 @@ if [ "$(cat "$stamp" 2>/dev/null || :)" = "$boot" ]; then
 elif systemctl list-units 'sp2-job-*' --state=active,activating --no-legend --plain 2>/dev/null | grep -q .; then
   echo "prep: a job is running; the apt upgrade waits for the next idle cloud-up"
 else
-  t0=$(date +%s)
-  $SUDO env DEBIAN_FRONTEND=noninteractive apt-get update -qq
-  $SUDO env DEBIAN_FRONTEND=noninteractive apt-get -y -qq -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade >/dev/null
-  echo "$boot" | $SUDO tee "$stamp" >/dev/null
-  echo "prep: apt upgraded in $(($(date +%s) - t0)) s"
+  # best effort: a mirror outage or a dpkg lock held by a boot-time apt run must not fail the box (rules 1 and 2 are fatal)
+  t0=$(date +%s); apt="$SUDO env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600"
+  if $apt -qq update && $apt -y -qq -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade >/dev/null; then
+    echo "$boot" | $SUDO tee "$stamp" >/dev/null
+    echo "prep: apt upgraded in $(($(date +%s) - t0)) s"
+  else
+    echo "prep: WARN apt upgrade failed (mirror or dpkg lock; see the apt output above), retried at the next cloud-up" >&2
+  fi
 fi
 echo "prep: done"
