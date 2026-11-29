@@ -128,12 +128,25 @@ def test_the_peak_speed_is_the_largest_crank_rate_in_degrees_per_second():
     assert accept.peak_dps(frame([0] * 6)) is None
 
 
-def test_the_verdict_is_against_both_the_error_and_the_like_for_like_delay():
+def test_the_verdict_is_against_the_error_and_the_lag_tolerance():
     base = accept.load()["baseline"]["roundtrip"]
-    assert accept.verdict(2.0, base["delay_ms"] - 1, base) == "pass"
-    assert accept.verdict(2.8, base["delay_ms"] - 1, base) == "fail"
-    assert accept.verdict(2.0, base["delay_ms"] + 1, base) == "fail"
-    assert accept.verdict(0.0, None, base) == "fail: no identifiable lag"
+    tol = accept.tolerance_ms(base["delay_ms"], 1.25)  # the real machine's 800 Hz STATUS
+    assert accept.verdict(2.0, tol - 0.1, base, tol) == "pass"
+    assert accept.verdict(2.8, tol - 0.1, base, tol) == "fail"  # the max error gate: baseline 2.707
+    assert accept.verdict(2.0, tol + 0.1, base, tol) == "fail"
+    assert accept.verdict(0.0, None, base, tol) == "fail: no identifiable lag"
+
+
+def test_the_tolerance_is_the_baseline_plus_two_sample_periods():
+    assert accept.tolerance_ms(13.0, 1.25) == pytest.approx(15.5)  # real: 800 Hz STATUS, two periods (2.5 ms)
+    assert accept.tolerance_ms(13.0, 10.0) == pytest.approx(33.0)
+
+
+def test_the_period_is_the_status_rate_on_the_real_machine_and_measured_elsewhere():
+    t = np.arange(0.0, 1.0, 0.01)
+    assert accept.period_ms("real:/dev/cu.usbmodem101", t) == (pytest.approx(1.25), "STATUS 800 Hz")
+    per, src = accept.period_ms("emu", t)
+    assert per == pytest.approx(10.0) and src == "measured frame interval"
 
 
 def test_a_hub_takes_vmax_only_when_its_move_verb_says_so():

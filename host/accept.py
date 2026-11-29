@@ -31,6 +31,8 @@ ROUNDTRIP = (  # the 85%-of-reach edge targets from home: 12 poses, each out and
 )
 STEP_DEG = 0.5  # the reported first-step time: the crank has moved this far from where it stood
 MIN_TRAVEL_DEG = 5.0  # a leg enters the lag only if it travels at least this far in the motion (a still leg's delay is noise: X47)
+STATUS_HZ = 800  # the real machine's STATUS rate (host/wire.py: fixed in every state): its quantization is one step per side
+LAG_SAMPLES = 2  # the lag tolerance: the baseline plus two host sample periods, one quantization step per side (16 §5)
 MOVE_TIMEOUT = 60.0  # s a move may take to finish (the longest roundtrip at 60 deg/s is ~3 s)
 
 
@@ -84,11 +86,24 @@ def peak_dps(f: dict) -> float | None:
     return None if qd is None else float(np.max(np.abs(np.asarray(qd, float))) * 180 / math.pi)
 
 
-def verdict(max_err: float, lag: float | None, base: dict) -> str:
-    """pass: max error and lag at or under the legsd baseline (lag None: no leg has an identifiable lag: fail)."""
+def period_ms(machine: str, t) -> tuple[float, str]:
+    """The host sample period (ms) that sets the lag's quantization, and its source: the real machine's STATUS rate, else (the sim's and
+    the emulator's frames) the median interval of the run's own samples."""
+    if machine.startswith("real"):
+        return 1000 / STATUS_HZ, f"STATUS {STATUS_HZ} Hz"
+    return float(np.median(np.diff(np.asarray(t, float)))) * 1000, "measured frame interval"
+
+
+def tolerance_ms(base_lag_ms: float, period: float) -> float:
+    """The lag a motion may show: the legsd baseline plus LAG_SAMPLES host sample periods."""
+    return base_lag_ms + LAG_SAMPLES * period
+
+
+def verdict(max_err: float, lag: float | None, base: dict, tol: float) -> str:
+    """pass: max error at or under the legsd baseline and lag at or under `tol` (lag None: no leg has an identifiable lag: fail)."""
     if lag is None:
         return "fail: no identifiable lag"
-    return "pass" if max_err <= base["max_err_deg"] and lag <= base["delay_ms"] else "fail"
+    return "pass" if max_err <= base["max_err_deg"] and lag <= tol else "fail"
 
 
 def supports_vmax(hello: dict) -> bool:
@@ -152,6 +167,7 @@ def run_all(url: str, ids: list[str] | None, ratio: float | None, data: dict) ->
     try:
         c.claim()
         hello = c.hello()
+        machine = str(hello.get("machine") or "sim")  # "real:<dev>" or "emu"; the simulated hub's hello names none
         for m in data["motions"]:
             if ids and m["id"] not in ids:
                 continue
@@ -165,7 +181,10 @@ def run_all(url: str, ids: list[str] | None, ratio: float | None, data: dict) ->
                 lag, legs = lag_ms(s["t"], s["cmd"], s["read"]) if len(s["t"]) >= 20 else (None, [])
                 r["lag_ms"] = None if lag is None else round(lag, 2)
                 r["lag_legs"] = legs
-                r["verdict"] = verdict(r["max_err_deg"], lag, base)
+                period, src = period_ms(machine, s["t"]) if len(s["t"]) >= 2 else (1000 / STATUS_HZ, f"STATUS {STATUS_HZ} Hz")
+                tol = tolerance_ms(base["delay_ms"], period)
+                r.update(period_ms=round(period, 3), period_src=src, tol_ms=round(tol, 2))
+                r["verdict"] = verdict(r["max_err_deg"], lag, base, tol)
                 r["baseline"] = {"max_err_deg": base["max_err_deg"], "lag_ms": base["delay_ms"]}
             out.append(r)
     finally:
