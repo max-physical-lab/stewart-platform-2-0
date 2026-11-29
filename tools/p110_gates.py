@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import math
+import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
+
+from host.crankrig.crankmap import q_th
 
 FELIX = "chenliangyu@100.118.39.104"  # felix on the tailnet (CLAUDE.md, xmachine.sh)
 OLD_DAEMON_PID = 18708  # the z-wt legs daemon (10 V9): pre-P0 calib.save, owns the serial port
@@ -21,6 +24,9 @@ EPS_RAD = math.radians(0.05)  # H-P0-2: reading difference bound
 JUMP_S = 6.0  # H2: Enable must reach `on` within this
 STAGES = ("H0", "H1", "H1a", "H1b", "H2", "H3", "H4", "H5", "H-P0-2")
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO))  # host.* (the crank map's θ↔q, one definition)
+SERVICE = "real"  # the service whose deploy the switchover is (deploy/endpoints.json services.real)
+FELIX_DEPLOY = f"$HOME/deploy/{SERVICE}"  # deploy/deploy-felix.sh: a symlink to sp2-<sha12>, the checkout the hub runs from
 
 
 @dataclass
@@ -80,6 +86,9 @@ def link_bad(f: dict) -> Check:
 
 
 def track(f: dict) -> Check:
+    """Units, cited (not assumed): frame `q` is the encoders' crank angle, rad (wire.py STATUS `q 6 x f32 (crank rad)`, wire.py:45, read at
+    host/hostframe.py:79); frame `qTarget` is the host's crank target, rad (host/host.py:111 `self.q = self.ik.solve(...)`, the same
+    crank rad the TARGET frame carries, wire.py:20, written at host/hostframe.py:78)."""
     qt, q = f["host"].get("qTarget"), f["host"].get("q")
     if not (six_finite(qt) and six_finite(q)):
         return Check("tracking error < 4°", False, "no finite qTarget/q in the frame", f"< {TRACK_DEG:g}°")
@@ -104,6 +113,15 @@ def h1_pre(env: Env) -> list[Check]:
     return [felix_check(env, "V9 assets lane ended", "pgrep -fl '[s]tages.py run assets' ; true", empty, "none")]
 
 
+def _link_matches(out: str) -> tuple[bool, str]:
+    """`readlink` then `rev-parse` of the deploy link: the link must name the sha the checkout is at (the symlink that runs, printed)."""
+    parts = out.split()
+    if len(parts) != 2:
+        return False, f"unparsed: {out.strip()[:80]!r}"
+    link, head = parts
+    return link == f"sp2-{head}", f"{FELIX_DEPLOY} -> {link} (HEAD {head})"
+
+
 def h1_checks(env: Env, _st: dict) -> list[Check]:
     h = env.hello()
     cal = ((h.get("machineInfo") or {}).get("calibration") or {})
@@ -114,6 +132,9 @@ def h1_checks(env: Env, _st: dict) -> list[Check]:
             power_off(env.frame()),
             Check("calibration legacy (pre-P0 file)", cal.get("legacy") is True if env.on_felix else None,
                   f"legacy={cal.get('legacy')}", "true" if env.on_felix else "not on emu"),
+            felix_check(env, "deploy link resolves to the checked-out sha",
+                        f'link=$(readlink "{FELIX_DEPLOY}"); head=$(git -C "{FELIX_DEPLOY}" rev-parse --short=12 HEAD); echo "$link $head"',
+                        lambda o, rc: _link_matches(o), f"{FELIX_DEPLOY} -> sp2-<HEAD sha12>"),
             felix_check(env, "serial.owner names the new hub", "cat ~/sp2-state/run/serial.owner 2>/dev/null ; true",
                         lambda o, rc: (OWNER in o, o.strip()[:80] or "none"), OWNER)]
 
@@ -153,7 +174,22 @@ def h3_checks(env: Env, _st: dict) -> list[Check]:
 
 def h4_checks(env: Env, _st: dict) -> list[Check]:
     env.sleep(10.0)
-    return [track(env.frame())]
+    return [track(env.frame()), units_probe(env)]
+
+
+def units_probe(env: Env) -> Check:
+    """POST-STAMP (X2, Lane E's x2-rerun): on the emulator, a θ+1° move of leg 0 must change its reading by 1° = 0.01745 rad (±0.002)."""
+    name = "units (post-stamp X2): θ+1° moves the reading by 0.01745 rad"
+    if env.on_felix:
+        return Check(name, None, "emu only", "0.01745 rad")
+    q0 = env.frame()["host"].get("q")
+    env.exec_hub(["legs", "move", "0", "1", "--peak", "3"])
+    env.sleep(10.0)
+    q1 = env.frame()["host"].get("q")
+    if not (six_finite(q0) and six_finite(q1)):
+        return Check(name, False, "no finite readings", "0.01745 rad")
+    d = abs(q1[0] - q0[0])
+    return Check(name, abs(d - math.radians(1.0)) < 0.002, f"|Δq0| = {d:.5f} rad", "0.01745 rad ±0.002")
 
 
 def h5_checks(env: Env, _st: dict) -> list[Check]:
@@ -213,9 +249,18 @@ def act_for(name: str, env: Env, st: dict) -> str:
         "H3": "Two-step Release, with the platform at pose 0.",
         "H4": f"Watch, in the room: `host.client --hub {env.hub} {' '.join(move_argv(env, hello))}`  (the reply must reach the target)" if hello else "",
         "H5": f"Say yes in the chat. The agent then repeats the same move through host.client: `{' '.join(move_argv(env, hello))}`." if hello else "",
-        "H-P0-2": ("The empty keep-proportion rezero (§3.2 H-P0-2): the playground's keep-proportions control, with no change to the reading. "
-                   "The CLI has no --keep-fraction flag yet: this step stays a human act until it does."),
+        "H-P0-2": keep_command(env, st),
     }[name]
+
+
+def keep_command(env: Env, st: dict) -> str:
+    """The empty keep-proportion rezero as a command (the same calrun.zero.apply the playground sends, keep_fraction true): every leg's
+    angle is written back as read (θ from the snapshot's q, through the crank map's q_th), so nothing moves and the rev goes up."""
+    snap = st.get("snap") or {}
+    q = snap.get("q") or [0.0] * 6
+    theta = ",".join(f"{q_th(i, math.degrees(x)):.6f}" for i, x in enumerate(q))
+    return (f'cd "$HOME/deploy/{SERVICE}" && uv run python -m host.client --hub {env.hub} cal zero --source manual --legs all '
+            f"--truth-deg {theta} --expect-rev {snap.get('rev')} --keep-fraction   (machine off; then --continue H-P0-2)")
 
 
 def wants_human(name: str) -> bool:

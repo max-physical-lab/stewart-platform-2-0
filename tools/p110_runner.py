@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 from typing import Callable
 
-from p110_gates import (Check, Env, STAGES, PRE, CHECKS, SNAP, act_for, rollback_for, wants_human, REPO, FELIX)
+from p110_gates import (CHECKS, FELIX, FELIX_DEPLOY, PRE, REPO, SNAP, STAGES, Check, Env, act_for, rollback_for, wants_human)
 
 # ---- the loop: one pass, gates in order; PASS is recorded in the state file so a re-run resumes ----------------------------------------------
 
@@ -86,7 +86,7 @@ def fail(name: str, env: Env, st: dict, state_path: Path, why: str, out) -> int:
 # ---- transports: felix over ssh (the client runs in the felix repo), or the emulator's hub locally ------------------------------------------
 
 
-def felix_exec(repo: str) -> Callable[[str], tuple[int, str]]:
+def felix_exec() -> Callable[[str], tuple[int, str]]:
     def run_remote(cmd: str) -> tuple[int, str]:
         r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", FELIX, cmd], capture_output=True, text=True, timeout=120)
         return r.returncode, r.stdout
@@ -94,11 +94,11 @@ def felix_exec(repo: str) -> Callable[[str], tuple[int, str]]:
     return run_remote
 
 
-def hub_exec(machine: str, hub: str, repo: str) -> Callable[[list[str]], dict]:
+def hub_exec(machine: str, hub: str) -> Callable[[list[str]], dict]:
     def call(args: list[str]) -> dict:
         client = ["uv", "run", "python", "-m", "host.client", "--hub", hub, *args]
         if machine == "felix":
-            cmd = f"cd {repo} && " + shlex.join(client)
+            cmd = f'cd "{FELIX_DEPLOY}" && ' + shlex.join(client)  # ~/deploy/real: the symlink to the checkout the hub runs from
             r = subprocess.run(["ssh", "-o", "BatchMode=yes", FELIX, cmd], capture_output=True, text=True, timeout=180)
         else:
             r = subprocess.run(client, cwd=str(REPO), capture_output=True, text=True, timeout=180)
@@ -116,7 +116,6 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--continue", dest="cont", metavar="STAGE", choices=STAGES, help="the human act of STAGE is done: run its checks")
     ap.add_argument("--state", type=Path, help="state file (default: /tmp/p110-<machine>.json)")
     ap.add_argument("--reset", action="store_true", help="forget the recorded PASSes")
-    ap.add_argument("--felix-repo", default="~/deploy/real", help="the repo on felix the client runs from (assumed; check before the switch)")
     a = ap.parse_args(argv)
     if a.machine == "emu" and not (a.hub or "").startswith("emu:"):
         ap.error("--machine emu needs --hub emu:<port>")
@@ -124,8 +123,8 @@ def main(argv: list[str] | None = None) -> int:
     state_path = a.state or Path(f"/tmp/p110-{a.machine}.json")
     if a.reset and state_path.exists():
         state_path.unlink()
-    env = Env(a.machine, hub, a.felix_repo, felix_exec(a.felix_repo), hub_exec(a.machine, hub, a.felix_repo))
-    print(f"p110: machine={a.machine} hub={hub} felix-repo={a.felix_repo} state={state_path}", flush=True)
+    env = Env(a.machine, hub, FELIX_DEPLOY, felix_exec(), hub_exec(a.machine, hub))
+    print(f"p110: machine={a.machine} hub={hub} deploy={FELIX_DEPLOY} state={state_path}", flush=True)
     return run(env, load_state(state_path), state_path, a.cont)
 
 

@@ -45,6 +45,8 @@ class Hub:
             return self.cal
         if args[:2] == ["cal", "diff"]:
             return self.diff_doc
+        if args[:2] == ["legs", "move"]:
+            return {"moved": args[2:4]}
         raise AssertionError(f"unexpected hub call {args}")
 
 
@@ -161,7 +163,8 @@ def test_h2_fails_when_enable_does_not_reach_on_in_six_seconds(tmp_path):
 
 def test_h4_tracking_is_within_four_degrees(tmp_path):
     ok = math.radians(3.9)
-    hub = Hub(frames=[frame(state="on", q=[0.0] * 6, qt=[ok, 0, 0, 0, 0, 0])])
+    one_deg = [math.radians(1.0), 0, 0, 0, 0, 0]
+    hub = Hub(frames=[frame(state="on", q=[0.0] * 6, qt=[ok, 0, 0, 0, 0, 0]), frame(q=[0.0] * 6), frame(q=one_deg)])  # track, then the probe
     sp = tmp_path / "s.json"
     sp.write_text(json.dumps({"H0": "SKIP", "H1": "PASS", "H1a": "PASS", "H1b": "PASS", "H2": "PASS", "H3": "PASS"}))
     rc, text = go(env(hub), sp, cont="H4")
@@ -169,7 +172,8 @@ def test_h4_tracking_is_within_four_degrees(tmp_path):
 
 
 def test_h4_fails_beyond_four_degrees(tmp_path):
-    hub = Hub(frames=[frame(state="on", q=[0.0] * 6, qt=[math.radians(4.5), 0, 0, 0, 0, 0])])
+    one_deg = [math.radians(1.0), 0, 0, 0, 0, 0]
+    hub = Hub(frames=[frame(state="on", q=[0.0] * 6, qt=[math.radians(4.5), 0, 0, 0, 0, 0]), frame(q=[0.0] * 6), frame(q=one_deg)])
     sp = tmp_path / "s.json"
     sp.write_text(json.dumps({"H0": "SKIP", "H1": "PASS", "H1a": "PASS", "H1b": "PASS", "H2": "PASS", "H3": "PASS"}))
     rc, text = go(env(hub), sp, cont="H4")
@@ -216,6 +220,8 @@ def test_h1_on_felix_checks_the_serial_port_owner_and_the_hub(tmp_path):
         cmds.append(cmd)
         if "serial.owner" in cmd:
             return 0, '{"label": "com.stewart2.real"}'
+        if "readlink" in cmd:
+            return 0, "sp2-0123456789ab 0123456789ab"
         return 0, ""
 
     hub = Hub(frames=[frame()], hello={"kind": "real", "rig": "crank-level", "machineInfo": {"calibration": {"legacy": True}}})
@@ -224,3 +230,54 @@ def test_h1_on_felix_checks_the_serial_port_owner_and_the_hub(tmp_path):
     rc, text = go(env(hub, machine="felix", exec_felix=felix), sp, cont="H1")
     assert "[PASS] serial port free" in text and "[PASS] hello kind" in text and "[PASS] calibration legacy" in text
     assert "[PASS] serial.owner names the new hub" in text and "H1: PASS" in text
+    assert "~/deploy/real -> sp2-0123456789ab (HEAD 0123456789ab)" in text or "$HOME/deploy/real -> sp2-0123456789ab (HEAD 0123456789ab)" in text
+
+
+def test_the_felix_deploy_link_must_name_the_checkout_it_resolves_to(tmp_path):
+    def felix(cmd):
+        if "readlink" in cmd:
+            return 0, "sp2-aaaaaaaaaaaa bbbbbbbbbbbb"  # the link and the HEAD disagree: the wrong checkout would run
+        return 0, ""
+
+    hub = Hub(frames=[frame()], hello={"kind": "real", "rig": "crank-level", "machineInfo": {"calibration": {"legacy": True}}})
+    sp = tmp_path / "s.json"
+    sp.write_text(json.dumps({"H0": "PASS"}))
+    rc, text = go(env(hub, machine="felix", exec_felix=felix), sp, cont="H1")
+    assert rc == 1 and "[FAIL] deploy link resolves" in text and "ROLLBACK H1" in text
+
+
+def test_the_felix_deploy_path_is_derived_from_the_service_not_a_default():
+    assert G.FELIX_DEPLOY == "$HOME/deploy/real" and G.SERVICE == "real"
+    endpoints = json.loads((G.REPO / "deploy" / "endpoints.json").read_text())
+    assert endpoints["services"][G.SERVICE]["label"] == "com.stewart2.real"  # the label the H1 owner check names
+
+
+def test_h_p0_2_act_is_a_command_with_the_snapshot_theta_and_the_rev(tmp_path):
+    st = {"snap": {"rev": 7, "turns": [0] * 6, "q": [0.0] * 6}}
+    cmd = G.keep_command(env(Hub()), st)
+    assert "cal zero --source manual --legs all" in cmd and "--expect-rev 7" in cmd and "--keep-fraction" in cmd
+    assert cmd.count(",") == 5  # six θ values, written back as read (θ = 16 − q on the even legs, 16 + q on the odd: 16 at q 0)
+    assert "--truth-deg 16.000000,16.000000" in cmd
+
+
+def test_the_cli_keep_fraction_and_the_playground_reach_the_same_write(monkeypatch):
+    """The same store write: the CLI's message and the playground's calrun.zero.apply (keep_fraction true) reach calverbs.zero_apply with
+    the same arguments (calcrank.write is the one path for both)."""
+    import threading
+    from types import SimpleNamespace
+
+    from host import calcrank, calverbs
+    from host.client import cli
+
+    calls = []
+    monkeypatch.setattr(calverbs, "zero_apply", lambda *a, **k: calls.append((a, k)) or "wrote")
+    cli_msg = cli.message(cli.parser().parse_args(["cal", "zero", "--source", "manual", "--legs", "all", "--truth-deg", "1,2,3,4,5,6",
+                                                   "--expect-rev", "7", "--keep-fraction"]))
+    page_msg = {"type": "calrun", "action": "zero.apply", "source": "manual", "legs": "all", "truth_deg": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+                "expect_rev": 7, "keep_fraction": True}
+    assert cli_msg == page_msg
+    live = SimpleNamespace(crank=SimpleNamespace(eng=object(), lock=threading.Lock()))
+    calcrank.write(live, "zero.apply", cli_msg)
+    calcrank.write(live, "zero.apply", page_msg)
+    assert len(calls) == 2 and calls[0] == calls[1]
+    assert calls[0][0][3] == 7 and calls[0][0][4] is True  # expect_rev and keep_fraction, as the store write takes them
