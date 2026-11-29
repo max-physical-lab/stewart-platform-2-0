@@ -40,7 +40,7 @@ def surface_points(verts: np.ndarray, faces: np.ndarray) -> np.ndarray:
 def overhang(grown: np.ndarray, pts: np.ndarray, faces: np.ndarray) -> float:
     """The grown proxy's overhang (mm): the farthest of its surface samples that lie OUTSIDE the part's solid, from the part's
     surface. Samples inside the solid count 0: a decomposed piece's interface faces lie in the solid and are not overhang."""
-    mesh = trimesh.Trimesh(pts, faces, process=False)
+    mesh = trimesh.Trimesh(pts, faces)  # merged: a tessellation repeats its vertices on every face
     if not mesh.is_watertight:
         raise ValueError("the part's mesh is not watertight: its inside test is not defined (check the STEP)")
     hull = ConvexHull(grown)
