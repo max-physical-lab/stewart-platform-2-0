@@ -4,7 +4,10 @@ one rig that does, and plan.py keeps the platform's budget and delivery terms.
 
 A rig is a PlanRig (place, crank_q, model, budget): plan_move times the straight line from start to end in its pose space so that every
 leg's crank rate stays within the budget's speed W and its acceleration within the room (the torque and power shares of the drive; on the
-crank rig, the CrankBudget ceilings). The move's duration is the shortest T that holds, scaled by the speed share: T = Tmin / speed.
+crank rig, the CrankBudget ceilings) and within the crank's own acceleration cap (`a_crank`: the transmission's X68 cap, host/accel_bound.py;
+a plan past it would only be refused by the certification or stopped by the runtime guard, so the planner times the move to it: binding
+`accel`). The cap holds the continuous peak of each leg's q̈ (the τ samples' largest, refined between its neighbours: _peak_qdd1), so the
+tick's second difference, a triangle-weighted mean of q̈ over two ticks, never reads past it (host/accel_check.py). The move's duration is the shortest T that holds, scaled by the speed share: T = Tmin / speed.
 """
 
 from __future__ import annotations
@@ -18,6 +21,7 @@ from .minjerk import min_jerk
 
 SAMPLES = 61  # along τ ∈ [0, 1]
 DU = 1e-3  # path-parameter step for dq/du, d²q/du²
+TAU_TOL = 1e-6  # the refined peak's τ, as a share of the move (0.2 µs on a 0.2 s move): numerical precision, not a margin
 
 
 @dataclass(frozen=True)
@@ -29,6 +33,7 @@ class Budget:
     p_max: float  # rad²/s³, its voltage-limited share (ceiling p_max/ω at motor speed ω); inf: no power ceiling
     ratio: float
     w_max: float  # crank rad/s, the speed ceiling
+    a_crank: float = float("inf")  # crank rad/s², the acceleration cap of the transmission (X68); inf: none beyond a_max
 
     def share(self, a: float, w: float) -> float:
         """Share of the drive ceiling used by acceleration need a (rad/s²) at crank speed w."""
@@ -107,6 +112,8 @@ def plan_move(rig: PlanRig, rate: float, start, end, speed: float = 1.0) -> Plan
     B = rig.budget(rate)
     rig.place(a)
     Tmin, binding = 0.0, None
+    peak = np.zeros(0)  # per leg: (largest sampled |q̈₁|, its sample j)
+    at = np.zeros(0, int)
     for j in range(SAMPLES):
         tau = j / (SAMPLES - 1)
         u, s1, s2 = min_jerk(tau)
@@ -121,7 +128,12 @@ def plan_move(rig: PlanRig, rate: float, start, end, speed: float = 1.0) -> Plan
             m = rig.model(a + u * d, qd1)
         except ReachBoundary as e:
             raise ValueError(f"the straight path leaves the workspace near u = {u:.3f}") from e
-        Mq = m["M"] @ (quu * s1 * s1 + qu * s2)
+        qdd1 = quu * s1 * s1 + qu * s2  # at T = 1: q̈ scales as 1/T²
+        if not len(peak):
+            peak, at = np.zeros(len(qdd1)), np.zeros(len(qdd1), int)
+        more = np.abs(qdd1) > peak
+        peak, at = np.where(more, np.abs(qdd1), peak), np.where(more, j, at)
+        Mq = m["M"] @ qdd1
         for i in range(len(qu)):
             T = abs(qd1[i]) / B.w_max
             if T > Tmin:
@@ -135,6 +147,41 @@ def plan_move(rig: PlanRig, rate: float, start, end, speed: float = 1.0) -> Plan
                     _root3(c, bb, B.per_torque * abs(m["g"][i]), B.ratio * abs(qd1[i]), B.p_max) if np.isfinite(B.p_max) else np.inf)
             if 1 / x > Tmin:
                 Tmin, binding = 1 / x, {"kind": "torque", "leg": i, "tau": tau}
+    if np.isfinite(B.a_crank):
+        for i in range(len(peak)):
+            tau, q = _peak_qdd1(rig, a, d, i, int(at[i]))
+            T = float(np.sqrt(q / B.a_crank))
+            if T > Tmin:
+                Tmin, binding = T, {"kind": "accel", "leg": i, "tau": tau}
     return Plan(a, b, Tmin / speed, Tmin, binding)
+
+
+def _qdd1(rig: PlanRig, a, d, i: int, tau: float) -> float:
+    """|q̈₁| of leg i at τ (T = 1): q_uu·s1² + q_u·s2 (as plan_move's samples)."""
+    u, s1, s2 = min_jerk(tau)
+    qm, q0, qp = (rig.crank_q(a + uu * d) for uu in (u - DU, u, u + DU))
+    if qm is None or q0 is None or qp is None:
+        raise ValueError(f"the straight path leaves the workspace near u = {u:.3f}")
+    return float(abs((qp[i] - 2 * q0[i] + qm[i]) / DU ** 2 * s1 * s1 + (qp[i] - qm[i]) / (2 * DU) * s2))
+
+
+def _peak_qdd1(rig: PlanRig, a, d, i: int, j: int) -> tuple[float, float]:
+    """(τ, |q̈₁|) of leg i's largest |q̈₁|: golden-section search between the neighbours of sample j, the samples' largest (q̈ is smooth:
+    one peak there), to TAU_TOL; never under the sample itself."""
+    lo, hi = max(j - 1, 0) / (SAMPLES - 1), min(j + 1, SAMPLES - 1) / (SAMPLES - 1)
+    g = (np.sqrt(5) - 1) / 2
+    x1, x2 = hi - g * (hi - lo), lo + g * (hi - lo)
+    f1, f2 = _qdd1(rig, a, d, i, x1), _qdd1(rig, a, d, i, x2)
+    while hi - lo > TAU_TOL:
+        if f1 >= f2:
+            hi, x2, f2 = x2, x1, f1
+            x1 = hi - g * (hi - lo)
+            f1 = _qdd1(rig, a, d, i, x1)
+        else:
+            lo, x1, f1 = x1, x2, f2
+            x2 = lo + g * (hi - lo)
+            f2 = _qdd1(rig, a, d, i, x2)
+    best = max((f1, x1), (f2, x2), (_qdd1(rig, a, d, i, j / (SAMPLES - 1)), j / (SAMPLES - 1)))
+    return best[1], best[0]
 
 

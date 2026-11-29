@@ -34,6 +34,7 @@ import numpy as np
 
 from balance.servo import RPM
 
+from .accel_bound import A_LIM
 from .planning import Budget, Plan, PlanRig, plan_move  # (the one planner: host/planning.py, pure; re-exported here for the platform's callers)
 from .dynamics import Dynamics
 from .delivery import check_rate, spread
@@ -67,7 +68,7 @@ def budget(dyn: Dynamics, rate: float) -> Budget:
     chatter = servo["kv"] * servo["kp"] * N * (1 / rate + delivery_spread(rate)) / 2
     return Budget(per_torque=1 / (eta * N * j0), chatter=chatter,
                   a_max=TORQUE_SHARE * servo["amax"], p_max=TORQUE_SHARE * _power(servo, dyn.rpm_max * RPM),
-                  ratio=N, w_max=dyn.rpm_max * RPM / N)
+                  ratio=N, w_max=dyn.rpm_max * RPM / N, a_crank=float(np.radians(A_LIM)))
 
 
 def _power(servo: dict, w_max: float) -> float:
