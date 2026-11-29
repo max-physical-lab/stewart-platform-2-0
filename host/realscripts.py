@@ -110,6 +110,31 @@ def trajectory(script: Script, home, rate: float) -> tuple[list[float], list]:
     return times, poses
 
 
+def check_trajectory(mover, call, params: dict, home, rate: float):
+    """(time s, pose) of the first pose of Excite(**params) about `home` that the motion space refuses (the stream's FAST wall), None: all in.
+    Sampled and asked in the certify worker (host/certify.py Walks), off the session's GIL: the host's tick is not made late by seconds of it."""
+    from space.space import FAST  # noqa: PLC0415 — in the worker only
+
+    times, poses = trajectory(build(params), home, rate)
+    mover.reset()
+    for t, pose in zip(times, poses, strict=True):
+        if call.cancelled() or mover.check(pose, FAST) is not None:
+            return t, pose.tolist()
+    return None
+
+
+def script_report(rig: dict, params: dict, home, rate: float) -> dict:
+    """The certified trajectory's planpeak report (host/planpeak.py trajectory_report), sampled at every host tick (the certify result of a
+    script: realscripts.start tells its page with it)."""
+    from . import planpeak  # noqa: PLC0415
+    from .dynamics import Dynamics  # noqa: PLC0415
+
+    script = build(params)
+    times = [i / rate for i in range(int(script.duration * rate) + 1)]
+    poses = [np.asarray(home, float) + script.trajectory(t) for t in times]
+    return planpeak.trajectory_report(Dynamics(rig), rate, times, poses)
+
+
 def _ask(walks, name: str, *args):
     """`walks.call(name, *args)` and its answer within LIMIT s. Past it the call is cancelled (the worker stops it at its next sample) and, if it is
     still running after certify.GRACE, its child is restarted (host/certify.py Certifier does the same): the next start does not queue behind it."""
@@ -160,10 +185,12 @@ def start(live, page, name, msg: dict, recording=None) -> None:
     with s.runner.lock:
         since = s.host.setpoint.copy()  # (what the certification starts from: `drive` looks at it again)
     way = s.way_home(certified(certify.worker(p.signature), pr, p.home, s.runner.rate))
+    rep = _ask(certify.worker(p.signature), "script_report", pr, np.asarray(p.home, float).tolist(), s.runner.rate)
     t0 = s.runner.next
     if recording is not None:  # the script's own time 0, host s (after the way home): the recording's windows are cut from it
         recording.meta["script_t0"] = t0 + way.T
     live.drive(page, Run(name, script, way, t0, scale), recording, since, epoch)
+    live._out({"type": "certified", "to": page, "script": name, "T": script.duration, **rep})
     s.mode = "script"
     s.log.add("script", name=name, **pr)
 

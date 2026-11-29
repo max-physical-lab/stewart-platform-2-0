@@ -102,19 +102,14 @@ class Walks:
         from .nominal import nominal  # `pose` inside the motion space as it is: what a disturbance's response asks
         return nominal(self.probe, pose)
 
-    def script_check(self, call, params: dict, home, rate: float):
-        """(time s, pose) of the first pose of Excite(**params) about `home` (host/realscripts.py) that the motion space refuses (the stream's
-        FAST wall), None: all in. Sampled and asked here, off the session's GIL: the real host's tick is not made late by seconds of it."""
-        from space.space import FAST  # in the worker only
+    def script_check(self, call, params: dict, home, rate: float):  # the motion space's check of a trajectory (realscripts)
+        from .realscripts import check_trajectory  # noqa: PLC0415
+        return check_trajectory(self.safety.mover, call, params, home, rate)
 
-        from . import realscripts
-        times, poses = realscripts.trajectory(realscripts.build(params), home, rate)
-        m = self.safety.mover
-        m.reset()
-        for t, pose in zip(times, poses, strict=True):
-            if call.cancelled() or m.check(pose, FAST) is not None:
-                return t, pose.tolist()
-        return None
+    def script_report(self, call, params: dict, home, rate: float):  # the certify result's planpeak report (realscripts.start)
+        from .realscripts import script_report  # noqa: PLC0415
+        from .realtwin import rig_of  # noqa: PLC0415
+        return script_report(rig_of(), params, home, rate)
 
     def plan_home(self, call, start, home, rate: float, speed: float = 0.5, report: bool = False):
         from .realtwin import home_plan, home_plan_report, rig_of  # the certified, planned way home: a small picklable plan (report: with planpeak's, realmove)
