@@ -1,0 +1,134 @@
+"""The calibration journal after a crash (host/rezero.py reconcile, host/calstore.py begin/commit/abort) and the hold on Enable. Pure: the
+machine is a fake that reports a CRC and a read, and takes an ORIGIN or refuses it. The file is a real store file in tmp_path."""
+
+from dataclasses import replace
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from host import calib as C
+from host import rezero, wire
+from host.calstore import CalStore
+from host.realmachine import RealMachine
+
+
+BASE = C.Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 3, 0, 5), (0.0,) * 6)
+NEW = C.Calib(BASE.legmap, BASE.sign, (0, 1, -2, 3, 0, 6), (0.0, 0.0, 0.0, 0.0, 0.0, 0.01))  # leg 5: one turn more, a zero of 0.01
+WANT = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.5])  # what leg 5 was asked to read
+Q_OK = WANT - NEW.zero_error  # the G474's reads when the operation landed right
+Q_BAD = Q_OK + np.array([0.0, 0.0, 0.0, 0.0, 0.0, 1.0])  # a leg a turn off
+FLOOR0 = {5: 4}  # leg 5 read whole turn 4 before the operation (the file says 5: the G474 may hold another frame than the file)
+
+
+class Fake:
+    """A machine as reconcile sees it: its newest STATUS (CRC, read), and an ORIGIN it applies or refuses."""
+
+    def __init__(self, cfg, q, origin_ok=True):
+        self.msg = None if cfg is None else SimpleNamespace(cfg=cfg, qok=wire.QOK_ALL)
+        self._q, self.origin_ok, self.calib, self.hold_enable, self.origins = np.asarray(q, float), origin_ok, BASE, None, []
+
+    def status(self):
+        return SimpleNamespace(q=self._q, state="off")
+
+    def adopt(self, calib):
+        if self.msg is None or self.msg.cfg != calib.config().crc:
+            return False
+        self.calib = calib
+        return True
+
+    def origin(self, turns):
+        if not self.origin_ok:
+            raise ValueError("origin refused")
+        self.origins.append(dict(turns))
+        self.calib = replace(self.calib, turns=tuple(turns.get(i, self.calib.turns[i]) for i in range(6)))
+
+
+def _journal(tmp_path, op_id="abc"):
+    """A file at rev 1 (BASE) with a pending rezero of leg 5 that a host died in the middle of."""
+    path = tmp_path / "cal.json"
+    C.save(BASE, path)
+    store = CalStore(path, fullsync=False)
+    store.begin("rezero", "host:rezero", rezero._payload([5], {5: 6}, WANT, NEW, FLOOR0), expect_rev=1, op_id=op_id)
+    return path, store
+
+
+def test_hold_enable_refuses_enable():
+    m = RealMachine(lambda: pytest.fail("no link is opened"), BASE)  # (the refusal is before any I/O)
+    m.hold_enable = "cal_pending: rezero abc outcome unknown (test)"
+    with pytest.raises(ValueError, match=r"^enable: cal_pending"):
+        m.power("enable")
+
+
+def test_the_file_crc_means_the_origin_never_landed(tmp_path):
+    path, store = _journal(tmp_path)
+    m = Fake(BASE.config().crc, Q_OK)
+    assert rezero.reconcile(m, store, C.load(path)) == C.load(path)
+    on_disk = store.read()
+    assert "pending" not in on_disk and on_disk["last_abort"]["rolled_back"] is True and m.origins == []
+
+
+def test_the_new_crc_with_the_wanted_reads_is_committed(tmp_path):
+    path, store = _journal(tmp_path)
+    calib = C.load(path)
+    m = Fake(NEW.config().crc, Q_OK)
+    out = rezero.reconcile(m, store, calib)
+    assert out.turns == NEW.turns and out.zero == NEW.zero and out.rev == 3 == store.rev()
+    on_disk = store.read()
+    assert on_disk["turns"] == list(NEW.turns) and on_disk["zero"] == list(NEW.zero) and "pending" not in on_disk
+    assert m.calib == out and m.origins == []
+
+
+def test_the_new_crc_with_wrong_reads_is_undone_on_the_g474(tmp_path):
+    path, store = _journal(tmp_path)
+    calib = C.load(path)
+    m = Fake(NEW.config().crc, Q_BAD)
+    out = rezero.reconcile(m, store, calib)
+    assert m.origins == [{5: 4}]  # ORIGIN back to the whole turn the legs read before (the journal's floor0), not the file's turn
+    assert out == calib and m.calib.turns == (0, 1, -2, 3, 0, 4) and m.calib.zero == BASE.zero  # (the G474's turns; the file's zero)
+    on_disk = store.read()
+    assert "pending" not in on_disk and on_disk["turns"] == list(BASE.turns) and on_disk["last_abort"]["rolled_back"] is True
+
+
+def test_a_failed_undo_holds_enable_and_keeps_the_pending(tmp_path):
+    path, store = _journal(tmp_path)
+    m = Fake(NEW.config().crc, Q_BAD, origin_ok=False)
+    rezero.reconcile(m, store, C.load(path))
+    assert str(m.hold_enable).startswith("cal_pending: rezero abc outcome unknown")
+    assert store.read()["pending"]["state"] == "unknown"  # kept: the next open settles it
+
+
+def test_another_config_is_the_file_authoritative(tmp_path):
+    path, store = _journal(tmp_path)
+    rezero.reconcile(Fake(0xDEADBEEF, Q_OK), store, C.load(path))
+    on_disk = store.read()
+    assert "pending" not in on_disk and on_disk["last_abort"]["rolled_back"] is False
+
+
+def test_reconcile_waits_for_a_valid_status_then_holds(tmp_path):
+    path, store = _journal(tmp_path)
+    calib = C.load(path)
+    m = Fake(None, Q_OK)  # no STATUS at all
+    assert rezero.reconcile(m, store, calib, wait=0.05) == calib
+    assert str(m.hold_enable).startswith("cal_pending")
+    assert store.read()["pending"]["id"] == "abc"
+
+
+def test_a_second_round_updates_the_same_pending(tmp_path):
+    path, store = _journal(tmp_path)
+    doc = store.begin("rezero", "host:rezero", rezero._payload([5], {5: 6}, WANT, NEW, FLOOR0), expect_rev=1, op_id="abc")
+    assert doc["pending"]["round"] == 2 and doc["pending"]["id"] == "abc"
+
+
+def test_commit_clears_trim_pending_for_the_folded_legs(tmp_path):
+    path = tmp_path / "cal.json"
+    C.save(BASE, path)
+    store = CalStore(path, fullsync=False)
+    store.update("host:trim", "trimmed beyond MAX_ZERO", lambda d: d.__setitem__("trim_pending", {"zero": [0.3] * 6, "legs": [0, 2], "at": "t",
+                                                                                              "base_rev": 1}))
+    rev = store.rev()
+    store.begin("rezero", "host:rezero", {"legs": [0]}, expect_rev=rev, op_id="abc")
+    assert store.commit("abc", "host:rezero", lambda d: None, "fold leg 0")["trim_pending"]["legs"] == [2]
+    rev = store.rev()
+    store.begin("rezero", "host:rezero", {"legs": [2]}, expect_rev=rev, op_id="def")
+    assert "trim_pending" not in store.commit("def", "host:rezero", lambda d: None, "fold leg 2")

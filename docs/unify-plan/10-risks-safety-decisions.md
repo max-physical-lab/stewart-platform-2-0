@@ -95,6 +95,7 @@
 | R34 | 熱路徑新增模組意外載入 mujoco | 中 | 中 | C10：模組只在「已通過」的同一個 commit 才加進 `MODULES`；P4.3d、`hostframe` 瘦身提前到 P1.8 | P1.8 |
 | R36 | 轉圈連續性假設「斷電期間機構移動 < 半圈（11.25° 曲柄）」：G474 reboot 以 `q_ref` 選整圈（`fw_q_forget`）、host 以 last_q 比對（P0.8）；平台斷電落下超過半圈會選錯整圈 | 低 | 高 | P0.8 連續性檢查設 `hold_enable`、只經 rezero(keep_fraction)／`calrun.zero.apply` 修正；P3 視覺 still 當裁判（第二張一致＋整齒）；韌體須在 landing 姿態燒錄（使用者） | P0.8、P3.7 |
 | R37 | felix 上的重運算拖慢 legs daemon（實測 `loop_ms_max` 718 ms、`link lost: Write timeout`）→ G474 250 ms 靜默 fault | 中 | 高 | 驅動器 on 時不在 felix 起重工作（`tools/run.sh` 送 felix 前先讀 owner 狀態）；P1 以後 owner 行程 nice −5／QoS user-interactive，lane 工作 nice 10 | P1.10、P4.2 |
+| R38 | 驅動器供電短暫中斷（< ~0.45 s）時驅動器重啟但不觸發 no-reply fault，0x31 歸零後 q 悄悄變成上次 0x92 的姿態（turn-continuity review 剩餘缺口） | 中 | 高 | 韌體加 0x31 跳變／重啟特徵檢查（give-up 後第一個回覆或超過物理可能步長即視為重啟，以 q_pre 執行 fw_q_forget），C 測試含突變驗證；在 P1.10 燒錄前合併。已實作 `r38-restart-wip` ff0a525b：任何狀態跳變界 `FW_JUMP_MARGIN`(2×)·`FW_SLEW`·max(Δt, tick)+`FW_JUMP_TOL`(0.5°)、OFF 另判靜止漂移、持握中 0x3A=0 且非 0x3E 跳脫 → 忘角＋fault；Python 端隨 SD9。**P1.10 前 bench 必量**：0x31 讀值雜訊與 ON 下實際最大轉速／超越量，回填 TOL 與 MARGIN（現為猜值） | P1.10 前 |
 | R35 | 純文字文件與現實漂移（CLAUDE.md 說「twin 停著」、實際是 felix 在跑） | 高（現況） | 低 | P4.6 重寫；`test_entrypoints.py` 比對註冊表與 `deploy/endpoints.json` | P4.5、P4.6 |
 
 ---

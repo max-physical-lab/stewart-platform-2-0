@@ -15,7 +15,6 @@ write are no work for the tick's GIL; the tick's process takes only the run's ar
 
 from __future__ import annotations
 
-import hashlib
 import re
 import time
 from pathlib import Path
@@ -28,9 +27,8 @@ from ident.log import Recorder
 from ident.log import Run
 from source import provenance
 
-from . import calib
-
 from . import certify, hostframe, robotjson
+from .calstore import sha as calibration_sha
 from .host import ZERO, Host
 from .record import FPS, OUT, run_doc, setpoint_joints
 
@@ -133,12 +131,6 @@ def make(run: Run, trim, name: str, label: str, meta: dict, out: str, sent: list
     path = hwcrun.write(out_dir / f"{doc['name']}.json", doc, robotjson.robot_of(rig))
     hwcrun.write_index(out_dir)
     return {"name": doc["name"], "path": str(path), "samples": len(doc["t"])}
-
-
-def calibration_sha() -> str | None:
-    """sha256 of the calibration file host/calib.py loads (default_path()), None when there is none."""
-    path = calib.default_path()
-    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
 
 
 def save_soon(live, rec: Recording, ended: str) -> None:

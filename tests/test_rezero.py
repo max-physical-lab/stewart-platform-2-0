@@ -1,13 +1,15 @@
 """Re-zeroing cranks live (host/rezero.py): the plan is pure; the operation runs on the emulated G474 (the C firmware), off and stopped,
-with nothing moving, the calibration saved, and the host's zero following."""
+with nothing moving, the calibration saved, and the host's zero following. A failure leaves the machine as it was (the journal)."""
 
 import math
+from dataclasses import replace
 
 import numpy as np
 import pytest
 
 from host import calib as C
 from host import machsel, rezero
+from host.calstore import CalStore, Conflict
 from host.rezero import TURN
 from host.realsession import Session
 
@@ -59,6 +61,7 @@ def test_rezero_while_off_and_stopped_moves_nothing_and_saves_the_calibration(tm
         assert s.machine.msg.cfg == s.machine.expect == s.calib.config().crc  # the G474 holds the new turns
         saved = C.load(tmp_path / "cal.json")
         assert saved.turns == s.calib.turns and saved.zero == s.calib.zero and out["legs"] == [0, 1, 4]
+        assert saved.rev == 2 and [e.rev for e in CalStore(tmp_path / "cal.json").history()] == [1, 2]  # begin, then commit
         assert s.host.cal is not None and np.allclose(s.host.cal, s.calib.zero_error)
         rezero.rezero(s, before, [0, 1, 4])  # back to the pose the platform really has (a pose of the rig: Enable needs one)
         s.clock.sleep(0.3)
@@ -82,5 +85,153 @@ def test_rezero_while_off_and_stopped_moves_nothing_and_saves_the_calibration(tm
         truth = before + np.array([0, 0, 1, 0, 0, 0]) * TURN
         out = rezero.rezero(s, truth, [2])  # on: stopped first, then relabelled
         assert s.machine.status().state == "stopped" and abs(out["read"][0] - truth[2]) < 1e-3
+    finally:
+        s.close()
+
+
+def test_failed_rezero_rolls_back_origin(tmp_path, monkeypatch):
+    """A leg that reads wrong after ORIGIN in all three tries: the G474 frame is put back, the file's host keys are unchanged, the journal
+    says rolled back, and the session still holds what it held."""
+    path = tmp_path / "cal.json"
+    monkeypatch.setenv("SP2_CALIBRATION", str(path))
+    s = _session()
+    try:
+        s.clock.sleep(5.0)
+        C.save(s.calib, path)  # the file as it stands before the operation (rev 1)
+        keys = {k: C.load(path).to_json()[k] for k in ("legmap", "sign", "turns", "zero")}
+        q0 = s.machine.status().q.copy()
+        truth = q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN
+        real_plan, before = rezero.plan, s.calib
+
+        def wrong_zero(calib, q, want, legs):  # the plan's zero, two degrees out: ORIGIN lands, the leg reads wrong
+            k, new = real_plan(calib, q, want, legs)
+            return k, replace(new, zero=tuple(z + math.radians(2.0) for z in new.zero))
+        monkeypatch.setattr(rezero, "plan", wrong_zero)
+        with pytest.raises(ValueError, match="off after three tries"):
+            rezero.rezero(s, truth, [0])
+        s.clock.sleep(0.3)
+        assert np.abs(s.machine.status().q - q0).max() < 1e-6  # the frame is back
+        assert s.machine.msg.cfg == s.machine.expect  # (the G474 holds the CRC of the calibration the machine now holds)
+        assert s.calib.turns == before.turns and s.calib.zero == before.zero
+        on_disk = CalStore(path).read()
+        assert {k: on_disk[k] for k in keys} == keys and "pending" not in on_disk
+        assert on_disk["last_abort"]["rolled_back"] is True
+    finally:
+        s.close()
+
+
+def test_conflict_before_origin_moves_nothing(tmp_path, monkeypatch):
+    path = tmp_path / "cal.json"
+    monkeypatch.setenv("SP2_CALIBRATION", str(path))
+    s = _session()
+    try:
+        s.clock.sleep(5.0)
+        C.save(s.calib, path)  # rev 1
+        s.calib = s.machine.calib = replace(s.calib, rev=1)  # (loaded at rev 1, as the real gate would have)
+        C.write_host(replace(s.calib, zero=(0.01, 0.0, 0.0, 0.0, 0.0, 0.0)), ("zero",), "host:trim", "another writer", path)  # rev 2
+        moves = []
+        origin = s.machine.origin
+        monkeypatch.setattr(s.machine, "origin", lambda turns: (moves.append(turns), origin(turns)))
+        q0 = s.machine.status().q.copy()
+        with pytest.raises(Conflict, match="changed on disk by host:trim"):
+            rezero.rezero(s, q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN, [0])
+        s.clock.sleep(0.3)
+        assert moves == [] and np.abs(s.machine.status().q - q0).max() < 1e-9
+    finally:
+        s.close()
+
+
+def test_rezero_on_an_absent_file_bootstraps_it(tmp_path, monkeypatch):
+    path = tmp_path / "cal.json"
+    monkeypatch.setenv("SP2_CALIBRATION", str(path))
+    s = _session()
+    try:
+        s.clock.sleep(5.0)
+        assert not path.exists()
+        before = s.machine.status().q.copy()
+        rezero.rezero(s, before + np.array([0, 1, 0, 0, 0, 0]) * TURN, [1])
+        loaded = C.load(path)
+        assert loaded.rev == 2 and CalStore(path).rev() == 2
+        assert loaded.turns == s.calib.turns and loaded.zero == s.calib.zero
+    finally:
+        s.close()
+
+
+def test_a_failed_commit_rolls_the_origin_back(tmp_path, monkeypatch):
+    """The file cannot take the commit after ORIGIN landed (the lock, the disk): the operation is undone on the G474 and the journal says so;
+    the session keeps the calibration it had (the old frame and zero), never the new one the file did not take."""
+    monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
+    s = _session()
+    try:
+        s.clock.sleep(5.0)
+        q0 = s.machine.status().q.copy()
+        truth = q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN
+        before = s.calib
+
+        def refuse(self, *a, **k):
+            raise Conflict("calibration busy", "locked")
+        monkeypatch.setattr(CalStore, "commit", refuse)
+        with pytest.raises(Conflict, match="busy"):
+            rezero.rezero(s, truth, [0], lock_timeout=0.05)
+        s.clock.sleep(0.3)
+        assert np.abs(s.machine.status().q - q0).max() < 1e-6
+        assert s.machine.msg.cfg == s.machine.expect
+        assert s.calib.turns == before.turns and s.calib.zero == before.zero
+        on_disk = CalStore(tmp_path / "cal.json").read()
+        assert "pending" not in on_disk and on_disk["last_abort"]["rolled_back"] is True
+    finally:
+        s.close()
+
+
+def test_writes_per_round_two_for_a_clean_round_and_one_more_for_each_retry(tmp_path, monkeypatch):
+    """Acceptance (P0.3): a first-round success on an existing file makes exactly two store writes (begin, commit); each further round, one
+    more (the same operation's begin again). The first round's ORIGIN reads wrong here, so a second round is what succeeds."""
+    path = tmp_path / "cal.json"
+    monkeypatch.setenv("SP2_CALIBRATION", str(path))
+    s = _session()
+    try:
+        s.clock.sleep(5.0)
+        C.save(s.calib, path)  # rev 1
+        q0 = s.machine.status().q.copy()
+        out = rezero.rezero(s, q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN, [0])
+        assert out["rev"] == 3  # begin (2), commit (3)
+        real_plan, wrong = rezero.plan, {"on": True}
+
+        def first_round_wrong(calib, q, want, legs):  # the first round's zero two degrees out: ORIGIN lands, the leg reads wrong
+            k, new = real_plan(calib, q, want, legs)
+            if wrong["on"]:
+                wrong["on"] = False
+                return k, replace(new, zero=tuple(z + math.radians(2.0) for z in new.zero))
+            return k, new
+        monkeypatch.setattr(rezero, "plan", first_round_wrong)
+        out = rezero.rezero(s, q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN, [0])
+        assert out["rev"] == 3 + 3  # begin, begin (round 2), commit
+        assert [e.rev for e in CalStore(path).history()] == [1, 2, 3, 4, 5, 6]
+    finally:
+        s.close()
+
+
+def test_a_commit_that_landed_before_its_history_index_failed_is_not_undone(tmp_path, monkeypatch):
+    """The file is written before its history index: an index failure after the write means the operation is done. It is kept (not undone on
+    the G474), and the file has the new calibration."""
+    path = tmp_path / "cal.json"
+    monkeypatch.setenv("SP2_CALIBRATION", str(path))
+    s = _session()
+    try:
+        s.clock.sleep(5.0)
+        q0 = s.machine.status().q.copy()
+        truth = q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN
+        real_commit = CalStore.commit
+
+        def landed_then_index_fails(self, op_id, actor, apply, reason):
+            real_commit(self, op_id, actor, apply, reason)
+            raise OSError("history index: no space left")
+        monkeypatch.setattr(CalStore, "commit", landed_then_index_fails)
+        out = rezero.rezero(s, truth, [0])
+        s.clock.sleep(0.3)
+        assert abs(out["read"][0] - truth[0]) < 1e-3 and np.abs(s.machine.status().q - (q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN)).max() < 1e-3
+        on_disk = CalStore(path).read()
+        assert "pending" not in on_disk and on_disk["turns"][0] == s.calib.turns[0] == out["turns"][0]
+        assert out["rev"] == on_disk["rev"] and "last_abort" not in on_disk
     finally:
         s.close()

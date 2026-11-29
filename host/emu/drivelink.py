@@ -7,6 +7,8 @@ and it can be given the faults the real drives have shown. A fault is an attribu
               recoverable only by Release + Enable)
     trip()    the stall guard fired: disabled, shaft free, 0x39 frozen, latched until 0x3D
     lose_enable()  the enable dropped without a word (what the firmware then sees: F5s that bring no motion)
+    restart()  the drive restarted where its shaft stands: its 0x31 reads 0 there, the shaft does not move (a supply cut)
+    turn(k)    its count is k whole turns off, the shaft does not move (the CONFIG window's whole-turn error, put on the counter)
 
 Everything else is forwarded to the drive, so the firmware's own code (host/firmware.py's, the parity tests) can use a link where it
 used the drive."""
@@ -26,18 +28,19 @@ class DriveLink:
     def __init__(self, leg: int, log: list, drive):
         object.__setattr__(self, "_d", drive)
         self.leg, self.log, self.mute, self.frozen_f5 = leg, log, False, False
+        self.count_off = 0.0  # rad: the 0x31 read's offset from the shaft (restart, turn)
 
     def __getattr__(self, name):  # (only what this class does not have)
         return getattr(self._d, name)
 
     def __setattr__(self, name, value) -> None:
-        if name in ("leg", "log", "mute", "frozen_f5") or name.startswith("_"):
+        if name in ("leg", "log", "mute", "frozen_f5", "count_off") or name.startswith("_"):
             object.__setattr__(self, name, value)
         else:
             setattr(self._d, name, value)
 
     def read_pos(self) -> float:
-        return qz(self._d.read_pos())
+        return qz(self._d.read_pos() + self.count_off)
 
     def read_abs(self) -> float:
         return (math.floor(self._d.read_abs() * Q + 0.5) % 16384) / Q
@@ -87,3 +90,11 @@ class DriveLink:
 
     def lose_enable(self) -> None:
         self._d.enabled = False
+
+    def restart(self) -> None:
+        """The drive restarted where its shaft stands: its 0x31 reads 0 there (bench 2026-11-28: a supply cut). The shaft does not move."""
+        self.count_off = -self._d.read_pos()
+
+    def turn(self, k: int) -> None:
+        """The count is k whole turns off: one turn of the count is 2 pi motor rad, the crank's TURN (gear 16). The shaft does not move."""
+        self.count_off += k * 2 * math.pi
