@@ -44,3 +44,10 @@ def test_felix_run_uses_the_keyed_venv_and_wires_the_heartbeat():
     assert "uv sync --frozen --group rl -q" not in src  # the per-run silent sync is gone (X25)
     assert "tools/felix-state.sh" in src and "heartbeat_start" in src and "heartbeat_stop" in src
     assert "SP2_FELIX_HEARTBEAT_S" in src
+
+
+def test_the_heartbeat_stops_its_sleep_so_no_orphan_holds_the_callers_pipe():
+    """X25 follow-up: felix-run's heartbeat slept in the foreground of a background loop; an early exit left the sleep holding the caller's
+    stdout for up to SP2_FELIX_HEARTBEAT_S (test_lane_place timed out at 60 s). The stop now kills the sleep first."""
+    src = (ROOT / "tools" / "felix-run.sh").read_text()
+    assert "sleep \"$_hb_every\" & wait $!" in src and "pkill -P \"$hb_pid\"" in src

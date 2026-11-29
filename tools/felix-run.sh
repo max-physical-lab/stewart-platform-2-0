@@ -123,13 +123,18 @@ felix_state_cmd() {  # the run's own copy of the state dump (its sha, expanded h
 }
 heartbeat_start() {
   _hb_every=${SP2_FELIX_HEARTBEAT_S:-600}
-  ( while sleep "$_hb_every"; do
+  # its own sleep is a child it waits on (not a foreground sleep): heartbeat_stop kills the sleep too, so no orphan holds the caller's stdout
+  ( trap 'exit 0' TERM
+    while :; do
+      sleep "$_hb_every" & wait $!
       echo "felix-run: heartbeat $(date +%H:%M:%S) $short on $target_name (run $id)" >&2
       ssh_ "$target" "$(felix_state_cmd)" 2>&1 | sed 's/^/felix-run:   /' >&2 || echo "felix-run: heartbeat: felix did not answer" >&2
     done ) &
   hb_pid=$!
 }
-heartbeat_stop() { [ -z "${hb_pid:-}" ] || kill "$hb_pid" 2>/dev/null || :; }
+heartbeat_stop() {  # the sleep goes first (a child of the loop), then the loop: an orphan would hold the caller's pipe open for up to the period
+  [ -z "${hb_pid:-}" ] || { pkill -P "$hb_pid" 2>/dev/null; kill "$hb_pid" 2>/dev/null; } || :
+}
 usage_() { echo "usage: sh tools/felix-run.sh [-m GB] [-i path …] <processes ≥ 1> <ref> '<command>' [path …]" >&2; exit 2; }
 # assets_: web/assets and cad/out into the run worktree: linked to felix main's when their signature is the same, else tarred.
 assets_() {
