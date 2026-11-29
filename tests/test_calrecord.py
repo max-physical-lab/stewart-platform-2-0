@@ -138,5 +138,5 @@ def test_collect_is_only_for_servo(cal):
 
 
 def test_the_marker_steps_say_what_is_missing_not_that_the_pattern_is_undecided():
-    for step in ("homing", "legmap"):
-        assert "ChArUco" in calrecord.RECORDABLE[step].why and "camera frames" in calrecord.RECORDABLE[step].why
+    assert "ChArUco" in calrecord.RECORDABLE["homing"].why and "camera frames" in calrecord.RECORDABLE["homing"].why
+    assert calrecord.RECORDABLE["legmap"].recorder == "legmap" and calrecord.RECORDABLE["camera"].recorder == "camera"
