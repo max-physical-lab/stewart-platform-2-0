@@ -9,7 +9,6 @@ region: F5 rate x read rate grid -> consumption ratio and reply rate: the usable
 from __future__ import annotations
 
 import argparse
-import glob
 import json
 import time
 from pathlib import Path
@@ -19,6 +18,7 @@ import numpy as np
 from .bridge import Bridge
 from .jog import Rig
 from .servo import F5_MAX_SPEED, Servo
+from host import machsel
 
 OUT = Path(__file__).resolve().parent.parent / "design" / "out" / "bench-lab"
 CPD = 16 * 16384 / 360.0  # motor counts per output degree
@@ -122,7 +122,7 @@ def main():
     ap.add_argument("--id", type=int, default=3)
     ap.add_argument("--only", default="bus,read,drive,region")
     a = ap.parse_args()
-    rig = Rig(a.port or sorted(glob.glob("/dev/cu.usbmodem*"))[0], 16.0)
+    rig = Rig(a.port or machsel.usb_modems()[0], 16.0)
     try:
         rig.scan()
         only, out = set(a.only.split(",")), {}

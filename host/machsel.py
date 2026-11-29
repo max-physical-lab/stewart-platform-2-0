@@ -26,6 +26,16 @@ from .calib import Calib, CalibrationError
 from .linkio import REAL_WRITE_TIMEOUT, Clock, EventLog, SerialTransport
 from .realmachine import RealMachine
 
+USB_MODEM_GLOB = "/dev/cu.usbmodem*"  # the G474's (or the bridge's) USB CDC port on macOS: the one place that names it (19 §13-D)
+
+
+def usb_modems() -> list[str]:
+    """The USB modem ports now, sorted (a bench tool picks its port from these; the host's real machine names its port itself)."""
+    import glob  # noqa: PLC0415
+
+    return sorted(glob.glob(USB_MODEM_GLOB))
+
+
 EMU_WRITE_TIMEOUT = 0.25  # s: a write to the emulator's pty may wait this long (link trouble beyond)
 KINDS = ("sim", "real", "emu")
 

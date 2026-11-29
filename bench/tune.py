@@ -7,12 +7,12 @@ Results of the 2026-11-14 pass: docs/hardware/servo42d-tuning-20261114/."""
 from __future__ import annotations
 
 import argparse
-import glob
 import json
 import time
 
 from . import suite_report as R
 from .jog import Rig
+from host import machsel
 
 FAST, SLOW, HARD = ("sine", 100, 6, 6, 6), ("sine", 5, 3, 3, 6), ("sine", 150, 5, 5, 6)  # profile, amp deg out, w0, w1, duration s
 
@@ -102,7 +102,7 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--id", type=int, default=4)
     a = ap.parse_args()
-    rig = Rig((sorted(glob.glob("/dev/cu.usbmodem*")) or [""])[0], 16.0)
+    rig = Rig((machsel.usb_modems() or [""])[0], 16.0)
     if rig.br.error:
         raise SystemExit(rig.br.error)
     try:

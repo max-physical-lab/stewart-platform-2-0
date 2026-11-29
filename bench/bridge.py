@@ -12,6 +12,7 @@ from collections.abc import Callable
 import serial
 
 from host import owner
+from host.linkio import open_serial
 
 from .bridge_capture import Capture  # (re-exported: the lab and campaign code imports it from here)
 from .bridge_stream import StreamMixin
@@ -21,7 +22,7 @@ class Bridge(StreamMixin):
     def __init__(self, port: str):
         owner.refuse_if_owned("bench bridge", "stop the hub first (diagnose through it: host.client fw log)")  # (host/owner.py)
         # Same cooperative OS lock as the formal real-machine transport. Other programs must also request it.
-        self.ser = serial.Serial(port, 115200, timeout=0.05, write_timeout=0.25, exclusive=True)
+        self.ser = open_serial(port, 115200, timeout=0.05, write_timeout=0.25)
         time.sleep(0.3)
         self.ser.reset_input_buffer()
         self._lock = threading.Lock()
