@@ -41,6 +41,34 @@ def m_eff(m, d, pa: str, pb: str) -> float:
     return float("nan")
 
 
+def mesh_d(space: Space, pose) -> float:
+    """The pair's mesh signed distance at `pose` (mm, < 0 penetrating) from the collider's own check at a 20 mm margin:
+    Space.report lists only pairs inside its 1.5 mm margin, so a distance beyond that reads absent there, not nan.
+    inf: beyond 20 mm. Raises on a non-finite distance (never a silent nan)."""
+    sp = space.srv.space
+    coll = sp.collider
+    assert coll is not None  # the engine builds the full space (twin/space.py report asserts it too)
+    with space.srv.lock:
+        r = space._platform().solve(pose)
+        if not r.ok:
+            raise RuntimeError(f"pose {pose} does not close: the platform cannot be there")
+        st = coll.placement.pose_state(r)
+        rep = coll.check(st, margin=20.0)
+        for c in rep["collisions"]:
+            if {c["a"], c["b"]} == {A, B}:
+                d = -float(coll.depth(st, c["a"], c["b"]))
+                if not np.isfinite(d):
+                    raise RuntimeError(f"non-finite mesh distance for {A} x {B} at {pose}")
+                return d
+        for n in rep["near"]:
+            if {n["a"], n["b"]} == {A, B}:
+                d = float(n["d"])
+                if not np.isfinite(d):
+                    raise RuntimeError(f"non-finite mesh distance for {A} x {B} at {pose}")
+                return d
+    return float("inf")
+
+
 def main() -> None:
     t_max = float(sys.argv[1]) if len(sys.argv) > 1 else 1.0
     pa, pb = covering(A), covering(B)
@@ -53,13 +81,11 @@ def main() -> None:
     try:
         rows = []
         for k in range(len(f.t)):
-            rep = space.report(f.poses[k])
-            hit = [p for p in rep.get("pairs", []) if {p["a"], p["b"]} == {A, B}]
-            mesh = hit[0]["d"] if hit else np.nan  # not in the report: apart beyond the margin
+            mesh = mesh_d(space, f.poses[k])
             gap = held(m, d, f.qpos[k], pa, pb)
             rows.append((float(f.t[k]), mesh, np.nan if gap is None else gap, k))
             if k % 20 == 0:
-                print(f"t {f.t[k]:.3f} s  mesh d {mesh:.3f} mm  proxy gap {rows[-1][2]:.3f} mm", flush=True)
+                print(f"t {f.t[k]:.3f} s  mesh d {mesh:.3f} mm (inf: beyond 20 mm)  proxy gap {rows[-1][2]:.3f} mm", flush=True)
     finally:
         space.close()
     finite = [r for r in rows if not np.isnan(r[1])]
