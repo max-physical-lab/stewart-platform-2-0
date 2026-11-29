@@ -34,6 +34,7 @@ def pick_planes(V: np.ndarray, F: np.ndarray, spike: np.ndarray, k: int = 2) -> 
 
 
 HALF = 1e4  # mm: the side of the half-space box a cut intersects (far beyond any part)
+CUT_SHIFT = 0.02  # mm: the cut plane sits this far into the gap, off the wall face it was taken from (a sub-PAD move)
 
 
 def _side(m: trimesh.Trimesh, n: np.ndarray, o: np.ndarray) -> trimesh.Trimesh:
@@ -50,6 +51,7 @@ def split(meshes: list[trimesh.Trimesh], planes) -> list[trimesh.Trimesh]:
     """Every mesh cut by every plane, both sides (each a closed solid, or empty when the plane misses the part). The sides stay
     trimesh objects between planes: a round trip through arrays re-merges the vertices and can open a closed side."""
     for o, n in planes:
+        o = o + CUT_SHIFT * n  # off the wall face: a boolean against a half-space lying exactly on a face leaves open sides (257 cuts: 16 open at 0, 0 at 0.02 mm)
         out = []
         for m in meshes:
             if not (m.is_watertight and m.volume > 0):  # the boolean needs an outward, closed part: never guessed here
