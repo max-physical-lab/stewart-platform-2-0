@@ -58,6 +58,7 @@ from .glb import mesh
 from .home import compose, forward, home_q, inverse
 from .cuts import split, steps
 from .decomp import convex_pieces_many
+from .planes import cut_pieces
 from .fat import fat_report, fatness, flag_fat, pieces_fatness  # noqa: F401 (fatness, pieces_fatness: the tests)
 from .outer import outer
 from .slab import prisms
@@ -90,12 +91,12 @@ RULES = {
     # that slot, where its own rod passes at the roll −35° extreme (the hull 6.6 mm off the block there;
     # meshes 2.0 mm apart, the proxies 1.26 mm into each other; cut: 1.74 mm apart). 10 pieces; over zero, home
     # and the SEARCH 13 space's 37 certified poses ≥ 0.212 mm from every proxy it collides with
-    "motor_block": Rule(["drive/motor_block"], "decomp"),  # a step cut was 2.83× the part
+    "motor_block": Rule(["drive/motor_block"], "decomp"),  # a step cut was 2.83×
     "crank_hub": Rule(["crank/hub"], "hull"),  # meets a rod's end plate at the machine's roll −36° extreme
     "gear_output": Rule(["drive/gearbox/output"], "hull"),  # meets the next leg's rod end plates past a power cut
-    # a cut along one axis leaves the slabs' hulls at 2.3–2.4× the part; convex pieces (twin/decomp.py) at 1.87×
-    "crank_yoke_a": Rule(["crank_yoke/clamp_a"], "decomp"),
-    "crank_yoke_b": Rule(["crank_yoke/clamp_b"], "decomp"),
+    # planes cut (twin/planes.py) bring the yokes under the gate (one-axis slabs stay at 2.3–2.4×)
+    "crank_yoke_a": Rule(["crank_yoke/clamp_a"], "planes"),
+    "crank_yoke_b": Rule(["crank_yoke/clamp_b"], "planes"),
     # a hull, not the least capsule on Rr (its caps stood 2.6 mm past the tube's flat ends)
     "rod": Rule(["rod/rod"], "hull"),
     # a 60 × 22 × 5.4 mm bent plate: its hull is 2.4× the part's volume (5588 vs 2333 mm³), the grown proxy reached
@@ -107,11 +108,8 @@ RULES = {
     # hull 2.40× the part, kept: over zero, home and the 37 certified poses ≥ 0.212 mm from every proxy it collides
     # with (leg 1's motor block, cert pose 14; split it if a space reaches closer; unpowered: balance/contacts.py)
     "end_plate_b": Rule(["rod/end_plate_b"], "hull", fat_ok="2.40x the part; >= 0.212 mm from every proxy at the certified poses"),
-    # each half an L along the rod: a wide base, a narrower prong; one hull
-    # filled the step, where its own mount's flange passes (0.004 mm off the
-    # hull at the SEARCH 7 space's pitch extreme, the meshes 0.345 mm apart)
+    # each half an L along the rod: one hull filled the step its mount's flange passes (0.004 mm off, SEARCH 7)
     "rod_yoke_a": Rule(["rod_yoke/clamp_a"], "decomp"),  # a step cut was 2.19× the part
-    # a step cut was 2.45× the part, unchecked (the fat check skips cut hulls)
     "rod_yoke_b": Rule(["rod_yoke/clamp_b"], "decomp"),
     "fork_a": Rule(["fork/half_a"], "hull"),
     "fork_b": Rule(["fork/half_b"], "hull"),
@@ -222,7 +220,13 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
     for nm, g, rule, wanted in jobs:
         body, ids, pts, faces = dec[nm] if nm in dec else _mesh(nm, wanted, where, names, mesh_of)
         px = {"body": body, "parts": ids, "leg": g["index"] if g is not None else None}
-        if rule.shape == "decomp":  # one geom per convex piece, grown as any proxy
+        if rule.shape == "planes":  # convex pieces after plane cuts (twin/planes.py), each grown
+            cuts = cut_pieces(pts, faces, PAD, rule.tol)
+            grown = [outer(piece, PAD + rule.tol, rule.tol) for piece in cuts]
+            flag_fat(nm, rule, cuts, grown, pts, faces, flagged)
+            out |= {f"{nm}.{k}": {**px, "verts": g} for k, g in enumerate(grown)}
+            continue
+        if rule.shape == "decomp":  # one geom per convex piece
             grown = [outer(piece, PAD + rule.tol, rule.tol) for piece in pieces[nm]]
             flag_fat(nm, rule, pieces[nm], grown, pts, faces, flagged)
             out |= {f"{nm}.{k}": {**px, "verts": g} for k, g in enumerate(grown)}

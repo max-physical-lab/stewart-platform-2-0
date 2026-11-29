@@ -1,0 +1,61 @@
+"""Plane cuts for a proxy's part (twin/proxies.py rule shape "planes"): the part is sliced at planes taken from its own faces, then
+each piece is decomposed (twin/decomp.py), until every grown piece's overhang (twin/fat.py) is within the corner bound.
+
+The planes come from the worst point: the faces nearest it, whose normals are turned toward it (the gap the convex pieces
+bridge). Slicing is trimesh's (`slice_mesh_plane`, capped), so each side is a closed solid the decomposition accepts.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import trimesh
+
+from .decomp import convex_pieces
+from .fat import overhang_point
+from .outer import outer
+
+
+def pick_planes(V: np.ndarray, F: np.ndarray, spike: np.ndarray, k: int = 2) -> list[tuple[np.ndarray, np.ndarray]]:
+    """(origin, normal) of the k faces nearest the spike, each normal turned toward it (into the gap)."""
+    mesh = trimesh.Trimesh(V, F)
+    centres = mesh.triangles_center
+    planes = []
+    for f in np.argsort(np.linalg.norm(centres - spike, axis=1))[:k]:
+        n = mesh.face_normals[f]
+        if np.dot(n, spike - centres[f]) < 0:
+            n = -n
+        planes.append((centres[f], n))
+    return planes
+
+
+def split(meshes: list[tuple[np.ndarray, np.ndarray]], planes) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Every mesh sliced by every plane, both sides, each side capped (closed)."""
+    for o, n in planes:
+        out = []
+        for v, f in meshes:
+            m = trimesh.Trimesh(v, f)
+            for sgn in (1.0, -1.0):
+                h = trimesh.intersections.slice_mesh_plane(m, sgn * n, o, cap=True)
+                if h is not None and len(h.faces) > 0:
+                    out.append((np.asarray(h.vertices), np.asarray(h.faces)))
+        meshes = out
+    return meshes
+
+
+def cut_pieces(V: np.ndarray, F: np.ndarray, pad: float, tol: float, max_cuts: int = 3) -> list[np.ndarray]:
+    """The convex pieces of the part after the fewest rounds of plane cuts that bring every grown piece's overhang within the
+    corner bound √3 (pad + tol) (or the last round's pieces, if `max_cuts` rounds do not)."""
+    gate = np.sqrt(3) * (pad + tol)
+    meshes = [(V, F)]
+    pieces: list[np.ndarray] = []
+    for _ in range(max_cuts + 1):
+        pieces = [p for v, f in meshes for p in convex_pieces(v, f)]
+        worst, spike = 0.0, None
+        for p in pieces:
+            over, at = overhang_point(outer(p, pad + tol, tol), V, F)
+            if over > worst:
+                worst, spike = over, at
+        if worst <= gate or spike is None:
+            break
+        meshes = split(meshes, pick_planes(V, F, spike))
+    return pieces

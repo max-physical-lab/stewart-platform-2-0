@@ -37,9 +37,9 @@ def surface_points(verts: np.ndarray, faces: np.ndarray) -> np.ndarray:
     return np.vstack([tri.reshape(-1, 3), *mids, tri.mean(axis=1)])
 
 
-def overhang(grown: np.ndarray, pts: np.ndarray, faces: np.ndarray) -> float:
-    """The grown proxy's overhang (mm): the farthest of its surface samples that lie OUTSIDE the part's solid, from the part's
-    surface. Samples inside the solid count 0: a decomposed piece's interface faces lie in the solid and are not overhang."""
+def overhang_point(grown: np.ndarray, pts: np.ndarray, faces: np.ndarray) -> tuple[float, np.ndarray | None]:
+    """The grown proxy's overhang (mm) and the surface sample where it is: the farthest of its surface samples that lie
+    OUTSIDE the part's solid, from the part's surface. Samples inside the solid count 0 (a piece's interface faces lie in it)."""
     mesh = trimesh.Trimesh(pts, faces)  # merged: a tessellation repeats its vertices on every face
     if not mesh.is_watertight:
         raise ValueError("the part's mesh is not watertight: its inside test is not defined (check the STEP)")
@@ -47,9 +47,15 @@ def overhang(grown: np.ndarray, pts: np.ndarray, faces: np.ndarray) -> float:
     samples = surface_points(grown, hull.simplices)
     outside = samples[~mesh.contains(samples)]
     if len(outside) == 0:
-        return 0.0
+        return 0.0, None
     _, dist, _ = trimesh.proximity.closest_point(mesh, outside)  # the exact distance to the part's surface
-    return float(np.max(dist))
+    k = int(np.argmax(dist))
+    return float(dist[k]), outside[k]
+
+
+def overhang(grown: np.ndarray, pts: np.ndarray, faces: np.ndarray) -> float:
+    """The grown proxy's overhang (mm): see overhang_point."""
+    return overhang_point(grown, pts, faces)[0]
 
 
 def flag_fat(nm: str | None, rule, pieces: list[np.ndarray], grown: list[np.ndarray], pts: np.ndarray, faces: np.ndarray,
