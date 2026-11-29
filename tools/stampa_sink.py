@@ -41,7 +41,7 @@ def main() -> None:
     for dm in DMAX:
         xml = ASSETS / f"stewart_sink_{dm}.xml"
         xml.write_text(BASE.replace('solimp="0.9 0.95 0.001"', f'solimp="0.9 {dm} 0.001"'))
-        plant, f = drag(str(xml), POINT, DRAG_N * np.r_[U, 0.0], drag_s, 3.0)
+        plant, f = drag(xml, POINT, DRAG_N * np.r_[U, 0.0], drag_s, 3.0)
         m, d = plant.m, plant.d
         mujoco.mj_forward(m, d)
         rows = contact_rows(m, d, pa, pb)
