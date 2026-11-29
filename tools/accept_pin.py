@@ -4,12 +4,13 @@
   crank angles θ (deg, six legs); the host's crank angles are q_i = th_q(i, θ_i) (host/crankrig/crankmap.py: the inverse of the bench's
   q_th, 16 − θ on even legs, θ − 16 on odd); the pose is balance/kin.py CrankIK.forward(q) from pose 0 (chord=False: a function of q
   alone). Each pose is checked against CrankIK.solve (the round trip returns q).
-- The baselines, per run file, with the same definitions as host/accept.py:
-  max error (deg): the legsd per-tick max (theta_read − theta_cmd), and recomputed from the per-tick samples (must agree);
-  delay (ms, like-for-like): the first tick where the commanded θ moves (the command) to the first tick where the readback has moved
-  0.5° from the readback before the command; legsd_delay_ms: the legsd run's own per-tick delay (stat.delay_ms), kept beside it.
+- The baselines, per run file, with the same functions host/accept.py uses on the hub:
+  max error (deg): the legsd per-tick max of the worst run (theta_read − theta_cmd);
+  lag (ms, gated): accept.lag_ms on the run's per-tick command and readback: host/tapestat.py's delay, over the legs that travel;
+  step (ms, reported): the first command to the first 0.5° readback step (the move's ease-in, not a lag);
+  legsd_delay_ms: legsd's own per-tick delay (stat.delay_ms), kept beside the lag.
 
-Usage (from the worktree root): PYTHONPATH=. uv run python tools/accept_pin.py <runs-dir> <rig.json>
+Usage (from the worktree root, with the train's host/tapestat.py in place): PYTHONPATH=. uv run python tools/accept_pin.py <runs-dir> <rig.json>
 """
 
 from __future__ import annotations
@@ -26,12 +27,14 @@ import numpy as np
 from balance.kin import CrankIK
 from host import accept
 
+
 def th_q(i: int, th: float) -> float:
-    """The bench's crank map, the inverse of q_th (host/crankrig/crankmap.py, on the train): θ (deg) to the host's crank q (deg)."""
+    """The bench's crank map, the inverse of q_th (host/crankrig/crankmap.py): θ (deg) to the host's crank q (deg). A local copy until
+    the train lands on main; then this is `from host.crankrig.crankmap import th_q` (one source)."""
     return (16 - th) if i % 2 == 0 else (th - 16)
 
 
-STEP_DEG = 0.5  # the crank has moved this far from its readback before the command: the step
+STEP_DEG = accept.STEP_DEG  # the reported first-step time: the same threshold as the hub's run
 CMD_DEG = 1e-3  # the command has moved this far from its first value: the command has started
 
 
@@ -43,24 +46,29 @@ def load_run(path: str) -> dict:
     return {"name": os.path.basename(path)[:-6], "mode": head.get("mode"), "to": head["to"], "stat": stat, "ticks": ticks}
 
 
-def like_for_like(ticks: list[dict]) -> tuple[float | None, float | None]:
-    """(delay ms, max error deg) of one run from its per-tick command and readback (θ, deg). None delay: no step."""
+def step_ms(ticks: list[dict]) -> float | None:
+    """The reported first-step time: the first command (the commanded θ first moves) to the first readback 0.5° from before it."""
     if not ticks:
-        return None, None
+        return None
     cmd0 = np.asarray(ticks[0]["theta_cmd"], float)
     start = next((i for i, t in enumerate(ticks) if np.max(np.abs(np.asarray(t["theta_cmd"], float) - cmd0)) > CMD_DEG), None)
     if start is None:
-        return None, None
+        return None
     before = np.asarray(ticks[max(start - 1, 0)]["theta_read"], float)
     step = next((t for t in ticks[start:] if np.max(np.abs(np.asarray(t["theta_read"], float) - before)) > STEP_DEG), None)
-    err = max(float(np.max(np.abs(np.asarray(t["theta_read"], float) - np.asarray(t["theta_cmd"], float)))) for t in ticks)
-    if step is None:
-        return None, err
-    return (float(step["t"]) - float(ticks[start]["t"])) * 1000, err
+    return None if step is None else (float(step["t"]) - float(ticks[start]["t"])) * 1000
+
+
+def run_lag(ticks: list[dict]) -> float | None:
+    """The gated lag of one run: accept.lag_ms on its per-tick command and readback (θ, deg)."""
+    if len(ticks) < 20:
+        return None
+    lag, _ = accept.lag_ms([t["t"] for t in ticks], [t["theta_cmd"] for t in ticks], [t["theta_read"] for t in ticks])
+    return lag
 
 
 def pose_of(ik: CrankIK, theta) -> tuple[list[float], list[float]]:
-    """(the pose, the crank q in rad) of one arrive's θ (deg, six legs); raises if the round trip does not return q."""
+    """(the pose, the crank q in deg) of one arrive's θ (deg, six legs); raises if the round trip does not return q."""
     q_deg = [th_q(i, float(t)) for i, t in enumerate(theta)]
     q = np.radians(q_deg)
     pose = ik.forward(q, guess=np.zeros(6), chord=False)
@@ -79,27 +87,25 @@ def main(runs_dir: str, rig_path: str) -> None:
     seq = [r for r in runs if r["mode"] == "arrive" and "20261129-115949" <= r["name"][4:] <= "20261129-120006"]
     assert len(seq) == 14, f"the sequence is the 14 arrive runs, found {len(seq)}"
     seq.sort(key=lambda r: r["name"])
-    poses, seq_prov = [], []
-    for r in seq:
-        p, _ = pose_of(ik, r["to"])
-        poses.append(p)
-        seq_prov.append(r["name"])
+    poses = [pose_of(ik, r["to"])[0] for r in seq]
 
     def block(rs: list[dict]) -> dict:
-        lfl = [like_for_like(r["ticks"]) for r in rs]
-        delays = [d for d, _ in lfl if d is not None]
+        lags = [(lag, r) for r in rs if (lag := run_lag(r["ticks"])) is not None]
+        steps = [s for r in rs if (s := step_ms(r["ticks"])) is not None]
         legsd = [float(r["stat"]["delay_ms"]) for r in rs]
         worst = max(rs, key=lambda r: float(r["stat"]["max"]))
         return {
             "max_err_deg": round(float(worst["stat"]["max"]), 3),
             "worst_run": worst["name"],
-            "delay_ms": round(statistics.median(delays), 2),
+            "delay_ms": round(statistics.median(lg for lg, _ in lags), 2),
+            "step_ms": round(statistics.median(steps), 2),
             "legsd_delay_ms": round(statistics.median(legsd), 2),
-            "delay_runs": len(delays),
+            "delay_runs": len(lags),
             "n_runs": len(rs),
             "provenance": [r["name"] for r in rs],
-            "note": "max error: the legsd per-tick max of the worst run; delay_ms: median like-for-like (first command to first 0.5 deg step, "
-                    "from the per-tick command and readback); legsd_delay_ms: median of legsd's own per-tick delay",
+            "note": "max_err_deg: the legsd per-tick max of the worst run. delay_ms (GATED): the median over runs of host/tapestat.py's lag "
+                    "(accept.lag_ms, legs travelling >= accept.MIN_TRAVEL_DEG). step_ms (reported): median first command to first 0.5 deg "
+                    "step (the move's ease-in). legsd_delay_ms (reported): median of legsd's own per-tick delay.",
         }
 
     rt = [r for r in runs if r["mode"] == "roundtrip"]
@@ -107,12 +113,11 @@ def main(runs_dir: str, rig_path: str) -> None:
 
     doc = json.loads(accept.DATA.read_text())
     doc["baseline"] = baseline
-    doc["sequence"] = {"poses": poses, "theta_deg": [r["to"] for r in seq], "provenance": seq_prov,
+    doc["sequence"] = {"poses": poses, "theta_deg": [r["to"] for r in seq], "provenance": [r["name"] for r in seq],
                        "note": "the 14 legsd arrive runs in time order: pose = CrankIK.forward(th_q(i, θ_i)) from pose 0"}
     doc["motions"] = accept.motions(poses, baseline)
     accept.DATA.write_text(json.dumps(doc, indent=1) + "\n")
-    print(json.dumps({"roundtrip": {k: v for k, v in baseline["roundtrip"].items() if k != "provenance"},
-                      "sequence": {k: v for k, v in baseline["sequence"].items() if k != "provenance"}}, indent=1))
+    print(json.dumps({k: {kk: vv for kk, vv in v.items() if kk not in ("provenance", "note")} for k, v in baseline.items()}, indent=1))
     print(f"wrote {accept.DATA} ({len(doc['motions'])} motions)")
     assert all(math.isfinite(v) for p in poses for v in p)
 

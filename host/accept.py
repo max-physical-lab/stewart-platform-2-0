@@ -1,8 +1,9 @@
 """The motion acceptance (16 §2 M7, C2): the 26 motions of the motion-control contract, run through host.client on any hub (sim, emu,
-real). Per motion: the max crank error (encoders q against the commanded crank qTarget, deg), the response delay (from the move's command to
-the first frame whose crank moved 0.5 deg from where it stood), and the peak crank speed (|qd|, deg/s). Each motion is compared with the
-legsd baseline pinned in accept_motions.json (felix ~/tmp/sp2/runs, tools/accept_pin.py): max error, and the delay recomputed with this
-definition from the same run files (legsd's own per-tick delay is kept beside it, not gated on).
+real). Per motion: the max crank error (encoders q against the commanded crank qTarget, deg), the lag (host/tapestat.py stat: the delay of
+the readback behind the command, the one computation legsd and the real hub run; averaged over the legs that travel at least
+MIN_TRAVEL_DEG), the first-step time (reported, not gated: the first command to the first 0.5 deg step, which is the move's ease-in), and
+the peak crank speed (|qd|, deg/s). Each motion is compared with the legsd baseline pinned in accept_motions.json (felix ~/tmp/sp2/runs,
+tools/accept_pin.py), by the same functions on both sides.
 
 The sequence is the 14 legsd arrive poses, pinned in accept_motions.json; `python -m host.accept --write-motions` rebuilds the motions from it.
 Poses are [x, y, z (mm), roll, pitch, yaw (deg)] from pose 0 (the host's convention: balance/kin.py pose_rotation, R = Rz·Ry·Rx).
@@ -28,7 +29,8 @@ ROUNDTRIP = (  # the 85%-of-reach edge targets from home: 12 poses, each out and
     ("z+120", [0, 0, 120, 0, 0, 0]), ("z-19", [0, 0, -19, 0, 0, 0]), ("roll+33", [0, 0, 0, 33, 0, 0]), ("roll-33", [0, 0, 0, -33, 0, 0]),
     ("pitch+38", [0, 0, 0, 0, 38, 0]), ("pitch-38", [0, 0, 0, 0, -38, 0]), ("yaw+57", [0, 0, 0, 0, 0, 57]), ("yaw-57", [0, 0, 0, 0, 0, -57]),
 )
-DELAY_DEG = 0.5  # the crank has moved this far from where it stood when the delay ends
+STEP_DEG = 0.5  # the reported first-step time: the crank has moved this far from where it stood
+MIN_TRAVEL_DEG = 5.0  # a leg enters the lag only if it travels at least this far in the motion (a still leg's delay is noise: X47)
 MOVE_TIMEOUT = 60.0  # s a move may take to finish (the longest roundtrip at 60 deg/s is ~3 s)
 
 
@@ -54,6 +56,20 @@ def load(path: Path = DATA) -> dict:
     return json.loads(path.read_text())
 
 
+def lag_ms(t, cmd_deg, read_deg) -> tuple[float | None, list[int]]:
+    """(lag ms, the legs it averages) of one run or motion: host/tapestat.py's stat (the same function legsd's engine and the real hub
+    run), the mean of the per-leg delays over the legs that travel at least MIN_TRAVEL_DEG. (None, []) when the run is slow (no leg
+    moves fast enough for a delay) or no leg travels that far. Needs the train's host/tapestat.py."""
+    from .tapestat import stat  # noqa: PLC0415 — the delay's one computation (host/tapestat.py), lands with the train
+
+    cmd, rd = np.asarray(cmd_deg, float), np.asarray(read_deg, float)
+    legs = [i for i in range(6) if np.ptp(cmd[:, i]) >= MIN_TRAVEL_DEG]
+    st = stat(t, cmd, rd)
+    if not legs or st.get("slow") or "delay_leg_ms" not in st:
+        return None, []
+    return float(np.mean([st["delay_leg_ms"][i] for i in legs])), legs
+
+
 def crank_error_deg(f: dict) -> float | None:
     """max over the six cranks of |q − qTarget| in deg (the encoders against the commanded crank), None while a crank is unknown."""
     h = f.get("host") or {}
@@ -68,11 +84,11 @@ def peak_dps(f: dict) -> float | None:
     return None if qd is None else float(np.max(np.abs(np.asarray(qd, float))) * 180 / math.pi)
 
 
-def verdict(max_err: float, delay: float | None, base: dict) -> str:
-    """pass: max error and delay at or under the legsd baseline (delay None: the motion never moved 0.5 deg: fail)."""
-    if delay is None:
-        return "fail: never moved"
-    return "pass" if max_err <= base["max_err_deg"] and delay <= base["delay_ms"] else "fail"
+def verdict(max_err: float, lag: float | None, base: dict) -> str:
+    """pass: max error and lag at or under the legsd baseline (lag None: no leg has an identifiable lag: fail)."""
+    if lag is None:
+        return "fail: no identifiable lag"
+    return "pass" if max_err <= base["max_err_deg"] and lag <= base["delay_ms"] else "fail"
 
 
 def supports_vmax(hello: dict) -> bool:
@@ -81,14 +97,25 @@ def supports_vmax(hello: dict) -> bool:
 
 
 def run_motion(c, m: dict, speed: dict, ratio: float | None) -> dict:
-    """Run one motion through `c` (host.client.Client): its waypoints in order, each move waited for. The record: max_err_deg,
-    delay_ms (from the first command to the crank's first 0.5 deg step), peak_dps; or `refused` (the server's words)."""
+    """Run one motion through `c` (host.client.Client): its waypoints in order, each move waited for. The record: max_err_deg, step_ms
+    (reported), peak_dps, and `samples` (t, commanded and read crank deg, for lag_ms); or `refused` (the server's words)."""
     from .client import Refused  # noqa: PLC0415 — the client only when a hub is driven
 
-    seen = {"max": 0.0, "peak": 0.0, "delay": None}
+    seen = {"max": 0.0, "peak": 0.0, "step": None}
+    samples: dict[str, list] = {"t": [], "cmd": [], "read": []}
     t0 = time.monotonic()
+
+    def sample(f: dict) -> None:
+        h = f.get("host") or {}
+        if h.get("q") is not None and h.get("qTarget") is not None:
+            samples["t"].append(time.monotonic())
+            samples["read"].append((np.asarray(h["q"], float) * 180 / math.pi).tolist())
+            samples["cmd"].append((np.asarray(h["qTarget"], float) * 180 / math.pi).tolist())
+
     for pose in m["waypoints"]:
-        before = (c.frame(fresh=True).get("host") or {}).get("q")
+        before_frame = c.frame(fresh=True)
+        sample(before_frame)
+        before = (before_frame.get("host") or {}).get("q")
         msg = {"type": "move", "target": pose, **(speed if ratio is None else {"speed": ratio})}
         mark = len(c.planned)
         try:
@@ -98,21 +125,23 @@ def run_motion(c, m: dict, speed: dict, ratio: float | None) -> dict:
         t_cmd, moved = time.monotonic(), False
         while True:
             f = c.frame(fresh=True)
+            sample(f)
             if (err := crank_error_deg(f)) is not None:
                 seen["max"] = max(seen["max"], err)
             if (pk := peak_dps(f)) is not None:
                 seen["peak"] = max(seen["peak"], pk)
             q = (f.get("host") or {}).get("q")
-            if seen["delay"] is None and q is not None and before is not None:
-                if np.max(np.abs(np.asarray(q) - np.asarray(before))) * 180 / math.pi > DELAY_DEG:
-                    seen["delay"] = (time.monotonic() - t_cmd) * 1000
+            if seen["step"] is None and q is not None and before is not None:
+                if np.max(np.abs(np.asarray(q) - np.asarray(before))) * 180 / math.pi > STEP_DEG:
+                    seen["step"] = (time.monotonic() - t_cmd) * 1000
             moved = moved or f.get("mode") == "move"
             if moved and f.get("mode") != "move":
                 break
             if time.monotonic() - t_cmd > MOVE_TIMEOUT or (not moved and time.monotonic() - t_cmd > 2.0):
                 return {"id": m["id"], "refused": "the move did not run (no move mode in the frames)" if not moved else "no end in time"}
-    return {"id": m["id"], "max_err_deg": round(seen["max"], 3), "delay_ms": None if seen["delay"] is None else round(seen["delay"], 1),
-            "peak_dps": round(seen["peak"], 1), "elapsed_s": round(time.monotonic() - t0, 2)}
+    return {"id": m["id"], "max_err_deg": round(seen["max"], 3),
+            "step_ms": None if seen["step"] is None else round(seen["step"], 1),
+            "peak_dps": round(seen["peak"], 1), "elapsed_s": round(time.monotonic() - t0, 2), "samples": samples}
 
 
 def run_all(url: str, ids: list[str] | None, ratio: float | None, data: dict) -> list[dict]:
@@ -131,9 +160,13 @@ def run_all(url: str, ids: list[str] | None, ratio: float | None, data: dict) ->
                 out.append({"id": m["id"], "refused": "this hub's move takes no vmax (M3): run with --ratio S for the old speed ratio"})
                 continue
             r = run_motion(c, m, {"vmax": m["vmax"]}, ratio)
-            if "max_err_deg" in r:
-                r["verdict"] = verdict(r["max_err_deg"], r["delay_ms"], base)
-                r["baseline"] = {"max_err_deg": base["max_err_deg"], "delay_ms": base["delay_ms"]}
+            if "samples" in r:
+                s = r.pop("samples")
+                lag, legs = lag_ms(s["t"], s["cmd"], s["read"]) if len(s["t"]) >= 20 else (None, [])
+                r["lag_ms"] = None if lag is None else round(lag, 2)
+                r["lag_legs"] = legs
+                r["verdict"] = verdict(r["max_err_deg"], lag, base)
+                r["baseline"] = {"max_err_deg": base["max_err_deg"], "lag_ms": base["delay_ms"]}
             out.append(r)
     finally:
         c.close()
@@ -148,7 +181,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--only", nargs="*", help="motion ids to run (default: all 26)")
     ap.add_argument("--ratio", type=float, default=None, help="run at the old speed ratio (before M3) instead of vmax")
     ap.add_argument("--out", type=Path, default=None, help="write the records as JSON here")
-    ap.add_argument("--write-motions", action="store_true", help="write accept_motions.json from motions() and exit")
+    ap.add_argument("--write-motions", action="store_true", help="rebuild the motions from the pinned sequence and exit")
     ns = ap.parse_args(argv)
     if ns.write_motions:
         write_data()

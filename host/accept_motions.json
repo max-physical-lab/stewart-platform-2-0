@@ -10,7 +10,8 @@
   "roundtrip": {
    "max_err_deg": 2.707,
    "worst_run": "run-20261129-112717",
-   "delay_ms": 193.09,
+   "delay_ms": 13.0,
+   "step_ms": 193.09,
    "legsd_delay_ms": 13.57,
    "delay_runs": 52,
    "n_runs": 52,
@@ -68,12 +69,13 @@
     "run-20261129-113541",
     "run-20261129-113546"
    ],
-   "note": "max error: the legsd per-tick max of the worst run; delay_ms: median like-for-like (first command to first 0.5 deg step, from the per-tick command and readback); legsd_delay_ms: median of legsd's own per-tick delay"
+   "note": "max_err_deg: the legsd per-tick max of the worst run. delay_ms (GATED): the median over runs of host/tapestat.py's lag (accept.lag_ms, legs travelling >= accept.MIN_TRAVEL_DEG). step_ms (reported): median first command to first 0.5 deg step (the move's ease-in). legsd_delay_ms (reported): median of legsd's own per-tick delay."
   },
   "sequence": {
    "max_err_deg": 1.637,
    "worst_run": "run-20261129-120000",
-   "delay_ms": 131.19,
+   "delay_ms": 12.73,
+   "step_ms": 131.19,
    "legsd_delay_ms": 13.42,
    "delay_runs": 14,
    "n_runs": 14,
@@ -93,7 +95,7 @@
     "run-20261129-120004",
     "run-20261129-120006"
    ],
-   "note": "max error: the legsd per-tick max of the worst run; delay_ms: median like-for-like (first command to first 0.5 deg step, from the per-tick command and readback); legsd_delay_ms: median of legsd's own per-tick delay"
+   "note": "max_err_deg: the legsd per-tick max of the worst run. delay_ms (GATED): the median over runs of host/tapestat.py's lag (accept.lag_ms, legs travelling >= accept.MIN_TRAVEL_DEG). step_ms (reported): median first command to first 0.5 deg step (the move's ease-in). legsd_delay_ms (reported): median of legsd's own per-tick delay."
   }
  },
  "speeds_deg_s": [
@@ -126,7 +128,8 @@
    "baseline": {
     "max_err_deg": 2.707,
     "worst_run": "run-20261129-112717",
-    "delay_ms": 193.09,
+    "delay_ms": 13.0,
+    "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52
@@ -157,7 +160,8 @@
    "baseline": {
     "max_err_deg": 2.707,
     "worst_run": "run-20261129-112717",
-    "delay_ms": 193.09,
+    "delay_ms": 13.0,
+    "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52
@@ -188,7 +192,8 @@
    "baseline": {
     "max_err_deg": 2.707,
     "worst_run": "run-20261129-112717",
-    "delay_ms": 193.09,
+    "delay_ms": 13.0,
+    "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52
@@ -219,7 +224,8 @@
    "baseline": {
     "max_err_deg": 2.707,
     "worst_run": "run-20261129-112717",
-    "delay_ms": 193.09,
+    "delay_ms": 13.0,
+    "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52
@@ -250,7 +256,8 @@
    "baseline": {
     "max_err_deg": 2.707,
     "worst_run": "run-20261129-112717",
-    "delay_ms": 193.09,
+    "delay_ms": 13.0,
+    "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52
@@ -281,7 +288,8 @@
    "baseline": {
     "max_err_deg": 2.707,
     "worst_run": "run-20261129-112717",
-    "delay_ms": 193.09,
+    "delay_ms": 13.0,
+    "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52
@@ -312,7 +320,8 @@
    "baseline": {
     "max_err_deg": 2.707,
     "worst_run": "run-20261129-112717",
-    "delay_ms": 193.09,
+    "delay_ms": 13.0,
+    "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52
@@ -343,7 +352,8 @@
    "baseline": {
     "max_err_deg": 2.707,
     "worst_run": "run-20261129-112717",
-    "delay_ms": 193.09,
+    "delay_ms": 13.0,
+    "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52
@@ -374,7 +384,8 @@
    "baseline": {
     "max_err_deg": 2.707,
     "worst_run": "run-20261129-112717",
-    "delay_ms": 193.09,
+    "delay_ms": 13.0,
+    "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52
@@ -405,7 +416,8 @@
    "baseline": {
     "max_err_deg": 2.707,
     "worst_run": "run-20261129-112717",
-    "delay_ms": 193.09,
+    "delay_ms": 13.0,
+    "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52
@@ -436,7 +448,8 @@
    "baseline": {
     "max_err_deg": 2.707,
     "worst_run": "run-20261129-112717",
-    "delay_ms": 193.09,
+    "delay_ms": 13.0,
+    "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52
@@ -467,7 +480,8 @@
    "baseline": {
     "max_err_deg": 2.707,
     "worst_run": "run-20261129-112717",
-    "delay_ms": 193.09,
+    "delay_ms": 13.0,
+    "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52
@@ -498,7 +512,8 @@
    "baseline": {
     "max_err_deg": 2.707,
     "worst_run": "run-20261129-112717",
-    "delay_ms": 193.09,
+    "delay_ms": 13.0,
+    "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52
@@ -529,7 +544,8 @@
    "baseline": {
     "max_err_deg": 2.707,
     "worst_run": "run-20261129-112717",
-    "delay_ms": 193.09,
+    "delay_ms": 13.0,
+    "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52
@@ -560,7 +576,8 @@
    "baseline": {
     "max_err_deg": 2.707,
     "worst_run": "run-20261129-112717",
-    "delay_ms": 193.09,
+    "delay_ms": 13.0,
+    "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52
@@ -591,7 +608,8 @@
    "baseline": {
     "max_err_deg": 2.707,
     "worst_run": "run-20261129-112717",
-    "delay_ms": 193.09,
+    "delay_ms": 13.0,
+    "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52
@@ -622,7 +640,8 @@
    "baseline": {
     "max_err_deg": 2.707,
     "worst_run": "run-20261129-112717",
-    "delay_ms": 193.09,
+    "delay_ms": 13.0,
+    "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52
@@ -653,7 +672,8 @@
    "baseline": {
     "max_err_deg": 2.707,
     "worst_run": "run-20261129-112717",
-    "delay_ms": 193.09,
+    "delay_ms": 13.0,
+    "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52
@@ -684,7 +704,8 @@
    "baseline": {
     "max_err_deg": 2.707,
     "worst_run": "run-20261129-112717",
-    "delay_ms": 193.09,
+    "delay_ms": 13.0,
+    "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52
@@ -715,7 +736,8 @@
    "baseline": {
     "max_err_deg": 2.707,
     "worst_run": "run-20261129-112717",
-    "delay_ms": 193.09,
+    "delay_ms": 13.0,
+    "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52
@@ -746,7 +768,8 @@
    "baseline": {
     "max_err_deg": 2.707,
     "worst_run": "run-20261129-112717",
-    "delay_ms": 193.09,
+    "delay_ms": 13.0,
+    "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52
@@ -777,7 +800,8 @@
    "baseline": {
     "max_err_deg": 2.707,
     "worst_run": "run-20261129-112717",
-    "delay_ms": 193.09,
+    "delay_ms": 13.0,
+    "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52
@@ -808,7 +832,8 @@
    "baseline": {
     "max_err_deg": 2.707,
     "worst_run": "run-20261129-112717",
-    "delay_ms": 193.09,
+    "delay_ms": 13.0,
+    "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52
@@ -839,7 +864,8 @@
    "baseline": {
     "max_err_deg": 2.707,
     "worst_run": "run-20261129-112717",
-    "delay_ms": 193.09,
+    "delay_ms": 13.0,
+    "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
     "n_runs": 52
@@ -966,7 +992,8 @@
    "baseline": {
     "max_err_deg": 1.637,
     "worst_run": "run-20261129-120000",
-    "delay_ms": 131.19,
+    "delay_ms": 12.73,
+    "step_ms": 131.19,
     "legsd_delay_ms": 13.42,
     "delay_runs": 14,
     "n_runs": 14
@@ -1093,7 +1120,8 @@
    "baseline": {
     "max_err_deg": 1.637,
     "worst_run": "run-20261129-120000",
-    "delay_ms": 131.19,
+    "delay_ms": 12.73,
+    "step_ms": 131.19,
     "legsd_delay_ms": 13.42,
     "delay_runs": 14,
     "n_runs": 14

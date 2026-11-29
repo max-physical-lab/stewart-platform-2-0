@@ -73,21 +73,43 @@ def test_the_data_file_on_disk_is_rebuilt_from_its_own_pins(tmp_path):
     assert json.loads(out.read_text()) == json.loads(accept.DATA.read_text())
 
 
-def test_like_for_like_delay_is_first_command_to_first_half_degree_step():
+def test_the_step_time_is_first_command_to_first_half_degree_step():
     pin = _pin()
     t = [0.0, 0.01, 0.02, 0.03, 0.04, 0.05]
     cmd = [[16.0] * 6, [16.0] * 6, [16.5] * 6, [17.0] * 6, [17.0] * 6, [17.0] * 6]  # command moves at the third tick (t=0.02)
     read = [[16.0] * 6, [16.0] * 6, [16.0] * 6, [16.0] * 6, [16.6] * 6, [17.0] * 6]  # readback steps 0.5° at t=0.04
     ticks = [{"t": a, "theta_cmd": c, "theta_read": r} for a, c, r in zip(t, cmd, read)]
-    delay, err = pin.like_for_like(ticks)
-    assert delay == pytest.approx(20.0)  # from the command's start (t=0.02) to the readback's step (t=0.04)
-    assert err == pytest.approx(1.0)  # the largest |readback − command| of the run: tick 3, 16.0 against 17.0
+    assert pin.step_ms(ticks) == pytest.approx(20.0)  # from the command's start (t=0.02) to the readback's step (t=0.04)
 
 
-def test_a_run_that_never_steps_has_no_delay():
+def test_a_run_that_never_steps_has_no_step():
     pin = _pin()
     ticks = [{"t": i * 0.01, "theta_cmd": [16.0] * 6, "theta_read": [16.0] * 6} for i in range(4)]
-    assert pin.like_for_like(ticks) == (None, None)
+    assert pin.step_ms(ticks) is None
+
+
+def test_the_lag_is_the_tapestat_delay_on_the_legs_that_travel():
+    pytest.importorskip("host.tapestat", reason="the train's host/tapestat.py (the lag's one computation)")
+    t = np.arange(0.0, 1.0, 0.005)
+    cmd = np.stack([np.interp(t, [0, 1], [0, 60 * (i + 1) / 6]) for i in range(6)], 1)  # every leg travels, at different rates
+    read = np.stack([np.interp(t - 0.02, t, cmd[:, i]) for i in range(6)], 1)  # the readback follows 20 ms behind
+    lag, legs = accept.lag_ms(t, cmd, read)
+    assert lag == pytest.approx(20.0, abs=0.5) and legs == [0, 1, 2, 3, 4, 5]
+
+
+def test_a_still_leg_is_left_out_of_the_lag():
+    pytest.importorskip("host.tapestat", reason="the train's host/tapestat.py (the lag's one computation)")
+    t = np.arange(0.0, 1.0, 0.005)
+    cmd = np.zeros((len(t), 6))
+    cmd[:, :3] = np.stack([np.interp(t, [0, 1], [0, 60.0]) for _ in range(3)], 1)  # legs 0..2 travel; 3..5 stay
+    read = np.stack([np.interp(t - 0.02, t, cmd[:, i]) for i in range(6)], 1)
+    lag, legs = accept.lag_ms(t, cmd, read)
+    assert legs == [0, 1, 2] and lag == pytest.approx(20.0, abs=0.5)
+
+
+def test_a_move_with_no_travel_has_no_lag():
+    t = np.arange(0.0, 1.0, 0.005)
+    assert accept.lag_ms(t, np.zeros((len(t), 6)), np.zeros((len(t), 6))) == (None, [])
 
 
 def frame(q_deg, qt_deg=None, qd_deg=None, mode="idle"):
@@ -111,7 +133,7 @@ def test_the_verdict_is_against_both_the_error_and_the_like_for_like_delay():
     assert accept.verdict(2.0, base["delay_ms"] - 1, base) == "pass"
     assert accept.verdict(2.8, base["delay_ms"] - 1, base) == "fail"
     assert accept.verdict(2.0, base["delay_ms"] + 1, base) == "fail"
-    assert accept.verdict(0.0, None, base) == "fail: never moved"
+    assert accept.verdict(0.0, None, base) == "fail: no identifiable lag"
 
 
 def test_a_hub_takes_vmax_only_when_its_move_verb_says_so():
@@ -147,7 +169,7 @@ def test_a_motion_runs_each_waypoint_and_reports_error_delay_and_peak():
     m = {"id": "t", "kind": "roundtrip", "vmax": 60, "waypoints": [[1, 0, 0, 0, 0, 0], [0] * 6]}
     r = accept.run_motion(hub, m, {"vmax": 60}, None)
     assert [x["vmax"] for x in hub.sent] == [60, 60]
-    assert "refused" not in r and r["max_err_deg"] > 0 and r["delay_ms"] is not None
+    assert "refused" not in r and r["max_err_deg"] > 0 and r["step_ms"] is not None and len(r["samples"]["t"]) > 0
     assert r["peak_dps"] == pytest.approx(math.degrees(0.5), abs=0.1)
 
 
