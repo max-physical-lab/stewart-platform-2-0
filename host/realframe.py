@@ -16,6 +16,7 @@ from balance.control import ControlSpec
 from balance.settle import SETTLE_MM
 
 from . import agentarm, leasing, modegate, modereg, robotjson
+from .shadow import plantver
 from .host import Hold
 from .realmove import Go
 from .realscripts import Run
@@ -48,6 +49,7 @@ def hello(live) -> dict:
                       paused=False, k=1.0, build=BUILD,
                       **hostframe.identity(live.spec.kind, getattr(live, "rig_kind", "platform"), str(live.spec), BUILD, live.spec.device),
                       agentArm=agentarm.frame(live), shadow=_shadow_hello(live),
+                      calibratedSim=plantver.hello(None if getattr(live, "shadow", None) is None else live.shadow.fit),
                       **hostframe.machine_hello(live.ratio, plant.home.tolist(), safety,
                                                 {"target": list(spec.target), "settle": SETTLE_MM, "tiltMax": min(spec.tilt_max, cap)},
                                                 scripts=live.scripts))

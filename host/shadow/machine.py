@@ -11,15 +11,20 @@ import numpy as np
 
 from balance.plant import Plant
 from balance.servo import F5_RPM_MAX
+from balance.whatif import set_j0
 from host.machine import SimMachine, machine_clocks, wired
 
 SHADOW_F5_RPM = F5_RPM_MAX  # = firmware/g474/core/fw_cfg.h FW_F5_RPM (3000)
 
 
-def build(rng: np.random.Generator, *, cal=None) -> tuple[Plant, SimMachine]:
-    """A booted, powered shadow at pose 0 on clocks drawn from rng; `cal` (crank rad, 6): the real host's encoder zero error."""
+def build(rng: np.random.Generator, *, cal=None, servo: dict | None = None, j0: float | None = None) -> tuple[Plant, SimMachine]:
+    """A booted, powered shadow at pose 0 on clocks drawn from rng; `cal` (crank rad, 6): the real host's encoder zero error.
+    `servo`/`j0`: the calibrated plant (host/shadow/plantver.py); None: the nominal one."""
     clocks, tim = machine_clocks(rng)
-    p = Plant(None, clocks=clocks, abs0=rng.uniform(0, 2 * np.pi, 6))
+    abs0 = rng.uniform(0, 2 * np.pi, 6)
+    p = Plant(None, clocks=clocks, abs0=abs0) if servo is None else Plant(None, clocks=clocks, abs0=abs0, servo=servo)
+    if j0 is not None:
+        set_j0(p, j0)
     machine, _ = wired(p, tim, rng, speed=SHADOW_F5_RPM)  # (its Link is the live session's USB model: the shadow has none)
     if cal is not None:
         machine.set_zero(cal)

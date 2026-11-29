@@ -256,6 +256,9 @@ def run(live, page, msg: dict) -> None:
     elif action == "fit":
         from host import caljobs  # noqa: PLC0415
         data = caljobs.fit(str(msg["step"]), str(msg["recs"]))
+    elif action == "step.run":
+        from host import caljobs  # noqa: PLC0415 (a bring-up step's analysis, as a job: caljobs.step_run)
+        data = caljobs.step_run(str(msg["step"]), str(msg["name"]))
     elif action == "signoff":
         data = signoff(page, msg)
     elif action == "restore":
