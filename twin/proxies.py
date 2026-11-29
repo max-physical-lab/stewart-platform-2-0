@@ -93,8 +93,8 @@ RULES = {
     "gear_output": Rule(["drive/gearbox/output"], "hull"),  # meets the next leg's rod end plates past a power cut
     # one hull 2.63× the part (fat_ok on the certified poses only): the stamp-day drags pressed each into the
     # neighbouring clamp_b 2.4–2.8 mm with the meshes touching (d 0). 3 slabs along the long axis, as end_plate_a
-    "crank_yoke_a": Rule(["crank_yoke/clamp_a"], "hull", split=6, tol=TOL / 4),
-    "crank_yoke_b": Rule(["crank_yoke/clamp_b"], "hull", split=6, tol=TOL / 4),
+    "crank_yoke_a": Rule(["crank_yoke/clamp_a"], "hull", "R1", tol=TOL / 4),
+    "crank_yoke_b": Rule(["crank_yoke/clamp_b"], "hull", "R1", tol=TOL / 4),
     # a hull, not the least capsule on Rr it was: its caps stood 2.6 mm past the tube's flat ends (the
     # survey declared 346 pairs with it, 326 without, on the one-hull block; 426 on the cut one)
     "rod": Rule(["rod/rod"], "hull"),
