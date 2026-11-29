@@ -41,6 +41,7 @@ Units: mm in the fits, m in the MJCF.
 
 from __future__ import annotations
 
+import warnings
 import xml.etree.ElementTree as ET
 from fnmatch import fnmatchcase
 from typing import NamedTuple
@@ -222,9 +223,9 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
         body, ids, pts, faces = dec[nm] if nm in dec else _mesh(nm, wanted, where, names, mesh_of)
         px = {"body": body, "parts": ids, "leg": g["index"] if g is not None else None}
         if rule.shape == "decomp":  # one geom per convex piece, grown as any proxy
-            flag_fat(nm, rule, pieces[nm], pts, faces, flagged)
-            out |= {f"{nm}.{k}": {**px, "verts": outer(piece, PAD + rule.tol, rule.tol)}
-                    for k, piece in enumerate(pieces[nm])}
+            grown = [outer(piece, PAD + rule.tol, rule.tol) for piece in pieces[nm]]
+            flag_fat(nm, rule, pieces[nm], grown, pts, faces, flagged)
+            out |= {f"{nm}.{k}": {**px, "verts": g} for k, g in enumerate(grown)}
             continue
         if rule.shape == "slab" or rule.split > 1 or (rule.shape == "hull" and rule.axis):
             if rule.shape == "slab":
@@ -234,14 +235,16 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
             else:
                 assert g is not None and rule.axis is not None  # a hull cut at its steps: a leg part's, on a leg joint
                 cut = steps(pts, faces, _axis(g, rule.axis, bodies[body]["frame"])[1])
-            flag_fat(nm, rule, cut, pts, faces, flagged)
-            out |= {f"{nm}.{k}": {**px, "verts": outer(piece, PAD + rule.tol, rule.tol)} for k, piece in enumerate(cut)}
+            grown = [outer(piece, PAD + rule.tol, rule.tol) for piece in cut]
+            flag_fat(nm, rule, cut, grown, pts, faces, flagged)
+            out |= {f"{nm}.{k}": {**px, "verts": g} for k, g in enumerate(grown)}
             continue
-        flag_fat(nm, rule, [pts], pts, faces, flagged)
-        px["verts"] = outer(pts, PAD + rule.tol, rule.tol)
+        grown = outer(pts, PAD + rule.tol, rule.tol)
+        flag_fat(nm, rule, [pts], [grown], pts, faces, flagged)
+        px["verts"] = grown
         out[nm] = px
-    if flagged:
-        raise ValueError(fat_report(flagged))
+    if flagged:  # listed, not refused: the contact probe (balance/contacts.py) decides which overhang a neighbour reaches
+        warnings.warn(fat_report(flagged), stacklevel=2)
     return out
 
 

@@ -1,14 +1,16 @@
-"""The fat-proxy check (twin/proxies.py FAT): how much of its part a proxy's convex pieces hold, over the part's own volume.
+"""The proxy check (twin/proxies.py): how far a grown proxy reaches past its part, and how much of the part its convex pieces hold.
 
-Every proxy is checked: a whole hull, a cut (split, steps, slab) and decomposed pieces alike. A proxy past FAT overlaps the
-neighbours' meshes where the part is concave (the pitfall "contact proxy"); the build collects every such proxy and raises once,
-naming each, so one build lists them all.
+The gate is the overhang: the one-sided (directed) Hausdorff distance from the grown proxy's surface to its part's surface,
+the farthest a proxy surface point lies from the part. A correctly padded proxy lies PAD + TOL outside the mesh everywhere
+(twin/outer.py), so it must not exceed PAD + TOL; a proxy past that reaches over the neighbours' meshes (the contact rows).
+The volume ratio of the pieces over the part is kept only as a screen for the error text: it misleads on thin parts, where
+padding alone pushes a correct clamp past 2x.
 """
 
 from __future__ import annotations
 
 import numpy as np
-from scipy.spatial import ConvexHull
+from scipy.spatial import ConvexHull, KDTree
 
 
 def part_volume(pts: np.ndarray, faces: np.ndarray) -> float:
@@ -18,7 +20,7 @@ def part_volume(pts: np.ndarray, faces: np.ndarray) -> float:
 
 
 def pieces_fatness(pieces: list[np.ndarray], pts: np.ndarray, faces: np.ndarray) -> float:
-    """The pieces' convex hulls' volume over the part's."""
+    """The pieces' convex hulls' volume over the part's (the screen)."""
     return float(sum(ConvexHull(p).volume for p in pieces) / part_volume(pts, faces))
 
 
@@ -27,19 +29,40 @@ def fatness(pts: np.ndarray, faces: np.ndarray) -> float:
     return pieces_fatness([pts], pts, faces)
 
 
-def flag_fat(nm: str | None, rule, pieces: list[np.ndarray], pts: np.ndarray, faces: np.ndarray, flagged: list) -> None:
-    """Note the proxy `nm` if its pieces hold more than FAT times its part (unless its Rule is fat_ok: its clearance measured)."""
-    from .proxies import FAT  # noqa: PLC0415  (twin/proxies.py imports this module)
+def surface_points(verts: np.ndarray, faces: np.ndarray) -> np.ndarray:
+    """A surface sample: each triangle's vertices, edge midpoints and centroid."""
+    tri = verts[faces]
+    mids = [(tri[:, i] + tri[:, (i + 1) % 3]) / 2 for i in range(3)]
+    return np.vstack([tri.reshape(-1, 3), *mids, tri.mean(axis=1)])
 
-    if not rule.fat_ok and (r := pieces_fatness(pieces, pts, faces)) > FAT:
-        flagged.append((nm, r, rule))
+
+def overhang(grown: np.ndarray, pts: np.ndarray, faces: np.ndarray) -> float:
+    """The directed Hausdorff distance from the grown proxy's surface to the part's surface (mm): the proxy's farthest
+    surface point from the part."""
+    hull = ConvexHull(grown)
+    d, _ = KDTree(surface_points(pts, faces)).query(surface_points(grown, hull.simplices))
+    return float(d.max())
+
+
+def flag_fat(nm: str | None, rule, pieces: list[np.ndarray], grown: list[np.ndarray], pts: np.ndarray, faces: np.ndarray,
+             flagged: list) -> None:
+    """Note the proxy `nm` if a grown piece overhangs its part past PAD + TOL (unless its Rule is fat_ok: its clearance is
+    measured). `pieces` are the raw convex pieces (the screen); `grown` is what the proxy is made of."""
+    from .proxies import PAD  # noqa: PLC0415  (twin/proxies.py imports this module)
+
+    if rule.fat_ok:
+        return
+    over = max(overhang(g, pts, faces) for g in grown)
+    if over > PAD + rule.tol:
+        flagged.append((nm, over, pieces_fatness(pieces, pts, faces), rule))
 
 
 def fat_report(flagged: list) -> str:
     """Every flagged proxy in one message: the build lists them all at once."""
-    from .proxies import FAT  # noqa: PLC0415
+    from .proxies import PAD, TOL  # noqa: PLC0415
 
-    lines = [f"{len(flagged)} proxies hold more than {FAT:g}x their part (split or axis, decomp, or fat_ok with the "
-             "measured clearance; docs/pitfalls.md#contact-proxy):"]
-    lines += [f"  {nm}: {r:.2f}x (shape {rule.shape}, split {rule.split}, axis {rule.axis})" for nm, r, rule in flagged]
+    lines = [f"{len(flagged)} proxies overhang their part by more than PAD + TOL ({PAD + TOL:.2f} mm; split or axis, decomp, "
+             "or fat_ok with the measured clearance; docs/pitfalls.md#contact-proxy):"]
+    lines += [f"  {nm}: overhang {over:.3f} mm (screen: pieces {r:.2f}x the part; shape {rule.shape}, split {rule.split}, "
+              f"axis {rule.axis})" for nm, over, r, rule in flagged]
     return "\n".join(lines)
