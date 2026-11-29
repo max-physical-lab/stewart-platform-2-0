@@ -6,6 +6,7 @@ file: it differs in the 6th digit and is not the reference.)"""
 from pathlib import Path
 
 import numpy as np
+import pytest
 
 from host import tape, tapestat
 from host.legs import gap, runstat
@@ -34,7 +35,8 @@ def _run_ticks(n: int, dt: float = tape.DT, traj=None) -> list[dict]:
 
 
 def test_runstat_is_tapestat():
-    assert runstat.stat is tapestat.stat and runstat.MIN_PEAK == tapestat.MIN_PEAK == 10.0
+    assert runstat.stat is tapestat.stat and runstat.MIN_PEAK == tapestat.MIN_PEAK
+    assert tapestat.MIN_PEAK == pytest.approx(360.0 / 2**18 / 1e-4)  # one encoder count per fine step: 13.7 deg/s, derived
     assert runstat.MAX_DELAY == tapestat.MAX_DELAY == 0.060
 
 

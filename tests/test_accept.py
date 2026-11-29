@@ -22,12 +22,12 @@ def _pin():
     return mod
 
 
-def test_there_are_26_motions_24_roundtrips_and_the_sequence_at_two_speeds():
+def test_there_are_52_motions_12_roundtrips_and_the_sequence_at_four_speeds():
     doc = accept.load()
     ms = doc["motions"]
-    assert len(ms) == 26 and len({m["id"] for m in ms}) == 26
-    assert sum(m["kind"] == "roundtrip" for m in ms) == 24 and sum(m["kind"] == "sequence" for m in ms) == 2
-    assert {m["vmax"] for m in ms} == {60, 250}
+    assert len(ms) == 52 and len({m["id"] for m in ms}) == 52
+    assert sum(m["kind"] == "roundtrip" for m in ms) == 48 and sum(m["kind"] == "sequence" for m in ms) == 4
+    assert {m["vmax"] for m in ms} == set(accept.SPEEDS) == {60, 150, 200, 250}
     for m in ms:
         if m["kind"] == "roundtrip":
             t, home = m["waypoints"]
@@ -88,13 +88,14 @@ def test_a_run_that_never_steps_has_no_step():
     assert pin.step_ms(ticks) is None
 
 
-def test_the_lag_is_the_tapestat_delay_on_the_legs_that_travel():
+def test_the_lag_is_the_tapestat_delay_on_the_legs_that_move_fast_enough():
     pytest.importorskip("host.tapestat", reason="the train's host/tapestat.py (the lag's one computation)")
     t = np.arange(0.0, 1.0, 0.005)
-    cmd = np.stack([np.interp(t, [0, 1], [0, 60 * (i + 1) / 6]) for i in range(6)], 1)  # every leg travels, at different rates
+    cmd = np.stack([np.interp(t, [0, 1], [0, 60 * (i + 1) / 6]) for i in range(6)], 1)  # the legs' peaks: 10, 20, … 60 deg/s
     read = np.stack([np.interp(t - 0.02, t, cmd[:, i]) for i in range(6)], 1)  # the readback follows 20 ms behind
     lag, legs = accept.lag_ms(t, cmd, read)
-    assert lag == pytest.approx(20.0, abs=0.5) and legs == [0, 1, 2, 3, 4, 5]
+    # leg 0's peak is 10 deg/s, under one encoder count per fine step (13.7): no delay to find in it, whatever its travel
+    assert lag == pytest.approx(20.0, abs=0.5) and legs == [1, 2, 3, 4, 5]
 
 
 def test_a_still_leg_is_left_out_of_the_lag():

@@ -23,14 +23,16 @@ import numpy as np
 
 DATA = Path(__file__).with_name("accept_motions.json")
 HOME = [0.0] * 6
-SPEEDS = (60, 250)  # deg/s, the crank's peak ceiling each motion is run at (M3's vmax)
+# The speed grid (b: a test design, not a limit): 60 the low end, where the lag-aligned error is well inside ERR; 150 the speed of the legsd
+# runs the pins were made from; 200 the middle of the validated residual model (its holdout is 250, fitted on ≤ 200: 17 §6, doc 16 M8);
+# 250 the fastest run so far (not a limit: the drive's ceiling is rpm_cap, 937.5 deg/s at the crank).
+SPEEDS = (60, 150, 200, 250)  # deg/s, the peak each motion is run at
 ROUNDTRIP = (  # the 85%-of-reach edge targets from home: 12 poses, each out and back
     ("x+62", [62, 0, 0, 0, 0, 0]), ("x-62", [-62, 0, 0, 0, 0, 0]), ("y+68", [0, 68, 0, 0, 0, 0]), ("y-54", [0, -54, 0, 0, 0, 0]),
     ("z+120", [0, 0, 120, 0, 0, 0]), ("z-19", [0, 0, -19, 0, 0, 0]), ("roll+33", [0, 0, 0, 33, 0, 0]), ("roll-33", [0, 0, 0, -33, 0, 0]),
     ("pitch+38", [0, 0, 0, 0, 38, 0]), ("pitch-38", [0, 0, 0, 0, -38, 0]), ("yaw+57", [0, 0, 0, 0, 0, 57]), ("yaw-57", [0, 0, 0, 0, 0, -57]),
 )
 STEP_DEG = 0.5  # the reported first-step time: the crank has moved this far from where it stood
-MIN_TRAVEL_DEG = 5.0  # a leg enters the lag only if it travels at least this far in the motion (a still leg's delay is noise: X47)
 STATUS_HZ = 800  # the real machine's STATUS rate (host/wire.py: fixed in every state): its quantization is one step per side
 LAG_SAMPLES = 2  # the lag tolerance: the baseline plus two host sample periods, one quantization step per side (16 §5)
 MOVE_TIMEOUT = 60.0  # s a move may take to finish (the longest roundtrip at 60 deg/s is ~3 s)
@@ -60,12 +62,14 @@ def load(path: Path = DATA) -> dict:
 
 def lag_ms(t, cmd_deg, read_deg) -> tuple[float | None, list[int]]:
     """(lag ms, the legs it averages) of one run or motion: host/tapestat.py's stat (the same function legsd's engine and the real hub
-    run), the mean of the per-leg delays over the legs that travel at least MIN_TRAVEL_DEG. (None, []) when the run is slow (no leg
-    moves fast enough for a delay) or no leg travels that far. Needs the train's host/tapestat.py."""
-    from .tapestat import stat  # noqa: PLC0415 — the delay's one computation (host/tapestat.py), lands with the train
+    run), the mean of the per-leg delays over the legs whose own command is fast enough to identify a delay (their peak ≥ tapestat's
+    MIN_PEAK, one encoder count per fine step: a leg that does not move that fast has no delay to find, whatever its travel).
+    (None, []) when the run is slow or no leg qualifies."""
+    from .tapestat import MIN_PEAK, stat  # noqa: PLC0415 — the delay's one computation (host/tapestat.py)
 
     cmd, rd = np.asarray(cmd_deg, float), np.asarray(read_deg, float)
-    legs = [i for i in range(6) if np.ptp(cmd[:, i]) >= MIN_TRAVEL_DEG]
+    tt = np.asarray(t, float)
+    legs = [i for i in range(6) if np.abs(np.gradient(cmd[:, i], tt)).max() >= MIN_PEAK]
     st = stat(t, cmd, rd)
     if not legs or st.get("slow") or "delay_leg_ms" not in st:
         return None, []
