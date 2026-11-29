@@ -131,6 +131,21 @@ for s in "${STEPS[@]}"; do
     fi
   fi
 
+  # a fixup: the resolutions rerere cannot replay (a file taken whole from a commit, not a conflict), as a patch from the
+  # step's own tree (tools/merge-train.fixups/<id>.patch, on this checkout). Applied once; a re-run finds it applied and skips it.
+  fixup="$ROOT/tools/merge-train.fixups/$id.patch"
+  if [ -f "$fixup" ]; then
+    if git apply --check "$fixup" 2>/dev/null; then
+      git apply --index "$fixup" && git -c rerere.enabled=true commit -q -m "merge-train fixup $id ($name): $(basename "$fixup")" \
+        || { echo "merge-train: fixup $fixup did not commit" >&2; stop_step=$id; break; }
+      echo "merge-train: step $id: fixup applied ($fixup)" >&2
+    elif git apply --reverse --check "$fixup" 2>/dev/null; then
+      echo "merge-train: step $id: fixup already in place" >&2
+    else
+      echo "merge-train: step $id: fixup $fixup does not apply to this tree" >&2; stop_step=$id; break
+    fi
+  fi
+
   head=$(git rev-parse --short HEAD)
   changed=$(git diff --name-only HEAD^1 HEAD 2>/dev/null | wc -l | tr -d ' ')
   npm run lint > "$OUT/$id.lint.log" 2>&1 && lint=PASS || lint=FAIL
