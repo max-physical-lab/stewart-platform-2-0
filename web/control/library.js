@@ -8,7 +8,7 @@ import { el } from './ui.js';
 
 export const GROUPS = {
   Control: ['power', 'target', 'script', 'collision', 'pitcher', 'disturb', 'legs'],
-  Calibration: ['calibrate', 'runbook'],
+  Calibration: ['calibrate'],
   Monitor: ['now', 'time', 'drives', 'tracking', 'ball', 'camera', 'compare'],
 };
 export const DEFAULT = [...GROUPS.Control, 'now', 'time']; // a first visit's desk

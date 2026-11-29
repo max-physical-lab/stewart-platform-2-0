@@ -1,4 +1,4 @@
-/* The Calibrate tab's cards and runbook strip (web/control/calibrate/): token colours only, text on a card at ≥ 4.5:1 in both themes
+/* The Calibrate tab's cards (web/control/calibrate/): token colours only, text on a card at ≥ 4.5:1 in both themes
    (--ink, --ink-muted on --card; the status words use the *-ink tokens). */
 .cal-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 4px 0; }
 .cal-note { margin: 6px 0 0; color: var(--ink-muted); font-size: var(--text-ui-s); }
@@ -9,15 +9,3 @@
 .cal-legtable th { color: var(--ink-muted); font-weight: var(--weight-regular); }
 .cal-hist { list-style: none; margin: 6px 0; padding: 0; color: var(--ink); }
 .cal-hist li { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 3px 0; border-bottom: 1px solid var(--card-line); }
-.cal-hstep { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
-.cal-step { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 4px 8px; align-items: start; padding: 6px 8px; color: var(--ink);
-  border: 1px solid var(--card-line); border-radius: var(--radius-field); }
-.cal-step small { display: block; color: var(--ink-muted); font-size: var(--text-ui-s); }
-.cal-n { width: 22px; height: 22px; border-radius: 50%; line-height: 22px; text-align: center; font-size: var(--text-ui-s);
-  background: var(--field); color: var(--ink); }
-.cal-step.done .cal-n { background: var(--ok-ink); color: var(--card); }
-.cal-step.next { border-color: var(--accent); }
-.cal-step.next .cal-n { background: var(--accent); color: var(--accent-ink); }
-.cal-chip { grid-column: 1 / -1; justify-self: start; font-size: var(--text-ui-s); color: var(--ink-muted); }
-.cal-step.done .cal-chip { color: var(--ok-ink); }
-.cal-step.next .cal-chip { color: var(--warn-ink); }

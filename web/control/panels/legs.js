@@ -45,13 +45,14 @@ export function legsPanel(desk, send) {
   const root = el('div', { class: 'legs-bench' }, table, trims, el('label', {}, 'to ', to, ' deg, peak ', peak, ' deg/s'), controls,
     el('label', {}, 'current ', ma, ' mA (all six)'), run, say);
   const card = desk.add({ id: 'legs', kind: 'card', title: 'Legs (crank-level)', sizes: ['m'], widths: { m: 300 }, body: [root] });
-  card.root.hidden = true; // shown by the first frame that carries legs (the crank-level rig)
+  let has = false; // the frames carry legs (the crank-level rig): the card wants to show. Through card.show, so its × and Components
+  card.show(false); // still decide (it set root.hidden itself every frame: the × did nothing, user 11-30)
 
   return {
     card,
     /** the frame's legs block: { state, theta, note, run, … } (host/crankmode.py snapshot) */
     frame(legs) {
-      card.root.hidden = legs === undefined;
+      if (has !== (legs !== undefined)) card.show(has = legs !== undefined);
       if (legs === undefined) return;
       state = legs.state ?? 'unknown';
       legRows(legs.theta ?? [], legs.cmd ?? []).forEach((r, i) => {
