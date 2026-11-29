@@ -45,20 +45,25 @@ def split(meshes: list[tuple[np.ndarray, np.ndarray]], planes) -> list[tuple[np.
     return meshes
 
 
-def cut_pieces(V: np.ndarray, F: np.ndarray, pad: float, tol: float, max_cuts: int = 3) -> list[np.ndarray]:
-    """The convex pieces of the part after the fewest rounds of plane cuts that bring every grown piece's overhang within the
-    corner bound √3 (pad + tol) (or the last round's pieces, if `max_cuts` rounds do not)."""
-    gate = np.sqrt(3) * (pad + tol)
-    meshes = [(V, F)]
-    pieces: list[np.ndarray] = []
-    for _ in range(max_cuts + 1):
-        pieces = [p for v, f in meshes for p in convex_pieces(v, f)]
-        worst, spike = 0.0, None
-        for p in pieces:
-            over, at = overhang_point(outer(p, pad + tol, tol), V, F)
-            if over > worst:
-                worst, spike = over, at
-        if worst <= gate or spike is None:
-            break
-        meshes = split(meshes, pick_planes(V, F, spike))
-    return pieces
+MAX_PIECES_PART = 48  # the most convex pieces a part may have, cuts included (refused past it: the RL pair budget)
+CUTS = 2  # one round: the two faces nearest the worst outside point (the slot's side faces); more rounds are not used
+
+
+def cut_pieces(V: np.ndarray, F: np.ndarray, pad: float, tol: float) -> list[np.ndarray]:
+    """The convex pieces of the part after at most one round of two plane cuts from its worst outside point (none if the
+    uncut decomposition already has no point past the bound). Refused past MAX_PIECES_PART pieces. The overhang is reported,
+    not gated (twin/proxies.py: a warning)."""
+    pieces = convex_pieces(V, F)
+    worst, spike = 0.0, None
+    for p in pieces:
+        over, at = overhang_point(outer(p, pad + tol, tol), V, F)
+        if over > worst:
+            worst, spike = over, at
+    if spike is None:
+        return pieces
+    meshes = split([(V, F)], pick_planes(V, F, spike, CUTS))
+    cap = max(4, MAX_PIECES_PART // max(1, len(meshes)))
+    cut = [p for v, f in meshes for p in convex_pieces(v, f, cap)]
+    if len(cut) > MAX_PIECES_PART:
+        raise ValueError(f"{len(cut)} convex pieces after the cuts, past the budget of {MAX_PIECES_PART}")
+    return cut
