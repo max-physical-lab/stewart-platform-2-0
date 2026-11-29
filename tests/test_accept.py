@@ -58,14 +58,28 @@ def test_each_motion_carries_its_baseline_and_the_sequence_is_the_pinned_one():
 
 def test_the_baseline_pins_both_delay_columns_and_the_worst_runs():
     b = accept.load()["baseline"]
-    assert b["roundtrip"]["max_err_deg"] == 2.497 and b["roundtrip"]["worst_run"] == "run-20261129-112837"  # X47: the per-leg rule (old 2.707 / 112717)
+    assert b["roundtrip"]["max_err_deg"] == 3.601 and b["roundtrip"]["worst_run"] == "run-20261129-112837"  # X63 ③: 1.5 x q99 (was the worst run 2.497)
     assert b["roundtrip"]["n_runs"] == 52 and b["roundtrip"]["delay_runs"] == 52
-    assert b["sequence"]["max_err_deg"] == 0.651 and b["sequence"]["worst_run"] == "run-20261129-115953"  # X47 (old 1.637 / 120000)
+    assert b["sequence"]["max_err_deg"] == 0.972 and b["sequence"]["worst_run"] == "run-20261129-115953"  # X63 ③ (was 0.651)
     assert b["sequence"]["n_runs"] == 14 and b["sequence"]["delay_runs"] == 14
     assert b["roundtrip"]["x47"]["old"] == {"max_err_deg": 2.707, "delay_ms": 13.0, "worst_run": "run-20261129-112717"}
+    assert b["roundtrip"]["x61"]["previous"]["max_err_deg"] == 2.497 and b["sequence"]["x61"]["previous"]["max_err_deg"] == 0.651
     assert b["sequence"]["x47"]["old"] == {"max_err_deg": 1.637, "delay_ms": 12.73, "worst_run": "run-20261129-120000"}
     for kind in ("roundtrip", "sequence"):
         assert b[kind]["delay_ms"] > 0 and 10 < b[kind]["legsd_delay_ms"] < 20  # like-for-like (gated) and legsd's own (kept)
+
+
+def test_the_pin_is_1_5_q99_and_leave_one_out_fires_nowhere():
+    """X63 ③: pin_max = 1.5 x q99 of the group's per-run max_err. Recomputed from the stored per-run lists; each run against the pin of the
+    others fires 0 times (the lists are the provenance runs, the rule is the one in x61.rule)."""
+    import numpy as np
+
+    for base in accept.load()["baseline"].values():
+        x = base["x61"]
+        m = np.array(x["per_run"]["max_err_deg"])
+        assert len(m) == x["n"] == base["n_runs"] and len(x["per_run"]["runs"]) == len(m)
+        assert base["max_err_deg"] == round(1.5 * float(np.quantile(m, 0.99)), 3)
+        assert sum(1 for i in range(len(m)) if m[i] > 1.5 * np.quantile(np.delete(m, i), 0.99)) == 0 == x["loo_fires"]
 
 
 def test_the_data_file_on_disk_is_rebuilt_from_its_own_pins(tmp_path):
@@ -134,7 +148,7 @@ def test_the_verdict_is_against_the_error_and_the_lag_tolerance():
     base = accept.load()["baseline"]["roundtrip"]
     tol = accept.tolerance_ms(base["delay_ms"], 1.25)  # the real machine's 800 Hz STATUS
     assert accept.verdict(2.0, tol - 0.1, base, tol) == "pass"
-    assert accept.verdict(2.8, tol - 0.1, base, tol) == "fail"  # the max error gate: baseline 2.707
+    assert accept.verdict(3.7, tol - 0.1, base, tol) == "fail"  # the max error gate: 1.5 x q99 = 3.601 (X63 ③)
     assert accept.verdict(2.0, tol + 0.1, base, tol) == "fail"
     assert accept.verdict(0.0, None, base, tol) == "fail: no identifiable lag"
 

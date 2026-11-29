@@ -42,9 +42,12 @@ class _Acc:
                 return TOP_MS if k == BINS else round((k + 1) * BIN_MS, 6)
         raise AssertionError("histogram count disagrees with n")
 
-    def out(self) -> dict:
-        return {"loop_ms_max": 1e3 * self.peak, "loop_ms_mean": 1e3 * self.total / self.n if self.n else 0.0,
-                "overruns": self.over, "loops": self.n, "p99_ms": self.p99(), "p99_samples": self.n}
+    def out(self, hist: bool = False) -> dict:
+        d = {"loop_ms_max": 1e3 * self.peak, "loop_ms_mean": 1e3 * self.total / self.n if self.n else 0.0,
+             "overruns": self.over, "loops": self.n, "p99_ms": self.p99(), "p99_samples": self.n}
+        if hist:  # the whole period histogram, fixed bins (X63 ②): only the non-empty bins, [bin, count]; bin k covers [k, k+1) * BIN_MS
+            d["period_hist"] = {"bin_ms": BIN_MS, "top_ms": TOP_MS, "counts": [[k, c] for k, c in enumerate(self.hist) if c]}
+        return d
 
 
 class LoopStats:
@@ -64,5 +67,6 @@ class LoopStats:
         """Start a new window (a run's arming)."""
         self._win = _Acc(self.hz)
 
-    def window(self) -> dict:
-        return self._win.out()
+    def window(self, hist: bool = False) -> dict:
+        """The window's numbers; hist=True adds the period histogram (written into a run's end line, not into the 5 Hz status)."""
+        return self._win.out(hist)

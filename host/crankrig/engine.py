@@ -98,7 +98,7 @@ class Engine:
 
     def run_end(self, phase: str, why: str = "") -> None:
         run = self.run
-        if run is None or not run.end(phase, why, self.clock.now(), loop=self.loop.window()):
+        if run is None or not run.end(phase, why, self.clock.now(), loop=self.loop.window(hist=True)):
             return
         self.s.log.add("run", phase=phase, why=why, prog=run.prog, file=run.file)
         if run.file:  # the delay and the error after it: off the tick (the fit is ~0.1 s of numpy)

@@ -13,7 +13,8 @@ import pytest
 from host import tape, tapestat
 from host.legs import gap
 from host.crankrig.run import EASE, Run
-from host.crankrig.crankmap import HOLD_ERR, RAMP_ERR, RUN_PEAK, Refused, err_limit, parse_start, q_th, size_run, th_q
+from host.crankrig import errgate
+from host.crankrig.crankmap import HOLD_ERR, RUN_PEAK, Refused, err_limit, parse_start, q_th, size_run, th_q
 
 REAL = str(Path(__file__).parent / "fixtures" / "legs_realrun.jsonl.gz")  # run-20261128-002810 of the real bench (ticks rounded to 1e-4 deg)
 TH0 = np.full(6, 16.0)
@@ -139,8 +140,10 @@ def test_cosine_runs_are_sized_and_refused():
 
 
 def test_error_gates():
-    assert err_limit((), 0, None, None) == HOLD_ERR and err_limit([2], 2, None, None) == RAMP_ERR and err_limit([2], 3, "done", None) == HOLD_ERR
-    assert err_limit((), 0, "arming", None) == HOLD_ERR  # (a run not yet commanded holds)
+    th = errgate.thresholds()  # X63 ①: the derived values inside their scope (the CURRENT 4 deg is the fallback)
+    assert err_limit((), 0, None, None) == th["hold"] and err_limit([2], 2, None, None) == th["ramp"] and err_limit([2], 3, "done", None) == th["hold"]
+    assert err_limit((), 0, None, None, scope="envelope") == HOLD_ERR == 4.0  # the envelope modes keep the current values
+    assert err_limit((), 0, "arming", None) == th["hold"]  # (a run not yet commanded holds)
     for phase in ("running", "pausing", "paused"):
         assert err_limit((), 0, phase, None) is None  # a run's error is recorded, never a gate...
         assert err_limit((), 0, phase, 2.5) == 2.5  # ...unless it asked for one
