@@ -119,6 +119,7 @@
 | H0 | P1.10 之前一直有效 | 無 | 無 | felix 現行校準檔不被新程式碼寫入；pid 18708 仍跑 pre-P0 `calib.save`（V15），此期間禁止 `ident.bringup --real` 與任何 `calcli` 寫入 | 無 |
 | H1 | P1.10 擁有者切換 | EA-RC 綠；V9 的 assets lane 已結束；U1、U13 已回答 | 確認 rig 與平板在 pose 0 或在支撐塊上；手放電源 | `lg quit` 後 5 s 內 `lsof /dev/cu.usbmodem11301` 為空；`host.client --hub real hello` 顯示 kind=real、power=off、rig 正確、`calibration.legacy`；`serial.owner` 指名 `com.stewart2.real` | `launchctl bootout gui/$(id -u)/com.stewart2.real`；`lsof` 為空；`nohup ~/tmp/sp2/bin/lg start`（`z-wt` 保留 7 天） |
 | H1a | 新增：24 V 上電 | H1 通過 | 打開驅動器 24 V | `status` 顯示六顆有限讀值、`link.bad = 0`；`power clear` 或 reset 後 G474 為 `off`（不是 `fault`） | 關 24 V |
+| H1b | 新增（X35／SD10，fc4f910c）：驅動器 OFF 時的暖機停頓 | H1a | 驅動器 24 V 開、未 Enable | 觸發 plant 暖機（重啟擁有者或 `warm`），整段期間 `link.bad = 0`、G474 無 USB 故障、狀態維持 `off`；記下最大 STATUS 間隔（emu 為 166 ms，主機停頓 185–219 ms），確認實機 USB/CDC 也會把停頓期間的資料堆在緩衝裡（PC 看門狗 LINK_TIMEOUT 50 ms 靠這個行為；交接期間預算放寬到 0.5 s） | 關 24 V；若有連線故障則暖機改為只在 24 V 關閉時進行 |
 | H2 | 第一次 Enable | H1a | 在 playground 按 Enable | 6 s 內到 `on`；無 `jump` 故障（跳變守衛 2° 與 3°） | `power stop` |
 | H3 | 第一次 Release | H2；在 pose 0 | 兩段式 Release | 到 `off` | 不適用 |
 | H4 | 第一次動作 | H3 | 在場觀看 | 平台 rig：Z +2 mm、速度 0.2；crank-level rig：`legs move all θ+1 --peak 3`。到位，追蹤誤差 <4° | Stop |
