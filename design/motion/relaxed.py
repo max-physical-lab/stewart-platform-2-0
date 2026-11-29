@@ -20,6 +20,7 @@ from common import DT, straight  # noqa: E402
 from topp import TorqueBand  # noqa: E402
 
 DEG = np.pi / 180
+SCALE = 1000.0  # the torque equation's scale for toppra (see topp_time)
 
 
 def caps(M) -> dict:
@@ -82,7 +83,10 @@ def topp_time(M, a, b, cap: float, pts: int = 400) -> float:
     a_c = np.einsum("kij,kj->ki", Ms, q1)
     b_c = np.einsum("kij,kj->ki", Ms, q2) + hs
     lim = np.full((pts, M.n), tau_cap(M))
-    inst = algo.TOPPRA([tc.JointVelocityConstraint(np.array([[-cap, cap]] * M.n)), TorqueBand(a_c, b_c, gs, lim)], path,
+    # toppra's seidel solver is ill-conditioned on this equation (a ~ 1e-3, c ~ 0.3): unscaled, feasible problems come back
+    # infeasible (roll +33: feasibility not monotone in the limit). Scaling the whole equation by SCALE fixes it; the profile
+    # is checked on the grid against the unscaled cap (validate_grid.py), to 0.1 %.
+    inst = algo.TOPPRA([tc.JointVelocityConstraint(np.array([[-cap, cap]] * M.n)), TorqueBand(SCALE * a_c, SCALE * b_c, SCALE * gs, SCALE * lim)], path,
                        gridpoints=s, solver_wrapper="seidel")
     traj = inst.compute_trajectory(0, 0)
     return float("inf") if traj is None else float(traj.duration)

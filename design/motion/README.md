@@ -93,3 +93,40 @@ Neither tool is adopted or rejected on these numbers. The plant tracking-error c
 - `common.py`: model, budget, motion sets, metrics (the stored-spread patch is here).
 - `b1_minjerk.py` + `out/b1_minjerk.json`: the baseline (felix run).
 - `topp.py`, `grid.py`, `b1.py`, `b1_grid.py`: the TOPP-RA and grid attempts (§3, not converged; kept so the failure can be reproduced).
+
+## 7. Verdict table (relaxed bound, scaled solve; 2026-11-29)
+
+Supersedes §3's TOPP-RA status. The unscaled toppra solve (seidel) is ill-conditioned on this equation (a ~ 1e-3, c ~ 0.3):
+feasibility is not monotone in the torque limit, so feasible legs came back "infeasible" and returned profiles were slow. Scaling the
+whole torque equation by 1000 fixes it; `validate_grid.py` checks the scaled profile on the grid (torque within 0.1 % of the cap).
+plan_move's own min-jerk profile satisfies every grid constraint (validation on roll +33 and y −54: zero violations).
+
+Relaxed model: torque cap a_max/per_torque (no power, no chatter), crank speed cap per regime. Gain = 1 − T_topp/T_minjerk, both
+under the same relaxed caps (min-jerk by bisection). Roundtrip = out + back. Source: `out/relaxed_bound.json`.
+
+| regime | median gain, 12 roundtrips | valid | bar (≥ 20 %) |
+|---|---|---|---|
+| speed 1 (rpm cap, 16.36 rad/s) | 18.5 % | 11 of 12 | **misses** |
+| vmax 250 deg/s | 44.5 % | 11 of 12 | passes |
+| vmax 60 deg/s | 46.9 % | 12 of 12 | passes |
+
+Legs with no TOPP-RA solution (n/a): z−19 at speed 1 and 250 deg/s; the others all solve. The gains are an **upper bound** (relaxed
+model), so the bound passes only where the bar is cleared with margin: the two vmax regimes.
+
+14-waypoint sequence (`out/sequence_bound.json`, relaxed caps):
+
+| regime | min-jerk with stops (s) | TOPP-RA with stops (s) | gain, stops | TOPP-RA blended (s) |
+|---|---|---|---|---|
+| speed 1 | 0.596 | 0.484 | 18.7 % | 0.771 |
+| 250 deg/s | 1.356 | 0.814 | 40.0 % | 2.189 |
+| 60 deg/s | 5.651 | 3.070 | 45.7 % | 9.100 |
+
+Blended is slower than stops (−29 % to −61 %). Not a solver contradiction: the blended path is a cubic spline through the waypoints,
+38 % longer than the straight segments (metric: 187.8 vs 136.0) and it overshoots the waypoint box by about 3 mm in z. The blended
+problem is a different path. A fair blended test needs the same geometry at the joins (corner rounding), not built yet.
+
+Status of the coordinator's steps:
+- tangent-exact formulation: not started (the bound passes only at the vmax caps, which are where M3 applies).
+- jerk (TOPP-RA's s̈ jumps), gearbox-spectrum measure, Ruckig smoothing: not started.
+- B2 on synthetic streams: not started.
+- Open: z−19 infeasible at speed 1 and 250 deg/s (not diagnosed; the validation was on roll +33 and y −54).
