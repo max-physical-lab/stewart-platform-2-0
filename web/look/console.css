@@ -44,11 +44,10 @@
 .console .lwhere { color: var(--ink-muted); }
 .console .lcounts { font-size: var(--text-label); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 
-/* End loads (a sim's): dimmed while no load acts (its room kept). E-stop is the Power card's (power.js, pinned on the desk) */
-.console .stop { gap: var(--space-2); padding-top: var(--space-2); padding-bottom: var(--space-2); }
+/* End loads (a sim's), at the TOOL row's end: dimmed while no load acts (its room kept). E-stop is the Power card's (power.js) */
 .console .opt.danger { background: var(--danger); color: var(--danger-ink); }
 .console .opt.danger:hover:not(:disabled) { background: var(--danger); filter: brightness(1.12); }
-.console .endloads { flex: 1; min-height: 30px; }
+.console .endloads { margin-left: auto; padding: 2px var(--space-3); }
 .console .endloads[data-off] { opacity: 0.28; pointer-events: none; }
 
 /* the mode switch (modeswitch.js, at the top of Pose control): Hold | Streaming | Position | Auto, a segmented group each
@@ -76,16 +75,15 @@
 /* TOOL: Move | Hand (a sim's) */
 .console .tools .opt { display: inline-flex; align-items: center; gap: 3px; padding: 2px var(--space-3); }
 
-/* status: one line, always there */
-.console .status { min-height: 26px; padding-top: 2px; padding-bottom: 2px; display: block; line-height: 22px; overflow: hidden;
-  text-overflow: ellipsis; font-size: var(--text-label); color: var(--ink-muted); }
+/* status: the foot's room, one line, always there (its title has it all) */
+.console .status { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--text-label);
+  color: var(--ink-muted); }
 .console .status::before { content: '●'; margin-right: var(--space-2); color: var(--ok-ink); }
 .console .status[data-tone="lock"] { color: var(--warn-ink); } .console .status[data-tone="lock"]::before { color: var(--warn-ink); }
 .console .status[data-tone="said"] { color: var(--soft-ink); } .console .status[data-tone="said"]::before { color: var(--soft-ink); }
 
-/* foot: (a phone's Components), Ghost, View ▾, ⌘K */
-.console .foot { gap: 2px; padding-left: var(--space-3); padding-right: var(--space-3); }
-.console .foot .gap { flex: 1; }
+/* foot: the status, (a phone's Components), Ghost, View ▾, ⌘K */
+.console .foot { gap: 2px; padding-right: var(--space-3); }
 .console .libbtn { display: none; }
 .console > .more { display: none; }
 
@@ -111,9 +109,9 @@ body.phone .console > .head { grid-row: 1; grid-column: 1; min-height: 44px; pad
 body.phone .console > .more { grid-row: 1; grid-column: 3; display: block; width: 40px; min-height: 38px; align-self: center; font-size: var(--text-big); line-height: 1; padding: 0; }
 body.phone .console .msub { display: none; }
 body.phone .console .endloads[data-off] { display: none; }
-body.phone .console .endloads { min-height: 38px; }
 body.phone .modesw .seg .opt { min-height: 36px; font-size: var(--text-ui); }
-body.phone .console:not(.open) > :is(.driver, .link, .time, .world, .foot) { display: none; }
+body.phone .console:not(.open) > :is(.driver, .link, .time, .world) { display: none; }
+body.phone .console:not(.open) .foot > :not(.status) { display: none; } /* closed: the status line stays */
 body.phone .console.open { box-shadow: inset 3px 0 0 var(--kind), var(--shadow-raised); }
 body.phone .console .opt { min-height: 36px; }
 body.phone .console input[type=range] { --thumb-size: 22px; }

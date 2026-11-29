@@ -125,13 +125,15 @@ export function shut(region, closed) {
 
 // A status line whose tone (ok / bad / warn / '') can change. lines (1 | 2):
 // a live note that keeps that many lines, empty or not, so the card does not
-// change height as it changes (longer text is clipped; its title has it all).
+// change height as it changes (longer text is clipped; its title has it all) —
+// except an error (tone bad), which is never clipped: it shows whole, however
+// many lines it takes (user 11-30: a refusal cut to "…" told nothing).
 export function note(lines = 0) {
   const base = lines ? `note keep${lines}` : 'note';
   const p = el('p', { class: base });
   return { root: p, set: (text, tone = '') => {
     p.textContent = text;
-    p.className = `${base} ${tone}`;
+    p.className = `${tone === 'bad' ? 'note' : base} ${tone}`;
     if (lines) p.title = text;
   } };
 }

@@ -75,7 +75,7 @@ test('a sim has TIME and TOOL and no LINK; a real machine has LINK and neither',
   assert.deepEqual(['time', 'world', 'link'].map((c) => rowOf(c).hidden), [false, false, true]);
   b.configure(null, 'real');
   assert.deepEqual(['time', 'world', 'link'].map((c) => rowOf(c).hidden), [true, true, false]);
-  assert.equal(rowOf('stop').hidden, true, 'nothing to end on a real machine');
+  assert.equal(button('End loads').hidden, true, 'nothing to end on a real machine');
 });
 
 test('the help in View ▾: a heading and a list per group, the page words kept', () => {

@@ -4,11 +4,12 @@
 //   head      which machine (machinepill.js: SIM blue | REAL red badge, name, its clock or its link)
 //   DRIVER    who drives (lease.js), Take control
 //   LINK      the real machine's device and counters (not on a sim)
-//   End loads a sim's: lit while a load acts (E-stop is the Power card's, pinned: power.js; the modes are Pose control's: modeswitch.js)
 //   TIME      a sim's: Pause (pause.js), the time scale (timescale.js: log, to hello.sim.kMax, hatched past what this computer runs)
-//   TOOL      a sim's: the tool of a press on the view (✥ Move | ✋ Hand, pointer.js; M / D); its windows are the Components menu's
-//   status    why the controls wait (lock), else what a press was refused (say, 4 s), else ready: one line, always there
-//   foot      Components (a phone's: library.js; a desktop's is at the top left), Ghost, View ▾ (viewmenu.js), ⌘K (palette.js)
+//   TOOL      a sim's: the tool of a press on the view (✥ Move | ✋ Hand, pointer.js; M / D), and End loads at its end (the Hand's
+//             loads: lit while one acts). E-stop is the Power card's (pinned: power.js); the modes are Pose control's (modeswitch.js)
+//   foot      the status (why the controls wait, else what a press was refused (say, 4 s), else ready: always there, the row's
+//             room), then Components (a phone's: library.js), Ghost, View ▾ (viewmenu.js), ⌘K (palette.js)
+// (user 11-30: End loads and the status had a row each — two flat strips of equal weight; they share the rows they belong to)
 // A phone (body.phone, win/phone.js): across the top, the head, its ⋯ opens the rest under it.
 import { LO, ceiling, cut, rateText, settle } from './timescale.js';
 import { icon } from './disturb/gicons.js';
@@ -28,7 +29,6 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
   // ---- End loads (a sim's) ----
   const endLoads = el('button', { class: 'opt danger endloads', 'data-off': '', title: 'end every load and take the weight off',
     onclick: () => onEndLoads() }, 'End loads');
-  const stop = row('stop', null, endLoads);
 
   // ---- TIME (a sim's) ----
   const rate = el('input', { type: 'range', id: 'rate', 'data-verb': 'sim.timescale', 'data-widget': 'bar.rate', min: LO, max: 2, step: 0.01,
@@ -47,10 +47,10 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
 
   // ---- TOOL (a sim's): what a press on the view does ----
   const toolBox = el('div', { class: 'seg tools' });
-  const world = row('world', 'TOOL', toolBox);
+  const world = row('world', 'TOOL', toolBox, endLoads);
 
   // ---- status: the lock's reason, else what was refused (4 s), else ready ----
-  const status = el('div', { class: 'row status', role: 'status' }, READY);
+  const status = el('div', { class: 'status', role: 'status' }, READY);
   let why = null, said = '', sayT = 0;
   const paintStatus = () => {
     const t = why ?? (said || READY);
@@ -59,15 +59,15 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
     status.dataset.tone = why ? 'lock' : said ? 'said' : 'ready';
   };
 
-  // ---- foot: (a phone's Components), Ghost, View ▾, ⌘K ----
+  // ---- foot: the status, (a phone's Components), Ghost, View ▾, ⌘K ----
   let ghostOn = true;
   const ghost = opt('Ghost', 'show the target pose (translucent)', () => { ghostOn = !ghostOn; ghost.classList.toggle('on', ghostOn); onGhost(ghostOn); });
   ghost.classList.add('on');
   const view = viewMenu({ show, feed, onReset });
-  const foot = row('foot', null, tabs, el('span', { class: 'gap' }), ghost, view.button, palette);
+  const foot = row('foot', null, status, tabs, ghost, view.button, palette);
 
   const root = el('nav', { class: 'console sys', 'data-kind': 'sim', 'aria-label': 'machine console' },
-    machine?.head, row('driver', null, lease), machine?.link, stop, time, world, status, foot);
+    machine?.head, row('driver', null, lease), machine?.link, time, world, foot);
   document.body.append(root, view.pop);
   // where what hangs from the top of the page starts (--bar-bottom: the paused badge, the rebuilt prompt): under the
   // console when it runs across the top (a phone), else the page's own top
@@ -117,7 +117,7 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
       root.dataset.kind = simInfo ? 'sim' : kind;
       kMax = simInfo?.kMax ?? null;
       time.hidden = world.hidden = !simInfo;
-      stop.hidden = !simInfo?.disturb;
+      endLoads.hidden = !simInfo?.disturb;
       if (machine?.link) machine.link.hidden = !!simInfo;
       if (toolBtn) toolBtn.disturb.hidden = !simInfo?.disturb;
       if (!kMax) return;
