@@ -17,4 +17,7 @@ done
 echo "admit.lock holders: $(lsof "$d/admit.lock" 2>/dev/null | tail -n +2 | wc -l | tr -d ' ')"
 echo "uv cache lock holders: $(lsof "$HOME/.cache/uv/.lock" 2>/dev/null | tail -n +2 | wc -l | tr -d ' ')"
 ps -axo pid,ppid,etime,stat,command | grep -E '[u]v (sync|run)|[l]ockf -k|[l]ane\.sh' | cut -c1-170 | sed 's/^/proc /'
+# the keyed venvs (tools/felix-venv.sh, X25): venvs older than 7 days with no process running from them — REPORT ONLY, nothing is removed
+here=$(cd "$(dirname "$0")" && pwd)
+[ -f "$here/felix-venv.sh" ] && sh "$here/felix-venv.sh" gc "$HOME/.cache/sp2-venv" 7 2>/dev/null | sed 's/^/state /' || :
 exit 0

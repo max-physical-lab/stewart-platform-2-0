@@ -36,10 +36,11 @@ def test_the_state_dump_is_empty_for_an_empty_lane(tmp_path):
     assert out.returncode == 0 and "queue " not in out.stdout
 
 
-def test_felix_run_bounds_and_logs_its_uv_sync_and_wires_the_heartbeat():
+def test_felix_run_uses_the_keyed_venv_and_wires_the_heartbeat():
     src = (ROOT / "tools" / "felix-run.sh").read_text()
     assert subprocess.run(["sh", "-n", str(ROOT / "tools" / "felix-run.sh")], capture_output=True).returncode == 0
-    assert "perl -e 'alarm shift; exec @ARGV'" in src  # bounded by SP2_FELIX_SYNC_S (default 900 s)
-    assert "uv sync --frozen --group rl > $run.sync.log" in src  # not -q: uv's lock waits are written, not hidden
+    assert "sh tools/felix-venv.sh ensure" in src  # the venv for this uv.lock: built once, stamped, then used as it is
+    assert "UV_PROJECT_ENVIRONMENT=$(q \"$venv\")" in src and "UV_NO_SYNC=1" in src  # the job runs in it, with no sync of its own
+    assert "uv sync --frozen --group rl -q" not in src  # the per-run silent sync is gone (X25)
     assert "tools/felix-state.sh" in src and "heartbeat_start" in src and "heartbeat_stop" in src
     assert "SP2_FELIX_HEARTBEAT_S" in src
