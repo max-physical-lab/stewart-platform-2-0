@@ -165,7 +165,7 @@ def kind_of(hello: dict) -> tuple[str, str]:
 
 def banner(hello: dict) -> str:
     kind, dev = kind_of(hello)
-    return f"[{kind.upper()} {dev} rig={hello.get('rig', 'platform')} sha={str(hello.get('build') or '-')[:12]}]"
+    return f"[{kind.upper()} {dev} rig={rig_of(hello)} sha={str(hello.get('build') or '-')[:12]}]"
 
 
 def _route(url: str, r: Route, ns: argparse.Namespace, timeout: float) -> None:
@@ -219,7 +219,7 @@ def _builtin(c: Client, ns: argparse.Namespace) -> None:
         print(json.dumps(c.frame()))
     elif ns.cmd == "verbs":
         kind = kind_of(c.hello())[0]
-        print(json.dumps(c.hello().get("verbs") or verbs.hello_verbs(kind, c.hello().get("rig", "platform")), indent=1))
+        print(json.dumps(c.hello().get("verbs") or verbs.hello_verbs(kind, rig_of(c.hello())), indent=1))
     elif ns.cmd == "watch":
         end = time.monotonic() + ns.secs
         while time.monotonic() < end:
@@ -232,6 +232,11 @@ def _builtin(c: Client, ns: argparse.Namespace) -> None:
 
 # a list that starts with a minus (`--target -12,12,5,0,-8,10`): argparse takes it for an option (only a lone negative number passes)
 _NEG_LIST = re.compile(r"^-[\d.]+(,[-+\d.eE]*)+$")
+
+
+def rig_of(hello: dict) -> str:
+    """The hub's rig: hello.machineInfo.rig (host/hostframe.py), else a bare hello's own, else the platform."""
+    return (hello.get("machineInfo") or {}).get("rig") or hello.get("rig") or "platform"
 
 
 def joined(argv: list[str]) -> list[str]:
@@ -262,7 +267,7 @@ def main(argv=None) -> None:
             if msg is None or not isinstance(row, verbs.Verb):
                 return _builtin(c, ns)
             kind = kind_of(c.hello())[0]
-            if why := verbs.allowed(row, kind, c.hello().get("rig", "platform")):
+            if why := verbs.allowed(row, kind, rig_of(c.hello())):
                 sys.exit(f"Refused: {why}")
             if row.lease == "lease":
                 if kind == "real" and ns.hub != "real":  # (the default is dev: only a literal `--hub real` says real)

@@ -85,3 +85,8 @@ def test_a_value_starting_with_a_minus_reaches_its_option():
     assert cli.joined(["move", "--target", "-12,12,5,0,-8,10", "--speed", "-1"]) == ["move", "--target=-12,12,5,0,-8,10", "--speed", "-1"]
     ns = cli.parser().parse_args(cli.joined(["move", "--target", "-12,12,5,0,-8,10"]))
     assert ns.target == [-12.0, 12.0, 5.0, 0.0, -8.0, 10.0]
+
+
+def test_the_rig_is_read_where_hello_carries_it():
+    assert cli.rig_of({"machineInfo": {"rig": "crank-level"}}) == "crank-level"
+    assert cli.rig_of({"rig": "platform"}) == "platform" and cli.rig_of({}) == "platform"
