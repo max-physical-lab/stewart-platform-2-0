@@ -118,6 +118,12 @@ for s in "${STEPS[@]}"; do
       for f in $unresolved; do
         if grep -q '^<<<<<<< ' "$f"; then hand="$hand $f"; else git add -- "$f"; rerere_files="$rerere_files $f"; fi
       done
+      # a step with a fixup patch: its hand conflicts take ours by default, and the fixup carries the resolution (a visible commit)
+      defaulted=""
+      if [ -n "$hand" ] && [ -f "$ROOT/tools/merge-train.fixups/$id.patch" ]; then
+        for f in $hand; do git checkout --ours -- "$f" && git add -- "$f" || { echo "merge-train: could not take ours for $f" >&2; }; done
+        defaulted="$hand"; hand=""
+      fi
       if [ -n "$hand" ]; then
         echo "| $id | $name | $3 | - | - | CONFLICT (rerere resolved:${rerere_files:- none}) | - | - | STOP: resolve by hand, git add, then --continue --from $id |" >> "$TABLE"
         echo "merge-train: step $id ($name, origin/$3) needs a person for:$hand" >&2
@@ -125,7 +131,7 @@ for s in "${STEPS[@]}"; do
         stop_step=$id; break
       fi
       git -c rerere.enabled=true commit -q --no-edit || { echo "merge-train: could not commit the rerere-resolved merge of $name" >&2; stop_step=$id; break; }
-      conflicts="rerere:${rerere_files# }"
+      conflicts="rerere:${rerere_files# } fixup-default-ours:${defaulted# }"
     elif [ "$rc" -ne 0 ]; then
       echo "merge-train: step $id merge failed (see $OUT/$id.merge.log)" >&2; stop_step=$id; break
     fi

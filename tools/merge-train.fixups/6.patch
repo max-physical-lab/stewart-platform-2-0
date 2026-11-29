@@ -1,0 +1,28 @@
+diff --git a/tests/test_verbs.py b/tests/test_verbs.py
+index 5178c1f6..e47833e6 100644
+--- a/tests/test_verbs.py
++++ b/tests/test_verbs.py
+@@ -22,12 +22,12 @@ TAKE = ("claim", "take")  # P1.3b (U2): a person's takeover, every connection ma
+ SHADOW_ON, SHADOW_OFF = ("shadow", "on"), ("shadow", "off")  # P2.4c: the shadow beside a real machine (12 §3.1), free, refused without SP2_SHADOW
+ READY = ("readiness", "get")  # P1.4: every page's, paused too
+ DELIBERATE = {
+-    ("free", "real"): ({SS, TAKE, READY, ("agent", "arm"), ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "job"), ("cal", "next"), SHADOW_ON, SHADOW_OFF}, set()),  # the cal reads (P3.5a): free
++    ("free", "real"): ({SS, TAKE, READY, ("agent", "arm"), ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "job"), ("cal", "next"), SHADOW_ON, SHADOW_OFF, ("ladder", "status")}, set()),  # the cal reads (P3.5a): free
+     ("free", "sim"): ({TAKE, READY, ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "job"), ("cal", "next")}, {REL}),  # Release is guarded on every kind: the holder's; the cal reads answer on the sim too (P3.5b); agent.arm: a GUI's (P1.11)
+     ("drives", "real"): ({"calrun"}, {"stream", "record"}),  # no stream on real; {type: record} is gone (00-R3: script's record); calrun: writes drive (P3.5a)
+     ("coalesced", "real"): (set(), {"stream", "ranges"}),  # sim-only types
+     ("with_action", "sim"): ({"claim", "readiness", "cal"}, set()),  # claim.take, readiness.get, cal (P3.5b)
+-    ("with_action", "real"): ({"claim", "readiness", "agent", "legs", "calrun", "fw", "cal", "shadow"}, {"sim"}),  # legs, calrun: the crank-level rows (P1.7); fw: the console (P1.9b)
++    ("with_action", "real"): ({"claim", "readiness", "agent", "legs", "calrun", "fw", "cal", "shadow", "ladder"}, {"sim"}),  # legs, calrun: the crank-level rows (P1.7); fw: the console (P1.9b)
+ }
+ 
+ 
+@@ -42,7 +42,7 @@ def test_derived_policy_equals_previous_except_listed():
+             assert _diff(field, kind, old) == DELIBERATE.get((field, kind), (set(), set())), (field, kind)
+     assert verbs.policy_for("emu") == verbs.policy_for("real")
+     assert verbs.taken("sim") - OLD_TAKEN == {("claim", None), READY} and OLD_TAKEN <= verbs.taken("sim")  # claim: D18 (no simulated time)
+-    assert verbs.message_types() == OLD_KINDS - {"record"} | {"readiness", "agent", "legs", "calrun", "fw", "cal", "shadow"}
++    assert verbs.message_types() == OLD_KINDS - {"record"} | {"readiness", "agent", "legs", "calrun", "fw", "cal", "shadow", "ladder"}
+ 
+ 
+ def test_rows_unique_and_type_level_flags_are_uniform():
