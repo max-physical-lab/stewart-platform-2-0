@@ -8,6 +8,7 @@ import json
 import os
 import time
 
+import aiohttp
 import numpy as np
 from aiohttp.test_utils import TestClient, TestServer
 
@@ -23,10 +24,17 @@ async def next_msg(ws, kind, timeout=30.0, has=None, **want):
     """The next message of `kind` with these fields (and `has` in its message) on the socket; AssertionError after `timeout` s (aiohttp's own
     receive timeout does not end a wait for a message that never comes: a test must not hang)."""
     async def read():
+        reason = "no message yet"  # the server's last text message: what it said before the socket ended
         while True:
-            m = json.loads((await ws.receive()).data)
+            f = await ws.receive()
+            if f.type != aiohttp.WSMsgType.TEXT:  # a close frame's data is its code (an int): the socket ended before the message came
+                raise AssertionError(f"the socket closed (code {f.data}) before {kind} {want or ''}: the server's last message: {reason}")
+            m = json.loads(f.data)
             if m.get("type") == kind and all(m.get(k) == v for k, v in want.items()) and (has is None or has in m.get("message", "")):
                 return m
+            if m.get("type") == "error" and m.get("fatal") and kind != "error":  # the hub stops: no live session (its build failed)
+                raise AssertionError(f"the server stopped before {kind}: {m.get('message')}")
+            reason = m.get("message", m.get("type"))
     try:
         return await asyncio.wait_for(read(), timeout)
     except TimeoutError:
