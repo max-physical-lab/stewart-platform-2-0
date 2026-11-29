@@ -111,3 +111,11 @@ def test_module_imports_without_mujoco():
     r = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, cwd=ROOT)
     assert r.returncode == 0, r.stderr[-800:]
     assert r.stdout.strip() == "[]", r.stdout
+
+
+def test_a_flat_calibration_applies_nothing(tmp_path):
+    """A flat file (legmap, sign, zero: host/calib.py's; no bring-up steps, no `kind`) applies nothing: the real hub starts on it."""
+    p = tmp_path / "calibration.json"
+    p.write_text(json.dumps({"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1] * 6, "turns": [0] * 6, "zero": [0.0] * 6,
+                             "meta": {"signed_off": True}}))
+    assert Applied.load(p) == Applied()

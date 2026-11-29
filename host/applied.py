@@ -62,9 +62,9 @@ class Applied:
             f = path
         else:
             path = Path(path)
-            if not path.exists():
+            if not path.exists() or (kind := _kind(path)) is None:  # none, or a flat file (legmap/sign/zero: host/calib.py's, no steps)
                 return cls()
-            f = CalFile(path, _kind(path))
+            f = CalFile(path, kind)
         ap = cls._from(f)
         if log is not None:
             log.add("applied", text=ap.describe())
@@ -156,5 +156,6 @@ class Applied:
         return "\n".join(rows)
 
 
-def _kind(path) -> str:
-    return json.loads(Path(path).read_text())["kind"]
+def _kind(path) -> str | None:
+    """The bring-up file's kind (sim | emu | real); None for a flat calibration (no bring-up steps in it: nothing to apply)."""
+    return json.loads(Path(path).read_text()).get("kind")
