@@ -38,12 +38,11 @@ class Step:
 RECORDABLE: dict[str, Step] = {
     "can": Step("a", ("can.json",), "can"),
     "h5": Step("a", ("h5.json",), "h5"),
-    "homing": Step("a", ("homing.json",), None, "the marker camera's pixels (camd tap, P3.2) are not on the hub yet", camera=True),
+    "homing": Step("a", ("homing.json",), None, "the plate's marker pattern is not decided: the analysers take five points (ident/marker.py MARKS, plate frame), camd tracks a 12x9 ChArUco board (vision/target.py); the printed pattern is the user's choice", camera=True),
     "servo": Step("b", ("servo_dry_<s>.npz", "servo.npz"), "servo"),  # tap.npz is a person's hammer tap, not a recording
-    "latency": Step("b", ("latency.npz", "latency_2.npz", "latency_3.npz"), None,
-                    "ident.latency.excite is not in the script registry (host/realscripts.py REGISTRY)", camera=True),
-    "legmap": Step("c", ("legmap.npz",), None, "the marker camera (camd tap, P3.2)", camera=True),
-    "camera": Step("c", ("camera_holds.npz", "camera_still.npz"), None, "the marker camera (camd tap, P3.2)", camera=True),
+    "latency": Step("b", ("latency.npz", "latency_2.npz", "latency_3.npz"), None, "the plate's marker pattern is not decided: the analysers take five points (ident/marker.py MARKS, plate frame), camd tracks a 12x9 ChArUco board (vision/target.py); the printed pattern is the user's choice", camera=True),
+    "legmap": Step("c", ("legmap.npz",), None, "the plate's marker pattern is not decided: the analysers take five points (ident/marker.py MARKS, plate frame), camd tracks a 12x9 ChArUco board (vision/target.py); the printed pattern is the user's choice", camera=True),
+    "camera": Step("c", ("camera_holds.npz", "camera_still.npz"), None, "the plate's marker pattern is not decided: the analysers take five points (ident/marker.py MARKS, plate frame), camd tracks a 12x9 ChArUco board (vision/target.py); the printed pattern is the user's choice", camera=True),
     "level": Step("d", ("hold_level_<k>.npz",), None, "needs P5.5b's trial with tier bring-up"),
     "level-final": Step("d", ("hold_final_<k>.npz",), None, "needs P5.5b's trial with tier bring-up"),
     "ball": Step("d", ("ball_<b>.npz",), None, "needs P5.5b's trial and the camd tap"),
