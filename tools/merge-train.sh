@@ -10,7 +10,7 @@
 # (`git -c rerere.enabled=true`): a conflict rerere has seen before is resolved from the cache (rr-cache is shared by every
 # worktree, so a resolution recorded once replays on the next run); any other conflict stops the train, names the files, and
 # waits for a person. After each merge: `npm run lint` (ruff, tsc, basedpyright, closure-guard) and the repo rules
-# (tests/test_repo_rules.py). A failure stops at the first one, unless --keep-going records it and goes on.
+# (tests/test_repo_rules.py, tests/test_single_source.py, tests/test_entrypoints.py once it exists). A failure stops at the first one, unless --keep-going records it and goes on.
 # Each run writes design/out/merge-train/<stamp>/table.md (one row per step; printed at the end).
 #
 #   --from ID      resume at step ID on BRANCH (its worktree must exist): the steps before it are not merged again.
@@ -141,7 +141,10 @@ for s in "${STEPS[@]}"; do
   head=$(git rev-parse --short HEAD)
   changed=$(git diff --name-only HEAD^1 HEAD 2>/dev/null | wc -l | tr -d ' ')
   npm run lint > "$OUT/$id.lint.log" 2>&1 && lint=PASS || lint=FAIL
-  uv run pytest -q -p no:cacheprovider --noconftest tests/test_repo_rules.py > "$OUT/$id.rules.log" 2>&1 && rules=PASS || rules=FAIL
+  # the gate's invariant tests: cheap, stamp-free, whole-tree. test_entrypoints joins once its lane has landed (absent before that)
+  gate="tests/test_repo_rules.py tests/test_single_source.py"
+  [ -f tests/test_entrypoints.py ] && gate="$gate tests/test_entrypoints.py"
+  uv run pytest -q -p no:cacheprovider --noconftest $gate > "$OUT/$id.rules.log" 2>&1 && rules=PASS || rules=FAIL
   if [ "$lint" = PASS ] && [ "$rules" = PASS ]; then result=PASS; else result=FAIL; nfail=$((nfail + 1)); fi
   detail=$(grep -hE " - error|closure-guard: [0-9]+ files|FAILED tests/" "$OUT/$id.lint.log" "$OUT/$id.rules.log" 2>/dev/null | head -2 | cut -c1-150 | tr '\n' ';')
   echo "| $id | $name | $3 | $head | $changed | ${conflicts:-none} | $lint | $rules | $result${detail:+ ($detail)} |" >> "$TABLE"
