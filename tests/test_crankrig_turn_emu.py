@@ -17,7 +17,7 @@ SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 
 
 def _step(eng):
-    """One loop iteration (what LegsLoop does under its lock): the status in, the host's angles out."""
+    """One loop iteration (what the runner does at its tick): the status in, the host's angles out."""
     t = eng.clock.now()
     eng.m.send(eng.host_tick(t, eng.m.status()), t)
 

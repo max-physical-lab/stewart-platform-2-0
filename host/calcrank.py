@@ -11,7 +11,7 @@ from host.crankrig.verbs import legs_of
 def write(live, action: str, msg: dict):
     if live.crank is None:
         raise ValueError(f"calrun.{action}: this machine is not a crank-level rig")
-    eng = live.crank.eng
+    eng = live.crank
     with live.crank.lock:
         if action == "trim":
             return calverbs.trim(eng, int(msg["leg"]), float(msg["deg"]))

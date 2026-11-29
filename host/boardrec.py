@@ -191,7 +191,7 @@ def start(live, msg: dict) -> dict:
     ik = CrankIK(rig)
     poses = design(scale)
     th = thetas(ik, poses)
-    eng = live.crank.eng
+    eng = live.crank
     with live.crank.lock:
         st = eng.m.status()
         here = eng.th_now()

@@ -51,7 +51,7 @@ class RealLive(Stops, Drive):
         self.stage_max: str | None = None  # --stage-max (08 §11): the furthest stage this deploy opens; None: none (realmodes.start refuses)
         self.gate, self.still, self.fatal = RealGate(watched=False), None, False
         self.board = None  # the board record running or last run (host/boardrec.py; calverbs.board_record)
-        self.rig_kind = "platform"  # the served rig (host/realrig.attach sets it); crank: self.crank is its LegsLoop (host/crankrig/loop.py)
+        self.rig_kind = "platform"  # the served rig (host/realrig.attach sets it); crank: self.crank is its Engine (host/crankrig/engine.py)
         self.crank = None
         self.shadow = None  # the shadow beside this machine (host/shadow/attach.py): None when SP2_SHADOW is off
         self.inbox = Inbox(REAL_POLICY)
@@ -105,9 +105,7 @@ class RealLive(Stops, Drive):
         old.close(stop=False)
         if self.rig_kind == verbs.CRANK:
             from .realrig import attach  # noqa: PLC0415
-            attach(self, self.rig_kind, str(paths.runs_dir()))
-            if self.thread.is_alive() and self.crank is not None:
-                self.crank.start()
+            attach(self, self.rig_kind, str(paths.runs_dir()))  # (the crank rig's engine runs on the session's one tick from attach)
         if not self.absent:  # the device is back: held (nothing moves until a page releases and enables; the opened G474 is stopped too)
             self.hold("the device came back: held until a page releases and enables")
 

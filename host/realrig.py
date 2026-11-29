@@ -19,15 +19,14 @@ class RealGate(Gate):
 
 
 def attach(live, rig_kind: str, runs_dir: str) -> None:
-    """The served rig's own parts. The crank-level rig: its Engine and LegsLoop (host/crankrig/), the platform's tick stopped (the loop is the
-    only sender) and the loop a companion of the session's threads (started and stopped with them). The platform rig has none."""
+    """The served rig's own parts. The crank-level rig: its Engine (host/crankrig/engine.py), which takes over the session's one tick (the runner
+    ticks it at 800 Hz; the platform's Host is not ticked) and is a companion (braked when the session closes). The platform rig has none."""
     live.rig_kind = rig_kind
     if rig_kind != verbs.CRANK:
         return
     from .crankrig.engine import Engine  # noqa: PLC0415 (the platform's processes do not need the crank rig)
-    from .crankrig.loop import LegsLoop  # noqa: PLC0415
 
-    live.crank = LegsLoop(Engine(live.session, runs_dir, machine=str(live.spec)), on_fail=live._die)
+    live.crank = Engine(live.session, runs_dir, machine=str(live.spec))
     live.companions.append(live.crank)
     from .skipmonitor import SkipMonitor  # noqa: PLC0415 (06 P3.7: the landings' skip check; off until calrun.skip.watch arms it)
 

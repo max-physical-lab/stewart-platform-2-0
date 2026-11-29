@@ -3,7 +3,7 @@ per leg. The platform's IK is not run here: a leg's command is its angle (theta:
 
 Ported from the legs daemon (host/legs/engine.py), with the ctl file, the per-command ids and the release retry loop gone: a verb
 (host/crankrig/verbs.py, host/calverbs.py) acts at once or raises ValueError, and a page reads progress from `snapshot()` (the frame's
-`legs` block). `host_tick()` runs at HZ on the LegsLoop's thread (host/crankrig/loop.py) under the rig's lock, the only sender.
+`legs` block). `host_tick()` is the one tick's host (host/realrun.py RealRunner, 800 Hz), under the runner's lock.
 
 Abnormal -> Stop (braked, holding): a leg reading more than its limit from its command (crankmap.err_limit), the machine leaving `on`,
 an exception. A run's file (host/tape.py) gets every tick; its stat (host/tapestat.py) is computed after it ends."""
@@ -19,11 +19,11 @@ from host import tape as record, tapestat as runstat
 from source import provenance
 
 from host import accel_bound
-from host.plan import min_jerk
+from host.minjerk import min_jerk
 
 from .crankmap import Refused, err_limit, parse_start, q_th, size_run, th_q
 from . import recover
-from .looptime import LoopStats
+from host.looptime import LoopStats
 from host import tape
 
 from .run import Run
@@ -33,11 +33,14 @@ ENABLE_TIMEOUT = 6.0  # s: an Enable not on by then is a failed one
 
 
 class Engine:
+    _last_t: float | None = None  # the previous tick's link time (host_tick's period); class default: a partial engine has none yet
     def __init__(self, session, runs_dir: str, machine: str = "", link_log: str = ""):
         """`machine`: the spec's text (`emu`, `real:<dev>`), written in every run's header so a table of runs says where each was made."""
         self.s, self.m, self.clock = session, session.machine, session.clock
         self.runs_dir, self.link_log, self.machine = runs_dir, link_log, machine
-        session.runner.stop()  # (the LegsLoop is the only sender: the platform's tick would send a pose this rig has none of)
+        self.lock = session.runner.lock  # the verbs and the page take the runner's lock between its ticks (host/realrun.py: the one tick)
+        self.mode = None  # the runner's host protocol: this rig has no pose mode, and takes no camera frames on the tick
+        self.setpoint = None
         self.zero = np.degrees(session.calib.zero_error)  # deg per leg: the encoders' zero error (taken out of reads and sends)
         self.c: np.ndarray | None = None  # the raw command (deg) while enabled
         self.ramp: dict | None = None  # a min-jerk move or trim: {c0, dq, T, t0, legs, th, trim}
@@ -49,9 +52,10 @@ class Engine:
         self.run: Run | None = None
         self.run_seq = 0
         self.snap: dict = {}
-        self.loop = LoopStats(HZ)  # the LegsLoop feeds it each iteration's period
+        self.loop = LoopStats(HZ)  # host_tick feeds it each tick's period
         self.git = provenance.commit()  # the code that runs: every run's header carries it
         self._calib_sha: str | None = None  # the calibration file's sha256, read when a run is armed
+        session.runner.attach(self)  # last: the runner ticks this rig from here on (the platform's Host is not ticked)
 
     # ---- small things ----
     def log(self, *a) -> None:
@@ -162,8 +166,11 @@ class Engine:
 
     # ---- the loop ----
     def host_tick(self, t: float, st) -> np.ndarray:
-        """One tick at link time `t` from the machine's status `st`: the crank angles (rad) to send. Nothing is sent here: the loop (or the
-        runner of the one tick, host/realrun.py) sends what this returns. A folded zero sends what the legs read (no move), and no status."""
+        """One tick at link time `t` from the machine's status `st`: the crank angles (rad) to send. The runner of the one tick (host/realrun.py)
+        sends what this returns. A folded zero sends what the legs read (no move), and no status."""
+        if self._last_t is not None:
+            self.loop.observe(t - self._last_t)
+        self._last_t = t
         r = np.degrees(st.q)
         if st.state == "on":
             q = self._tick_on(t, st, r)
@@ -233,6 +240,17 @@ class Engine:
         if self.task == "releasing" and st.state == "off":
             self.task = "idle"
         return np.radians(r)  # told what they read
+
+    def frame(self, f) -> None:
+        """The runner's camera frames: this rig takes none on the tick (its vision is the board's own, host/camowner.py)."""
+
+    def start(self) -> None:
+        """A companion's start: the runner already runs (attach started it)."""
+
+    def stop(self) -> None:
+        """A companion's stop, before the drives are told stop: a command under way is braked and held, never released."""
+        if self.c is not None or self.ramp is not None or self.run_live():
+            self.do_stop("the rig is closing")
 
     def refresh_status(self, st, r) -> None:
         if self.clock.now() - self.last_stat < 0.2:

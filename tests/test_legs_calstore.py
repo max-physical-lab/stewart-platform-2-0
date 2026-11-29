@@ -13,11 +13,11 @@ from host.calstore import CalStore
 from host import calverbs
 from host.crankrig.crankmap import Refused
 from host.crankrig.engine import Engine, fold_zero
-from host.crankrig.looptime import LoopStats
+from host.looptime import LoopStats
 
 
 def _step(eng):
-    """One loop iteration (what LegsLoop does under its lock): the status in, the host's angles out."""
+    """One loop iteration (what the runner does at its tick): the status in, the host's angles out."""
     t = eng.clock.now()
     eng.m.send(eng.host_tick(t, eng.m.status()), t)
 
@@ -81,7 +81,7 @@ class Machine:
 def engine(tmp_path, m: Machine, c: calib.Calib) -> Engine:
     """The engine's own fields, with the session stood in by a namespace (Engine.__init__ needs the link)."""
     e = Engine.__new__(Engine)
-    e.s = SimpleNamespace(calib=c, machine=m, runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None),
+    e.s = SimpleNamespace(calib=c, machine=m, runner=SimpleNamespace(lock=threading.Lock(), attach=lambda host: None), host=SimpleNamespace(cal=None),
                           log=SimpleNamespace(add=lambda *a, **k: None))
     e.m, e.clock, e.runs_dir, e.link_log = m, Clock(), str(tmp_path), ""
     m.calib = c

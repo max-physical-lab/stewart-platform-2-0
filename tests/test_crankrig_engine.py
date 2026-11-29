@@ -16,7 +16,7 @@ from host.calverbs import ZERO_SOURCES, current, zero_apply
 from host.crankrig import verbs as crank
 from host.crankrig.crankmap import Refused
 from host.crankrig.engine import Engine
-from host.crankrig.loop import LegsLoop
+from host.realrun import RealRunner
 
 
 class Clock:
@@ -71,7 +71,7 @@ class Machine:
 
 def session(machine: Machine, rev: int | None = 3):
     calib = SimpleNamespace(zero_error=np.zeros(6), turns=(0,) * 6, current_ma=(1000,) * 6, rev=rev)
-    return SimpleNamespace(machine=machine, calib=calib, clock=Clock(), log=Log(), runner=SimpleNamespace(stop=lambda: None, lock=_NoLock()))
+    return SimpleNamespace(machine=machine, calib=calib, clock=Clock(), log=Log(), runner=SimpleNamespace(stop=lambda: None, lock=_NoLock(), attach=lambda host: None))
 
 
 class _NoLock:
@@ -87,7 +87,7 @@ def engine(machine: Machine) -> Engine:
 
 
 def tick(eng: Engine, n: int = 1, dt: float = 0.005) -> None:
-    """One loop iteration: the status in, the host's angles out (what LegsLoop does under its lock)."""
+    """One loop iteration: the status in, the host's angles out (what the runner does at its tick)."""
     for _ in range(n):
         eng.clock.t += dt
         t = eng.clock.now()
@@ -164,29 +164,31 @@ def test_legs_of_parses_all_one_and_lists():
         crank.legs_of("7")
 
 
-def test_loop_stop_brakes_a_machine_that_is_on():
+def test_the_companion_stop_brakes_a_machine_that_is_on():
     m = Machine(state="on")
     eng = engine(m)
     tick(eng, 2)
-    loop = LegsLoop(eng, on_fail=lambda why: None)
-    loop.stop()  # never started: no thread to join, the machine still braked
+    eng.stop()  # the session closing: braked and holding, never released
     assert ("stop", None) in m.powers and eng.c is None
 
 
-def test_loop_reports_a_failed_tick_and_stops():
+def test_a_failed_tick_of_the_crank_rig_ends_the_one_tick_and_brakes():
     m = Machine(state="on")
     eng = engine(m)
     tick(eng, 2)
-    reports: list[str] = []
 
     def boom():
         raise RuntimeError("the status broke")
 
     m.status = boom  # every tick now raises
-    loop = LegsLoop(eng, on_fail=reports.append, hz=500.0)
-    loop.start()
-    loop._thread.join(2.0)
-    assert reports and "the status broke" in reports[0] and loop.failed == reports[0]
+    from host.linkio import Clock as LinkClock  # noqa: PLC0415 (the runner waits on wall time: the link's clock)
+
+    runner = RealRunner(eng, m, LinkClock(), rate=500.0)  # pyright: ignore[reportArgumentType]: the crank rig's engine is the runner's host (the one tick's protocol)
+    runner.start()
+    assert runner.thread is not None
+    runner.thread.join(2.0)
+    assert runner.failed and "the status broke" in runner.failed
+    assert ("stop", None) in m.powers
 
 
 def test_calibration_verbs_refuse_before_they_touch_the_store():

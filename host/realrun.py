@@ -45,6 +45,17 @@ class RealRunner:
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
 
+    def attach(self, host) -> None:
+        """The one tick's host from now on (the platform's Host, or a rig's own host object with the same `tick(t, status)`, `frame`, `mode`
+        and `setpoint`): a running runner is stopped and started again on it, so the old host is never ticked after the new one is set."""
+        running = self.thread is not None and self.thread.is_alive()
+        if running:
+            self.stop()
+        self.host = host
+        self._stop.clear()
+        if running:
+            self.start()
+
     def start(self) -> None:
         sys.setswitchinterval(5e-4)  # the reader thread gets the GIL within 0.5 ms of a frame, not 5
         self.next = self.clock.now() + 1 / self.rate

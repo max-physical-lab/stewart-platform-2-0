@@ -70,7 +70,7 @@ def power(live, msg: dict) -> None:
         raise ValueError(f"power: {action!r}: one of {wire.ACTIONS}")
     if live.crank is not None:  # the crank-level rig: its engine's own enable, release, stop (host/crankrig/verbs.py power)
         with live.crank.lock:
-            crankverbs.power(live.crank.eng, action, msg.get("leg"))
+            crankverbs.power(live.crank, action, msg.get("leg"))
         return
     try:
         live.session.power(action, force=msg.get("force") is True, leg=msg.get("leg"))
@@ -160,15 +160,15 @@ def legs(live, msg: dict) -> None:
     if live.crank is None:
         raise ValueError("legs: this machine is not a crank-level rig")
     with live.crank.lock:
-        out = crankverbs.run(live.crank.eng, msg.get("action"), msg)
-        live.crank.eng.note = out
+        out = crankverbs.run(live.crank, msg.get("action"), msg)
+        live.crank.note = out
 
 
 def calrun(live, msg: dict) -> None:
     """A calibration verb that acts on the running machine (host/calverbs.py); crank-level only in P1.7."""
     if live.crank is None:
         raise ValueError("calrun: this machine is not a crank-level rig")
-    eng, action = live.crank.eng, msg.get("action")
+    eng, action = live.crank, msg.get("action")
     with live.crank.lock:
         if action == "trim":
             out = calverbs.trim(eng, int(msg["leg"]), float(msg["deg"]))
