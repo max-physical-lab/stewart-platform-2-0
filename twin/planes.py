@@ -43,7 +43,10 @@ def split(meshes: list[tuple[np.ndarray, np.ndarray]], planes) -> list[tuple[np.
                 h = trimesh.intersections.slice_mesh_plane(m, sgn * n, o, cap=True)
                 if h is None or len(h.faces) == 0:
                     continue
-                h = trimesh.Trimesh(h.vertices, h.faces)  # merged; a side that is not a closed solid of volume is dropped
+                h = trimesh.Trimesh(h.vertices, h.faces)  # merged
+                h.update_faces(h.nondegenerate_faces())  # the caps' zero-area triangles abort CoACD's manifold check
+                h.remove_duplicate_faces()
+                h.fix_normals()
                 if h.is_watertight and h.volume > 1.0:
                     out.append((np.asarray(h.vertices), np.asarray(h.faces)))
         meshes = out
