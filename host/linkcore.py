@@ -18,6 +18,7 @@ from . import wire
 from .calib import Calib
 from .linkio import WRITE_STALL_S, Clock, EventLog, LinkClosed, LinkError, Transport
 from .linkwatch import LinkWatch
+from .rtt import RttMeter
 
 if TYPE_CHECKING:
     from .shadow.wiretap import WireTap
@@ -78,6 +79,7 @@ class LinkCore:
         self.stats = {"sent": 0, "dropped": 0, "status": 0, "missed": 0, "bad": 0, "bad_q": 0, "losses": 0, "reconnects": 0,
                       "max_gap": 0.0, "write_stall_n": 0, "write_stall_max_ms": 0.0}  # write stalls past WRITE_STALL_S: counted, never a fault
         self.watch = LinkWatch(self.log, self.health, self.stats)  # what explains a fault afterwards (host/linkwatch.py)
+        self.rtt = RttMeter()  # X47b: the USB round trip from STATUS.ack of POWER/CONFIG/ORIGIN (host/rtt.py): rtt_* in stats
 
     def holds(self, cfg: int) -> bool:
         """`cfg` (a STATUS's) is our config: the one we expect, or, while an ORIGIN is in flight, the one before it."""
@@ -107,6 +109,9 @@ class LinkCore:
             data = b"\x00" + data
         if not self.wlock.acquire(timeout=LOCK_WAIT):
             raise LinkClosed("write lock busy")
+        rtt_seq = msg.seq if isinstance(msg, (wire.PowerCmd, wire.ConfigCmd, wire.OriginCmd)) else None  # X47b: the seq the ack will name
+        if rtt_seq is not None:
+            self.rtt.sent(rtt_seq, self.clock.now())
         t0 = time.monotonic()
         done = False
         try:
@@ -115,6 +120,8 @@ class LinkCore:
         finally:
             slow = time.monotonic() - t0
             self.wlock.release()
+            if not done and rtt_seq is not None:
+                self.rtt.discard(rtt_seq)  # the command never left: no ack can come
             if done and slow > WRITE_STALL_S:  # a stall the write budget rode out (X43): counted in the status and the log, not a fault
                 self.stats["write_stall_n"] += 1
                 self.stats["write_stall_max_ms"] = max(self.stats["write_stall_max_ms"], round(slow * 1e3, 2))
@@ -200,6 +207,8 @@ class LinkCore:
             self.conn_status += 1
             self.stats["status"] += 1
             old_fw, old_state, self.fw, self.last_state = self.fw, self.last_state, m.fw, m.status.state
+        if self.rtt.on_status(m.ack, now):  # X47b: a POWER/CONFIG/ORIGIN this STATUS acknowledges
+            self.stats.update(self.rtt.fields())
         if m.fw != old_fw:
             self.log.add("firmware", fw=m.fw, was=old_fw, expected=self.expect_fw)
         if m.status.state != old_state:
