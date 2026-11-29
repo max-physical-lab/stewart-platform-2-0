@@ -8,12 +8,17 @@
 #   2 gate (real, camd): host.deploygate; real is also refused when it would be newer than sim (U16: real may only lag)
 #   3 the worktree (reused if there), uv sync --frozen; it must be clean (a dirty one would serve a `-dirty` commit)
 #   4 assets: --assets-from (deploy/harvest-assets.sh), else an APFS clone of the running deploy's; stale -> exit 4 (rerun with
-#     --build-assets: npm run assets in the background under tools/lane.sh; call again when it is done)
+#     --build-assets: npm run assets in the background under tools/lane.sh; call again when it is done). Stale is two checks:
+#     source.provenance.report() and the merge gate's own (source.assetsfresh: contacts, motion space, build hashes), the same ones a test would trip on
 #   5 host.server --check in the staged directory (no port, no session)
-#   6 gate again (real), just before the switch
-#   7 the symlink, launchctl kickstart -k (not installed yet: stop here, deploy/install.sh <svc>)
-#   8 poll /api/deploy until it answers with the new sha (SP2_POLL_S, 90 s); otherwise roll back to the previous one, exit 6
-# Exit: 0 live (or staged, not installed) | 2 refused by the gate | 4 stale assets | 5 check failed | 6 rolled back | 7 dirty | 64 usage
+#   6 a rollback target before the switch: the directory the symlink points at now (`prev_dir`), or none (a service's first
+#     deploy with no sp2-live either). A target that is gone is refused (exit 2): nothing is switched that cannot go back
+#   7 gate again (real), just before the switch; the symlink, launchctl kickstart -k (not installed yet: stop here, deploy/install.sh <svc>)
+#   8 poll /api/deploy until it answers with the new sha (SP2_POLL_S, 90 s); otherwise roll back: to prev_dir and kickstart, or
+#     with no prev_dir stop the label (bootout: a failed first version is not left serving); exit 6
+# Exit: 0 live (or staged, not installed) | 2 refused by the gate or no rollback target | 4 stale assets | 5 check failed | 6 rolled back | 7 dirty | 64 usage
+# The first sim deploy: prev_dir is sp2-live (the twin's checkout, which the new label runs as well). Rollback is a symlink, never a
+# name computed from a sha, so no alias has to exist.
 set -u
 state=${SP2_STATE_DIR:-$HOME/sp2-state}
 mkdir -p "$state/run" "$state/logs"
@@ -41,10 +46,12 @@ label=com.stewart2.$svc
 t0=$(date +%s)
 who=agent
 [ -z "$force" ] || who=human
-prev=$(readlink "$deploys/$svc" 2>/dev/null | sed 's|.*/||; s|^sp2-||')
-if [ -z "$prev" ] && [ "$svc" = sim ] && [ -d "$deploys/sp2-live" ]; then  # the first sim deploy replaces com.stewart2.twin's checkout
-  prev=$(git -C "$deploys/sp2-live" rev-parse --short=12 HEAD 2>/dev/null)
+prev_dir=$(readlink "$deploys/$svc" 2>/dev/null | sed 's|.*/||')  # the version the switch replaces, by its directory
+if [ -z "$prev_dir" ] && [ "$svc" = sim ] && [ -d "$deploys/sp2-live" ]; then  # the first sim deploy replaces com.stewart2.twin's checkout
+  prev_dir=sp2-live
 fi
+prev=
+if [ -n "$prev_dir" ] && [ -d "$deploys/$prev_dir" ]; then prev=$(git -C "$deploys/$prev_dir" rev-parse --short=12 HEAD 2>/dev/null); fi
 sha12=
 
 log() {  # log <phase> [key json]…: one deploy.log line
@@ -124,6 +131,9 @@ else
   fi
 fi
 stale=$(cd "$staging" && uv run --frozen python -c "from host.deployinfo import stale_assets; from source import provenance; print('\n'.join(stale_assets(provenance.report())))")
+if ! x2=$(cd "$staging" && uv run --frozen python -m source.assetsfresh 2>&1); then  # the merge gate's check (X2): contacts, motion space, build hashes
+  stale=$(printf '%s\n%s' "$stale" "$x2" | sed '/^$/d')
+fi
 if [ -n "$stale" ]; then
   log refused gate "$(jq -nc --arg m "$stale" '{code: "stale_assets", msg: $m}')"
   say "stale assets: rerun with --build-assets"
@@ -144,7 +154,14 @@ if [ "$rc" -ne 0 ]; then
 fi
 log checked check "$checked" assets "\"$assets\""
 
-# 6, 7
+# 6
+if [ -n "$prev_dir" ] && [ ! -d "$deploys/$prev_dir" ]; then
+  log refused gate "$(jq -nc --arg d "$prev_dir" '{code: "no_rollback_target", msg: ($d + " is gone")}')"
+  say "refused: $deploys/$prev_dir is gone: a failed switch could not be rolled back"
+  exit 2
+fi
+
+# 7
 [ "$svc" = sim ] || gate "$staging"
 ln -sfn "sp2-$sha12" "$deploys/$svc"
 if ! launchctl print "gui/$(id -u)/$label" >/dev/null 2>&1; then
@@ -165,10 +182,14 @@ while [ "$(date +%s)" -lt "$end" ]; do
   fi
   sleep 2
 done
-say "$url did not answer $sha12 within ${SP2_POLL_S:-90} s: rolling back to ${prev:-nothing}"
-if [ -n "$prev" ] && [ -d "$deploys/sp2-$prev" ]; then
-  ln -sfn "sp2-$prev" "$deploys/$svc"
-  launchctl kickstart -k "gui/$(id -u)/$label" || true
+say "$url did not answer $sha12 within ${SP2_POLL_S:-90} s: rolling back to ${prev_dir:-nothing}"
+if [ -n "$prev_dir" ]; then
+  ln -sfn "$prev_dir" "$deploys/$svc"
+  launchctl kickstart -k "gui/$(id -u)/$label" || say "rollback: kickstart failed (launchd will retry)"
+  log rolled_back to "\"$prev_dir\""
+else
+  launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || say "rollback: $label was not loaded"
+  say "no previous version: stopped $label (nothing to restore)"
+  log rolled_back to '"none"'
 fi
-log rolled_back
 exit 6

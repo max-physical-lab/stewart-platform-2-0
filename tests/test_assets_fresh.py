@@ -68,7 +68,7 @@ def test_cli_exit_status_and_one_line(ok, monkeypatch, capsys):
     monkeypatch.setattr(fresh, "check_fresh", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("contacts: run `npm run space`")))
     assert assetsfresh.main() == 1
     err = capsys.readouterr().err
-    assert err.startswith("test:changed: stale assets") and err.count("\n") == 1 and "npm run space" in err
+    assert err.startswith("stale assets") and err.count("\n") == 1 and "npm run space" in err
 
 
 def test_cli_fresh_is_zero(ok, capsys):

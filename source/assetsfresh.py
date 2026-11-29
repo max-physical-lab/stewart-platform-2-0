@@ -42,7 +42,7 @@ def main() -> int:
     line = stale()
     if line is None:
         return 0
-    print(f"test:changed: {line}", file=sys.stderr)
+    print(line, file=sys.stderr)
     return 1
 
 

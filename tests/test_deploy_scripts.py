@@ -157,3 +157,85 @@ def test_harvest_clones_and_logs(tmp_path):
     assert r.returncode == 0, r.stderr
     assert (dep / "web/assets/rig.json").exists() and (dep / "cad/out").is_dir()
     assert '"assets":"harvested"' in (tmp_path / "s/deploy.log").read_text()
+
+
+def felix_deploy(tmp: Path, *, installed: bool = True, live: bool = True, link: str | None = None, fresh_rc: int = 0,
+                 answers: bool = False) -> tuple[subprocess.CompletedProcess, Path, str]:
+    """deploy/deploy-felix.sh sim <HEAD> in a sandbox: a repo to deploy, ~/deploy with the twin's sp2-live (a checkout of its own) and an
+    optional `sim` symlink, shims for uv (the X2 check answers fresh_rc), launchctl (`print` says installed), curl (answers the new sha or
+    nothing). Returns (result, deploy dir, the new sha12). Nothing is loaded into launchd; the calls are in tmp/calls."""
+    git = ("git", "-c", "user.name=t", "-c", "user.email=t@t")
+    repo, deploys = tmp / "repo", tmp / "deploy"
+    (repo / "web/assets").mkdir(parents=True)
+    (repo / "web/assets/rig.json").write_text("{}")
+    subprocess.run([*git, "init", "-q", str(repo)], check=True)
+    subprocess.run([*git, "-C", str(repo), "add", "-A"], check=True)
+    subprocess.run([*git, "-C", str(repo), "commit", "-qm", "the commit to deploy"], check=True)
+    subprocess.run([*git, "-C", str(repo), "remote", "add", "origin", str(repo)], check=True)
+    sha12 = subprocess.run(["git", "-C", str(repo), "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    deploys.mkdir()
+    if live:
+        twin = deploys / "sp2-live"
+        (twin / "web/assets").mkdir(parents=True)
+        (twin / "web/assets/rig.json").write_text("{}")
+        subprocess.run([*git, "init", "-q", str(twin)], check=True)
+        subprocess.run([*git, "-C", str(twin), "add", "-A"], check=True)
+        subprocess.run([*git, "-C", str(twin), "commit", "-qm", "the twin's checkout"], check=True)
+    if link:
+        (deploys / "sim").symlink_to(link)
+    uv = ('case "$1" in sync) exit 0;; esac\n'
+          f'case "$*" in *assetsfresh*) echo "stale assets (check: contacts): fixture" >&2; exit {fresh_rc};; esac\n'
+          'case "$*" in *" -c "*) exit 0;; *--check*) echo \'{"ok": true}\'; exit 0;; *host.paths*) echo http://127.0.0.1:9; exit 0;; esac\n'
+          'exit 0')
+    lc = f'case "$1" in print) exit {0 if installed else 1};; esac\nexit 0'
+    curl = f"echo '{{\"sha\": \"{sha12}\"}}'" if answers else "exit 7"
+    env = {**shims(tmp, uv=uv, launchctl=lc, curl=curl), "HOME": str(tmp), "SP2_STATE_DIR": str(tmp / "state"),
+           "SP2_DEPLOY_DIR": str(deploys), "SP2_REPO": str(repo), "SP2_DEPLOY_LOCKED": "1", "SP2_POLL_S": "1"}
+    r = subprocess.run(["sh", str(DEPLOY / "deploy-felix.sh"), "sim", "HEAD"], env=env, capture_output=True, text=True, timeout=120, cwd=repo)
+    return r, deploys, sha12
+
+
+def log_lines(tmp: Path) -> list[dict]:
+    import json  # noqa: PLC0415
+    return [json.loads(ln) for ln in (tmp / "state/deploy.log").read_text().splitlines()]
+
+
+def test_first_deploy_failure_rolls_back_to_the_twins_checkout(tmp_path):
+    r, deploys, sha12 = felix_deploy(tmp_path)
+    assert r.returncode == 6, r.stdout + r.stderr
+    assert os.readlink(deploys / "sim") == "sp2-live"  # the switch went back: the twin's checkout serves again
+    assert "kickstart -k gui/" in (tmp_path / "calls").read_text()
+    last = log_lines(tmp_path)[-1]
+    assert last["phase"] == "rolled_back" and last["to"] == "sp2-live" and last["prev"] == subprocess.run(
+        ["git", "-C", str(deploys / "sp2-live"), "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True).stdout.strip()
+
+
+def test_first_deploy_with_nothing_before_stops_the_failed_version(tmp_path):
+    r, deploys, _ = felix_deploy(tmp_path, live=False)
+    assert r.returncode == 6, r.stdout + r.stderr
+    assert "bootout gui/" in (tmp_path / "calls").read_text()  # no version to go back to: the failed one is stopped, not left serving
+    last = log_lines(tmp_path)[-1]
+    assert last["phase"] == "rolled_back" and last["to"] == "none"
+
+
+def test_a_switch_whose_rollback_target_is_gone_is_refused_before_it(tmp_path):
+    r, deploys, _ = felix_deploy(tmp_path, link="sp2-gone")
+    assert r.returncode == 2 and "is gone" in r.stdout, r.stdout + r.stderr
+    assert os.readlink(deploys / "sim") == "sp2-gone"  # nothing switched
+    calls = (tmp_path / "calls").read_text()
+    assert "kickstart" not in calls and "bootout" not in calls
+    last = log_lines(tmp_path)[-1]
+    assert last["phase"] == "refused" and last["gate"]["code"] == "no_rollback_target"
+
+
+def test_stale_assets_stop_the_deploy_before_the_switch(tmp_path):
+    r, deploys, _ = felix_deploy(tmp_path, fresh_rc=1)
+    assert r.returncode == 4 and "stale assets" in r.stdout, r.stdout + r.stderr
+    assert not (deploys / "sim").exists() and "kickstart" not in (tmp_path / "calls").read_text()
+
+
+def test_a_deploy_that_answers_goes_live(tmp_path):
+    r, deploys, sha12 = felix_deploy(tmp_path, answers=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert os.readlink(deploys / "sim") == f"sp2-{sha12}"
+    assert log_lines(tmp_path)[-1]["phase"] == "live"
