@@ -24,7 +24,7 @@
 # web/assets and cad/out go anyway), -o <path> (from the repo root, as for felix-run) comes back under design/out/<machine>/<short ref>/ (never
 # in place); a local run needs neither. --dry prints "place: <here|felix|oscar> — why" and runs nothing.
 #   sh tools/run.sh 2 npm run space
-#   sh tools/run.sh -m 2 -i design/out/rl/law.json -o design/out/stability 4 uv run python -m host.battery
+#   sh tools/run.sh -m 2 -o design/out/x 4 uv run python -m space limits
 [ -n "${BASH_VERSION:-}" ] || exec bash "$0" "$@"
 set -u
 here=$(cd "$(dirname "$0")" && pwd)

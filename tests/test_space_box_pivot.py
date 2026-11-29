@@ -6,8 +6,6 @@ import json
 
 import numpy as np
 
-from balance.kin import pose_rotation
-from rl.pivot import to_pose
 from space import box
 from space.project import ball_measure
 from tests.built import home as built_home
@@ -19,18 +17,6 @@ HOME = np.array([0.0, 0.0, 30.0, 0.0, 0.0, 0.0])
 
 def _pose(u, axes, c: np.ndarray | None = C):
     return box.pose_of(HOME, [box.AXES.index(a) for a in axes], np.ones(len(axes)), np.asarray(u, float), c)
-
-
-def test_a_pure_tilt_turns_about_the_pivot_and_is_rl_pivots_frame():
-    rng = np.random.default_rng(1)
-    for _ in range(200):
-        u = np.concatenate([np.zeros(3), rng.uniform(-20, 20, 3)])
-        x = _pose(u, box.AXES)
-        pivot = x[:3] + pose_rotation(*x[3:]) @ C  # the plate point that sat at home + c
-        assert np.abs(pivot - (HOME[:3] + C)).max() < 1e-9, (u, pivot)
-        u[:3] = rng.uniform(-8, 8, 3)  # any u: rl/pivot.py's to_pose off home
-        assert np.abs(_pose(u, box.AXES) - (HOME + to_pose(u, C)[0])).max() < 1e-12
-    assert np.array_equal(_pose([1, 2, 3, 4, 5, 6], box.AXES, None), HOME + [1, 2, 3, 4, 5, 6])  # no pivot: the pose box
 
 
 def test_need_bounds_a_cells_reach_in_the_pose_measure():

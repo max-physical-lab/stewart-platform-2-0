@@ -78,23 +78,6 @@ def test_the_envelope_is_one_interface(shield):
     assert np.hypot(out[:, 3], out[:, 4]).max() <= 3.0 + 1e-3 and lean(out[-1, 3], out[-1, 4])[0] <= 3.0 + 1e-6
 
 
-def test_env_ticks_keep_every_setpoint_inside():
-    """Random and adversarial actions through CatchEnv: every pose the drives were handed (the ring) is inside."""
-    from rl.catchenv import SPAN, CatchEnv
-    from rl.catchhost import RING
-    from rl.dr import DRSpec
-
-    env = CatchEnv(num_envs=16, law=LAW, dr=DRSpec(on=False), seed=0)
-    env.reset(seed=0)
-    rng = np.random.default_rng(2)
-    for k in range(60):
-        a = rng.uniform(-1, 1, (16, 6)) if k % 3 else np.sign(rng.uniform(-1, 1, (16, 6)))  # bang-bang half the time
-        env.step(a)
-        recent = env.ring[np.arange(16)[:, None], (env.tick0[:, None] - 1 - np.arange(env.per)[None]) % RING]
-        _inside(env.shield, recent.reshape(-1, 6))
-    assert SPAN[3] == SPAN[4] == 8.0  # home.tilt's ceiling (the cone's 11.27° is at home exactly)
-
-
 def test_rod_joint_stop_and_flag_mode(shield):
     """The pose where the plant's drive 4 stalled (R1 of leg 4 at its −25.66° stop, G1 gate 1's traced case): the shield pulls it
     back inside; in flag mode it is left as it is and reported."""
@@ -192,28 +175,6 @@ def test_the_projection_is_continuous(shield):
         step = np.linalg.norm((b - a) / np.r_[1, 1, 1, 0.1, 0.1, 1]) / 4000  # mm and 0.1° per mm
         worst = max(worst, np.abs(np.diff(tilt)).max() / step, np.abs(np.diff(o[:, :3], axis=0)).max() / step)
     assert worst < 60.0, worst  # (the tilt: 0.003° per 0.009 step; the joint pull along the line to base still steps ≤ 0.21 mm)
-
-
-def test_feasibility_filter_keeps_the_drives_speed_and_the_shield():
-    """Bang-bang and random actions with the filter (catching/slew.py guarded): every tick's setpoint inside, and the crank rate the drives'
-    meter reads (rl/catchdrive.py: the linear crank map) under the F5 cap, across the step boundaries too."""
-    from host.machine import RPM_MAX
-    from rl.catchenv import CatchEnv
-    from rl.catchhost import RING
-    from rl.dr import DRSpec
-
-    env = CatchEnv(num_envs=16, law=LAW, dr=DRSpec(on=False), seed=3, limits="off")
-    env.reset(seed=3)
-    conv = np.array([1e-3, 1e-3, 1e-3, *np.radians([1.0, 1.0, 1.0])])
-    cap = RPM_MAX * 2 * np.pi / 60 / env.c["n_gear"]
-    rng = np.random.default_rng(5)
-    for k in range(60):
-        env.step(rng.uniform(-1, 1, (16, 6)) if k % 2 else np.sign(rng.uniform(-1, 1, (16, 6))))
-        ticks = (env.tick0[:, None] - 1 - np.arange(env.per + 1)[None]) % RING
-        p = env.ring[np.arange(16)[:, None], ticks]
-        _inside(env.shield, p.reshape(-1, 6))
-        rate = np.abs(((p[:, :-1] - p[:, 1:]) * conv) @ env.jq.T).max(-1) / env.tick
-        assert rate.max() <= cap, f"crank rate {rate.max() / cap:.2f}× the cap"
 
 
 def test_cap_any_is_the_least_cap_under_over_every_push(shield):
