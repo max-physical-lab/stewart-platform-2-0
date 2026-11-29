@@ -12,7 +12,7 @@ from __future__ import annotations
 import numpy as np
 
 from . import certify
-from .motion import as_pose
+from .poseio import as_pose
 from .realscripts import _ask, Run
 
 

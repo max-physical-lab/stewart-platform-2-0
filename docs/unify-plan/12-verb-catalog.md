@@ -130,14 +130,15 @@
 | `calrun.trim.discard` | both | off | `expect_rev:int` | `cal-trim-discard`（二段） | `cal trim-discard --rev N` | 需要 | P3.5a（函式 `calcli` 的 `trim-discard`，03 §7.7） |
 | `calrun.record` | both | 依 step（13 §B） | `step:enum(calrecord.RECORDABLE)`（pos）、`k?:int`、`scale?:num`、`base?:int`、`name?:slug` | `cal-record-<step>` | `cal record STEP [--k K] [--scale S] [--base B] [--name N]` | 需要（`can` 免：唯讀輪詢） | **P3.5c（新，13 §B）** |
 | `calrun.lens.record` | both | 任何（手持板子） | `name:slug`（pos）、`seconds?:int 1..600=120` | `cal-lens-record` | `cal lens-record NAME [--seconds S]` | — | P3.5b |
-| `calrun.board.record` | platform | off／on／stopped，腿離 pose 0 ≤ 3° | `name:slug`（pos）、`scale?:num (0,1]=0.5` | `cal-board-record` | `cal board-record NAME [--scale K]` | 需要 | P3.6 |
+| `calrun.board.record` | crank-level | off／on／stopped，腿離 pose 0 ≤ 3°（P3.6 勘誤：原為 platform；板子的姿態是 crank 的 traj，見下） | `name:slug`（pos）、`scale?:num (0,1]=0.5` | `cal-board-record` | `cal board-record NAME [--scale K]` | 需要 | P3.6 |
 | `calrun.fit` | both | 任何 | `step:enum(lens\|selfcal\|baseline)`（pos）、`recs:[slug]`（pos，多個） | `cal-fit-<step>` | `cal fit STEP REC …` | — | P3.5b |
-| `calrun.skip.watch` | platform | 任何 | `on:bool`（pos）、`apply?:bool=false` | `cal-skip-watch` | `cal skip-watch on\|off [--apply]` | — | P3.7 |
+| `calrun.skip.watch` | crank-level（P3.7 改：legsd 的 skip 監看本來就是曲柄層；原表 platform 有誤） | 任何 | `on:bool`（pos）、`apply?:bool=false` | `cal-skip-watch` | `cal skip-watch --on\|--no-on [--apply]` | — | P3.7 |
 | `calrun.step.run` | both | 任何 | `step:enum(calfile.STEPS)`（pos） | `cal-step-<id>` | `cal step STEP` | — | P3.5b |
 
 - 為什麼拆兩個 type：觀察類必須免租約、不可被 Stop 丟棄；寫入／驅動類必須被 Stop、Release 丟棄（04 D1 的 type 級一致）。06 V4 提議的 `calrun` 就此定案。CLI 兩者都掛在 `cal` 群組下（`cli` 欄是明寫的字串，不由 type 名推導），所以使用者與 agent 只記一個 `cal`。
 - 舊稿的 `cal.zero{legs,theta,turn}`、`cal.trim{leg,delta}`、`cal.current{ma,legs}`、`cal.level record K`、`cal.zero`（無 `.apply`）全部作廢，**沒有別名**（10-C2、00-R2）。唯一呼叫 `host/rezero.py` 的入口是 `calrun.zero.apply`（06 G4）。
 - `calrun.signoff` 以 `statement` 映射成 `note`，並要求 `basis`（10-C14）。
+- **`calrun.board.record` 的 rig 改為 crank-level（P3.6 勘誤）**：`rigs` 欄是「在哪一種機器上有效」（見上表）。板子的 still 姿態由 `ident/boardrun.design` 給出，每一姿態的 θ 由 IK 算成 6 條腿的 crank 角，再以 `calrun`／`legs` 的 traj 驅動（`host/crankrig/`，P1.7）。原列寫 platform 是把「寫入板子姿態」與「驅動 crank」混為一談；平台 rig 沒有 crank 指令路徑，也沒有腿離 pose 0 的讀值。實作（`host/boardrec.py`）與 `host/verbtable.py` 一直是 crank-level。
 
 ### 3.6 韌體診斷
 

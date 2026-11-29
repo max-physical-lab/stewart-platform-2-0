@@ -20,6 +20,7 @@ from balance.plant import Plant
 from balance.scenarios import WARMUP, lag
 from balance.sensor import CameraSpec
 from balance.whatif import set_j0
+from host.applied import TAU_NOMINAL
 from host.host import Follow
 from host.scripts import smoothstep
 
@@ -201,3 +202,16 @@ def tap_trace(w: World, cal=None, impulse: float = 0.2, width: float = 0.002, at
     t0 = t[0] + 0.15  # the plant's clock at the tap
     before = t < t0 - 0.01
     return t - t0, q - q[before].mean(0)
+
+
+def world_of(ap, ball: str = "golf", seed: int = 1) -> World:
+    """The refit simulated machine of an Applied (host/applied.py): the drive, the late camera at its place; no zero error (the host
+    trims it away: validate.refit_world). Was Applied.world."""
+    lat = ap.tau or TAU_NOMINAL
+    cam = CameraSpec(latency=lat) if ap.noise_px is None else CameraSpec(latency=lat, noise_px=ap.noise_px, noise_d_px=ap.noise_px * 5 / 3)
+    return World(ball=ball, servo=ap.servo, j0=ap.j0, camera=cam, cam=ap.cam_delta, seed=seed)
+
+
+def plant_of_applied(ap, ball: str | None = "golf") -> Plant:
+    """A Plant with the fitted drive (was Applied.plant)."""
+    return plant_of(world_of(ap, ball or "golf"))

@@ -17,6 +17,8 @@ from pathlib import Path
 
 import numpy as np
 
+from host import tape as _tape
+
 from . import reads as rd
 
 
@@ -62,6 +64,7 @@ class Run:
     frame_truth_t: np.ndarray = field(default_factory=lambda: np.zeros(0))  # sim only: the exposure time (host s)
     meta: dict = field(default_factory=dict)
     exact: bool = True  # False: a legacy file, which kept only `stamp − theta` (as `stamp`, theta 0): a read is a jump (rd.LEGACY_JUMP)
+    sent_log: list | None = None  # the runner's (link s, crank angles) per tick, when the run had one (a tape's `sent` events)
 
     @property
     def read_t(self) -> np.ndarray:
@@ -94,7 +97,37 @@ class Run:
         ok = "h_present" in d.files and "h_tec0" in d.files and "h_giveups" in d.files
         health = Health(bool(d["h_present"]), d["h_t"], {f: d[f"h_{f}"] for f in FIELDS + BUS_FIELDS}, {f: d[f"h_{f}"] for f in LEG_FIELDS}) if ok else Health.absent()
         return cls(d["tick_t"], d["sent"], d["setpoint"], stamp, theta, d["read_q"], d["frame_t"], px, health,
-                   d["frame_truth_t"], json.loads(str(d["meta"])), exact)
+                   d["frame_truth_t"] if "frame_truth_t" in d.files else np.zeros(0), json.loads(str(d["meta"])), exact)
+
+    @classmethod
+    def from_tape(cls, path) -> Run:
+        """A tape (host/tape.py, sp2.tape/1; a script recording: host/tapeout.py write_run) read back as the Run it was written from:
+        the tick arrays, the frames, the HEALTH frames (none: Health.absent, as the header says), the runner's sent samples."""
+        rec = _tape.read(str(path))
+        ticks = rec.ticks
+
+        def arr(key: str, width: int | None = None) -> np.ndarray:
+            rows = [[np.nan if c is None else c for c in (x[key] if width else [x[key]])] for x in ticks]
+            a = np.array(rows, float)
+            return a if width else a[:, 0]
+
+        frames = [e for e in rec.events if e.get("type") == "frame"]
+        truth = [e["t_exp"] for e in frames]
+        health = [e for e in rec.events if e.get("type") == "health"]
+        if rec.header.get("health_present"):
+            t = np.array([e["t"] for e in health], float)
+            core = {f: np.array([e["core"][f] for e in health], np.uint32) for f in FIELDS + BUS_FIELDS}
+            leg = {f: np.array([e["leg"][f] for e in health], np.uint32).reshape(len(health), 6) for f in LEG_FIELDS}
+            hl = Health(True, t, core, leg)
+        else:
+            hl = Health.absent()
+        sent = [(e["t"], np.array(e["q"], float)) for e in rec.events if e.get("type") == "sent"]
+        px = [None if e["px"] is None else np.array([[np.nan if c is None else c for c in p] for p in e["px"]], float) for e in frames]
+        return cls(tick_t=arr("t"), sent=arr("sent", 6), setpoint=arr("setpoint", 6), stamp=arr("stamp", 6), theta=arr("theta"),
+                   read_q=arr("read_q", 6), frame_t=np.array([e["t_ready"] for e in frames], float), frame_px=px, health=hl,
+                   frame_truth_t=np.array(truth, float) if frames and all(t is not None for t in truth) else np.zeros(0),
+                   meta={k: v for k, v in rec.header.items() if k != "kind"}, exact=True,
+                   sent_log=sent or None)
 
     def reads(self, leg: int) -> tuple[np.ndarray, np.ndarray]:
         """(host s, rad) of leg's distinct reads: each once, at the host time its stamp maps to when it first came."""

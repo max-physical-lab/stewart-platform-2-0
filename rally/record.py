@@ -36,7 +36,7 @@ def record(hits: int = 12, seed: int = 1) -> dict:
     rig = json.loads((ASSETS / "rig.json").read_text())
     tilt = np.hypot(log["setpoint"][:, 3], log["setpoint"][:, 4])
     per = m.pop("per_hit")
-    meta = {"case": {"wall": [D, AZ], "height": H, "seed": seed},
+    meta = {"kind": "sim-ball", "case": {"wall": [D, AZ], "height": H, "seed": seed},
             "metrics": {**m, "settle": None, "max_r": float(np.hypot(*log["truth"].T).max()), "peak_tilt": float(tilt.max()),
                         "hop": 0.0, "lost": False, "per_hit": per},
             "target": [0.0, 0.0], "ball": {"kind": "tennis", "radius": BALLS["tennis"].radius * 1e3},

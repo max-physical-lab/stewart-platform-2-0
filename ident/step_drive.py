@@ -126,7 +126,7 @@ def analyse_latency(ctx: Ctx) -> Outcome:
     local = np.column_stack([MARKS, np.full(len(MARKS), cam.plate_top)])
     names = ["latency.npz"] + [f"latency_{k}.npz" for k in range(2, REPEATS + 1)]
     o = Outcome(runs=[f"runs/{n}" for n in names])
-    est = [latency.estimate(Run.load(ctx.need(n, RECIPE_LAT)), ik, cam, local) for n in names]
+    est = [latency.estimate(Run.load(ctx.need(n, RECIPE_LAT)), ik, cam, local, trim=ctx.zero) for n in names]
     taus = np.array([e["tau"] for e in est])
     tau, spread = float(taus.mean()), float(taus.std(ddof=1))
     use = float(taus.min() if spread > SPREAD_EARLY else tau)  # Balance wants the stamp early rather than late

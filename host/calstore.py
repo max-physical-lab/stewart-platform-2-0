@@ -35,9 +35,14 @@ ACTOR_KEYS: dict[str, frozenset[str] | None] = {
     "cal:trim-discard": frozenset({"trim_pending"}),
     "cal:restore": None,
     "adopt": None,
+    # P3.4 (06 §6.2): the vision fit's writers, each for its own sections only
+    "boardcal:lens": frozenset({"lens", "steps"}),
+    "boardcal:selfcal": frozenset({"board", "steps"}),
+    "skipwatch:baseline": frozenset({"board", "steps"}),
+    "import:skip-baseline": frozenset({"lens", "board", "steps"}),
 }
 _DENY = {"bringup:": frozenset({"signoff", "pending", "trim_pending"})}  # bring-up writes its own sections, host keys and meta only
-_PARTIAL_OK = ("bringup:", "cal:restore", "adopt")  # (a bring-up file lacks some of legmap/sign/turns/zero until its steps ran)
+_PARTIAL_OK = ("bringup:", "cal:restore", "adopt", "boardcal:", "skipwatch:", "import:")  # (a bring-up file lacks some of legmap/sign/turns/zero until its steps ran; the vision fit runs in that order too: lens, board)
 
 
 class Conflict(RuntimeError):

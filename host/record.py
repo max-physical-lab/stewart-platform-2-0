@@ -113,7 +113,7 @@ def record(ball: str, name: str) -> dict:
                    pose=_rows(log["pose"]), setpoint=_rows(log["cmd"]), q=joints.rounded(log["joints"]),
                    setpoint_joints=joints.rounded(setpoint_joints(rig, log["cmd"])), ball_pos=_rows(log["ball"]),
                    ball_quat=_rows(log["quat"], 6), truth=_rows(log["pos"]), est=_rows(log["est_pos"]),
-                   meta={"case": NAMED[name], "metrics": m, "target": list(ControlSpec().target),
+                   meta={"kind": "sim-ball", "case": NAMED[name], "metrics": m, "target": list(ControlSpec().target),
                          "ball": {"kind": ball, "radius": BALLS[ball].radius * 1e3}, "plate_top": plate_top(), "frames": frames})
 
 

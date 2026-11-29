@@ -1,0 +1,159 @@
+"""host/realsensor.py RealSensor (the camera on the real machine's tick) and the runner's reaction to a camera fault (host/realrun.py
+`_look`): a failing read is the camera's fault, kept and not retried, and a mode that takes frames is put in Hold; a host bug in a frame
+is still the host's death. Pure: a fake sensor on a fake clock, a stub host and machine (no simulator, no assets)."""
+
+from types import SimpleNamespace
+from typing import Any
+
+import numpy as np
+import pytest
+
+from host.host import Hold
+from host.linkio import Clock as LinkClock
+from host.realrun import RealRunner
+from host.realsensor import STALE_S, RealSensor, open_sensor
+
+NO_CAM: Any = None  # (the camera model is not what these test)
+
+
+class Fake:
+    """A sensor whose update() returns the frames it is given, or raises what it is given."""
+
+    def __init__(self, frames=(), raises=None):
+        self.frames, self.raises, self.calls, self.stopped = list(frames), raises, 0, False
+
+    def update(self):
+        self.calls += 1
+        if self.raises is not None:
+            raise self.raises
+        out, self.frames = self.frames, []
+        return out
+
+    def stop(self):
+        self.stopped = True
+
+    def report(self):
+        return {"source": "fake"}
+
+
+class Clock:
+    def __init__(self):
+        self.t = 0.0
+
+    def __call__(self):
+        return self.t
+
+
+def test_frames_pass_and_the_last_frame_time_is_kept():
+    clk, f = Clock(), Fake(frames=["a", "b"])
+    s = RealSensor(f, NO_CAM, clk)
+    clk.t = 1.0
+    assert s.poll() == ["a", "b"] and s.frames == 2 and s.last == 1.0
+    clk.t = 1.1
+    assert s.poll() == [] and s.age(clk.t) == pytest.approx(0.1)
+    assert s.state == "live"
+
+
+def test_no_frame_for_stale_s_is_stale_and_a_frame_makes_it_live_again():
+    clk, f = Clock(), Fake()
+    s = RealSensor(f, NO_CAM, clk)
+    clk.t = STALE_S + 0.01
+    assert s.state == "stale"
+    f.frames = ["x"]
+    s.poll()
+    assert s.state == "live"
+
+
+def test_a_read_that_raises_is_the_fault_kept_and_not_read_again():
+    f = Fake(raises=OSError("camera unplugged"))
+    s = RealSensor(f, NO_CAM, Clock())
+    assert s.poll() == [] and s.state == "dead"
+    assert s.fault == "OSError: camera unplugged"
+    f.raises = None
+    f.frames = ["late"]
+    assert s.poll() == [] and f.calls == 1 and s.fault == "OSError: camera unplugged"
+
+
+def test_report_is_the_sensors_with_the_state_and_fault():
+    clk = Clock()
+    s = RealSensor(Fake(), NO_CAM, clk)
+    r = s.report()
+    assert r["source"] == "fake" and r["state"] == "live" and r["fault"] is None and r["frames"] == 0  # (since the open)
+    clk.t = 2.0
+    assert s.report()["state"] == "stale" and s.report()["age_s"] == 2.0
+    s.close()
+
+
+def test_open_sensor_none_is_no_camera_and_emu_needs_its_pipe():
+    assert open_sensor("none", {}, Clock()) is None
+    with pytest.raises(ValueError, match="pipe"):
+        open_sensor("emu", {}, Clock())
+
+
+class StubHost:
+    """What the runner touches: a mode, a setpoint, the frames it takes, and a tick that answers its setpoint."""
+
+    def __init__(self, mode):
+        self.mode, self.setpoint, self.frames = mode, np.array([0.0, 0.0, 10.0, 0.0, 0.0, 0.0]), []
+
+    def tick(self, t, status):
+        return np.zeros(6)
+
+    def frame(self, f):
+        if f == "host-bug":
+            raise ValueError("a mode's bug")
+        self.frames.append(f)
+
+
+class StubMachine:
+    def __init__(self):
+        self.sent = []
+
+    def status(self):
+        return SimpleNamespace(state="off", q=np.zeros(6))
+
+    def send(self, q, t):
+        self.sent.append(t)
+
+
+class FrameMode:
+    """A mode that takes frames (Balance and the camera modes do)."""
+
+    def frame(self, f, host):
+        pass
+
+
+def runner(host, sensor):
+    return RealRunner(host, StubMachine(), LinkClock(), sensor=sensor)
+
+
+def test_frames_reach_the_host_before_its_tick():
+    host = StubHost(FrameMode())
+    r = runner(host, RealSensor(Fake(frames=["f1", "f2"]), NO_CAM, Clock()))
+    r._tick(0.0)
+    assert host.frames == ["f1", "f2"] and r.sensor_fault is None
+
+
+def test_a_camera_fault_holds_a_frame_mode_keeps_the_loop_and_is_kept():
+    host = StubHost(FrameMode())
+    r = runner(host, RealSensor(Fake(raises=OSError("gone")), NO_CAM, Clock()))
+    r._tick(0.0)  # no exception: the camera's fault is not the host's death
+    assert isinstance(host.mode, Hold) and np.array_equal(host.mode.target, host.setpoint)
+    assert r.sensor_fault == "OSError: gone" and r.failed is None
+    r._tick(0.001)  # and the loop goes on, with the platform held
+    assert len(r.machine.sent) == 2 and isinstance(host.mode, Hold)
+
+
+def test_a_mode_without_frames_is_not_changed_but_the_fault_is_recorded():
+    host = StubHost(object())  # (no `frame`: Hold-like)
+    mode = host.mode
+    r = runner(host, RealSensor(Fake(raises=OSError("gone")), NO_CAM, Clock()))
+    r._tick(0.0)
+    assert host.mode is mode and r.sensor_fault == "OSError: gone"
+
+
+def test_a_host_bug_in_a_frame_is_still_the_host_death():
+    host = StubHost(FrameMode())
+    r = runner(host, RealSensor(Fake(frames=["host-bug"]), NO_CAM, Clock()))
+    with pytest.raises(ValueError, match="mode's bug"):
+        r._tick(0.0)

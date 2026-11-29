@@ -398,7 +398,7 @@ P2.8（受 U-P2-1 決定，大綱）
 
 - 新 `tests/test_shadow_events.py`（純）：解 `tests/fixtures/wire_frames.json` 成型別事件；被切成兩個 chunk 的 frame 只解一次。
 - 新 `tests/test_shadow_metrics.py`（純、合成資料）：τ 重建、遮罩依理由計數、stat 委派與 `tapestat.stat` 完全相同、每一個狀態轉換（含 `uncal`）。
-- 新 `tests/test_tapestat.py`：`runstat.stat is tapestat.stat`；用 `tests/fixtures/legs_run_real.jsonl.gz` 時，引擎的 stat 與檔內存的 stat 行逐位元相同。
+- 新 `tests/test_tapestat.py`：`runstat.stat is tapestat.stat`；用 `tests/fixtures/legs_realrun.jsonl.gz` 時，引擎的 stat 與檔內存的 stat 行逐位元相同。
 
 **驗收**：純測試綠；`host.legs.gap` 對該 fixture 的輸出與改動前 golden（在測試內附上）逐位元相同。**commit**：`shadow: pure events/metrics; tapestat is the one run-statistics home`。**回退**：`git revert`（shim 保住舊 import）。
 

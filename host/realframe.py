@@ -13,13 +13,13 @@ import numpy as np
 from hwc import wire
 
 from balance.control import ControlSpec
-from balance.scenarios import SETTLE_MM
+from balance.settle import SETTLE_MM
 
-from . import agentarm, hostframe, leasing, modegate, modereg, robotjson
+from . import agentarm, leasing, modegate, modereg, robotjson
 from .host import Hold
 from .realmove import Go
 from .realscripts import Run
-from .report import BUILD
+from .buildid import BUILD
 
 FRAME_HZ = 30  # frames a second (the simulated session's are 60: the real host's tick must not wait on the GIL for them)
 
@@ -35,6 +35,8 @@ def mode_of(s) -> str:
 
 def hello(live) -> dict:
     """hwc/1's required keys and this machine's own (host/report.py hello's, less `sim`, `ret`, `rally`)."""
+    from . import hostframe  # noqa: PLC0415 (the platform's frame math: loaded where it is used, see realrig.build)
+
     plant, safety = live.session.ready()
     spec = ControlSpec()
     try:
@@ -53,6 +55,8 @@ def hello(live) -> dict:
 
 def frame(live) -> dict:
     """The frame now. The host's state is read under the tick's lock (a copy); the joints are solved after it, off the tick."""
+    from . import hostframe  # noqa: PLC0415 (see hello)
+
     s = live.session
     plant = s.ready()[0]
     h, run = s.host, s.runner
@@ -79,16 +83,20 @@ def frame(live) -> dict:
     return {"type": "frame", "t": round(t, 4), "w": time.perf_counter(), "q": [x for leg in j for x in leg],
             "base": {"pose": drawn}, "mode": mode, "paused": False, "k": 1.0, "rt": 1.0, "driver": live.driver(),
             "lease": leasing.lease_frame(live), "power_can": can, "agentArm": agentarm.frame(live),
-            "machine": machine(live.spec, lost),
+            "machine": machine(live.spec, lost, absent=live.absent),
+            **({"legs": live.crank.eng.snap} if live.crank is not None else {}),
+            **({"cal": {"skip": live.skip.snapshot()}} if getattr(live, "skip", None) is not None else {}),
             "host": {"t": t, "mode": mode, **blk, "joints": j, "drawn": drawn, "target": blk["setpoint"], "targetJoints": tj,
                      **hostframe.no_mode(script=script, move=move), "link": _finite(link), "tick": run.jitter(), "failed": failed,
                      "late_frames": live.late_frames}}
 
 
-def machine(spec, lost: str | None) -> dict:
-    """frame `machine` (13 §A7, the playground's pill): {kind, link: connected | link_down, why, device}. `no_device` (the hub up, the
-    G474 absent, retried) and `sn` come with P1.13's `real:sn:` (host/machsel.py, after P0)."""
-    return {"kind": spec.kind, "link": "connected" if lost is None else "link_down", "why": lost, "device": spec.device}
+def machine(spec, lost: str | None, absent: bool = False) -> dict:
+    """frame `machine` (13 §A7, the playground's pill): {kind, link: connected | link_down | no_device, why, device, sn}. `sn`: the spec's serial
+    (real:sn:). `absent`: no device behind the session yet (host/absent.py); its `why` is the retry's last word."""
+    if absent:
+        return {"kind": spec.kind, "link": "no_device", "why": lost, "device": None, "sn": spec.serial}
+    return {"kind": spec.kind, "link": "connected" if lost is None else "link_down", "why": lost, "device": spec.device, "sn": spec.serial}
 
 
 def _finite(d: dict) -> dict:

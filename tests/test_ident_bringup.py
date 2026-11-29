@@ -9,7 +9,8 @@ import pytest
 
 from ident import bringup, latency, steps
 from ident import calibrate as C
-from ident.apply import Applied
+from host.applied import Applied
+from ident.sim import world_of
 from ident.calfile import STEPS, CalFile, Check, NeedsData, Outcome
 from ident.ctx import Ctx
 from ident.log import Health, Run
@@ -153,7 +154,7 @@ def test_applied_gives_the_host_and_the_sim_only_what_was_fitted(tmp_path, rig_j
     cam = ap.camera(cam0)
     assert cam.eye[0] == pytest.approx(cam0.eye[0] + 1.0) and cam is not cam0
     assert ap.stamp(0.025) == pytest.approx(0.025 - 0.023)  # what the host stamps frames with: the early end of the repeats
-    w = ap.world()
+    w = world_of(ap)
     assert w.servo == {"kp": 100.0, "kv": 2.0, "td": 0.004} and w.j0 == 3e-5 and w.camera.latency == 0.023 and w.camera.noise_px == 0.4
     assert w.zero.sum() == 0 and w.cam is not None  # (the refit sim has no zero error: the host trims it away)
     ph = ap.placeholders()

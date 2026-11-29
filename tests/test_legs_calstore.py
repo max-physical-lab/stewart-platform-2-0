@@ -1,4 +1,4 @@
-"""host/legs/ops.py on the calibration store (P0.5): every trim and current is saved through CalStore; a zero beyond MAX_ZERO waits in
+"""host/calverbs.py on the calibration store (P0.5): every trim and current is saved through CalStore; a zero beyond MAX_ZERO waits in
 `trim_pending` (never in memory alone); a refused write moves nothing; a failed fold does not loop. Engines are built on fakes (no link)."""
 
 import math
@@ -10,9 +10,10 @@ import pytest
 
 from host import calhist, calib, rezero
 from host.calstore import CalStore
-from host.legs import ops
-from host.legs.engine import Engine
-from host.legs.looptime import LoopStats
+from host import calverbs
+from host.crankrig.crankmap import Refused
+from host.crankrig.engine import Engine, fold_zero
+from host.crankrig.looptime import LoopStats
 
 GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
         "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "current_ma": [1000] * 6, "meta": {"by": "test"}}
@@ -26,6 +27,23 @@ class Clock:
 
     def sleep(self, s):
         self.t += s
+
+
+def verb(fn, *args) -> dict:
+    """A calibration verb's answer in the page's shape: {"ok", "msg"} (a Refused is its refusal)."""
+    try:
+        return {"ok": True, "msg": fn(*args)}
+    except Refused as e:
+        return {"ok": False, "msg": str(e)}
+
+
+def trim_deg(e, leg: int, deg: float) -> bool:
+    """Trim by `deg` in steps of at most 2 (the verb's bound): True when every step was taken."""
+    steps = int(round(abs(deg) / 2))
+    return all(verb(calverbs.trim, e, leg, 2.0 if deg > 0 else -2.0)["ok"] for _ in range(steps))
+
+
+CUR_LEG0 = [1500.0, 1000.0, 1000.0, 1000.0, 1000.0, 1000.0]
 
 
 class Machine:
@@ -50,6 +68,9 @@ class Machine:
     def send(self, *_):
         pass
 
+    def set_calib(self, new):  # (RealMachine.set_calib: the file's new keys, and the CONFIG expected from now)
+        self.calib, self.expect, self.cfg_sent = new, new.config().crc, -1e9
+
 
 def engine(tmp_path, m: Machine, c: calib.Calib) -> Engine:
     """The engine's own fields, with the session stood in by a namespace (Engine.__init__ needs the link)."""
@@ -59,9 +80,9 @@ def engine(tmp_path, m: Machine, c: calib.Calib) -> Engine:
     e.m, e.clock, e.runs_dir, e.link_log = m, Clock(), str(tmp_path), ""
     m.calib = c
     e.zero = np.degrees(c.zero_error)
-    e.c, e.ramp, e.run, e.enabling, e.releasing, e.recovering = np.zeros(6), None, None, None, None, None
-    e.last_rel, e.last_stat, e.status_seq, e.status_txt, e.snap = 0.0, 0.0, 0, "", {}
-    e.done, e.result, e.task = "", "", "idle"
+    e.machine = "stub"
+    e.c, e.ramp, e.run, e.enabling, e.recovering = np.zeros(6), None, None, None, None
+    e.last_stat, e.snap, e.note, e.task = 0.0, {}, "", "idle"
     e.loop = LoopStats(200.0)
     e.th_now = lambda: e.theta(np.degrees(m.status().q))
     e.log = lambda *a: None
@@ -85,7 +106,7 @@ def test_trim_within_max_zero_saves_zero_only(tmp_path, cal_file):
     c = calib.load(cal_file)
     e = engine(tmp_path, Machine(), c)
     before = file_of(cal_file)
-    assert ops.apply_trim(e, 0, 2.0)["ok"]
+    assert verb(calverbs.trim, e, 0, 2.0)["ok"]
     after = file_of(cal_file)
     changed = {k for k in before.keys() | after.keys() if before.get(k) != after.get(k)}
     assert changed == {"zero", "write", "host_writes", "rev"}
@@ -97,12 +118,12 @@ def test_trim_within_max_zero_saves_zero_only(tmp_path, cal_file):
 def test_trim_beyond_max_zero_persisted_pending(tmp_path, cal_file):
     c = calib.load(cal_file)
     e = engine(tmp_path, Machine(), c)
-    assert ops.apply_trim(e, 0, 20.0)["ok"]  # 20° of theta moves leg 0's zero beyond MAX_ZERO (0.2 rad)
+    assert trim_deg(e, 0, 20.0)  # 20° of theta moves leg 0's zero beyond MAX_ZERO (0.2 rad)
     doc = file_of(cal_file)
     tp = doc["trim_pending"]
     assert tp["legs"] == [0] and tp["zero"][0] == pytest.approx(math.radians(e.zero[0])) and abs(tp["zero"][0]) > calib.MAX_ZERO
-    assert tp["base_rev"] == 1
-    assert doc["zero"] == GOOD["zero"]  # the file keeps its last zero in range
+    assert tp["base_rev"] == doc["rev"] - 1  # (the last trim's base: one rev per step)
+    assert all(abs(z) <= calib.MAX_ZERO for z in doc["zero"])  # the file keeps its last zero in range (the last step that was)
     assert CalStore(cal_file).read()["trim_pending"] == tp  # (reloaded, the same)
     assert not (tmp_path / "zero-unbounded.json").exists()
     assert e.s.calib.zero[0] == pytest.approx(math.radians(e.zero[0])) and e.s.calib.rev == doc["rev"]  # memory holds it too
@@ -113,15 +134,15 @@ def test_trim_stamps_the_geometry_of_the_session(tmp_path, cal_file):
     geom = {"ratio": 16.0, "crank_len_mm": [108.6] * 6, "pivot": [[0.0] * 3] * 6, "lower": [[0.0] * 3] * 6, "rig_sha": "t"}
     e = engine(tmp_path, Machine(), calib.load(cal_file))
     e.s.geom = geom
-    assert ops.apply_trim(e, 0, 2.0)["ok"]
+    assert verb(calverbs.trim, e, 0, 2.0)["ok"]
     assert file_of(cal_file)["geom"] == geom
 
 
 def test_trim_back_within_limit_removes_the_pending_leg(tmp_path, cal_file):
     e = engine(tmp_path, Machine(), calib.load(cal_file))
-    ops.apply_trim(e, 0, 20.0)
+    trim_deg(e, 0, 20.0)
     assert "trim_pending" in file_of(cal_file)
-    assert ops.apply_trim(e, 0, -20.0)["ok"]  # back to zero for leg 0
+    assert trim_deg(e, 0, -20.0)  # back to zero for leg 0
     doc = file_of(cal_file)
     assert "trim_pending" not in doc and doc["zero"][0] == pytest.approx(GOOD["zero"][0])  # back where it was, and written
 
@@ -129,7 +150,7 @@ def test_trim_back_within_limit_removes_the_pending_leg(tmp_path, cal_file):
 def test_fold_commit_clears_trim_pending(tmp_path, cal_file, monkeypatch):
     """A fake re-zero commit (P0.3 adds the real one): it folds the zero to in range and drops `trim_pending`, as the spec's commit does."""
     e = engine(tmp_path, Machine(), calib.load(cal_file))
-    ops.apply_trim(e, 0, 20.0)
+    trim_deg(e, 0, 20.0)
     assert "trim_pending" in file_of(cal_file)
 
     def fake_rezero(session, truth, legs, lock_timeout=10.0, **_):
@@ -141,7 +162,7 @@ def test_fold_commit_clears_trim_pending(tmp_path, cal_file, monkeypatch):
         return {"turns": {}, "zero": {}, "read": None}
 
     monkeypatch.setattr(rezero, "rezero", fake_rezero)
-    ops.fold_zero(e, [0])
+    fold_zero(e, [0])
     doc = file_of(cal_file)
     assert "trim_pending" not in doc and e.m.state == "on"  # (the fold ends with an Enable, as before)
     assert float(np.abs(e.zero).max()) == pytest.approx(0.0, abs=1e-9)
@@ -153,7 +174,7 @@ def test_apply_current_keeps_sections(tmp_path, cal_file):
     before = file_of(cal_file)
     m = Machine(state="off")
     e = engine(tmp_path, m, calib.load(cal_file))
-    assert ops.apply_current(e, 1500.0, [0])["ok"]
+    assert verb(calverbs.current, e, CUR_LEG0)["ok"]
     after = file_of(cal_file)
     skip = {"current_ma", "rev", "write", "host_writes"}
     assert {k: v for k, v in before.items() if k not in skip} == {k: v for k, v in after.items() if k not in skip}
@@ -169,7 +190,7 @@ def test_trim_conflict_leaves_memory_unchanged(tmp_path, cal_file):
     def other(doc):  # another writer moves the zero after this one loaded it
         doc["zero"] = [0.05, -0.02, 0.0, 0.003, 0.0, -0.1]
     CalStore(cal_file).update("host:rezero", "other writer", other, expect_rev=None)
-    res = ops.apply_trim(e, 0, 2.0)
+    res = verb(calverbs.trim, e, 0, 2.0)
     assert res["ok"] is False and res["msg"].startswith("calibration changed on disk by host:rezero")
     assert e.s.calib is zero_before and e.m.calib is zero_before and e.zero == pytest.approx(eng_zero_before)
     assert e.s.host.cal is host_before and e.ramp is None
@@ -179,7 +200,7 @@ def test_trim_lock_busy_returns_retry_message(tmp_path, cal_file):
     e = engine(tmp_path, Machine(), calib.load(cal_file))
     held = CalStore(cal_file).lock_path
     with calhist.flock(held, 1.0, "test holds the lock"):
-        res = ops.apply_trim(e, 0, 2.0)
+        res = verb(calverbs.trim, e, 0, 2.0)
     assert res == {"ok": False, "msg": "calibration busy: retry"}
     assert e.ramp is None and e.zero[0] == pytest.approx(np.degrees(GOOD["zero"][0]))
 
@@ -214,9 +235,9 @@ def test_emulator_session_never_writes_the_file(tmp_path, cal_file):
     raw = cal_file.read_bytes()
     m = Machine(state="on")
     e = engine(tmp_path, m, calib.IDENTITY)
-    assert ops.apply_trim(e, 0, 2.0) == {"ok": False, "msg": ops._no_file()["msg"]}
+    assert verb(calverbs.trim, e, 0, 2.0) == {"ok": False, "msg": str(calverbs._no_file())}
     m.state = "off"
-    assert ops.apply_current(e, 1500.0, [0])["ok"] is False
+    assert verb(calverbs.current, e, CUR_LEG0)["ok"] is False
     assert cal_file.read_bytes() == raw
 
 
@@ -228,6 +249,6 @@ def test_foreign_turns_are_adopted_into_memory(tmp_path, cal_file):
     def other(doc):
         doc["turns"] = [1, 1, 1, 1, 1, 1]
     CalStore(cal_file).update("host:rezero", "other writer", other, expect_rev=None)
-    assert ops.apply_trim(e, 0, 2.0)["ok"]
+    assert verb(calverbs.trim, e, 0, 2.0)["ok"]
     doc = file_of(cal_file)
     assert e.s.calib.turns == (1, 1, 1, 1, 1, 1) and e.s.calib.rev == doc["rev"]

@@ -1,5 +1,7 @@
 """The two interfaces of one verb table (12-verb-catalog.md §6): every row is reachable from the CLI or says why not."""
 
+from pathlib import Path
+
 import pytest
 
 from host import verbs
@@ -12,7 +14,8 @@ def test_cli_none_has_reason():
 
 SAMPLE = {"num": ("2.5", 2.5), "int": ("3", 3), "leg": ("1", 1), "str": ("abc", "abc"), "slug": ("ab-1", "ab-1"),
           "pose": ("1,2,3,4,5,6", [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]), "deg6": ("1,2,3,4,5,6", [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]),
-          "ma6": ("300", [300] * 6), "legs": ("0,4", [0, 4])}
+          "ma6": ("300", [300] * 6), "legs": ("0,4", [0, 4]),
+          "traj": (str(Path(__file__).parent / "fixtures" / "crank_traj_sample.json"), [[0.0] * 6, [1.0] * 6, [2.0] * 6])}
 
 
 def _example(row) -> tuple[list[str], dict]:
@@ -63,6 +66,8 @@ def test_every_cli_round_trips():
     from host.routetable import ROUTES
 
     for r in ROUTES:
+        if r.cli is None:  # a route with no CLI usage says why (cli_why): nothing to round-trip
+            continue
         argv, want = _example(r)
         ns = ap.parse_args(argv)
         assert ns.row is r and {k: getattr(ns, k) for k in want} == want, (r.path, argv)
