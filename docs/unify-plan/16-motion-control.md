@@ -139,3 +139,50 @@ P1.10 之後：M8 的 real 部分（W-M 時窗，Master 排）。
 - 不做 v > 250 的外推（沒有資料）。要知道 250 以上是否還可接受，需要 W-C 延伸到更高速度的 run（窗口規格待 Master 定）。
 - 補償（提前 τ）尚未實作；目前主機的延遲是未補償的（上表「未補償」欄是現況）。
 - 沒有修改 space/ 或 planner；M3 的 vmax 仍是現有的 250 設定，沒有依此改動。
+
+### 6.6 M8 第二版：目標改為 off-path 誤差（依 Master 的 errslack.py 定義）
+
+第 6.1–6.5 節以「每腿 lag-aligned 殘差」為目標，這個目標是錯的。證書真正需要的是 **off-path 誤差**：對每個 run，兩邊都做 FK（指令與讀回），指令只平移一個共同延遲 d（沿路徑的延遲不算偏離，因為它留在已認證的路徑上），取 ERR 度量 max|Δxyz| + ρ·|Δangle| 的最大值（姿態原點取旋轉中心，與 errslack.py 相同）。
+
+- **量測**（`m8/m8_off.py`，W-A + 有效的 W-C，共 102 個 run）：e_off 中位數 [p5–p95 範圍，最大]：150 → 1.80 [1.33, 3.43]（n 30）；200 → 2.04 [1.59, 3.09]（n 29）；250 → 2.40 [1.80, 5.53]（n 22）。不做共同延遲（raw）時 4.00 / 4.82 / 6.07。
+- **差分延遲不是主因**（`m8/m8_perleg.py`）：把每腿各自的延遲 τ_i 補上（而不是共同 d），250 的中位數從 2.40 變成 2.46，沒有下降。每腿延遲的差異在本批資料裡只有 ±1–2 ms（例：z+ 180822 為 13–14 ms；z+ 的 11.6–16.5 ms 我沒有在這批資料裡重現），因此 off-path 誤差主要來自殘差乘上該姿態的 Jacobian，不是延遲差。
+- **預測式**（`m8/m8_variants.py`）：e_off ≈ k · box(J(θ_mid), r_i)，r_i = c_v·v_i + c_A·A_i，k = 0.718（全部 run 的幾何平均）。box 是 64 個符號角的最壞值。比較三種變數：殘差+差分延遲（full）、只殘差、只差分延遲。只殘差與 full 幾乎一樣（log-RMSE 0.165 與 0.167）；只差分延遲的比值 3.8、不能用。holdout：只用 v ≤ 200 定 k，測 250，中位數絕對誤差 1.12×。
+- **逐軸（250，W-C）**（`m8/m8_axis.py`，圖 `fig_m8_offpath_axes.png`）：x+ 2.20（最大 2.40），y+ 2.38（3.20），z+ 4.08（5.53），pitch+ 2.54（2.70），yaw+ 2.63（3.45），roll+ 2.11（2.16）；本地 slack（Lane E 轉述的 Master 數字）x+ 6.1、y+ 7.7、z+ 6.6、pitch+ 6.5、yaw+ 5.5、roll+ 6.3。**在測到的 250 上，所有軸都在 slack 之內**（z+ 最大 5.53 < 6.6）。
+- **模型外推（不是證據）**：k·box = slack 的速度，x+ 431、z+ 412、pitch+ 471、yaw+ 363、roll+ 445 deg/s，y+ 超過 500。這些數來自「殘差對 v 線性」的外推，資料只到 250，不採信。
+
+**對不上的地方（要 Master 確認）**
+
+1. 用同樣的程式（errslack.py 的 best-d 迴圈）對同樣的 run 檔（`runs/run-20261129-180749…180751`，x+ 250）算，我得 2.11 / 2.20 / 2.40；Master 在 `wc-frac.json` 寫的是 3.14 / 3.36 / 3.72，比我高約 1.5 倍，且各軸都有類似的比例。哪個 run 集合或哪個 FK 不同，我看不到。請 Master 給出每個 run 名稱與其 off-path 值。
+2. 協調者轉述的「250 的 off-path 2.8–7.7 mm」與「z+ 差分延遲 11.6–16.5 ms」，我在這批 run 上都重現不了（我的 250 範圍 1.80–5.53；z+ 延遲 13–14 ms）。
+
+### 6.7 M8 結論（給 (d) 計畫用）
+
+- 證書的操作誤差需求是 **e_off(v, a, pose)**，量測的定義已在 6.6 固定。目前的資料支持的是：在 60–250 deg/s、所有軸，e_off 的中位數 ≤ 2.5 mm，最大 5.5 mm（z+），都在本地 slack 之內。
+- 「vmax 250 是否綁住」：在資料範圍內，**off-path 不是綁住 250 的限制**。能綁住的是：(a) 物理的 rpm_cap（2500 RPM → 937.5 deg/s 的曲柄上限，`balance/servo.py:39`，由 K8 的 1500 RPM 依供電比例推得，這個比例本身是假設，L5 的 24 V 測試才能確認）；(b) 扭矩份額（TORQUE_SHARE，X59）。
+- 殘差模型只到 250 deg/s；250 以上的任何數字都是外推。
+
+## 7. (d) 項的計畫（依 17-limits.md；只寫計畫，尚未改程式）
+
+判準：每個 (d) 數值都要換成「由 M8 的 e_off(v, a, pose) ≤ slack(pose)」加上「物理上限（rpm_cap、扭矩）」，導不出來的就刪。closure 狀態來自 `tools/closure-guard.py` 的 closure（159 檔）。
+
+| 列 | 數值與位置 | closure | 導出／替換 | 現在能做？ |
+|---|---|---|---|---|
+| 1 | `SPEEDS = (60, 250)`，`host/accept.py:26` | out | 刪常數。驗收改在 plan 的峰值上跑，並回報綁住它的限制（binder）；速度掃描的上限不是常數，是 `rpm_cap` 與 M8 的 v*(pose)。 | 是（accept.py 與測試） |
+| 2 | `vmax` 250 預設（M3 提案，未進程式） | out（commands）| 不設預設值。`move` 沒有 vmax 時回傳 plan 峰值與綁住它的限制，不回傳 250。 | 是（尚未有程式） |
+| 3 | `TORQUE_SHARE = 0.8`，`host/plan.py:45` | **in** | 由扭矩份額導出：servo42d 的轉速–扭矩曲線（`docs/hardware/servo42d-model.md:197`，加速 14.5 W、減速 30.8 W，500 RPM 以上受電壓限制）加上追蹤 deficit 對份額的掃描（0.6–1.0，見 17 的證偽測試）。 | 否：在 emu 上做，依 X59 等 stamp 日；plan.py 在 closure |
+| 4 | `OMEGA = 25 rad/s`，`host/setpoint.py:41` | out | 這個數是濾波器的回應速度（使用者要的手感），不是物理量。能導出的只有上界：濾波器的步驟峰值不能超過 room（與 streambudget 的 room 一致）。建議：把使用者可見的單位換成「1% 的沉降時間」（4.7/ω），預設由使用者定，程式不寫死。 | 部分（上界可由 streambudget 算；預設值是使用者的選擇） |
+| 5 | `W` 的 0.5（`host/streambudget.py:93`） | out | 0.5 是留給顫振的份額。導出需要量到的顫振扭矩（G474 的電流／扭矩遙測），現有的 run 只有角度，沒有扭矩。不能導出，就以「量到的 p99 顫振份額 + 餘裕」取代，餘裕本身是超參數，要改成由 overrun 的 p99 決定。 | 否：需要遙測時窗（見 6 個時窗規格） |
+| 6 | EASE `0.8 s`，`host/crankrig/run.py:22`，`host/legs/run.py:24,78` | out | 17 的導出：t_ease = v_peak / a_max。`a_max` = 0.8 · amax（30250 motor rad/s²，`web/assets/servo.json`）/ N = 86,650 deg/s²；在 250 deg/s 時 t_ease ≈ 2.9 ms，0.8 s 是約 280 倍。改用 plan 的 min-jerk（已有），刪掉 ease 參數。 | 是（程式），驗證要在 emu（等 stamp） |
+| 7 | `MIN_TRAVEL_DEG = 5`，`host/accept.py:33` | out | 刪掉。逐腿是否進入 lag 平均由 X47 的 `MIN_PEAK_LEG`（13.7 deg/s，已導出）單獨決定。證偽：找 travel ≥ 5° 但峰值 < 13.7 的 run，看它的逐腿 lag 是否與規則一致。 | 是（accept.py 與 tapestat 的測試） |
+| 8 | `MIN_PEAK = 10 deg/s`，`host/tapestat.py:21` | out | 刪掉 run 層級的閘。run 慢＝沒有合格的腿（`delay_legs` 為空）。證偽：比較 run 層級與逐腿閘在 W-B 與 provenance run 上的差異。 | 是（tapestat 與測試） |
+| 9 | 物理上限 `RPM_MAX = 2500`（`balance/servo.py:39`）與 `K8_RPM = 1500`、`smooth_rpm` 的供電比例 | **in** | 這是「物理上限」本身，不是超參數，但它的來源是 K8（12–14 V 的 bench 量測）加上「限制隨 V 線性縮放」的假設。要確認，需要 L5（24 V、負載下的 F6 掃描）。在確認之前，上限只能標為假設。 | 否：L5 時窗（Master 排） |
+
+**時窗規格（給 Master，需要真機資料）**
+
+- **T1（扭矩遙測，列 5）**：W-A 形式的 roundtrip，速度 150 與 250，每軸 3 次，同時錄 G474 的電流或扭矩；目的是量顫振份額的 p99。
+- **T2（L5，列 9）**：24 V，負載下（列印臂 + 硬幣），F6 掃 500–3000 RPM，再以 F5 acc=0 800 Hz 串流跑同樣轉速；目的是確認 rpm_cap 的供電比例。
+
+**注意**
+
+- 第 3、9 列在 closure 裡；依協調者指示，它們跟 X59 一起等下一個 stamp 日。其他列（1、2、4 上界、6、7、8）不在 closure，可以先做。
+- 第 6 列的 0.8 s 不是「被量到的 ease」，它很可能只是歷史值。改成 min-jerk 會改變 legsd 的起步行為，驗證要在 emu 上做，並比較 M7 的 pin。
