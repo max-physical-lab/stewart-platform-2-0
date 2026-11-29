@@ -11,9 +11,10 @@ import re
 import subprocess
 import threading
 import time
+import sys
 from pathlib import Path
 
-from host import boardrec
+from host import boardrec, paths
 
 PROGRESS = re.compile(r"^PROGRESS (\S+) ([0-9.]+)\s*$")
 
@@ -36,8 +37,8 @@ def lens_record(msg: dict) -> dict:
 
 
 class Job:
-    def __init__(self, jid: str, argv: list[str], log: Path):
-        self.jid, self.argv, self.log = jid, argv, log
+    def __init__(self, jid: str, argv: list[str], log: Path, cwd: Path | None = None):
+        self.jid, self.argv, self.log, self.cwd = jid, argv, log, cwd
         self.state = "idle"
         self.stage, self.fraction = "", 0.0
         self.proc: subprocess.Popen | None = None
@@ -46,7 +47,7 @@ class Job:
     def start(self) -> None:
         self.log.parent.mkdir(parents=True, exist_ok=True)
         f = self.log.open("w")
-        self.proc = subprocess.Popen(self.argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True, text=True)
+        self.proc = subprocess.Popen(self.argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True, text=True, cwd=self.cwd)
         self.state, self.started = "running", time.monotonic()
         threading.Thread(target=self._read, args=(f,), daemon=True, name=f"caljob-{self.jid}").start()
 
@@ -72,11 +73,42 @@ class Jobs:
         self.current: Job | None = None
         self._n = 0
 
-    def start(self, argv: list[str], log_dir: Path) -> Job:
+    def start(self, argv: list[str], log_dir: Path, cwd: Path | None = None) -> Job:
         if self.current is not None and self.current.state == "running":
             raise ValueError(f"a calibration job is under way ({self.current.jid}): wait for it")
         self._n += 1
-        job = Job(f"cal-{self._n}", argv, log_dir / f"cal-{self._n}.log")
+        job = Job(f"cal-{self._n}", argv, log_dir / f"cal-{self._n}.log", cwd)
         job.start()
         self.current = job
         return job
+
+
+# ---- the fit (calrun.fit, 06 P3.5b): the scripts' own numbers, under lane.sh; the hub only starts them and reads their progress ----
+ROOT = Path(__file__).resolve().parent.parent
+FIT_STEPS = ("lens", "selfcal", "baseline")  # boardcal's lens and selfcal, skipwatch's baseline (the catalog's enum)
+FIT_MODULE = {"lens": "ident.boardcal", "selfcal": "ident.boardcal", "baseline": "ident.skipwatch"}
+FIT_GB = 4.0  # GB the fit lane is given (lane.sh -m; the P3.10 measurement replaces this number)
+_JOBS = Jobs()
+
+
+def fit_argv(step: str, dirs: list[str]) -> list[str]:
+    """The command of a fit: lane.sh (one slot, FIT_GB), the module's entry point, the step, then the recording directories."""
+    if step not in FIT_STEPS:
+        raise ValueError(f"calrun.fit: step {step!r}: one of {', '.join(FIT_STEPS)}")
+    return ["sh", "tools/lane.sh", "1", "-m", f"{FIT_GB:g}", sys.executable, "-m", FIT_MODULE[step], step, *dirs]
+
+
+def fit(step: str, recs: str) -> dict:
+    """calrun.fit: start the fit on the named recordings (slugs under the board directory). One job at a time (Jobs.start refuses)."""
+    names = [r.strip() for r in recs.split(",") if r.strip()]
+    if not names or not all(NAME_RE.match(r) for r in names):
+        raise ValueError("calrun.fit: recs: one or more recording names, comma-separated")
+    dirs = [str(paths.board_dir() / r) for r in names]
+    job = _JOBS.start(fit_argv(step, dirs), paths.logs_dir(), cwd=ROOT)
+    return job.view()
+
+
+def job_view() -> dict | None:
+    """cal.job: the current (or last) job's state and progress: what a page waits on (wait_job's `frame.cal.job`)."""
+    return None if _JOBS.current is None else _JOBS.current.view()
+

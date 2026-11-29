@@ -21,8 +21,8 @@ OLD_KINDS = {"mode", "stream", "move", "script", "stopScript", "ranges", "return
 TAKE = ("claim", "take")  # P1.3b (U2): a person's takeover, every connection may send it (gui_only decides, host/leasing.py)
 READY = ("readiness", "get")  # P1.4: every page's, paused too
 DELIBERATE = {
-    ("free", "real"): ({SS, TAKE, READY, ("agent", "arm"), ("cal", "status"), ("cal", "history"), ("cal", "diff")}, set()),  # the cal reads (P3.5a): free
-    ("free", "sim"): ({TAKE, READY, ("cal", "status"), ("cal", "history"), ("cal", "diff")}, {REL}),  # Release is guarded on every kind: the holder's; the cal reads answer on the sim too (P3.5b); agent.arm: a GUI's (P1.11)
+    ("free", "real"): ({SS, TAKE, READY, ("agent", "arm"), ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "job")}, set()),  # the cal reads (P3.5a): free
+    ("free", "sim"): ({TAKE, READY, ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "job")}, {REL}),  # Release is guarded on every kind: the holder's; the cal reads answer on the sim too (P3.5b); agent.arm: a GUI's (P1.11)
     ("drives", "real"): ({"calrun"}, {"stream", "record"}),  # no stream on real; {type: record} is gone (00-R3: script's record); calrun: writes drive (P3.5a)
     ("coalesced", "real"): (set(), {"stream", "ranges"}),  # sim-only types
     ("with_action", "sim"): ({"claim", "readiness", "cal"}, set()),  # claim.take, readiness.get, cal (P3.5b)

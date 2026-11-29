@@ -227,6 +227,9 @@ def read(msg: dict) -> object:
         return history(int(msg.get("limit", 50)))
     if action == "diff":
         return diff(int(msg["a"]), int(msg["b"]))
+    if action == "job":
+        from host import caljobs  # noqa: PLC0415 (the calibration jobs: their own module)
+        return caljobs.job_view()
     raise ValueError(f"cal: no action {action!r}")
 
 
@@ -238,6 +241,9 @@ def run(live, page, msg: dict) -> None:
     elif action == "lens.record":
         from host import caljobs  # noqa: PLC0415 (camd's calibration requests: the lens record)
         data = caljobs.lens_record(msg)
+    elif action == "fit":
+        from host import caljobs  # noqa: PLC0415
+        data = caljobs.fit(str(msg["step"]), str(msg["recs"]))
     elif action == "signoff":
         data = signoff(page, msg)
     elif action == "restore":
