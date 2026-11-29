@@ -12,12 +12,12 @@ const at = (a, i) => (Array.isArray(a) ? a[i] : a);
 /** @param {{ send: (m: object) => void, rev: () => (number | undefined) }} o */
 export function legsCard({ send, rev }) {
   const body = el('tbody', {});
-  const ma = el('input', { type: 'number', min: 100, max: 3000, step: 50, value: 800, 'aria-label': 'current, mA', class: 'sk-field' });
+  const ma = el('input', { type: 'number', min: 100, max: 3000, step: 50, value: 800, 'aria-label': 'current, mA', class: 'cal-field' });
   const cur = tag(el('button', { class: 'btn', type: 'button', onclick: () => send({ type: 'calrun', action: 'current', ma: Number(ma.value) }) },
     'Set current'), 'calrun.current', 'cal-current');
   const zero = tag(el('button', { class: 'btn primary', type: 'button', onclick: () => send({ type: 'calrun', action: 'zero.apply',
     source: 'manual', legs: 'all', expect_rev: rev() }) }, 'Zero (manual)'), 'calrun.zero.apply', 'cal-zero-apply-manual');
-  const basis = el('select', { 'aria-label': 'sign-off basis', class: 'sk-field' }, el('option', { value: 'legmap-step' }, 'legmap-step'),
+  const basis = el('select', { 'aria-label': 'sign-off basis', class: 'cal-field' }, el('option', { value: 'legmap-step' }, 'legmap-step'),
     el('option', { value: 'operator' }, 'operator'));
   const sign = tag(el('button', { class: 'btn', type: 'button', title: 'signed by the person, at the playground (gui only)', onclick: () =>
     send({ type: 'calrun', action: 'signoff', statement: SIGN_STATEMENT, basis: basis.value, expect_rev: rev() }) }, 'Sign off'),
@@ -32,9 +32,9 @@ export function legsCard({ send, rev }) {
     return { i, cell, zeroC, turnsC, currentC, tr };
   });
   rows.forEach((r) => body.append(r.tr));
-  const map = el('p', { class: 'sk-note' }, '');
-  const root = el('section', { class: 'legs' }, el('div', { class: 'row' }, ma, cur, zero), el('div', { class: 'row' }, basis, sign),
-    map, el('table', { class: 'legtable' }, el('thead', {}, el('tr', {}, ...['leg', 'legmap', 'zero°', 'turns', 'current', 'trim'].map((h) => el('th', {}, h)))), body));
+  const map = el('p', { class: 'cal-note' }, '');
+  const root = el('section', { class: 'cal-legs' }, el('div', { class: 'cal-row' }, ma, cur, zero), el('div', { class: 'cal-row' }, basis, sign),
+    map, el('table', { class: 'cal-legtable' }, el('thead', {}, el('tr', {}, ...['leg', 'legmap', 'zero°', 'turns', 'current', 'trim'].map((h) => el('th', {}, h)))), body));
   return {
     root,
     /** cal.status's data: rev, legmap, zero (per leg or null), turns, current_ma, sign {ok, msg} */

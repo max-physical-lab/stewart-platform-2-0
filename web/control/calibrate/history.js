@@ -5,10 +5,10 @@ import { el, tag } from '../ui.js';
 
 /** @param {{ send: (m: object) => void, rev: () => (number | undefined) }} o */
 export function historyCard({ send, rev }) {
-  const list = el('ul', { class: 'hist' }), words = el('p', { class: 'sk-note' }, '');
+  const list = el('ul', { class: 'cal-hist' }), words = el('p', { class: 'cal-note' }, '');
   const refresh = tag(el('button', { class: 'btn sm', type: 'button', onclick: () => send({ type: 'cal', action: 'history', limit: 50 }) },
     'History'), 'cal.history', 'cal-history');
-  const root = el('section', { class: 'history' }, el('div', { class: 'row' }, refresh), list, words);
+  const root = el('section', { class: 'cal-history-card' }, el('div', { class: 'cal-row' }, refresh), list, words);
   let armed = null; // the rev a Restore waits to confirm: its second press sends it
   return {
     root,

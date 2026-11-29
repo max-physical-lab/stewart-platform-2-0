@@ -79,9 +79,9 @@ test('the runbook marks the steps the host’s fields show done, and the first o
   const strip = runbookStrip();
   strip.update(STATUS, null);
   const steps = strip.root.querySelectorAll('li');
-  assert.deepEqual(steps.map((s) => s.className), ['step done', 'step done', 'step done', 'step next', 'step ', 'step ']);
+  assert.deepEqual(steps.map((s) => s.className), ['cal-step done', 'cal-step done', 'cal-step done', 'cal-step next', 'cal-step ', 'cal-step ']);
   strip.update({ ...STATUS, sign: { ok: true } }, { state: 'done', stage: 'fit' });
-  assert.equal(strip.root.querySelectorAll('li')[5].className, 'step done');
+  assert.equal(strip.root.querySelectorAll('li')[5].className, 'cal-step done');
 });
 
 test('the panel: its tab shows the windows and polls while shown; replies reach the cards; a calrun reply re-reads', () => {

@@ -7,16 +7,16 @@ const STEPS = ['lens', 'selfcal', 'baseline'];
 
 /** @param {{ send: (m: object) => void }} o */
 export function jobCard({ send }) {
-  const line = el('p', { class: 'sk-note' }, 'no calibration job');
-  const step = el('select', { 'aria-label': 'fit step', class: 'sk-field' }, ...STEPS.map((s) => el('option', { value: s }, s)));
-  const recs = el('input', { 'aria-label': 'recordings', placeholder: 'recording names, comma-separated', class: 'sk-field' });
+  const line = el('p', { class: 'cal-note' }, 'no calibration job');
+  const step = el('select', { 'aria-label': 'fit step', class: 'cal-field' }, ...STEPS.map((s) => el('option', { value: s }, s)));
+  const recs = el('input', { 'aria-label': 'recordings', placeholder: 'recording names, comma-separated', class: 'cal-field' });
   const fit = tag(el('button', { class: 'btn', type: 'button', onclick: () => send({ type: 'calrun', action: 'fit', step: step.value, recs: recs.value }) },
     'Fit'), 'calrun.fit', 'cal-fit-lens');
   step.addEventListener('change', () => fit.setAttribute('data-widget', `cal-fit-${step.value}`));
-  const name = el('input', { 'aria-label': 'lens name', placeholder: 'lens name', class: 'sk-field' });
+  const name = el('input', { 'aria-label': 'lens name', placeholder: 'lens name', class: 'cal-field' });
   const rec = tag(el('button', { class: 'btn', type: 'button', onclick: () => send({ type: 'calrun', action: 'lens.record', name: name.value, seconds: 120 }) },
     'Record lens'), 'calrun.lens.record', 'cal-lens-record');
-  const root = el('section', { class: 'job' }, line, el('div', { class: 'row' }, step, recs, fit), el('div', { class: 'row' }, name, rec));
+  const root = el('section', { class: 'cal-job' }, line, el('div', { class: 'cal-row' }, step, recs, fit), el('div', { class: 'cal-row' }, name, rec));
   return {
     root,
     /** cal.job's data: null (none yet) or {jid, state, stage, fraction, log} */

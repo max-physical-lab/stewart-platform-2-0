@@ -15,11 +15,11 @@ const STEPS = [
 
 export function runbookStrip() {
   const tiles = STEPS.map((s, k) => {
-    const chip = el('small', {}, '–'), tile = el('li', { class: 'step', 'data-step': k + 1 }, el('span', { class: 'n' }, String(k + 1)),
+    const chip = el('span', { class: 'cal-chip' }, '–'), tile = el('li', { class: 'cal-step', 'data-step': k + 1 }, el('span', { class: 'cal-n' }, String(k + 1)),
       el('span', {}, s.t, el('small', {}, s.d)), chip);
     return { tile, chip, s };
   });
-  const root = el('section', { class: 'runbook' }, el('ol', { class: 'hstep' }, ...tiles.map((t) => t.tile)));
+  const root = el('section', { class: 'cal-runbook' }, el('ol', { class: 'cal-hstep' }, ...tiles.map((t) => t.tile)));
   return {
     root,
     /** the cal status and the current job (either may be null before the first read) */
@@ -27,7 +27,7 @@ export function runbookStrip() {
       const next = tiles.findIndex((t) => !t.s.done(st, j));
       tiles.forEach((t, k) => {
         const done = t.s.done(st, j);
-        t.tile.className = `step ${done ? 'done' : k === next ? 'next' : ''}`;
+        t.tile.className = `cal-step ${done ? 'done' : k === next ? 'next' : ''}`;
         t.chip.textContent = done ? 'done' : k === next ? 'next' : 'waits';
       });
     },
