@@ -21,7 +21,7 @@ def _live(kind: str, paused: bool = False):
     out: list = []
     lease = Lease(policy_for(kind), clock=Clock())
     gate = SimpleNamespace(paused=paused, pause=lambda on: None)
-    return SimpleNamespace(_out=out.append, lease=lease, gate=gate, still=None, spec=SimpleNamespace(kind=kind)), out
+    return SimpleNamespace(_out=out.append, lease=lease, gate=gate, still=None, absent=False, spec=SimpleNamespace(kind=kind)), out
 
 
 def _admit(kind):

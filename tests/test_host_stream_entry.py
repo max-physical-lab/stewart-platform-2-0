@@ -21,7 +21,7 @@ def test_stream_from_a_collapse_goes_into_the_space_then_streams_the_latest_targ
     assert s.target_by == "a" and np.allclose(s.held, latest)
     entry = s.entering.copy()
     for _ in range(3000):  # in: the session thread hands over to the stream at the chunk where the way in ends
-        f = drive(s, clock.TICK)
+        f = drive(s, clock.CLOCK_CHUNK_S)
         if s.entering is None:
             break
     assert s.entering is None and s.held is None and s.safety.anchored

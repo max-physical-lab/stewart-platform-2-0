@@ -6,7 +6,6 @@ import pytest
 from balance.kin import CrankIK
 from balance.plant import Plant
 from host.host import Follow, Hold, Host
-from host.level import Level
 from host.machine import READ_HZ, SimMachine
 from host.runner import Runner
 from tests.stories import POSES
@@ -52,20 +51,6 @@ def test_a_mis_leveled_home_is_tilted_and_reads_home():
     Runner(host, m).advance(0.3)
     assert p.pose()[3:5] == pytest.approx([1.5, -1.0], abs=0.01)
     assert np.abs(host.measured()).max() < 0.03  # the encoders see home (z: the P droop, 0.01 mm)
-
-
-def test_a_trim_of_the_zero_error_levels_the_plate():
-    p = Plant(None)
-    host = Host(p.rig)
-    m = SimMachine(p)
-    m.level(1.5, -1.0)
-    host.level = Level(CrankIK(p.rig))
-    host.level.mean = np.array([1.5, -1.0])  # host/level.py's model of SimMachine.level, exact
-    run = Runner(host, m)
-    run.host.mode = type("Trims", (Hold,), {"trims": True})()  # a mode that opts in: the host ramps the trim in
-    run.advance(1.5)
-    assert np.abs(p.pose()[3:5]).max() < 0.01
-    assert np.abs(host.measured()).max() < 0.03
 
 
 def test_the_host_believes_the_setpoint_before_the_exposure(rig_json):

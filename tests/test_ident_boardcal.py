@@ -121,8 +121,8 @@ def test_the_run_plan_starts_and_ends_at_pose_0_within_legsd_rules(rig_json):
     th = BR.thetas(CrankIK(rig_json), P)
     assert np.allclose(th[0], 16) and np.allclose(th[-1], 16) and len({tuple(p) for p in P[1:-1].round(6)}) == len(P) - 2
     seg = BR.segment(th[0] + 0.3, th[1:5])
-    assert np.allclose(seg[0], th[0] + 0.3) and np.allclose(seg[-int(BR.HOLD_S / BR.DT):], th[4])  # from where it stands; held
-    assert np.abs(np.diff(seg, axis=0)).max() / BR.DT < BR.PEAK_SOFT and seg.min() > 0
+    assert np.allclose(seg[0], th[0] + 0.3) and np.allclose(seg[-int(BR.HOLD_S / BR.BOARD_DT):], th[4])  # from where it stands; held
+    assert np.abs(np.diff(seg, axis=0)).max() / BR.BOARD_DT < BR.PEAK_SOFT and seg.min() > 0
 
 
 def _store_with_lens(tmp_path, intr):

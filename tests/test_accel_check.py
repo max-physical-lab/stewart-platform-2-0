@@ -1,15 +1,13 @@
 """The crank's acceleration against the cap (X68), at the host tick: a certification refuses a path past it (realscripts, realtwin) and the
-runtime guard (realrun's AccelGuard) stops a commanded crank past it. The rig is the current geometry (SP2_CURRENT_ASSETS: the felix assets;
-a stale local web/assets gives a 68.8 mm crank and wrong cranks), so an unset variable fails, not skips."""
+runtime guard (realrun's AccelGuard) stops a commanded crank past it. The rig is the assets' (balance/plant.py ASSETS)."""
 
 import json
-import os
-import pathlib
 
 import numpy as np
 import pytest
 
 from balance.kin import CrankIK
+from balance.plant import ASSETS
 from host import accel_check, realscripts
 from host.accel_bound import A_LIM
 from host.rate import RATE
@@ -17,10 +15,12 @@ from ident.calibrate import HOME
 
 
 def _rig() -> dict:
-    d = os.environ.get("SP2_CURRENT_ASSETS")
-    if not d:
-        pytest.fail("SP2_CURRENT_ASSETS unset: the current rig.json (the felix assets) is the one these numbers are for")
-    return json.loads((pathlib.Path(d) / "rig.json").read_text())
+    return json.loads((ASSETS / "rig.json").read_text())
+
+
+def _ticks(script, home, rate: float) -> list:
+    """Every host tick's pose of `script` about `home` (no dedup: an acceleration is a difference of neighbours)."""
+    return [np.asarray(home, float) + script.trajectory(i / rate) for i in range(int(script.duration * rate) + 1)]
 
 
 def _ik() -> CrankIK:
@@ -28,7 +28,7 @@ def _ik() -> CrankIK:
 
 
 def test_excite_at_scale_one_is_refused_past_the_cap_and_the_message_names_time_and_leg():
-    poses = realscripts.ticks(realscripts.excite(1.0, 6.0, 1.0), HOME, RATE)
+    poses = _ticks(realscripts.excite(1.0, 6.0, 1.0), HOME, RATE)
     th = accel_check.crank_path(_ik(), poses, RATE)
     acc, k, leg = accel_check.peak_accel(th, 1 / RATE)
     assert not accel_check.within(acc)
@@ -39,7 +39,7 @@ def test_excite_at_scale_one_is_refused_past_the_cap_and_the_message_names_time_
 
 
 def test_excite_at_the_default_scale_is_inside_the_cap():
-    poses = realscripts.ticks(realscripts.excite(**realscripts.DEFAULTS), HOME, RATE)
+    poses = _ticks(realscripts.excite(**realscripts.DEFAULTS), HOME, RATE)
     th = accel_check.crank_path(_ik(), poses, RATE)
     acc, _, _ = accel_check.peak_accel(th, 1 / RATE)
     assert accel_check.within(acc), acc

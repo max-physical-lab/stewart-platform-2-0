@@ -23,7 +23,7 @@ class _Live(SimpleNamespace):  # (weak-referable and hashable by identity: agent
 
 def _live(on=True):
     lease, out = Lease(), []
-    live = _Live(lease=lease, spec=SimpleNamespace(kind="emu"), rig_kind="platform", _out=out.append,
+    live = _Live(lease=lease, spec=SimpleNamespace(kind="emu"), rig_kind="platform", _out=out.append, absent=False,
                            session=SimpleNamespace(log=SimpleNamespace(add=lambda kind, **kw: out.append({"log": kind, **kw}))))
     leasing.on_page(lease)(1, _req())  # an agent: no role
     leasing.on_page(lease)(2, _req("gui"))  # a person's page

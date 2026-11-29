@@ -80,7 +80,7 @@ def block(h, st) -> dict:
             "unreachable": h.unreachable, "lost": h.lost, "folded": h.folded}
 
 
-# what only a running mode has (host/report.py frame: a move's progress, a script, Balance's estimate, Catch, Return, the stream's limit and
+# what only a running mode has (host/report.py frame: a move's progress, a script, Balance's estimate, the stream's limit and
 # walk, a way out being certified, whose target it is): the real machine runs none yet, so a frame says none (tests/test_real_live.py
 # keeps this list to the simulated frame's keys)
 MODE_KEYS = frozenset(("move", "targetBy", "script", "est", "limit", "walking", "certifying"))
@@ -95,7 +95,7 @@ def mode_keys(**v) -> dict:
 
 def no_mode(**running) -> dict:
     """The mode keys of a frame whose mode has none of them, but for `running` (the real machine's `script`)."""
-    return mode_keys(**{**dict(move=None, targetBy=None, script=None, est=None, catch=None, ret=None, limit=None, walking=False,
+    return mode_keys(**{**dict(move=None, targetBy=None, script=None, est=None, limit=None, walking=False,
                                certifying=None), **running})
 
 

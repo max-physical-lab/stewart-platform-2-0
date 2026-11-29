@@ -19,11 +19,11 @@ YAW = [0, 0, 0, 0, 0, 38.75]  # where streaming yaw stopped live (tests/test_con
 
 
 def drive(live: Live, seconds: float) -> dict:
-    """`seconds` of simulated time spent as clock.run spends it: in chunks of clock.TICK (its pace at real time,
+    """`seconds` of simulated time spent as clock.run spends it: in chunks of clock.CLOCK_CHUNK_S (its pace at real time,
     never one jump), each the commands first, a ball that reached the table parked, the plant advanced, the
     power followed (tests/test_harness.py pins this order to clock.run's). Always one chunk, however short (0 s
     applies what is waiting). Returns the frame the loop would send next; it is not emitted."""
-    end, step = live.plant.t + seconds, clock.TICK * live.k
+    end, step = live.plant.t + seconds, clock.CLOCK_CHUNK_S * live.k
     while True:
         live._commands()
         if world.fell(live.plant) and live.mode == "balance":
