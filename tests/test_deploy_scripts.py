@@ -77,10 +77,10 @@ def test_sp2_host_execs_with_env(tmp_path):
     assert r.returncode == 0, r.stderr
     argv = (tmp_path / "uv-argv").read_text().split()
     assert argv[:7] == ["run", "--frozen", "python", "-m", "host.server", "8731", "100.118.39.104"]
-    assert argv[7:11] == ["--machine", "real:/dev/x", "--rig", "crank-level"] and argv[11] == "--log"
-    assert argv[12].startswith(str(tmp_path / "state" / "links" / "link-")) and argv[12].endswith(".jsonl")
+    assert argv[7:9] == ["--machine", "real:/dev/x"] and argv[9] == "--log"  # (the rig rides in the environment: host.server has no --rig)
+    assert argv[10].startswith(str(tmp_path / "state" / "links" / "link-")) and argv[10].endswith(".jsonl")
     envs = (tmp_path / "uv-env").read_text()
-    assert "SP2_SERVICE=real" in envs and "SP2_ALLOW=100.79.106.79" in envs and f"SP2_STATE_DIR={tmp_path / 'state'}" in envs
+    assert "SP2_RIG=crank-level" in envs and "SP2_SERVICE=real" in envs and "SP2_ALLOW=100.79.106.79" in envs and f"SP2_STATE_DIR={tmp_path / 'state'}" in envs
 
 
 def test_sp2_host_sim_has_no_log_and_rotates(tmp_path):

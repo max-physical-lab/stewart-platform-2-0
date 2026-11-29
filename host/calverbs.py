@@ -125,21 +125,29 @@ def current(eng: Engine, ma: list[float]) -> str:
     return f"current {vals} mA: sent to the off G474; Enable boots the drives with it"
 
 
-def zero_apply(eng: Engine, legs: list[int], truth_deg: list[float] | None, expect_rev: int, keep_fraction: bool = False,
+def zero_apply(eng: Engine, legs: list[int], truth_deg: list[float] | None, expect_rev: int | None, keep_fraction: bool = False,
                source: str = "manual") -> str:
     """calrun.zero.apply{source:"manual"}: make `legs` read `truth_deg` (theta, deg; the page's operator measured them). Refused unless the
-    machine is off or stopped and the file's rev is `expect_rev`. The only route to host/rezero.py's rezero."""
+    machine is off or stopped and the file's rev is `expect_rev`. The only route to host/rezero.py's rezero.
+    source "landing": the operator confirms the machine stands where it reads (no leg a whole turn off): the reads are the truth and stay
+    as they read (nothing moves; the whole turns go into the G474's counter, as every rezero does), and the reference is seeded (the first
+    one, or one lost; host/lastpose.py seed)."""
     s = eng.s
     st = eng.m.status()
     if st.state not in ("off", "stopped"):
         raise Refused(f"the machine is {st.state}: zero it off or stopped")
     if s.calib.rev is None:
         raise _no_file()
-    if expect_rev != s.calib.rev:
+    if expect_rev is None and source != "landing":
+        raise Refused("zero.apply: expect_rev (the calibration rev the page saw) is needed")
+    if expect_rev is not None and expect_rev != s.calib.rev:
         raise Refused(f"calibration rev {s.calib.rev}, the page has {expect_rev}: reload")
-    if truth_deg is None or len(truth_deg) != 6:
+    if source == "landing":
+        truth, keep_fraction = np.asarray(st.q, float) + s.calib.zero_error, True  # (rezero's own `have`: the reads, as calibrated)
+    elif truth_deg is None or len(truth_deg) != 6:
         raise Refused("zero.apply: truth_deg (six theta values, deg) is needed for source manual")
-    truth = np.radians(to_crank("crank", truth_deg))
+    else:
+        truth = np.radians(to_crank("crank", truth_deg))
     try:
         out = rezero.rezero(s, truth, legs, keep_fraction=keep_fraction, lock_timeout=0.05)
     except Conflict as e:
@@ -149,7 +157,7 @@ def zero_apply(eng: Engine, legs: list[int], truth_deg: list[float] | None, expe
     return f"zeroed {legs}: turns {out['turns']}"
 
 
-ZERO_SOURCES = ("manual", "skip")  # calrun.zero.apply's sources: manual (P1.7); skip (06 P3.7: host/skipapply.py); board: P3.2 (12 §3.5)
+ZERO_SOURCES = ("manual", "skip", "landing")  # calrun.zero.apply's sources: manual (P1.7); skip (06 P3.7: host/skipapply.py); landing (the reads confirmed); board: P3.2 (12 §3.5)
 
 
 # ---- P3.5a: the calibration verbs (12 §3.5): reads free, writes lease + drives. Dispatch from realcmd.run (kind "cal" or "calrun") ----

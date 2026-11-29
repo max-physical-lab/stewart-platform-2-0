@@ -9,7 +9,7 @@
 #   3. its logs: ~/sp2-state/logs/<svc>.{out,err}.log over 50 MB are copied to .1 (.1 -> .2 -> .3) and truncated (launchd holds
 #      them open, O_APPEND: a rename would leave it writing into .1);
 #   4. exec (the plist's SIGTERM reaches Python: the hub stops the drives and closes): host.server <port> <ip> --machine M
-#      [--rig R: only if SP2_RIG is set] [--log <links>/link-<utc>.jsonl: only off sim, host.server refuses --log on sim];
+#      (the rig: SP2_RIG in the environment, which host/machsel.py rig_kind reads; host.server has no --rig) [--log <links>/link-<utc>.jsonl: only off sim, host.server refuses --log on sim];
 #      camd: vision.camd --bind <ip> --port <port>.
 set -u
 svc=${1:-}
@@ -56,7 +56,6 @@ if [ "$svc" = camd ]; then
   exec uv run --frozen python -m vision.camd --bind "$ip" --port "$port"
 fi
 set -- "$port" "$ip" --machine "$machine"
-[ -z "${SP2_RIG:-}" ] || set -- "$@" --rig "$SP2_RIG"
 if [ "$machine" != sim ]; then
   mkdir -p "$state/links"
   set -- "$@" --log "$state/links/link-$(date -u +%Y%m%d-%H%M%S).jsonl"

@@ -122,7 +122,7 @@
 
 | action | rigs | 狀態條件 | args | widget | CLI | agentArm | 擁有步驟 |
 |---|---|---|---|---|---|---|---|
-| `calrun.zero.apply` | both | off／stopped | `source:enum(manual\|board\|skip)`、`legs:legs`、`truth_deg?:deg6`、`expect_rev:int`、`keep_fraction?:bool` | `cal-zero-apply-<source>`（二段） | `cal zero --source S --legs L [--truth a,b,c,d,e,f] --rev N` | 需要 | **P1.7 建立，只收 `source:"manual"`**；P3.5 加 `board`、`skip` |
+| `calrun.zero.apply` | both | off／stopped | `source:enum(manual\|skip\|landing)`、`legs:legs`、`truth_deg?:deg6`、`expect_rev?:int`（landing 以外必填）、`keep_fraction?:bool` | `cal-zero-apply-<source>`（二段） | `cal zero --source S --legs L [--truth a,b,c,d,e,f] --rev N` | 需要 | **P1.7 建立，只收 `source:"manual"`**；P3.5 加 `board`、`skip` |
 | `calrun.trim` | crank-level | on／stopped | `leg:leg`（pos）、`deg:num`（pos，\|deg\|≤2） | `cal-trim-<leg>±` | `cal trim LEG DEG` | 需要 | P1.7 |
 | `calrun.current` | both | off | `ma:ma6`（100..3000） | `cal-current` | `cal current MA[,MA×5]` | 需要 | P1.7 |
 | `calrun.signoff` | both | 任何 | `expect_rev:int`、`statement:str`、`basis:str` | `cal-signoff` | 無（`cli_why`: U3 已定 2026-11-28，簽核只由使用者本人；`gui_only`） | — | P3.5a（函式 `calsign.signoff`，10-C14） |

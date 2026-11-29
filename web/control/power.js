@@ -54,8 +54,15 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const forceLink = el('button', { class: 'x', title: 'release although the host guards it (your hand on the plate)',
     onclick: () => { forceRow.hidden = !forceRow.hidden; paint(); } }, 'Force…');
   const reboot = tag(el('div', { class: 'cells reboot', hidden: '' }), 'power.reboot', 'power.reboot');
+  // Enable held for want of a reference (host/lastpose.py: no last_q): the operator looks at the machine and confirms it stands where the
+  // page draws it (no leg a whole turn off); the host takes its reads as the truth (calrun.zero.apply source landing: nothing moves)
+  const landBtn = button('Confirm landing', () => twice('land', () => { status.set(''); landRow.hidden = true;
+    send({ type: 'calrun', action: 'zero.apply', source: 'landing', legs: 'all' }); }));
+  landBtn.classList.add('primary');
+  const landRow = el('div', { class: 'landing', hidden: '' }, el('p', { class: 'hint' },
+    'The host has no record of where the cranks last were. Look at the machine: if every leg is where the page draws it, confirm.'), landBtn);
   const w = desk.add({ id: 'power', kind: 'card', title: 'Power', sizes: ['s', 'm'], widths: { s: 220, m: 268 },
-    head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, clear, release, stop), forceLink, forceRow, reboot, status.root] });
+    head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, clear, release, stop), forceLink, forceRow, reboot, landRow, status.root] });
   let last = '', why = null, held = null, p0 = null, can = null, armed = { at: -Infinity, what: null }, wordsOf = {}, legs = false;
   const twice = (what, go) => { // the first press arms, a second within ARM_MS sends
     if (armed.what === what && clock() - armed.at < ARM_MS) { armed = { at: -Infinity, what: null }; go(); paint(); return; }
@@ -84,6 +91,8 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     if (!guarded) forceRow.hidden = true;
     forceBtn.disabled = !hand.get();
     forceBtn.textContent = live('force') ? 'Confirm force' : 'Force release';
+    landBtn.textContent = live('land') ? 'Yes: it stands as drawn' : 'Confirm landing';
+    landBtn.disabled = !!why;
     const r = can?.reboot;
     reboot.hidden = !legs || !r || typeof r !== 'object';
     if (!reboot.hidden) {
@@ -120,6 +129,6 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
       dots.replaceChildren(...drives.map((d, i) => el('i', { class: d, title: `L${i} ${d}` })));
       paint();
     },
-    failed: (msg) => status.set(msg, 'bad'),
+    failed: (msg) => { status.set(msg, 'bad'); if (/no last_q/.test(msg)) { landRow.hidden = false; paint(); } },
   };
 }

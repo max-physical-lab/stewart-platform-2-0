@@ -160,3 +160,24 @@ def test_ambiguous_reference_holds_without_a_suggestion(emu):
     rezero.rezero(s, before, range(6))  # the exit: a rezero commit seeds the reference again
     s.clock.sleep(0.3)
     assert s.keeper.held is None
+
+
+def test_a_confirmed_landing_seeds_the_reference_and_enable_runs(emu):
+    """calrun.zero.apply source landing (the Power card's Confirm landing): the reads are the truth, nothing changes but the reference."""
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    from host import calverbs
+
+    s = emu
+    s.clock.sleep(5.0)
+    assert s.keeper.held is not None and "no last_q" in s.keeper.held
+    before = _read(s)
+    s.calib = s.machine.calib = replace(s.calib, rev=0)  # (the real hub's flat file reads as rev 0: host/calib.py load)
+    eng = SimpleNamespace(s=s, m=s.machine, zero=None, log=lambda _m: None)  # (zero_apply reads these of the rig's engine)
+    calverbs.zero_apply(eng, list(range(6)), None, None, source="landing")  # pyright: ignore[reportArgumentType] — a stand-in engine
+    s.clock.sleep(0.3)
+    assert s.keeper.held is None and s.machine.hold_enable is None
+    assert np.abs(_read(s) - before).max() < 1e-3  # the reads as they were (the whole turns move into the G474's counter: rezero's ORIGIN)
+    s.drive_power("enable")
+    assert s.wait("on", 10.0)
