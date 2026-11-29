@@ -81,3 +81,4 @@ stamp-day-a「assets stamped」→ 協調者下令 → lane-m0-f：列車 `--pus
 | `motion-m2a` 281f721c | M2a `host/planpeak.py` 逐腿峰值與 binder；每段動作的 vmax（移除全域 --ratio）；M6 用換號旗標煞車，run-out 38.6 → 8.6 mm | 下一步：scripts certify 的取樣軌跡 binder、把煞車後的 settle 釘住；grid rerun 與 emu 驗收等 stamp |
 | `x47-perleg` 7459b18a | X47／X61：delay 取「動得夠快的腿」的平均，W-B 25/25 次等於該腿自己的 lag；accept pins 依新規則重算（roundtrip 2.707 → 2.497、sequence 1.637 → 0.651，舊值存在 `x47` 欄位） | 無；Lane D 閒置屬實（x2-rerun 等 stamp，p38 等 P1.10） |
 | `motion-m2a` 642b99bf | W-A（M3）：150／200 實際峰值對規劃 ±5%、對齊 lag 後誤差 0.93 → 1.15°；250 是否卡住，這份資料判不了 | 等 W-C（Master：60／150／200／250 × 6 軸 × 3，dur ≥ 0.5 s）→ Lane E 分析 |
+| legsd（felix `~/tmp/sp2/z-wt`）9f6172e0 | X62 hotfix 已部署：write 80 ms、run_stat 移到 worker 行程；launchd `com.stewart2.legsd`，ProcessType Interactive、nice 0、沒有 KeepAlive、不在 LaunchAgents（P1.10 用 `launchctl bootout` 接手）；`lg start` 會 kickstart | 下一個時窗驗證 run 結束時不再斷線；過渡 guard：六軸 ≤ 200 在 FRAC 0.85、z／yaw 250 在 FRAC ≤ 0.8，直到 Master 把每軸 FRAC 寫進 `wc-frac.json` |
