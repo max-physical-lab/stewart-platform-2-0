@@ -62,13 +62,14 @@ def _store(f: Path, pieces: list[np.ndarray]) -> None:
     os.replace(tmp, f)
 
 
-def convex_pieces_many(inputs: list[tuple[np.ndarray, np.ndarray]], max_pieces: int = MAX_PIECES) -> list[list[np.ndarray]]:
-    """Each input's convex pieces (mm), in order: from the cache where its key is there, the rest in a process pool."""
-    keys = [_key(p, f, max_pieces) for p, f in inputs]
+def convex_pieces_many(inputs: list[tuple[np.ndarray, np.ndarray, int]]) -> list[list[np.ndarray]]:
+    """Each input's (pts, faces, max_pieces) convex pieces (mm), in order: from the cache where its key is there, the rest in
+    one process pool (a build's decompositions go in one call, so the pool uses every core)."""
+    keys = [_key(p, f, m) for p, f, m in inputs]
     out: list[list[np.ndarray] | None] = [_load(CACHE / f"{k}.npz") for k in keys]
     miss = [i for i, o in enumerate(out) if o is None]
     if miss:
-        jobs = [(inputs[i][0], inputs[i][1], max_pieces) for i in miss]
+        jobs = [inputs[i] for i in miss]
         with cf.ProcessPoolExecutor(min(len(jobs), os.cpu_count() or 1)) as ex:
             for i, pieces in zip(miss, ex.map(_run, jobs)):
                 out[i] = pieces
@@ -78,4 +79,4 @@ def convex_pieces_many(inputs: list[tuple[np.ndarray, np.ndarray]], max_pieces: 
 
 def convex_pieces(pts: np.ndarray, faces: np.ndarray, max_pieces: int = MAX_PIECES) -> list[np.ndarray]:
     """The convex pieces of one closed mesh (pts mm, faces outward)."""
-    return convex_pieces_many([(pts, faces)], max_pieces)[0]
+    return convex_pieces_many([(pts, faces, max_pieces)])[0]

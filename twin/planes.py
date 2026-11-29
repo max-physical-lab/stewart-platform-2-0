@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 import trimesh
 
-from .decomp import convex_pieces
+from .decomp import convex_pieces_many
 from .fat import overhang_point
 from .outer import outer
 
@@ -57,23 +57,37 @@ MAX_PIECES_PART = 48  # the most convex pieces a part may have, cuts included (r
 CUTS = 2  # one round: the two faces nearest the worst outside point (the slot's side faces); more rounds are not used
 
 
-def cut_pieces(V: np.ndarray, F: np.ndarray, pad: float, tol: float) -> list[np.ndarray]:
-    """The convex pieces of the part after at most one round of two plane cuts from its worst outside point (none if the
-    uncut decomposition already has no point past the bound). Refused past MAX_PIECES_PART pieces. The overhang is reported,
+def cut_planes[K](parts: dict[K, tuple[np.ndarray, np.ndarray, float]], uncut: dict[K, list[np.ndarray]],
+                  pad: float) -> dict[K, list[np.ndarray]]:
+    """The convex pieces of each part (name -> (V, F, tol)) after at most one round of two plane cuts from its worst outside
+    point (the uncut pieces `uncut[name]` stand when no point lies past the bound, or the cuts leave no closed side). Two
+    batched passes: the spikes and the halves' planes are found per part (cheap slicing), then every half is decomposed in
+    one call to convex_pieces_many (one pool for the class). Refused past MAX_PIECES_PART pieces; the overhang is reported,
     not gated (twin/proxies.py: a warning)."""
-    pieces = convex_pieces(V, F)
-    worst, spike = 0.0, None
-    for p in pieces:
-        over, at = overhang_point(outer(p, pad + tol, tol), V, F)
-        if over > worst:
-            worst, spike = over, at
-    if spike is None:
-        return pieces
+    halves: dict[K, list[tuple[np.ndarray, np.ndarray, int]]] = {}
+    for nm, (V, F, tol) in parts.items():
+        worst, spike = 0.0, None
+        for p in uncut[nm]:
+            over, at = overhang_point(outer(p, pad + tol, tol), V, F)
+            if over > worst:
+                worst, spike = over, at
+        halves[nm] = [] if spike is None else _halves(V, F, spike)
+    flat = [h for hs in halves.values() for h in hs]
+    done = iter(convex_pieces_many(flat))  # pass 2: every half, one batch (in order)
+    out: dict[K, list[np.ndarray]] = {}
+    for nm, hs in halves.items():
+        cut = [p for _ in hs for p in next(done)]
+        if not cut:  # no spike, or the cuts left no closed side: the uncut decomposition stands
+            out[nm] = uncut[nm]
+            continue
+        if len(cut) > MAX_PIECES_PART:
+            raise ValueError(f"{nm}: {len(cut)} convex pieces after the cuts, past the budget of {MAX_PIECES_PART}")
+        out[nm] = cut
+    return out
+
+
+def _halves(V: np.ndarray, F: np.ndarray, spike: np.ndarray) -> list[tuple[np.ndarray, np.ndarray, int]]:
+    """The closed sides of the part cut at the spike's walls: (vertices, faces, piece cap) each, the cap sharing the budget."""
     meshes = split([(V, F)], pick_planes(V, F, spike, CUTS))
     cap = max(4, MAX_PIECES_PART // max(1, len(meshes)))
-    cut = [p for v, f in meshes for p in convex_pieces(v, f, cap)]
-    if not cut:  # the cuts left no closed side: the uncut decomposition stands
-        return pieces
-    if len(cut) > MAX_PIECES_PART:
-        raise ValueError(f"{len(cut)} convex pieces after the cuts, past the budget of {MAX_PIECES_PART}")
-    return cut
+    return [(v, f, cap) for v, f in meshes]

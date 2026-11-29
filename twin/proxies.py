@@ -57,8 +57,8 @@ from OCP.TopoDS import TopoDS
 from .glb import mesh
 from .home import compose, forward, home_q, inverse
 from .cuts import split, steps
-from .decomp import convex_pieces_many
-from .planes import cut_pieces
+from .decomp import MAX_PIECES, convex_pieces_many
+from .planes import cut_planes
 from .fat import fat_report, fatness, flag_fat, pieces_fatness  # noqa: F401 (fatness, pieces_fatness: the tests)
 from .outer import outer
 from .slab import prisms
@@ -215,18 +215,13 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
         each = [n for n in names.values() for pat in rule.parts if "*" in pat and fnmatchcase(n, pat)]
         jobs += [(covering(n), None, rule, [n]) for n in sorted(each)] or [(f"px_{role}", None, rule, rule.parts)]
     out, flagged = {}, []
-    dec = {nm: _mesh(nm, wanted, where, names, mesh_of) for nm, _, rule, wanted in jobs if rule.shape == "decomp"}
-    pieces = dict(zip(dec, convex_pieces_many([(pts, faces) for _, _, pts, faces in dec.values()])))  # one batch
+    dec = {nm: _mesh(nm, wanted, where, names, mesh_of) for nm, _, rule, wanted in jobs if rule.shape in ("decomp", "planes")}
+    pieces = dict(zip(dec, convex_pieces_many([(pts, faces, MAX_PIECES) for _, _, pts, faces in dec.values()])))  # pass 1: one batch
+    pieces |= cut_planes({nm: (dec[nm][2], dec[nm][3], rule.tol) for nm, _, rule, _ in jobs if rule.shape == "planes"}, pieces, PAD)
     for nm, g, rule, wanted in jobs:
         body, ids, pts, faces = dec[nm] if nm in dec else _mesh(nm, wanted, where, names, mesh_of)
         px = {"body": body, "parts": ids, "leg": g["index"] if g is not None else None}
-        if rule.shape == "planes":  # convex pieces after plane cuts (twin/planes.py), each grown
-            cuts = cut_pieces(pts, faces, PAD, rule.tol)
-            grown = [outer(piece, PAD + rule.tol, rule.tol) for piece in cuts]
-            flag_fat(nm, rule, cuts, grown, pts, faces, flagged)
-            out |= {f"{nm}.{k}": {**px, "verts": g} for k, g in enumerate(grown)}
-            continue
-        if rule.shape == "decomp":  # one geom per convex piece
+        if rule.shape in ("decomp", "planes"):  # one geom per convex piece (a planes part's: its cut pieces, twin/planes.py)
             grown = [outer(piece, PAD + rule.tol, rule.tol) for piece in pieces[nm]]
             flag_fat(nm, rule, pieces[nm], grown, pts, faces, flagged)
             out |= {f"{nm}.{k}": {**px, "verts": g} for k, g in enumerate(grown)}

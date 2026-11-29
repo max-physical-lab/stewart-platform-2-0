@@ -10,7 +10,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from twin.fat import overhang_point  # noqa: E402
 from twin.outer import outer  # noqa: E402
-from twin.planes import cut_pieces  # noqa: E402
+from twin.decomp import convex_pieces  # noqa: E402
+from twin.planes import cut_planes  # noqa: E402
 
 
 def main() -> None:
@@ -22,7 +23,7 @@ def main() -> None:
     F = z["F"][z["foff"][i]:z["foff"][i + 1]].copy()
     R = z["reversed"][z["foff"][i]:z["foff"][i + 1]]
     F[R] = F[R][:, ::-1]
-    pieces = cut_pieces(V, F, 0.1, 0.1)
+    pieces = cut_planes({"p": (V, F, 0.1)}, {"p": convex_pieces(V, F)}, 0.1)["p"]
     worst = max(overhang_point(outer(p, 0.2, 0.1), V, F)[0] for p in pieces)
     print(f"{name}: {len(pieces)} pieces after the cuts, worst outside overhang {worst:.3f} mm", flush=True)
 

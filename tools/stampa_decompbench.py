@@ -28,7 +28,7 @@ def mesh_inputs(d: str) -> list:
             F = z["F"][z["foff"][i]:z["foff"][i + 1]].copy()
             R = z["reversed"][z["foff"][i]:z["foff"][i + 1]]
             F[R] = F[R][:, ::-1]
-            out.append((V, F))
+            out.append((V, F, 48))
     return out
 
 
