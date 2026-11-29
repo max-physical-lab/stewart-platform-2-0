@@ -393,3 +393,4 @@
 | 437 | ![](437-calibrate-manual-vision.jpg) | Calibrate 兩模式 Manual｜Vision；SIM 沒有相機，Vision 灰掉（hello.verbs 無 cal.vision）。current mA 輸入框加了標籤。 |
 | 438 | ![](438-components-waits.jpg) | Components：Collision 移到 Calibration；等待中的視窗改成琥珀色虛線框＋「waits: …」徽章（取代斜體），等待中的項目佔整列：Collision 等 Streaming 或 Move、Ball 等 Balance。 |
 | 439 | ![](439-console-compact-desktop.jpg) | console 由 7 列收成 5 列：End loads 併進 TOOL 列尾、狀態併進 foot（user 11-30：「空間利用率差、層次感死亡」）；Pose control 的錯誤訊息（bad tone）不再截斷，整段顯示。1600×1000。 |
+| 440 | ![](440-both-view-real.jpg) | Both 視圖（REAL hub `?view=both`，b1a94a77）：左＝shadow 雙生（琥珀，同一份實機指令位元組驅動的模擬機），右＝實機；兩台斷電垂下的姿態一致。之前雙生只有底座：頁面把判語 `off`（實機關機）當成不畫（f4046df8），且 P2.6 因 felix lane 負載的 overrun 讓 shadow 永遠暫停（X78，關機時不設閘）。 |
