@@ -13,9 +13,7 @@ import numpy as np
 from host import powerrules, powerview, recover
 from host.rigengine import Engine
 from host.refused import Refused
-from host.rigdata import MOVE_PEAK_MAX, TH_MAX, TH_MIN
-
-PEAK = 7.0  # deg/s: the default speed of a `move`
+from host.rigdata import MOVE_PEAK_MAX, MOVE_SPEED, TH_MAX, TH_MIN
 
 
 def legs_of(v) -> list[int]:
@@ -35,7 +33,8 @@ def legs_of(v) -> list[int]:
 
 def move(eng: Engine, args: dict) -> str:
     """`move{target, speed?, dry?, legs?}` on the crank-level rig (12 §3.3): `target` one theta (deg: every leg in `legs`, default all) or six
-    (deg: each leg its own, the legs in `legs` moving, the others holding). speed: the peak (deg/s, default PEAK). dry: planned, not started."""
+    (deg: each leg its own, the legs in `legs` moving, the others holding). speed: a share (0,1] of the budget W = MOVE_PEAK_MAX deg/s
+    (default MOVE_SPEED["crank-level"], 7 deg/s); the move's peak is speed · W. dry: planned, not started."""
     tgt = args.get("target")
     try:
         if isinstance(tgt, (list, tuple)):
@@ -46,15 +45,16 @@ def move(eng: Engine, args: dict) -> str:
             raise ValueError("no target")
         else:
             th6 = np.full(6, float(tgt))
-        speed = float(args.get("speed", args.get("peak", PEAK)))
+        speed = float(args.get("speed", MOVE_SPEED["crank-level"]))
     except (KeyError, TypeError, ValueError) as e:
-        raise Refused(f"move: target (deg: one theta, or six) and speed (deg/s) are numbers ({e!r})") from e
+        raise Refused(f"move: target (deg: one theta, or six) and speed (a share of the budget) are numbers ({e!r})") from e
     legs = legs_of(args.get("legs", "all"))
-    if not all(TH_MIN <= th6[i] <= TH_MAX for i in legs) or not 0 < speed <= MOVE_PEAK_MAX:
-        raise Refused(f"move: theta {TH_MIN:g}..{TH_MAX:g}, speed 0 < s <= {MOVE_PEAK_MAX:g} deg/s")
+    if not all(TH_MIN <= th6[i] <= TH_MAX for i in legs) or not 0 < speed <= 1:
+        raise Refused(f"move: theta {TH_MIN:g}..{TH_MAX:g}, speed 0 < speed <= 1 (a share of {MOVE_PEAK_MAX:g} deg/s)")
+    peak = speed * MOVE_PEAK_MAX
     if args.get("dry") is True:
-        return f"planned: move {legs} -> {[round(float(th6[i]), 2) for i in legs]} at {speed:g} deg/s (not started)"
-    eng.start_ramp(legs, th6, speed)
+        return f"planned: move {legs} -> {[round(float(th6[i]), 2) for i in legs]} at {peak:g} deg/s (not started)"
+    eng.start_ramp(legs, th6, peak)
     return f"move {legs} -> {[round(float(th6[i]), 2) for i in legs]}"
 
 

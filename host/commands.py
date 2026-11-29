@@ -15,6 +15,7 @@ import numpy as np
 from .host import Hold
 from .motion import as_pose
 from .plan import plan_path
+from .rigdata import MOVE_SPEED
 from .scripts import SCRIPTS, ScriptRun
 from . import disturb, modectx, modegate, powerrules, powerview, rallylive, returner, world
 from .aims import RETURN_RANGE, return_aim
@@ -39,7 +40,7 @@ def apply(live, msg: dict, page=None) -> None:
         streamed(live, live.safety.stream(as_pose(msg["target"])))  # as far as the space lets it (maybe later)
         live.target_by = page
     elif kind == "move":  # modeless (04 P1.4): a Go from another mode enters Move first (at once: not homing); a dry one plans only
-        speed = float(msg["speed"])
+        speed = float(msg.get("speed", MOVE_SPEED["platform"]))  # the one share of the budget (host/rigdata.py MOVE_SPEED)
         if not 0 < speed <= 1:
             raise ValueError(f"speed {msg['speed']!r}: want 0 < speed ≤ 1 (of the fastest move)")
         target = as_pose(msg["target"])

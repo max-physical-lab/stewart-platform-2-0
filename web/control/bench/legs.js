@@ -29,12 +29,13 @@ export function trimMsg(leg, deg) {
   return { type: 'calrun', action: 'trim', leg, deg };
 }
 
-/** move on the crank-level rig (12 §3.3): `legs` (one leg, a list, or 'all') to theta, at most `speed` deg/s. */
-export function moveMsg(legs, theta, speed = 7) {
+/** move on the crank-level rig (12 §3.3): `legs` (one leg, a list, or 'all') to theta, at `speed`: a share (0,1] of the budget PEAK_MAX deg/s
+ *  (host/rigdata.py MOVE_SPEED['crank-level'] = 7 / 15, the old 7 deg/s). */
+export function moveMsg(legs, theta, speed = 7 / PEAK_MAX) {
   const list = legs === 'all' ? LEGS : [].concat(legs);
   if (!list.length || !list.every(legOk)) throw new RangeError('move: legs 0-5 (or all)');
   if (!finite(theta) || theta < TH_RANGE[0] || theta > TH_RANGE[1]) throw new RangeError(`move: theta ${TH_RANGE[0]}..${TH_RANGE[1]} deg`);
-  if (!finite(speed) || speed <= 0 || speed > PEAK_MAX) throw new RangeError(`move: speed 0 < s <= ${PEAK_MAX} deg/s`);
+  if (!finite(speed) || speed <= 0 || speed > 1) throw new RangeError('move: speed 0 < speed <= 1 (a share of the budget)');
   return { type: 'move', target: theta, legs: legs === 'all' ? 'all' : list, speed };
 }
 

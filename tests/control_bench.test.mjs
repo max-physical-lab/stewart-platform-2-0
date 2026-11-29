@@ -24,12 +24,14 @@ test('trim: a leg 0-5 and a step of at most 2 deg, not 0 (the host refuses the r
   assert.throws(() => trimMsg(0, 2.5), RangeError);
 });
 
-test('move: legs (one, a list, or all), theta 0..95, peak 0..15 deg/s', () => {
-  assert.deepEqual(moveMsg([1, 2], 40, 7), { type: 'move', target: 40, legs: [1, 2], speed: 7 });
+test('move: legs (one, a list, or all), theta 0..95, speed a share (0,1] of the 15 deg/s budget; the default is 7 deg/s', () => {
+  assert.deepEqual(moveMsg([1, 2], 40, 0.5), { type: 'move', target: 40, legs: [1, 2], speed: 0.5 });
+  assert.equal(moveMsg([1], 40).speed * 15, 7);
   assert.equal(moveMsg('all', 40).legs, 'all');
   assert.throws(() => moveMsg([], 40), RangeError);
   assert.throws(() => moveMsg([0], 96), RangeError);
-  assert.throws(() => moveMsg([0], 40, 16), RangeError);
+  assert.throws(() => moveMsg([0], 40, 1.5), RangeError);
+  assert.throws(() => moveMsg([0], 40, 0), RangeError);
 });
 
 test('start: arrive and roundtrip carry `to`; traj carries traj and dt; a gate is kept only when positive', () => {
