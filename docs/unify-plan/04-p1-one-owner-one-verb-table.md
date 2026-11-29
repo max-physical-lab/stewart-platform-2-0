@@ -691,8 +691,9 @@ def describe() -> str                               # "held by <label> pid <n> s
 | P1.14b | legsd 的運動模型併入 host.server（即 P1.7 的 `host/crankrig/` 與 P1.8 的刪除，在此改為**驗收硬條件**）：`host/legs` 只留 host.server 實機後端需要的模組（link I/O、stall／fault 恢復、迴圈計時），不再是有自己動詞的 daemon；:8740 沒有動詞 | Lane A | P1.7、P1.8 | `host/legs` 沒有 arrive／roundtrip／traj／EASE／RUN_PEAK／TH／gate；`rg -n 8740` 只剩退役註記；動詞表測試只有一份 |
 | P1.14c | 校正管理動詞：`lg zero` 與相機重新歸零（visualhome／skipwatch）改為 host.server 的 `calrun.zero.apply{source:"camera"\|"manual"\|…}`（00-R2，唯一呼叫 `host/rezero.py` 的入口）；camd → host.server → 唯一的校正檔 | Lane A（verb）＋ Lane E（camera source） | P1.14b、P3.8（calibrate） | 校正檔只由 `calrun.zero.apply` 寫；camd 不再直寫；`lg zero` 刪除 |
 | P1.14d | 實機驗收（**P1.10 之後**，Master 執行）：host.server 驅動實機並重現今天的基準——24 個邊緣 roundtrip 最大 2.7°、傾斜序列最大 1.64°、z 脈衝 5,000 相機判定乾淨 | Master | P1.10 | 三項都達到；加速度超過 5,000 的指令被 host.server 拒絕 |
+| P1.14e | **唯一實作稽核與守衛**（使用者 2026-11-29：「anything should be exactly one implementation, do not have the same mistake as legsd ever again」）：逐項列出 repo 內同一概念有 > 1 個實作的地方，對照架構圖的格子（介面三個 → host.server〔指令表、安全規則、影子模擬、校正管理〕→ 機器三選一 sim＝MIL／emu＝SIL／real＝HIL；camd 只把校正與跳齒送進校正管理）：動詞與 ctl 入口、安全限制與常數、校正檔寫入者、序列埠開啟者、運動模型（規劃／ease／cosine）、錄製格式、DT／HOME 常數、FK／IK、頁面上的計算。每項給出「唯一的那份」與移除它的計畫列（沒有就新增列）；再把可機器檢查的寫成 repo 規則測試（某常數／動詞只在一個模組定義、只有 host.server 開序列埠、只有 `calrun.zero.apply` 寫校正檔） | Lane D（稽核，唯讀）→ 各列 lane | 無（稽核立刻開始）；守衛測試隨 P1.14a–c 落地 | 稽核表進 `19-one-implementation.md`；每個重複都有歸屬列；守衛測試在 main 綠 |
 
-**順序**：P1.14a ∥ P1.14b → P1.14c → P1.10（前置條件加上 P1.14a–c）→ P1.14d。**過渡**：Master 已停掉所有經 legsd／:8740 與臨時腳本（zpulse／rtrun／stepup／followstep）的實機運動，實機時窗等 P1.10 之後才恢復，所以 P1.10 是實機測試的關鍵路徑。
+**順序**：P1.14e（稽核）∥ P1.14a ∥ P1.14b → P1.14c → P1.10（前置條件加上 P1.14a–c）→ P1.14d。**不變式（從現在起每個 lane 的 brief 都帶）**：任何規則、限制、動詞、寫入者、運動模型只有一份，放在架構圖的那一格；別處 import，不複製、不開「暫時的」第二條路——即使是 Master 或協調者要求，也改送到 host.server。**過渡**：Master 已停掉所有經 legsd／:8740 與臨時腳本（zpulse／rtrun／stepup／followstep）的實機運動，實機時窗等 P1.10 之後才恢復，所以 P1.10 是實機測試的關鍵路徑。
 
 ## 9. emu 先行驗證與硬體閘
 
