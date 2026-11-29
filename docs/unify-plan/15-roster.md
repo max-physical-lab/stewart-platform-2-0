@@ -72,3 +72,10 @@ stamp-day-a「assets stamped」→ 協調者下令 → lane-m0-f：列車 `--pus
 
 時機：j27 在雲端跑的時候做（stamp 的 felix 建置是關鍵路徑，時窗內 lanewatch 會降它的優先權）。
 仍要等、而且有真的依賴：X47b 實機 rtt、real:$PORT 的 verb table dry、H1：都要 real hub 擁有序列埠＝要停 legsd＝P1.10 本身，而 P1.10 的前置（10 §4.0）是 stamp lane 綠、部署 sha 的 EA-RC 綠、sim 服務 24 h。重跑 26 個驗收基準：不需要（基準已是 52 次 legsd run 的最差值）。
+
+## 17:5x lane 交付（等列車落地後 `git rebase --onto origin/main origin/train-step6`）
+
+| 分支 | 交付 | 尚未做／等什麼 |
+|---|---|---|
+| `x47b-rtt` 3ec5140e | X58 在途深度 floor-step 見證：DEPTH_WIN 40、ARM 80、UNDO 80、purge 邊界 20 ms；每次掉包丟 49 個樣本；test_link_rtt 18 項通過 | 下一步：用 felix 上既有的實機 STATUS log 重播，量真實資料的假 step 率（不需要 hub） |
+| `motion-m2a` 281f721c | M2a `host/planpeak.py` 逐腿峰值與 binder；每段動作的 vmax（移除全域 --ratio）；M6 用換號旗標煞車，run-out 38.6 → 8.6 mm | 下一步：scripts certify 的取樣軌跡 binder、把煞車後的 settle 釘住；grid rerun 與 emu 驗收等 stamp |
