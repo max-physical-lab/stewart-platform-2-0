@@ -2,7 +2,7 @@
 per leg. The platform's IK is not run here: a leg's command is its angle (theta: host/rigmap.py to_crank), so the rig needs no platform.
 
 Ported from the legs daemon (host/legs/engine.py), with the ctl file, the per-command ids and the release retry loop gone: a verb
-(host/crankverbs.py, host/calverbs.py) acts at once or raises ValueError, and a page reads progress from `snapshot()` (the frame's
+(host/rigverbs.py, host/calverbs.py) acts at once or raises ValueError, and a page reads progress from `snapshot()` (the frame's
 `legs` block). `host_tick()` is the one tick's host (host/realrun.py RealRunner, 800 Hz), under the runner's lock.
 
 Abnormal -> Stop (braked, holding): a leg reading more than its limit from its command (crankmap.err_limit), the machine leaving `on`,
@@ -21,18 +21,18 @@ from source import provenance
 from host import accel_bound
 from host.minjerk import min_jerk
 from host.rate import RATE
+from host.rigdata import ENABLE_TIMEOUT
 
 from host.rigmap import to_crank, to_target
 
-from host import crankrecover as recover
-from host.crankplan import err_limit, parse_start, size_run
+from host import recover
+from host.admit import err_limit, parse_start, size_run
 from host import tape
 from host.refused import Refused
 
-from host.crankrun import Run
+from host.scriptrun import Run
 
 HZ = RATE  # the one tick (host/rate.py): the crank rig runs on the platform's 800 Hz link (P1.14b2)
-ENABLE_TIMEOUT = 6.0  # s: an Enable not on by then is a failed one
 
 
 FOLLOW_V = 15.0  # deg/s: the stream's fastest leg speed (MOVE_PEAK_MAX)
@@ -57,7 +57,7 @@ class Engine:
         self.c: np.ndarray | None = None  # the raw command (deg) while enabled
         self.ramp: dict | None = None  # a min-jerk move or trim: {c0, dq, T, t0, legs, th, trim}
         self.enabling: float | None = None  # link s the Enable was asked at
-        self.recovering: tuple[float, float] | None = None  # (since, last rung) while `recover` climbs (host/crankrecover.py)
+        self.recovering: tuple[float, float] | None = None  # (since, last rung) while `recover` climbs (host/recover.py)
         self.last_stat = 0.0
         self.note = ""  # the last outcome in words (a refused move, a failed enable, a recover's end): the page shows it
         self.task = "idle"

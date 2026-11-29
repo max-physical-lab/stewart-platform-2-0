@@ -13,7 +13,7 @@ from __future__ import annotations
 from hwc.serve.inbox import refusal
 
 from . import agentarm, calverbs, leasing, modegate, realmachine, realmodes, realmove, realrecord, realscripts, verbs, wire
-from host import crankverbs as crankverbs
+from host import rigverbs
 from .policy import KINDS, REAL_POLICY
 
 
@@ -68,9 +68,9 @@ def power(live, msg: dict) -> None:
     action = msg.get("action")
     if action not in wire.ACTIONS:
         raise ValueError(f"power: {action!r}: one of {wire.ACTIONS}")
-    if live.crank is not None:  # the crank-level rig: its engine's own enable, release, stop (host/crankverbs.py power)
+    if live.crank is not None:  # the crank-level rig: its engine's own enable, release, stop (host/rigverbs.py power)
         with live.crank.lock:
-            crankverbs.power(live.crank, action, msg.get("leg"))
+            rigverbs.power(live.crank, action, msg.get("leg"))
         return
     try:
         live.session.power(action, force=msg.get("force") is True, leg=msg.get("leg"))
@@ -115,11 +115,11 @@ def run(live, page, msg: dict) -> None:
     kind = msg["type"]
     if not leads(live, msg, page):
         raise ValueError(f"{kind}: page #{page} no longer leads (the lease is {live.lease.holder})")
-    if kind == "power" and msg.get("action") == "recover":  # the crank-level rig's ladder (host/crankrecover.py), a power verb
+    if kind == "power" and msg.get("action") == "recover":  # the crank-level rig's ladder (host/recover.py), a power verb
         if live.crank is None:
             raise ValueError("power recover: this machine is not a crank-level rig")
         with live.crank.lock:
-            live.crank.note = crankverbs.run(live.crank, "recover", msg)
+            live.crank.note = rigverbs.run(live.crank, "recover", msg)
     elif kind == "power":
         power(live, msg)
     elif kind == "mode":
@@ -128,26 +128,26 @@ def run(live, page, msg: dict) -> None:
         live._out({"type": "ladder", "to": page, "ok": True, "data": realmodes.ladder_status(live)})
     elif kind == "readiness":
         live._out({"type": "readiness", "to": page, **modegate.report(live)})
-    elif kind == "script" and live.crank is not None:  # the crank-level rig's run (host/crankverbs.py script / script_action)
+    elif kind == "script" and live.crank is not None:  # the crank-level rig's run (host/rigverbs.py script / script_action)
         if msg.get("record") is not None:
             raise ValueError("script: record is the platform's; the crank-level rig's runs are filed by the engine (runs_dir)")
         with live.crank.lock:
             if msg.get("action") in ("pause", "resume"):
-                live.crank.note = crankverbs.script_action(live.crank, msg.get("action"))
+                live.crank.note = rigverbs.script_action(live.crank, msg.get("action"))
             else:
-                live.crank.note = crankverbs.script(live.crank, msg)
+                live.crank.note = rigverbs.script(live.crank, msg)
     elif kind == "script" and msg.get("record") is not None:
         record(live, page, msg)
     elif kind == "script":
         realscripts.start(live, page, msg.get("name"), msg)
-    elif kind == "move" and live.crank is not None:  # the crank-level rig: its move (host/crankverbs.py move)
+    elif kind == "move" and live.crank is not None:  # the crank-level rig: its move (host/rigverbs.py move)
         with live.crank.lock:
-            live.crank.note = crankverbs.move(live.crank, msg)
+            live.crank.note = rigverbs.move(live.crank, msg)
     elif kind == "move":
         realmove.start(live, page, msg)
-    elif kind == "stream" and live.crank is not None:  # the crank-level rig's stream (host/crankverbs.py stream)
+    elif kind == "stream" and live.crank is not None:  # the crank-level rig's stream (host/rigverbs.py stream)
         with live.crank.lock:
-            live.crank.note = crankverbs.stream(live.crank, msg)
+            live.crank.note = rigverbs.stream(live.crank, msg)
     elif kind == "stream":
         raise ValueError("stream: the platform's stream is not on the real machine yet (the sim's is)")
     elif kind == "stopScript" and live.crank is not None:
@@ -190,7 +190,7 @@ def calrun(live, msg: dict) -> None:
         elif action == "zero.apply":
             if msg.get("source") != "manual":
                 raise ValueError(f"zero.apply: source {msg.get('source')!r}: manual only (P1.7)")
-            out = calverbs.zero_apply(eng, crankverbs.legs_of(msg["legs"]), msg.get("truth_deg"), int(msg["expect_rev"]), msg.get("keep_fraction") is True)
+            out = calverbs.zero_apply(eng, rigverbs.legs_of(msg["legs"]), msg.get("truth_deg"), int(msg["expect_rev"]), msg.get("keep_fraction") is True)
         else:
             raise ValueError(f"calrun: no action {action!r}")
         eng.note = out

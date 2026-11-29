@@ -19,12 +19,12 @@ class RealGate(Gate):
 
 
 def attach(live, rig_kind: str, runs_dir: str) -> None:
-    """The served rig's own parts. The crank-level rig: its Engine (host/crankmode.py), which takes over the session's one tick (the runner
+    """The served rig's own parts. The crank-level rig: its Engine (host/rigengine.py), which takes over the session's one tick (the runner
     ticks it at 800 Hz; the platform's Host is not ticked) and is a companion (braked when the session closes). The platform rig has none."""
     live.rig_kind = rig_kind
     if rig_kind != verbs.CRANK:
         return
-    from host.crankmode import Engine  # noqa: PLC0415 (the platform's processes do not need the crank rig)  # noqa: PLC0415 (the platform's processes do not need the crank rig)
+    from host.rigengine import Engine  # noqa: PLC0415 (the platform's processes do not need the crank rig)  # noqa: PLC0415 (the platform's processes do not need the crank rig)
 
     live.crank = Engine(live.session, runs_dir, machine=str(live.spec))
     live.companions.append(live.crank)

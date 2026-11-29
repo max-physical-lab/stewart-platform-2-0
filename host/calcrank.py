@@ -5,7 +5,7 @@ checks; `manual` is the page's measured truth (calverbs.zero_apply)."""
 from __future__ import annotations
 
 from host import calverbs
-from host.crankverbs import legs_of
+from host.rigverbs import legs_of
 
 
 def write(live, action: str, msg: dict):

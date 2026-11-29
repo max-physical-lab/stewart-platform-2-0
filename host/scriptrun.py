@@ -19,7 +19,7 @@ from host.tapeout import LEGS_CHANNELS
 
 from host.rigdata import EASE
 
-from host.crankplan import ACTIVE, LIVE, Start
+from host.admit import ACTIVE, LIVE, Start
 
 SHAPE = {"arrive": "theta_i(u) = th0_i + (to - th0_i) (1 - cos pi u)/2, u = prog / dur: there, at rest at both ends",
          "traj": "theta_i(t) = the client's sampled trajectory (uniform dt, linear between samples), starting at rest from where the legs are",

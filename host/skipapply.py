@@ -19,7 +19,7 @@ from host import calsign, calverbs
 from host.calstore import CalStore
 from host.refused import Refused
 from host.rigmap import to_target
-from host.crankverbs import legs_of
+from host.rigverbs import legs_of
 from host.rezero import STILL
 
 SKIP_TTL = 10.0  # s: a pending skip is written only this soon after its second still (06 P3.7)

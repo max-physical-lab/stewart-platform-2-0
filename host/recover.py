@@ -19,7 +19,7 @@ from host import wire
 from host.refused import Refused
 
 if TYPE_CHECKING:
-    from host.crankmode import Engine
+    from host.rigengine import Engine
 
 RETRY, TIMEOUT = 2.0, 25.0  # s
 

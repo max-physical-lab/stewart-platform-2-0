@@ -12,10 +12,10 @@ import pytest
 
 from host import tape, tapestat
 from host.analysis import gap
-from host.crankrun import EASE, Run
+from host.scriptrun import EASE, Run
 from host.refused import Refused
 from host.rigdata import HOLD_ERR, RAMP_ERR, RUN_PEAK
-from host.crankplan import err_limit, parse_start, size_run
+from host.admit import err_limit, parse_start, size_run
 from host.rigmap import to_crank, to_target
 
 REAL = str(Path(__file__).parent / "fixtures" / "legs_realrun.jsonl.gz")  # run-20261128-002810 of the real bench (ticks rounded to 1e-4 deg)

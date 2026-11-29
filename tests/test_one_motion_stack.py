@@ -43,8 +43,8 @@ def test_the_limits_are_defined_once_in_rigdata():
 
 def test_the_crankrig_package_is_gone_its_modules_are_the_one_stack():
     """P1.14b2 step 5: host/crankrig is gone. Its parts are the one stack's: the rig's map (host/rigmap.py, host/rigdata.py), the planner's
-    checks (host/crankplan.py), the refusal (host/refused.py), the Host mode (host/crankmode.py), the run (host/crankrun.py), the ladder
-    (host/crankrecover.py) and the verbs (host/crankverbs.py)."""
+    checks (host/admit.py), the refusal (host/refused.py), the Host mode (host/rigengine.py), the run (host/scriptrun.py), the ladder
+    (host/recover.py) and the verbs (host/rigverbs.py)."""
     assert not (ROOT / "host" / "crankrig").exists()
-    for f in ("crankmode", "crankplan", "crankrun", "crankrecover", "crankverbs", "refused", "rigmap", "rigdata"):
+    for f in ("rigengine", "admit", "scriptrun", "recover", "rigverbs", "refused", "rigmap", "rigdata"):
         assert (ROOT / "host" / f"{f}.py").exists(), f

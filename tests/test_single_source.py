@@ -115,7 +115,7 @@ def first_known() -> dict[str, tuple[str, set[str]]]:
     return {k: (step, {RENAMED.get(f, f) for f in files}) for k, (step, files) in known.items()}
 
 
-RENAMED = {"host/legs/safety.py": "host/crankplan.py"}  # a file that moved (00-R23): the same duplicate under its new name, not a new one
+RENAMED = {"host/legs/safety.py": "host/admit.py"}  # a file that moved (00-R23): the same duplicate under its new name, not a new one
 
 
 def test_known_only_shrinks() -> None:

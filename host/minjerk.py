@@ -1,5 +1,5 @@
 """The min-jerk profile: the one definition in the repo (P1.14b2). u(τ) = 10τ³ − 15τ⁴ + 6τ⁵ on τ ∈ [0, 1] (clipped), with its first and
-second derivatives. Pure numpy: host/plan.py (the planner), host/crankmode (the crank rig's ramps) and host/shadow/anchor.py all use it."""
+second derivatives. Pure numpy: host/plan.py (the planner), host/rigengine (the rig's ramps) and host/shadow/anchor.py all use it."""
 
 from __future__ import annotations
 

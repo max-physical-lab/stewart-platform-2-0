@@ -19,6 +19,7 @@ TRAJ_START_TOL = 0.5
 TRAJ_DT = (0.002, 0.1)
 TRAJ_MIN_N = 3
 EASE = 0.8
+ENABLE_TIMEOUT = 6.0  # s: an Enable not on by then is a failed one (the crank rig's; the platform's Enable is held to its own wait)
 
 # The crank-level rig's map (the one definition, host/rigmap.py): a leg's crank angle q = MAP_SIGN·θ + MAP_OFFSET, θ the bench's theta
 # (90 = vertical up). Even legs are mirrored (16 − θ), odd legs are not (θ − 16); the map is its own inverse per leg.

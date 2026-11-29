@@ -7,7 +7,7 @@ import pytest
 
 from host import tape
 from host.analysis import frf, protocol
-from host.crankplan import parse_start
+from host.admit import parse_start
 from host.refused import Refused
 
 REAL = "tests/fixtures/legs_realrun.jsonl.gz"

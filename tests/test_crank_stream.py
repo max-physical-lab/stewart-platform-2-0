@@ -1,14 +1,14 @@
 """The crank-level rig's stream (P1.14b2 verb series step 4): the legs follow a streamed target theta, with a velocity and an acceleration
-limit per leg (host/crankmode.py _follow_step): no leg's commanded acceleration is above FOLLOW_A, which is far below the certified cap
+limit per leg (host/rigengine.py _follow_step): no leg's commanded acceleration is above FOLLOW_A, which is far below the certified cap
 (host/accel_bound.py), and a re-target replaces the last one. A move or a run takes the legs: a stream is refused then."""
 
 import numpy as np
 import pytest
 
 from host import accel_bound
-from host import crankverbs as crank
+from host import rigverbs as crank
 from host.refused import Refused
-from host.crankmode import FOLLOW_A, FOLLOW_V
+from host.rigengine import FOLLOW_A, FOLLOW_V
 from host.rigmap import to_crank
 from tests.test_crankrig_engine import Machine, engine, tick
 

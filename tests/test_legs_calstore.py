@@ -12,7 +12,7 @@ from host import calhist, calib, rezero
 from host.calstore import CalStore
 from host import calverbs
 from host.refused import Refused
-from host.crankmode import Engine, fold_zero
+from host.rigengine import Engine, fold_zero
 from host.realrun import LoopStats
 
 
