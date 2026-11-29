@@ -41,6 +41,21 @@ async def next_msg(ws, kind, timeout=30.0, has=None, **want):
         raise AssertionError(f"no {kind} {want or ''}{has or ''} within {timeout:g} s") from None
 
 
+async def frame_where(ws, pred, timeout=30.0) -> dict:
+    """The first frame on the socket for which `pred(frame)` holds. A test that waited with `until` (reading nothing) has frames from
+    before queued: the server skips frames only past its own backlog (hwc.serve.app BACKLOG), and on one computer the socket's buffers
+    hold hundreds first, so `next_msg(ws, "frame")` after a wait is a frame from back then, not the machine now."""
+    async def read():
+        while True:
+            m = await next_msg(ws, "frame", timeout)
+            if pred(m):
+                return m
+    try:
+        return await asyncio.wait_for(read(), timeout)
+    except TimeoutError:
+        raise AssertionError(f"no frame where {pred} within {timeout:g} s") from None
+
+
 def run(coro, timeout=150.0):
     """A test's coroutine to its end, or a failure after `timeout` s (a hang in the server's cleanup is a failure, not a stuck lane)."""
     async def bounded():

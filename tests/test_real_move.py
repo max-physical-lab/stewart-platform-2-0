@@ -8,7 +8,7 @@ import numpy as np
 from host.host import Hold
 from ident.calibrate import HOME
 
-from tests.realws import emu_server, next_msg, run, until
+from tests.realws import frame_where, emu_server, next_msg, run, until
 from tests.test_real_scripts import _enabled
 
 
@@ -43,7 +43,8 @@ def test_move_is_refused_cold_and_out_of_range_then_a_dry_plan_drives_nothing_an
             await a.send_str(json.dumps(_move(z0 + 8)))
             assert "still moving" in (await next_msg(a, "refused", re="move"))["message"]
             await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120)  # it ran its length: held, by the watchdog
-            assert live.session.mode == "move" and (await next_msg(a, "frame", mode="move"))["host"]["move"] is None  # D9: still Move
+            assert live.session.mode == "move"  # D9: still Move, the move over
+            await frame_where(a, lambda m: m.get("mode") == "move" and m["host"]["move"] is None)
             assert abs(live.session.host.setpoint[2] - (z0 + 4)) < 0.05
             await a.close()
     run(go(), 300)

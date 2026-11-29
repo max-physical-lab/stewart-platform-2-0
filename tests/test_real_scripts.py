@@ -15,7 +15,7 @@ from ident.log import Run
 from host.host import Follow, Hold
 from ident.sim import World, stream
 
-from tests.realws import emu_server, next_msg, run, until
+from tests.realws import frame_where, emu_server, next_msg, run, until
 from tests.test_real_client import _url, off_loop
 
 
@@ -70,7 +70,7 @@ def test_excite_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home():
             await a.send_str(json.dumps({"type": "script", "name": "excite"}))
             assert "running" in (await next_msg(a, "refused", re="script"))["message"]
             await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120)  # it ran its length: held
-            f = await next_msg(a, "frame", mode="script")  # D9: the label stays (a finished script is still Script)
+            f = await frame_where(a, lambda m: m.get("mode") == "script" and m["host"]["script"] is None)  # D9: the label stays (a finished script is still Script)
             assert live.completed == 0.25  # (run to its end: the next rung is 0.4)
             assert f["host"]["script"] is None and np.allclose(f["host"]["setpoint"], HOME, atol=0.2)
             await a.send_str(json.dumps({"type": "stopScript"}))
@@ -154,7 +154,7 @@ def test_a_wave_runs_on_the_served_machine_to_a_hold_at_home():
             f = await next_msg(a, "frame", timeout=60, mode="script")
             assert f["host"]["script"]["name"] == "wave"
             await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120)
-            f = await next_msg(a, "frame", mode="script")
+            f = await frame_where(a, lambda m: m.get("mode") == "script" and m["host"]["script"] is None)
             assert f["host"]["script"] is None and np.allclose(f["host"]["setpoint"], HOME, atol=0.2)
             await a.close()
     run(go(), 300)
