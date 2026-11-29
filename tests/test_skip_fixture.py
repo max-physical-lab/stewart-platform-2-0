@@ -36,7 +36,10 @@ def test_the_logged_bad_legs_are_the_limit_crossings(r):
     assert [i for i, x in enumerate(e) if abs(x) >= R.LIMIT] == r["judged"]["bad"]
 
 
-def test_the_logged_verdicts_are_the_rules():
+def test_the_logged_verdicts_are_the_rules_under_the_masters_tolerance(monkeypatch):
+    """The verdicts in the log were written by the master's watcher with LIMIT/2 (0.3°) as the tooth tolerance; the derived TOL (0.45°) is
+    wider and classifies some of them differently (test_under_the_derived_tolerance...). Here the logged labels are the reference."""
+    monkeypatch.setattr(R, "TOL", R.LIMIT / 2)
     checked = 0
     for r in JUDGED:
         e = r["judged"]["e_deg"]
@@ -59,12 +62,30 @@ def test_id2_at_three_point_eight_is_not_a_whole_tooth_and_is_never_set_right():
     assert R.correction(e) == pytest.approx(e)  # the old correction's fallback: the rule never applies it (decide flags it)
 
 
-def test_no_logged_pair_would_be_applied_by_the_new_rule():
+def test_the_tolerance_is_derived_and_pinned():
+    """σ_still is the baseline's per-leg crank sd (0.16°, the upper end of 0.11–0.16°); tol = min(3σ, 0.4 tooth) = 0.45° (the cap binds)."""
+    assert R.SIGMA_STILL == 0.16 and R.TOL == pytest.approx(0.45)
+    assert R.tolerance(0.11) == pytest.approx(0.33) and R.tolerance(0.16) == pytest.approx(0.45)
+    assert R.tolerance(0.11) < R.TOL  # the lower end of the measured range would tighten the rule to 0.33°
+
+
+def test_id4_at_twenty_teeth_is_inside_the_tolerance():
+    """The coordinator's question: 22.11° is 0.39° off 20 teeth (22.5°). With σ 0.16° it is inside (0.45°); with σ 0.11° it would be outside."""
+    e = 22.11
+    assert abs(e - 20 * R.TOOTH[0]) == pytest.approx(0.39, abs=0.01) and abs(e - 20 * R.TOOTH[0]) < R.TOL
+    assert R.teeth(e) == 20 and R.verdict(e).startswith("SKIPPED +20")
+    assert R.tolerance(0.11) < abs(e - 20 * R.TOOTH[0])  # at σ 0.11° (tol 0.33°) it would not be
+
+
+def test_under_the_derived_tolerance_five_logged_pairs_would_be_proposed_as_skips():
+    """The 0.4-tooth cap accepts most residuals as some whole number of teeth (80% of the line): the logged pairs that now agree as whole teeth.
+    They are proposals only: no zero is written without the wiring's sign-off (06 P3.7)."""
     pairs = [(r["judged"], r["second"]) for r in ROWS if r.get("judged") and r.get("second")]
-    assert len(pairs) >= 9
-    for first, second in pairs:
-        d = R.decide(_j(first), _j(second))
-        assert d.action == "flagged", (first["bad"], d)
+    applies = [(a["state"], a["bad"]) for a, b in pairs if R.decide(_j(a), _j(b)).action == "apply"]
+    assert len(pairs) == 11
+    assert applies == [("off", [4]), ("off", [3]), ("off", [0, 3]), ("stopped", [0, 3]), ("off", [0, 1, 2, 3, 4, 5])]
+    flagged = [(a["state"], a["bad"]) for a, b in pairs if R.decide(_j(a), _j(b)).action == "flagged"]
+    assert len(flagged) == 6 and ("off", [0, 1, 3, 4, 5]) in flagged  # id2 at +3.88 is never a skip
 
 
 # Two logged checks were taken under the old trigger (before main 30834c4c, 11-29): released with θ 37–44° on id4, i.e. legs up. The θ-based

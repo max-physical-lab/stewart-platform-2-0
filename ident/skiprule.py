@@ -16,12 +16,23 @@ from host.rezero import STILL  # a leg that moved more than this between the sti
 TOOTH = (1.125, 4.5)  # deg of crank: one tooth of belt stage 1, of stage 2
 LIMIT = 0.6  # deg: a crank moved against its motor (one still's worst on the baseline recordings: 0.53°)
 TRUST_PX = 2.0  # a still whose rms is above this is not judged (the board moved on the plate, glare, a hand in view)
+SIGMA_STILL = 0.16  # deg: one still's per-leg crank-angle sd on the 38-still baseline (ident/skipwatch.py: 0.11–0.16°; the upper end)
+TOOTH_CAP = 0.4  # × a tooth: a residual nearer than this to k teeth counts as k teeth, so the tooth count stays unambiguous
+
+
+def tolerance(sigma_deg: float) -> float:
+    """How far (deg) a residual may sit from a whole number of teeth and still count as that many: 3·σ_still (the noise of one still, three
+    sd), capped at TOOTH_CAP teeth. Derived, not tuned: the cap binds from σ ≥ 0.15°."""
+    return min(3.0 * sigma_deg, TOOTH_CAP * TOOTH[0])
+
+
+TOL = tolerance(SIGMA_STILL)  # 0.45°: the id4 case (22.11°, 0.39° off 20 teeth) is inside
 
 
 def teeth(e_deg: float) -> int:
     """Whole stage-1 teeth in a crank's error (0: none, or not a whole number of them)."""
     k = round(e_deg / TOOTH[0])
-    return k if abs(e_deg) >= LIMIT and abs(e_deg - k * TOOTH[0]) < LIMIT / 2 else 0
+    return k if abs(e_deg) >= LIMIT and abs(e_deg - k * TOOTH[0]) < TOL else 0
 
 
 def correction(e_deg: float) -> float:

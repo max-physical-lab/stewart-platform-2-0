@@ -11,8 +11,10 @@ from types import SimpleNamespace
 import numpy as np
 
 from host import skipmonitor as sm
+from host import skipapply
 from host.crankrig.crankmap import q_th
 from host.skipmonitor import SkipMonitor, due
+from host.calsign import Verdict
 
 HOME_TH = np.array([16.0] * 6)  # θ of pose 0
 
@@ -118,7 +120,8 @@ def test_two_agreeing_stills_are_logged_and_without_apply_nothing_waits(tmp_path
     assert _rows(tmp_path)[-1]["legs"] == [2] and _rows(tmp_path)[-1]["verdicts"] == {"id3": "SKIPPED +1 stage-1 tooth"}
 
 
-def test_with_apply_armed_the_agreeing_skip_waits_as_pending_and_nothing_is_written(tmp_path):
+def test_with_apply_armed_and_signed_the_agreeing_skip_waits_as_pending_and_nothing_is_written(tmp_path, monkeypatch):
+    monkeypatch.setattr(skipapply, "signed", lambda: Verdict(True, "signed", False, "[signed]"))
     mon = _monitor(tmp_path, _live(), _Worker(SKIP_LEG2, bad=[2]), apply=True)
     mon.check("off")
     assert mon.last is not None and mon.last["action"] == "pending"
@@ -181,3 +184,13 @@ def test_verb_arms_on_a_crank_rig_and_refuses_elsewhere(tmp_path):
     snap = sm.verb(live, {"on": True, "apply": True})
     assert snap["on"] is True and snap["apply"] is True
     assert sm.verb(live, {"on": False})["apply"] is False
+
+
+def test_without_the_wiring_sign_off_the_skip_is_only_proposed(tmp_path, monkeypatch):
+    """U3: no calrun.signoff, no write. The monitor flags it, logs the proposed correction, keeps it as a proposal, and never calls zero_apply."""
+    monkeypatch.setattr(skipapply, "signed", lambda: Verdict(False, "unsigned", False, "[unsigned] not signed off"))
+    mon = _monitor(tmp_path, _live(), _Worker(SKIP_LEG2, bad=[2]), apply=True)
+    mon.check("off")
+    assert mon.last is not None and mon.last["action"] == "proposed"
+    assert mon.pending is not None and mon.pending.signed is False and abs(mon.pending.corrections[2] - 1.125) < 1e-9
+    assert _rows(tmp_path)[-1]["action"] == "proposed"

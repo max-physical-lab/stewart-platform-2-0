@@ -47,6 +47,7 @@ class Pending:
     q2: list[float]
     at: float
     reason: str
+    signed: bool = False  # the wiring's sign-off holds (skipapply.signed): else this is a proposal only (action `proposed`)
 
 
 def due(state: str, theta, busy: bool, last: tuple[str, np.ndarray] | None) -> bool:
@@ -166,11 +167,15 @@ class SkipMonitor:
             d = decide(j1, j2)
         except Exception as e:  # noqa: BLE001 (not judged, never a crash: the FK did not converge, camd is down, the child failed)
             d, j1, j2 = Decision("not_judged", f"{type(e).__name__}: {e}"), None, None
-        pending = None
+        pending, action = None, d.action
         if d.action == "apply" and self.apply and j1 is not None and j2 is not None:
-            pending = Pending(d.legs, {i: correction(j1.e_deg[i]) for i in d.legs}, list(j2.q_rad), time.monotonic(), d.reason)
+            from host import skipapply  # noqa: PLC0415 (the sign-off gate lives with the write it guards)
+
+            ok = skipapply.signed().ok
+            pending = Pending(d.legs, {i: correction(j1.e_deg[i]) for i in d.legs}, list(j2.q_rad), time.monotonic(), d.reason, ok)
+            action = "pending" if ok else "proposed"  # without the sign-off the skip is proposed, never written (zero.apply refuses it)
         self.pending = pending  # a new check replaces the last one: only the page's write (skipapply) consumes it
-        row = {"at": time.time(), "state": state, "action": "pending" if pending else d.action, "reason": d.reason, "legs": list(d.legs),
+        row = {"at": time.time(), "state": state, "action": action, "reason": d.reason, "legs": list(d.legs),
                "e_deg": None if j1 is None else [round(x, 3) for x in j1.e_deg], "rms_px": None if j1 is None else round(j1.rms_px, 3),
                "verdicts": {} if j1 is None else {f"id{i + 1}": verdict(j1.e_deg[i]) for i in j1.bad}}
         self.record(row)
