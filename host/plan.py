@@ -39,18 +39,13 @@ from balance.servo import RPM
 from .dynamics import Dynamics, ReachBoundary
 from .delivery import check_rate, spread
 from .machine import ACC, RPM_MAX  # noqa: F401 (RPM_MAX re-exported:) the default cap (the host's parameter: Dynamics.rpm_max)
+from .minjerk import min_jerk  # noqa: F401 (the one definition: host/minjerk.py, the pure home the real path may import; X69)
 
 # Share of the fitted acceleration ceiling a plan may use; the rest is the
 # servo's feedback headroom (delays, leg-to-leg skew, model error).
 TORQUE_SHARE = 0.8
 SAMPLES = 61  # along τ ∈ [0, 1]
 DU = 1e-3  # path-parameter step for dq/du, d²q/du²
-
-
-def min_jerk(tau: float) -> tuple[float, float, float]:
-    """(u, du/dτ, d²u/dτ²)."""
-    t = min(max(tau, 0.0), 1.0)
-    return t ** 3 * (10 - 15 * t + 6 * t * t), 30 * t * t * (1 - t) ** 2, 60 * t * (1 - t) * (1 - 2 * t)
 
 
 @dataclass(frozen=True)
