@@ -10,16 +10,12 @@ from __future__ import annotations
 
 import numpy as np
 
+from host.minjerk import along
+
 PULL_S, HOLD_S = 0.15, 0.05  # s: the min-jerk path, the hold at its end
 SETTLE_S = 0.1  # link s after an anchor its readings are masked (`settle`)
 STILL = 0.5  # rad/s: the real legs' rates under which an anchor may start
 DEFER = 2.0  # s an anchor waits for a still machine before it is forced
-
-
-def min_jerk(q0, q1, s: float) -> np.ndarray:
-    """The min-jerk path from q0 to q1 at s ∈ [0, 1] (clipped)."""
-    s = min(1.0, max(0.0, s))
-    return np.asarray(q0, float) + (np.asarray(q1, float) - np.asarray(q0, float)) * (10 * s**3 - 15 * s**4 + 6 * s**5)
 
 
 class Pull:
@@ -30,7 +26,7 @@ class Pull:
         self.end = t0 + PULL_S + HOLD_S
 
     def __call__(self, t: float) -> np.ndarray:
-        return min_jerk(self.q_from, self.q_to, (t - self.t0) / PULL_S)
+        return along(self.q_from, self.q_to, (t - self.t0) / PULL_S)
 
 
 class Anchors:

@@ -14,15 +14,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-HOLD_ERR, RAMP_ERR = 4.0, 4.0
-TH_MIN, TH_MAX = 0.0, 95.0
-MOVE_PEAK_MAX = 15.0  # deg/s: the fastest `move` (the ctl command)
-RUN_PEAK = 600.0
-TRIM_PEAK = 60.0  # deg/s: how fast a trim turns the leg (a speed, not a bound: any step is allowed)
-TRAJ_TH_MAX = 100.0
-TRAJ_START_TOL = 0.5  # deg
-TRAJ_DT = (0.002, 0.1)  # s
-TRAJ_MIN_N = 3
+# the limits are data (host/rigdata.py: one definition each); re-exported here for the checks below
+from host.rigdata import HOLD_ERR, MOVE_PEAK_MAX, RAMP_ERR, RUN_PEAK, TH_MAX, TH_MIN, TRAJ_DT, TRAJ_MIN_N, TRAJ_START_TOL, TRAJ_TH_MAX, TRIM_PEAK  # noqa: F401, E501 (re-exported: verbs.py imports the limits from here)
 LEG_MOVES = ("arrive", "traj", "roundtrip")
 LIVE = ("arming", "running", "pausing", "paused")  # a run's phases while it holds the legs
 ACTIVE = LIVE[1:]  # ...and while it is being commanded
@@ -39,10 +32,6 @@ def th_q(i: int, th):
 
 def q_th(i: int, q):
     return (16 - q) if i % 2 == 0 else (16 + q)
-
-
-def minjerk(u):
-    return 10 * u**3 - 15 * u**4 + 6 * u**5
 
 
 def err_limit(ramp_legs, leg: int, phase: str | None, gate: float | None) -> float | None:

@@ -18,7 +18,9 @@ from host import calib as _calib
 from host import tape as record, tapestat as runstat
 from source import provenance
 
-from .crankmap import Refused, err_limit, minjerk, parse_start, q_th, size_run, th_q
+from host.minjerk import min_jerk
+
+from .crankmap import Refused, err_limit, parse_start, q_th, size_run, th_q
 from . import recover
 from .looptime import LoopStats
 from host import tape
@@ -183,7 +185,7 @@ class Engine:
             c = self.c = np.array([th_q(i, th_cmd[i]) - self.zero[i] for i in range(6)])
         if self.ramp:
             u = min(1.0, (clock.now() - self.ramp["t0"]) / self.ramp["T"])
-            c = self.c = self.ramp["c0"] + self.ramp["dq"] * minjerk(u)
+            c = self.c = self.ramp["c0"] + self.ramp["dq"] * min_jerk(u)[0]
             if u >= 1.0:
                 self.note = f"at {self.ramp['th']:g}: theta " + fmt(self.theta(r))
                 self.ramp, self.task = None, "holding"

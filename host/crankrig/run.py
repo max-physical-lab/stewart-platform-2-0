@@ -17,9 +17,10 @@ import numpy as np
 from host import tape
 from host.tapeout import LEGS_CHANNELS
 
+from host.rigdata import EASE
+
 from .crankmap import ACTIVE, LIVE, Start
 
-EASE = 0.8  # s
 SHAPE = {"arrive": "theta_i(u) = th0_i + (to - th0_i) (1 - cos pi u)/2, u = prog / dur: there, at rest at both ends",
          "traj": "theta_i(t) = the client's sampled trajectory (uniform dt, linear between samples), starting at rest from where the legs are",
          "roundtrip": "theta_i(u) = th0_i + (to - th0_i) (1 - cos 2 pi u)/2, u = prog / dur: there and back, at rest at both ends"}
