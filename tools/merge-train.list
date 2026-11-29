@@ -8,4 +8,4 @@
 5    P5.1      m0f-p51-real
 5b   Charuco   lane-e-charuco
 6    LaneC     claude/p4-5-entrypoints
-7    SD10      sd10-on-train
+# 7  SD10  sd10-on-train — deferred to SD-motion (X53): it edits 21 closure files, and stamp A is built without them
