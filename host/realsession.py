@@ -24,6 +24,7 @@ import numpy as np
 
 from . import calsign, machsel, paths, rezero, wire
 from .absent import AbsentMachine
+from .applied import Applied
 from .calib import IDENTITY
 from .calstore import CalStore
 from .host import Hold, Host
@@ -50,11 +51,10 @@ class Session:
     def __init__(self, machine, calib, clock: Clock, log: EventLog, emulator: EmuProcess | None = None, rate: float = RATE, ball: str = "golf"):
         self.machine, self.calib, self.clock, self.log, self.emulator, self.ball = machine, calib, clock, log, emulator, ball
         self.host = Host(rig_of(), rate)
-        if np.abs(calib.zero_error).max() > 0:
-            self.host.cal = calib.zero_error  # the encoders' zero error, taken out of every read and send (ident/)
+        self.host.cal = calib.zero_error if np.abs(calib.zero_error).max() > 0 else self.host.cal  # the encoders' zero error, taken out of every read and send (ident/)
         self.runner = RealRunner(self.host, machine, clock, rate, log)
         self.geom: dict | None = None  # the rig's geometry the calibration is stamped with (host/calsign.py geom_of): the real machine's only
-        self.mode = "hold"
+        self.mode, self.applied = "hold", Applied()  # the calibration as the host applies it (host/applied.py; open loads it)
         self._twin = None  # (Plant, Safety), built at the first Balance
         self.keeper: Keeper | None = None  # the whole-turn continuity (host/lastpose.py): on for the real machine, opt-in for emu
 
@@ -95,8 +95,8 @@ class Session:
             if machine.hold_enable is None:  # (a held machine keeps its CRC accepted: no CONFIG overwrites what the journal cannot settle)
                 machine.adoptable = frozenset()
         s = cls(machine, calib, clock, log, emulator, rate, ball)
-        s._twin = twin
-        s.geom = geom
+        s._twin, s.geom = twin, geom
+        s.applied = Applied.load(calib_path or paths.calibration_path(), s.log)  # (logged: what the host applies)
         if (real if continuity is None else continuity):  # (the real machine by default; emu opts in)
             s.keeper = Keeper(machine, str(paths.state_dir() / "last_pose.json"), log)
         log.add("calibration", rev=calib.rev, code=calib.gate.get("code"), warnings=list(calib.gate.get("warnings", ())))
@@ -234,9 +234,9 @@ class Session:
         p, spec = self.ready()[0], ControlSpec()
         spec = replace(spec, tilt_max=min(spec.tilt_max, spec.tilt_max if p.tilt_cap is None else p.tilt_cap))
         plan = self.way_home()
-        ball = BALLS[self.ball]
-        return Balance(Balancer(ball.k, pivot(p), spec), ball.k, ball.radius * 1e3, Camera(p.rig), kf=KFSpec(),
-                       lag=lag(self.ball), log=False, base=p.home), plan
+        ball, cam = BALLS[self.ball], self.applied.camera(Camera(p.rig))
+        return Balance(Balancer(ball.k, pivot(p), spec), ball.k, ball.radius * 1e3, cam, kf=self.applied.kf_noise(cam) or KFSpec(),
+                       lag=self.applied.lag(lag(self.ball)), log=False, base=p.home), plan
 
     def report(self) -> dict:
         st = self.machine.status()

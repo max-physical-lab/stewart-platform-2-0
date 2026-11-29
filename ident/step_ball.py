@@ -93,7 +93,7 @@ def record_rally(ctx: Ctx) -> None:
     from rally.orbit import Setup
     from rally.trial import run
 
-    from .apply import Applied
+    from host.applied import Applied
     from .sessions import hidden_for
     t = ctx.truth
     assert t is not None

@@ -45,7 +45,7 @@ def recovered(cal: CalFile, truth) -> dict:
 
     from . import calibrate as C
     from . import extrinsics as X
-    from .apply import Applied
+    from host.applied import Applied
     from .homing import Homing
     from .step_can import cold
     rig = json.loads(Path("web/assets/rig.json").read_text())
@@ -74,7 +74,7 @@ def recovered(cal: CalFile, truth) -> dict:
 
 
 def _arm(truth_json, cal_path):
-    from .apply import Applied
+    from host.applied import Applied
     from .truth import Truth
     return Truth.from_json(truth_json), (Applied.load(cal_path) if cal_path else None)
 
