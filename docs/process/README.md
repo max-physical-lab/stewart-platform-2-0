@@ -384,3 +384,7 @@
 | 428 | ![](428-rb-a-rail-card.jpg) | U-P3-1 runbook A（草圖）：左欄直立 6 步卡，每步標 ✓ 完成／進行中／下一步／gate 阻擋原因（verb 取自 12 §3.5）。**狀態為示意，未實測**。 |
 | 429 | ![](429-rb-b-strip.jpg) | runbook B（草圖）：底列橫向 6 步磚取代 Now／Time 底列，阻擋原因直接寫在磚上。**示意，未實測**。 |
 | 430 | ![](430-rb-c-next-card.jpg) | runbook C（草圖）：右側「Next」卡，大按鈕＋gate 說明＋前 4 步。**示意，未實測**。 |
+| 431 | ![](431-console-sim-desktop.jpg) | 頂列改成右上固定 console 卡（sim）：機器徽章＋時鐘、DRIVER、E-stop＋End loads、MODE 分段、TIME、WORLD（Move／Hand、Pitcher／Disturb 視窗開關）、狀態行、tabs／Ghost／View ▾／⌘K；右欄排在卡片下。 |
+| 432 | ![](432-console-emu-desktop.jpg) | 同一張卡在 emu（＝real 版面）：琥珀色徽章、head 顯示 link 狀態、LINK 列（裝置／計數器），沒有 TIME 與 WORLD。 |
+| 433 | ![](433-console-phone.jpg) | 手機直式：卡片橫跨頂端，head＋E-STOP＋⋯ 一列、MODE 一列、狀態行。 |
+| 434 | ![](434-console-phone-open.jpg) | 手機按 ⋯ 展開：DRIVER、TIME、WORLD、Ghost／View ▾。 |
