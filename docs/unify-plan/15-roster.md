@@ -46,3 +46,19 @@ stamp-day-a「assets stamped」→ 協調者下令 → lane-m0-f：列車 `--pus
 | session | 新工作 | 理由 |
 |---|---|---|
 | lane-c-p4 | X52 前置研究（`x52-study` 分支，只放 `design/x52/`，從 stamp 分支開 worktree，不推 stamp 分支）：79 個外凸警告約 13 種零件，每種給修正後的外凸與最壞點、橋過什麼、≤ 48 塊的最便宜修法（CoACD／平面切／基本幾何）、覆蓋閘、塊數增量，最後提出 SD-motion 的 Rule 表 | M5 結案後閒置；stamp 前其他 lane 都凍結，這件不碰列車、只用 felix 空槽（≤ 8 槽，stamp 優先），把 SD-motion 的 X52 從「待調查」變成「照表做」 |
+
+## 17:4x 等待稽核（使用者：等的都要有理有據，不等空氣）
+
+原則：**凍結的是列車分支，不是人**（修正決定 6、10 的過度解讀）。凍結只禁止在列車上的分支加 commit；新工作一律從 `origin/train-step6`（6 步合併後的狀態）切新分支，列車上 main 後 `git rebase --onto origin/main origin/train-step6`。只有真的依賴 stamp 的部分（要用到 plant／emu 或 stamp 過的 assets 的測試）才等。
+
+| session | 原本在等 | 依賴是真的嗎 | 現在做 |
+|---|---|---|---|
+| lane-m0-f | stamp → 推列車 | 不完全：stamp 分支加了 4 個依賴（networkx、manifold3d、rtree、mapbox-earcut），uv.lock 衝突現在就能預演 | 在 stamp tip 上預演列車（`--base origin/claude/awesome-moore-8b8767`），讓 rerere／fixup 記錄解法 |
+| lane-d-p2 | 列車上 main → X47 | 否：stamp 不碰 tapestat | X47 分支 `x47-perleg`（從 train-step6 切）；test_verbs 的 derived-policy 現在就在 train-step6 上跑 |
+| lane-tc-fix | 列車上 main → M2a… | 大多不是：verbtable／motion／streambudget／accept 跟 stamp 不衝突 | `motion-m2a`：M2a、vmax ratio、M6 換號煞車＋純測試；sim／emu 驗收等 stamp |
+| lane-a-p1 | 列車上 main | 程式不用等 | X47b USB rtt 計數器（`x47b-rtt`）；P0.8（需要 main，X45）與 P1.10（Master 時窗＋使用者同意）才是真的等 |
+| lane-cloud-hwc | SD-motion | 整合不用等 | `sd-motion-pre`＝stamp tip＋SD2＋SD10：衝突、closure 清單、lint |
+| lane-c-p4 | — | — | X52 前置研究（17:3x） |
+| stamp-day-a | — | — | X56 修正，felix 探測 → j27 |
+| Master | P1.10、W-M | 是：要 stamp＋列車上 main＋使用者明確同意上電 | — |
+| 協調者 | CLAUDE.md 修改 | 是：07 §P4.6 定在 P1.10 之後 | — |
