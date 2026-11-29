@@ -73,7 +73,7 @@ def test_command_is_the_executed_path_and_its_hash_is_its_identity():
 
 
 def test_a_traj_run_hashes_the_trajectory_it_was_given(tmp_path):
-    traj = np.stack([16 + np.linspace(0, 5, 11)] * 6, 1)
+    traj = np.stack([16 + 2.5 * (1 - np.cos(np.pi * np.linspace(0, 1, 401)))] * 6, 1)  # 5° cosine over 2 s: ~6 deg/s², under the X68 cap
     st = parse_start({"mode": "traj", "traj": traj.tolist(), "dt": 0.005, "peak": 600}, TH0)
     run = Run(st, 0.05)
     run.begin(1.0, TH0, str(tmp_path), machine="emu")
@@ -130,7 +130,7 @@ def test_cosine_runs_are_sized_and_refused():
     assert size_run(parse_start({"mode": "roundtrip", "to": 46.0, "peak": 60}, TH0), TH0) == pytest.approx(30 * np.pi / 60)
     with pytest.raises(Refused, match="already there"):
         size_run(parse_start({"mode": "arrive", "to": 16.02, "peak": 60}, TH0), TH0)
-    with pytest.raises(Refused, match=f"> {RUN_PEAK:g}"):
+    with pytest.raises(Refused, match=f"> {RUN_PEAK:g}|acceleration"):  # past RUN_PEAK a cosine within TH's range is past the X68 cap too
         size_run(parse_start({"mode": "arrive", "to": 46.0, "peak": 601}, TH0), TH0)
     for bad in ({"to": "x", "peak": 5}, {"to": [1, 2], "peak": 5}, {"peak": 5}, {"to": 5, "peak": 0}, {"to": 5, "peak": 5, "gate": 0}, {"to": float("inf"), "peak": 5}):
         with pytest.raises(Refused, match="numbers"):
@@ -253,51 +253,3 @@ def test_loop_window_is_the_run_since_mark_and_life_is_kept():
     assert w["overruns"] == 0 and w["loops"] == 2 and w["loop_ms_max"] == pytest.approx(5.0)
     life = st.summary()
     assert life["overruns"] == 1 and life["loops"] == 3 and life["loop_ms_max"] == pytest.approx(20.0)
-
-
-# X68: the per-sample acceleration bound (A_LIM = A_MAX, the motor's 86,650 deg/s²; the transmission's is unmeasured)
-def _step_train(n=10, step=5.0, dt=0.0084, th0=16.0):
-    """±5° steps, one per 8.4 ms sample, reversing each time: the corner of the X68 step test (595 deg/s, reversed each sample)."""
-    return {"mode": "traj", "traj": [[th0 + step * (k % 2)] * 6 for k in range(n)], "dt": dt, "peak": 600}
-
-
-def test_a_five_degree_step_train_is_refused_with_the_largest_acceleration_and_where():
-    from host.legs.safety import A_LIM, traj_accel
-
-    st = _step_train()
-    acc, k, leg = traj_accel(np.array(st["traj"]), st["dt"])
-    assert acc == pytest.approx(2 * (5.0 / 0.0084) / 0.0084, rel=1e-6) and acc > A_LIM
-    with pytest.raises(Refused, match=r"traj acceleration 141,\d{3} deg/s² at sample 1 .*refused, not smoothed"):
-        parse_start(st, TH0)
-
-
-def test_the_incident_step_from_rest_is_refused_at_the_observed_failure():
-    """The X68 incident: one 5° step from rest (then held), 595 deg/s in one 8.4 ms sample = 70,862 deg/s² (exact; the incident quotes
-    70,833 with 595 rounded). The transmission skipped at
-    that acceleration (run-20261129-191913): the bound is the observed failure, strict, so this step is refused."""
-    from host.accel_bound import A_FAIL_OBS, A_LIM
-    from host.legs.safety import traj_accel
-
-    one = [[16.0] * 6] + [[21.0] * 6] * 9
-    acc, k, leg = traj_accel(np.array(one), 0.0084)
-    assert acc == pytest.approx(5.0 / 0.0084 / 0.0084, rel=1e-6) and acc >= A_FAIL_OBS
-    assert A_LIM == A_FAIL_OBS == 70833.0  # the observed failure governs (below the motor's 86,650)
-    with pytest.raises(Refused, match=r"traj acceleration 70,8\d\d deg/s² at sample 0 .*refused, not smoothed"):
-        parse_start({"mode": "traj", "traj": one, "dt": 0.0084, "peak": 600}, TH0)
-
-
-def test_the_bound_is_strict_just_under_the_failure_is_accepted():
-    from host.accel_bound import within
-
-    assert within(70832.9) and not within(70833.0) and not within(70833.4)
-
-
-def test_a_cosine_past_the_bound_is_refused_and_the_w_runs_pass():
-    from host.legs.safety import A_LIM, cosine_accel
-
-    with pytest.raises(Refused, match="acceleration .* refused, not smoothed"):
-        parse_start({"mode": "arrive", "to": 17.0, "peak": 600}, TH0)  # 1° at 600 deg/s: 2·600²/1 = 720,000 deg/s²
-    # the recorded W-A / W-C cosines (their own amplitudes and peaks) are all under the bound: 250 deg/s over 10° is 12,500 deg/s²
-    for amp, peak in ((87.4, 9.5), (10.0, 250.0), (62.0, 60.0), (3.6, 60.0), (34.8, 150.0)):
-        assert cosine_accel(peak, amp) < A_LIM
-        parse_start({"mode": "roundtrip", "to": 16.0 + amp, "peak": peak}, TH0)

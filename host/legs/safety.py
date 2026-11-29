@@ -107,7 +107,7 @@ def parse_start(args: dict, th_now: np.ndarray) -> Start:
             raise Refused(f"traj peak speed {v:.1f} deg/s > {min(peak, RUN_PEAK):g}")
         acc, k, leg = traj_accel(traj, dt)
         if not within(acc):
-            raise Refused(f"traj acceleration {acc:,.0f} deg/s² at sample {k} (t = {k * dt:.4f} s, leg {leg}) > {A_LIM:,.0f} deg/s² "
+            raise Refused(f"traj acceleration {acc:,.0f} deg/s² at sample {k} (t = {k * dt:.4f} s, leg {leg}) > the cap {A_LIM:,.0f} deg/s² "
                           f"({A_LIM_NOTE}): refused, not smoothed (X68)")
         to = traj[-1]
     label = args.get("cmd_sha1")
@@ -120,7 +120,7 @@ def parse_start(args: dict, th_now: np.ndarray) -> Start:
         if amp >= 0.05:
             acc = cosine_accel(min(peak, RUN_PEAK), amp)
             if not within(acc):
-                raise Refused(f"{mode} acceleration {acc:,.0f} deg/s² (peak {peak:g} deg/s over {amp:.2f}°) > {A_LIM:,.0f} deg/s² "
+                raise Refused(f"{mode} acceleration {acc:,.0f} deg/s² (peak {peak:g} deg/s over {amp:.2f}°) > the cap {A_LIM:,.0f} deg/s² "
                               f"({A_LIM_NOTE}): refused, not smoothed (X68)")
     return Start(mode, to, peak, gate, traj, dt, label)
 
