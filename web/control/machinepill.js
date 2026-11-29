@@ -1,10 +1,14 @@
-// Which machine this page commands (04 §7.6; 13 §A7): the pill in the top bar, the tab's title and a 3 px edge along the
-// top of the page (REAL red, EMU amber, SIM blue): a person never mistakes the real machine's playground for the sim's.
-// hello.kind (sim | emu | real); frame.machine.link (connected | link_down | no_device: P1.13; absent before it).
+// Which machine this page commands (04 §7.6; 13 §A7): the console's head (console.js) — a filled badge in the
+// machine's color (REAL red, EMU amber, SIM blue), its name and what it is, and on the right its state now (the sim's
+// clock; a real machine's link) — the tab's title, and a 3 px edge along the top of the page: a person never mistakes the
+// real machine's playground for the sim's. The real machine has a LINK row too: the device and the link's counters
+// (frame.machine: host/realframe.py machine; frame.host.link: the link's stats).
 import { el } from './ui.js';
 
 const TONE = { real: 'alarm', emu: 'hot', sim: 'cool' };
 const LINK = { connected: 'connected', link_down: 'link down', no_device: 'no device' };
+const LTONE = { connected: 'fine', link_down: 'alarm', no_device: 'hot' };
+const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
 // hello, frame -> {text, tone}: pure
 export function pill(hello, frame) {
@@ -13,23 +17,43 @@ export function pill(hello, frame) {
   return { text: `${kind.toUpperCase()}${kind === 'sim' ? '' : link}`, tone: TONE[kind] ?? 'alarm' };
 }
 
+// frame -> the LINK row's words {state, tone, where, counts}: pure
+export function linkView(f) {
+  const m = f?.machine, s = f?.host?.link ?? {};
+  if (!m) return { state: '–', tone: 'cool', where: '', counts: '' };
+  const n = (k) => s[k] ?? 0;
+  return { state: LINK[m.link] ?? m.link, tone: LTONE[m.link] ?? 'hot',
+    where: m.link === 'link_down' && m.why ? m.why : m.device ?? (m.sn ? `sn ${m.sn}` : m.why ?? ''),
+    counts: `status ${n('status')} · dropped ${n('dropped')} · losses ${n('losses')} · reconnects ${n('reconnects')}` };
+}
+
 export function machinePill() {
-  const word = el('span', { class: 'mpill', title: 'the machine this page commands' }, '–');
+  const badge = el('span', { class: 'mbadge', title: 'the machine this page commands' }, '–');
+  const sub = el('span', { class: 'msub' }, '');
+  const state = el('span', { class: 'mstate' }, '');
+  const head = el('div', { class: 'row head' }, badge, el('div', { class: 'mtitle' }, el('b', {}, 'Stewart 2.0'), sub), state);
+  const lwhere = el('div', { class: 'lword' }, '–'), counts = el('div', { class: 'lcounts' }, ''); // the state is the head's
+  const link = el('div', { class: 'row link' }, el('b', {}, 'LINK'), el('div', { class: 'lbody' }, lwhere, counts));
   const edge = el('div', { class: 'machine-edge' });
-  const root = el('div', { class: 'sec machine' }, word);
   document.body.append(edge);
-  let h = null, last = '';
-  const paint = (f) => {
-    const v = pill(h, f);
-    if (v.text + v.tone === last) return;
-    last = v.text + v.tone;
-    word.textContent = v.text;
-    word.className = `mpill ${v.tone}`;
-    edge.dataset.kind = h?.kind ?? 'sim';
-  };
+  let h = null;
   return {
-    root,
-    hello(m) { h = m; document.title = `[${String(m.kind ?? 'sim').toUpperCase()}] Stewart`; paint(null); },
-    frame: (f) => paint(f),
+    head, link,
+    kind: () => h?.kind ?? 'sim',
+    hello(m) {
+      h = m;
+      const kind = String(m.kind ?? 'sim');
+      document.title = `[${kind.toUpperCase()}] Stewart`;
+      put(badge, kind.toUpperCase());
+      edge.dataset.kind = kind;
+      put(sub, kind === 'sim' ? 'simulated machine' : kind === 'emu' ? 'emulated G474 firmware' : m.machineInfo?.device ?? 'real machine');
+    },
+    frame(f) {
+      if (f.sim) { put(state, `t ${f.t.toFixed(1)} s`); state.className = 'mstate'; return; }
+      const v = linkView(f);
+      put(state, `● ${v.state}`); state.className = `mstate ${v.tone}`;
+      put(lwhere, v.where || (h?.kind === 'emu' ? 'the emulator, in this process' : '–')); lwhere.className = `lword ${v.tone}`;
+      put(counts, v.counts);
+    },
   };
 }

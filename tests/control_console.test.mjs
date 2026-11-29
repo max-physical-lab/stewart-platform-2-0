@@ -1,24 +1,26 @@
-// The top bar (web/control/bar.js) on a fake DOM: a locked pill's title is the reason and its own title back when
-// unlocked (its disabled state too); E-stop is in the bar, never locked, and sends its onStop; a refusal's words
-// show in the row under the bar; the help popover is grouped (a heading and a list per group).
+// The console (web/control/console.js) on a fake DOM: a locked pill's title is the reason and its own title back when
+// unlocked (its disabled state too); E-stop is in it, never locked, and sends its onStop; End loads keeps its room; a
+// refusal's words show in its status line; a sim has TIME and WORLD and no LINK, a real machine the other way round;
+// View ▾'s help is grouped (a heading and a list per group).
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from './fake_dom.mjs';
 
 install();
-// the fake nodes lack the few DOM calls the bar makes on placement and hit tests
+// the fake nodes lack the few DOM calls the console makes on placement and hit tests
 const proto = document.createElement('div').constructor.prototype;
-proto.insertBefore = function insertBefore(n, ref) { const i = this.children.indexOf(ref); this.children.splice(i < 0 ? this.children.length : i, 0, n); return n; };
 proto.contains = function contains(n) { return n === this || [...this.all()].includes(n); };
 proto.getBoundingClientRect = () => ({ left: 0, right: 0, top: 0, bottom: 0 });
 const appended = [];
 const noop = () => {};
 const mq = () => ({ matches: false, addEventListener: noop });
-Object.assign(globalThis, { window: { matchMedia: mq, addEventListener: noop, innerWidth: 1280 } });
+Object.assign(globalThis, { window: { matchMedia: mq, addEventListener: noop, innerWidth: 1280 },
+  localStorage: { getItem: () => null, setItem: noop, removeItem: noop } });
 document.body = { append: (...n) => appended.push(...n) };
 document.documentElement = { dataset: {}, style: { setProperty: noop } };
 document.addEventListener = noop;
-const { makeBar } = await import('../web/control/bar.js');
+const { makeConsole: makeBar } = await import('../web/control/console.js');
+const { machinePill } = await import('../web/control/machinepill.js');
 
 const MODES = [['balance', 'Balance', 'the host keeps a ball on the plate', 'Auto'],
   ['move', 'Move', 'set a target, then Go', 'Manual']];
@@ -27,7 +29,7 @@ const bar = (onStop = noop) => makeBar({ modes: MODES, onMode: noop, onGhost: no
   onReset: noop, show: [], pause: document.createElement('button') });
 const every = (root) => [root, ...root.all()];
 const find = (root, pred) => every(root).find(pred);
-const button = (label) => find(appended[0], (n) => n.tagName === 'BUTTON' && n.textContent === label);
+const button = (label) => find(appended.find((n) => cls(n, 'console')), (n) => n.tagName === 'BUTTON' && n.textContent === label);
 const pill = button;
 const cls = (n, c) => n.className.split(' ').includes(c);
 // a title: the property (a lock sets it) or the attribute (the builders set it)
@@ -56,12 +58,12 @@ test('a retitle while locked keeps the reason; unlocked, it is the mode title', 
   assert.equal(pill('Move').title, 'manual: sliders streamed live (50 Hz)');
 });
 
-test('E-stop is in the bar, never locked, and sends its stop', () => {
+test('E-stop is in the console, never locked, and sends its stop', () => {
   appended.length = 0;
   let stops = 0;
   const b = bar(() => { stops += 1; });
   const stop = button('E-stop');
-  assert.ok(stop, 'E-stop is a button of the bar');
+  assert.ok(stop, 'E-stop is a button of the console');
   assert.equal(titleOf(stop), 'brake and hold: every drive brakes to rest (F7) and holds');
   assert.ok(cls(stop, 'opt') && cls(stop, 'danger'));
   b.lock('Not connected to the host');
@@ -76,9 +78,9 @@ test('End loads is beside E-stop, sends its stop, and its room stays while no lo
   const b = makeBar({ modes: MODES, onMode: noop, onGhost: noop, onRate: noop, onStop: noop, onEndLoads: () => { ends += 1; },
     feed, onReset: noop, show: [], pause: document.createElement('button') });
   const end = button('End loads');
-  assert.ok(end, 'End loads is a button of the bar');
+  assert.ok(end, 'End loads is a button of the console');
   assert.ok(cls(end, 'danger') && cls(end, 'opt'), 'the safety tier, like E-stop');
-  // data-off while no load acts (topbar.css: hidden by visibility on a desktop, its room kept; gone on a phone)
+  // data-off while no load acts (console.css: dimmed, its room kept)
   b.loads(false);
   assert.equal(end.getAttribute('data-off'), '', 'no load acts: off');
   b.loads(true);
@@ -87,24 +89,36 @@ test('End loads is beside E-stop, sends its stop, and its room stays while no lo
   assert.equal(ends, 1);
 });
 
-test('a refusal says its words in the chip row under the bar, not in a section', () => {
+test('a refusal says its words in the status line, a lock first, ready when neither', () => {
   appended.length = 0;
   const b = bar();
-  const chip = appended.find((n) => cls(n, 'chip-row'));
-  assert.ok(chip, 'the chip row is a body-level node');
-  assert.equal(chip.hidden, true);
+  const status = find(appended[0], (n) => cls(n, 'status'));
+  assert.equal(status.textContent, 'ready');
   b.say('the host refused: out of reach');
-  assert.equal(chip.textContent, 'the host refused: out of reach');
-  assert.equal(chip.hidden, false);
-  assert.equal(every(appended[0]).some((n) => cls(n, 'chip-row')), false, 'the bar holds no chip: the row is outside it');
+  assert.equal(status.textContent, 'the host refused: out of reach');
+  b.lock('Power is off');
+  assert.equal(status.textContent, 'Power is off', 'the lock is said over a refusal');
 });
 
-test('the help popover: a heading and a list per group, the page words kept', () => {
+test('a sim has TIME and WORLD and no LINK; a real machine has LINK and neither', () => {
+  appended.length = 0;
+  const machine = machinePill();
+  const b = makeBar({ modes: MODES, onMode: noop, onGhost: noop, onRate: noop, onStop: noop, feed, onReset: noop, show: [],
+    pause: document.createElement('button'), machine });
+  const rowOf = (c) => find(appended.find((n) => cls(n, 'console')), (n) => cls(n, 'row') && cls(n, c));
+  b.configure({ kMax: 4, disturb: {} }, 'sim');
+  assert.deepEqual(['time', 'world', 'link'].map((c) => rowOf(c).hidden), [false, false, true]);
+  b.configure(null, 'real');
+  assert.deepEqual(['time', 'world', 'link'].map((c) => rowOf(c).hidden), [true, true, false]);
+  assert.equal(button('End loads').hidden, true, 'nothing to end on a real machine');
+});
+
+test('the help in View ▾: a heading and a list per group, the page words kept', () => {
   appended.length = 0;
   bar();
-  const help = appended.find((n) => cls(n, 'help'));
+  const help = find(appended.find((n) => cls(n, 'viewpop')), (n) => cls(n, 'help'));
   const heads = every(help).filter((n) => n.tagName === 'H3').map((h) => h.textContent);
-  assert.deepEqual(heads, ['SIM', 'Mouse', 'Keys', 'Disturb']);
+  assert.deepEqual(heads, ['Time', 'Mouse', 'Keys', 'Disturb']);
   assert.equal(every(help).filter((n) => n.tagName === 'UL').length, 4);
   const disturb = every(help).filter((n) => n.tagName === 'LI').map((li) => li.textContent);
   assert.ok(disturb.includes('Hit taps the plate') && disturb.includes('Wind gusts the ball'));

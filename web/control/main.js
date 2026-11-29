@@ -11,11 +11,11 @@
 // Changing mode moves nothing by itself: a slider mode takes the host's
 // target as it is (sync.js adopter) and sends none until a slider moves;
 // Balance and Script go home on the host. Modes, which may run, which controls exist and who drives are the host's
-// (hello.modes, readiness, verbs; frame.lease): every page sees the same machine. The page is a desk of windows (win/desk.js) under one top bar
-// (bar.js): controls (light cards: Power, Target, Script, Collision, Pitcher, Return, Rally, Disturb),
+// (hello.modes, readiness, verbs; frame.lease): every page sees the same machine. The page is a desk of windows (win/desk.js) and one
+// console fixed at the top right (console.js: the machine, who drives, E-stop, modes, a sim's time and world): controls (light cards: Power, Target, Script, Collision, Pitcher, Return, Rally, Disturb),
 // instruments (dark panels: Now, Pose · Cranks, Drives, Tracking, Ball, Camera); every time chart reads one feed (chart/timechart.js).
 import { makeBall } from '../shared/ball.js';
-import { makeBar } from './bar.js';
+import { makeConsole } from './console.js';
 import { frameIn, orbit } from 'hwc/operator/camera.js';
 import { makeCatch } from './catch/view.js';
 import { makeFeed } from './chart/timechart.js';
@@ -58,7 +58,7 @@ function build(app, link, first) {
   const ghost = makeGhost(app), feed = makeFeed();
   let bar = null;
   const desk = tabbed(makeDesk({ plan: PLAN, obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean),
-    band: () => [bar?.root, document.querySelector('.chip-row'), document.querySelector('.paused-badge')] }));
+    band: () => [bar?.root] })); // the console: fixed, the right column under it
   // mode: the page's; modeAsked: what it asked the host and the frames do not show yet; lead: whether its sliders are the host's target
   let mode = null, ball = null, plateTop = null, shown = null, h = first, powered = true, modes = [];
   let off = false, ready = first.readiness; // the power is not on (hello, then frames); which modes may run (hello, readiness)
@@ -169,7 +169,7 @@ function build(app, link, first) {
     }
   }
 
-  bar = makeBar({ modes: modeList(first), badges: [lease.root, pill.root, tabs.root, pal.button], // the host's modes (hello.modes)
+  bar = makeConsole({ modes: modeList(first), machine: pill, lease: lease.root, tabs: tabs.root, palette: pal.button, away: desk.tabs, // the host's modes (hello.modes)
     onMode: setMode, onGhost: (on) => ghost.visible(on && powered), onStop: () => link.send({ type: 'power', action: 'stop' }),
     onRate: (k) => link.sim('timescale', { k }), // the session's: every page shows it (frames)
     feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button, onEndLoads: () => disturbs.stopAll(),
@@ -204,7 +204,7 @@ function build(app, link, first) {
       catcher.hello(m); shadow.hello(m);
       disturbs.hello(m);
       drives.configure(m);
-      bar.configure(m.sim ?? null); pause.hello(m.sim ?? null);
+      bar.configure(m.sim ?? null, m.kind); pause.hello(m.sim ?? null);
       off = !!m.power && m.power !== 'on'; // before the first frame says so
       lock();
       if ((m.sim?.plateTop ?? null) !== plateTop) { // a new plant, or a real machine (no simulated ball)

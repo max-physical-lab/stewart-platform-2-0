@@ -107,7 +107,7 @@ function stack(view, list, top, side, out) {
 export function defaults(view, { left = [], right = [], bottom = [], fill = null, min = 200, top = TOP }) {
   const out = {};
   stack(view, left, top, 'l', out);
-  stack(view, right, top, 'r', out);
+  stack(view, right, Math.max(top, view.rtop ?? top), 'r', out); // the right columns: under the console (desk.js view rtop)
   // the bottom row runs from the left columns' edge to the right columns' edge, over the columns that reach its top
   // (a column that ends above the row leaves its room to the row)
   const rowTop = bottomOf(view) - Math.max(0, ...bottom.map((b) => b.h));

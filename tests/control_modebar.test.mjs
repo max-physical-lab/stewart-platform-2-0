@@ -1,4 +1,4 @@
-// The MODE pills from the host (web/control/modebar.js, bar.js lock; 08 §4.3): their names are hello.modes', in its order;
+// The MODE pills from the host (web/control/modebar.js, console.js lock; 08 §4.3): their names are hello.modes', in its order;
 // a mode the readiness says may not run is disabled, its title the host's words verbatim; the page's own gate comes first.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -9,7 +9,7 @@ const mq = () => ({ matches: false, addEventListener() {} });
 Object.assign(globalThis, { window: { matchMedia: mq, addEventListener() {}, innerWidth: 1200 }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} } });
 Object.assign(document, { addEventListener() {}, body: document.createElement('body'), documentElement: Object.assign(document.createElement('html'), { dataset: {} }) });
 const { gate, lockModes, modeList, newer } = await import('../web/control/modebar.js');
-const { makeBar } = await import('../web/control/bar.js');
+const { makeConsole: makeBar } = await import('../web/control/console.js');
 
 const HELLO = { modes: [{ name: 'idle', label: 'Idle', group: 'Manual', summary: 'the host holds where it is' },
   { name: 'move', label: 'Move', group: 'Manual', summary: 'set a target, then Go' },

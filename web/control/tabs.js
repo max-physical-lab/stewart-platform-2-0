@@ -16,7 +16,8 @@ export function tabbed(desk) {
   let active = 'Control';
   const listeners = [];
   const wins = new Map(); // id -> { inner, want }: the desk's show and what the panel last asked
-  const visible = (id) => groupOf(id) == null || groupOf(id) === active;
+  const off = new Set(); // windows the user put away (the console's Pitcher / Disturb toggles): hidden whatever their panel asks
+  const visible = (id) => !off.has(id) && (groupOf(id) == null || groupOf(id) === active);
   const td = Object.create(desk);
   td.add = (opts) => {
     const w = desk.add(opts);
@@ -37,6 +38,14 @@ export function tabbed(desk) {
       listeners.forEach((fn) => fn(active));
     },
     onChange: (fn) => { listeners.push(fn); },
+    /** id put away (on: true) or back; its panel's own show(on) still decides once it is back */
+    away(id, on) {
+      if (off.has(id) === on) return;
+      if (on) off.add(id); else off.delete(id);
+      const r = wins.get(id);
+      if (r) r.inner(r.want && visible(id));
+    },
+    isAway: (id) => off.has(id),
   };
   return td;
 }

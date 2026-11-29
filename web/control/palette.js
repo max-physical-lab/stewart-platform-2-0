@@ -46,7 +46,7 @@ export function palette({ verbs }) {
     else if (e.key === 'Escape') close();
   });
   root.addEventListener('click', (e) => { if (e.target === root) close(); });
-  const button = el('button', { class: 'opt', type: 'button', title: 'command palette (Ctrl/⌘ K)', onclick: () => open(root.hidden) }, 'Commands ⌘K');
+  const button = el('button', { class: 'opt', type: 'button', title: 'command palette (Ctrl/⌘ K)', onclick: () => open(root.hidden) }, '⌘K');
   const shortcut = (e) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); open(root.hidden); } };
   return { root, button, open, shortcut, close, isOpen: () => !root.hidden };
 }

@@ -41,7 +41,7 @@ function compareLoad(ctx, run) {
 }
 
 startReplay({
-  boot, ui, themeKey: 'stewart-control-theme', // the key the control page (bar.js) and earlier visits wrote
+  boot, ui, themeKey: 'stewart-control-theme', // the key the control page (viewmenu.js) and earlier visits wrote
   rerecord: 'uv run python -m host.record', interp: { ball_quat: 'quat' },
 
   setup(ctx) {

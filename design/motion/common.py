@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 from balance.plant import ASSETS  # noqa: E402
-from host.dynamics import Dynamics, ReachBoundary  # noqa: E402
+from host.dynamics import Dynamics  # noqa: E402
 from host.plan import budget  # noqa: E402
 
 RATE = 800.0  # Hz: the host tick the budget is taken at (host/plan.py budget(dyn, rate))
@@ -43,7 +43,6 @@ def _stored_spread(rate: float) -> float:
     """The band beyond the even step from web/assets/delivery.json, WITHOUT host/delivery's staleness refusal: its timing
     model changed after the file was written, and the plant it needs is blocked until the stamp. Used only by this study,
     and recorded in the results (STALE_SPREAD)."""
-    import host.plan as plan  # noqa: PLC0415
     js = json.loads(DELIVERY.read_text())
     return float(js["spread"])
 

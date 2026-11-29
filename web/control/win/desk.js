@@ -9,7 +9,7 @@
 // A narrow view (win/strip.js): the instruments are tiles in a strip along the bottom
 // edge, and the columns end above it (view.bottom).
 import { el } from '../ui.js';
-import { G, M, TOP, anchorOf, defaults, fromAnchor, keep, stepped } from './geometry.js';
+import { G, M, anchorOf, defaults, fromAnchor, keep, stepped } from './geometry.js';
 import { clashes, clear, valid } from './layout.js';
 import { dragging } from './drag.js';
 import { STRIP_MAX, stripLayout } from './strip.js';
@@ -47,15 +47,16 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     toast.classList.add('on');
     setTimeout(() => toast.classList.remove('on'), 2600);
   };
-  // the view: its top under what hangs from the top bar (band(): measured, +G); a strip view: its bottom above the strip (+G)
+  // the view: band() (the console, top right) is fixed, no window laid over it; the right column under it (rtop); a strip view: above the strip
   const view = () => {
-    const bs = band().filter(Boolean).map(box).filter((b) => b.h > 0);
-    const v = { w: window.innerWidth, h: window.innerHeight, top: bs.length ? Math.max(...bs.map((b) => b.y + b.h)) + G : TOP };
+    const bs = band().filter(Boolean).map(box).filter((b) => b.h > 0), low = bs.length ? Math.max(...bs.map((b) => b.y + b.h)) + G : M;
+    const v = { w: window.innerWidth, h: window.innerHeight, top: bs.some((b) => b.x < window.innerWidth / 3) ? low : M, rtop: low, fixed: bs };
     if (!strip()) return v;
     const s = stripLayout(v, tiles().map((w) => ({ id: w.id, open: w.size !== 'c', // a collapsed tile's size is measured when it was collapsed
       w: w.size === 'c' ? w.cw ?? 260 : box(w.root).w, h: w.size === 'c' ? w.ch ?? 40 : box(w.root).h })));
     return { ...v, bottom: s.top - G, strip: s };
   };
+  const fixed = () => view().fixed.map((b) => ({ id: '#fixed', ...b, saved: true })); // the console: it never moves
   const bandRO = new ResizeObserver(() => later(true)); // the bar wraps, a chip or the paused badge shows: the top moves
   const dragger = dragging({ gv, gh, shown, obstacles, view, place, save, can: (w) => !phone.matches && !(strip() && isTile(w)),
     rearrange: () => { if (missed) { missed = false; arrange(true); } else resolve(); }, // what changed meanwhile (a window shown or hidden); else the plan's that the drop covers move aside
@@ -110,7 +111,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   // the plan does not fit the view (a column too tall, two windows over each other): unsaved windows step down, one size at a time,
   // until it fits or none can
   function fit(top) {
-    for (let n = 0; n < 40 && clashes(boxesOf(lay(top)), view()); n++) {
+    for (let n = 0; n < 40 && clashes([...boxesOf(lay(top)), ...fixed()], view()); n++) {
       const w = shrinkable();
       if (!w) return;
       setSize(w, w.sizes[w.sizes.indexOf(w.size) - 1]);
@@ -118,7 +119,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   }
   // clears the overlaps (layout.js clear) and saves; pref (a window the user grew) with no clear place: false, nothing moves
   function resolve(pref = null) {
-    const list = shown().map((w) => ({ id: w.id, ...box(w.root), saved: !!saved?.[w.id] }));
+    const list = [...shown().map((w) => ({ id: w.id, ...box(w.root), saved: !!saved?.[w.id] })), ...fixed()];
     const { moves, failed } = clear(list, view(), pref);
     if (failed) return false;
     for (const m of moves) place(wins.get(m.id), m.x, m.y);
@@ -172,7 +173,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     }
     if (strip()) placeTiles(v);
     resolve();
-    return !clashes(shown().map((w) => ({ id: w.id, ...box(w.root) })), view());
+    return !clashes([...shown().map((w) => ({ id: w.id, ...box(w.root) })), ...fixed()], view());
   }
   let resizing = false; // the queued arrange chooses sizes too
   let unclear = 0; // queued arrangements in a row that left the windows as they are measured to clash (a late relayout)
