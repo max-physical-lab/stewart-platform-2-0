@@ -25,7 +25,7 @@
 6. **閒置的 lane 保持閒置**（D、E）：它們的分支都在列車上，stamp 前任何修改都會讓列車翻騰；session 保留，因為 stamp 後的重跑需要它們的脈絡。
 7. **X43 是 P1.10 關鍵**：5 ms 的寫入超時不是從安全預算推出來的，而 real hub 用的是同一個常數；只在 real link 修，legsd 不改（P1.8 就退役，而且 Master 正在用它測）。
 8. **實機時窗不停 lane**（使用者，經 Master）：lanewatch 只降級、永不停止；real hub 明確 `Nice` 0，lanewatch 不會降級它。
-10. **列車分支在 stamp 前凍結**（X46）：疊在別人分支上的 lane，一旦底下又有新 commit，就會帶著過期的副本；Lane A 停在 b1ec1b1c，之後的工作（X45）等列車上 main 再做。破例只用在修補（例如 Lane D rebase 到 b1ec1b1c）。
+10. **列車分支在 stamp 前凍結**（X46）：疊在別人分支上的 lane，一旦底下又有新 commit，就會帶著過期的副本；Lane A 停在 25f665f8（X45 的文件＋測試，b1ec1b1c 是它的祖先），之後的工作（X45）只剩 P0.8 重播，等列車上 main 再做。破例只用在修補（例如 Lane D rebase 到 b1ec1b1c）。
 9. **推到 main**：tooling 與帳本由協調者推（使用者的常設自主授權）；lane 交出分支＋sha；跨 session 的訊息不等於使用者核准。
 
 ## stamp day 順序
