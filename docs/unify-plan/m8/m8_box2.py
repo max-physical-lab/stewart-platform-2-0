@@ -5,14 +5,17 @@ Two parts of the error, mapped into ERR's metric (|Δc| + ρ·|Δangle|, mm):
 Total (uncompensated: lag + residual; compensated: residual only). The speed scale: a run's geometry at v (v_i = v·|to_i − th0_i|/max, A_i = |to_i − th0_i|)."""
 import glob, itertools, json, sys
 import numpy as np
+import os
+# the rig the certificate and the Master use: felix's web/assets/rig.json (crank 108.6 mm, the built hardware; the CAD rig at 68.8 mm
+# cannot solve the wc.json poses). Set RIG to that file.
+RIG = os.environ.get("RIG", "web/assets/rig.json")
 from balance.kin import CrankIK
 from host.crankrig.crankmap import th_q
-from host.realtwin import rig_of
 S = sys.argv[1]
 M = json.load(open(S + "/m8_answers.json"))
 c = np.array(M["c"]); tau = M["tau_ms"] / 1000.0
 ERR_E, RHO = 1.5, 150.0
-ik = CrankIK(rig_of()); HOME = np.array([0, 0, 30, 0, 0, 0], float)
+ik = CrankIK(json.load(open(RIG))); HOME = np.array([0, 0, 30, 0, 0, 0], float)
 SIGNS = np.array(list(itertools.product([-1.0, 1.0], repeat=6)))
 runs = []
 for f in sorted(glob.glob(S + "/wa/*.jsonl")) + sorted(glob.glob(S + "/wc/*.jsonl")):

@@ -2,10 +2,14 @@
 (b) each leg's own delay τ_i (the per-leg lag-aligned shift: what is left is the residual + the lag fit's own noise)."""
 import json, glob, sys
 import numpy as np
+import os
+# the rig the certificate and the Master use: felix's web/assets/rig.json (crank 108.6 mm, the built hardware; the CAD rig at 68.8 mm
+# cannot solve the wc.json poses). Set RIG to that file.
+RIG = os.environ.get("RIG", "web/assets/rig.json")
 from balance.kin import CrankIK
 from space.error import ERR
 S = sys.argv[1]; RHO = ERR["rho"]
-ik = CrankIK(json.load(open("web/assets/rig.json")))
+ik = CrankIK(json.load(open(RIG)))
 from host.crankrig.crankmap import th_q
 def q_of(th): return np.radians([th_q(i, th[i]) for i in range(6)])
 def metric(d): return np.linalg.norm(d[..., :3], axis=-1) + RHO * np.linalg.norm(np.radians(d[..., 3:]), axis=-1)

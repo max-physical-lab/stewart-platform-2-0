@@ -1,8 +1,11 @@
 import json, sys
 import numpy as np
+import os
+# the rig the certificate and the Master use: felix's web/assets/rig.json (crank 108.6 mm, the built hardware; the CAD rig at 68.8 mm
+# cannot solve the wc.json poses). Set RIG to that file.
+RIG = os.environ.get("RIG", "web/assets/rig.json")
 from balance.kin import CrankIK
 from host.crankrig.crankmap import th_q
-from host.realtwin import rig_of
 S = sys.argv[1]
 ERR_E, ERR_RHO = 1.5, 150.0
 R = json.load(open(S + "/m8_rows.json"))
@@ -25,7 +28,7 @@ tau = float(np.median(lag)) / 1000.0
 print(f"  lag τ median {np.median(lag):.1f} ms, IQR [{np.percentile(lag,25):.1f}, {np.percentile(lag,75):.1f}], vs speed: " +
       ", ".join(f"{s}: {np.median(lag[np.abs(v-s)<=20]):.1f} ms" for s in (60, 150, 200, 250)))
 # Jacobian: ERR's metric per 1° crank error, each leg, at the rest configuration and at each run's extreme
-ik = CrankIK(rig_of()); rho = ERR_RHO
+ik = CrankIK(json.load(open(RIG))); rho = ERR_RHO
 home = np.array([0, 0, 30, 0, 0, 0], float)
 def metric(theta):
     q = np.radians([th_q(i, theta[i]) for i in range(6)])

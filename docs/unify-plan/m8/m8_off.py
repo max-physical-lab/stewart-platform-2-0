@@ -5,12 +5,16 @@ Predicted (per run, at the peak-velocity configuration θ_mid = th0 + (to − th
 r_i = |τ_i − d|·v_i/1000 (the differential lag: that leg's extra delay, times its peak speed) + c_v·v_i + c_A·A_i (the residual, lag removed)."""
 import glob, itertools, json, sys
 import numpy as np
+import os
+# the rig the certificate and the Master use: felix's web/assets/rig.json (crank 108.6 mm, the built hardware; the CAD rig at 68.8 mm
+# cannot solve the wc.json poses). Set RIG to that file.
+RIG = os.environ.get("RIG", "web/assets/rig.json")
 from balance.kin import CrankIK
 from host.crankrig.crankmap import th_q
 from space.error import ERR
 S = sys.argv[1]
 RHO = ERR["rho"]
-ik = CrankIK(json.load(open("web/assets/rig.json")))
+ik = CrankIK(json.load(open(RIG)))
 HOME = np.array([0, 0, 30, 0, 0, 0], float)
 def itertools_signs():
     return np.array(list(itertools.product([-1.0, 1.0], repeat=6)))

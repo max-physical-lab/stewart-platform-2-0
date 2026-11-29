@@ -1,10 +1,14 @@
 import itertools, json, sys
 import numpy as np
+import os
+# the rig the certificate and the Master use: felix's web/assets/rig.json (crank 108.6 mm, the built hardware; the CAD rig at 68.8 mm
+# cannot solve the wc.json poses). Set RIG to that file.
+RIG = os.environ.get("RIG", "web/assets/rig.json")
 from balance.kin import CrankIK
 from host.crankrig.crankmap import th_q
 from space.error import ERR
 S = sys.argv[1]; RHO = ERR["rho"]
-ik = CrankIK(json.load(open("web/assets/rig.json"))); HOME = np.array([0, 0, 30, 0, 0, 0], float)
+ik = CrankIK(json.load(open(RIG))); HOME = np.array([0, 0, 30, 0, 0, 0], float)
 SG = np.array(list(itertools.product([-1.0, 1.0], repeat=6)))
 def metric(d): return np.linalg.norm(d[..., :3], axis=-1) + RHO * np.linalg.norm(np.radians(d[..., 3:]), axis=-1)
 def box(th, r):
