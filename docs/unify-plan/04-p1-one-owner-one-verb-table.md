@@ -651,7 +651,7 @@ def describe() -> str                               # "held by <label> pid <n> s
 3. P1.1–P1.9 已合併；emu 浸泡 E3 已通過。
 4. **若 rig 為 platform**：`web/assets` 與 `motion_space.json` 是 crank 108.6——felix stamp-day lane（pid 39508、42291，快照 `/tmp/sp2-run-3ba6e417…-45130`）綠完後**立刻以 `deploy/harvest-assets.sh` 收割**（13 §A11，必須在 `felix-gc` 之前），且 `calib.meta.crank_mm` 與 rig 相符（P0.6）。
 5. D13：`~/deploy/real`（07 §8.6 的 symlink；舊稿寫 `~/deploy/sp2-live`）有 `web/assets` 與 `motion_space.json`（hello 需要 twin）。
-5b. P1.11（agentArm）、P1.12（fatal exit 75 與 plist）、P1.13（pill 連線狀態、`real:sn:`）已合併。
+5b. P1.11（agentArm）、P1.12（fatal exit 75 與 plist）、P1.13（pill 連線狀態、`real:sn:`）、**P1.14a–c（legsd 收攏、單一加速度規則、校正動詞）**已合併。
 6. U1、U12、U13 已回答。
 
 **逐步指令表**（A＝agent，U＝使用者）
@@ -680,6 +680,19 @@ def describe() -> str                               # "held by <label> pid <n> s
 4. `z-wt` 與 `lg` 保留到 P4.5（切換後穩定 7 天）。
 
 ---
+
+### P1.14 legsd 完全收攏到 host.server（**必做**；使用者 2026-11-29「這份一定要處理」，經 Master）
+
+使用者重申架構圖：**host.server 是唯一擁有者；動詞表只有一份、安全規則只寫一次、校正檔只有一個**。legsd（:8740）的 arrive／roundtrip／traj、EASE、RUN_PEAK、TH 範圍、gate／stat 與 `lg zero` 是第二個擁有者（第二份動詞表、第二套安全規則、第二個校正入口）。實測 z-wt 9f6172e0：`host/legs` 共 1,713 行，其中約 300–400 行是重複的運動模型；link 層已重用 `host.realsession.Session`。
+
+| 步 | 內容 | lane | 依賴 | 通過標準 |
+|---|---|---|---|---|
+| P1.14a | 加速度上限 5,000 deg/s²（曲柄，實機；17-limits 第 37 列）**只**在 host.server 的安全層寫一次：`host/accel_bound.py` 是唯一來源（main d723dfd2 撤回了 legsd 的副本）；腳本認證（`realscripts` 的 script_check／home_plan 算每個取樣的曲柄 \|Δv/Δt\|）與 crankrig 的 arrive／roundtrip／traj 認證都呼叫它；real／emu 的 frame 路徑每 tick 偵測，超過就 Stop＋記錄（偵測器，不平滑） | Lane E | 列車分支 train-step6（crankrig 在列車上） | 超過上限的 excite／traj／cosine 被拒並指出時間與腿；全 repo 只有 `accel_bound.py` 定義這個數字（grep 測試） |
+| P1.14b | legsd 的運動模型併入 host.server（即 P1.7 的 `host/crankrig/` 與 P1.8 的刪除，在此改為**驗收硬條件**）：`host/legs` 只留 host.server 實機後端需要的模組（link I/O、stall／fault 恢復、迴圈計時），不再是有自己動詞的 daemon；:8740 沒有動詞 | Lane A | P1.7、P1.8 | `host/legs` 沒有 arrive／roundtrip／traj／EASE／RUN_PEAK／TH／gate；`rg -n 8740` 只剩退役註記；動詞表測試只有一份 |
+| P1.14c | 校正管理動詞：`lg zero` 與相機重新歸零（visualhome／skipwatch）改為 host.server 的 `calrun.zero.apply{source:"camera"\|"manual"\|…}`（00-R2，唯一呼叫 `host/rezero.py` 的入口）；camd → host.server → 唯一的校正檔 | Lane A（verb）＋ Lane E（camera source） | P1.14b、P3.8（calibrate） | 校正檔只由 `calrun.zero.apply` 寫；camd 不再直寫；`lg zero` 刪除 |
+| P1.14d | 實機驗收（**P1.10 之後**，Master 執行）：host.server 驅動實機並重現今天的基準——24 個邊緣 roundtrip 最大 2.7°、傾斜序列最大 1.64°、z 脈衝 5,000 相機判定乾淨 | Master | P1.10 | 三項都達到；加速度超過 5,000 的指令被 host.server 拒絕 |
+
+**順序**：P1.14a ∥ P1.14b → P1.14c → P1.10（前置條件加上 P1.14a–c）→ P1.14d。**過渡**：Master 已停掉所有經 legsd／:8740 與臨時腳本（zpulse／rtrun／stepup／followstep）的實機運動，實機時窗等 P1.10 之後才恢復，所以 P1.10 是實機測試的關鍵路徑。
 
 ## 9. emu 先行驗證與硬體閘
 
