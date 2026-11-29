@@ -116,25 +116,3 @@ def seed_last_pose(path: str, q: Sequence[float], frame: dict, seq: int, t: floa
     if qok != QOK_ALL or not all(math.isfinite(x) for x in q):
         raise ValueError(f"seed_last_pose: every leg's angle must be known and finite (qok {qok:#x}, q {list(q)})")
     write_last_pose(path, q, frame, seq, t)
-
-
-class Pacer:
-    """When to write: >= MIN_PERIOD_S since the last attempt (written or failed: a full disk is not retried faster) and some leg moved
-    >= MIN_STEP since the last written (the clock is injected); `force` (stop/off, a rezero commit) skips both."""
-
-    def __init__(self) -> None:
-        self.t, self.q, self.failures = -math.inf, None, 0
-
-    def due(self, now: float, q: Sequence[float], force: bool = False) -> bool:
-        if force:
-            return True
-        if now - self.t < MIN_PERIOD_S:
-            return False
-        return self.q is None or max(abs(a - b) for a, b in zip(q, self.q, strict=True)) >= MIN_STEP
-
-    def wrote(self, now: float, q: Sequence[float]) -> None:
-        self.t, self.q = now, tuple(q)
-
-    def failed(self, now: float) -> None:
-        """A write attempt that raised (disk full, read-only): it counts for the period, so retries stay <= 1 / MIN_PERIOD_S."""
-        self.t, self.failures = now, self.failures + 1

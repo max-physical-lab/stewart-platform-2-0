@@ -90,6 +90,7 @@ def analyse_legmap(ctx: Ctx) -> Outcome:
     o.values = {"leg_of_address": legs, "sign_of_address": signs, **worst}
     o.sections = {"leg_map": {"leg_of_address": legs, "sign_of_address": signs, "confirmed": ok_user, "step_deg": step}}
     o.next = ([] if ok_user else ["USER: check the table against the wiring (address -> leg, +q direction), then `legmap --confirm`."]) + \
+        (["USER, in a terminal (agents do not sign): `uv run python -m host.calcli signoff --by <you> --basis legmap-step`."] if ok_user else []) + \
         ["Next: homing (boot from the blocks; the camera cross-checks the turn counts)."]
     return o
 

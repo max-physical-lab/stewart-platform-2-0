@@ -25,7 +25,7 @@ def state_dir() -> Path:
 
 
 def calibration_path() -> Path:
-    """SP2_CALIBRATION, else <state>/calibration.json. Equals host.calib.default_path only while SP2_STATE_DIR is unset (P4.1b rewires calib)."""
+    """SP2_CALIBRATION, else <state>/calibration.json. host.calib.default_path() resolves through here."""
     return Path(os.environ.get("SP2_CALIBRATION") or state_dir() / "calibration.json")
 
 

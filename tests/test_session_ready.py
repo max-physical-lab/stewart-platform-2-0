@@ -46,8 +46,8 @@ def gated(monkeypatch):
     box = {}
 
     def gate(**kw):
-        def open_machine(spec, calib, clock, log=None, emu=None, link_timeout=None):
-            m, e = real(spec, calib, clock, log, emu, link_timeout)
+        def open_machine(spec, calib, clock, log=None, emu=None, link_timeout=None, adoptable=frozenset()):
+            m, e = real(spec, calib, clock, log, emu, link_timeout, adoptable)
             box["m"] = Late(m, clock, **kw)
             return box["m"], e
 

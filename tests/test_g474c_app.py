@@ -12,14 +12,13 @@ import numpy as np
 import pytest
 
 from host import wire
-from host.calib import Calib
+from host.calib import TURN, Calib
 from tests.conftest import cold_clocks
 from tests.g474c.appworld import AppAdapter
 from host.emu.settings import SettingsWorld
 from host.emu.world import World as CWorld
 from tests.test_g474c_cosim import MUTE_RELEASE, assert_mute_release_split, run
 
-TURN = 2 * np.pi / 16
 
 
 def app_world(abs0, cal, theta0, clocks):

@@ -3,11 +3,13 @@
 import json
 import math
 import os
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from host import continuity as c
+from host.lastpose import HOUSEKEEP, Keeper, Pacer
 
 from host.rezero import TURN  # one crank turn (the single definition, host/rezero.py)
 FRAME = {"sign": [1] * 6, "turns": [0, -1, -1, -1, 0, -1], "cal_rev": 3}
@@ -23,6 +25,7 @@ def kinds(delta_turns, n=1):
     (0, "ok", 0), (0.2, "ok", 0), (-0.2, "ok", 0), (0.24, "ok", 0),
     (1, "flipped", 1), (-1, "flipped", -1), (1.2, "flipped", 1), (-1.2, "flipped", -1), (2, "flipped", 2), (-2, "flipped", -2),
     (0.3, "ambiguous", 0), (-0.3, "ambiguous", 0), (0.5, "ambiguous", 0), (1.4, "ambiguous", 0), (-1.5, "ambiguous", 0),
+    (math.nan, "no_data", 0),
 ])
 def test_classify_table(d, kind, k):
     (v,) = c.classify([0.5], [0.5 + d * TURN], TURN)
@@ -104,7 +107,7 @@ def test_write_discipline_conditions(bad: dict[str, Any]):
 
 
 def test_write_discipline_pacer_is_at_most_half_a_hertz():
-    p, q, now, writes = c.Pacer(), [0.0] * 6, 0.0, []
+    p, q, now, writes = Pacer(), [0.0] * 6, 0.0, []
     assert p.due(now, q)  # the first one
     p.wrote(now, q)
     for i in range(1, 2001):  # 100 s at 20 Hz, a leg creeping 0.1 deg per tick: always moved enough, rate-limited by the period alone
@@ -117,7 +120,7 @@ def test_write_discipline_pacer_is_at_most_half_a_hertz():
 
 
 def test_pacer_needs_motion_and_force_skips_both():
-    p, q = c.Pacer(), [0.0] * 6
+    p, q = Pacer(), [0.0] * 6
     p.wrote(0.0, q)
     assert not p.due(10.0, q)  # time passed, nothing moved
     assert not p.due(10.0, [math.radians(0.04)] + [0.0] * 5)  # under 0.05 deg
@@ -178,7 +181,7 @@ def test_a_file_of_another_leg_count_reads_only_against_its_own_frame(tmp_path):
 
 
 def test_failed_writes_count_for_the_period(tmp_path):
-    p, q, attempts = c.Pacer(), [0.0] * 6, []
+    p, q, attempts = Pacer(), [0.0] * 6, []
     for i in range(2001):  # 100 s at 20 Hz, the disk full: every attempt raises
         now, q = i * 0.05, [i * math.radians(0.1)] + [0.0] * 5
         if p.due(now, q):
@@ -187,3 +190,89 @@ def test_failed_writes_count_for_the_period(tmp_path):
     assert p.failures == len(attempts) and len(attempts) <= 100 / c.MIN_PERIOD_S + 1
     assert all(b - a >= c.MIN_PERIOD_S - 1e-9 for a, b in zip(attempts, attempts[1:]))
     assert p.q is None and p.due(1e3, q)  # still nothing written: the next attempt is due once the period passed
+
+
+def test_write_discipline(tmp_path, monkeypatch):
+    """The spec's rows in one place: no write from a bad read; a crash before the replace leaves the old file; at most 0.5 Hz."""
+    p = str(tmp_path / "last_pose.json")
+    c.write_last_pose(p, [0.1] * 6, FRAME, 1, 1.0)
+    for bad in (dict(qok=0x37), dict(q=[math.nan] + [0.0] * 5), dict(age_s=0.26), dict(state="fault")):
+        assert not c.may_write(**{**GOOD, **bad})
+
+    def power_cut(*_):
+        raise OSError("power cut")
+
+    monkeypatch.setattr(os, "replace", power_cut)
+    with pytest.raises(OSError):
+        c.write_last_pose(p, [0.9] * 6, FRAME, 2, 2.0)
+    monkeypatch.undo()
+    assert (lp := c.read_last_pose(p, FRAME)) is not None and lp.seq == 1
+    pacer, writes = Pacer(), []
+    for i in range(2001):  # 100 s at 20 Hz, a leg creeping: the period alone limits the writes
+        now, q = i * 0.05, [i * math.radians(0.1)] + [0.0] * 5
+        if pacer.due(now, q):
+            pacer.wrote(now, q)
+            writes.append(now)
+    assert len(writes) <= 100 / c.MIN_PERIOD_S + 1
+
+
+class _Clock:
+    t = 0.0
+
+    def now(self) -> float:
+        return self.t
+
+
+def _stub(clock):
+    """The machine a Keeper reads: its clock, the link up, a STATUS whose q the test sets."""
+    m = SimpleNamespace(clock=clock, q=[0.0] * 6, state="on", qok=0x3F, lost=None, rx=0.0, hold_enable=None,
+                        calib=SimpleNamespace(sign=[1] * 6, turns=[0] * 6, rev=0))
+    m.status = lambda: SimpleNamespace(state=m.state, q=list(m.q))
+    return m
+
+
+def test_a_steady_crank_keeps_its_reference_current(tmp_path):
+    """A crank at 3 deg/s moves 6 deg per write period, more than the 5.6 deg a file-judged write may follow: the file used to freeze there,
+    and the stop's write was then refused, so Enable held. Judged against the last sample it follows the crank; the stop writes it."""
+    clock = _Clock()
+    m = _stub(clock)
+    p = str(tmp_path / "last_pose.json")
+    k = Keeper(m, p)
+    c.seed_last_pose(p, m.q, k.frame(), 1, 0.0, qok=0x3F)
+    rate = math.radians(3.0)
+    for i in range(1, 301):  # 30 s of housekeeping passes at 10 Hz
+        clock.t = m.rx = i * HOUSEKEEP
+        m.q = [rate * clock.t] + [0.0] * 5
+        k.housekeep()
+    assert abs(_file_q(p, k)[0] - m.q[0]) < math.radians(6.5)  # within one period of the crank
+    m.state = "stopped"
+    clock.t = m.rx = 30.1
+    k.housekeep()  # the forced write at the stop
+    assert abs(_file_q(p, k)[0] - m.q[0]) < math.radians(0.05)
+    k.check()
+    assert k.held is None
+
+
+def _file_q(p, k):
+    lp = c.read_last_pose(p, k.frame())
+    assert lp is not None
+    return lp.q
+
+
+def test_a_stop_write_is_owed_until_the_reads_are_good_again(tmp_path):
+    """The stop's write is not forfeited by a pass whose qok is not ALL: it is made at the first good pass the period allows."""
+    clock = _Clock()
+    m = _stub(clock)
+    p = str(tmp_path / "last_pose.json")
+    k = Keeper(m, p)
+    c.seed_last_pose(p, m.q, k.frame(), 1, 0.0, qok=0x3F)
+    clock.t = m.rx = 0.1
+    k.housekeep()  # on: the continuity trail starts
+    m.state, m.qok, m.q = "stopped", 0x37, [0.05] + [0.0] * 5  # the stop, with leg 0's angle unknown
+    clock.t = m.rx = 0.2
+    k.housekeep()
+    assert _file_q(p, k)[0] == 0.0
+    m.qok = 0x3F
+    clock.t = m.rx = 2.5
+    k.housekeep()
+    assert _file_q(p, k)[0] == pytest.approx(0.05)

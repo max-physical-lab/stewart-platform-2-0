@@ -10,13 +10,11 @@ The run's phase: arming (waiting for the first 'on' tick) | running | pausing | 
 
 from __future__ import annotations
 
-import hashlib
 import time
-from pathlib import Path
 
 import numpy as np
 
-from host import calib
+from host.calstore import sha as calibration_sha  # noqa: F401 (engine.py: the calibration file's sha256 when a run is armed)
 
 from . import record
 from .safety import ACTIVE, LIVE, Start
@@ -25,14 +23,6 @@ EASE = 0.8  # s
 SHAPE = {"arrive": "theta_i(u) = th0_i + (to - th0_i) (1 - cos pi u)/2, u = prog / dur: there, at rest at both ends",
          "traj": "theta_i(t) = the client's sampled trajectory (uniform dt, linear between samples), starting at rest from where the legs are",
          "roundtrip": "theta_i(u) = th0_i + (to - th0_i) (1 - cos 2 pi u)/2, u = prog / dur: there and back, at rest at both ends"}
-
-
-def calibration_sha() -> str | None:
-    """sha256 of the calibration file's bytes (host.calib.default_path()); None if it is not there. Read once per run, when it is armed."""
-    try:
-        return hashlib.sha256(Path(calib.default_path()).read_bytes()).hexdigest()
-    except OSError:
-        return None
 
 
 class Run:

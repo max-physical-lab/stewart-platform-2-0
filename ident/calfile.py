@@ -12,14 +12,14 @@ ignores it: `can`, `leg_map` (address -> leg, as measured), `homing` (landing cr
 `servo`, `latency`, `camera`, `ball` ({name: law}), `rally`, `validation`; `meta` (host/calib.py's free-form) says who/when.
 `steps` is the provenance: per step the status, `seq` (a counter, so "after" never depends on a clock), when, the run
 files it read, the estimator version, the gate's checks and the numbers. A step is STALE when something it was fitted
-on was redone after it (`DEPENDS`); `status` says which.
+on was redone after it (`DEPENDS`) or the host wrote a field it produced after it did (`PRODUCES`: a rezero); `status` says which.
+Every write goes through host/calstore.py (CalFile has no save of its own): a rev, a snapshot, a lock, and a Conflict when the host wrote a
+field this step is about to write.
 """
 
 from __future__ import annotations
 
 import copy
-import json
-import os
 import subprocess
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
@@ -28,12 +28,15 @@ from typing import Any
 
 import numpy as np
 
+from host.calstore import HOST_KEYS, CalStore, Conflict
+
 VERSION = 1  # host/calib.py's
 STEPS = ("can", "h5", "legmap", "homing", "level", "servo", "latency", "camera", "level-final", "ball", "rally", "validate")
 DEPENDS = {"can": (), "h5": ("can",), "legmap": ("can",), "homing": ("can", "h5"), "level": ("homing",),
            "servo": ("level",), "latency": ("level",), "camera": ("level", "latency"),
            "level-final": ("servo", "latency", "camera"), "ball": ("level-final",), "rally": ("ball", "camera"),
            "validate": ("level-final", "servo", "latency", "ball")}
+PRODUCES = {"legmap": ("legmap", "sign"), "homing": ("turns",), "level": ("zero",), "level-final": ("zero",)}  # step -> the host keys it derives
 
 
 @dataclass
@@ -96,7 +99,7 @@ def version() -> str:
 def _plain(x):
     if isinstance(x, np.ndarray):
         return x.tolist()
-    if isinstance(x, (np.floating, np.integer)):
+    if isinstance(x, np.generic):
         return x.item()
     if isinstance(x, dict):
         return {k: _plain(v) for k, v in x.items()}
@@ -105,81 +108,116 @@ def _plain(x):
     return x
 
 
+def _derived(sections: dict) -> tuple[str, ...]:
+    """The host keys `derive_host` takes from these sections (what the write must not overwrite behind another writer's back)."""
+    return (*(("legmap", "sign") if sections.get("leg_map") else ()), *(("turns",) if "turns" in sections.get("homing", {}) else ()),
+            *(("zero",) if "zero" in sections else ()))
+
+
+def _measured(d: dict, *keys: str) -> None:
+    """Note which of host/calib.py's four fields a step measured (meta.measured). Only a record: the operator's placeholder and `signed_off`
+    stay in the file until a sign-off bound to the wiring replaces them (host/calsign.py)."""
+    meta = d.setdefault("meta", {})
+    have = meta.get("measured")
+    meta["measured"] = sorted({*(have if isinstance(have, (list, tuple)) else ()), *keys})  # (felix's file has `measured: false`)
+
+
+def derive_host(d: dict, sections: dict) -> str | None:
+    """Fill host/calib.py's fields in `d` from the sections of ONE outcome (leg_map -> legmap, sign; homing.turns -> turns; zero); once the file
+    has all four, validate them there. -> None, or host.calib's message (what is wrong and which step makes it)."""
+    from host.calib import CalibrationError, validate
+    if lm := sections.get("leg_map"):
+        legmap, sign = [0] * 6, [0] * 6
+        for a, (leg, sg) in enumerate(zip(lm["leg_of_address"], lm["sign_of_address"], strict=True)):
+            if 0 <= leg < 6:
+                legmap[leg], sign[leg] = a + 1, int(sg)
+        d["legmap"], d["sign"] = legmap, sign
+        _measured(d, "legmap", "sign")
+    if "turns" in sections.get("homing", {}):
+        d["turns"] = [int(k) for k in sections["homing"]["turns"]]
+        _measured(d, "turns")
+    if "zero" in sections:
+        _measured(d, "zero")
+    if not all(k in d for k in ("legmap", "sign", "turns", "zero")):
+        return None
+    try:
+        validate({k: d[k] for k in ("version", "legmap", "sign", "turns", "zero")})
+    except CalibrationError as e:
+        return str(e)
+    return None
+
+
 class CalFile:
-    def __init__(self, path, kind: str = "sim") -> None:
+    """The bring-up's view of calibration.json: read once, written ONLY through host/calstore.py (one writer; a rev and a snapshot per write).
+    `seen` holds, per host key, the host_writes rev this object last saw: a host writer that changed a key a step is about to write since then is a Conflict."""
+
+    def __init__(self, path, kind: str = "sim", geom: dict | None = None) -> None:
         self.path = Path(path)
-        self.data: dict = json.loads(self.path.read_text()) if self.path.exists() else \
-            {"version": VERSION, "kind": kind, "created": _now(), "meta": {"by": "ident.bringup", "kind": kind}, "steps": {}, "seq": 0}
+        self.store = CalStore(self.path, geom)
+        self.data: dict = self.store.read() or {"version": VERSION, "kind": kind, "created": _now(), "meta": {"by": "ident.bringup", "kind": kind},
+                                                "steps": {}, "seq": 0}
+        self.rev: int = self.data.get("rev", 0)
+        # per host key: the host_writes rev this object has seen. A write of its own refreshes only the keys it changed, so another
+        # writer's change to a key is never hidden by an unrelated record that moved the whole file's rev.
+        self.seen: dict[str, int] = {k: int(v.get("rev", 0)) for k, v in self.data.get("host_writes", {}).items() if k in HOST_KEYS}
         if self.data.get("version") != VERSION or "steps" not in self.data:
             raise ValueError(f"{self.path}: not a bring-up calibration (version {self.data.get('version')!r}, this code reads {VERSION})")
         if self.data["kind"] != kind:
             raise ValueError(f"{self.path} is a {self.data['kind']} calibration, this is a --{kind} run: one file never mixes them")
 
-    def save(self) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_name(f".{self.path.name}.{os.getpid()}.tmp")  # (host/calib.py's way: the host never reads half a file)
-        try:
-            with open(tmp, "w") as fh:
-                fh.write(json.dumps(_plain(self.data), indent=1, sort_keys=True))
-                fh.flush()
-                os.fsync(fh.fileno())
-            os.replace(tmp, self.path)
-        finally:
-            tmp.unlink(missing_ok=True)
+    def _write(self, actor: str, reason: str, fn, *, guard=(), geom: dict | None = None) -> None:
+        """One store update. A file that is not there yet starts from this object's own document (whatever was set in memory is in it).
+        `guard` = the host keys fn writes: Conflict if another writer changed one of them since this object last saw them; with none
+        there is nothing to conflict on (the store's flock still keeps the write from losing another one)."""
+        def seeded(d: dict) -> None:
+            if not d:
+                d.update(copy.deepcopy(self.data))
+            self._guard(d, guard)
+            fn(d)
+        store = self.store if geom is None else CalStore(self.path, geom)
+        self.data = store.update(actor, reason, seeded, create=True)
+        self.rev = self.data["rev"]
+        for k, w in self.data.get("host_writes", {}).items():
+            if k in HOST_KEYS and w.get("rev") == self.rev:  # (this write's own host keys)
+                self.seen[k] = self.rev
 
-    def record(self, step: str, out: Outcome, mode: str) -> None:
-        """Store a step's outcome: provenance, then the sections. A failed gate stores the failure and no sections."""
-        d = self.data
-        if out.ok:
+    def _guard(self, d: dict, keys: tuple[str, ...]) -> None:
+        hw = d.get("host_writes", {})
+        hit = [k for k in keys if hw.get(k, {}).get("rev", 0) > self.seen.get(k, 0)]
+        if hit:
+            by = hw[hit[0]]["actor"]
+            raise Conflict(f"calibration changed on disk by {by} (now rev {d.get('rev', 0)}; this writer loaded rev {self.rev}; "
+                           f"{', '.join(hit)})", "rev", d.get("rev", 0), self.rev, hit, by)
+
+    def record(self, step: str, out: Outcome, mode: str, geom: dict | None = None) -> None:
+        """Store a step's outcome: provenance, then the sections. A failed gate stores the failure and no sections. The host's four fields come
+        from THIS outcome's sections only: what the host wrote since (a rezero's turns) is never recomputed from older sections."""
+        sections = {k: _plain(v) for k, v in out.sections.items()} if out.ok else {}
+
+        def fn(d: dict) -> None:
             snapshot = copy.deepcopy(d)
-            d.update({k: _plain(v) for k, v in out.sections.items()})
-            if "zero" in out.sections:
-                self._measured("zero")
-            if problem := self.derive_host():
-                out.check("host/calib.py accepts the file", problem, "valid", False)
-                d.clear()
-                d.update(snapshot)
-        d["seq"] += 1
-        d["steps"][step] = {"status": "done" if out.ok else "failed", "seq": d["seq"], "at": _now(), "mode": mode,
-                            "runs": out.runs, "estimator": version(), "values": out.values,
-                            "gate": {"ok": out.ok, "checks": [asdict(c) for c in out.checks]}}
-        self.save()
+            if out.ok:
+                d.update(sections)
+                if problem := derive_host(d, sections):
+                    out.check("host/calib.py accepts the file", problem, "valid", False)
+                    d.clear()
+                    d.update(snapshot)
+            d["seq"] = d.get("seq", 0) + 1
+            d["steps"][step] = _plain({"status": "done" if out.ok else "failed", "seq": d["seq"], "at": _now(), "mode": mode,
+                                       "runs": out.runs, "estimator": version(), "values": out.values,
+                                       "gate": {"ok": out.ok, "checks": [asdict(c) for c in out.checks]},
+                                       "rev": d.get("rev", 0) + 1, "input_rev": self.rev})
+        self._write(f"bringup:{step}", f"record {step}", fn, guard=_derived(sections), geom=geom)
 
-    def derive_host(self) -> str | None:
-        """Fill host/calib.py's four fields from the sections as far as they exist; once all four do, validate them there.
-        -> None, or host.calib's message (what is wrong and which step makes it)."""
-        from host.calib import CalibrationError, validate
-        d = self.data
-        lm = d.get("leg_map")
-        if lm:
-            legmap, sign = [0] * 6, [0] * 6
-            for a, (leg, sg) in enumerate(zip(lm["leg_of_address"], lm["sign_of_address"], strict=True)):
-                if 0 <= leg < 6:
-                    legmap[leg], sign[leg] = a + 1, int(sg)
-            d["legmap"], d["sign"] = legmap, sign
-            self._measured("legmap", "sign")
-        if "turns" in d.get("homing", {}):
-            d["turns"] = [int(k) for k in d["homing"]["turns"]]
-            self._measured("turns")
-        if not all(k in d for k in ("legmap", "sign", "turns", "zero")):
-            return None
-        try:
-            validate({k: d[k] for k in ("version", "legmap", "sign", "turns", "zero")})
-        except CalibrationError as e:
-            return str(e)
-        return None
-
-    def _measured(self, *keys: str) -> None:
-        """Note which of host/calib.py's four fields a step measured (meta.measured). Once all four are, the operator's placeholder
-        and its `signed_off` (host/calib.py: they described values that are gone) leave the file: it stands on its measurements."""
-        meta = self.data.setdefault("meta", {})
-        meta["measured"] = sorted({*meta.get("measured", []), *keys})
-        if {"legmap", "sign", "turns", "zero"} <= set(meta["measured"]):
-            meta.pop("placeholder", None)
-            meta.pop("signed_off", None)
+    def set_section(self, key: str, value: Any, actor_suffix: str) -> None:
+        """Replace one bring-up section that is not a step's record (the servo's dry runs), through the store."""
+        def fn(d: dict) -> None:
+            d[key] = _plain(value)
+        self._write(f"bringup:{actor_suffix}", f"set {key}", fn)
 
     def status(self, step: str) -> str:
-        """todo | done | failed | stale."""
+        """todo | done | failed | stale. Stale: something it was fitted on was redone after it (DEPENDS), or the HOST wrote a field it produced
+        (PRODUCES) after it did: a rezero supersedes homing's turns and the levels' zero; a later bring-up step does not."""
         s = self.data["steps"].get(step)
         if s is None:
             return "todo"
@@ -188,6 +226,10 @@ class CalFile:
         for dep in DEPENDS[step]:
             t = self.data["steps"].get(dep)
             if t is None or t["status"] != "done" or t["seq"] > s["seq"]:
+                return "stale"
+        for k in PRODUCES.get(step, ()):
+            w = self.data.get("host_writes", {}).get(k)
+            if w and w["rev"] > s.get("rev", 0) and not w["actor"].startswith("bringup:"):
                 return "stale"
         return "done"
 

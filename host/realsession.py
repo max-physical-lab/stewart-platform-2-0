@@ -28,8 +28,10 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from . import machsel, wire
+from . import calsign, machsel, paths, rezero, wire
+from .calstore import CalStore
 from .host import Hold, Host
+from .lastpose import Keeper
 from .linkio import Clock, EventLog, LinkError
 from .rate import RATE
 from .realconsole import Terminated, console, terminating
@@ -53,30 +55,52 @@ class Session:
         if np.abs(calib.zero_error).max() > 0:
             self.host.cal = calib.zero_error  # the encoders' zero error, taken out of every read and send (ident/)
         self.runner = RealRunner(self.host, machine, clock, rate, log)
+        self.geom: dict | None = None  # the rig's geometry the calibration is stamped with (host/calsign.py geom_of): the real machine's only
         self.mode = "hold"
         self._twin = None  # (Plant, Safety), built at the first Balance
+        self.keeper: Keeper | None = None  # the whole-turn continuity (host/lastpose.py): on for the real machine, opt-in for emu
 
     @classmethod
     def open(cls, spec: machsel.MachineSpec, scale: float = 1.0, calib_path=None, log_path=None, emu: dict | None = None,
              rate: float = RATE, ball: str = "golf", prepare: bool = True, link_timeout: float | None = None,
-             ready_timeout: float | None = READY_TIMEOUT) -> Session:
+             ready_timeout: float | None = READY_TIMEOUT, continuity: bool | None = None) -> Session:
         """Gate (the calibration), connect, start the tick loop, and return once it is ready (host/ready.py: every leg's read valid and the
         clock fitted; LinkError naming what is missing after `ready_timeout` link s; None: return at once). MachineRefused / LinkError say
         why not. `prepare`: build what Balance needs (the twin's facts, the motion space, the ball's lag fit: seconds of compute that would
         starve the link's threads) before the tick starts, not at the first Balance."""
-        calib = machsel.gate(spec, calib_path)
+        rig = rig_of() if spec.kind == "real" else None  # (the real machine's geometry gate; emu and sim have no stamp to check)
+        calib = machsel.gate(spec, calib_path, rig=rig)
         assert calib is not None, "the simulated machine has no real link"
         clock = Clock(scale)
         log = EventLog(log_path, clock, raw=log_path is not None)
+        geom = calsign.geom_of(rig) if rig is not None else None
+        real = spec.kind == "real"  # (an emulator holds the identity wiring, not this file: its journal is not the emulator's to settle)
         try:
             log.add("session", machine=str(spec), scale=scale, rate=rate)
             twin = twin_of(ball) if prepare else None  # (before the link opens: the G474 faults a host that is silent for 250 ms)
-            machine, emulator = machsel.open_machine(spec, calib, clock, log, emu, link_timeout)
+            # a journal a dead host left: the G474 may hold its new config, which the handshake must not overwrite (reconcile decides below)
+            adopt = rezero.journal_crcs(CalStore(calib_path, geom=geom), calib) if real else frozenset()
+            machine, emulator = machsel.open_machine(spec, calib, clock, log, emu, link_timeout, adopt)
         except BaseException:
             log.close()
             raise
+        rev0 = calib.rev
+        if real:
+            try:  # a journal a dead host left is settled from what the G474 holds, before anything else may move it
+                calib = rezero.reconcile(machine, CalStore(calib_path, geom=geom), calib, log)
+            except BaseException:  # (machine.close() closes the log too)
+                machine.close()
+                if emulator is not None:
+                    emulator.close()
+                raise
+            if machine.hold_enable is None:  # (a held machine keeps its CRC accepted: no CONFIG overwrites what the journal cannot settle)
+                machine.adoptable = frozenset()
         s = cls(machine, calib, clock, log, emulator, rate, ball)
         s._twin = twin
+        s.geom = geom
+        if (real if continuity is None else continuity):  # (the real machine by default; emu opts in)
+            s.keeper = Keeper(machine, str(paths.state_dir() / "last_pose.json"), log)
+        log.add("calibration", rev=calib.rev, code=calib.gate.get("code"), warnings=list(calib.gate.get("warnings", ())))
         s.runner.start()
         if ready_timeout is not None:
             try:
@@ -84,6 +108,11 @@ class Session:
             except BaseException:
                 s.close()
                 raise
+        if s.keeper is not None:  # (before Enable: a G474 that lost its turns while the host was away is held here, not at the first Enable)
+            if calib.rev != rev0:  # (after ready: reconcile committed a new calibration, and its angles are the reference of that frame)
+                s.keeper.seed(calib, calib.rev)
+            s.keeper.check()
+            s.keeper.start()
         return s
 
     # ---- operator ----
@@ -222,6 +251,8 @@ class Session:
     def close(self, stop: bool = True) -> None:
         """Stop the tick loop, stop the drives (braked and holding, never released) and let go."""
         self.log.add("ticks", **self.runner.jitter())  # (the lateness ring lives in memory only: what the log keeps of how the tick ran)
+        if self.keeper is not None:
+            self.keeper.stop()
         self.runner.stop()
         self.machine.close(stop=stop)
         if self.emulator is not None:

@@ -603,6 +603,12 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
   4. `live.rig.rezero(truth, legs, keep_fraction=msg.get("keep_fraction") is True, actor=f"calrun.zero.apply:{source}", reason=…)`（P1.7 介面，見 §10）：平台 rig 包 `host/rezero.rezero`（`host/rezero.py:61`）與 `host.cal`；crank-level rig 在它的控制執行緒上跑 `LegsRig.zero`。兩者都用 P0.3 的 journal。
   5. 同一個 CalStore update 內：標記 `zero_proposal.applied_rev`（board）、重設 `model.basis`（skip）、或設 `model.stale`（manual 或 board）。
   6. 答覆 rezero 的結果：`{legs, turns, zero, read}`（`host/rezero.py:61-99` 的回傳）。
+  - **驗收實例（2026-11-29 實機，P3.5 的 replay 測試以它為 fixture）**：
+    - **相機量到的誤差**：`skipwatch check`（skip-baseline，0.52 px）量到 id4 +21.26°，等於 19 個 stage-1 齒（21.375°），不是整圈 22.5°；id2 +3.88°（moved，不是整齒），其餘 ±1°。
+    - **怎麼套用**：五條 `lg zero` 一次套全值（`keep_fraction=False`）。若用 `turn` 只保留分數，id4 會留下約 −1.2°；所以 `source: skip` 的修正一律套全值，不走整圈捷徑。
+    - **套用後複查**：六腿都在 0.16° 內。
+    - **證據檔**：felix `~/tmp/sp2/board/skiplog.jsonl`、`~/tmp/sp2/calibrations/calibration.pre-skipfix-20261129.json`，P3.5 測試要照這筆寫 journal 紀錄。
+  - **board 模型（同日教訓）**：只解零點的 selfcal（相機 6、板 4、z 6）會把幾何誤差推進 z 和 scale（實測 scale −0.0285，z 偏到 8°）。正式 `fit` 要用 skip-baseline 的模型：加每腿等效桿長 6 參數，零點固定在已知的 calibration。平台是三重對稱的，板子實際的 yaw 約 −120°、相機約 −240°（板背卡在下一對座上），這是正解，不是錯解。
 - `trim`、`current`、`signoff`、`restore`：對 rig 與 store API 的薄包裝。`signoff` 要求 `statement == "wiring checked"`，`by = f"page#{page}"` 或 `claim` 時帶的 client label；`restore` 要求 `off`。
 - `lens_record`、`board_record`：見 P3.6。
 - `fit`、`step_run`（P3.5b，`host/caljobs.py`）：

@@ -19,6 +19,9 @@ import json
 import sys
 from pathlib import Path
 
+from host.calsign import geom_of
+from host.calstore import Conflict
+
 from .calfile import DEPENDS, CalFile, NeedsData, Outcome, Refused
 from .calfile import STEPS as ORDER
 from .ctx import Ctx
@@ -77,8 +80,8 @@ def _host_says(f: CalFile) -> str:
     """What host.calib makes of this file: the host starts the real machine only when this says valid."""
     from host import calib
     try:
-        calib.require_signed(calib.load(f.path))
-        return "valid and signed off: the host can start the real machine with this file"
+        c = calib.require_signed(calib.load(f.path))
+        return f"valid and signed off ({c.gate['code']}): the host can start the real machine with this file"
     except calib.CalibrationError as e:
         return str(e).splitlines()[0].replace(str(f.path) + ": ", "") + " (the host refuses the real machine until it validates)"
 
@@ -104,6 +107,15 @@ def _need(f: CalFile, step: str) -> list[str]:
     return [d for d in DEPENDS[step] if f.status(d) != "done"]
 
 
+def _changed(e: Conflict, f: CalFile) -> str:
+    """Only a changed rev is cured by running the step again; a foreign file or a pending operation needs the store's own remedy, and a busy lock a retry."""
+    if e.kind == "rev":
+        return f"calibration changed by {e.by} at rev {e.have_rev} since this step read rev {f.rev}: rerun"
+    if e.kind == "locked":
+        return f"{e}: retry"
+    return str(e)
+
+
 def run_step(ctx: Ctx, step: str, as_json: bool, force: bool = False) -> int:
     f = ctx.cal
     if not force and (missing := _need(f, step)):
@@ -123,7 +135,12 @@ def run_step(ctx: Ctx, step: str, as_json: bool, force: bool = False) -> int:
     except Refused as e:  # the host's own gate: the flow does not get around it
         print(f"{step}: {e}", file=sys.stderr)
         return 2
-    f.record(step, out, ctx.mode)
+    try:
+        # the real file is stamped with the geometry the numbers were measured on (host/calsign.py); the sim's is not stamped
+        f.record(step, out, ctx.mode, geom=geom_of(ctx.rig) if ctx.mode == "real" else None)
+    except Conflict as e:  # the host wrote a field this step is about to write (a rezero, a trim): its numbers were made for the old one
+        print(f"{step}: {_changed(e, f)}", file=sys.stderr)
+        return 2
     show(step, out, ctx.mode, as_json)
     return 0 if out.ok else 1
 
@@ -131,7 +148,7 @@ def run_step(ctx: Ctx, step: str, as_json: bool, force: bool = False) -> int:
 def dry_step(ctx: Ctx, scale: float, as_json: bool) -> int:
     from .step_drive import analyse_servo_dry, record_servo_dry
     f = ctx.cal
-    done = f.data.setdefault("servo_dry", {})
+    done = dict(f.data.get("servo_dry", {}))
     prev = DRY[DRY.index(scale) - 1] if scale != DRY[0] else None
     if prev is not None and not done.get(str(prev), {}).get("ok"):
         print(f"servo --scale {scale}: the dry run at {prev} has not passed", file=sys.stderr)
@@ -144,7 +161,7 @@ def dry_step(ctx: Ctx, scale: float, as_json: bool) -> int:
         print(f"servo --scale {scale}: a recording is missing.\n{e}", file=sys.stderr)
         return 3
     done[str(scale)] = {"ok": out.ok, "peak_rpm": out.values["peak_rpm"], "mode": ctx.mode}
-    f.save()
+    f.set_section("servo_dry", done, "servo-dry")
     if not as_json:
         print(f"== servo --scale {scale}: dry run -> {'PASS' if out.ok else 'FAIL'}: peak {out.values['peak_rpm']:.0f} RPM")
         for line in out.next:

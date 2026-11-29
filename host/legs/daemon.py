@@ -166,6 +166,18 @@ def open_session(spec: machsel.MachineSpec, scale: float, runs_dir: str, stamp: 
     return Session.open(spec, **kw, prepare=False, ready_timeout=15, log_path=os.path.join(runs_dir, f"link-{stamp}.jsonl"))
 
 
+def note_trim_pending() -> None:
+    """A trim beyond MAX_ZERO that no re-zero has folded yet: said, never applied (applying it would run fold_zero, which enables the machine)."""
+    from host.calstore import CalStore  # noqa: PLC0415 (the daemon's imports stay as they were)
+    try:
+        tp = CalStore().read().get("trim_pending")
+    except (OSError, ValueError):  # (an unreadable file is the calibration gate's to refuse, not this log line's)
+        return
+    if tp:
+        print(f"trim pending since {tp.get('at')} legs {tp.get('legs')} (not applied; re-zero from the truth, or "
+              "`uv run python -m host.calcli trim-discard --by NAME`)", flush=True)
+
+
 def main(argv=None) -> None:
     env = os.environ.get
     ap = argparse.ArgumentParser(prog="python -m host.legs.daemon", description="The legs-apart bench console: one process owns the machine")
@@ -190,6 +202,7 @@ def main(argv=None) -> None:
     session = None
     try:
         session = open_session(spec, args.scale, runs, stamp)
+        note_trim_pending()
         Daemon(Engine(session, runs, f"link-{stamp}.jsonl", str(spec)), ctl, args.bind, args.port).serve()
     except Terminated as e:  # before the loop (the link was coming up) or in the close
         print(f"terminated by {e}", flush=True)
