@@ -53,13 +53,16 @@ def refuse_if_over(theta_deg, dt: float, what: str) -> None:
 class AccelGuard:
     """The runtime detector (realrun): the commanded crank of each tick. The first two commanded ticks after the drives come on set the
     velocity reference (the enable gap is a position step, bounded by the tick's jump check); from the third, |Δv/Δt| is held to the cap.
+    Δt is the time between the two velocities, (dt + dt_prev)/2 (each is the slope over its interval, at its middle): the second divided
+    difference, a weighted mean of the acceleration over the two intervals. With dt alone, a tick late by a period read a path 1.5× too
+    fast (11-30: Excite ×0.25, 3,963 deg/s² at its peak, read 5,840 on a loaded computer and the host stopped).
     `push` raises RuntimeError past it: the host dies, the drives are stopped and the failure is logged (a detector, not a smoother)."""
 
     def __init__(self):
         self.reset()
 
     def reset(self) -> None:
-        self.n, self.prev_t, self.prev_q, self.prev_v = 0, 0.0, np.zeros(6), np.zeros(6)
+        self.n, self.prev_t, self.prev_q, self.prev_v, self.prev_dt = 0, 0.0, np.zeros(6), np.zeros(6), 0.0
 
     def push(self, t: float, q_rad) -> None:
         q = np.degrees(np.asarray(q_rad, float))
@@ -67,11 +70,11 @@ class AccelGuard:
             dt = t - self.prev_t
             v = (q - self.prev_q) / dt
             if self.n >= 2:
-                a = np.abs(v - self.prev_v) / dt
+                a = np.abs(v - self.prev_v) / ((dt + self.prev_dt) / 2)
                 leg = int(np.argmax(a))
                 if not within(float(a[leg])):
                     raise RuntimeError(f"the commanded crank accelerates {a[leg]:,.0f} deg/s² (leg {leg}, t = {t:.4f} s) > "
                                        f"{A_LIM:,.0f} deg/s² ({A_LIM_NOTE}): stopped (X68)")
-            self.prev_v = v
+            self.prev_v, self.prev_dt = v, dt
         self.n += 1
         self.prev_t, self.prev_q = t, q

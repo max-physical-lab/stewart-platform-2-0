@@ -25,7 +25,7 @@ def test_a_stretched_script_is_the_same_path_in_more_time():
     k = scriptgen.stretched(s, 2.5)
     assert k.duration == pytest.approx(20) and np.allclose(k.trajectory(5.0), s.trajectory(2.0))
     assert scriptgen.stretched(s, 1.0) is s
-    lin = scriptgen.crank_peak(scriptgen.chirp([0, 0, 1, 0, 0, 0], 1, 1, 4, ramp=1), np.zeros(6), 200, lambda p: np.radians(p[2]) * np.ones(6))
+    lin = scriptgen.crank_motion(scriptgen.chirp([0, 0, 1, 0, 0, 0], 1, 1, 4, ramp=1), np.zeros(6), 200, lambda p: np.radians(p[2]) * np.ones(6))[0]
     assert 0 < lin < 2 * np.pi * 1 * 1.05  # a 1 Hz, 1° sine: at most 2π deg/s
 
 
@@ -48,16 +48,23 @@ def test_the_speed_rule_slows_a_fast_script_to_its_cap():
     assert scriptgen.speed(fast, HOME, 200, 1e9)["cap"] < 1e9  # never above the host's ceiling
 
 
-def test_a_script_is_slowed_to_the_crank_acceleration_cap_at_the_tick():
-    """11-30: Excite ×0.25, 1.5 s, certified by speed alone, commanded 5,840 deg/s² and the runtime guard stopped the host (X68). The
-    k a start uses holds the cap where the guard measures it: the commanded cranks at the host's rate, from rest and back to it."""
-    from host import accel_bound
+def test_a_script_is_slowed_to_the_crank_acceleration_cap_and_the_guard_passes_it_at_the_tick():
+    """11-30 (X77): a script is certified at the acceleration cap too, on its continuous peak (scriptgen.FINE), so the runtime guard
+    (AccelGuard, at the host's ticks, from rest and back to it) passes the slowed script whatever the ticks' phase."""
+    from host import accel_check, accel_bound
     from host.dynamics import Dynamics
     from host.rate import RATE
     from host.realtwin import rig_of
 
-    exc = realscripts.build("excite", realscripts.params("excite", {"scale": 0.25, "secs": 1.5, "taper": 0.5}))
-    got = scriptgen.speed(exc, HOME, RATE, None)
-    _, acc = scriptgen.crank_motion(scriptgen.stretched(exc, got["k"]), HOME, RATE, Dynamics(rig_of()).crank_q)
-    assert accel_bound.within(acc), (acc, got)
-    assert got["accel"] > accel_bound.A_LIM and got["k"] > 1  # this one needed slowing (the case that stopped the host)
+    fast = realscripts.build("wave", realscripts.params("wave", {"amp": [0, 0, 15, 8, 0, 0], "hz": 4, "secs": 3, "mix": 1, "ramp": 1}))
+    got = scriptgen.speed(fast, HOME, RATE, None)
+    assert got["accel"] > accel_bound.A_LIM and got["k"] == pytest.approx(np.sqrt(got["accel"] / accel_bound.A_LIM))  # acceleration binds
+    slow, crank_q = scriptgen.stretched(fast, got["k"]), Dynamics(rig_of()).crank_q
+    for phase in (0.0, 0.37, 0.81):  # where the ticks fall on the script's clock
+        g, t = accel_check.AccelGuard(), 0.0
+        for _ in range(3):  # at rest at home before
+            g.push(t, crank_q(np.asarray(HOME, float)))
+            t += 1 / RATE
+        for i in range(int(slow.duration * RATE) + 2):
+            g.push(t, crank_q(HOME + slow.trajectory(min((i + phase) / RATE, slow.duration))))
+            t += 1 / RATE
