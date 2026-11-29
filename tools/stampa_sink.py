@@ -31,7 +31,7 @@ def contact_rows(m, d, pa: str, pb: str):
         g1, g2 = m.geom(d.contact[c].geom1).name, m.geom(d.contact[c].geom2).name
         if {g1.rsplit(".", 1)[0], g2.rsplit(".", 1)[0]} == {pa, pb} and g1 in names and g2 in names:
             k = d.contact[c].efc_address
-            out.append((float(d.efc_force[k]), 1.0 / float(d.efc_diagApprox[k])))
+            out.append((float(d.efc_force[k]), float("nan")))  # m_eff: efc_diagApprox is not exposed by this mujoco build
     return out
 
 
