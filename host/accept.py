@@ -1,9 +1,10 @@
 """The motion acceptance (16 §2 M7, C2): the 26 motions of the motion-control contract, run through host.client on any hub (sim, emu,
 real). Per motion: the max crank error (encoders q against the commanded crank qTarget, deg), the response delay (from the move's command to
 the first frame whose crank moved 0.5 deg from where it stood), and the peak crank speed (|qd|, deg/s). Each motion is compared with the
-legsd baseline pinned in accept_motions.json (felix ~/tmp/sp2/runs: max error and median delay of the run files).
+legsd baseline pinned in accept_motions.json (felix ~/tmp/sp2/runs, tools/accept_pin.py): max error, and the delay recomputed with this
+definition from the same run files (legsd's own per-tick delay is kept beside it, not gated on).
 
-The motions live in accept_motions.json, written from `motions()` (`python -m host.accept --write-motions`); a test keeps them equal.
+The sequence is the 14 legsd arrive poses, pinned in accept_motions.json; `python -m host.accept --write-motions` rebuilds the motions from it.
 Poses are [x, y, z (mm), roll, pitch, yaw (deg)] from pose 0 (the host's convention: balance/kin.py pose_rotation, R = Rz·Ry·Rx).
 
 Until M2 (a list of poses in one move) a sequence runs as successive moves, each waited for. Until M3 (`vmax`) a motion's speed in deg/s
@@ -21,56 +22,31 @@ import numpy as np
 
 DATA = Path(__file__).with_name("accept_motions.json")
 HOME = [0.0] * 6
-FRAME = "pose 0 (the host's home): [x, y, z mm; roll, pitch, yaw deg]; a roundtrip is waypoints [target, home]"
 SPEEDS = (60, 250)  # deg/s, the crank's peak ceiling each motion is run at (M3's vmax)
 ROUNDTRIP = (  # the 85%-of-reach edge targets from home: 12 poses, each out and back
     ("x+62", [62, 0, 0, 0, 0, 0]), ("x-62", [-62, 0, 0, 0, 0, 0]), ("y+68", [0, 68, 0, 0, 0, 0]), ("y-54", [0, -54, 0, 0, 0, 0]),
     ("z+120", [0, 0, 120, 0, 0, 0]), ("z-19", [0, 0, -19, 0, 0, 0]), ("roll+33", [0, 0, 0, 33, 0, 0]), ("roll-33", [0, 0, 0, -33, 0, 0]),
     ("pitch+38", [0, 0, 0, 0, 38, 0]), ("pitch-38", [0, 0, 0, 0, -38, 0]), ("yaw+57", [0, 0, 0, 0, 0, 57]), ("yaw-57", [0, 0, 0, 0, 0, -57]),
 )
-TILTS = ((20.0, 0.0), (-20.0, 0.0), (0.0, 20.0), (0.0, -20.0))  # (roll, pitch) deg: the four 20° tilts of the sequence
-NORMAL_MM = 15.0  # each tilt is also pushed this far along the plate normal
 DELAY_DEG = 0.5  # the crank has moved this far from where it stood when the delay ends
 MOVE_TIMEOUT = 60.0  # s a move may take to finish (the longest roundtrip at 60 deg/s is ~3 s)
 
 
-def normal(roll: float, pitch: float) -> np.ndarray:
-    """The plate normal after a tilt (yaw 0): R·e_z of R = Rz(0)·Ry(pitch)·Rx(roll) (balance/kin.py pose_rotation)."""
-    r, p = math.radians(roll), math.radians(pitch)
-    return np.array([math.sin(p) * math.cos(r), -math.sin(r), math.cos(p) * math.cos(r)])
-
-
-def sequence() -> list[list[float]]:
-    """The 14 waypoints of the tilt+normal sequence: home, then per tilt [the tilt, the tilt + 15 mm along its normal, the tilt], then home."""
-    pts = [list(HOME)]
-    for roll, pitch in TILTS:
-        tilt = [0.0, 0.0, 0.0, roll, pitch, 0.0]
-        along = (normal(roll, pitch) * NORMAL_MM).tolist()
-        pts += [tilt, [*along, roll, pitch, 0.0], tilt]
-    pts.append(list(HOME))
-    return [[round(v, 6) for v in p] for p in pts]
-
-
-def motions() -> list[dict]:
-    """The 26 motions: 12 roundtrips × 2 speeds, the sequence × 2 speeds. `waypoints`: the poses in order (a roundtrip is target, home)."""
+def motions(seq_poses, baseline: dict) -> list[dict]:
+    """The 26 motions: 12 roundtrips × 2 speeds, and the pinned sequence (the 14 legsd poses) × 2 speeds. `waypoints`: the poses in order
+    (a roundtrip is target, home). Each motion carries its kind's baseline: the legsd runs it is compared with."""
     out = [{"id": f"rt-{name}-{v}", "kind": "roundtrip", "vmax": v, "waypoints": [t, list(HOME)]}
            for name, t in ROUNDTRIP for v in SPEEDS]
-    out += [{"id": f"seq14-{v}", "kind": "sequence", "vmax": v, "waypoints": sequence()} for v in SPEEDS]
-    for m in out:  # self-describing: each motion carries its baseline (the legsd run it is compared with)
-        m["baseline"] = BASELINE[m["kind"]]
+    out += [{"id": f"seq14-{v}", "kind": "sequence", "vmax": v, "waypoints": [list(p) for p in seq_poses]} for v in SPEEDS]
+    for m in out:  # the numbers the motion is compared with (the provenance and notes stay at the file's top level)
+        m["baseline"] = {k: v for k, v in baseline[m["kind"]].items() if k not in ("provenance", "note")}
     return out
 
 
-BASELINE = {  # felix ~/tmp/sp2/runs: the legsd run files (crank level, the same error and delay definitions as below)
-    "roundtrip": {"max_err_deg": 2.707, "delay_ms": 13.57, "n_runs": 52, "worst_run": "run-20261129-112717",
-                  "note": "worst max error of 52 roundtrip runs; median delay of the 52"},
-    "sequence": {"max_err_deg": 1.637, "delay_ms": 13.41, "n_runs": 14, "worst_run": "run-20261129-120000",
-                 "note": "worst max error of the 14 arrive runs (the 14 waypoints); median delay of the 14"},
-}
-
-
 def write_data(path: Path = DATA) -> None:
-    doc = {"frame": FRAME, "units": {"waypoints": "[x, y, z mm; roll, pitch, yaw deg] from pose 0", "vmax": "deg/s, crank peak", "max_err_deg": "deg", "delay_ms": "ms"}, "baseline": BASELINE, "speeds_deg_s": list(SPEEDS), "motions": motions()}
+    """Rebuild the motions from the pinned sequence and baseline in the file (the pin itself is tools/accept_pin.py's)."""
+    doc = load(path)
+    doc["motions"] = motions(doc["sequence"]["poses"], doc["baseline"])
     path.write_text(json.dumps(doc, indent=1) + "\n")
 
 

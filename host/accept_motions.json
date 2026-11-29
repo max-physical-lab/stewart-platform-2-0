@@ -9,17 +9,91 @@
  "baseline": {
   "roundtrip": {
    "max_err_deg": 2.707,
-   "delay_ms": 13.57,
-   "n_runs": 52,
    "worst_run": "run-20261129-112717",
-   "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+   "delay_ms": 193.09,
+   "legsd_delay_ms": 13.57,
+   "delay_runs": 52,
+   "n_runs": 52,
+   "provenance": [
+    "run-20261129-110832",
+    "run-20261129-110839",
+    "run-20261129-110844",
+    "run-20261129-112711",
+    "run-20261129-112712",
+    "run-20261129-112714",
+    "run-20261129-112717",
+    "run-20261129-112718",
+    "run-20261129-112721",
+    "run-20261129-112722",
+    "run-20261129-112726",
+    "run-20261129-112727",
+    "run-20261129-112731",
+    "run-20261129-112733",
+    "run-20261129-112800",
+    "run-20261129-112804",
+    "run-20261129-112806",
+    "run-20261129-112809",
+    "run-20261129-112811",
+    "run-20261129-112814",
+    "run-20261129-112821",
+    "run-20261129-112824",
+    "run-20261129-112826",
+    "run-20261129-112830",
+    "run-20261129-112832",
+    "run-20261129-112837",
+    "run-20261129-112839",
+    "run-20261129-112844",
+    "run-20261129-113442",
+    "run-20261129-113444",
+    "run-20261129-113445",
+    "run-20261129-113449",
+    "run-20261129-113451",
+    "run-20261129-113454",
+    "run-20261129-113455",
+    "run-20261129-113459",
+    "run-20261129-113501",
+    "run-20261129-113504",
+    "run-20261129-113506",
+    "run-20261129-113510",
+    "run-20261129-113512",
+    "run-20261129-113515",
+    "run-20261129-113517",
+    "run-20261129-113520",
+    "run-20261129-113522",
+    "run-20261129-113525",
+    "run-20261129-113527",
+    "run-20261129-113531",
+    "run-20261129-113533",
+    "run-20261129-113538",
+    "run-20261129-113541",
+    "run-20261129-113546"
+   ],
+   "note": "max error: the legsd per-tick max of the worst run; delay_ms: median like-for-like (first command to first 0.5 deg step, from the per-tick command and readback); legsd_delay_ms: median of legsd's own per-tick delay"
   },
   "sequence": {
    "max_err_deg": 1.637,
-   "delay_ms": 13.41,
-   "n_runs": 14,
    "worst_run": "run-20261129-120000",
-   "note": "worst max error of the 14 arrive runs (the 14 waypoints); median delay of the 14"
+   "delay_ms": 131.19,
+   "legsd_delay_ms": 13.42,
+   "delay_runs": 14,
+   "n_runs": 14,
+   "provenance": [
+    "run-20261129-115949",
+    "run-20261129-115950",
+    "run-20261129-115951",
+    "run-20261129-115953",
+    "run-20261129-115954",
+    "run-20261129-115955",
+    "run-20261129-115957",
+    "run-20261129-115958",
+    "run-20261129-115959",
+    "run-20261129-120000",
+    "run-20261129-120002",
+    "run-20261129-120003",
+    "run-20261129-120004",
+    "run-20261129-120006"
+   ],
+   "note": "max error: the legsd per-tick max of the worst run; delay_ms: median like-for-like (first command to first 0.5 deg step, from the per-tick command and readback); legsd_delay_ms: median of legsd's own per-tick delay"
   }
  },
  "speeds_deg_s": [
@@ -51,10 +125,11 @@
    ],
    "baseline": {
     "max_err_deg": 2.707,
-    "delay_ms": 13.57,
-    "n_runs": 52,
     "worst_run": "run-20261129-112717",
-    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+    "delay_ms": 193.09,
+    "legsd_delay_ms": 13.57,
+    "delay_runs": 52,
+    "n_runs": 52
    }
   },
   {
@@ -81,10 +156,11 @@
    ],
    "baseline": {
     "max_err_deg": 2.707,
-    "delay_ms": 13.57,
-    "n_runs": 52,
     "worst_run": "run-20261129-112717",
-    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+    "delay_ms": 193.09,
+    "legsd_delay_ms": 13.57,
+    "delay_runs": 52,
+    "n_runs": 52
    }
   },
   {
@@ -111,10 +187,11 @@
    ],
    "baseline": {
     "max_err_deg": 2.707,
-    "delay_ms": 13.57,
-    "n_runs": 52,
     "worst_run": "run-20261129-112717",
-    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+    "delay_ms": 193.09,
+    "legsd_delay_ms": 13.57,
+    "delay_runs": 52,
+    "n_runs": 52
    }
   },
   {
@@ -141,10 +218,11 @@
    ],
    "baseline": {
     "max_err_deg": 2.707,
-    "delay_ms": 13.57,
-    "n_runs": 52,
     "worst_run": "run-20261129-112717",
-    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+    "delay_ms": 193.09,
+    "legsd_delay_ms": 13.57,
+    "delay_runs": 52,
+    "n_runs": 52
    }
   },
   {
@@ -171,10 +249,11 @@
    ],
    "baseline": {
     "max_err_deg": 2.707,
-    "delay_ms": 13.57,
-    "n_runs": 52,
     "worst_run": "run-20261129-112717",
-    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+    "delay_ms": 193.09,
+    "legsd_delay_ms": 13.57,
+    "delay_runs": 52,
+    "n_runs": 52
    }
   },
   {
@@ -201,10 +280,11 @@
    ],
    "baseline": {
     "max_err_deg": 2.707,
-    "delay_ms": 13.57,
-    "n_runs": 52,
     "worst_run": "run-20261129-112717",
-    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+    "delay_ms": 193.09,
+    "legsd_delay_ms": 13.57,
+    "delay_runs": 52,
+    "n_runs": 52
    }
   },
   {
@@ -231,10 +311,11 @@
    ],
    "baseline": {
     "max_err_deg": 2.707,
-    "delay_ms": 13.57,
-    "n_runs": 52,
     "worst_run": "run-20261129-112717",
-    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+    "delay_ms": 193.09,
+    "legsd_delay_ms": 13.57,
+    "delay_runs": 52,
+    "n_runs": 52
    }
   },
   {
@@ -261,10 +342,11 @@
    ],
    "baseline": {
     "max_err_deg": 2.707,
-    "delay_ms": 13.57,
-    "n_runs": 52,
     "worst_run": "run-20261129-112717",
-    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+    "delay_ms": 193.09,
+    "legsd_delay_ms": 13.57,
+    "delay_runs": 52,
+    "n_runs": 52
    }
   },
   {
@@ -291,10 +373,11 @@
    ],
    "baseline": {
     "max_err_deg": 2.707,
-    "delay_ms": 13.57,
-    "n_runs": 52,
     "worst_run": "run-20261129-112717",
-    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+    "delay_ms": 193.09,
+    "legsd_delay_ms": 13.57,
+    "delay_runs": 52,
+    "n_runs": 52
    }
   },
   {
@@ -321,10 +404,11 @@
    ],
    "baseline": {
     "max_err_deg": 2.707,
-    "delay_ms": 13.57,
-    "n_runs": 52,
     "worst_run": "run-20261129-112717",
-    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+    "delay_ms": 193.09,
+    "legsd_delay_ms": 13.57,
+    "delay_runs": 52,
+    "n_runs": 52
    }
   },
   {
@@ -351,10 +435,11 @@
    ],
    "baseline": {
     "max_err_deg": 2.707,
-    "delay_ms": 13.57,
-    "n_runs": 52,
     "worst_run": "run-20261129-112717",
-    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+    "delay_ms": 193.09,
+    "legsd_delay_ms": 13.57,
+    "delay_runs": 52,
+    "n_runs": 52
    }
   },
   {
@@ -381,10 +466,11 @@
    ],
    "baseline": {
     "max_err_deg": 2.707,
-    "delay_ms": 13.57,
-    "n_runs": 52,
     "worst_run": "run-20261129-112717",
-    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+    "delay_ms": 193.09,
+    "legsd_delay_ms": 13.57,
+    "delay_runs": 52,
+    "n_runs": 52
    }
   },
   {
@@ -411,10 +497,11 @@
    ],
    "baseline": {
     "max_err_deg": 2.707,
-    "delay_ms": 13.57,
-    "n_runs": 52,
     "worst_run": "run-20261129-112717",
-    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+    "delay_ms": 193.09,
+    "legsd_delay_ms": 13.57,
+    "delay_runs": 52,
+    "n_runs": 52
    }
   },
   {
@@ -441,10 +528,11 @@
    ],
    "baseline": {
     "max_err_deg": 2.707,
-    "delay_ms": 13.57,
-    "n_runs": 52,
     "worst_run": "run-20261129-112717",
-    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+    "delay_ms": 193.09,
+    "legsd_delay_ms": 13.57,
+    "delay_runs": 52,
+    "n_runs": 52
    }
   },
   {
@@ -471,10 +559,11 @@
    ],
    "baseline": {
     "max_err_deg": 2.707,
-    "delay_ms": 13.57,
-    "n_runs": 52,
     "worst_run": "run-20261129-112717",
-    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+    "delay_ms": 193.09,
+    "legsd_delay_ms": 13.57,
+    "delay_runs": 52,
+    "n_runs": 52
    }
   },
   {
@@ -501,10 +590,11 @@
    ],
    "baseline": {
     "max_err_deg": 2.707,
-    "delay_ms": 13.57,
-    "n_runs": 52,
     "worst_run": "run-20261129-112717",
-    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+    "delay_ms": 193.09,
+    "legsd_delay_ms": 13.57,
+    "delay_runs": 52,
+    "n_runs": 52
    }
   },
   {
@@ -531,10 +621,11 @@
    ],
    "baseline": {
     "max_err_deg": 2.707,
-    "delay_ms": 13.57,
-    "n_runs": 52,
     "worst_run": "run-20261129-112717",
-    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+    "delay_ms": 193.09,
+    "legsd_delay_ms": 13.57,
+    "delay_runs": 52,
+    "n_runs": 52
    }
   },
   {
@@ -561,10 +652,11 @@
    ],
    "baseline": {
     "max_err_deg": 2.707,
-    "delay_ms": 13.57,
-    "n_runs": 52,
     "worst_run": "run-20261129-112717",
-    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+    "delay_ms": 193.09,
+    "legsd_delay_ms": 13.57,
+    "delay_runs": 52,
+    "n_runs": 52
    }
   },
   {
@@ -591,10 +683,11 @@
    ],
    "baseline": {
     "max_err_deg": 2.707,
-    "delay_ms": 13.57,
-    "n_runs": 52,
     "worst_run": "run-20261129-112717",
-    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+    "delay_ms": 193.09,
+    "legsd_delay_ms": 13.57,
+    "delay_runs": 52,
+    "n_runs": 52
    }
   },
   {
@@ -621,10 +714,11 @@
    ],
    "baseline": {
     "max_err_deg": 2.707,
-    "delay_ms": 13.57,
-    "n_runs": 52,
     "worst_run": "run-20261129-112717",
-    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+    "delay_ms": 193.09,
+    "legsd_delay_ms": 13.57,
+    "delay_runs": 52,
+    "n_runs": 52
    }
   },
   {
@@ -651,10 +745,11 @@
    ],
    "baseline": {
     "max_err_deg": 2.707,
-    "delay_ms": 13.57,
-    "n_runs": 52,
     "worst_run": "run-20261129-112717",
-    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+    "delay_ms": 193.09,
+    "legsd_delay_ms": 13.57,
+    "delay_runs": 52,
+    "n_runs": 52
    }
   },
   {
@@ -681,10 +776,11 @@
    ],
    "baseline": {
     "max_err_deg": 2.707,
-    "delay_ms": 13.57,
-    "n_runs": 52,
     "worst_run": "run-20261129-112717",
-    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+    "delay_ms": 193.09,
+    "legsd_delay_ms": 13.57,
+    "delay_runs": 52,
+    "n_runs": 52
    }
   },
   {
@@ -711,10 +807,11 @@
    ],
    "baseline": {
     "max_err_deg": 2.707,
-    "delay_ms": 13.57,
-    "n_runs": 52,
     "worst_run": "run-20261129-112717",
-    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+    "delay_ms": 193.09,
+    "legsd_delay_ms": 13.57,
+    "delay_runs": 52,
+    "n_runs": 52
    }
   },
   {
@@ -741,10 +838,11 @@
    ],
    "baseline": {
     "max_err_deg": 2.707,
-    "delay_ms": 13.57,
-    "n_runs": 52,
     "worst_run": "run-20261129-112717",
-    "note": "worst max error of 52 roundtrip runs; median delay of the 52"
+    "delay_ms": 193.09,
+    "legsd_delay_ms": 13.57,
+    "delay_runs": 52,
+    "n_runs": 52
    }
   },
   {
@@ -753,108 +851,108 @@
    "vmax": 60,
    "waypoints": [
     [
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    [
-     0.0,
-     0.0,
-     0.0,
-     20.0,
-     0.0,
-     0.0
-    ],
-    [
-     0.0,
-     -5.130302,
-     14.095389,
-     20.0,
-     0.0,
-     0.0
-    ],
-    [
-     0.0,
-     0.0,
-     0.0,
-     20.0,
-     0.0,
-     0.0
-    ],
-    [
-     0.0,
-     0.0,
-     0.0,
-     -20.0,
-     0.0,
-     0.0
-    ],
-    [
-     0.0,
-     5.130302,
-     14.095389,
-     -20.0,
-     0.0,
-     0.0
-    ],
-    [
-     0.0,
-     0.0,
-     0.0,
-     -20.0,
-     0.0,
-     0.0
-    ],
-    [
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     20.0,
-     0.0
-    ],
-    [
-     5.130302,
      -0.0,
-     14.095389,
-     0.0,
-     20.0,
-     0.0
-    ],
-    [
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     20.0,
-     0.0
-    ],
-    [
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     -20.0,
-     0.0
-    ],
-    [
-     -5.130302,
      -0.0,
-     14.095389,
+     15.929083,
+     -0.0,
      0.0,
-     -20.0,
-     0.0
+     -0.0
+    ],
+    [
+     -0.055663,
+     -2.242034,
+     16.668144,
+     -0.332712,
+     10.108581,
+     -0.053418
+    ],
+    [
+     3.967475,
+     -2.135465,
+     24.102926,
+     -0.434393,
+     10.357415,
+     -0.017435
+    ],
+    [
+     -0.0,
+     -0.0,
+     15.929083,
+     -0.0,
+     0.0,
+     -0.0
+    ],
+    [
+     0.055663,
+     -2.242034,
+     16.668144,
+     -0.332712,
+     -10.108581,
+     0.053418
+    ],
+    [
+     -3.967475,
+     -2.135465,
+     24.102926,
+     -0.434393,
+     -10.357415,
+     0.017435
+    ],
+    [
+     -0.0,
+     -0.0,
+     15.929083,
+     -0.0,
+     0.0,
+     -0.0
     ],
     [
      0.0,
+     2.218162,
+     16.766694,
+     10.45318,
+     -0.0,
+     -0.0
+    ],
+    [
      0.0,
+     -1.920033,
+     24.278897,
+     10.801771,
+     -0.0,
+     -0.0
+    ],
+    [
+     -0.0,
+     -0.0,
+     15.929083,
+     -0.0,
      0.0,
+     -0.0
+    ],
+    [
+     -0.0,
+     2.106901,
+     16.569275,
+     -9.770682,
      0.0,
-     -20.0,
-     0.0
+     -0.0
+    ],
+    [
+     -0.0,
+     6.00519,
+     23.938342,
+     -9.914124,
+     0.0,
+     -0.0
+    ],
+    [
+     -0.0,
+     -0.0,
+     15.929083,
+     -0.0,
+     0.0,
+     -0.0
     ],
     [
      0.0,
@@ -867,10 +965,11 @@
    ],
    "baseline": {
     "max_err_deg": 1.637,
-    "delay_ms": 13.41,
-    "n_runs": 14,
     "worst_run": "run-20261129-120000",
-    "note": "worst max error of the 14 arrive runs (the 14 waypoints); median delay of the 14"
+    "delay_ms": 131.19,
+    "legsd_delay_ms": 13.42,
+    "delay_runs": 14,
+    "n_runs": 14
    }
   },
   {
@@ -879,108 +978,108 @@
    "vmax": 250,
    "waypoints": [
     [
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     0.0
-    ],
-    [
-     0.0,
-     0.0,
-     0.0,
-     20.0,
-     0.0,
-     0.0
-    ],
-    [
-     0.0,
-     -5.130302,
-     14.095389,
-     20.0,
-     0.0,
-     0.0
-    ],
-    [
-     0.0,
-     0.0,
-     0.0,
-     20.0,
-     0.0,
-     0.0
-    ],
-    [
-     0.0,
-     0.0,
-     0.0,
-     -20.0,
-     0.0,
-     0.0
-    ],
-    [
-     0.0,
-     5.130302,
-     14.095389,
-     -20.0,
-     0.0,
-     0.0
-    ],
-    [
-     0.0,
-     0.0,
-     0.0,
-     -20.0,
-     0.0,
-     0.0
-    ],
-    [
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     20.0,
-     0.0
-    ],
-    [
-     5.130302,
      -0.0,
-     14.095389,
-     0.0,
-     20.0,
-     0.0
-    ],
-    [
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     20.0,
-     0.0
-    ],
-    [
-     0.0,
-     0.0,
-     0.0,
-     0.0,
-     -20.0,
-     0.0
-    ],
-    [
-     -5.130302,
      -0.0,
-     14.095389,
+     15.929083,
+     -0.0,
      0.0,
-     -20.0,
-     0.0
+     -0.0
+    ],
+    [
+     -0.055663,
+     -2.242034,
+     16.668144,
+     -0.332712,
+     10.108581,
+     -0.053418
+    ],
+    [
+     3.967475,
+     -2.135465,
+     24.102926,
+     -0.434393,
+     10.357415,
+     -0.017435
+    ],
+    [
+     -0.0,
+     -0.0,
+     15.929083,
+     -0.0,
+     0.0,
+     -0.0
+    ],
+    [
+     0.055663,
+     -2.242034,
+     16.668144,
+     -0.332712,
+     -10.108581,
+     0.053418
+    ],
+    [
+     -3.967475,
+     -2.135465,
+     24.102926,
+     -0.434393,
+     -10.357415,
+     0.017435
+    ],
+    [
+     -0.0,
+     -0.0,
+     15.929083,
+     -0.0,
+     0.0,
+     -0.0
     ],
     [
      0.0,
+     2.218162,
+     16.766694,
+     10.45318,
+     -0.0,
+     -0.0
+    ],
+    [
      0.0,
+     -1.920033,
+     24.278897,
+     10.801771,
+     -0.0,
+     -0.0
+    ],
+    [
+     -0.0,
+     -0.0,
+     15.929083,
+     -0.0,
      0.0,
+     -0.0
+    ],
+    [
+     -0.0,
+     2.106901,
+     16.569275,
+     -9.770682,
      0.0,
-     -20.0,
-     0.0
+     -0.0
+    ],
+    [
+     -0.0,
+     6.00519,
+     23.938342,
+     -9.914124,
+     0.0,
+     -0.0
+    ],
+    [
+     -0.0,
+     -0.0,
+     15.929083,
+     -0.0,
+     0.0,
+     -0.0
     ],
     [
      0.0,
@@ -993,11 +1092,259 @@
    ],
    "baseline": {
     "max_err_deg": 1.637,
-    "delay_ms": 13.41,
-    "n_runs": 14,
     "worst_run": "run-20261129-120000",
-    "note": "worst max error of the 14 arrive runs (the 14 waypoints); median delay of the 14"
+    "delay_ms": 131.19,
+    "legsd_delay_ms": 13.42,
+    "delay_runs": 14,
+    "n_runs": 14
    }
   }
- ]
+ ],
+ "sequence": {
+  "poses": [
+   [
+    -0.0,
+    -0.0,
+    15.929083,
+    -0.0,
+    0.0,
+    -0.0
+   ],
+   [
+    -0.055663,
+    -2.242034,
+    16.668144,
+    -0.332712,
+    10.108581,
+    -0.053418
+   ],
+   [
+    3.967475,
+    -2.135465,
+    24.102926,
+    -0.434393,
+    10.357415,
+    -0.017435
+   ],
+   [
+    -0.0,
+    -0.0,
+    15.929083,
+    -0.0,
+    0.0,
+    -0.0
+   ],
+   [
+    0.055663,
+    -2.242034,
+    16.668144,
+    -0.332712,
+    -10.108581,
+    0.053418
+   ],
+   [
+    -3.967475,
+    -2.135465,
+    24.102926,
+    -0.434393,
+    -10.357415,
+    0.017435
+   ],
+   [
+    -0.0,
+    -0.0,
+    15.929083,
+    -0.0,
+    0.0,
+    -0.0
+   ],
+   [
+    0.0,
+    2.218162,
+    16.766694,
+    10.45318,
+    -0.0,
+    -0.0
+   ],
+   [
+    0.0,
+    -1.920033,
+    24.278897,
+    10.801771,
+    -0.0,
+    -0.0
+   ],
+   [
+    -0.0,
+    -0.0,
+    15.929083,
+    -0.0,
+    0.0,
+    -0.0
+   ],
+   [
+    -0.0,
+    2.106901,
+    16.569275,
+    -9.770682,
+    0.0,
+    -0.0
+   ],
+   [
+    -0.0,
+    6.00519,
+    23.938342,
+    -9.914124,
+    0.0,
+    -0.0
+   ],
+   [
+    -0.0,
+    -0.0,
+    15.929083,
+    -0.0,
+    0.0,
+    -0.0
+   ],
+   [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  ],
+  "theta_deg": [
+   [
+    28.41,
+    28.41,
+    28.41,
+    28.41,
+    28.41,
+    28.41
+   ],
+   [
+    26.58,
+    31.2,
+    44.27,
+    39.49,
+    15.11,
+    16.06
+   ],
+   [
+    29.7,
+    38.54,
+    51.37,
+    44.67,
+    21.85,
+    19.96
+   ],
+   [
+    28.41,
+    28.41,
+    28.41,
+    28.41,
+    28.41,
+    28.41
+   ],
+   [
+    31.2,
+    26.58,
+    16.06,
+    15.11,
+    39.49,
+    44.27
+   ],
+   [
+    38.54,
+    29.7,
+    19.96,
+    21.85,
+    44.67,
+    51.37
+   ],
+   [
+    28.41,
+    28.41,
+    28.41,
+    28.41,
+    28.41,
+    28.41
+   ],
+   [
+    44.03,
+    44.03,
+    21.94,
+    20.91,
+    20.91,
+    21.94
+   ],
+   [
+    50.43,
+    50.43,
+    29.23,
+    23.95,
+    23.95,
+    29.23
+   ],
+   [
+    28.41,
+    28.41,
+    28.41,
+    28.41,
+    28.41,
+    28.41
+   ],
+   [
+    13.29,
+    13.29,
+    33.0,
+    39.53,
+    39.53,
+    33.0
+   ],
+   [
+    18.74,
+    18.74,
+    36.94,
+    46.82,
+    46.82,
+    36.94
+   ],
+   [
+    28.41,
+    28.41,
+    28.41,
+    28.41,
+    28.41,
+    28.41
+   ],
+   [
+    16.0,
+    16.0,
+    16.0,
+    16.0,
+    16.0,
+    16.0
+   ]
+  ],
+  "provenance": [
+   "run-20261129-115949",
+   "run-20261129-115950",
+   "run-20261129-115951",
+   "run-20261129-115953",
+   "run-20261129-115954",
+   "run-20261129-115955",
+   "run-20261129-115957",
+   "run-20261129-115958",
+   "run-20261129-115959",
+   "run-20261129-120000",
+   "run-20261129-120002",
+   "run-20261129-120003",
+   "run-20261129-120004",
+   "run-20261129-120006"
+  ],
+  "note": "the 14 legsd arrive runs in time order: pose = CrankIK.forward(th_q(i, \u03b8_i)) from pose 0"
+ }
 }

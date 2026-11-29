@@ -1,17 +1,30 @@
-"""The motion acceptance (host/accept.py, 16 M7): the 26 motions as data, the sequence's geometry, the legsd baseline pins, the metrics on
-frames, and the run loop against a fake hub (no server: stamp-free)."""
+"""The motion acceptance (host/accept.py, 16 M7): the 26 motions as data, the pinned sequence and its provenance, the legsd baseline pins
+(both delay columns), the pin's like-for-like delay on ticks, the metrics on frames, and the run loop against a fake hub (stamp-free)."""
 
+import importlib.util
 import json
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
 
 from host import accept
 
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _pin():
+    spec = importlib.util.spec_from_file_location("accept_pin", ROOT / "tools" / "accept_pin.py")
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
 
 def test_there_are_26_motions_24_roundtrips_and_the_sequence_at_two_speeds():
-    ms = accept.motions()
+    doc = accept.load()
+    ms = doc["motions"]
     assert len(ms) == 26 and len({m["id"] for m in ms}) == 26
     assert sum(m["kind"] == "roundtrip" for m in ms) == 24 and sum(m["kind"] == "sequence" for m in ms) == 2
     assert {m["vmax"] for m in ms} == {60, 250}
@@ -22,40 +35,59 @@ def test_there_are_26_motions_24_roundtrips_and_the_sequence_at_two_speeds():
 
 
 def test_the_roundtrip_targets_are_the_85_percent_edges():
-    got = {m["id"] for m in accept.motions() if m["kind"] == "roundtrip" and m["vmax"] == 60}
+    got = {m["id"] for m in accept.load()["motions"] if m["kind"] == "roundtrip" and m["vmax"] == 60}
     assert got == {f"rt-{n}-60" for n in ("x+62", "x-62", "y+68", "y-54", "z+120", "z-19", "roll+33", "roll-33", "pitch+38", "pitch-38",
                                            "yaw+57", "yaw-57")}
 
 
-def test_the_sequence_is_14_waypoints_four_tilts_each_with_15_mm_along_the_normal():
-    pts = accept.sequence()
-    assert len(pts) == 14 and pts[0] == [0.0] * 6 and pts[-1] == [0.0] * 6
-    for k, (roll, pitch) in enumerate(accept.TILTS):
-        tilt, along, back = pts[1 + 3 * k: 4 + 3 * k]
-        assert tilt == [0.0, 0.0, 0.0, roll, pitch, 0.0] and back == tilt
-        assert along[3:] == [roll, pitch, 0.0]
-        assert math.isclose(float(np.linalg.norm(along[:3])), accept.NORMAL_MM, rel_tol=1e-6)
-        assert np.allclose(along[:3], accept.normal(roll, pitch) * accept.NORMAL_MM, atol=1e-5)
+def test_the_sequence_is_the_14_pinned_legsd_poses_in_time_order():
+    seq = accept.load()["sequence"]
+    assert len(seq["poses"]) == 14 and len(seq["theta_deg"]) == 14 and len(seq["provenance"]) == 14
+    assert seq["provenance"] == sorted(seq["provenance"])
+    assert seq["provenance"][0] == "run-20261129-115949" and seq["provenance"][-1] == "run-20261129-120006"
+    assert all(len(p) == 6 and all(math.isfinite(v) for v in p) for p in seq["poses"])
+    assert seq["poses"][-1] == [0.0] * 6  # the last arrive is the bench's home (θ 16 on every leg: pose 0)
 
 
-def test_the_normal_is_the_third_column_of_pose_rotation():
-    from balance.kin import pose_rotation  # the host's own convention (R = Rz·Ry·Rx)
-
-    for roll, pitch in accept.TILTS:
-        assert np.allclose(accept.normal(roll, pitch), pose_rotation(roll, pitch, 0.0)[:, 2], atol=1e-9)
-
-
-def test_the_data_file_is_the_motions_and_the_baseline_is_the_felix_runs():
+def test_each_motion_carries_its_baseline_and_the_sequence_is_the_pinned_one():
     doc = accept.load()
-    assert doc["motions"] == accept.motions()
-    assert doc["baseline"]["roundtrip"]["max_err_deg"] == 2.707 and doc["baseline"]["sequence"]["max_err_deg"] == 1.637
-    assert doc["baseline"]["sequence"]["worst_run"] == "run-20261129-120000" and doc["baseline"]["roundtrip"]["n_runs"] == 52
+    assert doc["motions"] == accept.motions(doc["sequence"]["poses"], doc["baseline"])
+    for m in doc["motions"]:
+        assert m["baseline"] == {k: v for k, v in doc["baseline"][m["kind"]].items() if k not in ("provenance", "note")}
 
 
-def test_the_data_file_on_disk_matches_motions(tmp_path):
+def test_the_baseline_pins_both_delay_columns_and_the_worst_runs():
+    b = accept.load()["baseline"]
+    assert b["roundtrip"]["max_err_deg"] == 2.707 and b["roundtrip"]["worst_run"] == "run-20261129-112717"
+    assert b["roundtrip"]["n_runs"] == 52 and b["roundtrip"]["delay_runs"] == 52
+    assert b["sequence"]["max_err_deg"] == 1.637 and b["sequence"]["worst_run"] == "run-20261129-120000"
+    assert b["sequence"]["n_runs"] == 14 and b["sequence"]["delay_runs"] == 14
+    for kind in ("roundtrip", "sequence"):
+        assert b[kind]["delay_ms"] > 0 and 10 < b[kind]["legsd_delay_ms"] < 20  # like-for-like (gated) and legsd's own (kept)
+
+
+def test_the_data_file_on_disk_is_rebuilt_from_its_own_pins(tmp_path):
     out = tmp_path / "m.json"
+    out.write_text(accept.DATA.read_text())
     accept.write_data(out)
     assert json.loads(out.read_text()) == json.loads(accept.DATA.read_text())
+
+
+def test_like_for_like_delay_is_first_command_to_first_half_degree_step():
+    pin = _pin()
+    t = [0.0, 0.01, 0.02, 0.03, 0.04, 0.05]
+    cmd = [[16.0] * 6, [16.0] * 6, [16.5] * 6, [17.0] * 6, [17.0] * 6, [17.0] * 6]  # command moves at the third tick (t=0.02)
+    read = [[16.0] * 6, [16.0] * 6, [16.0] * 6, [16.0] * 6, [16.6] * 6, [17.0] * 6]  # readback steps 0.5° at t=0.04
+    ticks = [{"t": a, "theta_cmd": c, "theta_read": r} for a, c, r in zip(t, cmd, read)]
+    delay, err = pin.like_for_like(ticks)
+    assert delay == pytest.approx(20.0)  # from the command's start (t=0.02) to the readback's step (t=0.04)
+    assert err == pytest.approx(1.0)  # the largest |readback − command| of the run: tick 3, 16.0 against 17.0
+
+
+def test_a_run_that_never_steps_has_no_delay():
+    pin = _pin()
+    ticks = [{"t": i * 0.01, "theta_cmd": [16.0] * 6, "theta_read": [16.0] * 6} for i in range(4)]
+    assert pin.like_for_like(ticks) == (None, None)
 
 
 def frame(q_deg, qt_deg=None, qd_deg=None, mode="idle"):
@@ -74,11 +106,11 @@ def test_the_peak_speed_is_the_largest_crank_rate_in_degrees_per_second():
     assert accept.peak_dps(frame([0] * 6)) is None
 
 
-def test_the_verdict_is_against_both_the_error_and_the_delay_of_the_baseline():
-    base = accept.BASELINE["roundtrip"]
-    assert accept.verdict(2.0, 12.0, base) == "pass"
-    assert accept.verdict(2.8, 12.0, base) == "fail"
-    assert accept.verdict(2.0, 20.0, base) == "fail"
+def test_the_verdict_is_against_both_the_error_and_the_like_for_like_delay():
+    base = accept.load()["baseline"]["roundtrip"]
+    assert accept.verdict(2.0, base["delay_ms"] - 1, base) == "pass"
+    assert accept.verdict(2.8, base["delay_ms"] - 1, base) == "fail"
+    assert accept.verdict(2.0, base["delay_ms"] + 1, base) == "fail"
     assert accept.verdict(0.0, None, base) == "fail: never moved"
 
 
@@ -88,12 +120,11 @@ def test_a_hub_takes_vmax_only_when_its_move_verb_says_so():
 
 
 class FakeHub:
-    """A client with a crank that follows each move's target at its own pace: one frame per call, `moving` frames of mode move, then rest."""
+    """A client whose crank follows each move's target: one frame per call, `moving` frames of mode move, then rest."""
 
-    def __init__(self, step_deg, moving=3, lag_deg=0.2):
-        self.planned, self.step, self.moving, self.lag = [], step_deg, moving, lag_deg
+    def __init__(self, step_deg, moving=3):
+        self.planned, self.step, self.moving = [], step_deg, moving
         self.q = np.zeros(6)
-        self.n = 0
         self.frames_left = 0
         self.sent = []
 
@@ -116,7 +147,8 @@ def test_a_motion_runs_each_waypoint_and_reports_error_delay_and_peak():
     m = {"id": "t", "kind": "roundtrip", "vmax": 60, "waypoints": [[1, 0, 0, 0, 0, 0], [0] * 6]}
     r = accept.run_motion(hub, m, {"vmax": 60}, None)
     assert [x["vmax"] for x in hub.sent] == [60, 60]
-    assert "refused" not in r and r["max_err_deg"] > 0 and r["delay_ms"] is not None and r["peak_dps"] == pytest.approx(math.degrees(0.5), abs=0.1)
+    assert "refused" not in r and r["max_err_deg"] > 0 and r["delay_ms"] is not None
+    assert r["peak_dps"] == pytest.approx(math.degrees(0.5), abs=0.1)
 
 
 def test_a_motion_the_hub_refuses_is_recorded_as_refused():
