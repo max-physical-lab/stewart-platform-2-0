@@ -5,7 +5,9 @@ import numpy as np
 import os
 # the rig the certificate and the Master use: felix's web/assets/rig.json (crank 108.6 mm, the built hardware; the CAD rig at 68.8 mm
 # cannot solve the wc.json poses). Set RIG to that file.
-RIG = os.environ.get("RIG", "web/assets/rig.json")
+RIG = os.environ.get("RIG")
+if not RIG:  # X64: the rig must be the one the certificate uses (felix's web/assets/rig.json); never a local fallback
+    raise SystemExit("set RIG to felix's web/assets/rig.json (X64: the local web/assets is stale)")
 from balance.kin import CrankIK
 from space.error import ERR
 S = sys.argv[1]; RHO = ERR["rho"]
