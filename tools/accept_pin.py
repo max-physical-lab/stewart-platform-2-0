@@ -28,12 +28,6 @@ from balance.kin import CrankIK
 from host import accept
 
 
-def th_q(i: int, th: float) -> float:
-    """The bench's crank map, the inverse of q_th (host/crankrig/crankmap.py): θ (deg) to the host's crank q (deg). A local copy until
-    the train lands on main; then this is `from host.crankrig.crankmap import th_q` (one source)."""
-    return (16 - th) if i % 2 == 0 else (th - 16)
-
-
 STEP_DEG = accept.STEP_DEG  # the reported first-step time: the same threshold as the hub's run
 CMD_DEG = 1e-3  # the command has moved this far from its first value: the command has started
 
@@ -69,6 +63,7 @@ def run_lag(ticks: list[dict]) -> float | None:
 
 def pose_of(ik: CrankIK, theta) -> tuple[list[float], list[float]]:
     """(the pose, the crank q in deg) of one arrive's θ (deg, six legs); raises if the round trip does not return q."""
+    from host.crankrig.crankmap import th_q  # noqa: PLC0415 — the one crank map (single source); on main once the merge train lands
     q_deg = [th_q(i, float(t)) for i, t in enumerate(theta)]
     q = np.radians(q_deg)
     pose = ik.forward(q, guess=np.zeros(6), chord=False)
