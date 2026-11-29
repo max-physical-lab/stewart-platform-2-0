@@ -12,10 +12,9 @@ from __future__ import annotations
 
 from hwc.serve.inbox import refusal
 
-from . import agentarm, calverbs, leasing, modegate, realmachine, realmodes, realmove, realrecord, realscripts, verbs, wire
+from . import agentarm, calverbs, leasing, modegate, realmachine, realmodes, realmove, realrecord, realscripts, scriptverb, verbs, wire
 from host import rigverbs
 from .policy import KINDS, REAL_POLICY
-from .scripts import ScriptRun
 
 
 def admit(live, msg, page) -> bool | str:
@@ -129,24 +128,10 @@ def run(live, page, msg: dict) -> None:
         live._out({"type": "ladder", "to": page, "ok": True, "data": realmodes.ladder_status(live)})
     elif kind == "readiness":
         live._out({"type": "readiness", "to": page, **modegate.report(live)})
-    elif kind == "script" and live.crank is not None:  # the crank-level rig's run (host/rigverbs.py script / script_action)
-        if msg.get("record") is not None:
-            raise ValueError("script: record is the platform's; the crank-level rig's runs are filed by the engine (runs_dir)")
-        with live.crank.lock:
-            if msg.get("action") in ("pause", "resume"):
-                live.crank.note = rigverbs.script_action(live.crank, msg.get("action"))
-            else:
-                live.crank.note = rigverbs.script(live.crank, msg)
-    elif kind == "script" and msg.get("action") in ("pause", "resume"):  # the platform's run: its one clock (host/scripts.py Progress)
-        with live.session.runner.lock:
-            script_run = live.session.host.mode
-            if not isinstance(script_run, ScriptRun):
-                raise ValueError("script pause: no script is running")
-            script_run.progress.want = msg["action"] == "resume"
-    elif kind == "script" and msg.get("record") is not None:
-        record(live, page, msg)
+    elif kind == "script" and msg.get("record") is not None and live.crank is None and msg.get("action") is None:
+        record(live, page, msg)  # the platform's recorded run (its file is the platform's; host/scriptverb.py takes the rest)
     elif kind == "script":
-        realscripts.start(live, page, msg.get("name"), msg)
+        scriptverb.script(live, page, msg)
     elif kind == "move" and live.crank is not None:  # the crank-level rig: its move (host/rigverbs.py move)
         with live.crank.lock:
             live.crank.note = rigverbs.move(live.crank, msg)
@@ -157,11 +142,8 @@ def run(live, page, msg: dict) -> None:
             live.crank.note = rigverbs.stream(live.crank, msg)
     elif kind == "stream":
         raise ValueError("stream: the platform's stream is not on the real machine yet (the sim's is)")
-    elif kind == "stopScript" and live.crank is not None:
-        with live.crank.lock:
-            live.crank.script_stop("the script was stopped")
     elif kind == "stopScript":
-        realscripts.stop(live)
+        scriptverb.stop_script(live, page, msg)
     elif kind == "fw":
         fw_log(live, page, msg)
     elif kind == "cal" or kind == "calrun":  # the calibration verbs (12 §3.5; host/calverbs.py)

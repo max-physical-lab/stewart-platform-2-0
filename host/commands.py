@@ -16,8 +16,7 @@ from .host import Hold
 from .motion import as_pose
 from .plan import plan_path
 from .rigdata import MOVE_SPEED
-from .scripts import SCRIPTS, ScriptRun
-from . import disturb, modectx, modegate, powerrules, powerview, rallylive, returner, world
+from . import disturb, modectx, modegate, powerrules, powerview, rallylive, returner, scriptverb, world
 from .aims import RETURN_RANGE, return_aim
 
 
@@ -52,18 +51,10 @@ def apply(live, msg: dict, page=None) -> None:
         if live.motion.plan is not None or live.motion.filter.moving():
             raise ValueError("still moving: Go again once it has settled")
         live._certified(page, "move", {"move": target.tolist(), "mode": "move"}, target, lambda pts: go(live, page, pts, speed))
-    elif kind == "script":  # modeless, as a move
-        name = msg["name"]
-        if name not in SCRIPTS:
-            raise ValueError(f"script {name!r}: one of {list(SCRIPTS)}")
-        if live.mode != "script":
-            live._set_mode("script", page)
-        live._certified(page, "script", {"script": name}, live.plant.home, lambda pts: script(live, name, pts))
+    elif kind == "script":  # modeless, as a move (host/scriptverb.py: the one handler of the verb)
+        scriptverb.script(live, page, msg)
     elif kind == "stopScript":
-        if not isinstance(h.mode, ScriptRun):
-            raise ValueError("Stop: no script is running")
-        live.plant.wrench[:] = 0
-        h.mode = Hold(h.setpoint)
+        scriptverb.stop_script(live, page, msg)
     elif kind == "readiness":  # every page's, paused too (host/modegate.py; the sim runs every mode)
         live.emit({"type": "readiness", "to": page, **modegate.report(live)})
     elif kind == "ranges":  # the sliders' feasible intervals at a pose (host/wallgate.py): to this page, later
@@ -216,15 +207,6 @@ def planned(live, page, points, speed: float) -> None:
     plan = plan_path(live.motion.planner, live.rate, [live.host.setpoint, *points[1:]], speed)
     live.emit({"type": "planned", "to": page, "T": plan.T, "Tmin": plan.Tmin, "binding": plan.binding, "dry": True})
 
-
-def script(live, name: str, points) -> None:
-    """A Script run, its way home certified (`points`): home, then the trajectory."""
-    h = live.host
-    home = plan_path(live.motion.planner, live.rate, [h.setpoint, *points[1:]], 0.5)
-    live.plant.wrench[:] = 0  # a push of the script this one replaces ends with it
-    run = h.mode = ScriptRun(name, home, live.runner.next)
-    if run.script.push:
-        world.script_push(live.runner, run, lambda: live.host.mode is run)
 
 
 def run(live, page, msg) -> None:
