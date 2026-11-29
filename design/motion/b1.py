@@ -14,8 +14,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
 import topp  # noqa: E402
-from common import DT, sample_metrics, straight  # noqa: E402
-from host.plan import plan_move, plan_path  # noqa: E402
+from common import DT, sample_metrics  # noqa: E402
+from host.plan import plan_move  # noqa: E402
 
 OUT = Path(__file__).resolve().parent / "out"
 
