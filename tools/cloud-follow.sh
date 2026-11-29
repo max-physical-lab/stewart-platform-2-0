@@ -5,6 +5,8 @@
 # IP) it follows the S3 copies instead and keeps retrying ssh. A bad link only delays when results show up here.
 # Needs $box, $jobid, $tmp, $tool. SP2_FOLLOW_POLL (s between polls, 2), SP2_FOLLOW_LOST (s of no ssh with the box
 # gone from AWS before the job is called lost, 600), SP2_SHIP_LEGACY=1: the attached protocol (one ssh for the job's life).
+# While the ssh is down, every SP2_FOLLOW_CHECK s (60) cloud_lost_check looks at the box: none running, or launched after
+# the job was submitted (a restart) -> exit 255, which the batch requeues at once (X15: a dead job's S3 log never ends).
 
 # cloud_submit <p> <cmd> [result path …]: start the job on the box; 0 when it says SUBMITTED. Result paths are
 # the checkout's paths to bring back; none: every file the job wrote.
@@ -39,8 +41,19 @@ _follow_s3() {
 }
 
 # cloud_follow: print the job's log as it grows; returns the job's exit status. A lost link is not a failed job.
+# cloud_lost_check: 0 when the job is gone with its box, else 1 (AWS did not answer: unknown). Gone: no box is running
+# (stopped, or none), or the running box was launched after the job was submitted ($job_iso: a spot stop and start, a
+# replaced box). The job's S3 log is no signal: a stage may be silent for hours (space/: about 3 h).
+cloud_lost_check() {
+  [ -n "${job_iso:-}" ] || return 1
+  cloud_find_lane 2>/dev/null || return 1
+  [ -z "$lane_id" ] && return 0
+  [[ "${lane_t%%.*}" > "$job_iso" ]] && return 0
+  return 1
+}
+
 cloud_follow() {
-  local off=0 down=0 door=0 chunk=$tmp/chunk err=$tmp/chunk.err s n now s3code=1
+  local off=0 down=0 door=0 chk=0 chunk=$tmp/chunk err=$tmp/chunk.err s n now s3code=1
   while :; do
     if ssh_ "$box" "sh job.sh poll $jobid $off" > "$chunk" 2> "$err"; then
       [ $down -eq 0 ] || echo "$tool: the ssh to the box is back" >&2
@@ -58,6 +71,12 @@ cloud_follow() {
         echo "$tool: lost the ssh to the box; the job keeps running there; following its S3 log (up to 30 s behind)" >&2
       fi
       if _follow_s3; then echo "$tool: the job ended while the ssh was down; its results are in S3" >&2; return "$s3code"; fi
+      if [ $((now - chk)) -ge "${SP2_FOLLOW_CHECK:-60}" ]; then chk=$now
+        if cloud_lost_check; then
+          echo "$tool: the job is gone with its box (not running, or launched after the job was submitted at $job_iso): exit 255, the batch requeues it (its S3 log: $S3/jobs/$jobid/log)" >&2
+          return 255
+        fi
+      fi
       if [ $((now - door)) -ge 60 ]; then door=$now; cloud_open_door 2>/dev/null || :; fi  # this machine's IP may have moved
       if [ $((now - down)) -ge "${SP2_FOLLOW_LOST:-600}" ] && cloud_find_lane 2>/dev/null && [ -z "$lane_id" ]; then
         echo "$tool: no ssh for $((now - down)) s and the box is gone from AWS: the job is lost (its S3 log: $S3/jobs/$jobid/log)" >&2
@@ -87,6 +106,7 @@ cloud_status_settled() {
 cloud_job() {
   local s
   if [ "${SP2_SHIP_LEGACY:-0}" = 1 ]; then cloud_job_attached "$1" "$2"; return; fi
+  job_iso=$(date -u +%Y-%m-%dT%H:%M:%S)  # UTC, as LaunchTime is (cloud_lost_check compares them)
   if ! cloud_submit "$@"; then
     s=$(cloud_status_settled)
     case $s in

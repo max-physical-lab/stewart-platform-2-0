@@ -119,8 +119,10 @@ assets_() {
     ssh_ "$target" "mkdir -p $run/web $run/cad && ln -s ~/$repo/web/assets $run/web/assets && ln -s ~/$repo/cad/out $run/cad/out"
     echo "felix-run: web/assets, cad/out: felix main's (signature $mine)" >&2
   else
-    COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - web/assets cad/out | ssh_ "$target" "tar -C $run -xf -"
-    echo "felix-run: web/assets, cad/out: shipped (signature here ${mine:-?}, felix main ${there:-?})" >&2
+    have=$(cd "$top" && ls -d web/assets cad/out 2>/dev/null | tr '\n' ' ')  # cad/out may be absent (a checkout that never built): ship what is here, say what is not
+    COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - $have | ssh_ "$target" "tar -C $run -xf -"
+    [ -d "$top/cad/out" ] || echo "felix-run: this checkout has no cad/out: not shipped (a job that reads it fails there; npm run build makes it)" >&2
+    echo "felix-run: ${have% }: shipped (signature here ${mine:-?}, felix main ${there:-?})" >&2
   fi
 }
 main "$@"

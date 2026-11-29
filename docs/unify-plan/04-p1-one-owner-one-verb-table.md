@@ -13,7 +13,7 @@
 
 | # | 目標 | 可量測的終點 |
 |---|---|---|
-| G1 | **一個擁有者**：`/dev/cu.usbmodem*` 只由 `host.server --machine real:<dev>`（`RealLive`）持有 | felix 上 `lsof /dev/cu.usbmodem11301` 只列出 `host.server`；`git grep -nE "legs\.daemon|zmove|realconsole|run_real|:8740|ctl/status.txt" -- ':!docs'` 為空 |
+| G1 | **一個擁有者**：`/dev/cu.usbmodem*` 只由 `host.server --machine real:<dev>`（`RealLive`）持有 | felix 上 `lsof /dev/cu.usbmodem11301` 只列出 `host.server`；`git grep -nE "legs\.daemon|zmove|realconsole|run_real|:8740|ctl/status.txt" -- ':!docs' ':!tests/test_frozen_consumers*' ':!tests/test_bench_jog_guard.py'`（兩個排除檔只為斷言「不存在」或當拒絕樣本，2026-11-29） 為空 |
 | G2 | **一張動詞表**：`host/verbs.py` 派生 `POLICY`、`REAL_POLICY`、`KINDS`、`hello.verbs`、`host.client` 子命令、頁面按鈕的存在條件 | `tests/test_verbs.py` 全綠；`git grep -n 'ACTIONS = ("enable"' host` 只剩 `wiremsg.py` |
 | G3 | **一套安全規則**：`host/powerrules.py`（純函式）被 sim、emu、real 與腿台架共用；頁面只畫主機算好的 `power_can` | `git grep -n '_release_guard\|"not while the pose is unknown' host` 只剩 `powerrules.py`；`const CAN` 從 `web/` 消失 |
 | G4 | **一套租約模型**：`host/leasing.py`，sim 與 real 共用 | 在 emu 上：第一個頁面的指令被收下；第二頁在 5 s 內被拒且訊息點名第一頁；5.0 s 無聲後第二頁 `claim` 成功（端到端 < 6 s） |
@@ -62,7 +62,7 @@
 全部成立才算 P1 完成（每項都有指令可查）：
 
 1. §8 十個步驟都已 commit 並 `git push`；每步的合併閘 `npm run lint`（ruff、tsc、**closure-guard 顯示「0 in it」**、basedpyright）與 `npm run test:changed` 綠。
-2. `git grep -nE "legs\.daemon|zmove|realconsole|run_real|:8740|ctl/status.txt" -- ':!docs'` 為空；`ls host/legs/{daemon,page,ops,engine,run,safety,looptime}.py web/zmove*` 全不存在。
+2. `git grep -nE "legs\.daemon|zmove|realconsole|run_real|:8740|ctl/status.txt" -- ':!docs' ':!tests/test_frozen_consumers*' ':!tests/test_bench_jog_guard.py'`（兩個排除檔只為斷言「不存在」或當拒絕樣本，2026-11-29） 為空；`ls host/legs/{daemon,page,ops,engine,run,safety,looptime}.py web/zmove*` 全不存在。
 3. emu 驗收 E3 連跑 3 次，除預期的拒絕外沒有任何拒絕；隱藏的頁籤讓 agent 在 ≤ 6.0 s 內 `claim` 成功。
 4. legs 迴圈在 felix 上 p99 週期 ≤ 7.5 ms、60 s 內 overruns ≤ 1 %（`looptime.OVERRUN` 定義：週期 > 1.5 × 1/200 s）。
 5. felix 上 `com.stewart2.real` 是 `/dev/cu.usbmodem*` 的唯一持有者；`serial.owner` 檔名指它；`host.client --hub real hello` 回 `kind: real`、正確的 `machineInfo.rig`。
@@ -612,7 +612,7 @@ server → page，frame（sim 與 real）：`driver`、`lease: {holder, who, ttl
 - `tests/test_real_no_sim_imports.py:10`：`MODULES = ("host.realrun","host.realmachine","host.host","host.realsession","host.reallive","host.crankrig.engine","host.verbs","host.powerrules")`。若 `realsession` 或 `reallive` 經 `balance.*` 載入 mujoco（`reallive.py:277-278` 與 `realsession.py:197-204` 都是函式內 lazy import），維持 lazy（Q10）。
 - 文件：只修指到已刪入口的列——`CLAUDE.md:44`（realsession console 列）與 `docs/entrypoints.md:15,32,37` 中的 zmove／legs／realsession 列；整份改寫屬 P4.6。
 
-**驗收**：`git grep -nE "legs\.daemon|zmove|realconsole|run_real|:8740|ctl/status.txt" -- ':!docs'` 為空（停用而非移植，所以可達成）；合併閘綠；closure-guard 報 0。
+**驗收**：`git grep -nE "legs\.daemon|zmove|realconsole|run_real|:8740|ctl/status.txt" -- ':!docs' ':!tests/test_frozen_consumers*' ':!tests/test_bench_jog_guard.py'`（兩個排除檔只為斷言「不存在」或當拒絕樣本，2026-11-29） 為空（停用而非移植，所以可達成）；合併閘綠；closure-guard 報 0。
 
 **commit**：`retire the second owners: legs daemon, console, zmove; consumers read the hub`。**回退**：revert（檔案回來），但 felix 切換**尚未發生**時才可；之後的回退見 P1.10。
 
