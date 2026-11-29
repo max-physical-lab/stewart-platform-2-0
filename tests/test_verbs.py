@@ -27,7 +27,7 @@ DELIBERATE = {
     ("drives", "real"): ({"calrun"}, {"stream", "record"}),  # no stream on real; {type: record} is gone (00-R3: script's record); calrun: writes drive (P3.5a)
     ("coalesced", "real"): (set(), {"stream", "ranges"}),  # sim-only types
     ("with_action", "sim"): ({"claim", "readiness", "cal"}, set()),  # claim.take, readiness.get, cal (P3.5b)
-    ("with_action", "real"): ({"claim", "readiness", "agent", "legs", "calrun", "fw", "cal"}, {"sim"}),  # legs, calrun: the crank-level rows (P1.7); fw: the console (P1.9b)
+    ("with_action", "real"): ({"claim", "readiness", "agent", "legs", "calrun", "fw", "cal", "shadow"}, {"sim"}),  # legs, calrun: the crank-level rows (P1.7); fw: the console (P1.9b); shadow: P2.4c
 }
 
 
