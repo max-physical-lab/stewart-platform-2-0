@@ -6,7 +6,7 @@
 
 | 事實 | 位置 | 影響 |
 |---|---|---|
-| `host/plan.py` 在 155 檔簽章 closure 內（`tools/closure-guard.py`，roots `rl/fit.py` 等） | `plan_move`、`budget`、`plan_path` | 改速度上限的語意（M3）或換時間律（M6）**只能在 stamp day**；跟 SD2（X44）綁同一個 stamp day「SD-motion」 |
+| `host/plan.py` 在 155 檔簽章 closure 內（`tools/closure-guard.py`，roots `rl/fit.py` 等） | `plan_move`、`budget`、`plan_path` | 改速度上限的語意（M3）或換時間律（M6）**只能在 stamp day**；跟 SD2（X44）、SD10（X53）、胖代理的 fat_ok 證據（X52）綁同一個 stamp day「SD-motion」 |
 | `host/motion.py` `move(start, target, speed, t0, via=())` 已經走 `plan_path` 過多個 waypoint、每點靜止 | `host/commands.py:208` 只給 safety 的 escape 路徑用 | 離散序列（M2）主要是 verb 接線＋逐段認證，不是新規劃器 |
 | `streambudget.py`、`scripts.py`、`realscripts.py`、`motion.py`、`setpoint.py`、`commands.py`、`verbtable.py` 都不在 closure | — | M2、M4、M7 不需 stamp |
 | `scripts-motion`（1e425c02，23 commits）疊在 Lane A 的舊 tip 上（diff 對 main 103 檔，多數是 Lane A 的） | Master 的分支 | 列車上 main 後才 rebase，只留它自己的 commit（X48 的規則） |
