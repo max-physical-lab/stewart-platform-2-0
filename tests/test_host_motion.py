@@ -77,21 +77,22 @@ def test_minimum_jerk_rest_to_rest_peak_rate_at_mid_move():
 def _usage(dyn: Dynamics, plan) -> dict:
     """Independent check on a 10× finer time grid: q(t) by IK, rates by
     finite differences in time, torque M q̈ + h + g from the model, as shares
-    of the planner's budget (speed ceiling; acceleration incl. F5 chatter)."""
+    of the planner's budget (speed ceiling; acceleration incl. F5 chatter; the crank acceleration cap, X68)."""
     K, B = 600, budget(dyn, RATE)
     dt = plan.T / K
     q, prev = [], dyn.place(FROM)[0]
     for j in range(K + 1):  # each leg on its home branch along the move
         prev = dyn.ik.solve(plan(j * dt), prev)
         q.append(prev)
-    speed = torque = 0.0
+    speed = torque = accel = 0.0
     for j in range(1, K):
         qd, qdd = (q[j + 1] - q[j - 1]) / (2 * dt), (q[j + 1] - 2 * q[j] + q[j - 1]) / dt ** 2
         m = dyn.model(plan(j * dt), qd)
         speed = max(speed, np.abs(qd).max() / B.w_max)
+        accel = max(accel, np.abs(qdd).max() / B.a_crank)
         need = B.per_torque * np.abs(m["M"] @ qdd + m["h"] + m["g"]) + B.chatter * np.abs(qd)
         torque = max(torque, max(B.share(a, abs(w)) for a, w in zip(need, qd)))
-    return {"speed": speed, "torque": torque}
+    return {"speed": speed, "torque": torque, "accel": accel}
 
 
 def test_the_shortest_move_makes_a_drive_limit_just_bind(dyn):
@@ -100,7 +101,7 @@ def test_the_shortest_move_makes_a_drive_limit_just_bind(dyn):
     worst = max(u.values())
     assert 0.95 < worst < 1.01, u
     assert p.binding is not None
-    assert p.binding["kind"] == ("speed" if u["speed"] >= u["torque"] else "torque")
+    assert p.binding["kind"] == max(u, key=lambda k: u[k])  # the limit that binds is the one the fine grid finds at its ceiling
     assert plan_move(dyn, RATE, FROM, TO, 0.5).T == pytest.approx(2 * p.T, rel=1e-12)
     assert p(p.T) == pytest.approx(TO, abs=1e-12)
     assert plan_move(dyn, RATE, TO, TO, 1).T == 0
@@ -141,7 +142,8 @@ def test_a_full_speed_move_runs_on_the_machine_without_saturating(dyn, rig_json,
     plant, host, run = _live(rig_json)
     host.mode = Follow(p, p.T)
     run.advance(p.T + 0.25)
-    assert 0.5 < plant.take_load().max() < TORQUE_SHARE  # the peak drive load over the move
+    assert plant.take_load().max() < TORQUE_SHARE  # the peak drive load over the move (the move binds at the crank acceleration cap,
+    # X68, since 11-30: below the torque share; before the cap, 0.70 on this clock draw)
     assert np.abs(plant.pose()[:3] - TO[:3]).max() < 0.05  # settled
 
 

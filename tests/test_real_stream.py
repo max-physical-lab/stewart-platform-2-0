@@ -63,7 +63,7 @@ def test_the_machine_must_be_on_before_a_stream_is_installed(monkeypatch):
 
     session = SimpleNamespace(host=SimpleNamespace(mode=object(), setpoint=np.zeros(6)), runner=SimpleNamespace(lock=threading.Lock()),
                               require_on=not_on)
-    live = SimpleNamespace(session=session, _stop_epoch=0, drive=lambda *a: pytest.fail("nothing must be installed"))
+    live = SimpleNamespace(session=session, wall=SimpleNamespace(mode=None), _stop_epoch=0, drive=lambda *a: pytest.fail("nothing must be installed"))
     with pytest.raises(ValueError, match="enable it first"):
         streamverb._platform(live, 1, {"type": "stream", "target": [0.0] * 6})
 
