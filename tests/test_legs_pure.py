@@ -10,7 +10,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from host.legs import gap, record, runstat
+from host import tape, tapestat
+from host.legs import gap
 from host.crankrig.run import EASE, Run
 from host.crankrig.crankmap import HOLD_ERR, RAMP_ERR, RUN_PEAK, Refused, err_limit, parse_start, q_th, size_run, th_q
 
@@ -32,65 +33,65 @@ def signals(delays_ms, dt=0.005, T=6.0, seed=1):
 @pytest.mark.parametrize("delay", [0.0, 3.4, 12.7, 41.0])
 def test_runstat_recovers_a_known_delay(delay):
     t, cmd, read = signals([delay] * 6)
-    r = runstat.stat(t, cmd, read)
+    r = tapestat.stat(t, cmd, read)
     assert not r["slow"] and abs(r["delay_ms"] - delay) < 0.2
     assert r["rms"] < 0.15  # what is left once the delay is taken out (the edges: before the first tick the command is its first value)
 
 
 def test_runstat_means_the_legs_and_reports_each():
     ds = [10.0, 11.0, 12.0, 13.0, 14.0, 15.0]
-    r = runstat.stat(*signals(ds))
+    r = tapestat.stat(*signals(ds))
     assert abs(r["delay_ms"] - 12.5) < 0.2
     assert all(abs(a - b) < 0.3 for a, b in zip(r["delay_leg_ms"], ds))
 
 
 def test_runstat_output_keys_and_slow_runs():
     t, cmd, read = signals([8.0] * 6)
-    assert set(runstat.stat(t, cmd, read)) == {"slow", "n", "peak", "delay_ms", "delay_leg_ms", "rms", "rms_leg", "max", "bias"}
-    assert runstat.stat(t[:10], cmd[:10], read[:10]) == {"slow": True, "n": 10}
-    r = runstat.stat(t, 16 + 0.001 * (cmd - 16), read)  # peak below 10 deg/s: no identifiable delay
+    assert set(tapestat.stat(t, cmd, read)) == {"slow", "n", "peak", "delay_ms", "delay_leg_ms", "rms", "rms_leg", "max", "bias"}
+    assert tapestat.stat(t[:10], cmd[:10], read[:10]) == {"slow": True, "n": 10}
+    r = tapestat.stat(t, 16 + 0.001 * (cmd - 16), read)  # peak below 10 deg/s: no identifiable delay
     assert r["slow"] and set(r) == {"slow", "n", "peak"}
 
 
 def test_runstat_of_the_recorded_real_run_is_its_own_stat_line():
-    rec = record.read(REAL)
+    rec = tape.read(REAL)
     assert rec.stat is not None and len(rec.ticks) == 2031
-    now = record.stat_of(rec)
+    now = tapestat.stat_of(rec)
     assert set(now) == set(rec.stat)
     assert abs(now["delay_ms"] - rec.stat["delay_ms"]) < 0.05 and 12.0 < now["delay_ms"] < 13.5  # (the fixture's ticks are rounded)
     assert abs(now["rms"] - rec.stat["rms"]) < 1e-4 and abs(now["max"] - rec.stat["max"]) < 1e-3
 
 
 def test_command_is_the_executed_path_and_its_hash_is_its_identity():
-    rec = record.read(REAL)
-    c = record.command(rec)
-    assert c.shape == (2841, 6) and np.allclose(c[0], 16.0, atol=1e-3)
-    h = record.recording_hash(rec)
-    assert re.fullmatch("[0-9a-f]{40}", h) and h == record.command_hash(c)
-    assert record.command_hash(c + 2e-6) != h and record.command_hash(c.copy()) == h  # (a hash to 1e-6 deg)
+    rec = tape.read(REAL)
+    c = tapestat.command(rec)
+    assert c.shape == (2842, 6) and np.allclose(c[0], 16.0, atol=1e-3)  # (the final sample is kept: the path's last tick is its end)
+    h = tapestat.recording_hash(rec)
+    assert re.fullmatch("[0-9a-f]{40}", h) and h == tape.command_hash(c)
+    assert tape.command_hash(c + 2e-6) != h and tape.command_hash(c.copy()) == h  # (a hash to 1e-6 deg)
     half = c[::2]  # the same path at another spacing: resampled to DT
-    assert record.command_hash(half, 2 * record.DT) != h and len(half) > 1000
+    assert tape.command_hash(half, 2 * tape.DT) != h and len(half) > 1000
 
 
 def test_a_traj_run_hashes_the_trajectory_it_was_given(tmp_path):
     traj = np.stack([16 + np.linspace(0, 5, 11)] * 6, 1)
     st = parse_start({"mode": "traj", "traj": traj.tolist(), "dt": 0.005, "peak": 600}, TH0)
     run = Run(st, 0.05)
-    run.begin(1.0, TH0, str(tmp_path), machine="emu")
+    run.begin(1.0, TH0, str(tmp_path), machine="emu", scale=1.0, hz=200.0)
     run.end("aborted", "test", 1.1)
     assert run.settle(10)  # the writer thread writes the file: wait for it before reading
-    rec = record.read(str(run.file))
-    assert rec.header["cmd_sha1"] == record.command_hash(traj) == record.recording_hash(rec) and rec.header["machine"] == "emu"
+    rec = tape.read(str(run.file))
+    assert rec.header["cmd_sha1"] == tape.command_hash(traj) == tapestat.recording_hash(rec) and rec.header["machine"] == "emu"
     lab = "ab" * 20  # a replay labels its traj with the hash of the run it replays
     run2 = Run(parse_start({"mode": "traj", "traj": traj.tolist(), "dt": 0.005, "peak": 600, "cmd_sha1": lab}, TH0), 0.05)
-    run2.begin(1.0, TH0, str(tmp_path), machine="emu")
+    run2.begin(1.0, TH0, str(tmp_path), machine="emu", scale=1.0, hz=200.0)
     run2.end("done", "", 1.1)
     assert run2.settle(10)
-    assert record.read(str(run2.file)).header["cmd_sha1"] == lab and run2.file != run.file  # (same second: its own file)
+    assert tape.read(str(run2.file)).header["cmd_sha1"] == lab and run2.file != run.file  # (same second: its own file)
 
 
 def test_run_files_are_never_overwritten(tmp_path):
-    a, b = record.RunWriter.create(str(tmp_path), "S"), record.RunWriter.create(str(tmp_path), "S")
+    a, b = tape.RunWriter.create(str(tmp_path), "S"), tape.RunWriter.create(str(tmp_path), "S")
     a.close()
     b.close()
     assert sorted(os.listdir(tmp_path)) == ["run-S-2.jsonl", "run-S.jsonl"]
@@ -156,7 +157,7 @@ def test_theta_and_crank_are_inverse():
 def test_run_eases_in_pauses_and_resumes(tmp_path):
     st = parse_start({"mode": "arrive", "to": 46.0, "peak": 20}, TH0)  # 4.7 s long
     run = Run(st, size_run(st, TH0))
-    run.begin(0.0, TH0, str(tmp_path), machine="emu")
+    run.begin(0.0, TH0, str(tmp_path), machine="emu", scale=1.0, hz=200.0)
     th, task = run.step(0.0)
     assert np.allclose(th, TH0) and run.phase == "running" and task.startswith("run 0.0/")
     t = 0.0
@@ -213,7 +214,9 @@ def test_gap_table_ledger_and_the_same_command_warning(tmp_path, capsys):
     lines = cap.out.splitlines()
     assert lines[0].split()[:3] == ["run", "machine", "peak"] and "run-B*" in lines[2] and "emu" in lines[2]  # (B has no stat line: computed)
     assert "vs legs_realrun" in lines[3] and "run-C*" in lines[4]
-    assert "WARNING" in cap.err and "run-C" in cap.err and "run-B" not in cap.err  # B has the first's command, C does not
+    warn = [x for x in cap.err.splitlines() if x.startswith("WARNING")]
+    assert len(warn) == 1 and "run-C" in warn[0] and "run-B" not in warn[0]  # B has the first's command, C does not
+    assert "NOTE: run-B: drops unknown (tape/0)" in cap.err  # (the variants are tape/0 files: their drops are not said)
     rows = [json.loads(x) for x in open(led)]
     assert [r["run"] for r in rows] == ["legs_realrun", "run-B", "run-C"] and rows[1]["machine"] == "emu" and rows[0]["machine"] is None
     assert rows[0]["cmd_sha1"] == rows[1]["cmd_sha1"] != rows[2]["cmd_sha1"] and rows[0]["date"].startswith("2026-11-2") and rows[0]["stat"]["slow"] is False
@@ -224,7 +227,7 @@ def test_gap_table_ledger_and_the_same_command_warning(tmp_path, capsys):
 def test_gap_difference_is_each_run_minus_the_first():
     s1 = {"slow": False, "peak": 90.0, "delay_ms": 12.0, "delay_leg_ms": [11.0, 13.0], "rms": 0.1, "max": 0.5, "bias": 0.0}
     s2 = {**s1, "delay_ms": 11.0, "delay_leg_ms": [10.5, 11.5], "rms": 0.2}
-    lines = gap.table([("a", "real", s1), ("b", "emu", s2), ("c", "emu", {"slow": True})])
+    lines = tapestat.table([("a", "real", s1), ("b", "emu", s2), ("c", "emu", {"slow": True})])
     assert "-1.00" in lines[3] and "+0.100" in lines[3]  # delay -1.0 ms, spread -1.0, rms +0.1
     assert "too slow" in lines[4]
 

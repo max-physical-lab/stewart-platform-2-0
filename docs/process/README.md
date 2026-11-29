@@ -368,3 +368,5 @@
 | 412 | ![](412-playground-perf-before-1470x956.jpg) | Playground 效能前：1470×956 @DPR2（2940×1912）、Script sway 迴圈；GPU 23 ms／render、rAF 37 fps（p99 50 ms）。幽靈（半透明目標機）與模型各 ~1 M 三角形。 |
 | 413 | ![](413-playground-perf-after-1470x956.jpg) | 後：同場景，幾何簡化（0.3 %）＋像素預算 3.2 M＋2× MSAA；GPU 9.1 ms／render、rAF 59.9 fps（p99 16.8 ms）。1:1 對比看不出差別。 |
 | 414 | ![](414-playground-emu-real-machine.jpg) | `--machine emu` 經 server 的 /control.html：Pitcher 面板寫 "Real machine: no simulation"、Power off（冷機躺在擋塊上，pose z −20.3 mm，六顆曲柄 ±19.6°）、console 無錯誤；host tick jitter p99 0.019 ms（頁面載入 model.glb 同時）。 |
+| 415 | ![](415-replay-tape-legs.jpg) | 回放頁（`/replay.html?run=run-20261128-002032`）播 felix 舊 tape（tape/0 legs run，匯出為 `tape-legs`）：kind 面板顯示六腿的 cmd／read／err，最大誤差的腿高亮；facts 列 `verified crank mapping (max 0.0000°)`（G-E1 通過）。console 無錯。 |
+| 416 | ![](416-replay-compare-tape-legs.jpg) | 比較（`?run=run-20261127-231252&vs=run-20261128-002032`）：B 的設定點以橘色幽靈在 B 自己的時間上畫出；facts 列 `vs run-20261128-002032`，兩份指令根不同，警告 `not the same command`。 |

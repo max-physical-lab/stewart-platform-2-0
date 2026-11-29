@@ -60,7 +60,8 @@ class Start:
     gate: float | None
     traj: np.ndarray | None = None  # N x 6 theta samples
     dt: float | None = None  # their spacing, s
-    cmd_sha1: str | None = None  # the identity of the command a traj stands for (host/legs/record.py command_hash), as the client labels it
+    cmd_sha1: str | None = None  # the identity of the command a traj stands for (host/tape.py command_hash), as the client labels it
+    replay_of: str | None = None  # a replay's original root (host/tapestat.py identity): kept in the header, never checked against the file
 
 
 def parse_start(args: dict, th_now: np.ndarray) -> Start:
@@ -92,10 +93,13 @@ def parse_start(args: dict, th_now: np.ndarray) -> Start:
         to = traj[-1]
     label = args.get("cmd_sha1")
     if label is not None and not (isinstance(label, str) and re.fullmatch("[0-9a-f]{40}", label)):
-        raise Refused("cmd_sha1: 40 hex digits (record.command_hash)")
+        raise Refused("cmd_sha1: 40 hex digits (tape.command_hash)")
+    root = args.get("replay_of")
+    if root is not None and not (isinstance(root, str) and re.fullmatch("[0-9a-f]{40}", root)):
+        raise Refused("replay_of: 40 hex digits (tapestat.identity)")
     if to is None or not (np.all(np.isfinite(to)) and np.shape(to) in ((), (6,)) and np.isfinite(peak) and peak > 0 and (gate is None or gate > 0)):
         raise Refused(NUMBERS)
-    return Start(mode, to, peak, gate, traj, dt, label)
+    return Start(mode, to, peak, gate, traj, dt, label, root)
 
 
 def size_run(st: Start, th_now: np.ndarray) -> float:

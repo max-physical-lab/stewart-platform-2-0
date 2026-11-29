@@ -2,8 +2,10 @@
 
 `{type: record, script, name, …}` (host/realscripts.py) runs a script and taps the host while it does: ident/log.py's Recorder, the
 host's own per-tick record, the same on the real, the emulated and the simulated machine. When the script is over (or a Stop, the page
-leaving, … ended it: `meta.ended`) the tap is removed under the tick's lock, and the file is made and written in the certify worker's process (`make`: its IK and its
-write are no work for the tick's GIL; the tick's process takes only the run's arrays and sends them):
+leaving, … ended it: `meta.ended`) the tap is removed under the tick's lock, and the files are made in the certify worker's process
+(`make`: its IK and its writes are no work for the tick's GIL; the tick's process takes only the run's arrays and sends them). The record
+is the tape (`<tapes>/<name>.tape.jsonl.gz`, sp2.tape/1, host/tapeout.py write_run; ident/log.py Run.from_tape reads it back); the
+replay page's hwc.run/1 document (`<runs>/<name>.json`) is derived from the same Run:
 
 - `t` s from the first tick, a sample every tick/`step` (about FPS a second); `q` the machine's joints at the pose the encoders say
   (their reads, trim applied, through the host's FK), `base.pose` that pose; `extra.setpoint` and `extra.setpoint_joints` the host's
@@ -15,28 +17,33 @@ write are no work for the tick's GIL; the tick's process takes only the run's ar
 
 from __future__ import annotations
 
+import hashlib
 import re
 import time
 from pathlib import Path
 
 import numpy as np
-from hwc import run as hwcrun
 
 from balance import joints
-from ident.log import Recorder
-from ident.log import Run
-from source import provenance
+from host import paths, tape
+from host.tapeout import SCRIPT_CHANNELS, write_run
+from ident.log import Recorder, Run
 
-from . import certify, paths, robotjson
-from .calstore import sha as calibration_sha
 from .host import ZERO, Host
 
 # The makers of a file (the IK of the pose, the run document) load MuJoCo through host/record.py and host/hostframe.py: they are imported
 # where they run (document, make), so the real machine's process imports this module without the simulator (10-C10, 07 F4).
-OUT = paths.runs_dir()  # the recordings' folder: record.OUT's value (the -o default there)
 
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 RESERVED = {"index"}  # the run list's own file (index.json)
+
+
+def tape_path(name: str) -> Path:
+    return paths.tapes_dir() / f"{name}.tape.jsonl.gz"
+
+
+def doc_path(name: str) -> Path:
+    return paths.runs_dir() / f"{name}.json"
 
 
 def stamp_name(machine: str, script: str) -> str:
@@ -49,8 +56,8 @@ class Recording:
     def __init__(self, name: str, label: str, meta: dict):
         if not NAME.match(name) or name in RESERVED:
             raise ValueError(f"record name {name!r}: letters, digits, _ - . (a file name), at most 64, not {sorted(RESERVED)}")
-        if (OUT / f"{name}.json").exists():
-            raise ValueError(f"record name {name!r}: a recording of that name is there ({OUT}): choose another")
+        if tape_path(name).exists() or doc_path(name).exists():
+            raise ValueError(f"record name {name!r}: a recording of that name is there: choose another")
         self.name, self.label, self.meta, self.trim = name, label, meta, None
         self._tap, self._host = Recorder(), None
         self.sent: list = []  # (link s, crank angles sent) per tick, while the run is on (host/realrun.py sent_log)
@@ -84,10 +91,13 @@ class Recording:
 
 def document(rig: dict, run: Run, trim, name: str, label: str, meta: dict, sent: list | None = None) -> dict:
     """The hwc.run/1 document of `run` (ident/log.py Run): see the module's doc; host/record.py's run_doc puts it together.
-    `sent` (the runner's per-tick (t, angles), when there is one): extra.sent, one row per sample, the angles the host sent that tick."""
-    from .hostframe import Aim  # noqa: PLC0415 (MuJoCo: host/hostframe.py -> host/plan.py)
-    from .record import FPS, run_doc, setpoint_joints  # noqa: PLC0415 (MuJoCo: host/record.py -> balance/plant.py)
+    `sent` (the runner's per-tick (t, angles), when there is one; else the run's own `sent_log`): extra.sent, one row per sample, the
+    angles the host sent that tick."""
+    from host.record import FPS, run_doc, setpoint_joints  # noqa: PLC0415 (MuJoCo: host/record.py -> balance/plant.py)
 
+    from .hostframe import Aim  # noqa: PLC0415 (MuJoCo: host/hostframe.py -> host/plan.py)
+
+    sent = run.sent_log if sent is None else sent
     dt = float(np.median(np.diff(run.tick_t)))
     step = max(1, round(1 / FPS / dt))
     idx = np.arange(0, len(run.tick_t), step)
@@ -115,33 +125,37 @@ def document(rig: dict, run: Run, trim, name: str, label: str, meta: dict, sent:
     return doc
 
 
-def unique(name: str, out: Path) -> str:
-    """`name`, or `name-2`, `-3`… when <out>/<name>.json is there (a recording never replaces another)."""
-    n, k = name, 1
-    while (out / f"{n}.json").exists():
-        k += 1
-        n = f"{name}-{k}"
-    return n
-
-
 def make(run: Run, trim, name: str, label: str, meta: dict, out: str, sent: list | None = None) -> dict:
-    """The file of a run, made and written (hwc.run.write checks it against the rig's robot document; the run list, index.json, made again);
-    -> {name, path, samples}. Called in the certify worker's process (host/certify.py Walks.save_run): a minute of IK, the git call and the
-    write are no work for the tick's GIL. meta.git (the source's commit) and meta.calibration_sha (the calibration file as it is now) are
-    added here."""
+    """The recording's files, made in the certify worker (host/certify.py Walks.save_run): the tape (the record: an exclusive write, a name
+    taken is a FileExistsError) and the hwc.run/1 document the replay page plays, from the same Run (hwc.run.write checks it against the
+    rig's robot document; the run list, index.json, made again) -> {name, path, samples}. meta.git and meta.calibration_sha (the source's
+    commit, the calibration file as it is now) come from the tape's provenance builder, the same as a legs run's header."""
+    from hwc import run as hwcrun  # noqa: PLC0415
+
+    from . import robotjson  # noqa: PLC0415
     from .realsession import rig_of  # noqa: PLC0415
 
     rig, out_dir = rig_of(), Path(out)
-    meta = {**meta, "git": provenance.commit(), "calibration_sha": calibration_sha()}
-    doc = document(rig, run, trim, unique(name, out_dir), label, meta, sent)
-    path = hwcrun.write(out_dir / f"{doc['name']}.json", doc, robotjson.robot_of(rig))
+    tpath = tape_path(name)
+    tpath.parent.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    meta = {**meta, "git": tape.static_provenance()["git"], "calibration_sha": tape.calibration_identity()["calibration_sha"]}
+    hdr = tape.header("script", channels=SCRIPT_CHANNELS, machine=meta["machine"], scale=None, hz=meta.get("rate"), fw=meta.get("fw"),
+                      cfg=meta.get("cfg"), name=name, label=label, script=meta.get("script"), params=meta.get("params"),
+                      ended=meta.get("ended"))
+    write_run(tpath, hdr, run, trim=trim, loop=meta.get("loop"), ended=meta.get("ended"), sent=sent)
+    tape_meta = {"file": tpath.name, "sha256": hashlib.sha256(tpath.read_bytes()).hexdigest(), "schema": tape.SCHEMA}
+    doc = document(rig, run, trim, name, label, {**meta, "tape": tape_meta}, sent)
+    path = hwcrun.write(out_dir / f"{name}.json", doc, robotjson.robot_of(rig))
     hwcrun.write_index(out_dir)
-    return {"name": doc["name"], "path": str(path), "samples": len(doc["t"])}
+    return {"name": name, "path": str(path), "samples": len(doc["t"])}
 
 
 def save_soon(live, rec: Recording, ended: str) -> None:
     """The file is made in the certify worker (`make`), told to the pages when it is written, or why not (a recording that cannot be made is
     told, not the session's end). Here only the run's arrays are taken from the tap."""
+    from . import certify  # noqa: PLC0415
+
     def told(f) -> None:
         try:
             live._out({"type": "recorded", **f.result(), "ended": ended})
@@ -149,6 +163,6 @@ def save_soon(live, rec: Recording, ended: str) -> None:
             live._out({"type": "error", "message": f"record {rec.name}: {type(e).__name__}: {e}"})
     try:
         walks = certify.worker(live.session.ready()[0].signature)
-        walks.call("save_run", rec.run(), rec.trim, rec.name, rec.label, {**rec.meta, "ended": ended}, str(OUT), rec.sent).add_done_callback(told)
+        walks.call("save_run", rec.run(), rec.trim, rec.name, rec.label, {**rec.meta, "ended": ended}, str(paths.runs_dir()), rec.sent).add_done_callback(told)
     except Exception as e:  # noqa: BLE001
         live._out({"type": "error", "message": f"record {rec.name}: {type(e).__name__}: {e}"})
