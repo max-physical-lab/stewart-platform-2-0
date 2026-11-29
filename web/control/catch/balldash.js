@@ -28,11 +28,11 @@ export function makeBallDash(desk, feed) {
   const w = desk.add({ id: 'ball', kind: 'panel', title: 'Ball', sizes: ['s', 'm'], widths: { s: 250, m: 286 },
     end: [mini, el('span', { class: 'keys', 'data-min': 'm' }, key('--sky', 'ball'), key('--amber', 'host'))],
     body: [el('div', { class: 'chart', 'data-min': 'm', style: 'height: 76px' }, canvas), table, tilt, gap] });
-  w.show(false);
+  w.show(false, 'Balance');
   let width = '', tone = '';
 
   return {
-    show: (on) => w.show(on),
+    show: (on) => w.show(on, 'Balance'), // Balance mode shown or left (catch/view.js)
     reset() {
       for (const row of cells) for (const c of row) c.textContent = '–';
       fill.style.width = width = '0%';

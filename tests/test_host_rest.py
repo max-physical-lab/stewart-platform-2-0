@@ -70,7 +70,7 @@ def test_a_way_out_past_its_wall_time_is_refused_and_stream_is_not_left_frozen(r
         for dz in range(30):  # a slider at 60 Hz meanwhile: one target waits, the latest
             s.command({"type": "stream", "target": (home() + [0, 0, dz / 10, 0, 0, 0]).tolist()}, page=3)
         drive(s, 0.0)
-        assert [m["type"] for _, m in s.later] == ["stream"] and s.later[0][1]["pose"][2] == home()[2] + 2.9
+        assert [m["type"] for _, m in s.later] == ["stream"] and s.later[0][1]["target"][2] == home()[2] + 2.9
         monkeypatch.setattr(certify, "LIMIT", 0.0)  # its wall time is up
         time.sleep(0.05)
         drive(s, 0.02)

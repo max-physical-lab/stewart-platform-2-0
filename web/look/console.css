@@ -169,7 +169,7 @@ body.phone .lib-fab { display: none; }
 .libitem .box { width: 11px; height: 11px; flex: none; border-radius: 3px; border: 1.5px solid var(--ink-muted); box-sizing: border-box; }
 .libitem.on { border-color: transparent; background: var(--field); }
 .libitem.on .box { background: var(--accent); border-color: var(--accent); }
-.libitem.na { border-style: dashed; border-color: var(--warn-ink); }
+.libitem.na { grid-column: 1 / -1; border-style: dashed; border-color: var(--warn-ink); } /* (the whole row: its wait fits) */
 .libitem .wait { margin-left: auto; padding: 1px var(--space-2); border-radius: var(--radius-field); font-size: var(--text-label); white-space: nowrap;
   color: var(--warn-ink); background: color-mix(in srgb, var(--warn-ink) 14%, transparent); }
 /* a window's head (win/desk.js): × takes it off the desk, ⤢/⤡ its two sizes */
