@@ -45,7 +45,7 @@ def test_a_stop_while_the_script_is_certified_starts_nothing(monkeypatch):
             await a.send_str(json.dumps({"type": "power", "action": "stop"}))
             await until(lambda: live.session.status().state != "on", 30)
             go.set()
-            assert "Enable it first" in (await next_msg(a, "refused", re="script"))["message"]
+            assert "a Stop came while it was certified" in (await next_msg(a, "refused", re="script"))["message"]  # the Stop epoch (DV6), before the power check
             assert isinstance(live.session.host.mode, Hold) and live.session.mode == "hold"
             await a.close()
     try:
