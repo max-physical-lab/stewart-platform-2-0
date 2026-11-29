@@ -42,10 +42,8 @@ if TYPE_CHECKING:
 READS_MAX_AGE = 0.25  # s: encoder reads older than this are not a pose to judge a release by
 READY_TIMEOUT = 15.0  # link s: what Session.open waits for the machine and its clock fit (host/ready.py)
 RELEASE_TILT = 5.0  # deg of roll/pitch above which a platform is not released (it falls: 1.0 fell 65 mm from 23°)
-# The modes this session takes (host/modereg.py names every mode; a page's `mode idle` is HELD here, and balance is the one Balance
-# the real machine runs so far: the rest of the registry is not on this path yet, P5)
+# The modes this session takes itself: hold (a page's `mode idle`). The ball modes are trials (host/realmodes.py), built by host/automodes.py.
 HELD = "hold"
-REAL_MODES = (HELD, "balance")
 
 
 class Session:
@@ -206,18 +204,15 @@ class Session:
             self.runner.sensor = sensor
 
     def set_mode(self, mode: str) -> None:
-        if mode not in REAL_MODES:
-            raise ValueError(f"mode {mode!r}: one of {REAL_MODES}")
-        if mode == "balance" and self.runner.sensor_fault is not None:
-            raise ValueError(f"camera: {self.runner.sensor_fault}: Balance is not run without its camera (open the session again)")
+        """Hold: the one mode a session sets itself (a page's `mode idle`). The ball modes are built by host/automodes.py from
+        host/modectx.py's from_real and started as a trial (host/realmodes.py start): not here."""
+        if mode != HELD:
+            raise ValueError(f"mode {mode!r}: a ball mode is a trial (host/realmodes.py start); this session sets {HELD!r}")
         self.require_on()
-        new, plan = self._balance() if mode == "balance" else (None, None)
         with self.runner.lock:
-            if new is not None:
-                new.approach = plan, self.runner.next  # the way home starts at the next tick after it is installed (building took seconds)
-            self.host.mode = new if new is not None else Hold(self.host.setpoint)
-            self.mode = mode
-        self.log.add("mode", mode=mode)
+            self.host.mode = Hold(self.host.setpoint)
+            self.mode = HELD
+        self.log.add("mode", mode=HELD)
 
     def require_on(self) -> None:
         """What anything that drives needs (ValueError: not): the machine on, and the pose known."""
@@ -242,24 +237,6 @@ class Session:
         if self._twin is None:
             self._twin = twin_of(self.ball)
         return self._twin
-
-    def _balance(self) -> tuple:
-        """(Balance about home, the certified straight way there it runs first: host/safety.py; host/automodes.py's build)."""
-        from balance.ball import BALLS  # noqa: PLC0415
-        from balance.camera import Camera  # noqa: PLC0415
-        from balance.control import Balancer, ControlSpec, pivot  # noqa: PLC0415
-        from balance.estimator import KFSpec  # noqa: PLC0415
-        from balance.scenarios import lag  # noqa: PLC0415
-        from dataclasses import replace  # noqa: PLC0415
-
-        from .modes import Balance  # noqa: PLC0415
-
-        p, spec = self.ready()[0], ControlSpec()
-        spec = replace(spec, tilt_max=min(spec.tilt_max, spec.tilt_max if p.tilt_cap is None else p.tilt_cap))
-        plan = self.way_home()
-        ball, cam = BALLS[self.ball], self.applied.camera(Camera(p.rig))
-        return Balance(Balancer(ball.k, pivot(p), spec), ball.k, ball.radius * 1e3, cam, kf=self.applied.kf_noise(cam) or KFSpec(),
-                       lag=self.applied.lag(lag(self.ball)), log=False, base=p.home), plan
 
     def report(self) -> dict:
         st = self.machine.status()

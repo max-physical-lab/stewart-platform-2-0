@@ -57,6 +57,7 @@ class Snapshot:
     ball: str = "golf"
     stage_max: str | None = None  # --stage-max, when the deploy sets it
     tilt_cap: float | None = None  # deg, the Balance cone of this ball (the twin's), None: not known
+    tilt_why: str | None = None  # why the cap cannot be read (modectx.tilt_cap's reason), when it cannot
     planner: bool = False  # the twin (plan and lag fit) is built
     sig: str = "none"  # the calibration signature the ladder's evidence must match (host/ladder.py signature)
     ladder: Ladder | None = None
@@ -96,7 +97,7 @@ def missing(snap: Snapshot, mode: str) -> list[dict]:
     if mode in BALLS and snap.ball not in BALLS[mode]:
         out.append(_missing("ball", f"the ball is {snap.ball}: {mode} takes {' or '.join(BALLS[mode])}"))
     if mode in TILT_MODES and snap.tilt_cap is None:
-        out.append(_missing("tilt_cap"))
+        out.append(_missing("tilt_cap", snap.tilt_why or None))
     if mode != "idle" and not snap.planner:
         out.append(_missing("planner"))
     stage = stage_of(mode, camera_on)
@@ -146,15 +147,27 @@ def snapshot(live) -> Snapshot:
             cf = CalFile(paths.calibration_path(), kind=doc.get("kind", kind))
             steps = {st: cf.status(st) for st in STEPS}
         twin = getattr(s, "_twin", None)
+        cap, why = _cap(twin)
         sensor = s.runner.sensor
         snap = Snapshot(kind=kind, rig=rig, power=s.status().state, lost=s.host.lost, busy=_busy(s),
                         signed=calsign.verdict(doc).ok, steps=steps,
                         camera="none" if sensor is None else ("dead" if sensor.fault else sensor.state),
                         ball=s.ball, stage_max=snap.stage_max, planner=twin is not None,
-                        tilt_cap=twin[0].tilt_cap if twin is not None else None,
+                        tilt_cap=cap, tilt_why=why,
                         sig=signature(doc.get("legmap"), doc.get("sign"), doc.get("turns"), doc.get("zero"), doc.get("current_ma")),
                         ladder=snap.ladder)
     return snap
+
+
+def _cap(twin) -> tuple[float | None, str | None]:
+    """The Balance tilt cap the readiness gate reads (host/modectx.py tilt_cap: the reason when it cannot be read; None: no twin yet)."""
+    from .modectx import tilt_cap  # noqa: PLC0415
+    from balance.control import ControlSpec  # noqa: PLC0415 — (the spec's tilt limit is the cap's other half)
+
+    if twin is None:
+        return None, None
+    cap, why = tilt_cap(twin[0], ControlSpec())
+    return (None if why is not None else cap), why
 
 
 def _busy(s) -> bool:

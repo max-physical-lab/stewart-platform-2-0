@@ -46,7 +46,7 @@ RULES: dict[str, Rule] = {
 
 # rule -> (the step that removes the duplicates, the files that match today). Exact; only shrinks.
 KNOWN: dict[str, tuple[str, set[str]]] = {
-    "KFSpec()": ("P5.1 real half (realsession); host/modes.py default is in the closure: stamp day", {"host/modes.py", "host/realsession.py"}),
+    "KFSpec()": ("P5.1 real half (realsession); host/modes.py default is in the closure: stamp day", {"host/modes.py"}),  # (realsession lost its KFSpec() with the X31 hot commit)
 }
 
 
