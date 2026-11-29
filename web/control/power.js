@@ -2,14 +2,13 @@
 // the firmware's state, each drive's, the fault; host/firmware.py) and its commands — Enable, Clear (stall trips), Release,
 // E-stop (F7, braked and holding) and, on a machine, Reboot a leg. Which ones may run now is the host's (frame.power_can,
 // host/powerrules.py: null = may, else a code whose words are hello.powerWords[code]); the page decides none of it.
-// E-stop is never disabled (DV8). Release takes two presses within ARM_MS; while the host's guard holds it (GUARD: the
-// platform may be tilted or its pose unknown) "Force…" offers a forced release: a person's only (U3), behind "my hand is
-// on the plate" and two presses again. While the machine is not on, no mode drives it: the mode pills wait.
+// E-stop is never disabled (DV8). Release takes two presses within ARM_MS; while the host's guard holds it (a code of
+// hello.powerForceable, host/powerrules.py RELEASE_GUARD: the platform may be tilted or its pose unknown) "Force…" offers a
+// forced release: a person's only (U3), behind "my hand is on the plate" and two presses again. While the machine is not on, no mode drives it: the mode pills wait.
 import { words } from './hostwords.js';
 import { button, checkbox, el, note, tag } from './ui.js';
 
 export const ARM_MS = 3000;
-export const GUARD = new Set(['tilted', 'reads_stale', 'qok_bad', 'pose_unknown']); // a release the user may force
 
 // power {state, drives, fault} -> {text, tone, say}: pure (status.js uses it too).
 export function powerView(p) {
@@ -64,6 +63,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const w = desk.add({ id: 'power', kind: 'card', title: 'Power', sizes: ['s', 'm'], widths: { s: 220, m: 268 }, pinned: true, // the page's one E-stop: never off the desk
     head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, clear, release, stop), forceLink, forceRow, reboot, landRow, status.root] });
   let last = '', why = null, held = null, p0 = null, can = null, armed = { at: -Infinity, what: null }, wordsOf = {}, legs = false;
+  let forceable = new Set(); // the release codes a person may force (hello.powerForceable: the host's release guard)
   const twice = (what, go) => { // the first press arms, a second within ARM_MS sends
     if (armed.what === what && clock() - armed.at < ARM_MS) { armed = { at: -Infinity, what: null }; go(); paint(); return; }
     armed = { at: clock(), what };
@@ -86,7 +86,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     release.disabled = no('release') !== null || !!held;
     release.textContent = live('release') ? 'Confirm release' : 'Release';
     release.title = held ?? sayNo(no('release')) ?? 'disable the drives at rest: the platform falls onto its stops';
-    const guarded = GUARD.has(no('release')) && !held;
+    const guarded = forceable.has(no('release')) && !held;
     forceLink.hidden = !guarded;
     if (!guarded) forceRow.hidden = true;
     forceBtn.disabled = !hand.get();
@@ -111,7 +111,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
       if (why) status.set(why, 'warn');
       paint();
     },
-    hello(m) { wordsOf = m.powerWords ?? {}; legs = (m.verbs ?? []).some((v) => v.type === 'power' && v.action === 'reboot'); paint(); },
+    hello(m) { wordsOf = m.powerWords ?? {}; forceable = new Set(m.powerForceable ?? []); legs = (m.verbs ?? []).some((v) => v.type === 'power' && v.action === 'reboot'); paint(); },
     // host.power {state, drives, fault} | undefined (a host without power); can: frame.power_can
     frame(p, can_) {
       can = can_ ?? null;
