@@ -85,6 +85,7 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 | 球靜置在水平頂板 1 s | 漂移 < 1e-4 mm |
 
 已知限制：plant 沒有馬達以外的延遲；零件的接觸代理是長大 PAD 的凸包片（`twin/outer.py`），球撞到的是它不是網格；頂板是 6 mm 剛性圓柱（壓克力的彎曲與破裂見 `catching/drop.py`）。
+- 零點誤差與延遲估計（P3.9，`tests/test_ident_latency.py`；sim 一次 shake 5 s，每腿 ±1° 零點誤差，真延遲 25 ms）：未修正的 τ 偏 +6 µs（σ 32 µs），用主機 trim 修正後 +10 µs（σ 24 µs）；零點對 τ 的影響低於雜訊，trim 的作用在 FK（腿的真角）。
 
 ### 高速撞擊（`balance/hit.py`；`uv run python -m balance.fidelity` → `design/out/balance/impact.json`）
 

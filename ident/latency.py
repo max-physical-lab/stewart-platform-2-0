@@ -49,9 +49,10 @@ def predict(poses: np.ndarray, cam, local: np.ndarray) -> np.ndarray:
     return out
 
 
-def estimate(run, ik: CrankIK, cam, local: np.ndarray, span=(0.0, 0.1), skip: float = 1.0) -> dict:
-    """τ (s) and its 1σ from the markers' frames after `skip` s of the track; `local`: the markers (k × 3 mm)."""
-    grid, poses = track(run, ik)
+def estimate(run, ik: CrankIK, cam, local: np.ndarray, span=(0.0, 0.1), skip: float = 1.0, trim=None) -> dict:
+    """τ (s) and its 1σ from the markers' frames after `skip` s of the track; `local`: the markers (k × 3 mm); `trim`: the encoders'
+    zero error the host takes out of every read (crank rad, 6), so the track is the host's own (None: none)."""
+    grid, poses = track(run, ik, trim)
     pred = predict(poses, cam, local)
     keep = [(t, px) for t, px in zip(run.frame_t, run.frame_px) if px is not None and t > grid[0] + skip + span[1] and t < grid[-1]]
     ts, obs = np.array([t for t, _ in keep]), np.array([px for _, px in keep])  # (F,), (F, k, 2)
