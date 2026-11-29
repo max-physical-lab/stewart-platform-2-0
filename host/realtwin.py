@@ -33,9 +33,13 @@ def twin_of(ball: str):
 
 def home_plan(safety, rig: dict, rate: float, start, home, speed: float = 0.5):
     """The way from `start` to `home` certified in the motion space (host/safety.py move: ValueError if it leaves it) and planned
-    (host/plan.py plan_path, at `speed` of the fastest: half for a way home, a page's Go sets its own)."""
+    (host/plan.py plan_path, at `speed` of the fastest: half for a way home, a page's Go sets its own); its crank acceleration at the tick
+    is held to the cap here (X68, host/accel_check.py: ValueError, refused before it runs; the runtime guard in realrun is the detector)."""
+    from .accel_check import check_poses  # noqa: PLC0415
     from .motion import Motion  # noqa: PLC0415
     from .plan import plan_path  # noqa: PLC0415
 
     pts = safety.move(np.asarray(start, float), np.asarray(home, float))
-    return plan_path(Motion(rig, rate).planner, rate, [np.asarray(start, float), *pts[1:]], speed)
+    plan = plan_path(Motion(rig, rate).planner, rate, [np.asarray(start, float), *pts[1:]], speed)
+    check_poses(rig, [plan(i / rate) for i in range(int(plan.T * rate) + 1)], rate, "the way there")
+    return plan

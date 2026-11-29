@@ -87,8 +87,8 @@ def missing(snap: Snapshot, mode: str) -> list[dict]:
     out += [_missing("step", f"calibration step {st} is {snap.steps.get(st, 'todo')}", step=st)
             for st in STEP_NEEDS.get(mode, ()) if snap.steps.get(st) != "done"]
     camera_on = snap.camera != "none"
-    if (mode != "balance" or camera_on) and snap.camera != "live":
-        out.append(_missing("camera", f"camera is {snap.camera}"))
+    if "camera" in getattr(MODES.get(mode), "needs", ()) and camera_on and snap.camera != "live":  # only a mode that uses it (modereg needs): Balance without
+        out.append(_missing("camera", f"camera is {snap.camera}"))  # one is S1; Stream never needs it (it refused Stream, user 11-30)
     if mode in BALLS and snap.ball not in BALLS[mode]:
         out.append(_missing("ball", f"the ball is {snap.ball}: {mode} takes {' or '.join(BALLS[mode])}"))
     if mode in TILT_MODES and snap.tilt_cap is None:
