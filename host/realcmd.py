@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from hwc.serve.inbox import refusal
 
-from . import agentarm, calverbs, leasing, modegate, realmachine, realmodes, realmove, realrecord, realscripts, scriptverb, verbs, wire
+from . import agentarm, calverbs, leasing, modegate, realmachine, realmodes, realmove, realrecord, realscripts, scriptverb, streamverb, verbs, wire
 from host import rigverbs
 from .policy import KINDS, REAL_POLICY
 
@@ -137,11 +137,8 @@ def run(live, page, msg: dict) -> None:
             live.crank.note = rigverbs.move(live.crank, msg)
     elif kind == "move":
         realmove.start(live, page, msg)
-    elif kind == "stream" and live.crank is not None:  # the crank-level rig's stream (host/rigverbs.py stream)
-        with live.crank.lock:
-            live.crank.note = rigverbs.stream(live.crank, msg)
-    elif kind == "stream":
-        raise ValueError("stream: the platform's stream is not on the real machine yet (the sim's is)")
+    elif kind == "stream":  # host/streamverb.py: the one handler of the verb (its backend: crank-level, or the platform's refusal)
+        streamverb.stream(live, page, msg)
     elif kind == "stopScript":
         scriptverb.stop_script(live, page, msg)
     elif kind == "fw":

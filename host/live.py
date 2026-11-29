@@ -40,7 +40,7 @@ from .host import Hold, Host
 from .machine import calibrate, machine_clocks, wired
 from .motion import Motion
 from .plan import plan_path
-from . import automodes, certify, clock, commands, modectx, progress, rallylive, report, returner
+from . import automodes, certify, clock, commands, modectx, progress, rallylive, report, returner, streamverb
 from .policy import POLICY, admit, refusal
 from .livestate import Built, camera_sensor
 from .runner import Runner
@@ -217,7 +217,7 @@ class Live(Built):
             return
         if mode == "stream":
             try:
-                self.safety.start(commands.rest(self))  # where the host comes to rest (a stream's filter: its target)
+                self.safety.start(streamverb.rest(self))  # where the host comes to rest (a stream's filter: its target)
             except ValueError:  # motion's plan and filter advance only while it is the host's mode
                 if h.mode is self.motion and (self.motion.plan is not None or self.motion.filter.moving()):
                     raise ValueError("still moving outside the motion space: Stream once it has settled") from None

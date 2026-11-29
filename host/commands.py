@@ -16,7 +16,7 @@ from .host import Hold
 from .motion import as_pose
 from .plan import plan_path
 from .rigdata import MOVE_SPEED
-from . import disturb, modectx, modegate, powerrules, powerview, rallylive, returner, scriptverb, world
+from . import disturb, modectx, modegate, powerrules, powerview, rallylive, returner, scriptverb, streamverb, world
 from .aims import RETURN_RANGE, return_aim
 
 
@@ -26,18 +26,8 @@ def apply(live, msg: dict, page=None) -> None:
     kind, h = msg["type"], live.host
     if kind == "mode":
         live._set_mode(msg["mode"], page)
-    elif kind == "stream":
-        if live.mode != "stream":
-            raise ValueError("stream: switch to Stream first")
-        if live.entering is None and live.motion.plan is not None:  # a move running under the stream: to its end
-            live.entering = live.motion.plan.end
-        if live.entering is not None:  # on the way (into the space, or a move's): the latest target waits (_power)
-            live.held, live.target_by = as_pose(msg["pose"]), page
-            return
-        if not live.safety.anchored:  # a refused start or a dead gate since: anew where the host rests
-            live.safety.start(rest(live))
-        streamed(live, live.safety.stream(as_pose(msg["target"])))  # as far as the space lets it (maybe later)
-        live.target_by = page
+    elif kind == "stream":  # host/streamverb.py: the one handler of the verb
+        streamverb.stream(live, page, msg)
     elif kind == "move":  # modeless (04 P1.4): a Go from another mode enters Move first (at once: not homing); a dry one plans only
         speed = float(msg.get("speed", MOVE_SPEED["platform"]))  # the one share of the budget (host/rigdata.py MOVE_SPEED)
         if not 0 < speed <= 1:
@@ -167,23 +157,12 @@ def power(live) -> None:
         live.entering = live.held = None
 
 
-def rest(live):
-    """Where the host comes to rest: the stream filter's target (a certified pose: the last
-    one streamed, a move's end) while it streams or moves, else its setpoint."""
-    h = live.host
-    return live.motion.target() if h.mode is live.motion else h.setpoint
-
-
-def streamed(live, pose) -> None:
-    """A certified stream pose (None: not back yet, host/wallgate.py) to the host, while it streams."""
-    if pose is not None and live.mode == "stream" and live.entering is None:
-        live.motion.stream(pose)
 
 
 def walked(live) -> None:
     """What the gate certified since the last chunk: the stream's pose, ranges to the
     page that asked, errors to every page."""
-    streamed(live, live.safety.poll())
+    streamverb.streamed(live, live.safety.poll())
     if (why := live.motion.filter.take_refusal()) is not None:  # the stream stopped short of a gravity limit
         live.emit({"type": "error", "message": f"stream: {why}"})
     while live.safety.replies:

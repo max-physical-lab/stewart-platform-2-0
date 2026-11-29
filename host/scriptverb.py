@@ -8,17 +8,9 @@ tables (host/commands.py for sim, host/realcmd.py for real) call these and nothi
 from __future__ import annotations
 
 from . import realscripts, rigverbs, verbs
+from .backends import SIM, where
 from .host import Hold
 from .scripts import SCRIPTS, ScriptRun
-
-SIM = "sim"
-
-
-def where(live) -> tuple[str, str]:
-    """(machine, rig): a sim live has no rig_kind (host/reallive.py sets it on a real one); a real live's crank is its Engine."""
-    if getattr(live, "rig_kind", None) is None:
-        return SIM, verbs.PLATFORM
-    return "real", verbs.CRANK if live.crank is not None else verbs.PLATFORM
 
 
 def script(live, page, msg: dict) -> None:
