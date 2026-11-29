@@ -144,19 +144,9 @@ def _assets(tmp_path, contacts=None, signature=None):
     return tmp_path / "stewart.xml"
 
 
-def test_a_plant_refuses_contacts_checked_for_another_space(tmp_path, motion_space_json):
-    """balance/contacts.py stamps the model last in npm run space, once released and dragged it passed no
-    part through another: a failed check leaves the old stamp (or none). The check and the certifier
-    before it (surveyed=False) run without."""
-    xml = _assets(tmp_path, contacts="deadbeef")
-    with pytest.raises(RuntimeError, match="contacts .* not checked .*deadbeef"):
-        Plant(None, xml=xml)
-    assert Plant(None, xml=xml, surveyed=False).signature == motion_space_json["signature"]
-
-
 def test_a_plant_refuses_a_motion_space_older_than_the_assets_beside_it(tmp_path):
     """motion_space.json and the model agree with each other (twin/constrain.py wrote one from the other)
     but not with the rig, catalog and joint tables they were computed for: SEARCH, CLEAR or ERR moved on."""
     xml = _assets(tmp_path, contacts="deadbeef", signature="deadbeef")
     with pytest.raises(RuntimeError, match="not the motion space the assets beside it define now"):
-        Plant(None, xml=xml, surveyed=False)
+        Plant(None, xml=xml)

@@ -90,12 +90,9 @@ def test_every_proxy_contains_its_parts(model, rig_json, catalog_json, glb_verti
             assert np.min([outside(model, gm, pts) for gm in geoms], axis=0).max() <= TOL_MM * MM, (stem, pid)
 
 
-def test_every_proxy_collides_but_by_design_checked_for_this_motion_space(mjcf_path, model, motion_space_json):
+def test_every_proxy_collides_but_by_design(model):
     """No declared pairs: every proxy and the plate cylinder collide (bit DYN); excluded only a crank and
     its drive (the bore), each mount and the plate, every two mounts (welded rigid to it)."""
-    texts = {t.get("name"): t.get("data") for t in ET.parse(mjcf_path).iter("text")}
-    assert texts.get("contacts") == motion_space_json["signature"], \
-        "stewart.xml's contacts are not checked for motion_space.json: run `npm run space`"
     assert model.npair == 0
     px = [i for i in range(model.ngeom) if model.geom(i).name.startswith("px_")] + [model.geom("plate").id]
     assert all(model.geom_contype[g] & DYN and model.geom_conaffinity[g] & DYN for g in px)

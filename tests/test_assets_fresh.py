@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from balance import fresh, plant
+from balance import plant
 from source import assetsfresh, provenance
 
 
@@ -14,7 +14,6 @@ def ok(monkeypatch):
     """Every check passes; each test then breaks one of them."""
     monkeypatch.setattr(plant, "_constrained", lambda xml: ("sig", None, None))
     monkeypatch.setattr(provenance, "check", lambda product, path=None, **k: None)
-    monkeypatch.setattr(fresh, "check_fresh", lambda xml, signature, surveyed=True: None)
 
 
 def test_fresh_passes(ok):
@@ -37,22 +36,13 @@ def test_build_refusal_names_the_check_and_assets(ok, monkeypatch):
     assert "build content hashes" in line and "npm run assets" in line and "\n" not in line
 
 
-def test_contacts_refusal_names_the_check_and_space(ok, monkeypatch):
-    def refuse(xml, signature, surveyed=True):
-        raise RuntimeError("the contacts of stewart.xml were not checked for assets/motion_space.json (None vs sig): run `npm run space`")
-    monkeypatch.setattr(fresh, "check_fresh", refuse)
-    line = assetsfresh.stale() or ""
-    assert "balance/fresh.py" in line and "npm run space" in line and "\n" not in line
-
-
 def test_the_runtime_order_is_kept(ok, monkeypatch):
-    """The motion space is read first (the signature the contacts are checked against), then the build, then the contacts."""
+    """The motion space is read first, then the build."""
     seen = []
     monkeypatch.setattr(plant, "_constrained", lambda xml: (seen.append("space"), ("sig", None, None))[1])
     monkeypatch.setattr(provenance, "check", lambda product, path=None, **k: seen.append("build"))
-    monkeypatch.setattr(fresh, "check_fresh", lambda xml, signature, surveyed=True: seen.append(("contacts", signature)))
     assetsfresh.stale()
-    assert seen == ["space", "build", ("contacts", "sig")]
+    assert seen == ["space", "build"]
 
 
 def test_no_mtime_anywhere_in_the_check():
@@ -65,7 +55,7 @@ def test_no_mtime_anywhere_in_the_check():
 
 
 def test_cli_exit_status_and_one_line(ok, monkeypatch, capsys):
-    monkeypatch.setattr(fresh, "check_fresh", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("contacts: run `npm run space`")))
+    monkeypatch.setattr(plant, "_constrained", lambda xml: (_ for _ in ()).throw(RuntimeError("stale: run `npm run space`")))
     assert assetsfresh.main() == 1
     err = capsys.readouterr().err
     assert err.startswith("stale assets") and err.count("\n") == 1 and "npm run space" in err

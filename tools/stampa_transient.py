@@ -75,7 +75,7 @@ def main() -> None:
     assert pa and pb  # both parts have proxies (twin/proxies.py)
     xml = ASSETS / "stewart.xml"
     _, f = drag(xml, POINT, DRAG_N * np.r_[U, 0.0], t_max, t_max)
-    plant = Plant(ball=None, xml=xml, powered=False, surveyed=False)
+    plant = Plant(ball=None, xml=xml, powered=False)
     m, d = plant.m, plant.d
     space = Space()
     try:

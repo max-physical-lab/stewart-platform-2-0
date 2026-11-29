@@ -64,7 +64,7 @@ def main() -> None:
     q38 = state_at_row()
     for dm in dmaxs:
         xml = variant(dm)
-        plant = Plant(ball=None, xml=xml, powered=False, surveyed=False)  # this model, at rest
+        plant = Plant(ball=None, xml=xml, powered=False)  # this model, at rest
         m, d = plant.m, plant.d
         d.qpos[:] = q38
         mujoco.mj_forward(m, d)
