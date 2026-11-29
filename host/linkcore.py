@@ -49,6 +49,7 @@ class LinkCore:
         self.adoptable: frozenset[int] = frozenset()  # CRCs a calibration journal says the G474 may hold (host/rezero.py journal_crcs): taken as they are, reconcile decides
         self.expect_fw = calib.expected_fw  # the firmware hash it must report, if the calibration names one
         self.lock, self.wlock = threading.Lock(), threading.Lock()  # state; writes
+        self.pump_lock = threading.Lock()  # held by the reader while it pumps the pipe; a diagnosis read takes it (host/realdiag.py)
         self.cond = threading.Condition(self.lock)
         self.tp: Transport | None = None
         self.tap: WireTap | None = None  # a read-only byte tap (host/shadow/wiretap.py WireTap): the raw log's bytes, also to the shadow

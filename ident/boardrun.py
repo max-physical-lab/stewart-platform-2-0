@@ -26,7 +26,7 @@ from pathlib import Path
 import numpy as np
 
 from balance.kin import CrankIK
-from balance.plant import ASSETS
+from host.crankrig.crankmap import q_th
 
 BOX = np.array([8.0, 8.0, 8.0, 3.0, 3.0, 5.0])  # half-range: x y z mm, roll pitch yaw deg (z about ZMID)
 ZMID = 3.0
@@ -60,18 +60,13 @@ def design(scale: float, seed: int = 7) -> np.ndarray:
     return out
 
 
-def theta_of(q_deg: np.ndarray) -> np.ndarray:
-    """The host's crank angle (deg, 0 at pose 0) -> legsd's theta (ident/boardcal.th_q inverted)."""
-    return np.array([16 - q if i % 2 == 0 else 16 + q for i, q in enumerate(q_deg)])
-
-
 def thetas(ik: CrankIK, poses: np.ndarray, steps: int = 20) -> np.ndarray:
     """Each pose's legsd theta, walked from the one before in `steps` (the branch followed, never jumped)."""
     out, q, prev = [], ik.solve(np.zeros(6)), np.zeros(6)
     for p in poses:
         for s in np.linspace(0, 1, steps + 1)[1:]:
             q = ik.solve(prev + s * (p - prev), prev=q)
-        out.append(theta_of(np.degrees(q)))
+        out.append(np.array([q_th(i, d) for i, d in enumerate(np.degrees(q))]))
         prev = p
     return np.array(out)
 
@@ -95,6 +90,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("step", choices=("plan",))
     ap.add_argument("--scale", type=float, default=0.5)
+    from balance.plant import ASSETS  # noqa: PLC0415 (the simulator's assets: main only; the poses and segments are pure, for the hub too)
     ap.add_argument("--rig", type=Path, default=ASSETS / "rig.json")
     a = ap.parse_args()
     ik = CrankIK(json.loads(a.rig.read_text()))

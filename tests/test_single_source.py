@@ -13,6 +13,7 @@ import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 ROOT = Path(__file__).resolve().parent.parent
 SELECTED_BY = ("*.py", "*.js", "*.mjs", "*.sh", "lab")  # any source file may add a duplicate
@@ -35,7 +36,6 @@ RULES: dict[str, Rule] = {
     "const CAN": Rule(r"\bconst CAN\b", ("web/*.js", "web/*.mjs", "web/*.html"), most=0),
     "calibration_sha": Rule(r"^def sha\b", ("host/*.py",)),  # P0.1: host/calstore.py sha() is the one calibration hash
     "th_q/theta_of": Rule(r"^def (th_q|theta_of)\b", PY),
-    "marker 0.75": Rule(r"marker\s*=\s*0\.75 \*", PY),
     "glide lambda": Rule(r"lambda sp: plan_path", ("host/*.py",)),
     "KFSpec()": Rule(r"KFSpec\(\)", ("host/*.py",)),
     "FIRST_SCALE": Rule(r"^FIRST_SCALE\s*=", ("host/*.py",)),
@@ -46,10 +46,6 @@ RULES: dict[str, Rule] = {
 
 # rule -> (the step that removes the duplicates, the files that match today). Exact; only shrinks.
 KNOWN: dict[str, tuple[str, set[str]]] = {
-    "MODES": ("P1.4b (realsession: after P0)", {"host/modereg.py", "host/realsession.py"}),
-    "const CAN": ("P1.8", {"web/zmove/main.js"}),  # the playground's went in P1.6 (frame.power_can)
-    "th_q/theta_of": ("P3.1", {"host/legs/safety.py", "ident/boardcal.py", "ident/boardrun.py"}),
-    "marker 0.75": ("P3.1", {"ident/boardcal.py", "vision/backing.py", "vision/camd.py", "vision/target.py"}),
     "glide lambda": ("P5.1", {"host/rallylive.py", "host/returner.py"}),
     "KFSpec()": ("P5.1", {"host/live.py", "host/modes.py", "host/realsession.py"}),
 }
@@ -116,7 +112,11 @@ def first_known() -> dict[str, tuple[str, set[str]]]:
         return KNOWN
     src = subprocess.run(["git", "show", f"{shas[-1]}:{rel}"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     value = next(n.value for n in ast.parse(src).body if isinstance(n, ast.AnnAssign) and getattr(n.target, "id", "") == "KNOWN" and n.value)
-    return ast.literal_eval(value)
+    known = cast(dict[str, tuple[str, set[str]]], ast.literal_eval(value))
+    return {k: (step, {RENAMED.get(f, f) for f in files}) for k, (step, files) in known.items()}
+
+
+RENAMED = {"host/legs/safety.py": "host/crankrig/crankmap.py"}  # a file that moved (00-R23): the same duplicate under its new name, not a new one
 
 
 def test_known_only_shrinks() -> None:

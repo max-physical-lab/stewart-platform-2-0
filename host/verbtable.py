@@ -5,7 +5,7 @@ A new verb is a row here and in 12, in the same commit; a row's name never chang
 
 from __future__ import annotations
 
-from .verbs import ALL, BOTH, MACHINE, SIM, Verb, args
+from .verbs import ALL, BOTH, CRANK, MACHINE, SIM, Verb, args
 
 BALL_ACTIONS = ("place", "drop", "throw", "flick", "push", "remove")  # the world's hand (host/world.py)
 DISTURB_ACTIONS = ("disturb", "undisturb", "stream")  # the world's disturbances (host/disturb.py)
@@ -72,5 +72,42 @@ VERBS: tuple[Verb, ...] = (
     _sim("kind", args=args("kind:str@"), widget="pitcher.kind", cli="sim kind NAME"),
     _sim("disturb", widget="disturb.add"),
     _sim("stream", widget="disturb.stream"),
+    # ---- the crank-level rig (12 §3.6, P1.7): the legs' verbs, and the calibration verbs that act on the running machine ----
+    Verb("legs", "start", kinds=MACHINE, rigs=frozenset({CRANK}), args=args("mode?:enum(host.crankrig.crankmap:LEG_MOVES) to?:num peak:num gate?:num traj?:traj dt?:num cmd_sha1?:str"),
+         cli="legs start --traj FILE [--dt S] [--peak P] [--gate G]", agent_arm=True, summary="a run of the legs: arrive, roundtrip or a sampled trajectory",
+         owner="P1.7"),
+    Verb("legs", "pause", kinds=MACHINE, rigs=frozenset({CRANK}), cli="legs pause", agent_arm=True, summary="pause the run (holds where it stands)", owner="P1.7"),
+    Verb("legs", "resume", kinds=MACHINE, rigs=frozenset({CRANK}), cli="legs resume", agent_arm=True, summary="resume the run", owner="P1.7"),
+    Verb("legs", "move", kinds=MACHINE, rigs=frozenset({CRANK}), args=args("legs:legs@ theta:num@ peak?:num"), cli="legs move LEGS THETA [--peak P]",
+         agent_arm=True, summary="move legs to a theta (min-jerk, at most peak deg/s)", owner="P1.7"),
+    Verb("legs", "recover", kinds=MACHINE, rigs=frozenset({CRANK}), cli="legs recover", agent_arm=True,
+         summary="the way out of a fault that needs no one at the machine (host/crankrig/recover.py)", owner="P1.7"),
+    Verb("fw", "log", kinds=MACHINE, rigs=BOTH, args=args("wait?:num"), cli="fw log [--wait S]", agent_arm=True,
+         summary="the G474's console (LOG!: its last lines and counters), read with the drives off (13 §A4)", owner="P1.9b"),
+    # ---- calibration (12 §3.5, P3.5a): the reads are free; the writes and the drives are calrun's (lease, drives: dropped by Stop) ----
+    Verb("cal", "status", kinds=ALL, rigs=BOTH, lease="free", cli="cal status", summary="the calibration file: rev, sign-off verdict, zero, turns, trims",
+         owner="P3.5a"),
+    Verb("cal", "history", kinds=ALL, rigs=BOTH, lease="free", args=args("limit?:int"), cli="cal history [--limit N]",
+         summary="the file's revs, newest last (actor, reason, keys)", owner="P3.5a"),
+    Verb("cal", "diff", kinds=ALL, rigs=BOTH, lease="free", args=args("a:int@ b:int@"), cli="cal diff A B",
+         summary="what changed between two revs (keys: the old and new values)", owner="P3.5a"),
+    Verb("calrun", "lens.record", kinds=MACHINE, rigs=BOTH, drives=True, args=args("name:slug@ seconds?:int"),
+         cli="cal lens-record NAME [--seconds S]", summary="camd records a lens run for the hand-held board (no machine moves; 06 P3.5b)", owner="P3.5b"),
+    Verb("calrun", "signoff", kinds=MACHINE, rigs=BOTH, drives=True, args=args("statement:str basis:str expect_rev:int"), gui_only=("*",),
+         cli_why="U3 (2026-11-28): a sign-off is the user's own act, at the playground only", summary="the operator's sign-off of the wiring (calsign.signoff)",
+         owner="P3.5a"),
+    Verb("calrun", "restore", kinds=MACHINE, rigs=BOTH, drives=True, args=args("rev:int@ expect_rev:int"), cli="cal restore REV --expect-rev N",
+         agent_arm=True, summary="the file as it was at a rev, as a new rev (off only; a sign-off is not restored)", owner="P3.5a"),
+    Verb("calrun", "board.record", kinds=MACHINE, rigs=frozenset({CRANK}), drives=True, lease="lease", args=args("name:slug@ scale?:num"),
+         cli="cal board-record NAME [--scale K]", agent_arm=True,
+         summary="the board calibration's still poses, driven by the hub (06 P3.6; the crank-level rig: the catalog's 'platform' is P3.6's own note)", owner="P3.6"),
+    Verb("calrun", "trim", kinds=MACHINE, rigs=frozenset({CRANK}), drives=True, args=args("leg:leg@ deg:num@"), cli="cal trim LEG DEG", agent_arm=True,
+         summary="move one leg's zero by DEG (|deg| <= 2) while it is on", owner="P1.7"),
+    Verb("calrun", "current", kinds=MACHINE, rigs=BOTH, drives=True, args=args("ma:ma6@"), cli="cal current MA", agent_arm=True,
+         summary="the drives' working current (off only)", owner="P1.7"),
+    Verb("calrun", "zero.apply", kinds=MACHINE, rigs=BOTH, drives=True,
+         args=args("source:enum(host.calverbs:ZERO_SOURCES) legs:legs truth_deg?:deg6 expect_rev:int keep_fraction?:bool"),
+         cli="cal zero --source S --legs L [--truth-deg a,b,c,d,e,f] --expect-rev N", agent_arm=True,
+         summary="make legs read the given theta (host/rezero.py: the only re-zero)", owner="P1.7"),
 )
 assert {v.type for v in VERBS if v.type in ("claim", "power", "mode")} and ALL  # (ALL: the default kinds)

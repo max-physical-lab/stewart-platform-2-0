@@ -27,12 +27,12 @@ import numpy as np
 from balance.camera import Camera
 from balance.sensor import Frame
 
+from .clockmap import Anchor
 from .detect import Detection, Detector, DetectorSpec
 from .source import Grab, Source
 
 NO_TRUTH = np.full(2, np.nan)  # Frame.truth: the real machine has none
 MAX_GAP = 0.06  # s: a ball last seen longer ago than this is searched for, not tracked
-JUMP_S = 0.1  # s: host clock − source clock moving this far from its anchor is a jump (a rebuilt plant), not drift (a chunk is 4 ms × timescale)
 
 
 class VisionSensor:
@@ -50,8 +50,8 @@ class VisionSensor:
         self.log: deque[tuple[Frame, Detection | None]] = deque(maxlen=keep or 1)
         self.keep, self.probe = keep, probe  # probe(gray, frame, grab): called on the thread per frame (vision/latency.py reads the LED from it)
         self.stamp = "none"
+        self.anchor = Anchor()
         self.offset: float | None = None  # host clock − source clock, set at the first frame (`_anchor`)
-        self.last_now: float | None = None  # the host clock at the last frame
         self.last_t = -np.inf
         self.last_cap: float | None = None
         self.last_image: np.ndarray | None = None  # the newest gray frame (a reference: tools draw on it)
@@ -137,16 +137,11 @@ class VisionSensor:
         if self.clock is None:
             self.offset = 0.0
             return
-        now = self.clock()
-        d = now - self.source.now()
-        if self.offset is not None and abs(d - self.offset) > JUMP_S:
+        if self.anchor.update(self.clock(), self.source.now()):
             self.n["reanchored"] += 1
             self.last_t = -np.inf
             self.hist.clear()
-            self.offset = None
-        if self.offset is None or now == self.last_now:
-            self.offset = d
-        self.last_now = now
+        self.offset = self.anchor.offset
 
     def _process(self, g: Grab) -> None:
         self._anchor()

@@ -1,6 +1,6 @@
-"""The daemon loop's period statistics: one iteration per 1/hz; an overrun is a period beyond OVERRUN / hz.
+"""The crank-level loop's period statistics: one iteration per 1/hz; an overrun is a period beyond OVERRUN / hz.
 
-Pure (no clock, no I/O): the daemon feeds `observe(period_s)` once per iteration. `summary()` is the whole life of the daemon; `mark()`
+Pure (no clock, no I/O): the LegsLoop feeds `observe(period_s)` once per iteration. `summary()` is the whole life of the loop; `mark()`
 starts a window (a run's own numbers, from its arming) and `window()` reads it. Both report the same keys:
 {"loop_ms_max", "loop_ms_mean", "overruns", "loops"} (ms; 0.0 with no iteration yet)."""
 

@@ -18,16 +18,9 @@ from balance.kin import ZERO
 
 from .dynamics import Dynamics
 from .plan import Path, Plan, plan_path
+from .poseio import as_pose  # noqa: F401 (re-exported: the page's pose check lives in poseio, light enough for the real path)
 from .streambudget import StreamBudget
 from .setpoint import StreamFilter
-
-
-def as_pose(x) -> np.ndarray:
-    """A pose from outside (a page): 6 finite numbers [mm, deg], else ValueError."""
-    p = np.asarray(x, float)
-    if p.shape != (6,) or not np.isfinite(p).all():
-        raise ValueError(f"pose {x!r}: want 6 finite numbers [x, y, z mm, roll, pitch, yaw deg]")
-    return p
 
 
 class Motion:

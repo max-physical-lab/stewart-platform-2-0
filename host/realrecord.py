@@ -27,10 +27,13 @@ from ident.log import Recorder
 from ident.log import Run
 from source import provenance
 
-from . import certify, hostframe, robotjson
+from . import certify, paths, robotjson
 from .calstore import sha as calibration_sha
 from .host import ZERO, Host
-from .record import FPS, OUT, run_doc, setpoint_joints
+
+# The makers of a file (the IK of the pose, the run document) load MuJoCo through host/record.py and host/hostframe.py: they are imported
+# where they run (document, make), so the real machine's process imports this module without the simulator (10-C10, 07 F4).
+OUT = paths.runs_dir()  # the recordings' folder: record.OUT's value (the -o default there)
 
 NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 RESERVED = {"index"}  # the run list's own file (index.json)
@@ -82,10 +85,13 @@ class Recording:
 def document(rig: dict, run: Run, trim, name: str, label: str, meta: dict, sent: list | None = None) -> dict:
     """The hwc.run/1 document of `run` (ident/log.py Run): see the module's doc; host/record.py's run_doc puts it together.
     `sent` (the runner's per-tick (t, angles), when there is one): extra.sent, one row per sample, the angles the host sent that tick."""
+    from .hostframe import Aim  # noqa: PLC0415 (MuJoCo: host/hostframe.py -> host/plan.py)
+    from .record import FPS, run_doc, setpoint_joints  # noqa: PLC0415 (MuJoCo: host/record.py -> balance/plant.py)
+
     dt = float(np.median(np.diff(run.tick_t)))
     step = max(1, round(1 / FPS / dt))
     idx = np.arange(0, len(run.tick_t), step)
-    ref, aim = Host(rig), hostframe.Aim(rig)
+    ref, aim = Host(rig), Aim(rig)
     trim = np.zeros(6) if trim is None else np.asarray(trim, float)
     pose, last = [], ZERO.copy()
     for i in idx:

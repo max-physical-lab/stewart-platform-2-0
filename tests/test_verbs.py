@@ -21,12 +21,12 @@ OLD_KINDS = {"mode", "stream", "move", "script", "stopScript", "ranges", "return
 TAKE = ("claim", "take")  # P1.3b (U2): a person's takeover, every connection may send it (gui_only decides, host/leasing.py)
 READY = ("readiness", "get")  # P1.4: every page's, paused too
 DELIBERATE = {
-    ("free", "sim"): ({TAKE, READY}, {REL}),  # Release is guarded on every kind: the holder's
-    ("free", "real"): ({SS, TAKE, READY, ("agent", "arm")}, set()),  # a script's Stop is every page's (realcmd.py:3 always said so); agent.arm: a GUI's (P1.11)
-    ("drives", "real"): (set(), {"stream", "record"}),  # no stream on real; {type: record} is gone (00-R3: script's record)
+    ("free", "real"): ({SS, TAKE, READY, ("agent", "arm"), ("cal", "status"), ("cal", "history"), ("cal", "diff")}, set()),  # the cal reads (P3.5a): free
+    ("free", "sim"): ({TAKE, READY, ("cal", "status"), ("cal", "history"), ("cal", "diff")}, {REL}),  # Release is guarded on every kind: the holder's; the cal reads answer on the sim too (P3.5b); agent.arm: a GUI's (P1.11)
+    ("drives", "real"): ({"calrun"}, {"stream", "record"}),  # no stream on real; {type: record} is gone (00-R3: script's record); calrun: writes drive (P3.5a)
     ("coalesced", "real"): (set(), {"stream", "ranges"}),  # sim-only types
-    ("with_action", "sim"): ({"claim", "readiness"}, set()),  # claim.take, readiness.get
-    ("with_action", "real"): ({"claim", "readiness", "agent"}, {"sim"}),
+    ("with_action", "sim"): ({"claim", "readiness", "cal"}, set()),  # claim.take, readiness.get, cal (P3.5b)
+    ("with_action", "real"): ({"claim", "readiness", "agent", "legs", "calrun", "fw", "cal"}, {"sim"}),  # legs, calrun: the crank-level rows (P1.7); fw: the console (P1.9b)
 }
 
 
@@ -41,7 +41,7 @@ def test_derived_policy_equals_previous_except_listed():
             assert _diff(field, kind, old) == DELIBERATE.get((field, kind), (set(), set())), (field, kind)
     assert verbs.policy_for("emu") == verbs.policy_for("real")
     assert verbs.taken("sim") - OLD_TAKEN == {("claim", None), READY} and OLD_TAKEN <= verbs.taken("sim")  # claim: D18 (no simulated time)
-    assert verbs.message_types() == OLD_KINDS - {"record"} | {"readiness", "agent"}
+    assert verbs.message_types() == OLD_KINDS - {"record"} | {"readiness", "agent", "legs", "calrun", "fw", "cal"}
 
 
 def test_rows_unique_and_type_level_flags_are_uniform():

@@ -24,14 +24,15 @@ from typing import Callable
 import numpy as np
 
 from . import wire
+from .machdiag import ConsoleRead, DiagRefused  # noqa: F401 — DiagRefused: the console read's refusal (absent.py, realcmd)
 from .calib import MAX_TURNS, Calib
-from .linkcore import LINK_TIMEOUT, Q_MAX, REPLY_TIMEOUT  # noqa: F401 — re-exported
+from .linkcore import LINK_TIMEOUT, LOCK_WAIT, Q_MAX, REPLY_TIMEOUT  # noqa: F401 — re-exported
 from .linkio import Clock, EventLog, LinkClosed, LinkError, Transport
 from .linksup import CONNECT_TIMEOUT, RECONNECT, RUNNING, Supervisor, running  # noqa: F401 — re-exported
 from .machine import Status
 
 
-class RealMachine(Supervisor):
+class RealMachine(ConsoleRead, Supervisor):
     def __init__(self, connect: Callable[[], Transport], calib: Calib, clock: Clock | None = None,
                  log: EventLog | None = None, link_timeout: float = LINK_TIMEOUT):
         super().__init__(connect, calib, clock, log, link_timeout)
@@ -162,6 +163,13 @@ class RealMachine(Supervisor):
         if action == "reboot" and msg.status.state not in ("off", "fault"):
             raise ValueError(f"reboot: not while {msg.status.state} (off or fault only)")
         self._command(action, leg)
+
+    def set_calib(self, new) -> None:
+        """The calibration the host holds from now (a `calrun.current`: the file's new keys). Its CONFIG is expected from now on, and an off
+        G474 holding another is sent ours at once (the supervision: cfg_sent in the past)."""
+        with self.cond:
+            self.calib, self.expect = new, new.config().crc
+            self.cfg_sent = -1e9
 
     def origin(self, turns: dict[int, int]) -> None:
         """ORIGIN (host/wire.py): set each leg's whole crank turn (`turns`: leg -> k) in the G474's frame, live: nothing moves. Only while off

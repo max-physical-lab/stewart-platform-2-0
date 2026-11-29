@@ -2,6 +2,7 @@
  * counters, the load and stall statistics the console and the backup registers report. Nothing else includes it. */
 #ifndef APP_PRIV_H
 #define APP_PRIV_H
+#include "fw_diag.h"
 #include "hal_port.h"
 
 #define STALL_MARK 0x57A11ED5U
@@ -24,6 +25,9 @@ extern uint32_t prof_total, prof_irq, starve_n, starve_max;
 extern char boot_note[256], boot_note2[400];
 void watchdog_init(void);
 void crash_report(void);
+
+/* hal_uart.c: the console history ring (the lines the console said; LOG! dumps it) */
+const fw_hist *hal_console_ring(void);
 
 /* usb_link.c */
 void dfu_if_asked(void);

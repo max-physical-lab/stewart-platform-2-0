@@ -1,4 +1,4 @@
-"""The legs bench's limits and the checks of what a client asks (pure: numbers in, numbers or `Refused` out).
+"""The legs bench's limits and the checks of what a client asks (pure: numbers in, numbers or `Refused` out). Moved here from host/legs/safety.py (00-R23).
 
 Theta is a leg's crank angle as the bench calls it (90 = vertical up, 0 = horizontal out); q is the G474's crank rad/deg. The limits:
   HOLD_ERR / RAMP_ERR  deg a leg may read from its command (held / ramped) before Stop: the one limit of a hold or a `move`

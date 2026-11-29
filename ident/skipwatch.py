@@ -25,7 +25,7 @@ import copy
 import glob
 import json
 import sys
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -57,6 +57,7 @@ class Baseline:
     intr: dict  # the lens (Intrinsics.to_json) frames are read through
     rms_px: float
     stills: int
+    target: dict = field(default_factory=lambda: asdict(Target()))  # the board the fit assumed (a file without it: Target())
 
 
 def with_rods(ik: CrankIK, d_mm) -> CrankIK:
@@ -71,8 +72,8 @@ def with_rods(ik: CrankIK, d_mm) -> CrankIK:
 class Model:
     """The machine as the baseline sees it: a still's (q, corners) -> each crank's error (deg, true − read, host sign)."""
 
-    def __init__(self, rig: dict, bl: Baseline, target: Target | None = None):
-        self.target, self.intr, self.cam0 = target or Target(), Intrinsics.from_json(bl.intr), Camera(rig)
+    def __init__(self, rig: dict, bl: Baseline):
+        self.target, self.intr, self.cam0 = Target(**bl.target), Intrinsics.from_json(bl.intr), Camera(rig)
         self.cam = moved(lens(self.cam0, self.target, self.intr.through_cover), [*bl.cam, 0.0])
         self.L = placed(nominal(self.target, self.cam0.plate_top, self.cam0.plate_t), np.asarray(bl.board, float))
         self.ik = with_rods(CrankIK(rig), bl.rod_mm)
@@ -85,7 +86,7 @@ class Model:
         m = doc.get("board", {}).get("model")
         if not isinstance(m, dict):
             raise ValueError("no board.model in the calibration store: run `skipwatch baseline <recs>` first")
-        return cls(rig, Baseline(m["cam"], m["board"], m["rod_mm"], BS.lens_of(doc).to_json(), m["rms_px"], m["stills"]))
+        return cls(rig, Baseline(m["cam"], m["board"], m["rod_mm"], BS.lens_of(doc).to_json(), m["rms_px"], m["stills"], m.get("target") or asdict(Target())))
 
     def crank_error(self, q: np.ndarray, ids: np.ndarray, px_raw: np.ndarray, iters: int = 8) -> tuple[np.ndarray, float]:
         px = to_model(self.intr, px_raw, self.cam0)
@@ -126,9 +127,10 @@ def verdict(e_deg: float) -> str:
     return "MOVED (not a whole tooth: the crank on its shaft?)"
 
 
-def fit_baseline(rig: dict, recs: list[tuple[list[BC.Still], Intrinsics]], iters: int = 15) -> Baseline:
+def fit_baseline(rig: dict, recs: list[tuple[list[BC.Still], Intrinsics]], target: Target | None = None, iters: int = 15) -> Baseline:
     """Pooled fit: camera 6 + board 4 + rods 6, the cranks at their calibration (the recordings' q); started from selfcal."""
-    cam0, ik, t = Camera(rig), CrankIK(rig), Target()
+    target = target or Target()
+    cam0, ik, t = Camera(rig), CrankIK(rig), target
     p0 = BC.selfcal(cam0, ik, t, recs[0][0], recs[0][1])[0]
     cam1 = lens(cam0, t, recs[0][1].through_cover)
     base = nominal(t, cam0.plate_top, cam0.plate_t)
@@ -151,7 +153,7 @@ def fit_baseline(rig: dict, recs: list[tuple[list[BC.Still], Intrinsics]], iters
         if np.abs(st / step).max() < 1e-2:
             break
     rms = float(np.sqrt(np.mean((y - f(p)) ** 2)))
-    return Baseline(p[:6].tolist(), p[6:10].tolist(), p[10:].tolist(), recs[-1][1].to_json(), rms, len(obs))
+    return Baseline(p[:6].tolist(), p[6:10].tolist(), p[10:].tolist(), recs[-1][1].to_json(), rms, len(obs), asdict(target))
 
 
 def recording(d: Path) -> list[BC.Still]:
@@ -161,7 +163,7 @@ def recording(d: Path) -> list[BC.Still]:
     runs = sorted(glob.glob(str(d / "runs" / "*.jsonl")))
     if runs:
         rows = BC.retime(rows, *BC.ticks(runs))
-    return [s for s in BC.stills(rows) if s.frames >= 8]
+    return [s for s in BC.stills(BC.rows_q(rows)) if s.frames >= 8]
 
 
 @dataclass
@@ -188,6 +190,7 @@ def main() -> None:
     b.add_argument("recs", type=Path, nargs="+")
     b.add_argument("--calib", type=Path, default=None, help="the calibration store (default: the host's calibration file)")
     b.add_argument("--rig", type=Path, default=ASSETS / "rig.json")
+    b.add_argument("--square", type=float, default=Target.square, help="mm: the printed square (the board the fit assumes)")
     a = ap.parse_args()
     rig = json.loads(a.rig.read_text())
     if a.step == "baseline":
@@ -205,11 +208,11 @@ def main() -> None:
         except ValueError as e:
             raise SystemExit(f"skipwatch: {e}") from None
         basis = BS.basis_of(doc)
-        bl = fit_baseline(rig, [(recording(d), intr) for d in a.recs])
+        bl = fit_baseline(rig, [(recording(d), intr) for d in a.recs], Target(square=a.square))
         now = time.strftime("%Y-%m-%dT%H:%M:%S")
         model = {"cam": bl.cam, "board": bl.board, "rod_mm": bl.rod_mm, "rms_px": bl.rms_px, "stills": bl.stills,
                  "recs": [d.name for d in a.recs], "lens_sha": BS.lens_sha(intr), "rig_sha": hashlib.sha256(a.rig.read_bytes()).hexdigest(),
-                 "basis": basis, "twin_suspect": BS.twin_suspect(bl.board[2]), "stale": None, "at": now}
+                 "basis": basis, "target": bl.target, "twin_suspect": BS.twin_suspect(bl.board[2]), "stale": None, "at": now}
         try:
             store.update(BS.ACTOR["model"], f"baseline over {len(a.recs)} recording(s)",
                          lambda d: BS.set_model(d, model, {"status": "done", "at": now, "recs": model["recs"]}), expect_rev=basis["rev"])

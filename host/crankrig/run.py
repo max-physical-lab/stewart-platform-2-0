@@ -16,8 +16,9 @@ import numpy as np
 
 from host.calstore import sha as calibration_sha  # noqa: F401 (engine.py: the calibration file's sha256 when a run is armed)
 
-from . import record
-from .safety import ACTIVE, LIVE, Start
+from host.legs import record
+
+from .crankmap import ACTIVE, LIVE, Start
 
 EASE = 0.8  # s
 SHAPE = {"arrive": "theta_i(u) = th0_i + (to - th0_i) (1 - cos pi u)/2, u = prog / dur: there, at rest at both ends",
@@ -27,7 +28,7 @@ SHAPE = {"arrive": "theta_i(u) = th0_i + (to - th0_i) (1 - cos pi u)/2, u = prog
 
 class Run:
     def __init__(self, start: Start, dur: float, n: int = 0):
-        self.start, self.dur, self.n = start, dur, n  # n: the run's number in its daemon's life (a client tells a new run's report from the last one's)
+        self.start, self.dur, self.n = start, dur, n  # n: the run's number in its loop's life (a client tells a new run's report from the last one's)
         self.phase, self.why = "arming", ""
         self.want, self.prog, self.rate, self.last = True, 0.0, 0.0, 0.0
         self.th0 = np.zeros(6)
@@ -93,8 +94,8 @@ class Run:
                      theta_cmd=None if th_cmd is None else th_cmd.tolist(), theta_read=th_read.tolist(), **fields)
 
     def end(self, phase: str, why: str, now: float, loop: dict | None = None) -> bool:
-        """Close the run (done | aborted); False if it was not live or already over. `loop`: the daemon loop's window over the run
-        (host/legs/looptime.py), written into the end line with the file's drop count."""
+        """Close the run (done | aborted); False if it was not live or already over. `loop`: the loop's window over the run
+        (host/crankrig/looptime.py), written into the end line with the file's drop count."""
         if self.phase in ("done", "aborted"):
             return False
         self.phase, self.why = phase, why
