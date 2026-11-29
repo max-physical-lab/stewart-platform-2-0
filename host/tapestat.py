@@ -20,6 +20,7 @@ from host.tape import DT, Recording
 
 MIN_PEAK = 10.0  # deg/s
 MAX_DELAY = 0.060  # s
+DEG = 180 / np.pi  # radians -> degrees (a shadow window is in radians)
 
 
 def stat(t, cmd, read, *, min_peak: float = MIN_PEAK) -> dict:
@@ -154,3 +155,11 @@ def append_ledger(path: str, rows: list[dict]) -> list[dict]:
             for r in new:
                 f.write(json.dumps(r) + "\n")
     return new
+
+
+def window_stat(w: dict) -> dict:
+    """A shadow window (host/shadow/metrics.py, radians) as a stat line in degrees: its delay, rms, max, bias (host/legs/gap.py's
+    table reads it as the machine "shadow" rows)."""
+    rad = lambda x: None if x is None else x * DEG  # noqa: E731
+    return {"slow": w.get("delay_ms") is None, "peak": None, "delay_ms": w.get("delay_ms"), "delay_leg_ms": None,
+            "rms": rad(w.get("rms")), "max": rad(w.get("max")), "bias": rad(w.get("bias"))}
