@@ -103,9 +103,42 @@ async def emu_server(booted: bool = False, camera: str | None = None):
         Session.open = classmethod(real)  # pyright: ignore[reportAttributeAccessIssue] -- the patch undone
 
 
+class Pumped:
+    """A test's socket read all the time by a task of its own, its messages queued for `receive`: aiohttp answers the server's pings only
+    inside receive(), and the hub drops a page whose ping goes unanswered (hwc.serve.app HEARTBEAT 10 s, half of it to answer). A test
+    that waits with `until` reads nothing meanwhile: its page was dropped (the lease freed, its script held, its socket closed)."""
+
+    def __init__(self, ws):
+        self.ws, self.q = ws, asyncio.Queue()
+        self.task = asyncio.get_running_loop().create_task(self._pump())
+
+    async def _pump(self):
+        while True:
+            m = await self.ws.receive()
+            self.q.put_nowait(m)
+            if m.type in (aiohttp.WSMsgType.CLOSE, aiohttp.WSMsgType.CLOSING, aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR):
+                return
+
+    async def receive(self, timeout=None):
+        return await (self.q.get() if timeout is None else asyncio.wait_for(self.q.get(), timeout))
+
+    async def close(self, **kw):
+        r = await self.ws.close(**kw)
+        self.task.cancel()
+        return r
+
+    def __getattr__(self, name):  # send_str, closed, close_code, ...: the socket's own
+        return getattr(self.ws, name)
+
+
 @contextlib.asynccontextmanager
 async def _served(app):
     async with TestClient(TestServer(app)) as c:
+        connect = c.ws_connect
+
+        async def pumped(*a, **k):
+            return Pumped(await connect(*a, **k))
+        c.ws_connect = pumped  # pyright: ignore[reportAttributeAccessIssue] -- every page of the test answers the hub's pings
         hub = app[HUB]
         ws = await c.ws_connect("/ws")  # the first page waits for the build; it is the caller's `warm`
         await next_msg(ws, "hello", 120)

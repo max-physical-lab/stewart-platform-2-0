@@ -91,7 +91,7 @@ def test_a_stop_ends_a_script_in_a_hold_and_a_page_that_leaves_ends_it_too():
             await frame_where(a, lambda m: m.get("mode") == "script" and m["host"]["script"] is None, 10)  # held, the label kept
             await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 10)
             await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 0.25, "secs": 6, "taper": 1}))
-            await next_msg(a, "frame", timeout=60, mode="script")
+            await frame_where(a, lambda m: m["host"]["script"] is not None, 60)  # running (the label is still the first run's)
             await a.close()  # the leader leaves: the watchdog holds
             await until(lambda: live.session.mode == "hold" and live.started_by is None, 10)
     run(go(), 300)
