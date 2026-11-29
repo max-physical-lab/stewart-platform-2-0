@@ -160,7 +160,10 @@ def start(live, page, name, msg: dict, recording=None) -> None:
     with s.runner.lock:
         since = s.host.setpoint.copy()  # (what the certification starts from: `drive` looks at it again)
     way = s.way_home(certified(certify.worker(p.signature), pr, p.home, s.runner.rate))
-    live.drive(page, Run(name, script, way, s.runner.next, scale), recording, since, epoch)
+    t0 = s.runner.next
+    if recording is not None:  # the script's own time 0, host s (after the way home): the recording's windows are cut from it
+        recording.meta["script_t0"] = t0 + way.T
+    live.drive(page, Run(name, script, way, t0, scale), recording, since, epoch)
     s.mode = "script"
     s.log.add("script", name=name, **pr)
 
