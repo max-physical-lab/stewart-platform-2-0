@@ -48,13 +48,15 @@ async def until(pred, timeout=10.0):
 
 
 @contextlib.asynccontextmanager
-async def emu_server(booted: bool = False):
+async def emu_server(booted: bool = False, camera: str | None = None):
     """(client, hub, the RealLive once built) of the server on `--machine emu`, through its own app. `booted`: the emulated machine starts
     on at home (host/emulator.py --booted): a cold one rests on its blocks, outside the motion space, where a script has no way home."""
     app = make_app(prewarm=True, machine=machsel.parse("emu"), scale=SCALE)
     real = Session.open.__func__
-    if booted:
-        Session.open = classmethod(lambda cls, *a, **k: real(cls, *a, **{**k, "emu": {"booted": True, "seed": 3}}))  # pyright: ignore[reportAttributeAccessIssue] -- a test patch of the classmethod
+    if booted or camera:
+        extra = {"emu": {"booted": True, "seed": 3}} if booted else {}
+        extra.update({"camera": camera} if camera else {})
+        Session.open = classmethod(lambda cls, *a, **k: real(cls, *a, **{**k, **extra}))  # pyright: ignore[reportAttributeAccessIssue] -- a test patch of the classmethod
     try:
         async with _served(app) as got:
             yield got

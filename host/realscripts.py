@@ -149,7 +149,7 @@ def start(live, page, name, msg: dict, recording=None) -> None:
     s.require_on()
     pr = params_for(name, msg)
     script = build(pr)
-    scale = pr.get("scale", 1.0)  # (a pose-hold is a full-scale motion: the ladder asks for its full rung too)
+    scale = pr.get("scale", FIRST_SCALE)  # a pose-hold runs its calibration poses at the first rung: each pose is still certified in the motion space
     if scale > max_scale(live.completed):
         raise ValueError(f"{name} scale {scale:g}: the ladder allows at most {max_scale(live.completed):.3g} now "
                          f"({RUNG:g} × the largest run to its end this session, {live.completed:g}; first rung {FIRST_SCALE:g})")

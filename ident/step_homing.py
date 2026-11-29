@@ -53,7 +53,50 @@ def record_legmap(ctx: Ctx) -> None:
     np.savez_compressed(ctx.path("legmap.npz"), px=px, step_deg=STEP_DEG)
 
 
+PROBE_RECIPE = ("Platform rig: marker camera on, plate at home, drives enabled. Write <dir>/runs/legmap_probe.npz with poses (2, 6) = home and the "
+                "probe pose (ident/legmap_pose.py probe_pose), px (2, 88, 2) = the board's corners in each pose (NaN where not seen).")
+
+
+def analyse_legmap_probe(ctx: Ctx, path) -> Outcome:
+    """The platform rig's legmap from one pose move (ident/legmap_pose.py): the commanded crank changes per index and the camera's
+    physical ones, matched by assignment; the margin says whether the match is separated."""
+    from balance.camera import Camera
+
+    from . import legmap_pose as LP
+    from .marker import pose_from_pixels
+    d = np.load(path)
+    poses, px = d["poses"], d["px"]
+    ik, cam = ctx.ik, Camera(ctx.rig)
+    o = Outcome(runs=["runs/legmap_probe.npz"])
+    seen = np.isfinite(px).sum(axis=(1, 2)) >= 6
+    o.check("board in view at both poses", int(seen.sum()), "== 2", bool(seen.all()), note="the board must be in view at home and at the probe")
+    if not seen.all():
+        return o
+    home = pose_from_pixels(px[0], cam, None, poses[0])[0]
+    probe = pose_from_pixels(px[1], cam, None, poses[1])[0]
+    dq_cmd, dq_obs = LP.dq_of(ik, poses[1], poses[0]), LP.dq_of(ik, probe, home)
+    try:
+        perm, margin = LP.assign(dq_cmd, dq_obs, LP.SIGMA_RAD)
+    except ValueError as e:
+        o.check("the probe separates the six legs", 0, f">= {LP.MARGIN_MIN}", False, note=str(e))
+        return o
+    o.check("the probe separates the six legs (margin)", round(margin, 3), f">= {LP.MARGIN_MIN}", margin >= LP.MARGIN_MIN)
+    resid = float(np.abs(dq_cmd - dq_obs[perm]).max() / LP.SIGMA_RAD)
+    o.check("each command matches its leg's camera change (sigma)", round(resid, 2), "<= 6", resid <= 6)
+    signs = [int(np.sign(dq_cmd[i]) == np.sign(dq_obs[perm[i]])) * 2 - 1 for i in range(6)]
+    legs = [int(p) for p in perm]
+    ok_user = bool(ctx.opts.get("confirm"))
+    o.check("user sign-off of the table against the wiring", "yes" if ok_user else "pending", "--confirm", ok_user, warn=not ok_user,
+            note="the mapping and sign are the user's call (CLAUDE.md, docs/bringup.md §8 #1)")
+    o.values = {"leg_of_address": legs, "sign_of_address": signs, "margin": margin}
+    o.sections = {"leg_map": {"leg_of_address": legs, "sign_of_address": signs, "confirmed": ok_user, "method": "pose-probe"}}
+    o.next = ([] if ok_user else ["USER: check the table against the wiring (index -> leg, +q direction), then `legmap --confirm`."])
+    return o
+
+
 def analyse_legmap(ctx: Ctx) -> Outcome:
+    if ctx.path("legmap_probe.npz").exists():  # the platform rig's legmap: one pose move (ident/legmap_pose.py), no per-leg move
+        return analyse_legmap_probe(ctx, ctx.path("legmap_probe.npz"))
     from balance.camera import Camera
 
     from . import legmap

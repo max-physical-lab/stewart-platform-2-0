@@ -1,0 +1,50 @@
+"""X32 recorders on the emulator (camera emu-marks, the emulator's marker rows): the camera stage's still and the platform leg-mapping probe
+are pose-hold recordings through the hub; collect reads each tape's dwells (host/calmarks.py), and the probe's analysis (ident/step_homing.py
+analyse_legmap_probe) finds the emulator's wiring, which is the identity (machsel: the emulator's calibration is the identity wiring).
+The emulator loads the simulator (Plant: the stale-assets gate; X2: after the stamp, tools/x2-rerun.sh charuco)."""
+
+import numpy as np
+
+from balance.kin import CrankIK
+from host import calmarks, realrecord
+from host import client as hc
+from host.realtwin import rig_of
+from ident import legmap_pose
+from ident.calibrate import HOME
+from ident.ctx import Ctx
+from ident.step_homing import analyse_legmap_probe
+from tests.realws import emu_server, run
+from tests.test_real_client import _url, off_loop
+
+
+def _tape(name):
+    return realrecord.tape_path(name)
+
+
+def test_the_camera_still_and_the_leg_probe_record_collect_and_identify_the_identity_wiring(tmp_path, monkeypatch):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))  # the tapes and the runs dir are read at call time (host/paths.py)
+    async def go():
+        async with emu_server(booted=True, camera="emu-marks") as (c, hub, live):
+            cl = await off_loop(hc.Client, _url(c))
+            try:
+                await off_loop(cl.claim)
+                await off_loop(cl.power, "enable", 30.0)
+                await off_loop(lambda: cl.record("camera_still", "pose-hold", poses=[[0.0] * 6], dwell=3.0, move=1.5))
+                await off_loop(cl.wait_recorded, "camera_still", 180.0)
+                still = calmarks.collect_holds(str(_tape("camera_still")), tmp_path / "camera_still_holds.npz")
+                d = np.load(still)
+                assert d["frames"][0] > 0 and np.isfinite(d["px"][0]).any()  # the still was seen: its corners, in its dwell
+
+                ik = CrankIK(rig_of())
+                probe = legmap_pose.probe_pose(ik, HOME, legmap_pose.SIGMA_RAD)
+                offsets = [[0.0] * 6, (np.asarray(probe, float) - HOME).tolist()]
+                await off_loop(lambda: cl.record("legmap_probe", "pose-hold", poses=offsets, dwell=2.0, move=1.5))
+                await off_loop(cl.wait_recorded, "legmap_probe", 180.0)
+                out = calmarks.collect_holds(str(_tape("legmap_probe")), tmp_path / "legmap_probe.npz")
+                ctx = Ctx(dir=tmp_path, mode="real", cal=None)  # type: ignore[arg-type]
+                o = analyse_legmap_probe(ctx, out)
+                assert o.values["leg_of_address"] == list(range(6)), o.values  # the emulator's wiring is the identity
+                assert o.values["margin"] >= legmap_pose.MARGIN_MIN
+            finally:
+                await off_loop(cl.close)
+    run(go(), 420)

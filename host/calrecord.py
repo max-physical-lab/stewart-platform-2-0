@@ -41,7 +41,7 @@ RECORDABLE: dict[str, Step] = {
     "homing": Step("a", ("homing.json",), None, "the marker target is the ChArUco board (X32; ident/marker.py MARKS = vision/target.py's corners), but a hub recording carries no camera frames yet (host/realrecord.py: no camera) and the hub has no hold script for these poses (only excite)", camera=True),
     "servo": Step("b", ("servo_dry_<s>.npz", "servo.npz"), "servo"),  # tap.npz is a person's hammer tap, not a recording
     "latency": Step("b", ("latency.npz", "latency_2.npz", "latency_3.npz"), "latency", camera=True),
-    "legmap": Step("c", ("legmap.npz",), None, "the marker target is the ChArUco board (X32; ident/marker.py MARKS = vision/target.py's corners), but a hub recording carries no camera frames yet (host/realrecord.py: no camera) and the hub has no hold script for these poses (only excite)", camera=True),
+    "legmap": Step("c", ("legmap_probe.npz",), "legmap", camera=True),  # the platform rig: one pose move (ident/legmap_pose.py)
     "camera": Step("c", ("camera_holds.npz", "camera_still.npz"), "camera", camera=True),
     "level": Step("d", ("hold_level_<k>.npz",), "level", camera=True),  # a balance trial with the ball placed by hand (realmodes.start)
     "level-final": Step("d", ("hold_final_<k>.npz",), "level", camera=True),
@@ -268,4 +268,27 @@ def latency(live, page, msg: dict) -> dict:
     return {"record": name, "tape": str(_tape(name))}
 
 
-RECORDERS: dict[str, Any] = {"can": can, "h5": h5, "servo": servo, "level": level, "camera": camera, "latency": latency}
+def legmap(live, page, msg: dict) -> dict:
+    """The platform rig's leg mapping (ident/legmap_pose.py): the plate at home, then the pinned probe pose, each dwelt on and seen by the
+    camera, as the pose-hold recording `legmap_probe`. With `collect`, its tape is written as legmap_probe.npz (ident/step_homing.py)."""
+    import numpy as np  # noqa: PLC0415
+
+    from balance.kin import CrankIK  # noqa: PLC0415 (numpy and the IK: the real hub's process loads no simulator)
+    from host import calmarks, realcmd  # noqa: PLC0415
+    from host.realtwin import rig_of  # noqa: PLC0415 — the served rig (the real hub's own read of rig.json)
+    from ident import legmap_pose  # noqa: PLC0415
+    from ident.calibrate import HOME  # noqa: PLC0415
+
+    name = "legmap_probe"
+    if msg.get("collect") is True:
+        return {"file": calmarks.collect_holds(str(_tape(name)), runs_dir() / f"{name}.npz")}
+    _need_camera(live)
+    ik = CrankIK(rig_of())
+    probe = legmap_pose.probe_pose(ik, HOME, legmap_pose.SIGMA_RAD)
+    offsets = [[0.0] * 6, (np.asarray(probe, float) - HOME).tolist()]
+    realcmd.record(live, page, {"type": "script", "name": "pose-hold", "poses": offsets, "dwell": CAM_DWELL, "move": CAM_MOVE, "record": name})
+    return {"record": name, "tape": str(_tape(name))}
+
+
+RECORDERS: dict[str, Any] = {"can": can, "h5": h5, "servo": servo, "level": level, "camera": camera, "latency": latency,
+                             "legmap": legmap}
