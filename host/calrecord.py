@@ -38,11 +38,11 @@ class Step:
 RECORDABLE: dict[str, Step] = {
     "can": Step("a", ("can.json",), "can"),
     "h5": Step("a", ("h5.json",), "h5"),
-    "homing": Step("a", ("homing.json",), None, "the plate's marker pattern is not decided: the analysers take five points (ident/marker.py MARKS, plate frame), camd tracks a 12x9 ChArUco board (vision/target.py); the printed pattern is the user's choice", camera=True),
+    "homing": Step("a", ("homing.json",), None, "the marker target is the ChArUco board (X32; ident/marker.py MARKS = vision/target.py's corners), but a hub recording carries no camera frames yet (host/realrecord.py: no camera) and the hub has no hold script for these poses (only excite)", camera=True),
     "servo": Step("b", ("servo_dry_<s>.npz", "servo.npz"), "servo"),  # tap.npz is a person's hammer tap, not a recording
-    "latency": Step("b", ("latency.npz", "latency_2.npz", "latency_3.npz"), None, "the plate's marker pattern is not decided: the analysers take five points (ident/marker.py MARKS, plate frame), camd tracks a 12x9 ChArUco board (vision/target.py); the printed pattern is the user's choice", camera=True),
-    "legmap": Step("c", ("legmap.npz",), None, "the plate's marker pattern is not decided: the analysers take five points (ident/marker.py MARKS, plate frame), camd tracks a 12x9 ChArUco board (vision/target.py); the printed pattern is the user's choice", camera=True),
-    "camera": Step("c", ("camera_holds.npz", "camera_still.npz"), None, "the plate's marker pattern is not decided: the analysers take five points (ident/marker.py MARKS, plate frame), camd tracks a 12x9 ChArUco board (vision/target.py); the printed pattern is the user's choice", camera=True),
+    "latency": Step("b", ("latency.npz", "latency_2.npz", "latency_3.npz"), None, "the marker target is the ChArUco board (X32; ident/marker.py MARKS = vision/target.py's corners), but a hub recording carries no camera frames yet (host/realrecord.py: no camera) and the hub has no hold script for these poses (only excite)", camera=True),
+    "legmap": Step("c", ("legmap.npz",), None, "the marker target is the ChArUco board (X32; ident/marker.py MARKS = vision/target.py's corners), but a hub recording carries no camera frames yet (host/realrecord.py: no camera) and the hub has no hold script for these poses (only excite)", camera=True),
+    "camera": Step("c", ("camera_holds.npz", "camera_still.npz"), None, "the marker target is the ChArUco board (X32; ident/marker.py MARKS = vision/target.py's corners), but a hub recording carries no camera frames yet (host/realrecord.py: no camera) and the hub has no hold script for these poses (only excite)", camera=True),
     "level": Step("d", ("hold_level_<k>.npz",), "level", camera=True),  # a balance trial with the ball placed by hand (realmodes.start)
     "level-final": Step("d", ("hold_final_<k>.npz",), "level", camera=True),
     "ball": Step("d", ("ball_<b>.npz",), None, "the ball drops are a person's, with the camd tap: not recorded by the hub yet"),
