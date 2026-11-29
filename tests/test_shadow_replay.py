@@ -1,0 +1,50 @@
+"""The offline replay's pure parts (host/shadow/replay.py, docs/unify-plan/05 P2.7): the records grouped by link time, and the G474
+clock minus the host's from the STATUS records (ClockSync fed the arrival times). The replay of a real raw log through the shadow is
+the emu test (tests/test_shadow_emu.py's neighbour), which waits for the j8 assets."""
+
+import json
+from pathlib import Path
+
+from host import clocksync
+from host.shadow import events as ev
+from host.shadow import replay
+from host.shadow.wiretap import DOWN, UP
+
+FRAMES = json.loads((Path(__file__).resolve().parent / "fixtures/wire_frames.json").read_text())["frames"]
+UPWARD = {"reply", "status"}
+
+
+def records(frames, t0=1.0, step=1e-3):
+    return [(t0 + k * step, UP if f["fields"]["type"] in UPWARD else DOWN, bytes.fromhex(f["hex"])) for k, f in enumerate(frames)]
+
+
+def test_chunks_group_by_link_time_and_keep_order():
+    recs = [(0.0, 0, b"a"), (0.01, 0, b"b"), (0.049, 0, b"c"), (0.05, 0, b"d"), (0.12, 0, b"e")]
+    groups = replay.chunks(recs, 0.05)
+    assert [[r[2] for r in g] for g in groups] == [[b"a", b"b", b"c"], [b"d"], [b"e"]]
+    assert replay.chunks([], 0.05) == []
+
+
+def test_chunks_of_the_golden_frames_cover_every_record_once():
+    recs = records(FRAMES, step=0.01)
+    groups = replay.chunks(recs, 0.05)
+    assert sum(len(g) for g in groups) == len(recs)
+    assert [r for g in groups for r in g] == recs
+
+
+def test_theta_track_is_clocksync_over_the_statuses_by_arrival_time():
+    recs = records(FRAMES)
+    track = replay.theta_track(recs)
+    statuses = [e for e in ev.Events().feed(recs) if isinstance(e, ev.Status)]
+    assert len(track) == len(statuses) > 0
+    cs = clocksync.ClockSync()
+    for (t, theta), st in zip(track, statuses, strict=True):
+        cs.status(st.t_rx, st)
+        assert t == st.t_rx and theta == cs.theta
+
+
+def test_theta_at_holds_the_last_status_at_or_before_the_time():
+    track = [(1.0, 0.5), (2.0, 0.6), (3.0, 0.7)]
+    assert replay._theta_at(track, 0, 0.5) == (0, 0.0)  # before the first status: 0
+    assert replay._theta_at(track, 0, 2.5) == (2, 0.6)
+    assert replay._theta_at(track, 2, 9.0) == (3, 0.7)
