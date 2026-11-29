@@ -17,9 +17,7 @@ z ± 19 mm) is the default plan; `cov` and the rms say whether it did.
 from __future__ import annotations
 
 import copy
-import json
 from dataclasses import asdict, dataclass
-from pathlib import Path
 
 import cv2
 import numpy as np
@@ -72,13 +70,6 @@ class BoardCal:
         t["squares"] = tuple(t["squares"])
         return BoardCal(np.array([j["params"][k] for k in NAMES]), np.array([j["sd"][k] for k in NAMES]), float(j["rms_px"]),
                         int(j["views"]), Target(**t), bool(j["through_cover"]))
-
-    def save(self, path: Path) -> None:
-        Path(path).write_text(json.dumps(self.to_json(), indent=1))
-
-    @staticmethod
-    def load(path: Path) -> BoardCal:
-        return BoardCal.from_json(json.loads(Path(path).read_text()))
 
 
 def pnp_pose(cam: Camera, local: np.ndarray, px: np.ndarray) -> np.ndarray:

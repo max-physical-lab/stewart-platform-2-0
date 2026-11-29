@@ -10,16 +10,20 @@ What it cannot see: a kinematic model that is wrong (a rod or crank length, a jo
 above the pixel noise (`rms`, the per-still table), not as a wrong z without a trace.
 
 Steps (each prints what it found; `--rig` the build the machine runs, felix's ~/tmp/sp2/z-wt/web/assets/rig.json):
-    lens    <rec>                    hand-held views -> <rec>/intrinsics.json (OpenCV; the corners' rms)
-    turns   <rec> --intr I           each still read with the camera at its CAD place: the whole turns only (±2–6°)
-    selfcal <rec> --intr I           all stills: z, the camera, the board; `lg zero` commands for the legs as they stand now
+    lens    <rec>                    hand-held views -> the store's `lens` (OpenCV; the corners' rms; actor boardcal:lens)
+    turns   <recs…>                  each still read with the camera at its CAD place: the whole turns only (±2–6°); report only
+    selfcal <recs…>                  all stills of every recording: z, the camera, the board -> `board.selfcal` and
+                                     `board.zero_proposal` in the store (actor boardcal:selfcal; nothing moves a leg)
+    --calib PATH                     the store (default: the host's calibration file); --runs for an old recording's legsd runs
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
-import math
+import sys
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -188,38 +192,52 @@ def selfcal(cam0: Camera, ik: CrankIK, target: Target, sts: list[Still], intr: I
     return p, np.linalg.inv(J.T @ J) * max(rms, 0.05) ** 2, rms, per
 
 
-def zero_commands(z_deg: np.ndarray, theta_now: np.ndarray) -> list[str]:
-    """`lg zero` for each leg as it stands now: the theta it truly is (z: true − read, host degrees; legsd's sign per leg)."""
-    sign = np.array([-1.0 if i % 2 == 0 else 1.0 for i in range(6)])  # d theta / d q (th_q)
-    return [f"lg zero {i} {theta_now[i] + sign[i] * z_deg[i]:.3f}" for i in range(6)]
+def main(argv: list[str] | None = None) -> None:
+    """lens <rec>: the lens into the store. turns <recs…>: the legs' whole turns, report only. selfcal <recs…>: every recording is one
+    fit (the camera, the board, the zeros), written as board.selfcal and board.zero_proposal; nothing moves a leg."""
+    from host.calstore import CalStore, Conflict  # noqa: PLC0415 (the store is the host's one writer)
 
+    from . import boardstore as BS  # noqa: PLC0415
 
-def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("step", choices=("lens", "turns", "selfcal"))
-    ap.add_argument("rec", type=Path, help="a camd recording directory")
-    ap.add_argument("--intr", type=Path, help="intrinsics.json (from `lens`)")
+    ap.add_argument("recs", type=Path, nargs="+", help="camd recording directories (selfcal: all of them are one fit)")
+    ap.add_argument("--calib", type=Path, default=None, help="the calibration store (default: the host's calibration file)")
     ap.add_argument("--rig", type=Path, default=ASSETS / "rig.json")
     ap.add_argument("--square", type=float, default=Target.square)
     ap.add_argument("--runs", type=Path, nargs="*", default=[], help="legsd run files: the legs' theta at each frame's time")
     ap.add_argument("--fix-f", action="store_true", help="lens: f and the center at the model's (the board on the plate)")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     target = Target(square=a.square, marker=0.75 * a.square)
+    store = CalStore(a.calib)
+    now = time.strftime("%Y-%m-%dT%H:%M:%S")
     if a.step == "lens":
-        intr = lens_cal(a.rec, target, cam=Camera(json.loads(a.rig.read_text())) if a.fix_f else None)
-        intr.save(a.rec / "intrinsics.json")
-        print(f"{a.rec}/intrinsics.json: {intr.views} views, rms {intr.rms:.3f} px, K diag {np.diag(intr.K)[:2].round(1)}")
+        if len(a.recs) != 1:
+            ap.error("lens takes one recording")
+        rec = a.recs[0]
+        cam = Camera(json.loads(a.rig.read_text())) if a.fix_f else None
+        intr = lens_cal(rec, target, cam=cam)
+        sec = BS.lens_section(intr, rec.name, now)
+        store.update(BS.ACTOR["lens"], f"lens from {rec.name}", lambda d: BS.set_lens(d, sec, {"status": "done", "at": now, "rec": rec.name}))
+        print(f"lens: {intr.views} views, rms {intr.rms:.3f} px ({sec['quality']}) -> {store.path} rev {store.rev()}")
         return
+    doc = store.read()
+    try:
+        intr = BS.lens_of(doc)
+    except ValueError as e:
+        raise SystemExit(f"boardcal: {e}") from None
     rig = json.loads(a.rig.read_text())
     cam0, ik = Camera(rig), CrankIK(rig)
-    if not a.intr:
-        ap.error("--intr: the lens first (`lens`)")
-    intr = Intrinsics.load(a.intr)
-    rows = load(a.rec)
-    if a.runs:
-        rows = retime(rows, *ticks(a.runs))
-    sts = stills(rows)
-    print(f"{len(sts)} stills ({sum(s.frames for s in sts)} frames) in {a.rec}")
+    sts: list = []
+    for rec in a.recs:
+        rows = load(rec)
+        if a.runs:
+            rows = retime(rows, *ticks(a.runs))
+        sts += stills(rows)
+    if not sts:
+        print("0 stills in " + ", ".join(map(str, a.recs)) + ": were the legs held during the recording (link.json runs)?", file=sys.stderr)
+        sys.exit(2)
+    print(f"{len(sts)} stills ({sum(s.frames for s in sts)} frames) in {len(a.recs)} recording(s)")
     if a.step == "turns":
         cad = BoardCal(first_guess(cam0, ik, target, sts[0], intr)[:10], np.zeros(10), 0.0, 0, target, intr.through_cover)
         for s in sts:
@@ -227,15 +245,24 @@ def main() -> None:
             print(BH.report(BH.legs(ik, pose, s.q, tol=BH.CAD_TOL), pose, rms))
         return
     p, cov, rms, per = selfcal(cam0, ik, target, sts, intr)
-    z, sd = np.degrees(p[10:]), np.degrees(np.sqrt(np.diag(cov)[10:]))
+    z_sd = np.sqrt(np.diag(cov)[10:])
     print(f"rms {rms:.3f} px (per still {np.round(per, 2).tolist()})\ncamera eye {p[:3].round(2)} mm, turn {p[3:6].round(3)} deg; "
           f"board {p[6:8].round(2)} mm, yaw {p[8]:.3f} deg, scale {p[9]:+.5f}")
     for i in range(6):
-        print(f"leg {i}: zero error {z[i]:+.3f} ± {sd[i]:.3f} deg ({round(math.radians(z[i]) / BH.TURN):+d} turns)")
-    cal = BoardCal(p[:10], np.sqrt(np.diag(cov)[:10]), rms, len(sts), target, intr.through_cover)
-    cal.save(a.rec / "boardcal.json")
-    (a.rec / "zero.json").write_text(json.dumps({"z_deg": z.tolist(), "sd_deg": sd.tolist(), "rms_px": rms}, indent=1))
-    print("for the legs as they stand at the last still (do not move them before):\n  " + "\n  ".join(zero_commands(z, sts[-1].theta)))
+        print(f"leg {i}: zero error {np.degrees(p[10 + i]):+.3f} ± {np.degrees(z_sd[i]):.3f} deg")
+    basis = BS.basis_of(doc)
+    rig_sha = hashlib.sha256(a.rig.read_bytes()).hexdigest()
+    selfcal_sec, proposal = BS.selfcal_sections(p, np.sqrt(np.diag(cov)[:10]), rms, per, len(sts),
+                                                [r.name for r in a.recs], p[10:], z_sd, BS.lens_sha(intr), rig_sha, basis,
+                                                float(np.median(per)), now)
+    tgt = {"squares": list(target.squares), "square": target.square, "marker": target.marker, "surface": target.surface}
+    step = {"status": "done", "at": now, "recs": [r.name for r in a.recs]}
+    try:
+        store.update(BS.ACTOR["selfcal"], f"selfcal over {len(a.recs)} recording(s)",
+                     lambda d: BS.set_selfcal(d, selfcal_sec, proposal, tgt, step), expect_rev=basis["rev"])
+    except Conflict as e:
+        raise SystemExit(f"boardcal: the calibration changed since it was read (rev {basis['rev']}): run selfcal again ({e})") from None
+    print(f"zero proposal and board fit -> {store.path} rev {store.rev()} (apply the zeros with calrun.zero.apply source=board)")
 
 
 if __name__ == "__main__":

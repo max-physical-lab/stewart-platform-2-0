@@ -6,6 +6,7 @@ import json
 import math
 
 import numpy as np
+import pytest
 
 from balance.camera import Camera
 from balance.kin import CrankIK
@@ -69,11 +70,6 @@ def test_selfcal_takes_the_cameras_turn_not_a_3_fold_twin(rig_json):
     assert np.abs(np.degrees(p[10:] - z)).max() < 0.1 and rms < 0.1 and abs(p[8]) < 1
 
 
-def test_the_zero_commands_carry_legsd_sign():
-    cmds = BC.zero_commands(np.array([1.0, 1.0, 0, 0, 0, 0]), np.full(6, 16.0))
-    assert cmds[0] == "lg zero 0 15.000" and cmds[1] == "lg zero 1 17.000"  # even legs: theta = 16 − q; odd: 16 + q
-
-
 def test_camd_logs_rows_and_never_overwrites(tmp_path, monkeypatch):
     """camd reads no legs' status (04 P1.8: the legs daemon is retired); its rows carry the grab's wall time, and ident/boardcal.retime
     gives each the legs' angles from the host's run ticks."""
@@ -114,3 +110,46 @@ def test_the_run_plan_starts_and_ends_at_pose_0_within_legsd_rules(rig_json):
     seg = BR.segment(th[0] + 0.3, th[1:5])
     assert np.allclose(seg[0], th[0] + 0.3) and np.allclose(seg[-int(BR.HOLD_S / BR.DT):], th[4])  # from where it stands; held
     assert np.abs(np.diff(seg, axis=0)).max() / BR.DT < BR.PEAK_SOFT and seg.min() > 0
+
+
+def _store_with_lens(tmp_path, intr):
+    from host.calstore import CalStore  # noqa: PLC0415
+    from ident import boardstore as BS  # noqa: PLC0415
+
+    calib = tmp_path / "calibration.json"
+    CalStore(calib, fullsync=False).update(BS.ACTOR["lens"], "lens", lambda d: BS.set_lens(d, BS.lens_section(intr, "test", "t"), {"status": "done"}))
+    return calib
+
+
+def test_selfcal_writes_the_zero_proposal_through_the_store(rig_json, tmp_path):
+    from host.calstore import CalStore  # noqa: PLC0415
+
+    rows, z, intr = _recording(rig_json, 0)
+    rec = tmp_path / "plate1"
+    rec.mkdir()
+    (rec / "rows.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
+    calib = _store_with_lens(tmp_path, intr)
+    BC.main(["selfcal", str(rec), "--calib", str(calib)])
+    doc = CalStore(calib).read()
+    prop = doc["board"]["zero_proposal"]
+    assert np.abs(np.degrees(prop["z_rad"]) - np.degrees(z)).max() < 0.1  # the hidden zeros, with nothing trusted
+    assert doc["steps"]["board"]["status"] == "done" and doc["board"]["selfcal"]["twin_suspect"] is False
+    assert sorted(p.name for p in rec.iterdir()) == ["rows.jsonl"]  # nothing written beside the recording any more
+
+
+def test_no_stills_exits_2_and_names_the_held_legs(tmp_path):
+    rec = tmp_path / "empty"
+    rec.mkdir()
+    (rec / "rows.jsonl").write_text("")
+    calib = _store_with_lens(tmp_path, Intrinsics(np.eye(3), np.zeros(5), (1280, 960), 0.2, 40, True))
+    with pytest.raises(SystemExit) as e:
+        BC.main(["selfcal", str(rec), "--calib", str(calib)])
+    assert e.value.code == 2
+
+
+def test_selfcal_without_a_lens_says_so(tmp_path):
+    rec = tmp_path / "r"
+    rec.mkdir()
+    (rec / "rows.jsonl").write_text("")
+    with pytest.raises(SystemExit, match="no lens"):
+        BC.main(["selfcal", str(rec), "--calib", str(tmp_path / "missing.json")])

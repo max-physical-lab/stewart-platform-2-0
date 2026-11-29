@@ -27,6 +27,7 @@ import argparse
 import json
 import math
 from dataclasses import asdict, dataclass
+from pathlib import Path
 
 import cv2
 import numpy as np
@@ -36,7 +37,7 @@ from balance.kin import CrankIK
 from balance.plant import ASSETS
 from host.calib import TURN  # one crank turn of the motor (host/calib.py has the one definition)
 from vision.intrinsics import Intrinsics, to_model
-from vision.target import detect
+from vision.target import Target, detect
 
 from .boardfit import BoardCal, pnp_pose
 from .marker import pixels, pose_from_pixels
@@ -113,13 +114,34 @@ def report(reads: list[LegRead], pose, rms: float) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description="Read each crank's true angle from one frame of the board (ident/boardhome.py).")
     ap.add_argument("image", help="a still frame of the board (the machine at rest)")
-    ap.add_argument("--cal", required=True, help="ident/boardfit.py's BoardCal json")
-    ap.add_argument("--intrinsics", required=True, help="vision/intrinsics.py's json")
+    ap.add_argument("--calib", type=Path, default=None, help="the calibration store (default: the host's): board.selfcal and the lens")
+    ap.add_argument("--rig", type=Path, default=ASSETS / "rig.json")
+    ap.add_argument("--cal", type=Path, default=None, help="offline: a BoardCal json (boardfit's to_json) instead of the store's board")
+    ap.add_argument("--intrinsics", type=Path, default=None, help="offline: a lens json (Intrinsics.to_json) instead of the store's lens")
     ap.add_argument("--q", required=True, help="the six crank readings, deg, comma separated")
     a = ap.parse_args()
-    rig = json.loads((ASSETS / "rig.json").read_text())
+    rig = json.loads(a.rig.read_text())
     cam0, ik = Camera(rig), CrankIK(rig)
-    cal, intr = BoardCal.load(a.cal), Intrinsics.load(a.intrinsics)
+    if a.cal or a.intrinsics:
+        if not (a.cal and a.intrinsics):
+            ap.error("--cal and --intrinsics go together (offline), or neither (the store)")
+        cal, intr = BoardCal.from_json(json.loads(a.cal.read_text())), Intrinsics.from_json(json.loads(a.intrinsics.read_text()))
+    else:
+        from host.calstore import CalStore  # noqa: PLC0415 (the store is the host's one writer)
+
+        from . import boardstore as BS  # noqa: PLC0415
+
+        doc = CalStore(a.calib).read()
+        sc = doc.get("board", {}).get("selfcal")
+        if not isinstance(sc, dict):
+            raise SystemExit("boardhome: no board.selfcal in the calibration store: run `boardcal selfcal <recs>` first")
+        try:
+            intr = BS.lens_of(doc)
+        except ValueError as e:
+            raise SystemExit(f"boardhome: {e}") from None
+        tg = dict(doc["board"]["target"]); tg["squares"] = tuple(tg["squares"])
+        cal = BoardCal(np.array([sc["params"][k] for k in BS.PARAMS]), np.array([sc["sd"][k] for k in BS.PARAMS]), float(sc["rms_px"]),
+                       int(sc["stills"]), Target(**tg), intr.through_cover)
     gray = cv2.imread(a.image, cv2.IMREAD_GRAYSCALE)
     if gray is None:
         raise SystemExit(f"cannot read {a.image}")
