@@ -83,3 +83,77 @@ def test_13a_class_count_for_the_real_machine(prefix):
     if prefix == "Real":
         assert classes == [] or classes == ["host/realmachine.py:RealMachine"] or len(classes) <= 1 or pytest.skip(
             f"§10.2 convergence pending (after Lane A's series): {classes}")
+
+
+# The bench tools drive the single-motor lab on the bridge firmware: a separate instrument (plan 11 §2.D: kept, mutually exclusive
+# with the owner). They open their port only through linkio.open_serial, check the owner first, and never speak the G474 host protocol.
+BENCH_FORBIDDEN = ("host.server", "host.verbtable", "host.realcmd")  # the coordinator's ruling (P1.14f)
+G474_SESSION = ("host.realsession", "host.reallive", "host.realmachine", "host.client")  # the G474 host protocol's own classes
+# Known, each with its owner: bench tools that still drive the G474 through its session. Their fate is a ruling, not this guard's.
+BENCH_G474_KNOWN = {
+    "bench/recover.py": "host.realsession: the G474 recovery (flash, release, reposition): retire or move to host.client (ruling needed)",
+    "bench/hang_hunt.py": "host.realsession: the G474 hang hunt: retire or move to host.client (ruling needed)",
+}
+
+
+def _imports(p: Path) -> set[str]:
+    out: set[str] = set()
+    for n in ast.walk(ast.parse(p.read_text(encoding="utf-8", errors="replace"))):
+        if isinstance(n, ast.ImportFrom) and n.module and n.level == 0:
+            out.add(n.module)
+            out |= {f"{n.module}.{a.name}" for a in n.names}
+        elif isinstance(n, ast.Import):
+            out |= {a.name for a in n.names}
+    return out
+
+
+def _is(mod: str, prefix: str) -> bool:
+    return mod == prefix or mod.startswith(prefix + ".")
+
+
+def test_bench_never_imports_the_server_or_its_verbs():
+    bad = {}
+    for p in py_files("bench"):
+        found = sorted(m for m in _imports(p) if any(_is(m, f) for f in BENCH_FORBIDDEN))
+        if found:
+            bad[rel(p)] = found
+    assert not bad, f"a bench tool imports the server, its verb table or the real command set (19 P1.14f ruling 1): {bad}"
+
+
+def test_bench_g474_sessions_are_known_exceptions_only():
+    bad = {}
+    for p in py_files("bench"):
+        found = sorted(m for m in _imports(p) if any(_is(m, f) for f in G474_SESSION))
+        if found and rel(p) not in BENCH_G474_KNOWN:
+            bad[rel(p)] = found
+    assert not bad, f"a bench tool speaks the G474 host protocol without a recorded ruling: {bad}"
+
+
+def test_bench_port_opens_go_through_linkio_and_check_the_owner():
+    for p in py_files("bench", "vision"):
+        text = p.read_text(encoding="utf-8", errors="replace")
+        if "open_serial(" not in text or p.name == "linkio.py":
+            continue
+        assert "from host.linkio import open_serial" in text or "host.linkio import" in text, f"{rel(p)}: the port opens through linkio"
+        assert "owner.refuse_if_owned(" in text or "owner.read(" in text, f"{rel(p)}: opens a port without the owner check (host/owner.py)"
+
+
+# camd is its own sensor process (its own box in the diagram). Its HTTP serves camera data only: no motion verbs, no calibration writes.
+CAMD_PATHS = {"/status", "/frame", "/snap", "/stream", "/record", "/stop", "/profile"}  # the camera's (vision/camd_http.py)
+CAMD_FORBIDDEN_WORDS = re.compile(r"move|motion|verb|calib|zero|rezero|trim|homing|drive|enable|release", re.IGNORECASE)
+
+
+def test_camd_http_defines_no_motion_or_calibration_route():
+    p = ROOT / "vision" / "camd_http.py"
+    src = p.read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    consts: set[str] = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id in ("GET_PATHS", "POST_PATHS") for t in n.targets):
+            consts |= {c.value for c in ast.walk(n.value) if isinstance(c, ast.Constant) and isinstance(c.value, str)}
+    assert consts <= CAMD_PATHS, f"camd serves a route outside the camera's set: {sorted(consts - CAMD_PATHS)}"
+    names = {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
+    assert not {x for x in names | consts if CAMD_FORBIDDEN_WORDS.search(x)}, "a motion or calibration name in camd_http"
+    forbidden_imports = {m for m in _imports(p) if any(_is(m, f) for f in ("host.calib", "host.calstore", "host.calrun", "host.rezero",
+                                                                          "host.realcmd", "host.server"))}
+    assert not forbidden_imports, f"camd_http imports a calibration or the command set: {sorted(forbidden_imports)}"
