@@ -47,4 +47,4 @@ def test_the_calibrated_choice_reads_the_store_and_refuses_when_unfitted(tmp_pat
         sec = {"servo": {"kp": 100.0, "kv": 2.0, "td": 0.004, "j0": 3e-5}} if s == "servo" else {}
         f.record(s, Outcome(sections=sec), "sim")
     fit = plantver.fit_from_calibration(plantver.CALIBRATED, path)
-    assert fit["servo"] == {"kp": 100.0, "kv": 2.0, "td": 0.004} and fit["j0"] == 3e-5 and fit["rev"] >= 1
+    assert fit is not None and fit["servo"] == {"kp": 100.0, "kv": 2.0, "td": 0.004} and fit["j0"] == 3e-5 and fit["rev"] >= 1
