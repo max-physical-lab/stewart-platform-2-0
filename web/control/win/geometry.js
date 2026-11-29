@@ -85,15 +85,29 @@ export function stepped(b, w, h, view) {
 // beside it: right of the left ones (side 'l'), left of the right ones ('r').
 // out[id] = {x, y}; -> the column's far edge (the right edge of the left
 // columns, the left edge of the right ones).
+// A box never goes over a fixed card (view.fixed: the console, the switcher): it is put under it.
 function stack(view, list, top, side, out) {
   let edge = side === 'l' ? M : view.w - M, y = top, cw = 0; // the column's edge (left | right), its next y, its widest
-  for (const b of list) {
-    if (y > top && y + b.h > bottomOf(view)) {
-      edge = side === 'l' ? edge + cw + G : edge - cw - G;
-      y = top; cw = 0;
+  const xOf = (b) => (side === 'l' ? edge : edge - b.w);
+  const under = (b, y0) => { // y0 moved down past every fixed box the box at (xOf(b), y0) would cover
+    let at = y0;
+    for (let moved = true; moved;) {
+      moved = false;
+      for (const f of view.fixed ?? []) {
+        const x = xOf(b);
+        if (x < f.x + f.w && x + b.w > f.x && at < f.y + f.h && at + b.h > f.y) { at = f.y + f.h + G; moved = true; }
+      }
     }
-    out[b.id] = { x: side === 'l' ? edge : edge - b.w, y };
-    y += b.h + G; cw = Math.max(cw, b.w);
+    return at;
+  };
+  for (const b of list) {
+    let at = under(b, y);
+    if (y > top && at + b.h > bottomOf(view)) {
+      edge = side === 'l' ? edge + cw + G : edge - cw - G;
+      y = top; cw = 0; at = under(b, y);
+    }
+    out[b.id] = { x: xOf(b), y: at };
+    y = at + b.h + G; cw = Math.max(cw, b.w);
   }
   return side === 'l' ? edge + cw : edge - cw;
 }
