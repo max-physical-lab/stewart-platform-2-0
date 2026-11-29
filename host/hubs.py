@@ -1,0 +1,64 @@
+"""GET /api/hubs (sp2.hubs/1): the machines a person can switch the playground between — one hub per machine (the sim's, the real
+one's: deploy/endpoints.json services with a `page`) — each as it answers now, for the page's switcher (web/control/hubswitch.js).
+
+Which machine a tab looks at is that tab's (its URL), never shared: switching one browser never moves another off the machine it
+is watching. What is shared is each machine's state, because each has one host (every page on a hub sees the same machine).
+
+The page cannot ask the other hub itself (another port is another origin: hwc.serve.access refuses its Origin), so this server
+asks each hub's /api/deploy (server to server: no Origin, from the bound address the other hub lets in) and says what it heard:
+{hubs: [{name, url, self, up, kind, device, power, sha, uptime_s}]}. A hub that does not answer within TIMEOUT_S is down."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from pathlib import Path
+
+import aiohttp
+from aiohttp import web
+
+SCHEMA = "sp2.hubs/1"
+ENDPOINTS = Path(__file__).resolve().parent.parent / "deploy" / "endpoints.json"
+TIMEOUT_S = 1.0
+
+
+def table(path: Path = ENDPOINTS) -> list[dict]:
+    """The hubs a page can be (services with a `page`), in the table's order: [{name, origin, url}]."""
+    ep = json.loads(path.read_text())
+    out = []
+    for name, s in ep["services"].items():
+        if "page" not in s or s.get("host") not in ep["hosts"]:
+            continue
+        origin = f"http://{ep['hosts'][s['host']]['ip']}:{s['port']}"
+        out.append({"name": name, "origin": origin, "url": origin + s["page"]})
+    return out
+
+
+async def _probe(session: aiohttp.ClientSession, origin: str) -> dict:
+    """What a hub's /api/deploy says now; {up: False} when it does not answer."""
+    try:
+        async with session.get(origin + "/api/deploy", timeout=aiohttp.ClientTimeout(total=TIMEOUT_S)) as r:
+            if r.status != 200:
+                return {"up": False, "why": f"HTTP {r.status}"}
+            d = await r.json()
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as e:
+        return {"up": False, "why": type(e).__name__}
+    m = d.get("machine") or {}
+    return {"up": True, "kind": m.get("kind"), "device": m.get("device"), "power": (d.get("power") or {}).get("state"),
+            "sha": d.get("sha"), "uptime_s": d.get("uptime_s")}
+
+
+async def hubs(here: str, path: Path = ENDPOINTS) -> dict:
+    """Every hub as it answers now; `self`: the one at `here` (the request's host:port)."""
+    rows = table(path)
+    async with aiohttp.ClientSession() as s:
+        probes = await asyncio.gather(*(_probe(s, r["origin"]) for r in rows))
+    return {"schema": SCHEMA, "hubs": [{"name": r["name"], "url": r["url"], "self": r["origin"].endswith("//" + here), **p}
+                                       for r, p in zip(rows, probes, strict=True)]}
+
+
+def add_routes(app: web.Application) -> None:
+    async def handler(request: web.Request) -> web.Response:
+        return web.json_response(await hubs(request.host))
+
+    app.router.add_get("/api/hubs", handler)

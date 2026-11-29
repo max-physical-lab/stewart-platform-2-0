@@ -50,7 +50,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   // the view: band() (the console, top right) is fixed, no window laid over it; the right column under it (rtop); a strip view: above the strip
   const view = () => {
     const bs = band().filter(Boolean).map(box).filter((b) => b.h > 0), low = bs.length ? Math.max(...bs.map((b) => b.y + b.h)) + G : M;
-    const v = { w: window.innerWidth, h: window.innerHeight, top: bs.some((b) => b.x < window.innerWidth / 3) ? low : M, rtop: low, fixed: bs };
+    const v = { w: window.innerWidth, h: window.innerHeight, top: bs.some((b) => b.x < 100) ? low : M, rtop: low, fixed: bs };
     if (!strip()) return v;
     const s = stripLayout(v, tiles().map((w) => ({ id: w.id, open: w.size !== 'c', // a collapsed tile's size is measured when it was collapsed
       w: w.size === 'c' ? w.cw ?? 260 : box(w.root).w, h: w.size === 'c' ? w.ch ?? 40 : box(w.root).h })));

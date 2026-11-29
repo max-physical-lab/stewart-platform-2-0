@@ -23,6 +23,7 @@ import { makeDisturb } from './disturb/view.js';
 import { attachDrag } from './drag.js';
 import { settler } from './dragmath.js';
 import { makeGhost } from './ghost.js';
+import { hubSwitch } from './hubswitch.js';
 import { ask } from '../shared/inspect.js';
 import { inspectPanel } from './inspect.js';
 import { fail } from './loader.js';
@@ -57,8 +58,9 @@ import { legsPanel } from './panels/legs.js';
 function build(app, link, first) {
   const ghost = makeGhost(app), feed = makeFeed();
   let bar = null;
+  const hubs = hubSwitch(); // top center: SIM | REAL, this tab's machine (hubswitch.js)
   const desk = tabbed(makeDesk({ plan: PLAN, obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean),
-    band: () => [bar?.root] })); // the console: fixed, the right column under it
+    band: () => [bar?.root, hubs.root] })); // the console and the switcher: fixed, nothing laid over them
   // mode: the page's; modeAsked: what it asked the host and the frames do not show yet; lead: whether its sliders are the host's target
   let mode = null, ball = null, plateTop = null, shown = null, h = first, powered = true, modes = [];
   let off = false, ready = first.readiness; // the power is not on (hello, then frames); which modes may run (hello, readiness)

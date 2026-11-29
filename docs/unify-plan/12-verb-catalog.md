@@ -162,6 +162,7 @@ hub 經自己擁有的連線送 console word（`LOG!\n`／`TRC!\n`，現行寫�
 | `/api/simulate` | GET、POST | **sim only**（00-R9） | 行程內建完整 MuJoCo `Live`（`host/simulate.py:75`） | `simulate [SCENARIO]` | P1.5b |
 | `/runs/` | GET（靜態） | all | 檔案 | `runs ls`、`runs get NAME [--out F]`（旗標名＝參數名，與動詞列同一條規則） | CLI P1.3；目錄自 P4.1b 起為 `paths.runs_dir()`（felix＝`~/sp2-state/runs`，07 §8.1） |
 | `/api/deploy` | GET | all | 讀狀態 | `deploy` | P4.2a |
+| `/api/hubs` | GET | all | 讀狀態 | `hubs` | existing |
 | `/api/deploy/hold` | POST | real（loopback） | — | 無（`cli_why`: 只給 `deploy-felix.sh`） | P4.2a |
 | `/api/camera/status` | GET | emu、real | proxy 到 camd | `camera status` | P3.2b |
 | `/api/camera/snap` | GET | emu、real | proxy（單張 JPEG） | `camera snap -o F.jpg` | P3.2b |

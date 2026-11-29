@@ -135,3 +135,27 @@ body.phone .console .foot { flex-wrap: wrap; row-gap: var(--space-1); padding-to
 @media (orientation: landscape) {
   body.phone .console { right: auto; width: min(420px, calc(100vw - min(360px, 46vw) - 2 * var(--space-3))); }
 }
+
+/* ---------- the machine switcher (control/hubswitch.js): top center, one segment per hub, this tab's lit ---------- */
+.hubs { position: fixed; top: var(--space-5); left: 50%; transform: translateX(-50%); z-index: 1100; display: flex; gap: 2px;
+  padding: 3px; border-radius: var(--radius-card); font: var(--text-ui-s) var(--font-mono); }
+.hubs[hidden] { display: none; }
+.hubs .hub { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: var(--space-2); align-items: center;
+  min-width: 132px; padding: var(--space-1) var(--space-4); border-radius: var(--radius-control); color: var(--ink); text-decoration: none; }
+.hubs .hub[href] { cursor: pointer; } .hubs .hub[href]:hover { background: var(--hover); }
+.hubs .hub b { font: 700 var(--text-ui) var(--font-mono); letter-spacing: 0.12em; }
+.hubs .hstate { grid-column: 2; font-size: var(--text-label); color: var(--ink-muted); }
+.hubs .dot { grid-row: 1 / 3; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-muted); }
+.hubs .hub[data-kind="sim"] { --hk: var(--sky); } .hubs .hub[data-kind="emu"] { --hk: var(--amber); } .hubs .hub[data-kind="real"] { --hk: var(--red); }
+.hubs .hub[data-tone="up"] .dot { background: var(--ok-ink); }
+.hubs .hub[data-tone="down"] { opacity: 0.55; } .hubs .hub[data-tone="down"] .dot { background: transparent; border: 1.5px solid var(--ink-muted); box-sizing: border-box; }
+.hubs .hub[data-tone="self"] { background: var(--hk); color: #14161a; }
+.hubs .hub[data-tone="self"][data-kind="real"] { color: #fff; }
+.hubs .hub[data-tone="self"] .hstate { color: inherit; opacity: 0.75; } .hubs .hub[data-tone="self"] .dot { background: currentColor; }
+/* a desktop too narrow for the three across: the switcher left of the console */
+@media (max-width: 1180px) { body:not(.phone) .hubs { left: auto; right: calc(384px + 2 * var(--space-5)); transform: none; } }
+/* a phone: a strip across the top, the console under it */
+body.phone .hubs { top: max(var(--space-3), env(safe-area-inset-top)); left: var(--space-3); right: var(--space-3); transform: none; }
+body.phone .hubs .hub { flex: 1; min-width: 0; min-height: 36px; }
+body.phone:has(.hubs:not([hidden])) .console { top: calc(max(var(--space-3), env(safe-area-inset-top)) + 50px); }
+@media (orientation: landscape) { body.phone .hubs { right: auto; width: min(420px, calc(100vw - min(360px, 46vw) - 2 * var(--space-3))); box-sizing: border-box; } }

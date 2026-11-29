@@ -42,7 +42,7 @@ from hwc.serve.app import HUB, Config, Hub, make_app as hwc_app, run_app
 
 from balance.plant import ASSETS
 
-from . import agentarm, camproxy, deployinfo, inspect, leasing, machsel, paths, place, reallive, robotjson, routetable, simulate, snapshot, warming
+from . import agentarm, camproxy, deployinfo, hubs, inspect, leasing, machsel, paths, place, reallive, robotjson, routetable, simulate, snapshot, warming
 from .live import Live
 from .policy import POLICY, REAL_POLICY
 
@@ -140,6 +140,7 @@ def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None =
         simulate.add_routes(app)  # /api/simulate: the agent page's runs (host/simulate.py: a MuJoCo session in this process)
     app.router.add_get("/api/robot", robot)  # {id, robot_hash}
     deployinfo.add_routes(app, machine or machsel.MachineSpec(), lambda: app[HUB].live)  # /api/deploy: what this server is
+    hubs.add_routes(app)  # /api/hubs: the machines' hubs as they answer now (the page's switcher)
     runs = paths.runs_dir()  # read when the app is made (SP2_STATE_DIR), not at import
     runs.mkdir(parents=True, exist_ok=True)
     app.router.add_static("/runs/", runs)

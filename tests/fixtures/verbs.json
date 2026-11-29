@@ -52,14 +52,6 @@
   "widget": "script.stop"
  },
  {
-  "verb": "return",
-  "widget": "ret.aim"
- },
- {
-  "verb": "rally",
-  "widget": "rally.aim"
- },
- {
   "verb": "sim.pause",
   "widget": "bar.pause"
  },
