@@ -5,7 +5,7 @@ host.client Client, the takeover timed, and the crank-level loop's window read f
     sh tools/run.sh 2 uv run python -m tools.ea_p1_run        # from oscar: the job runs on felix (tools/run.sh)
 
 No hardware: each hub is `--machine emu` (the emulated G474), on scratch2's tailnet address and port (deploy/endpoints.json), and
-its state in a temp dir. Lines this reads that only exist after P1 (`--rig`, `host.client` verbs, the loop's p99) are named where used.
+its state in a temp dir. Lines this reads that only exist after P1 (the SP2_RIG rig, `host.client` verbs, the loop's p99) are named where used.
 """
 
 from __future__ import annotations
@@ -60,9 +60,9 @@ def hub_up(url: str, timeout: float = 60.0) -> bool:
 def start_hub(rig: str, state: Path) -> tuple[subprocess.Popen, str]:
     from host import paths  # noqa: PLC0415 — the endpoint table is the one source of the address
     addr, port = paths.bind_addr(SERVICE), paths.port(SERVICE)
-    env = {**os.environ, "SP2_STATE_DIR": str(state)}
+    env = {**os.environ, "SP2_STATE_DIR": str(state), "SP2_RIG": rig}  # the served rig is an env var (machsel.rig_kind), not a flag
     log = open(state / f"hub-{rig}.log", "w")  # noqa: SIM115 — lives as long as the hub
-    proc = subprocess.Popen(["uv", "run", "python", "-m", "host.server", str(port), addr, "--machine", "emu", "--rig", rig],
+    proc = subprocess.Popen(["uv", "run", "python", "-m", "host.server", str(port), addr, "--machine", "emu"],
                             cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
     return proc, f"http://{addr}:{port}"
 
