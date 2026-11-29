@@ -35,9 +35,9 @@ def m_eff(m, d, pa: str, pb: str) -> float:
             jp, jr = np.zeros((3, m.nv)), np.zeros((3, m.nv))
             mujoco.mj_jac(m, d, jp, jr, con.pos, m.geom_bodyid[g])
             Jn += (1.0 if g == con.geom1 else -1.0) * (n @ jp)
-        x = np.zeros((m.nv, 1))
-        mujoco.mj_solveM(m, d, x, Jn.reshape(-1, 1).copy())
-        return 1.0 / float(Jn @ x[:, 0])
+        x = np.zeros((1, m.nv))  # mj_solveM takes (n, nv): one row, x = M^-1 J^T
+        mujoco.mj_solveM(m, d, x, Jn.reshape(1, -1).copy())
+        return 1.0 / float(Jn @ x[0])
     return float("nan")
 
 
