@@ -1,5 +1,5 @@
 """X43 (2): the real hub (com.stewart2.real) is never demoted by lanewatch: the watchdog's tree is the lane jobs' (`/tmp/sp2-run-` in the command
-line), and the hub's command line has none of it. The hub's plist runs at nice 0 (no explicit Nice, or Nice 0) and ProcessType Interactive."""
+line), and the hub's command line has none of it. The hub's plist runs at an explicit Nice 0 and ProcessType Interactive."""
 
 from __future__ import annotations
 
@@ -29,5 +29,5 @@ def test_the_real_hub_command_line_is_not_a_lane_job():
 
 def test_the_real_hub_runs_at_nice_zero_and_interactive():
     d = _plist()
-    assert d.get("Nice", 0) == 0, d.get("Nice")  # launchd's default nice is 0; an explicit key must say 0
+    assert d.get("Nice") == 0, d.get("Nice")  # explicit: the hub must never inherit a caller's nice (legsd ran at 5, X43)
     assert d.get("ProcessType") == "Interactive", d.get("ProcessType")

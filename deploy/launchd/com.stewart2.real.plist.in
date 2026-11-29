@@ -33,6 +33,8 @@
 	<integer>60</integer>
 	<key>ProcessType</key>
 	<string>Interactive</string>
+	<key>Nice</key>
+	<integer>0</integer>
 	<key>StandardOutPath</key>
 	<string>@HOME@/sp2-state/logs/@SVC@.out.log</string>
 	<key>StandardErrorPath</key>
