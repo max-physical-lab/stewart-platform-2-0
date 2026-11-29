@@ -370,3 +370,6 @@
 | 414 | ![](414-playground-emu-real-machine.jpg) | `--machine emu` 經 server 的 /control.html：Pitcher 面板寫 "Real machine: no simulation"、Power off（冷機躺在擋塊上，pose z −20.3 mm，六顆曲柄 ±19.6°）、console 無錯誤；host tick jitter p99 0.019 ms（頁面載入 model.glb 同時）。 |
 | 415 | ![](415-replay-tape-legs.jpg) | 回放頁（`/replay.html?run=run-20261128-002032`）播 felix 舊 tape（tape/0 legs run，匯出為 `tape-legs`）：kind 面板顯示六腿的 cmd／read／err，最大誤差的腿高亮；facts 列 `verified crank mapping (max 0.0000°)`（G-E1 通過）。console 無錯。 |
 | 416 | ![](416-replay-compare-tape-legs.jpg) | 比較（`?run=run-20261127-231252&vs=run-20261128-002032`）：B 的設定點以橘色幽靈在 B 自己的時間上畫出；facts 列 `vs run-20261128-002032`，兩份指令根不同，警告 `not the same command`。 |
+| 417 | ![](417-shadow-A.jpg) | 影子 UI 草圖 A（推薦）：真機白色、影子為半透明琥珀疊加機、Compare 視窗放數字（rms、延遲、最大、偏差）、晶片 TRACKING。**草圖，數字是示意，未實測**；U11 方案 A。 |
+| 418 | ![](418-shadow-B.jpg) | 影子 UI 草圖 B：不加第二個幽靈，真機各腿依 `res.now` 著色，旁邊逐腿條形。**草圖，未實測**；方案 B 只在使用者要求時切換。 |
+| 419 | ![](419-shadow-C.jpg) | 影子 UI 草圖 C：分割視窗（Real \| Shadow）同步；兩份渲染成本加倍，純 sim 無意義。**草圖，未實測**；至多作為 U7 工作區模式。 |
