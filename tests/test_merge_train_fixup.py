@@ -15,7 +15,7 @@ def git(cwd: Path, *args: str) -> str:
                           text=True, check=True).stdout
 
 
-def apply(cwd: Path, patch: Path) -> int:
+def apply(cwd: Path, patch: Path) -> tuple[int, str]:
     r = subprocess.run(["bash", "-c", f'. "{HELPER}"; apply_fixup 9 test "{patch}"'], cwd=cwd, capture_output=True, text=True)
     return r.returncode, r.stderr
 
