@@ -29,12 +29,15 @@ case "$lane" in
   lane-c)     branch=origin/claude/p4-5-entrypoints; label='Lane C (p4-5-entrypoints)'; pre='' ;;
   m0f-p51)    branch=origin/m0f-p51-real; label='Lane M0-F (m0f-p51-real)'; pre=''
               extra_files='tests/test_real_emu.py tests/test_real_modes_emu.py tests/test_holdtap.py tests/test_calrecord_emu.py' ;;
+  charuco)    branch=origin/lane-e-charuco; label='Lane E (lane-e-charuco, X32)'; pre=''
+              extra_ids='tests/test_ident_sim.py::test_balance_holds_calibrate_the_machine tests/test_ident_sim.py::test_the_default_plan_through_the_driver_leaves_the_crank_zero_error_under_half_the_catch_tolerance tests/test_ident_sim.py::test_the_plan_and_the_camera_poses_are_inside_the_certified_motion_space' ;;
   lane-cloud) branch=origin/sd10-real-no-sim; label='lane-cloud-hwc (sd10-real-no-sim)'
               pre='uv run python tools/stages.py exec delivery -- uv run python -m host.delivery; ' ;;
-  *) echo "usage: sh tools/x2-rerun.sh {p0|lane-a|lane-d|lane-d-p38|lane-e|lane-m0|lane-c|lane-cloud|m0f-p51} [<sha-or-ref>]" >&2; exit 2 ;;
+  *) echo "usage: sh tools/x2-rerun.sh {p0|lane-a|lane-d|lane-d-p38|lane-e|lane-m0|lane-c|lane-cloud|m0f-p51|charuco} [<sha-or-ref>]" >&2; exit 2 ;;
 esac
 target=${ref:-$branch}
 extra_files=${extra_files:-}
+extra_ids=${extra_ids:-}  # literal test ids the lane adds (X2-blocked tests named by the lane's session)
 # the lane's extra commands (not pytest): one per line, `name|shell command`; each is a row of the table (PASSED on exit 0)
 extra_cmd_lines() {
   case "$lane" in
@@ -53,6 +56,7 @@ wt="$tmp/wt"
 git -C "$ROOT" worktree add -q --detach "$wt" "$sha" || { echo "x2-rerun: cannot check out $sha" >&2; exit 2; }
 # the list at this commit: the checkout running this script reads the commit's git objects (no sim stack, no felix; --no-project keeps uv from syncing)
 ( cd "$ROOT" && uv run --no-project python tools/x2_candidates.py "$sha" ) > "$tmp/ids.list" || { echo "x2-rerun: cannot list candidates at $sha" >&2; git -C "$ROOT" worktree remove --force "$wt"; exit 2; }
+[ -n "$extra_ids" ] && printf '%s\n' $extra_ids >> "$tmp/ids.list"
 if [ -n "$extra_files" ]; then  # the lane's extra test files: every test in them joins the list (a superset of the blocked ones)
   ( cd "$ROOT" && uv run --no-project python tools/x2_candidates.py "$sha" --all $extra_files ) >> "$tmp/ids.list"
   sort -u "$tmp/ids.list" -o "$tmp/ids.list"
