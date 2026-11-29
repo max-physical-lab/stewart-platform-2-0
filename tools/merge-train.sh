@@ -76,8 +76,9 @@ STAMP=$(date +%Y%m%d-%H%M%S)
 OUT="$ROOT/design/out/merge-train/$STAMP"
 mkdir -p "$OUT"
 TABLE="$OUT/table.md"
-{ echo "| step | name | origin branch | head | files changed | conflicts | lint | repo rules | result |"
-  echo "|---|---|---|---|---|---|---|---|---|"; } > "$TABLE"
+{ echo "| step | name | origin branch | head | files changed | conflicts | lint | repo rules | invariants ran | verbs (report) | result |"
+  echo "|---|---|---|---|---|---|---|---|---|---|---|"; } > "$TABLE"
+n=${#STEPS[@]}; set -- ${STEPS[$((n - 1))]}; LAST=$1  # the verb tests stop the train only at the final step (each merged prefix is self-consistent)
 
 git -C "$ROOT" fetch -q origin || { echo "merge-train: git fetch origin failed" >&2; exit 2; }
 
@@ -104,7 +105,7 @@ for s in "${STEPS[@]}"; do
   [ "$started" = 1 ] || { [ "$id" = "$FROM" ] && started=1; }
   [ "$started" = 1 ] || continue
 
-  conflicts=""; lint=""; rules=""; result=""; rerere_files=""
+  conflicts=""; lint=""; rules=""; verbs=""; ran=""; result=""; rerere_files=""
   if [ "$CONTINUE" = 1 ] && [ "$id" = "$FROM" ] && [ -f "$(git rev-parse --git-path MERGE_HEAD)" ]; then
     git -c rerere.enabled=true commit -q --no-edit || { echo "merge-train: could not commit the resolved merge of $name" >&2; stop_step=$id; break; }
   elif [ "$CONTINUE" = 1 ] && [ "$id" = "$FROM" ]; then
@@ -120,7 +121,7 @@ for s in "${STEPS[@]}"; do
         if grep -q '^<<<<<<< ' "$f"; then hand="$hand $f"; else git add -- "$f"; rerere_files="$rerere_files $f"; fi
       done
       if [ -n "$hand" ]; then
-        echo "| $id | $name | $3 | - | - | CONFLICT (rerere resolved:${rerere_files:- none}) | - | - | STOP: resolve by hand, git add, then --continue --from $id |" >> "$TABLE"
+        echo "| $id | $name | $3 | - | - | CONFLICT (rerere resolved:${rerere_files:- none}) | - | - | - | - | STOP: resolve by hand, git add, then --continue --from $id |" >> "$TABLE"
         echo "merge-train: step $id ($name, origin/$3) needs a person for:$hand" >&2
         echo "merge-train: resolve them, git add, then: tools/merge-train.sh --into $INTO --continue --from $id" >&2
         stop_step=$id; break
@@ -141,15 +142,18 @@ for s in "${STEPS[@]}"; do
   head=$(git rev-parse --short HEAD)
   changed=$(git diff --name-only HEAD^1 HEAD 2>/dev/null | wc -l | tr -d ' ')
   npm run lint > "$OUT/$id.lint.log" 2>&1 && lint=PASS || lint=FAIL
-  # the gate's invariant tests: cheap, stamp-free, whole-tree. test_entrypoints joins once its lane has landed (absent before that)
-  gate="tests/test_repo_rules.py tests/test_single_source.py"
-  [ -f tests/test_entrypoints.py ] && gate="$gate tests/test_entrypoints.py"
+  # the gate's invariant tests: cheap, stamp-free, whole-tree. test_entrypoints runs only once its lane has landed; the table says which ran
+  gate="tests/test_repo_rules.py tests/test_single_source.py"; ran="repo_rules, single_source"
+  if [ -f tests/test_entrypoints.py ]; then gate="$gate tests/test_entrypoints.py"; ran="$ran, entrypoints"; else ran="$ran, entrypoints skipped (absent)"; fi
   uv run pytest -q -p no:cacheprovider --noconftest $gate > "$OUT/$id.rules.log" 2>&1 && rules=PASS || rules=FAIL
-  if [ "$lint" = PASS ] && [ "$rules" = PASS ]; then result=PASS; else result=FAIL; nfail=$((nfail + 1)); fi
+  # the verb tests: report-only at each step (the column names the failing ids); a stop only at the final step
+  uv run pytest -q -p no:cacheprovider --noconftest tests/test_verbs.py tests/test_verbs_parity.py > "$OUT/$id.verbs.log" 2>&1 && verbs=PASS \
+    || verbs="FAIL $(grep -E '^FAILED ' "$OUT/$id.verbs.log" | sed -e 's/^FAILED //' -e 's/ - .*//' | tr '\n' ' ' | sed 's/ *$//')"
+  if [ "$lint" = PASS ] && [ "$rules" = PASS ] && { [ "$verbs" = PASS ] || [ "$id" != "$LAST" ]; }; then result=PASS; else result=FAIL; nfail=$((nfail + 1)); fi
   detail=$(grep -hE " - error|closure-guard: [0-9]+ files|FAILED tests/" "$OUT/$id.lint.log" "$OUT/$id.rules.log" 2>/dev/null | head -2 | cut -c1-150 | tr '\n' ';')
-  echo "| $id | $name | $3 | $head | $changed | ${conflicts:-none} | $lint | $rules | $result${detail:+ ($detail)} |" >> "$TABLE"
+  echo "| $id | $name | $3 | $head | $changed | ${conflicts:-none} | $lint | $rules | $ran | $verbs | $result${detail:+ ($detail)} |" >> "$TABLE"
   if [ "$result" = FAIL ]; then
-    echo "merge-train: step $id ($name) FAILED: lint=$lint rules=$rules; logs in $OUT/$id.*.log" >&2
+    echo "merge-train: step $id ($name) FAILED: lint=$lint rules=$rules verbs=${verbs%% *} (report-only unless final); logs in $OUT/$id.*.log" >&2
     stop_step=$id
     [ "$KEEP" = 1 ] || break
   fi
