@@ -80,8 +80,7 @@ class LinkCore:
                       "max_gap": 0.0, "write_stall_n": 0, "write_stall_max_ms": 0.0}  # write stalls past WRITE_STALL_S: counted, never a fault
         self.watch = LinkWatch(self.log, self.health, self.stats)  # what explains a fault afterwards (host/linkwatch.py)
         self.rtt = Rtt()  # X47b: the USB round trip, from STATUS.tgt (every TARGET) and STATUS.ack (POWER/CONFIG/ORIGIN) (host/rtt.py)
-        self._bad_crc: int | None = None  # the G474's rejected-frame count at the last health frame (X47b: a drop witness)
-        self._health_t = -math.inf  # link time of that health frame
+        self._bad_crc: int | None = None  # the G474's rejected-frame count at the last health frame (X47b: corroboration)
 
     def holds(self, cfg: int) -> bool:
         """`cfg` (a STATUS's) is our config: the one we expect, or, while an ORIGIN is in flight, the one before it."""
@@ -197,7 +196,7 @@ class LinkCore:
             with self.cond:
                 self.health_rx.append((now, m))
             self.watch.on_health(now, m)
-            self._count_drops(m, now)
+            self._crc_witness(m)
             return False
         if not isinstance(m, wire.StatusMsg):
             return False
@@ -271,13 +270,13 @@ class LinkCore:
             self.trouble = f"the G474 applied none of our last {n} TARGETs (tgt stands at {m.tgt}): its USB receive hears nothing"
             self.log.add("deaf", tgt=m.tgt, sent=n, stalled=round(now - self.tgt_changed, 4), state=m.status.state)
 
-    def _count_drops(self, m: wire.HealthMsg, now: float) -> None:
-        """X47b: the G474 rejected `bad_crc - last` of our frames since the last health frame (10 Hz). They are counted as TARGETs the
-        count skipped (host/rtt.py dropped_by); a counter that went back is a G474 reset, not a witness."""
-        last, since = self._bad_crc, self._health_t
-        self._bad_crc, self._health_t = m.bad_crc, now
+    def _crc_witness(self, m: wire.HealthMsg) -> None:
+        """X47b: the G474 rejected `bad_crc - last` of our frames since the last health frame (10 Hz): corroboration, logged in the
+        round-trip counters, never a shift of the TARGET pairing (host/rtt.py). A counter that went back is a G474 reset."""
+        last = self._bad_crc
+        self._bad_crc = m.bad_crc
         if last is not None and m.bad_crc > last:
-            self.rtt.tgt.dropped_by(m.bad_crc - last, since)
+            self.rtt.crc_seen(m.bad_crc - last)
             self.stats.update(self.rtt.fields())
 
     def _ack_note(self, seq: int) -> str:
