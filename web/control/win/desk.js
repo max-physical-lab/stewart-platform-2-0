@@ -82,10 +82,12 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   const putTile = (w, x, y) => { w.root.style.left = `${x}px`; w.root.style.top = `${y}px`; };
 
   // the plan's default layout of the shown windows at their current sizes (a fill window's width the layout set)
+  // (a shown window the plan does not list joins an edge column too: a card the left, a panel the right; nothing floats mid-view)
   function lay(top) {
     const c = cur(), m = (ids) => ids.map((id) => wins.get(id)).filter((w) => w && !w.root.hidden)
       .map((w) => ({ id: w.id, w: w.id === c.fill && w.size !== 'c' ? w.widths[w.size] : box(w.root).w, h: box(w.root).h }));
-    return defaults(view(), { left: m(c.left), right: m(c.right), bottom: m(c.bottom), fill: c.fill, top });
+    const listed = new Set([...c.left, ...c.right, ...c.bottom]), rest = (k) => shown().filter((w) => !listed.has(w.id) && w.kind === k).map((w) => w.id);
+    return defaults(view(), { left: m([...c.left, ...rest('card')]), right: m([...c.right, ...rest('panel')]), bottom: m(c.bottom), fill: c.fill, top });
   }
   // the boxes the shown windows get: a saved one where its anchor puts it, else where the plan has it
   function boxesOf(at) {
@@ -239,7 +241,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     const hd = el('div', { class: 'head' }, el('span', { class: 'lights' }, max, min), name, ...head,
       el('span', { class: 'end', 'data-c': 'also' }, ...end));
     const r = el('section', { class: `win ${kind}`, id: `win-${id}` }, hd, content, grip);
-    const w = { id, title: title ?? id, root: r, body: content, sizes: ['c', ...sizes], widths, sized, min, max, size: null, anchor: null };
+    const w = { id, kind, title: title ?? id, root: r, body: content, sizes: ['c', ...sizes], widths, sized, min, max, size: null, anchor: null };
     wins.set(id, w);
     min.addEventListener('click', () => { const i = w.sizes.indexOf(w.size), top = w.sizes.length - 1; step(w, i === top ? 1 - i : top - i); });
     max.addEventListener('click', () => onClose?.());
@@ -281,11 +283,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     add,
     // the first pass; and once the fonts are in (the windows' heights settle), another
     ready() { stack(); arrange(true); band().forEach((e) => e && bandRO.observe(e)); document.fonts?.ready.then(() => later(true)); },
-    reset() {
-      saved = null;
-      store(key, null);
-      arrange(true);
-    },
+    reset() { saved = null; store(key, null); arrange(true); }, // what is shown, packed to the edges (the user's places forgotten)
     // the observers and listeners go, and the desk's elements with them (the page is torn down)
     dispose() {
       for (const o of [...observers, bandRO]) o.disconnect();

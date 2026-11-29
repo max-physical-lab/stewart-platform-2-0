@@ -1,9 +1,9 @@
 // The control page's fixed layout: which windows go where (main.js). Its modes are the host's: hello.modes (host/live.py MODES).
 /** @param {{ modes: { name: string }[] }} hello @returns {string[]} the mode names; idle: no mode (the host holds; the machine may be off) */
 export const modeNames = (hello) => hello.modes.map((m) => m.name);
-export const PLAN = { left: ['power', 'target', 'script', 'collision', 'pitcher', 'disturb'], right: ['drives', 'tracking', 'ball', 'camera', 'compare', 'calibrate'],
+export const PLAN = { left: ['power', 'target', 'script', 'collision', 'pitcher', 'disturb', 'legs'], right: ['drives', 'tracking', 'ball', 'camera', 'compare', 'calibrate'],
   bottom: ['now', 'time', 'runbook'], fill: 'time',
-  sizes: { power: 'm', target: 'm', script: 'm', collision: 'm', pitcher: 'm', disturb: 'm', now: 'm', time: 'm', drives: 'm',
+  sizes: { power: 'm', target: 'm', script: 'm', collision: 'm', pitcher: 'm', disturb: 'm', legs: 'm', now: 'm', time: 'm', drives: 'm',
     tracking: 'm', ball: 'm', camera: 's', compare: 'm', calibrate: 'm', runbook: 'm' },
   // the smallest size a window's own layout may take when the desk does not fit (win/desk.js fit): min per window (its controls
   // stay usable), else 's' (its summary) — or the collapsed 'c' for those shrink lists, the first shrunk first
