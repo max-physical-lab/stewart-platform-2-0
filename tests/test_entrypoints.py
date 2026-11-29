@@ -22,7 +22,7 @@ MAIN = re.compile(r"""if __name__ == ["']__main__["']""")
 ROLES = {"service", "client", "lab", "analysis", "study", "build", "tool", "library"}
 OWNERS = {"serial", "camera", "serial+camera", "n/a"}
 DOCS = ("docs/entrypoints.md", "docs/deploy.md", "CLAUDE.md")  # docs/deploy.md is P4.6's: checked once it exists
-OUTSIDE = ("hwc/", "design/out/")  # hwc/ is the hw-console package (a dependency, `hwc path web`); design/out/ is generated
+OUTSIDE = ("hwc/", "design/out/", "cad/out/", "web/assets/")  # hwc/ is the hw-console package (a dependency, `hwc path web`); design/out, cad/out, web/assets are built products
 CITED = re.compile(r"`([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+\.[A-Za-z0-9]+)`")  # `dir/with.ext` in backticks
 
 
