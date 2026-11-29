@@ -114,7 +114,7 @@ def test_a_certification_past_its_limit_is_cancelled_and_its_stuck_worker_restar
         def restart(self):
             self.restarted.set()
 
-    monkeypatch.setattr(realscripts, "LIMIT", 0.05)
+    monkeypatch.setattr(realscripts, "CERTIFY_S", 0.05)
     monkeypatch.setattr(certify, "GRACE", 0.05)
     w = Stuck()
     with pytest.raises(ValueError, match="not certified"):

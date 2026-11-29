@@ -6,7 +6,7 @@ the sliders' ranges refuse it and Stream takes the way out into the space,
 which ends in a stream anchored there. No Go reached it (tests/test_stream_chain.py:
 one wall for a Go, a stream and the ranges). On felix the way out crawled at
 the utility QoS class (Stream at "planning way out… 8 %" for minutes): it is
-bounded in wall time (host/certify.py LIMIT), refused past it, and the
+bounded in wall time (host/certify.py WAY_OUT_S), refused past it, and the
 stream's targets meanwhile coalesce to the latest."""
 
 import time

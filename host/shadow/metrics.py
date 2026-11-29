@@ -21,7 +21,6 @@ MASKS = ("off", "nan", "lost", "settle", "behind", "paused")
 NOW_S, WINDOW_S = 0.25, 2.0  # s: the sliding `now`, the completed window
 DRIFT_HOLD, STATE_HOLD = 0.25, 0.1  # s: a residual over the threshold, a real state the shadow does not share, before `drift`
 STATUS_LOST, ANSWER_LOST, LAG_LOST = 0.05, 0.5, 1.5  # s: no STATUS (linkcore LINK_TIMEOUT), no answer from the child, behind
-MIN_PEAK = 10.0  # deg/s: a window slower than this has no delay (tapestat)
 POSE_ROWS = 50  # readings a window's pose residual is computed on (evenly spaced): FK is the costly part
 DEG = 180 / np.pi
 
@@ -83,7 +82,7 @@ def per_leg_rms(rows: list[Row]) -> list[float | None]:
     return out
 
 
-def window(rows: list[Row], t0: float, t1: float, fk=None, min_peak: float = MIN_PEAK) -> dict:
+def window(rows: list[Row], t0: float, t1: float, fk=None, min_peak: float = tapestat.MIN_PEAK) -> dict:
     """A window's statistics: per leg rms (q), all legs' rms / max / bias (rad), the pose residual's rms per axis (mm, deg:
     fk(crank[6]) -> pose[6], or no pose), the delay (ms, positive: the real machine behind the shadow; None: too slow)."""
     e = np.concatenate([r.real[r.ok] - r.shadow[r.ok] for r in rows]) if rows else np.zeros(0)

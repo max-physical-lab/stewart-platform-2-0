@@ -21,8 +21,9 @@ from pathlib import Path
 
 import numpy as np
 
+from balance.kin import ZERO
+
 DATA = Path(__file__).with_name("accept_motions.json")
-HOME = [0.0] * 6
 SPEEDS = (60, 250)  # deg/s, the crank's peak ceiling each motion is run at (M3's vmax)
 ROUNDTRIP = (  # the 85%-of-reach edge targets from home: 12 poses, each out and back
     ("x+62", [62, 0, 0, 0, 0, 0]), ("x-62", [-62, 0, 0, 0, 0, 0]), ("y+68", [0, 68, 0, 0, 0, 0]), ("y-54", [0, -54, 0, 0, 0, 0]),
@@ -39,7 +40,7 @@ MOVE_TIMEOUT = 60.0  # s a move may take to finish (the longest roundtrip at 60 
 def motions(seq_poses, baseline: dict) -> list[dict]:
     """The 26 motions: 12 roundtrips × 2 speeds, and the pinned sequence (the 14 legsd poses) × 2 speeds. `waypoints`: the poses in order
     (a roundtrip is target, home). Each motion carries its kind's baseline: the legsd runs it is compared with."""
-    out = [{"id": f"rt-{name}-{v}", "kind": "roundtrip", "vmax": v, "waypoints": [t, list(HOME)]}
+    out = [{"id": f"rt-{name}-{v}", "kind": "roundtrip", "vmax": v, "waypoints": [t, ZERO.tolist()]}
            for name, t in ROUNDTRIP for v in SPEEDS]
     out += [{"id": f"seq14-{v}", "kind": "sequence", "vmax": v, "waypoints": [list(p) for p in seq_poses]} for v in SPEEDS]
     for m in out:  # the numbers the motion is compared with (the provenance and notes stay at the file's top level)

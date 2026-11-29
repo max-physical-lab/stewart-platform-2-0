@@ -6,7 +6,7 @@ a separate stream so the first's draws stay paired with the runs before it):
 - the wall where it really stands: its distance off the setup's by U(−WALL_MM, WALL_MM) and its azimuth by
   U(−WALL_DEG, WALL_DEG) (docs/bringup.md §5.2: taped to ±5 mm, the azimuth from the camera's +x to about 1°); the host
   plans with the setup's. The wall is a vertical plane without edges (balance/wall.py): its height is not a quantity;
-- catching/worlderr.py (the host keeps the nominal model): each crank's encoder zero N(0, ZERO) (bringup.md §2 plan for
+- catching/worlderr.py (the host keeps the nominal model): each crank's encoder zero N(0, ENC_ZERO_SIGMA) (bringup.md §2 plan for
   the real machine: 0.14° rms), pose 0's height N(0, Z_MM) (≤ 0.13 mm over the test poses after §2: ×2.5), the
   camera's mount N(0, CAM_MM) per axis and turned N(0, CAM_DEG) (§4.1's assumed 0.2 mm / 0.1°), the rotor inertia
   × (1 + N(0, J0)) (§3: ±5 %); truncated at 2σ (bringup.md's rule for randomizing what calibration leaves).
@@ -27,7 +27,7 @@ from catching.worlderr import NOMINAL, WorldErr
 
 LEVEL = 0.05  # deg per axis: the calibrated level's σ
 WALL_MM, WALL_DEG = 5.0, 1.0
-ZERO, Z_MM, CAM_MM, CAM_DEG, J0 = 0.14, 0.3, 0.2, 0.1, 0.05
+ENC_ZERO_SIGMA, Z_MM, CAM_MM, CAM_DEG, J0 = 0.14, 0.3, 0.2, 0.1, 0.05
 
 
 def _tn(rng, sigma: float) -> float:
@@ -85,4 +85,4 @@ def machine(seed: int, fix: dict, wall: Wall, on: bool = True) -> tuple[Wall, Wo
                 WorldErr(j0=fix.get("j0", 1.0), zero=fix.get("zero", 0.0), z=fix.get("z", 0.0),
                          cam_mm=fix.get("cam_mm", 0.0), cam_deg=fix.get("cam_deg", 0.0)))
     return (replace(wall, distance=wall.distance + dd * WALL_MM * 1e-3, azimuth=wall.azimuth + da * WALL_DEG),
-            WorldErr(j0=1.0 + j0, zero=ZERO, z=z, cam_mm=CAM_MM, cam_deg=CAM_DEG))
+            WorldErr(j0=1.0 + j0, zero=ENC_ZERO_SIGMA, z=z, cam_mm=CAM_MM, cam_deg=CAM_DEG))

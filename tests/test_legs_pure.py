@@ -73,7 +73,7 @@ def test_command_is_the_executed_path_and_its_hash_is_its_identity():
     assert re.fullmatch("[0-9a-f]{40}", h) and h == tape.command_hash(c)
     assert tape.command_hash(c + 2e-6) != h and tape.command_hash(c.copy()) == h  # (a hash to 1e-6 deg)
     half = c[::2]  # the same path at another spacing: resampled to DT
-    assert tape.command_hash(half, 2 * tape.DT) != h and len(half) > 1000
+    assert tape.command_hash(half, 2 * tape.REPLAY_DT) != h and len(half) > 1000
 
 
 def test_a_traj_run_hashes_the_trajectory_it_was_given(tmp_path):

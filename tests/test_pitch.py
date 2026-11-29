@@ -157,8 +157,8 @@ def test_an_unreachable_aim_is_refused_quickly(name, mode, value, H, kw, monkeyp
         assert np.linalg.norm(v) <= 80 + 1e-9 and miss < launch.TOL
     except ValueError as e:
         assert "no launch" in str(e) or "out of reach" in str(e)
-    t_max = (value if mode == "time" else 30.0) + launch.DT
-    assert len(flown) <= launch.ITERS and all(f[0].shape[-1] <= t_max / launch.DT + 2 for f in flown)
+    t_max = (value if mode == "time" else 30.0) + launch.SOLVER_DT
+    assert len(flown) <= launch.ITERS and all(f[0].shape[-1] <= t_max / launch.SOLVER_DT + 2 for f in flown)
 
 
 def test_the_miss_returned_is_the_flown_one_near_the_longest_reach():

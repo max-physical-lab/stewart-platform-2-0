@@ -33,7 +33,7 @@ SHEET = 1  # the sheets' code version (returning/sheet.py: its walk, constants a
 RATES = 1  # the rate table's code version (_build, its grid): part of its cache key
 TRACK_DEG = 0.2  # deg: a strike's tilt tracking error kept off the sheet's θ_max (the planner's own margin)
 PHI_STEP, TH_STEP, S_STEP = 5.0, 1.5, 4.0  # the rate grid
-TH_MAX, S_LO, S_HI = 42.0, -64.0, 72.0
+RETURN_TH_MAX, S_LO, S_HI = 42.0, -64.0, 72.0
 
 
 def tilt_n(a, b) -> np.ndarray:
@@ -104,7 +104,7 @@ class Sheets:
 
 def _build(z_b: float) -> dict:
     phis = np.arange(0.0, 360.0, PHI_STEP)
-    ths = np.arange(0.0, TH_MAX + 1e-9, TH_STEP)
+    ths = np.arange(0.0, RETURN_TH_MAX + 1e-9, TH_STEP)
     ss = np.arange(S_LO, S_HI + 1e-9, S_STEP)
     D = np.full((len(phis), len(ths), len(ss), 3, 6), np.nan)  # dq/da, dq/db (rad/deg), dq/ds (rad/mm)
     h = 1e-3
@@ -125,7 +125,7 @@ def _build(z_b: float) -> dict:
 
 class Rates:
     def __init__(self, z_b: float, sig: str):
-        grid = "-".join(f"{x:g}" for x in (PHI_STEP, TH_STEP, S_STEP, TH_MAX, S_LO, S_HI))
+        grid = "-".join(f"{x:g}" for x in (PHI_STEP, TH_STEP, S_STEP, RETURN_TH_MAX, S_LO, S_HI))
         f = CACHE / f"{sig}-{z_b:g}-{grid}-v{RATES}.npz"
         if f.exists():
             g = dict(np.load(f))

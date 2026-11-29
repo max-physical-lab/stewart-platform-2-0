@@ -31,7 +31,7 @@ from host.rigmap import to_target
 BOX = np.array([8.0, 8.0, 8.0, 3.0, 3.0, 5.0])  # half-range: x y z mm, roll pitch yaw deg (z about ZMID)
 ZMID = 3.0
 CORNER = 0.7
-DT, MOVE_S, HOLD_S, PEAK_SOFT, PEAK, GATE = 0.01, 3.0, 1.5, 10.0, 40.0, 4.0
+BOARD_DT, MOVE_S, HOLD_S, PEAK_SOFT, PEAK, GATE = 0.01, 3.0, 1.5, 10.0, 40.0, 4.0
 PER_RUN = 4
 TH_OK = (1.0, 60.0)  # deg: legsd refuses < 0 (horizontal is the hard end)
 
@@ -72,14 +72,14 @@ def thetas(ik: CrankIK, poses: np.ndarray, steps: int = 20) -> np.ndarray:
 
 
 def segment(th0: np.ndarray, targets: np.ndarray) -> np.ndarray:
-    """legsd samples (dt DT): from th0, a minimum-jerk move to each target then HOLD_S still."""
+    """legsd samples (dt BOARD_DT): from th0, a minimum-jerk move to each target then HOLD_S still."""
     out, a = [np.asarray(th0, float)], np.asarray(th0, float)
     for b in targets:
         T = max(MOVE_S, 1.875 * float(np.abs(b - a).max()) / PEAK_SOFT)
-        s = np.arange(1, int(round(T / DT)) + 1) * DT / T
+        s = np.arange(1, int(round(T / BOARD_DT)) + 1) * BOARD_DT / T
         h = 10 * s ** 3 - 15 * s ** 4 + 6 * s ** 5
         out += list(a + h[:, None] * (b - a))
-        out += [b] * int(round(HOLD_S / DT))
+        out += [b] * int(round(HOLD_S / BOARD_DT))
         a = b
     return np.array(out)
 
@@ -102,8 +102,8 @@ def main() -> None:
         for k, (p, t) in enumerate(zip(P, th)):
             print(f"{k:2d} pose {np.round(p, 1).tolist()}  theta {np.round(t, 2).tolist()}")
         segs = [segment(th[0], th[i:i + PER_RUN]) for i in range(0, len(th), PER_RUN)]
-        v = max(np.abs(np.diff(s, axis=0)).max() / DT for s in segs)
-        print(f"{len(segs)} runs, {sum(map(len, segs)) * DT:.0f} s of motion, peak {v:.1f} deg/s, crank range "
+        v = max(np.abs(np.diff(s, axis=0)).max() / BOARD_DT for s in segs)
+        print(f"{len(segs)} runs, {sum(map(len, segs)) * BOARD_DT:.0f} s of motion, peak {v:.1f} deg/s, crank range "
               f"{np.abs(th - 16).max():.1f} deg from pose 0")
         return
 

@@ -182,7 +182,7 @@ def test_a_walk_not_started_says_what_it_waits_for_and_a_cancelled_one_never_sta
 def test_time_parked_is_not_counted_against_the_limit(fallen, monkeypatch, park):
     import host.certify as certify
     s, gate = fallen(out := [])  # the worker's gate shut: the walk waits
-    monkeypatch.setattr(certify, "LIMIT", 2.0)
+    monkeypatch.setattr(certify, "WAY_OUT_S", 2.0)
     s.command({"type": "move", "target": s.plant.home.tolist(), "speed": 1}, page=4)
     s._commands()
     assert s.certifier.busy
@@ -192,7 +192,7 @@ def test_time_parked_is_not_counted_against_the_limit(fallen, monkeypatch, park)
     shut(False)  # opens the worker's gate too (Certifier._follow)
     s._commands()
     assert s.certifier.busy and not [m for m in out if m["type"] == "refused"]  # the parked time not counted
-    monkeypatch.setattr(certify, "LIMIT", 60.0)
+    monkeypatch.setattr(certify, "WAY_OUT_S", 60.0)
     s.certifier.wait(s)
     assert [m["to"] for m in out if m["type"] == "planned"] == [4]
 

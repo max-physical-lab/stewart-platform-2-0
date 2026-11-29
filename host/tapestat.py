@@ -16,7 +16,7 @@ from collections.abc import Callable
 import numpy as np
 
 from host import paths, tape
-from host.tape import DT, Recording
+from host.tape import REPLAY_DT, Recording
 
 MIN_PEAK = 10.0  # deg/s
 MAX_DELAY = 0.060  # s
@@ -68,7 +68,7 @@ def stat_of(rec: Recording, which: str = "commanded", *, min_peak: float = MIN_P
     return stat([x["t"] for x in T], [x["theta_cmd"] for x in T], [x["theta_read"] for x in T], min_peak=min_peak)
 
 
-def command(rec: Recording, dt: float = DT) -> np.ndarray:
+def command(rec: Recording, dt: float = REPLAY_DT) -> np.ndarray:
     """The executed path: theta_cmd (deg, N x 6) of the running ticks over prog, resampled every `dt` of prog, the last sample included."""
     T = ticks(rec, "running")
     if len(T) < 2:

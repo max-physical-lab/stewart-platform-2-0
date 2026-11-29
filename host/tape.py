@@ -23,7 +23,7 @@ from host import calstore, paths
 from source import provenance as code
 
 SCHEMA, LEGACY = "sp2.tape/1", "sp2.tape/0"
-DT = 0.005  # s: the sampling of a replayed command (prog axis)
+REPLAY_DT = 0.005  # s: the sampling of a replayed command (prog axis)
 QUEUE = 8192  # lines: about 40 s of 200 Hz ticks in hand before a line is dropped (the drop is counted, never silent)
 
 
@@ -150,11 +150,11 @@ def _tape0(rec: Recording) -> None:
         rec.end.setdefault("dropped", None)
 
 
-def command_hash(traj, dt: float = DT) -> str:
-    """sha1 of a trajectory (deg, N x 6) at the DT grid (as given when its dt is DT, else resampled), to 1e-6 deg."""
+def command_hash(traj, dt: float = REPLAY_DT) -> str:
+    """sha1 of a trajectory (deg, N x 6) at the REPLAY_DT grid (as given when its dt is REPLAY_DT, else resampled), to 1e-6 deg."""
     a = np.asarray(traj, float)
-    if abs(dt - DT) > 1e-12:
-        u = np.arange(0.0, (len(a) - 1) * dt + 1e-12, DT)
+    if abs(dt - REPLAY_DT) > 1e-12:
+        u = np.arange(0.0, (len(a) - 1) * dt + 1e-12, REPLAY_DT)
         a = np.stack([np.interp(u, np.arange(len(a)) * dt, a[:, i]) for i in range(a.shape[1])], 1)
     return hashlib.sha1(np.round(a * 1e6).astype("<i8").tobytes()).hexdigest()
 

@@ -25,9 +25,8 @@ from host.rigengine import Engine
 from host.realtwin import rig_of
 from balance.kin import CrankIK
 from source import provenance
-from ident.boardrun import DT, PER_RUN, design, segment, thetas
+from ident.boardrun import BOARD_DT, PEAK, PER_RUN, design, segment, thetas
 
-PEAK = 40.0  # deg/s: a block's traj is at most this fast (ident/boardrun.py PEAK)
 GATE = 4.0  # deg: a run's tracking limit (ident/boardrun.py GATE)
 RETRIES = 2  # a run that aborts is sent again this many times (the write stalls of felix's load: ident/boardrun.py's history)
 REST_TOL = 3.0  # deg: each leg this close to pose 0 to start (the old go's 3°)
@@ -136,7 +135,7 @@ class Record:
                     with self.lock:
                         here = self.eng.th_now()
                         seg = segment(here, block)
-                        self.eng.start_run({"mode": "traj", "traj": seg.tolist(), "dt": DT, "peak": PEAK, "gate": GATE})
+                        self.eng.start_run({"mode": "traj", "traj": seg.tolist(), "dt": BOARD_DT, "peak": PEAK, "gate": GATE})
                     phase = self._wait_run(600.0)
                     self.runs.append({"phase": phase, "poses": len(block), "attempt": attempt})
                     if phase == "done":
