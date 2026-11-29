@@ -3,7 +3,7 @@
 // current (off only); the last outcome and the run's line. Every message is built by bench/legs.js (bounded as the host bounds it);
 // this file is the DOM only. The host answers with frame.legs.note.
 import { el } from '../ui.js';
-import { currentMsg, legRows, moveMsg, pauseMsg, runText, startMsg, trimMsg, TRIM_STEPS } from '../bench/legs.js';
+import { PEAK_MAX, currentMsg, legRows, moveMsg, pauseMsg, runText, startMsg, trimMsg, TRIM_STEPS } from '../bench/legs.js';
 
 const fmt = (x) => (x === null || x === undefined ? '–' : x.toFixed(1));
 
@@ -38,7 +38,7 @@ export function legsPanel(desk, send) {
   const controls = el('div', { class: 'legs-controls' },
     el('button', { type: 'button', onclick: () => attempt(() => startMsg({ mode: 'arrive', to: +to.value, peak: +peak.value })) }, 'arrive'),
     el('button', { type: 'button', onclick: () => attempt(() => startMsg({ mode: 'roundtrip', to: +to.value, peak: +peak.value })) }, 'roundtrip'),
-    el('button', { type: 'button', onclick: () => attempt(() => moveMsg('all', +to.value, +peak.value)) }, 'move all'),
+    el('button', { type: 'button', onclick: () => attempt(() => moveMsg('all', +to.value, Math.min(1, +peak.value / PEAK_MAX))) }, 'move all'),
     el('button', { type: 'button', onclick: () => attempt(() => pauseMsg(false)) }, 'pause'),
     el('button', { type: 'button', onclick: () => attempt(() => pauseMsg(true)) }, 'resume'),
     el('button', { type: 'button', onclick: () => attempt(() => currentMsg(+ma.value, state)) }, 'current (off)'));
