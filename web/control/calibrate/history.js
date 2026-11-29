@@ -1,33 +1,35 @@
-// The Calibrate workspace's history card (docs/unify-plan/06 P3.8, 12 §3.5): the revisions the host kept (cal.history), a row's diff
-// from the one before (cal.diff: the row is its control: cal-history), and Restore (calrun.restore: drives nothing, but it writes the
-// file: off only, and two presses, the way Release is). The page shows what the host says; it computes no diff itself.
+// The Calibrate card's history (docs/unify-plan/06 P3.8, 12 §3.5): the file's revs (cal.history: rev, at, actor, reason, keys), what a
+// rev changed (cal.diff: the keys' old and new values, the row is its control: cal-history), and Restore (calrun.restore: the file as it
+// was at a rev, as a new rev; off only). Restore is two presses, the way the Release is; the host says what it refuses.
 import { el, tag } from '../ui.js';
 
-/** @param {{ send: (m: object) => void }} o */
-export function historyCard({ send }) {
-  const list = el('ul', { class: 'hist' });
+/** @param {{ send: (m: object) => void, rev: () => (number | undefined) }} o */
+export function historyCard({ send, rev }) {
+  const list = el('ul', { class: 'hist' }), words = el('p', { class: 'sk-note' }, '');
   const refresh = tag(el('button', { class: 'btn sm', type: 'button', onclick: () => send({ type: 'cal', action: 'history', limit: 50 }) },
     'History'), 'cal.history', 'cal-history');
-  const root = el('section', { class: 'history' }, el('div', { class: 'row' }, refresh), list);
-  let armed = null; // the revision a Restore is waiting to confirm: the second press sends it
+  const root = el('section', { class: 'history' }, el('div', { class: 'row' }, refresh), list, words);
+  let armed = null; // the rev a Restore waits to confirm: its second press sends it
   return {
     root,
-    /** cal.history's revs[] ({rev, t, reason, by}) and the restore gate */
-    update(status) {
-      const revs = status?.history ?? [];
-      list.replaceChildren(...revs.map((r) => {
+    /** cal.history's data: [{rev, at, actor, reason, keys}], oldest first */
+    set(revs) {
+      list.replaceChildren(...(revs ?? []).slice().reverse().map((r) => {
         const diff = tag(el('button', { class: 'btn quiet sm', type: 'button', onclick: () => send({ type: 'cal', action: 'diff', a: r.rev - 1, b: r.rev }) },
           `rev ${r.rev}`), 'cal.diff', 'cal-history');
         const restore = tag(el('button', { class: 'btn sm', type: 'button' }, 'Restore'), 'calrun.restore', 'cal-restore');
-        restore.disabled = !status?.gates?.restore?.ok;
-        restore.title = status?.gates?.restore?.why ?? '';
-        restore.onclick = () => {
-          if (armed !== r.rev) { armed = r.rev; restore.textContent = 'Confirm restore'; setTimeout(() => { armed = null; restore.textContent = 'Restore'; }, 3000); return; }
+        restore.addEventListener('click', () => {
+          if (armed !== r.rev) { armed = r.rev; restore.textContent = 'Confirm restore'; setTimeout(() => { if (armed === r.rev) { armed = null; restore.textContent = 'Restore'; } }, 3000); return; }
           armed = null;
-          send({ type: 'calrun', action: 'restore', rev: r.rev, expect_rev: status.rev });
-        };
-        return el('li', {}, diff, ` ${r.reason ?? ''} `, restore);
+          send({ type: 'calrun', action: 'restore', rev: r.rev, expect_rev: rev() });
+        });
+        return el('li', {}, diff, ` ${r.reason ?? ''} · ${(r.keys ?? []).length} keys `, restore);
       }));
+    },
+    /** cal.diff's data: {key: [old, new]} */
+    diff(d) {
+      const lines = Object.entries(d ?? {}).map(([k, [a, b]]) => `${k}: ${JSON.stringify(a)} → ${JSON.stringify(b)}`);
+      words.textContent = lines.length ? lines.join(' · ') : 'no change';
     },
   };
 }

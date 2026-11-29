@@ -38,6 +38,7 @@ import { modeNames, PLAN } from './plan.js';
 import { byLeg } from './frameq.js';
 import { instrumentsPanel } from './panels/instruments.js';
 import { shadowTwin } from './compare/shadow.js';
+import { calibratePanel } from './calibrate/panel.js';
 import { nowPanel } from './panels/now.js';
 import { attachPick } from './pick.js';
 import { makeRouter } from './pointer.js';
@@ -97,6 +98,7 @@ function build(app, link, first) {
   const autos = makeAutos(desk, link.send, app.v); // Return's target and strike (host/returner.py), Rally's wall (host/rallylive.py)
   const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls, router, onLoads: (on) => bar?.loads(on) }); // the world's loads (their gestures are the Disturb tool's)
   const shadow = shadowTwin(app, desk, { send: link.send, feed }); // the sim beside the real machine (compare/shadow.js): nothing built without one
+  const calib = calibratePanel(desk, { send: link.send }); // the Calibrate tab and its windows (calibrate/panel.js)
   const { timeline, drives, sample } = instrumentsPanel(desk, app, feed, first, { now, disturbs, catcher, shadow }); // panels/instruments.js
   pick = attachPick(app, router, { show: inspect.show, shown: inspect.shown });
   const dropped = settler(); // Stream: after a drop, the target becomes where the host's walk along the wall ended
@@ -165,7 +167,7 @@ function build(app, link, first) {
     }
   }
 
-  bar = makeBar({ modes: modeList(first), badges: [lease.root, pill.root], // the host's modes (hello.modes)
+  bar = makeBar({ modes: modeList(first), badges: [lease.root, pill.root, calib.tab], // the host's modes (hello.modes)
     onMode: setMode, onGhost: (on) => ghost.visible(on && powered), onStop: () => link.send({ type: 'power', action: 'stop' }),
     onRate: (k) => link.sim('timescale', { k }), // the session's: every page shows it (frames)
     feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button, onEndLoads: () => disturbs.stopAll(),
@@ -267,6 +269,7 @@ function build(app, link, first) {
     thrown: (t) => catcher.thrown(t), // any page's throw, with the host's arc
     preview: (t) => catcher.preview(t), // this page's aim
     readiness: (r) => { ready = newer(ready, r); lock(); }, // the modes that may run, anew
+    cal: (m) => calib.reply(m), // the host's cal reads and calrun replies (calibrate/panel.js)
     refused: (r) => refusals.refused(r), // one of this page's commands, by its type (refusals.js)
     error(e) { // the session's or the world's: every page
       now.alert(e.fatal ? `${e.message} — a new session on reconnect` : e.message, !!e.fatal);

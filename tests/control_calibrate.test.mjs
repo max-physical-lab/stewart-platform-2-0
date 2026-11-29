@@ -10,9 +10,9 @@ import test from 'node:test';
 
 const CATALOG = new URL('../docs/unify-plan/12-verb-catalog.md', import.meta.url);
 const DIR = new URL('../web/control/calibrate/', import.meta.url).pathname;
-// the verbs this skeleton owes now; the rest of §3.5 waits for P3.5, P3.6 and P3.7
-const OWED = ['cal.status', 'cal.history', 'cal.diff', 'cal.next', 'calrun.current', 'calrun.zero.apply', 'calrun.signoff', 'calrun.trim',
-  'calrun.restore', 'calrun.step.run'];
+// the verbs the workspace owes now: the host's table has them (verbtable.py); cal.next, calrun.step.run, calrun.record wait for P3.5c and P3.7
+const OWED = ['cal.status', 'cal.history', 'cal.diff', 'calrun.current', 'calrun.zero.apply', 'calrun.signoff', 'calrun.trim',
+  'calrun.restore', 'calrun.fit', 'calrun.lens.record'];
 const TAG = /'(cal(?:run)?\.[\w.]+)',\s*(?:`([^`]*)`|'([^']*)')/g;
 
 const norm = (w) => w.replace(/\$\{[^}]*\}/g, '0');
@@ -66,7 +66,7 @@ test('the check fails an unknown verb, a wrong widget and a missing owed verb', 
   const rows = catalog(), found = tags();
   assert.match(errors(rows, [...found, { verb: 'cal.nothing', widget: 'cal-x', file: 'x.js' }]).join(), /cal\.nothing is no catalog row/);
   assert.match(errors(rows, found.map((t) => (t.verb === 'cal.status' ? { ...t, widget: 'cal-wrong' } : t))).join(), /cal\.status widget cal-wrong/);
-  assert.match(errors(rows, found.filter((t) => t.verb !== 'cal.next')).join(), /cal\.next: no control tagged/);
+  assert.match(errors(rows, found.filter((t) => t.verb !== 'cal.diff')).join(), /cal\.diff: no control tagged/);
 });
 
 test('the placeholders read as the catalog means them', () => {
