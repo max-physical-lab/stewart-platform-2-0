@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sourced (bash) by tools/lane-remote.sh and tools/run.sh: the commands that stay on this Mac. The caller sets $all (the command's words).
+# Sourced (bash) by tools/run.sh: the commands that stay on this Mac. The caller sets $all (the command's words).
 #   timing_cmd   0 when the command times or serves (host.perf, timeline, space.bench, host.server): another CPU makes its number meaningless
 #   may_pin      0 (and $why) when the command may run tests marked timing (RTF or wall time: only oscar measures them): `-m timing`, a named
 #                file (`::node ids` stripped) with `mark.timing`, a directory or no file at all unless the marker expression says `not timing`,

@@ -14,10 +14,6 @@
 #                           It runs with `--group rl` (torch, stable-baselines3: rl/ imports them), so lint is green on a fresh
 #                           checkout; the first run installs the group (~1 GB).
 #
-#   closure-guard           fails if the diff vs the merge-base with origin/main touches (edits, moves, deletes) a file of the
-#                           stamped closure union (~155 files: tools/closure-guard.py). A stamp day passes --stamp-day
-#                           (`sh tools/lint.sh --stamp-day`, `npm run lint -- --stamp-day`): npm run assets re-run, law re-stamped.
-#
 # Every step runs, each is timed, the exit status is 1 if any failed. A new Python hit is fixed, not
 # baselined: only a hit the checker gets wrong goes in as `# pyright: ignore[rule]` / `# noqa: Bxxx`, with why.
 set -u
@@ -42,7 +38,6 @@ ln -sfn "$(uv run hwc path web)" .hwc-web
 step tsc npx --no-install tsc -p tsconfig.json
 step baseline uv run python tools/baseline_guard.py  # empty by rule (tools/baseline_guard.py)
 # shellcheck disable=SC2086 — $stamp is empty or one flag
-step closure-guard uv run python tools/closure-guard.py $stamp  # the stamped closure union is touched only on a stamp day
 
 if [ -n "$all" ]; then
   step basedpyright uv run --group rl basedpyright

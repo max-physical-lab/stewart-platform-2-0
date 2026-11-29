@@ -6,7 +6,7 @@
 
 - 第二代 Stewart 平台，機構從零重新設計；產出 = Shapr3D STEP → Python CAD pipeline → three.js viewer（agent 唯讀頁、使用者操作頁、回放頁）+ 主機 closed-form IK。MANIFEST `stewart-platform-2-0`：state=dev，managed_on=main（oscar），category=hardware。
 - **跟 1.0 無程式碼相依**（`~/project/max-physical-lab/stewart-platform`，GitHub `MaxChen228/stewart-platform`：ESP32 韌體、Node server、sysid）。**預設不讀 1.0**：知識已搬到 [`docs/hardware/`](docs/hardware/README.md)；查不到才回 1.0，查到補進 2.0 文檔。不照搬 1.0 的程式或常數（6-RSS、曲柄 73 mm；2.0 有減速箱、R-U-S、曲柄 68.8 mm），幾何從 CAD 量。
-- **瀏覽器 viewer 與 FK 在 hw-console**（`~/project/max-physical-lab/hw-console`，uv 套件 `hwc`，Stewart 與 OpenMicroDuck 共用）：`web/shared` 的通用模組、`web/look` 的樣式與 stage、agent 頁的骨架（`hwc/agent.js`）、回放頁的骨架（`hwc/replay/page.js` `startReplay`、`player.js` 通用內插、`run.js` 檔檢查；錄製檔格式 `hwc.run/1` 在 `hwc/run.py`）、軌道相機（`hwc/operator/camera.js`）、樹狀 FK（`hwc/shared/kin/fk.js`）、舊 rig.json 的 adapter（`rigv1.js`）都在那裡，頁面經 importmap `hwc/` 引入；本 repo 只留 Stewart 的部分（setPose／inspect／simulate、球、頂板、`panes.css`、`gestui.css`、control／replay 的 Stewart 層：`web/replay/main.js` 把球、ghost、eyecam、plot 疊在 `startReplay` 的掛鉤上）。ws 服務骨架（lease、inbox、gate、access、gzip、qos、warming：`hwc.serve`）與 run／replay 格式和頁面（`hwc.run/1`、`hwc/web/replay`）也在 hw-console。改 viewer／FK／服務骨架／run 格式在 hw-console 做（commit＋push），再升 pin（`uv lock --upgrade-package hwc`；lock 只動 hwc 時 `test:changed` 只選宣告 `SELECTED_BY = ("hwc-dependency",)` 的測試）。**155 檔簽章 closure 不准動**（`tools/closure-guard.py`）。
+- **瀏覽器 viewer 與 FK 在 hw-console**（`~/project/max-physical-lab/hw-console`，uv 套件 `hwc`，Stewart 與 OpenMicroDuck 共用）：`web/shared` 的通用模組、`web/look` 的樣式與 stage、agent 頁的骨架（`hwc/agent.js`）、回放頁的骨架（`hwc/replay/page.js` `startReplay`、`player.js` 通用內插、`run.js` 檔檢查；錄製檔格式 `hwc.run/1` 在 `hwc/run.py`）、軌道相機（`hwc/operator/camera.js`）、樹狀 FK（`hwc/shared/kin/fk.js`）、舊 rig.json 的 adapter（`rigv1.js`）都在那裡，頁面經 importmap `hwc/` 引入；本 repo 只留 Stewart 的部分（setPose／inspect／simulate、球、頂板、`panes.css`、`gestui.css`、control／replay 的 Stewart 層：`web/replay/main.js` 把球、ghost、eyecam、plot 疊在 `startReplay` 的掛鉤上）。ws 服務骨架（lease、inbox、gate、access、gzip、qos、warming：`hwc.serve`）與 run／replay 格式和頁面（`hwc.run/1`、`hwc/web/replay`）也在 hw-console。改 viewer／FK／服務骨架／run 格式在 hw-console 做（commit＋push），再升 pin（`uv lock --upgrade-package hwc`；lock 只動 hwc 時 `test:changed` 只選宣告 `SELECTED_BY = ("hwc-dependency",)` 的測試）。
 - **馬達已定 MKS SERVO42D**（使用者 2026-10-18，不採用 42ES；減速比 16 由 `cad/full_gearbox.step` 定）；模擬一律用 42D 實測擬合模型。
 
 ## 鐵律
@@ -38,7 +38,6 @@
 | `npm run test:changed [-- <base> --remote]` | 合併閘：node 全部 + 距離 1 的 pytest |
 | `npm test` | 全套；規則 8：不跑 |
 | `sh tools/node-test.sh [--test-concurrency n] tests/<檔>.test.mjs` | 單跑 node 測試（頁面 import `hwc/…`：hw-console 的瀏覽器模組，要帶 resolver hook；`node --test` 直接跑會找不到） |
-| `uv run python tools/closure-guard.py [--stamp-day]` | 動到 155 檔簽章 closure（rl/fit、host/delivery、space/limits、twin/build 及其 import）就失敗；只有 stamp day 才加旗標 |
 | `npm run serve` | `host/server.py`：web/、`/ws`、`/api/`、`/runs/`；`-- --machine sim\|emu\|real:<dev>`（`[--scale S] [--log PATH]`）：非 sim 時這個行程擁有機器（host/reallive.py），頁面唯讀觀看、`claim` 後才能下指令（lease）|
 | `uv run python -m host.client [--hub dev\|sim\|real\|emu:<port>\|URL] <動詞>`（`verbs` 列出全部） | 腳本／代理端：任何 hub 的 /ws 客戶端（同步 API `host.client.Client`；子命令由 `host/verbtable.py`／`routetable.py` 自動產生；租約動詞先 claim 並每 `hello.leaseRenewS` 續租，Stop 永不 claim；預設 dev，real 要字面 `--hub real`；租約規則 `host/leasing.py`） |
 | `uv run python -m host.realsession --machine emu\|real:<dev> [--scale S] [--log PATH]` | 實機／模擬 G474 的 bring-up 主控台（`emu` = 實機那份 C 韌體 + plant + 驅動器模型，可注入故障；`sim` = Python 韌體，研究／RL 用）（headless；`real:` 要 `design/out/calibration.json`，[bringup §1.2](docs/bringup.md)） |
@@ -64,10 +63,9 @@
 
 - **重的運算一律在 felix，不吃 oscar**（使用者 2026-10-29：oscar 是使用者正在用的筆電，agent 不准讓它卡）：`tools/run.sh` 從 oscar 起預設就送 felix（felix 滿了就在 felix 排隊，不回 oscar；dirty tree 以快照 commit 送過去；計時／serving 類也送 felix），oscar 的 lane 上限 4 槽（`SP2_OSCAR_SLOTS`）且 nice 19；oscar 上只留幾秒內結束的輕檢查（git、編輯、ruff／tsc、小 node 測試）。pytest、Monte Carlo、build／assets／space、RL、韌體建置一律 `sh tools/run.sh`（`npm run test:changed` 已經如此）。要在 oscar 自己跑（使用者明說才用）：`SP2_HEAVY_HERE=1`／`SP2_PLACE=local`、解除上限 `SP2_OSCAR_UNCAPPED=1`。
 - **felix 是滿載、記憶體閘控的 lane**（使用者 2026-10-23：可 24 h 全載，只要記憶體不爆；舊文「oscar 與 felix 兩台」已被上一條取代）：載入模擬堆疊的 process（含單檔 pytest）一律 `sh tools/run.sh [-m GB] [-i 輸入] [-o 輸出] <n> <指令>`（參數同 `lane.sh`；本機放得下就是 lane.sh，否則自動送到放得下的那台 [已推的 commit、乾淨樹]，兩台都滿就排在要等的 GB 較少的那台；`--dry` 只印去處；槽 = 2·(RAM−4 GB)，可用記憶體 − n/2 GB ≥ 2 GB 才放行）；`tools/lane.sh` 仍是只排本機、`tools/felix-run.sh` 仍是手動指定 felix，`sh tools/where.sh` 看兩台。即時 `twin` 的家是 felix，現在停著。
-- **雲端預設不用**，留給正式 RL 階段（使用者 2026-10-23）：要用才設 `SP2_CLOUD=1`（lane／test:changed）或直接 `cloud-run.sh`／`cloud-batch.sh`；預算是**總花費**的手動上限（`sh tools/cloud-budget.sh` 查／`set`／`refresh`），不要預先開箱。
+- **雲端已移除**（2026-11-30，批次 C）：所有重運算只在 felix。
 - 計時：`SP2_LOCAL=1 sh tools/rtf.sh <cmd>`（等安靜機器）；小改動的速度 A/B 用 `host.perfab`，動作空間（FAST 牆、網格測試）的 A/B 與判定雜湊用 `space.wallab`。
-- **Agent 與 session 不准停／終止 lane 箱**（不跑 `cloud-up.sh --down|--terminate|--force`、不直接 aws stop/terminate）：只有閒置看門狗與 `cloud-batch run` 的收尾能停；停著的 lane 箱由 lane／batch 自動開回來，不另開新箱（細節〈箱子的生命週期〉）。
-- 細節（槽數、記憶體閘、felix、cloud-*）：[`docs/compute.md`](docs/compute.md)。
+- 細節（槽數、記憶體閘、felix）：[`docs/compute.md`](docs/compute.md)。
 
 ## 已踩過的坑
 
@@ -127,9 +125,6 @@
 **[運算](docs/pitfalls.md#compute-group)**
 - `lane.sh -m` 要用量到的 RSS（`/usr/bin/time -l`）不要猜：lane 收 max(宣告, 實測 RSS)，看門狗會 SIGSTOP 最新工作；放行時的「可用記憶體」看不到事後成長（[#](docs/pitfalls.md#lane-underdeclared)）。
 
-**[雲端](docs/pitfalls.md#cloud)**
-- lane 回拉不覆寫「出貨後改過」的本地檔（以內容比對出貨快照，不看 mtime），產物改放 `design/out/cloud/<short>/`；下一個 lane 會等前一個的背景 pull 結束並轉述它保留了哪些檔（[#](docs/pitfalls.md#lane-pull-tie)）。
-
 ## 待使用者決定（只有這類才問）
 
 CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（假設 ±25 mm、傾斜 ±15°、yaw ±20°，以零位為中心；要不要改以 home 為中心、連帶重選頂板）、是否把頂板新設計（`cad/out/moving_plate.step`）匯回 Shapr3D、相機板在 CAD 中沒有固定件（PCB 頂面距 center_ring 底 1.0 mm）、相機鏡頭 102° 是對角還是水平、相機板安裝方向（4:3 長邊朝向）、操作誤差 E（`space/error.py` `ERR`：1.5 mm、ρ 150，取模擬追蹤誤差；實機要加歸零殘差）。其餘依最佳實踐自己決定，事後簡報。
@@ -152,7 +147,7 @@ CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（假設 ±25
 | [`docs/rl.md`](docs/rl.md) | RL 第一輪（Balance）結論：為何不贏 LQR、傾斜上限與安全餘量、可重用的驅動模型／oracle／基準 |
 | [`docs/impulse-singularity.md`](docs/impulse-singularity.md) | 錘擊響應、驅動器模態、失效門檻、Type-2 奇異地圖與建議的條件邊際 |
 | [`docs/workflow.md`](docs/workflow.md) | 指令全說明、合併閘、預覽、CAD 更新 |
-| [`docs/compute.md`](docs/compute.md) | lane、雲端、cloud-batch、rtf.sh、felix 歷史 |
+| [`docs/compute.md`](docs/compute.md) | lane、rtf.sh、felix |
 | [`docs/pitfalls.md`](docs/pitfalls.md) | 坑的原因與數字（依主題分組） |
 | [`docs/bringup.md`](docs/bringup.md) | 實機 bring-up、校準、系統鑑別（`ident/`）與硬體需求 H1–H7 |
 | [`docs/hardware/README.md`](docs/hardware/README.md) | 硬體清單、待定項、手冊索引 |

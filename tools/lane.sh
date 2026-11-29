@@ -37,11 +37,6 @@
 # gate before the batch's jobs), arrival order within a number. Waiting is all it does: a job
 # that runs is never stopped for a newer one.
 #
-# The AWS box's lane (SP2_LANE_MEMGB = the GB its jobs may hold, set by tools/cloud-job.sh) is
-# counted in memory like this one, not in vCPUs: slots are half GB of that RAM, a process takes
-# max(its GB, its share of the vCPUs = 2 processes a vCPU) of them, so a job that does not fit
-# waits whoever holds the RAM, and the sum of the running jobs' peaks never exceeds it.
-#
 # The old lanes (copies of this script in older worktrees) count while held:
 # each of the 3-GB lane's slots /tmp/sp2-lane/<0-9>.lock as 6, the single lock
 # /tmp/sp2-heavy.lock as 24 (both read twice 0.2 s apart: not another waiter's
@@ -54,13 +49,8 @@
 #
 # Local by default (user, 2026-10-23: oscar and felix are full lanes, memory-gated; felix's through
 # tools/felix-run.sh). This script only ever queues HERE: `sh tools/run.sh` (same arguments) puts the job on whichever Mac has room, asking
-# `lane.sh --room [-m GB] <n>` (one line: would it be admitted now, else how many GB short; nothing started). The AWS box (tools/cloud-up.sh) takes the job only when asked, SP2_CLOUD=1
-# (reserved for the formal RL phase): tools/lane-remote.sh ships the caller's checkout (@work), runs
-# the command in the caller's cwd under the box's own lane (SP2_LANE_CPU: a slot a vCPU), streams the
-# log, copies back what the job wrote. Here even with SP2_CLOUD=1: SP2_LOCAL=1 (set it on an RTF /
-# timing measurement: host.perf, timeline scripts: another CPU would make the number meaningless;
-# without SP2_CLOUD it is the default and only keeps the hint below); pytest -m timing; any
-# infrastructure failure (one-line warning).
+# `lane.sh --room [-m GB] <n>` (one line: would it be admitted now, else how many GB short; nothing started).
+# SP2_LOCAL=1 marks a timing measurement (host.perf, pytest -m timing): another CPU would make the number meaningless.
 #
 #   sh tools/lane.sh 2 npm run space
 #   sh tools/lane.sh 1 uv run python diag.py
@@ -68,7 +58,7 @@
 set -u
 # A worktree's copy of this script is whatever its branch was cut with: 2026-10-20 sessions in old worktrees ran
 # their stale lane.sh (old forward, no upload lock) beside the fixed one. Hand over to the main checkout's copy
-# (and so its lane-remote.sh / cloud-ship.sh) when that differs from this one. The caller's $PWD, and with it the
+# when that differs from this one. The caller's $PWD, and with it the
 # checkout detection and the forwarded tree, stay the caller's. Not on the box (its lane.sh is shipped there);
 # SP2_LANE_MAIN is set by the hand-over itself (no loop) and by the lane's own tests, which run this very file.
 _main=$HOME/project/max-physical-lab/stewart-platform-2-0/tools
@@ -173,25 +163,6 @@ case $gb in '' | *[!0-9.]* | .*) usage ;; esac
 case ${1:-} in '' | *[!0-9]* | 0*) usage ;; esac
 p=$1; shift
 [ $# -gt 0 ] || [ -n "$room" ] || usage
-if [ -z "$room" ] && [ -n "${SP2_CLOUD:-}" ] && [ -z "${SP2_LOCAL:-}" ] && [ -z "${SP2_ON_BOX:-}" ]; then  # opt-in: the warm AWS box (tools/lane-remote.sh)
-  fb=$(mktemp "${TMPDIR:-/tmp}/sp2-lane-fb.XXXXXX")
-  SP2_FWD_GB=$gb_set bash "$(dirname "$0")/lane-remote.sh" "$fb" "$p" "$@" &  # (a -m given is the job's own figure; else the box measures)
-  rp=$!
-  # the forwarder stops and cleans up before this one goes (it must not fall back to run the job here)
-  trap 'kill $rp 2>/dev/null; wait $rp 2>/dev/null; rm -f "$fb"; exit 143' INT TERM
-  wait $rp
-  r=$?
-  trap - INT TERM
-  reason=$(cat "$fb"); rm -f "$fb"
-  [ -n "$reason" ] || exit $r  # it ran there (or was killed): its status
-  # SP2_CLOUD=1 asked for the box: a job it could not take fails here (69) instead of running on this
-  # machine unasked; SP2_ALLOW_LOCAL=1 lets it run in this machine's lane
-  case $reason in *timing*|*pinned*|*golden*|*"test suite"*|*"pytest on a directory"*|*"not a git checkout"*) SP2_ALLOW_LOCAL=1 ;; esac  # local by design
-  if [ -z "${SP2_ALLOW_LOCAL:-}" ]; then
-    echo "lane: the cloud could not take it ($reason); not running it on oscar (SP2_ALLOW_LOCAL=1 to)" >&2
-    exit 69
-  fi
-fi
 c=1  # slots a process takes
 if [ -n "${SP2_LANE_MEMGB:-}" ]; then
   c=$(awk -v g="$gb" -v w="$(( (N + 2 * $(plat_ncpu) - 1) / (2 * $(plat_ncpu)) ))" 'BEGIN { x = 2 * g; k = (x == int(x)) ? x : int(x) + 1; print (k < w) ? w : k }')

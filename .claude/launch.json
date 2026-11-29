@@ -9,15 +9,6 @@
         "exec uv run python -m host.server ${PORT:-8710}"
       ],
       "port": 8710
-    },
-    {
-      "name": "cloud-dash",
-      "runtimeExecutable": "sh",
-      "runtimeArgs": [
-        "-c",
-        "exec uv run python tools/clouddash/server.py ${PORT:-8720}"
-      ],
-      "port": 8720
     }
   ]
 }

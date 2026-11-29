@@ -8,7 +8,6 @@
     "dev":       {"host": "local", "port": 8710, "bind": "loopback"},
     "scratch1":  {"host": "felix", "port": 8711, "bind": "tailnet"},
     "scratch2":  {"host": "felix", "port": 8739, "bind": "tailnet"},
-    "clouddash": {"host": "local", "port": 8720, "bind": "loopback"},
     "sim":       {"host": "felix", "port": 8730, "bind": "tailnet", "label": "com.stewart2.sim", "page": "/control.html"},
     "real":      {"host": "felix", "port": 8731, "bind": "tailnet", "label": "com.stewart2.real", "page": "/control.html"},
     "legsd":     {"host": "felix", "port": 8740, "bind": "tailnet", "retire": "P1.8", "live": true},

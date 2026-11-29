@@ -199,31 +199,6 @@ def test_the_slot_cap_applies_only_when_set(tmp_path, cap, want):
     assert r.returncode == 0 and r.stdout.strip() == want and f"lane: {want} of {want} slots" in r.stderr, r.stderr
 
 
-def fake_tools(tmp: Path) -> Path:
-    """A copy of lane.sh, lane-mem.sh and plat.sh beside a lane-remote.sh that only leaves a mark (the forward was attempted)."""
-    d = tmp / "tools"
-    d.mkdir()
-    for f in ("lane.sh", "lane-mem.sh", "plat.sh"):
-        (d / f).write_text((ROOT / "tools" / f).read_text())
-    (d / "lane-remote.sh").write_text(f'touch "{tmp}/forwarded"\nexit 0\n')
-    return d / "lane.sh"
-
-
-def test_the_lane_is_local_unless_the_cloud_is_asked_for(tmp_path):
-    """Without SP2_CLOUD the job runs here and lane-remote.sh is never called; SP2_CLOUD=1 forwards (the
-    fake forwarder took the job: it did not run here); SP2_LOCAL=1 beats SP2_CLOUD=1."""
-    lane_sh = fake_tools(tmp_path)
-    e = env(tmp_path, 4, "0.5")
-    ran = lambda extra: subprocess.run(["sh", str(lane_sh), "1", "echo", "ran-here"], env=e | extra, cwd=tmp_path,
-                                       capture_output=True, text=True, timeout=30)
-    r = ran({})
-    assert r.returncode == 0 and "ran-here" in r.stdout and not (tmp_path / "forwarded").exists(), r.stderr
-    r = ran({"SP2_CLOUD": "1", "SP2_LOCAL": "1"})
-    assert "ran-here" in r.stdout and not (tmp_path / "forwarded").exists(), r.stderr
-    r = ran({"SP2_CLOUD": "1"})
-    assert r.returncode == 0 and "ran-here" not in r.stdout and (tmp_path / "forwarded").exists(), r.stderr
-
-
 def test_a_job_waits_while_the_available_memory_would_fall_under_the_floor(tmp_path):
     """2 slots = 1 GB with the floor at 2 GB needs 3 GB available. With 2.5 it waits (and says why once);
     the available memory rises (a training run ended) and it runs. A job that fits runs at once."""
