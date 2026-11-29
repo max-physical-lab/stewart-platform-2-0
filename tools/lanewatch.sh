@@ -8,7 +8,7 @@
 #
 #   --continue-stopped   once, at start: SIGCONT to the lane jobs (the retired SIGSTOP watcher may have left some stopped). Felix only: on oscar
 #                        it would continue real jobs of this Mac, so it is never the default.
-# Environment (tests and overrides): SP2_LEGS_STATUS_URL (default http://100.118.39.104:8740/api/status), SP2_LANEWATCH_PERIOD (1 s),
+# Environment (tests and overrides): SP2_LEGS_STATUS_URL (default: service legsd in deploy/endpoints.json), SP2_LANEWATCH_PERIOD (1 s),
 # SP2_LANEWATCH_TICKS (run this many ticks, then exit; default: forever), SP2_LANEWATCH_TASKPOLICY (default /usr/sbin/taskpolicy),
 # SP2_LANEWATCH_DIR (default ~/tmp/sp2: the pid file and the log lanewatch.log).
 # The status is read with the shell alone (grep/sed on the JSON's two fields): no python, no jq, in the watchdog's own path.
@@ -16,7 +16,13 @@
 
 set -u
 dir=${SP2_LANEWATCH_DIR:-$HOME/tmp/sp2}
-url=${SP2_LEGS_STATUS_URL:-http://100.118.39.104:8740/api/status}
+# The legs status URL: service legsd in deploy/endpoints.json (the one host table; one entry per line), read once with sed.
+ep="$(dirname "$0")/../deploy/endpoints.json"
+lhost=$(sed -n 's/.*"legsd": *{"host": *"\([a-z]*\)".*/\1/p' "$ep" 2>/dev/null)
+lport=$(sed -n 's/.*"legsd": *{.*"port": *\([0-9]*\).*/\1/p' "$ep" 2>/dev/null)
+lip=$(sed -n "s/.*\"${lhost:-none}\": *{\"ip\": *\"\([0-9.]*\)\".*/\1/p" "$ep" 2>/dev/null)
+url=${SP2_LEGS_STATUS_URL:-http://$lip:$lport/api/status}
+case "$url" in http://:* | http://*:/*) echo "lanewatch: no legsd host or port in $ep" >&2; exit 2 ;; esac
 period=${SP2_LANEWATCH_PERIOD:-1}
 ticks=${SP2_LANEWATCH_TICKS:-}
 tp=${SP2_LANEWATCH_TASKPOLICY:-/usr/sbin/taskpolicy}
