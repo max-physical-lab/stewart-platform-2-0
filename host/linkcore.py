@@ -79,7 +79,7 @@ class LinkCore:
         self.stats = {"sent": 0, "dropped": 0, "status": 0, "missed": 0, "bad": 0, "bad_q": 0, "losses": 0, "reconnects": 0,
                       "max_gap": 0.0, "write_stall_n": 0, "write_stall_max_ms": 0.0}  # write stalls past WRITE_STALL_S: counted, never a fault
         self.watch = LinkWatch(self.log, self.health, self.stats)  # what explains a fault afterwards (host/linkwatch.py)
-        self.rtt = Rtt()  # X47b: the USB round trip, from STATUS.tgt (every TARGET) and STATUS.ack (POWER/CONFIG/ORIGIN) (host/rtt.py)
+        self.rtt = Rtt()  # X47b: the USB round trip from STATUS.ack of POWER/CONFIG/ORIGIN, probes included (host/rtt.py)
         self._bad_crc: int | None = None  # the G474's rejected-frame count at the last health frame (X47b: corroboration)
 
     def holds(self, cfg: int) -> bool:
@@ -114,11 +114,8 @@ class LinkCore:
         # X47b: both sources record a write BEFORE it is written. A G474 that applies it can answer in a STATUS the reader handles before
         # this thread returns: recorded after, that STATUS counts a TARGET the meter has not seen (a false reset, measured on the logs).
         t_rtt = self.clock.now()
-        is_target = isinstance(msg, wire.Target)
         if rtt_seq is not None:
             self.rtt.ack.sent(rtt_seq, t_rtt)
-        if is_target:
-            self.rtt.tgt.sent(t_rtt)
         t0 = time.monotonic()
         done = False
         try:
@@ -129,8 +126,6 @@ class LinkCore:
             self.wlock.release()
             if not done and rtt_seq is not None:
                 self.rtt.ack.discard(rtt_seq)  # the command never left: no ack can come
-            if not done and is_target:
-                self.rtt.tgt.unsent()  # the TARGET never left: it is not in the count
             if done and slow > WRITE_STALL_S:  # a stall the write budget rode out (X43): counted in the status and the log, not a fault
                 self.stats["write_stall_n"] += 1
                 self.stats["write_stall_max_ms"] = max(self.stats["write_stall_max_ms"], round(slow * 1e3, 2))
@@ -217,9 +212,7 @@ class LinkCore:
             self.conn_status += 1
             self.stats["status"] += 1
             old_fw, old_state, self.fw, self.last_state = self.fw, self.last_state, m.fw, m.status.state
-        got = self.rtt.tgt.on_status(m.tgt, now)  # X47b: the TARGETs this STATUS counts applied, and the POWER/CONFIG/ORIGIN it acknowledges
-        acked = self.rtt.ack.on_status(m.ack, now)
-        if got or acked:
+        if self.rtt.ack.on_status(m.ack, now):  # X47b: a POWER/CONFIG/ORIGIN this STATUS acknowledges
             self.stats.update(self.rtt.fields())
         if m.fw != old_fw:
             self.log.add("firmware", fw=m.fw, was=old_fw, expected=self.expect_fw)
