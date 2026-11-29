@@ -22,6 +22,7 @@ from typing import Any
 import aiohttp
 
 from .. import paths, verbs
+from ..rigdata import MOVE_SPEED
 from ..routetable import ROUTES, Route
 from .api import Client, Refused
 
@@ -199,8 +200,10 @@ def _verb(c: Client, msg: dict, timeout: float) -> None:
         print(json.dumps({"driver": c.you}))
     elif kind == "power":
         c.power(msg["action"], timeout, **{k: v for k, v in msg.items() if k not in ("type", "action")})
-    elif kind == "move":
-        print(json.dumps(c.move(msg["target"], msg.get("speed", 1.0), msg.get("dry") is True, timeout)))
+    elif kind == "move" and rig_of(c.hello()) == "crank-level":  # (no plan comes back: the engine's note does)
+        print(json.dumps({"note": c.move_legs(msg)}))
+    elif kind == "move":  # (no --speed: the server's own default, MOVE_SPEED)
+        print(json.dumps(c.move(msg["target"], msg.get("speed", MOVE_SPEED["platform"]), msg.get("dry") is True, timeout)))
     elif kind == "script":
         _script(c, msg, timeout)
     elif kind == "stopScript":
