@@ -27,6 +27,22 @@ def ease_time(peak_dps: float, amax_dps2: float) -> float:
     return max(float(peak_dps) / float(amax_dps2), 1e-4)
 
 
+def path_samples(start, th0: np.ndarray, dur: float, n: int = 40) -> tuple[np.ndarray, np.ndarray]:
+    """(θ, dθ/dprog): the run's path at n points over its duration (deg, deg per s of path): the step()'s own formulas."""
+    prog = np.linspace(0.0, dur, n)
+    if start.traj is not None:
+        tr = np.asarray(start.traj, float)
+        x = np.clip(prog / start.dt, 0, len(tr) - 1 - 1e-9)
+        th = np.stack([np.interp(x, np.arange(len(tr)), tr[:, i]) for i in range(6)], 1)
+        dth = np.gradient(th, prog, axis=0)
+        return th, dth
+    k = 1 if start.mode == "arrive" else 2
+    amp = np.asarray(start.to, float) - th0
+    th = th0 + amp * (1 - np.cos(k * np.pi * prog / dur)) / 2
+    dth = amp * (k * np.pi / dur) * np.sin(k * np.pi * prog / dur) / 2
+    return th, dth
+
+
 def peak_speed(start, th0: np.ndarray, dur: float) -> float:
     """deg/s: the largest crank speed of the run's own path (the cosine shapes' peaks: pi/2 (arrive) and pi (roundtrip) × amplitude / dur;
     a sampled trajectory's largest step / dt)."""
@@ -55,6 +71,8 @@ class Run:
         self.want, self.prog, self.rate, self.last = True, 0.0, 0.0, 0.0
         self.th0 = np.zeros(6)
         self.ease: float | None = None  # s, set at the first 'on' tick (begin): from the path's own peak speed and the drive's amax
+        self.ease_bound = ""  # which bound set it: "torque" (the pose's budget), "amax", or "amax (no pose model)"
+        self._ease_plan: tuple[float, str] | None = None  # the pose-aware ease, if the engine computed it (set_ease)
         self.file: str | None = None
         self.stat: dict | None = None
         self.buf: list[tuple[float, list, list]] = []  # (link t, theta_cmd, theta_read) of every commanded tick
@@ -73,6 +91,10 @@ class Run:
     def recording(self) -> bool:
         return self._w is not None
 
+    def set_ease(self, ease: float, bound: str) -> None:
+        """The pose-aware ease (host/planpeak.py ease_for_path), computed before the run is armed; begin() uses it."""
+        self._ease_plan = (float(ease), bound)
+
     def begin(self, now: float, th0: np.ndarray, directory: str, *, machine: str, scale: float, hz: float, fw=None, cfg=None,
               amax_dps2: float | None = None, **header) -> None:
         """The first 'on' tick: the starting pose is what the legs were holding; the file opens and its header (tape.header: the one
@@ -81,7 +103,11 @@ class Run:
         # at full rate from the first tick: every shape is at rest at its ends by construction (the cosines, the traj's start), so the
         # ease is for a pause or a resume only; easing in from 0 time-warped a short run (a 0.3 s roundtrip ran 0.69 s, peak 0.76 of asked)
         self.th0, self.prog, self.rate, self.last, self.phase, self.want = th0, 0.0, 1.0, now, "running", True
-        self.ease = ease_time(peak_speed(st, th0, self.dur), amax_crank() if amax_dps2 is None else amax_dps2)
+        if self._ease_plan is not None:
+            self.ease, self.ease_bound = self._ease_plan
+        else:  # no pose model here: the drive's amax alone (recorded as such)
+            self.ease = ease_time(peak_speed(st, th0, self.dur), amax_crank() if amax_dps2 is None else amax_dps2)
+            self.ease_bound = "amax (no pose model)"
         self._w = tape.RunWriter.create(directory, time.strftime("%Y%m%d-%H%M%S"))
         self.file = self._w.path
         extra = {} if st.traj is None or st.dt is None else {"cmd_sha1": st.cmd_sha1 or tape.command_hash(st.traj, st.dt)}
@@ -89,7 +115,7 @@ class Run:
             extra["replay_of"] = st.replay_of
         self._w.line("header", **tape.header("legs-run", channels=LEGS_CHANNELS, machine=machine, scale=scale, hz=hz, fw=fw, cfg=cfg,
                                              wall=time.time(), t=now, to=np.asarray(st.to).tolist(), gate=st.gate, dur=self.dur,
-                                             th0=th0.tolist(), mode=st.mode, shape=SHAPE[st.mode], ease_s=self.ease, **header, **extra))
+                                             th0=th0.tolist(), mode=st.mode, shape=SHAPE[st.mode], ease_s=self.ease, ease_bound=self.ease_bound, **header, **extra))
 
     def step(self, now: float) -> tuple[np.ndarray, str]:
         """One tick while on: progress advances at `rate` (0 paused .. 1); returns (theta command, the engine's task text)."""
