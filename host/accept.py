@@ -8,8 +8,9 @@ tools/accept_pin.py), by the same functions on both sides.
 The sequence is the 14 legsd arrive poses, pinned in accept_motions.json; `python -m host.accept --write-motions` rebuilds the motions from it.
 Poses are [x, y, z (mm), roll, pitch, yaw (deg)] from pose 0 (the host's convention: balance/kin.py pose_rotation, R = Rz·Ry·Rx).
 
-Until M2 (a list of poses in one move) a sequence runs as successive moves, each waited for. Until M3 (`vmax`) a motion's speed in deg/s
-is refused on a hub that does not take `vmax`: `--ratio S` runs it at the old `speed` ratio instead, labelled as such."""
+Until M2 (a list of poses in one move) a sequence runs as successive moves, each waited for. Until M3 (`vmax`) a hub that does not take
+`vmax` runs each waypoint at the ratio that emulates it: a dry run at speed 1 gives the waypoint's planned peak crank speed (M2a, the
+per-leg peaks of host/planpeak.py), and the move runs at min(1, vmax / peak); the record says so (`label`, `ratios`)."""
 
 from __future__ import annotations
 
@@ -112,13 +113,23 @@ def supports_vmax(hello: dict) -> bool:
     return any(v.get("type") == "move" and "vmax" in str(v.get("args", "")) for v in hello.get("verbs", []))
 
 
-def run_motion(c, m: dict, speed: dict, ratio: float | None) -> dict:
-    """Run one motion through `c` (host.client.Client): its waypoints in order, each move waited for. The record: max_err_deg, step_ms
-    (reported), peak_dps, and `samples` (t, commanded and read crank deg, for lag_ms); or `refused` (the server's words)."""
+def emulated_ratio(c, pose, vmax: float) -> float:
+    """The `speed` that holds this waypoint's peak crank speed at vmax (deg/s) on a hub that takes no vmax: the dry run from where the hub
+    stands gives the planned peak on its worst leg at speed 1, and the plan's T = Tmin / speed scales every leg's rate by speed."""
+    peak = max(c.move(pose, 1.0, dry=True)["peak_dps"])
+    return 1.0 if peak <= vmax else vmax / peak
+
+
+def run_motion(c, m: dict, speed: dict, emulate: float | None) -> dict:
+    """Run one motion through `c` (host.client.Client): its waypoints in order, each move waited for. `speed` is the move's own
+    (`{"vmax": V}` on a hub that takes it); `emulate` (a hub that does not: V in deg/s) runs each waypoint at emulated_ratio instead.
+    The record: max_err_deg, step_ms (reported), peak_dps, and `samples` (t, commanded and read crank deg, for lag_ms); or `refused`
+    (the server's words). Emulated: `ratios` (per waypoint) and `label`."""
     from .client import Refused  # noqa: PLC0415 — the client only when a hub is driven
 
     seen = {"max": 0.0, "peak": 0.0, "step": None}
     samples: dict[str, list] = {"t": [], "cmd": [], "read": []}
+    ratios: list[float] = []
     t0 = time.monotonic()
 
     def sample(f: dict) -> None:
@@ -132,7 +143,12 @@ def run_motion(c, m: dict, speed: dict, ratio: float | None) -> dict:
         before_frame = c.frame(fresh=True)
         sample(before_frame)
         before = (before_frame.get("host") or {}).get("q")
-        msg = {"type": "move", "target": pose, **(speed if ratio is None else {"speed": ratio})}
+        if emulate is None:
+            step = speed
+        else:
+            ratios.append(round(emulated_ratio(c, pose, emulate), 4))
+            step = {"speed": ratios[-1]}
+        msg = {"type": "move", "target": pose, **step}
         mark = len(c.planned)
         try:
             c.command(msg, lambda mark=mark: len(c.planned) > mark, 5.0)
@@ -155,12 +171,17 @@ def run_motion(c, m: dict, speed: dict, ratio: float | None) -> dict:
                 break
             if time.monotonic() - t_cmd > MOVE_TIMEOUT or (not moved and time.monotonic() - t_cmd > 2.0):
                 return {"id": m["id"], "refused": "the move did not run (no move mode in the frames)" if not moved else "no end in time"}
-    return {"id": m["id"], "max_err_deg": round(seen["max"], 3),
-            "step_ms": None if seen["step"] is None else round(seen["step"], 1),
-            "peak_dps": round(seen["peak"], 1), "elapsed_s": round(time.monotonic() - t0, 2), "samples": samples}
+    out = {"id": m["id"], "max_err_deg": round(seen["max"], 3),
+           "step_ms": None if seen["step"] is None else round(seen["step"], 1),
+           "peak_dps": round(seen["peak"], 1), "elapsed_s": round(time.monotonic() - t0, 2), "samples": samples}
+    if emulate is not None:
+        lo, hi = min(ratios), max(ratios)
+        out["ratios"] = ratios
+        out["label"] = f"vmax {emulate:g} emulated by ratio {lo:.4f}" + ("" if hi - lo < 1e-9 else f"..{hi:.4f}")
+    return out
 
 
-def run_all(url: str, ids: list[str] | None, ratio: float | None, data: dict) -> list[dict]:
+def run_all(url: str, ids: list[str] | None, data: dict) -> list[dict]:
     from .client import Client  # noqa: PLC0415 — the hub is driven here only
 
     out = []
@@ -173,10 +194,8 @@ def run_all(url: str, ids: list[str] | None, ratio: float | None, data: dict) ->
             if ids and m["id"] not in ids:
                 continue
             base = data["baseline"][m["kind"]]
-            if ratio is None and not supports_vmax(hello):
-                out.append({"id": m["id"], "refused": "this hub's move takes no vmax (M3): run with --ratio S for the old speed ratio"})
-                continue
-            r = run_motion(c, m, {"vmax": m["vmax"]}, ratio)
+            takes = supports_vmax(hello)
+            r = run_motion(c, m, {"vmax": m["vmax"]}, None if takes else float(m["vmax"]))
             if "samples" in r:
                 s = r.pop("samples")
                 lag, legs = lag_ms(s["t"], s["cmd"], s["read"]) if len(s["t"]) >= 20 else (None, [])
@@ -199,7 +218,6 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m host.accept", description="the motion acceptance: 26 motions through host.client")
     ap.add_argument("--hub", default="dev", help="dev | sim | real | emu:<port> | URL (as host.client)")
     ap.add_argument("--only", nargs="*", help="motion ids to run (default: all 26)")
-    ap.add_argument("--ratio", type=float, default=None, help="run at the old speed ratio (before M3) instead of vmax")
     ap.add_argument("--out", type=Path, default=None, help="write the records as JSON here")
     ap.add_argument("--write-motions", action="store_true", help="rebuild the motions from the pinned sequence and exit")
     ns = ap.parse_args(argv)
@@ -207,7 +225,7 @@ def main(argv: list[str] | None = None) -> int:
         write_data()
         print(f"wrote {DATA}")
         return 0
-    rows = run_all(hub_url(ns.hub), ns.only, ns.ratio, load())
+    rows = run_all(hub_url(ns.hub), ns.only, load())
     for r in rows:
         print(json.dumps(r))
     if ns.out:

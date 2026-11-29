@@ -108,9 +108,9 @@ class Walks:
         from . import realscripts  # noqa: PLC0415
         return realscripts.check_trajectory(self.safety.mover, call, params, home, rate)
 
-    def plan_home(self, call, start, home, rate: float, speed: float = 0.5):
-        from .realsession import home_plan, rig_of  # the certified, planned way home (host/realsession.py), a small picklable plan
-        return home_plan(self.safety, rig_of(), rate, start, home, speed)
+    def plan_home(self, call, start, home, rate: float, speed: float = 0.5, report: bool = False):
+        from .realtwin import home_plan, home_plan_report, rig_of  # the certified, planned way home: a small picklable plan (report: with planpeak's, realmove)
+        return (home_plan_report if report else home_plan)(self.safety, rig_of(), rate, start, home, speed)
 
     def save_run(self, call, run, trim, name: str, label: str, meta: dict, out: str, sent: list | None = None) -> dict:
         from . import realrecord  # a recorded run's file, made here (host/realrecord.py make)
