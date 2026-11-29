@@ -6,7 +6,7 @@ Ported from the legs daemon (host/legs/engine.py), with the ctl file, the per-co
 `legs` block). `tick()` runs at HZ on the LegsLoop's thread (host/crankrig/loop.py) under the rig's lock, the only sender.
 
 Abnormal -> Stop (braked, holding): a leg reading more than its limit from its command (crankmap.err_limit), the machine leaving `on`,
-an exception. A run's file (host/legs/record.py) gets every tick; its stat (host/legs/runstat.py) is computed after it ends."""
+an exception. A run's file (host/tape.py) gets every tick; its stat (host/tapestat.py) is computed after it ends."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ import threading
 import numpy as np
 
 from host import calib as _calib
-from host.legs import record, runstat
+from host import tape as record, tapestat as runstat
 from source import provenance
 
 from .crankmap import Refused, err_limit, minjerk, parse_start, q_th, size_run, th_q
@@ -245,19 +245,18 @@ def fmt(th) -> str:
 
 def fold_zero(eng: Engine, legs: list[int]) -> None:
     """A zero beyond half a turn is a whole turn plus a fraction: Stop (braked, holding), relabel the whole turn (ORIGIN: nothing moves,
-    host/rezero.py), save, Enable again in place. The leg is what it was: its theta is the same. Through calverbs.zero_apply's store."""
-    from host import rezero  # noqa: PLC0415
+    host/rezero.py), save, Enable again in place. The leg is what it was: its theta is the same. P1.14c: the one route to rezero is
+    calverbs.zero_apply (calrun.zero.apply), so the fold goes through it with the rig's own theta as the truth; it refuses unless the
+    machine is stopped, and then the fold fails safe and says why."""
+    from host import calverbs  # noqa: PLC0415
 
-    s = eng.s
-    truth = np.radians([th_q(i, th) for i, th in enumerate(eng.th_now())])
     eng.log("fold zero of legs", legs, "zero", eng.zero[legs].round(2).tolist())
     eng.do_stop("whole turn of the zero")
     try:
-        out = rezero.rezero(s, truth, legs, lock_timeout=0.05)
+        calverbs.zero_apply(eng, legs, [float(x) for x in eng.th_now()], eng.s.calib.rev, source="fold")
     except Exception as e:
         eng.log("fold failed:", e)
         eng.task = f"fold failed (stopped): {e}"
         return
-    eng.zero = np.degrees(s.calib.zero_error)
-    eng.log("folded: turns", out["turns"], "zero", eng.zero.round(2).tolist())
+    eng.log("folded: zero", eng.zero.round(2).tolist())
     eng.begin_enable()

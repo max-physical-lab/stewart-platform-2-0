@@ -36,8 +36,8 @@
 ## 重複與撞名（逐個讀過 docstring 的結論）
 
 - **真的重複**：enable／release／stop／move 的操作面有五套（`web/control/`、`web/zmove/`、legs 頁與 `ops.py`（已於 P1.8 刪除）、`bench/motor.html`、`host.client power`），各帶一套安全規則；錄製格式兩種（`hwc.run/1` 與 legs 的 `run-<stamp>.jsonl`）。要收斂時以「一台機器一個擁有者、頁面是客戶端」為準，不是合併檔案。
-- **只是撞名，用途不同，不要合併**：`safety`（`host/` 是動作空間認證、`host/legs/` 是台架的腿角限制與請求檢查）、`limits`（`host/` 是 Balance 推到多狠、`bench/` 是匯流排／驅動器實測極限）、`frf`（`host/` 是擾動 chirp→偏差、`host/legs/` 是指令→讀回）、`record`（`host/` 錄回放檔、`host/legs/` 是 run 檔、`bench/lab_record.py` 是實驗日誌、`ident/` 是模擬 Dossier）。
-- **量不同東西的「延遲／誤差」**：`host/legs/runstat.py`（指令→讀回，每次 run 結束都算）、`mech/servo_score.py`（SERVO42D 模型評分）、`bench/metrics*.py`（擷取檔解碼）、`host/streamlat.py`（即時 Stream 響應）、`ident/latency.py`（相機曝光→主機）。
+- **只是撞名，用途不同，不要合併**：`safety`（`host/` 是動作空間認證、`host/crankrig/` 是台架的腿角限制與請求檢查）、`limits`（`host/` 是 Balance 推到多狠、`bench/` 是匯流排／驅動器實測極限）、`frf`（`host/` 是擾動 chirp→偏差、`host/legs/` 是指令→讀回）、`record`（`host/` 錄回放檔、`host/legs/` 是 run 檔、`bench/lab_record.py` 是實驗日誌、`ident/` 是模擬 Dossier）。
+- **量不同東西的「延遲／誤差」**：`host/tapestat.py`（指令→讀回，每次 run 結束都算）、`mech/servo_score.py`（SERVO42D 模型評分）、`bench/metrics*.py`（擷取檔解碼）、`host/streamlat.py`（即時 Stream 響應）、`ident/latency.py`（相機曝光→主機）。
 
 ## bench/ 的編號檔（不改名：歷史結果的 README 與 log 記著 `python -m bench.plots3` 這類重現指令）
 

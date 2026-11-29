@@ -13,7 +13,7 @@ import pytest
 from host import tape, tape_export
 from host.crankrig.crankmap import th_q
 
-FIX = Path(__file__).resolve().parent / "fixtures" / "legs_run_real.jsonl.gz"
+FIX = Path(__file__).resolve().parent / "fixtures" / "legs_realrun.jsonl.gz"
 
 
 def _legs_tape0(path: Path) -> Path:

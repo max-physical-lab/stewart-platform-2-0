@@ -1,11 +1,11 @@
 """Replay a recorded run's command on the served machine (host.client: the legs bench's hub), and print the stat of the replay.
 
     uv run python -m host.client --hub <hub> legs start … (the command: this module's replay(), the same traj as RUNFILE)
-    uv run python -m host.legs.replay RUNFILE [--hub dev|sim|real|emu:<port>|URL] [--peak 600] [--gate DEG]
+    uv run python -m host.analysis.replay RUNFILE [--hub dev|sim|real|emu:<port>|URL] [--peak 600] [--gate DEG]
 
 The command is theta_cmd(prog) of RUNFILE (the executed path, ease not included: the loop eases its own start), resampled every
 tape.DT: the same input for every machine; it is labelled with the hash of the bytes sent (`cmd_sha1`) and with the original's
-root (`replay_of`): host/legs/gap.py groups runs by root. The legs must be enabled and at the path's start (a traj starts where
+root (`replay_of`): host/analysis/gap.py groups runs by root. The legs must be enabled and at the path's start (a traj starts where
 the legs are, host/crankrig/crankmap.py): arrive there first. Exit status 1 if the replay was aborted (Stop, a gate) or never finished."""
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from host import tape, tapestat
 
 def request(rec: tape.Recording, peak: float = 600.0, gate: float | None = None) -> dict:
     """The `legs start` body of a replay: the executed command as a traj at DT, labelled with the hash of the bytes sent and the original's
-    root (its own `cmd_root`, so a replay of a replay keeps the root: host/legs/gap.py groups by it)."""
+    root (its own `cmd_root`, so a replay of a replay keeps the root: host/analysis/gap.py groups by it)."""
     traj = tapestat.command(rec).tolist()
     body = {"mode": "traj", "traj": traj, "dt": tape.DT, "peak": peak, "cmd_sha1": tape.command_hash(traj),
             "replay_of": tapestat.identity(rec)["cmd_root"]}
@@ -54,7 +54,7 @@ def replay(path: str, url: str, peak: float = 600.0, gate: float | None = None, 
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m host.legs.replay", description=(__doc__ or "").splitlines()[0])
+    ap = argparse.ArgumentParser(prog="python -m host.analysis.replay", description=(__doc__ or "").splitlines()[0])
     ap.add_argument("run", help="the recorded run file (.jsonl or .jsonl.gz)")
     ap.add_argument("--hub", default="dev", help="dev (default) | sim | real | emu:<port> | URL")
     ap.add_argument("--peak", type=float, default=600.0, help="deg/s: the speed bound given to the loop (default: its own RUN_PEAK)")

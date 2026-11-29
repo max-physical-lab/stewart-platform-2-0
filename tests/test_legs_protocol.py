@@ -1,4 +1,4 @@
-"""The identification protocol (host/legs/protocol.py) and the coherence-gated FRF (host/legs/frf.py)."""
+"""The identification protocol (host/analysis/protocol.py) and the coherence-gated FRF (host/analysis/frf.py)."""
 
 import json
 
@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from host import tape
-from host.legs import frf, protocol
+from host.analysis import frf, protocol
 from host.crankrig.crankmap import parse_start
 
 REAL = "tests/fixtures/legs_realrun.jsonl.gz"

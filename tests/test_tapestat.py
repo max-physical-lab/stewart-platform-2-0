@@ -1,5 +1,5 @@
 """host/tapestat.py is the one home of a run's statistics and command identity (docs/unify-plan/05 P2.4a, 07 P4.3c). On a leg-bench run
-(tests/fixtures/legs_realrun.jsonl.gz) it gives, bit for bit, what host/legs/runstat.py gave before the move (3cb331ce), and the gap
+(tests/fixtures/legs_realrun.jsonl.gz) it gives, bit for bit, what host/tapestat.py gave before the move (3cb331ce), and the gap
 table of it is unchanged. (The file's own stat line is the engine's, computed on its in-memory ticks before they were rounded into the
 file: it differs in the 6th digit and is not the reference.)"""
 
@@ -8,8 +8,9 @@ from pathlib import Path
 import numpy as np
 
 from host import tape, tapestat
-from host.legs import gap, runstat
-from host.legs.replay import request
+from host import tapestat as runstat
+from host.analysis import gap
+from host.analysis.replay import request
 from host.tape import Recording
 
 RUN = Path(__file__).resolve().parent / "fixtures/legs_realrun.jsonl.gz"

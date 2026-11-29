@@ -123,7 +123,8 @@ def current(eng: Engine, ma: list[float]) -> str:
     return f"current {vals} mA: sent to the off G474; Enable boots the drives with it"
 
 
-def zero_apply(eng: Engine, legs: list[int], truth_deg: list[float] | None, expect_rev: int, keep_fraction: bool = False) -> str:
+def zero_apply(eng: Engine, legs: list[int], truth_deg: list[float] | None, expect_rev: int, keep_fraction: bool = False,
+               source: str = "manual") -> str:
     """calrun.zero.apply{source:"manual"}: make `legs` read `truth_deg` (theta, deg; the page's operator measured them). Refused unless the
     machine is off or stopped and the file's rev is `expect_rev`. The only route to host/rezero.py's rezero."""
     s = eng.s
@@ -142,6 +143,7 @@ def zero_apply(eng: Engine, legs: list[int], truth_deg: list[float] | None, expe
     except Conflict as e:
         raise _conflict(e) from e
     eng.zero = np.degrees(s.calib.zero_error)
+    eng.log(f"zero.apply source={source}: legs {legs}")
     return f"zeroed {legs}: turns {out['turns']}"
 
 

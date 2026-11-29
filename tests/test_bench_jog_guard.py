@@ -14,7 +14,7 @@ def test_foreign_origin_refused():
 def test_rebound_host_refused():
     assert "Host" in (allowed({"Host": f"evil.example:{PORT}"}, PORT) or "")  # DNS rebinding keeps the attacker's name
     assert allowed({}, PORT)  # no Host at all
-    assert allowed({"Host": "127.0.0.1:8740"}, PORT)
+    assert allowed({"Host": f"127.0.0.1:{PORT - 5}"}, PORT)  # another local port, as a Host header
 
 
 def test_form_post_refused():

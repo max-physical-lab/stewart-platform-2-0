@@ -1,9 +1,9 @@
 """The identification protocol: trajectories about home that excite the legs (all six together) without breaking the bench's limits.
 
-    uv run python -m host.legs.protocol OUTDIR     writes OUTDIR/<name>.json = {"name", "dt", "traj"} (traj: N x 6 theta, dt 5 ms)
+    uv run python -m host.analysis.protocol OUTDIR     writes OUTDIR/<name>.json = {"name", "dt", "traj"} (traj: N x 6 theta, dt 5 ms)
 
 Each starts and ends at rest at HOME (theta 16), so it can be posted to a daemon right after `arrive`ing at home and replayed
-(host/legs/replay.py). Amplitude is velocity-limited: a chirp's A(f) = min(amax, vmax / (2 pi f)), so its speed never passes `vmax`;
+(host/analysis/replay.py). Amplitude is velocity-limited: a chirp's A(f) = min(amax, vmax / (2 pi f)), so its speed never passes `vmax`;
 a step ramps at `slew`. The numbers are the protocol's (PROTOCOL): `vmax` is the stated speed bound the tests hold each trajectory to.
   p1_chirp_lin          0.2 -> 15 Hz linear chirp, 40 s, amax 8 deg, vmax 60 deg/s: the fit set
   p2_chirp_log_holdout  0.5 -> 10 Hz log chirp, 30 s, amax 4 deg, vmax 40 deg/s: held out of the fit
@@ -60,7 +60,7 @@ def trajectories() -> dict[str, dict]:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m host.legs.protocol", description=(__doc__ or "").splitlines()[0])
+    ap = argparse.ArgumentParser(prog="python -m host.analysis.protocol", description=(__doc__ or "").splitlines()[0])
     ap.add_argument("outdir")
     a = ap.parse_args(argv)
     os.makedirs(a.outdir, exist_ok=True)

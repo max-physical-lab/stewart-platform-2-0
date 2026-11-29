@@ -92,14 +92,6 @@ def test_header_has_the_provenance_keys_from_one_builder(monkeypatch):
     assert h["schema"] == tape.SCHEMA and h["run_kind"] == "legs-run" and h["to"] == [1.0]
 
 
-def test_legs_record_shim_reexports():
-    from host.legs import record
-
-    assert record.RunWriter is tape.RunWriter and record.read is tape.read and record.command_hash is tape.command_hash
-    assert record.DT == tape.DT and record.recording_hash is tapestat.recording_hash and record.stat_of is tapestat.stat_of
-    assert record.command is tapestat.command
-
-
 def test_tape_modules_import_no_simulator():
     code = ("import importlib, sys\n"
             "for m in ('host.tape', 'host.tapeout'): importlib.import_module(m)\n"

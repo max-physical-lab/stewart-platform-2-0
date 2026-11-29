@@ -1,6 +1,6 @@
 """The gap between runs: one table of their stat lines, each one's difference from the first (sim-vs-real, or any two machines).
 
-    uv run python -m host.legs.gap RUN_A RUN_B ... [--ledger F | --no-ledger]
+    uv run python -m host.analysis.gap RUN_A RUN_B ... [--ledger F | --no-ledger]
 
 A run file's own stat line is used (the engine writes it after the run); a file without one (an old or cut run) is computed (tapestat)
 and marked `*`. The runs should have been given the same command: runs are grouped by their command root (tapestat.identity: a replay
@@ -39,7 +39,7 @@ def drop_notes(recs: list[tape.Recording]) -> list[str]:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m host.legs.gap", description=(__doc__ or "").splitlines()[0])
+    ap = argparse.ArgumentParser(prog="python -m host.analysis.gap", description=(__doc__ or "").splitlines()[0])
     ap.add_argument("runs", nargs="+", help="run files (.jsonl or .jsonl.gz); the first is the reference")
     ap.add_argument("--ledger", default=None, help="the ledger file (default: <state>/legs-ledger.jsonl)")
     ap.add_argument("--no-ledger", action="store_true", help="do not append to the ledger")

@@ -1,0 +1,59 @@
+"""P1.14b: host/legs is retired and host.server is the one owner: one verb table, one set of safety rules, one calibration file. The legsd
+control (arrive, roundtrip, traj, EASE, RUN_PEAK, TH, gate) is in no module, and the retired :8740 is nowhere in code. The retired port is read
+from deploy/endpoints.json (its retirement note), never written here."""
+
+import ast
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+LEGSD_CONTROL = {"arrive", "roundtrip", "EASE", "RUN_PEAK", "TH"}  # the daemon's own names (host/legs/engine.py, ops.py, daemon.py before P1.8)
+CODE_DIRS = ("host", "ident", "vision", "bench", "tools", "web", "tests")
+
+
+def _code_files(suffixes):
+    for d in CODE_DIRS:
+        for f in (ROOT / d).rglob("*"):
+            if f.suffix in suffixes and "fixtures" not in f.parts and f.resolve() != Path(__file__).resolve():
+                yield f
+
+
+def test_host_legs_is_retired():
+    assert not (ROOT / "host" / "legs").exists()
+
+
+def test_each_legsd_control_name_is_defined_once_or_not_at_all():
+    """A module-level definition of a legsd control name exists once in the repo (the one owner): a copy would be a second rule."""
+    defs = {}
+    for f in _code_files({".py"}):
+        for node in ast.parse(f.read_text()).body:  # module level only: a local variable named like a verb is not a definition
+            names = [node.name] if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) else []
+            if isinstance(node, ast.Assign):
+                names = [t.id for t in node.targets if isinstance(t, ast.Name)]
+            for n in names:
+                if n in LEGSD_CONTROL:
+                    defs.setdefault(n, []).append(str(f.relative_to(ROOT)))
+    copies = {n: where for n, where in defs.items() if len(where) > 1}
+    assert not copies, copies
+
+
+def test_the_retired_port_appears_only_in_the_retirement_note():
+    port = json.loads((ROOT / "deploy" / "endpoints.json").read_text())["services"]["legsd"]["port"]
+    pat = re.compile(rf"(?<![0-9.]){port}(?![0-9])")  # a whole number: not a digit run in a float or a hash
+    hits = [str(f.relative_to(ROOT)) for f in _code_files({".py", ".js", ".mjs", ".sh"}) if pat.search(f.read_text(errors="ignore"))]
+    assert not hits, hits
+
+
+def test_rezero_has_one_caller_the_calrun_zero_apply_verb():
+    """P1.14c: the calibration file is written only through calrun.zero.apply (host/calverbs.zero_apply -> host/rezero.py). Any other call
+    to rezero() in production code is a second writer (tests may call it directly)."""
+    callers = []
+    for d in ("host", "ident", "vision", "bench", "tools"):
+        for f in (ROOT / d).rglob("*.py"):
+            if f.name == "rezero.py" or "fixtures" in f.parts:
+                continue
+            for node in ast.walk(ast.parse(f.read_text())):
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "rezero":
+                    callers.append(str(f.relative_to(ROOT)))
+    assert sorted(set(callers)) == ["host/calverbs.py"], callers

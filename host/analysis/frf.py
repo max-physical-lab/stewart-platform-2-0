@@ -1,8 +1,8 @@
 """The frequency response of the legs, command -> read, from a run: H(f) = Pxy / Pxx (Welch, nperseg 512 at 200 Hz, the six legs averaged),
 reported only where the coherence is at least COH_MIN in every leg. A smooth run (arrive, roundtrip) has no energy above ~2 Hz, and an
-FRF without coherence there is noise: only an exciting run (host/legs/protocol.py's chirps) gives a response over the band.
+FRF without coherence there is noise: only an exciting run (host/analysis/protocol.py's chirps) gives a response over the band.
 
-    uv run python -m host.legs.frf RUN ... [--coh 0.9]     one table per run: f, |H|, phase, delay = -phase / (2 pi f), coherence
+    uv run python -m host.analysis.frf RUN ... [--coh 0.9]     one table per run: f, |H|, phase, delay = -phase / (2 pi f), coherence
 
 The delay is the principal phase's (valid while 2 pi f D < pi: 8 Hz for 60 ms). The ticks' command and read are resampled onto the
 5 ms grid of tape.DT first (linear, on link time), the same grid the replays use."""
@@ -58,7 +58,7 @@ def table(res: dict) -> list[str]:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m host.legs.frf", description=(__doc__ or "").splitlines()[0])
+    ap = argparse.ArgumentParser(prog="python -m host.analysis.frf", description=(__doc__ or "").splitlines()[0])
     ap.add_argument("runs", nargs="+", help="run files (.jsonl or .jsonl.gz)")
     ap.add_argument("--coh", type=float, default=COH_MIN, help="coherence gate (default 0.9)")
     a = ap.parse_args(argv)

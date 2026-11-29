@@ -1,4 +1,4 @@
-"""The legs bench's pure modules (host/legs): runstat on signals of known delay and on a real recorded run, the run file and its command
+"""The legs bench's pure modules (host/analysis): runstat on signals of known delay and on a real recorded run, the run file and its command
 hash, the start checks and error gates, one run's progress, and the gap table. No machine: the engine on the emulator is test_legs_emu.py."""
 
 import gzip
@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from host import tape, tapestat
-from host.legs import gap
+from host.analysis import gap
 from host.crankrig.run import EASE, Run
 from host.crankrig.crankmap import HOLD_ERR, RAMP_ERR, RUN_PEAK, Refused, err_limit, parse_start, q_th, size_run, th_q
 

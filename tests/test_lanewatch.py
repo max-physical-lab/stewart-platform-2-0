@@ -203,7 +203,7 @@ def _endpoints(tmp: Path, legsd_live: bool) -> Path:
         '{"schema": "sp2.endpoints/1", "hosts": {"felix": {"ip": "100.118.39.104", "ssh": "x"}},',
         ' "services": {',
         '  "real": {"host": "felix", "port": 8731, "bind": "tailnet", "label": "com.stewart2.real"},',
-        f'  "legsd": {{"host": "felix", "port": 8740, "bind": "tailnet", "retire": "P1.8"{live}}}',
+        f'  "legsd": {{"host": "felix", "port": 8749, "bind": "tailnet", "retire": "P1.8"{live}}}',
         ' }}',
     ]))
     return f
@@ -215,7 +215,7 @@ def test_the_status_source_is_legsd_while_the_table_marks_it_live_and_the_real_h
                            capture_output=True, text=True, timeout=20)
         assert r.returncode == 0, r.stderr
         return r.stdout.strip()
-    assert url(_endpoints(tmp_path, True)) == "http://100.118.39.104:8740/api/status"
+    assert url(_endpoints(tmp_path, True)) == "http://100.118.39.104:8749/api/status"
     assert url(_endpoints(tmp_path, False)) == "http://100.118.39.104:8731/api/deploy"
     real = subprocess.run(["sh", str(WATCH), "--print-url"], env={**os.environ, "SP2_LANEWATCH_SOURCE": "real"},
                           capture_output=True, text=True, timeout=20)
