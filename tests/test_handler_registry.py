@@ -116,3 +116,14 @@ def test_real_run_rechecks_the_lease_before_any_handler(monkeypatch):
     assert called == [1]
     with pytest.raises(ValueError, match="not on the real machine yet"):
         realcmd.run(live, 1, {"type": "claim"})
+
+
+def test_the_vision_calibration_verbs_route_to_the_one_cal_read_handler():
+    """cal.vision / cal.vision.live / cal.vision.measure (11-30, host/visioncal.py) are rows of the cal type: each dispatches to the calibration
+    read handler (calhandlers.read), which hands the vision actions to visioncal; the rows are free, on both machines' real and emu kinds."""
+    from host import calhandlers
+    for msg in ({"type": "cal", "action": "vision"}, {"type": "cal", "action": "vision.live", "on": True},
+                {"type": "cal", "action": "vision.measure"}):
+        row = verbs.find(msg)
+        assert row is not None and row.lease == "free" and row.kinds >= {"emu", "real"}, msg
+        assert verbs.handler_for(realcmd.REAL_HANDLERS, msg) is calhandlers.read, msg
