@@ -31,7 +31,7 @@
 | **M5** | B1＋B2 研究：在模型上比較 plan_move vs TOPP-RA、streambudget vs Ruckig（時間、峰值轉矩份額、jerk、plant 追蹤誤差）；先讀文獻與兩套件的官方範例；研究碼放 `design/motion/`，不改 `host/` | 新 session `motion-study` | 無，現在做（plant 追蹤誤差那一欄等 stamp） | 否 | 否 |
 | **M6** | 依 M5 判定：採用則把時間律換進 `plan.py`（TOPP-RA）或 `streambudget`（Ruckig）並開 `blend=true`；不採用則把數字寫進本檔、`blend=true` 用 min-jerk 過點的既有作法或維持拒絕 | Lane E（plan.py 部分隨 SD-motion） | M5 判定 | plan.py 是 | 否 |
 | **M7** | 驗收工具：C2 的 26 個動作（24 個邊緣來回＋傾斜＋法向序列）做成資料檔＋一支 `host.client` 驅動的驗收腳本，在任何 machine kind 上跑、輸出 max error／delay／峰值速度，對照 felix `~/tmp/sp2/runs` 的 legsd 基準 | Lane E（新檔，現在就能做） | 無 | 否 | 否 |
-| **M8** | 驗收：M7 在 emu 上全過（每項 ≤ legsd 基準：max error 2.7°／1.64°、delay ~12 ms）→ real | Lane E 跑 emu；real 由 Lane A 在 Master 的時窗跑 | M2、M4、P1.10；M3 若已 stamp 也一起 | — | **是：W-M（約 10 min，驅動上電，26 個動作）**，在 P1.10 之後 |
+| **M8** | 驗收：M7 在 emu 上全過（每項 ≤ legsd 基準：max error 2.7°／1.64°、delay ~12 ms）→ real | Lane E 跑 emu（從乾淨、已推的 sha 回報，X18）；Lane A 把 26 個動作寫成 `host.client` 指令交給 Master；**real 由 Master 排時段、執行** | M2、M4、P1.10；M3 若已 stamp 也一起 | — | **是：W-M（約 10 min，驅動上電，26 個動作）**，在 P1.10 之後 |
 | **M9** | D（已在帳上）：X43、X47、X47b、序號定址（`real:sn:`）、P0.8 轉圈連續性 | 各自的 lane | 照原計畫 | X47 否 | X47b 與 H 閘在 P1.10 時窗 |
 
 ## 3. 順序
@@ -44,5 +44,6 @@ P1.10 之後：M8 的 real 部分（W-M 時窗，Master 排）。
 ## 4. 要實機時窗的項目（給 Master）
 
 - **P1.10**（已排）：含 X47b 的 rtt 量測、P0.8 的 H 閘（非落地姿態重置不得翻整圈）。
-- **W-M**（新）：M8 real 驗收，約 10 min、驅動上電，P1.10 之後、M2／M4 在 emu 驗收全過之後。M3（`vmax`）若那時已 stamp，就在同一個時窗跑 60／250 deg/s 兩檔。
+- **W-M**（新）：M8 real 驗收，約 10 min、驅動上電，P1.10 之後、M2／M4 在 emu 驗收全過之後；**Master 排時段並執行**（使用者規則「你負責做實機測試」），Lane A 只準備指令、向 Master 要時段（同 H1）。M3（`vmax`）若那時已 stamp，就在同一個時窗跑 60／250 deg/s 兩檔。
+- **每一次上電都要使用者明確同意，由 Master 取得**；agent 不自行上電。
 - 其餘（M1–M7）全部在模型、sim、emu 上，不需要時窗。
