@@ -155,7 +155,7 @@ def first_guess(cam0: Camera, ik: CrankIK, target: Target, st: Still, intr: Intr
     p[5] = min(fits)[1] * yaw
     cad = BoardCal(p[:10].copy(), np.zeros(10), 0.0, 0, target, intr.through_cover)
     pose0, _, _ = BH.plate_pose(cad, cam0, st.ids, px)
-    p[10:] = [r.turns * BH.TURN for r in BH.legs(ik, pose0, st.q, tol=BH.CAD_TOL)]
+    p[10:] = [r.turns * BH.TURN for r in BH.legs(ik, pose0, st.q, **BH.COARSE)]
     return p
 
 
@@ -224,7 +224,7 @@ def main() -> None:
         cad = BoardCal(first_guess(cam0, ik, target, sts[0], intr)[:10], np.zeros(10), 0.0, 0, target, intr.through_cover)
         for s in sts:
             pose, _, rms = BH.plate_pose(cad, cam0, s.ids, to_model(intr, s.px, cam0))
-            print(BH.report(BH.legs(ik, pose, s.q, tol=BH.CAD_TOL), pose, rms))
+            print(BH.report(BH.legs(ik, pose, s.q, **BH.COARSE), pose, rms))
         return
     p, cov, rms, per = selfcal(cam0, ik, target, sts, intr)
     z, sd = np.degrees(p[10:]), np.degrees(np.sqrt(np.diag(cov)[10:]))
