@@ -389,3 +389,6 @@
 | 433 | ![](433-console-phone.jpg) | 手機直式：卡片橫跨頂端，head＋E-STOP＋⋯ 一列、MODE 一列、狀態行。 |
 | 434 | ![](434-console-phone-open.jpg) | 手機按 ⋯ 展開：DRIVER、TIME、WORLD、Ghost／View ▾。 |
 | 435 | ![](435-hub-switch.jpg) | 正上方 SIM ｜ REAL 切換卡（`/api/hubs`）：本分頁的機器（SIM）以機器色點亮；REAL hub（:8731）尚未部署，顯示 not running、不可點。選擇是分頁自己的（URL），不跨瀏覽器同步。 |
+| 436 | ![](436-pose-control-console.jpg) | Pose control（11-30）：模式切換搬進卡內，四組 Hold｜Streaming｜Position（Move、Script）｜Auto；console 拿掉 E-STOP 與 MODE（Power 卡釘選，全頁唯一 E-stop）。 |
+| 437 | ![](437-calibrate-manual-vision.jpg) | Calibrate 兩模式 Manual｜Vision；SIM 沒有相機，Vision 灰掉（hello.verbs 無 cal.vision）。current mA 輸入框加了標籤。 |
+| 438 | ![](438-components-waits.jpg) | Components：Collision 移到 Calibration；等待中的視窗改成琥珀色虛線框＋「waits: …」徽章（取代斜體），等待中的項目佔整列：Collision 等 Streaming 或 Move、Ball 等 Balance。 |
