@@ -1,18 +1,27 @@
 #!/bin/sh
-# deploy/install.sh <sim|real|camd|backup> [--uninstall]: (re)load com.stewart2.<svc> in this user's launchd from its template
-# (deploy/launchd/<label>.plist.in, @HOME@ and @SVC@ filled in). Idempotent: an installed plist equal to the rendering, loaded,
+# deploy/install.sh <sim|real|camd|backup|lanewatch> [--uninstall|status]: (re)load com.stewart2.<svc> in this user's launchd from its
+# template (deploy/launchd/<label>.plist.in, @HOME@ and @SVC@ filled in). Idempotent: an installed plist equal to the rendering, loaded,
 # is left alone. `real` passes the deploy gate first (host/deploygate.py, the same gate as deploy-felix.sh): bootstrapping it
 # starts the hub that owns the G474. --uninstall boots it out and moves the plist to ~/sp2-state/legacy/ (kept, not deleted).
+# status prints whether the plist is installed and whether launchd has it loaded.
+# lanewatch: an ad hoc watchdog (started by hand, its pid in ~/tmp/sp2/lanewatch.pid, its command line naming lanewatch.sh) is retired
+# first, so two watchdogs never demote the same jobs; the service releases what the ad hoc one demoted (lanewatch.demoted).
 # Run on felix from a checkout that has the template (the deploy dir or the main checkout).
 set -u
 svc=${1:-} action=${2:-install}
-case $svc in sim | real | camd | backup) ;; *) echo "usage: sh deploy/install.sh sim|real|camd|backup [--uninstall]" >&2; exit 64 ;; esac
-case $action in install | --uninstall) ;; *) echo "install: unknown option $action" >&2; exit 64 ;; esac
+case $svc in sim | real | camd | backup | lanewatch) ;; *) echo "usage: sh deploy/install.sh sim|real|camd|backup|lanewatch [--uninstall|status]" >&2; exit 64 ;; esac
+case $action in install | --uninstall | status) ;; *) echo "install: unknown option $action" >&2; exit 64 ;; esac
 here=$(cd "$(dirname "$0")" && pwd)
 label=com.stewart2.$svc
 domain=gui/$(id -u)
 state=${SP2_STATE_DIR:-$HOME/sp2-state}
 dest="$HOME/Library/LaunchAgents/$label.plist"
+
+if [ "$action" = status ]; then
+  if [ -e "$dest" ]; then echo "installed: $dest"; else echo "installed: no"; fi
+  if launchctl print "$domain/$label" >/dev/null 2>&1; then echo "loaded: yes"; else echo "loaded: no"; fi
+  exit 0
+fi
 
 if [ "$action" = --uninstall ]; then
   launchctl bootout "$domain/$label" 2>/dev/null || true
@@ -22,6 +31,19 @@ if [ "$action" = --uninstall ]; then
   fi
   echo "install: $label unloaded; its plist is in $state/legacy/"
   exit 0
+fi
+
+if [ "$svc" = lanewatch ]; then
+  pidf="$HOME/tmp/sp2/lanewatch.pid"
+  pid=$(cat "$pidf" 2>/dev/null)
+  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && ps -o command= -p "$pid" | grep -q lanewatch.sh; then
+    kill "$pid"  # TERM: the watchdog keeps no state the next start cannot read (lanewatch.demoted); the service's first safe tick releases the jobs
+    i=0
+    while kill -0 "$pid" 2>/dev/null && [ "$i" -lt 10 ]; do sleep 1; i=$((i + 1)); done
+    kill -0 "$pid" 2>/dev/null && { echo "install: the ad hoc lanewatch ($pid) did not stop within 10 s" >&2; exit 1; }
+    echo "install: the ad hoc lanewatch ($pid) is retired"
+  fi
+  mkdir -p "$HOME/tmp/sp2"  # the plist's log files live here
 fi
 
 if [ "$svc" = real ]; then

@@ -193,3 +193,75 @@ def test_the_watchdog_never_stops_holds_or_signals_a_job_and_reads_no_python_or_
     assert "STOP" not in text and "kill -9" not in text and "kill -TERM" not in text and "kill -INT" not in text
     assert "python" not in text and "jq" not in text and "100.118" not in WATCH.read_text()
     assert "felix" in ENDPOINTS.read_text()
+
+
+def _endpoints(tmp: Path, legsd_live: bool) -> Path:
+    """A one-line-per-service table (the real file's shape) with legsd live or retired, the real hub on 8731."""
+    live = ', "live": true' if legsd_live else ""
+    f = tmp / ("ep-live.json" if legsd_live else "ep-retired.json")
+    f.write_text("\n".join([
+        '{"schema": "sp2.endpoints/1", "hosts": {"felix": {"ip": "100.118.39.104", "ssh": "x"}},',
+        ' "services": {',
+        '  "real": {"host": "felix", "port": 8731, "bind": "tailnet", "label": "com.stewart2.real"},',
+        f'  "legsd": {{"host": "felix", "port": 8740, "bind": "tailnet", "retire": "P1.8"{live}}}',
+        ' }}',
+    ]))
+    return f
+
+
+def test_the_status_source_is_legsd_while_the_table_marks_it_live_and_the_real_hub_after(tmp_path):
+    def url(ep: Path) -> str:
+        r = subprocess.run(["sh", str(WATCH), "--print-url"], env={**os.environ, "SP2_ENDPOINTS": str(ep)},
+                           capture_output=True, text=True, timeout=20)
+        assert r.returncode == 0, r.stderr
+        return r.stdout.strip()
+    assert url(_endpoints(tmp_path, True)) == "http://100.118.39.104:8740/api/status"
+    assert url(_endpoints(tmp_path, False)) == "http://100.118.39.104:8731/api/deploy"
+    real = subprocess.run(["sh", str(WATCH), "--print-url"], env={**os.environ, "SP2_LANEWATCH_SOURCE": "real"},
+                          capture_output=True, text=True, timeout=20)
+    assert real.stdout.strip() == "http://100.118.39.104:8731/api/deploy"  # an override, without touching the table
+
+
+def _shape(tmp: Path, name: str, body: dict) -> str:
+    f = tmp / f"{name}.json"
+    f.write_text(json.dumps(body))
+    return f"file://{f}"
+
+
+def test_both_status_shapes_decide_the_same_way(tmp_path):
+    """legsd's /api/status (state and drives at the top, a run) and the real hub's /api/deploy (its power block, no run) are read alike:
+    energized is unsafe, off is safe, and an answer with no state (no session yet) is unsafe."""
+    _fake_taskpolicy(tmp_path)
+    cases = {
+        "legsd-off": (OFF, False),
+        "legsd-on": ({"state": "on", "drives": ["on"] * 6, "fault": "", "run": {"phase": "running"}}, True),
+        "real-off": ({"sha": "abc", "power": {"state": "off", "drives": ["off"] * 6}}, False),
+        "real-on": ({"sha": "abc", "power": {"state": "on", "drives": ["on", "off", "off", "off", "off", "off"]}}, True),
+        "real-no-session": ({"sha": "abc", "uptime_s": 3.0}, True),
+    }
+    for name, (body, unsafe) in cases.items():
+        d = tmp_path / name
+        d.mkdir()
+        _fake_taskpolicy(d)
+        w = subprocess.run(["sh", str(WATCH)], env=_env(d, _shape(tmp_path, name, body), 1), capture_output=True, text=True, timeout=30)
+        assert w.returncode == 0, (name, w.stderr)
+        log = _log(d)
+        assert ("unsafe (status:" in log) == unsafe, (name, log)
+
+
+def test_a_restart_after_a_demotion_releases_the_jobs_it_finds_demoted(tmp_path):
+    """The marker a demoting instance leaves: the next instance starts demoted, and its first safe tick restores the jobs."""
+    _fake_taskpolicy(tmp_path)
+    job, children = _job(tmp_path)
+    try:
+        (tmp_path / "watch").mkdir()
+        (tmp_path / "watch" / "lanewatch.demoted").write_text("")
+        calls = _watch_while(tmp_path, OFF)
+        assert f"-B -p {job.pid}" in calls, calls
+        for c in children:
+            assert f"-B -p {c}" in calls, calls
+        assert not (tmp_path / "watch" / "lanewatch.demoted").exists()
+        assert job.poll() is None
+    finally:
+        job.kill()
+        job.wait()

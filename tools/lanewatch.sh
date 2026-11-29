@@ -9,21 +9,43 @@
 #
 #   --continue-stopped   once, at start: SIGCONT to the lane jobs (the retired SIGSTOP watcher may have left some stopped). Felix only: on oscar
 #                        it would continue real jobs of this Mac, so it is never the default.
-# Environment (tests and overrides): SP2_LEGS_STATUS_URL (default: service legsd in deploy/endpoints.json), SP2_LANEWATCH_PERIOD (1 s),
+# Environment (tests and overrides): SP2_LEGS_STATUS_URL, SP2_LANEWATCH_SOURCE, SP2_ENDPOINTS (the table; default deploy/endpoints.json),
+# SP2_LANEWATCH_PERIOD (1 s),
 # SP2_LANEWATCH_TICKS (run this many ticks, then exit; default: forever), SP2_LANEWATCH_TASKPOLICY (default /usr/sbin/taskpolicy),
 # SP2_LANEWATCH_DIR (default ~/tmp/sp2: the pid file and the log lanewatch.log).
 # The status is read with the shell alone (grep/sed on the JSON's two fields): no python, no jq, in the watchdog's own path.
 #   sh tools/lanewatch.sh            (the persistent run: see deploy/launchd/com.stewart2.lanewatch.plist)
+#   sh tools/lanewatch.sh --print-url   (the status URL it would read, and nothing else)
+#
+# The source of the status: the legs daemon while deploy/endpoints.json marks legsd `"live": true` (GET /api/status: state, drives, run);
+# the real hub after P1.8 (GET /api/deploy: its `power` block, state and drives; the hub has no run phase over HTTP, so a run shows
+# only through the drives). An answer with no state is unknown, so unsafe. Overrides: SP2_LANEWATCH_SOURCE=legsd|real, SP2_LEGS_STATUS_URL.
+# A demotion leaves $dir/lanewatch.demoted: a watchdog that starts with one (the previous instance, or a retired ad hoc one) releases the
+# jobs at its first safe tick.
 
 set -u
 dir=${SP2_LANEWATCH_DIR:-$HOME/tmp/sp2}
 # The legs status URL: service legsd in deploy/endpoints.json (the one host table; one entry per line), read once with sed.
-ep="$(dirname "$0")/../deploy/endpoints.json"
-lhost=$(sed -n 's/.*"legsd": *{"host": *"\([a-z]*\)".*/\1/p' "$ep" 2>/dev/null)
-lport=$(sed -n 's/.*"legsd": *{.*"port": *\([0-9]*\).*/\1/p' "$ep" 2>/dev/null)
-lip=$(sed -n "s/.*\"${lhost:-none}\": *{\"ip\": *\"\([0-9.]*\)\".*/\1/p" "$ep" 2>/dev/null)
-url=${SP2_LEGS_STATUS_URL:-http://$lip:$lport/api/status}
-case "$url" in http://:* | http://*:/*) echo "lanewatch: no legsd host or port in $ep" >&2; exit 2 ;; esac
+ep=${SP2_ENDPOINTS:-$(dirname "$0")/../deploy/endpoints.json}
+# service_url <name> <path>: http://<the service's address>:<its port><path>, both from the one host table (empty when it has none)
+service_url() {
+  h=$(sed -n "s/.*\"$1\": *{[^}]*\"host\": *\"\([a-z]*\)\".*/\1/p" "$ep" 2>/dev/null)
+  p=$(sed -n "s/.*\"$1\": *{[^}]*\"port\": *\([0-9]*\).*/\1/p" "$ep" 2>/dev/null)
+  ip=$(sed -n "s/.*\"${h:-none}\": *{\"ip\": *\"\([0-9.]*\)\".*/\1/p" "$ep" 2>/dev/null)
+  [ -n "$ip" ] && [ -n "$p" ] && echo "http://$ip:$p$2"
+  return 0
+}
+if [ -n "${SP2_LANEWATCH_SOURCE:-}" ]; then src=$SP2_LANEWATCH_SOURCE
+elif sed -n 's/.*"legsd": *{[^}]*"live": *true.*/1/p' "$ep" | grep -q 1; then src=legsd
+else src=real; fi
+case $src in
+  legsd) default=$(service_url legsd /api/status) ;;
+  real) default=$(service_url real /api/deploy) ;;
+  *) echo "lanewatch: SP2_LANEWATCH_SOURCE $src: legsd or real" >&2; exit 2 ;;
+esac
+url=${SP2_LEGS_STATUS_URL:-$default}
+case "$url" in "" | http://:* | http://*:/*) echo "lanewatch: no status URL for $src in $ep" >&2; exit 2 ;; esac
+if [ "${1:-}" = --print-url ]; then echo "$url"; exit 0; fi
 period=${SP2_LANEWATCH_PERIOD:-1}
 ticks=${SP2_LANEWATCH_TICKS:-}
 tp=${SP2_LANEWATCH_TASKPOLICY:-/usr/sbin/taskpolicy}
@@ -45,9 +67,11 @@ energized() {
   case "$drives" in *'"on"'*) return 0 ;; esac
   return 1
 }
-# unsafe <json>: 0 when the legs must not share the CPU with a job: energized, a run under way, or no answer (an unreachable daemon is unsafe)
+# unsafe <json>: 0 when the legs must not share the CPU with a job: energized, a run under way, no answer (an unreachable daemon is unsafe),
+# or an answer with no state (the real hub before its session is built: its power is unknown)
 unsafe() {
   [ -n "$1" ] || return 0
+  [ -n "$(field "$1" state)" ] || return 0
   energized "$1" && return 0
   ph=$(field "$1" phase)
   ph=${ph:-done}
@@ -59,8 +83,10 @@ if [ "${1:-}" = --continue-stopped ]; then
   log "continued the lane jobs stopped by the retired watcher (once, at start)"
 fi
 low=0
+[ -e "$dir/lanewatch.demoted" ] && low=1  # a previous instance left jobs demoted: the first safe tick releases them
 down=0
 n=0
+log "status: $src at $url"
 while :; do
   s=$(curl -s -m 1 "$url" 2>/dev/null)
   # the unreachable edge, logged once each way (down: no answer; up: answering again)
@@ -71,10 +97,12 @@ while :; do
     for p in $(tree); do "$tp" -b -p "$p" 2>/dev/null && count=$((count + 1)); done  # every tick: a job started meanwhile is caught
     [ "$low" = 0 ] && log "unsafe (status: ${s:-no answer}): $count lane processes demoted to background QoS"
     low=1
+    : >"$dir/lanewatch.demoted"
   else
     if [ "$low" = 1 ]; then
       for p in $(tree); do "$tp" -B -p "$p" 2>/dev/null; done
       low=0
+      rm -f "$dir/lanewatch.demoted"
       log "safe: lane jobs back to normal QoS"
     fi
   fi
