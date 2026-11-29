@@ -119,8 +119,6 @@ def run(live, page, msg: dict) -> None:
         fw_log(live, page, msg)
     elif kind == "cal" or kind == "calrun":  # the calibration verbs (12 §3.5; host/calverbs.py)
         calverbs.run(live, page, msg)
-    elif kind == "calrun":
-        calrun(live, msg)
     elif kind == "shadow":
         shadow(live, msg)
     else:
@@ -144,25 +142,6 @@ def fw_log(live, page, msg: dict) -> None:
     except realmachine.DiagRefused as e:
         raise ValueError(str(e)) from e
     live._out({"type": "fw", "to": page, **got})
-
-
-def calrun(live, msg: dict) -> None:
-    """A calibration verb that acts on the running machine (host/calverbs.py); crank-level only in P1.7."""
-    if live.crank is None:
-        raise ValueError("calrun: this machine is not a crank-level rig")
-    eng, action = live.crank, msg.get("action")
-    with live.crank.lock:
-        if action == "trim":
-            out = calverbs.trim(eng, int(msg["leg"]), float(msg["deg"]))
-        elif action == "current":
-            out = calverbs.current(eng, [float(x) for x in (msg["ma"] if isinstance(msg["ma"], list) else [msg["ma"]] * 6)])
-        elif action == "zero.apply":
-            if msg.get("source") != "manual":
-                raise ValueError(f"zero.apply: source {msg.get('source')!r}: manual only (P1.7)")
-            out = calverbs.zero_apply(eng, rigverbs.legs_of(msg["legs"]), msg.get("truth_deg"), int(msg["expect_rev"]), msg.get("keep_fraction") is True)
-        else:
-            raise ValueError(f"calrun: no action {action!r}")
-        eng.note = out
 
 
 def record(live, page, msg: dict) -> None:

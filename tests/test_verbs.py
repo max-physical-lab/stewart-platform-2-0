@@ -99,3 +99,28 @@ def test_verbs_imports_nothing_heavy():
     r = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, cwd=ROOT)
     assert r.returncode == 0, r.stderr[-800:]
     assert r.stdout.strip() == "[] []", r.stdout  # (powerrules reads wiremsg, which has numpy: no simulator)
+
+
+def test_real_dispatch_has_no_shadowed_branch(monkeypatch):
+    """realcmd.run's if/elif chain names each kind once: a later branch for a kind an earlier one took is dead code (its old `calrun`
+    branch and function were, behind `cal or calrun`). Every cal and calrun action goes to host/calverbs.py run."""
+    from host import calverbs, realcmd
+
+    f = next(n for n in ast.parse((ROOT / "host/realcmd.py").read_text()).body if isinstance(n, ast.FunctionDef) and n.name == "run")
+    chain, node = [], next(n for n in f.body if isinstance(n, ast.If))
+    while isinstance(node, ast.If):
+        chain.append(node.test)
+        node = node.orelse[0] if len(node.orelse) == 1 and isinstance(node.orelse[0], ast.If) else None
+    alone = [{c.value for n in ast.walk(t) if isinstance(n, ast.Compare) and isinstance(n.left, ast.Name) and n.left.id == "kind"
+              for c in n.comparators if isinstance(c, ast.Constant)} for t in chain if not isinstance(t, ast.BoolOp) or isinstance(t.op, ast.Or)]
+    taken: set = set()
+    for kinds in alone:
+        assert not kinds & taken, f"a branch for {kinds & taken} after one that took it"
+        taken |= kinds
+    assert not hasattr(realcmd, "calrun")
+    got = []
+    monkeypatch.setattr(realcmd, "leads", lambda *_a: True)
+    monkeypatch.setattr(calverbs, "run", lambda live, page, msg: got.append(msg["action"]))
+    for action in ("trim", "current", "zero.apply", "restore"):
+        realcmd.run(object(), 1, {"type": "calrun", "action": action})
+    assert got == ["trim", "current", "zero.apply", "restore"]
