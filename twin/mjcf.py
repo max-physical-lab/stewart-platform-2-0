@@ -116,7 +116,7 @@ def mesh_groups(bodies: dict, catalog: dict) -> dict:
     return out
 
 
-def plate_collider(parts, catalog: dict, rig: dict) -> dict:
+def plate_collider(parts, catalog: dict, rig: dict, pad: float = 0.0) -> dict:
     """The moving plate as a cylinder (pos in the plate frame, size), m."""
     pid = next(i for i in rig["platform"]["ids"]
                if catalog["parts"][i]["name"] == "platform/moving_plate")
@@ -128,9 +128,7 @@ def plate_collider(parts, catalog: dict, rig: dict) -> dict:
     r = (hi - lo)[:2] / 2
     if abs(r[0] - r[1]) > 0.5:
         raise ValueError(f"moving plate is not a disk: bbox half-extents {r}")
-    # grown by the proxies' PAD (twin/proxies.py: every proxy lies outside its part by it) on the rim and the underside
-    # only: the top face is the ball's contact and stays the real one (balance/ballworld.py)
-    pad = proxies.PAD
+    # grown by `pad` on the rim and the underside only: the top face is the ball's contact and stays the real one
     lo = lo - np.array([0.0, 0.0, pad])
     return {"pos": (lo + hi) / 2 - rig["platform"]["center"], "size": [r.mean() + pad, (hi - lo)[2] / 2]}
 
@@ -200,9 +198,13 @@ def to_xml(parts, catalog: dict, rig: dict) -> tuple[str, dict]:
     pel = _el(world, "body", name="plate", pos=fmt_vec(plate["frame"][1]))
     _el(pel, "freejoint", name="plate")
     _inertial(pel, inertial(plate, catalog))
-    col = plate_collider(parts, catalog, rig)
+    col = plate_collider(parts, catalog, rig)  # the exact disk: the ball's contact (balance/ballworld.py), ball bit only
     _el(pel, "geom", name="plate", type="cylinder", pos=fmt_vec(col["pos"]), size=fmt_vec(col["size"]),
-        contype=1 | proxies.DYN, conaffinity=1 | proxies.DYN, group=3, rgba="0.5 0.5 0.5 0.2", **proxies.CONTACT)
+        contype=1, conaffinity=1, group=3, rgba="0.5 0.5 0.5 0.2", **proxies.CONTACT)
+    # the legs' contact: the disk grown by PAD + TOL on the rim and the underside, as every proxy is grown
+    legs = plate_collider(parts, catalog, rig, pad=proxies.PAD + proxies.TOL)
+    _el(pel, "geom", name="plate.legs", type="cylinder", pos=fmt_vec(legs["pos"]), size=fmt_vec(legs["size"]),
+        contype=proxies.DYN, conaffinity=proxies.DYN, group=3, rgba="0.5 0.5 0.5 0.2", **proxies.CONTACT)
     _geoms(pel, "plate", meshes)
     proxies.geoms(pel, "plate", px)
     center = np.asarray(rig["platform"]["center"], float)

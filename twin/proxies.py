@@ -52,12 +52,12 @@ from OCP.TopExp import TopExp_Explorer  # pyright: ignore[reportAttributeAccessI
 from OCP.TopLoc import TopLoc_Location  # pyright: ignore[reportAttributeAccessIssue]  # OCP exports it, its stubs do not
 from OCP.TopoDS import TopoDS
 
-from scipy.spatial import ConvexHull
 
 from .glb import mesh
 from .home import compose, forward, home_q, inverse
 from .cuts import split, steps
 from .decomp import convex_pieces_many
+from .fat import fat_report, fatness, flag_fat, pieces_fatness  # noqa: F401 (fatness, pieces_fatness: the tests)
 from .outer import outer
 from .slab import prisms
 from .tessellation import CHORD
@@ -182,12 +182,6 @@ def tessellation(part) -> tuple[np.ndarray, np.ndarray]:
     return np.array(pts), np.array(tris, int)
 
 
-def fatness(pts: np.ndarray, faces: np.ndarray) -> float:
-    """The convex hull's volume over the part's (its closed, outward-facing triangles'), as meshed."""
-    a, b, c = (pts[faces[:, i]] for i in range(3))
-    return float(ConvexHull(pts).volume / (abs(np.einsum("ij,ij->i", a, np.cross(b, c)).sum()) / 6))
-
-
 def _axis(g: dict, joint: str, frame) -> tuple[np.ndarray, np.ndarray, int]:
     """(point mm, unit direction, index) of a leg's joint axis at pose 0, in
     an MJCF body's frame (CAD -> world at pose 0); the axis rides kin body k."""
@@ -221,22 +215,17 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
     for role, rule in FRAME.items():
         each = [n for n in names.values() for pat in rule.parts if "*" in pat and fnmatchcase(n, pat)]
         jobs += [(covering(n), None, rule, [n]) for n in sorted(each)] or [(f"px_{role}", None, rule, rule.parts)]
-    out = {}
+    out, flagged = {}, []
     dec = {nm: _mesh(nm, wanted, where, names, mesh_of) for nm, _, rule, wanted in jobs if rule.shape == "decomp"}
     pieces = dict(zip(dec, convex_pieces_many([(pts, faces) for _, _, pts, faces in dec.values()])))  # one batch
     for nm, g, rule, wanted in jobs:
         body, ids, pts, faces = dec[nm] if nm in dec else _mesh(nm, wanted, where, names, mesh_of)
         px = {"body": body, "parts": ids, "leg": g["index"] if g is not None else None}
         if rule.shape == "decomp":  # one geom per convex piece, grown as any proxy
+            flag_fat(nm, rule, pieces[nm], pts, faces, flagged)
             out |= {f"{nm}.{k}": {**px, "verts": outer(piece, PAD + rule.tol, rule.tol)}
                     for k, piece in enumerate(pieces[nm])}
             continue
-        whole = rule.shape == "hull" and rule.split == 1 and not rule.axis
-        if whole and not rule.fat_ok and (fat := fatness(pts, faces)) > FAT:
-            raise ValueError(f"proxy {nm}: its hull is {fat:.2f}x the part's volume (limit {FAT:g}) and fills the "
-                             "concavities a neighbour's mesh passes through: cut it (Rule.split along its long axis, "
-                             "Rule.axis at its steps), or mark the Rule fat_ok=\"<reason>\" once its clearance is "
-                             "measured (docs/pitfalls.md#contact-proxy)")
         if rule.shape == "slab" or rule.split > 1 or (rule.shape == "hull" and rule.axis):
             if rule.shape == "slab":
                 cut = prisms(pts, faces)
@@ -245,10 +234,14 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
             else:
                 assert g is not None and rule.axis is not None  # a hull cut at its steps: a leg part's, on a leg joint
                 cut = steps(pts, faces, _axis(g, rule.axis, bodies[body]["frame"])[1])
+            flag_fat(nm, rule, cut, pts, faces, flagged)
             out |= {f"{nm}.{k}": {**px, "verts": outer(piece, PAD + rule.tol, rule.tol)} for k, piece in enumerate(cut)}
             continue
+        flag_fat(nm, rule, [pts], pts, faces, flagged)
         px["verts"] = outer(pts, PAD + rule.tol, rule.tol)
         out[nm] = px
+    if flagged:
+        raise ValueError(fat_report(flagged))
     return out
 
 
