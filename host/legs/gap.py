@@ -3,17 +3,14 @@
     uv run python -m host.legs.gap RUN_A RUN_B ... [--ledger F | --no-ledger]
 
 A run file's own stat line is used (the engine writes it after the run); a file without one (an old or cut run) is computed (tapestat)
-and marked `*`. A `*.shadow.json` (host/shadow/replay.py) is its windows, one row each, machine "shadow" (a window keeps no peak and no
-per-leg delays: those columns read `-`). The runs should have been given the same command: runs are grouped by their command root
-(tapestat.identity: a replay keeps its original's root); a run of another root is a warning, the table is printed anyway. Each run's drop
-accounting is noted (a lossy run; a tape/0 file, whose drops are unknown). Every tape run is appended to the ledger (default:
-<state>/legs-ledger.jsonl) unless it is there already, or --no-ledger."""
-
+and marked `*`. The runs should have been given the same command: runs are grouped by their command root (tapestat.identity: a replay
+keeps its original's root); a run of another root is a warning, the table is printed anyway. Each run's drop accounting is noted
+(a lossy run; a tape/0 file, whose drops are unknown). Every run is appended to the ledger (default: <state>/legs-ledger.jsonl) unless
+it is there already, or --no-ledger."""
 
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 
 from host import tape, tapestat
@@ -47,15 +44,9 @@ def main(argv=None) -> int:
     ap.add_argument("--ledger", default=None, help="the ledger file (default: <state>/legs-ledger.jsonl)")
     ap.add_argument("--no-ledger", action="store_true", help="do not append to the ledger")
     a = ap.parse_args(argv)
-    runs = [p for p in a.runs if not p.endswith(".shadow.json")]
-    recs = [tape.read(p) for p in runs]
+    recs = [tape.read(p) for p in a.runs]
     stats = [r.stat or tapestat.stat_of(r) for r in recs]
     rows = [(tapestat.name(r.path) + ("" if r.stat else "*"), r.header.get("machine") or "?", s) for r, s in zip(recs, stats)]
-    for p in a.runs:
-        if p.endswith(".shadow.json"):
-            with open(p) as f:
-                wins = json.load(f)["windows"]
-            rows += [(f"{tapestat.name(p)}#{k}", "shadow", tapestat.window_stat(w)) for k, w in enumerate(wins)]
     print("\n".join(tapestat.table(rows)))
     if (warn := root_warning(recs)) is not None:
         print(warn, file=sys.stderr)

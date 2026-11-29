@@ -109,21 +109,3 @@ def test_ledger_appends_each_run_once(tmp_path):
     assert row["run"] == "r1" and row["cmd_root"] == "e" * 40 and row["lossy"] is False and row["machine"] == "emu"
     led = str(tmp_path / "led.jsonl")
     assert len(tapestat.append_ledger(led, [row])) == 1 and tapestat.append_ledger(led, [row]) == []
-
-
-def test_a_shadow_file_is_its_windows_as_rows_in_the_same_table(tmp_path, capsys):
-    """host/shadow/replay.py's windows (radians) join the gap table as machine "shadow" rows, degrees, with `-` where a window keeps
-    no peak or per-leg delay; the run's own rows print as before (the golden)."""
-    import json
-    import math
-
-    win = {"t0": 0.0, "t1": 2.0, "window_s": 2.0, "n": 12, "q": [0.01] * 6, "rms": 0.01, "max": 0.02, "bias": 0.0, "delay_ms": 12.5}
-    shadow = tmp_path / "x.shadow.json"
-    shadow.write_text(json.dumps({"windows": [win, {**win, "delay_ms": None}]}))
-    assert gap.main([str(RUN), str(shadow)]) == 0
-    lines = capsys.readouterr().out.splitlines()
-    assert lines[1].split()[0] == "legs_realrun"
-    rows = [x for x in lines if "shadow" in x]
-    assert len(rows) == 2 and "x.shadow.json#0" in rows[0] and "-" in rows[0] and "12.50" in rows[0]
-    assert "too slow: no delay" in rows[1]
-    assert math.isclose(tapestat.window_stat(win)["rms"], 0.01 * tapestat.DEG)
