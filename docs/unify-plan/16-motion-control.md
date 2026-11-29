@@ -245,7 +245,7 @@ P1.10 之後：M8 的 real 部分（W-M 時窗，Master 排）。
 - **誤差是速度驅動的**：最大值落在峰速度附近（u ≈ 0.25、0.75 的峰，回程較大），不在速度為零的端點。逐點判準下，端點幾乎不會綁住，綁住的是高速段的 slack。
 - **實作需要的東西**：slack(pose) 必須對路徑上每個 pose 給出，不只是端點。目前 certificate 只給 ERR 1.5 的二元認證；路徑上每點的 slack 是同一個缺口（見 §6.7 與協調者的 clearance-headroom 設計）。在那之前，逐點判準只能用 Master 的 wc-frac.json（每軸、每 FRAC 的 slack 與 need）作為端點與區間近似。
 
-### 7.1 T1 的結果（W 的 0.5）：(a) 無法解決，建議 (b) 或 (c)
+### 7.1a T1 方案 (a) 的結果（逆動力學）：無法解決 W 的 0.5，改採 (b)
 
 - **做了什麼**（`docs/unify-plan/m8/m8_inv.py`，需 RIG 與 XML，felix 的 rig 與 stewart.xml）：對 250 deg/s 的 11 軸 run（W-C）做逆動力學。θ 取指令（讀回的 SG 導數噪聲太大；讀回版本在模型上無法閉合迴路，見下），q̈、q̇ 以 49 點 SG 導出，τ = M(q)q̈ + h + g（`Dynamics.model`，felix 的模型），馬達加速度 = per_torque·|τ|，份額 = 該值 / a_max（host/plan.py budget）。
 - **結果**：平滑部分的份額 **0.09–0.11 of a_max**（250 deg/s，22 個 run，各軸一致）。平滑的運動離加速度上限很遠。
