@@ -1,7 +1,7 @@
-// The ghost's questions to the host, paced for a drag (web/control/pace.js).
+// The ghost's questions to the host, paced for a drag (tools/pace.js).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GAP_MS, MAX_OUT, makePacer } from '../web/control/pace.js';
+import { GAP_MS, MAX_OUT, makePacer } from '../tools/pace.js';
 
 // A fake clock and timers; ask() answers when the test resolves it.
 function rig() {

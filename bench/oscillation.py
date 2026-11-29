@@ -11,12 +11,6 @@ from .lab_trajectory import reference
 from .servo import F5_MAX_SPEED
 
 
-def trajectory(t: float, center: float, amplitude: float, omega: float) -> tuple[float, float, float]:
-    phase = omega * t
-    return (center + amplitude * math.sin(phase), amplitude * omega * math.cos(phase),
-            -amplitude * omega * omega * math.sin(phase))
-
-
 class Oscillation:
     """Send a sinusoidal F5 reference and sample the drive, never invent missing samples."""
 

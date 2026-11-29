@@ -7,12 +7,14 @@ from http.client import HTTPConnection
 from http.server import ThreadingHTTPServer
 
 from bench.jog_http import handler
-from bench.oscillation import Oscillation, trajectory
+from bench.lab_trajectory import reference
+from bench.oscillation import Oscillation
 from tests.oscfakes import Rig, wait_stopped
 
 
 def test_reference_derivatives():
-    angle, speed, accel = trajectory(math.pi / 2, 5, 2, 1)
+    cfg = {"center": 5, "amplitude": 2, "omega": 1, "duration": 10, "profile": "sine"}
+    angle, speed, accel = reference(math.pi / 2, cfg)
     assert math.isclose(angle, 7)
     assert math.isclose(speed, 0, abs_tol=1e-10)
     assert math.isclose(accel, -2)

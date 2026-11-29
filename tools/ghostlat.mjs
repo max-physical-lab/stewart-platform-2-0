@@ -1,6 +1,6 @@
 // A study, not part of any page: the ghost's drag → answer latency if it
 // asked the host for every slider pose (host/place.py over the network),
-// paced as a drag would be (web/control/pace.js: ≤ 30 Hz, the latest wins,
+// paced as a drag would be (tools/pace.js: ≤ 30 Hz, the latest wins,
 // each from the last answer). Node, against a host that serves the pages
 // (npm run serve; another computer over the network):
 //   HOST=http://<host running npm run serve>:8710 node tools/ghostlat.mjs 20   # seconds
@@ -11,7 +11,7 @@
 // input it answers, a lower bound; drawing adds the next animation frame),
 // rtt: one question at a time, the same stats}.
 import { fileURLToPath } from 'node:url';
-import { makePacer } from '../web/control/pace.js';
+import { makePacer } from './pace.js';
 
 const HOST = process.env.HOST ?? 'http://127.0.0.1:8710';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

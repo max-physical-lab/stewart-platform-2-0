@@ -121,6 +121,7 @@ def test_an_unknown_base_is_an_error_not_a_pass(repo, capsys):
     assert "no merge-base" in capsys.readouterr().err
 
 
-def test_the_real_union_is_the_stamped_closure():
-    assert len(guard.closure(ROOT, guard.ROOTS)) > 100, "the closure union is the ~155 files the stamps cover"
+def test_the_real_union_is_the_stamped_closure(capsys):
+    assert guard.main(["--count"]) == 0
+    assert int(capsys.readouterr().out) == len(guard.closure(ROOT, guard.ROOTS))
     assert {"source/closure.py", "rl/fit.py"} <= guard.closure(ROOT, guard.ROOTS)
