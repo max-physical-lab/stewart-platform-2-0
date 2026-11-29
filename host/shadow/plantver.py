@@ -33,6 +33,19 @@ def fit_from_calibration(choice: str, path=None) -> dict | None:
     return {"rev": rev, "servo": dict(ap.servo), "j0": ap.j0}
 
 
+def plant(ball, fit: dict | None, **kw):
+    """The sim hub's plant (host/live.py): nominal for fit None, else Plant with the calibration's servo fit and inertia."""
+    from balance.plant import Plant  # noqa: PLC0415 (MuJoCo: the sim hub's machine, not this module's import)
+    from balance.whatif import set_j0  # noqa: PLC0415
+
+    if fit is None:
+        return Plant(ball, **kw)
+    p = Plant(ball, servo=fit["servo"], **kw)
+    if fit["j0"] is not None:
+        set_j0(p, fit["j0"])
+    return p
+
+
 def version(fit: dict | None) -> str:
     """The plant's version: `nominal`, or `calibrated:<sha16>` of the fitted drive and inertia (not the rev: a rev that moves no
     servo number does not make a new plant)."""
