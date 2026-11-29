@@ -20,9 +20,15 @@ WATCH_HZ = 20
 class Drive:
     # the state RealLive owns (declared for the type checker; set in RealLive.__init__)
     session: Session
+    spec: Any  # the machine's spec (its kind names the ladder's file)
     lease: Any
     started_by: Any
     recording: realrecord.Recording | None
+    trial: Any  # the running trial (host/trialmeter.py Trial) or None; meter: its Meter; trial_sig/trial_mark: the ladder signature and the runner's mark
+    meter: Any
+    trial_sig: str
+    trial_mark: Any
+    hold_tap: Any  # a level hold's record (host/holdtap.py), or None
     completed: float
     _stop: Any
     _stop_epoch: int
@@ -47,6 +53,26 @@ class Drive:
                 recording.attach(h, self.session.machine, self.session.runner)
             h.mode, self.started_by, self.recording = mode, page, recording
 
+    def start_trial(self, page, p, rec, sig: str) -> None:
+        """A real trial the page `page` started (host/realmodes.py start, after the session's Balance is installed): its clock from now,
+        its meter, and its recording (`rec`, made by the caller so a bad name is refused before anything moves), tapped from the same tick."""
+        from . import realmodes  # noqa: PLC0415 (realmodes calls this: loaded after it)
+        from .holdtap import HoldTap  # noqa: PLC0415
+        from .trialmeter import Meter, Trial  # noqa: PLC0415
+
+        s = self.session
+        req = p.request
+        with s.runner.lock:
+            h = s.host
+            tr = Trial(req.mode, p.stage, p.tier, p.scale, h.t, req.secs, req.record)
+            plant = s.ready()[0]
+            self.trial, self.meter = tr, Meter(tr, plant.home, realmodes.plate_radius_mm(plant))
+            self.trial_sig, self.trial_mark, self.started_by = sig, s.runner.mark(), page
+            if rec is not None:
+                rec.attach(h, s.machine, s.runner)
+            self.recording = rec
+            self.hold_tap = HoldTap().attach(h) if tr.record is not None and tr.record.startswith("hold_") else None
+
     def hold(self, why: str | None = None, keep_label: bool = False) -> None:
         """The host holds where it is (never a Release); with `why` (the watchdog's) it is logged and told to the pages. `keep_label`:
         the mode's label stays (a script or move that ended, or was stopped: still Script or Move, D9), else idle."""
@@ -56,12 +82,31 @@ class Drive:
             done = isinstance(m, realscripts.Run) and m.over(s.host.t)
             if done and isinstance(m, realscripts.Run):
                 self.completed = max(self.completed, m.scale)
+            tr, mt, mark = self.trial, self.meter, self.trial_mark
+            self.trial = self.meter = None
+            trial_done = tr is not None and tr.over(s.host.t) and why is None
+            ht, self.hold_tap = self.hold_tap, None
+            trim = None if s.host.trim is None else s.host.trim.copy()
+            if ht is not None:
+                ht.detach()
             s.host.mode, self.started_by = Hold(s.host.setpoint), None
             rec, self.recording = self.recording, None
             if rec is not None:
                 rec.detach()  # (under the tick's lock: no tick is half through the tap)
         if not keep_label:
             s.mode = "hold"
+        if tr is not None:
+            ended = "done" if trial_done else why or "stopped"
+            from . import realmodes  # noqa: PLC0415
+            loop = s.runner.since(mark)
+            overrun = loop["overruns"] / max(1, loop["ticks"])
+            ev = realmodes.finish(tr, mt, ended, self.trial_sig, self.spec.kind, realmodes.store_path(self.spec.kind), overrun)
+            self._out({"type": "trial", "stage": tr.stage, "mode": tr.mode, "ended": ended, "ok": bool(ev and ev.ok), "run": tr.record})
+            done = trial_done
+            if ht is not None and trial_done:  # the level hold's file, as ident/step_level.py reads it (calrecord.runs_dir)
+                from . import calrecord  # noqa: PLC0415
+                t_release = ht.release_time()  # the proposed release (host/holdtap.py); the trial's start when none is seen
+                ht.save(calrecord.runs_dir() / f"{tr.record}.npz", tr.t0 if t_release is None else t_release, trim)
         if rec is not None:
             realrecord.save_soon(self, rec, "done" if done else why or "stopped")
         if why is not None:
@@ -77,9 +122,15 @@ class Drive:
                     lost = by is not None and self.lease.holder != by and not isinstance(h.mode, Hold)
                     m = h.mode
                     running = isinstance(m, (realscripts.Run, realmove.Go))
-                    over = (running and m.over(h.t)) or (self.recording is not None and not running)  # (or the host dropped it: the machine left `on`)
+                    tr = self.trial
+                    over = (running and m.over(h.t)) or (self.recording is not None and not running and tr is None)  # (or the host dropped it: the machine left `on`)
+                    if tr is not None and self.meter is not None:
+                        self.meter.sample(h.t, h.measured(), lost=h.lost is not None)
+                    trial_over = tr is not None and tr.over(h.t)
                 if lost:
                     self.hold(f"page #{by} no longer leads (the lease is {self.lease.holder})")
+                elif trial_over:
+                    self.hold()
                 elif over:  # a script that has run its length: held at home, the recording (if any) written
                     self.hold(keep_label=True)
             except Exception as e:  # the check failed: the safe side, a Hold, and told; the thread goes on

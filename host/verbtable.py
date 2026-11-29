@@ -44,8 +44,11 @@ VERBS: tuple[Verb, ...] = (
     Verb("power", "reboot", kinds=MACHINE, rigs=BOTH, drives=True, args=args("leg:leg@"), widget="power.reboot", cli="power reboot LEG",
          agent_arm=True, summary="boot one leg's drive again (its crank angle unknown, its drive off)", owner="P1.1"),
     # ---- motion and modes (12 §3.3) ----
-    Verb("mode", None, drives=True, args=args(f"mode:{MODE_ENUM}@"), widget="bar.modes", cli="mode NAME", agent_arm=True,
-         summary="switch the mode", owner="P1.4"),
+    Verb("mode", None, drives=True, args=args(f"mode:{MODE_ENUM}@ secs?:num scale?:num record?:slug base?:str"), widget="bar.modes",
+         cli="mode NAME [--secs S] [--scale S] [--record NAME] [--base K]", agent_arm=True,
+         summary="switch the mode; balance on the real machine is a timed trial (08 §P5.5: secs, scale, record)", owner="P1.4"),
+    Verb("ladder", "status", kinds=MACHINE, rigs=BOTH, lease="free", paused_ok=True, cli="ladder", owner="P5.5",
+         summary="the ladder's evidence on this machine: each stage's done scale, allowance and passed (08 §4.4)"),
     Verb("stream", None, kinds=frozenset({SIM}), drives=True, coalesced=True, args=args("pose:pose"), widget="target.sliders",
          cli_why=GESTURE, summary="the sliders' target, streamed", owner="existing"),
     Verb("move", None, drives=True, args=args("target:pose speed?:num dry?:bool"), widget="move.go",
