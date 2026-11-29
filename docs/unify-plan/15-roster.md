@@ -62,3 +62,13 @@ stamp-day-a「assets stamped」→ 協調者下令 → lane-m0-f：列車 `--pus
 | stamp-day-a | — | — | X56 修正，felix 探測 → j27 |
 | Master | P1.10、W-M | 是：要 stamp＋列車上 main＋使用者明確同意上電 | — |
 | 協調者 | CLAUDE.md 修改 | 是：07 §P4.6 定在 P1.10 之後 | — |
+
+## 17:5x 實機時窗重排（使用者常設同意，經 Master：上電量測不需再逐次同意）
+
+| 時窗 | 內容 | 為什麼現在 | 誰分析 |
+|---|---|---|---|
+| W-A M3 速度掃描（約 15 min） | legsd `lg move all θ peak=150/200/250`，兩種幅度 × 來回 × 3 次＝36 個動作；峰值 ≤ 250 | M3 的 vmax 250 目前只靠模型；實機每腿追蹤誤差與 lag 隨速度的關係是 SD-motion 定 vmax 的依據 | Lane E |
+| W-B X47 逐腿 lag（約 8 min） | 每條腿單獨 `lg move i θ_i+10 peak=250` 來回 ×2＝24 個動作 | 全腿一起動時有些腿幾乎不動，正是 X47 的偏差來源；單腿動作讓每條腿都有乾淨的 lag | Lane D |
+
+時機：j27 在雲端跑的時候做（stamp 的 felix 建置是關鍵路徑，時窗內 lanewatch 會降它的優先權）。
+仍要等、而且有真的依賴：X47b 實機 rtt、real:$PORT 的 verb table dry、H1：都要 real hub 擁有序列埠＝要停 legsd＝P1.10 本身，而 P1.10 的前置（10 §4.0）是 stamp lane 綠、部署 sha 的 EA-RC 綠、sim 服務 24 h。重跑 26 個驗收基準：不需要（基準已是 52 次 legsd run 的最差值）。
