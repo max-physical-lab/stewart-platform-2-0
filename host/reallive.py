@@ -55,7 +55,7 @@ class RealLive(Stops, Drive):
         self.hold_tap = None  # a level hold's per-tick record (host/holdtap.py), under runner.lock
         self.stage_max: str | None = None  # --stage-max (08 §11): the furthest stage this deploy opens; None: none (realmodes.start refuses)
         self.gate, self.still, self.fatal = RealGate(watched=False), None, False
-        self.board = None  # the board record running or last run (host/boardrec.py; calverbs.board_record)
+        self.board = None  # the board record running or last run (host/boardrec.py; calhandlers.board_record)
         self.rig_kind = "platform"  # the served rig (host/realrig.attach sets it); crank: self.crank is its Engine (host/rigengine.py)
         self.crank = None
         self.wall: RealWall | None = None  # the collision wall a non-crank rig's Stream and ranges walk (host/realwall.py RealWall, host/realrig.py attach): None on a crank rig

@@ -1,4 +1,4 @@
-"""host/calverbs.py on the calibration store (P0.5): every trim and current is saved through CalStore; a zero beyond MAX_ZERO waits in
+"""host/calwrites.py on the calibration store (P0.5): every trim and current is saved through CalStore; a zero beyond MAX_ZERO waits in
 `trim_pending` (never in memory alone); a refused write moves nothing; a failed fold does not loop. Engines are built on fakes (no link)."""
 
 import math
@@ -10,7 +10,7 @@ import pytest
 
 from host import calhist, calib, rezero
 from host.calstore import CalStore
-from host import calverbs
+from host import calwrites
 from host.refused import Refused
 from host.rigengine import Engine, fold_zero
 from host.realrun import LoopStats
@@ -46,7 +46,7 @@ def verb(fn, *args) -> dict:
 def trim_deg(e, leg: int, deg: float) -> bool:
     """Trim by `deg` in steps of at most 2 (the verb's bound): True when every step was taken."""
     steps = int(round(abs(deg) / 2))
-    return all(verb(calverbs.trim, e, leg, 2.0 if deg > 0 else -2.0)["ok"] for _ in range(steps))
+    return all(verb(calwrites.trim, e, leg, 2.0 if deg > 0 else -2.0)["ok"] for _ in range(steps))
 
 
 CUR_LEG0 = [1500.0, 1000.0, 1000.0, 1000.0, 1000.0, 1000.0]
@@ -112,7 +112,7 @@ def test_trim_within_max_zero_saves_zero_only(tmp_path, cal_file):
     c = calib.load(cal_file)
     e = engine(tmp_path, Machine(), c)
     before = file_of(cal_file)
-    assert verb(calverbs.trim, e, 0, 2.0)["ok"]
+    assert verb(calwrites.trim, e, 0, 2.0)["ok"]
     after = file_of(cal_file)
     changed = {k for k in before.keys() | after.keys() if before.get(k) != after.get(k)}
     assert changed == {"zero", "write", "host_writes", "rev"}
@@ -140,7 +140,7 @@ def test_trim_stamps_the_geometry_of_the_session(tmp_path, cal_file):
     geom = {"ratio": 16.0, "crank_len_mm": [108.6] * 6, "pivot": [[0.0] * 3] * 6, "lower": [[0.0] * 3] * 6, "rig_sha": "t"}
     e = engine(tmp_path, Machine(), calib.load(cal_file))
     e.s.geom = geom
-    assert verb(calverbs.trim, e, 0, 2.0)["ok"]
+    assert verb(calwrites.trim, e, 0, 2.0)["ok"]
     assert file_of(cal_file)["geom"] == geom
 
 
@@ -180,7 +180,7 @@ def test_apply_current_keeps_sections(tmp_path, cal_file):
     before = file_of(cal_file)
     m = Machine(state="off")
     e = engine(tmp_path, m, calib.load(cal_file))
-    assert verb(calverbs.current, e, CUR_LEG0)["ok"]
+    assert verb(calwrites.current, e, CUR_LEG0)["ok"]
     after = file_of(cal_file)
     skip = {"current_ma", "rev", "write", "host_writes"}
     assert {k: v for k, v in before.items() if k not in skip} == {k: v for k, v in after.items() if k not in skip}
@@ -196,7 +196,7 @@ def test_trim_conflict_leaves_memory_unchanged(tmp_path, cal_file):
     def other(doc):  # another writer moves the zero after this one loaded it
         doc["zero"] = [0.05, -0.02, 0.0, 0.003, 0.0, -0.1]
     CalStore(cal_file).update("host:rezero", "other writer", other, expect_rev=None)
-    res = verb(calverbs.trim, e, 0, 2.0)
+    res = verb(calwrites.trim, e, 0, 2.0)
     assert res["ok"] is False and res["msg"].startswith("calibration changed on disk by host:rezero")
     assert e.s.calib is zero_before and e.m.calib is zero_before and e.zero == pytest.approx(eng_zero_before)
     assert e.s.host.cal is host_before and e.ramp is None
@@ -206,7 +206,7 @@ def test_trim_lock_busy_returns_retry_message(tmp_path, cal_file):
     e = engine(tmp_path, Machine(), calib.load(cal_file))
     held = CalStore(cal_file).lock_path
     with calhist.flock(held, 1.0, "test holds the lock"):
-        res = verb(calverbs.trim, e, 0, 2.0)
+        res = verb(calwrites.trim, e, 0, 2.0)
     assert res == {"ok": False, "msg": "calibration busy: retry"}
     assert e.ramp is None and e.zero[0] == pytest.approx(np.degrees(GOOD["zero"][0]))
 
@@ -241,9 +241,9 @@ def test_emulator_session_never_writes_the_file(tmp_path, cal_file):
     raw = cal_file.read_bytes()
     m = Machine(state="on")
     e = engine(tmp_path, m, calib.IDENTITY)
-    assert verb(calverbs.trim, e, 0, 2.0) == {"ok": False, "msg": str(calverbs._no_file())}
+    assert verb(calwrites.trim, e, 0, 2.0) == {"ok": False, "msg": str(calwrites._no_file())}
     m.state = "off"
-    assert verb(calverbs.current, e, CUR_LEG0)["ok"] is False
+    assert verb(calwrites.current, e, CUR_LEG0)["ok"] is False
     assert cal_file.read_bytes() == raw
 
 
@@ -255,6 +255,6 @@ def test_foreign_turns_are_adopted_into_memory(tmp_path, cal_file):
     def other(doc):
         doc["turns"] = [1, 1, 1, 1, 1, 1]
     CalStore(cal_file).update("host:rezero", "other writer", other, expect_rev=None)
-    assert verb(calverbs.trim, e, 0, 2.0)["ok"]
+    assert verb(calwrites.trim, e, 0, 2.0)["ok"]
     doc = file_of(cal_file)
     assert e.s.calib.turns == (1, 1, 1, 1, 1, 1) and e.s.calib.rev == doc["rev"]

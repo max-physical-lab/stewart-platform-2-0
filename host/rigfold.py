@@ -1,5 +1,5 @@
 """The crank-level rig's whole-turn fold of a zero (host/rigengine.py _tick_on calls it): Stop, relabel the whole turn through the one
-rezero route (calverbs.zero_apply), Enable again in place; and the frame's legs block (snapshot)."""
+rezero route (calwrites.zero_apply), Enable again in place; and the frame's legs block (snapshot)."""
 
 from __future__ import annotations
 
@@ -14,14 +14,14 @@ if TYPE_CHECKING:
 def fold_zero(eng: Engine, legs: list[int]) -> None:
     """A zero beyond half a turn is a whole turn plus a fraction: Stop (braked, holding), relabel the whole turn (ORIGIN: nothing moves,
     host/rezero.py), save, Enable again in place. The leg is what it was: its theta is the same. P1.14c: the one route to rezero is
-    calverbs.zero_apply (calrun.zero.apply), so the fold goes through it with the rig's own theta as the truth; it refuses unless the
+    calwrites.zero_apply (calrun.zero.apply), so the fold goes through it with the rig's own theta as the truth; it refuses unless the
     machine is stopped, and then the fold fails safe and says why."""
-    from host import calverbs  # noqa: PLC0415
+    from host import calwrites  # noqa: PLC0415
 
     eng.log("fold zero of legs", legs, "zero", eng.zero[legs].round(2).tolist())
     eng.do_stop("whole turn of the zero")
     try:
-        calverbs.zero_apply(eng, legs, [float(x) for x in eng.th_now()], eng.s.calib.rev, source="fold")
+        calwrites.zero_apply(eng, legs, [float(x) for x in eng.th_now()], eng.s.calib.rev, source="fold")
     except Exception as e:
         eng.log("fold failed:", e)
         eng.task = f"fold failed (stopped): {e}"

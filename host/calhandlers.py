@@ -1,0 +1,77 @@
+"""The calibration verbs' handlers on the real machine (the registry: host/realcmd.py REAL_HANDLERS), each one verb row's action: a
+reply to its page through host/calreads.answer. The reads (`cal`, `cal.status`, …) are calreads'; the writes (`calrun.trim`,
+`calrun.current`, `calrun.zero.apply`, `calrun.restore`) are calwrites'. The rest are the jobs, recordings and companions that
+the calibration verbs start, each its own module (loaded when its verb is asked for)."""
+
+from __future__ import annotations
+
+from host import calreads, calwrites
+
+
+def read(live, page, msg: dict) -> None:
+    """cal.* (the reads, free): the same file on every machine; the vision ones are the camera companion's (host/visioncal.py)."""
+    if str(msg.get("action")).startswith("vision"):
+        from host import visioncal  # noqa: PLC0415 (the vision calibration: the served machine's companion, host/realrig.py)
+        calreads.answer(live, page, msg, visioncal.verb(live, msg))
+    else:
+        calreads.answer(live, page, msg, calreads.read(msg))
+
+
+def write(action: str):
+    """calrun.trim / current / zero.apply: the crank-level writes (host/calwrites.crank_write), one handler per action."""
+    def handler(live, page, msg: dict) -> None:
+        calreads.answer(live, page, msg, calwrites.crank_write(live, action, msg))
+    return handler
+
+
+def restore(live, page, msg: dict) -> None:
+    calreads.answer(live, page, msg, calwrites.restore(live, msg))
+
+
+def lens_record(live, page, msg: dict) -> None:
+    from host import caljobs  # noqa: PLC0415 (camd's calibration requests: the lens record)
+    calreads.answer(live, page, msg, caljobs.lens_record(msg))
+
+
+def fit(live, page, msg: dict) -> None:
+    from host import caljobs  # noqa: PLC0415
+    calreads.answer(live, page, msg, caljobs.fit(str(msg["step"]), str(msg["recs"])))
+
+
+def step_run(live, page, msg: dict) -> None:
+    from host import caljobs  # noqa: PLC0415 (a bring-up step's analysis, as a job: caljobs.step_run)
+    calreads.answer(live, page, msg, caljobs.step_run(str(msg["step"]), str(msg["name"])))
+
+
+def board_record(live, page, msg: dict) -> None:
+    from host import boardrec  # noqa: PLC0415 (the board record: its own module, loaded when one is asked for)
+    calreads.answer(live, page, msg, boardrec.start(live, msg))
+
+
+def record(live, page, msg: dict) -> None:
+    from host import calrecord  # noqa: PLC0415 (the bring-up's recordings, 13 §A10: loaded when one is asked for)
+    calreads.answer(live, page, msg, calrecord.start(live, page, msg))
+
+
+def skip_watch(live, page, msg: dict) -> None:
+    from host import skipmonitor  # noqa: PLC0415 (06 P3.7: the skip monitor's arming; the monitor is the rig's companion)
+    calreads.answer(live, page, msg, skipmonitor.verb(live, msg))
+
+
+# the registry's rows (name -> handler) for the calibration verbs, read by host/realcmd.py REAL_HANDLERS
+REAL = {
+    "cal": read,
+    "calrun.trim": write("trim"),
+    "calrun.current": write("current"),
+    "calrun.zero.apply": write("zero.apply"),
+    "calrun.restore": restore,
+    "calrun.lens.record": lens_record,
+    "calrun.fit": fit,
+    "calrun.step.run": step_run,
+    "calrun.board.record": board_record,
+    "calrun.record": record,
+    "calrun.skip.watch": skip_watch,
+    "cal.vision": read,
+    "cal.vision.live": read,
+    "cal.vision.measure": read,
+}

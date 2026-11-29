@@ -19,7 +19,7 @@ from aiohttp import web
 from host import paths
 
 CAMD = paths.url("camd")
-STATUS_TTL = 1.0  # s: health() asks camd at most this often (calverbs.status and frame.cal read it per frame)
+STATUS_TTL = 1.0  # s: health() asks camd at most this often (calreads.status and frame.cal read it per frame)
 STREAM_CLIENTS = 2  # 00-R10
 STREAM_QUERY = "/stream?fps=10&w=640"
 _cache: dict = {"t": -1e9, "v": {"camera": "down"}}

@@ -15,52 +15,50 @@ from .host import Hold
 from .motion import as_pose
 from .plan import plan_path
 from .rigdata import MOVE_SPEED
-from . import disturb, modegate, powerverb, scriptverb, streamverb, world
+from . import calreads, disturb, modegate, powerverb, rangeverb, scriptverb, streamverb, verbs, world
 
 
 def apply(live, msg: dict, page=None) -> None:
+    """One command, on the sim: its handler from SIM_HANDLERS (one per verb row; a type's serves its rows); none: refused."""
     if not isinstance(msg, dict):
         raise ValueError(f"a command is a JSON object, not {type(msg).__name__}")
-    kind = msg["type"]
-    if kind == "mode":
-        live._set_mode(msg["mode"], page)
-    elif kind == "stream":  # host/streamverb.py: the one handler of the verb
-        streamverb.stream(live, page, msg)
-    elif kind == "move":  # modeless (04 P1.4): a Go from another mode enters Move first (at once: not homing); a dry one plans only
-        speed = float(msg.get("speed", MOVE_SPEED["platform"]))  # the one share of the budget (host/rigdata.py MOVE_SPEED)
-        if not 0 < speed <= 1:
-            raise ValueError(f"speed {msg['speed']!r}: want 0 < speed ≤ 1 (of the fastest move)")
-        target = as_pose(msg["target"])
-        if msg.get("dry") is True:
-            live._certified(page, "move", {"move": target.tolist(), "dry": True}, target, lambda pts: planned(live, page, pts, speed))
-            return
-        if live.mode != "move":
-            live._set_mode("move", page)
-        if live.motion.plan is not None or live.motion.filter.moving():
-            raise ValueError("still moving: Go again once it has settled")
-        live._certified(page, "move", {"move": target.tolist(), "mode": "move"}, target, lambda pts: go(live, page, pts, speed))
-    elif kind == "script":  # modeless, as a move (host/scriptverb.py: the one handler of the verb)
-        scriptverb.script(live, page, msg)
-    elif kind == "stopScript":
-        scriptverb.stop_script(live, page, msg)
-    elif kind == "readiness":  # every page's, paused too (host/modegate.py; the sim runs every mode)
-        live.emit({"type": "readiness", "to": page, **modegate.report(live)})
-    elif kind == "ranges":  # the sliders' feasible intervals at a pose (host/wallgate.py): to this page, later
-        box = msg.get("box")  # [lo, hi]: the sliders' tracks, no walk past them
-        live.safety.wall.ranges(page, as_pose(msg["pose"]), None if box is None else [as_pose(box[0]), as_pose(box[1])])
-    elif kind == "power":  # host/powerverb.py: the one handler of the verb (the sim's backend: the one rule set, host/powerrules.py)
-        powerverb.power(live, msg)
-    elif kind == "cal":  # the calibration reads (12 §3.5): the same file, the simulation answers them too (free)
-        from host import calverbs  # noqa: PLC0415
-        live.emit({"type": "cal", "action": msg.get("action"), "to": page, "id": msg.get("id"), "ok": True, "data": calverbs._json(calverbs.read(msg))})
-    elif kind == "sim" and msg.get("action") in disturb.ACTIONS:  # the world's (host/disturb.py)
-        disturb.command(live, msg)
-    elif kind == "sim":
-        sim(live, msg, page)
-    elif kind == "shadow":  # the shadow is the real machine's (12 §3.1): the sim has none
-        raise ValueError("the sim has no shadow")
-    else:
-        raise ValueError(f"unknown command {kind!r}")
+    handler = verbs.handler_for(SIM_HANDLERS, msg)
+    if handler is None:
+        raise ValueError(f"unknown command {msg['type']!r}")
+    handler(live, page, msg)
+
+
+def mode(live, page, msg: dict) -> None:
+    live._set_mode(msg["mode"], page)
+
+
+def move(live, page, msg: dict) -> None:
+    """Go: modeless (04 P1.4): a Go from another mode enters Move first (at once: not homing); a dry one plans only."""
+    speed = float(msg.get("speed", MOVE_SPEED["platform"]))  # the one share of the budget (host/rigdata.py MOVE_SPEED)
+    if not 0 < speed <= 1:
+        raise ValueError(f"speed {msg['speed']!r}: want 0 < speed ≤ 1 (of the fastest move)")
+    target = as_pose(msg["target"])
+    if msg.get("dry") is True:
+        live._certified(page, "move", {"move": target.tolist(), "dry": True}, target, lambda pts: planned(live, page, pts, speed))
+        return
+    if live.mode != "move":
+        live._set_mode("move", page)
+    if live.motion.plan is not None or live.motion.filter.moving():
+        raise ValueError("still moving: Go again once it has settled")
+    live._certified(page, "move", {"move": target.tolist(), "mode": "move"}, target, lambda pts: go(live, page, pts, speed))
+
+
+def readiness(live, page, msg: dict) -> None:
+    live.emit({"type": "readiness", "to": page, **modegate.report(live)})  # every page's, paused too (host/modegate.py)
+
+
+def ranges(live, page, msg: dict) -> None:
+    rangeverb.ranges(live.safety.wall, page, msg)  # the sliders' feasible intervals (host/rangeverb.py: the one handler)
+
+
+def cal(live, page, msg: dict) -> None:
+    """The calibration reads (12 §3.5): the same file, the simulation answers them too (free)."""
+    calreads.answer(live, page, msg, calreads.read(msg))
 
 
 def sim(live, msg: dict, page=None) -> None:
@@ -164,11 +162,25 @@ def planned(live, page, points, speed: float) -> None:
 
 def run(live, page, msg) -> None:
     """One command; refused: answered to its page."""
-    re = msg.get("type") if isinstance(msg, dict) else None
-    act = {"action": msg.get("action")} if re == "sim" else {}  # which sim action it was (a card, a preview, a throw …: the page routes by it)
     try:
         apply(live, msg, page)
     except (ValueError, KeyError, TypeError) as e:
-        live.emit({"type": "refused", "to": page, "re": re, **act, "message": f"{e}"})
+        live.emit(verbs.refusal(msg, f"{e}", page, "sim"))  # (a sim's refusal names its action: the page routes by it)
     except Exception as e:  # refused, reported; the session goes on
-        live.emit({"type": "refused", "to": page, "re": re, **act, "message": f"failed: {type(e).__name__}: {e}"})
+        live.emit(verbs.refusal(msg, f"failed: {type(e).__name__}: {e}", page, "sim"))
+
+
+# the sim's handlers, one per verb row (or per type): host/verbs.handler_for finds them. The disturbances are the world's (host/disturb.py).
+SIM_HANDLERS = {
+    "mode": mode,
+    "stream": lambda live, page, msg: streamverb.stream(live, page, msg),
+    "move": move,
+    "script": lambda live, page, msg: scriptverb.script(live, page, msg),
+    "stopScript": lambda live, page, msg: scriptverb.stop_script(live, page, msg),
+    "readiness": readiness,
+    "ranges": lambda live, page, msg: ranges(live, page, msg),
+    "power": lambda live, page, msg: powerverb.power(live, msg),
+    "cal": cal,
+    "sim": lambda live, page, msg: sim(live, msg, page),
+    **{f"sim.{a}": lambda live, page, msg: disturb.command(live, msg) for a in disturb.ACTIONS},
+}

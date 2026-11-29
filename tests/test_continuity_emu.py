@@ -168,7 +168,7 @@ def test_a_confirmed_landing_seeds_the_reference_and_enable_runs(emu):
     from dataclasses import replace
     from types import SimpleNamespace
 
-    from host import calverbs
+    from host import calwrites
 
     s = emu
     s.clock.sleep(5.0)
@@ -176,7 +176,7 @@ def test_a_confirmed_landing_seeds_the_reference_and_enable_runs(emu):
     before = _read(s)
     s.calib = s.machine.calib = replace(s.calib, rev=0)  # (the real hub's flat file reads as rev 0: host/calib.py load)
     eng = SimpleNamespace(s=s, m=s.machine, zero=None, log=lambda _m: None)  # (zero_apply reads these of the rig's engine)
-    calverbs.zero_apply(eng, list(range(6)), None, None, source="landing")  # pyright: ignore[reportArgumentType] — a stand-in engine
+    calwrites.zero_apply(eng, list(range(6)), None, None, source="landing")  # pyright: ignore[reportArgumentType] — a stand-in engine
     s.clock.sleep(0.3)
     assert s.keeper.held is None and s.machine.hold_enable is None
     assert np.abs(_read(s) - before).max() < 1e-3  # the reads as they were (the whole turns move into the G474's counter: rezero's ORIGIN)

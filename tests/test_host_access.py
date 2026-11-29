@@ -133,7 +133,7 @@ def test_a_pages_stream_targets_coalesce_and_a_flood_is_bounded():
     assert p == 1 and m["n"] == "last" and "behind" in why and box.qsize() == CAP
     moot = box.put(1, {"type": "power", "action": "stop"})  # never dropped: first, page 2's target moot
     assert [(p, m["type"]) for p, m, _ in moot] == [(2, "stream")] and box.get()[1]["action"] == "stop"
-    assert refusal(m, why, 1, "sim") == {"type": "refused", "to": 1, "re": "sim", "action": "drop", "message": why}
+    assert refusal(m, why, 1, "sim") == {"type": "refused", "to": 1, "re": "sim", "action": "drop", "message": why, "widget": "pitcher.drop"}
 
 
 def test_a_message_that_is_not_a_command_is_refused_not_taken_apart():
@@ -141,6 +141,7 @@ def test_a_message_that_is_not_a_command_is_refused_not_taken_apart():
     live = SimpleNamespace(gate=Gate(), _out=out.append)
     for msg in ([1, 2], {"type": ["power"]}, {"type": "power", "action": {"stop": 1}}, {"action": "stop"}, "stop"):
         assert not admit(live, msg, 7)  # a list type once raised TypeError on the loop, dropping the page
-        assert out[-1]["type"] == "refused" and out[-1]["to"] == 7 and out[-1]["re"] is None
+        t = msg.get("type") if isinstance(msg, dict) else None
+        assert out[-1]["type"] == "refused" and out[-1]["to"] == 7 and out[-1]["re"] == (t if isinstance(t, str) else None)
     live.gate.pause(True)
     assert not admit(live, {"type": ["mode"]}, 7) and out[-1]["re"] is None  # paused too (it compared a list)

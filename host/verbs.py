@@ -117,7 +117,12 @@ def find(msg) -> Verb | None:
     if not isinstance(msg, dict):
         return None
     kind = msg.get("type")
-    return _by_key().get((kind, msg.get("action") if kind in with_action() else None))
+    if not isinstance(kind, str):  # unhashable: no row (admit refuses it)
+        return None
+    act = msg.get("action") if kind in with_action() else None
+    if not isinstance(act, (str, type(None))):
+        return None
+    return _by_key().get((kind, act))
 
 
 def handler_for(table: dict, msg) -> object | None:

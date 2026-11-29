@@ -206,24 +206,24 @@ def test_h_p0_2_act_is_a_command_with_the_snapshot_theta_and_the_rev(tmp_path):
 
 
 def test_the_cli_keep_fraction_and_the_playground_reach_the_same_write(monkeypatch):
-    """The same store write: the CLI's message and the playground's calrun.zero.apply (keep_fraction true) reach calverbs.zero_apply with
-    the same arguments (calcrank.write is the one path for both)."""
+    """The same store write: the CLI's message and the playground's calrun.zero.apply (keep_fraction true) reach calwrites.zero_apply with
+    the same arguments (calwrites.crank_write is the one path for both)."""
     import threading
     from types import SimpleNamespace
 
-    from host import calcrank, calverbs
+    from host import calwrites
     from host.client import cli
 
     calls = []
-    monkeypatch.setattr(calverbs, "zero_apply", lambda *a, **k: calls.append((a, k)) or "wrote")
+    monkeypatch.setattr(calwrites, "zero_apply", lambda *a, **k: calls.append((a, k)) or "wrote")
     cli_msg = cli.message(cli.parser().parse_args(["cal", "zero", "--source", "manual", "--legs", "all", "--truth-deg", "1,2,3,4,5,6",
                                                    "--expect-rev", "7", "--keep-fraction"]))
     page_msg = {"type": "calrun", "action": "zero.apply", "source": "manual", "legs": "all", "truth_deg": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
                 "expect_rev": 7, "keep_fraction": True}
     assert cli_msg == page_msg
     live = SimpleNamespace(crank=SimpleNamespace(eng=object(), lock=threading.Lock()))
-    calcrank.write(live, "zero.apply", cli_msg)
-    calcrank.write(live, "zero.apply", page_msg)
+    calwrites.crank_write(live, "zero.apply", cli_msg)
+    calwrites.crank_write(live, "zero.apply", page_msg)
     assert len(calls) == 2 and calls[0] == calls[1]
     assert calls[0][0][3] == 7 and calls[0][0][4] is True  # expect_rev and keep_fraction, as the store write takes them
 

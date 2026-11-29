@@ -1,6 +1,5 @@
 """host/verbs.py + host/verbtable.py: one table derives the policies, KINDS, TAKEN and hello.verbs (12-verb-catalog.md §6)."""
 
-import ast
 import subprocess
 import sys
 from pathlib import Path
@@ -54,21 +53,16 @@ def test_rows_unique_and_type_level_flags_are_uniform():
     assert all(t in verbs.ARG_TYPES for v in rows for a in v.args for t in a.type.split("|"))  # a rig-typed argument names each of its types
 
 
-def _compared(path: str, fn: str, name: str = "kind") -> set[str]:
-    tree = ast.parse((ROOT / path).read_text())
-    f = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == fn)
-    return {c.value for node in ast.walk(f) if isinstance(node, ast.Compare) and isinstance(node.left, ast.Name) and node.left.id == name
-            for c in node.comparators if isinstance(c, ast.Constant) and isinstance(c.value, str)}
-
-
-def test_every_dispatched_kind_is_a_verb_and_back():
-    sim, real = _compared("host/commands.py", "apply"), _compared("host/realcmd.py", "run") | _compared("host/realcmd.py", "admit")
-    assert sim and real
-    types = verbs.message_types()
-    assert sim <= types and real <= types, (sim - types, real - types)
-    assert types <= sim | real, f"a verb nobody dispatches: {types - sim - real}"
-    for kind, handled in (("sim", sim | {"claim"}), ("real", real)):  # (the sim's claim: unknown until P1.3)
-        assert {v.type for v in verbs.on(kind)} <= handled, (kind, {v.type for v in verbs.on(kind)} - handled)
+def test_every_verb_has_a_handler_on_its_kind():
+    """The registry is the dispatch (host/commands.py SIM_HANDLERS, host/realcmd.py REAL_HANDLERS): every row on a kind has one, and every
+    handler names a verb (tests/test_handler_registry.py checks the handlers themselves)."""
+    from host import commands, realcmd  # noqa: PLC0415 (the two machines' registries)
+    for kind, table in (("sim", commands.SIM_HANDLERS), ("real", realcmd.REAL_HANDLERS)):
+        names = {v.name for v in verbs.on(kind)}
+        bare = {v.type for v in verbs.on(kind)}
+        missing = {n for n in names if n not in table and n.split(".")[0] not in table} - {"claim", "claim.take"}
+        assert not missing, (kind, missing)
+        assert set(table) <= names | bare, (kind, set(table) - (names | bare))
 
 
 def test_allowed_names_where_a_verb_is():

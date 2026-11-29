@@ -6,7 +6,7 @@ from dataclasses import replace
 
 from host import calcli, calgeom, calib
 from host.calstore import CalStore
-from host import calverbs
+from host import calwrites
 from host.realtwin import rig_of
 
 GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
@@ -23,7 +23,7 @@ def test_a_trim_stamps_the_geometry(tmp_path, monkeypatch):
     path = tmp_path / "cal.json"
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
     saved(path)
-    calverbs._save_zero(calib.load(path), (0.01, 0.0, 0.0, 0.0, 0.0, 0.0), "trim id1 +0.1", GEOM_A)  # (in range: the file's zero)
+    calwrites._save_zero(calib.load(path), (0.01, 0.0, 0.0, 0.0, 0.0, 0.0), "trim id1 +0.1", GEOM_A)  # (in range: the file's zero)
     doc = CalStore(path).read()
     assert doc["geom"] == GEOM_A and doc["zero"][0] == 0.01
 

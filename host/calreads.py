@@ -1,0 +1,87 @@
+"""The calibration reads (docs/unify-plan/12 §3.5: `cal.*`): free, any page, on the real machine, the emulator and the simulation alike, because
+they read the one calibration file and nothing else. No write, no lock beyond the store's read. Split from host/calwrites.py (06 P3.7 / #7):
+the reads import nothing that moves a leg.
+
+`answer` is the one reply shape of a cal verb (the sim and the real machine both send it: the page reads `type`, `action`, `ok`, `data`)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from host import calib as _calib
+from host.calstore import CalStore
+
+
+def store() -> CalStore:
+    return CalStore(_calib.default_path())
+
+
+def jsonable(x: object) -> object:
+    """A value the page can read: tuples and paths as lists and strings; numbers as they are."""
+    if isinstance(x, dict):
+        return {str(k): jsonable(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [jsonable(v) for v in x]
+    if isinstance(x, Path):
+        return str(x)
+    return x
+
+
+def status() -> dict:
+    """cal.status: the file's rev, the host keys a trim or re-zero moves, and what is pending. A read of the last whole write."""
+    s = store()
+    doc = s.read()
+    return {"path": str(_calib.default_path()), "rev": doc.get("rev"),
+            "legmap": doc.get("legmap"), "sign_keys": doc.get("sign"), "zero": doc.get("zero"), "turns": doc.get("turns"),
+            "current_ma": doc.get("current_ma"), "trim_pending": doc.get("trim_pending"), "pending": doc.get("pending"),
+            "history": len(s.history())}
+
+
+def history(limit: int = 50) -> list[dict]:
+    """cal.history: the newest `limit` revs (at most 200), oldest first: rev, time, actor, reason, the keys it changed."""
+    if not 1 <= limit <= 200:
+        raise ValueError("cal history: limit 1..200")
+    return [{"rev": e.rev, "at": e.at, "actor": e.actor, "reason": e.reason, "keys": list(e.keys)} for e in store().history()[-limit:]]
+
+
+def diff(a: int, b: int) -> dict:
+    """cal.diff: each key that differs between revs a and b, as [a's value, b's value]."""
+    return {k: list(v) for k, v in store().diff(a, b).items()}
+
+
+def next_step(whole: bool = False) -> object:
+    """cal.next (06 P3.5a): the bring-up's next step (ident/steps.next_info), or with `whole` the whole list (steps.step_list: the page's
+    runbook reads it). Over the file the host reads, as the bring-up reads it (its own view; the kind is the file's). A file that is not a
+    bring-up calibration is a refusal."""
+    from ident.calfile import CalFile  # noqa: PLC0415 (the bring-up's view of the file: loaded when a page asks for it)
+    from ident.steps import next_info, step_list  # noqa: PLC0415
+    doc = store().read() or {}
+    f = CalFile(_calib.default_path(), kind=doc.get("kind", "real"))
+    return step_list(f) if whole else next_info(f)
+
+
+def job() -> object:
+    """cal.job: the current calibration job (host/caljobs.py: its own module)."""
+    from host import caljobs  # noqa: PLC0415
+    return caljobs.job_view()
+
+
+def read(msg: dict) -> object:
+    """The cal.* reads (free, any page, the real machine, the emulator and the simulation: the same file). A refusal is raised."""
+    action = msg.get("action")
+    if action == "status":
+        return status()
+    if action == "next":
+        return next_step(whole=msg.get("all") is True)
+    if action == "history":
+        return history(int(msg.get("limit", 50)))
+    if action == "diff":
+        return diff(int(msg["a"]), int(msg["b"]))
+    if action == "job":
+        return job()
+    raise ValueError(f"cal: no action {action!r}")
+
+
+def answer(live, page, msg: dict, data: object) -> None:
+    """The reply of a cal (or calrun) verb, to its page: `type` and `action` as the verb's, `ok`, the `data`."""
+    live._out({"type": msg["type"], "action": msg.get("action"), "to": page, "id": msg.get("id"), "ok": True, "data": jsonable(data)})
