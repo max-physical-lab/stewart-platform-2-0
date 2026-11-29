@@ -35,7 +35,7 @@ RULES: dict[str, Rule] = {
     "ACTIONS": Rule(r'^ACTIONS = \("enable"', PY, only=("host/wiremsg.py",)),
     "const CAN": Rule(r"\bconst CAN\b", ("web/*.js", "web/*.mjs", "web/*.html"), most=0),
     "calibration_sha": Rule(r"^def sha\b", ("host/*.py",)),  # P0.1: host/calstore.py sha() is the one calibration hash
-    "th_q/theta_of": Rule(r"^def (th_q|theta_of)\b", PY),
+    "th_q/theta_of": Rule(r"^def (to_crank|to_target|th_q|theta_of)\b", PY, only=("host/rigmap.py",)),  # P1.14b2: the one rig map (host/rigmap.py)
     "FIRST_SCALE": Rule(r"^FIRST_SCALE\s*=", ("host/*.py",), only=("host/ladder.py",)),
     "RUNG": Rule(r"^RUNG\s*=", ("host/*.py",), only=("host/ladder.py",)),
     "glide lambda": Rule(r"lambda sp: plan_path", ("host/*.py",), only=("host/modectx.py",)),

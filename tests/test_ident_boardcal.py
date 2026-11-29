@@ -14,7 +14,7 @@ from ident import boardcal as BC
 from ident import boardhome as BH
 from ident.boardfit import lens
 from ident.extrinsics import moved
-from host.crankrig.crankmap import q_th, th_q
+from host.rigmap import to_crank, to_target
 from ident.marker import pixels
 from vision.backing import hidden
 from vision.intrinsics import Intrinsics
@@ -172,7 +172,7 @@ def test_selfcal_without_a_lens_says_so(tmp_path):
 def test_still_q_from_theta_matches_legs_limits():
     th = [9.0, 81.5, 30.0, 70.0, 16.0, 0.0]
     row = BC.rows_q([{"t": 0.0, "theta": th, "ids": [], "px": []}])[0]
-    assert np.allclose(row["q"], np.radians([th_q(i, t) for i, t in enumerate(th)]))
-    assert all(abs(q_th(i, math.degrees(q)) - t) < 1e-9 for i, (q, t) in enumerate(zip(row["q"], th)))
+    assert np.allclose(row["q"], np.radians(to_crank("crank", th)))
+    assert np.allclose(to_target("crank", np.degrees(row["q"])), th, atol=1e-9)
     hub = {"t": 0.0, "q": [0.1] * 6, "ids": [], "px": []}
     assert BC.rows_q([hub])[0]["q"] == [0.1] * 6  # the hub's rows carry q already: passed through

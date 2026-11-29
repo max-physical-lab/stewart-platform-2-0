@@ -19,3 +19,8 @@ TRAJ_START_TOL = 0.5
 TRAJ_DT = (0.002, 0.1)
 TRAJ_MIN_N = 3
 EASE = 0.8
+
+# The crank-level rig's map (the one definition, host/rigmap.py): a leg's crank angle q = MAP_SIGN·θ + MAP_OFFSET, θ the bench's theta
+# (90 = vertical up). Even legs are mirrored (16 − θ), odd legs are not (θ − 16); the map is its own inverse per leg.
+MAP_SIGN = (-1.0, 1.0, -1.0, 1.0, -1.0, 1.0)
+MAP_OFFSET = (16.0, -16.0, 16.0, -16.0, 16.0, -16.0)

@@ -28,14 +28,6 @@ class Refused(ValueError):
     """A request the bench will not carry out; the message is the page's."""
 
 
-def th_q(i: int, th):
-    return (16 - th) if i % 2 == 0 else (th - 16)
-
-
-def q_th(i: int, q):
-    return (16 - q) if i % 2 == 0 else (16 + q)
-
-
 def err_limit(ramp_legs, leg: int, phase: str | None, gate: float | None) -> float | None:
     """deg that `leg` may read from its command before Stop. None: not gated (a run without a `gate` is only recorded)."""
     if phase in ACTIVE:

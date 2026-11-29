@@ -4,7 +4,7 @@
 
 The tape's run_kind picks the maker (a tape/0 file is a legs run): `script` is realrecord.document of its Run (the same code that made
 the recording); `legs-run` is the legs bench's run: the joint A of each leg set to the crank angle the encoder read (radians of
-r_deg + zero_deg: the frame engine.theta() reads, q_th(i, r + zero)), the rest at the home pose; theta_cmd, theta_read and err (read −
+r_deg + zero_deg: the frame engine.theta() reads, to_target(r + zero)), the rest at the home pose; theta_cmd, theta_read and err (read −
 command at t − D, D the run's delay) as extras at 200 fps. G-E1: the crank mapping is trusted only when crank_check() of the tape is within
 G_E1_TOL degrees of its theta_read; otherwise meta.drawn says "unverified crank mapping" and the page shows it. Nothing is converted in
 bulk: the user picks the tape."""
@@ -18,6 +18,8 @@ from pathlib import Path
 
 import numpy as np
 
+from host.rigmap import to_target
+
 from host import paths, tape, tapestat
 from host.tape import Recording
 
@@ -26,15 +28,14 @@ G_E1_TOL = 0.01  # deg: the crank mapping's check against the tape's own theta_r
 
 
 def crank_check(rec: Recording) -> float | None:
-    """G-E1: max over the reads of |theta_read − q_th(i, r_deg + zero_deg)| (deg); None when no tick carries r_deg."""
+    """G-E1: max over the reads of |theta_read − to_target(r_deg + zero_deg)| (deg); None when no tick carries r_deg."""
     z = np.asarray(rec.header.get("zero_deg") or np.zeros(6), float)
     T = [x for x in rec.ticks if x.get("r_deg") is not None and x.get("theta_read") is not None]
     if not T:
         return None
     x = np.array([p["r_deg"] for p in T], float) + z
     th = np.array([p["theta_read"] for p in T], float)
-    even = np.arange(6) % 2 == 0  # q_th: 16 − q on the even legs, 16 + q on the odd ones (host/crankrig/crankmap.py)
-    return float(np.abs(th - np.where(even, 16 - x, 16 + x)).max())
+    return float(np.abs(th - to_target("crank", x)).max())  # the one map (host/rigmap.py)
 
 
 def _tape_meta(rec: Recording, path: Path) -> dict:

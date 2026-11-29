@@ -11,20 +11,20 @@ import numpy as np
 import pytest
 
 from host import tape, tape_export
-from host.crankrig.crankmap import th_q
+from host.rigmap import to_crank
 
 FIX = Path(__file__).resolve().parent / "fixtures" / "legs_realrun.jsonl.gz"
 
 
 def _legs_tape0(path: Path) -> Path:
-    """The real legs fixture (a tape/0 file) with each tick's encoder read added: r_deg = th_q(i, theta_read) − zero (the map inverted)."""
+    """The real legs fixture (a tape/0 file) with each tick's encoder read added: r_deg = to_crank(theta_read) − zero (the map inverted)."""
     lines = [json.loads(x) for x in gzip.open(FIX, "rt") if x.strip()]
     zero = np.array(lines[0]["zero_deg"], float)
     out = []
     for d in lines:
         if d["kind"] == "tick":
             th = np.array(d["theta_read"], float)
-            r = [float(th_q(i, th[i]) - zero[i]) for i in range(6)]
+            r = [float(v) for v in (to_crank("crank", th) - zero)]
             d = {**d, "r_deg": r, "c_deg": r}
         out.append(d)
     path.write_text("".join(json.dumps(x) + "\n" for x in out))

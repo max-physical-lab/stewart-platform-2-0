@@ -13,7 +13,8 @@ import pytest
 from host import tape, tapestat
 from host.analysis import gap
 from host.crankrig.run import EASE, Run
-from host.crankrig.crankmap import HOLD_ERR, RAMP_ERR, RUN_PEAK, Refused, err_limit, parse_start, q_th, size_run, th_q
+from host.crankrig.crankmap import HOLD_ERR, RAMP_ERR, RUN_PEAK, Refused, err_limit, parse_start, size_run
+from host.rigmap import to_crank, to_target
 
 REAL = str(Path(__file__).parent / "fixtures" / "legs_realrun.jsonl.gz")  # run-20261128-002810 of the real bench (ticks rounded to 1e-4 deg)
 TH0 = np.full(6, 16.0)
@@ -149,7 +150,7 @@ def test_error_gates():
 def test_theta_and_crank_are_inverse():
     for i in range(6):
         for th in (0.0, 16.0, 47.3, 95.0):
-            assert q_th(i, th_q(i, th)) == pytest.approx(th)
+            assert to_target("crank", to_crank("crank", np.full(6, th)))[i] == pytest.approx(th)
 
 
 # ---- one run's progress ----

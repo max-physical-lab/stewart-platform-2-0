@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from host.crankrig.crankmap import th_q  # the one definition of the crank map
+from host.rigmap import to_crank  # the one definition of the crank map
 
 # a still: this long (s), every leg within STILL_DEG of its first frame (0.05° of crank ≈ 0.1 mm of plate: the real gate), the
 # corners' median shift within STILL_PX (a median: one frame's 0.1–0.2 px noise peaks past 0.5 px over 140 coordinates)
@@ -34,7 +34,7 @@ def rows_q(rows: list[dict]) -> list[dict]:
     out = []
     for r in rows:
         if "q" not in r and "theta" in r:
-            r = {**r, "q": np.radians([th_q(i, th) for i, th in enumerate(r["theta"])]).tolist()}
+            r = {**r, "q": np.radians(to_crank("crank", r["theta"])).tolist()}
         out.append(r)
     return out
 

@@ -26,7 +26,7 @@ from pathlib import Path
 import numpy as np
 
 from balance.kin import CrankIK
-from host.crankrig.crankmap import q_th
+from host.rigmap import to_target
 
 BOX = np.array([8.0, 8.0, 8.0, 3.0, 3.0, 5.0])  # half-range: x y z mm, roll pitch yaw deg (z about ZMID)
 ZMID = 3.0
@@ -66,7 +66,7 @@ def thetas(ik: CrankIK, poses: np.ndarray, steps: int = 20) -> np.ndarray:
     for p in poses:
         for s in np.linspace(0, 1, steps + 1)[1:]:
             q = ik.solve(prev + s * (p - prev), prev=q)
-        out.append(np.array([q_th(i, d) for i, d in enumerate(np.degrees(q))]))
+        out.append(to_target("crank", np.degrees(q)))
         prev = p
     return np.array(out)
 

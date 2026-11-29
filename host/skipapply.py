@@ -17,7 +17,8 @@ import numpy as np
 from host import calib as _calib
 from host import calsign, calverbs
 from host.calstore import CalStore
-from host.crankrig.crankmap import Refused, q_th
+from host.crankrig.crankmap import Refused
+from host.rigmap import to_target
 from host.crankrig.verbs import legs_of
 from host.rezero import STILL
 
@@ -62,7 +63,7 @@ def apply(live, eng, msg: dict) -> str:
     truth_q = q_now.copy()
     for i in legs:
         truth_q[i] = q_now[i] + np.radians(p.corrections[i])
-    truth_theta = [float(q_th(i, float(np.degrees(truth_q[i])))) for i in range(6)]  # calverbs.zero_apply takes θ (deg), as the page does
+    truth_theta = [float(x) for x in to_target("crank", np.degrees(truth_q))]  # calverbs.zero_apply takes θ (deg), as the page does
     out = calverbs.zero_apply(eng, legs, truth_theta, int(msg["expect_rev"]), False)
     mon.pending = None
     mon.record({"at": time.time(), "state": st.state, "action": "applied", "reason": f"zero.apply skip legs {legs}: {out}", "legs": legs,

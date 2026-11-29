@@ -63,8 +63,8 @@ def run_lag(ticks: list[dict]) -> float | None:
 
 def pose_of(ik: CrankIK, theta) -> tuple[list[float], list[float]]:
     """(the pose, the crank q in deg) of one arrive's θ (deg, six legs); raises if the round trip does not return q."""
-    from host.crankrig.crankmap import th_q  # noqa: PLC0415 — the one crank map (single source); on main once the merge train lands
-    q_deg = [th_q(i, float(t)) for i, t in enumerate(theta)]
+    from host.rigmap import to_crank  # noqa: PLC0415 — the one crank map (single source)
+    q_deg = to_crank("crank", theta).tolist()
     q = np.radians(q_deg)
     pose = ik.forward(q, guess=np.zeros(6), chord=False)
     back = ik.solve(pose, q)

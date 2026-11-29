@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 
 from host import camproxy, paths
-from host.crankrig.crankmap import q_th
+from host.rigmap import to_target
 from host.worker import Worker
 from ident.skiprule import SIGMA_SOURCE, SIGMA_STILL, TOL, Decision, Judgement, chance_of_tooth, correction, decide, verdict
 from ident.stills import stills
@@ -121,7 +121,7 @@ class SkipMonitor:
                     continue
                 st = self.live.session.machine.status()
                 q_cal = np.asarray(st.q, float) + np.asarray(self.live.session.calib.zero_error, float)
-                theta = np.array([q_th(i, float(d)) for i, d in enumerate(np.degrees(q_cal))])  # legsd's θ: the crank map's inverse
+                theta = to_target("crank", np.degrees(q_cal))  # legsd's θ: the crank map's inverse
                 if due(st.state, theta, _busy(self.live, st), self._last):
                     self._last = (st.state, theta)
                     self.check(st.state)

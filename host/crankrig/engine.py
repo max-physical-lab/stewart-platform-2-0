@@ -1,5 +1,5 @@
 """The crank-level rig's control state machine: one `Session`'s machine (the real G474 or the emulator), commanded one raw crank angle
-per leg. The platform's IK is not run here: a leg's command is its angle (theta: crankmap.th_q), so the rig needs no platform.
+per leg. The platform's IK is not run here: a leg's command is its angle (theta: host/rigmap.py to_crank), so the rig needs no platform.
 
 Ported from the legs daemon (host/legs/engine.py), with the ctl file, the per-command ids and the release retry loop gone: a verb
 (host/crankrig/verbs.py, host/calverbs.py) acts at once or raises ValueError, and a page reads progress from `snapshot()` (the frame's
@@ -21,7 +21,9 @@ from source import provenance
 from host import accel_bound
 from host.minjerk import min_jerk
 
-from .crankmap import Refused, err_limit, parse_start, q_th, size_run, th_q
+from host.rigmap import to_crank, to_target
+
+from .crankmap import Refused, err_limit, parse_start, size_run
 from . import recover
 from host.looptime import LoopStats
 from host import tape
@@ -63,7 +65,7 @@ class Engine:
 
     def theta(self, r) -> np.ndarray:
         """Theta (deg) of each leg from the G474's crank angles r (deg)."""
-        return np.array([q_th(i, r[i] + self.zero[i]) for i in range(6)])
+        return to_target("crank", r + self.zero)
 
     def th_now(self) -> np.ndarray:
         return self.theta(np.degrees(self.m.status().q))
@@ -154,8 +156,9 @@ class Engine:
         if self.run_live():
             raise Refused("a run is under way")
         dq = np.zeros(6)
+        qth = to_crank("crank", np.full(6, th))
         for i in legs:
-            dq[i] = th_q(i, th) - self.zero[i] - self.c[i]
+            dq[i] = qth[i] - self.zero[i] - self.c[i]
         T = max(0.5, 1.875 * float(np.abs(dq).max()) / peak)
         a = accel_bound.move_peak_accel(float(np.abs(dq).max()), T)
         if not accel_bound.within(a):
@@ -196,7 +199,7 @@ class Engine:
             self._begin_run()
         if run and run.active:
             th_cmd, self.task = run.step(clock.now())
-            c = self.c = np.array([th_q(i, th_cmd[i]) - self.zero[i] for i in range(6)])
+            c = self.c = to_crank("crank", th_cmd) - self.zero
         if self.ramp:
             u = min(1.0, (clock.now() - self.ramp["t0"]) / self.ramp["T"])
             c = self.c = self.ramp["c0"] + self.ramp["dq"] * min_jerk(u)[0]

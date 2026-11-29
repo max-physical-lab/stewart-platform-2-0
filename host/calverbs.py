@@ -15,7 +15,8 @@ from host import calhist, calsign, rezero, wire
 from host import calib as _calib
 from host.calib import CalibrationError
 from host.calstore import CalStore, Conflict
-from host.crankrig.crankmap import TRIM_PEAK, Refused, th_q
+from host.crankrig.crankmap import TRIM_PEAK, Refused
+from host.rigmap import to_crank
 from host.crankrig.engine import Engine
 
 
@@ -79,7 +80,7 @@ def trim(eng: Engine, leg: int, deg: float) -> str:
         raise Refused("a move is under way")
     if not (0 <= leg < 6 and np.isfinite(deg) and deg != 0 and abs(deg) <= 2):
         raise Refused("trim: a leg (0-5) and a step in degrees (not 0, |deg| <= 2)")
-    dq = th_q(leg, deg) - th_q(leg, 0)  # the raw change of +deg in theta: even -deg, odd +deg
+    dq = to_crank("crank", np.full(6, float(deg)))[leg] - to_crank("crank", np.zeros(6))[leg]  # the raw change of +deg in theta: even -deg, odd +deg
     z = eng.zero.copy()
     z[leg] -= dq
     try:
@@ -137,7 +138,7 @@ def zero_apply(eng: Engine, legs: list[int], truth_deg: list[float] | None, expe
         raise Refused(f"calibration rev {s.calib.rev}, the page has {expect_rev}: reload")
     if truth_deg is None or len(truth_deg) != 6:
         raise Refused("zero.apply: truth_deg (six theta values, deg) is needed for source manual")
-    truth = np.radians([th_q(i, t) for i, t in enumerate(truth_deg)])
+    truth = np.radians(to_crank("crank", truth_deg))
     try:
         out = rezero.rezero(s, truth, legs, keep_fraction=keep_fraction, lock_timeout=0.05)
     except Conflict as e:
