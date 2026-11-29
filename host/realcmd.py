@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from hwc.serve.inbox import refusal
 
-from . import agentarm, calverbs, leasing, modegate, realmachine, realmove, realrecord, realscripts, verbs, wire
+from . import agentarm, calverbs, leasing, modegate, realmachine, realmodes, realmove, realrecord, realscripts, verbs, wire
 from .crankrig import verbs as crankverbs
 from .policy import KINDS, REAL_POLICY
 
@@ -79,9 +79,12 @@ def power(live, msg: dict) -> None:
             live.hold()
 
 
-def mode(live, name: str) -> None:
+def mode(live, name: str, msg: dict | None = None, page=None) -> None:
     """A mode (host/modegate.py says which may run): idle holds; move and script hold with their label (Go and Run need no mode
-    switch: modeless, 04 P1.4); the rest is refused with what it misses."""
+    switch: modeless, 04 P1.4); balance is a real trial (host/realmodes.py start: its secs, scale and record); the rest is refused with what it misses."""
+    if name in realmodes.TRIAL_MODES:
+        realmodes.start(live, page, msg or {"mode": name})
+        return
     if why := modegate.refusal(modegate.report(live), name):
         raise ValueError(why)
     if name == "idle":
@@ -115,7 +118,9 @@ def run(live, page, msg: dict) -> None:
     if kind == "power":
         power(live, msg)
     elif kind == "mode":
-        mode(live, str(msg.get("mode")))
+        mode(live, str(msg.get("mode")), msg, page)
+    elif kind == "ladder":
+        live._out({"type": "ladder", "to": page, "ok": True, "data": realmodes.ladder_status(live)})
     elif kind == "readiness":
         live._out({"type": "readiness", "to": page, **modegate.report(live)})
     elif kind == "script" and msg.get("record") is not None:
