@@ -13,7 +13,7 @@ from host.calstore import CalStore
 from host import calverbs
 from host.refused import Refused
 from host.crankmode import Engine, fold_zero
-from host.looptime import LoopStats
+from host.realrun import LoopStats
 
 
 def _step(eng):
@@ -81,7 +81,7 @@ class Machine:
 def engine(tmp_path, m: Machine, c: calib.Calib) -> Engine:
     """The engine's own fields, with the session stood in by a namespace (Engine.__init__ needs the link)."""
     e = Engine.__new__(Engine)
-    e.s = SimpleNamespace(calib=c, machine=m, runner=SimpleNamespace(lock=threading.Lock(), attach=lambda host: None), host=SimpleNamespace(cal=None),
+    e.s = SimpleNamespace(calib=c, machine=m, runner=SimpleNamespace(lock=threading.Lock(), attach=lambda host: None, period=LoopStats(800.0)), host=SimpleNamespace(cal=None),
                           log=SimpleNamespace(add=lambda *a, **k: None))
     e.m, e.clock, e.runs_dir, e.link_log = m, Clock(), str(tmp_path), ""
     m.calib = c
@@ -89,7 +89,7 @@ def engine(tmp_path, m: Machine, c: calib.Calib) -> Engine:
     e.machine = "stub"
     e.c, e.ramp, e.run, e.enabling, e.recovering = np.zeros(6), None, None, None, None
     e.last_stat, e.snap, e.note, e.task = 0.0, {}, "", "idle"
-    e.loop = LoopStats(200.0)
+    e.runner = SimpleNamespace(period=LoopStats(200.0))
     e.th_now = lambda: e.theta(np.degrees(m.status().q))
     e.log = lambda *a: None
     return e

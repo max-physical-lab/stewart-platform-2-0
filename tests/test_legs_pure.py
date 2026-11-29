@@ -237,7 +237,7 @@ def test_gap_difference_is_each_run_minus_the_first():
 
 
 def test_loop_stats_count_overruns_and_keep_max_and_mean():
-    from host.looptime import LoopStats
+    from host.realrun import LoopStats
 
     st = LoopStats(200.0)  # nominal 5 ms; an overrun is beyond 7.5 ms
     assert st.summary() == {"loop_ms_max": 0.0, "loop_ms_mean": 0.0, "overruns": 0, "loops": 0, "p99_ms": None, "p99_samples": 0}
@@ -249,7 +249,7 @@ def test_loop_stats_count_overruns_and_keep_max_and_mean():
 
 
 def test_loop_window_is_the_run_since_mark_and_life_is_kept():
-    from host.looptime import LoopStats
+    from host.realrun import LoopStats
 
     st = LoopStats(200.0)
     st.observe(0.020)  # before the run: a 20 ms overrun

@@ -26,7 +26,6 @@ from host.rigmap import to_crank, to_target
 
 from host import crankrecover as recover
 from host.crankplan import err_limit, parse_start, size_run
-from host.looptime import LoopStats
 from host import tape
 from host.refused import Refused
 
@@ -50,6 +49,7 @@ class Engine:
         """`machine`: the spec's text (`emu`, `real:<dev>`), written in every run's header so a table of runs says where each was made."""
         self.s, self.m, self.clock = session, session.machine, session.clock
         self.runs_dir, self.link_log, self.machine = runs_dir, link_log, machine
+        self.runner = session.runner  # the one tick and its timing (host/realrun.py: period)
         self.lock = session.runner.lock  # the verbs and the page take the runner's lock between its ticks (host/realrun.py: the one tick)
         self.mode = None  # the runner's host protocol: this rig has no pose mode, and takes no camera frames on the tick
         self.setpoint = None
@@ -64,7 +64,6 @@ class Engine:
         self.run: Run | None = None
         self.run_seq = 0
         self.snap: dict = {}
-        self.loop = LoopStats(HZ)  # host_tick feeds it each tick's period
         self.git = provenance.commit()  # the code that runs: every run's header carries it
         self._calib_sha: str | None = None  # the calibration file's sha256, read when a run is armed
         session.runner.attach(self)  # last: the runner ticks this rig from here on (the platform's Host is not ticked)
@@ -109,15 +108,15 @@ class Engine:
         assert run is not None and self.c is not None
         th0 = self.theta(self.c)
         msg = getattr(self.m, "msg", None)
-        self.loop.mark()  # the loop window of this run: its end line carries it
+        self.runner.period.mark()  # the loop window of this run: its end line carries it
         run.begin(self.clock.now(), th0, self.runs_dir, zero_deg=self.zero.tolist(), turns=list(self.s.calib.turns), fw=msg.fw if msg else None,
                   cfg=msg.cfg if msg else None, link_log=f"{self.link_log} (+ .raw.N: every byte of the wire)",
-                  machine=self.machine, scale=self.clock.scale, git=self.git, calibration_sha=self._calib_sha, hz=self.loop.hz)
+                  machine=self.machine, scale=self.clock.scale, git=self.git, calibration_sha=self._calib_sha, hz=self.runner.rate)
         self.s.log.add("run", phase="running", to=np.asarray(run.start.to).tolist(), dur=run.dur, th0=th0.tolist(), file=run.file)
 
     def run_end(self, phase: str, why: str = "") -> None:
         run = self.run
-        if run is None or not run.end(phase, why, self.clock.now(), loop=self.loop.window()):
+        if run is None or not run.end(phase, why, self.clock.now(), loop=self.runner.period.window()):
             return
         self.s.log.add("run", phase=phase, why=why, prog=run.prog, file=run.file)
         if run.file:  # the delay and the error after it: off the tick (the fit is ~0.1 s of numpy)
@@ -210,7 +209,6 @@ class Engine:
         """One tick at link time `t` from the machine's status `st`: the crank angles (rad) to send. The runner of the one tick (host/realrun.py)
         sends what this returns. A folded zero sends what the legs read (no move), and no status."""
         if self._last_t is not None:
-            self.loop.observe(t - self._last_t)
             self.dt_tick = t - self._last_t
         self._last_t = t
         r = np.degrees(st.q)
@@ -303,9 +301,9 @@ class Engine:
         self.last_stat = self.clock.now()
         m, run = self.m, self.run
         msg = getattr(m, "msg", None)
-        lp = self.loop.summary()
+        lp = self.runner.period.summary()
         self.snap = {"state": st.state, "drives": list(st.drives), "fault": st.fault or "", "task": self.task, "note": self.note,
-                     "current": list(self.s.calib.current_ma), **lp, "loop_window": self.loop.window(),
+                     "current": list(self.s.calib.current_ma), **lp, "loop_window": self.runner.period.window(),
                      "cfg_ok": bool(msg is not None and m.holds(msg.cfg)),
                      "theta": [round(float(x), 2) for x in self.theta(r)],
                      "run": None if run is None else {"n": run.n, "phase": run.phase, "prog": run.prog, "dur": run.dur,

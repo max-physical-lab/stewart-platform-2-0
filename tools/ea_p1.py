@@ -8,7 +8,7 @@ a row that did not run is a failure, not a skip.
 Rows (each has a limit; the run's numbers are printed beside it):
   E3.<rig>.<k>       the runbook runs to its end with no refusal, k = 1..RUNS in a row, for each rig (09 A4 EA-P1-soak)
   TAKEOVER.<rig>     a holder whose tab went quiet is taken over within TAKEOVER_S of its last command (09 E3 (2))
-  LOOP.crank-level   the legs loop over LOOP_S: p99 period <= P99_MS, overruns <= OVERRUN_PCT (04 §4.4; looptime.OVERRUN)
+  LOOP.crank-level   the legs loop over LOOP_S: p99 period <= P99_MS, overruns <= OVERRUN_PCT (04 §4.4; realrun.OVERRUN)
 Not here yet: 09 A4's frame-build p99 (`sh tools/rtf.sh`), which the coordinator's definition of EA-P1 leaves out.
 """
 
@@ -78,7 +78,7 @@ def loop_row(window: dict | None) -> Row:
         return Row("LOOP.crank-level", False, "no loops", limit, "the loop did not run in the window")
     if window.get("p99_ms") is None:
         return Row("LOOP.crank-level", False, "no p99", limit,
-                   "the window carries no p99_ms: LoopStats keeps no period samples (host/looptime.py, P1.7)")
+                   "the window carries no p99_ms: LoopStats keeps no period samples (host/realrun.py, P1.7)")
     pct = 100.0 * window["overruns"] / window["loops"]
     ok = window["p99_ms"] <= P99_MS and pct <= OVERRUN_PCT
     return Row("LOOP.crank-level", ok, f"p99 {window['p99_ms']:.2f} ms, overruns {pct:.2f} % of {window['loops']}", limit)

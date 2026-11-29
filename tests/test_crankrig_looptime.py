@@ -1,6 +1,6 @@
-"""host/looptime.py's p99: nearest rank over 0.01 ms bins (the upper edge reported), an overflow bin at 100 ms, window vs life."""
+"""host/realrun.py's p99: nearest rank over 0.01 ms bins (the upper edge reported), an overflow bin at 100 ms, window vs life."""
 
-from host.looptime import LoopStats
+from host.realrun import LoopStats
 
 
 def test_no_iteration_has_no_p99():

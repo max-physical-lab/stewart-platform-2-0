@@ -16,7 +16,7 @@ from host.calverbs import ZERO_SOURCES, current, zero_apply
 from host import crankverbs as crank
 from host.refused import Refused
 from host.crankmode import Engine
-from host.realrun import RealRunner
+from host.realrun import LoopStats, RealRunner
 
 
 class Clock:
@@ -71,7 +71,7 @@ class Machine:
 
 def session(machine: Machine, rev: int | None = 3):
     calib = SimpleNamespace(zero_error=np.zeros(6), turns=(0,) * 6, current_ma=(1000,) * 6, rev=rev)
-    return SimpleNamespace(machine=machine, calib=calib, clock=Clock(), log=Log(), runner=SimpleNamespace(stop=lambda: None, lock=_NoLock(), attach=lambda host: None))
+    return SimpleNamespace(machine=machine, calib=calib, clock=Clock(), log=Log(), runner=SimpleNamespace(stop=lambda: None, lock=_NoLock(), attach=lambda host: None, period=LoopStats(800.0)))
 
 
 class _NoLock:
