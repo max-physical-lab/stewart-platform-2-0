@@ -67,7 +67,7 @@
 - 該腿自己的 lag：10.9–14.8 ms，中位數 11.8 ms（Master 的 10.5–15.5、中位 ~11.75）。
 - 舊的全六腿平均：重連前 40.3–51.9 ms（175942–175951，七個 run）；重連後 1.8–2.5 ms（175958 起）。Master (a) 的 40–52 與 1.8–2.5 成立。
 - 六腿誤差 max：舊規則 1.85–8.05°（重連前 5.1–8.0°）；新規則 0.59–1.43°；未移位的 raw 2.14–3.64°。Master (a) 的 raw 2.1–3.6° 成立。
-- **與 Master (b) 不符的地方**：Master 說移位後 ≤1.14°。我們在 180003、180010、180021 量到 1.43、1.30、1.23°；其餘 22 個 ≤ 1.04°。差在這三個 run。待 Master 確認其計算（只算移動腿？去掉首尾 tick？）。
+- **與 Master (b) 不符的地方**：Master 說移位後 ≤1.14°。Master (b) 不成立：180003 1.43、180010 1.30、180021 1.23；其餘 22 個 ≤ 1.12°（最大的是 175942 1.116；先前寫的「≤1.04」是錯的）。待 Master 確認其計算（只算移動腿？去掉首尾 tick？）。
 - 結論：X47 的規則對這批資料選到正確的腿，`tapestat` 不需再改。
 
 **② 26 個 accept 基線（host/accept_motions.json，26 個 motion 共用兩組 baseline）**
@@ -80,5 +80,5 @@
 | sequence（14 run） | 12.73 → 12.73（不變） | 1.637（120000）→ 0.651（115953）；120000 本身 1.637 → 0.56（delay 24.05 → 13.15） |
 
 - 有偏的是：roundtrip 的 delay 與 max；sequence 的 max（delay 在行程 ≥ 5° 的腿上已經夠好，但 max 仍含慢腿造成的誤差）。
-- 未改 `host/accept_motions.json`。pin 的替換是閘的決定（Master／accept 的 owner），這裡只列 old → new。
+- `host/accept_motions.json` 已改寫成新規則（X47/X61，同樣的 66 個 provenance run，沒有新增 run）：roundtrip delay 13.0 → 12.772、max 2.707（112717）→ 2.497（112837）；sequence delay 12.73 → 12.73、max 1.637（120000）→ 0.651（115953）。舊值與理由保留在每組 baseline 的 `x47` 欄（`old`、`rule`）。`tests/test_accept.py` 釘住新值與舊值。
 - `accept.lag_ms` 在 X47 分支上已改為只平均「行程 ≥ 5° 且 `delay_legs` 含有的腿」。

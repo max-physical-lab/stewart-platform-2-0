@@ -8,9 +8,9 @@
  },
  "baseline": {
   "roundtrip": {
-   "max_err_deg": 2.707,
-   "worst_run": "run-20261129-112717",
-   "delay_ms": 13.0,
+   "max_err_deg": 2.497,
+   "worst_run": "run-20261129-112837",
+   "delay_ms": 12.772,
    "step_ms": 193.09,
    "legsd_delay_ms": 13.57,
    "delay_runs": 52,
@@ -69,11 +69,19 @@
     "run-20261129-113541",
     "run-20261129-113546"
    ],
-   "note": "max_err_deg: the legsd per-tick max of the worst run. delay_ms (GATED): the median over runs of host/tapestat.py's lag (accept.lag_ms, legs travelling >= accept.MIN_TRAVEL_DEG). step_ms (reported): median first command to first 0.5 deg step (the move's ease-in). legsd_delay_ms (reported): median of legsd's own per-tick delay."
+   "note": "max_err_deg: the legsd per-tick max of the worst run. delay_ms (GATED): the median over runs of host/tapestat.py's lag (accept.lag_ms, legs travelling >= accept.MIN_TRAVEL_DEG). step_ms (reported): median first command to first 0.5 deg step (the move's ease-in). legsd_delay_ms (reported): median of legsd's own per-tick delay.",
+   "x47": {
+    "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "old": {
+     "max_err_deg": 2.707,
+     "delay_ms": 13.0,
+     "worst_run": "run-20261129-112717"
+    }
+   }
   },
   "sequence": {
-   "max_err_deg": 1.637,
-   "worst_run": "run-20261129-120000",
+   "max_err_deg": 0.651,
+   "worst_run": "run-20261129-115953",
    "delay_ms": 12.73,
    "step_ms": 131.19,
    "legsd_delay_ms": 13.42,
@@ -95,7 +103,15 @@
     "run-20261129-120004",
     "run-20261129-120006"
    ],
-   "note": "max_err_deg: the legsd per-tick max of the worst run. delay_ms (GATED): the median over runs of host/tapestat.py's lag (accept.lag_ms, legs travelling >= accept.MIN_TRAVEL_DEG). step_ms (reported): median first command to first 0.5 deg step (the move's ease-in). legsd_delay_ms (reported): median of legsd's own per-tick delay."
+   "note": "max_err_deg: the legsd per-tick max of the worst run. delay_ms (GATED): the median over runs of host/tapestat.py's lag (accept.lag_ms, legs travelling >= accept.MIN_TRAVEL_DEG). step_ms (reported): median first command to first 0.5 deg step (the move's ease-in). legsd_delay_ms (reported): median of legsd's own per-tick delay.",
+   "x47": {
+    "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+    "old": {
+     "max_err_deg": 1.637,
+     "delay_ms": 12.73,
+     "worst_run": "run-20261129-120000"
+    }
+   }
   }
  },
  "speeds_deg_s": [
@@ -126,13 +142,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 2.707,
-    "worst_run": "run-20261129-112717",
-    "delay_ms": 13.0,
+    "max_err_deg": 2.497,
+    "worst_run": "run-20261129-112837",
+    "delay_ms": 12.772,
     "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
-    "n_runs": 52
+    "n_runs": 52,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 2.707,
+      "delay_ms": 13.0,
+      "worst_run": "run-20261129-112717"
+     }
+    }
    }
   },
   {
@@ -158,13 +182,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 2.707,
-    "worst_run": "run-20261129-112717",
-    "delay_ms": 13.0,
+    "max_err_deg": 2.497,
+    "worst_run": "run-20261129-112837",
+    "delay_ms": 12.772,
     "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
-    "n_runs": 52
+    "n_runs": 52,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 2.707,
+      "delay_ms": 13.0,
+      "worst_run": "run-20261129-112717"
+     }
+    }
    }
   },
   {
@@ -190,13 +222,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 2.707,
-    "worst_run": "run-20261129-112717",
-    "delay_ms": 13.0,
+    "max_err_deg": 2.497,
+    "worst_run": "run-20261129-112837",
+    "delay_ms": 12.772,
     "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
-    "n_runs": 52
+    "n_runs": 52,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 2.707,
+      "delay_ms": 13.0,
+      "worst_run": "run-20261129-112717"
+     }
+    }
    }
   },
   {
@@ -222,13 +262,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 2.707,
-    "worst_run": "run-20261129-112717",
-    "delay_ms": 13.0,
+    "max_err_deg": 2.497,
+    "worst_run": "run-20261129-112837",
+    "delay_ms": 12.772,
     "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
-    "n_runs": 52
+    "n_runs": 52,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 2.707,
+      "delay_ms": 13.0,
+      "worst_run": "run-20261129-112717"
+     }
+    }
    }
   },
   {
@@ -254,13 +302,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 2.707,
-    "worst_run": "run-20261129-112717",
-    "delay_ms": 13.0,
+    "max_err_deg": 2.497,
+    "worst_run": "run-20261129-112837",
+    "delay_ms": 12.772,
     "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
-    "n_runs": 52
+    "n_runs": 52,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 2.707,
+      "delay_ms": 13.0,
+      "worst_run": "run-20261129-112717"
+     }
+    }
    }
   },
   {
@@ -286,13 +342,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 2.707,
-    "worst_run": "run-20261129-112717",
-    "delay_ms": 13.0,
+    "max_err_deg": 2.497,
+    "worst_run": "run-20261129-112837",
+    "delay_ms": 12.772,
     "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
-    "n_runs": 52
+    "n_runs": 52,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 2.707,
+      "delay_ms": 13.0,
+      "worst_run": "run-20261129-112717"
+     }
+    }
    }
   },
   {
@@ -318,13 +382,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 2.707,
-    "worst_run": "run-20261129-112717",
-    "delay_ms": 13.0,
+    "max_err_deg": 2.497,
+    "worst_run": "run-20261129-112837",
+    "delay_ms": 12.772,
     "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
-    "n_runs": 52
+    "n_runs": 52,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 2.707,
+      "delay_ms": 13.0,
+      "worst_run": "run-20261129-112717"
+     }
+    }
    }
   },
   {
@@ -350,13 +422,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 2.707,
-    "worst_run": "run-20261129-112717",
-    "delay_ms": 13.0,
+    "max_err_deg": 2.497,
+    "worst_run": "run-20261129-112837",
+    "delay_ms": 12.772,
     "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
-    "n_runs": 52
+    "n_runs": 52,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 2.707,
+      "delay_ms": 13.0,
+      "worst_run": "run-20261129-112717"
+     }
+    }
    }
   },
   {
@@ -382,13 +462,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 2.707,
-    "worst_run": "run-20261129-112717",
-    "delay_ms": 13.0,
+    "max_err_deg": 2.497,
+    "worst_run": "run-20261129-112837",
+    "delay_ms": 12.772,
     "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
-    "n_runs": 52
+    "n_runs": 52,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 2.707,
+      "delay_ms": 13.0,
+      "worst_run": "run-20261129-112717"
+     }
+    }
    }
   },
   {
@@ -414,13 +502,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 2.707,
-    "worst_run": "run-20261129-112717",
-    "delay_ms": 13.0,
+    "max_err_deg": 2.497,
+    "worst_run": "run-20261129-112837",
+    "delay_ms": 12.772,
     "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
-    "n_runs": 52
+    "n_runs": 52,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 2.707,
+      "delay_ms": 13.0,
+      "worst_run": "run-20261129-112717"
+     }
+    }
    }
   },
   {
@@ -446,13 +542,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 2.707,
-    "worst_run": "run-20261129-112717",
-    "delay_ms": 13.0,
+    "max_err_deg": 2.497,
+    "worst_run": "run-20261129-112837",
+    "delay_ms": 12.772,
     "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
-    "n_runs": 52
+    "n_runs": 52,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 2.707,
+      "delay_ms": 13.0,
+      "worst_run": "run-20261129-112717"
+     }
+    }
    }
   },
   {
@@ -478,13 +582,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 2.707,
-    "worst_run": "run-20261129-112717",
-    "delay_ms": 13.0,
+    "max_err_deg": 2.497,
+    "worst_run": "run-20261129-112837",
+    "delay_ms": 12.772,
     "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
-    "n_runs": 52
+    "n_runs": 52,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 2.707,
+      "delay_ms": 13.0,
+      "worst_run": "run-20261129-112717"
+     }
+    }
    }
   },
   {
@@ -510,13 +622,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 2.707,
-    "worst_run": "run-20261129-112717",
-    "delay_ms": 13.0,
+    "max_err_deg": 2.497,
+    "worst_run": "run-20261129-112837",
+    "delay_ms": 12.772,
     "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
-    "n_runs": 52
+    "n_runs": 52,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 2.707,
+      "delay_ms": 13.0,
+      "worst_run": "run-20261129-112717"
+     }
+    }
    }
   },
   {
@@ -542,13 +662,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 2.707,
-    "worst_run": "run-20261129-112717",
-    "delay_ms": 13.0,
+    "max_err_deg": 2.497,
+    "worst_run": "run-20261129-112837",
+    "delay_ms": 12.772,
     "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
-    "n_runs": 52
+    "n_runs": 52,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 2.707,
+      "delay_ms": 13.0,
+      "worst_run": "run-20261129-112717"
+     }
+    }
    }
   },
   {
@@ -574,13 +702,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 2.707,
-    "worst_run": "run-20261129-112717",
-    "delay_ms": 13.0,
+    "max_err_deg": 2.497,
+    "worst_run": "run-20261129-112837",
+    "delay_ms": 12.772,
     "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
-    "n_runs": 52
+    "n_runs": 52,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 2.707,
+      "delay_ms": 13.0,
+      "worst_run": "run-20261129-112717"
+     }
+    }
    }
   },
   {
@@ -606,13 +742,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 2.707,
-    "worst_run": "run-20261129-112717",
-    "delay_ms": 13.0,
+    "max_err_deg": 2.497,
+    "worst_run": "run-20261129-112837",
+    "delay_ms": 12.772,
     "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
-    "n_runs": 52
+    "n_runs": 52,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 2.707,
+      "delay_ms": 13.0,
+      "worst_run": "run-20261129-112717"
+     }
+    }
    }
   },
   {
@@ -638,13 +782,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 2.707,
-    "worst_run": "run-20261129-112717",
-    "delay_ms": 13.0,
+    "max_err_deg": 2.497,
+    "worst_run": "run-20261129-112837",
+    "delay_ms": 12.772,
     "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
-    "n_runs": 52
+    "n_runs": 52,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 2.707,
+      "delay_ms": 13.0,
+      "worst_run": "run-20261129-112717"
+     }
+    }
    }
   },
   {
@@ -670,13 +822,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 2.707,
-    "worst_run": "run-20261129-112717",
-    "delay_ms": 13.0,
+    "max_err_deg": 2.497,
+    "worst_run": "run-20261129-112837",
+    "delay_ms": 12.772,
     "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
-    "n_runs": 52
+    "n_runs": 52,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 2.707,
+      "delay_ms": 13.0,
+      "worst_run": "run-20261129-112717"
+     }
+    }
    }
   },
   {
@@ -702,13 +862,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 2.707,
-    "worst_run": "run-20261129-112717",
-    "delay_ms": 13.0,
+    "max_err_deg": 2.497,
+    "worst_run": "run-20261129-112837",
+    "delay_ms": 12.772,
     "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
-    "n_runs": 52
+    "n_runs": 52,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 2.707,
+      "delay_ms": 13.0,
+      "worst_run": "run-20261129-112717"
+     }
+    }
    }
   },
   {
@@ -734,13 +902,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 2.707,
-    "worst_run": "run-20261129-112717",
-    "delay_ms": 13.0,
+    "max_err_deg": 2.497,
+    "worst_run": "run-20261129-112837",
+    "delay_ms": 12.772,
     "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
-    "n_runs": 52
+    "n_runs": 52,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 2.707,
+      "delay_ms": 13.0,
+      "worst_run": "run-20261129-112717"
+     }
+    }
    }
   },
   {
@@ -766,13 +942,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 2.707,
-    "worst_run": "run-20261129-112717",
-    "delay_ms": 13.0,
+    "max_err_deg": 2.497,
+    "worst_run": "run-20261129-112837",
+    "delay_ms": 12.772,
     "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
-    "n_runs": 52
+    "n_runs": 52,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 2.707,
+      "delay_ms": 13.0,
+      "worst_run": "run-20261129-112717"
+     }
+    }
    }
   },
   {
@@ -798,13 +982,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 2.707,
-    "worst_run": "run-20261129-112717",
-    "delay_ms": 13.0,
+    "max_err_deg": 2.497,
+    "worst_run": "run-20261129-112837",
+    "delay_ms": 12.772,
     "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
-    "n_runs": 52
+    "n_runs": 52,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 2.707,
+      "delay_ms": 13.0,
+      "worst_run": "run-20261129-112717"
+     }
+    }
    }
   },
   {
@@ -830,13 +1022,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 2.707,
-    "worst_run": "run-20261129-112717",
-    "delay_ms": 13.0,
+    "max_err_deg": 2.497,
+    "worst_run": "run-20261129-112837",
+    "delay_ms": 12.772,
     "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
-    "n_runs": 52
+    "n_runs": 52,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 2.707,
+      "delay_ms": 13.0,
+      "worst_run": "run-20261129-112717"
+     }
+    }
    }
   },
   {
@@ -862,13 +1062,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 2.707,
-    "worst_run": "run-20261129-112717",
-    "delay_ms": 13.0,
+    "max_err_deg": 2.497,
+    "worst_run": "run-20261129-112837",
+    "delay_ms": 12.772,
     "step_ms": 193.09,
     "legsd_delay_ms": 13.57,
     "delay_runs": 52,
-    "n_runs": 52
+    "n_runs": 52,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 2.707,
+      "delay_ms": 13.0,
+      "worst_run": "run-20261129-112717"
+     }
+    }
    }
   },
   {
@@ -990,13 +1198,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 1.637,
-    "worst_run": "run-20261129-120000",
+    "max_err_deg": 0.651,
+    "worst_run": "run-20261129-115953",
     "delay_ms": 12.73,
     "step_ms": 131.19,
     "legsd_delay_ms": 13.42,
     "delay_runs": 14,
-    "n_runs": 14
+    "n_runs": 14,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 1.637,
+      "delay_ms": 12.73,
+      "worst_run": "run-20261129-120000"
+     }
+    }
    }
   },
   {
@@ -1118,13 +1334,21 @@
     ]
    ],
    "baseline": {
-    "max_err_deg": 1.637,
-    "worst_run": "run-20261129-120000",
+    "max_err_deg": 0.651,
+    "worst_run": "run-20261129-115953",
     "delay_ms": 12.73,
     "step_ms": 131.19,
     "legsd_delay_ms": 13.42,
     "delay_runs": 14,
-    "n_runs": 14
+    "n_runs": 14,
+    "x47": {
+     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
+     "old": {
+      "max_err_deg": 1.637,
+      "delay_ms": 12.73,
+      "worst_run": "run-20261129-120000"
+     }
+    }
    }
   }
  ],

@@ -58,10 +58,12 @@ def test_each_motion_carries_its_baseline_and_the_sequence_is_the_pinned_one():
 
 def test_the_baseline_pins_both_delay_columns_and_the_worst_runs():
     b = accept.load()["baseline"]
-    assert b["roundtrip"]["max_err_deg"] == 2.707 and b["roundtrip"]["worst_run"] == "run-20261129-112717"
+    assert b["roundtrip"]["max_err_deg"] == 2.497 and b["roundtrip"]["worst_run"] == "run-20261129-112837"  # X47: the per-leg rule (old 2.707 / 112717)
     assert b["roundtrip"]["n_runs"] == 52 and b["roundtrip"]["delay_runs"] == 52
-    assert b["sequence"]["max_err_deg"] == 1.637 and b["sequence"]["worst_run"] == "run-20261129-120000"
+    assert b["sequence"]["max_err_deg"] == 0.651 and b["sequence"]["worst_run"] == "run-20261129-115953"  # X47 (old 1.637 / 120000)
     assert b["sequence"]["n_runs"] == 14 and b["sequence"]["delay_runs"] == 14
+    assert b["roundtrip"]["x47"]["old"] == {"max_err_deg": 2.707, "delay_ms": 13.0, "worst_run": "run-20261129-112717"}
+    assert b["sequence"]["x47"]["old"] == {"max_err_deg": 1.637, "delay_ms": 12.73, "worst_run": "run-20261129-120000"}
     for kind in ("roundtrip", "sequence"):
         assert b[kind]["delay_ms"] > 0 and 10 < b[kind]["legsd_delay_ms"] < 20  # like-for-like (gated) and legsd's own (kept)
 
