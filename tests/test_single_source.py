@@ -38,8 +38,8 @@ RULES: dict[str, Rule] = {
     "marker 0.75": Rule(r"marker\s*=\s*0\.75 \*", PY),
     "glide lambda": Rule(r"lambda sp: plan_path", ("host/*.py",), only=("host/modectx.py",)),
     "KFSpec()": Rule(r"KFSpec\(\)", ("host/*.py",), only=("host/modectx.py",)),
-    "FIRST_SCALE": Rule(r"^FIRST_SCALE\s*=", ("host/*.py",)),
-    "RUNG": Rule(r"^RUNG\s*=", ("host/*.py",)),
+    "FIRST_SCALE": Rule(r"^FIRST_SCALE\s*=", ("host/*.py",), only=("host/ladder.py",)),
+    "RUNG": Rule(r"^RUNG\s*=", ("host/*.py",), only=("host/ladder.py",)),
     "machine IPs": Rule(r"100\.118\.39\.104|100\.79\.106\.79", ("*.py", "*.sh", "*.mjs", "*.js", "lab"),
                         only=("deploy/endpoints.json",), skip=("tests/",)),  # 07 P4.1c: tests pin the values they check
 }
