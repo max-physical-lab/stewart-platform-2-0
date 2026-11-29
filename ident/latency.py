@@ -17,6 +17,8 @@ import numpy as np
 from balance.kin import CrankIK, pose_rotation
 from host.scripts import smoothstep
 
+from .calibrate import HOME
+
 GRID = 2e-3  # s: the scan's step, then parabolic
 FINE = 1 / 400  # s: the encoder track's grid
 
@@ -24,8 +26,8 @@ FINE = 1 / 400  # s: the encoder track's grid
 def excite(t: float) -> np.ndarray:
     """A pose (mm, deg) about home at s after the start: three incommensurate sines, faded in over 1 s (no jump)."""
     f = smoothstep(t)
-    return f * np.array([0.0, 0.0, 30.0, 6 * np.sin(2 * np.pi * 2.3 * t), 5 * np.sin(2 * np.pi * 1.7 * t + 0.7),
-                         4 * np.sin(2 * np.pi * 1.1 * t + 1.9)]) + np.array([0.0, 0.0, 0.0, 0, 0, 0])
+    return f * (HOME + np.array([0.0, 0.0, 0.0, 6 * np.sin(2 * np.pi * 2.3 * t), 5 * np.sin(2 * np.pi * 1.7 * t + 0.7),
+                                 4 * np.sin(2 * np.pi * 1.1 * t + 1.9)]))
 
 
 def track(run, ik: CrankIK, trim=None) -> tuple[np.ndarray, np.ndarray]:

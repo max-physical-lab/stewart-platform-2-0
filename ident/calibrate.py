@@ -16,11 +16,15 @@ from pathlib import Path
 import numpy as np
 
 from balance.kin import CrankIK
+from space.scene import ASSETS
 
 from . import level
 from .homing import Homing
 
-HOME = np.array([0.0, 0.0, 30.0, 0.0, 0.0, 0.0])  # motion_space.json home
+# the motion space's home (its one owner: space/, `npm run space`): where the twin rests and every pose set below is laid out about.
+# It was z 30 when the sets were designed (ident/design.py); a later space moved it (z 32.5, 11-29) and a copy of the old number made
+# every script refused (host/realscripts.py: "the twin's home is not the stream's"). The sets are offsets: each run certifies them.
+HOME = np.array(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
 
 
 def _at(*d) -> np.ndarray:
