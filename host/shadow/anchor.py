@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from host.minjerk import along
+from host.plan import min_jerk
 
 PULL_S, HOLD_S = 0.15, 0.05  # s: the min-jerk path, the hold at its end
 SETTLE_S = 0.1  # link s after an anchor its readings are masked (`settle`)
@@ -26,7 +26,7 @@ class Pull:
         self.end = t0 + PULL_S + HOLD_S
 
     def __call__(self, t: float) -> np.ndarray:
-        return along(self.q_from, self.q_to, (t - self.t0) / PULL_S)
+        return self.q_from + (self.q_to - self.q_from) * min_jerk((t - self.t0) / PULL_S)[0]
 
 
 class Anchors:

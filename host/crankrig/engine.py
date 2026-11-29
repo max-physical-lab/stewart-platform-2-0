@@ -18,7 +18,8 @@ from host import calib as _calib
 from host import tape as record, tapestat as runstat
 from source import provenance
 
-from host.minjerk import min_jerk
+from host import accel_bound
+from host.plan import min_jerk
 
 from .crankmap import Refused, err_limit, parse_start, q_th, size_run, th_q
 from . import recover
@@ -152,6 +153,9 @@ class Engine:
         for i in legs:
             dq[i] = th_q(i, th) - self.zero[i] - self.c[i]
         T = max(0.5, 1.875 * float(np.abs(dq).max()) / peak)
+        a = accel_bound.move_peak_accel(float(np.abs(dq).max()), T)
+        if not accel_bound.within(a):
+            raise Refused(f"move: peak acceleration {a:.0f} deg/s² > the cap {accel_bound.A_LIM:g} (over {T:.2f} s): slower or shorter")
         self.ramp = {"c0": self.c.copy(), "dq": dq, "T": T, "t0": self.clock.now(), "legs": legs, "th": th, "trim": False}
         self.task = f"move {legs} -> {th:g}"
         self.log("move", legs, "->", th, "raw delta", dq.round(1).tolist(), "T", round(T, 1))

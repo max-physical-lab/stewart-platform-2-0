@@ -30,10 +30,9 @@ def _module_level_defs(names, where=None):
     return found
 
 
-@pytest.mark.xfail(strict=True, reason="P1.14b2 open: host/plan.py keeps its copy; it is a closure file, so the single definition waits for the stamp day")
-def test_min_jerk_is_defined_once_in_host_minjerk():
+def test_min_jerk_is_defined_once_in_host_plan():
     found = _module_level_defs({"min_jerk", "minjerk"})
-    assert found == {"min_jerk": ["host/minjerk.py"]}, found
+    assert found == {"min_jerk": ["host/plan.py"]}, found
 
 
 def test_the_limits_are_defined_once_in_rigdata():
