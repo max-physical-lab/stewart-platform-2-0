@@ -66,6 +66,9 @@ def build(spec: machsel.MachineSpec, scale: float, log_path, emit, lease):
         rig = rig_of()
         live = RealLive(s, spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"])
         attach(live, machsel.rig_kind(), str(paths.runs_dir()))
+        if spec.serial is not None:  # a device by serial: a pulled cable is taken down to absent, and looked for again (host/relink.py)
+            from .relink import Unplug  # noqa: PLC0415
+            live.companions.append(Unplug(live, scale if spec.kind == "emu" else 1.0, log_path))
         hostframe.drawn(s.ready()[0]).target([0, 0, 0, 0, 0, 0])  # its IK kernels loaded now, not by the first frame
     except BaseException:
         s.close()

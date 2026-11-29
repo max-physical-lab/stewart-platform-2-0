@@ -80,6 +80,18 @@ class RealLive(Stops, Drive):
         """No device behind the session yet (host/absent.py): nothing drives, and the frames say `no_device`."""
         return isinstance(self.session.machine, AbsentMachine)
 
+    def demote(self, why: str, scale: float, log_path) -> None:
+        """The device's port is gone (host/relink.py Unplug): this session becomes an absent one, the old session is closed (its drives told
+        stop: braked and holding), and the device is looked for again (a Relink, started now). The pages see `no_device` from the next frame."""
+        from .relink import Relink  # noqa: PLC0415
+        old = self.session
+        self.session = Session.absent(why)
+        old.close(stop=True)
+        relink = Relink(self, self.spec, scale, log_path)
+        self.companions.append(relink)
+        if self.thread.is_alive():
+            relink.start()
+
     def adopt(self, session: Session, spec: machsel.MachineSpec) -> None:
         """The device an absent hub waited for is here (host/relink.py): its session takes over, and a crank-level rig's loop is made for it
         and started with the session's threads. The absent session is closed (it has nothing to stop)."""
@@ -90,6 +102,8 @@ class RealLive(Stops, Drive):
             attach(self, self.rig_kind, str(paths.runs_dir()))
             if self.thread.is_alive() and self.crank is not None:
                 self.crank.start()
+        if not self.absent:  # the device is back: held (nothing moves until a page releases and enables; the opened G474 is stopped too)
+            self.hold("the device came back: held until a page releases and enables")
 
     def stop(self) -> None:
         """Past this nothing of the session runs: threads ended, the tick loop stopped, the drives told stop (braked and holding), the port let go."""

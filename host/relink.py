@@ -47,3 +47,41 @@ class Relink:
                 owner.claim(spec.device, f"host.server {spec}")
             self.live.adopt(session, spec)
             return
+
+
+class Unplug:
+    """A companion of RealLive for a connected real:sn: session: when its link is down AND its port is gone (the USB was pulled, and a replug
+    re-enumerates it under another /dev/cu.*), the session is taken down to an absent one and host/relink.py looks for the device again.
+
+    A link that is down while its port is still there stays what it is (a silent drive: link_down, the machine's own reconnect). The hold does
+    not change: the old session's close stops the drives (braked and holding), and nothing resumes by itself (RealLive.demote, RealLive.adopt)."""
+
+    def __init__(self, live, scale: float, log_path, period: float = 0.5):
+        self.live, self.scale, self.log_path, self.period = live, scale, log_path, period
+        self._halt = threading.Event()
+        self._thread = threading.Thread(target=self._run, name="real-unplug", daemon=True)
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._halt.set()
+        if self._thread.is_alive() and self._thread is not threading.current_thread():
+            self._thread.join(2.0)
+
+    def check(self) -> bool:
+        """One look: True when the session was taken down (the thread ends)."""
+        live = self.live
+        if live.absent or live.spec.serial is None or getattr(live.session.machine, "lost", None) is None:
+            return False  # (connected, or not a device by serial: nothing to judge)
+        try:
+            machsel.resolve(machsel.MachineSpec(live.spec.kind, None, live.spec.serial))
+        except machsel.NoDevice as e:
+            live.demote(str(e), self.scale, self.log_path)
+            return True
+        return False  # (the port is there: the link's own reconnect goes on)
+
+    def _run(self) -> None:
+        while not self._halt.wait(self.period):
+            if self.check():
+                return

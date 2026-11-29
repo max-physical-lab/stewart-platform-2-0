@@ -62,6 +62,7 @@ def test_retries_until_the_device_is_there_and_takes_it_over(monkeypatch):
     monkeypatch.setattr(machsel, "resolve", resolve)
     monkeypatch.setattr(relink_mod.Session, "open", classmethod(lambda cls, spec, scale=1.0, log_path=None: fresh))
     monkeypatch.setattr(relink_mod.owner, "claim", lambda device, label: None)
+    monkeypatch.setattr(RealLive, "hold", lambda self, why=None, keep_label=False: None)  # (the fake session has no runner)
     r = relink_mod.Relink(live, live.spec, 1.0, None)
     r._run()
     assert r.tries == 3
