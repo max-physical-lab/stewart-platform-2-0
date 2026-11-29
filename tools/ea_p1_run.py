@@ -171,17 +171,24 @@ def main() -> int:
                 run_rig(rig, state, rows)
             except Exception as e:  # noqa: BLE001 — every rig's rows are judged, a crash included
                 rows.append(ea_p1.Row(f"E3.{rig}.1", False, "crashed", "runbook to its end", f"{type(e).__name__}: {e}"))
-        proc, url = start_hub("crank-level", state)
         try:
-            if hub_up(url):
-                rows.append(ea_p1.loop_row(loop_window(url, ea_p1.LOOP_S)))
-            else:
-                rows.append(ea_p1.loop_row(None))
-        finally:
-            proc.terminate()
-            proc.wait(20)
+            rows.append(loop_row(state))
+        except Exception as e:  # noqa: BLE001 — the rows so far are printed whatever the loop did
+            rows.append(ea_p1.Row("LOOP.crank-level", False, "crashed", f"p99 <= {ea_p1.P99_MS:g} ms", f"{type(e).__name__}: {e}"))
     print("EA_P1_JSON " + json.dumps({"rows": [r.__dict__ for r in rows]}))
     return 0
+
+
+def loop_row(state: Path) -> ea_p1.Row:
+    """The crank-level hub over LOOP_S: its loop window's row (the hub is stopped whatever happens)."""
+    proc, url = start_hub("crank-level", state)
+    try:
+        if not hub_up(url):
+            return ea_p1.loop_row(None)
+        return ea_p1.loop_row(loop_window(url, ea_p1.LOOP_S))
+    finally:
+        proc.terminate()
+        proc.wait(20)
 
 
 if __name__ == "__main__":
