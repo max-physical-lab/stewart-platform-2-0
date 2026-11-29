@@ -103,7 +103,7 @@ while :; do
   if unsafe "$s"; then
     count=0
     for p in $(tree); do "$tp" -b -p "$p" 2>/dev/null && count=$((count + 1)); done  # every tick: a job started meanwhile is caught
-    [ "$low" = 0 ] && log "unsafe (status: ${s:-no answer}): $count lane processes demoted to background QoS"
+    [ "$low" = 0 ] && log "unsafe: $count lane processes demoted to background QoS (status: ${s:-no answer})"  # count first: the 400-char cut eats a long status
     low=1
     : >"$dir/lanewatch.demoted"
   else

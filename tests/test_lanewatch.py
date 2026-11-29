@@ -246,7 +246,7 @@ def test_both_status_shapes_decide_the_same_way(tmp_path):
         w = subprocess.run(["sh", str(WATCH)], env=_env(d, _shape(tmp_path, name, body), 1), capture_output=True, text=True, timeout=30)
         assert w.returncode == 0, (name, w.stderr)
         log = _log(d)
-        assert ("unsafe (status:" in log) == unsafe, (name, log)
+        assert ("lane processes demoted to background QoS (status:" in log) == unsafe, (name, log)
 
 
 def test_a_restart_after_a_demotion_releases_the_jobs_it_finds_demoted(tmp_path):
