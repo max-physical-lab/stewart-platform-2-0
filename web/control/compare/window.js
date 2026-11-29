@@ -1,0 +1,74 @@
+// The Compare window (docs/unify-plan/05 P2.5): the shadow's numbers on the desk, beside the instruments. Small: the state chip, the
+// window's rms and its delay. Medium: each leg's residual (res.now, panels/legbars.js), the window's max and bias, the pose residual,
+// the anchor's age, coverage and lag, what the shadow does not model, a 10 s chart of the shadow's residual and the command lag, and
+// Shadow on/off (the `shadow` verb, free, 12 §3.1). Shown only where the host has a shadow (configure); a sim page never builds it.
+// Angles arrive in radians (metrics.py) and are shown in degrees.
+import { timeChart } from '../chart/timechart.js';
+import { legBars, legLag } from '../panels/legbars.js';
+import { num } from '../readout.js';
+import { el } from '../ui.js';
+
+const DEG = 180 / Math.PI;
+const LEG_SCALE = 0.5; // deg: a leg's residual bar's full width
+const TONE = { tracking: 'ok', drift: 'alarm', uncal: 'hot', warming: 'hot', paused: 'hot', lost: 'muted', off: 'muted' };
+const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+const deg = (x) => (x == null ? null : x * DEG);
+
+// the block's words: the chip's text and tone (pure)
+export function stateWords(s) {
+  if (!s) return { text: 'OFF', tone: 'muted' };
+  if (s.state === 'uncal') return { text: 'UNCAL', tone: TONE.uncal };
+  return { text: String(s.state ?? 'off').toUpperCase(), tone: TONE[s.state] ?? 'muted' };
+}
+
+// the window's summary numbers of a block (pure): rms and delay in their units, degrees and milliseconds, null where unknown
+export function summary(s) {
+  const r = s?.res ?? {};
+  return { rms: deg(r.rms), max: deg(r.max), bias: deg(r.bias), delay: r.delay_ms ?? null, n: r.n ?? 0,
+    pose: r.pose ?? null, age: s?.anchor?.age_s ?? null, coverage: s?.cost?.coverage ?? null, lag: s?.lag_s ?? null,
+    unmodeled: s?.unmodeled ?? null, legs: r.now ?? null, rt: s?.cost?.rt ?? null };
+}
+
+/** @param {object} desk  @param {{ send: Function, feed: object }} o  send: the link's (a `shadow` command); feed: the shared time feed */
+export function compareWindow(desk, { send, feed }) {
+  const chip = el('span', { class: 'chip muted' }, 'OFF');
+  const rms = el('span', { class: 'val' }, '–'), delay = el('span', { class: 'val' }, '–');
+  const legBox = el('div', { class: 'legs' }), legs = legBars(legBox, { label: (i) => `L${i}` });
+  const extra = el('div', { class: 'muted' }, '');
+  const btn = el('button', { class: 'btn', type: 'button', style: 'color: var(--panel-ink); white-space: nowrap; width: max-content' }, 'shadow off');
+  btn.addEventListener('click', () => send({ type: 'shadow', action: btn.dataset.next ?? 'off' }));
+  const canvas = el('canvas');
+  timeChart(canvas, feed, { unit: '°', range: { floor: 0.2 }, ticks: (lo, hi) => [lo, hi], series: [
+    { get: (b) => b.shadowRms, color: '--amber', label: (b) => num(b.shadowRms, 3) },
+    { get: (b) => b.cmdLagRms, color: '--sky', label: (b) => num(b.cmdLagRms, 3) }] });
+  const win = desk.add({ id: 'compare', kind: 'panel', title: 'Compare', sizes: ['s', 'm'], widths: { s: 250, m: 300 },
+    end: [chip], body: [
+      el('div', { class: 'meters' }, el('div', { class: 'meter' }, el('span', { class: 'muted' }, 'rms'), rms),
+        el('div', { class: 'meter' }, el('span', { class: 'muted' }, 'delay'), delay)),
+      el('div', { 'data-min': 'm' }, el('div', { class: 'muted' }, 'residual per leg (deg)'), legBox, extra,
+        el('div', { class: 'row' }, btn), el('div', { class: 'chart', 'data-min': 'm', style: 'height:72px' }, canvas)),
+    ] });
+  win.show(false);
+  return {
+    /** the hello: shown where the host has a shadow */
+    configure(on) { win.show(on); },
+    /** a frame: the chip, the numbers, the legs, the note */
+    frame(f) {
+      const s = f?.shadow ?? null, w = stateWords(s), m = summary(s);
+      put(chip, w.text); chip.className = `chip ${w.tone}`;
+      put(rms, m.rms == null ? '–' : `${num(m.rms, 3)}°`);
+      put(delay, m.delay == null ? '–' : `${num(m.delay, 1)} ms`);
+      const per = m.legs ? m.legs.map((x) => deg(x)) : null;
+      legs.update(per, LEG_SCALE);
+      put(extra, `max ${num(m.max, 2)}° · bias ${num(m.bias, 3)}° · ${m.n} reads · lag ${num(m.lag, 2)} s · coverage ${num(m.coverage, 2)}`
+        + `${m.age == null ? '' : ` · anchored ${num(m.age, 1)} s ago`}${m.unmodeled ? ` · unmodelled: ${m.unmodeled}` : ''}`);
+      btn.dataset.next = s && s.state !== 'off' ? 'off' : 'on';
+      put(btn, s && s.state !== 'off' ? 'shadow off' : 'shadow on');
+    },
+    /** the feed's fields for a frame: the shadow's rms and the command lag's, both in degrees (null where unknown) */
+    sample(f) {
+      const s = f?.shadow ?? null;
+      return { shadowRms: deg(s?.res?.rms ?? null), cmdLagRms: legLag(f?.host)?.rms ?? null };
+    },
+  };
+}

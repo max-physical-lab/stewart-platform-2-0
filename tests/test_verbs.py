@@ -19,9 +19,10 @@ OLD_TAKEN = {("sim", "timescale"), ("sim", "preview"), ("sim", "undisturb"), STO
 OLD_KINDS = {"mode", "stream", "move", "script", "stopScript", "ranges", "return", "rally", "power", "sim", "claim", "record"}
 # 04 §7.4: every difference is on purpose. (field, kind) -> (added, removed)
 TAKE = ("claim", "take")  # P1.3b (U2): a person's takeover, every connection may send it (gui_only decides, host/leasing.py)
+SHADOW_ON, SHADOW_OFF = ("shadow", "on"), ("shadow", "off")  # P2.4c: the shadow beside a real machine (12 §3.1), free, refused without SP2_SHADOW
 READY = ("readiness", "get")  # P1.4: every page's, paused too
 DELIBERATE = {
-    ("free", "real"): ({SS, TAKE, READY, ("agent", "arm"), ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "job")}, set()),  # the cal reads (P3.5a): free
+    ("free", "real"): ({SS, TAKE, READY, ("agent", "arm"), ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "job"), SHADOW_ON, SHADOW_OFF}, set()),  # the cal reads (P3.5a): free
     ("free", "sim"): ({TAKE, READY, ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "job")}, {REL}),  # Release is guarded on every kind: the holder's; the cal reads answer on the sim too (P3.5b); agent.arm: a GUI's (P1.11)
     ("drives", "real"): ({"calrun"}, {"stream", "record"}),  # no stream on real; {type: record} is gone (00-R3: script's record); calrun: writes drive (P3.5a)
     ("coalesced", "real"): (set(), {"stream", "ranges"}),  # sim-only types
@@ -41,7 +42,7 @@ def test_derived_policy_equals_previous_except_listed():
             assert _diff(field, kind, old) == DELIBERATE.get((field, kind), (set(), set())), (field, kind)
     assert verbs.policy_for("emu") == verbs.policy_for("real")
     assert verbs.taken("sim") - OLD_TAKEN == {("claim", None), READY} and OLD_TAKEN <= verbs.taken("sim")  # claim: D18 (no simulated time)
-    assert verbs.message_types() == OLD_KINDS - {"record"} | {"readiness", "agent", "legs", "calrun", "fw", "cal"}
+    assert verbs.message_types() == OLD_KINDS - {"record"} | {"readiness", "agent", "legs", "calrun", "fw", "cal", "shadow"}
 
 
 def test_rows_unique_and_type_level_flags_are_uniform():

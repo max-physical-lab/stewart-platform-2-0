@@ -37,6 +37,7 @@ import { makeRefusals } from './refusals.js';
 import { modeNames, PLAN } from './plan.js';
 import { byLeg } from './frameq.js';
 import { instrumentsPanel } from './panels/instruments.js';
+import { shadowTwin } from './compare/shadow.js';
 import { nowPanel } from './panels/now.js';
 import { attachPick } from './pick.js';
 import { makeRouter } from './pointer.js';
@@ -95,7 +96,8 @@ function build(app, link, first) {
   const catcher = makeCatch(app, { sim: link.sim, desk, feed });
   const autos = makeAutos(desk, link.send, app.v); // Return's target and strike (host/returner.py), Rally's wall (host/rallylive.py)
   const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls, router, onLoads: (on) => bar?.loads(on) }); // the world's loads (their gestures are the Disturb tool's)
-  const { timeline, drives, sample } = instrumentsPanel(desk, app, feed, first, { now, disturbs, catcher }); // panels/instruments.js
+  const shadow = shadowTwin(app, desk, { send: link.send, feed }); // the sim beside the real machine (compare/shadow.js): nothing built without one
+  const { timeline, drives, sample } = instrumentsPanel(desk, app, feed, first, { now, disturbs, catcher, shadow }); // panels/instruments.js
   pick = attachPick(app, router, { show: inspect.show, shown: inspect.shown });
   const dropped = settler(); // Stream: after a drop, the target becomes where the host's walk along the wall ended
   attachDrag(app, camera, router, { active: () => slider(mode) && gateOf().ok, streaming: () => mode === 'stream', pose: () => pose.pose(),
@@ -195,7 +197,7 @@ function build(app, link, first) {
       script.configure(m.scripts);
       pose.home(m.home, m.space);
       timeline.home(m.home); timeline.limits(m.crank ?? null, m.restDeg ?? 0);
-      catcher.hello(m);
+      catcher.hello(m); shadow.hello(m);
       autos.hello(m);
       disturbs.hello(m);
       drives.configure(m);
@@ -233,7 +235,7 @@ function build(app, link, first) {
       lock();
       refusals.frame();
       if (f.sim && built.see(f)) rebuilt();
-      catcher.frame(f);
+      catcher.frame(f); shadow.frame(f);
       autos.frame(f);
       disturbs.frame(f);
       const drawn = f.sim ? f.base.pose : host.drawn ?? host.pose; // the real host's `drawn`: the pose its joints are drawn at (the measured one, else the nearest the encoders close on)

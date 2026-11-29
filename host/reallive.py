@@ -50,6 +50,7 @@ class RealLive(Stops, Drive):
         self.board = None  # the board record running or last run (host/boardrec.py; calverbs.board_record)
         self.rig_kind = "platform"  # the served rig (host/realrig.attach sets it); crank: self.crank is its LegsLoop (host/crankrig/loop.py)
         self.crank = None
+        self.shadow = None  # the shadow beside this machine (host/shadow/attach.py): None when SP2_SHADOW is off
         self.inbox = Inbox(REAL_POLICY)
         self.joints = None  # the last solvable pose's joints
         self.late_frames = 0  # frames whose slot had already passed when they were made (the schedule restarts from now: none is made up)

@@ -120,5 +120,8 @@ VERBS: tuple[Verb, ...] = (
     Verb("calrun", "skip.watch", kinds=MACHINE, rigs=frozenset({CRANK}), drives=True, lease="lease", args=args("on:bool apply?:bool"), cli="cal skip-watch --on|--no-on [--apply]",
          summary="the skip monitor: each landing at pose 0 is checked with two stills; with apply, an agreeing skip waits for zero.apply source skip (never automatic; 06 P3.7)",
          owner="P3.7"),
+    # ---- the shadow (12 §3.1, P2.4c): beside the real machine when SP2_SHADOW=1 at start; refused when the session has none ----
+    Verb("shadow", "on", kinds=MACHINE, lease="free", cli="shadow on", summary="the shadow beside this machine: on (tap and child)", owner="P2.4c"),
+    Verb("shadow", "off", kinds=MACHINE, lease="free", cli="shadow off", summary="the shadow off: the tap comes off, the child idles", owner="P2.4c"),
 )
 assert {v.type for v in VERBS if v.type in ("claim", "power", "mode")} and ALL  # (ALL: the default kinds)
