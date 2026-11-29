@@ -30,7 +30,6 @@ def _module_level_defs(names, where=None):
     return found
 
 
-@pytest.mark.xfail(strict=True, reason="open: host/plan.py keeps its copy (a closure file: the single definition waits for the stamp day, and the real path imports host/minjerk.py)")
 def test_min_jerk_is_defined_once():
     found = _module_level_defs({"min_jerk", "minjerk"})
     assert found == {"min_jerk": ["host/minjerk.py"]}, found

@@ -38,6 +38,7 @@ from .planning import Budget, Plan, PlanRig, plan_move  # (the one planner: host
 from .dynamics import Dynamics
 from .delivery import check_rate, spread
 from .machine import ACC, RPM_MAX  # noqa: F401 (RPM_MAX re-exported:) the default cap (the host's parameter: Dynamics.rpm_max)
+from .minjerk import min_jerk  # noqa: F401 (the one definition: host/minjerk.py, the pure home the real path may import; X69)
 
 # Share of the fitted acceleration ceiling a plan may use; the rest is the
 # servo's feedback headroom (delays, leg-to-leg skew, model error).
