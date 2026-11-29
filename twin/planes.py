@@ -45,7 +45,7 @@ def split(meshes: list[tuple[np.ndarray, np.ndarray]], planes) -> list[tuple[np.
                     continue
                 h = trimesh.Trimesh(h.vertices, h.faces)  # merged
                 h.update_faces(h.nondegenerate_faces())  # the caps' zero-area triangles abort CoACD's manifold check
-                h.remove_duplicate_faces()
+                h.update_faces(h.unique_faces())
                 h.fix_normals()
                 if h.is_watertight and h.volume > 1.0:
                     out.append((np.asarray(h.vertices), np.asarray(h.faces)))
