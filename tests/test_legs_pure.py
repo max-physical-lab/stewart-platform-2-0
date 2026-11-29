@@ -236,7 +236,7 @@ def test_loop_stats_count_overruns_and_keep_max_and_mean():
     from host.crankrig.looptime import LoopStats
 
     st = LoopStats(200.0)  # nominal 5 ms; an overrun is beyond 7.5 ms
-    assert st.summary() == {"loop_ms_max": 0.0, "loop_ms_mean": 0.0, "overruns": 0, "loops": 0}
+    assert st.summary() == {"loop_ms_max": 0.0, "loop_ms_mean": 0.0, "overruns": 0, "loops": 0, "p99_ms": None, "p99_samples": 0}
     for p in (0.005, 0.005, 0.0074, 0.0076, 0.012):  # 7.6 ms and 12 ms are overruns; 7.4 ms is not
         st.observe(p)
     s = st.summary()
