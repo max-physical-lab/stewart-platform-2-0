@@ -1,4 +1,4 @@
-// The Calibrate workspace (docs/unify-plan/06 P3.8; U7's Calibrate tab, tabs.js): two windows, the card (legs, history, job) and the
+// The Calibrate workspace (docs/unify-plan/06 P3.8; the Calibration group of Components, library.js): two windows, the card (legs, history, job) and the
 // runbook strip. The tab shows or hides them; this module only reads while its tab is the active one (active(on)): cal.status and
 // cal.job poll, and cal.history comes on open. Every calrun reply is followed by the reads. Replies come in through reply(m) (link.js).
 import { legsCard } from './legs.js';
@@ -8,7 +8,7 @@ import { runbookStrip } from './runbook.js';
 
 const POLL_MS = 1500;
 
-/** @param {object} desk (the tabbed desk: win/desk.js, tabs.js) @param {{ send: (m: object) => void }} o */
+/** @param {object} desk (the library's desk: win/desk.js, library.js) @param {{ send: (m: object) => void }} o */
 export function calibratePanel(desk, { send }) {
   let st = null, job = null, on = false, timer = 0;
   const rev = () => st?.rev;

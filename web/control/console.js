@@ -9,7 +9,7 @@
 //   TIME      a sim's: Pause (pause.js), the time scale (timescale.js: log, to hello.sim.kMax, hatched past what this computer runs)
 //   WORLD     a sim's: the tool of a press on the view (✥ Move | ✋ Hand, pointer.js; M / D) and its Pitcher and Disturb windows
 //   status    why the controls wait (lock), else what a press was refused (say, 4 s), else ready: one line, always there
-//   foot      the workspace tabs (tabs.js), Ghost, View ▾ (viewmenu.js), ⌘K (palette.js: the commands)
+//   foot      Components (a phone's: library.js; a desktop's is at the top left), Ghost, View ▾ (viewmenu.js), ⌘K (palette.js)
 // A phone (body.phone, win/phone.js): across the top, head + E-stop and MODE, its ⋯ opens the rest under them.
 import { LO, ceiling, cut, rateText, settle } from './timescale.js';
 import { icon } from './disturb/gicons.js';
@@ -21,8 +21,8 @@ const READY = 'ready';
 
 // modes: [[id, label, title, group]] (modebar.js modeList); onMode(id); onGhost(on); onRate(k); onStop() (E-stop: sent
 // always); onEndLoads(); feed: the charts' (its window); onReset: the layout; show: Show's nodes; pause: Pause (pause.js);
-// machine: machinePill(); lease: its root (lease.js); tabs: the tab bar's root; palette: the ⌘K button; away: the desk's
-// tabs handle (tabs.js away / isAway), for the WORLD row's window toggles.
+// machine: machinePill(); lease: its root (lease.js); tabs: the phone's Components button; palette: the ⌘K button; away: the
+// library's handle (library.js away / isAway), for the WORLD row's window toggles.
 export function makeConsole({ modes, onMode, onGhost, onRate, onStop, onEndLoads = () => {}, feed, onReset, show, pause,
   machine = null, lease = null, tabs = null, palette = null, away = null }) {
   const opt = (label, title, onclick) => el('button', { class: 'opt', title, onclick }, label);
@@ -73,8 +73,11 @@ export function makeConsole({ modes, onMode, onGhost, onRate, onStop, onEndLoads
   // ---- WORLD (a sim's): the tool, and the world's windows ----
   const toolBox = el('div', { class: 'seg tools' });
   const winBtn = (id, label, title) => {
-    const b = opt(label, title, () => { away?.away(id, !away.isAway(id)); b.classList.toggle('on', !away?.isAway(id)); });
-    b.classList.add('wtoggle', 'on');
+    const b = opt(label, title, () => away?.away(id, !away.isAway(id)));
+    const paint = () => b.classList.toggle('on', !away?.isAway(id)); // on the desk (the Components menu and its × move it too)
+    b.classList.add('wtoggle');
+    paint();
+    away?.onChange?.(paint);
     return b;
   };
   const world = row('world', 'WORLD', toolBox,
@@ -91,7 +94,7 @@ export function makeConsole({ modes, onMode, onGhost, onRate, onStop, onEndLoads
     status.dataset.tone = why ? 'lock' : said ? 'said' : 'ready';
   };
 
-  // ---- foot: tabs, Ghost, View ▾, ⌘K ----
+  // ---- foot: (a phone's Components), Ghost, View ▾, ⌘K ----
   let ghostOn = true;
   const ghost = opt('Ghost', 'show the target pose (translucent)', () => { ghostOn = !ghostOn; ghost.classList.toggle('on', ghostOn); onGhost(ghostOn); });
   ghost.classList.add('on');

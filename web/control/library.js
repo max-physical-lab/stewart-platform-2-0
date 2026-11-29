@@ -1,0 +1,87 @@
+// The component library (look/console.css .lib): every window of the page in three groups — Control, Calibration, Monitor — behind
+// one menu at the top left; a press puts a window on the desk or takes it off (its × does too). Any mix may be on the desk at once
+// (the tabs this replaces showed one group at a time). A window shows when it is on the desk AND its panel wants it (a sim's
+// Pitcher, Script in Script mode…): the menu says when a panel does not. What is on the desk is remembered in this browser.
+// Wraps the desk (win/desk.js) panels get, so no panel changes.
+import { el } from './ui.js';
+
+export const GROUPS = {
+  Control: ['power', 'target', 'script', 'collision', 'pitcher', 'disturb', 'legs'],
+  Calibration: ['calibrate', 'runbook'],
+  Monitor: ['now', 'time', 'drives', 'tracking', 'ball', 'camera', 'compare'],
+};
+export const DEFAULT = [...GROUPS.Control, 'now', 'time']; // a first visit's desk
+const KEY = 'stewart.library';
+const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY) ?? 'null'); return Array.isArray(v) ? v : null; } catch { return null; } };
+const keep = (ids) => { try { localStorage.setItem(KEY, JSON.stringify(ids)); } catch { /* private window */ } };
+
+/** @param {object} desk the desk (win/desk.js makeDesk); @returns the same desk for panels, add() wrapped, and a `tabs` handle */
+export function library(desk) {
+  const on = new Set(load() ?? DEFAULT); // ids on the desk (a window the page never makes is ignored)
+  const wins = new Map(); // id -> {inner, want, title}
+  const listeners = [];
+  const td = Object.create(desk);
+  td.add = (opts) => {
+    const rec = { inner: null, want: true, title: opts.title ?? opts.id };
+    const w = desk.add({ ...opts, onClose: () => td.tabs.away(opts.id, true) });
+    rec.inner = w.show;
+    wins.set(opts.id, rec);
+    w.show = (v) => { rec.want = v; rec.inner(v && on.has(opts.id)); listeners.forEach((fn) => fn(opts.id)); };
+    if (!on.has(opts.id)) rec.inner(false);
+    return w;
+  };
+  td.tabs = {
+    /** id off the desk (true) or onto it (false); its panel's own show(on) still decides */
+    away(id, off) {
+      if (on.has(id) === !off) return;
+      if (off) on.delete(id); else on.add(id);
+      keep([...on]);
+      const r = wins.get(id);
+      if (r) r.inner(r.want && !off);
+      listeners.forEach((fn) => fn(id));
+    },
+    isAway: (id) => !on.has(id),
+    /** id -> {title, on (on the desk), want (its panel shows it)} | null (no such window on this page) */
+    item: (id) => { const r = wins.get(id); return r ? { title: r.title, on: on.has(id), want: r.want } : null; },
+    onChange: (fn) => { listeners.push(fn); },
+  };
+  return td;
+}
+
+/** the menu: a button at the top left and its popover (the three groups); `phone`: a second button for the console's foot */
+export function libraryMenu(td) {
+  const pop = el('div', { class: 'sys showpop libpop', hidden: '', role: 'menu' });
+  const fab = el('button', { class: 'lib-fab sys', type: 'button', title: 'components: put windows on the desk or take them off' },
+    el('span', { class: 'ico', 'aria-hidden': 'true' }, '▦'), 'Components');
+  const phone = el('button', { class: 'opt libbtn', type: 'button', title: 'components' }, 'Components');
+  const row = (id) => {
+    const it = td.tabs.item(id);
+    if (!it) return null;
+    const b = el('button', { class: `libitem${it.on ? ' on' : ''}`, type: 'button', role: 'menuitemcheckbox', 'aria-checked': String(it.on),
+      title: !it.want ? 'not on this machine or in this mode: it shows when its panel does' : it.on ? 'take it off the desk' : 'put it on the desk',
+      onclick: () => { td.tabs.away(id, it.on); paint(); } }, el('i', { class: 'box', 'aria-hidden': 'true' }), it.title);
+    if (!it.want) b.classList.add('na');
+    return b;
+  };
+  const paint = () => {
+    if (pop.hidden) return;
+    pop.replaceChildren(...Object.entries(GROUPS).flatMap(([g, ids]) => {
+      const items = ids.map(row).filter(Boolean);
+      return items.length ? [el('h3', {}, g), el('div', { class: 'libgrid' }, ...items)] : [];
+    }));
+  };
+  const open = (b, v) => {
+    pop.hidden = !v;
+    for (const x of [fab, phone]) x.classList.toggle('on', v && x === b);
+    if (!v) return;
+    const r = b.getBoundingClientRect();
+    pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - 328))}px`; pop.style.top = `${r.bottom + 8}px`;
+    paint();
+  };
+  for (const b of [fab, phone]) b.addEventListener('click', () => open(b, pop.hidden));
+  document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(e.target) && !fab.contains(e.target) && !phone.contains(e.target)) open(fab, false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') open(fab, false); });
+  td.tabs.onChange(paint);
+  document.body.append(fab, pop);
+  return { fab, phone, pop };
+}

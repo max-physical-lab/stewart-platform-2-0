@@ -1,12 +1,14 @@
-// U7's workspace tabs (web/control/tabs.js) and the ⌘K palette (web/control/palette.js), on tests/fake_dom.mjs: a tab shows its group and
-// hides the rest without undoing a panel's own choice; the palette lists the hello's verbs (not a list of its own), filters them, and
+// The component library (web/control/library.js) and the ⌘K palette (web/control/palette.js), on tests/fake_dom.mjs: a window shows
+// while it is on the desk and its panel wants it; the palette lists the hello's verbs (not a list of its own), filters them, and
 // moves to a verb's control only when the page has one (it never sends a verb).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { install } from './fake_dom.mjs';
 
 install();
-const { tabbed, tabBar, GROUPS } = await import('../web/control/tabs.js');
+const stored = new Map();
+globalThis.localStorage = { getItem: (k) => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, v), removeItem: (k) => stored.delete(k) };
+const { library, GROUPS, DEFAULT } = await import('../web/control/library.js');
 const { palette, verbKey } = await import('../web/control/palette.js');
 
 // a desk stand-in: add() returns {root, show(on)} and records what the desk shows
@@ -17,43 +19,25 @@ function fakeDesk() {
   return { desk, shown };
 }
 
-test('a tab shows its group and hides the others; a panel’s own choice survives a tab change', () => {
+test('a window shows while it is on the desk and its panel wants it; any group mix at once; the choice is remembered', () => {
   const { desk, shown } = fakeDesk();
-  const td = tabbed(desk);
-  td.add({ id: 'now' }); td.add({ id: 'power' }); const cal = td.add({ id: 'calibrate' }); td.add({ id: 'legs' });
-  assert.equal(td.tabs.get(), 'Control');
-  assert.equal(shown.get('now'), false, 'a Monitor window is hidden on the Control tab');
-  assert.equal(shown.get('power'), true);
-  td.tabs.set('Monitor');
-  assert.equal(shown.get('now'), true);
-  assert.equal(shown.get('power'), false);
-  assert.equal(shown.get('calibrate'), false);
-  // a panel that wants a window off keeps it off when its tab comes back
-  td.tabs.set('Control');
-  cal.show(true);
-  assert.equal(shown.get('calibrate'), false, 'a Calibrate window never shows on another tab');
-  td.tabs.set('Calibrate');
-  assert.equal(shown.get('calibrate'), true);
+  const td = library(desk);
+  td.add({ id: 'now' }); td.add({ id: 'power' }); const cal = td.add({ id: 'calibrate' }); td.add({ id: 'drives' });
+  assert.equal(shown.get('power'), true, 'a Control window is on a first desk');
+  assert.equal(shown.get('now'), true, 'and Now, a Monitor one, with it');
+  assert.equal(shown.get('drives'), false, 'the other Monitor windows wait in the menu');
+  td.tabs.away('drives', false);
+  td.tabs.away('calibrate', false);
+  assert.equal(shown.get('drives'), true);
+  assert.equal(shown.get('calibrate'), true, 'Control, Calibration and Monitor on the desk at once');
   cal.show(false);
-  td.tabs.set('Control');
-  td.tabs.set('Calibrate');
-  assert.equal(shown.get('calibrate'), false, 'the panel asked it off: it stays off');
-});
-
-test('a window in no group follows its panel; every group name is a tab; the tab bar marks the active one', () => {
-  const { desk, shown } = fakeDesk();
-  const td = tabbed(desk);
-  const x = td.add({ id: 'unlisted' });
-  td.tabs.set('Monitor');
-  assert.equal(shown.get('unlisted'), true);
-  x.show(false);
-  assert.equal(shown.get('unlisted'), false);
-  assert.deepEqual(td.tabs.names, Object.keys(GROUPS));
-  const bar = tabBar(td);
-  const sel = bar.buttons.find((b) => b.getAttribute('data-tab') === 'Monitor');
-  td.tabs.set('Monitor');
-  assert.equal(sel.getAttribute('aria-selected'), 'true');
-  assert.equal(bar.buttons.find((b) => b.getAttribute('data-tab') === 'Control').getAttribute('aria-selected'), 'false');
+  assert.equal(shown.get('calibrate'), false, 'its panel asked it off');
+  assert.deepEqual(td.tabs.item('calibrate'), { title: 'calibrate', on: true, want: false });
+  cal.show(true);
+  td.tabs.away('power', true);
+  assert.equal(shown.get('power'), false);
+  assert.deepEqual(JSON.parse(stored.get('stewart.library')).sort(), [...DEFAULT.filter((id) => id !== 'power'), 'drives', 'calibrate'].sort());
+  assert.ok(Object.values(GROUPS).flat().includes('calibrate') && Object.keys(GROUPS).join() === 'Control,Calibration,Monitor');
 });
 
 test('the palette lists the hello’s verbs, filters them, and moves to a control only where the page has one', () => {

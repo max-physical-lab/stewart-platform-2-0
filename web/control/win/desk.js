@@ -1,13 +1,10 @@
-// The control page's desk: every card and panel is a window over the view
-// (look/desk.css). Dragged by its grip or title (win/drag.js); − / + step its
-// size, collapsed (c) first. Math: win/geometry.js; overlap rules: win/layout.js.
-// The plan lays the shown ones out (columns and a bottom row) whenever one is shown,
-// hidden or changes height, or the view changes; fit steps the unplaced ones down to
-// fit, resolve moves the unplaced one of any two that overlap. A window the user
-// moved or sized is theirs: kept by its nearest corner (its anchor), remembered in
-// this browser; the others move aside for it. The view's top is measured under the bar.
-// A narrow view (win/strip.js): the instruments are tiles in a strip along the bottom
-// edge, and the columns end above it (view.bottom).
+// The control page's desk: every card and panel is a window over the view (look/desk.css). Dragged by its grip or title
+// (win/drag.js); ⤢/⤡ toggles its two sizes (the smallest open one, the largest), × takes it off (onClose: the Components menu).
+// Math: win/geometry.js; overlap rules: win/layout.js. The plan lays the shown ones out (columns and a bottom row) whenever one is
+// shown, hidden or changes height, or the view changes; fit steps the unplaced ones down to fit, resolve moves the unplaced one of
+// any two that overlap. A window the user moved or sized is theirs: kept by its nearest corner (its anchor), remembered in this
+// browser; the others move aside for it. The fixed cards (band()) are obstacles; each column starts under the ones over its edge.
+// A narrow view (win/strip.js): the instruments are tiles in a strip along the bottom edge, and the columns end above it.
 import { el } from '../ui.js';
 import { G, M, anchorOf, defaults, fromAnchor, keep, stepped } from './geometry.js';
 import { clashes, clear, valid } from './layout.js';
@@ -49,8 +46,9 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   };
   // the view: band() (the console, top right) is fixed, no window laid over it; the right column under it (rtop); a strip view: above the strip
   const view = () => {
-    const bs = band().filter(Boolean).map(box).filter((b) => b.h > 0), low = bs.length ? Math.max(...bs.map((b) => b.y + b.h)) + G : M;
-    const v = { w: window.innerWidth, h: window.innerHeight, top: bs.some((b) => b.x < 100) ? low : M, rtop: low, fixed: bs };
+    const bs = band().filter(Boolean).map(box).filter((b) => b.h > 0), W = window.innerWidth;
+    const under = (f) => Math.max(M, ...bs.filter(f).map((b) => b.y + b.h + G)); // a column starts under what is fixed over its edge
+    const v = { w: W, h: window.innerHeight, top: under((b) => b.x < 100), rtop: under((b) => b.x + b.w > W - 100), fixed: bs };
     if (!strip()) return v;
     const s = stripLayout(v, tiles().map((w) => ({ id: w.id, open: w.size !== 'c', // a collapsed tile's size is measured when it was collapsed
       w: w.size === 'c' ? w.cw ?? 260 : box(w.root).w, h: w.size === 'c' ? w.ch ?? 40 : box(w.root).h })));
@@ -67,9 +65,10 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     w.root.dataset.size = s;
     w.root.style.width = s === 'c' ? '' : `${w.widths[s]}px`; // collapsed: as wide as its title (CSS)
     w.sized?.(s);
-    const i = w.sizes.indexOf(s);
-    w.min.disabled = i === 0;
-    w.max.disabled = i === w.sizes.length - 1;
+    const big = s === w.sizes[w.sizes.length - 1]; // two sizes a person picks: the smallest open one and the largest (the desk may fold to 'c')
+    w.min.hidden = w.sizes.length <= 2;
+    w.min.textContent = big ? '⤡' : '⤢';
+    w.min.title = w.min.ariaLabel = big ? 'smaller' : 'larger';
   }
   function place(w, x, y) {
     const b = box(w.root);
@@ -98,7 +97,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   }
 
   // a window's smallest size the desk fits it to: its plan min, else 'c' for the shrink list, else its summary 's'
-  const floor = (w) => (cur().min?.[w.id] ? w.sizes.indexOf(cur().min[w.id]) : cur().shrink.includes(w.id) ? 0 : 1);
+  const floor = (w) => Math.max(1, cur().min?.[w.id] ? w.sizes.indexOf(cur().min[w.id]) : 1); // never folded to 'c': two sizes only
   // the next window to step down: the shrink list first, then the columns from the bottom up; only the unsaved (the user's sizes stand)
   function shrinkable() {
     const c = cur();
@@ -231,19 +230,19 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   // none), sizes (after c) and widths {size: px}; head: nodes after the name,
   // end: nodes at the title's right (mark them data-c to keep them collapsed);
   // body: the content; sized(size): its own layout per size (a chart's height).
-  function add({ id, kind, title = null, nameWhenOpen = true, sizes, widths, head = [], end = [], body = [], sized = undefined }) {
-    const min = el('button', { class: 'min', title: 'smaller', 'aria-label': 'smaller' }, '−');
-    const max = el('button', { class: 'max', title: 'larger', 'aria-label': 'larger' }, '+');
+  function add({ id, kind, title = null, nameWhenOpen = true, sizes, widths, head = [], end = [], body = [], sized = undefined, onClose = null }) {
+    const min = el('button', { class: 'min', title: 'larger', 'aria-label': 'larger' }, '⤢'); // the size: the smallest open one ⇄ the largest
+    const max = Object.assign(el('button', { class: 'max', title: 'take it off the desk (Components puts it back)', 'aria-label': 'close' }, '×'), { hidden: !onClose });
     const name = title == null ? null : el('span', { class: 'name', ...(nameWhenOpen ? {} : { 'data-c': 'only' }) }, title);
     const grip = el('span', { class: 'grip', title: 'drag to move · hold Shift to snap' });
     const content = el('div', { class: 'body' }, ...body);
-    const hd = el('div', { class: 'head' }, el('span', { class: 'lights' }, min, max), name, ...head,
+    const hd = el('div', { class: 'head' }, el('span', { class: 'lights' }, max, min), name, ...head,
       el('span', { class: 'end', 'data-c': 'also' }, ...end));
     const r = el('section', { class: `win ${kind}`, id: `win-${id}` }, hd, content, grip);
     const w = { id, title: title ?? id, root: r, body: content, sizes: ['c', ...sizes], widths, sized, min, max, size: null, anchor: null };
     wins.set(id, w);
-    min.addEventListener('click', () => step(w, -1));
-    max.addEventListener('click', () => step(w, 1));
+    min.addEventListener('click', () => { const i = w.sizes.indexOf(w.size), top = w.sizes.length - 1; step(w, i === top ? 1 - i : top - i); });
+    max.addEventListener('click', () => onClose?.());
     grip.addEventListener('pointerdown', (e) => dragger.grab(w, grip, e));
     // the head's blank room drags too; a drag's moves reach the window (pointer capture), so it hears them all
     hd.addEventListener('pointerdown', (e) => { if (!e.target.closest(NO_DRAG)) dragger.grab(w, hd, e); });
