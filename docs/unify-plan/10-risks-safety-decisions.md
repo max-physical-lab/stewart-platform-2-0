@@ -150,6 +150,7 @@
 4. `calimport --dry` 列出 17 列（15 份快照加 2 份 `calibration.pre-*`，V14）。
 5. U1、U13 已回答；U4 若未答，知道平台 rig 的 crank 以 `cad/hardware.json:2` 的 108.6 為準。
 6. 鄰線（X41b，`tools/lanewatch.sh`）：felix 的看門狗讀 `deploy/endpoints.json` 的 `legsd`（port 8740）。P1.8 退役 legsd 時，它的 URL 必須改成真機 hub 的 status，否則每條 lane 永遠被降級（demoted）。
+7. 真機 hub 的 nice 與 QoS 在負載下要驗：`ps -o pid,nice,pri,command` 對 `host.server`（`com.stewart2.real`）為 nice 0、優先級未被 `taskpolicy -b` 降級（lanewatch 只降 `/tmp/sp2-run-` 的 lane 工作樹；hub 不在其中，X43）。
 
 ### 4.1 步驟
 
