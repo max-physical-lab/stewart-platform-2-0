@@ -1,35 +1,80 @@
-// The Calibrate window (docs/unify-plan/06 P3.8; the Calibration group of Components, library.js): one card (legs, history, job). The
-// bring-up's step list is the agent's (cal next, ident.bringup), not on the page (user 11-30). This module only reads while the window is
-// on the desk (active(on)): cal.status and cal.job poll, and cal.history comes on open. Every calrun reply is followed by the reads. Replies come in through reply(m) (link.js).
-import { legsCard } from './legs.js';
+// The Calibrate window (docs/unify-plan/06 P3.8; the Calibration group of Components, library.js), two modes (user 11-30):
+//   Manual  the legs (zero, turns, current, trims), the history and the job: the calibration file and its writes (legs.js, history.js, job.js)
+//   Vision  where the camera sees the plate against each leg's reading, Live (a timeline) or Off (Measure, a table): vision.js
+// Vision is offered where the machine has it (hello.verbs carries cal.vision: the real machine and the emulator, not the simulation).
+// The bring-up's step list is the agent's (cal next, ident.bringup), not on the page. This module only reads while the window is on the
+// desk (active(on)): the mode's reads poll, and cal.history comes on open. Every calrun reply is followed by the reads. Replies come in
+// through reply(m) (link.js).
+import { el } from '../ui.js';
 import { historyCard } from './history.js';
 import { jobCard } from './job.js';
+import { legsCard } from './legs.js';
+import { visionCal } from './vision.js';
 
 const POLL_MS = 1500;
+const KEY = 'stewart.calibrate.mode';
 
 /** @param {object} desk (the library's desk: win/desk.js, library.js) @param {{ send: (m: object) => void }} o */
 export function calibratePanel(desk, { send }) {
-  let st = null, job = null, on = false, timer = 0;
+  let st = null, job = null, on = false, timer = 0, hasVision = false;
+  let mode = (() => { try { return localStorage.getItem(KEY) === 'vision' ? 'vision' : 'manual'; } catch { return 'manual'; } })();
   const rev = () => st?.rev;
-  const legs = legsCard({ send, rev }), hist = historyCard({ send, rev }), jobs = jobCard({ send });
-  desk.add({ id: 'calibrate', kind: 'card', title: 'Calibrate', sizes: ['m'], widths: { m: 340 }, body: [legs.root, hist.root, jobs.root] });
-  const reads = () => { send({ type: 'cal', action: 'status' }); send({ type: 'cal', action: 'job' }); };
-  const refresh = () => legs.update(st);
+  const legs = legsCard({ send, rev }), hist = historyCard({ send, rev }), jobs = jobCard({ send }), vision = visionCal({ send });
+  const manual = el('section', { class: 'cal-manual' }, legs.root, hist.root, jobs.root);
+  const pill = (id, label, title) => el('button', { type: 'button', title, 'data-mode': id, onclick: () => pick(id) }, label);
+  const pills = { manual: pill('manual', 'Manual', 'the calibration file: zero, turns, current, trims, its history'),
+    vision: pill('vision', 'Vision', 'the camera against each leg\'s reading: Live or a measurement') };
+  const seg = el('div', { class: 'seg sm cal-modes', role: 'tablist' }, pills.manual, pills.vision);
+  desk.add({ id: 'calibrate', kind: 'card', title: 'Calibrate', sizes: ['m', 'l'], widths: { m: 340, l: 520 }, body: [seg, manual, vision.root] });
+
+  const reads = () => {
+    if (mode === 'vision') vision.read();
+    else { send({ type: 'cal', action: 'status' }); send({ type: 'cal', action: 'job' }); }
+  };
+  const poll = () => {
+    clearInterval(timer);
+    if (!on) return;
+    reads();
+    if (mode === 'manual') send({ type: 'cal', action: 'history', limit: 50 });
+    timer = setInterval(reads, POLL_MS);
+  };
+  const paint = () => {
+    if (!hasVision) mode = 'manual';
+    for (const [k, b] of Object.entries(pills)) b.classList.toggle('on', k === mode);
+    pills.vision.disabled = !hasVision;
+    pills.vision.title = hasVision ? 'the camera against each leg\'s reading: Live or a measurement' : 'this machine has no camera (the simulation)';
+    manual.hidden = mode !== 'manual';
+    vision.root.hidden = mode !== 'vision';
+  };
+  function pick(m) {
+    if (m === mode || (m === 'vision' && !hasVision)) return;
+    mode = m;
+    try { localStorage.setItem(KEY, m); } catch { /* private window */ }
+    paint();
+    poll();
+  }
+  paint();
   return {
-    /** the Calibrate tab is shown (true) or left (false): reads poll only while it is */
+    /** hello: whether this machine has the vision calibration (hello.verbs: cal.vision) */
+    hello(m) {
+      hasVision = (m.verbs ?? []).some((v) => v.type === 'cal' && v.action === 'vision');
+      paint();
+      poll();
+    },
+    /** the Calibrate window is on the desk (true) or not (false): reads poll only while it is */
     active(v) {
       if (v === on) return;
       on = v;
-      clearInterval(timer);
-      if (on) { reads(); send({ type: 'cal', action: 'history', limit: 50 }); timer = setInterval(reads, POLL_MS); }
+      poll();
     },
     /** a reply from the host: cal (a read's data) or calrun (a write's ok; the reads follow it) */
     reply(m) {
-      if (m.type === 'cal' && m.action === 'status') { st = m.data; refresh(); }
+      if (m.type === 'cal' && String(m.action).startsWith('vision')) vision.update(m.data);
+      else if (m.type === 'cal' && m.action === 'status') { st = m.data; legs.update(st); }
       else if (m.type === 'cal' && m.action === 'job') { job = m.data; jobs.update(job); }
       else if (m.type === 'cal' && m.action === 'history') hist.set(m.data);
       else if (m.type === 'cal' && m.action === 'diff') hist.diff(m.data);
-      else if (m.type === 'calrun' && on) { reads(); send({ type: 'cal', action: 'history', limit: 50 }); }
+      else if (m.type === 'calrun' && on) poll();
     },
   };
 }

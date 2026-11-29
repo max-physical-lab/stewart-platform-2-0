@@ -77,6 +77,29 @@ def _frame() -> dict:
     return json.loads(body)
 
 
+def acquire(live, frames: int = FRAMES) -> dict:
+    """One still: camd's frames at 10 Hz, each paired (np.interp on the monotonic clock) with the machine's crank angle at that moment.
+    -> the still as the worker takes it (q, ids, px, mono, frames), or, when no still of `frames` frames was taken, {seen, corners}: whether
+    any frame saw the board, and the most corners one saw (not seen: the board is not in view; seen: the plate moved). The skip monitor's and the vision calibration's (host/visioncal.py)."""
+    zero = np.asarray(live.session.calib.zero_error, float)
+    ts, qs, rows = [], [], []
+    for _ in range(frames):
+        t0 = time.monotonic()
+        ts.append(t0)
+        qs.append(np.asarray(live.session.machine.status().q, float) + zero)
+        f = _frame()
+        rows.append({"t": f["mono"], "mono": f["mono"], "ids": f["ids"], "px": f["px"]})
+        time.sleep(max(0.0, FRAME_PERIOD - (time.monotonic() - t0)))
+    ts, qs = np.asarray(ts), np.vstack(qs)
+    for r in rows:
+        r["q"] = [float(np.interp(r["mono"], ts, qs[:, i])) for i in range(6)]
+    found = stills(rows)
+    if not found:
+        return {"seen": any(len(r["ids"]) for r in rows), "corners": max(len(r["ids"]) for r in rows)}
+    s = max(found, key=lambda s: s.frames)
+    return {"q": s.q.tolist(), "ids": s.ids.tolist(), "px": s.px.tolist(), "mono": float(s.t[1]), "frames": s.frames}
+
+
 class SkipMonitor:
     def __init__(self, live, rig: dict, store_path: str | None = None, log_dir: Path | None = None, worker=None):
         self.live = live
@@ -130,25 +153,8 @@ class SkipMonitor:
             self._stop.wait(POLL)
 
     def acquire(self, frames: int = FRAMES) -> dict | None:
-        """One still: camd's frames at 10 Hz, each paired (np.interp on the monotonic clock) with the machine's crank angle at that moment.
-        -> the still as the worker takes it (q, ids, px, mono), or None when no still of `frames` frames was taken."""
-        zero = np.asarray(self.live.session.calib.zero_error, float)
-        ts, qs, rows = [], [], []
-        for _ in range(frames):
-            t0 = time.monotonic()
-            ts.append(t0)
-            qs.append(np.asarray(self.live.session.machine.status().q, float) + zero)
-            f = _frame()
-            rows.append({"t": f["mono"], "mono": f["mono"], "ids": f["ids"], "px": f["px"]})
-            time.sleep(max(0.0, FRAME_PERIOD - (time.monotonic() - t0)))
-        ts, qs = np.asarray(ts), np.vstack(qs)
-        for r in rows:
-            r["q"] = [float(np.interp(r["mono"], ts, qs[:, i])) for i in range(6)]
-        found = stills(rows)
-        if not found:
-            return None
-        s = max(found, key=lambda s: s.frames)
-        return {"q": s.q.tolist(), "ids": s.ids.tolist(), "px": s.px.tolist(), "mono": float(s.t[1]), "frames": s.frames}
+        st = acquire(self.live, frames)
+        return st if "q" in st else None  # (no still: not judged)
 
     def _judge(self, state: str, still: dict | None) -> Judgement | None:
         if still is None:

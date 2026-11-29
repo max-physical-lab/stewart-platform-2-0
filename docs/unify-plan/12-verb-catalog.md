@@ -117,6 +117,9 @@
 | `cal.next` | — | `cal-next` | `cal next` | P3.5a |
 | `cal.plan` | `scale?:num (0,1]=0.5` | `cal-board-plan` | `cal plan [--scale K]` | P3.5a |
 | `cal.skip.check` | — | `cal-skip-check` | `cal skip-check` | P3.7 |
+| `cal.vision` | `since?:num` | `cal-vision` | `cal vision [--since T]` | 11-30 |
+| `cal.vision.live` | `on:bool` | `cal-vision-live` | `cal vision-live --on\|--no-on` | 11-30 |
+| `cal.vision.measure` | — | `cal-vision-measure` | `cal vision-measure` | 11-30 |
 
 **type `calrun`（會寫校準或驅動機器；drives；全部 lease；kinds emu、real，sim 回 `not_on_kind`）**
 

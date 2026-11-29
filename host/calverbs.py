@@ -244,7 +244,10 @@ def read(msg: dict) -> object:
 def run(live, page, msg: dict) -> None:
     """realcmd's `cal` and `calrun` branch: one verb, its answer to the page (`type` as the verb's, `ok`, `data`); a refusal is raised."""
     kind, action, data = msg["type"], msg.get("action"), None
-    if kind == "cal":
+    if kind == "cal" and str(action).startswith("vision"):
+        from host import visioncal  # noqa: PLC0415 (the vision calibration: the served machine's companion, host/realrig.py)
+        data = visioncal.verb(live, msg)
+    elif kind == "cal":
         data = read(msg)
     elif action == "lens.record":
         from host import caljobs  # noqa: PLC0415 (camd's calibration requests: the lens record)

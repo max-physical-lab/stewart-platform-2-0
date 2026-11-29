@@ -19,8 +19,9 @@ const GUT = 30; // px: the left gutter, the tick labels (right-aligned)
 const PAD = 7; // px above the top tick and below the bottom one
 const LINE = 11; // px between two end labels
 
-export function makeFeed(span = 6) {
-  const hist = history(), charts = new Set(), spans = new Set();
+// keep: s of history held (timeaxis SPAN_MAX unless a chart shows longer: the vision calibration's session)
+export function makeFeed(span = 6, keep = undefined) {
+  const hist = history(keep), charts = new Set(), spans = new Set();
   let pending = 0;
   function frame() {
     pending = 0;

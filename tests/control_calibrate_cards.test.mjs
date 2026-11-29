@@ -6,10 +6,13 @@ import { test } from 'node:test';
 import { install } from './fake_dom.mjs';
 
 install();
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }; // (the vision timeline's charts size themselves with one)
+globalThis.requestAnimationFrame ??= () => 0;
 const { legsCard } = await import('../web/control/calibrate/legs.js');
 const { historyCard } = await import('../web/control/calibrate/history.js');
 const { jobCard } = await import('../web/control/calibrate/job.js');
 const { calibratePanel } = await import('../web/control/calibrate/panel.js');
+const { visionCal } = await import('../web/control/calibrate/vision.js');
 
 const byVerb = (root, verb) => [root, ...root.all()].filter((n) => n.attrs?.['data-verb'] === verb);
 const byWidget = (root, widget) => [root, ...root.all()].find((n) => n.attrs?.['data-widget'] === widget);
@@ -81,4 +84,53 @@ test('the page has one Calibrate window and no bring-up list: it reads status an
   assert.ok(sent.some((m) => m.type === 'cal' && m.action === 'status') && sent.some((m) => m.type === 'cal' && m.action === 'job'));
   assert.ok(!sent.some((m) => m.action === 'next'), 'the step list is the agent’s');
   panel.active(false);
+});
+
+const VISION_VERBS = { verbs: [{ type: 'cal', action: 'vision' }] };
+const row = (over = {}) => ({ at: 100, ok: true, why: null, e_deg: [0.1, -0.2, 0, 0.3, 0, -0.1], rms_deg: 0.16, rms_px: 0.6, corners: 40, trusted: true, ...over });
+
+test('Vision is offered only where the machine has it (hello.verbs), and its mode polls cal.vision instead of the file (user 11-30)', () => {
+  const sent = [], desk = { add: (o) => ({ root: {}, body: o.body, show() {} }) };
+  const panel = calibratePanel(desk, { send: (m) => sent.push(m) });
+  const pills = (n) => [...n.all()].filter((x) => x.attrs?.['data-mode']);
+  let body;
+  const desk2 = { add: (o) => { body = o.body; return { root: {}, body: o.body, show() {} }; } };
+  const p2 = calibratePanel(desk2, { send: (m) => sent.push(m) });
+  const vision = pills(body[0]).find((b) => b.attrs['data-mode'] === 'vision');
+  p2.hello({ verbs: [] });
+  assert.equal(vision.disabled, true, 'the simulation: no camera');
+  p2.hello(VISION_VERBS);
+  assert.equal(vision.disabled, false);
+  p2.active(true);
+  sent.length = 0;
+  vision.dispatch('click');
+  assert.ok(sent.some((m) => m.type === 'cal' && m.action === 'vision'));
+  assert.ok(!sent.some((m) => m.action === 'status'), 'Vision reads its rows, not the file');
+  assert.equal(body[1].hidden, true);
+  assert.equal(body[2].hidden, false);
+  p2.active(false);
+  panel.active(false);
+});
+
+test('Vision shows when the board is not detected, the per-leg table Off, the timeline Live, and asks the host to switch', () => {
+  const sent = [];
+  const v = visionCal({ send: (m) => sent.push(m) });
+  v.update({ live: false, busy: false, last: row({ ok: false, why: 'board not detected', e_deg: null, corners: 0, trusted: false }), rows: [], trust_px: 2 });
+  assert.match(v.root.textContent, /Board not detected/);
+  v.update({ live: false, busy: false, last: row(), rows: [row()], trust_px: 2 });
+  assert.match(v.root.textContent, /board seen · 40 corners/);
+  assert.match(v.root.textContent, /-0\.200/);
+  const off = [...v.root.all()].find((n) => n.className === 'cal-vision-off'), live = [...v.root.all()].find((n) => n.className?.startsWith('cal-vision-live'));
+  assert.equal(off.hidden, false);
+  assert.equal(live.hidden, true);
+  [...v.root.all()].find((n) => n.attrs?.['data-verb'] === 'cal.vision.measure').dispatch('click');
+  assert.deepEqual(sent.at(-1), { type: 'cal', action: 'vision.measure' });
+  const sw = [...v.root.all()].find((n) => n.attrs?.['data-verb'] === 'cal.vision.live');
+  sw.children[0].dispatch('click');
+  assert.deepEqual(sent.at(-1), { type: 'cal', action: 'vision.live', on: true });
+  v.update({ live: true, busy: true, last: row({ at: 101 }), rows: [row({ at: 101 })], trust_px: 2 });
+  assert.equal(off.hidden, true);
+  assert.equal(live.hidden, false);
+  v.read();
+  assert.deepEqual(sent.at(-1), { type: 'cal', action: 'vision', since: 101 }, 'the rows after the last one seen');
 });

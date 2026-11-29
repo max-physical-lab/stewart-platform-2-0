@@ -9,3 +9,11 @@
 .cal-legtable th { color: var(--ink-muted); font-weight: var(--weight-regular); }
 .cal-hist { list-style: none; margin: 6px 0; padding: 0; color: var(--ink); }
 .cal-hist li { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 3px 0; border-bottom: 1px solid var(--card-line); }
+/* the two modes (Manual | Vision: calibrate/panel.js) and Vision's parts (calibrate/vision.js) */
+.cal-modes { margin-bottom: 6px; }
+.cal-vision .cal-row .gap { flex: 1; }
+.cal-board { margin: 6px 0; font-size: var(--text-ui-s); color: var(--ink-muted); }
+.cal-board[data-tone="ok"] { color: var(--ok-ink); }
+.cal-board[data-tone="warn"] { color: var(--warn-ink); }
+.cal-board[data-tone="bad"] { color: var(--bad-ink); font-weight: var(--weight-strong); }
+.cal-charts { display: grid; grid-template-rows: 150px 90px; gap: 4px; padding: 4px; background: var(--panel); border-radius: var(--radius-field); }

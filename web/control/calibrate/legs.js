@@ -27,7 +27,7 @@ export function legsCard({ send, rev }) {
   });
   rows.forEach((r) => body.append(r.tr));
   const status = tag(el('button', { class: 'btn sm', type: 'button', title: 'read the calibration file now', onclick: () => send({ type: 'cal', action: 'status' }) }, 'Status'), 'cal.status', 'cal-header');
-  const root = el('section', { class: 'cal-legs' }, el('div', { class: 'cal-row' }, status, ma, cur, zero),
+  const root = el('section', { class: 'cal-legs' }, el('div', { class: 'cal-row' }, status, el('label', { class: 'cal-note', title: 'the drives\' run current (calrun.current: drives off)' }, 'current mA ', ma), cur, zero),
     el('table', { class: 'cal-legtable' }, el('thead', {}, el('tr', {}, ...['leg', 'legmap', 'zero°', 'turns', 'current', 'trim'].map((h) => el('th', {}, h)))), body));
   return {
     root,

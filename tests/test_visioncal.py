@@ -1,0 +1,109 @@
+"""host/visioncal.py: one measurement is one row, never an exception: judged (per leg true − read, its rms, rms_px, trusted), or why not (no
+board model, the board not detected, the plate moved, camd down). Live measures on its own thread; a measure() asks for one; the verb answers
+the snapshot (the rows after `since`). camd and the judge child are faked (no camera, no mujoco here)."""
+
+import json
+import time
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from host import visioncal
+from host.calstore import CalStore
+from host.visioncal import VisionCal
+
+
+class Judge:
+    def __init__(self, e=(0.1, -0.2, 0.0, 0.3, 0.0, -0.1), rms_px=0.6):
+        self.e, self.rms_px, self.calls = e, rms_px, 0
+
+    def call(self, name, store, still):
+        self.calls += 1
+        return SimpleNamespace(result=lambda: {"e_deg": list(self.e), "rms_px": self.rms_px, "corners": len(still["ids"]), "bad": [],
+                                               "q_rad": still["q"], "mono": still["mono"]})
+
+    def close(self):
+        pass
+
+
+@pytest.fixture
+def store(tmp_path):
+    p = tmp_path / "calibration.json"
+    p.write_text(json.dumps({"version": 1, "rev": 1, "board": {"model": {"cam": [0] * 6}}}))
+    assert CalStore(p).read()["board"]["model"]  # (the store reads it back)
+    return p
+
+
+STILL = {"q": [0.1] * 6, "ids": list(range(40)), "px": [[0, 0]] * 40, "mono": 1.0, "frames": 8}
+
+
+def test_a_judged_row(tmp_path, store, monkeypatch):
+    monkeypatch.setattr(visioncal, "acquire", lambda live: STILL)
+    vc = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
+    r = vc.one()
+    assert r["ok"] and r["why"] is None and r["corners"] == 40 and r["trusted"] and r["rms_px"] == 0.6
+    assert r["rms_deg"] == pytest.approx(float(np.sqrt(np.mean(np.square([0.1, -0.2, 0, 0.3, 0, -0.1])))), abs=1e-4)
+
+
+@pytest.mark.parametrize("still, why", [({"seen": False, "corners": 0}, "board not detected"), ({"seen": True, "corners": 12}, "the plate moved: no still")])
+def test_no_still_says_why(tmp_path, store, monkeypatch, still, why):
+    monkeypatch.setattr(visioncal, "acquire", lambda live: still)
+    r = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge()).one()
+    assert not r["ok"] and r["why"] == why and r["corners"] == still["corners"]
+
+
+def test_no_board_model_and_camd_down(tmp_path, store, monkeypatch):
+    bare = tmp_path / "bare.json"
+    bare.write_text(json.dumps({"version": 1, "rev": 1}))
+    r = VisionCal(SimpleNamespace(), {}, store_path=str(bare), log_dir=tmp_path, worker=Judge()).one()
+    assert not r["ok"] and "no board model" in r["why"]
+
+    def down(live):
+        raise RuntimeError("camd /frame: 502")
+
+    monkeypatch.setattr(visioncal, "acquire", down)
+    r = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge()).one()
+    assert not r["ok"] and r["why"] == "RuntimeError: camd /frame: 502"
+
+
+def test_untrusted_still(tmp_path, store, monkeypatch):
+    monkeypatch.setattr(visioncal, "acquire", lambda live: STILL)
+    r = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge(rms_px=5.0)).one()
+    assert r["ok"] and not r["trusted"]
+
+
+def until(cond, s=5.0):
+    t = time.monotonic() + s
+    while not cond():
+        assert time.monotonic() < t
+        time.sleep(0.01)
+
+
+def test_live_measure_and_the_verb(tmp_path, store, monkeypatch):
+    monkeypatch.setattr(visioncal, "acquire", lambda live: STILL)
+    j = Judge()
+    vc = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path, worker=j)
+    live = SimpleNamespace(vision=vc)
+    vc.start()
+    try:
+        snap = visioncal.verb(live, {"type": "cal", "action": "vision.measure"})
+        assert snap["live"] is False
+        until(lambda: len(vc.rows) == 1 and not vc.busy)
+        time.sleep(0.3)
+        assert len(vc.rows) == 1  # Off: one measurement per ask
+        visioncal.verb(live, {"type": "cal", "action": "vision.live", "on": True})
+        until(lambda: len(vc.rows) >= 4)
+        since = vc.rows[1]["at"]
+        visioncal.verb(live, {"type": "cal", "action": "vision.live", "on": False})
+        snap = visioncal.verb(live, {"type": "cal", "action": "vision", "since": since})
+        assert snap["live"] is False and all(r["at"] > since for r in snap["rows"]) and snap["last"] == vc.rows[-1]
+    finally:
+        vc.stop()
+    logged = [json.loads(x) for x in (tmp_path / visioncal.LOG).read_text().splitlines()]
+    assert len(logged) >= len(vc.rows) - 1 and logged[0]["ok"]
+
+
+def test_a_machine_without_one_refuses():
+    with pytest.raises(ValueError, match="no vision calibration"):
+        visioncal.verb(SimpleNamespace(vision=None), {"type": "cal", "action": "vision"})
