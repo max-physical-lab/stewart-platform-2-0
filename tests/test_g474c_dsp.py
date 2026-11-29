@@ -1,7 +1,7 @@
 """C-vs-Python parity of the G474 firmware core's arithmetic (firmware/g474/core): the playout
 (host/fwplay.py Playout), each drive's tick fit (balance/tickfit.py), the F5 target's whole counts
-(balance/f5slots.py quant) and the SERVO42D frames (bench/servo.py Servo.frame, the encoder the bench
-used on the real drives). Same inputs to both, every output compared to the last bit."""
+(balance/f5slots.py quant) and the SERVO42D frames (the MKS spec: payload + (id + Σpayload) & 0xFF, pinned
+by a frame captured on the real drive). Same inputs to both, every output compared to the last bit."""
 
 from __future__ import annotations
 
@@ -13,8 +13,6 @@ import pytest
 
 from balance import f5slots as S
 from balance.tickfit import Tick
-from bench.bridge import Bridge
-from bench.servo import Servo, i24
 from host.fwplay import QUAD, Playout
 from host.emu import lib as c
 
@@ -25,15 +23,15 @@ def bits(x: float) -> bytes:
     return struct.pack("<d", x)
 
 
-class NullBridge(Bridge):
-    def __init__(self):  # no serial port: frames only
-        pass
-
-
 # ---- frames ----
 
-def frame(i: int, *payload: int) -> bytes:
-    return Servo(NullBridge(), i).frame(*payload)
+def i24(v: int) -> bytes:
+    return (v & 0xFFFFFF).to_bytes(3, "big")
+
+
+def frame(i: int, *payload: int) -> bytes:  # SERVO42D frame body + checksum (the captured frame below pins it)
+    body = bytes(payload)
+    return body + bytes([(i + sum(body)) & 0xFF])
 
 
 def test_f5_frame_is_the_bench_frame_and_the_captured_one():
@@ -52,9 +50,9 @@ def test_one_byte_and_config_frames_are_the_bench_frames():
             assert c.make(i, bytes([code])) == frame(i, code)
         for on in (0, 1):
             assert c.make(i, bytes([0xF3, on])) == frame(i, 0xF3, on)
-        assert c.cfg_read(i, 0x9D) == frame(i, 0x00, 0x9D)  # bench/servo.py Servo.cfg
+        assert c.cfg_read(i, 0x9D) == frame(i, 0x00, 0x9D)
         assert c.cfg_read(i, 0x96, 1) == frame(i, 0x00, 0x96, 1)
-        for time_units, err in ((10, 12900), (0, 0), (65535, 65535)):  # bench/tests3.py: 9D, on, time, errors
+        for time_units, err in ((10, 12900), (0, 0), (65535, 65535)):  # 9D: on, time, errors
             assert c.stall(i, True, time_units, err) == frame(i, 0x9D, 1, time_units >> 8, time_units & 0xFF, err >> 8, err & 0xFF)
         for ms in (300, 0, 0xFFFFFFFF):
             assert c.silence(i, ms) == frame(i, 0x98, *ms.to_bytes(4, "big"))

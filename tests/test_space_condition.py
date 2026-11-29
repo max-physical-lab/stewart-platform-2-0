@@ -5,7 +5,6 @@ about home; the docstring's survey covers the rest)."""
 
 import numpy as np
 
-from mech.singular import metrics
 from space import condition
 from space.error import ERR
 from space.kinematic import kinematic, stop_text
@@ -13,16 +12,6 @@ from space.platform import Platform
 from tests.built import home, rig
 
 NEAR = np.array([-38.75, 122.31, -36.72, 3.71, 4.63, -9.94])  # SEARCH 12's +y extreme: σ_min 0.039
-
-
-def test_sigma_is_mech_singulars():
-    P, rng, n = Platform(rig()), np.random.default_rng(2), 0
-    for q in home() + rng.uniform(-1, 1, (40, 6)) * [25, 25, 25, 15, 15, 20]:
-        r = P.solve(q)
-        if r.ok:
-            assert abs(float(condition.sigma(P, r.q, r.Tp)) - metrics(P, r, q)["sA"]) < 1e-9
-            n += 1
-    assert n > 30
 
 
 def test_the_machine_stops_under_the_margin_and_the_design_geometry_does_not():

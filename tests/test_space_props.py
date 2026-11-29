@@ -10,7 +10,6 @@ import json
 import numpy as np
 import pytest
 
-from design.coverage import violation
 from space.bvh import BVHs
 from space.collide import CLEAR, Collider
 from space.error import ERR, slack
@@ -73,35 +72,6 @@ def test_platform_save_restore_returns_the_tracked_branch_exactly(tw):
     assert P.last().tolist() == [8, -6, 12, 4, -3, 10]
     b = P.solve([8, -6, 12, 4, -3, 10])
     assert np.array_equal(b.q, a.q)
-
-
-def test_probe_is_check_and_space_check_is_coverage_violation(tw):
-    rig, C, sp = tw["rig"], tw["C"], tw["space"]
-    P, Q, S = Platform(rig), Platform(rig), Platform(rig)
-    n = bad = 0
-    for pose in poses(200):
-        P.reset()
-        r = P.solve(pose)
-        if not r.ok:
-            continue
-        st = C.placement.pose_state(r)
-        rep = C.check(st, CLEAR, tw["joints"])
-        p = sp.prober.probe(st, CLEAR, tw["limits"])
-        found = bool(rep["collisions"] or rep["near"])
-        assert bool(p) == found, (pose.tolist(), p)
-        if p and p.get("kind") != "joint":  # the culprit is one of the pairs check() names
-            pairs = {(c["a"], c["b"]) for c in rep["collisions"] + rep["near"]}
-            assert (p["a"], p["b"]) in pairs, (pose.tolist(), p, pairs)
-        if n < 40:  # the design study's definition (meshes for the partner pairs)
-            Q.reset()
-            S.reset()
-            assert bool(violation(Q, C, tw["joints"], pose)) == bool(sp.check(S, pose)["stop"]), pose.tolist()
-        n += 1
-        bad += found
-        if n == 120:
-            break
-    assert n == 120
-    assert 25 <= bad <= 95, f"{bad} of {n} violate: the sample must have both"
 
 
 def test_partner_reduction_the_swept_placement_is_the_pose_placement(tw):

@@ -18,7 +18,7 @@
 #  5. never forwarded to the cloud: SP2_LOCAL=1, SP2_WORKERS=1.
 #
 #   sh tools/rtf.sh uv run python -m host.perf
-#   sh tools/rtf.sh --quiet-min 1 uv run python -m mech.sim sway:rate=800
+#   sh tools/rtf.sh --quiet-min 1 uv run python -m host.record sway
 # Test hooks: SP2_RTF_LOCK, SP2_RTF_LOAD (a fixed 1-min load), SP2_RTF_PCORES, SP2_RTF_POLL (s),
 # SP2_RTF_NO_TASKPOLICY.
 set -u
