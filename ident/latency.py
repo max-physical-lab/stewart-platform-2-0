@@ -10,6 +10,8 @@ parabola through its neighbours. Needs only a Run (ident/log.py) and the rig: th
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 
 from balance.kin import CrankIK, pose_rotation
@@ -55,13 +57,19 @@ def estimate(run, ik: CrankIK, cam, local: np.ndarray, span=(0.0, 0.1), skip: fl
     grid, poses = track(run, ik, trim)
     pred = predict(poses, cam, local)
     keep = [(t, px) for t, px in zip(run.frame_t, run.frame_px) if px is not None and t > grid[0] + skip + span[1] and t < grid[-1]]
-    ts, obs = np.array([t for t, _ in keep]), np.array([px for _, px in keep])  # (F,), (F, k, 2)
+    ts, obs = np.array([t for t, _ in keep]), np.array([px for _, px in keep])  # (F,), (F, N, 2): NaN where a corner is unseen
+    seen = np.isfinite(obs)
+    n_seen = int(seen.sum())
+    m_seen = int(seen.any(0).any(-1).sum())  # the corners with any coordinate seen: the offsets taken out
 
     def cost(tau: float) -> float:
         s = ts - tau
         p = np.stack([np.stack([np.interp(s, grid, pred[:, m, a]) for a in range(2)], 1) for m in range(len(local))], 1)
         r = obs - p
-        return float(((r - r.mean(0)) ** 2).sum())
+        with np.errstate(invalid="ignore"), warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)  # a corner no frame saw has no offset: 0
+            mu = np.nan_to_num(np.nanmean(r, 0))
+        return float(np.nansum((r - mu) ** 2))
 
     taus = np.arange(span[0], span[1] + GRID / 2, GRID)
     c = np.array([cost(x) for x in taus])
@@ -73,7 +81,6 @@ def estimate(run, ik: CrankIK, cam, local: np.ndarray, span=(0.0, 0.1), skip: fl
     h = fine[1] - fine[0]
     tau = fine[j] + h * 0.5 * (a - d) / (a - 2 * b + d)
     curv = (a - 2 * b + d) / h ** 2  # d²cost/dτ²
-    n = obs.size
-    sigma2 = b / max(n - len(local) * 2 - 1, 1)  # residual variance, px²
+    sigma2 = b / max(n_seen - m_seen * 2 - 1, 1)  # residual variance, px² (per coordinate seen, less the offsets taken out)
     return {"tau": float(tau), "sd": float(np.sqrt(2 * sigma2 / curv)) if curv > 0 else float("nan"), "rms_px": float(np.sqrt(sigma2)),
             "frames": len(ts)}

@@ -15,8 +15,11 @@ from .marker import pose_from_pixels
 
 def noise_px(run, a: float, b: float) -> float:
     """rms px scatter of the markers in frames that arrived in [a, b) host s (the plate still)."""
-    px = np.array([f for t, f in zip(run.frame_t, run.frame_px) if a <= t < b and f is not None])
-    return float(np.sqrt(((px - px.mean(0)) ** 2).mean() * len(px) / max(len(px) - 1, 1)))
+    px = np.array([f for t, f in zip(run.frame_t, run.frame_px) if a <= t < b and f is not None])  # (F, N, 2), NaN unseen
+    with np.errstate(invalid="ignore"):
+        d = px - np.nanmean(px, 0)
+    n = int(np.isfinite(d).sum())
+    return float(np.sqrt(np.nansum(d ** 2) / max(n - 1, 1)))
 
 
 def pose_rows(homing: Homing, holds, cam, local, sd_px: float, n_frames: int, trim=None) -> list:

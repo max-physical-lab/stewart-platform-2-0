@@ -18,10 +18,10 @@ SIZE = (0.6, 1.4)  # the plate's response against the model's for 3 deg: a drive
 TURN_WARN = 0.16  # of a turn: bringup.md §1.1's measured reach with the unknown zero error (refuse at turns.AMBIGUOUS)
 RECIPE_LEG = ("Marker camera on, plate at home (after h5), drives enabled. For each CAN address a = 0..5 in turn: hold the others, move\n"
               "address a by +3 deg then back, then by -3 deg then back (<= 1 A, abort on any drive state != on); hold each of the four\n"
-              "poses 1 s and average the marker pixels over the last 0.5 s. Write <dir>/runs/legmap.npz with px (6, 4, 5, 2) = address,\n"
-              "[home, +3, home, -3], marker, (x, y) and step_deg = 3.")
+              "poses 1 s and average the marker pixels over the last 0.5 s. Write <dir>/runs/legmap.npz with px (6, 4, 88, 2) = address,\n"
+              "[home, +3, home, -3], ChArUco corner id (NaN: not seen), (x, y) and step_deg = 3.")
 RECIPE_HOME = ("Boot from the blocks (the plate where H5 left it), drives off, marker camera on. Write <dir>/runs/homing.json =\n"
-               "{\"q_read_rad\": [6 cranks the boot resolved from 0x35 + the stored landing], \"px\": [[x, y]x5 marker pixels, the mean of >= 20 frames]}")
+               "{\"q_read_rad\": [6 cranks the boot resolved from 0x35 + the stored landing], \"px\": [[x, y] x 88 ChArUco corners, NaN where not seen, the mean of >= 20 frames]}")
 
 
 def leg_job(a):
@@ -100,7 +100,7 @@ def record_homing(ctx: Ctx) -> None:
 
     from .extrinsics import moved
     from .log import Recorder
-    from .marker import MarkerSensor
+    from .marker import MarkerSensor, mean_seen
     from .step_can import cold
     w = ctx.world
     p, host, run, _ = cold(w.zero, w.ball)
@@ -115,7 +115,7 @@ def record_homing(ctx: Ctx) -> None:
     r = rec.run()
     px = [f for f in r.frame_px if f is not None]
     ctx.path("homing.json").write_text(json.dumps({"q_read_rad": run.machine.status().q.tolist(),
-                                                   "px": np.mean(px[len(px) // 3:], 0).tolist() if px else None, "frames": len(px)}))
+                                                   "px": mean_seen(px[len(px) // 3:]).tolist() if px else None, "frames": len(px)}))
 
 
 def analyse_homing(ctx: Ctx) -> Outcome:
@@ -129,8 +129,8 @@ def analyse_homing(ctx: Ctx) -> Outcome:
     turn = 2 * np.pi / ratio
     q = np.array(d["q_read_rad"])
     old = ctx.cal.get("homing", {})
-    o.check("markers in view at the landing pose", "yes" if d.get("px") else "no", "all five", d.get("px") is not None,
-            note="no pattern in view: option C is unusable here -> D or E (the user's call, H4)")
+    o.check("board corners in view at the landing pose", "yes" if d.get("px") else "no", "some", d.get("px") is not None,
+            note="no corner in view: option C is unusable here -> D or E (the user's call, H4)")
     if d.get("px") is None:
         return o
     px = np.array(d["px"])
