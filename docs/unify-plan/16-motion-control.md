@@ -298,3 +298,23 @@ P1.10 之後：M8 的 real 部分（W-M 時窗，Master 排）。
 - 結果寫入 17 的第 6 列；不論結果如何，W 在結果出來前保留為 (d)。
 
 **依賴與順序**：T2（L5 的 24 V 載重資料，Master 的步進掃描）先到；T1 的 (b) 在 P1.10 後實作與燒錄。M8 的逐點判準仍被 headroom 匯出阻擋（Lane C，下一個 stamp 日）。
+
+### 7.2 顫振模型未驗證（d），與 X64 的迴路配對
+
+**（一）顫振模型**
+
+- 規劃器的 chatter 項（chatter·|q̇|，`host/plan.py` budget）在 250 deg/s 用掉 a_max 的 94–98%（current geometry；前面 §7.1 的數字是舊幾何）。依模型，250 deg/s 的停止沒有扭矩餘量。
+- **這與 W-C 矛盾**：W-C 的 22 個 250 deg/s roundtrip 每個都在端點減速到靜止，實現／規劃 = 1.01，延遲對齊誤差 1.32°，沒有扭矩耗盡的跡象。依協調者裁定：**模型是錯的或未驗證，不是機器的限制**。
+- 因此 `ease_for_path` 在沒有餘量的軸上用 amax，並把 bound 記為 `torque: no room (chatter N% a_max), amax used`；不拒絕啟動。
+- 標示：**chatter 模型未驗證（d）**。W 的 0.5（§7.1）同屬 (d)。
+- 證偽測試：FW-next 的 0x39 電流代理資料（§7.1 ②、④）。判準：測得的紋波份額 s = KV·KP·(e_max − e_min)/2 ÷ a_max 與模型 chatter·ω/a_max 的比；若在 250 deg/s 的實測 s 明顯低於 94%（例如 < 0.5），模型的 chatter 項就是高估，W 與 pause 的餘量要重算。Lane A 負責 FW-next 的韌體；本節（0x39 的規格）由我擁有，見 §7.1。
+
+**（二）X64：rig 與 stewart.xml 的配對**
+
+- 同一個 build 的配對都閉合，迴路殘差為零：local+local（68.8 mm，舊 build）與 felix+felix（108.6 mm，目前 main）。
+- **混合配對不閉合**：felix rig + local stewart.xml 在 pose 0 殘差 1.2 mm／腿，在 home 9.5 mm／腿；local rig + felix xml 在 home 達 12.8–15.4 mm。
+- **量到的量**：`stewart.xml` 的 leg tip 站點（`tip0…tip5`，迴路閉合的 weld 站點）位置。local：tip0 = (52.2, 154.5, 169.6) mm；felix：(47.3, 147.6, 174.5) mm。rig 的 `legs[i].crank_len` 為 68.8 vs 108.6。兩者必須同一個 build 才會閉合。
+- **不是 felix 的資產問題**：felix 的兩個檔案彼此一致（閉合）。程式碼裡沒有寫死的曲柄常數（已搜尋 host、balance、space、twin、tools、source）；`twin/crank.py` 的註解與 `host/calsign.py:172` 的註解都是記錄，不是常數。
+- 風險：兩個檔案可以從不同的 build 被混用（例如只複製其中一個）。stamp 日應檢查每一對的迴路殘差（`Dynamics` 在 home 的閉合），不閉合就拒絕。這是 stamp-day-a 的檢查項，不是目前的錯誤。
+- 測試：平台測試改為只用 `SP2_CURRENT_ASSETS`（md5 檢查，felix main 的 169b346b／5d2d690c），沒有就 skip。本地 web/assets 不再被測試讀取。
+- **副作用**：§6.9 與 §7.1 之前用本地幾何算的 ease 數字（60 deg/s 1.8 ms、150 deg/s 8.7 ms）作廢；current geometry 上 60 deg/s 為 2.7 ms、250 deg/s 在 home 為 1.1 s、在 heavy 為 3.45 s（bound：torque，附 no-room 說明）。
