@@ -11,7 +11,7 @@ from host.crankrig.run import Run
 
 TH0 = np.full(6, 16.0)
 PEAK = 250.0  # deg/s
-DUR = 0.302  # s: the run's duration at that peak (a roundtrip covers A = peak·dur/π, and its peak is A·π/dur)
+DUR = 0.32  # s: the run's duration at that peak (0.302 is refused now: 5,201 deg/s² > the 5,000 cap; X68) (a roundtrip covers A = peak·dur/π, and its peak is A·π/dur)
 
 
 def _run(tmp_path, mode="roundtrip", peak=PEAK, dur=DUR):

@@ -1,29 +1,23 @@
-"""The acceleration every run and stream is held to (X68), at the crank, deg/s².
+"""The acceleration a real run is held to (X68), at the crank, deg/s² (legsd admission: host/legs/safety.py).
 
-Two bounds; the lower governs:
-  A_MOTOR_BOUND  86,650 deg/s²: the motor's bound (doc 16 row 6: 0.8·amax/N).
-  A_FAIL_OBS     70,833 deg/s²: the transmission skipped at this per-sample acceleration on 2026-11-29 (run-20261129-191913, the
-                 FW_FOLLOW_WIN step test: leg 0 lost 29.5° against its motor). 154 recorded cosine runs, the largest 9,719 deg/s², never
-                 skipped. The true transmission limit lies between those two (L5, being measured).
-The comparison is strict: a run at the failure's own acceleration is refused (`within`).
+Class (a), protection of the transmission (docs/unify-plan/17-limits.md L5). Evidence, camera-judged (visualhome after every round;
+the encoder sits upstream of the belt and cannot see a slip, so encoder-only runs are not evidence of no slip):
+  clean  5,000 deg/s² — 3 rounds × 10 cosine z-pulses at V 150 deg/s, all legs ≤ 0.16° (2026-11-29, felix ~/tmp/sp2/zpulse*.jsonl);
+  slips  6,000 (leg 0 36.2°, leg 1 2.6°), 6,500 (leg 3, every round), 9,500 (leg 0 17.65°), a ≥20k step (leg 0 29.5°, run-20261129-191913).
+The threshold is stochastic (leg 0 slipped at 6k after surviving 9.5k): a friction clamp, not a fixed strength. The user set the cap at
+5,000 (2026-11-29, "就5000"). Re-measured after the crank clamps of legs 0/3/1 are tightened; the motor's own bound is above all of it.
+`within` admits up to the cap itself (5,000 ran clean); above it is refused, not smoothed.
 """
 
 from __future__ import annotations
 
-import numpy as np
-
-A_MOTOR_BOUND = 86650.0  # deg/s²
-A_FAIL_OBS = 70833.0  # deg/s²: the observed failure (strict: at or above it is refused)
-A_LIM = min(A_MOTOR_BOUND, A_FAIL_OBS)  # deg/s²
-A_LIM_NOTE = ("transmission failure observed 2026-11-29 run-20261129-191913 (X68); true limit between 9.7k (verified) and 70.8k (failed), "
-              "measuring (L5)")
+A_MOTOR_BOUND = 86650.0  # deg/s²: the motor's bound (doc 16 row 6: 0.8·amax/N)
+A_CLEAN_OBS = 5000.0  # deg/s²: the largest camera-checked clean level
+A_SLIP_OBS = 6000.0  # deg/s²: the lowest observed slip (stochastic)
+A_LIM = min(A_MOTOR_BOUND, A_CLEAN_OBS)  # deg/s²: the user's cap (2026-11-29), at the clean level, under the lowest slip
+A_LIM_NOTE = "transmission slips from 6,000 deg/s² (camera, 2026-11-29); clean at 5,000; user cap 5,000 (X68, L5)"
 
 
 def within(acc: float) -> bool:
-    """True when an acceleration (deg/s²) is strictly under the bound."""
-    return acc < A_LIM
-
-
-def clamp_room(room_motor, ratio: float):
-    """The stream's room per leg (motor rad/s²) at most A_LIM at the crank: crank = motor / ratio, so the cap is A_LIM·ratio in motor units."""
-    return np.minimum(room_motor, np.radians(A_LIM) * ratio)
+    """True when an acceleration (deg/s²) is at most the cap (a float tolerance of 1e-9 relative: a plan made exactly at the cap runs)."""
+    return acc <= A_LIM * (1 + 1e-9)
