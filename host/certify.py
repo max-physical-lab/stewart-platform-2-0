@@ -51,7 +51,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from .policy import DRIVES, refusal
+from .policy import DRIVES
+from .verbs import refusal
 from .worker import DEFAULT, CallFuture, Worker
 
 # what needs the motion space (host/live.py _apply): waits while a way out is certified
@@ -288,7 +289,7 @@ def _moot(live, act: str) -> None:
     keep = deque()
     for page, msg in live.later:
         if msg.get("type") in DRIVES:
-            live._out(refusal(msg, f"dropped: a {act.title()} came after it", page))
+            live._out(refusal(msg, f"dropped: a {act.title()} came after it", page, "sim"))
         else:
             keep.append((page, msg))
     live.later = keep

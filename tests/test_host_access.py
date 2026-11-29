@@ -12,7 +12,8 @@ from hwc.serve.gate import Gate
 from hwc.serve.inbox import CAP, Inbox
 from hwc.serve.lease import LEASE, Lease
 
-from host.policy import POLICY, admit, refusal
+from host.policy import POLICY, admit
+from host.verbs import refusal
 from host.server import make_app
 
 IP = "100.118.39.104"  # felix's tailnet address
@@ -132,7 +133,7 @@ def test_a_pages_stream_targets_coalesce_and_a_flood_is_bounded():
     assert p == 1 and m["n"] == "last" and "behind" in why and box.qsize() == CAP
     moot = box.put(1, {"type": "power", "action": "stop"})  # never dropped: first, page 2's target moot
     assert [(p, m["type"]) for p, m, _ in moot] == [(2, "stream")] and box.get()[1]["action"] == "stop"
-    assert refusal(m, why, 1) == {"type": "refused", "to": 1, "re": "sim", "action": "drop", "message": why}
+    assert refusal(m, why, 1, "sim") == {"type": "refused", "to": 1, "re": "sim", "action": "drop", "message": why}
 
 
 def test_a_message_that_is_not_a_command_is_refused_not_taken_apart():

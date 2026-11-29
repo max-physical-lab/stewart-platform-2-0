@@ -41,7 +41,8 @@ from .machine import calibrate, machine_clocks, wired
 from .motion import Motion
 from .plan import plan_path
 from . import automodes, certify, clock, commands, modectx, progress, report, streamverb
-from .policy import POLICY, admit, refusal
+from .policy import POLICY, admit
+from .verbs import refusal
 from .livestate import Built, camera_sensor
 from .runner import Runner
 from .rate import RATE  # Hz, the host's ticks (host/rate.py)
@@ -108,7 +109,7 @@ class Live(Built):
         if (verdict := admit(self, msg, page)) is True:
             dropped = self.inbox.put(page, msg)  # a flood's, what a Stop made moot: said (hwc.serve.inbox)
             for p, m, why in dropped:
-                self._out(refusal(m, why, p))
+                self._out(refusal(m, why, p, "sim"))
             if self.gate.paused and all(m is not msg for _, m, _ in dropped):
                 self.taken += 1  # what is kept is no longer it (host/snapshot.py keep)
                 self.gate.poke()  # the parked thread applies it now, and keeps it (host/clock.py park)
