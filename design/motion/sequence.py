@@ -21,9 +21,6 @@ OUT = Path(__file__).resolve().parent / "out"
 
 def blended_time(M, pts: np.ndarray, cap: float, n: int = 600) -> float:
     import toppra as ta  # noqa: PLC0415
-    import toppra.algorithm as algo  # noqa: PLC0415
-    import toppra.constraint as tc  # noqa: PLC0415
-    from topp import TorqueBand  # noqa: PLC0415
     d = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(pts[:, :3], axis=0), axis=1) + np.abs(np.diff(pts[:, 3:], axis=0)).sum(1) * 0.1)]
     keep = np.r_[True, np.diff(d) > 1e-9]
     cs = CubicSpline(d[keep], pts[keep], axis=0)
@@ -34,19 +31,8 @@ def blended_time(M, pts: np.ndarray, cap: float, n: int = 600) -> float:
     if any(v is None for v in q):
         return float("inf")
     path = ta.SplineInterpolator(s, q)
-    q1, q2 = path(s, 1), path(s, 2)
-    Ms, gs, hs = [], [], []
-    for k, p in enumerate(poses):
-        m = M.dyn.model(p, q1[k])
-        Ms.append(m["M"]), gs.append(m["g"]), hs.append(m["h"])
-    Ms, gs, hs = np.array(Ms), np.array(gs), np.array(hs)
-    a_c = np.einsum("kij,kj->ki", Ms, q1)
-    b_c = np.einsum("kij,kj->ki", Ms, q2) + hs
-    lim = np.full((n, M.n), relaxed.tau_cap(M))
-    inst = algo.TOPPRA([tc.JointVelocityConstraint(np.array([[-cap, cap]] * M.n)), TorqueBand(relaxed.SCALE * a_c, relaxed.SCALE * b_c, relaxed.SCALE * gs, relaxed.SCALE * lim)], path,
-                       gridpoints=s, solver_wrapper="seidel")
-    traj = inst.compute_trajectory(0, 0)
-    return float("inf") if traj is None else float(traj.duration)
+    a_c, b_c, gs = relaxed.path_terms(M, poses, path, s)
+    return relaxed.solve_scaled(M, path, s, a_c, b_c, gs, cap)[0]
 
 
 def main() -> None:

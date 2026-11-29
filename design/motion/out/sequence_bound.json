@@ -8,17 +8,17 @@
  "regimes": {
   "speed1": {
    "minjerk_stops_s": 0.5956495270729064,
-   "topp_stops_s": 0.484346214950071,
-   "topp_blended_s": 0.770535357408378,
-   "gain_stops": 0.18686040542967153,
-   "gain_blended_vs_minjerk_stops": -0.29360525340275445
+   "topp_stops_s": 0.4845119503953895,
+   "topp_blended_s": 0.8799098356819304,
+   "gain_stops": 0.18658216220477897,
+   "gain_blended_vs_minjerk_stops": -0.4772274562290235
   },
   "vmax250": {
    "minjerk_stops_s": 1.3563233621120452,
-   "topp_stops_s": 0.813935765126476,
-   "topp_blended_s": 2.1892387562994218,
-   "gain_stops": 0.39989549110248446,
-   "gain_blended_vs_minjerk_stops": -0.6140979485086608
+   "topp_stops_s": 0.8139882408639555,
+   "topp_blended_s": 2.1986273220073795,
+   "gain_stops": 0.3998568014072795,
+   "gain_blended_vs_minjerk_stops": -0.6210200188424919
   },
   "vmax60": {
    "minjerk_stops_s": 5.6513440246582025,

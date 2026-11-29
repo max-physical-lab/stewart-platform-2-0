@@ -82,34 +82,18 @@ def main() -> None:
 
 
 def test_scaled_toppra_profile_meets_the_torque_cap_on_the_grid():
-    """The scaled solve (relaxed.topp_time) on roll +33 at speed 1, which unscaled toppra called infeasible: its profile's torque on the
-    solver's own grid is within the cap to 0.1 %, and its crank speed within the rpm cap."""
+    """The scale-checked solve (relaxed.solve_scaled) on roll +33 at speed 1, which unscaled toppra called infeasible: its profile's
+    torque on the solver's own grid is within the cap to 0.1 %, and its crank speed within the rpm cap."""
     import toppra as ta  # noqa: PLC0415
-    import toppra.algorithm as algo  # noqa: PLC0415
-    import toppra.constraint as tc  # noqa: PLC0415
-    from topp import TorqueBand  # noqa: PLC0415
     M = common.load_model()
     e = dict(common.roundtrips())["roll+33"]
     s, poses = straight(np.zeros(6), e, 400)
-    q = np.array([M.dyn.crank_q(p) for p in poses])
-    path = ta.SplineInterpolator(s, q)
-    q1, q2 = path(s, 1), path(s, 2)
-    Ms, gs, hs = [], [], []
-    for k, p in enumerate(poses):
-        m = M.dyn.model(p, q1[k])
-        Ms.append(m["M"]), gs.append(m["g"]), hs.append(m["h"])
-    Ms, gs, hs = map(np.array, (Ms, gs, hs))
-    a = np.einsum("kij,kj->ki", Ms, q1)
-    b = np.einsum("kij,kj->ki", Ms, q2) + hs
-    S, L, cap = relaxed.SCALE, relaxed.tau_cap(M), M.B.w_max
-    inst = algo.TOPPRA([tc.JointVelocityConstraint(np.array([[-cap, cap]] * M.n)),
-                        TorqueBand(S * a, S * b, S * gs, np.full((400, M.n), S * L))], path, gridpoints=s, solver_wrapper="seidel")
-    traj = inst.compute_trajectory(0, 0)
-    assert traj is not None
-    sd = np.asarray(inst.compute_parameterization(0, 0)[1], float)
-    x = sd * sd
-    tau = a * (0.5 * np.gradient(x, s))[:, None] + b * x[:, None] + gs
-    assert np.abs(tau).max() <= L * 1.001 and np.abs(q1 * sd[:, None]).max() <= cap * 1.001
+    path = ta.SplineInterpolator(s, np.array([M.dyn.crank_q(p) for p in poses]))
+    a, b, gs = relaxed.path_terms(M, poses, path, s)
+    T, _, sd = relaxed.solve_scaled(M, path, s, a, b, gs, M.B.w_max)
+    assert np.isfinite(T)
+    assert relaxed.interval_torque(a, b, gs, s, sd * sd) <= relaxed.tau_cap(M) * relaxed.GRID_TOL
+    assert np.abs(path(s, 1) * sd[:, None]).max() <= M.B.w_max * relaxed.GRID_TOL
 
 
 def test_plan_move_profile_satisfies_the_study_constraints():

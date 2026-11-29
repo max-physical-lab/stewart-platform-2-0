@@ -1,0 +1,307 @@
+{
+ "caps": {
+  "speed1": 16.36246173744684,
+  "vmax250": 4.363323129985824,
+  "vmax60": 1.0471975511965976
+ },
+ "legs": {
+  "z+120:out:speed1": {
+   "torque_share": 15.873761526563081,
+   "T": 0.078
+  },
+  "z+120:back:speed1": {
+   "torque_share": 16.02907534719134,
+   "T": 0.078
+  },
+  "z-19:out:speed1": {
+   "torque_share": 5.895215884166092,
+   "T": 0.029
+  },
+  "z-19:back:speed1": {
+   "torque_share": 5.960249109233535,
+   "T": 0.029
+  },
+  "roll+33:out:speed1": {
+   "torque_share": 14.874275030054932,
+   "T": 0.055
+  },
+  "roll+33:back:speed1": {
+   "torque_share": 15.206096846397099,
+   "T": 0.055
+  },
+  "roll-33:out:speed1": {
+   "torque_share": 15.77998852834455,
+   "T": 0.056
+  },
+  "roll-33:back:speed1": {
+   "torque_share": 15.61803162294305,
+   "T": 0.056
+  },
+  "pitch+38:out:speed1": {
+   "torque_share": 15.641572265401164,
+   "T": 0.065
+  },
+  "pitch+38:back:speed1": {
+   "torque_share": 15.613860781412864,
+   "T": 0.065
+  },
+  "pitch-38:out:speed1": {
+   "torque_share": 15.641569479190029,
+   "T": 0.065
+  },
+  "pitch-38:back:speed1": {
+   "torque_share": 15.613855087015912,
+   "T": 0.065
+  },
+  "yaw+57:out:speed1": {
+   "torque_share": 15.88195577488038,
+   "T": 0.094
+  },
+  "yaw+57:back:speed1": {
+   "torque_share": 15.781886717866488,
+   "T": 0.094
+  },
+  "yaw-57:out:speed1": {
+   "torque_share": 15.881950230539802,
+   "T": 0.094
+  },
+  "yaw-57:back:speed1": {
+   "torque_share": 15.781887401997867,
+   "T": 0.094
+  },
+  "x+62:out:speed1": {
+   "torque_share": 15.859901420982698,
+   "T": 0.068
+  },
+  "x+62:back:speed1": {
+   "torque_share": 16.036225860795824,
+   "T": 0.068
+  },
+  "x-62:out:speed1": {
+   "torque_share": 15.85990131669242,
+   "T": 0.068
+  },
+  "x-62:back:speed1": {
+   "torque_share": 16.03622651582465,
+   "T": 0.068
+  },
+  "y+68:out:speed1": {
+   "torque_share": 15.78385089067724,
+   "T": 0.069
+  },
+  "y+68:back:speed1": {
+   "torque_share": 15.893983514357734,
+   "T": 0.069
+  },
+  "y-54:out:speed1": {
+   "torque_share": 15.743810488699973,
+   "T": 0.057
+  },
+  "y-54:back:speed1": {
+   "torque_share": 15.993417623127915,
+   "T": 0.057
+  },
+  "z+120:out:vmax250": {
+   "torque_share": 1.7694824629463506,
+   "T": 0.211
+  },
+  "z+120:back:vmax250": {
+   "torque_share": 1.7786986940129628,
+   "T": 0.211
+  },
+  "z-19:out:vmax250": {
+   "torque_share": 1.7756990446407082,
+   "T": 0.038
+  },
+  "z-19:back:vmax250": {
+   "torque_share": 1.8057257201871364,
+   "T": 0.038
+  },
+  "roll+33:out:vmax250": {
+   "torque_share": 1.80328311224993,
+   "T": 0.108
+  },
+  "roll+33:back:vmax250": {
+   "torque_share": 1.8291564958243565,
+   "T": 0.108
+  },
+  "roll-33:out:vmax250": {
+   "torque_share": 1.7609246850562061,
+   "T": 0.137
+  },
+  "roll-33:back:vmax250": {
+   "torque_share": 1.762550320743971,
+   "T": 0.137
+  },
+  "pitch+38:out:vmax250": {
+   "torque_share": 1.7753816437262822,
+   "T": 0.161
+  },
+  "pitch+38:back:vmax250": {
+   "torque_share": 1.7720989647180365,
+   "T": 0.161
+  },
+  "pitch-38:out:vmax250": {
+   "torque_share": 1.7753817613396774,
+   "T": 0.161
+  },
+  "pitch-38:back:vmax250": {
+   "torque_share": 1.7720987431797182,
+   "T": 0.161
+  },
+  "yaw+57:out:vmax250": {
+   "torque_share": 1.7206178205053124,
+   "T": 0.275
+  },
+  "yaw+57:back:vmax250": {
+   "torque_share": 1.7636103000761458,
+   "T": 0.275
+  },
+  "yaw-57:out:vmax250": {
+   "torque_share": 1.7206180738449086,
+   "T": 0.275
+  },
+  "yaw-57:back:vmax250": {
+   "torque_share": 1.7636102859971805,
+   "T": 0.275
+  },
+  "x+62:out:vmax250": {
+   "torque_share": 1.8310009665947704,
+   "T": 0.152
+  },
+  "x+62:back:vmax250": {
+   "torque_share": 1.822409326397215,
+   "T": 0.152
+  },
+  "x-62:out:vmax250": {
+   "torque_share": 1.8310008699322646,
+   "T": 0.152
+  },
+  "x-62:back:vmax250": {
+   "torque_share": 1.8224091943925507,
+   "T": 0.152
+  },
+  "y+68:out:vmax250": {
+   "torque_share": 1.8057025473527444,
+   "T": 0.16
+  },
+  "y+68:back:vmax250": {
+   "torque_share": 1.8264967780250976,
+   "T": 0.16
+  },
+  "y-54:out:vmax250": {
+   "torque_share": 1.8103842062465867,
+   "T": 0.117
+  },
+  "y-54:back:vmax250": {
+   "torque_share": 1.770180692322378,
+   "T": 0.117
+  },
+  "z+120:out:vmax60": {
+   "torque_share": 0.6530442152225593,
+   "T": 0.859
+  },
+  "z+120:back:vmax60": {
+   "torque_share": 0.6517121611609678,
+   "T": 0.859
+  },
+  "z-19:out:vmax60": {
+   "torque_share": 0.9999972146512788,
+   "T": 0.134
+  },
+  "z-19:back:vmax60": {
+   "torque_share": 0.9999999995808421,
+   "T": 0.134
+  },
+  "roll+33:out:vmax60": {
+   "torque_share": 0.9084352587721981,
+   "T": 0.423
+  },
+  "roll+33:back:vmax60": {
+   "torque_share": 0.8951031274887061,
+   "T": 0.423
+  },
+  "roll-33:out:vmax60": {
+   "torque_share": 0.7763280348518529,
+   "T": 0.549
+  },
+  "roll-33:back:vmax60": {
+   "torque_share": 0.6848324247859626,
+   "T": 0.549
+  },
+  "pitch+38:out:vmax60": {
+   "torque_share": 0.858356597316874,
+   "T": 0.648
+  },
+  "pitch+38:back:vmax60": {
+   "torque_share": 0.8276345722791818,
+   "T": 0.648
+  },
+  "pitch-38:out:vmax60": {
+   "torque_share": 0.8583564901761974,
+   "T": 0.648
+  },
+  "pitch-38:back:vmax60": {
+   "torque_share": 0.8276344793139621,
+   "T": 0.648
+  },
+  "yaw+57:out:vmax60": {
+   "torque_share": 0.4717108983789472,
+   "T": 1.129
+  },
+  "yaw+57:back:vmax60": {
+   "torque_share": 0.46899613738822604,
+   "T": 1.129
+  },
+  "yaw-57:out:vmax60": {
+   "torque_share": 0.47171081203698323,
+   "T": 1.129
+  },
+  "yaw-57:back:vmax60": {
+   "torque_share": 0.4689960510543057,
+   "T": 1.129
+  },
+  "x+62:out:vmax60": {
+   "torque_share": 0.7824916630226855,
+   "T": 0.605
+  },
+  "x+62:back:vmax60": {
+   "torque_share": 0.8170985821276343,
+   "T": 0.605
+  },
+  "x-62:out:vmax60": {
+   "torque_share": 0.7824917615887664,
+   "T": 0.605
+  },
+  "x-62:back:vmax60": {
+   "torque_share": 0.8170986807064636,
+   "T": 0.605
+  },
+  "y+68:out:vmax60": {
+   "torque_share": 0.7737067071251347,
+   "T": 0.64
+  },
+  "y+68:back:vmax60": {
+   "torque_share": 0.7758674280645879,
+   "T": 0.64
+  },
+  "y-54:out:vmax60": {
+   "torque_share": 0.8790717023175042,
+   "T": 0.461
+  },
+  "y-54:back:vmax60": {
+   "torque_share": 0.8705366850917993,
+   "T": 0.461
+  }
+ },
+ "share_max": {
+  "speed1": 16.03622651582465,
+  "vmax250": 1.8310009665947704,
+  "vmax60": 0.9999999995808421
+ },
+ "n_over_1": {
+  "speed1": "24 of 24",
+  "vmax250": "24 of 24",
+  "vmax60": "0 of 24"
+ }
+}
