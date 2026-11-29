@@ -47,3 +47,7 @@ P1.10 之後：M8 的 real 部分（W-M 時窗，Master 排）。
 - **W-M**（新）：M8 real 驗收，約 10 min、驅動上電，P1.10 之後、M2／M4 在 emu 驗收全過之後；**Master 排時段並執行**（使用者規則「你負責做實機測試」），Lane A 只準備指令、向 Master 要時段（同 H1）。M3（`vmax`）若那時已 stamp，就在同一個時窗跑 60／250 deg/s 兩檔。
 - **每一次上電都要使用者明確同意，由 Master 取得**；agent 不自行上電。
 - 其餘（M1–M7）全部在模型、sim、emu 上，不需要時窗。
+
+## 5. 結果
+
+- **M1 ✓（Lane A，12:3x，唯讀）**：`host.server` 路徑沒有任何 EASE 或其他整形（EASE 只在 legsd 的 `host/legs/run.py:24,78`）。`move`：`commands.py:41–52` → `motion.py:66–72` → `plan_path`／`plan_move`。real 的 `realmove.py:40–57` 以 `pose = plan(t)` 執行，不截斷。min-jerk 本身從速度 0 起步，這是 legsd ease 在設計上的對應物，不是缺陷。`budget` 的 w_max＝rpm_cap 2500 RPM／16＝937.5 deg/s（`balance/servo.py:118–121`），從不起作用；host 端唯一更低的曲柄速度限制是 stream 濾波 W＝127.6 deg/s（`streambudget.py:93`，只用在 stream 與中途煞車）。模型上 roll 7／15／23°（speed 1）：T＝0.050／0.095／0.140 s，峰值曲柄 208／229／235 deg/s，全部由轉矩綁住（腿 0／1，τ≈0.4）。峰值隨 delivery 抖動的 chatter 項變約 40%（spread 0 時 298／364／387 deg/s），所以 X2 stamp 之前的數字只是模型值。**結論**：legsd 的 200 deg/s 是 legsd 自己的設定，host 沒有對應的上限；M3 的 `vmax` 250 會成為這些移動實際起作用的限制（現在轉矩剛好讓峰值落在 210–390 deg/s）。emu 量測不另跑，由 M7／M8 的峰值曲柄速度欄涵蓋。
