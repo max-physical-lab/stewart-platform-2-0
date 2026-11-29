@@ -69,10 +69,10 @@ class RealWall:
                 continue  # no twin yet: nothing was asked of the wall
             self._follow()
             with self.lock:
-                got, replies = [], []
+                got = []
                 while (p := self.safety.poll()) is not None:
                     got.append(p)
-                replies, self.safety.replies[:] = list(self.safety.replies), []
+                replies = self.safety.drain()  # the wire's messages (host/safety.py drain): the same words as the simulated session's
             for p in got:
                 self._hand(p)
             for msg in replies:
@@ -98,15 +98,13 @@ class RealWall:
             if self.mode is not None and s.host.mode is self.mode:
                 self.mode.set(pose)
 
-    def _reply(self, msg) -> None:
-        if msg[0] == "ranges":
-            self.live._out({"type": "ranges", "to": msg[1], **msg[2]})
-            return
-        if msg[0] == "error":
+    def _reply(self, msg: dict) -> None:
+        """A wall reply, already in its wire form (Safety.drain): an error also ends a stream the gate left (the host holds)."""
+        if msg["type"] == "error":
             s = self.live.session
             if not self.safety.anchored and self.mode is not None:  # Safety.poll left the stream: the host holds where it is
                 with s.runner.lock:
                     if s.host.mode is self.mode:
                         s.host.mode = Hold(s.host.setpoint)
                 self.mode = None
-            self.live._out({"type": "error", "message": f"the wall ({msg[1]}): {msg[2]}"})
+        self.live._out(msg)

@@ -137,12 +137,8 @@ def walked(live) -> None:
     streamverb.streamed(live, live.safety.poll())
     if (why := live.motion.filter.take_refusal()) is not None:  # the stream stopped short of a gravity limit
         live.emit({"type": "error", "message": f"stream: {why}"})
-    while live.safety.replies:
-        msg = live.safety.replies.pop(0)
-        if msg[0] == "ranges":
-            live.emit({"type": "ranges", "to": msg[1], **msg[2]})
-        elif msg[0] == "error":
-            live.emit({"type": "error", "message": f"the wall ({msg[1]}): {msg[2]}"})
+    for msg in live.safety.drain():
+        live.emit(msg)
 
 
 def go(live, page, points, speed: float) -> None:

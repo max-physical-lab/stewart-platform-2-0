@@ -11,6 +11,7 @@ import pytest
 
 from host.host import Hold
 from host.realwall import RealWall
+from host.safety import wire_of
 
 
 class FakeSafety:
@@ -29,6 +30,11 @@ class FakeSafety:
 
     def poll(self):
         return self.chain.popleft() if self.chain else None
+
+    def drain(self):  # the real Safety's: the replies in their wire form (host/safety.py wire_of)
+        out = [wire_of(m) for m in self.replies]
+        self.replies.clear()
+        return out
 
 
 class Mode:
@@ -52,7 +58,7 @@ def _tick(w):
     got = []
     while (p := w.safety.poll()) is not None:
         got.append(p)
-    replies, w.safety.replies[:] = list(w.safety.replies), []
+    replies = w.safety.drain()
     for p in got:
         w._hand(p)
     for m in replies:
