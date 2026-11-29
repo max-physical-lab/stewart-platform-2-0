@@ -185,6 +185,14 @@ Repo 規則測試用 AST／字串掃描（與 `test_repo_rules` 同型），每�
 - **D3 投擲規格**：三份範圍表（`host/rallylive.py:34`、`host/commands.py:87`、`web/control/catch/throwspec.js:56`）合併為一份（指定擁有者後，頁面只讀）。
 - **D4 emu plant**：`CrudePlant` 與 `MujocoPlant` 是兩個真實的選項（快速 vs 真力學），建議保留但改為單一參數，不得在 `rig.py` 硬分支。
 
+### 裁定（協調者 2026-11-29 21:0x）
+
+- **D1**：三種曲線是三個不同的形狀，各一份、放同一個純模組 `host/profile.py`（`min_jerk`、`cosine`、`smoothstep`，各自寫明語意與用途；實機路徑可 import）；`host/minjerk.py` 併入它，`stamp-minjerk` 改 import `host/profile.py`。
+- **D2**：採用。`sp2.tape/1` 是唯一錄製格式，`hwc.run/1` 只當匯出。
+- **D3**：一份投擲規格，擁有者在 host（Python，`host/` 內單一模組）；頁面只從 hello 讀，不再有自己的表。
+- **D4**：採用。emu plant 是一個參數（crude／mujoco），`rig.py` 不硬分支。
+- **P1.14f**（控制與硬體入口一份）→ Lane C；**P1.14g**（常數註冊表與改名）→ Lane D（守衛＋改名，避開 Lane A 正在改的檔，衝突時排在 Lane A 的系列之後）；**P1.14h**（FK／IK 一份）→ Lane D，觸及 closure（`space/`、`twin/`），排入**下一個** stamp day（X71：在那之前 numba 副本以位元等價測試釘住 `CrankIK`，固定終點）。
+
 ## 15. 未覆蓋與限制
 
 - 未逐行比對 T 上所有 `host/crankrig/*` 與 M 上 `host/legs/*` 的差異；只列上表所引用的行。
