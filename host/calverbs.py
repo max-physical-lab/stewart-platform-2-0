@@ -236,6 +236,9 @@ def run(live, page, msg: dict) -> None:
         data = restore(live, msg)
     elif action in ("zero.apply", "trim", "current"):
         data = _crank_write(live, action, msg)
+    elif action == "board.record":
+        from host import boardrec  # noqa: PLC0415 (the board record: its own module, loaded when one is asked for)
+        data = boardrec.start(live, msg)
     else:
         raise ValueError(f"calrun: no action {action!r}")
     live._out({"type": kind, "action": action, "to": page, "id": msg.get("id"), "ok": True, "data": _json(data)})
@@ -254,3 +257,4 @@ def _crank_write(live, action: str, msg: dict):
         if msg.get("source") != "manual":
             raise ValueError(f"zero.apply: source {msg.get('source')!r}: manual only (board and skip wait for P3.2 and P3.7)")
         return zero_apply(eng, legs_of(msg["legs"]), msg.get("truth_deg"), int(msg["expect_rev"]), msg.get("keep_fraction") is True)
+

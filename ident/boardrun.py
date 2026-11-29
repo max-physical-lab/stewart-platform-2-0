@@ -26,7 +26,6 @@ from pathlib import Path
 import numpy as np
 
 from balance.kin import CrankIK
-from balance.plant import ASSETS
 from host.crankrig.crankmap import q_th
 
 BOX = np.array([8.0, 8.0, 8.0, 3.0, 3.0, 5.0])  # half-range: x y z mm, roll pitch yaw deg (z about ZMID)
@@ -91,6 +90,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("step", choices=("plan",))
     ap.add_argument("--scale", type=float, default=0.5)
+    from balance.plant import ASSETS  # noqa: PLC0415 (the simulator's assets: main only; the poses and segments are pure, for the hub too)
     ap.add_argument("--rig", type=Path, default=ASSETS / "rig.json")
     a = ap.parse_args()
     ik = CrankIK(json.loads(a.rig.read_text()))
