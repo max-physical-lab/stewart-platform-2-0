@@ -111,11 +111,14 @@ cloud_resume() {
     fi
     sleep "${SP2_CLOUD_SSH_POLL:-5}"
   done
+  cloud_prep "$box" || { aws ec2 stop-instances --instance-ids "$stopped_id" >/dev/null; ledger_close "$stopped_id"; echo "$tool: $ip failed its start-up prep (tools/cloud-prep.sh): stopped" >&2; return 1; }
   ssh_ "$box" "sh -c $(q "$(cat "$here/cloud-store.sh")") store prune resume" < /dev/null || :  # keep the last 3 asset sets
   cloud_attach_profile "$stopped_id" || :  # (a box from before the S3 store has none)
   iid=$stopped_id
   echo "$tool: restarted $iid $box (the stopped box kept its disk: assets, venvs, caches)" >&2
 }
+# cloud_prep <user@ip> [prep|check]: the batch box start-up rules (tools/cloud-prep.sh), run at every box start.
+cloud_prep() { ssh_ "$1" "sh -s -- ${2:-prep}" < "$here/cloud-prep.sh"; }
 
 # cloud_adopt_resumed: a lane box that cloud_resume started stays (it is the lane, not an instance this script owns and
 # terminates): hand it to $lane_id/$lane_ip, clear $iid, and record it for tools/lane.sh.
@@ -271,7 +274,8 @@ cloud_start() {
   ip=$(aws ec2 describe-instances --instance-ids "$iid" --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)
   box=ubuntu@$ip
   for i in $(seq 60); do ssh_ "$box" true 2>/dev/null && break; [ "$i" -lt 60 ] || { echo "$tool: ssh to $ip never came up" >&2; return 1; }; sleep 5; done
-  ssh_ "$box" "NODE_VERSION=$(node --version) sh -s" < "$here/cloud-boot.sh"
+  ssh_ "$box" "NODE_VERSION=$(node --version) sh -s" < "$here/cloud-boot.sh" || return 1
+  cloud_prep "$box" || { echo "$tool: the new box failed its start-up prep (tools/cloud-prep.sh); the trap terminates it" >&2; return 1; }
 }
 
 # cloud_cleanup: the EXIT trap. A job on a box that goes on is finished (stopped, removed); an
