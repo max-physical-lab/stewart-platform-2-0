@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from .dynamics import SI, Dynamics, ReachBoundary
+from .accel_bound import clamp_room
 from .machine import ACC
 from .plan import budget
 
@@ -116,6 +117,7 @@ class StreamBudget:
         room = self.half - self.B.per_torque * np.abs(m["g"])
         if not (room > 0).all():
             raise GravityLimit(pose, np.flatnonzero(room <= 0))
+        room = clamp_room(room, self.dyn.drive["ratio"])  # X68: never more than the transmission's observed-failure bound (host/accel_bound.py)
         A = self.B.per_torque * m["M"] @ J
         V, y = catch_up(self.dyn.servo, self.B.per_torque * m["M"] / self.B.ratio)
         return Local(J, A, V, y, V.T @ A, room)
