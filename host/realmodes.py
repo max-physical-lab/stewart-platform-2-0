@@ -103,11 +103,22 @@ def start(live, page, msg: dict) -> None:
     p = plan(snap, msg)
     if p.request.mode not in TRIAL_MODES:
         raise ValueError(f"mode {p.request.mode}: the real trials run {' and '.join(TRIAL_MODES)} for now (its stage's trial comes with P5.7)")
-    from . import realrecord  # noqa: PLC0415
+    from . import automodes, modectx, realrecord  # noqa: PLC0415
 
     rec = realrecord.Recording(p.request.record, f"trial {p.request.mode}", {"mode": p.request.mode, "stage": p.stage, "scale": p.scale}) \
         if p.request.record is not None else None  # (a bad or taken name is refused here, before the machine moves)
-    live.session.set_mode(p.request.mode, scale=p.scale)  # (refused: ValueError, nothing started)
+    s = live.session
+    if s.runner.sensor_fault is not None:
+        raise ValueError(f"camera: {s.runner.sensor_fault}: Balance is not run without its camera (open the session again)")
+    s.require_on()
+    assert p.scale is not None  # (a ball mode has a stage, so a rung: plan)
+    ctx = modectx.from_real(live, p.scale)  # (refused: ValueError, nothing started)
+    mode = automodes.build(ctx, p.request.mode, s.way_home())  # the way home is certified (seconds): built before the tick's lock is taken
+    with s.runner.lock:
+        automodes.rebase(mode, s.runner.next)  # the way home starts at the next tick after it is installed (building took seconds)
+        s.host.mode = mode
+        s.mode = p.request.mode
+    s.log.add("mode", mode=p.request.mode, stage=p.stage, scale=p.scale)
     live.start_trial(page, p, rec, snap.sig)
 
 
