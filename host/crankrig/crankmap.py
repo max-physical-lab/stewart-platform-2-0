@@ -17,6 +17,10 @@ import numpy as np
 HOLD_ERR, RAMP_ERR = 4.0, 4.0
 TH_MIN, TH_MAX = 0.0, 95.0
 MOVE_PEAK_MAX = 15.0  # deg/s: the fastest `move` (the ctl command)
+# X68: the acceleration every run is held to, sample to sample. A_MAX is the motor's bound (doc 16 row 6: 0.8·amax/N, 86,650 deg/s²);
+# the transmission's (belt teeth, crank clamp) is unmeasured (L5): a run past it is refused, not smoothed. The header records the bound.
+A_LIM = 86650.0  # deg/s²
+A_LIM_NOTE = "motor bound; transmission bound unmeasured (L5)"
 RUN_PEAK = 600.0
 TRIM_PEAK = 60.0  # deg/s: how fast a trim turns the leg (a speed, not a bound: any step is allowed)
 TRAJ_TH_MAX = 100.0
@@ -64,6 +68,21 @@ class Start:
     replay_of: str | None = None  # a replay's original root (host/tapestat.py identity): kept in the header, never checked against the file
 
 
+def traj_accel(traj, dt: float) -> tuple[float, int, int]:
+    """(largest |Δv/Δt| over the samples, its sample index, its leg): the velocities between consecutive samples, the legs at rest before
+    the first and after the last (a traj starts and ends at rest). The index is the sample where the velocity changes."""
+    traj = np.asarray(traj, float)
+    v = np.vstack([np.zeros((1, 6)), np.diff(traj, axis=0) / dt, np.zeros((1, 6))])
+    a = np.abs(np.diff(v, axis=0)) / dt  # (N, 6): a[k] = the change of velocity between samples k-1 and k
+    k, leg = np.unravel_index(int(np.argmax(a)), a.shape)
+    return float(a[k, leg]), int(k), int(leg)
+
+
+def cosine_accel(peak: float, amp: float) -> float:
+    """deg/s²: the peak acceleration of a cosine arrive or roundtrip with amplitude `amp` and peak speed `peak` (2·peak²/amp, both shapes)."""
+    return 2.0 * peak * peak / amp
+
+
 def parse_start(args: dict, th_now: np.ndarray) -> Start:
     """The page's `start` {mode, to, peak[, gate][, traj, dt]} checked against where the legs are now (`th_now`, theta of each leg)."""
     try:
@@ -90,6 +109,10 @@ def parse_start(args: dict, th_now: np.ndarray) -> Start:
             raise Refused(f"traj starts {np.abs(traj[0] - th_now).max():.2f} deg from where the legs are: arrive at its start first")
         if v > min(peak, RUN_PEAK) * 1.0001:
             raise Refused(f"traj peak speed {v:.1f} deg/s > {min(peak, RUN_PEAK):g}")
+        acc, k, leg = traj_accel(traj, dt)
+        if acc > A_LIM:
+            raise Refused(f"traj acceleration {acc:,.0f} deg/s² at sample {k} (t = {k * dt:.4f} s, leg {leg}) > {A_LIM:,.0f} deg/s² "
+                          f"({A_LIM_NOTE}): refused, not smoothed (X68)")
         to = traj[-1]
     label = args.get("cmd_sha1")
     if label is not None and not (isinstance(label, str) and re.fullmatch("[0-9a-f]{40}", label)):
@@ -99,6 +122,13 @@ def parse_start(args: dict, th_now: np.ndarray) -> Start:
         raise Refused("replay_of: 40 hex digits (tapestat.identity)")
     if to is None or not (np.all(np.isfinite(to)) and np.shape(to) in ((), (6,)) and np.isfinite(peak) and peak > 0 and (gate is None or gate > 0)):
         raise Refused(NUMBERS)
+    if traj is None:  # arrive and roundtrip: a cosine, its acceleration from its own amplitude and peak
+        amp = float(np.abs(np.asarray(to, float) - th_now).max())
+        if amp >= 0.05:
+            acc = cosine_accel(min(peak, RUN_PEAK), amp)
+            if acc > A_LIM:
+                raise Refused(f"{mode} acceleration {acc:,.0f} deg/s² (peak {peak:g} deg/s over {amp:.2f}°) > {A_LIM:,.0f} deg/s² "
+                              f"({A_LIM_NOTE}): refused, not smoothed (X68)")
     return Start(mode, to, peak, gate, traj, dt, label, root)
 
 
