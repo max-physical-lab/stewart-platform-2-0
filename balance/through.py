@@ -76,11 +76,11 @@ def apart(m, rig: dict, table: list) -> dict:
     because no run met it."""
     bodies = sorted({int(m.geom_bodyid[g]) for g in range(m.ngeom) if m.geom(g).name.startswith("px_")
                      or m.geom(g).name == "plate"})
-    geom = {b: next(g for g in range(m.ngeom) if m.geom_bodyid[g] == b and m.geom_contype[g]) for b in bodies}
+    geom = {b: [g for g in range(m.ngeom) if m.geom_bodyid[g] == b and m.geom_contype[g]] for b in bodies}  # all: the plate has two (the ball's disk, the legs' DYN disk)
     out, bad = {}, []
     for i, ba in enumerate(bodies):
         for bb in bodies[i + 1:]:
-            if collidable(m, geom[ba], geom[bb]):
+            if any(collidable(m, x, y) for x in geom[ba] for y in geom[bb]):
                 continue
             na, nb = m.body(ba).name, m.body(bb).name
             ma, mb = member(na, rig), member(nb, rig)

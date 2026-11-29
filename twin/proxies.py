@@ -41,6 +41,7 @@ Units: mm in the fits, m in the MJCF.
 
 from __future__ import annotations
 
+import warnings
 import xml.etree.ElementTree as ET
 from fnmatch import fnmatchcase
 from typing import NamedTuple
@@ -52,11 +53,13 @@ from OCP.TopExp import TopExp_Explorer  # pyright: ignore[reportAttributeAccessI
 from OCP.TopLoc import TopLoc_Location  # pyright: ignore[reportAttributeAccessIssue]  # OCP exports it, its stubs do not
 from OCP.TopoDS import TopoDS
 
-from scipy.spatial import ConvexHull
 
 from .glb import mesh
 from .home import compose, forward, home_q, inverse
 from .cuts import split, steps
+from .decomp import MAX_PIECES, convex_pieces_many
+from .planes import cut_planes
+from .fat import fat_report, fatness, flag_fat, pieces_fatness  # noqa: F401 (fatness, pieces_fatness: the tests)
 from .outer import outer
 from .slab import prisms
 from .tessellation import CHORD
@@ -88,15 +91,13 @@ RULES = {
     # that slot, where its own rod passes at the roll −35° extreme (the hull 6.6 mm off the block there;
     # meshes 2.0 mm apart, the proxies 1.26 mm into each other; cut: 1.74 mm apart). 10 pieces; over zero, home
     # and the SEARCH 13 space's 37 certified poses ≥ 0.212 mm from every proxy it collides with
-    "motor_block": Rule(["drive/motor_block"], "hull", "A"),
+    "motor_block": Rule(["drive/motor_block"], "decomp"),  # a step cut was 2.83×
     "crank_hub": Rule(["crank/hub"], "hull"),  # meets a rod's end plate at the machine's roll −36° extreme
     "gear_output": Rule(["drive/gearbox/output"], "hull"),  # meets the next leg's rod end plates past a power cut
-    # hull 2.63× the part, kept (the build refuses past 2×): over zero, home and the 37 certified poses ≥ 7.3 mm
-    # from every proxy it collides with (the motor block; clamp_b: 12.9 mm), nothing passes near
-    "crank_yoke_a": Rule(["crank_yoke/clamp_a"], "hull", fat_ok="2.63x the part; >= 7.3 mm from every proxy at the certified poses"),
-    "crank_yoke_b": Rule(["crank_yoke/clamp_b"], "hull", fat_ok="2.63x the part; >= 12.9 mm from every proxy at the certified poses"),
-    # a hull, not the least capsule on Rr it was: its caps stood 2.6 mm past the tube's flat ends (the
-    # survey declared 346 pairs with it, 326 without, on the one-hull block; 426 on the cut one)
+    # planes cut (twin/planes.py) bring the yokes under the gate (one-axis slabs stay at 2.3–2.4×)
+    "crank_yoke_a": Rule(["crank_yoke/clamp_a"], "planes"),
+    "crank_yoke_b": Rule(["crank_yoke/clamp_b"], "planes"),
+    # a hull, not the least capsule on Rr (its caps stood 2.6 mm past the tube's flat ends)
     "rod": Rule(["rod/rod"], "hull"),
     # a 60 × 22 × 5.4 mm bent plate: its hull is 2.4× the part's volume (5588 vs 2333 mm³), the grown proxy reached
     # 4.7 mm past the plate where the motor block's last piece passes at the SEARCH 13 pitch −36.6° extreme
@@ -107,14 +108,16 @@ RULES = {
     # hull 2.40× the part, kept: over zero, home and the 37 certified poses ≥ 0.212 mm from every proxy it collides
     # with (leg 1's motor block, cert pose 14; split it if a space reaches closer; unpowered: balance/contacts.py)
     "end_plate_b": Rule(["rod/end_plate_b"], "hull", fat_ok="2.40x the part; >= 0.212 mm from every proxy at the certified poses"),
-    # each half an L along the rod: a wide base, a narrower prong; one hull
-    # filled the step, where its own mount's flange passes (0.004 mm off the
-    # hull at the SEARCH 7 space's pitch extreme, the meshes 0.345 mm apart)
-    "rod_yoke_a": Rule(["rod_yoke/clamp_a"], "hull", "Rr"),
-    "rod_yoke_b": Rule(["rod_yoke/clamp_b"], "hull", "Rr"),
+    # each half an L along the rod: one hull filled the step its mount's flange passes (0.004 mm off, SEARCH 7)
+    "rod_yoke_a": Rule(["rod_yoke/clamp_a"], "planes"),
+    "rod_yoke_b": Rule(["rod_yoke/clamp_b"], "planes"),
     "fork_a": Rule(["fork/half_a"], "hull"),
     "fork_b": Rule(["fork/half_b"], "hull"),
-    "mount_lower": Rule(["mount/plate_lower"], "hull"),  # the yoke's clamps reach its underside
+    "mount_lower": Rule(["mount/plate_lower"], "decomp"),  # the yoke's clamps reach its underside; a hull was 1.82x (1.38x in pieces)
+    # uncovered until the 108.6 mm crank: leg 1's crank_yoke/clamp_b met leg 2's mount/core (contacts.py, a drag at
+    # the plate's edge). Hulls 1.21× and 1.82× the parts (under FAT): every part of the mount has a proxy
+    "mount_core": Rule(["mount/core"], "hull"),
+    "mount_upper": Rule(["mount/plate_upper"], "hull"),
 }
 # role -> Rule; a part matched by a `*` pattern gets a proxy of its own,
 # named after it (frame/walls/wall_0: px_wall_0)
@@ -178,12 +181,6 @@ def tessellation(part) -> tuple[np.ndarray, np.ndarray]:
     return np.array(pts), np.array(tris, int)
 
 
-def fatness(pts: np.ndarray, faces: np.ndarray) -> float:
-    """The convex hull's volume over the part's (its closed, outward-facing triangles'), as meshed."""
-    a, b, c = (pts[faces[:, i]] for i in range(3))
-    return float(ConvexHull(pts).volume / (abs(np.einsum("ij,ij->i", a, np.cross(b, c)).sum()) / 6))
-
-
 def _axis(g: dict, joint: str, frame) -> tuple[np.ndarray, np.ndarray, int]:
     """(point mm, unit direction, index) of a leg's joint axis at pose 0, in
     an MJCF body's frame (CAD -> world at pose 0); the axis rides kin body k."""
@@ -191,6 +188,20 @@ def _axis(g: dict, joint: str, frame) -> tuple[np.ndarray, np.ndarray, int]:
     R, t = compose(inverse(frame), forward(g, home_q(g))[k])
     w = R @ g["joints"][k]["dir"]
     return R @ g["joints"][k]["point"] + t, w / np.linalg.norm(w), k
+
+
+def _mesh(nm: str | None, wanted: list, where: dict, names: dict, mesh_of) -> tuple:
+    """(body, part ids, points mm in the body's frame, faces) of the parts a proxy wraps."""
+    ids = [pid for pid in where if names[pid] in wanted]
+    if len(ids) != len(wanted):
+        raise ValueError(f"proxy {nm}: want {wanted}, found {[names[p] for p in ids]}")
+    body = {where[pid][0] for pid in ids}
+    if len(body) != 1:
+        raise ValueError(f"proxy {nm} spans bodies {sorted(body)}")
+    meshes = [mesh_of(where[pid][1]) for pid in ids]
+    pts = np.vstack([V @ where[pid][2][0].T + where[pid][2][1] for pid, (V, _) in zip(ids, meshes)])
+    faces = np.vstack([F + sum(len(V) for V, _ in meshes[:k]) for k, (_, F) in enumerate(meshes)])
+    return body.pop(), ids, pts, faces
 
 
 def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
@@ -203,25 +214,18 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
     for role, rule in FRAME.items():
         each = [n for n in names.values() for pat in rule.parts if "*" in pat and fnmatchcase(n, pat)]
         jobs += [(covering(n), None, rule, [n]) for n in sorted(each)] or [(f"px_{role}", None, rule, rule.parts)]
-    out = {}
+    out, flagged = {}, []
+    dec = {nm: _mesh(nm, wanted, where, names, mesh_of) for nm, _, rule, wanted in jobs if rule.shape in ("decomp", "planes")}
+    pieces = dict(zip(dec, convex_pieces_many([(pts, faces, MAX_PIECES) for _, _, pts, faces in dec.values()])))  # pass 1: one batch
+    pieces |= cut_planes({nm: (dec[nm][2], dec[nm][3], rule.tol) for nm, _, rule, _ in jobs if rule.shape == "planes"}, pieces, PAD)
     for nm, g, rule, wanted in jobs:
-        ids = [pid for pid in where if names[pid] in wanted]
-        if len(ids) != len(wanted):
-            raise ValueError(f"proxy {nm}: want {wanted}, found {[names[p] for p in ids]}")
-        body = {where[pid][0] for pid in ids}
-        if len(body) != 1:
-            raise ValueError(f"proxy {nm} spans bodies {sorted(body)}")
-        body = body.pop()
-        meshes = [mesh_of(where[pid][1]) for pid in ids]
-        pts = np.vstack([V @ where[pid][2][0].T + where[pid][2][1] for pid, (V, _) in zip(ids, meshes)])
-        faces = np.vstack([F + sum(len(V) for V, _ in meshes[:k]) for k, (_, F) in enumerate(meshes)])
+        body, ids, pts, faces = dec[nm] if nm in dec else _mesh(nm, wanted, where, names, mesh_of)
         px = {"body": body, "parts": ids, "leg": g["index"] if g is not None else None}
-        whole = rule.shape == "hull" and rule.split == 1 and not rule.axis
-        if whole and not rule.fat_ok and (fat := fatness(pts, faces)) > FAT:
-            raise ValueError(f"proxy {nm}: its hull is {fat:.2f}x the part's volume (limit {FAT:g}) and fills the "
-                             "concavities a neighbour's mesh passes through: cut it (Rule.split along its long axis, "
-                             "Rule.axis at its steps), or mark the Rule fat_ok=\"<reason>\" once its clearance is "
-                             "measured (docs/pitfalls.md#contact-proxy)")
+        if rule.shape in ("decomp", "planes"):  # one geom per convex piece (a planes part's: its cut pieces, twin/planes.py)
+            grown = [outer(piece, PAD + rule.tol, rule.tol) for piece in pieces[nm]]
+            flag_fat(nm, rule, pieces[nm], grown, pts, faces, flagged)
+            out |= {f"{nm}.{k}": {**px, "verts": g} for k, g in enumerate(grown)}
+            continue
         if rule.shape == "slab" or rule.split > 1 or (rule.shape == "hull" and rule.axis):
             if rule.shape == "slab":
                 cut = prisms(pts, faces)
@@ -230,10 +234,16 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
             else:
                 assert g is not None and rule.axis is not None  # a hull cut at its steps: a leg part's, on a leg joint
                 cut = steps(pts, faces, _axis(g, rule.axis, bodies[body]["frame"])[1])
-            out |= {f"{nm}.{k}": {**px, "verts": outer(piece, PAD, rule.tol)} for k, piece in enumerate(cut)}
+            grown = [outer(piece, PAD + rule.tol, rule.tol) for piece in cut]
+            flag_fat(nm, rule, cut, grown, pts, faces, flagged)
+            out |= {f"{nm}.{k}": {**px, "verts": g} for k, g in enumerate(grown)}
             continue
-        px["verts"] = outer(pts, PAD, rule.tol)
+        grown = outer(pts, PAD + rule.tol, rule.tol)
+        flag_fat(nm, rule, [pts], [grown], pts, faces, flagged)
+        px["verts"] = grown
         out[nm] = px
+    if flagged:  # listed, not refused: the contact probe (balance/contacts.py) decides which overhang a neighbour reaches
+        warnings.warn(fat_report(flagged), stacklevel=2)
     return out
 
 
