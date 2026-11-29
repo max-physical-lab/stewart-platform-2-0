@@ -373,3 +373,5 @@
 | 417 | ![](417-shadow-A.jpg) | 影子 UI 草圖 A（推薦）：真機白色、影子為半透明琥珀疊加機、Compare 視窗放數字（rms、延遲、最大、偏差）、晶片 TRACKING。**草圖，數字是示意，未實測**；U11 方案 A。 |
 | 418 | ![](418-shadow-B.jpg) | 影子 UI 草圖 B：不加第二個幽靈，真機各腿依 `res.now` 著色，旁邊逐腿條形。**草圖，未實測**；方案 B 只在使用者要求時切換。 |
 | 419 | ![](419-shadow-C.jpg) | 影子 UI 草圖 C：分割視窗（Real \| Shadow）同步；兩份渲染成本加倍，純 sim 無意義。**草圖，未實測**；至多作為 U7 工作區模式。 |
+| 420 | ![](420-shadow-compare-m.jpg) | Compare 視窗（`m`，桌面一欄）：狀態晶片 TRACKING、rms／delay、逐腿殘差條、最大／偏差／讀數／覆蓋率／錨定年齡、`shadow off` 按鈕、10 s 圖。**工作台示意**：以合成的影子幀在真實 desk 與 PLAN 上渲染（無硬體、無 3D 幽靈）；寬度不溢出（scrollWidth＝clientWidth）、高度不截斷。 |
+| 421 | ![](421-shadow-compare-s.jpg) | 同一視窗的 `s` 尺寸：rms 與 delay 兩行完整（標籤縮成 `rms`／`delay`），詳細區隱藏（`data-min=m`），無溢出。**工作台示意**，同上。 |
