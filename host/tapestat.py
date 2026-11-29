@@ -101,7 +101,7 @@ def name(path: str) -> str:
     return os.path.basename(path).removesuffix(".gz").removesuffix(".jsonl")
 
 
-def _vals(st: dict) -> list[float] | None:
+def _vals(st: dict) -> list[float | None] | None:
     """[peak, delay ms, spread of the per-leg delays, rms, max, bias]; None: a run too slow for a delay."""
     if st.get("slow"):
         return None
