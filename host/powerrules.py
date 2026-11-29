@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from .firmware import REST
 from .wiremsg import ACTIONS, N, QOK_ALL
 from host.refused import Refused  # the one refusal (host/refused.py)
 
@@ -37,6 +38,7 @@ class View:
     tilt: float | None = None  # deg, max(|roll|, |pitch|) of the pose the reads give
     cranks_known: bool = True  # every leg's read angle finite (the crank-level rig's pose)
     host_dead: str | None = None  # the tick (runner.failed) or the legs loop died
+    crank_speed: float | None = None  # rad/s, the fastest crank of the reads (Host.enc.qd); None: no reads
 
 
 @dataclass(frozen=True)
@@ -64,6 +66,7 @@ WORDS = {  # code -> the static text the pages show for a refusal drawn from the
     "pose_unknown": "the platform's pose is unknown", "qok_bad": "legs have no valid position (STATUS.qok)",
     "reads_none": "the encoders give no pose yet", "reads_stale": "the encoder reads are old",
     "tilted": f"the platform is tilted past {RELEASE_TILT:g}°: it would fall",
+    "moving": "the platform is moving (stop, let it come to rest)",
     "not_clearable": "no drive is tripped",
     "needs_leg": "power reboot needs a leg 0-5", "nothing_to_reboot": "no leg is disabled with an unknown crank angle",
 }
@@ -91,6 +94,10 @@ def verdict(action: str, v: View, c: Ctx) -> Verdict:
         return _no("host_dead", f"enable: the host's tick died ({v.host_dead}): restart the server")
     if v.state not in STATES[action]:
         return _no("state_not_allowed", f"{action}: not while {v.state}")
+    if action in ("enable", "release") and v.state != "fault" and v.crank_speed is not None and v.crank_speed > REST:
+        # the firmware's own refusal (fw_power.c at_rest, host/fwpower.py _at_rest; force or not), drawn before it is pressed: the page
+        # showed Release after a Stop while the platform still settled, and the firmware refused it (11-30)
+        return _no("moving", f"{action}: the platform is moving (stop, let it come to rest)")
     if action == "enable":
         if tripped := [i for i, d in enumerate(v.drives) if d == "tripped"]:
             return _no("tripped", f"enable: legs {tripped} are tripped (0x3E): Clear first")
