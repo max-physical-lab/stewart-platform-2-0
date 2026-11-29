@@ -57,7 +57,7 @@ from scipy.spatial import ConvexHull
 from .glb import mesh
 from .home import compose, forward, home_q, inverse
 from .cuts import split, steps
-from .decomp import convex_pieces
+from .decomp import convex_pieces_many
 from .outer import outer
 from .slab import prisms
 from .tessellation import CHORD
@@ -92,9 +92,7 @@ RULES = {
     "motor_block": Rule(["drive/motor_block"], "hull", "A"),
     "crank_hub": Rule(["crank/hub"], "hull"),  # meets a rod's end plate at the machine's roll −36° extreme
     "gear_output": Rule(["drive/gearbox/output"], "hull"),  # meets the next leg's rod end plates past a power cut
-    # one hull 2.63× the part overlapped the neighbouring clamp_b by 2.4–2.8 mm; every cut along one axis left the
-    # sum of its slabs' hulls at 2.3–2.4× (the concavity is inside each slab). Convex pieces (twin/decomp.py, CoACD)
-    # tighten it: 1.87× in 32 pieces, each grown like any proxy
+    # a cut along one axis leaves the slabs' hulls at 2.3–2.4× the part; convex pieces (twin/decomp.py) at 1.87×
     "crank_yoke_a": Rule(["crank_yoke/clamp_a"], "decomp"),
     "crank_yoke_b": Rule(["crank_yoke/clamp_b"], "decomp"),
     # a hull, not the least capsule on Rr it was: its caps stood 2.6 mm past the tube's flat ends (the
@@ -199,6 +197,20 @@ def _axis(g: dict, joint: str, frame) -> tuple[np.ndarray, np.ndarray, int]:
     return R @ g["joints"][k]["point"] + t, w / np.linalg.norm(w), k
 
 
+def _mesh(nm: str | None, wanted: list, where: dict, names: dict, mesh_of) -> tuple:
+    """(body, part ids, points mm in the body's frame, faces) of the parts a proxy wraps."""
+    ids = [pid for pid in where if names[pid] in wanted]
+    if len(ids) != len(wanted):
+        raise ValueError(f"proxy {nm}: want {wanted}, found {[names[p] for p in ids]}")
+    body = {where[pid][0] for pid in ids}
+    if len(body) != 1:
+        raise ValueError(f"proxy {nm} spans bodies {sorted(body)}")
+    meshes = [mesh_of(where[pid][1]) for pid in ids]
+    pts = np.vstack([V @ where[pid][2][0].T + where[pid][2][1] for pid, (V, _) in zip(ids, meshes)])
+    faces = np.vstack([F + sum(len(V) for V, _ in meshes[:k]) for k, (_, F) in enumerate(meshes)])
+    return body.pop(), ids, pts, faces
+
+
 def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
     """{geom name: proxy} for every rule (in every leg): {body, parts (ids), verts (its hull's)} in its
     MJCF body's frame (twin/mjcf.layout), mm. A slab is hulls named `<name>.<k>`."""
@@ -210,21 +222,14 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
         each = [n for n in names.values() for pat in rule.parts if "*" in pat and fnmatchcase(n, pat)]
         jobs += [(covering(n), None, rule, [n]) for n in sorted(each)] or [(f"px_{role}", None, rule, rule.parts)]
     out = {}
+    dec = {nm: _mesh(nm, wanted, where, names, mesh_of) for nm, _, rule, wanted in jobs if rule.shape == "decomp"}
+    pieces = dict(zip(dec, convex_pieces_many([(pts, faces) for _, _, pts, faces in dec.values()])))  # one batch
     for nm, g, rule, wanted in jobs:
-        ids = [pid for pid in where if names[pid] in wanted]
-        if len(ids) != len(wanted):
-            raise ValueError(f"proxy {nm}: want {wanted}, found {[names[p] for p in ids]}")
-        body = {where[pid][0] for pid in ids}
-        if len(body) != 1:
-            raise ValueError(f"proxy {nm} spans bodies {sorted(body)}")
-        body = body.pop()
-        meshes = [mesh_of(where[pid][1]) for pid in ids]
-        pts = np.vstack([V @ where[pid][2][0].T + where[pid][2][1] for pid, (V, _) in zip(ids, meshes)])
-        faces = np.vstack([F + sum(len(V) for V, _ in meshes[:k]) for k, (_, F) in enumerate(meshes)])
+        body, ids, pts, faces = dec[nm] if nm in dec else _mesh(nm, wanted, where, names, mesh_of)
         px = {"body": body, "parts": ids, "leg": g["index"] if g is not None else None}
-        if rule.shape == "decomp":  # convex pieces (twin/decomp.py): one geom each, grown as any proxy
+        if rule.shape == "decomp":  # one geom per convex piece, grown as any proxy
             out |= {f"{nm}.{k}": {**px, "verts": outer(piece, PAD + rule.tol, rule.tol)}
-                    for k, piece in enumerate(convex_pieces(pts, faces))}
+                    for k, piece in enumerate(pieces[nm])}
             continue
         whole = rule.shape == "hull" and rule.split == 1 and not rule.axis
         if whole and not rule.fat_ok and (fat := fatness(pts, faces)) > FAT:
