@@ -1,5 +1,5 @@
 """P1.14b2: one motion stack. The user's rule is exactly one implementation: one min-jerk profile (host/minjerk.py), one set of rig limits
-(host/rigdata.py), and crankrig is only the rig's map and its data. The crankrig part is strict-xfail until its verbs and loop move onto
+(host/rigdata.py), and crankrig is only the rig's map and its data (the package is gone: P1.14b2 step 5).
 host.server's one verb set and realrun's one tick (each step removes a `defined` name from the list below)."""
 
 import ast
@@ -41,11 +41,10 @@ def test_the_limits_are_defined_once_in_rigdata():
     assert found == {n: ["host/rigdata.py"] for n in LIMIT_NAMES}, found
 
 
-@pytest.mark.xfail(strict=True, reason="P1.14b2 open: crankrig still has its verbs (verbs.py), its loop (loop.py, looptime.py) and its Engine")
-def test_crankrig_defines_no_verb_loop_planner_or_limit():
-    hits = []
-    for f in (ROOT / "host" / "crankrig").glob("*.py"):
-        for node in ast.parse(f.read_text()).body:
-            if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and not node.name.startswith("_"):
-                hits.append(f"{f.name}:{node.name}")
-    assert hits == [], hits
+def test_the_crankrig_package_is_gone_its_modules_are_the_one_stack():
+    """P1.14b2 step 5: host/crankrig is gone. Its parts are the one stack's: the rig's map (host/rigmap.py, host/rigdata.py), the planner's
+    checks (host/crankplan.py), the refusal (host/refused.py), the Host mode (host/crankmode.py), the run (host/crankrun.py), the ladder
+    (host/crankrecover.py) and the verbs (host/crankverbs.py)."""
+    assert not (ROOT / "host" / "crankrig").exists()
+    for f in ("crankmode", "crankplan", "crankrun", "crankrecover", "crankverbs", "refused", "rigmap", "rigdata"):
+        assert (ROOT / "host" / f"{f}.py").exists(), f

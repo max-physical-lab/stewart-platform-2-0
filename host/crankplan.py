@@ -1,4 +1,5 @@
-"""The legs bench's limits and the checks of what a client asks (pure: numbers in, numbers or `Refused` out). Moved here from host/legs/safety.py (00-R23).
+"""The crank-level planner's checks (P1.14b2: the one planner's crank-level part): what a client asks, checked against the limits (pure:
+numbers in, numbers or `Refused` out). Moved here from host/legs/safety.py (00-R23) and host/crankplan.py.
 
 Theta is a leg's crank angle as the bench calls it (90 = vertical up, 0 = horizontal out); q is the G474's crank rad/deg. The limits:
   HOLD_ERR / RAMP_ERR  deg a leg may read from its command (held / ramped) before Stop: the one limit of a hold or a `move`
@@ -16,16 +17,12 @@ import numpy as np
 
 from host import accel_bound
 
-# the limits are data (host/rigdata.py: one definition each); re-exported here for the checks below
-from host.rigdata import HOLD_ERR, MOVE_PEAK_MAX, RAMP_ERR, RUN_PEAK, TH_MAX, TH_MIN, TRAJ_DT, TRAJ_MIN_N, TRAJ_START_TOL, TRAJ_TH_MAX, TRIM_PEAK  # noqa: F401, E501 (re-exported: verbs.py imports the limits from here)
+from host.refused import Refused
+from host.rigdata import HOLD_ERR, RAMP_ERR, RUN_PEAK, TRAJ_DT, TRAJ_MIN_N, TRAJ_START_TOL, TRAJ_TH_MAX  # the limits are data (host/rigdata.py)
 LEG_MOVES = ("arrive", "traj", "roundtrip")
 LIVE = ("arming", "running", "pausing", "paused")  # a run's phases while it holds the legs
 ACTIVE = LIVE[1:]  # ...and while it is being commanded
 NUMBERS = "theta (one, or six) and peak speed (deg/s, > 0) are numbers"
-
-
-class Refused(ValueError):
-    """A request the bench will not carry out; the message is the page's."""
 
 
 def err_limit(ramp_legs, leg: int, phase: str | None, gate: float | None) -> float | None:

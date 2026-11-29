@@ -5,7 +5,8 @@ import numpy as np
 import pytest
 
 from host import accel_bound
-from host.crankrig.crankmap import Refused, parse_start, size_run
+from host.refused import Refused
+from host.crankplan import parse_start, size_run
 
 
 def test_the_formulas_are_the_profiles_peaks():

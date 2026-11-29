@@ -51,7 +51,7 @@ class RealLive(Stops, Drive):
         self.stage_max: str | None = None  # --stage-max (08 §11): the furthest stage this deploy opens; None: none (realmodes.start refuses)
         self.gate, self.still, self.fatal = RealGate(watched=False), None, False
         self.board = None  # the board record running or last run (host/boardrec.py; calverbs.board_record)
-        self.rig_kind = "platform"  # the served rig (host/realrig.attach sets it); crank: self.crank is its Engine (host/crankrig/engine.py)
+        self.rig_kind = "platform"  # the served rig (host/realrig.attach sets it); crank: self.crank is its Engine (host/crankmode.py)
         self.crank = None
         self.shadow = None  # the shadow beside this machine (host/shadow/attach.py): None when SP2_SHADOW is off
         self.inbox = Inbox(REAL_POLICY)

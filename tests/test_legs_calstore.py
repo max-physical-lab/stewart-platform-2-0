@@ -11,8 +11,8 @@ import pytest
 from host import calhist, calib, rezero
 from host.calstore import CalStore
 from host import calverbs
-from host.crankrig.crankmap import Refused
-from host.crankrig.engine import Engine, fold_zero
+from host.refused import Refused
+from host.crankmode import Engine, fold_zero
 from host.looptime import LoopStats
 
 

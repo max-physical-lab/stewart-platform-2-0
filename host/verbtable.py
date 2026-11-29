@@ -42,7 +42,7 @@ VERBS: tuple[Verb, ...] = (
     _power("stop", lease="free", urgent=True, paused_ok=True, summary="brake and hold (every page's, never refused here)"),
     _power("clear", agent_arm=True, summary="clear stall trips"),
     Verb("power", "recover", kinds=MACHINE, rigs=frozenset({CRANK}), drives=True, cli="power recover", agent_arm=True,
-         summary="the way out of a fault that needs no one at the machine (host/crankrig/recover.py)", owner="P1.14b2"),
+         summary="the way out of a fault that needs no one at the machine (host/crankrecover.py)", owner="P1.14b2"),
     Verb("power", "reboot", kinds=MACHINE, rigs=BOTH, drives=True, args=args("leg:leg@"), widget="power.reboot", cli="power reboot LEG",
          agent_arm=True, summary="boot one leg's drive again (its crank angle unknown, its drive off)", owner="P1.1"),
     # ---- motion and modes (12 §3.3) ----

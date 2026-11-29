@@ -12,7 +12,7 @@ import pytest
 from host import calib as _calib
 from host import skipapply
 from host.calsign import Verdict
-from host.crankrig.crankmap import Refused
+from host.refused import Refused
 from host.skipmonitor import Pending
 
 Q2 = [0.0, 0.0, 0.02, 0.0, 0.0, 0.0]

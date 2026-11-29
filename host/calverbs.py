@@ -1,5 +1,5 @@
 """The calibration verbs that act on a running machine (docs/unify-plan/12 §3, type `calrun`), for either rig: `calrun.trim` (crank-level),
-`calrun.current` (both), `calrun.zero.apply` (both: the only caller of host/rezero.py's rezero, 06 G4). Run on the rig's lock (host/crankrig/loop.py).
+`calrun.current` (both), `calrun.zero.apply` (both: the only caller of host/rezero.py's rezero, 06 G4). Run on the rig's lock (host/crankmode.py (LegsLoop: gone; the runner ticks it)).
 
 Every write goes through host/calstore.py (CalStore.update: under its lock, guarded by the rev the page read). A file that is not there is
 never created by a verb on an emulator (its default path is the real machine's file): `_no_file`."""
@@ -15,9 +15,10 @@ from host import calhist, calsign, rezero, wire
 from host import calib as _calib
 from host.calib import CalibrationError
 from host.calstore import CalStore, Conflict
-from host.crankrig.crankmap import TRIM_PEAK, Refused
+from host.refused import Refused
+from host.rigdata import TRIM_PEAK
 from host.rigmap import to_crank
-from host.crankrig.engine import Engine
+from host.crankmode import Engine
 
 
 def _write(base: _calib.Calib, actor: str, reason: str, put, guard: tuple[str, ...], geom: dict | None = None) -> dict:

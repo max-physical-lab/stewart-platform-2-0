@@ -7,7 +7,8 @@ import pytest
 
 from host import tape
 from host.analysis import frf, protocol
-from host.crankrig.crankmap import parse_start
+from host.crankplan import parse_start
+from host.refused import Refused
 
 REAL = "tests/fixtures/legs_realrun.jsonl.gz"
 HOME = np.full(6, protocol.HOME)
@@ -22,9 +23,19 @@ def test_each_trajectory_rests_at_home_and_keeps_its_speed(name, n):
     assert x.min() > 0.0 and x.max() < 100.0
 
 
+# FINDING (P1.14b2 step 5, the cap of host/accel_bound.py: 5,000 deg/s² at the crank): these two identification trajectories, as the protocol
+# writes them, are over the cap (the chirp at its top frequency: 5,414 deg/s²; the steps' slew: 40,000). The admission refuses them, and says where.
+# Reshaping them under the cap is the identification step's work (docs/unify-plan/16, P3); until then they cannot run on the real machine.
+OVER_CAP = {"p1_chirp_lin", "p3_steps"}
+
+
 @pytest.mark.parametrize("name", list(protocol.PROTOCOL))
-def test_the_daemon_accepts_each_trajectory(name):
+def test_the_admission_takes_each_trajectory_or_names_its_acceleration(name):
     tr = protocol.trajectories()[name]
+    if name in OVER_CAP:
+        with pytest.raises(Refused, match="acceleration"):
+            parse_start({"mode": "traj", "traj": tr["traj"], "dt": tr["dt"], "peak": 600}, HOME)
+        return
     st = parse_start({"mode": "traj", "traj": tr["traj"], "dt": tr["dt"], "peak": 600}, HOME)  # (starts at home, in range, under RUN_PEAK)
     assert st.traj is not None and st.traj.shape == (len(tr["traj"]), 6)
 

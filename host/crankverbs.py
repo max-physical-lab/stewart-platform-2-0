@@ -10,9 +10,10 @@ from __future__ import annotations
 
 import numpy as np
 
-from . import recover
-from .crankmap import MOVE_PEAK_MAX, TH_MAX, TH_MIN, Refused
-from .engine import Engine
+from host import crankrecover as recover
+from host.crankmode import Engine
+from host.refused import Refused
+from host.rigdata import MOVE_PEAK_MAX, TH_MAX, TH_MIN
 
 PEAK = 7.0  # deg/s: the default speed of a `move`
 
@@ -77,7 +78,7 @@ def script(eng: Engine, args: dict) -> str:
 
 def stream(eng: Engine, args: dict) -> str:
     """`stream{target}` on the crank-level rig (12 §3.3): the target theta (deg: one for every leg, or six). The legs follow it, velocity- and
-    acceleration-limited (host/crankrig/engine.py _follow_step); a re-target replaces the last. Refused under a move or a run."""
+    acceleration-limited (host/crankmode.py _follow_step); a re-target replaces the last. Refused under a move or a run."""
     tgt = args.get("target")
     if tgt is None:
         raise Refused("stream: target (deg: one theta, or six) is needed")

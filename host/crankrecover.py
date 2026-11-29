@@ -16,10 +16,10 @@ from typing import TYPE_CHECKING
 
 from host import wire
 
-from .crankmap import Refused
+from host.refused import Refused
 
 if TYPE_CHECKING:
-    from .engine import Engine
+    from host.crankmode import Engine
 
 RETRY, TIMEOUT = 2.0, 25.0  # s
 

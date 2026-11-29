@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 
 from host import camproxy, paths
-from host.crankrig.engine import Engine
+from host.crankmode import Engine
 from host.realtwin import rig_of
 from balance.kin import CrankIK
 from source import provenance

@@ -1,4 +1,4 @@
-"""host/crankrig/recover.py on a stub machine (no emulator, no link): the ladder reboots only the legs without an angle, releases once every angle is
+"""host/crankrecover.py on a stub machine (no emulator, no link): the ladder reboots only the legs without an angle, releases once every angle is
 known, refuses a drive that holds torque, and says why when a leg stays silent (the drive supply is absent)."""
 
 from types import SimpleNamespace
@@ -7,9 +7,9 @@ import numpy as np
 import pytest
 
 from host import wire
-from host.crankrig import recover
-from host.crankrig.crankmap import Refused
-from host.crankrig.engine import Engine
+from host import crankrecover as recover
+from host.refused import Refused
+from host.crankmode import Engine
 
 
 class Clock:

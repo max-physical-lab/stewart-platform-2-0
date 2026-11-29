@@ -30,7 +30,7 @@ EMU_WRITE_TIMEOUT = 0.25  # s: a write to the emulator's pty may wait this long 
 KINDS = ("sim", "real", "emu")
 
 
-RIGS = ("platform", "crank-level")  # the served machine's rig: the Stewart platform, or the six crank angles (host/crankrig/)
+RIGS = ("platform", "crank-level")  # the served machine's rig: the Stewart platform, or the six crank angles (host/)
 
 
 def rig_kind() -> str:

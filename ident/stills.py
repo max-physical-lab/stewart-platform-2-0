@@ -22,7 +22,7 @@ MIN_IDS = 12
 @dataclass
 class Still:
     t: tuple[float, float]
-    q: np.ndarray  # (6,) rad: the host's crank angle (host/crankrig/crankmap.th_q of legsd's theta)
+    q: np.ndarray  # (6,) rad: the host's crank angle (host/crankmap.th_q of legsd's theta)
     ids: np.ndarray
     px: np.ndarray  # (k, 2) raw OpenCV pixels, the median over the still
     frames: int

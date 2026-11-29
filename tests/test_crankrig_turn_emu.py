@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from host import machsel
-from host.crankrig.engine import Engine
+from host.crankmode import Engine
 from host.realsession import Session
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))

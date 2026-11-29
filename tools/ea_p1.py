@@ -78,7 +78,7 @@ def loop_row(window: dict | None) -> Row:
         return Row("LOOP.crank-level", False, "no loops", limit, "the loop did not run in the window")
     if window.get("p99_ms") is None:
         return Row("LOOP.crank-level", False, "no p99", limit,
-                   "the window carries no p99_ms: LoopStats keeps no period samples (host/crankrig/looptime.py, P1.7)")
+                   "the window carries no p99_ms: LoopStats keeps no period samples (host/looptime.py, P1.7)")
     pct = 100.0 * window["overruns"] / window["loops"]
     ok = window["p99_ms"] <= P99_MS and pct <= OVERRUN_PCT
     return Row("LOOP.crank-level", ok, f"p99 {window['p99_ms']:.2f} ms, overruns {pct:.2f} % of {window['loops']}", limit)

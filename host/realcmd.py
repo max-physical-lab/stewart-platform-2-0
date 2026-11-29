@@ -13,7 +13,7 @@ from __future__ import annotations
 from hwc.serve.inbox import refusal
 
 from . import agentarm, calverbs, leasing, modegate, realmachine, realmodes, realmove, realrecord, realscripts, verbs, wire
-from .crankrig import verbs as crankverbs
+from host import crankverbs as crankverbs
 from .policy import KINDS, REAL_POLICY
 
 
@@ -68,7 +68,7 @@ def power(live, msg: dict) -> None:
     action = msg.get("action")
     if action not in wire.ACTIONS:
         raise ValueError(f"power: {action!r}: one of {wire.ACTIONS}")
-    if live.crank is not None:  # the crank-level rig: its engine's own enable, release, stop (host/crankrig/verbs.py power)
+    if live.crank is not None:  # the crank-level rig: its engine's own enable, release, stop (host/crankverbs.py power)
         with live.crank.lock:
             crankverbs.power(live.crank, action, msg.get("leg"))
         return
@@ -115,7 +115,7 @@ def run(live, page, msg: dict) -> None:
     kind = msg["type"]
     if not leads(live, msg, page):
         raise ValueError(f"{kind}: page #{page} no longer leads (the lease is {live.lease.holder})")
-    if kind == "power" and msg.get("action") == "recover":  # the crank-level rig's ladder (host/crankrig/recover.py), a power verb
+    if kind == "power" and msg.get("action") == "recover":  # the crank-level rig's ladder (host/crankrecover.py), a power verb
         if live.crank is None:
             raise ValueError("power recover: this machine is not a crank-level rig")
         with live.crank.lock:
@@ -128,7 +128,7 @@ def run(live, page, msg: dict) -> None:
         live._out({"type": "ladder", "to": page, "ok": True, "data": realmodes.ladder_status(live)})
     elif kind == "readiness":
         live._out({"type": "readiness", "to": page, **modegate.report(live)})
-    elif kind == "script" and live.crank is not None:  # the crank-level rig's run (host/crankrig/verbs.py script / script_action)
+    elif kind == "script" and live.crank is not None:  # the crank-level rig's run (host/crankverbs.py script / script_action)
         if msg.get("record") is not None:
             raise ValueError("script: record is the platform's; the crank-level rig's runs are filed by the engine (runs_dir)")
         with live.crank.lock:
@@ -140,12 +140,12 @@ def run(live, page, msg: dict) -> None:
         record(live, page, msg)
     elif kind == "script":
         realscripts.start(live, page, msg.get("name"), msg)
-    elif kind == "move" and live.crank is not None:  # the crank-level rig: its move (host/crankrig/verbs.py move)
+    elif kind == "move" and live.crank is not None:  # the crank-level rig: its move (host/crankverbs.py move)
         with live.crank.lock:
             live.crank.note = crankverbs.move(live.crank, msg)
     elif kind == "move":
         realmove.start(live, page, msg)
-    elif kind == "stream" and live.crank is not None:  # the crank-level rig's stream (host/crankrig/verbs.py stream)
+    elif kind == "stream" and live.crank is not None:  # the crank-level rig's stream (host/crankverbs.py stream)
         with live.crank.lock:
             live.crank.note = crankverbs.stream(live.crank, msg)
     elif kind == "stream":
