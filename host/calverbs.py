@@ -15,7 +15,6 @@ from host import calhist, calsign, rezero, wire
 from host import calib as _calib
 from host.calib import CalibrationError
 from host.calstore import CalStore, Conflict
-from host.crankrig.verbs import legs_of
 from host.crankrig.crankmap import TRIM_PEAK, Refused, th_q
 from host.crankrig.engine import Engine
 
@@ -146,7 +145,7 @@ def zero_apply(eng: Engine, legs: list[int], truth_deg: list[float] | None, expe
     return f"zeroed {legs}: turns {out['turns']}"
 
 
-ZERO_SOURCES = ("manual",)  # calrun.zero.apply's sources: manual (P1.7); board and skip come with P3.5 (12 §3.5, 10-C5)
+ZERO_SOURCES = ("manual", "skip")  # calrun.zero.apply's sources: manual (P1.7); skip (06 P3.7: host/skipapply.py); board: P3.2 (12 §3.5)
 
 
 # ---- P3.5a: the calibration verbs (12 §3.5): reads free, writes lease + drives. Dispatch from realcmd.run (kind "cal" or "calrun") ----
@@ -249,29 +248,18 @@ def run(live, page, msg: dict) -> None:
     elif action == "restore":
         data = restore(live, msg)
     elif action in ("zero.apply", "trim", "current"):
-        data = _crank_write(live, action, msg)
+        from host import calcrank  # noqa: PLC0415 (the crank-level writes: their own module, 06 P3.7)
+        data = calcrank.write(live, action, msg)
     elif action == "board.record":
         from host import boardrec  # noqa: PLC0415 (the board record: its own module, loaded when one is asked for)
         data = boardrec.start(live, msg)
     elif action == "record":
         from host import calrecord  # noqa: PLC0415 (the bring-up's recordings, 13 §A10: loaded when one is asked for)
         data = calrecord.start(live, page, msg)
+    elif action == "skip.watch":
+        from host import skipmonitor  # noqa: PLC0415 (06 P3.7: the skip monitor's arming; the monitor is the rig's companion)
+        data = skipmonitor.verb(live, msg)
     else:
         raise ValueError(f"calrun: no action {action!r}")
     live._out({"type": kind, "action": action, "to": page, "id": msg.get("id"), "ok": True, "data": _json(data)})
-
-
-def _crank_write(live, action: str, msg: dict):
-    """The P1.7 writes (crank-level rig only, as before): through the rig's lock, on its engine."""
-    if live.crank is None:
-        raise ValueError(f"calrun.{action}: this machine is not a crank-level rig")
-    eng = live.crank.eng
-    with live.crank.lock:
-        if action == "trim":
-            return trim(eng, int(msg["leg"]), float(msg["deg"]))
-        if action == "current":
-            return current(eng, [float(x) for x in (msg["ma"] if isinstance(msg["ma"], list) else [msg["ma"]] * 6)])
-        if msg.get("source") != "manual":
-            raise ValueError(f"zero.apply: source {msg.get('source')!r}: manual only (board and skip wait for P3.2 and P3.7)")
-        return zero_apply(eng, legs_of(msg["legs"]), msg.get("truth_deg"), int(msg["expect_rev"]), msg.get("keep_fraction") is True)
 

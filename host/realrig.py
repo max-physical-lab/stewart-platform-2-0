@@ -28,6 +28,10 @@ def attach(live, rig_kind: str, runs_dir: str) -> None:
 
     live.crank = LegsLoop(Engine(live.session, runs_dir, machine=str(live.spec)), on_fail=live._die)
     live.companions.append(live.crank)
+    from .skipmonitor import SkipMonitor  # noqa: PLC0415 (06 P3.7: the landings' skip check; off until calrun.skip.watch arms it)
+
+    live.skip = SkipMonitor(live, rig_of())
+    live.companions.append(live.skip)
 
 
 def absent(spec: machsel.MachineSpec, scale: float, log_path, emit, lease, why: str):

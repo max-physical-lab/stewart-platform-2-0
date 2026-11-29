@@ -1,11 +1,15 @@
-"""The skip monitor, owned by the served machine (06 P3.7a; the landing checker of the retired legs daemon, removed in P3.7b).
+"""The skip monitor, owned by the served machine (06 P3.7; the landing checker of the retired legs daemon, ident/skiplanding.py, removed in P3.7b).
 
-When the rig lands at pose 0 (off, the cranks at home, nothing running) the monitor takes two stills from camd, judges each in the VisionWork
-child (host/visionwork.py) and decides with ident/skiprule.decide: a skip is `apply` only when two trusted stills agree. Everything is logged to
-`skiplog.jsonl` and reported in snapshot(). Arming is not persisted: a restart is `on: false, apply: false` (decision D-P3-7).
+At rest the monitor takes two stills from camd, judges each in the VisionWork child (host/visionwork.py) and decides with ident/skiprule.decide:
+a skip is `apply` only when two trusted stills agree on the same whole teeth. At rest means (the old trigger, main 30834c4c): released (off) with
+every crank below pose 0 + HOME_TOL (the legs sag there), or held (on/stopped) within HOME_TOL of pose 0 (θ 16). A release anywhere else (θ80
+stays up) is not a landing. One check per arrival: again only after the state changed or a crank moved past LEAVE.
 
-The write (`apply`) is not wired yet: with `apply` on, a decision of `apply` is logged as `apply_not_wired` and nothing is written, until
-calverbs' zero.apply has the skip source (P3.7 remainder). Visual failures never end the session: the thread catches them and reports them.
+Every check is logged to `skiplog.jsonl` and reported in snapshot(). A judge that fails (the FK does not converge, camd is down, the child dies)
+is `not_judged`: logged, and the watcher lives: it never ends the session. Arming is not persisted: a restart is off (D-P3-7).
+
+With `apply` armed, a decision of `apply` sets `pending`; nothing is written. The write is the page's own act, calrun.zero.apply{source: skip}
+(host/skipapply.py): under the lease, within SKIP_TTL seconds of the stills, only while the legs are still, and never automatic.
 """
 
 from __future__ import annotations
@@ -13,40 +17,56 @@ from __future__ import annotations
 import json
 import threading
 import time
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import numpy as np
 
 from host import camproxy, paths
+from host.crankrig.crankmap import q_th
 from host.worker import Worker
-from ident.skiprule import Decision, Judgement, decide
+from ident.skiprule import Decision, Judgement, correction, decide, verdict
 from ident.stills import stills
 
-HOME_TOL = 0.5  # deg: |q| below this on every crank is pose 0 (the same as host/boardrec.py's HOME_TOL)
-LEAVE = 2.0  # deg: a crank this far from pose 0 re-arms the check (one check per arrival)
+HOME_TOL = 0.5  # deg of θ: at pose 0 (θ 16), and the sag below it (the same as host/boardrec.py's HOME_TOL)
+LEAVE = 2.0  # deg of θ: a crank this far from its last check's θ re-arms the check
+HELD = ("on", "stopped")
 POLL = 0.2  # s: the thread's period while it waits for the rig to land
 FRAMES = 8  # frames per still (ident/stills.py keeps a run of at least this many)
 FRAME_PERIOD = 0.1  # s: 10 Hz, as the stills need (a still lasts STILL_S)
 LOG = "skiplog.jsonl"
 
 
-def due(state: str, q_cal: np.ndarray, busy: bool, checked: bool) -> tuple[bool, bool]:
-    """(due, checked): the rig has arrived at pose 0 and is off and not busy, and this arrival has not been checked yet.
-    Pure: the caller keeps `checked` (it resets when a crank leaves pose 0 by LEAVE). Busy = a run or ramp, a non-hold mode, a script
-    or a board recording: the legs are not at rest then, whatever the encoders say."""
-    q = np.abs(np.asarray(q_cal, float))
-    if float(q.max()) >= np.radians(LEAVE):
-        checked = False
-    if busy or state != "off" or float(q.max()) >= np.radians(HOME_TOL) or checked:
-        return False, checked
-    return True, True
+@dataclass(frozen=True)
+class Pending:
+    """A skip that two stills agree on, waiting for the page's write (calrun.zero.apply source skip): the legs, each one's whole-tooth
+    correction (deg), the crank angles at the second still (rad), when it was judged (monotonic s) and why."""
+
+    legs: tuple[int, ...]
+    corrections: dict[int, float]
+    q2: list[float]
+    at: float
+    reason: str
 
 
-def _busy(live) -> bool:
-    crank = getattr(live, "crank", None)
-    eng = getattr(crank, "eng", None)
-    return getattr(eng, "ramp", None) is not None or getattr(live.session, "mode", "hold") != "hold"
+def due(state: str, theta, busy: bool, last: tuple[str, np.ndarray] | None) -> bool:
+    """Check now? (ident/skiplanding.py's due, on θ.) Once per arrival: not again until the state changed or a crank moved more than LEAVE
+    since `last` (the state and θ of the last check). Busy: a run or ramp, a non-hold mode, a script, a board record or a fault: the legs are
+    not at rest, whatever the encoders say."""
+    th = np.asarray(theta, float)
+    if last is not None and state == last[0] and np.abs(th - last[1]).max() <= LEAVE:
+        return False
+    if busy:
+        return False
+    if state == "off":  # released at pose 0 the legs sag below it; released anywhere else (θ80 stays up) is not a landing
+        return bool(th.max() < 16.0 + HOME_TOL)
+    return state in HELD and bool(np.abs(th - 16.0).max() < HOME_TOL)
+
+
+def _busy(live, st) -> bool:
+    eng = getattr(getattr(live, "crank", None), "eng", None)
+    return (getattr(eng, "ramp", None) is not None or getattr(live.session, "mode", "hold") != "hold"
+            or bool(getattr(st, "fault", "")))
 
 
 def _frame() -> dict:
@@ -57,17 +77,17 @@ def _frame() -> dict:
 
 
 class SkipMonitor:
-    def __init__(self, live, rig_path: str, store_path: str | None = None, log_dir: Path | None = None, worker=None):
+    def __init__(self, live, rig: dict, store_path: str | None = None, log_dir: Path | None = None, worker=None):
         self.live = live
         self.store_path = store_path or str(_default_store())
         self.log = (log_dir or paths.board_dir()) / LOG
         self.on, self.apply = False, False
         self.error: str | None = None
         self.last: dict | None = None
-        self.pending: Decision | None = None
-        self._checked = False
+        self.pending: Pending | None = None
+        self._last: tuple[str, np.ndarray] | None = None
         self._stop = threading.Event()
-        self._rig_path, self._worker = rig_path, worker  # the judge child starts at the first still (its build costs seconds)
+        self._rig, self._worker = rig, worker  # the judge child starts at the first still (its build costs seconds)
         self._thread = threading.Thread(target=self._run, name="real-skip", daemon=True)
 
     def start(self) -> None:
@@ -83,10 +103,13 @@ class SkipMonitor:
             self.on = bool(on)
         if apply is not None:
             self.apply = bool(apply)
+        if not self.apply:
+            self.pending = None
 
     def snapshot(self) -> dict:
+        p = self.pending
         return {"on": self.on, "apply": self.apply, "error": self.error, "last": self.last,
-                "pending": None if self.pending is None else asdict(self.pending)}
+                "pending": None if p is None else {**asdict(p), "corrections": {str(k): v for k, v in p.corrections.items()}}}
 
     def _run(self) -> None:
         while not self._stop.is_set():
@@ -96,11 +119,12 @@ class SkipMonitor:
                     continue
                 st = self.live.session.machine.status()
                 q_cal = np.asarray(st.q, float) + np.asarray(self.live.session.calib.zero_error, float)
-                ok, self._checked = due(st.state, q_cal, _busy(self.live), self._checked)
-                if ok:
+                theta = np.array([q_th(i, float(d)) for i, d in enumerate(np.degrees(q_cal))])  # legsd's θ: the crank map's inverse
+                if due(st.state, theta, _busy(self.live, st), self._last):
+                    self._last = (st.state, theta)
                     self.check(st.state)
                 self.error = None
-            except Exception as e:  # noqa: BLE001 (visual and worker failures are reported, never end the session)
+            except Exception as e:  # noqa: BLE001 (a failed poll is reported; the watcher lives)
                 self.error = f"{type(e).__name__}: {e}"
             self._stop.wait(POLL)
 
@@ -129,29 +153,44 @@ class SkipMonitor:
         if still is None:
             return None
         if self._worker is None:
-            self._worker = Worker("host.visionwork:VisionWork", self._rig_path)
-        v = self._worker.call("judge", self.store_path, still).result()
+            self._worker = Worker("host.visionwork:VisionWork", self._rig)
+        v = self._worker.call("judge", self.store_path, still).result()  # a judge that fails raises here: check() says not_judged
         return Judgement(state=state, theta=np.degrees(still["q"]).tolist(), e_deg=v["e_deg"], rms_px=v["rms_px"], corners=v["corners"],
                          bad=v["bad"], q_rad=v["q_rad"], mono=v["mono"])
 
     def check(self, state: str) -> Decision:
-        j1 = self._judge(state, self.acquire())
-        j2 = self._judge(state, self.acquire())
-        d = decide(j1, j2)
-        action = d.action
-        if d.action == "apply" and self.apply:
-            action = "apply_not_wired"  # the zero write waits for calverbs' skip source (see module doc)
-        self.pending = None  # set only by a write that is requested and accepted: none is wired yet
-        row = {"at": time.time(), "action": action, "reason": d.reason, "legs": list(d.legs),
-               "e_deg": None if j1 is None else [round(x, 3) for x in j1.e_deg], "rms_px": None if j1 is None else round(j1.rms_px, 3)}
-        self.last = row
-        self._append(row)
+        j1 = j2 = None
+        try:
+            j1 = self._judge(state, self.acquire())
+            j2 = self._judge(state, self.acquire())
+            d = decide(j1, j2)
+        except Exception as e:  # noqa: BLE001 (not judged, never a crash: the FK did not converge, camd is down, the child failed)
+            d, j1, j2 = Decision("not_judged", f"{type(e).__name__}: {e}"), None, None
+        pending = None
+        if d.action == "apply" and self.apply and j1 is not None and j2 is not None:
+            pending = Pending(d.legs, {i: correction(j1.e_deg[i]) for i in d.legs}, list(j2.q_rad), time.monotonic(), d.reason)
+        self.pending = pending  # a new check replaces the last one: only the page's write (skipapply) consumes it
+        row = {"at": time.time(), "state": state, "action": "pending" if pending else d.action, "reason": d.reason, "legs": list(d.legs),
+               "e_deg": None if j1 is None else [round(x, 3) for x in j1.e_deg], "rms_px": None if j1 is None else round(j1.rms_px, 3),
+               "verdicts": {} if j1 is None else {f"id{i + 1}": verdict(j1.e_deg[i]) for i in j1.bad}}
+        self.record(row)
         return d
 
-    def _append(self, row: dict) -> None:
+    def record(self, row: dict) -> None:
+        self.last = row
         self.log.parent.mkdir(parents=True, exist_ok=True)
         with self.log.open("a") as fh:
             fh.write(json.dumps(row) + "\n")
+
+
+def verb(live, msg: dict) -> dict:
+    """calrun.skip.watch{on, apply?}: arm (or disarm) the monitor on the crank-level rig; the answer is its snapshot. Not persisted: a restart
+    is off (D-P3-7). `apply` lets a two-stills decision wait as a pending skip for the page's zero.apply (never automatic)."""
+    mon = getattr(live, "skip", None)
+    if mon is None:
+        raise ValueError("calrun.skip.watch: this machine is not a crank-level rig")
+    mon.set(on=bool(msg["on"]), apply=bool(msg.get("apply", False)))
+    return mon.snapshot()
 
 
 def _default_store() -> Path:

@@ -4,7 +4,7 @@ store holds (ident/skipwatch.py Model, the same model the baseline fit wrote).
 Only this child imports ident.skipwatch (mujoco, numba); the server takes numbers back through host/worker.py, never the model. The model is
 built once per store content (its board.model's hash), so a still costs one crank-error solve, not a rebuild.
 
-    w = Worker("host.visionwork:VisionWork", rig_path, qos=BACKGROUND)
+    w = Worker("host.visionwork:VisionWork", rig, qos=BACKGROUND)
     w.call("judge", store_path, still).result()   -> {e_deg, rms_px, corners, bad, q_rad, mono}
 """
 
@@ -25,8 +25,8 @@ if TYPE_CHECKING:
 
 
 class VisionWork:
-    def __init__(self, rig_path: str):
-        self.rig = json.loads(Path(rig_path).read_text())
+    def __init__(self, rig: dict):
+        self.rig = rig  # (the rig's dict: the worker's args are pickled to the child)
         self._key: str | None = None
         self._model: Model | None = None
 

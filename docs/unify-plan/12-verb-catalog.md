@@ -132,7 +132,7 @@
 | `calrun.lens.record` | both | 任何（手持板子） | `name:slug`（pos）、`seconds?:int 1..600=120` | `cal-lens-record` | `cal lens-record NAME [--seconds S]` | — | P3.5b |
 | `calrun.board.record` | crank-level | off／on／stopped，腿離 pose 0 ≤ 3°（P3.6 勘誤：原為 platform；板子的姿態是 crank 的 traj，見下） | `name:slug`（pos）、`scale?:num (0,1]=0.5` | `cal-board-record` | `cal board-record NAME [--scale K]` | 需要 | P3.6 |
 | `calrun.fit` | both | 任何 | `step:enum(lens\|selfcal\|baseline)`（pos）、`recs:[slug]`（pos，多個） | `cal-fit-<step>` | `cal fit STEP REC …` | — | P3.5b |
-| `calrun.skip.watch` | platform | 任何 | `on:bool`（pos）、`apply?:bool=false` | `cal-skip-watch` | `cal skip-watch on\|off [--apply]` | — | P3.7 |
+| `calrun.skip.watch` | crank-level（P3.7 改：legsd 的 skip 監看本來就是曲柄層；原表 platform 有誤） | 任何 | `on:bool`（pos）、`apply?:bool=false` | `cal-skip-watch` | `cal skip-watch --on\|--no-on [--apply]` | — | P3.7 |
 | `calrun.step.run` | both | 任何 | `step:enum(calfile.STEPS)`（pos） | `cal-step-<id>` | `cal step STEP` | — | P3.5b |
 
 - 為什麼拆兩個 type：觀察類必須免租約、不可被 Stop 丟棄；寫入／驅動類必須被 Stop、Release 丟棄（04 D1 的 type 級一致）。06 V4 提議的 `calrun` 就此定案。CLI 兩者都掛在 `cal` 群組下（`cli` 欄是明寫的字串，不由 type 名推導），所以使用者與 agent 只記一個 `cal`。

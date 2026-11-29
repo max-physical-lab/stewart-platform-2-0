@@ -199,7 +199,7 @@ def test_calibration_verbs_refuse_before_they_touch_the_store():
     eng2 = engine(off)
     with pytest.raises(Refused, match="rev"):
         zero_apply(eng2, [0], [0.0] * 6, expect_rev=9)
-    assert ZERO_SOURCES == ("manual",)
+    assert ZERO_SOURCES == ("manual", "skip")
 
 
 def test_the_legs_verbs_are_crank_level_rows_and_a_platform_refuses_them_by_name():

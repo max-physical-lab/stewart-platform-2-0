@@ -85,6 +85,7 @@ def frame(live) -> dict:
             "lease": leasing.lease_frame(live), "power_can": can, "agentArm": agentarm.frame(live),
             "machine": machine(live.spec, lost, absent=live.absent),
             **({"legs": live.crank.eng.snap} if live.crank is not None else {}),
+            **({"cal": {"skip": live.skip.snapshot()}} if getattr(live, "skip", None) is not None else {}),
             "host": {"t": t, "mode": mode, **blk, "joints": j, "drawn": drawn, "target": blk["setpoint"], "targetJoints": tj,
                      **hostframe.no_mode(script=script, move=move), "link": _finite(link), "tick": run.jitter(), "failed": failed,
                      "late_frames": live.late_frames}}

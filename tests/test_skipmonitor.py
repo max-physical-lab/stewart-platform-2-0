@@ -1,5 +1,6 @@
-"""The skip monitor (host/skipmonitor.py), with no camera, no judge child and no machine (06 P3.7a): when it checks, what it logs, what it
-does with a verdict while `apply` is not wired, and that a failing camera does not end the session."""
+"""The skip monitor (host/skipmonitor.py), with no camera, no judge child and no machine (06 P3.7): when it checks (the landing trigger, θ-based,
+once per arrival), what it logs, that a judge that fails is not judged and the watcher lives, and that a decision waits as pending: the monitor
+never writes it itself."""
 
 from __future__ import annotations
 
@@ -10,73 +11,86 @@ from types import SimpleNamespace
 import numpy as np
 
 from host import skipmonitor as sm
+from host.crankrig.crankmap import q_th
 from host.skipmonitor import SkipMonitor, due
 
-HOME = np.zeros(6)
+HOME_TH = np.array([16.0] * 6)  # θ of pose 0
 
 
-def away(deg: float, leg: int = 0) -> np.ndarray:
-    q = np.zeros(6)
-    q[leg] = np.radians(deg)
-    return q
+def th(*v):
+    return np.array(v, float)
 
 
-def test_due_once_per_arrival():
-    ok, checked = due("off", HOME, False, False)
-    assert ok and checked
-    ok, checked = due("off", HOME, False, checked)
-    assert not ok  # the same arrival: checked once
-    ok, checked = due("off", away(3.0), False, checked)
-    assert not ok and not checked  # a crank 3° out (past LEAVE) re-arms the check
-    ok, _ = due("off", HOME, False, checked)
-    assert ok  # the next arrival
+def test_a_landed_rig_is_due_once_per_arrival():
+    landed = th(12.53, 9.21, 15.54, 10.58, 9.84, 10.59)  # the 11-28 sagged rest: released, every θ below 16.5
+    assert due("off", landed, False, None)
+    assert not due("off", landed, False, ("off", landed))  # the same arrival: not again
+    assert due("off", landed, False, ("on", HOME_TH))  # the state changed since the last check: again
 
 
-def test_a_small_wobble_does_not_rearm():
-    _, checked = due("off", HOME, False, False)
-    ok, checked = due("off", away(1.0), False, checked)  # 1° is under LEAVE (2°): still the same arrival
-    assert not ok and checked
+def test_a_leg_that_moves_past_leave_rearms_the_check():
+    landed = th(12.53, 9.21, 15.54, 10.58, 9.84, 10.59)
+    assert not due("off", landed + np.array([1.0, 0, 0, 0, 0, 0]), False, ("off", landed))  # 1° is under LEAVE (2°)
+    assert due("off", landed + np.array([3.0, 0, 0, 0, 0, 0]), False, ("off", landed))  # 3° past LEAVE: a new arrival
 
 
-def test_not_due_while_on_busy_or_away_from_home():
-    assert due("on", HOME, False, False) == (False, False)  # the drives on: the legs are not at rest
-    assert due("off", HOME, True, False) == (False, False)  # a run, a ramp, a script or a board record going
-    assert due("off", away(0.6), False, False)[0] is False  # past HOME_TOL (0.5°): not at pose 0
+def test_a_release_up_at_theta_80_is_not_a_landing():
+    up = th(79.6, 79.9, 79.8, 79.7, 79.9, 79.8)  # the 11-29 θ80 release: the old watcher's judge died there
+    assert not due("off", up, False, None)
+
+
+def test_a_held_check_at_pose_0_is_due_and_held_away_is_not():
+    assert due("on", HOME_TH + 0.3, False, None)
+    assert due("stopped", HOME_TH - 0.4, False, None)
+    assert not due("on", th(20, 16, 16, 16, 16, 16), False, None)  # held away from pose 0
+
+
+def test_busy_or_not_at_rest_is_not_due():
+    assert not due("on", HOME_TH, True, None)  # a run, a ramp, a script or a board record: the legs are not at rest
+    assert not due("on", th(15.0, 16, 16, 16, 16, 16), False, None)  # outside HOME_TOL (0.5°)
+
+
+def test_theta_is_the_crank_map_inverse():
+    theta = lambda q: np.array([q_th(i, float(d)) for i, d in enumerate(np.degrees(q))])  # noqa: E731 (the monitor's expression)
+    assert np.allclose(theta(np.zeros(6)), 16.0)  # calibrated zero is pose 0: θ 16 on every leg
+    t = theta(np.radians([3.0, -2.0, 1.0, 0.0, 0.5, -0.5]))
+    assert np.allclose(t[0], 16.0 - 3.0) and np.allclose(t[1], 16.0 - 2.0)  # even legs: 16 − q; odd legs: 16 + q
 
 
 class _Machine:
-    def __init__(self, q, state="off", fail: str | None = None):
-        self.q, self.state, self.fail = q, state, fail
+    def __init__(self, q=None, state="off", fail: str | None = None):
+        self.q, self.state, self.fail = np.zeros(6) if q is None else q, state, fail
 
     def status(self):
         if self.fail:
             raise RuntimeError(self.fail)
-        return SimpleNamespace(state=self.state, q=np.asarray(self.q, float))
+        return SimpleNamespace(state=self.state, q=np.asarray(self.q, float), fault="")
 
 
-def _live(q=HOME, state="off", fail: str | None = None, mode="hold"):
+def _live(q=None, state="off", fail: str | None = None, mode="hold"):
     session = SimpleNamespace(machine=_Machine(q, state, fail), calib=SimpleNamespace(zero_error=np.zeros(6)), mode=mode)
     return SimpleNamespace(session=session, crank=None)
 
 
 class _Call:
-    def __init__(self, value):
-        self.value = value
+    def __init__(self, value=None, error: str | None = None):
+        self.value, self.error = value, error
 
     def result(self):
+        if self.error:
+            raise RuntimeError(self.error)
         return self.value
 
 
 class _Worker:
-    """Answers `judge` with a fixed verdict (the child's judge, the same keys)."""
+    """Answers `judge` with a fixed verdict (the child's judge, the same keys), or fails the way the FK does (`fail`)."""
 
-    def __init__(self, e_deg, rms_px=0.2, bad=None):
+    def __init__(self, e_deg, rms_px=0.2, bad=None, fail: str | None = None):
         self.v = {"e_deg": list(e_deg), "rms_px": rms_px, "corners": 40, "bad": [] if bad is None else bad, "q_rad": [0.0] * 6, "mono": 1.0}
-        self.calls: list = []
+        self.fail = fail
 
     def call(self, name, *args):
-        self.calls.append((name, args))
-        return _Call(dict(self.v))
+        return _Call(error=self.fail) if self.fail else _Call(dict(self.v))
 
     def close(self):
         pass
@@ -86,9 +100,10 @@ STILL = {"q": [0.0] * 6, "ids": list(range(20)), "px": [[0.0, 0.0]] * 20, "mono"
 SKIP_LEG2 = [0.0, 0.0, 1.125, 0.0, 0.0, 0.0]  # a whole stage-1 tooth on leg 2
 
 
-def _monitor(tmp_path, live, worker):
-    mon = SkipMonitor(live, "rig.json", store_path="calib.json", log_dir=tmp_path, worker=worker)
+def _monitor(tmp_path, live, worker, apply=False):
+    mon = SkipMonitor(live, {}, store_path="calib.json", log_dir=tmp_path, worker=worker)
     mon.acquire = lambda frames=sm.FRAMES: dict(STILL)  # both stills: the same still (not moved between them)
+    mon.set(apply=apply)
     return mon
 
 
@@ -96,34 +111,51 @@ def _rows(tmp_path):
     return [json.loads(ln) for ln in (tmp_path / sm.LOG).read_text().splitlines()]
 
 
-def test_detects_and_logs_without_apply(tmp_path):
-    mon = _monitor(tmp_path, _live(), _Worker(SKIP_LEG2, bad=[2]))
-    d = mon.check("off")
-    assert d.action == "apply" and d.legs == (2,)  # two trusted stills agree: the decision is apply
-    assert mon.last is not None and mon.last["action"] == "apply" and mon.pending is None  # apply is off: logged, nothing requested
-    assert _rows(tmp_path)[-1]["legs"] == [2] and _rows(tmp_path)[-1]["action"] == "apply"
-
-
-def test_a_single_untrusted_still_never_applies(tmp_path):
-    worker = _Worker(SKIP_LEG2, rms_px=5.0, bad=[])  # rms above TRUST_PX: not judged (the child leaves `bad` empty)
-    mon = _monitor(tmp_path, _live(), worker)
-    assert mon.check("off").action == "untrusted"  # rms above TRUST_PX: never applied from it
-
-
-def test_apply_on_is_logged_not_written_until_the_zero_source_exists(tmp_path):
-    mon = _monitor(tmp_path, _live(), _Worker(SKIP_LEG2, bad=[2]))
-    mon.set(apply=True)
+def test_two_agreeing_stills_are_logged_and_without_apply_nothing_waits(tmp_path):
+    mon = _monitor(tmp_path, _live(), _Worker(SKIP_LEG2, bad=[2]), apply=False)
     assert mon.check("off").action == "apply"
-    assert mon.last is not None and mon.last["action"] == "apply_not_wired" and mon.pending is None
+    assert mon.last is not None and mon.last["action"] == "apply" and mon.pending is None
+    assert _rows(tmp_path)[-1]["legs"] == [2] and _rows(tmp_path)[-1]["verdicts"] == {"id3": "SKIPPED +1 stage-1 tooth"}
 
 
-def test_the_monitor_holds_no_stills_when_camd_gives_none(tmp_path):
+def test_with_apply_armed_the_agreeing_skip_waits_as_pending_and_nothing_is_written(tmp_path):
+    mon = _monitor(tmp_path, _live(), _Worker(SKIP_LEG2, bad=[2]), apply=True)
+    mon.check("off")
+    assert mon.last is not None and mon.last["action"] == "pending"
+    assert mon.pending is not None and mon.pending.legs == (2,)
+    assert abs(mon.pending.corrections[2] - 1.125) < 1e-9  # the whole-tooth correction (skiprule.correction), not the raw reading
+    assert mon.snapshot()["pending"]["legs"] == (2,) and mon.snapshot()["pending"]["corrections"] == {"2": 1.125}
+
+
+def test_a_new_check_replaces_the_pending_skip(tmp_path):
+    mon = _monitor(tmp_path, _live(), _Worker(SKIP_LEG2, bad=[2]), apply=True)
+    mon.check("off")
+    assert mon.pending is not None
+    mon._worker = _Worker([0.0] * 6)  # now every leg is within LIMIT: nothing to pend
+    mon.check("off")
+    assert mon.pending is None
+
+
+def test_a_judge_that_fails_is_not_judged_and_is_logged(tmp_path):
+    """The 11-29 case: an FK non-convergence killed the old watcher. Here the child's judge raises: the check is `not_judged`, logged."""
+    mon = _monitor(tmp_path, _live(), _Worker([0.0] * 6, fail="FK did not converge (θ80 release)"), apply=True)
+    d = mon.check("off")
+    assert d.action == "not_judged" and "FK did not converge" in d.reason
+    assert mon.last is not None and mon.last["action"] == "not_judged" and mon.pending is None
+    assert _rows(tmp_path)[-1]["action"] == "not_judged"
+
+
+def test_camd_down_during_a_still_is_not_judged_either(tmp_path):
     mon = _monitor(tmp_path, _live(), _Worker(SKIP_LEG2, bad=[2]))
-    mon.acquire = lambda frames=sm.FRAMES: None
-    assert mon.check("off").action == "no_still"
+
+    def down(frames=sm.FRAMES):
+        raise RuntimeError("camd /frame: 503")
+
+    mon.acquire = down
+    assert mon.check("off").action == "not_judged"
 
 
-def test_a_failing_camera_or_machine_does_not_end_the_monitor(tmp_path):
+def test_the_thread_survives_a_status_that_raises(tmp_path):
     mon = _monitor(tmp_path, _live(fail="status broke"), _Worker(SKIP_LEG2, bad=[2]))
     mon.set(on=True)
     mon.start()
@@ -135,3 +167,17 @@ def test_a_failing_camera_or_machine_does_not_end_the_monitor(tmp_path):
         mon.stop()
         mon._thread.join(2.0)
     assert not mon._thread.is_alive()
+
+
+def test_verb_arms_on_a_crank_rig_and_refuses_elsewhere(tmp_path):
+    live = SimpleNamespace(skip=None)
+    try:
+        sm.verb(live, {"on": True})
+    except ValueError as e:
+        assert "crank-level" in str(e)
+    else:
+        raise AssertionError("a platform rig must refuse calrun.skip.watch")
+    live.skip = SkipMonitor(live, {}, log_dir=tmp_path, worker=_Worker([0.0] * 6))
+    snap = sm.verb(live, {"on": True, "apply": True})
+    assert snap["on"] is True and snap["apply"] is True
+    assert sm.verb(live, {"on": False})["apply"] is False
