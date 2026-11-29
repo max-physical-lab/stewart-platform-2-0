@@ -90,7 +90,7 @@ main() {
   if ! ssh_ "$target" "cd $run && PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH perl -e 'alarm shift; exec @ARGV' ${SP2_FELIX_SYNC_S:-900} \
       nice -n 10 uv sync --frozen --group rl > $run.sync.log 2>&1" >&2; then
     echo "felix-run: uv sync on $target_name did not finish (${SP2_FELIX_SYNC_S:-900} s, or it failed); its log: $run.sync.log" >&2
-    ssh_ "$target" "tail -n 8 $run.sync.log 2>/dev/null; sh ~/$repo/tools/felix-state.sh" 2>&1 | sed 's/^/felix-run:   /' >&2 || :
+    ssh_ "$target" "tail -n 8 $run.sync.log 2>/dev/null; $felix_state" 2>&1 | sed 's/^/felix-run:   /' >&2 || :
     exit 1
   fi
 
@@ -117,11 +117,12 @@ main() {
 }
 # heartbeat_start / heartbeat_stop: every SP2_FELIX_HEARTBEAT_S (600) s while the run is alive, felix's queue and locks (tools/felix-state.sh) to
 # stderr, one dated line first: a run that waits names what it waits on (X25). A heartbeat that does not reach felix says so.
+felix_state="sh \"\$run/tools/felix-state.sh\" 2>/dev/null || sh ~/$repo/tools/felix-state.sh"  # the run's own copy (its sha); felix main's if the run's is gone
 heartbeat_start() {
   _hb_every=${SP2_FELIX_HEARTBEAT_S:-600}
   ( while sleep "$_hb_every"; do
       echo "felix-run: heartbeat $(date +%H:%M:%S) $short on $target_name (run $id)" >&2
-      ssh_ "$target" "sh ~/$repo/tools/felix-state.sh" 2>&1 | sed 's/^/felix-run:   /' >&2 || echo "felix-run: heartbeat: felix did not answer" >&2
+      ssh_ "$target" "$felix_state" 2>&1 | sed 's/^/felix-run:   /' >&2 || echo "felix-run: heartbeat: felix did not answer" >&2
     done ) &
   hb_pid=$!
 }
