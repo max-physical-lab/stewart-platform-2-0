@@ -58,7 +58,7 @@ def test_only_done_steps_are_applied(tmp_path):
 def test_coarse_level_is_not_applied_as_the_zero(tmp_path):
     assert Applied.load(make(tmp_path, "level")).zero is None
     ap = Applied.load(make(tmp_path, "level-final"))
-    assert np.allclose(ap.zero, 0.02)
+    assert ap.zero is not None and np.allclose(ap.zero, 0.02)
 
 
 def test_lag_and_kf_noise_come_from_their_steps(tmp_path, rig_json):
@@ -69,7 +69,7 @@ def test_lag_and_kf_noise_come_from_their_steps(tmp_path, rig_json):
     assert ap.lag(0.031) == 0.023  # latency's tau_use
     kf = ap.kf_noise(cam0)
     dist = np.linalg.norm(cam0.eye - (cam0.center + np.array([0.0, 0.0, cam0.plate_top])))
-    assert abs(kf.meas_mm - 0.4 * dist / cam0.f) < 1e-12
+    assert kf is not None and abs(kf.meas_mm - 0.4 * dist / cam0.f) < 1e-12
 
 
 def test_real_camera_from_board_model_and_lens_matches_skipwatch(tmp_path, rig_json):
@@ -84,7 +84,7 @@ def test_real_camera_from_board_model_and_lens_matches_skipwatch(tmp_path, rig_j
     assert ap.model is not None
     want = SW.Model.from_store(json.loads(path.read_text()), rig_json).cam
     got = ap.camera(cam0)
-    for pt in ([0.0, 0.0, 500.0], [30.0, -20.0, 480.0]):
+    for pt in (np.array([0.0, 0.0, 500.0]), np.array([30.0, -20.0, 480.0])):
         assert np.allclose(got.project(pt, np.eye(3)), want.project(pt, np.eye(3)), rtol=0, atol=1e-9)
     px = np.array([[100.0, 200.0], [600.0, 480.0]])
     assert np.allclose(ap.pixel_map(cam0)(px), to_model(intr, px, cam0))
