@@ -1,0 +1,32 @@
+# 15. Session 編制與決定（協調者，2026-11-29 11:4x）
+
+> 每個 worker session 的角色、現在做什麼、stamp 後做什麼、何時停下回報，以及每項決定的理由。編制改變時更新本檔；進度與偏離仍記在 00-README §13 與 [`14-deviations.md`](14-deviations.md)。
+> 協調者（本 session）：派工、審查、推 tooling 與帳本到 main；Master（`local_09822bd6…`）：擁有實機與時窗，排定 P1.10／H1。
+
+## 編制
+
+| session | 角色 | 現在 | stamp 之後 | 停下回報的條件 |
+|---|---|---|---|---|
+| **stamp-day-a** `local_f62dda31` | stamp 擁有者（**關鍵路徑**） | j21 → 收割到 felix → 在 felix 驗證（check_fresh、motion-space、Plant、短 emu Balance）→ 回報「assets stamped」 | 無 | j21 失敗、felix 上 check_fresh 或 emu Balance 失敗 |
+| **lane-m0-f** `local_f8a58224` | 合併列車操作者＋M0-F 分支 | 只在列車分支 tip 有變時才跑；改用 main 上的清單（含 5b，e5570efc） | 我下令後：`merge-train.sh --push-to main`（9 步）→ `closure-guard --stamp-day`，每個 digest 變化附理由 | rerere 解不了的衝突、fixup 過期 |
+| **lane-a-p1** `local_47653c55` | Lane A：P1＋P1.10 工具；P1.10 的執行者 | X43：real link 寫入超時改由 250 ms 靜默預算推導、停頓只計數（P1.10 關鍵） | `x2-rerun lane-a` → P1.10 準備（10 §4，清單 6、7）→ H1 前先告知 Master、等時段 | stamp 與列車上 main 之前不碰 P1.10 |
+| **lane-c-p4** `local_6273e9a3` | Lane C：deploy／entrypoints | lanewatch 加入 `deploy/install.sh`；legsd 退役後 URL 改指向 `real`（只 dry-run） | `x2-rerun lane-c` → sim deploy（P4.2c／d）→ 24 h sim | 不安裝 real 服務（屬 P1.10） |
+| **lane-d-p2** `local_585eb67e` | Lane D：P2 影子孿生、P3.8 | 閒置 | `x2-rerun lane-d`、`lane-d-p38` → P1.10 後拍實機 3D 截圖 | — |
+| **lane-tc-fix** `local_ba4f5477` | Lane E：P3 視覺／ChArUco、轉圈連續性 | 閒置；`ident/camnoise.py` 不准動 | `x2-rerun charuco`、`lane-e`（14 個 emu 測試要在 stamp 過的 assets 上綠） | 失敗原因不是 assets 過期 |
+| **lane-cloud-hwc** `local_fd7e259c` | 雲端 lane：SD10＋SD2（Python 韌體模型與 C 逐位元一致） | SD2a-2a → 2a-3 → SD2b 收尾，推到 `sd2-on-train`；commit 訊息列出動到的 closure 檔 | `x2-rerun lane-cloud`；SD2 排下一個 stamp day | C／Python 差異解釋不了；SD10 需要改 |
+
+## 決定與理由
+
+1. **stamp 是唯一的關鍵路徑**：X2 擋住所有 plant／emu 測試，P1.10 又需要收割好的 assets。其他 lane 都排在它之後，不跟它搶雲端箱。
+2. **j20 不跑了**：X40 已經由 j19 判定（哨兵值 nan＝網格距離在每個樣本都大於 1.5 mm），沒有任何決定取決於 j20 的確切最小值。
+3. **列車清單以 main 為準**（e5570efc 補上 5b）：第 7–9 次跑用的是 lane-m0-f 的本地副本，從 main 跑 stamp day 會無聲漏掉 ChArUco。
+4. **列車只在輸入變了才跑**：第 6–9 次除了 sha 變動之外結果相同；一直重跑只是浪費，也讓下游一直追 sha。
+5. **SD2 排到下一個 stamp**（X44）：它改的是韌體模型的時序，`delivery.json` 取決於它；這次的 j21 是從 main 建 assets。也不在 P1.10 的關鍵路徑上（real 跑 C 韌體）。
+6. **閒置的 lane 保持閒置**（D、E）：它們的分支都在列車上，stamp 前任何修改都會讓列車翻騰；session 保留，因為 stamp 後的重跑需要它們的脈絡。
+7. **X43 是 P1.10 關鍵**：5 ms 的寫入超時不是從安全預算推出來的，而 real hub 用的是同一個常數；只在 real link 修，legsd 不改（P1.8 就退役，而且 Master 正在用它測）。
+8. **實機時窗不停 lane**（使用者，經 Master）：lanewatch 只降級、永不停止；real hub 明確 `Nice` 0，lanewatch 不會降級它。
+9. **推到 main**：tooling 與帳本由協調者推（使用者的常設自主授權）；lane 交出分支＋sha；跨 session 的訊息不等於使用者核准。
+
+## stamp day 順序
+
+stamp-day-a「assets stamped」→ 協調者下令 → lane-m0-f：列車 `--push-to main`＋`closure-guard --stamp-day` → 各 lane 跑 `x2-rerun`（A、C、D、D-p38、E、charuco、cloud）→ Lane C sim deploy＋24 h → EA-P1 → 跟 Master 協調 P1.10（Lane A 執行 H1–H5）→ 依 07 §P4.6 修改 CLAUDE.md（協調者）。

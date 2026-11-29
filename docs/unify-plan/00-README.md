@@ -250,4 +250,6 @@
 | scripts-motion（Master，使用者核准重建） | ◐ 分支 `scripts-motion` 1e425c02（疊在 Lane A 9536f12e）：`host/scriptgen.py`（wave／brown／chirp）、`realscripts` 泛化（KINDS／build／params）、單一速度規則 `scriptgen.speed`（最快曲柄 ≤ min(vmax, plan budget w_max)，生成式預設 250 deg/s、excite 用上限＝行為不變；超速沿原路徑放慢而非拒絕）、certify worker 回 {bad, peak, cap, k}；純測試 4/4，emu 測試 ⏸ j6。**合併順序**：P0 → Lane A → Lane D p24c → scripts-motion（皆動 realcmd：後者 rebase 一次解衝突）→ Lane E、lane-r-tape。前身 motion/ 已撤回 65b2ad37 |
 | M3、Lane F、M5、M6 | 未開始（⇐ P0 進 main、P1.10） |
 
+**Session 編制與決定** → [`15-roster.md`](15-roster.md)
+
 **偏離與根因** → [`14-deviations.md`](14-deviations.md)（X1–X43 及之後；因 00-README 已到 300 行上限而移出）
