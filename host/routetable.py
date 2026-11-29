@@ -47,6 +47,7 @@ def mounted(path: str, kind: str) -> bool:
 
 ROUTES: tuple[Route, ...] = (
     Route("/api/robot", ("GET",), cli="robot"),
+    Route("/api/deploy", ("GET",), cli="deploy", owner="P4.2a"),  # what this server is (host/deployinfo.py; 12 §4)
     Route("/api/inspect", ("GET",), cli="geom inspect", owner="P1.3 (CLI)"),
     *(_geom(w) for w in ("report", "joint", "heat")),
     Route("/api/place", ("POST",), cli="place --pose x,y,z,r,p,w", args=args("pose:pose"), body=lambda a: {"pose": a["pose"]},
