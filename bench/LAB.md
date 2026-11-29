@@ -1,6 +1,6 @@
 # 單馬達實驗室：目前能力與限制
 
-入口是 `uv run python -m bench.jog`，預設 `127.0.0.1:8745`；`/fan` 和 `/imu` 同服務。可用 `--port` 指定 bridge、`--ratio` 指定減速比。開啟服務會掃描驅動器；本機沒有獨立的實體安全聯鎖，操作前依現場規程確認設備。
+（P1.14f 退役：bench 的 HTTP 控制台 `bench.jog --http` 已移除，單一入口是主機的頁面與 `host.client`。`bench/jog.py` 只剩 `Rig` 驅動類，給 `bench.tune`、`bench.multi_tune`、`bench.suite`、`bench.limits` 使用；本機沒有獨立的實體安全聯鎖，操作前依現場規程確認設備。）
 
 軌跡以輸出軸角度計算並保存。畫面可切換顯示及輸入為馬達軸或輸出軸，減速比在啟動服務時固定，並記錄於每次實驗。正弦、線性掃頻與步階的起訖可設平滑時間；平滑曲線使用與 `host/scripts.py` 同形的 cubic smoothstep。F5 目標由 G474 bridge 的 TIM2 比較中斷依固定時間格送出（`firmware/g474/bridge/stream.c`）：主機把絕對目標預先填入板上 ring（約 150 ms 前瞻），送出時刻不經 USB 與主機排程。主機落後超過 100 ms 時板子自行送 F7 並停止。
 

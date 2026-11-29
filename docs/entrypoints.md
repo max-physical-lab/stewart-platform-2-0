@@ -9,7 +9,7 @@
 | 看孿生、拖姿態、跑模式（sim） | `npm run serve`（`host.server`）→ `/control.html`（Playground） | 使用者操作頁；agent 用 `/index.html`（唯讀） |
 | 同一頁但接 emu／實機的整機 | `host.server --machine emu\|real:<dev>` | 非 sim 時頁面唯讀，先 `claim` 租約才能下指令 |
 | 腿分開（無板）的慢速往返、Trim、掃頻協議、重播 | `host.legs.daemon --machine emu\|real:<dev>`（頁在 `/`） | `lg` shell client 走 ctl 目錄；重播 `host.legs.replay`，比對 `host.legs.gap` |
-| 單顆馬達點動、掃頻、風扇、IMU | `bench.jog`（`/motor` `/fan` `/imu`） | 換用 bridge 韌體，與主機路徑互斥 |
+| 單顆馬達點動、掃頻、風扇、IMU | 已退役（P1.14f，19 §13-A）：bench 的 HTTP 控制台不再有；`bench.jog` 只剩 `Rig` 驅動類給 bench 工具 | bridge 韌體與主機路徑互斥 |
 | 單軸 Z 小面板 | `/zmove.html`（`host.server` 提供） | 為 emu／real 設計，sim 也能載 |
 | 回放錄製檔 | `/replay.html` | `/runs/*.json` |
 | 無頭 bring-up | `host.realsession --machine …`、`host.client` | `host.client` 與頁面共用租約 |
@@ -25,12 +25,12 @@
 | 8730 | felix 的 Playground（部署自 `~/deploy/sp2-live`） | felix，tailnet |
 | 8740 | `host.legs.daemon`（felix 上自 2026-11-28 起跑它：`~/tmp/sp2/z-wt` 的 bench-108，`lg start` 啟動；原型 `legsd.py` 留作回退，`LEGSD=proto lg start`） | felix，tailnet |；**驅動器電源被切又恢復後的故障：`lg recover`**（host/legs/recover.py：只重啟沒有角度的腿、再 release，不需重開電源；有驅動器持扭矩時拒絕）
 | 8741 | `host.legs.daemon` 的 emu 實例（慣例） | |
-| 8745 | `bench.jog` 預設（2026-11-28 從 8740 改，避免與 legs 撞） | |
+| 8745 | 已退役（bench 控制台，P1.14f） | |
 | 8750／8751 | felix 的相機服務 `camsrv`（`~/tmp/camsrv.py`）／`vision.camd` | felix，tailnet |
 
 ## 互斥（同一顆 G474）
 
-`host.server real`、`host.realsession real`、`host.legs.daemon real`、`bench.jog` 都想獨占同一個序列埠（pyserial `exclusive=True`，第二個會在序列埠層被拒）。**一次只開一個。** 另外 emu 模式下各擁有者各自起一個 emulator，互不相通。
+`host.server real`、`host.realsession real`、`host.legs.daemon real`、`bench` 工具都想獨占同一個序列埠（pyserial `exclusive=True`，第二個會在序列埠層被拒）。**一次只開一個。** 另外 emu 模式下各擁有者各自起一個 emulator，互不相通。
 未驗證的推測：`firmware/g474/bridge/`（bench 用）與 core（host 用）是兩種韌體，換用可能要重刷。
 
 ## 重複與撞名（逐個讀過 docstring 的結論）
@@ -63,7 +63,7 @@
 | `bench/fwlog.py` | lab | serial |
 | `bench/gaps.py` | lab | serial |
 | `bench/hang_hunt.py` | lab | serial |
-| `bench/jog.py` | lab | serial |
+| `bench/jog.py` | library（`Rig`） | serial（經 host/linkio.py） |
 | `bench/limits.py` | lab | serial |
 | `bench/load.py` | lab | serial |
 | `bench/multi_tune.py` | lab | serial |

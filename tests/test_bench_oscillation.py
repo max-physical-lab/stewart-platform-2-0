@@ -1,12 +1,8 @@
 """Exercise the bench oscillator without a powered drive."""
 import math
-import json
 import threading
 import time
-from http.client import HTTPConnection
-from http.server import ThreadingHTTPServer
 
-from bench.jog_http import handler
 from bench.lab_trajectory import reference
 from bench.oscillation import Oscillation
 from tests.oscfakes import Rig, wait_stopped
@@ -84,42 +80,6 @@ def test_drive_disabled_during_oscillation_stops():
     wait_stopped(osc)
     assert osc.snapshot()['status'] == 'drive not enabled or state unavailable'
     assert rig.brakes == 1
-
-
-JSON = {'Content-Type': 'application/json'}
-
-
-def test_http_start_and_stop_with_fake_drive():
-    rig = Rig()
-    rig.osc = Oscillation(rig)
-    server = ThreadingHTTPServer(('127.0.0.1', 0), handler(rig))
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
-    thread.start()
-    try:
-        conn = HTTPConnection('127.0.0.1', server.server_port, timeout=2)
-        conn.request('POST', '/api/cmd', json.dumps({'op': 'command_hz', 'arg': 25}))  # no Content-Type: a form-like POST
-        assert conn.getresponse().status == 403  # bench/jog_guard.py
-        conn.request('POST', '/api/cmd', json.dumps({'op': 'command_hz', 'arg': 25}), JSON)
-        assert '25 Hz' in json.loads(conn.getresponse().read())['msg']
-        conn.request('POST', '/api/cmd', json.dumps({'op': 'osc_start', 'id': 3, 'amplitude': 1, 'omega': 1, 'duration': 2}), JSON)
-        assert 'started' in json.loads(conn.getresponse().read())['msg']
-        conn.request('GET', '/api/state')
-        state = json.loads(conn.getresponse().read())
-        assert state['osc']['active'] and state['command_hz'] == 25
-        assert state['osc']['config']['hz'] == 25
-        conn.request('POST', '/api/cmd', json.dumps({'op': 'command_hz', 'arg': 30}), JSON)
-        assert 'stop oscillation' in json.loads(conn.getresponse().read())['msg']
-        assert rig.command_hz == 25
-        conn.request('POST', '/api/cmd', json.dumps({'op': 'osc_stop'}), JSON)
-        assert 'stop sent' in json.loads(conn.getresponse().read())['msg']
-        wait_stopped(rig.osc)
-        assert rig.brakes >= 1
-        conn.close()
-    finally:
-        rig.osc.stop()
-        server.shutdown()
-        server.server_close()
-        thread.join()
 
 
 def test_command_rate_is_validated_and_shared():

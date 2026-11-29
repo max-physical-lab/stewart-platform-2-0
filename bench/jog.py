@@ -1,32 +1,21 @@
-"""bench 三頁控制台（同一個 server，`--http 8745`）：/fan 風扇 PWM、/imu 姿態、/motor 馬達點動。
-走 CAN 橋（G474 bridge 或 ESP32 can-bridge）；風扇與 IMU 只有 G474 bridge 有。
-
-    uv run python -m bench.jog [--port /dev/cu.usbmodemXXX] [--http 8745] [--ratio 16]
-
-馬達角度一律是減速後的輸出軸（馬達 0x31 軸 ÷ ratio）。F5 的 speed 欄位使用手冊容許的最大值；
-驅動器的運作模式仍有物理與韌體限制。bench 工具，不是 host/ 的控制路徑。
+"""The bench's one-drive driver (Rig): the bridge firmware's frames over the USB bridge, the frames synced, the fan, the IMU and
+the group run, for the bench tools (tune, multi_tune, suite, limits). Its own HTTP console (`--http 8745`) is retired (19 §13-A): the
+machine's pages and host.client are the one entry. The bridge is opened through host/linkio.py (19 §13-D).
 """
 from __future__ import annotations
 
-import argparse
-import atexit
-import glob
 import threading
 import time
-from http.server import ThreadingHTTPServer
 
 from . import lab_drive
 from . import lab_peripherals as peripherals
 from . import lab_runs, lab_settings as settings
-from host import owner
 
 from .bridge import Bridge
 from .lab_state import LabState
-from .lab_connection import poll as poll_device, reconnect as reconnect_device
 from .offline import OfflineBridge
 from .lab_group import GroupRun
 from .oscillation import Oscillation
-from .jog_http import handler, serve
 from .servo import AXIS_PER_REV, MODE_MAX_RPM, Servo
 
 MODES = {0: "CR_OPEN", 1: "CR_CLOSE", 2: "CR_vFOC", 3: "SR_OPEN", 4: "SR_CLOSE", 5: "SR_vFOC"}
@@ -129,11 +118,7 @@ class Rig:
         self.say(f"scan: {sorted(found) or 'no drive answered'}")
         return "scanned"
 
-    def poll(self):
-        return poll_device(self)
 
-    def reconnect(self):
-        return reconnect_device(self)
 
     def begin_record(self, config):
         return lab_runs.begin(self, config)
@@ -274,26 +259,3 @@ class Rig:
                 "log": self.log, "max_rpm": {MODES[m]: v for m, v in MODE_MAX_RPM.items()}}
 
 
-
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--port", default=None, help="the bridge's serial port (default: the only /dev/cu.usbmodem*)")
-    ap.add_argument("--http", type=int, default=8745)
-    ap.add_argument("--ratio", type=float, default=16.0, help="gearbox reduction (motor turns per output turn)")
-    a = ap.parse_args()
-    ports = sorted(glob.glob("/dev/cu.usbmodem*"))
-    port = a.port if a.port is not None else ports[0] if len(ports) == 1 else ""
-    if port:  # the G474 is the hub's while it holds it: reflash to the bridge image only after it is released (host/owner.py)
-        owner.refuse_if_owned("bench.jog", "reflash to the bridge image only after it is released")
-        owner.claim(port, "bench.jog")
-        atexit.register(owner.release)
-    rig = Rig(port, a.ratio)
-    if rig.br.error is None:
-        rig.scan()
-    threading.Thread(target=rig.poll, daemon=True).start()
-    print(f"bridge {port}; open http://127.0.0.1:{a.http}/")
-    serve(rig, ThreadingHTTPServer(("127.0.0.1", a.http), handler(rig)))
-
-
-if __name__ == "__main__":
-    main()

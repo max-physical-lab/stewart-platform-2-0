@@ -13,8 +13,6 @@
   "modules": {
     "bench/bridge.py": {"role": "library", "hardware": true, "owner_check": "serial"},
     "bench/fwlog.py": {"role": "lab", "hardware": true, "owner_check": "serial"},
-    "bench/jog.py": {"role": "lab", "hardware": true, "owner_check": "serial"},
-    "bench/jog_http.py": {"role": "library", "hardware": false, "owner_check": "n/a"},
     "host/linkio.py": {"role": "library", "hardware": true, "owner_check": "serial"},
     "host/machsel.py": {"role": "library", "hardware": true, "owner_check": "serial"},
     "host/server.py": {"role": "service", "hardware": true, "owner_check": "serial"},
