@@ -143,11 +143,12 @@ finish() {
   echo "cloud-batch: summary $summary"
 }
 
-# X23: one runner per queue. The lock is the directory $Q.lock (mkdir is atomic) holding the runner's pid. A second runner is refused
+# X23: one runner per queue. The lock is the directory $Q.runner (mkdir is atomic) holding the runner's pid (not $Q.lock: that is
+# cloud-queue.sh's short queue lock, held for each queue write). A second runner is refused
 # and names the holder: with --follow it exits 0 ("already followed by pid N": nothing to do, the holder runs the queue); without, 1.
 # A holder that is gone (its pid dead) is taken over. The lock goes when the runner ends (finish, or the EXIT trap before finish is set).
 run_lock_acquire() {  # sets RUN_HOLDER when refused
-  local lk=$Q.lock holder= try
+  local lk=$Q.runner holder= try
   for try in 1 2 3 4 5; do
     if mkdir "$lk" 2>/dev/null; then echo $$ > "$lk/pid"; return 0; fi
     holder=$(cat "$lk/pid" 2>/dev/null) || holder=
@@ -160,19 +161,19 @@ run_lock_acquire() {  # sets RUN_HOLDER when refused
 }
 
 run_lock_release() {  # the lock goes if this runner holds it (another's is never removed)
-  [ "$(cat "$Q.lock/pid" 2>/dev/null)" = "$$" ] && rm -rf "$Q.lock" || :
+  [ "$(cat "$Q.runner/pid" 2>/dev/null)" = "$$" ] && rm -rf "$Q.runner" || :
 }
 
 cmd_run() {
   while [ $# -gt 0 ]; do case $1 in
     --slots) SLOTS=${2:?} slots_given=1; shift 2 ;;
     --keep) keep=1; shift ;;
-    --follow) follow=${2:?}; shift 2 ;;
+    --follow) follow=${2:?}; followed=1; shift 2 ;;
     *) echo "usage: cloud-batch.sh run [--slots S] [--keep] [--follow M]" >&2; exit 2 ;;
   esac; done
   case "$follow" in ''|*[!0-9]*) echo "run: --follow wants whole minutes" >&2; exit 2 ;; esac
   if ! run_lock_acquire; then
-    if [ -n "$follow" ]; then echo "cloud-batch: run: already followed by pid $RUN_HOLDER (the queue is $Q)"; exit 0; fi
+    if [ "${followed:-0}" = 1 ]; then echo "cloud-batch: run: already followed by pid $RUN_HOLDER (the queue is $Q)"; exit 0; fi
     echo "cloud-batch: run: already running as pid $RUN_HOLDER (the queue is $Q): a second run would launch the same jobs" >&2
     exit 1
   fi
