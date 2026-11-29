@@ -22,7 +22,9 @@ from pathlib import Path
 from host.calsign import geom_of
 from host.calstore import Conflict
 
-from .calfile import DEPENDS, CalFile, NeedsData, Outcome, Refused
+from host.refused import Refused  # the one refusal (host/refused.py)
+
+from .calfile import DEPENDS, CalFile, NeedsData, Outcome
 from .calfile import STEPS as ORDER
 from .ctx import Ctx
 from .step_drive import DRY

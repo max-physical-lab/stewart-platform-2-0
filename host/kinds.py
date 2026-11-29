@@ -18,6 +18,7 @@ import math
 import numpy as np
 
 from .profiles import OPEN, SHAPES
+from host.refused import Refused  # the one refusal (host/refused.py)
 
 ON = {"force": "N", "torque": "N·m", "base": "m/s²", "ball": "N"}  # ball: a force on the ball's center (the world's hand)
 # past where the machine fails (the stall trip: Stream at home, 2026-10-19 on felix — a side tap 5 N·s, an
@@ -55,9 +56,6 @@ FIELDS = {"shape", "on", "size", "ms", "rise", "hold", "f", "T", "f0", "f1", "me
           "mass", "seed"}
 
 
-class Refused(ValueError):
-    """A disturbance the world will not apply as asked: past a limit, or no room for it (a bad
-    command — an unknown field, a malformed vector — is a plain ValueError)."""
 
 
 def _num(x) -> bool:

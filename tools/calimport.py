@@ -24,12 +24,9 @@ sys.path.insert(0, str(ROOT))  # run as a script: the repo root is not on the pa
 
 from host import calhist  # noqa: E402
 from host.calstore import CalStore  # noqa: E402
+from host.refused import Refused  # the one refusal (host/refused.py)
 
 LOCK_TIMEOUT = 10.0  # seconds to wait for the store's lock (the same wait CalStore gives a CLI)
-
-
-class Refused(Exception):
-    """A source that cannot be imported; nothing has been written when it is raised."""
 
 
 def sources(src: Path) -> list[Path]:

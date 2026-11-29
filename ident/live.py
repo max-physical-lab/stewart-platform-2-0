@@ -10,7 +10,7 @@ or this step is recorded by hand (`RECIPE_CAN`). `emu` is wired as the plant is:
 
 from __future__ import annotations
 
-from .calfile import Refused
+from host.refused import Refused  # the one refusal (host/refused.py)
 from .ctx import Ctx
 
 

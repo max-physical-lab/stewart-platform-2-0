@@ -21,6 +21,7 @@ from collections.abc import Callable
 import aiohttp
 
 from ..policy import CERTIFY_S
+from host.refused import Refused  # the one refusal (host/refused.py)
 
 RENEW = 1.0  # s between claims that keep the lease, when the hello does not say (hello.leaseRenewS)
 START = 2 * CERTIFY_S + 15.0  # s a script may take to start: its two certifications (the server refuses past that) and the first frame
@@ -28,12 +29,6 @@ SETTLE = 0.7  # s a command waits for a refusal when nothing else says it went (
 EXPECT = {"enable": "on", "stop": "stopped"}  # the machine state a power action ends in (host/wire.py STATES)
 
 
-class Refused(Exception):
-    """The server refused a command (`re`: its type); the message is the server's."""
-
-    def __init__(self, re: str | None, message: str):
-        super().__init__(message)
-        self.re, self.message = re, message
 
 
 class Client:
@@ -175,7 +170,7 @@ class Client:
         """Send `msg`; `Refused` if the server says no. With `until`: return once it holds (TimeoutError after `timeout` s); without,
         after SETTLE s with no refusal."""
         if self.lost is not None:
-            raise Refused(msg.get("type"), f"the lease was lost: {self.lost}")
+            raise Refused(f"the lease was lost: {self.lost}", re=msg.get("type"))
         with self._cv:
             mark = len(self._refused)
 
@@ -186,7 +181,7 @@ class Client:
         done = self._wait(lambda: refusal() is not None or (until is not None and until()), timeout if until else SETTLE, "an answer")
         with self._cv:
             if (r := refusal()) is not None:
-                raise Refused(r.get("re"), r.get("message", "refused"))
+                raise Refused(r.get("message", "refused"), re=r.get("re"))
         if until is not None and not done:
             raise TimeoutError(f"{msg} did not take effect within {timeout:g} s")
 

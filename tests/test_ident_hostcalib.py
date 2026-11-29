@@ -10,7 +10,8 @@ import pytest
 from host import calib, calsign, machsel
 from host.calstore import CalStore, Conflict
 from ident import bringup
-from ident.calfile import STEPS, CalFile, Outcome, Refused
+from host.refused import Refused
+from ident.calfile import STEPS, CalFile, Outcome
 from ident.ctx import Ctx
 
 

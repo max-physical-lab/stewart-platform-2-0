@@ -30,6 +30,7 @@ import traceback
 from typing import TYPE_CHECKING
 
 from aiohttp import web
+from host.refused import Refused  # the one refusal (host/refused.py)
 
 if TYPE_CHECKING:  # the meshes load on the first question: the imports at its use
     from space.heat import Heat
@@ -37,8 +38,6 @@ if TYPE_CHECKING:  # the meshes load on the first question: the imports at its u
 
     from .worker import Worker
 
-class Refused(ValueError):
-    """The page's question is malformed: 400, not the host's failure."""
 
 
 class Failed(RuntimeError):

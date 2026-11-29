@@ -81,10 +81,6 @@ class NeedsData(Exception):
     """The step needs a recording that is not there: the message says exactly what to record and where."""
 
 
-class Refused(RuntimeError):
-    """The host's own gate refused the machine (host/machsel.py): the flow reports it and does not get around it."""
-
-
 def version() -> str:
     """The estimators' version: the repo's commit (+dirty) the analysis ran from."""
     try:

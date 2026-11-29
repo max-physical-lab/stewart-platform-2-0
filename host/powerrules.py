@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .wiremsg import ACTIONS, N, QOK_ALL
+from host.refused import Refused  # the one refusal (host/refused.py)
 
 STATES = {"enable": ("off", "stopped"), "release": ("on", "stopped", "fault"),
           "clear": ("fault", "off"), "reboot": ("off", "fault")}  # stop: never refused by the host
@@ -54,12 +55,6 @@ class Verdict:
     hint: str = ""
 
 
-class Refused(ValueError):
-    """A power action the rules refuse; `.code` is the stable code (powerWords)."""
-
-    def __init__(self, v: Verdict):
-        super().__init__(v.message)
-        self.code = v.code
 
 
 WORDS = {  # code -> the static text the pages show for a refusal drawn from the frame (hello.powerWords)
@@ -127,7 +122,7 @@ def verdict(action: str, v: View, c: Ctx) -> Verdict:
 def check(action: str, v: View, c: Ctx) -> None:
     """Raise Refused (a ValueError with `.code`) unless the rules let `action` go."""
     if not (r := verdict(action, v, c)).ok:
-        raise Refused(r)
+        raise Refused(r.message, code=r.code)
 
 
 def reboot_legs(v: View) -> list[int]:
