@@ -49,7 +49,9 @@ main() {
   if [ $check -eq 1 ]; then
     [ -n "$lane_id" ] && [ "$lane_ip" != None ] || exit 1
     cloud_open_door 2>/dev/null || :
-    CLOUD_CT=5 ssh_ "ubuntu@$lane_ip" "cut -d. -f1 /proc/uptime" 2>/dev/null; exit $?  # (prints the box's uptime in s: cloud-batch tells a box that restarted under a job)
+    CLOUD_CT=5 ssh_ "ubuntu@$lane_ip" "cut -d. -f1 /proc/uptime" 2>/dev/null || exit $?  # (prints the box's uptime in s: cloud-batch tells a box that restarted under a job)
+    CLOUD_CT=5 cloud_prep "ubuntu@$lane_ip" check || { echo "$tool: $lane_id lacks its needrestart override (tools/cloud-prep.sh): not a box to take a job; cloud-up (without --check) runs the prep" >&2; exit 4; }
+    exit 0
   fi
   if [ -n "$lease$release" ]; then  # hold the running box / drop the hold (no box: nothing to hold, the caller finds out at its next job)
     [ -n "$lane_id" ] || { echo "$tool: no lane up to hold" >&2; exit 1; }
@@ -78,7 +80,9 @@ main() {
   cloud_resume_lock  # one starter at a time (resume, resize, replace): a second `up` finds the box up when it gets the lock
   cloud_find_lane || { echo "$tool: AWS did not answer (describe-instances failed 3 times)" >&2; exit 1; }
   if [ -n "$lane_id" ]; then cloud_attach_profile "$lane_id" || echo "$tool: could not attach $CLOUD_PROFILE to $lane_id (build products will go over ssh)" >&2
-    cloud_state_set "$lane_id" "$lane_ip" "$(iso_epoch "$lane_t")"; echo "$tool: lane already up: $lane_id $lane_ip"; exit 0; fi
+    cloud_state_set "$lane_id" "$lane_ip" "$(iso_epoch "$lane_t")"
+    cloud_prep "ubuntu@$lane_ip" || { echo "$tool: $lane_id failed its start-up prep (tools/cloud-prep.sh)" >&2; exit 1; }
+    echo "$tool: lane already up: $lane_id $lane_ip"; exit 0; fi
   [ -f "$CLOUD_KEY_FILE" ] || { echo "$tool: no key $CLOUD_KEY_FILE" >&2; exit 1; }
   cloud_open_door
   if [ -n "$asked" ] && [ $od -eq 0 ]; then  # -t: the box follows the queue. A replace destroys the stopped box, so the new one must be startable first

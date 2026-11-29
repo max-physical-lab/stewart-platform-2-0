@@ -1,0 +1,197 @@
+{
+ "tj": 0.05,
+ "legs": {
+  "z+120:speed1": {
+   "topp": {
+    "duration_s": 0.078,
+    "torque_share": 15.873761526563081,
+    "peak_crank_rad_s": 16.362460501601916,
+    "speed_share": 0.9999999244707218,
+    "peak_jerk_rad_s3": 345334.9497151816,
+    "band_jerk_rms": 6698.095743738117,
+    "T": 0.078
+   },
+   "ruckig": {
+    "duration_s": 0.398,
+    "torque_share": 19.03657213307513,
+    "peak_crank_rad_s": 18.913548996029856,
+    "speed_share": 1.1559109686255,
+    "peak_jerk_rad_s3": 76133.1979424607,
+    "band_jerk_rms": 33396.053702367666,
+    "settle_s": 0.297,
+    "track_err_max_rad": 0.8018761152488671,
+    "a_bound": 3806.6598971230246,
+    "j_bound": 76133.1979424605,
+    "accel_over_ref_peak": 1.7299615667495305
+   }
+  },
+  "z+120:vmax250": {
+   "topp": {
+    "duration_s": 0.211,
+    "torque_share": 1.7694824629463486,
+    "peak_crank_rad_s": 4.36332335221264,
+    "speed_share": 0.26666668024816925,
+    "peak_jerk_rad_s3": 397113.5480523973,
+    "band_jerk_rms": 7554.657383513462,
+    "T": 0.211
+   },
+   "ruckig": {
+    "duration_s": 0.47100000000000003,
+    "torque_share": 2.256793619725589,
+    "peak_crank_rad_s": 6.45587284220433,
+    "speed_share": 1.4795770677257414,
+    "peak_jerk_rad_s3": 75418.72152528407,
+    "band_jerk_rms": 17266.09363050705,
+    "settle_s": 0.37,
+    "track_err_max_rad": 0.051628050344432075,
+    "a_bound": 3770.936076264197,
+    "j_bound": 75418.72152528394,
+    "accel_over_ref_peak": 1.0409323361593095
+   }
+  },
+  "roll+33:speed1": {
+   "topp": {
+    "duration_s": 0.055,
+    "torque_share": 14.874275030054964,
+    "peak_crank_rad_s": 15.69131598193679,
+    "speed_share": 0.9589825928225655,
+    "peak_jerk_rad_s3": 444586.80115951755,
+    "band_jerk_rms": 24352.243316856264,
+    "T": 0.055
+   },
+   "ruckig": {
+    "duration_s": 0.35100000000000003,
+    "torque_share": 21.952655830908046,
+    "peak_crank_rad_s": 20.26981758163612,
+    "speed_share": 1.238799998856344,
+    "peak_jerk_rad_s3": 50992.75759805983,
+    "band_jerk_rms": 17087.287780742645,
+    "settle_s": 0.25,
+    "track_err_max_rad": 0.12832499797540428,
+    "a_bound": 2549.6378799029862,
+    "j_bound": 50992.757598059725,
+    "accel_over_ref_peak": 2.1863260658394728
+   }
+  },
+  "roll+33:vmax250": {
+   "topp": {
+    "duration_s": 0.108,
+    "torque_share": 1.8032831122499342,
+    "peak_crank_rad_s": 4.36332336057193,
+    "speed_share": 0.2666666807590514,
+    "peak_jerk_rad_s3": 279895.7066531297,
+    "band_jerk_rms": 7096.491899043488,
+    "T": 0.108
+   },
+   "ruckig": {
+    "duration_s": 0.34,
+    "torque_share": 1.375943287976788,
+    "peak_crank_rad_s": 4.703536768160309,
+    "speed_share": 1.0779712224007554,
+    "peak_jerk_rad_s3": 48680.249278681455,
+    "band_jerk_rms": 10183.567437353748,
+    "settle_s": 0.23800000000000002,
+    "track_err_max_rad": 0.08891867786146425,
+    "a_bound": 2434.0124639340697,
+    "j_bound": 48680.24927868139,
+    "accel_over_ref_peak": 1.063854648139362
+   }
+  },
+  "y-54:speed1": {
+   "topp": {
+    "duration_s": 0.057,
+    "torque_share": 15.743810488699989,
+    "peak_crank_rad_s": 16.362466206657256,
+    "speed_share": 1.0000002731380209,
+    "peak_jerk_rad_s3": 262760.5215329811,
+    "band_jerk_rms": 24511.053563859987,
+    "T": 0.057
+   },
+   "ruckig": {
+    "duration_s": 0.323,
+    "torque_share": 26.206901931891373,
+    "peak_crank_rad_s": 21.8805028391119,
+    "speed_share": 1.337237830725469,
+    "peak_jerk_rad_s3": 53504.56363916237,
+    "band_jerk_rms": 15612.125135663538,
+    "settle_s": 0.221,
+    "track_err_max_rad": 0.1353668184856985,
+    "a_bound": 2675.228181958115,
+    "j_bound": 53504.5636391623,
+    "accel_over_ref_peak": 2.1820059605669972
+   }
+  },
+  "y-54:vmax250": {
+   "topp": {
+    "duration_s": 0.117,
+    "torque_share": 1.8103842062465436,
+    "peak_crank_rad_s": 4.363324835703259,
+    "speed_share": 0.2666667709124374,
+    "peak_jerk_rad_s3": 287507.1088512023,
+    "band_jerk_rms": 6818.541907809455,
+    "T": 0.117
+   },
+   "ruckig": {
+    "duration_s": 0.383,
+    "torque_share": 1.7733761824978596,
+    "peak_crank_rad_s": 5.555956727021301,
+    "speed_share": 1.2733314864625558,
+    "peak_jerk_rad_s3": 50625.418496540464,
+    "band_jerk_rms": 11341.604998449582,
+    "settle_s": 0.28200000000000003,
+    "track_err_max_rad": 0.08909195552833206,
+    "a_bound": 2531.270924827019,
+    "j_bound": 50625.41849654038,
+    "accel_over_ref_peak": 1.13046154450666
+   }
+  },
+  "yaw+57:speed1": {
+   "topp": {
+    "duration_s": 0.094,
+    "torque_share": 15.881955774872258,
+    "peak_crank_rad_s": 16.36248668394969,
+    "speed_share": 1.0000015246179488,
+    "peak_jerk_rad_s3": 344419.35524184164,
+    "band_jerk_rms": 15209.685316234772,
+    "T": 0.094
+   },
+   "ruckig": {
+    "duration_s": 0.581,
+    "torque_share": 19.50327778711348,
+    "peak_crank_rad_s": 18.593679570001264,
+    "speed_share": 1.1363619893116754,
+    "peak_jerk_rad_s3": 64767.69711520944,
+    "band_jerk_rms": 32188.974339940334,
+    "settle_s": 0.48,
+    "track_err_max_rad": 1.1621747597915435,
+    "a_bound": 3238.384855760467,
+    "j_bound": 64767.69711520934,
+    "accel_over_ref_peak": 1.8456560632338597
+   }
+  },
+  "yaw+57:vmax250": {
+   "topp": {
+    "duration_s": 0.275,
+    "torque_share": 1.720617820505339,
+    "peak_crank_rad_s": 4.363334552187675,
+    "speed_share": 0.26666736474022273,
+    "peak_jerk_rad_s3": 322932.1098381827,
+    "band_jerk_rms": 8002.88875454957,
+    "T": 0.275
+   },
+   "ruckig": {
+    "duration_s": 0.524,
+    "torque_share": 2.511378795637959,
+    "peak_crank_rad_s": 6.54735241865808,
+    "speed_share": 1.5005426422955184,
+    "peak_jerk_rad_s3": 64529.29925227438,
+    "band_jerk_rms": 12027.848966450789,
+    "settle_s": 0.423,
+    "track_err_max_rad": 0.05385043504657561,
+    "a_bound": 3226.464962613713,
+    "j_bound": 64529.29925227426,
+    "accel_over_ref_peak": 1.1023294055726152
+   }
+  }
+ }
+}

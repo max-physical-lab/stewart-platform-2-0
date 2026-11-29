@@ -651,7 +651,7 @@ def describe() -> str                               # "held by <label> pid <n> s
 3. P1.1–P1.9 已合併；emu 浸泡 E3 已通過。
 4. **若 rig 為 platform**：`web/assets` 與 `motion_space.json` 是 crank 108.6——felix stamp-day lane（pid 39508、42291，快照 `/tmp/sp2-run-3ba6e417…-45130`）綠完後**立刻以 `deploy/harvest-assets.sh` 收割**（13 §A11，必須在 `felix-gc` 之前），且 `calib.meta.crank_mm` 與 rig 相符（P0.6）。
 5. D13：`~/deploy/real`（07 §8.6 的 symlink；舊稿寫 `~/deploy/sp2-live`）有 `web/assets` 與 `motion_space.json`（hello 需要 twin）。
-5b. P1.11（agentArm）、P1.12（fatal exit 75 與 plist）、P1.13（pill 連線狀態、`real:sn:`）已合併。
+5b. P1.11（agentArm）、P1.12（fatal exit 75 與 plist）、P1.13（pill 連線狀態、`real:sn:`）、**P1.14a–c（legsd 收攏、單一加速度規則、校正動詞）**已合併。
 6. U1、U12、U13 已回答。
 
 **逐步指令表**（A＝agent，U＝使用者）
@@ -680,6 +680,32 @@ def describe() -> str                               # "held by <label> pid <n> s
 4. `z-wt` 與 `lg` 保留到 P4.5（切換後穩定 7 天）。
 
 ---
+
+### P1.14 legsd 完全收攏到 host.server（**必做**；使用者 2026-11-29「這份一定要處理」，經 Master）
+
+使用者重申架構圖：**host.server 是唯一擁有者；動詞表只有一份、安全規則只寫一次、校正檔只有一個**。legsd（:8740）的 arrive／roundtrip／traj、EASE、RUN_PEAK、TH 範圍、gate／stat 與 `lg zero` 是第二個擁有者（第二份動詞表、第二套安全規則、第二個校正入口）。實測 z-wt 9f6172e0：`host/legs` 共 1,713 行，其中約 300–400 行是重複的運動模型；link 層已重用 `host.realsession.Session`。
+
+| 步 | 內容 | lane | 依賴 | 通過標準 |
+|---|---|---|---|---|
+| P1.14a | 加速度上限 5,000 deg/s²（曲柄，實機；17-limits 第 37 列）**只**在 host.server 的安全層寫一次：`host/accel_bound.py` 是唯一來源（main d723dfd2 撤回了 legsd 的副本）；腳本認證（`realscripts` 的 script_check／home_plan 算每個取樣的曲柄 \|Δv/Δt\|）與 crankrig 的 arrive／roundtrip／traj 認證都呼叫它；real／emu 的 frame 路徑每 tick 偵測，超過就 Stop＋記錄（偵測器，不平滑） | Lane E | 列車分支 train-step6（crankrig 在列車上） | 超過上限的 excite／traj／cosine 被拒並指出時間與腿；全 repo 只有 `accel_bound.py` 定義這個數字（grep 測試） |
+| P1.14b | legsd 的運動模型併入 host.server（即 P1.7 的 `host/crankrig/` 與 P1.8 的刪除，在此改為**驗收硬條件**）：`host/legs` 只留 host.server 實機後端需要的模組（link I/O、stall／fault 恢復、迴圈計時），不再是有自己動詞的 daemon；:8740 沒有動詞 | Lane A | P1.7、P1.8 | `host/legs` 沒有 arrive／roundtrip／traj／EASE／RUN_PEAK／TH／gate；`rg -n 8740` 只剩退役註記；動詞表測試只有一份 |
+| P1.14b2 | **crank-level 台架不是第二個運動堆疊**（協調者 2026-11-29 驗 096eed4f 時發現）：`host/crankrig` 有自己的 Engine 與 200 Hz loop、自己的 `legs.*` 動詞（move／start／pause／resume）、自己的限制（TH_MIN／TH_MAX、MOVE_PEAK_MAX、RUN_PEAK、TRAJ_TH_MAX、HOLD_ERR／RAMP_ERR）、自己的 minjerk／cosine／EASE；`host/shadow/anchor.py` 又有一份 `min_jerk`。架構圖：「實機 G474 含拆腿台架」是同一台機器的一種 rig，**只差運動學映射**（platform：pose → IK → 曲柄；crank-level：曲柄空間恆等）。做法：同一組 move／script／stream 動詞（目標用該 rig 的座標）、同一個規劃器（`host/plan.py`）、同一個安全層（rig 相依的限制是資料：platform＝認證空間，crank-level＝θ 範圍；加速度上限共用 `accel_bound`）、同一個 tick（`realrun`）、同一個錄製（tape）；`crankrig` 只剩 rig 的映射與它的資料 | Lane A | P1.14b（096eed4f） | **結構驗收（取代原本以 `host/crankrig` 定義數為準的代理指標：4f50adbc 只是把它搬成 `host/crank*.py`）**：全 repo 各只有一份——一個 Host／引擎（rig 只靠 `rigmap`／`rigdata` 不同）、一個腳本執行器（含 pause／resume，兩個 rig 共用；arrive／roundtrip／traj 是 REGISTRY 的腳本形狀）、一個 move 規劃器、一個 stream 濾波器（限制來自安全層與 `accel_bound`，不另立 FOLLOW_V／FOLLOW_A）、一個 power 處理器（release 的守衛依 rig 資料）、一個恢復階梯、一個 `Refused`、一個 ENABLE_TIMEOUT；沒有 `crank*` 模組；守衛測試逐項釘住（以類別／函式角色計，不以檔名計）；平台的實機 stream 也要建好（P1.14 完成定義 1） |
+| P1.14f | 控制與硬體入口一份：`bench/*` 與 `vision/latency.py` 不開序列埠、沒有自己的 HTTP 路由（經 host.client 或退役）；`serial.Serial(` 只在 `host/linkio.py`；`real*` 收斂為一個 `RealMachine`（19 §10.2） | Lane C | P1.2、P1.8 | 19 §13-A、§13-D 綠 |
+| P1.14g | 常數註冊表：每個常數一個擁有者，同名不同義改名（19 §7、§11） | Lane D | 與 Lane A 的系列錯開 | 19 §13-B 綠 |
+| P1.14h | FK／IK 一份（`balance/kin.py`；向量化副本以位元等價測試對 `CrankIK`，再改為由它產生） | Lane D | 下一個 stamp day（closure；X71） | 19 §13-G 綠 |
+| P1.14c | 校正管理動詞：`lg zero` 與相機重新歸零（visualhome／skipwatch）改為 host.server 的 `calrun.zero.apply{source:"camera"\|"manual"\|…}`（00-R2，唯一呼叫 `host/rezero.py` 的入口）；camd → host.server → 唯一的校正檔 | Lane A（verb）＋ Lane E（camera source） | P1.14b、P3.8（calibrate） | 校正檔只由 `calrun.zero.apply` 寫；camd 不再直寫；`lg zero` 刪除 |
+| P1.14d | 實機驗收（**P1.10 之後**，Master 執行）：host.server 驅動實機並重現今天的基準——24 個邊緣 roundtrip 最大 2.7°、傾斜序列最大 1.64°、z 脈衝 5,000 相機判定乾淨 | Master | P1.10 | 三項都達到；加速度超過 5,000 的指令被 host.server 拒絕 |
+| P1.14e | **唯一實作稽核與守衛**（使用者 2026-11-29：「anything should be exactly one implementation, do not have the same mistake as legsd ever again」）：逐項列出 repo 內同一概念有 > 1 個實作的地方，對照架構圖的格子（介面三個 → host.server〔指令表、安全規則、影子模擬、校正管理〕→ 機器三選一 sim＝MIL／emu＝SIL／real＝HIL；camd 只把校正與跳齒送進校正管理）：動詞與 ctl 入口、安全限制與常數、校正檔寫入者、序列埠開啟者、運動模型（規劃／ease／cosine）、錄製格式、DT／HOME 常數、FK／IK、頁面上的計算。每項給出「唯一的那份」與移除它的計畫列（沒有就新增列）；再把可機器檢查的寫成 repo 規則測試（某常數／動詞只在一個模組定義、只有 host.server 開序列埠、只有 `calrun.zero.apply` 寫校正檔） | Lane D（稽核，唯讀）→ 各列 lane | 無（稽核立刻開始）；守衛測試隨 P1.14a–c 落地 | 稽核表進 `19-one-implementation.md`；每個重複都有歸屬列；守衛測試在 main 綠 |
+
+**P1.14 完成定義（使用者 2026-11-29「先把平台斷電，等到連續、離散的整個動作模型確定乾淨，不要再有第二份實作…再回報給我」；平台已斷電，實機時窗暫停到此全過）**：
+1. host.server 是唯一的指令表；move／script／stream（連續＋離散）在 sim／emu／real 三種機器都能跑。
+2. 安全規則只在 host.server（含 5,000 加速度上限）；legsd／`host/legs`、臨時腳本、前端沒有任何速度／加速度／θ 限制、gate、EASE。
+3. 校正只有一個入口：camd → host.server → 唯一校正檔；`lg zero` 沒有獨立寫入路徑。
+4. `host/legs` 只剩 host.server 呼叫的 link／恢復／迴圈計時模組；:8740 沒有自己的動詞（或已退役）。
+5. grep 找不到第二份運動實作（arrive／roundtrip／traj／minjerk／EASE／RUN_PEAK…）。
+回報（協調者 → Master → 使用者）附 commit、刪除／搬移的模組清單、grep 證據；Master 自行驗碼。
+
+**順序**：P1.14e（稽核 ✓ 19-one-implementation.md）∥ P1.14a ∥ P1.14b → P1.14b2 → P1.14c；P1.14f ∥ P1.14g（錯開 Lane A 的檔）；P1.14h 於下一個 stamp day → P1.10（前置條件加上 P1.14a–c）→ P1.14d。**不變式（從現在起每個 lane 的 brief 都帶）**：任何規則、限制、動詞、寫入者、運動模型只有一份，放在架構圖的那一格；別處 import，不複製、不開「暫時的」第二條路——即使是 Master 或協調者要求，也改送到 host.server。**過渡**：Master 已停掉所有經 legsd／:8740 與臨時腳本（zpulse／rtrun／stepup／followstep）的實機運動，實機時窗等 P1.10 之後才恢復，所以 P1.10 是實機測試的關鍵路徑。
 
 ## 9. emu 先行驗證與硬體閘
 

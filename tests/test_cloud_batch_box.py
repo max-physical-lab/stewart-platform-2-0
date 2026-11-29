@@ -218,3 +218,41 @@ def test_status_running_list_and_the_underuse_nudge(tmp_path):
     log = r.drain()
     assert "cloud-batch: box underused (busy 2/10): add jobs" in log
     assert "no run in progress" in b.sh("list", "--running").stdout
+
+
+def test_a_box_without_the_override_gets_the_prep_on_the_same_box_and_the_job_runs_there(tmp_path):
+    """cloud-up --check exits 4 on a box with no needrestart override (a box started before tools/cloud-prep.sh). The gate runs a plain
+    cloud-up on that box, whose prep installs the override, and the next job runs there: no -t, no --down, no replacement."""
+    b = Batch(tmp_path)
+    b.add("a", 6, 40, "a")
+    b.add("b", 6, 30, "b")  # cannot start beside a: the gate runs each tick while it waits
+    r = Run(b, env={"SP2_BATCH_CHECK_S": "0"})
+    r.step()
+    assert [s[0] for s in b.starts()] == ["j1"]
+    (b.state / "nooverride").write_text("")
+    r.step(1)
+    assert b.ups() == ["up", "up"], b.ups()  # the boot, then the plain cloud-up that the exit 4 sent the gate to
+    assert not (b.state / "nooverride").exists()
+    r.finish("a")
+    r.step()
+    assert [s[0] for s in b.starts()] == ["j1", "j2"]
+    r.finish("b")
+    r.drain()
+    assert b.exit_codes() == {"j1": "0", "j2": "0"} and b.ups() == ["up", "up", "up --down"]
+
+def test_a_restart_that_lost_the_override_requeues_the_job_free_and_the_prep_runs_on_the_same_box(tmp_path):
+    """A box restarted under a job (uptime 50 s) that also has no override: the job is requeued without a retry (exit 4 is an answer, not a
+    missing box), and the next start finds the override after the plain cloud-up's prep."""
+    b = Batch(tmp_path)
+    b.add("a", 2, 5, "a")
+    r = Run(b, env={"SP2_BATCH_CHECK_S": "0"})
+    r.step()
+    (b.state / "uptime").write_text("50\n")
+    (b.state / "nooverride").write_text("")
+    r.finish("a", rc=1)
+    (b.state / "finish.a").unlink()
+    assert r.step(100)
+    r.finish("a")
+    out = r.drain()
+    assert out.count("the box restarted under it (up 50s), not the job: requeued, no retry spent") == 1
+    assert b.ups() == ["up", "up", "up --down"] and b.exit_codes() == {"j1": "0"} and len(b.starts()) == 2

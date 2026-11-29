@@ -57,6 +57,7 @@ infra_failure() {  # infra_failure <index> <exit> <wall s>: 0 when the exit is t
     infra_at=$now
   fi
   rc=$infra_rc
+  [ $rc -ne 4 ] || rc=0  # 4 (cloud-up --check): the box answers but has no needrestart override; box_gate's plain cloud-up runs its prep on it
   if [ $rc -eq 0 ] && [ -n "$infra_up" ] && [ "$((infra_up + now - infra_at))" -lt "$3" ] && [ "${J_free[$1]:-0}" -lt "${SP2_BATCH_FREE:-3}" ]; then
     infra_free=1; return 0
   fi

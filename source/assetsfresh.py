@@ -23,6 +23,8 @@ def stale(xml: Path | None = None) -> str | None:
     from balance import fresh, plant  # noqa: PLC0415 — the runtime's own checks (mujoco loads here, as it would in the tests)
 
     xml = Path(xml) if xml is not None else plant.ASSETS / "stewart.xml"
+    if not xml.is_file():
+        return f"no built assets: {xml} missing (`npm run assets`, or sh tools/run.sh it on felix)"
     try:
         signature, _home, _envelope = plant._constrained(xml)
     except RuntimeError as e:

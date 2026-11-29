@@ -53,12 +53,11 @@ def js_meshes():
 
 @pytest.fixture(scope="module")
 def single_rate():
-    """Plants built with MuJoCo at every DT (balance/plant.py MACRO 1): a module comparing the kernel with
+    """Plants built with MuJoCo at every DT (SP2_MACRO=1, read by balance/plant.py macro_steps when a plant is made): a module comparing the kernel with
     the Python plant (fast=False) bit for bit, or pinned to such a trajectory's digest
     (`pytestmark = pytest.mark.usefixtures("single_rate")`); the multi-rate plant is tests/test_multirate.py's."""
-    from balance import plant
     with pytest.MonkeyPatch.context() as mp:  # module scope: before the module's own plant fixtures
-        mp.setattr(plant, "MACRO", 1)
+        mp.setenv("SP2_MACRO", "1")
         yield
 
 
