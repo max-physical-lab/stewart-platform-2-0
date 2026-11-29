@@ -10,10 +10,20 @@
 
 from __future__ import annotations
 
+import json
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from space.signature import assets_signature
+
+
+def built_on(assets: Path) -> str:
+    """Where the assets beside `assets` were built (provenance.json's build platform and commit), for the refusal."""
+    try:
+        build = json.loads((assets / "provenance.json").read_text())["build"]
+        return f"built on {build['platform']} at {build['commit']}"
+    except (OSError, ValueError, KeyError):
+        return "built on an unknown platform (no provenance.json)"
 
 
 def check_fresh(xml: Path, signature: str, surveyed: bool = True) -> None:
@@ -22,7 +32,8 @@ def check_fresh(xml: Path, signature: str, surveyed: bool = True) -> None:
     where = f"{xml.parent.name}/motion_space.json"
     if (now := assets_signature(xml.parent)) != signature:
         raise RuntimeError(f"{where} is not the motion space the assets beside it define now "
-                           f"({signature} vs {now}): run `npm run space`")
+                           f"({signature} vs {now}; assets {built_on(xml.parent)}): harvest them, don't rebuild here; "
+                           "run `npm run space` only on the machine that builds the record")
     if surveyed:
         texts = {t.get("name"): t.get("data") for t in ET.parse(xml).iter("text")}
         if texts.get("contacts") != signature:
