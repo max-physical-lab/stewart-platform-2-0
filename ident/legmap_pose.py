@@ -16,13 +16,17 @@ import itertools
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
-SIGMA_RAD = 1e-3  # rad: the camera's crank measurement through the IK (~0.06°); a placeholder until the camera step's covariance is used
+from . import camnoise
+
+SIGMA_RAD = camnoise.SIGMA_STILL_RAD  # the measured one still's crank sd (ident/camnoise.py): 0.16°
 MARGIN_SIGMA = 6.0  # the probe's crank changes are this many camera-crank sigmas apart at least
 MARGIN_MIN = 2.0  # cost units (sum of |dq| errors / sigma): below this the best and second-best matches are not separated
-PROBE_OFFSETS = np.array([  # pose offsets (mm, deg) from home, tried in order: heave, then tilts, then combined
-    [0.0, 0.0, 4.0, 0.0, 0.0, 0.0], [0.0, 0.0, -4.0, 0.0, 0.0, 0.0],
-    [0.0, 0.0, 2.0, 1.5, 0.0, 0.0], [0.0, 0.0, 2.0, 0.0, 1.5, 0.0],
-    [0.0, 0.0, 3.0, 1.0, -1.0, 0.0], [1.5, -1.5, 3.0, 1.0, 1.0, 1.0],
+PROBE_OFFSETS = np.array([  # pose offsets (mm, deg) from home, tried in order. Searched offline over combined offsets (heave, both lateral
+    # shifts, the three tilts and yaw) inside 4 mm and 3°: the first gives the six crank changes a minimum pairwise gap of 2.03° at the
+    # measured sigma (12.7 σ, the requirement being 6 σ = 0.96°): a 2× margin. The yaw-free offsets of a pure heave and y-tilt do not
+    # separate mirror-symmetric legs; the x-shift and the x-tilt do. (The search script is not kept: the value is pinned by the test.)
+    [0.0, -4.0, -2.0, 3.0, 0.0, 0.0],
+    [0.0, 4.0, -2.0, -3.0, 0.0, 0.0],
 ])
 
 

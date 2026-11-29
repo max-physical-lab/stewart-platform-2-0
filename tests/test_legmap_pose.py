@@ -9,17 +9,18 @@ from balance.kin import CrankIK
 from ident import legmap_pose as LP
 from ident.calibrate import HOME
 
-SIGMA = 1e-3  # rad: a crank measurement of ~0.06° (the camera's plate-pose sigma through the IK)
+SIGMA = LP.SIGMA_RAD  # the measured one still's crank sd (ident/camnoise.py): 0.16°
 
 
 def test_the_probe_pose_is_pinned_and_separates_the_six_crank_changes(rig_json):
     ik = CrankIK(rig_json)
     p = LP.probe_pose(ik, HOME, SIGMA)
-    assert np.allclose(p, HOME + [0.0, 0.0, 2.0, 0.0, 1.5, 0.0])  # the pinned choice: a 2 mm heave and a 1.5° tilt about y
+    assert np.allclose(p, HOME + [0.0, -4.0, -2.0, 3.0, 0.0, 0.0])  # the pinned choice: 4 mm across y, 2 mm down, 3° about x
     dq = LP.dq_of(ik, p, HOME)
     gaps = np.abs(dq[:, None] - dq[None, :])[np.triu_indices(6, 1)]
     assert gaps.min() > LP.MARGIN_SIGMA * SIGMA
-    assert np.abs(p - HOME).max() <= 2.0 + 1e-9  # the largest offset: 2 mm, 1.5° (the probe's own bound, inside the workspace)
+    assert gaps.min() / SIGMA > 12.0  # the pinned min gap, in sigma (2.03° at the measured 0.16°: 2× the 6 σ requirement)
+    assert np.abs(p - HOME).max() <= 4.0 + 1e-9  # inside the probe's bound: 4 mm, 3°
 
 
 def test_the_assignment_recovers_a_permutation_with_margin():
