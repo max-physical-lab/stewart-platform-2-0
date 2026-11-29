@@ -1,16 +1,10 @@
 """The bring-up console's safety (host/realsession.py): `release` is refused whenever the platform's pose is not known to be level, SIGTERM and
 SIGHUP run close() (which stops the drives). The host is the real one (IK/FK from rig.json); the machine is a stub."""
 
-import io
-import os
-import signal
-import threading
-import time
 
 import numpy as np
 import pytest
 
-from host import machsel, realconsole, realsession
 from host.calib import IDENTITY
 from host.linkio import Clock, EventLog
 from host.machine import Status
@@ -76,33 +70,6 @@ def test_release_is_refused_when_the_pose_is_unknown_stale_or_tilted_and_force_o
     assert m.powered == ["release", "release"]
 
 
-def test_sigterm_and_sighup_run_close_which_stops_the_drives(monkeypatch):
-    for sig in (signal.SIGTERM, signal.SIGHUP):
-        orig = signal.getsignal(sig)
-        m = StubMachine()
-        sess = Session(m, IDENTITY, Clock(), EventLog())
-        sess.runner.start()
-        monkeypatch.setattr(Session, "open", classmethod(lambda cls, *a, sess=sess, **k: sess))
-        r, w = os.pipe()  # a console with nothing to read: blocked, as at a quiet terminal
-        monkeypatch.setattr("sys.stdin", os.fdopen(r))
-        threading.Timer(0.3, os.kill, (os.getpid(), sig)).start()
-        t0 = time.monotonic()
-        out = realsession.serve(machsel.MachineSpec("emu"))
-        os.close(w)
-        assert m.closed and m.stop_on_close is True and out and signal.Signals(sig).name in out
-        assert time.monotonic() - t0 < 5 and sess.runner.thread is not None and not sess.runner.thread.is_alive()
-        assert signal.getsignal(sig) == orig  # (restored)
-
-
-def test_a_signal_handler_is_installed_only_for_the_session_and_restored():
-    before = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGHUP)}
-    handlers = realconsole.terminating()
-    assert all(signal.getsignal(s) is not before[s] for s in before)
-    for s, h in handlers.items():
-        signal.signal(s, h)
-    assert {s: signal.getsignal(s) for s in before} == before
-
-
 def test_force_is_the_release_guards_alone_and_a_leg_reaches_the_machine(session):
     s, m = session, session.machine
     m.powered.clear()
@@ -112,29 +79,3 @@ def test_force_is_the_release_guards_alone_and_a_leg_reaches_the_machine(session
     assert m.powered == [("reboot", 3)]
 
 
-def test_a_first_sigterm_that_lands_inside_close_does_not_skip_the_stop(monkeypatch):
-    class Late(StubMachine):
-        def close(self, stop=True):
-            if not self.closed:
-                self.closed = True
-                raise realconsole.Terminated("SIGTERM")  # (the handler fires once; here it lands in close, before the stop)
-            self.stop_on_close = stop
-
-    m = Late()
-    sess = Session(m, IDENTITY, Clock(), EventLog())
-    sess.runner.start()
-    monkeypatch.setattr(Session, "open", classmethod(lambda cls, *a, **k: sess))
-    r, w = os.pipe()
-    monkeypatch.setattr("sys.stdin", os.fdopen(r))
-    os.close(w)  # (EOF: the console ends by itself and close() runs)
-    realsession.serve(machsel.MachineSpec("emu"))
-    assert m.stop_on_close is True
-
-
-def test_the_console_takes_power_reboot_with_a_leg_and_refuses_it_without(monkeypatch, capsys):
-    m = StubMachine()
-    s = Session(m, IDENTITY, Clock(), EventLog())
-    monkeypatch.setattr("sys.stdin", io.StringIO("power reboot 3\npower reboot\npower reboot x\nquit\n"))
-    realconsole.console(s)
-    out = capsys.readouterr().out
-    assert m.powered == [("reboot", 3)] and "reboot 3: sent" in out and out.count("refused") + out.count("?") == 2

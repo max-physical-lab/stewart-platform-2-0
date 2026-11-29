@@ -66,3 +66,9 @@ def test_the_sheet_prints_the_board_at_scale():
     m = round(10 * ppm)
     ids, _ = detect(t, img[m // 2:, :])
     assert len(ids) == len(t.corners())
+
+
+def test_marker_is_three_quarters_of_the_square_by_default():
+    assert Target(square=19.5).marker == 14.625
+    assert Target(square=19.5, marker=14.6).marker == 14.6
+    assert Target().marker == 14.625

@@ -2,9 +2,21 @@
 import this same function) and the shadow's windows (host/shadow/metrics.py: shadow crank vs real reading).
 The read position lags the command: read(t) ~ cmd(t - D). D = mean over the six legs of each leg's best-fit shift
 (least squares, 0..60 ms, 0.1 ms resolution). Error = read(t) - cmd(t - D) with that one D for all legs: what is left
-once the delay is removed. A run slower than `min_peak` (MIN_PEAK) deg/s has no identifiable delay: {"slow": True}."""
+once the delay is removed. A run slower than `min_peak` (MIN_PEAK) deg/s has no identifiable delay: {"slow": True}.
+
+The rest of a run's statistics live here too (P4.3c): which ticks a statistic counts (`ticks`, the one selector: a caller names it),
+the executed path (`command`), the identity of a run's command (`identity`: its label and its root through replays), the drop
+accounting (`lossy`), and the gap table and its ledger. Nothing here imports a simulator."""
+
+import datetime
+import json
+import os
+from collections.abc import Callable
 
 import numpy as np
+
+from host import paths, tape
+from host.tape import DT, Recording
 
 MIN_PEAK = 10.0  # deg/s
 MAX_DELAY = 0.060  # s
@@ -34,3 +46,111 @@ def stat(t, cmd, read, *, min_peak: float = MIN_PEAK) -> dict:
     return {"slow": False, "n": int(len(t)), "peak": peak, "delay_ms": 1e3 * D, "delay_leg_ms": [1e3 * x for x in best],
             "rms": float(np.sqrt((e ** 2).mean())), "rms_leg": np.sqrt((e ** 2).mean(0)).tolist(),
             "max": float(np.abs(e).max()), "bias": float(e.mean())}
+
+
+WHICH: dict[str, Callable[[dict], bool]] = {
+    "commanded": lambda x: x.get("theta_cmd") is not None,  # any tick that carried a command
+    "running": lambda x: x.get("phase") == "running" and x.get("theta_cmd") is not None,  # only while the run ran (not paused or ease-out)
+}
+
+
+def ticks(rec: Recording, which: str = "commanded") -> list[dict]:
+    """The ticks `which` names (WHICH): the one selector, so a caller says which ticks its statistic counts."""
+    if which not in WHICH:
+        raise ValueError(f"which={which!r}: one of {sorted(WHICH)}")
+    return [x for x in rec.ticks if WHICH[which](x)]
+
+
+def stat_of(rec: Recording, which: str = "commanded", *, min_peak: float = MIN_PEAK) -> dict:
+    """stat() of a run's ticks (the commanded ones by default: what the engine computes at the end of a run)."""
+    T = ticks(rec, which)
+    return stat([x["t"] for x in T], [x["theta_cmd"] for x in T], [x["theta_read"] for x in T], min_peak=min_peak)
+
+
+def command(rec: Recording, dt: float = DT) -> np.ndarray:
+    """The executed path: theta_cmd (deg, N x 6) of the running ticks over prog, resampled every `dt` of prog, the last sample included."""
+    T = ticks(rec, "running")
+    if len(T) < 2:
+        raise ValueError(f"{rec.path}: no running ticks with a command")
+    pr, th = np.array([x["prog"] for x in T]), np.array([x["theta_cmd"] for x in T])
+    u = np.arange(round(pr[-1] / dt) + 1) * dt  # (np.interp holds the last value past the end: the final sample is kept)
+    return np.stack([np.interp(u, pr, th[:, i]) for i in range(6)], 1)
+
+
+def recording_hash(rec: Recording) -> str:
+    """The identity of what the run was told to do: its header's `cmd_sha1` (a traj run), else the hash of its executed path."""
+    return rec.header.get("cmd_sha1") or tape.command_hash(command(rec))
+
+
+def identity(rec: Recording) -> dict:
+    """{cmd_sha1: the hash of the bytes this run was given; cmd_root: the same through replays (a replay's `replay_of`, else its own)}."""
+    sha = recording_hash(rec)
+    return {"cmd_sha1": sha, "cmd_root": rec.header.get("replay_of") or sha}
+
+
+def lossy(rec: Recording) -> bool | None:
+    """True when the file lost lines (a drop, or a write error); None for a tape/0 file, which does not say; False otherwise."""
+    end = rec.end or {}
+    if end.get("write_error") or (end.get("dropped") or 0) > 0:
+        return True
+    return None if end.get("dropped") is None else False
+
+
+def name(path: str) -> str:
+    return os.path.basename(path).removesuffix(".gz").removesuffix(".jsonl")
+
+
+def _vals(st: dict) -> list[float] | None:
+    """[peak, delay ms, spread of the per-leg delays, rms, max, bias]; None: a run too slow for a delay."""
+    if st.get("slow"):
+        return None
+    d = st["delay_leg_ms"]
+    return [st["peak"], st["delay_ms"], max(d) - min(d), st["rms"], st["max"], st["bias"]]
+
+
+HEAD = f"{'run':34s}{'machine':>12s}{'peak':>6s}{'delay ms':>10s}{'spread':>8s}{'rms deg':>9s}{'max deg':>9s}{'bias':>8s}"
+
+
+def table(runs: list[tuple[str, str, dict]]) -> list[str]:
+    """Lines of the table for (name, machine, stat) of each run, then the difference of each other run from the first."""
+    out = [HEAD]
+    first = _vals(runs[0][2])
+    for k, (nm, machine, st) in enumerate(runs):
+        v = _vals(st)
+        if v is None:
+            out.append(f"{nm:34s}{machine:>12s}   (too slow: no delay)")
+            continue
+        out.append(f"{nm:34s}{machine:>12s}{v[0]:6.0f}{v[1]:10.2f}{v[2]:8.2f}{v[3]:9.3f}{v[4]:9.3f}{v[5]:8.3f}")
+        if k and first is not None:
+            d = [a - b for a, b in zip(v, first)]
+            out.append(f"{'  vs ' + runs[0][0][:28]:34s}{'':>12s}{d[0]:+6.0f}{d[1]:+10.2f}{d[2]:+8.2f}{d[3]:+9.3f}{d[4]:+9.3f}{d[5]:+8.3f}")
+    return out
+
+
+def ledger_path() -> str:
+    """The gap ledger's file: <state>/legs-ledger.jsonl (host/paths.py)."""
+    return str(paths.state_dir() / "legs-ledger.jsonl")
+
+
+def ledger_row(rec: Recording, st: dict) -> dict:
+    """One ledger row of a run: its date, name, machine, firmware, command identity, drop accounting and stat."""
+    wall = rec.header.get("wall")
+    date = datetime.datetime.fromtimestamp(wall, datetime.UTC).isoformat(timespec="seconds") if wall else None
+    ident = identity(rec)
+    return {"date": date, "run": name(rec.path), "machine": rec.header.get("machine"), "fw": rec.header.get("fw"),
+            "cmd_sha1": ident["cmd_sha1"], "cmd_root": ident["cmd_root"], "lossy": lossy(rec), "stat": st}
+
+
+def append_ledger(path: str, rows: list[dict]) -> list[dict]:
+    """Append the rows whose run is not in the ledger yet; returns those appended."""
+    seen = set()
+    if os.path.exists(path):
+        with open(path) as f:
+            seen = {json.loads(ln)["run"] for ln in f if ln.strip()}
+    new = [r for r in rows if r["run"] not in seen]
+    if new:
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        with open(path, "a") as f:
+            for r in new:
+                f.write(json.dumps(r) + "\n")
+    return new

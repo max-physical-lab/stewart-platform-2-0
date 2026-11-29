@@ -5,10 +5,11 @@ import json
 import numpy as np
 import pytest
 
-from host.legs import frf, protocol, record
-from host.legs.safety import parse_start
+from host import tape
+from host.legs import frf, protocol
+from host.crankrig.crankmap import parse_start
 
-REAL = "tests/fixtures/legs_run_real.jsonl.gz"
+REAL = "tests/fixtures/legs_realrun.jsonl.gz"
 HOME = np.full(6, protocol.HOME)
 
 
@@ -58,11 +59,11 @@ def test_frf_of_a_delayed_chirp_is_the_delay_where_it_is_coherent():
 
 
 def test_frf_of_the_real_smooth_run_reports_only_its_low_band():
-    r = frf.of_recording(record.read(REAL))
+    r = frf.of_recording(tape.read(REAL))
     assert 3 <= r["n_pass"] < 12 and max(r["f"]) < 3.0 and min(r["coh"]) >= 0.9  # no energy above ~2 Hz: nothing else is reported
     assert all(0.9 < m < 1.1 and 5.0 < d < 20.0 for m, d in zip(r["mag"], r["delay_ms"]))
-    assert frf.of_recording(record.read(REAL), coh_min=1.01)["n_pass"] == 0
-    assert "no response to report" in frf.table(frf.of_recording(record.read(REAL), coh_min=1.01))[-1]
+    assert frf.of_recording(tape.read(REAL), coh_min=1.01)["n_pass"] == 0
+    assert "no response to report" in frf.table(frf.of_recording(tape.read(REAL), coh_min=1.01))[-1]
 
 
 def test_frf_needs_enough_samples():

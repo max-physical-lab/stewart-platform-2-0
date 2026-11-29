@@ -1,0 +1,117 @@
+"""calrun.board.record's pure parts (host/boardrec.py): what stops a record from starting, and the record's own sequence on a fake crank engine
+(the poses are the segments of ident/boardrun.py; the engine is a stub that finishes each run at once). The emulator's record and the
+recovery of an injected zero error are tests/test_boardrec_emu.py, after the stamp."""
+
+from __future__ import annotations
+
+import json
+import threading
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from host import boardrec
+from ident.boardrun import PER_RUN, design
+
+OK_CAMD = {"camera": "ok", "profile": "board"}
+
+
+def test_nothing_is_missing_when_the_record_can_start():
+    assert boardrec.missing("crank-level", "off", None, 0.5, OK_CAMD, False) == []
+
+
+@pytest.mark.parametrize(("args", "word"), [
+    (("platform", "off", None, 0.5, OK_CAMD, False), "rig: crank-level"),
+    (("crank-level", "fault", None, 0.5, OK_CAMD, False), "state: off, on or stopped"),
+    (("crank-level", "off", "legs [3]: no reply", 0.5, OK_CAMD, False), "fault: legs [3]"),
+    (("crank-level", "off", None, 4.0, OK_CAMD, False), "from pose 0"),
+    (("crank-level", "off", None, None, OK_CAMD, False), "unknown"),
+    (("crank-level", "off", None, 0.5, {"camera": "down"}, False), "camera: down"),
+    (("crank-level", "off", None, 0.5, {"camera": "ok", "profile": "lens"}, False), "camera profile: lens"),
+    (("crank-level", "off", None, 0.5, OK_CAMD, True), "name: already recorded"),
+])
+def test_each_reason_is_named(args, word):
+    assert any(word in m for m in boardrec.missing(*args))
+
+
+class FakeEngine:
+    """A crank engine that takes a traj in one call and ends it at once, in the phase the test chooses."""
+
+    def __init__(self, phases, here, state="off"):
+        self.phases = list(phases)
+        self.here = np.array(here, float)
+        self.m = SimpleNamespace(status=lambda: SimpleNamespace(state=state, fault=None))
+        self.run = None
+        self.c = None
+        self.calls: list = []
+
+    def th_now(self):
+        return self.here.copy()
+
+    def begin_enable(self):
+        self.calls.append("enable")
+
+    def start_run(self, args):
+        self.calls.append(("run", len(args["traj"])))
+        phase = self.phases.pop(0) if self.phases else "done"
+        self.run = SimpleNamespace(phase=phase)
+        return "run"
+
+    def do_release(self):
+        self.calls.append("release")
+
+    def do_stop(self, why):
+        self.calls.append(("stop", why))
+
+
+def record_on(tmp_path, eng, poses_theta, name="plate1"):
+    lock = threading.RLock()
+    th = np.array(poses_theta, float)
+    return boardrec.Record(name=name, eng=eng, lock=lock, camd=lambda path: {"ok": True}, th_pose0=th[0],
+                           blocks=[th[i:i + PER_RUN] for i in range(0, len(th), PER_RUN)], poses=len(th), scale=0.5, calib_rev=3,
+                           rig_sha="abc", dir=tmp_path / name)
+
+
+def test_a_record_runs_every_block_and_releases_at_pose_0(tmp_path):
+    th = np.full((9, 6), 16.0)  # nine poses: three blocks of PER_RUN (the last short)
+    eng = FakeEngine(["done"] * 3, here=th[0])
+    rec = record_on(tmp_path, eng, th)
+    rec.start()
+    assert rec.join(10) == "done"
+    runs = [c for c in eng.calls if isinstance(c, tuple) and c[0] == "run"]
+    assert len(runs) == 3 and eng.calls[-1] == "release"
+    doc = json.loads((tmp_path / "plate1" / "link.json").read_text())
+    assert doc["ended"] == "done" and doc["plan"]["poses"] == 9 and doc["calib_rev"] == 3 and len(doc["runs"]) == 3
+
+
+def test_an_aborted_run_is_sent_again_then_the_record_goes_on(tmp_path):
+    th = np.full((4, 6), 16.0)
+    eng = FakeEngine(["aborted", "done"], here=th[0])
+    rec = record_on(tmp_path, eng, th)
+    rec.start()
+    assert rec.join(10) == "done"
+    assert [r["attempt"] for r in rec.runs] == [0, 1]
+
+
+def test_a_stop_or_a_run_that_never_finishes_holds_and_is_not_released(tmp_path):
+    th = np.full((4, 6), 16.0)
+    eng = FakeEngine(["stopped"], here=th[0])
+    rec = record_on(tmp_path, eng, th)
+    rec.start()
+    assert rec.join(10) == "stopped"
+    assert "release" not in eng.calls
+
+
+def test_legs_away_from_pose_0_are_stopped_and_held_not_released(tmp_path):
+    th = np.full((4, 6), 16.0)
+    eng = FakeEngine(["done"], here=th[0] + 5.0)
+    rec = record_on(tmp_path, eng, th)
+    rec.start()
+    assert rec.join(10) == "away"
+    assert "release" not in eng.calls and any(isinstance(c, tuple) and c[0] == "stop" for c in eng.calls)
+
+
+def test_the_poses_are_the_design_of_ident_boardrun():
+    P = design(0.5)
+    assert P.shape == (20, 6)  # pose 0, six axes at + and -, six corners, pose 0 again and np.allclose(P[0], 0) and np.allclose(P[-1], 0)

@@ -5,7 +5,7 @@ FRF without coherence there is noise: only an exciting run (host/legs/protocol.p
     uv run python -m host.legs.frf RUN ... [--coh 0.9]     one table per run: f, |H|, phase, delay = -phase / (2 pi f), coherence
 
 The delay is the principal phase's (valid while 2 pi f D < pi: 8 Hz for 60 ms). The ticks' command and read are resampled onto the
-5 ms grid of record.DT first (linear, on link time), the same grid the replays use."""
+5 ms grid of tape.DT first (linear, on link time), the same grid the replays use."""
 
 from __future__ import annotations
 
@@ -15,9 +15,9 @@ import sys
 import numpy as np
 from scipy import signal
 
-from . import record
+from host import tape
 
-FS = 1.0 / record.DT  # Hz
+FS = 1.0 / tape.DT  # Hz
 NPERSEG = 512
 COH_MIN = 0.9
 
@@ -26,7 +26,7 @@ def frf(t, cmd, read, nperseg: int = NPERSEG, coh_min: float = COH_MIN) -> dict:
     """t (s, N), cmd and read (deg, N x 6) -> {"f", "mag", "phase_deg", "delay_ms", "coh"} (lists; only the bins whose coherence is >= coh_min in
     every leg, the lowest leg's coherence in "coh"), plus "n_bins", "n_pass". ValueError: fewer than `nperseg` samples."""
     t, cmd, rd = np.asarray(t, float), np.asarray(cmd, float), np.asarray(read, float)
-    u = np.arange(t[0], t[-1], record.DT)
+    u = np.arange(t[0], t[-1], tape.DT)
     if len(u) < nperseg:
         raise ValueError(f"{len(u)} samples at {FS:g} Hz: an FRF needs at least {nperseg}")
     c = np.stack([np.interp(u, t, cmd[:, i]) for i in range(6)], 1)
@@ -44,7 +44,7 @@ def frf(t, cmd, read, nperseg: int = NPERSEG, coh_min: float = COH_MIN) -> dict:
             "delay_ms": (-np.angle(h[k]) / (2 * np.pi * f[k]) * 1e3).tolist(), "coh": cmin[k].tolist(), "n_bins": int(len(f) - 1), "n_pass": int(k.sum())}
 
 
-def of_recording(rec: record.Recording, **kw) -> dict:
+def of_recording(rec: tape.Recording, **kw) -> dict:
     """frf of a run's 'running' ticks."""
     T = [x for x in rec.ticks if x["phase"] == "running" and x.get("theta_cmd")]
     return frf([x["t"] for x in T], [x["theta_cmd"] for x in T], [x["theta_read"] for x in T], **kw)
@@ -64,7 +64,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     for p in a.runs:
         print(p)
-        print("\n".join(table(of_recording(record.read(p), coh_min=a.coh))))
+        print("\n".join(table(of_recording(tape.read(p), coh_min=a.coh))))
     return 0
 
 

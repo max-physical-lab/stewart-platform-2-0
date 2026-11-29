@@ -17,7 +17,8 @@ from dataclasses import replace
 import numpy as np
 
 from balance.ball import Ball
-from catching.offwire import call
+from catching.offasync import Pending, call_async
+from catching.offwire import WorkerError, call
 from catching.oracle import WINDOW
 from catching.traj import Path
 from returning.limits import tilt_n
@@ -93,6 +94,12 @@ class Learner:
             if off is None:
                 self._apply(learned(*args), lv)
                 continue
+            if off["mode"] == "wall":  # the real machine's: sent, taken at the tick it is back (`_learnt`), never waited for
+                if (pending := call_async(learned, args)) is None:  # (its pipe busy: this contact again next tick)
+                    self.contacts.insert(0, (t_b, nth, paths, trim))
+                    return
+                self.learn_out = (self.now if np.isfinite(now) else -np.inf, 0.0, pending, lv)
+                return
             t0 = time.perf_counter()
             out, dt = call(learned, args)
             rtt = time.perf_counter() - t0
@@ -113,6 +120,23 @@ class Learner:
         if self.learn_out is None:
             return
         at, rtt, out, lv = self.learn_out
+        if isinstance(out, Pending):  # wall: whenever it is in
+            if not out.ready():
+                return
+            self.learn_out = None
+            try:
+                out, dt = out.result()
+            except WorkerError:  # (a dead or failed worker: the fit lost, the tick goes on)
+                lost = self.stats.setdefault("lost", {})
+                lost["_learn"] = lost.get("_learn", 0) + 1
+                out = None
+            else:
+                self.stats["learn_s"].append(dt)
+            if out is not None:
+                self._apply(out, lv)
+            if np.isfinite(t):
+                self._contacts(t)
+            return
         if t < at + rtt:
             return
         self.learn_out = None

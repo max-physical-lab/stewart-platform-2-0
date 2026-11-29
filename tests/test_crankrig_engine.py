@@ -1,0 +1,237 @@
+"""The crank-level rig's engine, pure: a stub machine that follows (or refuses to follow) its commands, a fake clock, no link, no assets.
+
+What it pins (host/crankrig/engine.py, loop.py, verbs.py; host/calverbs.py): an Enable holds where the legs lie; a move reaches its theta
+along the min-jerk ramp; a leg that does not follow its command beyond the limit is braked (stop, holding) and the loop reports it; a
+release is the machine's own (its refusal reaches the caller); the verb table lets a platform rig refuse the legs verbs by name."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from host import verbs
+from host.calverbs import ZERO_SOURCES, current, zero_apply
+from host.crankrig import verbs as crank
+from host.crankrig.crankmap import Refused
+from host.crankrig.engine import Engine
+from host.crankrig.loop import LegsLoop
+
+
+class Clock:
+    scale = 1.0
+
+    def __init__(self):
+        self.t = 0.0
+
+    def now(self) -> float:
+        return self.t
+
+
+class Log:
+    def __init__(self):
+        self.rows: list[tuple] = []
+
+    def add(self, kind: str, **fields) -> dict:
+        self.rows.append((kind, fields))
+        return fields
+
+
+class Machine:
+    """The G474 as the engine sees it: `state`, `q` (rad, what it reads), `send` (what the host commands), `power` (recorded). `follow`
+    False: the legs do not move whatever is sent (a leg that cannot follow)."""
+
+    def __init__(self, state: str = "on", follow: bool = True):
+        self.state, self.follow = state, follow
+        self.q = np.zeros(6)
+        self.t = np.zeros(6)
+        self.drives = ["on"] * 6 if state == "on" else ["off"] * 6
+        self.fault = ""
+        self.sent: list[np.ndarray] = []
+        self.powers: list[tuple] = []
+        self.calib = None
+        self.expect = 0
+
+    def status(self):
+        return SimpleNamespace(state=self.state, drives=list(self.drives), fault=self.fault, q=self.q.copy(), t=self.t.copy())
+
+    def send(self, q, t: float) -> None:
+        self.sent.append(np.asarray(q, float).copy())
+        if self.follow:
+            self.q = np.asarray(q, float).copy()
+
+    def power(self, action: str, leg: int | None = None) -> None:
+        self.powers.append((action, leg))
+        if action == "enable":
+            self.state, self.drives = "on", ["on"] * 6
+        elif action in ("release", "stop"):
+            self.state, self.drives = ("off" if action == "release" else "stopped"), ["off"] * 6
+
+
+def session(machine: Machine, rev: int | None = 3):
+    calib = SimpleNamespace(zero_error=np.zeros(6), turns=(0,) * 6, current_ma=(1000,) * 6, rev=rev)
+    return SimpleNamespace(machine=machine, calib=calib, clock=Clock(), log=Log(), runner=SimpleNamespace(stop=lambda: None, lock=_NoLock()))
+
+
+class _NoLock:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def engine(machine: Machine) -> Engine:
+    return Engine(session(machine), runs_dir="/nonexistent", machine="stub")
+
+
+def tick(eng: Engine, n: int = 1, dt: float = 0.005) -> None:
+    for _ in range(n):
+        eng.clock.t += dt
+        eng.tick()
+
+
+def test_enable_holds_where_the_legs_lie():
+    m = Machine(state="off")
+    m.q = np.radians([10, 20, 30, 40, 50, 60.0])
+    eng = engine(m)
+    eng.begin_enable()
+    assert m.powers == [("enable", None)] and eng.task == "enabling"
+    tick(eng)
+    assert eng.c is not None and np.allclose(eng.c, np.degrees(m.q))  # holding where it lies, not at pose 0
+    assert eng.task == "holding"
+
+
+def test_a_move_reaches_its_theta_and_says_so():
+    m = Machine(state="on")
+    eng = engine(m)
+    tick(eng, 2)
+    eng.start_ramp([0, 1], th=40.0, peak=7.0)
+    tick(eng, 1000, dt=0.01)  # 10 s: the ramp (1.875 x its span / peak) is over
+    assert eng.ramp is None and eng.note.startswith("at 40")
+    assert np.allclose(eng.theta(np.degrees(m.q))[[0, 1]], 40.0, atol=0.05)  # the moved legs read the theta; the others hold
+
+
+def test_a_leg_that_does_not_follow_is_braked_and_held():
+    m = Machine(state="on", follow=False)
+    eng = engine(m)
+    tick(eng, 2)
+    eng.start_ramp([2], th=60.0, peak=7.0)
+    for _ in range(20000):  # until the leg has lagged its command past the ramp's limit
+        if eng.c is None:
+            break
+        tick(eng, 1, dt=0.005)
+    assert eng.c is None and eng.task.startswith("stopped:")
+    assert ("stop", None) in m.powers  # the machine was told stop (braked and holding), never released
+
+
+def test_release_is_the_machines_and_its_refusal_reaches_the_caller():
+    class Refusing(Machine):
+        def power(self, action, leg=None):
+            if action == "release":
+                raise ValueError("release: leg 3 has no valid position")
+            super().power(action, leg)
+
+    m = Refusing(state="on")
+    eng = engine(m)
+    tick(eng, 2)
+    with pytest.raises(ValueError, match="no valid position"):
+        crank.power(eng, "release")
+
+
+def test_move_is_refused_out_of_range_and_by_state():
+    m = Machine(state="off")
+    eng = engine(m)
+    with pytest.raises(Refused):
+        crank.run(eng, "move", {"legs": "all", "theta": 40.0})  # not on: refused by the state (start_ramp)
+    m2 = Machine(state="on")
+    eng2 = engine(m2)
+    tick(eng2, 2)
+    with pytest.raises(Refused, match="theta"):
+        crank.run(eng2, "move", {"legs": "all", "theta": 120.0})
+    with pytest.raises(Refused, match="legs"):
+        crank.legs_of([6])
+
+
+def test_legs_of_parses_all_one_and_lists():
+    assert crank.legs_of("all") == [0, 1, 2, 3, 4, 5]
+    assert crank.legs_of("2,4") == [2, 4]
+    assert crank.legs_of(3) == [3]
+    with pytest.raises(Refused):
+        crank.legs_of("7")
+
+
+def test_loop_stop_brakes_a_machine_that_is_on():
+    m = Machine(state="on")
+    eng = engine(m)
+    tick(eng, 2)
+    loop = LegsLoop(eng, on_fail=lambda why: None)
+    loop.stop()  # never started: no thread to join, the machine still braked
+    assert ("stop", None) in m.powers and eng.c is None
+
+
+def test_loop_reports_a_failed_tick_and_stops():
+    m = Machine(state="on")
+    eng = engine(m)
+    tick(eng, 2)
+    reports: list[str] = []
+
+    def boom():
+        raise RuntimeError("the status broke")
+
+    m.status = boom  # every tick now raises
+    loop = LegsLoop(eng, on_fail=reports.append, hz=500.0)
+    loop.start()
+    loop._thread.join(2.0)
+    assert reports and "the status broke" in reports[0] and loop.failed == reports[0]
+
+
+def test_calibration_verbs_refuse_before_they_touch_the_store():
+    on = Machine(state="on")
+    eng = engine(on)
+    tick(eng, 2)
+    with pytest.raises(Refused, match="takes a current only while off"):
+        current(eng, [1000.0] * 6)
+    with pytest.raises(Refused, match="zero it off or stopped"):
+        zero_apply(eng, [0], [0.0] * 6, expect_rev=3)
+    off = Machine(state="off")
+    eng2 = engine(off)
+    with pytest.raises(Refused, match="rev"):
+        zero_apply(eng2, [0], [0.0] * 6, expect_rev=9)
+    assert ZERO_SOURCES == ("manual", "skip")
+
+
+def test_the_legs_verbs_are_crank_level_rows_and_a_platform_refuses_them_by_name():
+    v = verbs.find({"type": "legs", "action": "move"})
+    assert v is not None and v.rigs == frozenset({verbs.CRANK})
+    why = verbs.allowed(v, "real", verbs.PLATFORM)
+    assert why is not None and why.startswith("not_on_rig: legs.move")  # (why: str | None)
+    assert verbs.allowed(verbs.find({"type": "calrun", "action": "current"}), "real", verbs.PLATFORM) is None  # both rigs
+    assert str(verbs.allowed(verbs.find({"type": "calrun", "action": "trim"}), "real", verbs.PLATFORM)).startswith("not_on_rig")
+
+
+
+
+
+def test_theta_is_not_folded_when_a_leg_crosses_a_turn_boundary():
+    """r_deg is the G474's absolute crank angle in the calibrated frame: its residue plus its whole turns, kept continuous across the
+    residue's wrap (firmware/g474/core/fw_turn.c; wire.py ORIGIN). So a leg that crosses a turn boundary arrives without a jump, and the
+    engine must read it as it comes: no fold to the residue. The ramp below takes leg 0 from theta 20 to 40, q from -4 to -24 deg,
+    across the boundary at q = -22.5: theta follows the command within 0.05 deg, and no tick jumps by a turn (22.5 deg)."""
+    m = Machine(state="on")
+    eng = engine(m)
+    m.q = np.radians([16.0 - 20.0, 0, 0, 0, 0, 0])
+    tick(eng, 2)
+    eng.start_ramp([0], th=40.0, peak=7.0)
+    steps, last = [], float(eng.theta(np.degrees(m.q))[0])
+    for _ in range(2000):
+        tick(eng, 1, dt=0.01)
+        now = float(eng.theta(np.degrees(m.q))[0])
+        steps.append(abs(now - last))
+        last = now
+        if eng.ramp is None:
+            break
+    assert eng.ramp is None
+    assert max(steps) < 1.0  # no jump of a turn at the boundary
+    assert abs(last - 40.0) < 0.05

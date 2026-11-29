@@ -56,4 +56,6 @@ ROUTES: tuple[Route, ...] = (
           body=lambda a: None if a.get("scenario") is None else {"scenario": a["scenario"]}, owner="P1.5b (sim only)"),
     Route("/runs/index.json", ("GET",), cli="runs ls", owner="P1.3 (CLI)"),
     Route("/runs/{name}.json", ("GET",), cli="runs get NAME [--out F]", args=args("name:str@ out?:str"), owner="P1.3 (CLI)"),
+    *(Route(p, ("GET",), cli_why="camd, proxied by the hub (06 §6.5): a page's and the calibration's read, not a command",
+            owner="P3.2b") for p in ("/api/camera/status", "/api/camera/snap", "/api/camera/stream")),
 )

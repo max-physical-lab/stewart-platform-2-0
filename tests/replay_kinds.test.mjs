@@ -1,0 +1,83 @@
+// The replay page's kinds (web/replay/kinds.js, docs/unify-plan/07 P4.3f): the kind of a run, the generic fallback that never throws,
+// a known kind's own failure said on the facts line, the script kind without metrics, and the tape-legs kind's six legs.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { install } from './fake_dom.mjs';
+
+install();
+const { kindOf, loadRun, frameRun } = await import('../web/replay/kinds.js');
+const ui = await import('../web/control/ui.js');
+
+const text = (n) => n.textContent;
+function parts(extra = {}) {
+  const box = ui.el('div', {});
+  return {
+    ghost: { place() {}, visible() {} }, plot: { root: { hidden: false }, load() {}, at() {} }, showEst: { get: () => true },
+    word: ui.el('div', {}), say: ui.el('div', {}), now: ui.el('div', {}), facts: ui.el('div', {}), right: box,
+    state: {}, makeBall: () => ({ showEstimate() {}, set() {}, estimate() {}, dispose() {} }), showWall: () => null, ...extra,
+  };
+}
+const ctx = { v: { render() {} }, rig: {} };
+const sixOf = (x) => [x, x, x, x, x, x];
+
+test('a run without meta.kind is a sim-ball run; a tape-legs run says so', () => {
+  assert.equal(kindOf({ meta: {} }), 'sim-ball');
+  assert.equal(kindOf({}), 'sim-ball');
+  assert.equal(kindOf({ meta: { kind: 'tape-legs' } }), 'tape-legs');
+});
+
+test('an unknown kind falls back to generic: it shows the label and how it ended, and does not throw', () => {
+  const p = parts();
+  const run = { label: 'a future kind', t: [0, 1], meta: { kind: 'mystery', ended: 'done' } };
+  assert.equal(loadRun(run, ctx, p), undefined);
+  assert.equal(text(p.say), 'a future kind');
+  assert.equal(text(p.facts), 'mystery · ended: done');
+  assert.doesNotThrow(() => frameRun({ t: 0, extra: {} }, run, p));  // no setpoint: nothing drawn, no error
+  assert.doesNotThrow(() => frameRun({ t: 0, extra: { setpoint: sixOf(0), setpoint_joints: [] } }, run, p));
+});
+
+test('a script kind needs no metrics: its facts are the script, its params and how it ended', () => {
+  const p = parts();
+  const run = { label: 'excite', t: [0, 1], meta: { kind: 'script', script: 'excite', params: { secs: 1.5 }, ended: 'done' } };
+  loadRun(run, ctx, p);
+  assert.equal(text(p.facts), 'excite {"secs":1.5} · ended: done');
+  assert.equal(p.plot.root.hidden, true);
+});
+
+test('a known kind whose own load fails says so on the facts line and does not throw', () => {
+  const p = parts();
+  const bad = { label: 'broken', t: undefined, meta: { kind: 'tape-legs' } };
+  const err = console.error;
+  console.error = () => {};
+  try {
+    assert.doesNotThrow(() => loadRun(bad, ctx, p));
+  } finally {
+    console.error = err;
+  }
+  assert.match(text(p.facts), /^tape-legs: /);
+});
+
+test('the tape-legs kind plots six legs; the worst one is highlighted and its bar is its error over the scale', () => {
+  const p = parts();
+  const run = { label: 'a tape', t: [0, 0.005, 0.01], meta: { kind: 'tape-legs', drawn: 'verified crank mapping', crank_check_deg: 0,
+    machine: 'emu', stat: { slow: false, delay_ms: 12, rms: 0.1 }, lossy: false } };
+  loadRun(run, ctx, p);
+  assert.equal(p.state.legs.rows.length, 6);
+  assert.match(text(p.facts), /verified crank mapping/);
+  const s = { t: 0.005, ended: false, extra: { setpoint: sixOf(0), setpoint_joints: [], theta_cmd: sixOf(16), theta_read: sixOf(16.1),
+    err: [0, 0, 0.2, 0, 0, 0.1] } };
+  frameRun(s, run, p);
+  assert.equal(p.state.legs.rows[2].bar.style.width, '40%');  // 0.2° over a 0.5° scale
+  assert.match(text(p.now), /worst leg 2/);
+  assert.match(text(p.state.legs.rows[2].line), /leg 2 .*cmd .*16\.00.*err .*0\.200/);  // (num() pads its fields)
+});
+
+test('a run with no kind takes the sim-ball path and names the run', () => {
+  const p = parts();
+  const run = { label: 'ball run', t: [0, 1], extra: { truth: [[0, 0]], est: [[0, 0]] },
+    meta: { metrics: { settle: null, max_r: 3, peak_tilt: 1, hop: 0.1, lost: false, hits: undefined, end: 'done' }, plate_top: 1, frames: [],
+      target: [0, 0], settle_mm: 5 } };
+  loadRun(run, ctx, p);
+  assert.equal(text(p.say), 'ball run');
+  assert.match(text(p.facts), /settled never/);
+});

@@ -65,7 +65,8 @@ def analyse_latency(d: Dossier) -> dict:
     """Step 4's latency from latency.npz."""
     _, ik, cam, _, _ = _env()
     local = np.column_stack([MARKS, np.full(len(MARKS), cam.plate_top)])
-    return latency.estimate(d.run("latency"), ik, cam, local)
+    c = d.cal()  # what the host trimmed by (the dossier's cal.json)
+    return latency.estimate(d.run("latency"), ik, cam, local, trim=None if c is None else c.zero)
 
 
 def analyse(d: Dossier) -> dict:

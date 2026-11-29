@@ -14,6 +14,7 @@ emulator's pty). A dead pipe is `LinkClosed`; a timeout is an empty read, not an
 from __future__ import annotations
 
 import errno
+import math
 import os
 import select
 import time
@@ -22,7 +23,16 @@ from typing import Protocol
 from . import owner
 from .linklog import EventLog, RawLog  # noqa: F401 — re-exported
 
-WRITE_TIMEOUT = 0.005  # s a write may wait for the pipe: the tick is 1.25 ms, a CDC write is ~0.1 ms; a stuck one is link trouble
+WRITE_TIMEOUT = 0.005  # s a write may wait for the pipe (the emulator's pty, and anything not the real port): the tick is 1.25 ms, a CDC write
+# is ~0.1 ms there. The real port's budget is REAL_WRITE_TIMEOUT below (X43: a 5 ms stall on the real port is latency, not a dead link).
+
+# The real port's write budget, derived (X43, 2026-11-29). The G474 holds safe after FW_SILENCE_S of host silence (R38). A write may take at most
+# half of what the worst loop gap leaves of that budget: a stall the host can ride out is latency, not a dead link. The G474 shares its USB 2.0
+# hub with the UVC camera's isochronous stream (felix ioreg): several-ms stalls on its bulk-out are expected, not exceptional.
+FW_SILENCE_S = 0.250  # R38: the firmware holds safe after this much host silence
+WORST_LOOP_GAP_S = 0.0748  # the worst loop gap of the Master's window (11:26–11:30): the faulted run, 74.8 ms; re-derive when a worse gap is seen
+REAL_WRITE_TIMEOUT = math.floor((FW_SILENCE_S - WORST_LOOP_GAP_S) / 2 * 100) / 100  # 0.08 s: half the rest of the budget, down to 10 ms
+WRITE_STALL_S = WRITE_TIMEOUT  # a write slower than this is counted (write_stall_n, write_stall_max_ms in the link's status and log), not a fault
 
 
 class LinkClosed(OSError):

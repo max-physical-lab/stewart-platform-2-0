@@ -149,6 +149,9 @@
 3. V9 的 stamp lane 已結束且綠；`provenance.report()` 沒有過期產物。**不要再啟第二個建置**（lane 看門狗會 SIGSTOP 最新工作）。
 4. `calimport --dry` 列出 17 列（15 份快照加 2 份 `calibration.pre-*`，V14）。
 5. U1、U13 已回答；U4 若未答，知道平台 rig 的 crank 以 `cad/hardware.json:2` 的 108.6 為準。
+6. 鄰線（X41b，`tools/lanewatch.sh`）：felix 的看門狗讀 `deploy/endpoints.json` 的 `legsd`（port 8740）。P1.8 退役 legsd 時，它的 URL 必須改成真機 hub 的 status，否則每條 lane 永遠被降級（demoted）。
+7. 真機 hub 的 nice 與 QoS 在負載下要驗：`ps -o pid,nice,pri,command` 對 `host.server`（`com.stewart2.real`）為 nice 0、優先級未被 `taskpolicy -b` 降級（lanewatch 只降 `/tmp/sp2-run-` 的 lane 工作樹；hub 不在其中，X43）。
+8. 裝置識別（X45）：G474 以 USB 序號指定，不以埠名。felix 上執行 `ioreg -p IOUSB -l` 找出 G474 的 `USB Serial Number`，寫入 `~/sp2-state/env/real.env` 的 `SP2_MACHINE=real:sn:<SN>`。埠名會變（2026-11-29：`/dev/cu.usbmodem11301` → `/dev/cu.usbmodem101`，G474 搬到自己的 root port），序號不變；`real:sn:` 在開埠時才解析（host/machsel.py resolve，tests/test_machsel_serial.py）。
 
 ### 4.1 步驟
 
@@ -166,6 +169,7 @@
 | 10 | 你 | H3：兩段式 Release（在 pose 0） | `off` |
 | 11 | 你、agent | H4、H5 | 見 §3.2 |
 | 12 | agent | H-P0-2、H-P0-3 | 見 §3.2 |
+| 12a | 你（在非落地姿態）、agent | H-P0-4（X45）：turn 連續性的真機閘。韌體為 wire rev 2（連續性）且 P0.8 的主機檢查上線後，重插或重設 G474 一次；要求 (a) 沒有整圈變化，或 (b) 被拒絕並命名的連續性故障。無聲的 ±22.5° 必須不可能。 | 見下方 H-P0-4 說明 |
 | 13 | agent | 保留 `z-wt` 與 `lg` 腳本 7 天，期間每天唯讀檢查 `lsof`、`serial.owner`、`/api/deploy` | 7 天穩定（無意外 fault、無 `ForeignWrite`、`lsof` 只有一個開啟者） |
 | 14 | agent | 7 天後才跑 P4.4 遷移（來源此時已靜止），再做 P4.5 刪除（U9 要先通過冷藏碟 sha 核對） | 見 §10.6 |
 | 15 | 分開的視窗 | P3.10：camd、TCC、skip watch，在 P3.1 到 P3.9 部署後進行 | 見 §3.2 H-P3-* |
@@ -173,6 +177,8 @@
 ### 4.2 中止準則
 
 任何 H 閘未過、`lsof` 看到第二個開啟者、出現 `ForeignWrite`、或任何非預期的 `fault`，立即用 H1 的回滾（步驟：bootout → `lsof` 為空 → `nohup ~/tmp/sp2/bin/lg start`）。回滾不依賴新碼，因為 `lg` 腳本與 `z-wt` 都保留（V13）。
+
+**H-P0-4（X45，turn 連續性的真機閘）**：2026-11-29 的事件（G474 換埠後重置，腿 1、3 +22.5°、腿 5 −22.5° 整圈翻轉，以 `lg zero 1 3 5 16 turn` 修回，備份 `~/tmp/sp2/calibration.before-rezero-20261129.json`）不得再無聲發生。前提：韌體為 wire rev 2（連續性）、P0.8 的主機檢查（last_pose／q_ref）上線。做法：在非落地姿態，重插或重設 G474 一次。通過：(a) 整圈數（turns）沒有變，或 (b) 主機拒絕，並以名稱說明連續性故障（不是靜默接受）。失敗（任一腿整圈變、且無拒絕）：立即 `Stop`，以 `cal restore` 回到前一個 rev，並停止 P1.10；這是 P0.8 失效，不是可接受的結果。回放版本（同一事件的數字 +22.5/+22.5/−22.5 餵給 P0.8 檢查）在 train 併入 main 後補上（X45 第 3 項）。
 
 ### 4.3 為什麼是 `cp` 而不是 `mv`
 

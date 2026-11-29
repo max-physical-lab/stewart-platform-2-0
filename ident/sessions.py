@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from .apply import TAU_NOMINAL, Applied
+from host.applied import TAU_NOMINAL, Applied
 from .sim import World, balance_at
 
 

@@ -12,7 +12,8 @@ from __future__ import annotations
 
 from hwc.serve.inbox import refusal
 
-from . import agentarm, leasing, modegate, realmove, realrecord, realscripts, verbs, wire
+from . import agentarm, calverbs, leasing, modegate, realmachine, realmove, realrecord, realscripts, verbs, wire
+from .crankrig import verbs as crankverbs
 from .policy import KINDS, REAL_POLICY
 
 
@@ -27,6 +28,8 @@ def admit(live, msg, page) -> bool | str:
     if why := (verbs.allowed(verbs.find(msg), live.spec.kind, getattr(live, "rig_kind", "platform")) or leasing.gui_refusal(live, msg, page)
                or (kind == "claim" and verbs.find(msg) is None and f"claim: no action {act!r} (none, or take)")):
         return _no(live, page, msg, why)
+    if live.absent and kind in NEEDS_DEVICE:  # no device yet (host/absent.py): nothing that drives or calibrates
+        return _no(live, page, msg, f"no_device: {live.session.machine.why}: the G474 is not plugged in (the frames say so)")
     if why := agentarm.check(live, msg, page):  # an agent on the real machine: only while the user armed it (13 §A5)
         return _no(live, page, msg, why)
     if kind == "claim":
@@ -39,6 +42,9 @@ def admit(live, msg, page) -> bool | str:
     if not leads(live, msg, page):
         return _no(live, page, msg, leasing.not_leading(live, msg))
     return True
+
+
+NEEDS_DEVICE = frozenset({"power", "mode", "move", "script", "stopScript", "legs", "calrun", "stream"})  # the verbs that move or calibrate
 
 
 def leads(live, msg, page) -> bool:
@@ -62,6 +68,10 @@ def power(live, msg: dict) -> None:
     action = msg.get("action")
     if action not in wire.ACTIONS:
         raise ValueError(f"power: {action!r}: one of {wire.ACTIONS}")
+    if live.crank is not None:  # the crank-level rig: its engine's own enable, release, stop (host/crankrig/verbs.py power)
+        with live.crank.lock:
+            crankverbs.power(live.crank.eng, action, msg.get("leg"))
+        return
     try:
         live.session.power(action, force=msg.get("force") is True, leg=msg.get("leg"))
     finally:
@@ -105,8 +115,54 @@ def run(live, page, msg: dict) -> None:
         realmove.start(live, page, msg)
     elif kind == "stopScript":
         realscripts.stop(live)
+    elif kind == "legs":
+        legs(live, msg)
+    elif kind == "fw":
+        fw_log(live, page, msg)
+    elif kind == "cal" or kind == "calrun":  # the calibration verbs (12 §3.5; host/calverbs.py)
+        calverbs.run(live, page, msg)
+    elif kind == "calrun":
+        calrun(live, msg)
     else:
         raise ValueError(f"{kind}: not on the real machine yet")
+
+
+def fw_log(live, page, msg: dict) -> None:
+    """fw.log: the console text of the G474, read with the reader held and the drives off (RealMachine.diag). Refused with its code
+    (streaming, no_link, busy) as a ValueError, which the page gets as a refusal."""
+    try:
+        got = live.session.machine.diag(float(msg.get("wait", 1.0)))
+    except realmachine.DiagRefused as e:
+        raise ValueError(str(e)) from e
+    live._out({"type": "fw", "to": page, **got})
+
+
+def legs(live, msg: dict) -> None:
+    """A legs verb (crankrig/verbs.py) on the crank-level rig: its outcome in words is the engine's note (the frame's `legs.note`)."""
+    if live.crank is None:
+        raise ValueError("legs: this machine is not a crank-level rig")
+    with live.crank.lock:
+        out = crankverbs.run(live.crank.eng, msg.get("action"), msg)
+        live.crank.eng.note = out
+
+
+def calrun(live, msg: dict) -> None:
+    """A calibration verb that acts on the running machine (host/calverbs.py); crank-level only in P1.7."""
+    if live.crank is None:
+        raise ValueError("calrun: this machine is not a crank-level rig")
+    eng, action = live.crank.eng, msg.get("action")
+    with live.crank.lock:
+        if action == "trim":
+            out = calverbs.trim(eng, int(msg["leg"]), float(msg["deg"]))
+        elif action == "current":
+            out = calverbs.current(eng, [float(x) for x in (msg["ma"] if isinstance(msg["ma"], list) else [msg["ma"]] * 6)])
+        elif action == "zero.apply":
+            if msg.get("source") != "manual":
+                raise ValueError(f"zero.apply: source {msg.get('source')!r}: manual only (P1.7)")
+            out = calverbs.zero_apply(eng, crankverbs.legs_of(msg["legs"]), msg.get("truth_deg"), int(msg["expect_rev"]), msg.get("keep_fraction") is True)
+        else:
+            raise ValueError(f"calrun: no action {action!r}")
+        eng.note = out
 
 
 def record(live, page, msg: dict) -> None:
@@ -115,7 +171,7 @@ def record(live, page, msg: dict) -> None:
     name = msg.get("name")
     if name not in realscripts.REGISTRY:
         raise ValueError(f"script {name!r}: one of {list(realscripts.REGISTRY)}")
-    meta = {"script": name, "params": realscripts.params(msg), "machine": str(live.spec), "hz": live.session.runner.rate}
+    meta = {"script": name, "params": realscripts.params(msg), "machine": str(live.spec)}
     label = f"{live.spec} machine: {realscripts.excite(**meta['params']).label}"  # (the run's own numbers, not the registry's defaults)
     rec = realrecord.Recording(msg.get("record") or realrecord.stamp_name(str(live.spec), name), label, meta)
     realscripts.start(live, page, name, msg, rec)

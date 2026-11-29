@@ -16,43 +16,82 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 from . import calib as calibration
 from . import calsign
 from .calib import Calib, CalibrationError
-from .linkio import WRITE_TIMEOUT, Clock, EventLog, SerialTransport
+from .linkio import REAL_WRITE_TIMEOUT, Clock, EventLog, SerialTransport
 from .realmachine import RealMachine
 
 EMU_WRITE_TIMEOUT = 0.25  # s: a write to the emulator's pty may wait this long (link trouble beyond)
 KINDS = ("sim", "real", "emu")
 
 
+RIGS = ("platform", "crank-level")  # the served machine's rig: the Stewart platform, or the six crank angles (host/crankrig/)
+
+
+def rig_kind() -> str:
+    """The served rig (env SP2_RIG; `platform` by default). Read once when the server builds its machine: a change needs a restart."""
+    r = os.environ.get("SP2_RIG", "platform")
+    if r not in RIGS:
+        raise ValueError(f"SP2_RIG {r!r}: one of {RIGS}")
+    return r
+
+
 class MachineRefused(RuntimeError):
     """The chosen machine cannot be started; the message says why and what to do."""
+
+
+class NoDevice(MachineRefused):
+    """`real:sn:<serial>` names a G474 that is not plugged in now (the hub stays up and retries: the pill says `no device`, 13 §A7)."""
 
 
 @dataclass(frozen=True)
 class MachineSpec:
     kind: str = "sim"
-    device: str | None = None
+    device: str | None = None  # the port, as the spec gave it (real:<device>) or as resolved from `serial`
+    serial: str | None = None  # the G474's USB serial number (real:sn:<serial>): the port is found at open, wherever the USB put it
 
     def __str__(self) -> str:
+        if self.serial is not None:
+            return f"{self.kind}:sn:{self.serial}"
         return self.kind if self.device is None else f"{self.kind}:{self.device}"
 
 
 def parse(text: str | None) -> MachineSpec:
-    """`sim`, `emu` or `real:<device>`; ValueError otherwise."""
+    """`sim`, `emu`, `real:<device>` or `real:sn:<serial>`; ValueError otherwise."""
     text = (text or "sim").strip()
     kind, _, device = text.partition(":")
     if kind not in KINDS:
-        raise ValueError(f"--machine {text!r}: one of sim, emu, real:<device> (e.g. real:/dev/cu.usbmodem1101)")
+        raise ValueError(f"--machine {text!r}: one of sim, emu, real:<device>, real:sn:<serial> (e.g. real:/dev/cu.usbmodem1101)")
+    if kind == "real" and device.startswith("sn:"):
+        serial = device[3:]
+        if not serial:
+            raise ValueError("--machine real:sn: needs the USB serial number, real:sn:<serial>")
+        return MachineSpec(kind, None, serial)
     if kind == "real" and not device:
         raise ValueError("--machine real: needs the device, real:<device> (e.g. real:/dev/cu.usbmodem1101)")
     if kind != "real" and device:
         raise ValueError(f"--machine {kind}: takes no device (only real:<device> does)")
     return MachineSpec(kind, device or None)
+
+
+def resolve(spec: MachineSpec, ports=None) -> MachineSpec:
+    """The spec with its port: a `real:sn:<serial>` is looked up among the USB serial ports now (`ports`: an iterable of list_ports entries, for
+    tests). NoDevice when none carries that serial. Any other spec is returned as it is."""
+    if spec.serial is None:
+        return spec
+    if ports is None:
+        from serial.tools import list_ports  # noqa: PLC0415 (the port list is a system call: read where it is needed)
+
+        ports = list_ports.comports()
+    for p in ports:
+        if p.serial_number == spec.serial:
+            return MachineSpec(spec.kind, p.device, spec.serial)
+    raise NoDevice(f"no USB device with serial {spec.serial!r} is plugged in: connect the G474, or serve it by port (real:<device>)")
 
 
 def add_argument(ap) -> None:
@@ -120,7 +159,7 @@ def open_machine(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | 
     kw = {} if link_timeout is None else {"link_timeout": link_timeout}
     # a real CDC port takes a write at once (WRITE_TIMEOUT: a stuck one is link trouble); the emulator's pty is read by a Python process
     # that steps a plant, on a loaded computer, at a fraction of real time: its pty buffer is small and drains slowly, so it gets a long one
-    wt = WRITE_TIMEOUT if spec.kind == "real" else EMU_WRITE_TIMEOUT
+    wt = REAL_WRITE_TIMEOUT if spec.kind == "real" else EMU_WRITE_TIMEOUT  # the real port's budget, derived in host/linkio.py (X43)
     machine = RealMachine(lambda: SerialTransport(device, write_timeout=wt), calib, clock, log, **kw)  # pyright: ignore[reportArgumentType]
     machine.adoptable = adoptable
     try:
@@ -130,10 +169,3 @@ def open_machine(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | 
             emulator.close()
         raise
     return machine, emulator
-
-
-def run_real(spec: MachineSpec, scale: float = 1.0, log: str | None = None) -> str | None:
-    """The bring-up console on a real or emulated machine (host/realsession.py); None, or a refusal's message (an exit status)."""
-    from . import realsession  # noqa: PLC0415 — the host and its models load only for a session
-
-    return realsession.serve(spec, scale, log)

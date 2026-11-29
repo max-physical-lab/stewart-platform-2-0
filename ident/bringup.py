@@ -200,7 +200,7 @@ def next_step(f: CalFile, as_json: bool) -> int:
 
 
 def apply_cmd(f: CalFile, as_json: bool) -> int:
-    from .apply import Applied
+    from host.applied import Applied
     ap = Applied.load(f)
     ph = ap.placeholders()
     if as_json:

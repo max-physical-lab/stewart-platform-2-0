@@ -1,5 +1,7 @@
 """The first look at a real camera: grab frames, run the detector, save what it saw (docs/hardware/camera.md "Bring-up").
 
+lab (11 §2.O): a second camera opener. It runs only while camd is stopped: usb: is refused while camd holds the camera (vision/camowner.py).
+
     uv run python -m vision.snap --camera usb:0 --out design/out/vision/snap.jpg [--frames 30] [--polarity either]
     uv run python -m vision.snap --camera video:clip.avi --out snap.jpg
 
@@ -25,6 +27,7 @@ from balance.plant import ASSETS
 
 from . import cli
 from .detect import Detection
+from .sensor import VisionSensor
 
 
 def annotate(gray: np.ndarray, det: Detection | None) -> np.ndarray:
@@ -48,6 +51,8 @@ def main() -> int:
     a = ap.parse_args()
     cam = Camera(json.loads((ASSETS / "rig.json").read_text()))
     sensor = cli.sensor(a.camera, cam, **cli.options(a))
+    if not isinstance(sensor, VisionSensor):  # camd's detections come over its socket: no frames to save
+        raise SystemExit("snap reads usb: or video: frames (camd's are on its socket: vision/remote.py)")
     sensor.keep = 1
     got, t0 = [], time.monotonic()
     try:
