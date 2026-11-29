@@ -68,10 +68,13 @@ def test_the_machine_must_be_on_before_a_stream_is_installed(monkeypatch):
         streamverb._platform(live, 1, {"type": "stream", "target": [0.0] * 6})
 
 
-def test_a_running_stream_takes_a_retarget_without_a_new_install(monkeypatch):
+def test_a_running_stream_sends_a_retarget_to_the_wall_not_to_the_host(monkeypatch):
+    """The host follows only what the wall certified (host/realwall.py): a new target is walked, never set on the mode directly."""
     monkeypatch.setattr(budgettable, "load", lambda: Everywhere())
     mode = Stream(CrankBudget(30.0, 5000.0), start=np.zeros(6), t0=0.0)
     session = SimpleNamespace(host=SimpleNamespace(mode=mode), runner=SimpleNamespace(lock=threading.Lock()))
-    live = SimpleNamespace(session=session, _stop_epoch=0, drive=lambda *a: pytest.fail("a running stream is re-targeted, not reinstalled"))
+    walked = []
+    wall = SimpleNamespace(mode=mode, stream=lambda t: walked.append(np.asarray(t).tolist()))
+    live = SimpleNamespace(session=session, wall=wall, _stop_epoch=0, drive=lambda *a: pytest.fail("a running stream is re-targeted, not reinstalled"))
     streamverb._platform(live, 1, {"type": "stream", "target": [0.1, 0, 0, 0, 0, 0]})
-    assert np.allclose(mode.filter.target, [0.1, 0, 0, 0, 0, 0])
+    assert walked == [[0.1, 0, 0, 0, 0, 0]] and np.allclose(mode.filter.target, 0)  # (the mode moves when the wall answers)

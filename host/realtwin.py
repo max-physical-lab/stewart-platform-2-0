@@ -23,7 +23,7 @@ def twin_of(ball: str):
     from .safety import Safety  # noqa: PLC0415
 
     plant = Plant(ball)
-    safety = Safety(plant.signature)
+    safety = Safety(plant.signature, background=True)  # the stream walks and the sliders' ranges in the wall's child (host/realwall.py)
     try:
         lag(ball)
     except RuntimeError as e:  # the simulated plant it is fitted on is not stamped for these assets (npm run space unfinished): moves do not need it; Balance asks for it and is refused with this reason

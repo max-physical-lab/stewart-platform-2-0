@@ -14,6 +14,7 @@ from hwc.serve.inbox import refusal
 
 from . import calverbs, leasing, modegate, powerverb, realmachine, realmodes, realmove, realrecord, realscripts, scriptverb, streamverb, verbs
 from host import rigverbs
+from .poseio import as_pose
 from .policy import KINDS, REAL_POLICY
 
 
@@ -108,6 +109,8 @@ def run(live, page, msg: dict) -> None:
             live.crank.note = rigverbs.move(live.crank, msg)
     elif kind == "move":
         realmove.start(live, page, msg)
+    elif kind == "ranges":  # the sliders' intervals at a pose: the simulation's wall (host/realwall.py), answered to this page later
+        _ranges(live, page, msg)
     elif kind == "stream":  # host/streamverb.py: the one handler of the verb (its backend: crank-level, or the platform's refusal)
         streamverb.stream(live, page, msg)
     elif kind == "stopScript":
@@ -122,6 +125,15 @@ def run(live, page, msg: dict) -> None:
         shadow(live, msg)
     else:
         raise ValueError(f"{kind}: not on the real machine yet")
+
+
+def _ranges(live, page, msg: dict) -> None:
+    """{type: ranges, pose, box?}: the simulation's request (host/commands.py), on the served machine's wall; refused on a rig without one."""
+    wall = live.wall
+    if wall is None:
+        raise ValueError("ranges: this rig has no motion space (the crank-level rig)")
+    box = msg.get("box")
+    wall.ranges(page, as_pose(msg["pose"]), None if box is None else [as_pose(box[0]), as_pose(box[1])])
 
 
 def fw_log(live, page, msg: dict) -> None:

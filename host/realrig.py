@@ -20,9 +20,18 @@ class RealGate(Gate):
 
 def attach(live, rig_kind: str, runs_dir: str) -> None:
     """The served rig's own parts. The crank-level rig: its Engine (host/rigengine.py), which takes over the session's one tick (the runner
-    ticks it at 800 Hz; the platform's Host is not ticked) and is a companion (braked when the session closes). The platform rig has none."""
+    ticks it at 800 Hz; the platform's Host is not ticked) and is a companion (braked when the session closes). The platform rig: its wall
+    (host/realwall.py: the simulation's stream walks and slider ranges). Both: the vision calibration (host/visioncal.py)."""
     live.rig_kind = rig_kind
+    from .visioncal import VisionCal  # noqa: PLC0415 (the vision calibration: both rigs, off until cal.vision.live or a measure)
+
+    live.vision = VisionCal(live, rig_of())
+    live.companions.append(live.vision)
     if rig_kind != verbs.CRANK:
+        from .realwall import RealWall  # noqa: PLC0415
+
+        live.wall = RealWall(live)
+        live.companions.append(live.wall)
         return
     from host.rigengine import Engine  # noqa: PLC0415 (the platform's processes do not need the crank rig)  # noqa: PLC0415 (the platform's processes do not need the crank rig)
 

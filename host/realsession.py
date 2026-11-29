@@ -237,3 +237,6 @@ class Session:
         self.machine.close(stop=stop)
         if self.emulator is not None:
             self.emulator.close()
+        if self._twin is not None:  # the twin's Safety runs its wall in a process of its own (host/realwall.py)
+            self._twin[1].close()
+            self._twin = None

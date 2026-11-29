@@ -26,8 +26,10 @@ def stream(live, page, msg: dict) -> None:
 
 
 def _platform(live, page, msg: dict) -> None:
-    """The real platform's stream: refused (ValueError) before anything changes unless the budget table is there and current, the target is
-    inside it, and the machine is on with its pose known. A running stream takes the new target; otherwise it is installed (live.drive)."""
+    """The served platform's stream: refused (ValueError) before anything changes unless the budget table is there and current, the target is
+    inside it, and the machine is on with its pose known. Every target is walked on the simulation's wall (host/realwall.py: the same Safety)
+    and the host follows only what the walk certified. A running stream takes the new target; otherwise it is anchored where the host rests
+    (outside the wall: refused, as the simulation's) and installed (live.drive)."""
     try:
         table = budgettable.load()
     except RuntimeError as e:
@@ -35,10 +37,13 @@ def _platform(live, page, msg: dict) -> None:
     target = as_pose(msg.get("target"))
     if table.at(target) is None:
         raise ValueError("stream: the target is outside the certified budget table (the motion space's extents): not followed")
-    s = live.session
-    if isinstance(s.host.mode, Stream):
-        with s.runner.lock:
-            s.host.mode.set(target)
+    wall, s = live.wall, live.session
+    if wall is None:
+        raise ValueError("stream: this rig has no motion space to walk (the crank-level rig)")
+    with s.runner.lock:
+        running = isinstance(s.host.mode, Stream) and s.host.mode is wall.mode
+    if running:
+        wall.stream(target)
         return
     s.require_on()
     s.ready()
@@ -47,9 +52,10 @@ def _platform(live, page, msg: dict) -> None:
         since = s.host.setpoint.copy()
     if table.at(since) is None:
         raise ValueError("stream: the machine's pose is outside the certified budget table: move it home first")
-    mode = Stream(table, since, s.runner.next)
-    mode.set(target)
+    mode = Stream(table, since, s.runner.next)  # holds at `since` until the wall's first certified pose
+    wall.anchor(mode, since)
     live.drive(page, mode, None, since, epoch)
+    wall.stream(target)
 
 
 def _sim(live, page, msg: dict) -> None:

@@ -89,7 +89,7 @@ def frame(live) -> dict:
             **({"legs": live.crank.snap} if live.crank is not None else {}),
             **({"cal": {"skip": live.skip.snapshot()}} if getattr(live, "skip", None) is not None else {}),
             "host": {"t": t, "mode": mode, **blk, "joints": j, "drawn": drawn, "target": blk["setpoint"], "targetJoints": tj,
-                     **hostframe.no_mode(script=script, move=move), "link": _finite(link), "tick": run.jitter(), "failed": failed,
+                     **hostframe.no_mode(script=script, move=move, **_walk(live)), "link": _finite(link), "tick": run.jitter(), "failed": failed,
                      "late_frames": live.late_frames}}
 
 
@@ -114,3 +114,10 @@ def machine(spec, lost: str | None, absent: bool = False) -> dict:
 def _finite(d: dict) -> dict:
     """The link's counters for JSON: a NaN (none yet) is null."""
     return {k: (None if isinstance(v, float) and not np.isfinite(v) else v) for k, v in d.items()}
+
+
+def _walk(live) -> dict:
+    """The stream's `limit` (why its last walk stopped short) and `walking` (a target not handed on yet): the simulation's frame keys, from the
+    served machine's wall (host/realwall.py); none on a rig without one."""
+    w = live.wall
+    return {} if w is None else {"limit": w.limit, "walking": w.walking}

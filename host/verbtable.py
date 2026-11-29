@@ -63,7 +63,7 @@ VERBS: tuple[Verb, ...] = (
          summary="resume the run (the one script clock on both rigs)", owner="P1.14b2"),
     Verb("stopScript", None, lease="free", paused_ok=True, widget="script.stop", cli="stop-script", summary="end the running script",
          owner="P1.3"),
-    Verb("ranges", None, kinds=frozenset({SIM}), lease="free", coalesced=True, args=args("pose:pose params?:params"), widget=None,
+    Verb("ranges", None, lease="free", coalesced=True, args=args("pose:pose params?:params"), widget=None,
          cli_why="the sliders' reachable intervals for the page; an agent uses the geom routes", owner="existing"),
     # ---- the simulated world (12 §3.4) ----
     _sim("pause", pausing=True, paused_ok=False, args=args("on:bool"), widget="bar.pause", cli="sim pause --on|--no-on"),
@@ -89,6 +89,13 @@ VERBS: tuple[Verb, ...] = (
          owner="P3.5b"),
     Verb("cal", "next", kinds=ALL, rigs=BOTH, lease="free", cli="cal next [--all]", args=args("all?:bool"),
          summary="the bring-up's next step (step, title, human, gate); all=true: the whole list with each status (ident/steps: next_info, step_list; 06 P3.5a)", owner="P3.5a"),
+    # vision calibration (user 11-30, host/visioncal.py): reading the camera drives no motor, so free; the machines' (a camera, camd)
+    Verb("cal", "vision", kinds=MACHINE, rigs=BOTH, lease="free", args=args("since?:num"), cli="cal vision [--since T]",
+         summary="the vision calibration: Live or not, and its rows after `since` (per leg true − read deg, rms, rms_px, corners, why)", owner="11-30"),
+    Verb("cal", "vision.live", kinds=MACHINE, rigs=BOTH, lease="free", args=args("on:bool"), cli="cal vision-live --on|--no-on",
+         summary="vision calibration Live (measure back to back, a timeline) or Off", owner="11-30"),
+    Verb("cal", "vision.measure", kinds=MACHINE, rigs=BOTH, lease="free", cli="cal vision-measure",
+         summary="one vision measurement now (its row comes in cal.vision)", owner="11-30"),
     Verb("calrun", "step.run", kinds=MACHINE, rigs=BOTH, drives=True, args=args("step:enum(host.caljobs:STEP_RUNS)@ name:slug@"),
          cli="cal step-run STEP NAME", summary="a bring-up step's analysis as a job: validate = the sim-vs-real gate, into the store (13 A8)",
          owner="P2.10"),

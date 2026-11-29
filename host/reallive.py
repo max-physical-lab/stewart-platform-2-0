@@ -23,6 +23,7 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from hwc.serve.inbox import Inbox
 
@@ -34,6 +35,10 @@ from .realdrive import Drive
 from .realrig import RealGate, build  # noqa: F401 (build: the server's entry, reallive.build)
 from .realsession import Session
 from .realstops import Stops
+
+if TYPE_CHECKING:
+    from .realwall import RealWall
+    from .visioncal import VisionCal
 
 FRAME_FAILS = 12  # frames that fail in a row before the session is given up (fatal)
 FATAL_EXIT: Callable[[], None] | None = None  # the server's (host/server.py main): after a fatal session closed, the process exits for launchd (13 §A6)
@@ -53,6 +58,8 @@ class RealLive(Stops, Drive):
         self.board = None  # the board record running or last run (host/boardrec.py; calverbs.board_record)
         self.rig_kind = "platform"  # the served rig (host/realrig.attach sets it); crank: self.crank is its Engine (host/rigengine.py)
         self.crank = None
+        self.wall: RealWall | None = None  # the collision wall a non-crank rig's Stream and ranges walk (host/realwall.py RealWall, host/realrig.py attach): None on a crank rig
+        self.vision: VisionCal | None = None  # the vision calibration (host/visioncal.py, host/realrig.py attach)
         self.shadow = None  # the shadow beside this machine (host/shadow/attach.py): None when SP2_SHADOW is off
         self.inbox = Inbox(REAL_POLICY)
         self.joints = None  # the last solvable pose's joints
