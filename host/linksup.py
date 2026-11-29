@@ -62,6 +62,8 @@ class Supervisor(LinkCore):
             self.tp, self.dec, self.conn_status, self.rx_seq, self.waiting, self.replies = tp, wire.Decoder(), 0, None, set(), {}
             self.up, self.deaf, self.trouble, self.cfg_note = False, False, None, ""
             self.enable_seq = None
+            self.rtt.reset()  # X47b: a new connection re-aligns the TARGET count and drops the old seqs (host/rtt.py)
+            self._bad_crc = None
             self.sent_times.clear()
             self.tgt_last, self.tgt_changed = -1, self.clock.now()
         self.log.add("connect")

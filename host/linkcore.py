@@ -18,6 +18,7 @@ from . import wire
 from .calib import Calib
 from .linkio import WRITE_STALL_S, Clock, EventLog, LinkClosed, LinkError, Transport
 from .linkwatch import LinkWatch
+from .rtt import Rtt
 
 if TYPE_CHECKING:
     from .shadow.wiretap import WireTap
@@ -78,6 +79,8 @@ class LinkCore:
         self.stats = {"sent": 0, "dropped": 0, "status": 0, "missed": 0, "bad": 0, "bad_q": 0, "losses": 0, "reconnects": 0,
                       "max_gap": 0.0, "write_stall_n": 0, "write_stall_max_ms": 0.0}  # write stalls past WRITE_STALL_S: counted, never a fault
         self.watch = LinkWatch(self.log, self.health, self.stats)  # what explains a fault afterwards (host/linkwatch.py)
+        self.rtt = Rtt()  # X47b: the USB round trip from STATUS.ack of POWER/CONFIG/ORIGIN, probes included (host/rtt.py)
+        self._bad_crc: int | None = None  # the G474's rejected-frame count at the last health frame (X47b: corroboration)
 
     def holds(self, cfg: int) -> bool:
         """`cfg` (a STATUS's) is our config: the one we expect, or, while an ORIGIN is in flight, the one before it."""
@@ -107,6 +110,12 @@ class LinkCore:
             data = b"\x00" + data
         if not self.wlock.acquire(timeout=LOCK_WAIT):
             raise LinkClosed("write lock busy")
+        rtt_seq = msg.seq if isinstance(msg, (wire.PowerCmd, wire.ConfigCmd, wire.OriginCmd)) else None  # X47b: the seq the ack will name
+        # X47b: both sources record a write BEFORE it is written. A G474 that applies it can answer in a STATUS the reader handles before
+        # this thread returns: recorded after, that STATUS counts a TARGET the meter has not seen (a false reset, measured on the logs).
+        t_rtt = self.clock.now()
+        if rtt_seq is not None:
+            self.rtt.ack.sent(rtt_seq, t_rtt)
         t0 = time.monotonic()
         done = False
         try:
@@ -115,6 +124,8 @@ class LinkCore:
         finally:
             slow = time.monotonic() - t0
             self.wlock.release()
+            if not done and rtt_seq is not None:
+                self.rtt.ack.discard(rtt_seq)  # the command never left: no ack can come
             if done and slow > WRITE_STALL_S:  # a stall the write budget rode out (X43): counted in the status and the log, not a fault
                 self.stats["write_stall_n"] += 1
                 self.stats["write_stall_max_ms"] = max(self.stats["write_stall_max_ms"], round(slow * 1e3, 2))
@@ -185,6 +196,7 @@ class LinkCore:
             with self.cond:
                 self.health_rx.append((now, m))
             self.watch.on_health(now, m)
+            self._crc_witness(m)
             return False
         if not isinstance(m, wire.StatusMsg):
             return False
@@ -200,6 +212,8 @@ class LinkCore:
             self.conn_status += 1
             self.stats["status"] += 1
             old_fw, old_state, self.fw, self.last_state = self.fw, self.last_state, m.fw, m.status.state
+        if self.rtt.ack.on_status(m.ack, now):  # X47b: a POWER/CONFIG/ORIGIN this STATUS acknowledges
+            self.stats.update(self.rtt.fields())
         if m.fw != old_fw:
             self.log.add("firmware", fw=m.fw, was=old_fw, expected=self.expect_fw)
         if m.status.state != old_state:
@@ -253,6 +267,15 @@ class LinkCore:
             self.deaf = True
             self.trouble = f"the G474 applied none of our last {n} TARGETs (tgt stands at {m.tgt}): its USB receive hears nothing"
             self.log.add("deaf", tgt=m.tgt, sent=n, stalled=round(now - self.tgt_changed, 4), state=m.status.state)
+
+    def _crc_witness(self, m: wire.HealthMsg) -> None:
+        """X47b: the G474 rejected `bad_crc - last` of our frames since the last health frame (10 Hz): corroboration, logged in the
+        round-trip counters, never a shift of the TARGET pairing (host/rtt.py). A counter that went back is a G474 reset."""
+        last = self._bad_crc
+        self._bad_crc = m.bad_crc
+        if last is not None and m.bad_crc > last:
+            self.rtt.crc_seen(m.bad_crc - last)
+            self.stats.update(self.rtt.fields())
 
     def _ack_note(self, seq: int) -> str:
         """Why a command got no REPLY, from the G474's own `ack`: it processed it (the answer was lost) or it did not hear it."""
