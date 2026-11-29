@@ -161,10 +161,11 @@ def test_run_eases_in_pauses_and_resumes(tmp_path):
     th, task = run.step(0.0)
     assert np.allclose(th, TH0) and run.phase == "running" and task.startswith("run 0.0/")
     t = 0.0
-    while t < EASE:  # the rate climbs 0 -> 1 in EASE s: after EASE s the path has advanced EASE/2 s
+    assert run.rate == 1.0  # a run starts at full rate (the path is at rest at its ends by its shape: no ease in)
+    while t < 1.0:
         t += 0.005
         run.step(t)
-    assert run.rate == pytest.approx(1.0, abs=0.01) and run.prog == pytest.approx(EASE / 2, abs=0.02)
+    assert run.rate == pytest.approx(1.0) and run.prog == pytest.approx(1.0, abs=0.01)  # 1 s of path in 1 s of wall
     run.want = False
     for _ in range(int(EASE / 0.005) + 5):
         t += 0.005

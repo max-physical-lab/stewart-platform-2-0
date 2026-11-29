@@ -1,7 +1,7 @@
 """One run: the path it follows, how far along it is, and its file.
 
-A run moves along a path theta(prog) (prog = seconds of path, 0..dur) at a rate that eases: a pause or a resume takes EASE s to slow to
-rest / get back to speed, so the command is never a step (the time-warp is the same for every machine; the recorded `theta_cmd` over
+A run moves along a path theta(prog) (prog = seconds of path, 0..dur) at full rate from its first tick; a pause or a resume takes EASE s to
+slow to rest / get back to speed, so the command is never a step (the time-warp is the same for every machine; the recorded `theta_cmd` over
 `prog` is the path itself, which is what a replay feeds another machine). Shapes:
   arrive     theta_i(u) = th0_i + (to - th0_i) (1 - cos pi u)/2, u = prog / dur: there, at rest at both ends
   roundtrip  theta_i(u) = th0_i + (to - th0_i) (1 - cos 2 pi u)/2: there and back, at rest at both ends
@@ -54,7 +54,9 @@ class Run:
         """The first 'on' tick: the starting pose is what the legs were holding; the file opens and its header (tape.header: the one
         builder of the provenance) says what was asked. `directory` is the tapes dir (the daemon's --runs; paths.tapes_dir() by default)."""
         st = self.start
-        self.th0, self.prog, self.rate, self.last, self.phase, self.want = th0, 0.0, 0.0, now, "running", True
+        # at full rate from the first tick: every shape is at rest at its ends by construction (the cosines, the traj's start), so the
+        # ease is for a pause or a resume only; easing in from 0 time-warped a short run (a 0.3 s roundtrip ran 0.69 s, peak 0.76 of asked)
+        self.th0, self.prog, self.rate, self.last, self.phase, self.want = th0, 0.0, 1.0, now, "running", True
         self._w = tape.RunWriter.create(directory, time.strftime("%Y%m%d-%H%M%S"))
         self.file = self._w.path
         extra = {} if st.traj is None or st.dt is None else {"cmd_sha1": st.cmd_sha1 or tape.command_hash(st.traj, st.dt)}
