@@ -21,7 +21,6 @@ from pathlib import Path
 
 import numpy as np
 
-from ident.calfile import STEPS, CalFile
 
 TAU_NOMINAL = 0.020  # s: the camera latency a host assumes before step 7 (balance/sensor.py CameraSpec)
 # placeholder -> (the step that replaces it, what it stands for). `None`: nothing built replaces it yet (an open item).
@@ -63,6 +62,7 @@ class Applied:
     def load(cls, path, log=None) -> Applied:
         """From the calibration store's file (a missing file: nothing is applied, every value is a placeholder); `log` (an EventLog)
         gets what is applied, once."""
+        from ident.calfile import CalFile  # noqa: PLC0415 (the bring-up's file reader: ident is not the server's import)
         if isinstance(path, CalFile):
             f = path
         else:
@@ -76,7 +76,8 @@ class Applied:
         return ap
 
     @classmethod
-    def _from(cls, f: CalFile) -> Applied:
+    def _from(cls, f) -> Applied:
+        from ident.calfile import STEPS  # noqa: PLC0415
         d = f.data
         ok = {s for s in STEPS if f.status(s) == "done"}  # (the store's other steps, e.g. baseline, are not bring-up steps)
         pick = lambda step, key: d.get(key) if step in ok else None  # noqa: E731
