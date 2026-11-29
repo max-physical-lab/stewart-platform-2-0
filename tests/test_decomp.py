@@ -61,7 +61,6 @@ def test_a_cut_cube_overhangs_by_the_pad_not_by_its_interface():
     # solid (a face 5 mm in), which is not overhang; each box grown by PAD + TOL overhangs by PAD + TOL and no more
     from twin.fat import overhang
 
-    lo, hi = np.zeros(3), np.full(3, 10.0)
     corners = np.array([[x, y, z] for x in (0, 10) for y in (0, 10) for z in (0, 10)], float)
     faces = np.array([[0, 1, 3], [0, 3, 2], [4, 6, 7], [4, 7, 5], [0, 4, 5], [0, 5, 1], [2, 3, 7], [2, 7, 6],
                       [0, 2, 6], [0, 6, 4], [1, 5, 7], [1, 7, 3]], int)
