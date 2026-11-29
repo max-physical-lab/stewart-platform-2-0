@@ -1,0 +1,179 @@
+{
+ "W_rad_s": 2.2274829711192172,
+ "ruckig_limits": {
+  "v": 18.330584092461603,
+  "a": 3856.3326655982114,
+  "j": 77126.65331196423,
+  "t_j": 0.05
+ },
+ "streams": {
+  "step": {
+   "filter": {
+    "speed_share": 0.9654540270486073,
+    "torque_share": 0.5564381076441796,
+    "peak_jerk_rad_s3": 53963.706147630575,
+    "band_jerk_rms": 248.29677217153585,
+    "max_track_err": 19.9875,
+    "rms_track_err": 1.019073035821063,
+    "time_to_0.1_s": 0.30200000000000005,
+    "out_of_reach_ticks": 0,
+    "lat_us_median": 1.2909877113997936,
+    "lat_us_mean": 9.750029385031667,
+    "lat_us_p99": 308.95925825461745
+   },
+   "ruckig": {
+    "speed_share": 0.09600642642736773,
+    "torque_share": 0.11709788317828367,
+    "peak_jerk_rad_s3": 1902.5104407432991,
+    "band_jerk_rms": 39.57302522405233,
+    "max_track_err": 19.999987145557782,
+    "rms_track_err": 2.8395223105622645,
+    "time_to_0.1_s": 1.101,
+    "out_of_reach_ticks": 0,
+    "lat_us_median": 0.16600824892520905,
+    "lat_us_mean": 0.15665322280256078,
+    "lat_us_p99": 0.2080341801047325
+   },
+   "ruckig_adaptive": {
+    "speed_share": 0.19540213218147362,
+    "torque_share": 0.16792416821042488,
+    "peak_jerk_rad_s3": 2416.4742418730784,
+    "band_jerk_rms": 71.65716430137161,
+    "max_track_err": 19.99998297530707,
+    "rms_track_err": 2.0442879715387647,
+    "time_to_0.1_s": 0.5529999999999999,
+    "out_of_reach_ticks": 0,
+    "lat_us_median": 2.707995008677244,
+    "lat_us_mean": 39.10805249688565,
+    "lat_us_p99": 309.2084202216938,
+    "clamp_ticks": 500
+   }
+  },
+  "ramp": {
+   "filter": {
+    "speed_share": 0.4473279594562449,
+    "torque_share": 0.2765308806823067,
+    "peak_jerk_rad_s3": 592.9949211114227,
+    "band_jerk_rms": 16.70590128994713,
+    "max_track_err": 7.829930757068858,
+    "rms_track_err": 0.7955796151569379,
+    "time_to_0.1_s": 0.0,
+    "out_of_reach_ticks": 0,
+    "lat_us_median": 1.2500095181167126,
+    "lat_us_mean": 12.096858063159743,
+    "lat_us_p99": 313.7949481606483
+   },
+   "ruckig": {
+    "speed_share": 0.08423368843979293,
+    "torque_share": 0.11394730705201259,
+    "peak_jerk_rad_s3": 790.0769498081495,
+    "band_jerk_rms": 35.84748910300969,
+    "max_track_err": 20.699947505401855,
+    "rms_track_err": 3.2071623786643304,
+    "time_to_0.1_s": 0.0,
+    "out_of_reach_ticks": 0,
+    "lat_us_median": 0.16600824892520905,
+    "lat_us_mean": 0.23326578229898587,
+    "lat_us_p99": 1.2080417945981026
+   },
+   "ruckig_adaptive": {
+    "speed_share": 0.17232972318367673,
+    "torque_share": 0.15131362201839918,
+    "peak_jerk_rad_s3": 1027.914101309202,
+    "band_jerk_rms": 64.58597936153814,
+    "max_track_err": 16.338370323839364,
+    "rms_track_err": 1.796931242263138,
+    "time_to_0.1_s": 0.0,
+    "out_of_reach_ticks": 0,
+    "lat_us_median": 2.7910282369703054,
+    "lat_us_mean": 40.96063963515917,
+    "lat_us_p99": 315.1258238358423,
+    "clamp_ticks": 631
+   }
+  },
+  "brownian": {
+   "filter": {
+    "speed_share": 0.1530324154607501,
+    "torque_share": 0.144739311751514,
+    "peak_jerk_rad_s3": 1856.8141744741,
+    "band_jerk_rms": 86.61599267336693,
+    "max_track_err": 1.2726423339692219,
+    "rms_track_err": 0.3576099254213853,
+    "time_to_0.1_s": null,
+    "out_of_reach_ticks": 0,
+    "lat_us_median": 5.957961548119783,
+    "lat_us_mean": 43.463574638735736,
+    "lat_us_p99": 317.7978307940064
+   },
+   "ruckig": {
+    "speed_share": 0.3164395820820028,
+    "torque_share": 0.23949003250913148,
+    "peak_jerk_rad_s3": 4561.290572884915,
+    "band_jerk_rms": 813.0454025837006,
+    "max_track_err": 1.0157913862101937,
+    "rms_track_err": 0.252234399586755,
+    "time_to_0.1_s": 0.33100000000000007,
+    "out_of_reach_ticks": 0,
+    "lat_us_median": 3.9999722503125668,
+    "lat_us_mean": 4.0724776408751495,
+    "lat_us_p99": 5.877095391042481
+   },
+   "ruckig_adaptive": {
+    "speed_share": 0.33839861172122826,
+    "torque_share": 0.2532237995649036,
+    "peak_jerk_rad_s3": 8176.068819976123,
+    "band_jerk_rms": 970.8799406873674,
+    "max_track_err": 0.8623178403362861,
+    "rms_track_err": 0.23938103997595048,
+    "time_to_0.1_s": 0.32500000000000007,
+    "out_of_reach_ticks": 0,
+    "lat_us_median": 6.833986844867468,
+    "lat_us_mean": 57.1240399403905,
+    "lat_us_p99": 317.71065667271614,
+    "clamp_ticks": 0
+   }
+  },
+  "reversal": {
+   "filter": {
+    "speed_share": 1.0035956055871964,
+    "torque_share": 0.6427898482322876,
+    "peak_jerk_rad_s3": 71831.29022336754,
+    "band_jerk_rms": 1163.627321545129,
+    "max_track_err": 39.69014999133758,
+    "rms_track_err": 7.234109508601687,
+    "time_to_0.1_s": null,
+    "out_of_reach_ticks": 0,
+    "lat_us_median": 5.915993824601173,
+    "lat_us_mean": 40.37476906887605,
+    "lat_us_p99": 367.4588183639571
+   },
+   "ruckig": {
+    "speed_share": 0.08034565515933631,
+    "torque_share": 0.11041322382449821,
+    "peak_jerk_rad_s3": 754.868343222359,
+    "band_jerk_rms": 133.97303336941457,
+    "max_track_err": 24.566451442757405,
+    "rms_track_err": 7.644750585262543,
+    "time_to_0.1_s": null,
+    "out_of_reach_ticks": 0,
+    "lat_us_median": 0.16600824892520905,
+    "lat_us_mean": 0.16752013834775425,
+    "lat_us_p99": 0.2080341801047325
+   },
+   "ruckig_adaptive": {
+    "speed_share": 0.16683905510327598,
+    "torque_share": 0.1525338321239011,
+    "peak_jerk_rad_s3": 1008.3062144949907,
+    "band_jerk_rms": 224.98633179871828,
+    "max_track_err": 29.5143917826748,
+    "rms_track_err": 7.996955958552745,
+    "time_to_0.1_s": null,
+    "out_of_reach_ticks": 0,
+    "lat_us_median": 2.707995008677244,
+    "lat_us_mean": 51.348917604627786,
+    "lat_us_p99": 319.75083053112024,
+    "clamp_ticks": 1372
+   }
+  }
+ }
+}
