@@ -117,7 +117,8 @@ def _store_with_lens(tmp_path, intr):
     from ident import boardstore as BS  # noqa: PLC0415
 
     calib = tmp_path / "calibration.json"
-    CalStore(calib, fullsync=False).update(BS.ACTOR["lens"], "lens", lambda d: BS.set_lens(d, BS.lens_section(intr, "test", "t"), {"status": "done"}))
+    CalStore(calib, fullsync=False).update(BS.ACTOR["lens"], "lens", lambda d: BS.set_lens(d, BS.lens_section(intr, "test", "t"), {"status": "done"}),
+                                          create=True)
     return calib
 
 

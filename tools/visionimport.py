@@ -48,7 +48,7 @@ def main(argv: list[str] | None = None) -> int:
         BS.set_lens(d, lens, {"status": "imported", "at": now, "source": a.source.name})
         BS.set_model(d, model, {"status": "imported", "at": now, "source": a.source.name})
 
-    store.update(BS.ACTOR["import"], f"import {a.source.name}", write)
+    store.update(BS.ACTOR["import"], f"import {a.source.name}", write, create=not store.path.exists())
     if sha_file(a.source) != before:
         raise SystemExit(f"{a.source}: changed while it was imported (report-only: the source must not change)")
     print(f"imported {a.source.name} -> {store.path} rev {store.rev()}: lens {lens['quality']}, "

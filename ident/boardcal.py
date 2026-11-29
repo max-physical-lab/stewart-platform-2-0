@@ -208,7 +208,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--runs", type=Path, nargs="*", default=[], help="legsd run files: the legs' theta at each frame's time")
     ap.add_argument("--fix-f", action="store_true", help="lens: f and the center at the model's (the board on the plate)")
     a = ap.parse_args(argv)
-    target = Target(square=a.square, marker=0.75 * a.square)
+    target = Target(square=a.square)  # the target's default marker (the same as the tests' Target(); 0.75 moved the fit by a turn)
     store = CalStore(a.calib)
     now = time.strftime("%Y-%m-%dT%H:%M:%S")
     if a.step == "lens":
@@ -218,7 +218,8 @@ def main(argv: list[str] | None = None) -> None:
         cam = Camera(json.loads(a.rig.read_text())) if a.fix_f else None
         intr = lens_cal(rec, target, cam=cam)
         sec = BS.lens_section(intr, rec.name, now)
-        store.update(BS.ACTOR["lens"], f"lens from {rec.name}", lambda d: BS.set_lens(d, sec, {"status": "done", "at": now, "rec": rec.name}))
+        store.update(BS.ACTOR["lens"], f"lens from {rec.name}", lambda d: BS.set_lens(d, sec, {"status": "done", "at": now, "rec": rec.name}),
+                     create=not store.path.exists())  # the lens is the first step: it creates the store if there is none
         print(f"lens: {intr.views} views, rms {intr.rms:.3f} px ({sec['quality']}) -> {store.path} rev {store.rev()}")
         return
     doc = store.read()
