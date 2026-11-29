@@ -20,7 +20,6 @@ import numpy as np
 from host import tape as _tape
 
 from . import reads as rd
-from .marker import pad
 
 
 FIELDS = ("f5_deferred", "f5_clipped", "stray", "bad_crc", "tx_refused")  # the core's lifetime counters, one each per frame
@@ -172,6 +171,7 @@ class Recorder:
 
         def frame_(f):
             if getattr(f, "ids", None) is not None:  # the board: its seen corners at their ChArUco ids, NaN elsewhere (ident/marker.py)
+                from .marker import pad  # noqa: PLC0415 — (ident/marker loads the camera model: the real hub's frames come in unpadded)
                 px = None if f.marks is None else pad(f.ids, f.marks)
             else:
                 px = getattr(f, "marks", None) if getattr(f, "marks", None) is not None else (None if f.px is None else np.asarray(f.px)[None])
