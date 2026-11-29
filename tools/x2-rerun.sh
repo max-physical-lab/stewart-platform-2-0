@@ -27,23 +27,48 @@ case "$lane" in
   lane-e)     branch=origin/lane-e-p210; label='Lane E (lane-e-p210)'; pre='' ;;
   lane-m0)    branch=origin/claude/busy-fermat-p35c; label='Lane M0-F (busy-fermat-p35c)'; pre='' ;;
   lane-c)     branch=origin/claude/p4-5-entrypoints; label='Lane C (p4-5-entrypoints)'; pre='' ;;
+  m0f-p51)    branch=origin/m0f-p51-real; label='Lane M0-F (m0f-p51-real)'; pre=''
+              extra_files='tests/test_real_emu.py tests/test_real_modes_emu.py tests/test_holdtap.py tests/test_calrecord_emu.py' ;;
   lane-cloud) branch=origin/sd10-real-no-sim; label='lane-cloud-hwc (sd10-real-no-sim)'
               pre='uv run python tools/stages.py exec delivery -- uv run python -m host.delivery; ' ;;
-  *) echo "usage: sh tools/x2-rerun.sh {p0|lane-a|lane-d|lane-d-p38|lane-e|lane-m0|lane-c|lane-cloud} [<sha-or-ref>]" >&2; exit 2 ;;
+  *) echo "usage: sh tools/x2-rerun.sh {p0|lane-a|lane-d|lane-d-p38|lane-e|lane-m0|lane-c|lane-cloud|m0f-p51} [<sha-or-ref>]" >&2; exit 2 ;;
 esac
 target=${ref:-$branch}
+extra_files=${extra_files:-}
+# the lane's extra commands (not pytest): one per line, `name|shell command`; each is a row of the table (PASSED on exit 0)
+extra_cmd_lines() {
+  case "$lane" in
+    m0f-p51) cat <<'CMDS'
+simhash-balance|uv run python -m vision.simhash --mode balance --camera sim
+simhash-catch|uv run python -m vision.simhash --mode catch --camera sim
+simhash-return|uv run python -m vision.simhash --mode return --camera sim
+simhash-rally|uv run python -m vision.simhash --mode rally --camera sim
+CMDS
+    ;;
+  esac
+}
 sha=$(git -C "$ROOT" rev-parse --verify --quiet "$target^{commit}") || { echo "x2-rerun: no commit $target (fetch first?)" >&2; exit 2; }
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/x2-rerun.XXXXXX") || exit 2
 wt="$tmp/wt"
 git -C "$ROOT" worktree add -q --detach "$wt" "$sha" || { echo "x2-rerun: cannot check out $sha" >&2; exit 2; }
 # the list at this commit: the checkout running this script reads the commit's git objects (no sim stack, no felix; --no-project keeps uv from syncing)
 ( cd "$ROOT" && uv run --no-project python tools/x2_candidates.py "$sha" ) > "$tmp/ids.list" || { echo "x2-rerun: cannot list candidates at $sha" >&2; git -C "$ROOT" worktree remove --force "$wt"; exit 2; }
+if [ -n "$extra_files" ]; then  # the lane's extra test files: every test in them joins the list (a superset of the blocked ones)
+  ( cd "$ROOT" && uv run --no-project python tools/x2_candidates.py "$sha" --all $extra_files ) >> "$tmp/ids.list"
+  sort -u "$tmp/ids.list" -o "$tmp/ids.list"
+fi
 n=$(wc -l < "$tmp/ids.list" | tr -d ' ')
 echo "x2-rerun: $label at $sha: $n candidate tests on felix (log: $tmp/run.log)"
 ids=$(tr '\n' ' ' < "$tmp/ids.list")
 ( cd "$wt" && SP2_PLACE=felix sh tools/run.sh -m 2 4 sh -c "${pre}uv run pytest -q -rA -p no:cacheprovider $ids" ) > "$tmp/run.log" 2>&1
 grep -oE '(PASSED|FAILED|ERROR) [^ ]+::[^ ]+' "$tmp/run.log" | awk '{ if (!($2 in s) || $1 != "PASSED") s[$2] = $1 } END { for (k in s) print k "\t" s[k] }' | sort > "$tmp/res.tsv"
 awk -F'\t' 'NR == FNR { s[$1] = $2; next } { print ($1 in s ? s[$1] : "NOT-RUN") "\t" $1 }' "$tmp/res.tsv" "$tmp/ids.list" > "$tmp/table.tsv"
+cmds=$(extra_cmd_lines)
+if [ -n "$cmds" ]; then  # the extra commands, one felix run; each exit code is a row
+  body=$(printf '%s\n' "$cmds" | while IFS='|' read -r name cmd; do printf '%s; echo "CMDRC %s $?"; ' "$cmd" "$name"; done)
+  ( cd "$wt" && SP2_PLACE=felix sh tools/run.sh -m 2 4 sh -c "${pre}$body" ) > "$tmp/cmds.log" 2>&1
+  grep -oE 'CMDRC [^ ]+ [0-9]+' "$tmp/cmds.log" | awk '{ print ($3 == 0 ? "PASSED" : "FAILED") "\tcommand " $2 " (exit " $3 ")" }' >> "$tmp/table.tsv"
+fi
 echo "--- $label at $sha: pass/fail per test ---"
 cat "$tmp/table.tsv"
 echo "--- $label at $sha: counts ---"

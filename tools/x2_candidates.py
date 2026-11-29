@@ -1,4 +1,5 @@
-"""tools/x2_candidates.py <ref>: the X2-blocked candidate tests at a git ref, one `tests/file.py::test_name` per line.
+"""tools/x2_candidates.py <ref> [--all <file>...]: the X2-blocked candidate tests at a git ref, one `tests/file.py::test_name` per line
+(--all: every test in the named files instead).
 
 A test is a candidate when its body calls the simulator (a Plant, World, emulator, Live, SimMachine, shadow or the sim's
 stream/shake/balance builders): the stale-assets gate (balance/fresh.py check_fresh) runs when a Plant is built, so every such
@@ -43,8 +44,18 @@ def candidates(ref: str, path: str) -> list[str]:
     return sorted(set(out))
 
 
+def all_tests(ref: str, path: str) -> list[str]:
+    src = _git("show", f"{ref}:{path}")
+    return [n.name for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name.startswith("test_")]
+
+
 def main(argv: list[str]) -> int:
     ref = argv[1] if len(argv) > 1 else "HEAD"
+    if len(argv) > 2 and argv[2] == "--all":  # every test in the named files (a lane's extra list): tools/x2-rerun.sh
+        for p in argv[3:]:
+            for t in all_tests(ref, p):
+                print(f"{p}::{t}")
+        return 0
     for p in test_files(ref):
         for t in candidates(ref, p):
             print(f"{p}::{t}")
