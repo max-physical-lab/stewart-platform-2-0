@@ -1,0 +1,46 @@
+"""The per-tick record a level hold needs (ident/step_level.py RECIPE, ident/level.py): the host's own ball estimate and the setpoints it
+sent, taken off the tick the way ident/log.py's Recorder takes them (the host's `tick` wrapped on the instance), and written as one
+`hold_<tag>_<k>.npz` when the trial ends: t (s from the release), cmd (n × 6 setpoints), est_pos, est_vel (n × 2, the filter's own ball
+estimate: balance/estimator.py BallKF.x[:, 0], [:, 1]) and trim (6, the host's Host.trim in force; zeros before a calibration)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+
+
+class HoldTap:
+    def __init__(self) -> None:
+        self.rows: list[tuple[float, np.ndarray, np.ndarray, np.ndarray]] = []
+        self.host = None
+
+    def attach(self, host) -> HoldTap:
+        tick = host.tick
+        self.host = host
+
+        def tick_(t, status):
+            q = tick(t, status)
+            x = getattr(getattr(host.mode, "est", None), "x", None)
+            if x is None:  # no estimate yet: the frame has not come (NaN: the analyser counts it as no estimate)
+                pos = vel = np.full(2, np.nan)
+            else:
+                pos, vel = np.asarray(x, float)[:, 0].copy(), np.asarray(x, float)[:, 1].copy()
+            self.rows.append((t, np.array(host.setpoint, float), pos, vel))
+            return q
+
+        host.tick = tick_
+        return self
+
+    def detach(self) -> None:
+        if self.host is not None:
+            self.host.__dict__.pop("tick", None)
+
+    def save(self, path: Path, t0: float, trim) -> Path:
+        """The hold's file (ValueError: no tick was taken). `t0`: the release (link s): the file's t counts from it."""
+        if not self.rows:
+            raise ValueError(f"{path.name}: no tick was recorded: nothing to write")
+        t, cmd, pos, vel = (np.array(c) for c in zip(*self.rows))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        np.savez(path, t=t - t0, cmd=cmd, est_pos=pos, est_vel=vel, trim=np.zeros(6) if trim is None else np.asarray(trim, float))
+        return path

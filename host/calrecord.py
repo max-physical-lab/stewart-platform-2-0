@@ -43,11 +43,11 @@ RECORDABLE: dict[str, Step] = {
     "latency": Step("b", ("latency.npz", "latency_2.npz", "latency_3.npz"), None, "the plate's marker pattern is not decided: the analysers take five points (ident/marker.py MARKS, plate frame), camd tracks a 12x9 ChArUco board (vision/target.py); the printed pattern is the user's choice", camera=True),
     "legmap": Step("c", ("legmap.npz",), None, "the plate's marker pattern is not decided: the analysers take five points (ident/marker.py MARKS, plate frame), camd tracks a 12x9 ChArUco board (vision/target.py); the printed pattern is the user's choice", camera=True),
     "camera": Step("c", ("camera_holds.npz", "camera_still.npz"), None, "the plate's marker pattern is not decided: the analysers take five points (ident/marker.py MARKS, plate frame), camd tracks a 12x9 ChArUco board (vision/target.py); the printed pattern is the user's choice", camera=True),
-    "level": Step("d", ("hold_level_<k>.npz",), None, "needs P5.5b's trial with tier bring-up"),
-    "level-final": Step("d", ("hold_final_<k>.npz",), None, "needs P5.5b's trial with tier bring-up"),
-    "ball": Step("d", ("ball_<b>.npz",), None, "needs P5.5b's trial and the camd tap"),
-    "rally": Step("d", ("rally.json",), None, "needs P5.5b's trial and the wall"),
-    "validate": Step("d", ("script_*.npz", "balance_*.npz", "tap2.npz"), None, "needs P5.5b's trials"),
+    "level": Step("d", ("hold_level_<k>.npz",), "level", camera=True),  # a balance trial with the ball placed by hand (realmodes.start)
+    "level-final": Step("d", ("hold_final_<k>.npz",), "level", camera=True),
+    "ball": Step("d", ("ball_<b>.npz",), None, "the ball drops are a person's, with the camd tap: not recorded by the hub yet"),
+    "rally": Step("d", ("rally.json",), None, "rally is a trial of its own (P5.7): not on the real machine yet"),
+    "validate": Step("d", ("script_*.npz", "balance_*.npz", "tap2.npz"), None, "its scripts and the second tap are not on the hub yet"),
 }
 
 
@@ -195,4 +195,20 @@ def collect(name: str, dest: Path) -> Path:
     return dest
 
 
-RECORDERS: dict[str, Any] = {"can": can, "h5": h5, "servo": servo}
+def level(live, page, msg: dict) -> dict:
+    """One level hold (ident/step_level.py RECIPE): a balance trial of START + WINDOW + 0.2 s with its record `hold_<tag>_<k>`
+    (tag: level | final). The ball is put at the centre and released by hand when the trial starts; the hold's file is written when it
+    ends (host/realdrive.py hold -> host/holdtap.py). Only base k=0 (home): a plan base is not on the real machine yet."""
+    from host import realmodes  # noqa: PLC0415
+    from ident.level import START, WINDOW  # noqa: PLC0415 — numpy only (ident/calibrate.py's HOLD_S is START + WINDOW)
+
+    k = int(msg.get("k", 0))
+    if k != 0:
+        raise ValueError(f"calrun.record {msg['step']}: base {k}: only home (k 0) is offered on the real machine (a plan base is not yet)")
+    tag = "final" if msg["step"] == "level-final" else "level"
+    name = f"hold_{tag}_{k}"
+    realmodes.start(live, page, {"mode": "balance", "secs": START + WINDOW + 0.2, "record": name})
+    return {"record": name, "file": str(runs_dir() / f"{name}.npz")}
+
+
+RECORDERS: dict[str, Any] = {"can": can, "h5": h5, "servo": servo, "level": level}

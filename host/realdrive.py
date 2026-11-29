@@ -28,6 +28,7 @@ class Drive:
     meter: Any
     trial_sig: str
     trial_mark: Any
+    hold_tap: Any  # a level hold's record (host/holdtap.py), or None
     completed: float
     _stop: Any
     _stop_epoch: int
@@ -56,6 +57,7 @@ class Drive:
         """A real trial the page `page` started (host/realmodes.py start, after the session's Balance is installed): its clock from now,
         its meter, and its recording (`rec`, made by the caller so a bad name is refused before anything moves), tapped from the same tick."""
         from . import realmodes  # noqa: PLC0415 (realmodes calls this: loaded after it)
+        from .holdtap import HoldTap  # noqa: PLC0415
         from .trialmeter import Meter, Trial  # noqa: PLC0415
 
         s = self.session
@@ -69,6 +71,7 @@ class Drive:
             if rec is not None:
                 rec.attach(h, s.machine, s.runner)
             self.recording = rec
+            self.hold_tap = HoldTap().attach(h) if tr.record is not None and tr.record.startswith("hold_") else None
 
     def hold(self, why: str | None = None, keep_label: bool = False) -> None:
         """The host holds where it is (never a Release); with `why` (the watchdog's) it is logged and told to the pages. `keep_label`:
@@ -82,6 +85,10 @@ class Drive:
             tr, mt, mark = self.trial, self.meter, self.trial_mark
             self.trial = self.meter = None
             trial_done = tr is not None and tr.over(s.host.t) and why is None
+            ht, self.hold_tap = self.hold_tap, None
+            trim = None if s.host.trim is None else s.host.trim.copy()
+            if ht is not None:
+                ht.detach()
             s.host.mode, self.started_by = Hold(s.host.setpoint), None
             rec, self.recording = self.recording, None
             if rec is not None:
@@ -96,6 +103,9 @@ class Drive:
             ev = realmodes.finish(tr, mt, ended, self.trial_sig, self.spec.kind, realmodes.store_path(self.spec.kind), overrun)
             self._out({"type": "trial", "stage": tr.stage, "mode": tr.mode, "ended": ended, "ok": bool(ev and ev.ok), "run": tr.record})
             done = trial_done
+            if ht is not None and trial_done:  # the level hold's file, as ident/step_level.py reads it (calrecord.runs_dir)
+                from . import calrecord  # noqa: PLC0415
+                ht.save(calrecord.runs_dir() / f"{tr.record}.npz", tr.t0, trim)
         if rec is not None:
             realrecord.save_soon(self, rec, "done" if done else why or "stopped")
         if why is not None:

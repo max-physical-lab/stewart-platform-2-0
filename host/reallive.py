@@ -47,6 +47,7 @@ class RealLive(Stops, Drive):
         self.completed = 0.0  # the largest script scale run to its end in this session (realscripts.max_scale)
         self.recording: realrecord.Recording | None = None  # the tap on the host while a recorded script runs (under runner.lock)
         self.trial, self.meter, self.trial_sig, self.trial_mark = None, None, "none", None  # a real trial (realdrive.start_trial), under runner.lock
+        self.hold_tap = None  # a level hold's per-tick record (host/holdtap.py), under runner.lock
         self.stage_max: str | None = None  # --stage-max (08 §11): the furthest stage this deploy opens; None: none (realmodes.start refuses)
         self.gate, self.still, self.fatal = RealGate(watched=False), None, False
         self.board = None  # the board record running or last run (host/boardrec.py; calverbs.board_record)
