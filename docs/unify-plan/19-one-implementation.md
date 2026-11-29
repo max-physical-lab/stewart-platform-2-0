@@ -84,7 +84,7 @@
 
 | # | 概念 | 副本（M／T） | 格子 | 唯一的那份 | 移除它的列 | 守衛 |
 |---|---|---|---|---|---|---|
-| 6.1 | 錄製（tape）格式 `sp2.tape/1` | T：`host/tape.py`（`DT` `:26`、讀寫）、`host/tapeout.py`、`host/tape_export.py`；M 無 `host/tape.py`（M 的 `host/tapestat.py` 已 import 它的 DT，故 M 上是斷的） | 介面（replay）／host.server | T 的 `host/tape.py` | P4.3（已列） | §13-F：只有 `host/tape.py` 寫 `*.tape.jsonl.gz` |
+| 6.1 | 錄製（tape）格式 `sp2.tape/1` | T：`host/tape.py`（`DT` `:26`、讀寫）、`host/tapeout.py`、`host/tape_export.py`；M 無 `host/tape.py`；M 的 `host/tapestat.py` 不依賴 tape（DT 語意仍留在 `legs/record.py`） | 介面（replay）／host.server | T 的 `host/tape.py` | P4.3（已列） | §13-F：只有 `host/tape.py` 寫 `*.tape.jsonl.gz` |
 | 6.2 | legsd 錄製 `{"kind": …}` 列 | M：`host/legs/record.py:81`、`:104`；T：`host/legs/record.py` 只剩 3 行（已退化） | 機器 real（應消失） | `host/tape.py` | P1.7、P4.3 | §13-F |
 | 6.3 | 回放格式 `hwc.run/1` | M：`host/record.py:7,90,101`（`hwc.run/1`）、`host/realrecord.py:1,85,124`；T：同檔，`realrecord.py:7` 說「tape 是來源、write_run」 | 介面（replay 頁） | 由 `host/tape.py` 匯出（`tape_export.py`），不另寫 | P4.3；**決定 D2** | §13-F |
 | 6.4 | 影子的 wire 紀錄 | `host/shadow/wiretap.py`（M／T，名稱不得撞 `tape`，P2.2） | 影子 | 取 tape 的讀取器（P4.3） | P2.2（已列） | §13-F（命名） |
@@ -121,8 +121,8 @@
 |---|---|---|---|---|---|---|
 | 9.1 | 每軸 lag＝命令 − 讀數（無延遲補償） | `web/control/panels/legbars.js:15–19` `legLag` | 與主機 `tapestat.stat` 的誤差定義不同（主機扣掉延遲）；同一個數字兩種算法 | host.server 算，頁面顯示 | P4.3c／P1.14g | §13-H：頁面不得含 `theta_cmd` 相減 |
 | 9.2 | 拖曳姿態（指標射線 → pose） | `web/control/dragmath.js:33` `dragPose` | 把點換成 pose 目標；主機的 IK 才算關節 | 頁面只送目標 pose；**判定為可接受**（非關節解） | — | §13-H：無 `inverse`／`ik` 名稱 |
-| 9.3 | 投擲規格的換算（`command`、`toLog`、`fromLog`、`RANGE`、`ENVELOPES`、`randomShot`） | `web/control/catch/throwspec.js:17,45,50,56,65,67` | 與 `host/catchspec.py` 同職；範圍表兩處 | `host/catchspec.py` 給表，頁面只讀 | **P1.14f／P5.x**（決定 D3） | §13-H：範圍表只在 catchspec |
-| 9.4 | 圓盤裁切（投擲點在半徑內） | `web/control/catch/pitcher.js:18–25` `clampDisc` | 主機也有 `AIM_RANGE` 裁切（`host/commands.py:87`） | 主機裁，頁面顯示裁後值 | 同 9.3 | §13-H |
+| 9.3 | 投擲規格的換算（`command`、`toLog`、`fromLog`、`RANGE`、`ENVELOPES`、`randomShot`） | `web/control/catch/throwspec.js:17,45,50,56,65,67` | 同類範圍表另有 `host/rallylive.py:34` `RANGE`、`host/commands.py:87` `AIM_RANGE`（三份，同為 distance／azimuth／height 的界）；Python 端發球模型在 `host/pitch.py`（未逐行比對） | 範圍表只留 Python 一份，頁面只讀 | **P1.14f／P5.x**（決定 D3） | §13-H：範圍表只在一處（D3 指定） |
+| 9.4 | 圓盤裁切（投擲點在半徑內） | `web/control/catch/pitcher.js:18–25` `clampDisc` | 主機也有 `AIM_RANGE` 裁切（`host/commands.py:87`，同類界） | 主機裁，頁面顯示裁後值 | 同 9.3 | §13-H |
 | 9.5 | 旋轉與 atan2 的顯示換算 | `web/control/catch/pitcher.js:156`；`web/replay/wall.js`（sin/cos） | 顯示用，可接受 | 留頁面（僅顯示） | — | — |
 
 ## 10. sim／emu／real 路徑的重複 host.server 邏輯
@@ -130,7 +130,7 @@
 | # | 概念 | 副本（M／T） | 格子 | 唯一的那份 | 移除它的列 | 守衛 |
 |---|---|---|---|---|---|---|
 | 10.1 | real 的迴圈與運動引擎 | M：`host/legs/engine.py`（`Engine`）＋`daemon.py`；T：`host/crankrig/engine.py` | 機器 real（HIL）→ 應併入 host.server | `host/crankrig/engine.py` | P1.7、P1.8、P1.14b | §13-A |
-| 10.2 | real 的執行器（`RealRunner`／`RealLive`／`RealMachine`／`RealSession`／`RealConsole`／`RealCmd`／`RealRig`） | `host/realrun.py:32`、`host/reallive.py:49`、`host/realmachine.py:34`、`host/realsession.py`、`host/realconsole.py`、`host/realcmd.py`、`host/realrig.py`（T 之外的 M 也有 7 個，互相呼叫） | 機器 real | 一個 `RealMachine`（machine.py 的 Protocol 實作）；其他為 CLI／顯示 | P1.5、P1.8、P1.14b（部分）；**新增 P1.14f 內含** | §13-A（`class Real*` 數量上限） |
+| 10.2 | real 的執行器（`RealRunner`／`RealLive`／`RealMachine`／`RealSession`／`RealConsole`／`RealCmd`／`RealRig`） | `host/realrun.py:32`、`host/reallive.py:49`、`host/realmachine.py:34`、`host/realsession.py`、`host/realconsole.py`、`host/realcmd.py`、`host/realrig.py`（M 有 7 個：realcmd、realconsole、realrun、realscripts、realsession、reallive、realmachine；T 另有 realrig） | 機器 real | 一個 `RealMachine`（machine.py 的 Protocol 實作）；其他為 CLI／顯示 | P1.5、P1.8、P1.14b（部分）；**新增 P1.14f 內含** | §13-A（`class Real*` 數量上限） |
 | 10.3 | sim 機器 | `host/machine.py:81` `SimMachine`、`host/simulate.py:46` `Simulator`（M＝T，各自 loop） | 機器 sim（MIL） | `host/machine.py:81`（`Machine` Protocol `:69`） | P1.1、P1.14f（simulate 的 `/api/simulate` 只在 sim 掛，00-R9） | §13-A |
 | 10.4 | emu 的 plant（兩種） | `host/emu/plants.py:23` `CrudePlant`、`:59` `MujocoPlant`；`host/emu/rig.py:57,59` 依旗標選擇 | 機器 emu（SIL） | 保留兩者但**選擇由 `--plant` 單一參數**；`CrudePlant` 必須標為「快速近似」 | 決定 D4 | §13-A（emu 只用 `host/emu/plants.py` 的 `Plant` 型別） |
 | 10.5 | emu 的驅動 zero | `host/emu/drivelink.py:58` `zero(t)` | 機器 emu | 經 `machine` 的歸零（P1.14c） | P1.14c | §13-C |
@@ -176,13 +176,13 @@ Repo 規則測試用 AST／字串掃描（與 `test_repo_rules` 同型），每�
 - **E. 運動模型**：多項式樣式（`10 *` … `15 *` … `6 *`，或 AST 常數 10/15/6 的 BinOp 組合）只允許 `host/plan.py`；`(1 - np.cos` 與 `np.cos(np.pi` 的 run 形狀只允許 `host/crankrig/run.py`；`def smoothstep` 只允許 `host/scripts.py`。
 - **F. 錄製**：`*.tape.jsonl`、`sp2.tape/1` 字面值的寫入只在 `host/tape.py`、`host/tapeout.py`；`hwc.run/1` 的寫入只在 `host/tape_export.py`；`from host.legs.record` 不得存在。
 - **G. FK/IK**：`class CrankIK`、`def pose_rotation` 只在 `balance/kin.py`；`space/`、`twin/` 的 FK 函式以**等價測試**（隨機 1000 個 q，`np.allclose` 1e-9）對 `CrankIK.forward` 比對（測試而非禁止，因為 numba 核心需要）。JS：`function plateEuler`、ZYX Euler 字面值只在 hwc。
-- **H. 頁面**：`web/control/**/*.js` 不得含 `theta_cmd` 相減（`- …theta`）、`inverse(`、`ik(`；範圍表 `RANGE = {` 與 `ENVELOPES = {` 只在 `host/catchspec.py` 的鏡像（允許 `throwspec.js` 只讀 JSON 表）。
+- **H. 頁面**：`web/control/**/*.js` 不得含 `theta_cmd` 相減（`- …theta`）、`inverse(`、`ik(`；範圍表（`RANGE = {`、`ENVELOPES = {`、`AIM_RANGE = {`）只在 Python 一份（D3）；`throwspec.js` 只讀該表。
 
 ## 14. 決策（需協調者或使用者裁定；稽核不替代）
 
 - **D1 運動 profile**：min-jerk（plan）、cosine（run）、smoothstep（scripts）是三種曲線。建議：`host/plan.py` 收納三者，命名 `profile_minjerk`、`profile_cosine`、`profile_smoothstep`，腳本與 run 都 import；若要保留 smoothstep 的語意，在檔內寫明它不是 min-jerk。
 - **D2 錄製**：`sp2.tape/1` 為唯一錄製格式；`hwc.run/1` 只當匯出格式。建議採用。
-- **D3 投擲規格**：`host/catchspec.py` 為表與換算的唯一來源，頁面只讀。
+- **D3 投擲規格**：三份範圍表（`host/rallylive.py:34`、`host/commands.py:87`、`web/control/catch/throwspec.js:56`）合併為一份（指定擁有者後，頁面只讀）。
 - **D4 emu plant**：`CrudePlant` 與 `MujocoPlant` 是兩個真實的選項（快速 vs 真力學），建議保留但改為單一參數，不得在 `rig.py` 硬分支。
 
 ## 15. 未覆蓋與限制
