@@ -57,6 +57,7 @@ from scipy.spatial import ConvexHull
 from .glb import mesh
 from .home import compose, forward, home_q, inverse
 from .cuts import split, steps
+from .decomp import convex_pieces
 from .outer import outer
 from .slab import prisms
 from .tessellation import CHORD
@@ -91,10 +92,11 @@ RULES = {
     "motor_block": Rule(["drive/motor_block"], "hull", "A"),
     "crank_hub": Rule(["crank/hub"], "hull"),  # meets a rod's end plate at the machine's roll −36° extreme
     "gear_output": Rule(["drive/gearbox/output"], "hull"),  # meets the next leg's rod end plates past a power cut
-    # one hull 2.63× the part (fat_ok on the certified poses only): the stamp-day drags pressed each into the
-    # neighbouring clamp_b 2.4–2.8 mm with the meshes touching (d 0). 3 slabs along the long axis, as end_plate_a
-    "crank_yoke_a": Rule(["crank_yoke/clamp_a"], "hull", "R1", tol=TOL / 4),
-    "crank_yoke_b": Rule(["crank_yoke/clamp_b"], "hull", "R1", tol=TOL / 4),
+    # one hull 2.63× the part overlapped the neighbouring clamp_b by 2.4–2.8 mm; every cut along one axis left the
+    # sum of its slabs' hulls at 2.3–2.4× (the concavity is inside each slab). Convex pieces (twin/decomp.py, CoACD)
+    # tighten it: 1.87× in 32 pieces, each grown like any proxy
+    "crank_yoke_a": Rule(["crank_yoke/clamp_a"], "decomp"),
+    "crank_yoke_b": Rule(["crank_yoke/clamp_b"], "decomp"),
     # a hull, not the least capsule on Rr it was: its caps stood 2.6 mm past the tube's flat ends (the
     # survey declared 346 pairs with it, 326 without, on the one-hull block; 426 on the cut one)
     "rod": Rule(["rod/rod"], "hull"),
@@ -220,6 +222,10 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
         pts = np.vstack([V @ where[pid][2][0].T + where[pid][2][1] for pid, (V, _) in zip(ids, meshes)])
         faces = np.vstack([F + sum(len(V) for V, _ in meshes[:k]) for k, (_, F) in enumerate(meshes)])
         px = {"body": body, "parts": ids, "leg": g["index"] if g is not None else None}
+        if rule.shape == "decomp":  # convex pieces (twin/decomp.py): one geom each, grown as any proxy
+            out |= {f"{nm}.{k}": {**px, "verts": outer(piece, PAD + rule.tol, rule.tol)}
+                    for k, piece in enumerate(convex_pieces(pts, faces))}
+            continue
         whole = rule.shape == "hull" and rule.split == 1 and not rule.axis
         if whole and not rule.fat_ok and (fat := fatness(pts, faces)) > FAT:
             raise ValueError(f"proxy {nm}: its hull is {fat:.2f}x the part's volume (limit {FAT:g}) and fills the "
@@ -234,9 +240,9 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
             else:
                 assert g is not None and rule.axis is not None  # a hull cut at its steps: a leg part's, on a leg joint
                 cut = steps(pts, faces, _axis(g, rule.axis, bodies[body]["frame"])[1])
-            out |= {f"{nm}.{k}": {**px, "verts": outer(piece, PAD, rule.tol)} for k, piece in enumerate(cut)}
+            out |= {f"{nm}.{k}": {**px, "verts": outer(piece, PAD + rule.tol, rule.tol)} for k, piece in enumerate(cut)}
             continue
-        px["verts"] = outer(pts, PAD, rule.tol)
+        px["verts"] = outer(pts, PAD + rule.tol, rule.tol)
         out[nm] = px
     return out
 

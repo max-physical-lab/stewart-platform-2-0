@@ -1,0 +1,49 @@
+"""twin/decomp.py: a concave closed mesh as convex pieces, and every grown piece (twin/outer.py, PAD + tol) holds the mesh's
+points with a margin: the contact proxy never lies inside the part it guards (the mesh's own points, mesh -> proxy)."""
+
+import numpy as np
+from scipy.spatial import ConvexHull
+
+from twin.decomp import MAX_PIECES, convex_pieces
+from twin.outer import outer
+from twin.tessellation import CHORD
+
+L = np.array([(0, 0), (20, 0), (20, 5), (5, 5), (5, 20), (0, 20)], float)  # an L in the plane, mm
+
+
+def l_prism(h: float = 10.0):
+    """A closed L-shaped prism (outward faces) as (vertices, triangles)."""
+    n = len(L)
+    V = np.vstack([np.c_[L, np.zeros(n)], np.c_[L, np.full(n, h)]])
+    F = [[0, i, i + 1] for i in range(1, n - 1)]  # bottom cap (fan from vertex 0)
+    F += [[n + 0, n + i + 1, n + i] for i in range(1, n - 1)]  # top cap
+    for i in range(n):
+        j = (i + 1) % n
+        F += [[i, j, n + j], [i, n + j, n + i]]  # side walls
+    F = np.array(F, int)
+    a, b, c = (V[F[:, k]] for k in range(3))
+    if np.einsum("ij,ij->i", a, np.cross(b, c)).sum() < 0:  # make them outward
+        F = F[:, ::-1]
+    return V, F
+
+
+def depth(verts: np.ndarray, x: np.ndarray) -> float:
+    """How far inside the polytope of `verts` the point x lies (mm; < 0 outside)."""
+    eq = ConvexHull(verts).equations
+    return float(-(eq[:, :3] @ x + eq[:, 3]).max())
+
+
+def test_an_l_is_cut_into_convex_pieces_within_the_limit():
+    V, F = l_prism()
+    pieces = convex_pieces(V, F)
+    assert 2 <= len(pieces) <= MAX_PIECES
+    assert sum(ConvexHull(p).volume for p in pieces) < 2 * ConvexHull(V).volume  # the cut hugs the L, not its hull
+
+
+def test_every_mesh_point_is_inside_its_grown_piece_with_the_pad_margin():
+    V, F = l_prism()
+    pieces = convex_pieces(V, F)
+    grown = [outer(p, CHORD + CHORD, CHORD) for p in pieces]  # what twin/proxies.py grows (PAD + tol)
+    for v in V:
+        best = max(depth(g, v) for g in grown)
+        assert best >= CHORD * 0.9, f"mesh point {v} lies {best:.4f} mm inside its proxies (want >= PAD {CHORD})"
