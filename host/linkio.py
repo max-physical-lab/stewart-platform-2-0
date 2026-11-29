@@ -23,6 +23,7 @@ from . import owner
 from .linklog import EventLog, RawLog  # noqa: F401 — re-exported
 
 WRITE_TIMEOUT = 0.005  # s a write may wait for the pipe: the tick is 1.25 ms, a CDC write is ~0.1 ms; a stuck one is link trouble
+REAL_WRITE_TIMEOUT = 0.08  # s a real CDC port's write may wait: X62 hotfix (the G474 holds 250 ms of silence; 5 ms refused 5-8 ms writes as link loss)
 
 
 class LinkClosed(OSError):

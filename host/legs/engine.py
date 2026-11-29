@@ -27,10 +27,19 @@ HZ = 200.0  # loop rate
 ENABLE_TIMEOUT, RELEASE_RETRY, RELEASE_TIMEOUT = 6.0, 1.0, 12.0  # s
 
 
+def _stat_of(buf: list) -> dict:
+    """runstat.stat of a run buffer (the worker's job, in this process: the thread path, for tests and the no-pool case)."""
+    try:
+        return runstat.stat([b[0] for b in buf], [b[1] for b in buf], [b[2] for b in buf])
+    except Exception as e:  # noqa: BLE001
+        return {"slow": True, "error": repr(e)}
+
+
 class Engine:
-    def __init__(self, session, runs_dir: str, link_log: str = "", machine: str = ""):
+    def __init__(self, session, runs_dir: str, link_log: str = "", machine: str = "", stat_pool=None):
         """`machine`: the spec's text (`emu`, `real:<dev>`), written in every run's header so a table of runs says where each was made."""
         self.s, self.m, self.clock = session, session.machine, session.clock
+        self.stats = stat_pool  # X62: the run statistics in a worker process (host/legs/statpool.py); None: a thread (tests)
         self.runs_dir, self.link_log, self.machine = runs_dir, link_log, machine
         session.runner.stop()  # (we are the only sender)
         self.zero = np.degrees(session.calib.zero_error)  # deg per leg: the encoders' zero error (the host takes it out of reads and sends)
@@ -108,14 +117,23 @@ class Engine:
         if run is None or not run.end(phase, why, self.clock.now(), loop=self.loop.window()):
             return
         self.s.log.add("run", phase=phase, why=why, prog=run.prog, file=run.file)
-        if run.file:  # the delay and the error left after it (a run stopped before its first commanded tick: slow, n 0): off the control thread (the fit is ~0.1 s of numpy)
-            threading.Thread(target=self._run_stat, args=(run,), daemon=True).start()
+        if run.file:  # the delay and the error left after it (a run stopped before its first commanded tick: slow, n 0): off the tick (X62)
+            self._stat_job(run)
         self.log("run", phase, why)
 
-    def _run_stat(self, run: Run) -> None:
-        """runstat.stat of the run's ticks -> run.stat, one {"kind": "stat"} line at the end of its file, the log."""
+    def _stat_job(self, run: Run) -> None:
+        """The run's stat: a worker process (StatPool) hands back its result on the reader thread; with no pool, a thread does the fit."""
+        buf = list(run.buf)  # (the run has ended: no more ticks append to it)
+        if self.stats is not None:
+            self.stats.submit(buf, lambda res: self._stat_done(run, res))
+        else:
+            threading.Thread(target=lambda: self._stat_done(run, _stat_of(buf)), name="run-stat", daemon=True).start()
+
+    def _stat_done(self, run: Run, res: dict) -> None:
+        """The stat's result -> run.stat, one {"kind": "stat"} line at the end of its file, the log."""
         try:
-            res = runstat.stat([b[0] for b in run.buf], [b[1] for b in run.buf], [b[2] for b in run.buf])
+            if "error" in res:
+                raise RuntimeError(res["error"])
             assert run.file is not None
             run.settle()  # the writer has the end line down: the stat goes after it
             record.append_stat(run.file, res)

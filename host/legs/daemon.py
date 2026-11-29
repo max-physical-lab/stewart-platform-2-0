@@ -28,6 +28,7 @@ from host.realsession import Session
 
 from . import ops
 from .engine import HZ, Engine
+from .statpool import StatPool
 from .looptime import LoopStats
 from .page import PAGE
 
@@ -190,7 +191,7 @@ def main(argv=None) -> None:
     session = None
     try:
         session = open_session(spec, args.scale, runs, stamp)
-        Daemon(Engine(session, runs, f"link-{stamp}.jsonl", str(spec)), ctl, args.bind, args.port).serve()
+        Daemon(Engine(session, runs, f"link-{stamp}.jsonl", str(spec), stat_pool=StatPool()), ctl, args.bind, args.port).serve()
     except Terminated as e:  # before the loop (the link was coming up) or in the close
         print(f"terminated by {e}", flush=True)
     finally:
