@@ -39,10 +39,6 @@ SPACE = [  # the motion space and what is derived from it (was `npm run space`, 
     "uv run python -m space space",
     "uv run python -m twin.constrain",
     "uv run python -m balance.envelope",
-    "uv run python -m catching.heave",
-    "uv run python -m catching.lateral",
-    "uv run python -m catching.tiltreach",
-    "uv run python -m returning.sheet",
     "uv run python -m balance.contacts",
 ]
 PIPELINES = {

@@ -3,7 +3,6 @@
     ap = Applied.load("calibration/calibration.json")
     ap.trim(host)                      # homing offsets -> Host.cal / Host.trim
     cam = ap.camera(Camera(rig))       # the camera the host reads frames with: the board's model, else the camera step's delta
-    ball = ap.ball(BALLS["tennis"])    # fitted restitution -> the ball the host plans with; ap.law(ball), ap.wall_of(Wall())
     tau = ap.lag(default)              # the camera latency the balancer compensates for (s): the latency step's, else `default`
     kf = ap.kf_noise(cam)              # the measured noise as the ball's Kalman filter wants it, or None
 
@@ -16,7 +15,7 @@ Nothing here imports balance.camera at the top (it loads mujoco): the camera and
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -30,11 +29,7 @@ PLACEHOLDERS = {
     "camera latency": ("latency", "20 ms (balance/sensor.py CameraSpec)"),
     "camera pose, focal scale, principal point": ("camera", "the rig's pinhole (rig.json camera)"),
     "camera noise": ("camera", "0.3 px"),
-    "ball golf, pingpong: e(v_n), lambda": ("ball", "returning/law.json from the plant's own impacts"),
-    "ball tennis: e(v_n), lambda": ("rally", "returning/law.json"),
-    "wall: distance, azimuth, e_w": ("rally", "the setup's 0.30 m, 270 deg, 0.75"),
     "leg table and signs signed off": ("legmap", "the CAD's order"),
-    "ball mu, e_x (angled drops, 5.1)": (None, "literature / prior: unidentifiable in the strike regime, the angled-drop fit is not built"),
     "rolling dead band (level.FLOOR)": (None, "0.03 deg assumed [open] 8 #4: a tilt ladder of 0.05-0.2 deg on the real ball"),
     "back-drive friction, belt compliance, plate mass": (None, "0 / CAD [open] 8 #6: not extracted from the logs yet"),
     "lens distortion, acrylic index and thickness": (None, "a distortion-free pinhole + the rig's slabs [open] 8 #9"),
@@ -84,9 +79,7 @@ class Applied:
         sv = pick("servo", "servo")
         cam, lat = pick("camera", "camera"), pick("latency", "latency")
         z = d.get("zero") if "level-final" in ok else None
-        rally, balls = pick("rally", "rally"), dict(pick("ball", "ball") or {})
-        if rally:
-            balls["tennis"] = rally["tennis"]
+        rally, balls = None, None  # (ball and wall fits: no step produces them since the ball modes left)
         bm = (d.get("board") or {}).get("model")
         base = (d.get("steps") or {}).get("baseline", {}).get("status") == "done"
         model_ok = base and isinstance(bm, dict) and not bm.get("stale") and not bm.get("twin_suspect")
@@ -143,30 +136,6 @@ class Applied:
         plate = cam.center + np.array([0.0, 0.0, cam.plate_top])
         dist = float(np.linalg.norm(cam.eye - plate))
         return KFSpec(meas_mm=float(self.noise_px) * dist / cam.f)
-
-    def ball(self, nominal):
-        """The ball with its restitution corrected by the fit: × (fitted e(v_n) / the nominal law's), over v_n >= 2 m/s."""
-        rec = (self.balls or {}).get(nominal.name)
-        if rec is None:
-            return nominal
-        from returning.strike import law as law_of  # noqa: PLC0415
-        nom = law_of(nominal)
-        vn = np.array(rec["e_v"])
-        m = vn >= 2.0
-        ratio = float(np.median(np.array(rec["e_val"])[m] / np.interp(vn[m], nom.e_v, nom.e_val)))
-        return replace(nominal, restitution=nominal.restitution * ratio)
-
-    def law(self, nominal):
-        """returning.strike.Law of the fitted record, or the nominal ball's own."""
-        from returning.strike import Law  # noqa: PLC0415
-        from returning.strike import law as law_of  # noqa: PLC0415
-        rec = (self.balls or {}).get(nominal.name)
-        return law_of(nominal) if rec is None else Law(tuple(rec["e_v"]), tuple(rec["e_val"]), rec["lam"], rec["mu"], "fit", rec.get("fit", {}))
-
-    def wall_of(self, nominal):
-        """balance.wall.Wall at the measured place with the learned restitution."""
-        w = self.wall
-        return nominal if w is None else replace(nominal, distance=w["distance"], azimuth=w["azimuth"], e=w["e"])
 
     def placeholders(self) -> dict[str, str]:
         """What is still the nominal model, and why: {name: the value it stands for}."""

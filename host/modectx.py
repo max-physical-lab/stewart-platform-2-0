@@ -1,16 +1,9 @@
-"""What a ball mode is built from (host/automodes.py build): one context, read off the sim session (`from_live`) or, later,
-the real one (`from_real`, P5.1's real half: host/realsession.py's Balance moves here), so both build the same objects.
-
-The fields are exactly what automodes, returner.of and rallylive.of read off the live session before (the same objects,
-not copies: tests/test_modectx.py), plus the two that differ between sim and real: `offtick` (the plans off the tick:
-"model" in the sim, the wall clock's "wall" on the real machine, catching/offtick.py) and `set_wall` (the plant's wall,
-the sim's world only; None on the real machine). `glide` is the one way home a Return or Rally plans when the sheets
-start off the centre line (it was written twice).
-"""
+"""What a control-model mode is built from (host/automodes.py build): one context, read off the sim session (`from_live`) or the
+real one (`from_real`), so both build the same objects (the same objects as the session's, not copies: tests/test_modectx.py)."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -35,42 +28,27 @@ class ModeContext:
     spec: Any  # balance.control.ControlSpec (tilt_max under the certified cap)
     planner: Any  # Motion(rig, RATE).planner: plan_path's
     next_tick: Callable[[], float]  # the host's next tick time (an approach's t0)
-    return_aim: Mapping[str, float]  # Return's target (host/returner.py AIM)
-    rally_aim: Mapping[str, float]  # Rally's wall setup (host/rallylive.py AIM)
-    rally_cam: dict  # the camera's learners kept across Rally's entries (host/rallylive.py carry)
-    set_wall: Callable | None  # the plant's wall (the sim's world); None: no world to put one in
-    offtick: str  # catching/offtick.py mode of the plans off the tick
     warm: Callable[[], None] | None  # what to compile before the mode runs (the sightline model), or None
 
-    def glide(self) -> Callable[[Any], Any]:
-        """setpoint -> a plan home from it (host/plan.py plan_path, half a second's blend): Return's and Rally's way back."""
-        from .plan import plan_path
-        from .rate import RATE
-
-        home = np.asarray(self.home, float)
-        return lambda sp: plan_path(self.planner, RATE, [np.asarray(sp, float), home], 0.5)
 
 
 def from_live(live) -> ModeContext:
-    """The sim session's context: the fields automodes, returner and rallylive read off `live` (host/live.py)."""
+    """The sim session's context: the fields automodes reads off `live` (host/live.py)."""
     from balance.control import pivot
-
-    from . import automodes  # (its PLANNER: the sim's offtick mode, which tests set)
 
     p = live.plant
     visual = p.visual
     return ModeContext(
         kind="sim", home=p.home, rig=p.rig, ball_name=live.ball, ball=p.ball, pivot=pivot(p), camera=live.sensor.cam,
         kf=live.kf, lag=live.lag, spec=live.spec, planner=live.motion.planner, next_tick=lambda: live.runner.next,
-        return_aim=live.return_aim, rally_aim=live.rally_aim, rally_cam=live.__dict__.setdefault("rally_cam", {}),
-        set_wall=p.set_wall, offtick=automodes.PLANNER, warm=None if visual is None else (lambda: visual.at(p.d)))
+        warm=None if visual is None else (lambda: visual.at(p.d)))
 
 
 def from_real(live, scale: float) -> ModeContext:
     """The real machine's context (a served session or the emulator's; `live.session` is its Session): the ball, camera and lag are the
     calibration's where it has fitted them (host/applied.py), the nominal model where not; the tilt cap is scale × the certified one
     (`tilt_cap`, the readiness gate's own reading). ValueError when the cap cannot be read: nothing is built. Starting the mode is
-    host/realmodes.py's; the pieces are the sim's (automodes.build, returner.of, rallylive.of) read off this context."""
+    host/realmodes.py's; the pieces are the sim's (automodes.build) read off this context."""
     from dataclasses import replace  # noqa: PLC0415
 
     from balance.ball import BALLS  # noqa: PLC0415
@@ -78,7 +56,6 @@ def from_real(live, scale: float) -> ModeContext:
     from balance.control import ControlSpec, pivot  # noqa: PLC0415
     from balance.scenarios import lag  # noqa: PLC0415
 
-    from .aims import RALLY_AIM, RETURN_AIM  # noqa: PLC0415
     from .motion import Motion  # noqa: PLC0415
     from .rate import RATE  # noqa: PLC0415
 
@@ -92,13 +69,11 @@ def from_real(live, scale: float) -> ModeContext:
     rig, ball_name = plant.rig, s.ball
     applied = _applied()
     cam = Camera(rig) if applied is None else applied.camera(Camera(rig))
-    ball = BALLS[ball_name] if applied is None else applied.ball(BALLS[ball_name])
+    ball = BALLS[ball_name]
     tau = lag(ball_name) if applied is None else applied.lag(lag(ball_name))
     return ModeContext(
         kind="real", home=plant.home, rig=rig, ball_name=ball_name, ball=ball, pivot=pivot(plant), camera=cam, kf=KF, lag=tau,
-        spec=spec, planner=Motion(rig, RATE).planner, next_tick=lambda: s.runner.next, return_aim=getattr(live, "return_aim", RETURN_AIM),
-        rally_aim=getattr(live, "rally_aim", RALLY_AIM), rally_cam=live.__dict__.setdefault("rally_cam", {}), set_wall=None,
-        offtick="wall", warm=None)
+        spec=spec, planner=Motion(rig, RATE).planner, next_tick=lambda: s.runner.next, warm=None)
 
 
 def _applied():

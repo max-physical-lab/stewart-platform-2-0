@@ -9,7 +9,6 @@ import pytest
 from balance import impact
 from balance import multirate as MR
 from balance.plant import Plant
-from returning import strike
 from tests.helpers import bits
 
 pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py); macro 5 is passed explicitly
@@ -99,5 +98,3 @@ def test_balance_jolts_with_the_ball_rolling_fire_no_event():
     assert np.linalg.norm(st["vel"][:2]) > 20.0 and abs(st["pos"][2]) < 1.0  # still rolling on the plate (mm/s, mm)
 
 
-def test_the_laws_stamp_covers_the_files_that_call_the_event():
-    assert {"balance/multirate.py", "balance/plant.py", "balance/ballworld.py"} <= set(strike.PLANT)

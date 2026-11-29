@@ -42,7 +42,7 @@ from balance.kin import ZERO, CrankIK, pose_rotation
 
 from .clocksync import ClockSync
 from .hostfk import FkMixin
-from .level import SENT, Level, ramp
+from .level import SENT, ramp
 from .machine import Status
 from .rate import RATE
 
@@ -74,7 +74,7 @@ class Reading:
 
 
 class Mode(Protocol):
-    """What the host asks its mode each tick; `trims`, `may_trim`, `ext`, `frame` are optional (read with getattr/hasattr)."""
+    """What the host asks its mode each tick; `may_trim`, `ext`, `frame` are optional (read with getattr/hasattr)."""
 
     def pose(self, t: float, host: Host) -> np.ndarray: ...
 
@@ -125,8 +125,7 @@ class Host(FkMixin):
         self._unsolved = 0  # solves in a row that found no pose
         self.sync = ClockSync()  # the G474's clock (its reads' stamps) → the host's
         self.trim: np.ndarray | None = None  # the encoders' zero error as corrected (crank rad): reads + trim, sends − trim
-        self.cal: np.ndarray | None = None  # the calibrated zero error (ident/, crank rad): the trim at rest, under the level's
-        self.level: Level | None = None  # the zero error's estimate (host/level.py; a mode builds it), kept across modes
+        self.cal: np.ndarray | None = None  # the calibrated zero error (ident/, crank rad): the trim the host ramps to
         self.trim_dropped = 0  # ticks whose trimmed angles closed on no pose near the setpoint (sent untrimmed)
 
     def tick(self, t: float, status: Status) -> np.ndarray:
@@ -180,7 +179,7 @@ class Host(FkMixin):
         if self.lost is not None or self.power != "on":  # no pose yet, or nothing driven (the angles are only held and reported): the trim is not judged
             return sent  # against a setpoint that is not where the machine is (judged, it was dropped each time the ramp crossed the toggle: a sawtooth)
         try:  # the angles sent, the calibrated zero put back (it is the frame's, however large: the encoders' constant offset), close on a pose near
-            # the setpoint: what is judged is the level's trim on top of it, not a move
+            # the setpoint: what is judged is the trim on top of it, not a move
             dev = np.abs(self.ik.forward(sent + (0.0 if self.cal is None else self.cal), self.setpoint) - self.setpoint)
             ok = dev[:3].max() <= SENT[0] and dev[3:].max() <= SENT[1]
         except ValueError:
@@ -203,15 +202,13 @@ class Host(FkMixin):
         return self.q
 
     def _retrim(self) -> None:
-        """The trim toward the level estimate's (on top of the calibrated zero error `cal`) for a mode that opts in
-        (`trims`), else toward `cal` (0: none), while the mode
-        allows a change (`may_trim()`, default yes): host/level.py RAMP."""
-        lv = self.level if getattr(self.mode, "trims", False) else None
-        if self.trim is None and lv is None and self.cal is None:
+        """The trim toward the calibrated zero error `cal` (None: none) while the mode allows a change (`may_trim()`,
+        default yes): host/level.py RAMP."""
+        if self.trim is None and self.cal is None:
             return
         may = getattr(self.mode, "may_trim", None)
         if may is None or may():
-            want = self.cal if lv is None else lv.trim() if self.cal is None else self.cal + lv.trim()
+            want = self.cal
             if self.power != "on" or self.lost is not None:  # nothing is driven: the frame is taken at once. A ramp is for a machine that moves; one
                 self.trim = None if want is None else np.asarray(want, float).copy()  # left unfinished at Enable crept the cranks by what it had left
                 return  # (2026-11-27, real machine: 2-6° in 4 s)

@@ -71,22 +71,15 @@ ignore = ["B905"]  # zip 缺 strict：多處假設等長（`ruff check --select 
 # frozen dataclass 規格當預設引數是不可變值，B008 誤報
 extend-immutable-calls = [
     "balance.control.ControlSpec",
-    "rl.dr.DRSpec",
-    "rl.model.Draw",
     "balance.estimator.KFSpec",
     "balance.sensor.CameraSpec",
     "vision.detect.DetectorSpec",
     "vision.synth.Imaging",
-    "host.catch.CatchSpec",
-    "host.catchspec.CatchSpec",
-    "host.flight.FlightSpec",
     "ControlSpec",
     "KFSpec",
     "CameraSpec",
     "DetectorSpec",
     "Imaging",
-    "CatchSpec",
-    "FlightSpec",
 ]
 
 [tool.basedpyright]
@@ -100,7 +93,7 @@ extraPaths = [".venv/lib/python3.13/site-packages/cmeel.prefix/lib/python3.13/si
 [tool.vulture]
 # `uv run vulture`: dead code at >= 80 % confidence. Names it cannot know are used: numba intrinsics' typingctx, the
 # mtime/size arguments that key an lru_cache, __exit__'s *exc, a pytest fixture requested by name.
-paths = ["balance", "bench", "catching", "design", "host", "ident", "mech", "returning", "rl", "source", "space", "tools", "twin", "tests"]
+paths = ["balance", "bench", "host", "ident", "mech", "source", "space", "tools", "twin", "vision", "tests"]
 min_confidence = 80
 ignore_names = ["typingctx", "mtime", "mtime_ns", "exc", "no_figure", "size", "cls"]
 

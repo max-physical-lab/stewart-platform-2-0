@@ -32,9 +32,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from balance.flight import crossing, fly, terminal
 from balance.scenarios import DROP, DROP_V
-from catching.drop import terminal
-from catching.flight import crossing, fly
 
 from . import launch
 

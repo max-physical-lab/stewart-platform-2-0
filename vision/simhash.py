@@ -1,15 +1,11 @@
 """A same-machine digest of a short simulated session, for a change that claims to leave the sim as it was.
 
-    sh tools/run.sh -m 1 1 uv run python -m vision.simhash [--mode balance|catch|return|rally] [--camera sim]
+    sh tools/run.sh -m 1 1 uv run python -m vision.simhash [--camera sim]
     # in each checkout; same line = same behavior
 
 A live session (host/live.py, seeded, powered) runs a mode in the session loop's chunks; the digest covers every camera
 frame the host received (t, ready, px, d_px, bit for bit), the cranks and the ball at the end. `--camera` sets `camera`
-on a subclass of Live (a base checkout without the option ignores it). Per mode (BALLS), all through the page's own verbs:
-- balance: a ball placed on the plate under Balance, 2 s (the digest of before --mode, unchanged);
-- catch: home first (WARM s), then host/perfmodes.py's drop (30, −20) mm, 30 mm up, 50 mm/s; 3 s;
-- return: home first, then perfmodes' throw from 1.85 m (0.8 s flight, aimed at the plate's center); 4 s;
-- rally: the tennis ball (the rally's), home first, then a plain drop (the seeded draw); 4 s.
+on a subclass of Live (a base checkout without the option ignores it). Balance (BALLS), through the page's own verbs: a ball placed on the plate under Balance, 2 s.
 The mode is entered synchronously: Live here has the inline certifier (background=False), so `mode` certifies the way home
 in the call and live.mode is the mode when it returns (asserted); no wall-clock wait anywhere.
 """
@@ -27,13 +23,10 @@ from host import clock
 from host.live import Live
 
 
-WARM = 1.5  # simulated s in the mode before the ball (its way home), as host/perfmodes.py WARM
+WARM = 1.5  # simulated s in the mode before the ball (its way home)
 # mode -> (the ball kind to switch to, or None; the ball's action; simulated s after it)
 BALLS = {
     "balance": (None, {"action": "place"}, 2.0),
-    "catch": (None, {"action": "drop", "xy": [30, -20], "height": 30, "v": [50, 0]}, 3.0),
-    "return": (None, {"action": "throw", "aim": [0, 0], "height": 300, "azimuth": 0, "distance": 1850, "time": 0.8}, 4.0),
-    "rally": ("tennis", {"action": "drop"}, 4.0),
 }
 
 

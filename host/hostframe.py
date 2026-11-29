@@ -83,7 +83,7 @@ def block(h, st) -> dict:
 # what only a running mode has (host/report.py frame: a move's progress, a script, Balance's estimate, Catch, Return, the stream's limit and
 # walk, a way out being certified, whose target it is): the real machine runs none yet, so a frame says none (tests/test_real_live.py
 # keeps this list to the simulated frame's keys)
-MODE_KEYS = frozenset(("move", "targetBy", "script", "est", "catch", "ret", "limit", "walking", "certifying"))
+MODE_KEYS = frozenset(("move", "targetBy", "script", "est", "limit", "walking", "certifying"))
 
 
 def mode_keys(**v) -> dict:

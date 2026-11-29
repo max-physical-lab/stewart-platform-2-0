@@ -18,7 +18,6 @@ import { makeBall } from '../shared/ball.js';
 import { makeBar } from './bar.js';
 import { frameIn, orbit } from 'hwc/operator/camera.js';
 import { makeCatch } from './catch/view.js';
-import { makeAutos } from './ret/autos.js';
 import { makeFeed } from './chart/timechart.js';
 import { makeDisturb } from './disturb/view.js';
 import { attachDrag } from './drag.js';
@@ -97,7 +96,6 @@ function build(app, link, first) {
   const collision = desk.add({ id: 'collision', kind: 'card', title: 'Collision', sizes: ['m'], widths: { m: 268 },
     body: inspect.collide }); // inspect.js's card body, on the desk
   const catcher = makeCatch(app, { sim: link.sim, desk, feed });
-  const autos = makeAutos(desk, link.send, app.v); // Return's target and strike (host/returner.py), Rally's wall (host/rallylive.py)
   const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls, router, onLoads: (on) => bar?.loads(on) }); // the world's loads (their gestures are the Disturb tool's)
   const shadow = shadowTwin(app, desk, { send: link.send, feed }); // the sim beside the real machine (compare/shadow.js): nothing built without one
   const calib = calibratePanel(desk, { send: link.send }); // the Calibrate tab's windows and reads (calibrate/panel.js)
@@ -153,8 +151,7 @@ function build(app, link, first) {
     collision.show(slider(m));
     for (const n of [...move.tail, ...move.notes]) n.hidden = m !== 'move';
     script.win.show(m === 'script');
-    catcher.show(m === 'balance' || m === 'catch');
-    autos.show(m);
+    catcher.show(m === 'balance');
     now.reset('…');
     move.cancel();
     script.cancel();
@@ -178,7 +175,7 @@ function build(app, link, first) {
     feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button, onEndLoads: () => disturbs.stopAll(),
   });
   bar.tools(router); // ✥ Move pose | ✋ Disturb: the tool of a press on the view
-  const refusals = makeRefusals({ now, pose, move, script, catcher, returner: autos.ret, rallier: autos.rally, power, disturbs, modeAsked, bar, pause, mode: () => mode });
+  const refusals = makeRefusals({ now, pose, move, script, catcher, power, disturbs, modeAsked, bar, pause, mode: () => mode });
   const reload = reloadPrompt();
   document.body.append(pause.badge, reload.root);
   viewCube(app.v, camera); // bottom right
@@ -205,7 +202,6 @@ function build(app, link, first) {
       pose.home(m.home, m.space);
       timeline.home(m.home); timeline.limits(m.crank ?? null, m.restDeg ?? 0);
       catcher.hello(m); shadow.hello(m);
-      autos.hello(m);
       disturbs.hello(m);
       drives.configure(m);
       bar.configure(m.sim ?? null); pause.hello(m.sim ?? null);
@@ -243,7 +239,6 @@ function build(app, link, first) {
       refusals.frame();
       if (f.sim && built.see(f)) rebuilt();
       catcher.frame(f); shadow.frame(f);
-      autos.frame(f);
       disturbs.frame(f);
       const drawn = f.sim ? f.base.pose : host.drawn ?? host.pose; // the real host's `drawn`: the pose its joints are drawn at (the measured one, else the nearest the encoders close on)
       const joints = f.sim ? byLeg(f.q, app.rig.legs.length) : host.joints; // the host's: drawn as they are, no IK here (host/report.py)

@@ -37,10 +37,9 @@ CODES = {
 }
 HINTS: dict[str, str] = {}  # code -> a host.client command line that resolves it (12 §6 test_every_hint_parses); none yet
 RUNS = ("idle", "move", "script")  # the S0 modes: what the real host runs today (docs/bringup.md §3)
-STEP_NEEDS = {"catch": ("level-final", "latency", "camera"), "return": ("level-final", "latency", "camera", "ball"),
-              "rally": ("level-final", "latency", "camera", "rally")}  # 08 §5; balance (S2) runs at its bring-up tier without them
-BALLS = {"catch": ("golf", "pingpong"), "rally": ("tennis",)}  # 08 §4.2: the balls a mode takes (any other: not listed)
-TILT_MODES = ("balance", "catch", "return", "rally")  # the modes with a tilt cap (the twin's Balance cone)
+STEP_NEEDS: dict[str, tuple[str, ...]] = {}  # mode -> calibration steps it needs; balance (S2) runs at its bring-up tier without them
+BALLS: dict[str, tuple[str, ...]] = {}  # mode -> the balls it takes (unlisted: any)
+TILT_MODES = ("balance",)  # the modes with a tilt cap (the twin's Balance cone)
 _rev = [0]
 
 

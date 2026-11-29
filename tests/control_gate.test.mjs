@@ -63,7 +63,7 @@ test('a refused pause or rate says so in the top bar; the Pitcher hears only its
   const got = [];
   const rec = (name) => (...a) => got.push([name, ...a]);
   const r = makeRefusals({ now: { alert: rec('now') }, pose: { failed: rec('pose') }, move: { failed: rec('move') },
-    script: { failed: rec('script') }, catcher: { failed: rec('pitch') }, returner: { failed: rec('return') },
+    script: { failed: rec('script') }, catcher: { failed: rec('pitch') },
     power: { failed: rec('power') }, disturbs: { failed: rec('disturb') }, modeAsked: { clear: rec('clear') },
     bar: { say: rec('say'), failedRate: rec('rate') }, pause: { failed: rec('pause') }, mode: () => 'move' });
   r.refused({ re: 'sim', action: 'pause', message: 'sim: the simulation is paused: Resume first' });

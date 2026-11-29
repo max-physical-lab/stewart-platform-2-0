@@ -4,7 +4,7 @@
 // simulated world's only where the real machine has nothing to say (rt).
 //
 // status(frame, {mode, goal, target, settle}) -> {text, say, detail, tone}
-//   mode: the page's mode (idle | script | stream | move | balance | catch); goal: the
+//   mode: the page's mode (idle | script | stream | move | balance); goal: the
 //   operator's target pose (stream, move); target: where the balancer keeps
 //   the ball (plate frame mm) and settle (mm: this close is balanced), both
 //   hello.balance.
@@ -46,25 +46,7 @@ export function status(f, { mode, goal = null, target, settle }) {
       say: `streamed as written: ${words.f5Hz} Hz crank angles to the drives` };
     return { text: 'done', tone: 'fine', detail: d, say: `${s.name} ended; the host holds its last pose` };
   }
-  if (mode === 'rally' && h.ret?.rally) {
-    const r = h.ret, y = r.rally, n = y.streak ? ` (${y.streak} hits)` : '';
-    const say = y.end && !y.streak && r.phase !== 'approaching'
-      ? `rally ended (${y.end === 'miss' ? 'a strike the ball did not meet' : 'the ball was lost'}) after ${y.last}: serve again`
-      : { approaching: 'going home: then waiting level for the serve', waiting: 'level at home: Serve (the Rally card) or drop a ball (Pitcher)',
-        watching: r.binding ? `no strike reaches the wall's orbit: ${r.binding} binds` : 'estimating its flight',
-        planned: 'strike planned: tilt, then a stroke along the normal through the contact',
-        struck: 'struck: the ball is off to the wall, then back down onto the plate' }[r.phase];
-    return { text: `${r.phase}${n}`, tone: r.phase === 'planned' ? 'hot' : 'cool', detail: d, say: say ?? r.phase };
-  }
-  if (mode === 'return' && h.ret) {
-    const r = h.ret, n = r.struck ? ` (${r.struck} struck)` : '';
-    const say = { approaching: 'going home: then waiting level for a throw', waiting: 'level at home: throw a ball (Pitcher)',
-      watching: r.binding ? `no strike reaches the target: ${r.binding} binds` : 'estimating its flight',
-      planned: 'strike planned: tilt, then a stroke along the normal through the contact', struck: 'struck: braking, then home' }[r.phase];
-    return { text: `${r.phase}${n}`, tone: r.phase === 'planned' ? 'hot' : 'cool', detail: d, say: say ?? r.phase };
-  }
-  if (mode === 'catch' && h.catch && h.catch.phase !== 'balancing') return { ...catching(h, f.sim), detail: d };
-  if (mode === 'balance' || mode === 'catch') {
+  if (mode === 'balance') {
     const ball = f.sim ? f.sim.ball : undefined; // undefined: a real machine (no world to ask)
     if (!h.est) return ball === null
       ? { text: 'no ball', tone: 'cool', detail: d, say: 'Place one (the Pitcher’s Place: the simulated world’s hand)' }
@@ -85,28 +67,6 @@ export function status(f, { mode, goal = null, target, settle }) {
     say: 'the ghost shows the target; Go plans the smoothest move at the set speed' };
   return { text: 'tracking', tone: 'cool', detail: d,
     say: `the host shapes the slider target into ${words.f5Hz} Hz crank angles the drives can follow` };
-}
-
-// Catch before its hand-off (host/catch.py state): what the host plans. `own`:
-// the page's drop follower (catch/view.js) keeps out of it.
-const PLANS = { dock: 'meets the ball moving with it, then eases it to rest',
-  touch: 'meets it moving up: takes speed off the bounce', hold: 'drops away under it, then holds' };
-function catching(h, sim) {
-  const c = h.catch, n = c.caught ? ` (${c.caught} caught)` : '';
-  const at = c.zWait == null ? 'the wait height' : `the wait height (z ${c.zWait.toFixed(1)} mm)`;
-  const v = c.est ? Math.hypot(...c.est.vel).toFixed(0) : null;
-  const next = c.events.find((e) => e.t > h.t) ?? c.events[c.events.length - 1];
-  switch (c.phase) {
-    case 'approaching': return { own: true, text: 'going home', tone: 'hot', say: `then up to ${at}${n}` };
-    case 'watching': return { own: true, text: 'watching', tone: 'hot',
-      say: `ball at ${v} mm/s: estimating its flight before it plans${n}` };
-    case 'planned': return { own: true, text: `${next.kind} planned`, tone: 'hot',
-      say: `${next.kind} in ${Math.max(0, 1e3 * (next.t - h.t)).toFixed(0)} ms at ${next.v.toFixed(0)} mm/s: `
-        + `${PLANS[next.kind] ?? ''}${n}` };
-    case 'seated': return { own: true, text: 'seated', tone: 'fine', say: `on the plate at rest: Balance takes it${n}` };
-    default: return { own: true, text: 'waiting', tone: 'cool', say: (sim && sim.ball === null
-      ? `level at ${at}: Place a ball (the Pitcher)` : `level at ${at}, watching for a ball`) + n };
-  }
 }
 
 // The page's gate (main.js gateOf): what it may send the host, and why it may not. gate {up, paused, off, lead}:

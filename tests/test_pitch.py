@@ -10,8 +10,7 @@ import pytest
 from balance.ball import BALLS
 from balance.hit import PARTS
 from balance.plant import Plant
-from catching.drop import terminal
-from catching.flight import crossing, fly
+from balance.flight import crossing, fly, terminal
 from host import launch, pitch, world
 
 

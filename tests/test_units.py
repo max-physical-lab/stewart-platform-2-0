@@ -8,7 +8,6 @@ import ast
 from pathlib import Path
 
 from host import units
-from host.camtilt import G_MM as CAMTILT_G_MM
 from host.ballcaps import G as BALLCAPS_G
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,5 +29,4 @@ def test_g_mm_matches_the_closure_definitions():
 
 
 def test_host_modules_reexport_the_shared_constants():
-    assert CAMTILT_G_MM is units.G_MM
     assert BALLCAPS_G is units.G_M == 9.81

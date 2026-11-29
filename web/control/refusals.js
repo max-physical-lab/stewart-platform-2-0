@@ -6,7 +6,7 @@
 // (another page left it: its frame says so) or a mode was just refused (the first target after it): it is judged on
 // the next frame, or LATE_MS on when no frame comes (paused).
 const ROUTE = {
-  stream: 'target', ranges: 'target', mode: 'mode', claim: 'lease', legs: 'legs', calrun: 'legs', cal: 'legs', stopScript: 'script', move: 'move', power: 'power', return: 'return', rally: 'rally', sim: 'pitch',
+  stream: 'target', ranges: 'target', mode: 'mode', claim: 'lease', legs: 'legs', calrun: 'legs', cal: 'legs', stopScript: 'script', move: 'move', power: 'power', sim: 'pitch',
   'sim.pause': 'pause', 'sim.timescale': 'rate', 'sim.disturb': 'disturb', 'sim.undisturb': 'disturb', 'sim.stream': 'disturb',
 };
 // the place a refusal of command type re (and action) goes: a ROUTE name, or null (the Now panel)
@@ -15,10 +15,10 @@ export function route(re, action) {
   return (action != null && ROUTE[`${re}.${action}`]) || ROUTE[re] || null;
 }
 // the host's words without the protocol prefix ("sim: …", "stopScript: …")
-const PROTO = /^(stopScript|stream|mode|move|sim|power|ranges|claim|legs|cal|calrun|return|rally|script|disturb|undisturb|pause|timescale|preview|throw|drop|place)(\.\w+)?: /;
+const PROTO = /^(stopScript|stream|mode|move|sim|power|ranges|claim|legs|cal|calrun|script|disturb|undisturb|pause|timescale|preview|throw|drop|place)(\.\w+)?: /;
 export const plain = (msg) => String(msg ?? '').replace(PROTO, '');
 
-export function makeRefusals({ now, pose, move, script, catcher, returner, rallier, power, disturbs, modeAsked, bar, pause, mode }) {
+export function makeRefusals({ now, pose, move, script, catcher, power, disturbs, modeAsked, bar, pause, mode }) {
   const LATE_MS = 300; // no frame comes (paused): judged anyway
   let modeRefused = -Infinity; // when the host last refused a mode (its first stream target is refused after it)
   let lateStream = null, lateTimer = 0; // a stream refusal, judged by the frame after it (or LATE_MS on)
@@ -42,8 +42,6 @@ export function makeRefusals({ now, pose, move, script, catcher, returner, ralli
     script: (t, a) => script.failed(t, a),
     pitch: (t, a) => catcher.failed(t, a), // the Pitcher card (catch/view.js: its own actions only)
     power: (t) => power.failed(t),
-    return: (t) => returner.failed(t),
-    rally: (t) => rallier.failed(t),
   };
   function report(r) {
     if (r.re === 'mode') modeRefused = performance.now();

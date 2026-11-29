@@ -100,24 +100,18 @@ from __future__ import annotations
 import time
 import warnings
 
-import numpy as np
 
 from balance import joints
 from balance.ball import BALLS
 from balance.scenarios import DROP, DROP_V, DWELL, LANDED_MM, SETTLE_MM
-from catching import plan as catch_plan
-from returning import plan as return_plan
 from hwc import wire
 from space.platform import Platform
 
-from . import clock, commands, disturb, leasing, modegate, modereg, rallylive, robotjson
+from . import clock, disturb, leasing, modegate, modereg, robotjson
 from .shadow import plantver
 from .hostframe import Drawn, block, can, drawn, identity, machine_hello, mode_keys  # noqa: F401 — Drawn, drawn: what the tests and pages name here
 from .hostframe import known as _known  # noqa: F401
-from .catch import Catch
-from .returner import Return
 from .modes import Balance
-from .plan import RPM_MAX
 from .scriptrun import ScriptRun
 from .world import FLICK, PUSH_S
 
@@ -126,49 +120,21 @@ ENVELOPE = {"r_mm": DROP["r"], "height_mm": list(DROP["height"]), "v_max_mm_s": 
 
 
 def warm(rig: dict) -> None:
-    """The target IK's kernels loaded (numba's cache: ~0.5 s the first time in a process: the
-    platform and its walk), so the first frame does not wait on them: the server's, while it builds a session."""
+    """The target IK's kernels loaded (numba's cache: ~0.5 s the first time in a process), and the tick's (below), so the first frame
+    does not wait on them: the server's, while it builds a session."""
     Platform(rig).solve([0, 0, 1, 0, 0, 0])
-    try:  # Catch's planner (catching/nbmeet.py): its first plan would wait ~2 s after a deploy; only an
-        catch_plan.warm()  # optimisation, so a failure is told, not fatal to the build
-    except Exception as e:
-        warnings.warn(f"Catch's planner not warmed ({type(e).__name__}: {e}): its first plan compiles", stacklevel=2)
-    try:  # the tick thread's kernels (below), so no mode's first tick loads one: tests/test_tick_warm.py checks every first call
+    try:  # (an optimisation: a failure is told, not fatal to the build)
         warm_tick(rig)
     except Exception as e:
         warnings.warn(f"The tick kernels not warmed ({type(e).__name__}: {e}): the first tick loads them", stacklevel=2)
-    try:  # Return's (returning/plan.py): its rate table (~10 s once per motion space) and kernels
-        return_plan.warm()
-    except Exception as e:
-        warnings.warn(f"Return's planner not warmed ({type(e).__name__}: {e})", stacklevel=2)
-    try:  # Rally's (host/rallylive.py): its modules and kernels, so the first serve's frames do not load them
-        rallylive.warm()
-    except Exception as e:
-        warnings.warn(f"Rally's planner not warmed ({type(e).__name__}: {e})", stacklevel=2)
 
 
 def warm_tick(rig: dict) -> None:
-    """Every numba kernel a mode's tick calls, loaded from the cache here (each ~3-120 ms on its first call, against the tick's 1.25 ms):
-    the flight filter's, shared by Catch, Return and Rally (host/flightkernel.py: first frame 2.8 ms, first prediction 7.4 ms), and Catch's
-    shield projection and drive filter (catching/filtered.py warm_kernels: ~40-120 ms), and Balance's filter, controller and camera (balance/*kernel.py: first frame 14-60 ms, first pose 6-8 ms)."""
-    from balance.camera import Camera
-    from catching.filtered import warm_kernels
-    from catching.machine import assets, wait_z
-    from catching.shield import Shield
-    from catching.slew import frozen
-    from catching.tickwarm import warm_balance_kernels, warm_flight_kernels
+    """Balance's filter, controller and camera kernels (balance/*kernel.py: first frame 14-60 ms, first pose 6-8 ms against the tick's
+    1.25 ms), loaded from the cache here."""
+    from balance.warm import warm_balance_kernels
 
-    def shield() -> None:
-        base = np.asarray(assets()[1]["home"]["pose"], float).copy()
-        base[2] = wait_z()
-        warm_kernels(Shield(base), frozen(RPM_MAX))
-
-    for name, f in (("flight", lambda: warm_flight_kernels(Camera(rig), BALLS["golf"])), ("balance", lambda: warm_balance_kernels(rig)),
-                    ("shield", shield)):
-        try:  # (each group alone: one failing does not leave the others cold)
-            f()
-        except Exception as e:
-            warnings.warn(f"The {name} tick kernels not warmed ({type(e).__name__}: {e}): their first tick loads them", stacklevel=2)
+    warm_balance_kernels(rig)
 
 
 from .buildid import BUILD  # noqa: F401 (the commit this host runs: host/buildid.py)
@@ -186,8 +152,6 @@ def hello(live) -> dict:
 def _hello(live) -> dict:
     return {**machine_hello(live.motion.planner.drive["ratio"], live.plant.home.tolist(), live.safety,
                             {"target": list(live.spec.target), "settle": SETTLE_MM, "tiltMax": live.spec.tilt_max}),
-            "ret": {"aim": dict(live.return_aim), "range": {k: list(v) for k, v in commands.AIM_RANGE.items()}},
-            "rally": {"aim": dict(live.rally_aim), "range": {k: list(v) for k, v in rallylive.RANGE.items()}, "ball": rallylive.BALL},
             "sim": {"balls": list(BALLS), "kind": live.ball, "plateTop": live.plant.plate_top, "k": live.k, "throw": live.throw,
                     "paused": live.gate.paused, "hand": {"flick": FLICK, "pushS": PUSH_S},
                     "kMax": live.max_k,
@@ -201,10 +165,6 @@ def frame(live) -> dict:
     if p.placed:
         j = p.m.joint("ball").qposadr[0]
         ball = {"pos": (p.d.qpos[j:j + 3] * 1e3).tolist(), "quat": p.d.qpos[j + 3:j + 7].tolist()}
-    catch = mode.state(h.t) if isinstance(mode, Catch) else None
-    ret = mode.state(h.t) if isinstance(mode, Return) else None
-    if isinstance(mode, Catch) and mode.handed is not None:
-        mode = mode.balance  # Balance's own from the hand-off on
     if isinstance(mode, Balance) and (e := mode.est.state())["ok"]:
         est = {"pos": e["pos"].tolist(), "vel": e["vel"].tolist()}
     if isinstance(mode, ScriptRun):
@@ -213,16 +173,15 @@ def frame(live) -> dict:
            "target": (live.held if live.held is not None  # a stream's target waiting for its way in: where it goes
                       else motion.target() if mode is motion else h.setpoint).tolist(),
            **mode_keys(move=motion.progress() if mode is motion else None, targetBy=live.target_by if mode is motion else None,
-                       script=script, est=est, catch=catch, ret=ret, limit=live.safety.limit if mode is motion else None,
+                       script=script, est=est, limit=live.safety.limit if mode is motion else None,
                        walking=live.mode == "stream" and live.safety.walking,
                        certifying=live.certifier.job.state() if live.certifier.busy else None)}
     if mode is not motion:  # in Stream and Move the pages draw their sliders' target (host/place.py)
         out["targetJoints"] = drawn(p).target(out["target"])
-    if isinstance(mode, (Balance, Catch, Return)):
+    if isinstance(mode, Balance):
         f = mode.seen
         out["cam"] = None if f is None else {"t": f.t, "px": None if f.px is None else f.px.tolist()}
-    if isinstance(mode, (Balance, Catch)):
-        out["tiltMax"] = mode.tilt_cap(live.spec.tilt_max) if isinstance(mode, Catch) else live.spec.tilt_max
+        out["tiltMax"] = live.spec.tilt_max
     load = live.runner.machine.take_load()
     world = p.pose()
     # hwc/1's keys at the top level: t (sim s), w (sent at, s, the host's clock: web/control/playout.js), q (hello.joints order:

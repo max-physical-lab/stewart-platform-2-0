@@ -125,14 +125,9 @@ def record_all(todo: list[list[str]], out: Path, hits: int = 12, seed: int = 1) 
     failed: list[str] = []
     for ball, name in todo:
         try:
-            if (ball, name) == ("tennis", "rally"):  # the wall rally (rally/record.py; not in the default list: ~30 s a 12 hits)
-                from rally.record import record as rally
-                rec = rally(hits, seed)
-                line = f"{rec['meta']['metrics']['hits']} hits, ended: {rec['meta']['metrics']['end']}"
-            else:
-                rec = record(ball, name)
-                s = rec["meta"]["metrics"]["settle"]
-                line = f"settle {'never' if s is None else f'{s:.2f} s'}"
+            rec = record(ball, name)
+            s = rec["meta"]["metrics"]["settle"]
+            line = f"settle {'never' if s is None else f'{s:.2f} s'}"
             write_run(out, rec)
         except (ConfigError, RuntimeError) as e:
             failed.append(f"{ball}-{name}")

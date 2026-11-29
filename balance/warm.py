@@ -83,3 +83,56 @@ def ensure() -> None:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if not compiled():
             warm()
+
+
+EVERY = 1 / 120  # s between the camera frames a warm-up shows
+
+
+def balance_for(ball: str, rig: dict, cam):
+    """-> (Balance, Host): a throwaway Balance mode at home on a Host with no machine: only the mode's own kernels run on it."""
+    import json  # noqa: PLC0415
+    from dataclasses import replace  # noqa: PLC0415
+
+    import numpy as np  # noqa: PLC0415
+
+    from balance.ball import BALLS  # noqa: PLC0415
+    from balance.control import Balancer, ControlSpec  # noqa: PLC0415
+    from balance.estimator import KFSpec  # noqa: PLC0415
+    from balance.plant import ASSETS  # noqa: PLC0415
+    from balance.scenarios import lag  # noqa: PLC0415
+    from host.host import Host  # noqa: PLC0415
+    from host.modes import Balance  # noqa: PLC0415
+
+    space = json.loads((ASSETS / "motion_space.json").read_text())
+    nominal = BALLS[ball]
+    home = np.asarray(space["home"]["pose"], float)
+    cap = float(space["home"]["balance"]["balls"][ball]["cap"])
+    control = replace(ControlSpec(), tilt_max=min(ControlSpec().tilt_max, cap))
+    pivot = np.array([0.0, 0.0, cam.plate_top + (1 + nominal.k) * nominal.radius * 1e3])  # balance/control.py pivot
+    bal = Balance(Balancer(nominal.k, pivot, control), nominal.k, nominal.radius * 1e3, cam, KFSpec(), lag(ball), base=home)
+    host = Host(rig)
+    host.mode, host.setpoint = bal, home.copy()
+    return bal, host
+
+
+def warm_balance_kernels(rig: dict, ball: str = "golf") -> None:
+    """Balance's filter, controller and camera kernels (balance/kfkernel.py, ctlkernel.py, camkernel.py) loaded from the cache on a
+    throwaway Balance reading a ball on the plate, so the live tick's first frame (budget 1.25 ms) does not load them."""
+    import numpy as np  # noqa: PLC0415
+
+    from balance.ball import BALLS  # noqa: PLC0415
+    from balance.camera import Camera  # noqa: PLC0415
+    from balance.sensor import Frame  # noqa: PLC0415
+
+    cam = Camera(rig)
+    bal, host = balance_for(ball, rig, cam)
+    bal.log = False
+    R, _ = host.belief(host.t)
+    r = BALLS[ball].radius * 1e3
+    top = np.asarray(cam.center, float) + [0.0, 0.0, cam.plate_top + r]
+    bal.take(0.0, host, {"pos": top, "vel": np.zeros(3), "seen": 0.0})
+    for k in range(4):
+        t = k * EVERY
+        px = cam.project(top, R)
+        bal.frame(Frame(t, t, px, np.zeros(2), d_px=cam.diameter(top, R, r, px)), host)
+        bal.pose(t, host)

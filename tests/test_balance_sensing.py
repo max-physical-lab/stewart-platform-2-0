@@ -178,13 +178,10 @@ def test_a_frame_older_than_the_history_is_dropped_and_any_other_is_used():
 
 
 def test_camera_fps_has_one_owner(rig_json):
-    """rig.json's camera.fps (twin/camera.py SPEC) is what the sensor's exposure period and the catch's onboard
-    camera run at: a changed SPEC fails here instead of leaving both at 120 (audit A58)."""
-    from catching.observe import Onboard
-
+    """rig.json's camera.fps (twin/camera.py SPEC) is what the sensor's exposure period runs at: a changed SPEC fails here
+    (audit A58)."""
     fps = rig_json["camera"]["fps"]
     assert CameraSpec().fps == fps
-    assert Onboard.from_rig(rig_json).fps == fps
 
 
 def _still(kf, rng, sigma, n, t0=0.0, dt=0.01, at=(0.0, 0.0)):

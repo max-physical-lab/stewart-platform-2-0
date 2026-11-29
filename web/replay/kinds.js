@@ -1,10 +1,10 @@
 // The replay page's run kinds (docs/unify-plan/07 P4.3f): what a run is (meta.kind) decides how the page draws and reports it.
-// kindOf(run): meta.kind, or 'sim-ball' for the recordings made before the field (host/record.py and rally/record.py write it now).
+// kindOf(run): meta.kind, or 'sim-ball' for the recordings made before the field (host/record.py writes it now).
 // kindFor(run): that kind's {load, frame}; a kind this page does not know gets `generic`, which shows what every run has (its
 // label, how it ended, a setpoint ghost when it has one) and never throws. loadRun and frameRun catch a known kind's own failure and
 // say it on the facts line: one bad recording does not take the page down.
-// parts (main.js): ghost, plot, showEst, word, say, now, facts, right (the column), makeBall, showWall, and `state`: the kinds' memory
-// between runs (the ball, the wall, the legs panel). Nothing here imports three: the page passes its builders in.
+// parts (main.js): ghost, plot, showEst, word, say, now, facts, right (the column), makeBall, and `state`: the kinds' memory
+// between runs (the ball, the legs panel). Nothing here imports three: the page passes its builders in.
 import * as ui from '../control/ui.js';
 import { num } from '../control/readout.js';
 
@@ -19,9 +19,7 @@ const simBall = {
     p.state.ball = p.makeBall(ctx.v, ctx.rig, plateTop);
     p.state.ball.showEstimate(p.showEst.get());
     put(p.say, run.label);
-    p.state.wall = p.showWall(ctx.v, ctx.rig, run.meta.wall, p.state.wall); // a wall rally's face (rally/record.py), else none
-    put(p.facts, m.hits !== undefined ? `${m.hits} hits · ended: ${m.end} · peak tilt ${m.peak_tilt.toFixed(1)}°`
-      : `settled ${m.settle === null ? 'never' : `after ${m.settle.toFixed(2)} s`} · farthest ${m.max_r.toFixed(0)} mm`
+    put(p.facts, `settled ${m.settle === null ? 'never' : `after ${m.settle.toFixed(2)} s`} · farthest ${m.max_r.toFixed(0)} mm`
       + ` · peak tilt ${m.peak_tilt.toFixed(1)}° · hop ${m.hop.toFixed(2)} mm${m.lost ? ' · LOST' : ''}`);
     p.plot.load({ t: run.t, truth: run.extra.truth, est: run.extra.est, frames, target: run.meta.target, settle_mm: run.meta.settle_mm });
     return `${frames.length} camera frames read`;
@@ -36,7 +34,7 @@ const simBall = {
     p.plot.at(s.t);
     const r = Math.hypot(truth[0] - target[0], truth[1] - target[1]);
     const tilt = Math.hypot(setpoint[3], setpoint[4]);
-    put(p.word, s.ended ? 'done' : run.meta.wall ? 'rallying' : m.settle !== null && s.t >= m.settle ? 'settled' : 'balancing');
+    put(p.word, s.ended ? 'done' : m.settle !== null && s.t >= m.settle ? 'settled' : 'balancing');
     const off = est[0] === null ? null : Math.hypot(est[0] - truth[0], est[1] - truth[1]);
     put(p.now, `t ${num(s.t, 3, 6)} s · ball ${num(r, 1, 5)} mm from target · estimate off by ${num(off, 2, 5)} mm · tilt ${num(tilt, 1, 4)}°`);
   },
@@ -46,7 +44,6 @@ const script = {
   load(run, ctx, p) {
     p.state.ball?.dispose();
     p.state.ball = null;
-    p.state.wall = p.showWall(ctx.v, ctx.rig, null, p.state.wall);
     p.plot.root.hidden = true; // no ball, no camera, no plot: a script of the served machine (host/realrecord.py)
     put(p.say, run.label);
     put(p.facts, `${run.meta.script} ${JSON.stringify(run.meta.params)} · ended: ${run.meta.ended}`);
@@ -83,7 +80,6 @@ const tapeLegs = {
   load(run, ctx, p) {
     p.state.ball?.dispose();
     p.state.ball = null;
-    p.state.wall = p.showWall(ctx.v, ctx.rig, null, p.state.wall);
     p.plot.root.hidden = true;
     legsPanel(p);
     const m = run.meta;

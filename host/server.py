@@ -162,9 +162,6 @@ def main() -> None:
     if real:
         reallive.FATAL_EXIT = fatal_exit
     qos.interactive()  # the loop that sends the frames, ahead of batch work too
-    if not real:  # (the real machine runs no Catch: no planner process to start)
-        from catching import offwire
-        offwire.prestart()  # Catch's planner process (catching/offtick.py), started now: the first Catch would wait seconds
     print(f"serving {WEB} at http://{host}:{port}/ (control: /control.html, replay: /replay.html)", flush=True)
     run_app(make_app(prewarm=True, bind=None if host in LOCAL else host, keep=None if real else snapshot.PATH, machine=spec,
                      scale=scale, log=log), host=host, port=port, print=None)

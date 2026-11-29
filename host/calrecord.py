@@ -46,8 +46,6 @@ RECORDABLE: dict[str, Step] = {
     "camera": Step("c", ("camera_holds.npz", "camera_still.npz"), "camera", camera=True),
     "level": Step("d", ("hold_level_<k>.npz",), "level", camera=True),  # a balance trial with the ball placed by hand (realmodes.start)
     "level-final": Step("d", ("hold_final_<k>.npz",), "level", camera=True),
-    "ball": Step("d", ("ball_<b>.npz",), None, "the ball drops are a person's, with the camd tap: not recorded by the hub yet"),
-    "rally": Step("d", ("rally.json",), None, "rally is a trial of its own (P5.7): not on the real machine yet"),
     "validate": Step("d", ("script_*.npz", "balance_*.npz", "tap2.npz"), None, "its scripts and the second tap are not on the hub yet"),
 }
 

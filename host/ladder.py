@@ -61,31 +61,6 @@ def s2_checks(s: dict[str, Any]) -> list[Check]:
     ]
 
 
-def s3_checks(s: dict[str, Any]) -> list[Check]:
-    return [
-        _c("ended", s["ended"], "done", s["ended"] == "done"),
-        _c("hand-off", s["handed"], ">= 1", s["handed"] >= 1),
-        _c("ball held to the end", s["held_to_end"], "true", s["held_to_end"]),
-    ]
-
-
-def s4_checks(s: dict[str, Any]) -> list[Check]:
-    """A proxy, not a measurement: the host's predicted landing within 300 mm (the retzone target)."""
-    return [
-        _c("ended", s["ended"], "done", s["ended"] == "done"),
-        _c("hits", s["hits"], ">= 1", s["hits"] >= 1),
-        _c("predicted landing", s["predicted_landing_mm"], "<= 300 mm", s["predicted_landing_mm"] <= 300),
-    ]
-
-
-def s5_checks(s: dict[str, Any]) -> list[Check]:
-    need = 3 if s["tier"] == "bring-up" else 10
-    return [
-        _c("ended", s["ended"], "done", s["ended"] == "done"),
-        _c("streak", s["streak"], f">= {need}", s["streak"] >= need),
-    ]
-
-
 @dataclass(frozen=True)
 class Stage:
     name: str
@@ -97,9 +72,6 @@ class Stage:
 STAGES = {
     "S1": Stage("S1", frozenset({"balance"}), False, s1_checks),
     "S2": Stage("S2", frozenset({"balance"}), True, s2_checks),
-    "S3": Stage("S3", frozenset({"catch"}), True, s3_checks),
-    "S4": Stage("S4", frozenset({"return"}), False, s4_checks),
-    "S5": Stage("S5", frozenset({"rally"}), False, s5_checks),
 }
 
 

@@ -5,7 +5,7 @@
 import { el } from './ui.js';
 
 export const GROUPS = {
-  Control: ['power', 'target', 'script', 'collision', 'pitcher', 'return', 'rally', 'disturb', 'legs'],
+  Control: ['power', 'target', 'script', 'collision', 'pitcher', 'disturb', 'legs'],
   Monitor: ['now', 'time', 'drives', 'tracking', 'ball', 'camera', 'compare'],
   Calibrate: ['calibrate', 'runbook'],
 };

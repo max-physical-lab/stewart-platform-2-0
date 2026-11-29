@@ -40,7 +40,7 @@ from .host import Hold, Host
 from .machine import calibrate, machine_clocks, wired
 from .motion import Motion
 from .plan import plan_path
-from . import automodes, certify, clock, commands, modectx, progress, rallylive, report, returner, streamverb
+from . import automodes, certify, clock, commands, modectx, progress, report, streamverb
 from .policy import POLICY, admit, refusal
 from .livestate import Built, camera_sensor
 from .runner import Runner
@@ -76,7 +76,6 @@ class Live(Built):
         self.built = None  # the build products (space/scene.py stamp) the kept models below are of
         self.landed = {}  # per ball: the state an unpowered machine falls to
         self.throws = 0  # throws and drops let go so far: the next one's id
-        self.return_aim, self.rally_aim = dict(returner.AIM), dict(rallylive.AIM)  # Return's target, Rally's wall (host/commands.py)
         self.abs0 = self.rng.uniform(0, 2 * np.pi, 6)  # the machine's: each drive's magnet at pose 0 (0x35)
         self.cal = None  # its factory calibration: measured on its first cold build, kept (host/machine.py calibrate)
         self.certifier = certify.Certifier(background, self.gate)
@@ -249,7 +248,6 @@ class Live(Built):
             self.motion.filter.reset(h.setpoint)
             self.target_by = None
         p.wrench[:] = 0
-        automodes.wall(modectx.from_live(self), mode)
         self.mode, h.mode = mode, new
         self.entering = self.held = None
         if entry is not None:  # streamed targets wait (held) until the move is in (_power)

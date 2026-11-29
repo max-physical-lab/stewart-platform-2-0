@@ -115,3 +115,8 @@ def aim(origin, target, elevation_deg, ball: Ball, iters: int = 40) -> np.ndarra
         short = reach(mid) < rng
         lo, hi = np.where(short, mid, lo), np.where(short, hi, mid)
     return np.where(far, (lo + hi) / 2, np.nan)
+
+
+def terminal(ball: Ball) -> float:
+    """m/s: the ball's terminal speed in free fall (gravity against quadratic drag)."""
+    return math.sqrt(G / drag_c(ball))

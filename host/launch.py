@@ -32,7 +32,7 @@ import math
 import numpy as np
 
 from balance.ball import Ball
-from catching.flight import G, crossing, fly
+from balance.flight import G, crossing, fly
 
 TOL = 2e-4  # m: the largest miss a solved launch may have
 SOLVER_DT = 5e-3  # s: the solver's RK4 step (its error at 20 m: < 1 µm; the crossing's interpolation < 0.1 mm)

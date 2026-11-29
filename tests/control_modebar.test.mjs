@@ -30,7 +30,7 @@ test('modeList: the host\'s modes, in its order, as the bar takes them', () => {
 test('gate: ok, or the missing words joined; a mode the document lacks may not run', () => {
   assert.deepEqual(gate(READY, 'move'), { ok: true, missing: [], why: null });
   assert.equal(gate(READY, 'balance').why, 'P5: not on the real machine yet; no camera');
-  assert.equal(gate(READY, 'rally').ok, false);
+  assert.equal(gate(READY, 'nosuch').ok, false);
   assert.equal(gate(null, 'idle').ok, false);
 });
 

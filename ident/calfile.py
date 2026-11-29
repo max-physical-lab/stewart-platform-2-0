@@ -31,11 +31,11 @@ import numpy as np
 from host.calstore import HOST_KEYS, CalStore, Conflict
 
 VERSION = 1  # host/calib.py's
-STEPS = ("can", "h5", "legmap", "homing", "level", "servo", "latency", "camera", "level-final", "ball", "rally", "validate")
+STEPS = ("can", "h5", "legmap", "homing", "level", "servo", "latency", "camera", "level-final", "validate")
 DEPENDS = {"can": (), "h5": ("can",), "legmap": ("can",), "homing": ("can", "h5"), "level": ("homing",),
            "servo": ("level",), "latency": ("level",), "camera": ("level", "latency"),
-           "level-final": ("servo", "latency", "camera"), "ball": ("level-final",), "rally": ("ball", "camera"),
-           "validate": ("level-final", "servo", "latency", "ball")}
+           "level-final": ("servo", "latency", "camera"),
+           "validate": ("level-final", "servo", "latency")}
 PRODUCES = {"legmap": ("legmap", "sign"), "homing": ("turns",), "level": ("zero",), "level-final": ("zero",)}  # step -> the host keys it derives
 
 

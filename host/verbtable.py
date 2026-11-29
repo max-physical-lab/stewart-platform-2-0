@@ -70,11 +70,6 @@ VERBS: tuple[Verb, ...] = (
          owner="P1.3"),
     Verb("ranges", None, kinds=frozenset({SIM}), lease="free", coalesced=True, args=args("pose:pose params?:params"), widget=None,
          cli_why="the sliders' reachable intervals for the page; an agent uses the geom routes", owner="existing"),
-    Verb("return", None, kinds=frozenset({SIM}), args=args("distance?:num azimuth?:num height?:num"), widget="ret.aim",
-         cli="return [--distance D] [--azimuth A] [--height H]", agent_arm=True, summary="Return's target (emu/real from P5.7)",
-         owner="P1.2"),
-    Verb("rally", None, kinds=frozenset({SIM}), args=args("params?:params"), widget="rally.aim", cli="rally [k=v …]", agent_arm=True,
-         summary="Rally's wall (emu/real from P5.7)", owner="P1.2"),
     # ---- the simulated world (12 §3.4) ----
     _sim("pause", pausing=True, paused_ok=False, args=args("on:bool"), widget="bar.pause", cli="sim pause --on|--no-on"),
     _sim("timescale", paused_ok=True, args=args("k:num"), widget="bar.rate", cli="sim timescale --k K"),

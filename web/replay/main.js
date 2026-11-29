@@ -11,7 +11,6 @@ import { makeGhost } from '../control/ghost.js';
 import * as ui from '../control/ui.js';
 import { viewCube } from '../control/viewcube.js';
 import { runPlot } from './plot.js';
-import { showWall } from './wall.js';
 import { loadRun, frameRun } from './kinds.js';
 import { vsName, sampleAt, compareWords, loadVs } from './compare.js';
 
@@ -24,7 +23,7 @@ const fetchJson = (url) => fetch(url).then((r) => { if (!r.ok) throw new Error(`
 const P = {
   word: ui.el('div', { class: 'big' }, '−'), say: ui.el('div', { class: 'say' }, ''),
   now: ui.el('div', { class: 'muted keep2' }, ''), facts: ui.el('div', { class: 'muted' }, ''),
-  state: {}, ghost: null, plot: null, showEst: null, right: null, makeBall, showWall,
+  state: {}, ghost: null, plot: null, showEst: null, right: null, makeBall,
 };
 const vs = vsName(globalThis.location?.search ?? '');
 const vsCache = new Map(); // name -> {run} | {problem}, read once per page

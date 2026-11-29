@@ -5,15 +5,12 @@ worker's answer is the in-process fit (host/legs/statpool.py, statworker.py)."""
 from __future__ import annotations
 
 import inspect
-import threading
 import time
 
 import numpy as np
 import pytest
 
 from host import linkio, machsel
-from host.legs import runstat
-from host.legs.statpool import StatPool
 
 
 class StallPort:
@@ -57,21 +54,3 @@ def _buf(n: int = 400, delay: int = 10) -> list:
     return [(float(t[i]), cmd[i].tolist(), read[i].tolist()) for i in range(n)]
 
 
-def test_the_run_stat_is_the_in_process_fit_computed_in_a_worker():
-    buf = _buf()
-    want = runstat.stat([b[0] for b in buf], [b[1] for b in buf], [b[2] for b in buf])
-    pool = StatPool(log=lambda *a: None)
-    got: dict = {}
-    done = threading.Event()
-
-    def cb(res: dict) -> None:
-        got.update(res)
-        done.set()
-
-    t0 = time.monotonic()
-    pool.submit(buf, cb)
-    assert done.wait(60), "the worker never answered"
-    assert "error" not in got
-    assert got["delay_ms"] == pytest.approx(want["delay_ms"], abs=1e-6)
-    assert got["slow"] == want["slow"]
-    assert time.monotonic() - t0 < 60

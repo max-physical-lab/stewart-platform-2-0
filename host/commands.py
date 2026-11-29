@@ -10,14 +10,12 @@ from __future__ import annotations
 import copy
 import math
 
-import numpy as np
 
 from .host import Hold
 from .motion import as_pose
 from .plan import plan_path
 from .rigdata import MOVE_SPEED
-from . import disturb, modectx, modegate, powerverb, rallylive, returner, scriptverb, streamverb, world
-from .aims import RETURN_RANGE, return_aim
+from . import disturb, modegate, powerverb, scriptverb, streamverb, world
 
 
 def apply(live, msg: dict, page=None) -> None:
@@ -50,10 +48,6 @@ def apply(live, msg: dict, page=None) -> None:
     elif kind == "ranges":  # the sliders' feasible intervals at a pose (host/wallgate.py): to this page, later
         box = msg.get("box")  # [lo, hi]: the sliders' tracks, no walk past them
         live.safety.wall.ranges(page, as_pose(msg["pose"]), None if box is None else [as_pose(box[0]), as_pose(box[1])])
-    elif kind == "return":  # Return's target (host/returner.py): kept for the mode, at once if in force
-        aim(live, msg)
-    elif kind == "rally":  # Rally's wall (host/rallylive.py): kept for the mode, in force at once if it is on
-        rallylive.configure(live, msg, page)
     elif kind == "power":  # host/powerverb.py: the one handler of the verb (the sim's backend: the one rule set, host/powerrules.py)
         powerverb.power(live, msg)
     elif kind == "cal":  # the calibration reads (12 §3.5): the same file, the simulation answers them too (free)
@@ -67,18 +61,6 @@ def apply(live, msg: dict, page=None) -> None:
         raise ValueError("the sim has no shadow")
     else:
         raise ValueError(f"unknown command {kind!r}")
-
-
-AIM_RANGE = RETURN_RANGE  # (host/aims.py)
-
-
-def aim(live, msg: dict) -> None:
-    """{type: return, distance?, azimuth?, height?} (mm, deg, mm): Return's target."""
-    new = return_aim(live.return_aim, msg)
-    live.return_aim = new
-    if isinstance(m := live.host.mode, returner.Return):
-        m.set_target(returner.target_of(live.sensor.cam, float(live.plant.home[2]), new["distance"], new["azimuth"],
-                                        new["height"]))
 
 
 def sim(live, msg: dict, page=None) -> None:
@@ -97,8 +79,6 @@ def sim(live, msg: dict, page=None) -> None:
         on = act == "kind" and live.host.power == "on"
         rebuild(live, msg["kind"] if act == "kind" else live.ball, on, live.mode if on else "idle")
     elif (info := world.ball(p, live.runner, live.rng, act, msg)) is not None:
-        if (expect := getattr(live.host.mode, "expect", None)) is not None:  # Return: the launch, before it is seen
-            info["early"] = expect(np.asarray(info["p"], float), np.asarray(info["v"], float), live.host.t)
         live.throws += 1
         live.throw = {"id": live.throws, "t": p.t, "kind": live.ball, **info}
         live.emit({"type": "throw", "throw": live.throw})
@@ -108,8 +88,6 @@ def rebuild(live, ball: str, powered: bool, mode: str) -> None:
     """A new machine (Live._machine) in `mode`; all or nothing: if the mode fails on it, the old
     machine is the session's again, whole (all _build sets, the motion models' plan and filter, the
     random stream, the motion space's Safety and the certifier's worker on it)."""
-    if mode == "rally" and ball != rallylive.BALL:  # (rallylive.of would name entering it: the ball is what is being changed here)
-        raise ValueError(f"rally: the {ball} ball is not the rally's (planned for the {rallylive.BALL}): leave Rally first")
     drawn, m = live.rng.bit_generator.state, live.motion
     new = live._machine(ball, powered)
     was = {k: getattr(live, k) for k in new}, m.plan, copy.copy(m.filter)  # reset() rebinds its arrays
@@ -138,7 +116,6 @@ def follow_power(live) -> None:
         if live.mode != "idle":
             live.plant.wrench[:] = 0
             live.mode, live.target_by, live.entering, live.held = "idle", None, None, None
-            rallylive.wall(modectx.from_live(live), "idle")  # (the world's wall goes with the mode)
             if h.power != "on":
                 h.mode = Hold(h.setpoint)
     if live.entering is not None and live.motion.plan is None:  # a stream's way in has arrived
