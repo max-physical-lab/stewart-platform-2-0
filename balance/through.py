@@ -20,6 +20,21 @@ FAR_MM = 5.0  # mj_geomDistance's cutoff: farther proxies read as this far
 # (each proxy contains its part). At most SINK_MM anywhere (the page's hand, 60 N: 1.6 mm), REST_MM at rest (the
 # machine's own weight: 0.26 mm, leg 2's mount plate on its rod yoke clamp after a power cut at -30° pitch).
 SINK_MM, REST_MM = 2.0, 0.5
+# Part pairs (the leg-relative names, two different legs) whose proxies may press deeper than SINK_MM, with why: the proxy
+# overhangs its part where a convex piece bridges a concave slot, so the press is not the parts' (their meshes only touch).
+# Each entry is a known model defect with its own deviation, not a looser rule; the bound is the measured press plus margin.
+OVERHANG = {
+    ("crank_yoke/clamp_b", "crank_yoke/clamp_b"): (3.0, "X54/X72: adjacent legs' clamp_b proxies press 2.38-2.39 mm under the "
+                                                        "60 N drag while the meshes only touch (the proxy overhangs ~5 mm)"),
+}
+
+
+def sink_mm(a: str, b: str) -> float:
+    """The press two parts' proxies may reach before it counts as the parts' own: SINK_MM, or an OVERHANG entry's bound."""
+    ra, rb = (x.split("/", 2)[2] if x.startswith("legs/leg_") else None for x in (a, b))
+    if ra is None or rb is None or a.split("/", 2)[1] == b.split("/", 2)[1]:
+        return SINK_MM
+    return OVERHANG.get((ra, rb), OVERHANG.get((rb, ra), (SINK_MM, "")))[0]
 
 
 def collidable(m, a: int, b: int) -> bool:
@@ -126,7 +141,7 @@ def held(m, d, qpos, pa: str, pb: str) -> float | None:
 
 def judge(name, f, run, m, d, body, limited, bad: list, missing: dict) -> float:
     """One walked run's refusals into `bad` (through each other: proxies apart or never colliding; pressed
-    in deeper than SINK_MM, or REST_MM where it rests) and `missing` (no proxy covers a part): a joint past
+    in deeper than SINK_MM (an OVERHANG pair: its bound), or REST_MM where it rests) and `missing` (no proxy covers a part): a joint past
     its table raises. -> the proxies' deepest give (mm)."""
     give = 0.0
     for k, (r, qpos, t) in enumerate(zip(run, f["qpos"], f["t"])):
@@ -145,7 +160,8 @@ def judge(name, f, run, m, d, body, limited, bad: list, missing: dict) -> float:
                            + ("never collide" if gap is None else f"{gap:.2f} mm apart"))
                 continue
             give = min(give, gap)
-            if -gap > SINK_MM or (-gap > REST_MM and k == len(f["t"]) - 1 and f["rest"]):
+            sink = sink_mm(h["a"], h["b"])
+            if -gap > sink or (-gap > REST_MM and k == len(f["t"]) - 1 and f["rest"]):
                 bad.append(f"{name}, t {t:.2f} s: {h['a']} × {h['b']} pressed {-gap:.2f} mm into each other"
-                           + (" at rest" if -gap <= SINK_MM else ""))
+                           + (" at rest" if -gap <= sink else ""))
     return -give

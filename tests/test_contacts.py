@@ -21,7 +21,7 @@ from scipy.spatial import ConvexHull
 from balance import contacts
 from balance.collapse import drag, fall, release
 from balance.contacts import MEET, enforced, survey
-from balance.through import SINK_MM, judge, samples
+from balance.through import OVERHANG, SINK_MM, judge, samples, sink_mm
 from balance.plant import Plant
 from space.trajectory import Walker, place
 from twin.home import forward, home_q
@@ -256,7 +256,7 @@ USER_DRAGS = [((18.5, -101.5), (0.75, 0.66)), ((14.1, -50.3), (0.994, -0.107)), 
 @pytest.mark.parametrize("point, toward", USER_DRAGS)
 def test_dragged_unpowered_no_part_passes_another(mjcf_path, rig_json, catalog_json, point, toward):
     """Dragged 60 N for 3 s, then let go: every two parts the exact-mesh collider finds through each other are
-    pressed into colliding proxies, at most SINK_MM in (a mesh intersection is no deeper: each proxy contains
+    pressed into colliding proxies, at most SINK_MM in (an OVERHANG pair: its bound; a mesh intersection is no deeper: each proxy contains
     its part), REST_MM where it rests (it need not by 3 s: free shafts, placeholder damping)."""
     u = np.r_[toward, 0.0]
     plant, f = drag(mjcf_path, point, 60.0 * u / np.linalg.norm(u), 3.0, 3.0)
@@ -269,4 +269,15 @@ def test_dragged_unpowered_no_part_passes_another(mjcf_path, rig_json, catalog_j
                  bad, missing)
     assert not bad and not missing, (bad[:8], missing)
     assert len(run) == len(f.poses), (len(run), len(f.poses), run[-1]["hits"])  # (it need not rest: free shafts)
-    assert give <= SINK_MM, give
+    assert give <= max(SINK_MM, *(b for b, _ in OVERHANG.values())), give
+
+
+def test_an_overhang_bound_is_one_pair_on_two_legs_and_nothing_else():
+    """balance/through.py OVERHANG: the named pair on two different legs gets its bound, in either order; the same leg, another
+    pair or a frame part keeps SINK_MM."""
+    (a, b), (bound, why) = next(iter(OVERHANG.items()))
+    assert bound > SINK_MM and why
+    assert sink_mm(f"legs/leg_4/{a}", f"legs/leg_5/{b}") == sink_mm(f"legs/leg_5/{b}", f"legs/leg_4/{a}") == bound
+    assert sink_mm(f"legs/leg_4/{a}", f"legs/leg_4/{b}") == SINK_MM
+    assert sink_mm(f"legs/leg_4/{a}", "legs/leg_5/mount/core") == SINK_MM
+    assert sink_mm("frame/base", f"legs/leg_1/{a}") == SINK_MM
