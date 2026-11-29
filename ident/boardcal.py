@@ -41,17 +41,13 @@ from .boardfit import STEP as FIT_STEP
 from .boardfit import BoardCal, initial_place, lens, pnp_pose
 from .extrinsics import moved
 from .marker import pixels
+from host.crankrig.crankmap import th_q  # the one definition of the crank map (P3.1): crankmap.th_q
 
 # a still: this long (s), every leg within STILL_DEG of its first frame (0.05° of crank ≈ 0.1 mm of plate: the real gate), the
 # corners' median shift within STILL_PX (a median: one frame's 0.1–0.2 px noise peaks past 0.5 px over 140 coordinates)
 STILL_S, STILL_DEG, STILL_PX = 0.4, 0.05, 1.0
 MIN_IDS = 12
 STEP = np.r_[FIT_STEP, [1e-5] * 6]
-
-
-def th_q(i: int, th: float) -> float:
-    """legsd's theta (deg; 90 = vertical, 0 = horizontal out) -> the host's crank angle (deg, 0 at pose 0): legsd.py th_q."""
-    return (16 - th) if i % 2 == 0 else (th - 16)
 
 
 @dataclass
