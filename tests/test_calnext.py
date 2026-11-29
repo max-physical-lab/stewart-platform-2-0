@@ -57,3 +57,22 @@ def test_the_host_read_answers_over_the_file_it_reads(tmp_path, monkeypatch) -> 
     assert isinstance(got, dict) and got["step"] == first
     got2 = calverbs.read({"type": "cal", "action": "next"})
     assert isinstance(got2, dict) and got2["title"] == steps.BY_ID[first].title
+
+
+def test_the_whole_list_is_the_bring_up_in_order_with_the_files_status(tmp_path) -> None:
+    f = CalFile(tmp_path / "calibration.json", kind="sim")
+    rows = steps.step_list(f)
+    assert [r["step"] for r in rows] == [s.id for s in steps.STEPS]
+    assert all(set(r) == {"step", "title", "human", "gate", "status"} for r in rows)
+    assert all(r["status"] == "todo" for r in rows), "a fresh file: every step is to do"
+    info = steps.next_info(f)
+    assert info is not None and rows[0]["step"] == info["step"]
+
+
+def test_the_host_read_gives_the_list_with_all(tmp_path, monkeypatch) -> None:
+    from host import calverbs
+
+    monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "calibration.json"))
+    got = calverbs.read({"action": "next", "all": True})
+    assert isinstance(got, list) and [r["step"] for r in got] == [s.id for s in steps.STEPS]
+    assert isinstance(calverbs.read({"action": "next"}), dict), "without all: the one next step, as before"

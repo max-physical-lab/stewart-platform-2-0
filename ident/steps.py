@@ -99,3 +99,9 @@ def next_info(f) -> dict | None:
         return None
     s = BY_ID[n]
     return {"step": n, "title": s.title, "human": s.human, "gate": s.gate}
+
+
+def step_list(f) -> list[dict]:
+    """The whole bring-up in its order: {step, title, human, gate, status} per step, status the CalFile's (todo | done | failed | stale).
+    The page's runbook and `python -m ident.bringup status` read this one list; next_info is the first step whose status is not done."""
+    return [{"step": s.id, "title": s.title, "human": s.human, "gate": s.gate, "status": f.status(s.id)} for s in STEPS]
