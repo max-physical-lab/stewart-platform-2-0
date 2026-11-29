@@ -30,6 +30,7 @@ case "$lane" in
   m0f-p51)    branch=origin/m0f-p51-real; label='Lane M0-F (m0f-p51-real)'; pre=''
               extra_files='tests/test_real_emu.py tests/test_real_modes_emu.py tests/test_holdtap.py tests/test_calrecord_emu.py' ;;
   charuco)    branch=origin/lane-e-charuco; label='Lane E (lane-e-charuco, X32)'; pre=''
+              extra_files='tests/test_emu_marks_e2e.py tests/test_calrecord_marks_emu.py tests/test_legmap_pose.py tests/test_calmarks.py tests/test_emumarkcam.py tests/test_posehold.py'
               extra_ids='tests/test_ident_sim.py::test_balance_holds_calibrate_the_machine tests/test_ident_sim.py::test_the_default_plan_through_the_driver_leaves_the_crank_zero_error_under_half_the_catch_tolerance tests/test_ident_sim.py::test_the_plan_and_the_camera_poses_are_inside_the_certified_motion_space' ;;
   lane-cloud) branch=origin/sd10-real-no-sim; label='lane-cloud-hwc (sd10-real-no-sim)'
               pre='uv run python tools/stages.py exec delivery -- uv run python -m host.delivery; ' ;;
