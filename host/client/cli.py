@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 import urllib.request
@@ -229,8 +230,23 @@ def _builtin(c: Client, ns: argparse.Namespace) -> None:
         sys.exit(f"not {ns.state} within {ns.timeout:g} s")
 
 
+# a list that starts with a minus (`--target -12,12,5,0,-8,10`): argparse takes it for an option (only a lone negative number passes)
+_NEG_LIST = re.compile(r"^-[\d.]+(,[-+\d.eE]*)+$")
+
+
+def joined(argv: list[str]) -> list[str]:
+    """`--opt -1,2` -> `--opt=-1,2`: a value that starts with a minus reaches its option."""
+    out: list[str] = []
+    for a in argv:
+        if out and _NEG_LIST.match(a) and out[-1].startswith("--") and "=" not in out[-1]:
+            out[-1] = f"{out[-1]}={a}"
+        else:
+            out.append(a)
+    return out
+
+
 def main(argv=None) -> None:
-    argv = sys.argv[1:] if argv is None else list(argv)
+    argv = joined(sys.argv[1:] if argv is None else list(argv))
     ap = parser()
     ns = ap.parse_args(argv)
     url, row = hub_url(ns.hub), getattr(ns, "row", None)

@@ -193,3 +193,17 @@ test('clear: an unsaved window moves off a saved one; saved windows stand; a gro
   assert.equal(q.failed, false);
   assert.deepEqual(q.moves.map((m) => m.id), ['u']);
 });
+
+test('a column never stacks a window over a fixed card, and squeezes a scrolling one into the room left', () => {
+  const fixed = [{ x: 628, y: 12, w: 384, h: 353 }, { x: 302, y: 12, w: 314, h: 46 }];
+  const v = { w: 1024, h: 768, top: 56, bottom: 605, fixed };
+  const box = (id, w, h, min) => ({ id, w, h, ...(min ? { min } : {}) });
+  const left = [box('a', 220, 86), box('b', 240, 185), box('c', 268, 245), box('p', 250, 199), box('d', 257, 473, 160)];
+  const out = defaults(v, { left, top: 56 });
+  assert.equal(out.p.y, 58 + G, 'under the switcher it would cover');
+  assert.deepEqual(out.d, { x: out.p.x, y: out.p.y + 199 + G, h: 605 - (out.p.y + 199 + G) }, 'squeezed under Pitcher, not a third column');
+  for (const b of left) {
+    const o = { ...b, ...out[b.id], h: out[b.id].h ?? b.h };
+    assert.ok(!fixed.some((f) => hit(o, f)), `${b.id} clear of the fixed cards`);
+  }
+});

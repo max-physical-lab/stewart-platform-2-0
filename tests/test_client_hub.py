@@ -79,3 +79,9 @@ def test_hubs_and_usage_errors(fake):
     with pytest.raises(SystemExit):  # gui_only: no --force flag (U3)
         cli.main(["power", "release", "--force"])
     assert not fake.made
+
+
+def test_a_value_starting_with_a_minus_reaches_its_option():
+    assert cli.joined(["move", "--target", "-12,12,5,0,-8,10", "--speed", "-1"]) == ["move", "--target=-12,12,5,0,-8,10", "--speed", "-1"]
+    ns = cli.parser().parse_args(cli.joined(["move", "--target", "-12,12,5,0,-8,10"]))
+    assert ns.target == [-12.0, 12.0, 5.0, 0.0, -8.0, 10.0]

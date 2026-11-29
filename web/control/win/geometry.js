@@ -101,13 +101,15 @@ function stack(view, list, top, side, out) {
     return at;
   };
   for (const b of list) {
-    let at = under(b, y);
-    if (y > top && at + b.h > bottomOf(view)) {
+    const need = Math.min(b.h, b.min ?? b.h), lo = { ...b, h: need }; // b.min: a window whose body scrolls fits where its least does
+    let at = under(lo, y);
+    if (y > top && at + need > bottomOf(view)) {
       edge = side === 'l' ? edge + cw + G : edge - cw - G;
-      y = top; cw = 0; at = under(b, y);
+      y = top; cw = 0; at = under(lo, y);
     }
-    out[b.id] = { x: xOf(b), y: at };
-    y = at + b.h + G; cw = Math.max(cw, b.w);
+    const h = Math.max(need, Math.min(b.h, bottomOf(view) - at)); // squeezed into the room left (out h: the height it gets)
+    out[b.id] = { x: xOf(b), y: at, ...(h < b.h ? { h } : {}) };
+    y = at + h + G; cw = Math.max(cw, b.w);
   }
   return side === 'l' ? edge + cw : edge - cw;
 }
@@ -125,7 +127,7 @@ export function defaults(view, { left = [], right = [], bottom = [], fill = null
   // the bottom row runs from the left columns' edge to the right columns' edge, over the columns that reach its top
   // (a column that ends above the row leaves its room to the row)
   const rowTop = bottomOf(view) - Math.max(0, ...bottom.map((b) => b.h));
-  const reach = (list) => list.filter((b) => out[b.id].y + b.h > rowTop);
+  const reach = (list) => list.filter((b) => out[b.id].y + (out[b.id].h ?? b.h) > rowTop);
   let x = Math.max(M, ...reach(left).map((b) => out[b.id].x + b.w + G));
   const rLeft = Math.min(view.w - M, ...reach(right).map((b) => out[b.id].x - G)); // the bottom row's room ends here
   for (const b of bottom) {

@@ -85,16 +85,18 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   // (a shown window the plan does not list joins an edge column too: a card the left, a panel the right; nothing floats mid-view)
   function lay(top) {
     const c = cur(), m = (ids) => ids.map((id) => wins.get(id)).filter((w) => w && !w.root.hidden)
-      .map((w) => ({ id: w.id, w: w.id === c.fill && w.size !== 'c' ? w.widths[w.size] : box(w.root).w, h: box(w.root).h }));
+      .map((w) => ({ id: w.id, w: w.id === c.fill && w.size !== 'c' ? w.widths[w.size] : box(w.root).w, h: tall(w), min: c.squeeze?.[w.id] }));
     const listed = new Set([...c.left, ...c.right, ...c.bottom]), rest = (k) => shown().filter((w) => !listed.has(w.id) && w.kind === k).map((w) => w.id);
     return defaults(view(), { left: m([...c.left, ...rest('card')]), right: m([...c.right, ...rest('panel')]), bottom: m(c.bottom), fill: c.fill, top });
   }
+  // a window's own height: a squeezed one's too (its body scrolls: what it would be given room)
+  const tall = (w) => { const h = box(w.root).h; return w.root.style.maxHeight ? h - w.body.clientHeight + w.body.scrollHeight : h; };
   // the boxes the shown windows get: a saved one where its anchor puts it, else where the plan has it
   function boxesOf(at) {
     return shown().map((w) => {
       const b = box(w.root), a = saved?.[w.id]?.a, p = at[w.id];
       const [x, y] = a ? fromAnchor(a, b.w, b.h, view()) : [p?.x ?? 120, p?.y ?? 120];
-      return { id: w.id, x, y, w: a ? b.w : (p?.w ?? b.w), h: b.h, saved: !!a };
+      return { id: w.id, x, y, w: a ? b.w : (p?.w ?? b.w), h: a ? b.h : (p?.h ?? tall(w)), saved: !!a };
     });
   }
 
@@ -151,12 +153,6 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     }
     if (strip()) for (const t of tiles()) if (t.size === 'c') { const b = box(t.root); t.cw = b.w; t.ch = b.h; }
     const v = view(), top = v.top, c = cur();
-    const dw = wins.get('disturb'); // a strip view: the Disturb card keeps its kind row and End loads, and its body scrolls in the room the columns leave
-    if (dw) {
-      dw.root.style.maxHeight = strip() ? `${v.bottom - v.top}px` : '';
-      dw.body.style.minHeight = strip() ? '0' : '';
-      dw.body.style.overflowY = strip() ? 'auto' : '';
-    }
     fit(top); // only shrinks, so a layout that changed height settles (no loop)
     let at = lay(top);
     const f = wins.get(c.fill);
@@ -164,6 +160,11 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
       // the bottom row's last, squeezed: the largest of its sizes that fits instead
       const s = [...f.sizes].reverse().find((k) => k !== 'c' && f.widths[k] <= at[f.id].w);
       if (s) { setSize(f, s); at = lay(top); }
+    }
+    for (const id of Object.keys(c.squeeze ?? {})) { // a window whose body scrolls, given less than its height by its column (geometry.js stack)
+      const w = wins.get(id), h = at[id]?.h, sq = !!h && !saved?.[id];
+      if (!w) continue;
+      w.root.style.maxHeight = sq ? `${h}px` : ''; w.body.style.minHeight = sq ? '0' : ''; w.body.style.overflowY = sq ? 'auto' : '';
     }
     for (const w of list) {
       const a = saved?.[w.id]?.a;

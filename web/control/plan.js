@@ -12,6 +12,7 @@ export const PLAN = { left: ['power', 'target', 'script', 'collision', 'pitcher'
   // the cards first (the Pitcher's column is the tallest; once it is a title, Disturb takes the column beside it), then the bottom
   // row and the instruments: a clash in the desktop layout costs the instruments, the user's main view keeps them expanded
   shrink: ['pitcher', 'script', 'collision', 'now', 'time', 'tracking', 'drives', 'ball', 'camera', 'compare', 'calibrate', 'runbook'],
+  squeeze: { disturb: 160 }, // px: the least a column may give a window whose body scrolls (win/geometry.js stack): its kind row and End loads
   safety: ['power'], // windows that stay above every other one (win/desk.js lift): nothing covers their controls
   // a narrow view (win/strip.js): the instruments are collapsed tiles along the bottom edge; the columns and Now take the rest
   strip: ['drives', 'tracking', 'time', 'ball', 'camera', 'compare'],
