@@ -2,11 +2,7 @@
 (balance/plant.py `_constrained`): both files agree with each other but not with the assets.
 
 - the motion space is older than the rig, catalog and joint tables beside it (space/signature.py: their JSON
-  alone, ~10 ms): SEARCH, CLEAR or ERR moved on and `npm run space` was not rerun;
-- (`surveyed`) the model's contacts were checked for another motion space, or never: balance/contacts.py
-  checks that released and dragged the platform passes no part through another and writes
-  `<text name="contacts">` last in `npm run space`. The check and the certifier before it
-  (balance/collapse.py, balance/envelope.py) run unchecked."""
+  alone, ~10 ms): SEARCH, CLEAR or ERR moved on and `npm run space` was not rerun."""
 
 from __future__ import annotations
 

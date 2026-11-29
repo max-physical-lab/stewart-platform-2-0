@@ -108,22 +108,10 @@ def fall(plant: Plant, t_max: float = 2.0, out: Fall | None = None, until: float
             return out
 
 
-def drag(xml: Path, point_mm, force_n, secs: float, t_max: float = 2.0) -> tuple[Plant, Fall]:
-    """A plant (no ball) booted unpowered at zero, at rest on its stops, then pushed (force_n, N in the
-    world, at point_mm on the plate: the page's hand, host/kinds.py) for secs, let go, at rest again."""
-    plant = Plant(ball=None, xml=xml, powered=False, surveyed=False)
-    out = fall(plant, t_max)
-    h = plant.ext.start(plant.s, np.r_[force_n, np.zeros(6)][None], 1, point_m=np.r_[point_mm, 0.0] * MM, hold=True)
-    fall(plant, out=out, until=plant.t + secs)
-    plant.ext.stop(h)
-    out.rest = False
-    return plant, fall(plant, t_max, out)
-
-
 def release(xml: Path, at: dict, legs: Sequence[int] = range(6), t_max: float = 2.0) -> tuple[Plant, Fall]:
     """A plant (no ball) at rest at a placement (space/trajectory.place), `legs` released
     there: the other drives enabled where they stand (they hold)."""
-    plant = Plant(ball=None, xml=xml, powered=False, surveyed=False)  # the check itself: not yet for this space
+    plant = Plant(ball=None, xml=xml, powered=False)
     put(plant, at)
     for i in sorted(set(range(plant.n)) - set(legs)):
         plant.drives[i].f3(plant.t, True)

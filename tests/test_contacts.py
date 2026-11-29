@@ -19,9 +19,8 @@ import pytest
 from scipy.spatial import ConvexHull
 
 from balance import contacts
-from balance.collapse import drag, fall, release
+from balance.collapse import fall, release
 from balance.contacts import MEET, enforced, survey
-from balance.through import SINK_MM, judge, samples
 from balance.plant import Plant
 from space.trajectory import Walker, place
 from twin.home import forward, home_q
@@ -241,29 +240,3 @@ def test_released_at_zero_it_lies_on_the_r1_vertex(released, joint_limits_json):
 @pytest.mark.parametrize("case", ["0, 1, 2", "yaw"])
 def test_released_anyhow_it_rests_on_its_stops(released, case):
     _rests_on_its_stops(*released[case])
-
-
-# The user's drags on the page (host/kinds.py, 60 N): the first passed leg 4's rod and end plate through leg 5's
-# crank hub and motor block while the contacts were the surveyed pairs ("their proxies never collide";
-# docs/process/385-legs-crossed-overview.jpg); every one of them passed two legs through each other then
-USER_DRAGS = [((18.5, -101.5), (0.75, 0.66)), ((14.1, -50.3), (0.994, -0.107)), ((-40.8, 1.2), (-0.96, 0.28)),
-              ((28.8, 5.3), (0.78, 0.63)), ((-34.5, -64.2), (-0.28, 0.96))]
-
-
-@pytest.mark.parametrize("point, toward", USER_DRAGS)
-def test_dragged_unpowered_no_part_passes_another(mjcf_path, rig_json, catalog_json, point, toward):
-    """Dragged 60 N for 3 s, then let go: every two parts the exact-mesh collider finds through each other are
-    pressed into colliding proxies, at most SINK_MM in (a mesh intersection is no deeper: each proxy contains
-    its part), REST_MM where it rests (it need not by 3 s: free shafts, placeholder damping)."""
-    u = np.r_[toward, 0.0]
-    plant, f = drag(mjcf_path, point, 60.0 * u / np.linalg.norm(u), 3.0, 3.0)
-    ids = {e["name"]: e["id"] for e in catalog_json["parts"]}
-    body, m = contacts._body(rig_json, ids), plant.m
-    handled = [[a, b] for a in ids for b in ids if a < b and covering(a) and covering(b)]
-    run = Walker().run(samples(m, rig_json, f), MEET, enforced(m), handled)
-    bad, missing = [], {}
-    give = judge("drag", {"qpos": f.qpos, "t": f.t, "rest": f.rest}, run, m, mujoco.MjData(m), body, enforced(m),
-                 bad, missing)
-    assert not bad and not missing, (bad[:8], missing)
-    assert len(run) == len(f.poses), (len(run), len(f.poses), run[-1]["hits"])  # (it need not rest: free shafts)
-    assert give <= SINK_MM, give

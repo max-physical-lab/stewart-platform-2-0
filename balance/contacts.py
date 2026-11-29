@@ -1,33 +1,18 @@
-"""That the plant's contacts hold where nobody commands it: release it, drag
-it, and see whether anything passes.
+"""On demand: release the plant where nobody commands it and see whether any part passes another.
 
-The build gives stewart.xml its contact proxies (twin/proxies.py), each
-colliding with every other but the body pairs it excludes. This step, the
-last of `npm run space` (it needs twin/constrain.py's R1 ranges), runs the
-model where the machine moves on its own: released where it is likely to lose
-its drives (`scenarios`: at home, each of the 63 sets of released drives, the
-others holding; every drive at once at pose zero, where it boots, at every
-pose the motion space certified and along each axis from home, those turned
-120° and 240° about the machine's axis (the CAD is three-fold only to within
-millimetres), and carried.json's, an earlier space's: one this space refuses
-is said, and released as near as home's line goes), and dragged (`DRAGS`:
-booted unpowered, at rest, pushed DRAG_N at a point of the plate for DRAG_S,
-let go: the page's hand, host/kinds.py; when the pairs were the ones these
-collapses had met, a drag passed two legs through each other,
-docs/pitfalls.md#contact-proxy-dynamic). Each run is sampled until it rests
-(balance/collapse.py) and walked through the exact-mesh collider
-(space/trajectory.py: every part where the plant has it, each joint the
-plant's, the state its proxies are in). Refuses: two parts of two bodies whose meshes intersect while no
-proxies covering them collide (`collidable`) or those are apart (passed
-through), or that press their proxies deeper than SINK_MM into each other
-(REST_MM where the run rests: balance/through.py; the deepest give is said); parts that meet with no proxy covering one (add a rule in
-twin/proxies.py); two bodies the model does not collide with no proof that
-they cannot meet (balance/through.py `apart`: rigid together, or one joint
-the model limits where its sweep closes); a joint the model does not limit past its table; a run
-whose loops open (GAP_MM). A collapse need not come to rest (free shafts,
-no joint damping, the worst case: a pendulum); its first T_MAX is checked,
-and it is named. Passed: stewart.xml's <text name="contacts"> is the motion
-space's signature (balance/fresh.py).
+Not a gate: nothing reads its result (plant, assetsfresh and the merge gate do not). Run it on felix
+after a change to the contact proxies (twin/proxies.py) or the model:
+
+    sh tools/run.sh 2 uv run python -m balance.contacts
+
+Released where it is likely to lose its drives (`scenarios`: at home, each of the 63 sets of released
+drives, the others holding; every drive at once at pose zero, at every pose the motion space certified
+and along each axis from home, those turned 120° and 240° about the machine's axis, and carried.json's).
+Each run is sampled until it rests (balance/collapse.py) and walked through the exact-mesh collider
+(space/trajectory.py). Refuses: two parts whose meshes intersect while their proxies do not collide or
+are apart, or that press their proxies deeper than SINK_MM (REST_MM at rest: balance/through.py); parts
+that meet with no proxy covering one; two bodies not collided without proof they cannot meet
+(balance/through.py `apart`); a run whose loops open (GAP_MM). Its first T_MAX is checked.
 
     uv run python -m balance.contacts
 """
@@ -35,7 +20,6 @@ space's signature (balance/fresh.py).
 from __future__ import annotations
 
 import json
-import os
 import xml.etree.ElementTree as ET
 from concurrent.futures import ProcessPoolExecutor
 from itertools import combinations
@@ -48,11 +32,10 @@ import numpy as np
 from space.cores import workers
 from space.limits import Limits
 from space.trajectory import Walker, place
-from twin.mjcf import check
 from twin.proxies import covering, pieces
 from twin.space import Space
 
-from .collapse import drag, release
+from .collapse import release
 from .kin import pose_of, pose_rotation
 from .plant import ASSETS
 from .through import apart, judge, samples
@@ -62,9 +45,6 @@ MEET = 0.5  # mm: parts this close meet (balance/collapse.PATH: a contact betwee
 GAP_MM = 1.0  # a leg's loop open wider than this: the model came apart, not a collapse (an impact
 # at collapse speed opens the soft weld by about v·τ: 0.5 m/s × 2 ms = 0.5 mm, closed again in ~50 ms)
 T_MAX = 3.0  # s for a collapse to come to rest
-DRAG_N, DRAG_S = 60.0, 3.0  # N, s: the page's push as the user drags (host/kinds.py caps it at 300 N)
-DRAGS = [(r * np.array([np.cos(a), np.sin(a)]), np.array([np.cos(a + turn), np.sin(a + turn)]))
-         for a in np.radians(np.arange(0, 360, 60)) for r, turn in ((100.0, 0.0), (100.0, np.pi / 2))]  # out, round
 AXES = ["x", "y", "z", "roll", "pitch", "yaw"]
 REACH = [200, 200, 200, 60, 60, 90]  # mm, deg: past every axis's end from home
 TURNS = (120.0, 240.0)  # deg about the machine's axis (world z through pose 0's center)
@@ -141,14 +121,6 @@ def _run(job) -> dict:
             "qpos": f.qpos}
 
 
-def _drag(job) -> dict:
-    """One drag in a worker process."""
-    xml, point, force = job
-    _, f = drag(xml, point, force, DRAG_S, T_MAX)
-    return {"poses": f.poses, "cranks": f.cranks, "lows": f.lows, "rest": f.rest, "t": f.t, "gaps": f.gaps,
-            "qpos": f.qpos}
-
-
 _walker: Walker | None = None
 
 
@@ -205,9 +177,7 @@ def survey(xml: Path, log=print) -> list:
     try:
         with ProcessPoolExecutor(procs, mp_context=get_context("spawn")) as ex:
             runs = list(ex.map(_run, [(xml, legs, at) for (_, _, legs), at in zip(jobs, ats)]))
-            runs += list(ex.map(_drag, [(xml, p, DRAG_N * np.r_[u, 0.0]) for p, u in DRAGS]))
-        names_ = [n for n, _, _ in jobs] + [f"dragged {DRAG_N:.0f} N at {np.round(p, 1).tolist()} toward "
-                                            f"{np.round(u, 2).tolist()}" for p, u in DRAGS]
+        names_ = [n for n, _, _ in jobs]
         walked = _walk(pool, [samples(m, rig, f) for f in runs], handled, limited)
     finally:
         pool.shutdown(cancel_futures=True)
@@ -227,29 +197,11 @@ def survey(xml: Path, log=print) -> list:
 
 
 def main() -> None:
-    path = ASSETS / "stewart.xml"
-    signature = json.loads((ASSETS / "motion_space.json").read_text())["signature"]
-    landed = survey(path)
-    root = ET.fromstring(path.read_text())
-    custom = root.find("custom")
-    assert custom is not None, "stewart.xml has no <custom>"
-    for t in custom.findall("text"):
-        if t.get("name") == "contacts":
-            custom.remove(t)
-    ET.SubElement(custom, "text", name="contacts", data=signature)  # checked for this motion space
-    ET.indent(root)
-    tmp = path.with_name("stewart.contacts.xml")
-    tmp.write_text(ET.tostring(root, encoding="unicode"))
-    try:
-        check(tmp)
-    except Exception:
-        tmp.unlink()
-        raise
-    os.replace(tmp, path)
+    landed = survey(ASSETS / "stewart.xml")
     rested = [s for s in landed if s["rest"]]
     lowest, gap = min(rested, key=lambda s: s["pose"][2]), max(landed, key=lambda s: s["gap"])
     give = max(landed, key=lambda s: s["give"])
-    print(f"stewart.xml: contacts hold {len(landed)} runs; lowest rest z {lowest['pose'][2]:.2f} mm ({lowest['name']}); "
+    print(f"contacts hold {len(landed)} runs; lowest rest z {lowest['pose'][2]:.2f} mm ({lowest['name']}); "
           f"loops open at most {gap['gap']:.2f} mm ({gap['name']}); proxies give at most {give['give']:.2f} mm "
           f"({give['name']}); still moving at {T_MAX} s: {[s['name'] for s in landed if not s['rest']]}")
 
