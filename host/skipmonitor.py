@@ -1,4 +1,4 @@
-"""The skip monitor, owned by the served machine (06 P3.7; the landing checker of the retired legs daemon, ident/skiplanding.py, removed in P3.7b).
+"""The skip monitor, owned by the served machine (06 P3.7; the landing checker of the retired legs daemon, removed in P3.7b).
 
 At rest the monitor takes two stills from camd, judges each in the VisionWork child (host/visionwork.py) and decides with ident/skiprule.decide:
 a skip is `apply` only when two trusted stills agree on the same whole teeth. At rest means (the old trigger, main 30834c4c): released (off) with
@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 import threading
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -25,7 +25,7 @@ import numpy as np
 from host import camproxy, paths
 from host.crankrig.crankmap import q_th
 from host.worker import Worker
-from ident.skiprule import Decision, Judgement, correction, decide, verdict
+from ident.skiprule import SIGMA_SOURCE, SIGMA_STILL, TOL, Decision, Judgement, chance_of_tooth, correction, decide, verdict
 from ident.stills import stills
 
 HOME_TOL = 0.5  # deg of θ: at pose 0 (θ 16), and the sag below it (the same as host/boardrec.py's HOME_TOL)
@@ -48,10 +48,11 @@ class Pending:
     at: float
     reason: str
     signed: bool = False  # the wiring's sign-off holds (skipapply.signed): else this is a proposal only (action `proposed`)
+    evidence: dict = field(default_factory=dict)  # how weak the tooth match is: p_chance (2·tol/tooth), σ, tol, the residual, the rms
 
 
 def due(state: str, theta, busy: bool, last: tuple[str, np.ndarray] | None) -> bool:
-    """Check now? (ident/skiplanding.py's due, on θ.) Once per arrival: not again until the state changed or a crank moved more than LEAVE
+    """Check now? (the retired landing checker's due, on θ.) Once per arrival: not again until the state changed or a crank moved more than LEAVE
     since `last` (the state and θ of the last check). Busy: a run or ramp, a non-hold mode, a script, a board record or a fault: the legs are
     not at rest, whatever the encoders say."""
     th = np.asarray(theta, float)
@@ -172,12 +173,15 @@ class SkipMonitor:
             from host import skipapply  # noqa: PLC0415 (the sign-off gate lives with the write it guards)
 
             ok = skipapply.signed().ok
-            pending = Pending(d.legs, {i: correction(j1.e_deg[i]) for i in d.legs}, list(j2.q_rad), time.monotonic(), d.reason, ok)
+            evidence = {"p_chance": round(chance_of_tooth(), 3), "sigma_deg": SIGMA_STILL, "tol_deg": round(TOL, 3), "sigma_source": SIGMA_SOURCE,
+                        "residual_deg": [round(x, 3) for x in j1.e_deg], "rms_px": round(j1.rms_px, 3)}
+            pending = Pending(d.legs, {i: correction(j1.e_deg[i]) for i in d.legs}, list(j2.q_rad), time.monotonic(), d.reason, ok, evidence)
             action = "pending" if ok else "proposed"  # without the sign-off the skip is proposed, never written (zero.apply refuses it)
         self.pending = pending  # a new check replaces the last one: only the page's write (skipapply) consumes it
         row = {"at": time.time(), "state": state, "action": action, "reason": d.reason, "legs": list(d.legs),
                "e_deg": None if j1 is None else [round(x, 3) for x in j1.e_deg], "rms_px": None if j1 is None else round(j1.rms_px, 3),
-               "verdicts": {} if j1 is None else {f"id{i + 1}": verdict(j1.e_deg[i]) for i in j1.bad}}
+               "verdicts": {} if j1 is None else {f"id{i + 1}": verdict(j1.e_deg[i]) for i in j1.bad},
+               "evidence": None if pending is None else pending.evidence}
         self.record(row)
         return d
 

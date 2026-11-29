@@ -77,14 +77,17 @@ def test_id4_at_twenty_teeth_is_inside_the_tolerance():
     assert R.tolerance(0.11) < abs(e - 20 * R.TOOTH[0])  # at σ 0.11° (tol 0.33°) it would not be
 
 
-def test_under_the_derived_tolerance_five_logged_pairs_would_be_proposed_as_skips():
+def test_under_the_derived_tolerance_four_logged_pairs_would_be_proposed_and_the_six_leg_one_is_global():
     """The 0.4-tooth cap accepts most residuals as some whole number of teeth (80% of the line): the logged pairs that now agree as whole teeth.
     They are proposals only: no zero is written without the wiring's sign-off (06 P3.7)."""
     pairs = [(r["judged"], r["second"]) for r in ROWS if r.get("judged") and r.get("second")]
-    applies = [(a["state"], a["bad"]) for a, b in pairs if R.decide(_j(a), _j(b)).action == "apply"]
+    actions = [(a["state"], a["bad"], R.decide(_j(a), _j(b)).action) for a, b in pairs]
+    applies = [(s, bad) for s, bad, act in actions if act == "apply"]
     assert len(pairs) == 11
-    assert applies == [("off", [4]), ("off", [3]), ("off", [0, 3]), ("stopped", [0, 3]), ("off", [0, 1, 2, 3, 4, 5])]
-    flagged = [(a["state"], a["bad"]) for a, b in pairs if R.decide(_j(a), _j(b)).action == "flagged"]
+    assert applies == [("off", [4]), ("off", [3]), ("off", [0, 3]), ("stopped", [0, 3])]
+    globals_ = [(s, bad) for s, bad, act in actions if act == "global_error"]
+    assert globals_ == [("off", [0, 1, 2, 3, 4, 5])]  # the six-leg logged case (2.4–9.0°): a common mode, never a proposal
+    flagged = [(s, bad) for s, bad, act in actions if act == "flagged"]
     assert len(flagged) == 6 and ("off", [0, 1, 3, 4, 5]) in flagged  # id2 at +3.88 is never a skip
 
 

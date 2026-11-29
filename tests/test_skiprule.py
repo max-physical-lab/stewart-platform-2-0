@@ -2,6 +2,7 @@
 between two agreeing stills is refused; an untrusted still is not judged. Pure."""
 
 import numpy as np
+import pytest
 
 from ident import skiprule as R
 
@@ -50,3 +51,22 @@ def test_same_skip_needs_the_same_teeth_on_the_same_legs():
     one, again, other = j([1.1, 0, 0, 0, 0, 0]), j([1.05, 0.1, 0, 0, 0, 0]), j([0, 1.1, 0, 0, 0, 0])
     assert R.same_skip(one, again) and not R.same_skip(one, other)
     assert not R.same_skip(j([1.7, 0, 0, 0, 0, 0]), j([1.7, 0, 0, 0, 0, 0]))  # not whole teeth: never the same skip
+
+
+def test_all_six_legs_off_is_a_common_mode_not_a_belt():
+    """The logged six-leg case (2.4–9.0°): every crank beyond TOL. A common mode (camera, board, frame pose): classified, never proposed."""
+    e = [2.36, 3.04, -3.51, -6.49, 8.97, -2.95]
+    a, b = j(e), j(e)
+    d = R.decide(a, b)
+    assert d.action == "global_error" and d.legs == (0, 1, 2, 3, 4, 5)
+
+
+def test_five_legs_off_is_not_global():
+    e = [0.0, 3.04, -3.51, -6.49, 8.97, -2.95]  # leg 0 within TOL: not a common mode (judged on its own)
+    assert R.decide(j(e), j(e)).action != "global_error"
+
+
+def test_the_chance_of_a_tooth_and_the_sigma_source_are_recorded():
+    assert R.chance_of_tooth() == pytest.approx(0.8)  # 2·0.45/1.125
+    assert "0.11–0.16" in R.SIGMA_SOURCE and "38-still" in R.SIGMA_SOURCE
+    assert "P3.10" in R.SIGMA_REDERIVE

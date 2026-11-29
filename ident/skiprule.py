@@ -16,7 +16,9 @@ from host.rezero import STILL  # a leg that moved more than this between the sti
 TOOTH = (1.125, 4.5)  # deg of crank: one tooth of belt stage 1, of stage 2
 LIMIT = 0.6  # deg: a crank moved against its motor (one still's worst on the baseline recordings: 0.53°)
 TRUST_PX = 2.0  # a still whose rms is above this is not judged (the board moved on the plate, glare, a hand in view)
-SIGMA_STILL = 0.16  # deg: one still's per-leg crank-angle sd on the 38-still baseline (ident/skipwatch.py: 0.11–0.16°; the upper end)
+SIGMA_STILL = 0.16  # deg: one still's per-leg crank-angle sd on the 38-still baseline (the upper end of 0.11–0.16°)
+SIGMA_SOURCE = "ident/skipwatch.py docstring: one still's error sd 0.11–0.16° per leg on the 38-still baseline (2026-11-28); upper end"
+SIGMA_REDERIVE = "re-measure the per-leg sd and re-pin TOL after P3.10 (the calibrated camera changes the still accuracy): ledger"
 TOOTH_CAP = 0.4  # × a tooth: a residual nearer than this to k teeth counts as k teeth, so the tooth count stays unambiguous
 
 
@@ -27,6 +29,12 @@ def tolerance(sigma_deg: float) -> float:
 
 
 TOL = tolerance(SIGMA_STILL)  # 0.45°: the id4 case (22.11°, 0.39° off 20 teeth) is inside
+
+
+def chance_of_tooth(tol: float = TOL) -> float:
+    """The chance that a random residual lands within `tol` of a whole tooth: 2·tol/tooth (0.80 at TOL). The evidence a proposal carries:
+    at today's accuracy the whole-tooth test is weak evidence, and the person who signs sees how weak."""
+    return min(1.0, 2.0 * tol / TOOTH[0])
 
 
 def teeth(e_deg: float) -> int:
@@ -77,7 +85,7 @@ def same_skip(a: Judgement, b: Judgement) -> bool:
 
 @dataclass(frozen=True)
 class Decision:
-    action: str  # apply | flagged | ok | untrusted | no_still
+    action: str  # apply | flagged | global_error | ok | untrusted | no_still
     reason: str
     legs: tuple[int, ...] = ()  # the legs the decision is about
 
@@ -91,6 +99,9 @@ def decide(j1: Judgement | None, j2: Judgement | None) -> Decision:
         return Decision("untrusted", f"rms {max(j1.rms_px, j2.rms_px):.2f} px > {TRUST_PX:g}: not judged")
     if not j1.bad and not j2.bad:
         return Decision("ok", "every crank within LIMIT")
+    if all(abs(x) > TOL for x in j1.e_deg) and all(abs(x) > TOL for x in j2.e_deg):
+        return Decision("global_error", f"all six cranks off by more than {TOL:.2f}°: a common mode (camera, board or frame pose), not a belt; "
+                        "logged, never proposed", tuple(range(6)))
     moved = float(np.abs(np.asarray(j2.q_rad) - np.asarray(j1.q_rad)).max())
     if not same_skip(j1, j2):
         return Decision("flagged", "the stills do not agree on whole teeth on the same legs", tuple(j1.bad or j2.bad))

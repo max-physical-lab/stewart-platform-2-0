@@ -40,7 +40,7 @@ def apply(live, eng, msg: dict) -> str:
         raise Refused("zero.apply source skip: this machine is not a crank-level rig")
     p = mon.pending
     if p is None:
-        raise Refused("no skip pending: a skip waits for two stills that agree (calrun.skip.watch --on --apply)")
+        raise Refused("no skip pending: a skip waits for two stills that agree (calrun.skip.watch: on, with apply)")
     age = time.monotonic() - p.at
     if age > SKIP_TTL:
         raise Refused(f"the pending skip is {age:.1f} s old (over {SKIP_TTL:g} s): the stills must be taken again")
