@@ -39,11 +39,12 @@ from space.cores import count, workers
 
 from . import trial as T, world
 from .limits import DIRS, _init, _unit
+from .tape import REPLAY_DT
 from .live import Live
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "design" / "out" / "capcheck"
-DT, HOLD_S, REC_S = 0.005, 4.0, 4.0
+HOLD_S, REC_S = 4.0, 4.0
 STREAM_MM = 1.0  # mm: Stream's pose, back at home
 
 
@@ -107,7 +108,7 @@ def trial(job) -> dict:
     ts, err, gap, dev, fault, fell = [], [], [], [], None, False
     home = p.home
     while p.t < t0 + HOLD_S + REC_S:
-        T._run(s, DT)
+        T._run(s, REPLAY_DT)
         b = p.ball_state()
         ts.append(p.t - t0)
         err.append(float(np.hypot(*(b["pos"][:2] - target))) if p.placed else 0.0)

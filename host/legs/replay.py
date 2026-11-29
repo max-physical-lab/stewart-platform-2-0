@@ -4,7 +4,7 @@
     uv run python -m host.legs.replay RUNFILE [--hub dev|sim|real|emu:<port>|URL] [--peak 600] [--gate DEG]
 
 The command is theta_cmd(prog) of RUNFILE (the executed path, ease not included: the loop eases its own start), resampled every
-tape.DT: the same input for every machine; it is labelled with the hash of the bytes sent (`cmd_sha1`) and with the original's
+tape.REPLAY_DT: the same input for every machine; it is labelled with the hash of the bytes sent (`cmd_sha1`) and with the original's
 root (`replay_of`): host/legs/gap.py groups runs by root. The legs must be enabled and at the path's start (a traj starts where
 the legs are, host/crankrig/crankmap.py): arrive there first. Exit status 1 if the replay was aborted (Stop, a gate) or never finished."""
 
@@ -25,7 +25,7 @@ def request(rec: tape.Recording, peak: float = 600.0, gate: float | None = None)
     """The `legs start` body of a replay: the executed command as a traj at DT, labelled with the hash of the bytes sent and the original's
     root (its own `cmd_root`, so a replay of a replay keeps the root: host/legs/gap.py groups by it)."""
     traj = tapestat.command(rec).tolist()
-    body = {"mode": "traj", "traj": traj, "dt": tape.DT, "peak": peak, "cmd_sha1": tape.command_hash(traj),
+    body = {"mode": "traj", "traj": traj, "dt": tape.REPLAY_DT, "peak": peak, "cmd_sha1": tape.command_hash(traj),
             "replay_of": tapestat.identity(rec)["cmd_root"]}
     if gate is not None:
         body["gate"] = gate

@@ -33,7 +33,7 @@ def refusal(msg, message: str, to=None) -> dict:
 # Pitcher's preview, an undisturb, Stop, Release, a script's Stop); the rest is refused (nothing moves to act on it).
 TAKEN = verbs.taken("sim")
 KINDS = verbs.message_types()  # every type of every kind: one not on the sim is refused by verbs.allowed, naming where it is
-CERTIFY_S = 120.0  # s one certification call of a script's start may take (its trajectory's check, its way home: host/realscripts.py LIMIT, each)
+CERTIFY_S = 120.0  # s one certification call of a script's start may take (its trajectory's check, its way home: host/realscripts.py, each)
 ACTED = "acted"  # admit's verdict for a Pause or Resume: done here, nothing queued
 
 

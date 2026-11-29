@@ -31,6 +31,7 @@ from .calstore import CalStore
 from .host import Hold, Host
 from .lastpose import Keeper
 from .linkio import Clock, EventLog
+from .powerrules import RELEASE_TILT
 from .rate import RATE
 from .ready import await_ready
 from .realrun import RealRunner
@@ -41,7 +42,6 @@ if TYPE_CHECKING:
 
 READS_MAX_AGE = 0.25  # s: encoder reads older than this are not a pose to judge a release by
 READY_TIMEOUT = 15.0  # link s: what Session.open waits for the machine and its clock fit (host/ready.py)
-RELEASE_TILT = 5.0  # deg of roll/pitch above which a platform is not released (it falls: 1.0 fell 65 mm from 23°)
 # The modes this session takes itself: hold (a page's `mode idle`). The ball modes are trials (host/realmodes.py), built by host/automodes.py.
 HELD = "hold"
 

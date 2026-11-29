@@ -19,7 +19,7 @@ at the default class, 0.85–0.86 at background (efficiency cores only, the walk
 Utility was chosen for that, but on an overloaded felix (load 30–50, the
 plant at 0.23 of real time) a utility walk crawled: the user's Stream sat at
 "planning way out… 8 %" for minutes. Someone always waits on a way out while
-the machine only holds still, so the walk takes the default class, and LIMIT
+the machine only holds still, so the walk takes the default class, and WAY_OUT_S
 bounds it in wall time: past it, it is refused as overloaded (the command
 answered, the deferred ones go on), not left pending. A refusal goes to every
 page: the mode (or the Go) it was for is every page's. Inline (tests,
@@ -57,7 +57,7 @@ from .worker import DEFAULT, CallFuture, Worker
 # what needs the motion space (host/live.py _apply): waits while a way out is certified
 DEFERRED = {"move", "script", "mode", "stream"}
 CANCELS = {"mode", "script", "stopScript"}  # a new intent: the way out pending is moot (and Stop, Release)
-LIMIT = 60.0  # s of wall time a way out may walk while the session runs (felix unloaded: 4–19 s)
+WAY_OUT_S = 60.0  # s of wall time a way out may walk while the session runs (felix unloaded: 4–19 s)
 GRACE = 5.0  # s an expired walk gets to stop at its next sample before its worker is restarted
 
 
@@ -220,8 +220,8 @@ class Certifier:
                     _refuse(live, job, f"{e}")
                 except Exception as e:  # refused, reported; the session goes on
                     _refuse(live, job, f"failed: {type(e).__name__}: {e}")
-            elif job.spent > LIMIT:  # dropped: the worker stops it at its next sample (else GRACE)
-                self.cancel(f"it took over {LIMIT:.0f} s of wall time ({job.state().get('stage', 'starting')}): "
+            elif job.spent > WAY_OUT_S:  # dropped: the worker stops it at its next sample (else GRACE)
+                self.cancel(f"it took over {WAY_OUT_S:.0f} s of wall time ({job.state().get('stage', 'starting')}): "
                             "the host is overloaded")
         for job in self.dropped:
             _refuse(live, job, f"cancelled: {job.why}")

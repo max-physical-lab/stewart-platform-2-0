@@ -1,5 +1,5 @@
 """The shadow's live feed (docs/unify-plan/05 P2.4c): the wire tap's records and the host's facts go to the shadow's child process
-(host/shadow/engine.py Shadow, a host/worker.py Worker) at HZ, and its answer is the frame's `shadow` block. A companion of the served
+(host/shadow/engine.py Shadow, a host/worker.py Worker) at FEED_HZ, and its answer is the frame's `shadow` block. A companion of the served
 session (realrig's `companions`: started and stopped with its threads), on or off by the `shadow` verb. The parent moves bytes and
 numbers only; the child runs the simulator. No simulator is imported here."""
 
@@ -17,7 +17,7 @@ from host.worker import Worker
 from .wiretap import WireTap
 
 ENV = "SP2_SHADOW"
-HZ = 20.0  # Hz: the feed's period
+FEED_HZ = 20.0  # Hz: the feed's period
 SHADOW_QOS = 0x11  # the child's QoS class: utility, below the live threads' (Q7 measures whether background 0x09 is enough)
 BACKLOG_S = 4.0  # s a call may stay unanswered before it is cancelled (its records go: the shadow re-anchors, `gap`)
 STALE_S = 0.5  # s without an answer from the child: the block says lost
@@ -132,7 +132,7 @@ class ShadowFeed:
 
     # ---- the feed ----
     def _run(self) -> None:
-        while not self._stop.wait(1.0 / HZ):
+        while not self._stop.wait(1.0 / FEED_HZ):
             if self.on and self.worker is not None:
                 try:
                     self.tick()

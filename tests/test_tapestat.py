@@ -26,7 +26,7 @@ def _rec(ticks, header=None, end=None, path="x.jsonl") -> Recording:
     return Recording(path, header=header or {}, ticks=ticks, end=end)
 
 
-def _run_ticks(n: int, dt: float = tape.DT, traj=None) -> list[dict]:
+def _run_ticks(n: int, dt: float = tape.REPLAY_DT, traj=None) -> list[dict]:
     """A running ramp of n ticks: prog k*dt, command the trajectory (default: a 10 deg/s ramp on every leg)."""
     th = np.array([[16 + 10 * k * dt] * 6 for k in range(n)]) if traj is None else traj
     return [{"kind": "tick", "t": 1.0 + k * dt, "phase": "running", "prog": k * dt, "theta_cmd": th[k].tolist(),
@@ -80,7 +80,7 @@ def test_replay_label_is_hash_of_sent_bytes_with_root():
     assert tapestat.identity(original) == {"cmd_sha1": "b" * 40, "cmd_root": "b" * 40}  # no replay_of: its own root
     replay_of_it = _rec(_run_ticks(40), header={"replay_of": "b" * 40})
     body = request(replay_of_it, 600.0)
-    assert body["cmd_sha1"] == tape.command_hash(body["traj"]) and body["dt"] == tape.DT  # the label: the bytes sent
+    assert body["cmd_sha1"] == tape.command_hash(body["traj"]) and body["dt"] == tape.REPLAY_DT  # the label: the bytes sent
     assert body["replay_of"] == "b" * 40  # the lineage: the original's root, through the replay
     twice = _rec(_run_ticks(40), header={"replay_of": "b" * 40, "cmd_sha1": "c" * 40})
     assert tapestat.identity(twice)["cmd_root"] == "b" * 40  # a replay keeps the root it came from

@@ -35,7 +35,7 @@ from .scripts import SCRIPTS
 
 FPS = 60
 TAIL = 0.2  # s past the script's end: the platform settling
-HOME = 20  # s: the host's move home before a script, at most (past it the run is refused as stuck)
+HOME_TIMEOUT_S = 20  # s: the host's move home before a script, at most (past it the run is refused as stuck)
 SIMULATOR = web.AppKey("simulator", object)
 
 
@@ -93,8 +93,8 @@ class Simulator:
                                "load": _round(f["sim"]["load"], 4)})
             if s["elapsed"] >= T + TAIL:
                 break
-            if k > FPS * (HOME + T + TAIL):
-                raise RuntimeError(f"{name} did not finish in {HOME + T + TAIL:.1f} s of simulated time")
+            if k > FPS * (HOME_TIMEOUT_S + T + TAIL):
+                raise RuntimeError(f"{name} did not finish in {HOME_TIMEOUT_S + T + TAIL:.1f} s of simulated time")
         return {"name": name, "label": SCRIPTS[name].label, "T": T, "fps": FPS,
                 "ratio": live.motion.planner.drive["ratio"], "frames": frames,
                 "ms": round(1e3 * (time.perf_counter() - t0))}

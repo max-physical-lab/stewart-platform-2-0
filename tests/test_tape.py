@@ -96,7 +96,7 @@ def test_legs_record_shim_reexports():
     from host.legs import record
 
     assert record.RunWriter is tape.RunWriter and record.read is tape.read and record.command_hash is tape.command_hash
-    assert record.DT == tape.DT and record.recording_hash is tapestat.recording_hash and record.stat_of is tapestat.stat_of
+    assert record.REPLAY_DT == tape.REPLAY_DT and record.recording_hash is tapestat.recording_hash and record.stat_of is tapestat.stat_of
     assert record.command is tapestat.command
 
 

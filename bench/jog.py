@@ -57,7 +57,7 @@ class Rig:
         self.off: dict[int, int] = {}
         self.zero_source: dict[int, str] = {}
         self.synced: dict[int, bool] = {}
-        self.command_hz, self.read_hz, self.lead_s = settings.COMMAND_HZ, settings.READ_HZ, settings.LEAD_MS / 1e3  # golden values (bench.limits / suite 2026-11-14)
+        self.command_hz, self.read_hz, self.lead_s = settings.COMMAND_HZ, settings.LAB_READ_HZ, settings.LEAD_MS / 1e3  # golden values (bench.limits / suite 2026-11-14)
         self.move_rpm, self.spin_rpm, self.spin_s = settings.MOVE_RPM, settings.SPIN_RPM, settings.SPIN_S  # shared by all drives, set from the page
         self.ff_s2 = settings.FF_MS2 / 1e6  # acceleration feed-forward, s^2
         self.dither_deg, self.dither_hz = 0.0, 0.0  # experimental: dead-band dither (output deg, Hz); off

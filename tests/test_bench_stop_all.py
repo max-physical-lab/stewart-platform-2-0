@@ -71,4 +71,4 @@ def test_cli_main_stops_on_exception(monkeypatch, tmp_path, mod, work, argv):
 
 def test_motor_html_read_hz_matches_settings():
     m = re.search(r"位置讀取 (\d+) Hz", (ROOT / "bench" / "motor.html").read_text())
-    assert m and float(m.group(1)) == lab_settings.READ_HZ
+    assert m and float(m.group(1)) == lab_settings.LAB_READ_HZ

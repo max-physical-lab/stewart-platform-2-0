@@ -1,4 +1,4 @@
-"""The live session's wall-clock loop (host/live.py): each ~TICK of wall time
+"""The live session's wall-clock loop (host/live.py): each ~CLOCK_CHUNK_S of wall time
 advances the simulated clock by that time × the timescale, at most
 MAX_CHUNK at once and at most what advances in half a FRAME of wall (a
 computer slower than the timescale still sends frames FRAME apart, not one
@@ -25,7 +25,7 @@ from hwc.serve import qos
 from . import snapshot, world
 
 FRAME = 1 / 60  # s of wall time between frames
-TICK = 0.004  # s of wall time per chunk
+CLOCK_CHUNK_S = 0.004  # s of wall time per chunk
 MAX_CHUNK = 0.05  # s of simulated time per chunk at most
 COST_EMA = 0.2  # weight of the newest chunk in the wall-per-simulated-second estimate
 RT_EMA = 0.1  # weight of the newest frame interval in the reported rt
@@ -149,7 +149,7 @@ def run(live) -> None:
             continue
         if restarted is not None and live.plant.t - restarted >= RETRY:
             restarted = None
-        time.sleep(max(0.0, TICK - (time.perf_counter() - now)))
+        time.sleep(max(0.0, CLOCK_CHUNK_S - (time.perf_counter() - now)))
 
 
 def fatal(live, message: str) -> None:

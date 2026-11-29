@@ -35,7 +35,7 @@ from balance.ball import Ball
 from catching.flight import G, crossing, fly
 
 TOL = 2e-4  # m: the largest miss a solved launch may have
-DT = 5e-3  # s: the solver's RK4 step (its error at 20 m: < 1 µm; the crossing's interpolation < 0.1 mm)
+SOLVER_DT = 5e-3  # s: the solver's RK4 step (its error at 20 m: < 1 µm; the crossing's interpolation < 0.1 mm)
 ITERS = 25
 LAUNCH_MODES = ("speed", "elevation", "time", "apex")
 
@@ -43,7 +43,7 @@ LAUNCH_MODES = ("speed", "elevation", "time", "apex")
 def _flights(H, us, unpack, spin, ball, t_max, z_stop):
     """Fly each unknown vector in `us` (n, k) from H: (t, p, v) of one batched flight.fly."""
     v0 = np.array([unpack(u) for u in us])
-    return fly(np.broadcast_to(H, v0.shape), v0, ball, dt=DT, t_max=t_max, z_stop=z_stop, spin=spin)
+    return fly(np.broadcast_to(H, v0.shape), v0, ball, dt=SOLVER_DT, t_max=t_max, z_stop=z_stop, spin=spin)
 
 
 def _read(t, p, v, H, T, head, side, mode, t_aim):
@@ -142,7 +142,7 @@ def solve(H, T, mode: str, value: float, ball: Ball, spin=None, azimuth: float =
         return u
 
     u = cap(np.concatenate([u0, [0.0]]) if spun else u0)
-    t_max = (value if mode == "time" else 30.0) + DT
+    t_max = (value if mode == "time" else 30.0) + SOLVER_DT
     t_aim = value if mode == "time" else None  # (a time of 0 is refused by the caller)
     best, miss, stall = u, math.inf, 0
     for _ in range(ITERS):

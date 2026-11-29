@@ -9,10 +9,9 @@ a release by, so a release is the machine's (the G474 refuses it over unknown le
 from __future__ import annotations
 
 from . import recover
-from .crankmap import MOVE_PEAK_MAX, TH_MAX, TH_MIN, Refused
+from .crankmap import DEFAULT_MOVE_PEAK, MOVE_PEAK_MAX, TH_MAX, TH_MIN, Refused
 from .engine import Engine
 
-PEAK = 7.0  # deg/s: the default speed of a `move`
 
 
 def legs_of(v) -> list[int]:
@@ -40,7 +39,7 @@ def run(eng: Engine, action: str | None, args: dict) -> str:
         return action
     if action == "move":
         try:
-            th, peak = float(args["theta"]), float(args.get("peak", PEAK))
+            th, peak = float(args["theta"]), float(args.get("peak", DEFAULT_MOVE_PEAK))
         except (KeyError, TypeError, ValueError) as e:
             raise Refused(f"move: theta (deg) and peak (deg/s) are numbers ({e!r})") from e
         legs = legs_of(args.get("legs", "all"))

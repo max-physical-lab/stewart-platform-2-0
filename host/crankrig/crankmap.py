@@ -17,6 +17,7 @@ import numpy as np
 HOLD_ERR, RAMP_ERR = 4.0, 4.0
 TH_MIN, TH_MAX = 0.0, 95.0
 MOVE_PEAK_MAX = 15.0  # deg/s: the fastest `move` (the ctl command)
+DEFAULT_MOVE_PEAK = 7.0  # deg/s: the speed a `move` takes when it names none (crankrig/verbs.py)
 RUN_PEAK = 600.0
 TRIM_PEAK = 60.0  # deg/s: how fast a trim turns the leg (a speed, not a bound: any step is allowed)
 TRAJ_TH_MAX = 100.0

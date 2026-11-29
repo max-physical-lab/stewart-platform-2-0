@@ -40,12 +40,13 @@ from space import shard
 from space.cores import count, workers
 
 from . import battery as B, trial as T, world
+from .tape import REPLAY_DT
 from .host import BELIEFS
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "design" / "out" / "limits"
 DIRS = {"+x": 0.0, "+y": 90.0, "-x": 180.0, "-y": 270.0}  # deg in the plate frame
-DT, HOLD, TIMEOUT, WIND_S, REST_S, SHAKE_S = 0.005, 0.5, 8.0, 4.0, 5.0, 6.0
+HOLD, TIMEOUT, WIND_S, REST_S, SHAKE_S = 0.5, 8.0, 4.0, 5.0, 6.0
 # name: (case, the field raised, first value, limit, unit)
 BALL = {
     "ball kick": ("kick", "speed", 100.0, 1600.0, "mm/s"),
@@ -103,7 +104,7 @@ def ball_trial(case: str, v: float, angle: float, seed: int, shake: float | None
                                           "size": v, "dir": [*u, 0.0]}, s.rng, None)
     ts, err, gap, tilt, fault, fell = [], [], [], 0.0, None, False
     while p.t < t0 + end:
-        T._run(s, DT)
+        T._run(s, REPLAY_DT)
         b = p.ball_state()
         ts.append(p.t - t0)
         err.append(float(np.hypot(*(b["pos"][:2] - target))))

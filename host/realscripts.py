@@ -33,7 +33,6 @@ from .posehold import pose_hold
 from .scripts import Script, ScriptRun, smoothstep
 
 DEFAULTS = {"scale": 0.25, "secs": 6.0, "taper": 1.0}
-LIMIT = CERTIFY_S  # s a certification call may take (the worker builds its collider first: ~10 s cold); a start makes two
 MIN_TAPER = 0.2  # s: a script ends in a fade to home (a cut at full amplitude is a step the drives would take as one)
 QUANT = np.array([0.05, 0.05, 0.05, 0.02, 0.02, 0.02])  # mm, deg: poses closer than this are one question to the motion space
 
@@ -111,11 +110,11 @@ def trajectory(script: Script, home, rate: float) -> tuple[list[float], list]:
 
 
 def _ask(walks, name: str, *args):
-    """`walks.call(name, *args)` and its answer within LIMIT s. Past it the call is cancelled (the worker stops it at its next sample) and, if it is
+    """`walks.call(name, *args)` and its answer within CERTIFY_S s. Past it the call is cancelled (the worker stops it at its next sample) and, if it is
     still running after certify.GRACE, its child is restarted (host/certify.py Certifier does the same): the next start does not queue behind it."""
     f = walks.call(name, *args)
     try:
-        return f.result(LIMIT)
+        return f.result(CERTIFY_S)
     except TimeoutError:
         walks.cancel(f)
 
