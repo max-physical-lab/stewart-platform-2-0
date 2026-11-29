@@ -79,3 +79,5 @@ stamp-day-a「assets stamped」→ 協調者下令 → lane-m0-f：列車 `--pus
 |---|---|---|
 | `x47b-rtt` 3ec5140e | X58 在途深度 floor-step 見證：DEPTH_WIN 40、ARM 80、UNDO 80、purge 邊界 20 ms；每次掉包丟 49 個樣本；test_link_rtt 18 項通過 | 下一步：用 felix 上既有的實機 STATUS log 重播，量真實資料的假 step 率（不需要 hub） |
 | `motion-m2a` 281f721c | M2a `host/planpeak.py` 逐腿峰值與 binder；每段動作的 vmax（移除全域 --ratio）；M6 用換號旗標煞車，run-out 38.6 → 8.6 mm | 下一步：scripts certify 的取樣軌跡 binder、把煞車後的 settle 釘住；grid rerun 與 emu 驗收等 stamp |
+| `x47-perleg` 7459b18a | X47／X61：delay 取「動得夠快的腿」的平均，W-B 25/25 次等於該腿自己的 lag；accept pins 依新規則重算（roundtrip 2.707 → 2.497、sequence 1.637 → 0.651，舊值存在 `x47` 欄位） | 無；Lane D 閒置屬實（x2-rerun 等 stamp，p38 等 P1.10） |
+| `motion-m2a` 642b99bf | W-A（M3）：150／200 實際峰值對規劃 ±5%、對齊 lag 後誤差 0.93 → 1.15°；250 是否卡住，這份資料判不了 | 等 W-C（Master：60／150／200／250 × 6 軸 × 3，dur ≥ 0.5 s）→ Lane E 分析 |
