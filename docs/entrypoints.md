@@ -22,8 +22,9 @@
 |---|---|---|
 | 8710 | `host.server` 預設 | 任何機器 |
 | 8720 | `tools/clouddash` | |
-| 8730 | felix 的 Playground（部署自 `~/deploy/sp2-live`） | felix，tailnet |
-| 8740 | `host.legs.daemon`（felix 上自 2026-11-28 起跑它：`~/tmp/sp2/z-wt` 的 bench-108，`lg start` 啟動；原型 `legsd.py` 留作回退，`LEGSD=proto lg start`） | felix，tailnet |；**驅動器電源被切又恢復後的故障：`lg recover`**（host/legs/recover.py：只重啟沒有角度的腿、再 release，不需重開電源；有驅動器持扭矩時拒絕）
+| 8730 | felix 的 SIM Playground（launchd `com.stewart2.twin`，部署自 `~/deploy/sp2-live`） | felix，tailnet |
+| 8731 | felix 的 REAL Playground（launchd `com.stewart2.real`，`deploy/deploy-felix.sh real <sha>`；擁有 `/dev/cu.usbmodem101`，校正 `~/sp2-state/calibration.json`；頁面正上方 SIM｜REAL 切換） | felix，tailnet |
+| 8740 | 已退役（2026-11-30：`host.legs.daemon`／legsd，`com.stewart2.legsd` 已 bootout；實機改由 8731 的 REAL hub 擁有） | |
 | 8741 | `host.legs.daemon` 的 emu 實例（慣例） | |
 | 8745 | 已退役（bench 控制台，P1.14f） | |
 | 8750／8751 | felix 的相機服務 `camsrv`（`~/tmp/camsrv.py`）／`vision.camd` | felix，tailnet |
