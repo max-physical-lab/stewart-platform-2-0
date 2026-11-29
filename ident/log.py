@@ -90,7 +90,7 @@ class Run:
     @classmethod
     def load(cls, path) -> Run:
         d = np.load(Path(path))
-        px = [None if np.isnan(p).all() else p[~np.isnan(p).any(1)] for p in d["frame_px"]]
+        px = [None if np.isnan(p).all() else p for p in d["frame_px"]]  # (the board's ids stay put: NaN is an unseen corner)
         exact = "stamp" in d.files
         stamp, theta = (d["stamp"], d["theta"]) if exact else (d["read_t"], np.zeros(len(d["tick_t"])))
         # (a file from before the bus counters or the giveups has no h_tec0 / h_giveups: it says it has none, not zeros)
@@ -170,8 +170,12 @@ class Recorder:
             return q
 
         def frame_(f):
-            self.frames.append((f.ready, getattr(f, "marks", None) if getattr(f, "marks", None) is not None else
-                                (None if f.px is None else np.asarray(f.px)[None]), f.t))
+            if getattr(f, "ids", None) is not None:  # the board: its seen corners at their ChArUco ids, NaN elsewhere (ident/marker.py)
+                from .marker import pad  # noqa: PLC0415 — (ident/marker loads the camera model: the real hub's frames come in unpadded)
+                px = None if f.marks is None else pad(f.ids, f.marks)
+            else:
+                px = getattr(f, "marks", None) if getattr(f, "marks", None) is not None else (None if f.px is None else np.asarray(f.px)[None])
+            self.frames.append((f.ready, px, f.t))
             return frame(f)
 
         host.tick, host.frame = tick_, frame_

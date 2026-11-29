@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from . import paths
+from .calhoming import homing  # the landing state's capture (its own module: this one is at its line limit)
 
 RUNS = "runs"  # the folder under the calibration file's directory (ident/ctx.py Ctx.runs)
 CAN_ADDRESSES = tuple(range(1, 7))  # the six drives' CAN ids (ident/step_can.py record_can)
@@ -38,11 +39,11 @@ class Step:
 RECORDABLE: dict[str, Step] = {
     "can": Step("a", ("can.json",), "can"),
     "h5": Step("a", ("h5.json",), "h5"),
-    "homing": Step("a", ("homing.json",), None, "the plate's marker pattern is not decided: the analysers take five points (ident/marker.py MARKS, plate frame), camd tracks a 12x9 ChArUco board (vision/target.py); the printed pattern is the user's choice", camera=True),
+    "homing": Step("a", ("homing.json",), "homing", camera=True),  # the landing state: a tap of the host, nothing moves
     "servo": Step("b", ("servo_dry_<s>.npz", "servo.npz"), "servo"),  # tap.npz is a person's hammer tap, not a recording
-    "latency": Step("b", ("latency.npz", "latency_2.npz", "latency_3.npz"), None, "the plate's marker pattern is not decided: the analysers take five points (ident/marker.py MARKS, plate frame), camd tracks a 12x9 ChArUco board (vision/target.py); the printed pattern is the user's choice", camera=True),
-    "legmap": Step("c", ("legmap.npz",), None, "the plate's marker pattern is not decided: the analysers take five points (ident/marker.py MARKS, plate frame), camd tracks a 12x9 ChArUco board (vision/target.py); the printed pattern is the user's choice", camera=True),
-    "camera": Step("c", ("camera_holds.npz", "camera_still.npz"), None, "the plate's marker pattern is not decided: the analysers take five points (ident/marker.py MARKS, plate frame), camd tracks a 12x9 ChArUco board (vision/target.py); the printed pattern is the user's choice", camera=True),
+    "latency": Step("b", ("latency.npz", "latency_2.npz", "latency_3.npz"), "latency", camera=True),
+    "legmap": Step("c", ("legmap_probe.npz",), "legmap", camera=True),  # the platform rig: one pose move (ident/legmap_pose.py)
+    "camera": Step("c", ("camera_holds.npz", "camera_still.npz"), "camera", camera=True),
     "level": Step("d", ("hold_level_<k>.npz",), "level", camera=True),  # a balance trial with the ball placed by hand (realmodes.start)
     "level-final": Step("d", ("hold_final_<k>.npz",), "level", camera=True),
     "ball": Step("d", ("ball_<b>.npz",), None, "the ball drops are a person's, with the camd tap: not recorded by the hub yet"),
@@ -64,6 +65,8 @@ def refusals(live, step: str, msg: dict) -> list[str]:
         out.append("rig: no platform session (the crank-level rig's calibration is calrun.board.record)")
     if spec.recorder is None:
         out.append(f"not recordable yet: {spec.why}")
+    if spec.camera and getattr(getattr(live, "session", None), "runner", None) is not None and getattr(live.session.runner, "sensor", None) is None:
+        out.append("no camera on the session: the marker recordings need the marker camera (camera emu-marks on the emulator)")
     if msg.get("collect") is True and spec.recorder != "servo":
         out.append("collect: only servo's recordings are collected (the others are written as they are made)")
     return out
@@ -211,4 +214,82 @@ def level(live, page, msg: dict) -> dict:
     return {"record": name, "file": str(runs_dir() / f"{name}.npz")}
 
 
-RECORDERS: dict[str, Any] = {"can": can, "h5": h5, "servo": servo, "level": level}
+CAM_DWELL, CAM_MOVE = 2.0, 1.5  # s: the camera stage's dwell at each pose (~240 frames at 120 fps) and the min-jerk move to it
+STILL_DWELL = 3.0  # s: the plate held at home for the camera's pixel noise
+LAT_SECS = 6.0  # s: a latency excite (ident/latency.py: the multisine's first seconds are the track's own)
+
+
+def _need_camera(live) -> None:
+    """A marker recording needs the session's camera: refused (ValueError) when the session has none."""
+    if getattr(getattr(live, "session", None), "runner", None) is None or getattr(live.session.runner, "sensor", None) is None:
+        raise ValueError("no camera on the session: a marker recording needs the marker camera (the emulator's: camera emu-marks)")
+
+
+def camera(live, page, msg: dict) -> dict:
+    """The camera stage (13 A10): part "holds" (default), the plate taken through the camera poses (ident/calibrate CAM_POSES, each a
+    measured dwell) as a pose-hold recording `camera_holds`; part "still", the plate held at home for STILL_DWELL s as `camera_still`.
+    With `collect`, the finished tape is written as the analyser's file (ident/step_camera.py)."""
+    import numpy as np  # noqa: PLC0415
+
+    from host import calmarks  # noqa: PLC0415
+    from ident.calibrate import CAM_POSES, HOME  # noqa: PLC0415 — the camera poses (the same the sim's stage takes)
+
+    part = msg.get("part", "holds")
+    if part not in ("holds", "still"):
+        raise ValueError(f"calrun.record camera: part {part!r}: holds or still")
+    name = f"camera_{part}"
+    if msg.get("collect") is True:
+        dest = runs_dir() / f"{name}.npz"
+        if part == "holds":
+            return {"file": calmarks.collect_holds(str(_tape(name)), dest)}
+        return {"file": str(collect(name, dest))}
+    _need_camera(live)
+    offsets = (np.asarray(CAM_POSES, float) - HOME).tolist() if part == "holds" else [[0.0] * 6]
+    dwell = CAM_DWELL if part == "holds" else STILL_DWELL
+    from host import realcmd  # noqa: PLC0415 — the script path (the same as a page's `script` with `record`)
+
+    realcmd.record(live, page, {"type": "script", "name": "pose-hold", "poses": offsets, "dwell": dwell, "move": CAM_MOVE, "record": name})
+    return {"record": name, "tape": str(_tape(name))}
+
+
+def latency(live, page, msg: dict) -> dict:
+    """One latency excite (the servo stream's first seconds, ident/latency.py's `excite`) recorded as `latency` (k 1) or `latency_<k>`;
+    with `collect`, its tape is written as the analyser's Run file."""
+    from host import realcmd  # noqa: PLC0415
+
+    k = int(msg.get("k", 1))
+    if k not in (1, 2, 3):
+        raise ValueError(f"calrun.record latency: k {k}: 1, 2 or 3 (the repeats the analyser reads)")
+    name = "latency" if k == 1 else f"latency_{k}"
+    if msg.get("collect") is True:
+        return {"file": str(collect(name, runs_dir() / f"{name}.npz"))}
+    _need_camera(live)
+    realcmd.record(live, page, {"type": "script", "name": "excite", "scale": float(msg.get("scale", 1.0)), "secs": LAT_SECS,
+                                "taper": 1.0, "record": name})
+    return {"record": name, "tape": str(_tape(name))}
+
+
+def legmap(live, page, msg: dict) -> dict:
+    """The platform rig's leg mapping (ident/legmap_pose.py): the plate at home, then the pinned probe pose, each dwelt on and seen by the
+    camera, as the pose-hold recording `legmap_probe`. With `collect`, its tape is written as legmap_probe.npz (ident/step_homing.py)."""
+    import numpy as np  # noqa: PLC0415
+
+    from balance.kin import CrankIK  # noqa: PLC0415 (numpy and the IK: the real hub's process loads no simulator)
+    from host import calmarks, realcmd  # noqa: PLC0415
+    from host.realtwin import rig_of  # noqa: PLC0415 — the served rig (the real hub's own read of rig.json)
+    from ident import legmap_pose  # noqa: PLC0415
+    from ident.calibrate import HOME  # noqa: PLC0415
+
+    name = "legmap_probe"
+    if msg.get("collect") is True:
+        return {"file": calmarks.collect_holds(str(_tape(name)), runs_dir() / f"{name}.npz")}
+    _need_camera(live)
+    ik = CrankIK(rig_of())
+    probe = legmap_pose.probe_pose(ik, HOME, legmap_pose.SIGMA_RAD)
+    offsets = [[0.0] * 6, (np.asarray(probe, float) - HOME).tolist()]
+    realcmd.record(live, page, {"type": "script", "name": "pose-hold", "poses": offsets, "dwell": CAM_DWELL, "move": CAM_MOVE, "record": name})
+    return {"record": name, "tape": str(_tape(name))}
+
+
+RECORDERS: dict[str, Any] = {"can": can, "h5": h5, "servo": servo, "level": level, "camera": camera, "latency": latency,
+                             "legmap": legmap, "homing": homing}

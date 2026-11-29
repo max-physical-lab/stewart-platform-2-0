@@ -1,0 +1,64 @@
+"""The marker recordings' collect (X32, 13 A10, the recorders' camera and latency stages): a recorded pose-hold or excite tape as the
+files ident's analysers read.
+
+- camera_holds.npz (ident/step_camera.py): per pose its absolute pose, the mean corner pixels of the frames that arrived in that pose's
+  dwell (NaN where a corner was not seen), and how many frames there were. The dwells are cut from the script's own time 0 (the tape
+  header's script_t0: host s, after the way home) by host/posehold.py windows.
+- latency.npz (ident/latency.py): the excite run's Run file, as the servo recorder's collect writes it.
+
+Pure given the arrays: `holds` takes the frames' arrival times and their padded pixels; the tape is read in `collect_holds`."""
+
+from __future__ import annotations
+
+import numpy as np
+
+from host.posehold import windows
+
+
+def holds(frame_t, frame_px, t0: float, poses, dwell: float, move: float) -> tuple[np.ndarray, np.ndarray]:
+    """(px (n, N, 2), frames (n,)) of each pose's dwell: its frames' mean corner pixels (mid-dwell is not used: all the frames of the
+    dwell), the frames that arrived between t0 + a and t0 + b for the dwell (a, b) in script time."""
+    from ident.marker import N_IDS, mean_seen  # noqa: PLC0415 (the marker module loads the camera model: only when collecting)
+
+    n = len(poses)
+    px = np.full((n, N_IDS, 2), np.nan)
+    count = np.zeros(n, int)
+    for k, (a, b) in enumerate(windows(n, dwell, move)):
+        sel = [p for t, p in zip(frame_t, frame_px) if p is not None and t0 + a <= t < t0 + b]
+        count[k] = len(sel)
+        if sel:
+            px[k] = mean_seen(sel)
+    return px, count
+
+
+MIN_FRAMES = 20  # the landed plate's frames the homing document needs (ident/step_homing.py: the mean of >= 20 frames)
+
+
+def homing_doc(read_q, frame_px) -> dict:
+    """The homing file of the landing state (ident/step_homing.py analyse_homing): the encoders' mean crank angles (rad) and the board's
+    mean corners over the frames seen, NaN where a corner was not. ValueError under MIN_FRAMES frames: the board is not in view."""
+    from ident.marker import mean_seen  # noqa: PLC0415 (the marker module loads the camera model: only when collecting)
+
+    px = [p for p in frame_px if p is not None]
+    if len(px) < MIN_FRAMES:
+        raise ValueError(f"homing: {len(px)} frames with the board in view (want {MIN_FRAMES}): the board is not in view on the plate")
+    q = np.asarray(read_q, float)
+    return {"q_read_rad": q.mean(axis=0).tolist(), "px": mean_seen(px).tolist(), "frames": len(px)}
+
+
+def collect_holds(tape: str, dest) -> str:
+    """The pose-hold tape `tape` (host/tape.py) as camera_holds.npz at `dest`: each pose absolute (the script's poses about home plus
+    `home`), its dwell's corner pixels and its frame count. ValueError: the tape is not a pose-hold, or has no script time 0."""
+    from host import tape as _tape  # noqa: PLC0415
+    from ident.calibrate import HOME  # noqa: PLC0415
+    from ident.log import Run  # noqa: PLC0415
+
+    rec = _tape.read(tape)
+    par, t0 = rec.header.get("params") or {}, rec.header.get("script_t0")
+    if par.get("name") != "pose-hold" or t0 is None:
+        raise ValueError(f"collect {tape}: not a pose-hold recording with its script time 0 (its header: {sorted(rec.header)})")
+    run = Run.from_tape(tape)
+    px, count = holds(run.frame_t, run.frame_px, float(t0), par["poses"], float(par["dwell"]), float(par["move"]))
+    poses = np.asarray(par["poses"], float) + HOME
+    np.savez_compressed(dest, poses=poses, px=px, frames=count)
+    return str(dest)

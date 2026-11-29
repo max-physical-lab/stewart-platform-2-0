@@ -1,0 +1,27 @@
+"""X32 homing on the emulator (camera emu-marks): the plate released to its blocks (drives off), the landing read for the homing tap's 3 s
+(host/calhoming.py), and homing.json written with the encoders' crank angles and the board's corners that ident/step_homing.py reads.
+The emulator loads the simulator (Plant: the stale-assets gate; X2: after the stamp, tools/x2-rerun.sh charuco)."""
+
+import json
+
+import numpy as np
+
+from host import calhoming, paths
+from host.calmarks import MIN_FRAMES
+from tests.realws import emu_server, run
+from tests.test_real_client import off_loop
+
+
+def test_the_landing_state_is_written_as_homing_json(tmp_path, monkeypatch):
+    monkeypatch.setattr(paths, "calibration_path", lambda: tmp_path / "calibration.json")
+
+    async def go():
+        async with emu_server(booted=True, camera="emu-marks") as (c, hub, live):
+            await off_loop(live.session.power, "release")  # the drives off: the plate falls to its blocks, as after H5
+            await off_loop(lambda: live.session.wait(("off", "fault"), 10.0))
+            got = await off_loop(calhoming.homing, live, None, {})
+            assert got["frames"] >= MIN_FRAMES
+            doc = json.loads((tmp_path / "runs" / "homing.json").read_text())
+            assert len(doc["q_read_rad"]) == 6 and np.asarray(doc["px"]).shape == (88, 2)
+            assert np.isfinite(np.asarray(doc["px"], float)).any()  # the board's corners were seen at the landing
+    run(go(), 240)

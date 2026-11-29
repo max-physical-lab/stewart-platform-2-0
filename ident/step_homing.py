@@ -18,10 +18,10 @@ SIZE = (0.6, 1.4)  # the plate's response against the model's for 3 deg: a drive
 TURN_WARN = 0.16  # of a turn: bringup.md §1.1's measured reach with the unknown zero error (refuse at turns.AMBIGUOUS)
 RECIPE_LEG = ("Marker camera on, plate at home (after h5), drives enabled. For each CAN address a = 0..5 in turn: hold the others, move\n"
               "address a by +3 deg then back, then by -3 deg then back (<= 1 A, abort on any drive state != on); hold each of the four\n"
-              "poses 1 s and average the marker pixels over the last 0.5 s. Write <dir>/runs/legmap.npz with px (6, 4, 5, 2) = address,\n"
-              "[home, +3, home, -3], marker, (x, y) and step_deg = 3.")
+              "poses 1 s and average the marker pixels over the last 0.5 s. Write <dir>/runs/legmap.npz with px (6, 4, 88, 2) = address,\n"
+              "[home, +3, home, -3], ChArUco corner id (NaN: not seen), (x, y) and step_deg = 3.")
 RECIPE_HOME = ("Boot from the blocks (the plate where H5 left it), drives off, marker camera on. Write <dir>/runs/homing.json =\n"
-               "{\"q_read_rad\": [6 cranks the boot resolved from 0x35 + the stored landing], \"px\": [[x, y]x5 marker pixels, the mean of >= 20 frames]}")
+               "{\"q_read_rad\": [6 cranks the boot resolved from 0x35 + the stored landing], \"px\": [[x, y] x 88 ChArUco corners, NaN where not seen, the mean of >= 20 frames]}")
 
 
 def leg_job(a):
@@ -53,7 +53,50 @@ def record_legmap(ctx: Ctx) -> None:
     np.savez_compressed(ctx.path("legmap.npz"), px=px, step_deg=STEP_DEG)
 
 
+PROBE_RECIPE = ("Platform rig: marker camera on, plate at home, drives enabled. Write <dir>/runs/legmap_probe.npz with poses (2, 6) = home and the "
+                "probe pose (ident/legmap_pose.py probe_pose), px (2, 88, 2) = the board's corners in each pose (NaN where not seen).")
+
+
+def analyse_legmap_probe(ctx: Ctx, path) -> Outcome:
+    """The platform rig's legmap from one pose move (ident/legmap_pose.py): the commanded crank changes per index and the camera's
+    physical ones, matched by assignment; the margin says whether the match is separated."""
+    from balance.camera import Camera
+
+    from . import legmap_pose as LP
+    from .marker import pose_from_pixels
+    d = np.load(path)
+    poses, px = d["poses"], d["px"]
+    ik, cam = ctx.ik, Camera(ctx.rig)
+    o = Outcome(runs=["runs/legmap_probe.npz"])
+    seen = np.isfinite(px).sum(axis=(1, 2)) >= 6
+    o.check("board in view at both poses", int(seen.sum()), "== 2", bool(seen.all()), note="the board must be in view at home and at the probe")
+    if not seen.all():
+        return o
+    home = pose_from_pixels(px[0], cam, None, poses[0])[0]
+    probe = pose_from_pixels(px[1], cam, None, poses[1])[0]
+    dq_cmd, dq_obs = LP.dq_of(ik, poses[1], poses[0]), LP.dq_of(ik, probe, home)
+    try:
+        perm, margin = LP.assign(dq_cmd, dq_obs, LP.SIGMA_RAD)
+    except ValueError as e:
+        o.check("the probe separates the six legs", 0, f">= {LP.MARGIN_MIN}", False, note=str(e))
+        return o
+    o.check("the probe separates the six legs (margin)", round(margin, 3), f">= {LP.MARGIN_MIN}", margin >= LP.MARGIN_MIN)
+    resid = float(np.abs(dq_cmd - dq_obs[perm]).max() / LP.SIGMA_RAD)
+    o.check("each command matches its leg's camera change (sigma)", round(resid, 2), "<= 6", resid <= 6)
+    signs = [int(np.sign(dq_cmd[i]) == np.sign(dq_obs[perm[i]])) * 2 - 1 for i in range(6)]
+    legs = [int(p) for p in perm]
+    ok_user = bool(ctx.opts.get("confirm"))
+    o.check("user sign-off of the table against the wiring", "yes" if ok_user else "pending", "--confirm", ok_user, warn=not ok_user,
+            note="the mapping and sign are the user's call (CLAUDE.md, docs/bringup.md §8 #1)")
+    o.values = {"leg_of_address": legs, "sign_of_address": signs, "margin": margin}
+    o.sections = {"leg_map": {"leg_of_address": legs, "sign_of_address": signs, "confirmed": ok_user, "method": "pose-probe"}}
+    o.next = ([] if ok_user else ["USER: check the table against the wiring (index -> leg, +q direction), then `legmap --confirm`."])
+    return o
+
+
 def analyse_legmap(ctx: Ctx) -> Outcome:
+    if ctx.path("legmap_probe.npz").exists():  # the platform rig's legmap: one pose move (ident/legmap_pose.py), no per-leg move
+        return analyse_legmap_probe(ctx, ctx.path("legmap_probe.npz"))
     from balance.camera import Camera
 
     from . import legmap
@@ -100,7 +143,7 @@ def record_homing(ctx: Ctx) -> None:
 
     from .extrinsics import moved
     from .log import Recorder
-    from .marker import MarkerSensor
+    from .marker import MarkerSensor, mean_seen
     from .step_can import cold
     w = ctx.world
     p, host, run, _ = cold(w.zero, w.ball)
@@ -115,7 +158,7 @@ def record_homing(ctx: Ctx) -> None:
     r = rec.run()
     px = [f for f in r.frame_px if f is not None]
     ctx.path("homing.json").write_text(json.dumps({"q_read_rad": run.machine.status().q.tolist(),
-                                                   "px": np.mean(px[len(px) // 3:], 0).tolist() if px else None, "frames": len(px)}))
+                                                   "px": mean_seen(px[len(px) // 3:]).tolist() if px else None, "frames": len(px)}))
 
 
 def analyse_homing(ctx: Ctx) -> Outcome:
@@ -129,8 +172,8 @@ def analyse_homing(ctx: Ctx) -> Outcome:
     turn = 2 * np.pi / ratio
     q = np.array(d["q_read_rad"])
     old = ctx.cal.get("homing", {})
-    o.check("markers in view at the landing pose", "yes" if d.get("px") else "no", "all five", d.get("px") is not None,
-            note="no pattern in view: option C is unusable here -> D or E (the user's call, H4)")
+    o.check("board corners in view at the landing pose", "yes" if d.get("px") else "no", "some", d.get("px") is not None,
+            note="no corner in view: option C is unusable here -> D or E (the user's call, H4)")
     if d.get("px") is None:
         return o
     px = np.array(d["px"])

@@ -87,8 +87,8 @@ def test_every_step_is_recordable_by_a_known_recorder_or_says_why():
 
 
 def test_a_step_not_yet_recordable_is_refused_with_its_reason(cal):
-    with pytest.raises(ValueError, match="not recordable yet: the plate's marker pattern is not decided"):
-        calrecord.start(live_of(FakeSession()), None, {"step": "homing"})
+    with pytest.raises(ValueError, match="not recordable yet: "):
+        calrecord.start(live_of(FakeSession()), None, {"step": "ball"})
     with pytest.raises(ValueError, match="step 'nope'"):
         calrecord.start(live_of(FakeSession()), None, {"step": "nope"})
 
@@ -137,6 +137,6 @@ def test_collect_is_only_for_servo(cal):
         calrecord.start(live_of(FakeSession()), None, {"step": "can", "collect": True})
 
 
-def test_the_marker_steps_say_the_pattern_is_undecided_not_that_code_is_missing():
-    for step in ("homing", "latency", "legmap", "camera"):
-        assert "is the user's choice" in calrecord.RECORDABLE[step].why and "MARKS" in calrecord.RECORDABLE[step].why
+def test_the_marker_steps_say_what_is_missing_not_that_the_pattern_is_undecided():
+    assert calrecord.RECORDABLE["homing"].recorder == "homing" and calrecord.RECORDABLE["legmap"].recorder == "legmap"
+    assert calrecord.RECORDABLE["camera"].recorder == "camera" and calrecord.RECORDABLE["latency"].recorder == "latency"
