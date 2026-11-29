@@ -118,7 +118,7 @@ def test_a_certification_past_its_limit_is_cancelled_and_its_stuck_worker_restar
     monkeypatch.setattr(certify, "GRACE", 0.05)
     w = Stuck()
     with pytest.raises(ValueError, match="not certified"):
-        realscripts.certified(w, {"scale": 0.25, "secs": 1.0, "taper": 0.5}, [0, 0, 0, 0, 0, 0], 800.0)
+        realscripts.certified(w, "excite", {"scale": 0.25, "secs": 1.0, "taper": 0.5}, [0, 0, 0, 0, 0, 0], 800.0)
     assert w.cancelled == [w.f] and w.restarted.wait(2)
 
 
