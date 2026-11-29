@@ -16,7 +16,8 @@
 # main's (space/signature.py; same bytes of rig/catalog/joint_limits and the same code constants) the
 # run worktree links to felix main's two directories (SP2_FELIX_ASSETS=ship tars this checkout's
 # instead: for a job that rewrites them — `npm run assets` — a link would write into felix main's);
-# otherwise they are tarred over (tar | ssh: macOS openrsync cannot push). venv: `uv sync --frozen
+# otherwise they are tarred over (tar | ssh: macOS openrsync cannot push), and only when this checkout's are fresh (tools/assets-fresh.py:
+# built from its current inputs); stale or unknown, the run is refused and says how to fix it. venv: `uv sync --frozen
 # --group rl` in the worktree (uv's cache makes it quick); node_modules: felix main's.
 # Cancelled (INT/TERM), the run's whole process group on felix is killed and its worktree removed.
 # Whole script in main(): the shell reads a function whole, so editing this file while a run waits
@@ -146,10 +147,22 @@ assets_() {
     ssh_ "$target" "mkdir -p $run/web $run/cad && ln -s ~/$repo/web/assets $run/web/assets && ln -s ~/$repo/cad/out $run/cad/out"
     echo "felix-run: web/assets, cad/out: felix main's (signature $mine)" >&2
   else
+    # Shipping: only assets built from this checkout's inputs (tools/assets-fresh.py; the record is source/provenance.py's). A stale or
+    # unknown copy would compute on felix with another checkout's geometry. SP2_FELIX_ASSETS=ship skips the check: a job that rebuilds them.
+    fresh="freshness not checked (SP2_FELIX_ASSETS=ship)"
+    if [ "${SP2_FELIX_ASSETS:-}" != ship ]; then
+      rc=0
+      fresh=$(cd "$top" && [ -f tools/assets-fresh.py ] && uv run python tools/assets-fresh.py 2>&1) || rc=$?
+      [ -n "$fresh" ] || fresh="unknown: this checkout has no tools/assets-fresh.py"
+      if [ "$rc" -ne 0 ]; then
+        echo "felix-run: web/assets not shipped to $target_name: $fresh. Fix: \`npm run assets\` in this checkout, or run from a checkout whose assets match felix main (signature $there)" >&2
+        exit 69
+      fi
+    fi
     have=$(cd "$top" && ls -d web/assets cad/out 2>/dev/null | tr '\n' ' ')  # cad/out may be absent (a checkout that never built): ship what is here, say what is not
     COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - $have | ssh_ "$target" "tar -C $run -xf -"
     [ -d "$top/cad/out" ] || echo "felix-run: this checkout has no cad/out: not shipped (a job that reads it fails there; npm run build makes it)" >&2
-    echo "felix-run: ${have% }: shipped (signature here ${mine:-?}, felix main ${there:-?})" >&2
+    echo "felix-run: ${have% }: shipped (signature here ${mine:-?}, felix main ${there:-?}; $fresh)" >&2
   fi
 }
 main "$@"
