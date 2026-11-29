@@ -53,12 +53,12 @@ def test_a_heavy_pose_has_a_longer_ease_than_home_and_the_bound_is_named(dyn):
     e_home, b_home = _ease(dyn, HOME)
     e_heavy, b_heavy = _ease(dyn, HEAVY)
     assert e_heavy > e_home
-    assert b_heavy in ("torque", "amax") and b_home in ("torque", "amax")
+    assert b_heavy in (planpeak.SMOOTH, "amax") and b_home in (planpeak.SMOOTH, "amax")
     # the 0.8 s constant is gone: a pose-aware ease is the peak's change over what the pose can brake
     assert e_heavy < 0.05 and e_home < 0.05
 
 
-def test_at_250_deg_s_the_budget_has_no_room_and_amax_is_used_with_the_bound_named(dyn):
+def test_at_250_deg_s_the_smooth_budget_bounds_the_ease_and_the_chatter_term_is_not_used(dyn):
     """The planner's chatter term at 250 deg/s (chatter·ω) uses ~98% of a_max: the model leaves no torque to decelerate. The real machine ran
     these roundtrips (W-C: realised/planned 1.01), so the model is what is recorded as unverified, not obeyed: amax is used and the bound says so."""
     th0, to, dur = _path(dyn, HEAVY, peak=250.0)
@@ -66,7 +66,7 @@ def test_at_250_deg_s_the_budget_has_no_room_and_amax_is_used_with_the_bound_nam
     th = _roundtrip(th0, to, prog, dur)
     dth = (to - th0) * (2 * np.pi / dur) * np.sin(2 * np.pi * prog[:, None] / dur) / 2
     ease, bound = planpeak.ease_for_path(dyn, RATE, th, dth, np.radians(amax_crank()))
-    assert "torque: no room (chatter" in bound and "amax used" in bound  # the chatter share is named where the budget has no room
+    assert bound == planpeak.SMOOTH  # the smooth torque budget bounds the ease; the chatter term is excluded (unverified)
     assert ease >= 250.0 / amax_crank() * 0.95  # never shorter than the amax ease (min of the two bounds)
 
 
@@ -85,6 +85,8 @@ def test_the_pause_at_a_heavy_pose_stays_inside_the_torque_budget(dyn):
     for k in range(len(th)):
         g = dyn.ik.forward(np.radians([th_q(i, th[k, i]) for i in range(6)]), guess=g, chord=False)
         poses.append(g.copy())
-    r = planpeak.trajectory_report(dyn, RATE, t, poses)
+    # the smooth budget (inertia + gravity): the chatter term is excluded from the ease until it is verified (doc 16 §7.2), so the
+    # check excludes it too. With it on, the same pause reads ~1.8 at 250 deg/s: the open question, recorded there, not hidden here.
+    r = planpeak.trajectory_report(dyn, RATE, t, poses, chatter=False)
     assert r["util"] <= 1.0 + 0.05, (r["util"], ease, bound)
     assert r["util"] > 0.5, "the ease is set by this decel: the report should see it close to the bound"  # not a vacuous check

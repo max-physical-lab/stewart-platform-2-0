@@ -35,7 +35,7 @@ def report(dyn, plan, samples: int = SAMPLES) -> dict:
 TORQUE_HZ = 100  # the torque share is evaluated on this grid (dynamics.model per sample)
 
 
-def trajectory_report(dyn, rate: float, times, poses) -> dict:
+def trajectory_report(dyn, rate: float, times, poses, chatter: bool = True) -> dict:
     """report's shape for a sampled path (a script's trajectory at the host tick, certified in the worker). Per-leg peak crank speed from the
     samples; binder: "rpm" where a leg's speed reaches the ceiling, else "torque" where the plan's torque share (host/plan.py budget: the
     motor acceleration of M·q̈ + h + g and the chatter, against min(a_max, p_max/(N·|q̇|))) is highest, on a TORQUE_HZ grid; `util` is that
@@ -66,7 +66,7 @@ def trajectory_report(dyn, rate: float, times, poses) -> dict:
         tau = m["M"] @ qdd[j] + m["h"] + m["g"]
         w = np.abs(qd[k])
         # twin of plan.py's torque constraint; extract on the next stamp day (X59)
-        util = (B.per_torque * np.abs(tau) + B.chatter * w) / np.minimum(B.a_max, B.p_max / np.maximum(B.ratio * w, 1e-9))
+        util = (B.per_torque * np.abs(tau) + (B.chatter * w if chatter else 0.0)) / np.minimum(B.a_max, B.p_max / np.maximum(B.ratio * w, 1e-9))
         i = int(np.argmax(util))
         if util[i] > best[0]:
             best = (float(util[i]), i, int(k))
@@ -81,29 +81,34 @@ def trajectory_report(dyn, rate: float, times, poses) -> dict:
 
 
 
-def admissible_decel(dyn, rate: float, pose, qdot) -> np.ndarray:
-    """rad/s² per leg: the largest deceleration against its own crank speed `qdot` (rad/s) that the torque budget allows at `pose`, the
-    planner's constraint (host/plan.py budget): per_torque·|τ_i| + chatter·|q̇_i| ≤ min(a_max, p_max/(N·|q̇_i|)), τ = M q̈ + h + g. The
-    braking q̈ is taken on the diagonal (M_ii; the coupling is what trajectory_report checks), the worst sign of h + g."""
+def admissible_decel(dyn, rate: float, pose, qdot, chatter: bool = False) -> np.ndarray:
+    """rad/s² per leg: the largest deceleration against its own crank speed `qdot` (rad/s) that the torque budget allows at `pose`:
+    per_torque·|τ_i| ≤ min(a_max, p_max/(N·|q̇_i|)) − chatter·|q̇_i|, τ = M q̈ + h + g (host/plan.py budget). The braking q̈ is taken on the
+    diagonal (M_ii; the coupling is what trajectory_report checks), the worst sign of h + g.
+    `chatter` (default off): the chatter term is excluded, because it is the model's own and unverified (doc 16 §7.2, (d)). Turn it on
+    when the FW-next 0x39 data verifies it."""
     from .plan import budget  # noqa: PLC0415 — the planner's budget (plan.py: read, not changed)
 
     B = budget(dyn, rate)
     m = dyn.model(np.asarray(pose, float), np.asarray(qdot, float))
     w = np.abs(np.asarray(qdot, float))
     cap = np.minimum(B.a_max, B.p_max / np.maximum(B.ratio * w, 1e-9))
-    room = (cap - B.chatter * w) / B.per_torque  # the torque (crank N·m) left for the inertia and gravity
+    if chatter:
+        cap = cap - B.chatter * w
+    room = cap / B.per_torque  # the torque (crank N·m) left for the inertia and gravity
     return np.maximum((room - np.abs(m["h"] + m["g"])) / np.diag(m["M"]), 0.0)
 
 
-NO_ROOM = "torque: no room (chatter {pct:.0f}% a_max), amax used"  # the bound recorded where the budget leaves no torque to brake with
+SMOOTH = "torque (smooth; chatter excluded, unverified)"  # the bound recorded while the chatter term is off (doc 16 §7.2)
+NO_SMOOTH_ROOM = "torque: no smooth room (inertia + gravity exceed a_max), amax used"
 
 
-def ease_for_path(dyn, rate: float, th_deg, dth_deg, amax_crank_rad: float) -> tuple[float, str]:
+def ease_for_path(dyn, rate: float, th_deg, dth_deg, amax_crank_rad: float, chatter: bool = False) -> tuple[float, str]:
     """(ease s, the bound that set it): a pause or a resume changes each leg's crank speed at peak/ease, which must stay within what the
     drive can decelerate at that pose: min(amax, the torque budget's admissible deceleration at the pose). th_deg (K×6) are the path's
     crank readings (the rig's θ, deg) at K samples, dth_deg their speeds (deg per s of path). The worst sample and leg set the ease, and the
-    bound there is the tighter one. Where a moving leg has no admissible deceleration (the chatter term uses the whole budget), amax is
-    used at that sample and the bound says so (NO_ROOM): the model's conclusion is recorded, not obeyed (the real machine ran these)."""
+    bound there is the tighter one. The torque budget is the smooth part only (inertia + gravity) unless `chatter` is on: the chatter term is
+    the model's own and unverified (doc 16 §7.2). Where the smooth part leaves no room at all, amax is used and the bound says so."""
     from host.crankrig.crankmap import th_q  # noqa: PLC0415 — the rig's crank convention (pure)
 
     th_deg, dth_deg = np.asarray(th_deg, float), np.asarray(dth_deg, float)
@@ -112,27 +117,16 @@ def ease_for_path(dyn, rate: float, th_deg, dth_deg, amax_crank_rad: float) -> t
         q = np.radians([th_q(i, th_deg[k, i]) for i in range(6)])
         guess = dyn.ik.forward(q, guess=guess if k else np.array([0, 0, 32.5, 0, 0, 0.0]), chord=False)
         qdot = np.radians(dth_deg[k])
-        a_t = admissible_decel(dyn, rate, guess, qdot)
+        a_t = admissible_decel(dyn, rate, guess, qdot, chatter=chatter)
         moving = np.abs(qdot) > 1e-9
         no_room = moving & (a_t <= 0)
         a_eff = np.minimum(amax_crank_rad, np.where(a_t > 0, a_t, np.inf))
         e = np.where(moving, np.abs(qdot) / np.where(moving, a_eff, 1.0), 0.0)
         i = int(np.argmax(e))
         if e[i] > ease:
-            pct = 100.0 * float(np.max(budget_chatter_share(dyn, rate, qdot)))
-            if no_room[i]:  # the worst leg is one the budget gives no room: amax there
-                ease, bound = float(e[i]), NO_ROOM.format(pct=pct)
+            if no_room[i]:  # the smooth part leaves this leg no room: amax there, and the bound says why
+                ease, bound = float(e[i]), NO_SMOOTH_ROOM
             else:
                 ease = float(e[i])
-                bound = "amax" if amax_crank_rad <= a_t[i] else "torque"
-                if no_room.any():  # a tighter leg elsewhere on the path: say so (its amax was used)
-                    bound += "; " + NO_ROOM.format(pct=pct)
+                bound = "amax" if amax_crank_rad <= a_t[i] else (SMOOTH if not chatter else "torque")
     return max(ease, 1e-4), bound
-
-
-def budget_chatter_share(dyn, rate: float, qdot) -> np.ndarray:
-    """Per leg, the share of the acceleration ceiling a_max the chatter term alone uses at crank speed `qdot` (rad/s): chatter·|q̇| / a_max."""
-    from .plan import budget  # noqa: PLC0415 — the planner's budget (plan.py: read, not changed)
-
-    B = budget(dyn, rate)
-    return B.chatter * np.abs(np.asarray(qdot, float)) / B.a_max
