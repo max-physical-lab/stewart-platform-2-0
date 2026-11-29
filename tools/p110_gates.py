@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 import sys
 import time
@@ -13,7 +14,7 @@ from typing import Callable
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # host.* for the crank map (one definition)
 from host.crankrig.crankmap import q_th  # noqa: E402
 
-FELIX = "chenliangyu@100.118.39.104"  # felix on the tailnet (CLAUDE.md, xmachine.sh)
+FELIX = json.loads((Path(__file__).resolve().parent.parent / "deploy" / "endpoints.json").read_text())["hosts"]["felix"]["ssh"]  # the one table of hosts (deploy/endpoints.json)
 OLD_DAEMON_PID = 18708  # the z-wt legs daemon (10 V9): pre-P0 calib.save, owns the serial port
 SKIP_PID = 93979  # ident.skiplanding (10 V9)
 SERIAL = "/dev/cu.usbmodem11301"
