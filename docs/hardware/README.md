@@ -35,9 +35,6 @@
 - [`controller-g474.md`](controller-g474.md)：STM32G474 × 2 條 CAN（每條三顆）主控的設計約束（FDCAN 官方限制、每條匯流排的預算、排程、開機與故障流程、接線檢查）。
 - [`g474-delivery.md`](g474-delivery.md)：G474 的 F5 送達韌體規格（主機時間標籤與軌跡重建、每顆驅動器的 tick 估計、pattern 時槽（現 3 tick 送 1；5 送 4 與 8 送 7 為備案）、匯流排派送、擷取、失效處理、設計比較、待 bench 量的假設）。
 - [`lessons-from-1.0.md`](lessons-from-1.0.md)：**1.0 實機教訓精華**（CAN 同 ID 相剋、vFOC 純 P、編碼器、傾倒、安全紀律）。碰任何硬體之前必讀。
-- [`servo-can-hub.md`](servo-can-hub.md)：SERVO42D ↔ 42ES 雙產品線總覽（相容矩陣、碼重映射；2.0 只用 42D，42ES 部分僅供參考）。
 - [`servo42d/00-index.md`](servo42d/00-index.md)：SERVO42D/57D CAN 手冊（V1.0.9 整理版），可依指令碼查表。
-- [`servo42es/00-index.md`](servo42es/00-index.md)：SERVO42ES/57ES CAN 手冊（V1.0.1 整理版，2.0 不採用，僅供參考），原始 PDF 在 `servo42es/refs/`。
-- [`mega-upgrade-eval/`](mega-upgrade-eval/README.md)：1.0 時期的升級評估（ESP32-S3 + 42ES + 1:3 行星減速、BOM、接線 SVG）。**是參考，不是 2.0 的定案。**
 
-CAN 共通事實（兩條產品線一致）：標準幀、500 kbps、位址 0x01–0x06、`CRC = (CAN_ID + 所有 data bytes) & 0xFF`、big-endian。常用指令：`0x30`/`0x35` 讀取編碼器、`0x92` 把當前位置設為零點、`0xF3` 使能、`0xF5` 絕對位置模式（可即時更新目標）、`0xF7` 緊急停止、`0x8C` 設定回覆模式（no-ack）。
+CAN 共通事實：標準幀、500 kbps、位址 0x01–0x06、`CRC = (CAN_ID + 所有 data bytes) & 0xFF`、big-endian。常用指令：`0x30`/`0x35` 讀取編碼器、`0x92` 把當前位置設為零點、`0xF3` 使能、`0xF5` 絕對位置模式（可即時更新目標）、`0xF7` 緊急停止、`0x8C` 設定回覆模式（no-ack）。

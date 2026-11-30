@@ -30,7 +30,7 @@ from . import markers
 
 @dataclass(frozen=True)
 class Imaging:
-    exposure: float = 0.002  # s (ASSUMED: docs/hardware/extcam.md); brightness is relative to 2 ms
+    exposure: float = 0.002  # s (ASSUMED); brightness is relative to 2 ms
     blur_px: float = 0.7  # Gaussian PSF sigma, px
     read_noise: float = 2.0  # gray levels rms (of 255)
     shot_gain: float = 0.5  # shot noise variance = gain × gray level

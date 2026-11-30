@@ -1,7 +1,5 @@
 # Bus Control General Commands
 
-> 🗺️ [[servo-can-hub|CAN 文檔總覽]] · 🔀 42ES 對應 [[servo42es/06-bus-control|Bus Control General Commands]]
-
 Only valid in SR_OPEN/SR_CLOSE/SR_vFOC modes.
 
 ## 0xF1 — Read Motor Operating Status
@@ -18,8 +16,6 @@ Response DLC=3: `[F1, status, CRC]`
 | 4 | Full speed |
 | 5 | Homing |
 | 6 | Calibrating |
-
-> 🔀 **vs 42ES：** 42D 狀態表多出 `6 = Calibrating` 且 status 5 為 `Homing`；[[servo42es/06-bus-control|42ES]] 手冊 V1.0.1 僅列到 status 5（名稱 "Reset to zero"），無 6（校準）。
 
 Notes:
 - In CR modes, can only query calibration (status=6).

@@ -259,14 +259,14 @@ def ring(anchor, spec: ExtSpec = EXT3, n: int = 3, radius: float = 700.0, height
 
 
 PRESETS = {"ext3": EXT3, "ext3_fast": EXT3_FAST, "ext3_ideal": EXT3_IDEAL}
-# The layouts the study chose (design/extcam_layout.py, docs/hardware/extcam.md): mode, az0 (deg, camera 0 from the plate's +x), elev (deg
+# The layouts the study chose: mode, az0 (deg, camera 0 from the plate's +x), elev (deg
 # above the horizon toward the center), roll (90: portrait), the 2.4 mm/102 deg lens, 150 mm out, 10 mm above the top face.
 RIM_PRESETS = {
     # best score: 320x240@480 (ASSUMED mode: binned), 1 USB bus; 22.5 deg from each leg mount
     "ext3_best": {"mode": "320x240@480", "az0": 7.5, "elev": 45.0, "roll": 90.0},
     # cheap/robust: only the module's LISTED mode (1280x960@120, 3 USB buses), 30 deg from each leg mount
     "ext3_listed": {"mode": "1280x960@120", "az0": 15.0, "elev": 45.0, "roll": 90.0},
-    # equidistant fisheyes (balance/extfish.py; design/extcam_fish.py, docs/hardware/extcam.md): the rim cameras look up, tilted
+    # equidistant fisheyes (balance/extfish.py): the rim cameras look up, tilted
     # 30° in from the zenith; 1280x960@120 (the ball is too small at 320x240 beyond ~1.2 m), 3 USB buses
     "ext3_fish160": {"mode": "1280x960@120", "lens": "fish160", "az0": 30.0, "elev": 60.0, "roll": 0.0},
     "ext3_fish180": {"mode": "1280x960@120", "lens": "fish180", "az0": 30.0, "elev": 60.0, "roll": 0.0},

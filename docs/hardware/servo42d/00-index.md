@@ -1,7 +1,5 @@
 # MKS SERVO42D/57D CAN Manual — Agent Index
 
-> 🗺️ [[servo-can-hub|CAN 文檔總覽]] · 🔀 42ES 對應 [[servo42es/00-index|SERVO42ES/57ES CAN Manual — Agent Index]]
-
 Source: MKS SERVO42&57D_CAN User Manual V1.0.9
 
 ## Command Code → File Lookup
@@ -67,8 +65,6 @@ Source: MKS SERVO42&57D_CAN User Manual V1.0.9
 | 0xFE | Absolute pulse motion | [[servo42d/05-motion-commands\|05-motion-commands]] |
 | 0xFF | Auto-start on power-on | [[servo42d/05-motion-commands\|05-motion-commands]] |
 
-> 🔀 **vs 42ES：** PID 設定指令 `0x96`/`0x97` 在 42ES **完全移除**（CAN 無法寫 PID，僅能用 CANGAROO USB-CAN 上位機）；working-mode `0x82` 的 mode 數字映射也不同（勿沿用 42D 的數字）。詳見 [[servo42es/00-index|42ES]]。
-
 ## Disambiguation — Common Lookups
 
 **「Zero」有三種不同含義：**
@@ -105,8 +101,6 @@ Source: MKS SERVO42&57D_CAN User Manual V1.0.9
 3. `0xF3` Enable motor
 4. `0xF5` Send position command
 
-> 🔀 **vs 42ES：** 此流程的 `0x82` mode 值在 42ES 不同——42ES bus closed-loop FOC = `0x05H`（描述式分組命名，非 42D 的 SR_vFOC 編號巧合相同；其餘 mode 數字皆異），務必對照 [[servo42es/02-specs-and-modes|42ES work modes]] 再下值。
-
 **讀取當前狀態：**
 - 位置：`0x31`（座標）或 `0x30`（單圈+圈數）
 - 速度：`0x32`
@@ -135,12 +129,3 @@ Source: MKS SERVO42&57D_CAN User Manual V1.0.9
 | [[servo42d/10-io-ports\|10-io-ports]] | Read/write IO, IN_1 mode config, pulse frequency division |
 | [[servo42d/11-multi-motor-sync\|11-multi-motor-sync]] | Broadcast, group CAN ID, synchronization flag |
 | [[servo42d/12-errors-recovery\|12-errors-recovery]] | OLED error messages, factory reset, restart |
-
-## 跨產品對照（42D ↔ 42ES）
-
-> 🔀 **vs 42ES — 三大關鍵分歧**（僅列已確認差異，逐章細節見 42ES 對應頁）：
-> - **PID 調參**：42D 走 CAN（`0x96` vFOC / `0x97` CLOSE，任何 bus master 可寫）；42ES **CAN 無 PID 指令**，只能用 **CANGAROO 上位機 + USB-CAN dongle**。對應 [[servo42es/07-pid-tuning|42ES 07-pid-tuning]]。
-> - **參數存盤**：42D 文檔集無顯式 SAVE，write 類即生效；42ES write-only 參數須額外執行 **`0x60` SAVE** 才落 NVS，否則下電丟失。對應 [[servo42es/04-config-commands|42ES 04-config-commands]]。
-> - **硬體平台**：42D = N32L40x MCU / MT6816 14-bit 編碼器 / 12-24V；42ES = **STM32F302 / MT6826 / 20-48V**（功率級上拉、max pulse 300kHz、新增 RS485+MODBUS）。對應 [[servo42es/02-specs-and-modes|42ES 02-specs-and-modes]]。
->
-> 應用層 CAN 位元組多數相容（`0xF5`/`0x92`/`0xF7`/`0x30`/`0x31` 等運動與讀取指令、CRC 算法一致）；不相容處集中在上述三項。
