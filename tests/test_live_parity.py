@@ -12,15 +12,15 @@ import numpy as np
 import pytest
 
 import host.live as live_mod
-from balance.plant import Plant
 from host.live import Live
+from host.shadow.plantver import plant as make_plant
 from tests.stories import STEPS
 
 pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
 
 
 def _session(rig, fast: bool, monkeypatch) -> Live:
-    monkeypatch.setattr(live_mod, "Plant", functools.partial(Plant, fast=fast))
+    monkeypatch.setattr(live_mod, "make_plant", functools.partial(make_plant, fast=fast))  # the sim hub builds its plant there
     s = Live(rig, lambda m: None, seed=11)
     monkeypatch.undo()
     return s

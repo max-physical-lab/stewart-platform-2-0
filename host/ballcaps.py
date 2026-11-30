@@ -2,7 +2,7 @@
 
 A force on the ball is a wind: the machine holds the ball against it by tilting the plate, so the largest wind it
 can hold is the plate's own: the rolling acceleration g·sin(tilt)/(1 + k) (balance/control.py a_cap), i.e. a force
-m·(1 + k)·a = m·g·sin(tilt), a fraction of the ball's weight, whatever its k. The wind ladder's limit (host/limits.py,
+m·(1 + k)·a = m·g·sin(tilt), a fraction of the ball's weight, whatever its k. The wind ladder's limit (the limits study, pruned 11-29;
 golf, default control, rolling m/s²: 0.476 = 36 % of that cap, 1.13 with the integral gate on) is below the plate's
 cap, so the hand's cap is WIND of it (0.3 → 0.4 m/s² on golf): a fixed force in newtons would be 18 m/s² on a 2.7 g
 ping-pong ball. A tap is a kick: its speed is the ball's, so its impulse is the speed × the mass (the kick ladder:

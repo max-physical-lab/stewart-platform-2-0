@@ -116,7 +116,7 @@
 - 一個胖凸包當代理會在網格相距的姿態互穿：先量凸包／零件體積比，> 2 要切（`Rule.split`／`Rule.axis`）或以認證姿態的最小間隙驗後標 `fat_ok`，否則 build 拒絕（[#](docs/pitfalls.md#contact-proxy)）。
 - plant 是多速率：讀現在的走 `p.view()`，Python 寫狀態前先 `p.flush()`。
 - 球撞頂板的切向不用 MuJoCo 的軟接觸摩擦（它用 restitution 的阻尼，固定去掉一部分滑動）：走 `balance/impact.py` 的事件映射，別調 solreffriction（[#](docs/pitfalls.md#impact-friction)）。
-- 轉矩統計不從 1 ms log 取（混疊），用 `mech/rigid.py`／`mech/machine.py` 逐步算。
+- 轉矩統計不從 1 ms log 取（混疊），用 `mech/rigid.py` 逐步算。
 - 絕對轉矩數字 ∝ 假設的 J0；伺服 acc>0 只驗證到 5 Hz（[#](docs/pitfalls.md#servo-j0)）。
 
 **[跨平台](docs/pitfalls.md#cross-platform-group)**
@@ -139,7 +139,7 @@ CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（假設 ±25
 | [`docs/mechanics.md`](docs/mechanics.md) | 齒輪箱、SERVO42D 模型、力學、最佳化 |
 | [`docs/simulation.md`](docs/simulation.md) | MuJoCo 模型、驗證、**佔位值清單**、plant |
 | [`docs/results.md`](docs/results.md) | **Phase 1 結果索引**：每個數字的資料（`design/out/`）、重現指令、S3 歸檔 |
-| [`docs/balance-limits.md`](docs/balance-limits.md) | Balance 極限：指標（`host/limits.py`）、基準、試過沒進的 |
+| [`docs/balance-limits.md`](docs/balance-limits.md) | Balance 極限：指標、基準、試過沒進的（量測工具 host.limits／battery 已於 prune A 刪除，結果留檔） |
 | [`docs/catching.md`](docs/catching.md) | Catch 模式 |
 | [`docs/catching-frontier.md`](docs/catching-frontier.md) | Catch 的前緣：可接集合、綁住它的（水平誤差、飽和）、側滑與轉向、配對 Monte Carlo 的數字 |
 | [`docs/return.md`](docs/return.md) | Return 模式：撞擊律、打擊面、規劃器 |
