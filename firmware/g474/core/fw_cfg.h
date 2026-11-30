@@ -101,7 +101,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_FLAG_EVERY 5 /* stamp day 2026-11-27: the beat is the default (hardened path only; the unhardened core is untouched). 0 = the old 12/24 ms rotation, for an A/B arm */
 #endif
 #ifndef FW_STAGGER_BEAT
-#define FW_STAGGER_BEAT 1.2 /* ticks: two drives of a bus read this far apart at least, with the reads on a beat (FW_FLAG_EVERY; FW_STAGGER, 2.5, is for reads that wait their turn in gap counts) */
+#define FW_STAGGER_BEAT 0.9 /* ticks: two drives of a bus read this far apart at least, with the reads on a beat (FW_FLAG_EVERY; FW_STAGGER, 2.5, is for reads that wait their turn in gap counts): not in one tick, in adjacent ones (12-01: was 1.2; with reads only in the gap after an F5, 1.2 left one read slot a pattern while a bus's F5s share a tick, and its flags at half their rate) */
 #endif
 #ifndef FW_BEAT_PATTERNS
 #define FW_BEAT_PATTERNS 0 /* FW_FLAG_EVERY: n > 0 = the position beat is n patterns long (a whole number of F5 patterns: every read the same tick of the pattern, no 9..12 ms spread; 3 = 111.6 Hz, 4 = 83.7 Hz), 0 = 1/read_hz */

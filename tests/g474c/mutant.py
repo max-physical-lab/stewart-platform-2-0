@@ -18,7 +18,10 @@ NO_READ_RETRY = {"core/fw_slots.c": [("(f->cfg.hardened && f->leg[i].retry)", "0
 
 def build(patches: dict[str, list[tuple[str, str]]]) -> C.CDLL:
     """The core library built from the sources with `patches` ({file: [(text, replacement)]}; a text that is not there is an error), bound for AppC(lib=)."""
-    key = hashlib.md5(repr(sorted(patches.items())).encode()).hexdigest()[:8]
+    h = hashlib.md5(repr(sorted(patches.items())).encode())
+    for f in sorted([*(FW / "core").glob("*"), *(FW / "test").glob("*.[ch]"), FW / "Makefile"]):  # the sources too: a cached build of older ones is another core
+        h.update(f.read_bytes())
+    key = h.hexdigest()[:8]
     work = FW / "build" / f"mutant-{key}"
     if not (work / "build" / f"libg474sim.{EXT}").exists():
         shutil.rmtree(work, ignore_errors=True)
