@@ -31,12 +31,27 @@ def _uses_plant(args: list[str]) -> bool:
     return "balance/plant.py" in imports([relative(f) for f in files])
 
 
+FDS = 1024  # the soft open-file limit a test process runs under (CPython's own suite: libregrtest adjust_rlimit_nofile, a common Linux default)
+
+
+def _raise_fd_limit() -> None:
+    """macOS gives a process 256 open files (felix's launchd maxfiles): one process running the whole gate (servers, ptys, emulators'
+    pipes, event loops) ran out at 89% (2026-11-30, Errno 24). Raised to FDS within the hard limit, never lowered; children inherit it."""
+    import resource
+
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    want = FDS if hard == resource.RLIM_INFINITY else min(FDS, hard)
+    if soft != resource.RLIM_INFINITY and soft < want:
+        resource.setrlimit(resource.RLIMIT_NOFILE, (want, hard))
+
+
 def pytest_configure(config) -> None:
-    """The plant's numba kernels compiled once, here, before any xdist worker starts (each then reads
-    the cache): a cold compile inside a timed test (a server's first steps) is a minute on a loaded
+    """The open-file limit raised (_raise_fd_limit), in every process. The plant's numba kernels compiled once, here, before any xdist
+    worker starts (each then reads the cache): a cold compile inside a timed test (a server's first steps) is a minute on a loaded
     felix. Only when the run imports the plant and these sources were never warmed on this machine
     (the cache is shared by every checkout, source/jitdir.py): warm() on a warm cache still built a
     plant (13 s at load 40) on every pytest call."""
+    _raise_fd_limit()
     if not hasattr(config, "workerinput"):  # the controller, or a run without workers
         from balance.warm import ensure
         if _uses_plant(config.args):

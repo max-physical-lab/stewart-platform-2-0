@@ -248,6 +248,8 @@ class Client:
         return next(m for m in self.recorded if m["name"] == name)
 
     def close(self) -> None:
+        if self._loop.is_closed():  # closed already
+            return
         if self._renewing is not None:
             self._renewing.cancel()
         ws = getattr(self, "_ws", None)
@@ -260,6 +262,8 @@ class Client:
             pass
         self._loop.call_soon_threadsafe(self._loop.stop)
         self._thread.join(3.0)
+        if not self._thread.is_alive() and not self._loop.is_closed():  # its kqueue and self-pipe: 3 fds held until GC otherwise
+            self._loop.close()
 
     def __enter__(self) -> Client:
         return self

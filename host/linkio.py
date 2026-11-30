@@ -91,6 +91,14 @@ class Clock:
             if q == s[0] and q % 2 == 0:
                 return link0, wall0, scale
 
+    def detach(self) -> None:
+        """Let go of the shared file (its owner closing: the other process is gone): the state from now on is this process's own copy. The
+        mapping (and the fd it holds) is freed once no `_read` or `_write` in flight still holds it; never unmapped under a reader."""
+        import numpy as np
+
+        if self.path is not None:
+            self._s = np.array(self._s)
+
     @property
     def scale(self) -> float:
         return self._read()[2]

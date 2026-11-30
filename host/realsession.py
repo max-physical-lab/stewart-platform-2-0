@@ -252,6 +252,7 @@ class Session:
         if self.emulator is not None:
             self.emulator.close()
         if self.clock.path is not None:  # (the shared clock's file: the emulator that read it is gone)
+            self.clock.detach()
             with contextlib.suppress(OSError):
                 os.unlink(self.clock.path)
         if self._twin is not None:  # the twin's Safety runs its wall in a process of its own (host/realwall.py)

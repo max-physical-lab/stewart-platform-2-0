@@ -27,9 +27,11 @@ class EmuProcess:
     replies: queue.SimpleQueue = field(default_factory=queue.SimpleQueue)  # its stdout's answers (EMU_BALL, EMU_DISTURB: dict), in order
     lock: threading.Lock = field(default_factory=threading.Lock)  # one asked command and its answer at a time
     world: dict | None = None  # its latest EMU_WORLD (host/emu/worldwire.py: the ball, the load, the disturbances); None: none yet
+    reader: threading.Thread | None = None  # the stdout reader (ends at the child's EOF)
 
     def __post_init__(self) -> None:
-        threading.Thread(target=self._read, name="emu-stdout", daemon=True).start()
+        self.reader = threading.Thread(target=self._read, name="emu-stdout", daemon=True)
+        self.reader.start()
 
     def _read(self) -> None:
         assert self.proc.stdout is not None
@@ -70,6 +72,7 @@ class EmuProcess:
         return self.ask(f"disturb {json.dumps(msg)}").get("id")
 
     def close(self) -> None:
+        """The child stopped and reaped, and its pipes closed (each one an fd held until GC otherwise: a test run's emulators add up)."""
         if self.proc.poll() is None:
             self.proc.terminate()
             try:
@@ -77,6 +80,19 @@ class EmuProcess:
             except subprocess.TimeoutExpired:
                 self.proc.kill()
                 self.proc.wait()
+        if self.reader is not None:
+            self.reader.join(2.0)  # its EOF, now the child is gone: stdout is not closed under a read
+        _close_pipes(self.proc, stdout=self.reader is None or not self.reader.is_alive())
+
+
+def _close_pipes(proc: subprocess.Popen, stdout: bool = True) -> None:
+    """A child's stdin (a flush to a dead child: BrokenPipeError, nothing to deliver) and its stdout, unless a reader still holds it."""
+    for f in (proc.stdin, proc.stdout if stdout else None):
+        if f is not None and not f.closed:
+            try:
+                f.close()
+            except OSError:
+                pass
 
 
 def launch(ball: str = "golf", seed: int = 0, booted: bool = False, timescale: float = 1.0, plant: str = "mujoco",
@@ -101,6 +117,9 @@ def launch(ball: str = "golf", seed: int = 0, booted: bool = False, timescale: f
     reader.join(READY_TIMEOUT)
     if len(box) < 2 or not box[0].startswith("EMU_DEVICE=") or not box[1].startswith("EMU_CALIB="):
         proc.kill()
+        proc.wait()
+        reader.join(2.0)
+        _close_pipes(proc, stdout=not reader.is_alive())
         raise RuntimeError(f"the emulator did not come up within {READY_TIMEOUT:.0f} s (it said {box!r}, exit {proc.poll()})")
     d = json.loads(box[1].split("=", 1)[1])
     calib = Calib(tuple(d["legmap"]), tuple(d["sign"]), tuple(d["turns"]), tuple(d["zero"]), {"note": "the emulator's wiring and landing"})
