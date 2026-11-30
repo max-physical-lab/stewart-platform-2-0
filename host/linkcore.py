@@ -40,11 +40,14 @@ SLOW_WRITE = 0.002  # s: a write that took longer is logged (`slow_write`), what
 
 
 class LinkCore:
-    def __init__(self, connect: Callable[[], Transport], calib: Calib, clock: Clock | None, log: EventLog | None, link_timeout: float):
+    def __init__(self, connect: Callable[[], Transport], calib: Calib, clock: Clock | None, log: EventLog | None, link_timeout: float,
+                 lag: float = 0.0):
+        """lag: link s more than the G474 this machine may take to apply a TARGET (0: the board's own; the emulator's: machsel EMU_LAG),
+        added to the deaf check's stall and window (`_check_heard`)."""
         self.connect, self.calib = connect, calib
         self.clock = clock or Clock()
         self.log = log or EventLog(clock=self.clock)
-        self.link_timeout = link_timeout
+        self.link_timeout, self.lag = link_timeout, lag
         self.expect = calib.config().crc  # the config CRC the G474 must report
         self.expect_was: int | None = None  # while an ORIGIN is in flight: the CRC the G474 reports until it has applied it (also ours)
         self.adoptable: frozenset[int] = frozenset()  # CRCs a calibration journal says the G474 may hold (host/rezero.py journal_crcs): taken as they are, reconcile decides
@@ -259,9 +262,9 @@ class LinkCore:
         if m.tgt != self.tgt_last:
             self.tgt_last, self.tgt_changed = m.tgt, now
             return
-        if self.deaf or now - self.tgt_changed < DEAF_STALL:
+        if self.deaf or now - self.tgt_changed < DEAF_STALL + self.lag:
             return
-        lo, hi = self.tgt_changed, now - DEAF_WINDOW
+        lo, hi = self.tgt_changed, now - DEAF_WINDOW - self.lag
         n = sum(1 for ts in tuple(self.sent_times) if lo < ts < hi)
         if n >= DEAF_FRAMES:
             self.deaf = True

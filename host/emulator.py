@@ -42,6 +42,8 @@ from .linkio import Clock, FdTransport, LinkClosed
 CHUNK = 0.004  # plant s the world advances between two looks at the pty
 
 
+GOVERN = 0.010  # plant s behind the clock past which the emulator slows the shared clock (Emulator._govern)
+SLOWEST = 1 / 16  # the most it slows it: this fraction of the scale it found
 UP_HELD = 2048  # bytes: the board's USB TX ring (firmware/g474/src/usb_cdc.c ring), held while a host reads
 
 class Emulator:
@@ -52,7 +54,8 @@ class Emulator:
         self.base, self.c0 = rig.world.p.t, clock.now()  # plant s at serving's start
         self.mute = self.deaf = False
         self.cmds: queue.SimpleQueue = queue.SimpleQueue()
-        self.stats = {"down": 0, "up": 0, "dropped_up": 0, "behind_max": 0.0}  # behind_max: plant s the clock ran ahead
+        self.stats = {"down": 0, "up": 0, "dropped_up": 0, "behind_max": 0.0, "slowed": 0}  # behind_max: plant s the clock ran ahead
+        self.gov: tuple[float, float] | None = None  # while it slows the shared clock: (the scale it found, the scale it set)
         self.pending = bytearray()  # the G474's bytes the pty has not taken yet (a USB IN endpoint holds them until the PC reads)
         self.window = [rig.world.p.t, time.perf_counter(), 0.0]  # since the last pace(): plant s at its start, wall at its start, wall s waited
         if world is not None:
@@ -121,6 +124,7 @@ class Emulator:
                 self._apply(self.cmds.get())
             behind = self._advance()
             self.stats["behind_max"] = max(self.stats["behind_max"], behind)
+            self._govern(behind)
             out = self.rig.app.up_bytes()
             if out and not self.mute:  # as usb_cdc.c: no host yet (the stand-in feeds it), nothing is held; then a ring of UP_HELD, the rest refused
                 if self.rig.ghost is not None or len(self.pending) + len(out) > UP_HELD:
@@ -156,6 +160,32 @@ class Emulator:
                     w._emit()
                     self.stats["down"] += len(data)
 
+
+    def _govern(self, behind: float) -> None:
+        """Link time is one clock for the host and this world (a shared file: --clock), and a Python plant cannot always keep it: ~0.37x
+        real time flat out on oscar for the 0.25 a test asks, 0.14 with a certify worker on a core. Behind by more than GOVERN, the
+        world's time and the host's came apart (its frames late, its silence budgets spent by the emulator's pace: a follow fault, a lost
+        link, a deaf G474 that was only slow). So it slows the clock for both, halving the scale (to SLOWEST of it) while it stays behind,
+        and gives the scale it found back once it has caught up. Never a pause (scale 0 is the user's: sim.pause, the hub refuses while
+        paused), and a scale anyone else set meanwhile (a pause, sim.timescale) is theirs: kept. Without a shared clock it does nothing."""
+        c = self.clock
+        if c.path is None:
+            return
+        if self.gov is None:
+            if behind > GOVERN and (k := c.scale) > 0:
+                self.gov = (k, k / 2)
+                c.set_scale(k / 2)
+                self.stats["slowed"] += 1
+            return
+        found, mine = self.gov
+        if c.scale != mine:  # (someone else set it)
+            self.gov = None
+        elif behind <= 0:
+            c.set_scale(found)
+            self.gov = None
+        elif behind > 2 * GOVERN and mine / 2 >= found * SLOWEST:
+            self.gov = (found, mine / 2)
+            c.set_scale(mine / 2)
 
     def _usb_rx(self, tp: FdTransport, stop: threading.Event) -> queue.SimpleQueue:
         """The G474's USB receive: on the board an interrupt puts the PC's packets in a ring while the main loop runs, so a write from the
@@ -247,6 +277,8 @@ def main(argv=None) -> None:
         emu.c0, emu.base = clock.now(), rig.world.p.t  # serving starts now
         emu.serve(tp, stop)
     finally:
+        if emu.gov is not None and clock.scale == emu.gov[1]:  # (stopped while it slowed the shared clock: the host gets its scale back)
+            clock.set_scale(emu.gov[0])
         tp.close()
         os.close(slave)
         print(f"EMU_DONE {emu.stats}", flush=True)

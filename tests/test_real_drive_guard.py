@@ -82,7 +82,7 @@ def test_a_leader_that_leaves_while_the_script_is_certified_starts_nothing(monke
             await until(lambda: hub.lease.holder is None, 10)
             go.set()
             await until(lambda: seen, 10)
-            assert "lease moved" in str(seen[0])
+            assert "lease moved" in str(seen[0]), (seen[0], live.session.status().fault)
             assert not isinstance(live.session.host.mode, ScriptRun) and live.started_by is None
             assert live.session.mode == "hold" and live.recording is None
     try:

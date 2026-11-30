@@ -41,6 +41,10 @@ EMU_LINK_TIMEOUT = 0.4  # link s without a STATUS before the emulated link is lo
 # emulator steps MuJoCo in Python: flat out it ran 0.37 plant s per wall s on oscar (73 % in the stepper) for the 0.25 a test's clock asks,
 # and 0.14 once a script's certify worker took a core: it fell behind, and 50 ms of silence declared its pace a lost link (the hub's
 # scripts never ran). 0.4 is what every emulated session's tests had passed by hand.
+EMU_LAG = 0.15  # link s more than the board the emulator may take to apply a TARGET (linkcore's deaf check: stall and window). A packet goes
+# to its firmware at the plant s it came in (host/emulator.py), and a STATUS says what was applied by its own plant s: an emulator behind its
+# clock (a stalled loop, a loaded core: ~130 ms of wall at 0.25) read as a G474 that applied none of 26 TARGETs, a deaf one, while idle.
+# Deafness is still caught before the G474's own 250 ms (DEAF_STALL + EMU_LAG = 0.19 s).
 KINDS = ("sim", "real", "emu")
 
 
@@ -179,6 +183,8 @@ def open_machine(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | 
     if link_timeout is None and spec.kind == "emu":
         link_timeout = EMU_LINK_TIMEOUT
     kw = {} if link_timeout is None else {"link_timeout": link_timeout}
+    if spec.kind == "emu":
+        kw["lag"] = EMU_LAG
     # a real CDC port takes a write at once (REAL_WRITE_TIMEOUT: a stuck one is link trouble, past the silence budget); the emulator's pty is read by a Python process
     # that steps a plant, on a loaded computer, at a fraction of real time: its pty buffer is small and drains slowly, so it gets a long one
     wt = REAL_WRITE_TIMEOUT if spec.kind == "real" else EMU_WRITE_TIMEOUT  # the real port's budget, derived in host/linkio.py (X43)

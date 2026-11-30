@@ -74,9 +74,13 @@ def test_a_whole_turn_error_is_held_and_the_engine_does_not_follow(booted):
     s.emulator.command("fault 0 turn 1")  # the drive's count is one whole turn off; the shaft does not move
     assert run_until(eng, s, lambda: eng.c is None, 30.0)  # the read is a turn from the command: the engine stops, it never follows the jump
     assert eng.task.startswith(("stopped", "state"))  # braked
-    assert s.release_retry()  # the operator's way out of the stop (fault): Release (powerrules: release from fault), then Enable
-    st = s.status()
-    assert st.state == "off", (st.state, st.fault, st.drives)  # released: the drives off, the fault cleared by the Release
-    with pytest.raises(ValueError, match="continuity leg 0"):  # the next Enable is held (lastpose.check, before every Enable): a whole turn
+    # two designed catchers race for the same jump (22.5 deg in a read interval): the host's engine (the read a turn from the command: a
+    # stop, then lastpose's continuity hold at the next Enable) and the G474's restart check (R38, fw_turn.c: a 0x31 that jumped faster than
+    # the crank can is a drive that restarted: its angle forgotten, qok 0, a fault). Which one sees it first is the read interval's (8 ms:
+    # R38; longer: the engine). Either way the engine never followed and the next Enable is refused for leg 0.
+    assert s.release_retry()  # the operator's way out (over a forgotten leg the G474 wants the Release twice: release_retry asks again)
+    assert s.wait("off", 10.0), (s.status().state, s.status().fault)  # (release_retry is content with a fault; the drives must be off)
+    with pytest.raises(ValueError, match=r"continuity leg 0|legs \[0\] have no") as held:
         s.drive_power("enable")
-    assert s.machine.hold_enable is not None
+    if "continuity" in str(held.value):
+        assert s.machine.hold_enable is not None

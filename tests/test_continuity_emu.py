@@ -146,7 +146,9 @@ def test_ambiguous_reference_holds_without_a_suggestion(emu):
     """A reference 0.4 turn from where leg 0 stands is held as ambiguous, with no whole-turn offer (classify's ambiguous band, owner side)."""
     s = emu
     s.clock.sleep(5.0)
-    before = s.machine.status().q.copy()
+    st = s.machine.status()
+    assert st.state in ("off", "stopped"), (st.state, st.fault)  # (rezero's own rule; its refusal does not say why the machine is not)
+    before = st.q.copy()
     rezero.rezero(s, before, range(6))
     s.clock.sleep(0.3)
     lp = _last(s)
