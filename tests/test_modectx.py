@@ -29,17 +29,16 @@ def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
     import numpy as np
 
     from plant import camera as camera_mod
-    from control import balancer as control
-    from evals import scenarios
-    from host import dynamics, modectx
+    from plant import ball as ball_mod
+    from host import dynamics, modectx, simtrial
     from host.served import realrecord  # noqa: F401  (realrecord: the record names are its)
 
     plant = SimpleNamespace(home=np.zeros(6), rig={"id": "platform"}, tilt_cap=3.0)
     sess = SimpleNamespace(ready=lambda: (plant, None), ball="golf", runner=SimpleNamespace(next=7.5))
     live = SimpleNamespace(session=sess, spec=SimpleNamespace(kind="real"))
-    monkeypatch.setattr(control, "pivot", lambda p: np.zeros(3))
+    monkeypatch.setattr(ball_mod, "pivot", lambda p: np.zeros(3))
     monkeypatch.setattr(camera_mod, "Camera", lambda rig: "cam")
-    monkeypatch.setattr(scenarios, "lag", lambda name: 0.05)
+    monkeypatch.setattr(simtrial, "lag", lambda name: 0.05)
     monkeypatch.setattr(dynamics, "model_for", lambda rig: "planner")
     monkeypatch.setattr(modectx, "_applied", lambda: None)
     ctx = modectx.from_real(live, 0.25)

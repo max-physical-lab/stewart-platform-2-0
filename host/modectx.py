@@ -20,7 +20,7 @@ class ModeContext:
     rig: dict
     ball_name: str
     ball: Any  # plant.ball.Ball: its k, radius
-    pivot: np.ndarray  # control.balancer.pivot(plant): the point a tilt turns about
+    pivot: np.ndarray  # plant.ball.pivot(plant): the point a tilt turns about
     camera: Any  # plant.camera.Camera
     kf: KFSpec
     lag: float  # s, the drives' lag Balance leads by
