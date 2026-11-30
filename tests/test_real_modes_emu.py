@@ -17,11 +17,19 @@ async def _leader(c, hub):
     return ws
 
 
+async def _enabled(c, hub, live):
+    """The leader with the machine on: a trial's own limits are checked after the readiness gate (realmodes.plan: power first)."""
+    ws = await _leader(c, hub)
+    await ws.send_str(json.dumps({"type": "power", "action": "enable"}))
+    await until(lambda: live.session.status().state == "on", 60)
+    return ws
+
+
 def test_balance_without_secs_is_refused_and_nothing_starts():
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
             live.stage_max = "S1"
-            a = await _leader(c, hub)
+            a = await _enabled(c, hub, live)
             await a.send_str(json.dumps({"type": "mode", "mode": "balance"}))
             assert "secs" in (await next_msg(a, "refused", re="mode"))["message"]
             assert live.trial is None
@@ -35,7 +43,7 @@ def test_scale_above_the_allowance_is_refused_with_the_allowance(tmp_path, monke
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
             live.stage_max = "S1"
-            a = await _leader(c, hub)
+            a = await _enabled(c, hub, live)
             await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 10, "scale": 0.64}))
             assert "ladder allows at most 0.25" in (await next_msg(a, "refused", re="mode"))["message"]
             await a.close()
@@ -48,9 +56,7 @@ def test_a_10_s_s1_trial_ends_done_and_its_evidence_is_in_the_emulators_ladder(t
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
             live.stage_max = "S1"
-            a = await _leader(c, hub)
-            await a.send_str(json.dumps({"type": "power", "action": "enable"}))
-            await until(lambda: live.session.status().state == "on", 60)
+            a = await _enabled(c, hub, live)
             await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 10}))
             t = await next_msg(a, "trial", timeout=120)
             assert t["ended"] == "done" and t["ok"] is True and t["stage"] == "S1"
