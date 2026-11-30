@@ -120,7 +120,8 @@ class VisionCal:
         return {"live": self.on, "busy": self.busy or self._asked.is_set(), "last": self.rows[-1] if self.rows else None, "rows": rows,
                 "trust_px": TRUST_PX, "limit_deg": LIMIT, "progress": self.progress, "result": self.result,
                 "tau": {"s": self.tau[0], "sd_s": None if math.isnan(self.tau[1]) else self.tau[1],
-                        "lag": None if self.lag is None else self.lag.as_dict(), "store_error": self.tau_error}}
+                        "lag": None if self.lag is None else self.lag.as_dict(), "store_error": self.tau_error},
+                "stream": None if (st := self.stream) is None else {"error": st.error or st.reads.error, "counts": dict(st.counts)}}
 
     def _run(self) -> None:
         while not self._stop.is_set():

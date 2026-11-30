@@ -141,6 +141,7 @@ export function visionCal({ send }) {
       paintLast(d.last);
       paintTau(d.tau);
       if (d.live) paintRow(d.last);
+      if (d.live && d.stream?.error) { put(rowNote, `the stream: ${d.stream.error}`); rowNote.dataset.tone = 'bad'; }
     },
   };
 }
