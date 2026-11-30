@@ -13,7 +13,7 @@ from hwc import run as hwcrun
 
 from host.live import Live
 from host import robotjson
-from host.record import write_run
+from host.record import write_doc
 from host.server import make_app
 from tests.session import Logged, drive
 from tests.built import SAG_TOL, held
@@ -149,7 +149,7 @@ def test_a_recorded_run_has_what_the_replay_page_draws(tmp_path, golf_offset_run
     assert n > 100 and all(len(rec["extra"][k]) == n for k in ("setpoint", "ball_pos", "ball_quat", "truth", "est"))
     assert rec["meta"]["metrics"]["settle"] is not None and rec["meta"]["frames"] and rec["t"][0] >= 0
     assert all(0 <= f[0] < f[1] for f in rec["meta"]["frames"])  # exposure after the release, ready after it
-    write_run(tmp_path, rec)
+    write_doc(tmp_path, rec)
     hwcrun.write_index(tmp_path)
     assert json.loads((tmp_path / "index.json").read_text())[0]["name"] == "golf-offset"
 

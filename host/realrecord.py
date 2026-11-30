@@ -132,10 +132,8 @@ def make(run: Run, trim, name: str, label: str, meta: dict, out: str, sent: list
     commit, the calibration file as it is now) come from the tape's provenance builder, the same as a legs run's header. `out` and `tapes`
     (default: this process's paths.tapes_dir()) are the session's folders, passed in: the certify worker is a process started once, its
     environment the first session's (11-30: a test's SP2_STATE_DIR set later sent its tape elsewhere and the recording never came)."""
-    from hwc import run as hwcrun
-
-    from . import robotjson
     from .realsession import rig_of
+    from .record import write_doc  # MuJoCo, as document's
 
     rig, out_dir = rig_of(), Path(out)
     tpath = tape_path(name) if tapes is None else Path(tapes) / f"{name}.tape.jsonl.gz"
@@ -148,8 +146,7 @@ def make(run: Run, trim, name: str, label: str, meta: dict, out: str, sent: list
     write_run(tpath, hdr, run, trim=trim, loop=meta.get("loop"), ended=meta.get("ended"), sent=sent)
     tape_meta = {"file": tpath.name, "sha256": hashlib.sha256(tpath.read_bytes()).hexdigest(), "schema": tape.SCHEMA}
     doc = document(rig, run, trim, name, label, {**meta, "tape": tape_meta}, sent)
-    path = hwcrun.write(out_dir / f"{name}.json", doc, robotjson.robot_of(rig))
-    hwcrun.write_index(out_dir)
+    path = write_doc(out_dir, doc, rig)
     return {"name": name, "path": str(path), "samples": len(doc["t"])}
 
 

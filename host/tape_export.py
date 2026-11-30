@@ -96,6 +96,7 @@ def export(path: str | Path, out_dir: str | Path | None = None, name: str | None
 
     from host import robotjson
     from host.realsession import rig_of
+    from host.record import write_doc
 
     p = Path(path)
     rec = tape.read(str(p))
@@ -110,8 +111,7 @@ def export(path: str | Path, out_dir: str | Path | None = None, name: str | None
     out.mkdir(parents=True, exist_ok=True)
     robot = robotjson.robot_of(rig)
     problems = hwcrun.check(doc, robot)
-    written = hwcrun.write(out / f"{stem}.json", doc, robot)
-    hwcrun.write_index(out)
+    written = write_doc(out, doc, rig)
     return {"name": stem, "path": str(written), "samples": len(doc["t"]), "kind": kind, "problems": [str(x) for x in problems]}
 
 

@@ -16,7 +16,7 @@ from hwc.project import ConfigError
 
 from balance.plant import ASSETS
 from host import record as record_mod, robotjson
-from host.record import run_doc, write_run
+from host.record import run_doc, write_doc
 from host.server import make_app
 
 N = 3
@@ -56,16 +56,16 @@ def test_the_page_is_told_the_robot_by_the_host():
     assert "api/robot" in boot and robotjson.ID not in boot
 
 
-def test_write_run_checks_and_old_files_are_refused(tmp_path):
+def test_write_doc_checks_and_old_files_are_refused(tmp_path):
     rig, _, d = doc()
-    write_run(tmp_path, d)
+    write_doc(tmp_path, d)
     assert hwcrun.read(tmp_path / "golf-flick.json", robotjson.robot_of(rig)) == d
     (tmp_path / "old.json").write_text(json.dumps({"name": "golf-flick", "t": [0.0], "joints": [], "pose": []}))
     with pytest.raises(ConfigError, match="record the run again"):
         hwcrun.read(tmp_path / "old.json", robotjson.robot_of(rig))
     d["q"][0] = d["q"][0][:-1]
     with pytest.raises(ConfigError, match="36 joints"):
-        write_run(tmp_path, d)
+        write_doc(tmp_path, d)
 
 
 def test_meta_has_no_nan_but_q_base_and_extra_stay_strict(tmp_path):
@@ -78,10 +78,10 @@ def test_meta_has_no_nan_but_q_base_and_extra_stay_strict(tmp_path):
                  q=q.tolist(), setpoint_joints=q.tolist(), ball_pos=d["extra"]["ball_pos"], ball_quat=d["extra"]["ball_quat"],
                  truth=d["extra"]["truth"], est=d["extra"]["est"], meta={"frames": [], "metrics": metrics})
     assert d2["meta"]["metrics"] == {"per_hit": [{"est": {"age": None, "vn": 1.0}}], "inf": None}
-    write_run(tmp_path, d2)  # strict json (no NaN) and checks clean
+    write_doc(tmp_path, d2)  # strict json (no NaN) and checks clean
     d2["q"][1][0] = nan
     with pytest.raises(ConfigError, match="NaN"):
-        write_run(tmp_path, d2)
+        write_doc(tmp_path, d2)
 
 
 def test_a_run_that_cannot_be_recorded_does_not_stop_the_others(tmp_path, monkeypatch, capsys):

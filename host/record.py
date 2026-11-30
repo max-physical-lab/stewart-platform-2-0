@@ -96,11 +96,14 @@ def run_doc(rig: dict, *, name: str, label: str, t, pose, setpoint, q, setpoint_
                        extra={"setpoint": setpoint, "setpoint_joints": setpoint_joints, **{k: v for k, v in ball.items() if v is not None}})
 
 
-def write_run(out: Path, rec: dict) -> None:
-    """<out>/<name>.json, checked against the rig's robot document (hwc.run.write: a NaN or inf in q, base or extra, which is a
-    run that diverged, and a mismatch are refused with a ConfigError)."""
-    rig = json.loads((ASSETS / "rig.json").read_text())
-    hwcrun.write(out / f"{rec['name']}.json", rec, robotjson.robot_of(rig))
+def write_doc(out: Path, doc: dict, rig: dict | None = None) -> Path:
+    """<out>/<name>.json, checked against the robot document of `rig` (default: the built assets' rig.json; hwc.run.write: a NaN or
+    inf in q, base or extra, which is a run that diverged, and a mismatch are refused with a ConfigError), and <out>/index.json made
+    again. The one writer of the replay page's runs (this module's trials, host/realrecord.py's recordings, host/tape_export.py)."""
+    robot = robotjson.robot_of(json.loads((ASSETS / "rig.json").read_text()) if rig is None else rig)
+    path = hwcrun.write(out / f"{doc['name']}.json", doc, robot)
+    hwcrun.write_index(out)
+    return path
 
 
 def record(ball: str, name: str) -> dict:
@@ -127,13 +130,12 @@ def record_all(todo: list[list[str]], out: Path) -> list[str]:
             rec = record(ball, name)
             s = rec["meta"]["metrics"]["settle"]
             line = f"settle {'never' if s is None else f'{s:.2f} s'}"
-            write_run(out, rec)
+            write_doc(out, rec)
         except (ConfigError, RuntimeError) as e:
             failed.append(f"{ball}-{name}")
             print(f"{ball}-{name}: NOT recorded\n{e}", file=sys.stderr)
             continue
         print(f"{rec['name']:18} {len(rec['t'])} samples, {line}")
-    hwcrun.write_index(out)
     print(f"-> {out}")
     return failed
 
