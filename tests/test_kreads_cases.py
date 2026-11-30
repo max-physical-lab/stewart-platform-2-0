@@ -101,7 +101,8 @@ def test_a_stall_trip_cleared_then_released(rig_json, monkeypatch):
     _go(pair, 0.6)
     assert _fw(pair[1]).state == "fault" and "tripped" in _fw(pair[1]).drives
     _go(pair, 1.6, {"type": "power", "action": "clear"})
-    _go(pair, 0.5, {"type": "power", "action": "release"})
+    # the tripped leg let the plate tilt past RELEASE_TILT (7.6° on the built geometry): a person's release, a hand on the plate (powerrules)
+    _go(pair, 0.5, {"type": "power", "action": "release", "force": True, "hand_on_plate": True})
     assert _fw(pair[1]).state == "off" and _fw(pair[1]).asks.sum() > 50
 
 
