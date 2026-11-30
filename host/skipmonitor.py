@@ -23,6 +23,7 @@ from pathlib import Path
 import numpy as np
 
 from host import camdfeed, paths
+from host.readhist import ReadFeed
 from host.rigmap import to_target
 from host.worker import Worker
 from ident.skiprule import SIGMA_SOURCE, SIGMA_STILL, TOL, Decision, Judgement, chance_of_tooth, correction, decide, verdict
@@ -71,33 +72,36 @@ def _busy(live, st) -> bool:
             or bool(getattr(st, "fault", "")))
 
 
-def acquire(live, frames: int = FRAMES, on_frame=None) -> dict:
-    """One still: the next `frames` detections camd makes from now (each paired by np.interp on the monotonic clock with the machine's
-    crank angle, sampled between the calls).
+def acquire(live, frames: int = FRAMES, on_frame=None, tau: float = 0.0) -> dict:
+    """One still: the next `frames` detections camd makes from now, each paired with the crank angles at its exposure (arrival − tau) from
+    the machine's stamped encoder reads (host/readhist.py: the status is fed in as it is polled; a frame with no trusted reads around its
+    exposure has no q, and a still cannot run through it).
     -> the still as the worker takes it (q, ids, px, mono, frames), or, when no still of `frames` frames was taken, {seen, corners}: whether
     any frame saw the board, and the most corners one saw (not seen: the board is not in view; seen: the plate moved). on_frame(k): after
 each frame (k of `frames`). The skip monitor's and the vision calibration's (host/visioncal.py)."""
-    zero = np.asarray(live.session.calib.zero_error, float)
+    reads = ReadFeed(lambda: live.session.machine.status(), lambda: np.asarray(live.session.calib.zero_error, float))
     since = camdfeed.head()  # the frames from now on: nothing kept from before
-    ts, qs, rows = [], [], []
-    end = time.monotonic() + ACQUIRE_S
-    while len(rows) < frames and time.monotonic() < end:
-        t0 = time.monotonic()
-        q = np.asarray(live.session.machine.status().q, float) + zero
-        got = camdfeed.detections(since, POLL_WAIT)
-        ts.append(t0)
-        qs.append(q)
-        for d in got["dets"][: frames - len(rows)]:
-            since = d["seq"]
-            rows.append({"t": d["mono"], "mono": d["mono"], "ids": d["ids"], "px": d["px"]})
-            if on_frame is not None:  # (the caller's progress: frame k of `frames`)
-                on_frame(len(rows))
+    rows = []
+    reads.start()
+    try:
+        end = time.monotonic() + ACQUIRE_S
+        while len(rows) < frames and time.monotonic() < end:
+            got = camdfeed.detections(since, POLL_WAIT)
+            for d in got["dets"][: frames - len(rows)]:
+                since = d["seq"]
+                rows.append({"t": d["mono"], "mono": d["mono"], "ids": d["ids"], "px": d["px"]})
+                if on_frame is not None:  # (the caller's progress: frame k of `frames`)
+                    on_frame(len(rows))
+        reads.feed_once()  # the last frame's exposure needs the reads after it
+    finally:
+        reads.stop()
     rows = rows[:frames]
     if len(rows) < frames:  # (the frames did not come in ACQUIRE_S: no still)
         return {"seen": any(len(r["ids"]) for r in rows), "corners": max((len(r["ids"]) for r in rows), default=0)}
-    ts, qs = np.asarray(ts), np.vstack(qs)
     for r in rows:
-        r["q"] = [float(np.interp(r["mono"], ts, qs[:, i])) for i in range(6)]
+        q, _ = reads.at([r["mono"] - tau])
+        if np.isfinite(q).all():
+            r["q"] = q[0].tolist()
     found = stills(rows)
     if not found:
         return {"seen": any(len(r["ids"]) for r in rows), "corners": max(len(r["ids"]) for r in rows)}

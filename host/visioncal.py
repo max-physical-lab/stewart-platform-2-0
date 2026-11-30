@@ -28,6 +28,7 @@ from host import paths
 from host.calstore import CalStore
 from host import visionzero
 from host.skipmonitor import FRAMES, _default_store, acquire
+from host.readhist import ReadFeed
 from host.visionstream import VisionStream
 from host.worker import Worker
 from ident.skiprule import LIMIT, TRUST_PX
@@ -69,9 +70,10 @@ class VisionCal:
     def set_live(self, on: bool) -> None:
         """Live: the camera's rows stream (host/visionstream.py: each detection paired with the crank at its exposure) until it is off."""
         if on and self.stream is None:
-            self.stream = VisionStream(status=lambda: self.live.session.machine.status(),
-                                       zero=lambda: np.asarray(self.live.session.calib.zero_error, float), store_path=self.store_path,
-                                       rig=self._rig, on_row=self.record, tau_s=self.tau[0], tau_sd_s=self.tau[1])
+            reads = ReadFeed(lambda: self.live.session.machine.status(),
+                             lambda: np.asarray(self.live.session.calib.zero_error, float))
+            self.stream = VisionStream(reads=reads, store_path=self.store_path, rig=self._rig, on_row=self.record, tau_s=self.tau[0],
+                                       tau_sd_s=self.tau[1])
             self.stream.start()
         elif not on:
             self._end_stream()
@@ -143,7 +145,7 @@ class VisionCal:
             if not isinstance(CalStore(Path(self.store_path)).read().get("board", {}).get("model"), dict):
                 return {**row, "why": "no board model in the calibration store (the vision baseline is not installed)"}
             label = (self.progress or {}).get("step") or "still"
-            st = acquire(self.live, on_frame=lambda k: self.step(label, k, FRAMES))
+            st = acquire(self.live, on_frame=lambda k: self.step(label, k, FRAMES), tau=self.tau[0])
             if "q" not in st:
                 return {**row, "corners": st["corners"], "why": "the plate moved: no still" if st["seen"] else "board not detected"}
             if self._worker is None:

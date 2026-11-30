@@ -88,6 +88,31 @@ def test_the_history_interpolates_its_own_stamps_and_refuses_gaps():
     assert np.isnan(gap.at(np.array([0.02]))[0]).all()  # across a gap longer than GAP_MAX: not trusted
 
 
+def test_a_fast_poll_keeps_every_read_a_slow_one_loses_most():
+    """A drive reads every 15 ms: ReadFeed's poll (4 ms) keeps them all; a poll at 50 ms keeps one read in three (why the feed is a thread)."""
+    import time as _t
+
+    from host.readhist import ReadFeed
+
+    t_start = _t.monotonic()
+
+    def status():  # a new read per drive every 15 ms, stamped on the same clock the feed reads
+        k = int((_t.monotonic() - t_start) / 0.015)
+        return SimpleNamespace(t=np.full(LEGS, t_start + k * 0.015), q=np.full(LEGS, float(k)))
+
+    fast = ReadFeed(status, lambda: np.zeros(LEGS), period=0.004)
+    slow = ReadFeed(status, lambda: np.zeros(LEGS), period=0.05)
+    fast.start()
+    slow.start()
+    _t.sleep(0.6)
+    fast.stop()
+    slow.stop()
+    n_fast, n_slow = len(fast.hist.t[0]), len(slow.hist.t[0])
+    assert n_fast >= 0.9 * (0.6 / 0.015) and n_slow <= 0.5 * n_fast, (n_fast, n_slow)
+    q, _ = fast.at(np.array([t_start + 0.3]))
+    assert np.isfinite(q).all()
+
+
 def test_a_status_repeats_add_nothing():
     hist = ReadHistory()
     st = SimpleNamespace(t=np.array([1.0, np.nan, 1.0, 1.0, 1.0, 1.0]), q=np.zeros(LEGS))

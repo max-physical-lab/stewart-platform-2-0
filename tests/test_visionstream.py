@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
+from host.readhist import ReadFeed
 from host.visionstream import ROW_SIGMA_DEG, VisionStream
 
 LEGS = 6
@@ -50,8 +51,10 @@ def det(seq, mono, ids=range(40)):
 
 
 def make(rows, worker=None, tau=0.03, tau_sd=2e-4, exposure=1 / 30):
-    return VisionStream(status=lambda: None, zero=lambda: np.zeros(LEGS), store_path="calibration.json", rig={}, on_row=rows.append,
-                        tau_s=tau, tau_sd_s=tau_sd, exposure_s=exposure, fetch=lambda s, w: {"head": 0, "dets": []}, worker=worker or FakeWorker())
+    """A stream whose reads are fed by the test (its ReadFeed is never started: no machine here)."""
+    reads = ReadFeed(lambda: None, lambda: np.zeros(LEGS))
+    return VisionStream(reads=reads, store_path="calibration.json", rig={}, on_row=rows.append, tau_s=tau, tau_sd_s=tau_sd,
+                        exposure_s=exposure, fetch=lambda s, w: {"head": 0, "dets": []}, worker=worker or FakeWorker())
 
 
 def drain(s, n_pending=None):

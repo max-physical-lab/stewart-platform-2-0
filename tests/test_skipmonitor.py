@@ -67,6 +67,38 @@ class _Machine:
         return SimpleNamespace(state=self.state, q=np.asarray(self.q, float), fault="")
 
 
+def test_a_still_pairs_each_frame_with_the_reads_at_its_exposure(monkeypatch):
+    """acquire's crank angles come from the stamped reads at (arrival − tau), not from a poll's sample (ReadFeed stands in here)."""
+    asked = []
+
+    class Reads:
+        def __init__(self, status, zero, period=0.0):
+            pass
+
+        def start(self):
+            pass
+
+        def stop(self):
+            pass
+
+        def feed_once(self):
+            pass
+
+        def at(self, ts):
+            asked.extend(np.asarray(ts, float).tolist())
+            return np.full((len(ts), 6), 0.1), np.zeros((len(ts), 6))
+
+    ids = list(range(20))
+    px = [[10.0 + i, 20.0 + i] for i in ids]
+    dets = [{"seq": k, "mono": 1.0 + 0.1 * k, "wall": 0.0, "ids": ids, "px": px} for k in range(1, 9)]
+    monkeypatch.setattr(sm, "ReadFeed", Reads)
+    monkeypatch.setattr(sm.camdfeed, "head", lambda: 0)
+    monkeypatch.setattr(sm.camdfeed, "detections", lambda since, wait=0.0: {"head": 8, "gap": 0, "dets": dets})
+    st = sm.acquire(_live(), tau=0.03)
+    assert st["frames"] == 8 and np.allclose(st["q"], 0.1)
+    assert np.allclose(sorted(asked), sorted(d["mono"] - 0.03 for d in dets))
+
+
 def _live(q=None, state="off", fail: str | None = None, mode="hold"):
     session = SimpleNamespace(machine=_Machine(q, state, fail), calib=SimpleNamespace(zero_error=np.zeros(6)), mode=mode)
     return SimpleNamespace(session=session, crank=None)

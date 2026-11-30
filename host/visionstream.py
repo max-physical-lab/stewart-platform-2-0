@@ -9,7 +9,8 @@ with the crank angles at ITS exposure, judged, and kept as one row carrying its 
 
 ROW_SIGMA_DEG (0.15°: the camera's own still noise, ident/camnoise.py) is the speed limit of a streamed row: at 30 °/s it holds with
 δt ≤ 5 ms. The judge runs in its child, one call after another, so rows come out in detection order; each is emitted through `on_row`.
-Camera frames come from camd over HTTP (host/camdfeed.py); crank angles from the machine's status (host/readhist.py feeds on it).
+Camera frames come from camd over HTTP (host/camdfeed.py); crank angles from the machine's stamped reads (host/readhist.py ReadFeed,
+polled faster than the reads come).
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ import numpy as np
 
 from host import camdfeed
 from host import visiondelay as VD
-from host.readhist import ReadHistory
+from host.readhist import ReadFeed, ReadHistory
 from host.worker import Worker
 from ident.skiprule import TRUST_PX
 
@@ -36,26 +37,29 @@ SAMPLES = 20000  # ok rows kept for estimate_tau (about an hour at camd's 10 Hz)
 
 
 class VisionStream:
-    def __init__(self, *, status: Callable[[], object], zero: Callable[[], np.ndarray], store_path: str, rig: dict,
-                 on_row: Callable[[dict], None], tau_s: float = 0.0, tau_sd_s: float = math.nan, exposure_s: float = 1 / 30,
-                 fetch: Callable[[int | None, float], dict] | None = None, worker=None):
-        # (the offset's default: none measured; set_tau takes the estimate, and estimate_tau reads the stream's own motion)
-        """status(): the machine's Status (host-time stamps); zero(): the calibration's zero error (rad, per leg); on_row(row): each row, in
-        detection order. tau_s, tau_sd_s: the camera's offset (host/visiondelay.py); exposure_s: the exposure's bound (s)."""
-        self.status, self.zero, self.store_path, self.rig, self.on_row = status, zero, store_path, rig, on_row
+    def __init__(self, *, reads: ReadFeed, store_path: str, rig: dict, on_row: Callable[[dict], None], tau_s: float = 0.0,
+                 tau_sd_s: float = math.nan, exposure_s: float = 1 / 30, fetch: Callable[[int | None, float], dict] | None = None,
+                 worker=None):
+        """reads: the machine's stamped reads (host/readhist.py ReadFeed, started with the stream); on_row(row): each row, in detection
+        order. tau_s, tau_sd_s: the camera's offset (none measured: 0, unknown: every row says so); exposure_s: the exposure's bound (s)."""
+        self.reads, self.store_path, self.rig, self.on_row = reads, store_path, rig, on_row
         self.tau, self.tau_sd, self.exposure = float(tau_s), float(tau_sd_s), float(exposure_s)
         self.fetch = fetch or camdfeed.detections  # (camd's client: looked up at the call, so a test may stand in for it)
-        self.hist = ReadHistory()
-        self.error: str | None = None  # what stopped the last step (camd, the machine's link): the thread lives on
+        self.error: str | None = None  # what stopped the last step (camd): the thread lives on
         self.counts = {"detections": 0, "rows": 0, "gap": 0, "no_reads": 0, "dropped": 0}
         self._worker, self._own_worker = worker, worker is None
         self._pending: deque[tuple[dict, Future | None]] = deque()  # (meta, the judge's future; None: already known not judged)
         self._samples: deque[tuple[float, np.ndarray]] = deque(maxlen=SAMPLES)  # (arrival, the camera's crank angles, rad) of the ok rows
-        self._lock = threading.Lock()  # the history: fed and read on this thread, and read by estimate_tau (the verb's thread)
+        self._lock = threading.Lock()  # the samples: written by the rows, read by estimate_tau (the verb's thread)
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, name="vision-stream", daemon=True)
 
+    @property
+    def hist(self) -> ReadHistory:
+        return self.reads.hist
+
     def start(self) -> None:
+        self.reads.start()
         if not self._thread.is_alive():
             self._thread.start()
 
@@ -63,6 +67,7 @@ class VisionStream:
         self._stop.set()
         if self._thread.is_alive() and threading.current_thread() is not self._thread:
             self._thread.join(2.0)
+        self.reads.stop()
         if self._own_worker and self._worker is not None:
             self._worker.close()
 
@@ -73,9 +78,6 @@ class VisionStream:
             try:
                 if since is None:
                     since = int(self.fetch(None, 0.0)["head"])  # from now on: nothing before the stream started
-                st, zero = self.status(), self.zero()
-                with self._lock:
-                    self.hist.feed(st, zero)
                 got = self.fetch(since, POLL_WAIT)
                 self.error = None
             except Exception as e:  # camd down, the machine's link: said in `error`; the stream carries on when they answer
@@ -91,8 +93,7 @@ class VisionStream:
 
     def _submit(self, d: dict) -> None:
         t_exp = d["mono"] - self.tau
-        with self._lock:
-            q, v = self.hist.at([t_exp])
+        q, v = self.reads.at([t_exp])
         meta = {"seq": d["seq"], "mono": d["mono"], "t_exp": t_exp, "at": d["wall"], "corners": len(d["ids"]), "q": q[0], "v": v[0]}
         if len(self._pending) >= PENDING:
             self._pending.popleft()
@@ -160,4 +161,4 @@ class VisionStream:
                 return VD.Lag(False, f"{len(samples)} judged rows so far (need {VD.MIN_ROWS}): keep Live on while the cranks move")
             t = np.array([s[0] for s in samples])
             theta = np.array([s[1] for s in samples])
-            return VD.estimate(t, theta, self.hist.at)
+            return VD.estimate(t, theta, self.reads.at)

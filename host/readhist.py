@@ -4,18 +4,25 @@ A Status carries each drive's LAST read (`t`: when its encoder was read, host cl
 Fed from every status the caller takes, a new read (its stamp past the last one kept) is appended, so the history holds every read
 the caller saw, each at its own stamp, not at the time the caller looked. `at(ts)` interpolates each drive linearly between its two
 stamped reads around ts: NaN where ts is outside the kept reads, or where the two reads are further apart than GAP_MAX (no
-motion can be trusted across such a gap). Not thread-safe: one owner (the vision stream's thread) feeds and reads it.
+motion can be trusted across such a gap).
+
+The status must be polled faster than the reads come (a drive is read every ~15 ms: a poll at 50 ms keeps one read in three, and the
+interpolation then spans the gaps). ReadFeed is that poller: its own thread, the history behind one lock.
 """
 
 from __future__ import annotations
 
 import math
+import threading
+import time
 from collections import deque
+from collections.abc import Callable
 
 import numpy as np
 
 GAP_MAX = 0.05  # s: the two reads around an instant may be this far apart at most (the drives are read at ~67 Hz each, 15 ms)
 KEEP = 4000  # reads kept per drive: 60 s at 67 Hz
+PERIOD = 0.004  # s: ReadFeed polls the status this often (a read is ~15 ms apart per drive: no read is missed)
 
 
 class ReadHistory:
@@ -57,3 +64,45 @@ class ReadHistory:
                 q[:, i] = np.where(good, q0 + w * (q1 - q0), np.nan)
                 v[:, i] = np.where(good, (q1 - q0) / span, np.nan)
         return q, v
+
+
+class ReadFeed:
+    """The machine's status polled on a thread of its own (PERIOD) into a ReadHistory: `start()` / `stop()`; `at(ts)` under the lock.
+    `status()` and `zero()` are the machine's and the calibration's (zero error, rad per leg); a poll that raises is kept in `error`, and the
+    feed carries on."""
+
+    def __init__(self, status: Callable[[], object], zero: Callable[[], np.ndarray], period: float = PERIOD):
+        self.status, self.zero, self.period = status, zero, period
+        self.hist = ReadHistory()
+        self.lock = threading.Lock()
+        self.error: str | None = None
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, name="read-feed", daemon=True)
+
+    def start(self) -> None:
+        if not self._thread.is_alive():
+            self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        if self._thread.is_alive() and threading.current_thread() is not self._thread:
+            self._thread.join(1.0)
+
+    def feed_once(self) -> None:
+        """One poll now (the caller's last word before it reads the history)."""
+        st, z = self.status(), self.zero()
+        with self.lock:
+            self.hist.feed(st, z)
+
+    def at(self, ts) -> tuple[np.ndarray, np.ndarray]:
+        with self.lock:
+            return self.hist.at(ts)
+
+    def _run(self) -> None:
+        while not self._stop.is_set():
+            try:
+                self.feed_once()
+                self.error = None
+            except Exception as e:  # the machine's link or the status: kept; the feed carries on
+                self.error = f"{type(e).__name__}: {e}"
+            time.sleep(self.period)
