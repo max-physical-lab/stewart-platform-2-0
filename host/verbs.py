@@ -14,7 +14,7 @@ import functools
 import importlib
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 from hwc.serve.inbox import refusal as _hwc_refusal
@@ -82,7 +82,6 @@ class Verb:
     cli_why: str = ""
     gui_only: tuple = ()  # argument names only a GUI connection may send ("*": the whole row): 12 §1 gui_only
     summary: str = ""
-    owner: str = field(default="", compare=False)  # the step that made the row (12's "擁有步驟")
 
     @property
     def key(self) -> tuple[str, str | None]:
