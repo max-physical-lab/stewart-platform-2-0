@@ -24,7 +24,8 @@ def test_the_page_sees_the_machine_one_page_claims_and_a_gone_leader_leaves_a_ho
         async with TestClient(TestServer(app)) as c:
             hub = app[HUB]
             a, b = await c.ws_connect("/ws"), await c.ws_connect("/ws")
-            ha, hb = await next_msg(a, "hello", 120), await next_msg(b, "hello", 120)
+            # both read at once: a page not reading for the build's length misses the server's heartbeat and is closed (a real page always reads)
+            ha, hb = await asyncio.gather(next_msg(a, "hello", 120), next_msg(b, "hello", 120))
             live = hub.live
             assert isinstance(live, reallive.RealLive) and "sim" not in ha and ha["you"] != hb["you"]
             fa = await next_msg(a, "frame")
