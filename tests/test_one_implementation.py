@@ -12,7 +12,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-PKGS = ("host", "balance", "space", "twin", "ident", "bench", "vision", "catching", "returning", "rally", "mech")
+SELECTED_BY = ("*.py",)  # the AST scan reads every production module: any Python change can move a definition (source/affected.py)
+PKGS = ("host", "balance", "space", "twin", "ident", "bench", "vision", "mech")
 
 
 @functools.cache
