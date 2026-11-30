@@ -41,7 +41,8 @@ STALE = 0.5  # s without a sample: unlocked (its reads stopped)
 
 REBASE = 4096  # ticks the sums' reference may lag the newest sample
 
-PHASE, PERIOD, NOMINAL, LAST, NREF, TREF, SN, SY, SNN, SNY = range(10)  # TF columns
+PHASE, PERIOD, NOMINAL, LAST, NREF, TREF, SN, SY, SNN, SNY, LOW = range(11)  # TF columns (LOW: the window's lower envelope below the line, s <= 0)
+NTF = 11
 GOOD, LOCKED, LEN, V, WILD = range(5)  # TI columns (WILD: off-lock samples in a row)
 NTI = 5
 
@@ -89,7 +90,7 @@ def _append(TF, TI, TN, TX, i, m, t):
 def reset(TF, TI, i):
     TF[i, PHASE], TF[i, PERIOD], TF[i, LAST] = np.nan, TF[i, NOMINAL], -np.inf
     TI[i, GOOD], TI[i, LOCKED], TI[i, LEN], TI[i, WILD] = 0, 0, 0, 0
-    TF[i, NREF] = TF[i, TREF] = TF[i, SN] = TF[i, SY] = TF[i, SNN] = TF[i, SNY] = 0.0
+    TF[i, NREF] = TF[i, TREF] = TF[i, SN] = TF[i, SY] = TF[i, SNN] = TF[i, SNY] = TF[i, LOW] = 0.0
     TI[i, V] += 1
 
 
@@ -130,6 +131,14 @@ def sample(TF, TI, TN, TX, i, tick, buf):
         P = (L * TF[i, SNY] - sn * sy) / (L * TF[i, SNN] - sn * sn)
         TF[i, PERIOD] = P
         TF[i, PHASE] = (TF[i, TREF] + sy / L) - P * (TF[i, NREF] + sn / L)
+        # the tick is the earliest a reply can come (every delay only adds): ticks are told at the window's lower envelope, the
+        # lock judged on the line (C: fw_tick.c, its `low`)
+        lo = 0.0
+        for j in range(L):
+            r = TX[i, j] - (TF[i, PHASE] + P * TN[i, j])
+            if r < lo:
+                lo = r
+        TF[i, LOW] = lo
     TI[i, GOOD] = TI[i, GOOD] + 1 if abs(e) < LOCK_ERR else 0
     if TI[i, GOOD] >= LOCK_N:
         TI[i, LOCKED] = 1
@@ -138,12 +147,12 @@ def sample(TF, TI, TN, TX, i, tick, buf):
 @numba.njit(inline="always")
 def index(TF, i, local):
     """The first tick at or after `local`, counted from the anchor."""
-    return math.ceil((local - TF[i, PHASE]) / TF[i, PERIOD] - 1e-9)
+    return math.ceil((local - (TF[i, PHASE] + TF[i, LOW])) / TF[i, PERIOD] - 1e-9)
 
 
 @numba.njit(inline="always")
 def time(TF, i, k):
-    return TF[i, PHASE] + k * TF[i, PERIOD]
+    return TF[i, PHASE] + TF[i, LOW] + k * TF[i, PERIOD]
 
 
 @numba.njit(cache=True)
@@ -168,7 +177,7 @@ class TickBank:
     """n drives' fits (a firmware's): `views` the Tick of each."""
 
     def __init__(self, n: int, nominal: float):
-        self.TF, self.TI = np.zeros((n, 10)), np.zeros((n, NTI), np.int64)
+        self.TF, self.TI = np.zeros((n, NTF)), np.zeros((n, NTI), np.int64)
         self.TN, self.TX = np.zeros((n, WINDOW)), np.zeros((n, WINDOW))
         self.buf = np.zeros((2, WINDOW))
         self.TF[:, NOMINAL] = nominal
@@ -187,7 +196,8 @@ class Tick:
     def __init__(self, period: float, bank: TickBank | None = None, i: int = 0):
         self.b, self.i = (TickBank(1, period), 0) if bank is None else (bank, i)
 
-    phase = property(lambda s: float(s.b.TF[s.i, PHASE]))
+    phase = property(lambda s: float(s.b.TF[s.i, PHASE]))  # the least-squares line's (the lock is judged on it)
+    tick0 = property(lambda s: float(s.b.TF[s.i, PHASE] + s.b.TF[s.i, LOW]))  # the tick at n = 0 as told (the lower envelope)
     period = property(lambda s: float(s.b.TF[s.i, PERIOD]))
     nominal = property(lambda s: float(s.b.TF[s.i, NOMINAL]))
     last = property(lambda s: float(s.b.TF[s.i, LAST]))
@@ -216,7 +226,7 @@ class Tick:
 
     def index(self, local: float) -> int:
         """The first tick at or after `local`, counted from the anchor."""
-        return math.ceil((local - self.phase) / self.period - 1e-9)
+        return math.ceil((local - self.tick0) / self.period - 1e-9)
 
     def time(self, k: int) -> float:
-        return self.phase + k * self.period
+        return self.tick0 + k * self.period

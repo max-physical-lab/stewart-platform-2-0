@@ -6,6 +6,7 @@
 
 typedef struct {
     double phase, period, nominal, last; /* G474 s: the anchor tick, the period, the nominal, the last sample */
+    double low;                          /* s (<= 0): the window's lower envelope below the least-squares line: the tick itself (see fw_tick_sample) */
     double nref, tref, sn, sy, snn, sny; /* the fit's running sums of n - nref and t - tref (balance/tickfit.py) */
     int32_t good, locked, len, head;     /* head: where the oldest sample is in the ring n[], x[] */
     int32_t wild;                        /* off-lock samples in a row (FW_LOST_N of them: a slip) */
@@ -22,5 +23,5 @@ void fw_tick_confirm(fw_tick *t, double lo, double hi);      /* a reply that wai
 void fw_tick_known(fw_tick *t, double tick, double period, double local);
 static inline bool fw_tick_fresh(const fw_tick *t, double local) { return t->locked && local - t->last < FW_STALE; }
 int64_t fw_tick_index(const fw_tick *t, double local);       /* the first tick at or after local, from the anchor */
-static inline double fw_tick_time(const fw_tick *t, int64_t k) { return t->phase + (double)k * t->period; }
+static inline double fw_tick_time(const fw_tick *t, int64_t k) { return t->phase + t->low + (double)k * t->period; }
 #endif

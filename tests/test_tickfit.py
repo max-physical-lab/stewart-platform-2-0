@@ -22,7 +22,7 @@ class Ref:
         self.reset()
 
     def reset(self) -> None:
-        self.phase, self.period = math.nan, self.nominal
+        self.phase, self.period, self.low = math.nan, self.nominal, 0.0
         self.n, self.x = deque(maxlen=T.WINDOW), deque(maxlen=T.WINDOW)
         self.good, self.locked, self.last, self.wild = 0, False, -math.inf, 0
 
@@ -52,6 +52,7 @@ class Ref:
             nm, xm = n.mean(), x.mean()
             self.period = float(((n - nm) * (x - xm)).sum() / ((n - nm) ** 2).sum())
             self.phase = float(xm - self.period * nm)
+            self.low = min(0.0, float((x - (self.phase + self.period * n)).min()))  # the lower envelope: ticks are told there
         self.good = self.good + 1 if abs(e) < T.LOCK_ERR else 0
         self.locked = self.locked or self.good >= T.LOCK_N
 
@@ -66,10 +67,10 @@ class Ref:
         self.x.append(tick)
 
     def index(self, local: float) -> int:
-        return math.ceil((local - self.phase) / self.period - 1e-9)
+        return math.ceil((local - (self.phase + self.low)) / self.period - 1e-9)
 
     def time(self, k: int) -> float:
-        return self.phase + k * self.period
+        return self.phase + self.low + k * self.period
 
 
 def _same_line(ref, tk) -> None:

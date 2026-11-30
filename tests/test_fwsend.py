@@ -12,7 +12,8 @@ import pytest
 from balance.drive import REPLY_PROC, TICK as DRIVE_TICK
 from balance.plant import Plant
 from host import fwsend
-from host.delivery import F5_RPM, RATE, quiet_usb
+from host.delivery import RATE, quiet_usb
+from host.machine import RPM_MAX as F5_RPM  # (the Python firmware's speed field)
 from balance.tickfit import LOST_N
 from host.fwplay import HOLD, QUAD, Playout, Tick
 from host.host import Follow, Host

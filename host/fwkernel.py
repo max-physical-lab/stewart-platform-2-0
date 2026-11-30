@@ -181,7 +181,7 @@ class Kernel(FwBase):
                 tk = self.ticks[j]
                 if seen[j] != tk.v:  # its fit moved since copied (host/fwplay.py Tick.v; the kernel only reads them)
                     seen[j] = tk.v
-                    DF[j, S.PHASE], DF[j, S.PERIOD] = tk.phase, tk.period
+                    DF[j, S.PHASE], DF[j, S.PERIOD] = tk.tick0, tk.period
                     DF[j, S.LAST] = tk.last if tk.locked else -math.inf
                 DF[j, S.ORIGIN] = self.c[j]
         return e

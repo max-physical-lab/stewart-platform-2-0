@@ -200,7 +200,7 @@ def fit(i, DF, DI, TF, TI):
     """Drive i's tick fit copied for the kernel's slots if a reply moved it (host/fwkernel.py _elig)."""
     if TI[i, T.V] != DI[i, FITV]:
         DI[i, FITV] = TI[i, T.V]
-        DF[i, PHASE], DF[i, PERIOD] = TF[i, T.PHASE], TF[i, T.PERIOD]
+        DF[i, PHASE], DF[i, PERIOD] = TF[i, T.PHASE] + TF[i, T.LOW], TF[i, T.PERIOD]  # (the tick: the line's lower envelope)
         DF[i, LAST] = TF[i, T.LAST] if TI[i, T.LOCKED] else -np.inf
 
 
