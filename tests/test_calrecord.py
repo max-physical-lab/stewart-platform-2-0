@@ -58,7 +58,7 @@ class FakeSession:
     def ready(self):
         return (SimpleNamespace(home=self.home),)
 
-    def power(self, action):
+    def drive_power(self, action):
         if action == "release":
             self.state = "off"
             self.q = self.landed.copy()
@@ -88,7 +88,7 @@ def test_every_step_is_recordable_by_a_known_recorder_or_says_why():
 
 def test_a_step_not_yet_recordable_is_refused_with_its_reason(cal):
     with pytest.raises(ValueError, match="not recordable yet: "):
-        calrecord.start(live_of(FakeSession()), None, {"step": "ball"})
+        calrecord.start(live_of(FakeSession()), None, {"step": "validate"})
     with pytest.raises(ValueError, match="step 'nope'"):
         calrecord.start(live_of(FakeSession()), None, {"step": "nope"})
 

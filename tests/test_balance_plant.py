@@ -127,18 +127,14 @@ def test_a_plant_builds_before_its_caps_are_certified(tmp_path):
         _ = p.tilt_cap
 
 
-def _assets(tmp_path, contacts=None, signature=None):
-    """A copy of the built assets' model and motion space, the contacts chapter and/or the motion space's
-    signature (in both files) changed; the rest linked."""
+def _assets(tmp_path, signature):
+    """A copy of the built assets' model and motion space, the motion space's signature changed in both files; the rest linked."""
     for name in ("rig.json", "catalog.json", "joint_limits.json", "meshes"):
         (tmp_path / name).symlink_to(ASSETS / name)
     xml, data = (ASSETS / "stewart.xml").read_text(), json.loads((ASSETS / "motion_space.json").read_text())
-    for chapter, new in (("contacts", contacts), ("motion_space", signature)):
-        if new is not None:
-            xml, n = re.subn(rf'name="{chapter}" data="[^"]*"', f'name="{chapter}" data="{new}"', xml)
-            assert n == 1, chapter
-    if signature is not None:
-        data["signature"] = signature
+    xml, n = re.subn(r'name="motion_space" data="[^"]*"', f'name="motion_space" data="{signature}"', xml)
+    assert n == 1
+    data["signature"] = signature
     (tmp_path / "stewart.xml").write_text(xml)
     (tmp_path / "motion_space.json").write_text(json.dumps(data))
     return tmp_path / "stewart.xml"
@@ -147,6 +143,6 @@ def _assets(tmp_path, contacts=None, signature=None):
 def test_a_plant_refuses_a_motion_space_older_than_the_assets_beside_it(tmp_path):
     """motion_space.json and the model agree with each other (twin/constrain.py wrote one from the other)
     but not with the rig, catalog and joint tables they were computed for: SEARCH, CLEAR or ERR moved on."""
-    xml = _assets(tmp_path, contacts="deadbeef", signature="deadbeef")
+    xml = _assets(tmp_path, "deadbeef")
     with pytest.raises(RuntimeError, match="not the motion space the assets beside it define now"):
         Plant(None, xml=xml)

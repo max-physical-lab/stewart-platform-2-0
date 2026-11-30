@@ -90,12 +90,14 @@ def test_every_proxy_contains_its_parts(model, rig_json, catalog_json, glb_verti
 
 
 def test_every_proxy_collides_but_by_design(model):
-    """No declared pairs: every proxy and the plate cylinder collide (bit DYN); excluded only a crank and
-    its drive (the bore), each mount and the plate, every two mounts (welded rigid to it)."""
+    """No declared pairs: every proxy and the plate's legs disk (plate.legs, grown as a proxy) collide (bit DYN); the plate's exact disk
+    is the ball's alone (bit 1, never DYN); excluded only a crank and its drive (the bore), each mount and the plate, every two mounts
+    (welded rigid to it)."""
     assert model.npair == 0
-    px = [i for i in range(model.ngeom) if model.geom(i).name.startswith("px_")] + [model.geom("plate").id]
+    px = [i for i in range(model.ngeom) if model.geom(i).name.startswith("px_")] + [model.geom("plate.legs").id]
     assert all(model.geom_contype[g] & DYN and model.geom_conaffinity[g] & DYN for g in px)
-    assert model.geom("plate").contype[0] & 1 and model.geom("plate").conaffinity[0] & 1  # the ball's contact
+    ball = model.geom("plate")
+    assert ball.contype[0] == 1 and ball.conaffinity[0] == 1  # the ball's contact
     body = lambda s: model.body(int(s)).name
     got = {tuple(sorted((body(e >> 16), body(e & 0xFFFF)))) for e in model.exclude_signature.tolist()}
     want = {tuple(sorted((f"crank{i}", f"drive{i}"))) for i in range(6)} | {(f"mount{i}", "plate") for i in range(6)}
