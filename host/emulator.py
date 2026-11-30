@@ -34,6 +34,8 @@ import tty
 
 
 from .emu import rig as R
+from .emu.worldwire import WorldWire
+from .realtwin import rig_of
 from .linkio import Clock, FdTransport, LinkClosed
 
 CHUNK = 0.004  # plant s the world advances between two looks at the pty
@@ -148,9 +150,6 @@ def main(argv=None) -> None:
     inner = getattr(rig.world.p, "plant", rig.world.p)
     world = None
     if args.plant == "mujoco":  # (a world to disturb and report; the crude plant is a unit inertia per shaft)
-        from .emu.worldwire import WorldWire  # noqa: PLC0415
-        from .realtwin import rig_of  # noqa: PLC0415
-
         world = WorldWire(rig.world, inner, args.seed, rig_of())
     emu = Emulator(rig, clock, cam, world)
     tp, device, slave = open_pty()

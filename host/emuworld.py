@@ -6,6 +6,9 @@ is told to every page as the SIM tells it (host/commands.py sim: {type: throw}),
 
 from __future__ import annotations
 
+from balance.control import ControlSpec
+from balance.settle import SETTLE_MM
+
 PASSED = ("type", "action")  # the command's own; the rest is the hand's (xy, height, v, roll …), as the SIM's world.ball reads them
 
 
@@ -23,9 +26,6 @@ def ball(live, page, msg: dict) -> None:
 def disturb(live, page, msg: dict) -> None:
     """sim.disturb, undisturb, stream: on the emulator's plant (host/emu/worldwire.py: the SIM's Disturber), with Balance's settle
     band while Balance runs (host/disturb.py command: a response has settled when the ball has); ValueError: refused, as the SIM's."""
-    from balance.control import ControlSpec  # noqa: PLC0415
-    from balance.settle import SETTLE_MM  # noqa: PLC0415
-
     emu = live.session.emulator
     if emu is None:
         raise ValueError("no emulator in this session")
