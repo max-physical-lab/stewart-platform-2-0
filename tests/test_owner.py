@@ -63,7 +63,7 @@ def test_bench_refuses_when_owned(other):
         owner.claim("/dev/x", "bench.jog")
     with pytest.raises(SystemExit, match=f"owned by host.server real:/dev/x pid {other}"):
         owner.refuse_if_owned("bench.jog", "reflash to the bridge image only after it is released")
-    owner.refuse_if_owned("vision.latency", "-", device="/dev/another")  # another port: not the G474's
+    owner.refuse_if_owned("ident.camlatency", "-", device="/dev/another")  # another port: not the G474's
 
 
 def test_release_only_removes_own(other):

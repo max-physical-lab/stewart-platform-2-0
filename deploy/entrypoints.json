@@ -14,7 +14,7 @@
     "vision/camd.py": {"role": "service", "hardware": true, "owner_check": "camera"},
     "vision/camd_http.py": {"role": "library", "hardware": true, "owner_check": "camera"},
     "vision/cli.py": {"role": "library", "hardware": true, "owner_check": "camera"},
-    "vision/latency.py": {"role": "lab", "hardware": true, "owner_check": "serial+camera"},
+    "ident/camlatency.py": {"role": "lab", "hardware": true, "owner_check": "serial+camera"},
     "vision/source.py": {"role": "library", "hardware": true, "owner_check": "camera"}
   },
   "files": {

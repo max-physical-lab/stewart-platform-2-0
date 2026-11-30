@@ -106,7 +106,7 @@
 | 00-R9 | `/api/simulate` 只在 sim 掛（`host/server.py:114` 現在對 real 也掛，`host/simulate.py:75` 在行程內建 MuJoCo）；`/api/place` 留行程內（約 0.1 ms）但量 lateness；`inspect` 已在 worker | 13 §A2（P1.5b）、12 §4 | 唯一沒設閘、又可能讓真機在 Enable 時因 GIL 被搶而 fault 的 CPU 來源 |
 | 00-R10 | `/api/camera/stream` 只轉 camd `/stream?fps=10&w=640`，最多 2 個客戶端；P3.10 驗收：兩分頁看串流時 tick p99 增加 ≤ 10 %，否則退成 `/snap` 輪詢 | 06 P3.2b、P3.10 | 串流與 800 Hz tick 在同一行程，不能拿真機安全換畫面 |
 | 00-R11 | 相機擁有者檔 `~/sp2-state/run/camera.owner`；camd 活著時 `usb:` 開啟一律拒絕並點名；`vision/snap`、`vision/latency` 標 lab；延遲從 camd tap 量 | 13 §A9（P3.2c）、06 P3.3／P3.10、11 §2.O | 「每個資源一個擁有者」不能只停在文件上 |
-| 00-R12 | 序列埠的所有第二開啟者都先 `owner.read()`：`bench/fwlog.py`、bridge 類 bench 工具、`vision/latency.py`；`ident/live.py` 的 `record_can` 刪除，改 `calrun.record{step:"can"}` | 13 §A3、04 P1.9 | 否則切換後變成無法解釋的 EBUSY，或成為第二擁有者 |
+| 00-R12 | 序列埠的所有第二開啟者都先 `owner.read()`：`bench/fwlog.py`、bridge 類 bench 工具、`ident/camlatency.py`；`ident/live.py` 的 `record_can` 刪除，改 `calrun.record{step:"can"}` | 13 §A3、04 P1.9 | 否則切換後變成無法解釋的 EBUSY，或成為第二擁有者 |
 | 00-R13 | bring-up 12 步都經 hub 錄製：`calrun.record{step}` → `sp2.tape/1` → `Run.from_tape` → `ident/step_*.py`；**P4.3b、P4.3d 移到 P3.5 之前、進關鍵路徑**；`--analyse` 不存在，用 `--real` | 13 §B（P3.5c）、07 P4.3b、06、08 P5.8 | 校準是使用者強調的重點；沒有這條路，S1–S5 永遠到不了 |
 | 00-R14 | 影子與 sim hub 可選 `calibrated` plant（`Applied.plant()`，`ident/apply.py:125-127`）；hello `calibratedSim`；floor 依 plant 版本分記；`ident.validate --real` 定為離線擬真度閘，經 `calrun.step.run{step:"validate"}` | 13 §A8（P2.10）、11 §2.O | 只對標稱模型量殘差，會把模型誤差誤當 drift（記憶 virtual-machine-fidelity） |
 | 00-R15 | 每服務一條 symlink 的代價：pill 並列兩個 hub 的 sha，不同就警告；影子記兩邊 sha；部署閘預設拒絕 real 比 sim 新；容許幅度＝**U16** | 07 §13 第 6 項、13 §A7 | 版本不同時兩邊不是同一系統 |

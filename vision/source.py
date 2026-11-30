@@ -5,7 +5,7 @@ clock, taken once the decoded buffer is in hand) and, if the driver stamps its b
 it was captured (`t_capture`, mapped onto the source's clock). Which one a Frame is stamped from is recorded
 (`stamp`: "driver" | "host"): V4L2 gives a usable buffer stamp, AVFoundation and DirectShow mostly zero (then the host
 receive time stands in, USB jitter and all: ±1–3 ms, docs/hardware/camera.md). Neither is the exposure: the difference
-is the **stamp lag** that `vision.latency` measures (the H7 number is the whole exposure → host delay, bringup.md §4).
+is the **stamp lag** that `ident.camlatency` measures (the H7 number is the whole exposure → host delay, bringup.md §4).
 
 `UsbSource` sets everything explicitly (pixel format, resolution, fps, one buffer, manual exposure when asked) and reads
 back what the driver agreed to: a camera that answers 640×480 to a 1280×960 request is an error, not a quiet fallback.

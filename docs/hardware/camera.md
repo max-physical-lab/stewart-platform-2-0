@@ -30,7 +30,7 @@
 
 ## 視覺管線（`vision/`，實機相機 → `plant.sensor.Frame`）
 
-實機要的是把 USB 相機的畫面變成濾波器吃的那個東西：`Frame(t, ready, px, truth, d_px)`（單位同 `plant/sensor.py`：`t` 曝光時刻、`ready` 主機拿到的時刻、`px` 球心像素〔模型座標：像素 i 涵蓋 [i, i+1)〕、`d_px` 外框短軸）。`truth` 是 NaN（實機沒有真值），`xy` 留給主機（`host/modes.py`）。**全部沒有碰過實機**：以下精度是對模型畫出來的合成影像量的，真實光學、打光與球的外觀要在實機上重量（`vision.snap`、`vision.validate`、`vision.latency`）。
+實機要的是把 USB 相機的畫面變成濾波器吃的那個東西：`Frame(t, ready, px, truth, d_px)`（單位同 `plant/sensor.py`：`t` 曝光時刻、`ready` 主機拿到的時刻、`px` 球心像素〔模型座標：像素 i 涵蓋 [i, i+1)〕、`d_px` 外框短軸）。`truth` 是 NaN（實機沒有真值），`xy` 留給主機（`host/modes.py`）。**全部沒有碰過實機**：以下精度是對模型畫出來的合成影像量的，真實光學、打光與球的外觀要在實機上重量（`vision.snap`、`vision.validate`、`ident.camlatency`）。
 
 | 檔 | 做什麼 |
 |---|---|
@@ -80,5 +80,5 @@
 
 1. `uv run python -m vision.snap --camera usb:0 --out <snap.jpg> --polarity either`：看影像（結構要親眼看過）；回報驅動協商的模式（1280×960 MJPG 120 fps？）、戳來源（driver／host）、曝光讀回。決定**球的極性**（亮：打光在相機側；暗：逆光）與標記／眩光會不會被當成球。極性定了就固定（`--polarity bright|dark`），暗球要給 `decoys`（`vision/markers.py`：印刷標記依主機相信的頂板位姿投影）。
 2. 重量 §精度表的 d 偏差與 edge_bias（上），曝光與打光到 L ≤ 4 px。
-3. `vision.latency flash`（bringup.md §4）：τ̂ ≤ 30 ms 才往下；量到的戳延遲餵 `--stamp-lag`。
+3. `ident.camlatency flash`（bringup.md §4）：τ̂ ≤ 30 ms 才往下；量到的戳延遲餵 `--stamp-lag`。
 4. 內參（f、主點）§4.1，標記上的 `ident/`。

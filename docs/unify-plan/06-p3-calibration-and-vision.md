@@ -1079,7 +1079,7 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
 | R3 | `calrun.zero.apply` 寫錯零點，機器位置信念錯誤 | 平台掉到限位或撞擊 | 閘：lease、`expect_rev`、twin、stale、basis、rms 與 sd 門檻、rezero 的靜止與 1° 檢查、P0.3 journal；機器必須 off 或 stopped；使用者兩段式確認 | `cal restore` 回到前一個 rev（需要 `off`）；歷史快照是寫入前的完整檔 |
 | R4 | skip 監視誤判整齒而自動套用 | 零點被錯誤修改 | 兩張照片必須一致、不能在兩張之間移動、model 要 basis 有效且非 twin；預設關；每次重啟回到關；log 記每次判定 | `cal skip-watch off`；`cal restore` |
 | R5 | felix 的基準在 3 重孿生上，依賴它的 model 不可靠 | skip 監視結果錯 | `twin_suspect` 閘；匯入時 `stale`；在使用者重新基準之前 `apply` 被禁止 | 不匯入即可（`tools/visionimport.py` 只加不改，且可 `cal restore`） |
-| R6 | macOS 對 AVFoundation 不回報 fourcc、曝光 `-1.0`（felix `camd.log`、`plate1/info.json`），手動曝光不被接受 | 曝光與延遲量測受限 | `info.json` 記錄實際協商模式；不依賴手動曝光；`stamp_lag` 由 `vision.latency` 量 | — |
+| R6 | macOS 對 AVFoundation 不回報 fourcc、曝光 `-1.0`（felix `camd.log`、`plate1/info.json`），手動曝光不被接受 | 曝光與延遲量測受限 | `info.json` 記錄實際協商模式；不依賴手動曝光；`stamp_lag` 由 `ident.camlatency` 量 | — |
 | R7 | 暗色球需要 decoys，而 decoys 需要 host 姿態 | P5 的球偵測受限 | P3 的 `RemoteSensor` 對非 bright 極性明確拒絕；P5 決定把 decoys 以姿態串流送進 camd，或把偵測搬進 worker | — |
 | R8 | 視覺 worker 子行程 build 時的 numba JIT 要數秒到數分鐘 | 第一次判定延遲 | 子行程 `qos=BACKGROUND`；`skipmonitor` 啟用時預熱；`due` 有取消與逾時 | 關閉監視 |
 | R9 | `link.json` 對舊錄製檔無法連結（F9） | 舊錄製檔無法用於新擬合 | 標 `link: missing`；重新錄製（本來就建議重做，U-P3-3） | — |

@@ -215,7 +215,7 @@
 | CM-3 | 球相機庫 | `vision/{cli,source,sensor,detect,ellipse,markers,synth}.py`；`host/live.py:172`、`host/livestate.py:25-33` | 僅 sim `Live` | `--camera sim\|usb:i\|video:f`；實機路徑完全沒有感測器 | merge：host 經 `RemoteSource`（`camd:<url>`）讀 camd |
 | CM-4 | 板偵測器 `vision/target.py` | `Target()`：12×9、19.5 mm、marker 14.6 | camd、校準 | 與球偵測同名「detector」造成認知負擔 | 改名區分（`board`/`ball`），P4 |
 | CM-5 | 啟動器 | felix `camd.command`（Terminal.app 內） | 手 | TCC：ssh 起的 job 開不了 | P4 spike：app bundle/launchd GUI domain；失敗則 Terminal login item |
-| CM-6 | sim bring-up 相機堆疊 | `ident/{step_camera,extrinsics,marker,camera,latency}.py`、`vision/latency.py` | ident | 板外板件 resection＋延遲；latency 在兩處各估一次 | keep；P4 去重 |
+| CM-6 | sim bring-up 相機堆疊 | `ident/{step_camera,extrinsics,marker,camera,latency}.py`、`ident/camlatency.py` | ident | 板外板件 resection＋延遲；latency 在兩處各估一次 | keep；P4 去重 |
 
 ## 11. 埠、位址、常數（單一來源缺失）
 

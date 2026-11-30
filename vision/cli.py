@@ -47,7 +47,7 @@ def add_arguments(ap: argparse.ArgumentParser) -> None:
     ap.add_argument("--cam-fps", type=float, default=DEFAULTS["fps"])
     ap.add_argument("--cam-fourcc", default=DEFAULTS["fourcc"], help="usb: MJPG | YUY2 | GREY (the mode the camera offers 120 fps in)")
     ap.add_argument("--cam-exposure-ms", type=float, default=None, help="usb: manual exposure (else the camera's auto: never, for motion)")
-    ap.add_argument("--stamp-lag", type=float, default=0.0, help="s: exposure -> the stamp, as vision.latency measured (0: uncompensated)")
+    ap.add_argument("--stamp-lag", type=float, default=0.0, help="s: exposure -> the stamp, as ident.camlatency measured (0: uncompensated)")
     ap.add_argument("--polarity", default=DEFAULTS["polarity"], choices=("bright", "dark", "either"))
     ap.add_argument("--edge-bias", type=float, default=0.0, help="px per edge added to the fitted outline (bench-measured)")
     ap.add_argument("--min-conf", type=float, default=DEFAULTS["min_conf"])

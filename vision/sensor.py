@@ -8,7 +8,7 @@ and `xy` stays for the host's own reading (host/modes.py Balance). The host poll
 a simulated `Sensor` (host/runner.py), and the filters see nothing different.
 
 Stamps: `t` = the driver's capture stamp (mapped to the host clock) else the receive time, minus `stamp_lag`: the delay
-between the true exposure and that stamp, **measured** (vision/latency.py), 0 until then. `ready` is the clock when the
+between the true exposure and that stamp, **measured** (ident/camlatency.py), 0 until then. `ready` is the clock when the
 detection finished (a virtual source: its arrival time). The last stamp used is kept in `stamp` ("driver" | "host").
 A camera that dies is an error at the next `update()`, not a ball that is never seen. The queue is bounded: a host that
 stops polling loses the oldest frames (counted), never blocks the camera.
@@ -48,7 +48,7 @@ class VisionSensor:
         self.stop_flag, self.ended = threading.Event(), threading.Event()
         self.error: BaseException | None = None
         self.log: deque[tuple[Frame, Detection | None]] = deque(maxlen=keep or 1)
-        self.keep, self.probe = keep, probe  # probe(gray, frame, grab): called on the thread per frame (vision/latency.py reads the LED from it)
+        self.keep, self.probe = keep, probe  # probe(gray, frame, grab): called on the thread per frame (ident/camlatency.py reads the LED from it)
         self.stamp = "none"
         self.anchor = Anchor()
         self.offset: float | None = None  # host clock − source clock, set at the first frame (`_anchor`)

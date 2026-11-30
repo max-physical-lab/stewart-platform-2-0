@@ -1,11 +1,11 @@
-"""A camera and an LED that exist only in software, with a known latency: what `vision.latency`'s self-test and tests run against.
+"""A camera and an LED that exist only in software, with a known latency: what `ident.camlatency`'s self-test and tests run against.
 
 `FlashRig` is the world: the LED's on/off edges on the host clock. `LedSource` is a camera looking at it: frames at `fps`,
 each exposed over `exposure` seconds around its stamp (a random phase), the pixel level the share of that window the LED was
 lit, the frame at the host `tau` (+ jitter) after the exposure's middle. `RigFlasher` switches the LED, `delay` after its
 command. What a measurement should give back: τ = `tau` plus the detector's time (`ready` includes it: ~2 ms of CPU on a quiet
 host; on a loaded one threads stall and the median still holds), stamp lag 0 (the driver's stamp is the exposure's middle; without
-driver stamps the stamp is the arrival: `tau`). Wall-paced: run it on a quiet machine (the self-test: `vision.latency flash --selftest`).
+driver stamps the stamp is the arrival: `tau`). Wall-paced: run it on a quiet machine (the self-test: `ident.camlatency flash --selftest`).
 """
 
 from __future__ import annotations

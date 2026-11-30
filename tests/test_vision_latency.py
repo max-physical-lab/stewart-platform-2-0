@@ -1,10 +1,10 @@
-"""H7's measurement (vision/latency.py): the flash estimator against flashes drawn with a known latency, the verdicts, and the
-gate that stops at 30 ms. The wall-paced end to end (a software LED and camera) is `python -m vision.latency flash --selftest`."""
+"""H7's measurement (ident/camlatency.py): the flash estimator against flashes drawn with a known latency, the verdicts, and the
+gate that stops at 30 ms. The wall-paced end to end (a software LED and camera) is `python -m ident.camlatency flash --selftest`."""
 
 import numpy as np
 import pytest
 
-from vision import latency
+from ident import camlatency as latency
 from vision.fakes import DARK, LIT, FlashRig
 
 TF = 1 / 120

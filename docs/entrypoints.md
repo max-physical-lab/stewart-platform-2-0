@@ -62,5 +62,5 @@
 |---|---|---|
 | `host/server.py` | service | serial |
 | `vision/camd.py` | service | camera |
-| `vision/latency.py` | lab | serial+camera |
+| `ident/camlatency.py` | lab | serial+camera |
 | `vision/snap.py` | lab | camera |

@@ -2,9 +2,9 @@
 
 lab (11 §2.O): a second camera opener. It runs only while camd is stopped: usb: is refused while camd holds the camera (vision/camowner.py).
 
-    uv run python -m vision.latency flash --camera usb:0 --serial <device> [--n 40]
-    uv run python -m vision.latency flash --selftest [--tau-ms 24]       # a software camera and LED of known latency
-    uv run python -m vision.latency shake DIR [DIR …]                    # the §4 method on recorded dossiers (ident/dossier.py)
+    uv run python -m ident.camlatency flash --camera usb:0 --serial <device> [--n 40]
+    uv run python -m ident.camlatency flash --selftest [--tau-ms 24]       # a software camera and LED of known latency
+    uv run python -m ident.camlatency shake DIR [DIR …]                    # the §4 method on recorded dossiers (ident/dossier.py)
 
 **flash**: an LED in the camera's view is switched on, `n` times at random times (never aligned with the frame clock), and the
 host clock says when it was commanded (`Flasher.set` returns it; the LED's own delay after the command, `delay` ± `delay_sd`,
@@ -53,7 +53,7 @@ class SerialFlasher:
                  delay_sd: float = 0.001, clock: Callable[[], float] = time.monotonic):
         from host import owner
         from host.link.linkio import open_serial  # the one opener (19 §13-D)
-        owner.refuse_if_owned("vision.latency", "that port is the G474's: the LED board is another", device=port)
+        owner.refuse_if_owned("ident.camlatency", "that port is the G474's: the LED board is another", device=port)
 
         self.ser, self.on, self.off, self.delay, self.delay_sd, self.clock = open_serial(port, baud), on, off, delay, delay_sd, clock
 
@@ -176,8 +176,8 @@ def shake(dirs: list[Path]) -> dict:
 
 
 def main() -> int:
-    from . import cli, fakes
-    from .sensor import VisionSensor
+    from vision import cli, fakes
+    from vision.sensor import VisionSensor
 
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)

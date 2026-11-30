@@ -85,10 +85,10 @@
 
 ### A9. P3.2c 相機的唯一擁有者：`run/camera.owner`
 
-- **現況**：「camd 是唯一相機擁有者」沒有強制機制：`usb:<i>` 選項仍在 `vision/cli.py` 與 `host/livestate.py`（`host/server.py:125` 的 `Live.pick_camera`）；`vision/snap.py`、`vision/latency.py flash --camera usb:0`（`vision/latency.py:3`）會直接開相機；06 P3.10 的量測步驟還要求與 camd 同時跑 `vision.snap --camera usb:0`，而 Q5（兩個行程能否同時開同一台相機）未答。
+- **現況**：「camd 是唯一相機擁有者」沒有強制機制：`usb:<i>` 選項仍在 `vision/cli.py` 與 `host/livestate.py`（`host/server.py:125` 的 `Live.pick_camera`）；`vision/snap.py`、`ident/camlatency.py flash --camera usb:0`（`ident/camlatency.py:3`）會直接開相機；06 P3.10 的量測步驟還要求與 camd 同時跑 `vision.snap --camera usb:0`，而 Q5（兩個行程能否同時開同一台相機）未答。
 - **改**：
   1. 仿 `serial.owner`：camd 啟動時寫 `~/sp2-state/run/camera.owner`（pid、svc、裝置 index），結束時刪；`vision/cli.open_source("usb:…")` 先讀它，camd 活著就 `SystemExit("camera owned by camd pid <n>: use /api/camera/snap or the camd tap")`。
-  2. `vision/snap.py`、`vision/latency.py` 標為 `lab`（11 §2.O），只在 camd 停止時可用。
+  2. `vision/snap.py`、`ident/camlatency.py` 標為 `lab`（11 §2.O），只在 camd 停止時可用。
   3. 07 P4.5 的 listener 註冊表測試（`tests/test_entrypoints.py::test_every_listener_is_registered`）regex 加 `UsbSource\(`、`cv2\.VideoCapture\(`；每個命中檔都必須在 `deploy/entrypoints.json` 宣告 `owner_check`。
   4. **06 P3.10 的延遲量測改為從 camd 的 tap 量 `ready − t`**（camd 已在 tap 上帶時間戳），不再同時開第二個相機行程。
 - **測試**：`tests/test_camera_owner.py`：假 owner 檔＋活 pid → `open_source("usb:0")` 拒絕且點名；owner 檔的 pid 已死 → 放行。

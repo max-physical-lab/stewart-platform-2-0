@@ -8,7 +8,7 @@
 
 1. **同一概念有 > 1 份實作的地方共 39 項**（§1–§10），其中 M 上 legsd 整套（`host/legs/{engine,run,ops,safety}.py`，含 8740 與 `lg` 檔控）在 T 已搬進 `host/crankrig/`，但 T 仍留 min-jerk、MIN_PEAK、RELEASE_TILT、序列埠、FK/IK 的副本。
 2. **校正檔**有 4 個寫入點（M：`calib.save`、`legs/ops.py`、`rezero.py`、`ident/calfile.py`；T 的唯一寫入者 `calstore.update` 已存在，但 `calib.save` 仍定義未刪）。守衛：只有 `calstore` 可寫 `calibration.json`。
-3. **序列埠**有 4 個開啟者（`linkio.py` 之外：`bench/bridge.py`、`bench/fwlog.py`、`vision/latency.py`）。守衛：`serial.Serial(` 只在 `host/link/linkio.py`。
+3. **序列埠**有 4 個開啟者（`linkio.py` 之外：`bench/bridge.py`、`bench/fwlog.py`、`ident/camlatency.py`）。守衛：`serial.Serial(` 只在 `host/link/linkio.py`。
 4. **運動模型**：min-jerk 同式 4 份、cosine 2 份（M/T 各 1 份以外的 run 形狀副本）、smoothstep（三次曲線）另立一份；三者需決定「一個 profile 模組」或「明確命名的三種」。
 5. **需要新增 3 列計畫**（§12）：P1.14f（bench 與 ctl 入口、序列埠）、P1.14g（常數註冊表：RATE／HZ／DT／PEAK／RELEASE_TILT／MIN_PEAK 各一份）、P1.14h（FK/IK：`balance/kin.py` 為唯一，`space/`、`twin/` 副本改為由它匯入或互相校對）。
 
@@ -64,7 +64,7 @@
 | 4.1 | 開 G474 的序列埠 | 唯一應有者：`host/link/linkio.py:74`（M）／`:83`（T），`exclusive=True` | 機器 real（HIL） | `host/link/linkio.py` | P1.9（已列） | §13-D |
 | 4.2 | bridge 台架 | `bench/bridge.py:24`（M＝T）`serial.Serial(port, 115200, … exclusive=True)` | 圖外（bench） | 經 `host/link/linkio.py` 或退役 | 00-R12（已列「第二開啟者先 owner.read()」）；**升級為禁止** → P1.14f | §13-D |
 | 4.3 | 韌體紀錄 | `bench/fwlog.py:20`（M＝T）`serial.Serial(port, 115200, timeout=0.2)` | 圖外 | 同 4.2 | 00-R12／P1.14f | §13-D |
-| 4.4 | 延遲量測 | `vision/latency.py:57`（M）／`:59`（T）`serial.Serial(port, baud)` | 圖外（camd 相關） | 同 4.2 | 00-R12／P1.14f | §13-D |
+| 4.4 | 延遲量測 | `ident/camlatency.py:57`（M）／`:59`（T）`serial.Serial(port, baud)` | 圖外（camd 相關） | 同 4.2 | 00-R12／P1.14f | §13-D |
 | 4.5 | 埠口列舉 | `host/machsel.py:88`（`serial.tools.list_ports`，T）；`bench/jog.py:284`、`bench/lab_connection.py:42,53,65`（`glob /dev/cu.usbmodem*`）— 三處自列舉 | host.server 機器選擇 | `host/machsel.py` | P1.5、P1.14f | §13-D（`cu.usbmodem` 字面值只在 machsel） |
 | 4.6 | 重連邏輯 | `bench/lab_connection.py:42–65`（自寫）；`host/link/linkwatch.py:40`、`host/link/linkcore.py:41` | 機器 real | `host/link/linkcore.py`／`linkwatch.py` | P1.14f | §13-D（重連 allowlist） |
 
@@ -161,7 +161,7 @@
 
 | 新列 | 內容 | 所屬 lane | 依賴 | 驗收 |
 |---|---|---|---|---|
-| **P1.14f** 控制與硬體入口一份 | `bench/*`（jog、jog_http、bridge、fwlog、lab_connection）與 `vision/latency.py` 不再開序列埠、不再有自己的 HTTP 路由；經 host.client（或退役）；`bench/bridge.py:24`、`bench/fwlog.py:20`、`vision/latency.py:57` 改走 `host/link/linkio.py`；`real*` 類收斂為一個 `RealMachine`（§10.2） | Lane A | P1.2、P1.8 | §13-A、§13-D 綠 |
+| **P1.14f** 控制與硬體入口一份 | `bench/*`（jog、jog_http、bridge、fwlog、lab_connection）與 `ident/camlatency.py` 不再開序列埠、不再有自己的 HTTP 路由；經 host.client（或退役）；`bench/bridge.py:24`、`bench/fwlog.py:20`、`ident/camlatency.py:57` 改走 `host/link/linkio.py`；`real*` 類收斂為一個 `RealMachine`（§10.2） | Lane A | P1.2、P1.8 | §13-A、§13-D 綠 |
 | **P1.14g** 常數註冊表 | 每個常數一個擁有者：`RATE`（rate.py）、`HZ`（crankrig/engine）、`REPLAY_DT`（tape）、`SOLVER_DT`（launch）、`ZERO`（balance/kin）、`DEFAULT_MOVE_PEAK`（安全規則）、`RELEASE_TILT`（powerrules）、`MIN_PEAK`（tapestat）、`CERTIFY_S`（certify）；同名不同義全部改名（§11） | Lane A（改名）／Lane D（守衛） | 無 | §13-B 綠 |
 | **P1.14h** FK／IK 一份 | `balance/kin.py` 為唯一；`space/ik.py`、`space/nbgeom.py`、`space/nbscreen.py`、`twin/home.py` 若需向量化，以 numba 核心實作並以**位元等價測試**對 `CrankIK`；JS 旋轉只留 hwc 一份 | Lane B（space／twin）＋ Lane E（JS） | P1.14g | §13-G 綠 |
 
