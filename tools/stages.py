@@ -42,9 +42,7 @@ SPACE = [  # the motion space and what is derived from it (was `npm run space`, 
 ]
 PIPELINES = {
     "space": SPACE,
-    # (was `npm run assets`); the stream budget table last: it reads rig, stewart.xml, servo, delivery and motion_space (host/budgettable.py
-    # INPUTS). It was in no stage, so no deploy had one and the real machine's stream was refused "no budget_table.npz"
-    "assets": ["npm run build", "npm run servo", *SPACE, "npm run delivery", "uv run python -m host.budgettable"],
+    "assets": ["npm run build", "npm run servo", *SPACE, "npm run delivery"],  # (was `npm run assets`)
     "test": ["uv run pytest -q -rs -m '' -n auto --dist worksteal",  # (was `npm test`: pytest && node)
              "sh tools/node-test.sh --test-concurrency=$(uv run python -m space.cores) tests/*.test.mjs"],
     "fw-test": ["make -C firmware/g474 test",  # (was `npm run fw:test`)

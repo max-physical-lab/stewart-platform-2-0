@@ -2,13 +2,13 @@
 
 The backend is the machine and rig (host/backends.py `where`): the simulated machine (the certified stream of host/commands.py's session:
 the gate, the motion's filter), the crank-level rig (host/rigverbs.py stream: the one stream filter on the rig's budget), and the real
-platform (host/realstream.py: the same filter on the real machine's budget table, host/budgettable.py; a missing or stale table, or a target
-it does not hold, is refused). The key is `target` on every rig (the wire's `pose` key is retired, P1.14b2).
+platform (host/realstream.py: the simulation's stream filter, host/streambudget.py stream_filter; a pose with no budget, the edge of reach
+or a gravity limit, is refused before anything moves). The key is `target` on every rig (the wire's `pose` key is retired, P1.14b2).
 """
 
 from __future__ import annotations
 
-from . import budgettable, rigverbs, verbs
+from . import rigverbs, verbs
 from .backends import SIM, where
 from .poseio import as_pose
 from .realstream import Stream
@@ -26,17 +26,12 @@ def stream(live, page, msg: dict) -> None:
 
 
 def _platform(live, page, msg: dict) -> None:
-    """The served platform's stream: refused (ValueError) before anything changes unless the budget table is there and current, the target is
-    inside it, and the machine is on with its pose known. Every target is walked on the simulation's wall (host/realwall.py: the same Safety)
-    and the host follows only what the walk certified. A running stream takes the new target; otherwise it is anchored where the host rests
-    (outside the wall: refused, as the simulation's) and installed (live.drive)."""
-    try:
-        table = budgettable.load()
-    except RuntimeError as e:
-        raise ValueError(f"stream: {e}") from e
+    """The served platform's stream: refused (ValueError) before anything changes unless the machine is on with its pose known and the
+    stream budget holds where it rests. Every target is walked on the simulation's wall (host/realwall.py: the same Safety) and the host
+    follows only what the walk certified, through the simulation's filter (its budget at the setpoint's own pose, as the simulation's: a
+    target past what it holds is stopped short there, never refused whole). A running stream takes the new target; otherwise it is anchored
+    where the host rests (outside the wall: refused, as the simulation's) and installed (live.drive)."""
     target = as_pose(msg.get("target"))
-    if table.at(target) is None:
-        raise ValueError("stream: the target is outside the certified budget table (the motion space's extents): not followed")
     wall, s = live.wall, live.session
     if wall is None:
         raise ValueError("stream: this rig has no motion space to walk (the crank-level rig)")
@@ -50,12 +45,25 @@ def _platform(live, page, msg: dict) -> None:
     epoch = live._stop_epoch  # (a Stop from now on voids this stream, even after an Enable: `drive`)
     with s.runner.lock:
         since = s.host.setpoint.copy()
-    if table.at(since) is None:
-        raise ValueError("stream: the machine's pose is outside the certified budget table: move it home first")
-    mode = Stream(table, since, s.runner.next)  # holds at `since` until the wall's first certified pose
+    mode = Stream(_filter(s, since), s.runner.next)  # holds at `since` until the wall's first certified pose
     wall.anchor(mode, since)
     live.drive(page, mode, None, since, epoch)
     wall.stream(target)
+
+
+def _filter(session, since):
+    """The simulation's stream filter at `since` (its dynamics model loaded here, in the command thread, never in the tick's), refused
+    where its budget does not hold: past reach, or where gravity alone takes a drive's room (the filter would have no answer to start on)."""
+    from .streambudget import GravityLimit, stream_filter  # noqa: PLC0415 (a simulator: loaded when a stream starts, not at import)
+
+    filt = stream_filter(session.ready()[0].rig, session.runner.rate, since)
+    try:
+        held = filt.budget.at(since)
+    except GravityLimit as e:
+        raise ValueError(f"stream: no stream budget where the machine rests ({e}): move it home first") from e
+    if held is None:
+        raise ValueError("stream: no stream budget where the machine rests (the edge of reach): move it home first")
+    return filt
 
 
 def _sim(live, page, msg: dict) -> None:

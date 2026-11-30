@@ -19,21 +19,14 @@ from balance.kin import ZERO
 from .dynamics import Dynamics
 from .plan import Path, Plan, plan_path
 from .poseio import as_pose  # noqa: F401 (re-exported: the page's pose check lives in poseio, light enough for the real path)
-from .streambudget import StreamBudget
-from .setpoint import StreamFilter
+from .streambudget import stream_filter
 
 
 class Motion:
     def __init__(self, rig: dict, rate: float, start=ZERO):
         self.rate = rate
         self.planner = Dynamics(rig)
-        budget, check = StreamBudget(Dynamics(rig), rate), []  # check: the refused stream's own model, built when first asked
-
-        def holds(pose) -> bool:
-            if not check:
-                check.append(Dynamics(rig))
-            return budget.holds(pose, check[0])
-        self.filter = StreamFilter(budget, start, holds=holds)
+        self.filter = stream_filter(rig, rate, start)
         self.plan: Plan | Path | None = None
         self.t0 = 0.0  # host time the plan started
         self.t = 0.0  # host time of the last tick

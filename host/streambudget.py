@@ -89,3 +89,18 @@ class StreamBudget:
         A = self.B.per_torque * m["M"] @ J
         V, y = catch_up(self.dyn.servo, self.B.per_torque * m["M"] / self.B.ratio)
         return Local(J, A, V, y, V.T @ A, room)
+
+
+def stream_filter(rig: dict, rate: float, start=None):
+    """The platform's one stream filter (host/setpoint.py): StreamBudget at the setpoint's own pose (a dynamics model each REFRESH, as the
+    simulation's), and the refused stream's own model for `holds`, built when first asked. The simulation's Motion and the real machine's
+    Stream both take it from here (X76: the real machine had a 6-D table instead, every cell of which held an unreachable corner)."""
+    from .setpoint import StreamFilter  # noqa: PLC0415
+
+    budget, check = StreamBudget(Dynamics(rig), rate), []
+
+    def holds(pose) -> bool:
+        if not check:
+            check.append(Dynamics(rig))
+        return budget.holds(pose, check[0])
+    return StreamFilter(budget, start, holds=holds)
