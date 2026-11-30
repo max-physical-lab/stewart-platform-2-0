@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from hwc.serve.gate import Gate
 
-from . import machsel, owner, paths, verbs
+from . import certify, machsel, owner, paths, verbs
 from .opening import Opening
 from .realsession import Session, rig_of
 from .shadow.attach import attach as shadow_attach
@@ -85,6 +85,10 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
             live.companions.append(Unplug(live))
         shadow_attach(live, spec.kind, machsel.rig_kind())  # a companion when SP2_SHADOW=1 (the platform rig only, until P2.8)
         hostframe.drawn(s.ready()[0]).target([0, 0, 0, 0, 0, 0])  # its IK kernels loaded now, not by the first frame
+        # the Go/script planner's process (host/certify.py Walks), started now and built in its own process, not by the first Go: felix
+        # 11-30, a cold one took 11.65 s before a Go's 0.1 s of planning (the simulated hub's server prewarms it too). One per process
+        # and motion space: a relink's session finds it built
+        certify.worker(s.ready()[0].signature)
     except BaseException:
         s.close()
         owner.release()
