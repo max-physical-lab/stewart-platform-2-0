@@ -95,6 +95,32 @@ def test_declared_globs_and_the_global_files(repo):
     assert len(pick(repo)) == len([f for f in FILES if f.startswith("tests/test_")])
 
 
+
+CONF = FILES["tests/conftest.py"]
+
+
+def test_a_conftest_fixture_change_selects_its_takers_alone(repo):
+    """source/conftestdiff.py: a fixture's body (or a helper it calls) reaches the tests that take it; a hook, an autouse fixture
+    or module-level code reaches every test; formatting does not count; named as a path (the nightly whole suite), every test."""
+    every = len([f for f in FILES if f.startswith("tests/test_")])
+    conf = repo / "tests/conftest.py"
+    conf.write_text(CONF.replace("return C", "return C + 1"))
+    assert pick(repo) == ["test_fx.py"]
+    conf.write_text(CONF + "\ndef helper():\n    return 2\n")  # a new helper nothing calls: no test
+    assert pick(repo) == []
+    conf.write_text(CONF.replace("    return C", "    return C * helper()") + "\ndef helper():\n    return 2\n")
+    assert pick(repo) == ["test_fx.py"]  # (the fixture changed with its helper)
+    conf.write_text(CONF.replace("\n\n@pytest", "\n\n\n# a comment\n@pytest"))
+    assert pick(repo) == []
+    conf.write_text(CONF + "\ndef pytest_configure(config):\n    pass\n")
+    assert len(pick(repo)) == every
+    conf.write_text(CONF + "\n@pytest.fixture(autouse=True)\ndef everywhere():\n    yield\n")
+    assert len(pick(repo)) == every
+    conf.write_text("import os\n" + CONF)
+    assert len(pick(repo)) == every
+    conf.write_text(CONF)
+    assert len(pick(repo, extra=["tests/conftest.py"])) == every
+
 def test_heavy_is_what_the_process_imports(repo, monkeypatch):
     """A machine model through imports or a fixture's: the lane; a file only named (run by another
     process, read as text): not."""

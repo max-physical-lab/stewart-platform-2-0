@@ -18,7 +18,8 @@ whole reach.
 What changed: `git diff <base>` (the working tree too) + untracked files + the
 build products (web/assets, cad/out: gitignored) whose content changed since
 the last passing run here (.pytest_cache/sp2-products.json) + paths given.
-tests/conftest.py reaches every test; a deleted file selects where it was imported or named.
+tests/conftest.py: the tests that take a fixture it changed (source/conftestdiff.py); a hook, an autouse fixture or its
+module-level code, every test (and every test when it is named as a path). A deleted file selects where it was imported or named.
 pyproject.toml and uv.lock are read for what changed in them (source/depchange.py): a dependency the lock added, removed or
 moved reaches the test files that import it (an import of a third-party package is an edge to "pkg:<name>"); lint
 and type-check settings, only a small smoke set; pytest's own settings, requires-python and what that module does not know,
@@ -45,6 +46,7 @@ from functools import cache
 from pathlib import PurePosixPath
 
 from .closure import ROOT
+from .conftestdiff import changed as conftest_changed
 from .depchange import FILES as DEPFILES, SMOKE, impact
 from .repoindex import PKG, Index
 
@@ -193,14 +195,14 @@ def changed(base: str) -> tuple[set[str], set[str]]:
     return out | (set() if span else set(git("ls-files", "--others", "--exclude-standard").splitlines())), gone
 
 
-def versions(base: str) -> tuple[dict[str, str | None], dict[str, str | None]]:
-    """pyproject.toml's and uv.lock's texts at the base, and now (the working tree, or the end of `a..b`); None: absent."""
+def versions(base: str, names=DEPFILES) -> tuple[dict[str, str | None], dict[str, str | None]]:
+    """The files' texts at the base, and now (the working tree, or the end of `a..b`); None: absent (default: pyproject.toml, uv.lock)."""
     old, _, new = base.partition("..")
 
     def show(ref: str, f: str) -> str | None:
         r = subprocess.run(["git", "show", f"{ref}:{f}"], cwd=ROOT, capture_output=True, text=True)
         return r.stdout if r.returncode == 0 else None
-    return ({f: show(old, f) for f in DEPFILES}, {f: show(new, f) if new else _text(f) for f in DEPFILES})
+    return ({f: show(old, f) for f in names}, {f: show(new, f) if new else _text(f) for f in names})
 
 
 def select(base: str, extra=(), depth: int = DEPTH, why: bool = False) -> list[str]:
@@ -210,10 +212,19 @@ def select(base: str, extra=(), depth: int = DEPTH, why: bool = False) -> list[s
     now |= set(extra) | products_changed()
     ix = Index(files() | gone)
     tests = sorted(f for f in files() if re.fullmatch(r"tests/test_[^/]*\.py", f))
-    if hit := (now | gone) & set(GLOBAL):
+    takes: set[str] = set()  # conftest fixtures a change reaches: their takers are at distance 1
+    if hit := set(extra) & set(GLOBAL) or gone & set(GLOBAL):  # named as a path (the nightly whole suite), or removed
         if why:
             print(f"{sorted(hit)}: every test", file=sys.stderr)
         return tests
+    if (conf := GLOBAL[0]) in now:
+        olds, news = versions(base, (conf,))
+        if (takes := conftest_changed(olds[conf], news[conf])) is None:  # type: ignore[assignment]
+            if why:
+                print(f"{conf}: a hook, an autouse fixture or module-level code: every test", file=sys.stderr)
+            return tests
+        if why:
+            print(f"{conf}: fixtures {sorted(takes)}", file=sys.stderr)
     touched, fx, memo, out, deeper, smoke = now | gone, fixtures(ix), {}, [], 0, []
     if touched & set(DEPFILES):
         change = impact(*versions(base))
@@ -227,8 +238,11 @@ def select(base: str, extra=(), depth: int = DEPTH, why: bool = False) -> list[s
     for t in tests:
         dist = deps(t, ix, fx, memo)
         near = {f: dist[f] for f in touched if f in dist}
-        decl = _declared(ast.parse((ROOT / t).read_text()))
+        tree = ast.parse((ROOT / t).read_text())
+        decl = _declared(tree)
         near |= {f: 1 for f in touched for g in decl if fnmatch.fnmatch(f, g)}
+        if takes & _names(tree):  # it takes a conftest fixture the change reached (a fixture's own takers: _names reads its args)
+            near[GLOBAL[0]] = 1
         if not near:
             continue
         d = min(near.values())
