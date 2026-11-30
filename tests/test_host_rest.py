@@ -71,7 +71,7 @@ def test_a_way_out_past_its_wall_time_is_refused_and_stream_is_not_left_frozen(r
             s.command({"type": "stream", "target": (home() + [0, 0, dz / 10, 0, 0, 0]).tolist()}, page=3)
         drive(s, 0.0)
         assert [m["type"] for _, m in s.later] == ["stream"] and s.later[0][1]["target"][2] == home()[2] + 2.9
-        monkeypatch.setattr(certify, "LIMIT", 0.0)  # its wall time is up
+        monkeypatch.setattr(certify, "WAY_OUT_S", 0.0)  # its wall time is up
         time.sleep(0.05)
         drive(s, 0.02)
     finally:
@@ -79,7 +79,7 @@ def test_a_way_out_past_its_wall_time_is_refused_and_stream_is_not_left_frozen(r
     refused = [m for m in out if m["type"] == "refused"]
     assert refused[0]["re"] == "mode" and "over 0 s of wall time" in refused[0]["message"]
     assert not s.certifier.busy and s.mode == "move" and np.allclose(s.host.setpoint, rest, atol=1e-6)
-    monkeypatch.setattr(certify, "LIMIT", 60.0)
+    monkeypatch.setattr(certify, "WAY_OUT_S", 60.0)
     out.clear()
     s.command({"type": "mode", "mode": "stream"}, page=3)  # not frozen: the next try walks it
     t0 = time.time()
