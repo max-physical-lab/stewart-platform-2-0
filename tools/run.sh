@@ -123,7 +123,7 @@ CMD=("$@")
 me=$(plat_machine) place=${SP2_PLACE:-auto} forced=0
 case $me in oscar) peer=felix rhost=$felix ;; felix) peer=oscar rhost=$oscar ;; *) peer= ;; esac
 case $place in local) go_local "SP2_PLACE=local" ;; auto) ;; felix | oscar) forced=1 ;; *) echo "run: SP2_PLACE is auto, local, felix or oscar" >&2; exit 2 ;; esac
-if [ -n "${SP2_LOCAL:-}${SP2_CLOUD:-}${SP2_ON_BOX:-}${SP2_LANE_CPU:-}${SP2_LANE_MEMGB:-}" ] || [ -z "$peer" ]; then go_local "pinned here (SP2_LOCAL / SP2_CLOUD / the box / an unknown Mac)"; fi
+if [ -n "${SP2_LOCAL:-}${SP2_CLOUD:-}${SP2_ON_BOX:-}${SP2_LANE_CPU:-}${SP2_LANE_MEMGB:-}${SP2_LANE_HELD:-}" ] || [ -z "$peer" ]; then go_local "pinned here (SP2_LOCAL / SP2_CLOUD / the box / inside a lane job / an unknown Mac)"; fi
 if [ "$me" = oscar ] && [ $forced = 0 ] && [ -z "${SP2_HEAVY_HERE:-}" ]; then place=felix forced=1 heavy=1; fi  # heavy work lives on felix (header): timing/serving jobs too
 why=
 if [ -z "${heavy:-}" ] && timing_cmd; then go_local "pinned here (timing or serving command)"; fi
