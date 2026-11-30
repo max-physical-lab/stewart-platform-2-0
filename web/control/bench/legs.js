@@ -1,13 +1,14 @@
 // The legs bench's logic (the crank-level rig's page, docs/unify-plan/12 §3.6): the six-leg table, the messages of its verbs, the run's
-// progress. Pure: no DOM, no socket. The window that shows it is the layout's (U7, not yet chosen); the messages are the host's verbs
-// (host/crankverbs.py, host/calverbs.py), bounded here as the host bounds them so a refusal is never the first thing a page learns.
+// progress. Pure: no DOM, no socket. The window that shows it is the layout's (U7, not yet chosen). Every verb message is built by
+// verbMsg from the verb's row in hello.verbs (web/control/verbmsg.js): its bounds are the host's, not copied here. What stays here is
+// what no verb row declares: a theta (the rig-typed `target`), a script's peak (deg/s), the run shapes.
+
+import { verbMsg } from '../verbmsg.js';
 
 export const LEGS = [0, 1, 2, 3, 4, 5];
 export const TRIM_STEPS = [-1, -0.1, 0.1, 1]; // deg: the trim buttons (a ± step each)
-export const TRIM_MAX = 2; // deg per trim: the verb's bound (calrun.trim)
 export const TH_RANGE = [0, 95]; // deg: a move's theta (crankmap TH_MIN..TH_MAX)
 export const PEAK_MAX = 15; // deg/s: the fastest move (crankmap MOVE_PEAK_MAX)
-export const CURRENT_RANGE = [100, 3000]; // mA: calrun.current's bound (wire CURRENT_MIN..CURRENT_MAX)
 export const MODES = ['arrive', 'roundtrip', 'traj']; // legs.start's shapes
 
 const finite = (x) => typeof x === 'number' && Number.isFinite(x);
@@ -22,21 +23,20 @@ export function legRows(theta, cmd) {
   });
 }
 
-/** calrun.trim: leg's zero moves by `deg` (|deg| <= TRIM_MAX, not 0). RangeError when the host would refuse it. */
-export function trimMsg(leg, deg) {
-  if (!legOk(leg)) throw new RangeError(`trim: leg ${leg} is 0-5`);
-  if (!finite(deg) || deg === 0 || Math.abs(deg) > TRIM_MAX) throw new RangeError(`trim: a step of ${TRIM_MAX} deg at most, not 0`);
-  return { type: 'calrun', action: 'trim', leg, deg };
+/** calrun.trim(leg, deg) from the trim row (|deg| bounded by the row; not 0). RangeError when the host would refuse it. */
+export function trimMsg(row, leg, deg) {
+  if (deg === 0) throw new RangeError('trim: a step, not 0');
+  return verbMsg(row, { leg, deg });
 }
 
-/** move on the crank-level rig (12 §3.3): `legs` (one leg, a list, or 'all') to theta, at `speed`: a share (0,1] of the budget PEAK_MAX deg/s
- *  (host/rigdata.py MOVE_SPEED['crank-level'] = 7 / 15, the old 7 deg/s). */
-export function moveMsg(legs, theta, speed = 7 / PEAK_MAX) {
+/** move on the crank-level rig (12 §3.3) from the move row: `legs` (one leg, a list, or 'all') to theta, at `speed`: a share (0,1] of the
+ *  budget PEAK_MAX deg/s (host/rigdata.py MOVE_SPEED['crank-level'] = 7 / 15). The theta range is the rig's (TH_RANGE: rig-typed, no row bound). */
+export function moveMsg(row, legs, theta, speed = 7 / PEAK_MAX) {
   const list = legs === 'all' ? LEGS : [].concat(legs);
   if (!list.length || !list.every(legOk)) throw new RangeError('move: legs 0-5 (or all)');
   if (!finite(theta) || theta < TH_RANGE[0] || theta > TH_RANGE[1]) throw new RangeError(`move: theta ${TH_RANGE[0]}..${TH_RANGE[1]} deg`);
   if (!finite(speed) || speed <= 0 || speed > 1) throw new RangeError('move: speed 0 < speed <= 1 (a share of the budget)');
-  return { type: 'move', target: theta, legs: legs === 'all' ? 'all' : list, speed };
+  return verbMsg(row, { target: theta, legs: legs === 'all' ? 'all' : list, speed });
 }
 
 /** @param {{ mode?: string, to?: any, peak?: number, gate?: number, traj?: any[], dt?: number }} [o] */
@@ -61,14 +61,12 @@ export function startMsg(o = /** @type {any} */ ({})) {
 /** script.pause / script.resume. */
 export const pauseMsg = (resume) => ({ type: 'script', action: resume ? 'resume' : 'pause' });
 
-/** calrun.current: six mA values, sent only while the machine is off (the G474 takes a current only then). null: not now. */
-export function currentMsg(ma, state) {
+/** calrun.current from the current row: six mA values (or one, for all six), sent only while the machine is off (the G474 takes a current only
+ *  then). null: not now. The bounds are the row's. */
+export function currentMsg(row, ma, state) {
   if (state !== 'off') return null;
-  const six = (Array.isArray(ma) ? ma : Array(6).fill(ma)).map(Number);
-  if (six.length !== 6 || !six.every((x) => finite(x) && x >= CURRENT_RANGE[0] && x <= CURRENT_RANGE[1])) {
-    throw new RangeError(`current: six values ${CURRENT_RANGE[0]}-${CURRENT_RANGE[1]} mA`);
-  }
-  return { type: 'calrun', action: 'current', ma: six };
+  if (Array.isArray(ma) && ma.length !== 6) throw new RangeError('current: six values (one per leg), or one for all six');
+  return verbMsg(row, { ma: Array.isArray(ma) ? ma.map(Number) : Number(ma) });
 }
 
 /** The run as one line for the bench's progress: its phase, how far it is (prog of dur, s), and why it ended. */

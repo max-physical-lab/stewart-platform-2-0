@@ -22,13 +22,12 @@ import { makeTarget } from './target.js';
 import { inWall } from './wall.js';
 import { num } from './readout.js';
 import { outOfReach } from './status.js';
-import { button, el, note, slider } from './ui.js';
+import { button, el, note, put, slider } from './ui.js';
 
 // The axes; each slider's track spans the machine's reach along it: the motion
 // space's certified extremes (hello.space, motion_space.json extents), from home.
 const AXES = [['x', 'mm'], ['y', 'mm'], ['z', 'mm'], ['roll', '°'], ['pitch', '°'], ['yaw', '°']];
 const ADOPT_MS = 250; // an adopted target asks for its walls once it has rested this long
-const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 const dot = (k) => el('i', { class: 'dot', style: `background: var(--pose-${AXES[k][0]}-ink)` });
 
 // home: the host's rest pose (hello.home), where the target starts; extent: [lo, hi] (hello.space),

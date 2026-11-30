@@ -164,8 +164,8 @@ def test_realcmd_shadow_refuses_without_a_shadow_and_toggles_with_one(monkeypatc
 def test_the_sim_refuses_the_verb_with_its_own_words():
     import host.commands as commands
 
-    src = open(commands.__file__).read()
-    assert '"the sim has no shadow"' in src  # the branch exists; the sim's dispatch test is tests/test_sim_commands.py's job
+    with pytest.raises(ValueError, match="the sim has no shadow"):  # its own words, not "unknown command" (host/commands.py SIM_HANDLERS)
+        commands.apply(None, {"type": "shadow", "action": "on"})
 
 
 # ---- P2.6: the tick-lateness gate (pure) ----

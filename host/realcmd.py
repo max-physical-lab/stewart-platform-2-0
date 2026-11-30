@@ -5,55 +5,33 @@ Stop are every page's. Anything else is taken from the page that holds the lease
 then does); a `claim` takes or renews it (a client driving the machine sends one each leaseRenewS). A page refused is told who has
 control and the way out.
 
-`run` executes on a command thread (the machine answers a power action within REPLY_TIMEOUT: never on the server loop); the
-actions are host/realsession.Session's own (its release guard, its enable rule), nothing new."""
+`admit` is host/policy.py's admit_common with the device check (an absent G474). `run` executes on a command thread (the machine answers
+a power action within REPLY_TIMEOUT: never on the server loop): the lease is looked at again first, then the verb's handler from
+REAL_HANDLERS (one per verb row; a type's serves its rows), whose actions are host/realsession.Session's own, nothing new."""
 
 from __future__ import annotations
 
-from hwc.serve.inbox import refusal
-
-from . import calverbs, leasing, modegate, powerverb, realmachine, realmodes, realmove, realrecord, realscripts, scriptverb, streamverb, verbs
+from . import calhandlers, leasing, modegate, powerverb, realmachine, realmodes, realmove, realrecord, realscripts, rangeverb, scriptverb, streamverb, verbs
 from host import rigverbs
-from .poseio import as_pose
-from .policy import KINDS, REAL_POLICY
+from .policy import REAL_POLICY, admit_common
 
 
 def admit(live, msg, page) -> bool | str:
     """True: queue it; False: refused here (said to its page); "claimed": acted on at once (a claim)."""
-    kind = msg.get("type") if isinstance(msg, dict) else None
-    act = msg.get("action") if isinstance(msg, dict) else None
-    if not isinstance(kind, str) or not isinstance(act, (str, type(None))):
-        return _no(live, page, msg, "a command is a JSON object with a string type (and action)")
-    if kind not in KINDS:
-        return _no(live, page, msg, f"unknown command {kind!r}")
-    if why := (verbs.allowed(verbs.find(msg), live.spec.kind, getattr(live, "rig_kind", "platform")) or leasing.gui_refusal(live, msg, page)
-               or (kind == "claim" and verbs.find(msg) is None and f"claim: no action {act!r} (none, or take)")):
-        return _no(live, page, msg, why)
-    if live.absent and kind in NEEDS_DEVICE:  # no device yet (host/absent.py): nothing that drives or calibrates
-        return _no(live, page, msg, f"no_device: {live.session.machine.why}: the G474 is not plugged in (the frames say so)")
-    if kind == "claim":
-        return leasing.admit_claim(live, msg, page)
-    if not leads(live, msg, page):
-        return _no(live, page, msg, leasing.not_leading(live, msg))
-    return True
+    verdict = admit_common(live, msg, page, live.spec.kind, getattr(live, "rig_kind", "platform"), REAL_POLICY, device=_device)
+    return True if verdict is None else verdict
 
 
-NEEDS_DEVICE = frozenset({"power", "mode", "move", "script", "stopScript", "calrun", "stream"})  # the verbs that move or calibrate
-
-
-def leads(live, msg, page) -> bool:
-    """Whether `page` may send this command now (host/leasing.py: a free verb, or the lease nobody's, this page's, or lapsed)."""
-    return leasing.leads(live, msg, page, REAL_POLICY)
+def _device(live, msg, v) -> str | None:
+    """An absent machine (host/absent.py): nothing that drives or calibrates."""
+    if live.absent and v is not None and v.needs_device:
+        return f"no_device: {live.session.machine.why}: the G474 is not plugged in (the frames say so)"
+    return None
 
 
 def refused(msg, why: str, page) -> dict:
     """A refused command's answer to its page (re its type: the page routes by it)."""
-    return refusal(msg, why, page, REAL_POLICY)
-
-
-def _no(live, page, msg, why: str) -> bool:
-    live._out(refused(msg, why, page))
-    return False
+    return verbs.refusal(msg, why, page, "real")
 
 
 def mode(live, name: str, msg: dict | None = None, page=None) -> None:
@@ -86,56 +64,6 @@ def shadow(live, msg: dict) -> None:
     feed.set(action == "on")
 
 
-def run(live, page, msg: dict) -> None:
-    """One admitted command, on a command thread; ValueError / LinkError: refused, nothing changed. The lease is looked at again here:
-    the page that sent it may have left, or been taken over, while it waited behind a slow one."""
-    kind = msg["type"]
-    if not leads(live, msg, page):
-        raise ValueError(f"{kind}: page #{page} no longer leads (the lease is {live.lease.holder})")
-    if kind == "power":  # host/powerverb.py: the one handler of the verb (the recover ladder included)
-        powerverb.power(live, msg)
-    elif kind == "mode":
-        mode(live, str(msg.get("mode")), msg, page)
-    elif kind == "ladder":
-        live._out({"type": "ladder", "to": page, "ok": True, "data": realmodes.ladder_status(live)})
-    elif kind == "readiness":
-        live._out({"type": "readiness", "to": page, **modegate.report(live)})
-    elif kind == "script" and msg.get("record") is not None and live.crank is None and msg.get("action") is None:
-        record(live, page, msg)  # the platform's recorded run (its file is the platform's; host/scriptverb.py takes the rest)
-    elif kind == "script":
-        scriptverb.script(live, page, msg)
-    elif kind == "move" and live.crank is not None:  # the crank-level rig: its move (host/rigverbs.py move)
-        with live.crank.lock:
-            live.crank.note = rigverbs.move(live.crank, msg)
-    elif kind == "move":
-        realmove.start(live, page, msg)
-    elif kind == "ranges":  # the sliders' intervals at a pose: the simulation's wall (host/realwall.py), answered to this page later
-        _ranges(live, page, msg)
-    elif kind == "stream":  # host/streamverb.py: the one handler of the verb (its backend: crank-level, or the platform's refusal)
-        streamverb.stream(live, page, msg)
-    elif kind == "stopScript":
-        scriptverb.stop_script(live, page, msg)
-    elif kind == "fw":
-        fw_log(live, page, msg)
-    elif kind == "cal" or kind == "calrun":  # the calibration verbs (12 §3.5; host/calverbs.py)
-        calverbs.run(live, page, msg)
-    elif kind == "calrun":
-        calrun(live, msg)
-    elif kind == "shadow":
-        shadow(live, msg)
-    else:
-        raise ValueError(f"{kind}: not on the real machine yet")
-
-
-def _ranges(live, page, msg: dict) -> None:
-    """{type: ranges, pose, box?}: the simulation's request (host/commands.py), on the served machine's wall; refused on a rig without one."""
-    wall = live.wall
-    if wall is None:
-        raise ValueError("ranges: this rig has no motion space (the crank-level rig)")
-    box = msg.get("box")
-    wall.ranges(page, as_pose(msg["pose"]), None if box is None else [as_pose(box[0]), as_pose(box[1])])
-
-
 def fw_log(live, page, msg: dict) -> None:
     """fw.log: the console text of the G474, read with the reader held and the drives off (RealMachine.diag). Refused with its code
     (streaming, no_link, busy) as a ValueError, which the page gets as a refusal."""
@@ -146,23 +74,39 @@ def fw_log(live, page, msg: dict) -> None:
     live._out({"type": "fw", "to": page, **got})
 
 
-def calrun(live, msg: dict) -> None:
-    """A calibration verb that acts on the running machine (host/calverbs.py); crank-level only in P1.7."""
-    if live.crank is None:
-        raise ValueError("calrun: this machine is not a crank-level rig")
-    eng, action = live.crank, msg.get("action")
-    with live.crank.lock:
-        if action == "trim":
-            out = calverbs.trim(eng, int(msg["leg"]), float(msg["deg"]))
-        elif action == "current":
-            out = calverbs.current(eng, [float(x) for x in (msg["ma"] if isinstance(msg["ma"], list) else [msg["ma"]] * 6)])
-        elif action == "zero.apply":
-            if msg.get("source") != "manual":
-                raise ValueError(f"zero.apply: source {msg.get('source')!r}: manual only (P1.7)")
-            out = calverbs.zero_apply(eng, rigverbs.legs_of(msg["legs"]), msg.get("truth_deg"), int(msg["expect_rev"]), msg.get("keep_fraction") is True)
-        else:
-            raise ValueError(f"calrun: no action {action!r}")
-        eng.note = out
+def ladder(live, page, msg: dict) -> None:
+    live._out({"type": "ladder", "to": page, "ok": True, "data": realmodes.ladder_status(live)})
+
+
+def readiness(live, page, msg: dict) -> None:
+    live._out({"type": "readiness", "to": page, **modegate.report(live)})
+
+
+def mode_verb(live, page, msg: dict) -> None:
+    mode(live, str(msg.get("mode")), msg, page)
+
+
+def script(live, page, msg: dict) -> None:
+    """A script, or with `record` (a slug, or "" for a stamped name) the platform's recorded run (its file is the platform's;
+    host/scriptverb.py takes the rest)."""
+    if msg.get("record") is not None and live.crank is None and msg.get("action") is None:
+        record(live, page, msg)
+    else:
+        scriptverb.script(live, page, msg)
+
+
+def move(live, page, msg: dict) -> None:
+    """Go: the crank-level rig's move (host/rigverbs.py move) on its lock, or the platform's certified move (host/realmove.py)."""
+    if live.crank is not None:
+        with live.crank.lock:
+            live.crank.note = rigverbs.move(live.crank, msg)
+    else:
+        realmove.start(live, page, msg)
+
+
+def ranges(live, page, msg: dict) -> None:
+    """The sliders' intervals at a pose: the simulation's wall (host/realwall.py), answered to this page later."""
+    rangeverb.ranges(live.wall, page, msg)
 
 
 def record(live, page, msg: dict) -> None:
@@ -175,3 +119,33 @@ def record(live, page, msg: dict) -> None:
     label = f"{live.spec} machine: {realscripts.build(name, meta['params']).label}"  # (the run's own numbers, not the registry's defaults)
     rec = realrecord.Recording(msg.get("record") or realrecord.stamp_name(str(live.spec), name), label, meta)
     realscripts.start(live, page, name, msg, rec)
+
+
+# the real machine's handlers, one per verb row (or per type, where the type's rows share one): host/verbs.handler_for finds them;
+# a verb with no handler here is refused ("not on the real machine yet"), and tests/test_real_handlers.py pins that every row has one
+REAL_HANDLERS = {
+    "power": lambda live, page, msg: powerverb.power(live, msg),  # host/powerverb.py: the one handler (the recover ladder included)
+    "mode": mode_verb,
+    "ladder": ladder,
+    "readiness": readiness,
+    "script": script,
+    "stopScript": lambda live, page, msg: scriptverb.stop_script(live, page, msg),
+    "move": move,
+    "ranges": ranges,
+    "stream": lambda live, page, msg: streamverb.stream(live, page, msg),
+    "fw": fw_log,
+    "shadow": lambda live, page, msg: shadow(live, msg),
+    **calhandlers.REAL,
+}
+
+
+def run(live, page, msg: dict) -> None:
+    """One admitted command, on a command thread; ValueError / LinkError: refused, nothing changed. The lease is looked at again here:
+    the page that sent it may have left, or been taken over, while it waited behind a slow one."""
+    kind = msg["type"]
+    if not leasing.leads(live, msg, page, REAL_POLICY):
+        raise ValueError(f"{kind}: page #{page} no longer leads (the lease is {live.lease.holder})")
+    handler = verbs.handler_for(REAL_HANDLERS, msg)
+    if handler is None:
+        raise ValueError(f"{kind}: not on the real machine yet")
+    handler(live, page, msg)

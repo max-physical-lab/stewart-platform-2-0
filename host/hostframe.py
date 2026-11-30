@@ -4,16 +4,19 @@ real one's (host/realframe.py) build their `host` block and the machine-wide par
 - `block(h, st)`: the frame's `host` keys the real host can report: power, pose, setpoint, crank targets, encoder angles
   and rates, `unreachable`, `lost`, `folded` (host/host.py);
 - `machine_hello(...)`: hello's keys about the machine (rpmMax, torqueShare, ratio, scripts, f5Hz, clearWait, home, space, crank, balance);
-- `Drawn`/`drawn(plant)`: the target's joint vector (the pages run no IK: they draw a pose from joints), per plant."""
+- `Drawn`/`drawn(plant)`: the target's joint vector (the pages run no IK: they draw a pose from joints), per plant;
+- `HelloView`/`hello_of` and `envelope`: the one hello and the one frame envelope both sessions build (realframe.py, report.py)."""
 
 from __future__ import annotations
 
 import hashlib
 import json
 import weakref
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
+from hwc import wire
 
 from balance import joints
 from space.platform import Platform
@@ -128,7 +131,8 @@ def identity(kind: str, rig: str, spec: str, build: str | None, device: str | No
     return {"kind": kind, "machine": spec,
             "machineInfo": {"spec": spec, "kind": kind, "rig": rig, "device": device, "build": build,
                             "calibration": calibration_info(kind, calib_path)},
-            "verbs": verbs.hello_verbs(kind, rig), "leaseRenewS": LEASE_RENEW_S, "powerWords": dict(powerrules.WORDS)}
+            "verbs": verbs.hello_verbs(kind, rig), "leaseRenewS": LEASE_RENEW_S, "powerWords": dict(powerrules.WORDS),
+            "powerForceable": sorted(powerrules.RELEASE_GUARD)}
 
 
 def can(host, machine, kind: str, rig: str = "platform", failed=None) -> dict:
@@ -139,3 +143,49 @@ def can(host, machine, kind: str, rig: str = "platform", failed=None) -> dict:
 def power_can(can: dict) -> dict:
     """frame.power_can (04 §7.6, D2): null = may; a code = may not (hello.powerWords[code]); reboot, when it may: {legs}."""
     return {a: (({"legs": v["legs"]} if a == "reboot" else None) if v["ok"] else v["code"]) for a, v in can.items()}
+
+
+@dataclass(frozen=True)
+class HelloView:
+    """What one session says in hello: the wire's own keys (robot, rate, mode, modes, readiness, scene, power, paused, k, build), this
+    machine's identity (kind, rig, spec, device), its shadow and calibration, the machine_hello part (ratio, home, safety, balance,
+    scripts) and `extra` (a simulation's `sim`, nothing else): the one builder both sessions hand to hello_of."""
+
+    robot: dict
+    frame_hz: int
+    ctrl_hz: float
+    mode: str
+    modes: list
+    readiness: dict
+    scene: str
+    power: str
+    paused: bool
+    k: float
+    build: str | None
+    kind: str
+    rig: str
+    spec: str
+    device: str | None
+    shadow: dict | None
+    calibrated: dict | None
+    ratio: float
+    home: list
+    safety: object
+    balance: dict
+    scripts: dict | None = None
+    extra: dict = field(default_factory=dict)
+
+
+def hello_of(v: HelloView) -> dict:
+    """hwc/1's hello for `v` (wire.hello's required keys) and the machine's keys (identity, machine_hello); `v.extra` on top."""
+    return wire.hello(v.robot, rate={"frame_hz": v.frame_hz, "ctrl_hz": v.ctrl_hz}, mode=v.mode, modes=v.modes, readiness=v.readiness,
+                      scene=v.scene, power=v.power, paused=v.paused, k=v.k, build=v.build,
+                      **identity(v.kind, v.rig, v.spec, v.build, v.device), shadow=v.shadow, calibratedSim=v.calibrated,
+                      **machine_hello(v.ratio, v.home, v.safety, v.balance, scripts=v.scripts), **v.extra)
+
+
+def envelope(*, t, w, q, pose, mode, paused, k, rt, driver, lease, power_can, machine, shadow, host, **extra) -> dict:
+    """hwc/1's frame for either session: `q` (the joint vector, leg-major: the pages draw it with byLeg, no IK), `pose` (base.pose: where the
+    plate is drawn), the machine-wide keys, `host` (the host's block: hostframe.block and the mode keys) and `extra` (`sim`, `legs`, `cal`)."""
+    return {"type": "frame", "t": t, "w": w, "q": q, "base": {"pose": pose}, "mode": mode, "paused": paused, "k": k, "rt": rt,
+            "driver": driver, "lease": lease, "power_can": power_can, "machine": machine, "shadow": shadow, "host": host, **extra}

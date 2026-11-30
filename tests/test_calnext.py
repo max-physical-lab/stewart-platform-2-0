@@ -49,13 +49,13 @@ def test_the_cli_prints_the_same_answer(tmp_path, capsys) -> None:
 
 
 def test_the_host_read_answers_over_the_file_it_reads(tmp_path, monkeypatch) -> None:
-    from host import calverbs
+    from host import calreads
 
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "calibration.json"))
     first = steps.STEPS[0].id
-    got = calverbs.read({"action": "next"})
+    got = calreads.read({"action": "next"})
     assert isinstance(got, dict) and got["step"] == first
-    got2 = calverbs.read({"type": "cal", "action": "next"})
+    got2 = calreads.read({"type": "cal", "action": "next"})
     assert isinstance(got2, dict) and got2["title"] == steps.BY_ID[first].title
 
 
@@ -70,9 +70,9 @@ def test_the_whole_list_is_the_bring_up_in_order_with_the_files_status(tmp_path)
 
 
 def test_the_host_read_gives_the_list_with_all(tmp_path, monkeypatch) -> None:
-    from host import calverbs
+    from host import calreads
 
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "calibration.json"))
-    got = calverbs.read({"action": "next", "all": True})
+    got = calreads.read({"action": "next", "all": True})
     assert isinstance(got, list) and [r["step"] for r in got] == [s.id for s in steps.STEPS]
-    assert isinstance(calverbs.read({"action": "next"}), dict), "without all: the one next step, as before"
+    assert isinstance(calreads.read({"action": "next"}), dict), "without all: the one next step, as before"

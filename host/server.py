@@ -32,6 +32,8 @@ import os
 import signal
 import sys
 import time
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from aiohttp import web
@@ -119,6 +121,32 @@ async def robot(_request: web.Request) -> web.Response:
     return web.json_response({"id": robotjson.ID, "robot_hash": robotjson.robot_hash(rig)})
 
 
+@dataclass(frozen=True)
+class MountCtx:
+    """What a mount factory may need: the app, this server's machine (the spec; the default one's), the rig kind it reads (real only) and the
+    runs folder."""
+
+    app: web.Application
+    machine: machsel.MachineSpec
+    rig_kind: str | None
+    runs: Path
+
+
+# routetable.ROUTES names each route's mount (Route.mount); make_app mounts by iterating the table, so a route in the table is served
+# and one served is in the table (tests/test_route_mounts.py)
+MOUNTS: dict[str, Callable[[MountCtx], object]] = {
+    "robot": lambda c: c.app.router.add_get("/api/robot", robot),  # {id, robot_hash}
+    "deploy": lambda c: deployinfo.add_routes(c.app, c.machine, lambda: c.app[HUB].live, c.rig_kind),  # /api/deploy: what this server is
+    "hubs": lambda c: hubs.add_routes(c.app),  # /api/hubs: the machines' hubs as they answer now (the page's switcher)
+    "inspect": lambda c: inspect.add_routes(c.app),  # /api/: the pages' geometry questions (host/inspect.py)
+    "place": lambda c: place.add_routes(c.app),  # /api/place: the joints at a pose (host/place.py: the pages run no IK)
+    # /api/simulate: the agent page's runs (host/simulate.py: a MuJoCo session in this process); only the simulated server serves it (00-R9)
+    "simulate": lambda c: simulate.add_routes(c.app),
+    "runs": lambda c: c.app.router.add_static("/runs/", c.runs),
+    "camera": lambda c: camproxy.add_routes(c.app),  # /api/camera/*: camd's status, snap and stream (06 §6.5; host/camproxy.py)
+}
+
+
 def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None = None,
              allow: str | None = None, machine: machsel.MachineSpec | None = None, scale: float = 1.0,
              log: str | None = None) -> web.Application:
@@ -131,17 +159,11 @@ def make_app(prewarm: bool = False, bind: str | None = None, keep: Path | None =
     app = hwc_app(real_config(machine, scale, log) if machine is not None and real else config(keep), allow=os.environ.get(ALLOW_ENV, "") if allow is None else allow, bind=bind, prewarm=prewarm)
     if real:
         app.on_startup.append(_hangup)
-    inspect.add_routes(app)  # /api/: the pages' geometry questions (host/inspect.py)
-    place.add_routes(app)  # /api/place: the joints at a pose (host/place.py: the pages run no IK)
-    camproxy.add_routes(app)  # /api/camera/*: camd's status, snap and stream (06 §6.5; host/camproxy.py)
-    if routetable.mounted("/api/simulate", machine.kind if machine is not None else "sim"):  # never beside the real host's tick (00-R9)
-        simulate.add_routes(app)  # /api/simulate: the agent page's runs (host/simulate.py: a MuJoCo session in this process)
-    app.router.add_get("/api/robot", robot)  # {id, robot_hash}
-    deployinfo.add_routes(app, machine or machsel.MachineSpec(), lambda: app[HUB].live, machsel.rig_kind() if real else None)  # /api/deploy: what this server is
-    hubs.add_routes(app)  # /api/hubs: the machines' hubs as they answer now (the page's switcher)
     runs = paths.runs_dir()  # read when the app is made (SP2_STATE_DIR), not at import
     runs.mkdir(parents=True, exist_ok=True)
-    app.router.add_static("/runs/", runs)
+    ctx = MountCtx(app=app, machine=machine or machsel.MachineSpec(), rig_kind=machsel.rig_kind() if real else None, runs=runs)
+    for name in routetable.mounts(machine.kind if machine is not None else "sim"):  # the table's order; never beside the real host's tick (00-R9)
+        MOUNTS[name](ctx)
     app.router.add_get("/", index)
     app.router.add_get("/assets/{name:.+}", gzipped.handler(WEB / "assets"))  # large build products, gzipped
     app.router.add_static("/", WEB)

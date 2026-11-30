@@ -1,0 +1,83 @@
+[
+ {
+  "type": "move",
+  "action": null,
+  "lease": "lease",
+  "urgent": false,
+  "widget": "move.go",
+  "cli": "move --target x,y,z,r,p,w [--legs L] [--speed S] [--dry]",
+  "args": {
+   "target": "pose|deg6|num",
+   "legs?": "legs",
+   "speed?": "num",
+   "dry?": "bool"
+  },
+  "summary": "Go: a certified move; the target is a pose (platform) or the crank-level rig's theta (one, or six); dry: planned only",
+  "bounds": {
+   "speed": [
+    0.0,
+    1.0
+   ]
+  }
+ },
+ {
+  "type": "calrun",
+  "action": "trim",
+  "lease": "lease",
+  "urgent": false,
+  "widget": null,
+  "cli": "cal trim LEG DEG",
+  "args": {
+   "leg": "leg",
+   "deg": "num"
+  },
+  "summary": "move one leg's zero by DEG (|deg| <= 2, not 0) while it is on",
+  "bounds": {
+   "leg": [
+    0.0,
+    5.0
+   ],
+   "deg": [
+    -2.0,
+    2.0
+   ]
+  }
+ },
+ {
+  "type": "calrun",
+  "action": "current",
+  "lease": "lease",
+  "urgent": false,
+  "widget": null,
+  "cli": "cal current MA",
+  "args": {
+   "ma": "ma6"
+  },
+  "summary": "the drives' working current (off only)",
+  "bounds": {
+   "ma": [
+    100.0,
+    3000.0
+   ]
+  },
+  "defaults": {
+   "ma": 1000.0
+  }
+ },
+ {
+  "type": "calrun",
+  "action": "zero.apply",
+  "lease": "lease",
+  "urgent": false,
+  "widget": null,
+  "cli": "cal zero --source S --legs L [--truth-deg a,b,c,d,e,f] [--expect-rev N] [--keep-fraction]",
+  "args": {
+   "source": "enum",
+   "legs": "legs",
+   "truth_deg?": "deg6",
+   "expect_rev?": "int",
+   "keep_fraction?": "bool"
+  },
+  "summary": "make legs read the given theta (host/rezero.py: the only re-zero)"
+ }
+]

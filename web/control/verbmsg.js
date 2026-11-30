@@ -1,0 +1,40 @@
+// The one builder of the host's command messages (docs/unify-plan/12: a verb's row in hello.verbs). A message is built from its row: the
+// args the row declares, each checked against the bounds the row publishes (hello.verbs[].bounds) and filled from its defaults
+// (hello.verbs[].defaults). The page keeps no copy of the host's ranges, so a change to host/verbtable.py reaches every card.
+// Pure: no DOM. `setVerbs` takes the hello's rows (main.js, on every hello); the builders take the row they are given (tests pass one).
+
+let rows = [];
+/** hello.verbs: the rows on this machine (the page reads them at every hello). */
+export function setVerbs(list) { rows = Array.isArray(list) ? list : []; }
+/** The row of (type, action) on this machine, or null (a verb not on this kind or rig). */
+export function rowOf(type, action = null) { return rows.find((v) => v.type === type && (v.action ?? null) === action) ?? null; }
+
+const finite = (x) => typeof x === 'number' && Number.isFinite(x);
+
+/**
+ * The message of `row` with `values` (by arg name). An arg the row does not declare is not sent; an optional one not given (and no
+ * default) is left out; a required one not given is a RangeError. A bounded arg's value (a number, or a list of them) must lie in its
+ * bounds: RangeError, as the host would refuse it.
+ */
+export function verbMsg(row, values = {}) {
+  if (!row) throw new RangeError('not on this machine');
+  const name0 = row.action ? `${row.type}.${row.action}` : row.type;
+  const msg = { type: row.type, ...(row.action ? { action: row.action } : {}) };
+  for (const decl of Object.keys(row.args ?? {})) {
+    const key = decl.replace(/\?$/, '');
+    const optional = decl.endsWith('?');
+    const v = values[key] ?? row.defaults?.[key];
+    if (v === undefined || v === null) {
+      if (optional) continue;
+      throw new RangeError(`${name0}: ${key} is needed`);
+    }
+    const b = row.bounds?.[key];
+    if (b) {
+      for (const x of Array.isArray(v) ? v : [v]) {
+        if (!finite(x) || x < b[0] || x > b[1]) throw new RangeError(`${name0}: ${key} ${b[0]}..${b[1]}, not ${x}`);
+      }
+    }
+    msg[key] = v;
+  }
+  return msg;
+}

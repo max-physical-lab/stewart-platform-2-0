@@ -84,8 +84,8 @@ frame host: the machine's power {state, drives, fault, clearable} (host/fwpower.
   host/place.py). The pages run no IK: they draw a pose from its joints.
 frame top level: t (sim s), w, mode, paused (the user's Pause: the last frame until Resume says so), k (the timescale), rt
   (simulated s per wall s), base.pose (the plate's true pose, x y z mm, roll pitch yaw deg) and q (the machine's 36 joint
-  angles flat in hello.joints order, read off the MuJoCo state, 1e-5 rad: balance/joints.py), what the page draws (a real
-  machine's host would send host.joints, its IK at the measured pose, with host.pose).
+  angles flat in hello.joints order, read off the MuJoCo state, 1e-5 rad: balance/joints.py), what the page draws: the page
+  draws `q` at `base.pose` and runs no IK. The real machine's `q` is its own solve at the measured pose (hostframe.drawn).
 frame sim: the ball (world mm,
   quaternion wxyz), the last throw's id (`throw`; its arc came once, above), the drives' peak load since the last frame (the real
   drives have no such read), how fast it could run (rtMax: its loop flat out, from the measured cost of advancing,
@@ -104,12 +104,11 @@ import warnings
 from balance import joints
 from balance.ball import BALLS
 from balance.scenarios import DROP, DROP_V, DWELL, LANDED_MM, SETTLE_MM
-from hwc import wire
 from space.platform import Platform
 
-from . import clock, disturb, leasing, modegate, modereg, robotjson
+from . import clock, disturb, hostframe, leasing, modegate, modereg, robotjson
 from .shadow import plantver
-from .hostframe import Drawn, block, can, drawn, identity, machine_hello, mode_keys  # noqa: F401 — Drawn, drawn: what the tests and pages name here
+from .hostframe import Drawn, block, can, drawn, mode_keys  # noqa: F401 — Drawn, drawn: what the tests and pages name here
 from .hostframe import known as _known  # noqa: F401
 from .modes import Balance
 from .scriptrun import ScriptRun
@@ -143,19 +142,22 @@ from .buildid import BUILD  # noqa: F401 (the commit this host runs: host/buildi
 def hello(live) -> dict:
     """hwc/1's required keys (wire.hello: proto, robot, robot_hash, rate, joints, q_home, scene, mode, modes, power, paused, k,
     build) and this machine's own at the top level."""
-    return wire.hello(robotjson.robot_of(live.rig), rate={"frame_hz": round(1 / clock.FRAME), "ctrl_hz": live.rate}, mode=live.mode,
-                      modes=modereg.hello_modes(), readiness=modegate.report(live), scene=robotjson.SCENE,
-                      power=live.runner.machine.status().state, paused=live.gate.paused, k=live.k, build=BUILD,
-                      **identity("sim", "platform", "sim", BUILD), shadow=None, calibratedSim=plantver.hello(getattr(live, "fit", None)), **_hello(live))
+    return hostframe.hello_of(hostframe.HelloView(
+        robot=robotjson.robot_of(live.rig), frame_hz=round(1 / clock.FRAME), ctrl_hz=live.rate, mode=live.mode,
+        modes=modereg.hello_modes(), readiness=modegate.report(live), scene=robotjson.SCENE,
+        power=live.runner.machine.status().state, paused=live.gate.paused, k=live.k, build=BUILD,
+        kind="sim", rig="platform", spec="sim", device=None, shadow=None, calibrated=plantver.hello(getattr(live, "fit", None)),
+        ratio=live.motion.planner.drive["ratio"], home=live.plant.home.tolist(), safety=live.safety,
+        balance={"target": list(live.spec.target), "settle": SETTLE_MM, "tiltMax": live.spec.tilt_max},
+        extra={"sim": _sim_hello(live)}))
 
 
-def _hello(live) -> dict:
-    return {**machine_hello(live.motion.planner.drive["ratio"], live.plant.home.tolist(), live.safety,
-                            {"target": list(live.spec.target), "settle": SETTLE_MM, "tiltMax": live.spec.tilt_max}),
-            "sim": {"balls": list(BALLS), "kind": live.ball, "plateTop": live.plant.plate_top, "k": live.k, "throw": live.throw,
-                    "paused": live.gate.paused, "hand": {"flick": FLICK, "pushS": PUSH_S},
-                    "kMax": live.max_k,
-                    "drop": ENVELOPE, "landed_mm": LANDED_MM, "dwell": DWELL, "disturb": disturb.hello(live.rate, BALLS[live.ball], live.spec.tilt_max)}}
+def _sim_hello(live) -> dict:
+    """hello.sim: what only a simulation has (the world's ball kind, plate, timescale ceiling, the hand, the drops, the disturbances)."""
+    return {"balls": list(BALLS), "kind": live.ball, "plateTop": live.plant.plate_top, "k": live.k, "throw": live.throw,
+            "paused": live.gate.paused, "hand": {"flick": FLICK, "pushS": PUSH_S},
+            "kMax": live.max_k,
+            "drop": ENVELOPE, "landed_mm": LANDED_MM, "dwell": DWELL, "disturb": disturb.hello(live.rate, BALLS[live.ball], live.spec.tilt_max)}
 
 
 def frame(live) -> dict:
@@ -186,11 +188,11 @@ def frame(live) -> dict:
     world = p.pose()
     # hwc/1's keys at the top level: t (sim s), w (sent at, s, the host's clock: web/control/playout.js), q (hello.joints order:
     # the machine's joint vector read off the MuJoCo state, leg-major, 1e-5 rad), base.pose (the plate's true pose), mode, paused,
-    # k, rt; `host` is what the real host can report, `sim` what only a simulation has
-    return {"type": "frame", "t": p.t, "w": time.perf_counter(), "q": [x for leg in joints.rounded(p.d.qpos[drawn(p).adr]) for x in leg],
-            "base": {"pose": world.tolist()}, "mode": live.mode, "paused": live.gate.paused, "k": live.k, "rt": live.rt,
-            "driver": leasing.driver(live), "lease": leasing.lease_frame(live),
-            "power_can": can(h, live.runner.machine, "sim", failed=getattr(live.runner, "failed", None)), "machine": None, "shadow": None, "host": out,
-            "sim": {"ball": ball, "kind": live.ball, "throw": live.throw and live.throw["id"],
-                    "radius": p.ball.radius * 1e3, "load": load.tolist(), "disturb": disturb.observe(live, world, load),
-                    "rtMax": live.rt_max, "behind": live.rt < 0.95 * live.k}}
+    # k, rt; `host` is what the real host can report, `sim` what only a simulation has (hostframe.envelope builds the envelope)
+    return hostframe.envelope(
+        t=p.t, w=time.perf_counter(), q=[x for leg in joints.rounded(p.d.qpos[drawn(p).adr]) for x in leg], pose=world.tolist(),
+        mode=live.mode, paused=live.gate.paused, k=live.k, rt=live.rt, driver=leasing.driver(live), lease=leasing.lease_frame(live),
+        power_can=can(h, live.runner.machine, "sim", failed=getattr(live.runner, "failed", None)), machine=None, shadow=None, host=out,
+        sim={"ball": ball, "kind": live.ball, "throw": live.throw and live.throw["id"],
+             "radius": p.ball.radius * 1e3, "load": load.tolist(), "disturb": disturb.observe(live, world, load),
+             "rtMax": live.rt_max, "behind": live.rt < 0.95 * live.k})

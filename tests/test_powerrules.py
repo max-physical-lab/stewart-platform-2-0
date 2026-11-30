@@ -157,3 +157,21 @@ def test_power_can_matches_check():
         assert enc["stop"] is None and (enc["reboot"] is None or isinstance(enc["reboot"], (dict, str)))
         if isinstance(enc["reboot"], dict):
             assert enc["reboot"]["legs"] == R.reboot_legs(v) != []
+
+
+def test_release_guard_is_the_forceable_set():
+    """RELEASE_GUARD (hello.powerForceable: the page's Force… reads it) is exactly the release refusals `force` overrides, each with HINT;
+    reads_none among them (the page once copied the set by hand and lost it)."""
+    seen = set()
+    for kind, rig, link, pose, qok, age, tilt in itertools.product(KINDS, RIGS, (None, "x"), (None, "y"), (QOK_ALL, 0x1F),
+                                                                   (None, 0.01, 0.3), (None, 0.0, 7.0)):
+        view, c = v(link_lost=link, pose_lost=pose, qok=qok, reads_age=age, tilt=tilt), Ctx(kind, rig)
+        r = R.verdict("release", view, c)
+        if r.ok:
+            continue
+        assert (r.code in R.RELEASE_GUARD) == (r.hint == R.HINT) == R.forceable(r), r
+        assert R.can_all(view, c)["release"]["forceable"] is R.forceable(r)
+        assert R.verdict("release", view, Ctx(kind, rig, force=True)).ok, r  # forceable: force takes it
+        seen.add(r.code)
+    assert seen == R.RELEASE_GUARD and "reads_none" in seen
+    assert not R.forceable(R.verdict("release", v(state="off"), Ctx("real"))) and R.can_all(GOOD, Ctx("real"))["release"]["forceable"] is False

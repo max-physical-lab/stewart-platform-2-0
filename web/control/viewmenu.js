@@ -3,14 +3,13 @@
 // keys, Disturb). One popover under its button, right-aligned with it; a press outside or Escape shuts it. The theme is
 // pinned on <html data-theme> only while it differs from the system's, and remembered in this browser (a convenience).
 import { sliderOf, spanOf, spanText } from './chart/timeaxis.js';
-import { el } from './ui.js';
+import { el, put } from './ui.js';
 
 const KEY = 'stewart-control-theme';
 const store = {
   get: () => { try { return localStorage.getItem(KEY); } catch { return null; } },
   set: (v) => { try { if (v) localStorage.setItem(KEY, v); else localStorage.removeItem(KEY); } catch { /* private */ } },
 };
-const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 // the help: groups of items (a heading and a list each)
 export const HELP = [
   { title: 'Time', items: ['simulated ÷ real time (log); past what this computer runs (max, hatched) it runs flat out, behind'] },

@@ -2,6 +2,9 @@
 written out several times — hwc's Policy per kind (host/policy.py POLICY / REAL_POLICY), the session's message types (KINDS), what is
 taken while the simulation is paused (TAKEN), hello.verbs, and whether a verb exists on this kind and rig (`allowed`).
 
+It also owns the one refusal (`refusal`: hwc's, with the verb row's `widget` and a stable `code`) and the one bounds check on a
+message's numbers (`check`: the bounds the row's args declare, published in hello.verbs as `bounds`, so a page never hard-codes them).
+
 hwc keys `drives` and `coalesced` by type, so every row of one type must agree on them (asserted at import). Light on purpose: importing
 it loads no simulator and no numpy (tests/test_verbs.py::test_verbs_imports_nothing_heavy)."""
 
@@ -9,8 +12,12 @@ from __future__ import annotations
 
 import functools
 import importlib
+import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Any
 
+from hwc.serve.inbox import refusal as _hwc_refusal
 from hwc.serve.policy import Policy
 
 SIM, EMU, REAL = "sim", "emu", "real"
@@ -18,6 +25,7 @@ ALL, MACHINE = frozenset({SIM, EMU, REAL}), frozenset({EMU, REAL})
 PLATFORM, CRANK = "platform", "crank-level"
 BOTH = frozenset({PLATFORM, CRANK})
 ARG_TYPES = ("num", "int", "bool", "str", "slug", "leg", "legs", "pose", "deg6", "ma6", "enum", "params", "traj")  # 12 §2
+CODE = re.compile(r"^([a-z]+(?:_[a-z]+)+): ")  # a refusal's stable code: "no_device: …", "take_gui_only: …" (underscored, as the hosts write them)
 
 
 @dataclass(frozen=True)
@@ -27,6 +35,9 @@ class Arg:
     optional: bool = False
     pos: bool = False  # a positional CLI argument (schema order)
     source: str | None = None  # enum: "module:NAME" of the one list it takes its values from (resolved lazily)
+    lo: float | None = None  # a numeric bound, inclusive: the message's values must lie in [lo, hi] (check; hello.verbs bounds)
+    hi: float | None = None
+    default: float | None = None  # a numeric default a page may pre-fill (hello.verbs defaults); the host never fills it in
 
     def choices(self) -> tuple[str, ...]:
         if self.source is None:
@@ -36,14 +47,18 @@ class Arg:
 
 
 def args(spec: str) -> tuple[Arg, ...]:
-    """'mode:enum(host.modereg:MODES)@ speed?:num' -> Args: `?` optional, `@` positional, enum(<module:NAME>) its values' source."""
+    """'mode:enum(host.modereg:MODES)@ speed?:num' -> Args: `?` optional, `@` positional, enum(<module:NAME>) its values' source.
+    A numeric bound and default follow the type: 'deg:num[-2,2]', 'ma:ma6[100,3000]=1000' (a bound is inclusive; `[`…`]` only)."""
     out = []
     for tok in spec.split():
         name, _, typ = tok.partition(":")
         pos, typ = typ.endswith("@"), typ.rstrip("@")
+        typ, eq, dflt = typ.partition("=")
+        typ, br, rng = typ.partition("[")
         typ, _, src = typ.partition("(")
         assert all(t in ARG_TYPES for t in typ.split("|")), tok  # a rig-typed argument: "pose|deg6|num" (the rig picks)
-        out.append(Arg(name.rstrip("?"), typ, name.endswith("?"), pos, src.rstrip(")") or None))
+        lo, hi = (float(x) for x in rng.rstrip("]").split(",")) if br else (None, None)
+        out.append(Arg(name.rstrip("?"), typ, name.endswith("?"), pos, src.rstrip(")") or None, lo, hi, float(dflt) if eq else None))
     return tuple(out)
 
 
@@ -60,6 +75,7 @@ class Verb:
     paused_ok: bool = False  # taken while the simulation is paused (TAKEN)
     pausing: bool = False  # free with on:true only (hwc Policy.pausing)
     route_by_action: bool = False  # a refusal repeats `action` (the page routes by it)
+    needs_device: bool = False  # an absent machine (no G474 plugged in: host/absent.py) refuses it: the verbs that move or calibrate
     args: tuple = ()
     widget: str | None = None  # the playground control's id; its data-verb is "type.action"
     cli: str | None = None  # host.client usage; None: not exposed (cli_why says why)
@@ -103,7 +119,24 @@ def find(msg) -> Verb | None:
     if not isinstance(msg, dict):
         return None
     kind = msg.get("type")
-    return _by_key().get((kind, msg.get("action") if kind in with_action() else None))
+    if not isinstance(kind, str):  # unhashable: no row (admit refuses it)
+        return None
+    act = msg.get("action") if kind in with_action() else None
+    if not isinstance(act, (str, type(None))):
+        return None
+    return _by_key().get((kind, act))
+
+
+Handler = Callable[[Any, Any, dict], None]  # (live, page, msg): one admitted command; ValueError: refused
+
+
+def handler_for(table: dict[str, Handler], msg) -> Handler | None:
+    """The registered handler of a command: its row's name ("calrun.trim"), else its type's ("cal" for "cal.status"). None: none."""
+    v = find(msg)
+    if v is not None and v.name in table:
+        return table[v.name]
+    kind = msg.get("type") if isinstance(msg, dict) else None
+    return table.get(kind) if isinstance(kind, str) else None
 
 
 def allowed(v: Verb | None, kind: str, rig: str = PLATFORM) -> str | None:
@@ -117,10 +150,37 @@ def allowed(v: Verb | None, kind: str, rig: str = PLATFORM) -> str | None:
     return None
 
 
-def on(kind: str) -> tuple[Verb, ...]:
-    return tuple(v for v in rows() if kind in v.kinds)
+def check(v: Verb | None, msg: dict) -> None:
+    """The bounds the row's args declare, on the values the message gives (a number, or a list of them): ValueError when one lies outside.
+    A message with no such argument is not checked here (the handler says what it needs)."""
+    if v is None:
+        return
+    for a in v.args:
+        if a.lo is None or a.name not in msg:
+            continue
+        given = msg[a.name]
+        for x in given if isinstance(given, (list, tuple)) else [given]:
+            if isinstance(x, bool) or not isinstance(x, (int, float)) or not a.lo <= x <= a.hi:
+                raise ValueError(f"{v.name}: {a.name} {a.lo:g}..{a.hi:g}, not {x!r}")
 
 
+def refusal(msg, message: str, to=None, kind: str = SIM) -> dict:
+    """A refused command's answer to its page, the one shape on every machine (hwc's, with the verb row's `widget` and, when the host
+    gave one, a stable `code` — "no_device", "not_on_kind": the message then without it). The message loses the command's own prefix
+    ("stopScript: …", "take.gui: …"): the page routes by `widget` and `re` (+`action` where the kind's rows say so), not by the words."""
+    v = find(msg)
+    code = m.group(1) if (m := CODE.match(message)) else None
+    text = message[m.end():] if m else message
+    own = (msg.get("type"), msg.get("action")) if isinstance(msg, dict) else (None, None)
+    for prefix in (f"{own[0]}.{own[1]}: ", f"{own[0]}: "):
+        if own[0] is not None and text.startswith(prefix):
+            text = text[len(prefix):]
+            break
+    out = _hwc_refusal(msg, text, to, policy_for(kind))
+    return {**out, **({"code": code} if code else {}), **({"widget": v.widget} if v is not None and v.widget else {})}
+
+
+@functools.cache
 def policy_for(kind: str) -> Policy:
     """hwc's Policy for this kind, derived from the rows that exist on it."""
     vs = on(kind)
@@ -128,6 +188,10 @@ def policy_for(kind: str) -> Policy:
                   drives=frozenset(v.type for v in vs if v.drives), free=frozenset(v.key for v in vs if v.lease == "free"),
                   pausing=frozenset(v.key for v in vs if v.pausing), with_action=with_action() & {v.type for v in vs},
                   refusal_action=frozenset(v.type for v in vs if v.route_by_action))
+
+
+def on(kind: str) -> tuple[Verb, ...]:
+    return tuple(v for v in rows() if kind in v.kinds)
 
 
 def taken(kind: str) -> set:
@@ -141,8 +205,11 @@ def message_types() -> set[str]:
 
 
 def hello_verbs(kind: str, rig: str = PLATFORM) -> list[dict]:
-    """hello.verbs: the rows on this kind and rig, as the pages and host.client read them."""
+    """hello.verbs: the rows on this kind and rig, as the pages and host.client read them. `bounds` and `defaults` (additive) are the
+    numeric args' declared range and pre-fill, by name: the page builds and checks its messages from these, not from its own copy."""
     return [{"type": v.type, "action": v.action, "lease": v.lease, "urgent": v.urgent, "widget": v.widget, "cli": v.cli,
              "args": {a.name + ("?" if a.optional else ""): a.type for a in v.args}, "summary": v.summary,
+             **({"bounds": {a.name: [a.lo, a.hi] for a in v.args if a.lo is not None}} if any(a.lo is not None for a in v.args) else {}),
+             **({"defaults": {a.name: a.default for a in v.args if a.default is not None}} if any(a.default is not None for a in v.args) else {}),
              **({"guiOnly": list(v.gui_only)} if v.gui_only else {})}
             for v in on(kind) if rig in v.rigs]

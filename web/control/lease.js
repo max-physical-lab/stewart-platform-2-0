@@ -4,10 +4,10 @@
 // Another page holds it: its commands are refused here (status.js LEASED); "Take control" hands it over now (claim.take:
 // a person's, U2), in two presses within ARM_MS; once its holder stopped sending (frame lease.ttl 0) one press claims it.
 // An agent drives under the same lease (no arming: the user is told aloud, user 11-30).
-import { el } from './ui.js';
+import { ARM_MS, arming, el } from './ui.js';
 
 export const WHO = 'playground'; // what this page's claims call it (shown to the other pages)
-export const ARM_MS = 3000; // a takeover's second press, within this
+export { ARM_MS }; // a takeover's second press, within this (ui.js)
 
 // frame {driver, lease: {holder, who, ttl}}, you (hello.you) -> the chip's state: pure
 export function leaseView(f, you) {
@@ -29,20 +29,21 @@ export function makeLease({ send, up = () => true, visible = () => document.visi
   const take = el('button', { class: 'opt', 'data-verb': 'claim.take', 'data-widget': 'lease.take', hidden: '',
     title: 'take control of the machine from the page that drives it' }, 'Take control');
   const root = el('div', { class: 'sec lease' }, el('b', {}, 'DRIVER'), word, take);
-  let you = null, renewMs = 1000, view = leaseView(null, null), armed = -Infinity, lastClaim = -Infinity, timer = 0;
+  let you = null, renewMs = 1000, view = leaseView(null, null), lastClaim = -Infinity, timer = 0;
+  const arm = arming(clock); // a hand-over's two presses (ui.js)
 
   const paint = () => {
     word.textContent = view.text;
     word.className = `lword ${view.tone}`;
-    const m = takeMsg(view), arming = m?.action === 'take' && clock() - armed < ARM_MS;
+    const m = takeMsg(view), confirming = m?.action === 'take' && arm.live('take');
     take.hidden = !m;
-    take.textContent = arming ? 'Confirm take' : 'Take control';
+    take.textContent = confirming ? 'Confirm take' : 'Take control';
   };
   take.addEventListener('click', () => {
     const m = takeMsg(view);
     if (!m) return;
-    if (m.action === 'take' && clock() - armed >= ARM_MS) { armed = clock(); paint(); return; } // the next frame paints it back
-    armed = -Infinity;
+    if (m.action === 'take' && !arm.press('take')) { paint(); return; } // the first press arms; the next frame paints it back
+    arm.disarm();
     send(m);
     paint();
   });

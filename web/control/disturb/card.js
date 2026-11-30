@@ -5,12 +5,10 @@
 // End loads is in the head (the title row), so it shows with the dock closed; the window's width is the dock's (guia.js).
 import { timeChart } from '../chart/timechart.js';
 import { num } from '../readout.js';
-import { button, el, note, slider, tag } from '../ui.js';
+import { button, el, note, put, slider, tag } from '../ui.js';
 import { PRESET, copyText } from './gmodel.js';
 import { FIELDS, command, mark, sized, sizeRange, verdict } from './model.js';
 import { dockPx } from './guia.js';
-
-const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 const vec = (v, d = 0) => (v ? v.map((x) => x.toFixed(d)).join(', ') : '–');
 
 // desk: the desk; send(msg): to the host (link.js); onSet({pct}): the cap as the card moves it; onSay(text, tone): a result

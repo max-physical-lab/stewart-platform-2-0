@@ -7,9 +7,8 @@
 // Collapsed: how far off center the ball is.
 import { timeChart } from '../chart/timechart.js';
 import { num } from '../readout.js';
-import { el } from '../ui.js';
+import { el, put } from '../ui.js';
 
-const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 const key = (color, text) => el('span', { class: 'key', style: `color: var(${color})` }, el('i'), text);
 
 export function makeBallDash(desk, feed) {

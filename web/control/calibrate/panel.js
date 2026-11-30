@@ -5,6 +5,7 @@
 // The bring-up's step list is the agent's (cal next, ident.bringup), not on the page. This module only reads while the window is on the
 // desk (active(on)): the mode's reads poll, and cal.history comes on open. Every calrun reply is followed by the reads. Replies come in
 // through reply(m) (link.js).
+import { has } from '../status.js';
 import { el } from '../ui.js';
 import { historyCard } from './history.js';
 import { jobCard } from './job.js';
@@ -57,7 +58,7 @@ export function calibratePanel(desk, { send }) {
   return {
     /** hello: whether this machine has the vision calibration (hello.verbs: cal.vision) */
     hello(m) {
-      hasVision = (m.verbs ?? []).some((v) => v.type === 'cal' && v.action === 'vision');
+      hasVision = !!has(m, 'cal', 'vision');
       paint();
       poll();
     },

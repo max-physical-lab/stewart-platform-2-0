@@ -1,5 +1,5 @@
 """calrun.zero.apply{source: camera} (host/camzero.py): every refusal that comes before the store or the re-zero is pure; the one write goes
-through calverbs.zero_apply(source="camera") and is checked by monkeypatching it. The module imports no camera or mujoco code."""
+through calwrites.zero_apply(source="camera") and is checked by monkeypatching it. The module imports no camera or mujoco code."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host import calverbs, camzero
+from host import calwrites, camzero
 from host.refused import Refused
 
 REST = [0.0, 0.0, 0.02, 0.0, 0.0, 0.0]
@@ -39,7 +39,7 @@ def board_ok(monkeypatch):
 @pytest.fixture
 def writes(monkeypatch):
     calls = []
-    monkeypatch.setattr(calverbs, "zero_apply", lambda *a, **k: calls.append((a, k)) or "zeroed")
+    monkeypatch.setattr(calwrites, "zero_apply", lambda *a, **k: calls.append((a, k)) or "zeroed")
     return calls
 
 

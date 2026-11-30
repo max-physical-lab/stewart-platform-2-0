@@ -7,7 +7,7 @@
 // refused command) shows in every size for a while (sticky: until the next).
 import { num } from '../readout.js';
 import { stateOf } from '../status.js';
-import { el } from '../ui.js';
+import { el, put } from '../ui.js';
 
 const ALARM_MS = 8000;
 const COLOR = { moving: '--amber', holding: '--green', stopped: '--sky', off: '--panel-muted', fault: '--red' };
@@ -17,7 +17,6 @@ const svg = (tag, attrs) => {
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
   return e;
 };
-const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 const told = (node, text) => { if (node.textContent !== text) node.textContent = node.title = text; };
 
 export function nowPanel(desk) {

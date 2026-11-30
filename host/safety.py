@@ -77,6 +77,15 @@ from .wayout import WAY_STEP, Exit
 _WARM: set = set()  # what this process has compiled of the space's queries (Safety._warm)
 
 
+def wire_of(msg: tuple) -> dict:
+    """One of the wall's replies (host/wallgate.py: ("ranges", page, reply) | ("error", what, text, …)) as the wire says it."""
+    if msg[0] == "ranges":
+        return {"type": "ranges", "to": msg[1], **msg[2]}
+    if msg[0] == "error":
+        return {"type": "error", "message": f"the wall ({msg[1]}): {msg[2]}"}
+    raise ValueError(f"no wire form for the wall's {msg[0]!r} reply")
+
+
 class Safety:
     def __init__(self, signature: str | None = None, srv: Engine | None = None, walks: bool = False,
                  background: bool = False):
@@ -173,6 +182,13 @@ class Safety:
         got = self.chain.popleft()
         self.cursor, self.limit = np.array(got[2], float), got[3]
         return self.cursor.copy()
+
+    def drain(self) -> list[dict]:
+        """The gate's replies since the last poll, as the wire says them (`ranges` to the page that asked, `error` to every page):
+        the one decoding of the wall's tuples, shared by the simulated session (host/commands.py walked) and the real one (realwall)."""
+        out = [wire_of(m) for m in self.replies]
+        self.replies.clear()
+        return out
 
     @property
     def walking(self) -> bool:

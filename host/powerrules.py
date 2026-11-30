@@ -23,6 +23,8 @@ RELEASE_TILT = 5.0  # deg of roll/pitch above which a platform is not released (
 PLATFORM, CRANK = "platform", "crank-level"
 MACHINE = ("emu", "real")
 HINT = "Go home first, or force it with a hand on the plate"
+# the release refusals `force` overrides (a person's, hand on the plate: U3): each says HINT; hello.powerForceable (web/control/power.js Force…)
+RELEASE_GUARD = frozenset({"pose_unknown", "qok_bad", "reads_none", "reads_stale", "tilted"})
 
 
 @dataclass(frozen=True)
@@ -132,6 +134,11 @@ def check(action: str, v: View, c: Ctx) -> None:
         raise Refused(r.message, code=r.code)
 
 
+def forceable(r: Verdict) -> bool:
+    """Whether a release refused with `r` may be forced (its code is the release guard's, RELEASE_GUARD)."""
+    return not r.ok and r.code in RELEASE_GUARD
+
+
 def reboot_legs(v: View) -> list[int]:
     """The legs a reboot would take now (fw_power.c fw_reboot): off or fault, the leg's angle unknown (qok bit 0), its drive off."""
     if v.state not in STATES["reboot"]:
@@ -144,7 +151,7 @@ def can_all(v: View, c: Ctx) -> dict[str, dict]:
     out = {}
     for a in ("enable", "release", "clear"):
         r = verdict(a, v, Ctx(c.kind, c.rig))
-        out[a] = {"ok": r.ok, "code": r.code, "message": r.message}
+        out[a] = {"ok": r.ok, "code": r.code, "message": r.message, **({"forceable": forceable(r)} if a == "release" else {})}
     r = verdict("reboot", v, Ctx(c.kind, c.rig, leg=0))
     legs = reboot_legs(v) if r.ok or r.code == "needs_leg" else []
     if r.ok and not legs:

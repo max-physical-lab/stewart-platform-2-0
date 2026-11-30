@@ -3,7 +3,7 @@
 The reading is one frame of the board with the machine still: per leg, what the board says the crank truly is (ident/boardhome's LegRead,
 handed in by its caller: visualhome or skipwatch). It is taken only when the camera can settle it: every requested leg read, finite, on its
 branch (not folded, not slipped, not ambiguous), its 1σ within SD_MAX, the legs at rest since the still, and a board model in the store that is
-not a twin. The write is calverbs.zero_apply(source="camera"), the one re-zero (host/rezero.py); camd never touches the calibration file.
+not a twin. The write is calwrites.zero_apply(source="camera"), the one re-zero (host/rezero.py); camd never touches the calibration file.
 
 No camera code is imported here (the real path loads neither mujoco nor the vision stack: tests/test_real_no_sim_imports.py).
 """
@@ -15,7 +15,7 @@ import math
 import numpy as np
 
 from host import calib as _calib
-from host import calverbs
+from host import calwrites
 from host.calstore import CalStore
 from host.refused import Refused
 from host.rezero import STILL
@@ -54,7 +54,7 @@ def _board_model_ok() -> bool:
 
 
 def apply(eng, msg: dict) -> str:
-    """Refused unless the camera's reading settles every requested leg (see the module doc); then calverbs.zero_apply(source="camera")."""
+    """Refused unless the camera's reading settles every requested leg (see the module doc); then calwrites.zero_apply(source="camera")."""
     legs = sorted(legs_of(msg["legs"]))
     reads = msg.get("reading")
     truths = {leg: _check_read(leg, _read_for(reads, leg)) for leg in legs}
@@ -69,5 +69,5 @@ def apply(eng, msg: dict) -> str:
     truth_q = q_now.copy()
     for leg, t in truths.items():
         truth_q[leg] = t
-    truth_theta = [float(x) for x in to_target("crank", np.degrees(truth_q))]  # calverbs.zero_apply takes θ (deg), as the page does
-    return calverbs.zero_apply(eng, legs, truth_theta, int(msg["expect_rev"]), bool(msg.get("keep_fraction") is True), source="camera")
+    truth_theta = [float(x) for x in to_target("crank", np.degrees(truth_q))]  # calwrites.zero_apply takes θ (deg), as the page does
+    return calwrites.zero_apply(eng, legs, truth_theta, int(msg["expect_rev"]), bool(msg.get("keep_fraction") is True), source="camera")

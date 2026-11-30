@@ -7,7 +7,7 @@
 import { timeChart, makeFeed } from '../chart/timechart.js';
 import { liveSwitch } from '../liveswitch.js';
 import { num } from '../readout.js';
-import { el, tag } from '../ui.js';
+import { el, put, tag } from '../ui.js';
 
 const LEGS = [0, 1, 2, 3, 4, 5];
 const MIN_SPAN = 60; // s: the timeline's width before a minute of rows exists (then it widens to show them all)
@@ -53,10 +53,10 @@ export function visionCal({ send }) {
     board, live, off);
 
   const paintBoard = (r, busy) => {
-    if (!r) { board.textContent = busy ? 'measuring…' : 'board: not measured yet'; board.dataset.tone = ''; return; }
+    if (!r) { put(board, busy ? 'measuring…' : 'board: not measured yet'); board.dataset.tone = ''; return; }
     const t = r.ok ? `board seen · ${r.corners} corners · rms ${num(r.rms_px, 2)} px${r.trusted ? '' : ` · not trusted (> ${trustPx} px)`}`
       : r.why === 'board not detected' ? 'Board not detected: the camera sees no corner of it' : r.why;
-    board.textContent = t + (busy ? ' · measuring…' : '');
+    put(board, t + (busy ? ' · measuring…' : ''));
     board.dataset.tone = r.ok && r.trusted ? 'ok' : r.ok ? 'warn' : 'bad';
   };
   const paintLast = (r) => {

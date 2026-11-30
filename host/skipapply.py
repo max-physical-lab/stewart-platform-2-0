@@ -5,7 +5,7 @@ This write is the page's own act, under the lease, and it refuses unless: the pe
 legs have not moved since the second still (rezero.STILL), the store has a board model that is not a twin, and the rev is the page's.
 
 The truth is the current crank angle plus each leg's whole-tooth correction (ident/skiprule.correction, held in the pending decision); the write
-is calverbs.zero_apply, the only re-zero.
+is calwrites.zero_apply, the only re-zero.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import time
 import numpy as np
 
 from host import calib as _calib
-from host import calverbs
+from host import calwrites
 from host.calstore import CalStore
 from host.refused import Refused
 from host.rigmap import to_target
@@ -50,8 +50,8 @@ def apply(live, eng, msg: dict) -> str:
     truth_q = q_now.copy()
     for i in legs:
         truth_q[i] = q_now[i] + np.radians(p.corrections[i])
-    truth_theta = [float(x) for x in to_target("crank", np.degrees(truth_q))]  # calverbs.zero_apply takes θ (deg), as the page does
-    out = calverbs.zero_apply(eng, legs, truth_theta, int(msg["expect_rev"]), False)
+    truth_theta = [float(x) for x in to_target("crank", np.degrees(truth_q))]  # calwrites.zero_apply takes θ (deg), as the page does
+    out = calwrites.zero_apply(eng, legs, truth_theta, int(msg["expect_rev"]), False)
     mon.pending = None
     mon.record({"at": time.time(), "state": st.state, "action": "applied", "reason": f"zero.apply skip legs {legs}: {out}", "legs": legs,
                 "e_deg": None, "rms_px": None, "verdicts": {}})

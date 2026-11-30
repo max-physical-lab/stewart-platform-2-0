@@ -5,6 +5,9 @@ A new verb is a row here and in 12, in the same commit; a row's name never chang
 
 from __future__ import annotations
 
+from dataclasses import replace
+
+from .currents import CURRENT_MAX, CURRENT_MIN, CURRENT_PAGE_DEFAULT
 from .verbs import ALL, BOTH, CRANK, MACHINE, SIM, Verb, args
 
 BALL_ACTIONS = ("place", "drop", "throw", "flick", "push", "remove")  # the world's hand (host/world.py)
@@ -23,7 +26,7 @@ def _sim(action: str, **kw) -> Verb:
     return Verb("sim", action, kinds=frozenset({SIM}), route_by_action=True, owner="existing", **kw)
 
 
-VERBS: tuple[Verb, ...] = (
+_ROWS: tuple[Verb, ...] = (
     # ---- the lease (12 §3.1) ----
     Verb("claim", None, rigs=BOTH, paused_ok=True, args=args("who?:str"), widget="lease.chip", cli="claim [--who S]",
          summary="take or renew the lease (a client sends one each leaseRenewS while it drives)", owner="P1.3"),
@@ -49,7 +52,7 @@ VERBS: tuple[Verb, ...] = (
     Verb("stream", None, drives=True, coalesced=True, rigs=BOTH, args=args("target:pose|deg6|num"), widget="target.sliders",
          cli_why=GESTURE, summary="the sliders' target, streamed (the sim's pose; the crank-level rig's theta, one or six; the platform's real stream is not built yet)",
          owner="P1.14b2"),
-    Verb("move", None, drives=True, rigs=BOTH, args=args("target:pose|deg6|num legs?:legs speed?:num dry?:bool"), widget="move.go",
+    Verb("move", None, drives=True, rigs=BOTH, args=args("target:pose|deg6|num legs?:legs speed?:num[0,1] dry?:bool"), widget="move.go",
          cli="move --target x,y,z,r,p,w [--legs L] [--speed S] [--dry]",
          summary="Go: a certified move; the target is a pose (platform) or the crank-level rig's theta (one, or six); dry: planned only",
          owner="P1.2"),
@@ -111,12 +114,12 @@ VERBS: tuple[Verb, ...] = (
     Verb("calrun", "record", kinds=MACHINE, rigs=BOTH, drives=True, lease="lease",
          args=args("step:str@ scale?:num collect?:bool"), cli="cal record STEP [--scale S] [--collect]",
          summary="one bring-up step recorded through the hub into runs/ (host/calrecord.py RECORDABLE; the others say why not)", owner="P3.5c"),
-    Verb("calrun", "trim", kinds=MACHINE, rigs=frozenset({CRANK}), drives=True, args=args("leg:leg@ deg:num@"), cli="cal trim LEG DEG",
-         summary="move one leg's zero by DEG (|deg| <= 2) while it is on", owner="P1.7"),
-    Verb("calrun", "current", kinds=MACHINE, rigs=BOTH, drives=True, args=args("ma:ma6@"), cli="cal current MA",
+    Verb("calrun", "trim", kinds=MACHINE, rigs=frozenset({CRANK}), drives=True, args=args("leg:leg[0,5]@ deg:num[-2,2]@"), cli="cal trim LEG DEG",
+         summary="move one leg's zero by DEG (|deg| <= 2, not 0) while it is on", owner="P1.7"),
+    Verb("calrun", "current", kinds=MACHINE, rigs=BOTH, drives=True, args=args(f"ma:ma6[{CURRENT_MIN},{CURRENT_MAX}]={CURRENT_PAGE_DEFAULT}@"), cli="cal current MA",
          summary="the drives' working current (off only)", owner="P1.7"),
     Verb("calrun", "zero.apply", kinds=MACHINE, rigs=BOTH, drives=True,
-         args=args("source:enum(host.calverbs:ZERO_SOURCES) legs:legs truth_deg?:deg6 expect_rev?:int keep_fraction?:bool"),
+         args=args("source:enum(host.calwrites:ZERO_SOURCES) legs:legs truth_deg?:deg6 expect_rev?:int keep_fraction?:bool"),
          cli="cal zero --source S --legs L [--truth-deg a,b,c,d,e,f] [--expect-rev N] [--keep-fraction]",
          summary="make legs read the given theta (host/rezero.py: the only re-zero)", owner="P1.7"),
     Verb("calrun", "skip.watch", kinds=MACHINE, rigs=frozenset({CRANK}), drives=True, lease="lease", args=args("on:bool apply?:bool"), cli="cal skip-watch --on|--no-on [--apply]",
@@ -126,4 +129,8 @@ VERBS: tuple[Verb, ...] = (
     Verb("shadow", "on", kinds=MACHINE, lease="free", cli="shadow on", summary="the shadow beside this machine: on (tap and child)", owner="P2.4c"),
     Verb("shadow", "off", kinds=MACHINE, lease="free", cli="shadow off", summary="the shadow off: the tap comes off, the child idles", owner="P2.4c"),
 )
-assert {v.type for v in VERBS if v.type in ("claim", "power", "mode")} and ALL  # (ALL: the default kinds)
+assert {v.type for v in _ROWS if v.type in ("claim", "power", "mode")} and ALL  # (ALL: the default kinds)
+
+# the rows that move or calibrate: an absent machine (no G474 plugged in, host/absent.py) refuses them (the real admit's device check)
+NEEDS_DEVICE_TYPES = frozenset({"power", "mode", "move", "script", "stopScript", "calrun", "stream"})
+VERBS: tuple[Verb, ...] = tuple(replace(v, needs_device=True) if v.type in NEEDS_DEVICE_TYPES else v for v in _ROWS)

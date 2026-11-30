@@ -2,7 +2,7 @@
 per leg. The platform's IK is not run here: a leg's command is its angle (theta: host/rigmap.py to_crank), so the rig needs no platform.
 
 Ported from the legs daemon (host/legs/engine.py), with the ctl file, the per-command ids and the release retry loop gone: a verb
-(host/rigverbs.py, host/calverbs.py) acts at once or raises ValueError, and a page reads progress from `snapshot()` (the frame's
+(host/rigverbs.py, host/calwrites.py) acts at once or raises ValueError, and a page reads progress from `snapshot()` (the frame's
 `legs` block). `tick()` is the one tick's host (host/realrun.py RealRunner, 800 Hz), under the runner's lock.
 
 Abnormal -> Stop (braked, holding): a leg reading more than its limit from its command (crankmap.err_limit), the machine leaving `on`,

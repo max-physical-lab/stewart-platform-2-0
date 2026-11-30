@@ -4,10 +4,9 @@
 // there (⌘/Ctrl-click: a new tab), a hub that does not answer is not a link. The choice is this tab's, never shared: another
 // browser stays on the machine it watches; every page on one hub sees the same machine (its one host). A hub's views are more
 // segments on it (h.view: BOTH, the real machine with its shadow beside it, ?view=both): this tab is the one whose view it shows.
-import { el } from './ui.js';
+import { el, put } from './ui.js';
 
 export const POLL_MS = 3000;
-const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
 // a hub (/api/hubs row) -> {label, state, tone}: pure
 export function hubView(h) {

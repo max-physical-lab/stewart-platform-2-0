@@ -9,7 +9,7 @@ install();
 const { LEASED, PAUSED_DRAFT, WHY, gateFrom, has, outOfReach, status, targetHint, whyNot } = await import('../web/control/status.js');
 const { noteOf } = await import('../web/control/target.js');
 const { pauseControl } = await import('../web/control/pause.js');
-const { makeRefusals, plain, route } = await import('../web/control/refusals.js');
+const { makeRefusals, route } = await import('../web/control/refusals.js');
 const { powerCard } = await import('../web/control/power.js');
 const { movePanel } = await import('../web/control/move.js');
 
@@ -55,8 +55,12 @@ test('refusals: one route per type, and per sim action; a pause or a rate never 
   for (const a of ['disturb', 'undisturb', 'stream']) assert.equal(route('sim', a), 'disturb');
   assert.equal(route('stopScript'), 'script');
   assert.equal(route('nowhere'), null);
-  assert.equal(plain('stopScript: no script is running'), 'no script is running');
-  assert.equal(plain('the simulation is paused: Resume first'), 'the simulation is paused: Resume first');
+  // a verb row's widget prefix routes first (the host answers the widget with the refusal); the type's table is the fallback
+  assert.equal(route('power', 'reboot', 'power.reboot'), 'power');
+  assert.equal(route('claim', undefined, 'lease.chip'), 'lease');
+  assert.equal(route('script', 'pause', 'script.run'), 'script');
+  assert.equal(route('nowhere', undefined, 'move.go'), 'move');
+  assert.equal(route('mode', undefined, 'bar.modes'), 'mode');
 });
 
 test('a refused pause or rate says so in the top bar; the Pitcher hears only its own actions', () => {
@@ -66,7 +70,7 @@ test('a refused pause or rate says so in the top bar; the Pitcher hears only its
     script: { failed: rec('script') }, catcher: { failed: rec('pitch') },
     power: { failed: rec('power') }, disturbs: { failed: rec('disturb') }, modeAsked: { clear: rec('clear') },
     bar: { say: rec('say'), failedRate: rec('rate') }, pause: { failed: rec('pause') }, mode: () => 'move' });
-  r.refused({ re: 'sim', action: 'pause', message: 'sim: the simulation is paused: Resume first' });
+  r.refused({ re: 'sim', action: 'pause', message: 'the simulation is paused: Resume first' });
   assert.deepEqual(got, [['say', 'the simulation is paused: Resume first'], ['pause']]);
   got.length = 0;
   r.refused({ re: 'sim', action: 'timescale', message: 'past what this computer runs' });

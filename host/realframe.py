@@ -1,8 +1,8 @@
 """The real (or emulated) machine's hello and frame on the pages' wire (hwc/1; the protocol: host/report.py).
 
 The same `host` block as the simulated session's (host/hostframe.py), without what only a simulation has: no `sim`, no ball, no
-camera. The pages draw from the host's joint vector, which the host solves (host/hostframe.py Drawn) at the pose the encoders
-say: `q` (hwc/1's) and `host.joints` (the page's, 6×6) are the same numbers. What the real machine adds: `host.link` (the link's
+camera. Hello and the frame envelope come from hostframe (hello_of, envelope): one builder for both sessions. The pages draw `q` at
+`base.pose`; the host solves `q` (host/hostframe.py Drawn) at the pose the encoders say. What the real machine adds: `host.link` (the link's
 counters), `host.tick` (the host's own tick lateness: host/realrun.py jitter), `host.failed`, and `driver` (the page that holds the lease)."""
 
 from __future__ import annotations
@@ -10,7 +10,6 @@ from __future__ import annotations
 import time
 
 import numpy as np
-from hwc import wire
 
 from balance.control import ControlSpec
 from balance.settle import SETTLE_MM
@@ -44,15 +43,14 @@ def hello(live) -> dict:
         cap = spec.tilt_max if plant.tilt_cap is None else plant.tilt_cap
     except RuntimeError:  # no certified Balance cone in motion_space.json yet (npm run space unfinished): no tilt is offered to Balance; moves are unaffected
         cap = 0.0
-    return wire.hello(robotjson.robot_of(live.rig), rate={"frame_hz": FRAME_HZ, "ctrl_hz": live.session.runner.rate},
-                      mode=mode_of(live.session), modes=modereg.hello_modes(), readiness=modegate.report(live), scene=robotjson.SCENE, power=live.session.status().state,
-                      paused=False, k=1.0, build=BUILD,
-                      **hostframe.identity(live.spec.kind, getattr(live, "rig_kind", "platform"), str(live.spec), BUILD, live.spec.device),
-                      shadow=_shadow_hello(live),
-                      calibratedSim=plantver.hello(None if getattr(live, "shadow", None) is None else live.shadow.fit),
-                      **hostframe.machine_hello(live.ratio, plant.home.tolist(), safety,
-                                                {"target": list(spec.target), "settle": SETTLE_MM, "tiltMax": min(spec.tilt_max, cap)},
-                                                scripts=live.scripts))
+    return hostframe.hello_of(hostframe.HelloView(
+        robot=robotjson.robot_of(live.rig), frame_hz=FRAME_HZ, ctrl_hz=live.session.runner.rate, mode=mode_of(live.session),
+        modes=modereg.hello_modes(), readiness=modegate.report(live), scene=robotjson.SCENE, power=live.session.status().state,
+        paused=False, k=1.0, build=BUILD, kind=live.spec.kind, rig=getattr(live, "rig_kind", "platform"), spec=str(live.spec),
+        device=live.spec.device, shadow=_shadow_hello(live),
+        calibrated=plantver.hello(None if getattr(live, "shadow", None) is None else live.shadow.fit),
+        ratio=live.ratio, home=plant.home.tolist(), safety=safety,
+        balance={"target": list(spec.target), "settle": SETTLE_MM, "tiltMax": min(spec.tilt_max, cap)}, scripts=live.scripts))
 
 
 def frame(live) -> dict:
@@ -82,15 +80,15 @@ def frame(live) -> dict:
     elif live.joints is None:
         live.joints = d.target([0, 0, 0, 0, 0, 0]) or []
     j = live.joints or []
-    return {"type": "frame", "t": round(t, 4), "w": time.perf_counter(), "q": [x for leg in j for x in leg],
-            "base": {"pose": drawn}, "mode": mode, "paused": False, "k": 1.0, "rt": 1.0, "driver": leasing.driver(live),
-            "lease": leasing.lease_frame(live), "power_can": can,
-            "machine": machine(live.spec, lost, absent=live.absent), "shadow": _shadow_block(live),
-            **({"legs": live.crank.snap} if live.crank is not None else {}),
-            **({"cal": {"skip": live.skip.snapshot()}} if getattr(live, "skip", None) is not None else {}),
-            "host": {"t": t, "mode": mode, **blk, "joints": j, "drawn": drawn, "target": blk["setpoint"], "targetJoints": tj,
-                     **hostframe.no_mode(script=script, move=move, **_walk(live)), "link": _finite(link), "tick": run.jitter(), "failed": failed,
-                     "late_frames": live.late_frames}}
+    return hostframe.envelope(
+        t=round(t, 4), w=time.perf_counter(), q=[x for leg in j for x in leg], pose=drawn, mode=mode, paused=False, k=1.0, rt=1.0,
+        driver=leasing.driver(live), lease=leasing.lease_frame(live), power_can=can,
+        machine=machine(live.spec, lost, absent=live.absent), shadow=_shadow_block(live),
+        host={"t": t, "mode": mode, **blk, "target": blk["setpoint"], "targetJoints": tj,
+              **hostframe.no_mode(script=script, move=move, **_walk(live)), "link": _finite(link), "tick": run.jitter(), "failed": failed,
+              "late_frames": live.late_frames},
+        **({"legs": live.crank.snap} if live.crank is not None else {}),
+        **({"cal": {"skip": live.skip.snapshot()}} if getattr(live, "skip", None) is not None else {}))
 
 
 def _shadow_hello(live) -> dict | None:

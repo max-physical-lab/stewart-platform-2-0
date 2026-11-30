@@ -22,6 +22,7 @@ HELLO_NUMBERS = ["rate.ctrl_hz", "rate.frame_hz", "k", "f5Hz", "clearWait", "rpm
                  "sim.kMax", "sim.k", "sim.landed_mm", "sim.dwell", "balance.settle", "balance.tiltMax"]
 HELLO_PRESENT = ["build", "scripts", "mode", "power", "home", "space", "crank", "balance.target", "sim.balls", "sim.kind", "sim.drop",
                  "sim.paused", "sim.disturb", "kind", "machine", "machineInfo.kind", "machineInfo.rig", "verbs", "leaseRenewS", "powerWords",
+                 "powerForceable",
                  "readiness.modes"]
 
 
@@ -92,3 +93,15 @@ def test_the_pages_enumerations_are_the_hosts(session):
     page = json.loads(out)
     assert page["modes"] == list(MODES)
     assert set(page["by"]) == set(launch.LAUNCH_MODES) | {"rest"}
+
+
+def test_the_force_codes_are_the_hosts_release_guard(session):
+    """hello.powerForceable is host/powerrules.py RELEASE_GUARD (web/control/power.js keeps no list of its own; reads_none among them),
+    and tests/control_power.test.mjs's hello sends that same list."""
+    from host.powerrules import RELEASE_GUARD  # noqa: PLC0415
+
+    hello, _ = session
+    assert hello["powerForceable"] == sorted(RELEASE_GUARD) and "reads_none" in hello["powerForceable"]
+    assert "GUARD" not in re.sub(r"RELEASE_GUARD", "", (ROOT / "web/control/power.js").read_text())
+    m = re.search(r"const FORCEABLE = (\[[^\]]*\]);", (ROOT / "tests/control_power.test.mjs").read_text())
+    assert m and json.loads(m.group(1).replace("'", '"')) == hello["powerForceable"]

@@ -13,10 +13,9 @@
 // A phone (body.phone, win/phone.js): across the top, the head, its ⋯ opens the rest under it.
 import { LO, ceiling, cut, rateText, settle } from './timescale.js';
 import { icon } from './disturb/gicons.js';
-import { el } from './ui.js';
+import { el, put } from './ui.js';
 import { viewMenu } from './viewmenu.js';
 
-const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 const READY = 'ready';
 
 // onGhost(on); onRate(k); onEndLoads(); feed: the charts' (its window); onReset: the layout; show: Show's nodes; pause: Pause

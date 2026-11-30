@@ -1,23 +1,30 @@
-"""The calibration verbs that act on a running machine (docs/unify-plan/12 §3, type `calrun`), for either rig: `calrun.trim` (crank-level),
-`calrun.current` (both), `calrun.zero.apply` (both: the only caller of host/rezero.py's rezero, 06 G4). Run on the rig's lock (host/rigengine.py (LegsLoop: gone; the runner ticks it)).
+"""The calibration writes (docs/unify-plan/12 §3.5: `calrun.trim`, `calrun.current`, `calrun.zero.apply`, `calrun.restore`): every one goes
+through host/calstore.py (CalStore.update: under its lock, guarded by the rev the page read), and the drives must be where the verb says.
+Split from host/calverbs.py (#7): the reads are host/calreads.py, the other calrun actions host/calhandlers.py, the dispatch the verb
+registry (host/realcmd.py REAL_HANDLERS). The write functions take an Engine (host/rigengine.py) and act on it; `crank_write` is the
+crank-level rig's door (its lock, its own checks; the skip source is host/skipapply.py's).
 
-Every write goes through host/calstore.py (CalStore.update: under its lock, guarded by the rev the page read). A file that is not there is
-never created by a verb on an emulator (its default path is the real machine's file): `_no_file`."""
+A file that is not there is never created by a verb on an emulator (its default path is the real machine's file): `_no_file`.
+The bounds of a verb's numbers (|deg| <= 2, the working current's range) are the verb table's (host/verbs.py `check`), not repeated here."""
 
 from __future__ import annotations
 
 from dataclasses import replace
-from pathlib import Path
 
 import numpy as np
 
 from host import calhist, rezero, wire
 from host import calib as _calib
+from host.calreads import store
 from host.calstore import CalStore, Conflict
+from host.minjerk import min_jerk
 from host.refused import Refused
 from host.rigdata import TRIM_PEAK
 from host.rigmap import to_crank
 from host.rigengine import Engine
+
+MINJERK_PEAK = min_jerk(0.5)[1]  # 1.875: the min-jerk profile's peak speed (du/dτ at τ = ½): a ramp of `dq` lasts `MINJERK_PEAK·|dq|/peak`
+ZERO_SOURCES = ("manual", "skip", "landing")  # calrun.zero.apply's sources: manual (P1.7); skip (06 P3.7: host/skipapply.py); landing (the reads confirmed); board: P3.2 (12 §3.5)
 
 
 def _write(base: _calib.Calib, actor: str, reason: str, put, guard: tuple[str, ...], geom: dict | None = None) -> dict:
@@ -78,8 +85,8 @@ def trim(eng: Engine, leg: int, deg: float) -> str:
         raise Refused("a run is under way")
     if eng.ramp and not eng.ramp.get("trim"):
         raise Refused("a move is under way")
-    if not (0 <= leg < 6 and np.isfinite(deg) and deg != 0 and abs(deg) <= 2):
-        raise Refused("trim: a leg (0-5) and a step in degrees (not 0, |deg| <= 2)")
+    if not (0 <= leg < 6 and np.isfinite(deg) and deg != 0):
+        raise Refused("trim: a leg (0-5) and a step in degrees (not 0)")
     dq = to_crank("crank", np.full(6, float(deg)))[leg] - to_crank("crank", np.zeros(6))[leg]  # the raw change of +deg in theta: even -deg, odd +deg
     z = eng.zero.copy()
     z[leg] -= dq
@@ -93,8 +100,8 @@ def trim(eng: Engine, leg: int, deg: float) -> str:
     eng.zero = z
     target = (eng.ramp["c0"] + eng.ramp["dq"]) if eng.ramp else eng.c.copy()
     target[leg] += dq
-    eng.ramp = {"c0": eng.c.copy(), "dq": target - eng.c, "T": max(0.3, 1.875 * float(np.abs(target - eng.c).max()) / TRIM_PEAK), "t0": eng.clock.now(),
-                "legs": [j for j in range(6) if abs(target[j] - eng.c[j]) > 1e-9], "th": None, "trim": True}
+    eng.ramp = {"c0": eng.c.copy(), "dq": target - eng.c, "T": max(0.3, MINJERK_PEAK * float(np.abs(target - eng.c).max()) / TRIM_PEAK),
+                "t0": eng.clock.now(), "legs": [j for j in range(6) if abs(target[j] - eng.c[j]) > 1e-9], "th": None, "trim": True}
     eng.task = f"trim id{leg + 1} {deg:+g}"
     eng.log("trim leg", leg, deg, "raw", round(dq, 3), "zero now", round(float(z[leg]), 3))
     return f"id{leg + 1} {deg:+g}°"
@@ -156,123 +163,39 @@ def zero_apply(eng: Engine, legs: list[int], truth_deg: list[float] | None, expe
     return f"zeroed {legs}: turns {out['turns']}"
 
 
-ZERO_SOURCES = ("manual", "skip", "landing")  # calrun.zero.apply's sources: manual (P1.7); skip (06 P3.7: host/skipapply.py); landing (the reads confirmed); board: P3.2 (12 §3.5)
-
-
-# ---- P3.5a: the calibration verbs (12 §3.5): reads free, writes lease + drives. Dispatch from realcmd.run (kind "cal" or "calrun") ----
-
-
-def _store() -> CalStore:
-    return CalStore(_calib.default_path())
-
-
-def _json(x: object) -> object:
-    """A value the page can read: tuples and paths as lists and strings; numbers as they are."""
-    if isinstance(x, dict):
-        return {str(k): _json(v) for k, v in x.items()}
-    if isinstance(x, (list, tuple)):
-        return [_json(v) for v in x]
-    if isinstance(x, Path):
-        return str(x)
-    return x
-
-
-def status() -> dict:
-    """cal.status: the file's rev, the host keys a trim or re-zero moves, and what is pending. A read of the last whole write."""
-    store = _store()
-    doc = store.read()
-    return {"path": str(_calib.default_path()), "rev": doc.get("rev"),
-            "legmap": doc.get("legmap"), "sign_keys": doc.get("sign"), "zero": doc.get("zero"), "turns": doc.get("turns"),
-            "current_ma": doc.get("current_ma"), "trim_pending": doc.get("trim_pending"), "pending": doc.get("pending"),
-            "history": len(store.history())}
-
-
-def history(limit: int = 50) -> list[dict]:
-    """cal.history: the newest `limit` revs (at most 200), oldest first: rev, time, actor, reason, the keys it changed."""
-    if not 1 <= limit <= 200:
-        raise ValueError("cal history: limit 1..200")
-    return [{"rev": e.rev, "at": e.at, "actor": e.actor, "reason": e.reason, "keys": list(e.keys)} for e in _store().history()[-limit:]]
-
-
-def diff(a: int, b: int) -> dict:
-    """cal.diff: each key that differs between revs a and b, as [a's value, b's value]."""
-    return {k: list(v) for k, v in _store().diff(a, b).items()}
-
-
 def restore(live, msg: dict) -> dict:
     """calrun.restore: the file as it was at `rev`, as a new rev. Only while the machine is off, and at the rev the page saw."""
     if live.session.machine.status().state != "off":
         raise ValueError("restore: the machine is not off (the calibration is written only with the drives off)")
-    store = _store()
-    if int(msg["expect_rev"]) != store.rev():
-        raise ValueError(f"calibration rev {store.rev()}, the page has {msg['expect_rev']}: reload")
+    s = store()
+    if int(msg["expect_rev"]) != s.rev():
+        raise ValueError(f"calibration rev {s.rev()}, the page has {msg['expect_rev']}: reload")
     try:
-        doc = store.restore(int(msg["rev"]), "cal:restore", f"restore rev {msg['rev']}")
+        doc = s.restore(int(msg["rev"]), "cal:restore", f"restore rev {msg['rev']}")
     except (Conflict, KeyError) as e:
         raise ValueError(str(e)) from e
     return {"rev": doc.get("rev")}
 
 
-def next_step(whole: bool = False) -> object:
-    """cal.next (06 P3.5a): the bring-up's next step (ident/steps.next_info), or with `whole` the whole list (steps.step_list: the page's
-    runbook reads it). Over the file the host reads, as the bring-up reads it (its own view; the kind is the file's). A file that is not a
-    bring-up calibration is a refusal."""
-    from ident.calfile import CalFile  # noqa: PLC0415 (the bring-up's view of the file: loaded when a page asks for it)
-    from ident.steps import next_info, step_list  # noqa: PLC0415
-    doc = _store().read() or {}
-    f = CalFile(_calib.default_path(), kind=doc.get("kind", "real"))
-    return step_list(f) if whole else next_info(f)
+def crank_write(live, action: str, msg: dict) -> str:
+    """calrun.trim / current / zero.apply on the crank-level rig: through the rig's lock, on its engine (the skip source is
+    host/skipapply.py's, behind its own checks; `manual` is the page's measured truth, `landing` the reads the operator confirmed)."""
+    from host.rigverbs import legs_of  # noqa: PLC0415 (the rig's own vocabulary, loaded for the crank-level writes only)
 
+    if live.crank is None:
+        raise ValueError(f"calrun.{action}: this machine is not a crank-level rig")
+    eng = live.crank
+    with eng.lock:
+        if action == "trim":
+            return trim(eng, int(msg["leg"]), float(msg["deg"]))
+        if action == "current":
+            return current(eng, [float(x) for x in (msg["ma"] if isinstance(msg["ma"], list) else [msg["ma"]] * 6)])
+        if msg.get("source") == "skip":
+            from host import skipapply  # noqa: PLC0415 (06 P3.7: the skip's zero, from the monitor's pending decision)
 
-def read(msg: dict) -> object:
-    """The cal.* reads (free, any page, the real machine, the emulator and the simulation: the same file). A refusal is raised."""
-    action = msg.get("action")
-    if action == "status":
-        return status()
-    if action == "next":
-        return next_step(whole=msg.get("all") is True)
-    if action == "history":
-        return history(int(msg.get("limit", 50)))
-    if action == "diff":
-        return diff(int(msg["a"]), int(msg["b"]))
-    if action == "job":
-        from host import caljobs  # noqa: PLC0415 (the calibration jobs: their own module)
-        return caljobs.job_view()
-    raise ValueError(f"cal: no action {action!r}")
-
-
-def run(live, page, msg: dict) -> None:
-    """realcmd's `cal` and `calrun` branch: one verb, its answer to the page (`type` as the verb's, `ok`, `data`); a refusal is raised."""
-    kind, action, data = msg["type"], msg.get("action"), None
-    if kind == "cal" and str(action).startswith("vision"):
-        from host import visioncal  # noqa: PLC0415 (the vision calibration: the served machine's companion, host/realrig.py)
-        data = visioncal.verb(live, msg)
-    elif kind == "cal":
-        data = read(msg)
-    elif action == "lens.record":
-        from host import caljobs  # noqa: PLC0415 (camd's calibration requests: the lens record)
-        data = caljobs.lens_record(msg)
-    elif action == "fit":
-        from host import caljobs  # noqa: PLC0415
-        data = caljobs.fit(str(msg["step"]), str(msg["recs"]))
-    elif action == "step.run":
-        from host import caljobs  # noqa: PLC0415 (a bring-up step's analysis, as a job: caljobs.step_run)
-        data = caljobs.step_run(str(msg["step"]), str(msg["name"]))
-    elif action == "restore":
-        data = restore(live, msg)
-    elif action in ("zero.apply", "trim", "current"):
-        from host import calcrank  # noqa: PLC0415 (the crank-level writes: their own module, 06 P3.7)
-        data = calcrank.write(live, action, msg)
-    elif action == "board.record":
-        from host import boardrec  # noqa: PLC0415 (the board record: its own module, loaded when one is asked for)
-        data = boardrec.start(live, msg)
-    elif action == "record":
-        from host import calrecord  # noqa: PLC0415 (the bring-up's recordings, 13 §A10: loaded when one is asked for)
-        data = calrecord.start(live, page, msg)
-    elif action == "skip.watch":
-        from host import skipmonitor  # noqa: PLC0415 (06 P3.7: the skip monitor's arming; the monitor is the rig's companion)
-        data = skipmonitor.verb(live, msg)
-    else:
-        raise ValueError(f"calrun: no action {action!r}")
-    live._out({"type": kind, "action": action, "to": page, "id": msg.get("id"), "ok": True, "data": _json(data)})
-
+            return skipapply.apply(live, eng, msg)
+        if msg.get("source") not in ("manual", "landing"):
+            raise ValueError(f"zero.apply: source {msg.get('source')!r}: manual, landing or skip")
+        rev = msg.get("expect_rev")
+        return zero_apply(eng, legs_of(msg["legs"]), msg.get("truth_deg"), None if rev is None else int(rev),
+                          msg.get("keep_fraction") is True, source=msg["source"])

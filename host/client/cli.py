@@ -96,11 +96,27 @@ def _add(sp: argparse.ArgumentParser, a: verbs.Arg) -> None:
     elif a.type == "traj":
         sp.add_argument("--traj", dest=a.name, metavar="FILE", required=not a.optional, type=lambda f: json.loads(open(f).read()))
     else:
-        kw: dict[str, Any] = {"choices": a.choices()} if a.type == "enum" else {"type": TYPES[a.type]}
+        kw: dict[str, Any] = {"choices": a.choices()} if a.type == "enum" else {"type": _bounded(TYPES[a.type], a)}
+        if a.default is not None:  # a verb's pre-fill (verbs.Arg.default): the CLI sends it when none is given
+            kw["default"] = a.default
         if a.pos:
-            sp.add_argument(a.name, nargs="?" if a.optional else None, **kw)
+            sp.add_argument(a.name, nargs="?" if a.optional or a.default is not None else None, **kw)
         else:
-            sp.add_argument(f"--{a.name.replace('_', '-')}", dest=a.name, required=not a.optional, **kw)
+            sp.add_argument(f"--{a.name.replace('_', '-')}", dest=a.name, required=not a.optional and a.default is None, **kw)
+
+
+def _bounded(conv, a: verbs.Arg):
+    """The converter of a bounded argument: the host's bounds (verbs.Arg lo, hi) checked at the command line, a list (six values) too."""
+    if a.lo is None:
+        return conv
+
+    def checked(x: str):
+        v = conv(x)
+        for y in v if isinstance(v, list) else [v]:
+            if not a.lo <= y <= a.hi:
+                raise argparse.ArgumentTypeError(f"{a.name} {a.lo:g}..{a.hi:g}, not {y:g}")
+        return v
+    return checked
 
 
 def commands() -> list[tuple[list[str], verbs.Verb | Route]]:

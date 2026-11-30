@@ -10,7 +10,7 @@
 import { crankSense } from '../chart/timeaxis.js';
 import { timeChart } from '../chart/timechart.js';
 import { num } from '../readout.js';
-import { el } from '../ui.js';
+import { el, put } from '../ui.js';
 
 const AXES = ['x', 'y', 'z', 'roll', 'pitch', 'yaw'];
 const SHORT = ['x', 'y', 'z', 'rol', 'pit', 'yaw'];
@@ -18,7 +18,6 @@ const DEG = 180 / Math.PI;
 const H = { s: 0, h: 190, m: 190, l: 250 }; // px: the charts' height per size
 const NOTE = { pose: 'from home · mm, °', cranks: 'θ ° · 0 out, 90 up · shaded: past the limits' };
 const chart = () => { const c = el('canvas'); return { canvas: c, box: el('div', { class: 'chart' }, c) }; };
-const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
 // feed: the charts' (samples {t, goal, pose, q, qTarget}). The crank limits come with hello (limits(): [{min, max}] deg
 // per leg | null: no bands, an automatic scale), so they are the session's, not a file fetched at boot.

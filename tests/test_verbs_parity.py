@@ -27,7 +27,12 @@ def _example(row) -> tuple[list[str], dict]:
     argv, want, i = list(cli.words(row.cli)), {}, len(cli.words(row.cli))
 
     def sample(a):
-        return (a.choices()[0], a.choices()[0]) if a.type == "enum" else SAMPLE[a.type]
+        if a.type == "enum":
+            return a.choices()[0], a.choices()[0]
+        if a.lo is not None:  # a bounded argument (verbs.Arg): a sample inside its bounds (the CLI refuses the rest, as the host does)
+            mid = round((a.lo + a.hi) / 2, 3) if a.type == "num" else int(a.lo)
+            return str(mid), mid if a.type != "ma6" else [mid] * 6
+        return SAMPLE[a.type]
     while i < len(toks):
         t = toks[i]
         if t.startswith("--"):
