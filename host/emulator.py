@@ -29,6 +29,7 @@ import json
 import math
 import os
 import queue
+from collections import deque
 import select
 import signal
 import struct
@@ -142,14 +143,17 @@ class Emulator:
 
     def serve(self, tp: FdTransport, stop: threading.Event) -> None:
         rx = self._usb_rx(tp, stop)
+        inbox: deque = deque()  # (plant s it came in, bytes): taken from the receive, applied when the world reaches it
         while not stop.is_set():
             while not self.cmds.empty():
                 self._apply(self.cmds.get())
             self._ring()
-            want = self._plant_now()  # (before the drain: whatever the host wrote by now is in the queue before the world passes it)
+            want = self._plant_now()  # (before the drain: whatever the host wrote by now is in the inbox before the world passes it)
             self._drain(tp, rx)
-            self._receive(self._take(rx, 0.0), stop)
-            behind = self._advance(want=want)
+            inbox.extend(self._take(rx, 0.0))
+            was = self.rig.world.p.t
+            behind = self._advance(inbox[0][0] if inbox else None, want=want)  # one CHUNK at most, never past the next packet
+            self._deliver(inbox, stalled=self.rig.world.p.t <= was, want=want)
             self.stats["behind_max"] = max(self.stats["behind_max"], behind)
             self._govern(behind)
             out = self.rig.app.up_bytes()
@@ -172,21 +176,20 @@ class Emulator:
                     self.stats["dropped_up"] += len(self.pending)
                     self.pending.clear()
             self._ring()  # (a command taken next is answered at once: its REPLY goes into the ring as it is now)
-            t0 = time.perf_counter()
-            got = self._take(rx, 0.0 if behind > 0 else min(self.clock.wall(-behind), 0.005))  # behind: no waiting; ahead: until the clock catches up
-            if behind <= 0:
+            if behind <= 0 and not inbox:  # ahead of the clock with nothing to apply: wait for the clock, or a packet
+                t0 = time.perf_counter()
+                inbox.extend(self._take(rx, min(self.clock.wall(-behind), 0.005)))
                 self.window[2] += time.perf_counter() - t0  # (waiting for the clock: not the loop's work)
-            self._receive(got, stop)
 
-    def _receive(self, got: list, stop: threading.Event) -> None:
-        """Each packet at the plant s it came in: the world on to it first (the board stamps a packet in its interrupt)."""
+    def _deliver(self, inbox: deque, stalled: bool, want: float) -> None:
+        """The packets the world has reached, each at its plant s (the board stamps a packet in its interrupt). One CHUNK a pass and the
+        uplink between, however far behind the world is: a world that caught up to a packet in one go wrote no STATUS for as long
+        (400 ms on a loaded oscar: a lost link, 11-30). A world that cannot step finer (`stalled` short of a packet the clock has
+        passed) applies it there, as near as it gets."""
         w = self.rig.world
-        for at, data in got:
-            while w.p.t < at - 1e-9 and not stop.is_set():
-                was = w.p.t
-                self._advance(at)
-                if w.p.t <= was:  # (the world steps no finer than its own step: there, as near as it gets)
-                    break
+        while inbox and (inbox[0][0] <= w.p.t + 1e-9 or (stalled and inbox[0][0] <= want)):
+            _, data = inbox.popleft()
+            stalled = False
             if not self.deaf:
                 self.rig.ghost = None  # a real host speaks: the stand-in stops
                 self.rig.app.rx(w.p.t, data)
