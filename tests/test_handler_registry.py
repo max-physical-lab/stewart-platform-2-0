@@ -108,7 +108,7 @@ def test_cal_reads_answer_through_one_reply_shape():
 def test_real_run_rechecks_the_lease_before_any_handler(monkeypatch):
     called = []
     monkeypatch.setitem(realcmd.REAL_HANDLERS, "stopScript", lambda live, page, msg: called.append(page))
-    live = type("L", (), {"lease": type("Le", (), {"holder": 9})(), "crank": None})()
+    live = type("L", (), {"lease": type("Le", (), {"holder": 9})(), "crank": None, "policy": verbs.policy_for("real")})()
     monkeypatch.setattr(realcmd.leasing, "leads", lambda *a, **k: False)
     with pytest.raises(ValueError, match="no longer leads"):
         realcmd.run(live, 1, {"type": "stopScript"})

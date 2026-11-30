@@ -8,9 +8,10 @@ from __future__ import annotations
 from dataclasses import replace
 
 from .currents import CURRENT_MAX, CURRENT_MIN, CURRENT_PAGE_DEFAULT
-from .verbs import ALL, BOTH, CRANK, MACHINE, SIM, Verb, args
+from .verbs import ALL, BOTH, CRANK, EMU, MACHINE, SIM, Verb, args
 
 BALL_ACTIONS = ("place", "drop", "throw", "flick", "push", "remove")  # the world's hand (host/world.py)
+SIM_TIME = frozenset({SIM, EMU})  # the machines whose time is simulated (a pause, a timescale)
 DISTURB_ACTIONS = ("disturb", "undisturb", "stream")  # the world's disturbances (host/disturb.py)
 MODE_ENUM = "enum(host.modereg:MODES)"
 GESTURE = "a continuous gesture of the page's; an agent uses move or run"
@@ -23,7 +24,8 @@ def _power(action: str, **kw) -> Verb:
 def _sim(action: str, **kw) -> Verb:
     kw.setdefault("args", args("params?:params"))
     kw.setdefault("cli", f"sim {action} [k=v …]")
-    return Verb("sim", action, kinds=frozenset({SIM}), route_by_action=True, owner="existing", **kw)
+    kw.setdefault("kinds", frozenset({SIM}))
+    return Verb("sim", action, route_by_action=True, owner="existing", **kw)
 
 
 _ROWS: tuple[Verb, ...] = (
@@ -69,8 +71,9 @@ _ROWS: tuple[Verb, ...] = (
     Verb("ranges", None, lease="free", coalesced=True, args=args("pose:pose params?:params"), widget=None,
          cli_why="the sliders' reachable intervals for the page; an agent uses the geom routes", owner="existing"),
     # ---- the simulated world (12 §3.4) ----
-    _sim("pause", pausing=True, paused_ok=False, args=args("on:bool"), widget="bar.pause", cli="sim pause --on|--no-on"),
-    _sim("timescale", paused_ok=True, args=args("k:num"), widget="bar.rate", cli="sim timescale --k K"),
+    # (pause and timescale on the emulated machine too: its link clock, shared by the host and the emulator's world: host/emutime.py)
+    _sim("pause", kinds=SIM_TIME, pausing=True, paused_ok=False, args=args("on:bool"), widget="bar.pause", cli="sim pause --on|--no-on"),
+    _sim("timescale", kinds=SIM_TIME, paused_ok=True, args=args("k:num"), widget="bar.rate", cli="sim timescale --k K"),
     _sim("preview", lease="free", paused_ok=True, widget="pitcher.preview"),
     _sim("undisturb", lease="free", paused_ok=True, widget="disturb.off"),
     *(_sim(a, widget=f"pitcher.{a}") for a in BALL_ACTIONS),

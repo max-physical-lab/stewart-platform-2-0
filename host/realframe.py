@@ -14,7 +14,7 @@ import numpy as np
 from balance.control import ControlSpec
 from balance.settle import SETTLE_MM
 
-from . import leasing, modegate, modereg, robotjson
+from . import emutime, leasing, modegate, modereg, robotjson
 from .shadow import plantver
 from .host import Hold
 from .realmove import Go
@@ -46,7 +46,7 @@ def hello(live) -> dict:
     return hostframe.hello_of(hostframe.HelloView(
         robot=robotjson.robot_of(live.rig), frame_hz=FRAME_HZ, ctrl_hz=live.session.runner.rate, mode=mode_of(live.session),
         modes=modereg.hello_modes(), readiness=modegate.report(live), scene=robotjson.SCENE, power=live.session.status().state,
-        paused=False, k=1.0, build=BUILD, kind=live.spec.kind, rig=getattr(live, "rig_kind", "platform"), spec=str(live.spec),
+        **emutime.state(live.session.clock), build=BUILD, kind=live.spec.kind, rig=getattr(live, "rig_kind", "platform"), spec=str(live.spec),
         device=live.spec.device, shadow=_shadow_hello(live),
         calibrated=plantver.hello(None if getattr(live, "shadow", None) is None else live.shadow.fit),
         ratio=live.ratio, home=plant.home.tolist(), safety=safety,
@@ -65,6 +65,7 @@ def frame(live) -> dict:
         blk = hostframe.block(h, st)
         can = hostframe.can(h, s.machine, live.spec.kind, getattr(live, "rig_kind", "platform"), run.failed)  # (under the tick's lock)
         t, mode, link, failed = run.clock.now(), mode_of(s), dict(s.machine.stats), run.failed
+        time_ = emutime.state(run.clock)  # (an emulator's pause and timescale; a real machine's: never paused, k 1)
         lost = getattr(s.machine, "lost", None)  # (host/realmachine.py: why the link is down, None while it is up)
         script = h.mode.state(h.t) if isinstance(h.mode, ScriptRun) else None
         move = h.mode.state(h.t) if isinstance(h.mode, Go) else None
@@ -81,7 +82,7 @@ def frame(live) -> dict:
         live.joints = d.target([0, 0, 0, 0, 0, 0]) or []
     j = live.joints or []
     return hostframe.envelope(
-        t=round(t, 4), w=time.perf_counter(), q=[x for leg in j for x in leg], pose=drawn, mode=mode, paused=False, k=1.0, rt=1.0,
+        t=round(t, 4), w=time.perf_counter(), q=[x for leg in j for x in leg], pose=drawn, mode=mode, **time_, rt=time_["k"],
         driver=leasing.driver(live), lease=leasing.lease_frame(live), power_can=can,
         machine=machine(live.spec, lost, absent=live.absent), shadow=_shadow_block(live),
         host={"t": t, "mode": mode, **blk, "target": blk["setpoint"], "targetJoints": tj,

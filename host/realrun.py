@@ -74,8 +74,8 @@ class RealRunner:
     def _wait(self, t: float) -> None:
         """Until link time t: asleep to just before, then yielding (time.sleep(0) lets the reader and the log run)."""
         c = self.clock
-        while (left := c.wall(t - c.now())) > SPIN:  # (inf while the clock is paused: it is looked at again every PAUSED_POLL)
-            time.sleep(min(left - SPIN, PAUSED_POLL))
+        while (left := c.wall(t - c.now())) > SPIN:  # (paused: PAUSED_POLL, so it is looked at again that often)
+            time.sleep(left - SPIN if c.scale > 0 else left)
         while c.now() < t:
             time.sleep(0 if c.scale > 0 else PAUSED_POLL)
 

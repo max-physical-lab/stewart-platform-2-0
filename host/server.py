@@ -44,9 +44,9 @@ from hwc.serve.app import HUB, Config, Hub, make_app as hwc_app, run_app
 
 from balance.plant import ASSETS
 
-from . import camproxy, deployinfo, hubs, inspect, leasing, machsel, paths, place, reallive, robotjson, routetable, simulate, snapshot, warming
+from . import camproxy, deployinfo, hubs, inspect, leasing, machsel, paths, place, reallive, robotjson, routetable, simulate, snapshot, verbs, warming
 from .live import Live
-from .policy import POLICY, REAL_POLICY
+from .policy import POLICY
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
@@ -72,7 +72,7 @@ def _with_lease(live: Live, lease) -> Live:
 
 def real_config(spec: machsel.MachineSpec, scale: float = 1.0, log: str | None = None) -> Config:
     """The same hooks for the real (or emulated) machine (host/reallive.py): nothing is kept (the machine is the state), a page is
-    read-only until it claims the lease (REAL_POLICY), and a host that died is not rebuilt by the next page: the server restarts.
+    read-only until it claims the lease (its kind's policy: verbs.policy_for), and a host that died is not rebuilt by the next page: the server restarts.
     No agent gate: an agent drives the real machine under the lease like a page (user 11-30: the user is told aloud, not asked by a button)."""
     last: list = []
 
@@ -83,7 +83,7 @@ def real_config(spec: machsel.MachineSpec, scale: float = 1.0, log: str | None =
         return last[0]
 
     # max_msg: a legs.start trajectory (60 s at DT 0.005, ~650 kB) is past hwc's 64 KiB default
-    cfg = Config(build=build, policy=REAL_POLICY, allow_hint=ALLOW_HINT, max_msg=4 * 2**20)
+    cfg = Config(build=build, policy=verbs.policy_for(spec.kind), allow_hint=ALLOW_HINT, max_msg=4 * 2**20)
     cfg.on_page = leasing.on_page(cfg.lease)
     return cfg
 

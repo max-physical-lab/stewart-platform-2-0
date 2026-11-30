@@ -30,7 +30,6 @@ from hwc.serve.inbox import Inbox
 from . import machsel, owner, paths, realcmd, realframe, realrecord, realscripts, verbs
 from .absent import AbsentMachine
 from .linkio import LinkError
-from .policy import REAL_POLICY
 from .realdrive import Drive
 from .realrig import RealGate, build  # noqa: F401 (build: the server's entry, reallive.build)
 from .realsession import Session
@@ -61,7 +60,8 @@ class RealLive(Stops, Drive):
         self.wall: RealWall | None = None  # the collision wall a non-crank rig's Stream and ranges walk (host/realwall.py RealWall, host/realrig.py attach): None on a crank rig
         self.vision: VisionCal | None = None  # the vision calibration (host/visioncal.py, host/realrig.py attach)
         self.shadow = None  # the shadow beside this machine (host/shadow/attach.py): None when SP2_SHADOW is off
-        self.inbox = Inbox(REAL_POLICY)
+        self.policy = verbs.policy_for(spec.kind)  # the rows on this machine's kind (an emulator's include its time: host/emutime.py)
+        self.inbox = Inbox(self.policy)
         self.joints = None  # the last solvable pose's joints
         self.late_frames = 0  # frames whose slot had already passed when they were made (the schedule restarts from now: none is made up)
         self.started_by = None  # the page whose lease a non-Hold mode runs under (the watchdog's); read and written under runner.lock
@@ -131,7 +131,7 @@ class RealLive(Stops, Drive):
         verdict = realcmd.admit(self, msg, page)
         if verdict is True:
             key = id(msg)
-            if is_stop := REAL_POLICY.key(msg) == ("power", "stop"):
+            if is_stop := self.policy.key(msg) == ("power", "stop"):
                 self._stopped_here.add(key)  # (before it is queued: the command thread must find it marked)
                 with self._stops:
                     self._stop_epoch += 1  # (a drive command already taken off the queue is older than this Stop: _commands)

@@ -83,7 +83,7 @@
 
 `{type:"record"}` 作廢，錄製只經 `script`／`mode` 的 `record` 欄位（00-R3、10-C4、11-C11）。
 
-### 3.4 sim 專用（type `sim`：kinds = sim，rigs = platform）
+### 3.4 sim 專用（type `sim`：kinds = sim，rigs = platform；`sim.pause`、`sim.timescale` 另含 emu：模擬器與主機共用 link 時鐘，`host/emutime.py`）
 
 | type.action | lease | key 旗標 | args | widget | CLI |
 |---|---|---|---|---|---|

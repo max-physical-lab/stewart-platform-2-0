@@ -21,7 +21,7 @@ simulation has is kept apart, so the real machine drops it and nothing else:
   can catch), preview (a throw's release and predicted flight answered to
   its page as {type: preview, throw}: nothing thrown; taken while paused), kind
   (golf|pingpong: a new plant, on at pose 0 with the mode kept if the machine
-  was on, else cold), timescale (k, 0 < k <= live.MAX_K), pause (on: true |
+  was on, else cold), timescale (k, 0 < k <= linkio.MAX_K), pause (on: true |
   false; the simulation stops where it is, host/policy.py: while paused only
   Resume and the timescale are taken, the rest refused), reset
   (power-cycled: cold), disturb {kind, ...fields} and undisturb {id?} (the

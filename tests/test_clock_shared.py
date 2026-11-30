@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from host.linkio import Clock, shared_clock
+from host.linkio import PAUSED_POLL, Clock, shared_clock
 
 
 def test_a_second_clock_on_the_file_reads_the_firsts_link_time():
@@ -28,7 +28,7 @@ def test_a_scale_change_goes_on_from_where_link_time_is_and_zero_stops_it():
     held = b.now()
     assert held >= before and held - before < 5e-3  # no jump
     time.sleep(0.03)
-    assert b.now() == held and b.wall(1.0) == float("inf")
+    assert b.now() == held and b.wall(1.0) == PAUSED_POLL  # (a waiter looks again that often: a resume is seen)
     a.set_scale(1.0)
     time.sleep(0.03)
     assert 0.025 < b.now() - held < 0.06

@@ -11,15 +11,21 @@ REAL_HANDLERS (one per verb row; a type's serves its rows), whose actions are ho
 
 from __future__ import annotations
 
-from . import calhandlers, leasing, modegate, powerverb, realmachine, realmodes, realmove, realrecord, realscripts, rangeverb, scriptverb, streamverb, verbs
+from . import calhandlers, emutime, leasing, modegate, powerverb, realmachine, realmodes, realmove, realrecord, realscripts, rangeverb, scriptverb, streamverb, verbs
 from host import rigverbs
-from .policy import REAL_POLICY, admit_common
+from .policy import admit_common
 
 
 def admit(live, msg, page) -> bool | str:
-    """True: queue it; False: refused here (said to its page); "claimed": acted on at once (a claim)."""
-    verdict = admit_common(live, msg, page, live.spec.kind, getattr(live, "rig_kind", "platform"), REAL_POLICY, device=_device)
-    return True if verdict is None else verdict
+    """True: queue it; False: refused here (said to its page); "claimed" / "acted": acted on at once (a claim; an emulator's pause)."""
+    verdict = admit_common(live, msg, page, live.spec.kind, getattr(live, "rig_kind", "platform"), live.policy, device=_device)
+    if verdict is not None or live.spec.kind != verbs.EMU:
+        return True if verdict is None else verdict
+    try:
+        return emutime.admit(live, msg)  # the emulated machine's time: its pause, and what a paused one takes (host/emutime.py)
+    except ValueError as e:
+        live._out(refused(msg, str(e), page))
+        return False
 
 
 def _device(live, msg, v) -> str | None:
@@ -134,6 +140,7 @@ REAL_HANDLERS = {
     "ranges": ranges,
     "stream": lambda live, page, msg: streamverb.stream(live, page, msg),
     "fw": fw_log,
+    "sim.timescale": emutime.timescale,  # (the emulated machine's: its row is on sim and emu; sim.pause is acted on at admission)
     "shadow": lambda live, page, msg: shadow(live, msg),
     **calhandlers.REAL,
 }
@@ -143,7 +150,7 @@ def run(live, page, msg: dict) -> None:
     """One admitted command, on a command thread; ValueError / LinkError: refused, nothing changed. The lease is looked at again here:
     the page that sent it may have left, or been taken over, while it waited behind a slow one."""
     kind = msg["type"]
-    if not leasing.leads(live, msg, page, REAL_POLICY):
+    if not leasing.leads(live, msg, page, live.policy):
         raise ValueError(f"{kind}: page #{page} no longer leads (the lease is {live.lease.holder})")
     handler = verbs.handler_for(REAL_HANDLERS, msg)
     if handler is None:

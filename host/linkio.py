@@ -44,6 +44,7 @@ class LinkError(RuntimeError):
 
 
 PAUSED_POLL = 0.005  # wall s a sleeper on a paused clock looks again (a resume is seen within it)
+MAX_K = 4.0  # the fastest timescale a simulated machine takes (sim.timescale: the SIM's and the emulator's)
 
 
 def shared_clock() -> str:
@@ -65,14 +66,15 @@ class Clock:
 
         if not scale > 0:
             raise ValueError(f"clock scale {scale}: need > 0")
-        self.path = path
+        self.path, self.k = path, float(scale)  # k: the scale a resume goes back to (this process's; the file holds the scale now)
         if path is None:
             self._s = np.zeros(4)  # [seq, link0, wall0, scale]: seq odd while a write is in progress (a seqlock)
         else:
             fresh = not os.path.exists(path) or os.path.getsize(path) != 32
             self._s = np.memmap(path, np.float64, "w+" if fresh else "r+", shape=(4,))
             if not fresh:
-                return  # (another process made it: read its link time)
+                self.k = self.scale or self.k  # (another process made it: read its link time)
+                return
         self._write(0.0, time.monotonic(), scale)
 
     def _write(self, link0: float, wall0: float, scale: float) -> None:
@@ -105,11 +107,26 @@ class Clock:
         t = time.monotonic()
         link0, wall0, old = self._read()
         self._write(link0 + (t - wall0) * old, t, scale)
+        if scale > 0:
+            self.k = scale
+
+    def rate(self, k: float) -> None:
+        """Run at `k` (> 0): from now, or from the resume while paused (sim.timescale)."""
+        if not k > 0:
+            raise ValueError(f"clock scale {k}: need > 0")
+        self.k = k
+        if self.scale > 0:
+            self.set_scale(k)
+
+    def pause(self, on: bool) -> None:
+        """Stop link time (on) or run it again at `k` (sim.pause)."""
+        self.set_scale(0.0 if on else self.k)
 
     def wall(self, dt: float) -> float:
-        """Wall seconds that last `dt` link seconds (inf while paused)."""
+        """Wall seconds that last `dt` link seconds; while paused PAUSED_POLL: every caller waits that long and looks again (a read or a
+        wait with no end would never see the resume: select takes no inf)."""
         scale = self.scale
-        return dt / scale if scale > 0 else math.inf
+        return dt / scale if scale > 0 else PAUSED_POLL
 
     def sleep(self, dt: float) -> None:
         """Until `dt` link seconds have passed (a pause in between waits it out)."""
@@ -117,7 +134,7 @@ class Clock:
             return
         end = self.now() + dt
         while (left := end - self.now()) > 0:
-            time.sleep(min(self.wall(left), PAUSED_POLL) if self.scale == 0 else self.wall(left))
+            time.sleep(self.wall(left))
 
 
 class Transport(Protocol):

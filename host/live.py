@@ -48,8 +48,8 @@ from .runner import Runner
 from .rate import RATE  # Hz, the host's ticks (host/rate.py)
 from .safety import Safety
 
+from .linkio import MAX_K  # noqa: E402 — the fastest timescale (one number for the SIM and the emulator)
 from .modereg import MODES  # the one registry of modes (host/modereg.py), published by hello
-MAX_K = 4.0  # fastest timescale
 SPEC = ControlSpec()  # the balancer's
 KF = modectx.KF  # its filter's (host/modectx.py)
 LANDING = 1.5  # s an unpowered machine is left to fall onto its stops before it boots
