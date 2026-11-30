@@ -30,8 +30,11 @@ jobs:
         run: |
           main=$HOME/project/max-physical-lab/stewart-platform-2-0
           mkdir -p web cad test-results
-          ln -sfn "$main/web/assets" web/assets
-          ln -sfn "$main/cad/out" cad/out
+          # cloned, not linked: an APFS clone (cp -c) is instant and copy-on-write, and a rebuild of felix main's assets mid-run (11-30:
+          # delivery.json at 00:06) cannot swap the model under a running test; stale for this commit, the assets' own checks say so
+          rm -rf web/assets cad/out
+          cp -cR "$main/web/assets" web/assets
+          cp -cR "$main/cad/out" cad/out
           ln -sfn "$main/node_modules" node_modules
           venv=$(sh tools/felix-venv.sh ensure "$HOME/.cache/sp2-venv" | tail -n 1)
           echo "UV_PROJECT_ENVIRONMENT=$venv" >> "$GITHUB_ENV"
