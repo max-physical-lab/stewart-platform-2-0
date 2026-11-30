@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Callable
 
 import numpy as np
 
@@ -33,6 +34,7 @@ class WorldWire:
         self.rng = np.random.default_rng([seed, 11])  # (the disturbances' draws: their own stream)
         self.told, self.next_frame = ZERO.copy(), plant.t
         self.pace = lambda: {}  # the emulator's (host/emulator.py Emulator.pace: rt, rtMax), set when it serves
+        self.out: Callable[[dict], None] = lambda report: print("EMU_WORLD " + json.dumps(report), flush=True)  # the host reads the line (a test keeps the dict)
 
     def setpoint(self) -> np.ndarray | None:
         """The pose the drives are told now (None: a leg has no target yet, or the targets are no pose: the firmware admits whatever a
@@ -86,5 +88,5 @@ class WorldWire:
             d.note(p.t, Readout(p).read()[0] - sp)
         d.carry = max(d.carry, float(np.max(load))) if d.open() else 0.0
         report = {"t": p.t, "ball": ball_block(p), "radius": p.ball.radius * 1e3, "load": load.tolist(), "disturb": d.frame(), **self.pace()}
-        print("EMU_WORLD " + json.dumps(report), flush=True)
+        self.out(report)
 

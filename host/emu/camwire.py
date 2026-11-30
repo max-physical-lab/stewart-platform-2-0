@@ -35,8 +35,9 @@ NAN = math.nan
 class CamWire:
     FLAG = "--camera-fd"
 
-    def __init__(self, plant, fd: int, seed: int, truth: bool = False):
-        """plant: the inner plant.plant.Plant (rig.world.p.plant); fd: the pipe's write end; seed: the emulator's."""
+    def __init__(self, plant, fd: int | None, seed: int, truth: bool = False):
+        """plant: the inner plant.plant.Plant (rig.world.p.plant); fd: the pipe's write end (None: the frames go nowhere); seed: the
+        emulator's."""
         if not hasattr(plant, "m"):
             raise ValueError(f"{self.FLAG} needs --plant mujoco: the crude plant has no world to look at")
         self.plant, self.fd, self.truth = plant, fd, truth
@@ -70,9 +71,13 @@ class CamWire:
         return min(t + 1e-12, ready + 1e-12, self.due[0][0] if self.due else math.inf)
 
     def pump(self) -> int:
-        """The hand's due actions, then expose if due and write every frame that is in; the number written."""
+        """The hand's due actions, a ball that reached the table taken out of the world (host/world.py fell), then expose if due
+        and write every frame that is in; the number written."""
+        from host import world
+
         while self.due and self.due[0][0] <= self.plant.t:
             heapq.heappop(self.due)[2](self.plant)
+        world.fell(self.plant)
         out = [self._row(f) for f in self.sensor.update()]
         if out and self.fd is not None:
             try:

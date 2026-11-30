@@ -1,0 +1,48 @@
+"""The simulated machine in this process with the emulator's wires (host/emu/inproc.py; host/emu/worldwire.py: the disturbances
+and the world report; host/emu/camwire.py: the hand and the camera), stepped as the emulator steps them (host/emulator.py
+_advance), without its process or a hub. The host holds pose 0 unless a test gives it a mode."""
+
+from __future__ import annotations
+
+import numpy as np
+
+from host.emu.camwire import CamWire
+from host.emu.inproc import assemble
+from host.emu.worldwire import WorldWire
+
+
+class World:
+    def __init__(self, seed: int = 5, ball: str = "golf"):
+        self.sim = assemble(np.random.default_rng(seed), ball)
+        self.plant = p = self.sim.plant
+        self.wire = WorldWire(self.sim.machine.world, p, seed, p.rig, self.sim.machine.err)
+        self.hand = CamWire(p, None, seed)  # its frames go nowhere: a test reads the plant
+        self.reports: list[dict] = []
+        self.wire.out = self.reports.append
+
+    def advance(self, seconds: float) -> dict | None:
+        """`seconds` on, the wire sampling and reporting on its own schedule (the emulator's loop); the last report."""
+        p, end = self.plant, self.plant.t + seconds
+        while p.t < end - 1e-12:
+            self.sim.runner.advance(min(end, self.wire.next_event(), self.hand.next_event()))
+            self.hand.pump()
+            self.wire.pump()
+        return self.reports[-1] if self.reports else None
+
+    def report(self) -> dict:
+        """The next world report (at most one FRAME on)."""
+        n = len(self.reports)
+        while len(self.reports) == n:
+            self.advance(1e-3)
+        return self.reports[-1]
+
+    def disturb(self, **msg) -> dict:
+        """A page's sim.disturb as the emulator takes it: {"id"} or {"refused"}."""
+        return self.wire.command({"action": "disturb", **msg})
+
+    def undisturb(self, eid=None) -> dict:
+        return self.wire.command({"action": "undisturb", "id": eid})
+
+    def ball(self, act: str, **msg) -> dict | None:
+        """The hand (host/world.py ball, as the emulator's camera wire runs it): what a drop or throw let go, else None."""
+        return self.hand.ball(act, msg)
