@@ -37,10 +37,18 @@ BOOT_LIMIT = 5.0  # plant s the fixture holds for the firmware to reach `on` (0.
 class CMachine:
     has_firmware = False  # (its HEALTH frames are not served yet: health() is empty, as SimMachine's)
 
-    def __init__(self, ball: str | None = "golf", seed: int = 0, booted: bool = True, jitter=R.JITTER, **plant_kw):
+    def __init__(self, ball: str | None = "golf", seed: int = 0, booted: bool = True, jitter=R.JITTER, plant=None, **plant_kw):
+        """`plant`: a Plant the caller built, not yet stepped (its magnets and clocks are its own; `ball`, `plant_kw` unused),
+        else one drawn from `seed` (the magnets, the drives' clocks) with `ball` and Plant's `plant_kw`."""
         rng = np.random.default_rng(seed)
         clocks, abs0, self.log = machine_clocks(rng)[0], rng.uniform(0, 2 * math.pi, 6), []
-        mp = MujocoPlant(abs0, clocks, self.log, ball, powered=False, **plant_kw)
+        if plant is None:
+            mp = MujocoPlant(abs0, clocks, self.log, ball, powered=False, **plant_kw)
+        else:
+            if plant_kw:
+                raise ValueError(f"CMachine: Plant arguments {sorted(plant_kw)} with a plant already built")
+            mp = MujocoPlant.around(plant, self.log)
+            abs0 = np.array([dv.abs0 for dv in plant.drives])
         self.plant, self.abs0 = mp.plant, abs0  # balance/plant.py Plant: what a Runner steps and reads
         self.err = (abs0 / 16 + TURN / 2) % TURN - TURN / 2  # the encoders' zero error the host knows: q = crank + err (rig.build's)
         self.zero = np.zeros(6)  # the one it does not (set_zero)
@@ -75,6 +83,16 @@ class CMachine:
         p = self.plant
         zero = CrankIK(p.rig).solve([0, 0, z, roll, pitch, 0], p.q0) - p.q0
         self.set_zero(zero if extra is None else zero + np.asarray(extra, float))
+
+    def boot(self) -> "CMachine":
+        """Boot now (else the first call that needs the firmware does): a study that times from the booted machine starts here."""
+        self._up()
+        return self
+
+    def calibrate_host(self, host) -> None:
+        """The host's calibration of this machine: the magnets' zero error (a homed machine's; not the hidden one, set_zero)."""
+        host.cal = np.array(self.calib.zero, float)
+        host.trim = host.cal.copy()
 
     def _up(self) -> None:
         if self.unbooted:

@@ -1,9 +1,8 @@
 """Checks of the plant (balance/plant.py) against independent references.
 
 1. Platform: the rigid model (mech/rigid.py: the closed-chain dynamics in
-   Python, its own derivation) and the host (host/host.py) streaming the same
-   setpoints to the simulated machine (host/machine.py) -> the same platform
-   motion (cross_check).
+   Python, its own derivation) and the plant fed its very F5 commands -> the
+   same platform motion (cross_check).
 2. Ball, analytic: rolling without slip down a held tilt accelerates at
    g·(sin θ − c_r·cos θ)/(1 + k), c_r = rolling coefficient / radius (roll);
    a drop rebounds to e² of its height (bounce); a ball left at rest on the
@@ -25,12 +24,13 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
-from host.host import Follow, Hold, Host
-from host.machine import SimMachine
+from host.host import Hold, Host
+from host.emu.cmachine import CMachine
 from host.rate import RATE
 from host.runner import Runner
 from host.scripts import SCRIPTS
 from mech.model import mech_model
+from kin.crank import CrankIK
 from mech.rigid import simulate
 from space.platform import Platform
 from space.scene import load_scene
@@ -43,6 +43,7 @@ from core.units import G_M as G
 
 ROOT = Path(__file__).resolve().parent.parent
 SETTLE = 0.3  # s the plant rests (at zero, where it boots) before a ball test
+RIGID_SPEED = 3000  # RPM: mech/rigid.py RigidSim's F5 speed (rigid_trace runs it at its default)
 SCENARIOS = ("heave", "tilt", "sway", "fast")
 
 
@@ -82,38 +83,40 @@ def rigid_trace(scenario: str, home, rate: float = RATE, log_every: float = 5e-3
 
 
 def _streamed(ball=None, rate: float = RATE) -> tuple[Plant, Host, Runner]:
-    """A plant (the bench's fitted ceiling, as the recorded rigid model's), and the host that streams its setpoints to it."""
-    p = Plant(ball, vdc=None)
-    host = Host(p.rig, rate)
-    return p, host, Runner(host, SimMachine(p))
+    """A plant (the bench's fitted ceiling, as the recorded rigid model's) on the G474's own firmware, booted (host/emu/cmachine.py: as
+    the bench boots it, 0.1 s of plant time), and the host that streams its setpoints to it."""
+    m = CMachine(ball, vdc=None).boot()
+    host = Host(m.plant.rig, rate)
+    m.calibrate_host(host)
+    return m.plant, host, Runner(host, m)
 
 
-def replay(trace: dict, p: Plant, host: Host, run: Runner) -> tuple[np.ndarray, int]:
-    """A plant just booted (_streamed) fed the trace's host targets: its pose
-    at each of the trace's log times, and the steps on which a joint range
-    (twin/constrain.py) was active (the scenarios are in the motion space
-    about home: tests/test_space_assets.py)."""
+def replay(trace: dict, p: Plant) -> tuple[np.ndarray, int]:
+    """A plant at rest at zero (Plant(..., vdc=None)) fed the rigid model's
+    very commands (mech/rigid.py RigidSim.step: at each of its host ticks, an F5
+    of the crank targets to every drive, speed RIGID_SPEED, acc 0; no host, no
+    firmware between: what is checked is the plant): its pose at each of the
+    trace's log times, and the steps on which a joint range (twin/constrain.py)
+    was active (the scenarios are in the motion space about home:
+    tests/test_space_assets.py)."""
     if p.s:
-        raise ValueError(f"replay: the plant has run {p.s} steps; it takes one just booted (_streamed)")
+        raise ValueError(f"replay: the plant has run {p.s} steps; it takes one at rest at zero")
     if not np.allclose(trace["home"], p.home):
         raise ValueError(f"replay: the trace ran about home {trace['home']}, the plant's is {list(p.home)}")
-    dt, d = p.m.opt.timestep, p.d
+    dt, d, ik = p.m.opt.timestep, p.d, CrankIK(p.rig)
+    if abs(dt - trace["dt"]) > 1e-12:
+        raise ValueError(f"replay: the plant steps {dt} s, the rigid model {trace['dt']} s")
     times = [r["t"] for r in trace["log"]]
     want = {round((t + trace["settle"]) / dt) for t in times}  # the model logs the state after step s at s·dt
-    targets, tick = trace["targets"], [0]
-
-    def target(t: float):
-        k = min(tick[0], len(targets) - 1)
-        if tick[0] < len(targets) and abs(targets[k][0] - t) > 1e-9:
-            raise RuntimeError(f"host tick {k} at {t} s, the rigid model's at {targets[k][0]} s")
-        tick[0] += 1
-        return targets[k][1]
-
-    host.mode = Follow(lambda _: target(p.t))
+    targets, k, q = trace["targets"], 0, p.q0
     poses, limited = [], 0
     while len(poses) < len(times):
         s = p.s
-        run.step()
+        if k < len(targets) and round(targets[k][0] / dt) == s:  # (the rigid model's tick: the first servo step at or after it)
+            q = ik.solve(targets[k][1], q)
+            p.f5(p.ratio * (q - p.q0), RIGID_SPEED, 0)
+            k += 1
+        p.step()
         limited += bool(np.any(d.efc_type[:d.nefc] == mujoco.mjtConstraint.mjCNSTR_LIMIT_JOINT))
         if s in want:
             poses.append(p.pose())
@@ -126,9 +129,9 @@ def cross_check(scenario: str, rate: float = RATE) -> dict:
     start; poses as offsets from home) with the largest |MuJoCo − rigid| and
     amplitude per axis; `approach`: the same before it (rest, the move to
     home and the hold; amplitude = home's offset from zero)."""
-    p, host, run = _streamed(None, rate)
+    p = Plant(None, vdc=None)
     trace = rigid_trace(scenario, p.home, rate)
-    mj, limited = replay(trace, p, host, run)
+    mj, limited = replay(trace, p)
     t = np.array([r["t"] for r in trace["log"]]) - trace["start"]
     keep = t >= -1e-9
     err = np.abs(mj - np.array([r["pose"] for r in trace["log"]]))

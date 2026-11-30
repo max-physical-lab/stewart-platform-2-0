@@ -62,9 +62,24 @@ class MujocoPlant:
     def __init__(self, abs0, clocks, log: list, ball: str | None = "golf", powered: bool = False, **plant_kw):
         from balance.plant import Plant  # the simulator loads only here
 
-        self.plant = Plant(ball, clocks=clocks, powered=powered, abs0=abs0, **plant_kw)  # (plant_kw: Plant's own, e.g. vdc)
-        self.dt, self.n, self.ratio = self.plant.m.opt.timestep, self.plant.n, self.plant.ratio
-        self.drives = [DriveLink(i, log, dv) for i, dv in enumerate(self.plant.drives)]
+        self._wrap(Plant(ball, clocks=clocks, powered=powered, abs0=abs0, **plant_kw), log)  # (plant_kw: Plant's own, e.g. vdc)
+
+    @classmethod
+    def around(cls, plant, log: list) -> "MujocoPlant":
+        """A Plant the caller built (its ball placed, its drive refit: ident/sim.py, balance/scenarios.py), not yet stepped, made
+        cold (its drives off: the firmware boots them)."""
+        if plant.s:
+            raise ValueError(f"MujocoPlant.around: the plant has run {plant.s} steps; it takes one at rest at pose 0")
+        for dv in plant.drives:
+            dv.enabled = False
+        mp = cls.__new__(cls)
+        mp._wrap(plant, log)
+        return mp
+
+    def _wrap(self, plant, log: list) -> None:
+        self.plant = plant
+        self.dt, self.n, self.ratio = plant.m.opt.timestep, plant.n, plant.ratio
+        self.drives = [DriveLink(i, log, dv) for i, dv in enumerate(plant.drives)]
 
     @property
     def s(self) -> int:
