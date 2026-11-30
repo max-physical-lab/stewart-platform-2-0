@@ -81,16 +81,20 @@ class Simulator:
         for k in itertools.count(1):  # at absolute times: no step's rounding adds up
             live.advance_to(t0p + k / FPS)  # as the session loop does a chunk
             f = live._frame()
-            h, s = f["host"], f["host"]["script"]
+            h = f["host"]
             if h["lost"] or h["mode"] != "script":
                 raise RuntimeError(f"the machine left the script: {h['lost'] or h['mode']}")
-            if s["elapsed"] >= 0:
-                frames.append({"t": round(s["elapsed"], 5), "pose": _round(f["base"]["pose"]),
+            # s into the script on the host's clock, negative on the way home and on past its end into the tail (the frame's `elapsed`
+            # is the script clock's, host/scriptrun.py: 0 on the way home, held at T after it); no pause here, so the two agree in between
+            run = live.host.mode
+            elapsed = h["t"] - (run.t0 + run.home.T)
+            if elapsed >= 0:
+                frames.append({"t": round(elapsed, 5), "pose": _round(f["base"]["pose"]),
                                "joints": [f["q"][i:i + 6] for i in range(0, len(f["q"]), 6)],  # per leg, as the run files and the agent page have them
                                "setpoint": _round(h["setpoint"]), "q": _round(h["q"], 6),
                                "qTarget": _round(h["qTarget"], 6), "qd": _round(h["qd"], 5),
                                "load": _round(f["sim"]["load"], 4)})
-            if s["elapsed"] >= T + TAIL:
+            if elapsed >= T + TAIL - 1e-9:
                 break
             if k > FPS * (HOME_TIMEOUT_S + T + TAIL):
                 raise RuntimeError(f"{name} did not finish in {HOME_TIMEOUT_S + T + TAIL:.1f} s of simulated time")
