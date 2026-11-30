@@ -1,0 +1,63 @@
+# Post-merge CI on felix (user 12-01: merge first, keep cleaning up after; GitHub's own checks are the red/green record per commit).
+# The runner: the official actions/runner, org max-physical-lab, name `felix`, a launchd service from its svc.sh. Nothing here re-implements
+# the repo's own rules: test selection is tools/test-changed.sh (source/affected.py), memory and slots are felix's lane (tools/lane.sh),
+# and the build products are felix main's (never rebuilt in CI).
+name: tests
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 18 * * *"  # 02:00 Taipei: the whole suite, slow tier included
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: write  # the test report's check run
+
+jobs:
+  pytest:
+    runs-on: [self-hosted, felix]
+    timeout-minutes: 1440  # a push's selection is minutes to hours; the nightly whole suite runs in one process when two never fit
+    env:
+      SP2_PLACE: local  # stays on felix: tools/run.sh never forwards a CI job to oscar
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          fetch-depth: 0  # the push's range needs its history
+
+      - name: Build products and venv from felix main
+        run: |
+          main=$HOME/project/max-physical-lab/stewart-platform-2-0
+          mkdir -p web cad test-results
+          ln -sfn "$main/web/assets" web/assets
+          ln -sfn "$main/cad/out" cad/out
+          ln -sfn "$main/node_modules" node_modules
+          venv=$(sh tools/felix-venv.sh ensure "$HOME/.cache/sp2-venv" | tail -n 1)
+          echo "UV_PROJECT_ENVIRONMENT=$venv" >> "$GITHUB_ENV"
+          echo "UV_FROZEN=1" >> "$GITHUB_ENV"
+          echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"
+
+      - name: Tests (the push's selection, or every test nightly)
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          junit="--junitxml=$PWD/test-results/junit.xml"
+          if [ "$EVENT" = push ]; then
+            # a push's range; a new branch or a rewritten history has no `before` here: the last commit alone
+            git cat-file -e "$BEFORE^{commit}" 2>/dev/null || BEFORE=$GITHUB_SHA~1
+            PYTEST_ADDOPTS=$junit sh tools/test-changed.sh "$BEFORE..$GITHUB_SHA"
+          else
+            # tests/conftest.py named as changed selects every test file (source/affected.py); -m '' adds the slow tier
+            PYTEST_ADDOPTS="$junit -m ''" sh tools/test-changed.sh HEAD tests/conftest.py
+          fi
+
+      - name: Test report
+        if: ${{ !cancelled() }}
+        uses: dorny/test-reporter@a43b3a5f7366b97d083190328d2c652e1a8b6aa2  # v3.0.0
+        with:
+          name: pytest
+          path: test-results/junit.xml
+          reporter: java-junit
+          fail-on-empty: false  # a push that selects no pytest file
