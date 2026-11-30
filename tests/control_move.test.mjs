@@ -120,3 +120,36 @@ test('a Go refused, a mode change: the line and the plan are cleared', () => {
   c.p.progress(null, null); // after the cancel the plan is gone: no "arrived" for a move of the mode left
   assert.equal(c.status(), '');
 });
+
+test('Go before the sliders\' latest pose is decided waits for it and goes to it, not to the target before it (X82)', () => {
+  let ready = false, target = [0, 0, 0, 0, 0, 0];
+  const sent = [], checks = [];
+  const p = movePanel({ running: () => true, go: (t, speed) => sent.push([t, speed]), getTarget: () => target,
+    check: () => checks.push(1), decided: () => ready });
+  p.verdict('clear'); // the old target's verdict
+  click(p.tail[1]); // the sliders were just set: the host has not answered yet
+  assert.equal(sent.length, 0);
+  assert.equal(p.notes[0].textContent, 'checking the target…');
+  p.decision(); // a decision on an older input: still not the latest
+  assert.equal(sent.length, 0);
+  target = [1, 2, 3, 0, 0, 0];
+  p.verdict(null); // the target changed (inspect.js onPose: clear)
+  ready = true;
+  p.decision();
+  assert.equal(checks.length, 1); // the new target is checked first
+  p.verdict('clear');
+  assert.deepEqual(sent, [[[1, 2, 3, 0, 0, 0], 0.6]]);
+});
+
+test('Escape drops a Go waiting for the sliders\' decision', () => {
+  let ready = false;
+  const sent = [];
+  const p = movePanel({ running: () => true, go: (t) => sent.push(t), getTarget: () => [0, 0, 0, 0, 0, 0], check: () => {}, decided: () => ready });
+  p.verdict('clear');
+  click(p.tail[1]);
+  p.escape();
+  ready = true;
+  p.decision();
+  assert.equal(sent.length, 0);
+  assert.equal(p.notes[0].textContent, '');
+});

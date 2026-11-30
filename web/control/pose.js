@@ -36,11 +36,11 @@ const dot = (k) => el('i', { class: 'dot', style: `background: var(--pose-${AXES
 // (target.js: what to show); timing: {now, later} (tests);
 // onPose(pose, {adopted}) while it changes (reachable only; adopted: the host's own, not the user's);
 // stream(pose) -> sent: Stream's send (target.js decides when: streaming(on), retell()),
-// onSettle(pose) once a slider settles; onAsk(pose, box): the host's ranges are wanted there, within
+// onDecided() whenever the sliders' latest pose is decided (target.js: decided()); onSettle(pose) once a slider settles; onAsk(pose, box): the host's ranges are wanted there, within
 // box [lo, hi] (the tracks: no walk past them; answered by ranges(reply));
 // tail: nodes after Home on the last row (Move's speed and Go), after: under it (its lines).
 export function posePanel({ home: start, extent: reach0, host, show = (..._a) => {}, timing = {}, onPose = (..._a) => {},
-  stream = () => false,
+  stream = () => false, onDecided = () => {},
   onSettle = (..._a) => {}, onAsk = (..._a) => {}, tail = [], after = [] }) {
   let home = [...start]; // the host's rest pose
   let extent = reach0.map((v) => [...v]); // the machine's reach per axis [lo, hi], absolute
@@ -62,7 +62,7 @@ export function posePanel({ home: start, extent: reach0, host, show = (..._a) =>
       readout();
       if (back) owe('settle');
     },
-    onNote: (text) => reach.set(text, text ? 'bad' : undefined), onDecided: () => pay() });
+    onNote: (text) => reach.set(text, text ? 'bad' : undefined), onDecided: () => { pay(); onDecided(); } });
 
   // the sliders' pose to target.js: sure inside the dragged slider's fresh wall; adopted: the host's own target;
   // sent: the caller streamed it to the host itself -> {ok: the target now, pending: the host's answer decides}
@@ -155,7 +155,7 @@ export function posePanel({ home: start, extent: reach0, host, show = (..._a) =>
     for (const s of sliders) for (const i of s.root.querySelectorAll('input')) i.disabled = !!why;
     rest.disabled = !!why;
   };
-  return { root, end: [mini, hint], set, follow, adopt, lock, failed: (msg) => reach.set(msg, 'bad'), ask, ranges, redraw, idle: () => target.idle(), pose: () => [...good], hint: (text) => put(hint, text),
+  return { root, end: [mini, hint], set, follow, adopt, lock, failed: (msg) => reach.set(msg, 'bad'), ask, ranges, redraw, idle: () => target.idle(), pose: () => [...good], decided: () => target.decided(), hint: (text) => put(hint, text),
     streaming: (on) => { target.streaming(on); rest.title = on ? 'Rest: moves the machine to its rest pose (Stream: live)' : 'Rest: sets the target to the rest pose'; },
     retell: () => target.retell(), leads: () => target.leads(),
     home(h, reach = extent) { // the same target, read from the new home (and the machine's reach)

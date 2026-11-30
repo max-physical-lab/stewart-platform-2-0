@@ -79,12 +79,12 @@ function build(app, link, first) {
   const power = powerCard(desk, link.send), legs = legsPanel(desk, link.send);
   let pose = null, inspect = null;
   const move = movePanel({ running: link.up, go: (target, speed) => { lead.sent(); adopt.sent(); link.send({ type: 'move', target, speed }); },
-    getTarget: () => pose.pose(), check: () => inspect.check() });
+    getTarget: () => pose.pose(), check: () => inspect.check(), decided: () => pose.decided() });
   pose = posePanel({
     home: first.home, extent: first.space,
     host: (body, signal) => ask('place', body, { signal }), show: (v) => ghost.show(v), // target.js decides, the ghost draws
     onPose: () => inspect.onPose(),
-    stream: (p) => stream(p), // target.js decides when (Stream, the page leading); false: not sent (paused)
+    stream: (p) => stream(p), onDecided: () => move.decision(), // target.js decides when (Stream, the page leading); false: not sent (paused)
     onSettle: () => { if (slider(mode)) inspect.onSettle(); }, // a decision that lands after the mode left: no check
     onAsk: (p, box) => { // band.js; paused: asked on Resume
       if (slider(mode) && link.up() && has(h, 'ranges')) { if (pause.paused()) wanted.mark(); else link.send({ type: 'ranges', pose: p, box }); }

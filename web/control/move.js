@@ -3,14 +3,18 @@
 // its current setpoint, at rest (host/plan.py), and runs it. One knob, speed: the
 // fraction of the fastest move the drives allow (100 % = the plan's T_min).
 // Go needs a target that was checked collision-free (the straight path between
-// is not checked); it checks first when the verdict is missing.
+// is not checked); it checks first when the verdict is missing. Go while the sliders' latest pose is still the
+// host's to decide (target.js: answered, not yet sure) waits for that decision and goes to it, never to the
+// target before it (X82: Go right after the sliders were set sent the old target).
 import { num } from './readout.js';
 import { wayOut } from './status.js';
 import { button, el, note, tag } from './ui.js';
 
-// running() -> the host is connected; go(target, speed) sends the move.
-export function movePanel({ running, go: send, getTarget, check }) {
+// running() -> the host is connected; go(target, speed) sends the move; decided() -> the sliders' latest pose is decided
+// (pose.js), and decision() is called by the caller each time one is.
+export function movePanel({ running, go: send, getTarget, check, decided = () => true }) {
   let verdict = null, pendingGo = false, plan = null;
+  let awaiting = false; // Go was pressed before the sliders' latest pose was decided: it goes once it is
   let line = null; // what progress() last wrote on the status line: 'moving' | 'way out' (cleared when the move it showed ends)
   const status = note(1), info = note(1); // live lines: Go's progress (or why not), its plan
   const range = el('input', { type: 'range', min: 5, max: 100, step: 5, value: 60,
@@ -23,6 +27,8 @@ export function movePanel({ running, go: send, getTarget, check }) {
 
   function go() {
     if (blocked) { status.set(blocked, 'warn'); return; }
+    if (!decided()) { awaiting = true; status.set('checking the target…'); return; } // (the verdict is the old target's)
+    awaiting = false;
     if (verdict === 'collides') { status.set('the target collides — move it first (see Collision)', 'bad'); return; }
     if (verdict === 'unreachable') { status.set('the target is unreachable', 'bad'); return; }
     if (verdict !== 'clear') { pendingGo = true; status.set('checking the target…'); check(); return; }
@@ -45,7 +51,9 @@ export function movePanel({ running, go: send, getTarget, check }) {
       if (why) status.set(why, 'warn');
     },
     // Escape: a Go waiting for its check is dropped (never sent)
-    escape: () => { if (!pendingGo) return; pendingGo = false; status.set(''); },
+    escape: () => { if (!pendingGo && !awaiting) return; pendingGo = awaiting = false; status.set(''); },
+    // the sliders' latest pose is decided (pose.js onDecided): a Go waiting for it goes now
+    decision: () => { if (awaiting && decided()) go(); },
     // collision verdict on the current target (inspect.js onResult)
     verdict: (v) => {
       verdict = v;
@@ -74,8 +82,8 @@ export function movePanel({ running, go: send, getTarget, check }) {
         plan = null; // arrived: a later move is another page's
       }
     },
-    failed: (msg) => { pendingGo = false; line = null; status.set(msg, 'bad'); }, // this page's Go, refused
+    failed: (msg) => { pendingGo = awaiting = false; line = null; status.set(msg, 'bad'); }, // this page's Go, refused
     // a mode change: no Go waits, no move is shown
-    cancel: () => { pendingGo = false; plan = null; line = null; status.set(''); info.set(''); },
+    cancel: () => { pendingGo = awaiting = false; plan = null; line = null; status.set(''); info.set(''); },
   };
 }
