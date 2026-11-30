@@ -51,6 +51,7 @@ jobs:
           echo "UV_NO_SYNC=1" >> "$GITHUB_ENV"
 
       - name: Tests (the push's selection, or every test nightly)
+        shell: bash  # (-o pipefail: test:changed's exit through the tee)
         env:
           BEFORE: ${{ github.event.before }}
           EVENT: ${{ github.event_name }}
@@ -65,11 +66,15 @@ jobs:
             [ -n "$last" ] && git merge-base --is-ancestor "$last" "$GITHUB_SHA" 2>/dev/null && BEFORE=$last
             git cat-file -e "$BEFORE^{commit}" 2>/dev/null || BEFORE=$GITHUB_SHA~1
             echo "range: $BEFORE..$GITHUB_SHA ($(git rev-list --count "$BEFORE..$GITHUB_SHA") commits)"
-            PYTEST_ADDOPTS=$junit sh tools/test-changed.sh "$BEFORE..$GITHUB_SHA"
+            PYTEST_ADDOPTS=$junit sh tools/test-changed.sh "$BEFORE..$GITHUB_SHA" 2>&1 | tee test-results/test-changed.log
           else
             # tests/conftest.py named as changed selects every test file (source/affected.py); -m '' adds the slow tier
-            PYTEST_ADDOPTS="$junit -m ''" sh tools/test-changed.sh HEAD tests/conftest.py
+            PYTEST_ADDOPTS="$junit -m ''" sh tools/test-changed.sh HEAD tests/conftest.py 2>&1 | tee test-results/test-changed.log
           fi
+          # exit 0 is pytest's word only with its report: pytest writes the junit at its session's end, so a run that ended early
+          # (a test that replaced or exited the process: 12-01, 349 files "passed" with 8 % never run) has none
+          grep -q '^test:changed: 0 pytest files' test-results/test-changed.log || [ -s test-results/junit.xml ] || {
+            echo "pytest exited 0 without writing its report (test-results/junit.xml): it ended before its last test" >&2; exit 1; }
 
       - name: Test report
         if: ${{ !cancelled() }}

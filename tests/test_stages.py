@@ -23,6 +23,9 @@ jobreg = sys.modules["jobreg"]  # (stages puts tools/ on the path and imports it
 def registry(tmp_path, monkeypatch):  # (never the machine's real /tmp/sp2-jobs: tests run in parallel and would refuse each other)
     monkeypatch.setattr(jobreg, "REG", tmp_path / "reg")
     monkeypatch.delenv("SP2_ALLOW_DUP", raising=False)
+    # pytest itself may run under a runner (the lane's stages.py sets SP2_STAGED): then an in-process `exec` is os.execvp and
+    # replaces pytest with the job, every later test dropped and the run exiting 0 (12-01: the full suite, 92 % in)
+    monkeypatch.delenv("SP2_STAGED", raising=False)
 
 
 def status(out):
