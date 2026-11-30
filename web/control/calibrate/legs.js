@@ -6,8 +6,14 @@ import { el, tag } from '../ui.js';
 import { rowOf, verbMsg } from '../verbmsg.js';
 
 const LEGS = [0, 1, 2, 3, 4, 5];
-const dash = (v) => (v == null ? '–' : typeof v === 'number' ? v.toFixed(2) : String(v));
+const TRIM = 0.1; // deg a press (calrun.trim)
 const at = (a, i) => (Array.isArray(a) ? a[i] : a);
+// each column its own form: the zero signed to 0.01°, the counts whole (a map, turns, mA are integers in the file)
+const deg = (v) => (typeof v === 'number' ? `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(2)}` : '–');
+const int = (v) => (typeof v === 'number' ? String(Math.round(v)).replace('-', '−') : '–');
+
+/** a small caps heading with what belongs on its right (calibrate.css .cal-h) */
+export const heading = (text, ...right) => el('div', { class: 'cal-h' }, el('h3', {}, text), ...right);
 
 /** @param {{ send: (m: object) => void, rev: () => (number | undefined) }} o */
 export function legsCard({ send, rev }) {
@@ -18,7 +24,7 @@ export function legsCard({ send, rev }) {
   const out = (type, action, values) => {
     try { send(verbMsg(rowOf(type, action), values)); say.textContent = ''; } catch (e) { say.textContent = String(e.message ?? e); }
   };
-  const ma = el('input', { type: 'number', min: 100, max: 3000, step: 50, value: 1000, 'aria-label': 'current, mA', class: 'cal-field' });
+  const ma = el('input', { type: 'number', min: 100, max: 3000, step: 50, value: 1000, 'aria-label': 'run current, mA', class: 'cal-field num' });
   let shown = false; // the bounds and the pre-fill once, when the hello's row is there (a poll after it must not reset what the operator typed)
   const bounds = () => {
     const r = rowOf('calrun', 'current');
@@ -26,33 +32,43 @@ export function legsCard({ send, rev }) {
     shown = true;
     ma.min = r.bounds.ma[0]; ma.max = r.bounds.ma[1]; ma.value = r.defaults?.ma ?? ma.value;
   };
-  const cur = tag(el('button', { class: 'btn', type: 'button', onclick: () => out('calrun', 'current', { ma: Number(ma.value) }) }, 'Set current'),
-    'calrun.current', 'cal-current');
-  const zero = tag(el('button', { class: 'btn primary', type: 'button', onclick: () => out('calrun', 'zero.apply', { source: 'manual', legs: 'all', expect_rev: rev() }) },
-    'Zero (manual)'), 'calrun.zero.apply', 'cal-zero-apply-manual');
+  const cur = tag(el('button', { class: 'btn sm', type: 'button', title: 'the drives\' run current (drives off)', onclick: () => out('calrun', 'current', { ma: Number(ma.value) }) },
+    'Set'), 'calrun.current', 'cal-current');
+  const zero = tag(el('button', { class: 'btn primary sm', type: 'button', title: 'zero every leg where it stands (the file\'s rev you see)',
+    onclick: () => out('calrun', 'zero.apply', { source: 'manual', legs: 'all', expect_rev: rev() }) }, 'Zero all legs'), 'calrun.zero.apply', 'cal-zero-apply-manual');
+  const status = tag(el('button', { class: 'btn quiet sm', type: 'button', title: 'read the calibration file now', onclick: () => send({ type: 'cal', action: 'status' }) }, 'Reload'),
+    'cal.status', 'cal-header');
   const rows = LEGS.map((i) => {
-    const cell = el('td', { 'data-leg': i }, '–'), zeroC = el('td', {}, '–'), turnsC = el('td', {}, '–'), currentC = el('td', {}, '–');
-    const up = tag(el('button', { class: 'btn sm', type: 'button', onclick: () => out('calrun', 'trim', { leg: i, deg: 0.1 }) }, '+'),
-      'calrun.trim', `cal-trim-${i}+`);
-    const down = tag(el('button', { class: 'btn sm', type: 'button', onclick: () => out('calrun', 'trim', { leg: i, deg: -0.1 }) }, '−'),
-      'calrun.trim', `cal-trim-${i}-`);
-    const tr = el('tr', {}, el('td', {}, `leg ${i}`), cell, zeroC, turnsC, currentC, el('td', {}, up, ' ', down));
-    return { i, cell, zeroC, turnsC, currentC, tr };
+    const cells = { map: el('td', { class: 'n' }, '–'), zero: el('td', { class: 'n' }, '–'), turns: el('td', { class: 'n' }, '–'), current: el('td', { class: 'n' }, '–') };
+    const down = tag(el('button', { class: 'btn sm', type: 'button', title: `leg ${i}: −${TRIM}°`, 'aria-label': `leg ${i} trim −${TRIM}°`,
+      onclick: () => out('calrun', 'trim', { leg: i, deg: -TRIM }) }, '−'), 'calrun.trim', `cal-trim-${i}-`);
+    const up = tag(el('button', { class: 'btn sm', type: 'button', title: `leg ${i}: +${TRIM}°`, 'aria-label': `leg ${i} trim +${TRIM}°`,
+      onclick: () => out('calrun', 'trim', { leg: i, deg: TRIM }) }, '+'), 'calrun.trim', `cal-trim-${i}+`);
+    const tr = el('tr', {}, el('th', { scope: 'row' }, String(i)), cells.map, cells.zero, cells.turns, cells.current,
+      el('td', { class: 'trim' }, el('span', { class: 'cal-trim' }, down, up)));
+    return { i, cells, tr };
   });
   rows.forEach((r) => body.append(r.tr));
-  const status = tag(el('button', { class: 'btn sm', type: 'button', title: 'read the calibration file now', onclick: () => send({ type: 'cal', action: 'status' }) }, 'Status'), 'cal.status', 'cal-header');
-  const root = el('section', { class: 'cal-legs' }, el('div', { class: 'cal-row' }, status, el('label', { class: 'cal-note', title: 'the drives\' run current (calrun.current: drives off)' }, 'current mA ', ma), cur, zero),
-    el('table', { class: 'cal-legtable' }, el('thead', {}, el('tr', {}, ...['leg', 'legmap', 'zero°', 'turns', 'current', 'trim'].map((h) => el('th', {}, h)))), body), say);
+  const head = el('tr', {}, ...[['leg', 'leg'], ['map', 'the drive (CAN id) on this leg'], ['zero °', 'the encoder zero error, crank deg'],
+    ['turns', 'whole motor turns of the homing'], ['mA', 'the drive\'s run current'], [`trim ±${TRIM}°`, 'nudge the zero']]
+    .map(([h, title], k) => el('th', { title, class: k > 0 && k < 5 ? 'n' : k === 5 ? 'trim' : '' }, h)));
+  const root = el('section', { class: 'cal-legs' },
+    heading('Legs', status),
+    el('div', { class: 'cal-scroll' }, el('table', { class: 'cal-legtable' }, el('thead', {}, head), body)),
+    el('div', { class: 'cal-bar' }, zero,
+      el('label', { class: 'cal-inline', title: 'the drives\' run current (calrun.current: drives off)' }, el('span', {}, 'Run current'),
+        el('span', { class: 'cal-unit' }, ma, el('span', {}, 'mA')), cur)),
+    say);
   return {
     root,
     /** cal.status's data: rev, legmap, zero (per leg or null), turns, current_ma */
     update(st) {
       bounds();
       rows.forEach((r) => {
-        r.cell.textContent = dash(at(st?.legmap, r.i));
-        r.zeroC.textContent = dash(at(st?.zero, r.i));
-        r.turnsC.textContent = dash(at(st?.turns, r.i));
-        r.currentC.textContent = dash(at(st?.current_ma, r.i));
+        r.cells.map.textContent = int(at(st?.legmap, r.i));
+        r.cells.zero.textContent = deg(at(st?.zero, r.i));
+        r.cells.turns.textContent = int(at(st?.turns, r.i));
+        r.cells.current.textContent = int(at(st?.current_ma, r.i));
       });
     },
   };

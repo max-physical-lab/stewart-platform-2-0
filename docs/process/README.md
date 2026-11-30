@@ -398,3 +398,4 @@
 | 442 | ![](442-vision-live-dark.jpg) | Vision Live（REAL，cc05f3d3，11-30 17:45 天黑）：每列說明為何不可判（「0 corners seen: ≥ 12 are needed」）、τ 狀態列、Measure τ；首列 0.10 s 出現（判官子行程隨 hub 預熱；先前每次 Live 冷啟動數秒無列）。 |
 | 443 | ![](443-board-camera-day-75-corners.jpg) | camd `/snap`（16:50，白天）：75/88 角點。**`/snap` 會畫綠圈在角點上**：在它上面量偵測抖動會被圈汙染（11-30 誤判一次），量測要用 `/record` 的原始幀。 |
 | 444 | ![](444-board-camera-dusk-default-9-corners.jpg) | 同一場景 17:10 黃昏（平均灰階 27）：OpenCV 預設偵測器 9 角點；改單一閾值窗 33 px、常數 2（`vision/target.py`）後 60 角點，白天 74.6 不變、每幀 56 → 19 ms。17:30 後平均灰階 17，任何參數都 ≤ 9 角點：板子要補光。 |
+| 445 | ![](445-calibrate-manual-relayout.jpg) | Calibrate › Manual 重排（使用者 11-30「顯示效果極差」）：分 LEGS／HISTORY／FIT 三段、標題右側 Reload；腿表數字右對齊等寬、map／turns／mA 整數、zero 帶號 0.01°、trim 成小顆 − ＋；Zero all legs 與 Run current 一列；History 每列 rev｜原因（下行時間 · actor · keys）｜Restore，固定欄寬、超長省略；diff 逐鍵一行。左 340 px（m）、右 520 px（l）。 |
