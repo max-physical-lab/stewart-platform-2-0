@@ -8,7 +8,7 @@ import json
 import subprocess
 import sys
 
-from aiohttp import ClientSession
+from aiohttp import ClientSession, WSMsgType
 
 from host.server import FATAL_CODE
 from tests.test_real_signals import ROOT, _port
@@ -32,10 +32,12 @@ async def _watch(port: int, proc) -> list[dict]:
                 async with c.ws_connect(f"http://127.0.0.1:{port}/ws") as ws:
                     got: list[dict] = []
                     while True:
-                        msg = json.loads((await asyncio.wait_for(ws.receive(), 180)).data)
-                        got.append(msg)
-                        if msg["type"] == "fatal":
-                            return got
+                        m = await asyncio.wait_for(ws.receive(), 180)
+                        if m.type != WSMsgType.TEXT:  # closed by the hub (the fatal error closes every page's socket)
+                            break
+                        got.append(json.loads(m.data))
+                    if any(x["type"] == "fatal" for x in got):
+                        return got
             except (OSError, asyncio.TimeoutError, TypeError, ValueError):
                 pass
             await asyncio.sleep(0.5)
@@ -53,7 +55,8 @@ def test_a_fatal_session_tells_the_pages_and_exits_75(tmp_path):
         if proc.poll() is None:
             proc.kill()
     kinds = [m["type"] for m in got]
-    assert kinds[0] == "hello" and "frame broken on purpose" in got[-1]["why"], kinds
+    fatal = next(m for m in got if m["type"] == "fatal")
+    assert kinds[0] == "hello" and "frame broken on purpose" in fatal["why"], kinds
     assert any(m.get("fatal") for m in got if m["type"] == "error"), kinds  # (the old fatal error is still said: pages before P1.12)
     assert code == FATAL_CODE, code
     events = [json.loads(line)["kind"] for line in log.read_text().splitlines()]

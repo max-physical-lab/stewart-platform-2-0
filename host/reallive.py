@@ -159,8 +159,9 @@ class RealLive(Stops, Drive):
         if self.fatal:
             return
         self.fatal = True
-        self._out({"type": "error", "message": f"{message}. Restart the server", "fatal": True})
+        # `fatal` first: the hub closes every page's socket at a message with fatal: true (hwc.serve.app _broadcast), so what follows it is lost
         self._out({"type": "fatal", "why": message})  # (13 §A6: the server exits once the drives are told stop; launchd restarts it)
+        self._out({"type": "error", "message": f"{message}. Restart the server", "fatal": True})
         self._stop.set()
         self._wake.set()
         threading.Thread(target=self._shutdown, name="real-close", daemon=True).start()  # (off this thread: it ends now, the hub sees a dead session)
