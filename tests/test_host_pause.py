@@ -82,7 +82,7 @@ def test_pause_parks_the_thread_keeps_the_state_and_resume_continues(rig_json):
         assert live.hello()["sim"]["paused"]
 
         live.command({"type": "mode", "mode": "move"}, page=1)  # refused at once: nothing runs to act on it
-        assert out[-1] == {"type": "refused", "to": 1, "re": "mode", "message": "the simulation is paused: Resume first"}
+        assert out[-1] == {"type": "refused", "to": 1, "re": "mode", "message": "the simulation is paused: Resume first", "widget": "bar.modes"}
         live.command({"type": "sim", "action": "drop"}, page=1)
         assert out[-1]["re"] == "sim" and out[-1]["action"] == "drop"  # refused, by its action
         live.command({"type": "sim", "action": "timescale", "k": 0.5}, page=1)  # taken, applied on Resume

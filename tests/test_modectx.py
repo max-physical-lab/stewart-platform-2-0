@@ -1,10 +1,9 @@
-"""host/modectx.py: the ball modes' context. Read off the sim session it holds the session's own objects (the modes it builds
-are the ones built before: vision.simhash --mode digests unchanged), its glide is the one way home, the tilt cap has one
-answer when the cone cannot be read, and a built mode's way home can start at another tick (the real machine's lock)."""
+"""host/modectx.py: Balance's context (prune B left it the one control model). Read off the sim session it holds the session's own
+objects (the modes it builds are the ones built before: vision.simhash --mode digests unchanged), the tilt cap has one answer when
+the cone cannot be read, and a built mode's way home can start at another tick (the real machine's lock)."""
 
 from types import SimpleNamespace
 
-import numpy as np
 import pytest
 
 from host import automodes, modectx
@@ -24,21 +23,7 @@ def test_from_live_fields_are_the_same_objects(live):
     ctx = modectx.from_live(live)
     assert ctx.kind == "sim" and ctx.camera is live.sensor.cam and ctx.spec is live.spec and ctx.kf is live.kf is modectx.KF
     assert ctx.lag == live.lag and ctx.home is live.plant.home and ctx.ball is live.plant.ball and ctx.ball_name == live.ball
-    assert ctx.planner is live.motion.planner and ctx.return_aim is live.return_aim and ctx.rally_aim is live.rally_aim
-    assert ctx.rally_cam is live.rally_cam and ctx.offtick == automodes.PLANNER and ctx.next_tick() == live.runner.next
-
-
-def test_glide_equals_plan_path(live):
-    ctx, home = modectx.from_live(live), np.asarray(live.plant.home, float)
-    glide = ctx.glide()
-    rng = np.random.default_rng(5)
-    for _ in range(100):
-        sp = home + rng.uniform(-1, 1, 6) * np.array([20, 20, 15, 0.1, 0.1, 0.1])
-        a, b = glide(sp), plan_path(live.motion.planner, RATE, [sp, home], 0.5)
-        assert a.T == b.T
-        for t in np.linspace(0.0, b.T, 7):
-            np.testing.assert_array_equal(a(t), b(t))
-        np.testing.assert_array_equal(a.end, b.end)
+    assert ctx.planner is live.motion.planner and ctx.next_tick() == live.runner.next
 
 
 def test_tilt_cap_swallows_runtimeerror_with_reason():
@@ -55,8 +40,8 @@ def test_tilt_cap_swallows_runtimeerror_with_reason():
     assert modectx.tilt_cap(SimpleNamespace(tilt_cap=0.3), spec) == (0.2, None)
 
 
-@pytest.mark.parametrize("mode", ["balance", "catch", "return"])
-def test_rebase_sets_t0_on_balance_catch_return(live, mode):
+@pytest.mark.parametrize("mode", ["balance"])
+def test_rebase_sets_t0_on_balance(live, mode):
     ctx, home = modectx.from_live(live), [live.host.setpoint, live.plant.home]
     plan = plan_path(live.motion.planner, RATE, home, 0.5)
     built = automodes.build(ctx, mode, plan)
@@ -85,9 +70,9 @@ def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
     monkeypatch.setattr(motion, "Motion", lambda rig, rate: SimpleNamespace(planner="planner"))
     monkeypatch.setattr(modectx, "_applied", lambda: None)
     ctx = modectx.from_real(live, 0.25)
-    assert ctx.kind == "real" and ctx.offtick == "wall" and ctx.set_wall is None and ctx.warm is None
+    assert ctx.kind == "real" and ctx.warm is None
     assert ctx.camera == "cam" and ctx.lag == 0.05 and ctx.planner == "planner"
     assert ctx.spec.tilt_max == pytest.approx(0.25 * 3.0)  # the rung's share of the certified cap
-    assert ctx.next_tick() == 7.5 and live.__dict__["rally_cam"] == {}  # (the rally's learners kept on the live session)
+    assert ctx.next_tick() == 7.5
 
 

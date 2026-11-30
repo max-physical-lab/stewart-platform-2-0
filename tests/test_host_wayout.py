@@ -9,10 +9,11 @@ import numpy as np
 import pytest
 
 from host.plan import Path, plan_path
+from ident.calibrate import HOME as HOME_POSE
 from tests.session import drive
 
-DEPLOY = [-35.7, 46.2, -42.7, 3.3, 15.7, 37.0]  # felix's deploy rested there (from home: z −72.7)
-HOME = [0, 0, 30, 0, 0, 0.0]
+DEPLOY = [-35.7, 46.2, -42.7, 3.3, 15.7, 37.0]  # felix's deploy rested there (z −42.7: far below home)
+HOME = HOME_POSE.tolist()  # the motion space's home (motion_space.json, X75: z 32.5), the one owner
 
 
 @pytest.fixture

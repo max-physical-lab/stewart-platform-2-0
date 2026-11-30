@@ -73,14 +73,14 @@ def _range_tables() -> set[str]:
 OWNERS: dict[str, str | None] = {
     "RATE": "host/rate.py", "RATE_INT": "host/delivery.py", "CAN_BIT_RATE": "balance/can.py",
     "TICK": "host/fwsend.py", "DRIVE_TICK": "balance/drive.py", "CLOCK_CHUNK_S": "host/clock.py",
-    "HZ": "host/crankrig/engine.py", "FEED_HZ": "host/shadow/feed.py",
+    "HZ": "host/rigengine.py", "FEED_HZ": "host/shadow/feed.py",
     "REPLAY_DT": "host/tape.py", "SOLVER_DT": "host/launch.py", "BOARD_DT": "ident/boardrun.py", "DT": None,
     "ZERO": "balance/kin.py", "HOME": "ident/calibrate.py", "HOME_TIMEOUT_S": "host/simulate.py", "AT_ZERO": "host/scripts.py",
-    "PEAK": "ident/boardrun.py", "DEFAULT_MOVE_PEAK": "host/crankrig/crankmap.py",
-    "HOLD_ERR": "host/crankrig/crankmap.py", "RAMP_ERR": "host/crankrig/crankmap.py", "TH_MIN": "host/crankrig/crankmap.py",
-    "TH_MAX": "host/crankrig/crankmap.py", "MOVE_PEAK_MAX": "host/crankrig/crankmap.py", "RUN_PEAK": "host/crankrig/crankmap.py",
-    "TRIM_PEAK": "host/crankrig/crankmap.py", "TRAJ_TH_MAX": "host/crankrig/crankmap.py",
-    "EASE": "host/crankrig/run.py", "READ_HZ": "host/machine.py",
+    "PEAK": "ident/boardrun.py", "DEFAULT_MOVE_PEAK": None,  # gone: a move's speed is a share of MOVE_PEAK_MAX (host/rigdata.py MOVE_SPEED)
+    "HOLD_ERR": "host/rigdata.py", "RAMP_ERR": "host/rigdata.py", "TH_MIN": "host/rigdata.py",  # host/crankrig dissolved (ec92f4e7, eb9d3f79)
+    "TH_MAX": "host/rigdata.py", "MOVE_PEAK_MAX": "host/rigdata.py", "RUN_PEAK": "host/rigdata.py",
+    "TRIM_PEAK": "host/rigdata.py", "TRAJ_TH_MAX": "host/rigdata.py",
+    "EASE": "host/rigdata.py", "READ_HZ": "host/machine.py",
     "RELEASE_TILT": "host/powerrules.py", "MIN_PEAK": "host/tapestat.py", "CERTIFY_S": "host/policy.py",
     "WAY_OUT_S": "host/certify.py",
 }
@@ -94,7 +94,7 @@ LATER: dict[str, str] = {
     "DRIVE_TICK": "X71 (stamp day): balance/drive.py TICK → DRIVE_TICK (closure file)",
     "ZERO": "P1.14h (X71): space/kin.py `ZERO = np.zeros(6)` duplicates balance/kin.py (space/ is closure)",
     "DT": "P1.14b: host/legs/protocol.py `DT, HOME = 0.005, 16.0` (Lane A's legs series; the legs motion model is absorbed)",
-    "HOME": "P1.14b: host/legs/protocol.py `HOME = 16.0` (Lane A's legs series)",
+    "HOME": "P1.14b: host/accept.py `HOME = [0.0] * 6` (the zero pose, not the home pose)",
 }
 
 
@@ -114,8 +114,7 @@ def test_constant_has_one_definition(name: str, owner: str | None) -> None:
 ROLES: list[tuple[str, set[str], set[str], str | None, str]] = [
     ("calibration: calib.save is retired (calstore.update writes)", _defs("save") & {"host/calib.py"}, set(),
      "P0.1–P0.3 (calstore and the rezero journal)", "calib-writer"),
-    ("serial port: one opener (host/linkio.py)", _opened_serial(), {"host/linkio.py"},
-     "P1.14f (bench/fwlog, bench/bridge, vision/latency open ports themselves)", "serial-opener"),
+    ("serial port: one opener (host/linkio.py)", _opened_serial(), {"host/linkio.py"}, None, "serial-opener"),
     ("motion: min-jerk is one curve", _defs("min_jerk", "minjerk"), {"host/plan.py"},
      "P1.7 (crankrig/crankmap minjerk) and P3.3 (shadow/anchor min_jerk); D1 later moves it to host/profile.py", "min-jerk"),
     ("record: sp2.tape/1 is written in one place", _files_with("sp2.tape/1"), {"host/tape.py"}, None, "tape-format"),

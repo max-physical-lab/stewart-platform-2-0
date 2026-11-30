@@ -43,7 +43,7 @@ def test_a_motion_or_calibration_verb_is_refused_with_no_device_while_absent():
     emitted: list = []
     live = absent_live(emitted)
     assert realcmd.admit(live, {"type": "move", "target": [0, 0, 0, 0, 0, 0]}, 1) is False
-    assert any(m.get("type") == "refused" and "no_device" in m.get("message", "") for m in emitted), emitted
+    assert any(m.get("type") == "refused" and m.get("code") == "no_device" for m in emitted), emitted
 
 
 def test_retries_until_the_device_is_there_and_takes_it_over(monkeypatch):

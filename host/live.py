@@ -58,7 +58,7 @@ LANDING = 1.5  # s an unpowered machine is left to fall onto its stops before it
 class Live(Built):
     rate, spec, max_k = RATE, SPEC, MAX_K
     kf, lease = KF, None  # the Balance filter's; the hub's lease (host/server.py _with_lease; host/snapshot.py EXTERNAL: not state)
-    belief = "lagged"  # the host's plate-pose belief (host/host.py BELIEFS); host/limits.py --belief sets it for a ladder
+    belief = "lagged"  # the host's plate-pose belief (host/host.py BELIEFS)
 
     def __init__(self, rig: dict, emit, ball: str = "golf", powered: bool = False, seed=None,
                  background: bool = False, fit: dict | None = None):
