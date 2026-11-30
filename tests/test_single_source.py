@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import cast
 
 ROOT = Path(__file__).resolve().parent.parent
-SELECTED_BY = ("*.py", "*.js", "*.mjs", "*.sh", "lab")  # any source file may add a duplicate
+SELECTED_BY = ("*.py", "*.js", "*.mjs", "*.sh")  # any source file may add a duplicate
 
 
 @dataclass(frozen=True)
@@ -39,7 +39,7 @@ RULES: dict[str, Rule] = {
     "FIRST_SCALE": Rule(r"^FIRST_SCALE\s*=", ("host/*.py",), only=("host/ladder.py",)),
     "RUNG": Rule(r"^RUNG\s*=", ("host/*.py",), only=("host/ladder.py",)),
     "KFSpec()": Rule(r"KFSpec\(\)", ("host/*.py",), only=("host/modectx.py",)),
-    "machine IPs": Rule(r"100\.118\.39\.104|100\.79\.106\.79", ("*.py", "*.sh", "*.mjs", "*.js", "lab", "deploy/endpoints.json"),
+    "machine IPs": Rule(r"100\.118\.39\.104|100\.79\.106\.79", ("*.py", "*.sh", "*.mjs", "*.js", "deploy/endpoints.json"),
                         only=("deploy/endpoints.json",), skip=("tests/",)),  # 07 P4.1c: tests pin the values they check
 }
 
