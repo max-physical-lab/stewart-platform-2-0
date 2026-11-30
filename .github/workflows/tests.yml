@@ -18,7 +18,8 @@ permissions:
 
 # Pushes come faster than a selection runs (sessions push every few minutes, a run takes 10-60 min): one push run at a time and one
 # waiting, a newer push replacing the waiting one. No commit goes untested: a push run takes the range from the last commit a push run
-# finished on, so it covers the ones whose own runs were replaced. The nightly has its own group.
+# passed on, so it covers the ones whose own runs were replaced or failed (a run refused at the stale-assets check ran no test; a red
+# range stays selected until it is green). The nightly has its own group.
 concurrency:
   group: tests-${{ github.event_name == 'push' && 'push' || github.run_id }}
   cancel-in-progress: false
@@ -57,10 +58,10 @@ jobs:
         run: |
           junit="--junitxml=$PWD/test-results/junit.xml --durations=60 --durations-min=5"  # the time per test too: what to speed up first
           if [ "$EVENT" = push ]; then
-            # from the last commit a push run finished on (success or failure; replaced runs' commits included), else this push's
-            # `before`; a commit that is not an ancestor here (a rewritten history, a new branch): the last commit alone
-            last=$(gh run list -R "$GITHUB_REPOSITORY" --workflow tests.yml --branch main --event push -L 30 \
-              --json headSha,conclusion --jq '[.[] | select(.conclusion == "success" or .conclusion == "failure")][0].headSha // empty')
+            # from the last commit a push run passed on (replaced and failed runs' commits included), else this push's `before`; a
+            # commit that is not an ancestor here (a rewritten history, a new branch): the last commit alone
+            last=$(gh run list -R "$GITHUB_REPOSITORY" --workflow tests.yml --branch main --event push --status success -L 1 \
+              --json headSha --jq '.[0].headSha // empty')
             [ -n "$last" ] && git merge-base --is-ancestor "$last" "$GITHUB_SHA" 2>/dev/null && BEFORE=$last
             git cat-file -e "$BEFORE^{commit}" 2>/dev/null || BEFORE=$GITHUB_SHA~1
             echo "range: $BEFORE..$GITHUB_SHA ($(git rev-list --count "$BEFORE..$GITHUB_SHA") commits)"
