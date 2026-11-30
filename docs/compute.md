@@ -69,4 +69,4 @@ oscar 是使用者在用的筆電：`tools/run.sh` 從 oscar 起一律送 felix�
 ## RTF／計時量測
 
 - `sh tools/rtf.sh <cmd>`（獨占、不 nice、等安靜）：`lockf /tmp/sp2-rtf.lock` 全機一次一個（等待者印持有者）、以 `taskpolicy -t 0 -l 0` 要最高 QoS（nice 10 會被排到效率核，同一核心 110 µs/step 對 P 核 56）、等 load < P 核數（`--quiet-min`，預設 5 分鐘，逾時警告後照跑）、stderr 與環境記錄 load 前後與其他 sim process、固定 `SP2_LOCAL=1 SP2_WORKERS=1`。例：`sh tools/rtf.sh uv run python -m evals.fidelity`。
-- 計時指令（`evals.fidelity` 取時間、`host.record` 量 RTF）一律經 `tools/rtf.sh`，別的 CPU 會讓數字失真；`timing` 測試、伺服器指令永遠本機。
+- 計時指令（`evals.fidelity` 取時間、`evals.record` 量 RTF）一律經 `tools/rtf.sh`，別的 CPU 會讓數字失真；`timing` 測試、伺服器指令永遠本機。

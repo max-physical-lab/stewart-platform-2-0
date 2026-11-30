@@ -34,7 +34,7 @@ class ModeContext:
 
 def from_live(live) -> ModeContext:
     """The sim session's context: the fields automodes reads off `live` (host/live.py)."""
-    from control.balancer import pivot
+    from plant.ball import pivot
 
     p = live.plant
     visual = p.visual
@@ -53,8 +53,9 @@ def from_real(live, scale: float) -> ModeContext:
 
     from plant.ball import BALLS
     from plant.camera import Camera
-    from control.balancer import ControlSpec, pivot
-    from evals.scenarios import lag
+    from control.balancer import ControlSpec
+    from plant.ball import pivot
+    from host.simtrial import lag
 
     from .dynamics import model_for
 

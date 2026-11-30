@@ -33,7 +33,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from plant.flight import crossing, fly, terminal
-from evals.scenarios import DROP, DROP_V
+from plant.drop import DROP, DROP_V
 
 from . import launch
 from host.refused import is_number

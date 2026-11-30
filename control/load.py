@@ -29,7 +29,7 @@ d), and 0 from the first frame that does not. The tests are those of a change de
 (Basseville & Nikiforov 1993, *Detection of Abrupt Changes*, ch. 2: a GLR of "one regime in the window"),
 with a duration prior: a load that has held load_t is taken to stay.
 
-Kernels in numba (`tick` per host tick, `fit` per frame; warmed by evals/warm.py); units mm, s. C2 and so y grow without bound
+Kernels in numba (`tick` per host tick, `fit` per frame; warmed by host/kernwarm.py); units mm, s. C2 and so y grow without bound
 under a held mean command (½·ā·t²: 1e11 mm after 6 h of 260 mm/s²), so `fit` takes the window's own line off y and works on
 the quadratic's residuals: x = t − the newest frame's, never the time since the Load began."""
 

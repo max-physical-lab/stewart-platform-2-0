@@ -5,7 +5,7 @@ import pytest
 
 from plant.camera import Camera, slab_shift
 from control.estimator import BallKF, KFSpec
-from evals.loop import Trial
+from host.simtrial import Trial
 from kin.crank import pose_rotation
 from plant.plant import Plant
 from evals.sensing import check

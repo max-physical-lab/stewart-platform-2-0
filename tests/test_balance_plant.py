@@ -14,7 +14,7 @@ import json
 import re
 
 from plant.ball import BALLS
-from control.balancer import pivot
+from plant.ball import pivot
 from plant.plant import ASSETS, Plant
 from evals.validate import RIGID_SPEED, SCENARIOS, bounce, cross_check, rest, roll
 from kin.crank import CrankIK

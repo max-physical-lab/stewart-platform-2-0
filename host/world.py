@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from evals import scenarios
+from plant.drop import drop_case
 
 from . import pitch
 
@@ -53,7 +53,7 @@ def ball(plant, runner, rng: np.random.Generator, act: str, msg: dict | None = N
     a = rng.uniform(0, 2 * np.pi)
     u = np.array([np.cos(a), np.sin(a)])
     if act == "drop" and msg.get("roll") == "verified":  # the dice: one of the drops Balance's Monte Carlo
-        d = scenarios.drop_case(rng, u)  # verified, drawn as it draws them (evals/montecarlo.py)
+        d = drop_case(rng, u)  # verified, drawn as it draws them (evals/montecarlo.py)
         rel, aim = pitch.release(plant, {"xy": d["xy"].tolist(), "height": d["height"], "v": d["v"].tolist()})
     elif act == "throw" or act == "drop" and any(k in msg for k in ("xy", "height", "v")):
         rel, aim = pitch.release(plant, msg)

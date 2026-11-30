@@ -143,7 +143,7 @@ def test_the_server_serves_pages_and_a_live_session():
 
 
 def test_a_recorded_run_has_what_the_replay_page_draws(tmp_path, golf_offset_run, rig_json):
-    rec = golf_offset_run  # host.record.record('golf', 'offset'): tests/conftest.py (hwc.run/1)
+    rec = golf_offset_run  # evals.record.record('golf', 'offset'): tests/conftest.py (hwc.run/1)
     n = len(rec["t"])
     assert hwcrun.check(rec, robotjson.robot_of(rig_json)) == []  # one entry per sample in q, base and every extra array
     assert n > 100 and all(len(rec["extra"][k]) == n for k in ("setpoint", "ball_pos", "ball_quat", "truth", "est"))

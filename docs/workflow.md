@@ -34,7 +34,7 @@
 - `uv run python -m evals.scenarios` — 背景跑（~1 min）：平衡器對五種擾動（偏置、彈指、推、落下、水平誤差）× 兩種球 → design/out/evals/scenarios.json、balance-scenarios.png。
 - `uv run python -m evals.montecarlo -n 200` — 背景跑（`sh tools/run.sh`）：隨機擾動 × 延遲 × 雜訊 × 水平誤差 → montecarlo.json、balance-montecarlo.png。
 - `uv run python -m evals.fidelity` — ~1 min：高速撞擊的保真度（剛性面與頂板上的 e、接觸時間、深度對解析解與 Hertz；腿、連桿、底座被撞到）→ `design/out/balance/`（impact.json）。
-- `uv run python -m host.record [golf/flick …]` — 背景跑（每個 ~3 s）：平衡情境錄成回放檔 → design/out/runs/（/replay.html 播放）。
+- `uv run python -m evals.record [golf/flick …]` — 背景跑（每個 ~3 s）：平衡情境錄成回放檔 → design/out/runs/（/replay.html 播放）。
 
 ## 伺服器、預覽、CAD 更新
 

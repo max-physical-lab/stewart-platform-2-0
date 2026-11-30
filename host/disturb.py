@@ -31,7 +31,7 @@ from collections import deque
 import numpy as np
 
 from plant.external import puck_radius
-from evals.scenarios import SETTLE_MM
+from plant.drop import SETTLE_MM
 
 from .kinds import AXES, KINDS, LIMITS, MASS_MAX, Refused, check_peak, resolve
 from .safety.nominal import nominal

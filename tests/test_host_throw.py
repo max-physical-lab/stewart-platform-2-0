@@ -88,7 +88,7 @@ def test_balance_catches_an_aimed_drop_and_reports_its_camera(live):
 
 
 def test_the_dice_drop_one_of_balances_verified_drops_with_its_sideways_speed(live):
-    from evals.scenarios import DROP, DROP_V
+    from plant.drop import DROP, DROP_V
     rolled = []
     for _ in range(12):
         live.out.clear()

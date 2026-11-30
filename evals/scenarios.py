@@ -2,7 +2,7 @@
 
 Every trial: a fresh plant, the hidden level error set (`level`, deg, roll
 and pitch: an encoder zero error, host/machine.py), the host balancing
-(evals/loop.py: camera, filter, balancer control/balancer.py) about home
+(host/simtrial.py: camera, filter, balancer control/balancer.py) about home
 (motion_space.json, as the live machine: moved there from pose 0 first) with
 the ball's certified tilt cap (min(spec, Plant.tilt_cap)), WARMUP s there
 with no ball, then the ball and the disturbance. Disturbances (mm, s; directions in the plate frame at the start):
@@ -29,42 +29,25 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
-import threading
 from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 
-from space.scene import stamp
 
 from plant.ball import BALLS
 from plant.camera import Camera
-from control.balancer import Balancer, ControlSpec, pivot
+from control.balancer import Balancer, ControlSpec
+from plant.ball import pivot
 from control.estimator import KFSpec
-from evals.loop import Trial, fit_lag
+from host.simtrial import Trial, lag
 from evals.perturb import Perturb, apply_plant, host_camera, tilt_cap, truth_ball
 from plant.plant import Plant
 from plant.sensor import CameraSpec
-from evals.settle import SETTLE_MM  # re-exported: the landing band's one definition is evals/settle.py
-from evals.whatif import set_j0
+from plant.drop import DROP, DROP_V, DWELL, LANDED_MM, SETTLE_MM, drop_case  # noqa: F401 (re-exported: the drop's one definition)
+from plant.whatif import set_j0
 
 ROOT = Path(__file__).resolve().parent.parent
-LANDED_MM = 0.5  # gap under the ball: still bouncing above it
-DWELL = 0.5  # s settled before the run ends
-# The drops the Monte Carlo draws (evals/montecarlo.py, drop_case), and so
-# verifies: within r mm of the center, height mm above the plate, each
-# sideways velocity component within ±v/√2 mm/s (DROP_V: host/pitch.py's
-# `verified` label is this square).
-DROP = {"r": 60.0, "height": (10.0, 40.0), "v": 200.0}
-DROP_V = DROP["v"] / math.sqrt(2)  # mm/s, per component
-
-
-def drop_case(rng: np.random.Generator, u: np.ndarray) -> dict:
-    """One of the drops the Monte Carlo verifies, toward unit u (2,) from the center: {xy, height, v} (plate mm,
-    mm, mm/s; unrounded: evals/montecarlo.py rounds its cases, the live session's dice (host/world.py) not)."""
-    return {"xy": u * DROP["r"] * np.sqrt(rng.uniform()), "height": float(rng.uniform(*DROP["height"])),
-            "v": rng.uniform(-1, 1, 2) * DROP["v"] / np.sqrt(2)}
 WARMUP = 0.3  # s at home before the ball
 DURATION = 3.0
 LAND = 0.3  # s after a drop before hops count
@@ -76,22 +59,6 @@ NAMED = {
     "drop": {"kind": "drop", "xy": [30, 20], "height": 30, "v": [150, -80]},
     "level": {"kind": "level", "level": [1.5, -1.0]},
 }
-
-_LAG: dict[tuple, float] = {}  # (ball, the build products' stamp, the drive) -> tau: a rebuilt stewart.xml or a refit drive is fitted anew
-_LAG_LOCK = threading.Lock()  # the live session's thread and the /api/ runs' fit concurrently
-
-
-def lag(ball: str, servo: dict | None = None, j0: float | None = None) -> float:
-    built = stamp()  # before the plant reads stewart.xml
-    key = (ball, built, json.dumps(servo, sort_keys=True), j0)
-    with _LAG_LOCK:  # one fit per (ball, build, drive), whoever asks
-        tau = _LAG.get(key)
-        if tau is None:
-            tau = _LAG[key] = fit_lag(ball, servo=servo, j0=j0)["tau"]
-            for k in [k for k in _LAG if k[1] != built]:
-                del _LAG[k]  # an older build's: never asked again
-    return tau
-
 
 def run(case: dict, ball: str = "golf", camera: CameraSpec | None = None, kf: KFSpec = KFSpec(),
         control: ControlSpec = ControlSpec(), seed: int = 0, duration: float = DURATION,

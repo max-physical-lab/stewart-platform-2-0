@@ -160,3 +160,9 @@ class Drag:
         air(d.qpos, d.qvel, self.dof, self.adr, self.k, self.km, self.zero if push is None else push, self.f)
         d.xfrc_applied[self.body, :3] = self.f
         return self.f
+
+
+def pivot(plant) -> np.ndarray:
+    """The point (plate frame, mm) a tilt turns about: (1+k)·r above the plate top."""
+    b = plant.ball
+    return np.array([0.0, 0.0, plant.plate_top + (1 + b.k) * b.radius * 1e3])

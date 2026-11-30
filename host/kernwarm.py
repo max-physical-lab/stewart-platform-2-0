@@ -99,7 +99,7 @@ def balance_for(ball: str, rig: dict, cam):
     from control.balancer import Balancer, ControlSpec
     from control.estimator import KFSpec
     from plant.plant import ASSETS
-    from evals.scenarios import lag
+    from host.simtrial import lag
     from host.host import Host
     from host.modes import Balance
 

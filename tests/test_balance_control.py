@@ -3,10 +3,12 @@
 import numpy as np
 import pytest
 
-from control.balancer import Balancer, ControlSpec, gains, pivot, tilt_for
+from control.balancer import Balancer, ControlSpec, gains, tilt_for
+
+from plant.ball import pivot
 from control.estimator import ball_accel
 from kin.crank import pose_rotation
-from evals.loop import Trial, fit_lag
+from host.simtrial import Trial, fit_lag
 from plant.plant import Plant
 from evals.scenarios import NAMED, run
 from host.host import Follow, Host
@@ -107,7 +109,7 @@ def test_the_filter_follows_the_frames_while_the_machine_is_stopped():
 
 
 def test_the_fitted_lag_follows_the_build_products(monkeypatch):
-    import evals.scenarios as sc
+    import host.simtrial as sc
 
     fits, built = [], ["a"]
     monkeypatch.setattr(sc, "_LAG", {})

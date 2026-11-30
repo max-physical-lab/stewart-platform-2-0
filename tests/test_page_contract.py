@@ -19,7 +19,7 @@ from host.live import MODES, Live
 ROOT = Path(__file__).resolve().parents[1]
 
 HELLO_NUMBERS = ["rate.ctrl_hz", "rate.frame_hz", "k", "f5Hz", "clearWait", "rpmMax", "torqueShare", "ratio", "sim.plateTop", "sim.hand.flick", "sim.hand.pushS",
-                 "sim.kMax", "sim.k", "sim.landed_mm", "sim.dwell", "evals.settle", "balance.tiltMax"]
+                 "sim.kMax", "sim.k", "sim.landed_mm", "sim.dwell", "plant.drop", "balance.tiltMax"]
 HELLO_PRESENT = ["build", "scripts", "mode", "power", "home", "space", "crank", "balance.target", "sim.balls", "sim.kind", "sim.drop",
                  "sim.paused", "sim.disturb", "kind", "machine", "machineInfo.kind", "machineInfo.rig", "verbs", "leaseRenewS", "powerWords",
                  "powerForceable",

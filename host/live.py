@@ -30,7 +30,7 @@ import numpy as np
 from plant.ball import BALLS
 from control.balancer import ControlSpec
 from .shadow.plantver import plant as make_plant  # the sim hub's plant: nominal, or calibrated (05 P2.10)
-from evals.scenarios import lag
+from host.simtrial import lag
 from plant.sensor import Sensor
 from hwc.serve.gate import Gate
 from hwc.serve.inbox import Inbox

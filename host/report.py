@@ -98,7 +98,7 @@ import warnings
 
 from plant import joints
 from plant.ball import BALLS
-from evals.scenarios import DROP, DROP_V, DWELL, LANDED_MM, SETTLE_MM
+from plant.drop import DROP, DROP_V, DWELL, LANDED_MM, SETTLE_MM
 from space.platform import Platform
 
 from .emuworld import KEEP_UP
@@ -129,7 +129,7 @@ def warm(rig: dict) -> None:
 def warm_tick(rig: dict) -> None:
     """Balance's filter, controller and camera kernels (plant/, control/ *kernel.py: first frame 14-60 ms, first pose 6-8 ms against the tick's
     1.25 ms), loaded from the cache here."""
-    from evals.warm import warm_balance_kernels
+    from host.kernwarm import warm_balance_kernels
 
     warm_balance_kernels(rig)
 

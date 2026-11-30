@@ -45,10 +45,10 @@ from source import provenance
 
 from plant.ball import BALLS, Ball, Drag, add_ball
 from plant.ballworld import BallWorld, add_world, place_table
-from control.certcap import certified
+from plant.certcap import certified
 from plant.reads import Reads
 from plant import hit, impact
-from control.balancer import pivot
+from plant.ball import pivot
 from plant.params import DETENT, DETENTS, FRICTION, OMEGA_C, drive
 from plant.bank import DriveBank
 from plant.drive import Drive
@@ -58,7 +58,7 @@ from plant.servo import MACHINE_VDC, ceiling, load, with_vdc
 from plant.macro import Macro
 from plant.stepper import BIG, Stepper
 from plant.visual import Visual, split, world_lowest
-from evals.whatif import set_j0
+from plant.whatif import set_j0
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"
 MM = 1e-3
@@ -176,7 +176,7 @@ class Plant(BallWorld, Reads):
     def ratio(self) -> float:
         return self.drive["ratio"]
 
-    set_j0 = set_j0  # the rotor inertia what-if (evals/whatif.py), for a plant as built
+    set_j0 = set_j0  # the rotor inertia what-if (plant/whatif.py), for a plant as built
 
     def f5(self, targets, speed: float, acc: int) -> None:
         """One F5 frame to every drive now: motor angles (rad, from pose 0), speed (RPM), acc (0–255)."""

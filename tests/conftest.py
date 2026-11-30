@@ -53,7 +53,7 @@ def pytest_configure(config) -> None:
     plant (13 s at load 40) on every pytest call."""
     _raise_fd_limit()
     if not hasattr(config, "workerinput"):  # the controller, or a run without workers
-        from evals.warm import ensure
+        from host.kernwarm import ensure
         if _uses_plant(config.args):
             ensure()
 
@@ -185,8 +185,8 @@ def collapsed(rig_json, collapse_file):
 
 @pytest.fixture(scope="session")
 def golf_offset_run() -> dict:
-    """host.record.record('golf', 'offset'): ~3 s of simulation, read by several modules (never changed by them)."""
-    from host.record import record
+    """evals.record.record('golf', 'offset'): ~3 s of simulation, read by several modules (never changed by them)."""
+    from evals.record import record
     return record("golf", "offset")
 
 

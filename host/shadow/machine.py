@@ -11,7 +11,7 @@ import dataclasses
 import numpy as np
 
 from plant.plant import Plant
-from evals.whatif import set_j0
+from plant.whatif import set_j0
 from host.emu.cmachine import CMachine, wired
 from host.machine import Status, machine_clocks
 

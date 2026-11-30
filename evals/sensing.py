@@ -2,7 +2,7 @@
 
 The plate wobbles (roll and pitch sines, `amp_deg`) under a ball let go off
 center; the host streams those poses and runs the sensor and estimator
-(evals/loop.py), reading frames with its belief of the plate pose
+(host/simtrial.py), reading frames with its belief of the plate pose
 (`belief`: its setpoint 4 ms earlier, or the setpoint; host/host.py). Compared
 with the truth:
 - frame: each frame's position against where the ball was at its exposure;
@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
-from evals.loop import Trial
+from host.simtrial import Trial
 from plant.plant import Plant
 from plant.sensor import CameraSpec
 

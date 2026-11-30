@@ -63,7 +63,7 @@ from space.space import FAST
 from twin.space import Space, current_signature
 
 from plant.ball import BALLS
-from control.balancer import pivot
+from plant.ball import pivot
 from kin.tilt import tilt_pose, toward
 from plant.plant import Plant
 

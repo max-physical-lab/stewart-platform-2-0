@@ -18,7 +18,7 @@
 #  5. runs where it was started (SP2_LOCAL=1), one worker (SP2_WORKERS=1).
 #
 #   sh tools/rtf.sh uv run python -m space.bench
-#   sh tools/rtf.sh --quiet-min 1 uv run python -m host.record sway
+#   sh tools/rtf.sh --quiet-min 1 uv run python -m evals.record sway
 # Test hooks: SP2_RTF_LOCK, SP2_RTF_LOAD (a fixed 1-min load), SP2_RTF_PCORES, SP2_RTF_POLL (s),
 # SP2_RTF_NO_TASKPOLICY.
 set -u
