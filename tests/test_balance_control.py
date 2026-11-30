@@ -77,7 +77,7 @@ def test_turning_about_the_pivot_does_not_throw_the_ball():
 
 
 def test_the_fitted_lag_is_a_few_milliseconds():
-    lag = fit_lag("golf")  # the live machine's (host/machine.py wired)
+    lag = fit_lag("golf")  # the live machine's (host/emu/cmachine.py wired: the C firmware)
     assert lag["gain"] == pytest.approx(1.0, abs=0.02) and 0.002 < lag["tau"] < 0.008
 
 

@@ -4,14 +4,14 @@ wire tap's records (host/shadow/wiretap.py; offline: a raw log's) and returns th
 
 Time: the shadow's plant time is link time plus `shift` (the tape host's). The tape host sends what the real host sent, the
 last real TARGET with tag ≤ t − shift − L_down (L_down = off − θ, the downlink's one-way delay, a 10 s sliding minimum),
-through the public SimMachine.send (encoder frame, as on the wire). Power commands are applied at their command time once
+through its machine's send (host/shadow/machine.py: the C firmware; the real encoder frame, as on the wire). Power commands are applied at their command time once
 their REPLY is known (refused: skipped; none within REPLY_TIMEOUT: applied if the real state changed); a reboot is skipped
 (the shadow has no per-leg boot) and noted. Anchors (host/shadow/anchor.py) pull the shadow onto the real readings; the plant
 runs PULL_S + HOLD_S meanwhile and the shift grows by it. Residuals (host/shadow/metrics.py) are scored at the real read
 times against the shadow's crank truth, recorded at every host tick. A call simulates for at most BUDGET wall s; a shadow
 more than CATCH_UP s behind skips ahead (masked `behind`) and anchors again.
-Known unmodelled (SD9): after a silence fault the real G474 forgets every leg's q (`fw_q_forget`) and refuses enable/release
-with qok_bad until each leg reboots; the Python firmware has no qok. Those readings are masked (the machine is not on) and
+Not replayed (SD9): after a silence fault the real G474 forgets every leg's q (`fw_q_forget`) and refuses enable/release
+with qok_bad until each leg reboots, and the shadow skips reboots. Those readings are masked (the machine is not on) and
 the block says `unmodeled: "qok_forget"` until the next anchor."""
 
 from __future__ import annotations

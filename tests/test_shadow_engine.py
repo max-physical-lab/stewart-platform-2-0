@@ -43,7 +43,7 @@ def real_run(seconds, f, cal=None, seed=SEED, extra=()):
         recs.append((t, UP, wire.encode(wire.StatusMsg(seq, m.status()))))
     r.on_tick.append(tap)
     r.advance(p.t + seconds)
-    return recs, m.fw._local(p.t) - p.t, (p, m)
+    return recs, m.status().now - p.t, (p, m)  # θ: the G474's clock less the link's
 
 
 def replay(shadow, recs, theta, cal=None, every=0.05):

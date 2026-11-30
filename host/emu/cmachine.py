@@ -21,6 +21,7 @@ import math
 import numpy as np
 
 from host import usb as usb_m
+from host.usb import Link
 from host import wire
 from host.calib import IDENTITY, TURN, Calib
 from host.machine import Status, machine_clocks
@@ -226,3 +227,13 @@ class CMachine:
 
     def idled(self, wake: float) -> None:
         pass
+
+
+def wired(plant, tim, rng: np.random.Generator, booted: bool = True) -> tuple[CMachine, Link]:
+    """The live machine around `plant` (its drives on clocks from machine_clocks; not yet stepped if `booted`): the C firmware on its
+    F5 timer `tim` and its USB link to the PC (host/usb.py: the PC's tick, both pipes), drawn from `rng`. `booted`: booted on at pose
+    0 (the fixture's boot); else a cold G474 configured where the legs lie (`off`, the drives off). The host's calibration of it:
+    `calibrate_host` (the magnets' zero error). The one wiring of the balance lag's fit (balance/loop.py fit_lag) and the shadow."""
+    m = CMachine(plant=plant, seed=int(rng.integers(2**31)), booted=booted, tim=tim)
+    m.boot() if booted else m.configure()
+    return m, Link(np.random.default_rng(rng.integers(2**63)), (tim[0], plant.t + tim[1]), m.status())

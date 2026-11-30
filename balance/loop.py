@@ -11,7 +11,7 @@ the camera and filter running), done at `t_base`.
 
 fit_lag: the platform's tilt lag on the live machine (host/live.py's: drawn
 from a fixed seed as a session draws its own, booted, the F5 speed at the
-host's cap, the host's 800 Hz ticks over USB, host/machine.py wired; the
+firmware's, the host's 800 Hz ticks over USB, host/emu/cmachine.py wired; the
 phase of the pose against a streamed sine about the pose origin, as a
 first-order lag; the balancer tilts about the pivot, with a translation the
 legs add): the host's expected pose for the filter's input (host/modes.py
@@ -29,8 +29,8 @@ import numpy as np
 from host.delivery import check_rate
 from host.dynamics import Dynamics, model_for
 from host.host import Follow, Host
-from host.emu.cmachine import CMachine
-from host.machine import machine_clocks, wired
+from host.emu.cmachine import CMachine, wired
+from host.machine import machine_clocks
 from host.modes import Balance, Policy
 from host.plan import plan_move
 from host.rate import RATE
@@ -129,14 +129,16 @@ def fit_lag(ball, f: float = 4.0, amp: float = 3.0, settle: float = 0.5, cycles:
         set_j0(p, j0)
     machine, link = wired(p, tim, rng)
     host = Host(p.rig, rate)
-    host.mode = Follow(lambda t: [0, 0, 0, amp * np.sin(2 * np.pi * f * t), 0, 0])
+    machine.calibrate_host(host)
+    host.mode = mode = Follow(lambda t: [0, 0, 0, amp * np.sin(2 * np.pi * f * t), 0, 0])
     run = Runner(host, machine, link=link)
+    run.step()  # the host's first tick: the sine's t = 0 (Follow.t0; the boot took plant time before it)
     t_end = settle + cycles / f
     ts, ys = [], []
-    while p.t < t_end:
+    while p.t - mode.t0 < t_end:
         run.step()
-        if p.t > settle and p.s % 5 == 0:
-            ts.append(p.t)
+        if p.t - mode.t0 > settle and p.s % 5 == 0:
+            ts.append(p.t - mode.t0)
             ys.append(p.pose()[3])
     t, y = np.array(ts), np.array(ys)
     z = 2 * np.mean(y * np.exp(-2j * np.pi * f * t)) / (-1j * amp)  # pose / command
