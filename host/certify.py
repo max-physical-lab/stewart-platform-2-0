@@ -76,11 +76,37 @@ class Job:
     undo: Callable[[], None] | None = None  # what the command changed ahead of the way out, put back if refused
 
     def progress(self, stage: str, fraction: float) -> None:
-        self.at = {"stage": stage, "percent": round(100 * min(max(fraction, 0.0), 1.0))}
+        self.at = at(stage, fraction)
 
     def state(self) -> dict:
-        waits = self.worker.waiting(self.future) if self.worker is not None and not self.at else None
-        return {**self.about, **({"stage": waits} if waits else self.at)}
+        return told(self.about, self.at, self.worker, self.future)
+
+
+def at(stage: str, fraction: float) -> dict:
+    """A walk's progress as the frames say it: {stage, percent}."""
+    return {"stage": stage, "percent": round(100 * min(max(fraction, 0.0), 1.0))}
+
+
+def told(about: dict, at_: dict, worker: Worker | None, future: CallFuture | None) -> dict:
+    """The frames' `certifying`: what is certified, and its stage: the walk's own, or until it reports one, why it has not started."""
+    waits = worker.waiting(future) if worker is not None and future is not None and not at_ else None
+    return {**about, **({"stage": waits} if waits else at_)}
+
+
+@dataclass
+class Watch:
+    """A worker call a command waits for (host/realmove.py: a Go certified and planned), said in the frames as a Job's is (`certifying`,
+    host/realframe.py): host/realscripts.py `_ask` sets its future and hands the call's progress to it (the reader thread writes `at` whole)."""
+    about: dict
+    worker: Worker
+    future: CallFuture | None = None
+    at: dict = field(default_factory=dict)
+
+    def progress(self, stage: str, fraction: float) -> None:
+        self.at = at(stage, fraction)
+
+    def state(self) -> dict:
+        return told(self.about, self.at, self.worker, self.future)
 
 
 class Walks:
@@ -97,6 +123,11 @@ class Walks:
             nominal(self.probe, self.safety.refuge)  # its queries compiled here, not in the first response's check
         except Exception as e:  # a warm-up only: the walks go on, `inside` compiles on its first call
             warnings.warn(f"certify: inside() warm-up failed ({type(e).__name__}: {e})", stacklevel=2)
+        from .realtwin import planner, rig_of
+        try:
+            planner(rig_of())  # the plans' drive model (1.4 s on felix), built with the worker, not in the first Go
+        except Exception as e:  # a warm-up only: plan_home builds it (and says why it cannot) when asked
+            warnings.warn(f"certify: planner warm-up failed ({type(e).__name__}: {e})", stacklevel=2)
 
     def inside(self, call, pose) -> bool:
         from .nominal import nominal  # `pose` inside the motion space as it is: what a disturbance's response asks
@@ -118,7 +149,7 @@ class Walks:
 
     def plan_home(self, call, start, home, rate: float, speed: float = 0.5):
         from .realsession import home_plan, rig_of  # the certified, planned way home (host/realsession.py), a small picklable plan
-        return home_plan(self.safety, rig_of(), rate, start, home, speed)
+        return home_plan(self.safety, rig_of(), rate, start, home, speed, call.cancelled, call.progress)
 
     def save_run(self, call, run, trim, name: str, label: str, meta: dict, out: str, sent: list | None = None, tapes: str | None = None) -> dict:
         from . import realrecord  # a recorded run's file, made here (host/realrecord.py make), in the session's folders

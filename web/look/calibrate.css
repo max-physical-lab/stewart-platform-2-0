@@ -18,8 +18,5 @@
 .cal-board[data-tone="bad"] { color: var(--bad-ink); font-weight: var(--weight-strong); }
 .cal-charts { display: grid; grid-template-rows: 150px 90px; gap: 4px; padding: 4px; background: var(--panel); border-radius: var(--radius-field); }
 .cal-legtable tr.hot td { color: var(--bad-ink); font-weight: var(--weight-strong); }
-.cal-progress { align-items: center; }
-.cal-progress progress { flex: 1; min-width: 120px; height: 8px; accent-color: var(--ok-ink); }
-.cal-progress .cal-note { margin: 0; }
 .cal-vision > .cal-note[data-tone="ok"] { color: var(--ok-ink); }
 .cal-vision > .cal-note[data-tone="bad"] { color: var(--bad-ink); }

@@ -5,7 +5,9 @@ outside it is left by its way out: host/safety.py move), planned at `speed` (0 <
 host/plan.py: T = Tmin / speed) and run as the host's mode `Go` from the tick that installs it. Certified and planned in the certify worker's
 process (host/certify.py: on this process's GIL the tick would be made late by seconds), under what host/realscripts.py asks of a start: the
 machine on and its pose known, nothing already running, the lease the page's. The move ends in a Hold at its target the moment its time
-is up (`RealLive._watch`), or when its page is gone, a Stop comes, or the machine leaves `on`."""
+is up (`RealLive._watch`), or when its page is gone, a Stop comes, or the machine leaves `on`. While it is certified and planned the frames
+say where that is (`certifying`: {move, mode, stage, percent}, as the simulated way out's): ~0.1 s on felix, seconds for a way out or a
+worker still building."""
 
 from __future__ import annotations
 
@@ -52,7 +54,12 @@ def start(live, page, msg: dict) -> None:
     epoch = live._stop_epoch  # (a Stop from now on voids this Go, even after an Enable: `drive`)
     with s.runner.lock:
         since = s.host.setpoint.copy()  # what the certification starts from: `drive` looks at it again
-    plan = _ask(certify.worker(p.signature), "plan_home", since, target, s.runner.rate, float(speed))
+    walks = certify.worker(p.signature)
+    live.planning = certify.Watch({"move": target.tolist(), "mode": "move"}, walks)  # the frames' `certifying` meanwhile (host/realframe.py)
+    try:
+        plan = _ask(walks, "plan_home", since, target, s.runner.rate, float(speed), watch=live.planning)
+    finally:
+        live.planning = None
     if not dry:
         live.drive(page, Go(plan, s.runner.next), None, since, epoch)
         s.mode = "move"

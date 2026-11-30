@@ -93,10 +93,13 @@ def trajectory(script: Script, home, rate: float) -> tuple[list[float], list]:
     return times, poses
 
 
-def _ask(walks, name: str, *args):
+def _ask(walks, name: str, *args, watch: certify.Watch | None = None):
     """`walks.call(name, *args)` and its answer within LIMIT s. Past it the call is cancelled (the worker stops it at its next sample) and, if it is
-    still running after certify.GRACE, its child is restarted (host/certify.py Certifier does the same): the next start does not queue behind it."""
-    f = walks.call(name, *args)
+    still running after certify.GRACE, its child is restarted (host/certify.py Certifier does the same): the next start does not queue behind it.
+    `watch`: told the call and its progress (what the frames say while it runs)."""
+    f = walks.call(name, *args, progress=None if watch is None else watch.progress)
+    if watch is not None:
+        watch.future = f
     try:
         return f.result(LIMIT)
     except TimeoutError:

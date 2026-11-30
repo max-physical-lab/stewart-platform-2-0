@@ -161,7 +161,7 @@ function build(app, link, first) {
     mode = m;
     poseCtl.select(m); // its template: six axes (Stream, Move), the menu (Script), Auto's words, Hold's
     collision.show(slider(m), 'Streaming or Move');
-    for (const n of [...move.tail, ...move.notes]) n.hidden = m !== 'move';
+    move.show(m === 'move');
     catcher.show(m === 'balance');
     now.reset('…');
     move.cancel();

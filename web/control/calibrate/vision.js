@@ -10,7 +10,7 @@
 import { timeChart, makeFeed } from '../chart/timechart.js';
 import { liveSwitch } from '../liveswitch.js';
 import { num } from '../readout.js';
-import { el, put, tag } from '../ui.js';
+import { el, progressRow, put, tag } from '../ui.js';
 
 const LEGS = [0, 1, 2, 3, 4, 5];
 const MIN_SPAN = 60; // s: the timeline's width before a minute of rows exists (then it widens to show them all)
@@ -51,8 +51,7 @@ export function visionCal({ send }) {
   const calib = tag(el('button', { class: 'btn primary', type: 'button', hidden: '',
     title: 're-zero the legs the camera sees off to where it sees them, then measure again (nothing moves; off or stopped)',
     onclick: () => send({ type: 'calrun', action: 'vision.apply' }) }, 'Calibrate'), 'calrun.vision.apply', 'cal-vision-apply');
-  const bar = el('progress', { max: 1, value: 0 }), stepText = el('span', { class: 'cal-note' }, '');
-  const busyRow = el('div', { class: 'cal-row cal-progress', hidden: '' }, bar, stepText);
+  const busy = progressRow();
   const outcome = el('p', { class: 'cal-note', role: 'status', hidden: '' }, '');
   const cells = LEGS.map((i) => ({ e: el('td', {}, '–'), tr: null, i }));
   const table = el('table', { class: 'cal-legtable' }, el('thead', {}, el('tr', {}, el('th', {}, 'leg'), el('th', {}, 'true − read °'))),
@@ -61,7 +60,7 @@ export function visionCal({ send }) {
   const off = el('section', { class: 'cal-vision-off' }, table, when);
   const live = el('section', { class: 'cal-vision-live cal-charts', hidden: '' }, legs.box, px.box);
   const root = el('section', { class: 'cal-vision' }, el('div', { class: 'cal-row' }, sw.root, el('span', { class: 'gap' }), el('b', { class: 'cal-note' }, 'Download'), dl),
-    board, el('div', { class: 'cal-row' }, measure, calib), busyRow, outcome, live, off);
+    board, el('div', { class: 'cal-row' }, measure, calib), busy.root, outcome, live, off);
 
   const paintBoard = (r, busy) => {
     if (!r) { put(board, busy ? 'measuring…' : 'board: not measured yet'); board.dataset.tone = ''; return; }
@@ -102,12 +101,8 @@ export function visionCal({ send }) {
       calib.hidden = !over.length && d.progress?.job !== 'calibrate';
       if (over.length) put(calib, `Calibrate legs ${over.join(', ')}`);
       const p = d.progress;
-      busyRow.hidden = !p;
-      if (p) {
-        bar.max = Math.max(1, p.n);
-        bar.value = p.k;
-        put(stepText, `${p.job === 'calibrate' ? 'calibrating' : 'measuring'}${p.step ? ` · ${p.step}` : ''}${p.n > 1 ? ` · ${p.k}/${p.n}` : ''}`);
-      }
+      busy.show(p && { value: p.k, max: p.n,
+        text: `${p.job === 'calibrate' ? 'calibrating' : 'measuring'}${p.step ? ` · ${p.step}` : ''}${p.n > 1 ? ` · ${p.k}/${p.n}` : ''}` });
       const res = d.result;
       outcome.hidden = !res;
       if (res) {

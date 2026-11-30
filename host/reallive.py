@@ -61,6 +61,7 @@ class RealLive(Stops, Drive):
         self.crank = None
         self.wall: RealWall | None = None  # the collision wall a non-crank rig's Stream and ranges walk (host/realwall.py RealWall, host/realrig.py attach): None on a crank rig
         self.vision: VisionCal | None = None  # the vision calibration (host/visioncal.py, host/realrig.py attach)
+        self.planning = None  # a Go being certified and planned (host/realmove.py: certify.Watch), the frames' `certifying`
         self.shadow = None  # the shadow beside this machine (host/shadow/attach.py): None when SP2_SHADOW is off
         self.policy = verbs.policy_for(spec.kind)  # the rows on this machine's kind (an emulator's include its time: host/emutime.py)
         self.inbox = Inbox(self.policy)

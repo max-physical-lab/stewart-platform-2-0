@@ -138,6 +138,20 @@ export function note(lines = 0) {
   } };
 }
 
+// A host job's live progress (Move's planning, the vision calibration's stills): a bar and its words, hidden while none runs.
+// show({value, max, text}): value null = the bar runs with no measure (a stage that says no fraction yet); show(null): hidden.
+export function progressRow() {
+  const bar = el('progress', { max: 1 }), words = el('span', { class: 'note' }, '');
+  const root = el('div', { class: 'progress-row', role: 'status', hidden: '' }, bar, words);
+  return { root, show(p) {
+    root.hidden = !p;
+    if (!p) return;
+    bar.max = Math.max(1, p.max ?? 1);
+    if (p.value == null) bar.removeAttribute('value'); else bar.value = p.value;
+    put(words, p.text);
+  } };
+}
+
 // A node's text, written only when it changes (every panel's repaint: no DOM churn while nothing moves).
 export const put = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 

@@ -6,17 +6,23 @@
 // is not checked); it checks first when the verdict is missing. Go while the sliders' latest pose is still the
 // host's to decide (target.js: answered, not yet sure) waits for that decision and goes to it, never to the
 // target before it (X82: Go right after the sliders were set sent the old target).
+// The job's row (ui.js progressRow) is this Go's live progress: its planning (the host's stages as the frames say them, `certifying`:
+// certified and planned off the host's tick, ~0.1 s, seconds for a way out or a worker still building), then the move; the status line
+// says only how it ended or why Go waits.
 import { num } from './readout.js';
-import { wayOut } from './status.js';
-import { button, el, note, tag } from './ui.js';
+import { button, el, note, progressRow, tag } from './ui.js';
 
 // running() -> the host is connected; go(target, speed) sends the move; decided() -> the sliders' latest pose is decided
 // (pose.js), and decision() is called by the caller each time one is.
 export function movePanel({ running, go: send, getTarget, check, decided = () => true }) {
   let verdict = null, pendingGo = false, plan = null;
   let awaiting = false; // Go was pressed before the sliders' latest pose was decided: it goes once it is
-  let line = null; // what progress() last wrote on the status line: 'moving' | 'way out' (cleared when the move it showed ends)
-  const status = note(1), info = note(1); // live lines: Go's progress (or why not), its plan
+  let line = null; // what progress() last showed: 'moving' | 'planning' (cleared when the move it showed ends)
+  let asked = null; // performance.now() when this page's Go was sent, until the host answers it (planned or refused)
+  const status = note(1), info = note(1), job = progressRow(); // how Go ended (or why not), its plan, its live progress
+  const planning = (c) => job.show({ value: c?.percent ?? null, max: 100, text: ['planning', c?.stage, c?.percent != null && `${c.percent} %`,
+    asked != null && `${((performance.now() - asked) / 1e3).toFixed(1)} s`].filter(Boolean).join(' · ') });
+  const moving = (m) => job.show({ value: m.progress, max: 1, text: `moving ${num(100 * m.progress, 0)} %` });
   const range = el('input', { type: 'range', min: 5, max: 100, step: 5, value: 60,
     title: 'speed: the share of the fastest move the drives allow' });
   const out = el('output', {}, '60 %');
@@ -34,14 +40,19 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
     if (verdict !== 'clear') { pendingGo = true; status.set('checking the target…'); check(); return; }
     pendingGo = false;
     if (!running()) { status.set('not connected to the host', 'bad'); return; }
-    status.set('planning…');
+    asked = performance.now();
+    status.set('');
+    planning(null);
     send(getTarget(), speed.get() / 100);
   }
 
+  const tail = [el('label', { class: 'speed' }, range, out), goBtn];
   return {
-    // on the Target window's last row, then its two lines under it
-    tail: [el('label', { class: 'speed' }, range, out), goBtn],
-    notes: [status.root, info.root],
+    // on the Target window's last row, then its lines under it
+    tail,
+    notes: [job.root, status.root, info.root],
+    // Move mode shown or not (main.js setMode): the job's row shows only while a job runs (progressRow), so it is not shown here
+    show: (on) => { for (const n of [...tail, status.root, info.root]) n.hidden = !on; if (!on) job.show(null); },
     // why Go waits (null: it does not): disabled with the reason as its title, and said on the line
     gate: (why) => {
       if (blocked && !why) status.set('');
@@ -66,24 +77,29 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
     planned: (p) => {
       plan = p;
       const b = p.binding ? `${p.binding.kind} limit, leg ${p.binding.leg}` : 'already there';
-      info.set(`T ${(p.T * 1e3).toFixed(0)} ms (fastest ${(p.Tmin * 1e3).toFixed(0)} ms, ${b})`);
-      status.set(`moving ${num(0, 0, 3)} %`); // a move shorter than a frame is never seen in progress
+      const took = asked == null ? '' : `, planned in ${((performance.now() - asked) / 1e3).toFixed(1)} s`;
+      asked = null;
+      info.set(`T ${(p.T * 1e3).toFixed(0)} ms (fastest ${(p.Tmin * 1e3).toFixed(0)} ms, ${b}${took})`);
+      moving({ progress: 0 }); // a move shorter than a frame is never seen in progress
       line = 'moving';
     },
-    // m: the move's progress (any page's); certifying: its way out of a rest outside the motion space, being certified.
-    // A move ends 'arrived' only when this page planned it; another page's just leaves the line
+    // every frame: m, the move's progress (any page's); certifying, a move being certified and planned (its stage, percent). This page's
+    // Go not answered yet is shown planning (its time) between them. A move ends 'arrived' only when this page planned it; another
+    // page's just leaves the line
     progress: (m, certifying) => {
-      if (certifying) { status.set(`planning way out… ${wayOut(certifying)} (${certifying.stage ?? 'starting'})`); line = 'way out'; }
-      else if (m) { status.set(`moving ${num(100 * m.progress, 0, 3)} %`); line = 'moving'; }
+      if (certifying) { planning(certifying); line = 'planning'; }
+      else if (m) { moving(m); line = 'moving'; }
+      else if (asked != null) planning(null);
       else if (line) {
         const mine = plan !== null && line === 'moving';
+        job.show(null);
         status.set(mine ? 'arrived' : '', mine ? 'ok' : '');
         line = null;
         plan = null; // arrived: a later move is another page's
       }
     },
-    failed: (msg) => { pendingGo = awaiting = false; line = null; status.set(msg, 'bad'); }, // this page's Go, refused
+    failed: (msg) => { pendingGo = awaiting = false; asked = line = null; job.show(null); status.set(msg, 'bad'); }, // this page's Go, refused
     // a mode change: no Go waits, no move is shown
-    cancel: () => { pendingGo = awaiting = false; plan = null; line = null; status.set(''); info.set(''); },
+    cancel: () => { pendingGo = awaiting = false; plan = asked = line = null; job.show(null); status.set(''); info.set(''); },
   };
 }

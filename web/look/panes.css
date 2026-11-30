@@ -148,3 +148,8 @@ canvas[data-cur=hands] { cursor: grab; }
 .machine-edge { position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 1000; pointer-events: none; background: var(--sky); }
 .machine-edge[data-kind="emu"] { background: var(--amber, var(--warn-ink)); } .machine-edge[data-kind="real"] { background: var(--red); }
 .card .force { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .card .reboot { display: flex; gap: 6px; flex-wrap: wrap; }
+
+/* a host job's live progress (ui.js progressRow: Move's planning, the vision calibration) */
+.progress-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+.progress-row progress { flex: 1; min-width: 120px; height: 8px; accent-color: var(--ok-ink); }
+.progress-row .note { margin: 0; flex: 0 1 auto; }

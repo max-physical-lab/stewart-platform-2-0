@@ -91,7 +91,7 @@ def frame(live) -> dict:
         driver=leasing.driver(live), lease=leasing.lease_frame(live), power_can=can,
         machine=machine(live.spec, lost, absent=live.absent), shadow=_shadow_block(live),
         host={"t": t, "mode": mode, **blk, "target": blk["setpoint"], "targetJoints": tj,
-              **hostframe.no_mode(script=script, move=move, **_walk(live)), "link": _finite(link), "tick": run.jitter(), "failed": failed,
+              **hostframe.no_mode(script=script, move=move, certifying=_planning(live), **_walk(live)), "link": _finite(link), "tick": run.jitter(), "failed": failed,
               "late_frames": live.late_frames},
         **({"legs": live.crank.snap} if live.crank is not None else {}),
         **({"sim": sim} if (sim := emuworld.sim_block(live, time_)) is not None else {}),
@@ -119,6 +119,12 @@ def machine(spec, lost: str | None, absent: bool = False) -> dict:
 def _finite(d: dict) -> dict:
     """The link's counters for JSON: a NaN (none yet) is null."""
     return {k: (None if isinstance(v, float) and not np.isfinite(v) else v) for k, v in d.items()}
+
+
+def _planning(live) -> dict | None:
+    """A Go being certified and planned (host/realmove.py): the simulation's `certifying` (what, its stage and percent)."""
+    w = live.planning
+    return None if w is None else w.state()
 
 
 def _walk(live) -> dict:

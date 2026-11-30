@@ -81,11 +81,11 @@ test('a page draws its own sliders while the host says the target is its', async
   assert.ok(!l.leads(3));
 });
 
-test('a way out being certified, and a leg folded past its toggle, are said as such', () => {
+test('a move or a way in being planned, and a leg folded past its toggle, are said as such', () => {
   assert.equal(status(frame({ mode: 'move', certifying: { move: [0, 0, 30, 0, 0, 0] } }), { mode: 'move', goal: [0, 0, 30, 0, 0, 0] }).text,
-    'planning way out… ');
+    'planning…');
   const c = status(frame({ mode: 'hold', certifying: { mode: 'balance', stage: 'the straight line', percent: 40 } }), { mode: 'balance' });
-  assert.equal(c.text, 'planning way out… 40 %'); // a mode's way in: not "no ball" while it is planned
+  assert.equal(c.text, 'planning… 40 %'); // a mode's way in: not "no ball" while it is planned
   assert.match(c.say, /^the straight line:/);
   const folded = { lost: 'leg 4 is folded through the line of the rod', folded: [4], power: { state: 'off', drives: [], fault: null } };
   const s = status(frame(folded), { mode: 'idle' });
