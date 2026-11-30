@@ -70,23 +70,22 @@ def test_a_fast_verdict_is_the_poses_alone(space, stops):
             assert a == b, x
 
 
-def test_the_kinematic_gate_admitted_a_rod_in_its_motor_block_the_fast_one_stops_short(space):
-    to = [0, 0, 30, -40, 0, 0]  # roll from home: the kinematic walk stops at an R1 limit, -27.9°
-    k = _walk(space, to, False)
-    assert k.pose[3] < -27 and "R1 limit" in k.stop["text"]
-    pairs = space.report(k.pose)["pairs"]
-    assert any(p["d"] < -2 and "motor_block" in p["a"] and p["b"].endswith("rod/rod") for p in pairs)  # 2.7 mm deep
-    f = _walk(space, to, FAST)
-    assert -20 < f.pose[3] < -15 and f.stop["type"] == "bound", f.stop  # the clamps, near -17.9°
+def test_the_fast_gate_stops_no_later_than_the_kinematic_one_and_short_of_any_contact(space):
+    """Roll from home. On the 68.8 mm crank the kinematic walk stopped at an R1 limit with a rod 2.7 mm into its motor block,
+    the fast one at the clamps (-17.9°); on the 108.6 mm crank both stop at L0's R1 limit, -36.4°, no pair in contact."""
+    to = [0, 0, 30, -40, 0, 0]
+    k, f = _walk(space, to, False), _walk(space, to, FAST)
+    assert k.stop is not None and f.stop is not None and f.pose[3] >= k.pose[3] - 0.02, (k.pose, f.pose)  # (each walk bisects to TOL 0.01)
+    assert not [p for p in space.report(f.pose)["pairs"] if p["d"] < 0]
 
 
-@pytest.mark.parametrize("k, end, wall", [(3, -40, -17.9), (1, -80, -34.7)])  # phase 1's two examples
-def test_from_home_the_stream_stops_at_or_inside_the_mesh_wall(space, k, end, wall):
+@pytest.mark.parametrize("k, end", [(3, -40), (1, -80)])  # phase 1's two examples (the walls: -39.2°, -63.1 mm on the 108.6 mm crank)
+def test_from_home_the_stream_stops_at_or_inside_the_mesh_wall(space, k, end):
     to = home().copy()
     to[k] = end
     f, m = _walk(space, to, FAST), _walk(space, to, True)
     tol = 0.02  # the walks' bisection (TOL 0.01) and the mesh walk's back-off
-    assert f.pose[k] >= m.pose[k] - tol and f.pose[k] >= wall - tol, (f.pose[k], m.pose[k])
+    assert m.stop is not None and f.pose[k] >= m.pose[k] - tol, (f.pose[k], m.pose[k])  # the mesh wall ends it short of `end`
 
 
 # phase 2 on felix (seed 2): rays whose fast stop the mesh test refused — the fast
