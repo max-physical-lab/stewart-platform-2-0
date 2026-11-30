@@ -20,7 +20,7 @@ import sys
 import urllib.error
 import urllib.request
 
-from . import paths
+from core import paths
 
 OK, REFUSED, UNREACHABLE = 0, 2, 3
 

@@ -17,7 +17,7 @@ from pathlib import Path
 
 from . import calhist
 from .calhist import Entry, canonical
-from ..paths import calibration_path
+from core.paths import calibration_path
 
 HOST_KEYS = ("legmap", "sign", "turns", "zero", "current_ma")
 STORE_KEYS = ("rev", "write", "host_writes", "geom")  # (the store's own: an actor's change to `geom` is counted, see update)

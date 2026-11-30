@@ -75,7 +75,7 @@ def sensor(spec: str, cam: Camera, clock: Callable[[], float] | None = None, dec
     `DEFAULTS`' keys. Decoys are the host's pose's business: only the camd sensor is bright-only and has none here."""
     kind, arg = parse(spec)
     if kind == "camd":
-        from host import paths
+        from core import paths
 
         if decoys is not None:
             raise ValueError("camd: decoys need the host pose (docs/unify-plan P3 R7)")

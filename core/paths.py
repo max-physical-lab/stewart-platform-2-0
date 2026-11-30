@@ -108,7 +108,7 @@ def table() -> str:
 
 
 def main(argv: list[str]) -> int:
-    """python -m host.paths url sim | port camd | bind camd | ssh felix | state | table"""
+    """python -m core.paths url sim | port camd | bind camd | ssh felix | state | table"""
     try:
         match argv:
             case ["url", s]: print(url(s))

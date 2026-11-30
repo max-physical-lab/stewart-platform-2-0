@@ -16,7 +16,7 @@ import urllib.request
 
 from aiohttp import web
 
-from host import paths
+from core import paths
 
 CAMD = paths.url("camd")
 STATUS_TTL = 1.0  # s: health() asks camd at most this often (calreads.status and frame.cal read it per frame)

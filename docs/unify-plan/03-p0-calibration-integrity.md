@@ -1,6 +1,6 @@
 # 03 P0：校準寫入完整性（資料遺失 bug、單一寫入 API、歷史快照）
 
-> **整合勘誤（2026-11-28，優先於本章其餘內容；見 [00-README](00-README.md)）**：零點套用的唯一入口是 `calrun.zero.apply`（12 §3.5、00-R2）；P4.1a（`host/paths.py`）排在 P0.1 之前（10-C12，00-README §7 的 M0）。
+> **整合勘誤（2026-11-28，優先於本章其餘內容；見 [00-README](00-README.md)）**：零點套用的唯一入口是 `calrun.zero.apply`（12 §3.5、00-R2）；P4.1a（`core/paths.py`）排在 P0.1 之前（10-C12，00-README §7 的 M0）。
 
 > 本章是 P0 的執行章。基準：oscar `main` = `3ba6e417`；felix 主 checkout `7fb8fb62`；felix 正在跑的 daemon 來自 `~/tmp/sp2/z-wt`（HEAD `004825d7`）。
 > 本階段代碼唯讀：本章只寫「要做什麼、怎麼驗」，沒有改任何程式、沒有跑測試或建置。
@@ -660,7 +660,7 @@ F1–F19 逐條複查結果見 5.1，沒有發現與碼矛盾之處；唯一的�
 | P1.10 | 跑閘 H0–H3 與 P0.7 真匯入 |
 | P3.4 | boardcal 以 `vision:*` actor 寫 `lens`、`board`（加進 `ACTOR_KEYS`）；`calrun.zero.apply` 呼叫 `rezero.rezero`，所以 journal 也保護視覺 zero |
 | P3.5 | `calcli` 函式包成 ws 動詞（列在 12 §3.5）：`cal.status／history／diff`（免租約）、`calrun.signoff／restore／restamp／trim.discard`（租約；signoff 只准人類頁，U3） |
-| P4.1 | `calib.default_path()` 經 `host/paths.py` 解析；history 隨路徑 |
+| P4.1 | `calib.default_path()` 經 `core/paths.py` 解析；history 隨路徑 |
 | P4.2 | 部署閘在 `pending` 存在時也拒絕 |
 | P4.4 | 在鎖內複製現行檔＋history 並驗 sha256 |
 | P5 | `Applied` 經 `CalFile` 讀，所以 stale／superseded 語意適用 |

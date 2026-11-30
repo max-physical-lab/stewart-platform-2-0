@@ -20,7 +20,7 @@ import select
 import time
 from typing import Protocol
 
-from .. import owner
+from core import owner
 from .linklog import EventLog, RawLog  # noqa: F401 — re-exported
 
 WRITE_TIMEOUT = 0.005  # s a write may wait for the pipe (the emulator's pty, and anything not the real port): the tick is 1.25 ms, a CDC write

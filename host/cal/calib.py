@@ -31,7 +31,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .. import paths
+from core import paths
 from ..link.wire import CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN, ConfigCmd
 from ..link.wiremsg import N
 VERSION = 1

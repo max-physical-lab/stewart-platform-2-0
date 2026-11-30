@@ -23,7 +23,7 @@
 
 | 做 | 不做（原因） |
 |---|---|
-| `host/paths.py`、`deploy/endpoints.json`、`deploy/*`、`host/{preflight,deployinfo,deploygate,tape,tapeout,tapestat,tape_export}.py`、`tools/sp2migrate.py`、`web/replay/{kinds,compare}.js`、hw-console 的原子寫入／索引修補 | 不改 **159 檔簽章 closure** 內任何檔（`tools/closure-guard.py`；〔✔〕本次實算 159，見 §6 F5） |
+| `core/paths.py`、`deploy/endpoints.json`、`deploy/*`、`host/{preflight,deployinfo,deploygate,tape,tapeout,tapestat,tape_export}.py`、`tools/sp2migrate.py`、`web/replay/{kinds,compare}.js`、hw-console 的原子寫入／索引修補 | 不改 **159 檔簽章 closure** 內任何檔（`tools/closure-guard.py`；〔✔〕本次實算 159，見 §6 F5） |
 | 把 `host/legs/{record,runstat}.py` 併入 `host/tapes/tape.py`／`tapestat.py`（留一個版本的 re-export shim，P4.5 刪） | 不合併 `host/frf.py` 與 `host/legs/frf.py`（演算法不同；`docs/entrypoints.md:38` 已記；沒有數值 A/B 前不動） |
 | 讀舊 tape/0（163 份 felix 真機 tape）時在 reader 正規化 | **不改寫任何舊檔**；不批次轉換成 `hwc.run/1`（使用者挑要看的才轉） |
 | `hwc.run` 的**行為**修補（原子寫、索引競態、`?vs=` 不被洗掉） | 不改 `hwc.run/1` schema（凍結，只加不改）；新增的 `meta.kind`、`meta.tape` 屬 free-form `meta` |
@@ -35,7 +35,7 @@
 
 | 依賴 | 對 P4 的意義 | 沒到時怎麼辦 |
 |---|---|---|
-| 無（P4.1a、P4.3a、P4.7 可立刻做） | `host/paths.py` 必須在 **P0.1 之前**進 main（讓 `calstore`、P0.7 `calimport` 第一個 commit 就寫 `paths.calibration_path()`） | — |
+| 無（P4.1a、P4.3a、P4.7 可立刻做） | `core/paths.py` 必須在 **P0.1 之前**進 main（讓 `calstore`、P0.7 `calimport` 第一個 commit 就寫 `paths.calibration_path()`） | — |
 | P0.1／P0.7（`host/cal/calstore.py`、校準遷移） | `tape.calibration_identity()` 委派給 `calstore.identity()` → `{sha, rev, legacy}`；`~/sp2-state/calibration.json` 由 P0.7 寫 | P0 未到：`calibration_identity()` 用 `hashlib.sha256` 讀 `paths.calibration_path()`，`rev=None`、`legacy=None` |
 | P1.1（`Session.view()`） | `/api/deploy.power`、部署閘 2 的 `deploy_pending` | 未到：`power` 缺省，閘只靠 `launchctl` pid＋`/api/deploy` 不可達規則，並在 `docs/deploy.md` 標「P1.1 前 real 部署一律需人在場」 |
 | P1.5（`machsel.describe`） | `/api/deploy.machine` 與 `hello.machineInfo` 共用一個函式 | 未到：P4.2a 先建 `machsel.describe()`，P1.5 直接用 |
@@ -55,7 +55,7 @@
 2. felix 上 `launchctl list | grep com.stewart2` 只有 `com.stewart2.{sim,real,camd,backup}`（real、camd 視 P1.10／P3.10 進度），沒有 `com.stewart2.twin`；`curl -s http://<felix>:8730/api/deploy | jq -r .sha` 等於 `git rev-parse --short=12 origin/main`（部署當下）。
 3. `~/sp2-state/deploy.log` 每次部署有 `phase: live` 一行；`sh deploy/deploy-felix.sh sim <prev-sha>` 回滾實測成功一次。
 4. `uv run python -m host.server --check` 在 oscar（sim）15 s 內 exit 0；`--machine real:/dev/null --check` exit 1 且**沒有開序列埠**。
-5. `tests/test_real_no_sim_imports.py` 的 `MODULES` 包含 `host.tapes.tape`、`host.tapes.tapeout`、`host.tapes.tapestat`、`host.paths`、`host.deployinfo`、`host.deploygate`、`host.served.realrecord`，且通過。
+5. `tests/test_real_no_sim_imports.py` 的 `MODULES` 包含 `host.tapes.tape`、`host.tapes.tapeout`、`host.tapes.tapestat`、`core.paths`、`host.deployinfo`、`host.deploygate`、`host.served.realrecord`，且通過。
 6. felix 上 163 份舊 tape 複製到 `~/sp2-state/tapes/legacy/`，`MANIFEST.sha256` 全部相符；`tape.read` 讀這 163 份 0 例外、`schema == "sp2.tape/0"`。
 7. 在 emu 上 `host.client run excite --record <name>` 同時寫出 tape（`.tape.jsonl.gz`）與 `hwc.run/1` 衍生檔，`document(Run.from_tape(tape))` 與衍生檔位元組相同。
 8. 回放頁：10 份既有 sim run 行為不變；一份 `tape-legs` 與一份 emu `script` run 能播；`?run=A&vs=B` 在重新整理後仍在。
@@ -123,7 +123,7 @@
 | N12 | 「68.8」的真正曲柄引用：`CLAUDE.md:8`、`README.md:41`（68.80）、`docs/mechanism.md:31`（68.80）、`docs/process/README.md:137`（歷史，不動）；其餘 `68.8` 命中是別的數字（`docs/rl.md:102` 的 planner 數字、`docs/simulation.md`、`docs/mechanics.md` 等），**不能**用裸 `68.8` 當「過時字串」檢查 | `git grep -n "68\.8"` |
 | N13 | `cad/hardware.json:2 "crank_len": 108.6`，`:4` 註明 CAD 是 68.8、STEP 重匯後刪除此鍵 | 讀 `cad/hardware.json` |
 | N14 | `ident/skiplanding.py:97` 的 `--rig` 預設 `ASSETS / "rig.json"` 已經是**這份 checkout 自己的** build；改成 `paths.rig_json()` 不改行為，只在該模組不再需要 `ASSETS` 時才能省掉 `plant.plant` import | `ident/skiplanding.py:97,101` |
-| N15 | felix `~/deploy` 內只有 `sp2-live`（`56a18328`）；oscar 沒有 `~/deploy`；`deploy/`、`host/paths.py`、`host/crankrig/`、`host/shadow/`、`tests/test_paths.py`、`tests/test_entrypoints.py` 目前都**不存在** | `ls`（兩台） |
+| N15 | felix `~/deploy` 內只有 `sp2-live`（`56a18328`）；oscar 沒有 `~/deploy`；`deploy/`、`core/paths.py`、`host/crankrig/`、`host/shadow/`、`tests/test_paths.py`、`tests/test_entrypoints.py` 目前都**不存在** | `ls`（兩台） |
 | N16 | `web/replay/main.js` 100 行；`kind === 'script'` 分支在 `:52`（onLoad）與 `:77`（onFrame）；sim-ball 本體 `:61-72`、`:83-93`；`m.hits` 直接讀（`:68`）所以非 sim-ball 的 meta 會丟例外 | 讀 `web/replay/main.js` |
 | N17 | `host/served/realrecord.py` 現況：156 行；`Recording.__init__`（`:48-56`）只擋 `OUT/<name>.json` 存在；`unique()`（`:114-120`）卻會悄悄改名 `-2`、`-3`；`make()`（`:123-135`）；`meta["rate"]`（`:68`）與 `host/served/realcmd.py:94 meta["hz"]` 重複同一個值 | 讀碼 |
 | N18 | `host/tapes/runlog.py` 現況：`Run.save` 寫 npz（`:75-86`）、`Run.load`（`:88-97`）要求 `d["frame_truth_t"]` 必存在（`:97`）；`Health` 是欄位式陣列（`:29-50`，`FIELDS`＋`BUS_FIELDS` 是 core、`LEG_FIELDS` 是每腿 6 個），所以 `from_tape` 直接建 `Health(True, t, core, leg)`，不需要 `Health.of` | 讀 `host/tapes/runlog.py:27-97` |
@@ -244,11 +244,11 @@ oscar／dev／測試的預設 `SP2_STATE_DIR` 不設 → `ROOT/design/out`，所
 
 每步：**檔案**（增／改／刪）、**函式／類別**、**行為**、**測試**（按名稱）、**驗收**（可量測）、**commit 邊界**、**回滾**。合併閘每步都是 `npm run lint` + `npm run test:changed` + `closure-guard`＝0；felix 端無 commit 的步驟標 **[felix]**。
 
-### P4.1a — `host/paths.py` 與 `deploy/endpoints.json`（P0.1 之前）
+### P4.1a — `core/paths.py` 與 `deploy/endpoints.json`（P0.1 之前）
 
-**檔案（增）**：`deploy/endpoints.json`（§8.2）、`host/paths.py`（≤150 行，只 import stdlib）、`tests/test_paths.py`。
+**檔案（增）**：`deploy/endpoints.json`（§8.2）、`core/paths.py`（≤150 行，只 import stdlib）、`tests/test_paths.py`。
 
-**`host/paths.py` 介面**：
+**`core/paths.py` 介面**：
 ```python
 ROOT: Path
 def state_dir() -> Path          # $SP2_STATE_DIR 或 ROOT/"design"/"out"
@@ -262,12 +262,12 @@ def rig_json() -> Path           # ROOT/"web"/"assets"/"rig.json"（沒有環境
 def endpoints() -> dict          # 讀 deploy/endpoints.json；$SP2_ENDPOINTS 只給測試；lru_cache
 def url(service) -> str; def port(service) -> int; def bind_addr(service) -> str   # tailnet→host ip；loopback→127.0.0.1
 def ssh(host) -> str
-def main(argv) -> int            # python -m host.paths url sim | port camd | state | ssh felix | table（印服務表）
+def main(argv) -> int            # python -m core.paths url sim | port camd | state | ssh felix | table（印服務表）
 ```
 - **行為**：import 時不建任何目錄；`*_dir()` 只回路徑，寫入端自己 `mkdir(parents=True, exist_ok=True)`。`calibration_path()` 的優先序必須與 `host/cal/calib.py:141-142` 現行 `default_path()` 一致（N8、N16）。
 - **測試**（新 `tests/test_paths.py`）：`test_defaults_are_todays_paths`（無 env：`runs_dir() == ROOT/"design/out/runs"`、`calibration_path() == host.cal.calib.PATH`）；`test_state_dir_env_moves_everything`；`test_calibration_env_beats_state_dir`；`test_endpoints_schema`（每個 service 有 host 與 port、`host` 是 `hosts` 的鍵或 `"local"`、埠不重複）；`test_paths_imports_stdlib_only`（subprocess：`numpy` 不在 `sys.modules`）。
-- **驗收**：上述 5 個測試綠；`closure-guard` 0；`uv run python -m host.paths url sim` 印出 `http://100.118.39.104:8730`。
-- **commit 邊界**：`deploy/endpoints.json host/paths.py tests/test_paths.py`。**回滾**：`git revert`（沒有呼叫端）。
+- **驗收**：上述 5 個測試綠；`closure-guard` 0；`uv run python -m core.paths url sim` 印出 `http://100.118.39.104:8730`。
+- **commit 邊界**：`deploy/endpoints.json core/paths.py tests/test_paths.py`。**回滾**：`git revert`（沒有呼叫端）。
 
 ### P4.1b — Python 呼叫端改用 `host/paths`
 
@@ -277,8 +277,8 @@ def main(argv) -> int            # python -m host.paths url sim | port camd | st
 | `host/server.py:49 RUNS`、`:116-117` | `RUNS` 刪除；`make_app()` 內 `runs = paths.runs_dir(); runs.mkdir(...); add_static("/runs/", runs)`（呼叫時取，不在 import 時） |
 | `host/record.py:45 OUT` | `OUT = paths.runs_dir()`（import 時取；`-o` 預設用它）；`:4,7` docstring 同步 |
 | `host/served/realrecord.py:35`（OUT 經 record）、`:52` 訊息 | 沿用 `OUT`（D11）；訊息改用實際路徑，不寫死 `design/out/runs`；重 import 診斷在 P4.3d |
-| `host/client.py:195,264`、`host/served/realcmd.py:90` | docstring／help 改成「`<runs_dir>/NAME.json`（`host.paths`）」 |
-| `vision/camd.py:42-43` | `BIND = paths.bind_addr("camd")`、`PORT = paths.port("camd")`、`OUT = paths.board_dir()`（保留模組屬性，`tests/test_ident_boardcal.py:82` 仍可 monkeypatch）；`LEGSD` → `paths.state_dir()/"ctl"/"status.txt"`，標 TEMPORARY（P1.8 刪）；docstring `:3,11-15` 的 curl 範例改成 `$(uv run python -m host.paths url camd)` |
+| `host/client.py:195,264`、`host/served/realcmd.py:90` | docstring／help 改成「`<runs_dir>/NAME.json`（`core.paths`）」 |
+| `vision/camd.py:42-43` | `BIND = paths.bind_addr("camd")`、`PORT = paths.port("camd")`、`OUT = paths.board_dir()`（保留模組屬性，`tests/test_ident_boardcal.py:82` 仍可 monkeypatch）；`LEGSD` → `paths.state_dir()/"ctl"/"status.txt"`，標 TEMPORARY（P1.8 刪）；docstring `:3,11-15` 的 curl 範例改成 `$(uv run python -m core.paths url camd)` |
 | `host/cal/boardrun.py:31`、`host/cal/skipwatch.py:51-52` | `paths.url("legsd")`、`paths.url("camd")`、`paths.ssh("felix")`；`LG`（`skipwatch.py:52`）保留到 P3.7 |
 | `ident/skiplanding.py:97` | **可選**（D9）：僅在模組不再需要 `ASSETS` 時換成 `paths.rig_json()` |
 | `host/legs/daemon.py:164-168,176-179` | `--port` 預設 `paths.port("legsd")`、`--runs` 預設 `paths.tapes_dir()`、`--ctl` 預設 `state_dir()/ctl`；`open_session` 的 link log 路徑 `paths.links_dir()/f"link-{stamp}.jsonl"`（P1.8 會刪此檔） |
@@ -407,7 +407,7 @@ def main(argv) -> int            # python -m host.paths url sim | port camd | st
 **檔案**：改 `host/served/realrecord.py`（156→≤220）、`host/tapes/runlog.py`（151→≤230）、`host/served/realcmd.py:94`、`host/safety/certify.py:122-124`（`save_run` 呼叫處，行為不變）、`tests/test_real_scripts.py`、`tests/test_real_no_sim_imports.py`；增 `tests/test_ident_from_tape.py`。
 
 - **`host/served/realrecord.py`**：
-  - 頂層只留 `re`、`time`、`pathlib`、`numpy`、`host.tapes.runlog.Recorder`、`host.tapes.tape`、`host.paths`；把 `from . import certify, hostframe, robotjson`（`:33`）、`from .host import ZERO, Host`（`:34`）、`from .record import FPS, OUT, run_doc, setpoint_joints`（`:35`）、`from balance import joints`（`:26`）、`from hwc import run`（`:24`）移進 `document()` 與 `make()`（F4）。`host.served.reallive` 經 `hostframe` 的 import 仍屬 P1.8 的問題，不在此修。
+  - 頂層只留 `re`、`time`、`pathlib`、`numpy`、`host.tapes.runlog.Recorder`、`host.tapes.tape`、`core.paths`；把 `from . import certify, hostframe, robotjson`（`:33`）、`from .host import ZERO, Host`（`:34`）、`from .record import FPS, OUT, run_doc, setpoint_joints`（`:35`）、`from balance import joints`（`:26`）、`from hwc import run`（`:24`）移進 `document()` 與 `make()`（F4）。`host.served.reallive` 經 `hostframe` 的 import 仍屬 P1.8 的問題，不在此修。
   - `Recording.__init__`（`:48-56`）：`paths.tapes_dir()/f"{name}.tape.jsonl.gz"` **或** `OUT/f"{name}.json"` 任一存在就拒（同一條規則，D11）。
   - `make()`（`:123-135`）：(1) `tapeout.write_run(tapes_dir/…, tape.header("script", channels=SCRIPT_CHANNELS, machine=…, rig=…, scale=…, hz=meta.get("rate"), fw=…, cfg=…, name=…, label=…, script=…, params=…), run, trim=…, loop=meta.get("loop"), ended=…, sent=sent)`，`O_EXCL`，撞名大聲失敗並回報頁面；(2) `doc = document(...)`，`meta |= {"kind": "script", "tape": {"file", "sha256"}, "machine": …}`；(3) `hwcrun.write`（P4.3a 後原子）→ `write_index`。
   - **刪** `unique()`（`:114-120`；建構子的拒絕已涵蓋）；**刪** `host/served/realcmd.py:94 meta["hz"]`，只留 `meta.rate`（`realrecord.py:68`）；`calibration_sha()`（`:138-141`）→ `tape.calibration_identity()`。
@@ -495,7 +495,7 @@ def main(argv) -> int            # python -m host.paths url sim | port camd | st
 
 | 檔案 | 改動 |
 |---|---|
-| `docs/entrypoints.md`（51 行） | 重寫：欄位「我想 → 開 → 擁有者」；服務表由 `deploy/endpoints.json` 以 `uv run python -m host.paths table` 產生並貼入（`test_entrypoints.py` 檢查一致）；一台機器一個擁有者：`com.stewart2.real` :8731、`com.stewart2.sim` :8730；LAB 工具 `bench.jog` 127.0.0.1:8745 與獨占埠拒絕（P1.9）；錄製段：一個原始格式 `sp2.tape/1`（`host/tapes/tape.py`）、一個衍生 `hwc.run/1`（`host/tapes/tape_export.py`；sim 為 `host/record.py`）、分析 `host/tapes/tapestat.py`、`gap`／`frf` CLI。刪「felix 的 `~/tmp/sp2/`」整節（`:49-51`）、五套操作面重複行（`:37`）、8740 列（`:25`）。保留「撞名不要合併」（`:38`）與「延遲量不同東西」（`:39`），後者更新到 `tapestat` |
+| `docs/entrypoints.md`（51 行） | 重寫：欄位「我想 → 開 → 擁有者」；服務表由 `deploy/endpoints.json` 以 `uv run python -m core.paths table` 產生並貼入（`test_entrypoints.py` 檢查一致）；一台機器一個擁有者：`com.stewart2.real` :8731、`com.stewart2.sim` :8730；LAB 工具 `bench.jog` 127.0.0.1:8745 與獨占埠拒絕（P1.9）；錄製段：一個原始格式 `sp2.tape/1`（`host/tapes/tape.py`）、一個衍生 `hwc.run/1`（`host/tapes/tape_export.py`；sim 為 `host/record.py`）、分析 `host/tapes/tapestat.py`、`gap`／`frf` CLI。刪「felix 的 `~/tmp/sp2/`」整節（`:49-51`）、五套操作面重複行（`:37`）、8740 列（`:25`）。保留「撞名不要合併」（`:38`）與「延遲量不同東西」（`:39`），後者更新到 `tapestat` |
 | `CLAUDE.md` | `:8`：曲柄 → 「曲柄長度以 `cad/hardware.json` 的 `crank_len` 為準（STEP 重匯前的替身）」，不重複寫 108.6；`:41`：「155 檔」→「簽章 closure（實數：`tools/closure-guard.py --count`）」；`:58`（Playground）：部署文字 → 「部署＝`sh deploy/deploy-felix.sh <svc> <sha\|main>`（見 `docs/deploy.md`）；狀態目錄 `~/sp2-state`」；`:66` 結尾刪「即時 `twin` 的家是 felix，現在停著」；日常流程表加 `uv run python -m host.tapes.tape_export`、`host.legs.gap`（tapes）、`host.server --check` |
 | `README.md:24,41` | `:24` URL 指向 endpoints；`:41` 曲柄欄指向 `cad/hardware.json` |
 | `docs/mechanism.md:31` | 曲柄長列：「以 `cad/hardware.json` 的 `crank_len` 為準；STEP 內替身值 68.80 mm 已不是做出來的長度」 |

@@ -8,7 +8,7 @@ import pytest
 
 from host.cal import calrecord
 from host.tapes import holdtap
-from host import paths
+from core import paths
 from host.cal.levelhold import START, WINDOW
 
 

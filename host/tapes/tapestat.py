@@ -15,7 +15,7 @@ from collections.abc import Callable
 
 import numpy as np
 
-from host import paths
+from core import paths
 from host.tapes import tape
 from host.tapes.tape import REPLAY_DT, Recording
 
@@ -146,7 +146,7 @@ def table(runs: list[tuple[str, str, dict]]) -> list[str]:
 
 
 def ledger_path() -> str:
-    """The gap ledger's file: <state>/legs-ledger.jsonl (host/paths.py)."""
+    """The gap ledger's file: <state>/legs-ledger.jsonl (core/paths.py)."""
     return str(paths.state_dir() / "legs-ledger.jsonl")
 
 

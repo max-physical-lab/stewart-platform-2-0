@@ -121,7 +121,7 @@ def ranges(live, page, msg: dict) -> None:
 
 
 def record(live, page, msg: dict) -> None:
-    """A script with `record` (a slug, or "" for a stamped name): run `msg.name` and record it as <runs_dir>/<record>.json (host.paths)
+    """A script with `record` (a slug, or "" for a stamped name): run `msg.name` and record it as <runs_dir>/<record>.json (core.paths)
     (host/served/realrecord.py); refused before anything starts if either fails. ({type: record} is gone: 00-R3.)"""
     name = msg.get("name")
     if name not in realscripts.KNOWN:

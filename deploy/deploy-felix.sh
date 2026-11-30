@@ -86,7 +86,7 @@ say "$ref = $sha12 (now: ${prev:-none})"
 # 2
 if [ "$svc" = real ]; then  # U16: real may lag sim, never lead it. Sim's commit is what the sim hub serves (its /api/deploy), not a
   # directory name: com.stewart2.twin runs sp2-live, which no symlink names, and a checkout switched but not restarted is not what runs
-  simsha=$(curl -s -m 5 "$(cd "$repo" && uv run --frozen python -m host.paths url sim)/api/deploy" | jq -r '.sha // empty' 2>/dev/null)
+  simsha=$(curl -s -m 5 "$(cd "$repo" && uv run --frozen python -m core.paths url sim)/api/deploy" | jq -r '.sha // empty' 2>/dev/null)
   if [ -z "$force" ] && { [ -z "$simsha" ] || ! git -C "$repo" merge-base --is-ancestor "$sha" "$simsha"; }; then
     log refused gate "$(jq -nc --arg s "${simsha:-none}" '{code: "real_ahead_of_sim", msg: ("sim runs " + $s)}')"
     say "refused: $sha12 is not sim's commit (${simsha:-none}) or an ancestor of it: deploy sim first (U16)"
@@ -176,7 +176,7 @@ fi
 launchctl kickstart -k "gui/$(id -u)/$label" || say "kickstart failed (launchd will retry)"
 
 # 8
-url=$(cd "$staging" && uv run --frozen python -m host.paths url "$svc")
+url=$(cd "$staging" && uv run --frozen python -m core.paths url "$svc")
 end=$(( $(date +%s) + ${SP2_POLL_S:-90} ))
 while [ "$(date +%s)" -lt "$end" ]; do
   got=$(curl -s -m 3 "$url/api/deploy" | jq -r '.sha // empty' 2>/dev/null)

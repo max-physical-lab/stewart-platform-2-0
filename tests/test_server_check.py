@@ -7,7 +7,8 @@ import sys
 import pytest
 
 from host.link import linkio
-from host import machsel, paths, preflight
+from host import machsel, preflight
+from core import paths
 from source import provenance
 
 

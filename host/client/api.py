@@ -251,7 +251,7 @@ class Client:
         self.command({"type": "stopScript"})
 
     def record(self, name: str, script: str, timeout: float = START, **params) -> None:
-        """Run `script` and record it (host/served/realrecord.py) as <runs_dir>/<name>.json (host.paths)."""
+        """Run `script` and record it (host/served/realrecord.py) as <runs_dir>/<name>.json (core.paths)."""
         self.command({"type": "script", "name": script, "record": name, **params}, self._script_up, timeout)
 
     def wait_recorded(self, name: str, timeout: float = 60.0) -> dict:

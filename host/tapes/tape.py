@@ -20,7 +20,7 @@ from functools import cache
 import numpy as np
 
 from host.cal import calstore
-from host import paths
+from core import paths
 from source import provenance as code
 
 SCHEMA, LEGACY = "sp2.tape/1", "sp2.tape/0"

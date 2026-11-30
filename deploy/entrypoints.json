@@ -27,7 +27,7 @@
     "host/emulator.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "host/analysis/gap.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "host/analysis/replay.py": {"role": "client", "hardware": false, "owner_check": "n/a"},
-    "host/paths.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
+    "core/paths.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "host/record.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
     "host/shadow/replay.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "host/tapes/tape_export.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},

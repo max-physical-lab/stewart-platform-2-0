@@ -18,7 +18,7 @@ import time
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
 
-from host import paths
+from core import paths
 
 from .camd import Busy, Camd
 from .detect import Detector, DetectorSpec

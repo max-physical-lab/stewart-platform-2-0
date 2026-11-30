@@ -112,7 +112,7 @@ def main(argv=None) -> int:
     ap.add_argument("--calibration", default=None, help="the calibration file (its zero error is the shadow's cal; default: none)")
     a = ap.parse_args(argv)
     from host.cal import calib
-    from host import paths
+    from core import paths
     from host.served.realsession import rig_of
 
     cal = None

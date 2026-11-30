@@ -212,7 +212,7 @@ def felix_deploy(tmp: Path, *, installed: bool = True, live: bool = True, link: 
         (deploys / "sim").symlink_to(link)
     uv = ('case "$1" in sync) exit 0;; esac\n'
           f'case "$*" in *assetsfresh*) echo "stale assets (check: contacts): fixture" >&2; exit {fresh_rc};; esac\n'
-          'case "$*" in *" -c "*) exit 0;; *--check*) echo \'{"ok": true}\'; exit 0;; *host.paths*) echo http://127.0.0.1:9; exit 0;; esac\n'
+          'case "$*" in *" -c "*) exit 0;; *--check*) echo \'{"ok": true}\'; exit 0;; *core.paths*) echo http://127.0.0.1:9; exit 0;; esac\n'
           'exit 0')
     lc = f'case "$1" in print) exit {0 if installed else 1};; esac\nexit 0'
     curl = f"echo '{{\"sha\": \"{sha12}\"}}'" if answers else "exit 7"

@@ -1,4 +1,4 @@
-"""Who holds the board camera: host/owner.py's note as `<state>/run/camera.owner`, written by camd at start and removed at exit. A
+"""Who holds the board camera: core/owner.py's note as `<state>/run/camera.owner`, written by camd at start and removed at exit. A
 second opener of `usb:<i>` (vision/cli.open_source: the host, snap, latency) refuses while the note's pid is alive, naming the owner."""
 
 from __future__ import annotations
@@ -6,7 +6,7 @@ from __future__ import annotations
 import atexit
 import os
 
-from host.owner import Note
+from core.owner import Note
 
 CAMERA = Note("camera", "camera")
 read, release, refuse_if_owned = CAMERA.read, CAMERA.release, CAMERA.refuse_if_owned

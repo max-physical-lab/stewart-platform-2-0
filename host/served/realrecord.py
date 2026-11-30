@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 
 from plant import joints
-from host import paths
+from core import paths
 from host.tapes import tape
 from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
 from host.tapes.runlog import Recorder, RunLog

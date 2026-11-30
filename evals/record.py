@@ -3,7 +3,7 @@ the simulated machine (evals/scenarios.py), sampled for drawing.
 
     uv run python -m evals.record [golf/flick …] [-o <runs_dir>]   # default: every scenario × ball
 
-Each run is <runs_dir>/<ball>-<scenario>.json (host/paths.py: design/out/runs unless SP2_STATE_DIR), an hwc.run/1 file (hwc/run.py; the replay page is hwc's, web/replay/):
+Each run is <runs_dir>/<ball>-<scenario>.json (core/paths.py: design/out/runs unless SP2_STATE_DIR), an hwc.run/1 file (hwc/run.py; the replay page is hwc's, web/replay/):
     schema, name, label, robot/robot_hash/scene (host/robotjson.py: the rig read as an hwc.robot/1 document), fps (200: a
     sample every 5 ms), t (s, 0 = the ball placed),
     q (the machine's joints, rad, read off the MuJoCo state: 36 per sample, leg-major [leg][A, Rc, R1, Rr, R2, R3], the wire's q),
@@ -31,7 +31,7 @@ from hwc.project import ConfigError
 
 from control.balancer import ControlSpec
 from evals.scenarios import NAMED, run
-from host import paths
+from core import paths
 from host.record import rows, run_doc, setpoint_joints, write_doc
 from plant import joints
 from plant.ball import BALLS

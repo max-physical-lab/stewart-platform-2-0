@@ -23,7 +23,7 @@ def _tape(name):
 
 
 def test_the_camera_still_and_the_leg_probe_record_collect_and_identify_the_identity_wiring(tmp_path, monkeypatch):
-    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))  # the tapes and the runs dir are read at call time (host/paths.py)
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))  # the tapes and the runs dir are read at call time (core/paths.py)
     async def go():
         async with emu_server(booted=True, camera="emu-marks") as (c, hub, live):
             cl = await off_loop(hc.Client, _url(c))

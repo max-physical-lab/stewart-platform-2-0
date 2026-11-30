@@ -25,7 +25,8 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from ..cal import calgeom, rezero
-from .. import machsel, paths
+from .. import machsel
+from core import paths
 from ..safety import powerrules, powerview
 from ..opening import Opening
 from ..absent import AbsentMachine

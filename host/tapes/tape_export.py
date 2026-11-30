@@ -20,7 +20,7 @@ import numpy as np
 
 from host.rig.rigmap import to_target
 
-from host import paths
+from core import paths
 from host.tapes import tape, tapestat
 from host.tapes.tape import Recording
 

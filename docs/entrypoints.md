@@ -23,7 +23,7 @@
 | 8711／8739 | `scratch1`／`scratch2`：登錄於 `deploy/endpoints.json`，無預設服務 | felix，tailnet |
 | 8750 | camsrv：`deploy/endpoints.json` 標 `retire: P3.10`，不在本 repo | felix |
 
-埠與位址的單一來源是 `deploy/endpoints.json`（`host/paths.py` 讀它）。
+埠與位址的單一來源是 `deploy/endpoints.json`（`core/paths.py` 讀它）。
 
 ## launchd 與 felix 部署（意圖布局）
 

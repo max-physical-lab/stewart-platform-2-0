@@ -51,7 +51,7 @@ class SerialFlasher:
 
     def __init__(self, port: str, baud: int = 115200, on: bytes = b"1", off: bytes = b"0", delay: float = 0.001,
                  delay_sd: float = 0.001, clock: Callable[[], float] = time.monotonic):
-        from host import owner
+        from core import owner
         from host.link.linkio import open_serial  # the one opener (19 §13-D)
         owner.refuse_if_owned("ident.camlatency", "that port is the G474's: the LED board is another", device=port)
 

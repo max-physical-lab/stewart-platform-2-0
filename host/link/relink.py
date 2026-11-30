@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import threading
 
-from .. import machsel, owner
+from .. import machsel
+from core import owner
 from .linkio import LinkError
 from ..served.realsession import Session
 

@@ -5,7 +5,8 @@ from __future__ import annotations
 
 from hwc.serve.gate import Gate
 
-from .. import machsel, owner, paths, progress, verbs
+from .. import machsel, progress, verbs
+from core import owner, paths
 from . import realwarm
 from ..opening import Opening
 from ..rate import RATE
@@ -82,7 +83,7 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
     s = Session.opened(spec, opening)
     try:
         planned = realwarm.planner(s)  # its own process builds while the rest of this does
-        if spec.device is not None:  # the G474's port: who holds it, for the next opener's words (host/owner.py; the lock is the port's)
+        if spec.device is not None:  # the G474's port: who holds it, for the next opener's words (core/owner.py; the lock is the port's)
             owner.claim(spec.device, f"host.server {spec}")
         live = RealLive(s, spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"], opening=opening)
         attach(live, machsel.rig_kind(), str(paths.runs_dir()))

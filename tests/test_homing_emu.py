@@ -7,7 +7,7 @@ import json
 import numpy as np
 
 from host.cal import calhoming
-from host import paths
+from core import paths
 from host.cal.calmarks import MIN_FRAMES
 from tests.realws import emu_server, run
 from tests.test_real_client import off_loop

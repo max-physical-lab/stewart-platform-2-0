@@ -1,4 +1,4 @@
-"""host/paths.py: today's paths by default, one env var moves them, and the endpoint table is well formed."""
+"""core/paths.py: today's paths by default, one env var moves them, and the endpoint table is well formed."""
 
 import ipaddress
 import json
@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from host.cal import calib
-from host import paths
+from core import paths
 
 NAMES = ("tapes_dir", "links_dir", "runs_dir", "board_dir", "logs_dir", "run_dir")
 
@@ -95,7 +95,7 @@ def test_cli(capsys):
 
 
 def test_paths_imports_stdlib_only():
-    code = "import sys, host.paths; sys.exit(1 if {'numpy', 'mujoco', 'coal'} & set(sys.modules) else 0)"
+    code = "import sys, core.paths; sys.exit(1 if {'numpy', 'mujoco', 'coal'} & set(sys.modules) else 0)"
     assert subprocess.run([sys.executable, "-c", code], cwd=paths.ROOT).returncode == 0
 
 

@@ -80,7 +80,7 @@ P3 不是獨立可跑的；下表標明每個 P3 步驟需要哪些上游交付�
 | P1.6 | 兩段式按鈕元件、租約晶片、gate、工作區切換 | P3.8 | P3.8 延後 |
 | P1.7 | rig 介面：`rig.rezero(truth_rad, legs, keep_fraction, actor, reason)`、`rig.start_traj(samples, dt, peak, gate)`、`rig.run_phase()`、`rig.trim(leg, deg)`、`rig.current(ma)` | P3.5、P3.6、P3.7 | 這是 P3 最大的外部依賴；見 §10 的命名要求 |
 | P1.10 | felix 的 `com.stewart2.real` 已擁有 G474 | P3.10 | P3.10 延後 |
-| P4.1 | `host/paths.py`：`board_dir()`、`camd_sock()`、`calibration_path()`、`logs_dir()`、`endpoint()` | P3.2、P3.6 | P3.2 先在 `vision/camd.py` 內用暫時常數，P4.1 落地時換掉（commit 內註記） |
+| P4.1 | `core/paths.py`：`board_dir()`、`camd_sock()`、`calibration_path()`、`logs_dir()`、`endpoint()` | P3.2、P3.6 | P3.2 先在 `vision/camd.py` 內用暫時常數，P4.1 落地時換掉（commit 內註記） |
 | P4.2 | launchd 範本、`deploy/install.sh camd [--terminal]` | P3.10 | — |
 | P4.3 | `sp2.tape/1` 讀取器 | `boardcal.ticks` 之後換用 | 之前沿用 legs `run-*.jsonl` 的 tick 列 |
 
@@ -100,7 +100,7 @@ P3 整體完成，必須同時成立：
    | `rg "ctl/status.txt\|LEGSD\|legs_status" vision/` | 無 |
    | `rg "boardcal.json\|zero.json\|zero_commands\|lg zero" ident/ vision/ host/ tests/` | 無 |
    | `rg "skiplanding\|def lg\(\|skipwatch check\|check --apply" ident/ host/`（新動詞 `calrun.skip.watch` 自己的 `--apply` 旗標是核可的路徑，不在此列；X37） | 無 |
-   | `rg "8740\|8751\|100\.118\.39\.104" ident/ vision/ host/` | 只剩 `deploy/endpoints.json` 經 `host/paths.py` 讀取的路徑（P4.1 測試擋） |
+   | `rg "8740\|8751\|100\.118\.39\.104" ident/ vision/ host/` | 只剩 `deploy/endpoints.json` 經 `core/paths.py` 讀取的路徑（P4.1 測試擋） |
    | `rg "def th_q\|def theta_of\|16 - th"` | 只在 `host/crankrig/crankmap.py`（P1.7 改名前是 `host/legs/safety.py:36-41`） |
    | `rg "0\.75 \*" vision/ ident/` | 只在 `vision/target.py` |
    | `rg "ident.apply\|from .apply"` | 無 |
@@ -433,7 +433,7 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
 | 新增 | `vision/camd_uds.py`（≤ 150） | `UdsServer(camd, path)` 實作 §6.5 的訂閱協定。每個訂閱者：`VisionSensor(TapSource, cam=_Pinhole(f, w, h), detector=Detector(DetectorSpec(**spec), f, center), clock=None, stamp_lag, autostart=True)` 加一個寫出執行緒，把 `update()` 的結果轉成 JSON 行。`VisionSensor` 本身**不改**（`vision/sensor.py`）；`_Pinhole` 是只有 `f`、`w`、`h` 的小命名空間（`Detector` 與 sensor 只讀這三個，`vision/sensor.py:45`）。第一個訂閱者切到 `ball` profile，最後一個離開切回；錄製中切換則拒絕訂閱：`{"op":"error","why":"recording"}` |
 | 新增 | `host/camera/camproxy.py`（≤ 120） | `add_routes(app)`；`GET /api/camera/status`（camd `/status` 的 JSON，連不上回 503 `{camera:"down"}`）、`GET /api/camera/snap`、`GET /api/camera/stream`（aiohttp `StreamResponse` 的 chunked pass-through，經 loopback HTTP 連 camd；**proxy 只轉固定的降頻流 camd `/stream?fps=10&w=640`**，不接受頁面帶參數；同時最多 2 個串流客戶端，00-R10）；`health()`：連 camd 取狀態並**快取 1 s**，供 `calverbs.status` 與 `frame.cal` 使用 |
 | 改 | `host/server.py:112-114` 之後 | 加一行 `camproxy.add_routes(app)` |
-| 改 | `host/paths.py`（P4.1） | `camd_sock()`、`board_dir()`、endpoint `camd: {"http": "127.0.0.1:8751", "uds": "run/camd.sock"}` |
+| 改 | `core/paths.py`（P4.1） | `camd_sock()`、`board_dir()`、endpoint `camd: {"http": "127.0.0.1:8751", "uds": "run/camd.sock"}` |
 
 **測試**（pytest，不需要相機）
 
@@ -697,7 +697,7 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
 
 **驗收**
 
-- `rg "8740\|8751\|100\.118\.39\.104" ident/ vision/ host/` 只命中 `deploy/endpoints.json` 經 `host/paths.py` 讀取的路徑。
+- `rg "8740\|8751\|100\.118\.39\.104" ident/ vision/ host/` 只命中 `deploy/endpoints.json` 經 `core/paths.py` 讀取的路徑。
 - 端到端測試達到上面的數字。
 
 **commit 邊界**：一個。**回退**：revert；felix 上的 `board-wt` 保有舊程式到 P4.5。
@@ -963,7 +963,7 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
 | **P1.7** | **必須**提供 `rig.rezero(truth_rad, legs, keep_fraction, actor, reason) -> dict`、`rig.start_traj(samples, dt, peak, gate)`、`rig.run_phase()`、`rig.trim(leg, deg)`、`rig.current(ma)` | **校準寫入一開始就命名為 `calrun.trim`、`calrun.current`、`calrun.zero.apply{source:"manual"}`**（04 P1.7 已照此建立，並建立 `host/calverbs.py` 與 `live.rig` 介面）；沒有 `legs.trim/current/zero`，**不留別名**（00-R2） |
 | **P1 命名** | felix 的機器今天**裝著板子**：板子 stills 有 plate，連桿擬合出 0.5 到 9.3 mm（felix `skip-baseline.json` 的 `rod_mm`） | 提醒 P1：「crank-level」這個名字對今天的 crank-level rig 可能不對；應稱它的實際身份（crank-level 控制，平台有沒有裝都可） |
 | **P2** | 不需要 | 影子孿生的「從校準 set_zero」讀同一個 store；P3 的 `cal` 寫入會推進 `rev`，P2 應在 rev 變動時重新錨定 |
-| **P4.1** | `host/paths.py`（`board_dir`、`camd_sock`、`calibration_path`、`logs_dir`）與 `deploy/endpoints.json` | P3.2、P3.6 import 它們，不用字面量 |
+| **P4.1** | `core/paths.py`（`board_dir`、`camd_sock`、`calibration_path`、`logs_dir`）與 `deploy/endpoints.json` | P3.2、P3.6 import 它們，不用字面量 |
 | **P4.2** | launchd 範本、`install.sh camd [--terminal]`、`deploy/camd-app/` | P3.10 使用 |
 | **P4.3** | tape 格式 `sp2.tape/1` | `boardcal.ticks`（`host/cal/boardcal.py:70-80`）在 P4.3 落地後改經 tape 讀取器；之前照舊讀 legs 的 `run-*.jsonl` tick 列 |
 | **P4.4／4.5** | 把 `~/tmp/sp2/board/{plate1,plate2,skiplog.jsonl,skip-baseline.json}` 複製到 `~/sp2-state/board/`，依 run tape 的時間重疊寫 `link.json`（F9）；P3.10 之後刪 camsrv、`camd.command`、`board-wt`、skiplanding | 刪除只在使用者確認後（U9） |

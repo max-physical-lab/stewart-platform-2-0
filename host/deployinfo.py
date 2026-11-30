@@ -19,7 +19,7 @@ from collections.abc import Callable
 
 from aiohttp import web
 
-from . import paths
+from core import paths
 
 SCHEMA = "sp2.deploy/1"
 DESCRIBE = re.compile(r"(?:g)?([0-9a-f]{12})(-dirty)?$")

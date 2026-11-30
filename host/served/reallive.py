@@ -28,7 +28,8 @@ from typing import TYPE_CHECKING
 
 from hwc.serve.inbox import Inbox
 
-from .. import machsel, owner, paths, verbs
+from .. import machsel, verbs
+from core import owner, paths
 from . import realcmd, realframe, realrecord, realscripts
 from ..absent import AbsentMachine
 from ..link.linkio import LinkError
@@ -186,7 +187,7 @@ class RealLive(Stops, Drive):
             for c in self.companions:
                 c.stop()
             self.session.close(stop=True)
-            owner.release()  # (host/owner.py: the port is let go)
+            owner.release()  # (core/owner.py: the port is let go)
         if self.fatal and FATAL_EXIT is not None:
             FATAL_EXIT()
 

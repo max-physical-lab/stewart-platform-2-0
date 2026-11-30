@@ -35,7 +35,7 @@
 | `calstore`（校準唯一寫入者）本身、`rig_sha`／`crank_mm` 戳記 | P0（本章只消費） |
 | 影子孿生、Compare 視窗 | P2 |
 | `cal.status\|history\|signoff\|restore\|zero.apply\|step.run`、camd 相機擁有權（`camsrv.py` 刪除）、視覺校準流程 | P3（本章只建 `calrun.zero.apply`（僅 `source:"manual"`）、`calrun.trim`、`calrun.current` 三列，最終 schema 見 12 §3.5；00-R2） |
-| `deploy/endpoints.json`、`host/paths.py`、launchd 範本、`deploy/install.sh`、tape 格式、舊 `lg`／`legsd*`／`z-wt`／`ctl` 的刪除、文件總改寫 | P4（本章只消費；P1.8 只修正指到已刪入口的幾行字） |
+| `deploy/endpoints.json`、`core/paths.py`、launchd 範本、`deploy/install.sh`、tape 格式、舊 `lg`／`legsd*`／`z-wt`／`ctl` 的刪除、文件總改寫 | P4（本章只消費；P1.8 只修正指到已刪入口的幾行字） |
 | Balance／Catch／Return／Rally 在真機上跑 | P5（本章只放 `modereg.needs` 與 `readiness` 的框） |
 | 改 `hwc/1` schema | 凍結。本章全是「加新 key」；唯一可能的 hwc 程式改動是 U2 的 `Lease.hand`，要先在 hw-console 做 |
 | 改 155（實測 159）檔簽章 closure 的任何檔案 | 禁止；§10 |
@@ -49,7 +49,7 @@
 | P0.5 `host/cal/calstore.py` | trim、zero、current 的持久化走 `calstore.update(actor, reason, fn)`；`trim_pending` | **P1.7 硬依賴** | 無（不繞過；P1.7 等 P0） |
 | P0.6 `rig_sha`／`crank_mm` 戳記、P0 的 `calibration.rev`／`legacy` | hello `machineInfo.calibration` | P1.5（可退）、P1.10 | P1.5 先讀 `calib.meta`（`host/cal/calib.py:13,24`）：path、sha256、`signed_off`；`rev` 與 `legacy` 為 `null` |
 | P0.7 `tools/calimport.py` | felix 切換時把 `calibration.current.json` 匯入 `~/sp2-state/calibration.json` | P1.10 步驟 5 | 手動 `cp`＋sha256 比對（§16） |
-| P4.1 `host/paths.py`、`deploy/endpoints.json` | `--hub real\|sim` 的端點；`serial.owner` 路徑 | P1.3、P1.9、P1.8 的 `LEGSD`／`CAMD` 字面值 | **無須退路**：P4.1a 排在 M0（00-README §7），先於 P1.3；`--hub dev|sim|real|emu:<port>|URL` 從一開始就讀 `deploy/endpoints.json`（12 §5），`serial.owner` 放 `paths.run_dir()`（07 §8.1） |
+| P4.1 `core/paths.py`、`deploy/endpoints.json` | `--hub real\|sim` 的端點；`serial.owner` 路徑 | P1.3、P1.9、P1.8 的 `LEGSD`／`CAMD` 字面值 | **無須退路**：P4.1a 排在 M0（00-README §7），先於 P1.3；`--hub dev|sim|real|emu:<port>|URL` 從一開始就讀 `deploy/endpoints.json`（12 §5），`serial.owner` 放 `paths.run_dir()`（07 §8.1） |
 | P4.2 `com.stewart2.sim`／`com.stewart2.real` launchd 與 `deploy/install.sh` | felix 切換 | **P1.10 硬依賴**；並且 `com.stewart2.sim` 已服務 main ≥ 24 h | 無 |
 | felix 的 stamp-day lane（`npm run assets`，pid 39508；`web/assets/rig.json` 在 oscar 的 checkout 是 crank 68.8、`cad/hardware.json:2` 是 108.6） | **若 felix 切換時裝了平台**：資產與 `motion_space.json` 必須是 crank 108.6 | P1.10（platform rig） | 若 rig 是 crank-level 則不需 108.6，但 hello 仍要有 `motion_space.json`（見 D13） |
 | hw-console（U2＝是，已定 2026-11-28） | additive 的 `Lease.hand(page)` | P1.3b（必做） | — |
@@ -618,7 +618,7 @@ server → page，frame（sim 與 real）：`driver`、`lease: {holder, who, ttl
 
 ### P1.9 讓序列埠擁有者看得見
 
-**新增 `host/owner.py`**（≤ 100 行）
+**新增 `core/owner.py`**（≤ 100 行）
 
 ```python
 OWNER = paths.state() / "run" / "serial.owner"      # P4.1；之前：~/sp2-state/run/serial.owner

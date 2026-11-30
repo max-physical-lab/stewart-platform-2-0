@@ -31,7 +31,7 @@
 
 下列路徑皆已用 `ls`／`wc -l` 驗證（oscar）或 `felix ls`（felix）。
 **驗證結果為「不存在」的路徑**（均屬「待新增」，不是遺漏）：
-`host/paths.py`、`host/cal/calstore.py`、`deploy/`（整個目錄）、`docs/deploy.md`、`hwc.json`（本 repo 無此檔；T11 更正）、`lg`（只在 felix `~/tmp/sp2/bin/lg`，repo 內沒有）。
+`core/paths.py`、`host/cal/calstore.py`、`deploy/`（整個目錄）、`docs/deploy.md`、`hwc.json`（本 repo 無此檔；T11 更正）、`lg`（只在 felix `~/tmp/sp2/bin/lg`，repo 內沒有）。
 
 ### 0.4 每則事實的證據
 
@@ -107,12 +107,12 @@
 | `host/robotjson.py` | `source_hash`＝canonical rig 的 sha256（`:47`） | **keep** | — | 與 `calibration_sha` 不同概念（D7）；僅在文件註明，不改 |
 | `host/frf.py` | 平衡 chirp 的 log-band H1 FRF | **keep** | — | 與 `host/legs/frf.py` 是**不同演算法**，數值 A/B 通過前不合併（T6 §2.6） |
 | `host/plan.py`／`host/machine.py`／`host/host.py`／`host/runner.py`／`host/fwpower.py`／`host/rate.py`／`host/level.py` 等 closure 檔 | 簽章 closure 內 | **keep（禁止編輯）** | — | 以呼叫側包裝處理；`min-jerk` 重複（D13）的修正只在 closure 外的副本，`host/plan.py` 為 owner |
-| `host/tapes/tape.py`／`host/tapes/tapestat.py`／`host/tapes/tape_export.py`／`host/paths.py`／`host/preflight.py`／`host/deployinfo.py`／`host/deploygate.py` | 不存在 | **add** | P4.3b／P2.4a（建立；P4.3c 擴充，11-C1、10-C7）／P4.3e／P4.1a／P4.2a／P4.2a／P4.2b | 見 §3 重複解決與 §5 步驟 |
+| `host/tapes/tape.py`／`host/tapes/tapestat.py`／`host/tapes/tape_export.py`／`core/paths.py`／`host/preflight.py`／`host/deployinfo.py`／`host/deploygate.py` | 不存在 | **add** | P4.3b／P2.4a（建立；P4.3c 擴充，11-C1、10-C7）／P4.3e／P4.1a／P4.2a／P4.2a／P4.2b | 見 §3 重複解決與 §5 步驟 |
 | `host/applied.py` | 不存在（原 `ident/apply.py`） | **add**（由 `ident/apply.py` 搬來） | P3.9 | 讓 host 真的吃到擬合後的相機與延遲；`ident/apply.py` 無 host 匯入者（T9） |
 | `host/calverbs.py`／`host/cal/caljobs.py`／`host/cal/boardrec.py`／`host/cal/skipmonitor.py`／`host/camera/visionwork.py`／`host/camera/camproxy.py` | 不存在 | **add** | `calverbs`：P1.7 建立（`calrun.{zero.apply,trim,current}`）、P3.5 擴充；`caljobs`：P3.5；`boardrec`：P3.6；`skipmonitor`、`visionwork`：P3.7a；`camproxy`：P3.2 | 校準 verb、板子錄製、skip 監看（owner 內）、worker 內的視覺數學、camd 代理 |
 | `host/crankrig/`（`limits/run/engine/verbs/loop/replay.py`）、`host/served/realrig.py`、`host/served/realstops.py` | 不存在 | **add** | P1.7 | 腿對腿（crank-level）能力成為 owner 內的 rig；daemon 退場 |
 | `host/shadow/`（`wiretap/events/metrics/engine/anchor/feed/machine/floor/replay.py`） | 不存在 | **add** | P2.2、P2.3、P2.4a–c、P2.7 | 影子孿生（名稱見 §4 C3） |
-| `host/owner.py` | 不存在 | **add** | P1.9 | `serial.owner` 諮詢式鎖：說出誰佔用序列埠 |
+| `core/owner.py` | 不存在 | **add** | P1.9 | `serial.owner` 諮詢式鎖：說出誰佔用序列埠 |
 
 ### 2.B host/legs（腿對腿 daemon 與分析函式庫）
 

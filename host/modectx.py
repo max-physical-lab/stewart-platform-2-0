@@ -78,7 +78,7 @@ def from_real(live, scale: float) -> ModeContext:
 
 def _applied():
     """The calibration's fitted parameters (host/applied.py), or None when there is no calibration file to apply."""
-    from host import paths
+    from core import paths
     from .applied import Applied
 
     path = paths.calibration_path()

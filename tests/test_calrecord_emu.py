@@ -9,7 +9,8 @@ from types import SimpleNamespace
 import pytest
 
 from host.cal import calrecord
-from host import machsel, paths
+from host import machsel
+from core import paths
 from host.served.realsession import Session
 from ident.ctx import Ctx
 from ident.step_can import analyse_can, analyse_h5

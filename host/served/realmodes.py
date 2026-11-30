@@ -11,7 +11,7 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 
-from .. import paths
+from core import paths
 
 from ..safety import modegate
 from ..safety.ladder import FIRST_SCALE, Evidence, max_scale

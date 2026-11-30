@@ -21,7 +21,8 @@ from typing import Any
 
 import aiohttp
 
-from .. import paths, verbs
+from core import paths
+from .. import verbs
 from ..rig.rigdata import MOVE_SPEED
 from ..routetable import ROUTES, Route
 from .api import Client, Refused

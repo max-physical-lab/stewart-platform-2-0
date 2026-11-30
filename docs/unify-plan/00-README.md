@@ -138,7 +138,7 @@
 | [`04-p1-one-owner-one-verb-table.md`](04-p1-one-owner-one-verb-table.md) | P1：powerrules、動詞表、租約與 client 套件、就緒、hello／frame 新鍵、playground、crank-level rig、刪第二擁有者、serial.owner、felix 切換 |
 | [`05-p2-shadow-twin.md`](05-p2-shadow-twin.md) | P2：wire tap、影子子行程、編碼器空間殘差、ghost 與 Compare 視窗、tick 遲到閘、離線重播 |
 | [`06-p3-calibration-and-vision.md`](06-p3-calibration-and-vision.md) | P3：camd 成受監督服務、RemoteSensor、視覺擬合寫 store、校準動詞、板錄製、skip 監視、Calibrate 工作區、`host/applied.py` |
-| [`07-p4-records-deploy-docs.md`](07-p4-records-deploy-docs.md) | P4：`host/paths.py`＋`endpoints.json`、部署工具與 launchd 範本、`sp2.tape/1`、回放、資料遷移、刪孤兒、文件重寫 |
+| [`07-p4-records-deploy-docs.md`](07-p4-records-deploy-docs.md) | P4：`core/paths.py`＋`endpoints.json`、部署工具與 launchd 範本、`sp2.tape/1`、回放、資料遷移、刪孤兒、文件重寫 |
 | [`08-p5-modes-on-real.md`](08-p5-modes-on-real.md) | P5：一個模式建構器、真機感測器、就緒／階梯／trial、真機 S1–S5、bring-up hold 餵校準 |
 | [`09-testing-and-verification.md`](09-testing-and-verification.md) | 測試策略：驗證分層、合併閘、各 phase 測試、emu 驗收套件、擬真度、重構不變、審查 agent |
 | [`10-risks-safety-decisions.md`](10-risks-safety-decisions.md) | 風險表、硬體安全閘、felix 切換 runbook、各階段回滾、衝突裁決 10-C*、待使用者決定 U* |
@@ -152,7 +152,7 @@
 
 | 里程碑 | 內容（→ 表示串行，∥ 表示平行） | 出口閘 |
 |---|---|---|
-| **M0 前置**（全部平行） | 10-X1 `tests/test_single_source.py` ∥ P5.0 `simhash --mode` ∥ P4.1a `host/paths.py`＋`endpoints.json`（camd loopback）∥ P4.3a hw-console 原子寫入＋升 pin ∥ P4.7 bench 衛生 ∥ **P1.0 `main.js` 預拆 → P2.1** | lint、test:changed 綠；記下四個基準 digest |
+| **M0 前置**（全部平行） | 10-X1 `tests/test_single_source.py` ∥ P5.0 `simhash --mode` ∥ P4.1a `core/paths.py`＋`endpoints.json`（camd loopback）∥ P4.3a hw-console 原子寫入＋升 pin ∥ P4.7 bench 衛生 ∥ **P1.0 `main.js` 預拆 → P2.1** | lint、test:changed 綠；記下四個基準 digest |
 | **M1 校準** | P0.1 → P0.2 → P0.4 → P0.5 → P0.6 → P0.3；P0.7 在 felix `--dry` | 09 EA-P0 |
 | **M2 擁有者與部署** | **Lane A**：P1.1 → P1.2 → P1.3 → P1.4 → P1.5 → P1.5b → P1.6 → P1.7（需 M1）→ P1.8 → P1.9 → P1.9b → P1.11 → P1.12 → P1.13 ∥ **Lane C**：P4.1b → P4.1c → P4.2a → P4.2b → P4.2c → P4.2d → **P4.2e（stamp-day lane 一綠就收割）** ∥ **Lane R**：P4.3b →（等 Lane D 的 P2.2）→ P4.3d | EA-P1、EA-RC；sim 服務 main ≥ 24 h |
 | **M3 切換**（agent 執行，2026-11-29 使用者改定） | P1.10，依 10 §4 runbook（H1–H5）；需 Lane A、Lane C、收割好的 108.6 assets、U1、U13 | 穩定 7 天 |

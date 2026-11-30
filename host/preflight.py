@@ -12,7 +12,7 @@ import importlib
 import json
 import os
 
-from . import paths
+from core import paths
 from .deployinfo import stale_assets
 
 

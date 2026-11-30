@@ -54,7 +54,7 @@
 | 3.5 | 超過半圈的歸零暫存 | M：`host/legs/ops.py:101–102` 寫 `zero-unbounded.json`（第二個狀態檔） | 校正管理 | 併入 calstore 的 `zero` 欄位或 journal | P0.3 | §13-C（寫入 allowlist 含此檔） |
 | 3.6 | bring-up 的校正檔寫入（另一個 `CalFile.save`） | M：`ident/calfile.py:118`（`save`，tmp＋`os.replace`，`:146` 呼叫）；T：`ident/calfile.py:16–17` 已宣告「CalFile has no save of its own」 | 校正管理（bring-up） | `host/cal/calstore.py` | P0.2（已列） | §13-C |
 | 3.7 | camd 的校正輸入 | `vision/camd.py` 不寫校正（只寫 `info.json` `:123` 與幀 `:105–109`）；校正來源是 `host/cal/boardcal.py:192–194`（`lg zero` 文字）與 `host/cal/skipwatch.py:14`（歸零） | camd → 校正管理 | camd 只送 `calrun.zero.apply{source:"camera"}` | P1.14c、P3.4（已列） | §13-C（camd 不寫） |
-| 3.8 | 校正檔路徑 | `host/cal/calib.py:40`（M）／`:43`（T）`PATH`；`host/paths.py:28–29` `calibration_path()`；`ident/bringup.py:34–41`（`design/out/calibration.json` 與 `SIM_DIR` 自算）；`ident/apply.py:3` 的字面路徑 | 校正管理 | `host/paths.py:28` | P4.1（已列） | §13-C（字面路徑 allowlist） |
+| 3.8 | 校正檔路徑 | `host/cal/calib.py:40`（M）／`:43`（T）`PATH`；`core/paths.py:28–29` `calibration_path()`；`ident/bringup.py:34–41`（`design/out/calibration.json` 與 `SIM_DIR` 自算）；`ident/apply.py:3` 的字面路徑 | 校正管理 | `core/paths.py:28` | P4.1（已列） | §13-C（字面路徑 allowlist） |
 | 3.9 | 校正的「one place」讀取 | M：`ident/apply.py:47` `class Applied`；T：`host/applied.py`（同一類，搬移） | 校正管理 | T 的 `host/applied.py` | P3.9 | 單一類別名稱守衛 |
 
 ## 4. 序列埠開啟者
@@ -171,7 +171,7 @@ Repo 規則測試用 AST／字串掃描（與 `test_repo_rules` 同型），每�
 
 - **A. 入口與動詞**：掃 `host/`、`bench/`、`ident/`、`vision/`、`web/`；`self.path ==`、`add_route`、`ROUTES`、`BaseHTTPRequestHandler`、`websockets`／`aiohttp` 的 route 註冊只允許 `host/server.py`、`host/client/`、`host/web*`；`8740`、`ctl/status.txt`、`cmd.tmp` 字面值為零（`legs/daemon.py` 退役後）。`real*`／`Emu*`／`Sim*` 類數量上限（§10）。`VERBS` 的鍵集合等於 HTTP 與 ws 實際服務的動詞集合。
 - **B. 常數**：`MODULE_OWNERS = {name: "host/…py"}`（RATE、HZ、REPLAY_DT、SOLVER_DT、ZERO、DEFAULT_MOVE_PEAK、RELEASE_TILT、MIN_PEAK、CERTIFY_S、HOLD_ERR、RAMP_ERR、TH_MIN、TH_MAX、RUN_PEAK、MOVE_PEAK_MAX、TRIM_PEAK、EASE、A_LIM、READ_HZ）。AST 找模組層賦值：每個名稱只能出現在擁有者；字面 `800`、`0.005`、`200.0` 不得出現在擁有者之外的 `= …` 賦值。
-- **C. 校正寫入**：寫入 `calibration.json` 的呼叫（`open(…,"w")`、`write_text`、`os.replace`、`os.rename`、`json.dump` 到該路徑）只允許 `host/cal/calstore.py`、`host/cal/calhist.py`；`calib.save` 不得存在（刪後）；`zero-unbounded.json` 等第二狀態檔不得存在；字面 `design/out/calibration.json` 只在 `host/paths.py`；camd 模組不得 import `calib`／`calstore`。
+- **C. 校正寫入**：寫入 `calibration.json` 的呼叫（`open(…,"w")`、`write_text`、`os.replace`、`os.rename`、`json.dump` 到該路徑）只允許 `host/cal/calstore.py`、`host/cal/calhist.py`；`calib.save` 不得存在（刪後）；`zero-unbounded.json` 等第二狀態檔不得存在；字面 `design/out/calibration.json` 只在 `core/paths.py`；camd 模組不得 import `calib`／`calstore`。
 - **D. 序列埠**：`serial.Serial(`、`serial_for_url(`、`os.open("/dev/`、`glob("/dev/cu.usbmodem`、`cu.usbmodem` 字面值的允許清單：`host/link/linkio.py`、`host/machsel.py`（只列舉）。
 - **E. 運動模型**：多項式樣式（`10 *` … `15 *` … `6 *`，或 AST 常數 10/15/6 的 BinOp 組合）只允許 `host/plan.py`；`(1 - np.cos` 與 `np.cos(np.pi` 的 run 形狀只允許 `host/crankrig/run.py`；`def smoothstep` 只允許 `host/scripts.py`。
 - **F. 錄製**：`*.tape.jsonl`、`sp2.tape/1` 字面值的寫入只在 `host/tapes/tape.py`、`host/tapes/tapeout.py`；`hwc.run/1` 的寫入只在 `host/tapes/tape_export.py`；`from host.legs.record` 不得存在。

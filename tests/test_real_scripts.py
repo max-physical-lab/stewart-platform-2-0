@@ -98,7 +98,7 @@ def test_a_stop_ends_a_script_in_a_hold_and_a_page_that_leaves_has_it_run_to_its
 
 
 def test_a_client_records_a_script_into_an_hwc_run_file(tmp_path, monkeypatch):
-    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))  # the tapes and the runs dir are read at call time (host/paths.py)
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))  # the tapes and the runs dir are read at call time (core/paths.py)
 
     async def go():
         async with emu_server(booted=True) as (c, hub, live):

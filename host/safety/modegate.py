@@ -13,7 +13,7 @@ import contextlib
 from dataclasses import dataclass, field
 from typing import Any
 
-from .. import paths
+from core import paths
 from ..cal.calstore import CalStore
 from .ladder import FIRST_SCALE, Ladder, signature, stage_of
 from ..modereg import MODES

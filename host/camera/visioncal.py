@@ -24,7 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
-from host import paths
+from core import paths
 from host.cal.calstore import CalStore
 from host.camera import visionzero
 from host.cal.skipmonitor import FRAMES, _default_store, acquire

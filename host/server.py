@@ -19,7 +19,7 @@ session's life are hw-console's (hwc.serve.app: `make_app(Config(...))`); this m
 - /api/: the robot's id and hash (the pages' boot), the pages' geometry questions (host/inspect.py: the collision report, a joint turned alone, the heat field),
   answered by space/; the joints at a pose (host/place.py: the pages run no IK, they draw from joints); the agent page's
   simulated runs (host/simulate.py: a script on the plant);
-- /runs/: the recorded runs (host/record.py writes <runs_dir>/<name>.json and their list, index.json; host/paths.py).
+- /runs/: the recorded runs (host/record.py writes <runs_dir>/<name>.json and their list, index.json; core/paths.py).
 Every request, these and the pages' files, is let in by hwc.serve.access first: this computer's, a name it is reached by (not a
 DNS-rebound one), an Origin of its own, and a peer on loopback or on the allow-list (SP2_ALLOW).
 """
@@ -45,7 +45,8 @@ from hwc.serve.app import HUB, Config, Hub, make_app as hwc_app, run_app
 from plant.plant import ASSETS
 
 from .camera import camproxy
-from . import deployinfo, hubs, inspect, leasing, machsel, paths, place, robotjson, routetable, simulate, snapshot, verbs, warming
+from . import deployinfo, hubs, inspect, leasing, machsel, place, robotjson, routetable, simulate, snapshot, verbs, warming
+from core import paths
 from .served import reallive
 from .live import Live
 from .opening import Opening

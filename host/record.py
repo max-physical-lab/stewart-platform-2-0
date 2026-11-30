@@ -12,7 +12,8 @@ from hwc import run as hwcrun
 
 from space.platform import Platform
 
-from . import paths, robotjson
+from core import paths
+from . import robotjson
 
 FPS = 200  # a sample every 5 ms
 

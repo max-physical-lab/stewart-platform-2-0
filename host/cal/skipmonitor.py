@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 
 from host.camera import camdfeed
-from host import paths
+from core import paths
 from host.link.readhist import machine_feed
 from host.rig.rigmap import to_target
 from host.worker import Worker

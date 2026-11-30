@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 from host.cal import boardrec
-from host import paths
+from core import paths
 
 PROGRESS = re.compile(r"^PROGRESS (\S+) ([0-9.]+)\s*$")
 

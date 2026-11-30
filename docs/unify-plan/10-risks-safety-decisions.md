@@ -225,7 +225,7 @@
 | C9 | `reallive.py`（288 行，V17）被四個工作串拆：P1.7（`realrig`、`realstops`）、P2.4c（`companions`）、P3.7（skipmonitor）、P5.2（`realdrive`） | P1.7 一次完成整個拆分：`realrig.py`、`realstops.py`、`realdrive.py`（watch、drive、hold），加 `companions: list` 掛鉤。P2、P3、P5 只往這些檔案新增 |
 | C10 | **真機路徑 import 守衛**：P1.8 把 `realsession`、`reallive` 加進 `MODULES`，但它們今天經 `realrecord`→`record`→`plant.plant` 與 `hostframe` 載入 mujoco（[設計 07 F4]） | 把 P4.3d 的 `realrecord` import 瘦身加上 `hostframe` 瘦身提前到 P1.8；模組只在「讓它通過」的同一個 commit 加進 `MODULES` |
 | C11 | **電源與身分建構器**：P4.2a 有 `Session.view()`、`machsel.describe()`；P1 有 `powerview.view()`、`hostframe.identity()` | 各只留一個：電源用 `powerview.view`；身分用 `machsel.describe`，由 `hostframe.identity` 與 `/api/deploy` 呼叫 |
-| C12 | **順序**：P4.1a（`host/paths.py`）必須在 P0.1 之前（[設計 07 deviation 7]）；架構原本是 P0 先 | M0 包含 P4.1a |
+| C12 | **順序**：P4.1a（`core/paths.py`）必須在 P0.1 之前（[設計 07 deviation 7]）；架構原本是 P0 先 | M0 包含 P4.1a |
 | C13 | **camd 綁定**：`endpoints.json`（07）把 camd 放在 tailnet；P3 D3 綁 127.0.0.1 與 UDS，放在 hub proxy 後 | 用 loopback；P4.1a 修正 `endpoints.json` 那一列 |
 | C14 | **sign-off 介面**：P0 `calcli signoff --basis`；P3 `cal.signoff{statement}` | 只有一個函式 `calsign.signoff`。`calrun.signoff` 把 `statement` 映射成 `note`，並要求 `basis` 欄位。誰能呼叫是 U3 與 U-P3-2 |
 | C15 | **共用 checkout**：組織規則「同一裝置只有一個寫入者」；memory 註記要用 `git commit --only` | 每條 lane 在自己的 worktree（從 origin/main 切）；熱點檔依 C9 與 §8.3 串行 |

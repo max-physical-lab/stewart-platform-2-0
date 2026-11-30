@@ -91,7 +91,7 @@ if __name__ == "__main__":
     import json
 
     from kin.crank import CrankIK
-    from host import paths
+    from core import paths
     from host.cal.calibrate import HOME
 
     for gap, off in search(CrankIK(json.loads(paths.rig_json().read_text())), HOME):

@@ -22,7 +22,7 @@ from dataclasses import asdict
 import cv2
 import numpy as np
 
-from host import paths
+from core import paths
 
 from . import camowner
 from .source import CameraError, Grab, Source, UsbSource

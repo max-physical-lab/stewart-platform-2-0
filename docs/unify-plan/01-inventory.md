@@ -59,7 +59,7 @@
 | 視覺零點套用＝擁有者的 lease 閘控指令 `cal.zero.apply`，用曲柄弧度真值走 `rezero`；`skipwatch --apply`／`skiplanding` 變成它的客戶端；不再印 `lg zero` 讓人貼 | 單一零點寫入者；移除第三份 `th_q` 與 ssh 跳板 |
 | 相機：`vision.camd` 唯一擁有者，在 `~/deploy/sp2-live`／Terminal.app（或 app bundle）下跑；host 經 `RemoteSource` 讀它；`camsrv` 刪 | TCC 綁 Terminal；相機不放進 host.server（重啟會掉錄影、吃 CPU 預算） |
 | 原始錄製 = F2 容器（JSONL tape）；`hwc.run/1` 只當衍生重播檔；ident `Run` 由 tape 建 | 不遷移 163 份不可再生的實機資料；JSONL 抗崩潰、已有非阻塞 writer |
-| 在 felix 以 `~/sp2-state/`（`SP2_STATE_DIR`）取代 `~/tmp/sp2` 存放校準／runs／board／logs；`host/paths.py`＋`endpoints.json` 一處定義 IP／埠／路徑 | `~/tmp` 不是受管位置，卻放著活校準與唯一歷史 |
+| 在 felix 以 `~/sp2-state/`（`SP2_STATE_DIR`）取代 `~/tmp/sp2` 存放校準／runs／board／logs；`core/paths.py`＋`endpoints.json` 一處定義 IP／埠／路徑 | `~/tmp` 不是受管位置，卻放著活校準與唯一歷史 |
 | `bench.jog` 保留為「LAB 工具」（橋接韌體，需重刷才與主韌體切換），不納入產品；修埠、Origin、`stop_all` | 韌體映像不同，不能熱切換 |
 | 刪除 felix 的 `camsrv`、`legsd.py`、`legsd-old/`、`lg.proto`、`z-wt`、`board-wt`；資料先「複製不搬」 | 手工分支是漂移來源；兩 HEAD 已是 main 祖先 |
 | 新模組一律放在 closure 之外（不動 `host/machine.py`、`plan.py`、`fwpower.py`、`rate.py` 等 23 個 host 檔） | `tools/closure-guard.py` 鐵律；需要改它們的項目標為「stamp day 才做」 |
@@ -397,8 +397,8 @@
 
 ### P1 擁有者、拓樸、部署
 
-**P1-1 `host/paths.py` ＋ `deploy/endpoints.json`（單一位址來源）**
-- 新增：`host/paths.py`（`state_dir()`（env `SP2_STATE_DIR`，預設 repo 內 `design/out`）、`calibration_path()`（仍尊重 `SP2_CALIBRATION`）、`runs_dir()`、`board_dir()`、`endpoints()`）、`deploy/endpoints.json`（`felix`、`oscar` IP；埠 `sim:8730`、`real:8731`、`bench:8745`、`camd:8751`、`preview:8710`）；shell（`tools/where.sh`、`felix-lib.sh`、`plat.sh`）與 node（`tools/pgperf.mjs`）讀同一 JSON。
+**P1-1 `core/paths.py` ＋ `deploy/endpoints.json`（單一位址來源）**
+- 新增：`core/paths.py`（`state_dir()`（env `SP2_STATE_DIR`，預設 repo 內 `design/out`）、`calibration_path()`（仍尊重 `SP2_CALIBRATION`）、`runs_dir()`、`board_dir()`、`endpoints()`）、`deploy/endpoints.json`（`felix`、`oscar` IP；埠 `sim:8730`、`real:8731`、`bench:8745`、`camd:8751`、`preview:8710`）；shell（`tools/where.sh`、`felix-lib.sh`、`plat.sh`）與 node（`tools/pgperf.mjs`）讀同一 JSON。
 - 改：`vision/camd.py:42-43`、`host/cal/boardrun.py:31`、`host/cal/skipwatch.py:51`、`host/legs/daemon.py:41,176`、`host/machsel.py:68`、`README.md:24`、`lab`。
 - 測試：`tests/test_paths.py`（env 覆寫、預設不變、JSON 欄位齊全）、`tests/test_endpoints_single_source.py`（grep 禁止字面 IP/埠於清單外檔案）。
 - 驗收：grep `100\.118\.39\.104|8751|8740` 於程式碼只剩 `endpoints.json` 與測試；舊預設在 oscar 行為不變。commit：2（paths＋測試；字面替換）。回滾：revert。
@@ -513,7 +513,7 @@
 | `force` | T2 不改語意；T3 confirm token＋`--i-have-a-hand-on-the-plate` | P0 先翻預設；P2-1 在 `powerrules` 加 `needs_confirm`；CLI 旗標採 T3；token 僅為提議（未實作前不宣稱） |
 | GUI lease 模組位置 | T3：hw-console `hwc/operator/lease.js`；T7：repo 內 | 先在 repo（`web/control/lease.js`），zmove 刪除後只剩一份；日後 hw-console 有第二消費者再上移 |
 | operator 層重複 | T7：Stewart 採 `startOperator` 或 hw-console 刪未用 | 本計劃不處理（DUP-05）；列觀察項 |
-| felix 狀態目錄 | T10 `~/sp2-state`；T6 `SP2_RUNS`；T5 `host/endpoints.py` | 一個 `host/paths.py`＋`deploy/endpoints.json`；`SP2_RUNS` 取消，tapes 在 `state_dir()/tapes` |
+| felix 狀態目錄 | T10 `~/sp2-state`；T6 `SP2_RUNS`；T5 `host/endpoints.py` | 一個 `core/paths.py`＋`deploy/endpoints.json`；`SP2_RUNS` 取消，tapes 在 `state_dir()/tapes` |
 | 實機並排 | T7 兩步式（先指令 vs 量測重影，再 shadow）；T8 shadow twin | 兩階段皆採：P3 先做「setpoint vs 量測」重影（零 host 改動），P5-2 做 shadow |
 
 ## 18. 必須遵守的約束（彙整）

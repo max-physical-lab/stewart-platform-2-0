@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .. import paths
+from core import paths
 from .calhoming import homing  # the landing state's capture (its own module: this one is at its line limit)
 
 RUNS = "runs"  # the folder under the calibration file's directory (ident/ctx.py Ctx.runs)

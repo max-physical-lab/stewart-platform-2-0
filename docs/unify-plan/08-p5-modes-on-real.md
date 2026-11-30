@@ -60,7 +60,7 @@ P5 之後：sim 與真機共用一個建模式函式（`automodes.build(ctx, …
 | P0.4 sign-off 紀錄、P0.6 `rig_sha`／`crank_mm` 戳記 | 03 章 P0 | readiness 的 `signoff`、`rig` 列 | 舊扁平檔沒有戳記：readiness 直接比 `rig.json` 與 `cad/hardware.json`（§10 差異 5） |
 | P0.1 `calstore` 的 `atomic_write` | 03 章 P0.1 | `ladder.json` 的原子寫入 | 沒有就在 `host/safety/ladder.py` 內先寫 8 行 `os.replace`，P0.1 落地後換成匯入 |
 | P3.2 `camd:` 來源、P3.9 `host/applied.py`（目前不存在）、P3.5 `cal`／`calrun` 動詞（含 P3.5c `calrun.record`） | 06 章 P3 | 真機相機、`Applied` 載入、level hold 驅動 | P5.2 以 `video:`／`emu` 起步（`vision/cli.py:27-35` 現有的 spec）；真機一律 `camd:`，`usb:` 在 camd 活著時被 `camera.owner` 拒絕（00-R11），P5.5 以 `load_applied` 的空殼起步 |
-| P4.1 `host/paths.py`（目前不存在）、P4.2 部署樣板、P4.3 tape | 07 章 P4 | `ladder.json` 路徑、`--stage-max` 部署旗標、trial 錄製檔 | 沒有就先用 `design/out/`（`host/served/realrecord.py:51` 使用的 `OUT`，自 `.record` 匯入，`host/served/realrecord.py:35`） |
+| P4.1 `core/paths.py`（目前不存在）、P4.2 部署樣板、P4.3 tape | 07 章 P4 | `ladder.json` 路徑、`--stage-max` 部署旗標、trial 錄製檔 | 沒有就先用 `design/out/`（`host/served/realrecord.py:51` 使用的 `OUT`，自 `.record` 匯入，`host/served/realrecord.py:35`） |
 
 ### 0.4 完成定義（可量測）
 
@@ -173,7 +173,7 @@ P5 之後：sim 與真機共用一個建模式函式（`automodes.build(ctx, …
 | D3 | 新增離 tick 模式 `"wall"`：送出不等，每個 tick 以 `conn.poll(0)` 取回，沿用既有 late／stale 規則 | `proc`／`model` 在真機會讓每次規劃卡 tick 1–40 ms（`catching/offtick.py:95`）；規劃語意本來就容許延遲（`plan_delay`：Catch 10 ms `host/catchspec.py:18`，Return 15 ms `host/returnbits.py:32`；設計稿給的行號，本輪未重讀） |
 | D4 | 相機 I/O 錯誤 → 主機 Hold，不 die；模式自己的例外維持 die | 相機是外部感測器；模式 bug 是主機 bug，`host/served/realrun.py:10-11` 的文件就是這樣定的 |
 | D5 | 真機上每個非 idle 模式都是 trial：`secs` 必填、`0 < secs ≤ TRIAL_MAX = 300`，結束於 Hold，`ended: done` | 讓梯度有可量測的「完成」；真機不跑無界的東西。sim 接受同樣欄位（`secs` 可選），一個動詞 |
-| D6 | 梯度證據存 `~/sp2-state/ladder.json`（P4.1 的 `host/paths.py`），以校準簽章為鍵；scripts 的梯度維持每個 server session 的記憶體版（同一個 `Ladder` 類，`store=None`） | 沒有持久化，每次重啟都得從 S1 重爬；excite 的 bring-up 梯度（bringup §3）本來就每次重做——一個機制兩種儲存，不是兩個機制 |
+| D6 | 梯度證據存 `~/sp2-state/ladder.json`（P4.1 的 `core/paths.py`），以校準簽章為鍵；scripts 的梯度維持每個 server session 的記憶體版（同一個 `Ladder` 類，`store=None`） | 沒有持久化，每次重啟都得從 S1 重爬；excite 的 bring-up 梯度（bringup §3）本來就每次重做——一個機制兩種儲存，不是兩個機制 |
 | D7 | 簽章涵蓋 `legmap`、`sign`、`turns`、`rig_sha`、camera delta、latency τ、ball／rally 擬合；**不含 `zero`** | `rezero` 常態性地重設零點（skip 處理），那不是模型變更；`turns` 變了（skip 修正）才重置證據 |
 | D8 | 真機的球是 server 啟動選項 `--ball golf\|pingpong\|tennis`（預設 golf）；換球要驅動器關閉後重啟 | `twin_of(ball)`、`lag(ball)` 是數秒 CPU，必須在連線前做（`host/served/realsession.py:73`） |
 | D9 | 真機 Rally 的 `set_wall` 是 `None`（牆是實體的）；`offset` 欄位在真機被拒 | `offset` 是「模擬世界自己的牆面」（`host/rallylive.py:46-50`、docs/rally） |
