@@ -45,15 +45,19 @@ def test_frames_arrive_on_the_tick_from_the_emulators_camera(cam):
     assert rep["source"] == "emu" and rep["state"] == "live" and rep["fault"] is None
 
 
-def test_a_failing_camera_holds_the_platform_and_the_session_lives(cam):
-    cam.clock.sleep(SETTLE)
-    inner = cam.runner.sensor.sensor
-
+def _unplug(s) -> None:
+    """The camera's read fails from now on, and the tick has seen it: each test that needs the fault makes it (xdist's `load` spreads a
+    module's tests over workers, each with its own session, so no test may lean on another having run first)."""
     def unplugged():
         raise OSError("camera unplugged")
 
-    inner.update = unplugged  # the camera's read fails from now on
-    assert _until(cam, lambda: cam.runner.sensor_fault is not None), "no fault reached the tick"
+    s.runner.sensor.sensor.update = unplugged
+    assert _until(s, lambda: s.runner.sensor_fault is not None), "no fault reached the tick"
+
+
+def test_a_failing_camera_holds_the_platform_and_the_session_lives(cam):
+    cam.clock.sleep(SETTLE)
+    _unplug(cam)
     with cam.runner.lock:
         assert isinstance(cam.host.mode, Hold)
     rep = cam.report()
@@ -66,6 +70,7 @@ def test_a_failing_camera_holds_the_platform_and_the_session_lives(cam):
 def test_balance_is_refused_while_the_camera_is_down(cam):
     """Balance is a trial (host/realmodes.py start): the readiness gate refuses it with the camera dead (host/modegate.py), and so would
     the start's own check (runner.sensor_fault)."""
+    _unplug(cam)
     if cam.status().state != "on":
         on_again(cam)  # (braked at connect: on, so the refusal is the camera's, not power's)
     live = SimpleNamespace(spec=machsel.parse("emu"), session=cam, rig_kind="platform")

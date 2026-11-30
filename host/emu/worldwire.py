@@ -4,7 +4,7 @@ the emulator's plant (the inner balance.plant.Plant: needs --plant mujoco).
 `disturb <json>` lines on stdin (host/emuworld.py: the page's sim.disturb, undisturb and stream as they are, with `band`, Balance's
 settle band while it runs) are answered by one EMU_DISTURB line (the event's id, or why not). The responses are sampled on the
 plant's clock (Disturber.tick, each SAMPLE s while one is open) against the pose the drives are told: forward kinematics of the
-firmware's target crank angles (the host's frame: the firmware applies the calibration), the firmware's fault beside it. Every
+crank angles the firmware's TARGETs were admitted at, less the encoders' zero error, the firmware's fault beside it. Every
 FRAME s of plant time an EMU_WORLD line carries what only a simulation knows: the ball, the drives' peak load since the last, the
 disturbances' frame, how fast the emulator ran (rt, rtMax: host/emulator.py Emulator.pace) (the host keeps the latest: EmuProcess.world)."""
 
@@ -20,24 +20,30 @@ from host.disturb import SAMPLE, Disturber
 from host.readout import Readout, ball_block
 
 FRAME = 1 / 30  # plant s between two EMU_WORLD lines (host/realframe.py FRAME_HZ: the real hub's frame rate)
-TARGET = 6  # the firmware's get(): a leg's target crank angle (firmware/g474/test/sim_lib.c)
+CMD = 19  # the app's count(): leg i's `cmd`, the crank angle its last TARGET was admitted at, in the firmware's own frame (crank + the
+# encoders' zero error; firmware/g474/test/sim_app.c sa_get). Not the core's get(6), `target`: the drive's F5 motor angle, N (q - c).
 
 
 class WorldWire:
-    def __init__(self, world, plant, seed: int, rig: dict):
-        """world: the emulator's (host/emu/world.py: its firmware); plant: the inner Plant; rig: rig.json's (the kinematics)."""
-        self.world, self.plant, self.ik = world, plant, CrankIK(rig)
+    def __init__(self, world, plant, seed: int, rig: dict, err):
+        """world: the emulator's (host/emu/world.py: its firmware); plant: the inner Plant; rig: rig.json's (the kinematics); err: the
+        encoders' zero error (host/emu/rig.py Rig.err: the firmware's q is crank + err)."""
+        self.world, self.plant, self.ik, self.err = world, plant, CrankIK(rig), np.asarray(err, float)
         self.d = Disturber(plant)
         self.rng = np.random.default_rng([seed, 11])  # (the disturbances' draws: their own stream)
         self.told, self.next_frame = ZERO.copy(), plant.t
         self.pace = lambda: {}  # the emulator's (host/emulator.py Emulator.pace: rt, rtMax), set when it serves
 
     def setpoint(self) -> np.ndarray | None:
-        """The pose the drives are told now (None: a leg has no target yet)."""
-        q = np.array([self.world.fw.get(TARGET, i) for i in range(self.ik.n)])
+        """The pose the drives are told now (None: a leg has no target yet, or the targets are no pose: the firmware admits whatever a
+        host sends within its slew limit, and a report must never take the emulator down)."""
+        q = np.array([self.world.fw.count(CMD, i) for i in range(self.ik.n)]) - self.err
         if not np.isfinite(q).all():
             return None
-        self.told = self.ik.forward(q, self.told)
+        try:
+            self.told = self.ik.forward(q, self.told)
+        except ValueError:
+            return None
         return self.told
 
     def fault(self) -> str | None:

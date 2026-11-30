@@ -115,7 +115,8 @@ class RealRunner:
             ref, what = (self._sent, "the last tick's") if self._sent is not None else (st.q, "the drives' read")
             gap = np.abs(np.asarray(q, float) - ref).max()
             if not gap <= (JUMP if self._sent is not None else ENABLE_GAP):  # (not `>`: a NaN gap is no jump by that, and a non-finite angle must be told to nothing)
-                raise RuntimeError(f"the host's angles jumped {np.degrees(gap):.1f}° (or is not finite) from {what} angles in one tick: told to nothing")
+                raise RuntimeError(f"the host's angles jumped {np.degrees(gap):.1f}° (or is not finite) from {what} angles in one tick: told to nothing "
+                                   f"(deg: sent {np.degrees(q).round(2).tolist()}, {what} {np.degrees(ref).round(2).tolist()})")
             self._sent = np.asarray(q, float).copy()
             if (n := getattr(self.host, "rebased", 0)) != self._rebased:  # the host let go of its command (a stop, a release): it sends the
                 self._rebased = n  # reads, a step the jump check above bounds; the guard's velocity reference starts again from them

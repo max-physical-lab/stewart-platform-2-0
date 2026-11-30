@@ -50,6 +50,9 @@ class Session:
     def __init__(self, machine, calib, clock: Clock, log: EventLog, emulator: EmuProcess | None = None, rate: float = RATE, ball: str = "golf"):
         self.machine, self.calib, self.clock, self.log, self.emulator, self.ball = machine, calib, clock, log, emulator, ball
         self.host = Host(rig_of(), rate)
+        # no state seen yet (a Host starts "on": the sim's, powered at pose 0): the first tick takes the reads, so a G474 found on is never sent
+        # pose 0's angles (its first tick, ahead of the stop at connect's status, sent Hold(ZERO): 7.9° from the reads, the host's death)
+        self.host.power = "unknown"
         self.host.cal = calib.zero_error if np.abs(calib.zero_error).max() > 0 else self.host.cal  # the encoders' zero error, taken out of every read and send (ident/)
         self.runner = RealRunner(self.host, machine, clock, rate, log)
         self.geom: dict | None = None  # the rig's geometry the calibration is stamped with (host/calgeom.py geom_of): the real machine's only

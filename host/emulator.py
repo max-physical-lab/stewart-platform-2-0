@@ -180,7 +180,7 @@ def main(argv=None) -> None:
     inner = getattr(rig.world.p, "plant", rig.world.p)
     world = None
     if args.plant == "mujoco":  # (a world to disturb and report; the crude plant is a unit inertia per shaft)
-        world = WorldWire(rig.world, inner, args.seed, rig_of())
+        world = WorldWire(rig.world, inner, args.seed, rig_of(), rig.err)
     emu = Emulator(rig, clock, cam, world)
     tp, device, slave = open_pty()
     stop = threading.Event()

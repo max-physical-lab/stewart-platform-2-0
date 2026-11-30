@@ -122,5 +122,6 @@ def bring_up(rig: Rig) -> Ghost:
     while w.p.t < t0 + walk + 1.0:
         ghost.q = rig.err + (start - rig.err) * max(0.0, 1.0 - (w.p.t - t0) / walk)
         run_to(rig, w.p.t + STREAM, ghost)
-    rig.ghost = ghost
+    app.up_bytes()  # no host was there: a G474 holds nothing unconfigured (usb_cdc.c), so the boot's frames are gone, not served to the first
+    rig.ghost = ghost  # real host (whose handshake read an `off` STATUS of this boot: it sent a CONFIG into a machine that was on, or never stopped it)
     return ghost
