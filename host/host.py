@@ -126,11 +126,13 @@ class Host(FkMixin):
         self.sync = ClockSync()  # the G474's clock (its reads' stamps) → the host's
         self.trim: np.ndarray | None = None  # the encoders' zero error as corrected (crank rad): reads + trim, sends − trim
         self.cal: np.ndarray | None = None  # the calibrated zero error (ident/, crank rad): the trim the host ramps to
+        self._trim_v: np.ndarray | None = None  # the trim's speed (crank rad/s): host/level.py ramp
+        self._trim_t: float | None = None  # the last tick's time: the ramp steps by the time that passed, not by ticks
         self.trim_dropped = 0  # ticks whose trimmed angles closed on no pose near the setpoint (sent untrimmed)
 
     def tick(self, t: float, status: Status) -> np.ndarray:
         """One host tick at time t: the crank angles to send."""
-        self._retrim()
+        self._retrim(t)
         if self.trim is not None:  # the machine's angles as the host's: its zero error taken out
             status = replace(status, q=status.q + self.trim)
         z = np.zeros_like(status.q)
@@ -184,7 +186,7 @@ class Host(FkMixin):
             # correction dropped the whole calibration halfway).
             self.ik.forward(sent + (0.0 if self.cal is None else self.cal), self.setpoint)
         except ValueError:  # no pose: a zero error no machine could have (the calibrated zero too is dropped: left, the ramp would take
-            self.trim, self.cal, self.trim_dropped = None, None, self.trim_dropped + 1  # the machine to it again, by its whole size)
+            self.trim, self.cal, self._trim_v, self.trim_dropped = None, None, None, self.trim_dropped + 1  # the machine to it again, by its whole size)
             return self._rebase(sent)
         return sent
 
@@ -200,18 +202,24 @@ class Host(FkMixin):
                 self.mode = Hold(pose)
         return self.q
 
-    def _retrim(self) -> None:
-        """The trim toward the calibrated zero error `cal` (None: none) while the mode allows a change (`may_trim()`,
-        default yes): host/level.py RAMP."""
+    def _retrim(self, t: float) -> None:
+        """The trim toward the calibrated zero error `cal` (None: none) while the mode allows a change (`may_trim()`, default yes):
+        host/level.py ramp, by the time since the last tick (a tick's own size stepped by ticks reads as acceleration through their jitter)."""
+        dt = 1 / self.rate if self._trim_t is None else min(max(t - self._trim_t, 0.0), 4 / self.rate)  # (a stall is not a leap)
+        self._trim_t = t
         if self.trim is None and self.cal is None:
+            self._trim_v = None
             return
         may = getattr(self.mode, "may_trim", None)
         if may is None or may():
             want = self.cal
             if self.power != "on" or self.lost is not None:  # nothing is driven: the frame is taken at once. A ramp is for a machine that moves; one
                 self.trim = None if want is None else np.asarray(want, float).copy()  # left unfinished at Enable crept the cranks by what it had left
-                return  # (2026-11-27, real machine: 2-6° in 4 s)
-            self.trim = ramp(self.trim, want, 1 / self.rate)
+                self._trim_v = None  # (2026-11-27, real machine: 2-6° in 4 s)
+                return
+            self.trim, self._trim_v = ramp(self.trim, want, dt, self._trim_v)
+        else:
+            self._trim_v = None
 
     def frame(self, f) -> None:
         """A camera frame reached the host (balance/sensor.py Frame); an external camera's view (`external`) goes to the mode's `ext`, if it takes them."""
