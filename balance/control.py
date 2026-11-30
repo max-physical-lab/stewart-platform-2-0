@@ -55,8 +55,8 @@ import numpy as np
 from scipy.linalg import solve_continuous_are
 
 from . import ctlkernel
-from .estimator import G_MM
-from kin.crank import pose_rotation
+from core.units import G_MM
+from kin.tilt import about, normal_tilt
 from core.angle import DEG
 
 
@@ -123,9 +123,7 @@ def tilt_for(a: np.ndarray, k: float, tilt_max: float) -> tuple[float, float]:
     cap = np.sin(tilt_max * DEG)
     if np.hypot(*n) > cap:
         n = n * cap / np.hypot(*n)
-    pitch = np.arcsin(n[0])
-    roll = np.arcsin(-n[1] / np.cos(pitch))
-    return roll / DEG, pitch / DEG
+    return normal_tilt(n)
 
 
 def _clip(v: np.ndarray, cap: float) -> np.ndarray:
@@ -245,4 +243,4 @@ class Balancer:
             self.a = self.a * max(0.0, 1 - step / n) if n > 0 else self.a
             self.w, self.ie, self.hold = np.zeros(2), np.zeros(2), 0.0
         roll, pitch = tilt_for(self.a, self.k, self.spec.tilt_max)
-        return np.array([*(self.c - pose_rotation(roll, pitch, 0) @ self.c), roll, pitch, 0])
+        return about(self.c, roll, pitch)

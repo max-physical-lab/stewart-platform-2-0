@@ -8,7 +8,8 @@ from typing import Any
 import numpy as np
 import pytest
 
-from balance.estimator import G_MM, BallKF, KFSpec, ball_accel
+from balance.estimator import BallKF, KFSpec, ball_accel
+from core.units import G_MM
 from kin.crank import pose_rotation
 from source.platform import mirrors_accelerate
 

@@ -11,8 +11,9 @@ import pytest
 
 from balance.ball import BALLS
 from balance.control import Balancer, ControlSpec, pivot
-from balance.envelope import ASSET, balance_pose, floor2, lean, reach, tilt
-from balance.estimator import G_MM
+from balance.envelope import ASSET, floor2, lean, reach
+from kin.tilt import tilt_pose, toward as tilt
+from core.units import G_MM
 from balance.plant import Plant
 from twin.space import Space
 
@@ -25,7 +26,7 @@ def test_the_envelope_walks_the_balancers_poses():
             n = math.sin(math.radians(theta)) * np.array([math.cos(math.radians(push)), math.sin(math.radians(push))])
             b.a = n * G_MM / (1 + k)  # the acceleration whose plate leans θ toward push
             want = home + b(0.0, {"ok": False})  # no ball, dt 0: it holds that tilt (Balance adds its base)
-            p = balance_pose(home, c, theta, push)
+            p = tilt_pose(home, c, theta, push)
             assert p == pytest.approx(want, abs=1e-9), (theta, push)
             assert tilt(theta, push) == pytest.approx(tuple(want[3:5]), abs=1e-9)
             assert lean(p) == pytest.approx(theta, abs=1e-9)

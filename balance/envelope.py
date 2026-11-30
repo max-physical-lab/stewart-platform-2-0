@@ -64,7 +64,7 @@ from twin.space import Space, current_signature
 
 from .ball import BALLS
 from .control import pivot
-from kin.crank import pose_rotation
+from kin.tilt import tilt_pose, toward
 from .plant import Plant
 
 ASSET = Path(__file__).resolve().parent.parent / "web" / "assets" / "motion_space.json"
@@ -74,24 +74,9 @@ STEP = 0.25  # deg of θ per chord
 REACH = 40.0  # deg: past every tilt the machine allows here (checked)
 
 
-def tilt(theta: float, push: float) -> tuple[float, float]:
-    """(roll, pitch) deg whose plate normal leans θ deg toward azimuth `push`
-    deg (balance/control.py tilt_for's map)."""
-    n = math.sin(math.radians(theta)) * np.array([math.cos(math.radians(push)), math.sin(math.radians(push))])
-    pitch = math.asin(n[0])
-    return math.degrees(math.asin(-n[1] / math.cos(pitch))), math.degrees(pitch)
-
-
 def lean(pose) -> float:
     """θ deg: the plate normal's tilt from vertical at a yaw-free pose."""
     return math.degrees(math.acos(min(1.0, math.cos(math.radians(pose[3])) * math.cos(math.radians(pose[4])))))
-
-
-def balance_pose(home, c, theta: float, push: float) -> np.ndarray:
-    """The pose Balance commands for a tilt θ toward `push` about pivot c (mm, the pose's frame)."""
-    roll, pitch = tilt(theta, push)
-    c = np.asarray(c, float)
-    return np.asarray(home, float) + np.array([*(c - pose_rotation(roll, pitch, 0) @ c), roll, pitch, 0])
 
 
 def reach(space: Space, home, c, push: float, to: float = REACH) -> tuple[float, dict | None]:
@@ -103,7 +88,7 @@ def reach(space: Space, home, c, push: float, to: float = REACH) -> tuple[float,
     if w.stop:
         raise RuntimeError(f"home {list(home)} unreachable: {w.stop['text']}")
     thetas = np.append(np.arange(STEP, to, STEP), to)
-    pw = space.certify_path([balance_pose(home, c, t, push) for t in thetas], meshes=FAST)
+    pw = space.certify_path([tilt_pose(home, c, t, push) for t in thetas], meshes=FAST)
     return (to, None) if pw.stop is None else (lean(pw.pose), pw.stop)
 
 
@@ -179,7 +164,7 @@ def caps(home, pivots: dict, ex: Executor) -> dict:
             bind = min(short, key=lambda r: r[3])  # stopped short of floor2(t) ≤ t: the cap drops
         _, push, to, t, stop = bind
         out[name] = {"pivot": float(c[2]), "sampled": floor2(t), "push": float(push),
-                     "tilt": [round(x, 3) for x in tilt(floor2(t), push)], "stop": stop["text"],
+                     "tilt": [round(x, 3) for x in toward(floor2(t), push)], "stop": stop["text"],
                      "walk": {"to": float(to), "at": float(t)}}
     for name, r in _all(ex, _cone, [(n, out[n]["sampled"], list(home), np.asarray(pivots[n], float)) for n in out]):
         if not 0 < r["cap_certified"] <= out[name]["sampled"]:

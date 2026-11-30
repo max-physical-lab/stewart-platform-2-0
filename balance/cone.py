@@ -1,7 +1,7 @@
 """The balancer's whole tilt cone certified as a region, not sampled: certify_cone(sp, home, c, cap) -> {ok,
 cap_certified, worst, nodes, cells, assumed}. balance/envelope.py walks 72 azimuths and refines around the narrowest;
 between azimuths it samples. Here every pose of the family
-    x(θ, φ) = home + [c − R·c, roll, pitch, 0],  (roll, pitch) = envelope.tilt(θ, φ),  0 ≤ θ ≤ cap, φ any
+    x(θ, φ) = home + [c − R·c, roll, pitch, 0],  (roll, pitch) = kin/tilt.py toward(θ, φ),  0 ≤ θ ≤ cap, φ any
 is inside the error ball of a pose the fast wall certified (space/project.py: a pose certified with a ball
 of radius E in the measure m(d) = |d_xyz| + ρ·Σ|d_angle| covers every pose within E of it — m is a norm, so
 this is climb's cover argument in two parameters).
@@ -33,7 +33,9 @@ import numpy as np
 from space.project import LADDER, ladder
 from space.space import FAST
 
-from .envelope import balance_pose, floor2
+from kin.tilt import tilt_pose
+
+from .envelope import floor2
 
 TH0, PH0 = 4, 8  # the first grid: θ in TH0 cells, φ in PH0 (then each split halves the side that asks more)
 DEPTH = 24  # splits at most (one side halved each): a cell that still asks a ball below e there fails
@@ -74,7 +76,7 @@ class _Corners:
             return False
         self.P.restore(self.s0)
         self.checks += 1
-        stop = self.L[k].check(self.P, balance_pose(self.home, self.c, math.degrees(th), math.degrees(ph)), FAST)["stop"]
+        stop = self.L[k].check(self.P, tilt_pose(self.home, self.c, math.degrees(th), math.degrees(ph)), FAST)["stop"]
         self.got[key] = (k, bad) if stop is None else (ok, k)
         return stop is None
 

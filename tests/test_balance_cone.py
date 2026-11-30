@@ -7,7 +7,7 @@ import math
 import numpy as np
 
 from balance import cone
-from balance.envelope import balance_pose
+from kin.tilt import tilt_pose
 from space.error import ERR
 from space.oracle import Oracle
 from space.space import FAST
@@ -31,7 +31,7 @@ def test_the_rate_bound_holds_on_the_family():
         t0 = t1 - rng.uniform(0, math.radians(4 if big else 1)) * rng.random()
         p0 = rng.uniform(0, 2 * math.pi)
         p1 = p0 + rng.uniform(-1, 1) * (math.pi / 4 if big else 0.05)
-        a, b = (balance_pose(home, C, math.degrees(t), math.degrees(p)) for t, p in ((max(t0, 0), p0), (t1, p1)))
+        a, b = (tilt_pose(home, C, math.degrees(t), math.degrees(p)) for t, p in ((max(t0, 0), p0), (t1, p1)))
         la, lb = cone._rate(C, rho, t1)
         bound = la * abs(t1 - max(t0, 0)) + lb * abs(p1 - p0)
         if bound > 0:
@@ -49,7 +49,7 @@ def test_a_cone_certified_with_its_own_balls_holds_to_the_oracle():
     for _ in range(6):
         th, ph = rng.uniform(0, 3.0), rng.uniform(0, 360)
         P.restore(s0)
-        assert P.solve(balance_pose(home, C, th, ph)).ok
+        assert P.solve(tilt_pose(home, C, th, ph)).ok
         bad, _, _ = oracle.at(P, n=6)
         assert bad is None, (th, ph, bad)
 

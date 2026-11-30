@@ -87,7 +87,7 @@ def ball(pose, center, err, n: int, seed: int = 0) -> tuple[np.ndarray, list]:
 def certified(doc: dict, tasks: dict) -> list:
     """The motion space's claims as (label, polyline from zero): every point
     of every segment certified."""
-    from balance.envelope import balance_pose
+    from kin.tilt import tilt_pose
     home = np.array(doc["home"]["pose"], float)
     z = np.zeros(6)
     out = [(t["task"], [np.asarray(q, float) for q in t["path"]]) for t in tasks["tasks"]]
@@ -100,7 +100,7 @@ def certified(doc: dict, tasks: dict) -> list:
         for k in range(n):
             push = 360 * k / n
             th = np.arange(0, b["cap"], doc["home"]["balance"]["step"]).tolist() + [b["cap"]]
-            out.append((f"{name} cap push {push:g}°", [z, home, *(balance_pose(home, c, t, push) for t in th[1:])]))
+            out.append((f"{name} cap push {push:g}°", [z, home, *(tilt_pose(home, c, t, push) for t in th[1:])]))
     return out
 
 
