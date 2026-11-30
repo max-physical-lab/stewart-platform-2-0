@@ -145,11 +145,12 @@ def test_no_point_of_a_geom_moves_farther_than_its_poses_say():
 
 def _chain_pairs_plant(tmp_path):
     """A plant of the built assets whose only declared pairs are the chain pairs, declared here and not
-    surveyed: each leg's mount (px_mount_lower<i>) against every piece of both its rod yokes
+    surveyed: each leg's mount (its first piece, px_mount_lower<i>.0: every piece rides the same body, so
+    one stands for all; all 96 x 192 per leg would be 110k pairs) against every piece of both its rod yokes
     (px_rod_yoke_{a,b}<i>.<k>): a mount and a yoke on one leg share joints above them, so the gate keeps
-    the yoke's pose in the mount's frame (_moved_rel). Returns (plant, {(mount, piece)})."""
+    the yoke's pose in the mount's frame (_moved_rel). Returns (plant, {(mount piece, yoke piece)})."""
     xml = (ASSETS / "stewart.xml").read_text()
-    pairs = {(f"px_mount_lower{i}", y) for i in range(6) for y in re.findall(rf'name="(px_rod_yoke_[ab]{i}\.\d+)"', xml)}
+    pairs = {(f"px_mount_lower{i}.0", y) for i in range(6) for y in re.findall(rf'name="(px_rod_yoke_[ab]{i}\.\d+)"', xml)}
     return Plant(None, xml=_beside(tmp_path, declare(xml, pairs)), fast=False), pairs
 
 
@@ -157,7 +158,7 @@ def test_no_point_moves_farther_in_its_pair_frame_than_the_poses_say(tmp_path):
     """_moved_rel (a pair with joints above both: geom b's pose in geom a's frame) against points of b at
     its bounding radius, in a's frame, across random configurations. The pairs are declared, not
     surveyed (the formula under test does not depend on which pairs the survey finds): the 12 mount x
-    rod-yoke chains, every piece."""
+    rod-yoke chains, every yoke piece."""
     p, declared = _chain_pairs_plant(tmp_path)
     m, d, g = p.m, p.d, Gate(p.m, p.d)
     rng = np.random.default_rng(3)
@@ -203,7 +204,7 @@ def test_the_reaches_are_the_same_at_every_configuration():
         mujoco.mj_kinematics(m, d)
         r = np.array([reach(m, d, int(j), int(g.geom[i])) for i, j in zip(k, g.gj, strict=True)])
         assert np.allclose(r, g.gv, rtol=0, atol=1e-12), np.abs(r - g.gv).max()
-    assert g.gv.max() < 0.3, g.gv.max()  # the machine's size, not the tree's offsets summed (up to 2.8 m)
+    assert g.gv.max() < m.stat.extent, (g.gv.max(), m.stat.extent)  # the machine's size, not the tree's offsets summed (up to 2.8 m)
 
 
 def _bound(g, qpos):
@@ -221,8 +222,9 @@ def _pair_contacts(p) -> int:
     return sum(tuple(sorted((int(c.geom1), int(c.geom2)))) in pairs for c in p.d.contact[:p.d.ncon])
 
 
-# carried.json poses whose release slumps onto the parts (declared pairs in contact within ~700 steps)
-FALLS = {"zero": None, "low": 2, "pitched": 8, "yawed": 9}
+# carried.json poses whose release slumps onto the parts (declared pairs in contact within 700 steps; 12-01 on felix's
+# assets, 1200 steps each: 2 at once, 5 at 623, 7 at 463; the pitched 8 and yawed 9 since come to rest touching none)
+FALLS = {"zero": None, "low": 2, "rolled": 5, "tilted": 7}
 
 
 @pytest.mark.parametrize("how", FALLS)
