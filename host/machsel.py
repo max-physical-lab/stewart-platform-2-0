@@ -161,7 +161,7 @@ def open_machine(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | 
     if spec.kind == "emu":
         from .emulator import launch  # noqa: PLC0415 — the emulator's process loads the simulator, not this one
 
-        emulator = launch(timescale=clock.scale, **(emu or {}))
+        emulator = launch(timescale=clock.scale, clock=clock.path, **(emu or {}))
         device = emulator.device
         calib = emulator.calib  # (identity wiring; the homing turns are where its cranks landed)
     kw = {} if link_timeout is None else {"link_timeout": link_timeout}

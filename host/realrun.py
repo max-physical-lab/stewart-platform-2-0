@@ -21,7 +21,7 @@ import numpy as np
 
 from .accel_check import AccelGuard
 from .host import Hold, Host
-from .linkio import Clock, LinkError
+from .linkio import PAUSED_POLL, Clock, LinkError
 from .rate import RATE
 
 SPIN = 1.5e-3  # wall s before a tick the loop stops sleeping and yields instead (time.sleep wakes ~1 ms late on a loaded Mac)
@@ -74,11 +74,10 @@ class RealRunner:
     def _wait(self, t: float) -> None:
         """Until link time t: asleep to just before, then yielding (time.sleep(0) lets the reader and the log run)."""
         c = self.clock
-        left = c.wall(t - c.now())
-        if left > SPIN:
-            time.sleep(left - SPIN)
+        while (left := c.wall(t - c.now())) > SPIN:  # (inf while the clock is paused: it is looked at again every PAUSED_POLL)
+            time.sleep(min(left - SPIN, PAUSED_POLL))
         while c.now() < t:
-            time.sleep(0)
+            time.sleep(0 if c.scale > 0 else PAUSED_POLL)
 
     def _loop(self) -> None:
         period = 1 / self.rate

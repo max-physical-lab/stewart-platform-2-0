@@ -18,6 +18,7 @@ the tick loop stops, the drives are told `stop` (braked and holding), the port i
 
 from __future__ import annotations
 
+import contextlib
 import os
 from typing import TYPE_CHECKING
 
@@ -30,7 +31,7 @@ from .calib import IDENTITY
 from .calstore import CalStore
 from .host import Hold, Host
 from .lastpose import Keeper
-from .linkio import Clock, EventLog
+from .linkio import Clock, EventLog, shared_clock
 from .rate import RATE
 from .ready import await_ready
 from .realrun import RealRunner
@@ -67,7 +68,7 @@ class Session:
         rig = rig_of() if spec.kind == "real" else None  # (the real machine's geometry gate; emu and sim have no stamp to check)
         calib = machsel.gate(spec, calib_path, rig=rig)
         assert calib is not None, "the simulated machine has no real link"
-        clock = Clock(scale)
+        clock = Clock(scale, shared_clock() if spec.kind == "emu" else None)  # (emu: the emulator reads it; sim.pause / sim.timescale set it)
         log = EventLog(log_path, clock, raw=log_path is not None)
         geom = calgeom.geom_of(rig) if rig is not None else None
         real = spec.kind == "real"  # (an emulator holds the identity wiring, not this file: its journal is not the emulator's to settle)
@@ -237,6 +238,9 @@ class Session:
         self.machine.close(stop=stop)
         if self.emulator is not None:
             self.emulator.close()
+        if self.clock.path is not None:  # (the shared clock's file: the emulator that read it is gone)
+            with contextlib.suppress(OSError):
+                os.unlink(self.clock.path)
         if self._twin is not None:  # the twin's Safety runs its wall in a process of its own (host/realwall.py)
             self._twin[1].close()
             self._twin = None

@@ -143,10 +143,12 @@ class EmuProcess:
 
 
 def launch(ball: str = "golf", seed: int = 0, booted: bool = False, timescale: float = 1.0, plant: str = "mujoco",
-           camera_fd: int | None = None, camera_truth: bool = False, camera_marks: bool = False) -> EmuProcess:
+           camera_fd: int | None = None, camera_truth: bool = False, camera_marks: bool = False, clock: str | None = None) -> EmuProcess:
     """The emulator as a child process (its own plant), once it has printed its device and calibration; RuntimeError if it does not come up.
-    camera_fd: a pipe's write end the child inherits (the same number there) for its camera's frames (host/emu/camwire.py)."""
-    cmd = [sys.executable, "-m", "host.emulator", "--ball", ball, "--seed", str(seed), "--timescale", str(timescale), "--plant", plant]
+    camera_fd: a pipe's write end the child inherits (the same number there) for its camera's frames (host/emu/camwire.py). clock: the
+    host's shared clock file (host/linkio.py Clock `path`): the child reads its link time, pauses and scale changes included (timescale unused)."""
+    cmd = [sys.executable, "-m", "host.emulator", "--ball", ball, "--seed", str(seed), "--timescale", str(timescale), "--plant", plant,
+           *(["--clock", clock] if clock else [])]
     cam = [] if camera_fd is None else ["--camera-fd", str(camera_fd), *(["--camera-truth"] if camera_truth else []),
                                         *(["--camera-marks"] if camera_marks else [])]
     proc = subprocess.Popen(cmd + (["--booted"] if booted else []) + cam, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
@@ -175,12 +177,13 @@ def main(argv=None) -> None:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--booted", action="store_true", help="on at pose 0 instead of cold")
     ap.add_argument("--timescale", type=float, default=1.0, help="link seconds per wall second (the host must use the same)")
+    ap.add_argument("--clock", default=None, help="the host's shared clock file (host/linkio.py Clock path): its link time, its pauses")
     ap.add_argument("--camera-fd", type=int, default=None, help="write the camera's frames to this fd (host/emu/camwire.py; mujoco plant)")
     ap.add_argument("--camera-truth", action="store_true", help="(tests) each row with the ball's true x, y")
     ap.add_argument("--camera-marks", action="store_true", help="the camera's rows are the board's corners (host/emu/markwire.py), not the ball")
     args = ap.parse_args(argv)
     rig = R.build(args.seed, args.plant, args.booted, args.ball)
-    clock = Clock(args.timescale)
+    clock = Clock(args.timescale, args.clock)
     cam = None
     if args.camera_fd is not None and args.camera_marks:
         from .emu.markwire import MarkWire  # noqa: PLC0415

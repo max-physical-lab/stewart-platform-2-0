@@ -43,23 +43,81 @@ class LinkError(RuntimeError):
     """The machine cannot be reached or did not answer (not a refusal: that is a ValueError, as the simulator's)."""
 
 
+PAUSED_POLL = 0.005  # wall s a sleeper on a paused clock looks again (a resume is seen within it)
+
+
+def shared_clock() -> str:
+    """A new file for a shared Clock (a session's own: two sessions in one process never share one; the session removes it)."""
+    import tempfile  # noqa: PLC0415
+
+    fd, path = tempfile.mkstemp(prefix="sp2-clock-")
+    os.close(fd)
+    return path
+
+
 class Clock:
-    def __init__(self, scale: float = 1.0):
+    """Link time: link0 + (monotonic − wall0)·scale. `path`: the state shared through a small mapped file, so another process (the emulator:
+    host/emulator.py --clock) reads the same link time (monotonic is the machine's, not the process's); one process sets it (`set_scale`),
+    the others read. A scale change rebases link0 at the change, so link time never jumps; scale 0 is paused (link time stands still)."""
+
+    def __init__(self, scale: float = 1.0, path: str | None = None):
+        import numpy as np  # noqa: PLC0415
+
         if not scale > 0:
             raise ValueError(f"clock scale {scale}: need > 0")
-        self.scale, self.t0 = scale, time.monotonic()
+        self.path = path
+        if path is None:
+            self._s = np.zeros(4)  # [seq, link0, wall0, scale]: seq odd while a write is in progress (a seqlock)
+        else:
+            fresh = not os.path.exists(path) or os.path.getsize(path) != 32
+            self._s = np.memmap(path, np.float64, "w+" if fresh else "r+", shape=(4,))
+            if not fresh:
+                return  # (another process made it: read its link time)
+        self._write(0.0, time.monotonic(), scale)
+
+    def _write(self, link0: float, wall0: float, scale: float) -> None:
+        s = self._s
+        s[0] += 1
+        s[1], s[2], s[3] = link0, wall0, scale
+        s[0] += 1
+
+    def _read(self) -> tuple[float, float, float]:
+        s = self._s
+        while True:
+            q = s[0]
+            link0, wall0, scale = float(s[1]), float(s[2]), float(s[3])
+            if q == s[0] and q % 2 == 0:
+                return link0, wall0, scale
+
+    @property
+    def scale(self) -> float:
+        return self._read()[2]
 
     def now(self) -> float:
         """Link seconds since the clock was made."""
-        return (time.monotonic() - self.t0) * self.scale
+        link0, wall0, scale = self._read()
+        return link0 + (time.monotonic() - wall0) * scale
+
+    def set_scale(self, scale: float) -> None:
+        """Link seconds per wall second from now on (0: paused); link time goes on from where it is."""
+        if not scale >= 0:
+            raise ValueError(f"clock scale {scale}: need >= 0")
+        t = time.monotonic()
+        link0, wall0, old = self._read()
+        self._write(link0 + (t - wall0) * old, t, scale)
 
     def wall(self, dt: float) -> float:
-        """Wall seconds that last `dt` link seconds."""
-        return dt / self.scale
+        """Wall seconds that last `dt` link seconds (inf while paused)."""
+        scale = self.scale
+        return dt / scale if scale > 0 else math.inf
 
     def sleep(self, dt: float) -> None:
-        if dt > 0:
-            time.sleep(self.wall(dt))
+        """Until `dt` link seconds have passed (a pause in between waits it out)."""
+        if dt <= 0:
+            return
+        end = self.now() + dt
+        while (left := end - self.now()) > 0:
+            time.sleep(min(self.wall(left), PAUSED_POLL) if self.scale == 0 else self.wall(left))
 
 
 class Transport(Protocol):
