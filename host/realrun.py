@@ -16,6 +16,7 @@ from __future__ import annotations
 import sys
 import threading
 import time
+import traceback
 
 import numpy as np
 
@@ -144,6 +145,7 @@ class RealRunner:
 
     def _die(self, e: Exception) -> None:
         self.failed = f"{type(e).__name__}: {e}"
+        traceback.print_exception(e, file=sys.stderr)  # (the server's log: the pages are told only the words, and a fatal ends the process)
         if self.log is not None:
             self.log.add("host_died", why=self.failed)
         try:

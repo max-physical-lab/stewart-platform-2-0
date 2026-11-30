@@ -20,6 +20,7 @@ The construction is host/realrig.py's (`build`, re-exported here)."""
 
 from __future__ import annotations
 
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -166,6 +167,7 @@ class RealLive(Stops, Drive):
         if self.fatal:
             return
         self.fatal = True
+        print(f"fatal: {message}", file=sys.stderr, flush=True)  # (the server's log, launchd's: the pages' sockets close at the fatal, and so does the process)
         # `fatal` first: the hub closes every page's socket at a message with fatal: true (hwc.serve.app _broadcast), so what follows it is lost
         self._out({"type": "fatal", "why": message})  # (13 §A6: the server exits once the drives are told stop; launchd restarts it)
         self._out({"type": "error", "message": f"{message}. Restart the server", "fatal": True})
