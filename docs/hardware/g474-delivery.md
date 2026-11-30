@@ -1,7 +1,7 @@
 # G474 的 F5 送達：每顆驅動器鎖相（韌體規格）
 
 > 2026-10-19。使用者：STM32 的目的是把平順度推到最高（低振動、低噪音）。本檔是 G474 把主機的曲柄角變成 F5 幀的方式，精確到可以照著寫韌體。
-> 模擬實作：`host/fwsend.py`（送達）、`host/fwslots.py`（時槽與匯流排派送）、`host/fwplay.py`（軌跡重建）、`balance/tickfit.py`（tick 估計）；比較研究 `host/delivery_study.py`；預算量測 `host/delivery.py`（→ `web/assets/delivery.json` → `host/plan.py`）。
+> 模擬實作：`host/fwsend.py`（送達）、`host/fwslots.py`（時槽與匯流排派送）、`host/fwplay.py`（軌跡重建）、`balance/tickfit.py`（tick 估計）；預算量測 `host/delivery.py`（→ `web/assets/delivery.json` → `host/plan.py`）。
 > 未在實機驗證的假設標 ⚠️，彙整在 §7。
 
 ## 0. 結論
@@ -179,7 +179,7 @@ CCR1 ← min(所有 send_at, 計時器, 等回覆的釋放)
 
 ## 6. 比較（模擬機器）
 
-條件（量於 b9d9dbf，AWS 上的 `host.delivery_study`；主機轉速上限與 F5 速度欄位 2500 RPM）：live 機器（時脈化驅動器、G474、USB 不含罕見卡頓），3 組時脈抽樣；五個情境：sweep（1 Hz yaw ±10°，delivery.py 的量測）、sway、fast（3 Hz、驅動器極限）、move（全速測試動作 FROM→TO）、drag（Stream ±20 mm x）。所有設計跑**同一組動作**（以 A 的預算規劃）；預算一欄是各設計自己量到的 spread 與它允許的 W、T。
+條件（量於 b9d9dbf，主機轉速上限與 F5 速度欄位 2500 RPM）：live 機器（時脈化驅動器、G474、USB 不含罕見卡頓），3 組時脈抽樣；五個情境：sweep（1 Hz yaw ±10°，delivery.py 的量測）、sway、fast（3 Hz、驅動器極限）、move（全速測試動作 FROM→TO）、drag（Stream ±20 mm x）。所有設計跑**同一組動作**（以 A 的預算規劃）；預算一欄是各設計自己量到的 spread 與它允許的 W、T。
 
 **預算**（`host/delivery.py` 的量測，各設計自己的：sweep × 3 組時脈 × 16 個計時器相位）
 
@@ -254,7 +254,7 @@ CCR1 ← min(所有 send_at, 計時器, 等回覆的釋放)
 | B6 | G474 FDCAN 外部時間戳 = TIM3、在 SOF 擷取；TX event FIFO 時間戳精度 | 示波器對照 GPIO toggle | §3 的樣本精度 |
 | B7 | 仲裁：模擬的匯流排是先排先走，實機是匯流排空閒時 ID 小的先走 | 邏輯分析儀看回覆與 G474 幀同時待發時的順序 | 回覆窗的保護範圍 |
 | B8 | 噪音：舊設計 ~100 Hz 拍頻、新設計 201 Hz（空檔）與 1 kHz（tick） | 麥克風 FFT，兩種韌體各錄一次 | 是否要抖動空檔位置（§4 ⚠️） |
-| B9 | F5 位置量化（16384/圈 = 0.38 mrad 馬達）：模擬已含（`host/fwsend.py` QUANT = round，`balance/f5slots.py` quant）。研究（`host.delivery_study --designs "C float,C round,C shaped"`，3 seed）：除 creep（2 mm、0.25 Hz，馬達 < 1 rad/s）漣波 RMS 0.52 → 0.58 mN·m 外，各情境與浮點目標無差；把捨入殘差帶到下一幀（一階噪聲整形）在 hold 讓目標在兩個計數間跳，257 Hz 線譜 0.39 mN·m（聽得到），不採用 | 低速（< 1 rad/s 馬達）時錄轉矩/聲音 | 低速時階梯由量化主導；實機若聽得到 creep 的階梯，再考慮只在移動時整形、停住時取整 |
+| B9 | F5 位置量化（16384/圈 = 0.38 mrad 馬達）：模擬已含（`host/fwsend.py` QUANT = round，`balance/f5slots.py` quant）。量化採 round，不做噪聲整形（整形會在 hold 時讓目標在兩個計數間跳，257 Hz 線譜聽得到） | 低速（< 1 rad/s 馬達）時錄轉矩/聲音 | 低速時階梯由量化主導；實機若聽得到 creep 的階梯，再考慮只在移動時整形、停住時取整 |
 | B10 | 主機時鐘對 G474 晶振的漂移 ≤ 100 ppm、USB 最小延遲穩定 | 記錄 off 一小時 | RISE |
 | B11 | （若採 D）每幀的 speed 欄位即時生效 | F5 串流中改 speed，看 0x32 | D 的前提 |
 | B12 | 驅動器在 100% tick 使用率下（每 tick 一幀、連續數秒）仍每 tick 服務一幀，不丟、不延後、回覆不變慢 | 9/10 樣式跑 10 分鐘，0x31 回覆時間戳與位置追蹤對照 | 是否換 C′ |

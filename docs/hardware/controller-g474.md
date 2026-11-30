@@ -67,7 +67,7 @@ STM32G474 ──┤                  └─ ID3 (leg_2)
 
 - **瓶頸在馬達與 bench 量到的 F5 速率，不在匯流排**：兩條匯流排各三顆，仍比 1.0 的單條六顆（A8：六顆 F5 = 1.46 ms）鬆一半。換 1 Mbps **沒有收益**，還會踩到 A9 → **維持 500 kbps**。
 - 讀取 100 Hz/顆就夠監視（1.0 也是 100 Hz，見 A7）。內容輪流讀：0x31 為主，0x3E/0x3A 穿插（0x3A 是 §6 跳脫判定要的；0x39 韌體沒有用到它的決策，需要時再插）。模擬（`host/fwreads.py`）：0x31、0x31、0x3E、0x31、0x31、0x3A 輪替，F3 之後的檢查插隊問 0x3A，讀到 0x3A = 0 先問 0x3E。估計速度時用該顆編碼器自己的時間戳（A7）。
-- **讀數到主機的速率與延遲**（RL 觀測的讀取路徑模型 `rl/encoder.py` 依此；主機端 `host/host.py` `Host.reads`，唯讀）：
+- **讀數到主機的速率與延遲**（主機端 `host/host.py` `Host.reads`，唯讀）：
   | 量 | 值 | 來源 |
   |---|---|---|
   | 每顆讀取槽 | 100 Hz（10 ms） | 本節排程表（採用列） |
@@ -95,7 +95,7 @@ STM32G474 ──┤                  └─ ID3 (leg_2)
 | RX | FIFO0 新訊息中斷，在 ISR 內立刻取出（只有 3 格） | 依 C2，每條最多同時 3 個回覆在路上（RX FIFO0 只有 3 格：三顆同時回覆是剛好的極限，ISR 一被擋就溢位），不會溢位；ISR 被長時間擋住就會溢位 |
 | TX | **FIFO 模式**（`FDCAN_TX_FIFO_OPERATION`），硬體 FIFO 每條同時最多 1 幀；順序與時刻由派送 ISR 決定（截止時間優先、回覆窗淨空、會遲到就跳過：[g474-delivery](g474-delivery.md) §4.3）；TX 完成中斷讀 TIM2 記每幀結束、TX event FIFO 記 SOF（g474-delivery §3、§4.2） | Queue 模式會依 ID 重排；硬體排隊會讓幀晚到別的 tick |
 | 自動重傳 | 開（預設） | 撞幀只來自同 ID，已由 C2 消除；另外加看門狗：一幀卡在 TX 超過 20 ms 就取消（`TXBCR`）並記錄 |
-| 錯誤 | 每秒一行 `S`（TEC/REC、RX 遺失、協定錯、仲裁失敗、TX 滿）；匯流排 bus-off／error-passive 與仲裁／協定錯誤各一行 `A`（格式同 can-bridge）；欄位命名 `tec`/`rec` | lesson A5 |
+| 錯誤 | 每秒一行 `S`（TEC/REC、RX 遺失、協定錯、仲裁失敗、TX 滿）；匯流排 bus-off／error-passive 與仲裁／協定錯誤各一行 `A`；欄位命名 `tec`/`rec` | lesson A5 |
 | 時間戳 | FDCAN 外部時間戳 = TIM3（16 位元、10 MHz，與 TIM2 同源），核心以 TIM2 展開並扣量到的偏移；幀結束 = SOF + `fw_can_bits`（含填充位元與幀間隔的精確線上長度，`core/fw_canbits.c`，與模型的平均 10% 填充比對過） | g474-delivery §3 要的是「幀結束」不是「中斷時刻」 |
 | Bus-off | 清 INIT 自動恢復，計數；恢復後該匯流排靜默 50 ms；10 s 內 ≥3 次 → 全系統 fault | lesson A2 L2；**42D 自己 bus-off 只能斷電**（A3） |
 
@@ -112,7 +112,7 @@ RX ISR：依 ID 解碼 → SOF 時間戳（FDCAN 外部時間戳）→ 該顆 ti
 USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的時間戳（G474 自己的時鐘；另附送出時刻與 G474 對主機幀的最小偏移，主機以 NTP 的 (下行 − 上行)/2 對時：`host/clocksync.py`，audit A30a；兩邊的「最小偏移」是每秒只升 200 µs 的漏最小值，**新的一端時鐘從 0 起算（主機換 session、G474 重開）時偏移會一次升 >1 s（`FW_PLAY_REBASE`／`balance/usblink.py REBASE`／`ClockSync`），否則舊 epoch 會留數小時**：2026-11-24 實測第二個 session 的 `local(t)` 差 33 s，`Reading.at` 把一顆讀數按它的速率外推 33 s，Enable 當下每條腿被送出幾十度的假目標，`Reading.at` 現在也只外推 `AGE_MAX`＝0.1 s）；速率由主機用每顆自己的兩次讀數與時間戳估（A7；不另讀 0x32，省匯流排預算；host/machine.py `Status`）
 ```
 
-- **位置讀值的節拍（`FW_FLAG_EVERY`，環境 `drg_st10_beat`；預設仍是舊輪替）**：舊輪替 `ROTATION = {POS,POS,TRIP,POS,POS,EN}` 讓 TRIP／EN 吃掉位置的槽，且每 7 個空檔讀一次（空檔成對，間隔交替 10／11 tick）又被「同匯流排 2.5 tick 讓位」推遲：實機 run100 的位置新值間隔嚴格 12／24 ms 交替（99%）、平均 59.4 Hz、p99 25 ms（`bench.read_cadence` 在共模擬重現：62 Hz、p99 24 ms、std 5.4 ms；同一支也讀真機錄檔：`python -m bench.read_cadence run.npz`，兩邊都走 `ident/reads.py`，讀值身分 = G474 stamp 變了，不是 `read_t` 變了）。beat 模式（只在 hardened）：每顆的位置在 G474 時間上固定 1/`read_hz` 的拍（同匯流排三顆彼此錯 1/3 拍、讓位窗 `FW_STAGGER_BEAT` 1.2 tick），在拍後的第一個空檔槽讀（不是「每 n 個空檔」，晚了不追趕）；旗標（0x3E、0x3A 輪流）在兩次位置之間自己的空檔、每 `FW_FLAG_EVERY` 次位置讀一次，不佔位置的拍（`core/fw_slots.c` `uniform_read`）。共模擬量到：位置間隔 中位 9.94 ms、p99 11.98 ms、std 1.07 ms（舊 5.46）、**100.0 Hz**（舊 62）；匯流排幀率 1559 → 1724/s、線上佔用 35.9% → 39.5%（讀取多了 38%）。剩下的 ~1 ms 是空檔槽只佔 3 tick 中的 2 個，加上驅動器在自己 tick 服務請求（排在 F5 後面晚一 tick）。`FW_BEAT_PATTERNS=n` 把拍設成 n 個 F5 週期整數倍（4 → 83.8 Hz、std 0.6 ms）。旗標讀每 ~100 ms 一次（舊 ~97 ms），follow 看門狗的偵測延遲＝`FW_FOLLOW_WIN`（0.3 s）＋最多一個位置間隔（舊 ≤24 ms → ≤12 ms）。
+- **位置讀值的節拍（`FW_FLAG_EVERY`，環境 `drg_st10_beat`；預設已是 beat，見 §10）**：舊輪替 `ROTATION = {POS,POS,TRIP,POS,POS,EN}` 讓 TRIP／EN 吃掉位置的槽，且每 7 個空檔讀一次（空檔成對，間隔交替 10／11 tick）又被「同匯流排 2.5 tick 讓位」推遲：實機 run100 的位置新值間隔嚴格 12／24 ms 交替（99%）、平均 59.4 Hz、p99 25 ms（`ident/reads.py` 在共模擬重現：62 Hz、p99 24 ms、std 5.4 ms；同一支也讀真機錄檔：兩邊都走 `ident/reads.py`，讀值身分 = G474 stamp 變了，不是 `read_t` 變了）。beat 模式（只在 hardened）：每顆的位置在 G474 時間上固定 1/`read_hz` 的拍（同匯流排三顆彼此錯 1/3 拍、讓位窗 `FW_STAGGER_BEAT` 1.2 tick），在拍後的第一個空檔槽讀（不是「每 n 個空檔」，晚了不追趕）；旗標（0x3E、0x3A 輪流）在兩次位置之間自己的空檔、每 `FW_FLAG_EVERY` 次位置讀一次，不佔位置的拍（`core/fw_slots.c` `uniform_read`）。共模擬量到：位置間隔 中位 9.94 ms、p99 11.98 ms、std 1.07 ms（舊 5.46）、**100.0 Hz**（舊 62）；匯流排幀率 1559 → 1724/s、線上佔用 35.9% → 39.5%（讀取多了 38%）。剩下的 ~1 ms 是空檔槽只佔 3 tick 中的 2 個，加上驅動器在自己 tick 服務請求（排在 F5 後面晚一 tick）。`FW_BEAT_PATTERNS=n` 把拍設成 n 個 F5 週期整數倍（4 → 83.8 Hz、std 0.6 ms）。旗標讀每 ~100 ms 一次（舊 ~97 ms），follow 看門狗的偵測延遲＝`FW_FOLLOW_WIN`（0.3 s）＋最多一個位置間隔（舊 ≤24 ms → ≤12 ms）。
 - PC 的幀斷了（USB 逾時）：F5 照送最後的目標（保持），**PC 靜默 250 ms（on 時，沒有任何有效幀）→ G474 自己 fault 並保持**（各腿保持最後目標、0x98 心跳照送，絕不 release、絕不自動 enable；實作 `host/firmware.py` `USB_FAULT`，C 同）。這是主機當機、拔線、USB 接收卡死時的最後防線；主機自己的偵測更快（見下，50 ms）。不要讓 0x98 心跳跟著停。
 - **線上格式**（USB CDC 的位元組流）：`host/wire.py` 檔頭是規格，主機（`host/realmachine.py`）、模擬的 G474（`host/emulator.py`）與韌體（`firmware/g474/`）共用同一份（`tests/fixtures/wire_frames.json` 是兩邊共用的黃金向量）：COBS 分幀（標準 COBS：滿 254 個非零位元組的 run 後不加 0x01）+ CRC-16/CCITT-FALSE（`binascii.crc_hqx`，check 0x29B1）；向下 TARGET（主機標籤 int64 µs + 6×float32 曲柄角）、POWER（enable/release/stop/clear，回 REPLY：拒絕的理由）、CONFIG（每腿 CAN 位址、方向、圈數：`host/calib.py`）；向上每個 F5 timer tick 一個 STATUS（序號、狀態、驅動狀態、`tgt`/`ack`、fault 文字、韌體原始碼 hash、config CRC、`now`/`off`、六個讀數的時間戳與曲柄角）。PC 這邊斷線時的行為（`stop`，不 `release`）見 architecture.md「實機與模擬機」。
 
@@ -127,7 +127,7 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 
 **開機（每顆依序做；馬達保持失能，坐在降落位）**：
 1. 掃描：對 ID 1–6 各送 `0x40`（版本），確認每顆在預期的匯流排上（C2 規則下逐顆送）。
-   （實機 2026-11-24：版本回覆是 6 位元組 `40 12 01 00 09 crc`；韌體曾照模擬器的 5 位元組等，真驅動器的回覆被當成不相干而重問三次、整機 fault `no reply`，只有關閉狀態的腿會走到這步。已改成 6，`ut_drive.h`／`tests/g474c/settings.py` 的模擬驅動器同步。）
+   （實機 2026-11-24：版本回覆是 6 位元組 `40 12 01 00 09 crc`；韌體曾照模擬器的 5 位元組等，真驅動器的回覆被當成不相干而重問三次、整機 fault `no reply`，只有關閉狀態的腿會走到這步。已改成 6，`ut_drive.h` 的模擬驅動器同步。）
 2. `8C 00 00` → `0x82` 確認 SR_vFOC → `0x83` 電流（**每腿自己的值，來自 CONFIG 的 `current_ma`**，100–3000 mA，校準檔 `design/out/calibration.json` 缺省 3000；改法：改檔案 → Release 到 off → 重連，主機把新 CONFIG 送給 off 的 G474，它重啟開機流程、對每顆讀回 0x83 不同才寫〔RAM，不存 flash〕。CONFIG 帶電流，所以電流是 CRC 的一部分、不必重燒韌體）→ `0x96` PID（每次開機都要下，lesson B）→ `0x95` → `0x9D` → `0x98`（300 ms）→ `0x4A 00`、`0x01 31 00 00`（確保關閉）。4A/9D 依 C4 先讀後寫。**真機韌體一律完整跑這一串**（`fw_cfg_t.hardened`，target 預設開；只有跟 Python 模型逐位元比對的測試才關，因為 Python 的虛擬驅動器本來就在這個狀態）：每個寫入的回覆都檢查（0x83 回 2＝只存在 RAM 也算成功；`0x01` 回 `[01, 31, 1]`），被拒或答錯就 fault（`leg n: setting 0xXX refused (status s)`），機器不會在沒有這些設定的狀況下進入 off。出廠預設是 ack 模式（`8C 01 01`）：每個 F5 之後驅動器自己多送「開始／完成」幀，跟輪詢撞（C2）——所以 `8C 00 00` 排在第一個，在任何會動它的指令（`F3`／`F5`／`0x92`／`0x3D`／`F7`）之前。
 3. 讀 `0x35` mod 16384 → 由降落位的已知曲柄窗推出圈數 → 主機原點。
 4. `F3 1`（先清落後）→ 等 50 ms 確認 `0x3A` → `0x92` → F5 = 現位（在現位使能，不會跳）→ min-jerk 回 home。
@@ -143,15 +143,11 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 | 主控當機 | — | 六顆都有 0x98，300 ms 內硬停並保持致能 |
 | 主控非冷開機重啟（IWDG／軟體／低功耗／NRST） | **開機時對每顆讀 `0x3A`（任何寫入之前）**；RCC_CSR 只進 console 日誌，不作判斷（驅動器的電不隨 MCU 重啟，每種重啟都可能留下致能中的馬達） | 任一顆回致能 ⇒ 該顆被「接管」：不寫任何設定、**不 `0x92`**，只重下 `0x98`、讀 `0x31`，**讀到位置之後才**開始用慢速 F5（`FW_ADOPT_RPM`／`FW_ADOPT_ACC`）停在那個位置（讀到之前它只靠自己的 0x98 停著：不送任何 F5，否則會被送回它舊的零點）；其餘腿照常開機；全部做完進 **fault**（`legs [i]: enabled at power-up…`），不是 off。接管腿的 `q` 是相對上電姿勢的相對值，STATUS `qok` 該位元為 0（不是曲柄角），**STATUS 對該腿的 `q`、`t` 報 NaN（無姿態，不報相對值）**；`qok` 未滿時 Enable（從 off 與 stopped）一律拒絕且不送任何幀，ON 中遇到 `qok` 未滿（不可能經 Enable 到達）的 TARGET 是 fault（保持目標）。看門狗 50 ms，由 SysTick（優先級高於所有 ISR）餵：核心的 TIM2 事件（心跳）有前進、且主迴圈沒有連續 400 ms（`BOARD_STARVE_MS`）搶不到 CPU 才餵（任一 ISR 卡死 50 ms 內重啟；主迴圈只是被 ISR 擠得慢 30–400 ms 不重啟，記在 `LOG!` 的 `starved` 計數；主迴圈只睡眠與閃 LED，USB／CAN 都在 ISR） |
 
-**靜默掛起（已知問題，未結；2026-11-25）**：六顆空載驅動器反覆 Enable→2.5 s 串流→Release，約每 35–60 輪有一顆：驅動器仍回 0x3A＝致能、0x3E＝未跳脫，F5 照收，**位置讀數凍結、不施力**。診斷（`leg 5`）：`0x35` 曲柄角＝凍結的 `0x31` 讀數，`0x39` 位置誤差＝讀數−最後一個 F5（內部參考確實跟著 F5），`0x32` 轉速 ≈ 0 ⇒ 驅動器收了參考卻沒出力；CAN 無錯誤、控制幀時序與正常輪相同。凍結出現在串流開始後 0.27–1.92 s、曲柄速度 5–68 °/s、任何方向。**已排除**：F5 速度／加速度／方向、`0x9D` 堵轉保護（關掉仍發生，2/301）、`0x92` 後的 100 ms 靜默、驅動器或腿位置（對調腿與位址，掛起不跟著驅動器走）、1500 rpm 上限（1/201，不足下結論）。**未驗**：驅動器端輸出級關斷但 CAN 無旗標（42D 手冊 12-errors-recovery 列有僅 OLED 的 `Low Voltage`／`Magnet Loss`／`Phase Line`／`Wrong Protect`；CAN 讀不到母線電壓）；風險隨 Enable 次數還是隨運轉時間（`bench.hang_hunt long`）。**處置**：看門狗在 0.3–0.5 s 內抓到並保持；恢復＝該腿 fault → 保持 → Release（要問的話問兩次）→ 重新 Enable；不要期待串流中自癒。注意平台在保持時是歪的：失能前先確認它被托住。
+**靜默掛起（已知問題，未結；2026-11-25）**：六顆空載驅動器反覆 Enable→2.5 s 串流→Release，約每 35–60 輪有一顆：驅動器仍回 0x3A＝致能、0x3E＝未跳脫，F5 照收，**位置讀數凍結、不施力**。診斷（`leg 5`）：`0x35` 曲柄角＝凍結的 `0x31` 讀數，`0x39` 位置誤差＝讀數−最後一個 F5（內部參考確實跟著 F5），`0x32` 轉速 ≈ 0 ⇒ 驅動器收了參考卻沒出力；CAN 無錯誤、控制幀時序與正常輪相同。凍結出現在串流開始後 0.27–1.92 s、曲柄速度 5–68 °/s、任何方向。**已排除**：F5 速度／加速度／方向、`0x9D` 堵轉保護（關掉仍發生，2/301）、`0x92` 後的 100 ms 靜默、驅動器或腿位置（對調腿與位址，掛起不跟著驅動器走）、1500 rpm 上限（1/201，不足下結論）。**未驗**：驅動器端輸出級關斷但 CAN 無旗標（42D 手冊 12-errors-recovery 列有僅 OLED 的 `Low Voltage`／`Magnet Loss`／`Phase Line`／`Wrong Protect`；CAN 讀不到母線電壓）；風險隨 Enable 次數還是隨運轉時間（長時間 Enable／串流循環，工具已移除）。**處置**：看門狗在 0.3–0.5 s 內抓到並保持；恢復＝該腿 fault → 保持 → Release（要問的話問兩次）→ 重新 Enable；不要期待串流中自癒。注意平台在保持時是歪的：失能前先確認它被托住。
 
-**Bench 工具**（`bench/`，經 `PYTHONPATH=. uv run python -m bench.<名>`；板子在 felix 時用 `felix` 在那邊跑）：
-| 工具 | 作用 |
+**Bench 工具**：`bench/` 目前沒有 G474 專用腳本（已移除）。診斷用 `host.client` 的腳本與動詞、`host/linkwatch.py` 的故障現場、`firmware/g474/test/ut_*.c` 與 `tests/test_g474c_*.py`。以下 PlatformIO 環境仍在 `platformio.ini`，用於韌體實驗：
+| 環境 | 用途 |
 |---|---|
-| `bench.recover` | 韌體重燒或驅動器被接管後把六顆帶到已知狀態：Release 兩次、逐腿 `power reboot`、再以 5 °/s 走到 `--deg`（空載的曲柄會隨機漂，每次串流前要回同一位置） |
-| `bench.hang_hunt cycles\|long\|record` | 抓掛起：重複 Enable／串流／Release 並計看門狗 fault；`long` ＝每次 Enable 串流到 fault 或上限，量「每次 Enable」與「每分鐘」哪個才是風險單位；`record` ＝錄一段 100 s 的送出對讀回（npz＋JSON；JSON 的 `t_read`／`read_deg` 是去重後的新讀值〔`Run.reads`，約 60 Hz／腿〕，不是每 tick 一點，`t_sent` 才是每 tick） |
-| `bench.fwlog [--word LOG!\|TRC!]` | 關掉 session 後經 USB 讀 `LOG!`（N／M／P、每腿 L 行：skips／slips／epoch、停頓分解、tick 誤差直方圖、USB 封包處理最壞週期）或 `TRC!` 的文字傾印 |
-| `bench.read_cadence [秒] [seed]`／`<run.npz>…` | 位置讀值的間隔統計（median／p99／std／Hz）：C 核心共模擬或實機錄製檔，同一個 `ident/reads.py` 算 |
 | 環境 `drg_st10_trace`／`_prof`／`_beat`／`_acc255`／`_posonly` | 全幀飛行記錄器（`TRC!`，1024 筆）／只有 PC 直方圖（`PRF!`）／`FW_FLAG_EVERY=5` 讀值節拍候選／F5 acc 255、只讀位置（掛起假說的對照臂，皆無效） |
 | 環境 `drg_st10_trace_f5`／`_ctl`（`HAL_TRACE_F5`／`HAL_TRACE_CTL`＋`HAL_TRACE_LIVE`） | 線上飛行記錄器只留 F5 或只留控制幀；`TRC!` 傾印（`hal_trace.c`） |
 
@@ -180,8 +176,7 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 | 1 | FDCAN1 | D1（PD1） | D0（PD0） | ID4、ID5、ID6 |
 | — | FDCAN3 | B4（PB4） | B3（PB3） | 不接 |
 
-FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出），PA11/PA12 是 USB。VP230 VCC 接板子 3V3。console USART2 在 A2（TX）/A3（RX），要外接 USB-UART。**IMU：GY-9255（MPU-9255）接 3V3／GND／C8＝PC8＝I2C3 SCL／C9＝PC9＝I2C3 SDA（AF8），其餘腳位不接**（模組自帶上拉，AD0 低＝0x68，探測也試 0x69）；已移除的 bridge 韌體（`bridge/imu.c`，在 commit `6749bd87`；正式韌體沒有 IMU 讀取）曾 100 Hz 輸出 `M <t_us> ax ay az gx gy gz`（原始值，±4 g／±500 dps），啟動失敗每 2 s 重試並印 `E imu scl=… sda=…`（兩者皆 0＝沒有上拉＝模組未供電或沒接上）。磁力計（AK8963）尚未讀。LED1＝PC0（出廠示範程式反組譯得出，也引到排針 C0）。燒錄走 USB DFU、不動跳線（J3 常駐 BT0–GND）：`sh firmware/g474/flash.sh <firmware.bin>` 對執行中的 bridge 送 `U` 進 ROM DFU、寫入後自動跑起來（實測 6.4 s；`main` 開頭設 `SCB->VTOR`，因 DFU leave 是直接跳入、系統記憶體仍映射在 0）；正式韌體同樣免跳線：連結上寫 `DFU!\n`（只在 off／fault／booting 接受；晶片以備份暫存器 TAMP BKP0R 的魔術字重置，`main` 一開始就跳進 ROM，看門狗尚未啟動），`flash.sh` 兩個字都送；正式韌體另收 `LOG!\n`，把主控台最近 1.5 KB（S／A／X 行：TEC、錯誤、被放棄的請求）以文字吐在 USB 上，沒接除錯 UART 也看得到（先關掉 realsession 再用 pyserial 讀）；`LOG!` 另吐 `N`（上次開機的原因：HardFault 的 pc/lr/CFSR，或 **STALL**＝主迴圈 30 ms 沒轉時 SysTick 記下的 pc/lr/作用中 IRQ、核心下次喚醒、tick／rx 事件的平均與最大週期數、最後三個 CAN 幀，存在 TAMP 備份暫存器，看門狗重置後仍在）、`M`、`P`（即時的事件處理週期統計）。**2026-11-24 實測的瓶頸與修法**：Enable 後 6 腿找 tick 時 rx 約 2000 幀/s，原本每幀 55 k 週期（tick 擬合 `fw_tick_sample` 軟體雙精度，每次重掃 128 筆視窗約 1000 週期 × 視窗長度）＋ tick 事件 41 k 週期 × 838/s ＞ 70% CPU，主迴圈餓死 ≥150 ms，看門狗重置、驅動器隨之變聾（需斷 24 V）。修法（皆位元不變或隨 Python 鏡像同步重簽）：①擬合改 O(1) 累加和（`balance/tickfit.py` 與 `fw_tick.c` 同運算順序，每 4096 個 tick 以儲存的樣本重建一次）；②視窗改環狀緩衝（newlib-nano 的 `memmove` 逐位元組，搬 2 KB 每筆約 13 k 週期）；③狀態幀 CRC 改查表（位元式迴圈約佔該幀成本一半）；④核心改 `-O2`。實測 rx 55 k→27 k 週期、Enable 不再重置（busy 約 455‰）。剩餘大頭：每 tick 一幀 STATUS（約 15 k 週期）與 `fw_reply_tick` 的 span 掃描；再要降就評估 float32 或雙精度 FPU 的 MCU（§8 項 2）。**第二輪（同日，位元不變）**：①排程器與軟體雙精度（`core/fw_*.o`、libgcc `_arm_/_aeabi_/_dvmd_`、libm `nearbyint`）經 `link.ld` 放進 `.data` 從 RAM 執行（flash 在 170 MHz 要 8 個等待週期；`link.ld` 是原廠腳本把 `.data` 移到 `.text` 之前，改動後要刪 `.pio/build/*/firmware.elf` 才會重連結）；②`isnan/isfinite` 與熱路徑上的 `< <= > >=` 改以 IEEE 位元比較（`fw_cfg.h` `fw_ord`/`fw_lt…`，軟體比較每次數十週期）；③`FW_FT` 長度表與 `frame_end` 的位元時間表預算（軟體除法 650 週期，原每事件約 10 次）。實測 busy 約 100% → 28%，tick 事件 83 k → 38 k 週期（量測用的 `--wrap` 計數器本身會灌水一倍，量時要拿掉）。**Enable 後驅動器變聾的真因**：鎖定前的驅動器每個 F5 計時器 tick（800 Hz）各收一個 F5，離驅動器自己的 tick 沒對齊，超過約 600 Hz 驅動器韌體卡死（CAN 硬體仍回 ACK，所以 TEC = 0、無協定錯誤，但不再回覆，要斷 24 V）→ 未鎖定的驅動器改每 `FW_UNLOCKED_EVERY`（3）個 tick 才一個 F5、依腿錯開（約 267 Hz；Python `host/fwsend.py UNLOCKED_EVERY`）。**讀取請求被 TX FIFO 拒收**（FIFO 僅 3 深，`tx_full`）原本照樣記成「已問」，連 3 次無回覆就假報「no reply 3×150 ms」fault；現在 `fw_request_frame` 被拒就還原、下個 slot 重問。**Enable 瞬間馬達突然動一下（2026-11-24 查明）**：①順序改成 `F3 1`（所有腿）→ 等 `FW_SETTLE` 50 ms 並確認每顆 `0x3A`=1 → 每顆 `0x92` → F5 = 現位（`fw_steps.c enabled_step`、`host/fwpower.py _enabled`）。理由：失能的驅動器會累積落後（`0x39` 殘差，實測某顆 −4094，約 29° 馬達軸），`0x92` 只在 `0x39≈0` 才正確（servo42d-model §5），先 `0x92` 再 `F3 1`，之後的絕對 F5 整體偏 −0x39；`F3 1` 先清落後，實測讀數座標（`0x31`）不跳、`0x39` 回到約 0，之後 `0x92`＋F5(0) 馬達軸不動（bridge 韌體對 `0x39`＝−4094 的第 6 顆驗證，`0x35` 變化 4 計數）。②**板上看到的其餘「突然動」是主機端的目標**：腿沒接上時主機的位姿（FK）無意義，Enable 轉進 on 的那個 tick，`Host.tick`（`host/host.py`）用 FK 位姿＋trim 反解 IK 出來的曲柄角可跟讀到的 `q` 差 2–5°（有時 IK 換枝出現 ±50° 的一個 TARGET），於是差到的腿被真的驅動（`cyc2.jsonl`：TARGET 與 q 不同的 4 條腿正是動了 2.7–5.9° 的 4 條，目標與 q 相同的 2 條動 <0.05°）；新開機後第一個 session 的 6 次 Enable／Release 循環則 6 條腿全部 <0.2°。韌體這側沒有再看到 Enable 的突動。裝腿前要處理的是主機：關節空間的 Hold（不經 FK／IK／trim）或 Enable 前檢查 IK(FK(q)) ≈ q。板上沒有可回應這些字的韌體時才用 J3 跳 BT0–3V3＋RST。**bring-up 用的 CAN↔USB 橋接韌體**（`env:bridge`、`bridge/`，含板上計時 F5 串流）與其主機工具（`bench/bridge.py`、`bench.jog`）已移除，程式在 commit `6749bd87`。出廠韌體備份在 oscar `~/files/firmware-backups/drg-st10-g474-factory.bin`。
-
+FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出），PA11/PA12 是 USB。VP230 VCC 接板子 3V3。console USART2 在 A2（TX）/A3（RX），要外接 USB-UART。**IMU：GY-9255（MPU-9255）接 3V3／GND／C8＝PC8＝I2C3 SCL／C9＝PC9＝I2C3 SDA（AF8），其餘腳位不接**（模組自帶上拉，AD0 低＝0x68，探測也試 0x69）；已移除的 IMU bridge 韌體（正式韌體沒有 IMU 讀取）曾 100 Hz 輸出 `M <t_us> ax ay az gx gy gz`（原始值，±4 g／±500 dps），啟動失敗每 2 s 重試並印 `E imu scl=… sda=…`（兩者皆 0＝沒有上拉＝模組未供電或沒接上）。磁力計（AK8963）尚未讀。LED1＝PC0（出廠示範程式反組譯得出，也引到排針 C0）。燒錄走 USB DFU、不動跳線（J3 常駐 BT0–GND）：`sh firmware/g474/flash.sh <firmware.bin>` 對執行中的 bridge 送 `U` 進 ROM DFU、寫入後自動跑起來（實測 6.4 s；`main` 開頭設 `SCB->VTOR`，因 DFU leave 是直接跳入、系統記憶體仍映射在 0）；正式韌體同樣免跳線：連結上寫 `DFU!\n`（只在 off／fault／booting 接受；晶片以備份暫存器 TAMP BKP0R 的魔術字重置，`main` 一開始就跳進 ROM，看門狗尚未啟動），`flash.sh` 兩個字都送；正式韌體另收 `LOG!\n`，把主控台最近 1.5 KB（S／A／X 行：TEC、錯誤、被放棄的請求）以文字吐在 USB 上，沒接除錯 UART 也看得到（先關掉 realsession 再用 pyserial 讀）；`LOG!` 另吐 `N`（上次開機的原因：HardFault 的 pc/lr/CFSR，或 **STALL**＝主迴圈 30 ms 沒轉時 SysTick 記下的 pc/lr/作用中 IRQ、核心下次喚醒、tick／rx 事件的平均與最大週期數、最後三個 CAN 幀，存在 TAMP 備份暫存器，看門狗重置後仍在）、`M`、`P`（即時的事件處理週期統計）。**2026-11-24 實測的瓶頸與修法**：Enable 後 6 腿找 tick 時 rx 約 2000 幀/s，原本每幀 55 k 週期（tick 擬合 `fw_tick_sample` 軟體雙精度，每次重掃 128 筆視窗約 1000 週期 × 視窗長度）＋ tick 事件 41 k 週期 × 838/s ＞ 70% CPU，主迴圈餓死 ≥150 ms，看門狗重置、驅動器隨之變聾（需斷 24 V）。修法（皆位元不變或隨 Python 鏡像同步重簽）：①擬合改 O(1) 累加和（`balance/tickfit.py` 與 `fw_tick.c` 同運算順序，每 4096 個 tick 以儲存的樣本重建一次）；②視窗改環狀緩衝（newlib-nano 的 `memmove` 逐位元組，搬 2 KB 每筆約 13 k 週期）；③狀態幀 CRC 改查表（位元式迴圈約佔該幀成本一半）；④核心改 `-O2`。實測 rx 55 k→27 k 週期、Enable 不再重置（busy 約 455‰）。剩餘大頭：每 tick 一幀 STATUS（約 15 k 週期）與 `fw_reply_tick` 的 span 掃描；再要降就評估 float32 或雙精度 FPU 的 MCU（§8 項 2）。**第二輪（同日，位元不變）**：①排程器與軟體雙精度（`core/fw_*.o`、libgcc `_arm_/_aeabi_/_dvmd_`、libm `nearbyint`）經 `link.ld` 放進 `.data` 從 RAM 執行（flash 在 170 MHz 要 8 個等待週期；`link.ld` 是原廠腳本把 `.data` 移到 `.text` 之前，改動後要刪 `.pio/build/*/firmware.elf` 才會重連結）；②`isnan/isfinite` 與熱路徑上的 `< <= > >=` 改以 IEEE 位元比較（`fw_cfg.h` `fw_ord`/`fw_lt…`，軟體比較每次數十週期）；③`FW_FT` 長度表與 `frame_end` 的位元時間表預算（軟體除法 650 週期，原每事件約 10 次）。實測 busy 約 100% → 28%，tick 事件 83 k → 38 k 週期（量測用的 `--wrap` 計數器本身會灌水一倍，量時要拿掉）。**Enable 後驅動器變聾的真因**：鎖定前的驅動器每個 F5 計時器 tick（800 Hz）各收一個 F5，離驅動器自己的 tick 沒對齊，超過約 600 Hz 驅動器韌體卡死（CAN 硬體仍回 ACK，所以 TEC = 0、無協定錯誤，但不再回覆，要斷 24 V）→ 未鎖定的驅動器改每 `FW_UNLOCKED_EVERY`（3）個 tick 才一個 F5、依腿錯開（約 267 Hz；Python `host/fwsend.py UNLOCKED_EVERY`）。**讀取請求被 TX FIFO 拒收**（FIFO 僅 3 深，`tx_full`）原本照樣記成「已問」，連 3 次無回覆就假報「no reply 3×150 ms」fault；現在 `fw_request_frame` 被拒就還原、下個 slot 重問。**Enable 瞬間馬達突然動一下（2026-11-24 查明）**：①順序改成 `F3 1`（所有腿）→ 等 `FW_SETTLE` 50 ms 並確認每顆 `0x3A`=1 → 每顆 `0x92` → F5 = 現位（`fw_steps.c enabled_step`、`host/fwpower.py _enabled`）。理由：失能的驅動器會累積落後（`0x39` 殘差，實測某顆 −4094，約 29° 馬達軸），`0x92` 只在 `0x39≈0` 才正確（servo42d-model §5），先 `0x92` 再 `F3 1`，之後的絕對 F5 整體偏 −0x39；`F3 1` 先清落後，實測讀數座標（`0x31`）不跳、`0x39` 回到約 0，之後 `0x92`＋F5(0) 馬達軸不動（bridge 韌體對 `0x39`＝−4094 的第 6 顆驗證，`0x35` 變化 4 計數）。②**板上看到的其餘「突然動」是主機端的目標**：腿沒接上時主機的位姿（FK）無意義，Enable 轉進 on 的那個 tick，`Host.tick`（`host/host.py`）用 FK 位姿＋trim 反解 IK 出來的曲柄角可跟讀到的 `q` 差 2–5°（有時 IK 換枝出現 ±50° 的一個 TARGET），於是差到的腿被真的驅動（`cyc2.jsonl`：TARGET 與 q 不同的 4 條腿正是動了 2.7–5.9° 的 4 條，目標與 q 相同的 2 條動 <0.05°）；新開機後第一個 session 的 6 次 Enable／Release 循環則 6 條腿全部 <0.2°。韌體這側沒有再看到 Enable 的突動。裝腿前要處理的是主機：關節空間的 Hold（不經 FK／IK／trim）或 Enable 前檢查 IK(FK(q)) ≈ q。板上沒有可回應這些字的韌體時才用 J3 跳 BT0–3V3＋RST。
 - 斷電量每條匯流排 CANH–CANL ≈ **60 Ω**（只有兩端各一個 120 Ω；三顆一條時中間那顆的終端要拆）。量到約 40 Ω 表示三個終端並聯。bench 的單顆接法（VP230 + 一顆 42D）本來就是 60 Ω，所以那組模組不必拆。
 - VP230 的 Rs 接 GND（高速）；3.3 V 供電，與 G474 共地；馬達 24 V 的地也要跟控制器共地（非隔離）。
 - CANH/CANL 用絞線，GND 隨線走（1.0 的經驗：20 cm 杜邦線在 500k 沒問題，A6）。
@@ -221,7 +216,7 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 | 18 | bus-off 時 FIFO 裡的控制幀 | 短接 CANH-CANL 時下 Stop：恢復後 F7 送出、STATUS 的 `stop: F7 not yet on the wire` 消失；FIFO 裡的 0x92 遺失 ⇒ fault |
 | 19 | 接管與 reboot（§6「接管之後」） | 故意讓 G474 在 on 時重啟：開機 fault、各腿慢速 F5 停在原處（不跳）、Stop 煞停、Release 問兩次、逐腿 reboot（平台坐在降落位）、`qok` 全滿後 Enable |
 
-**線上行為契約**（格式正本是 [`host/wire.py`](../../host/wire.py)，韌體與它逐位元組互比；USART2 另有文字 console：`A`／`X`／`S`／`E` 行，格式同 can-bridge）：
+**線上行為契約**（格式正本是 [`host/wire.py`](../../host/wire.py)，韌體與它逐位元組互比；USART2 另有文字 console：`A`／`X`／`S`／`E` 行）：
 - CONFIG（腿↔位址、方向、圈數）沒收到前不開機：核心不輪詢、不致能；開機原點用 CONFIG 的圈數。**只在 booting 或 off 接受（REPLY ok=1），其他狀態一律 ok=0**（含相同的內容）：通電時絕不重新對應。booting 中收到不同內容就重頭開機。
 - STATUS 固定 800 Hz（F5 timer 的每一 tick），任何狀態、任何 F5 檔位都一樣（USB 忙時丟 STATUS，不丟 REPLY）；檔位只管 CAN 上的 F5。
 - PC 靜默 250 ms（on 時）→ fault：各腿保持最後目標（0x98 心跳照送），**絕不 release、絕不自動 enable**；主機的 stop（F7 煞停並保持）在 on／enabling／fault／clearing 與「booting 且有驅動器被接管」收，在 off／booting／stopped 拒絕（沒有在動的東西）。stopped 與 clearing 沒有 F5 心跳（同 Python 模型）：那幾顆靠自己的 0x98 硬停並保持致能。
@@ -232,47 +227,18 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 
 **與 Python 模型的已知差異**：Python 沒有 CONFIG 圈數與非冷開機；`fw_log` 的 64 位元十進位自己寫（newlib-nano 無 `%lld`）；`wire.py` 檔頭說 CONFIG 的 crc32 取 18 位元組，實際是 `seq` 之後的 24 位元組（`<6B6b6h`），兩端（Python 與 C）都用 24。
 
-移植來源：ESP32 `firmware/can-bridge/src/main.cpp`（已移除，在 commit `6749bd87`）的未回請求計數（`expectReply`／150 ms 放棄／3 ms 靜默）、告警格式。
+移植來源：ESP32 ESP32 CAN 橋接韌體（已移除）的未回請求計數（`expectReply`／150 ms 放棄／3 ms 靜默）、告警格式。
 
-## 10. Stamp day 清單（2026-11-26 整理；執行前須使用者點頭，一次 PR 一次重蓋章）
+## 10. 現行韌體的定案（非顯然行為）
 
-鏡像（`host/fw*.py`、`balance/tickfit.py`、`balance/can.py`）都在 closure（`tools/closure-guard.py`，155 檔），改它們要 `--stamp-day` 並重跑 `npm run assets` 重蓋 law／delivery／joint_limits；`tests/g474c/*` 在 closure 之外。每一項的量測與對照命令都已在上文，這裡只列要改什麼。
+- **讀值節拍**：`FW_FLAG_EVERY=5`（`firmware/g474/core/fw_cfg.h` 預設，只在 hardened 路徑：`fw_slots.c`／`fw_reads.c`）。共模擬量測：中位 10.04 ms、p99 14.21 ms、98.5 Hz。非 hardened 路徑與 Python 鏡像不受影響。
+- **鎖定窗** `LOCK_ERR` = 50 µs（`balance/tickfit.py` 與韌體 `FW_LOCK_ERR` 同值）；未鎖定 tick 只多花 CPU，不影響安全。
+- **follow_check 視窗**：從 F5 行程超過 `FW_FOLLOW_SPAN` 那刻起算，再等 `FW_FOLLOW_WIN` = 0.3 s 才故障；靜止的驅動器遇一步大跳不會誤判。
+- **讀值年齡**：host `AGE_MAX` = 0.1 s = C `FW_READ_FRESH`；`READ_HZ` = 100.0（`host/machine.py` = C `read_hz`）。C 專屬的 `FW_READ_MAX` = 0.030 s（排程上限）在鏡像沒有對應，是預期的。
+- **Python 鏡像範圍**：鏡像只對應非 hardened 核心（research／RL 路徑）。hardened 行為（beat、讀值年齡上限與 FIFO 重問、follow_check 視窗）只在 C core，驗證靠 `--machine emu`（跑同一份 C）與 `firmware/g474/test/ut_*.c`。
+- **FW_ID 含建置旗標**（`firmware/g474/extra.py`）：同源碼的不同 env（`platformio.ini`）ID 不同；校準檔不釘 `meta.fw`，故 production 重編不會被拒。
+- **生命週期模糊測試** `firmware/g474/test/ut_fuzz.c`（純 C，150 種子 × 4 s 虛擬時間，隨機電源指令、驅動器 mute／frozen／trip、bus-off、USB 靜默）：每 tick 檢查「braked 的狀態不送 F5」與「ON 的腿有有限目標」，是現行回歸測試。
+- **HEALTH 幀 `0x83`**：10 Hz（每 80 個 STATUS，`FW_HEALTH_TICKS`），序號自己一套；承載 `f5_deferred／f5_clipped／stray／bad_crc／tx_refused`（各 u32，開機累計，低 32 位），以及每腿 `asks／misses／skips／slips／giveups`（`misses` 是連續計數，收到回覆歸零；`giveups` 才是累計）。尾端另有：`reset`（u8，`wire.RESETS`：power／pin／software／watchdog／lowpower，開機時鎖存；power 是上電或欠壓，STM32 同一旗標分不開）、`up_ms`（u32，開機後毫秒）、各腿整圈數 `turns`（6×i16）與 `turns_crc`（u32，以這組圈數算的 CONFIG CRC；與 STATUS 的 CRC 相同即沒有不同）。舊版長度仍可解（缺的欄位為 `None`，不是零）。
+- **主機端**：`ident/log.py` `Run.health`（`Health`，必填；模擬機與缺 `h_tec0` 的舊檔 `present=False`）；`tec0／tec1／rec0／rec1` 是當下值不是累計；`Recorder.attach(host, machine)` 需傳 machine，`Machine.has_firmware` 區分有無 G474。整圈數連續性由 `host/continuity.py` 記錄並以 ORIGIN 採用；故障現場由 `host/linkwatch.py` 留存（`health` 計數變動或每 60 s、`g474_boot`、`fault_snapshot`：進入 fault 或連線中斷當下的最後 10 s 全速率與前 5 分鐘 1 Hz 的 HEALTH，原始紀錄以 hard link 釘住）。
 
-**2026-11-27 改定（此段優先於下表的「鏡像」欄）**：Python 鏡像只對應**非 hardened** 核心（research／RL 路徑）；hardened 的行為（beat、讀值年齡上限與 FIFO 重問、follow_check 視窗）**只在 C core**，驗證在 emu（`--machine emu`，跑同一份 C）與 `firmware/g474/test/ut_*.c`，不在鏡像。鏡像不加 hardened 分支（那會是第二份實作）。`balance/tickfit.py` 的鎖定窗是例外：它在 hardened 與非 hardened 都生效，所以兩側同改（已改，parity 測試綠）。
-各項現況：①beat＝C 預設已改（`fw_cfg.h` `FW_FLAG_EVERY 5`，hardened 限定）；②鎖定窗 50 µs＝鏡像與 C 皆已改；③讀值年齡上限＋FIFO 重問＝C only（`ut_read_age.c`）；④TX 完成／FIFO 深度＝C only（emu 的 `fifo=3`，見 §6）；⑥follow_check 視窗＝C only（`ut_silent.c` 新案例，見 §11）。下表「鏡像」欄的 1、3、4、6 因此只剩 C，不需要鏡像改動。
-
-| # | 項目 | 改動（檔案） | 量測依據 | 需重蓋章 |
-|---|---|---|---|---|
-| 1 | **讀值節拍為預設** | 韌體 `fw_cfg.h` `FW_FLAG_EVERY=5` 設預設；鏡像 `host/fwslots.py`／`fwreads.py` 的輪替改成 beat（共同網格、leg 相位 T·m/nlegs、旗標讀在自己的空檔，`FW_STAGGER_BEAT` 1.2 tick）並同改 `host/fwbase.py` 的 `read_gaps` 語意 | 板上 median 10.97／p99 15 ms／std 2.3–2.6／≈95 Hz，對 production 15.0／25.0／59.4 Hz；co-sim（舊，無回覆遲到）9.94／11.98／1.07 ms、100 Hz；emu 加回覆遲到後（2026-11-26，`bench.read_cadence`，σ 50 µs）預設 60.4–60.9 Hz／14.95／24.8 ms，beat 95.2 Hz／10.33／12.9／std 1.46，與板上同量級（std 偏低）；TEC／REC 0、匯流排負載 35.9→39.5 % | host/fwslots.py、fwreads.py、fwbase.py（+ 其 import 的 closure 檔）|
-| 2 | **鎖定窗 50 µs** | `balance/tickfit.py` `LOCK_ERR` 20→50 µs；韌體 `fw_cfg.h` `FW_LOCK_ERR` 同步（環境 `drg_st10_lock50` 已驗） | 未鎖定 tick 19–42 → 8–20 %；殘差 RMS 0.040 對 0.044–0.045°；延遲同 6 ms；TEC 0；16 份傾印：回覆延遲 std ≥ 180 µs（只能放寬，不能收窄） | balance/tickfit.py |
-| 3 | **讀值年齡上限與重問** | 鏡像加 `READ_MAX`＝30 ms：位置讀值老過它的腿不等夥伴空檔，走計時器 slot；被 FIFO 拒收的讀取下個計時器 tick 重問（鏡像要有 TX FIFO 拒收模型才有意義）；常數與 `fw_cfg.h` `FW_READ_MAX` 對齊 | 板上 3×100 s 停頓 0（修前腿 5 每 100 s 8–33 次、最長 240 ms）；`ut_read_age.c`（拿掉重問 → 4 腿餓死 1.5 s） | host/fwslots.py、fwreads.py |
-| 4 | **鏡像的 TX 完成／FIFO 深度與回覆遲到** | 已做在 closure 外（`fw_cfg.h` 也在閉包外，免重蓋）：`host/emu/world.py`（`fifo=3` 時 `tx_done` 回報、拒收的幀不送，預設世界不開）與 `sim_app.c` `can_tx`；closure 內還要：鏡像 `balance/can.py` 的 Bus 同樣的 TX 完成／3 深 FIFO，及驅動器回覆遲到模型 `World._late`（半常態 σ 50 µs＝本文實測的驅動器誤差尺度；1.5 % 的 0.2–1 ms 均勻尾巴是**假設的形狀**，只有 1–2 % 占比有實測；沒有它 tick 擬合不吃力、FIFO 不滿、第三顆餓死不出現）進 closure 的驅動器模型；另 `fw_cfg.h` 的 `FW_READ_MAX`／`FW_STALL_READ` 本來在 `FW_FLAG_EVERY` 預設守衛內（beat 建置編不過），已移出，這是韌體檔改動，stamp day 一併重跑 | 試過只回報 TX 完成：35 個核心對 Python 模型位元對照測試失敗（`bus.free` 校正不一致）→ 鏡像與核心要同時有這個模型；做完把 `ut_read_age.c` 的情境搬到共模擬 | balance/can.py、host/fwsend.py（TX 路徑） |
-| 5 | **驗收** | `uv run pytest tests/test_g474c_*.py`（核心對鏡像位元對照）、`make -C firmware/g474 test`、`bench.read_cadence`（共模擬）對 `bench.read_cadence <run.npz>`（實機），三個 100 s 實機串流 stalls 0、TEC 0 | 以上各項的數字 | `python tools/closure-guard.py --stamp-day`、`npm run assets` |
-| 6 | **follow_check 的視窗起點** | 韌體 `fw_reads.c` follow_check：視窗只在「目標移動」後才開始計（或要求驅動器曾動過），靜止的驅動器遇一步跳 > `FW_FOLLOW_SPAN` 的目標時不誤判；鏡像 `host/fwreads.py` 同改 | emu 重現（`tests/test_emu_hang.py` 的原始絕對 Follow 版本；seed 7 腿 2：read still 1080 ms、target moved 4.8°，起步後 0.05 s）；板上尚未遇到（hunt 的串流連續起步） | host/fwreads.py（+ 新 binary） |
-
-順序：1→3→2→4（3 依賴 1 的讀取節拍；4 最後，因為它改的是測試世界的時序，先固定韌體行為）。每步後跑第 5 項；任何一項的對照數字不如表上，就不併入該次 stamp day。
-
-## 11. 2026-11-26 stamp day 執行紀錄（ops 3 與 2）
-
-- **FW_ID 含建置旗標**（`firmware/g474/extra.py`）：identity 的 crc 也吃 `CPPDEFINES`／`BUILD_FLAGS`，同源碼的實驗臂（`drg_st10` 0x8A6BCFBF、`drg_st10_beat` 0x29C7AB29）不再同 ID。校準檔不釘 `meta.fw`，故 production 重編不會被拒。
-- **生命週期模糊測試**（`firmware/g474/test/ut_fuzz.c`，純 C、不上板）：150 個隨機種子 × 4 s 虛擬時間，隨機電源指令、驅動器 mute／frozen／trip／disabled、bus-off、USB 靜默；每 tick 檢查「braked 的停止/開機/關機狀態不送 F5」與「ON 的腿有有限目標、位置有限」。結果：0 違反。狀態覆蓋：off 30k、enabling 3.8k、on 2.1k、stopped 5k、fault 52k、clearing 156k tick；ON 覆蓋偏少（fault／clearing 佔多數），所以「沒抓到」只對這段覆蓋成立。
-- **依 ops 規則的決定**：模糊測試沒有發現違反 → 「把生命週期收斂成單一模組」（ops 3 的第 2 步）不做，不值得；未來若要做，先把 ON 的覆蓋拉高（降低 fault 機率、分段重置）再重跑。
-
-
-### 11.1 2026-11-27 執行結果（stamp day 續）
-
-- **beat 預設**（c0b48cc5）：`FW_FLAG_EVERY 5`；僅 hardened 路徑（`fw_slots.c`／`fw_reads.c` 的條件皆含 `cfg.hardened`），非 hardened 與鏡像位元不變。C 共模擬（`bench.read_cadence 12 3`，felix）：median 10.04、p99 14.21、std 1.89 ms、98.5 Hz、alternating 12 %（板上 beat 量測 10.97／15／2.3–2.6 ms、≈95 Hz）。
-- **follow_check 視窗**（e68d4b0e）：修前，靜止的驅動器遇一步超過 `FW_FOLLOW_SPAN` 的目標時，視窗早已開著，故**當下就誤判**（新測試在舊碼上失敗、在新碼通過）。修後，視窗從 F5 行程開始超過 SPAN 時起算，再等 `FW_FOLLOW_WIN`（0.3 s）；實測 0.33 s 後故障（新測試確認）。同時 `fz_t`／`fz_c` 在 `fw_run.c` 初始化為 NaN（漏初始化時 `fz_c`＝0，於開機後 0.3 s 誤判；real-link 測試因此失敗，已修）。
-- **lock50**（808e2f57）：鏡像與 C 同改為 50 µs；`tests/test_tickfit.py`、`test_g474c_*`、`test_firmware.py`、`test_emu_hang.py` 共 126 項綠（C 單元 181,451 checks 綠）。
-- **READ_HZ／AGE_MAX 對齊**：host `READ_HZ`＝100.0（`host/machine.py`）＝C `read_hz 100.0`；host `AGE_MAX`＝0.1 s（`host/host.py`）＝C `FW_READ_FRESH` 0.1 s。C 專屬的 `FW_READ_MAX`（0.030 s，排程上限）在鏡像沒有對應，這是預期的。
-- **lifecycle 模糊測試**（§11，e49bba84）：不變。
-
-### 11.2 HEALTH 幀與 Run 紀錄（step 4，2026-11-27）
-
-- **線上格式**：`0x83` HEALTH，10 Hz（每 80 個 STATUS，`firmware/g474/core/fw_app.h` `FW_HEALTH_TICKS`），序號自己一套；承載核心的 `f5_deferred／f5_clipped／stray／bad_crc／tx_refused`（各 u32，自開機累計，取低 32 位），以及每腿六個的 `asks／misses／skips／slips／giveups`（`misses` 是連續計數，收到回覆歸零；`giveups` 才是累計，C2 放棄一次讀值（150 ms 無回覆）就加一），另加每條 CAN 匯流排的 `tec／rec`（各 u8，**當下值**，讀自 FDCAN ECR；模擬器經同一個埠回呼，預設 0、可設）。`host/wire.py` 的 `HealthMsg` 解碼；`linkcore` 收進 `health_rx`（約 7 分鐘）。模擬器（`--machine emu`，同一份 C）經同一路徑提供，實測 3 s 內 30 幀、序號連續、`bad_crc` 0。
-- **Run**：`ident/log.py` 的 `Run.health`（`Health`，必填）：各幀到達的主機時間與計數；`tec0／tec1／rec0／rec1` 是當下值不是累計；模擬機與缺 `h_tec0` 的舊檔 `present=False`（沒有數字，不是零）。`Recorder.attach(host, machine)` 現在要傳 machine；`Machine.has_firmware` 區分有無 G474。
-- **各腿整圈數（2026-11-28，連續性）**：`up_ms` 後再接 6×i16 `turns`（每腿上次原點取的整圈：連續性或視窗）＋u32 `turns_crc`（以這組圈數算的 CONFIG CRC；沒有不同時 = STATUS 的 CRC）。主機據此記錄（`host/continuity.py`、P0.8）並以 ORIGIN 採用。較舊長度解成 `turns=None`。
-- **重啟原因與開機時間（2026-11-28）**：HEALTH 尾端加 `reset`（u8，`wire.RESETS`：power／pin／software／watchdog／lowpower，開機時鎖存）與 `up_ms`（u32，開機後毫秒）；舊版長度仍可解（`reset=None`＝沒有資料）。power 是上電或欠壓（STM32 同一個旗標，分不開）。
-- **故障現場（`host/linkwatch.py`）**：`health`（計數變動或每 60 s，≤1 Hz）、`g474_boot`（連線第一個 HEALTH，或 `up_ms` 倒退＝連線沒看到的重啟）、`fault_snapshot`（進入 fault 或連線中斷當下：最後 10 s 全速率＋前 5 分鐘 1 Hz 的 HEALTH、狀態、連線計數，並把原始紀錄 segment 以 hard link 釘住為 `<log>.pin<n>.<seg>`，保留最近 3 組）。查故障先 `grep fault_snapshot runs/link-*.jsonl`。
-- **未做**：`RealMachine` 的計數器尚未進 bench 的分析工具（`bench/read_cadence` 等）；要用時直接讀 `Run.health`。
-
+**驗收**：`make -C firmware/g474 test`（C 單元測試）、`uv run pytest tests/test_g474c_*.py`（核心對鏡像位元對照，金標準幀 `tests/fixtures/wire_frames.json`）、`npm run fw:test`。

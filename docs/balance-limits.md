@@ -2,7 +2,7 @@
 
 Balance 模式（`host/modes.py`）的目標：在**機器樣本**（即時機器的時脈偏斜、USB、相機相位，`host/live.py` 的種子）下，把球穩在目標上，能扛多大的擾動、多快回來。控制器本體見 [`simulation.md`〈平衡器〉](simulation.md)；手勢上限的承諾見最後一節。
 
-數字全部量自**重新定基後的 plant**（main 簽名 `6bcf659f`、plant hash `184d222f`）；每個表標出它的 commit，資料在 `design/out/cloud/<commit>/`（索引：[`results.md`](results.md)）。舊 plant 的數字已刪。
+數字全部量自**重新定基後的 plant**（main 簽名 `6bcf659f`、plant hash `184d222f`）；每個表標出它的 commit，數據檔不進 git（`design/out/`）；各節的指令可重新產生。
 
 ## Phase 2 結論（`claude/balance-next`，2026-10-25；硬體固定，只動控制、估測、主機）
 
@@ -31,11 +31,10 @@ Balance 模式（`host/modes.py`）的目標：在**機器樣本**（即時機�
 | 水平誤差 ° golf／pingpong | 2.83／3.36 | 3.36／3.36（pingpong +x 方向 5.66 → 4.36：檢定讓球真的收斂到主機信念的零點，水平誤差造成的反投影偏差 ~5 mm 不再被未收斂的穩態誤差碰巧抵消；最壞值不變） |
 | 彈、偏置、敲、推、階躍、配重、桌搖 0.5–8 Hz、穩態 rms、60 mm 沉降、S(f) | 673、135、4.53、135、113、1.6／10、1.68／2／3.36（雙峰）／26.9／32、0.0603、0.459／0.464、0.22／0.73／1.6／0.85／0.63 | **逐格相同** |
 | MC 1000 | 1000/1000，中位 0.824、p90 1.229 | 1000/1000，中位、p90 相同；998 逐位相同 |
-| 手勢上限（`host.capcheck --modes balance --seeds 4`，兩顆球，含 4 s 的球風、板推、桌面滑動） | 承諾 | **640/640 撐住** |
+| 手勢上限（兩顆球，含 4 s 的球風、板推、桌面滑動） | 承諾 | **640/640 撐住** |
 
 ```bash
-sh tools/lane.sh -m 0.8 3 uv run python -m host.limits --seeds 3 -j 3 --norest --bisect 3 --only "wind|level" -o design/out/limits/golf_load
-sh tools/lane.sh -m 0.8 3 uv run python -m balance.montecarlo -n 1000 -j 3 -o design/out/limits/mc_load      # 成對於 --kf load_min=0
+sh tools/lane.sh -m 0.8 3 uv run python -m balance.montecarlo -n 1000 -j 3      # 成對於 --kf load_min=0
 uv run pytest -q tests/test_balance_load.py tests/test_balance_load_loop.py                                    # 合成與閉迴路：接手時刻、push 不接（起點×種子）、桌搖、放手、C₂ 偏移、離群幀／掉幀、放手後的過衝
 ```
 
@@ -48,7 +47,7 @@ uv run pytest -q tests/test_balance_load.py tests/test_balance_load_loop.py     
 
 ## Phase 3 篩查（`claude/balance-next2`，2026-10-26）：五個候選都沒有值得實作的餘裕
 
-先量上界再決定實作；沒有任何一項過關，所以**沒有改控制器、估測器或預設**。工具：`balance/oracle.py`（`--est truth`：平衡器讀 plant 的真球狀態與真負載，無延遲、無雜訊、無濾波落後；其餘不變，所以 truth 與 kf 的差 = 估測器能買到的全部）。
+先量上界再決定實作；沒有任何一項過關，所以**沒有改控制器、估測器或預設**。篩查用真值估測（平衡器讀 plant 的真球狀態與真負載，無延遲、無雜訊、無濾波落後；其餘不變，所以 truth 與 kf 的差 = 估測器能買到的全部）。
 
 | 候選 | 最佳情況的增益 | 成本 | 信心 | 依據 |
 |---|---|---|---|---|
@@ -62,13 +61,7 @@ uv run pytest -q tests/test_balance_load.py tests/test_balance_load_loop.py     
 - **高爾夫 2 Hz 桌搖的雙峰極限（3.36 或 8）不是估測問題**：板上梯子的案（3 s 2 Hz 搖後回靜止；+x／+y × 2 種子），truth 估測器 3.4／4／5／6.7 m/s² = 4／4／**0**／4（of 4），kf 4／2／4／3；兩者都不單調，truth 在 5 也全掉，是第一個大擺的相位混沌。
 - 風的 truth oracle 在負載已知時偏移只有 36 mm（1.30），對 kf 的 136 mm：差來自資訊延遲 ≈ 50 ms 內球多出的 ~65 mm/s，不是估測器的調法。
 
-**結論**：在固定硬體下，Balance 的各列貼在三種界上——傾角（彈、偏置、風 95 %）、板的伺服迴路（抑制頻寬、S 峰值，連真值估測都動不了）、相機延遲（延遲壓力測試與風的最後 5 %）。下一個能動這些的是硬體（更快的伺服、相機延遲），不是控制。為了讓這個結論可重現，`balance/oracle.py` 留作篩查工具：
-
-```bash
-sh tools/run.sh -m 1.5 3 uv run python -m balance.oracle sens --est truth --seeds 1 -j 3                # S(f) 的 truth 上界；--ctl e=7,v=140,a=700 加大增益
-sh tools/run.sh -m 1.5 3 uv run python -m balance.oracle case --case wind --v 1.26,1.30,1.34 --dirs +x --est truth --kf load_min=0 -j 3   # 風：真負載當 bias（關掉檢定，不然重複計）
-sh tools/run.sh -o design/out/balance2/mc.json -m 1.5 4 uv run python -m balance.oracle mc --latency 80:145 -n 400 -j 4 --out design/out/balance2/mc.json
-```
+**結論**：在固定硬體下，Balance 的各列貼在三種界上——傾角（彈、偏置、風 95 %）、板的伺服迴路（抑制頻寬、S 峰值，連真值估測都動不了）、相機延遲（延遲壓力測試與風的最後 5 %）。下一個能動這些的是硬體（更快的伺服、相機延遲），不是控制。
 
 ## 結論（Phase 1 的四個目標）
 
@@ -79,7 +72,7 @@ sh tools/run.sh -o design/out/balance2/mc.json -m 1.5 4 uv run python -m balance
 | (c) 相機延遲、雜訊 3× 時 MC 成功 100 % | **接近、沒達成**：雜訊 2–4 px（4× 上限）**98.9 %**（原 19.7 %）；延遲 80–145 ms 96.4 %；兩者合併（延遲 60–120 ms、雜訊 0.6–3 px）94.8 % | 雜訊：靠自適應量測雜訊（`KFSpec.adapt`）解了；延遲：重播窗內球加速度輸入的誤差（失敗集中在 flick／drop、延遲 > 100 ms，球掉 9） |
 | (d) 落後的姿態信念（lagged belief）預設或刪除 | **預設 `lagged`**（`Host.belief` 只剩 `command`／`lagged`）；Return 與 Catch 的成對 A/B 都不更差 | — |
 
-## 量什麼（`host/limits.py`，擴充 `host/battery.py` 的梯子 `climb()`）
+## 量什麼（梯子）
 
 每個梯子把一個量幾何倍增到第一次失敗，再二分；極限＝最後一次通過。每個方向（+x +y −x −y，板座標）× 每個種子（3 個）各跑一次，報最差值與中位數。通過＝球靜止在目標 5 mm 內、貼著頂板（間隙 < 0.5 mm）、沒有觸發保護；持續負載則看最後 1 s。梯階解析度約 0.2（風）。
 
@@ -96,11 +89,6 @@ sh tools/run.sh -o design/out/balance2/mc.json -m 1.5 4 uv run python -m balance
 | 靈敏度 S(f) | 球的誤差振幅 ÷ 自由球的 a/ω²：1 = 控制什麼都沒做，S 跨過 1 的頻率 = 抑制頻寬 |
 
 ## 梯子（`cf1beb72`，預設設定；3 種子 × 4 方向，最壞／中位數）
-
-```bash
-sh tools/lane.sh 16 uv run python -m host.limits --seeds 3 -j 16 -o design/out/limits/golf_f                  # ~12 min（雲端）
-sh tools/lane.sh 16 uv run python -m host.limits --ball pingpong --seeds 3 -j 16 -o design/out/limits/pp_f
-```
 
 | 項目 | 高爾夫（最壞） | 乒乓球（最壞） | 物理邊界／備註 |
 |---|---|---|---|
@@ -126,9 +114,7 @@ sh tools/lane.sh 16 uv run python -m host.limits --ball pingpong --seeds 3 -j 16
 
 二項誤差 ±7 %：**信念與自適應都解釋不了它**。失敗的樣子：4 m/s² 起球在第一個大擺中被甩出板（最大 6250 mm），2.83–3.36 的 run 留在板上（最大 49–65 mm）；被不被甩出取決於機器樣本的相位，逐種子、逐方向亂跳（+x 的 12 個種子：8, 8, 3.4, 3.4, 3.4, 6.7, 3.4, 8, 8, 8, 8, 3.4）。所以誠實的說法是**分佈**：這顆球在 2 Hz 桌搖下，一半的機器樣本撐到 8 m/s²，另一半只到 3.4；最壞 3.36 比手勢上限 1.5 m/s² 大 2.2 倍（8 則 5.3 倍）。
 
-（`53c8ead8` 的同 12 條全是 8，現在 5 條；兩者之間改了什麼未二分，舊 commit 已不能在現在的 asset 上重跑。S(f) 不變；4 Hz 同樣是分佈：22.6／26.9／32。）
-
-**0.5–2 Hz 的桌面搖晃，任何控制器都無法把球留在 5 mm 內**：全傾角能撐的滾動加速度 g/(1+k)·sin 10.9° = 1.325 m/s²（高爾夫 k = 0.4），低頻的桌面加速度（≥ 1.5 m/s²）超過它，所以搖晃中球必然離開頻帶；梯子的「通過」看的是搖晃結束後回到靜止（0.5 Hz 1.68 m/s²），不是搖晃中留在頻帶。`host/capcheck.py` 在 1.5 m/s² 的桌面搖晃 0.5／1／1.5／2 Hz：在頻帶內 0/32，搖晃中最壞球誤差 35／90／36／22 mm（高爾夫），但 32/32 在結束後回到靜止；存活（結束後靜止）才是承諾。
+**0.5–2 Hz 的桌面搖晃，任何控制器都無法把球留在 5 mm 內**：全傾角能撐的滾動加速度 g/(1+k)·sin 10.9° = 1.325 m/s²（高爾夫 k = 0.4），低頻的桌面加速度（≥ 1.5 m/s²）超過它，所以搖晃中球必然離開頻帶；梯子的「通過」看的是搖晃結束後回到靜止（0.5 Hz 1.68 m/s²），不是搖晃中留在頻帶。1.5 m/s² 的桌面搖晃 0.5／1／1.5／2 Hz：在頻帶內 0/32，搖晃中最壞球誤差 35／90／36／22 mm（高爾夫），但 32/32 在結束後回到靜止；存活（結束後靜止）才是承諾。
 
 ## 蒙地卡羅（`balance.montecarlo`，種子 0：擾動 × 球 × 相機延遲 10–40 ms × 雜訊 0.2–1.0 px × 水平誤差 ±1.5°）
 
@@ -142,7 +128,7 @@ sh tools/lane.sh 16 uv run python -m host.limits --ball pingpong --seeds 3 -j 16
 | drop | 240 | 0.73 | 0.97 |
 
 ```bash
-sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12 -o design/out/limits/mc_base2
+sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12
 ```
 
 基準不隨 weld／proxy 的改動而變：`53c8ead` 與 `d1726a9` 的 mc_base 逐 trial 相同。穩態 rms 由水平誤差決定（與 level 的相關 0.96）：編碼器零點的誤差讓主機以為的姿態與實際差 ~1.8°，球心在板座標裡偏 ~2 mm，積分與 KF 偏差都看不到它（要有傾角計或放球在中心的標定）；這是設計下限。
@@ -159,8 +145,7 @@ sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12 -o design/
 選用的理由：一個有穿堂風的房間（持續負載）值得換。預設不是它的理由：p90 的 +0.58 s 來自大 push（450–780 mm/s² 持續 0.4–0.5 s），沉降 0.6 → 1.4 s。dwell 實驗的 `292a0bd5` 有 1/1000 在時間內不收斂；`cf1beb72` 的自適應雜訊下 1000/1000。
 
 ```bash
-sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12 --ctl windy -o design/out/limits/mc_f_windy
-sh tools/lane.sh 8 uv run python -m host.limits --dirs +x,+y --seeds 1 --bisect 3 --only wind --norest --ctl windy -o design/out/limits/w_f
+sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12 --ctl windy
 ```
 
 ### 延遲與雜訊（成對於 mc_base2；之前＝固定 `meas_mm` 的 `53c8ead8`）
@@ -174,16 +159,16 @@ sh tools/lane.sh 8 uv run python -m host.limits --dirs +x,+y --seeds 1 --bisect 
 | 延遲 60–120 ms + 雜訊 0.6–3 px（3× × 3×） | — | 948/1000（球掉 2） | 1.20（+0.39） |
 
 ```bash
-sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12 --latency 80:145 -o design/out/limits/mc_f_lat
-sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12 --noise 2:4 -o design/out/limits/mc_r_n24   # 991 是 f14934bd 的這列；cf1beb72 的 mc_f_n24 是 990
-sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12 --latency 60:120 --noise 0.6:3.0 -o design/out/limits/mc_f_n39
+sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12 --latency 80:145
+sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12 --noise 2:4   # 991 是 f14934bd 的這列；cf1beb72 的 mc_f_n24 是 990
+sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12 --latency 60:120 --noise 0.6:3.0
 ```
 
 預設（無旗標）的標稱 MC：1000/1000，成對於 mc_base2 中位 0.000 s、p90 +0.00 s（`f14934bd`）。延遲與雜訊的行列在 `cf1beb72` 量（`f3e7795e` 只重量了標稱與 2–4 px）。
 
 **雜訊失敗不是丟球，是濾波器的信任度**：固定 `meas_mm` 0.5 mm 太信任量測，球抖 2.5–3 mm rms，過不了 5 mm 的沉降判準。前 300 個 trial 的探測：`--kf meas_mm=3` 把 2–4 px 的成功從 21 % 變 100 %（沉降中位 1.63 → 0.87 s）。固定的大值會拖慢標稱，所以做了自適應：`KFSpec.adapt` 0.02／`adapt_scale` 2（預設）——濾波器自己從相鄰四幀的散布（一幀對前三幀拋物線的偏差；等加速度，含桌搖，抵消）估 R，增益用 `max(meas_mm², 2²·R̂)`；R̂ 從 `meas_mm²/2²` 起算（所以一開始的增益就是 meas_mm 的），每幀的貢獻夾在目前 R̂ 的 4 倍（一個誤偵測的 100 mm 讓增益的 R 升 ~1.3×，不是 ×1000），幀間隔 > 0.1 s 就重新開始。標稱時 R̂ 低於 meas_mm，所以不變。試過的見〈試過但沒進的〉。
 
-## 校準需求：Balance 對真機的哪些量敏感（`balance/sensitivity.py`）
+## 校準需求：Balance 對真機的哪些量敏感
 
 每次只把真值的**一個量**移離主機規劃用的名義值（`balance/perturb.py`），400 個 trial 與未擾動的同一組成對。容忍＝沒有新增不收斂、沉降成對中位數升 ≤ 0.05 s、p90 升 ≤ 0.10 s；辨識要做到容忍步階的**約一半**（掃描的階距粗）。基準沉降中位 0.79 s、p90 1.20 s、0 不收斂。
 
@@ -199,26 +184,17 @@ sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12 --latency 
 
 伺服與球的各量在整個試過的範圍內都被容忍（積分與 KF 偏差狀態、回授補償了它們），所以標定的人力該花在**相機的位置、角度、時間戳**，與板的水平。時間戳不對稱：戳晚於真實曝光（主機時鐘比相機快）時 `Host.frame` 把它夾到抵達時間（一個戳不可能晚於抵達），但仍比戳偏早更差。
 
-```bash
-sh tools/lane.sh 12 uv run python -m balance.sensitivity run --group servo -n 400 -j 12 -o design/out/limits/sens_servo   # 也有 ball、camera、stamp、level
-uv run python -m balance.sensitivity report design/out/limits/sens_*     # 上表
-```
-
 延遲 40–80 ms、延遲到 90 ms 都幾乎不影響（上節）；相機雜訊與延遲的容忍見上。
 
-## 穩定性電池（`npm run battery`，種子 1，`1eda80ba`）
+## 穩定性電池（種子 1，`1eda80ba`）
 
 敲側 4.53 N·s、邊緣向下 3.81 N·s、推 135 N、階躍 113 N（110 mm）、配重 10 kg（110 mm）、扭（yaw）0.905 N·m·s、風 37.4 N rms、桌面 3 Hz 9.51 m/s²：與梯子欄一致。頻率響應（Stream 保持在 home 的 chirp 0.5–100 Hz，10 s）：板的共振在 **37–42 Hz**，峰值／靜態 1.3–1.6；到 10 Hz 增益 1、相位 −8°，20 Hz −17°。chirp 長 10 s 是 100 Hz 上每列需 2 個 plant 步、`host/profiles.py` 的列數上限 60000 的結果。
 
-## 手勢（Disturb 頁）的上限：每個手勢在自己的上限下要撐得住（`host/capcheck.py`）
+## 手勢（Disturb 頁）的上限：每個手勢在自己的上限下要撐得住
 
 頁面手勢的上限（`host/primitive.py` STREAM／HIT；球的是 `host/ballcaps.py`）是承諾：手在上限內做什麼，機器都不丟球、不跳脫、能回到靜止。球的上限不能是固定牛頓：風限是滾動加速度，力 = m·(1+k)·a；46 g 高爾夫球 0.05 N 是滾動 0.78 m/s²，超過預設控制的風限 0.476，2.7 g 乒乓球更是 18 m/s²（把球甩出板）。現在：風 = 0.3 · m·g·sin(傾角上限)（高爾夫約 0.024 N，滾動 ≈ 0.4 m/s²），敲 = 0.5 m/s × m；頁面從 hello 與每個 frame 的 `disturb.cap` 取當前球的上限。桌面上限 1.5 m/s²（低於梯子量到的最差桌搖極限 1.68 m/s²），扭擊上限 0.5 N·m·s（roll 的 stall 門檻是 0.795，`docs/impulse-singularity.md`）。
 
 驗證：每個手勢在上限下 × 機器樣本 × 方向 × 兩種球 × Balance／Stream，`53c8ead`（桌面與扭）**1200/1200 撐住**；先前完整探測 1184 次中，桌面正弦在舊上限 8 m/s² 的 1、2 Hz 每個種子都丟球，所以上限降到 1.5。
-
-```bash
-sh tools/lane.sh 16 uv run python -m host.capcheck --seeds 8 -j 16 -o design/out/capcheck/caps    # 全部手勢；--only "table|twist" 只桌面與扭
-```
 
 ## 試過但沒進的
 
@@ -226,9 +202,9 @@ sh tools/lane.sh 16 uv run python -m host.capcheck --seeds 8 -j 16 -o design/out
 |---|---|---|
 | 積分閘門：i_band 25–60 | 風極限只看 i_speed；i_band 25–60 無差 | 旋鈕是 i_speed；i_band 沒有可調的東西 |
 | 閘門 40／60，無 dwell | 風 1.13，push 沉降成對中位 +0.27 s（240/276 變慢） | 貴在 push；dwell 把中位降到 +0.01 s，是 `windy` |
-| `breezy`（25／30） | 風 0.8，push 中位 +0.055 s、p90 +0.45 s | 被 `windy`（dwell）取代：風多 30 %、中位更小；已刪 |
+| `breezy`（25／30） | 風 0.8，push 中位 +0.055 s、p90 +0.45 s | 被 `windy`（dwell）取代：風多 30 %、中位更小 |
 | i_dwell 0.3／0.6 | 風 0.95／0.87，push p90 +0.46／+0.44 s，成功 994／986 | 風掉得比 p90 好得多；0.15 最好 |
-| `i_unwind`（逆積分號的誤差在閘門外也退積分） | 4 種組合：push 中位 +0.005…+0.25 s，p90 +0.46…+0.57 s，風 1.04…1.13 | 與沒有它的同閘門沒差；已刪（程式也刪） |
+| `i_unwind`（逆積分號的誤差在閘門外也退積分） | 4 種組合：push 中位 +0.005…+0.25 s，p90 +0.46…+0.57 s，風 1.04…1.13 | 與沒有它的同閘門沒差 |
 | 自適應量測雜訊 v1（用 innovation） | 標稱不變；1–2 px 97.0 %，2–4 px 20 → 77 % | innovation 讀得偏低 3–4 倍（P 的加速度餘裕大）；改用相鄰三幀的散布 |
 | 自適應 v2（相鄰三幀的二次差，scale 1） | 標稱不變；1–2 px 97.5 %，2–4 px 79.7 % | σ 讀得對，但迴路要比雜訊本身多 ~2× 的平滑 → `adapt_scale` |
 | `adapt_scale` 2／3（n=300，2–4 px） | 98.7 %（沉降中位 1.00 s）／100 %（0.89 s）；scale 2 標稱成對中位 0、p90 +0.015 s | 取 2（已 > 95 %，標稱已驗）；3 的標稱沒量 |

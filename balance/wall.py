@@ -1,4 +1,4 @@
-"""A flat vertical wall the ball can hit (wall rally, docs/rally.md): an event map, all of it, no MuJoCo geom.
+"""A flat vertical wall the ball can hit: an event map, all of it, no MuJoCo geom.
 
 The wall is static and rigid (a room's wall: its mass ≫ the ball's), so the whole contact is the event: the normal
 impulse with the wall's restitution e_w and the tangential one by Routh–Coulomb with its tangential restitution e_x,

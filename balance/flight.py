@@ -4,11 +4,11 @@ State per throw: position p (m), velocity v (m/s), world Z up. Forces per
 unit mass (balance/ball.py's drag, so the plant and the planner agree):
     a = g + (−c_d·|v|·v) + c_l·(ŝ × v)·|v|,   c_d = ½ρ·Cd·A/m,
 with the lift coefficient C_L = S = r|ω|/|v| (spin ratio; ASSUMED: neither
-ball's C_L is measured at these Reynolds numbers, docs/catching.md) folded
+ball's C_L is measured at these Reynolds numbers) folded
 into c_l = ½ρ·A·C_L/m. Spin decay over a ≤ 1 s flight is ignored.
 
 Everything is vectorised over a leading batch axis: N throws are one RK4 loop,
-no per-throw Python (the RL path, docs/catching.md §RL).
+no per-throw Python.
 """
 
 from __future__ import annotations

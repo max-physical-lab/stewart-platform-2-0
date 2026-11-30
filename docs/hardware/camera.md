@@ -78,7 +78,7 @@
 
 ### 實機 bring-up 的順序（相機到手後）
 
-1. `uv run python -m vision.snap --camera usb:0 --out design/out/vision/snap.jpg --polarity either`：看影像（結構要親眼看過）；回報驅動協商的模式（1280×960 MJPG 120 fps？）、戳來源（driver／host）、曝光讀回。決定**球的極性**（亮：打光在相機側；暗：逆光）與標記／眩光會不會被當成球。極性定了就固定（`--polarity bright|dark`），暗球要給 `decoys`（`vision/markers.py`：印刷標記依主機相信的頂板位姿投影）。
+1. `uv run python -m vision.snap --camera usb:0 --out <snap.jpg> --polarity either`：看影像（結構要親眼看過）；回報驅動協商的模式（1280×960 MJPG 120 fps？）、戳來源（driver／host）、曝光讀回。決定**球的極性**（亮：打光在相機側；暗：逆光）與標記／眩光會不會被當成球。極性定了就固定（`--polarity bright|dark`），暗球要給 `decoys`（`vision/markers.py`：印刷標記依主機相信的頂板位姿投影）。
 2. 重量 §精度表的 d 偏差與 edge_bias（上），曝光與打光到 L ≤ 4 px。
 3. `vision.latency flash`（bringup.md §4）：τ̂ ≤ 30 ms 才往下；量到的戳延遲餵 `--stamp-lag`。
 4. 內參（f、主點）§4.1，標記上的 `ident/`。

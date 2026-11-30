@@ -18,7 +18,7 @@
 5. **過程影像全保存**：有意義的截圖依序存 `docs/process/NN-描述.jpg`（截圖一律 .jpg；繪圖模組產出的圖表為 .png），並在 `docs/process/README.md` 加一行（原檔 `mcp-Claude_Browser-blob-*.jpg` 在 tool-results）。
 6. **三個頁面，操作分開**：agent 頁（`web/index.html` + `main.js` + hwc 的 `agent.js`）唯讀，不加按鈕、滑桿、OrbitControls、事件處理器，只經 `window.twin`／URL 參數操作；UI 只加在 `web/control.html`、`web/replay.html`；共用模組不加輸入處理。**控制只在主機 `host/`**，**頁面不跑 IK**，只依主機的關節向量組 FK（[全文](docs/workflow.md#鐵律全文claudemd-只留摘要)）。
 7. **STEP 與生成物不准手改**：`cad/*.step` 只能由使用者從 Shapr3D 重匯（`simplified`、`arm`、`full_gearbox`；`608zz` 是供應商模型）；`web/assets/` 是 build 產物；幾何數字只取自 `rig.json`，JS 不寫死。
-8. **分階段 commit，每次 commit／合併立刻 `git push`**（新 worktree 從 origin/main 切）。研究專案：LLM 審查為主，合併前只跑 `npm run lint` 與 `npm run test:changed`（[細節](docs/workflow.md#合併閘claudemd-規則-8)；新命中修掉，不塞 baseline；檢查器誤報才用帶理由的 `# noqa`／`# pyright: ignore`；不跑 `ruff format`）；行為不變的改寫另比軌跡雜湊；合併後背景派 agent review（`phased`），問題往前修，不回滾、不阻塞；不跑全套 `npm test`（除非使用者要求）。
+8. **直接在 main 分階段 commit，每次 commit 立刻 `git push`**：不留其他分支或 worktree（本機與遠端都不留），oscar、felix、GitHub 保持同步。共用 checkout 時用 `git commit --only -- <paths>`。研究專案：LLM 審查為主，合併前只跑 `npm run lint` 與 `npm run test:changed`（[細節](docs/workflow.md#合併閘claudemd-規則-8)；新命中修掉，不塞 baseline；檢查器誤報才用帶理由的 `# noqa`／`# pyright: ignore`；不跑 `ruff format`）；行為不變的改寫另比軌跡雜湊；合併後背景派 agent review（`phased`），問題往前修，不回滾、不阻塞；不跑全套 `npm test`（除非使用者要求）。
 9. **數據說話**：結論附量測值或渲染圖；不確定就說不確定。
 
 ## 日常流程
@@ -27,45 +27,23 @@
 
 | 指令 | 用途 |
 |---|---|
-| `npm run assets` | 背：build → servo → space → delivery（乾淨 checkout 測試前必跑）；逐階段 log 與心跳在 `design/out/stages/assets/`，`uv run python tools/stages.py status assets` 看進度，卡死（無輸出無 CPU 30 分）自動殺 |
-| `npm run build` | 背：model.glb、MJCF、collision.npz |
-| `npm run limits` | 每個關節單獨的幾何極限 |
-| `npm run clearance` | 背：零件對的二維間隙表 |
-| `npm run space` | 背：動作空間、home、平衡上限、接觸對（build 後必跑） |
-| `npm run reach -- 0,-60,0,0,0,0` | 從零位走向姿態：停在哪、被誰擋 |
-| `npm run collide -- 0,0,0,0,0,0` | 任意姿態的碰撞報告 |
-| `npm run lint` | 合併閘：ruff + tsc + basedpyright（`lint:all` 查全部） |
-| `npm run test:changed [-- <base> --remote]` | 合併閘：node 全部 + 距離 1 的 pytest |
-| `npm test` | 全套；規則 8：不跑 |
-| `sh tools/node-test.sh [--test-concurrency n] tests/<檔>.test.mjs` | 單跑 node 測試（頁面 import `hwc/…`：hw-console 的瀏覽器模組，要帶 resolver hook；`node --test` 直接跑會找不到） |
-| `npm run serve` | `host/server.py`：web/、`/ws`、`/api/`、`/runs/`；`-- --machine sim\|emu\|real:<dev>`（`[--scale S] [--log PATH]`）：非 sim 時這個行程擁有機器（host/reallive.py），頁面唯讀觀看、`claim` 後才能下指令（lease）|
-| `uv run python -m host.client [--hub dev\|sim\|real\|emu:<port>\|URL] <動詞>`（`verbs` 列出全部） | 腳本／代理端：任何 hub 的 /ws 客戶端（同步 API `host.client.Client`；子命令由 `host/verbtable.py`／`routetable.py` 自動產生；租約動詞先 claim 並每 `hello.leaseRenewS` 續租，Stop 永不 claim；預設 dev，real 要字面 `--hub real`；租約規則 `host/leasing.py`） |
-| `uv run python -m host.realsession --machine emu\|real:<dev> [--scale S] [--log PATH]` | 實機／模擬 G474 的 bring-up 主控台（`emu` = 實機那份 C 韌體 + plant + 驅動器模型，可注入故障；`sim` = Python 韌體，研究／RL 用）（headless；`real:` 要 `design/out/calibration.json`，[bringup §1.2](docs/bringup.md)） |
-| `npm run servo` | 背：bench 數據 → servo.json |
-| `npm run delivery` | 背：F5 送達抖動 → delivery.json |
-| `npm run mech` | 背：傳動力學 → design/out/mech.json |
-| `npm run sim -- sway:rate=800,skew=1` | 背：主機腳本跑在模擬機器 |
-| `npm run battery` | 背：穩定性電池（擾動裕度、Bode） |
-| `uv run python -m mech.plots`／`mech.servo_score`／`host.delivery_study` | 力學圖／伺服誤差／G474 送達比較 |
-| `uv run python -m balance.validate`／`sensing`／`scenarios`／`montecarlo -n 200`／`fidelity` | 球平衡驗證／相機濾波／擾動／隨機擾動／撞擊 |
-| `uv run python -m host.record [golf/flick …]` | 背：錄成回放檔（`/replay.html`）；實機／emu 的腳本錄製走 `host.client run excite --record NAME`（`host/realrecord.py`，同一種檔） |
-| `uv run python -m returning.reach`；`sh tools/lane.sh 16 uv run python -m returning.bench -n 3` | Return 可達集；Monte Carlo |
-| `npm run study`；`uv run python -m design.threshold`／`design.select`／`design.run <spec>`／`design.plot_method` | 背：設計掃描與規格驅動研究 |
-| `uv run python -m twin.drawing` | 頂板 1:1 切割圖 |
-| `uv run python -m rl.fit`／`rl.fidelity`；`sh tools/lane.sh 16 uv run python -m rl.train`／`rl.evaluate`；`rl.bench` | RL（phase 3，Balance）：擬合驅動（sysid 輸入一變就拒跑）→ 訓練 → 全機成對評估；env-steps/s（[`rl.md`](docs/rl.md)） |
+| `npm run assets` | 背：build → servo → space → delivery（乾淨 checkout 測試前必跑；`uv run python tools/stages.py status assets` 看進度） |
+| `npm run build`／`space`／`limits`／`clearance`／`reach`／`collide` | 資產與動作空間（[workflow](docs/workflow.md)） |
+| `npm run lint`、`npm run test:changed` | 合併閘（規則 8）；`npm test` 全套不跑 |
+| `npm run serve [-- --machine sim\|emu\|real:<dev>]` | `host.server`：唯一擁有機器的行程；非 sim 時頁面要先 `claim` 租約 |
+| `uv run python -m host.client [--hub dev\|sim\|real\|emu:<port>\|URL] <動詞>` | 腳本、代理與實機 bring-up 的客戶端（[bringup §1.2](docs/bringup.md)）；`verbs` 列出全部動詞（由 `host/verbtable.py` 產生） |
 
-- **Playground**＝使用者操作頁（`web/control.html`，網址仍是 `/control.html`）；之後一律稱 playground（使用者 2026-10-29）。兩個 hub：SIM `:8730`（下述）、REAL `:8731`（launchd `com.stewart2.real`，`sh deploy/deploy-felix.sh real <sha>`，不得比 SIM 新；legsd 已於 2026-11-30 退役）；頁面正上方切換只換本分頁連哪個 hub，不跨瀏覽器同步。**只在 felix 跑**，不吃 oscar 資源：launchd `com.stewart2.twin`，`http://100.118.39.104:8730/control.html`，服務 felix 的 `~/deploy/sp2-live`（main 的部署 worktree；`SP2_ALLOW` 放行 oscar 100.79.106.79）。更新＝在 felix 上把該 worktree 切到 origin/main、同步 `web/assets`、`uv sync --frozen`、`launchctl kickstart -k gui/$(id -u)/com.stewart2.twin`。
+其餘指令（servo、delivery、balance 驗證、錄製、頂板圖、單跑 node 測試）與旗標：[`docs/workflow.md`](docs/workflow.md)。
+
+- **Playground**＝使用者操作頁 `web/control.html`（使用者 2026-10-29 命名）。兩個 hub 只在 felix 跑：SIM `:8730`、REAL `:8731`（REAL 不得比 SIM 新）；頁面上方的切換只換本分頁連哪個 hub。launchd、部署、埠與 felix 現況：[`docs/entrypoints.md`](docs/entrypoints.md)。
 - **預覽**：agent 驗證才用 `preview_start` → `twin`（port 8710，oscar 本機，驗完就停）。worktree 的 session 別用 preview_start，背景跑 `uv run python -m host.server <port>`。截圖常落後一幀，等 ~1.5 s。
 - **辨識零件**：`twin.colorize('legs/leg_0', 0.15)` + `twin.view(az, el, dist, [x,y,z])`。
 - **CAD／相機更新、新零件類型**：流程在 [workflow](docs/workflow.md#伺服器預覽cad-更新)（使用者重匯 STEP → build → space；對位不過請使用者重匯，不在程式補偏移）。
 
 ## 運算資源
 
-- **重的運算一律在 felix，不吃 oscar**（使用者 2026-10-29：oscar 是使用者正在用的筆電，agent 不准讓它卡）：`tools/run.sh` 從 oscar 起預設就送 felix（felix 滿了就在 felix 排隊，不回 oscar；dirty tree 以快照 commit 送過去；計時／serving 類也送 felix），oscar 的 lane 上限 4 槽（`SP2_OSCAR_SLOTS`）且 nice 19；oscar 上只留幾秒內結束的輕檢查（git、編輯、ruff／tsc、小 node 測試）。pytest、Monte Carlo、build／assets／space、RL、韌體建置一律 `sh tools/run.sh`（`npm run test:changed` 已經如此）。要在 oscar 自己跑（使用者明說才用）：`SP2_HEAVY_HERE=1`／`SP2_PLACE=local`、解除上限 `SP2_OSCAR_UNCAPPED=1`。
-- **felix 是滿載、記憶體閘控的 lane**（使用者 2026-10-23：可 24 h 全載，只要記憶體不爆；舊文「oscar 與 felix 兩台」已被上一條取代）：載入模擬堆疊的 process（含單檔 pytest）一律 `sh tools/run.sh [-m GB] [-i 輸入] [-o 輸出] <n> <指令>`（參數同 `lane.sh`；本機放得下就是 lane.sh，否則自動送到放得下的那台 [已推的 commit、乾淨樹]，兩台都滿就排在要等的 GB 較少的那台；`--dry` 只印去處；槽 = 2·(RAM−4 GB)，可用記憶體 − n/2 GB ≥ 2 GB 才放行）；`tools/lane.sh` 仍是只排本機、`tools/felix-run.sh` 仍是手動指定 felix，`sh tools/where.sh` 看兩台。即時 `twin` 的家是 felix，現在停著。
-- **雲端已移除**（2026-11-30，批次 C）：所有重運算只在 felix。
-- 計時：`SP2_LOCAL=1 sh tools/rtf.sh <cmd>`（等安靜機器）；小改動的速度 A/B 用 `host.perfab`，動作空間（FAST 牆、網格測試）的 A/B 與判定雜湊用 `space.wallab`。
-- 細節（槽數、記憶體閘、felix）：[`docs/compute.md`](docs/compute.md)。
+- **重運算一律在 felix，不吃 oscar**（使用者 2026-10-29）：pytest、Monte Carlo、build／assets／space、韌體建置一律 `sh tools/run.sh [-m GB] <n> <指令>`（從 oscar 預設送 felix，滿了就在 felix 排隊）；oscar 只做幾秒內的輕檢查。要在 oscar 跑重活只限使用者明說（`SP2_HEAVY_HERE=1`）。沒有雲端（2026-11-30 移除）。
+- 槽數、記憶體閘、計時（`tools/rtf.sh`）：[`docs/compute.md`](docs/compute.md)。
 
 ## 已踩過的坑
 
@@ -138,22 +116,17 @@ CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（假設 ±25
 | [`docs/mechanism.md`](docs/mechanism.md) | 關節拓撲、幾何、慣例、IK |
 | [`docs/mechanics.md`](docs/mechanics.md) | 齒輪箱、SERVO42D 模型、力學、最佳化 |
 | [`docs/simulation.md`](docs/simulation.md) | MuJoCo 模型、驗證、**佔位值清單**、plant |
-| [`docs/results.md`](docs/results.md) | **Phase 1 結果索引**：每個數字的資料（`design/out/`）、重現指令、S3 歸檔 |
-| [`docs/balance-limits.md`](docs/balance-limits.md) | Balance 極限：指標、基準、試過沒進的（量測工具 host.limits／battery 已於 prune A 刪除，結果留檔） |
-| [`docs/catching.md`](docs/catching.md) | Catch 模式 |
-| [`docs/catching-frontier.md`](docs/catching-frontier.md) | Catch 的前緣：可接集合、綁住它的（水平誤差、飽和）、側滑與轉向、配對 Monte Carlo 的數字 |
-| [`docs/return.md`](docs/return.md) | Return 模式：撞擊律、打擊面、規劃器 |
-| [`docs/rally.md`](docs/rally.md) | Wall rally：網球對牆連續擊球——牆的事件映射、週期軌道與 deadbeat、牆位篩選、閉環 Monte Carlo、敏感度與需要的校準 |
-| [`docs/rl.md`](docs/rl.md) | RL 第一輪（Balance）結論：為何不贏 LQR、傾斜上限與安全餘量、可重用的驅動模型／oracle／基準 |
-| [`docs/impulse-singularity.md`](docs/impulse-singularity.md) | 錘擊響應、驅動器模態、失效門檻、Type-2 奇異地圖與建議的條件邊際 |
-| [`docs/workflow.md`](docs/workflow.md) | 指令全說明、合併閘、預覽、CAD 更新 |
-| [`docs/compute.md`](docs/compute.md) | lane、rtf.sh、felix |
+| [`docs/balance-limits.md`](docs/balance-limits.md) | Balance 極限：指標、基準、試過沒進的、Monte Carlo 結果 |
+| [`docs/impulse-singularity.md`](docs/impulse-singularity.md) | 衝擊與 Type-2 奇異：條件邊際、stall、串流重力停止、扭擊上限 |
+| [`docs/workflow.md`](docs/workflow.md) | 指令全說明、合併閘、預覽、CAD 更新、git 規則 |
+| [`docs/compute.md`](docs/compute.md) | lane、run.sh、rtf.sh、felix |
+| [`docs/entrypoints.md`](docs/entrypoints.md) | 行程、埠、launchd、部署與 felix 現況 |
 | [`docs/pitfalls.md`](docs/pitfalls.md) | 坑的原因與數字（依主題分組） |
-| [`docs/bringup.md`](docs/bringup.md) | 實機 bring-up、校準、系統鑑別（`ident/`）與硬體需求 H1–H7 |
+| [`docs/bringup.md`](docs/bringup.md) | 實機 bring-up、校準、系統鑑別（`ident/`）與硬體需求 H2–H7 |
 | [`docs/hardware/README.md`](docs/hardware/README.md) | 硬體清單、待定項、手冊索引 |
+| [`docs/hardware/controller-g474.md`](docs/hardware/controller-g474.md) | G474 控制板韌體：結構、CAN、現行定案 |
 | [`docs/hardware/g474-delivery.md`](docs/hardware/g474-delivery.md) | G474 F5 送達韌體規格 |
 | [`docs/hardware/camera.md`](docs/hardware/camera.md) | 相機規格、折射、視覺管線（`vision/`：捕捉、偵測、`--camera`、H7 量測、合成精度） |
-| [`docs/hardware/extcam.md`](docs/hardware/extcam.md) | 頂板邊緣三顆外部相機：模型、驗證、佈局研究、慣量與間隙、接縫 |
 | [`docs/hardware/lessons-from-1.0.md`](docs/hardware/lessons-from-1.0.md) | **碰硬體前必讀**：CAN、vFOC、安全紀律 |
 | [`docs/hardware/servo42d-model.md`](docs/hardware/servo42d-model.md) | SERVO42D 實測行為模型（bench 量測；與手冊衝突以它為準） |
 | [`docs/process/`](docs/process/README.md) | 建構過程截圖與結論 |
