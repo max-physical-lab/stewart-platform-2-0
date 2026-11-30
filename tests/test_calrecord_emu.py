@@ -36,7 +36,7 @@ def cal(tmp_path, monkeypatch):
 def test_can_on_the_emulator_is_what_analyse_can_passes(sess, cal):
     calrecord.start(SimpleNamespace(session=sess), None, {"step": "can"})
     o = analyse_can(Ctx(dir=cal, mode="real", cal=None))  # type: ignore[arg-type]
-    assert o.ok, [c.name for c in o.checks if not c.ok]
+    assert o.ok, [(c.name, c.value, c.limit) for c in o.checks if not c.ok]
 
 
 def _home(s) -> None:
@@ -59,4 +59,4 @@ def test_h5_repeats_on_the_emulator_accumulate_and_analyse(sess, cal):
         _home(sess)
         calrecord.start(SimpleNamespace(session=sess), None, {"step": "h5"})
     o = analyse_h5(Ctx(dir=cal, mode="real", cal=None))  # type: ignore[arg-type]
-    assert o.ok, [c.name for c in o.checks if not c.ok]
+    assert o.ok, [(c.name, c.value, c.limit) for c in o.checks if not c.ok]

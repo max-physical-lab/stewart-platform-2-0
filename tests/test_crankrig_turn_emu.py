@@ -72,6 +72,8 @@ def test_a_whole_turn_error_is_held_and_the_engine_does_not_follow(booted):
     assert run_until(eng, s, lambda: eng.c is None, 30.0)  # the read is a turn from the command: the engine stops, it never follows the jump
     assert eng.task.startswith(("stopped", "state"))  # braked
     assert s.release_retry()  # the operator's way out of the stop (fault): Release (powerrules: release from fault), then Enable
+    st = s.status()
+    assert st.state == "off", (st.state, st.fault, st.drives)  # released: the drives off, the fault cleared by the Release
     with pytest.raises(ValueError, match="continuity leg 0"):  # the next Enable is held (lastpose.check, before every Enable): a whole turn
         s.drive_power("enable")
     assert s.machine.hold_enable is not None

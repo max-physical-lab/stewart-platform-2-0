@@ -74,8 +74,12 @@ class CamWire:
         while self.due and self.due[0][0] <= self.plant.t:
             heapq.heappop(self.due)[2](self.plant)
         out = [self._row(f) for f in self.sensor.update()]
-        if out:
-            os.write(self.fd, b"".join(out))  # (a blocking pipe: a host that stopped reading stalls the emulator, as a full USB would)
+        if out and self.fd is not None:
+            try:
+                os.write(self.fd, b"".join(out))  # (a blocking pipe: a host that stopped reading stalls the emulator, as a full USB would)
+            except BrokenPipeError:  # the host closed its end (its camera faulted, or it let the camera go): a camera unplugged, not the
+                self.fd = None  # G474 gone; its frames go nowhere from now on, the machine runs on (it raised out of the serving loop and the
+                return 0  # link went silent: a camera fault on the host became a dead machine, 8.4 s with no STATUS)
             self.rows += len(out)
         return len(out)
 
