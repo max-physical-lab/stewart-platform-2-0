@@ -100,7 +100,7 @@ class VisionStream:
             self.counts["dropped"] += 1
         if not np.isfinite(q).all():
             self.counts["no_reads"] += 1
-            self._pending.append(({**meta, "why": "no trusted encoder reads around the exposure (a gap, or before the first read)"}, None))
+            self._pending.append(({**meta, "why": f"no trusted encoder reads around the exposure ({self.reads.why(t_exp)})"}, None))
             return
         fut = self._judge().call("judge", self.store_path, {"q": q[0].tolist(), "ids": d["ids"], "px": d["px"], "mono": d["mono"]})
         self._pending.append((meta, fut))

@@ -173,7 +173,7 @@ def no_still(st: dict) -> str:
     if not st["seen"]:
         return "board not detected"
     if not st.get("paired"):
-        return "no encoder reads at the frames' exposures (the machine's link, or its reads' clock)"
+        return f"no encoder reads at the frames' exposures ({st.get('reads', 'the machine sent none')})"
     return "the plate moved: no still"
 
 

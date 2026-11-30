@@ -35,7 +35,7 @@ PERIOD = 0.004  # s: ReadFeed polls the status this often (a read is ~15 ms apar
 class ReadHistory:
     def __init__(self, legs: int = 6, keep: int = KEEP):
         self.legs = legs
-        self.t = [deque(maxlen=keep) for _ in range(legs)]  # host s, oldest first
+        self.t = [deque(maxlen=keep) for _ in range(legs)]  # the G474's s, oldest first
         self.q = [deque(maxlen=keep) for _ in range(legs)]  # rad (the caller's zero applied)
         self.last = [-math.inf] * legs
 
@@ -53,7 +53,7 @@ class ReadHistory:
         return n
 
     def at(self, ts) -> tuple[np.ndarray, np.ndarray]:
-        """(q, v) at each instant of ts (s, host clock): q (N, legs) rad, v (N, legs) rad/s from the bracketing pair; NaN where no trusted pair."""
+        """(q, v) at each instant of ts (s, the reads' clock): q (N, legs) rad, v (N, legs) rad/s from the bracketing pair; NaN where no trusted pair."""
         ts = np.asarray(ts, float).reshape(-1)
         q = np.full((len(ts), self.legs), np.nan)
         v = np.full((len(ts), self.legs), np.nan)
@@ -71,6 +71,21 @@ class ReadHistory:
                 q[:, i] = np.where(good, q0 + w * (q1 - q0), np.nan)
                 v[:, i] = np.where(good, (q1 - q0) / span, np.nan)
         return q, v
+
+    def why(self, t: float) -> str:
+        """Why `at(t)` has no trusted pair, in numbers: the instant against each drive's kept reads (span, count) and the pair around it."""
+        out = []
+        for i in range(self.legs):
+            if len(self.t[i]) < 2:
+                out.append(f"{i}: {len(self.t[i])} reads")
+                continue
+            tt = np.asarray(self.t[i])
+            j = int(np.searchsorted(tt, t, side="right"))
+            if j == 0 or j == len(tt):
+                out.append(f"{i}: t {t - tt[-1]:+.3f} s from the newest read ({len(tt)} kept over {tt[-1] - tt[0]:.2f} s)")
+            elif tt[j] - tt[j - 1] > GAP_MAX:
+                out.append(f"{i}: reads {(tt[j] - tt[j - 1]) * 1e3:.0f} ms apart around t (> {GAP_MAX * 1e3:.0f})")
+        return "; ".join(out)
 
 
 class ReadFeed:
@@ -108,6 +123,12 @@ class ReadFeed:
         t = self.machine_t(np.asarray(ts, float))
         with self.lock:
             return self.hist.at(t)
+
+    def why(self, ts: float) -> str:
+        """ReadHistory.why at a camera instant."""
+        t = float(self.machine_t(np.asarray([ts], float))[0])
+        with self.lock:
+            return self.hist.why(t) + (f"; the feed: {self.error}" if self.error else "")
 
     def _run(self) -> None:
         while not self._stop.is_set():

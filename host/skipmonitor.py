@@ -105,7 +105,9 @@ each frame (k of `frames`). The skip monitor's and the vision calibration's (hos
             r["q"] = q[0].tolist()
     found = stills(rows)
     if not found:
-        return {"seen": any(len(r["ids"]) for r in rows), "corners": max(len(r["ids"]) for r in rows), "paired": sum("q" in r for r in rows)}
+        paired = sum("q" in r for r in rows)
+        return {"seen": any(len(r["ids"]) for r in rows), "corners": max(len(r["ids"]) for r in rows), "paired": paired,
+                **({} if paired else {"reads": reads.why(rows[-1]["mono"] - tau)})}
     s = max(found, key=lambda s: s.frames)
     return {"q": s.q.tolist(), "ids": s.ids.tolist(), "px": s.px.tolist(), "mono": float(s.t[1]), "frames": s.frames}
 
