@@ -39,7 +39,7 @@ def _sine(amp, f: float):  # faded in over its first period (no velocity step at
     return lambda t: np.asarray(amp, float) * smoothstep(t * f) * np.sin(2 * np.pi * f * t)
 
 
-HOME = lambda t: np.zeros(6)
+AT_ZERO = lambda t: np.zeros(6)  # the offset 0 at every t: stand at home (not ident.calibrate.HOME, the home pose)
 
 
 @dataclass(frozen=True)
@@ -51,13 +51,13 @@ class Script:
 
 
 _FIXED = {
-    "hold": Script("stand still at home", HOME, 0.3),
+    "hold": Script("stand still at home", AT_ZERO, 0.3),
     "heave": Script("rise 20 mm in 0.5 s", _move([0, 0, 20, 0, 0, 0], 0.5), 0.8),
     "tilt": Script("roll 12°, pitch −8° in 0.5 s", _move([0, 0, 0, 12, -8, 0], 0.5), 0.8),
     "sway": Script("1 Hz sine: x 15, z 8 mm, pitch 6°, yaw 10°", _sine([15, 0, 8, 0, 6, 10], 1), 3),
     "fast": Script("3 Hz sine: z 15 mm, roll 8° (at the drive limit)", _sine([0, 0, 15, 8, 0, 0], 3), 2),
-    "push": Script("10 N sideways push for 0.5 s", HOME, 1, ((10, 0, 0, 0, 0, 0), 0.1, 0.6)),
-    "pushTilt": Script("0.5 N·m tilting push for 0.5 s", HOME, 1, ((0, 0, 0, 0.5, 0, 0), 0.1, 0.6)),
+    "push": Script("10 N sideways push for 0.5 s", AT_ZERO, 1, ((10, 0, 0, 0, 0, 0), 0.1, 0.6)),
+    "pushTilt": Script("0.5 N·m tilting push for 0.5 s", AT_ZERO, 1, ((0, 0, 0, 0.5, 0, 0), 0.1, 0.6)),
 }
 
 
