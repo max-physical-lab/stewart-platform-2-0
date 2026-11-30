@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from balance.kin import pose_rotation
+from kin.crank import pose_rotation
 from balance.sensor import Frame, Sensor
 from vision.target import Target, nominal
 

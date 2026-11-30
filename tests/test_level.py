@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from balance.kin import ZERO, CrankIK
+from kin.crank import ZERO, CrankIK
 from host.level import RAMP, SENT, ramp
 
 LIMIT = 1.5  # deg per axis: the zero error a calibration leaves at most (U(±1.5°))

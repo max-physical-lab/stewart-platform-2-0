@@ -57,7 +57,7 @@ class Ctx:
 
     @property
     def ik(self):
-        from balance.kin import CrankIK
+        from kin.crank import CrankIK
         return CrankIK(self.rig)
 
     @property

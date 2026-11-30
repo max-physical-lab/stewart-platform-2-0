@@ -40,7 +40,7 @@ from . import joints
 from .ball import Ball
 from .camera import Camera
 from .estimator import HISTORY, KFSpec
-from .kin import DEG
+from kin.crank import DEG
 from .plant import Plant
 from .sensor import CameraSpec, Sensor
 from .whatif import set_j0

@@ -23,7 +23,7 @@ import numpy as np
 
 from balance.ball import BALLS
 from balance.camera import Camera
-from balance.kin import pose_rotation
+from kin.crank import pose_rotation
 from balance.plant import ASSETS
 
 from . import markers, synth

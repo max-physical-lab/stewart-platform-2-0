@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from balance.estimator import G_MM, BallKF, KFSpec, ball_accel
-from balance.kin import pose_rotation
+from kin.crank import pose_rotation
 from source.platform import mirrors_accelerate
 
 ULP = 0 if mirrors_accelerate() else 8

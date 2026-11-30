@@ -1,4 +1,4 @@
-"""balance/kinkernel.py is balance/kin.py's numpy, bit for bit where it mirrors Accelerate's sums (class b,
+"""kin/crankkernel.py is kin/crank.py's numpy, bit for bit where it mirrors Accelerate's sums (class b,
 tests/floatcmp.py; on another BLAS: within NEAR of it, structure and failure paths identical): the crank solve and the forward Newton
 (chord, Newton, folded) of the kernels against the numpy they replaced (kept here as `Numpy`), on
 poses and encoder reads inside and far outside the workspace; and the three numpy sums the kernel
@@ -7,8 +7,8 @@ reproduces by hand, one by one (when one fails, numpy changed how it sums)."""
 import numpy as np
 import pytest
 
-from balance import kin, kinkernel
-from balance.kin import ZERO, CrankIK, pose_rotation
+from kin import crank as kin, crankkernel as kinkernel
+from kin.crank import ZERO, CrankIK, pose_rotation
 from core.angle import wrap as _wrap
 from source.platform import mirrors_accelerate
 from tests.floatcmp import EPS, same

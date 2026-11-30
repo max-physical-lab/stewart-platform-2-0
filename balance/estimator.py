@@ -27,7 +27,7 @@ from operator import itemgetter
 import numpy as np
 
 from . import kfkernel
-from .kinkernel import DEG
+from kin.crankkernel import DEG
 from core.units import G_MM
 
 HISTORY = 0.15  # s of ticks kept (> the camera latency)

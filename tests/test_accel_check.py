@@ -6,7 +6,7 @@ import json
 import numpy as np
 import pytest
 
-from balance.kin import CrankIK
+from kin.crank import CrankIK
 from balance.plant import ASSETS
 from host import accel_check, realscripts
 from host.accel_bound import A_LIM

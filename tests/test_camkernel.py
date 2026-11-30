@@ -7,7 +7,7 @@ in another order than a contiguous one, and R.T @ is numpy's dgemv (an fma chain
 import numpy as np
 
 from balance.camera import Camera
-from balance.kin import pose_rotation
+from kin.crank import pose_rotation
 from tests.floatcmp import EPS, same
 
 

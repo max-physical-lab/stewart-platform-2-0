@@ -1,4 +1,4 @@
-"""The FK/IK copies pinned to balance/kin.py's CrankIK (docs/unify-plan/19-one-implementation.md §8, row P1.14h).
+"""The FK/IK copies pinned to kin/crank.py's CrankIK (docs/unify-plan/19-one-implementation.md §8, row P1.14h).
 
 The numba kernels (space/ik.py, via space.platform's walk) stay separate code (merging their crank equation moves space's SEARCH
 signature and needs a space rerun). Each copy is
@@ -12,7 +12,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from balance.kin import CrankIK, pose_of
+from kin.crank import CrankIK, pose_of
 from space.platform import Platform
 
 SEED, N = 0, 40

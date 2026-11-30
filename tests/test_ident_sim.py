@@ -9,7 +9,7 @@ from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 import pytest
 
-from balance.kin import CrankIK
+from kin.crank import CrankIK
 from balance.sensor import CameraSpec
 from ident import calibrate as C
 from ident import latency, level, sim

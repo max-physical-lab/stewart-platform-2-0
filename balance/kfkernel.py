@@ -10,7 +10,7 @@ import numba
 
 from source.jitcache import fresh
 
-from .kinkernel import fma
+from kin.crankkernel import fma
 
 fresh(__file__)
 

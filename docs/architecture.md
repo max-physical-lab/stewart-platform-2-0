@@ -43,7 +43,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
   - `real`：`host/reallive.py` 的 `RealLive`（包 `realsession.Session`）+ `host/realmachine.py` 接 serial/CDC 上的實機 G474（`firmware/g474/`）。
   - **現況**：sim 與 emu/real 目前是兩個 session 類別（`Live`、`RealLive`），共用 `host/host.py`、`host/hostframe.py`、`host/policy.py`，但 session 層尚未合一。協調者 session 正在合併；這裡只寫現況。
 - **camd**（`vision/camd.py`）：板上相機的常駐 daemon，在 felix 上由人在 Terminal 啟動一次（macOS 的相機權限只給人允許的行程）。`vision/` 的偵測與 tap 經 camd 的 HTTP 與 socket 提供給主機。主機的相機來源由 `--camera sim|usb:<n>|video:<file>` 選（`vision/cli.py`）；sim 的相機是模擬 sensor，沒有 camd。
-- **控制模型**：`balance/control.py`（積分器鏈 LQR，傾斜繞「不拋球」的支點）、`balance/estimator.py` + `balance/camera.py` + `balance/loop.py`（觀測與濾波）、`balance/envelope.py`（傾斜包絡 → `motion_space.json` 的 `home.balance`）、`balance/kin.py`（姿態 ↔ 曲柄）、`balance/servo.py`（擬合伺服）。
+- **控制模型**：`balance/control.py`（積分器鏈 LQR，傾斜繞「不拋球」的支點）、`balance/estimator.py` + `balance/camera.py` + `balance/loop.py`（觀測與濾波）、`balance/envelope.py`（傾斜包絡 → `motion_space.json` 的 `home.balance`）、`kin/crank.py`（姿態 ↔ 曲柄）、`balance/servo.py`（擬合伺服）。
 - **模型建造**：`twin/`（STEP → 資產與 MJCF）、`space/`（資產 → 動作空間與碰撞）、`mech/`（傳動與剛體模型；伺服擬合 `mech/servo_fit.py` → `web/assets/servo.json`）、`design/motion/`（軌跡研究，唯一留下的 `design/` 內容）。
 - **仍待使用者決定**：操作誤差 `ERR`（`space/error.py` e 1.5 mm、ρ 150，取模擬追蹤誤差；實機要加歸零殘差）、任務工作空間大小、CAN 位址與腿的對應（校正流程，見 bringup）。
 

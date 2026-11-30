@@ -5,7 +5,7 @@ The emulator loads the simulator (Plant: the stale-assets gate; X2: after the st
 
 import numpy as np
 
-from balance.kin import CrankIK
+from kin.crank import CrankIK
 from host import calmarks, realrecord
 from host import client as hc
 from host.realtwin import rig_of

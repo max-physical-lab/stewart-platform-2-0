@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from balance.camera import Camera
-from balance.kin import CrankIK
+from kin.crank import CrankIK
 from ident import boardcal as BC
 from ident import boardhome as BH
 from ident.boardfit import lens

@@ -21,10 +21,10 @@ min-norm least squares by SVD),
 the cranks from the IK, the passive joints by Gauss–Newton on each loop
 from the last configuration (their branch carries over; failing that, from
 home: a far jump may turn the gimbal over, which M, g, h do not see; the
-cranks' is the pose-0 branch by name, balance/kin.py). Jq = dq/dx
+cranks' is the pose-0 branch by name, kin/crank.py). Jq = dq/dx
 (pose in SI: m, rad) from T's plate rows: the free joint's linear velocity
 is the pose's, its angular velocity (body frame) maps to the Euler rates
-through R and E (balance/kin.py euler_rates).
+through R and E (kin/crank.py euler_rates).
 tests/test_host_motion.py pins M, g, h to mech/dynamics.py (another derivation:
 every body moved through the IK, the yokes' and forks' own turns included).
 """
@@ -36,7 +36,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
-from balance.kin import CrankIK, euler_rates, pose_rotation
+from kin.crank import CrankIK, euler_rates, pose_rotation
 from .planning import ReachBoundary  # (the one definition: host/planning.py, the planner's and the platform model's)
 from balance.params import drive
 from balance.plant import ASSETS

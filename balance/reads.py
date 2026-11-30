@@ -15,7 +15,7 @@ from typing import Any
 import mujoco
 import numpy as np
 
-from .kin import pose_of
+from kin.crank import pose_of
 
 MM = 1e-3
 

@@ -25,7 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
-from balance.kin import CrankIK
+from kin.crank import CrankIK
 from host.rigmap import to_target
 from core.profile import min_jerk_u
 

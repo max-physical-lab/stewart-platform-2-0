@@ -1,4 +1,4 @@
-"""host/hostfk.py: the host's forward kinematics mixin, on the real rig (balance.kin.CrankIK over web/assets/rig.json).
+"""host/hostfk.py: the host's forward kinematics mixin, on the real rig (kin.crank.CrankIK over web/assets/rig.json).
 
 Skips with the reason when the rig is not built (a checkout without `npm run assets`); the code paths that need no rig
 (the fixed-seed contract of nearest_pose, fk(None)) run on any checkout.
@@ -7,7 +7,7 @@ Skips with the reason when the rig is not built (a checkout without `npm run ass
 import numpy as np
 import pytest
 
-from balance.kin import ZERO, CrankIK
+from kin.crank import ZERO, CrankIK
 from host.hostfk import FAR_SEEDS, NEAR_STEP, FkMixin
 from space.scene import ASSETS
 

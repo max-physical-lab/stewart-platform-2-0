@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from balance.kin import CrankIK
+from kin.crank import CrankIK
 from balance.sensor import CameraSpec
 from ident import latency, sim
 

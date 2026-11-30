@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from balance.camera import Camera
-from balance.kin import CrankIK
+from kin.crank import CrankIK
 from ident import marker, turns
 from ident.calibrate import BASES, HOME, TESTS
 from ident.homing import Homing

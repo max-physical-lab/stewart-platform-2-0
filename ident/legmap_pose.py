@@ -7,7 +7,7 @@ change to the physical crank change that the camera's pose implies (a permutatio
 - `assign`: the permutation of the least total |dq_cmd_i − dq_obs_j|, with the best and second-best (a transposition of the best) gap as
   its margin; a margin under MARGIN_MIN is a refusal, not a guess.
 
-Pure: the IK (balance/kin.py CrankIK) and the arrays. The recorder and the camera's pose are host/calrecord.py and ident/step_homing.py."""
+Pure: the IK (kin/crank.py CrankIK) and the arrays. The recorder and the camera's pose are host/calrecord.py and ident/step_homing.py."""
 
 from __future__ import annotations
 
@@ -90,7 +90,7 @@ def assign(dq_cmd, dq_obs, sigma_rad: float) -> tuple[np.ndarray, float]:
 if __name__ == "__main__":
     import json
 
-    from balance.kin import CrankIK
+    from kin.crank import CrankIK
     from host import paths
     from ident.calibrate import HOME
 

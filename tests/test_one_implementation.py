@@ -13,7 +13,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 SELECTED_BY = ("*.py",)  # the AST scan reads every production module: any Python change can move a definition (source/affected.py)
-PKGS = ("core", "host", "balance", "space", "twin", "ident", "bench", "vision", "mech", "tools")
+PKGS = ("core", "kin", "host", "balance", "space", "twin", "ident", "bench", "vision", "mech", "tools")
 
 
 @functools.cache
@@ -76,7 +76,7 @@ OWNERS: dict[str, str | None] = {
     "TICK": "host/fwsend.py", "DRIVE_TICK": "balance/drive.py", "CLOCK_CHUNK_S": "host/clock.py",
     "HZ": "host/rigengine.py", "FEED_HZ": "host/shadow/feed.py",
     "REPLAY_DT": "host/tape.py", "SOLVER_DT": "host/launch.py", "BOARD_DT": "ident/boardrun.py",
-    "ZERO": "balance/kin.py", "HOME": "ident/calibrate.py", "HOME_TIMEOUT_S": "host/simulate.py", "AT_ZERO": "host/scripts.py",
+    "ZERO": "kin/crank.py", "HOME": "ident/calibrate.py", "HOME_TIMEOUT_S": "host/simulate.py", "AT_ZERO": "host/scripts.py",
     "PEAK": "ident/boardrun.py", "DEFAULT_MOVE_PEAK": None,  # gone: a move's speed is a share of MOVE_PEAK_MAX (host/rigdata.py MOVE_SPEED)
     "HOLD_ERR": "host/rigdata.py", "RAMP_ERR": "host/rigdata.py", "TH_MIN": "host/rigdata.py",  # crankrig dissolved (ec92f4e7, eb9d3f79)
     "TH_MAX": "host/rigdata.py", "MOVE_PEAK_MAX": "host/rigdata.py", "RUN_PEAK": "host/rigdata.py",
@@ -119,8 +119,8 @@ ROLES: list[tuple[str, set[str], set[str], str | None, str]] = [
     ("motion: smoothstep is one curve", _defs("smoothstep"), {"core/profile.py"}, None, "smoothstep"),
     ("geometry: one Rodrigues", _defs("rot", "rotvec", "rodrigues", "rot_vec", "_rot", "_turn", "rot_into"), {"core/rot.py", "space/ik.py"}, None,
      "rodrigues"),  # (space/ik.py rot_into: the numba kernels' form, writing into R)
-    ("geometry: one angle wrap", _defs("wrap", "_wrap", "wrap_deg"), {"core/angle.py", "space/ik.py", "space/nbclear.py", "balance/kinkernel.py"},
-     None, "wrap"),  # (the three numba kernels inline their own: ik/kinkernel atan2 forms, nbclear's floor form)
+    ("geometry: one angle wrap", _defs("wrap", "_wrap", "wrap_deg"), {"core/angle.py", "space/ik.py", "space/nbclear.py", "kin/crankkernel.py"},
+     None, "wrap"),  # (the three numba kernels inline their own: ik/crankkernel atan2 forms, nbclear's floor form)
     ("message: one JSON-number check", _defs("is_number", "_num"), {"host/refused.py", "host/profiles.py", "host/tapeout.py",
      "vision/camd_http.py"}, None, "is-number"),  # (the _num of profiles, tapeout and camd_http read a field with its range or default)
     ("refusal: one class", _defs("Refused"), {"host/refused.py"}, None, "refused"),
@@ -133,8 +133,8 @@ ROLES: list[tuple[str, set[str], set[str], str | None, str]] = [
     ("record: sp2.tape/1 is written in one place", _files_with("sp2.tape/1"), {"host/tape.py"}, None, "tape-format"),
     ("record: hwc.run/1 is an export only", _files_with("hwc.run/1"), {"host/tape_export.py"},
      "P4.3 (D2: hwc.run/1 only as export; host/record.py and realrecord write it)", "run-format"),
-    ("FK: CrankIK is one class", _defs("CrankIK"), {"balance/kin.py"}, None, "crankik"),
-    ("FK: pose_rotation is one function", _defs("pose_rotation"), {"balance/kin.py"}, None, "pose-rotation"),
+    ("FK: CrankIK is one class", _defs("CrankIK"), {"kin/crank.py"}, None, "crankik"),
+    ("FK: pose_rotation is one function", _defs("pose_rotation"), {"kin/crank.py"}, None, "pose-rotation"),
     ("page: the throw range table is host-owned (D3)", _range_tables(), set(),
      "19 §14 D3 (no plan row yet: the page reads hello)", "page-ranges"),
 ]

@@ -15,7 +15,7 @@ MOVES = ([0, 0, 4, 0, 0, 0], [0, 0, 30, 0, 0, 0], [15, -10, 10, 0, 0, 0], [0, 0,
 
 @pytest.fixture(scope="module")
 def twin():
-    from balance.kin import CrankIK
+    from kin.crank import CrankIK
 
     _, safety = twin_of("golf")
     rig = rig_of()

@@ -3,7 +3,7 @@
 Every tick (`rate` Hz) the active mode picks a pose setpoint; the host
 checks only that every leg closes (otherwise it keeps the last reachable
 setpoint and flags `unreachable`), turns it into crank angles
-(balance/kin.py CrankIK, each leg on its pose-0 branch) and returns them
+(kin/crank.py CrankIK, each leg on its pose-0 branch) and returns them
 for the machine (host/machine.py). Geometric safety is not checked per
 tick (a mesh query is 36 ms): a pose is certified before it is commanded,
 a stream's targets on the wall (host/wallgate.py), a Go, a Script's way
@@ -38,7 +38,7 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 from balance.estimator import HISTORY
-from balance.kin import ZERO, CrankIK, pose_rotation
+from kin.crank import ZERO, CrankIK, pose_rotation
 
 from .clocksync import ClockSync
 from .hostfk import FkMixin

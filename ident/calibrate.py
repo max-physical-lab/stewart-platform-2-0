@@ -15,7 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
-from balance.kin import CrankIK
+from kin.crank import CrankIK
 from space.scene import ASSETS
 
 from . import level

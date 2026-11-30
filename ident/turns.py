@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from balance.kin import CrankIK
+from kin.crank import CrankIK
 
 from .marker import pose_from_pixels
 

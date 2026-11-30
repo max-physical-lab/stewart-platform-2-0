@@ -56,7 +56,7 @@ from scipy.linalg import solve_continuous_are
 
 from . import ctlkernel
 from .estimator import G_MM
-from .kin import pose_rotation
+from kin.crank import pose_rotation
 from core.angle import DEG
 
 

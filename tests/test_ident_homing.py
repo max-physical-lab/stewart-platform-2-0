@@ -4,7 +4,7 @@ stood level at this setpoint' rows with the hold's own noise, the zero error bac
 import numpy as np
 import pytest
 
-from balance.kin import CrankIK
+from kin.crank import CrankIK
 from ident import calibrate as C
 from ident import level
 from ident.homing import Homing

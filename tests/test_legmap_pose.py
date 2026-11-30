@@ -5,7 +5,7 @@ near-tie is refused."""
 import numpy as np
 import pytest
 
-from balance.kin import CrankIK
+from kin.crank import CrankIK
 from ident import legmap_pose as LP
 from ident.calibrate import HOME
 

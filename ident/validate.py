@@ -33,7 +33,7 @@ POINTS_AT = {"crank_rms_deg": "§3 servo (kp, kv, td, J0)", "crank_max_deg": "§
 
 def _env():
     from balance.camera import Camera
-    from balance.kin import CrankIK
+    from kin.crank import CrankIK
     from balance.params import drive
     from balance.servo import load
     rig = json.loads(Path("web/assets/rig.json").read_text())

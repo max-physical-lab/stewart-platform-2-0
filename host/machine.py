@@ -35,7 +35,7 @@ from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
 
-from balance.kin import CrankIK
+from kin.crank import CrankIK
 
 from balance.drive import TICK as DRIVE_TICK
 from balance.servo import F5_RPM_MAX, RPM_MAX

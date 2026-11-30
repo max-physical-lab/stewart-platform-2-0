@@ -27,7 +27,7 @@ from pathlib import Path
 import numpy as np
 
 from balance.camera import Camera
-from balance.kin import CrankIK
+from kin.crank import CrankIK
 from balance.plant import ASSETS
 from vision.intrinsics import Intrinsics, to_model
 from vision.target import Target, nominal, placed

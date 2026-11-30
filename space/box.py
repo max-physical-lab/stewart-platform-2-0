@@ -23,7 +23,7 @@ faces, cells; `nodes`, the checks paid, depends on how the work is split).
 
 The pivot frame (pivot = c, mm in the pose's frame; None: the pose box above). The box is certified in
 u = [x′, y′, z, roll, pitch, yaw] off home, the pose
-    pose(u) = home + [u_xyz + (I − R(u_angle))·c, u_angle]   (R: balance/kin.py pose_rotation; home level),
+    pose(u) = home + [u_xyz + (I − R(u_angle))·c, u_angle]   (R: kin/crank.py pose_rotation; home level),
 so a pure tilt u = [0, 0, 0, roll, pitch, 0] turns the plate about c (the ball's pivot: Balance's motion,
 balance/control.py pivot). The cover in u: for y and its nearest corner k in a cell (|Δu_i| ≤ h_i),
     pose(y) − pose(k) = [Δu_xyz + (R_k − R_y)·c, Δu_angle],
@@ -39,7 +39,7 @@ import math
 
 import numpy as np
 
-from balance.kin import pose_rotation
+from kin.crank import pose_rotation
 
 from .kinematic import stop_text
 from .project import LADDER, ladder

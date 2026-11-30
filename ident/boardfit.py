@@ -23,7 +23,7 @@ import cv2
 import numpy as np
 
 from balance.camera import Camera
-from balance.kin import pose_of, pose_rotation
+from kin.crank import pose_of, pose_rotation
 from vision.target import Target, nominal, placed
 
 from .extrinsics import moved

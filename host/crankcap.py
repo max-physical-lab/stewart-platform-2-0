@@ -20,7 +20,7 @@ ITERS = 20  # bisection steps on λ (lo is always the feasible end: fewer steps 
 
 
 class CrankCap:
-    """reach(pose, prev) -> (q rad, ok): the platform's IK (balance.kin.CrankIK.reach); cap: rad/s² (Budget.a_crank); rate: the
+    """reach(pose, prev) -> (q rad, ok): the platform's IK (kin.crank.CrankIK.reach); cap: rad/s² (Budget.a_crank); rate: the
     host tick (Hz), the step a taken-over velocity is read over."""
 
     def __init__(self, reach, cap: float, rate: float):

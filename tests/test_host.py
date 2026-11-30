@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from balance.kin import CrankIK
+from kin.crank import CrankIK
 from balance.plant import Plant
 from host.host import Follow, Hold, Host
 from host.machine import READ_HZ, SimMachine

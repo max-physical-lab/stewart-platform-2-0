@@ -36,7 +36,7 @@ from twin.proxies import covering, pieces
 from twin.space import Space
 
 from .collapse import release
-from .kin import pose_of, pose_rotation
+from kin.crank import pose_of, pose_rotation
 from .plant import ASSETS
 from .through import apart, judge, samples
 

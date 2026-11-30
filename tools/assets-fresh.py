@@ -37,7 +37,7 @@ def pair_gap(assets: Path) -> float:
     import mujoco  # the model's own libraries, loaded only for the pair check
     import numpy as np
 
-    from balance.kin import pose_rotation
+    from kin.crank import pose_rotation
     from host.dynamics import Dynamics
 
     rig = json.loads((assets / "rig.json").read_text())

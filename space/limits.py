@@ -31,7 +31,7 @@ from . import collide
 from .ik import njit
 from .jsjson import fixed, stringify
 from .kin import compose, farthest, screw
-from balance.kin import ZERO
+from kin.crank import ZERO
 from core.angle import DEG
 from .pairs import decider
 from .scene import mesh_key

@@ -6,7 +6,7 @@ the peak crank speed (|qd|, deg/s). Each motion is compared with the legsd basel
 tools/accept_pin.py), by the same functions on both sides.
 
 The sequence is the 14 legsd arrive poses, pinned in accept_motions.json; `python -m host.accept --write-motions` rebuilds the motions from it.
-Poses are [x, y, z (mm), roll, pitch, yaw (deg)] from pose 0 (the host's convention: balance/kin.py pose_rotation, R = Rz·Ry·Rx).
+Poses are [x, y, z (mm), roll, pitch, yaw (deg)] from pose 0 (the host's convention: kin/crank.py pose_rotation, R = Rz·Ry·Rx).
 
 Until M2 (a list of poses in one move) a sequence runs as successive moves, each waited for. Until M3 (`vmax`) a hub that does not take
 `vmax` runs each waypoint at the ratio that emulates it: a dry run at speed 1 gives the waypoint's planned peak crank speed (M2a, the
@@ -22,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
-from balance.kin import ZERO
+from kin.crank import ZERO
 
 DATA = Path(__file__).with_name("accept_motions.json")
 SPEEDS = (60, 150, 200, 250)  # deg/s, the peak each motion is run at (a test-design grid: de89ea1d)

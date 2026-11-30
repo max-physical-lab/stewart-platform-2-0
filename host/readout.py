@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from balance.kin import pose_of
+from kin.crank import pose_of
 
 MM = 1e-3
 

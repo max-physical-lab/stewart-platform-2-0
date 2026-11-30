@@ -4,7 +4,7 @@
 import numpy as np
 import pytest
 
-from balance.kin import pose_rotation
+from kin.crank import pose_rotation
 from vision import ellipse, markers, synth
 from vision.detect import Detector, DetectorSpec
 from vision.validate import Case, camera, scene

@@ -37,7 +37,7 @@ def crank_path(ik, poses, rate: float) -> np.ndarray:
 
 def check_poses(rig: dict, poses, rate: float, what: str) -> None:
     """ValueError unless the pose path's crank (through the IK of `rig`, at the tick) is within the cap (the certification's use)."""
-    from balance.kin import CrankIK  # the certify worker and the way home, not the runtime guard
+    from kin.crank import CrankIK  # the certify worker and the way home, not the runtime guard
 
     refuse_if_over(crank_path(CrankIK(rig), poses, rate), 1 / rate, what)
 

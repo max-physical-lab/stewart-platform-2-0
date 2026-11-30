@@ -2,7 +2,7 @@
 
 **What is the reference?** Neither the current pose (the encoders are what is being calibrated) nor the simulation alone (the
 camera sits a few mm and tenths of a degree off its CAD place). It is solved, not assumed: at every still pose the encoders
-read q and the camera sees the board, and the rig's kinematics (balance/kin.py CrankIK, `rig.json`) ties them through the
+read q and the camera sees the board, and the rig's kinematics (kin/crank.py CrankIK, `rig.json`) ties them through the
 unknowns: the cranks' zero error z (6, rad: the plate stands at FK(q + z)), the camera's pose (6) and the board's placement on
 the plate (4). 16 numbers from ~20 stills × ~70 corners; in the sim (hidden camera 1.7 mm / 0.6°, z 1.5° rms, 0.1 px) z comes
 back to 0.01° (σ 0.008°) at the full CAM_POSES spread and 0.05–0.08° at a quarter of it: small hand-made motions are enough.
@@ -32,7 +32,7 @@ import cv2
 import numpy as np
 
 from balance.camera import Camera
-from balance.kin import CrankIK
+from kin.crank import CrankIK
 from balance.plant import ASSETS
 from vision.intrinsics import Intrinsics, calibrate, to_model
 from vision.target import Target, nominal, placed

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from balance.kin import ZERO
+from kin.crank import ZERO
 
 from .dynamics import Dynamics
 from .plan import Path, Plan, plan_path

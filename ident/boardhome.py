@@ -2,7 +2,7 @@
 
 The plate's pose is the board's (ident/boardfit.py: the camera's pose and the board's placement), fitted through the rig's
 refracting model (`marker.pose_from_pixels`, started from a PnP that needs no guess: a collapsed platform stands anywhere).
-The crank angle of each leg is then its own closed-form IK (balance/kin.py CrankIK): one leg's error does not leak into
+The crank angle of each leg is then its own closed-form IK (kin/crank.py CrankIK): one leg's error does not leak into
 another's, and nothing has to move. What `host/rezero.py` takes as `truth` (crank rad, 0 at pose 0).
 
 **Two branches.** A pose closes each leg on two crank angles (the crank either side of its rod); the camera cannot tell which.
@@ -33,7 +33,7 @@ import cv2
 import numpy as np
 
 from balance.camera import Camera
-from balance.kin import CrankIK
+from kin.crank import CrankIK
 from balance.plant import ASSETS
 from host.calib import TURN  # one crank turn of the motor (host/calib.py has the one definition)
 from vision.intrinsics import Intrinsics, to_model

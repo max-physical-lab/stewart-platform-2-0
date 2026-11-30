@@ -9,7 +9,7 @@ import mujoco
 import numpy as np
 import pytest
 
-from balance.kin import CrankIK, pose_of, pose_rotation
+from kin.crank import CrankIK, pose_of, pose_rotation
 from balance.params import drive
 from balance.servo import Servo, load
 from mech.model import mech_model

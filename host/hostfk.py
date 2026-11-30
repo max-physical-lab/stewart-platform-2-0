@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from balance.kin import ZERO, CrankIK
+from kin.crank import ZERO, CrankIK
 
 if TYPE_CHECKING:
     from .host import Reading

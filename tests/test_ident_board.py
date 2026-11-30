@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from balance.camera import Camera
-from balance.kin import CrankIK
+from kin.crank import CrankIK
 from ident import boardfit as BF
 from ident import boardhome as BH
 from ident.calibrate import CAM_POSES

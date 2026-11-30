@@ -46,7 +46,7 @@ def recovered(cal: CalFile, truth) -> dict:
     from .homing import Homing
     from .step_can import cold
     rig = json.loads(Path("web/assets/rig.json").read_text())
-    from balance.kin import CrankIK
+    from kin.crank import CrankIK
     ik, w, out = CrankIK(rig), truth.world, {}
     out["leg table exact"] = _inverse(cal.get("legmap"), cal.get("sign")) == (list(truth.perm), list(truth.sign))
     turn = 2 * np.pi / rig["gearbox"]["ratio"]

@@ -19,7 +19,7 @@ import pytest
 from balance.collapse import put
 from balance.contacts import CARRIED
 from balance.gate import Gate, _joints, _moved, _moved_rel, _rel, reach
-from balance.kin import CrankIK
+from kin.crank import CrankIK
 from balance.params import DETENT, DETENTS, FRICTION, OMEGA_C
 from balance.plant import ASSETS, Plant
 from balance.stepper import Stepper

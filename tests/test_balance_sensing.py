@@ -6,7 +6,7 @@ import pytest
 from balance.camera import Camera, slab_shift
 from balance.estimator import BallKF, KFSpec
 from balance.loop import Trial
-from balance.kin import pose_rotation
+from kin.crank import pose_rotation
 from balance.plant import Plant
 from balance.sensing import check
 from balance.sensor import CameraSpec, Sensor

@@ -2,7 +2,7 @@
 
 The crank sits at q + z when its encoder reads q (host/machine.py SimMachine.zero). The host commands q = IK(sp) −
 trim, so the plate stands at FK(IK(sp) + z − trim) for a setpoint sp: a pose the host does not know. Two kinds of
-observation fix z (Gauss–Newton on the same FK/IK the host uses, balance/kin.py CrankIK):
+observation fix z (Gauss–Newton on the same FK/IK the host uses, kin/crank.py CrankIK):
 - `tilt`: the plate's normal (x, y components, rad) at a setpoint. A ball at rest on a plate that is level, or one
   rolling at a (ident/level.py), says it. 2 numbers a pose, about gravity: the modes' error that matters most.
 - `pose`: the plate's whole pose (mm, deg) in the camera's frame, from a marker on it (ident/marker.py). 6 a pose.
@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from balance.kin import ZERO, CrankIK, pose_rotation
+from kin.crank import ZERO, CrankIK, pose_rotation
 
 PRIOR = 0.03  # rad per crank (1.7°): the fixture's and magnet's reach; the Monte Carlo's ±1.5° tilt is ~0.02 here
 H = 1e-4  # rad: the finite-difference step in z

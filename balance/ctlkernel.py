@@ -14,7 +14,7 @@ import numba
 
 from source.jitcache import fresh
 
-from .kinkernel import fma
+from kin.crankkernel import fma
 from core.angle import DEG
 from core.units import G_MM
 
@@ -86,7 +86,7 @@ def tilt_pose(ax, ay, k, tilt_max, c, pose):
         n0, n1 = n0 * cap / hn, n1 * cap / hn
     p = math.asin(n0)
     roll, pitch = math.asin(-n1 / math.cos(p)) / DEG, p / DEG
-    rr, pp = roll * DEG, pitch * DEG  # balance/kin.py pose_rotation (yaw 0: cos 1, sin 0)
+    rr, pp = roll * DEG, pitch * DEG  # kin/crank.py pose_rotation (yaw 0: cos 1, sin 0)
     sr, cr, sp, cp = math.sin(rr), math.cos(rr + 0.0), math.sin(pp), math.cos(pp + 0.0)
     cy, sy = 1.0, 0.0
     R00, R01, R02 = cy * cp, cy * sp * sr - sy * cr, cy * sp * cr + sy * sr

@@ -13,8 +13,8 @@ pins it to space/platform.py.
 encoders), by Newton on the IK with a finite-difference Jacobian.
 
 The crank solve and the Newton iterations run as compiled kernels
-(balance/kinkernel.py), bit for bit what the numpy of this file's history
-computed (tests/test_kin_kernel.py); this file keeps the bookkeeping: the
+(kin/crankkernel.py), bit for bit what the numpy of this file's history
+computed (tests/test_crankkernel.py); this file keeps the bookkeeping: the
 cached Jacobians, the folded legs, the errors.
 """
 
@@ -24,8 +24,8 @@ import math
 
 import numpy as np
 
-from . import kinkernel as KK
-from .kinkernel import DEG, FD_STEP
+from . import crankkernel as KK
+from .crankkernel import DEG, FD_STEP
 from core.angle import wrap
 
 ZERO = np.zeros(6)  # pose 0 (零位): the coordinate origin, not the rest pose (motion_space.json home)
@@ -181,5 +181,5 @@ class CrankIK:
             self._fk_J = Jx
         if status == 2:  # a Jacobian pose out of reach: solve raises as it always has
             self.solve(fail, q, branch)
-            raise AssertionError(f"balance/kinkernel.py: pose {list(fail)} out of reach, balance/kin.py solve closes it")
+            raise AssertionError(f"kin/crankkernel.py: pose {list(fail)} out of reach, kin/crank.py solve closes it")
         return x if status == 0 else None

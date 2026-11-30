@@ -272,7 +272,7 @@ def legmap(live, page, msg: dict) -> dict:
     camera, as the pose-hold recording `legmap_probe`. With `collect`, its tape is written as legmap_probe.npz (ident/step_homing.py)."""
     import numpy as np
 
-    from balance.kin import CrankIK  # numpy and the IK: the real hub's process loads no simulator
+    from kin.crank import CrankIK  # numpy and the IK: the real hub's process loads no simulator
     from host import calmarks, realcmd
     from host.realtwin import rig_of  # the served rig (the real hub's own read of rig.json)
     from ident import legmap_pose

@@ -1,8 +1,8 @@
-"""balance/kin.py's crank solve and its forward Newton as compiled kernels (numba).
+"""kin/crank.py's crank solve and its forward Newton as compiled kernels (numba).
 
 Pure performance: the numpy arithmetic of CrankIK._candidates and
 CrankIK._newton, operation by operation and in its order, bit for bit
-(tests/test_kin_kernel.py against the numpy originals). One crank solve was
+(tests/test_crankkernel.py against the numpy originals). One crank solve was
 ~25 small numpy operations (24 µs) and a forward 3–10 of them plus a
 solve each; here a solve is ~1 µs.
 
@@ -19,7 +19,7 @@ Nothing else is fused (LLVM fuses only what carries a contract flag, and no
 kernel here sets one: no fastmath), and float division is numpy's
 (inf/nan, not raising: error_model "numpy").
 
-If numpy or its BLAS changes how it sums, tests/test_kin_kernel.py turns red.
+If numpy or its BLAS changes how it sums, tests/test_crankkernel.py turns red.
 """
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ from core.angle import DEG
 
 fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
-FD_STEP = 1e-3  # balance/kin.py FK_STEP: the Jacobian's central difference
+FD_STEP = 1e-3  # kin/crank.py FK_STEP: the Jacobian's central difference
 
 
 def njit(*sig):
@@ -69,7 +69,7 @@ def _sincos(x):
     """(sin x, cos x) as two libm calls, as numpy's two ufuncs. LLVM turns sin(x) and cos(x) of one value into
     Darwin's __sincos_stret, whose sin is 1 ulp off on 0.3 % of the arguments (and the crank angles with it);
     x + 0.0 is x to everything but LLVM (a zero's sign: cos is even), so the calls stay apart
-    (tests/test_kin_kernel.py: no sincos in the assembly)."""
+    (tests/test_crankkernel.py: no sincos in the assembly)."""
     return math.sin(x), math.cos(x + 0.0)
 
 

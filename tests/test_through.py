@@ -9,7 +9,7 @@ import mujoco
 import numpy as np
 import pytest
 
-from balance.kin import CrankIK
+from kin.crank import CrankIK
 from balance.plant import Plant
 from balance.through import apart, collidable
 

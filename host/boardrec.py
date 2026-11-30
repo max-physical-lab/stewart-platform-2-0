@@ -23,7 +23,7 @@ import numpy as np
 from host import camproxy, paths
 from host.rigengine import Engine
 from host.realtwin import rig_of
-from balance.kin import CrankIK
+from kin.crank import CrankIK
 from source import provenance
 from ident.boardrun import BOARD_DT, PEAK, PER_RUN, design, segment, thetas
 

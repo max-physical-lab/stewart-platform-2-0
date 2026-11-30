@@ -41,7 +41,7 @@ def leg_job(a):
 def _ik(w):
     import json as _json
 
-    from balance.kin import CrankIK
+    from kin.crank import CrankIK
     from balance.plant import ASSETS
     return CrankIK(_json.loads((ASSETS / "rig.json").read_text()))
 

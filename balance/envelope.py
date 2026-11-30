@@ -64,7 +64,7 @@ from twin.space import Space, current_signature
 
 from .ball import BALLS
 from .control import pivot
-from .kin import pose_rotation
+from kin.crank import pose_rotation
 from .plant import Plant
 
 ASSET = Path(__file__).resolve().parent.parent / "web" / "assets" / "motion_space.json"
