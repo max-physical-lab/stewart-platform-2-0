@@ -81,7 +81,7 @@ def test_a_person_takes_the_lease_an_agent_cannot():
             await gui.send_str(json.dumps({"type": "power", "action": "enable"}))
             assert f"(#{ya}) has control" in (await next_msg(gui, "refused", re="power"))["message"]  # hwc's words (hwc.serve.lease)
             await agent.send_str(json.dumps({"type": "claim", "action": "take"}))
-            assert "take_gui_only" in (await next_msg(agent, "refused", re="claim"))["message"]
+            assert (await next_msg(agent, "refused", re="claim")).get("code") == "take_gui_only"
             await gui.send_str(json.dumps({"type": "claim", "action": "take", "who": "playground"}))
             await until(lambda: hub.lease.holder == hello["you"])
             await agent.send_str(json.dumps({"type": "claim"}))  # live: the person's now, the agent waits for it to lapse

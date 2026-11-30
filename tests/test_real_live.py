@@ -84,7 +84,7 @@ def test_force_needs_hand_on_plate(session):
     live, out, lease = session
     lease.take(7, {"type": "claim"})
     assert live.command({"type": "power", "action": "release", "force": True}, 7) is False
-    assert _wait(out, lambda m: m.get("to") == 7 and "needs_force_confirm" in m.get("message", ""))
+    assert _wait(out, lambda m: m.get("to") == 7 and m.get("code") == "needs_force_confirm")
     assert live.command({"type": "power", "action": "release", "force": True, "hand_on_plate": True}, 7) is False  # an agent's
     assert _wait(out, lambda m: m.get("to") == 7 and "force_human_only" in m.get("message", ""))
     lease.leave(7)
