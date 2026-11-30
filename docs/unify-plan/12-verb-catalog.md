@@ -120,6 +120,7 @@
 | `cal.vision` | `since?:num` | `cal-vision` | `cal vision [--since T]` | 11-30 |
 | `cal.vision.live` | `on:bool` | `cal-vision-live` | `cal vision-live --on\|--no-on` | 11-30 |
 | `cal.vision.measure` | — | `cal-vision-measure` | `cal vision-measure` | 11-30 |
+| `cal.vision.tau` | — | `cal-vision-tau` | `cal vision-tau` | 11-30（τ 由 Live 看到的運動估計，存進校正檔 `camera`：`host/visioncal.py` measure_tau） |
 
 **type `calrun`（會寫校準或驅動機器；drives；全部 lease；kinds emu、real，sim 回 `not_on_kind`）**
 

@@ -87,7 +87,7 @@ test('Copy answers on the line under the view: nothing yet, no clipboard, copied
   const desk = { add: () => ({ root: document.createElement('section'), show() {} }) };
   const card = disturbCard(desk, () => {}, { onSay: (t, tone) => said.push([t, tone]) });
   card.copyLast();
-  assert.deepEqual(said.at(-1), ['Nothing to copy yet', 'tip']);
+  assert.deepEqual(said.at(-1), ['Nothing to copy yet', '']);  // (a plain note: the 'tip' tone went with the idle tip, 15da4c53)
 
   const cmd = { type: 'sim', action: 'disturb', kind: 'tap', size: 4 };
   card.frame({ weight: null, events: [{ cmd, say: 'a tap of 4 N', live: false, metrics: { done: false }, label: 'Click', size: 4, unit: 'N' }] });
