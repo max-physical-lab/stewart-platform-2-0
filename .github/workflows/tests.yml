@@ -46,7 +46,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
           EVENT: ${{ github.event_name }}
         run: |
-          junit="--junitxml=$PWD/test-results/junit.xml"
+          junit="--junitxml=$PWD/test-results/junit.xml --durations=60 --durations-min=5"  # the time per test too: what to speed up first
           if [ "$EVENT" = push ]; then
             # a push's range; a new branch or a rewritten history has no `before` here: the last commit alone
             git cat-file -e "$BEFORE^{commit}" 2>/dev/null || BEFORE=$GITHUB_SHA~1
