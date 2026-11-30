@@ -18,9 +18,10 @@ for l in "$deploys"/*; do
     exit 2
   fi
 done
-rm -rf "$dest/web/assets" && cp -cR "$lane/web/assets" "$dest/web/" || exit 1
+# -H: a lane dir's products may be links to another checkout's (felix-run links the main checkout's): clone the files, never the link
+rm -rf "$dest/web/assets" && cp -cRH "$lane/web/assets" "$dest/web/" || exit 1
 if [ -d "$lane/cad/out" ]; then
-  rm -rf "$dest/cad/out" && cp -cR "$lane/cad/out" "$dest/cad/" || exit 1
+  rm -rf "$dest/cad/out" && cp -cRH "$lane/cad/out" "$dest/cad/" || exit 1
 fi
 stale=$(cd "$dest" && uv run --frozen python -c "from host.deployinfo import stale_assets; from source import provenance; print('\n'.join(stale_assets(provenance.report())))") || exit 1
 if [ -n "$stale" ]; then

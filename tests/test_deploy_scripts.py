@@ -135,14 +135,21 @@ def test_shell_tools_parse():
         assert subprocess.run(["bash", "-n", str(DEPLOY / "backup.sh")]).returncode == 0
 
 
-def harvest(tmp: Path, stale: str):
+def harvest(tmp: Path, stale: str, linked: bool = False):
+    """linked: the lane's build products are links to another checkout's (a felix-run lane dir links the main checkout's)."""
     lane, dep = tmp / "lane", tmp / "deploy" / "sp2-abcdef123456"
-    (lane / "web/assets").mkdir(parents=True)
-    (lane / "web/assets/rig.json").write_text("{}")
-    (lane / "cad/out").mkdir(parents=True)
+    src = tmp / "main" if linked else lane
+    (src / "web/assets").mkdir(parents=True)
+    (src / "web/assets/rig.json").write_text("{}")
+    (src / "cad/out").mkdir(parents=True)
+    if linked:
+        (lane / "web").mkdir(parents=True)
+        (lane / "cad").mkdir()
+        (lane / "web/assets").symlink_to(src / "web/assets")
+        (lane / "cad/out").symlink_to(src / "cad/out")
     (dep / "web").mkdir(parents=True)
     (dep / "cad").mkdir()
-    env = {**shims(tmp, uv=f"printf '%s' '{stale}'"), "SP2_STATE_DIR": str(tmp / "s"), "SP2_DEPLOY_DIR": str(tmp / "deploy"), "SP2_PLAT_MACHINE": "felix"}
+    env = {**shims(tmp, uv=f"printf '%s' '{stale}'"), "SP2_STATE_DIR": str(tmp / "s"), "SP2_DEPLOY_DIR": str(tmp / "deploy")}
     return subprocess.run(["sh", str(DEPLOY / "harvest-assets.sh"), str(lane), "abcdef123456"], env=env, capture_output=True,
                           text=True, timeout=30), dep
 
@@ -157,6 +164,16 @@ def test_harvest_clones_and_logs(tmp_path):
     assert r.returncode == 0, r.stderr
     assert (dep / "web/assets/rig.json").exists() and (dep / "cad/out").is_dir()
     assert '"assets":"harvested"' in (tmp_path / "s/deploy.log").read_text()
+
+
+def test_harvest_copies_the_files_behind_a_lanes_links(tmp_path):
+    """A felix-run lane dir links web/assets and cad/out to the main checkout's (11-30): cloning the links made the deploy serve
+    the main checkout's assets, whatever they became, and git saw the links as untracked (web/assets/ ignores a directory only)."""
+    r, dep = harvest(tmp_path, "", linked=True)
+    assert r.returncode == 0, r.stderr
+    for d in ("web/assets", "cad/out"):
+        assert (dep / d).is_dir() and not (dep / d).is_symlink(), d
+    assert (dep / "web/assets/rig.json").read_text() == "{}"
 
 
 def felix_deploy(tmp: Path, *, installed: bool = True, live: bool = True, link: str | None = None, fresh_rc: int = 0,
