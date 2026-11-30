@@ -45,7 +45,10 @@ def _enabled(s) -> Engine:
 
 
 @pytest.fixture
-def booted():
+def booted(tmp_path, monkeypatch):
+    # its own state tree: the rezero below writes the calibration (and its journal), and a shared one (design/out, or another worker's)
+    # held a pending rezero from another run ('reconcile or discard it first') or a calibration not this emulator's
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     s = Session.open(machsel.parse("emu"), scale=SCALE, emu={"booted": True, "seed": 3}, continuity=True)
     s.clock.sleep(5.0)
     rezero.rezero(s, s.machine.status().q.copy(), range(6))  # the reference where the legs stand (the operator's Confirm landing)

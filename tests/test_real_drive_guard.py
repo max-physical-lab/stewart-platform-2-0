@@ -136,7 +136,7 @@ def test_a_stop_during_certification_voids_the_start_even_after_reenable(monkeyp
             await a.send_str(json.dumps({"type": "power", "action": "enable"}))  # queued behind the certification (one command at a time)
             go.set()
             assert "a Stop came while it was certified" in (await next_msg(a, "refused", re="script"))["message"]
-            await until(lambda: live.session.status().state == "on", 60)  # the Enable after it: on, and still nothing of the voided run
+            await enable_on(a, live, 60)  # the Enable after it (asked again if the G474 refused it while the Stop still settled): on, and still nothing of the voided run
             assert "a Stop came" in str(seen[0]) and not isinstance(live.session.host.mode, ScriptRun)
             await a.close()
     try:
