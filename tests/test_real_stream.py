@@ -43,7 +43,7 @@ def test_the_stream_follows_its_target_within_the_budget_and_never_overshoots():
 @pytest.mark.parametrize(("answer", "why"), [(None, "edge of reach"), (GravityLimit([0] * 6, [2]), "gravity alone")])
 def test_a_rest_pose_the_budget_does_not_hold_is_refused_before_the_machine_is_touched(monkeypatch, answer, why):
     class Holds:
-        W, C = 30.0, 5000.0
+        W, C, a_crank = 30.0, 5000.0, float("inf")
 
         def at(self, pose):
             if isinstance(answer, Exception):
@@ -103,3 +103,32 @@ def test_the_platforms_filter_holds_at_home_and_takes_a_stream_there():
         t += 1 / RATE
         x = mode.pose(t, None)
     assert abs(x[0] - home[0] - 10.0) < 0.1 and np.allclose(x[1:], home[1:], atol=1e-6)
+
+
+@pytest.mark.parametrize(("start", "target", "flip"), [
+    ([-1.21, 0.85, 1.76, 2.06, -9.82, 1.15], [0, 0, 5, 0, 0, 0], None),  # X76 on the emu: where the machine rested, to home z + 5
+    ([0, 0, 0, 0, 0, 0], [20, 0, 0, 0, 0, 10], None),
+    ([0, 0, 0, 0, 0, 0], [-20, 15, -10, 8, -8, 15], [20, -15, 10, -8, 8, -15]),  # flipped mid-way: the brake (M6)
+])
+def test_the_platforms_stream_holds_the_crank_cap_through_the_runtime_guard(start, target, flip):
+    """X76: from where the emu rested (pitch −9.8°) to home z + 5 the filter commanded 12,744 deg/s² (leg 3) and the X68 guard stopped the
+    host: the drives' room was the filter's only bound. Its crank acceleration is held to the transmission's cap (Budget.a_crank), as checked
+    by the runtime guard itself (host/accel_check.py AccelGuard) on every tick's IK; the offsets are from home (start/target: mm, deg)."""
+    from balance.kin import CrankIK  # noqa: PLC0415
+    from host.accel_check import AccelGuard  # noqa: PLC0415
+    from host.rate import RATE  # noqa: PLC0415
+    from space.scene import ASSETS  # noqa: PLC0415
+
+    rig = json.loads((ASSETS / "rig.json").read_text())
+    home = np.asarray(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
+    mode = Stream(streambudget.stream_filter(rig, RATE, home + start), t0=0.0)
+    mode.set(home + target)
+    ik, guard, prev = CrankIK(rig), AccelGuard(), None
+    for k in range(2 * int(RATE)):
+        t = (k + 1) / RATE
+        if flip is not None and k == int(0.3 * RATE):
+            mode.set(home + flip)
+        q, ok = ik.reach(mode.pose(t, None), prev=prev)
+        assert ok.all()
+        guard.push(t, q)  # RuntimeError past the cap
+        prev = q

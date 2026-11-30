@@ -8,7 +8,7 @@ import numpy as np
 
 from ident.calibrate import HOME
 
-from tests.realws import emu_server, next_msg, run, until
+from tests.realws import emu_server, frame_where, next_msg, run, until
 from tests.test_real_scripts import _enabled
 
 
@@ -36,7 +36,7 @@ def test_ranges_answer_and_a_stream_stops_at_the_wall():
             await until(lambda: not wall.walking, 60)
             x = float(live.session.host.setpoint[0])
             assert x < home[0] + 500.0 - 1.0 and np.isfinite(x)  # stopped short: never followed past the wall
-            f = await next_msg(a, "frame", timeout=30)
-            assert f["host"]["limit"] is not None and "walking" in f["host"]
+            f = await frame_where(a, lambda fr: fr["host"]["limit"] is not None, timeout=30)  # (frames queued before the wait say none yet)
+            assert "walking" in f["host"]
             await a.close()
     run(go(), 400)

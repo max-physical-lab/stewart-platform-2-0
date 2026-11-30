@@ -129,9 +129,10 @@ def is_still(x, v, target):
 
 
 @numba.njit(cache=True, error_model="numpy")
-def step(x, v, target, P, y, W, C, w2, tw, dt, nx, nv, S, braking):
+def step(x, v, target, P, y, W, C, AC, w2, tw, dt, nx, nv, S, braking):
     """One filter step (host/setpoint.py `StreamFilter.at`): x, v -> nx, nv. S: scratch. braking: a target flipped behind the stream
-    while it moved (StreamFilter.set): the step brakes v to a stop at the room, never through zero, instead of the spring (M6)."""
+    while it moved (StreamFilter.set): the step brakes v to a stop at the room, never through zero, instead of the spring (M6).
+    AC: the crank's own acceleration cap (rad/s², the transmission's X68 cap): every step's |J·a| is held to it besides the drives' room."""
     if is_still(x, v, target):  # a = 0 and v = 0: the step below ends in the snap to the target, without the work
         for i in range(N):
             nx[i], nv[i] = target[i], 0.0
@@ -146,7 +147,7 @@ def step(x, v, target, P, y, W, C, w2, tw, dt, nx, nv, S, braking):
         for i in range(N):
             lo, hi = BRAKE_MIN * P[R0 + i], P[R0 + i] - excess
             left[i] = lo if lo >= hi else hi
-        s = _cap(pk, left, np.inf)
+        s = _fit(P, v, AC, _cap(pk, left, np.inf), c)  # the crank's cap (X68) on the brake's J·(s·v)
         f = 1 - s * dt
         if over > 1:
             g = 1 / over
@@ -160,7 +161,7 @@ def step(x, v, target, P, y, W, C, w2, tw, dt, nx, nv, S, braking):
     for i in range(N):
         a[i] = w2 * (target[i] - x[i]) - tw * v[i]
     _peak(P, y, a, pk, c)
-    s = _cap(pk, P[R0:R0 + N], 1.0)
+    s = _fit(P, a, AC, _cap(pk, P[R0:R0 + N], 1.0), c)  # the room, then the crank's cap (X68)
     for i in range(N):
         vn[i] = v[i] + s * a[i] * dt
     f = _fit(P, vn, W, 1.0, pk)
@@ -171,7 +172,7 @@ def step(x, v, target, P, y, W, C, w2, tw, dt, nx, nv, S, braking):
         for i in range(N):
             a[i] = (vn[i] - v[i]) / dt
         _peak(P, y, a, pk, c)
-        s = _cap(pk, P[R0:R0 + N], 1.0)
+        s = _fit(P, a, AC, _cap(pk, P[R0:R0 + N], 1.0), c)  # the room, then the crank's cap (X68)
         for i in range(N):
             vn[i] = v[i] + s * a[i] * dt
     moving = False
@@ -190,5 +191,5 @@ def step(x, v, target, P, y, W, C, w2, tw, dt, nx, nv, S, braking):
 def warm() -> None:
     """Compile (the first run on this tree) or load the kernels now, not on a session's first tick."""
     z = np.zeros(N)
-    step(z, z, z, np.zeros(PACK), np.zeros((1, N)), 1.0, 1.0, 1.0, 1.0, 0.0, np.empty(N), np.empty(N), np.empty(SCRATCH), False)
+    step(z, z, z, np.zeros(PACK), np.zeros((1, N)), 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, np.empty(N), np.empty(N), np.empty(SCRATCH), False)
     is_still(z, z, z)

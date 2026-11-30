@@ -61,7 +61,7 @@ class Numpy(StreamFilter):
             self.braked += 1
             excess = (over - 1) * self.budget.C if over > 1 else 0.0
             left = np.maximum(BRAKE_MIN * room, room - excess)
-            s = _cap(self.local.peak(self.v), left, np.inf)
+            s = _fit(J, self.v, np.full(6, self.budget.a_crank), _cap(self.local.peak(self.v), left, np.inf))
             f = 1 - s * dt
             self.v *= max(f, 1 / over) if over > 1 else max(f, 0.0)
             self.x = self.x + self.v * dt
@@ -69,11 +69,12 @@ class Numpy(StreamFilter):
                 self.braking = False
             return self.x.copy()
         a = self.omega ** 2 * (self.target - self.x) - 2 * self.omega * self.v
-        v = self.v + _cap(self.local.peak(a), room) * a * dt
+        a_cap = np.full(6, self.budget.a_crank)
+        v = self.v + _fit(J, a, a_cap, _cap(self.local.peak(a), room)) * a * dt
         v *= _fit(J, v, w_cap)
         if dt > 0:
             a = (v - self.v) / dt
-            v = self.v + _cap(self.local.peak(a), room) * a * dt
+            v = self.v + _fit(J, a, a_cap, _cap(self.local.peak(a), room)) * a * dt
         self.v = v
         self.x = self.x + self.v * dt
         if not self.moving() and np.abs(self.target - self.x).max() < SNAP:
@@ -93,7 +94,7 @@ def _pair(budget, start=None):
     memo, at = {}, budget.at
 
     class Shared:
-        W, C = budget.W, budget.C
+        W, C, a_crank = budget.W, budget.C, budget.a_crank
 
         def at(self, pose):
             key = pose.tobytes()
@@ -228,5 +229,5 @@ def test_at_rest_on_the_target_the_step_is_the_target_without_work():
     z = np.zeros(6)
     t = np.array([1.0, -2.0, 0.0, 0.5, 0.0, -0.0])
     nx, nv = np.full(6, np.nan), np.full(6, np.nan)
-    kern.step(t.copy(), z, t, np.zeros(kern.PACK), np.zeros((1, 6)), 1.0, 1.0, 625.0, 50.0, 1 / RATE, nx, nv, np.empty(kern.SCRATCH), False)
+    kern.step(t.copy(), z, t, np.zeros(kern.PACK), np.zeros((1, 6)), 1.0, 1.0, np.inf, 625.0, 50.0, 1 / RATE, nx, nv, np.empty(kern.SCRATCH), False)
     assert np.array_equal(_bits(nx), _bits(t)) and np.array_equal(_bits(nv), _bits(z))

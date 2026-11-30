@@ -16,6 +16,8 @@ class Budget(Protocol):
 
     W: float
     C: float
+    a_crank: float  # rad/s², the crank's own acceleration cap (the transmission's X68 cap, host/accel_bound.py): |J·a| is held to it
+
 
     def at(self, pose) -> Local | None: ...
 
@@ -60,7 +62,7 @@ class CrankBudget:
     budget of its own (C = 0): the ceiling is the rig's, not the platform's drives'."""
 
     def __init__(self, w_deg: float, a_deg: float):
-        self.W, self.C = float(np.radians(w_deg)), 0.0
+        self.W, self.C, self.a_crank = float(np.radians(w_deg)), 0.0, float(np.radians(a_deg))
         eye = np.eye(6)
         self._local = Local(J=eye, A=eye, V=eye, y=np.ones((1, 6)), VA=eye, room=np.full(6, np.radians(a_deg)))
 

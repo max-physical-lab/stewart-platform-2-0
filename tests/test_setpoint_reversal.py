@@ -24,7 +24,7 @@ SERVO = {"kv": 2.0, "kp": 2.0}  # underdamped (σ² < b0): the catch-up overshoo
 
 class Budget:
     """StreamBudget's interface on a synthetic pose: no ceiling but the room (W, C: never binding)."""
-    W, C = 1e9, 0.0
+    W, C, a_crank = 1e9, 0.0, float("inf")
 
     def __init__(self, room: float = ROOM):
         V, y = catch_up(SERVO, np.eye(6))

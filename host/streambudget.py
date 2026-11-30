@@ -62,6 +62,7 @@ class StreamBudget:
         self.dyn = dyn
         self.W = min(B.w_max, 0.5 * B.a_max / B.chatter, np.sqrt(0.5 * B.p_max / (B.ratio * B.chatter)))
         self.C = B.chatter * self.W
+        self.a_crank = B.a_crank  # the transmission's cap (X68): the stream's crank acceleration too, not only the drives' room
         self.half = 0.5 * min(B.a_max, B.p_max / (B.ratio * self.W))
         if ACC != 0:
             raise ValueError("stream budget: catch_up models F5 acc = 0 (the drive's FF idle)")
@@ -94,7 +95,11 @@ class StreamBudget:
 def stream_filter(rig: dict, rate: float, start=None):
     """The platform's one stream filter (host/setpoint.py): StreamBudget at the setpoint's own pose (a dynamics model each REFRESH, as the
     simulation's), and the refused stream's own model for `holds`, built when first asked. The simulation's Motion and the real machine's
-    Stream both take it from here (X76: the real machine had a 6-D table instead, every cell of which held an unreachable corner)."""
+    Stream both take it from here (X76: the real machine had a 6-D table instead, every cell of which held an unreachable corner). Its
+    steps are held to the crank's cap as the runtime guard reads it, on the platform's IK (host/crankcap.py)."""
+    from balance.kin import CrankIK  # noqa: PLC0415
+
+    from .crankcap import CrankCap  # noqa: PLC0415
     from .setpoint import StreamFilter  # noqa: PLC0415
 
     budget, check = StreamBudget(Dynamics(rig), rate), []
@@ -103,4 +108,4 @@ def stream_filter(rig: dict, rate: float, start=None):
         if not check:
             check.append(Dynamics(rig))
         return budget.holds(pose, check[0])
-    return StreamFilter(budget, start, holds=holds)
+    return StreamFilter(budget, start, holds=holds, crank=CrankCap(CrankIK(rig).reach, budget.a_crank, rate))

@@ -35,6 +35,7 @@ from __future__ import annotations
 import numpy as np
 
 from . import setpoint_kernel as kern
+from .crankcap import CrankCap
 from .streamparts import Budget, GravityLimit, Local
 
 from .setpoint_kernel import BRAKE_MIN, MOVING, SNAP  # noqa: F401 (BRAKE_MIN, SNAP re-exported: the filter's constants)
@@ -48,10 +49,11 @@ REFRESH = 8e-3
 
 
 class StreamFilter:
-    def __init__(self, budget: Budget, start=None, omega: float = OMEGA, holds=None):
+    def __init__(self, budget: Budget, start=None, omega: float = OMEGA, holds=None, crank: CrankCap | None = None):
         """holds(pose) -> bool: gravity leaves the drives room there (StreamBudget.holds on a model of its
-        own): after a refusal a new target is taken only where it holds (None: every one)."""
-        self.budget, self.omega, self.holds = budget, omega, holds
+        own): after a refusal a new target is taken only where it holds (None: every one). crank: each step read as
+        the runtime guard reads the commanded crank, and scaled back within the cap (host/crankcap.py; None: J = I, the kernel's is exact)."""
+        self.budget, self.omega, self.holds, self.crank = budget, omega, holds, crank
         self.x, self.v = np.zeros(6) if start is None else np.array(start, float), np.zeros(6)
         self.target = self.x.copy()
         self.last: float | None = None
@@ -63,6 +65,8 @@ class StreamFilter:
         self.refused: str | None = None  # why it stopped short (a gravity limit), till taken (take_refusal)
         self.blocked = False  # stopped short: targets where gravity does not hold are not taken
         self.braking = False  # a target flipped behind the moving stream (set): braked to a stop, not sprung (M6)
+        if crank is not None:
+            crank.reset(self.x, self.v)
         kern.warm()
 
     def _refresh(self, t: float) -> None:
@@ -97,7 +101,7 @@ class StreamFilter:
     def _step(self, y: np.ndarray, dt: float) -> np.ndarray:
         """x, v one step on (the kernel), the pose."""
         nx, nv = np.empty(6), np.empty(6)
-        kern.step(self.x, self.v, self.target, self._packed[1], y, self.budget.W, self.budget.C,
+        kern.step(self.x, self.v, self.target, self._packed[1], y, self.budget.W, self.budget.C, self.budget.a_crank,
                   self.omega ** 2, 2 * self.omega, dt, nx, nv, self._scratch, self.braking)
         self.x, self.v = nx, nv
         return nx.copy()
@@ -113,7 +117,11 @@ class StreamFilter:
         assert L is not None  # _refresh raises where it has none
         if self._packed[0] is not L:
             self._packed = (L, kern.pack(L.J, L.A, L.VA, L.V, L.room))
+        x0, v0 = self.x, self.v
         x = self._step(L.y, dt)
+        if self.crank is not None:
+            self.x, self.v = self.crank.fit(x0, v0, self.x, self.v, dt)
+            x = self.x.copy()
         if self.braking and not self.moving():  # stopped: the spring takes over from rest
             self.braking = False
         return x
@@ -134,6 +142,8 @@ class StreamFilter:
         self.v = np.zeros(6) if vel is None else np.array(vel, float)
         self.target, self.good, self.blocked, self.braking = self.x.copy(), self.x.copy(), False, False
         self.last, self.since = None, -np.inf
+        if self.crank is not None:
+            self.crank.reset(self.x, self.v)
 
     def moving(self) -> bool:
         """Still on its way (faster than 1 µm/s or 0.001°/s on some axis)."""
