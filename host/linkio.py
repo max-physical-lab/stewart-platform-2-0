@@ -100,6 +100,12 @@ class Clock:
         link0, wall0, scale = self._read()
         return link0 + (time.monotonic() - wall0) * scale
 
+    def at_monotonic(self, mono):
+        """Link time at a time.monotonic() instant (another process's stamp: camd's frames), on the current segment (since the last
+        scale change: an instant before it maps as if the scale had held). Takes a number or an array."""
+        link0, wall0, scale = self._read()
+        return link0 + (mono - wall0) * scale
+
     def set_scale(self, scale: float) -> None:
         """Link seconds per wall second from now on (0: paused); link time goes on from where it is."""
         if not scale >= 0:

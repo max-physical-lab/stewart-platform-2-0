@@ -47,7 +47,9 @@ def test_a_judged_row(tmp_path, store, monkeypatch):
     assert r["rms_deg"] == pytest.approx(float(np.sqrt(np.mean(np.square([0.1, -0.2, 0, 0.3, 0, -0.1])))), abs=1e-4)
 
 
-@pytest.mark.parametrize("still, why", [({"seen": False, "corners": 0}, "board not detected"), ({"seen": True, "corners": 12}, "the plate moved: no still")])
+@pytest.mark.parametrize("still, why", [({"seen": False, "corners": 0, "paired": 0}, "board not detected"),
+                                        ({"seen": True, "corners": 12, "paired": 8}, "the plate moved: no still"),
+                                        ({"seen": True, "corners": 76, "paired": 0}, visioncal.no_still({"seen": True, "paired": 0}))])
 def test_no_still_says_why(tmp_path, store, monkeypatch, still, why):
     monkeypatch.setattr(visioncal, "acquire", lambda live, **kw: still)
     r = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge()).one()

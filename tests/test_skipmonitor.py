@@ -72,8 +72,6 @@ def test_a_still_pairs_each_frame_with_the_reads_at_its_exposure(monkeypatch):
     asked = []
 
     class Reads:
-        def __init__(self, status, zero, period=0.0):
-            pass
 
         def start(self):
             pass
@@ -91,7 +89,7 @@ def test_a_still_pairs_each_frame_with_the_reads_at_its_exposure(monkeypatch):
     ids = list(range(20))
     px = [[10.0 + i, 20.0 + i] for i in ids]
     dets = [{"seq": k, "mono": 1.0 + 0.1 * k, "wall": 0.0, "ids": ids, "px": px} for k in range(1, 9)]
-    monkeypatch.setattr(sm, "ReadFeed", Reads)
+    monkeypatch.setattr(sm, "machine_feed", lambda session: Reads())
     monkeypatch.setattr(sm.camdfeed, "head", lambda: 0)
     monkeypatch.setattr(sm.camdfeed, "detections", lambda since, wait=0.0: {"head": 8, "gap": 0, "dets": dets})
     st = sm.acquire(_live(), tau=0.03)

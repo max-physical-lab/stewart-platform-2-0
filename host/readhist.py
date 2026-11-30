@@ -1,6 +1,6 @@
-"""The G474's encoder reads as a history, per drive, on the host's clock: what a streamed camera row pairs with (host/visionstream.py).
+"""The G474's encoder reads as a history, per drive, on the G474's clock: what a streamed camera row pairs with (host/visionstream.py).
 
-A Status carries each drive's LAST read (`t`: when its encoder was read, host clock, host/clocksync.py mapped; `q`: the angle then).
+A Status carries each drive's LAST read (`t`: when its encoder was read, on the G474's clock as it stamped it; `q`: the angle then).
 Fed from every status the caller takes, a new read (its stamp past the last one kept) is appended, so the history holds every read
 the caller saw, each at its own stamp, not at the time the caller looked. `at(ts)` interpolates each drive linearly between its two
 stamped reads around ts: NaN where ts is outside the kept reads, or where the two reads are further apart than GAP_MAX (no
@@ -8,6 +8,12 @@ motion can be trusted across such a gap).
 
 The status must be polled faster than the reads come (a drive is read every ~15 ms: a poll at 50 ms keeps one read in three, and the
 interpolation then spans the gaps). ReadFeed is that poller: its own thread, the history behind one lock.
+
+The camera's instants are another clock's: camd stamps a frame's arrival with time.monotonic() (vision/camd.py). ReadFeed.at takes those
+and maps them to the G474's clock (`machine_t`: the session's link time at that instant, host/linkio.py Clock, plus the G474's offset from
+it, host/clocksync.py θ), so the reads keep the stamps the G474 gave them and every caller speaks camera time. Until 11-30 the history was
+asked at camd's instants as they were: the hub's link time starts at 0 and the G474's at its boot, neither at the machine's uptime, so no
+row ever found a read (every still "the plate moved", every streamed row "no trusted encoder reads").
 """
 
 from __future__ import annotations
@@ -17,6 +23,7 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable
+from typing import Any
 
 import numpy as np
 
@@ -67,12 +74,14 @@ class ReadHistory:
 
 
 class ReadFeed:
-    """The machine's status polled on a thread of its own (PERIOD) into a ReadHistory: `start()` / `stop()`; `at(ts)` under the lock.
+    """The machine's status polled on a thread of its own (PERIOD) into a ReadHistory: `start()` / `stop()`; `at(ts)` under the lock, ts
+    camera instants (time.monotonic) mapped by `machine_t` to the G474's clock (identity: the caller's instants are the G474's already).
     `status()` and `zero()` are the machine's and the calibration's (zero error, rad per leg); a poll that raises is kept in `error`, and the
     feed carries on."""
 
-    def __init__(self, status: Callable[[], object], zero: Callable[[], np.ndarray], period: float = PERIOD):
-        self.status, self.zero, self.period = status, zero, period
+    def __init__(self, status: Callable[[], object], zero: Callable[[], np.ndarray], period: float = PERIOD,
+                 machine_t: Callable[[np.ndarray], np.ndarray] = lambda ts: ts):
+        self.status, self.zero, self.period, self.machine_t = status, zero, period, machine_t
         self.hist = ReadHistory()
         self.lock = threading.Lock()
         self.error: str | None = None
@@ -95,8 +104,10 @@ class ReadFeed:
             self.hist.feed(st, z)
 
     def at(self, ts) -> tuple[np.ndarray, np.ndarray]:
+        """ReadHistory.at at camera instants ts (s, time.monotonic)."""
+        t = self.machine_t(np.asarray(ts, float))
         with self.lock:
-            return self.hist.at(ts)
+            return self.hist.at(t)
 
     def _run(self) -> None:
         while not self._stop.is_set():
@@ -106,3 +117,13 @@ class ReadFeed:
             except Exception as e:  # the machine's link or the status: kept; the feed carries on
                 self.error = f"{type(e).__name__}: {e}"
             time.sleep(self.period)
+
+
+def machine_feed(session: Callable[[], Any]) -> ReadFeed:
+    """The served machine's reads (`session()`, read at each poll and ask: a reopened machine is a new session; host/realsession.py: its
+    machine's status, its calibration's zero error), asked at camera instants: the session's link time at the instant (its Clock) plus the
+    G474's offset from it (its Host's ClockSync θ, read at each ask: it drifts)."""
+    def machine_t(ts):
+        s = session()
+        return s.clock.at_monotonic(ts) + s.host.sync.theta
+    return ReadFeed(lambda: session().machine.status(), lambda: np.asarray(session().calib.zero_error, float), machine_t=machine_t)

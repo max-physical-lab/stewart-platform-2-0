@@ -4,7 +4,7 @@ One measurement is one still from camd (host/skipmonitor.py acquire: the plate h
 crank angles) judged on the board model the calibration store holds (host/visionwork.py, in its own child: the same judge as the skip
 monitor). Its row: per leg e_deg = true − read (deg), their rms, the still's reprojection rms_px, the corners seen, and whether the still is
 trusted (rms_px ≤ TRUST_PX). A measurement that cannot be judged is a row too, with `why`: the board is not in view (no corner in any frame),
-the plate moved (corners, but no still), camd is down, no board model in the store, or the judge failed.
+no encoder reads to pair the frames with, the plate moved (corners, but no still), camd is down, no board model in the store, or the judge failed.
 
 Live: the camera's rows stream (host/visionstream.py: every detection paired with the crank at its exposure, judged, with its uncertainty), and
 the page draws the rows as a timeline. Measure (one still, FRAMES frames) and Calibrate (visionzero) stay on this thread.
@@ -28,7 +28,7 @@ from host import paths
 from host.calstore import CalStore
 from host import visionzero
 from host.skipmonitor import FRAMES, _default_store, acquire
-from host.readhist import ReadFeed
+from host.readhist import machine_feed
 from host.visionstream import VisionStream
 from host.worker import Worker
 from ident.skiprule import LIMIT, TRUST_PX
@@ -70,8 +70,7 @@ class VisionCal:
     def set_live(self, on: bool) -> None:
         """Live: the camera's rows stream (host/visionstream.py: each detection paired with the crank at its exposure) until it is off."""
         if on and self.stream is None:
-            reads = ReadFeed(lambda: self.live.session.machine.status(),
-                             lambda: np.asarray(self.live.session.calib.zero_error, float))
+            reads = machine_feed(lambda: self.live.session)
             self.stream = VisionStream(reads=reads, store_path=self.store_path, rig=self._rig, on_row=self.record, tau_s=self.tau[0],
                                        tau_sd_s=self.tau[1])
             self.stream.start()
@@ -147,7 +146,7 @@ class VisionCal:
             label = (self.progress or {}).get("step") or "still"
             st = acquire(self.live, on_frame=lambda k: self.step(label, k, FRAMES), tau=self.tau[0])
             if "q" not in st:
-                return {**row, "corners": st["corners"], "why": "the plate moved: no still" if st["seen"] else "board not detected"}
+                return {**row, "corners": st["corners"], "why": no_still(st)}
             if self._worker is None:
                 self._worker = Worker("host.visionwork:VisionWork", self._rig)
             self.step(f"{label}: judging", FRAMES, FRAMES)
@@ -167,6 +166,15 @@ class VisionCal:
                 fh.write(json.dumps(row) + "\n")
         except OSError:
             pass  # (the log is a copy: the page's rows stand)
+
+
+def no_still(st: dict) -> str:
+    """Why acquire took no still (host/skipmonitor.py acquire's {seen, corners, paired})."""
+    if not st["seen"]:
+        return "board not detected"
+    if not st.get("paired"):
+        return "no encoder reads at the frames' exposures (the machine's link, or its reads' clock)"
+    return "the plate moved: no still"
 
 
 def verb(live, msg: dict) -> dict:

@@ -1,0 +1,49 @@
+"""host/readhist.py machine_feed: a camera instant (camd's time.monotonic) finds the read the G474 stamped then, through the session's three
+clocks (camera monotonic → link time, host/linkio.py Clock → G474 time, + θ host/clocksync.py). On the real hub every still said "the plate
+moved" and every streamed row "no trusted encoder reads" (11-30): the reads were asked at camd's instants on the G474's clock."""
+
+import time
+from types import SimpleNamespace
+
+import numpy as np
+
+from host.linkio import Clock
+from host.readhist import machine_feed
+
+THETA = 1234.5  # s: the G474's clock ahead of the link's (its boot, not the hub's)
+LEGS = 6
+
+
+def _session(clock, reads):
+    """A served machine whose status is the last of `reads` [(G474 t, q)], θ fixed."""
+    def status():
+        t, q = reads[-1]
+        return SimpleNamespace(t=np.full(LEGS, t), q=np.full(LEGS, q))
+    return SimpleNamespace(machine=SimpleNamespace(status=status), calib=SimpleNamespace(zero_error=np.zeros(LEGS)), clock=clock,
+                           host=SimpleNamespace(sync=SimpleNamespace(theta=THETA)))
+
+
+def test_a_camera_instant_finds_the_read_the_g474_stamped_then():
+    clock = Clock()
+    time.sleep(0.05)  # (link time is not the machine's monotonic: it starts at 0 when the clock is made)
+    reads: list = []
+    s = _session(clock, reads)
+    feed = machine_feed(lambda: s)
+    mono0 = time.monotonic()
+    for k in range(5):  # reads 10 ms apart on the G474's clock, q = k
+        reads.append((clock.at_monotonic(mono0 + 0.01 * k) + THETA, float(k)))
+        feed.feed_once()
+    q, v = feed.at([mono0 + 0.025])  # between the 3rd and 4th read
+    np.testing.assert_allclose(q[0], 2.5, atol=1e-6)
+    np.testing.assert_allclose(v[0], 100.0, rtol=1e-6)
+    assert np.isnan(feed.hist.at([mono0 + 0.025])[0]).all()  # the instant as it was (the bug): on no clock the reads are on
+
+
+def test_link_time_at_a_monotonic_instant_is_link_time_then():
+    clock = Clock()
+    m = time.monotonic()
+    assert abs(clock.at_monotonic(m) - clock.now()) < 5e-3
+    clock.set_scale(2.0)  # (a sim's timescale: link time runs at 2 from the change)
+    m = time.monotonic()
+    t = clock.now()
+    assert abs(clock.at_monotonic(m + 1.0) - (t + 2.0)) < 1e-2

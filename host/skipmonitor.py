@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 
 from host import camdfeed, paths
-from host.readhist import ReadFeed
+from host.readhist import machine_feed
 from host.rigmap import to_target
 from host.worker import Worker
 from ident.skiprule import SIGMA_SOURCE, SIGMA_STILL, TOL, Decision, Judgement, chance_of_tooth, correction, decide, verdict
@@ -76,10 +76,11 @@ def acquire(live, frames: int = FRAMES, on_frame=None, tau: float = 0.0) -> dict
     """One still: the next `frames` detections camd makes from now, each paired with the crank angles at its exposure (arrival − tau) from
     the machine's stamped encoder reads (host/readhist.py: the status is fed in as it is polled; a frame with no trusted reads around its
     exposure has no q, and a still cannot run through it).
-    -> the still as the worker takes it (q, ids, px, mono, frames), or, when no still of `frames` frames was taken, {seen, corners}: whether
-    any frame saw the board, and the most corners one saw (not seen: the board is not in view; seen: the plate moved). on_frame(k): after
+    -> the still as the worker takes it (q, ids, px, mono, frames), or, when no still of `frames` frames was taken, {seen, corners, paired}:
+    whether any frame saw the board, the most corners one saw, and how many frames had the encoders' reads around their exposure (not seen:
+    the board is not in view; seen but none paired: no reads to pair; else the plate moved; host/visioncal.py why). on_frame(k): after
 each frame (k of `frames`). The skip monitor's and the vision calibration's (host/visioncal.py)."""
-    reads = ReadFeed(lambda: live.session.machine.status(), lambda: np.asarray(live.session.calib.zero_error, float))
+    reads = machine_feed(lambda: live.session)
     since = camdfeed.head()  # the frames from now on: nothing kept from before
     rows = []
     reads.start()
@@ -97,14 +98,14 @@ each frame (k of `frames`). The skip monitor's and the vision calibration's (hos
         reads.stop()
     rows = rows[:frames]
     if len(rows) < frames:  # (the frames did not come in ACQUIRE_S: no still)
-        return {"seen": any(len(r["ids"]) for r in rows), "corners": max((len(r["ids"]) for r in rows), default=0)}
+        return {"seen": any(len(r["ids"]) for r in rows), "corners": max((len(r["ids"]) for r in rows), default=0), "paired": 0}
     for r in rows:
         q, _ = reads.at([r["mono"] - tau])
         if np.isfinite(q).all():
             r["q"] = q[0].tolist()
     found = stills(rows)
     if not found:
-        return {"seen": any(len(r["ids"]) for r in rows), "corners": max(len(r["ids"]) for r in rows)}
+        return {"seen": any(len(r["ids"]) for r in rows), "corners": max(len(r["ids"]) for r in rows), "paired": sum("q" in r for r in rows)}
     s = max(found, key=lambda s: s.frames)
     return {"q": s.q.tolist(), "ids": s.ids.tolist(), "px": s.px.tolist(), "mono": float(s.t[1]), "frames": s.frames}
 
