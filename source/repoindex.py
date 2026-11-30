@@ -9,7 +9,7 @@ import re
 import sys
 from pathlib import PurePosixPath
 
-from .closure import _imported
+from .closure import _imported, named
 
 PKG = "pkg:"  # a pseudo path: the third-party package a module imports (its top-level import name)
 DOTTED = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+")
@@ -46,14 +46,7 @@ class Index:
         packages it imports (`PKG` + top-level name)."""
         pkg, out = PurePosixPath(f).parent, set()
         for node in _imported(tree):
-            if isinstance(node, ast.ImportFrom):
-                base = pkg
-                for _ in range(node.level - 1):
-                    base = base.parent
-                mod = ".".join([*(base.parts if node.level else ()), *(node.module or "").split(".")]).strip(".")
-                names = [mod] + [f"{mod}.{a.name}" for a in node.names]
-            else:
-                names = [a.name for a in node.names]
+            names = named(node, pkg)
             for m in names:
                 out |= self.module(m)
             if not getattr(node, "level", 0):

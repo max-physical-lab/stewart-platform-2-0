@@ -13,8 +13,9 @@ from vision import camowner, cli
 
 @pytest.fixture
 def owner(tmp_path, monkeypatch):
-    p = tmp_path / "camera.owner"
-    monkeypatch.setattr(camowner, "path", lambda: p)
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    p = camowner.CAMERA.path()
+    p.parent.mkdir(parents=True, exist_ok=True)
     return p
 
 

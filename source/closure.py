@@ -22,20 +22,24 @@ def _imported(tree):
             todo.extend(getattr(node, field, ()))
 
 
+def named(node, pkg) -> list[str]:
+    """The dotted modules an import statement in a file of package `pkg` (a PurePath) names: `from a import b` names a and a.b
+    (b may be a module); a relative import resolves against pkg."""
+    if isinstance(node, ast.ImportFrom):
+        base = pkg
+        for _ in range(node.level - 1):
+            base = base.parent
+        mod = ".".join([*(base.parts if node.level else ()), *(node.module or "").split(".")]).strip(".")
+        return [mod] + [f"{mod}.{a.name}" for a in node.names]
+    return [a.name for a in node.names]
+
+
 @cache
 def _direct(root: Path, f: str) -> tuple[str, ...]:
     """The repo files f (repo-relative, under root) imports directly."""
     tree, pkg, out = ast.parse((root / f).read_text()), Path(f).parent, []
     for node in _imported(tree):
-        if isinstance(node, ast.ImportFrom):
-            base = pkg
-            for _ in range(node.level - 1):
-                base = base.parent
-            mod = ".".join([*(base.parts if node.level else ()), *(node.module or "").split(".")]).strip(".")
-            names = [mod] + [f"{mod}.{a.name}" for a in node.names]
-        else:
-            names = [a.name for a in node.names]
-        for m in names:
+        for m in named(node, pkg):
             for cand in (m.replace(".", "/") + ".py", m.replace(".", "/") + "/__init__.py"):
                 if (root / cand).exists():
                     out.append(cand)
