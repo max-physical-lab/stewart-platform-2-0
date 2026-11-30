@@ -111,3 +111,14 @@ def test_the_build_reads_no_doc_key():
     pat = re.compile(rf"""\[\s*["']({keys})["']\s*\]|\.get\(\s*["']({keys})["']""")
     files = closure.imports(["twin/build.py"])
     assert files and not [f for f in files if pat.search((provenance.ROOT / f).read_text())]
+
+
+def test_an_upgrade_reads_the_inputs_of_the_checkout_that_holds_the_file(tmp_path):
+    other = tmp_path / "deploy"  # another checkout: its own cad/x.json, not this one's
+    (other / "cad").mkdir(parents=True)
+    (other / "web" / "assets").mkdir(parents=True)
+    (other / "cad" / "x.json").write_text('{"r": 1, "note": "old"}')
+    prov = other / "web" / "assets" / "provenance.json"
+    prov.write_text(json.dumps({"build": {"inputs": {"cad/x.json": provenance.sha(other / "cad" / "x.json")}}}))
+    assert provenance.upgrade(prov) == ["build: cad/x.json"]
+    assert json.loads(prov.read_text())["build"]["inputs"]["cad/x.json"] == provenance.content(other / "cad" / "x.json")

@@ -103,10 +103,10 @@ def _name(path) -> str:
     return p.relative_to(ROOT).as_posix() if p.is_relative_to(ROOT) else str(p.resolve())
 
 
-def _path(f) -> Path:
-    """A file as given, or a recorded repo-relative name, under this checkout."""
+def _path(f, root: Path | None = None) -> Path:
+    """A file as given, or a recorded repo-relative name, under `root` (default: this checkout)."""
     p = Path(f)
-    return p if p.is_absolute() else ROOT / p
+    return p if p.is_absolute() else (ROOT if root is None else root) / p
 
 
 def digests(files, raw: bool = False) -> dict:
@@ -193,16 +193,20 @@ def check(product: str, inputs=None, terms=None, path: Path | None = None) -> No
 
 def upgrade(path: Path | None = None) -> list[str]:
     """Rewrite older JSON input records (the bytes' hash) to j1 where the bytes still match; a record that no longer
-    matches is left as it is (stale stays stale). Returns "product: input" for each rewritten one."""
-    path = _at(path)
+    matches is left as it is (stale stays stale). Returns "product: input" for each rewritten one. The inputs are read
+    from the checkout that holds `path` (<checkout>/web/assets/provenance.json), not the one this code runs from: run
+    it before that checkout moves to a new commit, and only where the code that reads the file knows j1 (a running
+    deploy on older code would read j1 as stale)."""
+    path = _at(path).absolute()
+    root = path.parents[2] if path.parent.name == "assets" and path.parent.parent.name == "web" else ROOT
     done = []
     with open(path.with_name(f".{path.stem}.lock"), "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         doc = read(path)
         for product, entry in sorted(doc.items()):
             for name, was in sorted(entry["inputs"].items()):
-                if name.endswith(".json") and was and not was.startswith(SEMANTIC) and sha(_path(name)) == was:
-                    entry["inputs"][name] = content(_path(name))
+                if name.endswith(".json") and was and not was.startswith(SEMANTIC) and sha(_path(name, root)) == was:
+                    entry["inputs"][name] = content(_path(name, root))
                     done.append(f"{product}: {name}")
         if done:
             _save(path, doc)
