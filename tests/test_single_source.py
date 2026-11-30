@@ -32,7 +32,7 @@ PY = ("*.py",)
 RULES: dict[str, Rule] = {
     "TURN": Rule(r"^TURN\s*=\s*2\s*\*", PY),  # 2π/16, one crank turn; 03 F13 counts the test copy too
     "MODES": Rule(r"""^MODES\s*=.*["'](idle|hold|balance|stream|move|script)["']""", PY, only=("host/modereg.py",)),
-    "ACTIONS": Rule(r'^ACTIONS = \("enable"', PY, only=("host/link/wiremsg.py",)),
+    "ACTIONS": Rule(r'^ACTIONS = ', PY, only=("host/link/wiremsg.py",)),
     "const CAN": Rule(r"\bconst CAN\b", ("web/*.js", "web/*.mjs", "web/*.html"), most=0),
     "calibration_sha": Rule(r"^def sha\b", ("host/*.py",)),  # P0.1: host/cal/calstore.py sha() is the one calibration hash
     "th_q/theta_of": Rule(r"^def (to_crank|to_target|th_q|theta_of)\b", PY, only=("host/cranklevel/rigmap.py",)),  # P1.14b2: the one rig map (host/cranklevel/rigmap.py)
