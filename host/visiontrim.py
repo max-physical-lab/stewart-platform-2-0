@@ -7,8 +7,9 @@ is while it moves; a missed correction is only one increment fewer (the next one
               `cal`), so a row exposed before an increment says what that increment already took
     estimate  after N such rows, per leg the median of e and its spread (1.4826 · MAD)
     apply     each leg whose |median| clears DEAD = 3 · max(spread, FLOOR) / √N: trim by −median (the leg moves by it: the host ramps its
-              trim at host/level.py RAMP under whatever the mode sends); larger than MAX_STEP: not applied, said (no single row of
-              the camera's is that sure of a whole turn's worth; Calibrate (host/visionzero.py) re-zeroes those)
+              trim at host/level.py RAMP under whatever the mode sends). No size limit of its own: the bound is the rows' (trusted, and
+              agreeing within the deadband); beyond MAX_ZERO the file holds it in trim_pending (host/caltrim.py) until a Calibrate
+              (host/visionzero.py) folds it into whole turns
 
 The loop is deadbeat with its dead time waited out (each increment is the whole measured error, then fresh rows): it cannot ring.
 """
@@ -27,7 +28,6 @@ from host import caltrim
 N = 6  # trusted rows per estimate (camd streams ~15 Hz: ~0.4 s)
 SETTLE = 0.05  # s: a row's exposure this long after an increment is measured against it (the read feed polls every 4 ms)
 FLOOR = 0.1  # deg: the spread no estimate is credited below (the camera's still noise is 0.15° a row)
-MAX_STEP = 12.0  # deg: an estimate beyond it is not applied (MAX_ZERO's size: a slip that large is Calibrate's, not a nudge's)
 EVENTS = 200  # increments kept for the page
 
 
@@ -36,7 +36,7 @@ class VisionTrim:
         self.live, self.clock = live, clock
         self.on = False
         self.since = -math.inf  # the last increment's instant (monotonic): rows exposed before it + SETTLE wait
-        self.events: deque[dict] = deque(maxlen=EVENTS)  # {at, legs, deg} applied; {at, legs, deg, why} not
+        self.events: deque[dict] = deque(maxlen=EVENTS)  # {at, legs, deg}: the increments applied
         self.counts = {"rows": 0, "used": 0, "estimates": 0, "applied": 0}
         self._rows: list[np.ndarray] = []
         self._lock = threading.Lock()
@@ -70,14 +70,7 @@ class VisionTrim:
         legs = [i for i in range(len(med)) if abs(med[i]) > dead[i]]
         if not legs:
             return
-        at = time.time()
-        big = [i for i in legs if abs(med[i]) > MAX_STEP]
-        if big:
-            self.events.append({"at": at, "legs": big, "deg": [round(-float(med[i]), 3) for i in big],
-                                "why": f"beyond {MAX_STEP:g}°: Calibrate re-zeroes these"})
-        fix = [i for i in legs if i not in big]
-        if not fix:
-            return
+        at, fix = time.time(), legs
         with self._lock:  # rows from now on are measured against these increments
             self.since = self.clock()
             self._rows = []
@@ -87,5 +80,4 @@ class VisionTrim:
         self.events.append({"at": at, "legs": fix, "deg": [round(-float(med[i]), 3) for i in fix]})
 
     def snapshot(self) -> dict:
-        return {"on": self.on, "counts": dict(self.counts), "events": list(self.events)[-20:], "n": N, "floor_deg": FLOOR,
-                "max_step_deg": MAX_STEP}
+        return {"on": self.on, "counts": dict(self.counts), "events": list(self.events)[-20:], "n": N, "floor_deg": FLOOR}

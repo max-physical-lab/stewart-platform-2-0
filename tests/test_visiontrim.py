@@ -1,6 +1,6 @@
 """host/visiontrim.py: Follow — the camera's trusted rows trimmed into the legs' zeros as they come, in any state (user 11-30). Closed
 loop on the C machine: a leg knocked off its zero during a move is brought back by the camera's rows alone; the estimate's deadband
-keeps the noise out; a row exposed before an increment is not counted against it; an estimate beyond MAX_STEP is said, not applied."""
+keeps the noise out; a row exposed before an increment is not counted against it; a slip of any size the rows agree on is applied."""
 
 import threading
 from types import SimpleNamespace
@@ -88,9 +88,8 @@ def test_rows_exposed_before_an_increment_wait_and_untrusted_rows_are_not_counte
     assert len(calls) == n and vt.counts["used"] == VT.N
 
 
-def test_beyond_max_step_is_said_not_applied(monkeypatch):
+def test_a_slip_of_any_size_the_rows_agree_on_is_applied(monkeypatch):
     vt, calls, _ = _vt(monkeypatch)
     for _ in range(VT.N):
-        vt.consume(_row(1.0, [VT.MAX_STEP + 1, 0, 0, 0, 0.5, 0]))
-    assert calls == [(4, pytest.approx(-0.5))]
-    assert "why" in vt.events[0] and vt.events[0]["legs"] == [0]
+        vt.consume(_row(1.0, [-18.1, 0, 0, 0, 0.5, 0]))  # (the real machine 11-30, knocked: leg 1 off by −18.1°)
+    assert calls == [(0, pytest.approx(18.1)), (4, pytest.approx(-0.5))]

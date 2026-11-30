@@ -44,6 +44,8 @@ class Client:
         self.recorded: list[dict] = []  # the server's `recorded` messages: a recording written
         self.planned: list[dict] = []  # the server's `planned` messages: a move's plan (move's answer)
         self.ready_doc: dict | None = None  # the latest `readiness` message (host/modegate.py)
+        self.answers: dict[str, dict] = {}  # a verb's own reply by the id it was sent with (cal.*, calrun.*: host/calreads.py answer)
+        self._ids = 0
         self.who = who  # what a claim calls this client (shown to the pages, never trusted)
         self._closed = False
         self._renewing = None
@@ -92,6 +94,8 @@ class Client:
                 self.planned.append(m)
             elif kind == "readiness":
                 self.ready_doc = m
+            elif "ok" in m and isinstance(m.get("id"), str) and m["id"].startswith("cli-"):
+                self.answers[m["id"]] = m
             elif kind == "error" and m.get("fatal"):
                 self.fatal = m.get("message", "fatal")
             self._cv.notify_all()
@@ -184,6 +188,15 @@ class Client:
                 raise Refused(r.get("message", "refused"), re=r.get("re"))
         if until is not None and not done:
             raise TimeoutError(f"{msg} did not take effect within {timeout:g} s")
+
+    def ask(self, msg: dict, timeout: float = 10.0) -> object:
+        """Send `msg` with an id of its own and wait for its reply (a verb that answers its page: cal.*, calrun.*) -> the reply's data."""
+        with self._cv:
+            self._ids += 1
+            mid = f"cli-{self._ids}"
+        self.command({**msg, "id": mid}, until=lambda: mid in self.answers, timeout=timeout)
+        with self._cv:
+            return self.answers.pop(mid).get("data")
 
     def power(self, action: str, timeout: float = 5.0, **fields) -> None:
         state = EXPECT.get(action)

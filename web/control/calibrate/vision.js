@@ -117,9 +117,9 @@ export function visionCal({ send }) {
     followLine.hidden = !f || (!following && !f.events?.length);
     if (followLine.hidden) return;
     const ev = f.events?.[f.events.length - 1];
-    const last = !ev ? 'no leg off yet' : `${new Date(ev.at * 1000).toLocaleTimeString()} · ${ev.legs.map((l, k) => `L${l} ${sgn(ev.deg[k])}`).join(' ')}${ev.why ? ` · not applied: ${ev.why}` : ''}`;
+    const last = !ev ? 'no leg off yet' : `${new Date(ev.at * 1000).toLocaleTimeString()} · ${ev.legs.map((l, k) => `L${l} ${sgn(ev.deg[k])}`).join(' ')}`;
     put(followLine, `Follow ${following ? 'on' : 'off'} · ${f.counts.applied} corrections from ${f.counts.used} trusted rows · last: ${last}`);
-    followLine.dataset.tone = ev?.why ? 'warn' : following ? 'ok' : '';
+    followLine.dataset.tone = following ? 'ok' : '';
   };
   const read = () => send({ type: 'cal', action: 'vision', ...(since == null ? {} : { since }) });
   return {

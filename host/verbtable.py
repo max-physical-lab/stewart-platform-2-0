@@ -111,7 +111,7 @@ _ROWS: tuple[Verb, ...] = (
                  "(host/visionzero.py: two stills, rezero, one more still; off or stopped, nothing moves); progress in cal.vision", owner="11-30"),
     Verb("calrun", "vision.follow", kinds=MACHINE, rigs=BOTH, drives=True, lease="lease", args=args("on:bool"), cli="cal vision-follow --on|--no-on",
          summary="Follow: vision Live on and its trusted rows trim each leg it sees off, as increments in any state (host/visiontrim.py: "
-                 "the median of 6 rows past a 3-sigma deadband; off: Live stays); its increments in cal.vision follow", owner="11-30"),
+                 "the median of 6 rows past a 3-sigma deadband, any size; off: Live stays); its increments in cal.vision follow", owner="11-30"),
     Verb("calrun", "step.run", kinds=MACHINE, rigs=BOTH, drives=True, args=args("step:enum(host.caljobs:STEP_RUNS)@ name:slug@"),
          cli="cal step-run STEP NAME", summary="a bring-up step's analysis as a job: validate = the sim-vs-real gate, into the store (13 A8)",
          owner="P2.10"),
