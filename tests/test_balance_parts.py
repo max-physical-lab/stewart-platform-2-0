@@ -1,7 +1,7 @@
 """The plant's parts against the models they port: servo, crank IK, drive, masses.
 
 The servo against the JS it was frozen from (deleted in f116335d; tests/jsfixture.py), the crank IK against space/platform.py's,
-the drive and the masses against the rigid model's mass model (mech/model.py,
+the drive and the masses against the rigid model's mass model (twin/massmodel.py,
 itself pinned to that JS: tests/test_mech_dynamics.py).
 """
 
@@ -12,7 +12,7 @@ import pytest
 from kin.crank import CrankIK, pose_of, pose_rotation
 from plant.params import drive
 from plant.servo import Servo, load
-from mech.model import mech_model
+from twin.massmodel import mech_model
 from space.scene import load_scene
 from tests import jsfixture
 from tests.built import _built
@@ -73,11 +73,11 @@ def test_drive_matches_the_rigid_model(rig_json, mech):
     assert d["inertia"] == pytest.approx(mech.drive_inertia, rel=1e-12)
     assert d["efficiency"] == pytest.approx(mech.efficiency, rel=1e-12)
     assert d["ratio"] == mech.ratio
-    assert fixed["j0"] == pytest.approx(mech.rotor_inertia, rel=1e-12)  # mech/model.py ASSUMED = servo.json
+    assert fixed["j0"] == pytest.approx(mech.rotor_inertia, rel=1e-12)  # twin/massmodel.py ASSUMED = servo.json
 
 
 def test_mjcf_masses_match_the_rigid_model(mjcf_path, rig_json, mech):
-    # both weigh the same parts at twin/materials.json; mech/model.py from meshes,
+    # both weigh the same parts at twin/materials.json; twin/massmodel.py from meshes,
     # MuJoCo from exact B-rep volumes; every leg body is a body of the MJCF
     m = mujoco.MjModel.from_xml_path(str(mjcf_path))
     for i, leg in enumerate(mech.legs):

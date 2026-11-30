@@ -1,7 +1,7 @@
 """Mass properties: OCCT volume integrals per solid × a density by material.
 
 Densities come from the catalog finish via twin/materials.py (the one reader
-of twin/materials.json), which mech/model.py's rigid model weighs with too:
+of twin/materials.json), which twin/massmodel.py's rigid model weighs with too:
 both physics models weigh the same machine. Only moving parts are weighed (the frame is the world); drive
 parts (motor, gearbox) have no density there and fail loudly. Every density is
 ASSUMED until parts are weighed (see the file's doc). The 608 bearings are

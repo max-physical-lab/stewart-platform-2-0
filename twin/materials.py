@@ -1,5 +1,5 @@
 """twin/materials.json, the one reader: every physics model weighs the moving
-parts by catalog finish through here (twin/mass.py for MuJoCo, mech/model.py
+parts by catalog finish through here (twin/mass.py for MuJoCo, twin/massmodel.py
 for the rigid model). No OCCT import: the design workers load it in a fresh
 process each (twin.mass pulls OCP in, ~6 s). The file is read on first use,
 not at import: a kernel module's import closure reads no file (tests/test_jitcache_guard.py).

@@ -50,7 +50,7 @@ def test_combine_rotates_into_body_frame():
 
 
 def test_density_by_finish():
-    # twin/materials.py, which mech/model.py weighs with too: matte = print × fill
+    # twin/materials.py, which twin/massmodel.py weighs with too: matte = print × fill
     assert density("matte") == pytest.approx(materials()["print"]["density"] * materials()["print"]["fill"])
     assert materials()["print"]["fill"] == 0.5  # the parts' infill (user, 2026-10-17)
     assert density("rod") == 2.7 and density("metal") == 7.85 and density("clear") == 1.19
@@ -59,6 +59,6 @@ def test_density_by_finish():
 
 
 def test_the_materials_table_loads_without_occt():
-    # mech/model.py and the design workers import it in fresh processes: OCP costs ~6 s there
-    code = "import sys, twin.materials, mech.model; assert 'OCP' not in sys.modules, 'OCP'"
+    # twin/massmodel.py and the design workers import it in fresh processes: OCP costs ~6 s there
+    code = "import sys, twin.materials, twin.massmodel; assert 'OCP' not in sys.modules, 'OCP'"
     subprocess.run([sys.executable, "-c", code], check=True, cwd=Path(__file__).resolve().parent.parent)

@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from mech.dynamics import Dynamics, ReachBoundary
-from mech.model import ASSUMED, mech_model
+from twin.massmodel import ASSUMED, mech_model
 from space.platform import Platform
 from space.scene import load_scene
 from tests.built import _built

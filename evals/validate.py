@@ -29,7 +29,7 @@ from host.emu.cmachine import CMachine
 from host.rate import RATE
 from host.runner import Runner
 from host.scripts import SCRIPTS
-from mech.model import mech_model
+from twin.massmodel import mech_model
 from kin.crank import CrankIK
 from mech.rigid import simulate
 from space.platform import Platform

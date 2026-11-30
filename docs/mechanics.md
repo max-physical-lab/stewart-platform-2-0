@@ -47,7 +47,7 @@ P = P_ACC（α_cmd·ω > 0，加速）／P_BRK（減速）：電壓限制，高�
 
 模型隱含的伺服剛度 KP·KV·J0 = 2.24 N·m/rad（馬達）→ 曲柄 518 N·m/rad（9.0 N·m/°）：剛度不是量測值，E2 才能定。
 
-## 3. 平台力學（`mech/dynamics.py`、`mech/model.py`、`mech/rigid.py`；測試 `tests/test_mech_dynamics.py`、`tests/test_mech_physics.py`）
+## 3. 平台力學（`mech/dynamics.py`、`twin/massmodel.py`、`mech/rigid.py`；測試 `tests/test_mech_dynamics.py`、`tests/test_mech_physics.py`）
 
 閉鏈剛體動力學，所有連桿、軸叉、頂座、頂板都按 CAD 運動。頂板為 §5 的定案（r 117.5、β 8.9°、e 5 mm，Ø280）。
 

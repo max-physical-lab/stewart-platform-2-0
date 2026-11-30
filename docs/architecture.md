@@ -64,7 +64,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
 | 軸承 | `cad/608zz.step`（供應商模型）、`twin/bearings.py` | 座孔由 CAD 量；質量以規格 12 g 核對 |
 | 伺服 | `web/assets/servo.json`（`npm run servo`，資料來自 `bench/results/`） | `plant/servo.py` 與 `mech/servo_fit.py` 同一組方程（1e-9 測試）；JS 軌跡對照讀凍結檔 `tests/fixtures/js/` |
 | 密度、效率 | `twin/materials.json`（唯一讀取者 `twin/materials.py`） | 列印件填充 0.5 是假設值；換量測值見 [`mechanics.md`](mechanics.md) |
-| 轉子慣量 J0 | `servo.json` `fixed.j0` = `mech/model.py` `ASSUMED.rotor_inertia`（測試核對） | 實測範圍 80–165 g·cm² |
+| 轉子慣量 J0 | `servo.json` `fixed.j0` = `twin/massmodel.py` `ASSUMED.rotor_inertia`（測試核對） | 實測範圍 80–165 g·cm² |
 | 關節極限 | `web/assets/joint_limits.json`（`npm run limits`） | `table` 依腿部 CAD（`legSignature`）；`partners` 依頂板、頂座與參與碰撞零件的簽章；不符即拒用 |
 | 二維間隙表 | `web/assets/clearance.npz`（`npm run clearance`） | 簽章不符或無檔就不用（少一種證明，不會較不安全） |
 | 碰撞網格 | `web/assets/collision.npz`（`twin/deflection.py`） | 判定用它；`model.glb` 是 0.1 mm 弦差的顯示網格。戳記（`GENERATOR`、OCCT 版本）不符即拒用；網格不變的改動用 `python -m twin.restamp` |

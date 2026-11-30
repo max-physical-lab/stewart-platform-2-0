@@ -30,7 +30,7 @@ from space.kin import compose, pose_T
 from core.angle import DEG
 from space.platform import Platform
 
-from .model import Mech
+from twin.massmodel import Mech
 from core.units import G_M as G
 
 H = np.full(6, 1e-3)  # FD step, pose units (mm, deg)

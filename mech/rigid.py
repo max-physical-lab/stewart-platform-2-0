@@ -6,7 +6,7 @@ variant runs on until it has a machine (an MJCF) of its own.
                         tick (exact mean rate, jitter < DT)
   servo (DT):           α_cmd from the fitted cascade (plant/servo.py), torque J0·α_cmd
   drive:                rigid belts, crank torque η·N·J0·α_cmd, rotor + pulleys
-                        reflected (mech/model.py drive_inertia)
+                        reflected (twin/massmodel.py drive_inertia)
   mechanism (model period, 1 ms by default): M(q), g(q), h(q, q̇) at the
                         current state (mech/dynamics.py)
   disturbance:          external wrench w(t) on the platform (N, N·m about the
@@ -26,7 +26,7 @@ from plant.servo import Servo, ceiling
 from space.platform import Platform
 
 from .dynamics import SI, Dynamics
-from .model import Mech
+from twin.massmodel import Mech
 
 
 def _every(period: float, dt: float, what: str) -> int:

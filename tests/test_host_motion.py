@@ -21,7 +21,7 @@ from host.streambudget import StreamBudget, catch_up
 from host.runner import Runner
 from host.setpoint import StreamFilter
 from mech.dynamics import Dynamics as RigidDynamics
-from mech.model import mech_model
+from twin.massmodel import mech_model
 from space.platform import Platform
 from space.scene import load_scene
 
