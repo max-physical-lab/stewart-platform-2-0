@@ -46,7 +46,7 @@ def test_reachable_is_one_corner_and_no_axis_moves_away():
 def test_on_the_wall_a_dragged_plate_slides_and_every_corner_is_certified():
     g = WallGate(background=False)
     g.start(home())
-    target = home() + [0, 0, 0, -40, 0, 30]  # roll past its wall (−17.9 from home), yaw within reach
+    target = home() + [0, 0, 0, -50, 0, 30]  # roll past its wall (−39.2 from home), yaw within reach
     g.stream(target)
     got = [m for m in g.poll() if m[0] == "streamed"]
     assert len(got) >= 2 and got[-1][3]  # the line stopped; it slid on, short of the target still
@@ -69,7 +69,7 @@ def _streamed(g: WallGate, target) -> list:
 
 def test_the_streams_regressions_hold_through_the_slide():
     """tests/test_wall.py's phase-1 examples, through what Stream does (Work.stream: slide)."""
-    for k, end, wall in [(3, -40, -17.9), (1, -80, -34.7)]:
+    for k, end, wall in [(3, -60, -39.2), (1, -120, -63.1)]:  # (home z 32.5, the 108.6 mm crank)
         g = WallGate(background=False)
         g.start(home())
         to = home().copy()

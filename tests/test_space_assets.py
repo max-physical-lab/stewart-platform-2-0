@@ -114,7 +114,7 @@ def test_motion_space_json_is_current_and_self_consistent(current):
 def test_the_tilt_cone_at_zero_is_the_r1_stops_and_widens_with_z0_up_to_reach(kin):
     rows = [run(tilt(kin, kin.platform(), z0)) for z0 in (0, 15, 35, 50)]
     zero, _, mid, high = rows
-    assert abs(zero["cone"] - 10.3) < 0.1 and zero["worst"]["stop"]["joint"] == "R1", zero["worst"]
+    assert abs(zero["cone"] - 15.6) < 0.1 and zero["worst"]["stop"]["joint"] == "R1", zero["worst"]  # (the 108.6 mm crank; 10.3 before)
     assert mid["cone"] > 25 and mid["cone"] > zero["cone"] * 2.5, mid["cone"]
     assert high["worst"]["stop"]["type"] == "reach", high["worst"]
     assert len(zero["reach"]) == DIRECTIONS

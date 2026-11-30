@@ -54,7 +54,7 @@ def test_a_refused_move_leaves_the_stream_where_it_was(safety):
     assert np.allclose(safety.stream([0, 0, 0, 5, 0, 0]), [0, 0, 0, 5, 0, 0])  # walked from that cursor
 
 
-COLD = [0, 0, -20.31, 0, 0, 0]  # a cold machine on its R1 stops (outside the space by the error)
+COLD = [0, 0, -30.25, 0, 0, 0]  # a cold machine on its R1 stops (R1 −25.7° at z −30.25; the space ends at −28.48, by the error)
 
 
 def test_closing_is_a_new_deficit_or_a_grown_one():
