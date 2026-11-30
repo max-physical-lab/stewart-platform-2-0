@@ -35,7 +35,7 @@ gb=$(for f in $files; do awk -v f="$f" '$1 == f { print $2 }' tools/test-gb.txt;
 lane="sh tools/run.sh -m 0.5 $w"
 uv run python -m source.affected --heavy $files && lane="sh tools/run.sh ${gb:+-m $gb} $w"
 if [ "$n" -gt 3 ]; then
-  $lane uv run pytest -q -n 2 --dist worksteal $files || py=$?
+  $lane sh -c 'uv run pytest -q -n "${SP2_WORKERS:-2}" --dist worksteal "$@"' pytest $files || py=$?  # (the lane may grant fewer: inside a lane job)
   # 76: the lane says two workers can never fit this machine (memory outside the lane); one worker is the same gate, slower
   if [ $py -eq 76 ] && [ -n "$lane" ]; then
     echo "test:changed: 2 workers never fit here, rerunning with 1" >&2

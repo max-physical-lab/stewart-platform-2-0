@@ -41,6 +41,36 @@ async def next_msg(ws, kind, timeout=30.0, has=None, **want):
         raise AssertionError(f"no {kind} {want or ''}{has or ''} within {timeout:g} s") from None
 
 
+async def frame_where(ws, pred, timeout=30.0) -> dict:
+    """The first frame on the socket for which `pred(frame)` holds; AssertionError after `timeout` s naming the last other message (a
+    refusal, an error: why it never came). A test that waited with `until` (reading nothing) has frames from before queued: the server
+    skips frames only past its own backlog (hwc.serve.app BACKLOG), and on one computer the socket's buffers hold hundreds first, so
+    `next_msg(ws, "frame")` after a wait is a frame from back then, not the machine now (`fresh` for a frame made from now on)."""
+    said = "nothing"
+
+    async def read():
+        nonlocal said
+        while True:
+            f = await ws.receive()
+            if f.type != aiohttp.WSMsgType.TEXT:
+                raise AssertionError(f"the socket closed (code {f.data}) before the frame: the server's last message: {said}")
+            m = json.loads(f.data)
+            if m.get("type") == "frame":
+                if pred(m):
+                    return m
+            else:
+                said = json.dumps(m)[:300]
+    try:
+        return await asyncio.wait_for(read(), timeout)
+    except TimeoutError:
+        raise AssertionError(f"no frame where {getattr(pred, '__name__', pred)} within {timeout:g} s; the last other message: {said}") from None
+
+
+def fresh(m: dict, since: float) -> bool:
+    """Whether frame `m` was made at or after `since` (time.perf_counter() in this process: the server is in it)."""
+    return m.get("w", -1.0) >= since
+
+
 def run(coro, timeout=150.0):
     """A test's coroutine to its end, or a failure after `timeout` s (a hang in the server's cleanup is a failure, not a stuck lane)."""
     async def bounded():
@@ -73,9 +103,42 @@ async def emu_server(booted: bool = False, camera: str | None = None):
         Session.open = classmethod(real)  # pyright: ignore[reportAttributeAccessIssue] -- the patch undone
 
 
+class Pumped:
+    """A test's socket read all the time by a task of its own, its messages queued for `receive`: aiohttp answers the server's pings only
+    inside receive(), and the hub drops a page whose ping goes unanswered (hwc.serve.app HEARTBEAT 10 s, half of it to answer). A test
+    that waits with `until` reads nothing meanwhile: its page was dropped (the lease freed, its script held, its socket closed)."""
+
+    def __init__(self, ws):
+        self.ws, self.q = ws, asyncio.Queue()
+        self.task = asyncio.get_running_loop().create_task(self._pump())
+
+    async def _pump(self):
+        while True:
+            m = await self.ws.receive()
+            self.q.put_nowait(m)
+            if m.type in (aiohttp.WSMsgType.CLOSE, aiohttp.WSMsgType.CLOSING, aiohttp.WSMsgType.CLOSED, aiohttp.WSMsgType.ERROR):
+                return
+
+    async def receive(self, timeout=None):
+        return await (self.q.get() if timeout is None else asyncio.wait_for(self.q.get(), timeout))
+
+    async def close(self, **kw):
+        r = await self.ws.close(**kw)
+        self.task.cancel()
+        return r
+
+    def __getattr__(self, name):  # send_str, closed, close_code, ...: the socket's own
+        return getattr(self.ws, name)
+
+
 @contextlib.asynccontextmanager
 async def _served(app):
     async with TestClient(TestServer(app)) as c:
+        connect = c.ws_connect
+
+        async def pumped(*a, **k):
+            return Pumped(await connect(*a, **k))
+        c.ws_connect = pumped  # pyright: ignore[reportAttributeAccessIssue] -- every page of the test answers the hub's pings
         hub = app[HUB]
         ws = await c.ws_connect("/ws")  # the first page waits for the build; it is the caller's `warm`
         await next_msg(ws, "hello", 120)

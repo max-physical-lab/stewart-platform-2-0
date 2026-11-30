@@ -191,6 +191,17 @@ def test_a_job_wider_than_the_lane_runs_with_the_processes_that_fit(tmp_path):
         assert f"lane: {taken} of {slots} slots" in r.stderr and "do not fit the lane" in r.stderr
 
 
+def test_a_lane_inside_a_lane_job_runs_in_its_grant_with_no_second_admission(tmp_path):
+    """11-30: test:changed under a lane job asked the lane for 12 slots while its parent held 8 and waited for that parent for good. Inside
+    a job (SP2_LANE_HELD) lane.sh runs at once, clamped to the parent's slots: here the lane is full (the parent holds all 4)."""
+    inner = f"sh {LANE} -m 2.9 2 sh -c 'echo inner $SP2_WORKERS $SP2_LANE_HELD'"
+    e = env(tmp_path, 4, None)
+    r = subprocess.run(["sh", str(LANE), "-m", "1", "2", "sh", "-c", f"echo outer $SP2_LANE_HELD; {inner}"], env=e, capture_output=True,
+                       text=True, timeout=60)
+    assert r.returncode == 0 and r.stdout.split("\n")[:2] == ["outer 4", "inner 1 4"], (r.stdout, r.stderr)
+    assert "inside a lane job's grant (4 slots)" in r.stderr and "waiting" not in r.stderr
+
+
 @pytest.mark.parametrize(("cap", "want"), [(None, "40"), ("6", "6")])
 def test_the_slot_cap_applies_only_when_set(tmp_path, cap, want):
     """No 8-slot cap any more: SP2_LANE_SLOTS=40 stays 40; SP2_LANE_CAP, when set, holds it."""

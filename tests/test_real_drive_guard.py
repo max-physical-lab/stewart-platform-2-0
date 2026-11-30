@@ -45,7 +45,7 @@ def test_a_stop_while_the_script_is_certified_starts_nothing(monkeypatch):
             await a.send_str(json.dumps({"type": "power", "action": "stop"}))
             await until(lambda: live.session.status().state != "on", 30)
             go.set()
-            assert "Enable it first" in (await next_msg(a, "refused", re="script"))["message"]
+            assert "a Stop came while it was certified" in (await next_msg(a, "refused", re="script"))["message"]  # the Stop epoch (DV6), before the power check
             assert isinstance(live.session.host.mode, Hold) and live.session.mode == "hold"
             await a.close()
     try:
@@ -136,10 +136,10 @@ def test_a_stop_during_certification_voids_the_start_even_after_reenable(monkeyp
             await _until_set(entered, 120)
             await a.send_str(json.dumps({"type": "power", "action": "stop"}))
             await until(lambda: live.session.status().state == "stopped", 30)
-            await a.send_str(json.dumps({"type": "power", "action": "enable"}))
-            await until(lambda: live.session.status().state == "on", 60)
+            await a.send_str(json.dumps({"type": "power", "action": "enable"}))  # queued behind the certification (one command at a time)
             go.set()
             assert "a Stop came while it was certified" in (await next_msg(a, "refused", re="script"))["message"]
+            await until(lambda: live.session.status().state == "on", 60)  # the Enable after it: on, and still nothing of the voided run
             assert "a Stop came" in str(seen[0]) and not isinstance(live.session.host.mode, ScriptRun)
             await a.close()
     try:

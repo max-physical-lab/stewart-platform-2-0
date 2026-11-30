@@ -492,7 +492,7 @@ P2.8（受 U-P2-1 決定，大綱）
 
 **檔案**：改 `host/shadow/feed.py`。
 
-**行為**：attach 時、spawn 子行程**之前**取 `baseline = runner.recent(8000)`。`recent().p99_ms > max(1.5 × baseline, baseline + 0.1)` 連續 2 s、或任何新 overrun → 暫停：摘 tap、清 Worker gate（子行程在下次 call 前停住，零 CPU；`worker.py` 的 gate 以輪詢 `Flag.wait` 實作，`:83-88`）、狀態 `paused`＋why。低於 1.2× 基線連續 10 s 才恢復並重新錨定。**不用 SIGSTOP**（子行程可能持鎖時被停）。
+**行為**（X78：G474 報 `off` 時不設閘，`Lateness.disarm`）：attach 時、spawn 子行程**之前**取 `baseline = runner.recent(8000)`。`recent().p99_ms > max(1.5 × baseline, baseline + 0.1)` 連續 2 s、或任何新 overrun → 暫停：摘 tap、清 Worker gate（子行程在下次 call 前停住，零 CPU；`worker.py` 的 gate 以輪詢 `Flag.wait` 實作，`:83-88`）、狀態 `paused`＋why。低於 1.2× 基線連續 10 s 才恢復並重新錨定。**不用 SIGSTOP**（子行程可能持鎖時被停）。
 
 **測試**：`tests/test_realrun_recent.py`（純、合成 `late` 環）；`tests/test_shadow_emu.py::test_pauses_on_tick_lateness`：monkeypatch `runner.recent` 回報 p99 5 ms，2.5 s 內 `paused`，之後恢復並重新錨定。
 

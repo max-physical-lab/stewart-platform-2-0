@@ -27,7 +27,7 @@ LATE_X, CALM_X = 1.5, 1.2  # × the baseline p99: over LATE_X (and + 0.1 ms) is 
 
 
 class Lateness:
-    """P2.6: the feed pauses when the tick runs late (p99 over max(LATE_X × baseline, baseline + 0.1) ms for PAUSE_S, or a new
+    """P2.6, while the machine is not off (`disarm` when it is): the feed pauses when the tick runs late (p99 over max(LATE_X × baseline, baseline + 0.1) ms for PAUSE_S, or a new
     overrun) and resumes once p99 has stayed under CALM_X × baseline for RESUME_S. Pure: update() takes the readings and
     returns "pause", "resume" or None. No readings yet (p99 None): nothing decided."""
 
@@ -38,6 +38,13 @@ class Lateness:
         self.over_since: float | None = None
         self.calm_since: float | None = None
         self.why: str | None = None  # the pause's reason, None while running
+
+    def disarm(self, overruns: int) -> str | None:
+        """The machine is off: a late tick drives nothing, so nothing pauses (overruns then come from the host's load, not the shadow's,
+        and the rule would hold the shadow paused for as long as anything else runs). "resume" when it was paused; counts start afresh."""
+        was = self.why
+        self.overruns, self.why, self.over_since, self.calm_since = overruns, None, None, None
+        return None if was is None else "resume"
 
     def update(self, t: float, p99: float | None, overruns: int) -> str | None:
         new_overrun = overruns > self.overruns
@@ -139,6 +146,13 @@ class ShadowFeed:
                 except Exception as e:  # noqa: BLE001 — the block says why; the thread goes on
                     self.error = f"{type(e).__name__}: {e}"
 
+    def _off(self) -> bool:
+        """P2.6 guards the tick while it drives: armed unless the G474 says off (a status that cannot be read is not off)."""
+        try:
+            return self.live.session.status().state == "off"
+        except Exception:  # noqa: BLE001 — no status: armed
+            return False
+
     def tick(self) -> None:
         """One feed step: the records the tap holds, and the facts, to the child (one call at a time). While the tick runs late
         (P2.6) the feed is paused: the tap is off the machine and the child's gate is closed, so it holds with no CPU."""
@@ -146,7 +160,8 @@ class ShadowFeed:
             return
         if self.lateness is not None:
             r = self.live.session.runner.recent()
-            ev = self.lateness.update(time.perf_counter(), r["p99_ms"], r["overruns"])
+            ev = (self.lateness.disarm(r["overruns"]) if self._off()
+                  else self.lateness.update(time.perf_counter(), r["p99_ms"], r["overruns"]))
             if ev == "pause":
                 self.live.session.machine.tap = None
                 self.worker.gate.clear()

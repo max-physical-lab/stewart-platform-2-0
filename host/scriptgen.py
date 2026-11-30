@@ -7,7 +7,8 @@ roll, pitch, yaw deg); one number is every axis.
   chirp(amp, f0, f1, secs, ramp)         a sine sweeping f0 -> f1 Hz on every axis given
 
 Discrete motion is the host's `move` (host/realmove.py), not a script. How fast a script may turn a crank is the one speed rule of a
-start (host/realscripts.py): `crank_peak` measures it, `stretched` slows a script down to it (the same path, in more time)."""
+start (host/realscripts.py): `crank_motion` measures it (the fastest crank and its largest acceleration, X68), `speed` finds the slow-down
+that holds both caps, `stretched` slows a script down to it (the same path, in more time: speed / k, acceleration / k²)."""
 
 from __future__ import annotations
 
@@ -15,6 +16,8 @@ import numpy as np
 from scipy import signal
 
 
+from .accel_bound import A_LIM
+from .accel_check import peak_accel
 from .scripts import Script, smoothstep
 
 PHI = (1 + 5**0.5) / 2
@@ -89,21 +92,27 @@ def chirp(amp, f0: float, f1: float, secs: float, ramp: float = 2.0) -> Script:
     return Script(f"chirp {f0:g}→{f1:g} Hz, {secs:g} s", trajectory, secs)
 
 
-def crank_peak(script: Script, home, rate: float, crank_q) -> float:
-    """The fastest crank turn (deg/s) of `script` about `home`, sampled at the host's `rate`; `crank_q(pose)` the cranks (rad) or None."""
-    home, dt = np.asarray(home, float), 1.0 / rate
-    prev, peak = None, 0.0
-    for i in range(int(script.duration * rate) + 1):
-        q = crank_q(home + script.trajectory(i * dt))
+def crank_motion(script: Script, home, rate: float, crank_q) -> tuple[float, float]:
+    """(the fastest crank turn deg/s, the largest crank acceleration deg/s²) of `script` about `home`: its continuous peaks, sampled FINE times
+    the host's `rate` (the rest before and after counted: accel_check.peak_accel; the way home arrives at rest, the script fades to it).
+    Continuous, not at the tick: a tick's reading is a weighted mean of the acceleration around it (the guard's three-point formula,
+    host/accel_check.py), at most this peak whatever the ticks' phase or a late tick; one tick phase measured is not. `crank_q(pose)`: the
+    cranks (rad) or None."""
+    home, dt = np.asarray(home, float), 1.0 / (rate * FINE)
+    th = []
+    for i in range(int(round(script.duration / dt)) + 1):
+        q = crank_q(home + script.trajectory(min(i * dt, script.duration)))
         if q is None:
             raise ValueError(f"{script.label}: out of reach at {i * dt:.2f} s")
-        if prev is not None:
-            peak = max(peak, float(np.degrees(np.abs(q - prev).max()) / dt))
-        prev = q
-    return peak
+        th.append(np.degrees(q))
+    path = np.array(th)
+    v = float(np.abs(np.diff(path, axis=0)).max() / dt) if len(path) > 1 else 0.0
+    return v, peak_accel(path, dt)[0]
 
 
 _DYN: list = []  # the planner's Dynamics, built once per process (the certify worker's)
+FINE = 8  # samples per host tick for a script's continuous peaks: the central second difference reads a peak low by about (2πf·h)²/12;
+#   Excite ×0.25 (11-30): 3,961.3 deg/s² at 8, 3,962.7 at 32 (0.04 %), the tick itself 3,916.9 (1.2 % low)
 
 
 def speed(script: Script, home, rate: float, vmax: float | None) -> dict:
@@ -119,8 +128,10 @@ def speed(script: Script, home, rate: float, vmax: float | None) -> dict:
     dyn = _DYN[0]
     ceiling = float(np.degrees(dyn.rpm_max * RPM / dyn.drive["ratio"]))
     cap = min(ceiling, vmax or ceiling)
-    peak = crank_peak(script, home, rate, dyn.crank_q)
-    return {"peak": peak, "cap": cap, "k": max(1.0, peak / cap)}
+    peak, acc = crank_motion(script, home, rate, dyn.crank_q)
+    # 11-30: the speed rule alone certified scripts (X77): the acceleration cap (X68) is the script's too. Slowing by k divides the
+    # continuous peaks by k and k² exactly (the same path in k times the time)
+    return {"peak": peak, "cap": cap, "k": max(1.0, peak / cap, float(np.sqrt(acc / A_LIM))), "accel": acc}
 
 
 def stretched(script: Script, k: float) -> Script:

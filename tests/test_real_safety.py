@@ -14,7 +14,7 @@ import pytest
 from host import reallive, realframe
 from host.host import Follow, Hold
 
-from tests.realws import SlowEnable, emu_server, next_msg, run, until
+from tests.realws import SlowEnable, emu_server, frame_where, next_msg, run, until
 
 
 def ticking(live) -> bool:
@@ -203,7 +203,7 @@ def test_a_frame_made_past_its_slot_is_counted_and_told_not_made_up(monkeypatch)
             ws = await c.ws_connect("/ws")
             await next_msg(ws, "hello")
             await until(lambda: live.late_frames >= 2, 20)
-            f = await next_msg(ws, "frame", timeout=20)
-            assert isinstance(f["host"]["late_frames"], int) and f["host"]["late_frames"] >= 2
+            f = await frame_where(ws, lambda m: m["host"]["late_frames"] >= 2, 20)  # (the frames queued meanwhile are from before: realws.frame_where)
+            assert isinstance(f["host"]["late_frames"], int)
             await ws.close()
     run(go())

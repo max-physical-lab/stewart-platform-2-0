@@ -125,18 +125,20 @@ def document(rig: dict, run: Run, trim, name: str, label: str, meta: dict, sent:
     return doc
 
 
-def make(run: Run, trim, name: str, label: str, meta: dict, out: str, sent: list | None = None) -> dict:
+def make(run: Run, trim, name: str, label: str, meta: dict, out: str, sent: list | None = None, tapes: str | None = None) -> dict:
     """The recording's files, made in the certify worker (host/certify.py Walks.save_run): the tape (the record: an exclusive write, a name
     taken is a FileExistsError) and the hwc.run/1 document the replay page plays, from the same Run (hwc.run.write checks it against the
     rig's robot document; the run list, index.json, made again) -> {name, path, samples}. meta.git and meta.calibration_sha (the source's
-    commit, the calibration file as it is now) come from the tape's provenance builder, the same as a legs run's header."""
+    commit, the calibration file as it is now) come from the tape's provenance builder, the same as a legs run's header. `out` and `tapes`
+    (default: this process's paths.tapes_dir()) are the session's folders, passed in: the certify worker is a process started once, its
+    environment the first session's (11-30: a test's SP2_STATE_DIR set later sent its tape elsewhere and the recording never came)."""
     from hwc import run as hwcrun  # noqa: PLC0415
 
     from . import robotjson  # noqa: PLC0415
     from .realsession import rig_of  # noqa: PLC0415
 
     rig, out_dir = rig_of(), Path(out)
-    tpath = tape_path(name)
+    tpath = tape_path(name) if tapes is None else Path(tapes) / f"{name}.tape.jsonl.gz"
     tpath.parent.mkdir(parents=True, exist_ok=True)
     out_dir.mkdir(parents=True, exist_ok=True)
     meta = {**meta, "git": tape.static_provenance()["git"], "calibration_sha": tape.calibration_identity()["calibration_sha"]}
@@ -163,6 +165,7 @@ def save_soon(live, rec: Recording, ended: str) -> None:
             live._out({"type": "error", "message": f"record {rec.name}: {type(e).__name__}: {e}"})
     try:
         walks = certify.worker(live.session.ready()[0].signature)
-        walks.call("save_run", rec.run(), rec.trim, rec.name, rec.label, {**rec.meta, "ended": ended}, str(paths.runs_dir()), rec.sent).add_done_callback(told)
+        walks.call("save_run", rec.run(), rec.trim, rec.name, rec.label, {**rec.meta, "ended": ended}, str(paths.runs_dir()), rec.sent,
+                   str(paths.tapes_dir())).add_done_callback(told)
     except Exception as e:  # noqa: BLE001
         live._out({"type": "error", "message": f"record {rec.name}: {type(e).__name__}: {e}"})

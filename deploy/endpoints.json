@@ -9,7 +9,7 @@
     "scratch1":  {"host": "felix", "port": 8711, "bind": "tailnet"},
     "scratch2":  {"host": "felix", "port": 8739, "bind": "tailnet"},
     "sim":       {"host": "felix", "port": 8730, "bind": "tailnet", "label": "com.stewart2.sim", "page": "/control.html"},
-    "real":      {"host": "felix", "port": 8731, "bind": "tailnet", "label": "com.stewart2.real", "page": "/control.html"},
+    "real":      {"host": "felix", "port": 8731, "bind": "tailnet", "label": "com.stewart2.real", "page": "/control.html", "views": ["both"]},
     "legsd":     {"host": "felix", "port": 8740, "bind": "tailnet", "retire": "P1.8", "live": false},
     "bench":     {"host": "local", "port": 8745, "bind": "loopback"},
     "camsrv":    {"host": "felix", "port": 8750, "bind": "tailnet", "retire": "P3.10"},

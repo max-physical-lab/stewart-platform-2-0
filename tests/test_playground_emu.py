@@ -3,12 +3,13 @@ on the emulated hub, from a GUI connection (`?role=gui` with the server's own Or
 refused as the host says, the hello says EMU, a release does what frame.power_can said it would, and claim.take is a person's (U2)."""
 
 import json
+import time
 from pathlib import Path
 
 from host.host import Hold
 from ident.calibrate import HOME
 
-from tests.realws import emu_server, next_msg, run, until
+from tests.realws import emu_server, frame_where, fresh, next_msg, run, until
 
 STEPS = json.loads((Path(__file__).parent / "fixtures" / "playground_msgs.json").read_text())["steps"]
 
@@ -40,8 +41,8 @@ async def _then(ws, live, hub, me, step, can):
     elif then == "stopped":
         await until(lambda: s.status().state == "stopped", 30)
     elif then == "as_power_can":  # the page showed Release as the host said: it is taken, or refused with that code's words
-        if can is None:
-            await until(lambda: s.status().state == "off", 30)
+        if can is None:  # (read through the frames: a refusal that comes instead is named, not a bare timeout)
+            await frame_where(ws, lambda m: s.status().state == "off", 30)
         else:
             assert (await next_msg(ws, "refused", re="power"))["message"]
     else:
@@ -58,7 +59,8 @@ def test_the_playgrounds_messages_on_the_emulated_hub():
                 msg = dict(step["msg"])
                 if "dz" in step:
                     msg["target"] = _target(step)
-                can = (await next_msg(ws, "frame"))["power_can"]["release"]
+                now = time.perf_counter()
+                can = (await frame_where(ws, lambda m, now=now: fresh(m, now)))["power_can"]["release"]  # the machine now, not a queued frame
                 await ws.send_str(json.dumps(msg))
                 await _then(ws, live, hub, hello["you"], step, can)
             await ws.close()
@@ -75,7 +77,7 @@ def test_a_person_takes_the_lease_an_agent_cannot():
             gui, hello = await _gui(c)
             f = await next_msg(gui, "frame")
             assert f["lease"]["holder"] == ya and f["lease"]["who"] == "bench"
-            assert f["machine"] == {"kind": "emu", "link": "connected", "why": None, "device": None}  # the pill's (P1.13)
+            assert f["machine"] == {"kind": "emu", "link": "connected", "why": None, "device": None, "sn": None}  # the pill's (P1.13; sn: real:sn:'s)
             await gui.send_str(json.dumps({"type": "power", "action": "enable"}))
             assert f"(#{ya}) has control" in (await next_msg(gui, "refused", re="power"))["message"]  # hwc's words (hwc.serve.lease)
             await agent.send_str(json.dumps({"type": "claim", "action": "take"}))

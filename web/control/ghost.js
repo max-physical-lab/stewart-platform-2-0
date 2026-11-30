@@ -13,7 +13,9 @@
 //     host.targetJoints, a run's setpoint_joints); the same again draws nothing.
 // Options make another one (the shadow simulator's, docs/unify-plan 05): its
 // own color token, opacity, scene name (name, name-legs) and draw order; the
-// defaults are the target ghost's.
+// defaults are the target ghost's. solid: opaque (the Both view's machine
+// beside the real one, compare/twin.js); parent: the group it is drawn in
+// (default the scene: a parent's placement moves the whole copy).
 // One mesh per rigid body (the plate, each leg's crank … mount: 37 draw calls
 // instead of 145), since the parts of a body share one placement (checked
 // when the ghost is built).
@@ -25,7 +27,7 @@ const OPACITY = 0.28;
 const COARSE = 0.012; // a faint copy needs no detail: each body's merged geometry simplified within this bound (of the body's extent)
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
-export function makeGhost(app, { token: tok = '--stage-ghost', opacity = OPACITY, name = 'ghost', order = 2 } = {}) {
+export function makeGhost(app, { token: tok = '--stage-ghost', opacity = OPACITY, name = 'ghost', order = 2, solid = false, parent = null } = {}) {
   const { v, rig, parts } = app, { THREE } = v;
   const MOUNT = rig.bodies.length - 1; // the last chain body, bolted to the plate
   if (rig.bodies[MOUNT] !== 'mount') throw new Error(`ghost: the chain's last body is ${rig.bodies[MOUNT]}, not the mount`);
@@ -48,8 +50,8 @@ export function makeGhost(app, { token: tok = '--stage-ghost', opacity = OPACITY
     const odd = ids.find((id) => home.get(id) !== home.get(ids[0]));
     if (odd !== undefined) throw new Error(`ghost: part ${odd} does not move with part ${ids[0]}`);
   }
-  const material = new THREE.MeshStandardMaterial({ color: token(tok) || '#9ccdf2',
-    transparent: true, opacity, depthWrite: false, roughness: 0.4, metalness: 0 });
+  const material = new THREE.MeshStandardMaterial({ color: token(tok) || '#9ccdf2', roughness: 0.4, metalness: 0,
+    ...(solid ? {} : { transparent: true, opacity, depthWrite: false }) });
   const root = new THREE.Group(), legs = new THREE.Group(); // legs: crank … fork, the host's joints
   root.name = name;
   legs.name = `${name}-legs`;
@@ -65,7 +67,7 @@ export function makeGhost(app, { token: tok = '--stage-ghost', opacity = OPACITY
     else (links[b.i] ??= [])[b.k] = m;
     (b.i === undefined || b.k === MOUNT ? root : legs).add(m);
   }
-  v.scene.add(root);
+  (parent ?? v.scene).add(root);
   v.stage.watchTheme(() => { material.color.set(token(tok) || '#9ccdf2'); v.render(); });
 
   const put = (m, { R, t }) => {

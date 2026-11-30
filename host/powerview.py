@@ -28,13 +28,14 @@ def view(host, machine: RealMachineLike, *, failed=None, lock=None) -> View:
     with lock if lock is not None else contextlib.nullcontext():
         got = host.reads(host.t, np.zeros(6))
         q = None if host.enc is None else np.array(host.enc.q, float)
+        speed = None if host.enc is None else float(np.abs(host.enc.qd).max())
     reads_age = tilt = None
     if got is not None:
         pose, age = got
         reads_age, tilt = float(np.max(age)), float(np.abs(pose[3:5]).max())
     known = q is not None and bool(np.isfinite(q).all())
     return View(st.state, tuple(st.drives), bool(st.clearable), int(getattr(machine, "qok", QOK_ALL)), getattr(machine, "lost", None),
-                host.lost, reads_age, tilt, known, failed)
+                host.lost, reads_age, tilt, known, failed, speed)
 
 
 def crank(eng, now: float) -> View:

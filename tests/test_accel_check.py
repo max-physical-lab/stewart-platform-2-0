@@ -66,6 +66,15 @@ def test_the_runtime_guard_passes_a_smooth_path_and_stops_a_velocity_step():
             g.push(i / RATE, np.full(6, q))
 
 
+def test_a_late_tick_is_not_read_as_acceleration():
+    """11-30: 4,000 deg/s² sampled at the ticks with one tick a period late (dt 2/RATE then 1/RATE): the second divided difference reads
+    4,000 (the time between the two velocities is (dt + dt_prev)/2); Δv/dt alone read it 1.5× (6,000: past the cap, the host stopped)."""
+    g, acc = accel_check.AccelGuard(), 4000.0
+    times = [i / RATE for i in range(10)] + [11 / RATE + i / RATE for i in range(10)]  # tick 10 never came
+    for t in times:
+        g.push(t, np.radians(np.full(6, 0.5 * acc * t * t)))
+
+
 def test_the_guard_needs_two_ticks_for_a_reference_then_checks():
     g = accel_check.AccelGuard()
     g.push(0.0, np.zeros(6))

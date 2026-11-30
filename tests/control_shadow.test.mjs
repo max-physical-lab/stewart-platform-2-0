@@ -87,3 +87,33 @@ test('the window\'s summary is in degrees and milliseconds; the feed sample is t
   assert.ok(Math.abs(got.cmdLagRms - (0.1 * 180 / Math.PI) / Math.sqrt(6)) < 1e-9);  // one leg 0.1 rad off: its rms over six
   assert.equal(win.sample({ shadow: null, host: null }).shadowRms, null);
 });
+
+test('Both (?view=both): the twin is the shadow, never faded, and a hello with the shadow off turns it on', () => {
+  const f = fakes(), sent = [];
+  const twin = shadowTwin({}, {}, { send: (m) => sent.push(m), feed: {}, build: f.build, win: f.win, twin: { ghost: f.ghost } });
+  twin.hello({ shadow: { on: false } });
+  assert.equal(f.builds.length, 0, 'the Both view brings its own machine');
+  assert.deepEqual(sent, [{ type: 'shadow', action: 'on' }]);
+  twin.hello({ shadow: { on: true } });
+  assert.equal(sent.length, 1, 'on already: nothing sent');
+  f.log.length = 0;
+  twin.frame({ shadow: block({ lag_s: 10 * LAG_FADE }) });
+  assert.ok(!f.log.some(([k]) => k === 'alpha'), 'a lagging shadow is still a whole machine');
+  assert.deepEqual(f.log.filter(([k]) => k === 'place')[0][1], [1, 2, 3, 0, 0, 0]);
+  const shown = () => f.log.filter(([k]) => k === 'visible').at(-1);
+  f.log.length = 0;
+  twin.frame({ shadow: block({ state: 'off', hidden: { pose: [4, 5, 6, 0, 0, 0] } }) });  // the verdict's off (the real machine is off)
+  assert.deepEqual([shown(), f.log.find(([k]) => k === 'place')[1]], [['visible', true], [4, 5, 6, 0, 0, 0]], 'still a machine, drawn');
+  f.log.length = 0;
+  twin.frame({ shadow: { state: 'paused', why: 'the tick overran its period', t: null } });
+  assert.deepEqual([shown(), f.log.some(([k]) => k === 'place')], [['visible', true], false], 'paused: where it last was');
+  twin.frame({ shadow: null });
+  assert.deepEqual(shown(), ['visible', false], 'the shadow off: no machine');
+});
+
+test('Both: a twin never placed is not shown while the shadow is paused', () => {
+  const f = fakes();
+  const twin = shadowTwin({}, {}, { send() {}, feed: {}, build: f.build, win: f.win, twin: { ghost: f.ghost } });
+  twin.frame({ shadow: { state: 'paused', why: 'the tick overran its period', t: null } });
+  assert.deepEqual(f.log.filter(([k]) => k === 'visible').at(-1), ['visible', false]);
+});

@@ -35,7 +35,8 @@ CODES = {
     "lag": "the ball's lag fit failed",
 }
 HINTS: dict[str, str] = {}  # code -> a host.client command line that resolves it (12 §6 test_every_hint_parses); none yet
-RUNS = ("idle", "move", "script")  # the S0 modes: what the real host runs today (docs/bringup.md §3)
+RUNS = ("idle", "move", "script", "stream")  # what the real host runs today (docs/bringup.md §3: S0; and Stream, the wall's: host/streamverb.py).
+# Stream was missing: `mode stream` was refused ("one of [...stream...]": realcmd runs only these) and a frame said idle (realframe)
 STEP_NEEDS: dict[str, tuple[str, ...]] = {}  # mode -> calibration steps it needs; balance (S2) runs at its bring-up tier without them
 BALLS: dict[str, tuple[str, ...]] = {}  # mode -> the balls it takes (unlisted: any)
 TILT_MODES = ("balance",)  # the modes with a tilt cap (the twin's Balance cone)
