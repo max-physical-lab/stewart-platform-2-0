@@ -22,7 +22,10 @@ Taken over faster than W (a planned move cut short: its peak is past W), the
 filter first brakes along v until the crank rates are back within W, never
 a jump in speed: as hard as the room left by the extra chatter, (over − 1)·C,
 allows (at least BRAKE_MIN of it), so the brake firms up as it slows.
-ωn sets how quickly a held target is reached (≈ 4.7/ωn s to 1 %).
+ωn sets how quickly a held target is reached (≈ 6.6/ωn s to 1 %, measured: 144 ms at 50).
+A step too large for the room to follow linearly is approached at the speed
+the room can stop, √(2A·|e|) (setpoint_kernel.shape_accel, ArduPilot's
+sqrt_controller), so a raised ωn never runs past a large step.
 
 The step's arithmetic is host/setpoint_kernel.py (numba, bit for bit what numpy
 computed there: 55 → 6 µs a tick at 800 Hz, 44 → 5 ms of every sim second); this
@@ -40,7 +43,11 @@ from .streamparts import Budget, GravityLimit, Local
 
 from .setpoint_kernel import BRAKE_MIN, MOVING, SNAP  # noqa: F401 (BRAKE_MIN, SNAP re-exported: the filter's constants)
 
-OMEGA = 25.0  # rad/s: ~0.19 s to settle on a released slider
+# rad/s: the setpoint's bandwidth, bounded by what it reconstructs: the page's targets, a 60 Hz staircase (the drives' loop is 250-330
+# rad/s, ζ 0.3: not binding). (50/377)² = 1.8 % of the stair's fundamental passes. Measured on the filter (11-30, a ±8 mm sine sent at
+# 60 Hz; peak acceleration held to the room at every ωn): 25 → 50 lag 86 → 46 ms, 1 Hz gain 0.935 → 0.982, a 10 mm step 90 % in
+# 156 → 85 ms and 99 % in 270 → 144 ms. Past ~60 the stair's acceleration ripple starts to show (docs/unify-plan/17-limits.md row 4)
+OMEGA = 50.0
 MAX_DT = 0.01  # s
 # s of host time between budget evaluations while moving (a dynamics model,
 # ~1 ms): the crank rates overrun W by the change of J in between, measured

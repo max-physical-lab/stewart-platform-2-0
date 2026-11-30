@@ -68,7 +68,7 @@ class Numpy(StreamFilter):
             if self.braking and not self.moving():
                 self.braking = False
             return self.x.copy()
-        a = self.omega ** 2 * (self.target - self.x) - 2 * self.omega * self.v
+        a = self._shaped(J, room)
         a_cap = np.full(6, self.budget.a_crank)
         v = self.v + _fit(J, a, a_cap, _cap(self.local.peak(a), room)) * a * dt
         v *= _fit(J, v, w_cap)
@@ -82,6 +82,24 @@ class Numpy(StreamFilter):
         if self.braking and not self.moving():
             self.braking = False
         return self.x.copy()
+
+
+    def _shaped(self, J, room):
+        """setpoint_kernel.shape_accel in numpy: its sums in its order (a loop, not BLAS's dot)."""
+        assert self.local is not None
+        e = self.target - self.x
+        nn = 0.0
+        for k in range(6):
+            nn += e[k] * e[k]
+        n = np.sqrt(nn)
+        if n > 0:
+            u = e / n
+            A = kern.SHAPE * _fit(J, u, np.full(6, self.budget.a_crank), _cap(self.local.peak(u), room, np.inf))
+            p = 2 * self.omega * 0.25
+            lin = A / (p * p)
+            if n > lin:
+                return 2 * self.omega * (np.sqrt(2 * A * (n - lin / 2)) / n * e - self.v)
+        return self.omega ** 2 * e - 2 * self.omega * self.v
 
 
 @pytest.fixture(scope="module")

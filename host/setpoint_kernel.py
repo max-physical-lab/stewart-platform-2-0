@@ -34,6 +34,9 @@ from source.jitcache import fresh
 fresh(__file__)
 
 BRAKE_MIN = 0.1  # of the room
+SHAPE = 0.8  # of the acceleration the room allows along the error: the share the shaped approach (shape_accel) decelerates at, the
+# rest left for the velocity loop's own catch-up. Swept 11-30 (synthetic room 2000/200, steps 3–100 mm, ωn 50/75): at 1.0 it runs
+# past the target (0.03–2.0 mm), at 0.9 and 0.8 never; 0.9 is < 1 % faster, so 0.8 keeps the margin (tests/test_setpoint_reversal.py)
 SNAP = 1e-4  # mm, deg: closer than this and slower than MOVING: at the target
 MOVING = 1e-3  # mm/s, deg/s: faster than this on some axis is still on its way
 J0, A0, VA0, VT0, R0 = 0, 36, 72, 108, 144  # offsets in the pack: J, A, VA (6×6, rows), Vᵀ (k, leg), room (6)
@@ -129,6 +132,34 @@ def is_still(x, v, target):
 
 
 @numba.njit(cache=True, error_model="numpy")
+def shape_accel(x, v, target, P, y, AC, w2, tw, a, pk, c, u):
+    """The spring's acceleration into a: ωn²·e − 2ωn·v (e = target − x) near the target; past e_lin = A/p² (p = ωn/2, A = SHAPE of
+    the acceleration the room and the crank's cap allow along e) the velocity it pulls toward, p·e, becomes √(2A(|e| − e_lin/2))·ê
+    (ArduPilot's sqrt_controller: the approach the room can stop). A step the room caps is otherwise a linear spring held to a
+    fraction of its pull: it reaches the target at a speed it cannot stop and runs past it (9.4 mm on a 30 mm step at ωn 50,
+    room 2000). pk, c, u: scratch."""
+    nn = 0.0
+    for i in range(N):
+        u[i] = target[i] - x[i]
+        nn += u[i] * u[i]
+    n = np.sqrt(nn)
+    if n > 0:
+        for i in range(N):
+            u[i] = u[i] / n
+        _peak(P, y, u, pk, c)
+        A = SHAPE * _fit(P, u, AC, _cap(pk, P[R0:R0 + N], np.inf), c)
+        p = tw * 0.25
+        lin = A / (p * p)
+        if n > lin:
+            g = np.sqrt(2 * A * (n - lin / 2)) / n
+            for i in range(N):
+                a[i] = tw * (g * (target[i] - x[i]) - v[i])
+            return
+    for i in range(N):
+        a[i] = w2 * (target[i] - x[i]) - tw * v[i]
+
+
+@numba.njit(cache=True, error_model="numpy")
 def step(x, v, target, P, y, W, C, AC, w2, tw, dt, nx, nv, S, braking):
     """One filter step (host/setpoint.py `StreamFilter.at`): x, v -> nx, nv. S: scratch. braking: a target flipped behind the stream
     while it moved (StreamFilter.set): the step brakes v to a stop at the room, never through zero, instead of the spring (M6).
@@ -158,8 +189,7 @@ def step(x, v, target, P, y, W, C, AC, w2, tw, dt, nx, nv, S, braking):
             nv[i] = v[i] * f
             nx[i] = x[i] + nv[i] * dt
         return
-    for i in range(N):
-        a[i] = w2 * (target[i] - x[i]) - tw * v[i]
+    shape_accel(x, v, target, P, y, AC, w2, tw, a, pk, c, vn)
     _peak(P, y, a, pk, c)
     s = _fit(P, a, AC, _cap(pk, P[R0:R0 + N], 1.0), c)  # the room, then the crank's cap (X68)
     for i in range(N):

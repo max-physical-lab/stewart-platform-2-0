@@ -130,14 +130,30 @@ def _settle_case(room: float, L: float, flip_v: float = 5.0, n_after: int = 8000
     return v_flip, stop, max(0.0, float((xs[:, 1] - tgt[1]).max())), settle, float(err[-1])
 
 
-@pytest.mark.parametrize("room, L, settle_max_s, overshoot_max", [(2000.0, 30.0, 0.4, 0.5), (200.0, 30.0, 2.5, 20.0)])
+@pytest.mark.parametrize("room, L, settle_max_s, overshoot_max", [(2000.0, 30.0, 0.4, 0.05), (200.0, 30.0, 1.1, 0.05)])
 def test_the_brake_stops_in_v_over_the_room_then_the_stream_settles_on_the_new_target(room, L, settle_max_s, overshoot_max):
     """Pinned from the measured filter (the regression bounds, with margin): the stop comes within a factor 1.3 of v/room (the room is the
     servo's peak, its catch-up overshoot: 1.15–1.17 measured), and the spring from rest then settles on the new target within settle_max_s
-    with an overshoot past it of at most overshoot_max mm. The overshoot at 200 is the spring from rest at a saturated room, not the brake's."""
+    with an overshoot past it of at most overshoot_max mm. Measured (11-30, ωn 50, the shaped approach: setpoint_kernel.shape_accel):
+    settle 0.27 / 0.82 s, overshoot 0 at both rooms; the linear spring before it overshot 9.4 mm at 2000 (ωn 50) and up to 20 at 200."""
     v_flip, stop, overshoot, settle, final_err = _settle_case(room, L)
     assert 0.5 * v_flip / room <= stop <= 1.3 * v_flip / room + 2 * DT
     assert overshoot <= overshoot_max
     assert settle <= settle_max_s
     assert final_err < 0.5
 
+
+
+@pytest.mark.parametrize("omega", [25.0, 50.0, 75.0])
+@pytest.mark.parametrize("L", [3.0, 10.0, 30.0, 100.0])
+def test_a_step_the_room_caps_arrives_without_running_past_the_target(omega, L):
+    """A capped step (room 2000: every L here past e_lin at ωn ≥ 50) is the shaped approach, √(2A·e): it decelerates within the room
+    and lands on the target, at every ωn. The linear spring held to the room reached it at a speed it could not stop (9.4 mm past a
+    30 mm step at ωn 50). Measured 11-30: 0 overshoot in every case; 90 % of a 10 mm step in 131 ms at ωn 50 (the bang-bang
+    bound at SHAPE·room, 1600: 158 ms for all of it)."""
+    f = StreamFilter(Budget(2000.0), start=np.zeros(6), omega=omega)
+    tgt = np.zeros(6)
+    tgt[0] = L
+    f.set(tgt)
+    xs = np.array([f.at((k + 1) * DT)[0] for k in range(int(2.0 / DT))])
+    assert xs.max() <= L + 1e-9 and xs[-1] == L
