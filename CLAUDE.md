@@ -12,7 +12,7 @@
 ## 鐵律
 
 1. **Python 一律 `uv run`／`uv add`**，禁用 `python`/`python3`；Node 只跑 ESM 測試和靜態伺服。
-2. **每個檔案 ≤ 300 行**，超過就拆模組。
+2. **每個檔案 ≤ 500 行，依職責拆**：一個模組一個職責；不為湊行數把一個類拆成共享隱藏狀態的 mixin（同一狀態的方法留在同一檔）。
 3. **耗時操作一律背景**（build ~70 s、pytest 整合 ~25 s、任何 > ~10 s）。
 4. **結構要親眼看過**：零件是什麼、怎麼連，必須在 viewer 隔離／上色渲染確認；只看特徵數據的結論標「未經目視確認」。
 5. **過程影像全保存**：有意義的截圖依序存 `docs/process/NN-描述.jpg`（截圖一律 .jpg；繪圖模組產出的圖表為 .png），並在 `docs/process/README.md` 加一行（原檔 `mcp-Claude_Browser-blob-*.jpg` 在 tool-results）。

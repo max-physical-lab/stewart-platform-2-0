@@ -1,6 +1,6 @@
 """CLAUDE.md's iron rules 2 and 6 as tests: they had no check, and files went over.
 
-2. Every .py/.js/.mjs/.c/.h file is at most 300 lines.
+2. Every .py/.js/.mjs/.c/.h/.sh file is at most 500 lines (split by responsibility, never a class into mixins to fit).
 6. The agent page (web/index.html, web/main.js) takes no input, nor do the
    modules it shares with the other pages; no page runs IK (web/kin/platform.js,
    the slider preview's JS IK, is gone: the pages draw the host's joint vectors).
@@ -15,7 +15,7 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MAX_LINES = 300
+MAX_LINES = 500  # was 300 until 2026-11-30: 82 files sat at 250–300 and classes were cut into mixins to fit
 SELECTED_BY = ("*.py", "*.js", "*.mjs", "*.c", "*.h", "web/*", "hwc-dependency")  # the whole repo: source/affected.py selects this for any of them; a new hwc pin too (rule 6 reads hwc's web modules)
 
 # file -> its lines now. Debt, not a licence: split them (pure moves) and delete the entry.
