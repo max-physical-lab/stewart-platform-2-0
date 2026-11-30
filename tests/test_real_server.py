@@ -10,6 +10,7 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from host import machsel, reallive
 from host.host import Follow, Hold
+from host.opening import Opening
 from host.server import make_app
 from hwc.serve.app import HUB
 
@@ -19,7 +20,7 @@ from tests.realws import SCALE, next_msg, run, until
 
 def test_the_page_sees_the_machine_one_page_claims_and_a_gone_leader_leaves_a_hold():
     async def go():
-        app = make_app(prewarm=True, machine=machsel.parse("emu"), scale=SCALE)
+        app = make_app(prewarm=True, machine=machsel.parse("emu"), opening=Opening(SCALE))
         async with TestClient(TestServer(app)) as c:
             hub = app[HUB]
             a, b = await c.ws_connect("/ws"), await c.ws_connect("/ws")
@@ -68,7 +69,7 @@ def test_the_page_sees_the_machine_one_page_claims_and_a_gone_leader_leaves_a_ho
 
 def test_a_host_that_died_is_not_rebuilt_by_the_next_page():
     async def go():
-        app = make_app(prewarm=True, machine=machsel.parse("emu"), scale=SCALE)
+        app = make_app(prewarm=True, machine=machsel.parse("emu"), opening=Opening(SCALE))
         async with TestClient(TestServer(app)) as c:
             hub = app[HUB]
             ws = await c.ws_connect("/ws")
