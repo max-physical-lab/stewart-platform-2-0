@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from host import calib, linkio, machsel, paths, preflight
+from host import linkio, machsel, paths, preflight
 from source import provenance
 
 
@@ -26,14 +26,6 @@ def test_check_sim_ok_without_serial():
     r = preflight.check(machsel.parse("sim"))
     assert r["ok"], r["problems"]
     assert r["facts"]["robot_hash"] and "sim" in r["facts"]["services"]
-
-
-def test_check_real_refuses_unsigned(state):
-    placeholder = calib.Calib(calib.IDENTITY_MAP, (1,) * 6, (0,) * 6, (0.0,) * 6, {"placeholder": True})
-    calib.save(placeholder, paths.calibration_path())
-    r = preflight.check(machsel.parse("real:/dev/null"))
-    assert not r["ok"] and r["facts"]["calibration"] == str(state / "calibration.json")
-    assert any("placeholder" in p and "bring-up" in p for p in r["problems"]), r["problems"]
 
 
 def test_check_real_refuses_missing_calibration():

@@ -11,7 +11,7 @@ from tests.p110_fake import G, R, Hub, env, frame
 def test_the_units_probe_exits_zero_on_a_one_degree_move_and_one_on_a_wrong_one(tmp_path):
     ok_hub = Hub(frames=[frame(q=[0.0] * 6), frame(q=[math.radians(1.0), 0, 0, 0, 0, 0])])
     assert R.run_probe(env(ok_hub), "units", out=io.StringIO()) == 0
-    assert ["move", "--theta", "1", "--legs", "0", "--speed", "3"] in ok_hub.calls
+    assert ["move", "--target", "1.0000", "--legs", "0"] in ok_hub.calls  # leg 0 to its reading + 1° (the move row: absolute theta, deg)
     bad_hub = Hub(frames=[frame(q=[0.0] * 6), frame(q=[math.radians(3.0), 0, 0, 0, 0, 0])])
     buf = io.StringIO()
     assert R.run_probe(env(bad_hub), "units", out=buf) == 1 and "[FAIL]" in buf.getvalue()

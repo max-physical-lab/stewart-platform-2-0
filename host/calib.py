@@ -10,7 +10,7 @@ the wrong leg or the right one the wrong way, and a wrong turn count swings a cr
      "turns":  [0, 0, 0, 0, 0, 0],        # turns[i]: the whole crank turns (2π/N each) leg i's boot residue is off (§1.1: ident/turns.py)
      "zero":   [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],   # zero[i]: leg i's encoder zero error, crank rad (§2: ident/homing.py -> Host.cal)
      "current_ma": [3000, 3000, 3000, 3000, 3000, 3000],  # optional, default 3000: leg i's drive working current, mA (100-3000)
-     "meta":   {...}}                     # optional: who/when/how it was measured. Read: `placeholder`, `fw` (the firmware hash
+     "meta":   {...}}                     # optional: who/when/how it was measured. Read: `fw` (the firmware hash
                                           # the G474 must report: an int or "0x…"; another is refused)
 
 `legmap`, `sign`, `turns` and `current_ma` go to the G474 in a CONFIG frame at every connect (host/wire.py: the firmware
