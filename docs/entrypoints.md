@@ -1,6 +1,6 @@
-# 操作入口總表（頁面、控制、埠）
+# 操作入口總表（頁面、控制、埠、launchd）
 
-> 2026-11-28 盤點整理。**心智模型**：一台機器（sim／emu／real）只有**一個擁有者行程**，它是唯一寫入者；頁面、`host.client`、`lg` 都只是它的客戶端。要換擁有者先停掉舊的。
+> **心智模型**：一台機器（sim／emu／real）只有**一個擁有者行程**，它是唯一寫入者；頁面與 `host.client` 都只是它的客戶端。要換擁有者先停掉舊的。
 
 ## 我想做什麼 → 開哪一個
 
@@ -8,43 +8,51 @@
 |---|---|---|
 | 看孿生、拖姿態、跑模式（sim） | `npm run serve`（`host.server`）→ `/control.html`（Playground） | 使用者操作頁；agent 用 `/index.html`（唯讀） |
 | 同一頁但接 emu／實機的整機 | `host.server --machine emu\|real:<dev>` | 非 sim 時頁面唯讀，先 `claim` 租約才能下指令 |
-| 腿分開（無板）的慢速往返、Trim、掃頻協議、重播 | `host.legs.daemon --machine emu\|real:<dev>`（頁在 `/`） | `lg` shell client 走 ctl 目錄；重播 `host.legs.replay`，比對 `host.legs.gap` |
-| 單顆馬達點動、掃頻、風扇、IMU | 已退役（P1.14f，19 §13-A）：bench 的 HTTP 控制台不再有；`bench.jog` 只剩 `Rig` 驅動類給 bench 工具 | bridge 韌體與主機路徑互斥 |
-| 單軸 Z 小面板 | `/zmove.html`（`host.server` 提供） | 為 emu／real 設計，sim 也能載 |
 | 回放錄製檔 | `/replay.html` | `/runs/*.json` |
 | 無頭 bring-up | `host.realsession --machine …`、`host.client` | `host.client` 與頁面共用租約 |
-| 校準檔：狀態、歷史、還原、重蓋幾何戳記 | `uv run python -m host.calcli status\|history\|diff\|restore\|restamp\|adopt` | 只碰檔案、不碰序列埠；沒有簽核 |
+| 校準檔：狀態、歷史、差異、還原、重蓋幾何戳記、採用 | `uv run python -m host.calcli status\|history\|diff\|restore\|restamp\|adopt\|trim-discard` | 只碰檔案、不碰序列埠 |
 
 ## 埠
 
 | 埠 | 誰 | 位置 |
 |---|---|---|
-| 8710 | `host.server` 預設 | 任何機器 |
-| 8730 | felix 的 SIM Playground（launchd `com.stewart2.twin`，部署自 `~/deploy/sp2-live`） | felix，tailnet |
-| 8731 | felix 的 REAL Playground（launchd `com.stewart2.real`，`deploy/deploy-felix.sh real <sha>`；擁有 `/dev/cu.usbmodem101`，校正 `~/sp2-state/calibration.json`；頁面正上方 SIM｜REAL 切換） | felix，tailnet |
-| 8740 | 已退役（2026-11-30：`host.legs.daemon`／legsd，`com.stewart2.legsd` 已 bootout；實機改由 8731 的 REAL hub 擁有） | |
-| 8741 | `host.legs.daemon` 的 emu 實例（慣例） | |
-| 8745 | 已退役（bench 控制台，P1.14f） | |
-| 8750／8751 | felix 的相機服務 `camsrv`（`~/tmp/camsrv.py`）／`vision.camd` | felix，tailnet |
+| 8710 | `host.server` 預設（127.0.0.1；felix 上綁其 Tailscale IP）；登錄為 `dev` | 任何機器 |
+| 8730 | sim hub：launchd `com.stewart2.sim`，服務 `~/deploy/sim`（`deploy-felix.sh sim`） | felix，tailnet |
+| 8731 | real hub：launchd `com.stewart2.real`，服務 `~/deploy/real`（`deploy-felix.sh real`）；machine 與序列埠由 `~/sp2-state/env/real.env` 的 `SP2_MACHINE` 指定；校正 `~/sp2-state/calibration.json`；頁面正上方 SIM｜REAL 切換 | felix，tailnet |
+| 8751 | `vision.camd`（登錄為 `camd`，loopback）；現行由 Terminal 跑 `deploy/camd.command`，見下 | felix，loopback |
+| 8711／8739 | `scratch1`／`scratch2`：登錄於 `deploy/endpoints.json`，無預設服務 | felix，tailnet |
+| 8750 | camsrv：`deploy/endpoints.json` 標 `retire: P3.10`，不在本 repo | felix |
+
+埠與位址的單一來源是 `deploy/endpoints.json`（`host/paths.py` 讀它）。
+
+## launchd 與 felix 部署（意圖布局）
+
+模板在 `deploy/launchd/*.plist.in`，`sh deploy/install.sh <svc>` 渲染並 bootstrap；服務殼 `deploy/sp2-host.sh <sim|real|camd>` 讀 `~/sp2-state/env/<svc>.env`，等 tailnet IP，再 exec `host.server`（camd 則 exec `vision.camd`）。
+
+| label | 模板 | 跑什麼 | 目錄 |
+|---|---|---|---|
+| `com.stewart2.sim` | `sim.plist.in` | `sp2-host.sh sim`，:8730 | `~/deploy/sim` |
+| `com.stewart2.real` | `real.plist.in` | `sp2-host.sh real`，:8731 | `~/deploy/real` |
+| `com.stewart2.camd` | `camd.plist.in` | `sp2-host.sh camd`，:8751 | `~/deploy/camd`（現行不用，見下） |
+| `com.stewart2.backup` | `backup.plist.in` | `deploy/backup.sh`，每日 04:20，經 uv 啟動（取得寫冷藏碟的 FDA） | plist 寫死 `~/deploy/sim/deploy/backup.sh` |
+| `com.stewart2.lanewatch` | `lanewatch.plist.in` | `tools/lanewatch.sh --continue-stopped`，KeepAlive；腿不安全時把 lane 工作降到背景 QoS，從不停工作 | `~/deploy/real/tools/lanewatch.sh` |
+
+- **部署**：`sh deploy/deploy-felix.sh sim|real|camd <sha|main>`：每個 sha 一個 worktree `~/deploy/sp2-<sha12>`，`~/deploy/<svc>` 符號連結指向它，`launchctl kickstart -k`；超時自動切回前一個目錄。real 不得領先 sim（U16）。
+- **camd**：相機的 TCC 授權只給 Terminal，launchd 拿不到（`camd.plist.in` 註解；app-bundle 變體為 P3.10）。現行 `deploy/camd.command`（登入項目）在 Terminal 中 `cd ~/deploy/real && sh deploy/sp2-host.sh camd`，迴圈重啟。
+- **felix 現況偏離意圖布局**（2026-11-30）：8730 由 `com.stewart2.twin` 服務（自 `~/deploy/sp2-live`，無模板）；`com.stewart2.sim` 未載入；camd 經 `camd.command` 從 `~/deploy/real` 啟動，`~/deploy/camd` 不存在。以 `launchctl print` 與 `ls -l ~/deploy` 為準。
 
 ## 互斥（同一顆 G474）
 
-`host.server real`、`host.realsession real`、`host.legs.daemon real`、`bench` 工具都想獨占同一個序列埠（pyserial `exclusive=True`，第二個會在序列埠層被拒）。**一次只開一個。** 另外 emu 模式下各擁有者各自起一個 emulator，互不相通。
-未驗證的推測：`firmware/g474/bridge/`（bench 用）與 core（host 用）是兩種韌體，換用可能要重刷。
+`host.server --machine real:<dev>`、`host.realsession real`、`tools/p110_runner.py` 都想獨占同一個序列埠。所有開序列埠的程式都經 `host/linkio.py` 的 `exclusive=True`，第二個會在序列埠層被拒。**一次只開一個。** emu 模式下各擁有者各自起一個 emulator，互不相通。
 
-## 重複與撞名（逐個讀過 docstring 的結論）
+## 重複與撞名
 
-- **真的重複**：enable／release／stop／move 的操作面有四套（`web/control/`、`web/zmove/`、legs 頁與 `ops.py`（已於 P1.8 刪除）、`host.client power`），各帶一套安全規則；錄製格式兩種（`hwc.run/1` 與 legs 的 `run-<stamp>.jsonl`）。要收斂時以「一台機器一個擁有者、頁面是客戶端」為準，不是合併檔案。
-- **只是撞名，用途不同，不要合併**：`safety`（`host/` 是動作空間認證、`host/crankrig/` 是台架的腿角限制與請求檢查）、`frf`（`host/` 是擾動 chirp→偏差、`host/legs/` 是指令→讀回）、`record`（`host/` 錄回放檔、`host/legs/` 是 run 檔、`ident/` 是模擬 Dossier）。
-- **量不同東西的「延遲／誤差」**：`host/tapestat.py`（指令→讀回，每次 run 結束都算）、`bench/metrics*.py`（擷取檔解碼）、`ident/latency.py`（相機曝光→主機）。
+- **操作面**：`web/control/` 與 `host.client power` 各帶一套 enable／release／stop 安全規則。要收斂時以「一台機器一個擁有者、頁面是客戶端」為準，不是合併檔案。
+- **量不同東西的「延遲／誤差」**：`host/tapestat.py`（指令→讀回，每次 run 結束都算）、`bench/metrics.py`（擷取檔解碼）、`ident/latency.py`（相機曝光→主機）。
 
-## bench/（prune A 後只剩擷取與載荷分析）
+## bench/
 
-`metrics.py`（擷取檔指標）、`plots.py`／`plot_style.py`（學術格式圖）、`load_inertia.py`／`load_report.py`／`load/`（載荷慣量）、`results/`（歷史結果）。其餘 lab、編號檔與控制台已於 prune A（2026-11-29，`92f2ebd1`）刪除，要回溯用 tag `pre-prune-2026-11-29`。
-
-## felix 的 `~/tmp/sp2/`（台架暫存區，不在 repo）
-
-2026-11-28 整理：根目錄只留活的（`legsd.py`、`runstat.py`、`xtraj.py`、`bin/lg`、`ctl/`、`runs/`、`calibration.current.json`、兩個 `*-wt`（board-wt、z-wt；bench-wt 已於 2026-11-28 移除）、`camd.*`、`stamp.*`）；舊實驗資料在 `data/`、一次性腳本在 `scripts/`、log 在 `logs/`、校正快照在 `calibrations/`、舊 daemon 在 `legsd-old/`；`manifest.json` 記每個搬動（只改名，沒刪任何東西）。legsd 現在就是 `host/legs/`（`lg start` 用 `z-wt`；更新＝`git -C ~/tmp/sp2/z-wt fetch && merge --ff-only origin/bench-108`、`lg quit`、再 `sh -c 'nohup $HOME/tmp/sp2/bin/lg start >/dev/null 2>&1 </dev/null &'`，這樣 NI 0）。
+只剩擷取與載荷分析：`metrics.py`（擷取檔指標）、`plots.py`／`plot_style.py`（學術格式圖）、`load_inertia.py`／`load_report.py`／`load/`（載荷慣量）、`results/`（歷史結果）。
 
 ## 進入點登錄（service／lab）
 
