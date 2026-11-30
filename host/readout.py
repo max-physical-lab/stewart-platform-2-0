@@ -28,3 +28,12 @@ class Readout:
         if not p.placed or self.ball is None:
             return pose, None
         return pose, (R.T @ (rd.qpos[self.ball:self.ball + 3] - x) / MM)[:2]
+
+
+def ball_block(p) -> dict | None:
+    """The ball as a frame says it (world mm, its orientation): None while none is on the machine (host/report.py's `sim.ball`,
+    the emulator's EMU_WORLD: host/emu/worldwire.py)."""
+    if not p.placed:
+        return None
+    j = p.m.joint("ball").qposadr[0]
+    return {"pos": (p.d.qpos[j:j + 3] * 1e3).tolist(), "quat": p.d.qpos[j + 3:j + 7].tolist()}

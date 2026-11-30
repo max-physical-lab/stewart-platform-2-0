@@ -38,7 +38,7 @@ from .realrun import RealRunner
 from .realtwin import home_plan, rig_of, twin_of  # (host/realtwin.py; reallive, certify and realrecord import rig_of / home_plan from here)
 
 if TYPE_CHECKING:
-    from .emulator import EmuProcess
+    from .emu.process import EmuProcess
 
 READY_TIMEOUT = 15.0  # link s: what Session.open waits for the machine and its clock fit (host/ready.py)
 # The modes this session takes itself: hold (a page's `mode idle`). The ball modes are trials (host/realmodes.py), built by host/automodes.py.

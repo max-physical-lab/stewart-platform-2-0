@@ -99,8 +99,9 @@ def test_a_real_frame_says_what_the_simulated_one_says(rig_json, session):
     sim.runner.advance(0.2)
     sf, sh = report.frame(sim), report.hello(sim)
     live, out, _ = session
-    rf, rh = _wait(out, lambda m: m.get("type") == "frame"), live.hello()
-    assert set(rf) ^ set(sf) == {"sim"}  # driver, lease, power_can on both (P1.3, P1.5)
+    rf, rh = _wait(out, lambda m: m.get("type") == "frame" and "sim" in m), live.hello()  # (once the emulator has reported its world)
+    assert set(rf) == set(sf)  # driver, lease, power_can on both (P1.3, P1.5); an emulator's world as the SIM's `sim` (host/emuworld.py)
+    assert set(sf["sim"]) - set(rf["sim"]) == {"rtMax", "behind"} and set(rf["sim"]) <= set(sf["sim"])  # (the SIM's own pace: not the emulator's yet)
     assert set(sf["host"]) <= set(rf["host"]) and set(rf["host"]) - set(sf["host"]) == {"link", "tick", "failed", "late_frames"}  # idle sim: the real frame says all of it
     assert set(rh) ^ set(sh) == {"sim"} and hostframe.MODE_KEYS <= set(sf["host"])
     assert set(rh["balance"]) == set(sh["balance"]) and rh["ratio"] == sh["ratio"] and rh["home"] == sh["home"]

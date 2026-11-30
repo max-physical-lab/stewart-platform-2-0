@@ -1,0 +1,106 @@
+"""The host's side of the emulator's process (host/emulator.py, the emulated G474 on a pty): `launch` starts it and waits for its
+device and calibration; EmuProcess speaks its stdin/stdout protocol: lines in (`fault`, `reboot`, `ball`, `disturb`), and out one
+answer per asked line (EMU_BALL, EMU_DISTURB) and the world report (EMU_WORLD, the latest kept). Nothing of the simulator loads
+here: the child has it."""
+
+from __future__ import annotations
+
+import json
+import queue
+import subprocess
+import sys
+import threading
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from host.calib import Calib
+
+READY_TIMEOUT = 300.0  # s launch() waits for the build (a cold one is 5-20 s; a loaded computer more); an asked line, a dead child
+
+
+@dataclass
+class EmuProcess:
+    proc: subprocess.Popen
+    device: str
+    calib: Calib
+    ball_kind: str = "golf"  # its ball (balance/ball.py BALLS: launch's `ball`)
+    replies: queue.SimpleQueue = field(default_factory=queue.SimpleQueue)  # its stdout's answers (EMU_BALL, EMU_DISTURB: dict), in order
+    lock: threading.Lock = field(default_factory=threading.Lock)  # one asked command and its answer at a time
+    world: dict | None = None  # its latest EMU_WORLD (host/emu/worldwire.py: the ball, the load, the disturbances); None: none yet
+
+    def __post_init__(self) -> None:
+        threading.Thread(target=self._read, name="emu-stdout", daemon=True).start()
+
+    def _read(self) -> None:
+        assert self.proc.stdout is not None
+        for line in self.proc.stdout:  # (after the two launch lines: launch() read them)
+            kind, _, body = line.partition(" ")
+            if kind == "EMU_WORLD":
+                self.world = json.loads(body)
+            elif kind in ("EMU_BALL", "EMU_DISTURB"):
+                self.replies.put(json.loads(body))
+
+    def ask(self, line: str) -> dict:
+        """A command whose answer is one line on stdout (its serving loop applies it within one pass); ValueError: refused.
+        RuntimeError: the emulator did not answer (gone)."""
+        with self.lock:
+            self.command(line)
+            try:
+                reply = self.replies.get(timeout=READY_TIMEOUT)
+            except queue.Empty:
+                raise RuntimeError(f"the emulator did not answer `{line.split()[0]}` (exit {self.proc.poll()})") from None
+        if "refused" in reply:
+            raise ValueError(reply["refused"])
+        return reply
+
+    def command(self, line: str) -> None:
+        """A line for the emulator's stdin (Emulator.command): a drive's fault, a reboot."""
+        assert self.proc.stdin is not None
+        self.proc.stdin.write(line + "\n")
+        self.proc.stdin.flush()
+
+    def ball(self, act: str, **msg) -> dict | None:
+        """The world's hand (host/verbtable.py BALL_ACTIONS; msg as the page's): what a drop or throw let go (pitch.describe), else None;
+        ValueError: refused (no ball to flick, a throw that is not physical, no camera). RuntimeError: the emulator did not answer."""
+        return self.ask(f"ball {act} {json.dumps(msg)}" if msg else f"ball {act}")["info"]
+
+    def disturb(self, msg: dict) -> int | None:
+        """A page's sim.disturb, undisturb or stream (host/emu/worldwire.py): a new event's id, else None; ValueError: refused."""
+        return self.ask(f"disturb {json.dumps(msg)}").get("id")
+
+    def close(self) -> None:
+        if self.proc.poll() is None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(10)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+                self.proc.wait()
+
+
+def launch(ball: str = "golf", seed: int = 0, booted: bool = False, timescale: float = 1.0, plant: str = "mujoco",
+           camera_fd: int | None = None, camera_truth: bool = False, camera_marks: bool = False, clock: str | None = None) -> EmuProcess:
+    """The emulator as a child process (its own plant), once it has printed its device and calibration; RuntimeError if it does not come up.
+    camera_fd: a pipe's write end the child inherits (the same number there) for its camera's frames (host/emu/camwire.py). clock: the
+    host's shared clock file (host/linkio.py Clock `path`): the child reads its link time, pauses and scale changes included (timescale unused)."""
+    cmd = [sys.executable, "-m", "host.emulator", "--ball", ball, "--seed", str(seed), "--timescale", str(timescale), "--plant", plant,
+           *(["--clock", clock] if clock else [])]
+    cam = [] if camera_fd is None else ["--camera-fd", str(camera_fd), *(["--camera-truth"] if camera_truth else []),
+                                        *(["--camera-marks"] if camera_marks else [])]
+    proc = subprocess.Popen(cmd + (["--booted"] if booted else []) + cam, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                            cwd=Path(__file__).resolve().parents[2], pass_fds=() if camera_fd is None else (camera_fd,))
+    box: list = []
+
+    def read() -> None:
+        assert proc.stdout is not None
+        box.extend([proc.stdout.readline().strip(), proc.stdout.readline().strip()])
+
+    reader = threading.Thread(target=read, daemon=True)
+    reader.start()
+    reader.join(READY_TIMEOUT)
+    if len(box) < 2 or not box[0].startswith("EMU_DEVICE=") or not box[1].startswith("EMU_CALIB="):
+        proc.kill()
+        raise RuntimeError(f"the emulator did not come up within {READY_TIMEOUT:.0f} s (it said {box!r}, exit {proc.poll()})")
+    d = json.loads(box[1].split("=", 1)[1])
+    calib = Calib(tuple(d["legmap"]), tuple(d["sign"]), tuple(d["turns"]), tuple(d["zero"]), {"note": "the emulator's wiring and landing"})
+    return EmuProcess(proc, box[0].split("=", 1)[1], calib, ball)

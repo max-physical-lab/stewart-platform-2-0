@@ -16,7 +16,7 @@ from balance.camera import Camera
 from balance.plant import ASSETS
 from balance.sensor import CameraSpec
 from host.emu.camwire import TRUTH
-from host.emulator import launch
+from host.emu.process import launch
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (as tests/test_real_emu.py)
 SPAN = 2.0  # plant s of frames measured, after SETTLE

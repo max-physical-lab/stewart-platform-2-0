@@ -154,7 +154,7 @@ def test_config_under_power_is_refused_end_to_end_and_a_deaf_g474_is_caught():
     USB receive hung (SIGUSR2) the host sees the TARGETs go unapplied (STATUS.tgt), reports a fault, and refuses to enable."""
     import dataclasses
 
-    from host.emulator import launch
+    from host.emu.process import launch
     from host.linkio import Clock, EventLog, LinkError, SerialTransport
     from host.realmachine import RealMachine
     emu = launch(booted=True, seed=5, timescale=SCALE)

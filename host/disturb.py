@@ -207,20 +207,25 @@ class Disturber:
         """On a host tick (False: no response is open, the hook ends)."""
         if live.plant is not p or not (self.open() or self.loads()):  # rebuilt meanwhile, or all done
             return False
+        self.tick(p, live.host.setpoint, lambda: live.runner.machine.status().fault)
+        return None
+
+    def tick(self, p, setpoint, fault) -> None:
+        """One look on the plant's clock (the SIM's host tick; the emulator's serving loop: host/emu/worldwire.py): lapsed streams end,
+        and the first look in each SAMPLE s while a response is open samples it. setpoint: the pose the machine was told; fault():
+        the firmware's."""
         dstream.expire(self, p)
         grid = int(p.t / SAMPLE + 1e-9)
         if grid == self.grid:
-            return None
+            return
         self.grid = grid
         if not self.open():
-            return None
+            return
         if self.rd is None or self.rd.plant is not p:
             self.rd = Readout(p)
         pose, ball = self.rd.read()  # once: the deviation and the peak's pose, the plant untouched
         load, self.carry = max(self.carry, float(p.load.max())), 0.0
-        self.sample(p.t, pose - live.host.setpoint, load, live.runner.machine.status().fault,
-                    ball, pose)
-        return None
+        self.sample(p.t, pose - setpoint, load, fault(), ball, pose)
 
     def frame(self) -> dict:
         """What the pages draw: the events (newest KEEP), the weight, what was applied since the last frame."""

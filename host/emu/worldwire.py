@@ -1,0 +1,83 @@
+"""The emulated machine's world report and disturbances: the SIM's own (host/disturb.py Disturber, host/report.py's `sim` block) on
+the emulator's plant (the inner balance.plant.Plant: needs --plant mujoco).
+
+`disturb <json>` lines on stdin (host/emuworld.py: the page's sim.disturb, undisturb and stream as they are, with `band`, Balance's
+settle band while it runs) are answered by one EMU_DISTURB line (the event's id, or why not). The responses are sampled on the
+plant's clock (Disturber.tick, each SAMPLE s while one is open) against the pose the drives are told: forward kinematics of the
+firmware's target crank angles (the host's frame: the firmware applies the calibration), the firmware's fault beside it. Every
+FRAME s of plant time an EMU_WORLD line carries what only a simulation knows: the ball, the drives' peak load since the last, the
+disturbances' frame (the host keeps the latest: EmuProcess.world)."""
+
+from __future__ import annotations
+
+import json
+import math
+
+import numpy as np
+
+from balance.kin import ZERO, CrankIK
+from host.disturb import SAMPLE, Disturber
+from host.readout import Readout, ball_block
+
+FRAME = 1 / 30  # plant s between two EMU_WORLD lines (host/realframe.py FRAME_HZ: the real hub's frame rate)
+TARGET = 6  # the firmware's get(): a leg's target crank angle (firmware/g474/test/sim_lib.c)
+
+
+class WorldWire:
+    def __init__(self, world, plant, seed: int, rig: dict):
+        """world: the emulator's (host/emu/world.py: its firmware); plant: the inner Plant; rig: rig.json's (the kinematics)."""
+        self.world, self.plant, self.ik = world, plant, CrankIK(rig)
+        self.d = Disturber(plant)
+        self.rng = np.random.default_rng([seed, 11])  # (the disturbances' draws: their own stream)
+        self.told, self.next_frame = ZERO.copy(), plant.t
+
+    def setpoint(self) -> np.ndarray | None:
+        """The pose the drives are told now (None: a leg has no target yet)."""
+        q = np.array([self.world.fw.get(TARGET, i) for i in range(self.ik.n)])
+        if not np.isfinite(q).all():
+            return None
+        self.told = self.ik.forward(q, self.told)
+        return self.told
+
+    def fault(self) -> str | None:
+        st = self.world.fw.status(self.plant.t)
+        return st["fault"] if st["has_fault"] else None
+
+    def command(self, msg: dict) -> dict:
+        """One page command (sim.disturb, undisturb, stream): {"id"} of a new event, {} done, or {"refused"}."""
+        d, p, act = self.d, self.plant, msg["action"]
+        try:
+            if act == "stream":
+                d.stream(msg.get("id"), msg.get("vec"), msg.get("end") is True)
+                return {}
+            if act != "disturb":
+                d.stop(msg.get("id"))
+                return {}
+            band = msg.pop("band", None)
+            if (sp := self.setpoint()) is not None:  # the baseline has now in it (host/disturb.py command)
+                d.note(p.t, Readout(p).read()[0] - sp)
+            return {"id": d.start(msg, self.rng, None if band is None else (tuple(band[0]), float(band[1])))["id"]}
+        except ValueError as e:  # (host/refused.py Refused is one: said, the emulator goes on)
+            return {"refused": f"{act}: {e}"}
+
+    def next_event(self) -> float:
+        """Plant s of the next thing this wire does (a sample of an open response, a frame): the world advances no further."""
+        d = self.d
+        sample = (d.grid + 1) * SAMPLE if d.open() or d.loads() else math.inf
+        return min(sample, self.next_frame)
+
+    def pump(self) -> None:
+        """A sample if one is due; a frame if one is due."""
+        d, p = self.d, self.plant
+        if (d.open() or d.loads()) and (sp := self.setpoint()) is not None:
+            d.tick(p, sp, self.fault)
+        if p.t + 1e-12 < self.next_frame:
+            return
+        self.next_frame = p.t + FRAME
+        load = p.take_load()
+        if (sp := self.setpoint()) is not None:  # the next event's baseline window (host/disturb.py observe)
+            d.note(p.t, Readout(p).read()[0] - sp)
+        d.carry = max(d.carry, float(np.max(load))) if d.open() else 0.0
+        report = {"t": p.t, "ball": ball_block(p), "radius": p.ball.radius * 1e3, "load": load.tolist(), "disturb": d.frame()}
+        print("EMU_WORLD " + json.dumps(report), flush=True)
+

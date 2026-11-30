@@ -15,7 +15,7 @@ import time
 import numpy as np
 import pytest
 
-from host.emulator import launch
+from host.emu.process import launch
 from host.linkio import Clock, EventLog, SerialTransport
 from host.realmachine import RealMachine
 

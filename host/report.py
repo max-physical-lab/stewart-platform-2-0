@@ -101,6 +101,7 @@ from balance.ball import BALLS
 from balance.scenarios import DROP, DROP_V, DWELL, LANDED_MM, SETTLE_MM
 from space.platform import Platform
 
+from .readout import ball_block
 from . import clock, disturb, hostframe, leasing, modegate, modereg, robotjson
 from .shadow import plantver
 from .hostframe import Drawn, block, can, drawn, mode_keys  # noqa: F401 — Drawn, drawn: what the tests and pages name here
@@ -158,10 +159,7 @@ def _sim_hello(live) -> dict:
 def frame(live) -> dict:
     p, h, motion = live.plant, live.host, live.motion
     mode = h.mode
-    ball = est = script = None
-    if p.placed:
-        j = p.m.joint("ball").qposadr[0]
-        ball = {"pos": (p.d.qpos[j:j + 3] * 1e3).tolist(), "quat": p.d.qpos[j + 3:j + 7].tolist()}
+    ball, est, script = ball_block(p), None, None
     if isinstance(mode, Balance) and (e := mode.est.state())["ok"]:
         est = {"pos": e["pos"].tolist(), "vel": e["vel"].tolist()}
     if isinstance(mode, ScriptRun):

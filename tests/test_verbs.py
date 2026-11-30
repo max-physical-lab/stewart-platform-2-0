@@ -39,9 +39,10 @@ def test_derived_policy_equals_previous_except_listed():
     for kind, old in (("sim", OLD_SIM), ("real", OLD_REAL)):
         for field in old:
             assert _diff(field, kind, old) == DELIBERATE.get((field, kind), (set(), set())), (field, kind)
-    emu, real = verbs.policy_for("emu"), verbs.policy_for("real")  # the emulator's: the real machine's and its time (host/emutime.py)
+    emu, real = verbs.policy_for("emu"), verbs.policy_for("real")  # the emulator's: the real machine's and its world (host/emutime.py, emuworld.py)
     assert emu.pausing == {("sim", "pause")} and not real.pausing and emu.with_action - real.with_action == {"sim"}
-    assert (emu.urgent, emu.coalesced, emu.drives, emu.free) == (real.urgent, real.coalesced, real.drives, real.free)
+    assert emu.free - real.free == {("sim", "undisturb")} and real.free <= emu.free  # (every page may end a disturbance, as on the SIM)
+    assert (emu.urgent, emu.coalesced, emu.drives) == (real.urgent, real.coalesced, real.drives)
     assert verbs.taken("sim") - OLD_TAKEN == {("claim", None), READY} and OLD_TAKEN <= verbs.taken("sim")  # claim: D18 (no simulated time)
     assert verbs.message_types() == OLD_KINDS - {"record", "rally", "return"} | {"readiness", "calrun", "fw", "cal", "shadow", "ladder"}  # (no legs type: P1.14b2; prune B: no rally, return)
 

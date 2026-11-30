@@ -14,7 +14,7 @@ import numpy as np
 from balance.control import ControlSpec
 from balance.settle import SETTLE_MM
 
-from . import emutime, leasing, modegate, modereg, robotjson
+from . import emutime, emuworld, leasing, modegate, modereg, robotjson
 from .shadow import plantver
 from .host import Hold
 from .realmove import Go
@@ -89,6 +89,7 @@ def frame(live) -> dict:
               **hostframe.no_mode(script=script, move=move, **_walk(live)), "link": _finite(link), "tick": run.jitter(), "failed": failed,
               "late_frames": live.late_frames},
         **({"legs": live.crank.snap} if live.crank is not None else {}),
+        **({"sim": sim} if (sim := emuworld.sim_block(live)) is not None else {}),
         **({"cal": {"skip": live.skip.snapshot()}} if getattr(live, "skip", None) is not None else {}))
 
 

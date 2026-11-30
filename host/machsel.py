@@ -18,6 +18,7 @@ import os
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from .emu.process import launch  # (the host's side of the emulator's process: nothing of the simulator loads here)
 from . import calib as calibration
 from . import calgeom
 from .calib import Calib, CalibrationError
@@ -159,8 +160,6 @@ def open_machine(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | 
     emulator = None
     device = spec.device
     if spec.kind == "emu":
-        from .emulator import launch  # the emulator's process loads the simulator, not this one
-
         emulator = launch(timescale=clock.scale, clock=clock.path, **(emu or {}))
         device = emulator.device
         calib = emulator.calib  # (identity wiring; the homing turns are where its cranks landed)
