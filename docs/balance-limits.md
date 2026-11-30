@@ -218,7 +218,7 @@ sh tools/lane.sh 12 uv run python -m balance.montecarlo -n 1000 -j 12 --latency 
 
 ## 目前在預設裡的三個機制
 
-1. **煞車守衛（`ControlSpec.guard` 0.8、`allow` 1 mm，`Balancer._guard`）。** 線性律對傾角速率上限（slew 100°/s）是盲的：60 mm 偏置在 0.5 s 首次到達時速度已 150 mm/s，煞不住，過衝 6 mm。現在球以 vc 逼近目標時，以 b = 0.8·a_cap 煞車需要 vc²/2b 加上 jerk 上限把加速度帶到 −b 的斜坡 vc·t_r/2；超過剩下的 |e| + 1 mm 就把 jerk 設成允許的最大。60 mm 沉降 0.70 → 0.46 s。
+1. **煞車守衛（`ControlSpec.guard` 0.8、`allow` 1 mm，`balance/ctlkernel.py` step）。** 線性律對傾角速率上限（slew 100°/s）是盲的：60 mm 偏置在 0.5 s 首次到達時速度已 150 mm/s，煞不住，過衝 6 mm。現在球以 vc 逼近目標時，以 b = 0.8·a_cap 煞車需要 vc²/2b 加上 jerk 上限把加速度帶到 −b 的斜坡 vc·t_r/2；超過剩下的 |e| + 1 mm 就把 jerk 設成允許的最大。60 mm 沉降 0.70 → 0.46 s。
 2. **Lagged 姿態信念。** 主機指令的姿態領先板 ~4 ms；信念取 `LAG`＝0.004 s 前的設定值。`Host.pose_at(t, kind)`／`belief(t, kind)`，`BELIEFS = ("command", "lagged")`。Return 的 A/B（720 對）：標稱相機 zone ≤ 300 mm Δ 0.000；fish180 level 0 的 ≤ 100 mm Δ +0.088；Catch（j276 對 j273，200／階段）損失相同、各項成對 CI 含 0。
 3. **持續負載檢定（`balance/load.py`，`KFSpec.load_min` 300）。** 幀上的二次擬合證明一個負載撐滿 1 s 窗、且是 bias 沒學到的 ≥ 300 mm/s²，就把 L = d − b 加到平衡器的 bias；見 Phase 2。
 

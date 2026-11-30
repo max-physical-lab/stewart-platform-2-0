@@ -79,8 +79,8 @@ class ControlSpec:
     #   filter's sustained-load test (balance/load.py, KFSpec.load_min, default: 1.23 m/s², no price in the Monte Carlo)
     tilt_max: float = 12.0  # deg, cap on the tilt
     target: tuple[float, float] = (0.0, 0.0)  # mm, where the ball should rest
-    guard: float = 0.8  # × a_cap: the braking _guard plans a stop with (0: off)
-    allow: float = 1.0  # mm: the overshoot _guard lets a stop take
+    guard: float = 0.8  # × a_cap: the braking guard (balance/ctlkernel.py step) plans a stop with (0: off)
+    allow: float = 1.0  # mm: the overshoot the guard lets a stop take
     antiwindup: bool = False  # the tilt state follows what a shield downstream executed (Balancer.executed)
 
 
@@ -126,11 +126,6 @@ def tilt_for(a: np.ndarray, k: float, tilt_max: float) -> tuple[float, float]:
     return normal_tilt(n)
 
 
-def _clip(v: np.ndarray, cap: float) -> np.ndarray:
-    n = np.hypot(*v)
-    return v if n <= cap else v * cap / n
-
-
 def pivot(plant) -> np.ndarray:
     """The point (plate frame, mm) a tilt turns about: (1+k)·r above the plate top."""
     b = plant.ball
@@ -172,33 +167,15 @@ class Balancer:
             self.a, self.w = np.array(self.a, float), np.array(self.w, float)
             ctlkernel.executed(self.a, self.w, float(roll), float(pitch), float(self.k))
 
-    def _guard(self, w: np.ndarray, e: np.ndarray, est: dict) -> np.ndarray:
-        """Brake in time. The linear law is blind to the tilt's rate cap: it arrives at the target too fast to be
-        stopped there and overshoots (60 mm: by 6 mm, settling 0.2 s after first arriving). Closing on the target
-        at vc, braking at b = guard·a_cap needs vc²/2b to stop, plus vc·t_r/2 while the jerk cap takes the
-        acceleration from where it is to −b (t_r); if that is more than the |e| + allow left, the jerk is set to
-        brake as hard as allowed, in proportion over the last 5 mm of shortfall."""
-        n = np.hypot(*e)
-        if n < 1e-9:
-            return w
-        u = e / n  # away from the target
-        vc = -est["vel"] @ u
-        if vc <= 0:
-            return w
-        b = self.spec.guard * self.a_cap
-        t_r = max(0.0, b - (self.a + self._bias(est)) @ u) / self.w_cap
-        short = vc ** 2 / (2 * b) + vc * t_r / 2 - (n + self.spec.allow)
-        return w + max(0.0, self.w_cap * min(1.0, short / 5.0) - w @ u) * u
-
     @staticmethod
     def _bias(est: dict) -> np.ndarray:
         """The acceleration the model misses (mm/s²): the filter's bias plus a load that stays (balance/load.py)."""
         return est["bias"] if "load" not in est else est["bias"] + est["load"]
 
     def __call__(self, t: float, est: dict) -> np.ndarray:
-        """With an estimate: balance/ctlkernel.py step, `_call_py`'s operations in numba (tests/test_ctlkernel.py)."""
+        """The pose for this tick: the law (balance/ctlkernel.py step) with an estimate, levelling without one."""
         if not est["ok"]:
-            return self._call_py(t, est)
+            return self._level(t)
         dt = 0.0 if self.t is None else t - self.t
         self.t = t
         s, a, ie, w, hold, pose = self.spec, np.empty(2), np.empty(2), np.empty(2), np.empty(1), np.empty(6)
@@ -209,35 +186,11 @@ class Balancer:
         self.a, self.ie, self.w, self.hold = a, ie, w, float(hold[0])
         return pose
 
-    def _call_py(self, t: float, est: dict) -> np.ndarray:
-        """`__call__` in numpy: the reference, and the step without an estimate."""
+    def _level(self, t: float) -> np.ndarray:
+        """No estimate (no ball yet, or a lost one forgotten): the tilt back to level at `level` deg/s, the integral cleared."""
         dt = 0.0 if self.t is None else t - self.t
         self.t = t
-        if est["ok"]:
-            e = est["pos"] - self.r
-            capped = np.hypot(self.a[0], self.a[1]) >= self.a_cap * 0.999
-            if np.hypot(*e) < self.spec.i_band and np.hypot(*est["vel"]) < self.spec.i_speed and not capped:  # conditional integration: no windup
-                self.hold += dt
-                if self.hold >= self.spec.i_dwell:
-                    self.ie = self.ie + e * dt
-            else:
-                self.hold = 0.0
-            z = np.stack([self.ie, e, est["vel"], self.a + self._bias(est)])  # (4 states, 2 axes)
-            w = -self.K @ z
-            if self.spec.guard > 0:
-                w = self._guard(w, e, est)
-            theta_dd = self.spec.lift * G_MM / max(np.hypot(*est["pos"]), self.spec.s_min)  # rad/s²
-            dw = G_MM / (1 + self.k) * theta_dd  # mm/s⁴
-            w = _clip(w, self.w_cap)
-            n = np.hypot(self.a[0], self.a[1])
-            if n > 0:  # brake before the tilt cap: outward rate ≤ √(2·dw·room left)
-                u = self.a / n
-                excess = w @ u - np.sqrt(2 * dw * max(0.0, self.a_cap - n))
-                if excess > 0:
-                    w = w - excess * u
-            self.w = self.w + _clip(w - self.w, dw * dt)
-            self.a = _clip(self.a + self.w * dt, self.a_cap)
-        elif self.a.any() or self.ie.any():  # nothing to balance: level, gently
+        if self.a.any() or self.ie.any():
             step = G_MM / (1 + self.k) * self.spec.level * DEG * dt
             n = np.hypot(*self.a)
             self.a = self.a * max(0.0, 1 - step / n) if n > 0 else self.a

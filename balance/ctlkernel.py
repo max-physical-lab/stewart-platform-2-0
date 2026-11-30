@@ -1,10 +1,7 @@
-"""balance/control.py Balancer's step with an estimate, in numba: the integral, the LQR, `_guard`, the
-limits, the tilt and the pose (`tilt_for`, the pivot's translation), with numpy's own rounding on this Mac
-(tests/test_ctlkernel.py; elsewhere within a few ulp). Measured (10⁵ draws each): a 2-vector `@` is
-a0·b0 + a1·b1; (−K) @ z, (4,) by (4, 2), numpy's dgemv: an fma chain in k's order; R @ c (3 × 3 by 3) row by
-row, (p0 + p1) + p2. np.hypot, arcsin, sin, cos: libm's, as here (sin and cos of one angle kept apart: LLVM
-would fuse them into Darwin's __sincos_stret, whose sin is 1 ulp off on 0.35 % of angles). Python's max(0, x)
-and min(1, x) keep their first argument on ties."""
+"""The balancer's law (balance/control.py Balancer, whose docstring derives it), compiled (numba): the integral, the
+LQR, the braking guard, the limits on w, the tilt and the pose about the pivot. The one implementation; its arithmetic
+order (the fma chains) is kept as it was when it was checked bit for bit against the numpy it replaced, so recorded
+trajectories keep their digests."""
 
 from __future__ import annotations
 
@@ -43,7 +40,12 @@ def step(K, r, pos, vel, bias, a, ie, w0, hold, dt, k, a_cap, w_cap, i_band, i_s
     k0, k1, k2, k3 = -K[0], -K[1], -K[2], -K[3]
     wx = fma(k3, z0, fma(k2, vel[0], fma(k1, e0, k0 * i0)))
     wy = fma(k3, z1, fma(k2, vel[1], fma(k1, e1, k0 * i1)))
-    if guard > 0:  # Balancer._guard
+    if guard > 0:
+        # Brake in time. The linear law is blind to the tilt's rate cap: it arrives at the target too fast to be stopped
+        # there and overshoots (60 mm: by 6 mm, settling 0.2 s after first arriving). Closing at vc, braking at
+        # b = guard·a_cap needs vc²/2b to stop, plus vc·t_r/2 while the jerk cap takes the acceleration from where it is
+        # to −b (t_r); if that is more than the |e| + allow left, the jerk brakes as hard as allowed, in proportion over
+        # the last 5 mm of shortfall.
         n = math.hypot(e0, e1)
         if not n < 1e-9:
             u0, u1 = e0 / n, e1 / n
