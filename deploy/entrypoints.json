@@ -35,6 +35,7 @@
     "ident/boardrun.py": {"role": "client", "hardware": false, "owner_check": "n/a"},
     "ident/bringup.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "ident/dryrun.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
+    "ident/legmap_pose.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
     "ident/skipwatch.py": {"role": "client", "hardware": false, "owner_check": "n/a"},
     "ident/validate.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "source/affected.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},

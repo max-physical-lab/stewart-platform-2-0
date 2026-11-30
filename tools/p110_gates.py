@@ -101,8 +101,7 @@ def track(f: dict) -> Check:
 
 
 def move_argv(env: Env, hello: dict) -> list[str]:
-    """H4's move to watch: every crank to 1° on the crank-level rig (host/rigverbs.py move: one theta, deg), else a 2 mm heave."""
-    return ["move", "--target", "1"] if (hello.get("rig") or "") == "crank-level" else ["move", "--target", "0,0,2,0,0,0", "--speed", "0.2"]
+    return ["move", "--target", "1"] if (hello.get("rig") or "") == "crank-level" else ["move", "--target", "0,0,2,0,0,0", "--speed", "0.2"]  # cranks to 1° | 2 mm up
 
 
 # ---- the gates --------------------------------------------------------------------------------------------------------------------------------
