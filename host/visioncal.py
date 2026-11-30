@@ -45,8 +45,9 @@ class VisionCal:
         self.log = (log_dir or paths.board_dir()) / LOG
         self.on = False
         self.stream: VisionStream | None = None  # Live's rows (set_live)
-        self.tau: tuple[float, float] = (0.0, math.nan)  # the camera's offset (s, 1σ): 0 and unknown until measure_tau
+        self.tau: tuple[float, float] = _stored_tau(self.store_path)  # the camera's offset (s, 1σ): the store's, else 0 and unknown
         self.lag = None  # the last measure_tau's answer (host/visiondelay.py Lag)
+        self.tau_error: str | None = None  # a measured τ the store did not take (it is used anyway, until the hub restarts)
         self.busy = False  # a measurement is being taken
         self.progress: dict | None = None  # {job, step, k, n} while the thread works (the page's bar), else None
         self.result: dict | None = None  # the last calibrate job's outcome (host/visionzero.py), {at, ok, msg, …}
@@ -88,6 +89,7 @@ class VisionCal:
         if lag.ok:
             self.tau = (lag.tau, lag.sd)
             s.set_tau(lag.tau, lag.sd)
+            self.tau_error = _store_tau(self.store_path, lag)
         self.lag = lag
         return lag.as_dict()
 
@@ -118,7 +120,7 @@ class VisionCal:
         return {"live": self.on, "busy": self.busy or self._asked.is_set(), "last": self.rows[-1] if self.rows else None, "rows": rows,
                 "trust_px": TRUST_PX, "limit_deg": LIMIT, "progress": self.progress, "result": self.result,
                 "tau": {"s": self.tau[0], "sd_s": None if math.isnan(self.tau[1]) else self.tau[1],
-                        "lag": None if self.lag is None else self.lag.as_dict()}}
+                        "lag": None if self.lag is None else self.lag.as_dict(), "store_error": self.tau_error}}
 
     def _run(self) -> None:
         while not self._stop.is_set():
@@ -166,6 +168,27 @@ class VisionCal:
                 fh.write(json.dumps(row) + "\n")
         except OSError:
             pass  # (the log is a copy: the page's rows stand)
+
+
+def _stored_tau(store_path: str) -> tuple[float, float]:
+    """The τ the store holds (camera.tau_s, tau_sd_s: measured on this camera and machine, kept across hub restarts), else (0, NaN)."""
+    try:
+        cam = CalStore(Path(store_path)).read().get("camera") or {}
+        return float(cam["tau_s"]), float(cam["tau_sd_s"])
+    except (KeyError, TypeError, ValueError, OSError):
+        return 0.0, math.nan
+
+
+def _store_tau(store_path: str, lag) -> str | None:
+    """A measured τ into the store's `camera` section (its own actor: nothing else changes); -> None, or why the store refused it."""
+    def fn(doc: dict) -> None:
+        doc["camera"] = {"tau_s": float(lag.tau), "tau_sd_s": float(lag.sd), "at": time.time(), "rows": int(lag.n),
+                         "rms_rad": float(lag.rms_rad), "excitation_rad_s": float(lag.excitation)}
+    try:
+        CalStore(Path(store_path)).update("vision:tau", f"τ {lag.tau * 1e3:.1f} ± {lag.sd * 1e3:.1f} ms from {lag.n} rows", fn)
+    except Exception as e:  # (a Conflict, a lock: the τ is used, said, and measured again next time)
+        return f"{type(e).__name__}: {e}"
+    return None
 
 
 def no_still(st: dict) -> str:

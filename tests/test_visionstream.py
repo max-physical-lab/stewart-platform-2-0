@@ -6,6 +6,7 @@ from concurrent.futures import Future
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from host.readhist import ReadFeed
 from host.visionstream import ROW_SIGMA_DEG, VisionStream
@@ -100,13 +101,21 @@ def test_a_fast_crank_makes_an_untrusted_row_and_a_slow_one_a_trusted_row():
     assert rows[-1]["trusted"] is True and rows[-1]["sigma_deg"] < ROW_SIGMA_DEG
 
 
-def test_an_unknown_offset_leaves_every_row_untrusted():
-    rows = []
-    s = make(rows, tau_sd=math.nan)
-    linear_reads(s, v=0.01)
-    s._submit(det(1, mono=2.0))
-    drain(s)
-    assert rows[-1]["ok"] and rows[-1]["sigma_deg"] is None and rows[-1]["trusted"] is False and rows[-1]["tau_sd_s"] is None
+def test_an_unknown_offset_bounds_the_time_by_the_estimators_range_so_a_still_row_is_trusted_and_a_moving_one_not():
+    """τ unmeasured: the offset used (0) is off by at most visiondelay's range, HI. A row at rest does not depend on it (σ 0: trusted; every
+    row was untrusted, at rest too, until 11-30); at 0.01 rad/s (0.57°/s) the bound is 0.086° (trusted), at 1 rad/s 8.6° (not)."""
+    from host.visiondelay import HI
+
+    for v, trusted in ((0.0, True), (0.01, True), (1.0, False)):
+        rows = []
+        s = make(rows, tau_sd=math.nan)
+        linear_reads(s, v=v)
+        s._submit(det(1, mono=2.0))
+        drain(s)
+        r = rows[-1]
+        want = math.degrees(v * math.sqrt(HI**2 + (1 / 60) ** 2))
+        assert r["ok"] and r["tau_known"] is False and r["tau_sd_s"] is None and r["trusted"] is trusted, (v, r)
+        assert r["sigma_deg"] == pytest.approx(want, abs=1e-4)
 
 
 def test_a_failed_judge_is_a_row_that_says_why():

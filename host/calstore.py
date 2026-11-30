@@ -40,9 +40,10 @@ ACTOR_KEYS: dict[str, frozenset[str] | None] = {
     "boardcal:selfcal": frozenset({"board", "steps"}),
     "skipwatch:baseline": frozenset({"board", "steps"}),
     "import:skip-baseline": frozenset({"lens", "board", "steps"}),
+    "vision:tau": frozenset({"camera"}),  # the camera's time offset τ (host/visioncal.py measure_tau): its own section
 }
 _DENY = {"bringup:": frozenset({"pending", "trim_pending"})}  # bring-up writes its own sections, host keys and meta only
-_PARTIAL_OK = ("bringup:", "cal:restore", "adopt", "boardcal:", "skipwatch:", "import:")  # (a bring-up file lacks some of legmap/sign/turns/zero until its steps ran; the vision fit runs in that order too: lens, board)
+_PARTIAL_OK = ("bringup:", "cal:restore", "adopt", "boardcal:", "skipwatch:", "import:", "vision:")  # (a bring-up file lacks some of legmap/sign/turns/zero until its steps ran; the vision fit runs in that order too: lens, board)
 
 
 class Conflict(RuntimeError):

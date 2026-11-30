@@ -1,10 +1,11 @@
 """The vision calibration's Live as a stream (replaces the back-to-back stills of host/visioncal.py): every detection camd makes is paired
 with the crank angles at ITS exposure, judged, and kept as one row carrying its own uncertainty.
 
-    t_exp   = t_recv − τ           τ: host/visiondelay.py's estimate (tau_s, tau_sd_s); until one is measured 0, and the row says so
+    t_exp   = t_recv − τ           τ: host/visiondelay.py's estimate (tau_s, tau_sd_s); until one is measured 0 (the row's tau_known)
     q, v    = ReadHistory.at(t_exp) the G474's stamped reads around the exposure (host/readhist.py); NaN: no trusted pair → not ok
     e       = judge(q, ids, px)     host/visionwork.py in its child: e = true − q (deg), rms_px (the board model's reprojection)
-    σ_row   = |v|max · sqrt(τ_sd² + (E/2)²)   the crank's speed times the time's uncertainty; E: the exposure (its bound: 1/fps)
+    σ_row   = |v|max · sqrt(τ_sd² + (E/2)²)   the crank's speed times the time's uncertainty; E: the exposure (its bound: 1/fps);
+                                       τ not measured: τ_sd is the estimator's range (visiondelay HI, a bound): a row at rest is trusted
     trusted = rms_px ≤ TRUST_PX and σ_row ≤ ROW_SIGMA_DEG
 
 ROW_SIGMA_DEG (0.15°: the camera's own still noise, ident/camnoise.py) is the speed limit of a streamed row: at 30 °/s it holds with
@@ -130,7 +131,10 @@ class VisionStream:
 
     def _row(self, meta: dict, j: dict) -> dict:
         v_max = float(np.max(np.abs(meta["v"])))  # rad/s, the fastest leg at the exposure
-        sigma = math.degrees(v_max * math.sqrt(self.tau_sd**2 + (self.exposure / 2) ** 2)) if math.isfinite(self.tau_sd) else math.nan
+        # the time's uncertainty: τ's σ once measured; until then the offset used (0) is off by at most the estimator's range (VD.HI):
+        # a bound, not a σ, so a row at rest is trusted either way and a moving one only as slow as that bound allows
+        t_sd = self.tau_sd if math.isfinite(self.tau_sd) else VD.HI
+        sigma = math.degrees(v_max * math.sqrt(t_sd**2 + (self.exposure / 2) ** 2))
         e = [round(float(x), 4) for x in j["e_deg"]]
         rms_px = float(j["rms_px"])
         # the camera's crank angle at the exposure (its read plus its error): the offset's sample, whatever τ paired it
@@ -139,9 +143,9 @@ class VisionStream:
         return {"at": meta["at"], "mono": meta["mono"], "t_exp": meta["t_exp"], "seq": meta["seq"], "ok": True, "why": None,
                 "e_deg": e, "read_deg": [round(math.degrees(x), 4) for x in meta["q"]],
                 "rms_deg": round(float(np.sqrt(np.mean(np.square(e)))), 4), "rms_px": round(rms_px, 3), "corners": int(j["corners"]),
-                "speed_deg_s": round(math.degrees(v_max), 3), "sigma_deg": None if math.isnan(sigma) else round(sigma, 4),
+                "speed_deg_s": round(math.degrees(v_max), 3), "sigma_deg": round(sigma, 4), "tau_known": math.isfinite(self.tau_sd),
                 "tau_s": self.tau, "tau_sd_s": None if math.isnan(self.tau_sd) else self.tau_sd,
-                "trusted": bool(rms_px <= TRUST_PX and math.isfinite(sigma) and sigma <= ROW_SIGMA_DEG)}
+                "trusted": bool(rms_px <= TRUST_PX and sigma <= ROW_SIGMA_DEG)}
 
     def _emit(self, row: dict) -> None:
         self.counts["rows"] += 1

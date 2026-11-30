@@ -5,6 +5,9 @@
 //   Calibrate when a leg is off by the host's limit (limit_deg, the skip rule's) or more: calrun.vision.apply re-zeroes those legs to where
 //             the camera sees them and checks (host/visionzero.py); the bar shows the host's progress (a still's frames, the judge, the
 //             re-zero) while it or a Measure runs, the line under it the job's outcome
+//   τ         the camera's time offset (cal.vision tau: the store's, kept across hub restarts): its value ± σ and the rows it came from,
+//             or that it is not measured (Live rows then trusted only near rest); Measure τ (Live, cal.vision.tau) estimates it from
+//             the motion Live saw; under the timeline the last row's speed, σ and why it is or is not trusted
 //   Download  every row this page has seen, as JSON or CSV
 // The page computes nothing: the rows are the host's (cal.vision {since}), polled while the window shows this mode.
 import { timeChart, makeFeed } from '../chart/timechart.js';
@@ -51,6 +54,11 @@ export function visionCal({ send }) {
   const calib = tag(el('button', { class: 'btn primary', type: 'button', hidden: '',
     title: 're-zero the legs the camera sees off to where it sees them, then measure again (nothing moves; off or stopped)',
     onclick: () => send({ type: 'calrun', action: 'vision.apply' }) }, 'Calibrate'), 'calrun.vision.apply', 'cal-vision-apply');
+  const tauLine = el('p', { class: 'cal-note', role: 'status' }, 'τ –');
+  const tauBtn = tag(el('button', { class: 'btn sm', type: 'button',
+    title: "the camera's time offset from the motion Live saw: move the cranks (an accelerating motion) while Live is on, then press",
+    onclick: () => send({ type: 'cal', action: 'vision.tau' }) }, 'Measure τ'), 'cal.vision.tau', 'cal-vision-tau');
+  const rowNote = el('p', { class: 'cal-note', role: 'status' }, '');
   const busy = progressRow();
   const outcome = el('p', { class: 'cal-note', role: 'status', hidden: '' }, '');
   const cells = LEGS.map((i) => ({ e: el('td', {}, '–'), tr: null, i }));
@@ -58,9 +66,9 @@ export function visionCal({ send }) {
     el('tbody', {}, ...cells.map((c) => (c.tr = el('tr', {}, el('td', {}, `leg ${c.i}`), c.e)))));
   const when = el('p', { class: 'cal-note' }, 'no measurement yet');
   const off = el('section', { class: 'cal-vision-off' }, table, when);
-  const live = el('section', { class: 'cal-vision-live cal-charts', hidden: '' }, legs.box, px.box);
+  const live = el('section', { class: 'cal-vision-live cal-charts', hidden: '' }, el('div', { class: 'cal-row' }, tauBtn), legs.box, px.box, rowNote);
   const root = el('section', { class: 'cal-vision' }, el('div', { class: 'cal-row' }, sw.root, el('span', { class: 'gap' }), el('b', { class: 'cal-note' }, 'Download'), dl),
-    board, el('div', { class: 'cal-row' }, measure, calib), busy.root, outcome, live, off);
+    board, tauLine, el('div', { class: 'cal-row' }, measure, calib), busy.root, outcome, live, off);
 
   const paintBoard = (r, busy) => {
     if (!r) { put(board, busy ? 'measuring…' : 'board: not measured yet'); board.dataset.tone = ''; return; }
@@ -76,12 +84,30 @@ export function visionCal({ send }) {
     });
     when.textContent = r ? `${new Date(r.at * 1000).toLocaleTimeString()} · rms ${r.ok ? `${num(r.rms_deg, 3)}°` : '–'}` : 'no measurement yet';
   };
+  const ms = (s) => num(s * 1e3, 1);
+  const paintTau = (t) => {
+    if (!t) return;
+    const lag = t.lag;
+    let text = t.sd_s == null ? 'τ not measured: Live rows are trusted only near rest' : `τ ${ms(t.s)} ± ${ms(t.sd_s)} ms`;
+    if (lag?.ok) text += ` · from ${lag.n} rows`;
+    else if (lag) text += ` · last try: ${lag.why}`;
+    if (t.store_error) text += ` · not stored: ${t.store_error}`;
+    put(tauLine, text);
+    tauLine.dataset.tone = t.store_error || (lag && !lag.ok) ? 'warn' : t.sd_s == null ? '' : 'ok';
+  };
+  const paintRow = (r) => {
+    if (!r) { put(rowNote, ''); return; }
+    if (!r.ok) { put(rowNote, `last row: ${r.why}`); rowNote.dataset.tone = 'bad'; return; }
+    const why = r.rms_px > trustPx ? `rms ${num(r.rms_px, 2)} px > ${trustPx}` : `σ ${num(r.sigma_deg, 3)}° > the limit (too fast for ${r.tau_known ? 'τ' : 'an unmeasured τ'})`;
+    put(rowNote, `last row · ${r.corners} corners · ${num(r.speed_deg_s, 1)} °/s · σ ${num(r.sigma_deg, 3)}° · ${r.trusted ? 'trusted' : `not trusted: ${why}`}`);
+    rowNote.dataset.tone = r.trusted ? 'ok' : 'warn';
+  };
   const read = () => send({ type: 'cal', action: 'vision', ...(since == null ? {} : { since }) });
   return {
     root,
     /** poll: the rows after the last one seen */
     read,
-    /** cal.vision* reply data: {live, busy, last, rows, trust_px} */
+    /** cal.vision* reply data: {live, busy, last, rows, trust_px, limit_deg, progress, result, tau} */
     update(d) {
       if (!d) return;
       trustPx = d.trust_px ?? trustPx;
@@ -113,6 +139,8 @@ export function visionCal({ send }) {
       if (d.busy) fast = setTimeout(read, FAST_MS); // (the progress, at its pace: the window's poll is slower)
       paintBoard(d.last, d.busy);
       paintLast(d.last);
+      paintTau(d.tau);
+      if (d.live) paintRow(d.last);
     },
   };
 }

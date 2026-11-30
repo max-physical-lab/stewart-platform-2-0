@@ -165,7 +165,8 @@ class SkipMonitor:
             self._stop.wait(POLL)
 
     def acquire(self, frames: int = FRAMES) -> dict | None:
-        st = acquire(self.live, frames)
+        vc = getattr(self.live, "vision", None)  # (the camera's measured offset, host/visioncal.py: the still's reads at the exposure)
+        st = acquire(self.live, frames, tau=vc.tau[0] if vc is not None else 0.0)
         return st if "q" in st else None  # (no still: not judged)
 
     def _judge(self, state: str, still: dict | None) -> Judgement | None:

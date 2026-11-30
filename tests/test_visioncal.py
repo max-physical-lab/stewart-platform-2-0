@@ -153,3 +153,27 @@ def test_the_offset_is_refused_with_live_off_and_reported_with_it_on(tmp_path, s
 def test_a_machine_without_one_refuses():
     with pytest.raises(ValueError, match="no vision calibration"):
         visioncal.verb(SimpleNamespace(vision=None), {"type": "cal", "action": "vision"})
+
+
+def test_a_measured_offset_is_kept_in_the_store_and_read_by_the_next_hub(tmp_path, store, monkeypatch):
+    """τ is the camera's and the machine's, not the hub process's: measured once, it is the next hub's (a deploy restarts the hub)."""
+    from host.visiondelay import Lag
+
+    class Measured(FakeStream):
+        def estimate_tau(self):
+            return Lag(True, None, tau=0.0412, sd=0.0008, rms_rad=0.002, excitation=0.5, n=180)
+
+        def set_tau(self, tau, sd):
+            self.tau = (tau, sd)
+
+    monkeypatch.setattr(visioncal, "VisionStream", Measured)
+    vc = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
+    vc.set_live(True)
+    try:
+        snap = visioncal.verb(SimpleNamespace(vision=vc), {"type": "cal", "action": "vision.tau"})
+    finally:
+        vc.stop()
+    assert snap["tau"]["s"] == 0.0412 and snap["tau"]["store_error"] is None
+    doc = CalStore(store).read()
+    assert doc["camera"]["tau_s"] == 0.0412 and doc["camera"]["rows"] == 180 and doc["board"]["model"]  # (its own section only)
+    assert VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path).tau == (0.0412, 0.0008)
