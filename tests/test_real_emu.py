@@ -95,7 +95,7 @@ def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_
     assert s.runner.failed is None, (s.runner.failed, s.log.events()[-8:])
     held = _pose(s)
     assert np.abs(held[:3] - home[:3]).max() < 1.0 and np.abs(held[3:5]).max() < 0.3, (held, home, s.report(), approach, s.log.events("lost"))  # at home, level
-    assert s.runner.failed is None and s.status().state == "on"
+    assert s.runner.failed is None and s.status().state == "on", (s.status().fault, [(e["kind"], e.get("why")) for e in s.log.events()[-12:]])
     # the uplink goes silent (SIGUSR1: the emulated G474 keeps listening): the host sees a loss and stops the drives
     emu = s.emulator.proc
     trace = [("held", s.clock.now(), held.round(3).tolist())]

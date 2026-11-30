@@ -97,13 +97,17 @@ class Emulator:
             raise ValueError(f"emulator command {line!r}: fault <leg> <kind> [off] | fault <leg> turn <k> | reboot <cause> | ball <act> [json] "
                              "(--camera-fd) | disturb <json>")
 
-    def _advance(self) -> float:
-        """The world on toward the clock's time by at most CHUNK; how far behind it is, plant s."""
+    def _plant_now(self) -> float:
+        """The plant s the clock is at now (where the world should be)."""
+        return self.base + self.clock.now() - self.c0
+
+    def _advance(self, until: float | None = None) -> float:
+        """The world on toward the clock's time (or `until`, earlier) by at most CHUNK; how far behind the clock it is, plant s."""
         w, ghost = self.rig.world, self.rig.ghost
-        want = self.base + self.clock.now() - self.c0
+        want = self._plant_now()
         if ghost:
             ghost.feed(w.p.t)
-        w.advance(min([want, w.p.t + CHUNK, *(x.next_event() for x in self.wires)]))
+        w.advance(min([want if until is None else min(want, until), w.p.t + CHUNK, *(x.next_event() for x in self.wires)]))
         w._emit()
         for x in self.wires:
             x.pump()
@@ -111,6 +115,7 @@ class Emulator:
 
     def serve(self, tp: FdTransport, stop: threading.Event) -> None:
         w = self.rig.world
+        rx = self._usb_rx(tp, stop)
         while not stop.is_set():
             while not self.cmds.empty():
                 self._apply(self.cmds.get())
@@ -136,14 +141,59 @@ class Emulator:
                     self.stats["dropped_up"] += len(self.pending)
                     self.pending.clear()
             t0 = time.perf_counter()
-            data = tp.read(0.0 if behind > 0 else min(self.clock.wall(-behind), 0.005))  # behind: no waiting; ahead: until the clock catches up
+            got = self._take(rx, 0.0 if behind > 0 else min(self.clock.wall(-behind), 0.005))  # behind: no waiting; ahead: until the clock catches up
             if behind <= 0:
                 self.window[2] += time.perf_counter() - t0  # (waiting for the clock: not the loop's work)
-            if data and not self.deaf:
-                self.rig.ghost = None  # a real host speaks: the stand-in stops
-                self.rig.app.rx(w.p.t, data)
-                w._emit()
-                self.stats["down"] += len(data)
+            for at, data in got:  # each at the plant s it came in: the world on to it first (the board stamps a packet in its interrupt)
+                while w.p.t < at - 1e-9 and not stop.is_set():
+                    was = w.p.t
+                    self._advance(at)
+                    if w.p.t <= was:  # (the world steps no finer than its own step: there, as near as it gets)
+                        break
+                if not self.deaf:
+                    self.rig.ghost = None  # a real host speaks: the stand-in stops
+                    self.rig.app.rx(w.p.t, data)
+                    w._emit()
+                    self.stats["down"] += len(data)
+
+
+    def _usb_rx(self, tp: FdTransport, stop: threading.Event) -> queue.SimpleQueue:
+        """The G474's USB receive: on the board an interrupt puts the PC's packets in a ring while the main loop runs, so a write from the
+        PC never waits on it. Here a thread drains the pty into a queue the serving loop takes from at its plant time (read in that loop,
+        between plant chunks, the pty's ~1 KB filled whenever a chunk ran long: the host's write waited up to 265 ms, its tick with it).
+        Each packet carries the plant s it came in at, as the board's own stamp: applied at the end of a CHUNK instead (up to 4 ms late,
+        past the playout's FW_LAG 2.5 ms), the playout ran past its last frame on a fast move's tail, the drive got ahead of the late
+        frames, and the firmware's follow check read the target catching up with a still read as a drive not following F5."""
+        rx: queue.SimpleQueue = queue.SimpleQueue()
+
+        def run() -> None:
+            while not stop.is_set():
+                try:
+                    data = tp.read(0.05)
+                except LinkClosed as e:  # (the serving loop raises it, as its own read did)
+                    rx.put(e)
+                    return
+                if data:
+                    rx.put((self._plant_now(), data))
+        threading.Thread(target=run, name="emu-usb-rx", daemon=True).start()
+        return rx
+
+    @staticmethod
+    def _take(rx: queue.SimpleQueue, wait: float) -> list:
+        """[(plant s it came in, bytes)] the receive has taken, in order, waiting up to `wait` wall s for the first."""
+        try:
+            got = [rx.get(timeout=wait) if wait > 0 else rx.get_nowait()]
+        except queue.Empty:
+            return []
+        while True:
+            try:
+                got.append(rx.get_nowait())
+            except queue.Empty:
+                break
+        for x in got:
+            if isinstance(x, LinkClosed):
+                raise x
+        return got
 
 
 def open_pty() -> tuple[FdTransport, str, int]:
@@ -192,6 +242,7 @@ def main(argv=None) -> None:
     c = rig.calib
     print(f"EMU_DEVICE={device}", flush=True)
     print("EMU_CALIB=" + json.dumps({"legmap": c.legmap, "sign": c.sign, "turns": c.turns, "zero": c.zero}), flush=True)
+    sys.setswitchinterval(5e-4)  # the receive thread gets the GIL within 0.5 ms of a plant step's, not 5 (host/realrun.py does the same)
     try:
         emu.c0, emu.base = clock.now(), rig.world.p.t  # serving starts now
         emu.serve(tp, stop)
