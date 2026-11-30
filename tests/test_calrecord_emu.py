@@ -64,5 +64,5 @@ def test_h5_repeats_on_the_emulator_accumulate_and_analyse(sess, cal):
     # since X75; before it home was the rest pose and a release barely fell) the emulated plate lands in more than one resting configuration
     # (seed 3: [62.2, 48.2, 74.5, 41.3, 61.3, 55.8] deg three times in four, another the fourth). It is computed, not judged here.
     spread = [c for c in o.checks if c.name == "landing spread, worst leg (deg)"]
-    assert len(spread) == 1 and math.isfinite(spread[0].value)
+    assert len(spread) == 1 and isinstance(v := spread[0].value, float) and math.isfinite(v)
     assert all(c.ok for c in o.checks if c not in spread), [(c.name, c.value, c.limit) for c in o.checks if not c.ok and c not in spread]
