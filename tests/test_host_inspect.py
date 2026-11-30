@@ -14,7 +14,7 @@ from host.server import make_app
 from space.heat import FADE, Heat
 from space.report import Inspector
 
-CLASH = [0, 0, -50, 0, 0, 45]  # motor blocks × rods on the odd legs, clamps 0.46 mm apart;
+CLASH = [0, 0, -60, 0, 0, 55]  # the even legs: clamps and rod end plates × the moving plate, mount plates × rod-yoke clamps; rod end plates 1.26 mm off it;
 # the counts below are the built CAD's: re-read them off the report after a CAD change.
 
 
@@ -28,9 +28,9 @@ def test_a_report_names_its_findings_and_where_they_are(ins):
     assert zero["ok"] and zero["collisions"] == [] and zero["minClearance"] is None  # nothing within the margin
     rep = ins.report(CLASH)
     pairs = {(c["a"], c["b"]) for c in rep["collisions"]}
-    assert len(rep["collisions"]) == 9 and ("legs/leg_1/drive/motor_block", "legs/leg_1/rod/rod") in pairs
-    assert rep["minClearance"] == 0 and all(c["kind"] == "self" and len(c["at"]) == 3 for c in rep["collisions"])
-    assert [round(n["d"], 2) for n in rep["near"]] == [0.44] * 3  # 0.46 on the render meshes (inscribed: wider)
+    assert len(rep["collisions"]) == 9 and ("legs/leg_0/mount/plate_lower", "legs/leg_0/rod_yoke/clamp_a") in pairs
+    assert rep["minClearance"] == 0 and {c["kind"] for c in rep["collisions"]} == {"self", "leg-plate"} and all(len(c["at"]) == 3 for c in rep["collisions"])
+    assert [round(n["d"], 2) for n in rep["near"]] == [1.26] * 3
     named = {x for c in rep["collisions"] + rep["near"] for x in (c["a"], c["b"])}
     assert {ins.id_of[n] for n in named} == set(rep["place"])  # every part it names is placed, by catalog id
     assert all(len(p["R"]) == 9 and len(p["t"]) == 3 for p in rep["place"].values())
@@ -51,7 +51,7 @@ def test_a_joint_turned_alone_meets_what_its_table_stops_it_at(ins):
 def test_the_heat_field_is_the_parts_signed_distances_near_what_they_meet(ins):
     out = Heat(ins).field(CLASH)
     h = out["heat"]
-    assert h["fade"] == FADE and h["facets"] > 10_000 and len(h["parts"]) == 18
+    assert h["fade"] == FADE and h["facets"] > 10_000 and len(h["parts"]) == 16
     for p in h["parts"]:
         pos, d = (np.frombuffer(base64.b64decode(p[k]), np.float32) for k in ("pos", "d"))
         assert len(pos) == 9 * len(d) // 3 and p["id"] in out["place"]  # 3 corners a facet, a distance each
