@@ -26,7 +26,7 @@ def _run(health_present=True, truth=None) -> Run:
     else:
         h = Health.absent()
     return Run(t, rng.normal(size=(n, 6)), rng.normal(size=(n, 6)), rng.normal(size=(n, 6)), theta, read_q,
-               np.array([100.1, 100.3, 100.5]), [np.array([[1.0, 2.0], [3.0, 4.0]]), None, np.array([[5.0, 6.0]])], h,
+               np.array([100.1, 100.3, 100.5]), [np.array([[1.0, 2.0], [3.0, 4.0]]), None, np.array([[5.0, 6.0], [np.nan, np.nan]])], h,  # board corners at their ids, NaN unseen (a3ff067c)
                frame_truth_t=truth if truth is not None else np.zeros(0), meta={"a": 1}, exact=True)
 
 
@@ -35,7 +35,7 @@ def _same(a: Run, b: Run) -> None:
         assert np.array_equal(getattr(a, k), getattr(b, k), equal_nan=True), k
     assert len(a.frame_px) == len(b.frame_px)
     for p, q in zip(a.frame_px, b.frame_px):
-        assert (p is None and q is None) or np.array_equal(np.asarray(p, float), np.asarray(q, float))
+        assert (p is None and q is None) or np.array_equal(np.asarray(p, float), np.asarray(q, float), equal_nan=True)
     assert a.health.present == b.health.present
     assert np.array_equal(a.health.t, b.health.t) and set(a.health.core) == set(b.health.core)
     for f in a.health.core:
