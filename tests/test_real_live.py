@@ -68,7 +68,7 @@ def test_first_command_takes_a_free_lease_and_another_page_is_refused(session):
     r = _wait(out, lambda m: m.get("type") == "refused" and m.get("to") == 8)
     assert r["re"] == "mode" and "page #7" in r["message"]
     assert live.command({"type": "power", "action": "stop"}, 8) is True and live.command({"type": "stopScript"}, 8) is True
-    assert leasing.driver(live) == 7 and live.command({"type": "claim"}, 7) == "claimed"
+    assert leasing.driver(live) == 7 and live.command({"type": "claim"}, 7) is True  # a claim is taken (bool: the hub's contract; admit says "claimed")
     lease.leave(7)
 
 
