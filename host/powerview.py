@@ -35,7 +35,7 @@ def view(host, machine: RealMachineLike, *, failed=None, lock=None) -> View:
         reads_age, tilt = float(np.max(age)), float(np.abs(pose[3:5]).max())
     known = q is not None and bool(np.isfinite(q).all())
     return View(st.state, tuple(st.drives), bool(st.clearable), int(getattr(machine, "qok", QOK_ALL)), getattr(machine, "lost", None),
-                host.lost, reads_age, tilt, known, failed, speed)
+                host.lost, reads_age, tilt, known, failed, speed, getattr(machine, "hold_enable", None))
 
 
 def crank(eng, now: float) -> View:
@@ -49,4 +49,4 @@ def crank(eng, now: float) -> View:
     known = bool(np.isfinite(np.asarray(st.q, float)).all())
     age = None if eng._last_t is None else now - eng._last_t
     return View(st.state, tuple(st.drives), bool(st.clearable), int(getattr(eng.m, "qok", QOK_ALL)), getattr(eng.m, "lost", None),
-                None, age, None, known, failed)
+                None, age, None, known, failed, None, getattr(eng.m, "hold_enable", None))

@@ -77,10 +77,11 @@ def _frame() -> dict:
     return json.loads(body)
 
 
-def acquire(live, frames: int = FRAMES) -> dict:
+def acquire(live, frames: int = FRAMES, on_frame=None) -> dict:
     """One still: camd's frames at 10 Hz, each paired (np.interp on the monotonic clock) with the machine's crank angle at that moment.
     -> the still as the worker takes it (q, ids, px, mono, frames), or, when no still of `frames` frames was taken, {seen, corners}: whether
-    any frame saw the board, and the most corners one saw (not seen: the board is not in view; seen: the plate moved). The skip monitor's and the vision calibration's (host/visioncal.py)."""
+    any frame saw the board, and the most corners one saw (not seen: the board is not in view; seen: the plate moved). on_frame(k): after
+each frame (k of `frames`). The skip monitor's and the vision calibration's (host/visioncal.py)."""
     zero = np.asarray(live.session.calib.zero_error, float)
     ts, qs, rows = [], [], []
     for _ in range(frames):
@@ -89,6 +90,8 @@ def acquire(live, frames: int = FRAMES) -> dict:
         qs.append(np.asarray(live.session.machine.status().q, float) + zero)
         f = _frame()
         rows.append({"t": f["mono"], "mono": f["mono"], "ids": f["ids"], "px": f["px"]})
+        if on_frame is not None:  # (the caller's progress: frame k of `frames`)
+            on_frame(len(rows))
         time.sleep(max(0.0, FRAME_PERIOD - (time.monotonic() - t0)))
     ts, qs = np.asarray(ts), np.vstack(qs)
     for r in rows:

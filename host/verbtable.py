@@ -103,6 +103,9 @@ _ROWS: tuple[Verb, ...] = (
          summary="vision calibration Live (measure back to back, a timeline) or Off", owner="11-30"),
     Verb("cal", "vision.measure", kinds=MACHINE, rigs=BOTH, lease="free", cli="cal vision-measure",
          summary="one vision measurement now (its row comes in cal.vision)", owner="11-30"),
+    Verb("calrun", "vision.apply", kinds=MACHINE, rigs=BOTH, drives=True, lease="lease", cli="cal vision-apply",
+         summary="calibrate from the camera: the legs it sees off by the skip limit or more re-zeroed to where it sees them, then checked "
+                 "(host/visionzero.py: two stills, rezero, one more still; off or stopped, nothing moves); progress in cal.vision", owner="11-30"),
     Verb("calrun", "step.run", kinds=MACHINE, rigs=BOTH, drives=True, args=args("step:enum(host.caljobs:STEP_RUNS)@ name:slug@"),
          cli="cal step-run STEP NAME", summary="a bring-up step's analysis as a job: validate = the sim-vs-real gate, into the store (13 A8)",
          owner="P2.10"),

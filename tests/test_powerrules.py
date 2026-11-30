@@ -175,3 +175,12 @@ def test_release_guard_is_the_forceable_set():
         seen.add(r.code)
     assert seen == R.RELEASE_GUARD and "reads_none" in seen
     assert not R.forceable(R.verdict("release", v(state="off"), Ctx("real"))) and R.can_all(GOOD, Ctx("real"))["release"]["forceable"] is False
+
+
+def test_a_continuity_hold_is_drawn_before_enable_is_pressed():
+    from host.powerrules import Ctx, View, can_all
+
+    v = View("off", ("off",) * 6, held="cal_pending: continuity leg 4 k=+1 Δ=22.5°")
+    got = can_all(v, Ctx("real"))["enable"]
+    assert not got["ok"] and got["code"] == "cal_pending" and "leg 4" in got["message"]
+    assert can_all(View("off", ("off",) * 6), Ctx("real"))["enable"]["ok"]

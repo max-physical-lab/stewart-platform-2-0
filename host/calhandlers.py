@@ -24,6 +24,17 @@ def write(action: str):
     return handler
 
 
+def vision_apply(live, page, msg: dict) -> None:
+    """calrun.vision.apply: the vision calibration's job, started on its thread (host/visionzero.py); the answer is the snapshot (progress)."""
+    from host import visioncal
+
+    vc = getattr(live, "vision", None)
+    if vc is None:
+        raise ValueError("calrun.vision.apply: this machine has no vision calibration (no camera)")
+    vc.calibrate()
+    calreads.answer(live, page, msg, visioncal.verb(live, {"action": "vision"}))
+
+
 def restore(live, page, msg: dict) -> None:
     calreads.answer(live, page, msg, calwrites.restore(live, msg))
 
@@ -65,6 +76,7 @@ REAL = {
     "calrun.current": write("current"),
     "calrun.zero.apply": write("zero.apply"),
     "calrun.restore": restore,
+    "calrun.vision.apply": vision_apply,
     "calrun.lens.record": lens_record,
     "calrun.fit": fit,
     "calrun.step.run": step_run,

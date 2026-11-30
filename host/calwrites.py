@@ -2,7 +2,8 @@
 through host/calstore.py (CalStore.update: under its lock, guarded by the rev the page read), and the drives must be where the verb says.
 Split from the former calverbs module (#7, 33c92382): the reads are host/calreads.py, the other calrun actions host/calhandlers.py, the dispatch the verb
 registry (host/realcmd.py REAL_HANDLERS). The write functions take an Engine (host/rigengine.py) and act on it; `crank_write` is the
-crank-level rig's door (its lock, its own checks; the skip source is host/skipapply.py's).
+crank-level rig's door (its lock, its own checks; the skip source is host/skipapply.py's); on the platform rig zero.apply alone goes through,
+to the same rezero (`platform_zero`: the exit from a continuity hold, host/lastpose.py).
 
 A file that is not there is never created by a verb on an emulator (its default path is the real machine's file): `_no_file`.
 The bounds of a verb's numbers (|deg| <= 2, the working current's range) are the verb table's (host/verbs.py `check`), not repeated here."""
@@ -138,8 +139,29 @@ def zero_apply(eng: Engine, legs: list[int], truth_deg: list[float] | None, expe
     source "landing": the operator confirms the machine stands where it reads (no leg a whole turn off): the reads are the truth and stay
     as they read (nothing moves; the whole turns go into the G474's counter, as every rezero does), and the reference is seeded (the first
     one, or one lost; host/lastpose.py seed)."""
-    s = eng.s
-    st = eng.m.status()
+    out = _zero(eng.s, legs, None if truth_deg is None else to_crank("crank", truth_deg), expect_rev, keep_fraction, source, 0.05)
+    eng.zero = np.degrees(eng.s.calib.zero_error)
+    eng.log(f"zero.apply source={source}: legs {legs}")
+    return f"zeroed {legs}: turns {out['turns']}"
+
+
+def platform_zero(live, msg: dict) -> str:
+    """calrun.zero.apply on the platform rig (the same checks and the same rezero as the crank-level rig's zero_apply): its truth is the
+    model's crank angles (deg), which is what the platform's reads and Calibrate panel say. The only exit from a continuity hold there."""
+    if msg.get("source") not in ("manual", "landing"):
+        raise ValueError(f"zero.apply: source {msg.get('source')!r} on the platform rig: manual or landing")
+    from host.rigverbs import legs_of  # (the legs' vocabulary: 'all', one, a list, a comma string)
+
+    legs = legs_of(msg["legs"])
+    rev = msg.get("expect_rev")
+    out = _zero(live.session, legs, msg.get("truth_deg"), None if rev is None else int(rev), msg.get("keep_fraction") is True,
+                msg["source"], 10.0)  # (the command thread: it may wait for the tick's lock)
+    return f"zeroed {legs}: turns {out['turns']}, rev {out['rev']}"
+
+
+def _zero(s, legs: list[int], truth_deg, expect_rev: int | None, keep_fraction: bool, source: str, lock_timeout: float) -> dict:
+    """Both rigs' zero.apply on session `s`: refused unless off or stopped and at the rev the page saw; `truth_deg` crank deg (model)."""
+    st = s.machine.status()
     if st.state not in ("off", "stopped"):
         raise Refused(f"the machine is {st.state}: zero it off or stopped")
     if s.calib.rev is None:
@@ -151,16 +173,13 @@ def zero_apply(eng: Engine, legs: list[int], truth_deg: list[float] | None, expe
     if source == "landing":
         truth, keep_fraction = np.asarray(st.q, float) + s.calib.zero_error, True  # (rezero's own `have`: the reads, as calibrated)
     elif truth_deg is None or len(truth_deg) != 6:
-        raise Refused("zero.apply: truth_deg (six theta values, deg) is needed for source manual")
+        raise Refused("zero.apply: truth_deg (six crank values, deg) is needed for source manual")
     else:
-        truth = np.radians(to_crank("crank", truth_deg))
+        truth = np.radians(np.asarray(truth_deg, float))
     try:
-        out = rezero.rezero(s, truth, legs, keep_fraction=keep_fraction, lock_timeout=0.05)
+        return rezero.rezero(s, truth, legs, keep_fraction=keep_fraction, lock_timeout=lock_timeout)
     except Conflict as e:
         raise _conflict(e) from e
-    eng.zero = np.degrees(s.calib.zero_error)
-    eng.log(f"zero.apply source={source}: legs {legs}")
-    return f"zeroed {legs}: turns {out['turns']}"
 
 
 def restore(live, msg: dict) -> dict:
@@ -182,6 +201,8 @@ def crank_write(live, action: str, msg: dict) -> str:
     host/skipapply.py's, behind its own checks; `manual` is the page's measured truth, `landing` the reads the operator confirmed)."""
     from host.rigverbs import legs_of  # the rig's own vocabulary, loaded for the crank-level writes only
 
+    if live.crank is None and action == "zero.apply":
+        return platform_zero(live, msg)
     if live.crank is None:
         raise ValueError(f"calrun.{action}: this machine is not a crank-level rig")
     eng = live.crank

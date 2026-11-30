@@ -11,10 +11,13 @@
 // [values] | (lo, hi) -> [values] (default: the range's ends and 0 inside it),
 // bands: [[lo, hi]] (shaded: limits), series: [{get(sample) -> number |
 // null (unknown: the line breaks), color: '--token', dash (a target: dashed;
-// actual: solid), label(sample) -> text (its value now, at the right end)}]}.
+// actual: solid), label(sample) -> text (its value now, at the right end)}],
+// gap: s (a line breaks where two samples are further apart: a timeline of
+// measurements, not frames), dots: true (each sample marked)}. The right
+// gutter fits the end labels (at least LBL px).
 import { first, history, scaler, spread, stride } from './timeaxis.js';
 
-const LBL = 46; // px: the right gutter, the values now
+const LBL = 46; // px: the right gutter's least width, the values now
 const GUT = 30; // px: the left gutter, the tick labels (right-aligned)
 const PAD = 7; // px above the top tick and below the bottom one
 const LINE = 11; // px between two end labels
@@ -58,7 +61,11 @@ export function timeChart(canvas, feed, spec) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, w, h);
     const buf = feed.hist.buf, span = feed.span();
-    const x0 = GUT, x1 = w - LBL;
+    g.font = `${token('--text-chart')} ${token('--font-mono')}`;
+    const last = buf[buf.length - 1];
+    const ends = last ? spec.series.filter((s) => s.label && Number.isFinite(s.get(last))) : [];
+    const gutter = Math.max(LBL, ...ends.map((s) => g.measureText(s.label(last)).width + 10)); // (the labels are never clipped)
+    const x0 = GUT, x1 = w - gutter;
     const now = buf.length ? buf[buf.length - 1].t : 0;
     // a new run, or a range the spec changed (spec.range is read each draw): the scale starts afresh
     if ((t1 !== null && now < t1) || spec.range !== range) scale = scaler(range = spec.range);
@@ -70,7 +77,6 @@ export function timeChart(canvas, feed, spec) {
     const y = (v) => PAD + (h - 2 * PAD) * (1 - (v - lo) / (hi - lo));
     const X = (t) => x1 - ((now - t) / span) * (x1 - x0);
 
-    g.font = `${token('--text-chart')} ${token('--font-mono')}`;
     g.textBaseline = 'middle';
     for (const [a, b] of spec.bands ?? []) { // limits: a red wash past them
       g.fillStyle = token('--red');
@@ -101,21 +107,26 @@ export function timeChart(canvas, feed, spec) {
       g.globalAlpha = s.dash ? 0.85 : 1;
       g.setLineDash(s.dash ? [4, 3] : []);
       g.beginPath();
-      let pen = false;
+      let pen = false, tp = -Infinity;
+      const pts = [];
       const at = (b) => {
         const v = s.get(b);
         if (v == null || !Number.isFinite(v)) { pen = false; return; }
-        if (pen) g.lineTo(X(b.t), y(v)); else g.moveTo(X(b.t), y(v));
+        if (pen && !(spec.gap && b.t - tp > spec.gap)) g.lineTo(X(b.t), y(v)); else g.moveTo(X(b.t), y(v));
         pen = true;
+        tp = b.t;
+        if (spec.dots) pts.push([X(b.t), y(v)]);
       };
       for (let i = i0; i < buf.length; i += k) at(buf[i]);
-      at(buf[buf.length - 1]); // the newest sample always ends the line
+      if ((buf.length - 1 - i0) % k) at(buf[buf.length - 1]); // the newest sample always ends the line (once)
       g.stroke();
+      if (pts.length) {
+        g.fillStyle = token(s.color);
+        for (const [px, py] of pts) { g.beginPath(); g.arc(px, py, 2, 0, 2 * Math.PI); g.fill(); }
+      }
     }
     g.restore();
 
-    const last = buf[buf.length - 1];
-    const ends = spec.series.filter((s) => s.label && Number.isFinite(s.get(last)));
     const ys = spread(ends.map((s) => y(Math.max(lo, Math.min(hi, s.get(last))))), LINE, 5, h - 5);
     g.textAlign = 'left';
     ends.forEach((s, i) => { g.fillStyle = token(s.color); g.fillText(s.label(last), x1 + 6, ys[i]); });

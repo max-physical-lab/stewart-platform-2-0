@@ -1,0 +1,74 @@
+"""The vision calibration's Calibrate (user 11-30: the Calibrate window's Vision mode calibrates the machine, not only measures it): the legs
+the camera sees off by LIMIT or more are re-zeroed to where it sees them (host/rezero.py, the only re-zero), and the result is measured again.
+
+    still 1, still 2   two trusted stills (host/visioncal.py one(), each FRAMES frames and a judge; a still the plate's motion spoiled is
+                       taken again, up to TRIES times). They must agree: every leg's error within AGREE, and the reads within rezero.STILL
+                       (nothing moved between them). The truth is their mean: q_read + e.
+    apply              the legs with |e| ≥ LIMIT (the skip rule's: one still's worst on the baseline recordings, ident/skiprule.py), re-zeroed
+                       to that truth (host/calwrites.py _zero: off or stopped, at the rev it started from; an `on` machine is stopped first
+                       and left stopped, holding). Nothing moves: the G474 relabels its frame (ORIGIN) and the file takes the new zero/turns.
+    verify             one more still: every leg within LIMIT, or the job says which are not.
+
+Enable is not needed (the user's enable → calibrate → release): ORIGIN moves nothing and wants the cranks still, which an `off` machine
+is; and an Enable is refused exactly when this is needed (a whole turn in doubt: host/lastpose.py). Each step is the job's `progress`
+(host/visioncal.py snapshot): the page draws it."""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from host import calwrites
+from ident.skiprule import LIMIT, SIGMA_STILL
+
+from .rezero import STILL
+
+AGREE = 4 * math.sqrt(2) * SIGMA_STILL  # deg: two stills' errors differ by more than 4 sd of a difference (0.9°): the board or plate moved
+TRIES = 3  # stills tried for each one taken (a still the plate's motion spoiled: "the plate moved: no still")
+
+
+def calibrate(vc) -> dict:
+    """The job on the vision thread (vc: host/visioncal.py VisionCal); its result: {ok, msg, legs, before, after, rev}. Never raises."""
+    try:
+        return _run(vc)
+    except Exception as e:  # (a refusal, a conflict, a link error: said in the result; the machine is as rezero left it)
+        return {"ok": False, "msg": f"{type(e).__name__}: {e}" if not isinstance(e, ValueError) else str(e)}
+
+
+def _run(vc) -> dict:
+    s = vc.live.session
+    rev = s.calib.rev
+    a = _still(vc, "still 1 of 2")
+    b = _still(vc, "still 2 of 2")
+    ea, eb = np.asarray(a["e_deg"]), np.asarray(b["e_deg"])
+    if (d := np.abs(ea - eb)).max() > AGREE:
+        return {"ok": False, "msg": f"the two stills disagree by {d.max():.2f}° (> {AGREE:.2f}°): the plate or the board moved; measure again"}
+    if (m := np.abs(np.asarray(a["read_deg"]) - np.asarray(b["read_deg"]))).max() > math.degrees(STILL):
+        return {"ok": False, "msg": f"the cranks moved {m.max():.2f}° between the stills: let the platform come to rest"}
+    e = (ea + eb) / 2
+    legs = [i for i in range(6) if abs(e[i]) >= LIMIT]
+    before = [round(float(x), 3) for x in e]
+    if not legs:
+        return {"ok": True, "msg": f"every leg within {LIMIT}°: nothing to calibrate", "legs": [], "before": before}
+    truth = (np.asarray(a["read_deg"]) + np.asarray(b["read_deg"])) / 2 + e  # (model crank deg: the calibrated read plus its error)
+    vc.step("apply", 0, 1)
+    out = calwrites._zero(s, legs, truth.tolist(), rev, False, "vision", 10.0)
+    after = _still(vc, "verify")
+    off = [i for i in range(6) if abs(after["e_deg"][i]) >= LIMIT]
+    words = f"re-zeroed legs {legs} (rev {out['rev']}, turns {out['turns']})"
+    return {"ok": not off, "legs": legs, "before": before, "after": [round(float(x), 3) for x in after["e_deg"]], "rev": out["rev"],
+            "msg": words + (f"; legs {off} still off by {LIMIT}° or more" if off else f"; every leg now within {LIMIT}°")}
+
+
+def _still(vc, label: str) -> dict:
+    """A trusted judged still (its row recorded), or ValueError saying why none was taken."""
+    why = None
+    for k in range(TRIES):
+        vc.step(label if k == 0 else f"{label} (again: {why})", 0, 1)
+        row = vc.one()
+        vc.record(row)
+        if row["ok"] and row["trusted"]:
+            return row
+        why = row["why"] or f"rms {row['rms_px']} px past the trust limit"
+    raise ValueError(f"{label}: no trusted still in {TRIES} tries ({why})")

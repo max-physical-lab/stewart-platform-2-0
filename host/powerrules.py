@@ -43,6 +43,7 @@ class View:
     cranks_known: bool = True  # every leg's read angle finite (the crank-level rig's pose)
     host_dead: str | None = None  # the tick (runner.failed) or the legs loop died
     crank_speed: float | None = None  # rad/s, the fastest crank of the reads (Host.enc.qd); None: no reads
+    held: str | None = None  # the machine's Enable hold (RealMachine.hold_enable: a continuity or journal hold, `cal_pending: …`)
 
 
 @dataclass(frozen=True)
@@ -67,7 +68,8 @@ WORDS = {  # code -> the static text the pages show for a refusal drawn from the
     "unknown_action": "not a power action", "force_release_only": "force overrides the release guard only",
     "not_on_kind": "the simulated machine's firmware model has no reboot", "host_dead": "the host's tick died: restart the server",
     "state_not_allowed": "not in this state", "tripped": "legs are tripped (0x3E): Clear first",
-    "pose_unknown": "the platform's pose is unknown", "qok_bad": "legs have no valid position (STATUS.qok)",
+    "pose_unknown": "the platform's pose is unknown", "cal_pending": "a leg's whole turn is in doubt: re-zero before Enable",
+    "qok_bad": "legs have no valid position (STATUS.qok)",
     "reads_none": "the encoders give no pose yet", "reads_stale": "the encoder reads are old",
     "tilted": f"the platform is tilted past {RELEASE_TILT:g}°: it would fall",
     "moving": "the platform is moving (stop, let it come to rest)",
@@ -103,6 +105,8 @@ def verdict(action: str, v: View, c: Ctx) -> Verdict:
         # showed Release after a Stop while the platform still settled, and the firmware refused it (11-30)
         return _no("moving", f"{action}: the platform is moving (stop, let it come to rest)")
     if action == "enable":
+        if v.held:  # drawn before it is pressed (RealMachine.power refuses it too): a leg a whole turn off is drawn where it is not
+            return _no("cal_pending", f"enable: {v.held}", "fix the whole turns first: cal zero --source manual|landing (host/rezero.py)")
         if tripped := [i for i, d in enumerate(v.drives) if d == "tripped"]:
             return _no("tripped", f"enable: legs {tripped} are tripped (0x3E): Clear first")
         if platform and v.pose_lost:

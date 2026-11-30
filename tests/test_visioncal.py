@@ -39,7 +39,7 @@ STILL = {"q": [0.1] * 6, "ids": list(range(40)), "px": [[0, 0]] * 40, "mono": 1.
 
 
 def test_a_judged_row(tmp_path, store, monkeypatch):
-    monkeypatch.setattr(visioncal, "acquire", lambda live: STILL)
+    monkeypatch.setattr(visioncal, "acquire", lambda live, **kw: STILL)
     vc = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
     r = vc.one()
     assert r["ok"] and r["why"] is None and r["corners"] == 40 and r["trusted"] and r["rms_px"] == 0.6
@@ -48,7 +48,7 @@ def test_a_judged_row(tmp_path, store, monkeypatch):
 
 @pytest.mark.parametrize("still, why", [({"seen": False, "corners": 0}, "board not detected"), ({"seen": True, "corners": 12}, "the plate moved: no still")])
 def test_no_still_says_why(tmp_path, store, monkeypatch, still, why):
-    monkeypatch.setattr(visioncal, "acquire", lambda live: still)
+    monkeypatch.setattr(visioncal, "acquire", lambda live, **kw: still)
     r = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge()).one()
     assert not r["ok"] and r["why"] == why and r["corners"] == still["corners"]
 
@@ -59,7 +59,7 @@ def test_no_board_model_and_camd_down(tmp_path, store, monkeypatch):
     r = VisionCal(SimpleNamespace(), {}, store_path=str(bare), log_dir=tmp_path, worker=Judge()).one()
     assert not r["ok"] and "no board model" in r["why"]
 
-    def down(live):
+    def down(live, **kw):
         raise RuntimeError("camd /frame: 502")
 
     monkeypatch.setattr(visioncal, "acquire", down)
@@ -68,7 +68,7 @@ def test_no_board_model_and_camd_down(tmp_path, store, monkeypatch):
 
 
 def test_untrusted_still(tmp_path, store, monkeypatch):
-    monkeypatch.setattr(visioncal, "acquire", lambda live: STILL)
+    monkeypatch.setattr(visioncal, "acquire", lambda live, **kw: STILL)
     r = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge(rms_px=5.0)).one()
     assert r["ok"] and not r["trusted"]
 
@@ -81,7 +81,7 @@ def until(cond, s=5.0):
 
 
 def test_live_measure_and_the_verb(tmp_path, store, monkeypatch):
-    monkeypatch.setattr(visioncal, "acquire", lambda live: STILL)
+    monkeypatch.setattr(visioncal, "acquire", lambda live, **kw: STILL)
     j = Judge()
     vc = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path, worker=j)
     live = SimpleNamespace(vision=vc)
