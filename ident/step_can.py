@@ -13,7 +13,6 @@ import numpy as np
 from host.calfile import Outcome
 from .ctx import Ctx
 
-ABS0 = np.linspace(0.3, 5.9, 6)  # the factory's 0x35 of each drive at pose 0 (a simulated machine's; tests/test_firmware.py)
 Q_STILL = 0.05  # deg: a still machine's encoders repeat within this over the poll
 WINDOW_DEG = 11.25  # half a motor turn through the 16:1 stage: where the landing must stay (bringup.md §1.1)
 H5_REPEATS, H5_PASS, H5_WARN, H5_FELL = 10, 1.0, 0.5 * WINDOW_DEG, 2.0  # repeats; deg of spread: expected, half the window; deg fallen
@@ -40,31 +39,30 @@ def poll_can(machine, wait, seconds: float = 0.5, polls: int = 6, **extra) -> di
 
 
 def cold(zero=None, ball=None):
-    """(plant, host, runner, landing cranks): an unpowered machine that fell onto its stops, booted from its factory calibration
-    (host/firmware.py Calibration; `zero`: the encoders' zero error, crank rad, the calibration's; `ball`: a plant with a ball in it,
-    which a camera's sight line needs)."""
+    """(plant, host, runner, landing cranks): an unpowered machine that fell onto its stops, its G474 (the C firmware: host/emu/
+    cmachine.py) booted cold by CONFIG, the homing turns of where it landed (`zero`: the encoders' zero error, crank rad, hidden
+    from the host: the magnets moved by it; the rest of the magnets' error, known, is none here: the host's cal stays 0;
+    `ball`: a plant with a ball in it, which a camera's sight line needs)."""
     from balance.plant import Plant
-    from host.firmware import Calibration
+    from host.emu.cmachine import CMachine
     from host.host import Host
-    from host.machine import SimMachine
     from host.runner import Runner
-    p = Plant(ball, powered=False, abs0=ABS0)
+    p = Plant(ball, powered=False)
     p.advance(1.5)
     land = p.cranks()[0] - p.q0
-    z = np.zeros(6) if zero is None else np.asarray(zero, float)
+    m = CMachine(plant=p, booted=False)
+    if zero is not None:
+        m.set_zero(zero)
     host = Host(p.rig, 800.0)
-    run = Runner(host, SimMachine(p, cal=Calibration(ABS0 + p.ratio * z, land)))
-    return p, host, run, land
+    return p, host, Runner(host, m.configure()), land
 
 
 def record_can(ctx: Ctx) -> None:
     p, host, run, _ = cold(ctx.world.zero)
-    while run.machine.fw.state == "booting":
-        run.step()
     run.advance(p.t + 0.05)
     poll = poll_can(run.machine, lambda dt: run.advance(p.t + dt))
     addr = list(range(1, 7))
-    ctx.path("can.json").write_text(json.dumps({**poll, "tec": 0, "rec": 0, "addresses": addr, "firmware": "simulated G474 (host/firmware.py)"}))
+    ctx.path("can.json").write_text(json.dumps({**poll, "tec": 0, "rec": 0, "addresses": addr, "firmware": "simulated G474 (the C firmware, host/emu/cmachine.py)"}))
 
 
 def analyse_can(ctx: Ctx) -> Outcome:
@@ -93,14 +91,12 @@ def analyse_can(ctx: Ctx) -> Outcome:
 
 
 def record_h5(ctx: Ctx) -> None:
-    from host.firmware import REST
+    from host.powerrules import REST
     from host.host import Follow
     from core.profile import smoothstep
 
     from .calibrate import HOME
     p, host, run, _ = cold(ctx.world.zero)
-    while run.machine.fw.state == "booting":
-        run.step()
     run.advance(p.t + 0.1)
     rng = np.random.default_rng([ctx.truth.seed if ctx.truth else 0, 51])
     home, landed = [], []
@@ -115,7 +111,7 @@ def record_h5(ctx: Ctx) -> None:
         run.machine.power("release")
         run.advance(p.t + 1.8)
         for _ in range(40):  # until it has come to rest on the blocks (an enable is refused while it moves)
-            if np.abs(run.machine.fw.qd).max() < 0.5 * REST:
+            if np.abs(p.cranks()[1]).max() < 0.5 * REST:  # (the plant's: the --sim recording waits as a person would)
                 break
             run.advance(p.t + 0.25)
         landed.append(np.degrees(run.machine.status().q))

@@ -17,13 +17,17 @@ camera frame: each `due` as `step` checks it), to step in its own loop
 from __future__ import annotations
 
 import math
+from typing import TYPE_CHECKING
 
 from .host import Host
 from .machine import SimMachine
 
+if TYPE_CHECKING:
+    from .emu.cmachine import CMachine
+
 
 class Runner:
-    def __init__(self, host: Host, machine: SimMachine, sensor=None, events=(), link=None):
+    def __init__(self, host: Host, machine: SimMachine | CMachine, sensor=None, events=(), link=None):
         self.host, self.machine, self.sensor, self.link = host, machine, sensor, link
         self.next = machine.t  # the next host tick, s
         self.scheduled = machine.t  # with a link: the tick the PC's timer is set for

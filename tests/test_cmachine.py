@@ -75,7 +75,10 @@ def test_a_hidden_zero_error_reads_as_the_python_firmwares():
     z = np.radians([1.0, -2.0, 0.5, 0.0, 0.0, 3.0])
     m = CMachine(None, seed=3)
     m.set_zero(z)
-    st = m.status()  # (boots now)
+    m.boot()
+    for _ in range(2000):  # 0.2 s: let go at the boot's end, it sags onto the drives; a read from before that is stale (0.25°)
+        m.step()
+    st = m.status()
     seen = st.q + np.array(m.calib.zero)  # what a host with the known (magnets') calibration reads
     crank = m.plant.cranks()[0] - m.plant.q0
     assert st.state == "on"

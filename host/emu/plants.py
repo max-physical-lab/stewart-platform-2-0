@@ -66,10 +66,8 @@ class MujocoPlant:
 
     @classmethod
     def around(cls, plant, log: list) -> "MujocoPlant":
-        """A Plant the caller built (its ball placed, its drive refit: ident/sim.py, balance/scenarios.py), not yet stepped, made
-        cold (its drives off: the firmware boots them)."""
-        if plant.s:
-            raise ValueError(f"MujocoPlant.around: the plant has run {plant.s} steps; it takes one at rest at pose 0")
+        """A Plant the caller built (its ball placed, its drive refit: ident/sim.py, balance/scenarios.py), made cold (its drives
+        off: the firmware boots them)."""
         for dv in plant.drives:
             dv.enabled = False
         mp = cls.__new__(cls)

@@ -59,12 +59,17 @@ def test_balance_holds_calibrate_the_machine(pool, rig_json):
     assert np.sqrt((cal[:, 3:] ** 2).mean()) < 0.05
 
 
+STAMP_LAG = 0.5e-3  # s: a read's stamp after the drive's sample, at most (the reply's serve and its CAN frame)
+
+
 @pytest.mark.parametrize("lat", [0.012, 0.037])
 def test_the_camera_latency_is_recovered(lat, rig_json):
     w = sim.World(zero=zero(5), camera=CameraSpec(latency=lat), seed=3)
     run, marks, cam = sim.shake(w, 5.0)
     r = latency.estimate(run, CrankIK(rig_json), cam, marks)
-    assert abs(r["tau"] - lat) < 2e-4, r  # 0.2 ms; a 120 fps frame is 8.3 ms
+    # τ on the reads' clock: a read is stamped when its reply is in, after the drive sampled it (the C firmware on the buses:
+    # 0.31–0.50 ms, median 0.37, measured 11-30), the clock the host lines frames up on; 0.2 ms of the estimate's own
+    assert -(STAMP_LAG + 2e-4) < r["tau"] - lat < 2e-4, r  # (a 120 fps frame is 8.3 ms)
 
 
 def plan_holds(seed):

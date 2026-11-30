@@ -1,8 +1,8 @@
 """The simulated machine with a hidden truth, driven the way the real one is (the only module of ident/ that
 touches the sim stack: the estimators take logs).
 
-`World` is the truth the host is not told: the encoders' zero error per leg (`zero`, crank rad: host/machine.py
-SimMachine.set_zero) and the ball. `balance_at` runs the host's Balance mode about a base pose and returns the log
+`World` is the truth the host is not told: the encoders' zero error per leg (`zero`, crank rad: host/emu/cmachine.py
+CMachine.set_zero) and the ball. `balance_at` runs the host's Balance mode about a base pose and returns the log
 (balance/loop.py Trial.run: truth beside the host's own records); `hold_at` streams a smooth move to a setpoint and
 reads the pose the plate stands at: the end-to-end check that a calibration took (residual = stands − setpoint).
 Both take the calibration the host would be given (`cal`: Host.cal, the zero error it trims by).
@@ -100,8 +100,8 @@ def stream_marked(w: World, pose_of_t, seconds: float, marks, cal=None):
 
 
 def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=()):
+    from host.emu.cmachine import CMachine
     from host.host import Host
-    from host.machine import SimMachine
     from host.rate import RATE
     from host.runner import Runner
 
@@ -109,7 +109,7 @@ def _stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=()):
     from .marker import MarkerSensor
 
     p = plant_of(w)
-    machine = SimMachine(p)
+    machine = CMachine(plant=p)  # the G474's own firmware, booted at pose 0 (its magnets' error none: the host's cal is `cal`'s)
     machine.set_zero(w.zero)
     host = Host(p.rig, RATE)
     if cal is not None:

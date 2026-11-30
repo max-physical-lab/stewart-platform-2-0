@@ -1,7 +1,7 @@
 """A balance trial on the simulated machine: the host balancing, logged.
 
 The host (host/host.py, Balance mode: camera -> filter -> policy) drives the
-simulated machine (host/machine.py: firmware over the plant) on the plant's
+simulated machine (host/emu/cmachine.py: the G474's firmware over the plant) on the plant's
 clock (host/runner.py); the camera (balance/sensor.py) watches the plant.
 The policy sees only the host's estimate, never the plant. `level` (deg,
 roll and pitch) mis-levels pose 0: an encoder zero error the host cannot see.
@@ -29,7 +29,8 @@ import numpy as np
 from host.delivery import check_rate
 from host.dynamics import Dynamics, model_for
 from host.host import Follow, Host
-from host.machine import SimMachine, machine_clocks, wired
+from host.emu.cmachine import CMachine
+from host.machine import machine_clocks, wired
 from host.modes import Balance, Policy
 from host.plan import plan_move
 from host.rate import RATE
@@ -67,9 +68,10 @@ class Trial:
             raise ValueError(f"camera latency {self.camera.latency} s: the filter needs "
                              f"one host tick ({1 / self.rate} s) <= latency < {HISTORY} s")
         p = self.plant
-        self.machine = SimMachine(p)
+        self.machine = CMachine(plant=p)  # the G474's own firmware (host/emu/cmachine.py), booted at the first step
         self.machine.level(*self.level)
         self.host = Host(p.rig, self.rate, self.belief)
+        self.machine.calibrate_host(self.host)
         self.sensor = Sensor(p, self.camera, self.seed)
         base, approach = np.asarray(self.base, float), None
         if base.any():

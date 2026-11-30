@@ -138,8 +138,6 @@ def record_homing(ctx: Ctx) -> None:
     from .step_can import cold
     w = ctx.world
     p, host, run, _ = cold(w.zero, w.ball)
-    while run.machine.fw.state == "booting":
-        run.step()
     sensor = MarkerSensor(p, spec=CameraSpec(latency=w.camera.latency, noise_px=w.camera.noise_px), seed=w.seed)
     if w.cam is not None:
         sensor.cam = moved(sensor.cam, w.cam)

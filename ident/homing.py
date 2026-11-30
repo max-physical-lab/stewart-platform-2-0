@@ -1,6 +1,6 @@
 """The encoders' zero error z (6 crank offsets, rad), solved from what the plate is seen to do.
 
-The crank sits at q + z when its encoder reads q (host/machine.py SimMachine.zero). The host commands q = IK(sp) −
+The crank sits at q + z when its encoder reads q (host/emu/cmachine.py CMachine.set_zero). The host commands q = IK(sp) −
 trim, so the plate stands at FK(IK(sp) + z − trim) for a setpoint sp: a pose the host does not know. Two kinds of
 observation fix z (Gauss–Newton on the same FK/IK the host uses, kin/crank.py CrankIK):
 - `tilt`: the plate's normal (x, y components, rad) at a setpoint. A ball at rest on a plate that is level, or one
