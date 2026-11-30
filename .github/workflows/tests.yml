@@ -14,6 +14,14 @@ on:
 permissions:
   contents: read
   checks: write  # the test report's check run
+  actions: read  # the last tested commit (gh run list)
+
+# Pushes come faster than a selection runs (sessions push every few minutes, a run takes 10-60 min): one push run at a time and one
+# waiting, a newer push replacing the waiting one. No commit goes untested: a push run takes the range from the last commit a push run
+# finished on, so it covers the ones whose own runs were replaced. The nightly has its own group.
+concurrency:
+  group: tests-${{ github.event_name == 'push' && 'push' || github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   pytest:
@@ -45,11 +53,17 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
           EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           junit="--junitxml=$PWD/test-results/junit.xml --durations=60 --durations-min=5"  # the time per test too: what to speed up first
           if [ "$EVENT" = push ]; then
-            # a push's range; a new branch or a rewritten history has no `before` here: the last commit alone
+            # from the last commit a push run finished on (success or failure; replaced runs' commits included), else this push's
+            # `before`; a commit that is not an ancestor here (a rewritten history, a new branch): the last commit alone
+            last=$(gh run list -R "$GITHUB_REPOSITORY" --workflow tests.yml --branch main --event push -L 30 \
+              --json headSha,conclusion --jq '[.[] | select(.conclusion == "success" or .conclusion == "failure")][0].headSha // empty')
+            [ -n "$last" ] && git merge-base --is-ancestor "$last" "$GITHUB_SHA" 2>/dev/null && BEFORE=$last
             git cat-file -e "$BEFORE^{commit}" 2>/dev/null || BEFORE=$GITHUB_SHA~1
+            echo "range: $BEFORE..$GITHUB_SHA ($(git rev-list --count "$BEFORE..$GITHUB_SHA") commits)"
             PYTEST_ADDOPTS=$junit sh tools/test-changed.sh "$BEFORE..$GITHUB_SHA"
           else
             # tests/conftest.py named as changed selects every test file (source/affected.py); -m '' adds the slow tier
