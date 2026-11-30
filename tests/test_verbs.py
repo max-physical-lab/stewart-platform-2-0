@@ -21,8 +21,9 @@ TAKE = ("claim", "take")  # P1.3b (U2): a person's takeover, every connection ma
 SHADOW_ON, SHADOW_OFF = ("shadow", "on"), ("shadow", "off")  # P2.4c: the shadow beside a real machine (12 §3.1), free, refused without SP2_SHADOW
 READY = ("readiness", "get")  # P1.4: every page's, paused too
 VISION, VISION_LIVE, VISION_MEASURE = ("cal", "vision"), ("cal", "vision.live"), ("cal", "vision.measure")  # 11-30: the machines', free (host/visioncal.py)
+VISION_TAU = ("cal", "vision.tau")  # 12-01: the camera's offset from the motion Live streamed (free: it reads the camera and the encoders)
 DELIBERATE = {
-    ("free", "real"): ({SS, TAKE, READY, ("ranges", None), ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "job"), ("cal", "next"), SHADOW_ON, SHADOW_OFF, ("ladder", "status"), VISION, VISION_LIVE, VISION_MEASURE}, set()),  # the cal reads (P3.5a): free; ladder.status (P5.5); ranges: every kind's (11-30, host/realwall.py); vision (11-30)
+    ("free", "real"): ({SS, TAKE, READY, ("ranges", None), ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "job"), ("cal", "next"), SHADOW_ON, SHADOW_OFF, ("ladder", "status"), VISION, VISION_LIVE, VISION_MEASURE, VISION_TAU}, set()),  # the cal reads (P3.5a): free; ladder.status (P5.5); ranges: every kind's (11-30, host/realwall.py); vision (11-30)
     ("free", "sim"): ({TAKE, READY, ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "job"), ("cal", "next")}, {REL}),  # Release is guarded on every kind: the holder's; the cal reads answer on the sim too (P3.5b)
     ("drives", "real"): ({"calrun"}, {"record"}),  # stream is every kind's (P1.14b2); {type: record} is gone (00-R3: script's record); calrun: writes drive (P3.5a)
     ("with_action", "sim"): ({"claim", "readiness", "cal", "script"}, set()),  # claim.take, readiness.get, cal (P3.5b); script.pause/resume (P1.14b2)
