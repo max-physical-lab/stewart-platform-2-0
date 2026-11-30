@@ -3,7 +3,6 @@ control (arrive, roundtrip, traj, EASE, RUN_PEAK, TH, gate) is in no module, and
 from deploy/endpoints.json (its retirement note), never written here."""
 
 import ast
-import json
 import re
 from pathlib import Path
 
@@ -38,8 +37,11 @@ def test_each_legsd_control_name_is_defined_once_or_not_at_all():
     assert not copies, copies
 
 
+LEGSD_PORT = 8740  # the retired legs daemon's port (its deploy/endpoints.json row went in 41353fd5)
+
+
 def test_the_retired_port_appears_only_in_the_retirement_note():
-    port = json.loads((ROOT / "deploy" / "endpoints.json").read_text())["services"]["legsd"]["port"]
+    port = LEGSD_PORT
     pat = re.compile(rf"(?<![0-9.]){port}(?![0-9])")  # a whole number: not a digit run in a float or a hash
     hits = [str(f.relative_to(ROOT)) for f in _code_files({".py", ".js", ".mjs", ".sh"}) if pat.search(f.read_text(errors="ignore"))]
     assert not hits, hits
