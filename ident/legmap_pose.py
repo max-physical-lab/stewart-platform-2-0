@@ -21,12 +21,13 @@ from . import camnoise
 SIGMA_RAD = camnoise.SIGMA_STILL_RAD  # the measured one still's crank sd (ident/camnoise.py): 0.16°
 MARGIN_SIGMA = 6.0  # the probe's crank changes are this many camera-crank sigmas apart at least
 MARGIN_MIN = 2.0  # cost units (sum of |dq| errors / sigma): below this the best and second-best matches are not separated
-PROBE_OFFSETS = np.array([  # pose offsets (mm, deg) from home, tried in order. Searched offline over combined offsets (heave, both lateral
-    # shifts, the three tilts and yaw) inside 4 mm and 3°: the first gives the six crank changes a minimum pairwise gap of 2.03° at the
-    # measured sigma (12.7 σ, the requirement being 6 σ = 0.96°): a 2× margin. The yaw-free offsets of a pure heave and y-tilt do not
-    # separate mirror-symmetric legs; the x-shift and the x-tilt do. (The search script is not kept: the value is pinned by the test.)
-    [0.0, -4.0, -2.0, 3.0, 0.0, 0.0],
-    [0.0, 4.0, -2.0, -3.0, 0.0, 0.0],
+BOUND_MM, BOUND_DEG = 4, 3  # the probe's offsets stay inside these (well inside the workspace: the IK closes)
+PROBE_OFFSETS = np.array([  # pose offsets (mm, deg) from home, tried in order: `search()`'s best and its mirror (x, roll... signs) on the
+    # built geometry (the 108.6 mm crank, home z 32.5): a minimum pairwise crank gap of 10.27 σ (1.64° at the measured 0.16°; 6 σ required),
+    # both inside the motion space. The previous pair ([0, ∓4, -2, ±3, 0, 0], 12.7 σ on the 2026-10 geometry) gives 0.88 σ now: mirror-
+    # symmetric legs move alike. A geometry change re-runs the search: `python -m ident.legmap_pose`.
+    [4.0, 4.0, 4.0, -3.0, 1.0, 1.0],
+    [-4.0, 4.0, 4.0, -3.0, -1.0, -1.0],
 ])
 
 
@@ -48,7 +49,23 @@ def probe_pose(ik, home, sigma_rad: float) -> np.ndarray:
         gaps = np.abs(dq[:, None] - dq[None, :])[np.triu_indices(6, 1)]
         if gaps.min() > MARGIN_SIGMA * sigma_rad:
             return home + off
-    raise ValueError(f"no probe pose separates the six crank changes by {MARGIN_SIGMA:g} sigma ({sigma_rad:.2e} rad)")
+    raise ValueError(f"no probe pose separates the six crank changes by {MARGIN_SIGMA:g} sigma ({sigma_rad:.2e} rad): "
+                     "the geometry moved; `python -m ident.legmap_pose` searches the offsets again")
+
+
+def search(ik, home, sigma_rad: float = SIGMA_RAD, top: int = 8) -> list[tuple[float, list[float]]]:
+    """[(min pairwise crank gap in sigmas, offset)] of the `top` best offsets on the integer grid inside BOUND_MM / BOUND_DEG (every axis
+    at 1 mm / 1°: 250,047 IK solves, ~10 s), best first. PROBE_OFFSETS are its first two that are mirror images (and inside the space)."""
+    home = np.asarray(home, float)
+    out = []
+    mm, deg = range(-BOUND_MM, BOUND_MM + 1), range(-BOUND_DEG, BOUND_DEG + 1)
+    for off in itertools.product(mm, mm, mm, deg, deg, deg):
+        try:
+            dq = dq_of(ik, home + off, home)
+        except (ValueError, RuntimeError):
+            continue
+        out.append((float(np.abs(dq[:, None] - dq[None, :])[np.triu_indices(6, 1)].min() / sigma_rad), [float(x) for x in off]))
+    return sorted(out, reverse=True)[:top]
 
 
 def assign(dq_cmd, dq_obs, sigma_rad: float) -> tuple[np.ndarray, float]:
@@ -68,3 +85,14 @@ def assign(dq_cmd, dq_obs, sigma_rad: float) -> tuple[np.ndarray, float]:
         raise ValueError(f"leg mapping not separated: best and second-best assignments differ by {margin:.2f} (want ≥ {MARGIN_MIN:g}); "
                          "the probe pose or the camera's crank measurement is not good enough to say")
     return perm, margin
+
+
+if __name__ == "__main__":
+    import json
+
+    from balance.kin import CrankIK
+    from host import paths
+    from ident.calibrate import HOME
+
+    for gap, off in search(CrankIK(json.loads(paths.rig_json().read_text())), HOME):
+        print(f"{gap:6.2f} σ  {off}")

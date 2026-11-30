@@ -15,11 +15,11 @@ SIGMA = LP.SIGMA_RAD  # the measured one still's crank sd (ident/camnoise.py): 0
 def test_the_probe_pose_is_pinned_and_separates_the_six_crank_changes(rig_json):
     ik = CrankIK(rig_json)
     p = LP.probe_pose(ik, HOME, SIGMA)
-    assert np.allclose(p, HOME + [0.0, -4.0, -2.0, 3.0, 0.0, 0.0])  # the pinned choice: 4 mm across y, 2 mm down, 3° about x
+    assert np.allclose(p, HOME + LP.PROBE_OFFSETS[0]) and np.allclose(LP.PROBE_OFFSETS[0], [4.0, 4.0, 4.0, -3.0, 1.0, 1.0])  # the pinned choice
     dq = LP.dq_of(ik, p, HOME)
     gaps = np.abs(dq[:, None] - dq[None, :])[np.triu_indices(6, 1)]
     assert gaps.min() > LP.MARGIN_SIGMA * SIGMA
-    assert gaps.min() / SIGMA > 12.0  # the pinned min gap, in sigma (2.03° at the measured 0.16°: 2× the 6 σ requirement)
+    assert gaps.min() / SIGMA > 10.0  # the pinned min gap, in sigma (10.27: 1.64° at the measured 0.16°; 6 σ required)
     assert np.abs(p - HOME).max() <= 4.0 + 1e-9  # inside the probe's bound: 4 mm, 3°
 
 
