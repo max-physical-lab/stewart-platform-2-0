@@ -23,9 +23,9 @@ the shaft free. A disabled drive gives no torque: the cranks are back-driven by 
 motor's detent and friction (plant/params.py `DETENT`, `FRICTION`: placeholders, docs/simulation.md).
 `clocks` (period, phase per drive): the drives take frames off the CAN buses, one per tick
 (plant/drive.py clocked; the live machine); else each command after its lumped delay (the fitted `td`).
-The model must be constrained for the current motion space (twin/constrain.py: its R1 ranges and
+The model must be constrained for the current motion space (space/constrain.py: its R1 ranges and
 signature; else refused). The crank ctrlrange it carries is an angle: the motors drop it. What a
-command may ask is the host's to check (twin/space.py), not the physics'.
+command may ask is the host's to check (space/runtime.py), not the physics'.
 Units: the API speaks mm, deg (poses) and s; MuJoCo runs in m, rad.
 """
 
@@ -69,7 +69,7 @@ def macro_steps() -> int:
 
 
 def _constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
-    """(The motion space `xml` was constrained for (twin/constrain.py), its
+    """(The motion space `xml` was constrained for (space/constrain.py), its
     home pose: the rest pose with the widest tilt cone, the balancer's
     certified tilt caps there: home.balance); refuses a model without one or
     one older than motion_space.json beside it."""

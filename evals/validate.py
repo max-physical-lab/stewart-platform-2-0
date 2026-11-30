@@ -96,7 +96,7 @@ def replay(trace: dict, p: Plant) -> tuple[np.ndarray, int]:
     very commands (mech/rigid.py RigidSim.step: at each of its host ticks, an F5
     of the crank targets to every drive, speed RIGID_SPEED, acc 0; no host, no
     firmware between: what is checked is the plant): its pose at each of the
-    trace's log times, and the steps on which a joint range (twin/constrain.py)
+    trace's log times, and the steps on which a joint range (space/constrain.py)
     was active (the scenarios are in the motion space about home:
     tests/test_space_assets.py)."""
     if p.s:

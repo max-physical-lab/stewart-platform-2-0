@@ -33,7 +33,7 @@ from space.cores import workers
 from space.limits import Limits
 from space.trajectory import Walker, place
 from twin.proxies import covering, pieces
-from twin.space import Space
+from space.runtime import Space
 
 from evals.collapse import release
 from kin.crank import pose_of, pose_rotation
@@ -130,7 +130,7 @@ def _start() -> None:
 
 
 def enforced(m) -> list[str]:
-    """The joints (rig names) the model limits itself: those twin/constrain.py
+    """The joints (rig names) the model limits itself: those space/constrain.py
     gave a range (each joint's limit in joint_limits.json)."""
     return sorted({m.joint(j).name[:-1] for j in range(m.njnt) if m.jnt_limited[j]})
 

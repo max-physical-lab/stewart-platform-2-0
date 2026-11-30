@@ -113,7 +113,7 @@ class Walks:
     """The worker's state (host/worker.py): its own Safety for the space `signature`."""
 
     def __init__(self, signature: str):
-        from twin.space import Space  # in the worker only
+        from space.runtime import Space  # in the worker only
         from .nominal import nominal
 
         from .guard import Safety  # in the worker only: its collider, its kernels compiled

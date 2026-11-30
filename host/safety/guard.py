@@ -1,7 +1,7 @@
 """The host's geometric safety: where the operator sends the platform is
 certified in the motion space before the host goes there.
 
-The motion space is space/'s predicate (twin/space.py: one engine in this
+The motion space is space/'s predicate (space/runtime.py: one engine in this
 process, a platform per Space): every leg closes, every joint within its range
 (R1 is the mechanical stop: a crank driven past it stalls and trips 0x9D),
 no part collision. A query costs 2.3 ms (kinematic) to 36 ms (with the
@@ -67,7 +67,7 @@ import numpy as np
 
 from space.scene import ASSETS
 from space.space import FAST
-from twin.space import Engine, Space, server
+from space.runtime import Engine, Space, server
 
 from .escape import descend, route
 from .wallgate import WallGate
@@ -89,7 +89,7 @@ def wire_of(msg: tuple) -> dict:
 class Safety:
     def __init__(self, signature: str | None = None, srv: Engine | None = None, walks: bool = False,
                  background: bool = False):
-        """`srv`: the engine (twin/space.py; default this process's); `walks`: this one walks ways out
+        """`srv`: the engine (space/runtime.py; default this process's); `walks`: this one walks ways out
         (the certify worker's: host/safety/certify.py), warmed for them; `background`: the stream's walks and
         slider ranges in their own process (the server's). The stream's platform is the wall's
         (host/safety/wallgate.py), not one here."""
@@ -206,7 +206,7 @@ class Safety:
         between samples; `progress(stage, fraction)` hears how far each stage is; `enter`: only
         into the space, [start, …, the first point in it])."""
         m = self.mover
-        m.reset()  # its verdict is the pose's alone, whatever was asked before (twin/space.py)
+        m.reset()  # its verdict is the pose's alone, whatever was asked before (space/runtime.py)
         if m.check(start, FAST) is not None:  # resting outside the space: on its stops, collapsed onto its parts
             points = self._way_out(start, target, cancelled, progress or (lambda stage, f: None), enter)
             self.limit = None

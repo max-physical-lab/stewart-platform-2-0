@@ -46,10 +46,10 @@ from space.space import FAST
 
 
 class Work:
-    """The walks themselves, on a twin.space engine (in the child, or inline)."""
+    """The walks themselves, on a space.runtime engine (in the child, or inline)."""
 
     def __init__(self, signature=None):
-        from twin.space import Space
+        from space.runtime import Space
         self.stream_space, self.range_space = Space(), None
         self.gen = None  # the stream under way
         got = self.stream_space.srv.signature

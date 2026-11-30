@@ -164,5 +164,5 @@ _load = lru_cache(maxsize=4)(read_scene)  # collision and render, per assets
 
 
 def clear() -> None:
-    """Forget the loaded scenes (a reader of rebuilt assets: twin/space.py)."""
+    """Forget the loaded scenes (a reader of rebuilt assets: space/runtime.py)."""
     _load.cache_clear()

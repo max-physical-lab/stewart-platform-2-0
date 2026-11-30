@@ -10,7 +10,7 @@ from host.live import Live
 from host.safety.guard import Safety
 from space.project import project, project_many, ranges
 from space.space import FAST, run
-from twin.space import server
+from space.runtime import server
 from tests.built import home
 
 NUDGE = np.array([0.05, 0.05, 0.05, 0.05, 0.05, 0.05])  # mm, deg: past the walks' TOL (0.01, 0.005)

@@ -11,7 +11,7 @@ from host.safety.wallgate import WallGate
 from host.live import Live
 from host.safety.guard import Safety
 from tests.rays import rays
-from twin.space import Space
+from space.runtime import Space
 from tests.built import home
 
 

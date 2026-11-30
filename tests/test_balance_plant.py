@@ -142,7 +142,7 @@ def _assets(tmp_path, signature):
 
 
 def test_a_plant_refuses_a_motion_space_older_than_the_assets_beside_it(tmp_path):
-    """motion_space.json and the model agree with each other (twin/constrain.py wrote one from the other)
+    """motion_space.json and the model agree with each other (space/constrain.py wrote one from the other)
     but not with the rig, catalog and joint tables they were computed for: SEARCH, CLEAR or ERR moved on."""
     xml = _assets(tmp_path, "deadbeef")
     with pytest.raises(RuntimeError, match="not the motion space the assets beside it define now"):

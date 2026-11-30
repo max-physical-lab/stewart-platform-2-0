@@ -173,7 +173,7 @@ class Live(Built):
         tau = lag(ball)  # fitted once per ball and build on this machine (~5 s CPU; evals/scenarios.py)
         progress.step("motion space")
         cap = SPEC.tilt_max if p.tilt_cap is None else p.tilt_cap  # (None: a ball of the caller's own, not Live's)
-        safety: Safety | None = getattr(self, "safety", None)  # the motion space (twin/space.py, in this process): built once
+        safety: Safety | None = getattr(self, "safety", None)  # the motion space (space/runtime.py, in this process): built once
         if safety is None or safety.srv.signature != p.signature:  # npm run space since: anew
             safety = Safety(p.signature, background=self.certifier.background)  # refuses a plant built for another space
         # spec: the balancer's tilt under the cap certified at home; entering, held: a stream's way into the space

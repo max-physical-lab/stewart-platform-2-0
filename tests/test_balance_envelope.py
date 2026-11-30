@@ -16,7 +16,7 @@ from control.envelope import ASSET, floor2, lean, reach
 from kin.tilt import tilt_pose, toward as tilt
 from core.units import G_MM
 from plant.plant import Plant
-from twin.space import Space
+from space.runtime import Space
 
 
 def test_the_envelope_walks_the_balancers_poses():

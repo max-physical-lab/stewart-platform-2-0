@@ -55,7 +55,7 @@ class Disturber:
     """One plant's disturbances: its events, their responses, the frames' view."""
 
     def __init__(self, plant, space=None):
-        self.plant, self.space = plant, space  # space: a twin/space.py Space of its own (None: not checked)
+        self.plant, self.space = plant, space  # space: a space/runtime.py Space of its own (None: not checked)
         self.events: deque = deque(maxlen=64)
         self.n, self.t_read = 0, plant.t
         self.rd = None  # the sampler's read of the plate and the ball (host/readout.py; not state)
@@ -261,7 +261,7 @@ def of(live, space: bool = True) -> Disturber:
     d.tilt = float(getattr(getattr(live, "spec", None), "tilt_max", d.tilt))
     if (space and d.space is None and getattr(live, "safety", None) is not None
             and getattr(live.certifier, "worker", None) is None):  # a worker answers the checks
-        from twin.space import Space  # the session's engine, built by Safety
+        from space.runtime import Space  # the session's engine, built by Safety
         d.space = Space(live.safety.srv)
     return d
 

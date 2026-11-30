@@ -11,7 +11,7 @@ from space.oracle import Oracle
 from space.project import LADDER
 from space.space import FAST
 from tests.built import home as built_home
-from twin.space import server
+from space.runtime import server
 
 
 def test_a_base_cell_reaches_its_ball():

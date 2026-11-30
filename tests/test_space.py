@@ -1,11 +1,11 @@
-"""The machine's motion space for the host (twin/space.py on space/): walks,
+"""The machine's motion space for the host (space/runtime.py on space/): walks,
 paths, slices and sessions; the plant refuses a model not constrained for
 it, and the host's scripts are the scenarios checked in it."""
 
 import numpy as np
 import pytest
 
-from twin.space import Space, SpaceError
+from space.runtime import Space, SpaceError
 
 
 def test_a_walk_stops_at_the_first_violation_and_stays_there():

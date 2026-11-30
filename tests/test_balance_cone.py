@@ -11,7 +11,7 @@ from kin.tilt import tilt_pose
 from space.error import ERR
 from space.oracle import Oracle
 from space.space import FAST
-from twin.space import server
+from space.runtime import server
 from tests.built import home as built_home
 
 C = np.array([0.0, 0.0, 76.0])  # mm: about golf's pivot

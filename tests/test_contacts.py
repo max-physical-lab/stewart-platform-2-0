@@ -217,7 +217,7 @@ def _rests_on_its_stops(plant, f, seen):
 
 def r1_vertex(joint_limits_json) -> float:
     """z (mm) of pose zero's walk straight down where the first R1 meets its
-    swept table (the IK; not twin/space.py, whose walk keeps the operational
+    swept table (the IK; not space/runtime.py, whose walk keeps the operational
     error's margin from it)."""
     zs = np.arange(-60.0, 0.0, 0.1)  # (the whole walk down a crank reaches: the vertex moves with the geometry, -30.2 mm on 11-30's)
     slack = []

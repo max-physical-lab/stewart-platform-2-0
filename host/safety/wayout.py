@@ -1,5 +1,5 @@
 """The way out (host/safety/guard.py): what a move from outside the motion space must do
-along its line, sample by sample, on the nominal geometry (twin/space.py
+along its line, sample by sample, on the nominal geometry (space/runtime.py
 Space.report: pairs under the margin with their clearance d, signed: −d is how
 deep a pair in contact is, a lower bound (space/depth.py);
 joints past their swept range), until a sample is in the space with the error

@@ -81,12 +81,12 @@ cad/simplified.step ─ twin/step_parts.py  OCAF 直讀（不用 import_step：�
   → twin/plate.py（依 plate_design.json 重佈頂板；twin/drawing.py 出 1:1 切割圖）
   → twin/gearbox.py + drive.py（齒輪箱裝到每腿）→ twin/extension.py（曲柄延伸）→ twin/arm.py + housing.py + hub.py
   → twin/bearings.py（608ZZ 進座孔，collide: false）→ twin/camera.py（針孔、折射視野）→ twin/home.py
-  → twin/mass.py（體積 × 材料密度）→ twin/mjcf.py（MuJoCo；`twin/constrain.py` 加 range／ctrlrange）
+  → twin/mass.py（體積 × 材料密度）→ twin/mjcf.py（MuJoCo；`space/constrain.py` 加 range／ctrlrange）
   → twin/glb.py（OCCT 網格 → 一個 GLB，一個 node 一個 part id）→ twin/deflection.py（碰撞網格與憑證網格）
   → twin/build.py（全部算完才寫檔；MJCF 在暫存目錄編譯並驗閉合）
 ```
 
-`npm run space` 接在 build 之後：`space limits` → `joint_limits.json`；`space clearance` → `clearance.npz`；`space space` → `motion_space.json`（含 `home`、`home.balance`）；`twin/constrain.py` 寫回 `stewart.xml` 的 range；`evals/contacts.py` 加接觸代理對（放開測試選出）。
+`npm run space` 接在 build 之後：`space limits` → `joint_limits.json`；`space clearance` → `clearance.npz`；`space space` → `motion_space.json`（含 `home`、`home.balance`）；`space/constrain.py` 寫回 `stewart.xml` 的 range；`evals/contacts.py` 加接觸代理對（放開測試選出）。
 
 ## 頁面不跑 IK（主機給關節向量）
 
@@ -121,7 +121,7 @@ IK 只在主機（`space/ik.py`、`space/platform.py`）。頁面畫機台只用
 
 ## 動作空間的 Python 實作（`space/`）
 
-主機的安全閘（`host/safety/guard.py`，經 `twin/space.py`）、資產（`npm run limits`、`space`）、`npm run reach`／`collide` 與設計研究（`design/motion/`）都走這一份。Python 是唯一判定；頁面只畫結果。
+主機的安全閘（`host/safety/guard.py`，經 `space/runtime.py`）、資產（`npm run limits`、`space`）、`npm run reach`／`collide` 與設計研究（`design/motion/`）都走這一份。Python 是唯一判定；頁面只畫結果。
 
 ### 定義
 

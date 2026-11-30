@@ -123,7 +123,7 @@ RULES = {
 # named after it (frame/walls/wall_0: px_wall_0)
 FRAME = {"top_plate": Rule(["frame/top_plate"], "slab"), "cover": Rule(["frame/cover"], "hull"),
          "wall": Rule(["frame/walls/*"], "slab")}
-# every proxy contact: as stiff as the R1 stop (twin/constrain.py LIMIT_SOLREF,
+# every proxy contact: as stiff as the R1 stop (space/constrain.py LIMIT_SOLREF,
 # MuJoCo's default solimp); μ ASSUMED (printed PLA on PLA and aluminium). The ball's
 # geom has priority 1 (plant/ball.py): its own parameters win where it hits a proxy
 CONTACT = {"condim": "3", "margin": "0", "solref": "0.002 1", "solimp": "0.9 0.95 0.001",

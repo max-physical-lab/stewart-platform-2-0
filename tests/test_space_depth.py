@@ -1,6 +1,6 @@
 """space/depth.py: how deep two parts are into each other (Space.report's signed d)."""
 
-from twin.space import Space
+from space.runtime import Space
 
 
 def test_a_contact_reports_how_deep_it_is():

@@ -1,4 +1,4 @@
-"""The MuJoCo model carries the motion space's limits (twin/constrain.py, run
+"""The MuJoCo model carries the motion space's limits (space/constrain.py, run
 by `npm run space`): the swept joint ranges, the crank envelope as each
 servo's ctrlrange and the signature of the motion space they come from;
 and in the simulation the R1 stop holds where the platform's IK would pass it.

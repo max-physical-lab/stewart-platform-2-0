@@ -7,7 +7,7 @@ import pytest
 
 from space.space import FAST
 from tests.rays import RHO, rays
-from twin.space import Space
+from space.runtime import Space
 from tests.built import home
 
 RAYS = rays(6, 11)  # directions on the [mm, deg·ρ] sphere

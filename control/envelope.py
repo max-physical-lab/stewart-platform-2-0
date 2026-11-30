@@ -11,7 +11,7 @@ vertical in any direction (`tilt_for`). So it is not home's tilt cone
 Per ball, DIRECTIONS azimuths `push` (the direction the tilt pushes the ball,
 plate frame: n = sin θ·(cos push, sin push) = (sin pitch, −sin roll·cos
 pitch); not home.js's (roll, pitch) azimuth) are each walked from home
-through the machine's motion space (twin/space.py on space/: certified, with
+through the machine's motion space (space/runtime.py on space/: certified, with
 the operational error, on the fast wall: the one every commanded pose keeps
 to, host/safety/guard.py; a cap certified on the meshes alone set Balance's poses
 between the walls, where a way out was then planned inline; one Space per
@@ -60,7 +60,7 @@ import numpy as np
 
 from space.cores import workers
 from space.space import FAST
-from twin.space import Space, current_signature
+from space.runtime import Space, current_signature
 
 from plant.ball import BALLS
 from plant.ball import pivot
@@ -111,7 +111,7 @@ def floor2(t: float) -> float:
     return math.floor(t * 100) / 100
 
 
-_space: Space | None = None  # a worker process's own (twin/space.py: coal holds the GIL, so not threads)
+_space: Space | None = None  # a worker process's own (space/runtime.py: coal holds the GIL, so not threads)
 
 
 def _start(signature: str) -> None:

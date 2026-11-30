@@ -11,7 +11,7 @@ processes:
                  machine's symmetries (space/symmetry.py: equivalent legs get
                  one range; `symmetries`, the ones the CAD has, at most six),
                  widened by CRANK_MARGIN — the MJCF ctrlrange
-                 (twin/constrain.py), a servo soft limit that must never be
+                 (space/constrain.py), a servo soft limit that must never be
                  tighter than a feasible command, never the feasibility test
   home           {pose, cone, area, worst, bases}: space/home.py — (0, 0, z0)
                  with the widest certified tilt cone, z0 on a 5 mm grid,

@@ -96,7 +96,7 @@ def test_the_default_plan_through_the_driver_leaves_the_crank_zero_error_under_h
 def test_the_plan_and_the_camera_poses_are_inside_the_certified_motion_space():
     """The host certifies a pose before commanding it: a base or a camera pose outside the space (with its error ball) would be
     refused on the machine, whatever the sim does."""
-    from twin.space import Space
+    from space.runtime import Space
     sp = Space()
     stops = []
     for p in (*C.PLAN, *C.CAM_POSES):

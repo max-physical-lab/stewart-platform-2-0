@@ -70,7 +70,7 @@ def _audit(job):
 
 
 def main(workers: int, n: int, count: int) -> None:
-    from twin.space import server
+    from space.runtime import server
     sp = server().space
     home = home_pose()
     rng, P, poses = np.random.default_rng(0), sp.platform(), [home, np.array([-14.374, 24.0, 32.029, -8.661, -0.418, -9.306])]

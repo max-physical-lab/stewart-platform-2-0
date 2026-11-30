@@ -9,14 +9,14 @@ Run by `npm run space`, after python -m space space:
 - <custom><text name="motion_space" data=signature>: what they come from
   (tests/test_constrain.py checks it against motion_space.json).
 The partner ranges (two joints together) and every collision stay at the
-command level (twin/space.py, for the host's gate). What stops uncommanded
+command level (space/runtime.py, for the host's gate). What stops uncommanded
 motion (a released platform) besides the ranges is the contact proxies
 (each against every other, twin/proxies.py), checked by evals/contacts.py,
 the last step of `npm run space`.
 The model is compiled and its loops checked (twin/mjcf.check) before the
 file is replaced.
 
-    uv run python -m twin.constrain
+    uv run python -m space.constrain
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ import os
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from .mjcf import CHAIN, check
+from twin.mjcf import CHAIN, check
 from core.angle import DEG
 
 ASSETS = Path(__file__).resolve().parent.parent / "web" / "assets"

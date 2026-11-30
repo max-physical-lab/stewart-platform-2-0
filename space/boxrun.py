@@ -49,7 +49,7 @@ _closer: Closer | None = None  # a worker process's own (coal holds the GIL, so 
 
 def _start(signature: str, home, axes, own, pivot=None) -> None:
     global _closer
-    from twin.space import server
+    from space.runtime import server
 
     die_with_parent()
     srv = server()
@@ -148,7 +148,7 @@ class Pool:
 
 def load(path: Path = ASSET) -> dict:
     """box.json, refused if its motion space is not the assets' now."""
-    from twin.space import current_signature
+    from space.runtime import current_signature
 
     data = json.loads(path.read_text())
     if data["signature"] != current_signature():
@@ -182,7 +182,7 @@ def main(argv=None) -> dict:
     if not set(axes) <= set(AXES) or len(set(axes)) != len(axes) or len(limit) != len(axes):
         ap.error(f"--axes {a.axes} / --limit {a.limit}: distinct axes of {AXES}, one limit each")
     n = workers() if a.workers is None else a.workers
-    from twin.space import server
+    from space.runtime import server
 
     srv, t0 = server(), time.time()
     ms = json.loads((ASSETS / "motion_space.json").read_text())
