@@ -1,4 +1,4 @@
-"""Re-zeroing cranks live (host/rezero.py): the plan is pure; the operation runs on the emulated G474 (the C firmware), off and stopped,
+"""Re-zeroing cranks live (host/cal/rezero.py): the plan is pure; the operation runs on the emulated G474 (the C firmware), off and stopped,
 with nothing moving, the calibration saved, and the host's zero following. A failure leaves the machine as it was (the journal)."""
 
 import math
@@ -7,11 +7,12 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from host import calib as C
-from host import machsel, rezero
-from host.calstore import CalStore, Conflict
-from host.rezero import TURN
-from host.realsession import Session
+from host.cal import calib as C
+from host import machsel
+from host.cal import rezero
+from host.cal.calstore import CalStore, Conflict
+from host.cal.rezero import TURN
+from host.served.realsession import Session
 
 BASE = C.Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 3, 0, 5), (0.0,) * 6)
 

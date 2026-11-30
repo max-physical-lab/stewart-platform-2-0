@@ -1,4 +1,4 @@
-"""The calibration journal after a crash (host/rezero.py reconcile, host/calstore.py begin/commit/abort) and the hold on Enable. Pure: the
+"""The calibration journal after a crash (host/cal/rezero.py reconcile, host/cal/calstore.py begin/commit/abort) and the hold on Enable. Pure: the
 machine is a fake that reports a CRC and a read, and takes an ORIGIN or refuses it. The file is a real store file in tmp_path."""
 
 from dataclasses import replace
@@ -7,10 +7,11 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host import calib as C
-from host import rezero, wire
-from host.calstore import CalStore
-from host.realmachine import RealMachine
+from host.cal import calib as C
+from host.cal import rezero
+from host.link import wire
+from host.cal.calstore import CalStore
+from host.served.realmachine import RealMachine
 
 
 BASE = C.Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 3, 0, 5), (0.0,) * 6)

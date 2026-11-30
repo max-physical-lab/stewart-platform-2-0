@@ -5,7 +5,7 @@ With F5 acc = 0 every frame steps a drive's reference, and the cascade
 answers its distance from where the shaft follows: α_cmd = KV·(KP·(r − θ) − θ̇).
 Frames applied evenly, one a host tick, make a band of ω/rate: the even-step
 ripple KV·KP·ω/(2·rate). On the machine the
-frames go through USB (host/usb.py), the G474's delivery (the C firmware,
+frames go through USB (host/link/usb.py), the G474's delivery (the C firmware,
 firmware/g474/core fw_send.c / fw_slots.c, run by host/emu/cmachine.py:
 locked to each drive's tick, the reference holds one tick or, at the
 pattern's gap, two), the CAN buses (host/emu/world.py) and each drive's own
@@ -56,11 +56,11 @@ from source import provenance
 from space.cores import workers
 from twin import materials
 
-from . import usb
+from .link import usb
 from .emu import rig as emu_rig
 from .emu.cmachine import CMachine
 from .emu.lib import FW
-from .fwcfg import const
+from .link.fwcfg import const
 from .host import Follow, Host
 from .machine import DRIFT, XTAL, machine_clocks
 from .rate import RATE as HOST_RATE

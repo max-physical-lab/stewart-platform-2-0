@@ -105,7 +105,7 @@ def test_a_run_that_never_steps_has_no_step():
 
 
 def test_the_lag_is_the_tapestat_delay_on_the_legs_that_move_fast_enough():
-    pytest.importorskip("host.tapestat", reason="the train's host/tapestat.py (the lag's one computation)")
+    pytest.importorskip("host.tapes.tapestat", reason="the train's host/tapes/tapestat.py (the lag's one computation)")
     t = np.arange(0.0, 1.0, 0.005)
     cmd = np.stack([np.interp(t, [0, 1], [0, 60 * (i + 1) / 6]) for i in range(6)], 1)  # the legs' peaks: 10, 20, … 60 deg/s
     read = np.stack([np.interp(t - 0.02, t, cmd[:, i]) for i in range(6)], 1)  # the readback follows 20 ms behind
@@ -115,7 +115,7 @@ def test_the_lag_is_the_tapestat_delay_on_the_legs_that_move_fast_enough():
 
 
 def test_a_still_leg_is_left_out_of_the_lag():
-    pytest.importorskip("host.tapestat", reason="the train's host/tapestat.py (the lag's one computation)")
+    pytest.importorskip("host.tapes.tapestat", reason="the train's host/tapes/tapestat.py (the lag's one computation)")
     t = np.arange(0.0, 1.0, 0.005)
     cmd = np.zeros((len(t), 6))
     cmd[:, :3] = np.stack([np.interp(t, [0, 1], [0, 60.0]) for _ in range(3)], 1)  # legs 0..2 travel; 3..5 stay

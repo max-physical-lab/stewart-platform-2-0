@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from host import calib, paths
+from host.cal import calib
+from host import paths
 
 NAMES = ("tapes_dir", "links_dir", "runs_dir", "board_dir", "logs_dir", "run_dir")
 

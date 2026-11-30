@@ -10,7 +10,7 @@ import time
 import pytest
 
 from host import owner
-from host.linkio import LinkClosed, SerialTransport
+from host.link.linkio import LinkClosed, SerialTransport
 
 
 @pytest.fixture(autouse=True)

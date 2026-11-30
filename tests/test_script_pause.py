@@ -3,7 +3,7 @@ resume eases it back and carries on from where it stopped. Pure: no simulator, n
 
 import numpy as np
 
-from host.rigdata import EASE
+from host.rig.rigdata import EASE
 from host.scripts import SCRIPTS, Progress
 from host.scriptrun import ScriptRun
 

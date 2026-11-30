@@ -30,7 +30,7 @@
 | 型別 | 線路值 | CLI 寫法 |
 |---|---|---|
 | `num`、`int`、`bool`、`str` | JSON 值 | `--name V`；bool 為 `--name`／`--no-name` |
-| `slug` | `[a-z0-9][a-z0-9_-]{0,47}`（同 `realrecord.NAME`，`host/realrecord.py:49`） | 同 str |
+| `slug` | `[a-z0-9][a-z0-9_-]{0,47}`（同 `realrecord.NAME`，`host/served/realrecord.py:49`） | 同 str |
 | `leg` | int 0..5 | 位置參數 `LEG` |
 | `legs` | `"all"` 或 int 陣列 | `all` 或 `0,1,4` |
 | `pose` | 6 個 num（mm、°，相對 pose 0） | `x,y,z,r,p,w` |
@@ -73,7 +73,7 @@
 |---|---|---|---|---|---|---|---|---|---|
 | `mode` | all | lease | drives | — | `mode:enum(modereg.MODES)`（pos）、`secs?:num (0,300]`（real／emu 必填）、`scale?:num (0,1]`、`record?:slug`、`base?:int 0..13`（只給 balance，`ident/calibrate.py:30-33`） | `bar.modes`、`preflight.start` | `mode NAME [--secs S] [--scale K] [--record ID] [--base K]` | 需要（idle 免） | P1.4（欄位 secs/scale/record/base：P5.5） |
 | `stream` | all | lease | drives、coalesced | — | `target:pose|deg6|num`（依 rig：平台＝pose（sim）；曲柄＝一個 θ 或六個 θ；線路鍵由 `pose` 改為 `target`，P1.14b2） | `target.sliders` | 無（`cli_why`: 連續手勢；agent 用 `move`／`run`） | 需要 | P1.14b2（真機平台的 stream 尚未實作：拒絕並說明） |
-| `move` | all | lease | drives | — | `target:pose|deg6|num`（依 rig：平台＝pose；曲柄＝一個 θ 或六個 θ）、`legs?:legs`、`speed?:num`（一律是 rig 預算的份額 (0,1]：平台＝plan_move 的 speed，預設 0.6；曲柄＝W=15 deg/s 的份額，預設 7/15 ＝ 舊 7 deg/s；`peak` 已不屬於 move，host/rigdata.py MOVE_SPEED）、`dry?:bool` | `move.go`、`ztool.go`、`bench.move` | `move --target x,y,z,r,p,w [--legs L] [--speed S] [--dry]`（旗標名＝線路鍵；P1.14b2：`legs.move` 已刪） | 需要（`--dry` 免） | P1.2 |
+| `move` | all | lease | drives | — | `target:pose|deg6|num`（依 rig：平台＝pose；曲柄＝一個 θ 或六個 θ）、`legs?:legs`、`speed?:num`（一律是 rig 預算的份額 (0,1]：平台＝plan_move 的 speed，預設 0.6；曲柄＝W=15 deg/s 的份額，預設 7/15 ＝ 舊 7 deg/s；`peak` 已不屬於 move，host/rig/rigdata.py MOVE_SPEED）、`dry?:bool` | `move.go`、`ztool.go`、`bench.move` | `move --target x,y,z,r,p,w [--legs L] [--speed S] [--dry]`（旗標名＝線路鍵；P1.14b2：`legs.move` 已刪） | 需要（`--dry` 免） | P1.2 |
 | `script` | all | lease | drives | — | `name?:str`（pos；平台：註冊表的名字；曲柄：`arrive`／`roundtrip`＋`to`，或 `traj`）、`traj?:traj`、`dt?:num`、`to?:num`、`peak?:num`、`gate?:num`、`cmd_sha1?:str`、`params?:params`、`record?:slug`（平台；曲柄的 run 由引擎歸檔） | `script.run` | `run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [k=v …] [--record ID]` | 需要 | P1.2；P1.14b2：曲柄的 `legs.start` 併入此列；註冊表：一張表（host/scripts.py REGISTRY；SCRIPTS 與 realscripts.REGISTRY 是它的視圖） |
 | `script.pause`／`script.resume` | lease | — | `script.pause`／`.resume` | `script pause`／`script resume` | 需要 | P1.14b2（曲柄；平台待辦） |
 | `stopScript` | all | **free** | — | paused_ok | — | `script.stop` | `stop-script` | 永遠免 | P1.3 |
@@ -120,15 +120,15 @@
 | `cal.vision` | `since?:num` | `cal-vision` | `cal vision [--since T]` | 11-30 |
 | `cal.vision.live` | `on:bool` | `cal-vision-live` | `cal vision-live --on\|--no-on` | 11-30 |
 | `cal.vision.measure` | — | `cal-vision-measure` | `cal vision-measure` | 11-30 |
-| `cal.vision.tau` | — | `cal-vision-tau` | `cal vision-tau` | 11-30（τ 由 Live 看到的運動估計，存進校正檔 `camera`：`host/visioncal.py` measure_tau） |
+| `cal.vision.tau` | — | `cal-vision-tau` | `cal vision-tau` | 11-30（τ 由 Live 看到的運動估計，存進校正檔 `camera`：`host/camera/visioncal.py` measure_tau） |
 
 **type `calrun`（會寫校準或驅動機器；drives；全部 lease；kinds emu、real，sim 回 `not_on_kind`）**
 
 | action | rigs | 狀態條件 | args | widget | CLI | agentArm | 擁有步驟 |
 |---|---|---|---|---|---|---|---|
 | `calrun.zero.apply` | both | off／stopped | `source:enum(manual\|skip\|landing)`、`legs:legs`、`truth_deg?:deg6`、`expect_rev?:int`（landing 以外必填）、`keep_fraction?:bool` | `cal-zero-apply-<source>`（二段） | `cal zero --source S --legs L [--truth a,b,c,d,e,f] --rev N` | 需要 | **P1.7 建立，只收 `source:"manual"`**；P3.5 加 `board`、`skip` |
-| `calrun.vision.apply` | both | off／stopped（on 先停、停在 stopped） | — | `cal-vision-apply` | `cal vision-apply` | 需要 | 11-30（`host/visionzero.py`：兩張一致的可信靜止影像，\|e\| ≥ LIMIT 的腿經 `calwrites._zero`（`source:"vision"`，唯一的 rezero）重定，再量一次驗證） |
-| `calrun.vision.follow` | both | 任何狀態 | `on:bool` | `cal-vision-follow` | `cal vision-follow --on\|--no-on` | 需要 | 11-30（`host/visiontrim.py`：Live 的可信列逐腿修進零點，6 列中位數、過 3σ 死區、不限大小；off 時 Live 照常） |
+| `calrun.vision.apply` | both | off／stopped（on 先停、停在 stopped） | — | `cal-vision-apply` | `cal vision-apply` | 需要 | 11-30（`host/camera/visionzero.py`：兩張一致的可信靜止影像，\|e\| ≥ LIMIT 的腿經 `calwrites._zero`（`source:"vision"`，唯一的 rezero）重定，再量一次驗證） |
+| `calrun.vision.follow` | both | 任何狀態 | `on:bool` | `cal-vision-follow` | `cal vision-follow --on\|--no-on` | 需要 | 11-30（`host/camera/visiontrim.py`：Live 的可信列逐腿修進零點，6 列中位數、過 3σ 死區、不限大小；off 時 Live 照常） |
 | `calrun.trim` | crank-level | on／stopped | `leg:leg`（pos）、`deg:num`（pos，\|deg\|≤2） | `cal-trim-<leg>±` | `cal trim LEG DEG` | 需要 | P1.7 |
 | `calrun.current` | both | off | `ma:ma6`（100..3000） | `cal-current` | `cal current MA[,MA×5]` | 需要 | P1.7 |
 | `calrun.signoff` | both | 任何 | `expect_rev:int`、`statement:str`、`basis:str` | `cal-signoff` | 無（`cli_why`: U3 已定 2026-11-28，簽核只由使用者本人；`gui_only`） | — | P3.5a（函式 `calsign.signoff`，10-C14） |
@@ -143,9 +143,9 @@
 | `calrun.step.run` | both | 任何 | `step:enum(calfile.STEPS)`（pos） | `cal-step-<id>` | `cal step STEP` | — | P3.5b |
 
 - 為什麼拆兩個 type：觀察類必須免租約、不可被 Stop 丟棄；寫入／驅動類必須被 Stop、Release 丟棄（04 D1 的 type 級一致）。06 V4 提議的 `calrun` 就此定案。CLI 兩者都掛在 `cal` 群組下（`cli` 欄是明寫的字串，不由 type 名推導），所以使用者與 agent 只記一個 `cal`。
-- 舊稿的 `cal.zero{legs,theta,turn}`、`cal.trim{leg,delta}`、`cal.current{ma,legs}`、`cal.level record K`、`cal.zero`（無 `.apply`）全部作廢，**沒有別名**（10-C2、00-R2）。唯一呼叫 `host/rezero.py` 的入口是 `calrun.zero.apply`（06 G4）。
+- 舊稿的 `cal.zero{legs,theta,turn}`、`cal.trim{leg,delta}`、`cal.current{ma,legs}`、`cal.level record K`、`cal.zero`（無 `.apply`）全部作廢，**沒有別名**（10-C2、00-R2）。唯一呼叫 `host/cal/rezero.py` 的入口是 `calrun.zero.apply`（06 G4）。
 - `calrun.signoff` 以 `statement` 映射成 `note`，並要求 `basis`（10-C14）。
-- **`calrun.board.record` 的 rig 改為 crank-level（P3.6 勘誤）**：`rigs` 欄是「在哪一種機器上有效」（見上表）。板子的 still 姿態由 `ident/boardrun.design` 給出，每一姿態的 θ 由 IK 算成 6 條腿的 crank 角，再以 `calrun`／`legs` 的 traj 驅動（`host/crankrig/`，P1.7）。原列寫 platform 是把「寫入板子姿態」與「驅動 crank」混為一談；平台 rig 沒有 crank 指令路徑，也沒有腿離 pose 0 的讀值。實作（`host/boardrec.py`）與 `host/verbtable.py` 一直是 crank-level。
+- **`calrun.board.record` 的 rig 改為 crank-level（P3.6 勘誤）**：`rigs` 欄是「在哪一種機器上有效」（見上表）。板子的 still 姿態由 `ident/boardrun.design` 給出，每一姿態的 θ 由 IK 算成 6 條腿的 crank 角，再以 `calrun`／`legs` 的 traj 驅動（`host/crankrig/`，P1.7）。原列寫 platform 是把「寫入板子姿態」與「驅動 crank」混為一談；平台 rig 沒有 crank 指令路徑，也沒有腿離 pose 0 的讀值。實作（`host/cal/boardrec.py`）與 `host/verbtable.py` 一直是 crank-level。
 
 ### 3.6 韌體診斷
 

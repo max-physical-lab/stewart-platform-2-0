@@ -1,12 +1,12 @@
-"""The handshake after a crash mid-rezero (host/linksup.py with host/rezero.py journal_crcs): the G474 holds the config the journal was making
+"""The handshake after a crash mid-rezero (host/link/linksup.py with host/cal/rezero.py journal_crcs): the G474 holds the config the journal was making
 (an ORIGIN whose file write never landed). Stopped, it is accepted as it is, so reconcile can decide; without the journal's word it is
 refused as before. A scripted G474 on a pty (tests/fake_g474.py)."""
 
 import pytest
 
-from host.calib import Calib
-from host.linkio import Clock, EventLog, LinkError
-from host.realmachine import RealMachine
+from host.cal.calib import Calib
+from host.link.linkio import Clock, EventLog, LinkError
+from host.served.realmachine import RealMachine
 from tests.fake_g474 import FakeG474
 
 BASE = Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 3, 0, 5), (0.0,) * 6)

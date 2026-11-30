@@ -10,10 +10,10 @@ from typing import Any
 import numpy as np
 import pytest
 
-from host import wire
-from host.calib import IDENTITY
-from host.linkcore import LinkCore
-from host.linkio import REAL_WRITE_TIMEOUT, WRITE_STALL_S, WRITE_TIMEOUT, Clock, EventLog, LinkClosed
+from host.link import wire
+from host.cal.calib import IDENTITY
+from host.link.linkcore import LinkCore
+from host.link.linkio import REAL_WRITE_TIMEOUT, WRITE_STALL_S, WRITE_TIMEOUT, Clock, EventLog, LinkClosed
 from tests.linkkit import StubPipe
 
 
@@ -80,7 +80,7 @@ def test_the_real_port_raises_a_dead_link_when_pyserial_times_out_past_the_budge
 
     import serial
 
-    from host.linkio import SerialTransport
+    from host.link.linkio import SerialTransport
 
     class TimingOut:
         def write(self, data):

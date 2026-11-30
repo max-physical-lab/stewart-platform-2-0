@@ -20,11 +20,11 @@ import time
 
 import numpy as np
 
-from host import tape
-from host.admit import ACTIVE, LIVE, Start
-from host.rigdata import EASE
+from host.tapes import tape
+from host.rig.admit import ACTIVE, LIVE, Start
+from host.rig.rigdata import EASE
 from host.scripts import SCRIPTS, Progress, Script
-from host.tapeout import LEGS_CHANNELS
+from host.tapes.tapeout import LEGS_CHANNELS
 
 SHAPE = {"arrive": "theta_i(u) = th0_i + (to - th0_i) (1 - cos pi u)/2, u = prog / dur: there, at rest at both ends",
          "traj": "theta_i(t) = the client's sampled trajectory (uniform dt, linear between samples), starting at rest from where the legs are",
@@ -41,7 +41,7 @@ class ScriptRun:
 
     @classmethod
     def for_start(cls, start: Start, dur: float, n: int = 0) -> "ScriptRun":
-        """The crank-level rig's run: `start` (host/admit.py), `dur` s of path, `n` the run's number in its daemon's life."""
+        """The crank-level rig's run: `start` (host/rig/admit.py), `dur` s of path, `n` the run's number in its daemon's life."""
         run = cls.__new__(cls)
         run.name, run.script, run.home, run.t0, run.scale = None, None, None, 0.0, 0.0
         run.progress = Progress(dur)
@@ -58,7 +58,7 @@ class ScriptRun:
         self._w: tape.RunWriter | None = None  # open while the run records
         self._closed_w: tape.RunWriter | None = None  # the last file's writer, kept until its thread is joined (settle)
 
-    # ---- the platform's: the way home, then the script about it (host/realscripts.py, host/scriptverb.py)
+    # ---- the platform's: the way home, then the script about it (host/served/realscripts.py, host/scriptverb.py)
     def elapsed(self, t: float) -> float:
         """s into the script itself (0 while going home)."""
         return self.progress.prog
@@ -75,7 +75,7 @@ class ScriptRun:
         """The frame's `script` (host/report.py's: name, s into the script, its length)."""
         return {"name": self.name, "elapsed": round(self.elapsed(t), 3), "T": self.script.duration}
 
-    # ---- the crank-level rig's: its clock, phase and tape file (host/rigengine.py)
+    # ---- the crank-level rig's: its clock, phase and tape file (host/rig/rigengine.py)
     @property
     def prog(self) -> float:
         return self.progress.prog
@@ -154,7 +154,7 @@ class ScriptRun:
 
     def end(self, phase: str, why: str, now: float, loop: dict | None = None) -> bool:
         """Close the run (done | aborted); False if it was not live or already over. `loop`: the daemon loop's window over the run
-        (host/realrun.py: the tick's period statistics), written into the end line with the file's drop count."""
+        (host/served/realrun.py: the tick's period statistics), written into the end line with the file's drop count."""
         if self.phase in ("done", "aborted"):
             return False
         self.phase, self.why = phase, why

@@ -1,11 +1,11 @@
-"""The host's maps between its clock and the G474's after either restarts (host/clocksync.py, host/host.py Reading)."""
+"""The host's maps between its clock and the G474's after either restarts (host/link/clocksync.py, host/host.py Reading)."""
 
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
-from host.clocksync import RISE, ClockSync
+from host.link.clocksync import RISE, ClockSync
 from host.host import AGE_MAX, Reading
 
 

@@ -1,13 +1,13 @@
-"""Which machine the host drives: `--machine sim|real:<device>|emu` (host/server.py, host/realsession.py).
+"""Which machine the host drives: `--machine sim|real:<device>|emu` (host/server.py, host/served/realsession.py).
 
     sim              the simulated machine (default): host/live.py, the pages
-    real:<device>    the G474 on a serial/CDC device, e.g. real:/dev/cu.usbmodem1101: host/realmachine.py
+    real:<device>    the G474 on a serial/CDC device, e.g. real:/dev/cu.usbmodem1101: host/served/realmachine.py
     emu              the same real-link code against host/emulator.py's G474 on a pty (a child process: the C firmware over the MuJoCo plant)
 
-`real` is refused unless the machine's calibration is present and valid (host/calib.py: the CAN leg map and
+`real` is refused unless the machine's calibration is present and valid (host/cal/calib.py: the CAN leg map and
 directions, the homing turn counts, the encoders' zero error): without them the host would drive the wrong leg,
 or the right one the wrong way. The refusal names the bring-up step that makes the missing part; a file made for another geometry is
-refused too (host/calgeom.py). `emu` is wired as the plant is (identity), so it needs no file; the calibration it is driven by is its own (the turns of where it landed).
+refused too (host/cal/calgeom.py). `emu` is wired as the plant is (identity), so it needs no file; the calibration it is driven by is its own (the turns of where it landed).
 """
 
 from __future__ import annotations
@@ -19,12 +19,12 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .emu.process import launch  # (the host's side of the emulator's process: nothing of the simulator loads here)
-from . import calib as calibration
-from . import calgeom
-from .calib import Calib, CalibrationError
-from .linkio import REAL_WRITE_TIMEOUT, Clock, EventLog, SerialTransport
+from .cal import calib as calibration
+from .cal import calgeom
+from .cal.calib import Calib, CalibrationError
+from .link.linkio import REAL_WRITE_TIMEOUT, Clock, EventLog, SerialTransport
 from .opening import Opening
-from .realmachine import RealMachine
+from .served.realmachine import RealMachine
 
 EMU_WRITE_TIMEOUT = 0.25  # s: a write to the emulator's pty may wait this long (link trouble beyond)
 EMU_LINK_TIMEOUT = 0.4  # link s without a STATUS before the emulated link is lost (the real G474's: linkcore LINK_TIMEOUT, 50 ms). The
@@ -100,7 +100,7 @@ def resolve(spec: MachineSpec, ports=None) -> MachineSpec:
 
 def add_argument(ap) -> None:
     ap.add_argument("--machine", default="sim", metavar="sim|real:<device>|emu",
-                    help="the machine to drive (default sim); real needs a valid calibration (host/calib.py)")
+                    help="the machine to drive (default sim); real needs a valid calibration (host/cal/calib.py)")
 
 
 def add_real_arguments(ap) -> None:
@@ -114,7 +114,7 @@ def server_cli(argv) -> tuple[int, str, MachineSpec, Opening]:
     """host/server.py's command line: [port] [addr] [--machine SPEC] [--scale S] [--log PATH] [--ball B] [--booted] [--camera C] ->
     (port, addr, spec, how its session is opened: host/opening.py); SystemExit with usage on a bad one. --scale, --log, --ball and --booted
     are for the real/emu session only. --camera: the simulated machine's (sim | usb:<i> | video:<f> | camd[:<sock>]: vision/cli.py,
-    default sim) or the machine's (host/realsensor.py: none | emu | emu-marks | usb:<i> | video:<f>, default none)."""
+    default sim) or the machine's (host/served/realsensor.py: none | emu | emu-marks | usb:<i> | video:<f>, default none)."""
     ap = argparse.ArgumentParser(prog="python -m host.server", description="The pages' server (and, with --machine, the real link)")
     ap.add_argument("port", nargs="?", type=int, default=8710)
     ap.add_argument("addr", nargs="?", default="127.0.0.1", help="felix's deploy binds its Tailscale IP")
@@ -171,7 +171,7 @@ def open_machine(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | 
     kw = {} if link_timeout is None else {"link_timeout": link_timeout}
     # a real CDC port takes a write at once (REAL_WRITE_TIMEOUT: a stuck one is link trouble, past the silence budget); the emulator's pty is read by a Python process
     # that steps a plant, on a loaded computer, at a fraction of real time: its pty buffer is small and drains slowly, so it gets a long one
-    wt = REAL_WRITE_TIMEOUT if spec.kind == "real" else EMU_WRITE_TIMEOUT  # the real port's budget, derived in host/linkio.py (X43)
+    wt = REAL_WRITE_TIMEOUT if spec.kind == "real" else EMU_WRITE_TIMEOUT  # the real port's budget, derived in host/link/linkio.py (X43)
     machine = RealMachine(lambda: SerialTransport(device, write_timeout=wt), calib, clock, log, **kw)  # pyright: ignore[reportArgumentType]
     machine.adoptable = adoptable
     try:

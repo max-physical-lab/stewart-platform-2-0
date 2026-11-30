@@ -1,5 +1,5 @@
 """The motion acceptance (16 §2 M7, C2): the 26 motions of the motion-control contract, run through host.client on any hub (sim, emu,
-real). Per motion: the max crank error (encoders q against the commanded crank qTarget, deg), the lag (host/tapestat.py stat: the delay of
+real). Per motion: the max crank error (encoders q against the commanded crank qTarget, deg), the lag (host/tapes/tapestat.py stat: the delay of
 the readback behind the command, the one computation legsd and the real hub run; averaged over the legs that travel at least
 MIN_TRAVEL_DEG), the first-step time (reported, not gated: the first command to the first 0.5 deg step, which is the move's ease-in), and
 the peak crank speed (|qd|, deg/s). Each motion is compared with the legsd baseline pinned in accept_motions.json (felix ~/tmp/sp2/runs,
@@ -32,7 +32,7 @@ ROUNDTRIP = (  # the 85%-of-reach edge targets from home: 12 poses, each out and
     ("pitch+38", [0, 0, 0, 0, 38, 0]), ("pitch-38", [0, 0, 0, 0, -38, 0]), ("yaw+57", [0, 0, 0, 0, 0, 57]), ("yaw-57", [0, 0, 0, 0, 0, -57]),
 )
 STEP_DEG = 0.5  # the reported first-step time: the crank has moved this far from where it stood
-STATUS_HZ = 800  # the real machine's STATUS rate (host/wire.py: fixed in every state): its quantization is one step per side
+STATUS_HZ = 800  # the real machine's STATUS rate (host/link/wire.py: fixed in every state): its quantization is one step per side
 LAG_SAMPLES = 2  # the lag tolerance: the baseline plus two host sample periods, one quantization step per side (16 §5)
 MOVE_TIMEOUT = 60.0  # s a move may take to finish (the longest roundtrip at 60 deg/s is ~3 s)
 
@@ -60,11 +60,11 @@ def load(path: Path = DATA) -> dict:
 
 
 def lag_ms(t, cmd_deg, read_deg) -> tuple[float | None, list[int]]:
-    """(lag ms, the legs it averages) of one run or motion: host/tapestat.py's stat (the same function legsd's engine and the real hub
+    """(lag ms, the legs it averages) of one run or motion: host/tapes/tapestat.py's stat (the same function legsd's engine and the real hub
     run), the mean of the per-leg delays over the legs whose own command is fast enough to identify a delay (their peak ≥ tapestat's
     MIN_PEAK, one encoder count per fine step: a leg that does not move that fast has no delay to find, whatever its travel).
     (None, []) when the run is slow or no leg qualifies."""
-    from .tapestat import MIN_PEAK, stat  # the delay's one computation (host/tapestat.py)
+    from .tapes.tapestat import MIN_PEAK, stat  # the delay's one computation (host/tapes/tapestat.py)
 
     cmd, rd = np.asarray(cmd_deg, float), np.asarray(read_deg, float)
     tt = np.asarray(t, float)

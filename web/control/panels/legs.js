@@ -44,7 +44,7 @@ export function legsPanel(desk, send) {
 
   return {
     card,
-    /** the frame's legs block: { state, theta, note, run, … } (host/rigengine.py snapshot) */
+    /** the frame's legs block: { state, theta, note, run, … } (host/rig/rigengine.py snapshot) */
     frame(legs) {
       if (has !== (legs !== undefined)) card.show(has = legs !== undefined);
       if (legs === undefined) return;

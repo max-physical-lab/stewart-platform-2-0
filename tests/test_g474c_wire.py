@@ -1,6 +1,6 @@
-"""The firmware's USB codec (firmware/g474/core/fw_wire.c) against host/wire.py, byte for byte: framing, every message
-the G474 sends (encoders compared), every message it receives (decoders compared on what host/wire.py encodes), and
-a corrupted stream. The format is host/wire.py's; the C is the second implementation."""
+"""The firmware's USB codec (firmware/g474/core/fw_wire.c) against host/link/wire.py, byte for byte: framing, every message
+the G474 sends (encoders compared), every message it receives (decoders compared on what host/link/wire.py encodes), and
+a corrupted stream. The format is host/link/wire.py's; the C is the second implementation."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import zlib
 import numpy as np
 import pytest
 
-from host import wire
+from host.link import wire
 from host.machine import Status
 from host.emu import applib as A
 from tests.test_wire_golden_frames import GOLD, _msg
@@ -134,7 +134,7 @@ def test_a_clock_with_no_exact_500k_is_refused():
     assert A.bittime(25_000_001) is None
 
 
-# ---- the golden frames (tests/fixtures/wire_frames.json: host/wire.py's own known answers) ----
+# ---- the golden frames (tests/fixtures/wire_frames.json: host/link/wire.py's own known answers) ----
 def test_the_c_unit_test_vectors_are_the_fixtures():
     from tests.g474c import vectors
 

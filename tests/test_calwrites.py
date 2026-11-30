@@ -1,4 +1,4 @@
-"""host/calwrites.py on the calibration store (P0.5): every trim and current is saved through CalStore; a zero beyond MAX_ZERO waits in
+"""host/cal/calwrites.py on the calibration store (P0.5): every trim and current is saved through CalStore; a zero beyond MAX_ZERO waits in
 `trim_pending` (never in memory alone); a refused write moves nothing; a failed fold does not loop. Engines are built on fakes (no link)."""
 
 import math
@@ -8,12 +8,12 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host import calhist, calib, rezero
-from host.calstore import CalStore
-from host import calwrites
+from host.cal import calhist, calib, rezero
+from host.cal.calstore import CalStore
+from host.cal import calwrites
 from host.refused import Refused
-from host.rigengine import Engine, fold_zero
-from host.realrun import LoopStats
+from host.rig.rigengine import Engine, fold_zero
+from host.served.realrun import LoopStats
 
 
 def _step(eng):

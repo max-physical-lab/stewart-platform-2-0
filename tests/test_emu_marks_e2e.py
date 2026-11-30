@@ -8,7 +8,7 @@ import numpy as np
 
 from ident.marker import N_IDS
 from host import machsel
-from host.realsession import Session
+from host.served.realsession import Session
 
 SCALE = 0.25
 

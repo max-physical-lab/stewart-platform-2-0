@@ -20,10 +20,10 @@ import math
 
 import numpy as np
 
-from host import usb as usb_m
-from host.usb import Link
-from host import wire
-from host.calib import IDENTITY, TURN, Calib
+from host.link import usb as usb_m
+from host.link.usb import Link
+from host.link import wire
+from host.cal.calib import IDENTITY, TURN, Calib
 from host.machine import Status, machine_clocks
 
 from . import applib as A
@@ -44,7 +44,7 @@ class CMachine:
         if `booted`; else one drawn from `seed` (the magnets, the drives' clocks) with `ball` and Plant's `plant_kw`. `booted`:
         booted on (the fixture's boot) at the first call that needs the firmware; else a cold G474 until `configure`. `tim`: the
         G474's F5 timer (period s, phase s), default drawn with the drives' clocks (host/machine.py machine_clocks). `usb`: a
-        TARGET reaches the G474 over the PC's USB (host/usb.py: its tick's jitter, the frame's latency; drawn from `seed`), else
+        TARGET reaches the G474 over the PC's USB (host/link/usb.py: its tick's jitter, the frame's latency; drawn from `seed`), else
         on the host's own step."""
         rng = np.random.default_rng(seed)
         (clocks, drawn), abs0, self.log = machine_clocks(rng), rng.uniform(0, 2 * math.pi, 6), []
@@ -227,7 +227,7 @@ class CMachine:
 
 def wired(plant, tim, rng: np.random.Generator, booted: bool = True) -> tuple[CMachine, Link]:
     """The live machine around `plant` (its drives on clocks from machine_clocks; not yet stepped if `booted`): the C firmware on its
-    F5 timer `tim` and its USB link to the PC (host/usb.py: the PC's tick, both pipes), drawn from `rng`. `booted`: booted on at pose
+    F5 timer `tim` and its USB link to the PC (host/link/usb.py: the PC's tick, both pipes), drawn from `rng`. `booted`: booted on at pose
     0 (the fixture's boot); else a cold G474 configured where the legs lie (`off`, the drives off). The host's calibration of it:
     `calibrate_host` (the magnets' zero error). The one wiring of the balance lag's fit (evals/loop.py fit_lag) and the shadow."""
     m = CMachine(plant=plant, seed=int(rng.integers(2**31)), booted=booted, tim=tim)

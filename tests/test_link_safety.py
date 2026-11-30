@@ -1,4 +1,4 @@
-"""The real link's safety rules (host/realmachine.py, linksup.py, linkcore.py), one rule a test: CONFIG never reaches a powered G474, a
+"""The real link's safety rules (host/served/realmachine.py, linksup.py, linkcore.py), one rule a test: CONFIG never reaches a powered G474, a
 machine found on is stopped, no pose that is not a pose is written, the gates on send and power, the loss paths, the close.
 Against the scripted G474 (tests/fake_g474.py) or, for the unit gates, a stub pipe (tests/linkkit.py)."""
 
@@ -7,11 +7,11 @@ import time
 import numpy as np
 import pytest
 
-from host import wire
-from host.calib import IDENTITY, Calib
-from host.linkio import Clock, EventLog, LinkError
+from host.link import wire
+from host.cal.calib import IDENTITY, Calib
+from host.link.linkio import Clock, EventLog, LinkError
 from host.machine import Status
-from host.realmachine import RealMachine
+from host.served.realmachine import RealMachine
 from tests.fake_g474 import FakeG474
 from tests.linkkit import IDENTITY_CRC, StubPipe, machine, until
 
@@ -84,7 +84,7 @@ def test_a_refused_config_reason_is_in_the_connect_error_and_the_log(make):
 
 
 def test_the_config_the_g474_accepted_but_does_not_report_is_a_refusal_too(make, monkeypatch):
-    import host.linksup as linksup
+    import host.link.linksup as linksup
     monkeypatch.setattr(linksup, "CONNECT_TIMEOUT", 0.4)
     g = make(state="off", cfg=0xBAD)
     g.sticky_cfg = True  # it says ok and keeps holding another CRC
@@ -258,7 +258,7 @@ def test_an_exception_in_the_reader_is_a_loss_with_a_traceback_then_a_reconnect(
 
 
 def test_a_failed_open_closes_the_log_file(make, tmp_path, monkeypatch):
-    import host.linksup as linksup
+    import host.link.linksup as linksup
     monkeypatch.setattr(linksup, "CONNECT_TIMEOUT", 0.3)
     g = make(state="off", mute=True)
     log = EventLog(tmp_path / "l.jsonl", raw=True)

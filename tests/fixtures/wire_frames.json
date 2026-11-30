@@ -1,5 +1,5 @@
 {
- "about": "golden vectors for host/wire.py (tests/test_wire_golden_frames.py); a C implementation must reproduce them. Frame hex = COBS(type,payload,crc16) + 00. Times in integer microseconds; null = NONE_US (NaN).",
+ "about": "golden vectors for host/link/wire.py (tests/test_wire_golden_frames.py); a C implementation must reproduce them. Frame hex = COBS(type,payload,crc16) + 00. Times in integer microseconds; null = NONE_US (NaN).",
  "crc16": [
   {
    "data": "",

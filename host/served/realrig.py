@@ -1,0 +1,99 @@
+"""The served machine's construction (host/served/reallive.py): the gate a real machine's session has (always open: a driven machine cannot park)
+and `build`, the session made from a machine spec (the calibration gate, the link, the rig's facts). Slow: hwc.serve runs it in an executor."""
+
+from __future__ import annotations
+
+from hwc.serve.gate import Gate
+
+from .. import machsel, owner, paths, progress, verbs
+from . import realwarm
+from ..opening import Opening
+from ..rate import RATE
+from .realsession import Session, rig_of
+from ..shadow.attach import attach as shadow_attach
+
+
+class RealGate(Gate):
+    """Open whoever watches: a machine that is driven cannot park. `watch` only records (the frame thread sends while watched)."""
+
+    @property
+    def open(self) -> bool:
+        return True
+
+
+def attach(live, rig_kind: str, runs_dir: str) -> None:
+    """The served rig's own parts. The crank-level rig: its Engine (host/rig/rigengine.py), which takes over the session's one tick (the runner
+    ticks it at 800 Hz; the platform's Host is not ticked) and is a companion (braked when the session closes). The platform rig: its wall
+    (host/served/realwall.py: the simulation's stream walks and slider ranges). Both: the vision calibration (host/camera/visioncal.py)."""
+    live.rig_kind = rig_kind
+    from ..camera.visioncal import VisionCal  # the vision calibration: both rigs, off until cal.vision.live or a measure
+
+    live.vision = VisionCal(live, rig_of())
+    live.companions.append(live.vision)
+    if rig_kind != verbs.CRANK:
+        from .realwall import RealWall
+
+        live.wall = RealWall(live)
+        live.companions.append(live.wall)
+        return
+    from host.rig.rigengine import Engine  # (the platform's processes do not need the crank rig)
+
+    live.crank = Engine(live.session, runs_dir, machine=str(live.spec))
+    live.companions.append(live.crank)
+    from ..cal.skipmonitor import SkipMonitor  # 06 P3.7: the landings' skip check; off until calrun.skip.watch arms it
+
+    live.skip = SkipMonitor(live, rig_of())
+    live.companions.append(live.skip)
+
+
+def absent(spec: machsel.MachineSpec, opening: Opening, emit, lease, why: str):
+    """The hub's live session with no device behind it (host/absent.py): served, frames say `no_device`, and host/link/relink.py looks for the
+    device until it is there; then RealLive.adopt takes its session over. The ratio is the drive's, as with a device."""
+    from plant.params import drive
+    from plant.servo import load
+
+    from .reallive import RealLive
+    from ..link.relink import Relink
+
+    rig = rig_of()
+    live = RealLive(Session.absent(why), spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"], opening=opening)
+    live.companions.append(Relink(live, spec))
+    return live
+
+
+def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
+    """The session, not started: the calibration gate and the link (MachineRefused / LinkError say why not), the twin's facts the
+    frames and Balance need, the drive's ratio; Session.open returns once the G474 is ready (its reads valid, its clock fitted: not
+    ready within its ready_timeout: refused). Slow (seconds): hwc.serve runs it in an executor."""
+    from plant.params import drive
+    from .. import hostframe  # the platform's IK kernels: loaded here, and only by the platform rig's process
+    from plant.servo import load
+
+    from .reallive import RealLive  # reallive imports this module: the class is looked up when built
+
+    try:
+        spec = machsel.resolve(spec)  # (the port of a real:sn:<serial> now: the frames and the pill name it)
+    except machsel.NoDevice as e:  # not plugged in: the hub is still served, absent until the device comes (13 §A7, host/link/relink.py)
+        return absent(spec, opening, emit, lease, str(e))
+    progress.plan(progress.REAL)  # the page's loading screen (hwc.serve.warming): the warm-up's steps, then the machine
+    rig = rig_of()
+    realwarm.models(rig, RATE)  # before the link opens: its tick starts with it
+    progress.step(progress.OPEN)
+    s = Session.opened(spec, opening)
+    try:
+        planned = realwarm.planner(s)  # its own process builds while the rest of this does
+        if spec.device is not None:  # the G474's port: who holds it, for the next opener's words (host/owner.py; the lock is the port's)
+            owner.claim(spec.device, f"host.server {spec}")
+        live = RealLive(s, spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"], opening=opening)
+        attach(live, machsel.rig_kind(), str(paths.runs_dir()))
+        if spec.serial is not None:  # a device by serial: a pulled cable is taken down to absent, and looked for again (host/link/relink.py)
+            from ..link.relink import Unplug
+            live.companions.append(Unplug(live))
+        shadow_attach(live, spec.kind, machsel.rig_kind())  # a companion when SP2_SHADOW=1 (the platform rig only, until P2.8)
+        hostframe.drawn(s.ready()[0]).target([0, 0, 0, 0, 0, 0])  # its IK kernels loaded now, not by the first frame
+        planned()  # the planner's first plan (host/served/realwarm.py): the first Go plans as fast as the next
+    except BaseException:
+        s.close()
+        owner.release()
+        raise
+    return live

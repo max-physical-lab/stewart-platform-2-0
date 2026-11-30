@@ -23,14 +23,14 @@ from pathlib import Path
 import numpy as np
 
 from . import bringup
-from host.calfile import CalFile
+from host.cal.calfile import CalFile
 
 LEVEL_SCALE = 0.0577  # the level error after bring-up (σ ×0.0577 = 0.09 deg; docs/bringup.md §2)
 BALANCE_MM = 3.0  # mm: the final ball radius Balance must hold under
 
 
 def _inverse(legmap, sign):
-    """host/calib.py's (legmap[leg] = address, sign[leg]) as the truth states it: (leg_of_address, sign_of_address)."""
+    """host/cal/calib.py's (legmap[leg] = address, sign[leg]) as the truth states it: (leg_of_address, sign_of_address)."""
     if not legmap or not sign:
         return None
     leg_of = [legmap.index(a + 1) for a in range(6)]

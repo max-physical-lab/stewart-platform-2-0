@@ -1,4 +1,4 @@
-"""Known answers for the wire codec (host/wire.py): the CRC's check value, standard COBS vectors (the 254-byte run) and one golden frame
+"""Known answers for the wire codec (host/link/wire.py): the CRC's check value, standard COBS vectors (the 254-byte run) and one golden frame
 per message type (tests/fixtures/wire_frames.json: a C firmware tests against the same file)."""
 
 import json
@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from host import wire
+from host.link import wire
 from host.machine import Status
 
 GOLD = json.loads((Path(__file__).parent / "fixtures" / "wire_frames.json").read_text())

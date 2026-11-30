@@ -6,10 +6,10 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host import wire
+from host.link import wire
 from host.safety import recover
 from host.refused import Refused
-from host.rigengine import Engine
+from host.rig.rigengine import Engine
 
 
 class Clock:

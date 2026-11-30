@@ -1,4 +1,4 @@
-"""The run tape (host/tape.py, sp2.tape/1; docs/unify-plan/07 P4.3b): the writer's format and drop accounting (moved from
+"""The run tape (host/tapes/tape.py, sp2.tape/1; docs/unify-plan/07 P4.3b): the writer's format and drop accounting (moved from
 test_legs_record.py), the tape/0 files of the first runs read as the current format, one header builder for the provenance, the
 legs-record shim, and the import rule (a tape reader never loads a simulator)."""
 
@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from host import tape, tapestat
+from host.tapes import tape, tapestat
 
 ROOT = Path(__file__).resolve().parent.parent
 FIX = ROOT / "tests" / "fixtures" / "tape0"
@@ -94,7 +94,7 @@ def test_header_has_the_provenance_keys_from_one_builder(monkeypatch):
 
 def test_tape_modules_import_no_simulator():
     code = ("import importlib, sys\n"
-            "for m in ('host.tape', 'host.tapeout'): importlib.import_module(m)\n"
+            "for m in ('host.tapes.tape', 'host.tapes.tapeout'): importlib.import_module(m)\n"
             "print(sorted(m for m in ('mujoco', 'coal', 'scipy', 'numba') if m in sys.modules))")
     r = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, %r)\n%s" % (str(ROOT), code)],
                        capture_output=True, text=True, cwd=ROOT)
@@ -105,7 +105,7 @@ def test_tape_modules_import_no_simulator():
 def test_write_run_is_exclusive_and_atomic(tmp_path, monkeypatch):
     import os
 
-    from host.tapeout import write_run
+    from host.tapes.tapeout import write_run
     from tests.test_ident_from_tape import HDR, _run
 
     run = _run()

@@ -2,7 +2,7 @@
 
 `Recorder.attach(host)` taps a Host (host/host.py: both machines run it): per tick the host time, the crank angles
 it sent, its setpoint, and the encoders' reads (each drive's G474 stamp and angle, and the clock fit's `theta` that
-maps stamps to host time: host/clocksync.py); per camera frame the host time it arrived (`ready`: the host stamps a frame when it receives it) and the pixels (`px`, one row a marker or the
+maps stamps to host time: host/link/clocksync.py); per camera frame the host time it arrived (`ready`: the host stamps a frame when it receives it) and the pixels (`px`, one row a marker or the
 ball). A frame's exposure time is not known on the real machine (it is the latency being identified): the sim
 adds it as `truth_t` for the tests only. Estimators read `Run`'s arrays, never the host. What a read is, how often and how fresh they come, and whether a drive
 follows are Run's methods (ident/reads.py holds the definitions once; the co-simulation's bench reader, removed in 92f2ebd1, used the same).
@@ -17,7 +17,7 @@ from pathlib import Path
 
 import numpy as np
 
-from host import tape as _tape
+from host.tapes import tape as _tape
 
 from . import reads as rd
 
@@ -29,7 +29,7 @@ BUS_FIELDS = ("tec0", "tec1", "rec0", "rec1")  # each CAN bus's FDCAN error coun
 
 @dataclass
 class Health:
-    """The G474's HEALTH frames (10 Hz, host/wire.py HealthMsg) over one run: the host time each arrived and the counters as they
+    """The G474's HEALTH frames (10 Hz, host/link/wire.py HealthMsg) over one run: the host time each arrived and the counters as they
     stood, lifetime since its boot (low 32 bits). `present` False: no counts were recorded (the simulation has no G474, or a file from
     before the frames existed): the arrays are empty, never zeros."""
     present: bool
@@ -101,7 +101,7 @@ class Run:
 
     @classmethod
     def from_tape(cls, path) -> Run:
-        """A tape (host/tape.py, sp2.tape/1; a script recording: host/tapeout.py write_run) read back as the Run it was written from:
+        """A tape (host/tapes/tape.py, sp2.tape/1; a script recording: host/tapes/tapeout.py write_run) read back as the Run it was written from:
         the tick arrays, the frames, the HEALTH frames (none: Health.absent, as the header says), the runner's sent samples."""
         rec = _tape.read(str(path))
         ticks = rec.ticks

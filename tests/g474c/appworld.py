@@ -1,6 +1,6 @@
 """The C firmware as the PC sees it: bytes. `AppAdapter` is the core's test interface (tests/g474c/world.py CWorld) over
-the whole app (core/fw_app.c): a host frame goes in as a host/wire.py Target, a power command as a PowerCmd, a CONFIG as
-a ConfigCmd, and what comes back is read off the USB bytes with host/wire.py's own decoder. Every STATUS the app sends
+the whole app (core/fw_app.c): a host frame goes in as a host/link/wire.py Target, a power command as a PowerCmd, a CONFIG as
+a ConfigCmd, and what comes back is read off the USB bytes with host/link/wire.py's own decoder. Every STATUS the app sends
 is checked against the core's status at that instant."""
 
 from __future__ import annotations
@@ -9,8 +9,8 @@ import math
 
 import numpy as np
 
-from host import wire
-from host.calib import Calib
+from host.link import wire
+from host.cal.calib import Calib
 
 from host.emu import applib as A
 
@@ -28,7 +28,7 @@ class AppAdapter(A.AppC):
         super().__init__(*a, **k)
         self.n_seq, self.check, self.statuses, self.last = 0, check, 0, wire.Reply(0, True, "")
         self.last_status_seq, self.last_msg = None, None
-        self.health: list = []  # every HEALTH frame the core sent (host/wire.py HealthMsg), in order
+        self.health: list = []  # every HEALTH frame the core sent (host/link/wire.py HealthMsg), in order
 
     def _next(self) -> int:
         self.n_seq = (self.n_seq + 1) & 0xFFFF

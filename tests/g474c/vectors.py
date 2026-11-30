@@ -1,4 +1,4 @@
-"""The golden frames (tests/fixtures/wire_frames.json: host/wire.py's known answers, one per message type, and COBS's) as a
+"""The golden frames (tests/fixtures/wire_frames.json: host/link/wire.py's known answers, one per message type, and COBS's) as a
 C header for the unit tests (firmware/g474/test/ut_wire.c, ut_codec.c); the fixture is the one source, nothing here
 encodes anything:
     uv run python -m tests.g474c.vectors > firmware/g474/test/vectors.h

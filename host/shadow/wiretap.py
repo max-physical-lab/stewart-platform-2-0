@@ -1,5 +1,5 @@
 """A read-only tap on the link's bytes (docs/unify-plan/05 P2.2): what LinkCore wrote and read, both directions, stamped on the
-link clock, the same bytes and place as the raw log (host/linklog.py RawLog). A bounded ring: full, a record is counted and
+link clock, the same bytes and place as the raw log (host/link/linklog.py RawLog). A bounded ring: full, a record is counted and
 dropped; it never blocks and never raises (it runs on the tick's write path and the reader's). The shadow's feed drains it.
 Standard library only: the hub imports it (tests/test_real_no_sim_imports.py)."""
 
@@ -8,7 +8,7 @@ from __future__ import annotations
 import threading
 from collections import deque
 
-DOWN, UP = 0, 1  # host → G474, G474 → host (host/linklog.py's directions)
+DOWN, UP = 0, 1  # host → G474, G474 → host (host/link/linklog.py's directions)
 CAP = 16384  # records: ~10 s at 1600 records/s (an 800 Hz TARGET down, its STATUS up)
 
 

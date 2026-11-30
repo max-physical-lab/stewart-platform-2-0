@@ -1,4 +1,4 @@
-"""host/rezero.py, the parts that need no machine: the at-rest check (_still), the leg validation and the state refusal.
+"""host/cal/rezero.py, the parts that need no machine: the at-rest check (_still), the leg validation and the state refusal.
 
 The calibration math is in tests/test_rezero.py; here the session and the machine are fakes, so nothing is driven.
 """
@@ -8,8 +8,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host import rezero
-from host.rezero import STILL
+from host.cal import rezero
+from host.cal.rezero import STILL
 
 
 class _Clock:

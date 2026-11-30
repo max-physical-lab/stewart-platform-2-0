@@ -20,10 +20,10 @@ OLD_KINDS = {"mode", "stream", "move", "script", "stopScript", "ranges", "return
 TAKE = ("claim", "take")  # P1.3b (U2): a person's takeover, every connection may send it (gui_only decides, host/leasing.py)
 SHADOW_ON, SHADOW_OFF = ("shadow", "on"), ("shadow", "off")  # P2.4c: the shadow beside a real machine (12 §3.1), free, refused without SP2_SHADOW
 READY = ("readiness", "get")  # P1.4: every page's, paused too
-VISION, VISION_LIVE, VISION_MEASURE = ("cal", "vision"), ("cal", "vision.live"), ("cal", "vision.measure")  # 11-30: the machines', free (host/visioncal.py)
+VISION, VISION_LIVE, VISION_MEASURE = ("cal", "vision"), ("cal", "vision.live"), ("cal", "vision.measure")  # 11-30: the machines', free (host/camera/visioncal.py)
 VISION_TAU = ("cal", "vision.tau")  # 12-01: the camera's offset from the motion Live streamed (free: it reads the camera and the encoders)
 DELIBERATE = {
-    ("free", "real"): ({SS, TAKE, READY, ("ranges", None), ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "job"), ("cal", "next"), SHADOW_ON, SHADOW_OFF, ("ladder", "status"), VISION, VISION_LIVE, VISION_MEASURE, VISION_TAU}, set()),  # the cal reads (P3.5a): free; ladder.status (P5.5); ranges: every kind's (11-30, host/realwall.py); vision (11-30)
+    ("free", "real"): ({SS, TAKE, READY, ("ranges", None), ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "job"), ("cal", "next"), SHADOW_ON, SHADOW_OFF, ("ladder", "status"), VISION, VISION_LIVE, VISION_MEASURE, VISION_TAU}, set()),  # the cal reads (P3.5a): free; ladder.status (P5.5); ranges: every kind's (11-30, host/served/realwall.py); vision (11-30)
     ("free", "sim"): ({TAKE, READY, ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "job"), ("cal", "next")}, {REL}),  # Release is guarded on every kind: the holder's; the cal reads answer on the sim too (P3.5b)
     ("drives", "real"): ({"calrun"}, {"record"}),  # stream is every kind's (P1.14b2); {type: record} is gone (00-R3: script's record); calrun: writes drive (P3.5a)
     ("with_action", "sim"): ({"claim", "readiness", "cal", "script"}, set()),  # claim.take, readiness.get, cal (P3.5b); script.pause/resume (P1.14b2)
@@ -58,9 +58,10 @@ def test_rows_unique_and_type_level_flags_are_uniform():
 
 
 def test_every_verb_has_a_handler_on_its_kind():
-    """The registry is the dispatch (host/commands.py SIM_HANDLERS, host/realcmd.py REAL_HANDLERS): every row on a kind has one, and every
+    """The registry is the dispatch (host/commands.py SIM_HANDLERS, host/served/realcmd.py REAL_HANDLERS): every row on a kind has one, and every
     handler names a verb (tests/test_handler_registry.py checks the handlers themselves)."""
-    from host import commands, realcmd  # the two machines' registries
+    from host import commands
+    from host.served import realcmd  # the two machines' registries
     acted = {"claim", "claim.take", "sim.pause"}  # acted on at admission (the lease; a simulated machine's pause): no handler
     for kinds, table in ((("sim",), commands.SIM_HANDLERS), (("emu", "real"), realcmd.REAL_HANDLERS)):  # (one table for emu and real)
         for kind in kinds:
@@ -103,8 +104,10 @@ def test_verbs_imports_nothing_heavy():
 
 def test_real_dispatch_has_no_shadowed_branch():
     """realcmd dispatches by the verb registry (realcmd.REAL_HANDLERS): one handler per row name, so no branch can shadow another (its
-    old `calrun` branch and function were, behind `cal or calrun`). Every calrun action resolves to host/calhandlers.py's own handler."""
-    from host import calhandlers, realcmd, verbs
+    old `calrun` branch and function were, behind `cal or calrun`). Every calrun action resolves to host/cal/calhandlers.py's own handler."""
+    from host.cal import calhandlers
+    from host.served import realcmd
+    from host import verbs
 
     assert not hasattr(realcmd, "calrun")
     for action in ("trim", "current", "zero.apply", "restore"):

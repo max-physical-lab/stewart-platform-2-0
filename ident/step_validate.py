@@ -12,7 +12,7 @@ from typing import Any
 import numpy as np
 
 from host.applied import Applied
-from host.calfile import Outcome
+from host.cal.calfile import Outcome
 from .calibrate import Cal
 from .ctx import Ctx
 from .dossier import BALANCE, HOLDOUT, SCRIPTS, Dossier
@@ -52,13 +52,13 @@ def analyse_validate(ctx: Ctx) -> Outcome:
     miss = [n for n in [f"script_{s}.npz" for s in SCRIPTS] + [f"balance_{b}.npz" for b in BALANCE] + ["tap2.npz", "servo.npz", "latency.npz"]
             if not ctx.path(n).exists()]
     if miss:
-        from host.calfile import NeedsData
+        from host.cal.calfile import NeedsData
         raise NeedsData(RECIPE.format(m=", ".join(miss)))
     o = Outcome(runs=[f"runs/{n}" for n in sorted(p.name for p in ctx.runs.glob("*.npz"))])
     ap = Applied.load(ctx.cal)
     sv, lat = ctx.cal.get("servo"), ctx.cal.get("latency")
     if sv is None or lat is None:
-        from host.calfile import NeedsData
+        from host.cal.calfile import NeedsData
         raise NeedsData("validate fits its refit machine from the servo and latency steps: run them (passing) first")
     est = {"kp": sv["kp"], "kv": sv["kv"], "td": sv["td"], "j0": sv["j0"], "tau": lat["tau"]}
     cal = Cal(np.asarray(ctx.cal.get("zero")), np.asarray(ctx.cal.get("zero_cov")), ctx.cal.get("level", {}).get("holds", 0))

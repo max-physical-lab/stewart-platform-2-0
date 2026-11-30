@@ -1,4 +1,4 @@
-"""host/holdtap.py: a level hold's per-tick record (ident/step_level.py's file) from the host's tick, and calrecord's level recorder
+"""host/tapes/holdtap.py: a level hold's per-tick record (ident/step_level.py's file) from the host's tick, and calrecord's level recorder
 asks the balance trial with its record name and length. Pure: a fake host, no simulator."""
 
 from types import SimpleNamespace
@@ -6,7 +6,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host import calrecord, holdtap, paths
+from host.cal import calrecord
+from host.tapes import holdtap
+from host import paths
 from ident.level import START, WINDOW
 
 
@@ -57,7 +59,7 @@ def test_the_level_recorder_asks_a_balance_trial_of_the_recipes_length(tmp_path,
 
     def start(live, page, msg):
         asked.update(msg)
-    monkeypatch.setattr(__import__("host.realmodes", fromlist=["start"]), "start", start)
+    monkeypatch.setattr(__import__("host.served.realmodes", fromlist=["start"]), "start", start)
     out = calrecord.start(SimpleNamespace(session=object()), "page-1", {"step": "level"})
     assert asked == {"mode": "balance", "secs": START + WINDOW + 0.2, "record": "hold_level_0"}
     assert out["record"] == "hold_level_0"

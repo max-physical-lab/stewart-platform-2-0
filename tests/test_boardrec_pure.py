@@ -1,4 +1,4 @@
-"""calrun.board.record's pure parts (host/boardrec.py): what stops a record from starting, and the record's own sequence on a fake crank engine
+"""calrun.board.record's pure parts (host/cal/boardrec.py): what stops a record from starting, and the record's own sequence on a fake crank engine
 (the poses are the segments of ident/boardrun.py; the engine is a stub that finishes each run at once). The emulator's record and the
 recovery of an injected zero error are not tested here: no emulator test exists in the tree."""
 
@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host import boardrec
+from host.cal import boardrec
 from ident.boardrun import PER_RUN, design
 
 OK_CAMD = {"camera": "ok", "profile": "board"}

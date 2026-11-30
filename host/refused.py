@@ -1,6 +1,6 @@
 """The one refusal (P1.14b2 / P1.14e: one implementation per role). A request the machine, a page's question or a command will not carry out; the
 message is the one the page shows. Optional: `code` (a power verdict's stable code: host/safety/powerrules.py, hello.powerWords) and `re` (the refused
-command's type, as a client reads a server's refusal: host/client/api.py). A ValueError: a command dispatch's refusal (host/realcmd.py run)."""
+command's type, as a client reads a server's refusal: host/client/api.py). A ValueError: a command dispatch's refusal (host/served/realcmd.py run)."""
 
 import math
 from typing import TypeGuard

@@ -1,4 +1,4 @@
-"""host/visionstream.py: one row per detection, paired with the crank at its exposure (arrival − τ), judged, with its own uncertainty.
+"""host/camera/visionstream.py: one row per detection, paired with the crank at its exposure (arrival − τ), judged, with its own uncertainty.
 The camera (camd), the machine's status and the judge child are faked; no hardware."""
 
 import math
@@ -8,8 +8,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host.readhist import ReadFeed
-from host.visionstream import ROW_SIGMA_DEG, VisionStream
+from host.link.readhist import ReadFeed
+from host.camera.visionstream import ROW_SIGMA_DEG, VisionStream
 
 LEGS = 6
 
@@ -104,7 +104,7 @@ def test_a_fast_crank_makes_an_untrusted_row_and_a_slow_one_a_trusted_row():
 def test_an_unknown_offset_bounds_the_time_by_the_estimators_range_so_a_still_row_is_trusted_and_a_moving_one_not():
     """τ unmeasured: the offset used (0) is off by at most visiondelay's range, HI. A row at rest does not depend on it (σ 0: trusted; every
     row was untrusted, at rest too, until 11-30); at 0.01 rad/s (0.57°/s) the bound is 0.086° (trusted), at 1 rad/s 8.6° (not)."""
-    from host.visiondelay import HI
+    from host.camera.visiondelay import HI
 
     for v, trusted in ((0.0, True), (0.01, True), (1.0, False)):
         rows = []
@@ -149,7 +149,7 @@ def sin_truth(t):
 
 
 class SinJudge(FakeWorker):
-    """The judge for the true crank at the still's exposure (arrival − tau_true): e = true − q, exactly as host/visionwork.py reports it."""
+    """The judge for the true crank at the still's exposure (arrival − tau_true): e = true − q, exactly as host/camera/visionwork.py reports it."""
 
     def __init__(self, tau_true):
         super().__init__()

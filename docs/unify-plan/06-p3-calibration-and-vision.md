@@ -16,14 +16,14 @@
 - 兩個行程都開了同一台相機：`vision.camd`（pid 94302，埠 8751）和 `~/tmp/camsrv.py`（pid 65180，埠 8750，不在 repo 內）。
 - 校準結果被寫成 `boardcal.json`、`zero.json`、`skip-baseline.json`，加上一段印在終端機上的 `lg zero …` 文字，要人照抄。
 - 「skip 監視」是另一個獨立行程（`ident.skiplanding`，pid 93979），而且 `skipwatch check --apply` 可以只憑一張照片就改校準。
-- 主機（`RealSession`）不讀任何「擬合後的相機、延遲」，一律用名目值（`host/realsession.py:195-211`）。
+- 主機（`RealSession`）不讀任何「擬合後的相機、延遲」，一律用名目值（`host/served/realsession.py:195-211`）。
 
 P3 做完之後：
 
 1. **一個相機擁有者**：只有 `vision.camd` 開相機，加上看門與重啟；`camsrv` 刪除。頁面透過 hub 的 `/api/camera/*` 代理看畫面。
 2. **視覺結果進校準 store**：`lens`、`board.selfcal`、`board.zero_proposal`、`board.model` 是 `calibration.json` 的段落，只經 P0 的 `CalStore.update` 寫入。
 3. **一個動詞套用零點**：`calrun.zero.apply{source: manual|board|skip}`，GUI 和 `host.client cal …` 走同一條 ws 訊息、同一個租約。
-4. **skip 監視住在擁有者裡面**：`host/skipmonitor.py`，預設關、重啟後一律關；判斷規則只有一份（`ident/skiprule.py`）；單張照片永遠不寫入。
+4. **skip 監視住在擁有者裡面**：`host/cal/skipmonitor.py`，預設關、重啟後一律關；判斷規則只有一份（`ident/skiprule.py`）；單張照片永遠不寫入。
 5. **主機用擬合結果**：`host/applied.py` 取代 `ident/apply.py`，`RealSession.open` 載入一次。
 6. **板子錄製的驅動搬進 hub**：`calrun.board.record`；repo 裡不再有任何程式透過 tailnet 去打 `:8740`、`:8751`。
 
@@ -69,11 +69,11 @@ P3 不是獨立可跑的；下表標明每個 P3 步驟需要哪些上游交付�
 
 | 上游 | 交付物（介面） | P3 哪裡用 | 若還沒落地 |
 |---|---|---|---|
-| P0.1 | `host/calstore.py`：`CalStore(path)`、`.read()`、`.update(actor, reason, fn, expect_rev)`、`.restore(rev, actor)`、`Conflict`；`calib.save` 只改 7 個 host key（`02-architecture.md:500` 的 P0.1 列） | P3.4、P3.5、P3.7、P3.9 | P3.4 以後全部卡住；P3.1–P3.3 不受影響 |
+| P0.1 | `host/cal/calstore.py`：`CalStore(path)`、`.read()`、`.update(actor, reason, fn, expect_rev)`、`.restore(rev, actor)`、`Conflict`；`calib.save` 只改 7 個 host key（`02-architecture.md:500` 的 P0.1 列） | P3.4、P3.5、P3.7、P3.9 | P3.4 以後全部卡住；P3.1–P3.3 不受影響 |
 | P0.2 | `ident/calfile.py` 變成 store 客戶端；抽出純函式 `calfile.provenance(...)`、`calfile.step_status(doc, step)` | P3.4（provenance）、P3.5（status）、P3.9（`Applied.load`） | P3.4 內自行抽出，P0.2 合併時對齊 |
 | P0.3 | rezero journal（`begin/commit/abort`） | P3.5 的 `zero_apply` 經 rig 的 rezero | `calrun.zero.apply` 在 journal 之前不可上線 |
 | P0.4 | sign-off 紀錄與 `require_signed` | P3.5 `signoff` 動詞 | 同上 |
-| P0.6 | `TURN` 單一來源、`calib.check_rig` | P3.1（`boardhome.TURN`）、P3.4（`rig_sha`） | P3.1 先 import `host.rezero.TURN` |
+| P0.6 | `TURN` 單一來源、`calib.check_rig` | P3.1（`boardhome.TURN`）、P3.4（`rig_sha`） | P3.1 先 import `host.cal.rezero.TURN` |
 | P1.2 | `host/verbtable.py` 的 `VERBS` 表（欄位見 12 §1；推導函式 `host/verbs.py`） | P3.5 | 無退路（硬依賴，00-R4）；V4 已定案：`cal`／`calrun` 兩個 type |
 | P1.3 | `host/client/` 變套件；free lease 改成 `holder in (None, page)`；CLI 由目錄自動產生 | P3.5 | **無：硬依賴**（00-R4、00-R5） |
 | P1.5 | hello 的 `machineInfo.calibration {sha, rev, path, legacy}`、`verbs` | P3.5、P3.8 | — |
@@ -144,24 +144,24 @@ P3 整體完成，必須同時成立：
 
 - **`ident/boardcal.py`（242 行）**：`th_q`（`:48-50`）重複 `host/legs/safety.py:36-37`；`Still` 帶 legsd 的 `theta` 再導出 `q`（`:53-63`）；`ticks`（`:70-80`）、`retime`（`:83-96`）、`stills`（`:99-129`）；`lens` 寫 `intrinsics.json`（`:210`）；`selfcal` 寫 `boardcal.json`（`:236`，10 個參數、**不含 z**）、`zero.json`（`:237`），並印 `lg zero` 文字（`:238`；`zero_commands` `:191-194`）；沒有影格時 `sts[0]` 會 `IndexError`（`:221-224` 與 `first_guess` `:140`）；`Target(... marker=0.75 * a.square)`（`:207`）。
 - **`ident/boardfit.py`**：`BoardCal`（10 個 `NAMES`）、`to_json`／`from_json`（`:64-74`）、`save`／`load`（`:76-81`）；`from plant.camera import Camera`（`:27`）。
-- **`ident/boardhome.py`**：`TURN` 又一份重複（`:43`）；CLI 把 `ASSETS/rig.json` 寫死；`legs()` 回傳 `LegRead.truth`（crank 弧度，host q 座標系，`:77-100`），剛好是 `rezero` 要的輸入（`host/rezero.py:61-63`）。
+- **`ident/boardhome.py`**：`TURN` 又一份重複（`:43`）；CLI 把 `ASSETS/rig.json` 寫死；`legs()` 回傳 `LegRead.truth`（crank 弧度，host q 座標系，`:77-100`），剛好是 `rezero` 要的輸入（`host/cal/rezero.py:61-63`）。
 - **`ident/boardrun.py`（202 行）**：`LEGSD, CAMD` 是 tailnet 字面量（`:31`）；`theta_of` 是 theta↔q 對映的第三份（`:61-63`）；用 HTTP 驅動 legsd：`/api/start`（`:109`）、`/api/enable`（`:145`）、`/api/release`（`:170`）；前置檢查（腿離 pose 0 不超過 3°、相機看到至少 12 角）在 `go`（`:128-174`，`:135`、`:137`）；log 寫成目前目錄的 `boardrun-NAME.json`（`:173`）；`HOME_TOL = 0.5`（`:37`）。
 - **`ident/skipwatch.py`（263 行）**：`Baseline` 沒有 target（`:55-69`）；`Model` 預設 `Target()`（marker 14.6，`vision/target.py:36`）而錄製檔是 14.625（`0.75 * 19.5`）；`fit_baseline` 也用 `Target()`（`:131`）；`grab` 用 HTTP 輪詢 camd `/frame` 與 legsd `/api/status`（`:171-182`）；`check --apply` 對**一張**照片的每條 bad 腿跑 `lg zero`，包括不是整齒的 "MOVED"（`:219-236`、`correction` `:113-116`）；`lg()` 用 ssh（`:211-216`）。
 - **`ident/skiplanding.py`（107 行）**：`due()`（`:35-43`）、`same_skip()`（`:46-49`）、第二張照片規則（`landing` `:52-68`）、0.5 s 輪詢 legsd（`run` `:71-91`）、log `~/tmp/sp2/board/skiplog.jsonl`（`:32`）。
 
 ### 5.5 主機端的消費者
 
-- `host/realsession.py:195-211`（`_balance`）：`Camera(p.rig)`（名目）、`KFSpec()`（預設）、`lag(self.ball)`（名目）；沒有任何擬合結果被讀。
+- `host/served/realsession.py:195-211`（`_balance`）：`Camera(p.rig)`（名目）、`KFSpec()`（預設）、`lag(self.ball)`（名目）；沒有任何擬合結果被讀。
 - `ident/apply.py` 的 `Applied`：只被 `ident/*` 與測試匯入（`ident/sessions.py:14`、`ident/bringup.py:189`、`ident/step_ball.py:96`、`ident/dryrun.py:48,77`、`ident/step_validate.py:14`、`tests/test_ident_bringup.py:12`）；`host/` 沒有 importer。
 - **零點來源與 PLACEHOLDERS 表互相矛盾**：`level` **或** `level-final` done 就取 zero（`ident/apply.py:65`），但 PLACEHOLDERS 寫的是 `level-final` 才取代它（`:27`）。
 - `ident/latency.py`：`track(run, ik, trim=None)` 接受 trim（`:29-39`），但 `estimate` 呼叫 `track(run, ik)` 沒傳（`:54`）；呼叫者 `ident/step_drive.py:129`、`ident/validate.py:68`。
-- `host/rezero.py:61-99`：`rezero(session, truth, legs, path, keep_fraction)`；`on` 時先 stop（`:70-78`）；非 `off|stopped` 拒絕（`:80-81`）；最多 3 輪 `_still`（`STILL = 0.05°`，`:30`、`:51-58`）→ `plan` → `m.origin(k_of)` → 重讀（`TOLERANCE = 1°`，`:31`、`:92-93`）→ `_calib.save` 與 `host.cal`（`:94-97`）。它不在 closure 內。
+- `host/cal/rezero.py:61-99`：`rezero(session, truth, legs, path, keep_fraction)`；`on` 時先 stop（`:70-78`）；非 `off|stopped` 拒絕（`:80-81`）；最多 3 輪 `_still`（`STILL = 0.05°`，`:30`、`:51-58`）→ `plan` → `m.origin(k_of)` → 重讀（`TOLERANCE = 1°`，`:31`、`:92-93`）→ `_calib.save` 與 `host.cal`（`:94-97`）。它不在 closure 內。
 
 ### 5.6 擁有者、動詞與租約
 
-- `host/policy.py:35`：`REAL_POLICY.free = {("power","stop")}`；`:27` `with_action = {power, sim}`；`:49` `KINDS`；`host/realcmd.py:36-41`：`leads()` 現在要求 `lease.holder == page`（P1.3 才改成 `holder in (None, page)`）；`:64-86`：`run` 的分派，`mode` 只收 `idle`（`:72-74`），沒有 `cal` 型別。
-- `host/realcmd.py:47`（`_no` 內 `live._out(refused(msg, why, page))`，`refused` 於 `:41`）：拒絕訊息的底層形狀是 `live._out({"type":"refused","to":page,"re":kind,…})`（`host/policy.py:81`），`cal` 的答覆沿用這個形狀。
-- `host/reallive.py`（288 行）：每個執行緒都包 `_guarded`（`:171-178`），任何一個死掉整個 session 結束（`_die` `:179`）；`_frames` 在 `:198`。
+- `host/policy.py:35`：`REAL_POLICY.free = {("power","stop")}`；`:27` `with_action = {power, sim}`；`:49` `KINDS`；`host/served/realcmd.py:36-41`：`leads()` 現在要求 `lease.holder == page`（P1.3 才改成 `holder in (None, page)`）；`:64-86`：`run` 的分派，`mode` 只收 `idle`（`:72-74`），沒有 `cal` 型別。
+- `host/served/realcmd.py:47`（`_no` 內 `live._out(refused(msg, why, page))`，`refused` 於 `:41`）：拒絕訊息的底層形狀是 `live._out({"type":"refused","to":page,"re":kind,…})`（`host/policy.py:81`），`cal` 的答覆沿用這個形狀。
+- `host/served/reallive.py`（288 行）：每個執行緒都包 `_guarded`（`:171-178`），任何一個死掉整個 session 結束（`_die` `:179`）；`_frames` 在 `:198`。
 - `host/worker.py`（263 行）：`class Worker(factory, *args, qos=DEFAULT)`（`:91-92`），持久的 spawn 子行程、build-once、`call/cancel/progress`（檔頭 `:1-40`）；是「吃 GIL 的工作不放在 hub 位址空間」的先例。
 - `host/server.py:112-114`：`X.add_routes(app)` 模式（`inspect`、`place`、`simulate`）。
 
@@ -199,11 +199,11 @@ agent (host.client cal …) ─────────────/ws hwc/1 + �
                                                          ▼
    com.stewart2.real : host.server --machine real:<dev> (RealLive)
      ├─ host/calverbs.py     cal.* 分派（command 執行緒）
-     ├─ host/boardrec.py     calrun.board.record：位姿計畫 → rig 軌跡 run + camd 錄製
-     ├─ host/skipmonitor.py  選用執行緒（不是 _guarded 致命）
+     ├─ host/cal/boardrec.py     calrun.board.record：位姿計畫 → rig 軌跡 run + camd 錄製
+     ├─ host/cal/skipmonitor.py  選用執行緒（不是 _guarded 致命）
      ├─ host/applied.py      open 時載入；供 mode 使用（P5）
-     ├─ host/camproxy.py     GET /api/camera/{status,snap,stream} → camd（loopback）
-     ├─ Worker("host.visionwork:VisionWork")  judge／rehome 的數學（mujoco+numba，子行程）
+     ├─ host/camera/camproxy.py     GET /api/camera/{status,snap,stream} → camd（loopback）
+     ├─ Worker("host.camera.visionwork:VisionWork")  judge／rehome 的數學（mujoco+numba，子行程）
      └─ lane 工作（tools/lane.sh）lens／selfcal／baseline 擬合 → CalStore
                 │ UDS ~/sp2-state/run/camd.sock（JSON lines，球偵測頭）
                 ▼
@@ -287,7 +287,7 @@ agent (host.client cal …) ─────────────/ws hwc/1 + �
 | `calrun.step.run` | 任何 | 對錄好的 run 做 bring-up 分析（lane 工作） |
 | `calrun.record` | 依 step（13 §B） | 經 RealLive 錄 bring-up 步驟、寫 tape、`Run.from_tape` 匯出分析器要的檔（P3.5c） |
 
-`Stop`、`stopScript` 維持免租約（P1.3）。執行中的 `board.record` 屬於 `DRIVES`，所以 Stop 或 Release 會中止它；租約被其頁面丟掉時由 watchdog 結束（`host/reallive.py` 的 `_watch`，`:253-264`）。
+`Stop`、`stopScript` 維持免租約（P1.3）。執行中的 `board.record` 屬於 `DRIVES`，所以 Stop 或 Release 會中止它；租約被其頁面丟掉時由 watchdog 結束（`host/served/reallive.py` 的 `_watch`，`:253-264`）。
 
 ### 6.4 `cal.status` 文件與 `frame.cal`
 
@@ -383,7 +383,7 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
 | 改 | `ident/boardcal.py` | 刪 `th_q`（`:48-50`）；`Still` 改為 `Still(t, q: np.ndarray rad, ids, px, frames)`（`:53-63`，刪 `theta` 欄與 `q` property）；新增 `rows_q(rows)`：把 legsd `theta` 列用 `limits.th_q` 轉成 `q`（rad，6 個），hub 的列直接帶 `q`；`stills()`（`:99-129`）改在 `np.degrees(\|Δq\|)` 上比 `STILL_DEG`（\|dθ\| = \|dq\|，行為與現況相同） |
 | 改 | `ident/boardrun.py:61-63` | 刪 `theta_of`，改用 `limits.q_th` |
 | 改 | `ident/skipwatch.py` | `Baseline`（`:55-69`）加 `target: dict`（存 `asdict(Target)`；載入時缺 key 視為 `Target()`）；`Model(rig, bl)`（`:84`）改用 `Target(**bl.target)`；`fit_baseline(rig, recs, target)`（`:129-131`） |
-| 改 | `ident/boardhome.py:43` | `TURN` 改 `from host.rezero import TURN`（P0.6 之後改 `host.calib.TURN`） |
+| 改 | `ident/boardhome.py:43` | `TURN` 改 `from host.cal.rezero import TURN`（P0.6 之後改 `host.cal.calib.TURN`） |
 | 改 | `tests/test_ident_boardcal.py:20-22` | 測試輔助 `_theta` 的 docstring 與 `BC.stills(BC.load(tmp))` 改為 `BC.stills(BC.rows_q(BC.load(tmp)))` |
 
 **函式與行為**：`rows_q(rows) -> list[dict]`：每列的 `theta`（度，legsd）以 `limits.th_q(i, th)` 轉成 `q`（rad）；沒有 `theta` 的列不動（`stills()` 本來就會跳過沒有 `theta`／`q` 的列，`:116-119`）。`retime`（`:83-96`）仍輸出 `theta`（來源是 legs 的 `run-*.jsonl` tick，格式相容），之後再過 `rows_q`。
@@ -431,7 +431,7 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
 | 動作 | 檔案 | 內容 |
 |---|---|---|
 | 新增 | `vision/camd_uds.py`（≤ 150） | `UdsServer(camd, path)` 實作 §6.5 的訂閱協定。每個訂閱者：`VisionSensor(TapSource, cam=_Pinhole(f, w, h), detector=Detector(DetectorSpec(**spec), f, center), clock=None, stamp_lag, autostart=True)` 加一個寫出執行緒，把 `update()` 的結果轉成 JSON 行。`VisionSensor` 本身**不改**（`vision/sensor.py`）；`_Pinhole` 是只有 `f`、`w`、`h` 的小命名空間（`Detector` 與 sensor 只讀這三個，`vision/sensor.py:45`）。第一個訂閱者切到 `ball` profile，最後一個離開切回；錄製中切換則拒絕訂閱：`{"op":"error","why":"recording"}` |
-| 新增 | `host/camproxy.py`（≤ 120） | `add_routes(app)`；`GET /api/camera/status`（camd `/status` 的 JSON，連不上回 503 `{camera:"down"}`）、`GET /api/camera/snap`、`GET /api/camera/stream`（aiohttp `StreamResponse` 的 chunked pass-through，經 loopback HTTP 連 camd；**proxy 只轉固定的降頻流 camd `/stream?fps=10&w=640`**，不接受頁面帶參數；同時最多 2 個串流客戶端，00-R10）；`health()`：連 camd 取狀態並**快取 1 s**，供 `calverbs.status` 與 `frame.cal` 使用 |
+| 新增 | `host/camera/camproxy.py`（≤ 120） | `add_routes(app)`；`GET /api/camera/status`（camd `/status` 的 JSON，連不上回 503 `{camera:"down"}`）、`GET /api/camera/snap`、`GET /api/camera/stream`（aiohttp `StreamResponse` 的 chunked pass-through，經 loopback HTTP 連 camd；**proxy 只轉固定的降頻流 camd `/stream?fps=10&w=640`**，不接受頁面帶參數；同時最多 2 個串流客戶端，00-R10）；`health()`：連 camd 取狀態並**快取 1 s**，供 `calverbs.status` 與 `frame.cal` 使用 |
 | 改 | `host/server.py:112-114` 之後 | 加一行 `camproxy.add_routes(app)` |
 | 改 | `host/paths.py`（P4.1） | `camd_sock()`、`board_dir()`、endpoint `camd: {"http": "127.0.0.1:8751", "uds": "run/camd.sock"}` |
 
@@ -470,7 +470,7 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
 **研究結論**（寫進 `docs/hardware/camera.md`）：傳**偵測結果**，不傳影格。
 
 1. **頻寬**：灰階 1280×960 每幀 1.23 MB，120 fps 約 147 MB/s；Python 複製這些資料的成本比偵測還高（追蹤 1.4–1.9 ms，`docs/hardware/camera.md:72`）。
-2. **GIL**：在 hub 內偵測會跟 800 Hz tick 搶 GIL（`host/realrun.py:46` 的 `sys.setswitchinterval(5e-4)`）。
+2. **GIL**：在 hub 內偵測會跟 800 Hz tick 搶 GIL（`host/served/realrun.py:46` 的 `sys.setswitchinterval(5e-4)`）。
 3. **先驗**：追蹤先驗在 `VisionSensor` 內部（`vision/sensor.py:122-130`），所以跟偵測在同一處。
 4. **時鐘**：camd 與 hub 在同一台機器，共用單調時鐘，戳記可直接帶過去。
 
@@ -582,16 +582,16 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
 
 | 動作 | 檔案 | 內容 |
 |---|---|---|
-| 擴充 | `host/calverbs.py`（P1.7 建立，04 P1.7；本步擴到 ≤ 280） | `run(live, page, msg)` 依 type 與 `action` 分派。`host/realcmd.run`（`:64-86`）的分支擴成 `elif kind in ("cal", "calrun"): calverbs.run(live, page, msg)`（`cal` 觀察、`calrun` 寫入／驅動，12 §3.5） |
-| 新增 | `host/caljobs.py`（≤ 150） | job 管理（P3.5b） |
+| 擴充 | `host/calverbs.py`（P1.7 建立，04 P1.7；本步擴到 ≤ 280） | `run(live, page, msg)` 依 type 與 `action` 分派。`host/served/realcmd.run`（`:64-86`）的分支擴成 `elif kind in ("cal", "calrun"): calverbs.run(live, page, msg)`（`cal` 觀察、`calrun` 寫入／驅動，12 §3.5） |
+| 新增 | `host/cal/caljobs.py`（≤ 150） | job 管理（P3.5b） |
 | 新增 | （無；CLI 由 `host/client/cli.py` 自目錄產生，00-R5） | `Client.cal`／`Client.calrun`／`wait_job` 加在 `host/client/api.py` |
 | 改 | `host/verbtable.py`（P1.2 的 `VERBS`；**不碰 `host/policy.py`**，00-R4） | 加 12 §3.5 的 `cal.*`（全 free、不 drives）與其餘 `calrun.*`（全 lease、drives）列；`KINDS`、`with_action`、`refusal_action`、`REAL_POLICY.free` 由 `host/verbs.py` 推導，不手改 |
-| 改 | `host/realframe.py:49-72` | frame 加 `cal` 區塊（有變動才加；來源是 `live` 上的小 view 物件） |
+| 改 | `host/served/realframe.py:49-72` | frame 加 `cal` 區塊（有變動才加；來源是 `live` 上的小 view 物件） |
 | 改 | sim hub | 註冊相同的讀取動詞；`cal.status` 在 sim 回 `{kind:"sim", …}`（讀模擬校準路徑）；寫入動詞在 sim 拒絕，code 為 `sim_has_no_calibration`（記憶：virtual-machine-fidelity：同樣的動詞、誠實的拒絕） |
 
 **`host/calverbs.py` 的行為**
 
-- **讀取動詞**以 `live._out({"type":"cal","re":a,"id":msg.get("id"),"to":page,"ok":True,"data":…})` 答覆（模式同 `host/realcmd.py:81`）。
+- **讀取動詞**以 `live._out({"type":"cal","re":a,"id":msg.get("id"),"to":page,"ok":True,"data":…})` 答覆（模式同 `host/served/realcmd.py:81`）。
 - `status(live) -> dict` 組出 §6.4 的文件，來源：`CalStore(paths.calibration_path()).read()`、`calib.require_signed`（P0.4）、`calib.check_rig`（P0.6）、純函式 `ident.calfile.step_status(doc, step)`、`camproxy.health()`（快取 1 s）、`live.skip.snapshot()`、`Applied.placeholders()`（P3.9 之前此欄省略）。
 - `zero_apply(live, msg)`（核心規則，≤ 60 行）：
   1. `expect_rev` 必須等於 store 的 rev，否則 `ValueError("calibration changed (rev N): look again")`。
@@ -600,9 +600,9 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
      - `manual`：`truth = radians(truth_deg)`。
      - `board`：proposal 必須存在、未套用、basis 有效、**不是 `twin_suspect`**、`rms_px ≤ BOARD_RMS_MAX (1.0)`、`max(sd) ≤ radians(0.1)`；然後 `truth = q_cal_now + z`，其中 `q_cal_now = status.q + calib.zero_error`，在 rig 靜止時取得。
      - `skip`：只接受 `live.skip.pending`（兩張照片都同意的決定，P3.7）；結果必須在 10 s 內、各腿自第二張照片以來沒動（每條 \|Δq\| < `rezero.STILL`）、model basis 有效且不是 twin；`truth = q_cal_now + radians(correction)`。
-  4. `live.rig.rezero(truth, legs, keep_fraction=msg.get("keep_fraction") is True, actor=f"calrun.zero.apply:{source}", reason=…)`（P1.7 介面，見 §10）：平台 rig 包 `host/rezero.rezero`（`host/rezero.py:61`）與 `host.cal`；crank-level rig 在它的控制執行緒上跑 `LegsRig.zero`。兩者都用 P0.3 的 journal。
+  4. `live.rig.rezero(truth, legs, keep_fraction=msg.get("keep_fraction") is True, actor=f"calrun.zero.apply:{source}", reason=…)`（P1.7 介面，見 §10）：平台 rig 包 `host/cal/rezero.rezero`（`host/cal/rezero.py:61`）與 `host.cal`；crank-level rig 在它的控制執行緒上跑 `LegsRig.zero`。兩者都用 P0.3 的 journal。
   5. 同一個 CalStore update 內：標記 `zero_proposal.applied_rev`（board）、重設 `model.basis`（skip）、或設 `model.stale`（manual 或 board）。
-  6. 答覆 rezero 的結果：`{legs, turns, zero, read}`（`host/rezero.py:61-99` 的回傳）。
+  6. 答覆 rezero 的結果：`{legs, turns, zero, read}`（`host/cal/rezero.py:61-99` 的回傳）。
   - **驗收實例（2026-11-29 實機，P3.5 的 replay 測試以它為 fixture）**：
     - **相機量到的誤差**：`skipwatch check`（skip-baseline，0.52 px）量到 id4 +21.26°，等於 19 個 stage-1 齒（21.375°），不是整圈 22.5°；id2 +3.88°（moved，不是整齒），其餘 ±1°。
     - **怎麼套用**：五條 `lg zero` 一次套全值（`keep_fraction=False`）。若用 `turn` 只保留分數，id4 會留下約 −1.2°；所以 `source: skip` 的修正一律套全值，不走整圈捷徑。
@@ -611,12 +611,12 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
   - **board 模型（同日教訓）**：只解零點的 selfcal（相機 6、板 4、z 6）會把幾何誤差推進 z 和 scale（實測 scale −0.0285，z 偏到 8°）。正式 `fit` 要用 skip-baseline 的模型：加每腿等效桿長 6 參數，零點固定在已知的 calibration。平台是三重對稱的，板子實際的 yaw 約 −120°、相機約 −240°（板背卡在下一對座上），這是正解，不是錯解。
 - `trim`、`current`、`signoff`、`restore`：對 rig 與 store API 的薄包裝。`signoff` 要求 `statement == "wiring checked"`，`by = f"page#{page}"` 或 `claim` 時帶的 client label；`restore` 要求 `off`。
 - `lens_record`、`board_record`：見 P3.6。
-- `fit`、`step_run`（P3.5b，`host/caljobs.py`）：
+- `fit`、`step_run`（P3.5b，`host/cal/caljobs.py`）：
   - `Job(step, argv)` 以 `start_new_session=True` 的子行程啟動 `sh tools/lane.sh 1 -m <GB> uv run python -m ident.boardcal …`（或 `ident.skipwatch baseline`、`ident.bringup <step> --real --dir <cal dir>`；`--analyse` 旗標不存在，`--real` 本身就是「分析錄好的 runs」，`ident/bringup.py:207`），stdout 寫 `paths.logs_dir()/cal-<jid>.log`。
   - 進度來自腳本印的 `PROGRESS <stage> <fraction>`。
   - 同時只能有一個 job；第二個被拒。job 啟動之後不再需要租約。
   - 記憶體數字（`-m`）在 P3.10 以 `/usr/bin/time -l` 量一次，寫進 `caljobs.MEM_GB` 的逐步驟表（坑：`lane-underdeclared`，見 CLAUDE.md「運算」）。
-- **數學絕不在 hub 行程內跑**：hub 只 import `ident.calfile`（純）、`ident.skiprule`（純）、`host.calstore`、`host.rezero`；這幾個都加進 `tests/test_real_no_sim_imports.py` 的 `MODULES`（該檔 `:10`）。
+- **數學絕不在 hub 行程內跑**：hub 只 import `ident.calfile`（純）、`ident.skiprule`（純）、`host.cal.calstore`、`host.cal.rezero`；這幾個都加進 `tests/test_real_no_sim_imports.py` 的 `MODULES`（該檔 `:10`）。
 
 **`host/client/api.py` 的校準方法（不另立 `host/client/cal.py`）**
 
@@ -641,9 +641,9 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
 
 `tests/test_verbs.py`（P1.2 的檔案）：把 `cal.*`／`calrun.*` 加進推導 policy 的期望；`tests/test_verbs_parity.py`（12 §6）自動涵蓋新列。
 
-`tests/test_real_no_sim_imports.py`：`MODULES` 加 `host.calverbs`、`host.calstore`、`ident.skiprule`、`host.skipmonitor`。
+`tests/test_real_no_sim_imports.py`：`MODULES` 加 `host.calverbs`、`host.cal.calstore`、`ident.skiprule`、`host.cal.skipmonitor`。
 
-**emu 先行驗證（P3.10 之前必做）**：在 emu hub 上只經 `host.client`：claim → `cal zero --source manual --legs 0 --truth <q0+1.0°> --rev N` → `cal status` 顯示 rev N+1，history 有 actor `calrun.zero.apply:manual` → `power enable` → emu 的腿 0 讀值與目標差 < 1°（`rezero.TOLERANCE`，`host/rezero.py:31`）。
+**emu 先行驗證（P3.10 之前必做）**：在 emu hub 上只經 `host.client`：claim → `cal zero --source manual --legs 0 --truth <q0+1.0°> --rev N` → `cal status` 顯示 rev N+1，history 有 actor `calrun.zero.apply:manual` → `power enable` → emu 的腿 0 讀值與目標差 < 1°（`rezero.TOLERANCE`，`host/cal/rezero.py:31`）。
 
 **驗收**：以上全過；沒有任何 `cal.*` 寫入動詞能在沒有租約時成功；GUI／CLI 對應測試綠燈。
 
@@ -659,7 +659,7 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
 
 | 動作 | 檔案 | 內容 |
 |---|---|---|
-| 新增 | `host/boardrec.py`（≤ 220） | `class BoardRecording`，在 command 執行緒上啟動，並開背景執行緒跑計畫 |
+| 新增 | `host/cal/boardrec.py`（≤ 220） | `class BoardRecording`，在 command 執行緒上啟動，並開背景執行緒跑計畫 |
 | 改 | `ident/boardrun.py`（202 → 約 90 行） | 只保留 `design`、`thetas`、`segment` 與 `plan` CLI。**刪** `_http`（`:90`）、`legs`（`:97`）、`_halt`（`:101`）、`_run`（`:108`）、`go`（`:128-174`）、`LEGSD`／`CAMD`（`:31`）與寫在目前目錄的 log（`:173`） |
 | 新增 | `tests/fakecamd.py` | 說 §6.5 協定的假 camd（HTTP + UDS） |
 
@@ -706,7 +706,7 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
 
 ### P3.7 skip 監視住進擁有者：一套規則、兩張照片、絕不憑一張
 
-拆成 **P3.7a**（`ident/stills.py`、`ident/skiprule.py`、`host/visionwork.py`、`host/skipmonitor.py` 與測試）與 **P3.7b**（刪 `skiplanding`、清 `skipwatch`）。
+拆成 **P3.7a**（`ident/stills.py`、`ident/skiprule.py`、`host/camera/visionwork.py`、`host/cal/skipmonitor.py` 與測試）與 **P3.7b**（刪 `skiplanding`、清 `skipwatch`）。
 
 **依賴**：P3.4、P3.5。
 
@@ -716,9 +716,9 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
 |---|---|---|
 | 新增 | `ident/stills.py`（≤ 120） | 純 numpy：`Still`、`stills()`、`rows_q()`、`STILL_*`、`MIN_IDS`，由 `ident/boardcal.py:43-63,99-129` 搬出。因為 `boardcal` import `plant.camera`（mujoco），要讓 `skipmonitor` 能 import 它就得拆出純的部分 |
 | 新增 | `ident/skiprule.py`（≤ 120） | 純 numpy，**不 import `balance`**。從 `skipwatch.py` 搬來：`TOOTH`、`LIMIT`、`TRUST_PX`（`:47-49`）、`teeth`、`correction`、`verdict`（`:107-126`）、`Judgement`（刪 `cmds`，加 `q_rad`、`mono`）；從 `skiplanding.py` 搬來 `same_skip`（`:46-49`）；新增 `decide(j1, j2) -> Decision(action: "ok"\|"no still"\|"not judged"\|"flagged"\|"apply", legs, correction_deg, why)` |
-| 新增 | `host/visionwork.py`（≤ 120） | `host/worker.py` 的狀態類別：`Worker("host.visionwork:VisionWork", rig_path, qos=BACKGROUND)`。`VisionWork(rig_path)` **只在子行程**內 import `ident.skipwatch`（mujoco 與 numba）。方法 `judge(call, model_json, still_json) -> dict`（一張 still 的 `crank_error`，`ident/skipwatch.py:90-104`）與 `rehome(call, board_json, lens_json, ids, px, q) -> list[LegRead]`（`boardhome` 路徑，給 P5 與 GUI 的「各 crank 在哪」讀數） |
-| 新增 | `host/skipmonitor.py`（≤ 220） | `class SkipMonitor(live)` |
-| 改 | `host/reallive.py` | 建構 `SkipMonitor`（3 行）。檔案已 288 行，這 3 行放進 P1 拆出的 `host/realrig.py`／`realaux.py`，視 P1.7 留的空間 |
+| 新增 | `host/camera/visionwork.py`（≤ 120） | `host/worker.py` 的狀態類別：`Worker("host.camera.visionwork:VisionWork", rig_path, qos=BACKGROUND)`。`VisionWork(rig_path)` **只在子行程**內 import `ident.skipwatch`（mujoco 與 numba）。方法 `judge(call, model_json, still_json) -> dict`（一張 still 的 `crank_error`，`ident/skipwatch.py:90-104`）與 `rehome(call, board_json, lens_json, ids, px, q) -> list[LegRead]`（`boardhome` 路徑，給 P5 與 GUI 的「各 crank 在哪」讀數） |
+| 新增 | `host/cal/skipmonitor.py`（≤ 220） | `class SkipMonitor(live)` |
+| 改 | `host/served/reallive.py` | 建構 `SkipMonitor`（3 行）。檔案已 288 行，這 3 行放進 P1 拆出的 `host/served/realrig.py`／`realaux.py`，視 P1.7 留的空間 |
 | 改 | `ident/skipwatch.py` | 保留 `Model`、`fit_baseline`、`with_rods`、`recording` 與 `baseline` CLI（即 `calrun.fit baseline` 跑的工作）；**刪** `grab`、`_get`、`judge`（HTTP 形式）、`lg`、`check`、`LEGSD/CAMD/FELIX/LG`（`:51-52,166-236`）與 `check` 子命令 |
 | 刪 | `ident/skiplanding.py` | 測試先搬走（P3.7b） |
 
@@ -732,7 +732,7 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
 
 **`SkipMonitor` 行為**
 
-- 執行緒名 `real-skip`，**不包 `_guarded`**：自己的 try/except 把錯誤回報到 `frame.cal.skip.error`，**絕不讓 session 結束**，因為視覺失敗不是安全失敗（對比 `host/reallive.py:171-178` 的其他執行緒）。`on` 為 false 時睡眠。
+- 執行緒名 `real-skip`，**不包 `_guarded`**：自己的 try/except 把錯誤回報到 `frame.cal.skip.error`，**絕不讓 session 結束**，因為視覺失敗不是安全失敗（對比 `host/served/reallive.py:171-178` 的其他執行緒）。`on` 為 false 時睡眠。
 - `due(view, last)`：改寫自 `skiplanding.due`（`:35-43`）。狀態來自 `session.machine.status().state`。「忙」＝rig 在跑 run 或 ramp、平台 mode 不是 idle、有腳本在跑、或 `board.record` 進行中；「停在 pose 0」＝`max|q_cal| < radians(HOME_TOL)`；「落地」＝`off`。每次到達只檢查一次，以「狀態加 `LEAVE`（2°）」為鍵。**注意**：`skiplanding.BUSY = ("arming","running","pausing","paused")`（`:31`）是 legsd 的相位字串；hub 的對應值必須由 P1.7 的 `rig.run_phase()` 提供，P3.7 開工時先列對照表並寫進 `due()` 的 docstring，不得假設字串相同（見 §13 差異 7）。
 - `acquire(frames=8) -> Still | None`：以 10 Hz 經 loopback 輪詢 camd 的 `/frame`，把每筆 `{mono, ids, px}` 與監視器自己的 q 環（100 Hz 的 `status().q + zero_error`，以 `time.monotonic` 戳記）用 `np.interp(mono)` 配對，再交給純函式 `ident.stills.stills(rows)`。
 - `check()`：兩次 acquire，各由 worker `judge`，然後 `skiprule.decide`。結果附加到 `paths.board_dir()/skiplog.jsonl`（列的形狀同 `skiplanding.landing`，加 `decision`），並發布。若 `decision.action == "apply"` 且 `self.apply` 為 true 且 model basis 有效且不是 twin：設 `live.skip.pending = decision`，並以系統 actor `skipmonitor` 呼叫與動詞**同一個函式**的 `calverbs.zero_apply(live, None, {"source":"skip","legs":…,"expect_rev":rev})`。
@@ -763,7 +763,7 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
 - `test_twin_model_reports_only`
 - `test_monitor_exception_does_not_end_session`
 
-`tests/test_real_no_sim_imports.py`：`host.skipmonitor`、`ident.skiprule`（以及 `ident.stills`）import 時不載入 mujoco 或 coal。
+`tests/test_real_no_sim_imports.py`：`host.cal.skipmonitor`、`ident.skiprule`（以及 `ident.stills`）import 時不載入 mujoco 或 coal。
 
 **驗收**
 
@@ -840,7 +840,7 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
   - 否則名目值，並登記 placeholder。
 - `lag()`：`latency.tau_use` done 時用它，否則名目 `TAU_NOMINAL` 0.020 並登記 placeholder。
 
-**`host/realsession.py` 的改動**
+**`host/served/realsession.py` 的改動**
 
 - `open`（`:60`）：`self.applied = Applied.load(paths.calibration_path())`，載入一次並用 `describe()` 記到 log。
 - `_balance`（`:195-211`）：`Camera(p.rig)` → `self.applied.camera(Camera(p.rig))`；`lag(self.ball)` → `self.applied.lag(lag(self.ball))`；`KFSpec()` → `self.applied.kf_noise() or KFSpec()`。
@@ -862,7 +862,7 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
 
 `tests/test_ident_bringup.py`：更新 import；`ap.world()` 改成 `world_of(ap)`。
 
-`tests/test_real_no_sim_imports.py`：`MODULES` 加 `host.applied` 與 `host.realsession`（Q10）。
+`tests/test_real_no_sim_imports.py`：`MODULES` 加 `host.applied` 與 `host.served.realsession`（Q10）。
 
 **驗收**：`host/` 底下出現 `Applied` 的 importer；`rg "ident.apply\|from .apply"` 為空；測試通過；closure-guard `0 in it`（`ident/sim.py` 在 closure 外，commit 時以 guard 確認）。
 
@@ -978,11 +978,11 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
   - **繞法**：`RemoteSensor` 的 `px_map`、`moved()`／`lens()` 包裝（本來就在 closure 外）、`Applied` 的視圖。
   - 每個 commit 前跑 `uv run python tools/closure-guard.py`，必須 `0 in it`。
 - **hwc/1 凍結、只加不改**：新的訊息型別 `cal`、frame 的 `cal` key、status 文件都是消費端 payload（F10）。**沒有 hw-console 變動，所以沒有升 pin。**
-- **D6：真機路徑不載入 mujoco**：由 `tests/test_real_no_sim_imports.py` 的 `MODULES` 新條目強制：`host.calverbs`、`host.calstore`、`host.skipmonitor`、`host.applied`、`ident.skiprule`、`ident.stills`、`host.realsession`、`host.reallive`。所有碰到 `plant.camera` 的數學都在 `host/worker.py` 子行程或 lane 工作內。
+- **D6：真機路徑不載入 mujoco**：由 `tests/test_real_no_sim_imports.py` 的 `MODULES` 新條目強制：`host.calverbs`、`host.cal.calstore`、`host.cal.skipmonitor`、`host.applied`、`ident.skiprule`、`ident.stills`、`host.served.realsession`、`host.served.reallive`。所有碰到 `plant.camera` 的數學都在 `host/worker.py` 子行程或 lane 工作內。
 - **300 行規則**：
   - `vision/camd.py`（217）拆成 4 個檔。
   - `ident/boardcal.py`（242）加 store 寫入後預期超過，**必須**拆出 `ident/boardstore.py`（P3.4）。
-  - `host/reallive.py`（288）不增加行數；掛鉤放進 P1 拆出的檔案。
+  - `host/served/reallive.py`（288）不增加行數；掛鉤放進 P1 拆出的檔案。
   - `host/client.py`（293）只經 P1.3 的套件擴充。
   - `web/control/main.js`（300）不增加。
 
@@ -1014,11 +1014,11 @@ P3.1 純函式單一來源 ─┬─ P3.2a tap+camd 監督+http ─ P3.2b uds+ca
 | 6 | 球頭 CPU | 設計稿的 CPU 驗收只涵蓋 board profile（≤ 60% 一顆核心） | `vision/camd.py:61-63` 註記 120 fps 時每幀解碼在 felix 上花 1.3 顆核心（2026-11-28） | P3.2 的驗收加量 ball profile 的 camd CPU，超過一顆核心就把 ball fps 做成參數（`--ball-fps`）並決定是否降到 60 |
 | 7 | skip 監視的「忙」狀態 | 設計稿用「rig run 或 ramp、平台 mode 非 idle、腳本、`board.record`」 | `skiplanding.BUSY` 是 legsd 相位字串 `("arming","running","pausing","paused")`（`ident/skiplanding.py:31`） | hub 的對應值由 P1.7 的 `rig.run_phase()` 提供；P3.7 開工時先列對照表，不得假設字串相同 |
 | 8 | 文件行號引用 | 設計稿引 `docs/hardware/camera.md:5`、`:81` 支持「球相機即板子相機」與「decoys 用 host 姿態」 | `camera.md:5` 只是型號列（DECXIN-2633V2）；`:81` 是一個驗證步驟（`vision.snap`），都不支撐那兩個論點 | 改引：「同一台相機」→ `vision/target.py:3`（"The under-plate camera sees the plate's whole pose"）與 `vision/camd.py:62`；「decoys」→ `vision/sensor.py:166-168`、`vision/markers.py`。型號仍引 `camera.md:5` |
-| 9 | `setswitchinterval` 行號 | 設計稿引 `host/realrun.py:41` | 實際在 `host/realrun.py:46` | 引 `:46` |
+| 9 | `setswitchinterval` 行號 | 設計稿引 `host/served/realrun.py:41` | 實際在 `host/served/realrun.py:46` | 引 `:46` |
 | 10 | `boardrun` 的 log 行號 | 設計稿 `:181` | 實際 `ident/boardrun.py:173`（`go` 為 `:128-174`） | 引實際行號 |
 | 11 | 零點的真值來源 | `02-architecture.md` P3.4：`calrun.zero.apply` 直接用 `boardhome.legs` 的 crank 弧度真值呼叫 `rezero` | 設計稿的作法是 `truth = q_cal_now + z`（用 selfcal 的 proposal） | 依設計稿：板子零點來自 `zero_proposal`（D-P3-6）；`boardhome.legs()` 的 `LegRead.truth` 保留給單張照片的「各 crank 在哪」讀數（P5 與 GUI 唯讀顯示），**不是**零點套用的來源 |
 | 12 | `tests/test_ident_board.py` | `02-architecture.md` P3.7 說這檔要改寫 | 這個檔案測的是 `boardfit`／`boardhome`，不是 `boardrun` | P3.4／P3.6 不需改它；只有 P3.11 決定做時才要改（`:14` 匯入 `CAM_POSES`） |
-| 13 | 租約現況 | 設計稿說讀取動詞免租約 | 現在 `leads()` 對非 free 指令要求 `lease.holder == page`（`host/realcmd.py:36-41`），P1.3 才改 | 讀取動詞放進 `REAL_POLICY.free` 即可免租約；寫入動詞在 P1.3 之前要先 `claim`，P1.3 之後第一個被收下的指令取得租約 |
+| 13 | 租約現況 | 設計稿說讀取動詞免租約 | 現在 `leads()` 對非 free 指令要求 `lease.holder == page`（`host/served/realcmd.py:36-41`），P1.3 才改 | 讀取動詞放進 `REAL_POLICY.free` 即可免租約；寫入動詞在 P1.3 之前要先 `claim`，P1.3 之後第一個被收下的指令取得租約 |
 | 14 | `boardcal` 的 300 行 | 設計稿：「超過再拆 `boardstore`」 | 242 行再加 store 寫入、basis 與 twin 檢查必然超過 | 直接規定要拆 `ident/boardstore.py` |
 | 15 | 「只在變動時送」的 `frame.cal` | 設計稿 | 晚加入的頁面會漏掉目前狀態 | 加規則：進入 Calibrate 工作區時先問一次 `cal.status`（§6.4） |
 

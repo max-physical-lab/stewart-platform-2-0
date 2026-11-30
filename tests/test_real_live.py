@@ -1,4 +1,4 @@
-"""The real machine as a hwc session (host/reallive.py), on the emulated G474 (`emu`: a pty and a child process; no serial device is
+"""The real machine as a hwc session (host/served/reallive.py), on the emulated G474 (`emu`: a pty and a child process; no serial device is
 ever opened): its hello and frames pass hwc's contract and carry the host's joints, it never parks, the lease is host/leasing.py's
 (the first command of a free lease takes it) and Stop is every page's. Loads the simulator twice (the twin, the emulator's plant): in the lane with n = 2."""
 
@@ -11,7 +11,8 @@ import pytest
 from hwc import wire
 from hwc.serve.lease import Lease
 
-from host import leasing, machsel, modereg, reallive, realscripts, robotjson
+from host import leasing, machsel, modereg, robotjson
+from host.served import reallive, realscripts
 from host.safety import modegate
 from host.opening import Opening
 from host.policy import REAL_POLICY

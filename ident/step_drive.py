@@ -12,7 +12,7 @@ import numpy as np
 from host import excite as stream
 
 from . import latency, servo
-from host.calfile import Outcome
+from host.cal.calfile import Outcome
 from .ctx import Ctx
 from .dossier import Dossier
 

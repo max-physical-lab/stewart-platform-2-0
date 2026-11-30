@@ -6,7 +6,7 @@ import pytest
 
 from host.safety import accel
 from host.refused import Refused
-from host.admit import parse_start, size_run
+from host.rig.admit import parse_start, size_run
 
 
 def test_the_formulas_are_the_profiles_peaks():

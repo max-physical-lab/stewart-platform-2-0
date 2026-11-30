@@ -15,10 +15,10 @@
 
 今天真機**一個球模式都跑不起來**。擋住的有七件事（§1 逐一給出處）：
 
-1. 閘門只放行 idle（`host/realcmd.py:72-76`）；`return`／`rally`／`ranges`／`sim`／`stream` 一律拒絕（`host/realcmd.py:85-86`）。
-2. session 沒有建模式的材料：沒有感測器、球、aim、套用過的校準、規劃器（`host/reallive.py:48-67`、`host/automodes.py:22-41`）。
-3. 真機 tick 從不輪詢感測器（`host/realrun.py:84-101`）；sim 在 `_post` 裡輪詢（`host/runner.py:85-90`）。
-4. 相機壞掉會殺掉整個主機（`vision/sensor.py:73-76` 丟 `RuntimeError`；`host/realrun.py:70-75`、`103-110` 把任何例外變成 `_die`）。
+1. 閘門只放行 idle（`host/served/realcmd.py:72-76`）；`return`／`rally`／`ranges`／`sim`／`stream` 一律拒絕（`host/served/realcmd.py:85-86`）。
+2. session 沒有建模式的材料：沒有感測器、球、aim、套用過的校準、規劃器（`host/served/reallive.py:48-67`、`host/automodes.py:22-41`）。
+3. 真機 tick 從不輪詢感測器（`host/served/realrun.py:84-101`）；sim 在 `_post` 裡輪詢（`host/runner.py:85-90`）。
+4. 相機壞掉會殺掉整個主機（`vision/sensor.py:73-76` 丟 `RuntimeError`；`host/served/realrun.py:70-75`、`103-110` 把任何例外變成 `_die`）。
 5. **（theme 表沒有的新發現）離 tick 規劃器是同步的**：`OffTick._call` 在呼叫的執行緒上等 worker 回覆（`catching/offtick.py:95`），`reply` 最多等 10 s（`catching/offwire.py:29`、`197-205`）；Return 的接觸擬合也同步等（`host/retlearn.py:97`）。sim 的時鐘在 worker 跑時不動所以無害（`catching/offtick.py:15-18`），800 Hz 真機 tick 在 `runner.lock` 下，每次規劃（1–40 ms，`catching/offtick.py:3-4`）都會卡住整個 tick。需要真正非同步的 `"wall"` 模式。
 6. **（新）校準的各段永遠到不了主機**：`Applied.load` 用 `CalFile(path, _kind(path))`，`_kind` 讀 `json["kind"]`（`ident/apply.py:58-60`、`146-148`），沒有 `steps` 的檔案會被 `CalFile` 拒絕（`ident/calfile.py:112-114`）。felix 現行檔是扁平的（`felix:` `~/tmp/sp2/calibration.current.json` 的 key 只有 `version, legmap, sign, turns, zero, current_ma, meta`；`meta` 有 `signed_off: true`、`measured: false`、note 寫 sign NOT measured）。
 7. **（新）孿生的幾何與機器不符**：`cad/hardware.json:2` 曲柄 108.6 mm，`web/assets/rig.json` 的 `crank_len` 是 68.8（oscar 與 `felix:` `~/deploy/sp2-live/web/assets/rig.json` 都是 `68.80000000194211`）。在 68.8 的孿生上規劃的模式會用錯 Plant、動作空間與 IK。
@@ -30,10 +30,10 @@ P5 之後：sim 與真機共用一個建模式函式（`automodes.build(ctx, …
 | 做 | 內容 |
 |---|---|
 | 一個建構器 | `host/modectx.py` 的 `ModeContext` + `automodes.build(ctx, mode, plan)`（P5.1） |
-| 感測器進 tick | `host/realsensor.py`、`host/realrun.py` 輪詢，相機故障 → Hold 不 `_die`（P5.2） |
+| 感測器進 tick | `host/served/realsensor.py`、`host/served/realrun.py` 輪詢，相機故障 → Hold 不 `_die`（P5.2） |
 | emu 相機與球 | `host/emu/camwire.py`、`host/emucam.py`、emulator 的 `ball` 指令（P5.3） |
-| 就緒／梯度／trial | `host/safety/modegate.py`、`host/safety/ladder.py`、`host/safety/trialmeter.py`、`host/realdrive.py`、`host/modeframe.py`（P5.4） |
-| 真機 S1／S2 | `host/realmodes.py`、`host/aims.py`、`mode`／`return`／`rally`／`readiness.get`／`ladder.status` 動詞（12 §3）、`host.client` 子命令、playground 預飛卡（P5.5） |
+| 就緒／梯度／trial | `host/safety/modegate.py`、`host/safety/ladder.py`、`host/safety/trialmeter.py`、`host/served/realdrive.py`、`host/modeframe.py`（P5.4） |
+| 真機 S1／S2 | `host/served/realmodes.py`、`host/aims.py`、`mode`／`return`／`rally`／`readiness.get`／`ladder.status` 動詞（12 §3）、`host.client` 子命令、playground 預飛卡（P5.5） |
 | 非同步規劃 | `catching/offtick.py` 的 `"wall"` 模式、`offwire.call_async`、真機啟動規劃行程（P5.6） |
 | 真機 S3–S5 | Catch、Return、Rally（P5.7） |
 | 校準的 hold 輸出 | bring-up 的 level holds 由 Balance trial 產生（P5.8） |
@@ -55,12 +55,12 @@ P5 之後：sim 與真機共用一個建模式函式（`automodes.build(ctx, …
 | P1.2 動詞表 `host/verbs.py`（目前不存在，由 04 章 P1.2 新增） | 04 章 P1.2 | `mode{secs,scale,record,base}`、`return`、`rally`、`readiness.get`、`ladder.status`、`script{record}` 的列（12 §3） | **無：硬依賴**（00-R4）；不直接改 `host/policy.py` |
 | P1.3 租約與 `host/client/` 套件 | 04 章 P1.3 | CLI 子命令（由目錄自動產生，**沒有** `host/client/modes.py`，00-R5） | 硬依賴 |
 | P1.4 模式登記單一化 + readiness 文件（本章 §4.3 的格式從 P1.4 起就用，10-C3） | 04 P1.4 | `modereg` 是 hello 的唯一模式清單；`host/safety/modegate.py` 已產出 `hello.readiness` | 硬依賴；P5.4 只填 `stage`、`tier`、`scale`、`tiltCapDeg` 等 P1 留 `null` 的欄位 |
-| P1.8 刪 `realconsole` | 04 章 P1.8 | `Session.set_mode` 可以刪（`host/realconsole.py` 是它的呼叫者，`host/realsession.py:35`） | 未刪就保留 5 行轉接 |
+| P1.8 刪 `realconsole` | 04 章 P1.8 | `Session.set_mode` 可以刪（`host/realconsole.py` 是它的呼叫者，`host/served/realsession.py:35`） | 未刪就保留 5 行轉接 |
 | P1.10 單一擁有者切換 | 04 章 P1.10 | 任何 H-S 實機門檻之前必須完成 | 硬前置 |
 | P0.4 sign-off 紀錄、P0.6 `rig_sha`／`crank_mm` 戳記 | 03 章 P0 | readiness 的 `signoff`、`rig` 列 | 舊扁平檔沒有戳記：readiness 直接比 `rig.json` 與 `cad/hardware.json`（§10 差異 5） |
 | P0.1 `calstore` 的 `atomic_write` | 03 章 P0.1 | `ladder.json` 的原子寫入 | 沒有就在 `host/safety/ladder.py` 內先寫 8 行 `os.replace`，P0.1 落地後換成匯入 |
 | P3.2 `camd:` 來源、P3.9 `host/applied.py`（目前不存在）、P3.5 `cal`／`calrun` 動詞（含 P3.5c `calrun.record`） | 06 章 P3 | 真機相機、`Applied` 載入、level hold 驅動 | P5.2 以 `video:`／`emu` 起步（`vision/cli.py:27-35` 現有的 spec）；真機一律 `camd:`，`usb:` 在 camd 活著時被 `camera.owner` 拒絕（00-R11），P5.5 以 `load_applied` 的空殼起步 |
-| P4.1 `host/paths.py`（目前不存在）、P4.2 部署樣板、P4.3 tape | 07 章 P4 | `ladder.json` 路徑、`--stage-max` 部署旗標、trial 錄製檔 | 沒有就先用 `design/out/`（`host/realrecord.py:51` 使用的 `OUT`，自 `.record` 匯入，`host/realrecord.py:35`） |
+| P4.1 `host/paths.py`（目前不存在）、P4.2 部署樣板、P4.3 tape | 07 章 P4 | `ladder.json` 路徑、`--stage-max` 部署旗標、trial 錄製檔 | 沒有就先用 `design/out/`（`host/served/realrecord.py:51` 使用的 `OUT`，自 `.record` 匯入，`host/served/realrecord.py:35`） |
 
 ### 0.4 完成定義（可量測）
 
@@ -78,25 +78,25 @@ P5 之後：sim 與真機共用一個建模式函式（`automodes.build(ctx, …
 
 | 項目 | 位置 | 現況 |
 |---|---|---|
-| 模式閘 | `host/realcmd.py:72-76` | `mode != "idle"` → `ValueError("the real machine holds (idle) for now")`；idle → `session.set_mode("hold")` + `live.hold()` |
-| 其他動詞 | `host/realcmd.py:85-86` | 沒處理的 kind → `"{kind}: not on the real machine yet"` |
-| 腳本錄製動詞 | `host/realcmd.py:81-82`、`89-97` | `{type:record, script, name}` → `realrecord.Recording` → `realscripts.start` |
-| 租約 | `host/realcmd.py:36-38`、`64-69` | `leads`：free 動詞或 `lease.holder == page`；`run` 在命令執行緒再驗一次 |
-| 真機 hello 模式 | `host/realframe.py:25`、`41-46` | `MODES = idle("Hold")/move/script`；hello 無 `ret`／`rally` 區塊 |
-| 真機 frame | `host/realframe.py:49-76` | `hostframe.no_mode(script=, move=)`（`:75`）；沒有 est／cam／catch／ret／tiltMax |
-| tilt cap（真機 hello） | `host/realframe.py:36-39` | `try: cap = spec.tilt_max if plant.tilt_cap is None else plant.tilt_cap` / `except RuntimeError: cap = 0.0` |
-| Session 模式 | `host/realsession.py:46`、`159-169` | `MODES=("hold","balance")`；`set_mode`：`require_on` → `_balance()` → 鎖內裝 `new.approach = plan, runner.next` |
-| 真機 Balance | `host/realsession.py:195-211` | `Balance(Balancer(ball.k, pivot(p), spec), …, Camera(p.rig), kf=KFSpec(), lag=lag(self.ball), base=p.home)`；`:206-207` tilt 夾到 `p.tilt_cap`，**沒有** RuntimeError 防護（與 `realframe.py:36-39` 不同） |
-| 套用的校準 | `host/realsession.py:53-54` | 只有 `calib.zero_error` 進 `host.cal` |
-| 球 | `host/realsession.py:50`、`60-61`、`73` | `ball="golf"` 預設；`twin_of(ball)` 在連線前建（G474 對靜默 250 ms 的主機報 fault） |
-| `reallive.build` | `host/reallive.py:272-288` | `Session.open(spec, scale…, log_path=…)` **沒傳 ball 也沒傳 emu**；`RealLive(...)` 只在 `:283` 建構 |
-| 驅動／保持 | `host/reallive.py:135-149`、`151-168` | `drive` 再驗 on／租約／無 Run／setpoint；`hold` 只有 `Run` 且 `over` 才當 done（`:156-158`） |
-| 看門狗 | `host/reallive.py:253-269` | 租約丟了 → Hold；Run／Go 結束 → Hold；`except` → Hold |
-| 幀執行緒死亡 | `host/reallive.py:204-206` | `runner.failed` 非空 → `_die` |
-| 梯度 | `host/realscripts.py:36-37`、`55-57`、`136-138` | `FIRST_SCALE 0.25`、`RUNG 1.6`、`max_scale(done)`；`done` 存在 `live.completed`（`host/reallive.py:53`、`158`），重啟就歸零 |
-| tick | `host/realrun.py:84-101` | status → `host.tick` → 跳動守衛 → send；**無感測器** |
-| tick 死亡 | `host/realrun.py:70-75`、`103-110` | 任何 Exception → `_die` → `power("stop")`，`failed` 設值 |
-| 跳動守衛 | `host/realrun.py:28-29`、`91-96` | `JUMP` 2°、`ENABLE_GAP` 3° |
+| 模式閘 | `host/served/realcmd.py:72-76` | `mode != "idle"` → `ValueError("the real machine holds (idle) for now")`；idle → `session.set_mode("hold")` + `live.hold()` |
+| 其他動詞 | `host/served/realcmd.py:85-86` | 沒處理的 kind → `"{kind}: not on the real machine yet"` |
+| 腳本錄製動詞 | `host/served/realcmd.py:81-82`、`89-97` | `{type:record, script, name}` → `realrecord.Recording` → `realscripts.start` |
+| 租約 | `host/served/realcmd.py:36-38`、`64-69` | `leads`：free 動詞或 `lease.holder == page`；`run` 在命令執行緒再驗一次 |
+| 真機 hello 模式 | `host/served/realframe.py:25`、`41-46` | `MODES = idle("Hold")/move/script`；hello 無 `ret`／`rally` 區塊 |
+| 真機 frame | `host/served/realframe.py:49-76` | `hostframe.no_mode(script=, move=)`（`:75`）；沒有 est／cam／catch／ret／tiltMax |
+| tilt cap（真機 hello） | `host/served/realframe.py:36-39` | `try: cap = spec.tilt_max if plant.tilt_cap is None else plant.tilt_cap` / `except RuntimeError: cap = 0.0` |
+| Session 模式 | `host/served/realsession.py:46`、`159-169` | `MODES=("hold","balance")`；`set_mode`：`require_on` → `_balance()` → 鎖內裝 `new.approach = plan, runner.next` |
+| 真機 Balance | `host/served/realsession.py:195-211` | `Balance(Balancer(ball.k, pivot(p), spec), …, Camera(p.rig), kf=KFSpec(), lag=lag(self.ball), base=p.home)`；`:206-207` tilt 夾到 `p.tilt_cap`，**沒有** RuntimeError 防護（與 `realframe.py:36-39` 不同） |
+| 套用的校準 | `host/served/realsession.py:53-54` | 只有 `calib.zero_error` 進 `host.cal` |
+| 球 | `host/served/realsession.py:50`、`60-61`、`73` | `ball="golf"` 預設；`twin_of(ball)` 在連線前建（G474 對靜默 250 ms 的主機報 fault） |
+| `reallive.build` | `host/served/reallive.py:272-288` | `Session.open(spec, scale…, log_path=…)` **沒傳 ball 也沒傳 emu**；`RealLive(...)` 只在 `:283` 建構 |
+| 驅動／保持 | `host/served/reallive.py:135-149`、`151-168` | `drive` 再驗 on／租約／無 Run／setpoint；`hold` 只有 `Run` 且 `over` 才當 done（`:156-158`） |
+| 看門狗 | `host/served/reallive.py:253-269` | 租約丟了 → Hold；Run／Go 結束 → Hold；`except` → Hold |
+| 幀執行緒死亡 | `host/served/reallive.py:204-206` | `runner.failed` 非空 → `_die` |
+| 梯度 | `host/served/realscripts.py:36-37`、`55-57`、`136-138` | `FIRST_SCALE 0.25`、`RUNG 1.6`、`max_scale(done)`；`done` 存在 `live.completed`（`host/served/reallive.py:53`、`158`），重啟就歸零 |
+| tick | `host/served/realrun.py:84-101` | status → `host.tick` → 跳動守衛 → send；**無感測器** |
+| tick 死亡 | `host/served/realrun.py:70-75`、`103-110` | 任何 Exception → `_die` → `power("stop")`，`failed` 設值 |
+| 跳動守衛 | `host/served/realrun.py:28-29`、`91-96` | `JUMP` 2°、`ENABLE_GAP` 3° |
 | sim 感測器順序 | `host/runner.py:85-90` | `_post`：`machine.post_step()` → `for f in sensor.update(): host.frame(f)` |
 | 建模式 | `host/automodes.py:22-41` | 讀 `live.plant`、`live.motion.planner`、`live.runner.next`、`live.sensor.cam`、`live.kf`、`live.lag`、`live.spec`、`live.ball`；`:18` `PLANNER = "model"` |
 | Return 建構 | `host/returner.py:61-67` | `target_of(live.sensor.cam, …)`；`:66` glide lambda；`:83-84` base 必須等於 sheet 原點 |
@@ -104,7 +104,7 @@ P5 之後：sim 與真機共用一個建模式函式（`automodes.build(ctx, …
 | Rally 牆 | `host/rallylive.py:46-50` | `live.plant.set_wall(...)`，用 `live.sensor.cam.center` |
 | Rally 設定 | `host/rallylive.py:53-72` | 用 sim 專屬的 `live._set_mode`（`:67`）與 `live.certifier`（`:71`） |
 | Aim 常數 | `host/returner.py:58`、`host/commands.py:81-97`、`host/rallylive.py:33-34` | 三個檔案各自定義範圍；`host/live.py:80` 與 `host/report.py:200-201` 讀它們 |
-| KF 常數 | `host/live.py:54`、`host/realsession.py:210` | `KFSpec()` 定義兩次 |
+| KF 常數 | `host/live.py:54`、`host/served/realsession.py:210` | `KFSpec()` 定義兩次 |
 | 登記 | `host/modereg.py:13-21` | `ModeSpec(label, homing)`，八個模式 |
 | sim hello／frame | `host/report.py:189-206`、`208-246` | `ret`／`rally` 在 `:200-201`；est／catch／ret／cam／tiltMax 在 `:215-236` |
 | frame 模式 key 集合 | `host/hostframe.py:83`、`86-96` | `MODE_KEYS` 九個；`mode_keys` 要求 key 集合完全相等；`no_mode` 預設全空 |
@@ -117,11 +117,11 @@ P5 之後：sim 與真機共用一個建模式函式（`automodes.build(ctx, …
 | 模擬 emulator | `host/emulator.py:41`、`56-63`、`65-73`、`106-125` | `CHUNK = 0.004`；`_apply` 只認 `fault`／`reboot`；沒有相機或球通道 |
 | emulator 的 plant | `host/emu/plants.py:59-65`、`host/emu/rig.py:59` | `rig.world.p` 是 `MujocoPlant` 包裝；真正的 `plant.plant.Plant` 在 `.plant`（`:65`） |
 | 球動作 | `host/world.py:17`、`49`、`81` | `BALL_ACTIONS`；`ball(plant, runner, rng, act, msg)`；只有 `push` 用 `runner.at`（`:81`） |
-| 腳本錄製 | `host/realrecord.py:45-75`、`144-156` | `Recording` 在 tick 鎖下 attach／detach，`detach` 彈掉 `host.tick`／`host.frame` 的實例屬性（`:73-74`）；`save_soon` 的 `told` 回呼（`:147-151`） |
+| 腳本錄製 | `host/served/realrecord.py:45-75`、`144-156` | `Recording` 在 tick 鎖下 attach／detach，`detach` 彈掉 `host.tick`／`host.frame` 的實例屬性（`:73-74`）；`save_soon` 的 `told` 回呼（`:147-151`） |
 | 測試（真機） | `tests/test_real_emu.py:81-94` | `set_mode("balance")` 後斷言 \|xyz − home\| < 1.0 mm、tilt < 0.3°（`:94`） |
 | 測試（hello 模式） | `tests/test_real_live.py:45` | 斷言模式 == `['idle','script']`，但 `realframe.MODES` 有三個（`realframe.py:25`） |
 | 測試（frame 差集） | `tests/test_real_live.py:89` | 斷言 real frame 的 `host` 比 sim 多出的 key == `{"joints","link","tick","failed"}` |
-| 無 sim 匯入 | `tests/test_real_no_sim_imports.py:10` | 模組清單 `host.realrun`、`host.realmachine`、`host.host`、`host.legs.daemon` |
+| 無 sim 匯入 | `tests/test_real_no_sim_imports.py:10` | 模組清單 `host.served.realrun`、`host.served.realmachine`、`host.host`、`host.legs.daemon` |
 | felix | `felix:` `ls -d ~/sp2-state` | 不存在（P4.1 才建）；`launchctl list` 只有 `com.stewart2.twin`（pid 52436） |
 
 ---
@@ -154,9 +154,9 @@ P5 之後：sim 與真機共用一個建模式函式（`automodes.build(ctx, …
 
 | 規則 | P5 怎麼守 |
 |---|---|
-| 真機路徑不 import mujoco／coal（`tests/test_real_no_sim_imports.py:10`） | 新的真機路徑模組（`realsensor`、`realdrive`、`realmodes`、`modectx`、`modegate`、`ladder`、`aims`、`modeframe`、`trialmeter`）頂層不 import 重東西；重 import 放函式內，並加進該測試的 `MODULES`。真機行程本來就會在執行期載入 MuJoCo（`host/realtwin.py:20-25` 經 `twin_of` 建 `plant.plant.Plant`），那是允許的 |
-| 每檔 ≤ 300 行 | 目前 `host/reallive.py` 288、`host/live.py` 300、`host/returner.py` 296、`host/client.py` 293、`web/control/main.js` 300（`wc -l`）。每步都寫明新碼放哪；`reallive.py` 的 `drive`／`hold`／`_watch` 搬到 `host/realdrive.py` |
-| 安全不變式 | Stop 免費且不排隊（`host/reallive.py:90-130`）；Release 不由看門狗發出；非 enable 的電源動作一律收在 Hold（`host/realcmd.py:51-61`）；跳動守衛不動（`host/realrun.py:28-29`）；先認證再動作；校準被拒就擋 `real:`（`host/machsel.py:84-97`）；租約丟了就 Hold（`host/reallive.py:253-269`）。**P5 的每個新程式路徑都必須有一條測試證明沒有削弱上面任何一條** |
+| 真機路徑不 import mujoco／coal（`tests/test_real_no_sim_imports.py:10`） | 新的真機路徑模組（`realsensor`、`realdrive`、`realmodes`、`modectx`、`modegate`、`ladder`、`aims`、`modeframe`、`trialmeter`）頂層不 import 重東西；重 import 放函式內，並加進該測試的 `MODULES`。真機行程本來就會在執行期載入 MuJoCo（`host/served/realtwin.py:20-25` 經 `twin_of` 建 `plant.plant.Plant`），那是允許的 |
+| 每檔 ≤ 300 行 | 目前 `host/served/reallive.py` 288、`host/live.py` 300、`host/returner.py` 296、`host/client.py` 293、`web/control/main.js` 300（`wc -l`）。每步都寫明新碼放哪；`reallive.py` 的 `drive`／`hold`／`_watch` 搬到 `host/served/realdrive.py` |
+| 安全不變式 | Stop 免費且不排隊（`host/served/reallive.py:90-130`）；Release 不由看門狗發出；非 enable 的電源動作一律收在 Hold（`host/served/realcmd.py:51-61`）；跳動守衛不動（`host/served/realrun.py:28-29`）；先認證再動作；校準被拒就擋 `real:`（`host/machsel.py:84-97`）；租約丟了就 Hold（`host/served/reallive.py:253-269`）。**P5 的每個新程式路徑都必須有一條測試證明沒有削弱上面任何一條** |
 | 重運算走 felix | 所有 pytest／emu／simhash 一律 `sh tools/run.sh [-m GB] <n> <cmd>`（CLAUDE.md〈運算資源〉）；oscar 只做 lint／tsc／小 node 測試 |
 | 合併閘 | `npm run lint` + `npm run test:changed`；不跑 `npm test`；不跑 `ruff format`；新命中修掉不塞 baseline |
 | 每個 commit 立刻 push | 新 worktree 從 origin/main 切；P5 的 commit 用 `git commit --only -- <paths>`（共用 index，記憶 shared-checkout-commit） |
@@ -169,13 +169,13 @@ P5 之後：sim 與真機共用一個建模式函式（`automodes.build(ctx, …
 | # | 決定 | 理由 |
 |---|---|---|
 | D1 | `ModeContext` 是 frozen dataclass，由 `from_live`（sim）或 `from_real`（real）建；`automodes.build(ctx, mode, plan)` 只讀 `ctx` | 一個建構器兩台機器；真機不繼承 sim `Live`（它拖著世界步進與時鐘） |
-| D2 | 模式在 `runner.lock` **外**建，approach 的 t0 在安裝時於鎖內重設 | 建 Return／Rally（`fresh()`、`Planner(...)`，`host/returner.py:76-77`）可能數百 ms，鎖內會餓死 800 Hz tick；`host/realsession.py:164-166` 已是這個模式 |
+| D2 | 模式在 `runner.lock` **外**建，approach 的 t0 在安裝時於鎖內重設 | 建 Return／Rally（`fresh()`、`Planner(...)`，`host/returner.py:76-77`）可能數百 ms，鎖內會餓死 800 Hz tick；`host/served/realsession.py:164-166` 已是這個模式 |
 | D3 | 新增離 tick 模式 `"wall"`：送出不等，每個 tick 以 `conn.poll(0)` 取回，沿用既有 late／stale 規則 | `proc`／`model` 在真機會讓每次規劃卡 tick 1–40 ms（`catching/offtick.py:95`）；規劃語意本來就容許延遲（`plan_delay`：Catch 10 ms `host/catchspec.py:18`，Return 15 ms `host/returnbits.py:32`；設計稿給的行號，本輪未重讀） |
-| D4 | 相機 I/O 錯誤 → 主機 Hold，不 die；模式自己的例外維持 die | 相機是外部感測器；模式 bug 是主機 bug，`host/realrun.py:10-11` 的文件就是這樣定的 |
+| D4 | 相機 I/O 錯誤 → 主機 Hold，不 die；模式自己的例外維持 die | 相機是外部感測器；模式 bug 是主機 bug，`host/served/realrun.py:10-11` 的文件就是這樣定的 |
 | D5 | 真機上每個非 idle 模式都是 trial：`secs` 必填、`0 < secs ≤ TRIAL_MAX = 300`，結束於 Hold，`ended: done` | 讓梯度有可量測的「完成」；真機不跑無界的東西。sim 接受同樣欄位（`secs` 可選），一個動詞 |
 | D6 | 梯度證據存 `~/sp2-state/ladder.json`（P4.1 的 `host/paths.py`），以校準簽章為鍵；scripts 的梯度維持每個 server session 的記憶體版（同一個 `Ladder` 類，`store=None`） | 沒有持久化，每次重啟都得從 S1 重爬；excite 的 bring-up 梯度（bringup §3）本來就每次重做——一個機制兩種儲存，不是兩個機制 |
 | D7 | 簽章涵蓋 `legmap`、`sign`、`turns`、`rig_sha`、camera delta、latency τ、ball／rally 擬合；**不含 `zero`** | `rezero` 常態性地重設零點（skip 處理），那不是模型變更；`turns` 變了（skip 修正）才重置證據 |
-| D8 | 真機的球是 server 啟動選項 `--ball golf\|pingpong\|tennis`（預設 golf）；換球要驅動器關閉後重啟 | `twin_of(ball)`、`lag(ball)` 是數秒 CPU，必須在連線前做（`host/realsession.py:73`） |
+| D8 | 真機的球是 server 啟動選項 `--ball golf\|pingpong\|tennis`（預設 golf）；換球要驅動器關閉後重啟 | `twin_of(ball)`、`lag(ball)` 是數秒 CPU，必須在連線前做（`host/served/realsession.py:73`） |
 | D9 | 真機 Rally 的 `set_wall` 是 `None`（牆是實體的）；`offset` 欄位在真機被拒 | `offset` 是「模擬世界自己的牆面」（`host/rallylive.py:46-50`、docs/rally） |
 | D10 | aim 與範圍收進 `host/aims.py`；原來的三處改成 re-export | 今天三個檔定義（見 §1）；測試用 `rallylive.AIM`（`tests/test_host_rally_live.py:29`、`116`、`130`），所以保留名字 |
 | D11 | 就緒是一個純函式：對一份快照回傳每個模式的 `{code, why, hint}` 清單，**絕不**是單一「已校準」旗標 | 02 章 ADR-11 的決策 |
@@ -245,7 +245,7 @@ frame 新增 `host.readiness_rev`（頁面漏了廣播就發 `readiness.get`）�
 | `camera` | 沒設定、停滯 > 0.25 s、死了、太慢（ready−t p95 > 30 ms） |
 | `ball` | 球不對（例如 Rally 要 tennis，`host/rallylive.py:37`） |
 | `tilt_cap` | `web/assets/motion_space.json`（建置產物，gitignored）沒有該球的 `home.balance`（`plant/plant.py:165-168`） |
-| `ladder`、`planner`、`stage_max`、`lag` | 前一階沒過；規劃行程沒活或沒暖；超過 `--stage-max`；球的 lag 擬合失敗（`host/realtwin.py:27-30`） |
+| `ladder`、`planner`、`stage_max`、`lag` | 前一階沒過；規劃行程沒活或沒暖；超過 `--stage-max`；球的 lag 擬合失敗（`host/served/realtwin.py:27-30`） |
 
 本表是 `missing[].code` 的**唯一**清單（04 P1.4 的 `needs` 只能用這些 code）。**沒有 `ext`**（00-R27）：外部三相機只存在於研究模型（`docs/hardware/extcam.md`、`plant/extcam.py`），沒有硬體、沒有擁有者（camd 只管一台）、沒有校準步驟。要上硬體時的閘：(1) 硬體存在；(2) camd 擴成多相機且每台寫 `camera.owner`；(3) 外參校準步驟加進 `ident/calfile.py:32` 的 `STEPS`；三者都成立才在本表加 `ext` code。每個 `hint` 必須能被 CLI parser 解析（`test_every_hint_parses`，12 §6）。
 
@@ -303,8 +303,8 @@ level hold（第 5 列，`ident/step_level.py:22-25`）是 `base ∈ calibrate.P
 | 項目 | 內容 |
 |---|---|
 | 新增 | `host/modectx.py`（≈ 140 行，頂層只 import numpy／dataclasses／typing，其餘函式內 lazy） |
-| 改 | `host/automodes.py`（51 行）、`host/returner.py`（296，不增）、`host/rallylive.py`（183，不增）、`host/live.py`（300，**淨變動 ≤ 0**）、`host/realsession.py`（刪 `MODES`、`set_mode`、`_balance`） |
-| 刪 | `host/realsession.py:46` `MODES`、`:159-169` `set_mode`、`:195-211` `_balance`；`host/live.py:54` 的 `KF = KFSpec()` |
+| 改 | `host/automodes.py`（51 行）、`host/returner.py`（296，不增）、`host/rallylive.py`（183，不增）、`host/live.py`（300，**淨變動 ≤ 0**）、`host/served/realsession.py`（刪 `MODES`、`set_mode`、`_balance`） |
+| 刪 | `host/served/realsession.py:46` `MODES`、`:159-169` `set_mode`、`:195-211` `_balance`；`host/live.py:54` 的 `KF = KFSpec()` |
 
 **`host/modectx.py`**
 
@@ -337,7 +337,7 @@ def from_real(live, scale: float) -> ModeContext
 def tilt_cap(plant, spec) -> tuple[float, str | None]   # min(spec.tilt_max, cap)；RuntimeError → (0.0, 原因)
 ```
 
-`tilt_cap` 統一今天兩個語意不同的實作：`host/realframe.py:36-39`（吞 RuntimeError 給 0.0）與 `host/realsession.py:206-207`（不吞，Balance 會直接丟 RuntimeError）。統一後：hello 顯示 0.0；`readiness` 把 `reason` 放進 `tilt_cap` 這個 missing code，使模式啟動被拒絕，而不是丟例外。
+`tilt_cap` 統一今天兩個語意不同的實作：`host/served/realframe.py:36-39`（吞 RuntimeError 給 0.0）與 `host/served/realsession.py:206-207`（不吞，Balance 會直接丟 RuntimeError）。統一後：hello 顯示 0.0；`readiness` 把 `reason` 放進 `tilt_cap` 這個 missing code，使模式啟動被拒絕，而不是丟例外。
 
 **`host/automodes.py`**
 
@@ -354,7 +354,7 @@ def tilt_cap(plant, spec) -> tuple[float, str | None]   # min(spec.tilt_max, cap
 
 **`host/live.py`**：`from . import … modectx` 併進既有的 import 行（`:44`），不新增行；`KF`（`:54`）改 `from .modectx import KF`，同時刪掉不再用到的 `KFSpec` import；`_enter` 的 `:243` 改一行。**驗收時 `wc -l host/live.py` 必須 ≤ 300。**
 
-**`host/realsession.py`**：刪 `MODES`、`set_mode`、`_balance`；`require_on`（`:171-176`）、`way_home`（`:178-187`）、`ready`（`:189-193`）保留。模組 docstring（`:6-11`，仍寫「no ball or camera here」）更新。若 P1.8 還沒刪 `host/realconsole.py`（它呼叫 `set_mode`，`host/realsession.py:35` 匯入它），則 `set_mode` 暫留成 5 行轉接到 `realmodes.start`，P1.8 一併刪。
+**`host/served/realsession.py`**：刪 `MODES`、`set_mode`、`_balance`；`require_on`（`:171-176`）、`way_home`（`:178-187`）、`ready`（`:189-193`）保留。模組 docstring（`:6-11`，仍寫「no ball or camera here」）更新。若 P1.8 還沒刪 `host/realconsole.py`（它呼叫 `set_mode`，`host/served/realsession.py:35` 匯入它），則 `set_mode` 暫留成 5 行轉接到 `realmodes.start`，P1.8 一併刪。
 
 **測試**
 
@@ -374,10 +374,10 @@ def tilt_cap(plant, spec) -> tuple[float, str | None]   # min(spec.tilt_max, cap
 
 | 項目 | 內容 |
 |---|---|
-| 新增 | `host/realsensor.py`（≈ 150 行） |
-| 改 | `host/realdrive.py`（P1.7 已從 `reallive.py` 搬出，10-C9、00 §7）、`host/realrun.py`（132 → ≈ 150）、`host/reallive.py`、`host/realsession.py`（`open` 加 `camera`、`close` 關感測器）、`host/server.py`＋`host/machsel.py`（旗標，見下） |
+| 新增 | `host/served/realsensor.py`（≈ 150 行） |
+| 改 | `host/served/realdrive.py`（P1.7 已從 `reallive.py` 搬出，10-C9、00 §7）、`host/served/realrun.py`（132 → ≈ 150）、`host/served/reallive.py`、`host/served/realsession.py`（`open` 加 `camera`、`close` 關感測器）、`host/server.py`＋`host/machsel.py`（旗標，見下） |
 
-**`host/realsensor.py`**
+**`host/served/realsensor.py`**
 
 ```python
 STALE_S = 0.25      # s：這麼久沒有幀 = 相機停滯（readiness `camera`）
@@ -398,21 +398,21 @@ def open_sensor(spec: str, cam: Camera, clock, options: dict) -> RealSensor | No
     # "none" → None；usb:／video:／camd: 走 vision.cli.sensor；"emu" 走 host.emucam（P5.3）
 ```
 
-**`host/realrun.py`**
+**`host/served/realrun.py`**
 
 - `RealRunner.__init__(…, sensor=None)`（原 `:33-43`）加 `self.sensor`、`self.sensor_fault: str | None`。
 - `_tick`（原 `:84-101`）順序：`status` → `for f in self.sensor.poll(): self.host.frame(f)`（鎖已持有）→ `host.tick` → 跳動守衛 → send。**注意**：sim 的實際順序是 tick → plant 步進 → `_post` 的幀（`host/runner.py:85-90`）；真機把幀放在下一個 tick 之前處理，對模式而言等價（幀都在它下一次 `pose` 之前進來，且 `Host.frame` 會把 `t` 夾到 `ready`，`host/host.py:226-229`），但**不是**字面上的「同順序」，見 §10 差異 3。
 - `poll()` 抓 I/O 錯誤。`fault` 第一次被設時，`_tick` 若目前模式有 `frame` 屬性（`getattr(self.host.mode, "frame", None) is not None`）就把 `self.host.mode = Hold(self.host.setpoint)`，並記 `self.sensor_fault = why`。
-- `host.frame` 丟出的例外（模式 bug）**照舊**傳到 `_die`（`host/realrun.py:70-75`、`10-11`）。
-- 錄製：`Recording.detach` 彈掉 `host.__dict__` 的 `tick`／`frame` 實例屬性（`host/realrecord.py:73-74`），而 `self.host.frame(f)` 是經實例屬性查找，所以錄製的 tap 會看到相機幀，不需要額外處理。
+- `host.frame` 丟出的例外（模式 bug）**照舊**傳到 `_die`（`host/served/realrun.py:70-75`、`10-11`）。
+- 錄製：`Recording.detach` 彈掉 `host.__dict__` 的 `tick`／`frame` 實例屬性（`host/served/realrecord.py:73-74`），而 `self.host.frame(f)` 是經實例屬性查找，所以錄製的 tap 會看到相機幀，不需要額外處理。
 
-**`host/realdrive.py`（P1.7 已搬出）**
+**`host/served/realdrive.py`（P1.7 已搬出）**
 
-- `drive`（原 `reallive.py:135-149`）、`hold`（`:151-168`）、`_watch`（`:253-269`）的本體已由 P1.7 一次搬進 `host/realdrive.py`（10-C9、00-README §7 的熱檔順序；`reallive` 保留三行轉接）。P5.2 不再搬，只在 `realdrive` 加下列行為。
+- `drive`（原 `reallive.py:135-149`）、`hold`（`:151-168`）、`_watch`（`:253-269`）的本體已由 P1.7 一次搬進 `host/served/realdrive.py`（10-C9、00-README §7 的熱檔順序；`reallive` 保留三行轉接）。P5.2 不再搬，只在 `realdrive` 加下列行為。
 - `RealLive.sensor`（RealSensor 或 None）。
 - `_watch` 新增兩個檢查：(a) `runner.sensor_fault` 第一次出現 → `self.hold(f"camera: {why}")`，trial 以 `"camera"` 結束並廣播 readiness；(b) trial 的模式需要相機（catch／return／rally）且 `sensor.age(now) > STALE_S` → `hold("camera: no frame for N ms")`。Balance 交給自己的 LOST 0.5 s 行為（板面調平，`host/modes.py:70-72`），由 trial 檢查判失敗。
 
-**`host/realsession.py`**：`Session.open` 加 `camera: str = "none"`。感測器在**連線與 tick 都跑起來之後**才建（開 UVC 可能數秒，是自己執行緒上的 I/O），以 `runner.sensor = s` 在鎖下掛上。`close()`（`:222-228`）加 `sensor.close()`。（`Session.open` 在例外路徑的洩漏已在 P1.1 處理，P5 不重複。）
+**`host/served/realsession.py`**：`Session.open` 加 `camera: str = "none"`。感測器在**連線與 tick 都跑起來之後**才建（開 UVC 可能數秒，是自己執行緒上的 I/O），以 `runner.sensor = s` 在鎖下掛上。`close()`（`:222-228`）加 `sensor.close()`。（`Session.open` 在例外路徑的洩漏已在 P1.1 處理，P5 不重複。）
 
 **`host/server.py`／`host/machsel.py` 的旗標**（此處與設計稿不同，見 §10 差異 6）：
 - `server.py:125` 的 `Live.pick_camera(sys.argv)` 在 `:126` 的 `server_cli` **之前**執行，並把 `--camera` 從 argv 刪掉，且 `cli.parse` 只認 `sim|usb|video`（`vision/cli.py:27-35`）。所以 `--camera emu`／`none`／`camd:` 會在啟動時被拒。
@@ -426,9 +426,9 @@ def open_sensor(spec: str, cam: Camera, clock, options: dict) -> RealSensor | No
   - `test_age_grows_to_stale`；
   - `test_tick_with_dead_sensor_holds_same_tick`：stub host（模式有 `frame`）→ `RealRunner._tick` 同一 tick 就設 Hold，`failed is None`，下個 tick 送 Hold 的 setpoint，跳動守衛不觸發。
 - 新增 `tests/test_real_camera_fault_emu.py`（emu，lane n=2，≈ 20 s）：**依賴 P5.3 的 `EmuCam`，所以這個測試放在 P5.3 的 commit**。內容：Balance trial 中殺掉相機通道 → ≤ 2 tick Hold；`runner.failed is None`；machine state 仍 `on`；readiness `camera.state == "dead"`；trial `ended == "camera"`。
-- 改 `tests/test_real_no_sim_imports.py:10`：`MODULES` 加 `"host.realsensor"`（`host.realdrive` 由 P1.7 加入）。
+- 改 `tests/test_real_no_sim_imports.py:10`：`MODULES` 加 `"host.served.realsensor"`（`host.served.realdrive` 由 P1.7 加入）。
 
-**驗收（felix，emu，`--camera video:<clip>` 120 fps）**：開相機時 tick p99 逾時 ≤ 1.10 × 關相機；60 s 內 overrun ≤ 0.5 %（`RealRunner.jitter()`，`host/realrun.py:125-132`）。
+**驗收（felix，emu，`--camera video:<clip>` 120 fps）**：開相機時 tick p99 逾時 ≤ 1.10 × 關相機；60 s 內 overrun ≤ 0.5 %（`RealRunner.jitter()`，`host/served/realrun.py:125-132`）。
 **commit 邊界**：一個 commit：`realsensor`＋`realrun`＋`realdrive` 的相機檢查＋旗標（`reallive`→`realdrive` 的行為不變搬移已在 P1.7 單獨 commit）。
 **回滾**：`git revert`；`--camera` 預設不給 = `none`，沒帶旗標的 server 完全不變。
 
@@ -437,7 +437,7 @@ def open_sensor(spec: str, cam: Camera, clock, options: dict) -> RealSensor | No
 | 項目 | 內容 |
 |---|---|
 | 新增 | `host/emu/camwire.py`（≈ 120 行，emulator 側）、`host/emucam.py`（≈ 90 行，主機側） |
-| 改 | `host/emulator.py`（180 → ≈ 215）、`host/machsel.py` 的 `open_machine`（emu 分支，`:105-110`）、`host/reallive.py` 的 `build`（傳 `emu={"ball": …}`） |
+| 改 | `host/emulator.py`（180 → ≈ 215）、`host/machsel.py` 的 `open_machine`（emu 分支，`:105-110`）、`host/served/reallive.py` 的 `build`（傳 `emu={"ball": …}`） |
 
 **emulator 側（`camwire.py`）**
 - `CamWire(plant, fd, seed)`：`plant` 必須是**內層的** `plant.plant.Plant`，也就是 `rig.world.p.plant`（`host/emu/plants.py:65`）——`rig.world.p` 是 `MujocoPlant` 包裝（`:59`），**不是** `Plant`，沒有 `.m`／`.visual`／`.rig`；`--plant crude` 時根本沒有內層 plant，所以 `--camera emu` 只在 mujoco plant 下合法（§10 差異 2）。
@@ -448,10 +448,10 @@ def open_sensor(spec: str, cam: Camera, clock, options: dict) -> RealSensor | No
 - 另一個測試專用旗標 `--camera-truth`（只寫真值列，供 `test_emucam` 對照）。
 
 **主機側（`emucam.py`）**
-- `EmuCam(fd, host)`：一條執行緒把列讀進有界 deque；`update()` 把時間映射成 `t_host = t_plant − host.sync.theta`（`host/clocksync.py:29` 的註解：`theta` = G474 時間 − 主機時間；`:45` `return t + self.theta`）。`ready` 夾到主機現在。具備 `VisionSensor` 的表面（`update`、`cam`、`error`、`report`、`close`，對照 `vision/sensor.py:73-90`），所以 `RealSensor` 原樣包裝。
+- `EmuCam(fd, host)`：一條執行緒把列讀進有界 deque；`update()` 把時間映射成 `t_host = t_plant − host.sync.theta`（`host/link/clocksync.py:29` 的註解：`theta` = G474 時間 − 主機時間；`:45` `return t + self.theta`）。`ready` 夾到主機現在。具備 `VisionSensor` 的表面（`update`、`cam`、`error`、`report`、`close`，對照 `vision/sensor.py:73-90`），所以 `RealSensor` 原樣包裝。
 - **先查證（未知 2）**：emulated G474 的時鐘是否就是 plant 時間（`host/emu/world.py` 的 `World.p.t` 與 `clocks`）；`test_emucam` 以「ready−t 中位數落在 25 ± 5 ms」量測，不是假設。
 
-**`host/machsel.py` `open_machine`**：emu 分支把 `emu` dict 傳給 `launch(...)`（`:105-110`），`launch` 已有 `ball` 參數（`host/emulator.py:127`）；`reallive.build` 目前**沒有**傳 `emu`（`host/reallive.py:280`），所以要新增：`emu={"ball": ball}` 並在 `camera == "emu"` 時加 `camera_fd`。
+**`host/machsel.py` `open_machine`**：emu 分支把 `emu` dict 傳給 `launch(...)`（`:105-110`），`launch` 已有 `ball` 參數（`host/emulator.py:127`）；`reallive.build` 目前**沒有**傳 `emu`（`host/served/reallive.py:280`），所以要新增：`emu={"ball": ball}` 並在 `camera == "emu"` 時加 `camera_fd`。
 
 **測試**
 
@@ -486,7 +486,7 @@ MODES = {..., "balance": ModeSpec("Balance", True, "S1"),   # S1／S2 由有沒�
 測試斷言 `needs ⊆ calfile.STEPS`，不留第二份清單。
 
 **新增 `host/safety/ladder.py`（≈ 200 行）**
-- `FIRST`、`RUNG`、`max_scale(done)` 從 `host/realscripts.py:36-37`、`55-57` 搬來；`realscripts` 改 import（`:136-138` 的訊息一起改）。`tests/test_real_scripts.py:38` 的 `ms = realscripts.max_scale` 要繼續可用，所以 `realscripts.max_scale` 保留為 re-export。
+- `FIRST`、`RUNG`、`max_scale(done)` 從 `host/served/realscripts.py:36-37`、`55-57` 搬來；`realscripts` 改 import（`:136-138` 的訊息一起改）。`tests/test_real_scripts.py:38` 的 `ms = realscripts.max_scale` 要繼續可用，所以 `realscripts.max_scale` 保留為 re-export。
 - `Stage` dataclass 與 `STAGES`（§5）；`Stage.checks(summary) -> list[Check]`，`Check` 重用 `ident/calfile.py:39-47` 的型別。
 - `Ladder(store: Path | None, machine: str)`：`done(stage, sig) -> float`、`allowed(stage, sig) -> float`、`passed(stage, sig) -> bool`（在 top scale 過，或不分級的階 ≥ 1 次）、`add(Evidence)`；`fcntl.flock` + 原子取代（匯入 P0.1 的 `atomic_write`，不複製）。
 - `signature(calib, applied, rig) -> str`（D7）：欄位的 canonical JSON 的 sha256 前 16 hex。
@@ -499,14 +499,14 @@ MODES = {..., "balance": ModeSpec("Balance", True, "S1"),   # S1／S2 由有沒�
 
 **新增 `host/safety/trialmeter.py`（≈ 120 行）**：在看門狗執行緒、`runner.lock` 下以 20 Hz 取樣（姿態、Balance est ok／pos、已看到的幀數、Catch `handed`、Return 擊球與預測落點、Rally 計數），**不在每個 tick 取樣**；`summary() -> dict` 餵 `Stage.checks`。**注意**：取樣只讀欄位，**不得呼叫會規劃的方法**——`catching/offtick.py:76-77` 斷言只有一個執行緒呼叫規劃，看門狗執行緒碰到就會斷言失敗。
 
-**改 `host/realdrive.py`（P1.7 搬出來的）**
+**改 `host/served/realdrive.py`（P1.7 搬出來的）**
 - `RealLive.trial: Trial | None`；`Trial(mode, stage, tier, scale, t0, secs, record, meter)`。
 - `_watch`：`over |= trial is not None and h.t >= trial.t0 + trial.secs`。
 - `hold(why)`：`done` 涵蓋腳本情況（如原本）或 trial 到時；有 trial 且有 record 時，`ev = Evidence(… ok = all(c.ok for c in stage.checks(meter.summary())))` → `live.ladder.add(ev)` → 廣播 `{type:'trial', …}` 與 `readiness`。
-- **證據只在錄製檔寫完之後才加**：`host/realrecord.py:144-156` 的 `save_soon` 加 keyword 參數 `on_saved: Callable[[dict], None] | None`，在 `told`（`:147-151`）成功取得 `f.result()` 後呼叫；這樣證據一定指向存在的 run。`realrecord.py` 在 closure 外，156 行，加完仍 ≤ 300。
-- **先查證**：`Recording` 的 `document(...)` 把 `meta.kind` 寫成 `"script"`（`host/realrecord.py:104` 附近），`hwcrun.write` 會用 robot 文件驗證。trial 的錄製要把 `meta.kind` 改成可帶 `"trial"`，並確認 `hwc.run/1` 檢查不拒絕。若 hwc 拒絕，沿用 `"script"` 並把 `meta.trial` 放進 `meta`（`meta` 是自由欄位）。
+- **證據只在錄製檔寫完之後才加**：`host/served/realrecord.py:144-156` 的 `save_soon` 加 keyword 參數 `on_saved: Callable[[dict], None] | None`，在 `told`（`:147-151`）成功取得 `f.result()` 後呼叫；這樣證據一定指向存在的 run。`realrecord.py` 在 closure 外，156 行，加完仍 ≤ 300。
+- **先查證**：`Recording` 的 `document(...)` 把 `meta.kind` 寫成 `"script"`（`host/served/realrecord.py:104` 附近），`hwcrun.write` 會用 robot 文件驗證。trial 的錄製要把 `meta.kind` 改成可帶 `"trial"`，並確認 `hwc.run/1` 檢查不拒絕。若 hwc 拒絕，沿用 `"script"` 並把 `meta.trial` 放進 `meta`（`meta` 是自由欄位）。
 
-**改 `host/realframe.py`（81 行 → ≈ 100）**
+**改 `host/served/realframe.py`（81 行 → ≈ 100）**
 - hello：`modes=[{name,label} for … in modereg.MODES]`（P1.4）＋ `readiness=modegate.report(...)`。
 - frame：`host.readiness_rev`、`host.trial`，與新 helper `host/modeframe.py` 的 `mode_keys(h, spec)` → est／catch／ret／cam／tiltMax（搬自 `host/report.py:214-238`，`report.frame` 也呼叫它）。
 - `modeframe` 以 `sys.modules.get("host.catch")` 等解析模式類別；沒 import 過的模組不可能有實例，所以 realframe 不引入重 import。`hostframe.mode_keys` 要求 key 集合完全等於 `MODE_KEYS`（`host/hostframe.py:86-91`），所以 est／catch／ret 走 `no_mode(**running)`（`:94-96`）；`cam`、`tiltMax` 不在 `MODE_KEYS`，直接加進 `out`（像 `host/report.py:232-236`）。
@@ -535,7 +535,7 @@ MODES = {..., "balance": ModeSpec("Balance", True, "S1"),   # S1／S2 由有沒�
 
 ### P5.5 真機 S1 與 S2：經擁有者與動詞表
 
-**新增 `host/realmodes.py`（≈ 200 行）**
+**新增 `host/served/realmodes.py`（≈ 200 行）**
 
 ```python
 def start(live, page, msg: dict) -> None:
@@ -544,7 +544,7 @@ def start(live, page, msg: dict) -> None:
     # 2 Run／Go 正在跑 → 拒絕（"Stop it first"）；球模式之間可互換（都繞 home、都已認證）
     # 3 stage, tier, scale = modegate.require(modegate.snapshot(live), mode, msg)
     # 4 secs 必填且 0 < secs ≤ TRIAL_MAX；base 只給 balance；record 名稱驗證（realrecord.NAME，realrecord.py:49）
-    # 5 target = PLAN[base] 或 p.home；way = s.way_home(certified worker plan)（如 realscripts.start，host/realscripts.py:144）
+    # 5 target = PLAN[base] 或 p.home；way = s.way_home(certified worker plan)（如 realscripts.start，host/served/realscripts.py:144）
     # 6 ctx = modectx.from_real(live, scale)；new = automodes.build(ctx, mode, way)    # 在鎖外
     #   base != home 時 ctx 以 replace(home=target)
     # 7 rec = Recording(...) if msg.record；realdrive.drive(live, page, new, rec, since, rebase=True, trial=Trial(...))
@@ -556,15 +556,15 @@ def aim(live, msg: dict) -> None   # {type: return|rally}：aims.return_aim／ra
 
 **新增 `host/aims.py`（≈ 80 行）**：`RETURN_AIM`／`RETURN_RANGE`、`RALLY_AIM`／`RALLY_RANGE`（搬自 `host/returner.py:58`、`host/commands.py:81`、`host/rallylive.py:33-34`）；`return_aim(old, msg) -> dict`、`rally_aim(old, msg, *, offset_allowed) -> dict`。`host/commands.py:aim`（`:84-97`）、`host/rallylive.py:configure`（`:56-62` 的驗證迴圈）改呼叫它；`host/report.py:200-201` 讀它。**舊名稱保留 re-export**（`returner.AIM`、`rallylive.AIM`、`rallylive.RANGE`、`commands.AIM_RANGE`），因為 `host/live.py:80`、`tests/test_host_rally_live.py:29`、`116`、`130`、`host/report.py:200-201` 與 `web/control/ret/card.js:41` 的註解都用這些名字。
 
-**改 `host/realcmd.py`**（97 行）
+**改 `host/served/realcmd.py`**（97 行）
 - `mode` 分支（`:72-76`）改呼叫 `realmodes.start(live, page, msg)`；新增 `return`／`rally` 分支呼叫 `realmodes.aim`；新增 `readiness.get`（免費，回 readiness 給該頁）與 `ladder.status`（免費，hub 讀 `ladder.json` 回傳；client 不讀檔）。
-- 刪 `record` 分支與 `record()`（`:81-82`、`89-97`，D13）；`script` 接受 `record` 欄位（`realscripts.start(..., recording)`，`host/realscripts.py:125-146` 已支援）。
+- 刪 `record` 分支與 `record()`（`:81-82`、`89-97`，D13）；`script` 接受 `record` 欄位（`realscripts.start(..., recording)`，`host/served/realscripts.py:125-146` 已支援）。
 - `host/policy.py`：`KINDS` 刪 `record`（`:49`）、`REAL_POLICY.drives` 的 `| {"record"}`（`:35`）刪除，加 `readiness`、`ladder` 列（在 `host/verbtable.py` 做，不碰 `policy.py`）。`host/client.py:194-196` 的 `Client.record` 刪除，`tests/test_real_scripts.py:97-108` 的 `cl.record(...)` 測試改成 `script` + `record` 欄位。
 
-**改 `host/realframe.py`**：hello 加 `ret`／`rally` 區塊（共用 `aims`，對照 `host/report.py:200-201`）。
+**改 `host/served/realframe.py`**：hello 加 `ret`／`rally` 區塊（共用 `aims`，對照 `host/report.py:200-201`）。
 
-**改 `host/reallive.py` 與 `host/realsession.Session.open`**
-- `RealLive` 新增 `applied`（P3.6 的 `load_applied(calib_path)`；扁平檔回空 `Applied` 且 `legacy=True`——**不得**走 `ident/apply.py:58-60` 的 `_kind(path)`，那會在扁平檔上丟 `KeyError`，§10 差異 1）、`ladder`、`return_aim`、`rally_aim`、`rally_cam`、`motion_planner`（`Motion(rig, RATE).planner`，在 `build()` 中、`start()` 之前建，仿 `host/realtwin.py:home_plan` 的做法）、`stage_max`。
+**改 `host/served/reallive.py` 與 `host/served/realsession.Session.open`**
+- `RealLive` 新增 `applied`（P3.6 的 `load_applied(calib_path)`；扁平檔回空 `Applied` 且 `legacy=True`——**不得**走 `ident/apply.py:58-60` 的 `_kind(path)`，那會在扁平檔上丟 `KeyError`，§10 差異 1）、`ladder`、`return_aim`、`rally_aim`、`rally_cam`、`motion_planner`（`Motion(rig, RATE).planner`，在 `build()` 中、`start()` 之前建，仿 `host/served/realtwin.py:home_plan` 的做法）、`stage_max`。
 - `Session.open(prepare=True)` 在連線前擬合 `lag(ball, applied.servo, applied.j0)`（簽名 `evals/scenarios.py:84`）。
 
 **client**（子命令由 12 的目錄自動產生，**不新增 `host/client/modes.py`**；00-R5）
@@ -633,7 +633,7 @@ uv run python -m host.client --hub real return --distance 1000 --azimuth 180 [--
 
 | 項目 | 內容 |
 |---|---|
-| 改 | `host/realmodes.py`、`host/rallylive.py`（`carry` 用 `live.rally_cam`）、`host/realframe.py`／`host/modeframe.py`（frame 的 ret／rally 狀態） |
+| 改 | `host/served/realmodes.py`、`host/rallylive.py`（`carry` 用 `live.rally_cam`）、`host/served/realframe.py`／`host/modeframe.py`（frame 的 ret／rally 狀態） |
 | 新增 | `tests/test_real_return_emu.py`、`tests/test_real_rally_emu.py` |
 
 - `return`、`rally` 經 `start`；`aim` 以同一個 trial 的剩餘 `secs` 重進執行中的 return／rally，並用已認證的 way home（如 sim 的 `configure`，`host/rallylive.py:63-72`，但不走 `live._set_mode`／`live.certifier`）。
@@ -713,10 +713,10 @@ uv run python -m host.client --hub real return --distance 1000 --azimuth 180 [--
 1. **扁平校準檔在 `Applied.load` 更早就炸**。設計稿說 `calfile.py:54-55` 在缺 `steps` 時丟例外；實際 `ident/calfile.py:54-55` 是 `Outcome` 的欄位定義（docstring 在 `:52-53`），與拒絕無關。實際：`ident/apply.py:146-148` 的 `_kind` 做 `json.loads(...)["kind"]`，扁平檔**先在這裡 `KeyError`**，到不了 `CalFile`；`CalFile` 自己的拒絕在 `ident/calfile.py:112-114`。結論不變（主機端載入器要把扁平檔對映成「沒有擬合」），但載入器不能重用 `Applied.load` 的前兩行。
 2. **emulator 的 `rig.world.p` 是 `MujocoPlant` 包裝，不是 `plant.plant.Plant`**（`host/emu/plants.py:59-65`，`host/emu/rig.py:59`）。`Sensor.drawn`（`plant/sensor.py:68`）與 `world.ball` 要的是內層 `.plant`；`--plant crude`（`host/emulator.py:152`）沒有內層。設計稿的 `CamWire(plant, …)` 沒說清楚。
 3. **幀的順序不是字面上的「與 sim 相同」**。sim：tick → plant 步進 → `_post` 的幀（`host/runner.py:85-90`）；真機設計：status → poll → `host.frame` → `host.tick`。對模式等價（幀都在下一次 `pose` 前處理，`Host.frame` 夾時間，`host/host.py:226-229`），但文字上不能寫成鏡射。
-4. **`host/realframe.py:25` 有三個模式（idle／move／script），`tests/test_real_live.py:45` 斷言兩個**——設計稿已指出；我多找到 `tests/test_real_live.py:89` 的 frame 差集斷言，P5.4 加 `host.readiness_rev`／`host.trial` 會讓它斷掉，要一起改。
+4. **`host/served/realframe.py:25` 有三個模式（idle／move／script），`tests/test_real_live.py:45` 斷言兩個**——設計稿已指出；我多找到 `tests/test_real_live.py:89` 的 frame 差集斷言，P5.4 加 `host.readiness_rev`／`host.trial` 會讓它斷掉，要一起改。
 5. **曲柄不一致的解法是「重建」，不是「重匯 STEP」**。`twin/build.py:129-131` 在建置時用 `cad/hardware.json` 的 `crank_len` 加長曲柄（`twin/crank.py:3-15`），`web/assets/rig.json`（mtime 11-27 00:19）早於 `cad/hardware.json` 的最後一次 commit（11-27 13:01），所以是 stale 的建置產物；oscar 與 `felix:` `~/deploy/sp2-live` 都是 68.8。設計稿的 U4／U5「STEP 重匯或重建」中，**重建（`npm run build`，felix 用 `sh tools/run.sh`）就夠**，STEP 重匯是日後刪掉 `crank_len` 的事。另外 felix 的校準檔 `meta` 只有 `signed_off`／`measured`／`note`／`reference`，**沒有機器可讀的 `crank_mm`／`rig_sha`**（`felix:` 讀到的 key），P0.6 規定舊檔沒有戳記只發警告，所以 readiness 的 `rig` 列要直接比 `rig.json` 與 `cad/hardware.json`，不能只靠戳記。
 6. **`--camera` 在真機上今天不可用**。設計稿說「`--camera` is honoured on real（today `Live.pick_camera` takes it for the sim only）」，實際更糟：`pick_camera` 在 `server_cli` 之前把 `--camera` 從 argv 刪掉並用只認 `sim|usb|video` 的 `cli.parse` 檢查（`host/server.py:125`、`host/livestate.py:40-47`、`vision/cli.py:27-35`），所以真機帶 `--camera emu`／`none` 會直接被拒。P5.2 的旗標改法見該步驟。`tests/test_calib.py:86`、`tests/test_vision_live.py:57-60` 限制了 `server_args` 與 `pick_camera` 的簽名。
-7. **`reallive.build` 沒傳 `ball` 也沒傳 `emu`**（`host/reallive.py:280`）。D8 的 `--ball` 需要 `server_cli` → `build` → `Session.open(ball=…)` ＋ emu 的 `launch(ball=…)` 一路貫通；設計稿只寫了旗標。
+7. **`reallive.build` 沒傳 `ball` 也沒傳 `emu`**（`host/served/reallive.py:280`）。D8 的 `--ball` 需要 `server_cli` → `build` → `Session.open(ball=…)` ＋ emu 的 `launch(ball=…)` 一路貫通；設計稿只寫了旗標。
 8. **`offtick` 的 `_call` 在 `wall` 模式有一個潛伏的 KeyError**：`catching/offtick.py:96` 的 `out["rtt"]` 在 `_back`（`:100-104`）之前不存在；設計稿的「`waited` stays 0」要明確跳過那一行。另外 `:77` 的單執行緒斷言會在 `trialmeter` 從看門狗執行緒呼叫規劃方法時失敗（P5.4 已加規則）。
 9. **`offwire.py` 已 293 行**（`wc -l`），設計稿把 `call_async` 加在其中會超過 300；改放 `catching/offasync.py`。
 10. **設計稿的 `commands.power` 的 `secs` 檢查行號（`host/commands.py:146`）與 `plan_delay` 的行號（`host/catchspec.py:18`、`host/returnbits.py:32`）本輪沒有重讀**，標在對應步驟裡；實作時以實際位置為準。

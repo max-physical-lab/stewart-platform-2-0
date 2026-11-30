@@ -25,7 +25,7 @@
 
 ### A3. P1.9 擴充：序列埠的所有第二開啟者
 
-- **現況**：`bench/fwlog.py:17` 以一般 `serial.Serial` 開 G474（埠取 `recover.default_port()`，`bench/fwlog.py:12`），只靠 hub 的 `exclusive=True`（`host/linkio.py:72`）擋；`ident/live.py:48` 的 `record_can` 經 `machsel.open_machine` 自己開真機。04 P1.9 原本只替 `bench.jog` 加 owner 檢查。
+- **現況**：`bench/fwlog.py:17` 以一般 `serial.Serial` 開 G474（埠取 `recover.default_port()`，`bench/fwlog.py:12`），只靠 hub 的 `exclusive=True`（`host/link/linkio.py:72`）擋；`ident/live.py:48` 的 `record_can` 經 `machsel.open_machine` 自己開真機。04 P1.9 原本只替 `bench.jog` 加 owner 檢查。
 - **改**：
   1. `bench/fwlog.py`、`bench/{gaps,load,protection}.py`（bridge 韌體，帶 `<port>` 參數）在開埠前 `owner.read()`；有活著的擁有者就 `SystemExit("serial owned by <svc> pid <n>: use host.client fw log")`。
   2. `ident/live.py` 的 `record_can` 刪除；`can` 的錄製改走 hub 動詞 `calrun.record{step:"can"}`（§B）。`ident.bringup --real --machine …` 的 `--machine` 參數（`ident/bringup.py:209-210`）刪除，`--real` 只做分析。
@@ -36,7 +36,7 @@
 ### A4. P1.9b `fw.log` 動詞（hub 代讀 G474 診斷）
 
 - **為什麼**：切換之後 `LOG!`／`TRC!` 只能停掉 hub 才讀得到（目標 1：agent 必須能診斷）。
-- **改**：`host/realdiag.py`（新，≤ 120 行）：power off 時暫停狀態輪詢、經擁有的 `LinkIO` 寫 console word、收 ASCII `wait` 秒、恢復輪詢；回 `{text, word, wait}`。目錄列見 12 §3.6。
+- **改**：`host/served/realdiag.py`（新，≤ 120 行）：power off 時暫停狀態輪詢、經擁有的 `LinkIO` 寫 console word、收 ASCII `wait` 秒、恢復輪詢；回 `{text, word, wait}`。目錄列見 12 §3.6。
 - **先查證（閘）**：在 emu（實機那份 C 韌體，`host/emulator.py`）上確認 C 韌體在 host session 開著時是否解析 console word。若否：`realdiag` 先送 session close，讀完再重新握手；兩種都要在 emu 測過。
 - **測試**：`tests/test_real_diag_emu.py`（emu，lane n=1）：`fw log` 回傳文字含開機註記；power on 時被拒且訊息含 `power off first`。
 - **依賴**：P1.2、P1.9。**回退**：`git revert`。
@@ -50,14 +50,14 @@
   - kind=real 時，`agent` 角色的租約動詞（12 §3「agentArm＝需要」欄）在未武裝或已過期時拒絕，code `agent_not_armed`，訊息附剩餘時間或「ask the user to arm from the playground」。`power.stop`、`stopScript`、所有觀察類**永遠免**。sim 不啟用；emu 預設也不啟用（hello `agentArm: null`，讓 00 §9 第 3 項的 agent-only emu 序列不需人武裝），只有測試以 `make_app(machine=emu, agent_arm=True)` 建構參數開啟（不是 CLI 旗標、也不是環境變數，不違反 00-R21）。
   - 武裝、解除、過期寫進 tape `event`（`sp2.tape/1`，07 §8.3），frame 帶 `agentArm:{until,by}|null`，machine pill 顯示倒數。
   - **威脅模型寫明**：防的是誤用與未經同意的自動化，不是惡意偽造瀏覽器的程式；後者違反專案規則，且會在 tape 留下 `role` 與 `Origin` 紀錄。
-- **改**：`host/agentarm.py`（新，≤ 120 行）；`host/realcmd.py` 的 admit 路徑呼叫 `agentarm.check(live, page, verb)`；`web/control/lease/` 加武裝按鈕（`data-verb="agent.arm"`）。
+- **改**：`host/agentarm.py`（新，≤ 120 行）；`host/served/realcmd.py` 的 admit 路徑呼叫 `agentarm.check(live, page, verb)`；`web/control/lease/` 加武裝按鈕（`data-verb="agent.arm"`）。
 - **測試**：`tests/test_agent_arm.py`（emu，`make_app(machine=emu, agent_arm=True)`）：未武裝 agent `power enable` 被拒且 code 為 `agent_not_armed`；`power stop` 通過；GUI 武裝 1 min 後 agent 通過；過期後再被拒；`Origin` 缺失的 `role:"gui"` 連線不能武裝。
 - **依賴**：P1.3、P1.6。U12 的答案不變（建議「不可以」），本卡把它從自律變成系統閘。**回退**：`git revert`。
 
 ### A6. P1.12 host 致命錯誤的恢復與 launchd 政策（一種機制）
 
 - **現況**：`real_config.build` 在 fatal 之後拒絕重建並說「restart the server」（`host/server.py:67-69`），但行程繼續活著，KeepAlive 不觸發；沒有任何動詞或 GUI 能重啟。plist 政策兩章矛盾：01（`01-inventory.md:80,415`）寫 `KeepAlive{SuccessfulExit=false}`、`ThrottleInterval 30`；07（P4.2b 範本表）寫 `KeepAlive=true`、`ThrottleInterval=10`。
-- **定案**：fatal 後 hub 先完成「告知驅動器 stop」（現行行為），向所有頁面廣播 `{type:"fatal", why}`，然後 `os._exit(75)`（EX_TEMPFAIL）交給 launchd 重啟；重啟後一律從煞車狀態開始（`linksup` 發現已通電即 stop，`01-inventory.md:80` 引 `host/linksup.py:120-130`）。不新增 `hub.restart` 動詞（一種機制）。
+- **定案**：fatal 後 hub 先完成「告知驅動器 stop」（現行行為），向所有頁面廣播 `{type:"fatal", why}`，然後 `os._exit(75)`（EX_TEMPFAIL）交給 launchd 重啟；重啟後一律從煞車狀態開始（`linksup` 發現已通電即 stop，`01-inventory.md:80` 引 `host/link/linksup.py:120-130`）。不新增 `hub.restart` 動詞（一種機制）。
   - **沒有裝置**（G474 不在、沒上電、重新列舉中）**不是 fatal**：hub 留著、frame `machine.link = "no_device"`，每 2 s 重試開啟（A7）。
 - **plist（07 P4.2b 範本以此為準）**：sim／real／camd 一律 `KeepAlive {SuccessfulExit = false}`、`RunAtLoad true`、`ExitTimeOut 60`；`ThrottleInterval` real 30、sim 與 camd 10。
 - **測試**：`tests/test_real_fatal_exit.py`（emu）：注入 fatal → 行程 exit code 75，頁面先收到 `fatal`；`tests/test_deploy_templates.py::test_keepalive_is_successful_exit_false` 掃三個範本。
@@ -96,8 +96,8 @@
 
 ### A10. P3.5c `calrun.record`：bring-up 的每一步都經 hub 錄製
 
-完整對照見 §B。commit 邊界：(a) `host/calrecord.py`（`RECORDABLE` 表與分派，≤ 250 行）＋ `can`、`h5`、`homing`（不動平板或只放開）；(b) `servo`、`latency`（串 excite，用 RealLive 的 script 路徑）；(c) `legmap`、`camera`（需 camd tap）；(d) `level`、`level-final`、`ball`、`rally`、`validate`（需 P5.5 的 trial 與 `tier: bring-up`）。
-- **依賴（硬）**：P4.3b（`host/tape.py`）與 P4.3d（`Run.from_tape`）**移到 P3.5 之前並放進關鍵路徑**（00 §7）；P3.5a；(d) 另需 P5.5b。
+完整對照見 §B。commit 邊界：(a) `host/cal/calrecord.py`（`RECORDABLE` 表與分派，≤ 250 行）＋ `can`、`h5`、`homing`（不動平板或只放開）；(b) `servo`、`latency`（串 excite，用 RealLive 的 script 路徑）；(c) `legmap`、`camera`（需 camd tap）；(d) `level`、`level-final`、`ball`、`rally`、`validate`（需 P5.5 的 trial 與 `tier: bring-up`）。
+- **依賴（硬）**：P4.3b（`host/tapes/tape.py`）與 P4.3d（`Run.from_tape`）**移到 P3.5 之前並放進關鍵路徑**（00 §7）；P3.5a；(d) 另需 P5.5b。
 - **測試**：`tests/test_calrecord_emu.py`：每個 (a)–(c) 的 step 在 emu 錄出 tape，`Run.from_tape` 匯出的檔名與內容符合對應 `ident/step_*.py` 的 RECIPE，且 `ident.bringup <step> --real --dir <tmp>` 判定 `done`。
 - **回退**：`git revert`；錄製失敗不影響已存在的校準 rev。
 

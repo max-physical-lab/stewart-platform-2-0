@@ -99,7 +99,7 @@ def run_doc(rig: dict, *, name: str, label: str, t, pose, setpoint, q, setpoint_
 def write_doc(out: Path, doc: dict, rig: dict | None = None) -> Path:
     """<out>/<name>.json, checked against the robot document of `rig` (default: the built assets' rig.json; hwc.run.write: a NaN or
     inf in q, base or extra, which is a run that diverged, and a mismatch are refused with a ConfigError), and <out>/index.json made
-    again. The one writer of the replay page's runs (this module's trials, host/realrecord.py's recordings, host/tape_export.py)."""
+    again. The one writer of the replay page's runs (this module's trials, host/served/realrecord.py's recordings, host/tapes/tape_export.py)."""
     robot = robotjson.robot_of(json.loads((ASSETS / "rig.json").read_text()) if rig is None else rig)
     path = hwcrun.write(out / f"{doc['name']}.json", doc, robot)
     hwcrun.write_index(out)

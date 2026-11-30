@@ -4,10 +4,10 @@
         EMU_DEVICE=/dev/ttys012      (printed once the machine is built: connect a host to it)
         EMU_CALIB={"turns": [...]}   (the CONFIG's homing turns of where its cranks landed: the host's calibration for it)
 
-The process speaks the G474's USB protocol (host/wire.py) on a pty and runs, behind it, the C firmware itself (core + USB codec,
+The process speaks the G474's USB protocol (host/link/wire.py) on a pty and runs, behind it, the C firmware itself (core + USB codec,
 hardened: host/emu/rig.py) over six SERVO42D models on the CAN buses and the MuJoCo plant (host/emu/plants.py; `--plant crude`: a
 unit inertia on each shaft, for the link's own tests): host <-> pty <-> firmware <-> drives <-> plant. It runs on the wall clock
-(x `timescale`: host/linkio.py Clock, the same scale the host uses): the world advances to the clock's time between reads and the
+(x `timescale`: host/link/linkio.py Clock, the same scale the host uses): the world advances to the clock's time between reads and the
 firmware's bytes go out as it writes them. Cold by default as the live session builds one (lying on its stops, booting to `off`
 when the host's CONFIG comes); `--booted`: on at pose 0.
 
@@ -18,7 +18,7 @@ The world (mujoco plant): `ball <act> [json]` (the hand; needs `--camera-fd N`, 
 frames to fd N: host/emu/camwire.py, read by host/emucam.py) and `disturb <json>` (host/emu/worldwire.py) are each answered by one
 line on stdout (EMU_BALL, EMU_DISTURB), and every 1/30 plant s an EMU_WORLD line reports what only a simulation knows.
 
-What it does not model: the USB bus (no latency, jitter or loss beyond the pty's; host/usb.py has those for the simulated link),
+What it does not model: the USB bus (no latency, jitter or loss beyond the pty's; host/link/usb.py has those for the simulated link),
 bus-off and error frames (the buses are plant/can.py's), a wiring other than the identity one."""
 
 from __future__ import annotations
@@ -42,9 +42,9 @@ import tty
 
 from .emu import rig as R
 from .emu.worldwire import WorldWire
-from .realtwin import rig_of
-from . import wire
-from .linkio import Clock, FdTransport, LinkClosed
+from .served.realtwin import rig_of
+from .link import wire
+from .link.linkio import Clock, FdTransport, LinkClosed
 
 CHUNK = 0.004  # plant s the world advances between two looks at the pty
 
@@ -315,7 +315,7 @@ def main(argv=None) -> None:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--booted", action="store_true", help="on at pose 0 instead of cold")
     ap.add_argument("--timescale", type=float, default=1.0, help="link seconds per wall second (the host must use the same)")
-    ap.add_argument("--clock", default=None, help="the host's shared clock file (host/linkio.py Clock path): its link time, its pauses")
+    ap.add_argument("--clock", default=None, help="the host's shared clock file (host/link/linkio.py Clock path): its link time, its pauses")
     ap.add_argument("--camera-fd", type=int, default=None, help="write the camera's frames to this fd (host/emu/camwire.py; mujoco plant)")
     ap.add_argument("--camera-truth", action="store_true", help="(tests) each row with the ball's true x, y")
     ap.add_argument("--camera-marks", action="store_true", help="the camera's rows are the board's corners (host/emu/markwire.py), not the ball")
@@ -346,7 +346,7 @@ def main(argv=None) -> None:
     c = rig.calib
     print(f"EMU_DEVICE={device}", flush=True)
     print("EMU_CALIB=" + json.dumps({"legmap": c.legmap, "sign": c.sign, "turns": c.turns, "zero": c.zero}), flush=True)
-    sys.setswitchinterval(5e-4)  # the receive thread gets the GIL within 0.5 ms of a plant step's, not 5 (host/realrun.py does the same)
+    sys.setswitchinterval(5e-4)  # the receive thread gets the GIL within 0.5 ms of a plant step's, not 5 (host/served/realrun.py does the same)
     try:
         emu.c0, emu.base = clock.now(), rig.world.p.t  # serving starts now
         emu.serve(tp, stop)

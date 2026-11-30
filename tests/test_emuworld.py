@@ -16,7 +16,7 @@ import pytest
 from host import emuworld, world
 from host.emu.camwire import TRUTH, CamWire
 from host.emu.process import launch
-from host.linkio import Clock
+from host.link.linkio import Clock
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (as tests/test_emucam.py)
 

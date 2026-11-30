@@ -1,7 +1,7 @@
 """sim.reset and sim.kind on the emulated machine: a new emulator. The SIM rebuilds its machine in place (host/commands.py rebuild); the
 emulator's ball is compiled into its MuJoCo model and its firmware is a process of its own, so here the session is opened again as the
 hub's opening says (host/opening.py), the ball and the power changed: the old session is closed as an unplugged device's is (its drives
-told stop), the hub absent while the new emulator comes up (its frames say why), then the new session is adopted held (host/reallive.py
+told stop), the hub absent while the new emulator comes up (its frames say why), then the new session is adopted held (host/served/reallive.py
 demote, adopt: nothing moves until a page releases and enables).
 
 reset: power-cycled (cold, on its stops, as the SIM's reset). kind: the new ball, the machine booted at pose 0 when it was on (the SIM's

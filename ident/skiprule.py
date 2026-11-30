@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from host.rezero import STILL  # a leg that moved more than this between the stills is not at rest: no skip is applied from it
+from host.cal.rezero import STILL  # a leg that moved more than this between the stills is not at rest: no skip is applied from it
 from ident import camnoise  # the camera's measured noise, one place for both lanes (ident/camnoise.py)
 
 TOOTH = (1.125, 4.5)  # deg of crank: one tooth of belt stage 1, of stage 2

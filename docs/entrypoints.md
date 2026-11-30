@@ -9,8 +9,8 @@
 | 看孿生、拖姿態、跑模式（sim） | `npm run serve`（`host.server`）→ `/control.html`（Playground） | 使用者操作頁；agent 用 `/index.html`（唯讀） |
 | 同一頁但接 emu／實機的整機 | `host.server --machine emu\|real:<dev>` | 非 sim 時頁面唯讀，先 `claim` 租約才能下指令 |
 | 回放錄製檔 | `/replay.html` | `/runs/*.json` |
-| 無頭 bring-up | `host.realsession --machine …`、`host.client` | `host.client` 與頁面共用租約 |
-| 校準檔：狀態、歷史、差異、還原、重蓋幾何戳記、採用 | `uv run python -m host.calcli status\|history\|diff\|restore\|restamp\|adopt\|trim-discard` | 只碰檔案、不碰序列埠 |
+| 無頭 bring-up | `host.served.realsession --machine …`、`host.client` | `host.client` 與頁面共用租約 |
+| 校準檔：狀態、歷史、差異、還原、重蓋幾何戳記、採用 | `uv run python -m host.cal.calcli status\|history\|diff\|restore\|restamp\|adopt\|trim-discard` | 只碰檔案、不碰序列埠 |
 
 ## 埠
 
@@ -43,12 +43,12 @@
 
 ## 互斥（同一顆 G474）
 
-`host.server --machine real:<dev>`、`host.realsession real` 都想獨占同一個序列埠。所有開序列埠的程式都經 `host/linkio.py` 的 `exclusive=True`，第二個會在序列埠層被拒。**一次只開一個。** emu 模式下各擁有者各自起一個 emulator，互不相通。
+`host.server --machine real:<dev>`、`host.served.realsession real` 都想獨占同一個序列埠。所有開序列埠的程式都經 `host/link/linkio.py` 的 `exclusive=True`，第二個會在序列埠層被拒。**一次只開一個。** emu 模式下各擁有者各自起一個 emulator，互不相通。
 
 ## 重複與撞名
 
 - **操作面**：`web/control/` 與 `host.client power` 各帶一套 enable／release／stop 安全規則。要收斂時以「一台機器一個擁有者、頁面是客戶端」為準，不是合併檔案。
-- **量不同東西的「延遲／誤差」**：`host/tapestat.py`（指令→讀回，每次 run 結束都算）、`bench/metrics.py`（擷取檔解碼）、`ident/latency.py`（相機曝光→主機）。
+- **量不同東西的「延遲／誤差」**：`host/tapes/tapestat.py`（指令→讀回，每次 run 結束都算）、`bench/metrics.py`（擷取檔解碼）、`ident/latency.py`（相機曝光→主機）。
 
 ## bench/
 

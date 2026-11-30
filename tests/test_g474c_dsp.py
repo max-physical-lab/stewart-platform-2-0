@@ -13,7 +13,7 @@ import numpy as np
 
 from plant.drive import ABS_AXIS
 from host.emu import lib as c
-from host.fwcfg import const
+from host.link.fwcfg import const
 
 N = 6
 

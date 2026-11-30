@@ -15,7 +15,7 @@
 
 1. **畫面**：真機模型（不透明）＋ 影子模擬的平台（半透明琥珀色第二個 ghost）；藍色的「目標 ghost」保留。
 2. **數字**：每條腿的曲柄角殘差（真機編碼器讀值 − 影子在同一時刻的編碼器等效值）、平板姿態殘差（mm／°）、時間延遲（ms）、狀態晶片（`tracking／drift／lost／…`）。
-3. **取代**：離線的 sim-vs-real 差距分析（`host/legs/gap.py` 那條「事後把兩個 run 檔排成表」的路）改為同一個統計函式 `host/tapestat.py` 的一個「視圖」；離線與即時共用同一個引擎（`host/shadow/engine.py`），離線只是把原始 raw log 重播進去。
+3. **取代**：離線的 sim-vs-real 差距分析（`host/legs/gap.py` 那條「事後把兩個 run 檔排成表」的路）改為同一個統計函式 `host/tapes/tapestat.py` 的一個「視圖」；離線與即時共用同一個引擎（`host/shadow/engine.py`），離線只是把原始 raw log 重播進去。
 
 一句話：**把「真實與模型差多少」從事後的報表，變成操作時看得見的第二台機器。**
 
@@ -24,7 +24,7 @@
 **做**
 
 - 真機 tap（唯讀、位元組層）、影子引擎（子行程）、殘差與狀態機、`frame.shadow`／`hello.shadow`、`shadow` 指令、Compare 視窗與晶片、tick 遲到閘（暫停）、離線重播、floor 資產、實機第一次 session 流程。
-- 順手收斂兩處重複：`RealRunner.sent_log`（與 `Recorder` 重複）、`runstat` 統計（搬到 `host/tapestat.py`）。
+- 順手收斂兩處重複：`RealRunner.sent_log`（與 `Recorder` 重複）、`runstat` 統計（搬到 `host/tapes/tapestat.py`）。
 
 **不做（明確排除，各有理由）**
 
@@ -49,7 +49,7 @@
 | **P1.3 client 套件化**（`host/client.py` 現為 293 行，`main` 在 `:247-293`） | 加 `shadow` 子命令；單檔再加就超過 300 行 | **無：硬依賴**。子命令由目錄自動產生（12 §5），不寫 `host/shadow/cli.py` |
 | **P1.4／P1.5** hello／frame 加 key、`test_real_live.py` 修正 | 該測試現況已與程式不一致（見 §6 D-5）；P2 要在其上加 `shadow` | P2.4c 自己補斷言，但不修 P1.4 的 mode 斷言 |
 | **P1.6** `main.js` 瘦身（現為**剛好 300 行**）、`machinepill.js` | P2.5 要在 `main.js` 加幾行、晶片要靠 pill | **無備案**：`main.js` 的唯一預拆是 13 §A1 的 P1.0（M0，只搬、行為不變），P1.6 與 P2.1 都依賴它（00-R20）；本章原寫的另一套抽法作廢 |
-| **P1.7** `host/realrig.py` 拆分、`SP2_RIG` | `reallive.py` 現 288 行，加 companions 鉤子會逼近 300；rig 偵測 | **硬依賴**（P2.4c 依賴 P1.7）：P1.7 提供 `companions` 掛鉤，`host/shadow/attach.py` 掛上去，`reallive.py` 只加 ≤4 行（§P2.4c）；rig 未知時 `enabled()` 預設關 |
+| **P1.7** `host/served/realrig.py` 拆分、`SP2_RIG` | `reallive.py` 現 288 行，加 companions 鉤子會逼近 300；rig 偵測 | **硬依賴**（P2.4c 依賴 P1.7）：P1.7 提供 `companions` 掛鉤，`host/shadow/attach.py` 掛上去，`reallive.py` 只加 ≤4 行（§P2.4c）；rig 未知時 `enabled()` 預設關 |
 | **P1.10** felix 切換擁有者 | P2.9 實機 | emu 驗收不需要 |
 | **P0** `host.cal` 即真相（calstore） | 影子零點跟著 `host.cal` | 無（`realsession.py:53-54` 現有行為） |
 | **P4.2** `~/sp2-state/env/<svc>.env`（放 `SP2_SHADOW`）、`--log` 目錄 | P2.9、P2.7 要有 raw log | 手動 export 與 `--log PATH` |
@@ -76,23 +76,23 @@ P2.1、P2.2、P2.3、P2.4a、P2.4b **只依賴 HEAD**，可立刻開工。
 
 | 事實 | 證據 |
 |---|---|
-| 唯一寫出口 `LinkCore._write`：編碼、取 `wlock` 寫、釋放鎖後（含寫失敗）才呼叫 `self.log.raw.down(data)` | `host/linkcore.py:90-111`（`raw.down` 在 `:110-111`） |
-| 唯一讀入口 `LinkCore._pump`：每個 pipe chunk 先 `raw.up(data)`（`:153-154`）再解碼，位於 `cond` 之外 | `host/linkcore.py:140-159` |
-| `LinkCore.__init__` 的屬性區（`self.tp` 在 `:48`）；`LINK_TIMEOUT=0.05`、`REPLY_TIMEOUT=0.5` | `host/linkcore.py:21-22,48` |
-| `RawLog.add`：以 `clock.now()` 蓋時間戳，`put_nowait`，滿了就 `dropped += 1`，永不阻塞 | `host/linklog.py:70-74`；`down/up` 在 `:99-103` |
-| `read_raw`／`replay` 兩方向各用一個 `wire.Decoder` | `host/linklog.py:127-144` |
-| `RealMachine.send`：qok 不全／link 斷／過期／config 不符時靜默丟棄並計數；on 且 q 壞才 raise | `host/realmachine.py:80-103` |
+| 唯一寫出口 `LinkCore._write`：編碼、取 `wlock` 寫、釋放鎖後（含寫失敗）才呼叫 `self.log.raw.down(data)` | `host/link/linkcore.py:90-111`（`raw.down` 在 `:110-111`） |
+| 唯一讀入口 `LinkCore._pump`：每個 pipe chunk 先 `raw.up(data)`（`:153-154`）再解碼，位於 `cond` 之外 | `host/link/linkcore.py:140-159` |
+| `LinkCore.__init__` 的屬性區（`self.tp` 在 `:48`）；`LINK_TIMEOUT=0.05`、`REPLY_TIMEOUT=0.5` | `host/link/linkcore.py:21-22,48` |
+| `RawLog.add`：以 `clock.now()` 蓋時間戳，`put_nowait`，滿了就 `dropped += 1`，永不阻塞 | `host/link/linklog.py:70-74`；`down/up` 在 `:99-103` |
+| `read_raw`／`replay` 兩方向各用一個 `wire.Decoder` | `host/link/linklog.py:127-144` |
+| `RealMachine.send`：qok 不全／link 斷／過期／config 不符時靜默丟棄並計數；on 且 q 壞才 raise | `host/served/realmachine.py:80-103` |
 
 ### 5.2 Tick 與錄製
 
 | 事實 | 證據 |
 |---|---|
-| `RealRunner._tick`：status → `host.tick` → 跳變守衛（`JUMP`＝2°、`ENABLE_GAP`＝3°，`:28-29`）→ `machine.send(q, t)` → `sent_log.append` | `host/realrun.py:84-101` |
-| `sent_log` 屬性與 append | `host/realrun.py:41,100-101` |
-| `late[]` 環形緩衝 `KEEP=8192`（`:27,38,76`）；`jitter()` 取最後 KEEP 個 | `host/realrun.py:125-132` |
-| tick thread 啟動時 `sys.setswitchinterval(5e-4)`——讀取執行緒要在 0.5 ms 內拿到 GIL | `host/realrun.py:46` |
+| `RealRunner._tick`：status → `host.tick` → 跳變守衛（`JUMP`＝2°、`ENABLE_GAP`＝3°，`:28-29`）→ `machine.send(q, t)` → `sent_log.append` | `host/served/realrun.py:84-101` |
+| `sent_log` 屬性與 append | `host/served/realrun.py:41,100-101` |
+| `late[]` 環形緩衝 `KEEP=8192`（`:27,38,76`）；`jitter()` 取最後 KEEP 個 | `host/served/realrun.py:125-132` |
+| tick thread 啟動時 `sys.setswitchinterval(5e-4)`——讀取執行緒要在 0.5 ms 內拿到 GIL | `host/served/realrun.py:46` |
 | `Recorder.tick_` 存的 `(t, q, setpoint, status.t, theta, status.q)` 與 `host.tick` 回傳的 q 相同 | `ident/log.py:134-136`；`Run.sent` 欄位 `:54` |
-| `Recording.sent` 與 `runner.sent_log` 綁定；`document(..., sent=)` 與 `sent_mismatch` 分支 | `host/realrecord.py:55,67,77,84-111,123-135,154` |
+| `Recording.sent` 與 `runner.sent_log` 綁定；`document(..., sent=)` 與 `sent_mismatch` 分支 | `host/served/realrecord.py:55,67,77,84-111,123-135,154` |
 | `certify.Walks.save_run(..., sent)` 轉手 | `host/safety/certify.py:123-125` |
 | `Run.read_t = stamp − theta`（讀取時刻的唯一定義） | `ident/log.py:66-69` |
 
@@ -100,25 +100,25 @@ P2.1、P2.2、P2.3、P2.4a、P2.4b **只依賴 HEAD**，可立刻開工。
 
 | 事實 | 證據 |
 |---|---|
-| `RealLive` 三條受保護執行緒（frames／commands／watch） | `host/reallive.py:65-67` |
-| `start()`、`stop()`、`_shutdown()`（只關一次）、`build()` | `host/reallive.py:75-78,80-88,189-195,272-288`（全檔 **288 行**） |
-| frame 以 `FRAME_HZ=30` 產生；產生失敗 12 次（`FRAME_FAILS`）放棄 | `host/realframe.py:24`；`host/reallive.py:37`（`FRAME_FAILS = 12`）、`host/reallive.py:198-222` |
-| 真機 frame 的 `host{…, link, tick, failed, late_frames}`、`driver`；hello 的 `machine=str(spec)` | `host/realframe.py:43,72-76` |
+| `RealLive` 三條受保護執行緒（frames／commands／watch） | `host/served/reallive.py:65-67` |
+| `start()`、`stop()`、`_shutdown()`（只關一次）、`build()` | `host/served/reallive.py:75-78,80-88,189-195,272-288`（全檔 **288 行**） |
+| frame 以 `FRAME_HZ=30` 產生；產生失敗 12 次（`FRAME_FAILS`）放棄 | `host/served/realframe.py:24`；`host/served/reallive.py:37`（`FRAME_FAILS = 12`）、`host/served/reallive.py:198-222` |
+| 真機 frame 的 `host{…, link, tick, failed, late_frames}`、`driver`；hello 的 `machine=str(spec)` | `host/served/realframe.py:43,72-76` |
 | 模擬 frame 的 `sim{}` 與 `q` 的來源（`joints.rounded(p.d.qpos[drawn(p).adr])`）、`base.pose`＝`p.pose()` | `host/report.py:238,242,244`（sim frame 的 `world = p.pose()`、`q` 與 `sim{}`；`:49,53-57` 為模組 docstring，已更正） |
 | `hostframe.block` 已帶 `qTarget`（`known(h.q)`）與 `q`（編碼器） | `host/hostframe.py:75-76` |
 | `hostframe.drawn(plant)` 需要 plant（子行程內才呼叫） | `host/hostframe.py:59-63` |
 | 真機 policy：`free` 只有 `("power","stop")`；`KINDS` 目前含 `claim`、`record` | `host/policy.py:35,49-50` |
-| `realcmd.admit`／`leads`／`run` 的分派鏈 | `host/realcmd.py:21-33,36-38,64-86` |
+| `realcmd.admit`／`leads`／`run` 的分派鏈 | `host/served/realcmd.py:21-33,36-38,64-86` |
 | `with_action` 之外的類型，`Policy.key` 回 `(type, None)` | `../hw-console/hwc/serve/policy.py:30-33` |
 
 ### 5.4 時鐘與編碼器座標框
 
 | 事實 | 證據 |
 |---|---|
-| `ClockSync.theta`＝G474 時間 − 主機時間；`theta = (off − up)/2`（假設上下行延遲對稱） | `host/clocksync.py:29,41` |
+| `ClockSync.theta`＝G474 時間 − 主機時間；`theta = (off − up)/2`（假設上下行延遲對稱） | `host/link/clocksync.py:29,41` |
 | `Host.sync = ClockSync()`；`host.tick` 先 `status.q + trim`；送出 `q − trim` | `host/host.py:126,136,179` |
 | `trim`＝`cal`（＋ level 估計，僅 `trims` 模式）；`_retrim` | `host/host.py:127-128,205-218` |
-| `host.cal = calib.zero_error`（開機）；rezero 替換 | `host/realsession.py:53-54`；`host/rezero.py:97` |
+| `host.cal = calib.zero_error`（開機）；rezero 替換 | `host/served/realsession.py:53-54`；`host/cal/rezero.py:97` |
 | SimMachine：`crank = q + zero`；`set_zero()` 不移動任何東西 | `host/machine.py:23-25,114-124` |
 | emu：`q = crank + err`、`zero = −err` | `host/emu/rig.py:65-67` |
 | `Status.off`＝G474 s − host tag，G474 的最小 playout 偏移 | `host/machine.py:66` |
@@ -167,7 +167,7 @@ P2.1、P2.2、P2.3、P2.4a、P2.4b **只依賴 HEAD**，可立刻開工。
 |---|---|---|---|
 | D-1（已被 12 §3.1 取代：`shadow` 進 `with_action`，列為 `shadow.on`／`shadow.off`） | 「`REAL_POLICY` free 加 `shadow`」暗示 `("shadow","on")`／`("shadow","off")` | `shadow` 不在 `with_action`（`policy.py:27`），`Policy.key` 對它回 `("shadow", None)`（`hwc/serve/policy.py:30-33`）；真機 `free` 目前**只有** `("power","stop")`（`policy.py:35`） | free 集合加 `("shadow", None)`；on／off 讀 `msg["action"]`（`realcmd.run` 內判斷） |
 | D-2 | `host.client` 套件的子命令（P1.3） | `host/client.py` 現為單檔 **293 行**（`:247-293` 是 `main`），再加就破 300 行 | **硬依賴 P1.3**；子命令由 12 的目錄自動產生（00-R5），不寫 `host/shadow/cli.py`（舊備案作廢） |
-| D-3 | `reallive` 鉤子「P1.7 未落地就放 `host/realrig.py`」 | `realrig.py` 是 P1.7 **新建**的檔（`02-architecture.md` P1.7 列），P1.7 沒落地時它不存在 | P1.7 一次建立 `companions: list` 掛鉤（10-C9、00 §7）；鉤子邏輯放 `host/shadow/attach.py`（`attach(live)`、`detach(live)`）並掛到 `companions`，`reallive.py` 只加 ≤4 行；P3.7 的 skip monitor 共用同一個掛鉤 |
+| D-3 | `reallive` 鉤子「P1.7 未落地就放 `host/served/realrig.py`」 | `realrig.py` 是 P1.7 **新建**的檔（`02-architecture.md` P1.7 列），P1.7 沒落地時它不存在 | P1.7 一次建立 `companions: list` 掛鉤（10-C9、00 §7）；鉤子邏輯放 `host/shadow/attach.py`（`attach(live)`、`detach(live)`）並掛到 `companions`，`reallive.py` 只加 ≤4 行；P3.7 的 skip monitor 共用同一個掛鉤 |
 | D-4 | `main.js` 「最多 3 行」 | `main.js` 現在已經 300 行（上限） | 硬依賴 P1.6，或先做抽取小 commit（§3） |
 | D-5 | F11：`tests/test_real_live.py:45,89` 可能已過期 | 已驗：`:45` 斷言 modes `['idle','script']`，而 `realframe.py:25` 輸出三個（idle／move／script）；`:88-91` 的「real-only host key 集合」寫 `{"joints","link","tick","failed"}`，但 `realframe.py:74-76` 另外加了 `drawn`、`late_frames`（並有 `targetJoints`／`target` 的條件差異） | 與設計稿一致：這兩處屬 P1.4／P1.5 修；P2.4c 只**新增** `shadow` 斷言，不改既有斷言的語意 |
 | D-6 | TapeHost「ZOH of last real Target.tag ≤ `t_plant + off − L_down`」 | `Target.tag` 在主機時鐘；`off` 是 G474 時鐘量。直接相加混了兩個時鐘 | 以主機時鐘定義：影子時間軸＝link 時間（tap 時間戳同一個 `Clock`：`linklog.py:72`）；`tick(t)` 取 `tag ≤ t − L_down − shift` 的最後一個 Target。其中 `L_down = off − θ`；因 `θ=(off−up)/2`（`clocksync.py:41`），`L_down = (off+up)/2`（推導：對稱假設下的單程延遲）。`shift` 見 §8.2 |
@@ -182,14 +182,14 @@ P2.1、P2.2、P2.3、P2.4a、P2.4b **只依賴 HEAD**，可立刻開工。
 
 ## 7. 命名（避免再多一個「twin」）
 
-「twin」已有四義：`twin/`（CAD 套件）、`host/realtwin.py`、agent API `window.twin`、felix launchd 標籤 `com.stewart2.twin`（CLAUDE.md「即時 twin」）。所以：
+「twin」已有四義：`twin/`（CAD 套件）、`host/served/realtwin.py`、agent API `window.twin`、felix launchd 標籤 `com.stewart2.twin`（CLAUDE.md「即時 twin」）。所以：
 
 | 用途 | 名稱 |
 |---|---|
 | Python 套件 | `host/shadow/` |
 | hello／frame key | `hello.shadow`、`frame.shadow` |
 | 指令 | `shadow` |
-| 線路環形緩衝 | `host/shadow/wiretap.py`（`WireTap`）——不叫 tape，避免撞 P4.3 的 `host/tape.py`（sp2.tape/1） |
+| 線路環形緩衝 | `host/shadow/wiretap.py`（`WireTap`）——不叫 tape，避免撞 P4.3 的 `host/tapes/tape.py`（sp2.tape/1） |
 | CSS token | `--stage-simghost`——`--stage-shadow` 已是接觸陰影不透明度（hw-console `tokens.css:124`，設計稿） |
 | 環境變數 | `SP2_SHADOW`（`"1"`／`"0"`，預設 `"0"` 直到 P2.9 簽核） |
 | npm script | `shadowfloor` |
@@ -205,7 +205,7 @@ felix，hub 行程（host.server --machine emu|real:<dev>）                子�
  reader ─────── LinkCore._pump ──┬─ RawLog.up      │                      ├─ Plant(None)＋wired(…, speed=F5_RPM_MAX)＋Runner(link=None)
                                  └─ WireTap.up ───┤                      ├─ TapeHost.tick：真機 TARGET 的 ZOH，平移 L_down
  shadow-feed thread（20 Hz）◄── drain ────────────┘                      ├─ 錨定排程（servo pull，每 2 s｜free）
-   ＋ θ、host.cal、runner.recent() ── Worker.call("feed") ─────────────►├─ metrics（host/shadow/metrics.py；統計＝host/tapestat.py）
+   ＋ θ、host.cal、runner.recent() ── Worker.call("feed") ─────────────►├─ metrics（host/shadow/metrics.py；統計＝host/tapes/tapestat.py）
    ◄──────── 最新 shadow block（dict）◄───────────────────────────────── └─ 回傳 frame.shadow 區塊
  frame thread（30 Hz）：frame["shadow"] = feed.block()（永不等待）
 ```
@@ -348,9 +348,9 @@ P2.8（受 U-P2-1 決定，大綱）
 |---|---|---|
 | 新增 | `host/shadow/__init__.py` | 只放 docstring：模組地圖。 |
 | 新增 | `host/shadow/wiretap.py`（≤ 80 行，stdlib only） | `class WireTap`：`CAP=16384`（約 10 s；1600 筆/s）；`down(data)`、`up(data)`、`add(direction, data)`、`drain(max_n=None) -> list[(t, dir, bytes)]`、`dropped`、`taken`。`deque` 加大小檢查：滿了就計數並返回；**永不 raise**。時間戳用 link 時鐘。 |
-| 改 | `host/linkcore.py` | `__init__` 加 `self.tap = None`（`:48` 旁）。`_write`：在 `self.log.raw.down(data)`（`:110-111`）之後 `if (tp := self.tap) is not None: tp.down(data)`；`_pump`：在 `self.log.raw.up(data)`（`:153-154`）之後同樣處理。兩處都在 `wlock`／`cond` 之外、與 raw log 同位置。約 4 行。 |
-| 改 | `host/realrun.py` | 刪 `sent_log`（`:41`）與 `:100-101`；新增 `recent(n=800) -> {"p99_ms","max_ms","overruns"}`（對 `late` 環取最後 n 個，與 `jitter()` 同一環，`:125-132`）。 |
-| 改 | `host/realrecord.py` | 刪 `Recording.sent`（`:55`）、`runner.sent_log` 的設定與重設（`:67,77`）、`document(..., sent=)` 參數與 `sent_mismatch` 分支（`:84-111`）、`make(..., sent)`（`:123-135`）、`save_soon` 傳 `rec.sent`（`:154`）。`extra.sent = round(run.sent[idx], 6)`（同樣的數字：F2）。`attach` 取 `machine.stats` 快照；`detach` 寫 `meta.wire = {"sent": Δ, "dropped": Δ, "dropped_qok": Δ, "bad_q": Δ}`（實際到達線路的紀錄）。 |
+| 改 | `host/link/linkcore.py` | `__init__` 加 `self.tap = None`（`:48` 旁）。`_write`：在 `self.log.raw.down(data)`（`:110-111`）之後 `if (tp := self.tap) is not None: tp.down(data)`；`_pump`：在 `self.log.raw.up(data)`（`:153-154`）之後同樣處理。兩處都在 `wlock`／`cond` 之外、與 raw log 同位置。約 4 行。 |
+| 改 | `host/served/realrun.py` | 刪 `sent_log`（`:41`）與 `:100-101`；新增 `recent(n=800) -> {"p99_ms","max_ms","overruns"}`（對 `late` 環取最後 n 個，與 `jitter()` 同一環，`:125-132`）。 |
+| 改 | `host/served/realrecord.py` | 刪 `Recording.sent`（`:55`）、`runner.sent_log` 的設定與重設（`:67,77`）、`document(..., sent=)` 參數與 `sent_mismatch` 分支（`:84-111`）、`make(..., sent)`（`:123-135`）、`save_soon` 傳 `rec.sent`（`:154`）。`extra.sent = round(run.sent[idx], 6)`（同樣的數字：F2）。`attach` 取 `machine.stats` 快照；`detach` 寫 `meta.wire = {"sent": Δ, "dropped": Δ, "dropped_qok": Δ, "bad_q": Δ}`（實際到達線路的紀錄）。 |
 | 改 | `host/safety/certify.py:123-125` | `save_run(self, call, run, trim, name, label, meta, out)`（去掉 `sent`；certify.py 不在 closure；注意它已是 **300 行**，只減不增）。 |
 
 **測試**
@@ -389,9 +389,9 @@ P2.8（受 U-P2-1 決定，大綱）
 
 | 動作 | 檔 | 內容 |
 |---|---|---|
-| 新增 | `host/shadow/events.py`（≤ 150 行；numpy＋`host.wire`） | `@dataclass(frozen=True)`：`Target(t_rx, tag, q)`、`Power(t, seq, action, leg)`、`Reply(t, seq, ok, text)`、`Origin(t, seq, turns)`、`Config(t, seq, crc)`、`Status(t_rx, seq, now, stamp[6], q[6], qok, state, drives, fault, off)`。`class Events: feed(records) -> list[Event]`，每方向一個 `wire.Decoder`（照 `linklog.replay` 的做法，`linklog.py:140-144`）；HEALTH 忽略。即時（子行程）與離線共用。 |
-| 新增 | `host/tapestat.py` | `stat(t, cmd, read, *, min_peak=MIN_PEAK) -> dict`：從 `host/legs/runstat.py:12-35` **逐位元搬**（預設值不變）。 |
-| 改 | `host/legs/runstat.py` | 變成 `from host.tapestat import MIN_PEAK, MAX_DELAY, stat  # shim until P4.5`。P4.3 擴充 tapestat，它是 run 統計的唯一家。 |
+| 新增 | `host/shadow/events.py`（≤ 150 行；numpy＋`host.link.wire`） | `@dataclass(frozen=True)`：`Target(t_rx, tag, q)`、`Power(t, seq, action, leg)`、`Reply(t, seq, ok, text)`、`Origin(t, seq, turns)`、`Config(t, seq, crc)`、`Status(t_rx, seq, now, stamp[6], q[6], qok, state, drives, fault, off)`。`class Events: feed(records) -> list[Event]`，每方向一個 `wire.Decoder`（照 `linklog.replay` 的做法，`linklog.py:140-144`）；HEALTH 忽略。即時（子行程）與離線共用。 |
+| 新增 | `host/tapes/tapestat.py` | `stat(t, cmd, read, *, min_peak=MIN_PEAK) -> dict`：從 `host/legs/runstat.py:12-35` **逐位元搬**（預設值不變）。 |
+| 改 | `host/legs/runstat.py` | 變成 `from host.tapes.tapestat import MIN_PEAK, MAX_DELAY, stat  # shim until P4.5`。P4.3 擴充 tapestat，它是 run 統計的唯一家。 |
 | 新增 | `host/shadow/metrics.py`（≤ 250 行；純 numpy） | `class Samples.add(status, theta, shadow_crank_at, cal, mask_reason)`：每條 stamp 有動的腿一個樣本，`τ = stamp − θ`；`class Window(t0, t1)`：每腿 rms／max／bias（rad）、`tapestat.stat(τ, shadow_deg, real_deg, min_peak=10)`、姿態 rms（`Host.fk`）；`Sliding(0.25)` 給 `now`；`class StateMachine(threshold)` 實作 §8.4。 |
 
 **測試**
@@ -435,11 +435,11 @@ P2.8（受 U-P2-1 決定，大綱）
 |---|---|---|
 | 新增 | `host/shadow/feed.py`（≤ 200 行；**不得 import mujoco／coal**） | `class ShadowFeed(live)`：`start()`、`close()`、`set(on)`、`block() -> dict\|None`、`hello()`。`shadow-feed` 執行緒 20 Hz：`WireTap.drain` → 讀 `live.session.host.sync.theta` 與 `host.cal`（不取 `runner.lock`：theta 是 float、`cal` 是整個替換，不會原地改）→ `runner.recent()` → `Worker("host.shadow.engine:Shadow", rig, cal, opts, qos=SHADOW_QOS).call("feed", …)`。同時只有一個 call 在飛；積壓上限 4 s，超過丟最舊並設 `gap`（子行程進 `lost` 並重新錨定）。快取區塊超過 0.5 s 沒更新，`block()` 回 `lost`（why「no answer from the shadow」）。`enabled(spec, rig)`：`SP2_SHADOW ∈ {"1","0"}`，預設 `"0"`；sim kind 與 crank-level（P2.8 前）永不啟用。`SHADOW_QOS = 0x11`（utility），`0x09`（background，只用 E 核）由 Q7 量測決定。 |
 | 新增 | `host/shadow/attach.py`（≤ 60 行） | `attach(live)`：啟用時建 `ShadowFeed`、把 `WireTap` 設到 `live.session.machine.tap`、`live.shadow = feed`、`feed.start()`；`detach(live)`：先摘 tap 再關 Worker。D-3 的備案載體。 |
-| 改 | `host/reallive.py`（288 行） | `__init__` 加 `self.shadow = None`；`build()`（`:272-288`）成功後 `attach(live)`；`_shutdown()`（`:189-195`）在 `session.close` 之前 `detach(live)`。≤ 4 行（上限 300；若 P1.x 已吃掉餘裕就改走 P1.7 的 `realrig.py` 通用 `companions` 鉤子）。 |
-| 改 | `host/realframe.py` | `frame()`（`:72-76`）加 `"shadow": live.shadow.block() if live.shadow else None`；`hello()`（`:41-46`）加 `shadow=feed.hello()`（無則 `None`）。 |
+| 改 | `host/served/reallive.py`（288 行） | `__init__` 加 `self.shadow = None`；`build()`（`:272-288`）成功後 `attach(live)`；`_shutdown()`（`:189-195`）在 `session.close` 之前 `detach(live)`。≤ 4 行（上限 300；若 P1.x 已吃掉餘裕就改走 P1.7 的 `realrig.py` 通用 `companions` 鉤子）。 |
+| 改 | `host/served/realframe.py` | `frame()`（`:72-76`）加 `"shadow": live.shadow.block() if live.shadow else None`；`hello()`（`:41-46`）加 `shadow=feed.hello()`（無則 `None`）。 |
 | 改 | `host/report.py` | sim 的 hello（`_hello` 的 `sim` 鍵，`:197-207`）與 sim frame（`:242` 的 return）都加 `"shadow": None`，同一套詞彙。 |
 | 改 | `host/verbtable.py`（P1.2；不碰 `host/policy.py`） | 加 12 §3.1 的 `shadow.on`、`shadow.off` 兩列（free、kinds emu／real）；`shadow` 加進 `with_action`，所以不需要 D-1 的 `("shadow", None)` 繞法。 |
-| 改 | `host/realcmd.py` | `run()`（`:64-86`）加 `elif kind == "shadow": live.shadow_cmd(msg["action"] == "on")`（action 只接受 `on`／`off`，否則 `ValueError`）；`live` 無影子（未啟用）時回拒「shadow disabled: SP2_SHADOW=0」。關閉＝摘 tap＋關 Worker gate，不再有成本。sim 端由 `host/commands.py:78` 的未知類型分支回拒（訊息改為 "the sim has no shadow"，另加測試）。 |
+| 改 | `host/served/realcmd.py` | `run()`（`:64-86`）加 `elif kind == "shadow": live.shadow_cmd(msg["action"] == "on")`（action 只接受 `on`／`off`，否則 `ValueError`）；`live` 無影子（未啟用）時回拒「shadow disabled: SP2_SHADOW=0」。關閉＝摘 tap＋關 Worker gate，不再有成本。sim 端由 `host/commands.py:78` 的未知類型分支回拒（訊息改為 "the sim has no shadow"，另加測試）。 |
 | 改 | （無檔案改動） | `shadow on`／`shadow off` 由 `host/client/cli.py` 從目錄產生；狀態用 `host.client frame` 讀 `frame.shadow`（不另立 `status` 子命令）。 |
 | 新增 | `host/shadow/floor.py` | `measure(exercise, seconds) -> dict`：起一個 booted emu hub，跑 `excite` scale 0.25／0.5／1.0、10 s 保持、Enable／Stop／Release 循環，蒐集 ≥ 60 個窗口，寫 `web/assets/shadow_floor.json`。`package.json` 加 `"shadowfloor": "sh tools/run.sh 4 uv run python -m host.shadow.floor"`。 |
 | 改 | `tests/test_real_no_sim_imports.py:10` | `MODULES` 加 `host.shadow.feed`、`host.shadow.wiretap`、`host.shadow.events`、`host.shadow.metrics`。 |
@@ -555,7 +555,7 @@ P2.8（受 U-P2-1 決定，大綱）
 - **P0**：影子讀即時的 `host.cal`，不讀校準檔，與 calstore 無衝突；floor 資產不是校準資料。
 - **P1**：P1.2 加 `shadow` 動詞（觀察類）；P1.3 加 client 子命令；P1.5 提供 `hello.kind`（pill）與 frame key，P2 在旁加 `shadow`，`test_real_live.py:45,88-91` 的過期斷言由 P1.4／P1.5 修；P1.6：`main.js` 行數預算、晶片放 machinepill 旁；P1.7：`companions` 鉤子（`realrig.py`）；P1.10 是 P2.9 的前提。
 - **P3**：不依賴「Applied latency」；以 `off − θ`（`clocksync.py:41`）取代；P3.7 的 skip monitor 可共用 companions 鉤子。
-- **P4**：P4.1 路徑（`web/assets`）；P4.2 `SP2_SHADOW` 進 `env/<svc>.env`，且真機 hub 必須帶 `--log ~/sp2-state/logs`（raw log 餵 P2.7）；P4.3 擴充 `host/tapestat.py`，其 replay kinds 畫 `extra.shadow`；P4.5 刪 `host/legs/runstat.py` shim；P4.6 把 floor、狀態、unmodelled 寫進 `docs/simulation.md`。
+- **P4**：P4.1 路徑（`web/assets`）；P4.2 `SP2_SHADOW` 進 `env/<svc>.env`，且真機 hub 必須帶 `--log ~/sp2-state/logs`（raw log 餵 P2.7）；P4.3 擴充 `host/tapes/tapestat.py`，其 replay kinds 畫 `extra.shadow`；P4.5 刪 `host/legs/runstat.py` shim；P4.6 把 floor、狀態、unmodelled 寫進 `docs/simulation.md`。
 - **P5**：真機階梯期間顯示影子狀態，不作為閘。Balance 啟用 level trim 時，影子零點改跟 `host.trim`（D-8）。
 
 ## 13. stamp day 備忘（不屬於 P2）

@@ -1,4 +1,4 @@
-"""calrun.zero.apply{source: skip} (host/skipapply.py): the refusals that come before any store or re-zero are pure: no pending skip, a stale one,
+"""calrun.zero.apply{source: skip} (host/cal/skipapply.py): the refusals that come before any store or re-zero are pure: no pending skip, a stale one,
 legs that are not the pending skip's, legs that moved since the second still. The write itself (the store, the re-zero) is the emu gate's (X2)."""
 
 from __future__ import annotations
@@ -9,9 +9,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host import skipapply
+from host.cal import skipapply
 from host.refused import Refused
-from host.skipmonitor import Pending
+from host.cal.skipmonitor import Pending
 
 Q2 = [0.0, 0.0, 0.02, 0.0, 0.0, 0.0]
 

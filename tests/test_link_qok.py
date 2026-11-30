@@ -6,12 +6,12 @@ import time
 import numpy as np
 import pytest
 
-from host import wire
-from host.calib import IDENTITY
-from host.linkio import Clock, EventLog
+from host.link import wire
+from host.cal.calib import IDENTITY
+from host.link.linkio import Clock, EventLog
 from host.machine import Status
-from host.realmachine import RealMachine
-from host.realsession import Session
+from host.served.realmachine import RealMachine
+from host.served.realsession import Session
 from tests.fake_g474 import FakeG474
 from tests.linkkit import IDENTITY_CRC, StubPipe, machine, until
 from tests.test_realsession_safety import StubMachine, _read

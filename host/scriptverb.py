@@ -1,13 +1,15 @@
 """The script verbs, one handler each (P1.14b2; docs/unify-plan/12 §3.3): `script` (a run; its pause and resume) and `stopScript`.
 
 The backend is the machine and rig the live object is served on: the simulated machine (host/commands.py's session: a certified run on
-the sim's host), the real platform (host/realscripts.py) or the crank-level rig (host/rigverbs.py, the engine's lock). The two command
-tables (host/commands.py for sim, host/realcmd.py for real) call these and nothing else for these verbs.
+the sim's host), the real platform (host/served/realscripts.py) or the crank-level rig (host/rig/rigverbs.py, the engine's lock). The two command
+tables (host/commands.py for sim, host/served/realcmd.py for real) call these and nothing else for these verbs.
 """
 
 from __future__ import annotations
 
-from . import realscripts, rigverbs, verbs
+from .served import realscripts
+from .rig import rigverbs
+from . import verbs
 from .backends import SIM, where
 from .host import Hold
 from .scripts import SCRIPTS

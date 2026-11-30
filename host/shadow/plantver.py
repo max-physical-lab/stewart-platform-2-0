@@ -23,7 +23,7 @@ def fit_from_calibration(choice: str, path=None) -> dict | None:
         raise ValueError(f"plant {choice!r}: one of {NOMINAL}, {CALIBRATED}")
     from host import paths  # the calibration file's place
     from host.applied import Applied
-    from host.calstore import CalStore
+    from host.cal.calstore import CalStore
 
     path = Path(paths.calibration_path() if path is None else path)
     ap = Applied.load(path)

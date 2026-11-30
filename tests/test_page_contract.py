@@ -72,7 +72,7 @@ def test_frame_has_the_sections_the_page_reads(session):
 def test_the_pages_word_defaults_are_the_hosts():
     """web/control/hostwords.js holds the numbers a page says before hello: each default must be the host's value
     (hello sends the host's, so a page only differs before the first hello, and then it should not be a copy)."""
-    from host.fwcfg import const
+    from host.link.fwcfg import const
     from host.world import FLICK, PUSH_S
 
     src = (ROOT / "web/control/hostwords.js").read_text()

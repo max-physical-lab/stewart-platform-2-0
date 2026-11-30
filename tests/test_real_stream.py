@@ -1,4 +1,4 @@
-"""host/realstream.py and the platform branch of host/streamverb.py: the real platform's stream follows its target through the simulation's
+"""host/served/realstream.py and the platform branch of host/streamverb.py: the real platform's stream follows its target through the simulation's
 own stream filter (host/streambudget.py stream_filter: StreamBudget at the setpoint's pose), and refuses, before anything changes, a machine not
 on or a pose where the machine rests that the budget does not hold. The unit tests stub the filter's budget (CrankBudget, or a stub that holds
 nothing); the last test builds the real one on the built assets (X76: the 6-D table it replaces held no cell at all)."""
@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from host import streambudget, streamverb
-from host.realstream import Stream
+from host.served.realstream import Stream
 from host.setpoint import StreamFilter
 from host.streamparts import CrankBudget, GravityLimit
 
@@ -78,7 +78,7 @@ def test_a_stream_starts_where_the_host_rests_on_the_filter_it_was_given(monkeyp
 
 
 def test_a_running_stream_sends_a_retarget_to_the_wall_not_to_the_host():
-    """The host follows only what the wall certified (host/realwall.py): a new target is walked, never set on the mode directly."""
+    """The host follows only what the wall certified (host/served/realwall.py): a new target is walked, never set on the mode directly."""
     mode = Stream(crank_filter(), t0=0.0)
     session = SimpleNamespace(host=SimpleNamespace(mode=mode), runner=SimpleNamespace(lock=threading.Lock()))
     walked = []

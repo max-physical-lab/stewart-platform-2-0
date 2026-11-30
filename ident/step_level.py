@@ -11,7 +11,7 @@ import numpy as np
 
 from . import calibrate as C
 from . import level
-from host.calfile import Outcome
+from host.cal.calfile import Outcome
 from .ctx import Ctx
 from .homing import Homing
 

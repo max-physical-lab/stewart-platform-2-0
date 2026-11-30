@@ -169,7 +169,7 @@ async def _close(app: web.Application) -> None:
 
 async def _warm(app: web.Application) -> None:
     """The worker started with the server and its collision meshes built by one question, in the background (the server serves
-    meanwhile): on a cold hub the first target check took 5.80 s, the next ones 0.015 s (felix 11-30; host/realwarm.py)."""
+    meanwhile): on a cold hub the first target check took 5.80 s, the next ones 0.015 s (felix 11-30; host/served/realwarm.py)."""
     def first() -> None:
         try:
             app[INSPECTOR].ask("report", {"pose": [0.0] * 6})

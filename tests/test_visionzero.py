@@ -1,4 +1,4 @@
-"""host/visionzero.py: Calibrate from the camera. Two trusted stills that agree give the truth (read + e); the legs off by LIMIT or more are
+"""host/camera/visionzero.py: Calibrate from the camera. Two trusted stills that agree give the truth (read + e); the legs off by LIMIT or more are
 re-zeroed through calwrites._zero (the one rezero), and a third still checks them. Stills that disagree, or no trusted still, apply nothing.
 The stills and the re-zero are faked (no camera, no machine here)."""
 
@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from host import visionzero
+from host.camera import visionzero
 from ident.skiprule import LIMIT
 
 

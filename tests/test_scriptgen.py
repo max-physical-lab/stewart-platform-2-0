@@ -1,11 +1,12 @@
-"""host/scriptgen.py and its place in host/realscripts.py: generated motions (wave, brown, chirp) rest on home at both ends and peak at
+"""host/scriptgen.py and its place in host/served/realscripts.py: generated motions (wave, brown, chirp) rest on home at both ends and peak at
 `amp`; their numbers come from a command like Excite's; the one speed rule (`speed`: min(vmax, the host's ceiling)) slows a script that
 turns a crank faster (the same path, in more time). On the served (emulated) machine: tests/test_real_scripts.py."""
 
 import numpy as np
 import pytest
 
-from host import realscripts, scriptgen
+from host.served import realscripts
+from host import scriptgen
 from ident.calibrate import HOME
 
 AMP = np.array([5, 5, 10, 3, 3, 4.0])
@@ -54,7 +55,7 @@ def test_a_script_is_slowed_to_the_crank_acceleration_cap_and_the_guard_passes_i
     from host.safety import accel
     from host.dynamics import Dynamics
     from host.rate import RATE
-    from host.realtwin import rig_of
+    from host.served.realtwin import rig_of
 
     fast = realscripts.build("wave", realscripts.params("wave", {"amp": [0, 0, 15, 8, 0, 0], "hz": 4, "secs": 3, "mix": 1, "ramp": 1}))
     got = scriptgen.speed(fast, HOME, RATE, None)

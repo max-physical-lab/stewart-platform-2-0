@@ -14,8 +14,9 @@ import math
 from .host import Hold
 from .motion import as_pose
 from .plan import plan_path
-from .rigdata import MOVE_SPEED
-from . import calreads, disturb, powerverb, rangeverb, scriptverb, streamverb, verbs, world
+from .rig.rigdata import MOVE_SPEED
+from .cal import calreads
+from . import disturb, powerverb, rangeverb, scriptverb, streamverb, verbs, world
 from .safety import modegate
 
 
@@ -35,7 +36,7 @@ def mode(live, page, msg: dict) -> None:
 
 def move(live, page, msg: dict) -> None:
     """Go: modeless (04 P1.4): a Go from another mode enters Move first (at once: not homing); a dry one plans only."""
-    speed = float(msg.get("speed", MOVE_SPEED["platform"]))  # the one share of the budget (host/rigdata.py MOVE_SPEED)
+    speed = float(msg.get("speed", MOVE_SPEED["platform"]))  # the one share of the budget (host/rig/rigdata.py MOVE_SPEED)
     if not 0 < speed <= 1:
         raise ValueError(f"speed {msg['speed']!r}: want 0 < speed ≤ 1 (of the fastest move)")
     target = as_pose(msg["target"])

@@ -9,8 +9,8 @@ import tty
 
 import numpy as np
 
-from host import wire
-from host.linkio import FdTransport, LinkClosed
+from host.link import wire
+from host.link.linkio import FdTransport, LinkClosed
 from host.machine import Status
 
 
@@ -77,7 +77,7 @@ class FakeG474:
                 elif isinstance(m, wire.ConfigCmd):
                     self.configs.append(m)
                     self.ack = m.seq
-                    if self.refuse_config is not None or self.state not in ("off", "booting"):  # the CONFIG rule (host/wire.py)
+                    if self.refuse_config is not None or self.state not in ("off", "booting"):  # the CONFIG rule (host/link/wire.py)
                         self._put(wire.Reply(m.seq, False, self.refuse_config or f"config: not while {self.state}"))
                         continue
                     self.cfg = self.cfg if self.sticky_cfg else m.crc

@@ -12,9 +12,10 @@ import aiohttp
 import numpy as np
 from aiohttp.test_utils import TestClient, TestServer
 
-from host import machsel, reallive
+from host import machsel
+from host.served import reallive
 from host.opening import Opening
-from host.realsession import Session
+from host.served.realsession import Session
 from host.server import make_app
 from hwc.serve.app import HUB
 
@@ -185,7 +186,7 @@ class SlowEnable:
 
 def enable_at_rest(s, timeout: float = 30.0) -> None:
     """Enable once the platform has come to rest (the G474 refuses while it moves, 'moving': a stop's braking and the plant's settling take
-    a moment). A booted emulator's session needs it: the host brakes a machine it finds on at connect and never resumes it (host/linksup.py)."""
+    a moment). A booted emulator's session needs it: the host brakes a machine it finds on at connect and never resumes it (host/link/linksup.py)."""
     end = s.clock.now() + timeout
     while True:
         try:

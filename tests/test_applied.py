@@ -10,7 +10,7 @@ import numpy as np
 from plant.camera import Camera
 from host.applied import Applied
 from ident import skipwatch as SW
-from host.calfile import STEPS, CalFile, Outcome
+from host.cal.calfile import STEPS, CalFile, Outcome
 from vision.intrinsics import Intrinsics, to_model
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -30,7 +30,7 @@ def ok(**kw) -> Outcome:
 
 
 def make(tmp_path, upto: str, name: str | None = None) -> Path:
-    """A calibration file whose steps up to `upto` passed, with their sections (host/calfile.py: the run's order)."""
+    """A calibration file whose steps up to `upto` passed, with their sections (host/cal/calfile.py: the run's order)."""
     path = tmp_path / f"{name or upto}.json"
     f = CalFile(path, "sim")
     for s in STEPS[: STEPS.index(upto) + 1]:
@@ -114,7 +114,7 @@ def test_module_imports_without_mujoco():
 
 
 def test_a_flat_calibration_applies_nothing(tmp_path):
-    """A flat file (legmap, sign, zero: host/calib.py's; no bring-up steps, no `kind`) applies nothing: the real hub starts on it."""
+    """A flat file (legmap, sign, zero: host/cal/calib.py's; no bring-up steps, no `kind`) applies nothing: the real hub starts on it."""
     p = tmp_path / "calibration.json"
     p.write_text(json.dumps({"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1] * 6, "turns": [0] * 6, "zero": [0.0] * 6}))
     assert Applied.load(p) == Applied()

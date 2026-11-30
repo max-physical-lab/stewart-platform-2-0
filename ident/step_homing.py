@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import numpy as np
 
-from host.calfile import Outcome
+from host.cal.calfile import Outcome
 from .calibrate import HOME
 from .ctx import Ctx
 

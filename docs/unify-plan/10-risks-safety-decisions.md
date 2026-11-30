@@ -43,11 +43,11 @@
 | V12 | **felix 的 `z-wt` 版 daemon 沒有訊號處理**（grep `SIGTERM|Terminated|signal` 為空）；main 的 daemon 有 `terminating()`（SIGTERM/SIGHUP 轉為例外、先停機再關 session）。所以對 felix 現行 daemon 只能用 `lg quit` 或 `kill -INT`，不能用普通 SIGTERM。 | `felix:cd ~/tmp/sp2/z-wt && grep -n "SIGTERM\|Terminated\|signal" host/legs/daemon.py`（空）；`host/legs/daemon.py:76,191,205` |
 | V13 | `lg quit` 是以 `cmd` 檔傳指令、1.5 s 後用 `pgrep` 確認；`lg start` 預設從 `z-wt` 啟 repo 的 daemon，`SP2_CALIBRATION` 指向 `~/tmp/sp2/calibration.current.json`。 | `felix:cat ~/tmp/sp2/bin/lg` |
 | V14 | `~/sp2-state` 在 felix 尚不存在；`~/tmp/sp2/calibrations/` 有 15 份快照、另有 2 份 `calibration.pre-*`（合計 17，與設計一致）；`~/tmp/sp2/runs/` 有 266 個項目。 | `felix:ls ~/sp2-state`（No such file）；`felix:ls ~/tmp/sp2/calibrations \| wc -l` |
-| V15 | `calib.save` 只寫 7 個 key（version、legmap、sign、turns、zero、current_ma、meta），這是「寫回會丟其他段落」的來源；寫檔本體用 tmp 檔加 fsync 加 `os.replace`（原子，但沒有鎖、沒有 rev、沒有歷史）。 | `host/calib.py:81-83`、`:162-177` |
-| V16 | 動詞白名單目前有兩份手抄：`ACTIONS` 在 `realcmd.py:18` 與 `wiremsg.py:22`，內容相同。 | `host/realcmd.py:18`；`host/wiremsg.py:22` |
-| V17 | 300 行貼線的檔：`web/control/main.js` 300、`host/live.py` 300、`host/reallive.py` 288、`host/realsession.py` 269。`tests/test_repo_rules.py:23` 的 `OVER` 是空字典，意思是任何超線都是新違規。 | `wc -l`；`tests/test_repo_rules.py:23` |
+| V15 | `calib.save` 只寫 7 個 key（version、legmap、sign、turns、zero、current_ma、meta），這是「寫回會丟其他段落」的來源；寫檔本體用 tmp 檔加 fsync 加 `os.replace`（原子，但沒有鎖、沒有 rev、沒有歷史）。 | `host/cal/calib.py:81-83`、`:162-177` |
+| V16 | 動詞白名單目前有兩份手抄：`ACTIONS` 在 `realcmd.py:18` 與 `wiremsg.py:22`，內容相同。 | `host/served/realcmd.py:18`；`host/link/wiremsg.py:22` |
+| V17 | 300 行貼線的檔：`web/control/main.js` 300、`host/live.py` 300、`host/served/reallive.py` 288、`host/served/realsession.py` 269。`tests/test_repo_rules.py:23` 的 `OVER` 是空字典，意思是任何超線都是新違規。 | `wc -l`；`tests/test_repo_rules.py:23` |
 | V18 | `cad/hardware.json:2` 寫 `crank_len: 108.6`；CLAUDE.md 的 68.8 mm 是舊值。 | `cad/hardware.json:2` |
-| V19 | `host/calstore.py`、`host/safety/powerrules.py`、`host/verbs.py`、`deploy/` 今天都不存在（`ls` 回 No such file）；本計畫所有步驟皆從零建立。 | `ls host/calstore.py host/safety/powerrules.py host/verbs.py deploy` |
+| V19 | `host/cal/calstore.py`、`host/safety/powerrules.py`、`host/verbs.py`、`deploy/` 今天都不存在（`ls` 回 No such file）；本計畫所有步驟皆從零建立。 | `ls host/cal/calstore.py host/safety/powerrules.py host/verbs.py deploy` |
 
 **推論（未驗證，標記為假設）**：V9 顯示六條腿都沒回應且 `drives=off`，驅動器的 24 V 很可能是關的。若是，依 V7，切換後第一次上電的順序必須是：你打開 24 V，**然後**在 G474 為 `off` 時 reset 或重送 CONFIG，之後才允許 Enable（見 §3 H1a）。切換 runbook 的第 3 步會要求你現場確認。
 
@@ -220,7 +220,7 @@
 | C4 | **record 動詞**：P1.2 保留 `record` 列；P5 D13 以 `script`/`mode` 的 `record` 欄位取代 `{type:record}` | P1.2 就採用 D13 |
 | C5 | **8740 的消費者**：P1.8 把 camd `legs_status`、boardrun、skipwatch、skiplanding 改接 hub client；P3.2、P3.6、P3.7 之後又全部刪或重寫 | P1.8 從 camd 刪 `legs_status`（`boardcal.retime` 已用 run ticks），切換時停 skiplanding（§4 步驟 4）。`boardrun go` 與 `skipwatch check` **凍結、不移植**，直到 P3.6/P3.7。因此 P1.10 到 P3.6 之間板錄製與 skip 檢查不可用（U14）。這避免每個消費者寫兩次 |
 | C6 | **影子模組名**：P2 用 `host/shadow/{wiretap,metrics,replay}`；P4 用 `host/twin/…` | 用 P2 的名字（`twin` 已有四種意思）；修正 P4 的引用 |
-| C7 | `host/tapestat.py` 有兩個建立者（P2.4a 與 P4.3c） | 先到的建立它，做成對 `runstat` 的逐位元搬移；後到的只擴充。P4.3c 的 `ticks(which=…)` 與保留最後一筆樣本是加法。單一擁有檔 |
+| C7 | `host/tapes/tapestat.py` 有兩個建立者（P2.4a 與 P4.3c） | 先到的建立它，做成對 `runstat` 的逐位元搬移；後到的只擴充。P4.3c 的 `ticks(which=…)` 與保留最後一筆樣本是加法。單一擁有檔 |
 | C8 | **Ghost API**：P2.1 是 `makeGhost(app,{token,opacity,name,order})`；P4.3f 是 `makeGhost(ctx,{tint})`；token 為 `--stage-simghost` 對 `--stage-compare` | 用 P2.1 的簽名；replay 傳 `{token:'--stage-compare'}`；兩個 token 在同一個 hw-console commit 加入 |
 | C9 | `reallive.py`（288 行，V17）被四個工作串拆：P1.7（`realrig`、`realstops`）、P2.4c（`companions`）、P3.7（skipmonitor）、P5.2（`realdrive`） | P1.7 一次完成整個拆分：`realrig.py`、`realstops.py`、`realdrive.py`（watch、drive、hold），加 `companions: list` 掛鉤。P2、P3、P5 只往這些檔案新增 |
 | C10 | **真機路徑 import 守衛**：P1.8 把 `realsession`、`reallive` 加進 `MODULES`，但它們今天經 `realrecord`→`record`→`plant.plant` 與 `hostframe` 載入 mujoco（[設計 07 F4]） | 把 P4.3d 的 `realrecord` import 瘦身加上 `hostframe` 瘦身提前到 P1.8；模組只在「讓它通過」的同一個 commit 加進 `MODULES` |
@@ -283,11 +283,11 @@ flowchart LR
 
 | 檔案（現行行數） | 擁有者順序 |
 |---|---|
-| `host/reallive.py`（288） | P1.3 租約 → **P1.7 拆檔（C9：`realrig`／`realstops`／`realdrive`）** → P1.11 → P2.4c `companions` → P3.7 → P5.2/P5.4（只改 `realdrive`） |
-| `host/realcmd.py`（97） | P1.2 → P1.3 → P1.4 → P1.7（`legs`、`calrun`）→ P1.9b（`fw`）→ P1.11（agentArm）→ P2.4c（`shadow`）→ P3.5（`cal`／`calrun` dispatch）→ P5.5（modes） |
+| `host/served/reallive.py`（288） | P1.3 租約 → **P1.7 拆檔（C9：`realrig`／`realstops`／`realdrive`）** → P1.11 → P2.4c `companions` → P3.7 → P5.2/P5.4（只改 `realdrive`） |
+| `host/served/realcmd.py`（97） | P1.2 → P1.3 → P1.4 → P1.7（`legs`、`calrun`）→ P1.9b（`fw`）→ P1.11（agentArm）→ P2.4c（`shadow`）→ P3.5（`cal`／`calrun` dispatch）→ P5.5（modes） |
 | `host/verbtable.py`／`host/routetable.py`（新） | P1.2 建立；之後各步只追加列（推導函式 `host/verbs.py` 同期建立） |
-| `host/realsession.py`（269） | P0.3/P0.6 → P1.1 → P1.4 → P3.9 → P5.1（刪 `set_mode`、`_balance`）→ P5.5 |
-| `host/realframe.py` | P1.4 → P1.5 → P2.4c → P5.4 |
+| `host/served/realsession.py`（269） | P0.3/P0.6 → P1.1 → P1.4 → P3.9 → P5.1（刪 `set_mode`、`_balance`）→ P5.5 |
+| `host/served/realframe.py` | P1.4 → P1.5 → P2.4c → P5.4 |
 | `web/control/main.js`（300） | P1.0（預拆到 ≤285，13 §A1）→ P2.1（+1 行）→ P1.6（降到 ≤280）→ P2.5 → 之後無 |
 | `host/live.py`（300） | P1.3（+1）→ P5.1（淨 ≤0） |
 | `ident/calfile.py` | P0.2 → P0.4 → P3.4（抽出 `provenance`、`step_status`） |

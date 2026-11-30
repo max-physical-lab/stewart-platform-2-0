@@ -1,14 +1,15 @@
 """X32 recorders on the emulator (camera emu-marks, the emulator's marker rows): the camera stage's still and the platform leg-mapping probe
-are pose-hold recordings through the hub; collect reads each tape's dwells (host/calmarks.py), and the probe's analysis (ident/step_homing.py
+are pose-hold recordings through the hub; collect reads each tape's dwells (host/cal/calmarks.py), and the probe's analysis (ident/step_homing.py
 analyse_legmap_probe) finds the emulator's wiring, which is the identity (machsel: the emulator's calibration is the identity wiring).
 The emulator loads the simulator (Plant: the stale-assets gate; X2: after the stamp, by the x2-rerun runner removed in 3417ee79)."""
 
 import numpy as np
 
 from kin.crank import CrankIK
-from host import calmarks, realrecord
+from host.cal import calmarks
+from host.served import realrecord
 from host import client as hc
-from host.realtwin import rig_of
+from host.served.realtwin import rig_of
 from ident import legmap_pose
 from ident.calibrate import HOME
 from ident.ctx import Ctx

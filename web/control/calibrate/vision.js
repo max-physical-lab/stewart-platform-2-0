@@ -1,14 +1,14 @@
-// The Calibrate window's Vision mode (user 11-30; host/visioncal.py): how far each leg's reading is from where the camera sees the plate.
+// The Calibrate window's Vision mode (user 11-30; host/camera/visioncal.py): how far each leg's reading is from where the camera sees the plate.
 //   board     whether the camera sees the calibration board now: corners and trust, or why not ("board not detected" in red)
 //   Live|Off  the host's (cal.vision.live): Live measures back to back and the timeline draws each leg's true − read (°) and the still's
 //             reprojection rms (px, shaded past the trust limit); Off: Measure takes one, its table shows per leg
 //   Calibrate when a leg is off by the host's limit (limit_deg, the skip rule's) or more: calrun.vision.apply re-zeroes those legs to where
-//             the camera sees them and checks (host/visionzero.py); the bar shows the host's progress (a still's frames, the judge, the
+//             the camera sees them and checks (host/camera/visionzero.py); the bar shows the host's progress (a still's frames, the judge, the
 //             re-zero) while it or a Measure runs, the line under it the job's outcome
 //   τ         the camera's time offset (cal.vision tau: the store's, kept across hub restarts): its value ± σ and the rows it came from,
 //             or that it is not measured (Live rows then trusted only near rest); Measure τ (Live, cal.vision.tau) estimates it from
 //             the motion Live saw; under the timeline the last row's speed, σ and why it is or is not trusted
-//   Follow    the host's (calrun.vision.follow, host/visiontrim.py): Live on and its trusted rows trim each leg the camera sees off, as
+//   Follow    the host's (calrun.vision.follow, host/camera/visiontrim.py): Live on and its trusted rows trim each leg the camera sees off, as
 //             increments in any state (a move, Stream, Balance, Auto); the line under it says its last increments
 //   Download  every row this page has seen, as JSON or CSV
 // The page computes nothing: the rows are the host's (cal.vision {since}), polled while the window shows this mode.

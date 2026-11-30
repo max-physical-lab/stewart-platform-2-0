@@ -14,8 +14,8 @@ session's life are hw-console's (hwc.serve.app: `make_app(Config(...))`); this m
   (a cold build takes 5–20 s: host/warming.py) and parks while no page is connected or the user paused it; parked or
   stopped, it is written to disk and a restarted server goes on from it (host/snapshot.py: same code and assets only, else
   a cold build); every page sees the same machine. The commands' queue and the lease know this machine's vocabulary from
-  host/policy.py. With `--machine emu|real:<dev>` the session is the real machine's (host/reallive.py): this process owns its link,
-  never parks, pages watch and a page commands only after `claim` (host/realcmd.py); scripts are clients of it too;
+  host/policy.py. With `--machine emu|real:<dev>` the session is the real machine's (host/served/reallive.py): this process owns its link,
+  never parks, pages watch and a page commands only after `claim` (host/served/realcmd.py); scripts are clients of it too;
 - /api/: the robot's id and hash (the pages' boot), the pages' geometry questions (host/inspect.py: the collision report, a joint turned alone, the heat field),
   answered by space/; the joints at a pose (host/place.py: the pages run no IK, they draw from joints); the agent page's
   simulated runs (host/simulate.py: a script on the plant);
@@ -44,7 +44,9 @@ from hwc.serve.app import HUB, Config, Hub, make_app as hwc_app, run_app
 
 from plant.plant import ASSETS
 
-from . import camproxy, deployinfo, hubs, inspect, leasing, machsel, paths, place, reallive, robotjson, routetable, simulate, snapshot, verbs, warming
+from .camera import camproxy
+from . import deployinfo, hubs, inspect, leasing, machsel, paths, place, robotjson, routetable, simulate, snapshot, verbs, warming
+from .served import reallive
 from .live import Live
 from .opening import Opening
 from .policy import POLICY
@@ -72,7 +74,7 @@ def _with_lease(live: Live, lease) -> Live:
 
 
 def real_config(spec: machsel.MachineSpec, opening: Opening | None = None) -> Config:
-    """The same hooks for the real (or emulated) machine (host/reallive.py): nothing is kept (the machine is the state), a page is
+    """The same hooks for the real (or emulated) machine (host/served/reallive.py): nothing is kept (the machine is the state), a page is
     read-only until it claims the lease (its kind's policy: verbs.policy_for), and a host that died is not rebuilt by the next page: the server restarts.
     No agent gate: an agent drives the real machine under the lease like a page (user 11-30: the user is told aloud, not asked by a button)."""
     last: list = []
@@ -94,7 +96,7 @@ FATAL_CODE = 75  # EX_TEMPFAIL: launchd's KeepAlive {SuccessfulExit = false} res
 
 def fatal_exit(flush_s: float = 0.5) -> None:
     """A fatal real session closed (its drives told stop): the pages are told (flush_s for the loop to send it), then the process
-    ends with FATAL_CODE and launchd starts it anew; a new server begins braked (host/linksup.py). No restart verb: one mechanism."""
+    ends with FATAL_CODE and launchd starts it anew; a new server begins braked (host/link/linksup.py). No restart verb: one mechanism."""
     time.sleep(flush_s)
     os._exit(FATAL_CODE)
 
@@ -144,7 +146,7 @@ MOUNTS: dict[str, Callable[[MountCtx], object]] = {
     # /api/simulate: the agent page's runs (host/simulate.py: a MuJoCo session in this process); only the simulated server serves it (00-R9)
     "simulate": lambda c: simulate.add_routes(c.app),
     "runs": lambda c: c.app.router.add_static("/runs/", c.runs),
-    "camera": lambda c: camproxy.add_routes(c.app),  # /api/camera/*: camd's status, snap and stream (06 §6.5; host/camproxy.py)
+    "camera": lambda c: camproxy.add_routes(c.app),  # /api/camera/*: camd's status, snap and stream (06 §6.5; host/camera/camproxy.py)
 }
 
 
@@ -180,7 +182,7 @@ def main() -> None:
         result = preflight.check(spec)
         print(json.dumps(result, indent=1))
         sys.exit(0 if result["ok"] else 1)
-    real = spec.kind != "sim"  # the machine's session (host/reallive.py): the pages watch it, the lease says who commands it
+    real = spec.kind != "sim"  # the machine's session (host/served/reallive.py): the pages watch it, the lease says who commands it
     if real:
         reallive.FATAL_EXIT = fatal_exit
     qos.interactive()  # the loop that sends the frames, ahead of batch work too

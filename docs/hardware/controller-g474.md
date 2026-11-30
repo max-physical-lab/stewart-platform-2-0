@@ -75,7 +75,7 @@ STM32G474 ──┤                  └─ ID3 (leg_2)
   | 請求到取樣 | 0–1 ms（等下一個驅動 tick 服務） | C1（F5 tick ~1 kHz）；**ASSUMED** 均勻 |
   | 回覆在匯流排上 | 0.24 ms（8 位元組幀） | 本節幀長 |
   | G474 → 主機 | 合計取 2 ms（回覆 + 下一個 USB tick + USB 傳輸） | **ASSUMED**，待實機量 |
-  | 時戳 | 每顆讀數帶 G474 自己的時戳，主機經 `host/clocksync.py` 換算 → 年齡已知 | §5、A7 |
+  | 時戳 | 每顆讀數帶 G474 自己的時戳，主機經 `host/link/clocksync.py` 換算 → 年齡已知 | §5、A7 |
   | 量化 | 0x31：每馬達圈 16384 計數（曲柄端 ÷ 減速比 16） | [servo42d-model](servo42d-model.md) §0x35／0x31 |
   ASSUMED 三項是實機上線時要量的（延遲 = 主機收到時刻 − 換算後的 G474 時戳）。
 - [`../mechanics.md`](../mechanics.md) §4.2 的「F5 1000 Hz」在這顆馬達上做不到（C1）；800 Hz 與 1000 Hz 的轉矩抖動差多少，要回模擬確認（見 [model K1](servo42d-model.md#8-對-20-的含義n--16-皮帶減速)）。
@@ -109,12 +109,12 @@ USB 收到（PC 每 tick 一幀，800 Hz）：6 個曲柄角 + 主機時間標�
   乘該腿符號；目標沒變也照送：同時是 0x98 的心跳），其餘是空檔、每隔數個空檔放一次讀取（100 Hz，同匯流排的顆數彼此錯開 2.5 tick）
   未鎖定的驅動器：800 Hz 計時器送軌跡（g474-delivery §4、§4.4）
 RX ISR：依 ID 解碼 → SOF 時間戳（FDCAN 外部時間戳）→ 該顆 tick 估計（g474-delivery §3）→ 該顆未回請求 −1
-USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的時間戳（G474 自己的時鐘；另附送出時刻與 G474 對主機幀的最小偏移，主機以 NTP 的 (下行 − 上行)/2 對時：`host/clocksync.py`，audit A30a；兩邊的「最小偏移」是每秒只升 200 µs 的漏最小值，**新的一端時鐘從 0 起算（主機換 session、G474 重開）時偏移會一次升 >1 s（`FW_PLAY_REBASE`／`ClockSync`），否則舊 epoch 會留數小時**：2026-11-24 實測第二個 session 的 `local(t)` 差 33 s，`Reading.at` 把一顆讀數按它的速率外推 33 s，Enable 當下每條腿被送出幾十度的假目標，`Reading.at` 現在也只外推 `AGE_MAX`＝0.1 s）；速率由主機用每顆自己的兩次讀數與時間戳估（A7；不另讀 0x32，省匯流排預算；host/machine.py `Status`）
+USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的時間戳（G474 自己的時鐘；另附送出時刻與 G474 對主機幀的最小偏移，主機以 NTP 的 (下行 − 上行)/2 對時：`host/link/clocksync.py`，audit A30a；兩邊的「最小偏移」是每秒只升 200 µs 的漏最小值，**新的一端時鐘從 0 起算（主機換 session、G474 重開）時偏移會一次升 >1 s（`FW_PLAY_REBASE`／`ClockSync`），否則舊 epoch 會留數小時**：2026-11-24 實測第二個 session 的 `local(t)` 差 33 s，`Reading.at` 把一顆讀數按它的速率外推 33 s，Enable 當下每條腿被送出幾十度的假目標，`Reading.at` 現在也只外推 `AGE_MAX`＝0.1 s）；速率由主機用每顆自己的兩次讀數與時間戳估（A7；不另讀 0x32，省匯流排預算；host/machine.py `Status`）
 ```
 
 - **位置讀值的節拍（`FW_FLAG_EVERY`，環境 `drg_st10_beat`；預設已是 beat，見 §10）**：舊輪替 `ROTATION = {POS,POS,TRIP,POS,POS,EN}` 讓 TRIP／EN 吃掉位置的槽，且每 7 個空檔讀一次（空檔成對，間隔交替 10／11 tick）又被「同匯流排 2.5 tick 讓位」推遲：實機 run100 的位置新值間隔嚴格 12／24 ms 交替（99%）、平均 59.4 Hz、p99 25 ms（`ident/reads.py` 在共模擬重現：62 Hz、p99 24 ms、std 5.4 ms；同一支也讀真機錄檔：兩邊都走 `ident/reads.py`，讀值身分 = G474 stamp 變了，不是 `read_t` 變了）。beat 模式（只在 hardened）：每顆的位置在 G474 時間上固定 1/`read_hz` 的拍（同匯流排三顆彼此錯 1/3 拍、讓位窗 `FW_STAGGER_BEAT` 1.2 tick），在拍後的第一個空檔槽讀（不是「每 n 個空檔」，晚了不追趕）；旗標（0x3E、0x3A 輪流）在兩次位置之間自己的空檔、每 `FW_FLAG_EVERY` 次位置讀一次，不佔位置的拍（`core/fw_slots.c` `uniform_read`）。共模擬量到：位置間隔 中位 9.94 ms、p99 11.98 ms、std 1.07 ms（舊 5.46）、**100.0 Hz**（舊 62）；匯流排幀率 1559 → 1724/s、線上佔用 35.9% → 39.5%（讀取多了 38%）。剩下的 ~1 ms 是空檔槽只佔 3 tick 中的 2 個，加上驅動器在自己 tick 服務請求（排在 F5 後面晚一 tick）。`FW_BEAT_PATTERNS=n` 把拍設成 n 個 F5 週期整數倍（4 → 83.8 Hz、std 0.6 ms）。旗標讀每 ~100 ms 一次（舊 ~97 ms），follow 看門狗的偵測延遲＝`FW_FOLLOW_WIN`（0.3 s）＋最多一個位置間隔（舊 ≤24 ms → ≤12 ms）。**2026-12-01 讀取只放在 F5 之後的空檔**（`fw_slots.c` `reply_clear`；pattern 3 = 每 3 tick 一個）：F5 前一格空檔的讀取，回覆正好在下一個 F5 該送時才到，F5 依 `fw_reply_hazard`（同 CAN ID）等它，排在同匯流排其他 F5 後面而錯過自己的 tick（模擬機器 2 s 掃描每次 1–5 個晚一 tick，`host/delivery.py` 最差 chatter 712，Python 模型沒有這個等待時 320）。改後：沒有 F5 晚到，最差 chatter 回到 ~320；但三顆的 F5 因時脈差（≤ ±0.5 %）每 ~0.3 s 漂進同一 tick，那時讀取槽也同 tick、一個 pattern 只一個，所以讓位窗 `FW_STAGGER_BEAT` 1.2 → 0.9 tick（不同 tick 即可），旗標讀至少離位置讀 2 tick、並讓給到期的同匯流排位置讀（`partner_due`）。模擬機器量到：位置 100 Hz、最舊 12.3 ms（原 24 ms）、間隔 p99 12.1 ms；旗標各 ~8 Hz（原 ~10 Hz）。**實機待燒錄驗證**（讀取節奏與 F5 準時率）。
 - PC 的幀斷了（USB 逾時）：F5 照送最後的目標（保持），**PC 靜默 250 ms（on 時，沒有任何有效幀）→ G474 自己 fault 並保持**（各腿保持最後目標、0x98 心跳照送，絕不 release、絕不自動 enable；實作 `fw_cfg.h` `FW_USB_FAULT`）。這是主機當機、拔線、USB 接收卡死時的最後防線；主機自己的偵測更快（見下，50 ms）。不要讓 0x98 心跳跟著停。
-- **線上格式**（USB CDC 的位元組流）：`host/wire.py` 檔頭是規格，主機（`host/realmachine.py`）、模擬的 G474（`host/emulator.py`）與韌體（`firmware/g474/`）共用同一份（`tests/fixtures/wire_frames.json` 是兩邊共用的黃金向量）：COBS 分幀（標準 COBS：滿 254 個非零位元組的 run 後不加 0x01）+ CRC-16/CCITT-FALSE（`binascii.crc_hqx`，check 0x29B1）；向下 TARGET（主機標籤 int64 µs + 6×float32 曲柄角）、POWER（enable/release/stop/clear，回 REPLY：拒絕的理由）、CONFIG（每腿 CAN 位址、方向、圈數：`host/calib.py`）；向上每個 F5 timer tick 一個 STATUS（序號、狀態、驅動狀態、`tgt`/`ack`、fault 文字、韌體原始碼 hash、config CRC、`now`/`off`、六個讀數的時間戳與曲柄角）。PC 這邊斷線時的行為（`stop`，不 `release`）見 architecture.md「實機與模擬機」。
+- **線上格式**（USB CDC 的位元組流）：`host/link/wire.py` 檔頭是規格，主機（`host/served/realmachine.py`）、模擬的 G474（`host/emulator.py`）與韌體（`firmware/g474/`）共用同一份（`tests/fixtures/wire_frames.json` 是兩邊共用的黃金向量）：COBS 分幀（標準 COBS：滿 254 個非零位元組的 run 後不加 0x01）+ CRC-16/CCITT-FALSE（`binascii.crc_hqx`，check 0x29B1）；向下 TARGET（主機標籤 int64 µs + 6×float32 曲柄角）、POWER（enable/release/stop/clear，回 REPLY：拒絕的理由）、CONFIG（每腿 CAN 位址、方向、圈數：`host/cal/calib.py`）；向上每個 F5 timer tick 一個 STATUS（序號、狀態、驅動狀態、`tgt`/`ack`、fault 文字、韌體原始碼 hash、config CRC、`now`/`off`、六個讀數的時間戳與曲柄角）。PC 這邊斷線時的行為（`stop`，不 `release`）見 architecture.md「實機與模擬機」。
 
 - 讀取跟控制解耦（A7）；檔位：ACTIVE 800 Hz／SETTLED 50 Hz／IDLE 10 Hz F5 + 讀取（≥10 Hz 才餵得到 0x98 的 300 ms）。**檔位只管 CAN 上的 F5 與讀取，不管 USB 的 STATUS**：STATUS 固定 800 Hz（F5 timer 的每一 tick），任何狀態、任何檔位都一樣。主機以「STATUS 靜默 50 ms（`LINK_TIMEOUT`，= 40 個報告）」判斷斷線並送 `stop`，STATUS 若降到 10 Hz 就會在 IDLE 誤判斷線、不斷重連。
 - **CONFIG 的選用尾巴（wire rev 2，`fw_config_ref`、`ut_continuity.c`）**：payload 後可再接 `mask u8`＋6×float32 `q_ref`（曲柄 rad，G474 回報的座標，含整圈）：主機上次在靜止時見到每腿的角度。開機還沒讀到的腿，整圈數取離 `q_ref` 最近的（同 reboot 的連續性），不用 CONFIG 圈數的視窗；已有角度或已有自己 `q_ref`（沉默前的記憶）的腿不動。它不在 CRC 內（是下一次開機的提示，不是接線）。mask 點名的值必須有限且在 ±41 圈內，否則整個 CONFIG 被拒（ok=0）、什麼都不改。沒有參考時主機送舊長度的 CONFIG（逐位元同 rev 1）；**rev 1 的韌體會丟掉帶尾巴的幀**，所以主機只在有 `last_pose` 時才送，兩端一起燒。
@@ -145,7 +145,7 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 
 **靜默掛起（已知問題，未結；2026-11-25）**：六顆空載驅動器反覆 Enable→2.5 s 串流→Release，約每 35–60 輪有一顆：驅動器仍回 0x3A＝致能、0x3E＝未跳脫，F5 照收，**位置讀數凍結、不施力**。診斷（`leg 5`）：`0x35` 曲柄角＝凍結的 `0x31` 讀數，`0x39` 位置誤差＝讀數−最後一個 F5（內部參考確實跟著 F5），`0x32` 轉速 ≈ 0 ⇒ 驅動器收了參考卻沒出力；CAN 無錯誤、控制幀時序與正常輪相同。凍結出現在串流開始後 0.27–1.92 s、曲柄速度 5–68 °/s、任何方向。**已排除**：F5 速度／加速度／方向、`0x9D` 堵轉保護（關掉仍發生，2/301）、`0x92` 後的 100 ms 靜默、驅動器或腿位置（對調腿與位址，掛起不跟著驅動器走）、1500 rpm 上限（1/201，不足下結論）。**未驗**：驅動器端輸出級關斷但 CAN 無旗標（42D 手冊 12-errors-recovery 列有僅 OLED 的 `Low Voltage`／`Magnet Loss`／`Phase Line`／`Wrong Protect`；CAN 讀不到母線電壓）；風險隨 Enable 次數還是隨運轉時間（長時間 Enable／串流循環，工具已移除）。**處置**：看門狗在 0.3–0.5 s 內抓到並保持；恢復＝該腿 fault → 保持 → Release（要問的話問兩次）→ 重新 Enable；不要期待串流中自癒。注意平台在保持時是歪的：失能前先確認它被托住。
 
-**Bench 工具**：`bench/` 目前沒有 G474 專用腳本（已移除）。診斷用 `host.client` 的腳本與動詞、`host/linkwatch.py` 的故障現場、`firmware/g474/test/ut_*.c` 與 `tests/test_g474c_*.py`。以下 PlatformIO 環境仍在 `platformio.ini`，用於韌體實驗：
+**Bench 工具**：`bench/` 目前沒有 G474 專用腳本（已移除）。診斷用 `host.client` 的腳本與動詞、`host/link/linkwatch.py` 的故障現場、`firmware/g474/test/ut_*.c` 與 `tests/test_g474c_*.py`。以下 PlatformIO 環境仍在 `platformio.ini`，用於韌體實驗：
 | 環境 | 用途 |
 |---|---|
 | 環境 `drg_st10_trace`／`_prof`／`_beat`／`_acc255`／`_posonly` | 全幀飛行記錄器（`TRC!`，1024 筆）／只有 PC 直方圖（`PRF!`）／`FW_FLAG_EVERY=5` 讀值節拍候選／F5 acc 255、只讀位置（掛起假說的對照臂，皆無效） |
@@ -162,7 +162,7 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 - **Stop**：booting 中有驅動器在跑（接管腿）也收；送給每一顆「是或可能致能」的腿（`DV_ON` 或接管）；它的 bus 當下收不下（bus-off 恢復的 53 ms、TX FIFO 滿）就排在核心的控制幀佇列等（`fw_ctl.c`：0x92／F3／F7／0x3D 一律不丟，每條 bus 內依序，F5 不超車同一顆待送的控制幀），STATUS 文字寫 `stop: F7 not yet on the wire for legs [..]` 直到真的送出；bus-off／取消時 FIFO 裡的 F7 由核心重送、0x92 遺失是 fault（`fw_tx_lost`）。fault 時佇列裡還沒送的 F3 1 一律丟掉（fault 之後什麼都不會自己致能）。
 - **Release**：有任何一腿 `qok` = 0（平台可能還架在上面）時，第一個 Release 被拒（ok=0，理由寫明高度未知、會落下），**`FW_RELEASE_CONFIRM`（10 s）內同一個指令再來一次才執行**；wire 沒有 force 旗標，也不從單一幀猜。boot 失敗（沒有原點）的 fault 仍拒絕 Release（先 reboot 那些腿或重新上電）。
 - **沒有位置就沒有 F5**：接管腿的 `target` = NaN、`drive` 到 `0x31` 回覆才是 ON；`fw_f5_all`／`fw_stream` 一律略過無目標的腿（不送 counts = 0），腿在 `0x3A` 之後失聲只會走到 boot 逾時 fault，一幀 F5 都不送（`ut_stop.c` `an_adopted_leg_that_goes_silent_after_0x3a_gets_no_f5_ever`）。
-- 主控台：`power reboot <leg 0-5>`（`host/realsession.py`）。
+- 主控台：`power reboot <leg 0-5>`（`host/served/realsession.py`）。
 - **reboot**（POWER action 5 + 腿號）：只在 off／fault；該腿必須失能（drive 非 ON、0x3A = 0）且 `qok` = 0（接管後放開的腿，或 boot 失敗的腿；已知的曲柄角不會被再從降落位取一次）；只對那一顆重跑 boot（0x3A → 設定 → 0x35 原點 → 0x92），不送任何幀給別的驅動器，其他腿的慢速 F5 照常；回覆 ok=1 只表示「開始」，證明是該腿的 `qok` 位元在 STATUS 升起、`ack` 是它的 seq。原點 = 0x35 殘差 + 整圈數：有 `q_ref`（該腿**第一次放棄讀值時**的 q——之後兩次放棄之間的回覆可能已是重啟後的 0x31，不覆寫；該腿 1 s 無放棄即放掉——在 no-reply fault 轉成 `q_ref`；或 CONFIG 尾巴給的）就取離它最近的整圈；殘差離每個整圈都超過 **¼ 圈**（5.6°）＝模糊：不給角度（qok 0、不送 0x92）、fault「leg i ambiguous: Δ… from the last angle」，再 reboot 仍拒，直到 CONFIG 尾巴給該腿 `q_ref`（主機以視覺背書，蓋掉它自己的）。連續性選的整圈與 CONFIG 視窗不同時，fault 文字說「leg i: turn k by continuity, window k′」，HEALTH 回報（見 §11.2）。`turns`／CONFIG CRC 不因此改（主機重送舊 CONFIG 才不會重開機回視窗）；主機要採用就送 ORIGIN。沒有參考（MCU 重啟、接管）才取 CONFIG 的圈數，只在離校準姿態不到半圈時正確。操作：Release 兩次（第二次確認）、**別動平台**、reboot 那幾腿。重跑中任何 fault 停掉它（同 boot）；找到它又致能（0x3A = 1）→ 重新接管並進 fault。
 - **讀數新鮮度**（`FW_READ_FRESH` 0.1 s，hardened）：Enable（含從 stopped 恢復）、Release／Enable 的「已靜止」判斷、Clear 後的 `0x92` 重同步都只用 0.1 s 內的位置讀數，否則拒絕並指名腿；**fault 的保持目標對有新讀數的腿用讀數、對不再回答的腿保留它手上的指令**（不是舊讀數）。沉默的腿 3×150 ms 後 fault（STATUS 文字），回來說話也不會自己 enable／release／resume。
 
@@ -183,14 +183,14 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 
 ## 8. 韌體實作（`firmware/g474/`）與 bench 清單
 
-**結構**：`core/` 是純 C（無 HAL）：G474 的韌體核心（播放、tick 擬合、EDF 派送、讀取、開機、電源、匯流排錯誤；E4 起也是模擬機器 `host/emu/cmachine.py` 的韌體）＋ `fw_wire`（[`host/wire.py`](../../host/wire.py) 的格式）＋ `fw_app`（USB 位元組 ↔ 核心）；`src/` 是 ST HAL 的接線（FDCAN×2（FDCAN2、FDCAN1）、TIM2/TIM3、USB CDC、USART2、IWDG），全部 ISR 同一個 NVIC 優先級（核心不需鎖）；**板子相關的東西全在 `include/board.h`**（DRG ST-10 STM32G474VET6，§7）。
+**結構**：`core/` 是純 C（無 HAL）：G474 的韌體核心（播放、tick 擬合、EDF 派送、讀取、開機、電源、匯流排錯誤；E4 起也是模擬機器 `host/emu/cmachine.py` 的韌體）＋ `fw_wire`（[`host/link/wire.py`](../../host/link/wire.py) 的格式）＋ `fw_app`（USB 位元組 ↔ 核心）；`src/` 是 ST HAL 的接線（FDCAN×2（FDCAN2、FDCAN1）、TIM2/TIM3、USB CDC、USART2、IWDG），全部 ISR 同一個 NVIC 優先級（核心不需鎖）；**板子相關的東西全在 `include/board.h`**（DRG ST-10 STM32G474VET6，§7）。
 
 | 指令 | 作用 |
 |---|---|
 | `npm run fw:test` | C 單元測試（`make -C firmware/g474 test`，18 萬項檢查）＋ 5 組 pytest 對 Python 模型的逐位元比對 |
 | `npm run fw:build` | PlatformIO 編譯 G474 目標（Flash 59 KB／512 KB，RAM 25 KB／128 KB）；燒錄 `pio run -d firmware/g474 -t upload` |
 
-**已驗證（主機端，逐位元）**：核心與 Python 韌體（E4 前的規格，12-01 退役）在同一組真實 `Drive`／`Bus` 模型上鎖步共模擬，逐步比對驅動器收到的命令、匯流排上的幀、內部狀態（`-ffp-contract=off`，連加法結合順序都照抄）；退役時各情境錄成每平台 golden（`tests/test_g474c_scenarios.py`、`tests/test_g474c_app.py`），改了送出內容要以 `--force-regen` 重錄並審查；線上格式與 `host/wire.py` 的編解碼器逐位元組互比；`fw_bittime`、`fw_canbits` 對獨立的第二實作。**未驗證（無法在主機端驗證）＝下列 bench 項**；每項寫了怎麼驗。
+**已驗證（主機端，逐位元）**：核心與 Python 韌體（E4 前的規格，12-01 退役）在同一組真實 `Drive`／`Bus` 模型上鎖步共模擬，逐步比對驅動器收到的命令、匯流排上的幀、內部狀態（`-ffp-contract=off`，連加法結合順序都照抄）；退役時各情境錄成每平台 golden（`tests/test_g474c_scenarios.py`、`tests/test_g474c_app.py`），改了送出內容要以 `--force-regen` 重錄並審查；線上格式與 `host/link/wire.py` 的編解碼器逐位元組互比；`fw_bittime`、`fw_canbits` 對獨立的第二實作。**未驗證（無法在主機端驗證）＝下列 bench 項**；每項寫了怎麼驗。
 
 **bench 清單**（依序做；上電前先做 §7）：
 
@@ -208,7 +208,7 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 | 10 | bus-off 恢復、卡幀取消、3 次／10 s fault | 拔一顆的 CANH 或短接 CANH-CANL：看 `A`／`X`／`E` 行，恢復後 50 ms 靜默，第 3 次進 fault。**G474 FDCAN 清 INIT 後的實際恢復時間**未知 |
 | 11 | 0x9D 跳脫 → 清除（0x3D）流程 | 堵轉一顆：其餘保持、Clear 後 1.4 s 自動致能、重同步。以 `S`／STATUS 看 |
 | 12 | 開機找原點（`0x35` mod 16384 ＋ CONFIG 圈數） | 逐腿手轉到已知曲柄角，開機後比對 STATUS 的 q 與 FK 的 home。**CONFIG 圈數這條路徑只驗了語意**（Python 模型沒有圈數，不是逐位元比對） |
-| 13 | 腿↔位址、符號、圈數（`host/calib.py`） | 用 `host/calib.py` 流程，逐腿小動，確認 q 的正方向與 CAD |
+| 13 | 腿↔位址、符號、圈數（`host/cal/calib.py`） | 用 `host/cal/calib.py` 流程，逐腿小動，確認 q 的正方向與 CAD |
 | 14 | 讀取 100 Hz ＋ F5 的匯流排負載 | 分析儀量匯流排忙碌度，對 §3 的預算 |
 | 15 | 看門狗與主迴圈 | `LOG!` 的 `iwdg pr=3 rlr=50`（HAL 寫的預除頻曾沒生效、讀回 6＝/256＝400 ms 的狗：`watchdog_init` 現在讀回驗證）；環境 `drg_st10_prof` 的演練字：`HNG<n>!` 讓 ISR 忙 n×10 ms（40 ms 活、60 ms 重啟）、`STV<n>!` 讓主迴圈被擠 n×100 ms（400 ms 活、500 ms 重啟）；除錯暫停時 `__HAL_DBGMCU_FREEZE_IWDG` 有效 |
 | 16 | CAN 幀長（HAL 的 `DataLength` 是原始 DLC 碼 0–8，`hal_can.c` 有 `_Static_assert`；主機端只驗過語法） | 分析儀量一顆 8 位元組的 F5 與一顆 2 位元組的 `0x3A`；回覆全被核心收下（`bad_crc` 為 0，`stray` 為 0） |
@@ -216,7 +216,7 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 | 18 | bus-off 時 FIFO 裡的控制幀 | 短接 CANH-CANL 時下 Stop：恢復後 F7 送出、STATUS 的 `stop: F7 not yet on the wire` 消失；FIFO 裡的 0x92 遺失 ⇒ fault |
 | 19 | 接管與 reboot（§6「接管之後」） | 故意讓 G474 在 on 時重啟：開機 fault、各腿慢速 F5 停在原處（不跳）、Stop 煞停、Release 問兩次、逐腿 reboot（平台坐在降落位）、`qok` 全滿後 Enable |
 
-**線上行為契約**（格式正本是 [`host/wire.py`](../../host/wire.py)，韌體與它逐位元組互比；USART2 另有文字 console：`A`／`X`／`S`／`E` 行）：
+**線上行為契約**（格式正本是 [`host/link/wire.py`](../../host/link/wire.py)，韌體與它逐位元組互比；USART2 另有文字 console：`A`／`X`／`S`／`E` 行）：
 - CONFIG（腿↔位址、方向、圈數）沒收到前不開機：核心不輪詢、不致能；開機原點用 CONFIG 的圈數。**只在 booting 或 off 接受（REPLY ok=1），其他狀態一律 ok=0**（含相同的內容）：通電時絕不重新對應。booting 中收到不同內容就重頭開機。
 - STATUS 固定 800 Hz（F5 timer 的每一 tick），任何狀態、任何 F5 檔位都一樣（USB 忙時丟 STATUS，不丟 REPLY）；檔位只管 CAN 上的 F5。
 - PC 靜默 250 ms（on 時）→ fault：各腿保持最後目標（0x98 心跳照送），**絕不 release、絕不自動 enable**；主機的 stop（F7 煞停並保持）在 on／enabling／fault／clearing 與「booting 且有驅動器被接管」收，在 off／booting／stopped 拒絕（沒有在動的東西）。stopped 與 clearing 沒有 F5 心跳（同 Python 模型）：那幾顆靠自己的 0x98 硬停並保持致能。
@@ -239,6 +239,6 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 - **FW_ID 含建置旗標**（`firmware/g474/extra.py`）：同源碼的不同 env（`platformio.ini`）ID 不同；校準檔不釘 `meta.fw`，故 production 重編不會被拒。
 - **生命週期模糊測試** `firmware/g474/test/ut_fuzz.c`（純 C，150 種子 × 4 s 虛擬時間，隨機電源指令、驅動器 mute／frozen／trip、bus-off、USB 靜默）：每 tick 檢查「braked 的狀態不送 F5」與「ON 的腿有有限目標」，是現行回歸測試。
 - **HEALTH 幀 `0x83`**：10 Hz（每 80 個 STATUS，`FW_HEALTH_TICKS`），序號自己一套；承載 `f5_deferred／f5_clipped／stray／bad_crc／tx_refused`（各 u32，開機累計，低 32 位），以及每腿 `asks／misses／skips／slips／giveups`（`misses` 是連續計數，收到回覆歸零；`giveups` 才是累計）。尾端另有：`reset`（u8，`wire.RESETS`：power／pin／software／watchdog／lowpower，開機時鎖存；power 是上電或欠壓，STM32 同一旗標分不開）、`up_ms`（u32，開機後毫秒）、各腿整圈數 `turns`（6×i16）與 `turns_crc`（u32，以這組圈數算的 CONFIG CRC；與 STATUS 的 CRC 相同即沒有不同）。舊版長度仍可解（缺的欄位為 `None`，不是零）。
-- **主機端**：`ident/log.py` `Run.health`（`Health`，必填；模擬機與缺 `h_tec0` 的舊檔 `present=False`）；`tec0／tec1／rec0／rec1` 是當下值不是累計；`Recorder.attach(host, machine)` 需傳 machine，`Machine.has_firmware` 區分有無 G474。整圈數連續性由 `host/safety/continuity.py` 記錄並以 ORIGIN 採用；故障現場由 `host/linkwatch.py` 留存（`health` 計數變動或每 60 s、`g474_boot`、`fault_snapshot`：進入 fault 或連線中斷當下的最後 10 s 全速率與前 5 分鐘 1 Hz 的 HEALTH，原始紀錄以 hard link 釘住）。
+- **主機端**：`ident/log.py` `Run.health`（`Health`，必填；模擬機與缺 `h_tec0` 的舊檔 `present=False`）；`tec0／tec1／rec0／rec1` 是當下值不是累計；`Recorder.attach(host, machine)` 需傳 machine，`Machine.has_firmware` 區分有無 G474。整圈數連續性由 `host/safety/continuity.py` 記錄並以 ORIGIN 採用；故障現場由 `host/link/linkwatch.py` 留存（`health` 計數變動或每 60 s、`g474_boot`、`fault_snapshot`：進入 fault 或連線中斷當下的最後 10 s 全速率與前 5 分鐘 1 Hz 的 HEALTH，原始紀錄以 hard link 釘住）。
 
 **驗收**：`make -C firmware/g474 test`（C 單元測試）、`uv run pytest tests/test_g474c_*.py`（核心對鏡像位元對照，金標準幀 `tests/fixtures/wire_frames.json`）、`npm run fw:test`。

@@ -4,7 +4,7 @@ read gives it over the calibration file. Pure: a missing file is a fresh bring-u
 import json
 
 from ident import steps
-from host.calfile import CalFile
+from host.cal.calfile import CalFile
 
 
 class Done:
@@ -49,7 +49,7 @@ def test_the_cli_prints_the_same_answer(tmp_path, capsys) -> None:
 
 
 def test_the_host_read_answers_over_the_file_it_reads(tmp_path, monkeypatch) -> None:
-    from host import calreads
+    from host.cal import calreads
 
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "calibration.json"))
     first = steps.STEPS[0].id
@@ -70,7 +70,7 @@ def test_the_whole_list_is_the_bring_up_in_order_with_the_files_status(tmp_path)
 
 
 def test_the_host_read_gives_the_list_with_all(tmp_path, monkeypatch) -> None:
-    from host import calreads
+    from host.cal import calreads
 
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "calibration.json"))
     got = calreads.read({"action": "next", "all": True})

@@ -8,7 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from host import calreads, commands, realcmd, verbs
+from host.cal import calreads
+from host import commands, verbs
+from host.served import realcmd
 from host.policy import REAL_POLICY, admit_common
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -73,7 +75,8 @@ def test_hello_publishes_bounds_and_defaults_and_the_fixture_is_pinned():
 
 
 def test_the_current_default_is_the_bench_value_and_the_firmware_range():
-    from host import currents, wiremsg
+    from host import currents
+    from host.link import wiremsg
     assert (currents.CURRENT_MIN, currents.CURRENT_MAX) == (wiremsg.CURRENT_MIN, wiremsg.CURRENT_MAX) == (100, 3000)
     assert currents.CURRENT_PAGE_DEFAULT == 1000 and currents.CURRENT_DEFAULT == 3000
 
@@ -121,9 +124,9 @@ def test_real_run_rechecks_the_lease_before_any_handler(monkeypatch):
 
 
 def test_the_vision_calibration_verbs_route_to_the_one_cal_read_handler():
-    """cal.vision / cal.vision.live / cal.vision.measure (11-30, host/visioncal.py) are rows of the cal type: each dispatches to the calibration
+    """cal.vision / cal.vision.live / cal.vision.measure (11-30, host/camera/visioncal.py) are rows of the cal type: each dispatches to the calibration
     read handler (calhandlers.read), which hands the vision actions to visioncal; the rows are free, on both machines' real and emu kinds."""
-    from host import calhandlers
+    from host.cal import calhandlers
     for msg in ({"type": "cal", "action": "vision"}, {"type": "cal", "action": "vision.live", "on": True},
                 {"type": "cal", "action": "vision.measure"}):
         row = verbs.find(msg)

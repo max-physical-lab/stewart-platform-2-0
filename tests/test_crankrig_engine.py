@@ -1,6 +1,6 @@
 """The crank-level rig's engine, pure: a stub machine that follows (or refuses to follow) its commands, a fake clock, no link, no assets.
 
-What it pins (host/rigengine.py, loop.py, verbs.py; host/calwrites.py): an Enable holds where the legs lie; a move reaches its theta
+What it pins (host/rig/rigengine.py, loop.py, verbs.py; host/cal/calwrites.py): an Enable holds where the legs lie; a move reaches its theta
 along the min-jerk ramp; a leg that does not follow its command beyond the limit is braked (stop, holding) and the loop reports it; a
 release is the machine's own (its refusal reaches the caller); the verb table lets a platform rig refuse the legs verbs by name."""
 
@@ -12,11 +12,11 @@ import numpy as np
 import pytest
 
 from host import verbs
-from host.calwrites import ZERO_SOURCES, current, zero_apply
-from host import rigverbs as crank
+from host.cal.calwrites import ZERO_SOURCES, current, zero_apply
+from host.rig import rigverbs as crank
 from host.refused import Refused
-from host.rigengine import Engine
-from host.realrun import LoopStats, RealRunner
+from host.rig.rigengine import Engine
+from host.served.realrun import LoopStats, RealRunner
 
 
 class Clock:
@@ -181,7 +181,7 @@ def test_a_failed_tick_of_the_crank_rig_ends_the_one_tick_and_brakes():
         raise RuntimeError("the status broke")
 
     m.status = boom  # every tick now raises
-    from host.linkio import Clock as LinkClock  # the runner waits on wall time: the link's clock
+    from host.link.linkio import Clock as LinkClock  # the runner waits on wall time: the link's clock
 
     runner = RealRunner(eng, m, LinkClock(), rate=500.0)  # pyright: ignore[reportArgumentType]: the crank rig's engine is the runner's host (the one tick's protocol)
     runner.start()
@@ -211,7 +211,7 @@ def test_the_legs_verbs_are_crank_level_rows_and_a_platform_refuses_them_by_name
     assert v is not None and v.rigs == frozenset({verbs.CRANK, verbs.PLATFORM})  # one move row, typed by rig (12 §3.3)
     assert verbs.allowed(v, "real", verbs.CRANK) is None and verbs.allowed(v, "real", verbs.PLATFORM) is None
     assert verbs.allowed(verbs.find({"type": "calrun", "action": "current"}), "real", verbs.PLATFORM) is None  # both rigs
-    assert verbs.allowed(verbs.find({"type": "calrun", "action": "trim"}), "real", verbs.PLATFORM) is None  # an increment on either (host/caltrim.py)
+    assert verbs.allowed(verbs.find({"type": "calrun", "action": "trim"}), "real", verbs.PLATFORM) is None  # an increment on either (host/cal/caltrim.py)
     assert str(verbs.allowed(verbs.find({"type": "power", "action": "recover"}), "real", verbs.PLATFORM)).startswith("not_on_rig")
 
 

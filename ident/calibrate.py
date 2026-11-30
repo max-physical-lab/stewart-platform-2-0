@@ -23,7 +23,7 @@ from .homing import Homing
 
 # the motion space's home (its one owner: space/, `npm run space`): where the twin rests and every pose set below is laid out about.
 # It was z 30 when the sets were designed (by the design tool removed in 3417ee79); a later space moved it (z 32.5, 11-29) and a copy of the old number made
-# every script refused (host/realscripts.py: "the twin's home is not the stream's"). The sets are offsets: each run certifies them.
+# every script refused (host/served/realscripts.py: "the twin's home is not the stream's"). The sets are offsets: each run certifies them.
 HOME = home_pose()
 
 

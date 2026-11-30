@@ -1,7 +1,7 @@
 """Who holds a single-owner device: `<state>/run/<name>.owner`, a JSON note {pid, label, device, since, git}.
 
 Two devices have one: the G474's serial port (`SERIAL`, 04 P1.9, 13 §A3; the lock itself is the port's, pyserial `exclusive=True` in
-host/linkio.py SerialTransport, the note only names the holder so the loser says who won) and the board camera (vision/camowner.py,
+host/link/linkio.py SerialTransport, the note only names the holder so the loser says who won) and the board camera (vision/camowner.py,
 13 §A9, written by camd). A second opener refuses before it opens the device. A note whose pid is dead (or unreadable) is no owner: a
 crash leaves nothing held. A process removes only its own note. stdlib only (the bench and lab tools import it)."""
 

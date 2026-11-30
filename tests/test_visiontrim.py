@@ -1,4 +1,4 @@
-"""host/visiontrim.py: Follow — the camera's trusted rows trimmed into the legs' zeros as they come, in any state (user 11-30). Closed
+"""host/camera/visiontrim.py: Follow — the camera's trusted rows trimmed into the legs' zeros as they come, in any state (user 11-30). Closed
 loop on the C machine: a leg knocked off its zero during a move is brought back by the camera's rows alone; the estimate's deadband
 keeps the noise out; a row exposed before an increment is not counted against it; a slip of any size the rows agree on is applied."""
 
@@ -8,8 +8,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host import calib, caltrim
-from host import visiontrim as VT
+from host.cal import calib, caltrim
+from host.camera import visiontrim as VT
 from host.emu.cmachine import CMachine
 from host.host import Follow, Host
 from host.runner import Runner

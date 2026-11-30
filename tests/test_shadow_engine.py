@@ -7,7 +7,7 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from host import wire
+from host.link import wire
 from host.rate import RATE
 from host.runner import Runner
 from host.shadow import engine

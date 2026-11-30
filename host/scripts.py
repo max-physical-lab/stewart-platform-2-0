@@ -24,7 +24,7 @@ from typing import Callable
 import numpy as np
 
 from host import excite as stream
-from host.rigdata import EASE
+from host.rig.rigdata import EASE
 from core.profile import smoothstep
 
 
@@ -78,7 +78,7 @@ class Progress:
 
 # ---- the one registry (P1.14b2 verb series step 3): every script by name, with the kinds it runs on and the numbers it takes. The sim's
 # fixed scripts above are the sim's; excite (the real machine's, the multisine about home) is built from its numbers, certified by the real
-# path (host/realscripts.py). SCRIPTS is the sim's view of the table (the parameterless ones); REGISTRY is the table.
+# path (host/served/realscripts.py). SCRIPTS is the sim's view of the table (the parameterless ones); REGISTRY is the table.
 SIM, REAL = frozenset({"sim"}), frozenset({"real"})
 EXCITE_DEFAULTS = {"scale": 0.25, "secs": 6.0, "taper": 1.0}  # the real machine's excite, when a command leaves a number out
 MIN_TAPER = 0.2  # s: a script ends in a fade to home (a cut at full amplitude is a step the drives would take as one)

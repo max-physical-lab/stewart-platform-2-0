@@ -1,4 +1,4 @@
-"""host/realmove.py: Go on the served (emulated) machine through the ws and the lease: refused cold and out of range, a dry plan that
+"""host/served/realmove.py: Go on the served (emulated) machine through the ws and the lease: refused cold and out of range, a dry plan that
 drives nothing, then a move that runs to a Hold at its target, also when its page leaves mid-way (X79); (the Z-move page is retired with the
 legs daemon: P1.8)."""
 

@@ -1,9 +1,9 @@
-"""LOG! on the emulated G474 (the C core and its sim_app.c, the same text fw_diag.c writes on the board) parses with host/fwdiag.py, the
+"""LOG! on the emulated G474 (the C core and its sim_app.c, the same text fw_diag.c writes on the board) parses with host/link/fwdiag.py, the
 parser the real machine's answer uses too. The emulator's fields it does not model read 0 or empty; the history is the core's own console
 lines, byte for byte (the last 1536 bytes of them, as the board's ring keeps them)."""
 
 from host.emu.applib import AppC
-from host.fwdiag import parse_log
+from host.link.fwdiag import parse_log
 
 
 def log_of(app: AppC, now: float) -> str:

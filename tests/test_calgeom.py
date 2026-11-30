@@ -1,13 +1,13 @@
-"""The geometry stamp (host/calgeom.py geom_of) as the writers keep it: a trim stamps it, a writer with no rig drops it, restore brings back
+"""The geometry stamp (host/cal/calgeom.py geom_of) as the writers keep it: a trim stamps it, a writer with no rig drops it, restore brings back
 the rev's own, and `calcli restamp --by NAME` stamps the rig's."""
 
 import json
 from dataclasses import replace
 
-from host import calcli, calgeom, calib
-from host.calstore import CalStore
-from host import calwrites
-from host.realtwin import rig_of
+from host.cal import calcli, calgeom, calib
+from host.cal.calstore import CalStore
+from host.cal import calwrites
+from host.served.realtwin import rig_of
 
 GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
         "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "current_ma": [1000] * 6, "meta": {"by": "test"}}
@@ -36,7 +36,7 @@ def test_a_writer_with_no_rig_drops_the_stamp(tmp_path):
     calib.write_host(replace(calib.load(path), zero=(0.0,) * 6), ("zero",), "host:trim", "no rig", path)  # (the stamp would now lie)
     doc = CalStore(path).read()
     assert "geom" not in doc and doc["zero"] == [0.0] * 6
-    assert calgeom.check_geom(doc, rig_of()) == ["no geometry stamp: the file was not made against a rig (check `host.calcli status` "
+    assert calgeom.check_geom(doc, rig_of()) == ["no geometry stamp: the file was not made against a rig (check `host.cal.calcli status` "
                                                               "for crank_len; the first real write stamps it)"]
 
 

@@ -28,7 +28,7 @@ import numpy as np
 from llvmlite import ir
 from numba.extending import intrinsic
 
-from host.wiremsg import N
+from host.link.wiremsg import N
 from source.jitcache import fresh
 
 fresh(__file__)

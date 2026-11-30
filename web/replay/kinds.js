@@ -44,7 +44,7 @@ const script = {
   load(run, ctx, p) {
     p.state.ball?.dispose();
     p.state.ball = null;
-    p.plot.root.hidden = true; // no ball, no camera, no plot: a script of the served machine (host/realrecord.py)
+    p.plot.root.hidden = true; // no ball, no camera, no plot: a script of the served machine (host/served/realrecord.py)
     put(p.say, run.label);
     put(p.facts, `${run.meta.script} ${JSON.stringify(run.meta.params)} · ended: ${run.meta.ended}`);
     return undefined; // (hwc's status line already says how many samples)
@@ -57,7 +57,7 @@ const script = {
   },
 };
 
-// A tape of the legs bench (host/tapeout.py via host/tape_export.py): the crank is drawn as joint A of each leg; the panel shows,
+// A tape of the legs bench (host/tapes/tapeout.py via host/tapes/tape_export.py): the crank is drawn as joint A of each leg; the panel shows,
 // per leg, the command, the read and the error at the time shown, the worst leg highlighted.
 function legsPanel(p) {
   if (p.state.legs) return p.state.legs;

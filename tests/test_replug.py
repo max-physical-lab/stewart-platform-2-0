@@ -8,10 +8,11 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any, cast
 
-from host import machsel, realframe
-from host import relink as relink_mod
-from host.reallive import RealLive
-from host.realsession import Session
+from host import machsel
+from host.served import realframe
+from host.link import relink as relink_mod
+from host.served.reallive import RealLive
+from host.served.realsession import Session
 
 
 class FakeMachine:

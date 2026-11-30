@@ -10,7 +10,8 @@ import time
 import numpy as np
 import pytest
 
-from host import linkio, machsel
+from host.link import linkio
+from host import machsel
 
 
 class StallPort:

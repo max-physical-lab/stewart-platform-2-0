@@ -2,7 +2,7 @@
 // machine's color (REAL red, EMU amber, SIM blue), its name and what it is, and on the right its state now (the sim's
 // clock; a real machine's link) — the tab's title, and a 3 px edge along the top of the page: a person never mistakes the
 // real machine's playground for the sim's. The real machine has a LINK row too: the device and the link's counters
-// (frame.machine: host/realframe.py machine; frame.host.link: the link's stats).
+// (frame.machine: host/served/realframe.py machine; frame.host.link: the link's stats).
 import { el, put } from './ui.js';
 
 const TONE = { real: 'alarm', emu: 'hot', sim: 'cool' };

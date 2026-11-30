@@ -1,0 +1,277 @@
+"""CalStore: the one writer of the calibration file (stdlib only; host.cal.calib is imported inside functions, never at module level).
+
+Every write is read -> change the keys the actor owns -> write back, under an flock, as a new `rev` with a gzip snapshot (host/cal/calhist.py), so a
+section somebody else wrote (bring-up's `can`, `homing`, ...) is never lost, a stale writer is told who changed what (`Conflict`), and any rev
+can be read back or restored. Reading (`read`, `history`, ...) creates nothing: the lock file and the history directory appear on the first write."""
+
+from __future__ import annotations
+
+import json
+import os
+import socket
+import uuid
+from collections.abc import Callable, Iterable
+from contextlib import contextmanager
+from copy import deepcopy
+from pathlib import Path
+
+from . import calhist
+from .calhist import Entry, canonical
+from ..paths import calibration_path
+
+HOST_KEYS = ("legmap", "sign", "turns", "zero", "current_ma")
+STORE_KEYS = ("rev", "write", "host_writes", "geom")  # (the store's own: an actor's change to `geom` is counted, see update)
+_CREATED = {*HOST_KEYS, "meta", "version"}  # (what a first version of the file may set)
+# actor prefix -> the top-level keys that actor may change (longest prefix wins; None = all but _DENY)
+ACTOR_KEYS: dict[str, frozenset[str] | None] = {
+    "host:save": frozenset({*HOST_KEYS, "meta", "version"}),  # the calib.save shim (tests, tools)
+    "host:rezero": frozenset({"turns", "zero", "pending", "last_abort", "trim_pending"}),
+    "host:reconcile": frozenset({"turns", "zero", "pending", "last_abort", "trim_pending"}),  # (trim_pending: commit folds it, as rezero does)
+    "host:trim": frozenset({"zero", "trim_pending"}),
+    "host:current": frozenset({"current_ma"}),
+    "bringup:": None,
+    "calrun:validate": frozenset({"validate"}),  # the sim-vs-real gate (ident/validate.py; 13 A8): its own section, no host key
+    "cal:restamp": frozenset({"geom"}),
+    "cal:trim-discard": frozenset({"trim_pending"}),
+    "cal:restore": None,
+    "adopt": None,
+    # P3.4 (06 §6.2): the vision fit's writers, each for its own sections only
+    "boardcal:lens": frozenset({"lens", "steps"}),
+    "boardcal:selfcal": frozenset({"board", "steps"}),
+    "skipwatch:baseline": frozenset({"board", "steps"}),
+    "import:skip-baseline": frozenset({"lens", "board", "steps"}),
+    "vision:tau": frozenset({"camera"}),  # the camera's time offset τ (host/camera/visioncal.py measure_tau): its own section
+}
+_DENY = {"bringup:": frozenset({"pending", "trim_pending"})}  # bring-up writes its own sections, host keys and meta only
+_PARTIAL_OK = ("bringup:", "cal:restore", "adopt", "boardcal:", "skipwatch:", "import:", "vision:")  # (a bring-up file lacks some of legmap/sign/turns/zero until its steps ran; the vision fit runs in that order too: lens, board)
+
+
+class Conflict(RuntimeError):
+    """kind: "rev" (another writer changed what this one guards), "locked" (the lock stayed taken), "foreign" (the file was rewritten by a
+    program that does not know the store), "journal" (a pending operation is in the way, or is not the one named)."""
+
+    def __init__(self, msg: str, kind: str, have_rev: int | None = None, want_rev: int | None = None, keys: Iterable[str] = (), by: str | None = None):
+        super().__init__(msg)
+        self.kind, self.have_rev, self.want_rev, self.keys, self.by = kind, have_rev, want_rev, tuple(keys), by
+
+
+class ForeignWrite(Conflict):
+    """The live file has no `rev` but its history has rev > 0: an older program rewrote it. `calcli adopt` takes it in."""
+
+
+def sha(path: str | Path | None = None) -> str | None:
+    """sha256 of the calibration file's bytes (default: the one the host loads); None when it is not there or unreadable."""
+    try:
+        return calhist.digest(Path(path or calibration_path()).read_bytes())
+    except OSError:
+        return None
+
+
+def _error(msg: str) -> Exception:
+    from .calib import CalibrationError  # host.cal.calib imports this module lazily too
+    return CalibrationError(msg)
+
+
+def _rule(actor: str) -> tuple[str, frozenset[str] | None]:
+    hits = [p for p in ACTOR_KEYS if actor.startswith(p)]
+    if not hits:
+        raise ValueError(f"unknown calibration actor {actor!r}: add it to host/cal/calstore.py ACTOR_KEYS")
+    p = max(hits, key=len)
+    return p, ACTOR_KEYS[p]
+
+
+class CalStore:
+    def __init__(self, path: str | Path | None = None, geom: dict | None = None, *, lock_timeout: float = 10.0, fullsync: bool = True):
+        """lock_timeout: the control thread passes ~0.05 (its tick must not wait); only a CLI waits the default. fullsync=False: tests."""
+        self.path = Path(path) if path else calibration_path()
+        self.history_dir = self.path.with_name(self.path.stem + ".history")
+        self.lock_path = self.path.with_name(f".{self.path.name}.lock")
+        self.geom, self.lock_timeout, self.fullsync = geom, lock_timeout, fullsync
+
+    # reading: creates nothing
+    def _bytes(self) -> bytes | None:
+        try:
+            return self.path.read_bytes()
+        except FileNotFoundError:
+            return None
+        except OSError as e:
+            raise _error(f"{self.path}: cannot be read ({e})") from e
+
+    def _parse(self, raw: bytes | None) -> dict:
+        if raw is None:
+            return {}
+        try:
+            doc = json.loads(raw.decode("utf-8"))
+        except ValueError as e:
+            raise _error(f"{self.path}: cannot be read ({e})") from e
+        if not isinstance(doc, dict):
+            raise _error(f"{self.path}: a calibration is a JSON object, not {type(doc).__name__}")
+        return doc
+
+    def read(self) -> dict:
+        return self._parse(self._bytes())
+
+    def rev(self) -> int:
+        return int(self.read().get("rev", 0))
+
+    def history(self) -> list[Entry]:
+        return calhist.history(self.history_dir, self.rev())
+
+    def snapshot(self, rev: int) -> dict:
+        return calhist.snapshot(self.history_dir, self.rev(), rev)
+
+    def diff(self, a: int, b: int) -> dict[str, tuple]:
+        return calhist.diff(self.snapshot(a), self.snapshot(b))
+
+    # writing
+    @contextmanager
+    def _lock(self, actor: str):
+        try:
+            with calhist.flock(self.lock_path, self.lock_timeout, f"{os.getpid()} {actor}"):
+                yield
+        except calhist.LockBusy as e:
+            raise Conflict(f"calibration busy: {self.lock_path.name} is held by {e}", "locked") from None
+
+    def update(self, actor: str, reason: str, fn: Callable[[dict], None], *, expect_rev: int | None = None,
+               guard: Iterable[str] = (), create: bool = False) -> dict:
+        """Run fn on a copy of the file under the lock; write it back as rev+1. `expect_rev` (the rev the caller loaded) with `guard` (the host
+        keys it writes): Conflict if another writer changed one of those after it; without `guard`, if the rev moved at all; None = unchecked
+        (a Calib built in code was never loaded). ValueError: the actor changed a key that is not its own (a programming error)."""
+        return self._update(actor, reason, fn, expect_rev=expect_rev, guard=guard, create=create)
+
+    def adopt(self, actor: str, reason: str, fn: Callable[[dict], None]) -> dict:
+        """Only `calcli adopt` uses this: the file was rewritten by a program that does not know the store (ForeignWrite otherwise), and is
+        taken in as the next rev. fn sees the foreign content and must not leave anything the operator did not sign (see calcli)."""
+        return self._update(actor, reason, fn, accept_foreign=True)
+
+    def _update(self, actor: str, reason: str, fn: Callable[[dict], None], *, expect_rev: int | None = None, guard: Iterable[str] = (),
+                create: bool = False, accept_foreign: bool = False) -> dict:
+        prefix, allowed = _rule(actor)
+        with self._lock(actor):
+            raw = self._bytes()
+            before = self._parse(raw)
+            if not before and not create:
+                raise _error(f"no calibration at {self.path}")
+            hdir, last = self.history_dir, calhist.last_rev(self.history_dir)
+            if before and "rev" not in before and last > 0 and not accept_foreign:
+                raise ForeignWrite(f"{self.path} was rewritten by a program that does not know the calibration store (it has no rev; its history "
+                                   f"reaches rev {last}): look with `calcli diff`, then `calcli adopt`", "foreign", None, last)
+            have = int(before["rev"]) if "rev" in before else last
+            if have < last:
+                if not accept_foreign:
+                    raise ForeignWrite(f"{self.path} is at rev {have} but its history reaches rev {last}: an older copy was put back; look with "
+                                       f"`calcli diff`, then `calcli adopt`", "foreign", have, last)
+                have = last  # (adopted: the next rev goes after everything in the history, never over a snapshot)
+            self._check_guard(before, have, expect_rev, tuple(guard))
+            doc = deepcopy(before)
+            fn(doc)
+            keys = sorted({k for k in doc.keys() | before.keys() if doc.get(k) != before.get(k)} - set(STORE_KEYS[:3]))
+            changed = set(keys) - (set() if before else _CREATED)  # (the first version of a file may set the host keys)
+            bad = changed - allowed if allowed is not None else changed & _DENY.get(prefix, frozenset())
+            if bad:
+                raise ValueError(f"{actor} may not change {sorted(bad)}")
+            if all(k in doc for k in ("legmap", "sign", "turns", "zero")):
+                from .calib import validate
+                validate(doc)
+            elif not actor.startswith(_PARTIAL_OK):
+                raise _error(f"{actor}: a calibration needs legmap, sign, turns and zero")
+            new_rev, at = have + 1, calhist.now()
+            doc["host_writes"] = deepcopy(before.get("host_writes", {}))
+            for k in keys:
+                if k in HOST_KEYS:
+                    doc["host_writes"][k] = {"rev": new_rev, "actor": actor, "at": at}
+            own_geom = prefix in ("cal:restore", "adopt")  # (they write the geometry of the content they take in, as it was)
+            if not own_geom and "geom" not in keys and (prefix == "cal:restamp" or any(k in keys for k in ("legmap", "sign", "turns", "zero"))):
+                if self.geom is not None:
+                    doc["geom"] = deepcopy(self.geom)  # (the geometry the new numbers were made for; a restamp says so on its own)
+                    if doc["geom"] != before.get("geom") and prefix == "cal:restamp":
+                        keys = sorted({*keys, "geom"})
+                else:  # a writer with no rig (emu, sim, a tool): the stamp would now describe numbers it did not make, so it goes (the gate warns)
+                    doc.pop("geom", None)
+            doc["rev"] = new_rev
+            doc["write"] = {"rev": new_rev, "actor": actor, "reason": reason, "at": at, "keys": keys, "host": socket.gethostname(), "pid": os.getpid()}
+            if raw is not None and "rev" not in before and not calhist.has_rev(hdir, 0):  # (a legacy file: keep its own bytes as rev 0)
+                snap0 = calhist.write_snapshot(hdir, 0, "adopt", at, raw, fsync=self.fullsync)
+                calhist.append_index(hdir, {"rev": 0, "at": at, "actor": "adopt", "reason": "a legacy file, as it was", "keys": sorted(before),
+                                            "sha256": calhist.digest(raw), "bytes": len(raw), "file": snap0.name}, fsync=self.fullsync)
+            data = canonical(doc)
+            snap = calhist.write_snapshot(hdir, new_rev, actor, at, data, fsync=self.fullsync)
+            calhist.replace_file(self.path, data, fullsync=self.fullsync)
+            calhist.append_index(hdir, {"rev": new_rev, "at": at, "actor": actor, "reason": reason, "keys": keys, "sha256": calhist.digest(data),
+                                        "bytes": len(data), "file": snap.name}, fsync=self.fullsync)
+            return doc
+
+    def _check_guard(self, before: dict, have: int, expect_rev: int | None, guard: tuple[str, ...]) -> None:
+        if expect_rev is None:
+            return
+        hw, hit = before.get("host_writes", {}), []
+        if guard:
+            hit = [k for k in guard if k in HOST_KEYS and hw.get(k, {}).get("rev", 0) > expect_rev]
+            if not hit:
+                return
+        elif have == expect_rev:
+            return
+        by = hw[hit[0]]["actor"] if hit else (before.get("write") or {}).get("actor", "unknown")
+        raise Conflict(f"calibration changed on disk by {by} (now rev {have}; this writer loaded rev {expect_rev}"
+                       f"{'; ' + ', '.join(hit) if hit else ''})", "rev", have, expect_rev, hit, by)
+
+    # the journal: an operation that outlives one write (ORIGIN: the G474 is relabelled before the file can be)
+    def begin(self, op: str, actor: str, payload: dict, *, expect_rev: int | None, guard: Iterable[str] = ("turns", "zero"),
+              op_id: str | None = None, seed: dict | None = None) -> dict:
+        """Write `pending` before anything moves. The same op_id again = the operation's next round (round + 1, new/k_of/want replaced);
+        another id while one is pending: Conflict(kind="journal"). `seed`: the file to create when there is none."""
+        def fn(doc: dict) -> None:
+            if seed is not None and not doc:
+                doc.update(deepcopy(seed))
+            cur = doc.get("pending")
+            if cur is None:
+                doc["pending"] = {**payload, "id": op_id or uuid.uuid4().hex[:8], "op": op, "actor": actor, "at": calhist.now(),
+                                  "base_rev": expect_rev, "round": 1, "state": "begun"}
+            elif op_id is not None and cur.get("id") == op_id:
+                doc["pending"] = {**cur, **{k: v for k, v in payload.items() if k in ("new", "k_of", "want")}, "round": cur.get("round", 1) + 1}
+            else:
+                raise Conflict(f"calibration has a pending {cur.get('op')} ({cur.get('id')}) from {cur.get('actor')}: reconcile or discard it first",
+                               "journal", by=cur.get("actor"))
+        return self.update(actor, f"begin {op}", fn, expect_rev=expect_rev, guard=guard, create=seed is not None)
+
+    def _pending(self, doc: dict, op_id: str) -> dict:
+        cur = doc.get("pending")
+        if not cur or cur.get("id") != op_id:
+            raise Conflict(f"no pending operation {op_id!r} (have {cur.get('id') if cur else None!r})", "journal")
+        return cur
+
+    def commit(self, op_id: str, actor: str, apply: Callable[[dict], None], reason: str) -> dict:
+        """Apply the operation and drop `pending`. The legs it names (`pending.legs`) are folded: their trimmed zero (trim_pending, P0.5) is
+        superseded by the zero just set, so they leave trim_pending (the whole of it when none is left)."""
+        def fn(doc: dict) -> None:
+            p = self._pending(doc, op_id)
+            apply(doc)
+            del doc["pending"]
+            tp = doc.get("trim_pending")
+            if tp and p.get("legs"):
+                left = [j for j in tp.get("legs", []) if j not in p["legs"]]
+                if left:
+                    doc["trim_pending"] = {**tp, "legs": left}
+                else:
+                    del doc["trim_pending"]
+        return self.update(actor, reason, fn)
+
+    def abort(self, op_id: str, actor: str, why: str, rolled_back: bool | str) -> dict:
+        """Drop `pending`, saying why. Not for rolled_back == "unknown" (the machine may hold the new state: reconcile decides)."""
+        def fn(doc: dict) -> None:
+            self._pending(doc, op_id)
+            del doc["pending"]
+            doc["last_abort"] = {"id": op_id, "at": calhist.now(), "why": why, "rolled_back": rolled_back}
+        return self.update(actor, f"abort: {why}", fn)
+
+    def restore(self, rev: int, actor: str, reason: str) -> dict:
+        """The file as it was at `rev` (without the store's own keys), written as a new rev. Refused while an operation is pending."""
+        old = {k: v for k, v in self.snapshot(rev).items() if k not in ("rev", "write", "host_writes", "pending")}  # (its geom too)
+
+        def fn(doc: dict) -> None:
+            if "pending" in doc:
+                raise Conflict("calibration has a pending operation: reconcile it before a restore", "journal", by=doc["pending"].get("actor"))
+            for k in [k for k in doc if k not in ("rev", "write", "host_writes")]:
+                del doc[k]  # (the geometry stamp included: the rev's numbers come back with the geometry they were made for)
+            doc.update(deepcopy(old))
+        return self.update(actor, reason, fn)

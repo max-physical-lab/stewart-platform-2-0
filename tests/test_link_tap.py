@@ -1,22 +1,22 @@
-"""The wire tap on the link (host/linkcore.py `tap`): it sees exactly the raw log's bytes, both directions, in order, at the same
+"""The wire tap on the link (host/link/linkcore.py `tap`): it sees exactly the raw log's bytes, both directions, in order, at the same
 link time; with no tap the link runs as before. Against the scripted G474 (tests/fake_g474.py) and a stub pipe (tests/linkkit.py)."""
 
 import time
 
 import numpy as np
 
-from host import wire
-from host.calib import IDENTITY
-from host.linkio import Clock, EventLog
+from host.link import wire
+from host.cal.calib import IDENTITY
+from host.link.linkio import Clock, EventLog
 from host.machine import Status
-from host.realmachine import RealMachine
+from host.served.realmachine import RealMachine
 from host.shadow.wiretap import DOWN, UP, WireTap
 from tests.fake_g474 import FakeG474
 from tests.linkkit import IDENTITY_CRC, Sender, StubPipe
 
 
 class Raw:
-    """The raw log's interface (host/linklog.py RawLog down/up), kept in memory with the same clock."""
+    """The raw log's interface (host/link/linklog.py RawLog down/up), kept in memory with the same clock."""
 
     def __init__(self, clock):
         self.clock, self.recs, self.dropped = clock, [], 0

@@ -1,4 +1,4 @@
-"""The firmware's safety blocks B3-B7 over the wire (host/wire.py bytes, the real Drive models behind the C core):
+"""The firmware's safety blocks B3-B7 over the wire (host/link/wire.py bytes, the real Drive models behind the C core):
 STATUS tgt counts the TARGETs taken, a Release over a platform of unknown height is asked twice and its reason fits the REPLY,
 POWER reboot brings one leg's crank angle back and its seq is the STATUS ack, and nothing else is touched by it. The same rules
 frame by frame against scripted drives: firmware/g474/test/ut_qok.c, ut_stop.c, ut_silent.c, ut_reboot.c, ut_admit.c."""
@@ -7,11 +7,11 @@ from __future__ import annotations
 
 import numpy as np
 
-from host import wire
+from host.link import wire
 from tests.test_g474c_admit import on_machine
 from tests.test_g474c_app import LEGMAP, SIGN, go, heard, machine
 
-REBOOT = 4  # host/wire.py ACTIONS: enable release stop clear reboot
+REBOOT = 4  # host/link/wire.py ACTIONS: enable release stop clear reboot
 
 
 def test_status_tgt_counts_the_targets_taken_not_the_late_the_replayed_or_the_refused():

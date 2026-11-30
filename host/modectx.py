@@ -48,7 +48,7 @@ def from_real(live, scale: float) -> ModeContext:
     """The real machine's context (a served session or the emulator's; `live.session` is its Session): the ball, camera and lag are the
     calibration's where it has fitted them (host/applied.py), the nominal model where not; the tilt cap is scale × the certified one
     (`tilt_cap`, the readiness gate's own reading). ValueError when the cap cannot be read: nothing is built. Starting the mode is
-    host/realmodes.py's; the pieces are the sim's (automodes.build) read off this context."""
+    host/served/realmodes.py's; the pieces are the sim's (automodes.build) read off this context."""
     from dataclasses import replace
 
     from plant.ball import BALLS
@@ -87,7 +87,7 @@ def _applied():
 
 def tilt_cap(plant, spec) -> tuple[float, str | None]:
     """The balancer's tilt limit: min(spec.tilt_max, the plant's certified cap) and None, or (0.0, why) when the cap cannot be
-    read (a RuntimeError: no certified cone for this plant). host/realframe.py swallowed it (0.0) and host/realsession.py
+    read (a RuntimeError: no certified cone for this plant). host/served/realframe.py swallowed it (0.0) and host/served/realsession.py
     raised it; one answer now: 0.0 with the reason, which readiness reports and a mode start refuses on."""
     try:
         cap = spec.tilt_max if plant.tilt_cap is None else plant.tilt_cap

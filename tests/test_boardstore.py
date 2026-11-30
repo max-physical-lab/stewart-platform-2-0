@@ -4,7 +4,7 @@ Pure: no camera, no rig; the store is a tmp file (CalStore, fullsync off)."""
 import numpy as np
 import pytest
 
-from host.calstore import CalStore
+from host.cal.calstore import CalStore
 from ident import boardstore as BS
 from vision.intrinsics import LENS_GOOD, Intrinsics
 

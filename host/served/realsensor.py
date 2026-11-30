@@ -1,0 +1,87 @@
+"""The camera on the real machine's tick: a sensor's frames (plant/sensor.py Frame) read by the host's tick loop, and a
+camera that fails or goes quiet turned into a fault the host can act on, never an exception in the tick.
+
+The sensor is any of: vision/sensor.py VisionSensor (usb:, video:), host/emucam.py EmuCam (emu), or whatever else has the
+same surface (update, stop, and report() if it has one). The frame's times are the sensor's own: a VisionSensor's are on
+the host's clock (`clock=` at its construction), an EmuCam's are the G474's, taken to the host's by its theta, so a
+frame's t and ready are on the host's clock either way when the host takes them (host/host.py Host.frame clamps t to ready).
+
+`state` is "live" (a frame in the last STALE_S link s), "stale" (none for longer: the camera has stopped), or "dead" (its
+read raised: `fault` says why, and it is kept: the first fault is the one reported). Balance and the other camera modes
+are the caller's to refuse or hold on a fault (host/served/realrun.py, host/served/realsession.py).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from plant.camera import Camera
+    from plant.sensor import Frame
+
+STALE_S = 0.25  # link s without a frame: the camera has stopped (readiness `camera`)
+
+
+class RealSensor:
+    def __init__(self, sensor, cam: Camera, clock: Callable[[], float]):
+        """sensor: the source (update() -> list[Frame], stop()); cam: the host's model of the camera; clock: the host's (link s)."""
+        self.sensor, self.cam, self.clock = sensor, cam, clock
+        self.fault: str | None = None  # the first error (kept)
+        self.frames = 0
+        self.last: float = clock()  # host time of the last frame (or of the open, before the first)
+
+    @property
+    def state(self) -> str:
+        if self.fault is not None:
+            return "dead"
+        return "stale" if self.age(self.clock()) > STALE_S else "live"
+
+    def age(self, now: float) -> float:
+        """Link s since the last frame (since the open, before the first)."""
+        return now - self.last
+
+    def poll(self) -> list[Frame]:
+        """The frames in since the last poll (the tick's). A read that raises is the camera's fault: [] from then on."""
+        if self.fault is not None:
+            return []
+        try:
+            frames = self.sensor.update()
+        except Exception as e:  # the camera's fault, not the host's: surfaced as `fault`, the tick goes on
+            self.fault = f"{type(e).__name__}: {e}"
+            return []
+        if frames:
+            self.last = self.clock()
+            self.frames += len(frames)
+        return frames
+
+    def report(self) -> dict:
+        inner = self.sensor.report() if hasattr(self.sensor, "report") else {}
+        return {**inner, "state": self.state, "fault": self.fault, "frames": self.frames, "age_s": round(self.age(self.clock()), 3)}
+
+    def close(self) -> None:
+        self.sensor.stop()
+
+
+def open_sensor(spec: str, rig: dict, clock: Callable[[], float], *, fd: int | None = None,
+                theta: Callable[[], float] | None = None, options: dict | None = None) -> RealSensor | None:
+    """`none` → None; `emu` → EmuCam on the pipe `fd` (theta: the host's ClockSync theta); `usb:<i>` | `video:<file>` → the
+    VisionSensor (vision/cli.py, `options` its keys) on the host's clock. `rig`: the rig's dict (the camera's model). Else refused there."""
+    if spec == "none":
+        return None
+    if spec in ("emu", "emu-marks") and (fd is None or theta is None):
+        raise ValueError(f"camera {spec}: needs the emulator's pipe (fd) and the host's clock theta")
+    from plant.camera import Camera  # the simulator's camera model (plant/camera.py), on the camera's own path only
+
+    cam = Camera(rig)
+    if spec == "emu-marks":
+        from host.emumarkcam import EmuMarkCam  # the emulator's marker rows (X32); a real machine never loads it
+
+        return RealSensor(EmuMarkCam(fd, cam, theta, clock), cam, clock)  # pyright: ignore[reportArgumentType]
+    if spec == "emu":
+        from host.emucam import EmuCam  # the simulator's camera pipe reader; a real machine never loads it
+
+        return RealSensor(EmuCam(fd, cam, theta, clock), cam, clock)  # pyright: ignore[reportArgumentType]
+    from vision import cli  # a video or UVC source loads OpenCV; a camera-less session does not
+
+    return RealSensor(cli.sensor(spec, cam, clock=clock, **(options or {})), cam, clock)

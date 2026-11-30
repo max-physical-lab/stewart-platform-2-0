@@ -4,7 +4,7 @@
 import { el, tag } from '../ui.js';
 import { heading } from './legs.js';
 
-// `at` is the rev's UTC stamp (host/calhist.py): shown in the page's own time, month-day hour:minute
+// `at` is the rev's UTC stamp (host/cal/calhist.py): shown in the page's own time, month-day hour:minute
 const when = (at) => {
   const d = new Date(at ?? NaN);
   if (Number.isNaN(d.getTime())) return '';

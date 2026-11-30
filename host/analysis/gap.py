@@ -13,7 +13,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from host import tape, tapestat
+from host.tapes import tape, tapestat
 
 
 def root_warning(recs: list[tape.Recording]) -> str | None:

@@ -8,8 +8,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from host import calrecord, machsel, paths
-from host.realsession import Session
+from host.cal import calrecord
+from host import machsel, paths
+from host.served.realsession import Session
 from ident.ctx import Ctx
 from ident.step_can import analyse_can, analyse_h5
 from tests.realws import enable_at_rest, on_again

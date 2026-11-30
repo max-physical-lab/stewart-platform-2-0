@@ -1,4 +1,4 @@
-"""X47b (X58 ruling): the round trip of the real link from frames that carry an ack (host/rtt.py). Pure: a stub pipe and the link's own
+"""X47b (X58 ruling): the round trip of the real link from frames that carry an ack (host/link/rtt.py). Pure: a stub pipe and the link's own
 handlers. The count-based TARGET source is gone; there is no probe (no ack the safety rules allow under power)."""
 
 from __future__ import annotations
@@ -9,11 +9,11 @@ import types
 import numpy as np
 import pytest
 
-from host import wire
-from host.calib import IDENTITY
-from host.linkcore import LinkCore
-from host.linkio import Clock, EventLog
-from host.rtt import RES_S, AckRtt, Rtt
+from host.link import wire
+from host.cal.calib import IDENTITY
+from host.link.linkcore import LinkCore
+from host.link.linkio import Clock, EventLog
+from host.link.rtt import RES_S, AckRtt, Rtt
 from tests.linkkit import StubPipe
 
 EPS = 1e-9

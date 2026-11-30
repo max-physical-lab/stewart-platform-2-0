@@ -1,12 +1,12 @@
-"""A Run written as a tape (host/tapeout.py write_run) and read back (ident/log.py Run.from_tape) is the Run it was written from: the
+"""A Run written as a tape (host/tapes/tapeout.py write_run) and read back (ident/log.py Run.from_tape) is the Run it was written from: the
 same arrays as the npz it is the successor of (Run.save / Run.load), NaN and absent frames and HEALTH included (docs/unify-plan/07 P4.3d)."""
 
 import hashlib
 
 import numpy as np
 
-from host import tape
-from host.tapeout import write_run
+from host.tapes import tape
+from host.tapes.tapeout import write_run
 from ident.log import FIELDS, BUS_FIELDS, LEG_FIELDS, Health, Run
 
 HDR = {"schema": tape.SCHEMA, "run_kind": "script", "machine": "emu"}
@@ -77,8 +77,9 @@ def test_make_writes_the_tape_and_the_document_from_the_same_run(tmp_path, monke
 
     from hwc import run as hwcrun
 
-    from host import realrecord, robotjson
-    from host.realsession import rig_of
+    from host.served import realrecord
+    from host import robotjson
+    from host.served.realsession import rig_of
 
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     rig = rig_of()

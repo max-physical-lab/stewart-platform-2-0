@@ -80,12 +80,12 @@ def test_every_cli_round_trips():
 
 def test_no_handwritten_subcommands():
     """host/client/cli.py is the only module of the host that builds subcommands of the hub (12 §5, 00-R5; rl/'s research CLIs are not the
-    host's). host/calcli.py is the one other: the calibration file's offline tool (03 P0.4), never a hub verb."""
+    host's). host/cal/calcli.py is the one other: the calibration file's offline tool (03 P0.4), never a hub verb."""
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1]
     out = sorted(str(f.relative_to(root)) for f in (root / "host").rglob("*.py") if "add_parser(" in f.read_text())
-    assert out == ["host/calcli.py", "host/client/cli.py"], out
+    assert out == ["host/cal/calcli.py", "host/client/cli.py"], out
 
 
 def test_gui_only_has_no_flag():

@@ -6,7 +6,7 @@
     tau = ap.lag(default)              # the camera latency the balancer compensates for (s): the latency step's, else `default`
     kf = ap.kf_noise(cam)              # the measured noise as the ball's Kalman filter wants it, or None
 
-Only what a step has FITTED (status `done`, host/calfile.py) is applied; the rest stays the nominal model and is named in
+Only what a step has FITTED (status `done`, host/cal/calfile.py) is applied; the rest stays the nominal model and is named in
 `placeholders()` with why, so a sim that is refit and validated is never mistaken for one that is not. The sim's builders are in
 ident/sim.py (`world_of`). The leg table and signs (`legmap`, `sign`) are the firmware's: not applied here.
 Nothing here imports plant.camera at the top (it loads mujoco): the camera and lens models are imported where they are used.
@@ -57,12 +57,12 @@ class Applied:
     def load(cls, path, log=None) -> Applied:
         """From the calibration store's file (a missing file: nothing is applied, every value is a placeholder); `log` (an EventLog)
         gets what is applied, once."""
-        from host.calfile import CalFile
+        from host.cal.calfile import CalFile
         if isinstance(path, CalFile):
             f = path
         else:
             path = Path(path)
-            if not path.exists() or (kind := _kind(path)) is None:  # none, or a flat file (legmap/sign/zero: host/calib.py's, no steps)
+            if not path.exists() or (kind := _kind(path)) is None:  # none, or a flat file (legmap/sign/zero: host/cal/calib.py's, no steps)
                 return cls()
             f = CalFile(path, kind)
         ap = cls._from(f)
@@ -72,7 +72,7 @@ class Applied:
 
     @classmethod
     def _from(cls, f) -> Applied:
-        from host.calfile import STEPS
+        from host.cal.calfile import STEPS
         d = f.data
         ok = {s for s in STEPS if f.status(s) == "done"}  # (the store's other steps, e.g. baseline, are not bring-up steps)
         pick = lambda step, key: d.get(key) if step in ok else None

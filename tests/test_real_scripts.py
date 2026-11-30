@@ -1,4 +1,4 @@
-"""host/realscripts.py and host/realrecord.py: Excite on the served (emulated) machine through the ws and the lease, the same trajectory on
+"""host/served/realscripts.py and host/served/realrecord.py: Excite on the served (emulated) machine through the ws and the lease, the same trajectory on
 the simulated machine offline, and a recording that is an hwc.run/1 file whichever machine made it."""
 
 import hashlib
@@ -9,7 +9,8 @@ import pytest
 from hwc import run as hwcrun
 
 from host import client as hc
-from host import realrecord, realscripts, robotjson
+from host.served import realrecord, realscripts
+from host import robotjson
 from ident.calibrate import HOME
 from ident.log import Run
 from host.host import Follow, Hold
@@ -140,7 +141,7 @@ def test_record_name_refused_if_either_file_exists(tmp_path, monkeypatch):
 
 
 def realrecord_rig() -> dict:
-    from host.realsession import rig_of
+    from host.served.realsession import rig_of
     return rig_of()
 
 

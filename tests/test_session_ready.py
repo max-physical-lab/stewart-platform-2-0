@@ -1,5 +1,5 @@
 """Session.open's readiness (host/ready.py) and Session.release_retry on the emulated G474 (host/emulator.py, through the real link:
-host/realmachine.py over a pty). Link time runs at SCALE of wall time; every time below is link seconds. A test's own gate
+host/served/realmachine.py over a pty). Link time runs at SCALE of wall time; every time below is link seconds. A test's own gate
 (`Late`) answers the status with legs not yet valid or the clock not fitted, as the real G474 does before its first host frames."""
 
 import dataclasses
@@ -8,10 +8,11 @@ import os
 import numpy as np
 import pytest
 
-from host import machsel, realsession
+from host import machsel
+from host.served import realsession
 from host.host import Hold
-from host.linkio import LinkError
-from host.realsession import Session
+from host.link.linkio import LinkError
+from host.served.realsession import Session
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # 1.0: the wall clock itself (a timing run; the emulator must keep up)
 
@@ -117,7 +118,7 @@ def cold():
 def refusing(cold, monkeypatch):
     """The machine refuses `refusals` releases; the host's rules pass (host/safety/powerrules.py would refuse a release while this cold
     emulator is off, "not while off", before the machine is asked): what is tested is release_retry's loop over the machine's refusals."""
-    from host import realsession
+    from host.served import realsession
 
     monkeypatch.setattr(realsession.powerrules, "check", lambda *a, **k: None)
     real = cold.machine.power

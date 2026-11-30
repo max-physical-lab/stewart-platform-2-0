@@ -1,15 +1,15 @@
-"""The bring-up console's safety (host/realsession.py): `release` is refused whenever the platform's pose is not known to be level, SIGTERM and
+"""The bring-up console's safety (host/served/realsession.py): `release` is refused whenever the platform's pose is not known to be level, SIGTERM and
 SIGHUP run close() (which stops the drives). The host is the real one (IK/FK from rig.json); the machine is a stub."""
 
 
 import numpy as np
 import pytest
 
-from host.calib import IDENTITY
-from host.linkio import Clock, EventLog
+from host.cal.calib import IDENTITY
+from host.link.linkio import Clock, EventLog
 from host.machine import Status
 from host.safety.powerrules import RELEASE_TILT
-from host.realsession import Session
+from host.served.realsession import Session
 
 
 class StubMachine:

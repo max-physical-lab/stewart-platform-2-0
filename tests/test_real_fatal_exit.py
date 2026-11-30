@@ -14,7 +14,8 @@ from host.server import FATAL_CODE
 from tests.test_real_signals import ROOT, _port
 
 CHILD = """import sys
-from host import realframe, server
+from host.served import realframe
+from host import server
 def boom(live):
     raise RuntimeError("frame broken on purpose (tests/test_real_fatal_exit.py)")
 realframe.frame = boom

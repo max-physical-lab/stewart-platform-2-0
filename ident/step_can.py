@@ -11,14 +11,14 @@ from typing import Any
 
 import numpy as np
 
-from host.calfile import Outcome
+from host.cal.calfile import Outcome
 from .ctx import Ctx
 
 Q_STILL = 0.05  # deg: a still machine's encoders repeat within this over the poll
 WINDOW_DEG = 11.25  # half a motor turn through the 16:1 stage: where the landing must stay (bringup.md §1.1)
 H5_REPEATS, H5_PASS, H5_WARN, H5_FELL = 10, 1.0, 0.5 * WINDOW_DEG, 2.0  # repeats; deg of spread: expected, half the window; deg fallen
 
-RECIPE_CAN = ("Boot the machine with the supply on, plate on its blocks, then (with `m` the real Machine, host/realmachine.py):\n"
+RECIPE_CAN = ("Boot the machine with the supply on, plate on its blocks, then (with `m` the real Machine, host/served/realmachine.py):\n"
               "  from ident.step_can import poll_can; import time, json\n"
               "  json.dump(poll_can(m, time.sleep, tec=…, rec=…, addresses=[…6 CAN ids…], firmware='…'), open('<dir>/runs/can.json','w'))\n"
               "(TEC/REC from the G474's CAN peripheral; one unanswered request per drive: lessons-from-1.0 A)")

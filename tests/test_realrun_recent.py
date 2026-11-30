@@ -1,11 +1,11 @@
-"""RealRunner.recent (host/realrun.py): the last n ticks' lateness from the same ring as jitter(), wrapped past KEEP."""
+"""RealRunner.recent (host/served/realrun.py): the last n ticks' lateness from the same ring as jitter(), wrapped past KEEP."""
 
 from typing import Any, cast
 
 import numpy as np
 
-from host.linkio import Clock
-from host.realrun import KEEP, RealRunner
+from host.link.linkio import Clock
+from host.served.realrun import KEEP, RealRunner
 
 
 def test_recent_reads_the_last_n_ticks_of_the_ring():

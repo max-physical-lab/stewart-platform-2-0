@@ -1,4 +1,4 @@
-"""host/realwall.py: the served machine's wall is the simulation's Safety, polled by a companion thread. Certified poses reach the host's Stream
+"""host/served/realwall.py: the served machine's wall is the simulation's Safety, polled by a companion thread. Certified poses reach the host's Stream
 mode in order and only while that mode is the host's; ranges go to the page that asked; a refused start or a failed walk ends the stream where
 the host is (Hold) and every page hears it in the simulation's words. A fake Safety stands in for the wall's child (no coal here)."""
 
@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from host.host import Hold
-from host.realwall import RealWall
+from host.served.realwall import RealWall
 from host.safety.guard import wire_of
 
 

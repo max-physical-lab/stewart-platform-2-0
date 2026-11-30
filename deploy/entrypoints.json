@@ -8,7 +8,7 @@
     "mech/": {"role": "study", "hardware": false, "owner_check": "n/a"}
   },
   "modules": {
-    "host/linkio.py": {"role": "library", "hardware": true, "owner_check": "serial"},
+    "host/link/linkio.py": {"role": "library", "hardware": true, "owner_check": "serial"},
     "host/machsel.py": {"role": "library", "hardware": true, "owner_check": "serial"},
     "host/server.py": {"role": "service", "hardware": true, "owner_check": "serial"},
     "vision/camd.py": {"role": "service", "hardware": true, "owner_check": "camera"},
@@ -21,7 +21,7 @@
     "bench/load_inertia.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "bench/load_report.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "host/accept.py": {"role": "client", "hardware": false, "owner_check": "n/a"},
-    "host/calcli.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
+    "host/cal/calcli.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "host/delivery.py": {"role": "build", "hardware": false, "owner_check": "n/a"},
     "host/deploygate.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "host/emulator.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
@@ -30,7 +30,7 @@
     "host/paths.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "host/record.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
     "host/shadow/replay.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
-    "host/tape_export.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
+    "host/tapes/tape_export.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "ident/boardcal.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "ident/boardhome.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "ident/boardrun.py": {"role": "client", "hardware": false, "owner_check": "n/a"},

@@ -1,4 +1,4 @@
-"""host/camproxy.py against a fake camd (no camera, no felix): camd down is a 503 {camera: down}; the stream's bytes pass through."""
+"""host/camera/camproxy.py against a fake camd (no camera, no felix): camd down is a 503 {camera: down}; the stream's bytes pass through."""
 
 import asyncio
 import json
@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-from host import camproxy
+from host.camera import camproxy
 
 
 class FakeCamd(BaseHTTPRequestHandler):

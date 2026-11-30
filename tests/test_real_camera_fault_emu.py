@@ -1,6 +1,6 @@
 """A camera fault on the real link, end to end on the emulator (P5.2): the session opened with the emulator's own camera (its frames
 written to a pipe the host's tick reads, host/emucam.py), the camera's read failing, and the platform held where it stands by the tick
-(host/realrun.py `_look`), with the session alive: the tick loop runs, the link answers, Balance is refused until the session is opened
+(host/served/realrun.py `_look`), with the session alive: the tick loop runs, the link answers, Balance is refused until the session is opened
 again. The emulator loads the simulator (lane n = 2)."""
 
 import os
@@ -9,9 +9,10 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host import machsel, realmodes
+from host import machsel
+from host.served import realmodes
 from host.host import Hold
-from host.realsession import Session
+from host.served.realsession import Session
 from tests.realws import on_again
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
@@ -68,7 +69,7 @@ def test_a_failing_camera_holds_the_platform_and_the_session_lives(cam):
 
 
 def test_balance_is_refused_while_the_camera_is_down(cam):
-    """Balance is a trial (host/realmodes.py start): the readiness gate refuses it with the camera dead (host/safety/modegate.py), and so would
+    """Balance is a trial (host/served/realmodes.py start): the readiness gate refuses it with the camera dead (host/safety/modegate.py), and so would
     the start's own check (runner.sensor_fault)."""
     _unplug(cam)
     if cam.status().state != "on":

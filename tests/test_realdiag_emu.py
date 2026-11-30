@@ -1,14 +1,14 @@
 """fw.log on the emulated G474 (RealMachine.diag over the pty, the reader held): the answer is the core's own text, parsed by
-host/fwdiag.py exactly as the board's is; a machine that streams (a drive on) refuses it with its code and reads nothing."""
+host/link/fwdiag.py exactly as the board's is; a machine that streams (a drive on) refuses it with its code and reads nothing."""
 
 import os
 
 import pytest
 
 from host import machsel
-from host.fwdiag import parse_log
-from host.realmachine import DiagRefused
-from host.realsession import Session
+from host.link.fwdiag import parse_log
+from host.served.realmachine import DiagRefused
+from host.served.realsession import Session
 from tests.realws import on_again
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))

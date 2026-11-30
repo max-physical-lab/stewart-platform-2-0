@@ -20,13 +20,13 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
    ├─ emu    RealLive + RealMachine ─── host/emulator.py 子行程 ─── firmware/g474 C 核心（libg474sim）+ host/emu/
    └─ real   RealLive + RealMachine ─── serial/CDC ─── 實機 G474（firmware/g474/）
 介面：web/control.html（playground）· web/index.html（agent 唯讀）· web/replay.html（回放）· host.client（腳本、代理）
-相機：camd（vision/camd.py，felix 常駐）─ host/camproxy.py ─ /api/camera/*
+相機：camd（vision/camd.py，felix 常駐）─ host/camera/camproxy.py ─ /api/camera/*
 ```
 
 - **介面**
   - `web/control.html`（playground，使用者操作頁）：操作面板，不是控制器。經 `/ws` 送命令、畫主機回報的 frame。
   - `web/index.html`（agent 頁）：純觀看，沒有互動元件；只經 `window.twin` 與 URL 操作，只問主機（`/api/place`、`/api/report`、`/api/simulate`）。
-  - `web/replay.html`：回放 hwc.run/1 錄製檔（`host/record.py`；實機與 emu 的腳本錄製為 `host/realrecord.py`）。
+  - `web/replay.html`：回放 hwc.run/1 錄製檔（`host/record.py`；實機與 emu 的腳本錄製為 `host/served/realrecord.py`）。
   - `host.client`（`host/client/`）：腳本與代理的同步 API 與 CLI，就是一個頁面的客戶端，沒有旁路。`python -m host.client verbs` 列出這個 hub 接受的動詞。
   - 瀏覽器模組（three.js viewer、FK、服務骨架、run 格式、軌道相機）在 hw-console（uv 套件 `hwc`，hw-console repo 的 `hwc/web/`，importmap `hwc/`）；本 repo 只留 Stewart 專屬部分。
 - **主機 `host.server`**（`host/server.py`）
@@ -34,13 +34,13 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
   - 動詞：`host/verbtable.py` 是唯一的表（一列一動詞）；`host/verbs.py` 由它派生 policy、型別、`hello.verbs`、允許與界線檢查。
   - 模式：`host/modereg.py` 是唯一註冊表（hello 發布，頁面讀）；實作在 `host/host.py`（Hold／Follow、`Host`）、`host/modes.py`（Balance）、`host/plan.py`（Move 規劃）、`host/scripts.py`。
   - 安全：`host/safety/guard.py`（目標先在運動空間內認證才執行；串流的牆由 `host/safety/wallgate.py` 子行程算）、`host/safety/certify.py`（運動空間外的脫困路徑，在 worker 行程認證）、`host/safety/powerrules.py`（電源規則，三種機器共用）、`host/safety/accel.py`（實機加速度界）。
-  - 影子：`host/shadow/`，模擬器吃真實機器連線的位元組、比對殘差；實機時由 `host/realrig.py` 掛上。
-  - 校正：`host/calstore.py` 是校正檔唯一寫入者；`host/calib.py` 讀；`host/machsel.py` 的閘門沒有合法校正檔就拒絕啟動 real。
-  - 時鐘：`host/clock.py`（sim，可縮放）、`host/realrun.py`（real／emu，牆鐘 800 Hz，`host/rate.py`）。
+  - 影子：`host/shadow/`，模擬器吃真實機器連線的位元組、比對殘差；實機時由 `host/served/realrig.py` 掛上。
+  - 校正：`host/cal/calstore.py` 是校正檔唯一寫入者；`host/cal/calib.py` 讀；`host/machsel.py` 的閘門沒有合法校正檔就拒絕啟動 real。
+  - 時鐘：`host/clock.py`（sim，可縮放）、`host/served/realrun.py`（real／emu，牆鐘 800 Hz，`host/rate.py`）。
 - **機器**（`host/machsel.py` 依 `--machine` 選；細節見〈實機與模擬機〉）
-  - `sim`：`host/live.py` 的 `Live` 與 `host/emu/cmachine.py` 的 `CMachine`（實機同一份 C 韌體，經 `host/usb.py` 的模擬 USB）。plant 是 `plant/plant.py`（MuJoCo `stewart.xml`，伺服換成擬合模型）。
-  - `emu`：與 real 同一條路（`host/reallive.py` 的 `RealLive` 包 `host/realsession.py` 的 `Session` + `host/realmachine.py`），接子行程 `host/emulator.py` 的 pty；另一端是實機同一份 C 韌體（`firmware/g474/core`，`host/emu/lib.py` 按需 `make` 出 `libg474sim`）加 plant 與六顆驅動器模型（`host/emu/`）。
-  - `real`：`host/reallive.py` 的 `RealLive`（包 `realsession.Session`）+ `host/realmachine.py` 接 serial/CDC 上的實機 G474（`firmware/g474/`）。
+  - `sim`：`host/live.py` 的 `Live` 與 `host/emu/cmachine.py` 的 `CMachine`（實機同一份 C 韌體，經 `host/link/usb.py` 的模擬 USB）。plant 是 `plant/plant.py`（MuJoCo `stewart.xml`，伺服換成擬合模型）。
+  - `emu`：與 real 同一條路（`host/served/reallive.py` 的 `RealLive` 包 `host/served/realsession.py` 的 `Session` + `host/served/realmachine.py`），接子行程 `host/emulator.py` 的 pty；另一端是實機同一份 C 韌體（`firmware/g474/core`，`host/emu/lib.py` 按需 `make` 出 `libg474sim`）加 plant 與六顆驅動器模型（`host/emu/`）。
+  - `real`：`host/served/reallive.py` 的 `RealLive`（包 `realsession.Session`）+ `host/served/realmachine.py` 接 serial/CDC 上的實機 G474（`firmware/g474/`）。
   - **現況**：sim 與 emu/real 目前是兩個 session 類別（`Live`、`RealLive`），共用 `host/host.py`、`host/hostframe.py`、`host/policy.py`，但 session 層尚未合一。協調者 session 正在合併；這裡只寫現況。
 - **camd**（`vision/camd.py`）：板上相機的常駐 daemon，在 felix 上由人在 Terminal 啟動一次（macOS 的相機權限只給人允許的行程）。`vision/` 的偵測與 tap 經 camd 的 HTTP 與 socket 提供給主機。主機的相機來源由 `--camera sim|usb:<n>|video:<file>` 選（`vision/cli.py`）；sim 的相機是模擬 sensor，沒有 camd。
 - **控制模型**：`control/balancer.py`（積分器鏈 LQR，傾斜繞「不拋球」的支點）、`control/estimator.py` + `plant/camera.py` + `evals/loop.py`（觀測與濾波）、`control/envelope.py`（傾斜包絡 → `motion_space.json` 的 `home.balance`）、`kin/crank.py`（姿態 ↔ 曲柄）、`plant/servo.py`（擬合伺服）。
@@ -98,7 +98,7 @@ IK 只在主機（`space/ik.py`、`space/platform.py`）。頁面畫機台只用
 | ghost（Idle、Script、Balance） | `host.targetJoints`：主機對 `host.target` 的完整 IK，每個 plant 一個 Platform 逐 frame 追蹤分支；不進 snapshot | `host/report.py` `Drawn` |
 | agent 頁 `twin.setPose` | `POST /api/place` | `host/place.py` |
 | agent 頁 `?sim=` | `/api/simulate` 每幀的 `joints` | `host/simulate.py` |
-| 回放頁 | hwc.run/1 錄製檔：`q`、`base[].pose`、`extra.setpoint_joints`（主機沿整段 run 追蹤分支解、unwrap，頁面內插） | `host/record.py`、`host/realrecord.py` |
+| 回放頁 | hwc.run/1 錄製檔：`q`、`base[].pose`、`extra.setpoint_joints`（主機沿整段 run 追蹤分支解、unwrap，頁面內插） | `host/record.py`、`host/served/realrecord.py` |
 
 - `/api/place` 的分支追蹤無狀態：請求帶 `from`（頁面上一個答案），主機 `Platform.restore` 到那裡再走；沒有 `from` 就從零位。主機不存每頁狀態，重啟不丟。每個答案都驗閉合。
 - ws 契約是 hw-console 的 `hwc/schema/wire.schema.json`：hello 必備 `proto robot robot_hash rate joints q_home scene mode modes …`；frame 必備 `t w q base.pose mode paused k rt`。本機的 `host{}`／`sim{}` 原樣在旁邊。`host/robotjson.py` 把 rig.json 讀成 hwc.robot/1。
@@ -212,26 +212,26 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
 
 | `--machine` | 實作 | 用途 |
 |---|---|---|
-| `sim`（預設） | `CMachine`：實機同一份 C 韌體（強化版）＋六顆驅動器與 CAN 匯流排 + MuJoCo plant，同一行程、自己的時間，經 `host/usb.py` 的模擬 USB（延遲、遲到、掉幀、tick 抖動） | 研究、RL、playground |
+| `sim`（預設） | `CMachine`：實機同一份 C 韌體（強化版）＋六顆驅動器與 CAN 匯流排 + MuJoCo plant，同一行程、自己的時間，經 `host/link/usb.py` 的模擬 USB（延遲、遲到、掉幀、tick 抖動） | 研究、RL、playground |
 | `emu` | `RealMachine` 接 `host/emulator.py` 的 pty；另一端是實機同一份 C 韌體（`firmware/g474/core`）加 plant 與六顆驅動器模型（`host/emu/`），說 G474 USB 協定；可注入故障 | 沒有硬體時把實機路徑從頭測到尾 |
-| `real:<device>` | `RealMachine`（`host/realmachine.py`）寫到真的串列／CDC（pyserial，`exclusive=True`），讀 G474 的 STATUS | 實機 |
+| `real:<device>` | `RealMachine`（`host/served/realmachine.py`）寫到真的串列／CDC（pyserial，`exclusive=True`），讀 G474 的 STATUS | 實機 |
 
 - **`sim` 與 `emu` 的差別**：兩者跑同一份 C 韌體（E4，12-01 起；Python 韌體已退役）。`sim` 在主機行程內、用自己的時間（不經 pty、不看牆鐘），批次與研究用；`emu` 是另一個行程、經 pty 說 G474 的 USB 協定、跟牆鐘跑（約 3.6–4 倍即時），可注入驅動器故障，用來把實機路徑從頭測到尾。
-- **線上格式只有一份**：`host/wire.py`（COBS 分幀 + CRC-16、小端；TARGET／POWER／CONFIG 向下，STATUS／REPLY 向上）。`sim` 的下行是 wire 位元組（`CMachine.send` 把 TARGET 編好交給 C 的 app，`host/usb.py` 只排時間），上行直接讀核心的狀態。
-- **主機端時間**：`host/realrun.py` 的 `RealRunner` 在牆鐘上跑 800 Hz（`host/rate.py` `RATE`；睡到前 `SPIN` 1.5 ms 再 `sleep(0)`）。tick 標籤即 TARGET 的時間（G474 依標籤播放，見 [`hardware/g474-delivery.md`](hardware/g474-delivery.md)）。`host/linkio.py` 的 `Clock` 可縮放：emu 用 `scale` < 1 讓忙碌的電腦跟得上，實機恆為 1。
-- **連線監督與安全停機**（`host/realmachine.py`、`host/linkcore.py` 幀層、`host/linksup.py` 握手與看門狗；對照 [`hardware/controller-g474.md`](hardware/controller-g474.md) §5–6）：
+- **線上格式只有一份**：`host/link/wire.py`（COBS 分幀 + CRC-16、小端；TARGET／POWER／CONFIG 向下，STATUS／REPLY 向上）。`sim` 的下行是 wire 位元組（`CMachine.send` 把 TARGET 編好交給 C 的 app，`host/link/usb.py` 只排時間），上行直接讀核心的狀態。
+- **主機端時間**：`host/served/realrun.py` 的 `RealRunner` 在牆鐘上跑 800 Hz（`host/rate.py` `RATE`；睡到前 `SPIN` 1.5 ms 再 `sleep(0)`）。tick 標籤即 TARGET 的時間（G474 依標籤播放，見 [`hardware/g474-delivery.md`](hardware/g474-delivery.md)）。`host/link/linkio.py` 的 `Clock` 可縮放：emu 用 `scale` < 1 讓忙碌的電腦跟得上，實機恆為 1。
+- **連線監督與安全停機**（`host/served/realmachine.py`、`host/link/linkcore.py` 幀層、`host/link/linksup.py` 握手與看門狗；對照 [`hardware/controller-g474.md`](hardware/controller-g474.md) §5–6）：
   - **握手**：先等第一個 STATUS 才決定送什麼，絕不對狀態未知的機器送東西。韌體 hash 不符校正檔 `meta.fw` → 拒絕。`cfg` 不符且機器 off／booting → 送 CONFIG；已通電（on／enabling／stopped／fault）→ `LinkError` 拒絕連線（通電時改腿↔位址、方向、圈數，下一個 TARGET 會讓曲柄跳 22.5°；G474 端對非 off／booting 的 CONFIG 也回 ok=0）。連上時若機器是 on／enabling，送 `stop`，絕不接手續跑。
   - **斷線判定**：`LINK_TIMEOUT` 50 ms（STATUS 固定 800 Hz，任何狀態）沒有 STATUS、讀寫錯誤（`WRITE_TIMEOUT` 5 ms）、串流無法解析、讀取執行緒例外、`trouble`（deaf、foreign firmware）= 斷線。判定在把管子讀乾淨之後、用新的 `now`。
   - **deaf**：STATUS 帶 `tgt`（G474 已套用的 TARGET 數）與 `ack`（最後處理的 POWER/CONFIG seq）。寫了 TARGET 而 `tgt` 停住 → deaf，視同斷線。
   - **斷線處置**：(1) 管子還能寫就送 `stop`（F7 煞停保持；**絕不 `release`**，會讓平台掉下去）；(2) `state=fault, fault="link lost: …"`，`Host` 不再驅動、改跟編碼器；(3) 斷線、STATUS 過期或 `cfg` 不符期間不寫任何 TARGET；(4) 關管子，退避（0.25 → 2 s）重連；(5) **絕不自己 enable**。
   - **qok**：STATUS 的 `qok`（bit i = 第 i 腿的 q 有效）不全為 1 時，無效腿的 q 是 NaN，不寫任何 TARGET；`power enable` 被拒，點名哪幾腿；`power reboot <leg>`（只在 off／fault）重啟那顆驅動器。
-  - **記錄**：`EventLog`（環 + JSONL）；有 `--log` 時另寫原始位元組環形檔 `<log>.raw.<n>`（`host/linklog.py` 讀回）。
-- **校正閘**（`host/calib.py`、`host/machsel.py`、`host/calstore.py`）：`real:` 沒有合法的 `calibration.json`（預設 `design/out/calibration.json`，`SP2_CALIBRATION` 可改）就拒絕啟動；幾何戳記與 rig.json 不符也拒絕（`host/calgeom.py`）。檔案欄位：`legmap`（每腿 CAN 位址）、`sign`（±1）、`turns`（整圈數）、`zero`（編碼器零位誤差，曲柄 rad）；前三者在連線時以 CONFIG 送 G474（它回報持有的 CRC，不符不驅動），`zero` 進 `Host.cal`。`emu` 不需檔案（identity）。寫入一律經 `host/calstore.py`（flock、新 rev、gzip 快照）。
+  - **記錄**：`EventLog`（環 + JSONL）；有 `--log` 時另寫原始位元組環形檔 `<log>.raw.<n>`（`host/link/linklog.py` 讀回）。
+- **校正閘**（`host/cal/calib.py`、`host/machsel.py`、`host/cal/calstore.py`）：`real:` 沒有合法的 `calibration.json`（預設 `design/out/calibration.json`，`SP2_CALIBRATION` 可改）就拒絕啟動；幾何戳記與 rig.json 不符也拒絕（`host/cal/calgeom.py`）。檔案欄位：`legmap`（每腿 CAN 位址）、`sign`（±1）、`turns`（整圈數）、`zero`（編碼器零位誤差，曲柄 rad）；前三者在連線時以 CONFIG 送 G474（它回報持有的 CRC，不符不驅動），`zero` 進 `Host.cal`。`emu` 不需檔案（identity）。寫入一律經 `host/cal/calstore.py`（flock、新 rev、gzip 快照）。
 - **emulator**（`host/emulator.py`）：子行程，pty 上說 wire；`host/emu/world.py` 的 `World` 是 C 核心 + plant 轉接（`MujocoPlant`／`CrudePlant`）+ 驅動器故障轉接 + CAN 匯流排（`plant/can.py`）。故障注入：SIGUSR1 靜音上行、SIGUSR2 聾掉下行；stdin 指令 `fault <leg> mute|frozen_f5|trip|lose_enable`、`reboot <cause>`。不建模 USB 匯流排的延遲或掉幀。
   - 已知韌體缺口（未修，`fw_reads.c` follow_check；改韌體會換 binary，列 controller-g474 §10）：靜止的驅動器遇到一步跳 > 2° 的目標，可能被判「does not follow F5」。主機的 Follow 從現在位置連續起步時不發生。
 - **入口**：`uv run python -m host.server [port] [addr] --machine emu|real:<dev> [--scale S] [--log PATH]`。一個行程擁有機器，所有人都能看，lease 決定誰能下指令。`RealLive` 不 park（G474 對靜默 250 ms 會 fault，`RealGate` 恆開）。Stop 永遠可送且不排隊；Release 與其他驅動指令只收 lease 持有者的。看門狗（20 Hz）：沒有 lease 的非 Hold 頁 → 換成 `Hold(setpoint)`，絕不 Release。每條執行緒有兜底：任一條死亡、連續 12 個 frame 失敗 → 對頁面發 fatal error、立刻 `close(stop=True)`，不自動重建。
-- **腳本與認證**（`host/realscripts.py`）：`{type: script, name: excite, scale, secs, taper}` 起跑前要求機器 `on`、位姿已知、scale 在階梯內（`host/safety/ladder.py` `max_scale`，bringup §3）；整條軌跡逐 tick 問動作空間與回 home 的路都認證，在 `host/safety/certify.py` 的 worker 行程做（不在 tick 的行程內，避免 tick 遲到）。認證完成後 tick 的鎖內再驗一次機器狀態與 lease，否則拒絕。`{type: record, …}` 同時錄到 `design/out/runs/<name>.json`（hwc.run/1）。
-- **headless 主控台**：`uv run python -m host.realsession --machine …`（`status`、`power …`、`mode hold|balance`、`wait`、`quit`）。`release` 在位姿未知或傾斜 > 5° 時拒絕，`force` 才放行。主機沒有「降落位」的概念（待使用者決定，bringup §1.1）。實機沒有球與相機，Balance 只是繞 home 的調平。
+- **腳本與認證**（`host/served/realscripts.py`）：`{type: script, name: excite, scale, secs, taper}` 起跑前要求機器 `on`、位姿已知、scale 在階梯內（`host/safety/ladder.py` `max_scale`，bringup §3）；整條軌跡逐 tick 問動作空間與回 home 的路都認證，在 `host/safety/certify.py` 的 worker 行程做（不在 tick 的行程內，避免 tick 遲到）。認證完成後 tick 的鎖內再驗一次機器狀態與 lease，否則拒絕。`{type: record, …}` 同時錄到 `design/out/runs/<name>.json`（hwc.run/1）。
+- **headless 主控台**：`uv run python -m host.served.realsession --machine …`（`status`、`power …`、`mode hold|balance`、`wait`、`quit`）。`release` 在位姿未知或傾斜 > 5° 時拒絕，`force` 才放行。主機沒有「降落位」的概念（待使用者決定，bringup §1.1）。實機沒有球與相機，Balance 只是繞 home 的調平。
 
 ## 主機的存取
 

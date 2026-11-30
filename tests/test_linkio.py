@@ -1,4 +1,4 @@
-"""What the link stands on (host/linkio.py, host/linklog.py): one process on the port, a short write timeout, the raw log."""
+"""What the link stands on (host/link/linkio.py, host/link/linklog.py): one process on the port, a short write timeout, the raw log."""
 
 import os
 import time
@@ -8,9 +8,9 @@ from typing import cast
 import numpy as np
 import pytest
 
-from host import wire
-from host.linkio import WRITE_TIMEOUT, Clock, EventLog, FdTransport, LinkClosed, SerialTransport
-from host.linklog import DOWN, UP, RawLog, read_raw, replay, segments
+from host.link import wire
+from host.link.linkio import WRITE_TIMEOUT, Clock, EventLog, FdTransport, LinkClosed, SerialTransport
+from host.link.linklog import DOWN, UP, RawLog, read_raw, replay, segments
 
 
 @pytest.fixture

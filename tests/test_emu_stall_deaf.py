@@ -1,20 +1,21 @@
 """A loaded computer holds the emulator (60–190 ms per step at load 80 on oscar, 11-30): neither side may read that as a deaf G474.
 
-- the host (host/linkcore.py `_check_heard`) times the applied-TARGET count's stall on the G474's clock (STATUS.now): STATUS sent late,
+- the host (host/link/linkcore.py `_check_heard`) times the applied-TARGET count's stall on the G474's clock (STATUS.now): STATUS sent late,
   each with the count as it was then, is no stall; a count that stands while the G474's own time runs is one;
 - the emulator (host/emulator.py `_stamp`) stamps a TARGET at its tag (the host's link time on the shared clock) plus the wire's way,
   not when the held process read it: a burst read late is applied at the times it was written, never later than it was read.
 """
 
 import math
+from typing import Any
 from collections import deque
 from types import SimpleNamespace
 
 import numpy as np
 
-from host import wire
+from host.link import wire
 from host.emulator import USB_ONE_WAY, Emulator
-from host.linkcore import DEAF_FRAMES, DEAF_STALL, LinkCore
+from host.link.linkcore import DEAF_FRAMES, DEAF_STALL, LinkCore
 
 
 class Log:
@@ -25,15 +26,15 @@ class Log:
         self.ev.append(kind)
 
 
-def core(sent):
+def core(sent) -> Any:
     """A LinkCore's deaf check alone: the TARGETs written at link times `sent`."""
-    c = object.__new__(LinkCore)
+    c: Any = object.__new__(LinkCore)
     c.tgt_last, c.tgt_changed, c.tgt_changed_g = -1, -math.inf, math.nan
     c.deaf, c.trouble, c.log, c.sent_times = False, None, Log(), deque(sent, maxlen=512)
     return c
 
 
-def status(tgt, g474_now):
+def status(tgt, g474_now) -> Any:
     return SimpleNamespace(tgt=tgt, status=SimpleNamespace(now=g474_now, state="on"))
 
 
@@ -58,8 +59,8 @@ def test_a_count_that_stands_on_the_g474s_own_clock_is_deaf():
     assert c.deaf and "applied none" in c.trouble and len(sent) > DEAF_FRAMES
 
 
-def emulator(base=10.0, c0=2.0):
-    e = object.__new__(Emulator)
+def emulator(base=10.0, c0=2.0) -> Any:
+    e: Any = object.__new__(Emulator)
     e.clock, e.base, e.c0, e._rx_last = SimpleNamespace(path="/shared"), base, c0, -math.inf
     return e
 

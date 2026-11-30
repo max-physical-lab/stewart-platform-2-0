@@ -64,7 +64,7 @@ def _solve(A: np.ndarray, B: np.ndarray) -> np.ndarray:
 def model_for(rig: dict) -> Dynamics:
     """A Dynamics of its own for `rig` (its own MjData: the passive joints' branch, the scratch) on this process's one compiled model of
     it: compiling is 1.4 s (felix), a copy ~ms. Every user that does not pass its own xml or rpm_max takes its model here (the planner, the
-    stream filter at each stream start, a mode's, the scripts' speed rule): one owner, built once (the hub's warm-up: host/realrig.py)."""
+    stream filter at each stream start, a mode's, the scripts' speed rule): one owner, built once (the hub's warm-up: host/served/realrig.py)."""
     return _compiled(json.dumps(rig, sort_keys=True)).fresh()
 
 

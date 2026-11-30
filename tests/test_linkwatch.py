@@ -1,4 +1,4 @@
-"""host/linkwatch.py and linklog.pin: what the link keeps so that a fault can be explained afterwards. The unit rules against a hand-fed
+"""host/link/linkwatch.py and linklog.pin: what the link keeps so that a fault can be explained afterwards. The unit rules against a hand-fed
 LinkWatch (health lines on change and on the baseline, the boot event, the snapshot's tail and trend, its rate limit), the raw segments
 that survive rotation, and the whole path against the scripted G474 (a host that goes silent: fault, snapshot, pinned bytes)."""
 
@@ -7,10 +7,10 @@ from dataclasses import replace
 
 import pytest
 
-from host import wire
-from host.linkio import Clock
-from host.linklog import EventLog, read_raw, replay, segments
-from host.linkwatch import BASELINE, SNAP_GAP, TAIL_S, TREND_S, LinkWatch, row
+from host.link import wire
+from host.link.linkio import Clock
+from host.link.linklog import EventLog, read_raw, replay, segments
+from host.link.linkwatch import BASELINE, SNAP_GAP, TAIL_S, TREND_S, LinkWatch, row
 from tests.fake_g474 import FakeG474
 from tests.linkkit import machine, until
 

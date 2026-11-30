@@ -95,8 +95,8 @@ def told(about: dict, at_: dict, worker: Worker | None, future: CallFuture | Non
 
 @dataclass
 class Watch:
-    """A worker call a command waits for (host/realmove.py: a Go certified and planned), said in the frames as a Job's is (`certifying`,
-    host/realframe.py): host/realscripts.py `_ask` sets its future and hands the call's progress to it (the reader thread writes `at` whole)."""
+    """A worker call a command waits for (host/served/realmove.py: a Go certified and planned), said in the frames as a Job's is (`certifying`,
+    host/served/realframe.py): host/served/realscripts.py `_ask` sets its future and hands the call's progress to it (the reader thread writes `at` whole)."""
     about: dict
     worker: Worker
     future: CallFuture | None = None
@@ -124,7 +124,7 @@ class Walks:
         except Exception as e:  # a warm-up only: the walks go on, `inside` compiles on its first call
             warnings.warn(f"certify: inside() warm-up failed ({type(e).__name__}: {e})", stacklevel=2)
         from ..dynamics import model_for
-        from ..realtwin import rig_of
+        from ..served.realtwin import rig_of
         try:
             model_for(rig_of())  # the plans' drive model (compiled once: 1.4 s on felix), built with the worker, not in the first Go
         except Exception as e:  # a warm-up only: plan_home builds it (and says why it cannot) when asked
@@ -138,7 +138,8 @@ class Walks:
         """Script `name` about `home`, off the session's GIL: {bad: (s, pose) first outside the FAST wall | None, **scriptgen.speed}."""
         from space.space import FAST  # in the worker only
 
-        from .. import realscripts, scriptgen
+        from ..served import realscripts
+        from .. import scriptgen
         script = realscripts.build(name, params)
         times, poses = realscripts.trajectory(script, home, rate)
         m = self.safety.mover
@@ -149,11 +150,11 @@ class Walks:
         return {"bad": None, **scriptgen.speed(script, home, rate, params.get("vmax"))}
 
     def plan_home(self, call, start, home, rate: float, speed: float = 0.5):
-        from ..realsession import home_plan, rig_of  # the certified, planned way home (host/realsession.py), a small picklable plan
+        from ..served.realsession import home_plan, rig_of  # the certified, planned way home (host/served/realsession.py), a small picklable plan
         return home_plan(self.safety, rig_of(), rate, start, home, speed, call.cancelled, call.progress)
 
     def save_run(self, call, run, trim, name: str, label: str, meta: dict, out: str, sent: list | None = None, tapes: str | None = None) -> dict:
-        from .. import realrecord  # a recorded run's file, made here (host/realrecord.py make), in the session's folders
+        from ..served import realrecord  # a recorded run's file, made here (host/served/realrecord.py make), in the session's folders
         return realrecord.make(run, trim, name, label, meta, out, sent, tapes)
 
     def move(self, call, start, target, enter: bool = False) -> list:

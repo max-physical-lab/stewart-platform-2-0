@@ -1,13 +1,13 @@
-"""The shadow offline (docs/unify-plan/05 P2.7): a raw log (host/linklog.py read_raw: every byte the link carried) fed through the
+"""The shadow offline (docs/unify-plan/05 P2.7): a raw log (host/link/linklog.py read_raw: every byte the link carried) fed through the
 same Shadow the live feed runs (host/shadow/engine.py), in link time, in this process. Pure parts: chunks() (the records by link
 time, the live feed's rhythm) and theta_track() (the G474's clock minus the host's, from the STATUS records by their arrival time:
-the ClockSync rule the live feed uses, host/clocksync.py). The loop: one Shadow, fed each chunk until it has caught up with the
+the ClockSync rule the live feed uses, host/link/clocksync.py). The loop: one Shadow, fed each chunk until it has caught up with the
 newest record; every completed window is kept.
 
     uv run python -m host.shadow.replay RAWBASE [--bench] [--mode window|free] [--calibration FILE]
 
 writes RAWBASE.shadow.json: {windows: [...], rt, skipped, masked}; `--bench` prints the simulated-per-wall rate. Run it through
-tools/run.sh (it simulates: the plant is heavy). The calibration's zero error (host/calib.py) is the Shadow's cal."""
+tools/run.sh (it simulates: the plant is heavy). The calibration's zero error (host/cal/calib.py) is the Shadow's cal."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from pathlib import Path
 
 import numpy as np
 
-from host.linklog import read_raw
+from host.link.linklog import read_raw
 from host.shadow import events as ev
 
 CHUNK_S = 0.05  # s of link time per feed call (the live feed's rhythm: 20 Hz)
@@ -54,8 +54,8 @@ def chunks(records, dt: float = CHUNK_S) -> list[list]:
 
 def theta_track(records) -> list[tuple[float, float]]:
     """(link time, theta) at each STATUS record: theta = the G474's clock minus the host's, by ClockSync fed the arrival time (the
-    record's link time) and the status's own `now` and `off` (host/clocksync.py: the same rule as the live feed)."""
-    from host.clocksync import ClockSync
+    record's link time) and the status's own `now` and `off` (host/link/clocksync.py: the same rule as the live feed)."""
+    from host.link.clocksync import ClockSync
 
     cs, out = ClockSync(), []
     for e in ev.Events().feed(records):
@@ -111,8 +111,9 @@ def main(argv=None) -> int:
     ap.add_argument("--mode", default="window", choices=("window", "free"))
     ap.add_argument("--calibration", default=None, help="the calibration file (its zero error is the shadow's cal; default: none)")
     a = ap.parse_args(argv)
-    from host import calib, paths
-    from host.realsession import rig_of
+    from host.cal import calib
+    from host import paths
+    from host.served.realsession import rig_of
 
     cal = None
     path = Path(a.calibration) if a.calibration else paths.calibration_path()

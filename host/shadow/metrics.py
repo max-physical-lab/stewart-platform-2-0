@@ -5,7 +5,7 @@ A sample is one real STATUS reading per leg whose stamp moved and whose qok bit 
 (ident/log.py Run.read_t; θ = ClockSync.theta, G474 − host). The residual is real − shadow in encoder space at τ:
 q_real − (crank_shadow(τ) − zero), zero = the real host's calibration (host.cal), i.e. (q_real + zero) − crank_shadow(τ);
 crank angles here are from pose 0 (the encoders' frame before the zero error). Windows: a sliding NOW_S for `now` (each leg's
-rms), and the last completed WINDOW_S for q / rms / max / bias / pose / delay_ms (host/tapestat.py, the one run statistic).
+rms), and the last completed WINDOW_S for q / rms / max / bias / pose / delay_ms (host/tapes/tapestat.py, the one run statistic).
 Masked readings are counted by reason, never scored."""
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from host import tapestat
+from host.tapes import tapestat
 
 MASKS = ("off", "nan", "lost", "settle", "behind", "paused")
 NOW_S, WINDOW_S = 0.25, 2.0  # s: the sliding `now`, the completed window

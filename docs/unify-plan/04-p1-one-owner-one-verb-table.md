@@ -46,8 +46,8 @@
 
 | 依賴 | 內容 | 擋住哪些步驟 | 未到時的退路 |
 |---|---|---|---|
-| P0.5 `host/calstore.py` | trim、zero、current 的持久化走 `calstore.update(actor, reason, fn)`；`trim_pending` | **P1.7 硬依賴** | 無（不繞過；P1.7 等 P0） |
-| P0.6 `rig_sha`／`crank_mm` 戳記、P0 的 `calibration.rev`／`legacy` | hello `machineInfo.calibration` | P1.5（可退）、P1.10 | P1.5 先讀 `calib.meta`（`host/calib.py:13,24`）：path、sha256、`signed_off`；`rev` 與 `legacy` 為 `null` |
+| P0.5 `host/cal/calstore.py` | trim、zero、current 的持久化走 `calstore.update(actor, reason, fn)`；`trim_pending` | **P1.7 硬依賴** | 無（不繞過；P1.7 等 P0） |
+| P0.6 `rig_sha`／`crank_mm` 戳記、P0 的 `calibration.rev`／`legacy` | hello `machineInfo.calibration` | P1.5（可退）、P1.10 | P1.5 先讀 `calib.meta`（`host/cal/calib.py:13,24`）：path、sha256、`signed_off`；`rev` 與 `legacy` 為 `null` |
 | P0.7 `tools/calimport.py` | felix 切換時把 `calibration.current.json` 匯入 `~/sp2-state/calibration.json` | P1.10 步驟 5 | 手動 `cp`＋sha256 比對（§16） |
 | P4.1 `host/paths.py`、`deploy/endpoints.json` | `--hub real\|sim` 的端點；`serial.owner` 路徑 | P1.3、P1.9、P1.8 的 `LEGSD`／`CAMD` 字面值 | **無須退路**：P4.1a 排在 M0（00-README §7），先於 P1.3；`--hub dev|sim|real|emu:<port>|URL` 從一開始就讀 `deploy/endpoints.json`（12 §5），`serial.owner` 放 `paths.run_dir()`（07 §8.1） |
 | P4.2 `com.stewart2.sim`／`com.stewart2.real` launchd 與 `deploy/install.sh` | felix 切換 | **P1.10 硬依賴**；並且 `com.stewart2.sim` 已服務 main ≥ 24 h | 無 |
@@ -334,7 +334,7 @@ server → page，frame（sim 與 real）：`driver`、`lease: {holder, who, ttl
 | `host/leasing.py`／`modegate.py`／`owner.py` | 100／80／100 | 新 |
 | `host/client/api.py`／`cli.py` | 280／250 | 原 `client.py` 293 行，拆開 |
 | `host/crankrig/{limits,run,engine,verbs,loop}.py` | 150／118／≤ 300／≤ 260／120 | `engine` 由 258 行刪掉 status_txt 等後仍 ≤ 300 |
-| `host/realrig.py`／`host/realstops.py` | 120／100 | `reallive.py` 由 288 行降到 < 260 |
+| `host/served/realrig.py`／`host/served/realstops.py` | 120／100 | `reallive.py` 由 288 行降到 < 260 |
 | `web/control/lease.js`／`modebar.js`／`machinepill.js` | 140／120／80 | 新 |
 | `web/control/main.js` | ≤ 280 | 現為 300，P1.6 先拆再加 |
 | `web/control/bench/{legs,ztool,gauge}.js` | 各 ≤ 250 | 新 |
@@ -359,15 +359,15 @@ server → page，frame（sim 與 real）：`driver`、`lease: {holder, who, ttl
 
 **修改**
 
-- `host/realsession.py`
+- `host/served/realsession.py`
   - `Session.__init__(…, kind: str = "real", rig: str = "platform")`（D6）；`Session.open()` 傳 `spec.kind`（`:60-87`）。
   - `power(action, force=False, leg=None)`（`:103-116`）改為：`powerrules.check(action, powerview.view(self.host, self.machine, failed=self.runner.failed, lock=self.runner.lock, rig=self.rig), Ctx(self.kind, self.rig, force, leg))`，再 `self.machine.power(action, leg)`；`release`／`stop`／`clear` 之後 `self.mode = "idle"`（暫仍沿用現行語意，標籤改名在 P1.4）。
-  - 刪除 `_release_guard`（`:118-139`）；`READS_MAX_AGE`、`RELEASE_TILT`（`:43,45`）改自 `powerrules` import 回來（`tests/test_realsession_safety.py:17` 從 `host.realsession` import `RELEASE_TILT`，保留這個名字）。
+  - 刪除 `_release_guard`（`:118-139`）；`READS_MAX_AGE`、`RELEASE_TILT`（`:43,45`）改自 `powerrules` import 回來（`tests/test_realsession_safety.py:17` 從 `host.served.realsession` import `RELEASE_TILT`，保留這個名字）。
   - `release_retry(tries=6, wait=0.2, force: bool = False)`（`:141`）。
   - `open()`：`cls(…)`、`s._twin = twin`、`s.runner.start()`（`:78-80`）移進 try，失敗時 `machine.close(stop=True)`、`emulator.close()`、`log.close()`（修 `:71-80` 的洩漏）。
 - `host/commands.py:69-72`：power 分支改為 `powerrules.check(act, powerview.view(h, live.runner.machine), Ctx("sim", force=msg.get("force") is True, leg=msg.get("leg")))`，再 `live.runner.machine.power(act)`。**sim 從此拒絕 real 會拒絕的**（release 守衛、force 規則、reboot `not_on_kind`）。
-- `host/realmove.py:50-54`、`host/realscripts.py:133-145`：在認證**之前**取 `epoch = live._stop_epoch`，傳 `live.drive(…, since, epoch=epoch)`（DV6）。
-- `host/reallive.py:135-149`：`drive(page, mode, recording=None, since=None, epoch=None)`；若 `epoch is not None and epoch != self._stop_epoch` 則丟 `ValueError("not run: a Stop came while it was certified")`（在 `runner.lock` 內與 `require_on` 同處檢查）。
+- `host/served/realmove.py:50-54`、`host/served/realscripts.py:133-145`：在認證**之前**取 `epoch = live._stop_epoch`，傳 `live.drive(…, since, epoch=epoch)`（DV6）。
+- `host/served/reallive.py:135-149`：`drive(page, mode, recording=None, since=None, epoch=None)`；若 `epoch is not None and epoch != self._stop_epoch` 則丟 `ValueError("not run: a Stop came while it was certified")`（在 `runner.lock` 內與 `require_on` 同處檢查）。
 - `bench/recover.py:37`、`bench/hang_hunt.py:41,80`：維持 `release_retry(force=True)`，每次前印一行警告：`force: the tilt guard is skipped; a hand on the plate`。
 - **Q2（先寫測試）**：在 `tests/test_link_hostsafety.py`（既有 `:157,169` 測試旁）新增 `test_config_not_sent_to_booting_g474_with_drive_on`，用 `FakeG474(state="booting", drives=("on",…))`。**只有它失敗時**才在 `linksup.py:109` 與 `linkcore.py:208` 的 CONFIG 閘加 `and "on" not in st.drives`，並向使用者回報這是安全缺口（`CONFIG_STATES = ("off","booting")`，`linkcore.py:25`）。
 
@@ -401,7 +401,7 @@ server → page，frame（sim 與 real）：`driver`、`lease: {holder, who, ttl
 **修改**
 
 - `host/policy.py`：`POLICY = verbs.policy_for("sim")`、`REAL_POLICY = verbs.policy_for("real")`、`TAKEN = verbs.taken("sim")`、`KINDS = verbs.message_types()`；`CERTIFY_S`、`ACTED`、`refusal()` 保留（`:51-52,39-41`）。`admit()`（`:55-84`）在 KINDS 檢查之後加 `if (why := verbs.allowed(verbs.find(msg), "sim", "platform")): refuse(why)`。
-- `host/realcmd.py`：刪 `ACTIONS`（`:18`）改用 `wire.ACTIONS`；`admit`（`:21-33`）呼叫 `verbs.allowed(v, live.spec.kind, live.rig_kind)`（`rig_kind` 由 P1.7 的 `realrig` 設定，P1.2 預設 `"platform"`）。
+- `host/served/realcmd.py`：刪 `ACTIONS`（`:18`）改用 `wire.ACTIONS`；`admit`（`:21-33`）呼叫 `verbs.allowed(v, live.spec.kind, live.rig_kind)`（`rig_kind` 由 P1.7 的 `realrig` 設定，P1.2 預設 `"platform"`）。
 - `host/world.py:17`、`host/disturb.py:46`：改自 `verbs` import 動作 tuple。
 
 **測試**（`tests/test_verbs.py`）
@@ -426,15 +426,15 @@ server → page，frame（sim 與 real）：`driver`、`lease: {holder, who, ttl
 
 **修改**
 
-- `host/realcmd.py:29-38`：claim 走 `leasing.admit_claim`，`leads` 走 `leasing.leads`；拒絕訊息：`"{type}: page #{holder} ({who}) has control: claim to take it when it lapses"`（取代「read-only until it claims」；`tests/test_real_client.py:31` 要同步改）。
+- `host/served/realcmd.py:29-38`：claim 走 `leasing.admit_claim`，`leads` 走 `leasing.leads`；拒絕訊息：`"{type}: page #{holder} ({who}) has control: claim to take it when it lapses"`（取代「read-only until it claims」；`tests/test_real_client.py:31` 要同步改）。
 - `host/policy.py admit`：`claim` 先於暫停檢查（D18）、同樣呼叫 `leasing`；non-leader 的租約動詞同上拒絕。
 - `host/live.py`：`self.lease = None`（注意 `live.py` 已 300 行：先把任一純移動的小函式搬出去，P1.3 的 commit 內處理，行數不得 > 300）。
 - `host/server.py config()`：`build=lambda emit: _with_lease(warming.build(keep, emit), cfg.lease)`，`_with_lease(live, lease)` 設 `live.lease = lease` 後回傳 live（`server.py:54-59`）。
 - `host/snapshot.py:56`：`EXTERNAL` 加 `"lease"`（D15）。
 - `host/report.py frame()`（`:208-246`）：加 `"driver": live.driver()`（sim 的 `Live` 加 `def driver(self): return self.lease.holder if self.lease else None`）、`"lease": leasing.lease_frame(live)`。
-- `host/realframe.py:73`：`"lease": leasing.lease_frame(live)`。
+- `host/served/realframe.py:73`：`"lease": leasing.lease_frame(live)`。
 - `host/server.py real_config()`：`Config(…, max_msg=4 * 2**20)`（`hwc/serve/app.py:75` 預設 64 KiB 容不下 `legs.start` 軌跡：60 s、DT 0.005 約 650 kB，`host/legs/record.py:27`）；`crankrig.crankmap` 的軌跡上限 60 000 樣本（P1.7）。
-- `host/realcmd.power`（`:51-61`）：`force` 而沒有 `hand_on_plate is True` → 拒絕，code `needs_force_confirm`；`force` 來自非 `role: "gui"`（同源 `Origin`，與 13 §A5 `agentArm` 同一個判定）的連線 → 拒絕，code `force_human_only`（U3 已定）；sim 在 `commands.py` 做同樣檢查。
+- `host/served/realcmd.power`（`:51-61`）：`force` 而沒有 `hand_on_plate is True` → 拒絕，code `needs_force_confirm`；`force` 來自非 `role: "gui"`（同源 `Origin`，與 13 §A5 `agentArm` 同一個判定）的連線 → 拒絕，code `force_human_only`（U3 已定）；sim 在 `commands.py` 做同樣檢查。
 - Client：
   - `RENEW` 改讀 `hello["leaseRenewS"]`（缺時 1.0；`client.py:28`）。
   - `claim()` 送 `who`；`power("stop")` 與 `stop_script()` **永不 claim**；CLI 只對 `hello.verbs` 中 `lease == "lease"` 的動詞 claim（修 `client.py:280-283`）。
@@ -464,10 +464,10 @@ server → page，frame（sim 與 real）：`driver`、`lease: {holder, who, ttl
 
 - `host/modereg.py`：`ModeSpec(label, group, summary, homing=False, needs=())`；群組與摘要從 `web/control/main.js:173-179` 搬進來；`needs` 只用 08 §4.3 `missing[].code` 表的 code（00-R3）：balance `("camera","ball","tilt_cap")`、catch 與 return `("camera","ball","planner")`、rally `("camera","ball","planner")`（tennis 由 `ball` code 檢查）、其餘 `()`。**沒有 `ext`**：外部三相機只存在於研究模型（`docs/hardware/extcam.md`、`plant/extcam.py`），沒有硬體與擁有者，屬未來工作（00-R27）。
 - 新 `host/safety/modegate.py`（≤ 120 行；名稱避開既有的 `host/ready.py`〔Session.open 的 await_ready〕，00-R23）：`report(live) -> dict` 產出 **08 §4.3 的 `readiness` 文件**（`rev`、`kind`、`modes:{name:{ok,stage,tier,scale,tiltCapDeg,missing:[{code,why,hint}]}}`），P1 只填 `ok`、`missing`，其餘欄位為 `null`（P5.4 填）；變動時廣播 `{type:"readiness", …}`，`readiness.get` 動詞重送（12 §3.1）。P1 規則：sim 每個模式 ready；emu／real 的 platform rig：idle、move、script ready，其餘 `missing = [{code:"stage_max", why:"P5: not on the real machine yet"}, *needs]`；crank-level：只有 idle ready，其餘 `[{code:"rig", why:"rig crank-level: no platform"}]`（`code` 只用 08 §4.3 的表，00-R3）。
-- `host/realframe.py:25`：刪 `MODES`；`hello.modes` 來自 modereg 全八個，只帶 `{name,label,group,summary}`；`hello.readiness = modegate.report(live)`（10-C3）；`mode_of()`（`:28-29`）在 Hold 時回 `s.mode`（idle、move 或 script 標籤），Go／Run 在跑時回 move／script。
-- `host/realsession.py:46`：刪 `MODES = ("hold","balance")`；`set_mode(name)`：idle 在任何狀態都收（同 sim `live.py:205-212`）；move／script 在 `require_on` 之後給「Hold＋標籤」；`"balance"` 維持原路徑（D4：不受 readiness 影響）；標籤 `hold` → `idle`（`:56,116,146,168`；`reallive.py:163`）。
-- `host/reallive.py hold()`（`:151-168`）：新增 `keep_label` 參數（D9）；`_watch` 的 `over` 分支（`:265-266`）與 `realscripts.stop`（`:150-154`）傳 `keep_label=True`。
-- `host/realcmd.py:72-76`：`mode` 檢查 `modegate`，不 ok 就帶 `missing` 拒絕；`idle`／`move`／`script` 收下並更新標籤，`live.hold(keep_label=True)`。
+- `host/served/realframe.py:25`：刪 `MODES`；`hello.modes` 來自 modereg 全八個，只帶 `{name,label,group,summary}`；`hello.readiness = modegate.report(live)`（10-C3）；`mode_of()`（`:28-29`）在 Hold 時回 `s.mode`（idle、move 或 script 標籤），Go／Run 在跑時回 move／script。
+- `host/served/realsession.py:46`：刪 `MODES = ("hold","balance")`；`set_mode(name)`：idle 在任何狀態都收（同 sim `live.py:205-212`）；move／script 在 `require_on` 之後給「Hold＋標籤」；`"balance"` 維持原路徑（D4：不受 readiness 影響）；標籤 `hold` → `idle`（`:56,116,146,168`；`reallive.py:163`）。
+- `host/served/reallive.py hold()`（`:151-168`）：新增 `keep_label` 參數（D9）；`_watch` 的 `over` 分支（`:265-266`）與 `realscripts.stop`（`:150-154`）傳 `keep_label=True`。
+- `host/served/realcmd.py:72-76`：`mode` 檢查 `modegate`，不 ok 就帶 `missing` 拒絕；`idle`／`move`／`script` 收下並更新標籤，`live.hold(keep_label=True)`。
 - `host/report.py:193`：`modes` 只帶 `{name,label,group,summary}`；sim hello 也帶 `readiness`（sim 全 ok）。
 - `host/commands.py:40-52`：**modeless** move 與 script：若 `live.mode != "move"` 先 `live._set_mode("move", page)`（非 homing 模式同步完成，`live.py:228-232`）；script 同理。sim 的 `dry`：只規劃不裝上，發 `planned{dry:true}`。**V3 閘**：確認 `motion` 有純規劃縫；若沒有，在 `host/motion.py`（closure 外）加 `Motion.plan(start, target, speed, via)` 並讓 `move()` 呼叫它，**以軌跡雜湊比對確認行為不變**（鐵律 8）。
 - 改名：`host/trial.py:29` `MODES` → `TRIAL_MODES`（加斷言它是 modereg 的子集）；`host/launch.py:40` → `LAUNCH_MODES`；更新匯入者（含 `tests/test_page_contract.py:93`）。
@@ -565,8 +565,8 @@ server → page，frame（sim 與 real）：`driver`、`lease: {holder, who, ttl
 **修改**
 
 - `host/machsel.py`：`--rig platform|crank-level`（env `SP2_RIG`，預設 platform）；`server_cli` 的 env 預設 `SP2_MACHINE`；`emu + crank-level` 給 `{"plant":"crude","seed":3}` 的 emu（`daemon.py:167`）：一條規則；`run_real`（`:125-129`）在 P1.8 刪。
-- 新 `host/realrig.py`：`attach(live, rig, runs_dir)`，設定 `live.rig`，對兩種 rig 提供 06 §10 要求的介面 `rig.rezero(truth_rad, legs, keep_fraction, actor, reason)`、`rig.start_traj(samples, dt, peak, gate)`、`rig.run_phase()`、`rig.trim(leg, deg)`、`rig.current(ma)`。legs rig：ready 之後停平台 runner（如 `engine.py:35`）、啟 `LegsLoop`；加 `frame["legs"] = engine.snap` 與 `hello.machineInfo.rig`；`realcmd` 的 `legs.*` 導向 `crankrig.verbs`。`calrun.*` 不分 rig 一律導向新 `host/calverbs.py`（本步建立，只含 `calrun.zero.apply{source:"manual"}`、`calrun.trim`、`calrun.current`，經 `live.rig` 執行；P3.5 再加 `cal.*` 與其餘 `calrun.*`）——沒有第二個校準分派模組（不新增 `host/realcal.py`）。`RealLive.stop()` 的順序：先停 `LegsLoop`（`do_stop`），再 `session.close(stop=True)`（`runner.stop()` 可重入：`daemon.py:199-201` 的現況）。`reallive.py` 一次拆完（10-C9、00 §7）：stop 執行緒與 epoch 邏輯搬到 `host/realstops.py`，`drive`（`:135-149`）、`hold`（`:151-168`）、`_watch`（`:253-269`）搬到 `host/realdrive.py`（行為不變、單獨一個 commit；`tests/test_real_no_sim_imports.py` 的 `MODULES` 加 `host.realdrive`），並加 `companions: list` 掛鉤；`reallive.py` 降到 < 230 行。P2、P3、P5 只往這些檔案新增。
-- `host/realcmd.run`：加 `legs`（→ `crankrig.verbs`）、`calrun`（→ `host/calverbs.py`）分支。**`calrun.zero.apply` 是唯一呼叫 `rezero.rezero(session, truth, legs)`（`rezero.py:61`）的入口**（06 G4、00-R2）：兩種 rig 都經它，P1.7 只收 `source:"manual"`（`truth_deg` 由人提供），P3.5 加 `board`、`skip`；機器 off 或 stopped 才收；`expect_rev` 不等於 store 的 rev 就拒絕。
+- 新 `host/served/realrig.py`：`attach(live, rig, runs_dir)`，設定 `live.rig`，對兩種 rig 提供 06 §10 要求的介面 `rig.rezero(truth_rad, legs, keep_fraction, actor, reason)`、`rig.start_traj(samples, dt, peak, gate)`、`rig.run_phase()`、`rig.trim(leg, deg)`、`rig.current(ma)`。legs rig：ready 之後停平台 runner（如 `engine.py:35`）、啟 `LegsLoop`；加 `frame["legs"] = engine.snap` 與 `hello.machineInfo.rig`；`realcmd` 的 `legs.*` 導向 `crankrig.verbs`。`calrun.*` 不分 rig 一律導向新 `host/calverbs.py`（本步建立，只含 `calrun.zero.apply{source:"manual"}`、`calrun.trim`、`calrun.current`，經 `live.rig` 執行；P3.5 再加 `cal.*` 與其餘 `calrun.*`）——沒有第二個校準分派模組（不新增 `host/realcal.py`）。`RealLive.stop()` 的順序：先停 `LegsLoop`（`do_stop`），再 `session.close(stop=True)`（`runner.stop()` 可重入：`daemon.py:199-201` 的現況）。`reallive.py` 一次拆完（10-C9、00 §7）：stop 執行緒與 epoch 邏輯搬到 `host/served/realstops.py`，`drive`（`:135-149`）、`hold`（`:151-168`）、`_watch`（`:253-269`）搬到 `host/served/realdrive.py`（行為不變、單獨一個 commit；`tests/test_real_no_sim_imports.py` 的 `MODULES` 加 `host.served.realdrive`），並加 `companions: list` 掛鉤；`reallive.py` 降到 < 230 行。P2、P3、P5 只往這些檔案新增。
+- `host/served/realcmd.run`：加 `legs`（→ `crankrig.verbs`）、`calrun`（→ `host/calverbs.py`）分支。**`calrun.zero.apply` 是唯一呼叫 `rezero.rezero(session, truth, legs)`（`rezero.py:61`）的入口**（06 G4、00-R2）：兩種 rig 都經它，P1.7 只收 `source:"manual"`（`truth_deg` 由人提供），P3.5 加 `board`、`skip`；機器 off 或 stopped 才收；`expect_rev` 不等於 store 的 rev 就拒絕。
 - `realframe.frame`（legs rig）：`host` 區塊照舊（power 由 Status），`q` 與 joints 凍結在最後可解姿態；頁面把 3D 視圖灰掉並蓋「crank-level: platform not drawn」。
 - `host/legs/replay.py`：改經 `host.client` 的 `legs start`（`--hub`），不再 `urllib` 打埠。
 
@@ -609,7 +609,7 @@ server → page，frame（sim 與 real）：`driver`、`lease: {holder, who, ttl
 
 **修改**
 
-- `tests/test_real_no_sim_imports.py:10`：`MODULES = ("host.realrun","host.realmachine","host.host","host.realsession","host.reallive","host.crankrig.engine","host.verbs","host.safety.powerrules")`。若 `realsession` 或 `reallive` 經 `balance.*` 載入 mujoco（`reallive.py:277-278` 與 `realsession.py:197-204` 都是函式內 lazy import），維持 lazy（Q10）。
+- `tests/test_real_no_sim_imports.py:10`：`MODULES = ("host.served.realrun","host.served.realmachine","host.host","host.served.realsession","host.served.reallive","host.crankrig.engine","host.verbs","host.safety.powerrules")`。若 `realsession` 或 `reallive` 經 `balance.*` 載入 mujoco（`reallive.py:277-278` 與 `realsession.py:197-204` 都是函式內 lazy import），維持 lazy（Q10）。
 - 文件：只修指到已刪入口的列——`CLAUDE.md:44`（realsession console 列）與 `docs/entrypoints.md:15,32,37` 中的 zmove／legs／realsession 列；整份改寫屬 P4.6。
 
 **驗收**：`git grep -nE "legs\.daemon|zmove|realconsole|run_real|:8740|ctl/status.txt" -- ':!docs' ':!tests/test_frozen_consumers*' ':!tests/test_bench_jog_guard.py'`（兩個排除檔只為斷言「不存在」或當拒絕樣本，2026-11-29） 為空（停用而非移植，所以可達成）；合併閘綠；closure-guard 報 0。
@@ -683,17 +683,17 @@ def describe() -> str                               # "held by <label> pid <n> s
 
 ### P1.14 legsd 完全收攏到 host.server（**必做**；使用者 2026-11-29「這份一定要處理」，經 Master）
 
-使用者重申架構圖：**host.server 是唯一擁有者；動詞表只有一份、安全規則只寫一次、校正檔只有一個**。legsd（:8740）的 arrive／roundtrip／traj、EASE、RUN_PEAK、TH 範圍、gate／stat 與 `lg zero` 是第二個擁有者（第二份動詞表、第二套安全規則、第二個校正入口）。實測 z-wt 9f6172e0：`host/legs` 共 1,713 行，其中約 300–400 行是重複的運動模型；link 層已重用 `host.realsession.Session`。
+使用者重申架構圖：**host.server 是唯一擁有者；動詞表只有一份、安全規則只寫一次、校正檔只有一個**。legsd（:8740）的 arrive／roundtrip／traj、EASE、RUN_PEAK、TH 範圍、gate／stat 與 `lg zero` 是第二個擁有者（第二份動詞表、第二套安全規則、第二個校正入口）。實測 z-wt 9f6172e0：`host/legs` 共 1,713 行，其中約 300–400 行是重複的運動模型；link 層已重用 `host.served.realsession.Session`。
 
 | 步 | 內容 | lane | 依賴 | 通過標準 |
 |---|---|---|---|---|
 | P1.14a | 加速度上限 5,000 deg/s²（曲柄，實機；17-limits 第 37 列）**只**在 host.server 的安全層寫一次：`host/safety/accel.py` 是唯一來源（main d723dfd2 撤回了 legsd 的副本）；腳本認證（`realscripts` 的 script_check／home_plan 算每個取樣的曲柄 \|Δv/Δt\|）與 crankrig 的 arrive／roundtrip／traj 認證都呼叫它；real／emu 的 frame 路徑每 tick 偵測，超過就 Stop＋記錄（偵測器，不平滑） | Lane E | 列車分支 train-step6（crankrig 在列車上） | 超過上限的 excite／traj／cosine 被拒並指出時間與腿；全 repo 只有 `accel_bound.py` 定義這個數字（grep 測試） |
 | P1.14b | legsd 的運動模型併入 host.server（即 P1.7 的 `host/crankrig/` 與 P1.8 的刪除，在此改為**驗收硬條件**）：`host/legs` 只留 host.server 實機後端需要的模組（link I/O、stall／fault 恢復、迴圈計時），不再是有自己動詞的 daemon；:8740 沒有動詞 | Lane A | P1.7、P1.8 | `host/legs` 沒有 arrive／roundtrip／traj／EASE／RUN_PEAK／TH／gate；`rg -n 8740` 只剩退役註記；動詞表測試只有一份 |
 | P1.14b2 | **crank-level 台架不是第二個運動堆疊**（協調者 2026-11-29 驗 096eed4f 時發現）：`host/crankrig` 有自己的 Engine 與 200 Hz loop、自己的 `legs.*` 動詞（move／start／pause／resume）、自己的限制（TH_MIN／TH_MAX、MOVE_PEAK_MAX、RUN_PEAK、TRAJ_TH_MAX、HOLD_ERR／RAMP_ERR）、自己的 minjerk／cosine／EASE；`host/shadow/anchor.py` 又有一份 `min_jerk`。架構圖：「實機 G474 含拆腿台架」是同一台機器的一種 rig，**只差運動學映射**（platform：pose → IK → 曲柄；crank-level：曲柄空間恆等）。做法：同一組 move／script／stream 動詞（目標用該 rig 的座標）、同一個規劃器（`host/plan.py`）、同一個安全層（rig 相依的限制是資料：platform＝認證空間，crank-level＝θ 範圍；加速度上限共用 `accel_bound`）、同一個 tick（`realrun`）、同一個錄製（tape）；`crankrig` 只剩 rig 的映射與它的資料 | Lane A | P1.14b（096eed4f） | **結構驗收（取代原本以 `host/crankrig` 定義數為準的代理指標：4f50adbc 只是把它搬成 `host/crank*.py`）**：全 repo 各只有一份——一個 Host／引擎（rig 只靠 `rigmap`／`rigdata` 不同）、一個腳本執行器（含 pause／resume，兩個 rig 共用；arrive／roundtrip／traj 是 REGISTRY 的腳本形狀）、一個 move 規劃器、一個 stream 濾波器（限制來自安全層與 `accel_bound`，不另立 FOLLOW_V／FOLLOW_A）、一個 power 處理器（release 的守衛依 rig 資料）、一個恢復階梯、一個 `Refused`、一個 ENABLE_TIMEOUT；沒有 `crank*` 模組；守衛測試逐項釘住（以類別／函式角色計，不以檔名計）；平台的實機 stream 也要建好（P1.14 完成定義 1） |
-| P1.14f | 控制與硬體入口一份：`bench/*` 與 `vision/latency.py` 不開序列埠、沒有自己的 HTTP 路由（經 host.client 或退役）；`serial.Serial(` 只在 `host/linkio.py`；`real*` 收斂為一個 `RealMachine`（19 §10.2） | Lane C | P1.2、P1.8 | 19 §13-A、§13-D 綠 |
+| P1.14f | 控制與硬體入口一份：`bench/*` 與 `vision/latency.py` 不開序列埠、沒有自己的 HTTP 路由（經 host.client 或退役）；`serial.Serial(` 只在 `host/link/linkio.py`；`real*` 收斂為一個 `RealMachine`（19 §10.2） | Lane C | P1.2、P1.8 | 19 §13-A、§13-D 綠 |
 | P1.14g | 常數註冊表：每個常數一個擁有者，同名不同義改名（19 §7、§11） | Lane D | 與 Lane A 的系列錯開 | 19 §13-B 綠 |
 | P1.14h | FK／IK 一份（`balance/kin.py`；向量化副本以位元等價測試對 `CrankIK`，再改為由它產生） | Lane D | 下一個 stamp day（closure；X71） | 19 §13-G 綠 |
-| P1.14c | 校正管理動詞：`lg zero` 與相機重新歸零（visualhome／skipwatch）改為 host.server 的 `calrun.zero.apply{source:"camera"\|"manual"\|…}`（00-R2，唯一呼叫 `host/rezero.py` 的入口）；camd → host.server → 唯一的校正檔 | Lane A（verb）＋ Lane E（camera source） | P1.14b、P3.8（calibrate） | 校正檔只由 `calrun.zero.apply` 寫；camd 不再直寫；`lg zero` 刪除 |
+| P1.14c | 校正管理動詞：`lg zero` 與相機重新歸零（visualhome／skipwatch）改為 host.server 的 `calrun.zero.apply{source:"camera"\|"manual"\|…}`（00-R2，唯一呼叫 `host/cal/rezero.py` 的入口）；camd → host.server → 唯一的校正檔 | Lane A（verb）＋ Lane E（camera source） | P1.14b、P3.8（calibrate） | 校正檔只由 `calrun.zero.apply` 寫；camd 不再直寫；`lg zero` 刪除 |
 | P1.14d | 實機驗收（**P1.10 之後**，Master 執行）：host.server 驅動實機並重現今天的基準——24 個邊緣 roundtrip 最大 2.7°、傾斜序列最大 1.64°、z 脈衝 5,000 相機判定乾淨 | Master | P1.10 | 三項都達到；加速度超過 5,000 的指令被 host.server 拒絕 |
 | P1.14e | **唯一實作稽核與守衛**（使用者 2026-11-29：「anything should be exactly one implementation, do not have the same mistake as legsd ever again」）：逐項列出 repo 內同一概念有 > 1 個實作的地方，對照架構圖的格子（介面三個 → host.server〔指令表、安全規則、影子模擬、校正管理〕→ 機器三選一 sim＝MIL／emu＝SIL／real＝HIL；camd 只把校正與跳齒送進校正管理）：動詞與 ctl 入口、安全限制與常數、校正檔寫入者、序列埠開啟者、運動模型（規劃／ease／cosine）、錄製格式、DT／HOME 常數、FK／IK、頁面上的計算。每項給出「唯一的那份」與移除它的計畫列（沒有就新增列）；再把可機器檢查的寫成 repo 規則測試（某常數／動詞只在一個模組定義、只有 host.server 開序列埠、只有 `calrun.zero.apply` 寫校正檔） | Lane D（稽核，唯讀）→ 各列 lane | 無（稽核立刻開始）；守衛測試隨 P1.14a–c 落地 | 稽核表進 `19-one-implementation.md`；每個重複都有歸屬列；守衛測試在 main 綠 |
 

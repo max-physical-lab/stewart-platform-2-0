@@ -14,7 +14,7 @@ from ident import boardcal as BC
 from ident import boardhome as BH
 from ident.boardfit import lens
 from ident.extrinsics import moved
-from host.rigmap import to_crank, to_target
+from host.rig.rigmap import to_crank, to_target
 from ident.marker import pixels
 from vision.backing import hidden
 from vision.intrinsics import Intrinsics
@@ -22,7 +22,7 @@ from vision.target import Target, nominal, placed
 
 
 def _theta(i: int, q_deg: float) -> float:
-    """The host's crank angle -> legsd's theta: the inverse of host.rigmap.to_crank."""
+    """The host's crank angle -> legsd's theta: the inverse of host.rig.rigmap.to_crank."""
     return 16 - q_deg if i % 2 == 0 else 16 + q_deg
 
 
@@ -126,7 +126,7 @@ def test_the_run_plan_starts_and_ends_at_pose_0_within_legsd_rules(rig_json):
 
 
 def _store_with_lens(tmp_path, intr):
-    from host.calstore import CalStore
+    from host.cal.calstore import CalStore
     from ident import boardstore as BS
 
     calib = tmp_path / "calibration.json"
@@ -136,7 +136,7 @@ def _store_with_lens(tmp_path, intr):
 
 
 def test_selfcal_writes_the_zero_proposal_through_the_store(rig_json, tmp_path):
-    from host.calstore import CalStore
+    from host.cal.calstore import CalStore
 
     rows, z, intr = _recording(rig_json, 0)
     rec = tmp_path / "plate1"

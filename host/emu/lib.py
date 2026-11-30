@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-from host.wiremsg import N
+from host.link.wiremsg import N
 
 ROOT = Path(__file__).resolve().parents[2]
 FW = ROOT / "firmware" / "g474"

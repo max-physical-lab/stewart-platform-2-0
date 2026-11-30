@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .. import paths
-from ..calstore import CalStore
+from ..cal.calstore import CalStore
 from .ladder import FIRST_SCALE, Ladder, signature, stage_of
 from ..modereg import MODES
 
@@ -138,7 +138,7 @@ def snapshot(live) -> Snapshot:
         doc = CalStore(paths.calibration_path()).read()
         steps = {}
         with contextlib.suppress(Exception):
-            from host.calfile import STEPS, CalFile  # the bring-up file's own status (stale: DEPENDS, PRODUCES)
+            from host.cal.calfile import STEPS, CalFile  # the bring-up file's own status (stale: DEPENDS, PRODUCES)
 
             cf = CalFile(paths.calibration_path(), kind=doc.get("kind", kind))
             steps = {st: cf.status(st) for st in STEPS}

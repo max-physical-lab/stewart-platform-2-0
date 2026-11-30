@@ -1,9 +1,9 @@
-"""host/realmodes.py plan and host/safety/modegate.py require: a mode's start on a snapshot of the real machine is refused with every
+"""host/served/realmodes.py plan and host/safety/modegate.py require: a mode's start on a snapshot of the real machine is refused with every
 missing item, or runs at the stage, tier and scale the ladder allows. And the ladder's status for the hub. Pure: snapshots, tmp files."""
 
 import pytest
 
-from host import realmodes
+from host.served import realmodes
 from host.safety import modegate
 from host.safety.ladder import Evidence, Ladder, status
 
@@ -87,7 +87,7 @@ def test_the_ladder_status_the_hub_answers(tmp_path):
 
 
 def test_finish_keeps_a_done_trial_and_no_other(tmp_path):
-    from host import realmodes
+    from host.served import realmodes
     from host.safety.trialmeter import Meter, Trial
     import numpy as np
 

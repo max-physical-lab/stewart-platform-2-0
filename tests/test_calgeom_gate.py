@@ -1,5 +1,5 @@
 """The real machine's calibration gate (host/machsel.py gate): a file that loads opens the real machine, a store file included, with no
-human step in between; a file stamped for another geometry is refused (host/calgeom.py), naming both values."""
+human step in between; a file stamped for another geometry is refused (host/cal/calgeom.py), naming both values."""
 
 import copy
 import json
@@ -7,11 +7,12 @@ import json
 import numpy as np
 import pytest
 
-from host import calgeom, calib, machsel, rezero
-from host.calstore import CalStore
-from host.realsession import Session
-from host.realtwin import rig_of
-from host.calfile import CalFile, Outcome
+from host.cal import calgeom, calib, rezero
+from host import machsel
+from host.cal.calstore import CalStore
+from host.served.realsession import Session
+from host.served.realtwin import rig_of
+from host.cal.calfile import CalFile, Outcome
 
 PERM, SIGN = [2, 0, 1, 5, 3, 4], [1, -1, 1, 1, -1, -1]  # address a drives leg PERM[a], +q turns it by SIGN[a]
 ZERO = [0.01, -0.02, 0.0, 0.03, 0.0, -0.01]

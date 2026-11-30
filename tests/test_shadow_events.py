@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from host import wire
+from host.link import wire
 from host.shadow import events as ev
 from host.shadow.wiretap import DOWN, UP
 
@@ -51,4 +51,4 @@ def test_health_and_the_directions_are_kept_apart():
     got = e.feed([(1.0, UP, half[:5]), (1.0, DOWN, bytes.fromhex(target["hex"])), (1.0, UP, half[5:])])
     assert [type(x) for x in got] == [ev.Target, ev.Status]  # the down frame between the up halves does not cut it
     assert ev.event(1.0, object()) is None  # (HEALTH and anything else: no event)
-    assert wire.Decoder  # the decoder the replay uses (host/linklog.py replay)
+    assert wire.Decoder  # the decoder the replay uses (host/link/linklog.py replay)

@@ -1,5 +1,5 @@
-"""host/readhist.py machine_feed: a camera instant (camd's time.monotonic) finds the read the G474 stamped then, through the session's three
-clocks (camera monotonic → link time, host/linkio.py Clock → G474 time, + θ host/clocksync.py). On the real hub every still said "the plate
+"""host/link/readhist.py machine_feed: a camera instant (camd's time.monotonic) finds the read the G474 stamped then, through the session's three
+clocks (camera monotonic → link time, host/link/linkio.py Clock → G474 time, + θ host/link/clocksync.py). On the real hub every still said "the plate
 moved" and every streamed row "no trusted encoder reads" (11-30): the reads were asked at camd's instants on the G474's clock."""
 
 import time
@@ -7,8 +7,8 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from host.linkio import Clock
-from host.readhist import machine_feed
+from host.link.linkio import Clock
+from host.link.readhist import machine_feed
 
 THETA = 1234.5  # s: the G474's clock ahead of the link's (its boot, not the hub's)
 LEGS = 6

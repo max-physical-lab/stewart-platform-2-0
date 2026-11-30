@@ -6,7 +6,7 @@
 
 steps (in order): can h5 legmap homing level servo latency camera level-final ball rally validate. A step reads recorded runs (`runs/`:
 the files a `Recorder` leaves on the host, ident/log.py) with the existing estimator, checks its gate, and writes its result with its
-provenance into calibration.json (host/calfile.py); a failed gate stores the failure and no numbers. `--sim` first records the
+provenance into calibration.json (host/cal/calfile.py); a failed gate stores the failure and no numbers. `--sim` first records the
 simulated machine whose hidden truth (`truth.json`) the steps are not told; `--real` analyses what the human recorded and says what
 to record when a file is missing. One calibration.json never mixes the two (`--dir` defaults keep them apart).
 Exit status: 0 gate passed, 1 gate failed, 2 not runnable (a step before it is not done, bad usage), 3 a recording is missing.
@@ -19,13 +19,13 @@ import json
 import sys
 from pathlib import Path
 
-from host.calgeom import geom_of
-from host.calstore import Conflict
+from host.cal.calgeom import geom_of
+from host.cal.calstore import Conflict
 
 from host.refused import Refused  # the one refusal (host/refused.py)
 
-from host.calfile import DEPENDS, CalFile, NeedsData, Outcome
-from host.calfile import STEPS as ORDER
+from host.cal.calfile import DEPENDS, CalFile, NeedsData, Outcome
+from host.cal.calfile import STEPS as ORDER
 from .ctx import Ctx
 from .step_drive import DRY
 from .steps import BY_ID, STEPS, hooks, next_info, runbook_md
@@ -35,13 +35,13 @@ SIM_DIR = Path("design/out/bringup/sim")
 
 def _paths(mode: str, d: Path | None) -> tuple[Path, Path]:
     """(the calibration file, the directory whose runs/ holds the recordings). `--dir D`: both in D. Without it: --sim keeps
-    to design/out/bringup/sim; --real writes the file the HOST reads (host.calib.default_path(): SP2_CALIBRATION, else
+    to design/out/bringup/sim; --real writes the file the HOST reads (host.cal.calib.default_path(): SP2_CALIBRATION, else
     design/out/calibration.json), its recordings in design/out/bringup/runs."""
     if d is not None:
         return d / "calibration.json", d
     if mode == "sim":
         return SIM_DIR / "calibration.json", SIM_DIR
-    from host import calib
+    from host.cal import calib
     f = calib.default_path()
     return f, f.parent / "bringup"
 
@@ -73,14 +73,14 @@ def status(f: CalFile, as_json: bool) -> int:
         mark = {"done": "ok  ", "stale": "STALE", "failed": "FAIL", "todo": "    "}[r["status"]]
         extra = f"   {r['at'] or ''}" + (f"   gate: {'; '.join(r['failed'])}" if r["failed"] else "")
         print(f" {r['n']:2d} {mark:5s} {r['step']:12s}{extra}")
-    print(f"host/calib.py: {_host_says(f)}")
+    print(f"host/cal/calib.py: {_host_says(f)}")
     print(f"next: {nxt}" if nxt else "all steps done: `apply` shows what the host and the sim now use")
     return 0
 
 
 def _host_says(f: CalFile) -> str:
-    """What host.calib makes of this file: the host starts the real machine only when this says valid."""
-    from host import calib
+    """What host.cal.calib makes of this file: the host starts the real machine only when this says valid."""
+    from host.cal import calib
     try:
         calib.load(f.path)
         return "valid: the host can start the real machine with this file"
@@ -138,7 +138,7 @@ def run_step(ctx: Ctx, step: str, as_json: bool, force: bool = False) -> int:
         print(f"{step}: {e}", file=sys.stderr)
         return 2
     try:
-        # the real file is stamped with the geometry the numbers were measured on (host/calgeom.py); the sim's is not stamped
+        # the real file is stamped with the geometry the numbers were measured on (host/cal/calgeom.py); the sim's is not stamped
         f.record(step, out, ctx.mode, geom=geom_of(ctx.rig) if ctx.mode == "real" else None)
     except Conflict as e:  # the host wrote a field this step is about to write (a rezero, a trim): its numbers were made for the old one
         print(f"{step}: {_changed(e, f)}", file=sys.stderr)
@@ -223,7 +223,7 @@ def main(argv=None) -> int:
     g.add_argument("--sim", action="store_true", help="record the simulated machine (a hidden truth), then analyse")
     g.add_argument("--real", action="store_true", help="analyse the recordings in <dir>/runs")
     ap.add_argument("--json", action="store_true")
-    ap.add_argument("--dir", type=Path, default=None, help="calibration.json + runs/ (default: --sim design/out/bringup/sim; --real the host's own file, host/calib.py)")
+    ap.add_argument("--dir", type=Path, default=None, help="calibration.json + runs/ (default: --sim design/out/bringup/sim; --real the host's own file, host/cal/calib.py)")
     ap.add_argument("--seed", type=int, default=0, help="--sim: the hidden truth's seed")
     ap.add_argument("--case", default="mix", help="--sim: validate.CASES, the hidden drive")
     ap.add_argument("--scale", type=float, default=None, help="servo: a dry run at this scale (0.25, 0.4) instead of the full stream")

@@ -1,4 +1,4 @@
-"""Generated scripts for the served machine (host/realscripts.py): continuous motions of the platform as offsets about home, each a
+"""Generated scripts for the served machine (host/served/realscripts.py): continuous motions of the platform as offsets about home, each a
 host/scripts.py `Script`, at rest on home at both ends (a smoothstep fade of `ramp` s). `amp` is each axis's peak (x, y, z mm,
 roll, pitch, yaw deg); one number is every axis.
 
@@ -6,8 +6,8 @@ roll, pitch, yaw deg); one number is every axis.
   brown(amp, fc, secs, seed, ramp)       Brownian noise (1/f², rl/colored.py) low-passed at `fc` Hz
   chirp(amp, f0, f1, secs, ramp)         a sine sweeping f0 -> f1 Hz on every axis given
 
-Discrete motion is the host's `move` (host/realmove.py), not a script. How fast a script may turn a crank is the one speed rule of a
-start (host/realscripts.py): `crank_motion` measures it (the fastest crank and its largest acceleration, X68), `speed` finds the slow-down
+Discrete motion is the host's `move` (host/served/realmove.py), not a script. How fast a script may turn a crank is the one speed rule of a
+start (host/served/realscripts.py): `crank_motion` measures it (the fastest crank and its largest acceleration, X68), `speed` finds the slow-down
 that holds both caps, `stretched` slows a script down to it (the same path, in more time: speed / k, acceleration / k²)."""
 
 from __future__ import annotations
@@ -121,7 +121,7 @@ def speed(script: Script, home, rate: float, vmax: float | None) -> dict:
     from plant.servo import RPM  # the worker's: the session never builds a Dynamics for this
 
     from .dynamics import model_for
-    from .realtwin import rig_of
+    from .served.realtwin import rig_of
 
     dyn = model_for(rig_of())
     ceiling = float(np.degrees(dyn.rpm_max * RPM / dyn.drive["ratio"]))

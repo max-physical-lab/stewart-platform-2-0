@@ -14,7 +14,7 @@ from typing import Any
 
 import numpy as np
 
-from host.calfile import Check
+from host.cal.calfile import Check
 
 from .ladder import STAGES, Evidence
 

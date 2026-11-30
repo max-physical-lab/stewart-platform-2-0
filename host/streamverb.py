@@ -1,17 +1,18 @@
 """The `stream` verb's one handler (P1.14b2; docs/unify-plan/12 §3.3): a pose or theta target, followed as it comes.
 
 The backend is the machine and rig (host/backends.py `where`): the simulated machine (the certified stream of host/commands.py's session:
-the gate, the motion's filter), the crank-level rig (host/rigverbs.py stream: the one stream filter on the rig's budget), and the real
-platform (host/realstream.py: the simulation's stream filter, host/streambudget.py stream_filter; a pose with no budget, the edge of reach
+the gate, the motion's filter), the crank-level rig (host/rig/rigverbs.py stream: the one stream filter on the rig's budget), and the real
+platform (host/served/realstream.py: the simulation's stream filter, host/streambudget.py stream_filter; a pose with no budget, the edge of reach
 or a gravity limit, is refused before anything moves). The key is `target` on every rig (the wire's `pose` key is retired, P1.14b2).
 """
 
 from __future__ import annotations
 
-from . import rigverbs, verbs
+from .rig import rigverbs
+from . import verbs
 from .backends import SIM, where
 from .poseio import as_pose
-from .realstream import Stream
+from .served.realstream import Stream
 
 
 def stream(live, page, msg: dict) -> None:
@@ -27,7 +28,7 @@ def stream(live, page, msg: dict) -> None:
 
 def _platform(live, page, msg: dict) -> None:
     """The served platform's stream: refused (ValueError) before anything changes unless the machine is on with its pose known and the
-    stream budget holds where it rests. Every target is walked on the simulation's wall (host/realwall.py: the same Safety) and the host
+    stream budget holds where it rests. Every target is walked on the simulation's wall (host/served/realwall.py: the same Safety) and the host
     follows only what the walk certified, through the simulation's filter (its budget at the setpoint's own pose, as the simulation's: a
     target past what it holds is stopped short there, never refused whole). A running stream takes the new target; otherwise it is anchored
     where the host rests (outside the wall: refused, as the simulation's) and installed (live.drive)."""

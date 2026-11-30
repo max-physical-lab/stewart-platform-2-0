@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from host import wire
+from host.link import wire
 from ident.log import Health, Recorder, Run
 
 

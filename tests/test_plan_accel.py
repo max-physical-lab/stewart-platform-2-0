@@ -6,7 +6,7 @@ import pytest
 
 from host.safety.accel import A_LIM
 from host.safety.accel import crank_path, peak_accel, ticks
-from host.realtwin import home_plan, rig_of, twin_of
+from host.served.realtwin import home_plan, rig_of, twin_of
 from ident.calibrate import HOME
 
 RATE = 800.0

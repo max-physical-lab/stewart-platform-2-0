@@ -69,7 +69,7 @@
     "run-20261129-113541",
     "run-20261129-113546"
    ],
-   "note": "max_err_deg: the legsd per-tick max of the worst run. delay_ms (GATED): the median over runs of host/tapestat.py's lag (accept.lag_ms, legs travelling >= accept.MIN_TRAVEL_DEG). step_ms (reported): median first command to first 0.5 deg step (the move's ease-in). legsd_delay_ms (reported): median of legsd's own per-tick delay.",
+   "note": "max_err_deg: the legsd per-tick max of the worst run. delay_ms (GATED): the median over runs of host/tapes/tapestat.py's lag (accept.lag_ms, legs travelling >= accept.MIN_TRAVEL_DEG). step_ms (reported): median first command to first 0.5 deg step (the move's ease-in). legsd_delay_ms (reported): median of legsd's own per-tick delay.",
    "x47": {
     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
     "old": {
@@ -277,7 +277,7 @@
     "run-20261129-120004",
     "run-20261129-120006"
    ],
-   "note": "max_err_deg: the legsd per-tick max of the worst run. delay_ms (GATED): the median over runs of host/tapestat.py's lag (accept.lag_ms, legs travelling >= accept.MIN_TRAVEL_DEG). step_ms (reported): median first command to first 0.5 deg step (the move's ease-in). legsd_delay_ms (reported): median of legsd's own per-tick delay.",
+   "note": "max_err_deg: the legsd per-tick max of the worst run. delay_ms (GATED): the median over runs of host/tapes/tapestat.py's lag (accept.lag_ms, legs travelling >= accept.MIN_TRAVEL_DEG). step_ms (reported): median first command to first 0.5 deg step (the move's ease-in). legsd_delay_ms (reported): median of legsd's own per-tick delay.",
    "x47": {
     "rule": "X47/X61: the pins are recomputed under the per-leg rule (tapestat.stat: delay = mean over the legs whose command peaks at MIN_PEAK_LEG = 13.7 deg/s or more; accept.lag_ms averages the travelling legs among them). The same provenance runs, no run added. The old values are kept here, and the old rule reproduces them exactly.",
     "old": {

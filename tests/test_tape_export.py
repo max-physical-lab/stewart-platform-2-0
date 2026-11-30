@@ -1,4 +1,4 @@
-"""host/tape_export.py (docs/unify-plan/07 P4.3e): a tape becomes an hwc.run/1 document. A tape/0 legs run (built here from the real
+"""host/tapes/tape_export.py (docs/unify-plan/07 P4.3e): a tape becomes an hwc.run/1 document. A tape/0 legs run (built here from the real
 legs fixture, with the encoder reads it lacks: r_deg = the inverse of the crank map) exports and checks clean; a script recording's
 export is the document its own recording wrote; an unknown run_kind is refused with the list. G-E1 (the crank mapping against the
 tape's own theta_read) is zero on a tape whose reads were made by that mapping; the felix tape/0 files give 0.0 deg (in the commit)."""
@@ -10,8 +10,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from host import tape, tape_export
-from host.rigmap import to_crank
+from host.tapes import tape, tape_export
+from host.rig.rigmap import to_crank
 
 FIX = Path(__file__).resolve().parent / "fixtures" / "legs_realrun.jsonl.gz"
 
@@ -58,8 +58,9 @@ def test_script_tape_export_equals_realrecord_doc(tmp_path, monkeypatch):
     """realrecord.make writes a script recording's tape and document; exporting that tape gives the same document, byte for byte."""
     from hwc import run as hwcrun
 
-    from host import realrecord, robotjson
-    from host.realsession import rig_of
+    from host.served import realrecord
+    from host import robotjson
+    from host.served.realsession import rig_of
     from ident.log import Health, Run
     from ident.log import FIELDS, BUS_FIELDS, LEG_FIELDS
 
@@ -87,7 +88,7 @@ def test_script_tape_export_equals_realrecord_doc(tmp_path, monkeypatch):
 
 
 def test_unknown_run_kind_refused_with_list(tmp_path):
-    from host.tapeout import write_run
+    from host.tapes.tapeout import write_run
 
     from ident.log import Run
 

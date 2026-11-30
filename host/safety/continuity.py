@@ -5,7 +5,7 @@ measured: a boot takes it from CONFIG's per-leg window, right only near the pose
 reads 22.5 deg low), and the firmware's own continuity (fw_q_forget, a silent drive) does not survive a reset. So the host keeps the last angles it
 saw (`last_pose.json`, owner-written) and compares: a change of a whole number of turns, with no motion that small, is a relabelling.
 
-Pure: no I/O but `read_last_pose` / `write_last_pose`; stdlib only; `turn` is a parameter (the single TURN lives in host/calib.py, P0.6).
+Pure: no I/O but `read_last_pose` / `write_last_pose`; stdlib only; `turn` is a parameter (the single TURN lives in host/cal/calib.py, P0.6).
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from dataclasses import dataclass
 
 AMBIGUOUS = 0.25  # of a turn: beyond it the two nearest whole turns are almost equally far and a wrong pick is a whole-turn error
 MAX_AGE_S, MIN_PERIOD_S, MIN_STEP = 0.25, 2.0, math.radians(0.05)  # a write needs a read this fresh, <= 0.5 Hz, and a q that moved this much
-QOK_ALL = 0x3F  # == host.wiremsg.QOK_ALL (this module imports nothing of host)
+QOK_ALL = 0x3F  # == host.link.wiremsg.QOK_ALL (this module imports nothing of host)
 
 
 @dataclass(frozen=True)

@@ -1,12 +1,12 @@
-"""host/visiondelay.py and host/readhist.py: the camera's time offset from the motion it saw, on synthetic encoders and rows (no hardware)."""
+"""host/camera/visiondelay.py and host/link/readhist.py: the camera's time offset from the motion it saw, on synthetic encoders and rows (no hardware)."""
 
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
-from host import visiondelay as VD
-from host.readhist import GAP_MAX, ReadHistory
+from host.camera import visiondelay as VD
+from host.link.readhist import GAP_MAX, ReadHistory
 
 LEGS = 6
 RNG = np.random.default_rng(7)
@@ -92,7 +92,7 @@ def test_a_fast_poll_keeps_every_read_a_slow_one_loses_most():
     """A drive reads every 15 ms: ReadFeed's poll (4 ms) keeps them all; a poll at 50 ms keeps one read in three (why the feed is a thread)."""
     import time as _t
 
-    from host.readhist import ReadFeed
+    from host.link.readhist import ReadFeed
 
     t_start = _t.monotonic()
 

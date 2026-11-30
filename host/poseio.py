@@ -1,5 +1,5 @@
 """A pose from outside (a page's message): 6 finite numbers [x, y, z mm, roll, pitch, yaw deg]. A module of its own with numpy only: the real
-machine's path imports it (host/realmove.py), and host/motion.py (which loads the simulator's dynamics) must not be on that path (Q10)."""
+machine's path imports it (host/served/realmove.py), and host/motion.py (which loads the simulator's dynamics) must not be on that path (Q10)."""
 
 from __future__ import annotations
 

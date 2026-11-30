@@ -1,9 +1,9 @@
-"""host/realmodes.py (a mode request's shape and limits, before anything moves). Pure: no simulator, no assets."""
+"""host/served/realmodes.py (a mode request's shape and limits, before anything moves). Pure: no simulator, no assets."""
 
 import pytest
 
 from host.safety.ladder import FIRST_SCALE
-from host.realmodes import parse
+from host.served.realmodes import parse
 from host.safety.trialmeter import TRIAL_MAX_S
 
 

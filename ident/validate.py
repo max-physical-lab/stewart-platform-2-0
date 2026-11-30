@@ -161,7 +161,7 @@ def main() -> None:
     print(show(rep))
     if a.store is not None:  # the gate's verdict, as the calibration's own section (one writer: the store; actor calrun:validate)
         from datetime import datetime, timezone
-        from host.calstore import CalStore
+        from host.cal.calstore import CalStore
         verdict = {"ok": bool(ok), "compare": json.loads(json.dumps(rep, default=float)), "dossier": str(a.real or a.out / "machine"),
                    "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         CalStore(a.store).update("calrun:validate", f"validate: {'PASS' if ok else 'FAIL'}", lambda d: d.__setitem__("validate", verdict))

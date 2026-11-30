@@ -1,13 +1,13 @@
-"""host/realframe.py mode_of: the frame's mode is what runs. A Stream says stream (it said script, and the page switched Pose control to
+"""host/served/realframe.py mode_of: the frame's mode is what runs. A Stream says stream (it said script, and the page switched Pose control to
 the script menu while the user streamed, 11-30); a Go move, a ScriptRun script; another running mode the session's own; a Hold the label
 the last mode left."""
 
 from types import SimpleNamespace
 
 from host.host import Hold
-from host.realframe import mode_of
-from host.realmove import Go
-from host.realstream import Stream
+from host.served.realframe import mode_of
+from host.served.realmove import Go
+from host.served.realstream import Stream
 from host.scriptrun import ScriptRun
 
 

@@ -2,7 +2,7 @@
 stop, wait, report, stamp), with the detection done in camd: the host receives one line per frame, not the pixels.
 
 Why detections and not frames (06 §P3.3): 147 MB/s of gray frames at 120 fps would cost the host more to copy than to detect, and
-the detector on the host would take the GIL from the 800 Hz tick (host/realrun.py). The prior stays with the detector (it is
+the detector on the host would take the GIL from the 800 Hz tick (host/served/realrun.py). The prior stays with the detector (it is
 VisionSensor's, inside camd). Decoys need the host's pose, so only bright balls are supported here (R7).
 
 `python -m vision.remote --probe SECONDS` prints this sensor's report for SECONDS (the bring-up's latency measurement, P3.10).

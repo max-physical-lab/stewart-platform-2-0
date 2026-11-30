@@ -1,7 +1,7 @@
 """The pose-hold script (13 A10, the recorders' camera stage): the plate taken through a list of poses about home (mm, deg), each
 reached by a min-jerk move of `move` s and held for `dwell` s, so a recording has a still stretch per pose.
 
-It is a `Script` (host/scripts.py) about home, the same form host/realscripts.py's excite is: the real hub certifies a script the same
+It is a `Script` (host/scripts.py) about home, the same form host/served/realscripts.py's excite is: the real hub certifies a script the same
 way, and the simulated one runs it as the host's Follow. `windows` says where each dwell is in script time, so a recording can mark the
 frames of each hold. Not wired into the hub's script registry here: its parameters are a list of poses, which `realscripts.params` does
 not read yet."""

@@ -1,4 +1,4 @@
-"""host/leasing.py: one lease model for the sim and the real machine, through each session's admit (host/policy.py, host/realcmd.py)
+"""host/leasing.py: one lease model for the sim and the real machine, through each session's admit (host/policy.py, host/served/realcmd.py)
 with fake sessions: no plant, no server."""
 
 from types import SimpleNamespace
@@ -6,8 +6,9 @@ from types import SimpleNamespace
 import pytest
 from hwc.serve.lease import LEASE, Lease
 
-from host import leasing, policy, realcmd
-from host.linkio import Clock as LinkClock
+from host import leasing, policy
+from host.served import realcmd
+from host.link.linkio import Clock as LinkClock
 from host.verbs import policy_for
 
 

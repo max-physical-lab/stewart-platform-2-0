@@ -143,7 +143,7 @@ def selfcal(cam0: Camera, ik: CrankIK, target: Target, sts: list[Still], intr: I
 def main(argv: list[str] | None = None) -> None:
     """lens <rec>: the lens into the store. turns <recs…>: the legs' whole turns, report only. selfcal <recs…>: every recording is one
     fit (the camera, the board, the zeros), written as board.selfcal and board.zero_proposal; nothing moves a leg."""
-    from host.calstore import CalStore, Conflict  # the store is the host's one writer
+    from host.cal.calstore import CalStore, Conflict  # the store is the host's one writer
 
     from . import boardstore as BS
 

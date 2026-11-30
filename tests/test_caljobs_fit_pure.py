@@ -1,9 +1,9 @@
-"""calrun.fit's command (host/caljobs.py fit_argv), pure: the step is checked, the command runs the module's entry point under lane.sh with the
+"""calrun.fit's command (host/cal/caljobs.py fit_argv), pure: the step is checked, the command runs the module's entry point under lane.sh with the
 recording directories after the step. No job is started here."""
 
 import pytest
 
-from host import caljobs
+from host.cal import caljobs
 
 
 def test_each_step_runs_its_module_under_lane_sh():

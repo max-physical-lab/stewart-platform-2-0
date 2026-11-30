@@ -1,7 +1,7 @@
 """Which motor turn each crank is on after power-up (docs/bringup.md §1): the integer part of the homing.
 
 A 42D's encoder is one motor turn absolute (0x35 mod 16384), the crank is 1/N of it: the crank angle is known mod
-one turn (host/calib.py TURN) = 2π/N = 22.5°, and the turn count k is the unknown (task box −34…+35° = 4 candidates a leg; full space −140…+85°).
+one turn (host/cal/calib.py TURN) = 2π/N = 22.5°, and the turn count k is the unknown (task box −34…+35° = 4 candidates a leg; full space −140…+85°).
 The continuous part (the encoder zero error z, ident/homing.py) is a constant once measured, so only k needs finding at
 a boot, and it needs only a COARSE reference: any estimate of the cranks good to a fraction of TURN. Here the reference
 is the plate's pose from the camera's markers (ident/marker.py): pose → IK → crank, rounded to the encoders' residue.

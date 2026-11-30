@@ -22,7 +22,7 @@ from typing import Any
 import aiohttp
 
 from .. import paths, verbs
-from ..rigdata import MOVE_SPEED
+from ..rig.rigdata import MOVE_SPEED
 from ..routetable import ROUTES, Route
 from .api import Client, Refused
 

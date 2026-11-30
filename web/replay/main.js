@@ -1,4 +1,4 @@
-// Replay page entry (replay.html): recorded runs (host/record.py, host/realrecord.py, host/tape_export.py; hwc.run/1, served at /runs/)
+// Replay page entry (replay.html): recorded runs (host/record.py, host/served/realrecord.py, host/tapes/tape_export.py; hwc.run/1, served at /runs/)
 // played back: hwc's replay page (hwc/replay/page.js: the run list, the transport, the orbit camera, the player, drawing q and base
 // with the tree FK: no IK in the page) plus what each run's kind (web/replay/kinds.js: meta.kind) draws. ?run=<name> opens that run;
 // ?vs=<name> compares it with another (web/replay/compare.js). A failure stays on the page: the .sys status line.

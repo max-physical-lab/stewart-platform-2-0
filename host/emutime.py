@@ -1,4 +1,4 @@
-"""The emulated machine's time: sim.pause and sim.timescale on an emu session act on its link clock (host/linkio.py Clock, a file the
+"""The emulated machine's time: sim.pause and sim.timescale on an emu session act on its link clock (host/link/linkio.py Clock, a file the
 emulator's process reads: --clock), so the host's tick and the emulator's world stop together and run at one scale.
 
 A pause is acted on at admission (the command thread may be waiting behind a slow command), as the SIM's is (host/policy.py admit).
@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 
 from . import verbs
-from .linkio import MAX_K
+from .link.linkio import MAX_K
 from .policy import ACTED
 
 

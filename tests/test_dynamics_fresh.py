@@ -6,7 +6,7 @@ import time
 import numpy as np
 
 from host.dynamics import Dynamics, model_for
-from host.realtwin import rig_of
+from host.served.realtwin import rig_of
 
 POSES = ([0, 0, 0, 0, 0, 0], [12, -8, 10, 4, -3, 9], [-15, 10, -5, -6, 5, -12])
 

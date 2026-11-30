@@ -1,14 +1,14 @@
 """What a drive's read IS, and how often and how freshly it arrives: defined once, for a recorded run (ident/log.py `Run`) and
 for the co-simulation (its bench reader, removed in 92f2ebd1), which hands this module the same thing, a per-tick series of one drive's G474 stamp.
 
-A read is new when the stamp it carries moves: the G474 stamps each position read with its own TIM time (host/clocksync.py), and the
+A read is new when the stamp it carries moves: the G474 stamps each position read with its own TIM time (host/link/clocksync.py), and the
 STATUS that carries it comes every tick, so a stamp repeats until the next read. (The host-time stamp `stamp − theta` is NOT an
 identity: the clock fit's theta changes with every STATUS, so one read looks like many.) Legacy .npz files kept only that host-time
 stamp: for them a jump of more than LEGACY_JUMP is a new read (theta drifts by < 0.1 ms between ticks). A stamp that goes BACK
 (the G474 restarted and counts from 0) is a new read too; the interval across the restart is left out, so no interval is negative.
 
 The firmware's own thresholds for a read that is too old or a drive that stopped following its F5s are read from its header
-(host/fwcfg.py `const`: firmware/g474/core/fw_cfg.h), not copied: `follow_stalls` is core/fw_reads.c `follow_check` on a recorded run.
+(host/link/fwcfg.py `const`: firmware/g474/core/fw_cfg.h), not copied: `follow_stalls` is core/fw_reads.c `follow_check` on a recorded run.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ import math
 
 import numpy as np
 
-from host.fwcfg import const
+from host.link.fwcfg import const
 
 LEGACY_JUMP = 2e-3  # s: a legacy host-time stamp that moved this much between ticks is a new read
 ALTERNATING = 1.6  # an interval this many times its neighbour's: the short/long pattern of the reads' slot rotation (12/24 ms)

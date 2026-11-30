@@ -10,11 +10,11 @@ from pathlib import Path
 
 import pytest
 
-from host import wire
-from host.calib import IDENTITY
-from host.linkio import Clock, EventLog, FdTransport, LinkError
-from host.linklog import DOWN, UP, replay
-from host.realmachine import LINK_TIMEOUT, RealMachine
+from host.link import wire
+from host.cal.calib import IDENTITY
+from host.link.linkio import Clock, EventLog, FdTransport, LinkError
+from host.link.linklog import DOWN, UP, replay
+from host.served.realmachine import LINK_TIMEOUT, RealMachine
 from tests.fake_g474 import FakeG474
 from tests.linkkit import Sender, machine, until
 

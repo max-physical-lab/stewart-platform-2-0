@@ -1,6 +1,6 @@
-"""The real link end to end without hardware: the host's real-machine code (host/realmachine.py, host/realrun.py,
-host/realsession.py) over a pty to the emulated G474 (host/emulator.py: the C firmware over the MuJoCo plant, in its own
-process). Link time runs at SCALE of wall time on both sides (host/linkio.py Clock), so a loaded computer keeps up; every
+"""The real link end to end without hardware: the host's real-machine code (host/served/realmachine.py, host/served/realrun.py,
+host/served/realsession.py) over a pty to the emulated G474 (host/emulator.py: the C firmware over the MuJoCo plant, in its own
+process). Link time runs at SCALE of wall time on both sides (host/link/linkio.py Clock), so a loaded computer keeps up; every
 time below is link seconds. Loads the simulator twice (this process's twin for Balance, the emulator's plant): in the lane
 with n = 2."""
 
@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 from host import machsel
-from host.realsession import Session
+from host.served.realsession import Session
 from tests.realws import enable_at_rest
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # 1.0: the wall clock itself (a timing run; the emulator must keep up)
@@ -65,7 +65,7 @@ def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold
     enable_at_rest(s)  # resume from the brake
     assert s.wait("on", 10)
     assert s.machine.stats["bad"] == 0 and s.machine.stats["losses"] == 0
-    assert math.isfinite(s.host.sync.theta) and s.host.sync.theta != 0.0  # the G474's clock mapped (host/clocksync.py)
+    assert math.isfinite(s.host.sync.theta) and s.host.sync.theta != 0.0  # the G474's clock mapped (host/link/clocksync.py)
     j = s.runner.jitter()
     assert j["n"] > 100 and j["overruns"] < j["n"] * 0.05, j  # (the lateness is this computer's: reported, not bounded)
     print("\nLINK-EVIDENCE tick", j, "link", s.machine.stats, "theta", s.host.sync.theta)  # pytest -s: numbers for the docs
@@ -150,8 +150,8 @@ def test_config_under_power_is_refused_end_to_end_and_a_deaf_g474_is_caught():
     import dataclasses
 
     from host.emu.process import launch
-    from host.linkio import Clock, EventLog, LinkError, SerialTransport
-    from host.realmachine import RealMachine
+    from host.link.linkio import Clock, EventLog, LinkError, SerialTransport
+    from host.served.realmachine import RealMachine
     emu = launch(booted=True, seed=5, timescale=SCALE)
     try:
         clock = Clock(SCALE)

@@ -1,4 +1,4 @@
-"""host/reallive.py `drive`: what a script's certification assumed (the machine on, the lease the page's, the setpoint where it started) is looked
+"""host/served/reallive.py `drive`: what a script's certification assumed (the machine on, the lease the page's, the setpoint where it started) is looked
 at again when it is in, as the simulated path's guard does: a Stop or a leader that leaves while it is certified starts nothing."""
 
 import json
@@ -6,7 +6,7 @@ import threading
 
 import pytest
 
-from host import realscripts
+from host.served import realscripts
 from host.scriptrun import ScriptRun
 from host.host import Hold
 
@@ -92,7 +92,7 @@ def test_a_leader_that_leaves_while_the_script_is_certified_starts_nothing(monke
 
 
 def test_a_certification_past_its_limit_is_cancelled_and_its_stuck_worker_restarted(monkeypatch):
-    """host/realscripts.py `_ask`: the next start does not queue behind a call that never answers (host/safety/certify.py's own rule for a way out)."""
+    """host/served/realscripts.py `_ask`: the next start does not queue behind a call that never answers (host/safety/certify.py's own rule for a way out)."""
     from host.safety import certify
     from host.worker import CallFuture
 

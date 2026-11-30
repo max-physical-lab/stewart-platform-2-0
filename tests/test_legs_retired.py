@@ -48,7 +48,7 @@ def test_the_retired_port_appears_only_in_the_retirement_note():
 
 
 def test_rezero_has_one_caller_the_calrun_zero_apply_verb():
-    """P1.14c: the calibration file is written only through calrun.zero.apply (host/calwrites.zero_apply -> host/rezero.py). Any other call
+    """P1.14c: the calibration file is written only through calrun.zero.apply (host/cal/calwrites.zero_apply -> host/cal/rezero.py). Any other call
     to rezero() in production code is a second writer (tests may call it directly)."""
     callers = []
     for d in ("host", "ident", "vision", "bench", "tools"):
@@ -58,4 +58,4 @@ def test_rezero_has_one_caller_the_calrun_zero_apply_verb():
             for node in ast.walk(ast.parse(f.read_text())):
                 if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "rezero":
                     callers.append(str(f.relative_to(ROOT)))
-    assert sorted(set(callers)) == ["host/calwrites.py"], callers
+    assert sorted(set(callers)) == ["host/cal/calwrites.py"], callers

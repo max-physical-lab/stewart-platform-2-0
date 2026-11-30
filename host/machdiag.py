@@ -1,5 +1,5 @@
 """The real machine's console read (fw.log, 13 §A4): LOG! with the link's reader held and the drives off (RealMachine.diag). A mixin:
-the machine's own pipe, pump lock and write lock are its; this module is the read and its refusals. Split out of host/realmachine.py (the
+the machine's own pipe, pump lock and write lock are its; this module is the read and its refusals. Split out of host/served/realmachine.py (the
 300-line rule)."""
 
 from __future__ import annotations
@@ -7,9 +7,9 @@ from __future__ import annotations
 import threading
 from typing import TYPE_CHECKING
 
-from . import realdiag
-from .linkcore import LOCK_WAIT, REPLY_TIMEOUT
-from .linkio import Clock, LinkClosed, LinkError, Transport
+from .served import realdiag
+from .link.linkcore import LOCK_WAIT, REPLY_TIMEOUT
+from .link.linkio import Clock, LinkClosed, LinkError, Transport
 
 if TYPE_CHECKING:
     from .machine import Status
@@ -38,7 +38,7 @@ class ConsoleRead:
         def status(self) -> Status: ...
 
     def diag(self, wait: float = 1.0) -> dict:
-        """LOG! -> {text, complete, wait}: the console's text (host/realdiag.py), read with the reader held. Refused (DiagRefused, with a
+        """LOG! -> {text, complete, wait}: the console's text (host/served/realdiag.py), read with the reader held. Refused (DiagRefused, with a
         `code`) while a drive may be on (streaming: nothing is read) or without a live pipe. The reader is held for this read only and is let
         go in a finally; the freshness it had is restored (this host's own silence is not the G474's). The binary frames are not touched:
         they go on being decoded by the reader once it resumes; the ones that come during the read are not decoded."""

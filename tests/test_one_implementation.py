@@ -13,7 +13,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 SELECTED_BY = ("*.py",)  # the AST scan reads every production module: any Python change can move a definition (source/affected.py)
-PKGS = ("core", "kin", "host", "balance", "space", "twin", "ident", "bench", "vision", "mech", "tools")
+PKGS = ("core", "kin", "host", "plant", "control", "evals", "space", "twin", "ident", "bench", "vision", "mech", "tools")
 
 
 @functools.cache
@@ -53,7 +53,7 @@ def _files_with(text: str) -> set[str]:
 
 
 def _opened_serial() -> set[str]:
-    """Files that open a serial port: serial.Serial(...) or serial_for_url(...) (host/linkio.py is the one owner)."""
+    """Files that open a serial port: serial.Serial(...) or serial_for_url(...) (host/link/linkio.py is the one owner)."""
     out = set()
     for rel, tree in _trees().items():
         for n in ast.walk(tree):
@@ -74,18 +74,18 @@ def _range_tables() -> set[str]:
 OWNERS: dict[str, str | None] = {
     "RATE": "host/rate.py", "RATE_INT": "host/delivery.py", "CAN_BIT_RATE": "plant/can.py",
     "TICK": None, "DRIVE_TICK": "plant/drive.py", "CLOCK_CHUNK_S": "host/clock.py",
-    "HZ": "host/rigengine.py", "FEED_HZ": "host/shadow/feed.py",
-    "REPLAY_DT": "host/tape.py", "SOLVER_DT": "host/launch.py", "BOARD_DT": "ident/boardrun.py",
+    "HZ": "host/rig/rigengine.py", "FEED_HZ": "host/shadow/feed.py",
+    "REPLAY_DT": "host/tapes/tape.py", "SOLVER_DT": "host/launch.py", "BOARD_DT": "ident/boardrun.py",
     "ZERO": "kin/crank.py", "HOME": "ident/calibrate.py", "HOME_TIMEOUT_S": "host/simulate.py", "AT_ZERO": "host/scripts.py",
-    "PEAK": "ident/boardrun.py", "DEFAULT_MOVE_PEAK": None,  # gone: a move's speed is a share of MOVE_PEAK_MAX (host/rigdata.py MOVE_SPEED)
-    "HOLD_ERR": "host/rigdata.py", "RAMP_ERR": "host/rigdata.py", "TH_MIN": "host/rigdata.py",  # crankrig dissolved (ec92f4e7, eb9d3f79)
-    "TH_MAX": "host/rigdata.py", "MOVE_PEAK_MAX": "host/rigdata.py", "RUN_PEAK": "host/rigdata.py",
-    "TRIM_PEAK": "host/rigdata.py", "TRAJ_TH_MAX": "host/rigdata.py",
-    "EASE": "host/rigdata.py", "READ_HZ": None,
-    "RELEASE_TILT": "host/safety/powerrules.py", "MIN_PEAK": "host/tapestat.py", "CERTIFY_S": "host/policy.py",
+    "PEAK": "ident/boardrun.py", "DEFAULT_MOVE_PEAK": None,  # gone: a move's speed is a share of MOVE_PEAK_MAX (host/rig/rigdata.py MOVE_SPEED)
+    "HOLD_ERR": "host/rig/rigdata.py", "RAMP_ERR": "host/rig/rigdata.py", "TH_MIN": "host/rig/rigdata.py",  # crankrig dissolved (ec92f4e7, eb9d3f79)
+    "TH_MAX": "host/rig/rigdata.py", "MOVE_PEAK_MAX": "host/rig/rigdata.py", "RUN_PEAK": "host/rig/rigdata.py",
+    "TRIM_PEAK": "host/rig/rigdata.py", "TRAJ_TH_MAX": "host/rig/rigdata.py",
+    "EASE": "host/rig/rigdata.py", "READ_HZ": None,
+    "RELEASE_TILT": "host/safety/powerrules.py", "MIN_PEAK": "host/tapes/tapestat.py", "CERTIFY_S": "host/policy.py",
     "WAY_OUT_S": "host/safety/certify.py",
-    "DEG": "core/angle.py", "G_M": "core/units.py", "G_MM": "core/units.py", "COUNT_DEG": "host/tapestat.py", "FINE_STEP": "host/tapestat.py",
-    "ENABLE_TIMEOUT": "host/rigdata.py", "TRAJ_START_TOL": "host/rigdata.py", "TRAJ_DT": "host/rigdata.py", "TRAJ_MIN_N": "host/rigdata.py",
+    "DEG": "core/angle.py", "G_M": "core/units.py", "G_MM": "core/units.py", "COUNT_DEG": "host/tapes/tapestat.py", "FINE_STEP": "host/tapes/tapestat.py",
+    "ENABLE_TIMEOUT": "host/rig/rigdata.py", "TRAJ_START_TOL": "host/rig/rigdata.py", "TRAJ_DT": "host/rig/rigdata.py", "TRAJ_MIN_N": "host/rig/rigdata.py",
     "FIRST_SCALE": "host/safety/ladder.py", "RUNG": "host/safety/ladder.py",
 }
 # a copy that a later row of the unify plan removes: the name's strict xfail, citing the row (the strict xfail fails once the copy is gone).
@@ -112,26 +112,26 @@ def test_constant_has_one_definition(name: str, owner: str | None) -> None:
 
 # §§1–8 roles: (concept, defining files, the one owner, the row that removes the rest: None when it already holds)
 ROLES: list[tuple[str, set[str], set[str], str | None, str]] = [
-    ("calibration: calib.save is retired (calstore.update writes)", _defs("save") & {"host/calib.py"}, set(),
+    ("calibration: calib.save is retired (calstore.update writes)", _defs("save") & {"host/cal/calib.py"}, set(),
      "P0.1–P0.3 (calstore and the rezero journal)", "calib-writer"),
-    ("serial port: one opener (host/linkio.py)", _opened_serial(), {"host/linkio.py"}, None, "serial-opener"),
+    ("serial port: one opener (host/link/linkio.py)", _opened_serial(), {"host/link/linkio.py"}, None, "serial-opener"),
     ("motion: min-jerk is one curve", _defs("min_jerk", "minjerk", "min_jerk_u"), {"core/profile.py"}, None, "min-jerk"),
     ("motion: smoothstep is one curve", _defs("smoothstep"), {"core/profile.py"}, None, "smoothstep"),
     ("geometry: one Rodrigues", _defs("rot", "rotvec", "rodrigues", "rot_vec", "_rot", "_turn", "rot_into"), {"core/rot.py", "space/ik.py"}, None,
      "rodrigues"),  # (space/ik.py rot_into: the numba kernels' form, writing into R)
     ("geometry: one angle wrap", _defs("wrap", "_wrap", "wrap_deg"), {"core/angle.py", "space/ik.py", "space/nbclear.py", "kin/crankkernel.py"},
      None, "wrap"),  # (the three numba kernels inline their own: ik/crankkernel atan2 forms, nbclear's floor form)
-    ("message: one JSON-number check", _defs("is_number", "_num"), {"host/refused.py", "host/profiles.py", "host/tapeout.py",
+    ("message: one JSON-number check", _defs("is_number", "_num"), {"host/refused.py", "host/profiles.py", "host/tapes/tapeout.py",
      "vision/camd_http.py"}, None, "is-number"),  # (the _num of profiles, tapeout and camd_http read a field with its range or default)
     ("refusal: one class", _defs("Refused"), {"host/refused.py"}, None, "refused"),
     ("stream: one filter", _defs("StreamFilter"), {"host/setpoint.py"}, None, "stream-filter"),
     ("move: one planner", _defs("plan_move", "start_ramp"), {"host/planning.py"}, None, "move-planner"),
     ("script: one runner", {f for f in _defs("ScriptRun", "Run") if f.startswith("host/")}, {"host/scriptrun.py"}, None, "script-runner"),
-    ("rig map: one", _defs("to_crank", "to_target", "th_q", "theta_of"), {"host/rigmap.py"}, None, "rig-map"),
+    ("rig map: one", _defs("to_crank", "to_target", "th_q", "theta_of"), {"host/rig/rigmap.py"}, None, "rig-map"),
     ("engine: one controller", _defs("Host", "Engine"), {"host/host.py"},
-     "the crank-level rig's Engine (host/rigengine.py) beside Host: the machine-unify backlog", "one-engine"),
-    ("record: sp2.tape/1 is written in one place", _files_with("sp2.tape/1"), {"host/tape.py"}, None, "tape-format"),
-    ("record: hwc.run/1 is an export only", _files_with("hwc.run/1"), {"host/tape_export.py"},
+     "the crank-level rig's Engine (host/rig/rigengine.py) beside Host: the machine-unify backlog", "one-engine"),
+    ("record: sp2.tape/1 is written in one place", _files_with("sp2.tape/1"), {"host/tapes/tape.py"}, None, "tape-format"),
+    ("record: hwc.run/1 is an export only", _files_with("hwc.run/1"), {"host/tapes/tape_export.py"},
      "P4.3 (D2: hwc.run/1 only as export; host/record.py and realrecord write it)", "run-format"),
     ("FK: CrankIK is one class", _defs("CrankIK"), {"kin/crank.py"}, None, "crankik"),
     ("FK: pose_rotation is one function", _defs("pose_rotation"), {"kin/crank.py"}, None, "pose-rotation"),
@@ -154,7 +154,7 @@ def test_role_has_one_owner(concept: str, got: set[str], owner: set[str]) -> Non
 def test_the_crankrig_package_is_gone_its_modules_are_the_one_stack():
     """P1.14b2 step 5: host/crankrig is gone; its parts are the one stack's modules."""
     assert not (ROOT / "host" / "crankrig").exists()
-    for f in ("rigengine", "admit", "scriptrun", "safety/recover", "rigverbs", "refused", "rigmap", "rigdata"):
+    for f in ("rig/rigengine", "rig/admit", "scriptrun", "safety/recover", "rig/rigverbs", "refused", "rig/rigmap", "rig/rigdata"):
         assert (ROOT / "host" / f"{f}.py").exists(), f
 
 

@@ -1,9 +1,9 @@
-"""The console text pulled out of a live pipe's mixed bytes (host/realdiag.py): the G474's frames and its LOG! text come down one USB pipe,
+"""The console text pulled out of a live pipe's mixed bytes (host/served/realdiag.py): the G474's frames and its LOG! text come down one USB pipe,
 and the text must come out exactly, frames removed. The bytes are the emulated core's own (host/emu/applib.py AppC), not made up."""
 
-from host import realdiag
+from host.served import realdiag
 from host.emu.applib import AppC
-from host.fwdiag import parse_log
+from host.link.fwdiag import parse_log
 
 
 def mixed_stream(reset: int = 3, ticks: int = 40) -> tuple[bytes, str]:

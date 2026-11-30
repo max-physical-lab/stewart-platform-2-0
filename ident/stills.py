@@ -1,6 +1,6 @@
 """Still frames of the board, pure numpy (06 P3.7a): what the calibration fit and the skip monitor both read a still from.
 
-Moved here from ident/boardcal.py so that the skip monitor (host/skipmonitor.py) can take a still without importing plant.camera, and with
+Moved here from ident/boardcal.py so that the skip monitor (host/cal/skipmonitor.py) can take a still without importing plant.camera, and with
 it mujoco. A still is a run of camd frames where the cranks and the board hold still; `stills()` finds them, `rows_q()` gives each frame its
 crank angle (q, rad) from legsd's theta or the hub's q.
 """
@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from host.rigmap import to_crank  # the one definition of the crank map
+from host.rig.rigmap import to_crank  # the one definition of the crank map
 
 # a still: this long (s), every leg within STILL_DEG of its first frame (0.05° of crank ≈ 0.1 mm of plate: the real gate), the
 # corners' median shift within STILL_PX (a median: one frame's 0.1–0.2 px noise peaks past 0.5 px over 140 coordinates)
@@ -22,7 +22,7 @@ MIN_IDS = 12
 @dataclass
 class Still:
     t: tuple[float, float]
-    q: np.ndarray  # (6,) rad: the host's crank angle (host/rigmap.to_crank of legsd's theta)
+    q: np.ndarray  # (6,) rad: the host's crank angle (host/rig/rigmap.to_crank of legsd's theta)
     ids: np.ndarray
     px: np.ndarray  # (k, 2) raw OpenCV pixels, the median over the still
     frames: int

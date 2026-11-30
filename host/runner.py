@@ -4,7 +4,7 @@ Each plant step: due events, then the host's tick if due (its crank
 angles go to the machine on this step: F5 at the first step at or after each
 tick), the step, and the frames that reached the host. The real machine runs
 the same host against the wall clock; here the plant's clock is the only one.
-With a `link` (host/usb.py, the live session) the host ticks on the PC's
+With a `link` (host/link/usb.py, the live session) the host ticks on the PC's
 jittered schedule, its crank angles reach the machine over the USB pipe and
 it reads the status the G474 last sent that is in; without one (lumped
 runs, validation) as above: at once, the machine's now.

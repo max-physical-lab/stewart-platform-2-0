@@ -12,7 +12,7 @@ import pytest
 from plant.drive import TICK as DRIVE_TICK
 from host.delivery import OUT, PHASES, RATE, SEEDS, _run
 from host.dynamics import Dynamics
-from host.fwcfg import const
+from host.link.fwcfg import const
 from host.plan import budget
 
 

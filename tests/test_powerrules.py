@@ -7,7 +7,7 @@ import pytest
 from host.safety import powerrules as R
 from host.emu import lib as c
 from host.safety.powerrules import Ctx, View
-from host.wiremsg import ACTIONS, QOK_ALL, STATES
+from host.link.wiremsg import ACTIONS, QOK_ALL, STATES
 
 KINDS, RIGS = ("sim", "emu", "real"), (R.PLATFORM, R.CRANK)
 GOOD = View("on", ("on",) * 6, False, QOK_ALL, None, None, 0.01, 0.0, True, None)

@@ -16,7 +16,7 @@ camera frame (and an external view) can be read against the plate pose of its ex
 The machine reports positions only; each drive's rate is the host's,
 from that drive's last two reads and their own timestamps (`Reading`).
 
-Power: the host acts on the machine's state (Status.state: the G474's, host/wire.py STATES).
+Power: the host acts on the machine's state (Status.state: the G474's, host/link/wire.py STATES).
 Only while it is "on" does the mode drive the setpoint; otherwise the host
 follows the encoders (setpoint = the measured pose, crank angles = the reads:
 what it sends is ignored, and a host that resumes starts from the truth).
@@ -40,7 +40,7 @@ from numpy.typing import ArrayLike
 from control.estimator import HISTORY
 from kin.crank import ZERO, CrankIK, pose_rotation
 
-from .clocksync import ClockSync
+from .link.clocksync import ClockSync
 from .hostfk import FkMixin
 from .level import ramp
 from .machine import Status

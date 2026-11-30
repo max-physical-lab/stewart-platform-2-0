@@ -1,4 +1,4 @@
-"""The PC <-> G474 wire codec (host/wire.py): every message round-trips, a stream joined anywhere or corrupted
+"""The PC <-> G474 wire codec (host/link/wire.py): every message round-trips, a stream joined anywhere or corrupted
 anywhere is back in step at the next frame, and the codec's constants are the firmware's."""
 
 import math
@@ -10,8 +10,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from host import wire
-from host.calib import IDENTITY
+from host.link import wire
+from host.cal.calib import IDENTITY
 from host.machine import Status
 
 ROOT = Path(__file__).resolve().parents[1]

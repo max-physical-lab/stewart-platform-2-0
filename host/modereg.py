@@ -1,6 +1,6 @@
 """The one registry of the host's modes (host/live.py imports it as `MODES`; every kind's hello publishes it).
 
-hello publishes it (`modes: [{name, label, group, summary}]`, host/report.py and host/realframe.py), the control page reads the
+hello publishes it (`modes: [{name, label, group, summary}]`, host/report.py and host/served/realframe.py), the control page reads the
 names from it (web/control/plan.js `modeNames`), the live session asks it which modes go about home first (`homing`), and
 host/safety/modegate.py which conditions a mode needs off the simulation (`needs`: codes of its one table, 08 §4.3). A mode is added
 here and nowhere else on the host; its cards' layout is the page's `PLAN` (plan.js)."""

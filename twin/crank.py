@@ -10,7 +10,7 @@ yoke, rod, rod yoke, fork, mount) slides d outward along the crank. The mounts a
 crank_rest_deg turns every crank chain rigidly about its motor axis A, so pose 0 (q = 0, the coordinates' origin and
 the IK branch's reference) is the crank that many degrees up: with the 108.6 mm crank pose 0 at the CAD angle (horizontal)
 is past R1's limit (-28.4 deg against -25.66), so the whole motion space would start outside itself. The firmware's q is
-relative to this pose 0 (host/calib.py zero and turns are measured against it).
+relative to this pose 0 (host/cal/calib.py zero and turns are measured against it).
 
 Never a second truth: once the STEP's own crank is this long, the build refuses crank_len (delete the file).
 """

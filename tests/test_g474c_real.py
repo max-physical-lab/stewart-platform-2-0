@@ -1,9 +1,9 @@
-"""The C firmware behind the host's real-link code (host/realmachine.py), end to end over a pty: the host's bytes go through
-host/wire.py's encoder into the firmware's own USB codec, which drives the SERVO42D models on the CAN buses (host/emulator.py
+"""The C firmware behind the host's real-link code (host/served/realmachine.py), end to end over a pty: the host's bytes go through
+host/link/wire.py's encoder into the firmware's own USB codec, which drives the SERVO42D models on the CAN buses (host/emulator.py
 `--plant crude`: a unit inertia on each shaft, so these link tests are cheap; tests/test_real_emu.py has the MuJoCo plant). What is checked is the link's contract (docs/hardware/controller-g474.md §5-6): CONFIG gates the boot, a
 refusal is the simulator's ValueError, a silent PC is the G474's fault after 250 ms and its drives hold, a lost uplink is
 the host's stop (never release), a reset firmware is sent its CONFIG again and comes up in fault. Link time runs at SCALE of
-wall time on both sides (host/linkio.py Clock)."""
+wall time on both sides (host/link/linkio.py Clock)."""
 
 from __future__ import annotations
 
@@ -16,8 +16,8 @@ import numpy as np
 import pytest
 
 from host.emu.process import launch
-from host.linkio import Clock, EventLog, SerialTransport
-from host.realmachine import RealMachine
+from host.link.linkio import Clock, EventLog, SerialTransport
+from host.served.realmachine import RealMachine
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.1"))  # link seconds per wall second: the C world is Python-stepped
 TIMEOUT = 0.5  # link s without a STATUS that is a loss

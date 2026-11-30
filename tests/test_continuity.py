@@ -12,7 +12,7 @@ import pytest
 from host.safety import continuity as c
 from host.safety.lastpose import HOUSEKEEP, Keeper, Pacer
 
-from host.rezero import TURN  # one crank turn (the single definition, host/rezero.py)
+from host.cal.rezero import TURN  # one crank turn (the single definition, host/cal/rezero.py)
 FRAME = {"sign": [1] * 6, "turns": [0, -1, -1, -1, 0, -1], "cal_rev": 3}
 GOOD: dict[str, Any] = dict(linked=True, state="off", qok=0x3F, q=[0.1] * 6, age_s=0.05, reference_ok=True)
 
@@ -309,8 +309,8 @@ def test_a_fast_crank_keeps_its_reference_and_a_relabel_stops_it(tmp_path):
 
 
 def test_the_link_counts_a_step_of_half_a_turn_between_two_status_and_nothing_less():
-    from host import wire
-    from host.linkcore import LinkCore
+    from host.link import wire
+    from host.link.linkcore import LinkCore
 
     core = object.__new__(LinkCore)
     core.jumps, core._turn_q = 0, None

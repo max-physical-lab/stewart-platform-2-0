@@ -1,4 +1,4 @@
-"""The live session's control-model modes (host/live.py _enter, host/realmodes.py): today one, Balance, about home, the way there
+"""The live session's control-model modes (host/live.py _enter, host/served/realmodes.py): today one, Balance, about home, the way there
 planned (host/plan.py plan_path) from the waypoints `home` and run first. Everything is read off a ModeContext (host/modectx.py), the
 sim's (`from_live`) or the real machine's, so both build the same mode. A new control model is one more branch here and one entry in
 host/modereg.py MODES."""

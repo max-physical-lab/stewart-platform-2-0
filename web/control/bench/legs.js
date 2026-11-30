@@ -30,7 +30,7 @@ export function trimMsg(row, leg, deg) {
 }
 
 /** move on the crank-level rig (12 §3.3) from the move row: `legs` (one leg, a list, or 'all') to theta, at `speed`: a share (0,1] of the
- *  budget PEAK_MAX deg/s (host/rigdata.py MOVE_SPEED['crank-level'] = 7 / 15). The theta range is the rig's (TH_RANGE: rig-typed, no row bound). */
+ *  budget PEAK_MAX deg/s (host/rig/rigdata.py MOVE_SPEED['crank-level'] = 7 / 15). The theta range is the rig's (TH_RANGE: rig-typed, no row bound). */
 export function moveMsg(row, legs, theta, speed = 7 / PEAK_MAX) {
   const list = legs === 'all' ? LEGS : [].concat(legs);
   if (!list.length || !list.every(legOk)) throw new RangeError('move: legs 0-5 (or all)');

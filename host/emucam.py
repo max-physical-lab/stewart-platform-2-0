@@ -3,7 +3,7 @@
 The same surface as vision/sensor.py VisionSensor (update, idle_until, error, cam, stop/close), so whatever wraps the real
 camera wraps this one unchanged. A row's times are the emulator's plant clock, which is the emulated G474's (the emulator
 feeds the firmware the plant's time: host/emulator.py serve, app.rx(w.p.t, …)); the host's are G474 − theta
-(host/clocksync.py: theta = G474 time − host time), so t_host = t_plant − theta(), and `ready` is clamped to the host's now
+(host/link/clocksync.py: theta = G474 time − host time), so t_host = t_plant − theta(), and `ready` is clamped to the host's now
 (a frame cannot reach the host before the host's clock says it is there). A closed pipe is an error at the next update(),
 not a ball that is never seen; the queue is bounded (the oldest dropped, counted), never blocking the reader.
 """

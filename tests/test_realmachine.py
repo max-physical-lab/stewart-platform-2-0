@@ -1,4 +1,4 @@
-"""The real link's supervision (host/realmachine.py) against a scripted G474 on a pty (tests/fake_g474.py): connect and
+"""The real link's supervision (host/served/realmachine.py) against a scripted G474 on a pty (tests/fake_g474.py): connect and
 configure, the Machine calls, a refusal as the simulator's ValueError, and what a lost link does. No simulator is loaded;
 the whole stack with the simulated G474 is tests/test_real_emu.py."""
 
@@ -7,10 +7,10 @@ import time
 import numpy as np
 import pytest
 
-from host import wire
-from host.calib import IDENTITY, Calib
-from host.linkio import Clock, EventLog, LinkError, SerialTransport
-from host.realmachine import RealMachine
+from host.link import wire
+from host.cal.calib import IDENTITY, Calib
+from host.link.linkio import Clock, EventLog, LinkError, SerialTransport
+from host.served.realmachine import RealMachine
 from tests.fake_g474 import FakeG474
 
 TIMEOUT = 0.5  # s of silence that is a loss: generous, a loaded computer's threads wait
@@ -138,7 +138,7 @@ def test_a_quiet_stream_of_garbage_is_not_a_machine(fake):
     fake.close()
     import os
 
-    from host.linkio import FdTransport
+    from host.link.linkio import FdTransport
     master, slave = os.openpty()
     import tty
     tty.setraw(slave)

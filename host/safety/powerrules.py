@@ -12,8 +12,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..fwcfg import const
-from ..wiremsg import ACTIONS, N, QOK_ALL
+from ..link.fwcfg import const
+from ..link.wiremsg import ACTIONS, N, QOK_ALL
 from host.refused import Refused  # the one refusal (host/refused.py)
 
 REST = const("REST")  # rad/s of crank: at rest, for a release (the firmware's, fw_cfg.h)
@@ -106,7 +106,7 @@ def verdict(action: str, v: View, c: Ctx) -> Verdict:
         return _no("moving", f"{action}: the platform is moving (stop, let it come to rest)")
     if action == "enable":
         if v.held:  # drawn before it is pressed (RealMachine.power refuses it too): a leg a whole turn off is drawn where it is not
-            return _no("cal_pending", f"enable: {v.held}", "fix the whole turns first: cal zero --source manual|landing (host/rezero.py)")
+            return _no("cal_pending", f"enable: {v.held}", "fix the whole turns first: cal zero --source manual|landing (host/cal/rezero.py)")
         if tripped := [i for i, d in enumerate(v.drives) if d == "tripped"]:
             return _no("tripped", f"enable: legs {tripped} are tripped (0x3E): Clear first")
         if platform and v.pose_lost:

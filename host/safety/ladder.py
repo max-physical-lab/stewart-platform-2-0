@@ -17,7 +17,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from host.calfile import Check
+from host.cal.calfile import Check
 
 FIRST_SCALE = 0.25  # the dry-run ladder (docs/bringup.md §3): the first rung, always allowed
 RUNG = 1.6  # each rung may be this many times the largest scale this server session has run to its end

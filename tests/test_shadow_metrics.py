@@ -4,7 +4,7 @@ frame, masks counted by reason, the delay is tapestat's, and every state transit
 import numpy as np
 import pytest
 
-from host import tapestat
+from host.tapes import tapestat
 from host.shadow import metrics as mx
 from host.shadow.events import Status
 

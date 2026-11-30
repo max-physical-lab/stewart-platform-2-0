@@ -90,7 +90,7 @@ _ROWS: tuple[Verb, ...] = (
     Verb("cal", "job", kinds=ALL, rigs=BOTH, lease="free", cli="cal job", summary="the current calibration job: its state and progress (06 P3.5b)"),
     Verb("cal", "next", kinds=ALL, rigs=BOTH, lease="free", cli="cal next [--all]", args=args("all?:bool"),
          summary="the bring-up's next step (step, title, human, gate); all=true: the whole list with each status (ident/steps: next_info, step_list; 06 P3.5a)"),
-    # vision calibration (user 11-30, host/visioncal.py): reading the camera drives no motor, so free; the machines' (a camera, camd)
+    # vision calibration (user 11-30, host/camera/visioncal.py): reading the camera drives no motor, so free; the machines' (a camera, camd)
     Verb("cal", "vision", kinds=MACHINE, rigs=BOTH, lease="free", args=args("since?:num"), cli="cal vision [--since T]",
          summary="the vision calibration: Live or not, and its rows after `since` (per leg true − read deg, rms, rms_px, corners, why)"),
     Verb("cal", "vision.live", kinds=MACHINE, rigs=BOTH, lease="free", args=args("on:bool"), cli="cal vision-live --on|--no-on",
@@ -98,17 +98,17 @@ _ROWS: tuple[Verb, ...] = (
     Verb("cal", "vision.measure", kinds=MACHINE, rigs=BOTH, lease="free", cli="cal vision-measure",
          summary="one vision measurement now (its row comes in cal.vision)"),
     Verb("cal", "vision.tau", kinds=MACHINE, rigs=BOTH, lease="free", cli="cal vision-tau",
-         summary="the camera's time offset τ from the motion Live streamed (host/visiondelay.py): Live on and the cranks moving with an accelerating "
+         summary="the camera's time offset τ from the motion Live streamed (host/camera/visiondelay.py): Live on and the cranks moving with an accelerating "
                  "motion; a measured τ is used by the rows from then on (cal.vision's tau: s, sd_s, lag)"),
     Verb("calrun", "vision.apply", kinds=MACHINE, rigs=BOTH, drives=True, lease="lease", cli="cal vision-apply",
          summary="calibrate from the camera: the legs it sees off by the skip limit or more re-zeroed to where it sees them, then checked "
-                 "(host/visionzero.py: two stills, rezero, one more still; off or stopped, nothing moves); progress in cal.vision"),
+                 "(host/camera/visionzero.py: two stills, rezero, one more still; off or stopped, nothing moves); progress in cal.vision"),
     Verb("calrun", "vision.follow", kinds=MACHINE, rigs=BOTH, drives=True, lease="lease", args=args("on:bool"), cli="cal vision-follow --on|--no-on",
-         summary="Follow: vision Live on and its trusted rows trim each leg it sees off, as increments in any state (host/visiontrim.py: "
+         summary="Follow: vision Live on and its trusted rows trim each leg it sees off, as increments in any state (host/camera/visiontrim.py: "
                  "the median of 6 rows past a 3-sigma deadband, any size; off: Live stays); its increments in cal.vision follow"),
-    Verb("calrun", "step.run", kinds=MACHINE, rigs=BOTH, drives=True, args=args("step:enum(host.caljobs:STEP_RUNS)@ name:slug@"),
+    Verb("calrun", "step.run", kinds=MACHINE, rigs=BOTH, drives=True, args=args("step:enum(host.cal.caljobs:STEP_RUNS)@ name:slug@"),
          cli="cal step-run STEP NAME", summary="a bring-up step's analysis as a job: validate = the sim-vs-real gate, into the store (13 A8)"),
-    Verb("calrun", "fit", kinds=MACHINE, rigs=BOTH, drives=True, args=args("step:enum(host.caljobs:FIT_STEPS)@ recs:str@"),
+    Verb("calrun", "fit", kinds=MACHINE, rigs=BOTH, drives=True, args=args("step:enum(host.cal.caljobs:FIT_STEPS)@ recs:str@"),
          cli="cal fit STEP RECS", summary="a fit of recorded boards (ident.boardcal lens|selfcal, skipwatch baseline), as a job (06 P3.5b)"),
     Verb("calrun", "lens.record", kinds=MACHINE, rigs=BOTH, drives=True, args=args("name:slug@ seconds?:int"),
          cli="cal lens-record NAME [--seconds S]", summary="camd records a lens run for the hand-held board (no machine moves; 06 P3.5b)"),
@@ -118,15 +118,15 @@ _ROWS: tuple[Verb, ...] = (
          summary="the board calibration's still poses, driven by the hub (06 P3.6; the crank-level rig: the catalog's 'platform' is P3.6's own note)"),
     Verb("calrun", "record", kinds=MACHINE, rigs=BOTH, drives=True, lease="lease",
          args=args("step:str@ scale?:num collect?:bool"), cli="cal record STEP [--scale S] [--collect]",
-         summary="one bring-up step recorded through the hub into runs/ (host/calrecord.py RECORDABLE; the others say why not)"),
+         summary="one bring-up step recorded through the hub into runs/ (host/cal/calrecord.py RECORDABLE; the others say why not)"),
     Verb("calrun", "trim", kinds=MACHINE, rigs=BOTH, drives=True, args=args("leg:leg[0,5]@ deg:num[-2,2]@"), cli="cal trim LEG DEG",
-         summary="move one leg's zero by DEG (|deg| <= 2, not 0): an increment, taken in any state on the platform rig (host/caltrim.py; the crank rig: while it is on)"),
+         summary="move one leg's zero by DEG (|deg| <= 2, not 0): an increment, taken in any state on the platform rig (host/cal/caltrim.py; the crank rig: while it is on)"),
     Verb("calrun", "current", kinds=MACHINE, rigs=BOTH, drives=True, args=args(f"ma:ma6[{CURRENT_MIN},{CURRENT_MAX}]={CURRENT_PAGE_DEFAULT}@"), cli="cal current MA",
          summary="the drives' working current (off only)"),
     Verb("calrun", "zero.apply", kinds=MACHINE, rigs=BOTH, drives=True,
-         args=args("source:enum(host.calwrites:ZERO_SOURCES) legs:legs truth_deg?:deg6 expect_rev?:int keep_fraction?:bool"),
+         args=args("source:enum(host.cal.calwrites:ZERO_SOURCES) legs:legs truth_deg?:deg6 expect_rev?:int keep_fraction?:bool"),
          cli="cal zero --source S --legs L [--truth-deg a,b,c,d,e,f] [--expect-rev N] [--keep-fraction]",
-         summary="make legs read the given theta (host/rezero.py: the only re-zero)"),
+         summary="make legs read the given theta (host/cal/rezero.py: the only re-zero)"),
     Verb("calrun", "skip.watch", kinds=MACHINE, rigs=frozenset({CRANK}), drives=True, lease="lease", args=args("on:bool apply?:bool"), cli="cal skip-watch --on|--no-on [--apply]",
          summary="the skip monitor: each landing at pose 0 is checked with two stills; with apply, an agreeing skip waits for zero.apply source skip (never automatic; 06 P3.7)"),
     # ---- the shadow (12 §3.1, P2.4c): beside the real machine when SP2_SHADOW=1 at start; refused when the session has none ----

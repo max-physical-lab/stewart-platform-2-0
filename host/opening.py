@@ -1,9 +1,9 @@
 """How a hub's session is opened: Session.open's arguments past the machine's spec, kept by the hub's live session (RealLive.opening; opened by Session.opened) so
-every session it opens again is opened as the first was: a device that comes back (host/relink.py), and on the emulated machine a
+every session it opens again is opened as the first was: a device that comes back (host/link/relink.py), and on the emulated machine a
 power-cycle or a new ball (host/emureset.py: sim.reset, sim.kind, a new emulator).
 
 The emulated machine's own (ball, booted, camera) are its launch's (host/emu/process.py launch); the session's twin is built for the same
-ball (host/realsession.py: one ball, the emulator's and Balance's). A real G474 runs at scale 1: the scale is the emulator's link clock."""
+ball (host/served/realsession.py: one ball, the emulator's and Balance's). A real G474 runs at scale 1: the scale is the emulator's link clock."""
 
 from __future__ import annotations
 
@@ -16,4 +16,4 @@ class Opening:
     log_path: str | None = None  # the session's event log (host/eventlog.py)
     ball: str = "golf"  # the emulator's ball, and the twin's (Balance)
     booted: bool = False  # the emulator on at pose 0, not cold on its stops (a new ball on a machine that was on)
-    camera: str = "none"  # host/realsensor.py's spec ("emu": the emulator's camera looks at its ball); the SIM's: vision/cli.py's
+    camera: str = "none"  # host/served/realsensor.py's spec ("emu": the emulator's camera looks at its ball); the SIM's: vision/cli.py's

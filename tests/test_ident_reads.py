@@ -9,7 +9,7 @@ import re
 import numpy as np
 import pytest
 
-from host import fwcfg
+from host.link import fwcfg
 from ident import reads
 from ident.log import Health, Run
 
@@ -96,7 +96,7 @@ def test_follow_stalls_replays_the_firmwares_check():
 
 
 def test_thresholds_are_the_firmwares():
-    """The header's numbers, read independently of host/fwcfg.py (its own parse of each #define line), match ident.reads."""
+    """The header's numbers, read independently of host/link/fwcfg.py (its own parse of each #define line), match ident.reads."""
     text = fwcfg.CFG.read_text()
     for name in ("FOLLOW_WIN", "FOLLOW_MOVE", "FOLLOW_SPAN", "READ_FRESH"):
         (value,) = re.findall(rf"^#define FW_{name} ([0-9.]+) ", text, re.M)

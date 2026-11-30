@@ -1,4 +1,4 @@
-"""What keeps the real machine safe in its served session (host/reallive.py), through the ws and the lease, on the emulated G474
+"""What keeps the real machine safe in its served session (host/served/reallive.py), through the ws and the lease, on the emulated G474
 (no serial device is opened): Stop is never queued behind a slow command, a command that blows up is a refusal and not a dead
 thread, a command waiting behind a slow one is checked against the lease again when it runs, a thread that dies ends the session
 at once (drives told stop), and frames that keep failing do. The faults are injected at the machine and the frame function (the
@@ -11,7 +11,7 @@ import time
 
 import pytest
 
-from host import reallive, realframe
+from host.served import reallive, realframe
 from host.host import Follow, Hold
 
 from tests.realws import SlowEnable, emu_server, frame_where, next_msg, run, until

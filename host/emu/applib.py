@@ -1,5 +1,5 @@
 """The firmware's USB side (core/fw_wire.c, fw_app.c) as Python objects: the codec alone and the whole app over bytes.
-Flat wrappers over firmware/g474/test/sim_app.c; the format's other end is host/wire.py."""
+Flat wrappers over firmware/g474/test/sim_app.c; the format's other end is host/link/wire.py."""
 
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from host import wire
-from host.wiremsg import N
+from host.link import wire
+from host.link.wiremsg import N
 
 from . import lib
 
@@ -181,7 +181,7 @@ class AppC:
         return out
 
     def messages(self) -> list:
-        """The messages the firmware wrote to USB since the last call, decoded by host/wire.py's own decoder."""
+        """The messages the firmware wrote to USB since the last call, decoded by host/link/wire.py's own decoder."""
         buf = C.create_string_buffer(1 << 16)
         n = self.L.sa_up(self.h, buf, 1 << 16)
         return self.dec.feed(buf.raw[:n])

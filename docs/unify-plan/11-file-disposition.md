@@ -31,7 +31,7 @@
 
 下列路徑皆已用 `ls`／`wc -l` 驗證（oscar）或 `felix ls`（felix）。
 **驗證結果為「不存在」的路徑**（均屬「待新增」，不是遺漏）：
-`host/paths.py`、`host/calstore.py`、`deploy/`（整個目錄）、`docs/deploy.md`、`hwc.json`（本 repo 無此檔；T11 更正）、`lg`（只在 felix `~/tmp/sp2/bin/lg`，repo 內沒有）。
+`host/paths.py`、`host/cal/calstore.py`、`deploy/`（整個目錄）、`docs/deploy.md`、`hwc.json`（本 repo 無此檔；T11 更正）、`lg`（只在 felix `~/tmp/sp2/bin/lg`，repo 內沒有）。
 
 ### 0.4 每則事實的證據
 
@@ -61,56 +61,56 @@
 
 | 路徑 | 現在的角色 | 去向 | workstream 步驟 | 理由 |
 |---|---|---|---|---|
-| `host/calib.py` | 7 鍵 host 校準：`Calib.to_json()` 只輸出 `version,legmap,sign,turns,zero,current_ma,meta`（`:81-83`）；`save()` 整檔覆寫（`:162-176`）；`require_signed`（`:130-138`）；`PATH`（`:40`）、`default_path()`（`:142`） | **change** | P0.1（`save` 變 shim、新增 `write_host`、`Calib.rev/gate`）、P0.4（`require_signed` 用 `gate`）、P0.6（單一 `RATIO`/`TURN`）、P4.1b（`default_path()`→`paths.calibration_path()`） | B1 資料遺失：writer 丟掉其他區段（`ident/calfile.py:109-116`），須改為讀-改-寫並保留未知頂層鍵 |
-| `host/calstore.py` | 不存在 | **add** | P0.1 | 唯一寫入者：flock、欄位級樂觀鎖、每 rev 一份 gz 快照、`restore`/`diff` |
+| `host/cal/calib.py` | 7 鍵 host 校準：`Calib.to_json()` 只輸出 `version,legmap,sign,turns,zero,current_ma,meta`（`:81-83`）；`save()` 整檔覆寫（`:162-176`）；`require_signed`（`:130-138`）；`PATH`（`:40`）、`default_path()`（`:142`） | **change** | P0.1（`save` 變 shim、新增 `write_host`、`Calib.rev/gate`）、P0.4（`require_signed` 用 `gate`）、P0.6（單一 `RATIO`/`TURN`）、P4.1b（`default_path()`→`paths.calibration_path()`） | B1 資料遺失：writer 丟掉其他區段（`ident/calfile.py:109-116`），須改為讀-改-寫並保留未知頂層鍵 |
+| `host/cal/calstore.py` | 不存在 | **add** | P0.1 | 唯一寫入者：flock、欄位級樂觀鎖、每 rev 一份 gz 快照、`restore`/`diff` |
 | `host/calsign.py` | 不存在 | **add** | P0.4（`geom_of`/`check_geom` 於 P0.6） | 簽核閘：`wiring_hash(legmap,sign)`、`verdict()`；關閉 B2 |
-| `host/calcli.py` | 不存在 | **add** | P0.4 | P0 的操作介面（status/history/diff/restore/signoff/restamp…）；P3.5 的 `cal.*` ws verb 呼叫同一批函式，不另寫 |
-| `host/rezero.py` | 重設零點：`TURN`（`:29`）、`rezero()`（`:61-99`）、存檔（`:94`）、更新 `host.cal`（`:97`）；失敗後 G474 已被 ORIGIN 重標但檔案未動，docstring「machine is as it was」不成立（T11/P0 F8） | **change** | P0.3（journal＋rollback＋`reconcile`）、P0.6（`from host.calib import TURN`） | 重標是 RAM 揮發（`firmware/g474/core/fw_config.c:1-3`），可用 `origin(floor0)` 精確還原 |
-| `host/realmachine.py` | 真機 `Machine`：`power`、`origin`（`:151-189`）、`_require_live`（`:190-199`） | **change** | P0.3（`hold_enable`、`adopt()`）、P1.4（`set_calib` 取代外部直接改 `m.expect`，見 legs/ops）、P1.1（powerview 取用） | rollback 失敗時需阻擋 enable；`current` 不得再從外部戳 `m.cfg_sent` |
-| `host/realsession.py` | 真機 Session：`MODES`（`:46`）、`power`（`:103-157`）、`_release_guard`、`release_retry(force=True)`（`:141`）、`set_mode`（`:159-170`）、`_balance`（`:195-211`）、`open` 洩漏（`:71-80`）、`serve/main`（`:231-269`） | **change**（大改） | P1.1（規則抽到 `powerrules`、`release_retry` 預設 `force=False`、`open` 失敗清理、拒絕 runner 死後 enable）、P0.3（open 時 `reconcile`）、P1.4（刪 `MODES`）、P1.8（刪 `serve/main`）、P3.9（載入 `Applied`）、P5.1（刪 `set_mode`/`_balance`） | 真機與 sim 規則只能有一份；`_balance` 用名目相機/濾波，沒套用校準 |
+| `host/cal/calcli.py` | 不存在 | **add** | P0.4 | P0 的操作介面（status/history/diff/restore/signoff/restamp…）；P3.5 的 `cal.*` ws verb 呼叫同一批函式，不另寫 |
+| `host/cal/rezero.py` | 重設零點：`TURN`（`:29`）、`rezero()`（`:61-99`）、存檔（`:94`）、更新 `host.cal`（`:97`）；失敗後 G474 已被 ORIGIN 重標但檔案未動，docstring「machine is as it was」不成立（T11/P0 F8） | **change** | P0.3（journal＋rollback＋`reconcile`）、P0.6（`from host.cal.calib import TURN`） | 重標是 RAM 揮發（`firmware/g474/core/fw_config.c:1-3`），可用 `origin(floor0)` 精確還原 |
+| `host/served/realmachine.py` | 真機 `Machine`：`power`、`origin`（`:151-189`）、`_require_live`（`:190-199`） | **change** | P0.3（`hold_enable`、`adopt()`）、P1.4（`set_calib` 取代外部直接改 `m.expect`，見 legs/ops）、P1.1（powerview 取用） | rollback 失敗時需阻擋 enable；`current` 不得再從外部戳 `m.cfg_sent` |
+| `host/served/realsession.py` | 真機 Session：`MODES`（`:46`）、`power`（`:103-157`）、`_release_guard`、`release_retry(force=True)`（`:141`）、`set_mode`（`:159-170`）、`_balance`（`:195-211`）、`open` 洩漏（`:71-80`）、`serve/main`（`:231-269`） | **change**（大改） | P1.1（規則抽到 `powerrules`、`release_retry` 預設 `force=False`、`open` 失敗清理、拒絕 runner 死後 enable）、P0.3（open 時 `reconcile`）、P1.4（刪 `MODES`）、P1.8（刪 `serve/main`）、P3.9（載入 `Applied`）、P5.1（刪 `set_mode`/`_balance`） | 真機與 sim 規則只能有一份；`_balance` 用名目相機/濾波，沒套用校準 |
 | `host/realconsole.py` | stdin 無 lease 主控台（`:31-55`）；stdin EOF 即停機（`:33`） | **delete** | P1.8 | 被 `host.server --machine real`＋`host.client` 取代；`tests/test_realsession_safety.py:79-140` 的 serve 類測試一併刪 |
-| `host/reallive.py` | 真機 served session（288 行）：3 個 guarded thread、`drive`（`:135-149`）、`hold`、`_watch`；imports `realsession`（`:34`）、懶載入 `plant.params/servo`（`:277-278`） | **change** | P1.1（`drive(epoch=)`，Stop 作廢待啟動）、P1.7（一次拆成 `realrig`、`realstops`、`realdrive`〔搬 `_watch/drive/hold`〕，加 `companions`，降到 < 230 行；10-C9）、P2.4c（`ShadowFeed` 掛 `companions`）、P5.2（只改 `realdrive`） | 已 288 行，**任何新增都必須先拆檔**（300 行規則） |
-| `host/realdrive.py` | 不存在 | **add** | P1.7（搬移，10-C9）；P5.2、P5.4 擴充（相機檢查、trial） | 承接 `drive/hold/_watch`、trial 邏輯；讓 `reallive.py` 留空間 |
-| `host/realrun.py` | 800 Hz 真機 tick：`sent_log`（`:41,100-101`）、`_tick`（`:84-101`）、`_die`（`:70-75,103-110`） | **change** | P2.2（刪 `sent_log`、加 `recent()`）、P5.2（`sensor.poll()`；相機故障轉 Hold，不 `_die`） | `sent_log` 與 `Recorder` 記同一份 `(t,q)`（P2 F2） |
-| `host/realframe.py` | 真機 hello/frame：`MODES`（`:25`）、`mode_of`（`:28-29`）、tilt cap 無 guard（`:36-39`）、`driver`（`:73`）、不含 est/cam/catch/ret | **change** | P1.4（hello 用 `modereg`＋readiness）、P1.5（`machineInfo`/`verbs`/`power_can`/`lease`）、P2.4c（`shadow`）、P5.4（`readiness`/`trial`/`mode_keys`） | 與 sim 同一套 hello/frame 詞彙；修 `tests/test_real_live.py:45` 已過期的 modes 斷言 |
-| `host/realcmd.py` | 真機命令閘：`ACTIONS`（`:18`，與 `wiremsg.py:22` 完全相同）、`claim`/`leads`（`:29-38`）、`mode` 只收 idle（`:72-76`）、`:85-86` 拒絕其餘、`record` verb（`:89-97`）、`meta.hz`（`:94`） | **change** | P1.2（刪 `ACTIONS`；用 `verbs`）、P1.3（`leasing`）、P1.7/P3.5（加 `legs`/`cal` 分支）、P5.5（`mode`→`realmodes.start`；刪 `record` kind，改為 `script.record` 欄位） | 動作名單只能一份；GUI 目前永遠送不出 `claim`，真機無法操作（T1 Critical） |
+| `host/served/reallive.py` | 真機 served session（288 行）：3 個 guarded thread、`drive`（`:135-149`）、`hold`、`_watch`；imports `realsession`（`:34`）、懶載入 `plant.params/servo`（`:277-278`） | **change** | P1.1（`drive(epoch=)`，Stop 作廢待啟動）、P1.7（一次拆成 `realrig`、`realstops`、`realdrive`〔搬 `_watch/drive/hold`〕，加 `companions`，降到 < 230 行；10-C9）、P2.4c（`ShadowFeed` 掛 `companions`）、P5.2（只改 `realdrive`） | 已 288 行，**任何新增都必須先拆檔**（300 行規則） |
+| `host/served/realdrive.py` | 不存在 | **add** | P1.7（搬移，10-C9）；P5.2、P5.4 擴充（相機檢查、trial） | 承接 `drive/hold/_watch`、trial 邏輯；讓 `reallive.py` 留空間 |
+| `host/served/realrun.py` | 800 Hz 真機 tick：`sent_log`（`:41,100-101`）、`_tick`（`:84-101`）、`_die`（`:70-75,103-110`） | **change** | P2.2（刪 `sent_log`、加 `recent()`）、P5.2（`sensor.poll()`；相機故障轉 Hold，不 `_die`） | `sent_log` 與 `Recorder` 記同一份 `(t,q)`（P2 F2） |
+| `host/served/realframe.py` | 真機 hello/frame：`MODES`（`:25`）、`mode_of`（`:28-29`）、tilt cap 無 guard（`:36-39`）、`driver`（`:73`）、不含 est/cam/catch/ret | **change** | P1.4（hello 用 `modereg`＋readiness）、P1.5（`machineInfo`/`verbs`/`power_can`/`lease`）、P2.4c（`shadow`）、P5.4（`readiness`/`trial`/`mode_keys`） | 與 sim 同一套 hello/frame 詞彙；修 `tests/test_real_live.py:45` 已過期的 modes 斷言 |
+| `host/served/realcmd.py` | 真機命令閘：`ACTIONS`（`:18`，與 `wiremsg.py:22` 完全相同）、`claim`/`leads`（`:29-38`）、`mode` 只收 idle（`:72-76`）、`:85-86` 拒絕其餘、`record` verb（`:89-97`）、`meta.hz`（`:94`） | **change** | P1.2（刪 `ACTIONS`；用 `verbs`）、P1.3（`leasing`）、P1.7/P3.5（加 `legs`/`cal` 分支）、P5.5（`mode`→`realmodes.start`；刪 `record` kind，改為 `script.record` 欄位） | 動作名單只能一份；GUI 目前永遠送不出 `claim`，真機無法操作（T1 Critical） |
 | `host/policy.py` | `POLICY`/`REAL_POLICY`/`TAKEN`/`KINDS`；`REAL_POLICY.free` 只有 `power stop`（`:35`） | **change** | P1.2（改為 `verbs.policy_for(kind)` 導出） | 兩張政策表（D3）合為一張 verb 表；`stopScript` 在真機改為 free |
 | `host/verbs.py`／`host/safety/powerrules.py`／`host/safety/powerview.py`／`host/leasing.py` | 不存在 | **add** | P1.1（powerrules＋powerview）、P1.2（verbs）、P1.3（leasing） | 單一 verb 表、單一電源規則、單一 lease 規則（sim 與 real 共用） |
 | `host/commands.py` | sim 命令分派；power 分支只擋 `h.lost` 後直送（`:69-72`）；`AIM_RANGE`/`aim()`（`:81-97`） | **change** | P1.1（power 走 `powerrules`）、P1.4（move/script modeless、`dry`）、P5.5（aim 範圍移到 `aims.py`） | sim 也要有 release guard；aim 範圍三處定義合一 |
 | `host/report.py` | sim hello/frame（`:197-246`） | **change** | P1.3/P1.5（`driver`/`lease`/`power_can`/`machineInfo`）、P2.4c（`shadow: null`）、P5.4（mode keys 搬 `modeframe`） | 詞彙對齊 |
-| `host/live.py` | sim Live（**300 行，不可增**）；`KF = KFSpec()`（`:54`） | **change**（淨行數 ≤ 0） | P1.3（`self.lease`）、P5.1（`KF` 改從 `modectx` 匯入、`_enter` 改呼叫新 builder） | `KFSpec()` 在 `host/live.py:54` 與 `host/realsession.py:210` 重複定義 |
+| `host/live.py` | sim Live（**300 行，不可增**）；`KF = KFSpec()`（`:54`） | **change**（淨行數 ≤ 0） | P1.3（`self.lease`）、P5.1（`KF` 改從 `modectx` 匯入、`_enter` 改呼叫新 builder） | `KFSpec()` 在 `host/live.py:54` 與 `host/served/realsession.py:210` 重複定義 |
 | `host/livestate.py` | `pick_camera`（`:40-48`）；`--camera` 為最後一個 argv 時 `IndexError`（`:45-46`） | **change** | P3.3 | 改為 `SystemExit` 並加入 `camd[:sock]` 規格 |
 | `host/modereg.py` | 8 個 mode 的註冊（21 行） | **change** | P1.4（`ModeSpec` 加 `group/summary/needs`）、P5.4（`stage/camera/needs/balls`） | 三套 mode 詞彙（`modereg.MODES`、`realframe.MODES`、`Session.MODES`）合一 |
-| `host/safety/modegate.py`／`host/safety/ladder.py`／`host/safety/trialmeter.py`／`host/modeframe.py`／`host/modectx.py`／`host/aims.py`／`host/realmodes.py` | 不存在 | **add** | P1.4（readiness 骨架）→ P5.1（modectx）、P5.4（readiness 全、ladder、trialmeter、modeframe）、P5.5（realmodes、aims） | 真機啟動 Balance/Catch/Return/Rally 的階梯、同一份 readiness 供 GUI 與 CLI |
+| `host/safety/modegate.py`／`host/safety/ladder.py`／`host/safety/trialmeter.py`／`host/modeframe.py`／`host/modectx.py`／`host/aims.py`／`host/served/realmodes.py` | 不存在 | **add** | P1.4（readiness 骨架）→ P5.1（modectx）、P5.4（readiness 全、ladder、trialmeter、modeframe）、P5.5（realmodes、aims） | 真機啟動 Balance/Catch/Return/Rally 的階梯、同一份 readiness 供 GUI 與 CLI |
 | `host/automodes.py` | sim mode builder，直接讀 `live.*`（51 行） | **change** | P5.1 | 改為 `build(ctx, mode, plan)`，讀 `ModeContext`；sim 與 real 共用 |
 | `host/returner.py` | Return（296 行）；glide lambda（`:66`）、`AIM`（`:58`） | **change** | P5.1、P5.5 | glide lambda 與 `rallylive.py:81` 逐字重複→`ModeContext.glide()`；`AIM` 移 `aims.py`；已貼線，只准淨減 |
 | `host/rallylive.py` | Rally（183 行）；`AIM/RANGE`（`:33-34`）、`wall`（`:46-50`）、`of`（`:75-84`）、`configure`（`:53-72`） | **change** | P5.1、P5.5、P5.7 | 同上；真機 `set_wall=None`（牆是實體） |
 | `host/retlearn.py` | Return 接觸擬合；`call(learned,args)` 同步等待（`:80-104`，`:97`） | **change** | P5.6 | 真機不能在 tick 內阻塞：新增 `wall` 模式（非阻塞送出、逐 tick `poll(0)`） |
-| `host/hostframe.py` | 共用 frame 建構（104 行）；被 `reallive.py:30` 匯入，會帶進 mujoco | **change** | P1.5（`identity()`）、P5.5（`aims_hello`） | P4.3d 之後，`host.realrecord` 不再經它載入 mujoco；`hostframe` 本身的重 import 待 P1.8 處理 |
+| `host/hostframe.py` | 共用 frame 建構（104 行）；被 `reallive.py:30` 匯入，會帶進 mujoco | **change** | P1.5（`identity()`）、P5.5（`aims_hello`） | P4.3d 之後，`host.served.realrecord` 不再經它載入 mujoco；`hostframe` 本身的重 import 待 P1.8 處理 |
 | `host/machsel.py` | 機器選擇／gate：`run_real`（`:125-129`）、`--machine` 預設 `sim`（`:55`）、`gate`（`:87-97`） | **change** | P1.7（`--rig`）、P1.8（刪 `run_real`）、P4.2a（`--check`、`SP2_MACHINE`）、P0.6（`gate(rig=)`）、P1.9（owner claim） | `run_real` 無呼叫者（T1 孤兒）；env 預設讓 launchd 不改 plist 即可切換 |
 | `host/server.py` | hub 組裝（138 行）：`RUNS`（`:49`）、`real_config`（`:62-74`）、`add_routes`（`:112-120`）、SIGHUP 只註冊真機（`:110-111`）、`offwire.prestart` 只非真機（`:129-131`） | **change** | P1.3（`max_msg=4 MiB`、lease）、P4.1b（`RUNS`→`paths.runs_dir()`）、P4.2a（`--check`、`/api/deploy`）、P3.2（`camproxy.add_routes`）、P5.6（真機有相機時 prestart） | 保持 ≤ 300；新路由放新模組 |
 | `host/client.py` | agent 客戶端（**293 行**）；`RENEW=1.0`（`:28`）；power stop 也先 claim（`:280-283`）；`_params` 錯誤（`:225-230`） | **merge into** `host/client/`（套件） | P1.3 | 拆成 `host/client/{__init__,api,cli,render,__main__}.py`（12 §5），`from host.client import Client` 與 `python -m host.client` 仍有效；子命令全由 `cli.py` 自目錄產生，**不新增** `cal.py`、`modes.py`（00-R5） |
 | `host/record.py` | sim 錄製（hwc.run/1）；寫入 `OUT`（`:45`）；rounding 4 dp | **change** | P4.1b（`paths.runs_dir()`）、P4.3f（寫 `meta.kind="sim-ball"`）、P4.3c（rounding/provenance 對齊） | 與 `realrecord` 的 provenance／取整不一致（T6 §2.3-4） |
-| `host/realrecord.py` | 真機 script 錄製：`sent`（`:55`）、`calibration_sha`（`:138-141`）、`unique()`（`:114-120`）、`sent_mismatch`（`:105-110`） | **change** | P2.2（刪 `sent`/`sent_mismatch`、加 `meta.wire`）、P4.3d（寫 tape＋hwc doc；`calibration_sha`→`tape.calibration_identity()`；重 import 移進函式；刪 `unique()`） | 保存原始 Run，使 ident 可用真機資料（T6 Important）；去掉 mujoco 的連帶載入（P4 F4） |
+| `host/served/realrecord.py` | 真機 script 錄製：`sent`（`:55`）、`calibration_sha`（`:138-141`）、`unique()`（`:114-120`）、`sent_mismatch`（`:105-110`） | **change** | P2.2（刪 `sent`/`sent_mismatch`、加 `meta.wire`）、P4.3d（寫 tape＋hwc doc；`calibration_sha`→`tape.calibration_identity()`；重 import 移進函式；刪 `unique()`） | 保存原始 Run，使 ident 可用真機資料（T6 Important）；去掉 mujoco 的連帶載入（P4 F4） |
 | `host/emulator.py` | pty 模擬 G474 子行程（180 行） | **change** | P5.3（`--camera-fd`、`ball` 指令、曝光對齊） | emu-first 驗證需要相機/球通道 |
-| `host/emu/rig.py` | emu 校準：`TURN`（`:26`） | **change** | P0.6 | `TURN` 單一來源（`from host.calib import TURN`） |
+| `host/emu/rig.py` | emu 校準：`TURN`（`:26`） | **change** | P0.6 | `TURN` 單一來源（`from host.cal.calib import TURN`） |
 | `host/emu/camwire.py`／`host/emucam.py` | 不存在 | **add** | P5.3 | 模擬相機側通道 |
-| `host/linkcore.py` | 序列連線核心；`_write`（`:90-111`）、`_pump`（`:140-159`）；CONFIG 傳送條件（`:207-216`） | **change** | P2.2（`self.tap`＋4 行）、P1.1（Q2：若測試失敗才加 `drives` 條件） | 線上位元組的唯一旁路點 |
-| `host/linksup.py` | 連線監督；CONFIG 閘（`:108-113`） | **change（條件式）** | P1.1 Q2 | 僅當 `test_config_not_sent_to_booting_g474_with_drive_on` 失敗才改 |
-| `host/linkio.py` | `SerialTransport(exclusive=True)`（`:72`）；busy 錯誤訊息（`:74-76`） | **change** | P1.9 | 錯誤訊息附上 `serial.owner` 描述 |
-| `host/linklog.py` | 原始 link log（`RawLog`、`read_raw`） | **keep** | — | 作為 P2.7 離線 replay 的輸入；tap 與它並行，不取代 |
+| `host/link/linkcore.py` | 序列連線核心；`_write`（`:90-111`）、`_pump`（`:140-159`）；CONFIG 傳送條件（`:207-216`） | **change** | P2.2（`self.tap`＋4 行）、P1.1（Q2：若測試失敗才加 `drives` 條件） | 線上位元組的唯一旁路點 |
+| `host/link/linksup.py` | 連線監督；CONFIG 閘（`:108-113`） | **change（條件式）** | P1.1 Q2 | 僅當 `test_config_not_sent_to_booting_g474_with_drive_on` 失敗才改 |
+| `host/link/linkio.py` | `SerialTransport(exclusive=True)`（`:72`）；busy 錯誤訊息（`:74-76`） | **change** | P1.9 | 錯誤訊息附上 `serial.owner` 描述 |
+| `host/link/linklog.py` | 原始 link log（`RawLog`、`read_raw`） | **keep** | — | 作為 P2.7 離線 replay 的輸入；tap 與它並行，不取代 |
 | `host/safety/certify.py` | 認證 worker；`save_run`（`:123-125`）；**300 行** | **change（淨行數 ≤ 0）** | P2.2 | `save_run` 簽名改為不帶 `sent`；已貼線 |
-| `host/realmove.py`／`host/realscripts.py` | 真機 Move／Script；`FIRST_SCALE`/`RUNG`（`realscripts.py:36-37,55-57`）；`:133-138` | **change** | P1.1（`epoch`）、P5.4（`FIRST/RUNG/max_scale` 搬 `ladder.py`，realscripts 改 import） | 單一階梯定義 |
+| `host/served/realmove.py`／`host/served/realscripts.py` | 真機 Move／Script；`FIRST_SCALE`/`RUNG`（`realscripts.py:36-37,55-57`）；`:133-138` | **change** | P1.1（`epoch`）、P5.4（`FIRST/RUNG/max_scale` 搬 `ladder.py`，realscripts 改 import） | 單一階梯定義 |
 | `host/world.py`／`host/disturb.py` | sim 動作名單（`world.py:17`、`disturb.py:46`）；`disturb.py` 295 行 | **change** | P1.2 | 動作 tuple 改由 `verbs` 匯入；`disturb.py` 只准淨減 |
 | `host/trial.py`／`host/launch.py` | `MODES` 子集（`trial.py:29`、`launch.py:40`） | **change** | P1.4 | 改名 `TRIAL_MODES`/`LAUNCH_MODES`，並加斷言為 `modereg` 子集 |
-| `host/realtwin.py` | 真機的 Plant twin（41 行）；`twin_of`（`:20-25`）使真機 process 本來就載入 MuJoCo | **keep** | — | 真機 process 載入 mujoco 是既成事實（P2 F3）；`tests/test_real_no_sim_imports.py` 只管模組 import 時機 |
+| `host/served/realtwin.py` | 真機的 Plant twin（41 行）；`twin_of`（`:20-25`）使真機 process 本來就載入 MuJoCo | **keep** | — | 真機 process 載入 mujoco 是既成事實（P2 F3）；`tests/test_real_no_sim_imports.py` 只管模組 import 時機 |
 | `host/robotjson.py` | `source_hash`＝canonical rig 的 sha256（`:47`） | **keep** | — | 與 `calibration_sha` 不同概念（D7）；僅在文件註明，不改 |
 | `host/frf.py` | 平衡 chirp 的 log-band H1 FRF | **keep** | — | 與 `host/legs/frf.py` 是**不同演算法**，數值 A/B 通過前不合併（T6 §2.6） |
 | `host/plan.py`／`host/machine.py`／`host/host.py`／`host/runner.py`／`host/fwpower.py`／`host/rate.py`／`host/level.py` 等 closure 檔 | 簽章 closure 內 | **keep（禁止編輯）** | — | 以呼叫側包裝處理；`min-jerk` 重複（D13）的修正只在 closure 外的副本，`host/plan.py` 為 owner |
-| `host/tape.py`／`host/tapestat.py`／`host/tape_export.py`／`host/paths.py`／`host/preflight.py`／`host/deployinfo.py`／`host/deploygate.py` | 不存在 | **add** | P4.3b／P2.4a（建立；P4.3c 擴充，11-C1、10-C7）／P4.3e／P4.1a／P4.2a／P4.2a／P4.2b | 見 §3 重複解決與 §5 步驟 |
+| `host/tapes/tape.py`／`host/tapes/tapestat.py`／`host/tapes/tape_export.py`／`host/paths.py`／`host/preflight.py`／`host/deployinfo.py`／`host/deploygate.py` | 不存在 | **add** | P4.3b／P2.4a（建立；P4.3c 擴充，11-C1、10-C7）／P4.3e／P4.1a／P4.2a／P4.2a／P4.2b | 見 §3 重複解決與 §5 步驟 |
 | `host/applied.py` | 不存在（原 `ident/apply.py`） | **add**（由 `ident/apply.py` 搬來） | P3.9 | 讓 host 真的吃到擬合後的相機與延遲；`ident/apply.py` 無 host 匯入者（T9） |
-| `host/calverbs.py`／`host/caljobs.py`／`host/boardrec.py`／`host/skipmonitor.py`／`host/visionwork.py`／`host/camproxy.py` | 不存在 | **add** | `calverbs`：P1.7 建立（`calrun.{zero.apply,trim,current}`）、P3.5 擴充；`caljobs`：P3.5；`boardrec`：P3.6；`skipmonitor`、`visionwork`：P3.7a；`camproxy`：P3.2 | 校準 verb、板子錄製、skip 監看（owner 內）、worker 內的視覺數學、camd 代理 |
-| `host/crankrig/`（`limits/run/engine/verbs/loop/replay.py`）、`host/realrig.py`、`host/realstops.py` | 不存在 | **add** | P1.7 | 腿對腿（crank-level）能力成為 owner 內的 rig；daemon 退場 |
+| `host/calverbs.py`／`host/cal/caljobs.py`／`host/cal/boardrec.py`／`host/cal/skipmonitor.py`／`host/camera/visionwork.py`／`host/camera/camproxy.py` | 不存在 | **add** | `calverbs`：P1.7 建立（`calrun.{zero.apply,trim,current}`）、P3.5 擴充；`caljobs`：P3.5；`boardrec`：P3.6；`skipmonitor`、`visionwork`：P3.7a；`camproxy`：P3.2 | 校準 verb、板子錄製、skip 監看（owner 內）、worker 內的視覺數學、camd 代理 |
+| `host/crankrig/`（`limits/run/engine/verbs/loop/replay.py`）、`host/served/realrig.py`、`host/served/realstops.py` | 不存在 | **add** | P1.7 | 腿對腿（crank-level）能力成為 owner 內的 rig；daemon 退場 |
 | `host/shadow/`（`wiretap/events/metrics/engine/anchor/feed/machine/floor/replay.py`） | 不存在 | **add** | P2.2、P2.3、P2.4a–c、P2.7 | 影子孿生（名稱見 §4 C3） |
 | `host/owner.py` | 不存在 | **add** | P1.9 | `serial.owner` 諮詢式鎖：說出誰佔用序列埠 |
 
@@ -125,8 +125,8 @@
 | `host/legs/safety.py` | 軌跡驗證／限幅；`th_q/q_th`（`:36-37`）；`minjerk`（`:44`，不 clamp） | **merge into** `host/crankrig/crankmap.py` | P1.7 | `th_q/q_th` 成為唯一來源（`ident/boardcal.py:48-50`、`ident/boardrun.py:61-63` 改 import）；`minjerk` 改呼叫 `host.plan.min_jerk`（closure 內只呼叫不編輯） |
 | `host/legs/looptime.py` | `LoopStats`（overrun = 週期 > 1.5×） | **merge into** `host/crankrig/loop.py` | P1.7（定義統一至 `realrun.jitter` 屬 P4.3） | 兩種 overrun 定義（T1） |
 | `host/legs/page.py` | legs 自己的 HTTP 頁 | **delete** | P1.8 | 功能併入 `web/control` 的 Bench workspace（P1.7 `web/control/bench/legs.js`） |
-| `host/legs/record.py` | 逐行 JSONL RunWriter（163 行） | **merge into** `host/tape.py` | P4.3b；過渡 shim 至 P4.5 | 唯一原始紀錄格式 `sp2.tape/1`；舊檔 `tape/0` 由 reader 正規化，**不改寫** |
-| `host/legs/runstat.py` | `stat()`（35 行） | **merge into** `host/tapestat.py` | P2.4a（建立並讓 `runstat` 成 re-export shim）、P4.3c、shim 於 P4.5 刪 | 統計只留一份定義（`tapestat.stat`） |
+| `host/legs/record.py` | 逐行 JSONL RunWriter（163 行） | **merge into** `host/tapes/tape.py` | P4.3b；過渡 shim 至 P4.5 | 唯一原始紀錄格式 `sp2.tape/1`；舊檔 `tape/0` 由 reader 正規化，**不改寫** |
+| `host/legs/runstat.py` | `stat()`（35 行） | **merge into** `host/tapes/tapestat.py` | P2.4a（建立並讓 `runstat` 成 re-export shim）、P4.3c、shim 於 P4.5 刪 | 統計只留一份定義（`tapestat.stat`） |
 | `host/legs/gap.py` | 跨 run 比較表＋ledger（`--ledger` 無預設，`:75`） | **change** → 瘦成 CLI | P4.3c、P2.7（接受 `*.shadow.json` 窗） | ledger 預設走 `paths.state_dir()`；比較改看 `cmd_root` |
 | `host/legs/frf.py` | Welch/CSD FRF（`:18,20`） | **change**（僅 import） | P4.3c | `FS = 1/tape.DT`；演算法不變 |
 | `host/legs/replay.py` | 以 urllib 把 run 的指令 POST 給 daemon（`:21-24,29-30`） | **merge into** `host/crankrig/replay.py` | P1.7、P4.3c | 改走 `host.client legs.run`；標籤改為「實際送出 bytes 的雜湊」並附 `replay_of` |
@@ -180,11 +180,11 @@
 | `ident/boardcal.py` | ChArUco 自校準；`th_q`（`:48-50`）；寫 `boardcal.json`/`zero.json`（`:235-238`）；印 `lg zero`（`:191-194`） | **change** | P3.1（刪 `th_q`）、P3.4（寫入 store 的 `lens`/`board`；刪 json 與 `lg zero`） | 單一寫入者；GUI/CLI 同一動詞 `calrun.zero.apply` |
 | `ident/boardfit.py` | `BoardCal` 10 參數；`save/load` 檔案 I/O（`:76-81`）；`CAM_POSES` 敘述過期（`:13-14`） | **change** | P3.4 | 刪檔案 I/O，保留 `to_json/from_json` 當編碼 |
 | `ident/boardhome.py` | `TURN`（`:43`）；CLI 寫死 `ASSETS/rig.json`（`:120`） | **change** | P0.6、P4.1b | `TURN` 單一；rig 路徑走 `paths.rig_json()` |
-| `ident/boardrun.py` | 以 HTTP 驅動 legsd（`LEGSD/CAMD` 在 `:31`；`:90-181`）；`theta_of`（`:61-63`）；log 寫 CWD（`:181`） | **change**（只留規劃器） | P3.1（刪 `theta_of`）、P3.6（驅動搬 `host/boardrec.py`） | 驅動屬 host（鐵律 6 精神）；daemon 退場前必須先改指 hub（P1 DV4） |
+| `ident/boardrun.py` | 以 HTTP 驅動 legsd（`LEGSD/CAMD` 在 `:31`；`:90-181`）；`theta_of`（`:61-63`）；log 寫 CWD（`:181`） | **change**（只留規劃器） | P3.1（刪 `theta_of`）、P3.6（驅動搬 `host/cal/boardrec.py`） | 驅動屬 host（鐵律 6 精神）；daemon 退場前必須先改指 hub（P1 DV4） |
 | `ident/skipwatch.py` | skip 判斷與 baseline；`LEGSD/CAMD/FELIX/LG`（`:51-52`）；`grab/_get/judge/lg/check`（`:166-236`）；`check --apply` 單一 still 即套用（`:219-236`） | **change** | P3.1（`Baseline.target`）、P3.4（baseline 寫 `board.model`）、P3.7（刪 `grab/check/lg`；純規則移 `skiprule`） | 單一 still 不得寫入；`skipwatch` 只保留 `Model`/`fit_baseline`/CLI `baseline` |
-| `ident/skiplanding.py` | 常駐行程（felix pid 93979）：`due`（`:35-43`）、`same_skip`（`:46-49`）、第二 still 規則（`:52-68`）、輪詢 legsd（`:71-91`）、log `skiplog.jsonl`（`:32`） | **delete** | P3.7（邏輯併入 `host/skipmonitor.py`＋`ident/skiprule.py`） | owner 內的 monitor 取代外部行程 |
+| `ident/skiplanding.py` | 常駐行程（felix pid 93979）：`due`（`:35-43`）、`same_skip`（`:46-49`）、第二 still 規則（`:52-68`）、輪詢 legsd（`:71-91`）、log `skiplog.jsonl`（`:32`） | **delete** | P3.7（邏輯併入 `host/cal/skipmonitor.py`＋`ident/skiprule.py`） | owner 內的 monitor 取代外部行程 |
 | `ident/skiprule.py`、`ident/stills.py` | 不存在 | **add** | P3.7 | 純規則（不 import mujoco）；`stills()` 從 `boardcal` 抽出（`boardcal` 會經 `plant.camera` 載入 mujoco） |
-| `ident/live.py` | `record_can` 直接 `machsel.open_machine`（`:38-48`）；第 7 種序列埠進入點 | **change** | P0.6（`calibration_so_far` 不帶 rig）、P1.9（刪 `record_can`，00-R12、13 §A3）、P3.5c（`poll_can` 邏輯搬進 `host/calrecord.py`，`can` 改由 `calrun.record{step:"can"}` 錄製，13 §B） | 不再自己開序列埠 |
+| `ident/live.py` | `record_can` 直接 `machsel.open_machine`（`:38-48`）；第 7 種序列埠進入點 | **change** | P0.6（`calibration_so_far` 不帶 rig）、P1.9（刪 `record_can`，00-R12、13 §A3）、P3.5c（`poll_can` 邏輯搬進 `host/cal/calrecord.py`，`can` 改由 `calrun.record{step:"can"}` 錄製，13 §B） | 不再自己開序列埠 |
 | `ident/steps.py` | `importlib` 載入 `step_ball`/`step_validate`（`:80`） | **keep** | — | **不是**孤兒（T11 更正） |
 | `ident/step_ball.py`、`ident/step_validate.py` | 由 `steps.py` 動態載入 | **change**（僅 import 路徑） | P3.9 | `Applied` 搬家連帶 |
 | `ident/step_camera.py`、`ident/calibrate.py`（`CAM_POSES`） | 模擬 bring-up 的 marker resection 相機估測 | **change（條件式）→ 可能 delete** | P3.11（決策 gate） | 兩種相機估測器（marker resection vs ChArUco）並存是第二個重複；gate 通過才刪 |
@@ -343,10 +343,10 @@
 |---|---|---|---|---|
 | `host/server.py` | service | 是（real） | serial（它就是擁有者） | keep（§2.A） |
 | `host/client.py` → `host/client/` | client | 否 | n/a | P1.3 拆套件（12 §5） |
-| `host/realsession.py` | lab → 刪 `main` | 是 | serial | P1.8 刪 `serve`／`main`（§2.A） |
+| `host/served/realsession.py` | lab → 刪 `main` | 是 | serial | P1.8 刪 `serve`／`main`（§2.A） |
 | `host/legs/daemon.py` | lab → 刪 | 是 | serial | E4（§5） |
 | `host/legs/replay.py` | client | 否 | n/a | keep；P1.7 改經 `host.client legs start --traj`，不再 `urllib` 打埠（04 P1.7、D12） |
-| `host/legs/{frf,gap}.py` | analysis | 否 | n/a | P4.3c 遷到 `host/tapestat.py` 的讀者 |
+| `host/legs/{frf,gap}.py` | analysis | 否 | n/a | P4.3c 遷到 `host/tapes/tapestat.py` 的讀者 |
 | `host/legs/protocol.py` | tool（產軌跡） | 否 | n/a | 搬 `host/crankrig/`（P1.7） |
 | `host/emulator.py` | tool | 否（pty） | n/a | keep |
 | `host/record.py` | study | 否 | n/a | keep（sim 錄製） |
@@ -395,14 +395,14 @@
 
 | # | 重複項目 | 現況（證據） | 統一後只剩 | 步驟 |
 |---|---|---|---|---|
-| D1 | 校準寫入者 | `host/calib.py:162-176 save()`（7 鍵）與 `ident/calfile.py:118 CalFile.save()`（全部區段）寫同一預設路徑 | `host/calstore.py` `CalStore.update`；`calib.save` 為 3 行 shim；`CalFile.save` 刪除 | P0.1、P0.2 |
-| D2 | 電源轉換表 | `host/fwpower.py`（closure）、`host/realmachine.py:143-159`、`host/legs/engine.py:81`、`web/zmove/main.js:11`、`web/control/status.js:153-160` | `host/safety/powerrules.py`（Python 單一）；JS 只看 `frame.power_can`。fwpower 保持原狀，以測試釘住 | P1.1、P1.6 |
+| D1 | 校準寫入者 | `host/cal/calib.py:162-176 save()`（7 鍵）與 `ident/calfile.py:118 CalFile.save()`（全部區段）寫同一預設路徑 | `host/cal/calstore.py` `CalStore.update`；`calib.save` 為 3 行 shim；`CalFile.save` 刪除 | P0.1、P0.2 |
+| D2 | 電源轉換表 | `host/fwpower.py`（closure）、`host/served/realmachine.py:143-159`、`host/legs/engine.py:81`、`web/zmove/main.js:11`、`web/control/status.js:153-160` | `host/safety/powerrules.py`（Python 單一）；JS 只看 `frame.power_can`。fwpower 保持原狀，以測試釘住 | P1.1、P1.6 |
 | D3 | 政策表 | `hwc/serve/policy.py:36-44` 與 `host/policy.py` | `host/verbs.py` 導出 | P1.2 |
 | D4 | operator 層 | `web/control/{link,bar,playout}.js` 與 `hwc/web/operator/*` | **延後**（兩邊 pin 要一起動） | — |
-| D5 | 租約續租 | `web/zmove/main.js:13`（1 s）、`host/client.py:28`（`RENEW=1.0`）、`host/realcmd.py:29-30` | `hello.leaseRenewS`（= `LEASE/5`），由 `host/leasing.py` 提供 | P1.3 |
-| D6 | 四種 run 紀錄 | `hwc/run.py:129`、`host/record.py`、`host/realrecord.py`、`host/legs/record.py` | 原始：`sp2.tape/1`（`host/tape.py`）；衍生：`hwc.run/1`（`host/tape_export.py`、sim `host/record.py`） | P4.3 |
+| D5 | 租約續租 | `web/zmove/main.js:13`（1 s）、`host/client.py:28`（`RENEW=1.0`）、`host/served/realcmd.py:29-30` | `hello.leaseRenewS`（= `LEASE/5`），由 `host/leasing.py` 提供 | P1.3 |
+| D6 | 四種 run 紀錄 | `hwc/run.py:129`、`host/record.py`、`host/served/realrecord.py`、`host/legs/record.py` | 原始：`sp2.tape/1`（`host/tapes/tape.py`）；衍生：`hwc.run/1`（`host/tapes/tape_export.py`、sim `host/record.py`） | P4.3 |
 | D7 | `source_hash` vs `calibration_sha` | `host/robotjson.py:47` vs 校準 sha | 僅文件註明不同概念，不改碼 | P4.6 |
-| D8 | `TURN = 2π/16` | `host/rezero.py:29`、`host/emu/rig.py:26`、`ident/boardhome.py:43`、`tests/test_g474c_app.py:22`（`rg` 驗證四處） | `host/calib.py` `TURN`；測試以 AST 掃描斷言僅一處賦值 | P0.6 |
+| D8 | `TURN = 2π/16` | `host/cal/rezero.py:29`、`host/emu/rig.py:26`、`ident/boardhome.py:43`、`tests/test_g474c_app.py:22`（`rg` 驗證四處） | `host/cal/calib.py` `TURN`；測試以 AST 掃描斷言僅一處賦值 | P0.6 |
 | D9 | 速率常數 | `host/rate.py:5`（800 Hz，closure）與 7+ 字面值；`rl/` 的 `POLICY_HZ=100` | closure 內者不動；其餘 `DT/HOME/HZ/FPS` 合一 | P4.3b |
 | D10 | 埠 8740 | `lab:15` 與 `host/legs/daemon.py:41,176`；`bench/jog.py:272` 為 8745 | `deploy/endpoints.json`（bench=8745；legsd 退場） | P4.1c、P1.8 |
 | D11 | 測試輔助 | 三份 `until`、兩份假 G474、`test_real_jump_guard.py` 自帶 Clock/Machine/Host | `tests/helpers.py` 的 `until`、console fixture；假 G474 暫留 | P4.5 |
@@ -410,12 +410,12 @@
 | D13 | min-jerk quintic | `host/plan.py`（closure，owner）、`host/returnbits.py`、`host/legs/safety.py:44`（不 clamp）、`rl/impactfull.py` | `crankrig/crankmap.py` 呼叫 `host.plan.min_jerk`；`returnbits` 副本待另案；`rl/` 留待 stamp day | P1.7 |
 | D14 | smoothstep | `host/scripts.py`、`rl/catchres.py`；`host/profiles.py` 文件寫 smoothstep、實作是 raised cosine | **不在本統一範圍**（記錄待辦） | — |
 | D15 | 整份工作樹複本 | `.claude/worktrees/vision-rehome` | 刪除 | P4.5 |
-| D16 | `calibration_sha()` | `host/legs/run.py:30`、`host/realrecord.py:138`（`git grep` 驗證） | `host/calstore.py` `sha()`（別名 `tape.calibration_identity()`） | P0.1、P4.3b |
+| D16 | `calibration_sha()` | `host/legs/run.py:30`、`host/served/realrecord.py:138`（`git grep` 驗證） | `host/cal/calstore.py` `sha()`（別名 `tape.calibration_identity()`） | P0.1、P4.3b |
 | D17 | theta↔q 對映 | `host/legs/safety.py:36-37`、`ident/boardcal.py:48-50`、`ident/boardrun.py:61-63` | `host/crankrig/crankmap.py` `th_q/q_th` | P1.7、P3.1 |
-| D18 | `ACTIONS` tuple | `host/wiremsg.py:22` 與 `host/realcmd.py:18` | `wire.ACTIONS` | P1.2 |
-| D19 | `KFSpec()` 與 glide lambda | `host/live.py:54` vs `host/realsession.py:210`；`returner.py:66` vs `rallylive.py:81` | `host/modectx.py` | P5.1 |
+| D18 | `ACTIONS` tuple | `host/link/wiremsg.py:22` 與 `host/served/realcmd.py:18` | `wire.ACTIONS` | P1.2 |
+| D19 | `KFSpec()` 與 glide lambda | `host/live.py:54` vs `host/served/realsession.py:210`；`returner.py:66` vs `rallylive.py:81` | `host/modectx.py` | P5.1 |
 | D20 | Aim 範圍 | `host/returner.py:58`、`host/commands.py:81-97`、`host/rallylive.py:33-34` | `host/aims.py` | P5.5 |
-| D21 | Mode 詞彙 | `modereg.MODES`、`host/realframe.py:25`、`host/realsession.py:46`、`web/control/main.js:173-179` | `host/modereg.py` | P1.4、P1.6 |
+| D21 | Mode 詞彙 | `modereg.MODES`、`host/served/realframe.py:25`、`host/served/realsession.py:46`、`web/control/main.js:173-179` | `host/modereg.py` | P1.4、P1.6 |
 | D22 | 相機估測器 | marker resection（`ident/step_camera.py`）與 ChArUco（`ident/boardfit.py`） | **待 gate**（P3.11） | P3.11 |
 | D23 | 校準之外的零點座標 | `tests`/`rezero` 失敗路徑（B4） | `rezero` journal | P0.3 |
 
@@ -425,7 +425,7 @@
 
 | # | 衝突 | 裁決與理由 |
 |---|---|---|
-| C1 | `host/tapestat.py` 由誰建立：P2.4a（`05`）建立並讓 `runstat` 成 shim；P4.3c（`07`）寫成「吸收」 | **P2.4a 先建**（它是更早且較小的步驟）；P4.3c 只擴充（加 `ticks/command/identity/lossy/table/ledger_row`）。若 P4.3c 比 P2.4a 先做，則 P2.4a 退化成只引用 |
+| C1 | `host/tapes/tapestat.py` 由誰建立：P2.4a（`05`）建立並讓 `runstat` 成 shim；P4.3c（`07`）寫成「吸收」 | **P2.4a 先建**（它是更早且較小的步驟）；P4.3c 只擴充（加 `ticks/command/identity/lossy/table/ledger_row`）。若 P4.3c 比 P2.4a 先做，則 P2.4a 退化成只引用 |
 | C2 | 影子模組名稱：`05` 用 `host/shadow/`，`07` 要求 P2.2 命名為 `host/twin/wiretap.py` | **採用 `05` 的 `host/shadow/`**（P2 自己的設計；`twin` 已有 4 種意義）。`07` 的引用在實作時以 `host/shadow/wiretap.py` 為準 |
 | C3 | `hello.machineInfo` 來源：P1.5、P4.2a `deployinfo`、P0.6 `geom` | 單一函式 `machsel.describe(spec, rig)`（P4.2a）供三者共用 |
 | ~~C4~~ | （已刪除，00-R2）| `cal.*` schema 只以 10-C2 為準；P1.7 建 `calrun.zero.apply{source:"manual"}`、`calrun.trim{leg,deg}`、`calrun.current{ma:[6]}`（12 §3.5）。本列原寫「以 P1 DV3 為準」，與 10-C2 矛盾，作廢 |
@@ -436,7 +436,7 @@
 | C9 | `balance/sweep.py` 孤兒判定 | **保留**（T11 判刪；P4 F9 證實有測試與文件引用） |
 | C10 | `ident/skiplanding.py` 是否孤兒 | 不是孤兒，但**被併入 owner 後刪除**（P3.7） |
 | C11 | `record` 動詞：P5 D13 刪 `{type:'record'}` | 與 P4.3d 一致：錄製成為 `script`／`mode` 的 `record` 欄位 |
-| C12 | `host/realrecord.py` 重 import 移進函式（P4.3d）與 P2.2 的 `sent` 刪除、P5 的 `record` 欄位 | 依序：P2.2 → P4.3d → P5.5；每個 commit 只動各自區段 |
+| C12 | `host/served/realrecord.py` 重 import 移進函式（P4.3d）與 P2.2 的 `sent` 刪除、P5 的 `record` 欄位 | 依序：P2.2 → P4.3d → P5.5；每個 commit 只動各自區段 |
 
 ---
 
@@ -481,7 +481,7 @@
 
 ### E6 刪除 `ident/skiplanding.py`、`ident/skipwatch.py` 的 `grab/check/lg`
 
-- 前置：`host/skipmonitor.py`＋`ident/skiprule.py` 綠；felix 上 skiplanding 行程已由使用者停止。
+- 前置：`host/cal/skipmonitor.py`＋`ident/skiprule.py` 綠；felix 上 skiplanding 行程已由使用者停止。
 - 驗收：`rg "skiplanding|def lg\(|--apply" ident/ host/` 為零；`tests/test_skipmonitor_emu.py::test_applies_with_apply_on_and_two_agreeing_stills` 綠；單一 still 永不寫入（`test_single_still_never_applies`）。
 - commit：P3.7；回滾：`git revert`（felix 上可由 board-wt 暫時重啟舊行程，直到 E11）。
 
@@ -497,7 +497,7 @@
 - commit：P0.1／P0.2／P0.4／P0.5 分四個 commit；回滾：各自 `git revert`（store 寫出的檔案舊程式仍可讀）。
 - **硬體前置 H0**：felix 上舊 daemon（pid 18708，pre-P0 的 `calib.save`）停止之前，任何新碼寫入者不得寫 felix 的現行檔。
 
-### E9 刪除 `host/calib.py` 的「寫 7 鍵」本體與 `TURN` 副本
+### E9 刪除 `host/cal/calib.py` 的「寫 7 鍵」本體與 `TURN` 副本
 
 - 驗收：`git grep -nE "^TURN = "` 於 `host ident vision tests` 僅一處（AST 掃描測試）。
 - commit：P0.6；回滾：`git revert`。
@@ -553,7 +553,7 @@
 | ID | 項目 | gate 位置 |
 |---|---|---|
 | G1 | felix 現行 `calibration.current.json` 是否已是 `CalFile` 豐富檔（決定 B1 是否已造成遺失）。**已驗證：它是平 7 鍵、`signed_off:true`，且 `meta.measured:false` 為 bool**；結論＝尚無豐富區段可遺失，但風險依然存在 | P0.7 |
-| G2 | `host.realsession`／`host.reallive` 是否傳遞載入 mujoco | P1.8 `test_real_no_sim_imports` |
+| G2 | `host.served.realsession`／`host.served.reallive` 是否傳遞載入 mujoco | P1.8 `test_real_no_sim_imports` |
 | G3 | `host.q` 在 pose 0 是否為 0（`theta_of_frame` 的前提） | P1.1／P1.8 |
 | G4 | legs tape 繪製的曲柄角對映 vs `engine.theta()`（≤ 0.01°） | P4.3e |
 | G5 | `bench/motor.html:38` 400 vs 500 Hz | P4.7 |

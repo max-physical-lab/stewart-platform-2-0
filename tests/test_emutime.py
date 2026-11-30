@@ -1,4 +1,4 @@
-"""host/emutime.py: sim.pause and sim.timescale on the emulated machine act on its shared link clock (host/linkio.py Clock); while
+"""host/emutime.py: sim.pause and sim.timescale on the emulated machine act on its shared link clock (host/link/linkio.py Clock); while
 paused only what a paused simulation takes goes, and a Stop (it drives) ends the pause first. End to end: the emulator's world stops
 with the host's clock (its drives' read times go on from where they stood, not from the wall)."""
 
@@ -9,9 +9,9 @@ from types import SimpleNamespace
 import pytest
 
 from host import emutime, machsel, verbs
-from host.linkio import MAX_K, Clock
+from host.link.linkio import MAX_K, Clock
 from host.policy import ACTED
-from host.realsession import Session
+from host.served.realsession import Session
 
 
 def _live(k=1.0):

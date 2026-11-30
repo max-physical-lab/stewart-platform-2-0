@@ -1,5 +1,5 @@
 """Regression on the master's real skip log (felix ~/tmp/sp2/board/skiplog.jsonl, 2026-11-28/29; copied to tests/fixtures/skip): the rule
-(ident/skiprule.py) and the landing trigger (host/skipmonitor.py due) on the numbers the old watcher judged. The log has no crank angles per
+(ident/skiprule.py) and the landing trigger (host/cal/skipmonitor.py due) on the numbers the old watcher judged. The log has no crank angles per
 still, so `moved` is taken as 0 here: the cases are judged on their errors alone (the rule's `moved` branch is in test_skiprule).
 
 Reading the log, the real facts it pins: the 19-tooth skip on id4 (21.26°, SKIPPED +19), id2 at +3.88° is not a whole tooth (MOVED, never
@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from host.skipmonitor import due
+from host.cal.skipmonitor import due
 from ident import skiprule as R
 
 FIX = Path(__file__).parent / "fixtures" / "skip"

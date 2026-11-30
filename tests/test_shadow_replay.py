@@ -5,7 +5,7 @@ the emu test (not in the tree), which waits for the j8 assets."""
 import json
 from pathlib import Path
 
-from host import clocksync
+from host.link import clocksync
 from host.shadow import events as ev
 from host.shadow import replay
 from host.shadow.wiretap import DOWN, UP

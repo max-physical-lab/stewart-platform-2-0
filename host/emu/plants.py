@@ -15,7 +15,7 @@ import numpy as np
 
 from plant.drive import Drive
 from plant.servo import MACHINE_VDC, load, with_vdc
-from host.wiremsg import N
+from host.link.wiremsg import N
 
 from .drivelink import DriveLink
 

@@ -8,7 +8,8 @@ import json
 import numpy as np
 from aiohttp.test_utils import TestClient, TestServer
 
-from host import machsel, reallive
+from host import machsel
+from host.served import reallive
 from host.host import Follow, Hold
 from host.opening import Opening
 from host.server import make_app
@@ -77,7 +78,7 @@ def test_a_host_that_died_is_not_rebuilt_by_the_next_page():
             await next_msg(ws, "hello", 120)
             first = hub.live
             assert isinstance(first, reallive.RealLive)
-            first.session.runner.failed = "RuntimeError: a mode's bug"  # what host/realrun.py says when the tick dies
+            first.session.runner.failed = "RuntimeError: a mode's bug"  # what host/served/realrun.py says when the tick dies
             e = await next_msg(ws, "error")
             assert e["fatal"] and "Restart the server" in e["message"]
             await ws.close()

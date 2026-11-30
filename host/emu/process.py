@@ -13,7 +13,7 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from host.calib import Calib
+from host.cal.calib import Calib
 
 READY_TIMEOUT = 300.0  # s launch() waits for the build (a cold one is 5-20 s; a loaded computer more); an asked line, a dead child
 
@@ -99,7 +99,7 @@ def launch(ball: str = "golf", seed: int = 0, booted: bool = False, timescale: f
            camera_fd: int | None = None, camera_truth: bool = False, camera_marks: bool = False, clock: str | None = None) -> EmuProcess:
     """The emulator as a child process (its own plant), once it has printed its device and calibration; RuntimeError if it does not come up.
     camera_fd: a pipe's write end the child inherits (the same number there) for its camera's frames (host/emu/camwire.py). clock: the
-    host's shared clock file (host/linkio.py Clock `path`): the child reads its link time, pauses and scale changes included (timescale unused)."""
+    host's shared clock file (host/link/linkio.py Clock `path`): the child reads its link time, pauses and scale changes included (timescale unused)."""
     cmd = [sys.executable, "-m", "host.emulator", "--ball", ball, "--seed", str(seed), "--timescale", str(timescale), "--plant", plant,
            *(["--clock", clock] if clock else [])]
     cam = [] if camera_fd is None else ["--camera-fd", str(camera_fd), *(["--camera-truth"] if camera_truth else []),

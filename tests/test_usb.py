@@ -1,4 +1,4 @@
-"""The PC ↔ G474 USB link and the PC's tick (host/usb.py), alone and in the
+"""The PC ↔ G474 USB link and the PC's tick (host/link/usb.py), alone and in the
 live session's runner (host/runner.py): seeded, in order, late and lost now
 and then, nothing changed for runs without it."""
 
@@ -10,7 +10,7 @@ from host.host import Host
 from host.emu.cmachine import CMachine
 from host.machine import machine_clocks
 from host.runner import Runner
-from host.usb import DROP, LATE, LATENCY, TICK_JITTER, TICK_LATE, Draws, Link, Pipe
+from host.link.usb import DROP, LATE, LATENCY, TICK_JITTER, TICK_LATE, Draws, Link, Pipe
 
 
 def _pipe(seed=1, n=200_000, dt=1 / 800):

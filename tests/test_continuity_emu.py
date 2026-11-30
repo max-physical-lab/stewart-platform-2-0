@@ -12,11 +12,12 @@ import numpy as np
 import pytest
 
 from host.safety import continuity as c
-from host import machsel, rezero
-from host.realsession import Session
-from host.rezero import TURN
+from host import machsel
+from host.cal import rezero
+from host.served.realsession import Session
+from host.cal.rezero import TURN
 
-ALL = 0x3F  # == host.wire.QOK_ALL
+ALL = 0x3F  # == host.link.wire.QOK_ALL
 SEED_TRUTH_LEG3 = math.radians(1.4)  # the leg the bench read at +1.4 deg, the case the MCU reset flipped on the bench
 
 
@@ -170,13 +171,13 @@ def test_a_confirmed_landing_seeds_the_reference_and_enable_runs(emu):
     from dataclasses import replace
     from types import SimpleNamespace
 
-    from host import calwrites
+    from host.cal import calwrites
 
     s = emu
     s.clock.sleep(5.0)
     assert s.keeper.held is not None and "no last_q" in s.keeper.held
     before = _read(s)
-    s.calib = s.machine.calib = replace(s.calib, rev=0)  # (the real hub's flat file reads as rev 0: host/calib.py load)
+    s.calib = s.machine.calib = replace(s.calib, rev=0)  # (the real hub's flat file reads as rev 0: host/cal/calib.py load)
     eng = SimpleNamespace(s=s, m=s.machine, zero=None, log=lambda _m: None)  # (zero_apply reads these of the rig's engine)
     calwrites.zero_apply(eng, list(range(6)), None, None, source="landing")  # pyright: ignore[reportArgumentType] — a stand-in engine
     s.clock.sleep(0.3)

@@ -1,5 +1,5 @@
 """What a hello and a frame say of the machine itself, for any session that has a Host: the simulated one (host/report.py) and the
-real one's (host/realframe.py) build their `host` block and the machine-wide part of hello from here, once.
+real one's (host/served/realframe.py) build their `host` block and the machine-wide part of hello from here, once.
 
 - `block(h, st)`: the frame's `host` keys the real host can report: power, pose, setpoint, crank targets, encoder angles
   and rates, `unreachable`, `lost`, `folded` (host/host.py);
@@ -21,8 +21,9 @@ from hwc import wire
 from plant import joints
 from space.platform import Platform
 
-from .fwcfg import const
-from . import calib, verbs
+from .link.fwcfg import const
+from .cal import calib
+from . import verbs
 from .safety import powerrules, powerview
 from .leasing import LEASE_RENEW_S
 from .plan import RPM_MAX, TORQUE_SHARE
@@ -37,7 +38,7 @@ REST_DEG = float(json.loads((Path(__file__).resolve().parent.parent / "cad" / "h
 
 class Aim:
     """The target's full IK on the host (space/platform.py, not the control loop's crank IK), its branch tracked from call to call (the
-    gimbals nearest the last's). Only the rig: a recording's file is made off the plant (host/realrecord.py, in the certify worker)."""
+    gimbals nearest the last's). Only the rig: a recording's file is made off the plant (host/served/realrecord.py, in the certify worker)."""
 
     def __init__(self, rig: dict):
         self._aim = Platform(rig)

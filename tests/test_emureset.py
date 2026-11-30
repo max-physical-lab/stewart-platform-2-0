@@ -8,7 +8,8 @@ from types import SimpleNamespace
 import pytest
 from hwc.serve.lease import Lease
 
-from host import emureset, machsel, reallive, verbs
+from host import emureset, machsel, verbs
+from host.served import reallive
 from host.opening import Opening
 
 

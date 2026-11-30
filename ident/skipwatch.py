@@ -10,7 +10,7 @@ not a zero, takes up the geometry's error: on felix's two recordings (2026-11-28
 0.65 px (both together cannot be told apart near pose 0), and it is what a still is then judged against. After that a single
 still gives six numbers (the plate's pose) for six unknowns (each crank's error), so one frame checks every leg: on those
 recordings one still's error was 0.11–0.16° sd per leg, 0.53° worst. LIMIT 0.6° flags a stage-1 tooth (1.125°) with margin (ident/skiprule.py: the verdicts, and the monitor that checks landings:
-host/skipmonitor.py, in the served machine).
+host/cal/skipmonitor.py, in the served machine).
 
     uv run python -m ident.skipwatch baseline <rec dir>... --out B.json [--rig R]   each dir: rows.jsonl, intrinsics.json, runs/
 """
@@ -149,7 +149,7 @@ def main() -> None:
         import hashlib
         import time
 
-        from host.calstore import CalStore, Conflict  # the store is the host's one writer
+        from host.cal.calstore import CalStore, Conflict  # the store is the host's one writer
 
         from . import boardstore as BS
 

@@ -8,7 +8,7 @@ import pytest
 
 from kin.crank import CrankIK
 from plant.plant import ASSETS
-from host import realscripts
+from host.served import realscripts
 from host.safety import accel
 from host.safety.accel import A_LIM
 from host.rate import RATE
@@ -99,7 +99,7 @@ class _Hold:
 def _run(host) -> None:
     from types import SimpleNamespace
 
-    from host.realrun import RealRunner
+    from host.served.realrun import RealRunner
 
     st = SimpleNamespace(state="on", q=np.zeros(6))
     m = SimpleNamespace(status=lambda: st, send=lambda q, t: None)

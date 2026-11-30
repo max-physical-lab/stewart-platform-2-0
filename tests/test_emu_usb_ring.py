@@ -3,9 +3,9 @@ host/emulator.py Emulator._ring): a STATUS (droppable) is refused while anything
 counted lost (up_lost) when it does not. Until 11-30 the emulator cut whole batches past the ring, REPLYs with the STATUS around them,
 and let STATUS queue: on a hub at scale 1 a third of the power commands "got no reply" and lost the link."""
 
-from host import wire
+from host.link import wire
 from host.emu.applib import AppC
-from host.wiremsg import PowerCmd
+from host.link.wiremsg import PowerCmd
 
 UP_LOST = 8  # sim_app.c sa_get: the non-droppable writes refused
 

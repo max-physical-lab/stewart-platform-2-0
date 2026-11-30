@@ -1,5 +1,5 @@
-"""host/tapestat.py is the one home of a run's statistics and command identity (docs/unify-plan/05 P2.4a, 07 P4.3c). On a leg-bench run
-(tests/fixtures/legs_realrun.jsonl.gz) it gives, bit for bit, what host/tapestat.py gave before the move (3cb331ce), and the gap
+"""host/tapes/tapestat.py is the one home of a run's statistics and command identity (docs/unify-plan/05 P2.4a, 07 P4.3c). On a leg-bench run
+(tests/fixtures/legs_realrun.jsonl.gz) it gives, bit for bit, what host/tapes/tapestat.py gave before the move (3cb331ce), and the gap
 table of it is unchanged. (The file's own stat line is the engine's, computed on its in-memory ticks before they were rounded into the
 file: it differs in the 6th digit and is not the reference.)"""
 
@@ -8,11 +8,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from host import tape, tapestat
-from host import tapestat as runstat
+from host.tapes import tape, tapestat
+from host.tapes import tapestat as runstat
 from host.analysis import gap
 from host.analysis.replay import request
-from host.tape import Recording
+from host.tapes.tape import Recording
 
 RUN = Path(__file__).resolve().parent / "fixtures/legs_realrun.jsonl.gz"
 GOLDEN = {'slow': False, 'n': 2031, 'peak': 96.37609372268753, 'delay_ms': 12.599999999999994, 'delay_leg_ms': [12.299999999999992, 12.499999999999996, 12.899999999999995, 12.399999999999991, 12.399999999999991, 13.099999999999994], 'delay_legs': [0, 1, 2, 3, 4, 5], 'rms': 0.12881291452451724, 'rms_leg': [0.11316024845347297, 0.1436213450678144, 0.12039386486496223, 0.14274583854746434, 0.11727026806633173, 0.13229095285987186], 'max': 0.7497713709678422, 'bias': 0.048290843148161545}

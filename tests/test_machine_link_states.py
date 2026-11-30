@@ -1,5 +1,5 @@
 """A hub whose G474 is not plugged in is still served (13 §A7, U15 B): its session is absent (host/absent.py), its frames say
-`machine.link = "no_device"`, every motion and calibration verb refuses with the code `no_device`, and host/relink.py takes the device
+`machine.link = "no_device"`, every motion and calibration verb refuses with the code `no_device`, and host/link/relink.py takes the device
 over when it is plugged in (RealLive.adopt) and the frames go back to `connected`. Pure: the device, the port list and the open are fakes
 (the emulator's pty is the device's test, after the stamp: tests/test_realdiag_emu.py's fixtures)."""
 
@@ -9,12 +9,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from host import machsel, realcmd, realframe
-from host import relink as relink_mod
+from host import machsel
+from host.served import realcmd, realframe
+from host.link import relink as relink_mod
 from host.absent import AbsentMachine
-from host.realmachine import DiagRefused
-from host.realsession import Session
-from host.reallive import RealLive
+from host.served.realmachine import DiagRefused
+from host.served.realsession import Session
+from host.served.reallive import RealLive
 
 
 def absent_live(emitted: list):

@@ -6,7 +6,7 @@
                 A write follows the live reads while no relabel came since the last sample (the link's `jumps`: every STATUS is judged
                 against the one before, 1.25 ms apart), so a crank that moves, however fast, keeps its reference current; the file is
                 judged against the reads only before the first sample.
-    seed()      a rezero commit (host/rezero.py, host/realsession.py at open): the reference becomes the G474's angles in the frame that
+    seed()      a rezero commit (host/cal/rezero.py, host/served/realsession.py at open): the reference becomes the G474's angles in the frame that
                 commit made, and it is the only exit from a continuity hold.
 
 Nothing here moves a drive or a turn: the hold only refuses Enable, and the reference is never seeded by the periodic path.
@@ -21,9 +21,9 @@ import time
 from collections.abc import Sequence
 
 from . import continuity as c
-from .. import wire
-from ..calib import TURN, Calib
-from ..linkio import LinkError
+from ..link import wire
+from ..cal.calib import TURN, Calib
+from ..link.linkio import LinkError
 
 HOUSEKEEP = 0.1  # s (wall) between housekeeping passes; the file itself is written at most every continuity.MIN_PERIOD_S
 NO_REFERENCE = "cal_pending: no last_q — confirm landing"
@@ -63,11 +63,11 @@ class Keeper:
         self._prev: str | None = None  # the machine's state at the last pass (a stop is a transition out of `on`)
         self._owed = False  # a clean stop's write is due and not yet made
         self._trail: tuple[float, ...] | None = None  # the last sample that did not jump a turn; None until a pass has judged the file
-        self._jumps = 0  # the link's relabel count at that sample (host/linkcore.py `jumps`)
+        self._jumps = 0  # the link's relabel count at that sample (host/link/linkcore.py `jumps`)
         self._lk = threading.Lock()  # housekeep, check and seed: a seed never lands between a pass's sample and its write
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
-        machine.enable_check = self.check  # (host/realmachine.py power: called before the hold check, at each Enable)
+        machine.enable_check = self.check  # (host/served/realmachine.py power: called before the hold check, at each Enable)
 
     def frame(self, calib: Calib | None = None) -> dict:
         cal = self.machine.calib if calib is None else calib

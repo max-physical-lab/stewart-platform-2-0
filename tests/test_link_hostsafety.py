@@ -9,11 +9,11 @@ import time
 import numpy as np
 import pytest
 
-from host import linkcore, wire
-from host.calib import IDENTITY
-from host.linkio import Clock, EventLog, LinkError, RawLog
+from host.link import linkcore, wire
+from host.cal.calib import IDENTITY
+from host.link.linkio import Clock, EventLog, LinkError, RawLog
 from host.machine import Status
-from host.realmachine import RealMachine
+from host.served.realmachine import RealMachine
 from tests.fake_g474 import FakeG474
 from tests.linkkit import IDENTITY_CRC, StubPipe, machine, until
 

@@ -1,4 +1,4 @@
-"""host/visioncal.py: one measurement is one row, never an exception: judged (per leg true − read, its rms, rms_px, trusted), or why not (no
+"""host/camera/visioncal.py: one measurement is one row, never an exception: judged (per leg true − read, its rms, rms_px, trusted), or why not (no
 board model, the board not detected, the plate moved, camd down). Live measures on its own thread; a measure() asks for one; the verb answers
 the snapshot (the rows after `since`). camd and the judge child are faked (no camera, no mujoco here)."""
 
@@ -10,9 +10,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host import visioncal, visiondelay
-from host.calstore import CalStore
-from host.visioncal import VisionCal
+from host.camera import visioncal, visiondelay
+from host.cal.calstore import CalStore
+from host.camera.visioncal import VisionCal
 
 
 class Judge:
@@ -84,7 +84,7 @@ def until(cond, s=5.0):
 
 
 class FakeStream:
-    """host/visionstream.py's stand-in: a row every 20 ms while started (its own thread), as the stream would emit."""
+    """host/camera/visionstream.py's stand-in: a row every 20 ms while started (its own thread), as the stream would emit."""
 
     instances: list = []
 
@@ -157,7 +157,7 @@ def test_a_machine_without_one_refuses():
 
 def test_a_measured_offset_is_kept_in_the_store_and_read_by_the_next_hub(tmp_path, store, monkeypatch):
     """τ is the camera's and the machine's, not the hub process's: measured once, it is the next hub's (a deploy restarts the hub)."""
-    from host.visiondelay import Lag
+    from host.camera.visiondelay import Lag
 
     class Measured(FakeStream):
         def estimate_tau(self):

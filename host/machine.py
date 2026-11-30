@@ -12,14 +12,14 @@ encoder positions, staggered (controller-g474.md §3, §5; lessons A7:
 estimate rates from each encoder's own timestamps).
 
 Power (`power(action)`: enable, release, stop, clear) and the machine's
-state come with the status: the firmware's states (host/wire.py STATES),
+state come with the status: the firmware's states (host/link/wire.py STATES),
 each drive's, and the fault if any. The host sends crank angles every tick
 whatever the state; the firmware acts on them only while on.
 
 The firmware is the G474's C (firmware/g474/core): on the board, and over the
 MuJoCo plant in host/emu/cmachine.py CMachine (the simulated machine; the
 Python firmware that preceded it was retired in E4, 12-01). Its constants are
-fw_cfg.h's (host/fwcfg.py const).
+fw_cfg.h's (host/link/fwcfg.py const).
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ import numpy as np
 from plant.drive import TICK as DRIVE_TICK
 from plant.servo import RPM_MAX  # noqa: F401 — the host's default motor-speed cap (plant/servo.py), re-exported for host/
 
-from .fwcfg import const
+from .link.fwcfg import const
 
 FW_TICK = const("TICK")  # s: the G474's F5 timer
 ACC = 0  # F5 acc: the reference jumps to each target (the host shapes the motion)
@@ -41,9 +41,9 @@ ACC = 0  # F5 acc: the reference jumps to each target (the host shapes the motio
 
 @dataclass(frozen=True)
 class Status:
-    t: np.ndarray  # s, when each drive's encoder was read: G474 time (its TIM's; host/clocksync.py maps it)
+    t: np.ndarray  # s, when each drive's encoder was read: G474 time (its TIM's; host/link/clocksync.py maps it)
     q: np.ndarray  # crank angles, rad (what the encoders say)
-    state: str = "on"  # the firmware's (host/wire.py STATES)
+    state: str = "on"  # the firmware's (host/link/wire.py STATES)
     drives: tuple = ()  # each drive's: on, off, tripped, clearing
     fault: str | None = None
     clearable: bool = False  # a clear would take (stall trips only, or legs left tripped while off)

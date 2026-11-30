@@ -1,0 +1,43 @@
+"""The crank-level rig's whole-turn fold of a zero (host/rig/rigengine.py _tick_on calls it): Stop, relabel the whole turn through the one
+rezero route (calwrites.zero_apply), Enable again in place; and the frame's legs block (snapshot)."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import numpy as np
+
+if TYPE_CHECKING:
+    from host.rig.rigengine import Engine
+
+
+def fold_zero(eng: Engine, legs: list[int]) -> None:
+    """A zero beyond half a turn is a whole turn plus a fraction: Stop (braked, holding), relabel the whole turn (ORIGIN: nothing moves,
+    host/cal/rezero.py), save, Enable again in place. The leg is what it was: its theta is the same. P1.14c: the one route to rezero is
+    calwrites.zero_apply (calrun.zero.apply), so the fold goes through it with the rig's own theta as the truth; it refuses unless the
+    machine is stopped, and then the fold fails safe and says why."""
+    from host.cal import calwrites
+
+    eng.log("fold zero of legs", legs, "zero", eng.zero[legs].round(2).tolist())
+    eng.do_stop("whole turn of the zero")
+    try:
+        calwrites.zero_apply(eng, legs, [float(x) for x in eng.th_now()], eng.s.calib.rev, source="fold")
+    except Exception as e:
+        eng.log("fold failed:", e)
+        eng.task = f"fold failed (stopped): {e}"
+        return
+    eng.log("folded: zero", eng.zero.round(2).tolist())
+    eng.begin_enable()
+
+
+def snapshot(eng: Engine, st, r) -> dict:
+    """The frame's legs block: the machine's state, the engine's task and note, the loop's timing, theta (deg) and the run."""
+    m, run = eng.m, eng.run
+    msg = getattr(m, "msg", None)
+    lp = eng.runner.period.summary()
+    return {"state": st.state, "drives": list(st.drives), "fault": st.fault or "", "task": eng.task, "note": eng.note,
+                 "current": list(eng.s.calib.current_ma), **lp, "loop_window": eng.runner.period.window(),
+                 "cfg_ok": bool(msg is not None and m.holds(msg.cfg)),
+                 "theta": [round(float(x), 2) for x in eng.theta(r)],
+                 "run": None if run is None else {"n": run.n, "phase": run.phase, "prog": run.prog, "dur": run.dur,
+                                                  "to": np.asarray(run.start.to).tolist(), "why": run.why, "file": run.file, "stat": run.stat}}

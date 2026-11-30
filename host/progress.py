@@ -15,7 +15,7 @@ from hwc.serve.progress import told
 
 CHECK, RESTORE = "checking the snapshot", "restoring the snapshot"
 BUILD = ("plant", "falling onto the stops", "motion models", "ball delay fit", "motion space")  # host/live.py _build
-# the served machine's (host/realrig.py build, host/realwarm.py): what a first use would otherwise build, then the machine
+# the served machine's (host/served/realrig.py build, host/served/realwarm.py): what a first use would otherwise build, then the machine
 DRIVE_MODELS, STREAM_FILTER, OPEN, PLANNER = "drive models", "stream filter", "opening the machine", "planner"
 REAL = (DRIVE_MODELS, STREAM_FILTER, OPEN, PLANNER)
 STEPS = (CHECK, *BUILD, RESTORE, *REAL)

@@ -1,16 +1,16 @@
 """Pin the motion acceptance's sequence and baselines from the legsd run files (felix ~/tmp/sp2/runs), into host/accept_motions.json.
 
 - The sequence: the 14 legsd `arrive` runs of 2026-11-29 (run-20261129-115949 … 120006, in time order). Each header's `to` is the bench's
-  crank angles θ (deg, six legs); the host's crank angles are q_i = to_crank(θ) (host/rigmap.py to_crank: the inverse of the bench's
+  crank angles θ (deg, six legs); the host's crank angles are q_i = to_crank(θ) (host/rig/rigmap.py to_crank: the inverse of the bench's
   q_th, 16 − θ on even legs, θ − 16 on odd); the pose is kin/crank.py CrankIK.forward(q) from pose 0 (chord=False: a function of q
   alone). Each pose is checked against CrankIK.solve (the round trip returns q).
 - The baselines, per run file, with the same functions host/accept.py uses on the hub:
   max error (deg): the legsd per-tick max of the worst run (theta_read − theta_cmd);
-  lag (ms, gated): accept.lag_ms on the run's per-tick command and readback: host/tapestat.py's delay, over the legs that travel;
+  lag (ms, gated): accept.lag_ms on the run's per-tick command and readback: host/tapes/tapestat.py's delay, over the legs that travel;
   step (ms, reported): the first command to the first 0.5° readback step (the move's ease-in, not a lag);
   legsd_delay_ms: legsd's own per-tick delay (stat.delay_ms), kept beside the lag.
 
-Usage (from the worktree root, with the train's host/tapestat.py in place): PYTHONPATH=. uv run python tools/accept_pin.py <runs-dir> <rig.json>
+Usage (from the worktree root, with the train's host/tapes/tapestat.py in place): PYTHONPATH=. uv run python tools/accept_pin.py <runs-dir> <rig.json>
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ def run_lag(ticks: list[dict]) -> float | None:
 
 def pose_of(ik: CrankIK, theta) -> tuple[list[float], list[float]]:
     """(the pose, the crank q in deg) of one arrive's θ (deg, six legs); raises if the round trip does not return q."""
-    from host.rigmap import to_crank  # the one crank map (single source)
+    from host.rig.rigmap import to_crank  # the one crank map (single source)
     q_deg = to_crank("crank", theta).tolist()
     q = np.radians(q_deg)
     pose = ik.forward(q, guess=np.zeros(6), chord=False)
@@ -98,7 +98,7 @@ def main(runs_dir: str, rig_path: str) -> None:
             "delay_runs": len(lags),
             "n_runs": len(rs),
             "provenance": [r["name"] for r in rs],
-            "note": "max_err_deg: the legsd per-tick max of the worst run. delay_ms (GATED): the median over runs of host/tapestat.py's lag "
+            "note": "max_err_deg: the legsd per-tick max of the worst run. delay_ms (GATED): the median over runs of host/tapes/tapestat.py's lag "
                     "(accept.lag_ms, legs travelling >= accept.MIN_TRAVEL_DEG). step_ms (reported): median first command to first 0.5 deg "
                     "step (the move's ease-in). legsd_delay_ms (reported): median of legsd's own per-tick delay.",
         }

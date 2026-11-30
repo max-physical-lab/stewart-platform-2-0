@@ -1,4 +1,4 @@
-"""host/calrecord.py (calrun.record, 13 §A10): the RECORDABLE table against ident's steps, the refusals, and the recorders on a
+"""host/cal/calrecord.py (calrun.record, 13 §A10): the RECORDABLE table against ident's steps, the refusals, and the recorders on a
 fake session (the can poll and the h5 repeat write what ident's analysers read; servo's collect refuses a missing tape). Pure."""
 
 from types import SimpleNamespace
@@ -6,8 +6,9 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host import calrecord, paths
-from host.calfile import STEPS
+from host.cal import calrecord
+from host import paths
+from host.cal.calfile import STEPS
 from ident.ctx import Ctx
 from ident.step_can import analyse_h5, analyse_can
 
@@ -38,7 +39,7 @@ class FakeMachine:
 
 
 class FakeSession:
-    """Enough of host/realsession.py's Session for the recorders: a pose, drives that release and rest, a clock."""
+    """Enough of host/served/realsession.py's Session for the recorders: a pose, drives that release and rest, a clock."""
 
     def __init__(self, at_home=True):
         self.clock = Clock()

@@ -1,4 +1,4 @@
-// The machine pill (web/control/machinepill.js; 13 §A7): kind from hello, the link from frame.machine (host/realframe.py machine).
+// The machine pill (web/control/machinepill.js; 13 §A7): kind from hello, the link from frame.machine (host/served/realframe.py machine).
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from './fake_dom.mjs';

@@ -1,4 +1,4 @@
-"""host/linkio.py Clock: one link time for the host and the emulator through a shared file (`path`), a scale change that never jumps link
+"""host/link/linkio.py Clock: one link time for the host and the emulator through a shared file (`path`), a scale change that never jumps link
 time, and a pause (scale 0) that stops it and that a sleeper waits out. The SIM's pause and rate (sim.pause, sim.timescale) on the emulated
 machine set it; the emulator's process reads it (host/emulator.py --clock)."""
 
@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from host.linkio import PAUSED_POLL, Clock, shared_clock
+from host.link.linkio import PAUSED_POLL, Clock, shared_clock
 
 
 def test_a_second_clock_on_the_file_reads_the_firsts_link_time():

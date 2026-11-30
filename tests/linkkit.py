@@ -5,10 +5,10 @@ import time
 
 import numpy as np
 
-from host import wire
-from host.calib import IDENTITY
-from host.linkio import Clock, EventLog, LinkClosed
-from host.realmachine import RealMachine
+from host.link import wire
+from host.cal.calib import IDENTITY
+from host.link.linkio import Clock, EventLog, LinkClosed
+from host.served.realmachine import RealMachine
 
 IDENTITY_CRC = IDENTITY.config().crc
 

@@ -5,7 +5,7 @@ host dropped that trim at the first 'on' tick and sent the trimmed frame untrimm
 import numpy as np
 
 from host import machsel
-from host.realsession import Session
+from host.served.realsession import Session
 
 CAL = np.radians([-9.5, -8.2, 4.1, 8.5, -3.5, 7.6])
 SMALL = np.radians([-4.0, -3.0, 2.0, 3.5, -2.0, 3.0])

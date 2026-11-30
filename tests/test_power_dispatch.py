@@ -1,4 +1,4 @@
-"""The power verb's backends on the real machine: the platform (host/realsession.py Session.drive_power) and the crank-level rig (host/rigverbs.py
+"""The power verb's backends on the real machine: the platform (host/served/realsession.py Session.drive_power) and the crank-level rig (host/rig/rigverbs.py
 power) both take the one rule set (host/safety/powerrules.py) before any action, so a refusal never reaches the machine, and an accepted action
 reaches its backend. Stubs only: no link, no emulator."""
 
@@ -11,10 +11,10 @@ from typing import Any
 import numpy as np
 import pytest
 
-from host import rigverbs
-from host.realsession import Session
+from host.rig import rigverbs
+from host.served.realsession import Session
 from host.refused import Refused
-from host.wiremsg import QOK_ALL
+from host.link.wiremsg import QOK_ALL
 
 
 class Machine:

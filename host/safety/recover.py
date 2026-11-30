@@ -14,12 +14,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from host import wire
+from host.link import wire
 
 from host.refused import Refused
 
 if TYPE_CHECKING:
-    from host.rigengine import Engine
+    from host.rig.rigengine import Engine
 
 RETRY, TIMEOUT = 2.0, 25.0  # s
 

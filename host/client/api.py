@@ -26,7 +26,7 @@ from host.refused import Refused  # the one refusal (host/refused.py)
 RENEW = 1.0  # s between claims that keep the lease, when the hello does not say (hello.leaseRenewS)
 START = 2 * CERTIFY_S + 15.0  # s a script may take to start: its two certifications (the server refuses past that) and the first frame
 SETTLE = 0.7  # s a command waits for a refusal when nothing else says it went (a power action's REPLY_TIMEOUT is 0.5)
-EXPECT = {"enable": "on", "stop": "stopped"}  # the machine state a power action ends in (host/wire.py STATES)
+EXPECT = {"enable": "on", "stop": "stopped"}  # the machine state a power action ends in (host/link/wire.py STATES)
 
 
 
@@ -44,7 +44,7 @@ class Client:
         self.recorded: list[dict] = []  # the server's `recorded` messages: a recording written
         self.planned: list[dict] = []  # the server's `planned` messages: a move's plan (move's answer)
         self.ready_doc: dict | None = None  # the latest `readiness` message (host/safety/modegate.py)
-        self.answers: dict[str, dict] = {}  # a verb's own reply by the id it was sent with (cal.*, calrun.*: host/calreads.py answer)
+        self.answers: dict[str, dict] = {}  # a verb's own reply by the id it was sent with (cal.*, calrun.*: host/cal/calreads.py answer)
         self._ids = 0
         self.who = who  # what a claim calls this client (shown to the pages, never trusted)
         self._closed = False
@@ -216,7 +216,7 @@ class Client:
         return self.planned[mark]
 
     def move_legs(self, msg: dict) -> str:
-        """move on the crank-level rig (host/rigverbs.py move: one theta or six, deg; legs; speed a share of its budget): its engine
+        """move on the crank-level rig (host/rig/rigverbs.py move: one theta or six, deg; legs; speed a share of its budget): its engine
         answers in the frame's legs.note, not with a plan. -> that note."""
         self.command(msg)
         return str(self.frame(fresh=True).get("legs", {}).get("note", ""))
@@ -244,14 +244,14 @@ class Client:
         return self._frame is not None and self._frame["host"]["script"] is not None
 
     def script(self, name: str, timeout: float = START, **params) -> None:
-        """Start a script (host/realscripts.py); it runs until its end, `stop_script()`, a Stop, or this client leaving."""
+        """Start a script (host/served/realscripts.py); it runs until its end, `stop_script()`, a Stop, or this client leaving."""
         self.command({"type": "script", "name": name, **params}, self._script_up, timeout)
 
     def stop_script(self) -> None:
         self.command({"type": "stopScript"})
 
     def record(self, name: str, script: str, timeout: float = START, **params) -> None:
-        """Run `script` and record it (host/realrecord.py) as <runs_dir>/<name>.json (host.paths)."""
+        """Run `script` and record it (host/served/realrecord.py) as <runs_dir>/<name>.json (host.paths)."""
         self.command({"type": "script", "name": script, "record": name, **params}, self._script_up, timeout)
 
     def wait_recorded(self, name: str, timeout: float = 60.0) -> dict:

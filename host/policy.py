@@ -23,15 +23,15 @@ POLICY = verbs.policy_for("sim")  # derived from the verb table (host/verbtable.
 DRIVES = POLICY.drives
 refusal = verbs.refusal  # the one refusal shape (host/verbs.py), re-exported for the machines' callers
 
-# The real machine's (host/reallive.py): the same queue and lease, a stricter table (Release needs the lease there, as here; Stop and a
-# script's Stop are every page's; `claim` takes or renews the lease, host/realcmd.py). emu and real share it.
+# The real machine's (host/served/reallive.py): the same queue and lease, a stricter table (Release needs the lease there, as here; Stop and a
+# script's Stop are every page's; `claim` takes or renews the lease, host/served/realcmd.py). emu and real share it.
 REAL_POLICY = verbs.policy_for("real")
 
 # taken while paused (applied at once by the parked thread: no simulated time passes): the rows marked paused_ok (the timescale, the
 # Pitcher's preview, an undisturb, Stop, Release, a script's Stop); the rest is refused (nothing moves to act on it).
 TAKEN = verbs.taken("sim")
 KINDS = verbs.message_types()  # every type of every kind: one not on the sim is refused by verbs.allowed, naming where it is
-CERTIFY_S = 120.0  # s one certification call of a script's start may take (its trajectory's check, its way home: host/realscripts.py, each)
+CERTIFY_S = 120.0  # s one certification call of a script's start may take (its trajectory's check, its way home: host/served/realscripts.py, each)
 ACTED = "acted"  # admit's verdict for a Pause or Resume: done here, nothing queued
 
 Device = Callable[[object, dict, object], "str | None"]  # (live, msg, its row) -> why it is refused here, or None
