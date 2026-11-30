@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from host import delivery
 from plant import plant
 from source import assetsfresh, provenance
 
@@ -14,6 +15,7 @@ def ok(monkeypatch):
     """Every check passes; each test then breaks one of them."""
     monkeypatch.setattr(plant, "_constrained", lambda xml: ("sig", None, None))
     monkeypatch.setattr(provenance, "check", lambda product, path=None, **k: None)
+    monkeypatch.setattr(delivery, "spread", lambda path=delivery.OUT: 0.0)
 
 
 def test_fresh_passes(ok):
@@ -35,6 +37,15 @@ def test_build_refusal_names_the_check_and_assets(ok, monkeypatch):
     line = assetsfresh.stale() or ""
     assert "build content hashes" in line and "npm run assets" in line and "\n" not in line
 
+
+
+def test_delivery_refusal_names_the_check_and_the_command(ok, monkeypatch):
+    """A firmware commit makes delivery.json stale: the gate says so once (before, every plant test errored)."""
+    def refuse(path=delivery.OUT):
+        raise RuntimeError("delivery.json is stale (the timing model changed): run `uv run python -m host.delivery`")
+    monkeypatch.setattr(delivery, "spread", refuse)
+    line = assetsfresh.stale() or ""
+    assert line.startswith("stale assets (check: delivery") and "npm run delivery" in line and "\n" not in line
 
 def test_the_runtime_order_is_kept(ok, monkeypatch):
     """The motion space is read first, then the build."""

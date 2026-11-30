@@ -2,7 +2,10 @@
 
 A test that loads the plant is refused, in this order, by plant/plant.py Plant.__init__:
   1. the motion space: _constrained(xml) — stewart.xml's motion_space stamp is motion_space.json's signature (`npm run space`);
-  2. the build: source.provenance.check("build") — content hashes of its inputs (`npm run assets`).
+  2. the build: source.provenance.check("build") — content hashes of its inputs (`npm run assets`);
+then a session (tests/session.py, the planner's chatter budget) by host/delivery.py spread():
+  3. the delivery: delivery.json measured on this timing model — the G474 firmware's every line, the plant, the link (`npm run delivery`).
+A firmware commit makes 3 stale: its own gate then says so once, instead of every plant test erroring (11-30/12-01: 100+ per run).
 This asks the same functions, so the gate trips exactly when the test would, and it names which check refused and its command.
 No mtime anywhere: a checkout that touches files without changing them is not stale.
 
@@ -32,6 +35,12 @@ def stale(xml: Path | None = None) -> str | None:
         provenance.check("build", path=xml.parent / "provenance.json")
     except RuntimeError as e:
         return f"stale assets (check: build content hashes, source/provenance.py): {e}"
+    if xml.parent == plant.ASSETS:  # (the delivery is the built assets' own: another model's xml has none)
+        from host import delivery
+        try:
+            delivery.spread()
+        except RuntimeError as e:
+            return f"stale assets (check: delivery, host/delivery.py; `npm run delivery`, or sh tools/run.sh 4 npm run delivery on felix): {e}"
     return None
 
 
