@@ -44,7 +44,15 @@ if [ "$n" -gt 3 ]; then
 elif [ "$n" -gt 0 ]; then
   $lane uv run pytest -q $files || py=$?
 fi
-[ $py -ne 5 ] || py=0  # 5: nothing collected (every selected test in the slow tier)
+# 5: nothing ran. Passes only when that is the truth here too (every selected test in the slow tier): a lane run that collected
+# nothing from files that do hold default-tier tests (11-30: 322 files, "no tests ran", exit 0) is a failed gate, not a pass.
+if [ $py -eq 5 ]; then
+  if uv run pytest -q --co $files 2>/dev/null | grep -qE '^[0-9]+(/[0-9]+)? tests? collected'; then
+    echo "test:changed: pytest ran nothing, but $n files hold default-tier tests: failed" >&2
+  else
+    py=0
+  fi
+fi
 nd=0
 wait $node || nd=$?
 [ $nd -eq 0 ] && grep -E '^ℹ (tests|fail) ' "$log" || cat "$log"
