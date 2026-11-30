@@ -1,6 +1,6 @@
 """The real platform's stream (P1.14 criterion 1; the verb is host/streamverb.py): a host mode that follows a stream of poses through the one
-stream filter (host/setpoint.py StreamFilter) on the real machine's budget table (host/budgettable.py, built from StreamBudget). The table is
-the bound the room comes from; a target the table does not hold is refused before the mode is installed. No simulator on this path.
+stream filter (host/setpoint.py StreamFilter), the simulation's own: host/streambudget.py stream_filter, StreamBudget at the setpoint's pose.
+This module loads no simulator (the filter is built by the verb, whose dynamics model is loaded then, never at import: X76).
 
 Installed by `live.drive` like a move (host/realmove.py): the host's tick asks it for the pose each tick (`pose(t, host)`), a re-target while
 it runs is `set(pose)` (the same mode, no new install), a Stop ends it (the host's mode is replaced, as for any other mode).
@@ -14,12 +14,12 @@ from .setpoint import StreamFilter
 
 
 class Stream:
-    """Host mode: the shaped setpoint follows the latest target at the table's room, from the pose `start` at host time `t0`."""
+    """Host mode: the shaped setpoint follows the latest target at its filter's room, from where the filter starts, at host time `t0`."""
 
-    def __init__(self, budget, start, t0: float):
+    def __init__(self, filt: StreamFilter, t0: float):
         self.t0 = t0
-        self.filter = StreamFilter(budget, start=np.asarray(start, float))
-        self.filter.reset(np.asarray(start, float))
+        self.filter = filt
+        self.filter.reset(np.array(filt.x, float))
 
     def set(self, pose) -> None:
         """The latest target from the page: the filter takes it at its budget (stopped short where gravity leaves no room: take_refusal)."""
