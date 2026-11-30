@@ -67,7 +67,7 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
     send(command(name, kinds[name], edits));
   }
   function copyLast() {
-    if (!last) return onSay('Nothing to copy yet', 'tip');
+    if (!last) return onSay('Nothing to copy yet', '');
     if (!navigator.clipboard?.writeText) return onSay('Copy failed: no clipboard here', 'bad');
     navigator.clipboard.writeText(copyText(last)).then(
       () => onSay('Copied the last load as a command', 'ok'),

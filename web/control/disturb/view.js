@@ -16,8 +16,6 @@ import { makePicker } from './gpick.js';
 import { makePins } from './pins.js';
 import { mark } from './model.js';
 
-const TIP = { hit: 'Drag: a push while held · Shift on release: hold', hold: 'Drag: a level that stays on release (its ✕ ends it)',
-  sine: 'Wiggle: looped at its own frequency', wind: 'Drag, then release: a gust' };
 const PAUSED = 'Resume to disturb';
 
 // send(msg): to the host; desk, feed: the page's; controls: the orbit's (the ✕ chips follow it);
@@ -42,17 +40,16 @@ export function makeDisturb(app, { send, desk, feed, controls, router, onLoads =
     weight: (el) => attachWeight(el, picker, radius, hud, { send, enabled: ctx.enabled }) });
   const pins = makePins(app.v, loads, send, controls);
 
-  // the state moved: the card shows the preset of the kind and the cap, the dock its marks, the line its tip
+  // the state moved: the card shows the preset of the kind and the cap, the dock its marks
   function set(patch) {
     const before = state.kind;
     Object.assign(state, patch);
     if (state.kind !== before || patch.pct !== undefined) card.show(state.kind, state.pct);
     refresh();
   }
-  // the line's tip, and while paused the red "Resume to disturb" (it stays until the pause ends)
+  // while paused the line says the red "Resume to disturb" (it stays until the pause ends)
   function refresh() {
     dock?.sync(lastUi, state);
-    hud.idle(TIP[state.kind]);
     if (isPaused) hud.result(PAUSED, 'bad');
   }
   // paused: the hands and the kind row are off and the dock says so (pause.js puts the class on the body)

@@ -1,7 +1,7 @@
 // What the hands draw (gesture.js): the thing under the cursor lit in its own colour (the plate, its rim, the ball, the
 // table), the hit's charge ring around the press, the drag's arrow from the press to the cursor's projection (red at the
 // cap), the curved arrow of a twist and the ripples of the floor while the table shakes — and the one line under the view
-// (ghud's line: the live reading, the last result, a refusal, the idle tip). Geometry is built once and then only moved
+// (ghud's line: the live reading, the last result, a refusal). Geometry is built once and then only moved
 // or drawn shorter; a twist's arc is rebuilt only when its sweep moves half a degree. Nothing animates by itself but the
 // ripples. The plate's pose comes from draw.js; the colours are the tokens (TARGETS), never literals.
 import { RIM_FRAC } from './gpick.js';
@@ -11,7 +11,7 @@ const token = (name) => getComputedStyle(document.documentElement).getPropertyVa
 const ARC_SHARE = 0.94; // the twist's arc radius, of the plate's radius (rig.json)
 const RING = { inner: 12, outer: 19, seg: 48 }; // the charge ring, mm and segments
 const TURN_STEP = 0.5 * Math.PI / 180; // a twist's arc is rebuilt only when its sweep moves this much (rad)
-const TONES = ['live', 'ok', 'bad', 'tip'];
+const TONES = ['live', 'ok', 'bad'];
 // the words a result reads in plain English: view.js and model.js say 'settled X s' and 'not settled'; the line says at rest
 export const plainWords = (t) => t.replace(/not settled/g, 'not at rest').replace(/settled (\d+(?:\.\d+)?) s/g, 'at rest after $1 s')
   .replace(/ · /g, ', ');
@@ -64,7 +64,7 @@ export function makeHud(v, loads, radius, { parts, ball, center }) {
   };
   v.stage.watchTheme(() => { paint(); v.render(); });
 
-  // the line under the view: the one place the hands say a word (a live reading, a result, a refusal, the idle tip)
+  // the line under the view: the one place the hands say a word (a live reading, a result, a refusal); hidden when nothing is said
   // a popover in the top layer (gestui.css): over the desk's windows, which the Time window would cover under the view
   const line = document.createElement('div');
   line.className = 'gest-line';
@@ -78,7 +78,6 @@ export function makeHud(v, loads, radius, { parts, ball, center }) {
   line.append(words, meter);
   document.body.append(line);
   const lineOn = (on) => { if (on !== line.matches(':popover-open')) (on ? line.showPopover() : line.hidePopover()); };
-  let idleWords = '';
   const put = (t) => { if (words.textContent !== t) words.textContent = t; };
   function show(text, tone, frac) {
     lineOn(true);
@@ -172,11 +171,9 @@ export function makeHud(v, loads, radius, { parts, ball, center }) {
     },
     // the line: a live reading (tone 'live'), a result ('ok' | 'bad'), with the cap's meter when frac is given
     say: show,
-    // the idle words the line shows when nothing else is said (the tip); '' hides the line when nothing is said
-    idle(text) { idleWords = text; if (!line.dataset.say) { if (text) show(text, 'tip'); else lineOn(false); } },
     // a result or a refusal stays until the next press says otherwise
     result(text, tone) { line.dataset.say = '1'; show(plainWords(text), tone); },
-    clearSay() { delete line.dataset.say; if (idleWords) show(idleWords, 'tip'); else lineOn(false); },
+    clearSay() { delete line.dataset.say; lineOn(false); },
     dispose() { glow(false); cancelAnimationFrame(raf); v.scene.remove(group); line.remove(); },
   };
   return api;

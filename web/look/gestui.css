@@ -54,14 +54,13 @@
 .gui-a:not(.open) .body > :not(.gui) { display: none !important; }
 body.phone .gui-a-dock { flex-direction: column; }
 
-/* the line: the live reading, the last result or a refusal, the idle tip. A popover (ghud.js) in the top layer, fixed
+/* the line: the live reading, the last result or a refusal. A popover (ghud.js) in the top layer, fixed
    bottom centre above every window; its UA popover box (inset, margin, border) is reset here */
 .gest-line { position: fixed; inset: auto auto 12px 50%; margin: 0; border: 0; transform: translateX(-50%); max-width: calc(100vw - 32px);
   display: grid; gap: 4px; padding: 6px 10px; border-radius: var(--radius-panel); background: var(--panel); color: var(--panel-ink);
   font: var(--text-data)/1.3 var(--font-mono); box-shadow: var(--panel-shadow); }
 .gest-line[data-tone="ok"] { color: var(--green); }
 .gest-line[data-tone="bad"] { color: var(--red); }
-.gest-line[data-tone="tip"] { color: var(--panel-muted); }
 .gest-words { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gest-meter { position: relative; height: 4px; border-radius: var(--radius-pill); background: var(--panel-track); }
 .gest-meter[hidden] { display: none; }
