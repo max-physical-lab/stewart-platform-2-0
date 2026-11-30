@@ -28,6 +28,11 @@ class FakeSafety:
     def leave(self):
         self.anchored, self.limit = False, None
 
+    def send(self, target):
+        if not self.anchored:
+            raise ValueError("the stream has no start: start it where the host rests")
+        self.wall.stream(target)
+
     def poll(self):
         return self.chain.popleft() if self.chain else None
 

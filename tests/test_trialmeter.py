@@ -78,31 +78,6 @@ def test_s2_counts_a_lost_reset_after_the_first_sight():
     assert m.summary("done", 0.0)["lost_resets"] == 1
 
 
-def test_s3_passes_on_a_hand_off_with_the_ball_held_to_the_end():
-    m = Meter(trial("S3", mode="catch", tier="calibrated", scale=1.0), np.zeros(6), 100.0)
-    m.sample(1.0, (0,) * 6, handed=True, held=True)
-    m.sample(2.0, (0,) * 6, held=True)
-    assert verdict("S3", m.summary("done", 0.0))[0]
-    m.sample(3.0, (0,) * 6, held=False)
-    assert not verdict("S3", m.summary("done", 0.0))[0]
-
-
-def test_s4_passes_on_a_hit_predicted_inside_300_mm():
-    m = Meter(trial("S4", mode="return", tier="calibrated"), np.zeros(6), 100.0)
-    m.sample(1.0, (0,) * 6, hit=True, predicted=250.0)
-    assert verdict("S4", m.summary("done", 0.0))[0]
-    m.sample(2.0, (0,) * 6, predicted=350.0)
-    assert not verdict("S4", m.summary("done", 0.0))[0]
-
-
-def test_s5_wants_3_in_bring_up_and_10_once_calibrated():
-    def streak(n, tier):
-        m = Meter(trial("S5", mode="rally", tier=tier), np.zeros(6), 100.0)
-        m.sample(1.0, (0,) * 6, streak=n)
-        return verdict("S5", m.summary("done", 0.0))[0]
-    assert streak(3, "bring-up") and not streak(3, "calibrated") and streak(10, "calibrated")
-
-
 def test_a_trial_is_bounded_and_its_stage_is_known():
     with pytest.raises(ValueError, match="secs"):
         Trial("balance", "S1", "bring-up", 0.25, 0.0, TRIAL_MAX_S + 1)

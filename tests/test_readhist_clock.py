@@ -20,7 +20,7 @@ def _session(clock, reads):
         t, q = reads[-1]
         return SimpleNamespace(t=np.full(LEGS, t), q=np.full(LEGS, q))
     return SimpleNamespace(machine=SimpleNamespace(status=status), calib=SimpleNamespace(zero_error=np.zeros(LEGS)), clock=clock,
-                           host=SimpleNamespace(sync=SimpleNamespace(theta=THETA, note=lambda: "")))
+                           host=SimpleNamespace(sync=SimpleNamespace(theta=THETA, note=lambda: ""), cal=None))
 
 
 def test_a_camera_instant_finds_the_read_the_g474_stamped_then():

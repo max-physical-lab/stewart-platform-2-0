@@ -60,14 +60,8 @@ class Meter:
         self.lost_resets = 0
         self.est_margin = math.inf  # min (radius − |estimate|) (mm) over the estimates
         self.est_any = False
-        self.handed = 0
-        self.held = False
-        self.hits = 0
-        self.predicted = math.inf  # the last predicted landing (mm from the target); inf: none
-        self.streak = 0
 
-    def sample(self, t: float, pose, *, lost: bool = False, seen: bool | None = None, est=None, handed: bool = False,
-               held: bool = False, hit: bool = False, predicted: float | None = None, streak: int | None = None) -> None:
+    def sample(self, t: float, pose, *, lost: bool = False, seen: bool | None = None, est=None) -> None:
         """One watchdog sample at link time t: `pose` (x, y, z mm; roll, pitch, yaw deg). `est`: the ball estimate (mm, plate frame)."""
         p = np.asarray(pose, float)
         self.n += 1
@@ -89,13 +83,6 @@ class Meter:
         if est is not None:
             self.est_any = True
             self.est_margin = min(self.est_margin, self.radius - float(np.hypot(*np.asarray(est, float)[:2])))
-        self.handed += bool(handed)
-        self.held = held
-        self.hits += bool(hit)
-        if predicted is not None:
-            self.predicted = float(predicted)
-        if streak is not None:
-            self.streak = max(self.streak, int(streak))
 
     def summary(self, ended: str, overrun: float) -> dict[str, Any]:
         """What the stage's checks read. `ended`: "done" | "stop" | "lost" | ...; `overrun`: the tick's late fraction (0..1)."""
@@ -104,8 +91,7 @@ class Meter:
         return {"ended": ended, "tier": self.trial.tier, "secs": self.trial.secs, "dev_mm": worst,
                 "roll_deg": math.inf if self.bad else self.roll, "pitch_deg": math.inf if self.bad else self.pitch,
                 "overrun": overrun, "lost": self.lost, "seen_frac": seen_frac, "lost_resets": self.lost_resets,
-                "est_margin_mm": self.est_margin if self.est_any else -math.inf, "handed": self.handed, "held_to_end": self.held, "hits": self.hits,
-                "predicted_landing_mm": self.predicted, "streak": self.streak}
+                "est_margin_mm": self.est_margin if self.est_any else -math.inf}
 
 
 def verdict(stage: str, summary: dict[str, Any]) -> tuple[bool, list[Check]]:

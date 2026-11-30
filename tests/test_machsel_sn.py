@@ -33,7 +33,7 @@ def test_an_unplugged_g474_is_no_device_not_a_crash():
 
 
 def test_a_port_spec_and_the_other_kinds_are_returned_as_they_are():
-    for text in ("real:/dev/cu.usbmodem1", "sim", "emu"):
+    for text in ("real:/dev/cu.usbmodem1", "emu"):
         spec = machsel.parse(text)
         assert machsel.resolve(spec, []) is spec
 

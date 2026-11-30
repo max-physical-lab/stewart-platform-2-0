@@ -28,7 +28,7 @@ def test_the_page_sees_the_machine_one_page_claims_and_a_gone_leader_leaves_a_ho
             # both read at once: a page not reading for the build's length misses the server's heartbeat and is closed (a real page always reads)
             ha, hb = await asyncio.gather(next_msg(a, "hello", 120), next_msg(b, "hello", 120))
             live = hub.live
-            assert isinstance(live, reallive.RealLive) and "sim" not in ha and ha["you"] != hb["you"]
+            assert isinstance(live, reallive.RealLive) and "kMax" in ha["sim"] and ha["you"] != hb["you"]
             fa = await next_msg(a, "frame")
             assert fa["driver"] is None and np.isfinite(fa["q"]).all()
             calls = []
