@@ -1,5 +1,6 @@
 """host/realmove.py: Go on the served (emulated) machine through the ws and the lease: refused cold and out of range, a dry plan that
-drives nothing, then a move that runs to a Hold at its target; (the Z-move page is retired with the legs daemon: P1.8)."""
+drives nothing, then a move that runs to a Hold at its target, also when its page leaves mid-way (X79); (the Z-move page is retired with the
+legs daemon: P1.8)."""
 
 import json
 
@@ -50,3 +51,24 @@ def test_move_is_refused_cold_and_out_of_range_then_a_dry_plan_drives_nothing_an
     run(go(), 300)
 
 
+
+
+def test_a_move_whose_page_leaves_runs_to_its_end_and_holds_there():
+    """X79 (11-30, the real machine): the CLI sends a move and leaves with its reply. Held mid-way, the setpoint's speed dropped to 0 in one
+    tick (30,394 deg/s² commanded: the X68 guard stopped the machine and the host died). A certified move ends at rest: it runs to its end."""
+    async def go():
+        async with emu_server(booted=True) as (c, hub, live):
+            a, me = await _enabled(c, hub)
+            z0 = float(HOME[2])
+            await a.send_str(json.dumps({"type": "power", "action": "enable"}))
+            await until(lambda: live.session.status().state == "on", 30)
+            await a.send_str(json.dumps(_move(z0 + 6, speed=0.3)))
+            p = await next_msg(a, "planned", timeout=90)
+            assert p["dry"] is False and p["T"] > 0.2
+            await a.close()  # the page leaves at once: the lease is free while the move runs
+            await until(lambda: hub.lease.holder is None, 10)
+            assert not isinstance(live.session.host.mode, Hold)  # still running, not held mid-way
+            await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 60)
+            assert abs(live.session.host.setpoint[2] - (z0 + 6)) < 0.05 and not live.fatal
+            assert live.session.status().state == "on"  # no Stop: the guard saw nothing
+    run(go(), 300)

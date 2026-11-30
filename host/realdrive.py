@@ -34,6 +34,7 @@ class Drive:
     _stop: Any
     _stop_epoch: int
     _out: Callable[[dict], None]
+    _finishing: Any = None  # the page that left while its certified move or script ran on to its end (logged once), or None
 
     def drive(self, page, mode, recording: realrecord.Recording | None = None, since=None, epoch: int | None = None) -> None:
         """A mode the page `page` started (a script): the host's from now, under that page's lease; `recording` taps the host from the same tick.
@@ -128,11 +129,17 @@ class Drive:
                     if tr is not None and self.meter is not None:
                         self.meter.sample(h.t, h.measured(), lost=h.lost is not None)
                     trial_over = tr is not None and tr.over(h.t)
-                if lost:
+                if lost and running and not over:  # X79: a certified move or script ends at rest; held mid-way, its speed drops to 0 in one tick
+                    if self._finishing != by:  # (30,394 deg/s² on 11-30, the X68 guard stopped the machine): it runs on to its end, held there
+                        self._finishing = by
+                        self.session.log.add("leader_left", why=f"page #{by} no longer leads: the certified {type(m).__name__} runs to its end")
+                elif lost:
+                    self._finishing = None
                     self.hold(f"page #{by} no longer leads (the lease is {self.lease.holder})")
                 elif trial_over:
                     self.hold()
                 elif over:  # a script that has run its length: held at home, the recording (if any) written
+                    self._finishing = None
                     self.hold(keep_label=True)
             except Exception as e:  # the check failed: the safe side, a Hold, and told; the thread goes on
                 self._out({"type": "error", "message": f"watchdog: {type(e).__name__}: {e}"})
