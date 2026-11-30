@@ -1,7 +1,7 @@
 #!/bin/sh
-# Flash the DRG ST-10 over USB, no BOOT0 jumper (it stays on BT0-GND): a running bridge is told `U` (into the ROM's
+# Flash the DRG ST-10 over USB, no BOOT0 jumper (it stays on BT0-GND): the running firmware is told `DFU!` (into the ROM's
 # DFU), then dfu-util writes the image and leaves into it. A board already in DFU (jumper, or a dead image) is flashed as is.
-#   sh firmware/g474/flash.sh <firmware.bin>     (build: pio run -d firmware/g474 -e bridge, or via tools/run.sh -o …)
+#   sh firmware/g474/flash.sh <firmware.bin>     (build: pio run -d firmware/g474 -e drg_st10)
 set -eu
 bin=${1:?usage: flash.sh <firmware.bin>}
 [ -f "$bin" ] || { echo "no such file: $bin (pio builds to firmware/g474/.pio/build/<env>/firmware.bin)" >&2; exit 1; }
@@ -13,12 +13,11 @@ if ! in_dfu; then
     port=$(ls /dev/cu.usbmodem* 2>/dev/null | head -1)
     [ -n "$port" ] || { echo "no board: neither DFU nor /dev/cu.usbmodem*" >&2; exit 1; }
     stty -f "$port" 115200 2>/dev/null || true
-    printf 'U\n' > "$port" # the bridge's word
-    printf 'DFU!\n' > "$port" 2>/dev/null || true # the production firmware's (off or fault only)
+    printf 'DFU!\n' > "$port" 2>/dev/null || true # the firmware's word (accepted off, in a fault or booting)
     i=0
     until in_dfu; do
         i=$((i + 1))
-        [ $i -le 30 ] || { echo "$port did not enter DFU (not the bridge firmware? use the J3 jumper once)" >&2; exit 1; }
+        [ $i -le 30 ] || { echo "$port did not enter DFU (the machine on? Release first; no firmware that answers: the J3 jumper once)" >&2; exit 1; }
         sleep 0.2
     done
 fi
