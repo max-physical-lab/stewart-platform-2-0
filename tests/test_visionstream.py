@@ -179,3 +179,13 @@ def test_the_stream_measures_its_own_offset_from_the_motion_it_saw():
     assert lag.ok and abs(lag.tau - tau_true) < 1e-3, lag
     s.set_tau(lag.tau, lag.sd)
     assert s.tau == lag.tau and s.estimate_tau().ok  # (the stream keeps its estimate's samples)
+
+
+def test_a_frame_with_too_few_corners_is_a_row_that_says_so_not_a_judge_call():
+    """A dark frame (felix at dusk: 1 corner) went to the judge and came back as OpenCV's solvePnP assertion."""
+    rows, w = [], FakeWorker()
+    s = make(rows, w)
+    linear_reads(s, v=0.0)
+    s._submit(det(1, mono=2.0, ids=range(3)))
+    drain(s)
+    assert not rows[-1]["ok"] and "3 corners seen" in rows[-1]["why"] and s.counts["few"] == 1

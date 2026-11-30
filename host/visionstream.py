@@ -29,6 +29,7 @@ from host import visiondelay as VD
 from host.readhist import ReadFeed, ReadHistory
 from host.worker import Worker
 from ident.skiprule import TRUST_PX
+from ident.stills import MIN_IDS
 
 ROW_SIGMA_DEG = 0.15  # deg: a streamed row's uncertainty limit (the camera's still noise; see the module doc)
 POLL_WAIT = 0.02  # s: a camd call waits this long for the next detection (the crank is read between calls)
@@ -47,7 +48,7 @@ class VisionStream:
         self.tau, self.tau_sd, self.exposure = float(tau_s), float(tau_sd_s), float(exposure_s)
         self.fetch = fetch or camdfeed.detections  # (camd's client: looked up at the call, so a test may stand in for it)
         self.error: str | None = None  # what stopped the last step (camd): the thread lives on
-        self.counts = {"detections": 0, "rows": 0, "gap": 0, "no_reads": 0, "dropped": 0}
+        self.counts = {"detections": 0, "rows": 0, "gap": 0, "few": 0, "no_reads": 0, "dropped": 0}
         self._worker, self._own_worker = worker, worker is None
         self._pending: deque[tuple[dict, Future | None]] = deque()  # (meta, the judge's future; None: already known not judged)
         self._samples: deque[tuple[float, np.ndarray]] = deque(maxlen=SAMPLES)  # (arrival, the camera's crank angles, rad) of the ok rows
@@ -99,6 +100,10 @@ class VisionStream:
         if len(self._pending) >= PENDING:
             self._pending.popleft()
             self.counts["dropped"] += 1
+        if len(d["ids"]) < MIN_IDS:  # (a still's minimum, ident/stills.py: fewer do not fix the plate's pose; OpenCV asserts below 4)
+            self.counts["few"] += 1
+            self._pending.append(({**meta, "why": f"{len(d['ids'])} corners seen: ≥ {MIN_IDS} are needed (is the board lit, in view?)"}, None))
+            return
         if not np.isfinite(q).all():
             self.counts["no_reads"] += 1
             self._pending.append(({**meta, "why": f"no trusted encoder reads around the exposure ({self.reads.why(t_exp)})"}, None))
