@@ -94,6 +94,14 @@ def test_sp2_host_sim_has_no_log_and_rotates(tmp_path):
     assert (logs / "sim.err.log").stat().st_size == 0 and (logs / "sim.err.log.1").stat().st_size == 2048
 
 
+
+def test_sp2_host_runs_the_sim_hub_on_the_emulator_with_its_camera_and_no_link_log(tmp_path):
+    """E3: the SIM hub is the C firmware's emulator (SP2_MACHINE=emu, SP2_CAMERA=emu); its run is reproduced, not logged."""
+    env = host_env(tmp_path, "sim", "SP2_MACHINE=emu\nSP2_CAMERA=emu\n", ifconfig="echo 'inet 100.118.39.104 netmask 0xffffffff'", uv=UV_RECORD)
+    r = subprocess.run(["sh", str(DEPLOY / "sp2-host.sh"), "sim"], env=env, capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "uv-argv").read_text().split()[5:] == ["8730", "100.118.39.104", "--machine", "emu", "--camera", "emu"]
+
 def test_install_refuses_real_when_gate_fails(tmp_path):
     env = {**shims(tmp_path, uv="exit 2", launchctl="exit 0", plutil="exit 0"), "HOME": str(tmp_path), "SP2_STATE_DIR": str(tmp_path / "s")}
     r = subprocess.run(["sh", str(DEPLOY / "install.sh"), "real"], env=env, capture_output=True, text=True, timeout=30)

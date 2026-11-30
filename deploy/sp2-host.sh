@@ -1,7 +1,7 @@
 #!/bin/sh
 # deploy/sp2-host.sh <sim|real|camd>: what every com.stewart2.<svc> plist runs (deploy/launchd/*.plist.in), from the service's
 # deploy directory (~/deploy/<svc> -> ~/deploy/sp2-<sha12>). One place for what a service needs before Python starts:
-#   1. its environment: ~/sp2-state/env/<svc>.env (SP2_MACHINE, SP2_RIG, SP2_SHADOW; the only environment file), then
+#   1. its environment: ~/sp2-state/env/<svc>.env (SP2_MACHINE, SP2_CAMERA, SP2_RIG, SP2_SHADOW; the only environment file), then
 #      SP2_STATE_DIR, SP2_SERVICE and SP2_ALLOW (deploy/endpoints.json `allow`);
 #   2. its address: a tailnet service waits for its Tailscale IP (every 2 s, at most SP2_WAIT_S=180 s). At boot launchd starts it
 #      before Tailscale has the address; the old plist's server died on bind every 10 s and wrote a 52 MB traceback log. Not
@@ -9,7 +9,9 @@
 #   3. its logs: ~/sp2-state/logs/<svc>.{out,err}.log over 50 MB are copied to .1 (.1 -> .2 -> .3) and truncated (launchd holds
 #      them open, O_APPEND: a rename would leave it writing into .1);
 #   4. exec (the plist's SIGTERM reaches Python: the hub stops the drives and closes): host.server <port> <ip> --machine M
-#      (the rig: SP2_RIG in the environment, which host/machsel.py rig_kind reads; host.server has no --rig) [--log <links>/link-<utc>.jsonl: only off sim, host.server refuses --log on sim];
+#      [--camera C: SP2_CAMERA, e.g. emu for the SIM hub's emulator] (the rig: SP2_RIG in the environment, which host/machsel.py
+#      rig_kind reads; host.server has no --rig) [--log <links>/link-<utc>.jsonl: the real machine's only, the bench's record; an
+#      emulator's run is reproduced, not kept: an always-on SIM hub's raw wire at 800 Hz would only fill the disk];
 #      camd: vision.camd --bind <ip> --port <port>.
 set -u
 svc=${1:-}
@@ -56,8 +58,11 @@ if [ "$svc" = camd ]; then
   exec uv run --frozen python -m vision.camd --bind "$ip" --port "$port"
 fi
 set -- "$port" "$ip" --machine "$machine"
-if [ "$machine" != sim ]; then
+[ -z "${SP2_CAMERA:-}" ] || set -- "$@" --camera "$SP2_CAMERA"
+case $machine in
+real*)
   mkdir -p "$state/links"
   set -- "$@" --log "$state/links/link-$(date -u +%Y%m%d-%H%M%S).jsonl"
-fi
+  ;;
+esac
 exec uv run --frozen python -m host.server "$@"
