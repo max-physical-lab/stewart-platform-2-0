@@ -145,17 +145,17 @@ class Camd:
             t.close()
 
     def _work(self, tap: TapSource) -> None:
-        due = 0.0
+        due = last = -math.inf
         while (g := tap.read()) is not None:
             now = time.monotonic()
-            if self.wake.is_set():  # asked since the last frame: this one is detected at once
-                self.wake.clear()
-                due = 0.0
+            if self.wake.is_set():  # asked since the last frame: the 1 s idle wait ends, the rate's spacing holds (a consumer that
+                self.wake.clear()  # asks without pause made every frame detected, 25/s at 15 asked, 11-30: the CPU budget gone)
+                due = min(due, last + self.period)
             if now < due:
                 continue
             with self.lock:
                 busy = self.rec is not None or now < self.watched
-            due = now + (self.period if busy else 1.0)
+            last, due = now, now + (self.period if busy else 1.0)
             try:
                 img = gray(g.image)
                 ids, px = detect(self.target, img, self.det)
