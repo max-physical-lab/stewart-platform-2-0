@@ -4,15 +4,15 @@ chatter budget reads it): `uv run python -m host.delivery` -> web/assets/deliver
 With F5 acc = 0 every frame steps a drive's reference, and the cascade
 answers its distance from where the shaft follows: α_cmd = KV·(KP·(r − θ) − θ̇).
 Frames applied evenly, one a host tick, make a band of ω/rate: the even-step
-ripple KV·KP·ω/(2·rate). On the machine the
-frames go through USB (host/usb.py), the G474's delivery (the C firmware,
-firmware/g474/core fw_send.c / fw_slots.c, run by host/emu/cmachine.py:
+ripple KV·KP·ω/(2·rate) (lumped drives reproduce it). On the machine the
+frames go through USB (host/usb.py), the G474's delivery (host/fwsend.py:
 locked to each drive's tick, the reference holds one tick or, at the
-pattern's gap, two), the CAN buses (host/emu/world.py) and each drive's own
-tick (reads take ticks
+pattern's gap, two; the old timer design, one frame overwritten, the next
+held two ticks and the timer beating with the ticks, is `delivery="timer"`),
+the CAN buses (balance/can.py) and each drive's own tick (reads take ticks
 too, balance/drive.py). No closed form holds every term (a hand composition
 both double-counted and missed some), so it is measured: the live machine
-(clocked drives, the G474's C firmware, USB) runs a 1 Hz yaw sweep (~330 RPM peak) for
+(clocked drives, G474, USB) runs a 1 Hz yaw sweep (~330 RPM peak) for
 SECONDS at each of PHASES G474 timer phases over a host period (the
 crystal's ±50 ppm sweeps them all in ~25 s), for each of SEEDS draws of the
 drives' clocks (their ticks' phases and rates); the ripple is α_cmd less its
@@ -21,24 +21,21 @@ WINDOW mean (the trajectory's own content is ≤ 5 Hz; a 5 ms mean hid the
 half their peak. Stored: the worst phase's peak as `spread` s, the band
 beyond the even step it amounts to (coefficient = KV·KP·(1/rate + spread)/2),
 so a servo refit rescales it. USB's rare hiccups (LATE, a late PC tick, a
-lost frame: ASSUMED 1e-3 a frame) and the drives' rare late replies (0.2-1 ms
-past their tick, 1.5 % of replies: host/emu/rig.py JITTER, the share the
-bench's) are left out: they pile frames up or move one F5 a tick, and the
-drives saturate for a tick or two (measured 11-30: with them the worst peak
-is 1.3-2x; before FW_LOST_N one late reply restarted the G474's tick fit and
-the F5s slipped for a while: 2.9x). A run whose drives reach their ceiling
+lost frame: ASSUMED 1e-3 a frame) are left out: they pile frames up and the
+drives saturate for a tick or two. A run whose drives reach their ceiling
 is refused (a clipped α would read low). Every timing term is ASSUMED or
 from one bench drive; real frame arrivals are unmeasured (servo42d-model
 K1/K7). `timing()` holds every term the measurement reads — the model's
-constants, the servo fit, the firmware's sources (firmware/g474/core) and the
-files the plant is built from (stewart.xml, rig.json, servo.json,
-twin/materials.json: their hashes) — a change to any
+constants, the servo fit, and the files the plant is built from (stewart.xml,
+rig.json, servo.json, twin/materials.json: their hashes) — a change to any
 makes the stored one stale; the code that measured it is recorded in
 web/assets/provenance.json (source/provenance.py)."""
 
 from __future__ import annotations
 
 import argparse
+import hashlib
+import inspect
 import json
 from concurrent.futures import ProcessPoolExecutor
 from contextlib import contextmanager
@@ -46,7 +43,7 @@ from pathlib import Path
 
 import numpy as np
 
-from balance import can, drive
+from balance import can, drive, f5slots
 from balance.drive import TICK as DRIVE_TICK
 from balance import multirate
 from balance import plant as P
@@ -56,13 +53,11 @@ from source import provenance
 from space.cores import workers
 from twin import materials
 
-from . import usb
-from .emu import rig as emu_rig
-from .emu.cmachine import CMachine
-from .emu.lib import FW
-from .fwcfg import const
+from . import fwplay, fwreads, fwsend, fwslots, usb
+from .firmware import QUIET
+from .firmware import TICK as FW_TICK
 from .host import Follow, Host
-from .machine import DRIFT, XTAL, machine_clocks
+from .machine import DRIFT, READ_HZ, RPM_MAX, XTAL, SimMachine, machine_clocks, wired
 from .rate import RATE as HOST_RATE
 from .runner import Runner
 
@@ -72,21 +67,30 @@ PHASES = 16
 SEEDS = (1, 2, 3)  # the drives' clock draws (machine_clocks); the live tests hold out 4
 SECONDS = 2.5
 SKIP = 0.5  # s: the start (the host's first move from rest)
-F5_RPM = const("F5_RPM")  # the F5 speed field the G474 sends (fw_cfg.h)
-FW_TICK = const("TICK")  # s: the G474's F5 timer (fw_cfg.h)
+F5_RPM = RPM_MAX  # the F5 speed field, as the live session's (host/machine.py)
 WINDOW = 200  # plant steps (20 ms)
 FILES = (ASSETS / "stewart.xml", ASSETS / "rig.json", ASSETS / "servo.json", materials.PATH)  # the plant's
-STEADY = (emu_rig.JITTER[0], 0.0)  # the drives' reply timing without its rare late tails (left out: above)
-FIRMWARE = tuple(sorted((FW / "core").glob("*.[ch]")))  # the G474's code, every line of it: its delivery
 
 
-def timing() -> dict:
-    """The model terms the measurement depends on: a change makes it stale."""
+def _source(fn) -> str:
+    """A function's source, hashed: its rule is a term (the F5 rounding: changing it makes the measurement stale)."""
+    return hashlib.sha256(inspect.getsource(fn).encode()).hexdigest()[:16]
+
+
+def timing(**fw) -> dict:
+    """The model terms the measurement depends on (`fw`: the delivery, host/fwsend.py;
+    none: the G474's own): a change makes it stale."""
     p, _ = load()
-    return {"rate": RATE, "firmware": provenance.digests(FIRMWARE, raw=True), "latency": list(usb.LATENCY),
-            "tick_jitter": usb.TICK_JITTER, "fw_tick": FW_TICK, "xtal": XTAL, "drive_tick": DRIVE_TICK, "drift": DRIFT,
-            "can": [can.RATE, can.STUFF, [list(x) for x in can.BUSES]], "can_jitter": list(emu_rig.JITTER),
+    send = {"fw": {k: fw[k] for k in sorted(fw)}, "play": [fwplay.RISE, fwplay.QUAD, fwplay.HOLD],
+            "tick": [fwplay.REPLY_C, fwplay.WINDOW, fwplay.SPAN, fwplay.LOCK_N, fwplay.LOCK_ERR, fwplay.LOST,
+                     fwplay.STALE],
+            "send": [fwsend.PATTERN, fwsend.F5N, fwsend.LAG, fwslots.AIM, fwslots.REPLY_GUARD, fwslots.LATE_GUARD, fwslots.STAGGER,
+                     fwsend.QUANT, f5slots.ABS_AXIS, _source(f5slots.quant.py_func)]}
+    return {"rate": RATE, "delivery": send, "latency": list(usb.LATENCY), "tick_jitter": usb.TICK_JITTER, "fw_tick": FW_TICK,
+            "quiet": QUIET, "xtal": XTAL, "drive_tick": DRIVE_TICK, "drift": DRIFT, "read_hz": READ_HZ,
+            "can": [can.RATE, can.STUFF, [list(x) for x in can.BUSES]],
             "drive": [drive.SERVICE, drive.BENCH_SERVE, drive.RX_DEPTH, drive.WRITE],
+            "reads": [list(fwreads.ROTATION), fwreads.REPLY, fwreads.NO_REPLY],
             "protocol": [PHASES, list(SEEDS), SECONDS, SKIP, F5_RPM, WINDOW],
             "servo": {k: p[k] for k in sorted(p)}, "vdc": MACHINE_VDC, "files": provenance.digests(FILES, raw=True),
             "plant": {"macro": P.MACRO_DEFAULT, **{multirate.NAMES[k]: v for k, v in multirate.DEFAULTS.items()}}}
@@ -107,22 +111,19 @@ class _Stepwise(Plant):
     batches = False  # pyright: ignore[reportAssignmentType]  # the property as a constant; the runner hands it one step a call
 
 
-def ripple(phase: float | None, seed: int = 1) -> np.ndarray:
+def ripple(phase: float | None, seed: int = 1, live: bool = True, **fw) -> np.ndarray:
     """|α_cmd − its WINDOW mean| per motor rad/s where the motors run above half
-    their peak: the live machine (host/emu/cmachine.py: clocked drives, the G474's
-    C firmware, USB) with its G474 timer at `phase` (of a tick; None: as drawn).
-    (No lumped variant: the firmware places each F5 on its drive's tick, which
-    an unclocked drive has none of.)"""
+    their peak: the live machine with its G474 timer at `phase` (of a tick;
+    None: as drawn), its delivery `fw` (host/fwsend.py; none: the G474's own),
+    or lumped drives (live=False: every frame on its own step)."""
     rng = np.random.default_rng(seed)
     clocks, tim = machine_clocks(rng)
     if phase is not None:
         tim = (tim[0], phase * FW_TICK)
-    p = _Stepwise(None, clocks=clocks, macro=P.MACRO_DEFAULT)  # the live plant, each step recorded
-    m = CMachine(plant=p, seed=seed, tim=tim, usb=True, jitter=STEADY).boot()
+    p = _Stepwise(None, clocks=clocks if live else None, macro=P.MACRO_DEFAULT)  # the live plant, each step recorded
+    m, link = wired(p, tim, rng, speed=F5_RPM, **fw) if live else (SimMachine(p, speed=F5_RPM, **fw), None)
     host = Host(p.rig, RATE)
-    m.calibrate_host(host)
-    run = Runner(host, m)
-    t0 = p.t  # (the boot's 0.1 s are not the sweep's: Follow's time is from its first tick)
+    run = Runner(host, m, link=link)
     host.mode = Follow(lambda t: [0, 0, 0, 0, 0, 10 * (1 - np.cos(2 * np.pi * t))])
     alphas, shafts, step = [], [], p.step
 
@@ -131,8 +132,7 @@ def ripple(phase: float | None, seed: int = 1) -> np.ndarray:
         alphas.append(list(p.alpha))
         shafts.append(p.drive["ratio"] * p.cranks()[1])  # the shafts now (in a macro: its prediction)
     p.step = recorded
-    p.take_load()  # (the boot's are not the sweep's)
-    run.advance(t0 + SECONDS)
+    run.advance(p.t + SECONDS)
     if p.take_load().max() >= 0.999:
         raise RuntimeError(f"delivery: the drives reached their ceiling (phase {phase}, seed {seed}): α reads clipped")
     k = int(SKIP / p.servo_p["dt"])
@@ -145,21 +145,21 @@ def ripple(phase: float | None, seed: int = 1) -> np.ndarray:
 
 
 def _run(task: tuple) -> dict:
-    seed, k = task
+    seed, k, *fw = task
     with quiet_usb():
-        r = ripple(k / PHASES, seed)
+        r = ripple(k / PHASES, seed, **(fw[0] if fw else {}))
     return {"seed": seed, "phase": k / PHASES, "max": float(r.max()), "p999": float(np.quantile(r, 0.999))}
 
 
-def measure(n: int = 1) -> dict:
-    """Over SEEDS × PHASES."""
+def measure(n: int = 1, **fw) -> dict:
+    """Over SEEDS × PHASES, the delivery `fw` (host/fwsend.py; none: the G474's own)."""
     p, _ = load()
     kvkp = p["kv"] * p["kp"]
     with ProcessPoolExecutor(n) as ex:
-        per = list(ex.map(_run, [(s, k) for s in SEEDS for k in range(PHASES)]))
+        per = list(ex.map(_run, [(s, k, fw) for s in SEEDS for k in range(PHASES)]))
     peak = max(x["max"] for x in per)
     return {"spread": 2 * peak / kvkp - 1 / RATE, "peak": peak, "kvkp": kvkp, "even": kvkp / (2 * RATE),
-            "runs": per, "timing": timing(), "source": "host/delivery.py"}
+            "runs": per, "timing": timing(**fw), "source": "host/delivery.py"}
 
 
 def spread(path: Path = OUT) -> float:

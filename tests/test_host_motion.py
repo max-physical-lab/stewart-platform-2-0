@@ -8,13 +8,13 @@ import pytest
 
 from balance.plant import Plant
 from balance.servo import Servo, load
-from host.delivery import FW_TICK, OUT as DELIVERY, SEEDS, STEADY, quiet_usb
-from host.emu.cmachine import CMachine
+from host.delivery import OUT as DELIVERY, SEEDS, quiet_usb
+from host.firmware import TICK as FW_TICK
 from host.dynamics import Dynamics
 from host.host import Follow, Host
-from host.machine import ACC, machine_clocks
+from host.machine import ACC, SimMachine, machine_clocks
 from host.motion import Motion
-from host.plan import TORQUE_SHARE, budget, plan_move
+from host.plan import RPM_MAX, TORQUE_SHARE, budget, plan_move
 from core.profile import min_jerk
 from tests.built import SAG_TOL, held
 from host.streambudget import StreamBudget, catch_up
@@ -24,6 +24,7 @@ from mech.dynamics import Dynamics as RigidDynamics
 from mech.model import mech_model
 from space.platform import Platform
 from space.scene import load_scene
+from tests.conftest import make_link
 
 RATE = 800
 FROM, TO = np.zeros(6), np.array([15, -10, 12, 8, -5, 10.0])
@@ -124,9 +125,9 @@ def _live(rig: dict, seed: int = 4) -> tuple[Plant, Host, Runner]:
     worst = max(json.loads(DELIVERY.read_text())["runs"], key=lambda p: p["max"])["phase"]
     tim = (tim[0], worst * FW_TICK)
     plant = Plant(None, clocks=clocks)
-    machine, host = CMachine(plant=plant, seed=seed, tim=tim, usb=True, jitter=STEADY).boot(), Host(rig, RATE)
-    machine.calibrate_host(host)
-    return plant, host, Runner(host, machine)
+    machine, host = SimMachine(plant, speed=RPM_MAX, tim=tim), Host(rig, RATE)
+    link = make_link(rng, tim, plant.t, machine.status())
+    return plant, host, Runner(host, machine, link=link)
 
 
 def test_a_full_speed_move_runs_on_the_machine_without_saturating(dyn, rig_json, quiet):
@@ -256,9 +257,7 @@ def test_motion_hands_over_takes_over_and_refuses_a_move_while_moving(rig_json):
     plant = Plant(None)
     host = Host(rig_json, RATE)
     motion = host.mode = Motion(rig_json, RATE)
-    m = CMachine(plant=plant).boot()
-    m.calibrate_host(host)
-    run = Runner(host, m)
+    run = Runner(host, SimMachine(plant, speed=RPM_MAX))
     run.step()
     plan = motion.move(host.setpoint, TO, 0.5, run.next)
     run.advance(plan.T / 2)

@@ -39,8 +39,7 @@ def test_the_g474_sends_whole_counts_by_default():
     # Held at a pose off zero, every F5 target as the drives get it (motor rad from each one's origin) is a count
     from balance.plant import Plant
     from host import fwsend
-    from host.delivery import RATE, quiet_usb
-    from host.machine import RPM_MAX as F5_RPM  # (the Python firmware's speed field)
+    from host.delivery import F5_RPM, RATE, quiet_usb
     from host.host import Follow, Host
     from host.machine import SimMachine, machine_clocks
     from host.runner import Runner
