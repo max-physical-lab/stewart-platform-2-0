@@ -27,9 +27,11 @@ on the fast wall (FAST), so it is the verdict a Balance stream would get there."
 from __future__ import annotations
 
 import math
+from typing import Protocol
 
 import numpy as np
 
+from space.error import Err
 from space.project import LADDER, ladder
 from space.space import FAST
 
@@ -37,6 +39,7 @@ from kin.tilt import tilt_pose
 
 from .envelope import floor2
 
+RES = 0.01  # deg: the cap's resolution (envelope.floor2's grid)
 TH0, PH0 = 4, 8  # the first grid: θ in TH0 cells, φ in PH0 (then each split halves the side that asks more)
 DEPTH = 24  # splits at most (one side halved each): a cell that still asks a ball below e there fails
 BUDGET = 40_000  # corner checks one grid pass (`_cells`) may spend. A cap whose cells keep failing along a wall (the cap AT the walk's own
@@ -55,14 +58,22 @@ def _rate(c, rho, t1):
     return k * (2 + s * s / co), k * ta * (2 + s * ta)
 
 
+class Corners(Protocol):
+    """What the cap search asks of the grid: the pivot, whether a node passes at a level, what each node is known to do."""
+    c: np.ndarray
+    checks: int
+    got: dict
+
+    def passes(self, th: float, ph: float, k: int) -> bool: ...
+
+
 class _Corners:
     """Each grid node's best certified ladder level (−1: fails at e), checked once per level from home."""
 
-    def __init__(self, sp, home, c, P=None):
-        """P: a platform already at home on its branch (catching/tiltreach.py walks it there), else a new one checked there."""
+    def __init__(self, sp, home, c):
         self.L, self.home, self.c = ladder(sp), np.asarray(home, float), np.asarray(c, float)
-        self.P = P if P is not None else sp.platform()
-        if P is None and sp.check(self.P, self.home, FAST)["stop"]:
+        self.P = sp.platform()
+        if sp.check(self.P, self.home, FAST)["stop"]:
             raise ValueError("certify_cone: home is not on the fast wall")
         self.s0, self.got, self.checks = self.P.save(), {}, 0  # (θ, φ) -> (passed level ≥, failed level ≤)
 
@@ -85,17 +96,16 @@ class OutOfBudget(Exception):
     """A grid pass spent BUDGET corner checks without closing or failing every cell: unknown, so not certified."""
 
 
-def _cells(corners, e, rho, cap, own, phi=(0.0, 2 * math.pi, PH0), budget=None):
-    """Every cell of [0, cap] × [φ0, φ1) (phi: (φ0, φ1, its first cells), default every azimuth) closed or failed ->
+def _cells(corners: Corners, e, rho, cap, own):
+    """Every cell of [0, cap] × [0, 2π) closed or failed ->
     (failed [(θ0, φ0, θ1, φ1)], cells closed); own: each pose's own error ball inside a corner's (the corner's ball
     holds the cover's reach plus e)."""
-    f0, f1, nf = phi
-    todo = [(cap * i / TH0, f0 + (f1 - f0) * j / nf, cap * (i + 1) / TH0, f0 + (f1 - f0) * (j + 1) / nf, 0)
-            for i in range(TH0) for j in range(nf)]
+    todo = [(cap * i / TH0, 2 * math.pi * j / PH0, cap * (i + 1) / TH0, 2 * math.pi * (j + 1) / PH0, 0)
+            for i in range(TH0) for j in range(PH0)]
     failed, closed, least = [], 0, 1 if own else 0  # least: the level every cell asks at least (own: > e)
-    spent0, budget = corners.checks, BUDGET if budget is None else budget
+    spent0 = corners.checks
     while todo:
-        if corners.checks - spent0 > budget:
+        if corners.checks - spent0 > BUDGET:
             raise OutOfBudget
         t0, p0, t1, p1, depth = todo.pop()
         la, lb = _rate(corners.c, rho, t1)
@@ -133,18 +143,14 @@ def certify_cone(sp, home, c, cap: float, own: bool = False) -> dict:
     return {**certify_sector(corners, sp.err, cap, own), "nodes": corners.checks, "assumed": ASSUMED}
 
 
-def certify_sector(corners: _Corners, err: dict, cap: float, own: bool = False,
-                   phi: tuple = (0.0, 2 * math.pi, PH0), res: float = 0.01) -> dict:
-    """certify_cone's cap search on the azimuths [φ0, φ1) of phi (rad, and its first cells) with corners' poses, to
-    `res` deg (certify_cone's 0.01) -> {ok, cap_certified, worst, cells}; corners are shared (catching/tiltreach.py: a
-    cap per push sector, to 0.25°)."""
-    e, rho, worst = err["e"], err["rho"], None
-    fl = floor2 if res == 0.01 else (lambda t: math.floor(t / res + 1e-9) * res)
+def certify_sector(corners: Corners, err: Err, cap: float, own: bool = False) -> dict:
+    """certify_cone's cap search over every azimuth with corners' poses, to RES deg -> {ok, cap_certified, worst, cells}."""
+    e, rho, worst, res, fl = err["e"], err["rho"], None, RES, floor2
     tol = res * 1e-6  # (0.58 − 0.57 > 0.01 in floats: without it the search asks the same top for ever)
     lo, hi, top, closed = 0.0, float(cap), float(cap), 0  # lo certified, hi not (unless top == cap passes)
     while True:
         try:
-            failed, n = _cells(corners, e, rho, math.radians(top), own, phi)
+            failed, n = _cells(corners, e, rho, math.radians(top), own)
         except OutOfBudget:  # unknown at top: not certified there, and no failing pose to name
             failed, n = None, 0
             hi = top

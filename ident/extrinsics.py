@@ -2,7 +2,7 @@
 pattern at the homing poses, the three rim cameras from a jig on the plate.
 
 Balance holds a ball by the camera's position: 2 mm of camera offset leaves 2 of 400 trials unsettled, 5 mm 241 of 400 (the
-sensitivity sweep, `catching/worlderr.py` cam_mm), so a camera must be known to well under 2 mm. The rig's CAD places it to a
+sensitivity sweep, `3417ee79^:catching/worlderr.py` cam_mm), so a camera must be known to well under 2 mm. The rig's CAD places it to a
 few mm and a few tenths of a degree at best; this fits it. Resection: the pixels the target's points show at, against where a
 camera at (eye + δ, axes turned by ρ, f·(1 + ε)) would show them; Gauss–Newton, finite-difference Jacobian.
 

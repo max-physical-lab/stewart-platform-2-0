@@ -59,6 +59,9 @@ class _Wall:
 
     c, checks = C, 0
 
+    def __init__(self):
+        self.got: dict = {}
+
     def passes(self, th, ph, k):
         self.checks += 1
         return k <= 0

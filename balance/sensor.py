@@ -39,7 +39,7 @@ class CameraSpec:
     fps: float = field(default_factory=camera_fps)  # DECXIN-2633V2 at 1280×960
     latency: float = 0.020  # s, exposure -> result at the host (ASSUMED)
     noise_px: float = 0.3  # ball-center noise, px rms per axis (ASSUMED: a fitted outline)
-    noise_d_px: float = 0.5  # apparent-diameter noise, px rms (ASSUMED: catching/observe.py)
+    noise_d_px: float = 0.5  # apparent-diameter noise, px rms (ASSUMED: 3417ee79^:catching/observe.py)
     stamp: float = 0.0  # s: the exposure stamps the host reads are off by this (its clock against the camera's; balance/perturb.py)
 
 

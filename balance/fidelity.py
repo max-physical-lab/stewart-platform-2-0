@@ -6,7 +6,7 @@ bounce as it should, and hit what is in its way?
    restitution e = −v_out/v_in, the contact time (gap < 0) and depth;
    against the exact solution of the spring the plant uses at that speed
    (`spring`: x'' = −ω²x − 2ζωx', no pull: it lets go where the force is
-   0) and against the ball's nominal e and Hertzian time (catching/drop.py,
+   0) and against the ball's nominal e and Hertzian time (3417ee79^:catching/drop.py,
    balance/ball.py tau: ASSUMED). Before balance/hit.py the spring was
    CONTACT_W at any speed: 1.6 ms, 16 mm deep for a 33 m/s golf ball.
 2. The plate, held at pose 0 by the drives: the same throws onto its

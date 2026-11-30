@@ -2,7 +2,6 @@
 the simulated machine (balance/scenarios.py), sampled for drawing.
 
     uv run python -m host.record [golf/flick …] [-o <runs_dir>]   # default: every scenario × ball
-    uv run python -m host.record tennis/rally --hits 36 [--seed 1]     # a wall rally (rally/record.py), run to 36 hits
 
 Each run is <runs_dir>/<ball>-<scenario>.json (host/paths.py: design/out/runs unless SP2_STATE_DIR), an hwc.run/1 file (hwc/run.py; the replay page is hwc's, web/replay/):
     schema, name, label, robot/robot_hash/scene (host/robotjson.py: the rig read as an hwc.robot/1 document), fps (200: a
@@ -117,7 +116,7 @@ def record(ball: str, name: str) -> dict:
                          "ball": {"kind": ball, "radius": BALLS[ball].radius * 1e3}, "plate_top": plate_top(), "frames": frames})
 
 
-def record_all(todo: list[list[str]], out: Path, hits: int = 12, seed: int = 1) -> list[str]:
+def record_all(todo: list[list[str]], out: Path) -> list[str]:
     """Record each [ball, scenario] into `out` and list them all (index.json). A run that cannot be recorded (diverged: a NaN in
     q, base or extra; a setpoint that does not close) is reported on stderr and skipped: the others are still written and listed.
     -> the names of those not recorded."""
@@ -143,11 +142,9 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     ap.add_argument("runs", nargs="*", help="ball/scenario, e.g. golf/flick (default: all)")
     ap.add_argument("-o", "--out", type=Path, default=OUT)
-    ap.add_argument("--hits", type=int, default=12, help="tennis/rally: the hits it runs to (its cap)")
-    ap.add_argument("--seed", type=int, default=1, help="tennis/rally: the machine's seed")
     args = ap.parse_args()
     todo = [r.split("/") for r in args.runs] or [[b, n] for b in BALLS for n in NAMED]
-    if failed := record_all(todo, args.out, args.hits, args.seed):
+    if failed := record_all(todo, args.out):
         sys.exit(f"{len(failed)} of {len(todo)} runs not recorded: {', '.join(failed)}")
 
 

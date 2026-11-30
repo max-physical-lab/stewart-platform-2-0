@@ -244,7 +244,7 @@ class Stepper:
         """(t, peak load over the drives) of each step s0 … s1 − 1 (t: the clock after it, `Plant.t` once it is done):
         what `Plant.take_load().max()` after each of them would have read, in however long runs the kernel stepped them.
         The newest LREC steps are kept: ask before more than that pass. (Not in balance/plant.py: its bytes are the
-        law's stamp, returning/strike.py PLANT; this changes no step.)"""
+        law's stamp, 3417ee79^:returning/strike.py PLANT; this changes no step.)"""
         if s1 < s0 or s1 > self.plant.s or s0 < self.plant.s - LREC:
             raise ValueError(f"load_steps({s0}, {s1}): steps up to {self.plant.s} are done, the last {LREC} are kept")
         k = np.arange(s0, s1)

@@ -19,7 +19,7 @@ from balance.sensor import CameraSpec
 from .sim import World
 
 BALL_NAMES = ("golf", "pingpong", "tennis")
-WALL = {"distance": 0.30, "azimuth": 270.0}  # the rally's setup (rally/bench.py D, AZ): where the tape says it should stand
+WALL = {"distance": 0.30, "azimuth": 270.0}  # the rally's setup (3417ee79^:rally/bench.py D, AZ): where the tape says it should stand
 
 
 @dataclass

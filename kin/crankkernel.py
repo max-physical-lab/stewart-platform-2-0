@@ -59,7 +59,7 @@ def _fma_intrinsic(typingctx, a, b, c):
 fma: Callable[[float, float, float], float] = _fma_intrinsic  # pyright: ignore[reportAssignmentType]
 
 
-# inputs are read-only types: a read-only array (catching/traj.py's, a frozen constant) is accepted as numpy accepted it
+# inputs are read-only types: a read-only array (a frozen constant) is accepted as numpy accepted it
 F = "float64"
 FV, FM, IV = "Array(float64, 1, 'C', readonly=True)", "Array(float64, 2, 'C', readonly=True)", "Array(int64, 1, 'C', readonly=True)"
 

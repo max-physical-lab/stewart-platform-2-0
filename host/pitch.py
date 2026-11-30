@@ -2,7 +2,7 @@
 from any height, any direction, any distance, the way a person or a
 launcher would. A throw is a release: the ball's center p (world mm), its
 velocity v (mm/s) and spin (rad/s, world), and from there it flies
-(catching/flight.py's model in the plant: drag, Magnus) and lands where the
+(balance/flight.py's model in the plant: drag, Magnus) and lands where the
 physics puts it: on the plate, a leg, the base or the table. The world does
 not ask whether the host can catch it; only non-physical input is refused.
 

@@ -1,5 +1,5 @@
 """A launch that brings the ball from a hand to an aim point, with drag
-(catching/flight.py's model: gravity, quadratic drag, Magnus lift): the
+(balance/flight.py's model: gravity, quadratic drag, Magnus lift): the
 pitcher's solver (host/pitch.py). SI units (m, m/s, s), world Z up.
 
 The hand H and the aim T (the ball's center where it touches the plate)

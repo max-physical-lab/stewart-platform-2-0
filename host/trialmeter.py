@@ -1,6 +1,6 @@
 """A trial (08 §P5.4): one bounded run of a mode on a real or emulated machine, sampled while it runs and judged by its stage's
 checks (host/ladder.py STAGES). The meter reads only what the caller hands it: a watchdog samples it at 20 Hz under the runner's
-lock, and nothing here plans (catching/offtick.py asserts one thread plans). Pure: no I/O, no clock of its own.
+lock, and nothing here plans. Pure: no I/O, no clock of its own.
 
 Samples are kept as summaries, not as a series: a trial is at most TRIAL_MAX_S long and the checks need a few numbers.
 """

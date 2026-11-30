@@ -1,5 +1,5 @@
 """The balancer's certified tilt cap from a home.balance record (balance/envelope.py), checked before it is trusted:
-every consumer of `cap` (balance/plant.py tilt_cap, catching/) reads it through `certified`."""
+every consumer of `cap` (balance/plant.py tilt_cap) reads it through `certified`."""
 
 from __future__ import annotations
 

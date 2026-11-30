@@ -23,7 +23,7 @@ Every value but size and mass is ASSUMED until measured on the real plate
   torsional friction (m): coast-down and spin-down on the level plate.
 - drag: ½ρ·Cd·A·|v|·v with Cd 0.47 (smooth sphere, Re 10³–10⁵); a ping-pong
   ball (2.7 g) loses ~12 % of its weight to drag at 3 m/s, a golf ball ~1 %;
-  Magnus lift from its spin (balance/hit.py, as catching/flight.py).
+  Magnus lift from its spin (balance/hit.py, balance/flight.py).
 - contact time: Hertzian τ(v) on a rigid face (tau at tau_v): the contact
   spring of a fast impact is stiffened to it (balance/hit.py).
 Inertia I = k·m·r² about any axis: k = 2/5 solid, 2/3 thin shell.
@@ -80,7 +80,7 @@ BALLS = {
     # ITTF: 40 mm, 2.7 g, 0.4 mm wall; bounces 23 cm from 30.5 cm on steel: e ≈ 0.87
     "pingpong": Ball("pingpong", 0.020, 0.0027, shell_k(0.020, 0.0004), 0.87, mu=0.25, ex=0.0, tau=1.0e-3, tau_v=8.0),
     # USGA: ≥ 42.67 mm, ≤ 45.93 g; core + cover taken as uniform; low-speed e on a hard plate
-    # contact times ASSUMED (catching/drop.py): golf 0.45 ms at 40 m/s, ping-pong 1.0 ms at 8 m/s
+    # contact times ASSUMED (3417ee79^:catching/drop.py): golf 0.45 ms at 40 m/s, ping-pong 1.0 ms at 8 m/s
     "golf": Ball("golf", 0.042672 / 2, 0.04593, 2 / 5, 0.80, mu=0.18, ex=0.1, tau=0.45e-3, tau_v=40.0),
     # ITF Rules of Tennis, Appendix I (type 2): 56.0–59.4 g, 6.54–6.86 cm, dropped 254 cm onto concrete rebounds
     # 135–147 cm (e 0.73–0.76): the middles. I = 0.55·m·r² (Brody, Cross, Lindsey 2002, The Physics and Technology of

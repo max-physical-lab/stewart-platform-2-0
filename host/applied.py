@@ -47,7 +47,7 @@ class Applied:
     noise_px: float | None = None  # px: the camera step's measured noise
     servo: dict | None = None  # {"kp", "kv", "td"} absolute, the plant's
     j0: float | None = None
-    balls: dict | None = None  # name -> the fit's record (returning/fit.py)
+    balls: dict | None = None  # name -> the fit's record (3417ee79^:returning/fit.py)
     wall: dict | None = None
     model: dict | None = None  # board.model, when the baseline is done and the model is neither stale nor a twin's case
     lens: dict | None = None  # the lens section the model was fitted through (vision/intrinsics json)
