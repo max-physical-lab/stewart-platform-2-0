@@ -77,20 +77,21 @@ REST = 2.0  # s held at rest after the boot before the sweep: each drive's tick 
 F5_RPM = const("F5_RPM")  # the F5 speed field the G474 sends (fw_cfg.h)
 FW_TICK = const("TICK")  # s: the G474's F5 timer (fw_cfg.h)
 WINDOW = 200  # plant steps (20 ms)
-FILES = (ASSETS / "stewart.xml", ASSETS / "rig.json", ASSETS / "servo.json", materials.PATH)  # the plant's
+FILES = (ASSETS / "stewart.xml", ASSETS / "rig.json", ASSETS / "servo.json", materials.PATH)  # the plant's (generated: bit
+# for bit; materials.json, the last, written by hand: its data, not its note)
 STEADY = (emu_rig.JITTER[0], 0.0)  # the drives' reply timing without its rare late tails (left out: above)
-FIRMWARE = tuple(sorted((FW / "core").glob("*.[ch]")))  # the G474's code, every line of it: its delivery
+FIRMWARE = tuple(sorted((FW / "core").glob("*.[ch]")))  # the G474's code, every line of it but its comments: its delivery
 
 
 def timing() -> dict:
     """The model terms the measurement depends on: a change makes it stale."""
     p, _ = load()
-    return {"rate": RATE, "rest": REST, "firmware": provenance.digests(FIRMWARE, raw=True), "latency": list(usb.LATENCY),
+    return {"rate": RATE, "rest": REST, "firmware": provenance.digests(FIRMWARE), "latency": list(usb.LATENCY),
             "tick_jitter": usb.TICK_JITTER, "fw_tick": FW_TICK, "xtal": XTAL, "drive_tick": DRIVE_TICK, "drift": DRIFT,
             "can": [can.RATE, can.STUFF, [list(x) for x in can.BUSES]], "can_jitter": list(emu_rig.JITTER),
             "drive": [drive.SERVICE, drive.BENCH_SERVE, drive.RX_DEPTH, drive.WRITE],
             "protocol": [PHASES, list(SEEDS), SECONDS, SKIP, F5_RPM, WINDOW],
-            "servo": {k: p[k] for k in sorted(p)}, "vdc": MACHINE_VDC, "files": provenance.digests(FILES, raw=True),
+            "servo": {k: p[k] for k in sorted(p)}, "vdc": MACHINE_VDC, "files": provenance.digests(FILES[:-1], raw=True) | provenance.digests(FILES[-1:]),
             "plant": {"macro": P.MACRO_DEFAULT, **{multirate.NAMES[k]: v for k, v in multirate.DEFAULTS.items()}}}
 
 

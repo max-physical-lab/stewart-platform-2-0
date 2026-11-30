@@ -15,7 +15,8 @@ product's state, code drift included. A product without an entry (made
 before provenance, 2026-10-19) is taken as it is; its next run records one.
 The products themselves are not touched: their bits stay the producers'.
 
-An input's hash is what a producer reads of it: a JSON file's data without its DOC_KEYS ("note": prose no
+An input's hash is what a producer reads of it: a C source without its comments ("c1:<hash>"; a comment-only firmware
+commit restaled delivery.json, an hour on felix); a JSON file's data without its DOC_KEYS ("note": prose no
 producer reads, tests/test_provenance.py), recorded "j1:<hash>"; any other file's bytes. So a reworded note
 stales nothing (7685960b reworded cad/plate_design.json's and staled every build). A record made before
 (a bare hash: the JSON file's bytes) holds while the bytes do; `--upgrade` rewrites such a record to j1 when
@@ -34,6 +35,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -81,12 +83,30 @@ def _data(path: str, raw: str) -> str:  # (raw: the bytes' hash, the cache key t
     return SEMANTIC + hashlib.sha256(doc.encode()).hexdigest()[:16]
 
 
+C_SEMANTIC = "c1:"  # a C source's hash without its comments (each replaced by a space, as C's phase 3 does) or trailing blanks
+_C_TOKENS = re.compile(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|/\*.*?\*/|//[^\n]*', re.S)
+
+
+def strip_c(text: str) -> str:
+    """C source without its comments: string and character literals kept, each comment one space; trailing blanks and
+    blank lines dropped (neither changes what compiles)."""
+    out = _C_TOKENS.sub(lambda t: t.group() if t.group()[0] in "\"'" else " ", text)
+    return "\n".join(line.rstrip() for line in out.splitlines() if line.strip())
+
+
+@cache
+def _code(path: str, raw: str) -> str:  # (raw: the bytes' hash, the cache key that follows an edit)
+    return C_SEMANTIC + hashlib.sha256(strip_c(Path(path).read_text()).encode()).hexdigest()[:16]
+
+
 def content(path: Path) -> str | None:
-    """What a producer depends on in an input (None: missing): a JSON file's data without its prose, else its bytes."""
+    """What a producer depends on in an input (None: missing): a JSON file's data without its prose, a C source without
+    its comments, else its bytes."""
     raw = sha(path)
-    if raw is None or Path(path).suffix != ".json":
+    suffix = Path(path).suffix
+    if raw is None or suffix not in (".json", ".c", ".h"):
         return raw
-    return _data(str(Path(path).resolve()), raw)
+    return (_data if suffix == ".json" else _code)(str(Path(path).resolve()), raw)
 
 
 def _holds(name: str, was: str | None) -> bool:

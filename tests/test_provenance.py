@@ -122,3 +122,20 @@ def test_an_upgrade_reads_the_inputs_of_the_checkout_that_holds_the_file(tmp_pat
     prov.write_text(json.dumps({"build": {"inputs": {"cad/x.json": provenance.sha(other / "cad" / "x.json")}}}))
     assert provenance.upgrade(prov) == ["build: cad/x.json"]
     assert json.loads(prov.read_text())["build"]["inputs"]["cad/x.json"] == provenance.content(other / "cad" / "x.json")
+
+
+def test_a_c_source_hashes_without_its_comments(tmp_path):
+    """A comment, a trailing blank or a blank line changes no C source's hash; code, or a comment marker inside a string, does."""
+    src = tmp_path / "fw.c"
+    base = '#define A 1 /* a\n   b */\nint x = 2; // two\nconst char *s = "/* kept */";\n'
+    hashes = {}
+    for name, text in {
+        "base": base,
+        "comments": '#define A 1 /* reworded,\n longer */\n\nint x = 2;   // 2\nconst char *s = "/* kept */";  \n',
+        "code": base.replace("x = 2", "x = 3"),
+        "string": base.replace("/* kept */", "/* changed */"),
+    }.items():
+        src.write_text(text)
+        hashes[name] = provenance.content(src)
+        assert hashes[name].startswith(provenance.C_SEMANTIC)
+    assert hashes["comments"] == hashes["base"] and hashes["code"] != hashes["base"] and hashes["string"] != hashes["base"]
