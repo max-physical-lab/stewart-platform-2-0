@@ -21,5 +21,5 @@ CNT, OFF, SEEN, T0 = 0, 1, 2, 3  # PL: count, offset, the last frame's G474 s, t
  READ_GAPS, STAGGER, TIM_NEXT, TIM_PERIOD, STALE, ALL, TIM_K, USB_T, RISE, REPLY_C, F5Q, F5SHAPE, F5N) = range(30)  # KF (SPEED: the bank's rad/s,
 # FIELD: the frame's RPM; USB_T: plant s of the host's last frame in, host/firmware.py usb_t; RISE: host/fwplay.py's)
 NKF = 30  # (F5N: F5 slots per pattern, host/fwsend.py)  # (REPLY_C: host/fwplay.py's, G474 s; F5Q: absAxis counts per motor rad, 0: not rounded; F5SHAPE: the residual carried)
-ABS_AXIS = 16384  # F5's absAxis counts per motor turn (docs/hardware/g474-delivery.md §4.3; B9)
+from .drive import ABS_AXIS  # noqa: F401 — F5's absAxis counts per motor turn (re-exported)
 WAKE, W_EXACT, REWOKE = 4, 5, 10  # balance/stepper.py L (it checks them)

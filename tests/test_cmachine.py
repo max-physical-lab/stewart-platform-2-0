@@ -1,20 +1,15 @@
-"""host/emu/cmachine.py CMachine: the C firmware behind SimMachine's interface, stepped by a Runner (E4 P1, retiring host/firmware.py).
-
-The same host, move and Runner on both machines (tests/test_host_motion.py's full-speed move): measured 11-30, the C machine ends
-0.0014 mm from the Python one, and is at most 0.47 mm / 0.15 deg from it during the 0.16 s move (the two firmwares' F5 timing).
-"""
+"""host/emu/cmachine.py CMachine: the G474's C firmware over the plant, stepped by a Runner (the simulated machine since E4 retired
+the Python one, host/firmware.py: on 11-30 a full-speed move on the two ended 0.0014 mm apart, at most 0.47 mm / 0.15 deg during it)."""
 
 import json
 
 import numpy as np
 import pytest
 
-from balance.plant import Plant
 from host.dynamics import Dynamics
 from host.emu.cmachine import CMachine
 from host.host import Follow, Host
-from host.machine import SimMachine, machine_clocks
-from host.plan import RPM_MAX, plan_move
+from host.plan import plan_move
 from host.runner import Runner
 from space.scene import ASSETS
 
@@ -27,15 +22,10 @@ def rig():
     return json.loads((ASSETS / "rig.json").read_text())
 
 
-def _run(rig, name):
-    if name == "py":
-        plant = Plant(None, clocks=machine_clocks(np.random.default_rng(0))[0])
-        m, host = SimMachine(plant, speed=RPM_MAX), Host(rig, RATE)
-    else:
-        m = CMachine(None, seed=0)
-        plant, host = m.plant, Host(rig, RATE)
-        host.cal = np.array(m.calib.zero, float)  # (the magnets' zero error: what a host's calibration holds)
-        host.trim = host.cal.copy()
+def _run(rig):
+    m = CMachine(None, seed=0)
+    plant, host = m.plant, Host(rig, RATE)
+    m.calibrate_host(host)  # (the magnets' zero error: what a host's calibration holds)
     run = Runner(host, m)
     run.advance(plant.t + 0.5)
     p = plan_move(Dynamics(rig), RATE, FROM, TO, 1)
@@ -54,14 +44,11 @@ def test_the_c_machine_boots_on_at_pose_0_and_holds_it():
     assert np.abs(m.plant.cranks()[0] - m.plant.q0).max() < np.radians(0.1)  # (the drives hold it where the fixture let it go)
 
 
-def test_a_full_speed_move_on_the_c_firmware_is_the_python_firmwares(rig):
-    mp, a = _run(rig, "py")
-    mc, b = _run(rig, "c")
-    assert mp.status().state == mc.status().state == "on" and mc.status().fault is None
-    n = min(len(a), len(b))
-    d = np.abs(a[:n] - b[:n])
-    assert d[:, :3].max() < 1.0 and d[:, 3:].max() < 0.3  # mm, deg: during the move (0.47, 0.15 measured)
-    assert np.abs(a[n - 1] - b[n - 1]).max() < 0.01  # settled at the same pose (0.0014 measured)
+def test_a_full_speed_move_on_the_c_firmware_ends_at_its_target(rig):
+    m, poses = _run(rig)
+    assert m.status().state == "on" and m.status().fault is None
+    off = np.abs(poses[-1] - TO)
+    assert off[2] < 0.1 and np.delete(off, 2).max() < 0.01  # mm, deg: z the drives' P droop under the plate (0.082, the rest ≤ 0.004: 12-01)
 
 
 def test_a_refused_power_command_is_the_firmwares_words():
@@ -70,8 +57,8 @@ def test_a_refused_power_command_is_the_firmwares_words():
         m.power("clear")  # (nothing to clear on a machine that is on)
 
 
-def test_a_hidden_zero_error_reads_as_the_python_firmwares():
-    """SimMachine.set_zero: q = crank − zero, unknown to the host; on the C machine the magnets move by it before the boot."""
+def test_a_hidden_zero_error_reads_as_the_encoders_do():
+    """set_zero: q = crank − zero, unknown to the host: the magnets moved by it before the boot."""
     z = np.radians([1.0, -2.0, 0.5, 0.0, 0.0, 3.0])
     m = CMachine(None, seed=3)
     m.set_zero(z)

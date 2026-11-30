@@ -1,7 +1,7 @@
 """The live session: the simulated machine and its host against the wall clock.
 
 One session per server (host/server.py), shared by every open control page.
-A thread runs host + SimMachine + camera (host/runner.py) in chunks: each
+A thread runs host + machine (host/emu/cmachine.py: the G474's C firmware) + camera (host/runner.py) in chunks: each
 ~4 ms of wall time advances the simulated clock by that time × `timescale`
 (at most MAX_CHUNK at once, so commands stay responsive, and at most half a
 frame's wall of advancing, so frames keep coming on a slow computer); if
@@ -12,7 +12,7 @@ way out of a rest outside the motion space takes seconds to certify: with
 `background` (the server) off this thread, the host ticking meanwhile, else
 inline, the simulated clock and the frames waiting: host/certify.py);
 frames (~60 Hz) go out through `emit`. The machine powers up cold: off,
-lying on its stops (host/firmware.py); a failing step or frame rebuilds it
+lying on its stops, configured (host/emu/cmachine.py); a failing step or frame rebuilds it
 as it was (on at pose 0, or cold), an error; failing again within RETRY s of
 simulated time stops the session (fatal). The wall-clock loop: host/clock.py.
 
@@ -37,7 +37,8 @@ from hwc.serve.inbox import Inbox
 from space.scene import stamp
 
 from .host import Hold, Host
-from .machine import calibrate, machine_clocks, wired
+from .emu.cmachine import wired
+from .machine import machine_clocks
 from .motion import Motion
 from .plan import plan_path
 from . import automodes, certify, clock, commands, modectx, progress, report, streamverb
@@ -78,7 +79,6 @@ class Live(Built):
         self.landed = {}  # per ball: the state an unpowered machine falls to
         self.throws = 0  # throws and drops let go so far: the next one's id
         self.abs0 = self.rng.uniform(0, 2 * np.pi, 6)  # the machine's: each drive's magnet at pose 0 (0x35)
-        self.cal = None  # its factory calibration: measured on its first cold build, kept (host/machine.py calibrate)
         self.certifier = certify.Certifier(background, self.gate)
         self.later: deque = deque()  # commands waiting for a way out being certified (host/certify.py)
         self._stop = threading.Event()
@@ -149,25 +149,21 @@ class Live(Built):
         clocks, tim = machine_clocks(self.rng)  # each drive's and the G474's own
         built = stamp()  # before the plant reads stewart.xml: a build that lands meanwhile is the next one's
         same = built == self.built  # else a rebuilt machine: its fall, calibration and motion models anew
-        landed, cal, motion = (self.landed, self.cal, self.motion) if same else ({}, None, None)
+        landed, motion = (self.landed, self.motion) if same else ({}, None)
         progress.step("plant")  # told to the pages waiting for the session (hwc.serve.warming)
-        if powered:
+        if powered:  # booted on at pose 0 (the fixture's boot: host/emu/cmachine.py)
             p = make_plant(ball, self.fit, clocks=clocks, abs0=self.abs0)
-            fw = {}
-        else:  # the factory calibration knows the landing pose (controller-g474.md §6 step 3)
+        else:  # powered up where it fell: configured (CONFIG, the homing turns of where the legs lie) and off
             p = make_plant(ball, self.fit, clocks=clocks, powered=False, abs0=self.abs0)
-            at_zero = calibrate(p, np.zeros(p.n)) if cal is None else None  # the factory's 0x35 at pose 0
             if ball in landed:  # the same fall again: where it ended (deterministic)
                 p.restore(*landed[ball])
             else:
                 progress.step("falling onto the stops")
                 p.advance(LANDING)
                 landed = {**landed, ball: p.snapshot()}
-            if at_zero is not None:  # the factory: this machine's first fall, read off its encoders, kept
-                cal = replace(at_zero, land=p.cranks()[0] - p.q0)
-            fw = {"cal": cal}
-        machine, link = wired(p, tim, self.rng, **fw)  # the PC's tick and USB as on the real machine
+        machine, link = wired(p, tim, self.rng, booted=powered)  # the G474's C firmware; the PC's tick and USB as on the real machine
         host = Host(p.rig, RATE, type(self).belief)
+        machine.calibrate_host(host)  # the magnets' zero error, as the hub's calibration file holds it
         sensor = Sensor.drawn(p, self.rng) if self.camera == "sim" else camera_sensor(self, p)  # its own clock and noise (a real camera: vision/cli.py)
         runner = Runner(host, machine, sensor, link=link)
         progress.step("motion models")
@@ -182,7 +178,7 @@ class Live(Built):
         # spec: the balancer's tilt under the cap certified at home; entering, held: a stream's way into the space
         # and its waiting target; throw: this plant's last throw or drop (host/pitch.py describe); rt_max: not yet
         return dict(ball=ball, plant=p, host=host, sensor=sensor, runner=runner, motion=motion, lag=tau, safety=safety,
-                    built=built, landed=landed, cal=cal, spec=replace(SPEC, tilt_max=min(SPEC.tilt_max, cap)),
+                    built=built, landed=landed, spec=replace(SPEC, tilt_max=min(SPEC.tilt_max, cap)),
                     mode="idle", target_by=None, resynced=0, entering=None, held=None, throw=None,
                     rt=self.k, rt_sim=0.0, rt_wall=0.0, rt_max=None, rt_adv=0.0, rt_over=0.0, rt_emit=0.0, rt_chunks=0)
 

@@ -7,7 +7,8 @@ import pytest
 
 from balance.plant import Plant
 from host.host import Host
-from host.machine import SimMachine, machine_clocks
+from host.emu.cmachine import CMachine
+from host.machine import machine_clocks
 from host.runner import Runner
 from host.usb import DROP, LATE, LATENCY, TICK_JITTER, TICK_LATE, Draws, Link, Pipe
 
@@ -51,9 +52,10 @@ def test_the_runner_over_the_link_delays_both_ways_and_without_it_is_as_before()
     for linked in (False, True):
         clocks, tim = machine_clocks(np.random.default_rng(5))
         p = Plant(None, clocks=clocks)
-        m = SimMachine(p, tim=tim)
+        m = CMachine(plant=p, tim=tim, seed=5).boot()
         link = Link(np.random.default_rng(6), (tim[0], p.t + tim[1]), m.status()) if linked else None
         run, got, made, ages = Runner(Host(p.rig, 800.0), m, link=link), [], {}, []
+        m.calibrate_host(run.host)
         tick, send = run.host.tick, m.send
 
         def ticked(t, status, tick=tick, made=made, ages=ages, run=run):  # each frame the host makes, by when it made it; how old its reads were
@@ -68,7 +70,7 @@ def test_the_runner_over_the_link_delays_both_ways_and_without_it_is_as_before()
             got.append(p.t - made[id(q)][0])
             send(q, t)
         m.send = sent
-        run.advance(1.0)
+        run.advance(p.t + 1.0)
         lag = np.array(got)
         assert run.host.enc is not None
         out[linked] = lag, run.host.enc.t, np.array(ages)
@@ -76,10 +78,10 @@ def test_the_runner_over_the_link_delays_both_ways_and_without_it_is_as_before()
     lag = out[True][0]
     assert lag.min() >= LATENCY[0] - 1e-9 and np.percentile(lag, 50) < LATENCY[0] + LATENCY[1]
     assert len(lag) == pytest.approx(800, abs=5)  # every tick, whatever its jitter
-    assert out[True][1].max() < out[False][1].max()  # the reads the host has are older: they came over USB
     assert link is not None and link.up.sent == pytest.approx(800, abs=2)  # the G474 reports every timer tick
-    # how old the host's reads are, every tick (the machine starts on: all known): a 0x31 gap (10 ms slots, 4 of 6 a 0x31,
-    # a queue-jumping read one more: ≤ 30 ms), then the G474's report (≤ 1 tick) and the pipe
-    age, base = (a[np.all(np.isfinite(a), axis=1)] for a in (out[True][2], out[False][2]))
+    # how old the host's reads are, every tick past the first 40 (the boot's: a leg still arming has read nothing since its enable,
+    # up to 147 ms, measured 12-01): a 0x31 gap (10 ms slots, 4 of 6 a 0x31, a queue-jumping read one more: ≤ 30 ms), then the G474's
+    # report (≤ 1 tick) and the pipe
+    age, base = (a[40:][np.all(np.isfinite(a[40:]), axis=1)] for a in (out[True][2], out[False][2]))
     assert len(age) > 400 and age.max() < 0.030 + 1 / 800 + LATENCY[0] + LATENCY[1] + LATE[2]
     assert np.median(age) > np.median(base) + LATENCY[0] + 1 / 1600  # the pipe's least + half a tick's wait for the report

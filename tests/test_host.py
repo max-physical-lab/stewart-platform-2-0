@@ -1,4 +1,4 @@
-"""The host (host/host.py) and the simulated machine behind it (host/machine.py)."""
+"""The host (host/host.py) and the simulated machine behind it (host/emu/cmachine.py: the G474's C firmware)."""
 
 import numpy as np
 import pytest
@@ -6,7 +6,7 @@ import pytest
 from kin.crank import CrankIK
 from balance.plant import Plant
 from host.host import Follow, Hold, Host
-from host.machine import READ_HZ, SimMachine
+from host.emu.cmachine import CMachine
 from host.runner import Runner
 from tests.stories import POSES
 
@@ -21,8 +21,7 @@ def test_fk_inverts_the_crank_ik(rig_json):
 
 def test_the_host_holds_the_last_reachable_setpoint(rig_json):
     host = Host(rig_json)
-    p = Plant(None)
-    m = SimMachine(p)
+    m = CMachine(None)
     host.mode = Hold([0, 0, 10, 0, 0, 0])
     q = host.tick(0.0, m.status())
     assert not host.unreachable
@@ -34,28 +33,34 @@ def test_the_host_holds_the_last_reachable_setpoint(rig_json):
 def test_a_streamed_pose_is_reached_and_read_back_by_the_encoders():
     p = Plant(None)
     host = Host(p.rig)
+    m = CMachine(plant=p).boot()
+    m.calibrate_host(host)
     target = np.array([10, -5, 8, 4, -3, 6.0])
     host.mode = Follow(lambda t: target * min(1.0, t / 0.2))
-    run = Runner(host, SimMachine(p))
-    run.advance(0.5)
-    assert np.abs(p.pose() - target).max() < 0.05  # the servos' P droop is ~0.02 mm
-    assert np.abs(host.measured() - p.pose()).max() < 0.05
-    assert run.machine.status().t == pytest.approx(np.full(6, 0.5), abs=1 / READ_HZ)
+    run = Runner(host, m)
+    run.advance(p.t + 0.5)
+    # the servos' P droop under the plate's weight: 0.084 mm in z, ≤ 0.003 elsewhere (servo.json's fit; the same on the Python and
+    # the C firmware, measured 12-01): it is the plant's, not the delivery's
+    assert np.abs(p.pose() - target).max() < 0.1
+    assert np.abs(host.measured() - p.pose()).max() < 0.1
+    st = m.status()
+    assert np.all(st.now - st.t < 0.02)  # every drive read within the last 20 ms (its reads' rhythm, G474 time)
 
 
 def test_a_mis_leveled_home_is_tilted_and_reads_home():
     p = Plant(None)
     host = Host(p.rig)
-    m = SimMachine(p)
-    m.level(1.5, -1.0)
-    Runner(host, m).advance(0.3)
+    m = CMachine(plant=p)
+    m.level(1.5, -1.0)  # (before it boots: the magnets move with it)
+    m.boot().calibrate_host(host)
+    Runner(host, m).advance(p.t + 0.3)
     assert p.pose()[3:5] == pytest.approx([1.5, -1.0], abs=0.01)
-    assert np.abs(host.measured()).max() < 0.03  # the encoders see home (z: the P droop, 0.01 mm)
+    assert np.abs(host.measured()).max() < 0.1  # the encoders see home (z: the P droop, 0.081 mm measured 12-01; the rest ≤ 0.001)
 
 
 def test_the_host_believes_the_setpoint_before_the_exposure(rig_json):
     host = Host(rig_json, belief="command")
-    m = SimMachine(Plant(None))
+    m = CMachine(None)
     for k in range(5):
         host.mode = Hold([0, 0, k, 0, 0, 0])
         host.tick(k * 1e-3, m.status())
@@ -65,7 +70,7 @@ def test_the_host_believes_the_setpoint_before_the_exposure(rig_json):
 
 def test_the_lagged_belief_is_the_default_and_reads_the_setpoint_the_platform_follows_late(rig_json):
     host = Host(rig_json)
-    m = SimMachine(Plant(None))
+    m = CMachine(None)
     for k in range(12):
         host.mode = Hold(np.array([0.0, 0, k, 0, 0, 0]))
         host.tick(k * 1e-3, m.status())
@@ -91,7 +96,7 @@ def test_rates_come_from_each_drives_own_reads():
 
 def test_a_held_pose_is_solved_once_and_every_change_is_solved_again(rig_json, monkeypatch):
     host = Host(rig_json)
-    m = SimMachine(Plant(None))
+    m = CMachine(None)
     calls = []
     reach = host.ik.reach
     monkeypatch.setattr(host.ik, "reach", lambda pose, prev=None, branch=None: calls.append(pose.copy()) or reach(pose, prev, branch))

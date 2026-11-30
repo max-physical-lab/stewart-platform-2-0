@@ -1,19 +1,17 @@
 """The host's motor-speed cap (balance/servo.py rpm_cap, Dynamics.rpm_max):
 K8's smooth ceiling at the bench's supply scaled to the machine's, within the
-F5 speed field; the firmware refuses a field out of the frame's range."""
+F5 speed field the G474 sends (fw_cfg.h FW_F5_RPM), and its stall trip derived from it."""
 
-from typing import Any
+import math
 
 import numpy as np
 import pytest
 
 from balance.motor_dq import kt_bench, torque
-from balance.plant import Plant
-from balance.servo import F5_RPM_MAX, K8_RPM, MACHINE_VDC, RPM, load, rpm_cap, smooth_rpm, with_vdc
+from balance.servo import F5_RPM_MAX, K8_RPM, MACHINE_VDC, RPM, STALL_MARGIN, load, rpm_cap, smooth_rpm, stall_err, with_vdc
 from host.dynamics import Dynamics
-from host.firmware import TICK as FW_TICK
-from host.fwboot import STALL_ERR, STALL_MARGIN, stall_err
-from host.machine import RPM_MAX, SimMachine
+from host.fwcfg import const
+from host.machine import RPM_MAX
 from host.plan import budget
 
 
@@ -35,21 +33,16 @@ def test_the_cap_is_the_hosts_parameter(rig_json):
         Dynamics(rig_json, rpm_max=F5_RPM_MAX + 1)
 
 
-def test_the_firmware_refuses_an_f5_field_out_of_range():
-    p = Plant(None)
-    SimMachine(p, speed=F5_RPM_MAX)
-    bads: tuple[dict[str, Any], ...] = ({"speed": F5_RPM_MAX + 1}, {"speed": 0}, {"acc": 256})
-    for bad in bads:
-        with pytest.raises(ValueError, match="out of the frame's range"):
-            SimMachine(p, **bad)
-    assert np.isfinite(RPM_MAX)
+def test_the_firmware_sends_an_f5_field_in_range_and_above_the_cap():
+    assert RPM_MAX <= const("F5_RPM") <= F5_RPM_MAX  # the drive follows the host's reference, never its own speed limit
 
 
 def test_the_stall_trip_is_derived_from_the_cap():
-    """0x9D (host/fwboot.py STALL_ERR) at ≥ 3× the steady lag running at the cap
+    """0x9D (fw_cfg.h FW_STALL_ERR, centidegrees) at ≥ 3× the steady lag running at the cap
     (acc = 0: ω/KP behind the reference, plus half an F5 step at 800 Hz): what
     the drive holds is what stall_err derives from the fit, a whole degree."""
     p, _ = load()
+    FW_TICK, STALL_ERR = const("TICK"), math.radians(const("STALL_ERR") / 100)
     lag = RPM_MAX * RPM * (1 / p["kp"] + FW_TICK / 2)
     assert STALL_ERR == stall_err(p["kp"], FW_TICK) >= STALL_MARGIN * lag > STALL_ERR - np.radians(1)
     assert np.degrees(STALL_ERR) == pytest.approx(129)  # 3 × 42.7°

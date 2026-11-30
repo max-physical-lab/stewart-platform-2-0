@@ -196,14 +196,6 @@ def cold_clocks(seed: int = 3) -> list[tuple[float, float]]:
     return [(0.995e-3 * (1 + rng.uniform(-0.005, 0.005)), rng.uniform(0, 0.995e-3)) for _ in range(6)]
 
 
-def make_link(rng, tim, t: float, status):
-    """The host's USB link (host/usb.py) on the machine's G474 timer tim, from the plant's time t; its
-    own rng is drawn from `rng`."""
-    from host.usb import Link
-
-    return Link(np.random.default_rng(rng.integers(2**63)), (tim[0], t + tim[1]), status)
-
-
 @pytest.fixture(scope="session")
 def joint_limits_json() -> dict:
     return json.loads(_built("joint_limits.json", "npm run limits").read_text())

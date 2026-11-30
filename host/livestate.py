@@ -13,7 +13,6 @@ from balance.plant import Plant
 from balance.sensor import Sensor
 
 from .host import Host
-from .firmware import Calibration
 from .motion import Motion
 from .runner import Runner
 from .safety import Safety
@@ -56,7 +55,6 @@ class Built:
     safety: Safety  # None only before the first build (Live reads it with getattr)
     built: tuple | None
     landed: dict
-    cal: Calibration | None
     spec: ControlSpec
     mode: str
     target_by: object  # the page whose target it is

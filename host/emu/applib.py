@@ -44,6 +44,7 @@ _SIG = {
     "sa_pop": (C.c_int, [vp, C.POINTER(lib.Out)]), "sa_up": (C.c_size_t, [vp, u8p, C.c_size_t]),
     "sa_console": (C.c_size_t, [vp, u8p, C.c_size_t]), "sa_get": (C.c_double, [vp, C.c_int, C.c_int]),
     "sa_core_get": (C.c_double, [vp, C.c_int, C.c_int]), "sa_core_status": (None, [vp, C.c_double, dp, u8p, C.c_int]),
+    "sa_state_size": (C.c_size_t, []), "sa_save": (None, [vp, u8p]), "sa_load": (None, [vp, u8p]),
 }
 
 
@@ -123,10 +124,25 @@ class AppC:
         """fifo: the port's TX FIFO depth (the G474's is 3; 0: unbounded and no TX completion reported, as the Python mirror's world has it);
         lib: another build of the core (a mutant), bound with `bind`."""
         self.L, self.fifo = lib or L, fifo
-        c = (C.c_double * 11)(ratio, rpm, acc, read_hz, pattern, tim[0], tim[1], isr_margin, float(hardened), fw_id, fifo)
-        self.h = self.L.sa_new(c, now, reset)
+        self.cfg = (ratio, rpm, acc, read_hz, pattern, tim[0], tim[1], isr_margin, float(hardened), fw_id, fifo)
+        self.h = self.L.sa_new((C.c_double * 11)(*self.cfg), now, reset)
         self.up = bytearray()
         self.dec = wire.Decoder()
+
+    def __getstate__(self) -> dict:
+        """The C state as bytes (sa_save; host/snapshot.py): this library's build only (a mutant's `lib` is not kept)."""
+        if self.L is not L:
+            raise TypeError("AppC: a mutant build's core is not kept")
+        b = C.create_string_buffer(self.L.sa_state_size())
+        self.L.sa_save(self.h, b)
+        return {**{k: v for k, v in self.__dict__.items() if k not in ("L", "h")}, "state": b.raw}
+
+    def __setstate__(self, d: dict) -> None:
+        state = d.pop("state")
+        self.__dict__.update(d)
+        self.L = L
+        self.h = L.sa_new((C.c_double * 11)(*self.cfg), 0.0, 0)  # (its own pointers; the rest is the bytes)
+        L.sa_load(self.h, state)
 
     def set_cal(self, abs_zero, land) -> None:
         self.L.sa_set_cal(self.h, lib._d(abs_zero), lib._d(land))

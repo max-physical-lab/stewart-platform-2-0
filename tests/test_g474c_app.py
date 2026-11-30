@@ -1,6 +1,6 @@
-"""The whole firmware app (core + USB codec) as the PC sees it, over host/wire.py's bytes: the same scenarios as the
-core's co-simulation (against the Python G474, bit for bit, the host frames quantized as the wire quantizes them), and
-what the Python machine has no counterpart for: the CONFIG (leg map, signs, turn counts), the unsafe-reset fault, the
+"""The whole firmware app (core + USB codec) as the PC sees it, over host/wire.py's bytes: the core's scenarios
+(tests/test_g474c_scenarios.py, the host frames quantized as the wire quantizes them; pinned per platform, recorded 12-01 while
+they matched the retired Python firmware bit for bit), the CONFIG (leg map, signs, turn counts), the unsafe-reset fault, the
 console's X lines, a busy USB pipe. Every STATUS the app sends is checked against the core's own status."""
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from tests.conftest import cold_clocks
 from tests.g474c.appworld import AppAdapter
 from host.emu.settings import SettingsWorld
 from host.emu.world import World as CWorld
-from tests.test_g474c_cosim import MUTE_RELEASE, assert_mute_release_split, run
+from tests.test_g474c_scenarios import MUTE_RELEASE, assert_mute_release, run
 
 
 
@@ -27,20 +27,22 @@ def app_world(abs0, cal, theta0, clocks):
     return CWorld(abs0, cal, theta0, clocks, fw=AppAdapter(0.0))
 
 
-def test_the_app_over_bytes_matches_the_python_machine_bit_for_bit():
-    (py, cw), seen = run([(0.2, "power", "enable"), (0.45, "stream", 1), (2.0, "stream", 0), (2.05, "power", "release")], 2.5,
-                         c_world=app_world, wire=True)
+def test_the_app_over_bytes_boots_enables_and_streams(golden):
+    cw, _, seen, digest = run([(0.2, "power", "enable"), (0.45, "stream", 1), (2.0, "stream", 0), (2.05, "power", "release")], 2.5,
+                              c_world=app_world, wire=True)
     assert {"booting", "off", "enabling", "on"} <= seen and cw.snap()["state"] == "off"
-    assert cast(AppAdapter, cw.fw).statuses > 1900 and len([e for e in py.log if e[2] == "f5"]) > 3000
+    assert cast(AppAdapter, cw.fw).statuses > 1900 and len([e for e in cw.log if e[2] == "f5"]) > 3000
+    golden("app_stream", digest)
 
 
-def test_estop_a_stall_trip_and_a_mute_drive_over_bytes():
-    run([(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "power", "stop"), (1.3, "power", "enable"), (1.8, "power", "release")],
-        2.4, seed=5, c_world=app_world, wire=True)
-    split: list = []
-    _, seen = run(MUTE_RELEASE, 2.0, c_world=app_world, wire=True, split=split)  # (the Release after it: SD9, per side)
-    assert any("no reply" in f for f in seen)
-    assert_mute_release_split(split)
+def test_estop_and_a_mute_drive_over_bytes(golden):
+    _, answers, seen, digest = run([(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "power", "stop"), (1.3, "power", "enable"),
+                                    (1.8, "power", "release")], 2.4, seed=5, c_world=app_world, wire=True)
+    assert {"on", "stopped", "off"} <= seen and answers[:3] == [""] * 3  # (the Release at 1.8 s: refused while the legs still move)
+    golden("app_estop", digest)
+    _, answers, seen, digest = run(MUTE_RELEASE, 2.0, c_world=app_world, wire=True)
+    assert_mute_release(answers, seen)
+    golden("app_mute_release", digest)
 
 
 # ---- the CONFIG: leg map, signs, turns ----

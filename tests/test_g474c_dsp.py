@@ -1,20 +1,19 @@
-"""C-vs-Python parity of the G474 firmware core's arithmetic (firmware/g474/core): the playout
-(host/fwplay.py Playout), each drive's tick fit (balance/tickfit.py), the F5 target's whole counts
-(balance/f5slots.py quant) and the SERVO42D frames (the MKS spec: payload + (id + Σpayload) & 0xFF, pinned
-by a frame captured on the real drive). Same inputs to both, every output compared to the last bit."""
+"""The G474 firmware core's arithmetic (firmware/g474/core): the F5 target's whole counts (the nearest, halves up), the playout
+(fw_play.c: pinned per platform, recorded 12-01 while it matched the retired Python one, host/fwplay.py, bit for bit) and the
+SERVO42D frames (the MKS spec: payload + (id + Σpayload) & 0xFF, pinned by a frame captured on the real drive). Each drive's tick
+fit: tests/test_tickfit.py."""
 
 from __future__ import annotations
 
+import hashlib
 import math
 import struct
 
 import numpy as np
-import pytest
 
-from balance import f5slots as S
-from balance.tickfit import Tick
-from host.fwplay import QUAD, Playout
+from balance.drive import ABS_AXIS
 from host.emu import lib as c
+from host.fwcfg import const
 
 N = 6
 
@@ -60,25 +59,20 @@ def test_one_byte_and_config_frames_are_the_bench_frames():
 
 # ---- F5 target counts ----
 
-def py_quant(x: float) -> float:
-    DF, KF = np.zeros((1, S.NDF)), np.zeros(S.NKF)
-    KF[S.F5Q], KF[S.F5SHAPE] = S.ABS_AXIS / (2 * math.pi), 0.0
-    return float(S.quant(DF, KF, 0, x))
-
-
-def test_quant_is_the_models_whole_counts():
-    q = S.ABS_AXIS / (2 * math.pi)
+def test_quant_is_the_nearest_whole_count_halves_up():
+    q = ABS_AXIS / (2 * math.pi)
     rng = np.random.default_rng(2)
     xs = list(rng.uniform(-4, 4, 4000)) + [(k + 0.5) / q for k in range(-50, 50)] + [0.0, -0.0, 1e-9, -1e-9]
     for x in xs:
-        assert c.quant(x) / q == py_quant(x), x
+        assert c.quant(x) == math.floor(x * q + 0.5), x
 
 
 # ---- playout ----
 
-def test_playout_matches_bit_for_bit_under_jitter_reorder_and_silence():
+def test_playout_under_jitter_reorder_and_silence(golden):
+    QUAD = const("QUAD")
     rng = np.random.default_rng(3)
-    py, cc = Playout(), c.Play()
+    cc, h = c.Play(), hashlib.sha256()
     local, tag, q = 5.0, 5.0 - 0.001, rng.normal(0, 0.1, N)
     for k in range(3000):
         local += 1.25e-3 + rng.normal(0, 40e-6)
@@ -86,55 +80,15 @@ def test_playout_matches_bit_for_bit_under_jitter_reorder_and_silence():
         tag_k = tag - 1.25e-3 * int(rng.integers(0, 3)) if rng.random() < 0.02 else tag  # a repeated or older tag: dropped
         q = q + rng.normal(0, 1e-3, N)
         shift = float(rng.uniform(0.2e-3, 1.2e-3)) if k % 7 == 0 else 0.0
-        py.put(local - shift, tag_k, q)
         cc.put(local - shift, tag_k, q)
         if k % 300 == 299:  # a hold or enable: the frames forgotten
-            py.reset()
             cc.reset()
-        assert bits(py.off) == bits(cc.off) and py.seen == cc.seen and len(py.f) == cc.count
-        if not py:
+        h.update(bits(cc.off) + bits(cc.seen) + cc.count.to_bytes(4, "little"))
+        if not cc.count:
             continue
         for ahead in (-0.002, 0.0, 0.5 * QUAD, QUAD - 1e-9, QUAD, 2 * QUAD, 0.02, 0.1):  # inside, past, held
             t = local + ahead
-            qa, _ = py.at(t)
-            for i in range(N):
-                assert bits(float(qa[i])) == bits(cc.at(i, t)), (k, ahead, i)
-
-
-# ---- tick fit ----
-
-def same_fit(py: Tick, cc: c.TickC) -> None:
-    for a, b in ((py.phase, cc.phase), (py.period, cc.period), (py.last, cc.last)):
-        assert bits(a) == bits(b) or (math.isnan(a) and math.isnan(b)), (a, b)
-    assert py.good == cc.good and py.locked == cc.locked
-    n, x = cc.samples()
-    assert [bits(v) for v in py.n] == [bits(v) for v in n] and [bits(v) for v in py.x] == [bits(v) for v in x]
-
-
-@pytest.mark.parametrize("seed", range(4))
-def test_tick_fit_matches_bit_for_bit_through_lock_slip_and_confirm(seed):
-    rng = np.random.default_rng(10 + seed)
-    nominal = 0.995e-3
-    py, cc = Tick(nominal), c.TickC(nominal)
-    P, t0 = nominal * (1 + rng.uniform(-0.005, 0.005)), rng.uniform(0, 1)
-    k = 0
-    for step in range(1500):
-        k += int(rng.choice([8, 8, 8, 16, 2, 40]))  # reads every few ticks; a few missed
-        tick = t0 + k * P + rng.normal(0, 3e-6) + (3e-4 if rng.random() < 0.01 else 0.0)  # a rare off-tick sample
-        py.sample(tick)
-        cc.sample(tick)
-        same_fit(py, cc)
-        if rng.random() < 0.1:  # a reply that waited for the bus
-            lo = tick - rng.uniform(0, 4e-4)
-            py.confirm(lo, tick)
-            cc.confirm(lo, tick)
-            same_fit(py, cc)
-        if step == 700:  # a machine booted before: locked on a tick known otherwise
-            py.known(tick, nominal, tick)
-            cc.known(tick, nominal, tick)
-            same_fit(py, cc)
-        if py.locked:
-            for local in (tick, tick + 0.3, tick + 0.6):
-                assert py.fresh(local) == cc.fresh(local)
-                kk = py.index(local)
-                assert kk == cc.index(local) and bits(py.time(kk)) == bits(cc.time(kk))
+            qa = [cc.at(i, t) for i in range(N)]
+            assert all(math.isfinite(v) for v in qa), (k, ahead)
+            h.update(b"".join(bits(v) for v in qa))
+    golden("playout", h.hexdigest())

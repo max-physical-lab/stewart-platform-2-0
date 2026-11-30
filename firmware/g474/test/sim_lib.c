@@ -104,6 +104,7 @@ double sl_play_get(fw_play *p, int what) { return what == 0 ? p->off : what == 1
 
 fw_tick *sl_tick_new(double nominal) { fw_tick *t = calloc(1, sizeof *t); fw_tick_init(t, nominal); return t; }
 void sl_tick_sample(fw_tick *t, double x) { fw_tick_sample(t, x); }
+void sl_tick_reset(fw_tick *t) { fw_tick_reset(t); }
 void sl_tick_confirm(fw_tick *t, double lo, double hi) { fw_tick_confirm(t, lo, hi); }
 void sl_tick_known(fw_tick *t, double tick, double period, double local) { fw_tick_known(t, tick, period, local); }
 double sl_tick_get(fw_tick *t, int what) {

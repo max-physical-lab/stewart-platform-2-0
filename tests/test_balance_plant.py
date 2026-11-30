@@ -16,10 +16,8 @@ import re
 from balance.ball import BALLS
 from balance.control import pivot
 from balance.plant import ASSETS, Plant
-from balance.validate import SCENARIOS, bounce, cross_check, rest, roll
-from host.host import Follow, Host
-from host.machine import SimMachine
-from host.runner import Runner
+from balance.validate import RIGID_SPEED, SCENARIOS, bounce, cross_check, rest, roll
+from kin.crank import CrankIK
 
 FLOOR = [0.02] * 3 + [0.01] * 3  # mm, deg: axes a scenario barely moves
 
@@ -55,14 +53,17 @@ def test_ball_stays_at_rest_on_the_level_plate(ball):
 
 def test_ball_state_follows_a_moving_plate():
     # plate rocking (roll ±8°, 3 Hz) with the ball rolling on it, off-center
+    # (the plate driven with an F5 to every drive each 800 Hz tick, no firmware between, as balance/validate.py replay: what is checked
+    # is the plant's ball; the C firmware's F5 holds jerk the plate enough to hop the ball 37 % of the steps, the delivery's own story)
     p = Plant("golf")
-    host = Host(p.rig)
-    host.mode = Follow(lambda t: [0, 0, 0, 8 * np.sin(2 * np.pi * 3 * t), 0, 0])
-    run = Runner(host, SimMachine(p))
+    ik, q, every = CrankIK(p.rig), p.q0, round(1 / 800 / p.m.opt.timestep)
     p.place_ball((40, 25))
     rows, ts = [], []
     while p.t < 0.4:
-        run.step()
+        if p.s % every == 0:
+            q = ik.solve([0, 0, 0, 8 * np.sin(2 * np.pi * 3 * p.t), 0, 0], q)
+            p.f5(p.ratio * (q - p.q0), RIGID_SPEED, 0)
+        p.step()
         if p.t > 0.25 and not p._lag():  # in full swing; MuJoCo's own states (within a macro reads are carried)
             rows.append(p.ball_state())
             ts.append(p.t)

@@ -7,8 +7,7 @@ import math
 
 import numpy as np
 
-from balance.f5cols import ABS_AXIS
-from host import fwsend
+from balance.drive import ABS_AXIS
 from host.dynamics import SI, Dynamics
 from host.live import Live
 from tests.session import YAW, drive, move_time
@@ -28,10 +27,10 @@ def _watch(s: Live) -> list:
 
 
 def _counts(pose, dyn: Dynamics) -> np.ndarray:
-    """The pose's give from whole-count F5 targets (host/fwsend.py QUANT): each crank within half
+    """The pose's give from whole-count F5 targets (the G474's, fw_send.c can42d_quant): each crank within half
     a count of its trajectory, π/ABS_AXIS motor rad, through Jq⁻¹ (mm, deg; 9.5e-4 mm in z at YAW,
-    2.9e-4 measured). Unrounded: none."""
-    half = math.pi / ABS_AXIS / dyn.drive["ratio"] if fwsend.QUANT else 0.0  # crank rad
+    2.9e-4 measured)."""
+    half = math.pi / ABS_AXIS / dyn.drive["ratio"]  # crank rad
     return np.abs(np.linalg.inv(dyn.model(pose)["Jq"])) @ np.full(6, half) / SI
 
 

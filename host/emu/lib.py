@@ -55,7 +55,7 @@ def _load() -> C.CDLL:
         "sl_play_new": (vp, []), "sl_play_put": (None, [vp, C.c_double, C.c_double, dp]),
         "sl_play_at": (C.c_double, [vp, C.c_int, C.c_double]), "sl_play_reset": (None, [vp]),
         "sl_play_get": (C.c_double, [vp, C.c_int]),
-        "sl_tick_new": (vp, [C.c_double]), "sl_tick_sample": (None, [vp, C.c_double]),
+        "sl_tick_new": (vp, [C.c_double]), "sl_tick_sample": (None, [vp, C.c_double]), "sl_tick_reset": (None, [vp]),
         "sl_tick_confirm": (None, [vp, C.c_double, C.c_double]), "sl_tick_known": (None, [vp, C.c_double, C.c_double, C.c_double]),
         "sl_tick_get": (C.c_double, [vp, C.c_int]), "sl_tick_fresh": (C.c_int, [vp, C.c_double]),
         "sl_tick_index": (C.c_int64, [vp, C.c_double]), "sl_tick_time": (C.c_double, [vp, C.c_int64]),
@@ -129,13 +129,16 @@ class Play:
 
 
 class TickC:
-    """fw_tick.c: balance/tickfit.py Tick."""
+    """fw_tick.c: one drive's tick fit (tests/test_tickfit.py holds it to a direct least squares)."""
 
     def __init__(self, nominal: float):
         self.h = L.sl_tick_new(nominal)
 
     def sample(self, x: float) -> None:
         L.sl_tick_sample(self.h, x)
+
+    def reset(self) -> None:
+        L.sl_tick_reset(self.h)
 
     def confirm(self, lo: float, hi: float) -> None:
         L.sl_tick_confirm(self.h, lo, hi)
@@ -163,6 +166,8 @@ class TickC:
     last = property(lambda s: L.sl_tick_get(s.h, 2))
     good = property(lambda s: int(L.sl_tick_get(s.h, 3)))
     locked = property(lambda s: bool(L.sl_tick_get(s.h, 4)))
+    n = property(lambda s: s.samples()[0])
+    x = property(lambda s: s.samples()[1])
 
 
 class FwC:

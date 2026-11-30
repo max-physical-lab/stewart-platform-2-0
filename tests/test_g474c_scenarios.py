@@ -1,0 +1,204 @@
+"""The C firmware core, whole (host/emu/world.py World: the core over six SERVO42D models on the buses, a crude shaft under each
+drive), through its scenarios: the cold boot, enable, the locked F5 stream, release, E-stop and resume, a stall trip and its clear,
+a silent host, a mute drive, a drive that restarts or loses its enable, commands out of turn. Each says what the firmware does (the
+states it passes, its faults and refusals in its own words) and is pinned bit for bit: every frame put on a bus, every command a
+drive was sent and the firmware's state every `every` steps, hashed, against this platform's golden (tests/goldens.py).
+
+The goldens were recorded 12-01 from the C core while it matched the retired Python firmware (host/firmware.py, the spec until E4)
+bit for bit on every one of these scenarios (tests/test_g474c_cosim.py, deleted with it), the known C-only divergences (SD9: the C core
+forgets a leg's angle that may have restarted) apart. A change of what the firmware sends re-records them (--force-regen, reviewed)."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from typing import Any
+
+import numpy as np
+import pytest
+
+from host.emu import lib as c
+from host.emu.world import World as CWorld
+from tests.conftest import cold_clocks
+from tests.g474c.appworld import q32, us
+from tests.g474c.world import cal_and_start
+
+pytestmark = pytest.mark.usefixtures("single_rate")
+
+
+def canon(x):
+    """JSON-able, every float as its shortest exact repr (json writes them so), NaN as NaN."""
+    if isinstance(x, np.ndarray):
+        return canon(x.tolist())
+    if isinstance(x, (list, tuple)):
+        return [canon(v) for v in x]
+    if isinstance(x, dict):
+        return {k: canon(v) for k, v in sorted(x.items())}
+    if isinstance(x, (np.floating, np.integer, np.bool_)):
+        return x.item()
+    if isinstance(x, bytes):
+        return x.hex()
+    return x
+
+
+def run(events, seconds, seed=3, every=25, pattern=None, wire=False, c_world=None):
+    """events: (t, kind, arg…): power, stream (1/0), amp, silent (1/0: the host stops sending), block (leg, 1/0), mute / unmute (leg),
+    disable (leg: its enable lost behind the firmware's back), held_disable (the same while the core holds it), restart (leg: its
+    supply cut, its 0x31 at 0 where its shaft stands). `c_world`: another World over the same (tests/test_g474c_app.py: the whole app
+    over bytes, `wire` quantizing the host's frames as the USB frame does). -> (world, answers to the power commands, states and faults
+    seen, digest)."""
+    rng = np.random.default_rng(seed)
+    clocks = cold_clocks(seed)
+    abs0, cal, theta0 = cal_and_start(clocks, rng)
+    fw = None if pattern is None else c.FwC(0.0, pattern=pattern[0], f5n=pattern[1])
+    w = (c_world or CWorld)(abs0, cal, theta0, clocks, fw=fw) if fw is not None else (c_world or CWorld)(abs0, cal, theta0, clocks)
+    p: Any = w.p  # (a CrudePlant: its drives, and lo / hi, its stops)
+    dt, amp = w.p.dt, 0.05
+    events, stream, silent, k, frames = sorted(events, key=lambda e: e[0]), False, False, 0, []
+    q0, answers, seen, snaps = None, [], set(), []
+    for s in range(int(seconds / dt)):
+        t = s * dt
+        while events and events[0][0] <= t:
+            _, kind, *arg = events.pop(0)
+            arg: list[Any]
+            if kind == "power":
+                answers.append(w.power(arg[0]))
+            elif kind == "stream":
+                stream, q0, k = bool(arg[0]), w.snap()["q"].copy(), 0
+            elif kind == "amp":
+                amp = arg[0]
+            elif kind == "silent":
+                silent = bool(arg[0])
+            elif kind in ("disable", "held_disable"):
+                p.drives[arg[0]].enabled = False
+            elif kind == "restart":
+                p.drives[arg[0]].zero_at = p.drives[arg[0]].theta
+            elif kind in ("mute", "unmute"):
+                p.drives[arg[0]].mute = kind == "mute"
+            elif kind == "block":  # the shaft jammed where it is, or free again
+                p.lo[arg[0]], p.hi[arg[0]] = (p.theta[arg[0]],) * 2 if arg[1] else (-np.inf, np.inf)
+        if stream and not silent:
+            while q0 is not None and k * 1.25e-3 + 0.5e-3 <= t:  # a frame every 1.25 ms, 0.125-1.125 ms in flight
+                tag = k * 1.25e-3
+                frames.append((tag + 0.125e-3 + 1.0e-3 * ((k * 7919) % 100) / 100, tag))
+                k += 1
+            frames.sort()
+            while frames and frames[0][0] <= t:
+                _, tag = frames.pop(0)
+                q = q0 + amp * (1 - np.cos(2 * np.pi * 2.0 * tag)) * np.array([1, -1, 1, -1, 0.5, -0.5])
+                if wire:  # the USB frame carries float32 angles and a whole-microsecond tag
+                    q, tag = q32(q), us(tag)
+                w.usb(q, tag)
+        w.step()
+        if s % 5 == 0:
+            st = w.snap()
+            seen.add(st["state"])
+            seen.add(st["fault"])
+        if s % every == 0:
+            snaps.append(w.snap())
+    h = hashlib.sha256(json.dumps(canon([w.wlog, w.log, snaps, answers])).encode())
+    return w, answers, seen, h.hexdigest()
+
+
+def test_cold_boot_and_enable_and_the_locked_stream(golden):
+    w, _, seen, digest = run([(0.2, "power", "enable"), (0.45, "stream", 1), (2.0, "stream", 0), (2.05, "power", "release")], 2.5)
+    assert {"booting", "off", "enabling", "on"} <= seen and w.snap()["state"] == "off"
+    f5 = [e for e in w.log if e[2] == "f5"]
+    assert len(f5) > 3000 and all(w.snap()["locked"]) and len(set(e[3] for e in f5)) > 100
+    golden("boot_stream", digest)
+
+
+@pytest.mark.parametrize("seed", [5, 9])
+def test_estop_resume_and_release(seed, golden):
+    _, answers, seen, digest = run([(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "power", "stop"), (1.3, "power", "enable"),
+                                    (1.6, "power", "stop"), (1.8, "power", "release")], 2.4, seed=seed)
+    assert {"on", "stopped", "off"} <= seen and answers == [""] * 5
+    golden(f"estop_{seed}", digest)
+
+
+def test_a_stall_trip_and_its_clear(golden):
+    _, _, seen, digest = run([(0.2, "power", "enable"), (0.44, "amp", 0.3), (0.45, "stream", 1), (0.9, "block", 0, 1), (1.8, "stream", 0),
+                              (1.9, "block", 0, 0), (2.0, "power", "clear"), (4.0, "power", "release")], 4.4)
+    assert {"fault", "clearing"} <= seen and any("stall trip" in f for f in seen)
+    golden("stall_clear", digest)
+
+
+def test_a_silent_host(golden):
+    _, _, seen, digest = run([(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "silent", 1), (1.6, "power", "release")], 2.0)
+    assert any("host silent" in f for f in seen)
+    golden("silent_host", digest)
+
+
+MUTE_RELEASE = [(0.2, "power", "enable"), (0.45, "stream", 1), (0.8, "mute", 3), (1.6, "power", "release"), (1.7, "power", "release")]
+
+
+def assert_mute_release(answers, seen) -> None:
+    assert any("no reply" in f for f in seen)
+    c1, c2 = answers[-2:]
+    assert "legs [3]" in c1 and "unknown height (no crank angle, qok 0)" in c1 and c2 == "", (c1, c2)
+
+
+def test_a_mute_drive_faults_and_its_leg_needs_a_confirmed_release(golden):
+    """At a no-reply fault the core takes the silent leg's angle away (fw_q_forget: a drive that was silent may have restarted, its
+    0x31 at 0 again), so the first Release asks to be confirmed and the second does it (SD9)."""
+    _, answers, seen, digest = run(MUTE_RELEASE, 2.0)
+    assert_mute_release(answers, seen)
+    golden("mute_release", digest)
+
+
+def test_a_short_blip_that_restarts_a_drive_while_off_is_a_fault(golden):
+    """After the platform moved and was released, a drive's supply is cut for 0.25 s and it comes back with its 0x31 at 0: the core
+    sees the jump of q on the first reply after the give-ups (fw_turn.c) and faults, forgetting that leg's angle (SD9)."""
+    w, _, _, digest = run([(0.2, "power", "enable"), (0.45, "stream", 1), (1.2, "stream", 0), (1.3, "power", "release"),
+                           (2.5, "mute", 2), (2.55, "restart", 2), (2.75, "unmute", 2)], 3.2)
+    assert w.snap()["state"] == "fault" and "leg 2: its drive restarted" in w.snap()["fault"]
+    golden("restart_blip", digest)
+
+
+def test_commands_out_of_turn_are_refused(golden):
+    _, answers, seen, digest = run([(0.05, "power", "enable"), (0.06, "power", "clear"), (0.2, "power", "clear"), (0.21, "power", "stop"),
+                                    (0.22, "power", "enable"), (0.45, "power", "enable"), (0.46, "power", "release"),
+                                    (0.5, "power", "release"), (0.8, "power", "enable")], 1.2)
+    assert {"booting", "off", "enabling", "on"} <= seen and any(answers) and not all(answers)
+    golden("out_of_turn", digest)
+
+
+def test_a_boot_with_a_mute_drive_fails(golden):
+    _, _, seen, digest = run([(0.0, "mute", 2), (1.0, "power", "release")], 1.2)
+    assert any("no reply" in f for f in seen)
+    golden("boot_mute", digest)
+
+
+def test_a_drive_that_loses_its_enable_is_a_fault(golden):
+    """ON: a fault, and the core forgets that leg's angle (fw_reads.c disabled: its 0x31 restarted): its first Release is refused
+    until a second one confirms (SD9)."""
+    _, answers, seen, digest = run([(0.2, "power", "enable"), (0.45, "stream", 1), (0.9, "disable", 4), (1.8, "power", "release"),
+                                    (1.9, "power", "release")], 2.2)
+    assert any("disabled (0x3A = 0)" in f for f in seen)
+    c1, c2 = answers[-2:]
+    assert "unknown height (no crank angle, qok 0)" in c1 and c2 == "", (c1, c2)
+    golden("disable_on", digest)
+
+
+def test_a_drive_that_loses_its_enable_while_stopped_is_a_fault(golden):
+    """STOPPED: a held drive (the core still drives it) reads 0x3A = 0 through the gap flags (fw_reads.c, the locked timer): the core
+    faults and forgets that leg's angle (SD9)."""
+    w, _, _, digest = run([(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "power", "stop"), (1.3, "held_disable", 2)], 2.2)
+    assert w.snap()["state"] == "fault" and "leg 2: disabled (0x3A = 0) while held (stopped)" in w.snap()["fault"]
+    golden("disable_stopped", digest)
+
+
+@pytest.mark.parametrize("seed", [11, 12, 13])
+def test_other_clocks_other_calibrations_the_same_stream(seed, golden):
+    w, _, _, digest = run([(0.2, "power", "enable"), (0.45, "stream", 1), (1.6, "stream", 0), (1.7, "power", "release")], 2.0, seed=seed)
+    assert w.snap()["state"] == "off"
+    golden(f"clocks_{seed}", digest)
+
+
+@pytest.mark.parametrize("pattern", [(3, 1), (4, 2), (8, 7), (2, 1)])
+def test_the_other_patterns(pattern, golden):
+    """The three drives of a bus under the patterns that share it differently (staggered starts, the reads of every gap staggered)."""
+    w, _, _, digest = run([(0.2, "power", "enable"), (0.45, "stream", 1), (1.8, "stream", 0), (1.9, "power", "release")], 2.2,
+                          pattern=pattern)
+    assert len([e for e in w.log if e[2] == "f5"]) > 1500
+    golden(f"pattern_{pattern[0]}_{pattern[1]}", digest)

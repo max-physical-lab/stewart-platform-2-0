@@ -1,8 +1,7 @@
-"""balance/tickfit.py: the drive's tick fit (running sums, O(1) a sample) against a direct least squares
+"""The G474's tick fit (firmware/g474/core/fw_tick.c: running sums, O(1) a sample) against a direct least squares
 over the window (the reference below, numpy, centred), sample by sample on random streams of replies —
 slips, waits for the bus (confirm), ticks known otherwise, resets. The sample lists and the lock are
-exact; the line to 1e-9 relative (the sums are another order of the same arithmetic). The C twin
-(core/fw_tick.c) is held to this one bit for bit by tests/test_g474c_dsp.py."""
+exact; the line to 1e-9 relative (the sums are another order of the same arithmetic)."""
 
 from __future__ import annotations
 
@@ -12,8 +11,13 @@ from collections import deque
 import numpy as np
 import pytest
 
-from balance import tickfit as T
-from balance.tickfit import Tick
+from host.emu.lib import TickC as Tick
+from host.fwcfg import const
+
+
+class T:  # the fit's constants (fw_cfg.h)
+    WINDOW, SPAN, LOCK_N, LOST_N = (int(const(k)) for k in ("WINDOW", "SPAN", "LOCK_N", "LOST_N"))
+    LOCK_ERR, LOST = const("LOCK_ERR"), const("LOST")
 
 
 class Ref:

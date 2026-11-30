@@ -31,7 +31,12 @@ class DriveLink:
         self.count_off = 0.0  # rad: the 0x31 read's offset from the shaft (restart, turn)
 
     def __getattr__(self, name):  # (only what this class does not have)
+        if name == "_d":  # (unpickling: asked before the state is back)
+            raise AttributeError(name)
         return getattr(self._d, name)
+
+    def __setstate__(self, d: dict) -> None:  # (its __setattr__ forwards to the drive: the state goes in as it was)
+        self.__dict__.update(d)
 
     def __setattr__(self, name, value) -> None:
         if name in ("leg", "log", "mute", "frozen_f5", "count_off") or name.startswith("_"):

@@ -117,6 +117,26 @@ sa *sa_new(const double *c, double now, int reset) {
     return s;
 }
 void sa_free(sa *s) { free(s->ring); free(s->up); free(s); }
+/* The whole state as bytes (host/snapshot.py keeps a session across a restart): the struct, its CAN ring, its uplink buffer. sa_load
+ * puts them into an object sa_new made with the same cfg, keeping that object's own pointers (the port's and the app's ctx and
+ * functions, the ring, the buffer, the LOG! word's text): a library loaded at another address since. Same build only (its layout). */
+size_t sa_state_size(void) { return sizeof(sa) + SA_RING * sizeof(sa_out) + SA_UP; }
+void sa_save(const sa *s, uint8_t *b) {
+    memcpy(b, s, sizeof *s);
+    memcpy(b + sizeof *s, s->ring, SA_RING * sizeof(sa_out));
+    memcpy(b + sizeof *s + SA_RING * sizeof(sa_out), s->up, SA_UP);
+}
+void sa_load(sa *s, const uint8_t *b) {
+    sa_out *ring = s->ring;
+    uint8_t *up = s->up;
+    const char *word = s->log_w.word;
+    fw_app_port io = s->app.io;
+    fw_port port = s->app.core.port;
+    memcpy(s, b, sizeof *s);
+    s->ring = ring; s->up = up; s->log_w.word = word; s->app.io = io; s->app.core.port = port;
+    memcpy(ring, b + sizeof *s, SA_RING * sizeof(sa_out));
+    memcpy(up, b + sizeof *s + SA_RING * sizeof(sa_out), SA_UP);
+}
 void sa_set_cal(sa *s, const double *a, const double *l) { fw_set_cal(&s->app.core, a, l); }
 /* LOG!: the board's text (core/fw_diag.c) from the emulator's own state. The fields it does not model are 0 or empty; nothing is made up.
  * The board writes the same text in 128-byte chunks (usb_link.c). */

@@ -3,7 +3,9 @@ anywhere is back in step at the next frame, and the codec's constants are the fi
 
 import math
 import random
+import re
 import struct
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -11,6 +13,8 @@ import pytest
 from host import wire
 from host.calib import IDENTITY
 from host.machine import Status
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def _status(**kw):
@@ -128,9 +132,10 @@ def test_pure_noise_without_a_delimiter_is_dropped_not_buffered_forever():
 
 
 def test_the_codecs_names_are_the_firmwares():
-    from host.firmware import STATES
-    assert wire.STATES == STATES
-    assert set(wire.DRIVES) == {"on", "off", "tripped", "clearing"}
-    from host.fwpower import Power
+    core = (ROOT / "firmware/g474/core/fw_core.h").read_text()
+    states = re.search(r"typedef enum \{ (FW_BOOTING[^}]*) \} fw_state;", core)
+    drives = re.search(r"typedef enum \{ (DV_OFF[^}]*) \} fw_dv;", core)
+    assert states and drives
+    assert wire.STATES == tuple(x.strip().removeprefix("FW_").lower() for x in states.group(1).split(","))  # in the enum's order
+    assert set(wire.DRIVES) == {x.strip().removeprefix("DV_").lower() for x in drives.group(1).split(",")}  # (the wire's own order)
     assert "explode" not in wire.ACTIONS and set(wire.ACTIONS) == {"enable", "release", "stop", "clear", "reboot"}
-    assert Power  # (the first four actions are fwpower's own: its docstring lists them; reboot is the C firmware's)

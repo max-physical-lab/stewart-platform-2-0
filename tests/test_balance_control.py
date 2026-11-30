@@ -10,7 +10,7 @@ from balance.loop import Trial, fit_lag
 from balance.plant import Plant
 from balance.scenarios import NAMED, run
 from host.host import Follow, Host
-from host.machine import SimMachine
+from host.emu.cmachine import CMachine
 from host.runner import Runner
 
 
@@ -48,10 +48,12 @@ def _tilt_kick(about: np.ndarray) -> float:
     `about` (plate frame). Its velocity on the plate at the end, minus the
     rolling-down part, mm/s."""
     p = Plant("golf")
-    p.place_ball((0, 0))
-    p.advance(0.05)
+    m = CMachine(plant=p).boot()
     host = Host(p.rig)
-    loop = Runner(host, SimMachine(p))
+    m.calibrate_host(host)
+    loop = Runner(host, m)
+    p.place_ball((0, 0))
+    loop.advance(p.t + 0.05)  # (the host holding pose 0: the ball settles)
 
     def ramp(dt: float) -> list:
         R = pose_rotation(0, 6.0 * dt / 0.06, 0)

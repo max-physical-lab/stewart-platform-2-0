@@ -1,7 +1,7 @@
 """The live machine on the fast plant (balance/stepper.py, batched by
 host/runner.py advance) against the same machine on the Python plant
 (Plant(fast=False), every step from Python): one seed, the same commands,
-bit for bit — MuJoCo's state, the drives', the firmware's, every frame the
+bit for bit — MuJoCo's state, the drives', the C firmware's, every frame the
 pages get. A cold machine: its fall onto the stops, the boot over the CAN
 buses, enable, a move home, a balanced drop, a stop, a release."""
 
@@ -27,11 +27,11 @@ def _session(rig, fast: bool, monkeypatch) -> Live:
 
 
 def _state(s: Live) -> dict:
-    p, fw = s.plant, s.runner.machine.fw
+    p, st = s.plant, s.runner.machine.status()
     d = {k: getattr(p.d, k).tobytes() for k in ("qpos", "qvel", "act", "qacc_warmstart")}
     d["drives"] = [(dv.enabled, dv.tripped, dv.theta, dv.omega, dv.zero_at, dv.delta, dv.servo.r, dv.servo.target,
                     dv.heard, dv.dropped) for dv in p.drives]
-    d["fw"] = (fw.state, tuple(fw.drives), fw.fault, fw.q.tobytes(), fw.t_read.tobytes(), fw.target.tobytes(), fw.wake)
+    d["fw"] = (st.state, st.drives, st.fault, st.q.tobytes(), st.t.tobytes(), st.now, s.runner.machine.idle_until()[0])  # the C firmware's
     d["s"], d["load"] = p.s, p.load.tobytes()
     return d
 
