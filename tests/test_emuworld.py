@@ -67,10 +67,19 @@ def _after(rows: list, t: float, timeout: float = 60.0) -> tuple:
     """The first camera row exposed at or after plant time `t` (row[0]): plant seconds, not wall ones (a loaded machine's emulator runs
     behind its clock: after a wall sleep of 0.3/SCALE at load 29 the flicked ball had moved 47 mm, not the > 60 asked)."""
     end = time.monotonic() + timeout
-    while not rows or rows[-1][0] < t:
+    while not rows or rows[-1][0] < t:  # (t from _now: rows has one)
         assert time.monotonic() < end, f"no camera row at plant {t:.3f} s (last {rows[-1][0] if rows else None})"
         time.sleep(0.01)
     return next(x for x in rows if x[0] >= t)
+
+
+def _now(rows: list, timeout: float = 60.0) -> float:
+    """Plant s of the latest camera row, once there is one (the camera's first frame can come after a call returns)."""
+    end = time.monotonic() + timeout
+    while not rows:
+        assert time.monotonic() < end, "no camera row yet"
+        time.sleep(0.01)
+    return rows[-1][0]
 
 
 def test_the_emulators_hand_refuses_sets_down_and_flicks():
@@ -96,9 +105,9 @@ def test_the_emulators_hand_refuses_sets_down_and_flicks():
         with pytest.raises(ValueError, match="no ball on the plate"):
             emu.ball("flick")
         assert isinstance(emu.ball("drop", xy=[0, 0], height=0, v=[0, 0]), dict)  # (set down: what it let go)
-        at = _after(rows, rows[-1][0] + 0.5)[5:7]  # 0.5 plant s: at rest
+        at = _after(rows, _now(rows) + 0.5)[5:7]  # 0.5 plant s: at rest
         assert emu.ball("flick") is None
-        t0 = rows[-1][0]
+        t0 = _now(rows)
         moved = math.dist(_after(rows, t0 + 0.3)[5:7], at)
         assert moved > 0.5 * world.FLICK * 0.3, (at, rows[-1][5:7])  # 400 mm/s sideways for 0.3 s: well over half of its 120 mm
     finally:
