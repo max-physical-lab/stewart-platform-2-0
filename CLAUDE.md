@@ -42,7 +42,7 @@
 
 ## 運算資源
 
-- **重運算一律在 felix，不吃 oscar**（使用者 2026-10-29）：pytest、Monte Carlo、build／assets／space、韌體建置一律 `sh tools/run.sh [-m GB] <n> <指令>`（從 oscar 預設送 felix，滿了就在 felix 排隊）；oscar 只做幾秒內的輕檢查。要在 oscar 跑重活只限使用者明說（`SP2_HEAVY_HERE=1`）。沒有雲端（2026-11-30 移除）。
+- **重運算預設在 felix**（使用者 2026-10-29；felix 滿了可在 oscar 跑，2026-11-30）：pytest、Monte Carlo、build／assets／space、韌體建置一律 `sh tools/run.sh [-m GB] <n> <指令>`（從 oscar 預設送 felix）；felix 滿了才用 `SP2_HEAVY_HERE=1` 在 oscar 跑，否則 oscar 只做幾秒內的輕檢查。沒有雲端（2026-11-30 移除）。
 - 槽數、記憶體閘、計時（`tools/rtf.sh`）：[`docs/compute.md`](docs/compute.md)。
 
 ## 已踩過的坑

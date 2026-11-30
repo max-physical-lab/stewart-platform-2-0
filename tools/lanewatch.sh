@@ -86,7 +86,7 @@ low=0
 [ -e "$dir/lanewatch.demoted" ] && low=1  # a previous instance left jobs demoted: the first safe tick releases them
 down=0
 n=0
-log "status: $src at $url"
+log "status: real hub at $url"
 while :; do
   s=$(curl -s -m 1 "$url" 2>/dev/null)
   # the unreachable edge, logged once each way (down: no answer; up: answering again)
