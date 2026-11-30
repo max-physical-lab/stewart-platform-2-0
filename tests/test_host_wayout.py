@@ -46,6 +46,11 @@ def test_every_mode_takes_its_way_out(fallen, mode):
     assert not [m for m in out if m["type"] in ("refused", "error")]
 
 
+X91 = ("X91 (14-deviations): DEPLOY was recorded on the 68.8 mm crank; on the 108.6 mm one its meshes are 3 mm into the moving "
+       "plate, and releases from deploy-like poses rest where no way out is found")
+
+
+@pytest.mark.xfail(strict=True, reason=X91)
 def test_the_deploy_collapse_comes_off_its_stop_then_home(rig_json):
     from host.safety.guard import Safety
     s = Safety()
